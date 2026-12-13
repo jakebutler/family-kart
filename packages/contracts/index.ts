@@ -1,0 +1,67 @@
+import { z } from 'zod'
+export const symbols = ['●', '▲', '■', '★']
+export const colors = ['#ff4e44', '#2986ff', '#ffba17', '#15c99a']
+import { drivers } from './drivers'
+export const names = drivers.map((d) => d.name)
+export const phases = [
+  'lobby',
+  'countdown',
+  'race',
+  'pause',
+  'results',
+] as const
+export type Phase = (typeof phases)[number]
+export type Input = { steer: number; brake: boolean; use?: boolean }
+export const neutral = (): Input => ({ steer: 0, brake: false })
+const id = z.string().regex(/^[a-f0-9]{32}$/)
+const num = z.number().int().nonnegative()
+export const message = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('hello'), v: z.literal(1), token: id }),
+  z.object({
+    t: z.literal('controls'),
+    gen: id,
+    epoch: num,
+    seq: num,
+    use: num.optional(),
+    steer: z.number().min(-1).max(1),
+    brake: z.boolean(),
+    ready: z.boolean(),
+  }),
+  z.object({ t: z.literal('bye'), gen: id }),
+])
+export type Status = {
+  t: 'status'
+  mode?: 'solo' | 'race' | 'cup' | 'battle' | 'trial'
+  driver?: string
+  course?: string
+  driving?: {
+    charge: number
+    burst: number
+    position: number
+    percent: number
+    ms: number
+  }
+  countdown?: number
+  balloons?: number
+  battleItem?: 'Bubble' | 'Shield' | 'Ribbon' | null
+  heat?: number
+  result?: string
+  remote?: boolean
+  party?: boolean
+  held?: 'Dash' | 'Swap' | 'Catch-up' | null
+  phase: Phase
+  seat: number
+  ready: boolean
+  gen: string
+  epoch: number
+  finished: boolean
+  text: string
+}
+export function randomId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) =>
+    v.toString(16).padStart(2, '0'),
+  ).join('')
+}
+export function el<T extends HTMLElement = HTMLElement>(id: string) {
+  return document.getElementById(id) as T
+}

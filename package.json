@@ -1,0 +1,48 @@
+{
+  "name": "family-kart",
+  "version": "0.3.0",
+  "type": "module",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "check": "npm run lint && tsc --noEmit && vitest run",
+    "dev": "npm run build && npm start",
+    "build": "vite build && esbuild apps/lan/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.mjs",
+    "start": "node dist/server.mjs",
+    "e2e": "node tests/session.mjs",
+    "package": "npm run build && node tools/package.mjs",
+    "lint": "prettier --check apps packages tests tools *.ts --ignore-unknown",
+    "e2e:webkit": "node tests/webkit.mjs",
+    "e2e:extras": "node tests/director.mjs && node tests/party.mjs && node tests/studio.mjs",
+    "evidence": "node tools/evidence.mjs",
+    "e2e:remote": "node tests/remote.mjs",
+    "start:remote": "node tools/linux/start.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/racing-sans-one": "5.3.1",
+    "joinstick": "0.2.0",
+    "three": "0.180.0",
+    "uqr": "0.1.3",
+    "ws": "8.23.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/three": "0.180.0",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.25.12",
+    "playwright": "1.56.1",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
+  }
+}

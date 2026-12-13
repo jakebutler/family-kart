@@ -1,0 +1,1711 @@
+import { soloRecord, soloResult, levelName } from './solo'
+import { setLobbyScene } from './art'
+import { Passport, destination, stops, type Stop } from './passport'
+import { openTrip, stampMessage } from './roadtrip'
+import { Trial } from './trial'
+import { confirmGame } from './confirm'
+import { Replay } from './replay'
+import { music } from './music'
+import { coursePackets } from '../../packages/contracts/course'
+import { options, setup, circuits, saveOptions, type Options } from './setup'
+import { CupHost } from './cup'
+import { Rival } from '../../packages/sim/rivals'
+import {
+  arenaOrder,
+  arenaBot,
+  arenaWinners,
+  stepArena,
+  retireArena,
+  initArena,
+} from '../../packages/sim/arena'
+import { portrait } from '../../packages/contracts/drivers'
+import { names } from '../../packages/contracts'
+import { showAwards, celebrate } from './awards'
+import { engineSound, cue, silence, warmAudio, type Cue } from './audio'
+import { course, setRoute, giftRows } from '../../packages/sim'
+import { broadcastHUD } from './broadcast'
+import { host, type Room } from 'joinstick/host'
+import { renderSVG } from 'uqr'
+import {
+  el,
+  neutral,
+  randomId,
+  message,
+  symbols,
+  colors,
+  type Input,
+  type Phase,
+  type Status,
+} from '../../packages/contracts'
+import {
+  type Race,
+  createRace,
+  step,
+  ordered,
+  rank,
+  clock,
+  active,
+  HZ,
+  LENGTH,
+} from '../../packages/sim'
+import { controls, icon } from './ui'
+import type { Track } from '../../packages/view'
+import './style.css'
+import './cockpit.css'
+import './solo.css'
+import { guide, readCourse } from './copilot'
+
+el('app').innerHTML = controls
+const btn = (id: string) => el<HTMLButtonElement>(id)
+const dialog = el<HTMLDialogElement>('info')
+type Driver = {
+  use: number
+  token: string
+  gen: string
+  seq: number
+  last: number
+  missing: number
+  ready: boolean
+  input: Input
+  connected: boolean
+  needsNeutral: boolean
+}
+const seats = new Map<number, Driver>()
+let phase: Phase = 'lobby',
+  room: Room,
+  race = createRace([]),
+  track: Track | undefined,
+  epoch = 0,
+  demo = false,
+  resuming = false
+let sound = true,
+  audio: AudioContext | undefined
+let timer = 0,
+  countdown = 0,
+  pauseReason = '',
+  loaded = false
+const notified = new Set<number>()
+let keyboardUse = false
+const keys = new Set<string>()
+const query = new URLSearchParams(location.search)
+let director = query.get('tv') === 'director'
+let settings = options(query),
+  demoSeat = 0,
+  splitDemo = false,
+  pending = false
+let trial: Trial | undefined
+const replay = new Replay()
+function replayAction(): [string, () => void][] {
+  return replay.ready ? [['Watch replay', () => replay.play(track!)]] : []
+}
+const tournament = new CupHost()
+let cup = tournament
+const grid = [0, 1, 2, 3]
+const rivals = new Map<number, Rival>()
+const personal = () => director || config?.remote
+const resultBySeat = new Map<number, string>()
+let lastSent = -Infinity
+let frameTime = 0,
+  qualifies = false
+const solo = () => settings.mode === 'solo'
+const battle = () => settings.mode === 'battle'
+const multi = () => settings.mode === 'cup' || battle()
+function roster() {
+  const people = demo ? [demoSeat] : [...seats.keys()].sort()
+  const all =
+    settings.mode !== 'trial' && (demo || settings.fill || solo())
+      ? grid
+      : people
+  const cpu = all.filter((i) => !people.includes(i))
+  return { people, all, cpu }
+}
+function configured(all: number[], seed = 1): Race {
+  const r = createRace(all, seed)
+  r.difficulty = settings.skill
+  r.hazards = settings.hazards
+  return battle() ? initArena(r) : r
+}
+let store: Storage | null = null
+try {
+  store = localStorage
+} catch {}
+const passport = new Passport(store)
+async function visit(stop: Stop, restart = false) {
+  if (!loaded || pending) return
+  const keepDriver = demo
+  if (phase === 'results') reset()
+  if (phase !== 'lobby') return
+  await applySettings(
+    { ...settings, mode: solo() ? 'solo' : 'race', key: stop, steal: false },
+    director,
+  )
+  if (keepDriver && restart && settings.key === stop && !seats.size)
+    await begin(true)
+}
+btn('trip').onclick = () => openTrip(passport, (id) => void visit(id))
+function modeName() {
+  setLobbyScene(battle() ? 'battle' : settings.key)
+  el('miles').textContent = passport.complete
+    ? 'Complete!'
+    : passport.count + ' / 6 stamps'
+  const tag = solo()
+    ? 'Solo · '
+    : settings.mode === 'trial'
+      ? 'Trial · '
+      : settings.mode === 'cup'
+        ? 'Cup · '
+        : ''
+  el('course').textContent =
+    (battle() ? 'Balloon battle' : tag + (course?.name || 'Snow Circuit')) +
+    (director ? ' · TV' : '')
+  btn('start').innerHTML =
+    icon('play') +
+    (solo()
+      ? 'Start solo'
+      : settings.mode === 'trial'
+        ? 'Start trial'
+        : battle()
+          ? 'Start battle'
+          : settings.mode === 'cup'
+            ? tournament.label
+            : 'Start race')
+}
+// Only sanitized course geometry and the render snapshot are shared. Tokens,
+// readiness and player-specific status always use the individually bound slot.
+function sendView(i?: number, preload = false) {
+  if (demo || !seats.size || (i !== undefined && !seats.get(i)?.connected))
+    return
+  const deliver = (payload: unknown) =>
+    i === undefined ? room.broadcast(payload) : room.send(i + 1, payload)
+  if (preload && personal())
+    for (const packet of coursePackets(course)) deliver(packet)
+  deliver({
+    t: 'view',
+    epoch,
+    race: personal() ? (phase === 'lobby' ? configured(grid) : race) : null,
+  })
+}
+function render(busy = false) {
+  el('broadcast').hidden = !director
+  el('views').hidden = director
+  el('game').classList.toggle('directing', director)
+  const drawn = track!.draw(race, director ? 'director' : undefined, busy)
+  if (director) broadcastHUD(race, track!.caption)
+  return drawn
+}
+function changeView() {
+  if (!director && !demo && !config.remote && phase === 'race')
+    pause('Phone cameras enabled. Resume when everyone is ready.')
+  qualifies = false
+  frameTime = 0
+  director = !director
+  saveOptions(settings, director)
+  modeName()
+  sendView(undefined, !config.remote)
+  if (phase !== 'lobby' && race.karts.length) render()
+}
+async function applySettings(next: Options, tv: boolean) {
+  if (!loaded || pending || phase !== 'lobby') return
+  const changed =
+    next.mode !== settings.mode ||
+    next.key !== settings.key ||
+    next.key === 'studio'
+  try {
+    const route = next.mode === 'battle' ? null : circuits[next.key][2]()
+    loaded = false
+    lobby()
+    if (changed) {
+      const { Track } = await import('../../packages/view')
+      const scale = track?.scale ?? 1
+      track?.dispose()
+      setRoute(route, next.mode !== 'trial')
+      track = new Track(el<HTMLCanvasElement>('track'))
+      track.scale = scale
+    }
+    play('select')
+    settings = next
+    director = tv
+    if (changed) track!.draw(configured(grid))
+    warn('')
+    saveOptions(settings, director)
+    seats.forEach((d) => (d.ready = false))
+    fresh('lobby')
+    sendView(undefined, true)
+  } catch (e) {
+    warn('Unable to load that course. ' + String(e))
+  } finally {
+    const now = performance.now()
+    seats.forEach((d) => {
+      if (d.connected) d.last = now
+    })
+    loaded = true
+    lobby()
+  }
+}
+btn('chooser').onclick = btn('setup').onclick = () => {
+  if (!loaded || pending) return
+  if (phase !== 'lobby') {
+    changeView()
+    return
+  }
+  showSetup(settings)
+}
+btn('single').onclick = () =>
+  showSetup({ ...settings, mode: 'solo', fill: true, steal: false })
+function rememberedSkill() {
+  try {
+    const saved = store?.getItem('family-kart:solo-skill')
+    if (saved === 'easy' || saved === 'normal' || saved === 'hard') return saved
+  } catch {}
+  return settings.skill
+}
+function showSetup(initial: Options) {
+  if (phase !== 'lobby' || pending || !loaded) return
+  const skill =
+    initial.mode === 'solo' && !solo() ? rememberedSkill() : initial.skill
+  setup(
+    { ...initial, skill },
+    initial.mode === 'solo' && !seats.size ? false : director,
+    config.remote,
+    tournament,
+    async (next, tv, driver) => {
+      if (next.mode === 'solo' && seats.size > 1) {
+        warn('Single player uses one phone. Remove extra players first.')
+        return
+      }
+      await applySettings(next, tv)
+      if (next.mode === 'solo' && solo() && next.key === settings.key) {
+        demoSeat = driver
+        try {
+          store?.setItem('family-kart:solo-skill', settings.skill)
+        } catch {}
+        if (!seats.size && !el('warn').textContent) {
+          splitDemo = false
+          await begin(true)
+        }
+      }
+    },
+    () => seats.size,
+    demoSeat,
+  )
+  dialog.onclose = () => {
+    lobby()
+    dialog.onclose = null
+  }
+}
+async function garage(i: number) {
+  if (!loaded || pending || phase !== 'lobby') return
+  const { openGarage } = await import('./garage')
+  openGarage(
+    i,
+    (seat) => {
+      if (seats.size) {
+        warn(
+          'Phones are connected. Start from the grid or disconnect phones to test drive.',
+        )
+        return
+      }
+      splitDemo = false
+      demoSeat = seat
+      void begin(true)
+    },
+    config.cloud || config.remote || !address
+      ? undefined
+      : (seat) => {
+          if (seats.has(seat)) {
+            warn(names[seat] + ' already has a driver.')
+            return
+          }
+          el('details').innerHTML =
+            '<h2>Drive as ' +
+            names[seat] +
+            '</h2><p>Scan on your iPhone · Player ' +
+            (seat + 1) +
+            '</p><div id="driverQR" style="margin:auto;width:min(45vh,65vw)"></div><p id="claim"></p>'
+          el('driverQR').innerHTML = renderSVG(
+            url + '/pad/?room=' + room.code + '&driver=' + (seat + 1),
+            { border: 4, ecc: 'M' },
+          )
+          dialog.showModal()
+          const check = setInterval(() => {
+            if (!dialog.open || !el('claim')) {
+              clearInterval(check)
+              return
+            }
+            if (seats.has(seat)) {
+              clearInterval(check)
+              dialog.close()
+            }
+          }, 250)
+        },
+  )
+}
+grid.forEach((i) => (btn('driver' + i).onclick = () => garage(i)))
+btn('garage').onclick = () => garage(demoSeat)
+
+const stats = {
+  build: '0.3.0',
+  started: new Date().toISOString(),
+  races: 0,
+  drops: 0,
+  frames: [] as number[],
+  events: [] as { ms: number; event: string }[],
+}
+const event = (label: string) =>
+  stats.events.push({ ms: Math.round(performance.now()), event: label })
+function warn(text: string) {
+  el('warn').textContent = text
+  el('warn').hidden = !text
+}
+function play(name: Cue, seat?: number) {
+  if (sound && audio && document.hasFocus())
+    cue(audio, name, seat, !!race.arena)
+}
+function unlockSound() {
+  if (!window.AudioContext) return
+  try {
+    const first = !audio
+    audio ??= new AudioContext()
+    if (audio.state !== 'running') void audio.resume().catch(() => {})
+    if (first) warmAudio(audio)
+  } catch {
+    // An unavailable audio device must never prevent a player from racing.
+  }
+}
+document.addEventListener('pointerdown', unlockSound)
+document.addEventListener('keydown', unlockSound)
+btn('manual').disabled = btn('chooser').disabled = true
+let inviteLink = ''
+async function refreshInvite() {
+  const resp = await fetch('/config?room=' + encodeURIComponent(room.code), {
+    cache: 'no-store',
+  })
+  if (!resp.ok) throw Error('Sign in again to issue a remote invitation.')
+  const data = await resp.json()
+  if (!data.invitation) throw Error('Invite unavailable.')
+  inviteLink =
+    location.origin +
+    '/pad/?room=' +
+    room.code +
+    '#invite=' +
+    encodeURIComponent(data.invitation)
+  showQR()
+  if (el('copyInvite')) el('addr').textContent = inviteLink
+}
+let config: {
+    remote: boolean
+    cloud: boolean
+    addresses: string[]
+    port: number
+  },
+  address = '',
+  url = ''
+function showQR() {
+  url =
+    config.remote || config.cloud
+      ? location.origin
+      : 'http://' + (address || location.hostname) + ':' + config.port
+  el('code').textContent = room.code
+  el('qr').innerHTML = renderSVG(
+    inviteLink || url + '/pad/?room=' + room.code,
+    {
+      border: 4,
+      ecc: 'M',
+    },
+  )
+  el('hint').textContent = config.remote
+    ? 'Private invitation · Scan to race'
+    : config.cloud
+      ? 'Private preview • sign-in required'
+      : address
+        ? 'Connect to the same Wi-Fi'
+        : 'No Wi-Fi address detected'
+}
+btn('manual').onclick = () => {
+  if (config.remote) {
+    el('details').innerHTML =
+      '<h2>Invite drivers</h2><p>Share privately. Invitations last 15 minutes and renew here automatically.</p><p class="addr" id="addr"></p><button class="btn primary" id="copyInvite">Copy invite</button>'
+    el('addr').textContent = inviteLink
+    btn('copyInvite').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(inviteLink)
+        btn('copyInvite').textContent = 'Copied!'
+      } catch {
+        btn('copyInvite').textContent = 'Select the link above'
+      }
+    }
+    dialog.showModal()
+    return
+  }
+  el('details').innerHTML =
+    '<h2>Join by code</h2><p>Open this address in Safari on the same Wi-Fi, then enter the room code.</p><p class="addr" id="addr"></p><b class="large">' +
+    room.code +
+    '</b><p id="network"></p>'
+  el('addr').textContent = url + '/pad/'
+  if (config.cloud)
+    el('network').textContent =
+      'This is your private cloud preview. For four iPhones on your Wi-Fi, launch the Mac download on your laptop.'
+  else if (!config.addresses.length)
+    el('network').textContent =
+      'No Wi-Fi interface found. Join a Wi-Fi network and restart the launcher. You can still use Test drive.'
+  else {
+    el('network').textContent = 'Laptop address '
+    const select = document.createElement('select')
+    for (const ip of config.addresses) select.add(new Option(ip, ip))
+    select.value = address
+    select.onchange = () => {
+      address = select.value
+      showQR()
+      el('addr').textContent = url + '/pad/'
+    }
+    el('network').append(select)
+    el('network').append(
+      document.createElement('br'),
+      'Choose the Wi-Fi address if you use a VPN. Allow incoming connections for Node. After changing networks restart the launcher.',
+    )
+  }
+  dialog.showModal()
+}
+btn('close').onclick = () => dialog.close()
+btn('full').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    warn('Use the browser’s full screen command.')
+  }
+}
+btn('sound').onclick = () => {
+  sound = !sound
+  btn('sound').innerHTML = icon(sound ? 'sound' : 'mute')
+  if (!sound && audio) silence(audio)
+  btn('sound').setAttribute('aria-pressed', String(sound))
+  play('ready')
+}
+function report() {
+  const sorted = stats.frames.slice().sort((a, b) => a - b)
+  const ms = sorted.reduce((a, b) => a + b, 0)
+  return {
+    build: stats.build,
+    automated: navigator.webdriver,
+    started: stats.started,
+    display: [innerWidth, innerHeight],
+    races: stats.races,
+    drops: stats.drops,
+    activeSeconds: +(ms / 1000).toFixed(1),
+    frames: sorted.length,
+    p95ms: +(sorted[Math.ceil(0.95 * sorted.length) - 1] || 0).toFixed(2),
+    maxMs: +(sorted.at(-1) || 0).toFixed(2),
+    events: stats.events,
+  }
+}
+btn('stats').onclick = () => {
+  if (phase === 'race' || phase === 'countdown') pause('Test metrics')
+  const r = report()
+  el('details').innerHTML =
+    `<h2>Test metrics</h2><p>Four phones · Split-screen Snow Circuit · ${r.races} completed</p>
+ <p>Active time <b>${r.activeSeconds} s / 180 s</b><br>Frame p95 <b>${r.p95ms} ms</b> · Worst <b>${r.maxMs} ms</b><br>Connection drops <b>${r.drops}</b></p>
+ <p>Film thumb and screen for touch latency. Frame timing measures the laptop only.</p>
+ <label>3D resolution <select id="scale"><option value="1">100%</option><option value=".85">85%</option><option value=".7">70%</option></select></label><p><button class="btn primary" id="save">Save test log</button></p>`
+  const sel = el<HTMLSelectElement>('scale')
+  sel.value = String(track?.scale ?? 1)
+  sel.onchange = () => {
+    if (track) track.scale = Number(sel.value)
+  }
+  btn('save').onclick = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ ...r, intervals: stats.frames }, null, 2)], {
+        type: 'application/json',
+      }),
+    )
+    a.download = 'family-kart-test.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  }
+  dialog.showModal()
+}
+function send(i: number) {
+  const d = seats.get(i)
+  if (!d || !d.connected) return
+  const k = demo ? undefined : race.karts.find((k) => k.seat === i)
+  const finished = !!k && !active(k)
+  const data: Status = {
+    t: 'status',
+    mode: settings.mode,
+    driver: names[i],
+    course: battle() ? 'Balloon Park' : course?.name || 'Snow Circuit',
+    countdown: phase === 'countdown' ? Math.min(3, countdown) : undefined,
+    driving:
+      k && !finished && phase === 'race' && !battle() && !personal()
+        ? {
+            charge: k.drift?.charge ?? 0,
+            burst: k.drift?.burst ?? 0,
+            position: rank(race, k),
+            percent: Math.max(
+              0,
+              Math.min(100, Math.round((100 * k.s) / LENGTH)),
+            ),
+            ms: Math.floor((race.tick * 1000) / HZ),
+          }
+        : undefined,
+    remote: config.remote,
+    party: battle() || !!giftRows.length,
+    balloons: race.arena?.drivers[i]?.balloons ?? (battle() ? 3 : undefined),
+    battleItem: race.arena?.drivers[i]?.held ?? null,
+    heat:
+      settings.mode === 'cup'
+        ? Math.min(
+            3,
+            cup.completed +
+              (phase === 'results' && resultBySeat.has(i) ? 0 : 1),
+          )
+        : undefined,
+    result: resultBySeat.get(i),
+    held: k?.gift.held ?? null,
+    gen: d.gen,
+    epoch,
+    phase,
+    seat: i,
+    ready: d.ready,
+    finished,
+    text: finished
+      ? k?.retired
+        ? battle()
+          ? 'Spectating'
+          : 'Retired'
+        : 'Finished!'
+      : phase === 'lobby'
+        ? d.ready
+          ? 'Ready!'
+          : 'Try steering, then ready up'
+        : phase === 'pause'
+          ? d.ready
+            ? 'Paused'
+            : 'Tap ready to return'
+          : phase === 'results'
+            ? 'Results'
+            : phase === 'countdown'
+              ? 'Get set!'
+              : 'Steer • Auto gas',
+  }
+  room.send(i + 1, data)
+}
+function broadcast() {
+  seats.forEach((_, i) => send(i))
+}
+function fresh(p: Phase) {
+  phase = p
+  epoch++
+  if (p !== 'race' || !demo) keys.clear()
+  keyboardUse = false
+  lastInput.clear()
+  if (p === 'pause' || p === 'countdown') race.karts.forEach(hud)
+  seats.forEach((d) => {
+    d.input = neutral()
+    d.needsNeutral = true
+  })
+  document.body.dataset.phase = p
+  event((demo ? 'demo ' : '') + phase)
+  broadcast()
+}
+function lockedSeats() {
+  if (settings.mode !== 'cup' || !tournament.active) return null
+  return tournament.seats.filter((i) => !tournament.cpu.includes(i))
+}
+function lobby() {
+  if (phase !== 'lobby') return
+  modeName()
+  btn('trip').disabled = !loaded || pending
+  btn('garage').disabled = !loaded || pending
+  const fixed = lockedSeats()
+  const enough =
+    solo() || settings.mode === 'trial'
+      ? seats.size === 1
+      : fixed
+        ? fixed.join() === [...seats.keys()].sort().join()
+        : !multi() || settings.fill || seats.size >= 2
+  el('count').textContent = seats.size + ' / 4'
+  const everyone =
+    seats.size > 0 && [...seats.values()].every((d) => d.connected && d.ready)
+  for (let i = 0; i < 4; i++) {
+    const d = seats.get(i),
+      seat = el('seat' + i)
+    if (!d) seat.style.setProperty('--turn', '0')
+    seat.classList.toggle('occupied', !!d || settings.fill)
+    seat.classList.toggle('ready', !!d?.ready)
+    el('seatlabel' + i).textContent = d
+      ? d.connected
+        ? d.ready
+          ? 'Ready!'
+          : 'Connected'
+        : 'Reconnecting'
+      : fixed
+        ? fixed.includes(i)
+          ? 'Return here'
+          : tournament.cpu.includes(i)
+            ? 'CPU'
+            : 'Reserved'
+        : settings.fill
+          ? solo() && seats.size
+            ? 'CPU'
+            : 'CPU · Join'
+          : 'Open seat'
+    btn('drop' + i).hidden = !d
+    btn('drop' + i).onclick = () => {
+      if (d) {
+        room.kick(i + 1)
+        seats.delete(i)
+        lobby()
+      }
+    }
+  }
+  el('tip').textContent =
+    solo() && !seats.size
+      ? 'Start on the keyboard or scan to use one phone'
+      : settings.mode === 'trial' && seats.size > 1
+        ? 'For time trials, keep one driver on the grid'
+        : !enough && fixed
+          ? 'Cup drivers · ' +
+            fixed.map((i) => 'P' + (i + 1) + ' ' + names[i]).join(' / ')
+          : !enough && seats.size
+            ? 'Add a phone or enable CPUs in setup'
+            : everyone
+              ? 'Everyone’s ready!'
+              : seats.size
+                ? 'Steer to test, then tap Ready on each phone'
+                : 'Scan the QR code with your phone to race'
+  btn('start').disabled =
+    !loaded || (!(solo() && !seats.size) && (!everyone || !enough)) || pending
+  btn('single').disabled = !loaded || seats.size > 1 || pending
+  btn('single').textContent = solo()
+    ? levelName[settings.skill] + ' · Change'
+    : 'Single player'
+  btn('demo').hidden = solo()
+  btn('single').title =
+    seats.size > 1
+      ? 'Keep one phone connected to race solo.'
+      : 'Race against three computer drivers'
+  btn('demo').disabled = !loaded || !!seats.size || pending
+}
+function linkLost(i: number) {
+  const d = seats.get(i)
+  if (!d || !d.connected) return
+  d.connected = false
+  d.ready = false
+  d.input = neutral()
+  d.missing = performance.now()
+  event('lost P' + (i + 1))
+  if (phase === 'lobby') {
+    el('seat' + i).style.setProperty('--turn', '0')
+    lobby()
+    return
+  }
+  if (!demo && race.karts.some((k) => k.seat === i && active(k))) {
+    if (qualifies) stats.drops++
+    pause('Controller disconnected')
+  }
+}
+function listen() {
+  room.on('join', ({ slot }) => {
+    if (seats.get(slot - 1)?.connected) linkLost(slot - 1)
+    room.send(slot, { t: 'identify' })
+  })
+  room.on('message', ({ slot, data }) => {
+    const v = message.safeParse(data)
+    if (!v.success) return
+    const m = v.data,
+      i = slot - 1
+    let d = seats.get(i)
+    if (m.t === 'hello') {
+      const fixed = lockedSeats()
+      const freshBinding = !d || !d.connected
+      const soloFull = solo() && !d && seats.size > 0
+      if (
+        soloFull ||
+        (d && d.token !== m.token) ||
+        (!d &&
+          (phase !== 'lobby' || pending || (fixed && !fixed.includes(i)))) ||
+        demo
+      ) {
+        const next =
+          phase === 'lobby' && !pending && !demo && !soloFull
+            ? (fixed ?? grid).find((s) => !seats.has(s))
+            : undefined
+        room.send(slot, {
+          t: 'denied',
+          solo: soloFull,
+          retry: next === undefined ? undefined : next + 1,
+        })
+        room.kick(slot)
+        return
+      }
+      if (!d || !d.connected) {
+        d = {
+          use: 0,
+          token: m.token,
+          gen: randomId(),
+          seq: -1,
+          ready: false,
+          connected: true,
+          missing: 0,
+          last: performance.now(),
+          input: neutral(),
+          needsNeutral: true,
+        }
+        seats.set(i, d)
+        event('bound P' + (i + 1))
+        play('join', i)
+      }
+      send(i)
+      if (personal() && freshBinding) sendView(i, true)
+      if (phase === 'lobby') lobby()
+      return
+    }
+    if (!d || m.gen !== d.gen) return
+    if (m.t === 'bye') {
+      if (phase === 'lobby' || phase === 'results') {
+        seats.delete(i)
+        if (phase === 'lobby') lobby()
+      } else linkLost(i)
+      return
+    }
+    if (!d.connected) {
+      room.send(slot, { t: 'identify' })
+      return
+    }
+    if (m.seq <= d.seq || m.epoch !== epoch) return
+    d.last = performance.now()
+    d.seq = m.seq
+    if (d.needsNeutral) {
+      if (m.steer || m.brake) return
+      d.needsNeutral = false
+      d.use = m.use ?? 0
+    }
+    const use =
+      d.input.use || ((m.use ?? 0) > d.use && phase === 'race' && !m.brake)
+    d.use = Math.max(d.use, m.use ?? 0)
+    d.input = { steer: m.steer, brake: m.brake, use }
+    if (phase === 'lobby')
+      el('seat' + i).style.setProperty('--turn', String(m.steer))
+    if ((phase === 'lobby' || phase === 'pause') && m.ready !== d.ready) {
+      d.ready = m.ready
+      send(i)
+      if (phase === 'lobby') lobby()
+      if (d.ready) play('ready', i)
+    }
+  })
+  room.on('leave', ({ slot }) => linkLost(slot - 1))
+  room.on('status', (state) => {
+    warn(
+      state === 'connected'
+        ? ''
+        : state === 'closed'
+          ? 'Room closed. Reload to start a new room.'
+          : 'Server connection lost. Reconnecting…',
+    )
+    if (
+      state !== 'connected' &&
+      !demo &&
+      (phase === 'race' || phase === 'countdown')
+    ) {
+      seats.forEach((d, i) => {
+        if (d.connected) linkLost(i)
+      })
+    }
+    if (state === 'connected')
+      for (let i = 1; i <= 4; i++)
+        if (room.connected(i)) room.send(i, { t: 'identify' })
+  })
+}
+function reset() {
+  if (pending) return
+  cup.interrupt()
+  cup = tournament
+  resultBySeat.clear()
+  el('confetti')?.remove()
+  warn('')
+  qualifies = false
+  demo = false
+  resuming = false
+  race = createRace([])
+  trial = undefined
+  el('shade').hidden = true
+  el('game').hidden = true
+  el('lobby').hidden = false
+  btn('pause').hidden = true
+  seats.forEach((d) => (d.ready = false))
+  fresh('lobby')
+  sendView()
+  lobby()
+}
+function stage() {
+  const set = race.karts.filter((k) => race.views?.includes(k.seat))
+  el('views').className = 'players' + set.length
+  el('views').innerHTML =
+    set
+      .map(
+        (
+          k,
+        ) => `<div class="pane" style="--c:${colors[k.seat]}" id="pane${k.seat}">
+ <b class="flag">${symbols[k.seat]} P${k.seat + 1} · ${names[k.seat]}</b><b class="place"></b>
+ <div class="turnhint"><svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" d="M3 30V14a7 7 0 017-7h7V1l13 10-13 10v-6h-5a2 2 0 00-2 2v13z"/></svg><span></span></div><div class="charge" hidden><i></i></div><div class="prize"></div><div class="indicator"></div><div class="progress"><div></div></div><span class="distance"></span>
+ <div class="over"></div></div>`,
+      )
+      .join('') +
+    (set.length === 3 ? '<div class="standings" id="standings"></div>' : '')
+  el('lobby').hidden = true
+  el('game').hidden = false
+  btn('pause').hidden = false
+  race.karts.forEach(hud)
+}
+async function begin(isDemo: boolean) {
+  if (!loaded || pending || (!isDemo && btn('start').disabled)) return
+  if (phase === 'lobby') cup = isDemo ? new CupHost(true) : tournament
+  const previous = demo
+  demo = isDemo
+  const { people, all, cpu } = roster()
+  pending = true
+  try {
+    let seed = crypto.getRandomValues(new Uint32Array(1))[0]
+    if (settings.mode === 'cup') {
+      if (
+        cup.active &&
+        !demo &&
+        !(await confirmGame(
+          'Returning drivers',
+          people.map((i) => 'P' + (i + 1) + ' ' + names[i]).join(' · '),
+          'Same drivers',
+        ))
+      ) {
+        demo = previous
+        return
+      }
+      const encoded = new TextEncoder().encode(JSON.stringify(course))
+      const hash = Array.from(
+        new Uint8Array(await crypto.subtle.digest('SHA-256', encoded)),
+        (x) => x.toString(16).padStart(2, '0'),
+      ).join('')
+      seed = await cup.begin(
+        all,
+        {
+          key: settings.key,
+          hash,
+          difficulty: settings.skill,
+          hazards: settings.hazards,
+        },
+        settings.steal,
+        cpu,
+      )
+    }
+    if (
+      !demo &&
+      people.some((i) => !seats.get(i)?.ready || !seats.get(i)?.connected)
+    ) {
+      cup.interrupt()
+      throw Error('All drivers must be ready.')
+    }
+    warn('')
+    el('confetti')?.remove()
+    replay.clear()
+    lastInput.clear()
+    notified.clear()
+    resultBySeat.clear()
+    rivals.clear()
+    race = configured(all, seed)
+    trial = undefined
+    if (settings.mode === 'trial') {
+      const bytes = new TextEncoder().encode(JSON.stringify(course))
+      const key = Array.from(
+        new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+        (b) => b.toString(16).padStart(2, '0'),
+      ).join('')
+      let cache: Storage | null = null
+      try {
+        cache = localStorage
+      } catch {}
+      trial = new Trial(
+        [key, settings.skill, !!course && settings.hazards].join('.'),
+        cache,
+      )
+      trial.update(race)
+    }
+    race.views = demo && splitDemo && !trial ? all : people
+    race.cpu = cpu
+    for (const i of cpu) rivals.set(i, new Rival(settings.skill))
+    qualifies = !demo && people.length === 4 && !course && !director && !multi()
+    readCourse()
+    stage()
+    resuming = false
+    countIn()
+  } catch (e) {
+    demo = previous
+    warn(String(e))
+  } finally {
+    pending = false
+    lobby()
+  }
+}
+btn('start').onclick = () => {
+  if (solo() && !seats.size) {
+    splitDemo = false
+    void begin(true)
+  } else void begin(false)
+}
+btn('demo').onclick = () => {
+  splitDemo = false
+  demoSeat = 0
+  void begin(true)
+}
+
+function countIn() {
+  el('shade').hidden = true
+  btn('pause').hidden = false
+  timer = performance.now() + 3000
+  countdown = 4
+  el('coach').innerHTML = demo
+    ? '<strong>P' +
+      (demoSeat + 1) +
+      ' · ' +
+      names[demoSeat] +
+      '</strong> <span><kbd>← →</kbd> Steer</span><span><kbd>Space</kbd> Brake</span>' +
+      (giftRows.length || battle() ? '<span><kbd>X</kbd> Item</span>' : '') +
+      (!trial && !director ? '<span><kbd>S</kbd> Views</span>' : '')
+    : battle()
+      ? 'Collect a gift, then tap it to play'
+      : 'Auto gas · Steer into a bend and let go on gold'
+  el('go').textContent = ''
+  fresh('countdown')
+  frameTime = 0
+  lastSent = -Infinity
+  render()
+}
+function overlay(
+  eyebrow: string,
+  title: string,
+  body: string,
+  items: [string, () => void][],
+) {
+  el('shade').hidden = false
+  btn('pause').hidden = true
+  el('eyebrow').textContent = eyebrow
+  el('title').textContent = title
+  el('body').innerHTML = body
+  el('options').replaceChildren()
+  for (const [i, [label, fn]] of items.entries()) {
+    const b = document.createElement('button')
+    b.className = 'btn ' + (i === 0 ? 'primary' : 'ghost')
+    b.textContent = label
+    b.onclick = fn
+    el('options').append(b)
+  }
+}
+function pause(reason: string) {
+  if (phase === 'countdown' && !resuming) {
+    reset()
+    return
+  }
+  if (phase !== 'race' && phase !== 'countdown' && phase !== 'pause') return
+  pauseReason = reason
+  resuming = true
+  if (phase !== 'pause') {
+    fresh('pause')
+    overlay('Pit stop', 'Race paused', '<p id="why"></p>', [
+      ['Resume', countIn],
+      [
+        'Back to lobby',
+        async () => {
+          if (
+            demo ||
+            (await confirmGame(
+              'Back to lobby?',
+              'This round will be abandoned.',
+              'Leave round',
+            ))
+          )
+            reset()
+        },
+      ],
+    ])
+    const b = document.createElement('button')
+    b.id = 'retire'
+    b.className = 'btn ghost'
+    b.textContent = 'Retire missing'
+    b.onclick = () => {
+      for (const k of race.karts)
+        if (active(k) && !rivals.has(k.seat) && !seats.get(k.seat)?.connected) {
+          if (race.arena) retireArena(race, k.seat)
+          else k.retired = true
+        }
+      if (race.arena && race.karts.filter(active).length <= 1) {
+        stepArena(race, new Map())
+        replay.capture(race)
+        results()
+        return
+      }
+      if (!race.karts.some(active)) results()
+    }
+    el('options').append(b)
+  }
+  pausedUI()
+}
+function pausedUI() {
+  const missing = race.karts.filter(
+    (k) =>
+      active(k) &&
+      !demo &&
+      !rivals.has(k.seat) &&
+      !seats.get(k.seat)?.connected,
+  )
+  const waiting = race.karts.filter(
+    (k) =>
+      active(k) && !demo && !rivals.has(k.seat) && !seats.get(k.seat)?.ready,
+  )
+  const remain = Math.ceil(
+    Math.max(
+      0,
+      ...missing.map(
+        (k) => 20000 - performance.now() + seats.get(k.seat)!.missing,
+      ),
+    ) / 1000,
+  )
+  el('why').textContent = missing.length
+    ? 'Waiting for ' +
+      missing.map((k) => 'P' + (k.seat + 1)).join(', ') +
+      '. Reopen the controller.' +
+      (remain ? '  ' + remain + 's' : '')
+    : waiting.length
+      ? 'Tap Ready on ' + waiting.map((k) => 'P' + (k.seat + 1)).join(', ')
+      : pauseReason
+  el('options').querySelector('button')!.disabled = !!waiting.length
+  btn('retire').hidden = !missing.length || !!remain
+}
+btn('pause').onclick = () => pause('Paused by host')
+async function endCup() {
+  try {
+    await cup.end()
+    reset()
+  } catch (e) {
+    warn(String(e))
+  }
+}
+async function recordCup() {
+  if (pending) return
+  pending = true
+  try {
+    await cup.commit(race)
+  } catch (e) {
+    overlay(
+      'Family cup',
+      'Save interrupted',
+      '<p id="saveError"></p>' + cup.html(),
+      [
+        ['Retry save', recordCup],
+        ['Export', () => cup.export()],
+        [
+          'End cup',
+          async () => {
+            if (
+              await confirmGame(
+                'End cup?',
+                'Delete saved standings and the unsaved heat?',
+                'Delete cup',
+              )
+            )
+              void endCup()
+          },
+        ],
+      ],
+    )
+    el('saveError').textContent = String(e)
+    return
+  } finally {
+    pending = false
+  }
+  race.karts.forEach((k) =>
+    resultBySeat.set(
+      k.seat,
+      (cup.finished ? cup.title + ' · ' : '') +
+        (k.finish === null ? 'DNF' : clock(k.finish)) +
+        ' · ' +
+        cup.total(k.seat) +
+        ' pts',
+    ),
+  )
+  broadcast()
+  overlay(demo ? 'Practice cup' : 'Family cup', cup.title, cup.html(), [
+    [
+      cup.finished ? 'Finish cup' : 'Next heat',
+      cup.finished ? endCup : () => (demo ? begin(true) : reset()),
+    ],
+    ...replayAction(),
+    ['Export scores', () => cup.export()],
+    ...(cup.finished ? [] : [['Lobby', reset] as [string, () => void]]),
+  ])
+  celebrate()
+}
+function results() {
+  if (phase === 'results') return
+  fresh('results')
+  if (qualifies && race.karts.every((k) => k.finish !== null)) stats.races++
+  play('win')
+  const mark = passport.finish(settings.key, race)
+  const trip =
+    mark && destination(settings.key)
+      ? stampMessage(settings.key, passport, mark)
+      : ''
+  const next = passport.next(settings.key)
+  const visitNext: [string, () => void][] =
+    (settings.mode === 'race' || solo()) && settings.key !== 'studio'
+      ? [['Next · ' + stops[next], () => void visit(next, true)]]
+      : []
+  if (settings.mode === 'cup') {
+    overlay('Family cup', 'Saving heat…', '', [])
+    void recordCup()
+    return
+  }
+  const a = race.arena
+  const list = a ? arenaOrder(race) : ordered(race)
+  const winners = a
+    ? arenaWinners(race)
+    : list
+        .filter((k) => k.finish !== null && k.finish === list[0].finish)
+        .map((k) => k.seat)
+  const outcome = solo() ? soloRecord(settings.key, settings.skill, race) : null
+  const run = trial?.finish(race)
+  const title =
+    run?.title ??
+    (winners.length === 0
+      ? 'No finishers'
+      : winners.length > 1
+        ? a
+          ? 'Shared victory!'
+          : 'Photo finish • Tie'
+        : names[winners[0]] + ' wins!')
+  const rows = list
+    .map((k) => {
+      const i = k.seat,
+        d = a?.drivers[i]
+      const detail = d
+        ? d.withdrawn
+          ? 'Retired'
+          : d.balloons + ' left'
+        : k.finish === null
+          ? 'DNF'
+          : clock(k.finish)
+      resultBySeat.set(
+        i,
+        (run ? title : winners.includes(i) ? 'You won!' : title) +
+          ' · ' +
+          detail,
+      )
+      return (
+        '<div class="line"><b style="color:' +
+        colors[i] +
+        '">' +
+        portrait(i) +
+        (rivals.has(i) ? 'CPU' : 'Player ' + (i + 1)) +
+        ' · ' +
+        names[i] +
+        '</b><span>' +
+        detail +
+        '</span></div>'
+      )
+    })
+    .join('')
+  broadcast()
+  overlay(
+    run
+      ? 'Time trial'
+      : solo()
+        ? 'Single player · ' + levelName[settings.skill]
+        : demo
+          ? 'Keyboard rehearsal'
+          : a
+            ? 'Balloon battle'
+            : 'Finish line',
+    title,
+    rows +
+      (outcome
+        ? soloResult(outcome)
+        : run
+          ? '<p class="award">' + run.detail + '</p>'
+          : showAwards(race)) +
+      trip,
+    [
+      [
+        demo ? 'Drive again' : a ? 'Battle again' : 'Race again',
+        () => (demo ? begin(true) : reset()),
+      ],
+      ...visitNext,
+      ...(solo()
+        ? [
+            [
+              'Difficulty',
+              () => {
+                reset()
+                showSetup(settings)
+              },
+            ] as [string, () => void],
+          ]
+        : []),
+      ...replayAction(),
+      ['Lobby', reset],
+      ...(!demo && !solo()
+        ? [
+            [
+              'Change players',
+              () => {
+                room.close()
+                location.reload()
+              },
+            ] as [string, () => void],
+          ]
+        : []),
+    ],
+  )
+  if (visitNext.length) {
+    const nextButton = el('options').children[1]
+    nextButton.id = 'tripNext'
+  }
+  if (trip) btn('tripReview').onclick = () => openTrip(passport)
+  if (winners.length) celebrate()
+}
+
+const places = ['1st', '2nd', '3rd', '4th']
+function hud(k: Race['karts'][number]) {
+  const i = k.seat,
+    pane = el('pane' + i)
+  if (!pane || !race.views?.includes(i)) return
+  const set = (s: string, t: string) => {
+    const node = pane.querySelector(s)!
+    if (node.textContent !== t) node.textContent = t
+  }
+  const driver = race.arena?.drivers[i]
+  if (driver) {
+    set(
+      '.place',
+      driver.withdrawn ? 'Out' : '♥ '.repeat(driver.balloons).trim() || 'Out',
+    )
+    set(
+      '.distance',
+      driver.shield
+        ? 'Shield'
+        : driver.protection
+          ? 'Protected'
+          : driver.aim !== null
+            ? 'Aim · ' + names[driver.aim]
+            : active(k)
+              ? 'Find a gift'
+              : 'Watching',
+    )
+    set('.prize', driver.held ? driver.held + (demo ? ' · X' : '') : '')
+    pane.querySelector<HTMLElement>('.prize')!.style.backgroundColor = '#5b38a8'
+    pane.querySelector<HTMLElement>('.progress')!.hidden = true
+    set('.over', k.retired ? 'Spectating' : '')
+    pane.querySelector('.over')!.classList.toggle('out', k.retired)
+    return
+  }
+  guide(k, pane, settings.skill !== 'hard' && !rivals.has(i))
+  const meter = pane.querySelector<HTMLElement>('.charge')!
+  const charge = k.drift?.charge ?? 0
+  meter.hidden = !charge || !active(k)
+  meter.classList.toggle('hot', charge >= 18)
+  meter.querySelector('i')!.style.width = (charge / 30) * 100 + '%'
+  set(
+    '.place',
+    trial
+      ? trial.best
+        ? 'Best ' + clock(trial.best)
+        : 'Time trial'
+      : places[rank(race, k) - 1],
+  )
+  set(
+    '.distance',
+    Math.max(0, Math.round(k.s)) + ' / ' + Math.round(LENGTH) + ' m',
+  )
+  const inp = lastInput.get(i)
+  set(
+    '.indicator',
+    active(k)
+      ? inp?.brake
+        ? 'BRAKE'
+        : inp?.steer
+          ? inp.steer < 0
+            ? '◀'
+            : '▶'
+          : ''
+      : '',
+  )
+  const prize = pane.querySelector<HTMLElement>('.prize')!
+  const text =
+    (charge >= 18
+      ? 'RELEASE!'
+      : k.drift?.burst
+        ? 'CORNER BOOST'
+        : k.drift?.slow
+          ? 'SAND'
+          : k.drift?.grip
+            ? 'SLIPPERY'
+            : '') ||
+    k.gift.notice ||
+    (k.gift.ticks
+      ? '» TURBO'
+      : k.gift.held
+        ? { Dash: '» Dash', Swap: '⇄ Swap', 'Catch-up': 'ϟ Catch-up' }[
+            k.gift.held
+          ] + (demo && i === demoSeat ? ' · X' : '')
+        : '')
+  set('.prize', active(k) ? text : '')
+  prize.style.backgroundColor =
+    charge >= 18 || k.drift?.burst || k.gift.ticks
+      ? '#007472'
+      : k.gift.held === 'Swap'
+        ? '#6f3ab8'
+        : k.gift.held === 'Catch-up'
+          ? '#008561'
+          : '#9e5100'
+  set(
+    '.over',
+    k.retired
+      ? battle()
+        ? 'Spectating'
+        : 'Retired'
+      : k.finish !== null
+        ? 'Finished  ' + clock(k.finish)
+        : '',
+  )
+  pane.querySelector<HTMLElement>('.progress div')!.style.width =
+    Math.max(0, Math.min(100, (k.s / LENGTH) * 100)) + '%'
+}
+let last = 0,
+  acc = 0,
+  awaitingStartUntil = 0
+const lastInput = new Map<number, Input>()
+function frame(now: number) {
+  requestAnimationFrame(frame)
+  if (audio)
+    music(
+      audio,
+      race,
+      settings.music &&
+        sound &&
+        phase === 'race' &&
+        document.hasFocus() &&
+        !document.hidden,
+    )
+  if (audio)
+    engineSound(
+      audio,
+      race,
+      sound && phase === 'race' && document.hasFocus() && !document.hidden,
+    )
+  let elapsed = Math.max(0, now - last)
+  last = now
+  if (phase !== 'race' && phase !== 'countdown') return
+  if (phase === 'countdown') {
+    const time = Math.max(0, Math.ceil((timer - performance.now()) / 1000))
+    if (countdown !== time) {
+      countdown = time
+      el('go').textContent = (time || 'GO!') + ''
+      if (time) broadcast()
+      play(time ? 'count' : 'go')
+    }
+    if (!time) {
+      checkPads()
+      if (phase !== 'countdown') return
+      fresh('race')
+      timer = now + 700
+      elapsed = 0
+      acc = 0
+      awaitingStartUntil = demo ? 0 : performance.now() + 1500
+    }
+  } else {
+    // Hold the starting grid until all active pads acknowledge this epoch
+    // with neutral controls. A slow scene transition cannot start a kart early.
+    if (awaitingStartUntil) {
+      if (!allowStart()) return
+      elapsed = 0
+      timer = now + 700
+      awaitingStartUntil = 0
+    }
+    if (qualifies) frameTime += elapsed
+    if (!demo && elapsed > 500) {
+      if (frameTime) stats.frames.push(frameTime)
+      frameTime = 0
+      pause('Display interrupted')
+      return
+    }
+    if (now >= timer) el('go').textContent = ''
+    for (const k of race.karts) {
+      if (!rivals.has(k.seat))
+        lastInput.set(
+          k.seat,
+          demo
+            ? {
+                steer:
+                  Number(keys.has('ArrowRight') || keys.has('KeyD')) -
+                  Number(keys.has('ArrowLeft') || keys.has('KeyA')),
+                brake: keys.has('Space') || keys.has('ArrowDown'),
+                use: keyboardUse,
+              }
+            : (seats.get(k.seat)?.input ?? neutral()),
+        )
+    }
+    acc += (elapsed * HZ) / 1000
+    if (!demo) checkPads()
+    if (phase !== 'race') {
+      if (frameTime) stats.frames.push(frameTime)
+      frameTime = 0
+      return
+    }
+    let steps = 0
+    while (acc >= 1 && !race.done && steps < 5) {
+      const before = race.karts.map((k) => {
+        const d = race.arena?.drivers[k.seat]
+        return {
+          held: d?.held ?? k.gift.held,
+          lives: d?.balloons,
+          bursts: k.drift?.chains ?? 0,
+        }
+      })
+      for (const k of race.karts) {
+        const ai = rivals.get(k.seat)
+        if (ai)
+          lastInput.set(
+            k.seat,
+            race.arena ? arenaBot(race, k, settings.skill) : ai.input(race, k),
+          )
+      }
+      if (race.arena) stepArena(race, lastInput)
+      else
+        step(race, lastInput, settings.mode === 'cup' ? cup.onSwap : undefined)
+      trial?.update(race)
+      replay.capture(race)
+      acc--
+      steps++
+      keyboardUse = false
+      lastInput.forEach((input) => {
+        if (input.use) input.use = false
+      })
+      race.karts.forEach((k, index) => {
+        const d = race.arena?.drivers[k.seat],
+          prev = before[index]
+        const held = d?.held ?? k.gift.held
+        if (prev.held !== held || prev.lives !== d?.balloons) {
+          if (!demo) send(k.seat)
+          if (prev.lives !== d?.balloons) play('pop', k.seat)
+          else if (!rivals.has(k.seat))
+            play(held ? 'pickup' : (prev.held ?? 'pickup'), k.seat)
+        }
+        if ((k.drift?.chains ?? 0) > prev.bursts && !rivals.has(k.seat))
+          play('boost', k.seat)
+      })
+    }
+    if (acc >= 1) {
+      acc %= 1
+      if (!demo) event('Dropped simulation backlog')
+    }
+    if (!demo)
+      for (const k of race.karts)
+        if (!active(k) && !notified.has(k.seat)) {
+          notified.add(k.seat)
+          send(k.seat)
+          event('Finish P' + (k.seat + 1))
+        }
+    if (race.done) results()
+  }
+  const seconds = (race.deadline - (race.tick * 1000) / HZ) / 1000
+  el('clock').textContent =
+    phase === 'countdown'
+      ? battle()
+        ? 'Balloon Park'
+        : course?.name || 'Snow Circuit'
+      : race.arena || seconds <= 45
+        ? Math.max(0, Math.ceil(seconds)) + ' s left'
+        : clock((race.tick * 1000) / HZ).slice(0, -1)
+  race.karts.forEach(hud)
+  if (race.views?.length === 3)
+    el('standings').innerHTML = (race.arena ? arenaOrder(race) : ordered(race))
+      .map(
+        (k, i) =>
+          '<b style="color:' +
+          colors[k.seat] +
+          '">' +
+          (race.arena
+            ? race.arena.drivers[k.seat].balloons + ' ♥'
+            : places[rank(race, k) - 1]) +
+          ' · ' +
+          (rivals.has(k.seat) ? 'CPU ' : 'P' + (k.seat + 1) + ' ') +
+          names[k.seat] +
+          '</b>',
+      )
+      .join('')
+  // The grid has already rendered. Keep both GO transition frames free
+  // for the phone handshake until a simulation tick can move the karts.
+  if (
+    phase !== 'countdown' &&
+    (phase !== 'race' || elapsed > 0) &&
+    render(phase === 'race') &&
+    frameTime > 0
+  ) {
+    stats.frames.push(frameTime)
+    frameTime = 0
+  }
+  if (personal() && !demo && now - lastSent >= 1000 / 12) {
+    lastSent = now
+    sendView()
+  } else if (
+    !demo &&
+    !personal() &&
+    !battle() &&
+    phase === 'race' &&
+    now - lastSent >= 125
+  ) {
+    lastSent = now
+    broadcast()
+  }
+}
+window.addEventListener('resize', () => {
+  if (track && phase === 'countdown') render()
+})
+function allowStart() {
+  const waiting = race.karts.filter(
+    (k) => active(k) && seats.get(k.seat)?.needsNeutral,
+  )
+  if (!waiting.length) return true
+  if (performance.now() >= awaitingStartUntil)
+    for (const k of waiting) linkLost(k.seat)
+  return false
+}
+function checkPads() {
+  const now = performance.now()
+  // Warm-up is neutral. Socket leave events still cancel countdown immediately.
+  if (!loaded || (phase === 'countdown' && now < timer)) return
+  if (phase === 'race' && awaitingStartUntil && now < awaitingStartUntil) return
+  for (const [i, d] of seats)
+    if (
+      d.connected &&
+      now - d.last >
+        (phase === 'lobby' && (!d.ready || pending)
+          ? 6000
+          : phase === 'race' || phase === 'countdown'
+            ? 350
+            : 1600)
+    )
+      linkLost(i)
+}
+setInterval(() => {
+  checkPads()
+  if (phase === 'pause') pausedUI()
+}, 40)
+window.addEventListener('keydown', (e) => {
+  if (
+    document.documentElement.classList.contains('replaying') ||
+    document.querySelector('dialog[open]')
+  )
+    return
+  if (!e.repeat && demo && phase === 'race' && e.code === 'KeyX')
+    keyboardUse = true
+  if (
+    demo &&
+    ['ArrowLeft', 'ArrowRight', 'Space', 'KeyA', 'KeyD', 'ArrowDown'].includes(
+      e.code,
+    )
+  ) {
+    e.preventDefault()
+    keys.add(e.code)
+  }
+  if (!e.repeat && e.key.toLowerCase() === 'v' && loaded) changeView()
+  if (!e.repeat && e.key.toLowerCase() === 'p' && phase === 'race')
+    pause('Paused by host')
+  if (
+    !e.repeat &&
+    demo &&
+    phase === 'race' &&
+    e.code === 'KeyS' &&
+    !trial &&
+    !director
+  ) {
+    splitDemo = !splitDemo
+    race.views = splitDemo ? grid : [demoSeat]
+    stage()
+  }
+  if (e.key === 'Escape' && demo && !pending) reset()
+})
+window.addEventListener('keyup', (e) => keys.delete(e.code))
+window.addEventListener('blur', () => {
+  keys.clear()
+  if (phase === 'race' || phase === 'countdown') pause('Window lost focus')
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause('Window hidden')
+})
+async function boot() {
+  try {
+    setRoute(
+      battle() ? null : circuits[settings.key][2](),
+      settings.mode !== 'trial',
+    )
+  } catch {
+    settings.key = 'snow'
+    settings.steal = false
+    setRoute(null)
+    warn('Could not load that circuit. Using Snow Circuit.')
+  }
+  try {
+    if ((await tournament.load()) && settings.mode === 'cup') {
+      const saved = tournament.course()!
+      if (tournament.finished) {
+        overlay('Saved tournament', tournament.title, tournament.html(), [
+          ['Finish cup', endCup],
+          ['Export scores', () => tournament.export()],
+        ])
+      } else {
+        const key = saved.key as Options['key']
+        setRoute(circuits[key][2](), true)
+        settings = {
+          mode: 'cup',
+          music: settings.music,
+          key,
+          skill: saved.difficulty as Options['skill'],
+          hazards: saved.hazards,
+          steal: tournament.steal,
+          fill: !!tournament.cpu.length,
+        }
+      }
+    }
+  } catch (e) {
+    warn('Saved cup unavailable. ' + String(e))
+  }
+  modeName()
+  lobby()
+  try {
+    sessionStorage.removeItem('joinstick:host')
+  } catch {}
+  config = await (await fetch('/config')).json()
+  if (config.remote && query.get('tv') !== 'split') director = true
+  address = config.addresses[0] || ''
+  room = await host({ slots: 4, server: location.origin })
+  listen()
+  if (config.remote) {
+    await refreshInvite()
+    setInterval(() => refreshInvite().catch((e) => warn(String(e))), 600000)
+  } else showQR()
+  btn('manual').disabled = btn('chooser').disabled = false
+  event('QR visible')
+  fresh('lobby')
+  const { Track } = await import('../../packages/view')
+  track = new Track(el<HTMLCanvasElement>('track'))
+  track.draw(configured(grid))
+  loaded = true
+  lobby()
+  requestAnimationFrame(frame)
+}
+boot().catch((err) => {
+  console.error(err)
+  warn(
+    'Could not start the race room. Enable hardware acceleration in Chrome, then reload. ' +
+      err.message,
+  )
+})

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Track Studio · Family Kart</title>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/host/" aria-label="Family Kart race room"
+        ><b>FAMILY <em>KART</em></b></a
+      >
+      <span class="divider"></span>
+      <h1>Track Studio</h1>
+      <nav>
+        <button id="new" title="Start with a blank grid">
+          <span data-icon="plus"></span>New
+        </button>
+        <button id="load" title="Open a project, race export or closed GeoJSON">
+          <span data-icon="folder"></span>Open
+        </button>
+        <button id="save"><span data-icon="save"></span>Save</button>
+        <button id="export">
+          <span data-icon="download"></span>Export race
+        </button>
+        <input
+          hidden
+          type="file"
+          id="file"
+          accept=".json,.geojson,application/json,application/geo+json"
+        />
+      </nav>
+    </header>
+    <main>
+      <section class="workspace">
+        <div id="map">
+          <div id="tiles"></div>
+          <svg
+            id="canvas"
+            aria-label="Circuit editor"
+            role="application"
+            tabindex="0"
+          ></svg>
+        </div>
+        <div class="tools" aria-label="Drawing tools">
+          <button data-mode="pan"><span data-icon="move"></span>Pan</button>
+          <button data-mode="draw"><span data-icon="route"></span>Road</button>
+          <button data-mode="landmarks">
+            <span data-icon="house"></span>Landmark
+          </button>
+          <button data-mode="hazards">
+            <span data-icon="hazard"></span>Hazard
+          </button>
+        </div>
+        <div class="history">
+          <button id="undo" title="Undo (⌘ or Ctrl + Z)" aria-label="Undo">
+            <span data-icon="undo"></span>
+          </button>
+          <button
+            id="redo"
+            title="Redo (⌘ or Ctrl + Shift + Z)"
+            aria-label="Redo"
+          >
+            <span data-icon="redo"></span>
+          </button>
+        </div>
+        <div class="zoom">
+          <button id="in" title="Zoom in" aria-label="Zoom in">
+            <span data-icon="plus"></span>
+          </button>
+          <button id="out" title="Zoom out" aria-label="Zoom out">
+            <span data-icon="minus"></span>
+          </button>
+          <button id="fit" title="Fit circuit" aria-label="Fit circuit">
+            <span data-icon="fit"></span>
+          </button>
+        </div>
+        <div class="coords">
+          <span id="scale"></span><span id="location"></span>
+        </div>
+        <a
+          id="credit"
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noreferrer"
+          hidden
+          >© OpenStreetMap contributors</a
+        >
+        <div id="tip"></div>
+      </section>
+      <aside>
+        <div class="scroll">
+          <section>
+            <select id="circuits" aria-label="Open a family circuit">
+              <option value="">Open a family circuit…</option>
+            </select>
+            <label class="kicker" for="name">Circuit name</label>
+            <input id="name" maxlength="48" autocomplete="off" />
+            <div class="stats">
+              <div><b id="length"></b><span>Distance</span></div>
+              <div><b id="pins"></b><span>Road pins</span></div>
+              <div><b id="time"></b><span>Est. lap</span></div>
+            </div>
+            <p id="issue" role="status"></p>
+          </section>
+          <section id="inspector"></section>
+          <section>
+            <h2>Road settings</h2>
+            <label class="line" for="smooth"
+              >Corner smoothing <b id="smoothValue"></b
+            ></label>
+            <input id="smooth" type="range" min="0" max="100" />
+            <div class="buttons">
+              <button id="reverse">
+                <span data-icon="reverse"></span>Reverse</button
+              ><button id="preview">
+                <span data-icon="eye"></span>Preview
+              </button>
+            </div>
+          </section>
+          <section>
+            <h2>Map position</h2>
+            <p class="small" id="gridNote"></p>
+            <details id="geocoder" hidden>
+              <summary>Find a US location</summary>
+              <p class="small">
+                Search sends your typed location to Photon by komoot. Your draft
+                stays on this device.
+              </p>
+              <form id="findPlace">
+                <input
+                  id="query"
+                  aria-label="US location"
+                  type="search"
+                  required
+                  minlength="3"
+                  maxlength="180"
+                  autocomplete="off"
+                  placeholder="Place, city, state"
+                />
+                <button id="search" type="submit">Search</button>
+              </form>
+              <div id="searchNote" role="status"></div>
+              <div id="places"></div>
+              <a
+                class="small"
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+                >© OpenStreetMap contributors</a
+              >
+            </details>
+            <form id="locate">
+              <div class="pair">
+                <label
+                  >Latitude<input
+                    type="number"
+                    id="lat"
+                    min="-84"
+                    max="84"
+                    required
+                    step="any"
+                /></label>
+                <label
+                  >Longitude<input
+                    type="number"
+                    id="lon"
+                    min="-180"
+                    max="180"
+                    required
+                    step="any"
+                /></label>
+              </div>
+              <button id="move" type="submit">Move circuit here</button>
+            </form>
+            <label id="mapLayer" class="toggle" hidden
+              ><input type="checkbox" id="online" />Show OpenStreetMap
+              streets</label
+            >
+            <p id="mapPrivacy" class="small" hidden>
+              Optional. Map tiles send the visible area to OpenStreetMap. Turn
+              off to stay on the offline grid.
+            </p>
+          </section>
+          <section>
+            <div class="line">
+              <h2>Course objects</h2>
+              <b id="objCount"></b>
+            </div>
+            <div id="objects"></div>
+          </section>
+          <section>
+            <p class="small">
+              Open accepts projects, exported races and closed GeoJSON lines.
+              Save keeps location data in a private project. Race exports
+              contain local geometry and the names you choose. Avoid addresses
+              and personal details.
+            </p>
+            <button id="sample">Open example circuit</button>
+          </section>
+        </div>
+        <footer>
+          <button id="play"><span data-icon="play"></span>Send to game</button>
+          <div id="autosave">Stored on this device</div>
+        </footer>
+      </aside>
+    </main>
+    <div id="notice" hidden role="alert"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

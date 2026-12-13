@@ -1,0 +1,321 @@
+import { el, type Status } from '../../packages/contracts'
+import { courseReceiver } from '../../packages/contracts/course'
+import { setRoute, type Race } from '../../packages/sim'
+import { raceHud, resetHud } from './hud'
+import type { Track } from '../../packages/view'
+
+type View = { t: 'view'; epoch: number; race: Race | null }
+type Snapshot = { time: number; race: Race }
+
+// This is strictly a presentation buffer. Never advance the simulation on a phone.
+// Aim one packet behind (12 Hz) and keep the most recent position on late packets.
+function interpolate(samples: Snapshot[], now: number): Race {
+  const at = now - delayMs
+  while (samples.length > 1 && samples[1].time <= at) samples.shift()
+  const [a, b] = samples
+  if (!b || at <= a.time) return a.race
+  const mix = (at - a.time) / (b.time - a.time)
+  const lerp = (x: number, y: number) => x + (y - x) * mix
+  const result: Race = {
+    ...a.race,
+    tick: lerp(a.race.tick, b.race.tick),
+    karts: a.race.karts.map((k, i) => {
+      const next = b.race.karts[i]
+      if (!next || next.seat !== k.seat || k.resets !== next.resets) return k
+      return {
+        ...k,
+        s: lerp(k.s, next.s),
+        x: lerp(k.x, next.x),
+        v: lerp(k.v, next.v),
+        turn: lerp(k.turn, next.turn),
+      }
+    }),
+  }
+  if (a.race.ghost && b.race.ghost) {
+    const g = a.race.ghost,
+      h = b.race.ghost
+    result.ghost = {
+      ...g,
+      s: lerp(g.s, h.s),
+      x: lerp(g.x, h.x),
+      turn: lerp(g.turn, h.turn),
+    }
+  }
+  // Arena karts steer freely. Follow the shortest rotation over ±π and
+  // leave teleports, pickups, eliminations and hits to the next snapshot.
+  if (a.race.arena && b.race.arena) {
+    const arena = a.race.arena
+    const next = b.race.arena
+    const drivers = { ...arena.drivers }
+    for (const k of a.race.karts) {
+      const start = drivers[k.seat],
+        end = next.drivers[k.seat]
+      if (
+        !end ||
+        !start ||
+        k.resets !== b.race.karts.find((d) => d.seat === k.seat)?.resets
+      )
+        continue
+      const angle = end.yaw - start.yaw
+      drivers[k.seat] = {
+        ...start,
+        x: lerp(start.x, end.x),
+        z: lerp(start.z, end.z),
+        yaw: start.yaw + Math.atan2(Math.sin(angle), Math.cos(angle)) * mix,
+      }
+    }
+    const effects = arena.effects.map((effect) => {
+      const end = next.effects.find((e) => e.id === effect.id)
+      return end
+        ? { ...effect, x: lerp(effect.x, end.x), z: lerp(effect.z, end.z) }
+        : effect
+    })
+    result.arena = { ...arena, drivers, effects }
+  }
+  return result
+}
+
+const canvas = el<HTMLCanvasElement>('chase')
+const controller = el('controller')
+const toggle = el<HTMLButtonElement>('camera')
+const label = el('viewLabel')
+const samples: Snapshot[] = []
+let receive = courseReceiver()
+let route: Parameters<typeof setRoute>[0] = null
+let status: Status | undefined
+let track: Track | undefined
+let pending = false
+let failed = false
+let controlsOnly = false
+let warmed = false
+let frame = 0
+// Start each session with a light grid preview. Limit GPU work if a handset
+// struggles with a chase camera. Input and snapshots keep their own clocks.
+let lastRender = 0,
+  lastDraw = 0,
+  consecutiveSlow = 0,
+  consecutiveFast = 0,
+  quality = 0.74
+function adapt(now: number) {
+  if (lastDraw) {
+    const ms = now - lastDraw
+    consecutiveSlow = ms > 64 ? consecutiveSlow + 1 : 0
+    consecutiveFast = ms < 46 ? consecutiveFast + 1 : 0
+    if (consecutiveSlow >= 5 && quality > 0.61) {
+      quality = 0.61
+      consecutiveSlow = 0
+    } else if (consecutiveFast >= 80 && quality < 0.94) {
+      quality = quality < 0.7 ? 0.74 : 0.94
+      consecutiveFast = 0
+    }
+  }
+  lastDraw = now
+}
+let lastWidth = 0
+let lastHeight = 0
+let version = 0
+let delayMs = 75
+
+function racing() {
+  return (
+    status &&
+    (!status.finished || status.mode === 'battle') &&
+    (status.phase === 'race' || status.phase === 'countdown')
+  )
+}
+function show(active = false, option = '') {
+  if (active !== controller.classList.contains('live')) {
+    controller.classList.toggle('live', active)
+    toggle.setAttribute('aria-pressed', String(active))
+  }
+  if (label.textContent !== option) {
+    label.textContent = option
+    toggle.hidden = !option
+    controller.classList.toggle('has-camera', !!option)
+  }
+}
+function stop() {
+  cancelAnimationFrame(frame)
+  frame = 0
+  samples.length = 0
+  delayMs = 75
+  resetHud()
+  show()
+}
+function dispose() {
+  version++
+  pending = warmed = false
+  track?.dispose()
+  track = undefined
+}
+function fail() {
+  failed = true
+  if (frame) cancelAnimationFrame(frame)
+  frame = 0
+  show(false, racing() ? 'Retry view' : '')
+  dispose()
+}
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
+  fail()
+})
+
+async function open() {
+  const request = version
+  pending = true
+  if (racing()) show(false, 'Loading…')
+  try {
+    const { Track } = await import('../../packages/view')
+    if (version !== request) return
+    if (!status) {
+      pending = false
+      return
+    }
+    setRoute(route, status.party)
+    track = new Track(canvas, true)
+    pending = false
+    schedule()
+  } catch {
+    if (version === request) fail()
+  }
+}
+function render(now: number) {
+  frame = 0
+  if (!track || !status || !samples.length || document.hidden) return
+  const playing = racing()
+  if (playing && now - samples[samples.length - 1].time > 1000) {
+    samples.length = 0
+    resetHud()
+    show(false, 'View paused')
+    return
+  }
+  if (playing && now - lastRender < 30) {
+    schedule()
+    return
+  }
+  lastRender = now
+  const race = interpolate(samples, now)
+  const driver = race.karts.find((k) => k.seat === status?.seat)
+  if (!driver) return
+  try {
+    // No devicePixelRatio multiplier. Limit fill rate on tablets and big phones.
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    // The grid is static. Keep receiving snapshots but don't enqueue
+    // duplicate draws while the other renderer warms up on the TV.
+    if (
+      status.phase === 'countdown' &&
+      controller.classList.contains('live') &&
+      width === lastWidth &&
+      height === lastHeight
+    ) {
+      schedule()
+      return
+    }
+    track.scale = Math.min(quality, 780 / Math.max(width, 1))
+    if (!track.draw(race, status.seat, true)) {
+      schedule()
+      return
+    }
+    if (status.phase === 'race') adapt(now)
+    else lastDraw = 0
+    lastWidth = width
+    lastHeight = height
+    warmed = true
+    if (playing) {
+      show(true, status.finished ? 'Results' : 'Controls')
+      schedule()
+    }
+  } catch {
+    fail()
+  }
+}
+function schedule() {
+  if (!samples.length || !status || document.hidden) return
+  if (!racing() && (status.phase !== 'lobby' || warmed)) return
+  if (controlsOnly || failed) {
+    show(false, racing() ? (failed ? 'Retry view' : 'Race view') : '')
+    return
+  }
+  if (pending || frame) return
+  if (!track) void open()
+  else frame = requestAnimationFrame(render)
+}
+
+toggle.onclick = () => {
+  if (failed) {
+    failed = false
+    controlsOnly = false
+  } else controlsOnly = !controlsOnly
+  if (controlsOnly) {
+    cancelAnimationFrame(frame)
+    frame = 0
+    show(false, 'Race view')
+  } else schedule()
+}
+
+export function cameraState(next?: Status) {
+  if (next && status && status.party !== next.party) {
+    stop()
+    dispose()
+  }
+  if (next && status?.mode !== next.mode) warmed = false
+  // The grid and the live race share one scene. Keep the last grid image
+  // during this transition so the buttons don't jump under a held thumb.
+  // Incoming packets are still checked against the new epoch below.
+  const starting =
+    next?.phase === 'race' &&
+    status?.phase === 'countdown' &&
+    status.gen === next.gen
+  if (
+    !next ||
+    status?.gen !== next.gen ||
+    (!starting && status.epoch !== next.epoch) ||
+    (next.finished && next.mode !== 'battle')
+  )
+    stop()
+  status = next
+}
+
+export function cameraMessage(data: object & { t: unknown }) {
+  if (data.t === 'course') {
+    const next = receive(data)
+    if (next !== undefined && JSON.stringify(route) !== JSON.stringify(next)) {
+      stop()
+      dispose()
+      route = next
+    }
+    return
+  }
+  if (data.t !== 'view' || !status) return
+  const { epoch, race } = data as View
+  if (epoch !== status.epoch) return
+  if (!race) {
+    stop()
+    return
+  }
+  if (!racing() && status.phase !== 'lobby') return
+  if (
+    !Array.isArray(race.karts) ||
+    !race.karts.some((k) => k.seat === status?.seat)
+  )
+    return
+  const time = performance.now()
+  const prev = samples.at(-1)
+  if (prev) {
+    const gap = time - prev.time
+    if (gap > 300 || prev.race.tick > race.tick) samples.length = 0
+    else delayMs = Math.max(35, Math.min(100, delayMs * 0.85 + gap * 0.15))
+  }
+  raceHud(status, race, route?.length ?? 320)
+  samples.push({ time, race })
+  if (samples.length > 5) samples.shift()
+  schedule()
+}
+export function closeCamera() {
+  cameraState()
+  dispose()
+  route = null
+  receive = courseReceiver()
+  controlsOnly = failed = false
+}

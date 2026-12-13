@@ -1,0 +1,770 @@
+import * as T from 'three'
+import type { RaceRoute, Point } from '../routes'
+import { pose } from '../sim'
+import { arch, checkpoint } from './arch'
+import { box, batch } from './geometry'
+import { buildRoad } from './road'
+import { evergreen, fir } from './evergreen'
+import { retro } from './retro'
+import { airport, shuttle } from './airport'
+import { districtOf, type District } from './district'
+import { localArt } from './local-art'
+
+type Landmark = RaceRoute['landmarks'][number]
+type Hazard = RaceRoute['hazards'][number]
+const navy = '#192e52',
+  ivory = '#fff5dc',
+  shade = '#61ac73'
+const disk = new T.CircleGeometry(1, 16).rotateX(-Math.PI / 2)
+const rock = new T.DodecahedronGeometry(1)
+const trunk = new T.CylinderGeometry(0.12, 0.22, 1, 7)
+const stripe = new T.RingGeometry(0.93, 1, 24).rotateX(-Math.PI / 2)
+const paints = new Map<string, T.MeshLambertMaterial>()
+function piece(
+  g: T.Group,
+  geo: T.BufferGeometry,
+  c: string,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h = w,
+  d = w,
+) {
+  if (!paints.has(c))
+    paints.set(c, new T.MeshLambertMaterial({ color: c, flatShading: true }))
+  const m = new T.Mesh(geo, paints.get(c))
+  m.position.set(x, y, z)
+  m.scale.set(w, h, d)
+  g.add(m)
+  return m
+}
+function place(g: T.Group, p: Point, angle = 0) {
+  const child = new T.Group()
+  child.position.set(p.x, 0, p.z)
+  child.rotation.y = angle
+  g.add(child)
+  return child
+}
+
+// Low-poly folded fronds. The creased top catches the afternoon key light.
+const frond = new T.BufferGeometry()
+frond.setAttribute(
+  'position',
+  new T.Float32BufferAttribute(
+    [0, 0, 0, 0.92, 0.32, -0.34, 0.9, 0.55, 0, 0.92, 0.32, 0.34, 2, -0.46, 0],
+    3,
+  ),
+)
+frond.setIndex([
+  0, 2, 1, 0, 3, 2, 2, 4, 1, 2, 3, 4, 1, 2, 0, 2, 3, 0, 1, 4, 2, 4, 3, 2,
+])
+frond.computeVertexNormals()
+function tree(
+  g: T.Group,
+  h: number,
+  seed: number,
+  palm: boolean,
+  ground = shade,
+) {
+  piece(g, disk, ground, 0.65, 0.006, 0.4, 2.05, 1, 1.45)
+  piece(g, trunk, '#915849', 0, h * 0.47, 0, 1, h * 0.94, 1)
+  if (palm) {
+    piece(g, rock, '#ac6d35', 0, h - 0.56, 0, 0.42, 0.62, 0.42)
+    for (let j = 0; j < 8; j++) {
+      const leaf = piece(
+        g,
+        frond,
+        ['#199d5b', '#4cbb4e', '#098762', '#91ca36'][j % 4],
+        0,
+        h - 0.26,
+        0,
+        j % 2 ? 0.93 : 1.25,
+      )
+      leaf.rotation.order = 'YXZ'
+      leaf.rotation.y = (j * Math.PI) / 4 + seed
+      leaf.rotation.z = j % 2 ? 0.33 : -0.12
+    }
+  } else {
+    const purple = seed % 5 === 0
+    for (const side of [-1, 1, 0]) {
+      piece(
+        g,
+        rock,
+        purple ? (side ? '#ad7bda' : '#cb89f2') : side ? '#3faf57' : '#88ca3e',
+        side * 1.09,
+        h + (side ? -1 : 0.1),
+        side * 0.26,
+        1.64,
+        1.67,
+        1.6,
+      )
+    }
+  }
+}
+
+function terrace(g: T.Group, seed: number, holiday = false, ground = shade) {
+  const wall = ['#fff3ca', '#ffb58b', '#ffe2c7', '#ecdbb5'][seed % 4]
+  const roof = ['#d35136', '#b75a39', '#b6402a', '#915268'][seed % 4]
+  const h = holiday || seed % 3 === 0 ? 5.45 : 3.42
+  box(g, ground, 0.45, 0.0, 0.37, 11.8, 0.01, 8.3)
+  box(g, wall, 0, h / 2, 0, 10.1, h, 6.25)
+  box(g, '#c08662', 0, 0.26, 0, 10.25, 0.52, 6.32)
+  for (const side of [-1, 1]) {
+    box(g, roof, 0, h + 0.37, side * 1.74, 11.13, 0.33, 3.75).rotation.x =
+      side * 0.32
+    box(g, '#863846', 0, h - 0.22, side * 3.44, 11.22, 0.18, 0.23)
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [-1.37, 1.24]) {
+      box(g, ivory, side * 5.08, h - 1.72, z, 0.18, 1.58, 1.94)
+      box(
+        g,
+        holiday ? '#ffbb22' : '#30638b',
+        side * 5.19,
+        h - 1.72,
+        z,
+        0.1,
+        1.36,
+        1.71,
+      )
+      box(g, ivory, side * 5.25, h - 1.72, z, 0.09, 1.36, 0.085)
+    }
+  }
+  box(g, wall, -3.6, h + 0.36, -1.46, 0.94, 2.33, 1.05)
+  box(g, roof, -3.6, h + 1.55, -1.46, 1.14, 0.29, 1.15)
+  box(g, navy, -0.64, 1.23, 3.17, 1.29, 2.46, 0.17)
+  box(g, '#dbeadd', -0.64, 0.095, 3.76, 2.16, 0.18, 1.22)
+  box(g, '#fcbb34', -0.18, 1.16, 3.29, 0.13, 0.13, 0.12)
+  for (const x of [-3.19, 2.44]) {
+    for (const y of h > 5 ? [1.56, 4.03] : [1.55]) {
+      box(g, ivory, x, y, 3.18, 2.74, 1.69, 0.18)
+      for (const dx of [-0.62, 0.62])
+        box(
+          g,
+          holiday ? '#ffbc37' : '#336384',
+          x + dx,
+          y,
+          3.29,
+          1.11,
+          1.41,
+          0.07,
+        )
+      box(g, ivory, x, y - 0.84, 3.32, 2.9, 0.18, 0.41)
+    }
+    piece(g, rock, '#258856', x, 0.43, 3.89, 1.26, 0.78, 0.57)
+  }
+  if (holiday) {
+    for (let i = 0; i < 16; i++)
+      piece(
+        g,
+        rock,
+        ['#dc1d32', '#ffd345', '#17af94'][i % 3],
+        -5.1 + i * 0.68,
+        h - 0.49,
+        3.52,
+        0.19,
+      )
+    piece(
+      g,
+      new T.TorusGeometry(0.51, 0.14, 6, 14),
+      '#15784c',
+      -0.64,
+      1.89,
+      3.32,
+      1,
+    )
+    box(g, '#f82e3a', -0.64, 2.36, 3.55, 0.46, 0.3, 0.24)
+    for (const side of [-1, 1]) {
+      box(g, '#ed233c', side * 4.8, 0.62, 4.14, 0.83, 1.24, 0.82)
+      box(g, '#ffdc39', side * 4.8, 0.62, 4.14, 0.15, 1.27, 0.84)
+      box(g, '#ffdc39', side * 4.8, 0.91, 4.14, 0.85, 0.16, 0.84)
+    }
+  }
+}
+
+function school(g: T.Group) {
+  box(g, shade, 0, 0, 0, 24, 0.01, 13)
+  box(g, '#ffdda2', 0, 2.3, -2, 23, 4.6, 7.4)
+  box(g, '#b6472a', 0, 4.77, -2, 23.6, 0.48, 8.1)
+  box(g, '#ba543c', 0, 0.5, -2, 23.22, 1, 7.5)
+  for (const sign of [-1, 1]) {
+    for (let j = 0; j < 4; j++) {
+      const x = sign * (3.6 + 2.1 * j)
+      box(g, navy, x, 2.78, 1.75, 1.75, 1.71, 0.14)
+      box(g, '#58adca', x, 3.15, 1.84, 1.54, 0.67, 0.06)
+    }
+    box(g, '#fff7c3', sign * 2.25, 2.61, 2, 0.69, 5.22, 1.2)
+    box(g, navy, sign * 0.8, 1.56, 1.95, 1.52, 3.12, 0.26)
+  }
+  box(g, '#ffbb45', 0, 5.45, 1.34, 4.98, 4.35, 1.79)
+  box(g, '#c23c35', 0, 3.59, 2.51, 5.84, 0.36, 1.92)
+  box(g, '#c23c35', 0, 7.74, 1.34, 5.74, 0.53, 2.43)
+  for (const [c, r, z] of [
+    [navy, 1.34, 2.26],
+    [ivory, 1.16, 2.3],
+  ] as const)
+    piece(g, disk, c, 0, 5.72, z, r).rotation.x = Math.PI / 2
+  box(g, navy, 0.28, 5.72, 2.34, 0.74, 0.15, 0.09)
+  box(g, navy, 0, 6.09, 2.35, 0.14, 0.86, 0.1)
+  // School bus with amber flashers and a black rub rail.
+  const bus = place(g, { x: 5.17, z: 4.55 })
+  box(bus, '#ffad00', 0, 1.32, 0, 7.6, 1.92, 2.31)
+  box(bus, '#ffad00', 4.32, 0.94, 0, 1.12, 1.11, 2.2)
+  box(bus, navy, 0, 0.93, 0, 7.65, 0.14, 2.4)
+  box(bus, ivory, 0, 2.38, 0, 7.77, 0.2, 2.42)
+  for (let j = 0; j < 7; j++)
+    box(bus, navy, j * 1.04 - 3.07, 1.73, 0, 0.88, 0.84, 2.38)
+  for (const x of [-2.44, 3.18])
+    for (const dir of [-1, 1]) {
+      piece(bus, rock, navy, x, 0.51, dir * 1.14, 0.57, 0.57, 0.28)
+      piece(bus, rock, '#dcebf4', x, 0.51, dir * 1.34, 0.28, 0.28, 0.14)
+    }
+}
+
+function pitch(g: T.Group) {
+  const line = (x: number, z: number, w: number, d: number) =>
+    box(g, '#faffde', x, 0.038, z, w, 0.015, d)
+  for (let j = 0; j < 10; j++)
+    box(g, j % 2 ? '#39ab63' : '#55bf6d', 3 * j - 13.5, 0, 0, 3, 0.05, 17.5)
+  for (const sign of [-1, 1]) {
+    line(0, sign * 7.85, 27.8, 0.16)
+    line(sign * 13.8, 0, 0.16, 15.8)
+    line(sign * 10.1, 0, 0.16, 8)
+    for (const k of [-1, 1]) {
+      line(sign * 12, k * 4, 3.9, 0.16)
+      box(g, ivory, sign * 13.8, 1.19, k * 2.45, 0.18, 2.38, 0.18)
+    }
+    box(g, ivory, sign * 13.8, 2.38, 0, 0.18, 0.18, 5.08)
+    box(g, navy, sign * 12.8, 4.9, -8.3, 0.26, 9.8, 0.26)
+    box(g, navy, sign * 12.8, 9.81, -8.3, 3, 1.53, 0.54)
+    for (const offset of [-0.87, 0, 0.87])
+      for (const y of [9.51, 10.13])
+        box(g, '#fffedd', sign * 12.8 + offset, y, -7.98, 0.72, 0.51, 0.16)
+  }
+  line(0, 0, 0.15, 15.8)
+  piece(g, stripe, ivory, 0, 0.048, 0, 2.59)
+}
+
+const badgeColors = {
+  house: '#d13343',
+  park: '#027648',
+  school: '#384ea8',
+  sign: '#195087',
+  tree: '#15767c',
+}
+function sign(g: T.Group, l: Landmark, side: number, area: District) {
+  const p = pose(l.s, side * 9.76)
+  const panel = place(g, l.kind === 'sign' ? l : p, -p.yaw - side * 0.47)
+  if (l.kind === 'sign') {
+    const road = pose(l.s)
+    panel.scale.setScalar(
+      Math.min(1, (Math.hypot(l.x - road.x, l.z - road.z) - 5.7) / 3.3),
+    )
+  }
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle =
+    area === 'retro'
+      ? '#69294f'
+      : area === 'forest'
+        ? '#37623c'
+        : badgeColors[l.kind]
+  ctx.fillRect(0, 0, 512, 128)
+  ctx.fillStyle = '#ffffff'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const words = l.name.split(' ')
+  let split = 1
+  for (let j = 2; j < words.length; j++)
+    if (
+      Math.abs(words.slice(0, j).join(' ').length - l.name.length / 2) <
+      Math.abs(words.slice(0, split).join(' ').length - l.name.length / 2)
+    )
+      split = j
+  if (l.name.length < 16 || words.length === 1) {
+    ctx.font = '900 76px sans-serif'
+    ctx.fillText(l.name, 256, 66, 474)
+  } else {
+    ctx.font = '900 55px sans-serif'
+    ctx.fillText(words.slice(0, split).join(' '), 256, 35, 474)
+    ctx.fillText(words.slice(split).join(' '), 256, 95, 474)
+  }
+  const tex = new T.CanvasTexture(canvas)
+  tex.colorSpace = T.SRGBColorSpace
+  const plate = new T.Mesh(
+    new T.PlaneGeometry(6.08, 1.52),
+    new T.MeshBasicMaterial({ map: tex }),
+  )
+  plate.position.set(0, 3.68, 0.21)
+  panel.add(plate)
+  box(panel, navy, 0, 3.68, 0, 6.49, 1.97, 0.31)
+  box(panel, ivory, 0, 3.68, 0.14, 6.31, 1.77, 0.12)
+  for (const x of [-2.67, 2.67]) box(panel, navy, x, 1.4, 0, 0.18, 2.8, 0.18)
+}
+
+// Keep the road decal level while the obstacle moves, sprays, or rolls.
+export function hazardModel(h: Hazard) {
+  const base = new T.Group()
+  const ob = new T.Group()
+  const water = h.kind === 'puddle' || h.kind === 'sprinkler'
+  piece(
+    base,
+    disk,
+    water ? '#1681cf' : h.kind === 'sand' ? '#efaa3c' : '#70446d',
+    0,
+    0.051,
+    0,
+    1.29,
+  )
+  piece(base, stripe, water ? '#9bfeff' : '#ffe567', 0, 0.065, 0, 1.31)
+  switch (h.kind) {
+    case 'traffic':
+      shuttle(ob)
+      break
+    case 'puddle':
+      piece(ob, disk, '#39c8ef', 0, 0.063, 0, 1.12, 1, 1.06)
+      for (const x of [-0.45, 0.35])
+        piece(ob, disk, ivory, x, 0.07, x * 0.88, 0.47, 1, 0.09)
+      break
+    case 'sprinkler':
+      piece(ob, trunk, '#0b6742', 0, 0.21, 0, 1.55, 0.41, 1.55)
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 9; i++) {
+          const t = i / 8
+          piece(
+            ob,
+            rock,
+            i % 3 ? '#5bd8ff' : '#ddfbff',
+            side * t * 1.1,
+            0.47 + 3.9 * t * (1 - t),
+            0,
+            0.105,
+            0.15,
+            0.104,
+          )
+        }
+      }
+      break
+    case 'sand':
+      for (let i = 0; i < 12; i++) {
+        const r = 0.32 + (i % 6) * 0.12
+        piece(
+          ob,
+          rock,
+          i % 2 ? '#ffe076' : '#db8439',
+          r * Math.sin(i * 3.93),
+          0.076,
+          r * Math.cos(i * 3.93),
+          0.29,
+          0.14,
+          0.25,
+        )
+      }
+      break
+    case 'ball':
+      piece(ob, rock, ivory, 0, 0, 0, 0.79)
+      for (let j = 0; j < 6; j++) {
+        const a = (j * Math.PI) / 3
+        piece(
+          ob,
+          rock,
+          navy,
+          0.66 * Math.sin(a),
+          0,
+          0.66 * Math.cos(a),
+          0.24,
+          0.23,
+          0.23,
+        )
+      }
+      for (const side of [-1, 1])
+        piece(ob, rock, navy, 0, side * 0.67, 0, 0.28, 0.15, 0.28)
+      break
+    case 'barrier':
+      for (const x of [-0.83, 0.83]) {
+        box(ob, navy, x, 0.57, 0, 0.15, 1.14, 0.15)
+        box(ob, navy, x, 0.13, 0, 0.48, 0.21, 0.5)
+        piece(ob, rock, '#ffb314', x, 1.24, 0, 0.15)
+      }
+      box(ob, ivory, 0, 0.76, 0, 2.27, 0.72, 0.22)
+      for (const x of [-0.86, -0.31, 0.24, 0.79])
+        box(ob, '#f82834', x, 0.76, 0, 0.25, 0.74, 0.24).rotation.z = -0.39
+  }
+  batch(base)
+  batch(ob)
+  return { base, ob }
+}
+
+// Reserve a disk at each centerline sample so automatic props never spill
+// across the next leg of a hairpin. The longest legal sample gap is 4 m.
+function lots(route: RaceRoute) {
+  type Lot = Point & { r: number }
+  const blocks = new Map<string, Lot[]>()
+  function reserve(p: Point, r: number) {
+    const key = Math.floor(p.x / 32) + ',' + Math.floor(p.z / 32)
+    if (!blocks.has(key)) blocks.set(key, [])
+    blocks.get(key)!.push({ x: p.x, z: p.z, r })
+  }
+  for (const p of route.path) reserve(p, 6.32)
+  function space(p: Point, max: number) {
+    const x = Math.floor(p.x / 32),
+      z = Math.floor(p.z / 32)
+    const n = Math.ceil((max + 18) / 32)
+    for (let i = x - n; i <= x + n; i++)
+      for (let j = z - n; j <= z + n; j++) {
+        const items = blocks.get(i + ',' + j)
+        if (items)
+          for (const q of items)
+            max = Math.min(max, Math.hypot(q.x - p.x, q.z - p.z) - q.r)
+      }
+    return max
+  }
+  return { space, reserve }
+}
+
+// Join the actual corner positions; tangent-aligned boxes leave cracks
+// between adjacent pieces of curb on the outsides of tight turns.
+function sidewalk(
+  g: T.Group,
+  s: number,
+  end: number,
+  side: number,
+  area: District,
+) {
+  const path = [
+    [5.62, 0],
+    [5.62, 0.17],
+    [5.99, 0.17],
+    [5.99, 0.13],
+    [7.88, 0.13],
+    [7.88, 0],
+    [9.6, 0],
+  ]
+  const segments = Math.ceil(end - s)
+
+  const positions: number[][] = path.map(() => [])
+  const indices: number[] = []
+  for (let i = 0; i <= segments; i++) {
+    const d = s + ((end - s) * i) / segments
+    for (let j = 1; j < path.length; j++) {
+      for (const [x, y] of [path[j - 1], path[j]]) {
+        const p = pose(d, x * side)
+        positions[j].push(p.x, y, p.z)
+      }
+    }
+    if (!i) continue
+    const n = i * 2
+    indices.push(
+      ...(side === 1
+        ? [n - 2, n - 1, n, n, n - 1, n + 1]
+        : [n, n - 1, n - 2, n + 1, n - 1, n]),
+    )
+  }
+  const colors = [
+    '',
+    '#6a86a4',
+    '#ffffff',
+    '#a6a9cb',
+    area === 'retro' ? '#da9c99' : area === 'airport' ? '#bbcbd9' : '#eed9bd',
+    '#a58777',
+    area === 'retro' ? '#cd9682' : area === 'airport' ? '#8b9fb8' : '#87c151',
+  ]
+  for (let j = 1; j < path.length; j++) {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions[j], 3))
+    geo.setIndex(indices)
+    geo.computeVertexNormals()
+    piece(g, geo, colors[j], 0, 0, 0, 1)
+  }
+}
+
+function streetscape(
+  g: T.Group,
+  s: number,
+  side: number,
+  k: number,
+  area: District,
+) {
+  const p = pose(s, side * 5.81)
+  if (k % 4 === 0) {
+    if (area === 'forest') {
+      box(g, '#52392c', p.x, 0.44, p.z, 0.23, 0.88, 0.17).rotation.y = -p.yaw
+      box(g, '#ffb425', p.x, 0.76, p.z, 0.25, 0.18, 0.2).rotation.y = -p.yaw
+    } else if (area !== 'airport')
+      box(
+        g,
+        area === 'retro' ? '#29e9e3' : '#3584c7',
+        p.x,
+        0.108,
+        p.z,
+        0.4,
+        0.22,
+        1.76,
+      ).rotation.y = -p.yaw
+  }
+  if (k % 4 === 1 && p.curve && side * p.curvature < 0) {
+    const sign = place(g, pose(s, side * 6.87), -p.yaw - side * 0.47)
+    box(sign, navy, 0, 1.16, 0, 0.15, 2.32, 0.15)
+    box(sign, navy, 0, 2.24, 0, 2.18, 1.24, 0.16)
+    for (const x of [-0.41, 0.41])
+      for (const a of [-1, 1])
+        box(
+          sign,
+          '#ffcc27',
+          x,
+          a * 0.21 + 2.24,
+          0.11,
+          0.68,
+          0.24,
+          0.11,
+        ).rotation.z = side * a * 0.76
+  }
+}
+
+// A six-kilometre circuit can contain hundreds of homes. Bake one mesh
+// per template and distribute copies in local groups for frustum culling.
+function suburbs(area: District) {
+  const templates = new Map<string, T.Mesh>()
+  const blocks = new Map<number, Map<T.Mesh, T.Matrix4[]>>()
+  function instance(
+    s: number,
+    id: string,
+    draw: (model: T.Group) => void,
+    p: Point,
+    yaw: number,
+    sy = 1,
+  ) {
+    if (!templates.has(id)) {
+      const g = new T.Group()
+      draw(g)
+      batch(g)
+      templates.set(id, g.children.find((m) => m instanceof T.Mesh) as T.Mesh)
+    }
+    const mesh = templates.get(id)!
+    const index = Math.floor(
+      s / (area === 'forest' ? 96 : area === 'retro' ? 154 : 240),
+    )
+    if (!blocks.has(index)) blocks.set(index, new Map())
+    const block = blocks.get(index)!
+    if (!block.has(mesh)) block.set(mesh, [])
+    block.get(mesh)!.push(
+      new T.Matrix4()
+        .makeRotationY(yaw)
+        .scale(new T.Vector3(1, sy, 1))
+        .setPosition(p.x, 0, p.z),
+    )
+  }
+  function plant(s: number, p: Point, seed: number, h: number, palm: boolean) {
+    const variant = palm ? 'palm' : seed % 5 ? 'canopy' : 'bloom'
+    instance(
+      s,
+      variant,
+      (model) =>
+        tree(
+          model,
+          6,
+          seed,
+          palm,
+          area === 'retro' ? '#ae6464' : area === 'airport' ? '#838ea0' : shade,
+        ),
+      p,
+      seed,
+      h / 6,
+    )
+  }
+  function build(group: T.Group) {
+    for (const block of blocks.values())
+      for (const [model, matrices] of block) {
+        const copies = new T.InstancedMesh(
+          model.geometry,
+          model.material,
+          matrices.length,
+        )
+        matrices.forEach((m, i) => copies.setMatrixAt(i, m))
+        group.add(copies)
+      }
+  }
+  return { instance, plant, build }
+}
+
+/** Called once after setRoute. Batch in short stretches for frustum culling
+ * across the four views, preserving independent text and road materials. */
+export function buildCourse(group: T.Group, route: RaceRoute) {
+  const area = districtOf(route)
+  const lotsByRoad = lots(route)
+  const { length, path } = route
+  const xs = path.map((p) => p.x),
+    zs = path.map((p) => p.z)
+  const minX = Math.min(...xs),
+    maxX = Math.max(...xs),
+    minZ = Math.min(...zs),
+    maxZ = Math.max(...zs)
+  box(
+    group,
+    area === 'forest'
+      ? '#588440'
+      : area === 'retro'
+        ? '#c78377'
+        : area === 'airport'
+          ? '#a4b3c4'
+          : '#9ed85b',
+    (minX + maxX) / 2,
+    -0.105,
+    (minZ + maxZ) / 2,
+    maxX - minX + 400,
+    0.2,
+    maxZ - minZ + 400,
+  )
+  group.add(buildRoad(area))
+  const chunks = Array.from(
+    { length: Math.ceil(length / 92) },
+    () => new T.Group(),
+  )
+  const section = (s: number) =>
+    chunks[Math.min(chunks.length - 1, Math.floor(s / 92))]
+  arch(section(0))
+  for (const s of route.gates) checkpoint(section(s), s)
+  for (const [i, l] of route.landmarks.entries()) {
+    const p = pose(l.s)
+    const side =
+      Math.sign(
+        (l.x - p.x) * Math.cos(p.yaw) + (l.z - p.z) * Math.sin(p.yaw),
+      ) || 1
+    const radius = { house: 7.4, school: 13.8, park: 17.7, tree: 2.9, sign: 0 }[
+      l.kind
+    ]
+    const g = section(l.s)
+    if (radius) {
+      const plot = place(g, l, Math.atan2(p.x - l.x, p.z - l.z))
+      const r = Math.max(1.6, lotsByRoad.space(l, radius))
+      plot.scale.setScalar(r / radius)
+      lotsByRoad.reserve(l, r)
+      if (l.kind === 'house') terrace(plot, 0, true)
+      if (l.kind === 'school') school(plot)
+      if (l.kind === 'park') pitch(plot)
+      if (l.kind === 'tree') {
+        if (area === 'forest') fir(plot, i % 3)
+        else tree(plot, 6, i, area === 'retro')
+      }
+    }
+    sign(g, l, side, area)
+    lotsByRoad.reserve(l.kind === 'sign' ? l : pose(l.s, side * 9.76), 3.4)
+  }
+  // Keep an open view between the driving line and hand-placed buildings.
+  for (const l of route.landmarks) {
+    if (l.kind === 'sign' || l.kind === 'tree') continue
+    const p = pose(l.s - 13)
+    const dist = Math.hypot(p.x - l.x, p.z - l.z)
+    for (let t = 0; t < Math.min(110, dist); t += 6)
+      lotsByRoad.reserve(
+        {
+          x: p.x + ((l.x - p.x) * t) / dist,
+          z: p.z + ((l.z - p.z) * t) / dist,
+        },
+        6.2,
+      )
+  }
+  const finishDistrict = localArt(route, section, lotsByRoad)
+  const district = suburbs(area)
+  const plan = { route, section, lots: lotsByRoad, ...district }
+  const custom =
+    area === 'airport'
+      ? airport(plan)
+      : area === 'forest'
+        ? evergreen(plan)
+        : area === 'retro'
+          ? retro(plan)
+          : () => false
+  const count = Math.ceil(length / 3.5)
+  if (area !== 'forest')
+    chunks.forEach((chunk, i) => {
+      for (const side of [-1, 1])
+        sidewalk(chunk, i * 92, Math.min(length, (i + 1) * 92), side, area)
+    })
+  for (let k = 0; k < count; k++) {
+    const s = (length * k) / count
+    const g = section(s)
+    for (const side of [-1, 1]) {
+      streetscape(g, s, side, k, area)
+      if (custom(s)) continue
+      if (k % 5 !== (side === 1 ? 1 : 3)) continue
+      const seed = 23 * k + side + 1
+      const p = pose(s, side * (17.7 + (seed % 4)))
+      if (lotsByRoad.space(p, 7.5) < 7.5) continue
+      const style = Math.floor(seed / 3) % 6
+      district.instance(
+        s,
+        'house' + style,
+        (model) =>
+          terrace(
+            model,
+            style,
+            false,
+            area === 'retro'
+              ? '#ae6464'
+              : area === 'airport'
+                ? '#838ea0'
+                : shade,
+          ),
+        p,
+        -p.yaw - (side * Math.PI) / 2,
+      )
+      lotsByRoad.reserve(p, 7.5)
+    }
+  }
+  for (let k = 0; k < count; k++) {
+    const s = (length * k) / count
+    for (const side of [-1, 1]) {
+      if (custom(s)) continue
+      const seed = 31 * k + side + 1
+      if (k % 3 === 0) {
+        const p = pose(s, side * (9.54 + (seed % 7) * 0.23))
+        if (lotsByRoad.space(p, 2.36) >= 2.36) {
+          district.plant(s, p, seed, 4.7 + (seed % 4), seed % 4 !== 1)
+          lotsByRoad.reserve(p, 2.36)
+        }
+      }
+      if (k % 4 === 1) {
+        const p = pose(s, side * (30 + (seed % 9) * 1.5))
+        if (lotsByRoad.space(p, 2.62) >= 2.62) {
+          district.plant(s, p, seed, 5.7 + (seed % 4), false)
+          lotsByRoad.reserve(p, 2.62)
+        }
+      }
+      if (k % 3 === 2) {
+        const p = pose(s, side * 9.1)
+        if (lotsByRoad.space(p, 1.03) >= 1.03) {
+          district.instance(
+            s,
+            'shrub' + (seed % 2),
+            (shrub) => {
+              piece(shrub, rock, '#309852', 0, 0.38, 0, 0.63, 0.66, 1.31)
+              piece(
+                shrub,
+                rock,
+                seed % 2 ? '#81be24' : '#f97383',
+                0,
+                0.29,
+                1.05,
+                0.42,
+                0.48,
+                0.77,
+              )
+            },
+            p,
+            -p.yaw,
+          )
+        }
+      }
+    }
+  }
+  district.build(group)
+  finishDistrict(group)
+  for (const chunk of chunks) {
+    batch(chunk)
+    group.add(chunk)
+  }
+}

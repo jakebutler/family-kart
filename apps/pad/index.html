@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101e41'/%3E%3Cpath fill='%23ffc324' d='M9 5h19l-2 6H15l-1 4h10l-2 5h-9l-2 7H4z'/%3E%3C/svg%3E"
+    />
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0a1734" />
+    <title>Family Kart • Controller</title>
+  </head>
+  <body data-phase="join" data-ready="false">
+    <main id="app">
+      <section id="welcome">
+        <form id="joinForm" novalidate>
+          <div class="brand">Family <span>Kart</span></div>
+          <h1>Join a race</h1>
+          <label for="room">Enter the room code on the TV</label>
+          <input
+            id="room"
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="4"
+            placeholder="ABCD"
+            required
+          />
+          <button id="join" class="action" type="submit">Join room</button>
+          <p id="error" role="alert" hidden></p>
+        </form>
+      </section>
+      <section id="controller" hidden>
+        <div id="distanceBar" hidden aria-hidden="true"><i></i></div>
+        <canvas id="chase" aria-hidden="true"></canvas>
+        <header>
+          <div id="identity">
+            <span id="portrait" aria-hidden="true"></span>
+            <div id="driver">
+              <span id="driverName"></span>
+              <div class="subline">
+                <span id="shape" aria-hidden="true"></span>
+                <span id="seat"></span>
+              </div>
+            </div>
+            <div id="standing" hidden>
+              <span id="position"></span>
+              <span id="progress" class="subline"></span>
+            </div>
+            <div id="battle" hidden>
+              <span id="balloons" role="img"><i></i><i></i><i></i></span>
+              <span id="remaining" class="subline"></span>
+            </div>
+          </div>
+          <div class="brand" id="brand">Family <span>Kart</span></div>
+          <div id="venue" hidden>
+            <strong id="event"></strong><span id="trackName"></span>
+          </div>
+          <button
+            id="mirror"
+            type="button"
+            aria-pressed="false"
+            aria-label="Swap steering and brake sides"
+            hidden
+          >
+            <svg
+              viewBox="0 0 28 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M3 7h21l-5-5M25 17H4l5 5" />
+            </svg>
+            Swap sides
+          </button>
+          <button id="camera" aria-pressed="false" hidden>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2.5" y="6" width="13" height="12" rx="3" />
+              <path d="m16 10 6-3v10l-6-3z" />
+            </svg>
+            <span id="viewLabel">Race view</span>
+          </button>
+          <button id="leave" aria-label="Leave room">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M10 4H4v16h6m5-13 5 5-5 5m5-5H9" /></svg
+            >Leave
+          </button>
+        </header>
+        <div class="controls" id="controls">
+          <div id="steering">
+            <div id="drift" hidden><span id="driftLabel"></span><i></i></div>
+            <button
+              id="left"
+              aria-pressed="false"
+              class="key"
+              aria-label="Steer left"
+            >
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <path
+                  d="M68 23 40 50 68 77"
+                  stroke="currentColor"
+                  fill="none"
+                  stroke-width="18"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              id="right"
+              aria-pressed="false"
+              class="key"
+              aria-label="Steer right"
+            >
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <path
+                  d="M32 23 60 50 32 77"
+                  stroke="currentColor"
+                  fill="none"
+                  stroke-width="18"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <div id="rail" aria-hidden="true">
+              <div><i></i></div>
+              <span>Tap or slide</span>
+            </div>
+          </div>
+          <div id="dash">
+            <span id="signal" hidden></span>
+            <span id="status" role="status"></span>
+            <button
+              id="ready"
+              type="button"
+              class="action"
+              aria-pressed="false"
+            >
+              Ready
+            </button>
+            <button id="gift" type="button" hidden>
+              <svg
+                viewBox="0 0 48 40"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path id="giftIcon" />
+              </svg>
+              <span id="giftLabel" aria-live="polite"></span
+              ><span id="giftHint"></span>
+            </button>
+            <div id="auto" hidden>
+              <svg
+                viewBox="0 0 80 60"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 47a32 32 0 1 1 62 0M40 43l19-21" />
+                <circle cx="40" cy="43" r="5" fill="currentColor" />
+              </svg>
+              <strong id="mode">Auto gas</strong>
+            </div>
+            <span id="extra"></span>
+          </div>
+          <div id="pedal">
+            <button
+              id="brake"
+              aria-pressed="false"
+              class="key"
+              aria-label="Brake"
+            >
+              <svg
+                viewBox="0 0 80 54"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="6"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M16 5Q4 14 4 27t12 22M64 5q12 9 12 22T64 49" />
+                <circle cx="40" cy="27" r="21" />
+                <path d="M40 16v12M40 37v.4" />
+              </svg>
+              <span>Brake</span>
+            </button>
+            <span id="pedalHint" class="caption">Hold to slow</span>
+          </div>
+        </div>
+        <section id="outcome" role="status" hidden>
+          <div class="ribbon" id="resultTitle"></div>
+          <strong id="result"></strong>
+          <span id="resultHint"></span>
+        </section>
+        <div id="exitPrompt" hidden>
+          <div>
+            <h2>Leave the room?</h2>
+            <p id="exitNotice"></p>
+            <button class="action" id="stay">Keep playing</button>
+            <button id="exit">Leave room</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

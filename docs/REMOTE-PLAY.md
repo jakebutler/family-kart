@@ -1,0 +1,77 @@
+# Private play across households
+
+Use this optional Linux setup when drivers need to see and steer their karts away from the TV. The host opens a Chromium browser, keeps the game visible, and sends the race invitation to family members. The Linux process serves the app and relays commands and camera snapshots. **The host browser runs the simulation.** Closing it ends play. Keep the host laptop plugged in and awake.
+
+The Mac launcher and `npm start` without remote configuration serve a trusted LAN. Never expose that listener to the internet or proxy it to a public hostname. The signed-in workspace preview is separate from family access. Nothing in the source package provisions a server, buys a domain or opens a public port.
+
+## Rehearse locally before deployment
+
+Use Node 22.12 or newer, npm and OpenSSL 3. The tests use disposable credentials and a TLS certificate on the loopback interface. They do not use a public hostname.
+
+```sh
+npm ci
+npm run build
+npm run check
+npm run e2e:remote
+```
+
+The last command tests HTTPS sign-in and authenticated WebSockets through a local reverse proxy. It creates a host, joins four clients, sends controls and snapshots, rejects a fifth client and checks controller and host reconnection. It also checks origin and role separation. Unit tests check 15-minute invitation expiry, four-hour sessions and reused room codes. Use `E2E_PORT=3244 npm run e2e:remote` if the default test port 3243 is busy.
+
+For the additional browser rehearsal on Linux install Chromium and NSS `certutil` (Debian package `libnss3-tools`). Run `npm run e2e:remote -- --browser`. It uses a temporary browser home and certificate database and opens the app through the local HTTPS proxy. A test on one computer cannot establish latency, phone thermals or reliability between two homes.
+
+## Linux setup
+
+Choose an existing Linux host with a dedicated hostname, for example `kart.example.org`. The example assumes Caddy 2 and Node run on the same machine. Point the DNS record at that machine. Use a single Node process. Permit the proxy to receive HTTP and HTTPS on ports 80 and 443. Keep the game and any internal relay ports closed to inbound traffic. Preserve existing administrative access and firewall rules.
+
+1. Build from the project source on Linux as an unprivileged user. Copy the runtime to a fresh directory `/opt/family-kart` readable by the service user. The runtime needs `dist/`, `node_modules/` installed on Linux, `package.json` and `tools/linux/start.mjs`. Keep the files read-only for the service. The source, test logs and Mac runtime can stay outside this directory. If using the whole source tree, run the build above first. Confirm `/usr/bin/node --version` is at least 22.12 or update the absolute path in [the service file](../tools/linux/family-kart.service).
+
+2. Create a fresh secret **outside the project**. The following example refuses to overwrite an existing file. Change the hostname first. Keep the exact HTTPS origin with no path or trailing slash. Use the default HTTPS port unless you update the proxy and origin together.
+
+```sh
+sudo sh -eu -c '
+  umask 077
+  set -C
+  key=$(openssl rand -hex 32)
+  printf "%s\n" "KART_REMOTE_ORIGIN=https://kart.example.org" "KART_HOST_KEY=$key" "PORT=3456" > /etc/family-kart.env
+'
+```
+
+   Store the generated 64-character lowercase hex key in the host's password manager. Retrieve it privately from the file on the machine. Keep it out of share links, shell history, screenshots, messages and the game source. Leave `KART_PREVIEW` unset.
+
+3. From the source tree install the [systemd unit](../tools/linux/family-kart.service). It uses a temporary unprivileged identity and restricts network access to loopback. The remote launcher refuses to run if either required setting is missing. With the same environment `npm run start:remote` also works in the foreground.
+
+```sh
+sudo install -m 0644 tools/linux/family-kart.service /etc/systemd/system/family-kart.service
+sudo systemctl daemon-reload
+sudo systemctl start family-kart
+sudo systemctl status family-kart
+```
+
+   Expect a message identifying the private relay on `127.0.0.1:3456`. A request straight to the Node port without the correct proxy headers receives HTTP 403.
+
+4. Add the site block from [Caddyfile.example](../tools/linux/Caddyfile.example) to the existing Caddy configuration after replacing the hostname. Caddy obtains a trusted certificate, forwards the original host and WebSocket upgrades and sets the two headers the service expects. Use a dedicated origin to keep cookies and browser storage isolated. Disable request-body, cookie and response-body logging. Do not cache pages, service responses or session traffic.
+
+```sh
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+curl --fail https://kart.example.org/health
+```
+
+   Health returns the app name and version. From an unsigned browser verify that the root shows host sign-in and `/config` is forbidden. The first network test should use two households or one phone on cellular.
+
+## Run a private race
+
+1. Open the origin itself, sign in with the host key, choose a course and keep the host tab in front. Use the director view so each remote racer sees their kart on their phone.
+2. Share the **complete driver invitation** in a trusted family channel, or scan the TV QR code. The four-letter room code alone cannot grant remote access. The link can admit multiple drivers for 15 minutes, up to four occupied seats. Someone receiving a forwarded invitation can join too. Use an ordinary Safari tab if a messaging app's built-in browser loses its session.
+3. Have everyone tap Ready and verify that the host sees each seat. Start one short race. Check phone steering and braking independently, lock one phone, then unlock it and recover the same seat. Race again without rescanning. Keep the same browser and site storage to reclaim a controller.
+4. A driver who cannot join should ask for the current link. The part starting with `#invite=` is essential. Browsers exchange it in a same-origin POST and remove it from the address bar. Anyone with a copy of the original message or QR image still has the invitation until it expires.
+5. When finished, stop the service with `sudo systemctl stop family-kart`. If an invitation leaks, stop or restart the service. Restarting invalidates existing session cookies and invitations and interrupts current races. If the host key leaks, replace it with fresh random hex before restarting. Remove the Caddy site when retiring this installation.
+
+## Boundaries and troubleshooting
+
+- **Authentication.** Only an authenticated host session can open a room or request its invitations. Drivers receive a room-scoped cookie. Both session types use HTTPS-only, HTTP-only cookies with a four-hour lifetime. Browser access and WebSocket upgrades require the configured origin. Role checks also apply to relay messages. There are no persistent accounts or spectator roles.
+- **Connectivity.** A 403 through the proxy usually means the public hostname, HTTPS scheme, session or WebSocket Origin differs from the configured values. Re-enter through the root to refresh a host session. Keep all requests on one hostname. Private preview sign-in and the Mac LAN QR are unrelated to this setup.
+- **Performance.** Director snapshots and controls make a round trip through the Linux host. Try a server close to both households. A healthy local rehearsal cannot predict hotel Wi-Fi, cellular jitter or iPhone battery use. Measure actual touch response, unintended pauses and reconnect behavior before relying on remote play at the gathering.
+- **Privacy.** Invitees receive course assets and may recognize the family neighborhood. Share the game only with trusted people. Local storage retains a controller identity on the device. Clear site data on shared devices after play.
+
+For a longer-running online service, move each room's simulation to a Linux worker, separate spectators from racers and support host handoff. Measure delay and packet loss before introducing prediction and reconciliation. This release keeps one browser in charge and uses the familiar family-room workflow.

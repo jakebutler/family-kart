@@ -1,0 +1,24 @@
+[Unit]
+Description=Family Kart private game relay
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/family-kart
+EnvironmentFile=/etc/family-kart.env
+ExecStart=/usr/bin/node /opt/family-kart/tools/linux/start.mjs
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

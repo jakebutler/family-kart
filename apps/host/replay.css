@@ -1,0 +1,168 @@
+:root.replaying #app > :not(#game),
+:root.replaying #game > :not(#track),
+:root.replaying #confetti {
+  visibility: hidden !important;
+}
+#instant-replay {
+  --bar: clamp(15px, min(2.15vw, 3.55vh), 52px);
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: #fff;
+  background: linear-gradient(
+    #0d193950,
+    transparent 21%,
+    transparent 70%,
+    #08163997
+  );
+  font: 400 var(--bar)/1 var(--font);
+}
+#instant-replay::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+#instant-replay .replay-head,
+#instant-replay .replay-board {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  left: 3.6vw;
+  right: 3.6vw;
+}
+#instant-replay .replay-head {
+  top: 5.5vh;
+}
+#instant-replay .replay-tag,
+#instant-replay button,
+#instant-replay .replay-clock,
+#instant-replay .replay-driver {
+  display: flex;
+  align-items: center;
+  background: #101e3dea;
+  border: 2px solid #ffffff35;
+  border-radius: 0.5em;
+  box-shadow: 0 0.13em 0 #081436b3;
+}
+#instant-replay .replay-tag {
+  padding: 0.37em 0.8em 0.37em 0.62em;
+  gap: 0.36em;
+  letter-spacing: 0.026em;
+  transform: skew(-7deg);
+  border-left: 0.25em solid #ffdd31;
+}
+#instant-replay .replay-head svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+#instant-replay .replay-tag svg {
+  color: #ffdd31;
+}
+#instant-replay button {
+  font:
+    700 0.81em/1 Barlow,
+    sans-serif;
+  gap: 0.34em;
+  padding: 0.45em 0.85em;
+}
+#instant-replay .replay-board {
+  bottom: 7.4vh;
+  align-items: flex-end;
+}
+#instant-replay .replay-driver {
+  position: relative;
+  gap: 0.8em;
+  padding: 0.42em 1.48em 0.42em 0.65em;
+  border-left: 0.3em solid var(--team);
+  transition: background 0.18s;
+}
+#instant-replay .replay-icon {
+  width: 2.44em;
+  height: 2.44em;
+  display: grid;
+  place-items: center;
+}
+#instant-replay .portrait {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#instant-replay .replay-checks {
+  width: 2em;
+  height: 1.6em;
+  transform: skew(-7deg);
+  background: conic-gradient(#fff 25%, #192a54 0 50%, #fff 0 75%, #192a54 0) 0
+    0 / 0.8em 0.8em;
+}
+#instant-replay .replay-label span {
+  display: block;
+  color: #ffdc35;
+  font:
+    800 0.52em/1.4 Barlow,
+    sans-serif;
+  letter-spacing: 0.15em;
+  margin-bottom: 0.14em;
+}
+#instant-replay .replay-label strong {
+  font-weight: 400;
+  font-size: 1.26em;
+  letter-spacing: -0.012em;
+}
+#instant-replay .replay-clock {
+  padding: 0.46em 0.76em;
+  border-radius: 0.4em;
+  font:
+    800 1.02em/1 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#instant-replay .replay-timeline {
+  position: absolute;
+  left: 3.6vw;
+  right: 3.6vw;
+  background: #ffffff4a;
+  height: 0.16em;
+  bottom: 4.5vh;
+  border-radius: 1em;
+}
+#instant-replay .replay-timeline i {
+  display: block;
+  transform-origin: left center;
+  transform: scaleX(0);
+  height: 100%;
+  background: #ffdb35;
+  border-radius: inherit;
+}
+#instant-replay.replay-final .replay-driver {
+  background: #182d58;
+  border-color: #ffde37;
+}
+#instant-replay.replay-final .replay-clock {
+  color: #ffdf39;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #instant-replay.replay-final .replay-driver {
+    animation: replay-win 0.26s ease-out;
+  }
+  @keyframes replay-win {
+    from {
+      scale: 1.05;
+    }
+    to {
+      scale: 1;
+    }
+  }
+}
+#instant-replay button:focus-visible {
+  outline: 2px solid #fff8;
+  outline-offset: 2px;
+}

@@ -1,0 +1,23 @@
+node_modules
+dist
+test-results
+*.log
+Impact-Lab.html
+
+# Local Track Studio projects, location data and personal exports
+*.private.json
+*.geojson
+*.race.json
+/private/
+/output/
+family-kart-test.json
+
+# Local configuration, certificates and packaging artifacts
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.zip
+.DS_Store

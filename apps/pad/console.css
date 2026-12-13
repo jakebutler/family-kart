@@ -1,0 +1,330 @@
+/* Two familiar arrow keys, with an analog rail underneath. The movement
+   axis follows the wheel even on portrait-locked devices. */
+#controller {
+  --turn: 0;
+}
+#portrait {
+  transform: rotate(calc(-4deg + var(--turn) * 14deg));
+  transition: transform 100ms ease-out;
+}
+#venue {
+  position: absolute;
+  left: 50%;
+  width: 36%;
+  transform: translateX(-50%);
+  text-align: center;
+  display: grid;
+  gap: 2px;
+  font: 400 max(18px, calc(26 * var(--unit)))/1.03 var(--display);
+  color: white;
+  letter-spacing: -0.02em;
+}
+#venue #event {
+  position: static;
+  transform: none;
+  font-size: inherit;
+  color: var(--yellow);
+  font-weight: 400;
+}
+#event:not([hidden]) + #trackName {
+  font: 800 max(13px, calc(16 * var(--unit)))/1 var(--condensed);
+  color: #d5e5ff;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+#venue > * {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 0 0.15em 0.1em;
+}
+.has-camera #venue,
+.charging:not(.has-camera) #venue,
+.charging header .brand {
+  display: none;
+}
+#mirror {
+  display: grid;
+  place-content: center;
+  align-items: center;
+  justify-items: center;
+  margin-left: auto;
+  padding: 0 0.4em;
+  min-height: 44px;
+  width: 16%;
+  font: 800 max(12px, calc(15 * var(--unit)))/1 var(--condensed);
+  color: #cddffc;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  gap: 3px;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+#mirror svg {
+  height: 1.25em;
+  color: var(--yellow);
+}
+#mirror[aria-pressed='true'] svg {
+  transform: rotateY(180deg);
+}
+#leave {
+  padding: 0 max(5px, calc(10 * var(--unit)));
+  min-width: 44px;
+}
+#mirror:not([hidden]) ~ #leave {
+  border-left: 1px solid #ffffff35;
+}
+.mirrored .controls {
+  grid-template-columns: 26% 32% 42%;
+}
+.mirrored #steering,
+.mirrored #dash,
+.mirrored #pedal {
+  grid-row: 1;
+}
+.mirrored #steering {
+  grid-column: 3;
+}
+.mirrored #dash {
+  grid-column: 2;
+}
+.mirrored #pedal {
+  grid-column: 1;
+  padding-left: 1%;
+  padding-right: 5%;
+}
+#steering {
+  touch-action: none;
+}
+#rail {
+  grid-column: 1/-1;
+  display: grid;
+  gap: max(3px, calc(5 * var(--unit)));
+  align-content: end;
+  justify-items: center;
+  color: #daebff;
+  font: 800 max(13px, calc(17 * var(--unit)))/1 var(--condensed);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  touch-action: none;
+  position: relative;
+  top: calc(8 * var(--unit));
+}
+#rail div {
+  position: relative;
+  width: 54%;
+  height: max(4px, calc(5 * var(--unit)));
+  border-radius: 8px;
+  background: linear-gradient(
+    to right,
+    #91b3f4 0 1%,
+    #31528a 1% 46%,
+    #98c5fb 46% 54%,
+    #31528a 54% 99%,
+    #91b3f4 99%
+  );
+  box-shadow: 0 1px 2px #050d1f;
+}
+#rail i {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + var(--turn) * 50%);
+  transform: translate(-50%, -50%);
+  height: max(10px, calc(12 * var(--unit)));
+  aspect-ratio: 1;
+  border-radius: 100%;
+  background: var(--yellow);
+  border: 1.5px solid #fff3b3;
+  box-shadow: 0 0 0 2px #071125;
+}
+#brake {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6%;
+}
+#brake svg {
+  height: 45%;
+  width: 67%;
+  position: static;
+}
+#brake span {
+  font: 400 max(20px, calc(31 * var(--unit)))/1 var(--display);
+  text-transform: uppercase;
+  text-shadow: 0 0.1em #9c1539;
+}
+#pedalHint {
+  font-size: max(13px, calc(17 * var(--unit)));
+  letter-spacing: 0.08em;
+}
+#pedalHint::before,
+#pedalHint::after {
+  width: 10%;
+}
+.braking #pedalHint {
+  color: #ffa198;
+}
+#giftHint {
+  display: none;
+}
+#gift.blocked {
+  border-color: #ff8573;
+  box-shadow: 0 0 0 2px #b81738;
+}
+body[data-phase='countdown'] #status {
+  font: 400 max(26px, calc(42 * var(--unit)))/1 var(--display);
+  color: #fff;
+  text-shadow: 0 0.07em #091f45;
+}
+body[data-phase='countdown'] #auto svg {
+  display: none;
+}
+#controller:not(.live) #steering {
+  position: static;
+}
+#controller:not(.live, .has-camera) #drift {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  top: 13%;
+  left: 50%;
+  width: 33%;
+  transform: translate(-50%, -50%);
+  gap: calc(6 * var(--unit));
+  flex-direction: column;
+  font: 400 max(17px, calc(25 * var(--unit)))/1 var(--display);
+  text-transform: uppercase;
+  color: #b6e7ff;
+  pointer-events: none;
+}
+#controller:not(.live) #drift i {
+  width: 95%;
+  border-radius: 6px;
+  height: max(7px, calc(11 * var(--unit)));
+  background: linear-gradient(
+    to right,
+    #47bdff var(--charge),
+    #020d26 var(--charge)
+  );
+  box-shadow: 0 0 0 2px #071b3a;
+}
+#controller:not(.live) #drift[data-armed='true'] {
+  color: var(--yellow);
+}
+#controller:not(.live) #drift[data-armed='true'] i {
+  background: linear-gradient(
+    to right,
+    var(--yellow) var(--charge),
+    #020d26 var(--charge)
+  );
+  box-shadow: 0 0 10px #fcb72aaa;
+}
+/* Keep the center clear in chase view. Both action buttons stay under
+   the other thumb. The brake symbol remains legible at SE size. */
+#controller.live.mirrored .controls {
+  grid-template-columns: 19% 51% 30%;
+}
+.live.mirrored.party #dash {
+  align-items: flex-start;
+  padding: 0 0 0 1%;
+}
+.live #rail {
+  display: none;
+}
+.live #brake span {
+  font-size: max(15px, calc(20 * var(--unit)));
+}
+.live #brake svg {
+  height: 42%;
+  width: 70%;
+}
+.live #drift {
+  align-items: center;
+  white-space: nowrap;
+}
+.live.mirrored #drift {
+  right: 0;
+}
+.live #giftHint {
+  display: block;
+  font: 800 max(12px, calc(14 * var(--unit)))/1 var(--condensed);
+  text-transform: none;
+  white-space: nowrap;
+  text-shadow: none;
+}
+.live.party #gift svg {
+  height: 38%;
+  flex-shrink: 1;
+}
+.live.party #gift[data-item='Empty'] #giftLabel {
+  display: none;
+}
+.live.party #gift {
+  width: 36%;
+  min-width: 82px;
+  text-shadow: none;
+}
+.live #gift[data-item='Empty'] #giftHint {
+  font-size: max(14px, calc(17 * var(--unit)));
+}
+.live #brake,
+.live .key {
+  text-shadow: 0 1px #142c55;
+}
+.live .key.held {
+  transform: translateY(3px);
+}
+#controller.live::before {
+  background: linear-gradient(#071332e6, #07133260 54%, transparent);
+}
+.live #leave {
+  background: #061937a1;
+  border-radius: 1.5em;
+}
+@media (prefers-reduced-motion: reduce) {
+  #portrait {
+    transform: none;
+  }
+}
+/* A fine distance strip keeps the center of the picture unobstructed. */
+#distanceBar {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: max(4px, calc(5 * var(--unit)));
+  pointer-events: none;
+  background: #081632;
+}
+#distanceBar i {
+  display: block;
+  width: var(--distance);
+  height: 100%;
+  background: var(--color);
+  border-right: 3px solid #fff;
+  box-shadow: 0 0 9px var(--color);
+}
+#signal {
+  display: none;
+}
+.live.party #dash {
+  position: relative;
+}
+.live.party #signal {
+  display: block;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  white-space: nowrap;
+  padding: 0.28em 0.6em;
+  background: #091934e0;
+  color: #75ffdd;
+  border: 1.5px solid currentColor;
+  border-radius: 0.6em;
+  font: 800 max(15px, calc(19 * var(--unit)))/1 var(--condensed);
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  pointer-events: none;
+}
+.live.party #signal[data-kind='aim'] {
+  color: var(--yellow);
+}

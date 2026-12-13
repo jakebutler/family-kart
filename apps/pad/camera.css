@@ -1,0 +1,191 @@
+/* The canvas keeps its CSS size while hidden so the lobby can warm up WebGL. */
+#chase {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+#camera {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0 1em;
+  border: 2px solid #ffffff88;
+  background: #081736e8;
+  border-radius: 2em;
+  font-size: max(15px, calc(19 * var(--unit)));
+  font-weight: 800;
+  white-space: nowrap;
+}
+#camera svg {
+  width: 1.3em;
+  height: 1.3em;
+  color: var(--yellow);
+}
+.has-camera .brand,
+.with-standing #driver {
+  display: none;
+}
+#controller.live {
+  grid-template-rows: max(49px, 21%) 1fr;
+}
+.live #chase {
+  visibility: visible;
+}
+#controller.live::before {
+  height: 35%;
+  border-top: calc(4 * var(--unit)) solid var(--color);
+  background: linear-gradient(#06112ae8, transparent);
+  box-shadow: none;
+}
+.live header {
+  border-bottom: none;
+  text-shadow: 0 2px 2px #000;
+}
+.live #seat {
+  display: none;
+}
+.live #position {
+  display: block;
+  font-size: 1.2em;
+}
+.live #leave {
+  color: white;
+  text-shadow: inherit;
+}
+.live .controls {
+  align-items: end;
+  grid-template-columns: 30% 51% 19%;
+  padding-bottom: calc(18 * var(--unit));
+}
+.live #steering,
+.live #pedal {
+  height: max(64px, min(40%, calc(110 * var(--unit))));
+  grid-template-rows: 100%;
+}
+.live #pedal {
+  grid-column: 3;
+}
+.live .key {
+  border-radius: calc(20 * var(--unit));
+  border: 2px solid #f5faffdd;
+  color: white;
+  background: #112444b8;
+  box-shadow: 0 3px 0 #0006;
+}
+.live .key svg {
+  filter: drop-shadow(0 2px 2px #10204055);
+}
+.live .key.held {
+  color: var(--navy);
+  background: var(--yellow);
+}
+.live #brake {
+  background: #da1640ca;
+  border-color: #fff8;
+  box-shadow: 0 3px 0 #0006;
+}
+.live #brake.held {
+  background: #86092d;
+  color: white;
+}
+.live .caption,
+.live #dash {
+  display: none;
+}
+body[data-phase='countdown'] .live #dash {
+  position: absolute;
+  inset: 26% 0 auto;
+  display: block;
+  height: auto;
+  pointer-events: none;
+}
+.live #auto,
+.live #extra {
+  display: none;
+}
+.live #status {
+  font: 400 max(24px, calc(40 * var(--unit)))/1 var(--display);
+  text-transform: uppercase;
+  color: var(--yellow);
+  text-shadow:
+    0 3px #0a1434,
+    0 1px 12px #071106;
+}
+.live.party #dash {
+  display: flex;
+  align-items: flex-end;
+  padding: 0 1% 0 0;
+  height: max(64px, min(40%, calc(110 * var(--unit))));
+}
+.live.party #status {
+  display: none;
+}
+.live.party #gift {
+  height: 100%;
+  width: 34%;
+  min-width: 78px;
+  font-size: max(14px, calc(19 * var(--unit)));
+  box-shadow: 0 3px #0006;
+}
+.live.party #gift[data-item='Empty'] {
+  background: #102953be;
+}
+.has-camera #event,
+.live #driver,
+.live.spectating #outcome {
+  display: none;
+}
+.live #identity {
+  height: min(70%, calc(48 * var(--unit)));
+  min-height: 32px;
+}
+.live #progress,
+.live #remaining {
+  color: white;
+  text-shadow: 0 2px 2px #061131;
+}
+.live #drift {
+  display: flex;
+  position: absolute;
+  flex-direction: column;
+  gap: 4px;
+  bottom: calc(100% + 8px);
+  font: 800 max(14px, calc(18 * var(--unit)))/1 var(--condensed);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px #04173a;
+  color: white;
+  background: #081835da;
+  padding: 0.25em 0.55em;
+  border-radius: 6px;
+  min-width: 70%;
+  pointer-events: none;
+}
+.live #drift i {
+  height: 5px;
+  width: 100%;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    #4ebfff var(--charge),
+    #031534 var(--charge)
+  );
+}
+.live #drift[data-armed='true'] {
+  color: var(--yellow);
+}
+.live #drift[data-armed='true'] i {
+  background: linear-gradient(
+    to right,
+    var(--yellow) var(--charge),
+    #031534 var(--charge)
+  );
+}

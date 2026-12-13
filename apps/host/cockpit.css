@@ -1,0 +1,164 @@
+/* TV instrument cluster */
+.turnhint {
+  position: absolute;
+  top: 21%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.46em;
+  transform: translate(-50%, -50%) skew(-5deg);
+  padding: 0.34em 0.71em;
+  font: 400 0.86em/1 var(--font);
+  text-shadow: 0 1px 2px #07122b44;
+  color: white;
+  background: #0a1e42ee;
+  border: 2px solid #ffffffb5;
+  border-radius: 0.44em;
+  box-shadow:
+    0 0.13em #10193199,
+    0 3px 16px #0d182e45;
+  white-space: nowrap;
+  transition: opacity 0.09s ease;
+}
+.players1 .turnhint {
+  top: 19%;
+  font-size: 1.06em;
+}
+.turnhint:not([data-state]),
+.turnhint[data-state=''] {
+  opacity: 0;
+}
+.turnhint svg {
+  width: 1.08em;
+  height: 1.08em;
+  flex-shrink: 0;
+  color: #ffdc35;
+}
+.turnhint[data-way='left'] svg {
+  transform: scaleX(-1);
+}
+.turnhint[data-way='left'] {
+  flex-direction: row-reverse;
+}
+.turnhint[data-state='turn'] {
+  background: #ffe54b;
+  border-color: #fff6bb;
+  color: #112445;
+}
+.turnhint[data-state='turn'] svg {
+  color: inherit;
+}
+.turnhint[data-state='release'] {
+  background: #066552;
+  color: #fff9b9;
+  border-color: #98ffb6;
+}
+.turnhint[data-state='release'] svg {
+  display: none;
+}
+#views .charged .charge i {
+  background: #fff6cf;
+  box-shadow: 0 0 0.55em #ffdb28;
+}
+#views .pane.bursting {
+  box-shadow: inset 0 0 5vw #04f9ff59;
+}
+#views .pane.bursting:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.6;
+  background: repeating-conic-gradient(
+    from 30deg at 50% 56%,
+    transparent 0 11deg,
+    #f0ffffc2 11.05deg 11.35deg,
+    transparent 11.45deg 19deg,
+    #43f8ff9c 19.1deg 19.7deg,
+    transparent 19.8deg 27deg
+  );
+  mask: radial-gradient(ellipse closest-side, transparent 72%, #000);
+  animation: surge 0.44s ease-out infinite;
+}
+@keyframes surge {
+  0% {
+    scale: 0.96;
+    opacity: 0.38;
+  }
+  100% {
+    scale: 1.07;
+    opacity: 0;
+  }
+}
+.pane {
+  overflow: hidden;
+}
+#coach {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75em;
+  background: #0a1837ec;
+  padding: 0.57em 1em;
+  border: 2px solid #ffffff50;
+  border-radius: 0.63em;
+  box-shadow: 0 0.23em #07102399;
+  font: 700 clamp(14px, 2.8vh, 32px)/1 Barlow;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#coach kbd {
+  padding: 0.08em 0.39em;
+  background: white;
+  color: #0d2147;
+  border-radius: 0.24em;
+  font: 800 0.95em/1.3 Barlow;
+  margin-right: 0.25em;
+  box-shadow: 0 0.13em #829bcd;
+}
+#coach strong {
+  color: var(--lemon);
+}
+body:not([data-phase='countdown']) #coach,
+#coach:empty {
+  display: none;
+}
+body[data-phase='countdown'] #game:not(.directing) #clock {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  top: 12%;
+}
+body[data-phase='countdown'] #game:not(.directing) #views.players1 ~ #clock {
+  top: 3%;
+}
+body[data-phase='countdown'] #game.directing #clock {
+  display: none;
+}
+body[data-phase='countdown'] #go {
+  animation: count-pop 0.98s ease-out infinite;
+}
+@keyframes count-pop {
+  0% {
+    scale: 1.12;
+  }
+  20%,
+  100% {
+    scale: 1;
+  }
+}
+@media (max-width: 800px) {
+  #coach {
+    font-size: clamp(10px, 2.1vw, 14px);
+    gap: 0.65em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #views .pane.bursting:before,
+  body[data-phase='countdown'] #go {
+    animation: none;
+  }
+}

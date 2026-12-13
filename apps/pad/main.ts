@@ -1,0 +1,497 @@
+import { join, type JoinError, type Pad } from 'joinstick/client'
+import { el, randomId, type Status } from '../../packages/contracts'
+import './style.css'
+import './camera.css'
+import './console.css'
+import { mountControls } from './steering'
+import { cameraMessage, cameraState, closeCamera } from './camera'
+import { statusHud, racingStatus } from './hud'
+import { drivers } from '../../packages/contracts/drivers'
+
+const button = (id: string) => el<HTMLButtonElement>(id)
+const codeInput = el<HTMLInputElement>('room')
+const ready = button('ready')
+const gift = button('gift')
+const giftIcons = {
+  Empty:
+    'M8 21v14h32V21M5 13h38v8H5zM24 13v22M24 13Q20 0 13 5Q7 13 24 13Q28 0 35 5Q41 13 24 13',
+  Dash: 'M5 6l15 14L5 34h10l15-14L15 6ZM23 6l15 14-15 14h7l15-14L30 6Z',
+  Swap: 'M5 10h6c10 0 14 20 24 20h8m-7-7 7 7-7 7M5 30h6q4 0 8-5M29 15q3-5 6-5h8m-7-7 7 7-7 7',
+  'Catch-up': 'M21 3 9 24h13l-4 13L40 15H27l7-12Z',
+  Bubble:
+    'M33 23a13 13 0 1 1-26 0 13 13 0 1 1 26 0M14 21q1-4 5-5M42 9a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+  Ribbon:
+    'M24 20C-3 -6 1 31 24 20C51 -6 47 31 24 20Zm-2 2-9 13 5-1 2 3 4-13 5 13 2-3 5 1-10-13',
+  Shield: 'M24 3 9 9v9q0 11 15 19 15-8 15-19V9ZM17 19l5 5 9-10',
+}
+const hints = {
+  Dash: 'Tap to boost',
+  Swap: 'Tap to steal Dash',
+  'Catch-up': 'Tap to boost',
+  Bubble: 'Send forward',
+  Ribbon: 'Drop behind',
+  Shield: 'Protect for 4s',
+  Empty: 'Drive through a gift',
+}
+const error = el('error')
+const controller = el('controller')
+const prompt = el('exitPrompt')
+const controls = ['left', 'right', 'brake'] as const
+
+let pad: Pad | undefined
+let status: Status | undefined
+let token = ''
+let seq = 0
+let use = 0
+let desiredReady = false
+let pending = false
+let startedAt = 0
+let connected = false
+let lastHello = 0
+let wake: WakeLockSentinel | undefined
+let waking = false
+// Best-effort on secure origins. HTTP on home Wi-Fi still works without it.
+async function keepAwake() {
+  if (!connected || document.hidden) {
+    void wake?.release().catch(() => {})
+    wake = undefined
+    return
+  }
+  if (waking || !navigator.wakeLock || (wake && !wake.released)) return
+  waking = true
+  try {
+    wake = await navigator.wakeLock.request('screen')
+    if (document.hidden || !connected) await wake.release()
+  } catch {
+    /* Low power mode can decline. */
+  } finally {
+    waking = false
+  }
+}
+
+// A saved slot lets the SDK reclaim the original transport after a page reload.
+// The independently generated app token lets the host verify the same driver.
+function remember(key: string, value?: string) {
+  try {
+    if (value === undefined) return localStorage.getItem(key) ?? ''
+    if (value === '') localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch {
+    /* Private mode can still use the live connection. */
+  }
+  return ''
+}
+function fit() {
+  const width = window.innerWidth,
+    height = window.innerHeight
+  const root = controller.style
+  root.setProperty('--pw', Math.max(width, height) + 'px')
+  root.setProperty('--ph', Math.min(width, height) + 'px')
+  root.setProperty(
+    '--unit',
+    Math.min(
+      Math.max(width, height) / 800,
+      Math.min(width, height) / 340,
+      1.8,
+    ) + 'px',
+  )
+}
+fit()
+window.addEventListener('resize', () => {
+  fit()
+  clear()
+})
+window.addEventListener('orientationchange', clear)
+
+function identify() {
+  if (!pad || pad.status !== 'connected') return
+  lastHello = performance.now()
+  pad.send({ t: 'hello', v: 1, token })
+}
+const mirror = button('mirror')
+function setHand(mirrored: boolean) {
+  controller.classList.toggle('mirrored', mirrored)
+  mirror.setAttribute('aria-pressed', String(mirrored))
+}
+setHand(remember('kart:mirrored') === '1')
+mirror.onclick = () => {
+  if (!prompt.hidden || mirror.hidden) return
+  clear()
+  const flipped = !controller.classList.contains('mirrored')
+  setHand(flipped)
+  remember('kart:mirrored', flipped ? '1' : '')
+}
+const wheel = mountControls(
+  { left: button('left'), right: button('right'), brake: button('brake') },
+  () =>
+    !!(
+      connected &&
+      status &&
+      !status.finished &&
+      status.phase !== 'results' &&
+      prompt.hidden
+    ),
+  () => {
+    const { steer, brake } = wheel.input()
+    controller.style.setProperty('--turn', String(steer))
+    if (controller.classList.contains('braking') !== brake) {
+      controller.classList.toggle('braking', brake)
+      if (!gift.hidden) showGiftHint()
+    }
+    send()
+  },
+)
+function send() {
+  if (!connected || !pad || !status || pad.status !== 'connected') return
+  pad.send({
+    t: 'controls',
+    gen: status.gen,
+    epoch: status.epoch,
+    seq: ++seq,
+    use,
+    ...wheel.input(),
+    ready: desiredReady,
+  })
+}
+// A new epoch always requires a fresh neutral packet, even if no keys are down.
+function clear() {
+  const { brake, steer } = wheel.input()
+  wheel.clear()
+  if (!steer && !brake) send()
+}
+controller.addEventListener('contextmenu', (e) => e.preventDefault())
+window.addEventListener('blur', clear)
+window.addEventListener('pagehide', clear)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clear()
+  void keepAwake()
+})
+
+function showGiftHint() {
+  const item = gift.dataset.item as keyof typeof hints
+  const blocked = wheel.input().brake && item !== 'Empty'
+  gift.classList.toggle('blocked', blocked)
+  el('extra').textContent = blocked ? 'Let go of brake' : hints[item]
+  el('giftHint').textContent = blocked
+    ? 'Lift brake'
+    : item === 'Empty'
+      ? 'Find a gift'
+      : hints[item]
+}
+function draw() {
+  if (!status) return
+  const { phase, finished } = status
+  controller.hidden = false
+  el('welcome').hidden = true
+  document.body.dataset.phase = phase
+  document.body.dataset.ready = String(status.ready)
+  document.body.dataset.connected = String(connected)
+  statusHud(status, connected)
+  mirror.hidden = !connected || finished || phase !== 'lobby'
+  ready.hidden =
+    !connected || finished || (phase !== 'lobby' && phase !== 'pause')
+  ready.setAttribute('aria-pressed', String(status.ready))
+  ready.textContent = status.ready ? '✓ Ready' : 'Ready'
+  const result = finished || phase === 'results'
+  el('status').textContent = !connected
+    ? 'Reconnecting…'
+    : result
+      ? 'Look at the TV'
+      : phase === 'pause'
+        ? 'Race paused'
+        : phase === 'lobby'
+          ? status.ready
+            ? 'Waiting for start'
+            : status.mode === 'battle'
+              ? 'Protect balloons'
+              : 'Try the arrows'
+          : phase === 'countdown'
+            ? status.countdown
+              ? String(status.countdown)
+              : 'Get set!'
+            : status.remote
+              ? 'Race camera'
+              : 'Eyes on the TV'
+  el('auto').hidden = !ready.hidden
+  el('mode').textContent = !connected
+    ? 'Hold on'
+    : result
+      ? status.text
+      : 'Auto gas'
+  el('extra').textContent = !connected
+    ? 'Keep this tab open'
+    : result
+      ? 'Waiting for host'
+      : !ready.hidden
+        ? status.ready
+          ? 'Tap to undo'
+          : 'Auto gas is on'
+        : status.mode === 'battle'
+          ? 'Find a gift'
+          : 'Release on gold'
+  for (const key of controls) button(key).disabled = !connected || result
+  gift.hidden = !connected || !status.party || phase !== 'race' || finished
+  controller.classList.toggle('party', !gift.hidden)
+  if (!gift.hidden) {
+    const item = status.battleItem || status.held || 'Empty'
+    if (
+      item !== gift.dataset.item &&
+      item !== 'Empty' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      gift.animate(
+        [
+          { transform: 'scale(.92)' },
+          { transform: 'scale(1.05)' },
+          { transform: 'scale(1)' },
+        ],
+        { duration: 230 },
+      )
+    }
+    gift.dataset.item = item
+    gift.setAttribute(
+      'aria-label',
+      item !== 'Empty' ? 'Use ' + item : 'No gift yet',
+    )
+    el('giftIcon').setAttribute('d', giftIcons[item])
+    el('giftLabel').textContent = item
+    el('auto').hidden = true
+    el('status').textContent = item !== 'Empty' ? 'Gift ready!' : 'Auto gas'
+    showGiftHint()
+  }
+}
+// A press is an edge even if the slot is empty. Repeated full-state
+// heartbeats carry the same counter, so a held thumb can't use a later gift.
+function useGift(event: Event) {
+  if (!connected || gift.hidden || !prompt.hidden) return
+  event.preventDefault()
+  use++
+  send()
+}
+gift.addEventListener('pointerdown', (event) => {
+  if (event.button === 0) useGift(event)
+})
+gift.addEventListener('keydown', (event) => {
+  if (!event.repeat && (event.key === 'Enter' || event.key === ' '))
+    useGift(event)
+})
+ready.addEventListener('click', () => {
+  if (!connected || ready.hidden || !prompt.hidden) return
+  desiredReady = !desiredReady
+  send()
+})
+function disconnected() {
+  connected = false
+  void keepAwake()
+  cameraState()
+  wheel.clear()
+  if (status) draw()
+}
+function exit(message: string, forget = false) {
+  closeCamera()
+  if (pad) {
+    const room = pad.room
+    if (forget && status) {
+      pad.send({ t: 'bye', gen: status.gen })
+      remember('kart:' + room + ':slot', '')
+      remember('kart:' + room + ':token', '')
+    }
+    const old = pad
+    pad = undefined
+    old.leave()
+  }
+  status = undefined
+  disconnected()
+  document.body.dataset.phase = 'join'
+  document.body.dataset.connected = 'false'
+  document.body.dataset.ready = 'false'
+  controller.hidden = true
+  prompt.hidden = true
+  el('welcome').hidden = false
+  error.hidden = !message
+  error.textContent = message
+  pending = false
+  button('join').disabled = false
+  button('join').textContent = 'Join room'
+  history.replaceState(null, '', location.pathname)
+}
+button('leave').onclick = () => {
+  clear()
+  el('exitNotice').textContent =
+    status?.phase === 'countdown'
+      ? 'Leaving will interrupt the start.'
+      : status?.phase === 'race' || status?.phase === 'pause'
+        ? 'The race will pause for the other drivers.'
+        : 'You can scan the code to join again.'
+  prompt.hidden = false
+  button('stay').focus({ preventScroll: true })
+}
+button('stay').onclick = () => {
+  prompt.hidden = true
+  button('leave').focus({ preventScroll: true })
+}
+button('exit').onclick = () =>
+  exit('', status?.phase === 'lobby' || status?.phase === 'results')
+
+function joinError(code: string, requested?: number) {
+  if (requested && code === 'slot-taken')
+    return (
+      drivers[requested - 1].name +
+      ' is already taken. Scan another driver or tap Join room for any open seat.'
+    )
+  if (code === 'slot-taken') return 'Room full. Ask the host to free a seat.'
+  if (code === 'replaced') return 'Your controller is open in another tab.'
+  if (code === 'room-not-found' || code === 'room-closed')
+    return 'Room unavailable. Check the code on the TV.'
+  if (code === 'kicked') return 'Seat released. Check the room on the TV.'
+  if (code === 'rate-limited')
+    return 'Too many tries. Wait a minute and try again.'
+  return 'Unable to connect. Check Wi-Fi and try again.'
+}
+async function connect(code: string, requested?: number) {
+  if (pending || pad) return
+  if (!/^[A-Z]{4}$/.test(code)) {
+    exit('Enter the four letters shown on the TV.')
+    codeInput.focus()
+    return
+  }
+  pending = true
+  error.hidden = true
+  button('join').disabled = true
+  button('join').textContent = 'Joining…'
+  codeInput.blur()
+  const key = 'kart:' + code
+  const slot = requested ?? (Number(remember(key + ':slot')) || undefined)
+  token = remember(key + ':token') || randomId()
+  try {
+    const p = await join({ server: location.origin, room: code, slot }).catch(
+      (e: JoinError) => {
+        // The host may have released a remembered seat and reassigned it.
+        if (!requested && slot && e.code === 'slot-taken' && e.free?.length)
+          return join({ server: location.origin, room: code })
+        throw e
+      },
+    )
+    pad = p
+    startedAt = performance.now()
+    p.on('message', (data) => {
+      if (p !== pad || !data || typeof data !== 'object' || !('t' in data))
+        return
+      if (data.t === 'identify') {
+        identify()
+        return
+      }
+      if (data.t === 'denied') {
+        if ('solo' in data && data.solo) {
+          exit(
+            'Single player is in use. Switch to Race on the host for more drivers.',
+          )
+          return
+        }
+        const next = 'retry' in data ? data.retry : null
+        if (
+          !requested &&
+          typeof next === 'number' &&
+          Number.isInteger(next) &&
+          next >= 1 &&
+          next <= 4 &&
+          next !== p.slot
+        ) {
+          exit('')
+          void connect(code, next)
+          return
+        }
+        exit(
+          requested
+            ? drivers[requested - 1].name +
+                ' is reserved. Ask the host to open that seat.'
+            : 'Seat reserved. Ask the host to open a seat.',
+        )
+        return
+      }
+      if (data.t !== 'status') return cameraMessage(data)
+      const state = data as Status
+      if (state.seat !== p.slot - 1 || state.seat < 0 || state.seat > 3) return
+      const newEpoch =
+        !connected || status?.epoch !== state.epoch || status?.gen !== state.gen
+      connected = true
+      pending = false
+      if (newEpoch) {
+        void keepAwake()
+        if (status?.gen !== state.gen) seq = 0
+        desiredReady = state.ready
+        remember(key + ':slot', String(p.slot))
+        remember(key + ':token', token)
+        history.replaceState(null, '', location.pathname + '?room=' + code)
+      }
+      // Split-screen sends a lightweight driver readout. Avoid rebuilding the
+      // inventory, refreshing live regions and resetting taps eight times/s.
+      const telemetryOnly =
+        status &&
+        !newEpoch &&
+        state.phase === 'race' &&
+        state.driving &&
+        !state.finished &&
+        !status.finished &&
+        state.held === status.held
+      status = state
+      if (telemetryOnly && state.driving) {
+        racingStatus(state, state.driving)
+        return
+      }
+      if (newEpoch) clear()
+      else if (state.finished) wheel.clear()
+      draw()
+      cameraState(state)
+    })
+    p.on('error', (e) => {
+      if (p === pad) exit(joinError(e.code, requested))
+    })
+    p.on('status', (s) => {
+      if (p !== pad) return
+      if (s === 'connected') {
+        startedAt = performance.now()
+        identify()
+      } else disconnected()
+    })
+    identify()
+  } catch (e) {
+    exit(joinError((e as { code?: string }).code || '', requested))
+  }
+}
+window.setInterval(() => {
+  if (!pad || document.hidden || pad.status !== 'connected') return
+  if (connected) {
+    send()
+    return
+  }
+  const now = performance.now()
+  if (now - startedAt > 6500)
+    exit('Host is offline. Reopen the game on the laptop.')
+  else if (now - lastHello > 500) identify()
+}, 100)
+codeInput.oninput = () => {
+  codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z]/g, '')
+}
+el<HTMLFormElement>('joinForm').onsubmit = (event) => {
+  event.preventDefault()
+  void connect(codeInput.value.trim().toUpperCase())
+}
+const query = new URLSearchParams(location.search)
+const room = query.get('room')
+if (room) {
+  codeInput.value = room.toUpperCase()
+  // Only local HTTP Garage codes request a seat. Remote invitations always
+  // rely on the relay's assigned seat and normal reconnect behavior.
+  const choices = query.getAll('driver')
+  const local =
+    location.protocol === 'http:' &&
+    /^(localhost|\[::1\]|((127|10)\.\d+|192\.168|172\.(1[6-9]|2\d|3[01])|169\.254)\.\d+\.\d+)$/.test(
+      location.hostname,
+    )
+  const requested =
+    local && choices.length === 1 && /^[1-4]$/.test(choices[0])
+      ? Number(choices[0])
+      : undefined
+  void connect(codeInput.value, requested)
+}

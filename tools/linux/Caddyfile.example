@@ -1,0 +1,7 @@
+# Use a dedicated hostname. Change it here and in KART_REMOTE_ORIGIN.
+kart.example.org {
+    reverse_proxy 127.0.0.1:3456 {
+        header_up X-Forwarded-Proto https
+        header_up X-Real-IP {remote_host}
+    }
+}
