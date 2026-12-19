@@ -183,7 +183,7 @@ export type GpHit = {
 }
 
 export type GpMode =
-  'ground' | 'air' | 'glide' | 'spin' | 'squash' | 'rescue' | 'bullet'
+  'ground' | 'air' | 'glide' | 'spin' | 'squash' | 'rescue' | 'bullet' | 'leap'
 export type GpItemId =
   | 'acorn'
   | 'peel'
@@ -201,6 +201,11 @@ export type GpItemId =
   | 'bolt'
   | 'bill'
   | 'fake'
+  | 'salmon'
+  | 'pie'
+  | 'stomp'
+  | 'mist'
+  | 'logRoll'
 export type GpClass = 'picnic' | 'rally' | 'gp' | 'dash'
 export type GpFlow = 'flyover' | 'sting' | 'countdown' | 'race' | 'finish'
 
@@ -259,6 +264,30 @@ export type GpKart = {
   gasFirstAfter2: number
   wrongWayTicks: number
   stats: GpStats
+  cloakTicks?: number
+  pieTicks?: number
+  leapTicks?: number
+  pendingMt?: number
+  hopCool?: number
+  launched?: number
+  ringMask?: number
+  rescueAge?: number
+  wallPin?: number
+  offWrong?: number
+  slipHold?: number
+  spinLeft?: number
+  squashLeft?: number
+  prevS?: number
+  armed?: number
+  prevDrift?: number
+  hopAge?: number
+  airBuf?: number
+  driftHeldAir?: number
+  trickArmed?: number
+  rescueX?: number
+  rescueY?: number
+  rescueZ?: number
+  hitLevel?: number
 }
 
 export type GpStats = {
@@ -275,7 +304,16 @@ export type GpStats = {
 
 export type GpProjectile = {
   id: number
-  kind: 'bouncer' | 'seeker' | 'jay' | 'peel' | 'fake' | 'horn'
+  kind:
+    | 'bouncer'
+    | 'seeker'
+    | 'jay'
+    | 'peel'
+    | 'fake'
+    | 'horn'
+    | 'pie'
+    | 'logRoll'
+    | 'stomp'
   owner: number
   x: number
   y: number
@@ -332,6 +370,14 @@ export type GpEventKind =
   | 'glideOff'
   | 'fall'
   | 'finish'
+  | 'cloakOn'
+  | 'cloakOff'
+  | 'pie'
+  | 'stomp'
+  | 'leap'
+  | 'snatch'
+  | 'weather'
+  | 'bark'
 
 export type GpEvent = {
   tick: number
@@ -490,6 +536,14 @@ export type GpTune = {
   draftBoostMul: number
   gapPicnicSec: number
   gapRallySec: number
+  pieSplatTicks: number
+  pieSplatPicnicTicks: number
+  cloakTicks: number
+  stompRadius: number
+  salmonLeapTicks: number
+  logRollLife: number
+  fakePicnicWeight: number
+  waterCharge: number
 }
 
 export type GpState = {
@@ -627,6 +681,7 @@ export const GP_MODES = [
   'squash',
   'rescue',
   'bullet',
+  'leap',
 ] as const
 export const GP_ITEMS = [
   'acorn',
@@ -645,6 +700,11 @@ export const GP_ITEMS = [
   'bolt',
   'bill',
   'fake',
+  'salmon',
+  'pie',
+  'stomp',
+  'mist',
+  'logRoll',
 ] as const
 export const GP_PROJ_KINDS = [
   'bouncer',
@@ -653,6 +713,9 @@ export const GP_PROJ_KINDS = [
   'peel',
   'fake',
   'horn',
+  'pie',
+  'logRoll',
+  'stomp',
 ] as const
 export const GP_EVENT_KINDS = [
   'hop',
@@ -696,6 +759,14 @@ export const GP_EVENT_KINDS = [
   'glideOff',
   'fall',
   'finish',
+  'cloakOn',
+  'cloakOff',
+  'pie',
+  'stomp',
+  'leap',
+  'snatch',
+  'weather',
+  'bark',
 ] as const
 export const GP_FLOWS = [
   'flyover',

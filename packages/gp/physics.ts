@@ -53,20 +53,12 @@ export const driveDrift = [false, false, false, false]
 export const drivePitch = [0, 0, 0, 0]
 export const driveUse = [false, false, false, false]
 export const driveLook = [false, false, false, false]
-const wallPin = [0, 0, 0, 0]
-const offWrong = [0, 0, 0, 0]
-const slipHold = [0, 0, 0, 0]
-const spinLeft = [0, 0, 0, 0]
-const squashLeft = [0, 0, 0, 0]
-const rescueAge = [0, 0, 0, 0]
-const rescueX = [0, 0, 0, 0]
-const rescueY = [0, 0, 0, 0]
-const rescueZ = [0, 0, 0, 0]
-const hopCool = [0, 0, 0, 0]
-const launched = [0, 0, 0, 0]
-const ringMask = [0, 0, 0, 0]
 const hazardSlow = [1, 1, 1, 1]
 let poseBuf: GpHazardPose[] = []
+
+function n0(v: number | undefined) {
+  return v ?? 0
+}
 
 function blankSample(): GpSample {
   return {
@@ -118,15 +110,6 @@ export function resetPhysicsScratch(n: number) {
     drivePitch[i] = 0
     driveUse[i] = false
     driveLook[i] = false
-    wallPin[i] = 0
-    offWrong[i] = 0
-    slipHold[i] = 0
-    spinLeft[i] = 0
-    squashLeft[i] = 0
-    rescueAge[i] = 0
-    hopCool[i] = 0
-    launched[i] = 0
-    ringMask[i] = 0
     hazardSlow[i] = 1
   }
   while (hits.length < n) {
@@ -203,7 +186,7 @@ export function kartRadius(k: GpKart, tune: GpTune) {
 export function hintLevel(k: GpKart) {
   if (k.mode === 'glide') return 1
   if (k.inWater) return -1
-  return k.projI >= 0 ? (hits[k.seat]?.level ?? 0) : 0
+  return k.hitLevel ?? 0
 }
 
 export function hitOf(seat: number) {
@@ -211,10 +194,11 @@ export function hitOf(seat: number) {
 }
 
 export function projectKart(track: GpTrack, k: GpKart) {
-  const hint = k.mode === 'glide' ? 1 : k.inWater ? -1 : hitOf(k.seat).level
+  const hint = hintLevel(k)
   const hit = project(track, k.x, k.y, k.z, k.projI, hint, hitOf(k.seat))
   k.projI = hit.i
   k.wrapS = hit.s
+  k.hitLevel = hit.level
   return hit
 }
 
@@ -296,7 +280,7 @@ export function spinTicksFor(gp: GpState) {
 export function startSpin(gp: GpState, k: GpKart, ticks: number, tick: number) {
   if (k.invulnTicks > 0 || k.starTicks > 0) return
   k.mode = 'spin'
-  spinLeft[k.seat] = ticks
+  k.spinLeft = ticks
   k.driftOn = false
   k.driftCharge = 0
   k.driftTier = 0
@@ -315,7 +299,7 @@ export function startSpin(gp: GpState, k: GpKart, ticks: number, tick: number) {
 export function startSquash(gp: GpState, k: GpKart, tick: number) {
   if (k.invulnTicks > 0 || k.starTicks > 0) return
   k.mode = 'squash'
-  squashLeft[k.seat] = Math.round(0.9 * HZ)
+  k.squashLeft = Math.round(0.9 * HZ)
   k.driftOn = false
   k.invulnTicks = Math.round(1.4 * HZ)
   pushEvent(gp, tick, 'squash', k.seat)
@@ -341,10 +325,10 @@ export function startRescue(gp: GpState, k: GpKart, tick: number) {
   k.trickPending = false
   const fast = gp.rescueFast?.[k.seat] ? gp.tune.rescueFastMul : 1
   k.rescueTicks = Math.max(1, Math.round(gp.tune.rescueTicks * fast))
-  rescueAge[k.seat] = 0
-  rescueX[k.seat] = k.x
-  rescueY[k.seat] = k.y
-  rescueZ[k.seat] = k.z
+  k.rescueAge = 0
+  k.rescueX = k.x
+  k.rescueY = k.y
+  k.rescueZ = k.z
   k.vx = k.vy = k.vz = 0
   pushEvent(gp, tick, 'fall', k.seat, k.wrapS)
   pushEvent(gp, tick, 'rescue', k.seat, k.lastSafeS)
@@ -400,8 +384,8 @@ export function tickRescue(
   k: GpKart,
   raceKart: { resets: number },
 ) {
-  const total = Math.max(1, k.rescueTicks + rescueAge[k.seat])
-  const age = rescueAge[k.seat]
+  const total = Math.max(1, k.rescueTicks + n0(k.rescueAge))
+  const age = n0(k.rescueAge)
   const whistle = 8
   const lift = 36
   const carry = 72
@@ -418,20 +402,23 @@ export function tickRescue(
   const dx = destHit.sample.x - lat * destHit.sample.nx
   const dy = destHit.sample.y - lat * destHit.sample.ny
   const dz = destHit.sample.z - lat * destHit.sample.nz
+  const rx = n0(k.rescueX)
+  const ry = n0(k.rescueY)
+  const rz = n0(k.rescueZ)
   if (age < tW) {
-    k.x = rescueX[k.seat]
-    k.y = rescueY[k.seat]
-    k.z = rescueZ[k.seat]
+    k.x = rx
+    k.y = ry
+    k.z = rz
   } else if (age < tL) {
     const u = (age - tW) / Math.max(1, tL - tW)
-    k.x = rescueX[k.seat]
-    k.y = rescueY[k.seat] + 8 * u
-    k.z = rescueZ[k.seat]
+    k.x = rx
+    k.y = ry + 8 * u
+    k.z = rz
   } else if (age < tC) {
     const u = (age - tL) / Math.max(1, tC - tL)
-    k.x = rescueX[k.seat] + (dx - rescueX[k.seat]) * u
-    k.y = rescueY[k.seat] + 8 + (dy + 6 - rescueY[k.seat] - 8) * u
-    k.z = rescueZ[k.seat] + (dz - rescueZ[k.seat]) * u
+    k.x = rx + (dx - rx) * u
+    k.y = ry + 8 + (dy + 6 - ry - 8) * u
+    k.z = rz + (dz - rz) * u
   } else {
     const u = (age - tC) / Math.max(1, total - tC)
     k.x = dx
@@ -440,7 +427,7 @@ export function tickRescue(
   }
   k.yaw = k.lastSafeYaw
   k.vx = k.vy = k.vz = 0
-  rescueAge[k.seat]++
+  k.rescueAge = age + 1
   k.rescueTicks--
   if (k.rescueTicks <= 0) {
     placeAtSafe(track, k)
@@ -624,7 +611,7 @@ function applyWalls(gp: GpState, k: GpKart, hit: GpHit, tick: number) {
   if (hit.lateral - r < leftB) side = -1
   else if (hit.lateral + r > rightB) side = 1
   if (!side) {
-    wallPin[k.seat] = 0
+    k.wallPin = 0
     return
   }
   const wall = wallOf(hit, side)
@@ -664,8 +651,8 @@ function applyWalls(gp: GpState, k: GpKart, hit: GpHit, tick: number) {
     pushEvent(gp, tick, scrape ? 'scrape' : 'wall', k.seat, closing)
   }
   hit.lateral = bound
-  if (speedXZ(k) < 1) wallPin[k.seat]++
-  else wallPin[k.seat] = 0
+  if (speedXZ(k) < 1) k.wallPin = n0(k.wallPin) + 1
+  else k.wallPin = 0
 }
 
 function inWaterVolume(track: GpTrack, k: GpKart, hit: GpHit) {
@@ -710,7 +697,7 @@ function tryLaunch(
         k.hopTicks = 0
         k.groundedTicks = 0
         k.trickWindow = tune.trickWindow
-        launched[k.seat] = 1
+        k.launched = 1
         pushEvent(gp, tick, 'hop', k.seat, k.vy)
       }
     }
@@ -727,7 +714,7 @@ function tryLaunch(
       k.mode = 'glide'
       k.airTicks = 0
       k.hopTicks = 0
-      launched[k.seat] = 2
+      k.launched = 2
       pushEvent(gp, tick, 'glideOn', k.seat, k.vy)
     }
   }
@@ -766,9 +753,9 @@ function applyGlide(track: GpTrack, gp: GpState, k: GpKart, hit: GpHit) {
     const dy = k.y - ring.y
     if (
       ds * ds + dl * dl + dy * dy <= ring.radius * ring.radius &&
-      (ringMask[k.seat] & (1 << i)) === 0
+      (n0(k.ringMask) & (1 << i)) === 0
     ) {
-      ringMask[k.seat] |= 1 << i
+      k.ringMask = n0(k.ringMask) | (1 << i)
       applyBoost(
         k,
         Math.round(tune.ringBoostSec * HZ),
@@ -812,8 +799,8 @@ function landKart(
   k.airTicks = 0
   k.hopTicks = 0
   k.groundedTicks = 1
-  hopCool[k.seat] = gp.tune.hopCooldown
-  launched[k.seat] = 0
+  k.hopCool = gp.tune.hopCooldown
+  k.launched = 0
   pushEvent(gp, tick, 'land', k.seat, glide ? 1 : 0)
 }
 
@@ -844,7 +831,7 @@ export function stepKartPhysics(
   }
   if (driveBrake[k.seat] && k.boostSrc !== BOOST_STAR && k.mode !== 'bullet')
     cancelBoost(k)
-  if (hopCool[k.seat] > 0) hopCool[k.seat]--
+  if (n0(k.hopCool) > 0) k.hopCool = n0(k.hopCool) - 1
 
   let hit = projectKart(track, k)
   const waterNow = inWaterVolume(track, k, hit)
@@ -859,16 +846,16 @@ export function stepKartPhysics(
       : 'grass'
 
   if (k.mode === 'spin') {
-    spinLeft[k.seat]--
+    k.spinLeft = n0(k.spinLeft) - 1
     k.yaw = wrapPi(k.yaw + 9 * DT)
     k.vx *= 0.96
     k.vz *= 0.96
-    if (spinLeft[k.seat] <= 0) k.mode = k.groundedTicks > 0 ? 'ground' : 'air'
+    if (n0(k.spinLeft) <= 0) k.mode = k.groundedTicks > 0 ? 'ground' : 'air'
   } else if (k.mode === 'squash') {
-    squashLeft[k.seat]--
+    k.squashLeft = n0(k.squashLeft) - 1
     k.vx *= 0.9
     k.vz *= 0.9
-    if (squashLeft[k.seat] <= 0) k.mode = 'ground'
+    if (n0(k.squashLeft) <= 0) k.mode = 'ground'
   }
 
   const controllable =
@@ -988,9 +975,9 @@ export function stepKartPhysics(
   else k.wrongWayTicks = 0
   if (k.wrongWayTicks === tune.wrongWayTicks)
     pushEvent(gp, tick, 'wrongWay', k.seat)
-  if (k.wrongWayTicks > 0 && off) offWrong[k.seat]++
-  else offWrong[k.seat] = 0
-  if (offWrong[k.seat] >= 90 || wallPin[k.seat] >= 150) startRescue(gp, k, tick)
+  if (k.wrongWayTicks > 0 && off) k.offWrong = n0(k.offWrong) + 1
+  else k.offWrong = 0
+  if (n0(k.offWrong) >= 90 || n0(k.wallPin) >= 150) startRescue(gp, k, tick)
 
   if (
     k.mode === 'ground' &&
@@ -1011,7 +998,7 @@ export function stepKartPhysics(
 }
 
 export function hopReady(k: GpKart) {
-  return hopCool[k.seat] <= 0 && k.mode === 'ground'
+  return n0(k.hopCool) <= 0 && k.mode === 'ground'
 }
 
 export function beginHop(gp: GpState, k: GpKart, tick: number) {
@@ -1115,8 +1102,8 @@ export function resolveSlipstream(gp: GpState, tick: number) {
       k.slipTicks++
       if (k.slipTicks === tune.slipstreamTicks)
         pushEvent(gp, tick, 'slipCharge', k.seat)
-      if (k.slipTicks >= tune.slipstreamTicks) slipHold[k.seat]++
-      if (slipHold[k.seat] >= 12 && k.boostSrc !== BOOST_SLIP) {
+      if (k.slipTicks >= tune.slipstreamTicks) k.slipHold = n0(k.slipHold) + 1
+      if (n0(k.slipHold) >= 12 && k.boostSrc !== BOOST_SLIP) {
         applyBoost(
           k,
           Math.round(tune.slipBoostSec * HZ),
@@ -1124,12 +1111,12 @@ export function resolveSlipstream(gp: GpState, tick: number) {
           BOOST_SLIP,
         )
         pushEvent(gp, tick, 'slipFire', k.seat)
-        slipHold[k.seat] = 0
+        k.slipHold = 0
         k.slipTicks = 0
       }
     } else {
       k.slipTicks = Math.max(0, k.slipTicks - 3)
-      if (k.slipTicks < tune.slipstreamTicks) slipHold[k.seat] = 0
+      if (k.slipTicks < tune.slipstreamTicks) k.slipHold = 0
     }
   }
 }

@@ -300,6 +300,43 @@ describe('GP view codec', () => {
     }
   })
 
+  it('round-trips appended leap, original items, projectiles and events', () => {
+    const race = fixture()
+    const gp = race.gp!
+    gp.karts[0].mode = 'leap'
+    expect(compactGpView(race).karts[0][6]).toBe(GP_MODES.indexOf('leap'))
+    expect(applyGpView(race, compactGpView(race), null).gp!.karts[0].mode).toBe(
+      'leap',
+    )
+    for (const item of ['salmon', 'pie', 'stomp', 'mist', 'logRoll'] as const) {
+      gp.karts[0].item = item
+      const view = compactGpView(race)
+      expect(view.karts[0][11]).toBe(GP_ITEMS.indexOf(item))
+      expect(applyGpView(race, view, null).gp!.karts[0].item).toBe(item)
+    }
+    for (const kind of ['pie', 'logRoll', 'stomp'] as const) {
+      gp.projectiles = [proj(1, kind)]
+      const view = compactGpView(race)
+      expect(view.proj[0][1]).toBe(GP_PROJ_KINDS.indexOf(kind))
+      expect(applyGpView(race, view, null).gp!.projectiles[0].kind).toBe(kind)
+    }
+    for (const kind of [
+      'cloakOn',
+      'cloakOff',
+      'pie',
+      'stomp',
+      'leap',
+      'snatch',
+      'weather',
+      'bark',
+    ] as const) {
+      gp.events = [{ tick: 4, kind, seat: 1, a: 2, b: 0 }]
+      const view = compactGpView(race)
+      expect(view.events[0][0]).toBe(GP_EVENT_KINDS.indexOf(kind))
+      expect(applyGpView(race, view, null).gp!.events[0].kind).toBe(kind)
+    }
+  })
+
   it('round-trips presentation flags and live box/coin bits', () => {
     const race = fixture(40, 4)
     const k = race.gp!.karts[0]

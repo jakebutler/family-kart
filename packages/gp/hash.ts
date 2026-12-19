@@ -1,5 +1,6 @@
 import type { Race } from '../sim'
 import type {
+  GpClass,
   GpFlow,
   GpItemId,
   GpKart,
@@ -31,6 +32,7 @@ const MODES: readonly GpMode[] = [
   'squash',
   'rescue',
   'bullet',
+  'leap',
 ]
 const SURFACES: readonly GpSurface[] = [
   'road',
@@ -57,6 +59,11 @@ const ITEMS: readonly GpItemId[] = [
   'bolt',
   'bill',
   'fake',
+  'salmon',
+  'pie',
+  'stomp',
+  'mist',
+  'logRoll',
 ]
 const FLOWS: readonly GpFlow[] = [
   'flyover',
@@ -72,8 +79,12 @@ const PROJ: readonly GpProjectile['kind'][] = [
   'peel',
   'fake',
   'horn',
+  'pie',
+  'logRoll',
+  'stomp',
 ]
 const DRIFT: readonly ('out' | 'in')[] = ['out', 'in']
+const CLASSES: readonly GpClass[] = ['picnic', 'rally', 'gp', 'dash']
 
 let buf = new Int32Array(512)
 let n = 0
@@ -133,6 +144,10 @@ function digest() {
 function idx(list: readonly string[], v: string | null) {
   if (v == null) return -1
   return list.indexOf(v)
+}
+
+function opt(v: number | undefined) {
+  return v ?? 0
 }
 
 function feedKart(k: GpKart) {
@@ -201,6 +216,33 @@ function feedKart(k: GpKart) {
   push(idx(DRIFT, s.driftType))
 }
 
+function feedKartExtra(k: GpKart) {
+  push(opt(k.cloakTicks))
+  push(opt(k.pieTicks))
+  push(opt(k.leapTicks))
+  push(opt(k.pendingMt))
+  push(opt(k.hopCool))
+  push(opt(k.launched))
+  push(opt(k.ringMask))
+  push(opt(k.rescueAge))
+  push(opt(k.wallPin))
+  push(opt(k.offWrong))
+  push(opt(k.slipHold))
+  push(opt(k.spinLeft))
+  push(opt(k.squashLeft))
+  push(qM(opt(k.prevS)))
+  push(opt(k.armed))
+  push(opt(k.prevDrift))
+  push(opt(k.hopAge))
+  push(opt(k.airBuf))
+  push(opt(k.driftHeldAir))
+  push(opt(k.trickArmed))
+  push(qM(opt(k.rescueX)))
+  push(qM(opt(k.rescueY)))
+  push(qM(opt(k.rescueZ)))
+  push(opt(k.hitLevel))
+}
+
 function feedProj(p: GpProjectile) {
   push(p.id)
   push(idx(PROJ, p.kind))
@@ -260,5 +302,18 @@ export function hashGp(race: Race) {
   for (let i = 0; i < gp.boxes.length; i++) push(gp.boxes[i].cool)
   for (let i = 0; i < gp.coins.length; i++) push(gp.coins[i].cool)
   push(gp.nextProjId)
+  for (let seat = 0; seat <= maxSeat; seat++)
+    for (let i = 0; i < gp.karts.length; i++)
+      if (gp.karts[i].seat === seat) feedKartExtra(gp.karts[i])
+  for (let seat = 0; seat <= maxSeat; seat++) {
+    push(bit(!!gp.assists?.[seat]))
+    push(bit(!!gp.autoGas?.[seat]))
+    push(bit(!!gp.driftAssist?.[seat]))
+    push(bit(!!gp.autoItem?.[seat]))
+    push(bit(!!gp.wallSoft?.[seat]))
+    push(bit(!!gp.rescueFast?.[seat]))
+    push(idx(CLASSES, gp.seatClass?.[seat] ?? gp.klass))
+  }
+  push(bit(!!gp.school))
   return digest()
 }

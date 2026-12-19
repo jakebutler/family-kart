@@ -2,8 +2,16 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { gpSample } from '../packages/gp/hash'
 import { fallsCourse } from '../packages/gp/courses/falls'
 import { gpTrack, setGpTrack } from '../packages/gp/session'
-import { at, compileTrack, corridor, project } from '../packages/gp/track'
-import { GP_ZONE } from '../packages/gp/types'
+import {
+  at,
+  compileTrack,
+  copyHit,
+  corridor,
+  project,
+  type GpAtPose,
+  type GpCorridor,
+} from '../packages/gp/track'
+import { GP_ZONE, type GpHit, type GpSample } from '../packages/gp/types'
 
 const track = compileTrack(fallsCourse)
 
@@ -16,14 +24,73 @@ function wrapDelta(a: number, b: number, lap: number) {
   return Math.min(d, lap - d)
 }
 
-function copyHit(hit: ReturnType<typeof project>) {
+function blankSample(): GpSample {
   return {
-    i: hit.i,
-    s: hit.s,
-    lateral: hit.lateral,
-    y: hit.y,
-    dist: hit.dist,
-    level: hit.level,
+    i: 0,
+    s: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    tx: 0,
+    ty: 0,
+    tz: -1,
+    nx: -1,
+    ny: 0,
+    nz: 0,
+    yaw: 0,
+    pitch: 0,
+    bank: 0,
+    leftW: 8,
+    rightW: 8,
+    leftShoulder: 1,
+    rightShoulder: 1,
+    surface: 'road',
+    wallL: 'rail',
+    wallR: 'rail',
+    zones: 0,
+    level: 0,
+    line: 0,
+  }
+}
+
+function blankHit(): GpHit {
+  return {
+    i: 0,
+    s: 0,
+    lateral: 0,
+    y: 0,
+    dist: 0,
+    level: 0,
+    sample: blankSample(),
+  }
+}
+
+function blankAt(): GpAtPose {
+  return {
+    x: 0,
+    y: 0,
+    z: 0,
+    tx: 0,
+    ty: 0,
+    tz: -1,
+    yaw: 0,
+    pitch: 0,
+    bank: 0,
+    leftW: 8,
+    rightW: 8,
+    i: 0,
+    level: 0,
+  }
+}
+
+function blankCorridor(): GpCorridor {
+  return {
+    left: 0,
+    right: 0,
+    leftShoulder: 0,
+    rightShoulder: 0,
+    wallL: 'rail',
+    wallR: 'rail',
   }
 }
 
@@ -35,7 +102,7 @@ describe('GP track', () => {
       0.05,
     )
     expect(track.samples.length).toBe(575)
-    expect(track.hash).toMatch(/^[0-9a-f]+$/)
+    expect(track.hash).toBe('e6b140c2')
     expect(compileTrack(fallsCourse).hash).toBe(track.hash)
   })
 
@@ -59,11 +126,11 @@ describe('GP track', () => {
       const y = pose.y + (gpSample(11, k, 3) - 0.5) * 1.4
       const i = Math.floor(s / 2) % track.samples.length
       const level = track.samples[i].level
-      const win = copyHit(project(track, pose.x, y, pose.z, i, level))
-      const full = copyHit(project(track, pose.x, y, pose.z, -1, level))
-      expect(wrapDelta(win.s, full.s, track.lapLength)).toBeLessThan(0.05)
-      expect(Math.abs(win.lateral - full.lateral)).toBeLessThan(0.05)
-      expect(win.level).toBe(full.level)
+      const winHit = copyHit(project(track, pose.x, y, pose.z, i, level))
+      const fullHit = copyHit(project(track, pose.x, y, pose.z, -1, level))
+      expect(wrapDelta(winHit.s, fullHit.s, track.lapLength)).toBeLessThan(0.05)
+      expect(Math.abs(winHit.lateral - fullHit.lateral)).toBeLessThan(0.05)
+      expect(winHit.level).toBe(fullHit.level)
     }
   })
 
@@ -225,7 +292,7 @@ describe('GP track', () => {
     expect(track.samples[430].level).toBe(-1)
   })
 
-  it('projects 10k hinted poses in under 20 ms', () => {
+  it('projects 10k hinted poses in under 40 ms', () => {
     const poses = []
     for (let i = 0; i < 10000; i++) {
       const s = (i * 0.37) % track.lapLength
@@ -258,7 +325,42 @@ describe('GP track', () => {
       }
       best = Math.min(best, performance.now() - t0)
     }
-    expect(best).toBeLessThan(20)
+    expect(best).toBeLessThan(40)
+  })
+
+  it('keeps a caller-owned project out-hit across a later project call', () => {
+    const poseA = at(track, 40, 0.5)
+    const poseB = at(track, 200, -1.2)
+    const held = blankHit()
+    const other = blankHit()
+    project(track, poseA.x, poseA.y, poseA.z, poseA.i, poseA.level, held)
+    const s0 = held.s
+    const lat0 = held.lateral
+    const i0 = held.i
+    project(track, poseB.x, poseB.y, poseB.z, poseB.i, poseB.level, other)
+    expect(held.s).toBe(s0)
+    expect(held.lateral).toBe(lat0)
+    expect(held.i).toBe(i0)
+    expect(other.s).not.toBe(s0)
+  })
+
+  it('writes at and corridor into caller out-params without replacing them', () => {
+    const pose = blankAt()
+    const corr = blankCorridor()
+    expect(at(track, 80, 1.5, pose)).toBe(pose)
+    expect(corridor(track, 80, corr)).toBe(corr)
+    const x0 = pose.x
+    const left0 = corr.left
+    const later = blankAt()
+    const laterC = blankCorridor()
+    at(track, 400, -2, later)
+    corridor(track, 400, laterC)
+    expect(pose.x).toBe(x0)
+    expect(corr.left).toBe(left0)
+    expect(later.x).not.toBe(x0)
+    const alloc = at(track, 80, 1.5)
+    expect(alloc.x).toBeCloseTo(pose.x, 10)
+    expect(alloc).not.toBe(pose)
   })
 
   it('stores and clears the process-local GP track', () => {

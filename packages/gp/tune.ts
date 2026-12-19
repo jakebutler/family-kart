@@ -162,6 +162,14 @@ export const TUNE_SPEC: { [K in keyof GpTune]: TuneRow } = {
   draftBoostMul: row(1.18, 1.08, 1.3, 0.01, 'flow'),
   gapPicnicSec: row(45, 30, 60, 1, 'flow'),
   gapRallySec: row(55, 40, 75, 1, 'flow'),
+  pieSplatTicks: row(42, 21, 90, 1, 'items'),
+  pieSplatPicnicTicks: row(21, 12, 42, 1, 'items'),
+  cloakTicks: row(240, 120, 480, 15, 'items'),
+  stompRadius: row(7.5, 4, 12, 0.5, 'items'),
+  salmonLeapTicks: row(69, 45, 120, 1, 'items'),
+  logRollLife: row(240, 120, 360, 15, 'items'),
+  fakePicnicWeight: row(0, 0, 20, 1, 'items'),
+  waterCharge: row(0.9, 0.7, 1, 0.01, 'water'),
 }
 
 const KEYS = Object.keys(TUNE_SPEC) as (keyof GpTune)[]

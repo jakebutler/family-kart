@@ -21,6 +21,8 @@ export type Input = {
   look?: boolean
   pitch?: number
   itemHold?: boolean
+  tilt?: boolean
+  climb?: boolean
 }
 export const neutral = (): Input => ({ steer: 0, brake: false })
 const id = z.string().regex(/^[a-f0-9]{32}$/)
@@ -41,6 +43,8 @@ export const message = z.discriminatedUnion('t', [
     look: z.boolean().optional(),
     pitch: z.number().min(-1).max(1).optional(),
     itemHold: z.boolean().optional(),
+    tilt: z.boolean().optional(),
+    climb: z.boolean().optional(),
   }),
   z.object({ t: z.literal('bye'), gen: id }),
 ])
@@ -75,6 +79,11 @@ export type Status = {
     roulette: number
     spark: 0 | 1 | 2 | 3
     wrongWay: boolean
+    leaderLap?: number
+    weather?: 0 | 1 | 2
+    coach?: number
+    assist?: number
+    layout?: 0 | 1 | 2 | 3
   }
   phase: Phase
   seat: number

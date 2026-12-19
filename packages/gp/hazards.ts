@@ -1,4 +1,4 @@
-import { at, corridor } from './track'
+import { at, corridor, type GpAtPose, type GpCorridor } from './track'
 import type { GpClass, GpHazardDef, GpHazardPose, GpTrack } from './types'
 
 export type GpHazardEffect = {
@@ -43,6 +43,31 @@ const WATERFALL_SLOW: GpHazardEffect = {
 
 const win = { cue: false, active: false, cueStart: 0, activeStart: 0 }
 
+const atScratch: GpAtPose = {
+  x: 0,
+  y: 0,
+  z: 0,
+  tx: 0,
+  ty: 0,
+  tz: -1,
+  yaw: 0,
+  pitch: 0,
+  bank: 0,
+  leftW: 8,
+  rightW: 8,
+  i: 0,
+  level: 0,
+}
+
+const corridorScratch: GpCorridor = {
+  left: 0,
+  right: 0,
+  leftShoulder: 0,
+  rightShoulder: 0,
+  wallL: 'rail',
+  wallR: 'rail',
+}
+
 let curLeft = 0
 let curRight = 0
 let curHalf = 0
@@ -82,7 +107,7 @@ function cacheFor(track: GpTrack) {
     const half = new Float64Array(n)
     for (let i = 0; i < n; i++) {
       poses[i] = blankPose(track.hazards[i])
-      const c = corridor(track, track.hazards[i].s)
+      const c = corridor(track, track.hazards[i].s, corridorScratch)
       left[i] = c.left
       right[i] = c.right
       const hl = -c.left
@@ -101,7 +126,7 @@ function place(
   pose: GpHazardPose,
   yOff = 0,
 ) {
-  const p = at(track, s, lateral)
+  const p = at(track, s, lateral, atScratch)
   pose.x = p.x
   pose.y = p.y + yOff
   pose.z = p.z

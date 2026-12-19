@@ -45,8 +45,6 @@ import type {
 
 const REST: Input = { steer: 0, brake: false, gas: false }
 const CHECKS = [0, 280, 560, 860]
-const prevS = [0, 0, 0, 0]
-const armed = [false, false, false, false]
 const seatOrder = [0, 1, 2, 3]
 let bound: GpTrack | null = null
 
@@ -125,6 +123,30 @@ function blankKart(seat: number, klass: GpClass): GpKart {
     gasFirstAfter2: -1,
     wrongWayTicks: 0,
     stats: statsFor(seat, klass),
+    cloakTicks: 0,
+    pieTicks: 0,
+    leapTicks: 0,
+    pendingMt: 0,
+    hopCool: 0,
+    launched: 0,
+    ringMask: 0,
+    rescueAge: 0,
+    wallPin: 0,
+    offWrong: 0,
+    slipHold: 0,
+    spinLeft: 0,
+    squashLeft: 0,
+    prevS: 0,
+    armed: 0,
+    prevDrift: 0,
+    hopAge: 0,
+    airBuf: 0,
+    driftHeldAir: 0,
+    trickArmed: 0,
+    rescueX: 0,
+    rescueY: 0,
+    rescueZ: 0,
+    hitLevel: 0,
   }
 }
 
@@ -160,7 +182,7 @@ function writeBridge(
   legacy: Kart,
   hitLat: number,
 ) {
-  const on = armed[k.seat] || k.lap > 0
+  const on = (k.armed ?? 0) !== 0 || k.lap > 0
   legacy.s = on ? (Math.max(1, k.lap) - 1) * gp.lapLength + k.wrapS : GRID_S
   if (!on) legacy.s = GRID_S
   legacy.x = hitLat
@@ -182,20 +204,20 @@ function stepCheckpoints(
 ) {
   if (!activeKart(legacy) || k.mode === 'rescue') return
   const now = k.wrapS
-  const prev = prevS[k.seat]
+  const prev = k.prevS ?? 0
   const along = k.vx * Math.sin(k.yaw) + k.vz * -Math.cos(k.yaw)
   if (along < -0.8) {
-    prevS[k.seat] = now
+    k.prevS = now
     return
   }
-  if (!armed[k.seat]) {
+  if ((k.armed ?? 0) === 0) {
     if (crossForward(prev, now, 0, gp.lapLength)) {
-      armed[k.seat] = true
+      k.armed = 1
       k.lap = 1
       legacy.next = 0
       gp.leaderLap = Math.max(gp.leaderLap, 1)
     }
-    prevS[k.seat] = now
+    k.prevS = now
     return
   }
   const need = legacy.next
@@ -225,7 +247,7 @@ function stepCheckpoints(
     const line = CHECKS[slot + 1]
     if (line > 0 && crossForward(prev, now, line, gp.lapLength)) legacy.next++
   }
-  prevS[k.seat] = now
+  k.prevS = now
 }
 
 function compactProjectiles(gp: GpState) {
@@ -251,10 +273,6 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
   const n = race.karts.length
   resetPhysicsScratch(Math.max(4, n))
   resetDriftScratch()
-  for (let i = 0; i < 4; i++) {
-    prevS[i] = track.lapLength - 4
-    armed[i] = false
-  }
   for (let i = 0; i < n; i++) {
     const seat = race.karts[i].seat
     const seatKlass = init.seatClass?.[seat] ?? klass
@@ -285,7 +303,8 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
     legacy.finish = null
     legacy.retired = false
     legacy.resets = 0
-    prevS[seat] = k.wrapS
+    k.prevS = k.wrapS
+    k.armed = 0
   }
   const projectiles: GpProjectile[] = []
   for (let i = 0; i < 40; i++) projectiles.push(blankProj(i + 1))

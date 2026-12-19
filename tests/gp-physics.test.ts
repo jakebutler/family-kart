@@ -248,4 +248,46 @@ describe('GP physics', () => {
     expect(k.wrapS).toBeGreaterThan(758)
     expect(k.mode as string).not.toBe('rescue')
   })
+
+  it('does not accelerate a rest input that omits gas when auto-gas is off', () => {
+    const race = boot([0])
+    go(race)
+    place(race, 0, 40, 0, 0)
+    const inputs = new Map<number, Input>([[0, { steer: 0, brake: false }]])
+    for (let i = 0; i < 60; i++) stepGp(race, inputs)
+    const v = Math.hypot(race.gp!.karts[0].vx, race.gp!.karts[0].vz)
+    expect(v).toBeLessThan(0.6)
+
+    const auto = boot([0], { autoGas: [true, false, false, false] })
+    go(auto)
+    place(auto, 0, 40, 0, 0)
+    const autoIn = new Map<number, Input>([[0, { steer: 0, brake: false }]])
+    for (let i = 0; i < 60; i++) stepGp(auto, autoIn)
+    const va = Math.hypot(auto.gp!.karts[0].vx, auto.gp!.karts[0].vz)
+    expect(va).toBeGreaterThan(4)
+  })
+
+  it('glides from s=652 and still lands on the far road', () => {
+    const race = boot([0])
+    go(race)
+    place(race, 0, 652, 0, 20)
+    const k = race.gp!.karts[0]
+    const inputs = new Map<number, Input>()
+    let glided = false
+    let fell = false
+    for (let i = 0; i < 480; i++) {
+      const drive = gpScriptedDrive(race, 0)
+      drive.pitch = 0
+      drive.gas = true
+      inputs.set(0, drive)
+      stepGp(race, inputs)
+      if (k.mode === 'glide') glided = true
+      if (k.mode === 'rescue') fell = true
+      if (glided && k.mode === 'ground' && k.wrapS > 760 && k.wrapS < 820) break
+    }
+    expect(glided).toBe(true)
+    expect(fell).toBe(false)
+    expect(k.wrapS).toBeGreaterThan(758)
+    expect(k.mode as string).not.toBe('rescue')
+  })
 })

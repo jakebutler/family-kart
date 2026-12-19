@@ -16,22 +16,12 @@ import {
 } from './physics'
 import type { GpKart, GpState, GpTune } from './types'
 
-const prevDrift = [false, false, false, false]
-const hopAge = [0, 0, 0, 0]
-const airBuf = [0, 0, 0, 0]
-const pendingMt = [0, 0, 0, 0]
-const driftHeldAir = [false, false, false, false]
-const trickArmed = [false, false, false, false]
+function n0(v: number | undefined) {
+  return v ?? 0
+}
 
 export function resetDriftScratch() {
-  for (let i = 0; i < 4; i++) {
-    prevDrift[i] = false
-    hopAge[i] = 0
-    airBuf[i] = 0
-    pendingMt[i] = 0
-    driftHeldAir[i] = false
-    trickArmed[i] = false
-  }
+  // Scratch lives on each GpKart so structuredClone(race) keeps hop/drift.
 }
 
 function tierOf(k: GpKart, tune: GpTune) {
@@ -123,9 +113,9 @@ export function stepDrift(gp: GpState, k: GpKart, tick: number) {
   const drift = driveDrift[seat]
   const steer = driveSteer[seat]
   const brake = driveBrake[seat]
-  const press = drift && !prevDrift[seat]
-  const release = !drift && prevDrift[seat]
-  prevDrift[seat] = drift
+  const press = drift && n0(k.prevDrift) === 0
+  const release = !drift && n0(k.prevDrift) !== 0
+  k.prevDrift = drift ? 1 : 0
 
   if (k.mode === 'rescue' || k.mode === 'spin' || k.mode === 'squash') {
     if (k.mode !== 'spin') clearDrift(k)
@@ -139,19 +129,19 @@ export function stepDrift(gp: GpState, k: GpKart, tick: number) {
 
   if (brake && k.driftOn && gp.klass !== 'dash') {
     clearDrift(k)
-    pendingMt[seat] = 0
+    k.pendingMt = 0
   }
 
   if (press && k.mode === 'air' && k.trickWindow > 0 && !k.trickPending) {
     k.trickPending = true
     k.trickKind = steer < -0.3 ? 1 : steer > 0.3 ? 2 : 3
-    trickArmed[seat] = true
+    k.trickArmed = 1
     pushEvent(gp, tick, 'trick', k.seat, k.trickKind)
   }
 
   if (press && hopReady(k)) {
     beginHop(gp, k, tick)
-    hopAge[seat] = 0
+    k.hopAge = 0
     if (
       Math.abs(steer) > tune.driftEnterSteer &&
       speed > tune.driftEnterSpeed
@@ -175,7 +165,7 @@ export function stepDrift(gp: GpState, k: GpKart, tick: number) {
     (grounded || k.mode === 'air') &&
     Math.abs(steer) > tune.driftEnterSteer &&
     speed > tune.driftEnterSpeed &&
-    hopAge[seat] < 10
+    n0(k.hopAge) < 10
   ) {
     k.driftOn = true
     k.driftDir = steer > 0 ? 1 : -1
@@ -185,14 +175,14 @@ export function stepDrift(gp: GpState, k: GpKart, tick: number) {
   }
 
   if (k.mode === 'air') {
-    hopAge[seat]++
-    if (drift) driftHeldAir[seat] = true
+    k.hopAge = n0(k.hopAge) + 1
+    if (drift) k.driftHeldAir = 1
     if (release) {
-      airBuf[seat] = tune.hopBuffer
-      if (k.driftOn && k.driftTier >= 1) pendingMt[seat] = k.driftTier
-      if (pendingMt[seat] < 1) clearDrift(k)
+      k.airBuf = tune.hopBuffer
+      if (k.driftOn && k.driftTier >= 1) k.pendingMt = k.driftTier
+      if (n0(k.pendingMt) < 1) clearDrift(k)
     }
-    if (airBuf[seat] > 0) airBuf[seat]--
+    if (n0(k.airBuf) > 0) k.airBuf = n0(k.airBuf) - 1
   }
 
   if (k.driftOn && k.mode === 'ground') {
@@ -203,7 +193,7 @@ export function stepDrift(gp: GpState, k: GpKart, tick: number) {
     if (into > 0.2) mul = tune.chargeIntoMul
     else if (into < -0.2) mul = tune.chargeCounterMul
     if (k.driftType === 'in') mul *= 1.08
-    if (k.inWater) mul *= 0.9
+    if (k.inWater) mul *= gp.tune.waterCharge
     k.driftCharge += mul
     const next = tierOf(k, tune)
     if (next > k.driftTier) {
@@ -226,15 +216,15 @@ export function stepDrift(gp: GpState, k: GpKart, tick: number) {
     clearDrift(k)
   }
 
-  if (grounded && pendingMt[seat] >= 1) {
-    fireMt(gp, k, tick, pendingMt[seat])
-    pendingMt[seat] = 0
+  if (grounded && n0(k.pendingMt) >= 1) {
+    fireMt(gp, k, tick, n0(k.pendingMt))
+    k.pendingMt = 0
     clearDrift(k)
   }
 
-  if (grounded && airBuf[seat] > 0 && press) {
+  if (grounded && n0(k.airBuf) > 0 && press) {
     beginHop(gp, k, tick)
-    airBuf[seat] = 0
+    k.airBuf = 0
   }
 
   if (grounded && k.trickPending) {
@@ -246,20 +236,19 @@ export function stepDrift(gp: GpState, k: GpKart, tick: number) {
     )
     pushEvent(gp, tick, 'trickLand', k.seat, k.trickKind)
     k.trickPending = false
-    trickArmed[seat] = false
+    k.trickArmed = 0
   }
 
-  if (!drift && grounded && !k.driftOn) driftHeldAir[seat] = false
+  if (!drift && grounded && !k.driftOn) k.driftHeldAir = 0
 
-  if (k.mode === 'ground') hopAge[seat] = 99
+  if (k.mode === 'ground') k.hopAge = 99
 }
 
 export function flushLandBoosts(gp: GpState, k: GpKart, tick: number) {
   if (k.mode !== 'ground') return
-  const seat = k.seat
-  if (pendingMt[seat] >= 1) {
-    fireMt(gp, k, tick, pendingMt[seat])
-    pendingMt[seat] = 0
+  if (n0(k.pendingMt) >= 1) {
+    fireMt(gp, k, tick, n0(k.pendingMt))
+    k.pendingMt = 0
     clearDrift(k)
   }
   if (k.trickPending) {
@@ -271,11 +260,11 @@ export function flushLandBoosts(gp: GpState, k: GpKart, tick: number) {
     )
     pushEvent(gp, tick, 'trickLand', k.seat, k.trickKind)
     k.trickPending = false
-    trickArmed[seat] = false
+    k.trickArmed = 0
   }
 }
 
 export function cancelDriftCharge(k: GpKart) {
   clearDrift(k)
-  pendingMt[k.seat] = 0
+  k.pendingMt = 0
 }

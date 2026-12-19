@@ -185,4 +185,47 @@ describe('GP drift', () => {
     }
     expect(k.boostTicks).toBeGreaterThan(0)
   })
+
+  it('multiplies drift charge by waterCharge while in water', () => {
+    const dry = boot()
+    place(dry, 16, 0, 40)
+    const wet = boot()
+    place(wet, 16, 0, 840)
+    const wk = wet.gp!.karts[0]
+    wk.inWater = true
+    wk.y = -3.4
+    wk.surface = 'water'
+    const hold = new Map<number, Input>([
+      [0, { steer: 0.7, brake: false, gas: true, drift: true }],
+    ])
+    const dryK = dry.gp!.karts[0]
+    for (let i = 0; i < 80; i++) {
+      if (dryK.mode === 'ground' && dryK.driftOn && dryK.driftCharge > 0) break
+      stepGp(dry, hold)
+    }
+    for (let i = 0; i < 80; i++) {
+      if (wk.mode === 'ground' && wk.driftOn && wk.inWater) break
+      stepGp(wet, hold)
+    }
+    expect(dryK.driftOn).toBe(true)
+    expect(wk.driftOn).toBe(true)
+    expect(wk.inWater).toBe(true)
+    expect(dryK.mode).toBe('ground')
+    expect(wk.mode).toBe('ground')
+    const dry0 = dryK.driftCharge
+    const wet0 = wk.driftCharge
+    for (let i = 0; i < 20; i++) {
+      stepGp(dry, hold)
+      stepGp(wet, hold)
+      expect(dryK.mode).toBe('ground')
+      expect(wk.mode).toBe('ground')
+      expect(wk.inWater).toBe(true)
+    }
+    const dryGain = dryK.driftCharge - dry0
+    const wetGain = wk.driftCharge - wet0
+    expect(dryGain).toBeGreaterThan(10)
+    expect(wetGain / dryGain).toBeGreaterThan(0.86)
+    expect(wetGain / dryGain).toBeLessThan(0.94)
+    expect(wet.gp!.tune.waterCharge).toBe(0.9)
+  })
 })

@@ -77,6 +77,9 @@ export {
   groundHeight,
   corridor,
   segmentIndex,
+  copyHit,
+  type GpAtPose,
+  type GpCorridor,
 } from './track'
 export { setGpTrack, gpTrack } from './session'
 export { fallsCourse } from './courses/falls'

@@ -5,7 +5,7 @@ import { fallsCourse } from '../packages/gp/courses/falls'
 import { initGp, progress01, raceSpan, stepGp } from '../packages/gp/race'
 import { setGpTrack } from '../packages/gp/session'
 import { gpScriptedDrive } from '../packages/gp/testing'
-import { compileTrack } from '../packages/gp/track'
+import { at, compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
 import type { GpInit } from '../packages/gp/types'
 import type { Input } from '../packages/contracts'
@@ -148,5 +148,200 @@ describe('GP race', () => {
     const avg = (performance.now() - t0) / n
     console.log('stepGp avg ms', avg)
     expect(avg).toBeLessThan(1)
+  })
+
+  it('does not increment race.tick while flow is flyover, sting or finish', () => {
+    const race = boot([0])
+    const inputs = new Map<number, Input>()
+    for (const flow of ['flyover', 'sting', 'finish'] as const) {
+      race.gp!.flow = flow
+      const tick = race.tick
+      const flowTick = race.gp!.flowTick
+      stepGp(race, inputs)
+      expect(race.tick).toBe(tick)
+      expect(race.gp!.flowTick).toBe(flowTick)
+      expect(race.gp!.flow).toBe(flow)
+    }
+  })
+
+  it('counts a lap wrap only when prev is past mid-lap and wrapS is under 2', () => {
+    const race = boot([0])
+    const inputs = new Map<number, Input>()
+    for (let i = 0; i < 180; i++) stepGp(race, inputs)
+    const k = race.gp!.karts[0]
+    const p = at(track, 1148, 0)
+    k.x = p.x
+    k.y = p.y
+    k.z = p.z
+    k.yaw = p.yaw
+    k.vx = Math.sin(p.yaw) * 18
+    k.vy = 0
+    k.vz = -Math.cos(p.yaw) * 18
+    k.mode = 'ground'
+    k.wrapS = 1148
+    k.prevS = 1148
+    k.armed = 1
+    k.lap = 1
+    k.projI = p.i
+    k.hitLevel = p.level
+    race.karts[0].next = 3
+    race.karts[0].s = 1148
+    inputs.set(0, { steer: 0, brake: false, gas: true, drift: false })
+    let crossed = false
+    for (let i = 0; i < 30; i++) {
+      const prev = k.wrapS
+      stepGp(race, inputs)
+      if (race.karts[0].next >= 4) {
+        crossed = true
+        expect(prev).toBeGreaterThan(track.lapLength * 0.5)
+        expect(k.wrapS).toBeLessThan(2)
+        break
+      }
+    }
+    expect(crossed).toBe(true)
+    expect(k.lap).toBe(2)
+  })
+
+  it('does not count a lap wrap when wrapS is 2 or more', () => {
+    const race = boot([0])
+    const inputs = new Map<number, Input>()
+    for (let i = 0; i < 180; i++) stepGp(race, inputs)
+    const k = race.gp!.karts[0]
+    const p = at(track, 10, 0)
+    k.x = p.x
+    k.y = p.y
+    k.z = p.z
+    k.yaw = p.yaw
+    k.vx = 0
+    k.vy = 0
+    k.vz = 0
+    k.mode = 'ground'
+    k.wrapS = 10
+    k.prevS = 1148
+    k.armed = 1
+    k.lap = 1
+    k.projI = p.i
+    k.hitLevel = p.level
+    race.karts[0].next = 3
+    race.karts[0].s = 10
+    inputs.set(0, { steer: 0, brake: false, gas: false, drift: false })
+    stepGp(race, inputs)
+    expect(k.wrapS).toBeGreaterThanOrEqual(2)
+    expect(k.prevS).toBeGreaterThanOrEqual(2)
+    expect(race.karts[0].next).toBe(3)
+    expect(k.lap).toBe(1)
+  })
+
+  it('continues identically for 30 ticks after structuredClone mid-hop, mid-drift and mid-glide', () => {
+    const run = (
+      setup: (race: ReturnType<typeof boot>) => Map<number, Input>,
+      warm: number,
+      ready: (race: ReturnType<typeof boot>) => void,
+    ) => {
+      const race = boot([0])
+      const inputs = new Map<number, Input>()
+      for (let i = 0; i < 180; i++) stepGp(race, inputs)
+      const drive = setup(race)
+      for (let i = 0; i < warm; i++) stepGp(race, drive)
+      ready(race)
+      const clone = structuredClone(race)
+      setGpTrack(track)
+      for (let i = 0; i < 30; i++) stepGp(race, drive)
+      const original = hashGp(race)
+      setGpTrack(track)
+      for (let i = 0; i < 30; i++) stepGp(clone, drive)
+      expect(hashGp(clone)).toBe(original)
+    }
+
+    run(
+      (race) => {
+        const p = at(track, 40, 0)
+        const k = race.gp!.karts[0]
+        k.x = p.x
+        k.y = p.y
+        k.z = p.z
+        k.yaw = p.yaw
+        k.vx = 0
+        k.vy = 0
+        k.vz = 0
+        k.mode = 'ground'
+        k.wrapS = 40
+        k.prevS = 40
+        k.projI = p.i
+        k.hitLevel = p.level
+        k.groundedTicks = 12
+        return new Map<number, Input>([
+          [0, { steer: 0, brake: false, gas: false, drift: true }],
+        ])
+      },
+      2,
+      (race) => {
+        expect(race.gp!.karts[0].mode).toBe('air')
+        expect(race.gp!.karts[0].hopTicks).toBeGreaterThan(0)
+      },
+    )
+
+    run(
+      (race) => {
+        const p = at(track, 128, -4)
+        const k = race.gp!.karts[0]
+        k.x = p.x
+        k.y = p.y
+        k.z = p.z
+        k.yaw = p.yaw
+        k.vx = Math.sin(p.yaw) * 16
+        k.vy = 0
+        k.vz = -Math.cos(p.yaw) * 16
+        k.mode = 'ground'
+        k.wrapS = 128
+        k.prevS = 128
+        k.projI = p.i
+        k.hitLevel = p.level
+        k.lap = 1
+        k.armed = 1
+        k.groundedTicks = 12
+        k.stats.mt = 1
+        race.karts[0].next = 0
+        return new Map<number, Input>([
+          [0, { steer: 0.7, brake: false, gas: true, drift: true }],
+        ])
+      },
+      40,
+      (race) => {
+        expect(race.gp!.karts[0].driftOn).toBe(true)
+        expect(race.gp!.karts[0].mode).toBe('ground')
+        expect(race.gp!.karts[0].driftCharge).toBeGreaterThan(0)
+      },
+    )
+
+    run(
+      (race) => {
+        const p = at(track, 652, 0)
+        const k = race.gp!.karts[0]
+        k.x = p.x
+        k.y = p.y
+        k.z = p.z
+        k.yaw = p.yaw
+        k.vx = Math.sin(p.yaw) * 20
+        k.vy = 0
+        k.vz = -Math.cos(p.yaw) * 20
+        k.mode = 'ground'
+        k.wrapS = 652
+        k.prevS = 652
+        k.projI = p.i
+        k.hitLevel = p.level
+        k.lap = 1
+        k.armed = 1
+        k.groundedTicks = 12
+        race.karts[0].next = 2
+        return new Map<number, Input>([
+          [0, { steer: 0, brake: false, gas: true, drift: false, pitch: 0 }],
+        ])
+      },
+      24,
+      (race) => {
+        expect(race.gp!.karts[0].mode).toBe('glide')
+      },
+    )
   })
 })

@@ -9,6 +9,31 @@ import type {
   GpWall,
 } from './types'
 
+export type GpAtPose = {
+  x: number
+  y: number
+  z: number
+  tx: number
+  ty: number
+  tz: number
+  yaw: number
+  pitch: number
+  bank: number
+  leftW: number
+  rightW: number
+  i: number
+  level: number
+}
+
+export type GpCorridor = {
+  left: number
+  right: number
+  leftShoulder: number
+  rightShoulder: number
+  wallL: GpWall
+  wallR: GpWall
+}
+
 const SPACING = 2
 const DENSE = 12
 const Y_WEIGHT = 2.4
@@ -65,31 +90,6 @@ const scratchHit: GpHit = {
   dist: 0,
   level: 0,
   sample: scratchSample,
-}
-
-const atOut = {
-  x: 0,
-  y: 0,
-  z: 0,
-  tx: 0,
-  ty: 0,
-  tz: -1,
-  yaw: 0,
-  pitch: 0,
-  bank: 0,
-  leftW: 8,
-  rightW: 8,
-  i: 0,
-  level: 0,
-}
-
-const corridorOut = {
-  left: 0,
-  right: 0,
-  leftShoulder: 0,
-  rightShoulder: 0,
-  wallL: 'rail' as GpWall,
-  wallR: 'rail' as GpWall,
 }
 
 let hashBuf = new Int32Array(512)
@@ -588,39 +588,53 @@ export function compileTrack(course: GpCourse): GpTrack {
   return track
 }
 
-export function at(track: GpTrack, s: number, lateral = 0) {
-  mixSample(track, s, scratchSample)
+function writeAt(out: GpAtPose, lateral: number) {
   const rx = -scratchSample.nx
   const ry = -scratchSample.ny
   const rz = -scratchSample.nz
-  atOut.x = scratchSample.x + rx * lateral
-  atOut.y = scratchSample.y + ry * lateral
-  atOut.z = scratchSample.z + rz * lateral
-  atOut.tx = scratchSample.tx
-  atOut.ty = scratchSample.ty
-  atOut.tz = scratchSample.tz
-  atOut.yaw = scratchSample.yaw
-  atOut.pitch = scratchSample.pitch
-  atOut.bank = scratchSample.bank
-  atOut.leftW = scratchSample.leftW
-  atOut.rightW = scratchSample.rightW
-  atOut.i = scratchSample.i
-  atOut.level = scratchSample.level
-  return {
-    x: atOut.x,
-    y: atOut.y,
-    z: atOut.z,
-    tx: atOut.tx,
-    ty: atOut.ty,
-    tz: atOut.tz,
-    yaw: atOut.yaw,
-    pitch: atOut.pitch,
-    bank: atOut.bank,
-    leftW: atOut.leftW,
-    rightW: atOut.rightW,
-    i: atOut.i,
-    level: atOut.level,
-  }
+  out.x = scratchSample.x + rx * lateral
+  out.y = scratchSample.y + ry * lateral
+  out.z = scratchSample.z + rz * lateral
+  out.tx = scratchSample.tx
+  out.ty = scratchSample.ty
+  out.tz = scratchSample.tz
+  out.yaw = scratchSample.yaw
+  out.pitch = scratchSample.pitch
+  out.bank = scratchSample.bank
+  out.leftW = scratchSample.leftW
+  out.rightW = scratchSample.rightW
+  out.i = scratchSample.i
+  out.level = scratchSample.level
+  return out
+}
+
+/** Writes into `out` when provided; otherwise returns a new pose object. */
+export function at(
+  track: GpTrack,
+  s: number,
+  lateral = 0,
+  out?: GpAtPose,
+): GpAtPose {
+  mixSample(track, s, scratchSample)
+  if (out) return writeAt(out, lateral)
+  return writeAt(
+    {
+      x: 0,
+      y: 0,
+      z: 0,
+      tx: 0,
+      ty: 0,
+      tz: -1,
+      yaw: 0,
+      pitch: 0,
+      bank: 0,
+      leftW: 8,
+      rightW: 8,
+      i: 0,
+      level: 0,
+    },
+    lateral,
+  )
 }
 
 function consider(
@@ -760,7 +774,14 @@ function writeHit(track: GpTrack, x: number, y: number, z: number, out: GpHit) {
   return out
 }
 
-/** Writes into `out` when provided; otherwise reuses a module scratch GpHit. */
+/**
+ * Nearest-road hit for a world pose. Windowed search uses `hintI`/`hintLevel`;
+ * `hintI < 0` forces a full scan. Writes into `out` when provided; otherwise
+ * reuses a module scratch `GpHit` whose `sample` is a module scratch `GpSample`.
+ * The next `project()`, `at()`, `corridor()`, or `groundHeight()` overwrites
+ * that memory. Callers that keep a hit must pass their own `out` or copy
+ * immediately (`copyHit`).
+ */
 export function project(
   track: GpTrack,
   x: number,
@@ -793,20 +814,43 @@ export function groundHeight(track: GpTrack, hit: GpHit) {
   return scratchSample.y - hit.lateral * scratchSample.ny
 }
 
-export function corridor(track: GpTrack, s: number) {
+function writeCorridor(out: GpCorridor) {
+  out.left = -(scratchSample.leftW + scratchSample.leftShoulder)
+  out.right = scratchSample.rightW + scratchSample.rightShoulder
+  out.leftShoulder = scratchSample.leftShoulder
+  out.rightShoulder = scratchSample.rightShoulder
+  out.wallL = scratchSample.wallL
+  out.wallR = scratchSample.wallR
+  return out
+}
+
+/** Writes into `out` when provided; otherwise returns a new corridor object. */
+export function corridor(
+  track: GpTrack,
+  s: number,
+  out?: GpCorridor,
+): GpCorridor {
   mixSample(track, s, scratchSample)
-  corridorOut.left = -(scratchSample.leftW + scratchSample.leftShoulder)
-  corridorOut.right = scratchSample.rightW + scratchSample.rightShoulder
-  corridorOut.leftShoulder = scratchSample.leftShoulder
-  corridorOut.rightShoulder = scratchSample.rightShoulder
-  corridorOut.wallL = scratchSample.wallL
-  corridorOut.wallR = scratchSample.wallR
+  if (out) return writeCorridor(out)
+  return writeCorridor({
+    left: 0,
+    right: 0,
+    leftShoulder: 0,
+    rightShoulder: 0,
+    wallL: 'rail',
+    wallR: 'rail',
+  })
+}
+
+export function copyHit(hit: GpHit): GpHit {
+  const sample = { ...hit.sample }
   return {
-    left: corridorOut.left,
-    right: corridorOut.right,
-    leftShoulder: corridorOut.leftShoulder,
-    rightShoulder: corridorOut.rightShoulder,
-    wallL: corridorOut.wallL,
-    wallR: corridorOut.wallR,
+    i: hit.i,
+    s: hit.s,
+    lateral: hit.lateral,
+    y: hit.y,
+    dist: hit.dist,
+    level: hit.level,
+    sample,
   }
 }
