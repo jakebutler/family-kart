@@ -478,6 +478,18 @@ export type GpTune = {
   speedLines: number
   cameraShake: number
   calmCamera: number
+  smartSteerYaw: number
+  wallSoftMul: number
+  rescueFastMul: number
+  spinPicnicSec: number
+  spinRallySec: number
+  lightningPicnicTicks: number
+  jayRepeatSec: number
+  draftGapSec: number
+  draftBoostSec: number
+  draftBoostMul: number
+  gapPicnicSec: number
+  gapRallySec: number
 }
 
 export type GpState = {
@@ -502,6 +514,15 @@ export type GpState = {
   eventCap: 64
   leaderLap: number
   finished: number
+  hazards?: boolean
+  assists?: boolean[]
+  autoGas?: boolean[]
+  driftAssist?: boolean[]
+  autoItem?: boolean[]
+  wallSoft?: boolean[]
+  rescueFast?: boolean[]
+  seatClass?: GpClass[]
+  school?: boolean
 }
 
 export type GpInit = {
@@ -512,6 +533,13 @@ export type GpInit = {
   liveTune: boolean
   assists: boolean[]
   autoGas: boolean[]
+  driftAssist?: boolean[]
+  autoItem?: boolean[]
+  wallSoft?: boolean[]
+  rescueFast?: boolean[]
+  seatClass?: GpClass[]
+  school?: boolean
+  parts?: { body: number; wheels: number; glider: number }[]
 }
 
 export type GpViewKart = [
@@ -587,6 +615,8 @@ export type GpHazardPose = {
   active: boolean
   cue: boolean
   phase: number
+  radius: number
+  halfLength: number
 }
 
 export const GP_MODES = [

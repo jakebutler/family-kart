@@ -247,12 +247,18 @@ describe('GP track', () => {
         poses[i].i,
         poses[i].level,
       )
-    const t0 = performance.now()
-    for (let i = 0; i < 10000; i++) {
-      const p = poses[i]
-      project(track, p.x, p.y, p.z, p.i, p.level)
+    // Parallel test files share the CPU. The fastest of several passes
+    // measures the code instead of scheduler noise.
+    let best = Infinity
+    for (let pass = 0; pass < 5; pass++) {
+      const t0 = performance.now()
+      for (let i = 0; i < 10000; i++) {
+        const p = poses[i]
+        project(track, p.x, p.y, p.z, p.i, p.level)
+      }
+      best = Math.min(best, performance.now() - t0)
     }
-    expect(performance.now() - t0).toBeLessThan(20)
+    expect(best).toBeLessThan(20)
   })
 
   it('stores and clears the process-local GP track', () => {

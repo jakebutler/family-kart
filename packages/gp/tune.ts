@@ -150,6 +150,18 @@ export const TUNE_SPEC: { [K in keyof GpTune]: TuneRow } = {
   speedLines: row(1, 0, 1, 1, 'feel'),
   cameraShake: row(1, 0, 1, 1, 'feel'),
   calmCamera: row(0, 0, 1, 1, 'feel'),
+  smartSteerYaw: row(0.22, 0.1, 0.35, 0.01, 'feel'),
+  wallSoftMul: row(0.64, 0.4, 1, 0.02, 'feel'),
+  rescueFastMul: row(0.75, 0.55, 1, 0.05, 'feel'),
+  spinPicnicSec: row(0.7, 0.5, 0.9, 0.05, 'items'),
+  spinRallySec: row(0.9, 0.7, 1.05, 0.05, 'items'),
+  lightningPicnicTicks: row(300, 240, 450, 15, 'items'),
+  jayRepeatSec: row(8, 4, 12, 0.5, 'items'),
+  draftGapSec: row(8, 5, 12, 0.5, 'flow'),
+  draftBoostSec: row(1, 0.6, 1.5, 0.05, 'flow'),
+  draftBoostMul: row(1.18, 1.08, 1.3, 0.01, 'flow'),
+  gapPicnicSec: row(45, 30, 60, 1, 'flow'),
+  gapRallySec: row(55, 40, 75, 1, 'flow'),
 }
 
 const KEYS = Object.keys(TUNE_SPEC) as (keyof GpTune)[]

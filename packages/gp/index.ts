@@ -80,3 +80,30 @@ export {
 } from './track'
 export { setGpTrack, gpTrack } from './session'
 export { fallsCourse } from './courses/falls'
+export {
+  hazardPose,
+  hazardPoseLap,
+  hazardHit,
+  hazardEffect,
+  hazardCueTicks,
+  HAZARD_GRACE_TICKS,
+  HAZARD_HZ,
+  type GpHazardEffect,
+} from './hazards'
+export {
+  applyBoost,
+  cancelBoost,
+  startRescue,
+  startShock,
+  startSpin,
+  startSquash,
+} from './physics'
+export {
+  applyRocketGo,
+  flushLandBoosts,
+  sampleRocket,
+  stepDrift,
+} from './drift'
+export { initGp, progress01, raceSpan, stepGp } from './race'
+export { stepItems, useItem } from './items'
+export { gpRest, gpScriptedDrive } from './testing'
