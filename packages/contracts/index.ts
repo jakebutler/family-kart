@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { GpItemId } from '../gp/types'
 export const symbols = ['●', '▲', '■', '★']
 export const colors = ['#ff4e44', '#2986ff', '#ffba17', '#15c99a']
 import { drivers } from './drivers'
@@ -11,7 +12,16 @@ export const phases = [
   'results',
 ] as const
 export type Phase = (typeof phases)[number]
-export type Input = { steer: number; brake: boolean; use?: boolean }
+export type Input = {
+  steer: number
+  brake: boolean
+  use?: boolean
+  gas?: boolean
+  drift?: boolean
+  look?: boolean
+  pitch?: number
+  itemHold?: boolean
+}
 export const neutral = (): Input => ({ steer: 0, brake: false })
 const id = z.string().regex(/^[a-f0-9]{32}$/)
 const num = z.number().int().nonnegative()
@@ -26,6 +36,11 @@ export const message = z.discriminatedUnion('t', [
     steer: z.number().min(-1).max(1),
     brake: z.boolean(),
     ready: z.boolean(),
+    gas: z.boolean().optional(),
+    drift: z.boolean().optional(),
+    look: z.boolean().optional(),
+    pitch: z.number().min(-1).max(1).optional(),
+    itemHold: z.boolean().optional(),
   }),
   z.object({ t: z.literal('bye'), gen: id }),
 ])
@@ -49,6 +64,18 @@ export type Status = {
   remote?: boolean
   party?: boolean
   held?: 'Dash' | 'Swap' | 'Catch-up' | null
+  engine?: 'road' | 'arena' | 'gp'
+  courseKey?: string
+  gp?: {
+    lap: number
+    laps: number
+    coins: number
+    item: GpItemId | null
+    itemCount: number
+    roulette: number
+    spark: 0 | 1 | 2 | 3
+    wrongWay: boolean
+  }
   phase: Phase
   seat: number
   ready: boolean

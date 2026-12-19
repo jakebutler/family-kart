@@ -58,6 +58,7 @@ export type Kart = {
 export type Race = {
   ghost?: { seat: number; s: number; x: number; turn: number; ms: number }
   arena?: import('./arena').Arena
+  gp?: import('../gp/types').GpState
   spent?: Record<number, number>
   views?: number[]
   cpu?: number[]
