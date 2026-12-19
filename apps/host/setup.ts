@@ -12,6 +12,7 @@ import { longbeach } from '../../packages/routes/longbeach'
 import { postcard } from './postcards'
 import type { Skill } from '../../packages/sim/skill'
 import type { CupHost } from './cup'
+import { gpAllowed } from './gp-flag'
 import './setup.css'
 
 export const circuits = {
@@ -42,6 +43,7 @@ export const circuits = {
     '1.90 km · Long Beach',
     () => compileProject(longbeach),
   ],
+  falls: ['Snoqualmie Falls GP', '1.15 km × 3 laps · Snoqualmie', () => null],
   studio: [
     'Studio track',
     'Your saved course',
@@ -60,7 +62,10 @@ export type Options = {
 }
 export function options(q: URLSearchParams): Options {
   const raw = q.get('course') as Key
-  const key = Object.hasOwn(circuits, raw) ? raw : 'snow'
+  const key =
+    Object.hasOwn(circuits, raw) && (raw !== 'falls' || gpAllowed(q))
+      ? raw
+      : 'snow'
   const mode = q.get('mode')
   const skill = q.get('difficulty')
   return {
@@ -211,9 +216,12 @@ export function setup(
       ? ''
       : Object.entries(circuits)
           .map(([id, [title, hint]]) =>
-            id === 'studio' && !studio
-              ? `<a class="choice builder" ${studioLink}><div class="picture">${postcard('studio')}</div><strong>Track Studio <svg aria-hidden="true" viewBox="0 0 16 16" width=".76em" height=".76em"><path stroke="currentColor" fill="none" stroke-width="2.3" d="M2 14L14 2H4M14 2V12"/></svg></strong><span>Build a family circuit</span></a>`
-              : courseCard(id, o.key, title, hint, solo ? o.skill : null),
+            id === 'falls' &&
+            (!gpAllowed() || o.mode === 'cup' || o.mode === 'trial')
+              ? ''
+              : id === 'studio' && !studio
+                ? `<a class="choice builder" ${studioLink}><div class="picture">${postcard('studio')}</div><strong>Track Studio <svg aria-hidden="true" viewBox="0 0 16 16" width=".76em" height=".76em"><path stroke="currentColor" fill="none" stroke-width="2.3" d="M2 14L14 2H4M14 2V12"/></svg></strong><span>Build a family circuit</span></a>`
+                : courseCard(id, o.key, title, hint, solo ? o.skill : null),
           )
           .join('')
     const toggles = [
@@ -249,7 +257,11 @@ export function setup(
     if (!battle && !locked) {
       el('surprise').onclick = () => {
         const choices = (Object.keys(circuits) as Key[]).filter(
-          (key) => key !== 'studio' && key !== 'snow' && key !== o.key,
+          (key) =>
+            key !== 'studio' &&
+            key !== 'snow' &&
+            key !== 'falls' &&
+            key !== o.key,
         )
         o.key = choices[Math.floor(Math.random() * choices.length)]
         draw()
@@ -258,8 +270,14 @@ export function setup(
         selected.focus()
       }
     }
-    for (const key of Object.keys(modes) as Options['mode'][])
-      el(key).onclick = () => {
+    for (const key of Object.keys(modes) as Options['mode'][]) {
+      const tab = el<HTMLButtonElement>(key)
+      if ((key === 'cup' || key === 'trial') && o.key === 'falls') {
+        tab.disabled = true
+        tab.title = 'Cup and time trial stay on the classic circuits for now'
+      }
+      tab.onclick = () => {
+        if (tab.disabled) return
         if (o.mode !== key)
           o.fill = key === 'solo' || key === 'battle' || key === 'cup'
         o.mode = key
@@ -272,6 +290,7 @@ export function setup(
         }
         draw()
       }
+    }
     for (const skill of Object.keys(levels) as Skill[])
       el(skill).onclick = () => {
         o.skill = skill
@@ -283,6 +302,8 @@ export function setup(
         (b) =>
           (b.onclick = () => {
             o.key = b.dataset.course as Key
+            if (o.key === 'falls' && (o.mode === 'cup' || o.mode === 'trial'))
+              o.mode = 'race'
             draw()
           }),
       )

@@ -305,6 +305,7 @@ export const postcards: Record<string, string> = {
   francisco,
   segundo,
   snoqualmie,
+  falls: snoqualmie,
   longbeach,
   studio,
   battle,

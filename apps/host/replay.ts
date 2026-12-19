@@ -89,6 +89,7 @@ export class Replay {
     this.eliminated = 0
   }
   capture(r: Race) {
+    if (r.gp) return
     if (this.result || !r.karts.length) return
     if (r.done) this.result = structuredClone(r)
     // The lap continues after the winner crosses. Keep that moment intact.

@@ -23,6 +23,7 @@ export type Input = {
   itemHold?: boolean
   tilt?: boolean
   climb?: boolean
+  autoGas?: boolean
 }
 export const neutral = (): Input => ({ steer: 0, brake: false })
 const id = z.string().regex(/^[a-f0-9]{32}$/)
@@ -45,6 +46,7 @@ export const message = z.discriminatedUnion('t', [
     itemHold: z.boolean().optional(),
     tilt: z.boolean().optional(),
     climb: z.boolean().optional(),
+    autoGas: z.boolean().optional(),
   }),
   z.object({ t: z.literal('bye'), gen: id }),
 ])

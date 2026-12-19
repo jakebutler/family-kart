@@ -142,6 +142,19 @@ export function statusHud(state: Status, connected: boolean) {
   }
   if (connected && !result && phase === 'race' && state.driving)
     racingStatus(state, state.driving)
+  if (state.engine === 'gp' && state.gp && connected && !result) {
+    const label =
+      'LAP ' +
+      state.gp.lap +
+      '/' +
+      state.gp.laps +
+      ' · ' +
+      state.gp.coins +
+      '/10'
+    if (progress.textContent !== label) progress.textContent = label
+    standing.hidden = false
+    el('identity').classList.add('with-standing')
+  }
   lastEpoch = state.epoch
   lastPhase = phase
   el('seat').textContent = 'Player ' + (seat + 1)

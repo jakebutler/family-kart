@@ -54,6 +54,27 @@ import './style.css'
 import './cockpit.css'
 import './solo.css'
 import { guide, readCourse } from './copilot'
+import { gpAllowed } from './gp-flag'
+import {
+  configureGp,
+  drainGp,
+  enterGp,
+  fillGpStatus,
+  gpCountShown,
+  gpCpu,
+  gpGoLabel,
+  gpKeyboard,
+  gpName,
+  gpNeedsNeutral,
+  gpPadInput,
+  gpProgress,
+  gpSession,
+  gpViewMsg,
+  leaveGp,
+  stepGpHost,
+} from './gp-host'
+import { gpBanner, gpHud, gpHudCss } from './gp-hud'
+import { bindGpTune, hideGpTune, toggleGpTune } from './gp-tune'
 
 el('app').innerHTML = controls
 const btn = (id: string) => el<HTMLButtonElement>(id)
@@ -123,7 +144,9 @@ function configured(all: number[], seed = 1): Race {
   const r = createRace(all, seed)
   r.difficulty = settings.skill
   r.hazards = settings.hazards
-  return battle() ? initArena(r) : r
+  if (battle()) return initArena(r)
+  if (gpSession()) configureGp(r, settings.hazards)
+  return r
 }
 let store: Storage | null = null
 try {
@@ -156,7 +179,9 @@ function modeName() {
         ? 'Cup · '
         : ''
   el('course').textContent =
-    (battle() ? 'Balloon battle' : tag + (course?.name || 'Snow Circuit')) +
+    (battle()
+      ? 'Balloon battle'
+      : tag + (gpSession() ? gpName() : course?.name || 'Snow Circuit')) +
     (director ? ' · TV' : '')
   btn('start').innerHTML =
     icon('play') +
@@ -177,6 +202,13 @@ function sendView(i?: number, preload = false) {
     return
   const deliver = (payload: unknown) =>
     i === undefined ? room.broadcast(payload) : room.send(i + 1, payload)
+  if (gpSession()) {
+    const snap = phase === 'lobby' ? configured(grid) : race
+    deliver(
+      personal() ? gpViewMsg(snap, epoch) : { t: 'view', epoch, race: null },
+    )
+    return
+  }
   if (preload && personal())
     for (const packet of coursePackets(course)) deliver(packet)
   deliver({
@@ -211,15 +243,30 @@ async function applySettings(next: Options, tv: boolean) {
     next.key !== settings.key ||
     next.key === 'studio'
   try {
-    const route = next.mode === 'battle' ? null : circuits[next.key][2]()
+    if (next.key === 'falls' && !gpAllowed()) {
+      next = { ...next, key: 'snow' }
+      warn('Grand Prix is off. Loading Snow Circuit.')
+    }
+    const wantGp = next.mode !== 'battle' && next.key === 'falls' && gpAllowed()
+    const route =
+      next.mode === 'battle' || wantGp ? null : circuits[next.key][2]()
     loaded = false
     lobby()
     if (changed) {
-      const { Track } = await import('../../packages/view')
+      const view = await import('../../packages/view')
       const scale = track?.scale ?? 1
       track?.dispose()
-      setRoute(route, next.mode !== 'trial')
-      track = new Track(el<HTMLCanvasElement>('track'))
+      if (wantGp) {
+        await enterGp()
+        await view.prepareGpView()
+        setRoute(null, false)
+        gpHudCss()
+      } else {
+        leaveGp()
+        hideGpTune()
+        setRoute(route, next.mode !== 'trial')
+      }
+      track = new view.Track(el<HTMLCanvasElement>('track'))
       track.scale = scale
     }
     play('select')
@@ -534,8 +581,17 @@ function send(i: number) {
     t: 'status',
     mode: settings.mode,
     driver: names[i],
-    course: battle() ? 'Balloon Park' : course?.name || 'Snow Circuit',
-    countdown: phase === 'countdown' ? Math.min(3, countdown) : undefined,
+    course: battle()
+      ? 'Balloon Park'
+      : gpSession()
+        ? gpName()
+        : course?.name || 'Snow Circuit',
+    countdown:
+      phase === 'countdown'
+        ? race.gp
+          ? gpCountShown(race)
+          : Math.min(3, countdown)
+        : undefined,
     driving:
       k && !finished && phase === 'race' && !battle() && !personal()
         ? {
@@ -544,13 +600,25 @@ function send(i: number) {
             position: rank(race, k),
             percent: Math.max(
               0,
-              Math.min(100, Math.round((100 * k.s) / LENGTH)),
+              Math.min(
+                100,
+                Math.round(
+                  race.gp
+                    ? 100 * gpProgress(race, k.seat)
+                    : (100 * k.s) / LENGTH,
+                ),
+              ),
             ),
             ms: Math.floor((race.tick * 1000) / HZ),
           }
         : undefined,
     remote: config.remote,
-    party: battle() || !!giftRows.length,
+    party: battle() || !!giftRows.length || gpSession(),
+    engine: battle() ? 'arena' : gpSession() ? 'gp' : 'road',
+    courseKey: settings.key,
+    ...(gpSession() && race.gp
+      ? fillGpStatus(race, i, k ? rank(race, k) : 1)
+      : {}),
     balloons: race.arena?.drivers[i]?.balloons ?? (battle() ? 3 : undefined),
     battleItem: race.arena?.drivers[i]?.held ?? null,
     heat:
@@ -587,7 +655,9 @@ function send(i: number) {
             ? 'Results'
             : phase === 'countdown'
               ? 'Get set!'
-              : 'Steer • Auto gas',
+              : gpSession()
+                ? 'Gas • Drift'
+                : 'Steer • Auto gas',
   }
   room.send(i + 1, data)
 }
@@ -778,14 +848,19 @@ function listen() {
     d.last = performance.now()
     d.seq = m.seq
     if (d.needsNeutral) {
-      if (m.steer || m.brake) return
+      if (gpSession() ? gpNeedsNeutral(m) : m.steer || m.brake) return
       d.needsNeutral = false
       d.use = m.use ?? 0
     }
     const use =
-      d.input.use || ((m.use ?? 0) > d.use && phase === 'race' && !m.brake)
+      d.input.use ||
+      ((m.use ?? 0) > d.use && phase === 'race' && (gpSession() || !m.brake))
     d.use = Math.max(d.use, m.use ?? 0)
-    d.input = { steer: m.steer, brake: m.brake, use }
+    d.input = gpSession()
+      ? gpPadInput(m, use)
+      : { steer: m.steer, brake: m.brake, use }
+    if (gpSession() && race.gp?.autoGas && m.autoGas !== undefined)
+      race.gp.autoGas[i] = !!m.autoGas
     if (phase === 'lobby')
       el('seat' + i).style.setProperty('--turn', String(m.steer))
     if ((phase === 'lobby' || phase === 'pause') && m.ready !== d.ready) {
@@ -933,8 +1008,14 @@ async function begin(isDemo: boolean) {
     race.views = demo && splitDemo && !trial ? all : people
     race.cpu = cpu
     for (const i of cpu) rivals.set(i, new Rival(settings.skill))
-    qualifies = !demo && people.length === 4 && !course && !director && !multi()
-    readCourse()
+    qualifies =
+      !demo &&
+      people.length === 4 &&
+      !course &&
+      !director &&
+      !multi() &&
+      !gpSession()
+    if (!gpSession()) readCourse()
     stage()
     resuming = false
     countIn()
@@ -963,17 +1044,22 @@ function countIn() {
   btn('pause').hidden = false
   timer = performance.now() + 3000
   countdown = 4
-  el('coach').innerHTML = demo
-    ? '<strong>P' +
-      (demoSeat + 1) +
-      ' · ' +
-      names[demoSeat] +
-      '</strong> <span><kbd>← →</kbd> Steer</span><span><kbd>Space</kbd> Brake</span>' +
-      (giftRows.length || battle() ? '<span><kbd>X</kbd> Item</span>' : '') +
-      (!trial && !director ? '<span><kbd>S</kbd> Views</span>' : '')
-    : battle()
-      ? 'Collect a gift, then tap it to play'
-      : 'Auto gas · Steer into a bend and let go on gold'
+  el('coach').innerHTML = gpSession()
+    ? (demo
+        ? '<strong>P' + (demoSeat + 1) + ' · ' + names[demoSeat] + '</strong> '
+        : '') +
+      '<span><kbd>↑</kbd> Gas</span><span><kbd>Space</kbd> Drift</span><span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span>'
+    : demo
+      ? '<strong>P' +
+        (demoSeat + 1) +
+        ' · ' +
+        names[demoSeat] +
+        '</strong> <span><kbd>← →</kbd> Steer</span><span><kbd>Space</kbd> Brake</span>' +
+        (giftRows.length || battle() ? '<span><kbd>X</kbd> Item</span>' : '') +
+        (!trial && !director ? '<span><kbd>S</kbd> Views</span>' : '')
+      : battle()
+        ? 'Collect a gift, then tap it to play'
+        : 'Auto gas · Steer into a bend and let go on gold'
   el('go').textContent = ''
   fresh('countdown')
   frameTime = 0
@@ -1156,13 +1242,18 @@ function results() {
       : ''
   const next = passport.next(settings.key)
   const visitNext: [string, () => void][] =
-    (settings.mode === 'race' || solo()) && settings.key !== 'studio'
+    (settings.mode === 'race' || solo()) &&
+    settings.key !== 'studio' &&
+    settings.key !== 'falls'
       ? [['Next · ' + stops[next], () => void visit(next, true)]]
       : []
   if (settings.mode === 'cup') {
     overlay('Family cup', 'Saving heat…', '', [])
     void recordCup()
     return
+  }
+  if (gpSession()) {
+    /* Falls medals use soloRecord via the finish bridge. */
   }
   const a = race.arena
   const list = a ? arenaOrder(race) : ordered(race)
@@ -1306,6 +1397,18 @@ function hud(k: Race['karts'][number]) {
     pane.querySelector('.over')!.classList.toggle('out', k.retired)
     return
   }
+  if (race.gp) {
+    gpHud(race, i, rank(race, k), pane)
+    set(
+      '.over',
+      k.retired
+        ? 'Retired'
+        : k.finish !== null
+          ? 'Finished  ' + clock(k.finish)
+          : '',
+    )
+    return
+  }
   guide(k, pane, settings.skill !== 'hard' && !rivals.has(i))
   const meter = pane.querySelector<HTMLElement>('.charge')!
   const charge = k.drift?.charge ?? 0
@@ -1404,21 +1507,64 @@ function frame(now: number) {
   last = now
   if (phase !== 'race' && phase !== 'countdown') return
   if (phase === 'countdown') {
-    const time = Math.max(0, Math.ceil((timer - performance.now()) / 1000))
-    if (countdown !== time) {
-      countdown = time
-      el('go').textContent = (time || 'GO!') + ''
-      if (time) broadcast()
-      play(time ? 'count' : 'go')
-    }
-    if (!time) {
-      checkPads()
-      if (phase !== 'countdown') return
-      fresh('race')
-      timer = now + 700
-      elapsed = 0
-      acc = 0
-      awaitingStartUntil = demo ? 0 : performance.now() + 1500
+    if (race.gp) {
+      for (const k of race.karts) {
+        if (!rivals.has(k.seat))
+          lastInput.set(
+            k.seat,
+            demo
+              ? gpKeyboard(keys, keyboardUse)
+              : (seats.get(k.seat)?.input ?? {
+                  steer: 0,
+                  brake: false,
+                  gas: false,
+                }),
+          )
+      }
+      acc += (elapsed * HZ) / 1000
+      let steps = 0
+      while (acc >= 1 && race.gp.flow === 'countdown' && steps < 5) {
+        for (const k of race.karts) {
+          if (rivals.has(k.seat))
+            lastInput.set(k.seat, gpCpu(race, k.seat, settings.skill))
+        }
+        stepGpHost(race, lastInput)
+        drainGp(race, play)
+        acc--
+        steps++
+      }
+      const label = gpGoLabel(race)
+      if (el('go').textContent !== label) {
+        el('go').textContent = label
+        play(label === 'GO!' ? 'go' : 'count')
+        broadcast()
+      }
+      if (race.gp.flow === 'race') {
+        checkPads()
+        if (phase !== 'countdown') return
+        fresh('race')
+        timer = now + 700
+        elapsed = 0
+        acc = 0
+        awaitingStartUntil = demo ? 0 : performance.now() + 1500
+      }
+    } else {
+      const time = Math.max(0, Math.ceil((timer - performance.now()) / 1000))
+      if (countdown !== time) {
+        countdown = time
+        el('go').textContent = (time || 'GO!') + ''
+        if (time) broadcast()
+        play(time ? 'count' : 'go')
+      }
+      if (!time) {
+        checkPads()
+        if (phase !== 'countdown') return
+        fresh('race')
+        timer = now + 700
+        elapsed = 0
+        acc = 0
+        awaitingStartUntil = demo ? 0 : performance.now() + 1500
+      }
     }
   } else {
     // Hold the starting grid until all active pads acknowledge this epoch
@@ -1442,13 +1588,15 @@ function frame(now: number) {
         lastInput.set(
           k.seat,
           demo
-            ? {
-                steer:
-                  Number(keys.has('ArrowRight') || keys.has('KeyD')) -
-                  Number(keys.has('ArrowLeft') || keys.has('KeyA')),
-                brake: keys.has('Space') || keys.has('ArrowDown'),
-                use: keyboardUse,
-              }
+            ? race.gp
+              ? gpKeyboard(keys, keyboardUse)
+              : {
+                  steer:
+                    Number(keys.has('ArrowRight') || keys.has('KeyD')) -
+                    Number(keys.has('ArrowLeft') || keys.has('KeyA')),
+                  brake: keys.has('Space') || keys.has('ArrowDown'),
+                  use: keyboardUse,
+                }
             : (seats.get(k.seat)?.input ?? neutral()),
         )
     }
@@ -1474,12 +1622,24 @@ function frame(now: number) {
         if (ai)
           lastInput.set(
             k.seat,
-            race.arena ? arenaBot(race, k, settings.skill) : ai.input(race, k),
+            race.gp
+              ? gpCpu(race, k.seat, settings.skill)
+              : race.arena
+                ? arenaBot(race, k, settings.skill)
+                : ai.input(race, k),
           )
       }
-      if (race.arena) stepArena(race, lastInput)
+      if (race.gp) stepGpHost(race, lastInput)
+      else if (race.arena) stepArena(race, lastInput)
       else
         step(race, lastInput, settings.mode === 'cup' ? cup.onSwap : undefined)
+      if (race.gp) {
+        drainGp(race, play)
+        if (race.gp.events.some((e) => e.kind === 'finalLap'))
+          gpBanner('FINAL LAP', 1600)
+        else if (race.gp.events.some((e) => e.kind === 'lap'))
+          gpBanner('LAP ' + (race.gp.leaderLap || 2), 1200)
+      }
       trial?.update(race)
       replay.capture(race)
       acc--
@@ -1520,7 +1680,9 @@ function frame(now: number) {
     phase === 'countdown'
       ? battle()
         ? 'Balloon Park'
-        : course?.name || 'Snow Circuit'
+        : gpSession()
+          ? gpName()
+          : course?.name || 'Snow Circuit'
       : race.arena || seconds <= 45
         ? Math.max(0, Math.ceil(seconds)) + ' s left'
         : clock((race.tick * 1000) / HZ).slice(0, -1)
@@ -1609,13 +1771,35 @@ window.addEventListener('keydown', (e) => {
     keyboardUse = true
   if (
     demo &&
-    ['ArrowLeft', 'ArrowRight', 'Space', 'KeyA', 'KeyD', 'ArrowDown'].includes(
-      e.code,
-    )
+    (race.gp
+      ? [
+          'ArrowLeft',
+          'ArrowRight',
+          'ArrowUp',
+          'ArrowDown',
+          'Space',
+          'KeyA',
+          'KeyD',
+          'KeyW',
+          'KeyX',
+          'KeyC',
+          'KeyR',
+          'ShiftLeft',
+          'ShiftRight',
+        ]
+      : ['ArrowLeft', 'ArrowRight', 'Space', 'KeyA', 'KeyD', 'ArrowDown']
+    ).includes(e.code)
   ) {
     e.preventDefault()
     keys.add(e.code)
   }
+  if (
+    !e.repeat &&
+    gpSession() &&
+    (demo || solo()) &&
+    e.key.toLowerCase() === 't'
+  )
+    void toggleGpTune()
   if (!e.repeat && e.key.toLowerCase() === 'v' && loaded) changeView()
   if (!e.repeat && e.key.toLowerCase() === 'p' && phase === 'race')
     pause('Paused by host')
@@ -1643,13 +1827,21 @@ document.addEventListener('visibilitychange', () => {
 })
 async function boot() {
   try {
-    setRoute(
-      battle() ? null : circuits[settings.key][2](),
-      settings.mode !== 'trial',
-    )
+    if (settings.key === 'falls' && gpAllowed() && settings.mode !== 'battle') {
+      await enterGp()
+      setRoute(null, false)
+    } else {
+      if (settings.key === 'falls') settings.key = 'snow'
+      leaveGp()
+      setRoute(
+        battle() ? null : circuits[settings.key][2](),
+        settings.mode !== 'trial',
+      )
+    }
   } catch {
     settings.key = 'snow'
     settings.steal = false
+    leaveGp()
     setRoute(null)
     warn('Could not load that circuit. Using Snow Circuit.')
   }
@@ -1695,11 +1887,25 @@ async function boot() {
   btn('manual').disabled = btn('chooser').disabled = false
   event('QR visible')
   fresh('lobby')
-  const { Track } = await import('../../packages/view')
-  track = new Track(el<HTMLCanvasElement>('track'))
+  const view = await import('../../packages/view')
+  if (gpSession()) {
+    await view.prepareGpView()
+    gpHudCss()
+  }
+  track = new view.Track(el<HTMLCanvasElement>('track'))
   track.draw(configured(grid))
   loaded = true
   lobby()
+  bindGpTune(() => {
+    hideGpTune()
+    reset()
+    void begin(demo || (solo() && !seats.size))
+  })
+  ;(window as unknown as { familyKart: unknown }).familyKart = {
+    race: () => race,
+    phase: () => phase,
+    gp: () => !!race.gp,
+  }
   requestAnimationFrame(frame)
 }
 boot().catch((err) => {

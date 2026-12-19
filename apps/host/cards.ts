@@ -53,6 +53,7 @@ export const tracks: Record<string, string> = {
   rosemary: card(rosemaryProject().vertices, '#3df5c5'),
   lindsay: card(lindsay.vertices, '#ffa531'),
   francisco: card(francisco.vertices, '#ff95c6'),
+  falls: card(snoqualmie.vertices, '#7ad7ff'),
 }
 const mark = (d: string) =>
   '<svg viewBox="0 0 36 36" class="mark" aria-hidden="true" fill="currentColor">' +

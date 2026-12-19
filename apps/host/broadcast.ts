@@ -9,6 +9,7 @@ import {
   type Race,
 } from '../../packages/sim'
 import { arenaOrder, ARENA, PADS, OBSTACLES } from '../../packages/sim/arena'
+import { gpKart, gpProgress, gpSamples, gpSession, gpSpan } from './gp-host'
 import './broadcast.css'
 
 // Build the route once per race, including editor tracks. Rotate tall routes
@@ -49,6 +50,49 @@ function circuitMap() {
   return { svg, position: (k: Kart) => point(pose(k.s, k.x)) }
 }
 
+function gpMap(race: Race) {
+  const samples = gpSamples()
+  const path = samples.length
+    ? samples.filter((_, i) => i % 2 === 0)
+    : [{ x: 0, z: 0, yaw: 0 }]
+  const xs = path.map((p) => p.x),
+    zs = path.map((p) => p.z)
+  const minX = Math.min(...xs),
+    minZ = Math.min(...zs)
+  const w = Math.max(...xs) - minX || 1,
+    h = Math.max(...zs) - minZ || 1
+  const turn = h > w
+  const scale = Math.min(140 / Math.max(w, h), 74 / Math.min(w, h))
+  function point(x0: number, z0: number) {
+    const x = (x0 - minX - w / 2) * scale,
+      y = (z0 - minZ - h / 2) * scale
+    return { x: 90 + (turn ? -y : x), y: 56 + (turn ? x : y) }
+  }
+  const road =
+    'M' +
+    path
+      .map((p) => {
+        const { x, y } = point(p.x, p.z)
+        return x.toFixed(1) + ',' + y.toFixed(1)
+      })
+      .join('L') +
+    'Z'
+  const finish = point(path[0].x, path[0].z)
+  const svg = `
+  <path d="${road}" fill="#12264b44" stroke="#101e3d" stroke-width="9" stroke-linejoin="round"/>
+  <path d="${road}" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+  <g transform="translate(${finish.x} ${finish.y})">
+    <path fill="#fff" stroke="#101e3d" d="M-8-4h16v8h-16z"/>
+  </g>`
+  return {
+    svg,
+    position: (k: Kart) => {
+      const g = gpKart(race, k.seat)
+      return point(g?.x ?? 0, g?.z ?? 0)
+    },
+  }
+}
+
 function arenaMap(arena: NonNullable<Race['arena']>) {
   const scale = Math.min(72 / ARENA.halfX, 48 / ARENA.halfZ)
   const svg = `
@@ -69,7 +113,11 @@ function arenaMap(arena: NonNullable<Race['arena']>) {
 }
 
 function setup(race: Race, root: HTMLElement) {
-  const map = race.arena ? arenaMap(race.arena) : circuitMap()
+  const map = race.arena
+    ? arenaMap(race.arena)
+    : race.gp || gpSession()
+      ? gpMap(race)
+      : circuitMap()
   root.classList.toggle('tv-arena', !!race.arena)
   root.classList.toggle('tv-cpus', !!race.cpu?.length)
   root.innerHTML = `
@@ -198,8 +246,9 @@ function headline(panel: Overlay, order: Kart[]) {
     return second?.finish === first.finish ? 'Photo finish!' : who + ' wins!'
   if (tick === 0) return 'On the grid'
   if (tick < 1.6 * HZ) return 'Off the line!'
-  if (LENGTH - first.s < 35)
-    return who + ' · ' + Math.max(1, Math.ceil(LENGTH - first.s)) + ' m to go'
+  const span = panel.race.gp ? gpSpan(panel.race) : LENGTH
+  if (span - first.s < 35)
+    return who + ' · ' + Math.max(1, Math.ceil(span - first.s)) + ' m to go'
   if (!second || !active(second))
     return who + ' · ' + Math.floor(first.v * 2.237) + ' mph'
   const pass = order.findIndex(
@@ -313,7 +362,9 @@ export function broadcastHUD(race: Race, caption: string) {
     }
     row.classList.toggle('tv-first', i === 0)
     label(rank, String(i + 1))
-    const ratio = Math.max(0, Math.min(k.s / LENGTH, 1))
+    const ratio = panel.race.gp
+      ? gpProgress(panel.race, k.seat)
+      : Math.max(0, Math.min(k.s / LENGTH, 1))
     label(
       percent,
       k.retired

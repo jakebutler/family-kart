@@ -111,7 +111,7 @@ function collisions(ctx: AudioContext, race: Race) {
 
 function soundscape(ctx: AudioContext, race: Race) {
   const rally = !race.arena && isRally(course)
-  const route = race.arena ? null : course
+  const route = race.arena || race.gp ? null : course
   const jets =
     route &&
     (route.name === 'Jetstream Junction' ||
@@ -281,7 +281,10 @@ function createEngine(ctx: AudioContext, race: Race) {
       steer += k.turn * k.turn
       count++
     }
-    const pace = Math.max(0, Math.min(1, speed / (17 * count)))
+    const pace = Math.max(
+      0,
+      Math.min(1, speed / ((race.gp ? 23.4 : 17) * count)),
+    )
     const slip = Math.max(Math.min(1, braking / 25), steer / count)
     // Simulated upshifts break up a sustained motorway drone. Under load
     // the two overtones detune and the rolling texture opens on loose dirt.

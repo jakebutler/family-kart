@@ -1,9 +1,13 @@
 import { course, HZ, LENGTH, type Race } from '../../packages/sim'
+import { gpSession } from './gp-host'
 import { song, measure, readNote } from './songbook'
 import { backing, sample, type Voice } from './soundbank'
 
 function createTrack(ctx: AudioContext, race: Race) {
-  const theme = song(course?.name ?? '', !!race.arena)
+  const theme = song(
+    race.gp || gpSession() ? 'Evergreen Rally' : (course?.name ?? ''),
+    !!race.arena,
+  )
   const { bpm, groove } = theme
   const jig = groove === 'jig'
   const width = jig ? 12 : 16
@@ -75,6 +79,7 @@ function createTrack(ctx: AudioContext, race: Race) {
   let lift = false
   let slice = (jig ? 20 : 15) / bpm
   function late() {
+    if (race.gp) return (race.gp.leaderLap || 0) >= race.gp.laps
     if (!race.arena)
       return race.karts.some((k) => !k.retired && k.s >= LENGTH * 0.72)
     const lives = Object.values(race.arena.drivers).reduce(
@@ -236,7 +241,7 @@ function createTrack(ctx: AudioContext, race: Race) {
     while (next < now + 0.24) {
       if (step % width === 0 && !lift && late()) {
         lift = true
-        slice = (jig ? 20 : 15) / (bpm + 7)
+        slice = (jig ? 20 : 15) / (bpm + (race.gp ? 9 : 7))
       }
       arrange(next + (step % 2 ? slice * theme.swing : 0))
       next += slice

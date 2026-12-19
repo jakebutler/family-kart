@@ -14,6 +14,15 @@ export function showAwards(r: Race) {
         ' grabbed ' +
         sorted[0].count +
         ' gifts'
+  } else if (r.gp) {
+    const finishers = ordered(r).filter((k) => k.finish !== null)
+    const margin =
+      finishers.length > 1
+        ? finishers[1].finish! - finishers[0].finish!
+        : Infinity
+    if (margin < 550 && margin > 0)
+      award = 'Photo finish · Just ' + margin + ' ms between the leaders'
+    else award = 'Grand Prix · Three laps of Snoqualmie Falls'
   } else {
     const finishers = ordered(r).filter((k) => k.finish !== null)
     const margin =

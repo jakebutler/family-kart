@@ -23,6 +23,13 @@ import {
 } from './camera'
 
 import { arch, checkpoint } from './arch'
+import { gpTrack } from '../gp/session'
+import type { GpWorld } from './gp'
+
+let GpWorldClass: typeof GpWorld | undefined
+export async function prepareGpView() {
+  GpWorldClass ??= (await import('./gp')).GpWorld
+}
 
 export class Track {
   canvas: HTMLCanvasElement
@@ -38,13 +45,15 @@ export class Track {
   private sky = skyline()
   private ghost = new GhostKart(this.scene)
   private arena?: ArenaView
-  private festival: Festival
+  private festival?: Festival
   private bumps: ReturnType<typeof sideSparks>[] = []
   private poses: ReturnType<typeof buildKart>['animate'][] = []
   caption = ''
   scale = 1
   private setStart?: (show: boolean) => void
   private fence: WebGLSync | null = null
+  private gpWorld?: GpWorld
+  private lastDraw = 0
   animateGifts?: (tick: number) => void
   constructor(canvas: HTMLCanvasElement, handset = false) {
     this.canvas = canvas
@@ -55,6 +64,23 @@ export class Track {
       powerPreference: 'high-performance',
     })
     this.renderer.autoClear = false
+    const gp = gpTrack()
+    if (gp) {
+      if (!GpWorldClass) throw Error('GP view is not loaded')
+      this.gpWorld = new GpWorldClass(gp, {
+        phone: handset,
+        quality: handset ? 'low' : 'high',
+        reducedMotion:
+          typeof matchMedia === 'function' &&
+          matchMedia('(prefers-reduced-motion: reduce)').matches,
+      })
+      this.scene = this.gpWorld.scene
+      for (const camera of this.cameras) {
+        camera.near = 0.12
+        camera.far = 420
+      }
+      return
+    }
     const scene = this.scene
     scene.background = new T.Color(0x2a7fe8)
     scene.add(this.sky)
@@ -158,7 +184,12 @@ export class Track {
   dispose() {
     this.ghost.dispose()
     this.arena?.dispose()
-    this.festival.dispose()
+    this.festival?.dispose()
+    this.gpWorld?.dispose()
+    if (this.gpWorld) {
+      this.renderer.dispose()
+      return
+    }
     const geometries = new Set<T.BufferGeometry>()
     const materials = new Set<T.Material>()
     const maps = new Set<T.Texture>()
@@ -218,6 +249,12 @@ export class Track {
     gl.setScissorTest(true)
     this.caption = ''
     if (!r.karts.length) return
+    if (this.gpWorld || r.gp) {
+      const drawn = this.drawGp(r, view, w, h)
+      this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      context.flush()
+      return drawn
+    }
     if (r.arena) {
       this.arena ??= new ArenaView(gl)
       const drawn = this.arena.draw(r, view === 'finish' ? 'director' : view)
@@ -227,7 +264,7 @@ export class Track {
       return drawn
     }
     this.setStart?.(!r.karts.some((k) => k.s > LENGTH / 2))
-    this.festival.update(r)
+    this.festival?.update(r)
     this.ghost.update(r)
     const broadcast = view === 'director' ? direct(r) : undefined
     const finish = view === 'finish' ? finishShot(r, cue) : undefined
@@ -300,6 +337,48 @@ export class Track {
     })
     this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
     context.flush()
+    return true
+  }
+  private drawGp(
+    r: Race,
+    view: number | 'director' | 'finish' | undefined,
+    w: number,
+    h: number,
+  ) {
+    const world = this.gpWorld
+    if (!world || !r.gp) return false
+    const now = performance.now()
+    const dt = this.lastDraw ? Math.min(50, now - this.lastDraw) : 16
+    this.lastDraw = now
+    world.update(r, dt)
+    const mobile = typeof view === 'number'
+    const finish = view === 'finish'
+    const broadcast = view === 'director'
+    const subjects = finish
+      ? [r.karts[0]]
+      : broadcast
+        ? [r.karts.find((k) => k.seat === 0) ?? r.karts[0]]
+        : mobile
+          ? r.karts.filter((k) => k.seat === view)
+          : r.karts.filter((k) => !r.views || r.views.includes(k.seat))
+    if (broadcast) this.caption = 'Chase'
+    const cols = subjects.length === 1 ? 1 : 2,
+      rows = subjects.length <= 2 ? 1 : 2
+    const width = Math.floor(w / cols),
+      height = Math.floor(h / rows)
+    const gl = this.renderer
+    subjects.forEach((k, i) => {
+      const cam = this.cameras[i]
+      if (finish) world.finishCamera(cam, width / height, dt)
+      else world.camera(k.seat, cam, width / height, dt)
+      cam.aspect = width / height
+      cam.updateProjectionMatrix()
+      const left = (i % cols) * width,
+        bottom = h - (Math.floor(i / cols) + 1) * height
+      gl.setScissor(left, bottom, width, height)
+      gl.setViewport(left, bottom, width, height)
+      gl.render(world.scene, cam)
+    })
     return true
   }
 }

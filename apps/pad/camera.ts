@@ -1,8 +1,9 @@
 import { el, type Status } from '../../packages/contracts'
 import { courseReceiver } from '../../packages/contracts/course'
-import { setRoute, type Race } from '../../packages/sim'
+import { createRace, setRoute, type Race } from '../../packages/sim'
 import { raceHud, resetHud } from './hud'
 import type { Track } from '../../packages/view'
+import type { GpTrack, GpView, GpViewMsg } from '../../packages/gp/types'
 
 type View = { t: 'view'; epoch: number; race: Race | null }
 type Snapshot = { time: number; race: Race }
@@ -72,6 +73,28 @@ function interpolate(samples: Snapshot[], now: number): Race {
     })
     result.arena = { ...arena, drivers, effects }
   }
+  if (a.race.gp && b.race.gp) {
+    result.gp = {
+      ...a.race.gp,
+      karts: a.race.gp.karts.map((k, i) => {
+        const next = b.race.gp!.karts[i]
+        if (!next || next.seat !== k.seat) return k
+        const resetA = a.race.karts.find((d) => d.seat === k.seat)?.resets
+        const resetB = b.race.karts.find((d) => d.seat === k.seat)?.resets
+        if (resetA !== resetB) return k
+        const yaw = next.yaw - k.yaw
+        return {
+          ...k,
+          x: lerp(k.x, next.x),
+          y: lerp(k.y, next.y),
+          z: lerp(k.z, next.z),
+          yaw: k.yaw + Math.atan2(Math.sin(yaw), Math.cos(yaw)) * mix,
+          pitch: lerp(k.pitch, next.pitch),
+          roll: lerp(k.roll, next.roll),
+        }
+      }),
+    }
+  }
   return result
 }
 
@@ -87,6 +110,10 @@ let track: Track | undefined
 let pending = false
 let failed = false
 let controlsOnly = false
+let gpTrackLocal: GpTrack | null = null
+let gpBase: Race | null = null
+let applyGpView:
+  ((base: Race, view: GpView, track: GpTrack | null) => Race) | undefined
 let warmed = false
 let frame = 0
 // Start each session with a light grid preview. Limit GPU work if a handset
@@ -147,6 +174,8 @@ function dispose() {
   pending = warmed = false
   track?.dispose()
   track = undefined
+  gpTrackLocal = null
+  gpBase = null
 }
 function fail() {
   failed = true
@@ -165,14 +194,25 @@ async function open() {
   pending = true
   if (racing()) show(false, 'Loading…')
   try {
-    const { Track } = await import('../../packages/view')
+    const view = await import('../../packages/view')
     if (version !== request) return
     if (!status) {
       pending = false
       return
     }
-    setRoute(route, status.party)
-    track = new Track(canvas, true)
+    if (status.engine === 'gp') {
+      const gp = await import('../../packages/gp')
+      if (version !== request) return
+      gpTrackLocal = gp.compileTrack(gp.fallsCourse)
+      gp.setGpTrack(gpTrackLocal)
+      applyGpView = gp.applyGpView
+      await view.prepareGpView()
+      if (version !== request) return
+      track = new view.Track(canvas, true)
+    } else {
+      setRoute(route, status.party)
+      track = new view.Track(canvas, true)
+    }
     pending = false
     schedule()
   } catch {
@@ -259,6 +299,7 @@ export function cameraState(next?: Status) {
     stop()
     dispose()
   }
+  if (next?.engine === 'gp' && status?.engine !== 'gp') controlsOnly = true
   if (next && status?.mode !== next.mode) warmed = false
   // The grid and the live race share one scene. Keep the last grid image
   // during this transition so the buttons don't jump under a held thumb.
@@ -288,7 +329,24 @@ export function cameraMessage(data: object & { t: unknown }) {
     return
   }
   if (data.t !== 'view' || !status) return
-  const { epoch, race } = data as View
+  const packet = data as View | GpViewMsg
+  const { epoch } = packet
+  let race = (packet as View).race
+  if (
+    status.engine === 'gp' &&
+    packet.race &&
+    'gpView' in packet.race &&
+    packet.race.gpView
+  ) {
+    gpBase ??= createRace(
+      packet.race.karts.map((k) => k.seat),
+      packet.race.seed,
+    )
+    race = applyGpView
+      ? applyGpView(gpBase, packet.race.gpView, gpTrackLocal)
+      : gpBase
+    gpBase = race
+  }
   if (epoch !== status.epoch) return
   if (!race) {
     stop()
@@ -307,7 +365,7 @@ export function cameraMessage(data: object & { t: unknown }) {
     if (gap > 300 || prev.race.tick > race.tick) samples.length = 0
     else delayMs = Math.max(35, Math.min(100, delayMs * 0.85 + gap * 0.15))
   }
-  raceHud(status, race, route?.length ?? 320)
+  raceHud(status, race, status.engine === 'gp' ? 3450 : (route?.length ?? 320))
   samples.push({ time, race })
   if (samples.length > 5) samples.shift()
   schedule()

@@ -3,6 +3,17 @@ import { el, randomId, type Status } from '../../packages/contracts'
 import './style.css'
 import './camera.css'
 import './console.css'
+import './gp.css'
+import {
+  clearGpPad,
+  gpAutoGas,
+  gpItemUse,
+  gpPadState,
+  gpTiltOn,
+  gpTiltSteer,
+  mountGpPad,
+  showGpPad,
+} from './gp-controls'
 import { mountControls } from './steering'
 import { cameraMessage, cameraState, closeCamera } from './camera'
 import { statusHud, racingStatus } from './hud'
@@ -141,22 +152,42 @@ const wheel = mountControls(
     send()
   },
 )
+mountGpPad(() => send())
 function send() {
   if (!connected || !pad || !status || pad.status !== 'connected') return
+  const gp = status.engine === 'gp'
+  const wheelNow = wheel.input()
+  const tilt = gp && gpTiltOn() ? gpTiltSteer() : 0
+  const extra = gp ? gpPadState(wheelNow.brake, false) : undefined
+  if (gp) use = Math.max(use, gpItemUse())
   pad.send({
     t: 'controls',
     gen: status.gen,
     epoch: status.epoch,
     seq: ++seq,
     use,
-    ...wheel.input(),
+    steer: tilt || wheelNow.steer,
+    brake: wheelNow.brake,
     ready: desiredReady,
+    ...(extra
+      ? {
+          gas: extra.gas,
+          drift: extra.drift,
+          look: extra.look,
+          pitch: extra.pitch,
+          itemHold: extra.itemHold,
+          climb: extra.climb,
+          tilt: extra.tilt,
+          autoGas: gpAutoGas(),
+        }
+      : {}),
   })
 }
 // A new epoch always requires a fresh neutral packet, even if no keys are down.
 function clear() {
   const { brake, steer } = wheel.input()
   wheel.clear()
+  clearGpPad()
   if (!steer && !brake) send()
 }
 controller.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -230,8 +261,35 @@ function draw() {
           ? 'Find a gift'
           : 'Release on gold'
   for (const key of controls) button(key).disabled = !connected || result
-  gift.hidden = !connected || !status.party || phase !== 'race' || finished
+  const gp = status.engine === 'gp'
+  showGpPad(
+    gp,
+    gp && phase === 'race' && !finished,
+    gp && (phase === 'lobby' || phase === 'pause'),
+  )
+  gift.hidden =
+    gp || !connected || !status.party || phase !== 'race' || finished
   controller.classList.toggle('party', !gift.hidden)
+  if (gp) {
+    el('auto').hidden = true
+    el('mode').textContent = gpAutoGas() ? 'Auto gas' : 'Gas • Drift'
+    el('extra').textContent = gpAutoGas()
+      ? 'Auto gas is on'
+      : 'Hold GAS · tap DRIFT'
+    if (status.gp) {
+      el('gpLap').textContent = 'LAP ' + status.gp.lap + '/' + status.gp.laps
+      el('gpCoins').textContent = status.gp.coins + '/10'
+      el('gpItem').textContent = status.gp.roulette
+        ? '···'
+        : status.gp.item || '—'
+      const pip = el('sparkPip')
+      pip.hidden = !status.gp.spark
+      pip.style.background = ['', '#4db2ff', '#ff9a2a', '#d46bff'][
+        status.gp.spark
+      ]
+    }
+    if (phase === 'race') el('status').textContent = 'Eyes on the TV'
+  }
   if (!gift.hidden) {
     const item = status.battleItem || status.held || 'Empty'
     if (

@@ -1,0 +1,148 @@
+#autoGas,
+#tilt {
+  display: none;
+}
+#controller.gp #autoGas:not([hidden]),
+#controller.gp #tilt:not([hidden]) {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 0.4em;
+  font: 800 max(12px, calc(14 * var(--unit)))/1 var(--condensed);
+  color: #cddffc;
+  text-transform: uppercase;
+}
+#controller.gp #autoGas {
+  grid-auto-flow: column;
+  gap: 6px;
+}
+#gpHud {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+  font: 800 max(13px, calc(16 * var(--unit)))/1 var(--condensed);
+}
+#gpHud b {
+  background: #0a1e42cc;
+  border: 2px solid #ffffff88;
+  border-radius: 0.4em;
+  padding: 0.25em 0.5em;
+}
+#controller.gp.racing .controls {
+  grid-template-columns: 44% 14% 42%;
+  grid-template-rows: 62% 38%;
+  align-items: stretch;
+  position: relative;
+}
+#controller.gp.racing #steering {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  height: 100%;
+}
+#controller.gp.racing #dash,
+#controller.gp.racing #pedalHint {
+  display: none;
+}
+#controller.gp.racing #gpPad {
+  display: grid;
+  grid-column: 2 / 4;
+  grid-row: 1;
+  grid-template-columns: 25% 75%;
+  gap: 4%;
+  height: 100%;
+  align-items: stretch;
+  z-index: 1;
+}
+#controller.gp.racing #pedal {
+  grid-column: 3;
+  grid-row: 2;
+  align-self: stretch;
+  height: 100%;
+  width: 100%;
+  z-index: 2;
+  padding: 4% 4% 2% 8%;
+}
+#gpDrive {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  grid-template-rows: 1fr;
+  gap: 6%;
+  height: 100%;
+  align-self: stretch;
+}
+#gpItems {
+  display: grid;
+  grid-template-rows: 1.15fr 0.85fr;
+  gap: 8%;
+  height: 100%;
+}
+.gp-key {
+  min-width: 56px;
+  min-height: 56px;
+  width: 100%;
+  height: 100%;
+  font: 400 max(15px, calc(20 * var(--unit)))/1 var(--display);
+  color: #102342;
+}
+#gas {
+  min-width: 96px;
+  min-height: 96px;
+  background: linear-gradient(#ffe971, #ffc71d);
+  border-color: #ffe785;
+  color: #0d1a37;
+}
+#gpDrift {
+  min-width: 84px;
+  min-height: 84px;
+}
+#item {
+  min-width: 72px;
+  min-height: 72px;
+}
+#look {
+  min-width: 44px;
+  min-height: 44px;
+}
+#climb {
+  min-width: 56px;
+  min-height: 56px;
+}
+#sparkPip {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  right: 30%;
+  top: 8%;
+}
+#controller.gp.mirrored.racing .controls {
+  grid-template-columns: 42% 14% 44%;
+}
+#controller.gp.mirrored.racing #steering {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+#controller.gp.mirrored.racing #gpPad {
+  grid-column: 1 / 3;
+  grid-row: 1;
+}
+#controller.gp.mirrored.racing #pedal {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 4% 8% 2% 4%;
+}
+#tiltNote {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 8%;
+  background: #0a1e42ee;
+  padding: 8px;
+  border-radius: 8px;
+  text-align: center;
+  z-index: 5;
+}
