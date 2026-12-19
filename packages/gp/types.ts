@@ -288,6 +288,10 @@ export type GpKart = {
   rescueY?: number
   rescueZ?: number
   hitLevel?: number
+  pickups?: number
+  prevUse?: number
+  prevHold?: number
+  starWas?: number
 }
 
 export type GpStats = {
@@ -577,6 +581,8 @@ export type GpState = {
   rescueFast?: boolean[]
   seatClass?: GpClass[]
   school?: boolean
+  boltLap?: number
+  jayTick?: number
 }
 
 export type GpInit = {

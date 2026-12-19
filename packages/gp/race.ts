@@ -8,14 +8,12 @@ import {
   stepDrift,
 } from './drift'
 import { hashTune } from './hash'
-import { stepItems, useItem } from './items'
+import { stepItems, stepProjectiles, useItem } from './items'
 import {
   applyPads,
   currentHazardPoses,
-  DT,
   driveDrift,
   driveGas,
-  driveUse,
   fillDrive,
   GRID_S,
   HZ,
@@ -147,6 +145,10 @@ function blankKart(seat: number, klass: GpClass): GpKart {
     rescueY: 0,
     rescueZ: 0,
     hitLevel: 0,
+    pickups: 0,
+    prevUse: 0,
+    prevHold: 0,
+    starWas: 0,
   }
 }
 
@@ -309,8 +311,12 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
   const projectiles: GpProjectile[] = []
   for (let i = 0; i < 40; i++) projectiles.push(blankProj(i + 1))
   const boxes = []
-  for (let i = 0; i < track.boxes.length; i++)
-    boxes.push({ id: track.boxes[i].id, cool: 0 })
+  let pickupId = 0
+  for (let r = 0; r < track.boxes.length; r++) {
+    const lanes = track.boxes[r].lanes
+    for (let lane = 0; lane < lanes.length; lane++)
+      boxes.push({ id: pickupId++, cool: 0 })
+  }
   const coins = []
   for (let i = 0; i < track.coins.length; i++)
     coins.push({ id: track.coins[i].id, cool: 0 })
@@ -345,6 +351,8 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
     rescueFast: init.rescueFast?.slice(),
     seatClass: init.seatClass?.slice(),
     school: init.school,
+    boltLap: -1,
+    jayTick: -9999,
   }
   race.gp = gp
   race.hazards = init.hazards
@@ -412,29 +420,10 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     stepDrift(gp, k, tick)
     stepKartPhysics(track, gp, k, tick, legacy)
     flushLandBoosts(gp, k, tick)
-    if (driveUse[k.seat]) useItem(race, k.seat, input.brake)
+    useItem(race, k.seat, input.brake, !!input.itemHold, !!input.use)
   }
 
-  let lastProj = 0
-  for (let nProj = 0; nProj < gp.projectiles.length; nProj++) {
-    let best = -1
-    let bestId = 0x7fffffff
-    for (let i = 0; i < gp.projectiles.length; i++) {
-      const p = gp.projectiles[i]
-      if (!p.live) continue
-      if (p.id > lastProj && p.id < bestId) {
-        best = i
-        bestId = p.id
-      }
-    }
-    if (best < 0) break
-    const p = gp.projectiles[best]
-    p.x += p.vx * DT
-    p.y += p.vy * DT
-    p.z += p.vz * DT
-    p.age++
-    lastProj = bestId
-  }
+  stepProjectiles(race, track)
 
   resolveContacts(gp, tick)
   resolveSlipstream(gp, tick)

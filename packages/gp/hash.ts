@@ -241,6 +241,10 @@ function feedKartExtra(k: GpKart) {
   push(qM(opt(k.rescueY)))
   push(qM(opt(k.rescueZ)))
   push(opt(k.hitLevel))
+  push(opt(k.pickups))
+  push(opt(k.prevUse))
+  push(opt(k.prevHold))
+  push(opt(k.starWas))
 }
 
 function feedProj(p: GpProjectile) {
@@ -315,5 +319,7 @@ export function hashGp(race: Race) {
     push(idx(CLASSES, gp.seatClass?.[seat] ?? gp.klass))
   }
   push(bit(!!gp.school))
+  push(gp.boltLap ?? -1)
+  push(gp.jayTick ?? -9999)
   return digest()
 }

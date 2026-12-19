@@ -108,5 +108,12 @@ export {
   stepDrift,
 } from './drift'
 export { initGp, progress01, raceSpan, stepGp } from './race'
-export { stepItems, useItem } from './items'
+export {
+  rollGpItem,
+  racePlace,
+  stepItems,
+  stepProjectiles,
+  useItem,
+} from './items'
+export { gpBot, type GpSkill } from './ai'
 export { gpRest, gpScriptedDrive } from './testing'

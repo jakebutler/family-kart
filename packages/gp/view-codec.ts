@@ -114,6 +114,14 @@ function coinChunksOf(view: GpView) {
   return [view.coins >>> 0]
 }
 
+function pickupCount(track: GpTrack | null, src: GpState | undefined) {
+  if (src && src.boxes.length > 0) return src.boxes.length
+  if (!track) return 0
+  let n = 0
+  for (let i = 0; i < track.boxes.length; i++) n += track.boxes[i].lanes.length
+  return n > 0 ? n : track.boxes.length
+}
+
 function emptyKart(seat: number): GpKart {
   return {
     seat,
@@ -286,7 +294,7 @@ export function applyGpView(
   const src = base.gp
   const lapLength = track?.lapLength ?? src?.lapLength ?? 1150
   const laps = track?.laps ?? src?.laps ?? 3
-  const nBox = track ? track.boxes.length : (src?.boxes.length ?? 0)
+  const nBox = pickupCount(track, src ?? undefined)
   const nCoin = track ? track.coins.length : (src?.coins.length ?? 0)
   const boxBits = [view.boxes >>> 0]
   const coinBits = coinChunksOf(view)
@@ -340,7 +348,7 @@ export function applyGpView(
   const boxes = []
   for (let i = 0; i < nBox; i++)
     boxes.push({
-      id: track?.boxes[i]?.id ?? src?.boxes[i]?.id ?? i,
+      id: src?.boxes[i]?.id ?? i,
       cool: liveAt(boxBits, i) ? 0 : 1,
     })
   const coins = []
