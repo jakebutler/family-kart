@@ -82,6 +82,75 @@ export function frameChase(
   cam.updateProjectionMatrix()
 }
 
+export function frameGrid(
+  cam: T.PerspectiveCamera,
+  k: GpKart,
+  state: ChaseState,
+  aspect: number,
+) {
+  const fx = Math.sin(k.yaw)
+  const fz = -Math.cos(k.yaw)
+  const rx = Math.cos(k.yaw)
+  const rz = Math.sin(k.yaw)
+  // Front row sits 4.0 m back, rear row 8.2 m. Race chase at 5.35 m puts
+  // the lens ~1.15 m behind the kart on the same side. Sit behind our own
+  // kart, raise enough for the arch, and let pane cull hide anyone parked
+  // behind us on the stagger.
+  const dist = 8.05
+  const side = k.x >= 0 ? 0.38 : -0.38
+  const height = 3.18
+  const look = 6.45
+  state.yaw = k.yaw
+  state.x = k.x
+  state.y = k.y
+  state.z = k.z
+  state.fov = 57
+  state.dip = 0
+  state.shake = 0
+  cam.position.set(
+    k.x - fx * dist + rx * side,
+    k.y + height,
+    k.z - fz * dist + rz * side,
+  )
+  cam.lookAt(k.x + fx * look, k.y + 1.16, k.z + fz * look)
+  cam.fov = 57
+  cam.aspect = aspect
+  cam.near = 0.12
+  cam.far = 280
+  cam.updateProjectionMatrix()
+}
+
+export function kartOccludesCam(
+  camX: number,
+  camY: number,
+  camZ: number,
+  selfX: number,
+  selfY: number,
+  selfZ: number,
+  otherX: number,
+  otherY: number,
+  otherZ: number,
+) {
+  const ox = otherX - camX
+  const oy = otherY + 0.75 - camY
+  const oz = otherZ - camZ
+  const dist = Math.hypot(ox, oy, oz)
+  // Origin within ~2.8 m, or the kart body (~1.2 m) reaching that sphere.
+  if (dist < 2.8) return true
+  const fx = selfX - camX
+  const fy = selfY + 0.75 - camY
+  const fz = selfZ - camZ
+  const follow = Math.hypot(fx, fy, fz)
+  const invO = 1 / Math.max(dist, 1e-4)
+  const invF = 1 / Math.max(follow, 1e-4)
+  const dot = (ox * fx + oy * fy + oz * fz) * invO * invF
+  // Beside or behind the lens: a 3–4 m rival still fills a quarter of the pane.
+  if (dist < 4.15 && dot < 0.7) return true
+  // Between camera and the followed kart, nearer the lens than the driver.
+  if (dist >= follow - 1.85 || dist > 6.6) return false
+  return dot > 0.93
+}
+
 export function frameFinish(
   cam: T.PerspectiveCamera,
   k: GpKart,

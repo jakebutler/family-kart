@@ -242,6 +242,20 @@ export function buildFx(caps: GpCaps) {
   }[] = []
   let lastBox: number[] = []
   let lastCoin: number[] = []
+  const cullMeshes: T.InstancedMesh[] = []
+  root.traverse((o) => {
+    if (o instanceof T.InstancedMesh && o !== rain) cullMeshes.push(o)
+  })
+  const snaps: {
+    mesh: T.InstancedMesh
+    count: number
+    visible: boolean
+    mats: Float32Array
+  }[] = []
+  const hideM = new T.Matrix4()
+  const hideP = new T.Vector3()
+  const hideQ = new T.Quaternion()
+  const hideS = new T.Vector3()
 
   function hide(mesh: T.InstancedMesh, from: number, _n: number) {
     mesh.count = from
@@ -257,6 +271,60 @@ export function buildFx(caps: GpCaps) {
 
   return {
     root,
+    snapshot() {
+      if (!snaps.length)
+        for (const mesh of cullMeshes)
+          snaps.push({
+            mesh,
+            count: 0,
+            visible: true,
+            mats: new Float32Array(mesh.instanceMatrix.array.length),
+          })
+      for (const snap of snaps) {
+        snap.count = snap.mesh.count
+        snap.visible = snap.mesh.visible
+        snap.mats.set(snap.mesh.instanceMatrix.array)
+      }
+    },
+    restore() {
+      for (const snap of snaps) {
+        snap.mesh.count = snap.count
+        snap.mesh.visible = snap.visible
+        snap.mesh.instanceMatrix.array.set(snap.mats)
+        snap.mesh.instanceMatrix.needsUpdate = true
+      }
+    },
+    hideNear(
+      x: number,
+      y: number,
+      z: number,
+      r = 2.8,
+      extra: { x: number; y: number; z: number }[] = [],
+    ) {
+      const near = (px: number, py: number, pz: number) => {
+        if (Math.hypot(px - x, py - y, pz - z) < r) return true
+        for (const e of extra)
+          if (Math.hypot(px - e.x, py - e.y, pz - e.z) < 2.6) return true
+        return false
+      }
+      for (const mesh of cullMeshes) {
+        const n = mesh.count
+        let dirty = false
+        for (let i = 0; i < n; i++) {
+          mesh.getMatrixAt(i, hideM)
+          hideM.decompose(hideP, hideQ, hideS)
+          if (hideS.x === 0 && hideS.y === 0 && hideS.z === 0) continue
+          if (!near(hideP.x, hideP.y, hideP.z)) continue
+          dummy.position.copy(hideP)
+          dummy.quaternion.copy(hideQ)
+          dummy.scale.setScalar(0)
+          dummy.updateMatrix()
+          mesh.setMatrixAt(i, dummy.matrix)
+          dirty = true
+        }
+        if (dirty) mesh.instanceMatrix.needsUpdate = true
+      }
+    },
     update(
       karts: GpKart[],
       projectiles: GpProjectile[],

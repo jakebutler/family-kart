@@ -159,7 +159,68 @@ const SHOTS: {
     up: 0,
     look: 0,
   },
+  {
+    id: 'grid0',
+    label: 'Grid countdown seat 0',
+    s: 0,
+    back: 0,
+    side: 0,
+    up: 0,
+    look: 0,
+  },
+  {
+    id: 'grid1',
+    label: 'Grid countdown seat 1',
+    s: 0,
+    back: 0,
+    side: 0,
+    up: 0,
+    look: 0,
+  },
+  {
+    id: 'grid2',
+    label: 'Grid countdown seat 2',
+    s: 0,
+    back: 0,
+    side: 0,
+    up: 0,
+    look: 0,
+  },
+  {
+    id: 'grid3',
+    label: 'Grid countdown seat 3',
+    s: 0,
+    back: 0,
+    side: 0,
+    up: 0,
+    look: 0,
+  },
+  {
+    id: 'pass',
+    label: 'Close pass',
+    s: 0,
+    back: 0,
+    side: 0,
+    up: 0,
+    look: 0,
+  },
 ]
+
+function chaseCamShot(id: string) {
+  return (
+    id === 'chase' ||
+    id === 'split' ||
+    id === 'orbit' ||
+    id === 'pass' ||
+    id.startsWith('grid')
+  )
+}
+
+function gridSeat(id: string) {
+  if (!id.startsWith('grid')) return -1
+  const n = Number(id.slice(4))
+  return n >= 0 && n <= 3 ? n : -1
+}
 
 const track = compileTrack(fallsCourse)
 setGpTrack(track)
@@ -198,7 +259,7 @@ const cameras = Array.from(
 const overview = new T.PerspectiveCamera(55, 1, 0.12, 420)
 const inputs = new Map<number, Input>()
 
-function boot(): Race {
+function boot(holdGrid = false): Race {
   const race = createRace([0, 1, 2, 3], 1)
   initGp(race, track, {
     klass: 'gp',
@@ -209,6 +270,7 @@ function boot(): Race {
     assists: [false, false, false, false],
     autoGas: [true, true, true, true],
   })
+  if (holdGrid) return race
   const empty = new Map<number, Input>()
   for (let i = 0; i < 180; i++) stepGp(race, empty)
   return race
@@ -235,6 +297,60 @@ function jumpTo(tick: number) {
   world.update(race, 16)
 }
 
+function jumpGrid(seat: number) {
+  race = boot(true)
+  const empty = new Map<number, Input>()
+  for (let i = 0; i < 90; i++) stepGp(race, empty)
+  camSel.value = String(seat)
+  playing = false
+  playBtn.textContent = 'Play'
+  world.update(race, 16)
+}
+
+function findClosePass() {
+  const probe = boot()
+  let best = { steps: 495, seat: 3, d: 99 }
+  for (let i = 0; i < 900; i++) {
+    inputs.clear()
+    for (const k of probe.karts)
+      inputs.set(k.seat, gpScriptedDrive(probe, k.seat))
+    stepGp(probe, inputs)
+    if (probe.tick < 400) continue
+    const gp = probe.gp!
+    for (const self of gp.karts) {
+      const fx = Math.sin(self.yaw)
+      const fz = -Math.cos(self.yaw)
+      const cx = self.x - fx * 5.35
+      const cy = self.y + 2.45
+      const cz = self.z - fz * 5.35
+      for (const other of gp.karts) {
+        if (other.seat === self.seat) continue
+        const d = Math.hypot(other.x - cx, other.y + 0.75 - cy, other.z - cz)
+        if (d < best.d) best = { steps: i + 1, seat: self.seat, d }
+      }
+    }
+  }
+  return best
+}
+
+function jumpPass() {
+  const hit = findClosePass()
+  jumpTo(hit.steps)
+  camSel.value = String(hit.seat)
+  playing = false
+  playBtn.textContent = 'Play'
+}
+
+function applyShot(id: string) {
+  const seat = gridSeat(id)
+  if (seat >= 0) jumpGrid(seat)
+  else if (id === 'pass') jumpPass()
+  else if (!chaseCamShot(id)) {
+    const spec = SHOTS.find((s) => s.id === id)
+    if (spec) jumpTo(tickForStation(spec.s || 8))
+  }
+}
+
 function tickForStation(s: number) {
   const probe = boot()
   for (let i = 0; i < 12000; i++) {
@@ -250,13 +366,7 @@ function tickForStation(s: number) {
 
 function applyShotCam(cam: T.PerspectiveCamera, id: string, aspect: number) {
   const spec = SHOTS.find((s) => s.id === id)
-  if (
-    !spec ||
-    spec.id === 'chase' ||
-    spec.id === 'split' ||
-    spec.id === 'orbit'
-  )
-    return false
+  if (!spec || chaseCamShot(spec.id)) return false
   at(track, spec.s, 0, pose)
   const rx = Math.cos(pose.yaw)
   const rz = Math.sin(pose.yaw)
@@ -428,9 +538,7 @@ playBtn.onclick = () => {
   playBtn.textContent = playing ? 'Pause' : 'Play'
 }
 $('jump').onclick = () => {
-  const spec = SHOTS.find((s) => s.id === shotSel.value)
-  if (spec && spec.id !== 'orbit' && spec.id !== 'chase' && spec.id !== 'split')
-    jumpTo(tickForStation(spec.s || 8))
+  applyShot(shotSel.value)
 }
 scrub.oninput = () => jumpTo(Number(scrub.value))
 lapSel.onchange = () => {
@@ -443,13 +551,13 @@ qualSel.onchange = () => {
 }
 shotSel.onchange = () => {
   shot = shotSel.value
+  applyShot(shot)
 }
 
 const startTick = Number(params.get('tick') || '')
 if (Number.isFinite(startTick) && params.get('tick')) jumpTo(startTick)
 else if (shot !== 'chase' && shot !== 'split' && shot !== 'orbit') {
-  const spec = SHOTS.find((s) => s.id === shot)
-  if (spec) jumpTo(tickForStation(spec.s || 8))
+  applyShot(shot)
 }
 
 resize()
@@ -481,14 +589,7 @@ window.gpLab = {
   setShot: (id: string) => {
     shot = id
     shotSel.value = id
-    const spec = SHOTS.find((s) => s.id === id)
-    if (
-      spec &&
-      spec.id !== 'orbit' &&
-      spec.id !== 'chase' &&
-      spec.id !== 'split'
-    )
-      jumpTo(tickForStation(spec.s || 8))
+    applyShot(id)
   },
   setLap: (lap: number) => {
     previewLap = lap

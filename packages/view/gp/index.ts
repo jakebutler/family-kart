@@ -11,7 +11,14 @@ import { buildGpKart, poseKart, type KartView } from './karts'
 import { buildPickups } from './pickups'
 import { buildFx } from './fx'
 import { buildLife } from './life'
-import { blankChase, frameChase, frameFinish, type ChaseState } from './chase'
+import {
+  blankChase,
+  frameChase,
+  frameFinish,
+  frameGrid,
+  kartOccludesCam,
+  type ChaseState,
+} from './chase'
 import { capsOf, type GpQuality } from './quality'
 import { disposeObject } from './mesh'
 
@@ -145,7 +152,58 @@ export class GpWorld {
       gp.boxes,
       gp.coins,
     )
+    this.fx.snapshot()
     void dt
+  }
+
+  private restorePane() {
+    for (const view of this.karts) view.root.visible = true
+    this.fx.restore()
+  }
+
+  private cullPane(
+    seat: number,
+    cam: T.PerspectiveCamera,
+    selfX: number,
+    selfY: number,
+    selfZ: number,
+  ) {
+    this.restorePane()
+    const gp = this.race?.gp
+    if (!gp) return
+    const hidden: { x: number; y: number; z: number }[] = []
+    const cx = cam.position.x
+    const cy = cam.position.y
+    const cz = cam.position.z
+    const self = gp.karts.find((k) => k.seat === seat) ?? gp.karts[0]
+    const grid =
+      gp.flow === 'countdown' || gp.flow === 'flyover' || gp.flow === 'sting'
+    const fx = self ? Math.sin(self.yaw) : 0
+    const fz = self ? -Math.cos(self.yaw) : -1
+    for (const other of gp.karts) {
+      if (other.seat === seat) continue
+      const behind =
+        grid && (other.x - selfX) * -fx + (other.z - selfZ) * -fz > 1
+      if (
+        !behind &&
+        !kartOccludesCam(
+          cx,
+          cy,
+          cz,
+          selfX,
+          selfY,
+          selfZ,
+          other.x,
+          other.y,
+          other.z,
+        )
+      )
+        continue
+      const view = this.karts[other.seat]
+      if (view) view.root.visible = false
+      hidden.push({ x: other.x, y: other.y, z: other.z })
+    }
+    this.fx.hideNear(cx, cy, cz, 2.8, hidden)
   }
 
   camera(
@@ -160,17 +218,22 @@ export class GpWorld {
     const k = gp.karts.find((x) => x.seat === seat) ?? gp.karts[0]
     if (!k) return
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
-    frameChase(
-      cam,
-      k,
-      gp.tune,
-      this.chase[seat] ?? this.chase[0],
-      dt,
-      aspect,
-      this.reduced,
-      this.time,
-    )
+    const grid =
+      gp.flow === 'countdown' || gp.flow === 'flyover' || gp.flow === 'sting'
+    if (grid) frameGrid(cam, k, this.chase[seat] ?? this.chase[0], aspect)
+    else
+      frameChase(
+        cam,
+        k,
+        gp.tune,
+        this.chase[seat] ?? this.chase[0],
+        dt,
+        aspect,
+        this.reduced,
+        this.time,
+      )
     this.lastCam.copy(cam.position)
+    this.cullPane(k.seat, cam, k.x, k.y, k.z)
     this.pickups.hideNear(cam.position.x, cam.position.y, cam.position.z)
     this.applyViewFog(!!k.inWater)
     this.sky.follow(cam, this.fog.far)
@@ -178,6 +241,7 @@ export class GpWorld {
   }
 
   followSky(cam: T.PerspectiveCamera) {
+    this.restorePane()
     this.lastCam.copy(cam.position)
     this.sky.follow(cam, this.fog.far)
     this.water.followCam(cam)
@@ -224,6 +288,8 @@ export class GpWorld {
     if (!k) return
     void frameMs
     frameFinish(cam, k, this.time, aspect)
+    this.lastCam.copy(cam.position)
+    this.cullPane(k.seat, cam, k.x, k.y, k.z)
     this.applyViewFog(!!k.inWater)
     this.sky.follow(cam, this.fog.far)
     this.water.followCam(cam)
