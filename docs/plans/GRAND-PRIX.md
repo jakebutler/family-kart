@@ -1,6 +1,6 @@
 # Family Kart Grand Prix — master plan
 
-Status: v4 (round-3, wow factor / content / delight). Iterations are logged in `docs/plans/iterations/`.
+Status: v5 (round-4, family playability / controls / onboarding / accessibility / fairness). Iterations are logged in `docs/plans/iterations/`.
 
 Goal: reproduce the signature experience of a Mario Kart race (real steering, hop-drift with
 mini-turbo tiers, tricks off ramps, gliding, underwater driving, item roulette with shells,
@@ -13,10 +13,11 @@ Hard rule: nothing that works today may break. The current road-relative engine
 replays, Track Studio, remote relay, the 182 vitest cases in `tests/*.test.ts`, and every
 Playwright suite in `tests/*.mjs` keep working unchanged.
 
-This v4 keeps every still-valid v2/v3 game-design number and the frozen engine contract,
-then spends the round on the showcase itself: a meter-by-meter Falls bible, a procedural
-visual bible, distinct karts, original items, living hazards, and delights that make one
-course feel 100× richer than Evergreen Rally without breaking the MacBook budgets.
+This v5 keeps every still-valid v2/v3/v4 game-design number, the Falls bible, and the
+frozen engine contract, then spends the round on family play: a two-thumb phone layout
+with a dedicated Drift button and a default gas button, per-seat assists that never
+secretly steer a Racer, Drift School, mixed-age fairness numbers, TV readability, and
+a parent playtest script. Round-4 contract changes are additive only.
 
 ---
 
@@ -636,7 +637,8 @@ export function statsFor(seat: number): GpStats
    During a race, `stepGp` may call additive `hazardPoseLap(..., gp.leaderLap)` instead;
    lap-1 results stay identical to `hazardPose`.
 6. For `seat` 0..3 in order: if `active`, read input (missing ⇒ rest), apply auto-gas /
-   Smart Steer, then drift → physics → item use.
+   Smart Steer / drift-assist / item auto-use (§2A; assist-off skips helpers), then
+   drift → physics → item use.
 7. Projectiles in `id` ascending order.
 8. Kart–kart contacts: pair `(i,j)` with `i < j`, seats ascending.
 9. Boxes, coins, pads, rings, water volumes, fall tests.
@@ -685,6 +687,65 @@ Legacy countdown stays wall-clock (`main.ts:961-981`, `:1406-1421`). GP:
 - Resume calls GP `countIn` again; karts reset via `initGp`; countdown restarts at tick 0.
 - Post-GO 700 ms hold and `needsNeutral` stay as today (`main.ts:1418-1430`, `:1572-1579`).
 
+### Contract additions (round 4)
+
+Live `packages/gp/types.ts` is still the round-2 freeze (`GpInit` has `assists` and
+`autoGas` only). Round-3 additives in this plan (`parts`, original items, optional
+timers, `hazardPoseLap`) remain pending in that file. Round 4 adds **only optional**
+fields. Do not rename `assists` or `autoGas`. Missing round-4 fields mean: Smart Steer
+from `assists[seat]`, Auto gas from `autoGas[seat]`, other assists off, `seatClass`
+equals `klass`.
+
+```ts
+// packages/contracts/index.ts — optional, old packets still parse
+export type Input = {
+  // ...frozen fields...
+  tilt?: boolean     // additive; pad is sending tilt steer this packet
+  climb?: boolean    // additive; glide climb chip; host may also read pitch > 0.5
+}
+
+// Status.gp additive
+coach?: number          // Drift School beat 0..6; 0 = not in school
+assist?: number         // bit0 smart, bit1 autoGas, bit2 driftAssist, bit3 autoItem
+layout?: 0 | 1 | 2 | 3  // 0 gas+drift, 1 auto gas, 2 tilt, 3 one-handed
+
+// packages/gp/types.ts — GpInit additive
+driftAssist?: boolean[]
+autoItem?: boolean[]
+wallSoft?: boolean[]
+rescueFast?: boolean[]
+seatClass?: GpClass[]     // length = seats; omit ⇒ every seat uses klass
+school?: boolean          // Drift School rules: no items, no hazards, 1 lap cap
+
+// GpTune additive keys (hashTune includes them once added)
+smartSteerYaw: number     // default 0.22; Picnic Kid 0.35 via assist, not a second sim
+wallSoftMul: number       // default 0.64 when wallSoft
+rescueFastMul: number     // default 0.75 when rescueFast
+spinPicnicSec: number     // default 0.70
+spinRallySec: number      // default 0.90
+lightningPicnicTicks: number // default 300
+jayRepeatSec: number      // default 8
+draftGapSec: number       // default 8
+draftBoostSec: number     // default 1.00
+draftBoostMul: number     // default 1.18
+gapPicnicSec: number      // default 45
+gapRallySec: number       // default 55
+```
+
+Hash: after the round-3 timer append, feed per seat `driftAssist`, `autoItem`,
+`wallSoft`, `rescueFast` as 0/1, then `seatClass` or `klass`, then `school` 0/1.
+`hashTune` picks up new tune keys automatically if they live on `GpTune`.
+
+`stepGp` tick order step 6: apply Auto gas, then Smart Steer, then drift-assist hold,
+then item auto-use, then drift → physics → item use. Assist-off seats skip every
+helper. Drift-implies-gas is a **pad** rule; keyboard sends `gas` and `drift`
+independently.
+
+`Input.gas` missing still means auto-gas for **legacy** engines. GP pads always send
+`gas` explicitly, including Auto-gas seats (`gas: !brake`).
+
+Hash append is additive after the round-3 timer feed. The v3 prefix stays unchanged.
+
 ---
 
 ## 1B. Reader inventory (`s` / `x` / `LENGTH` / `course` / `giftRows`)
@@ -713,7 +774,7 @@ or **disabled** (GP does not enter that path). A missed row is a hard-rule break
 | `hud` `:1311-1314` | `k.drift.charge` gold meter | **disabled** for GP; `gp-hud` draws spark pip |
 | `hud` `:1324-1325` | `k.s / LENGTH` metres | **branch**: lap `n/3` and metres on current lap |
 | `hud` `:1378-1379` | progress bar `k.s / LENGTH` | **branch**: `progress01` |
-| `frame` `:1446-1450` | keyboard Space = brake | **branch**: GP Space/Shift = drift, Down = brake, W/Up = gas |
+| `frame` `:1446-1450` | keyboard Space = brake | **branch**: GP Space/Shift = drift, Down = brake, W/Up = gas; KEYS seat in mixed heats |
 | `frame` `:1480-1482` | `step` / `stepArena` | **branch**: §C9 |
 | `frame` `:1518-1526` | clock uses `course?.name` | **branch**: GP name |
 | `boot` `:1647-1654` | `circuits[key][2]()` | **branch**: `falls` is not a `RaceRoute`; boot uses GP session |
@@ -779,8 +840,8 @@ or **disabled** (GP does not enter that path). A missed row is a hard-rule break
 | `pad/camera.ts:281-288` | `courseReceiver` / `parseRaceRoute` | **branch**: GP packet ignored by route parser |
 | `pad/camera.ts:310` | `raceHud(..., route?.length ?? 320)` | **branch**: GP uses `Status.gp` / `progress01` |
 | `pad/hud.ts:69` | `driver.s / length` | **branch**: `Status.driving.percent` already sent by host; keep using status when present (`hud.ts:143-144`) |
-| `pad/main.ts:144-154` | sends steer/brake/use | **branch**: GP also sends gas/drift/look/pitch/itemHold |
-| `pad/main.ts:215-231` | `'Auto gas'` copy | **branch**: GP copy; Auto gas is a lobby switch |
+| `pad/main.ts:144-154` | sends steer/brake/use | **branch**: GP also sends gas/drift/look/pitch/itemHold; Drift implies gas on the pad |
+| `pad/main.ts:215-231` | `'Auto gas'` copy | **branch**: GP copy `'Gas • Drift'`; Auto gas is a switch, default off |
 
 ### Sim / routes (must stay dark)
 | File | GP handling |
@@ -998,8 +1059,8 @@ Grand Prix` mesh builder name `buildFalls`.
 |---|---|
 | `packages/sim/index.ts` | Add optional `gp?:` on `Race` only. No other line changes. |
 | `packages/contracts/index.ts` | Optional `Input`/`Status` fields; optional zod keys on `controls`. Old packets still parse. |
-| `apps/host/main.ts` | Branch points listed in §1B. No rewrite of `listen` join/hello, cup, pause overlay, or boot room logic beyond course load. |
-| `apps/host/setup.ts` | Add `falls` card; exclude it from Surprise; GP class/auto-gas/tilt/smart-steer controls visible only when `falls` is selected. |
+| `apps/host/main.ts` | Branch points listed in §1B. No rewrite of `listen` join/hello, cup, pause overlay, or boot room logic beyond course load. GP may add a KEYS seat, Drift School gate, Rematch, dropped-phone copy. |
+| `apps/host/setup.ts` | Add `falls` card; exclude it from Surprise; GP class chips, per-seat Kid/Family/Racer, mixed-class guard, visible only when `falls` is selected. |
 | `apps/host/replay.ts` | Interpolate `gp` poses when present; GP finish label uses `raceSpan`. Legacy lerp untouched. |
 | `apps/host/broadcast.ts` | `if (race.gp)` map/percent/headline; legacy path byte-identical. |
 | `apps/host/music.ts` | `if (race.gp)` theme + final-lap lift; legacy `late()` untouched. |
@@ -1014,11 +1075,11 @@ Grand Prix` mesh builder name `buildFalls`.
 | `packages/view/drivers.ts` | Optional victory/defeat clips. Existing idle `animate` signature unchanged. |
 | `packages/view/index.ts` | Constructor and `draw` branch to dynamic GP view. Legacy stadium/course path unchanged when `!gpTrack() && !r.gp`. |
 | `packages/view/ghost.ts` | If `r.gp`, draw ghost from GP trial pose. |
-| `apps/pad/main.ts`, `camera.ts`, `hud.ts` | GP layout and interpolation when `status.engine==='gp'`. Legacy pad unchanged. |
+| `apps/pad/main.ts`, `camera.ts`, `hud.ts`, `index.html`, `steering.ts`, `style.css`, `console.css` | GP layout, gas/drift, tilt, coach marks when `status.engine==='gp'`. Legacy pad unchanged. Wave 5 integrator only. |
 | `apps/host/cup.ts` | No change required if `main.ts` supplies a Falls hash. |
 | `apps/host/trial.ts` | **No edit.** |
 | `packages/sim/{arena,skill,gifts,contacts,rivals,cup,studio}.ts` | **No edit.** |
-| `packages/routes/**`, `apps/studio/**`, `apps/lan/**` | **No edit.** |
+| `packages/routes/**`, `apps/studio/**`, `apps/lan/**` | **No edit.** Optional HTTPS LAN is a reverse proxy on `port+1` (§2.8); default HTTP join stays. |
 | Existing `tests/*.test.ts`, `tests/*.mjs` | **No edit.** New files only. |
 | `vite.config.ts` | Edit only if a manual chunk name is required; prefer default split. |
 | `tsconfig.json` | `include` already covers `packages/**/*.ts`. No edit unless a new root appears. |
@@ -1038,6 +1099,15 @@ separate string.
 
 ## 2. Controls
 
+Owner requirements, kept as the product rule: **dedicated Drift button**; **Auto gas is a
+switch, default off**; **gas button is the default, like the real game**; **tilt steering
+is an option, default off**. A player who turns assists off must feel the kart go where
+they steer, with no hidden centering.
+
+Legacy phone layout is unchanged when `status.engine !== 'gp'`. Today's pad is arrows +
+analog rail + brake, auto gas, gold-meter boost (`apps/pad/index.html`, `steering.ts`,
+PLAY.md). GP replaces that grammar on GP heats only.
+
 ### 2.1 Input contract (additive, backward compatible)
 `Input` gains optional fields: `gas?: boolean`, `drift?: boolean`, `look?: boolean`,
 `pitch?: number` (−1 dive … +1 climb, used in glide), `itemHold?: boolean`.
@@ -1050,61 +1120,504 @@ The `controls` wire message gains the same as optional zod fields. A missing `ga
 gifts still consume a single press and still ignore `use` while `brake` is true. GP allows
 brake+item to fire backward.
 
-### 2.2 Phone layout in GP races
-- Left thumb: steering zone (existing analog rail, `apps/pad/steering.ts`) or tilt.
-- Right thumb: large **GAS** pedal, **DRIFT** button (hold) immediately inboard of it so a
-  thumb can roll between them, small **BRAKE/REVERSE** below. Drift is a dedicated hold, never
-  a chord of steer+brake.
-- Item button top-center (existing `#gift`, new icons). Tap = use. Hold ≥ 8 ticks = trail
-  (banana/shell/triple). Release while trailing drops/fires backward.
-- Look-back: small button or two-finger tap, sets `look`. Camera glances rearward 0.35 s.
-- Lobby switches (persisted in `localStorage` like `kart:mirrored`):
-  - **Auto gas** (default off). When on, gas is held unless braking. Owner request: gas button
-    is the default; auto-gas is the switch.
-  - **Tilt steering** (default off). Uses `DeviceOrientationEvent` with a permission prompt on
-    a user gesture. Requires a secure context: works on the HTTPS remote relay and on
-    `localhost`; on plain LAN HTTP the switch explains why it is unavailable. Phase 7 adds an
-    optional HTTPS LAN mode with a locally generated certificate.
-  - Tilt curve: ±18° phone roll = full lock, 3° deadzone, expo 1.35. Recenter on a long-press
-    of the tilt chip.
-- Steering assist (Smart Steering equivalent) is a per-player lobby switch, default **on for
-  Picnic (50cc)** and **off for Rally (100cc) and up**. It nudges heading toward the road
-  tangent near walls (max 0.35 rad/s) and prevents falling off. It never steers the kart
-  through a corner and never hops or drifts for the player.
+Pad rule, not a new wire field: while Drift is held, the GP pad sends `gas: true` even if
+the GAS key is up (**Drift implies gas**). Host `stepGp` still reads `gas` and `drift`
+separately so keyboard and CPU stay honest. Round-4 optional Input fields are listed in
+**Contract additions (round 4)**; none are required for the default layout.
 
-Kids who cannot yet hold gas: parent enables Auto gas for that seat only.
+### 2.2 Why two thumbs need a different map than Switch
 
-Legacy phone layout is unchanged when `status.engine !== 'gp'`.
+Mario Kart on Switch holds **A (gas)** and **R (drift)** with two digits of the right hand,
+steers with the left stick, and taps **L** for items. A phone has two thumbs. The live pad
+already spends the left thumb on steer (`steering.ts`) and the right thumb on brake.
 
-### 2.3 Keyboard (solo/test drive)
+If the right thumb must **rock** between GAS and DRIFT, those two holds are mutually
+exclusive unless Drift implies gas. Covering both keys with one thumb fails on iPhone SE
+and fails for a 6-year-old's thumb pad (~12–16 mm). Slide-to-drift gestures fail under
+panic. Auto-gas frees the right thumb for Drift, but the owner asked for a gas button as
+the default.
+
+**Default mapping (v5): Drift-holds-gas.** Left thumb steers. Right thumb holds GAS, slides
+onto DRIFT to hop/drift (gas stays on because Drift implies gas), slides back to GAS to
+keep accelerating, lifts to BRAKE to stop. Item is a tap; trail is a hold. This is the
+only two-thumb map that keeps a real gas button **and** simultaneous steer+gas+drift.
+
+### 2.3 Default phone layout (landscape)
+
+The pad already forces a landscape controller: portrait phones CSS-rotate `#controller`
+90° (`apps/pad/style.css:210-218`). GP keeps that. Design sizes below are **CSS points
+after that rotation**, matching `pad-steering.mjs` viewports.
+
+Safe insets: honour `env(safe-area-inset-*)` as today. Home-indicator phones lose ~21 pt
+on the landscape bottom; buttons sit above that inset.
+
+Thumb zones (right-handed):
+- Left thumb rest: lower-left 44% — steer rail and arrows. Easy reach.
+- Right thumb rest: lower-right 42% — GAS. Easy reach.
+- Right thumb stretch: DRIFT, immediately inboard of GAS. Easy-to-medium.
+- Right thumb drop: BRAKE, below GAS. Medium.
+- Either thumb stretch: ITEM, centre column. Medium. Kids tap; they do not trail yet.
+- LOOK is adult chrome, 44 pt, Rally+ only. Picnic hides LOOK.
+
+Minimum hit targets: **56 pt** (live test floor). Kid defaults below are larger. A
+"Larger buttons" accessibility switch (§2E) adds 8 pt.
+
+#### iPhone SE-class landscape (667×375 pt; also the 568×252 test floor scaled)
+
+Header uses ~72 pt. Control deck uses the remaining ~280 pt.
+
+```
+SE landscape, right-handed, gas-button default
+┌──────────────────────────────────────────────────────────────┐
+│ ● P1  LAP 1/3   2nd                          [view] [leave]  │ 72
+├────────────────────────────┬──────────┬──────────────────────┤
+│                            │          │                      │
+│     ◀              ▶       │   ITEM   │   DRIFT      GAS     │
+│    88pt           88pt     │   72pt   │   84pt      96pt     │
+│                            │          │                      │
+│      TAP OR SLIDE          │   LOOK   │         BRAKE        │
+│      =====●===========     │   44pt   │         64pt         │
+│                            │          │                      │
+└────────────────────────────┴──────────┴──────────────────────┘
+        left 44%                 14%              right 42%
+```
+
+On the 568×252 floor, scale GAS to 80 pt, DRIFT to 72 pt, BRAKE to 56 pt, ITEM to 64 pt.
+Never go below 56 pt. Steer arrows stay at least 72 pt on SE.
+
+#### Large phone landscape (932×430 pt class)
+
+```
+Large landscape, right-handed
+┌────────────────────────────────────────────────────────────────────┐
+│ ● P1 Blaze     LAP 1/3      2nd                         [view]     │
+├──────────────────────────────┬────────────┬────────────────────────┤
+│                              │            │                        │
+│      ◀                ▶      │    ITEM    │    DRIFT       GAS     │
+│     104pt            104pt   │    80pt    │    96pt       112pt    │
+│                              │            │                        │
+│       TAP OR SLIDE           │    LOOK    │          BRAKE         │
+│       ======●============    │    48pt    │          72pt          │
+│                              │            │                        │
+└──────────────────────────────┴────────────┴────────────────────────┘
+```
+
+Columns stay 44 / 14 / 42. Mirror (`.mirrored`, `kart:mirrored`) swaps steer and the
+action cluster, same as today's Swap sides. Persist per phone.
+
+Colours: GAS gold `#ffcf33` on navy (readable, not the brake red). DRIFT seat-colour
+rim + white "DRIFT" label. BRAKE keeps today's red pedal. ITEM uses the held-item icon
+(§5.3). Held keys use today's `.held` press (translate + yellow), 70 ms.
+
+Spark pip: three dots above DRIFT, blue / orange / purple, matching TV. Phone does not
+need the TV pane to teach the tier.
+
+#### Two-thumb chord table (default layout)
+
+| Intent | Left thumb | Right thumb | Wire |
+|---|---|---|---|
+| Accelerate straight | rail centre or lift | hold GAS | `gas` |
+| Steer + gas | rail | hold GAS | `steer` + `gas` |
+| Hop | rail | tap DRIFT < 8 ticks | `drift` pulse; pad also sets `gas` |
+| Drift | rail into the bend | hold DRIFT | `steer` + `drift` + implied `gas` |
+| Charge / counter-steer | rail | hold DRIFT | same |
+| Mini-turbo | rail | release DRIFT, land on GAS | `gas`, `drift` false |
+| Brake | rail | BRAKE | `brake`; gas false |
+| Reverse | rail | hold BRAKE after stop | `brake` |
+| Item tap | brief lift or stretch | tap ITEM | `use` edge |
+| Trail | — | hold ITEM ≥ 8 ticks | `itemHold` |
+| Look back | — | LOOK | `look` |
+| Glide cruise | rail | hold GAS | `gas`, pitch 0 |
+| Glide dive | rail | BRAKE | `brake`, `pitch = −1` |
+| Glide climb | rail | CLIMB chip (glide only) | `pitch = +1` |
+
+Item while drifting: left thumb may stretch to ITEM; steer eases for ~0.2 s. Acceptable
+for kids. Adults who hate that use Tilt or Auto-gas.
+
+GAS and DRIFT sit 8 pt apart. Sliding from GAS onto DRIFT must not drop `gas` on the
+wire: the pad treats DRIFT as gas-or. A slide that leaves both keys sends `gas` false
+unless Auto-gas is on.
+
+### 2.4 Alternate layouts (lobby, per phone, persisted)
+
+Show these as three chips under Swap sides. Default chip: **Gas + Drift**.
+
+1. **Gas + Drift** (default). §2.3.
+2. **Auto gas.** GAS key hidden. Right thumb rest is DRIFT (96 pt). BRAKE stays.
+   Kart accelerates unless braking. Matches today's PLAY.md muscle memory. Owner
+   switch: Auto gas. Rocket burnout cannot happen (§4.11).
+3. **Tilt.** Steer rail dims; tilt drives `steer`. Left thumb rest becomes DRIFT
+   (96 pt) with ITEM above it. Right thumb holds GAS. Closest to Switch A+R.
+   If tilt permission fails, fall back to Gas + Drift and say so.
+
+One-handed mode (§2E) is a fourth chip, not the default.
+
+Slide-to-drift (flick the rail to hop) is **out**. Kids flick by accident; adults
+cannot hold a flick. Dedicated Drift stays a button.
+
+### 2.5 Keyboard, mixed seats, gamepad
+
 GP only: Arrow Up / W gas, Arrow Down brake/reverse, ← → / A D steer, Space or Shift drift
-(hold), X item (hold to trail), C look back, S camera toggle (unchanged). Gamepad API: left
-stick, A gas, B brake, R1 / RT drift, L1 / LT item, R3 look.
+(hold), X item (hold to trail), C look back, R climb in glide, S camera toggle (unchanged).
+Gamepad API: left stick, A gas, B brake, R1 / RT drift, L1 / LT item, R3 look.
 
 Legacy test drive keeps Space = brake (`main.ts:1449`, coach `:971`). The keydown allow-list
 (`main.ts:1611-1613`) gains GP keys only when `race.gp` is set.
 
-### 2.4 Hop as a first-class verb
+**Mixed heat:** one keyboard seat plus one to three phones in the same GP race. Today
+keyboard is solo/test-drive (`main.ts:1441-1452`) and a second phone is denied in solo
+(`listen` `soloFull`). GP Race mode: host assigns the keyboard to one empty seat from
+the lobby ("This seat uses the keyboard"). That seat's pane is labelled KEYS. Phone
+seats stay phones. Fill-CPUs still fills the rest. Pause P still works. This is a GP
+branch in `main.ts` roster / `lastInput`, not a rewrite of join.
+
+### 2.6 Hop as a first-class verb
 A tap of Drift (< 8 ticks) with `|steer| ≤ 0.28` is a **neutral hop**: the kart hops, does
 not lock a drift, and can clear a banana or a low shell. MK players use this constantly.
 Holding Drift after a steered hop enters the drift. Releasing Drift ends the hop/drift.
 
+### 2.7 Feedback: visual, audio, haptics
+
+**iOS Safari has no `navigator.vibrate`.** Do not call it and do not promise rumbles.
+
+Possible, in order:
+1. **Visual (required):** key `.held`, spark pip, ITEM pulse on roulette stop, BRAKE
+   caption. Reduced-motion keeps colour change, drops pulse scale.
+2. **TV audio (required):** hop, snap, tier tick, item sting. The living-room speakers
+   are the haptic channel kids already use.
+3. **Phone audio (optional, default off):** short Web Audio blip. Four phones plus TV
+   is noise. Lobby "Phone sounds" default off.
+4. **iOS switch tick (best-effort):** on iOS 17.4+, toggling a hidden
+   `<input type="checkbox" switch>` can produce a Taptic tick. Fire at most once per
+   hop, once per tier-up, once per item get. If it throws or does nothing, ignore.
+   Never gate gameplay on it.
+5. Android Chrome `vibrate(12)` on the same events, same rate limit.
+
+Phone chrome never covers the TV. During race the pad header shows lap, place, item,
+spark. Copy: "Eyes on the TV."
+
+### 2.8 Tilt steering
+
+Default off. Option, as the owner asked.
+
+#### Permission and secure context
+- iOS 13+ Safari: `DeviceOrientationEvent.requestPermission()` **must** run inside the
+  tap that turns Tilt on. Call it from that click handler, never from `load`.
+- `requestPermission` and motion sensors need a **secure context**. `localhost` and the
+  existing HTTPS remote relay qualify. Home LAN today is plain HTTP
+  (`apps/lan/server.ts` prints `http://IP:port/pad/`). On HTTP the Tilt chip stays
+  visible, disabled, with: "Tilt needs a secure phone link. Arrows still steer."
+- Wake Lock already fails the same way (`main.ts` pad comment: HTTP still works).
+- If permission is denied: chip off, copy "Tilt is blocked. You can still use arrows."
+- If events stay silent for 500 ms after grant: same fallback.
+
+#### HTTPS LAN (optional, does not replace HTTP)
+Default LAN stays HTTP so current QR join keeps working. Optional Phase 6/7 helper,
+**without rewriting** `apps/lan/server.ts`:
+
+1. Host script (document in PLAY.md, not a new runtime dep) uses `mkcert` if present,
+   else `openssl`, to make a local CA and a server cert for `localhost` plus every
+   printed LAN IPv4.
+2. A tiny HTTPS reverse proxy listens on `port+1` and forwards to the existing HTTP
+   game. TV lobby shows a second QR: **Secure phones**.
+3. iPhone trust, parent steps, once per phone:
+   - AirDrop or Safari-download the CA profile.
+   - Settings → Profile Downloaded → Install.
+   - Settings → General → About → Certificate Trust Settings → enable full trust
+     for the Family Kart local CA.
+   - Open the Secure phones QR (`https://IP:port+1/pad/`).
+4. If the parent skips this, buttons still work on the original HTTP QR.
+
+Do not ask a 6-year-old to install a profile. Tilt is a parent/older-kid option.
+
+#### Which axis is steer
+`DeviceOrientation` `beta` / `gamma` are **device** axes, portrait-natural, not
+screen axes. The pad may be physically portrait with a CSS-rotated UI.
+
+```
+angle = screen.orientation?.angle ?? window.orientation ?? 0
+if (angle === 90)        raw =  beta     // landscape, home-indicator right
+else if (angle === 270
+      || angle === -90)  raw = -beta     // landscape, other way
+else if (angle === 180)  raw = -gamma    // upside-down portrait
+else                     raw =  gamma    // portrait, including CSS-rotated pad
+```
+
+Sign: positive `raw` steers right. If a couch test finds one iPad inverted, flip with
+a persisted "Invert tilt" — do not guess per model.
+
+#### Calibration, curve, recenter
+- On enable, average 20 frames (~330 ms) as `zero`. Show "Hold still…".
+- Deadzone **3°**. Inside deadzone, `steer = 0`.
+- Full lock at **±18°** from zero.
+- Expo **1.35**: `steer = sign(x) * |x|^1.35` after deadzone remap to `[-1,1]`.
+- Low-pass 8 Hz so a walking kid does not weave.
+- Recenter: long-press the Tilt chip **0.6 s**, or the on-pad Recenter button in tilt
+  layout. Also recenter when returning from background.
+- Sensitivity lobby slider: Low 24° / Normal 18° / High 12° full lock.
+- Rail remains live as a fallback even in tilt layout: touching the rail overrides
+  tilt until the finger lifts.
+
+### 2.9 Glide pitch vs the cluster
+v4 "swipe up on the right half" collides with GAS/DRIFT. v5: during `mode === 'glide'`
+only, a **CLIMB** chip appears above BRAKE (56 pt). GAS held = cruise. BRAKE = dive.
+CLIMB = pitch +1. Keyboard R. Tilt-back may also climb if tilt is on (`pitch` from
+beta), with the same deadzone. No swipe zones on the action cluster.
+
+### 2.10 needsNeutral and stuck thumbs
+GP epoch start requires steer 0, brake false, gas false, drift false, look false.
+`pointercancel`, `blur`, `pagehide`, `visibilitychange` already `clear()` on the pad
+(`main.ts` pad). GP `clear()` also releases gas/drift/itemHold/look/pitch. A stuck GAS
+after a phone sleep must not rocket-start or drive off during pause.
+
 ---
+
+## 2A. Per-seat assists
+
+Assists are **per seat**, not a global Family/Standard/Expert rename. Today's Skill
+picker (`setup.ts`) still drives **CPU** difficulty. GP adds a seat chip.
+
+### Assist set
+
+| Assist | What it does | What it never does | Default Kid / Family / Racer |
+|---|---|---|---|
+| Smart Steer | Near a wall or fall lip, yaw nudge ≤ **0.22 rad/s** (Picnic Kid **0.35**) toward the road tangent. Soft brake if a telegraphed train gate is down and the kart is inside 18 m (§6.2). | Never steers through a corner. Never hops. Never drifts. Never picks a shortcut. Never exceeds 30% of player yaw authority. | on / off / off |
+| Auto gas | Gas held unless braking. Parent switch per seat. | Cannot burnout. Does not steer. | off / off / off |
+| Drift assist | After the **player** starts a drift, holds `drift` until curvature ahead < 0.012 for 18 ticks or the player taps Drift again. | Never starts a drift. Never hops. Player release always wins. | on / off / off |
+| Item auto-use | On roulette stop, auto-fires **self** items only: mushroom, triple mushroom, star, bubble, salmon, cloak. Delay 0.8 s so the kid sees the icon. | Never auto-fires shells, peels, Jay, lightning, Bill, pie, stomp, log, fake, horn. Never fires backward. | on / off / off |
+| Wall softness | Wall speed loss × **0.64** (Picnic Kid). Restitution unchanged so the bump still reads. | Does not ghost through walls. | on / off / off |
+| Rescue speed | Rescue timeline × **0.75** (≈ 1.82 s vs 2.43 s). Same drop pose. | Does not skip the eagle. Items still kept. | on / off / off |
+
+Picnic heat default preset: **Kid** for every human seat until a parent changes it.
+Rally default: **Family**. Grand Prix / Dash default: **Racer**. Auto gas stays off
+until a parent turns it on for that seat, matching the owner rule that the gas button
+is the default.
+
+### Lobby, without slowing start
+Each occupied seat on the TV lobby shows one chip: **Kid · Family · Racer**. One tap
+cycles. Long-press opens the six toggles for that seat only. Defaults apply if nobody
+touches chips. Start still waits for Ready, as today. Persist per driver name in
+`localStorage` `kart:gpAssist:<seatOrName>`.
+
+Phone lobby may show the same chip for **this** seat only (Auto gas, Tilt, layout).
+Smart Steer stays a TV/parent control so a 6-year-old cannot flip the pack mid-ready.
+
+### Assist-off contract (the old auto-steer must not return)
+Today's engine adds a centering term every tick (`packages/sim/index.ts:219-229`). GP
+physics (§4.2) has **no** centering term. Smart Steer is the only heading helper, and
+only when that seat's assist is on **and** the kart is within 1.4 m of a wall/fall lip
+or in the train-gate brake rule.
+
+Pass test: Racer seat, Smart Steer off, steer held at 0, kart placed 2.0 m off centre
+on Railroad Ave straight, gas held 2.0 s: heading change **< 0.02 rad**, lateral drift
+from yaw **< 0.15 m**. If the kart walks back to centre, the build fails.
+
+CPU rubber band (§3.3) still never writes human `steer`.
+
+---
+
+## 2B. Onboarding
+
+No paragraph mid-race. Coach marks are ≤ 6 words.
+
+### First-time Drift School (60 s, skippable after first clear)
+Trigger: first GP heat on this browser for this seat, or lobby "Learn drift".
+Course: Falls Railroad Ave start straight s 0–120, then Depot Hairpin. Picnic, Kid
+assists, hazards off, items off, 1 lap cap, CPUs off. Snow Circuit GP remake (§17) may
+host School later; showcase uses Falls so the first wow is the real course.
+
+Timeline:
+| t | TV | Phone | Ranger (≤ 1.4 s, captioned) |
+|---|---|---|---|
+| 0–8 s | "Hold GAS" | GAS pulses | "Hold the gold button!" |
+| 8–16 s | "Steer with the arrows" | rail pulses | "Steer with your other thumb!" |
+| 16–26 s | cones on the straight | DRIFT pulses | "Tap Drift to hop!" |
+| 26–40 s | hairpin arrows | DRIFT hold | "Hold Drift around the corner!" |
+| 40–50 s | spark pip | spark pip | "Wait for blue sparks, then let go!" |
+| 50–60 s | finish ribbon | "You did it" | "Nice driving!" |
+
+Success: one hop, one drift with tier ≥ 1, finish the hairpin on the road. Fail: retry
+the missed beat only, not the whole 60 s. Skip: host Skip, or any seat that already
+cleared School.
+
+School writes `kart:gpSchool:<name> = 1`. It does not write cup or trial records.
+
+### Progressive disclosure
+| Class | Shown on first heat | Hidden until |
+|---|---|---|
+| Picnic | GAS, steer, BRAKE, DRIFT, ITEM tap, hop | LOOK, trail hint, purple-tier callout, shortcuts |
+| Rally | + LOOK, trail ("hold the item") | brake-drift |
+| Grand Prix | all verbs | — |
+| Dash | + brake-drift coach on hairpin | — |
+
+Sparks stay visible on Picnic. Hiding tiers would hide the toy. Purple can still happen
+on the Switchback; the coach just does not demand it.
+
+Phone coach marks: first heat only, one mark at a time, dismiss on the verb. Never
+cover GAS.
+
+### Learnability metrics (host debug, `?tune=1`)
+Per seat, first three Picnic heats:
+- time to first hop, first drift lock, first blue spark
+- hairpin drift-enter rate
+- wall hits per lap
+- finish / DNF
+- School skip vs clear
+
+Targets after School: 6-year-old Kid Picnic finishes 3 laps; first blue spark within
+the first two heats; adult Racer Rally completes School in one try.
+
+---
+
+## 2C. Fairness and mixed ages
+
+A 6-year-old and a parent share one TV. Rank still comes from driving. Catch-up is
+items and a **visible** ranger draft, never a hidden human speed cheat.
+
+### Per-seat class (optional)
+Heat class (§3.1) sets CPU speed, item cruelty, spin time, hazard Picnic scaling.
+Optional per-seat override `seatClass[seat]` scales **that kart's** vmax/grip/accel
+only. Missing ⇒ heat class.
+
+Allowed mixes in a family evening: Picnic+Rally, Rally+GP. **Picnic+Dash is blocked**
+in the lobby (copy: "Too fast for a mixed race"). Item tables still use **rank**, not
+class.
+
+### Handicaps — what we use
+| Lever | Per seat? | Rule |
+|---|---|---|
+| Assists | yes | §2A |
+| seatClass | optional | above |
+| Item luck | heat class, not a secret dice buff | Picnic uses Picnic weights (§5.2) |
+| Rubber band on humans | **no** hidden vmax | §3.3 |
+| CPU band | yes vs best human | unchanged caps |
+| Ranger draft | Picnic/Rally humans only | below |
+
+### Catch-up without patronising
+If a **human** is last and more than **8.0 s** behind the leader at a lap line, and
+has stayed on the road for 3.0 s, grant one **Ranger draft**: a 1.00 s mushroom-class
+boost at +18% vmax, TV banner "Ranger draft!", max **twice** per race. No banner that
+says the player is little. Racer seats with every assist off do **not** receive draft
+(they asked for a straight race). CPUs never receive draft.
+
+Items remain the main catch-up (§5.2). Last place still sees stars and Bill on Rally+.
+
+### Finish-gap guarantee
+Picnic: after the winner finishes, remaining humans get the existing 90 s grace, and
+CPUs ease so the last human is not more than **45 s** behind the winner. If a human
+would DNF on the 420 s deadline, rescue-speed assist turns on for that seat only.
+Rally: **55 s**. Grand Prix / Dash: no gap guarantee; 90 s grace stays.
+
+"No one finishes a minute behind" is the Picnic/Rally couch rule. Measure winner
+`finish` vs last human `finish`.
+
+### Protect the leader from griefing
+- Opening-lap mercy stays (§5.2).
+- Jay: after a Jay hit, 1st cannot be Jay-targeted again for **8.0 s**. Horn window
+  unchanged.
+- Lightning: at most **once per lap**. Picnic duration **5.0 s** (300 ticks), not 7.5.
+- Trailing items and Super Horn stay the skill defence.
+- Spin grace 1.40 s stays, so a pile-up cannot stunlock.
+
+### Picnic item cruelty
+Picnic already halves Lightning, Bill, Pie weights and Pie splat. v5 also:
+- Jay fly speed × 0.85 on Picnic.
+- Bigfoot Stomp radius × 0.80 on Picnic.
+- Fake Crate weight 0 on Picnic (kids cannot read the darker "?" yet).
+- Cherry Pie splat Picnic **0.35 s** stays; centre 30% clear stays.
+
+### Spin-out durations
+| Heat | Shell/peel/jay spin | Stumble (pie/log/stomp) |
+|---|---|---|
+| Picnic | **0.70 s** (42 ticks) | × 0.75 |
+| Rally | 0.90 s | × 0.90 |
+| Grand Prix | 1.05 s (§4.13) | 1.00 |
+| Dash | 1.05 s | 1.00 |
+
+Kid seat on a Rally heat still uses Rally spin. Per-seat spin would make bumps feel
+unfair in a shared pack.
+
+---
+
+## 2D. Family session flow
+
+Target: lobby → race in the taps a parent can do with a kid talking.
+
+1. Scan QR (existing). Seats fill.
+2. Course card. Falls is a card; Surprise still skips Falls until Phase 6 checklist.
+3. Class chips: Picnic / Rally / Grand Prix / Dash. One tap. Default Rally.
+4. Seat chips Kid / Family / Racer. Optional.
+5. Ready on phones. Start on TV.
+6. Optional Drift School if any human seat has not cleared it. Skip visible.
+7. Race.
+8. Results. Primary button **Rematch** (same course, class, seats). Secondary **Next**.
+   Rematch is two taps from podium skip: Skip ceremony, Rematch.
+
+Podium 6 s is skippable with the same confirm as flyover skip.
+
+### Pause, drop, reconnect
+Disconnect already pauses (`linkLost` → `pause('Controller disconnected')`) with a
+20 s wait (`pausedUI`). GP TV copy: **"P2 dropped the phone. Pick it up!"** plus the
+seat colour and ●▲■★. Phone copy: "Reconnecting… Keep this tab open" (existing).
+
+Same token reclaim (existing hello path) restores the seat. GP resume still
+`needsNeutral`. If the kid cannot ready, parent taps Resume after Ready.
+
+Do not auto-retire a kid at 20 s. Keep Retire missing as a parent button.
+
+Host P pauses. Window blur pauses (existing). A phone lock counts as disconnect after
+350 ms race timeout (`checkPads`) — expected. Coach parents: keep the pad tab open,
+Auto-Lock longer, optional Low Power off.
+
+### Phone battery and thermal
+GP default phone view: **controls only** (today's `controlsOnly`). TV is the picture.
+Race view remains a toggle. Chase camera on four phones plus TV is the thermal spike.
+Wake Lock when the origin is secure. HTTP LAN: pad already works without wake lock;
+suggest charging.
+
+Dim unused chrome in race. Cap phone camera at the existing adaptive 30 ms skip.
+
+### Keyboard + phones
+§2.5. One KEYS seat. Other humans on phones. CPUs fill. Split-screen shows every
+human pane, including KEYS.
+
+---
+
+## 2E. Accessibility
+
+All optional, persisted, default off except where noted. None change sim hashes except
+assists already in `GpInit`.
+
+| Mode | What |
+|---|---|
+| Swap sides | existing mirror |
+| Larger buttons | +8 pt on GAS/DRIFT/BRAKE/ITEM/arrows |
+| High contrast | white key rims 3 pt, labels 800 weight, spark pips outlined in black |
+| Hold-to-steer | arrows only, full lock while held, rail hidden. For switch-like use or kids who slide by accident. Deadzone n/a. |
+| One-handed | all actions on the right 58% (or left if mirrored): small rail 28% width, GAS/DRIFT stacked. Left 42% empty. Steer sensitivity unchanged. |
+| Reduced motion | `prefers-reduced-motion` plus lobby toggle: no FOV kick, no camera shake, no water wobble, no speed lines, pie splat opacity 0.40 |
+| Captions | ranger barks and hazard tells as TV captions, 28 pt, 2.0 s, bottom of the pane or full TV in director |
+| Colour | identity is colour **and** ●▲■★ (`contracts` `colors` / `symbols`). HUD never uses colour alone. |
+
+Calm camera (§9.8) stays the motion-sickness preset: Picnic may default it on.
+
+Photosensitivity: §9.9.
 
 ## 3. Speed classes, kart stats, rubber band
 
 ### 3.1 Speed classes (player-facing)
-Lobby picker, persisted. CPUs use the same class as the humans.
+Lobby picker, persisted. CPUs use the heat class. Optional per-seat class is §2C.
 
 | Class | MK analogue | vmax scale | grip scale | Accel scale | Assists default | Who |
 |---|---|---|---|---|---|---|
-| Picnic | 50cc | 0.82 | 1.12 | 1.08 | Auto-gas optional, Smart Steer on | youngest kids |
-| Rally | 100cc | 0.92 | 1.05 | 1.00 | Smart Steer off | family default |
+| Picnic | 50cc | 0.82 | 1.12 | 1.08 | Kid preset default (§2A) | youngest kids |
+| Rally | 100cc | 0.92 | 1.05 | 1.00 | Family preset default | family default |
 | Grand Prix | 150cc | 1.00 | 1.00 | 1.00 | none | signature |
 | Dash | 200cc | 1.18 | 0.84 | 1.12 | none | brake-drift required |
 
-Mirror mode is out of scope for v3. Class scales `stats.speed`, grip decay and accel; it does
-not change item tables.
+Mirror / Swap sides stays (§2.3). Heat class scales CPU speed, item cruelty, spin and
+hazards. Optional `seatClass` (§2C) scales that kart's vmax/grip/accel only. Item tables
+still key off rank.
 
 Dash brake-drift: while drifting, brake does **not** cancel the drift; it scrubs 14 m/s² and
 tightens radius 12%. On Picnic/Rally/Grand Prix, brake cancels drift and dumps charge (MK
@@ -1215,8 +1728,9 @@ eight bars and the drift-type chip. Legacy courses keep the old line.
    mushrooms, Cascade Bill. First place sees acorns, peels, bouncers.
 2. **Coins**: leader who keeps 10 acorns is faster; getting hit dumps 3. Skill keeps the lead.
 3. **CPU speed**: CPUs ease off when far ahead of the best human and push when far behind.
-   Cap: Picnic ±12% vmax, Rally ±8%, Grand Prix ±5%, Dash ±3%. Never rubber-band a human.
-   Never exceed the class vmax × 1.12 even when pushing.
+   Cap: Picnic ±12% vmax, Rally ±8%, Grand Prix ±5%, Dash ±3%. Never rubber-band a human
+   with a hidden vmax change. Never exceed the class vmax × 1.12 even when pushing.
+4. **Ranger draft** (§2C): visible Picnic/Rally catch-up, max twice, never on a full Racer seat.
 
 ---
 
@@ -1324,9 +1838,9 @@ chain. Charge does **not** persist through a full release.
 - **Pitch (MK mapping):** stick/tilt **up** or a dedicated climb (gas released while not
   braking, or `pitch = +1`) = climb: −speed, slower descent, more air time. Stick **down**
   or brake = dive: +speed, faster descent. Neutral / gas held = level cruise.
-- Phone: GAS held = cruise; BRAKE = dive; swipe up on the right half or tilt phone back =
-  climb. Keyboard: W cruise, S dive, R or Up-arrow climb. During glide, Up-arrow is climb
-  and W is cruise; gas is not required to stay airborne.
+- Phone: GAS held = cruise; BRAKE = dive; CLIMB chip (glide only, §2.9) or tilt-back =
+  climb. No swipe on the action cluster. Keyboard: W cruise, S dive, R or Up-arrow climb.
+  During glide, Up-arrow is climb and W is cruise; gas is not required to stay airborne.
 - Updrafts (zones) add +3.5 m/s² lift. Boost rings: 0.8 s at +20% glide speed, 1.4 m radius.
 - Soft landing on road: mode ground, 6-tick squash, keep 92% speed. Missed landing ⇒ rescue.
 - Glider stat changes sink rate ±12% and steer ±8%.
@@ -1348,6 +1862,7 @@ chain. Charge does **not** persist through a full release.
   - Trigger also if wrong-way and off-road for 90 ticks, or pinned against a wall at v < 1
     for 150 ticks.
   - Timeline: whistle 8 ticks, lift 36 ticks, carry 72 ticks, drop 30 ticks. Total ≈ 2.43 s.
+    Rescue-speed assist (§2A) scales the timeline by 0.75.
   - Place at `lastSafe` facing the tangent, `v = 0`, 90 ticks invulnerability, items and
     coins kept, drift cleared. Reset `projI` to `lastSafeI`.
   - Camera: pull up with the eagle, then settle back to chase over 20 ticks.
@@ -1396,7 +1911,8 @@ cancels mushroom/pad/slipstream/trick/mini-turbo; star and bullet ignore brake.
 Boost pads on track: 0.90 s at +26% vmax, ignore offroad for the duration.
 
 ### 4.13 Spin-out, shock, squash
-- Shell / peel / jay blast: 1.05 s spin, speed × 0.22, lose 3 acorns, 1.40 s grace.
+- Shell / peel / jay blast: 1.05 s spin on Grand Prix/Dash, 0.90 s Rally, **0.70 s Picnic**
+  (§2C), speed × 0.22, lose 3 acorns, 1.40 s grace.
 - Lightning: **not** a full spin. 0.28 s stumble, drop held item, shrink (§5.4).
 - Shock from a near-miss explosion: 0.40 s wobble, 15% speed loss.
 - Grace: cannot be spun again; star/shock still apply.
@@ -1419,7 +1935,8 @@ Boost pads on track: 0.90 s at +26% vmax, ignore offroad for the duration.
 ### 5.2 Distribution (4-seat tables)
 Place is rank at pickup. Each cell is a weight; rows sum to 100. Picnic uses the same
 tables with Lightning, Cascade Bill **and Cherry Pie** weights halved and Acorn/Peel raised
-(less cruel). Pie splat duration is also halved on Picnic (0.35 s).
+(less cruel). Pie splat duration is also halved on Picnic (0.35 s). Picnic Fake Crate
+weight is 0; Jay speed × 0.85; lightning 5.0 s and once per lap (§2C).
 
 v3 omitted Fake Crate from the weight table even though §5.3 listed it. v4 puts Fake on
 the table, mostly in 1st, matching MK. Other v3 weights shrink only as far as needed to
@@ -1501,6 +2018,7 @@ Timers that do not fit an existing `GpKart` field use the additive optional fiel
 
 ### 5.4 Shrink (Thunderbolt)
 - Scale 0.55, vmax × 0.70, accel × 0.75, handling × 0.88, hop × 0.80.
+- Picnic duration 300 ticks (5.0 s). Rally+ 450 ticks. At most one lightning per lap.
 - Can still drift, hop, use items. Full-size contact = squash.
 - Last 45 ticks: flash to warn recovery. Camera stays readable (do not shrink the FOV).
 
@@ -2065,7 +2583,7 @@ speed kick (`packages/view/index.ts:283-286`). GP camera (`packages/view/gp/came
 | Rescue | follow eagle | | |
 
 Speed lines: screen-edge streaks, opacity `clamp((v/vmax - 0.70)/0.30, 0, 1)` plus 0.35
-during boost. Off on Picnic optional (lobby "Calm camera").
+during boost. Off on Picnic optional (lobby "Calm camera"). Reduced motion forces them off.
 
 Look-back (`look`): yaw camera 180° over 6 ticks, hold while pressed, max 1.2 s.
 
@@ -2084,11 +2602,36 @@ neighbours stay clean.
 
 ### 9.9 HUD (`apps/host/gp-hud.ts`)
 Per pane: place (1st–4th, punch-scale on change), lap `1/3`, acorns `n/10`, item roulette,
-drift spark pip, wrong-way, incoming Jay. Minimap optional Phase 6 (course outline + dots).
-Position change toast 0.8 s. Lap banner §11. Original items use distinct icons: fish,
-pie, footprint, mist, log.
+drift spark pip, wrong-way, incoming Jay. Minimap **on** in 2–4 way split (course outline +
+dots + ●▲■★). Position change toast 0.8 s. Lap banner §11. Original items use distinct
+icons: fish, pie, footprint, mist, log.
 
 Legacy `hud()` in `main.ts:1276-1380` early-outs into `gpHud` when `race.gp`.
+
+**3 m / 4-way split sizes** (TV 1080p, pane ~960×540):
+| Element | Size | Notes |
+|---|---|---|
+| Place | 64 pt | punch to 76 pt for 0.25 s |
+| Lap | 28 pt | `1/3` |
+| Item icon | 72 pt | unique silhouette, not colour alone |
+| Spark pip | 18 pt dots | blue/orange/purple + white core |
+| Acorns | 24 pt | `n/10` |
+| Minimap | 120×120 pt | dots 10 pt with seat symbol |
+| Wrong-way | 36 pt | plus ranger sign |
+| Caption | 28 pt | §2E |
+
+2-way split may scale ×1.15. Director/full uses ×1.3.
+
+Identity: colour **and** `●▲■★` (`packages/contracts` `colors` / `symbols`). Current
+palette `#ff4e44` `#2986ff` `#ffba17` `#15c99a` stays; symbols carry colour-blind players.
+
+**Motion:** lobby Calm camera sets `calmCamera`. Reduced motion (§2E) zeros shake, FOV
+kick, water wobble, speed lines.
+
+**Photosensitivity:** lightning full-pane white ≤ 2 frames then a 0.4 s dim; no strobe.
+Star rainbow cycles ≤ 3 Hz. Train lamps flash ≤ 2 Hz. Picnic lightning uses the same cap.
+
+Cherry Pie splat stays on that pane only, centre 30% clear.
 
 ## 10. Audio and feeling of speed
 
@@ -2111,6 +2654,10 @@ jingle then course music +9 BPM and extra hat (today's lift is +7 BPM at 72% dis
 bed by airspeed.
 
 Mute and Music lobby switches keep working.
+
+**Mix (living room):** music 0.70, engines 0.55, items 0.85, ranger voice 0.90, UI 0.60.
+Star music ducks course to 0.25. Lightning crack peaks 3 dB under the GO sting. A parent
+effects slider 0–1 persists. Phone sounds default off (§2.7). Captions do not require mute.
 
 Host drains `gp.events` once per stepped tick, including when the renderer skips a frame.
 Events are the only trigger for one-shot cues.
@@ -2138,7 +2685,8 @@ course per browser (`localStorage kart:gpIntroSeen`).
 | Podium | 6.0 s | Top 3 on a Falls overlook podium, 3rd then 2nd then 1st hop up. 4th waves from the grass. Confetti (`celebrate()`). Per-kart victory / defeat emotes §3.2.1. |
 | Award | 3.0 s | GP awards: Mini-turbo ace (most ultras), Clean glide, Coin hoarder, Photo finish. Falls back to existing `showAwards` copy when none apply. |
 
-Pause during flyover skips to countdown. Disconnect rules stay as today.
+Pause during flyover skips to countdown. Disconnect still pauses. GP dropped-phone copy,
+reconnect, and Rematch are §2D.
 
 Intro camera must not run the sim. GP countdown **does** step `stepGp` so rocket inputs are
 tick-aligned. Legacy countdown still uses the host wall clock; GO starts tick 0 as today
@@ -2191,6 +2739,8 @@ Panel groups, each slider bound to `GpTune` (`packages/gp/tune.ts`):
   pie splat ticks, cloak ticks, stomp radius, salmon leap ticks, log life
 - Flow: flyover length, rescue timeline, slipstream ticks
 - Feel toggles: speed lines, camera shake, calm camera
+- Family: spinPicnicSec, spinRallySec, lightningPicnicTicks, jayRepeatSec, draftGapSec,
+  gapPicnicSec, gapRallySec, smartSteerYaw, wallSoftMul, rescueFastMul (§13B knob map)
 
 Each slider shows default / min / max / step. Buttons: Reset defaults, Copy JSON, Paste
 JSON, "Apply to next race". Live-apply is allowed in Test drive only and sets
@@ -2218,6 +2768,7 @@ A build is not "MK-like" until every **Must** is ticked. **Should** can slip a p
 
 ### Drive
 - [ ] Must: Kart goes where you steer; no hidden auto-steer through corners.
+- [ ] Must: Racer / Smart Steer off: 2 s straight with steer 0 does not walk back to centre (§2A test).
 - [ ] Must: Hop is visible on the TV; neutral hop clears a peel.
 - [ ] Must: Steered hop **snaps** the kart sideways within ~0.12 s.
 - [ ] Must: Counter-steer aims the slide; holding into the drift charges faster.
@@ -2226,12 +2777,15 @@ A build is not "MK-like" until every **Must** is ticked. **Should** can slip a p
 - [ ] Must: Skye carves tighter (inside); Bruno shoves and slides wider.
 - [ ] Must: Grass is obviously slow; star/mushroom ignore it.
 - [ ] Must: Wall hit cancels drift and feels like a bump, not a stop.
+- [ ] Must: Dedicated Drift is a hold; gas button is the default; Auto gas is a switch.
+- [ ] Must: Holding Drift keeps the kart accelerating even if the thumb left GAS.
 - [ ] Should: Slipstream whoosh after sitting in the cone ~1 s.
 - [ ] Should: Dash class requires brake-drift on the Depot Hairpin.
 
 ### Air / glide / water
 - [ ] Must: Creek ramp launch; trick press soon after lip gives a landing boost.
 - [ ] Must: Glider opens; up floats, down dives; missing the road triggers rescue.
+- [ ] Must: CLIMB chip appears only while gliding; GAS/DRIFT still work.
 - [ ] Must: Underwater is slower, floatier, readable; propeller visible.
 - [ ] Must: Rescue takes ~2.4 s, drops you facing forward, items kept.
 
@@ -2254,6 +2808,7 @@ A build is not "MK-like" until every **Must** is ticked. **Should** can slip a p
 - [ ] Must: Picnic + Smart Steer + Auto gas: a young kid finishes 3 laps.
 - [ ] Must: No mechanic requires reading a paragraph mid-race.
 - [ ] Must: Evergreen Rally, battle, cups, trials, Studio still play as before.
+- [ ] Must: Family checklist §13B passes on a real couch with a child if one is available.
 
 ### Speed
 - [ ] Must: Grand Prix feels faster than today's 17 m/s cruise; FOV and engine pitch rise.
@@ -2277,6 +2832,88 @@ A build is not "MK-like" until every **Must** is ticked. **Should** can slip a p
 - [ ] Must: GP view JSON < 7500 bytes in the worst-case fixture.
 - [ ] Must: `stepGp` median < 0.30 ms on the MacBook bench.
 - [ ] Must: kill switch `?gp=0` hides Falls and leaves Snow Circuit playable.
+- [ ] Must: old `controls` packets still parse; GP packets send explicit `gas` and `drift`.
+
+---
+
+## 13B. Family checklist (pass/fail)
+
+Couch: TV at ~3 m, HDMI MacBook, 1–4 iPhones on home Wi-Fi, optional keyboard seat.
+Pass means every Must is true. Fail means stop and use the knob map.
+
+### Controls
+- [ ] Must: 6-year-old can hold GAS with the right thumb and steer with the left on an SE-class phone.
+- [ ] Must: Same child can slide GAS → DRIFT and the kart hops; gas does not cut out.
+- [ ] Must: Drift is a dedicated button, not steer+brake.
+- [ ] Must: Auto gas off by default; turning it on hides GAS and the kart still drives.
+- [ ] Must: Swap sides still works; layout mirrored; persisted after reload.
+- [ ] Must: Tilt default off. On HTTP LAN the chip explains tilt is unavailable; arrows work.
+- [ ] Must: Keys ≥ 56 pt; default GAS ≥ 80 pt on the 568×252 floor.
+- [ ] Must: Pause / phone lock does not leave GAS stuck.
+
+### Assists and agency
+- [ ] Must: Kid preset finishes Picnic. Racer preset has no wall nudge on the straight test.
+- [ ] Must: Parent can set Kid/Family/Racer per seat in one tap without opening a settings maze.
+- [ ] Must: Item auto-use never fires a shell at a sibling.
+
+### Onboarding
+- [ ] Must: First-time seat sees Drift School or a Skip. School ≤ 60 s.
+- [ ] Must: Coach marks ≤ 6 words. No mid-race paragraph.
+- [ ] Must: Picnic hides LOOK and Fake Crate; sparks still show.
+
+### Fairness
+- [ ] Must: Picnic last human finishes within 45 s of the winner, or the gap rule failed.
+- [ ] Must: Picnic spin ≤ 0.70 s. Lightning Picnic ≤ 5.0 s and once per lap.
+- [ ] Must: Jay does not hit 1st twice within 8 s.
+- [ ] Must: Ranger draft, if it fires, is visible and never on a full Racer seat.
+
+### Readability and comfort
+- [ ] Must: Place, lap, item icon readable at 3 m in 4-way split (§9.9 sizes).
+- [ ] Must: ●▲■★ plus colour on every pane. High-contrast optional.
+- [ ] Must: Lightning flash ≤ 2 frames full-white; star rainbow ≤ 3 Hz.
+- [ ] Must: Reduced motion kills shake, FOV kick, water wobble.
+- [ ] Must: Ranger lines captioned when captions on.
+
+### Session
+- [ ] Must: Rematch in two taps after skip.
+- [ ] Must: Dropped phone pauses with "P# dropped the phone."
+- [ ] Must: Reconnect same seat; Ready; resume.
+- [ ] Must: Keyboard + phones in one GP heat.
+- [ ] Must: Legacy courses unchanged.
+
+### Owner playtest script (25 minutes)
+1. **Join.** Two phones, TV lobby. Note time from QR to Ready. Target < 90 s.
+2. **School.** Youngest seat, Picnic, Kid. Watch thumbs. Note: missed GAS? missed DRIFT? phone too small? School skip?
+3. **Picnic heat.** Hazards on. Note finish gap, spins, tears, "I can't turn."
+4. **Assist off.** Adult Rally, Racer. Hands off steer on the start straight. Kart must not recentre.
+5. **Drift.** Adult hairpin: hop, snap, blue, release. Then Switchback orange/purple.
+6. **Items.** Last place should see a comeback item within two boxes. Leader should get a peel or acorn.
+7. **Drop.** Mid-race, lock one phone. TV must pause and name the seat. Unlock, Ready, resume.
+8. **Rematch.** Skip podium, Rematch. Same seats, no re-scan.
+9. **Keyboard.** One KEYS seat + one phone. Both drive.
+10. **Tilt (optional).** Only if HTTPS LAN or remote. Recenter. Flip phone landscape both ways. Steer sign must stay correct.
+11. **Legacy.** Snow Circuit still auto-gas, gold meter, Space = brake.
+
+Write notes as: seat, age, class, preset, complaint, lap.
+
+### Knob map (tuning panel `?tune=1`)
+
+| Complaint | Turn this |
+|---|---|
+| Kid cannot hop bananas | `hopVy` up, or banana height (item) — hop first |
+| Kart snaps too hard | `snapYaw` / `snapKickOut` down |
+| Drift won't start | `driftEnterSteer` down, `driftEnterSpeed` down |
+| Purple too easy | `tierPurple` up |
+| Kid flies off every bend | Kid Smart Steer on; `classPicnicGrip` up; not hidden centreing |
+| Adult says "game is steering me" | that seat Racer; confirm §2A straight test |
+| Walls stop the kart dead | `wallSpeedLoss` down; Kid wallSoft |
+| Spins last forever | `spinPicnicSec` / `spinSec` |
+| Last place a minute behind | Picnic gap rule; item table last-place weights; not human vmax |
+| Camera makes someone sick | `calmCamera` 1, `cameraShake` 0, `camFovBoost` down |
+| TV HUD too small | §9.9 sizes, not a physics knob |
+| Phone buttons missed | Larger buttons; check SE 56 pt floor |
+| Tilt weaves | deadzone up, expo up, sensitivity Low |
+| Too loud | Music off; effects slider §10 |
 
 ---
 
@@ -2309,6 +2946,16 @@ All live in `GpTune`. Defaults below; panel clamps to min/max.
 | camFovBase | 60 | 56 | 66 | 1 |
 | camFovBoost | 7 | 4 | 10 | 0.5 |
 | shellBouncerSpeed | 46 | 38 | 54 | 1 |
+| spinPicnicSec | 0.70 | 0.50 | 0.90 | 0.05 |
+| spinRallySec | 0.90 | 0.70 | 1.05 | 0.05 |
+| lightningPicnicTicks | 300 | 240 | 450 | 15 |
+| jayRepeatSec | 8 | 4 | 12 | 0.5 |
+| draftGapSec | 8 | 5 | 12 | 0.5 |
+| gapPicnicSec | 45 | 30 | 60 | 1 |
+| gapRallySec | 55 | 40 | 75 | 1 |
+| smartSteerYaw | 0.22 | 0.10 | 0.35 | 0.01 |
+| wallSoftMul | 0.64 | 0.40 | 1.00 | 0.02 |
+| rescueFastMul | 0.75 | 0.55 | 1.00 | 0.05 |
 
 `GpTune` is a flat `Record` of those keys plus every other numeric default named in §3–§11.
 `defaultTune()` returns a frozen object. `clampTune` applies min/max.
@@ -2375,14 +3022,15 @@ track + types ─ view/gp ─ view/index branch
 1. Wave 0–3: GP engine core + showcase track geometry (flat-enough to drive) + keyboard
    driving + hop/drift tiers + tests. Tuning panel skeleton. Golden hashes already green.
 2. Elevation, jumps, tricks, glide, water, rescue, camera v1. Multi-level projection tests.
-3. Phone controls (gas, drift, brake, auto gas, tilt), host HUD, rocket start in sim ticks,
-   compact snapshots.
+3. Phone controls (default Gas+Drift, Drift-implies-gas, auto gas, tilt, haptics fallback),
+   host HUD, rocket start in sim ticks, compact snapshots, Drift School skeleton.
 4. Items, distribution, trailing, hazards.
 5. CPU drivers, speed classes, rubber band.
 6. Race flow (flyover, banners, final lap, podium), Falls visual bible (§9), lap weather,
-   kart flourishes, original-item FX, ranger barks, lore cards, audio, feel checklist.
-   Optional garage parts (§3.2.2) only after stock karts pass the Drive checklist.
-7. Extrapolate to the other courses (§17). HTTPS LAN tilt optional.
+   kart flourishes, original-item FX, ranger barks, lore cards, audio, feel checklist,
+   Family checklist §13B. Optional garage parts (§3.2.2) only after stock karts pass the
+   Drive checklist. Optional HTTPS LAN proxy for tilt.
+7. Extrapolate to the other courses (§17).
 
 Phase 6 is the first time the showcase is allowed to be called "feels like Mario Kart."
 Phases 1–5 may look plain; they must still pass the Drive section of the checklist.
@@ -2401,7 +3049,9 @@ Phases 1–5 may look plain; they must still pass the Drive section of the check
 | ai | 100 seeded CPU races finish 3 laps, no kart outside corridor except fall zones |
 | view-codec | worst-case JSON < 7500; `applyGpView` round-trips pose within 0.01 m |
 | host integrator | legacy golden still green; `?gp=0` hides Falls; selecting rosemary never sets `race.gp` |
-| pad | old `controls` packet still parses; GP packet with gas/drift parses |
+| pad | old `controls` packet still parses; GP packet with gas/drift parses; Drift hold sends gas; SE keys ≥ 56 pt |
+| assists | Racer straight-line test §2A; Kid Picnic CPU race finishes; auto-item never fires a shell |
+| school | 60 s cap; skip after first clear; no cup write |
 
 ---
 
@@ -2421,6 +3071,8 @@ Phases 1–5 may look plain; they must still pass the Drive section of the check
   leader crosses 2300, wrong-way after 40 ticks, countdown is 180 `stepGp` calls.
 - Replay interpolates GP poses; cup heat on `falls` stores 3-lap times.
 - Compact snapshot size; phone interpolation uses `gpView`.
+- Assist-off straight-line test; Picnic spin 42 ticks; lightning picnic 300 ticks; Jay
+  8 s repeat lock; ranger draft max twice; mixed keyboard+phone roster smoke.
 - `tests/gp-lint.test.ts` bans nondeterministic APIs in `packages/gp`.
 - `tests/legacy-golden.test.ts` proves legacy behaviour unchanged.
 - Existing `npm run check` (182 tests today) and browser suites unchanged and green.
@@ -2514,7 +3166,8 @@ Anti-gravity, 24-player grids, open-world free roam, battle-mode GP items, onlin
 user-authored GP tracks in Studio. Playable family-member avatars, photo-mode orbit,
 Falls Run missions, day-to-night cup, and broadcast commentary wait for §11.2 Later.
 Garage part swaps stay optional and off until stock karts pass the Drive checklist.
-Revisit after Falls passes the feel checklist.
+Slide-to-drift gestures, `navigator.vibrate` on iPhone, and Picnic+Dash mixed heats are
+out. Revisit after Falls passes the feel checklist and the Family checklist.
 
 Studio, `parseRaceRoute`, and `coursePackets` stay on the 10 m legacy road. GP tracks are
 not Studio exports.
