@@ -1,6 +1,6 @@
 # Family Kart Grand Prix — master plan
 
-Status: v6 FINAL (round-5, execution / verification / bulletproofing). Iterations are logged in `docs/plans/iterations/`.
+Status: v6 FINAL (round-5, execution / verification / bulletproofing), with a post-MVP-I status note in the executive summary. Iterations are logged in `docs/plans/iterations/`.
 
 Hard rule: nothing that works today may break. Legacy road races, balloon battle, cups, trials, replays, Track Studio, remote relay, the original 182 vitest cases, golden hashes, and every Playwright suite in `tests/*.mjs` stay green.
 
@@ -12,7 +12,9 @@ Hard rule: nothing that works today may break. Legacy road races, balloon battle
 
 **How.** A second 60 Hz world-space engine on `race.gp`, same branch pattern as balloon battle. Host Mac runs the sim. iPhones are controllers. TV is split-screen. Legacy courses never set `race.gp`. Kill switch: `?gp=0` or `localStorage kart:gp=0`.
 
-**Where we are (19 Dec 2026, this freeze).** Wave 0 (`0062bbc`) and Wave 1 (`eea70f0`) are committed. The working tree already has `physics.ts`, `drift.ts`, `hazards.ts`, `race.ts`, `testing.ts`, empty `items.ts`, family tune keys, and `GpInit` assist arrays. `npx vitest run`: **260** cases. A quiet full run was **260/260**. An earlier full run failed only the 10k projection bench (45.7 ms vs 20 ms); isolated, that bench is ~19–24 ms. Physics, drift, hazards, and the 3-lap scripted finish are green (scripted GP times 146.9–158.4 s). The owner still cannot drive Falls: host, pad, view, items, and `gpBot` are unwired. `gpAllowed()` is unused. Selecting `falls` is not a lobby path.
+**Where we are (19 Dec 2026, after MVP-I).** Waves 0, 1, 2, 3, 1R, 1C, 2R, MVP-S and MVP-I are committed (`0aedac5`). Falls is selectable in Single player and Race, drivable with keyboard or a phone (GAS, DRIFT, BRAKE, ITEM, LOOK, Auto gas and Tilt switches), with 3 CPU rivals, the MVP items, 28 boxes, 56 coins, hazards, HUD and the `T` tune panel. Rendering is the `packages/view/gp` world (pass 2), previewable in `node tools/gp-lab.mjs` → `GP-Lab.html`. Gates: `npm run check` 295/295, golden hashes unchanged, `tests/gp-live.mjs` plus the legacy `e2e`, `e2e:extras`, `pad-steering`, `solo-live`, `setup-live`, `battle-live` and `cup-live` suites all pass. Deferred from MVP-I: GP cup, trial and replay; flyover and podium; phone climb during glide; Picnic assists UI; remaining items and hazards; weather; garage parts. Next: the owner's couch playtest (§22), then Wave 4. The rest of this section records the state at the round-5 freeze.
+
+**State at the round-5 freeze.** Wave 0 (`0062bbc`) and Wave 1 (`eea70f0`) are committed. The working tree already has `physics.ts`, `drift.ts`, `hazards.ts`, `race.ts`, `testing.ts`, empty `items.ts`, family tune keys, and `GpInit` assist arrays. `npx vitest run`: **260** cases. A quiet full run was **260/260**. An earlier full run failed only the 10k projection bench (45.7 ms vs 20 ms); isolated, that bench is ~19–24 ms. Physics, drift, hazards, and the 3-lap scripted finish are green (scripted GP times 146.9–158.4 s). The owner still cannot drive Falls: host, pad, view, items, and `gpBot` are unwired. `gpAllowed()` is unused. Selecting `falls` is not a lobby path.
 
 **Order from here.**
 1. Wave 1R — residual track safety (`at`/`corridor` still return new objects; bench gate 40 ms).
