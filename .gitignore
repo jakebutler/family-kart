@@ -3,6 +3,7 @@ dist
 test-results
 *.log
 Impact-Lab.html
+GP-Lab.html
 
 # Local Track Studio projects, location data and personal exports
 *.private.json
