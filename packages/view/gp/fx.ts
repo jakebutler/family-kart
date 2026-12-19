@@ -1,8 +1,113 @@
 import * as T from 'three'
-import type { GpKart, GpProjectile } from '../../gp/types'
+import type { GpEvent, GpKart, GpProjectile } from '../../gp/types'
 import type { GpCaps } from './quality'
-import { dummy, hash } from './mesh'
+import { dummy, hash, merge, boxGeo, coneGeo } from './mesh'
 import { sparkColor } from './karts'
+
+function bouncerGeo() {
+  return merge([
+    coneGeo(0.02, 0.02, 4, '#3dcc4a', 0, 0, 0),
+    (() => {
+      const g = new T.SphereGeometry(0.4, 8, 6)
+      const n = g.getAttribute('position').count
+      const v = new Float32Array(n * 3)
+      const c = new T.Color('#3dcc4a')
+      for (let i = 0; i < n; i++) c.toArray(v, i * 3)
+      g.setAttribute('color', new T.BufferAttribute(v, 3))
+      g.deleteAttribute('uv')
+      if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
+      return g
+    })(),
+    (() => {
+      const g = new T.TorusGeometry(0.4, 0.06, 5, 10)
+      g.rotateX(Math.PI / 2)
+      const n = g.getAttribute('position').count
+      const v = new Float32Array(n * 3)
+      const c = new T.Color('#f4f4f0')
+      for (let i = 0; i < n; i++) c.toArray(v, i * 3)
+      g.setAttribute('color', new T.BufferAttribute(v, 3))
+      g.deleteAttribute('uv')
+      if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
+      return g
+    })(),
+  ])
+}
+
+function seekerGeo() {
+  return merge([
+    (() => {
+      const g = new T.SphereGeometry(0.36, 8, 6)
+      const n = g.getAttribute('position').count
+      const v = new Float32Array(n * 3)
+      const c = new T.Color('#e23b32')
+      for (let i = 0; i < n; i++) c.toArray(v, i * 3)
+      g.setAttribute('color', new T.BufferAttribute(v, 3))
+      g.deleteAttribute('uv')
+      if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
+      return g
+    })(),
+    coneGeo(0.16, 0.42, 6, '#f0d0c8', 0, 0, -0.42),
+  ])
+}
+
+function jayGeo() {
+  return merge([
+    boxGeo(0.22, 0.16, 0.55, '#3a6ad8', 0, 0, 0),
+    boxGeo(0.7, 0.05, 0.22, '#5a8aef', 0.42, 0.04, 0),
+    boxGeo(0.7, 0.05, 0.22, '#5a8aef', -0.42, 0.04, 0),
+    coneGeo(0.08, 0.22, 5, '#f0d060', 0, 0, -0.38),
+    boxGeo(0.16, 0.12, 0.16, '#2a4a98', 0, 0.02, 0.32),
+  ])
+}
+
+function peelGeo() {
+  const g = new T.TorusGeometry(0.28, 0.09, 5, 8, Math.PI * 1.15)
+  g.rotateX(Math.PI / 2)
+  const n = g.getAttribute('position').count
+  const v = new Float32Array(n * 3)
+  const c = new T.Color('#f0d24a')
+  for (let i = 0; i < n; i++) c.toArray(v, i * 3)
+  g.setAttribute('color', new T.BufferAttribute(v, 3))
+  g.deleteAttribute('uv')
+  if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
+  return g
+}
+
+function salmonGeo() {
+  return merge([
+    coneGeo(0.16, 0.7, 5, '#e8eef4', 0, 0, 0),
+    boxGeo(0.28, 0.04, 0.18, '#d0d8e0', 0, 0, 0.28),
+  ])
+}
+
+function pieGeo() {
+  const g = new T.CylinderGeometry(0.38, 0.4, 0.12, 10)
+  const n = g.getAttribute('position').count
+  const v = new Float32Array(n * 3)
+  const c = new T.Color('#e050a0')
+  for (let i = 0; i < n; i++) c.toArray(v, i * 3)
+  g.setAttribute('color', new T.BufferAttribute(v, 3))
+  g.deleteAttribute('uv')
+  if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
+  return g
+}
+
+function paintSphere(color: string) {
+  const g = new T.SphereGeometry(0.34, 7, 5)
+  const n = g.getAttribute('position').count
+  const v = new Float32Array(n * 3)
+  const c = new T.Color(color)
+  for (let i = 0; i < n; i++) c.toArray(v, i * 3)
+  g.setAttribute('color', new T.BufferAttribute(v, 3))
+  g.deleteAttribute('uv')
+  if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
+  return g
+}
+
+const lambertV = new T.MeshLambertMaterial({
+  vertexColors: true,
+  flatShading: true,
+})
 
 export function buildFx(caps: GpCaps) {
   const root = new T.Group()
@@ -65,18 +170,59 @@ export function buildFx(caps: GpCaps) {
   rain.frustumCulled = false
   root.add(rain)
 
-  const projN = 40
-  const shells = new T.InstancedMesh(
-    new T.SphereGeometry(0.38, 8, 6),
-    new T.MeshLambertMaterial({ color: '#ffffff', flatShading: true }),
-    projN,
-  )
-  shells.frustumCulled = false
-  shells.instanceColor = new T.InstancedBufferAttribute(
+  const projN = 24
+  const mk = (geo: T.BufferGeometry) => {
+    const m = new T.InstancedMesh(geo, lambertV, projN)
+    m.frustumCulled = false
+    root.add(m)
+    return m
+  }
+  const bouncers = mk(bouncerGeo())
+  const seekers = mk(seekerGeo())
+  const jays = mk(jayGeo())
+  const peels = mk(peelGeo())
+  const pies = mk(pieGeo())
+  const salmons = mk(salmonGeo())
+  const misc = mk(paintSphere('#d0d8e0'))
+  misc.instanceColor = new T.InstancedBufferAttribute(
     new Float32Array(projN * 3),
     3,
   )
-  root.add(shells)
+
+  const jayTrail = new T.InstancedMesh(
+    new T.SphereGeometry(0.1, 5, 4),
+    new T.MeshBasicMaterial({
+      color: '#7ab0ff',
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    }),
+    32,
+  )
+  jayTrail.frustumCulled = false
+  root.add(jayTrail)
+
+  const burstN = 36
+  const burst = new T.InstancedMesh(
+    new T.BoxGeometry(0.18, 0.18, 0.18),
+    new T.MeshBasicMaterial({ color: '#ffe27a' }),
+    burstN,
+  )
+  burst.frustumCulled = false
+  burst.instanceColor = new T.InstancedBufferAttribute(
+    new Float32Array(burstN * 3),
+    3,
+  )
+  root.add(burst)
+
+  const sparkleN = 24
+  const sparkle = new T.InstancedMesh(
+    new T.OctahedronGeometry(0.12),
+    new T.MeshBasicMaterial({ color: '#ffe27a' }),
+    sparkleN,
+  )
+  sparkle.frustumCulled = false
+  root.add(sparkle)
 
   const rainPos = new Float32Array(caps.rain * 3)
   for (let i = 0; i < caps.rain; i++) {
@@ -86,8 +232,28 @@ export function buildFx(caps: GpCaps) {
   }
 
   let skidN = 0
-  const skidLife = new Float32Array(caps.skids)
   const color = new T.Color()
+  const bursts: {
+    x: number
+    y: number
+    z: number
+    life: number
+    coin: boolean
+  }[] = []
+  let lastBox: number[] = []
+  let lastCoin: number[] = []
+
+  function hide(mesh: T.InstancedMesh, from: number, _n: number) {
+    mesh.count = from
+    mesh.visible = from > 0
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+  }
+
+  function spawn(x: number, y: number, z: number, coin: boolean) {
+    bursts.push({ x, y, z, life: 1, coin })
+    if (bursts.length > 8) bursts.shift()
+  }
 
   return {
     root,
@@ -99,6 +265,9 @@ export function buildFx(caps: GpCaps) {
       camX: number,
       camY: number,
       camZ: number,
+      events?: GpEvent[],
+      boxes?: { cool: number }[],
+      coins?: { cool: number }[],
     ) {
       let si = 0
       let fi = 0
@@ -132,7 +301,6 @@ export function buildFx(caps: GpCaps) {
           dummy.scale.set(1, 1, 1)
           dummy.updateMatrix()
           skids.setMatrixAt(skidN, dummy.matrix)
-          skidLife[skidN] = 1
           skidN = (skidN + 1) % caps.skids
         }
         if ((kart.boostTicks > 0 || kart.starTicks > 0) && fi < 16) {
@@ -158,45 +326,152 @@ export function buildFx(caps: GpCaps) {
           wind.setMatrixAt(wi++, dummy.matrix)
         }
       }
-      dummy.scale.setScalar(0)
-      dummy.updateMatrix()
-      for (let i = si; i < caps.sparks; i++) sparks.setMatrixAt(i, dummy.matrix)
-      for (let i = fi; i < 16; i++) flames.setMatrixAt(i, dummy.matrix)
-      for (let i = wi; i < 24; i++) wind.setMatrixAt(i, dummy.matrix)
+      sparks.count = si
+      sparks.visible = si > 0
+      flames.count = fi
+      flames.visible = fi > 0
+      wind.count = wi
+      wind.visible = wi > 0
       sparks.instanceMatrix.needsUpdate = true
       if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true
       flames.instanceMatrix.needsUpdate = true
       wind.instanceMatrix.needsUpdate = true
       skids.instanceMatrix.needsUpdate = true
 
-      let pi = 0
-      for (let i = 0; i < projectiles.length && pi < projN; i++) {
+      const counts = {
+        bouncer: 0,
+        seeker: 0,
+        jay: 0,
+        peel: 0,
+        pie: 0,
+        salmon: 0,
+        misc: 0,
+      }
+      let trailI = 0
+      for (let i = 0; i < projectiles.length; i++) {
         const p = projectiles[i]
         if (!p.live) continue
+        const kind = p.kind as string
         dummy.position.set(p.x, p.y + 0.4, p.z)
-        dummy.rotation.set(0, p.yaw, t * 6)
-        dummy.scale.setScalar(
-          p.kind === 'jay' ? 1.3 : p.kind === 'pie' ? 1.15 : 1,
+        dummy.rotation.set(
+          0,
+          p.yaw,
+          kind === 'jay' ? Math.sin(t * 10) * 0.3 : 0,
         )
+        dummy.scale.setScalar(kind === 'jay' ? 1.25 : 1)
         dummy.updateMatrix()
-        shells.setMatrixAt(pi, dummy.matrix)
-        if (p.kind === 'bouncer') color.set('#3dcc4a')
-        else if (p.kind === 'seeker') color.set('#e23b32')
-        else if (p.kind === 'jay') color.set('#3a6ad8')
-        else if (p.kind === 'peel') color.set('#f0d24a')
-        else if (p.kind === 'fake') color.set('#6a4030')
-        else if (p.kind === 'pie') color.set('#e050a0')
-        else if (p.kind === 'horn') color.set('#f0d060')
-        else if (p.kind === 'logRoll') color.set('#8a4e2c')
-        else color.set('#d0d8e0')
-        shells.setColorAt(pi, color)
-        pi++
+        if (kind === 'bouncer' && counts.bouncer < projN)
+          bouncers.setMatrixAt(counts.bouncer++, dummy.matrix)
+        else if (kind === 'seeker' && counts.seeker < projN)
+          seekers.setMatrixAt(counts.seeker++, dummy.matrix)
+        else if (kind === 'jay' && counts.jay < projN) {
+          dummy.rotation.set(0.2, p.yaw, Math.sin(t * 12 + i) * 0.4)
+          dummy.updateMatrix()
+          jays.setMatrixAt(counts.jay++, dummy.matrix)
+          for (let k = 1; k <= 3 && trailI < 32; k++) {
+            dummy.position.set(
+              p.x - Math.sin(p.yaw) * k * 0.45,
+              p.y + 0.4,
+              p.z + Math.cos(p.yaw) * k * 0.45,
+            )
+            dummy.scale.setScalar(0.7 - k * 0.12)
+            dummy.rotation.set(0, 0, 0)
+            dummy.updateMatrix()
+            jayTrail.setMatrixAt(trailI++, dummy.matrix)
+          }
+        } else if (kind === 'peel' && counts.peel < projN)
+          peels.setMatrixAt(counts.peel++, dummy.matrix)
+        else if (kind === 'pie' && counts.pie < projN)
+          pies.setMatrixAt(counts.pie++, dummy.matrix)
+        else if (kind === 'salmon' && counts.salmon < projN) {
+          dummy.rotation.set(Math.PI / 2, p.yaw, 0)
+          dummy.updateMatrix()
+          salmons.setMatrixAt(counts.salmon++, dummy.matrix)
+        } else if (counts.misc < projN) {
+          misc.setMatrixAt(counts.misc, dummy.matrix)
+          if (kind === 'fake') color.set('#6a4030')
+          else if (kind === 'horn') color.set('#f0d060')
+          else if (kind === 'logRoll') color.set('#8a4e2c')
+          else if (kind === 'stomp') color.set('#8a8a90')
+          else color.set('#d0d8e0')
+          misc.setColorAt(counts.misc, color)
+          counts.misc++
+        }
       }
-      dummy.scale.setScalar(0)
-      dummy.updateMatrix()
-      for (let i = pi; i < projN; i++) shells.setMatrixAt(i, dummy.matrix)
-      shells.instanceMatrix.needsUpdate = true
-      if (shells.instanceColor) shells.instanceColor.needsUpdate = true
+      hide(bouncers, counts.bouncer, projN)
+      hide(seekers, counts.seeker, projN)
+      hide(jays, counts.jay, projN)
+      hide(peels, counts.peel, projN)
+      hide(pies, counts.pie, projN)
+      hide(salmons, counts.salmon, projN)
+      hide(misc, counts.misc, projN)
+      if (misc.instanceColor) misc.instanceColor.needsUpdate = true
+      hide(jayTrail, trailI, 32)
+
+      if (events)
+        for (const e of events) {
+          const kart = karts.find((k) => k.seat === e.seat) ?? karts[0]
+          if (!kart) continue
+          if (e.kind === 'box') spawn(kart.x, kart.y + 1.2, kart.z, false)
+          if (e.kind === 'coin') spawn(kart.x, kart.y + 0.9, kart.z, true)
+        }
+      if (boxes) {
+        if (lastBox.length !== boxes.length) lastBox = boxes.map((b) => b.cool)
+        else
+          for (let i = 0; i < boxes.length; i++) {
+            if (lastBox[i] <= 0 && boxes[i].cool > 0) {
+              const kart = karts[0]
+              if (kart) spawn(kart.x, kart.y + 1.2, kart.z, false)
+            }
+            lastBox[i] = boxes[i].cool
+          }
+      }
+      if (coins) {
+        if (lastCoin.length !== coins.length)
+          lastCoin = coins.map((c) => c.cool)
+        else
+          for (let i = 0; i < coins.length; i++) {
+            if (lastCoin[i] <= 0 && coins[i].cool > 0) {
+              const kart = karts[0]
+              if (kart) spawn(kart.x, kart.y + 0.9, kart.z, true)
+            }
+            lastCoin[i] = coins[i].cool
+          }
+      }
+
+      let bi = 0
+      let ci = 0
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i]
+        b.life -= 0.045
+        if (b.life <= 0) {
+          bursts.splice(i, 1)
+          continue
+        }
+        const n = b.coin ? 4 : 6
+        for (let k = 0; k < n; k++) {
+          const ang = (k / n) * Math.PI * 2 + t
+          const rad = (1 - b.life) * (b.coin ? 0.8 : 1.4)
+          dummy.position.set(
+            b.x + Math.cos(ang) * rad,
+            b.y + (1 - b.life) * 1.1,
+            b.z + Math.sin(ang) * rad,
+          )
+          dummy.rotation.set(t * 4, t * 3, 0)
+          dummy.scale.setScalar(b.life * (b.coin ? 0.8 : 1.1))
+          dummy.updateMatrix()
+          if (b.coin && ci < sparkleN) sparkle.setMatrixAt(ci++, dummy.matrix)
+          else if (!b.coin && bi < burstN) {
+            burst.setMatrixAt(bi, dummy.matrix)
+            color.set(k % 2 ? '#ff5a4a' : '#4ad0ff')
+            burst.setColorAt(bi, color)
+            bi++
+          }
+        }
+      }
+      hide(burst, bi, burstN)
+      if (burst.instanceColor) burst.instanceColor.needsUpdate = true
+      hide(sparkle, ci, sparkleN)
 
       const raining = lap >= 2
       rain.visible = raining

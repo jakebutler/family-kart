@@ -290,10 +290,23 @@ export function buildLandmarks(track: GpTrack) {
   root.add(gate)
   const sunken = truck()
   poseAt(track, 848, 5.6, scratch)
-  sunken.position.set(scratch.x, scratch.y + 0.1, scratch.z)
+  sunken.position.set(scratch.x, scratch.y, scratch.z)
   sunken.rotation.y = scratch.yaw + 0.4
-  sunken.rotation.z = 0.18
+  sunken.rotation.z = 0.08
   root.add(sunken)
+  for (let i = 0; i < 5; i++) {
+    const log = new T.Mesh(
+      new T.CylinderGeometry(0.28, 0.32, 3.4, 7),
+      new T.MeshLambertMaterial({
+        color: i % 2 ? '#6a3a24' : '#8a4e2c',
+        flatShading: true,
+      }),
+    )
+    poseAt(track, 842 + i * 2.4, 3.2 + (i % 2) * 2.4, scratch)
+    log.position.set(scratch.x, scratch.y + 0.28, scratch.z)
+    log.rotation.set(0.1, scratch.yaw + 0.6 + i * 0.3, Math.PI / 2)
+    root.add(log)
+  }
   const bird = owl()
   sit(bird, track, 334, -11.5, 4.2)
   root.add(bird)

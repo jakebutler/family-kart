@@ -10,6 +10,7 @@ import { buildHazards } from './hazards'
 import { buildGpKart, poseKart, type KartView } from './karts'
 import { buildPickups } from './pickups'
 import { buildFx } from './fx'
+import { buildLife } from './life'
 import { blankChase, frameChase, frameFinish, type ChaseState } from './chase'
 import { capsOf, type GpQuality } from './quality'
 import { disposeObject } from './mesh'
@@ -31,6 +32,7 @@ export class GpWorld {
   private hazards
   private pickups
   private fx
+  private life
   private karts: KartView[] = []
   private chase: ChaseState[] = [
     blankChase(),
@@ -48,6 +50,7 @@ export class GpWorld {
   private time = 0
   private lastCam = new T.Vector3()
   private race: Race | null = null
+  private under = false
 
   constructor(track: GpTrack, opts: GpWorldOpts = {}) {
     this.track = track
@@ -76,6 +79,8 @@ export class GpWorld {
     this.scene.add(this.pickups.root)
     this.fx = buildFx(this.caps)
     this.scene.add(this.fx.root)
+    this.life = buildLife(track)
+    this.scene.add(this.life.root)
     for (let i = 0; i < 4; i++) {
       const k = buildGpKart(i)
       this.karts.push(k)
@@ -122,8 +127,12 @@ export class GpWorld {
       t,
     )
     this.pickups.update(t, gp.boxes, gp.coins)
-    this.water.update(t, lap, false)
+    this.water.update(t, lap, false, gp.karts)
     this.course.setWet(lap)
+    this.life.update(t)
+    this.life.root.visible = !this.under
+    this.hazards.root.visible = !this.under
+    this.pickups.root.visible = !this.under
     this.fx.update(
       gp.karts,
       gp.projectiles ?? [],
@@ -132,6 +141,9 @@ export class GpWorld {
       this.lastCam.x,
       this.lastCam.y,
       this.lastCam.z,
+      gp.events,
+      gp.boxes,
+      gp.coins,
     )
     void dt
   }
@@ -162,24 +174,45 @@ export class GpWorld {
     this.pickups.hideNear(cam.position.x, cam.position.y, cam.position.z)
     this.applyViewFog(!!k.inWater)
     this.sky.follow(cam, this.fog.far)
+    this.water.followCam(cam)
   }
 
   followSky(cam: T.PerspectiveCamera) {
+    this.lastCam.copy(cam.position)
     this.sky.follow(cam, this.fog.far)
+    this.water.followCam(cam)
     this.pickups.hideNear(cam.position.x, cam.position.y, cam.position.z)
   }
 
   applyViewFog(under: boolean) {
+    this.under = under
     if (under) {
       this.fog.color.set(WATER_FOG.color)
       this.fog.near = WATER_FOG.near
       this.fog.far = WATER_FOG.far
       this.scene.background = this.fog.color
       this.flora.visible = false
-      this.water.update(this.time, this.previewLap || 1, true)
+      this.life.root.visible = false
+      this.pickups.root.visible = false
+      this.hazards.root.visible = false
+      this.sky.setVisible(false)
+      this.hemi.intensity = 1.15
+      this.sun.intensity = 0.55
+      this.water.update(
+        this.time,
+        this.previewLap || 1,
+        true,
+        this.race?.gp?.karts,
+      )
       return
     }
     this.flora.visible = true
+    this.life.root.visible = true
+    this.pickups.root.visible = true
+    this.hazards.root.visible = true
+    this.sky.setVisible(true)
+    this.hemi.intensity = 2.0
+    this.sun.intensity = 2.25
     const lap = this.previewLap || Math.max(1, this.race?.gp?.leaderLap || 1)
     this.applyLap(lap)
   }
@@ -193,6 +226,7 @@ export class GpWorld {
     frameFinish(cam, k, this.time, aspect)
     this.applyViewFog(!!k.inWater)
     this.sky.follow(cam, this.fog.far)
+    this.water.followCam(cam)
   }
 
   applyLap(lap: number) {

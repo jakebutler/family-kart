@@ -2,7 +2,7 @@ import * as T from 'three'
 import { hazardPoseLap } from '../../gp/hazards'
 import type { GpHazardPose, GpTrack } from '../../gp/types'
 import { box, batch } from '../geometry'
-import { blankSample, poseAt } from './mesh'
+import { blankSample, dummy, poseAt } from './mesh'
 
 const scratch = blankSample()
 
@@ -167,6 +167,13 @@ export function buildHazards(track: GpTrack) {
   const engine = loco()
   train.add(engine)
   const cars: T.Group[] = []
+  const riders = new T.InstancedMesh(
+    new T.BoxGeometry(0.22, 0.55, 0.18),
+    new T.MeshLambertMaterial({ color: '#c45a3a', flatShading: true }),
+    12,
+  )
+  riders.frustumCulled = false
+  train.add(riders)
   for (let i = 0; i < 6; i++) {
     const c = i === 5 ? caboose() : car(i % 2 ? '#3a4a68' : '#4a3a28')
     cars.push(c)
@@ -324,6 +331,21 @@ export function buildHazards(track: GpTrack) {
         }
       }
       const down = !!(trainPose && (trainPose.cue || trainPose.active))
+      for (let i = 0; i < 12; i++) {
+        const carI = (i / 2) | 0
+        const car = cars[carI]
+        dummy.position.set(
+          0.7,
+          1.85,
+          (car?.position.z ?? 0) + (i % 2 ? 1.6 : -1.6),
+        )
+        dummy.rotation.set(0, 0, Math.sin(t * 6 + i) * 0.45)
+        dummy.scale.setScalar(car?.visible === false ? 0 : 1)
+        dummy.updateMatrix()
+        riders.setMatrixAt(i, dummy.matrix)
+      }
+      riders.instanceMatrix.needsUpdate = true
+      riders.visible = train.visible
       const flash = ((tick / 15) | 0) % 2 === 0
       for (const g of gates) {
         const arm = g.getObjectByName('arm')

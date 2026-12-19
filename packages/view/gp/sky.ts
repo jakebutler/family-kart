@@ -14,14 +14,14 @@ export type LapSky = {
 
 export const LAP_SKY: LapSky[] = [
   {
-    zenith: '#2f6f9a',
-    horizon: '#d7efe4',
-    fog: '#c6e9dd',
-    near: 28,
-    far: 160,
-    sun: '#fff3d8',
-    hemiSky: '#fffafa',
-    hemiGround: '#acc6ff',
+    zenith: '#1e5a8c',
+    horizon: '#b7d4c4',
+    fog: '#8aaf9e',
+    near: 46,
+    far: 210,
+    sun: '#ffe6b0',
+    hemiSky: '#ffe8c8',
+    hemiGround: '#6a8a58',
   },
   {
     zenith: '#4a5d6a',
@@ -94,42 +94,27 @@ function paintSky(lap: number) {
           ctx.fill()
         }
       }
-      const ridge = (color: string, y0: number, amp: number) => {
-        ctx.fillStyle = color
-        ctx.beginPath()
-        ctx.moveTo(0, h)
-        for (let x = 0; x <= w; x += 10) {
-          const y =
-            y0 + Math.sin(x * 0.01) * amp + Math.sin(x * 0.027) * amp * 0.45
-          ctx.lineTo(x, y)
-        }
-        ctx.lineTo(w, h)
-        ctx.closePath()
-        ctx.fill()
-      }
-      ridge(lap === 3 ? '#5a3a58' : '#3d5e4c', 328, 28)
-      ridge(lap === 3 ? '#3a2848' : '#2a4636', 378, 18)
-      ctx.fillStyle = lap === 3 ? '#c8b8a0' : '#d5e4e0'
+      ctx.fillStyle = lap === 3 ? '#6a5a68' : '#3a4a62'
       ctx.beginPath()
-      ctx.moveTo(960, 322)
-      ctx.lineTo(1038, 168)
-      ctx.lineTo(1116, 322)
+      ctx.moveTo(900, 340)
+      ctx.lineTo(1048, 128)
+      ctx.lineTo(1196, 340)
       ctx.fill()
       ctx.beginPath()
-      ctx.moveTo(1088, 332)
-      ctx.lineTo(1148, 198)
-      ctx.lineTo(1210, 332)
+      ctx.moveTo(1120, 348)
+      ctx.lineTo(1208, 176)
+      ctx.lineTo(1296, 348)
       ctx.fill()
-      ctx.fillStyle = '#f4fbf8'
+      ctx.fillStyle = '#f2f7fa'
       ctx.beginPath()
-      ctx.moveTo(1038, 168)
-      ctx.lineTo(1058, 208)
-      ctx.lineTo(1018, 208)
+      ctx.moveTo(1048, 128)
+      ctx.lineTo(1076, 188)
+      ctx.lineTo(1020, 188)
       ctx.fill()
       ctx.beginPath()
-      ctx.moveTo(1148, 198)
-      ctx.lineTo(1164, 228)
-      ctx.lineTo(1132, 228)
+      ctx.moveTo(1208, 176)
+      ctx.lineTo(1230, 222)
+      ctx.lineTo(1186, 222)
       ctx.fill()
     },
     true,
@@ -152,11 +137,14 @@ export function buildSky() {
       mat.needsUpdate = true
     },
     follow(cam: T.PerspectiveCamera, fogFar: number) {
-      const scale = Math.max(280, fogFar + 140)
+      const scale = Math.max(860, fogFar + 420)
       mesh.scale.setScalar(scale)
       mesh.position.copy(cam.position)
+    },
+    setVisible(on: boolean) {
+      mesh.visible = on
     },
   }
 }
 
-export const WATER_FOG = { color: '#1a5a68', near: 6, far: 42 }
+export const WATER_FOG = { color: '#145868', near: 4, far: 36 }

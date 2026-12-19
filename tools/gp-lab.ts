@@ -111,8 +111,8 @@ const SHOTS: {
     s: 850,
     back: 11,
     side: 0,
-    up: 1.35,
-    look: 0.4,
+    up: 0.9,
+    look: 0.2,
   },
   {
     id: 'mill',
@@ -270,22 +270,25 @@ function applyShotCam(cam: T.PerspectiveCamera, id: string, aspect: number) {
   let lz = pose.z + pose.tz * 10
   if (id === 'falls') {
     const a = fallsAnchor(track)
-    at(track, 702, 16, pose)
-    cam.position.set(pose.x - pose.tx * 8, pose.y + 3.8, pose.z - pose.tz * 8)
+    const fx = Math.sin(a.yaw)
+    const fz = Math.cos(a.yaw)
+    const rx = Math.cos(a.yaw)
+    const rz = -Math.sin(a.yaw)
+    cam.position.set(a.x + fx * 40 + rx * 26, 13.2, a.z + fz * 40 + rz * 26)
     lx = a.x
-    ly = 11.2
+    ly = 10.2
     lz = a.z
   }
   if (id === 'water') {
     const k = race.gp!.karts[0]
     cam.position.set(
-      k.x - Math.sin(k.yaw) * 9.4,
-      k.y + 1.15,
-      k.z + Math.cos(k.yaw) * 9.4,
+      k.x - Math.sin(k.yaw) * 10.5 + Math.cos(k.yaw) * 1.6,
+      Math.max(k.y + 1.15, -2.35),
+      k.z + Math.cos(k.yaw) * 10.5 + Math.sin(k.yaw) * 1.6,
     )
-    lx = k.x + Math.sin(k.yaw) * 18
-    ly = k.y + 0.15
-    lz = k.z - Math.cos(k.yaw) * 18
+    lx = k.x + Math.sin(k.yaw) * 8
+    ly = k.y + 0.45
+    lz = k.z - Math.cos(k.yaw) * 8
   }
   if (id === 'start') {
     lx = 0
@@ -296,15 +299,15 @@ function applyShotCam(cam: T.PerspectiveCamera, id: string, aspect: number) {
     const a = fallsAnchor(track)
     at(track, 644, 2, pose)
     cam.position.set(pose.x - pose.tx * 12, pose.y + 4.8, pose.z - pose.tz * 12)
-    lx = a.x * 0.35 + (pose.x + pose.tx * 36) * 0.65
-    ly = 6.5
-    lz = a.z * 0.35 + (pose.z + pose.tz * 36) * 0.65
+    lx = a.x * 0.48 + (pose.x + pose.tx * 36) * 0.52
+    ly = 8.2
+    lz = a.z * 0.48 + (pose.z + pose.tz * 36) * 0.52
   }
   if (id === 'switchback') {
     const a = fallsAnchor(track)
-    lx = a.x * 0.35 + lx * 0.65
+    lx = a.x * 0.55 + lx * 0.45
     ly = 8
-    lz = a.z * 0.35 + lz * 0.65
+    lz = a.z * 0.55 + lz * 0.45
   }
   if (id === 'bridge') {
     at(track, 468, 0, pose)
@@ -371,12 +374,12 @@ function draw(now: number) {
     const cam = cameras[0]
     if (mode === 'orbit') {
       const fog = world.scene.fog
-      if (fog && 'far' in fog) fog.far = 420
+      if (fog && 'far' in fog) fog.far = 880
       overview.position.set(-36, 118, -40)
       overview.lookAt(-8, 2, 110)
       overview.aspect = w / h
       overview.near = 0.4
-      overview.far = 820
+      overview.far = 1400
       overview.updateProjectionMatrix()
       world.followSky(overview)
       renderer.render(world.scene, overview)

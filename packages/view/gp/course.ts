@@ -13,24 +13,30 @@ import {
   paintFn,
 } from './mesh'
 
-const ASPH = new T.Color('#31405f')
-const ASPH2 = new T.Color('#3d4e70')
+const ASPH = new T.Color('#4a5568')
+const ASPH2 = new T.Color('#3e4a5c')
+const WEAR = new T.Color('#2e3848')
 const LINE = new T.Color('#f6edd4')
-const EDGE = new T.Color('#efe6c8')
+const EDGE = new T.Color('#f4ead0')
 const CURB_R = new T.Color('#e23b32')
 const CURB_W = new T.Color('#f6f0e4')
-const GRASS = new T.Color('#3f8a38')
-const GRASS2 = new T.Color('#2f6c30')
-const DIRT = new T.Color('#8a5a34')
-const DIRT2 = new T.Color('#6e4528')
-const WATERBED = new T.Color('#2a6a6e')
-const WATERBED2 = new T.Color('#34807a')
+const GRASS = new T.Color('#2f7a32')
+const GRASS2 = new T.Color('#246428')
+const DIRT = new T.Color('#9a6840')
+const DIRT2 = new T.Color('#7a4e2c')
+const DIRTLINE = new T.Color('#c4a070')
+const WATERBED = new T.Color('#b8a878')
+const WATERBED2 = new T.Color('#9a8a60')
+const WET = new T.Color('#4a5558')
+const WET2 = new T.Color('#3a4548')
 const RAIL = new T.Color('#e2d0a4')
 const POST = new T.Color('#6a4030')
 const CLIFF = new T.Color('#6a6468')
 const CLIFF2 = new T.Color('#4e5558')
-const MOSS = new T.Color('#4f7a38')
-const GORGE = new T.Color('#3a4448')
+const STRATA = new T.Color('#5a524c')
+const STRATA2 = new T.Color('#7a6e64')
+const MOSS = new T.Color('#3f7a34')
+const GORGE = new T.Color('#2e383c')
 const WOOD = new T.Color('#c47840')
 const WOOD2 = new T.Color('#8a4a28')
 const CREEK = new T.Color('#3aa0b8')
@@ -77,9 +83,24 @@ function shoulderColor(p: GpSample, side: number) {
 function roadColor(p: GpSample, lat: number, edgeBand: boolean) {
   if (p.surface === 'water' || (p.s >= 800 && p.s <= 904))
     return ((p.i + ((lat * 2) | 0)) & 1) === 0 ? WATERBED : WATERBED2
+  if (p.s >= 438 && p.s <= 502) {
+    if (edgeBand) return WOOD
+    return ((p.s / 1.05) | 0) % 2 === 0 ? WOOD : WOOD2
+  }
+  if (p.s >= 640 && p.s <= 790) {
+    if (edgeBand) return EDGE
+    return ((p.i + ((lat * 2) | 0)) & 1) === 0 ? WET : WET2
+  }
+  if (p.s >= 220 && p.s < 400) {
+    if (edgeBand) return DIRTLINE
+    const wear = Math.abs(lat) < 1.15
+    if (wear) return DIRT2
+    return ((p.i + ((lat * 2) | 0)) & 1) === 0 ? DIRT : DIRT2
+  }
   if (edgeBand) return EDGE
-  const stripe = Math.abs(lat) < 0.16 && ((p.s / 3.2) | 0) % 2 === 0
+  const stripe = Math.abs(lat) < 0.18 && ((p.s / 3.2) | 0) % 2 === 0
   if (stripe) return LINE
+  if (Math.abs(lat) < 1.05) return WEAR
   return ((p.i + ((lat * 2) | 0)) & 1) === 0 ? ASPH : ASPH2
 }
 
@@ -98,7 +119,7 @@ function addRoadStrip(
     const b = samples[(i + 1) % n]
     if (skipRoad(a) || skipRoad(b)) continue
     const yLift = 0.1
-    const bands = [-1, -0.92, 0, 0.92, 1]
+    const bands = [-1, -0.9, -0.78, 0, 0.78, 0.9, 1]
     const idxA: number[] = []
     const idxB: number[] = []
     for (let k = 0; k < bands.length; k++) {
@@ -226,19 +247,52 @@ function addWalls(
       } else if (wall === 'cliff') {
         edge(a, side * (wA + shA), 0, L)
         edge(b, side * (wB + shB), 0, L2)
-        const rise = 3.8 + hash(i * 2) * 1.4
-        const out = 5.6
+        const rise = 4.4 + hash(i * 2) * 1.8
+        const bandsN = 4
+        for (let band = 0; band < bandsN; band++) {
+          const t0 = band / bandsN
+          const t1 = (band + 1) / bandsN
+          const out0 = 1.4 + t0 * 4.6 + hash(i + band) * 0.7
+          const out1 = 1.4 + t1 * 4.6 + hash(i + band + 3) * 0.7
+          const y0 = L.y - 0.2 + t0 * rise
+          const y1 = L.y - 0.2 + t1 * rise
+          const y0b = L2.y - 0.2 + t0 * rise
+          const y1b = L2.y - 0.2 + t1 * rise
+          const col = band === 3 ? MOSS : band % 2 ? STRATA : STRATA2
+          const col2 = band === 0 ? GORGE : band % 2 ? CLIFF2 : CLIFF
+          const c0 = cliffs.vert(
+            L.x - a.nx * side * out0,
+            y0,
+            L.z - a.nz * side * out0,
+            col2,
+          )
+          const c1 = cliffs.vert(
+            L.x - a.nx * side * out1,
+            y1,
+            L.z - a.nz * side * out1,
+            col,
+          )
+          const c2 = cliffs.vert(
+            L2.x - b.nx * side * out0,
+            y0b,
+            L2.z - b.nz * side * out0,
+            col2,
+          )
+          const c3 = cliffs.vert(
+            L2.x - b.nx * side * out1,
+            y1b,
+            L2.z - b.nz * side * out1,
+            col,
+          )
+          if (side < 0) cliffs.quad(c0, c1, c2, c3)
+          else cliffs.quad(c1, c0, c3, c2)
+        }
+        const out = 6.0
+        const back = 2.4
         const ox = -a.nx * side * out
         const oz = -a.nz * side * out
         const ox2 = -b.nx * side * out
         const oz2 = -b.nz * side * out
-        const c0 = cliffs.vert(L.x, L.y - 0.2, L.z, CLIFF2)
-        const c1 = cliffs.vert(L.x + ox, L.y + rise, L.z + oz, CLIFF)
-        const c2 = cliffs.vert(L2.x, L2.y - 0.2, L2.z, CLIFF2)
-        const c3 = cliffs.vert(L2.x + ox2, L2.y + rise, L2.z + oz2, CLIFF)
-        if (side < 0) cliffs.quad(c0, c1, c2, c3)
-        else cliffs.quad(c1, c0, c3, c2)
-        const back = 2.2
         const bx = -a.nx * side * (out + back)
         const bz = -a.nz * side * (out + back)
         const bx2 = -b.nx * side * (out + back)
@@ -249,6 +303,26 @@ function addWalls(
         const t3 = cliffs.vert(L2.x + bx2, L2.y + rise - 0.6, L2.z + bz2, CLIFF)
         if (side < 0) cliffs.quad(t0, t1, t2, t3)
         else cliffs.quad(t1, t0, t3, t2)
+        if (i % 2 === 0) {
+          const hang = 1.1 + hash(i * 4) * 1.4
+          const hx = L.x + ox * 0.92
+          const hz = L.z + oz * 0.92
+          const h0 = cliffs.vert(hx, L.y + rise - 0.1, hz, MOSS)
+          const h1 = cliffs.vert(
+            hx + a.tx * 0.35,
+            L.y + rise - 0.1,
+            hz + a.tz * 0.35,
+            MOSS,
+          )
+          const h2 = cliffs.vert(hx, L.y + rise - hang, hz, CLIFF2)
+          const h3 = cliffs.vert(
+            hx + a.tx * 0.35,
+            L.y + rise - hang,
+            hz + a.tz * 0.35,
+            CLIFF2,
+          )
+          cliffs.quad(h0, h1, h2, h3)
+        }
         const d0 = cliffs.vert(L.x, L.y - 0.2, L.z, CLIFF)
         const d1 = cliffs.vert(L.x, Math.min(L.y - 2.4, -3.6), L.z, GORGE)
         const d2 = cliffs.vert(L2.x, L2.y - 0.2, L2.z, CLIFF)
@@ -292,19 +366,28 @@ function addCliffRocks(track: GpTrack, rib: Ribbon) {
       if (wall !== 'cliff') continue
       const w = side < 0 ? p.leftW : p.rightW
       const sh = side < 0 ? p.leftShoulder : p.rightShoulder
-      edge(p, side * (w + sh + 2.4 + hash(i) * 1.2), 0, L)
-      const h = 1.6 + hash(i * 3) * 1.8
-      const g = new T.DodecahedronGeometry(1)
-      g.scale(1.5 + hash(i) * 0.8, h, 1.4 + hash(i * 2) * 0.7)
+      edge(p, side * (w + sh + 2.2 + hash(i) * 1.4), 0, L)
+      const h = 1.4 + hash(i * 3) * 1.9
+      const g = new T.IcosahedronGeometry(1, 0)
+      g.scale(1.4 + hash(i) * 0.9, h, 1.3 + hash(i * 2) * 0.7)
       g.rotateY(hash(i * 5) * 3)
-      g.translate(L.x, p.y + h * 0.45, L.z)
+      g.translate(L.x, p.y + h * 0.42, L.z)
       const pos = g.getAttribute('position')
       const base = rib.pos.length / 3
       const c = hash(i * 7) > 0.55 ? moss : hash(i) > 0.5 ? stone : stone2
       for (let k = 0; k < pos.count; k++)
         rib.vert(pos.getX(k), pos.getY(k), pos.getZ(k), c)
-      for (let k = 0; k < pos.count; k += 3)
-        rib.idx.push(base + k, base + k + 1, base + k + 2)
+      const idx = g.getIndex()
+      if (idx)
+        for (let k = 0; k < idx.count; k += 3)
+          rib.idx.push(
+            base + idx.getX(k),
+            base + idx.getX(k + 1),
+            base + idx.getX(k + 2),
+          )
+      else
+        for (let k = 0; k < pos.count; k += 3)
+          rib.idx.push(base + k, base + k + 1, base + k + 2)
       g.dispose()
     }
   }
@@ -464,19 +547,19 @@ function addCreek(track: GpTrack, rib: Ribbon) {
 function addLaunchChevrons(track: GpTrack, rib: Ribbon) {
   for (let s = 638; s <= 666; s += 2.8) {
     mix(track, s, scratch)
-    const yel = new T.Color('#ffd24a')
-    const wh = new T.Color('#fff6d0')
+    const yel = new T.Color('#ffcc22')
+    const wh = new T.Color('#fff8d8')
     for (const lat of [-3.4, 0, 3.4]) {
-      edge(scratch, lat, 0.13, L)
-      const tipx = L.x + scratch.tx * 1.7
-      const tipz = L.z + scratch.tz * 1.7
-      const ax = L.x - scratch.nx * 0.55
-      const az = L.z - scratch.nz * 0.55
-      const bx = L.x + scratch.nx * 0.55
-      const bz = L.z + scratch.nz * 0.55
+      edge(scratch, lat, 0.16, L)
+      const tipx = L.x + scratch.tx * 2.15
+      const tipz = L.z + scratch.tz * 2.15
+      const ax = L.x - scratch.nx * 0.72
+      const az = L.z - scratch.nz * 0.72
+      const bx = L.x + scratch.nx * 0.72
+      const bz = L.z + scratch.nz * 0.72
       const a = rib.vert(ax, L.y, az, yel)
       const b = rib.vert(bx, L.y, bz, yel)
-      const c = rib.vert(tipx, L.y + 0.02, tipz, wh)
+      const c = rib.vert(tipx, L.y + 0.03, tipz, wh)
       rib.idx.push(a, b, c)
     }
   }
@@ -582,8 +665,8 @@ export function groundY(track: GpTrack, x: number, z: number) {
     y = y * (1 - t) + -5.6 * t
   }
   mix(track, 714, scratch)
-  const fx = scratch.x + scratch.nx * 32
-  const fz = scratch.z + scratch.nz * 32
+  const fx = scratch.x + scratch.nx * 34
+  const fz = scratch.z + scratch.nz * 34
   const fd = Math.hypot(x - fx, z - fz)
   if (fd < 28) {
     const t = 1 - fd / 28
@@ -605,7 +688,7 @@ export function groundY(track: GpTrack, x: number, z: number) {
 }
 
 function terrain(track: GpTrack) {
-  const geo = new T.PlaneGeometry(560, 680, 84, 100)
+  const geo = new T.PlaneGeometry(560, 680, 64, 76)
   geo.rotateX(-Math.PI / 2)
   geo.translate(-8, 0, 76)
   const pos = geo.getAttribute('position')
@@ -613,37 +696,58 @@ function terrain(track: GpTrack) {
     pos.setY(i, groundY(track, pos.getX(i), pos.getZ(i)))
   geo.computeVertexNormals()
   paintFn(geo, (_i, x, y, z, c) => {
-    if (y < -4.4) c.set('#245458')
-    else if (y > 12) c.set('#3a6832')
+    if (y < -4.4) c.set('#1e4a48')
+    else if (y > 12) c.set('#2a5e28')
     else if (y > 4)
-      c.set(hash(x * 0.17 + z * 0.11) > 0.5 ? '#3d7234' : '#2f5e2c')
-    else c.set(hash(x * 0.2 + z * 0.13) > 0.5 ? '#3f8a38' : '#347434')
+      c.set(hash(x * 0.17 + z * 0.11) > 0.5 ? '#2f6a2c' : '#245824')
+    else c.set(hash(x * 0.2 + z * 0.13) > 0.5 ? '#2f7a32' : '#246428')
+  })
+  return meshOf(geo)
+}
+
+function skirt() {
+  const geo = new T.CircleGeometry(520, 40)
+  geo.rotateX(-Math.PI / 2)
+  geo.translate(-8, -7.2, 76)
+  paintFn(geo, (_i, x, _y, z, c) => {
+    c.set(hash(x * 0.05 + z * 0.04) > 0.5 ? '#245824' : '#1e4a28')
   })
   return meshOf(geo)
 }
 
 export function buildCourse(track: GpTrack) {
   const root = new T.Group()
+  root.add(skirt())
   root.add(terrain(track))
   const asphalt = canvasTex(
     256,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = '#31405f'
+      ctx.fillStyle = '#d8d2c6'
       ctx.fillRect(0, 0, w, h)
-      for (let i = 0; i < 900; i++) {
-        const g = 36 + ((hash(i * 1.7) * 46) | 0)
-        ctx.fillStyle = `rgba(${g},${g + 8},${g + 18},0.35)`
+      for (let i = 0; i < 1400; i++) {
+        const g = 90 + ((hash(i * 1.7) * 80) | 0)
+        ctx.fillStyle = `rgba(${g},${g - 4},${g - 10},0.42)`
         ctx.fillRect(hash(i * 3) * w, hash(i * 5) * h, 2, 2)
+      }
+      ctx.fillStyle = 'rgba(40,36,32,0.12)'
+      ctx.fillRect(w * 0.42, 0, w * 0.16, h)
+      for (let i = 0; i < 18; i++) {
+        ctx.strokeStyle = `rgba(50,46,40,${0.08 + hash(i) * 0.1})`
+        ctx.beginPath()
+        ctx.moveTo(hash(i * 4) * w, 0)
+        ctx.lineTo(hash(i * 6) * w, h)
+        ctx.stroke()
       }
     },
     true,
   )
+  asphalt.repeat.set(2.4, 2.4)
   const roadMat = lambertMap.clone()
   roadMat.map = asphalt
   const n = track.samples.length
-  const chunk = Math.ceil(n / 8)
-  for (let c = 0; c < 8; c++) {
+  const chunk = Math.ceil(n / 4)
+  for (let c = 0; c < 4; c++) {
     const road = new Ribbon()
     const curb = new Ribbon()
     const sh = new Ribbon()

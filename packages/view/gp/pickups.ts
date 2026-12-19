@@ -65,7 +65,12 @@ export function buildPickups(track: GpTrack) {
   const pads = track.pads.length
   const padMesh = new T.InstancedMesh(
     new T.BoxGeometry(1, 0.08, 1),
-    new T.MeshLambertMaterial({ color: '#ff9a2a', flatShading: true }),
+    new T.MeshLambertMaterial({
+      color: '#ffb428',
+      emissive: '#ff8a10',
+      emissiveIntensity: 0.55,
+      flatShading: true,
+    }),
     pads,
   )
   padMesh.frustumCulled = false
@@ -81,8 +86,8 @@ export function buildPickups(track: GpTrack) {
   root.add(ringMesh)
 
   const chev = new T.InstancedMesh(
-    new T.ConeGeometry(0.28, 0.7, 3),
-    new T.MeshBasicMaterial({ color: '#fff4b0' }),
+    new T.ConeGeometry(0.42, 0.95, 3),
+    new T.MeshBasicMaterial({ color: '#fff6c0' }),
     pads * 3,
   )
   chev.frustumCulled = false
@@ -143,9 +148,9 @@ export function buildPickups(track: GpTrack) {
       for (let i = 0; i < pads; i++) {
         const p = track.pads[i]
         at(track, p.s, p.lateral, pose)
-        dummy.position.set(pose.x, pose.y + 0.08, pose.z)
+        dummy.position.set(pose.x, pose.y + 0.1, pose.z)
         dummy.rotation.set(0, pose.yaw, 0)
-        dummy.scale.set(p.halfW * 2, 1, p.halfL * 2)
+        dummy.scale.set(p.halfW * 2.15, 1.2, p.halfL * 2.15)
         dummy.updateMatrix()
         padMesh.setMatrixAt(i, dummy.matrix)
         for (let k = 0; k < 3; k++) {

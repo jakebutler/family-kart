@@ -81,6 +81,7 @@ export type KartView = {
   glider: T.Group
   prop: T.Group
   eagle: T.Group
+  fish: T.Mesh
   animate: ReturnType<typeof buildKart>['animate']
   spin: T.Mesh[]
 }
@@ -93,7 +94,14 @@ export function buildGpKart(seat: number): KartView {
   const gld = glider(seat)
   const pr = prop(seat)
   const eg = eagleCarry()
-  built.kart.add(gld, pr, eg)
+  const fish = new T.Mesh(
+    new T.ConeGeometry(0.18, 0.7, 5),
+    new T.MeshLambertMaterial({ color: '#e8eef4', flatShading: true }),
+  )
+  fish.rotation.x = Math.PI / 2
+  fish.position.set(0, 0.35, 0.2)
+  fish.visible = false
+  built.kart.add(gld, pr, eg, fish)
   const spin: T.Mesh[] = []
   const rim = ['#ffbc28', '#41f5ff', '#feb32a', '#b3ff29'][seat]
   const spots = [
@@ -119,6 +127,7 @@ export function buildGpKart(seat: number): KartView {
     glider: gld,
     prop: pr,
     eagle: eg,
+    fish,
     animate: built.animate,
     spin,
   }
@@ -167,11 +176,19 @@ export function poseKart(
     view.eagle.position.y = 2.6 + Math.sin(t * 6) * 0.12
     view.root.position.y = k.y + 1.4
   }
+  const leap = (k.leapTicks ?? 0) > 0 || k.mode === 'leap'
+  view.fish.visible = leap
+  if (leap) view.fish.position.y = 0.35 + Math.sin(t * 10) * 0.08
   if (k.starTicks > 0) {
     const hue = (t * 2.4) % 1
     view.body.traverse((m) => {
       if (m instanceof T.Mesh && m.material instanceof T.MeshLambertMaterial)
         m.material.emissive.setHSL(hue, 0.7, 0.18)
+    })
+  } else if ((k.pieTicks ?? 0) > 0) {
+    view.body.traverse((m) => {
+      if (m instanceof T.Mesh && m.material instanceof T.MeshLambertMaterial)
+        m.material.emissive.set('#a03070')
     })
   } else {
     view.body.traverse((m) => {

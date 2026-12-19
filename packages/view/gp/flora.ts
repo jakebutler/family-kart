@@ -94,7 +94,7 @@ function scatter(
     tries++
     const x = -150 + hash(seed + tries * 1.7) * 280
     const z = -180 + hash(seed + tries * 2.3) * 520
-    if (nearRoad(track, x, z, far ? 10 : 6)) continue
+    if (nearRoad(track, x, z, far ? 22 : 20)) continue
     if (!far && (x < -90 || x > 120 || z < -160 || z > 320)) continue
     if (x > -28 && x < 22 && z > 304 && z < 334) continue
     const y = groundY(track, x, z)
@@ -121,12 +121,12 @@ export function buildFlora(track: GpTrack, caps: GpCaps) {
   root.add(scatter(track, caps.rocks, rockGeo(), 97, 0.7, 1.6, false))
   root.add(scatter(track, caps.impostor, impostorGeo(), 113, 1.1, 1.8, true))
   const si = new T.Group()
-  const a = new T.Mesh(coneGeo(38, 52, 6, '#6a7a88', 0, 26, 0), lambert)
-  const b = new T.Mesh(coneGeo(28, 40, 6, '#7a8a96', 34, 20, 8), lambert)
-  const snowA = new T.Mesh(coneGeo(12, 14, 6, '#e8f0f4', 0, 46, 0), lambert)
-  const snowB = new T.Mesh(coneGeo(9, 11, 6, '#e8f0f4', 34, 36, 8), lambert)
+  const a = new T.Mesh(coneGeo(52, 68, 7, '#2e3e56', 0, 34, 0), lambert)
+  const b = new T.Mesh(coneGeo(36, 50, 6, '#3a4c64', 42, 25, 10), lambert)
+  const snowA = new T.Mesh(coneGeo(16, 18, 6, '#f2f7fa', 0, 60, 0), lambert)
+  const snowB = new T.Mesh(coneGeo(11, 13, 6, '#e8f0f4', 42, 44, 10), lambert)
   si.add(a, b, snowA, snowB)
-  si.position.set(-48, -18, 430)
+  si.position.set(-56, -22, 448)
   root.add(si)
   return root
 }
