@@ -24,6 +24,11 @@ const shots = [
   ['chase', 'Chase seat 0'],
   ['split', '4-way split'],
   ['orbit', 'Orbit overview'],
+  ['grid0', 'Grid countdown seat 0'],
+  ['grid1', 'Grid countdown seat 1'],
+  ['grid2', 'Grid countdown seat 2'],
+  ['grid3', 'Grid countdown seat 3'],
+  ['pass', 'Close pass'],
 ]
 
 await writeFile(

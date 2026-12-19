@@ -33,6 +33,11 @@ const shots = [
   ['mill', 'Mill pond rise'],
   ['home', 'Home stretch arch'],
   ['orbit', 'Orbit overview'],
+  ['grid0', 'Grid countdown seat 0'],
+  ['grid1', 'Grid countdown seat 1'],
+  ['grid2', 'Grid countdown seat 2'],
+  ['grid3', 'Grid countdown seat 3'],
+  ['pass', 'Close pass'],
 ]
 
 try {
@@ -78,7 +83,7 @@ try {
       window.gpLab.setShot(shot)
       window.gpLab.pause()
     }, id)
-    await page.waitForTimeout(250)
+    await page.waitForTimeout(id === 'pass' ? 500 : 250)
     await page.screenshot({ path: `${folder}/${id}.png` })
     assert.equal(await blank(), false, label + ' canvas is blank')
     console.log('shot', id, label)
