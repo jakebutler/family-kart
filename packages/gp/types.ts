@@ -1,7 +1,15 @@
 export type GpSurface = 'road' | 'dirt' | 'grass' | 'ice' | 'water' | 'boost'
 export type GpWall = 'none' | 'rail' | 'cliff' | 'fall'
 export type GpZoneFlag =
-  'ramp' | 'glide' | 'water' | 'fall' | 'pad' | 'updraft' | 'ring'
+  | 'ramp'
+  | 'glide'
+  | 'water'
+  | 'fall'
+  | 'pad'
+  | 'updraft'
+  | 'ring'
+  | 'shortcut'
+  | 'photo'
 
 export const GP_ZONE = {
   ramp: 1,
@@ -11,6 +19,8 @@ export const GP_ZONE = {
   pad: 16,
   updraft: 32,
   ring: 64,
+  shortcut: 128,
+  photo: 256,
 } as const
 
 export type GpSample = {
@@ -73,7 +83,18 @@ export type GpCheckpoint = { s: number; kind: 'arm' | 'split' | 'lap' }
 export type GpRespawn = { s: number; lateral: number; yaw: number }
 export type GpHazardDef = {
   id: number
-  kind: 'train' | 'log' | 'elk' | 'bigfoot' | 'salmon' | 'curtain'
+  kind:
+    | 'train'
+    | 'log'
+    | 'elk'
+    | 'bigfoot'
+    | 'salmon'
+    | 'curtain'
+    | 'pinecone'
+    | 'eagle'
+    | 'ranger'
+    | 'flume'
+    | 'drone'
   s: number
   periodTicks: number
   a: number
@@ -105,6 +126,7 @@ export type GpPin = {
   wallR: GpWall
   zones: number
   level: number
+  line?: number
 }
 
 export type GpCourse = {
@@ -526,6 +548,7 @@ export type GpView = {
   proj: GpViewProj[]
   boxes: number
   coins: number
+  coinChunks?: number[]
   events: [kind: number, seat: number, a: number][]
 }
 
@@ -565,3 +588,110 @@ export type GpHazardPose = {
   cue: boolean
   phase: number
 }
+
+export const GP_MODES = [
+  'ground',
+  'air',
+  'glide',
+  'spin',
+  'squash',
+  'rescue',
+  'bullet',
+] as const
+export const GP_ITEMS = [
+  'acorn',
+  'peel',
+  'bouncer',
+  'triplePeel',
+  'tripleBouncer',
+  'seeker',
+  'tripleSeeker',
+  'mushroom',
+  'tripleMushroom',
+  'bubble',
+  'horn',
+  'jay',
+  'star',
+  'bolt',
+  'bill',
+  'fake',
+] as const
+export const GP_PROJ_KINDS = [
+  'bouncer',
+  'seeker',
+  'jay',
+  'peel',
+  'fake',
+  'horn',
+] as const
+export const GP_EVENT_KINDS = [
+  'hop',
+  'land',
+  'snap',
+  'spark',
+  'tier',
+  'mt',
+  'trick',
+  'trickLand',
+  'pad',
+  'slipCharge',
+  'slipFire',
+  'rocket',
+  'burnout',
+  'wall',
+  'scrape',
+  'bump',
+  'coin',
+  'box',
+  'roulette',
+  'rouletteStop',
+  'itemFire',
+  'bounce',
+  'explode',
+  'horn',
+  'bolt',
+  'shrink',
+  'starOn',
+  'starOff',
+  'jay',
+  'rescue',
+  'wrongWay',
+  'lap',
+  'finalLap',
+  'spin',
+  'squash',
+  'waterIn',
+  'waterOut',
+  'glideOn',
+  'glideOff',
+  'fall',
+  'finish',
+] as const
+export const GP_FLOWS = [
+  'flyover',
+  'sting',
+  'countdown',
+  'race',
+  'finish',
+] as const
+export const GP_CLASSES = ['picnic', 'rally', 'gp', 'dash'] as const
+
+type AssertEq<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never
+type _GpModeMatch = AssertEq<GpMode, (typeof GP_MODES)[number]>
+type _GpItemMatch = AssertEq<GpItemId, (typeof GP_ITEMS)[number]>
+type _GpProjMatch = AssertEq<
+  GpProjectile['kind'],
+  (typeof GP_PROJ_KINDS)[number]
+>
+type _GpEventMatch = AssertEq<GpEventKind, (typeof GP_EVENT_KINDS)[number]>
+type _GpFlowMatch = AssertEq<GpFlow, (typeof GP_FLOWS)[number]>
+type _GpClassMatch = AssertEq<GpClass, (typeof GP_CLASSES)[number]>
+type _GpEnumMatch = [
+  _GpModeMatch,
+  _GpItemMatch,
+  _GpProjMatch,
+  _GpEventMatch,
+  _GpFlowMatch,
+  _GpClassMatch,
+]
+true as _GpEnumMatch[number]

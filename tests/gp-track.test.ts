@@ -1,0 +1,265 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { gpSample } from '../packages/gp/hash'
+import { fallsCourse } from '../packages/gp/courses/falls'
+import { gpTrack, setGpTrack } from '../packages/gp/session'
+import { at, compileTrack, corridor, project } from '../packages/gp/track'
+import { GP_ZONE } from '../packages/gp/types'
+
+const track = compileTrack(fallsCourse)
+
+afterEach(() => {
+  setGpTrack(null)
+})
+
+function wrapDelta(a: number, b: number, lap: number) {
+  const d = Math.abs(a - b)
+  return Math.min(d, lap - d)
+}
+
+function copyHit(hit: ReturnType<typeof project>) {
+  return {
+    i: hit.i,
+    s: hit.s,
+    lateral: hit.lateral,
+    y: hit.y,
+    dist: hit.dist,
+    level: hit.level,
+  }
+}
+
+describe('GP track', () => {
+  it('compiles Falls with consistent sample count and lap length', () => {
+    expect(track.key).toBe('falls')
+    expect(track.lapLength).toBeCloseTo(1150, 2)
+    expect(Math.abs(track.samples.length * 2 - track.lapLength)).toBeLessThan(
+      0.05,
+    )
+    expect(track.samples.length).toBe(575)
+    expect(track.hash).toMatch(/^[0-9a-f]+$/)
+    expect(compileTrack(fallsCourse).hash).toBe(track.hash)
+  })
+
+  it('closes the seam in position and tangent', () => {
+    const a = track.samples[0]
+    const b = track.samples[track.samples.length - 1]
+    const seam = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+    expect(seam).toBeGreaterThan(1.9)
+    expect(seam).toBeLessThan(2.1)
+    expect(a.tx * b.tx + a.ty * b.ty + a.tz * b.tz).toBeGreaterThan(0.98)
+    expect(a.s).toBe(0)
+    expect(Math.abs(a.x)).toBeLessThan(0.05)
+    expect(Math.abs(a.z)).toBeLessThan(0.05)
+  })
+
+  it('matches windowed projection to a full scan on 200 poses', () => {
+    for (let k = 0; k < 200; k++) {
+      const s = gpSample(11, k, 1) * track.lapLength
+      const lat = (gpSample(11, k, 2) - 0.5) * 12
+      const pose = at(track, s, lat)
+      const y = pose.y + (gpSample(11, k, 3) - 0.5) * 1.4
+      const i = Math.floor(s / 2) % track.samples.length
+      const level = track.samples[i].level
+      const win = copyHit(project(track, pose.x, y, pose.z, i, level))
+      const full = copyHit(project(track, pose.x, y, pose.z, -1, level))
+      expect(wrapDelta(win.s, full.s, track.lapLength)).toBeLessThan(0.05)
+      expect(Math.abs(win.lateral - full.lateral)).toBeLessThan(0.05)
+      expect(win.level).toBe(full.level)
+    }
+  })
+
+  it('round-trips at(s, lateral) through project within 0.05 m', () => {
+    for (let i = 0; i < track.samples.length; i += 3) {
+      for (const lat of [-3.5, 0, 2.5]) {
+        const s = track.samples[i].s
+        const pose = at(track, s, lat)
+        const hit = project(
+          track,
+          pose.x,
+          pose.y,
+          pose.z,
+          i,
+          track.samples[i].level,
+        )
+        const back = at(track, hit.s, hit.lateral)
+        expect(
+          Math.hypot(back.x - pose.x, back.y - pose.y, back.z - pose.z),
+        ).toBeLessThan(0.05)
+      }
+    }
+  })
+
+  it('matches bible corridor widths at named stations', () => {
+    const stations: [number, number, number][] = [
+      [30, 11, 11],
+      [170, 10, 10],
+      [280, 8, 8],
+      [420, 7, 7],
+      [470, 4.5, 4.5],
+      [560, 9, 9],
+      [650, 8, 8],
+      [770, 8, 8],
+      [820, 8, 8],
+      [970, 7, 7],
+      [1080, 10, 10],
+    ]
+    for (const [s, left, right] of stations) {
+      const c = corridor(track, s)
+      const pose = at(track, s)
+      expect(Math.abs(pose.leftW - left)).toBeLessThan(0.5)
+      expect(Math.abs(pose.rightW - right)).toBeLessThan(0.5)
+      expect(c.right - c.left).toBeGreaterThan(left + right)
+    }
+  })
+
+  it('keeps same-level roads clear of self-intersection', () => {
+    const n = track.samples.length
+    for (let i = 0; i < n; i++) {
+      const a = track.samples[i]
+      for (let j = i + 1; j < n; j++) {
+        const arc = Math.min(j - i, n - (j - i)) * 2
+        if (arc < 48) continue
+        const b = track.samples[j]
+        if (a.level !== b.level) continue
+        const d = Math.hypot(a.x - b.x, a.z - b.z)
+        const clear =
+          (a.leftW +
+            a.leftShoulder +
+            a.rightW +
+            a.rightShoulder +
+            (b.leftW + b.leftShoulder + b.rightW + b.rightShoulder)) /
+            2 +
+          4
+        expect(d).toBeGreaterThanOrEqual(clear)
+      }
+    }
+  })
+
+  it('keeps centreline radius and grade inside the authoring limits', () => {
+    const n = track.samples.length
+    for (let i = 0; i < n; i++) {
+      const p = track.samples[(i - 1 + n) % n]
+      const a = track.samples[i]
+      const b = track.samples[(i + 1) % n]
+      const ax = a.x - p.x
+      const az = a.z - p.z
+      const bx = b.x - a.x
+      const bz = b.z - a.z
+      const ang = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz))
+      const radius =
+        ang < 1e-6
+          ? Infinity
+          : (Math.hypot(ax, az) + Math.hypot(bx, bz)) / (2 * ang)
+      expect(radius).toBeGreaterThanOrEqual(9)
+      if (a.leftW + a.rightW >= 16) expect(radius).toBeGreaterThanOrEqual(12)
+      const ds = Math.hypot(b.x - a.x, b.z - a.z) || 1
+      const grade = Math.abs(b.y - a.y) / ds
+      const skip =
+        (a.zones & (GP_ZONE.ramp | GP_ZONE.glide)) !== 0 ||
+        (b.zones & (GP_ZONE.ramp | GP_ZONE.glide)) !== 0
+      if (!skip) expect(grade).toBeLessThanOrEqual(0.18)
+    }
+  })
+
+  it('places a respawn within 60 m behind every station', () => {
+    for (let s = 0; s < track.lapLength; s += 2) {
+      let best = Infinity
+      for (const r of track.respawns) {
+        const behind = (s - r.s + track.lapLength) % track.lapLength
+        if (behind < best) best = behind
+      }
+      expect(best).toBeLessThanOrEqual(60)
+    }
+  })
+
+  it('authors checkpoints at the contract stations', () => {
+    const marks = track.checkpoints.map((c) => c.s)
+    expect(marks).toContain(0)
+    expect(marks).toContain(280)
+    expect(marks).toContain(560)
+    expect(marks).toContain(860)
+    expect(
+      track.checkpoints.some((c) => c.kind === 'split' && c.s === 280),
+    ).toBe(true)
+    expect(track.checkpoints.some((c) => c.kind === 'lap')).toBe(true)
+  })
+
+  it('keeps every feature station inside the lap', () => {
+    const inside = (s: number) => s >= 0 && s < track.lapLength
+    for (const r of track.ramps) expect(inside(r.s)).toBe(true)
+    for (const g of track.glide) expect(inside(g.s)).toBe(true)
+    for (const u of track.updrafts) expect(inside(u.s)).toBe(true)
+    for (const r of track.rings) expect(inside(r.s)).toBe(true)
+    for (const p of track.pads) expect(inside(p.s)).toBe(true)
+    for (const w of track.water) {
+      expect(inside(w.s0)).toBe(true)
+      expect(w.s1).toBeGreaterThan(w.s0)
+      expect(w.s1).toBeLessThanOrEqual(track.lapLength)
+    }
+    for (const f of track.falls) {
+      expect(inside(f.s0)).toBe(true)
+      expect(f.s1).toBeGreaterThan(f.s0)
+    }
+    for (const b of track.boxes) expect(inside(b.s)).toBe(true)
+    for (const c of track.coins) expect(inside(c.s)).toBe(true)
+    for (const c of track.checkpoints) expect(inside(c.s)).toBe(true)
+    for (const r of track.respawns) expect(inside(r.s)).toBe(true)
+    for (const h of track.hazards) expect(inside(h.s)).toBe(true)
+    for (const s of track.introShots) expect(inside(s.s)).toBe(true)
+  })
+
+  it('separates overlapping samples by level when height differs', () => {
+    const n = track.samples.length
+    for (let i = 0; i < n; i++) {
+      const a = track.samples[i]
+      for (let j = i + 1; j < n; j++) {
+        const b = track.samples[j]
+        if (Math.hypot(a.x - b.x, a.z - b.z) < 8 && Math.abs(a.y - b.y) > 3)
+          expect(a.level).not.toBe(b.level)
+      }
+    }
+    const launch = at(track, 650)
+    const land = at(track, 770)
+    expect(land.y).toBeLessThan(launch.y)
+    const bed = at(track, 860)
+    expect(bed.y).toBeLessThan(track.water[0].yMax)
+    expect(track.samples[430].level).toBe(-1)
+  })
+
+  it('projects 10k hinted poses in under 20 ms', () => {
+    const poses = []
+    for (let i = 0; i < 10000; i++) {
+      const s = (i * 0.37) % track.lapLength
+      const p = at(track, s, 0.4)
+      poses.push({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        i: Math.floor(s / 2),
+        level: track.samples[Math.floor(s / 2)].level,
+      })
+    }
+    for (let i = 0; i < 200; i++)
+      project(
+        track,
+        poses[i].x,
+        poses[i].y,
+        poses[i].z,
+        poses[i].i,
+        poses[i].level,
+      )
+    const t0 = performance.now()
+    for (let i = 0; i < 10000; i++) {
+      const p = poses[i]
+      project(track, p.x, p.y, p.z, p.i, p.level)
+    }
+    expect(performance.now() - t0).toBeLessThan(20)
+  })
+
+  it('stores and clears the process-local GP track', () => {
+    expect(gpTrack()).toBeNull()
+    setGpTrack(track)
+    expect(gpTrack()).toBe(track)
+    setGpTrack(null)
+    expect(gpTrack()).toBeNull()
+  })
+})

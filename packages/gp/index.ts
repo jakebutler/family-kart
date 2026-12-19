@@ -49,3 +49,34 @@ export {
   TUNE_SPEC,
   type TuneRow,
 } from './tune'
+export {
+  GP_CLASSES,
+  GP_EVENT_KINDS,
+  GP_FLOWS,
+  GP_ITEMS,
+  GP_MODES,
+  GP_PROJ_KINDS,
+} from './types'
+export {
+  classScale,
+  STAT_BARS,
+  statsFor,
+  type KartBars,
+  type ClassScale,
+} from './stats'
+export {
+  applyGpView,
+  buildGpViewMsg,
+  compactGpView,
+  GP_FLAG,
+} from './view-codec'
+export {
+  compileTrack,
+  project,
+  at,
+  groundHeight,
+  corridor,
+  segmentIndex,
+} from './track'
+export { setGpTrack, gpTrack } from './session'
+export { fallsCourse } from './courses/falls'
