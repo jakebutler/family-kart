@@ -16,7 +16,7 @@ const scratch = blankSample()
 function sit(g: T.Object3D, track: GpTrack, s: number, lat: number, yOff = 0) {
   poseAt(track, s, lat, scratch)
   g.position.set(scratch.x, scratch.y + yOff, scratch.z)
-  g.rotation.y = scratch.yaw
+  g.rotation.y = -scratch.yaw
 }
 
 function depot() {
@@ -291,7 +291,7 @@ export function buildLandmarks(track: GpTrack) {
   const sunken = truck()
   poseAt(track, 848, 5.6, scratch)
   sunken.position.set(scratch.x, scratch.y, scratch.z)
-  sunken.rotation.y = scratch.yaw + 0.4
+  sunken.rotation.y = -scratch.yaw + 0.4
   sunken.rotation.z = 0.08
   root.add(sunken)
   for (let i = 0; i < 5; i++) {
@@ -304,7 +304,7 @@ export function buildLandmarks(track: GpTrack) {
     )
     poseAt(track, 842 + i * 2.4, 3.2 + (i % 2) * 2.4, scratch)
     log.position.set(scratch.x, scratch.y + 0.28, scratch.z)
-    log.rotation.set(0.1, scratch.yaw + 0.6 + i * 0.3, Math.PI / 2)
+    log.rotation.set(0.1, -scratch.yaw + 0.6 + i * 0.3, Math.PI / 2, 'YXZ')
     root.add(log)
   }
   const bird = owl()

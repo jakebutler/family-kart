@@ -82,7 +82,7 @@ export function buildLife(track: GpTrack) {
         yaw: scratch.yaw + (spot.lat > 0 ? -1.2 : 1.2),
       })
       dummy.position.set(scratch.x, scratch.y, scratch.z)
-      dummy.rotation.set(0, poses[i].yaw, 0)
+      dummy.rotation.set(0, -poses[i].yaw, 0, 'YXZ')
       dummy.scale.setScalar(1.28 + hash(i) * 0.18)
       dummy.updateMatrix()
       bodies.setMatrixAt(i, dummy.matrix)
@@ -111,7 +111,7 @@ export function buildLife(track: GpTrack) {
           p.y + 0.95,
           p.z + Math.sin(p.yaw) * 0.22,
         )
-        dummy.rotation.set(wave, p.yaw, 0.4)
+        dummy.rotation.set(wave, -p.yaw, 0.4, 'YXZ')
         dummy.scale.setScalar(1)
         dummy.updateMatrix()
         arms.setMatrixAt(n, dummy.matrix)

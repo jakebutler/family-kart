@@ -365,7 +365,7 @@ export function buildFx(caps: GpCaps) {
         }
         if (kart.driftOn && v > 8 && skidN < caps.skids) {
           dummy.position.set(kart.x, kart.y + 0.04, kart.z)
-          dummy.rotation.set(-Math.PI / 2, kart.yaw, 0)
+          dummy.rotation.set(-Math.PI / 2, -kart.yaw, 0, 'YXZ')
           dummy.scale.set(1, 1, 1)
           dummy.updateMatrix()
           skids.setMatrixAt(skidN, dummy.matrix)
@@ -377,7 +377,7 @@ export function buildFx(caps: GpCaps) {
             kart.y + 0.45,
             kart.z + Math.cos(kart.yaw) * 1.3,
           )
-          dummy.rotation.set(Math.PI / 2, kart.yaw, 0)
+          dummy.rotation.set(Math.PI / 2, -kart.yaw, 0, 'YXZ')
           dummy.scale.setScalar(0.8 + 0.3 * Math.sin(t * 24))
           dummy.updateMatrix()
           flames.setMatrixAt(fi++, dummy.matrix)
@@ -388,7 +388,7 @@ export function buildFx(caps: GpCaps) {
             kart.y + 0.8,
             kart.z + Math.sin(kart.yaw) * 0.8,
           )
-          dummy.rotation.set(0, kart.yaw, 0)
+          dummy.rotation.set(0, -kart.yaw, 0, 'YXZ')
           dummy.scale.set(1, 1, 1)
           dummy.updateMatrix()
           wind.setMatrixAt(wi++, dummy.matrix)
@@ -423,8 +423,9 @@ export function buildFx(caps: GpCaps) {
         dummy.position.set(p.x, p.y + 0.4, p.z)
         dummy.rotation.set(
           0,
-          p.yaw,
+          -p.yaw,
           kind === 'jay' ? Math.sin(t * 10) * 0.3 : 0,
+          'YXZ',
         )
         dummy.scale.setScalar(kind === 'jay' ? 1.25 : 1)
         dummy.updateMatrix()
@@ -433,7 +434,7 @@ export function buildFx(caps: GpCaps) {
         else if (kind === 'seeker' && counts.seeker < projN)
           seekers.setMatrixAt(counts.seeker++, dummy.matrix)
         else if (kind === 'jay' && counts.jay < projN) {
-          dummy.rotation.set(0.2, p.yaw, Math.sin(t * 12 + i) * 0.4)
+          dummy.rotation.set(0.2, -p.yaw, Math.sin(t * 12 + i) * 0.4, 'YXZ')
           dummy.updateMatrix()
           jays.setMatrixAt(counts.jay++, dummy.matrix)
           for (let k = 1; k <= 3 && trailI < 32; k++) {
@@ -452,7 +453,7 @@ export function buildFx(caps: GpCaps) {
         else if (kind === 'pie' && counts.pie < projN)
           pies.setMatrixAt(counts.pie++, dummy.matrix)
         else if (kind === 'salmon' && counts.salmon < projN) {
-          dummy.rotation.set(Math.PI / 2, p.yaw, 0)
+          dummy.rotation.set(Math.PI / 2, -p.yaw, 0, 'YXZ')
           dummy.updateMatrix()
           salmons.setMatrixAt(counts.salmon++, dummy.matrix)
         } else if (counts.misc < projN) {

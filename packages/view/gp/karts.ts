@@ -151,7 +151,7 @@ export function poseKart(
     if (k.trickKind)
       pitch += Math.sin(Math.min(1, k.airTicks / 18) * Math.PI) * 0.8
   }
-  view.root.rotation.set(pitch, yaw, roll)
+  view.root.rotation.set(pitch, -yaw, roll, 'YXZ')
   const lean = Math.max(
     -0.18,
     Math.min(0.18, -k.yawRate * 0.12 + k.driftAngle * 0.35),

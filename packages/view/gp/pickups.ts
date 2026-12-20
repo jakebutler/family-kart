@@ -149,7 +149,7 @@ export function buildPickups(track: GpTrack) {
         const p = track.pads[i]
         at(track, p.s, p.lateral, pose)
         dummy.position.set(pose.x, pose.y + 0.1, pose.z)
-        dummy.rotation.set(0, pose.yaw, 0)
+        dummy.rotation.set(0, -pose.yaw, 0, 'YXZ')
         dummy.scale.set(p.halfW * 2.15, 1.2, p.halfL * 2.15)
         dummy.updateMatrix()
         padMesh.setMatrixAt(i, dummy.matrix)
@@ -160,7 +160,7 @@ export function buildPickups(track: GpTrack) {
             pose.y + 0.22,
             pose.z + pose.tz * (k - 1) * 0.7,
           )
-          dummy.rotation.set(-Math.PI / 2, pose.yaw, 0)
+          dummy.rotation.set(-Math.PI / 2, -pose.yaw, 0, 'YXZ')
           dummy.scale.setScalar(pulse)
           dummy.updateMatrix()
           chev.setMatrixAt(i * 3 + k, dummy.matrix)
@@ -173,7 +173,7 @@ export function buildPickups(track: GpTrack) {
         const r = track.rings[i]
         at(track, r.s, r.lateral, pose)
         dummy.position.set(pose.x, r.y, pose.z)
-        dummy.rotation.set(0, pose.yaw, t * 0.8)
+        dummy.rotation.set(0, -pose.yaw, t * 0.8, 'YXZ')
         dummy.scale.setScalar(1)
         dummy.updateMatrix()
         ringMesh.setMatrixAt(i, dummy.matrix)

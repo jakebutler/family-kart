@@ -1052,7 +1052,7 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
   for (let i = 0; i < caps.shafts; i++) {
     poseAt(track, 818 + i * 20, i % 2 ? 8.4 : -8.4, scratch)
     dummy.position.set(scratch.x, scratch.y + 2.6, scratch.z)
-    dummy.rotation.set(0.18, scratch.yaw, 0.08)
+    dummy.rotation.set(0.18, -scratch.yaw, 0.08, 'YXZ')
     dummy.scale.set(1.4, 1, 1.4)
     dummy.updateMatrix()
     shafts.setMatrixAt(i, dummy.matrix)
@@ -1221,7 +1221,7 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
           scratch.y + 0.55 + Math.sin(t * 3 + i) * 0.35,
           scratch.z,
         )
-        dummy.rotation.set(Math.PI / 2, scratch.yaw, 0)
+        dummy.rotation.set(Math.PI / 2, -scratch.yaw, 0, 'YXZ')
         dummy.scale.setScalar(1.25)
         dummy.updateMatrix()
         salmon.setMatrixAt(i, dummy.matrix)

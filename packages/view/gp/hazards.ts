@@ -185,10 +185,10 @@ export function buildHazards(track: GpTrack) {
   const gates = [gate(), gate()]
   poseAt(track, 70, -13.2, scratch)
   gates[0].position.set(scratch.x, scratch.y, scratch.z)
-  gates[0].rotation.y = scratch.yaw
+  gates[0].rotation.y = -scratch.yaw
   poseAt(track, 86, 13.2, scratch)
   gates[1].position.set(scratch.x, scratch.y, scratch.z)
-  gates[1].rotation.y = scratch.yaw + Math.PI
+  gates[1].rotation.y = -scratch.yaw + Math.PI
   root.add(gates[0], gates[1])
 
   const logs: T.Group[] = []
@@ -248,7 +248,7 @@ export function buildHazards(track: GpTrack) {
 
   function place(obj: T.Object3D, p: GpHazardPose, yOff = 0) {
     obj.position.set(p.x, p.y + yOff, p.z)
-    obj.rotation.y = p.yaw
+    obj.rotation.y = -p.yaw
     obj.visible = p.active || p.cue
   }
 
@@ -269,7 +269,7 @@ export function buildHazards(track: GpTrack) {
           trainPose = p
           train.visible = true
           train.position.set(p.x, p.y, p.z)
-          train.rotation.y = p.yaw
+          train.rotation.y = -p.yaw
           const carsN = Math.max(3, Math.round((p.halfLength * 2) / 8) - 1)
           engine.position.set(0, 0, p.halfLength - 3.2)
           for (let c = 0; c < cars.length; c++) {
@@ -304,7 +304,7 @@ export function buildHazards(track: GpTrack) {
             foot.visible = false
             poseAt(track, 968, 12, scratch)
             footGhost.position.set(scratch.x, scratch.y, scratch.z)
-            footGhost.rotation.y = scratch.yaw
+            footGhost.rotation.y = -scratch.yaw
             footGhost.visible = true
           }
         } else if (p.kind === 'eagle') {
