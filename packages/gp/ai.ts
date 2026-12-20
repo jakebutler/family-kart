@@ -114,34 +114,18 @@ function placeOf(race: Race, seat: number) {
   return place
 }
 
-function nearestBehind(gp: GpState, self: GpKart) {
-  let best = 1e9
-  for (let i = 0; i < gp.karts.length; i++) {
-    const o = gp.karts[i]
-    if (o.seat === self.seat) continue
-    const dx = self.x - o.x
-    const dz = self.z - o.z
-    const dist = Math.hypot(dx, dz)
-    const fx = Math.sin(self.yaw)
-    const fz = -Math.cos(self.yaw)
-    const behind = -(dx * fx + dz * fz)
-    if (behind > 0.4 && dist < best) best = dist
-  }
-  return best
-}
-
-function nearestAhead(gp: GpState, self: GpKart) {
-  let best = 1e9
-  for (let i = 0; i < gp.karts.length; i++) {
-    const o = gp.karts[i]
-    if (o.seat === self.seat) continue
-    const dx = o.x - self.x
-    const dz = o.z - self.z
-    const dist = Math.hypot(dx, dz)
-    const fx = Math.sin(self.yaw)
-    const fz = -Math.cos(self.yaw)
-    const ahead = dx * fx + dz * fz
-    if (ahead > 0.4 && dist < best) best = dist
+function nearestOpponent(race: Race, self: GpKart, direction: 1 | -1) {
+  let best = Infinity
+  const fx = Math.sin(self.yaw)
+  const fz = -Math.cos(self.yaw)
+  for (const other of race.gp!.karts) {
+    if (other.seat === self.seat || other.mode === 'rescue') continue
+    const driver = race.karts.find((k) => k.seat === other.seat)
+    if (!driver || driver.finish !== null || driver.retired) continue
+    const dx = other.x - self.x
+    const dz = other.z - self.z
+    if ((dx * fx + dz * fz) * direction > 0.4)
+      best = Math.min(best, Math.hypot(dx, dz))
   }
   return best
 }
@@ -211,6 +195,9 @@ function itemThink(
 ): { use: boolean; hold: boolean; brake: boolean } {
   const gp = race.gp as GpState
   const out = { use: false, hold: false, brake: false }
+  // Stopping the roulette and firing the item require separate presses.
+  // Holding a backward throw would otherwise keep the brake engaged.
+  if (k.prevUse) return out
   if (k.rouletteTicks > 0) {
     const elapsed = gp.tune.rouletteTicks - k.rouletteTicks
     if (elapsed >= gp.tune.rouletteStopAfter) out.use = true
@@ -222,8 +209,8 @@ function itemThink(
     gpSample(race.seed, k.seat, GpChannel.cpuTrick + ((race.tick / 12) | 0)) >
     (skill === 'easy' ? 0.35 : 0.08)
   if (!ready && skill !== 'hard') return out
-  const behind = nearestBehind(gp, k)
-  const ahead = nearestAhead(gp, k)
+  const behind = nearestOpponent(race, k, -1)
+  const ahead = nearestOpponent(race, k, 1)
   const straight = curv < 0.12
   const leading = place === 1
   const backHalf = place >= Math.ceil(gp.karts.length / 2)
@@ -373,8 +360,7 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
     gas = true
     brake = false
     drift = false
-    if (k.y > 18) pitch = -1
-    else if (k.y < 8) pitch = 1
+    if (k.y > 27.5) pitch = -1
     else pitch = 0
   }
 

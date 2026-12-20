@@ -170,6 +170,23 @@ export const TUNE_SPEC: { [K in keyof GpTune]: TuneRow } = {
   logRollLife: row(240, 120, 360, 15, 'items'),
   fakePicnicWeight: row(0, 0, 20, 1, 'items'),
   waterCharge: row(0.9, 0.7, 1, 0.01, 'water'),
+  glidePopVy: row(2.85, 1.6, 4.5, 0.05, 'glide'),
+  glidePopTicks: row(14, 8, 22, 1, 'glide'),
+  glideHover: row(1.28, 0.8, 2.4, 0.02, 'glide'),
+  glideFollow: row(3.4, 1.6, 6, 0.1, 'glide'),
+  waterExitVy: row(3.6, 2, 5.5, 0.1, 'water'),
+  waterSurface: row(0.18, 0.05, 0.4, 0.01, 'water'),
+  camWaterBlend: row(0.4, 0.25, 0.6, 0.05, 'camera'),
+  steerRampIn: row(0.16, 0.08, 0.4, 0.01, 'grip'),
+  steerRampOut: row(0.34, 0.16, 0.6, 0.01, 'grip'),
+  steerRampAnalog: row(0.46, 0.22, 0.8, 0.01, 'grip'),
+  steerSpeedFalloff: row(0.52, 0.2, 0.9, 0.01, 'grip'),
+  wallSlideKeep: row(0.94, 0.8, 0.99, 0.01, 'speed'),
+  wallAlign: row(0.32, 0.1, 0.6, 0.01, 'speed'),
+  hazardKnock: row(7.2, 3, 12, 0.1, 'speed'),
+  camGlideFov: row(6.5, 3, 10, 0.5, 'camera'),
+  camGlideBlend: row(0.28, 0.16, 0.45, 0.02, 'camera'),
+  camWaterHeight: row(1.12, 0.7, 1.8, 0.02, 'camera'),
 }
 
 const KEYS = Object.keys(TUNE_SPEC) as (keyof GpTune)[]

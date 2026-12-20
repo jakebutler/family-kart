@@ -81,6 +81,7 @@ export type Status = {
     roulette: number
     spark: 0 | 1 | 2 | 3
     wrongWay: boolean
+    gliding?: boolean
     leaderLap?: number
     weather?: 0 | 1 | 2
     coach?: number

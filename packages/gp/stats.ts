@@ -1,6 +1,9 @@
 import { DEFAULT_TUNE } from './tune'
 import type { GpClass, GpStats } from './types'
 
+// Relative chassis sizes used by the render rigs and solid-wall clearance.
+export const KART_SCALE = [1, 0.9, 1.14, 0.98] as const
+
 export type KartBars = {
   seat: number
   driver: string
@@ -89,57 +92,51 @@ function map135(stat: number, a: number, b: number, c: number) {
   return b + ((c - b) * (s - 3)) / 2
 }
 
-export function classScale(klass: GpClass): ClassScale {
+export function classScale(klass: GpClass, tune = DEFAULT_TUNE): ClassScale {
   if (klass === 'picnic')
     return {
-      vmax: DEFAULT_TUNE.classPicnicVmax,
-      grip: DEFAULT_TUNE.classPicnicGrip,
-      accel: DEFAULT_TUNE.classPicnicAccel,
+      vmax: tune.classPicnicVmax,
+      grip: tune.classPicnicGrip,
+      accel: tune.classPicnicAccel,
     }
   if (klass === 'rally')
     return {
-      vmax: DEFAULT_TUNE.classRallyVmax,
-      grip: DEFAULT_TUNE.classRallyGrip,
-      accel: DEFAULT_TUNE.classRallyAccel,
+      vmax: tune.classRallyVmax,
+      grip: tune.classRallyGrip,
+      accel: tune.classRallyAccel,
     }
   if (klass === 'dash')
     return {
-      vmax: DEFAULT_TUNE.classDashVmax,
-      grip: DEFAULT_TUNE.classDashGrip,
-      accel: DEFAULT_TUNE.classDashAccel,
+      vmax: tune.classDashVmax,
+      grip: tune.classDashGrip,
+      accel: tune.classDashAccel,
     }
   return {
-    vmax: DEFAULT_TUNE.classGpVmax,
-    grip: DEFAULT_TUNE.classGpGrip,
-    accel: DEFAULT_TUNE.classGpAccel,
+    vmax: tune.classGpVmax,
+    grip: tune.classGpGrip,
+    accel: tune.classGpAccel,
   }
 }
 
-export function statsFor(seat: number, klass: GpClass = 'gp'): GpStats {
+export function statsFor(
+  seat: number,
+  klass: GpClass = 'gp',
+  tune = DEFAULT_TUNE,
+): GpStats {
   const i = ((seat % 4) + 4) % 4
   const bars = STAT_BARS[i]
-  const scale = classScale(klass)
+  const scale = classScale(klass, tune)
   return {
-    speed:
-      map135(
-        bars.speed,
-        DEFAULT_TUNE.vmax1,
-        DEFAULT_TUNE.vmax3,
-        DEFAULT_TUNE.vmax5,
-      ) * scale.vmax,
+    speed: map135(bars.speed, tune.vmax1, tune.vmax3, tune.vmax5) * scale.vmax,
     accel:
-      map135(
-        bars.accel,
-        DEFAULT_TUNE.accelTime1,
-        DEFAULT_TUNE.accelTime3,
-        DEFAULT_TUNE.accelTime5,
-      ) / scale.accel,
+      map135(bars.accel, tune.accelTime1, tune.accelTime3, tune.accelTime5) /
+      scale.accel,
     mass: map135(bars.weight, 0.78, 1, 1.28),
-    turnRate: map135(bars.handling, 1.55, DEFAULT_TUNE.turnRatePeak, 2.15),
-    grip: map135(bars.grip, 8, DEFAULT_TUNE.gripRoad, 14) * scale.grip,
+    turnRate: map135(bars.handling, 1.55, tune.turnRatePeak, 2.15),
+    grip: map135(bars.grip, 8, tune.gripRoad, 14) * scale.grip,
     mt: 1.12 - 0.06 * bars.mt,
-    offroad: map135(bars.offroad, 0.4, DEFAULT_TUNE.offroadGrass, 0.64),
-    glide: map135(bars.glide, 0.88, DEFAULT_TUNE.glideSink, 1.12),
+    offroad: map135(bars.offroad, 0.4, tune.offroadGrass, 0.64),
+    glide: map135(bars.glide, 0.88, tune.glideSink, 1.12),
     driftType: bars.driftType,
   }
 }

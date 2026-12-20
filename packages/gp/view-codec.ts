@@ -210,6 +210,9 @@ function applyKart(dst: GpKart, row: GpViewKart) {
   dst.lap = row[8] | 0
   dst.wrapS = row[9]
   dst.driftOn = (flags & GP_FLAG.driftOn) !== 0
+  dst.driftDir = row[14] ?? 0
+  dst.driftAngle = row[15] ?? 0
+  dst.yawRate = row[16] ?? 0
   dst.starTicks = flags & GP_FLAG.star ? 1 : 0
   dst.shrinkTicks = flags & GP_FLAG.shrink ? 1 : 0
   dst.inWater = (flags & GP_FLAG.inWater) !== 0
@@ -249,6 +252,9 @@ export function compactGpView(race: Race): GpView {
       idx(GP_ITEMS, k.item),
       k.coins | 0,
       k.driftTier | 0,
+      k.driftDir,
+      q2(k.driftAngle),
+      q2(k.yawRate),
     ])
   }
   const proj: GpViewProj[] = []
@@ -274,6 +280,8 @@ export function compactGpView(race: Race): GpView {
   }
   const view: GpView = {
     t: 'gpview',
+    klass: gp.klass,
+    hazards: gp.hazards !== false && !gp.school,
     tick: race.tick | 0,
     flow: idx(GP_FLOWS, gp.flow),
     karts,
@@ -383,7 +391,8 @@ export function applyGpView(
     countdownTick: src?.countdownTick ?? 0,
     lapLength,
     laps,
-    klass: src?.klass ?? 'gp',
+    klass: view.klass ?? src?.klass ?? 'gp',
+    hazards: view.hazards ?? src?.hazards,
     karts,
     projectiles,
     nextProjId: src?.nextProjId ?? 1,

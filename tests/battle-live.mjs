@@ -7,6 +7,40 @@ await rehearse(
   'battle-live',
   'mode=battle&cpu=1&difficulty=hard&tv=director',
   async ({ phone, tv, out, controls }) => {
+    // A separate room deliberately has no paired controllers.
+    const solo = await tv.context().browser().newPage()
+    await solo.goto(new URL('/host/', tv.url()).href)
+    await solo.locator('body[data-phase=lobby] #chooser').click()
+    await solo.locator('#battle').click()
+    await solo.locator('#apply:enabled', { hasText: 'Start battle' }).click()
+    await solo
+      .locator('body[data-phase=race] #game')
+      .waitFor({ timeout: 20000 })
+    assert.deepEqual(
+      await solo.evaluate(() => window.familyKart.race().cpu),
+      [1, 2, 3],
+    )
+    const position = () =>
+      solo.evaluate(() => {
+        const d = window.familyKart.race().arena.drivers[0]
+        return { x: d.x, z: d.z }
+      })
+    await solo.keyboard.down('ArrowDown')
+    await solo.waitForTimeout(1000)
+    const before = await position()
+    await solo.waitForTimeout(500)
+    const stopped = await position()
+    await solo.keyboard.up('ArrowDown')
+    await solo.keyboard.down('ArrowUp')
+    await solo.waitForTimeout(1000)
+    const moved = await position()
+    await solo.keyboard.up('ArrowUp')
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+    assert(
+      distance(stopped, moved) > distance(before, stopped) + 0.5,
+      'Keyboard acceleration must move the balloon kart after braking',
+    )
+    await solo.close()
     const start = Date.now()
     const log = (message) =>
       console.log(

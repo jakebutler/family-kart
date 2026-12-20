@@ -2,7 +2,17 @@
 
 ## Single player
 
-Choose **Single player**, a circuit and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**. Use ← and → or A and D to steer, Space or ↓ to brake and X to use a gift. Press S to see the other drivers and again to return to your chase camera. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done**, ready up on the phone and start on the Mac.
+For the original circuits, choose **Single player**, a circuit and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**. Use ← and → or A and D to steer, Space or ↓ to brake and X to use a gift. Press S to see the other drivers and again to return to your chase camera. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done**, ready up on the phone and start on the Mac.
+
+**Snoqualmie Falls GP** has its own controls. Choose **Single player**, **Snoqualmie Falls GP**, a driver and **Start solo**. Hold ↑ or W for gas, steer with ← and → or A and D, brake with ↓ and hold Space or Shift while turning to drift. Release to spend a charged boost. Use R to climb and ↓ to dive while gliding. Release both to follow the normal descent. C looks back.
+
+On a phone, slide the GP thumbstick left or right to steer. While gliding, push up to climb or down to dive. A diagonal move combines both. Lift your thumb to center the stick. Use **Swap sides** in the lobby for right-handed steering. Turn on **Auto gas** to free your other thumb for drifting and items.
+
+Press **X** to use the item shown under your driver name, or tap **ITEM** on a phone. The gold counter holds up to 10 coins. Each coin adds 0.35% to top speed and 2.5% to acceleration at the default settings.
+
+Press **T** during a solo GP to tune the active race. Start with one change at a time. Lower **Steering response** for gentler taps or increase **Road grip** to slide less. Press **T** again to close the panel. **Restart race** starts over with your changes. **Apply next race** keeps them for subsequent races until page reload. Use **Copy JSON** and **Load JSON** to keep a setup across reloads.
+
+For a keyboard arena match, leave phones disconnected and choose **Balloons** directly in race setup. Pick a driver and choose **Start battle** to face three computer drivers.
 
 You race three computer drivers. Use **Difficulty** after the race to change the challenge, or **Next** to keep driving. Try beating your own medal and time on each built-in track at each difficulty. The browser remembers your last solo difficulty when local storage is available.
 

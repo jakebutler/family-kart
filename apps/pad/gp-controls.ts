@@ -15,13 +15,12 @@ const held = {
   drift: false,
   item: false,
   look: false,
-  climb: false,
 }
 let autoGas = false
 let tiltOn = false
 let tiltSteer = 0
 let tiltReady = false
-let itemEdge = 0
+const owners = new Map<string, number>()
 let note = ''
 
 function remember(key: string, value?: string) {
@@ -45,28 +44,35 @@ export function gpTiltSteer() {
   return tiltOn && tiltReady ? tiltSteer : 0
 }
 
-export function gpItemUse() {
-  return itemEdge
-}
-
 export function gpNote() {
   return note
 }
 
-function bindHold(id: string, key: keyof typeof held, onEdge?: () => void) {
+function bindHold(
+  id: string,
+  key: keyof typeof held,
+  changed: () => void,
+  onEdge?: () => void,
+) {
   const node = el<HTMLButtonElement>(id)
   const down = (e: PointerEvent) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || owners.has(id)) return
     e.preventDefault()
+    owners.set(id, e.pointerId)
+    if (e.isTrusted) node.setPointerCapture(e.pointerId)
     held[key] = true
     node.classList.add('held')
     node.setAttribute('aria-pressed', 'true')
     onEdge?.()
+    changed()
   }
-  const up = () => {
+  const up = (e: PointerEvent) => {
+    if (owners.get(id) !== e.pointerId) return
+    owners.delete(id)
     held[key] = false
     node.classList.remove('held')
     node.setAttribute('aria-pressed', 'false')
+    changed()
   }
   node.addEventListener('pointerdown', down)
   node.addEventListener('pointerup', up)
@@ -74,7 +80,7 @@ function bindHold(id: string, key: keyof typeof held, onEdge?: () => void) {
   node.addEventListener('lostpointercapture', up)
 }
 
-export function mountGpPad(changed: () => void) {
+export function mountGpPad(changed: () => void, useItem: () => void) {
   autoGas = remember('kart:gpAutoGas') === '1'
   const box = el<HTMLInputElement>('autoGasOn')
   box.checked = autoGas
@@ -86,19 +92,14 @@ export function mountGpPad(changed: () => void) {
   bindHold('gas', 'gas', changed)
   bindHold('gpDrift', 'drift', changed)
   bindHold('look', 'look', changed)
-  bindHold('climb', 'climb', changed)
-  bindHold('item', 'item', () => {
-    itemEdge++
-    changed()
-  })
-  el('item').addEventListener('pointerup', changed)
+  bindHold('item', 'item', changed, useItem)
   el('tilt').onclick = () => void enableTilt(changed)
 }
 
 async function enableTilt(changed: () => void) {
   note = ''
   if (!window.isSecureContext) {
-    note = 'Tilt needs a secure phone link. Arrows still steer.'
+    note = 'Tilt needs a secure phone link. Use the stick to steer.'
     tiltOn = false
     el('tilt').setAttribute('aria-pressed', 'false')
     changed()
@@ -111,14 +112,14 @@ async function enableTilt(changed: () => void) {
     if (typeof orient.requestPermission === 'function') {
       const ok = await orient.requestPermission()
       if (ok !== 'granted') {
-        note = 'Tilt permission denied. Arrows still steer.'
+        note = 'Tilt permission denied. Use the stick to steer.'
         tiltOn = false
         changed()
         return
       }
     }
   } catch {
-    note = 'Tilt needs a secure phone link. Arrows still steer.'
+    note = 'Tilt needs a secure phone link. Use the stick to steer.'
     tiltOn = false
     changed()
     return
@@ -165,25 +166,28 @@ function onTilt(e: DeviceOrientationEvent) {
 }
 
 export function clearGpPad() {
-  held.gas = held.drift = held.item = held.look = held.climb = false
-  for (const id of ['gas', 'gpDrift', 'item', 'look', 'climb']) {
+  owners.clear()
+  held.gas = held.drift = held.item = held.look = false
+  for (const id of ['gas', 'gpDrift', 'item', 'look']) {
     const node = document.getElementById(id)
     node?.classList.remove('held')
     node?.setAttribute('aria-pressed', 'false')
   }
 }
 
-export function gpPadState(brake: boolean, glide: boolean): GpPadInput {
+export function gpPadState(pitch: number): GpPadInput {
   const drift = held.drift
-  const gas = autoGas ? !brake : held.gas || drift
+  // The host applies autoGas. Sending simulated gas here prevents the fresh
+  // neutral packet required after a countdown, pause or reconnect.
+  const gas = held.gas || drift
   return {
     gas,
     drift,
     itemHold: held.item,
     look: held.look,
-    climb: held.climb,
+    climb: pitch > 0.4,
     tilt: tiltOn,
-    pitch: glide ? (held.climb ? 1 : brake ? -1 : 0) : 0,
+    pitch,
   }
 }
 

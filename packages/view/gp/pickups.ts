@@ -42,6 +42,34 @@ function boxTex(fake: boolean) {
   })
 }
 
+function padTex() {
+  return canvasTex(
+    128,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#ff9a14'
+      ctx.fillRect(0, 0, w, h)
+      ctx.fillStyle = '#ffd24a'
+      ctx.fillRect(0, 0, 10, h)
+      ctx.fillRect(w - 10, 0, 10, h)
+      for (let i = 0; i < 4; i++) {
+        const y = i * 64
+        ctx.fillStyle = '#ffe56a'
+        ctx.beginPath()
+        ctx.moveTo(18, y + 50)
+        ctx.lineTo(w / 2, y + 10)
+        ctx.lineTo(w - 18, y + 50)
+        ctx.lineTo(w - 34, y + 50)
+        ctx.lineTo(w / 2, y + 26)
+        ctx.lineTo(34, y + 50)
+        ctx.closePath()
+        ctx.fill()
+      }
+    },
+    true,
+  )
+}
+
 export function buildPickups(track: GpTrack) {
   const root = new T.Group()
   const nBox = 28
@@ -63,13 +91,16 @@ export function buildPickups(track: GpTrack) {
   root.add(coinMesh)
 
   const pads = track.pads.length
+  const padMap = padTex()
   const padMesh = new T.InstancedMesh(
-    new T.BoxGeometry(1, 0.08, 1),
+    new T.PlaneGeometry(1, 1),
     new T.MeshLambertMaterial({
-      color: '#ffb428',
+      map: padMap,
+      color: '#ffffff',
       emissive: '#ff8a10',
-      emissiveIntensity: 0.55,
+      emissiveIntensity: 0.7,
       flatShading: true,
+      side: T.DoubleSide,
     }),
     pads,
   )
@@ -78,20 +109,12 @@ export function buildPickups(track: GpTrack) {
 
   const rings = track.rings.length
   const ringMesh = new T.InstancedMesh(
-    new T.TorusGeometry(1.4, 0.16, 6, 16),
+    new T.TorusGeometry(1, 0.16, 6, 16),
     new T.MeshLambertMaterial({ color: '#ffe14a', flatShading: true }),
     rings,
   )
   ringMesh.frustumCulled = false
   root.add(ringMesh)
-
-  const chev = new T.InstancedMesh(
-    new T.ConeGeometry(0.42, 0.95, 3),
-    new T.MeshBasicMaterial({ color: '#fff6c0' }),
-    pads * 3,
-  )
-  chev.frustumCulled = false
-  root.add(chev)
 
   return {
     root,
@@ -113,6 +136,7 @@ export function buildPickups(track: GpTrack) {
       boxMesh.instanceMatrix.needsUpdate = true
     },
     update(t: number, boxes: { cool: number }[], coins: { cool: number }[]) {
+      padMap.offset.y = (t * 0.85) % 1
       let bi = 0
       const rows = track.boxes
       const perPickup = boxes.length >= 28
@@ -148,33 +172,25 @@ export function buildPickups(track: GpTrack) {
       for (let i = 0; i < pads; i++) {
         const p = track.pads[i]
         at(track, p.s, p.lateral, pose)
-        dummy.position.set(pose.x, pose.y + 0.1, pose.z)
-        dummy.rotation.set(0, -pose.yaw, 0, 'YXZ')
-        dummy.scale.set(p.halfW * 2.15, 1.2, p.halfL * 2.15)
+        dummy.position.set(pose.x, pose.y + 0.13, pose.z)
+        dummy.rotation.set(
+          -Math.PI / 2 + pose.pitch,
+          -pose.yaw,
+          pose.bank,
+          'YXZ',
+        )
+        dummy.scale.set(p.halfW * 2.2, p.halfL * 2.2, 1)
         dummy.updateMatrix()
         padMesh.setMatrixAt(i, dummy.matrix)
-        for (let k = 0; k < 3; k++) {
-          const pulse = 0.7 + 0.3 * Math.sin(t * 8 + i + k)
-          dummy.position.set(
-            pose.x + pose.tx * (k - 1) * 0.7,
-            pose.y + 0.22,
-            pose.z + pose.tz * (k - 1) * 0.7,
-          )
-          dummy.rotation.set(-Math.PI / 2, -pose.yaw, 0, 'YXZ')
-          dummy.scale.setScalar(pulse)
-          dummy.updateMatrix()
-          chev.setMatrixAt(i * 3 + k, dummy.matrix)
-        }
       }
       padMesh.instanceMatrix.needsUpdate = true
-      chev.instanceMatrix.needsUpdate = true
 
       for (let i = 0; i < rings; i++) {
         const r = track.rings[i]
         at(track, r.s, r.lateral, pose)
         dummy.position.set(pose.x, r.y, pose.z)
         dummy.rotation.set(0, -pose.yaw, t * 0.8, 'YXZ')
-        dummy.scale.setScalar(1)
+        dummy.scale.setScalar(r.radius)
         dummy.updateMatrix()
         ringMesh.setMatrixAt(i, dummy.matrix)
       }

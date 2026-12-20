@@ -1,11 +1,20 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createRace } from '../packages/sim'
+import { gpBot } from '../packages/gp/ai'
+import { resolveContacts } from '../packages/gp/physics'
 import { gpSample, hashGp } from '../packages/gp/hash'
 import { fallsCourse } from '../packages/gp/courses/falls'
 import { initGp, stepGp } from '../packages/gp/race'
 import { setGpTrack } from '../packages/gp/session'
 import { gpRest, gpScriptedDrive } from '../packages/gp/testing'
-import { at, compileTrack, groundHeight, project } from '../packages/gp/track'
+import { hazardHit, hazardPoseLap } from '../packages/gp/hazards'
+import {
+  at,
+  corridor,
+  compileTrack,
+  groundHeight,
+  project,
+} from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
 import type { GpInit } from '../packages/gp/types'
 import type { Input } from '../packages/contracts'
@@ -90,6 +99,52 @@ function finiteKart(k: {
 }
 
 describe('GP physics', () => {
+  it('keeps lateral impact momentum and plays one bump for sustained contact', () => {
+    const race = boot([0, 1])
+    const gp = race.gp!
+    const [a, b] = gp.karts
+    Object.assign(a, { x: 0, y: 0, z: 0, yaw: 0, vx: 6, vz: -14 })
+    Object.assign(b, { x: 1, y: 0, z: 0, yaw: 0, vx: 0, vz: -14 })
+    resolveContacts(gp, 0)
+    expect(b.vx).toBeGreaterThan(1)
+    expect(a.vx).toBeLessThan(b.vx)
+    expect(gp.events.filter((e) => e.kind === 'bump')).toHaveLength(1)
+    for (let tick = 1; tick <= 60; tick++) {
+      a.x = 0
+      b.x = 1
+      a.vx = b.vx = 0
+      resolveContacts(gp, tick)
+    }
+    expect(gp.events.filter((e) => e.kind === 'bump')).toHaveLength(1)
+  })
+
+  it('applies class and grip tuning at race initialization', () => {
+    const tune = defaultTune()
+    const normal = boot([0], { klass: 'rally' }).gp!.karts[0].stats
+    tune.classRallyVmax = 1
+    tune.gripRoad = 13
+    const custom = boot([0], { klass: 'rally', tune }).gp!.karts[0].stats
+    expect(custom.speed).toBeGreaterThan(normal.speed)
+    expect(custom.grip).toBeGreaterThan(normal.grip)
+  })
+
+  it('releases the roulette button before firing and ignores parked rivals', () => {
+    const race = boot([0, 1])
+    go(race)
+    place(race, 0, 35, 0, 12)
+    place(race, 1, 42, 0, 12)
+    const k = race.gp!.karts[0]
+    k.item = 'bouncer'
+    k.prevUse = 1
+    expect(gpBot(race, 0, 'hard')).toMatchObject({ brake: false, use: false })
+    k.prevUse = 0
+    expect(gpBot(race, 0, 'hard')).toMatchObject({ brake: false, use: true })
+    place(race, 1, 28, 0, 12)
+    expect(gpBot(race, 0, 'hard')).toMatchObject({ brake: true, use: true })
+    race.karts[1].finish = 1000
+    expect(gpBot(race, 0, 'hard')).toMatchObject({ brake: false, use: false })
+  })
+
   it('hops to a peak near 0.32 m', () => {
     const race = boot([0])
     go(race)
@@ -156,6 +211,47 @@ describe('GP physics', () => {
     expect(after).toBeGreaterThan(before * 0.45)
   })
 
+  it('turns less than 40 degrees on a 0.5 s digital steer tap', () => {
+    const race = boot([0], { klass: 'rally' })
+    go(race)
+    place(race, 0, 40, 0, 12)
+    const k = race.gp!.karts[0]
+    const yaw0 = k.yaw
+    const inputs = new Map<number, Input>([
+      [0, { steer: 1, brake: false, gas: true, drift: false }],
+    ])
+    for (let i = 0; i < 30; i++) stepGp(race, inputs)
+    inputs.set(0, { steer: 0, brake: false, gas: true, drift: false })
+    for (let i = 0; i < 12; i++) stepGp(race, inputs)
+    const turned = Math.abs(k.yaw - yaw0)
+    expect(turned).toBeGreaterThan(0.18)
+    expect(turned).toBeLessThan((40 * Math.PI) / 180)
+  })
+
+  it('slides along a rail after a shallow hit instead of pinning', () => {
+    const race = boot([0])
+    go(race)
+    place(race, 0, 40, 8.6, 17)
+    const k = race.gp!.karts[0]
+    k.yaw += 0.18
+    k.vx = Math.sin(k.yaw) * 17
+    k.vz = -Math.cos(k.yaw) * 17
+    const inputs = new Map<number, Input>([
+      [0, { steer: 0.15, brake: false, gas: true, drift: false }],
+    ])
+    let hit = false
+    for (let i = 0; i < 90; i++) {
+      stepGp(race, inputs)
+      if (race.gp!.events.some((e) => e.kind === 'wall' || e.kind === 'scrape'))
+        hit = true
+    }
+    const v = Math.hypot(k.vx, k.vz)
+    expect(hit).toBe(true)
+    expect(v).toBeGreaterThan(8)
+    expect(k.mode).toBe('ground')
+    expect(race.karts[0].resets).toBe(0)
+  })
+
   it('stays finite through 600 gpSample-driven ticks', () => {
     const race = boot([0, 1, 2, 3])
     go(race)
@@ -173,6 +269,27 @@ describe('GP physics', () => {
       }
       stepGp(race, inputs)
       for (const k of race.gp!.karts) expect(finiteKart(k)).toBe(true)
+    }
+  })
+
+  it('keeps the angled large kart inside both underwater walls and the culvert taper', () => {
+    const race = boot([2])
+    go(race)
+    const k = race.gp!.karts[0]
+    for (const s of [820, 836, 850, 868, 888]) {
+      for (const side of [-1, 1]) {
+        const bounds = corridor(track, s)
+        const edge = side < 0 ? bounds.left : bounds.right
+        place(race, 2, s, edge - side * 0.4, 0)
+        k.yaw += side * 0.65
+        k.inWater = true
+        stepGp(race, new Map())
+        const h = project(track, k.x, k.y, k.z, k.projI, -1)
+        const corrected = corridor(track, h.s)
+        expect(k.mode).not.toBe('rescue')
+        expect(h.lateral).toBeGreaterThanOrEqual(corrected.left + 1.42)
+        expect(h.lateral).toBeLessThanOrEqual(corrected.right - 1.42)
+      }
     }
   })
 
@@ -289,5 +406,115 @@ describe('GP physics', () => {
     expect(fell).toBe(false)
     expect(k.wrapS).toBeGreaterThan(758)
     expect(k.mode as string).not.toBe('rescue')
+  })
+
+  it('glides with a small launch rise and then a steady descent', () => {
+    const race = boot([0])
+    go(race)
+    place(race, 0, 640, 0, 20)
+    const k = race.gp!.karts[0]
+    const inputs = new Map<number, Input>()
+    let launched = false
+    let peak = -Infinity
+    let launchY = 0
+    let dropThenClimb = 0
+    let falling = false
+    let prevY = k.y
+    for (let i = 0; i < 480; i++) {
+      const drive = gpScriptedDrive(race, 0)
+      drive.pitch = 0
+      drive.gas = true
+      inputs.set(0, drive)
+      stepGp(race, inputs)
+      if (k.mode === 'glide') {
+        if (!launched) {
+          launched = true
+          launchY = k.y
+        }
+        if (k.y > peak) peak = k.y
+        if (k.y < prevY - 0.02) falling = true
+        if (falling && k.y > prevY + 0.04) dropThenClimb++
+        prevY = k.y
+      }
+      if (launched && k.mode === 'ground' && k.wrapS > 760) break
+    }
+    expect(launched).toBe(true)
+    expect(peak - launchY).toBeLessThan(1.4)
+    expect(peak - launchY).toBeGreaterThan(0.15)
+    expect(dropThenClimb).toBe(0)
+    expect(k.wrapS).toBeGreaterThan(758)
+    expect(k.mode as string).not.toBe('rescue')
+  })
+
+  it('counts wall pinning once per tick including the contact pass', () => {
+    const race = boot()
+    go(race)
+    const k = race.gp!.karts[0]
+    const road = at(track, 40, 0)
+    for (let tick = 1; tick <= 3; tick++) {
+      place(race, 0, 40, road.rightW + 3, 0)
+      stepGp(race, new Map())
+      expect(k.wallPin).toBe(tick)
+    }
+    place(race, 0, 40, 0, 0)
+    stepGp(race, new Map())
+    expect(k.wallPin).toBe(0)
+  })
+
+  it('stops a kart at the train instead of letting it drive through', () => {
+    const race = boot([0], { hazards: true, klass: 'rally' })
+    go(race)
+    const k = race.gp!.karts[0]
+    const brake = new Map<number, Input>([
+      [0, { steer: 0, brake: true, gas: false }],
+    ])
+    let trainOn = false
+    for (let i = 0; i < 3000; i++) {
+      const train = hazardPoseLap(
+        track,
+        race.tick,
+        true,
+        Math.max(1, race.gp!.leaderLap || 1),
+        'rally',
+      ).find((p) => p.kind === 'train')!
+      if (train.active) {
+        trainOn = true
+        break
+      }
+      stepGp(race, brake)
+    }
+    expect(trainOn).toBe(true)
+    place(race, 0, 62, 0, 16)
+    k.invulnTicks = 0
+    k.lap = 1
+    const inputs = new Map<number, Input>([
+      [0, { steer: 0, brake: false, gas: true, drift: false }],
+    ])
+    let maxS = k.wrapS
+    let crashed = false
+    let inside = false
+    let recoil = false
+    for (let i = 0; i < 180; i++) {
+      stepGp(race, inputs)
+      if (k.wrapS > maxS) maxS = k.wrapS
+      if (race.gp!.events.some((e) => e.kind === 'crash' || e.kind === 'spin'))
+        crashed = true
+      const train = hazardPoseLap(
+        track,
+        race.tick - 1,
+        true,
+        Math.max(1, race.gp!.leaderLap || 1),
+        'rally',
+      ).find((p) => p.kind === 'train')!
+      if (race.gp!.events.some((e) => e.kind === 'crash')) {
+        const road = at(track, 78, 0)
+        recoil ||= k.vx * road.tx + k.vz * road.tz < -1
+      }
+      if (train.active && hazardHit(train, k.x, k.z, 0.15)) inside = true
+    }
+    expect(crashed).toBe(true)
+    expect(recoil).toBe(true)
+    expect(inside).toBe(false)
+    expect(maxS).toBeLessThan(82)
   })
 })

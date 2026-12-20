@@ -592,10 +592,10 @@ function blankCourse(pins: GpPin[]): GpCourse {
       { s: 742, lateral: 0, radius: 4, lift: 3.5 },
     ],
     rings: [
-      { s: 684, lateral: 0, y: 22.5, radius: 1.4 },
-      { s: 710, lateral: -2.2, y: 20, radius: 1.4 },
-      { s: 736, lateral: 2, y: 17.2, radius: 1.4 },
-      { s: 758, lateral: 0, y: 14, radius: 1.4 },
+      { s: 684, lateral: 0, y: 21.7, radius: 2.1 },
+      { s: 710, lateral: -2.2, y: 15.6, radius: 2.1 },
+      { s: 736, lateral: 2, y: 9.5, radius: 2.1 },
+      { s: 758, lateral: 0, y: 4.4, radius: 2.1 },
     ],
     pads: [
       { s: 632, lateral: 0, halfW: 2.2, halfL: 2.4 },

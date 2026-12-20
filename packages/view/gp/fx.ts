@@ -224,12 +224,69 @@ export function buildFx(caps: GpCaps) {
   sparkle.frustumCulled = false
   root.add(sparkle)
 
+  const whooshN = 20
+  const whoosh = new T.InstancedMesh(
+    new T.PlaneGeometry(0.1, 1.8),
+    new T.MeshBasicMaterial({
+      color: '#e8f8ff',
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+    whooshN,
+  )
+  whoosh.frustumCulled = false
+  root.add(whoosh)
+
+  const splashN = 28
+  const splash = new T.InstancedMesh(
+    new T.SphereGeometry(0.14, 5, 4),
+    new T.MeshBasicMaterial({
+      color: '#d8ffff',
+      transparent: true,
+      opacity: 0.7,
+      depthWrite: false,
+    }),
+    splashN,
+  )
+  splash.frustumCulled = false
+  root.add(splash)
+  const whooshLife: {
+    x: number
+    y: number
+    z: number
+    yaw: number
+    life: number
+  }[] = []
+  const splashLife: { x: number; y: number; z: number; life: number }[] = []
+  let lastFxTick = -1
+
   const rainPos = new Float32Array(caps.rain * 3)
   for (let i = 0; i < caps.rain; i++) {
     rainPos[i * 3] = (hash(i * 1.7) - 0.5) * 40
     rainPos[i * 3 + 1] = hash(i * 2.3) * 16
     rainPos[i * 3 + 2] = (hash(i * 3.1) - 0.5) * 40
   }
+
+  // Ground dust / extra skid marks (drive feel). Separate from glide/water FX.
+  const dustN = caps.phone ? 28 : 56
+  const dust = new T.InstancedMesh(
+    new T.SphereGeometry(0.16, 5, 4),
+    new T.MeshBasicMaterial({
+      color: '#c4b49a',
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    }),
+    dustN,
+  )
+  dust.frustumCulled = false
+  root.add(dust)
+  let dustI = 0
+  const dustLife = new Float32Array(dustN)
+  const dustPos = new Float32Array(dustN * 3)
+  const dustVel = new Float32Array(dustN * 3)
 
   let skidN = 0
   const color = new T.Color()
@@ -371,6 +428,28 @@ export function buildFx(caps: GpCaps) {
           skids.setMatrixAt(skidN, dummy.matrix)
           skidN = (skidN + 1) % caps.skids
         }
+        const offroad =
+          kart.surface === 'grass' ||
+          kart.surface === 'dirt' ||
+          kart.mode === 'spin'
+        const puff =
+          (offroad && v > 6) ||
+          (kart.driftOn && v > 10) ||
+          kart.groundedTicks === 1
+        if (puff) {
+          const slot = dustI++ % dustN
+          dustLife[slot] = 1
+          dustPos[slot * 3] =
+            kart.x - Math.sin(kart.yaw) * 0.85 + (hash(slot + t) - 0.5) * 0.4
+          dustPos[slot * 3 + 1] = kart.y + 0.12
+          dustPos[slot * 3 + 2] =
+            kart.z +
+            Math.cos(kart.yaw) * 0.85 +
+            (hash(slot * 1.7 + t) - 0.5) * 0.4
+          dustVel[slot * 3] = (hash(slot * 2.1) - 0.5) * 1.4
+          dustVel[slot * 3 + 1] = 0.8 + hash(slot * 3.3) * 0.8
+          dustVel[slot * 3 + 2] = (hash(slot * 4.4) - 0.5) * 1.4
+        }
         if ((kart.boostTicks > 0 || kart.starTicks > 0) && fi < 16) {
           dummy.position.set(
             kart.x - Math.sin(kart.yaw) * 1.3,
@@ -405,6 +484,27 @@ export function buildFx(caps: GpCaps) {
       flames.instanceMatrix.needsUpdate = true
       wind.instanceMatrix.needsUpdate = true
       skids.instanceMatrix.needsUpdate = true
+
+      let di = 0
+      for (let i = 0; i < dustN; i++) {
+        if (dustLife[i] <= 0) continue
+        dustLife[i] -= 0.045
+        dustPos[i * 3] += dustVel[i * 3] * 0.016
+        dustPos[i * 3 + 1] += dustVel[i * 3 + 1] * 0.016
+        dustPos[i * 3 + 2] += dustVel[i * 3 + 2] * 0.016
+        dummy.position.set(
+          dustPos[i * 3],
+          dustPos[i * 3 + 1],
+          dustPos[i * 3 + 2],
+        )
+        dummy.rotation.set(0, 0, 0)
+        dummy.scale.setScalar(0.55 + (1 - dustLife[i]) * 1.1)
+        dummy.updateMatrix()
+        dust.setMatrixAt(di++, dummy.matrix)
+      }
+      dust.count = di
+      dust.visible = di > 0
+      dust.instanceMatrix.needsUpdate = true
 
       const counts = {
         bouncer: 0,
@@ -477,13 +577,77 @@ export function buildFx(caps: GpCaps) {
       if (misc.instanceColor) misc.instanceColor.needsUpdate = true
       hide(jayTrail, trailI, 32)
 
-      if (events)
+      if (events) {
+        const tick = events[0]?.tick ?? lastFxTick
+        const fresh = tick !== lastFxTick
+        if (fresh) lastFxTick = tick
         for (const e of events) {
           const kart = karts.find((k) => k.seat === e.seat) ?? karts[0]
           if (!kart) continue
           if (e.kind === 'box') spawn(kart.x, kart.y + 1.2, kart.z, false)
           if (e.kind === 'coin') spawn(kart.x, kart.y + 0.9, kart.z, true)
+          if (!fresh) continue
+          if (e.kind === 'glideOn')
+            whooshLife.push({
+              x: kart.x,
+              y: kart.y + 1.4,
+              z: kart.z,
+              yaw: kart.yaw,
+              life: 1,
+            })
+          if (e.kind === 'waterIn' || e.kind === 'waterOut')
+            splashLife.push({
+              x: kart.x,
+              y: 0.2,
+              z: kart.z,
+              life: 1,
+            })
         }
+      }
+      let wiWhoosh = 0
+      for (let i = whooshLife.length - 1; i >= 0; i--) {
+        const w = whooshLife[i]
+        w.life -= 0.055
+        if (w.life <= 0) {
+          whooshLife.splice(i, 1)
+          continue
+        }
+        for (let n = 0; n < 5 && wiWhoosh < whooshN; n++) {
+          dummy.position.set(
+            w.x - Math.sin(w.yaw) * (0.6 + n * 0.35),
+            w.y + n * 0.08,
+            w.z + Math.cos(w.yaw) * (0.6 + n * 0.35),
+          )
+          dummy.rotation.set(0.2, -w.yaw, 0, 'YXZ')
+          dummy.scale.setScalar(w.life)
+          dummy.updateMatrix()
+          whoosh.setMatrixAt(wiWhoosh++, dummy.matrix)
+        }
+      }
+      hide(whoosh, wiWhoosh, whooshN)
+      let siSplash = 0
+      for (let i = splashLife.length - 1; i >= 0; i--) {
+        const s = splashLife[i]
+        s.life -= 0.04
+        if (s.life <= 0) {
+          splashLife.splice(i, 1)
+          continue
+        }
+        for (let n = 0; n < 7 && siSplash < splashN; n++) {
+          const ang = (n / 7) * Math.PI * 2
+          const rad = (1 - s.life) * 1.6
+          dummy.position.set(
+            s.x + Math.cos(ang) * rad,
+            s.y + (1 - s.life) * 1.4,
+            s.z + Math.sin(ang) * rad,
+          )
+          dummy.rotation.set(0, 0, 0)
+          dummy.scale.setScalar(0.6 + s.life * 0.8)
+          dummy.updateMatrix()
+          splash.setMatrixAt(siSplash++, dummy.matrix)
+        }
+      }
+      hide(splash, siSplash, splashN)
       if (boxes) {
         if (lastBox.length !== boxes.length) lastBox = boxes.map((b) => b.cool)
         else

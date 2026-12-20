@@ -122,6 +122,31 @@ describe('GP hazards', () => {
     expect(active!.halfLength).toBeGreaterThan(sample.leftW)
   })
 
+  it('moves the train across the closed crossing without a jump at the warning', () => {
+    const def = track.hazards.find((h) => h.kind === 'train')!
+    const road = at(track, def.s, 0)
+    for (const lap of [1, 2, 3]) {
+      let previous = -Infinity
+      for (let tick = def.periodTicks - 360; tick < def.periodTicks; tick++) {
+        const pose = poseAt(hazardPoseLap(track, tick, true, lap), 'train')!
+        const lat =
+          (pose.x - road.x) * Math.cos(road.yaw) +
+          (pose.z - road.z) * Math.sin(road.yaw) +
+          pose.trainOffset!
+        if (pose.active) {
+          expect(pose.gateClosure).toBe(1)
+          expect(lat - previous).toBeGreaterThan(0)
+          expect(lat - previous).toBeLessThan(0.4)
+          if (tick === def.periodTicks - 1)
+            expect(lat - pose.halfLength).toBeGreaterThan(road.rightW)
+        } else {
+          expect(lat + pose.halfLength).toBeLessThan(-road.leftW)
+        }
+        previous = lat
+      }
+    }
+  })
+
   it('repeats on each hazard period', () => {
     for (const def of track.hazards) {
       const period = Math.max(1, def.periodTicks)

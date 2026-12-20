@@ -108,6 +108,7 @@ export function mountControls(
   })
   const steering = keys.left.parentElement!
   steering.addEventListener('pointerdown', (event) => {
+    if (steering.closest('.gp')) return
     if (event.target === steering || (event.target as Element).closest('#rail'))
       press(event)
   })
@@ -116,7 +117,7 @@ export function mountControls(
   }
   window.addEventListener('lostpointercapture', release)
   window.addEventListener('pointerup', release)
-  window.addEventListener('pointercancel', clear)
+  window.addEventListener('pointercancel', release)
   const keyFor = (event: KeyboardEvent): Key | undefined => {
     if (event.key === 'ArrowLeft') return 'left'
     if (event.key === 'ArrowRight') return 'right'

@@ -36,7 +36,7 @@ const shadowTx = (() => {
     depthWrite: false,
   })
 })()
-function tires(body: T.Group, wheels: T.Group, seat: number) {
+function tires(rear: T.Group, wheels: T.Group, seat: number, rolling: boolean) {
   const rim = ['#ffbc28', '#41f5ff', '#feb32a', '#b3ff29'][seat]
   const rubber = '#121932'
   const wheelStyle = [
@@ -45,14 +45,21 @@ function tires(body: T.Group, wheels: T.Group, seat: number) {
     { x: 0.718, front: 0.379, rear: 0.414, width: 0.45 },
     { x: 0.685, front: 0.307, rear: 0.386, width: 0.413 },
   ][seat]
+  const pivots: T.Group[] = []
+  const spins: T.Group[] = []
+  const radii: number[] = []
   for (const s of sides)
     for (const z of sides) {
-      const wheel = group(
-        z === 1 ? body : wheels,
+      const pivot = group(
+        z === 1 ? rear : wheels,
         s * wheelStyle.x,
         (z === 1 ? wheelStyle.rear : wheelStyle.front) + 0.013,
         z * 0.626,
       )
+      const wheel = rolling ? group(pivot, 0, 0, 0) : pivot
+      if (rolling && z < 0) pivots.push(pivot)
+      spins.push(wheel)
+      radii.push(z === 1 ? wheelStyle.rear : wheelStyle.front)
       const r = z === 1 ? wheelStyle.rear : wheelStyle.front
       const width = wheelStyle.width
       const x = s * (width / 2)
@@ -115,7 +122,25 @@ function tires(body: T.Group, wheels: T.Group, seat: number) {
           r * 0.39,
         ).rotation.x = -a
       }
+      if (rolling) {
+        for (let i = 0; i < 8; i++) {
+          const a = (Math.PI * i) / 4
+          box(
+            wheel,
+            '#2a3348',
+            0,
+            Math.sin(a) * r,
+            Math.cos(a) * r,
+            width * 0.8,
+            0.06,
+            0.11,
+          ).rotation.x = -a
+        }
+        box(wheel, rim, x * 1.38, r * 0.4, 0, 0.045, r * 0.68, 0.045)
+        batch(wheel)
+      }
     }
+  return { spins, radii, pivots }
 }
 function suit(g: T.Group, seat: number) {
   const c = colors[seat],
@@ -142,15 +167,16 @@ function suit(g: T.Group, seat: number) {
     oval(arm, seat === 2 ? '#b85022' : white, 0, 0, -0.28, 0.129, 0.127, 0.154)
   }
 }
-export function buildKart(seat: number) {
+export function buildKart(seat: number, rolling = false) {
   const kart = new T.Group(),
     body = new T.Group(),
-    wheels = new T.Group()
+    wheels = new T.Group(),
+    rear = new T.Group()
   const shadow = new T.Mesh(new T.PlaneGeometry(2.935, 3.145), shadowTx)
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.065
   kart.add(shadow)
-  tires(body, wheels, seat)
+  const rolled = tires(rolling ? rear : body, wheels, seat, rolling)
   soft(body, dark, 0, 0.322, 0, 1.27, 0.249, 1.772, 0.087)
   if (seat === 0) formula(body)
   else if (seat === 1) jet(body)
@@ -158,7 +184,8 @@ export function buildKart(seat: number) {
   else roadster(body)
   suit(body, seat)
   batch(body)
-  batch(wheels)
+  if (rolling) kart.add(rear)
+  else batch(wheels)
   const pilot = driver(body, seat)
   const exhaust = boostJets(body, seat)
   // Separate movable assemblies. All offsets derive from simulation time
@@ -172,7 +199,15 @@ export function buildKart(seat: number) {
   }
   animate(0, 0, 0, false)
   kart.add(body, wheels)
-  return { kart, body, wheels, animate }
+  return {
+    kart,
+    body,
+    wheels,
+    animate,
+    pivots: rolled.pivots,
+    spins: rolled.spins,
+    radii: rolled.radii,
+  }
 }
 
 // Blaze • open-wheel single seater, broad wing and central turbine.

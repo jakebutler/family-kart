@@ -876,7 +876,7 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
 
   const sandMap = sandTex()
   const bed = meshOf(
-    riverRibbon(track, -3.48, 14, false, new T.Color('#c4b48a')).geo(true),
+    riverRibbon(track, -3.68, 14, false, new T.Color('#c4b48a')).geo(true),
     new T.MeshLambertMaterial({
       map: sandMap,
       vertexColors: true,
@@ -922,13 +922,13 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
   const causticMat = new T.MeshBasicMaterial({
     map: causticMap,
     transparent: true,
-    opacity: caps.caustics ? 0.38 : 0,
+    opacity: caps.caustics ? 0.52 : 0,
     depthWrite: false,
     blending: T.AdditiveBlending,
     side: T.DoubleSide,
   })
   const caustics = meshOf(
-    riverRibbon(track, -3.32, 13, false, new T.Color('#b8fff0')).geo(true),
+    riverRibbon(track, -3.48, 13, false, new T.Color('#b8fff0')).geo(true),
     causticMat,
   )
   caustics.visible = false
@@ -1007,7 +1007,13 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
   root.add(kelp)
   const kelpPose = new Float32Array(kelpN * 4)
   for (let i = 0; i < kelpN; i++) {
-    poseAt(track, 808 + hash(i * 3) * 88, (hash(i * 5) - 0.5) * 16, scratch)
+    const station = 808 + hash(i * 3) * 88
+    poseAt(track, station, 0, scratch)
+    const margin =
+      i % 2
+        ? scratch.rightW + scratch.rightShoulder
+        : scratch.leftW + scratch.leftShoulder
+    poseAt(track, station, (i % 2 ? 1 : -1) * (margin + 0.95), scratch)
     kelpPose[i * 4] = scratch.x
     kelpPose[i * 4 + 1] = scratch.y
     kelpPose[i * 4 + 2] = scratch.z
@@ -1023,7 +1029,13 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
   bedRocks.frustumCulled = false
   bedRocks.visible = false
   for (let i = 0; i < rockN; i++) {
-    poseAt(track, 812 + hash(i * 4) * 84, (hash(i * 6) - 0.5) * 14, scratch)
+    const station = 812 + hash(i * 4) * 84
+    poseAt(track, station, 0, scratch)
+    const margin =
+      i % 2
+        ? scratch.rightW + scratch.rightShoulder
+        : scratch.leftW + scratch.leftShoulder
+    poseAt(track, station, (i % 2 ? 1 : -1) * (margin + 0.95), scratch)
     dummy.position.set(scratch.x, scratch.y + 0.2, scratch.z)
     dummy.rotation.set(hash(i) * 2, hash(i * 2) * 3, hash(i * 3))
     dummy.scale.set(1 + hash(i) * 0.8, 0.55 + hash(i * 2) * 0.4, 1)
@@ -1039,7 +1051,7 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
     new T.MeshBasicMaterial({
       color: '#d8fff4',
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.34,
       depthWrite: false,
       side: T.DoubleSide,
       blending: T.AdditiveBlending,
@@ -1076,6 +1088,26 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
   overlay.visible = false
   root.add(overlay)
 
+  const splashN = 32
+  const splash = new T.InstancedMesh(
+    new T.SphereGeometry(0.16, 5, 4),
+    new T.MeshBasicMaterial({
+      color: '#e8ffff',
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    }),
+    splashN,
+  )
+  splash.frustumCulled = false
+  splash.visible = false
+  root.add(splash)
+  const splashLife = new Float32Array(splashN)
+  const splashPos = new Float32Array(splashN * 3)
+  const splashVel = new Float32Array(splashN * 3)
+  let splashI = 0
+  const wetWas = [false, false, false, false]
+
   const mistPos = new Float32Array(mistN * 3)
   for (let i = 0; i < mistN; i++) {
     mistPos[i * 3] = a.x + falls.fx * 6 + (hash(i * 1.3) - 0.5) * 18
@@ -1097,6 +1129,7 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
   }
 
   let underOn = false
+  let underAmt = 0
 
   return {
     root,
@@ -1112,17 +1145,29 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
         underOn ||
         dx * dx + dz * dz < 340 * 340 ||
         rx * rx + rz * rz < 180 * 180
-      overlay.visible = underOn
-      if (!underOn) return
+      overlay.visible = underAmt > 0.04
+      if (underAmt <= 0.04) return
       const dist = 0.42
       overlay.position.copy(cam.position)
       overlay.quaternion.copy(cam.quaternion)
       overlay.translateZ(-dist)
       const h = 2 * Math.tan((cam.fov * Math.PI) / 360) * dist * 1.2
       overlay.scale.set(h * cam.aspect, h, 1)
+      ;(overlay.material as T.MeshBasicMaterial).opacity = 0.08 + underAmt * 0.2
     },
-    update(t: number, lap: number, underWater: boolean, karts?: GpKart[]) {
-      underOn = underWater
+    update(
+      t: number,
+      lap: number,
+      underWater: boolean | number,
+      karts?: GpKart[],
+    ) {
+      underAmt =
+        typeof underWater === 'number'
+          ? Math.max(0, Math.min(1, underWater))
+          : underWater
+            ? 1
+            : 0
+      underOn = underAmt > 0.12
       for (let i = 0; i < 3; i++) maps[i].offset.y = (t * speeds[i]) % 1
       foamMap.offset.x = (t * 0.22) % 1
       foamMap.offset.y = (t * 0.08) % 1
@@ -1134,19 +1179,22 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
       sandMap.offset.x = 0
       const rainOp = lap >= 3 ? 0.46 : lap === 2 ? 0.16 : 0.24
       ;(rainbow.material as T.MeshBasicMaterial).opacity = rainOp
-      river.visible = !underWater
-      pond.visible = !underWater
-      under.visible = underWater
-      ceiling.visible = underWater
-      bed.visible = underWater
-      caustics.visible = caps.caustics && underWater
-      kartGlow.visible = caps.caustics && underWater
-      shafts.visible = underWater && caps.shafts > 0
-      bubbles.visible = underWater
-      salmon.visible = underWater
-      kelp.visible = underWater
-      bedRocks.visible = underWater
-      overlay.visible = underWater
+      river.visible = underAmt < 0.78
+      pond.visible = underAmt < 0.78
+      under.visible = underAmt > 0.16
+      ceiling.visible = underAmt > 0.28
+      bed.visible = underAmt > 0.18
+      caustics.visible = caps.caustics && underAmt > 0.2
+      kartGlow.visible = caps.caustics && underAmt > 0.2
+      shafts.visible = underAmt > 0.22 && caps.shafts > 0
+      bubbles.visible = underAmt > 0.12
+      salmon.visible = underAmt > 0.22
+      kelp.visible = underAmt > 0.2
+      bedRocks.visible = underAmt > 0.18
+      overlay.visible = underAmt > 0.04
+      riverMat.opacity = 0.58 * (1 - underAmt * 0.55)
+      underMat.opacity = 0.28 + underAmt * 0.22
+      causticMat.opacity = caps.caustics ? 0.22 + underAmt * 0.34 : 0
       for (const r of rings) {
         const pulse = 1 + 0.08 * Math.sin(t * 2.4 + r.position.x)
         r.scale.setScalar(pulse)
@@ -1180,7 +1228,7 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
       spray.instanceMatrix.needsUpdate = true
       const live = karts ?? []
       let bi = 0
-      if (underWater) {
+      if (underAmt > 0.12) {
         for (let k = 0; k < live.length && bi < bubN; k++) {
           const kart = live[k]
           if (!kart.inWater) continue
@@ -1201,7 +1249,7 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
       for (; bi < bubN; bi++) {
         const y = bubPos[bi * 3 + 1] + ((t * 0.8 + bi) % 3.4)
         dummy.position.set(bubPos[bi * 3], y, bubPos[bi * 3 + 2])
-        dummy.scale.setScalar(underWater ? 0.7 + (bi % 3) * 0.3 : 0)
+        dummy.scale.setScalar(underAmt > 0.12 ? 0.7 + (bi % 3) * 0.3 : 0)
         dummy.rotation.set(0, 0, 0)
         dummy.updateMatrix()
         bubbles.setMatrixAt(bi, dummy.matrix)
@@ -1245,7 +1293,7 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
       kelp.instanceMatrix.needsUpdate = true
       for (let i = 0; i < 4; i++) {
         const kart = live[i]
-        if (kart && underWater) {
+        if (kart && underAmt > 0.2) {
           dummy.position.set(kart.x, kart.y + 0.12, kart.z)
           dummy.rotation.set(-Math.PI / 2, 0, 0)
           dummy.scale.setScalar(1)
@@ -1254,6 +1302,45 @@ export function buildWater(track: GpTrack, caps: GpCaps) {
         kartGlow.setMatrixAt(i, dummy.matrix)
       }
       kartGlow.instanceMatrix.needsUpdate = true
+      for (let k = 0; k < live.length && k < 4; k++) {
+        const kart = live[k]
+        const seat = kart.seat & 3
+        if (kart.inWater !== wetWas[seat]) {
+          for (let n = 0; n < 8; n++) {
+            const slot = splashI++ % splashN
+            splashLife[slot] = 1
+            splashPos[slot * 3] = kart.x + (hash(slot + n) - 0.5) * 1.4
+            splashPos[slot * 3 + 1] = 0.18
+            splashPos[slot * 3 + 2] =
+              kart.z + (hash(slot * 1.7 + n) - 0.5) * 1.4
+            splashVel[slot * 3] = (hash(slot * 2.2) - 0.5) * 2.4
+            splashVel[slot * 3 + 1] = 2.2 + hash(slot * 3.1) * 2.4
+            splashVel[slot * 3 + 2] = (hash(slot * 4.4) - 0.5) * 2.4
+          }
+        }
+        wetWas[seat] = kart.inWater
+      }
+      let si = 0
+      for (let i = 0; i < splashN; i++) {
+        if (splashLife[i] <= 0) continue
+        splashLife[i] -= 0.038
+        splashVel[i * 3 + 1] -= 0.18
+        splashPos[i * 3] += splashVel[i * 3] * 0.016
+        splashPos[i * 3 + 1] += splashVel[i * 3 + 1] * 0.016
+        splashPos[i * 3 + 2] += splashVel[i * 3 + 2] * 0.016
+        dummy.position.set(
+          splashPos[i * 3],
+          splashPos[i * 3 + 1],
+          splashPos[i * 3 + 2],
+        )
+        dummy.rotation.set(0, 0, 0)
+        dummy.scale.setScalar(0.7 + (1 - splashLife[i]) * 1.3)
+        dummy.updateMatrix()
+        splash.setMatrixAt(si++, dummy.matrix)
+      }
+      splash.count = si
+      splash.visible = si > 0
+      splash.instanceMatrix.needsUpdate = true
     },
   }
 }

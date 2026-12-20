@@ -153,6 +153,18 @@
                 />
               </svg>
             </button>
+            <div
+              id="stick"
+              role="group"
+              aria-label="Steer left or right. Push up to climb or down to dive while gliding."
+            >
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <path
+                  d="M43 13l7-6 7 6 M43 87l7 6 7-6 M13 43l-6 7 6 7 M87 43l6 7-6 7"
+                />
+              </svg>
+              <i></i>
+            </div>
             <div id="rail" aria-hidden="true">
               <div><i></i></div>
               <span>Tap or slide</span>
@@ -161,7 +173,7 @@
           <div id="gpPad" hidden>
             <div id="gpItems">
               <button id="item" class="key gp-key" aria-label="Item">
-                ITEM
+                <span id="itemFace">ITEM</span>
               </button>
               <button id="look" class="key gp-key" aria-label="Look back">
                 LOOK
@@ -172,9 +184,6 @@
                 DRIFT
               </button>
               <button id="gas" class="key gp-key" aria-label="Gas">GAS</button>
-              <button id="climb" class="key gp-key" hidden aria-label="Climb">
-                CLIMB
-              </button>
             </div>
             <i id="sparkPip" hidden></i>
           </div>
@@ -246,9 +255,12 @@
           </div>
         </div>
         <div id="gpHud" hidden>
+          <b id="gpFlight" hidden>↑ Climb · ↓ Dive</b>
           <b id="gpLap">LAP 1/3</b>
-          <b id="gpCoins">0/10</b>
-          <b id="gpItem">—</b>
+          <b id="gpCoins"><i id="gpCoinIcon"></i><span id="gpCoinN">0</span></b>
+          <b id="gpItem"
+            ><i id="gpItemIcon"></i><span id="gpItemName">—</span></b
+          >
         </div>
         <section id="outcome" role="status" hidden>
           <div class="ribbon" id="resultTitle"></div>

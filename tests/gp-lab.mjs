@@ -38,6 +38,14 @@ const shots = [
   ['grid2', 'Grid countdown seat 2'],
   ['grid3', 'Grid countdown seat 3'],
   ['pass', 'Close pass'],
+  ['crossing', 'Railroad crossing'],
+  ['canyon', 'Canyon walls'],
+  ['grandstand', 'Start grandstand'],
+  ['curtain', 'Falls curtain'],
+  ['mist', 'Mist curtain'],
+  ['elk', 'Elk crossing'],
+  ['boost', 'Boost pad'],
+  ['downtown', 'Downtown hairpin'],
 ]
 
 try {
@@ -67,14 +75,31 @@ try {
       const c = document.getElementById('screen')
       const gl = c.getContext('webgl2') || c.getContext('webgl')
       if (!gl) return true
-      const w = Math.min(64, c.width)
-      const h = Math.min(64, c.height)
+      const w = Math.min(256, c.width)
+      const h = Math.min(144, c.height)
       const buf = new Uint8Array(w * h * 4)
-      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf)
-      let lit = 0
-      for (let i = 0; i < buf.length; i += 4)
+      gl.readPixels(
+        (c.width - w) >> 1,
+        (c.height - h) >> 1,
+        w,
+        h,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        buf,
+      )
+      let lit = 0,
+        varied = false
+      for (let i = 0; i < buf.length; i += 4) {
+        if (
+          Math.abs(buf[i] - buf[0]) +
+            Math.abs(buf[i + 1] - buf[1]) +
+            Math.abs(buf[i + 2] - buf[2]) >
+          12
+        )
+          varied = true
         if (buf[i] + buf[i + 1] + buf[i + 2] > 24) lit++
-      return lit < 20
+      }
+      return lit < 20 || !varied
     })
   }
 
@@ -138,6 +163,73 @@ try {
   await page.screenshot({ path: `${folder}/falls-lap3.png` })
   assert.equal(await blank(), false, 'falls lap 3 canvas is blank')
 
+  // Sweep the road and both edges with all four rigs at an angle. Do this
+  // last because the staged poses replace the scripted race in the lab.
+  const contacts = await page.evaluate(() => {
+    const lab = window.gpLab
+    lab.pause()
+    const world = lab.world(),
+      race = lab.race(),
+      samples = world.track.samples
+
+    let unsupported = 0,
+      count = 0,
+      worst = 1,
+      worstAt = {},
+      floating = 0,
+      lean = 0
+    const center = world.karts[0].root.position.clone()
+    for (const p of samples) {
+      if (p.s >= 650 && p.s < 760) continue
+      for (const lane of [0, -0.87, 0.87]) {
+        const lat = lane * (lane < 0 ? p.leftW : p.rightW)
+        for (const k of race.gp.karts) {
+          Object.assign(k, {
+            x: p.x - p.nx * lat,
+            y: p.y - p.ny * lat,
+            z: p.z - p.nz * lat,
+            yaw: p.yaw + 0.22,
+            wrapS: p.s,
+            mode: 'ground',
+            yawRate: 3,
+            driftOn: false,
+            driftAngle: 0,
+            inWater: p.surface === 'water',
+          })
+        }
+        world.update(race, 16)
+        for (const k of race.gp.karts) {
+          const v = world.karts[k.seat]
+          lean = Math.max(lean, Math.abs(v.body.rotation.z))
+          v.root.updateMatrixWorld(true)
+          for (let i = 0; i < 4; i++) {
+            const wheel = v.spins[i]
+            center.setFromMatrixPosition(wheel.matrixWorld)
+            const scale = wheel.getWorldScale(v.root.scale.clone()).x
+            const floor = world.course.surface.height(center.x, center.z, k.y)
+            const gap = center.y - v.radii[i] * scale - floor
+            if (!Number.isFinite(gap)) {
+              unsupported++
+              continue
+            }
+            count++
+            if (gap < worst) {
+              worst = gap
+              worstAt = { s: p.s, lane, seat: k.seat, i }
+            }
+            if (gap > 0.2) floating++
+          }
+        }
+      }
+    }
+    return { unsupported, count, worst, worstAt, floating, lean }
+  })
+  console.log('Wheel contacts', contacts)
+  assert(contacts.count > 24000)
+  assert.equal(contacts.unsupported, 0, JSON.stringify(contacts))
+  assert(contacts.worst >= 0, JSON.stringify(contacts.worstAt))
+  assert.equal(contacts.floating, 0)
+  assert(contacts.lean > 0 && contacts.lean <= 0.046)
   assert.equal(errors.length, 0, errors.join('\n'))
 } finally {
   await browser.close()

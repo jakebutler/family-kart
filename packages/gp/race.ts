@@ -11,13 +11,14 @@ import { hashTune } from './hash'
 import { stepItems, stepProjectiles, useItem } from './items'
 import {
   applyPads,
-  currentHazardPoses,
+  applyWalls,
   driveDrift,
   driveGas,
   fillDrive,
   GRID_S,
   HZ,
   hitOf,
+  poseHazards,
   projectKart,
   pushEvent,
   resetPhysicsScratch,
@@ -65,7 +66,11 @@ function blankProj(id: number): GpProjectile {
   }
 }
 
-function blankKart(seat: number, klass: GpClass): GpKart {
+function blankKart(
+  seat: number,
+  klass: GpClass,
+  tune: GpState['tune'],
+): GpKart {
   return {
     seat,
     x: 0,
@@ -120,7 +125,7 @@ function blankKart(seat: number, klass: GpClass): GpKart {
     gasOn3: 0,
     gasFirstAfter2: -1,
     wrongWayTicks: 0,
-    stats: statsFor(seat, klass),
+    stats: statsFor(seat, klass, tune),
     cloakTicks: 0,
     pieTicks: 0,
     leapTicks: 0,
@@ -149,6 +154,7 @@ function blankKart(seat: number, klass: GpClass): GpKart {
     prevUse: 0,
     prevHold: 0,
     starWas: 0,
+    steerSmooth: 0,
   }
 }
 
@@ -278,7 +284,7 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
   for (let i = 0; i < n; i++) {
     const seat = race.karts[i].seat
     const seatKlass = init.seatClass?.[seat] ?? klass
-    const k = blankKart(seat, seatKlass)
+    const k = blankKart(seat, seatKlass, tune)
     const row = i < 2 ? 0 : 1
     const col = i % 2
     const back = 4 + row * 4.2
@@ -407,8 +413,7 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
 
   if (gp.flow !== 'race') return
 
-  resolveHazards(track, gp, tick)
-  const poses = currentHazardPoses()
+  const poses = poseHazards(track, gp, tick)
   const n = sortSeats(race)
   for (let s = 0; s < n; s++) {
     const legacy = race.karts[seatOrder[s]]
@@ -425,7 +430,13 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
 
   stepProjectiles(race, track)
 
-  resolveContacts(gp, tick)
+  const parked = [false, false, false, false]
+  for (let i = 0; i < race.karts.length; i++) {
+    const legacy = race.karts[i]
+    parked[legacy.seat] = legacy.finish !== null || !!legacy.retired
+  }
+  resolveContacts(gp, tick, parked)
+  resolveHazards(poses, gp, tick, parked)
   resolveSlipstream(gp, tick)
   stepItems(race, inputs, track)
 
@@ -434,7 +445,10 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     if (!activeKart(legacy)) continue
     const k = gpKart(gp, legacy.seat)
     if (k.mode !== 'rescue') {
+      // A log or a neighbouring kart can push a driver past a solid edge
+      // after the movement step. Recheck before granting pickups or progress.
       const hit = projectKart(track, k)
+      if (k.mode !== 'glide') applyWalls(track, gp, k, hit, tick, false)
       applyPads(track, gp, k, tick)
       if (
         k.mode !== 'glide' &&

@@ -1,5 +1,13 @@
 import { join, type JoinError, type Pad } from 'joinstick/client'
 import { el, randomId, type Status } from '../../packages/contracts'
+import {
+  gpCoinSvg,
+  gpEmptyItemSvg,
+  gpItemHint,
+  gpItemName,
+  gpItemSvg,
+  GP_ROULETTE,
+} from '../../packages/contracts/gp-items'
 import './style.css'
 import './camera.css'
 import './console.css'
@@ -7,13 +15,13 @@ import './gp.css'
 import {
   clearGpPad,
   gpAutoGas,
-  gpItemUse,
   gpPadState,
   gpTiltOn,
   gpTiltSteer,
   mountGpPad,
   showGpPad,
 } from './gp-controls'
+import { mountStick } from './stick'
 import { mountControls } from './steering'
 import { cameraMessage, cameraState, closeCamera } from './camera'
 import { statusHud, racingStatus } from './hud'
@@ -92,10 +100,35 @@ function remember(key: string, value?: string) {
   }
   return ''
 }
+const viewport = document.querySelector<HTMLMetaElement>('meta[name=viewport]')!
+const unlocked = viewport.content
+function lockViewport(active: boolean) {
+  viewport.content = active
+    ? unlocked + ',minimum-scale=1,maximum-scale=1,user-scalable=no'
+    : unlocked
+  fit()
+}
+// WebKit may allow gestures despite the viewport directive. Scope prevention
+// to the controller, leaving the join form and browser accessibility intact.
+const suppressZoom = (event: Event) => {
+  if (event.cancelable) event.preventDefault()
+}
+for (const name of ['gesturestart', 'gesturechange', 'dblclick'])
+  controller.addEventListener(name, suppressZoom, { passive: false })
+controller.addEventListener(
+  'touchmove',
+  (event) => {
+    if (event.touches.length > 1) suppressZoom(event)
+  },
+  { passive: false },
+)
 function fit() {
-  const width = window.innerWidth,
-    height = window.innerHeight
+  const visual = window.visualViewport
+  const width = visual?.width ?? window.innerWidth,
+    height = visual?.height ?? window.innerHeight
   const root = controller.style
+  root.left = (visual?.offsetLeft ?? 0) + 'px'
+  root.top = (visual?.offsetTop ?? 0) + 'px'
   root.setProperty('--pw', Math.max(width, height) + 'px')
   root.setProperty('--ph', Math.min(width, height) + 'px')
   root.setProperty(
@@ -113,6 +146,8 @@ window.addEventListener('resize', () => {
   clear()
 })
 window.addEventListener('orientationchange', clear)
+window.visualViewport?.addEventListener('resize', fit)
+window.visualViewport?.addEventListener('scroll', fit)
 
 function identify() {
   if (!pad || pad.status !== 'connected') return
@@ -132,16 +167,17 @@ mirror.onclick = () => {
   setHand(flipped)
   remember('kart:mirrored', flipped ? '1' : '')
 }
+const controlsEnabled = () =>
+  !!(
+    connected &&
+    status &&
+    !status.finished &&
+    status.phase !== 'results' &&
+    prompt.hidden
+  )
 const wheel = mountControls(
   { left: button('left'), right: button('right'), brake: button('brake') },
-  () =>
-    !!(
-      connected &&
-      status &&
-      !status.finished &&
-      status.phase !== 'results' &&
-      prompt.hidden
-    ),
+  controlsEnabled,
   () => {
     const { steer, brake } = wheel.input()
     controller.style.setProperty('--turn', String(steer))
@@ -152,21 +188,25 @@ const wheel = mountControls(
     send()
   },
 )
-mountGpPad(() => send())
+const stick = mountStick(el('stick'), controlsEnabled, send)
+mountGpPad(send, () => use++)
 function send() {
   if (!connected || !pad || !status || pad.status !== 'connected') return
   const gp = status.engine === 'gp'
   const wheelNow = wheel.input()
   const tilt = gp && gpTiltOn() ? gpTiltSteer() : 0
-  const extra = gp ? gpPadState(wheelNow.brake, false) : undefined
-  if (gp) use = Math.max(use, gpItemUse())
+  const thumb = stick.input()
+  const steer = gp && thumb.active ? thumb.steer : tilt || wheelNow.steer
+  // Send both axes together even before takeoff. Only glide physics uses pitch.
+  const extra = gp ? gpPadState(thumb.pitch) : undefined
+  if (gp) controller.style.setProperty('--turn', String(steer))
   pad.send({
     t: 'controls',
     gen: status.gen,
     epoch: status.epoch,
     seq: ++seq,
     use,
-    steer: tilt || wheelNow.steer,
+    steer,
     brake: wheelNow.brake,
     ready: desiredReady,
     ...(extra
@@ -186,8 +226,9 @@ function send() {
 // A new epoch always requires a fresh neutral packet, even if no keys are down.
 function clear() {
   const { brake, steer } = wheel.input()
-  wheel.clear()
+  stick.clear()
   clearGpPad()
+  wheel.clear()
   if (!steer && !brake) send()
 }
 controller.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -197,6 +238,63 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) clear()
   void keepAwake()
 })
+
+function paintGpPad(state: Status) {
+  if (state.engine !== 'gp' || !state.gp) return
+  el('gpFlight').hidden = !state.gp.gliding
+  el('gpLap').textContent = 'LAP ' + state.gp.lap + '/' + state.gp.laps
+  const progress = document.getElementById('progress')
+  if (progress)
+    progress.textContent = 'LAP ' + state.gp.lap + '/' + state.gp.laps
+  const coinIcon = el('gpCoinIcon')
+  if (!coinIcon.dataset.ready) {
+    coinIcon.innerHTML = gpCoinSvg()
+    coinIcon.dataset.ready = '1'
+  }
+  el('gpCoinN').textContent = String(state.gp.coins)
+  el('gpCoins').classList.toggle('max', state.gp.coins >= 10)
+  const rolling = state.gp.roulette > 0
+  const held = !!state.gp.item && !rolling
+  const face = rolling
+    ? GP_ROULETTE[Math.floor(performance.now() / 70) % GP_ROULETTE.length]
+    : state.gp.item
+  const itemIcon = el('gpItemIcon')
+  const mark = rolling ? 'roll:' + face : face || 'empty'
+  if (itemIcon.dataset.face !== mark) {
+    itemIcon.dataset.face = mark
+    itemIcon.innerHTML = face ? gpItemSvg(face) : gpEmptyItemSvg()
+  }
+  el('gpItemName').textContent = rolling
+    ? '···'
+    : state.gp.item
+      ? gpItemName(state.gp.item)
+      : '—'
+  el('gpItem').classList.toggle('rolling', rolling)
+  el('gpItem').classList.toggle('held', held)
+  const itemBtn = el('item')
+  itemBtn.classList.toggle('ready', held || rolling)
+  const itemFace = el('itemFace')
+  if (held || rolling) {
+    if (itemFace.dataset.face !== mark) {
+      itemFace.dataset.face = mark
+      itemFace.innerHTML = face ? gpItemSvg(face) : 'ITEM'
+    }
+  } else if (itemFace.dataset.face !== 'empty') {
+    itemFace.dataset.face = 'empty'
+    itemFace.textContent = 'ITEM'
+  }
+  itemBtn.setAttribute(
+    'aria-label',
+    held
+      ? gpItemName(state.gp.item) + '. ' + gpItemHint(state.gp.item, true)
+      : rolling
+        ? 'Item roulette. Tap ITEM to stop'
+        : 'Item',
+  )
+  const pip = el('sparkPip')
+  pip.hidden = !state.gp.spark
+  pip.style.background = ['', '#4db2ff', '#ff9a2a', '#d46bff'][state.gp.spark]
+}
 
 function showGiftHint() {
   const item = gift.dataset.item as keyof typeof hints
@@ -212,7 +310,10 @@ function showGiftHint() {
 function draw() {
   if (!status) return
   const { phase, finished } = status
-  controller.hidden = false
+  if (controller.hidden) {
+    controller.hidden = false
+    lockViewport(true)
+  }
   el('welcome').hidden = true
   document.body.dataset.phase = phase
   document.body.dataset.ready = String(status.ready)
@@ -271,23 +372,14 @@ function draw() {
     gp || !connected || !status.party || phase !== 'race' || finished
   controller.classList.toggle('party', !gift.hidden)
   if (gp) {
+    if (phase === 'lobby' && !status.ready)
+      el('status').textContent = 'Try the stick'
     el('auto').hidden = true
     el('mode').textContent = gpAutoGas() ? 'Auto gas' : 'Gas • Drift'
     el('extra').textContent = gpAutoGas()
       ? 'Auto gas is on'
       : 'Hold GAS · tap DRIFT'
-    if (status.gp) {
-      el('gpLap').textContent = 'LAP ' + status.gp.lap + '/' + status.gp.laps
-      el('gpCoins').textContent = status.gp.coins + '/10'
-      el('gpItem').textContent = status.gp.roulette
-        ? '···'
-        : status.gp.item || '—'
-      const pip = el('sparkPip')
-      pip.hidden = !status.gp.spark
-      pip.style.background = ['', '#4db2ff', '#ff9a2a', '#d46bff'][
-        status.gp.spark
-      ]
-    }
+    if (status.gp) paintGpPad(status)
     if (phase === 'race') el('status').textContent = 'Eyes on the TV'
   }
   if (!gift.hidden) {
@@ -342,7 +434,7 @@ function disconnected() {
   connected = false
   void keepAwake()
   cameraState()
-  wheel.clear()
+  clear()
   if (status) draw()
 }
 function exit(message: string, forget = false) {
@@ -364,6 +456,7 @@ function exit(message: string, forget = false) {
   document.body.dataset.connected = 'false'
   document.body.dataset.ready = 'false'
   controller.hidden = true
+  lockViewport(false)
   prompt.hidden = true
   el('welcome').hidden = false
   error.hidden = !message
@@ -487,6 +580,7 @@ async function connect(code: string, requested?: number) {
       const telemetryOnly =
         status &&
         !newEpoch &&
+        status.phase === 'race' &&
         state.phase === 'race' &&
         state.driving &&
         !state.finished &&
@@ -495,10 +589,11 @@ async function connect(code: string, requested?: number) {
       status = state
       if (telemetryOnly && state.driving) {
         racingStatus(state, state.driving)
+        if (state.engine === 'gp') paintGpPad(state)
         return
       }
       if (newEpoch) clear()
-      else if (state.finished) wheel.clear()
+      else if (state.finished) clear()
       draw()
       cameraState(state)
     })

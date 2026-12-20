@@ -187,6 +187,94 @@ try {
   assert.equal(await p.locator('.held').count(), 0)
   assert(await p.locator('#drift').isHidden())
   assert(await p.locator('#distanceBar').isHidden())
+  // Switch the same phone from classic controls to the GP stick.
+  set({
+    phase: 'lobby',
+    epoch: 5,
+    engine: 'gp',
+    course: 'Snoqualmie Falls GP',
+    held: null,
+  })
+  await p.locator('#stick').waitFor()
+  await p.locator('#autoGasOn').check()
+  await shot('gp-lobby')
+  const gp = {
+    lap: 1,
+    laps: 3,
+    coins: 4,
+    item: 'seeker',
+    itemCount: 1,
+    roulette: 0,
+    spark: 0,
+    wrongWay: false,
+    gliding: true,
+  }
+  async function packet(matches) {
+    for (let n = 0; n < 80; n++) {
+      const i = messages.findIndex(
+        (m, i) => i >= cursor && m.epoch === state.epoch && matches(m),
+      )
+      if (i >= 0) {
+        cursor = i + 1
+        return messages[i]
+      }
+      await wait(15)
+    }
+    assert.fail('GP input missing: ' + JSON.stringify(messages.slice(-2)))
+  }
+  for (const [width, height, mirror] of [
+    [740, 360, false],
+    [390, 664, false],
+    [568, 252, true],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.waitForFunction(
+      (w) => document.getElementById('controller').clientWidth === w,
+      Math.max(width, height),
+    )
+    if (mirror) await p.locator('#mirror').tap()
+    set({ phase: 'race', epoch: state.epoch + 1, driving, gp })
+    await p.locator('#gpFlight').waitFor()
+    await packet((m) => m.autoGas && !m.steer && !m.pitch && !m.gas)
+    const stick = await key('stick')
+    const gas = await key('gas', 2)
+    const item = await key('item', 3)
+    const itemBox = await p.locator('#item').boundingBox()
+    const portrait = width < height
+    assert(
+      (portrait ? itemBox.height : itemBox.width) >=
+        Math.max(width, height) * 0.16,
+    )
+    assert.equal(portrait ? stick.y > gas.y : stick.x > gas.x, mirror)
+    const point = (x, y) => ({
+      ...stick,
+      x: stick.x + (portrait ? y : x),
+      y: stick.y + (portrait ? x : -y),
+    })
+    await touch('Start', stick)
+    await touch('Move', point(85, 40))
+    await packet((m) => m.steer === 1 && m.pitch === 0)
+    await touch('Start', point(85, 40), gas)
+    await packet((m) => m.steer === 1 && m.gas)
+    await touch('Move', point(78, 78), gas)
+    await packet((m) => m.steer === 1 && m.pitch > 0.4 && m.climb && m.gas)
+    await touch('Start', point(78, 78), gas, item)
+    await packet((m) => m.itemHold && m.gas && m.climb)
+    await shot('gp-' + width)
+    await touch('Move', point(-60, -60), gas, item)
+    await packet(
+      (m) =>
+        m.steer < -0.5 && m.pitch < -0.4 && !m.brake && m.gas && m.itemHold,
+    )
+    assert.equal(await p.evaluate(() => window.visualViewport.scale), 1)
+    await touch('Cancel')
+    await packet((m) => !m.gas && !m.steer && !m.pitch && !m.itemHold)
+    set({ phase: 'lobby', epoch: state.epoch + 1, driving: undefined })
+    await p.locator('#mirror').waitFor()
+  }
+  console.log(
+    'GP steering, climb, dive, auto gas, three-finger controls and cancellation passed',
+  )
   assert.deepEqual(errors, [])
   console.log(
     'Tap, analog slide, center, brake chord, rotation lock, swap, reload, drift HUD, countdown and pause passed',

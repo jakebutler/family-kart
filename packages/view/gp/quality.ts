@@ -13,6 +13,8 @@ export type GpCaps = {
   ferns: number
   rocks: number
   impostor: number
+  treeLine: number
+  hillside: number
   skids: number
   sparks: number
   shafts: number
@@ -29,11 +31,13 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       bubbles: 24,
       foam: false,
       caustics: false,
-      firs: 90,
-      maples: 28,
-      ferns: 40,
-      rocks: 36,
-      impostor: 70,
+      firs: 110,
+      maples: 32,
+      ferns: 48,
+      rocks: 28,
+      impostor: 90,
+      treeLine: 80,
+      hillside: 70,
       skids: 48,
       sparks: 40,
       shafts: 0,
@@ -48,10 +52,12 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       foam: true,
       caustics: true,
       firs: 140,
-      maples: 42,
-      ferns: 70,
-      rocks: 52,
+      maples: 40,
+      ferns: 64,
+      rocks: 32,
       impostor: 110,
+      treeLine: 100,
+      hillside: 80,
       skids: 72,
       sparks: 64,
       shafts: 2,
@@ -64,11 +70,13 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
     bubbles: 64,
     foam: true,
     caustics: true,
-    firs: 96,
-    maples: 32,
-    ferns: 48,
+    firs: 170,
+    maples: 48,
+    ferns: 80,
     rocks: 36,
-    impostor: 64,
+    impostor: 140,
+    treeLine: 130,
+    hillside: 110,
     skids: 96,
     sparks: 80,
     shafts: 4,

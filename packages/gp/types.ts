@@ -292,6 +292,7 @@ export type GpKart = {
   prevUse?: number
   prevHold?: number
   starWas?: number
+  steerSmooth?: number
 }
 
 export type GpStats = {
@@ -382,6 +383,7 @@ export type GpEventKind =
   | 'snatch'
   | 'weather'
   | 'bark'
+  | 'crash'
 
 export type GpEvent = {
   tick: number
@@ -548,6 +550,23 @@ export type GpTune = {
   logRollLife: number
   fakePicnicWeight: number
   waterCharge: number
+  glidePopVy: number
+  glidePopTicks: number
+  glideHover: number
+  glideFollow: number
+  waterExitVy: number
+  waterSurface: number
+  camWaterBlend: number
+  steerRampIn: number
+  steerRampOut: number
+  steerRampAnalog: number
+  steerSpeedFalloff: number
+  wallSlideKeep: number
+  wallAlign: number
+  hazardKnock: number
+  camGlideFov: number
+  camGlideBlend: number
+  camWaterHeight: number
 }
 
 export type GpState = {
@@ -617,6 +636,9 @@ export type GpViewKart = [
   item: number,
   coins: number,
   tier: number,
+  driftDir?: -1 | 0 | 1,
+  driftAngle?: number,
+  yawRate?: number,
 ]
 
 export type GpViewProj = [
@@ -630,6 +652,8 @@ export type GpViewProj = [
 
 export type GpView = {
   t: 'gpview'
+  klass?: GpClass
+  hazards?: boolean
   tick: number
   flow: number
   karts: GpViewKart[]
@@ -666,6 +690,9 @@ export type GpViewMsg = {
 }
 
 export type GpHazardPose = {
+  /** Train centre along the rails relative to the protected crossing. */
+  trainOffset?: number
+  gateClosure?: number
   id: number
   kind: GpHazardDef['kind']
   x: number
@@ -773,6 +800,7 @@ export const GP_EVENT_KINDS = [
   'snatch',
   'weather',
   'bark',
+  'crash',
 ] as const
 export const GP_FLOWS = [
   'flyover',

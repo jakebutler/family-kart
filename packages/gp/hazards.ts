@@ -204,10 +204,21 @@ function fillTrain(
   windowOf(phaseTick, period, cueTicks, activeTicks)
   const park = parkLat(-1, pose.halfLength + 2.4)
   let lat = park
+  pose.trainOffset = 0
+  pose.gateClosure = 0
   if (win.cue) {
     const u = clamp01((phaseTick - win.cueStart) / cueTicks)
-    lat = park + (-curHalf - 0.4 - park) * u
-  } else if (win.active) lat = 0
+    pose.gateClosure = clamp01(1 - (win.activeStart - phaseTick) / 60)
+    // The warning is non-solid. Keep the locomotive clear of the shoulder.
+    lat = park + 2 * u
+  } else if (win.active) {
+    // The lowered gates protect the entire crossing until the last car clears it.
+    // Move the consist independently of that fixed, full-width collider.
+    lat = 0
+    pose.gateClosure = 1
+    const u = (phaseTick - win.activeStart) / (activeTicks - 1)
+    pose.trainOffset = (park + 2) * (1 - 2 * u)
+  }
   const p = place(track, def.s, lat, pose)
   pose.yaw = p.yaw + Math.PI / 2
   pose.cue = win.cue
@@ -602,6 +613,20 @@ export function hazardPose(
   return hazardPoseLap(track, tick, hazardsOn, 1)
 }
 
+export type GpHazardContact = {
+  hit: boolean
+  nx: number
+  nz: number
+  overlap: number
+}
+
+const contactScratch: GpHazardContact = {
+  hit: false,
+  nx: 0,
+  nz: 1,
+  overlap: 0,
+}
+
 export function hazardHit(
   pose: GpHazardPose,
   x: number,
@@ -624,6 +649,52 @@ export function hazardHit(
   const ex = x - cx
   const ez = z - cz
   return ex * ex + ez * ez <= r * r
+}
+
+export function hazardContact(
+  pose: GpHazardPose,
+  x: number,
+  z: number,
+  radius: number,
+  out: GpHazardContact = contactScratch,
+): GpHazardContact {
+  out.hit = false
+  out.nx = 0
+  out.nz = 1
+  out.overlap = 0
+  if (!pose.active) return out
+  const dx = x - pose.x
+  const dz = z - pose.z
+  const r = pose.radius + radius
+  const half = pose.halfLength
+  let cx = pose.x
+  let cz = pose.z
+  if (half > 0) {
+    const fx = Math.sin(pose.yaw)
+    const fz = -Math.cos(pose.yaw)
+    let along = dx * fx + dz * fz
+    if (along > half) along = half
+    else if (along < -half) along = -half
+    cx = pose.x + fx * along
+    cz = pose.z + fz * along
+  }
+  let ex = x - cx
+  let ez = z - cz
+  let dist = Math.hypot(ex, ez)
+  if (dist > r) return out
+  if (dist < 1e-5) {
+    const fx = Math.sin(pose.yaw)
+    const fz = -Math.cos(pose.yaw)
+    ex = -fz
+    ez = fx
+    dist = 1
+  }
+  out.hit = true
+  out.nx = ex / dist
+  out.nz = ez / dist
+  out.overlap = r - Math.hypot(x - cx, z - cz)
+  if (out.overlap < 0.02) out.overlap = 0.02
+  return out
 }
 
 export function hazardEffect(kind: GpHazardDef['kind'], s = 0): GpHazardEffect {

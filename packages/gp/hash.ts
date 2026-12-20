@@ -245,6 +245,7 @@ function feedKartExtra(k: GpKart) {
   push(opt(k.prevUse))
   push(opt(k.prevHold))
   push(opt(k.starWas))
+  push(qM(opt(k.steerSmooth)))
 }
 
 function feedProj(p: GpProjectile) {

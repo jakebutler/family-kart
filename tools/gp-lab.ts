@@ -5,6 +5,7 @@ import { fallsCourse } from '../packages/gp/courses/falls'
 import { setGpTrack } from '../packages/gp/session'
 import { initGp, stepGp } from '../packages/gp/race'
 import { gpScriptedDrive } from '../packages/gp/testing'
+import { hazardPoseLap } from '../packages/gp/hazards'
 import { defaultTune } from '../packages/gp/tune'
 import { at } from '../packages/gp/track'
 import type { GpAtPose } from '../packages/gp/track'
@@ -204,6 +205,78 @@ const SHOTS: {
     up: 0,
     look: 0,
   },
+  {
+    id: 'crossing',
+    label: 'Railroad crossing',
+    s: 78,
+    back: 16,
+    side: 12,
+    up: 6,
+    look: 1.4,
+  },
+  {
+    id: 'canyon',
+    label: 'Canyon walls',
+    s: 300,
+    back: 14,
+    side: -8,
+    up: 5,
+    look: 1.4,
+  },
+  {
+    id: 'grandstand',
+    label: 'Start grandstand',
+    s: 10,
+    back: 8,
+    side: -18,
+    up: 4.5,
+    look: 1.6,
+  },
+  {
+    id: 'curtain',
+    label: 'Falls curtain',
+    s: 792,
+    back: 16,
+    side: 8,
+    up: 5,
+    look: 1.6,
+  },
+  {
+    id: 'mist',
+    label: 'Mist curtain',
+    s: 268,
+    back: 14,
+    side: 8,
+    up: 5,
+    look: 1.4,
+  },
+  {
+    id: 'elk',
+    label: 'Elk crossing',
+    s: 548,
+    back: 14,
+    side: 10,
+    up: 5.5,
+    look: 1.4,
+  },
+  {
+    id: 'boost',
+    label: 'Boost pad',
+    s: 632,
+    back: 12,
+    side: 6,
+    up: 4,
+    look: 1.2,
+  },
+  {
+    id: 'downtown',
+    label: 'Downtown hairpin',
+    s: 160,
+    back: 16,
+    side: 14,
+    up: 6,
+    look: 1.6,
+  },
 ]
 
 function chaseCamShot(id: string) {
@@ -341,10 +414,37 @@ function jumpPass() {
   playBtn.textContent = 'Play'
 }
 
+function tickForHazard(kind: string, s: number) {
+  const probe = boot()
+  let near = -1
+  for (let i = 0; i < 16000; i++) {
+    inputs.clear()
+    for (const k of probe.karts)
+      inputs.set(k.seat, gpScriptedDrive(probe, k.seat))
+    stepGp(probe, inputs)
+    const lap = Math.max(1, probe.gp!.leaderLap || 1)
+    if (kind === 'curtain' && s < 780 && lap < 2) continue
+    const poses = hazardPoseLap(track, probe.tick, true, lap)
+    const hit = poses.find((p) => p.kind === kind && p.active)
+    if (kind === 'train' && Math.abs(hit?.trainOffset ?? Infinity) > 0.3)
+      continue
+    if (!hit || (kind === 'elk' && Math.abs(hit.phase - 0.875) > 0.015))
+      continue
+    const lead = probe.gp!.karts[0]
+    if (Math.abs(lead.wrapS - s) < 22) return i + 2
+    if (near < 0) near = i + 2
+  }
+  return near >= 0 ? near : tickForStation(s)
+}
+
 function applyShot(id: string) {
   const seat = gridSeat(id)
   if (seat >= 0) jumpGrid(seat)
   else if (id === 'pass') jumpPass()
+  else if (id === 'crossing') jumpTo(tickForHazard('train', 78))
+  else if (id === 'elk') jumpTo(tickForHazard('elk', 548))
+  else if (id === 'mist') jumpTo(tickForHazard('curtain', 268))
+  else if (id === 'curtain') jumpTo(tickForStation(792))
   else if (!chaseCamShot(id)) {
     const spec = SHOTS.find((s) => s.id === id)
     if (spec) jumpTo(tickForStation(spec.s || 8))
@@ -420,11 +520,48 @@ function applyShotCam(cam: T.PerspectiveCamera, id: string, aspect: number) {
     lz = a.z * 0.55 + lz * 0.45
   }
   if (id === 'bridge') {
-    at(track, 468, 0, pose)
-    cam.position.set(pose.x - pose.tx * 16, pose.y + 2.4, pose.z - pose.tz * 16)
-    lx = pose.x + pose.tx * 18
-    ly = pose.y + 1.6
-    lz = pose.z + pose.tz * 18
+    at(track, 436, 0, pose)
+    cam.position.set(pose.x - pose.tx * 14, pose.y + 3.2, pose.z - pose.tz * 14)
+    lx = pose.x + pose.tx * 16
+    ly = pose.y + 1.4
+    lz = pose.z + pose.tz * 16
+  }
+  if (id === 'grandstand') {
+    at(track, 8, -4, pose)
+    cam.position.set(pose.x + pose.tx * 2, pose.y + 2.6, pose.z + pose.tz * 2)
+    at(track, 10, -16.8, pose)
+    lx = pose.x
+    ly = pose.y + 1.8
+    lz = pose.z
+  }
+  if (id === 'elk') {
+    at(track, 548, 0, pose)
+    cam.position.set(
+      pose.x - pose.tx * 8 + rx * 6,
+      pose.y + 3.2,
+      pose.z - pose.tz * 8 + rz * 6,
+    )
+    lx = pose.x
+    ly = pose.y + 1.2
+    lz = pose.z
+  }
+  if (id === 'crossing') {
+    at(track, 78, 0, pose)
+    cam.position.set(
+      pose.x - pose.tx * 14 - rx * 10,
+      pose.y + 5.2,
+      pose.z - pose.tz * 14 - rz * 10,
+    )
+    lx = pose.x
+    ly = pose.y + 1.2
+    lz = pose.z
+  }
+  if (id === 'boost') {
+    at(track, 632, 0, pose)
+    cam.position.set(pose.x - pose.tx * 8, pose.y + 3.4, pose.z - pose.tz * 8)
+    lx = pose.x + pose.tx * 4
+    ly = pose.y + 0.4
+    lz = pose.z + pose.tz * 4
   }
   cam.lookAt(lx, ly, lz)
   cam.fov = id === 'falls' ? 56 : 54

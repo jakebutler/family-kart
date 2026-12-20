@@ -17,6 +17,7 @@
   gap: 6px;
 }
 #gpHud {
+  pointer-events: none;
   position: absolute;
   left: 50%;
   top: 18%;
@@ -26,15 +27,115 @@
   z-index: 3;
   font: 800 max(13px, calc(16 * var(--unit)))/1 var(--condensed);
 }
+#controller.gp:not(.live) #gpLap {
+  display: none;
+}
+#stick,
+.gp #steering :is(#left, #right, #rail) {
+  display: none;
+}
+#controller.gp #steering {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+}
+#controller.gp.racing #steering {
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+#controller.gp.racing.mirrored #steering {
+  justify-content: flex-end;
+}
+.gp #stick {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: min(90cqw, 94cqh, 238px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0c1e40 42%, #203d70 43%, #132c55 67%);
+  border: 3px solid #85addd;
+  box-shadow:
+    0 0 0 5px #081832,
+    inset 0 4px 12px #041331;
+  touch-action: none;
+}
+#stick > * {
+  pointer-events: none;
+}
+#stick svg {
+  position: absolute;
+  width: 100%;
+  fill: none;
+  stroke: #cae7ff;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#stick i {
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid #eff8ff;
+  background: radial-gradient(circle at 40% 26%, white, #a4cfff 78%);
+  box-shadow:
+    0 5px 0 #5587c4,
+    0 9px 14px #030d26;
+  transform: translate(var(--sx, 0px), var(--sy, 0px));
+  transition: transform 100ms ease-out;
+}
+#stick.active {
+  border-color: #ffdb36;
+}
+#stick.active i {
+  background: linear-gradient(#fff29c, #ffc31b);
+  border-color: #fff0ab;
+  box-shadow:
+    0 4px 0 #bc6e10,
+    0 6px 14px #030d26;
+  transition: none;
+}
+#gpFlight {
+  color: #ffdb36;
+}
 #gpHud b {
   background: #0a1e42cc;
   border: 2px solid #ffffff88;
   border-radius: 0.4em;
   padding: 0.25em 0.5em;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+#gpHud .gp-ico,
+#gpCoinIcon svg,
+#gpItemIcon svg,
+#itemFace svg {
+  width: 1.15em;
+  height: 1.15em;
+  display: block;
+}
+#gpItemIcon svg {
+  width: 1.45em;
+  height: 1.45em;
+}
+#gpCoins.max {
+  border-color: #ffdc35;
+}
+#gpItem.held {
+  border-color: #ffdc35;
+}
+#gpItem.rolling {
+  border-color: #d7b6ff;
 }
 #controller.gp.racing .controls {
-  grid-template-columns: 44% 14% 42%;
+  grid-template-columns: 34% 23% 43%;
   grid-template-rows: 62% 38%;
+  padding: calc(10 * var(--unit)) 0 calc(19 * var(--unit));
+  min-height: 0;
   align-items: stretch;
   position: relative;
 }
@@ -51,8 +152,8 @@
   display: grid;
   grid-column: 2 / 4;
   grid-row: 1;
-  grid-template-columns: 25% 75%;
-  gap: 4%;
+  grid-template-columns: 30% 1fr;
+  gap: 5%;
   height: 100%;
   align-items: stretch;
   z-index: 1;
@@ -64,7 +165,8 @@
   height: 100%;
   width: 100%;
   z-index: 2;
-  padding: 4% 4% 2% 8%;
+  padding: calc(17 * var(--unit)) 0 0 0;
+  grid-template-rows: 100%;
 }
 #gpDrive {
   display: grid;
@@ -76,40 +178,55 @@
 }
 #gpItems {
   display: grid;
-  grid-template-rows: 1.15fr 0.85fr;
-  gap: 8%;
+  grid-template-rows: 1.8fr 1fr;
+  gap: calc(17 * var(--unit));
   height: 100%;
 }
 .gp-key {
   min-width: 56px;
-  min-height: 56px;
+  min-height: 0;
   width: 100%;
   height: 100%;
   font: 400 max(15px, calc(20 * var(--unit)))/1 var(--display);
   color: #102342;
 }
 #gas {
-  min-width: 96px;
-  min-height: 96px;
   background: linear-gradient(#ffe971, #ffc71d);
   border-color: #ffe785;
   color: #0d1a37;
 }
-#gpDrift {
-  min-width: 84px;
-  min-height: 84px;
-}
+
 #item {
-  min-width: 72px;
-  min-height: 72px;
+  font-size: max(17px, calc(25 * var(--unit)));
+}
+#item.ready #itemFace::after {
+  content: 'ITEM';
+  font: 800 12px/1 var(--condensed);
+}
+#item.ready {
+  background: linear-gradient(#ffe971, #ffc71d);
+  border-color: #ffe785;
+  color: #0d1a37;
+  box-shadow: 0 0 14px #ffcf3388;
+}
+#itemFace {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  justify-self: stretch;
+  width: 100%;
+  height: 100%;
+}
+#item.key svg,
+#itemFace svg {
+  position: static;
+  width: min(64px, calc(54 * var(--unit)));
+  height: min(64px, calc(54 * var(--unit)));
+  filter: none;
 }
 #look {
   min-width: 44px;
-  min-height: 44px;
-}
-#climb {
-  min-width: 56px;
-  min-height: 56px;
+  min-height: 0;
 }
 #sparkPip {
   position: absolute;
@@ -120,7 +237,7 @@
   top: 8%;
 }
 #controller.gp.mirrored.racing .controls {
-  grid-template-columns: 42% 14% 44%;
+  grid-template-columns: 43% 23% 34%;
 }
 #controller.gp.mirrored.racing #steering {
   grid-column: 3;
@@ -133,7 +250,6 @@
 #controller.gp.mirrored.racing #pedal {
   grid-column: 1;
   grid-row: 2;
-  padding: 4% 8% 2% 4%;
 }
 #tiltNote {
   position: absolute;
@@ -145,4 +261,116 @@
   border-radius: 8px;
   text-align: center;
   z-index: 5;
+}
+
+#controller.gp.racing #brake {
+  flex-direction: row;
+  gap: 0.4em;
+  font-size: max(17px, calc(25 * var(--unit)));
+}
+#controller.gp.racing #brake svg {
+  position: static;
+  height: 54%;
+  width: auto;
+}
+#controller.gp.live.racing .controls {
+  grid-template-columns: 40% 24% 36%;
+  grid-template-rows: 1fr 32%;
+  padding-top: calc(55 * var(--unit));
+}
+#controller.gp.live.mirrored.racing .controls {
+  grid-template-columns: 36% 24% 40%;
+}
+#controller.gp.live.racing #gpPad {
+  align-self: end;
+}
+#controller.gp.live.racing #stick {
+  background: #10284aaa;
+}
+#controller.gp.live.racing #gpItems {
+  grid-template-rows: 1fr 32%;
+  gap: 6px;
+}
+#controller.gp.live.racing #pedal {
+  padding-top: 8px;
+}
+#controller.gp.live.racing #gas {
+  background: #ffda3ddc;
+}
+#controller.gp.live.racing #item.ready {
+  color: #071b3a;
+}
+#controller.gp.live.racing #itemFace svg {
+  width: min(40px, calc(34 * var(--unit)));
+  height: min(40px, calc(34 * var(--unit)));
+}
+#controller.gp:not(.racing) #venue {
+  display: none;
+}
+#controller.gp.racing #venue {
+  width: 42%;
+  font-size: max(15px, calc(21 * var(--unit)));
+}
+#controller.gp.racing #gpHud {
+  top: calc(18% - 4px);
+  white-space: nowrap;
+}
+#controller.gp.racing #gpFlight:not([hidden]) ~ #gpLap {
+  display: none;
+}
+#controller.gp.racing #gpFlight:not([hidden]) ~ #gpItem #gpItemName {
+  display: none;
+}
+
+#controller.gp.mirrored.racing #gpPad {
+  grid-template-columns: 1fr 30%;
+}
+#controller.gp.mirrored.racing #gpItems {
+  grid-column: 2;
+  grid-row: 1;
+}
+#controller.gp.mirrored.racing #gpDrive {
+  grid-column: 1;
+  grid-row: 1;
+  grid-template-columns: 1.2fr 1fr;
+}
+#controller.gp.mirrored.racing #gas {
+  grid-column: 1;
+  grid-row: 1;
+}
+#controller.gp.mirrored.racing #gpDrift {
+  grid-column: 2;
+  grid-row: 1;
+}
+#controller.gp.mirrored.racing #sparkPip {
+  left: 30%;
+  right: auto;
+}
+#autoGasOn {
+  margin: 0;
+  width: 32px;
+  height: 18px;
+  border-radius: 10px;
+  border: 1px solid #9bb7e0;
+  background: #0a1b36;
+}
+#autoGasOn::before {
+  content: '';
+  display: block;
+  margin: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+}
+#autoGasOn:checked {
+  background: #ffda36;
+  border-color: #ffda36;
+}
+#autoGasOn:checked::before {
+  transform: translateX(14px);
+  background: #102342;
+}
+#tiltNote {
+  pointer-events: none;
 }

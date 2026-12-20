@@ -192,8 +192,9 @@ describe('GP core', () => {
       'horn',
     ])
     expect(GP_PROJ_KINDS.slice(6)).toEqual(['pie', 'logRoll', 'stomp'])
-    expect(GP_EVENT_KINDS[GP_EVENT_KINDS.length - 8]).toBe('cloakOn')
-    expect(GP_EVENT_KINDS[GP_EVENT_KINDS.length - 1]).toBe('bark')
+    expect(GP_EVENT_KINDS[GP_EVENT_KINDS.length - 9]).toBe('cloakOn')
+    expect(GP_EVENT_KINDS[GP_EVENT_KINDS.length - 2]).toBe('bark')
+    expect(GP_EVENT_KINDS[GP_EVENT_KINDS.length - 1]).toBe('crash')
   })
   it('lands original-item tune keys and keeps hashTune stable', () => {
     expect(TUNE_SPEC.pieSplatTicks.default).toBe(42)

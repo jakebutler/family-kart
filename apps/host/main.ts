@@ -73,7 +73,7 @@ import {
   leaveGp,
   stepGpHost,
 } from './gp-host'
-import { gpBanner, gpHud, gpHudCss } from './gp-hud'
+import { gpBanner, gpHud, gpHudCss, gpHudReset } from './gp-hud'
 import { bindGpTune, hideGpTune, toggleGpTune } from './gp-tune'
 
 el('app').innerHTML = controls
@@ -492,7 +492,7 @@ btn('manual').onclick = () => {
     return
   }
   el('details').innerHTML =
-    '<h2>Join by code</h2><p>Open this address in Safari on the same Wi-Fi, then enter the room code.</p><p class="addr" id="addr"></p><b class="large">' +
+    '<h2>Join by code</h2><p>Open this address on your phone using the same private Wi-Fi, then enter the room code.</p><p class="addr" id="addr"></p><b class="large">' +
     room.code +
     '</b><p id="network"></p>'
   el('addr').textContent = url + '/pad/'
@@ -515,7 +515,7 @@ btn('manual').onclick = () => {
     el('network').append(select)
     el('network').append(
       document.createElement('br'),
-      'Choose the Wi-Fi address if you use a VPN. Allow incoming connections for Node. After changing networks restart the launcher.',
+      'Choose the Wi-Fi address if you use a VPN. Guest networks can block connections between devices. Try a private hotspot and reload the host after switching networks.',
     )
   }
   dialog.showModal()
@@ -904,6 +904,7 @@ function listen() {
 }
 function reset() {
   if (pending) return
+  hideGpTune()
   cup.interrupt()
   cup = tournament
   resultBySeat.clear()
@@ -941,6 +942,7 @@ function stage() {
   el('lobby').hidden = true
   el('game').hidden = false
   btn('pause').hidden = false
+  if (gpSession()) gpHudReset()
   race.karts.forEach(hud)
 }
 async function begin(isDemo: boolean) {
@@ -1053,22 +1055,24 @@ function countIn() {
   btn('pause').hidden = false
   timer = performance.now() + 3000
   countdown = 4
-  el('coach').innerHTML = gpSession()
-    ? (demo
-        ? '<strong>P' + (demoSeat + 1) + ' · ' + names[demoSeat] + '</strong> '
-        : '') +
-      '<span><kbd>↑</kbd> Gas</span><span><kbd>Space</kbd> Drift</span><span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span>'
-    : demo
-      ? '<strong>P' +
-        (demoSeat + 1) +
-        ' · ' +
-        names[demoSeat] +
-        '</strong> <span><kbd>← →</kbd> Steer</span><span><kbd>Space</kbd> Brake</span>' +
+  const player = demo
+    ? `<strong>P${demoSeat + 1} · ${names[demoSeat]}</strong> `
+    : ''
+  if (gpSession()) {
+    el('coach').innerHTML = demo
+      ? player +
+        '<span><kbd>↑</kbd> Gas</span><span><kbd>Space</kbd> Drift</span><span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span><span><kbd>T</kbd> Tune</span>'
+      : 'Hold GAS to drive · DRIFT to slide · Tap ITEM to use'
+  } else {
+    el('coach').innerHTML = demo
+      ? player +
+        '<span><kbd>← →</kbd> Steer</span><span><kbd>Space</kbd> Brake</span>' +
         (giftRows.length || battle() ? '<span><kbd>X</kbd> Item</span>' : '') +
         (!trial && !director ? '<span><kbd>S</kbd> Views</span>' : '')
       : battle()
         ? 'Collect a gift, then tap it to play'
         : 'Auto gas · Steer into a bend and let go on gold'
+  }
   el('go').textContent = ''
   fresh('countdown')
   frameTime = 0
@@ -1407,7 +1411,7 @@ function hud(k: Race['karts'][number]) {
     return
   }
   if (race.gp) {
-    gpHud(race, i, rank(race, k), pane)
+    gpHud(race, i, rank(race, k), pane, !rivals.has(i), !demo)
     set(
       '.over',
       k.retired
@@ -1776,6 +1780,16 @@ window.addEventListener('keydown', (e) => {
     document.querySelector('dialog[open]')
   )
     return
+  const target = e.target
+  if (
+    target instanceof HTMLElement &&
+    (target.closest('#gpTune') ||
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable)
+  )
+    return
   if (!e.repeat && demo && phase === 'race' && e.code === 'KeyX')
     keyboardUse = true
   if (
@@ -1905,11 +1919,14 @@ async function boot() {
   track.draw(configured(grid))
   loaded = true
   lobby()
-  bindGpTune(() => {
-    hideGpTune()
-    reset()
-    void begin(demo || (solo() && !seats.size))
-  })
+  bindGpTune(
+    () => {
+      const keyboard = demo || (solo() && !seats.size)
+      reset()
+      void begin(keyboard)
+    },
+    () => race,
+  )
   ;(window as unknown as { familyKart: unknown }).familyKart = {
     race: () => race,
     phase: () => phase,

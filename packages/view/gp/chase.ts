@@ -1,5 +1,6 @@
 import * as T from 'three'
-import type { GpKart, GpTune } from '../../gp/types'
+import { project, segmentIndex } from '../../gp/track'
+import type { GpKart, GpTune, GpTrack } from '../../gp/types'
 
 export type ChaseState = {
   yaw: number
@@ -9,10 +10,22 @@ export type ChaseState = {
   fov: number
   dip: number
   shake: number
+  glideBlend: number
+  waterBlend: number
 }
 
 export function blankChase(): ChaseState {
-  return { yaw: 0, x: 0, y: 0, z: 0, fov: 60, dip: 0, shake: 0 }
+  return {
+    yaw: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    fov: 60,
+    dip: 0,
+    shake: 0,
+    glideBlend: 0,
+    waterBlend: 0,
+  }
 }
 
 function wrapPi(a: number) {
@@ -30,15 +43,27 @@ export function frameChase(
   aspect: number,
   reduced: boolean,
   t: number,
+  track: GpTrack,
 ) {
   const v = Math.hypot(k.vx, k.vz)
   const vmax = Math.max(8, k.stats.speed)
   const u = Math.min(1, v / vmax)
+  const glideWant = k.mode === 'glide' ? 1 : 0
+  const waterWant = k.inWater ? 1 : 0
+  const glideRate = reduced
+    ? 1
+    : Math.min(1, dt / Math.max(0.16, tune.camGlideBlend))
+  const waterRate = reduced
+    ? 1
+    : Math.min(1, dt / Math.max(0.25, tune.camWaterBlend))
+  state.glideBlend += (glideWant - state.glideBlend) * glideRate
+  state.waterBlend += (waterWant - state.waterBlend) * waterRate
   const dist =
     tune.camDistBase +
     tune.camDistSpeed * u +
-    (k.mode === 'glide' ? tune.camGlideDist : 0)
-  const height = tune.camHeight + (k.mode === 'glide' ? tune.camGlideHeight : 0)
+    state.glideBlend * tune.camGlideDist
+  let height = tune.camHeight + state.glideBlend * tune.camGlideHeight
+  height += (tune.camWaterHeight - height) * state.waterBlend
   const look = tune.camLookAhead
   const targetYaw = k.yaw + k.driftAngle * tune.camDriftLook
   const lag = reduced ? 1 : Math.min(1, dt / Math.max(0.04, tune.camYawLag))
@@ -62,18 +87,55 @@ export function frameChase(
   let cx = state.x - fx * dist
   let cy = state.y + height - state.dip
   let cz = state.z - fz * dist
-  if (k.inWater && !reduced) {
-    cy += Math.sin(t * Math.PI * 2 * tune.camWaterHz) * 0.08
-    cx += Math.sin(t * 3.1) * 0.04
+  if (state.waterBlend > 0.04 && !reduced) {
+    cy += Math.sin(t * Math.PI * 2 * tune.camWaterHz) * 0.08 * state.waterBlend
+    cx += Math.sin(t * 3.1) * 0.04 * state.waterBlend
+  }
+  const surface = tune.waterSurface
+  const nearPool = k.wrapS >= 776 && k.wrapS <= 942
+  if (nearPool || state.waterBlend > 0.02) {
+    if (state.waterBlend >= 0.52 || (k.inWater && k.y < surface - 0.28)) {
+      const underY = surface - 0.26
+      if (cy > underY) {
+        const pull = Math.min(1, Math.max(state.waterBlend, 0.55))
+        cy += (underY - cy) * pull
+      }
+    } else if (cy < surface + 0.3 && cy > surface - 0.42) {
+      cy = surface + 0.3
+    }
   }
   cx += Math.sin(t * 40) * shake
   cy += Math.cos(t * 36) * shake
+  // The camera trails through the outside of a bend before the kart does.
+  // Keep its near plane inside the same solid corridor, including underwater.
+  if (k.mode !== 'glide' && k.mode !== 'rescue') {
+    const index = segmentIndex(track, k.wrapS)
+    const hit = project(track, cx, cy, cz, index, track.samples[index].level)
+    const p = hit.sample
+    const min =
+      p.wallL === 'fall' ? -Infinity : -p.leftW - p.leftShoulder + 0.65
+    const max =
+      p.wallR === 'fall' ? Infinity : p.rightW + p.rightShoulder - 0.65
+    const shift = Math.max(min, Math.min(max, hit.lateral)) - hit.lateral
+    cx -= p.nx * shift
+    cz -= p.nz * shift
+    cy = Math.max(cy, hit.y - p.ny * shift + 0.65)
+  }
   cam.position.set(cx, cy, cz)
-  cam.lookAt(state.x + fx * look, state.y + 1.1, state.z + fz * look)
+  cam.lookAt(
+    state.x + fx * look,
+    state.y + 1.1 - state.waterBlend * 0.32,
+    state.z + fz * look,
+  )
+  if (!reduced && state.glideBlend < 0.45 && state.waterBlend < 0.45) {
+    const lean = Math.max(-0.025, Math.min(0.025, k.yawRate * 0.01))
+    cam.rotateZ(-lean)
+  }
   let fov = tune.camFovBase + tune.camFovSpeed * u
   if (k.boostTicks > 0) fov += tune.camFovBoost
   if (k.starTicks > 0) fov += tune.camFovStar
-  if (k.inWater) fov += 3.6
+  fov += state.glideBlend * tune.camGlideFov
+  fov += state.waterBlend * 3.6
   state.fov += (fov - state.fov) * Math.min(1, dt * 8)
   cam.fov = state.fov
   cam.aspect = aspect
@@ -107,6 +169,8 @@ export function frameGrid(
   state.fov = 57
   state.dip = 0
   state.shake = 0
+  state.glideBlend = 0
+  state.waterBlend = 0
   cam.position.set(
     k.x - fx * dist + rx * side,
     k.y + height,

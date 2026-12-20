@@ -102,7 +102,8 @@ describe('GP track', () => {
       0.05,
     )
     expect(track.samples.length).toBe(575)
-    expect(track.hash).toBe('e6b140c2')
+    // Rings follow the descent from the Falls launch to the riverbank.
+    expect(track.hash).toBe('b7401745')
     expect(compileTrack(fallsCourse).hash).toBe(track.hash)
   })
 

@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 
 const port = Number(process.env.E2E_PORT ?? 3241)
 assert(port > 1023 && port <= 65535)
@@ -116,6 +116,52 @@ try {
   )
   assert(peak > 2, 'kart should be moving, peak v=' + peak)
   assert.match(hud, /LAP|1st|2nd|3rd|4th/)
+  // Use a fixed pickup outcome to exercise the real render + controller loop.
+  const giveAcorn = () =>
+    tv.evaluate(() => {
+      const k = window.familyKart.race().gp.karts.find((k) => k.seat === 0)
+      Object.assign(k, {
+        item: 'acorn',
+        itemCount: 1,
+        rouletteTicks: 0,
+        coins: 4,
+        trail: false,
+      })
+    })
+  await giveAcorn()
+  await tv
+    .locator('#pane0 .gp-item.held .gp-item-name', { hasText: 'Acorn' })
+    .waitFor()
+  assert.match(await tv.locator('#pane0 .gp-item-hint').innerText(), /X to use/)
+  assert.equal(await tv.locator('#pane0 .gp-coin-n').innerText(), '4')
+  await tv.screenshot({ path: out + '/item.png' })
+  await tv.keyboard.press('x')
+  await tv.waitForFunction(
+    () => document.querySelector('#pane0 .gp-coin-n')?.textContent === '6',
+  )
+  await tv.keyboard.press('t')
+  const grip = tv.locator('#gpTune [data-k=gripRoad]')
+  await grip.waitFor()
+  const gripBefore = await tv.evaluate(
+    () => window.familyKart.race().gp.karts[0].stats.grip,
+  )
+  await grip.click({ position: { x: 5, y: 6 } })
+  const value = await grip.inputValue()
+  assert.notEqual(
+    await tv.evaluate(() => window.familyKart.race().gp.karts[0].stats.grip),
+    gripBefore,
+  )
+  await tv.screenshot({ path: out + '/tune.png' })
+  await tv.keyboard.press('t')
+  await tv.locator('#gpTune').waitFor({ state: 'detached' })
+  await tv.keyboard.press('t')
+  assert.equal(await grip.inputValue(), value)
+  await tv.click('#gpRestart')
+  await tv.locator('body[data-phase=countdown] #game').waitFor()
+  assert.equal(
+    await tv.evaluate(() => window.familyKart.race().gp.tune.gripRoad),
+    Number(value),
+  )
   await tv.keyboard.press('Escape')
   await tv.locator('body[data-phase=lobby] #chooser:enabled').waitFor()
   await tv.click('#chooser')
@@ -124,10 +170,12 @@ try {
   await tv.click('#apply')
   await tv.locator('#course', { hasText: 'Snoqualmie Falls' }).waitFor()
   const code = await tv.locator('#code').innerText()
-  const phoneBrowser = await chromium.launch({
-    executablePath,
-    args: ['--enable-unsafe-swiftshader', '--disable-gpu-compositing'],
-  })
+  const phoneBrowser = process.env.WEBKIT_PAD
+    ? await webkit.launch()
+    : await chromium.launch({
+        executablePath,
+        args: ['--enable-unsafe-swiftshader', '--disable-gpu-compositing'],
+      })
   browsers.push(phoneBrowser)
   const phone = await phoneBrowser.newPage({
     viewport: { width: 740, height: 360 },
@@ -155,6 +203,27 @@ try {
   await phone.locator('#gas').waitFor()
   await phone.locator('#gpDrift').waitFor()
   await phone.screenshot({ path: out + '/pad-race.png' })
+  await giveAcorn()
+  await phone.locator('#gpItemName', { hasText: 'Acorn' }).waitFor()
+  assert.equal(await phone.locator('#gpCoinN').innerText(), '4')
+  assert.match(await tv.locator('#pane0 .gp-item-hint').innerText(), /ITEM/)
+  await phone.screenshot({ path: out + '/pad-item.png' })
+  await phone.locator('#item').tap()
+  await phone.waitForFunction(
+    () => document.getElementById('gpCoinN')?.textContent === '6',
+  )
+  const stick = await phone.locator('#stick').boundingBox()
+  assert(stick)
+  for (const y of [0.17, 0.83]) {
+    await phone.touchscreen.tap(
+      stick.x + stick.width / 2,
+      stick.y + stick.height * y,
+    )
+  }
+  await phone.touchscreen.tap(
+    stick.x + stick.width * 0.86,
+    stick.y + stick.height / 2,
+  )
   const gas = phone.locator('#gas')
   const drift = phone.locator('#gpDrift')
   const gasBox = await gas.boundingBox()
@@ -171,6 +240,19 @@ try {
     pointerId: 2,
   })
   await wait(400)
+  assert(
+    packets.some((m) => m.pitch > 0.4 && m.climb),
+    'up should climb',
+  )
+  assert(
+    packets.some((m) => m.pitch < -0.4 && !m.brake),
+    'down should dive without braking',
+  )
+  assert(
+    packets.some((m) => m.steer === 1 && !m.pitch),
+    'right should steer',
+  )
+  assert.equal(await phone.evaluate(() => window.visualViewport.scale), 1)
   const sent = packets.filter((m) => m.gas || m.drift)
   assert(sent.length, 'GP pad should send gas/drift')
   assert(

@@ -135,7 +135,7 @@ export function gpPadInput(
     gas: !!m.gas,
     drift: !!m.drift,
     look: !!m.look,
-    pitch: m.pitch,
+    pitch: m.climb || (m.pitch ?? 0) > 0.4 ? 1 : m.brake ? -1 : (m.pitch ?? 0),
     itemHold: !!m.itemHold,
     climb: !!m.climb,
     tilt: !!m.tilt,
@@ -204,6 +204,7 @@ const CUE: Record<string, Cue> = {
   glideOn: 'boost',
   finish: 'finish',
   pie: 'pop',
+  crash: 'bump',
 }
 
 export function drainGp(race: Race, play: (name: Cue, seat?: number) => void) {
@@ -252,6 +253,7 @@ export function fillGpStatus(
       roulette: k?.rouletteTicks ?? 0,
       spark: spark > 3 ? 3 : spark,
       wrongWay: (k?.wrongWayTicks ?? 0) > 40,
+      gliding: k?.mode === 'glide',
       leaderLap: race.gp?.leaderLap,
     },
     driving: {

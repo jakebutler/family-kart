@@ -329,6 +329,7 @@ describe('GP view codec', () => {
       'snatch',
       'weather',
       'bark',
+      'crash',
     ] as const) {
       gp.events = [{ tick: 4, kind, seat: 1, a: 2, b: 0 }]
       const view = compactGpView(race)
@@ -341,6 +342,9 @@ describe('GP view codec', () => {
     const race = fixture(40, 4)
     const k = race.gp!.karts[0]
     k.driftOn = true
+    k.driftDir = -1
+    k.driftAngle = -0.374
+    k.yawRate = -1.862
     k.starTicks = 12
     k.shrinkTicks = 8
     k.inWater = true
@@ -371,6 +375,9 @@ describe('GP view codec', () => {
     expect(view.boxes & 2).toBe(0)
     const out = applyGpView(race, view, tinyTrack(40, 4)).gp!.karts[0]
     expect(out.driftOn).toBe(true)
+    expect(out.driftDir).toBe(-1)
+    expect(out.driftAngle).toBe(-0.37)
+    expect(out.yawRate).toBe(-1.86)
     expect(out.starTicks).toBeGreaterThan(0)
     expect(out.shrinkTicks).toBeGreaterThan(0)
     expect(out.inWater).toBe(true)

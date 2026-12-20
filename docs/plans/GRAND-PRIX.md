@@ -458,7 +458,7 @@ GP tests call `setRoute(null)` and `setGpTrack(null)` in `afterEach`. Existing t
 3. Tangents from central differences. Fail if `|tangent| < 1e-6`.
 4. Left normal from `(-tz, 0, tx)` in xz, then rotate by `bank` around the tangent.
 5. Discrete attrs (`surface`, walls, `zones`, `level`) use the nearer sample: `mixSample` holds `a` when `u < 0.5`, else `b`. Compile-time pin hold uses `u < 1` on the pin span. `repairLevels` fills a single-sample hole so a bridge deck keeps `level = 1`.
-6. Hash quantized samples + features. Current Falls hash `e6b140c2`.
+6. Hash quantized samples + features. Current Falls hash `b7401745` after aligning the four rings to the glide path.
 
 ### Windowed nearest search
 Window: `hintI - 12 .. hintI + 18`. `hintI < 0` forces a full scan.
@@ -1654,4 +1654,4 @@ Tonight: MVP script. Next session: three notes, one tune A/B. After three sessio
 See `tests/legacy-golden.test.ts`. Implementation agents copy nothing from this appendix into code; they run the test.
 
 ## Appendix B. Live Falls feature counts
-ramps 3; glide 1; updrafts 3; rings 4; pads 5; water 1; falls 3; box rows 7 (28 pickups); coins 56; checkpoints 5; respawns 29; hazards 13; intro shots 9; pins 159; samples 575; hash `e6b140c2`.
+ramps 3; glide 1; updrafts 3; rings 4; pads 5; water 1; falls 3; box rows 7 (28 pickups); coins 56; checkpoints 5; respawns 29; hazards 13; intro shots 9; pins 159; samples 575; hash `b7401745`.

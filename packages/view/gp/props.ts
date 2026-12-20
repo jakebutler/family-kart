@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { GpTrack } from '../../gp/types'
 import { box, batch } from '../geometry'
+import { groundY } from './course'
 import {
   blankSample,
   canvasTex,
@@ -19,14 +20,37 @@ function sit(g: T.Object3D, track: GpTrack, s: number, lat: number, yOff = 0) {
   g.rotation.y = -scratch.yaw
 }
 
+function sitGround(
+  g: T.Object3D,
+  track: GpTrack,
+  s: number,
+  lat: number,
+  yOff = 0,
+) {
+  poseAt(track, s, lat, scratch)
+  const gy = groundY(track, scratch.x, scratch.z)
+  const y = scratch.y - gy < 2.4 ? gy : scratch.y - 0.08
+  g.position.set(scratch.x, y + yOff, scratch.z)
+  g.rotation.y = -scratch.yaw
+}
+
+function foundation(w: number, d: number, h = 0.55) {
+  const g = new T.Group()
+  box(g, '#6a6258', 0, -h * 0.45, 0, w, h, d)
+  box(g, '#5a6a48', 0, 0.04, 0, w + 0.6, 0.1, d + 0.6)
+  batch(g)
+  return g
+}
+
 function depot() {
   const g = new T.Group()
   box(g, '#c45a3a', 0, 2.5, 0, 15.2, 5.0, 8.8)
   box(g, '#8a3a28', 0, 5.2, 0, 16.4, 0.45, 9.8)
-  const gableL = box(g, '#8a3a28', -4.2, 6.35, 0, 7.2, 0.28, 9.6)
+  const gableL = box(g, '#8a3a28', -3.9, 6.45, 0, 8.4, 0.28, 9.6)
   gableL.rotation.z = 0.42
-  const gableR = box(g, '#8a3a28', 4.2, 6.35, 0, 7.2, 0.28, 9.6)
+  const gableR = box(g, '#8a3a28', 3.9, 6.45, 0, 8.4, 0.28, 9.6)
   gableR.rotation.z = -0.42
+  box(g, '#6a2a1c', 0, 7.55, 0, 1.1, 0.28, 9.7)
   box(g, '#f0d8a0', 0, 1.15, 4.55, 15.4, 0.28, 1.8)
   box(g, '#5a2a20', 0, 1.75, 4.5, 2.3, 3.3, 0.2)
   for (const x of [-5.2, -2.6, 2.6, 5.2]) {
@@ -53,10 +77,14 @@ function shed() {
   const roofR = box(g, '#2f5a38', 4.4, 5.7, 0, 9.2, 0.28, 8.8)
   roofR.rotation.z = -0.28
   for (let i = 0; i < 5; i++) {
-    box(g, '#2a2018', -6.4 + i * 3.2, 1.85, 3.85, 2.3, 3.5, 0.12)
-    box(g, '#c4a060', -6.4 + i * 3.2, 3.7, 3.92, 2.4, 0.16, 0.1)
+    box(g, '#3a2a20', -6.4 + i * 3.2, 1.85, 3.82, 2.5, 3.6, 0.16)
+    box(g, '#1a1410', -6.4 + i * 3.2, 1.85, 3.9, 2.15, 3.3, 0.08)
+    box(g, '#c4a060', -6.4 + i * 3.2, 3.7, 3.96, 2.4, 0.16, 0.1)
+    box(g, '#8a6a40', -6.4 + i * 3.2, 0.22, 4.15, 2.3, 0.18, 0.7)
   }
   box(g, '#3a3020', 0, 0.12, 5.4, 18, 0.12, 2.2)
+  box(g, '#d8c49a', 0, 4.15, 3.95, 4.2, 0.55, 0.1)
+  box(g, '#2a1a12', 0, 4.15, 4.02, 3.6, 0.32, 0.06)
   batch(g)
   return g
 }
@@ -139,13 +167,14 @@ function mill() {
     new T.TorusGeometry(2.3, 0.24, 6, 12),
     new T.MeshLambertMaterial({ color: '#8a5a34', flatShading: true }),
   )
-  wheel.position.set(6.6, 2.3, 0)
+  wheel.position.set(-6.6, 2.3, 0)
   wheel.rotation.y = Math.PI / 2
   g.add(wheel)
   for (let i = 0; i < 6; i++) {
-    const spoke = box(g, '#6a4030', 6.6, 2.3, 0, 0.12, 4.2, 0.12)
+    const spoke = box(g, '#6a4030', -6.6, 2.3, 0, 0.12, 4.2, 0.12)
     spoke.rotation.z = (i * Math.PI) / 6
   }
+  box(g, '#c47840', -5.8, 1.7, 0, 1.3, 3.4, 1.3)
   batch(g)
   g.add(wheel)
   return g
@@ -258,33 +287,54 @@ function owl() {
 export function buildLandmarks(track: GpTrack) {
   const root = new T.Group()
   const d = depot()
-  sit(d, track, 22, -24)
+  sitGround(d, track, 22, -24)
   d.rotation.y += Math.PI
-  root.add(d)
+  const dPad = foundation(16.4, 10.2, 0.7)
+  dPad.position.copy(d.position)
+  dPad.rotation.y = d.rotation.y
+  root.add(dPad, d)
   const sh = shed()
-  sit(sh, track, 28, 24)
-  root.add(sh)
+  sitGround(sh, track, 28, 24)
+  const shPad = foundation(18.4, 9.2, 0.7)
+  shPad.position.copy(sh.position)
+  shPad.rotation.y = sh.rotation.y
+  root.add(shPad, sh)
   const logs = logPile()
-  sit(logs, track, 36, 14.2)
+  sitGround(logs, track, 36, 14.2)
   root.add(logs)
   const town = downtown()
-  sit(town, track, 168, 22)
-  root.add(town)
+  sitGround(town, track, 168, 22)
+  const townPad = foundation(30, 7.4, 0.85)
+  townPad.position.copy(town.position)
+  townPad.rotation.y = town.rotation.y
+  townPad.translateX(10.8)
+  root.add(townPad, town)
   const ld = lodge()
-  sit(ld, track, 618, -22)
+  sitGround(ld, track, 618, -22)
   ld.scale.setScalar(1.55)
-  root.add(ld)
+  const ldPad = foundation(16, 12, 1.1)
+  ldPad.position.copy(ld.position)
+  ldPad.rotation.y = ld.rotation.y
+  ldPad.scale.setScalar(1.55)
+  root.add(ldPad, ld)
   const ml = mill()
-  sit(ml, track, 970, 18)
-  root.add(ml)
+  sitGround(ml, track, 970, 18)
+  const mlPad = foundation(13, 10, 0.8)
+  mlPad.position.copy(ml.position)
+  mlPad.rotation.y = ml.rotation.y
+  root.add(mlPad, ml)
   const cars = new T.Group()
   for (let i = 0; i < 3; i++) {
     const car = museumCar(['#8a3030', '#2a4a78', '#3a5a38'][i])
     car.position.set(0, 0, i * 8.2)
     cars.add(car)
   }
-  sit(cars, track, 48, 16.4)
-  root.add(cars)
+  sitGround(cars, track, 48, 16.4)
+  const carPad = foundation(4.2, 26, 0.45)
+  carPad.position.copy(cars.position)
+  carPad.rotation.y = cars.rotation.y
+  carPad.translateZ(8.2)
+  root.add(carPad, cars)
   const gate = arch()
   sit(gate, track, 0, 0, 0)
   root.add(gate)
