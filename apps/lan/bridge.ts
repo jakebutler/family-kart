@@ -51,7 +51,7 @@ export async function attachRemote(server: Server, access: RemoteAccess) {
       const peer = new WebSocket(upstream, {
         headers: {
           'x-private-relay': key,
-          'x-real-ip': req.headers['x-real-ip'] || '127.0.0.1',
+          'x-real-ip': access.clientIp(req),
         },
         handshakeTimeout: 3000,
         perMessageDeflate: false,

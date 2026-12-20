@@ -10,6 +10,11 @@ import { fileURLToPath } from 'node:url'
 const remote = remoteMode()
 const cloud = process.env.KART_PREVIEW === '1'
 const port = Number(process.env.PORT || 3000)
+// Remote mode stays on loopback behind Caddy. A hosting platform whose own
+// proxy is the only way in (Render) sets KART_LISTEN_HOST=0.0.0.0.
+const listenHost = remote
+  ? process.env.KART_LISTEN_HOST || '127.0.0.1'
+  : '0.0.0.0'
 const addresses = () => lanAddresses(networkInterfaces())
 const server = createServer((req, res) => {
   let path: string
@@ -98,10 +103,12 @@ server.on('error', (error) => {
   )
   process.exit(1)
 })
-server.listen(port, remote ? '127.0.0.1' : '0.0.0.0', () => {
+server.listen(port, listenHost, () => {
   if (remote) {
     console.log(
-      'Family Kart private relay on 127.0.0.1:' +
+      'Family Kart private relay on ' +
+        listenHost +
+        ':' +
         port +
         ' for ' +
         remote.url.origin,

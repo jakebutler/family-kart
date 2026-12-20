@@ -1,0 +1,27 @@
+# Render web service for private remote play (docs/REMOTE-PLAY.md#render).
+# The host browser still runs the simulation; this service serves the pages,
+# signs people in and relays controls and camera snapshots.
+services:
+  - type: web
+    name: family-kart
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:remote
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD
+        value: '1'
+      # Render's proxy is the only way in, so listen on all interfaces.
+      - key: KART_LISTEN_HOST
+        value: 0.0.0.0
+      - key: KART_CLIENT_IP_HEADER
+        value: x-forwarded-for
+      # Exact https://<service>.onrender.com origin, no trailing slash.
+      - key: KART_REMOTE_ORIGIN
+        sync: false
+      # 64 lowercase hex characters: openssl rand -hex 32. Keep it secret.
+      - key: KART_HOST_KEY
+        sync: false

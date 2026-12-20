@@ -74,6 +74,28 @@ describe('Private remote invitations', () => {
     vi.stubEnv('KART_PREVIEW', '1')
     expect(() => remoteMode()).toThrow()
   })
+  it('reads the visitor address from the configured proxy header', () => {
+    const req = (headers: Record<string, string>) =>
+      ({
+        headers,
+        socket: { remoteAddress: '10.0.0.9' },
+      }) as unknown as IncomingMessage
+    const caddy = new RemoteAccess(url, hostKey)
+    expect(caddy.clientIp(req({ 'x-real-ip': '198.51.100.4' }))).toBe(
+      '198.51.100.4',
+    )
+    expect(caddy.clientIp(req({}))).toBe('10.0.0.9')
+    const render = new RemoteAccess(url, hostKey, 'x-forwarded-for')
+    expect(
+      render.clientIp(
+        req({ 'x-forwarded-for': '203.0.113.7, 10.1.2.3, 10.4.5.6' }),
+      ),
+    ).toBe('203.0.113.7')
+    vi.stubEnv('KART_HOST_KEY', hostKey)
+    vi.stubEnv('KART_REMOTE_ORIGIN', url.origin)
+    vi.stubEnv('KART_CLIENT_IP_HEADER', 'X-Forwarded-For')
+    expect(() => remoteMode()).toThrow()
+  })
   it('limits invalid sign-ins for a minute', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const access = new RemoteAccess(url, hostKey)

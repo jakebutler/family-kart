@@ -59,6 +59,12 @@ curl --fail https://kart.example.org/health
 
    Health returns the app name and version. From an unsigned browser verify that the root shows host sign-in and `/config` is forbidden. The first network test should use two households or one phone on cellular.
 
+## Render setup
+
+[render.yaml](../render.yaml) describes the same private relay as a Render web service. Render's proxy terminates HTTPS and sets `X-Forwarded-Proto`, so there is no Caddy step. `KART_LISTEN_HOST=0.0.0.0` lets the proxy reach the instance and `KART_CLIENT_IP_HEADER=x-forwarded-for` keys the sign-in limit to each visitor. Set `KART_REMOTE_ORIGIN` to the service's exact `https://<name>.onrender.com` origin and `KART_HOST_KEY` to fresh `openssl rand -hex 32` output as secret environment variables in the dashboard. Do not set a health check path: health probes skip the proxy headers and receive 403.
+
+On the free plan the service sleeps after 15 idle minutes and takes about a minute to wake. Render may also restart it at any time. A restart signs everyone out and ends the room, so open the root again and create a new one. Choose the region closest to the players. Every steer and phone camera frame makes a round trip through it.
+
 ## Run a private race
 
 1. Open the origin itself, sign in with the host key, choose a course and keep the host tab in front. Use the director view so each remote racer sees their kart on their phone.

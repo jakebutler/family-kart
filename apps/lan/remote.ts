@@ -9,6 +9,7 @@ const RACER = '__Host-FamilyKartRacer'
 const sessionSeconds = 4 * 3600
 const inviteSeconds = 15 * 60
 const roomPattern = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/
+const headerPattern = /^[a-z0-9-]{1,64}$/
 
 type Role = 'host' | 'invite' | 'racer'
 type Pass = { role: Role; room: string; id: string; until: number }
@@ -33,6 +34,7 @@ export function remoteMode() {
     KART_REMOTE_ORIGIN: origin,
     KART_HOST_KEY: key,
     KART_PREVIEW,
+    KART_CLIENT_IP_HEADER: ipHeader = 'x-real-ip',
   } = process.env
   if (origin === undefined && key === undefined) return
   if (!origin || !key || KART_PREVIEW === '1' || !/^[a-f0-9]{64}$/.test(key))
@@ -44,7 +46,9 @@ export function remoteMode() {
     throw Error(
       'Set KART_REMOTE_ORIGIN to an exact HTTPS origin without a path or trailing slash.',
     )
-  return new RemoteAccess(url, key)
+  if (!headerPattern.test(ipHeader))
+    throw Error('Set KART_CLIENT_IP_HEADER to a lowercase header name.')
+  return new RemoteAccess(url, key, ipHeader)
 }
 
 export class RemoteAccess {
@@ -54,10 +58,21 @@ export class RemoteAccess {
   constructor(
     readonly url: URL,
     private readonly key: string,
+    // Caddy sets x-real-ip. Hosted proxies such as Render's put the visitor
+    // first in x-forwarded-for.
+    private readonly ipHeader = 'x-real-ip',
   ) {}
 
-  // The reverse proxy on this machine overwrites these headers. The server
-  // never listens on a LAN interface in remote mode.
+  // Used only for rate limits: the host key and signed passes guard access.
+  clientIp(req: IncomingMessage) {
+    const value = req.headers[this.ipHeader]
+    const first = (Array.isArray(value) ? value[0] : value)?.split(',')[0]
+    return first?.trim() || req.socket?.remoteAddress || 'local'
+  }
+
+  // The reverse proxy in front of this service overwrites these headers.
+  // Only that proxy may reach the listener: loopback behind Caddy, or a
+  // hosting platform that accepts no direct connections to the instance.
   secure(req: IncomingMessage) {
     return (
       req.headers.host === this.url.host &&
@@ -116,9 +131,7 @@ export class RemoteAccess {
       req.headers['content-type'] !== 'application/json'
     )
       return res.writeHead(403).end()
-    const ip = String(
-      req.headers['x-real-ip'] || req.socket?.remoteAddress || 'local',
-    )
+    const ip = this.clientIp(req)
     const previous = this.failed.get(ip)
     const limit =
       previous && previous.until > Date.now()
