@@ -207,6 +207,7 @@ export function setup(
     const locked = o.mode === 'cup' && cup.active
     const solo = o.mode === 'solo'
     const battle = o.mode === 'battle'
+    const keyboard = (solo || battle) && !phoneCount()
     const saved = cup.course()
     let studio = false
     try {
@@ -248,10 +249,10 @@ export function setup(
  </fieldset>
  ${locked ? `<section class="saved-cup"><strong>${cup.label} · Same players required</strong><button id="exportCup">Export scores</button><button id="endCup">End saved cup</button></section>` : ''}
  <footer>
- ${solo && !phoneCount() ? rosterButtons(driver) : `<button class="choice" id="director" aria-pressed="${tv}">${viewIcon(tv)}<div><strong>${tv ? 'TV director' : solo ? 'Chase camera' : 'Split-screen TV'}</strong><span>${tv ? 'Phone cameras on' : remote ? 'Remote phone views on' : 'Switch to phone views'}</span></div></button>`}
+ ${keyboard ? rosterButtons(driver) : `<button class="choice" id="director" aria-pressed="${tv}">${viewIcon(tv)}<div><strong>${tv ? 'TV director' : solo ? 'Chase camera' : 'Split-screen TV'}</strong><span>${tv ? 'Phone cameras on' : remote ? 'Remote phone views on' : 'Switch to phone views'}</span></div></button>`}
  ${toggle('music', 'Music', o.music)}
  ${studio || battle ? `<a class="studio" ${studioLink}>Track Studio <svg aria-hidden="true" viewBox="0 0 16 16" width=".76em" height=".76em"><path stroke="currentColor" fill="none" stroke-width="2.3" d="M2 14L14 2H4M14 2V12"/></svg></a>` : ''}
- <button class="btn primary" id="apply">${solo && !phoneCount() ? 'Start solo' : 'Done'}</button></footer></section>`
+ <button class="btn primary" id="apply">${keyboard ? (battle ? 'Start battle' : 'Start solo') : 'Done'}</button></footer></section>`
     el('details').querySelector<HTMLElement>('.setup')!.onkeydown = navigate
     if (focused) el(focused)?.focus({ preventScroll: true })
     if (!battle && !locked) {
@@ -352,7 +353,7 @@ export function setup(
           fill: solo || o.fill,
           steal: o.mode === 'cup' && o.key !== 'snow' && o.steal,
         },
-        solo && !phoneCount() ? false : tv,
+        (solo || battle) && !phoneCount() ? false : tv,
         driver,
       )
     }

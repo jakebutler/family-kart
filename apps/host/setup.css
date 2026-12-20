@@ -25,11 +25,50 @@
   place-items: center;
   padding: 0;
 }
+/* Header, options row and footer stay pinned; only the course grid scrolls. */
+#info[open]:has(.setup) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#info:has(.setup) #details {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 .setup {
   font-size: max(13px, calc(2.5 * var(--unit)));
   --space: calc(1.5 * var(--unit));
   --edge: calc(1.6 * var(--unit));
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.setup > header,
+.setup > #brief,
+.setup > footer,
+.setup > .saved-cup,
+.setup .tuning {
+  flex-shrink: 0;
+}
+.setup fieldset {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.setup .picks {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for focus rings and card shadows inside the scroll clip. */
+  padding: 4px 6px calc(0.4 * var(--unit) + 6px);
+  margin: -4px -6px 0;
+  scrollbar-color: #5b84c4 transparent;
 }
 .setup header {
   display: flex;

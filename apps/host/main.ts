@@ -131,6 +131,7 @@ let frameTime = 0,
 const solo = () => settings.mode === 'solo'
 const battle = () => settings.mode === 'battle'
 const multi = () => settings.mode === 'cup' || battle()
+const keyboardOnly = () => (solo() || battle()) && !seats.size
 function roster() {
   const people = demo ? [demoSeat] : [...seats.keys()].sort()
   const all =
@@ -312,7 +313,9 @@ function showSetup(initial: Options) {
     initial.mode === 'solo' && !solo() ? rememberedSkill() : initial.skill
   setup(
     { ...initial, skill },
-    initial.mode === 'solo' && !seats.size ? false : director,
+    (initial.mode === 'solo' || initial.mode === 'battle') && !seats.size
+      ? false
+      : director,
     config.remote,
     tournament,
     async (next, tv, driver) => {
@@ -321,7 +324,11 @@ function showSetup(initial: Options) {
         return
       }
       await applySettings(next, tv)
-      if (next.mode === 'solo' && solo() && next.key === settings.key) {
+      if (battle() && !seats.size && !el('warn').textContent) {
+        demoSeat = driver
+        splitDemo = false
+        await begin(true)
+      } else if (next.mode === 'solo' && solo() && next.key === settings.key) {
         demoSeat = driver
         try {
           store?.setItem('family-kart:solo-skill', settings.skill)
@@ -733,20 +740,22 @@ function lobby() {
   el('tip').textContent =
     solo() && !seats.size
       ? 'Start on the keyboard or scan to use one phone'
-      : settings.mode === 'trial' && seats.size > 1
-        ? 'For time trials, keep one driver on the grid'
-        : !enough && fixed
-          ? 'Cup drivers · ' +
-            fixed.map((i) => 'P' + (i + 1) + ' ' + names[i]).join(' / ')
-          : !enough && seats.size
-            ? 'Add a phone or enable CPUs in setup'
-            : everyone
-              ? 'Everyone’s ready!'
-              : seats.size
-                ? 'Steer to test, then tap Ready on each phone'
-                : 'Scan the QR code with your phone to race'
+      : keyboardOnly()
+        ? 'Start on the keyboard against CPUs, or scan to join'
+        : settings.mode === 'trial' && seats.size > 1
+          ? 'For time trials, keep one driver on the grid'
+          : !enough && fixed
+            ? 'Cup drivers · ' +
+              fixed.map((i) => 'P' + (i + 1) + ' ' + names[i]).join(' / ')
+            : !enough && seats.size
+              ? 'Add a phone or enable CPUs in setup'
+              : everyone
+                ? 'Everyone’s ready!'
+                : seats.size
+                  ? 'Steer to test, then tap Ready on each phone'
+                  : 'Scan the QR code with your phone to race'
   btn('start').disabled =
-    !loaded || (!(solo() && !seats.size) && (!everyone || !enough)) || pending
+    !loaded || (!keyboardOnly() && (!everyone || !enough)) || pending
   btn('single').disabled = !loaded || seats.size > 1 || pending
   btn('single').textContent = solo()
     ? levelName[settings.skill] + ' · Change'
@@ -1028,7 +1037,7 @@ async function begin(isDemo: boolean) {
   }
 }
 btn('start').onclick = () => {
-  if (solo() && !seats.size) {
+  if (keyboardOnly()) {
     splitDemo = false
     void begin(true)
   } else void begin(false)
