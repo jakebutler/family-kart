@@ -1,6 +1,7 @@
 import { attach } from 'joinstick'
 import { remoteMode } from './remote'
 import { attachRemote } from './bridge'
+import { lanAddresses } from './addresses'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { networkInterfaces } from 'node:os'
@@ -9,15 +10,7 @@ import { fileURLToPath } from 'node:url'
 const remote = remoteMode()
 const cloud = process.env.KART_PREVIEW === '1'
 const port = Number(process.env.PORT || 3000)
-const addresses = () =>
-  Object.values(networkInterfaces())
-    .flat()
-    .filter((a) => a && !a.internal && a.family === 'IPv4')
-    .map((a) => a!.address)
-    .sort((a, b) => priority(a) - priority(b))
-function priority(ip: string) {
-  return ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : 2
-}
+const addresses = () => lanAddresses(networkInterfaces())
 const server = createServer((req, res) => {
   let path: string
   try {
