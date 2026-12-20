@@ -1014,6 +1014,8 @@ export function beginHop(gp: GpState, k: GpKart, tick: number) {
   pushEvent(gp, tick, 'hop', k.seat, hop)
 }
 
+const BUMP_CLOSING = 1.5
+
 export function resolveContacts(gp: GpState, tick: number) {
   const tune = gp.tune
   const karts = gp.karts
@@ -1068,7 +1070,9 @@ export function resolveContacts(gp: GpState, tick: number) {
         startSpin(gp, a, spinTicksFor(gp), tick)
       if (a.shrinkTicks > 0 && b.shrinkTicks <= 0) startSquash(gp, a, tick)
       if (b.shrinkTicks > 0 && a.shrinkTicks <= 0) startSquash(gp, b, tick)
-      pushEvent(gp, tick, 'bump', a.seat, b.seat)
+      // Resting side-by-side overlap re-resolves every tick; only a real
+      // impact may play the bump cue.
+      if (closing < -BUMP_CLOSING) pushEvent(gp, tick, 'bump', a.seat, b.seat)
     }
   }
 }
