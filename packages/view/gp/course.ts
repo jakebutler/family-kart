@@ -424,6 +424,8 @@ function beam(
   y1: number,
   thick: number,
   color: string,
+  /** From afar only the two upright faces show. */
+  distant = false,
 ) {
   const c = ink(color)
   const h = thick / 2
@@ -441,7 +443,7 @@ function beam(
       put(s, lat + o, y, A)
       v.push(bag.vert(A.x, A.y, A.z, c, y === y0 && y1 - y0 > 0.5 ? 0.85 : 1))
     }
-  for (let k = 0; k < 4; k++) {
+  for (let k = distant ? 1 : 0; k < 4; k += distant ? 2 : 1) {
     const m = (k + 1) % 4
     bag.idx.push(v[k], v[k + 4], v[m + 4], v[k], v[m + 4], v[m])
   }
@@ -474,12 +476,12 @@ function rails(track: GpTrack, plot: Plot) {
         put(p, lp, 0, A)
         near.box('#8f5a33', A.x, A.y + 0.55, A.z, 0.2, 1.15, 0.2)
         far.kind = KIND.wood
-        beam(far, p, q, lp, lq, 0.5, 1.12, 0.12, '#c08a50')
+        beam(far, p, q, lp, lq, 0.5, 1.12, 0.12, '#c08a50', true)
       } else if (bend) {
         // Boards with arrows on the outside of a corner.
         const tone = (i >> 1) % 2 ? RED : CREAM
         for (const bag of [near, far])
-          beam(bag, p, q, lp, lq, 0.1, 1.05, 0.22, tone)
+          beam(bag, p, q, lp, lq, 0.1, 1.05, 0.22, tone, bag === far)
         beam(near, p, q, lp, lq, 1.05, 1.18, 0.3, '#2a3350')
       } else if (p.s < 102 || p.s >= home.s0) {
         const tone = pick(
@@ -488,7 +490,7 @@ function rails(track: GpTrack, plot: Plot) {
         )
         beam(near, p, q, lp, lq, 0.12, 0.8, 0.18, tone)
         beam(near, p, q, lp, lq, 0.8, 0.9, 0.28, '#fff8e8')
-        beam(far, p, q, lp, lq, 0.12, 0.9, 0.18, tone)
+        beam(far, p, q, lp, lq, 0.12, 0.9, 0.18, tone, true)
       } else {
         near.kind = KIND.wood
         beam(near, p, q, lp, lq, 0.62, 0.82, 0.12, '#caa06a')
@@ -496,7 +498,7 @@ function rails(track: GpTrack, plot: Plot) {
         put(p, lp + side * 0.12, 0, A)
         near.box('#7d5233', A.x, A.y + 0.35, A.z, 0.22, 1.1, 0.22)
         far.kind = KIND.wood
-        beam(far, p, q, lp, lq, 0.3, 0.82, 0.1, '#b98f5c')
+        beam(far, p, q, lp, lq, 0.3, 0.82, 0.1, '#b98f5c', true)
       }
       near.kind = far.kind = KIND.plain
     }
@@ -631,7 +633,7 @@ function decks(track: GpTrack, land: Land, plot: Plot, surface: RoadSurface) {
             put(a, lat, 0, A)
             near.box('#2a3350', A.x, A.y + 0.4, A.z, 0.16, 0.9, 0.16)
           }
-          beam(far, a, b, lat, lat, 0.3, 0.85, 0.12, CREAM)
+          beam(far, a, b, lat, lat, 0.3, 0.85, 0.12, CREAM, true)
         } else
           beam(
             near,

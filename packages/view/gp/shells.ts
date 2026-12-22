@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clock, ROUND_FOG } from './world'
+import { clock, ROUND_FOG, tagged, UNTAG } from './world'
 
 export const SHELL = {
   bubble: 0,
@@ -15,6 +15,7 @@ attribute vec4 spot;
 attribute vec4 size;
 attribute vec4 tone;
 uniform float uTime;
+uniform vec4 uHide;
 varying vec2 vUv;
 varying vec4 vTone;
 varying float vKind;
@@ -22,8 +23,7 @@ varying float vEdge;
 #include <common>
 #include <fog_pars_vertex>
 void main() {
-  // spot: centre and yaw. size: x, y, z and kind. tone: colour and strength.
-  float kind = floor(size.w + 0.5);
+  // spot: centre and yaw. size: x, y, z and kind. tone: colour and strength.${UNTAG('size.w')}
   float a = position.x * 6.2831853;
   float v = position.y;
   vec3 p;
@@ -52,7 +52,7 @@ void main() {
   float s = sin(spot.w), c = cos(spot.w);
   p = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) + spot.xyz;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mvPosition;
+  gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
   vEdge = 0.0;
   if (kind < 0.5) {
     vec3 n = normalize((viewMatrix * vec4(p - spot.xyz, 0.0)).xyz);
@@ -106,6 +106,8 @@ const ALONG = 5
 /** See-through shapes with moving light, all in one draw. */
 export class Shells {
   readonly mesh: T.Mesh
+  /** The seat that the next shapes belong to, or -1. */
+  owner = -1
   private geo = new T.InstancedBufferGeometry()
   private spot: T.InstancedBufferAttribute
   private size: T.InstancedBufferAttribute
@@ -149,6 +151,7 @@ export class Shells {
         ...T.UniformsUtils.clone(T.UniformsLib.fog),
         uTime: clock.uTime,
         uNoise: clock.uNoise,
+        uHide: clock.uHide,
       },
     })
     this.mesh = new T.Mesh(this.geo, mat)
@@ -159,6 +162,7 @@ export class Shells {
 
   begin() {
     this.n = 0
+    this.owner = -1
   }
 
   add(
@@ -176,7 +180,7 @@ export class Shells {
     if (this.n >= this.max || alpha <= 0) return
     const c = this.color.set(color)
     this.spot.setXYZW(this.n, x, y, z, yaw)
-    this.size.setXYZW(this.n, sx, sy, sz, kind)
+    this.size.setXYZW(this.n, sx, sy, sz, tagged(kind, this.owner))
     this.tone.setXYZW(this.n, c.r, c.g, c.b, alpha)
     this.n++
   }

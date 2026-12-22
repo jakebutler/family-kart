@@ -32,7 +32,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       trees: 0.85,
       woods: 240,
       plants: 0.7,
-      detail: [46, 18],
+      detail: [46, 16],
       particles: 320,
     }
   return {
@@ -41,7 +41,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
     trees: 1,
     woods: 330,
     plants: 1,
-    detail: [70, 26],
+    detail: [70, 21],
     particles: 460,
   }
 }

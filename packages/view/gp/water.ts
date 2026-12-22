@@ -12,6 +12,7 @@ const CURRENT = 3
 const DRAFT = 4
 const SHAFT = 5
 const RAINBOW = 6
+const VEIL = 7
 
 /** The great falls stand where the gorge bends, straight ahead of the leap. */
 export const FALLS = { s0: 782, s1: 822, top: 37.4 }
@@ -77,16 +78,23 @@ void main() {
     float t = tex(vec2(v * 0.23 + 0.4, u * 0.02 - uTime * 0.34));
     float line = smoothstep(0.58, 0.72, s * 0.6 + t * 0.4);
     col = mix(vec3(0.35, 0.95, 1.0), vec3(1.0), line);
-    a = (0.07 + line * 0.55) * k;
+    a = (0.07 + line * 0.55) * k * smoothstep(3.0, 16.0, distance(cameraPosition, vPlace));
   } else if (kind < 4.5) {
     float s = tex(vec2(v * 0.09 + u * 0.006, u * 0.012 - uTime * 0.16));
     float line = smoothstep(0.6, 0.74, s);
     col = mix(vec3(0.82, 0.97, 1.0), vec3(1.0, 0.95, 0.7), line * 0.5);
-    a = (0.04 + line * 0.5) * k;
+    a = (0.04 + line * 0.5) * k * smoothstep(5.0, 26.0, distance(cameraPosition, vPlace));
   } else if (kind < 5.5) {
     float s = 0.6 + 0.4 * sin(uTime * 0.7 + v);
     col = vec3(0.75, 1.0, 0.95);
     a = k * 0.2 * s * uUnder;
+  } else if (kind > 6.5) {
+    // Ropes of water with clear gaps, so the road beyond stays in view.
+    float s = tex(vec2(v * 0.21, u * 0.008 - uTime * 0.5));
+    float t = tex(vec2(v * 0.47 + 0.3, u * 0.016 - uTime * 0.8));
+    float line = smoothstep(0.5, 0.66, s * 0.6 + t * 0.4);
+    col = mix(vec3(0.62, 0.88, 0.96), vec3(1.0), line);
+    a = 0.05 + line * 0.7;
   } else {
     vec3 hue = clamp(abs(fract(v * 0.82 + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
     col = mix(vec3(1.0), hue, 0.75);
@@ -213,7 +221,7 @@ export function buildWater(track: GpTrack, land: Land) {
           o.z,
           -drop * 6,
           s,
-          j ? FALL : FALL,
+          FALL,
           0.45 + edge * 0.7,
         ),
       )
@@ -368,7 +376,7 @@ export function buildWater(track: GpTrack, land: Land) {
     const rows = [6.1, 4, 2, 0].map((y) =>
       Array.from({ length: 6 }, (_, i) => {
         const o = spot(p, l + ((r - l) * i) / 5)
-        return sheet.vert(o.x, p.y + y, o.z, (6 - y) * 7, i * 3.4, FALL, 0.47)
+        return sheet.vert(o.x, p.y + y, o.z, (6 - y) * 7, i * 3.4, VEIL, 1)
       }),
     )
     sheet.grid(rows)

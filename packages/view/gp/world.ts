@@ -10,6 +10,8 @@ export const clock = {
   uRain: { value: 0 },
   uSky: { value: new T.Color('#b7d4c4') },
   uNoise: { value: null as T.Texture | null },
+  /** 1 for each seat whose kart this camera leaves out. */
+  uHide: { value: new T.Vector4() },
 }
 
 /** Tiling grain: red road, green leaves, blue rock strata, alpha wood. */
@@ -82,6 +84,19 @@ if (fx.x > 0.5) {
 vPlace = transformed;`
 
 // Fog by true distance, so that far stretches can be dropped without a pop.
+/**
+ * Instanced effects keep their owner's seat in the `kind` slot, so that they
+ * can vanish together with a kart that steps out of the way.
+ */
+export const tagged = (kind: number, seat: number) => kind + 8 * (seat + 1)
+
+/** Unpacks `tagged` into `kind` and `gone`. */
+export const UNTAG = (slot: string) => `
+  float code = floor(${slot} + 0.5);
+  float who = floor(code / 8.0);
+  float kind = code - who * 8.0;
+  bool gone = dot(uHide, vec4(equal(vec4(who), vec4(1.0, 2.0, 3.0, 4.0)))) > 0.5;`
+
 export const ROUND_FOG = `
 #ifdef USE_FOG
   vFogDepth = length(mvPosition.xyz);
@@ -270,8 +285,8 @@ export class Scenery {
           road = Math.min(road, q.distanceTo(cam.position))
         if (road < detail !== (pass === 0)) continue
         if (c.box.distanceToPoint(cam.position) > fogFar) continue
-        if (!frustum.intersectsSphere(c.ball)) continue
-        if (!frustum.intersectsBox(c.box)) continue
+        if (!frustum.intersectsSphere(c.ball) || !frustum.intersectsBox(c.box))
+          continue
         const [start, count] = pass ? c.far : c.near
         if (!count) continue
         total += count / 3

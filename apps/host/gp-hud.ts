@@ -16,6 +16,8 @@ const SPARK = ['', '#4db2ff', '#ff9a2a', '#d46bff']
 const PLACE = ['1st', '2nd', '3rd', '4th']
 const TEACH_ITEM = 'kart:gpTaughtItem'
 const TEACH_DRIFT = 'kart:gpTaughtDrift'
+const TEACH_FLY = 'kart:gpTaughtFly'
+const TEACH_SWIM = 'kart:gpTaughtSwim'
 
 let bannerUntil = 0
 let bannerText = ''
@@ -228,6 +230,24 @@ export function gpHud(
         pad
           ? 'Hold DRIFT while turning, then release on sparks'
           : 'Hold Space while turning to drift, then release on sparks',
+        4600,
+      )
+    }
+    if (k.mode === 'glide' && !stored(TEACH_FLY)) {
+      remember(TEACH_FLY)
+      gpCoach(
+        pad
+          ? 'You can fly! Push the stick up to climb, down to dive'
+          : 'You can fly! Press ↑ again to climb, ↓ to dive',
+        4600,
+      )
+    }
+    if (k.mode === 'swim' && !stored(TEACH_SWIM)) {
+      remember(TEACH_SWIM)
+      gpCoach(
+        pad
+          ? 'Stick down swims deeper, up comes back. Follow the gold rings'
+          : '↓ swims deeper, ↑ comes back up. Follow the gold rings',
         4600,
       )
     }

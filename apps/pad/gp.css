@@ -1,8 +1,10 @@
 #autoGas,
+#steerHelp,
 #tilt {
   display: none;
 }
 #controller.gp #autoGas:not([hidden]),
+#controller.gp #steerHelp:not([hidden]),
 #controller.gp #tilt:not([hidden]) {
   display: grid;
   place-items: center;
@@ -12,7 +14,8 @@
   color: #cddffc;
   text-transform: uppercase;
 }
-#controller.gp #autoGas {
+#controller.gp #autoGas,
+#controller.gp #steerHelp {
   grid-auto-flow: column;
   gap: 6px;
 }
@@ -346,7 +349,8 @@
   left: 30%;
   right: auto;
 }
-#autoGasOn {
+#autoGasOn,
+#steerHelpOn {
   margin: 0;
   width: 32px;
   height: 18px;
@@ -354,7 +358,8 @@
   border: 1px solid #9bb7e0;
   background: #0a1b36;
 }
-#autoGasOn::before {
+#autoGasOn::before,
+#steerHelpOn::before {
   content: '';
   display: block;
   margin: 2px;
@@ -363,11 +368,13 @@
   border-radius: 50%;
   background: white;
 }
-#autoGasOn:checked {
+#autoGasOn:checked,
+#steerHelpOn:checked {
   background: #ffda36;
   border-color: #ffda36;
 }
-#autoGasOn:checked::before {
+#autoGasOn:checked::before,
+#steerHelpOn:checked::before {
   transform: translateX(14px);
   background: #102342;
 }

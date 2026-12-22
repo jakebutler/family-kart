@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url'
 
 const folder = 'test-results/gp-glide'
 await mkdir(folder, { recursive: true })
-const html = resolve('test-results/gp-lab/GP-Lab.html')
+const html = resolve('test-results/gp-glide/GP-Lab.html')
 const built = spawnSync('node', ['tools/gp-lab.mjs', html], {
   stdio: 'inherit',
 })
@@ -20,15 +20,17 @@ const browser = await chromium.launch({
     process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined),
 })
 
+// The stick moves once the frame before it has been taken: level through the
+// air, then down into the pool and up again before the mill.
 const frames = [
-  ['01-launch', (k) => k.mode === 'glide' && k.wrapS >= 652],
-  ['02-glide-early', (k) => k.mode === 'glide' && k.wrapS >= 680],
-  ['03-glide-falls', (k) => k.mode === 'glide' && k.wrapS >= 718],
-  ['04-glide-late', (k) => k.mode === 'glide' && k.wrapS >= 748],
-  ['05-landing', (k) => k.wrapS >= 762 && k.mode === 'ground'],
-  ['06-water-entry', (k) => k.inWater && k.wrapS >= 794],
-  ['07-underwater', (k) => k.inWater && k.wrapS >= 848],
-  ['08-water-exit', (k) => !k.inWater && k.wrapS >= 928],
+  ['01-launch', (k) => k.mode === 'glide' && k.wrapS >= 658],
+  ['02-glide-early', (k) => k.mode === 'glide' && k.wrapS >= 690],
+  ['03-glide-falls', (k) => k.mode === 'glide' && k.wrapS >= 760, -1],
+  ['04-water-entry', (k) => k.inWater && k.wrapS >= 770],
+  ['05-underwater', (k) => k.inWater && k.y < -3 && k.wrapS >= 820],
+  ['06-wreck', (k) => k.inWater && k.y < -3 && k.wrapS >= 850, 1],
+  ['07-surface', (k) => k.inWater && k.y > -2 && k.wrapS >= 860, null],
+  ['08-water-exit', (k) => !k.inWater && k.wrapS >= 970],
 ]
 
 try {
@@ -47,6 +49,8 @@ try {
   })
   await page.evaluate(() => {
     window.gpLab.setShot('chase')
+    // Skip the drive up to the ramp.
+    window.gpLab.jump(1880)
   })
 
   let next = 0
@@ -61,10 +65,12 @@ try {
         y: k.y,
       }
     })
-    const [name, pred] = frames[next]
+    const [name, pred, stick] = frames[next]
     if (pred(state)) {
       await page.screenshot({ path: `${folder}/${name}.png` })
       console.log('shot', name, JSON.stringify(state))
+      if (stick !== undefined)
+        await page.evaluate((lift) => window.gpLab.stick(lift), stick)
       next++
     } else {
       await page.waitForTimeout(40)

@@ -43,7 +43,7 @@ export const circuits = {
     '1.90 km · Long Beach',
     () => compileProject(longbeach),
   ],
-  falls: ['Snoqualmie Falls GP', '1.15 km × 3 laps · Snoqualmie', () => null],
+  falls: ['Snoqualmie Falls GP', '1.2 km × 3 laps · Snoqualmie', () => null],
   studio: [
     'Studio track',
     'Your saved course',

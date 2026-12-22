@@ -64,6 +64,9 @@ export class GpWorld {
   private race: Race | null = null
   private under = false
   private split = false
+  /** Cameras served in the last frame, and so far in this one. */
+  private panes = 0
+  private served = 0
 
   constructor(track: GpTrack, opts: GpWorldOpts = {}) {
     this.track = track
@@ -134,17 +137,23 @@ export class GpWorld {
     const lap = Math.max(1, gp.leaderLap || 1)
     this.weather(this.previewLap || lap, fresh ? 0 : dt)
 
-    this.split =
+    if (this.served) this.panes = this.served
+    this.served = 0
+    const panes =
+      this.panes ||
       race.karts.filter((k) => !race.views || race.views.includes(k.seat))
-        .length > 2 && !this.caps.phone
+        .length
+    this.split = panes > 2 && !this.caps.phone
     this.decals.begin()
     this.shells.begin()
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
       if (!view) continue
       poseKart(view, k, race.tick, t, dt, this.surface)
+      this.decals.owner = k.seat
       this.shadow(k)
     }
+    this.decals.owner = -1
     const poses = this.hazards.update(
       Math.max(0, race.tick - 1),
       gp.hazards !== false && !gp.school,
@@ -216,6 +225,7 @@ export class GpWorld {
       gp.flow === 'countdown' || gp.flow === 'flyover' || gp.flow === 'sting'
     const fx = Math.sin(self.yaw)
     const fz = -Math.cos(self.yaw)
+    const hide = clock.uHide.value.set(1, 1, 1, 1)
     for (const view of this.karts) view.rig.show(-1)
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
@@ -231,6 +241,7 @@ export class GpWorld {
         )
           continue
       }
+      hide.setComponent(k.seat, 0)
       const fine = this.split ? 1 : 0
       view.rig.show(
         k.seat === self.seat
@@ -246,6 +257,7 @@ export class GpWorld {
 
   /** Chooses what this camera draws. Call last, just before rendering. */
   private look(cam: T.PerspectiveCamera, clear = 0) {
+    this.served++
     cam.updateMatrixWorld()
     const { x, y, z } = cam.position
     const i = this.track.samples[this.nearest(x, z)]

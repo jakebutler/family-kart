@@ -67,13 +67,15 @@ import {
   gpName,
   gpNeedsNeutral,
   gpPadInput,
+  gpSetHelp,
+  gpToggleKeyHelp,
   gpProgress,
   gpSession,
   gpViewMsg,
   leaveGp,
   stepGpHost,
 } from './gp-host'
-import { gpBanner, gpHud, gpHudCss, gpHudReset } from './gp-hud'
+import { gpBanner, gpCoach, gpHud, gpHudCss, gpHudReset } from './gp-hud'
 import { bindGpTune, hideGpTune, toggleGpTune } from './gp-tune'
 
 el('app').innerHTML = controls
@@ -870,6 +872,7 @@ function listen() {
       : { steer: m.steer, brake: m.brake, use }
     if (gpSession() && race.gp?.autoGas && m.autoGas !== undefined)
       race.gp.autoGas[i] = !!m.autoGas
+    if (gpSession() && m.help !== undefined) gpSetHelp(race, i, m.help)
     if (phase === 'lobby')
       el('seat' + i).style.setProperty('--turn', String(m.steer))
     if ((phase === 'lobby' || phase === 'pause') && m.ready !== d.ready) {
@@ -1061,7 +1064,7 @@ function countIn() {
   if (gpSession()) {
     el('coach').innerHTML = demo
       ? player +
-        '<span><kbd>↑</kbd> Gas</span><span><kbd>Space</kbd> Drift</span><span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span><span><kbd>T</kbd> Tune</span>'
+        '<span><kbd>↑</kbd> Gas</span><span><kbd>Space</kbd> Drift</span><span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span><span><kbd>H</kbd> Steering help</span><span><kbd>T</kbd> Tune</span>'
       : 'Hold GAS to drive · DRIFT to slide · Tap ITEM to use'
   } else {
     el('coach').innerHTML = demo
@@ -1526,7 +1529,7 @@ function frame(now: number) {
           lastInput.set(
             k.seat,
             demo
-              ? gpKeyboard(keys, keyboardUse)
+              ? gpKeyboard(race, k.seat, keys, keyboardUse)
               : (seats.get(k.seat)?.input ?? {
                   steer: 0,
                   brake: false,
@@ -1602,7 +1605,7 @@ function frame(now: number) {
           k.seat,
           demo
             ? race.gp
-              ? gpKeyboard(keys, keyboardUse)
+              ? gpKeyboard(race, k.seat, keys, keyboardUse)
               : {
                   steer:
                     Number(keys.has('ArrowRight') || keys.has('KeyD')) -
@@ -1823,6 +1826,19 @@ window.addEventListener('keydown', (e) => {
     e.key.toLowerCase() === 't'
   )
     void toggleGpTune()
+  if (
+    !e.repeat &&
+    demo &&
+    race.gp &&
+    (phase === 'race' || phase === 'countdown') &&
+    e.code === 'KeyH'
+  )
+    gpCoach(
+      gpToggleKeyHelp()
+        ? 'Steering help is on. It keeps you near the middle of the road'
+        : 'Steering help is off',
+      2600,
+    )
   if (!e.repeat && e.key.toLowerCase() === 'v' && loaded) changeView()
   if (!e.repeat && e.key.toLowerCase() === 'p' && phase === 'race')
     pause('Paused by host')

@@ -669,7 +669,11 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
         if (k) onEvent(e, k)
       }
       lastTick = Math.max(lastTick, tick)
-      for (const k of karts) onKart(k, dt, t, decals, shells)
+      for (const k of karts) {
+        shells.owner = k.seat
+        onKart(k, dt, t, decals, shells)
+      }
+      shells.owner = -1
       for (const p of poses) onHazard(p, dt, t, decals, shells, karts)
       for (const p of projectiles) {
         if (!p.live) continue

@@ -47,8 +47,24 @@ function maple(b: Bag, tall: number, tone: number, far: boolean, seed: number) {
     b.tube('#7a5136', 0, -0.5, 0, 0.26, 0, tall * 0.5, 0, 0.16, 5, false)
   b.kind = KIND.leaf
   b.sway = 0.14
-  if (far) b.cone(c[0], 0, tall * 0.3, 0, tall * 0.42, tall * 0.75, 5)
-  else {
+  if (far) {
+    // A faceted crown: wide in the middle, dark below.
+    const lit = ink(c[1])
+    const mid = ink(c[0])
+    const top = b.vert(0, tall * 1.02, 0, lit, 1.1)
+    const foot = b.vert(0, tall * 0.26, 0, mid, 0.62)
+    const ring = [0, 1, 2, 3, 4].map((k) => {
+      const a = seed + (k / 5) * Math.PI * 2
+      const r = tall * (0.32 + 0.12 * hash(seed + k))
+      const y = tall * (0.56 + 0.14 * hash(seed * 2 + k))
+      return b.vert(Math.cos(a) * r, y, Math.sin(a) * r, mid, 0.95)
+    })
+    ring.forEach((v, k) => {
+      const w = ring[(k + 1) % 5]
+      b.tri(top, w, v)
+      b.tri(foot, v, w)
+    })
+  } else {
     b.lump(
       c[0],
       0,

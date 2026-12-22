@@ -97,15 +97,52 @@ export function stepGpHost(race: Race, inputs: ReadonlyMap<number, Input>) {
   api?.stepGp(race, inputs)
 }
 
-export function gpKeyboard(keys: Set<string>, use: boolean): Input {
-  const climb = keys.has('KeyR')
+const HELP = 'kart:gpHelp'
+let keyHelp = false
+try {
+  keyHelp = localStorage.getItem(HELP) === '1'
+} catch {}
+
+/** Steering help for one driver. The picnic class always has it. */
+export function gpSetHelp(race: Race, seat: number, on: boolean) {
+  const { gp } = race
+  if (!gp) return
+  gp.assists ??= [false, false, false, false]
+  gp.assists[seat] = on || gp.klass === 'picnic'
+}
+
+/** Switches steering help for whoever drives with the keyboard. */
+export function gpToggleKeyHelp() {
+  keyHelp = !keyHelp
+  try {
+    localStorage.setItem(HELP, keyHelp ? '1' : '')
+  } catch {}
+  return keyHelp
+}
+
+// Gas held through a takeoff is not a wish to climb. Let go once first.
+let gasSinceRoad = true
+
+export function gpKeyboard(
+  race: Race,
+  seat: number,
+  keys: Set<string>,
+  use: boolean,
+): Input {
+  gpSetHelp(race, seat, keyHelp)
+  const mode = gpKart(race, seat)?.mode
+  const aloft = mode === 'glide' || mode === 'swim'
+  const up = keys.has('ArrowUp') || keys.has('KeyW')
+  if (!aloft) gasSinceRoad = true
+  else if (!up) gasSinceRoad = false
+  const climb = keys.has('KeyR') || (aloft && up && !gasSinceRoad)
   const brake = keys.has('ArrowDown')
   return {
     steer:
       Number(keys.has('ArrowRight') || keys.has('KeyD')) -
       Number(keys.has('ArrowLeft') || keys.has('KeyA')),
     brake,
-    gas: keys.has('ArrowUp') || keys.has('KeyW'),
+    gas: up,
     drift: keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight'),
     look: keys.has('KeyC'),
     climb,
@@ -135,7 +172,7 @@ export function gpPadInput(
     gas: !!m.gas,
     drift: !!m.drift,
     look: !!m.look,
-    pitch: m.climb || (m.pitch ?? 0) > 0.4 ? 1 : m.brake ? -1 : (m.pitch ?? 0),
+    pitch: m.brake ? -1 : (m.pitch ?? (m.climb ? 1 : 0)),
     itemHold: !!m.itemHold,
     climb: !!m.climb,
     tilt: !!m.tilt,
@@ -254,6 +291,7 @@ export function fillGpStatus(
       spark: spark > 3 ? 3 : spark,
       wrongWay: (k?.wrongWayTicks ?? 0) > 40,
       gliding: k?.mode === 'glide',
+      swimming: k?.mode === 'swim',
       leaderLap: race.gp?.leaderLap,
     },
     driving: {

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clock, ROUND_FOG } from './world'
+import { clock, ROUND_FOG, tagged, UNTAG } from './world'
 
 export const DECAL = { shadow: 0, skid: 1, pad: 2, target: 3 } as const
 
@@ -7,13 +7,15 @@ const VERTEX = `
 attribute vec4 spot;
 attribute vec4 turn;
 attribute vec3 look;
+uniform vec4 uHide;
 varying vec2 vAt;
 varying vec3 vLook;
 #include <common>
 #include <fog_pars_vertex>
 void main() {
   vAt = position.xy;
-  vLook = look;
+${UNTAG('look.x')}
+  vLook = vec3(kind, look.yz);
   // spot: centre and yaw. turn: half width, half length, nose-up pitch and right-up bank.
   vec3 f = vec3(sin(spot.w) * cos(turn.z), sin(turn.z), -cos(spot.w) * cos(turn.z));
   vec3 r = vec3(cos(spot.w), tan(turn.w), sin(spot.w));
@@ -22,6 +24,7 @@ void main() {
   gl_Position = projectionMatrix * mvPosition;
   // Lift it toward the eye so that it never fights the road.
   gl_Position.z -= 0.0006 * gl_Position.w;
+  if (gone) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   ${ROUND_FOG}
 }`
 
@@ -64,6 +67,8 @@ void main() {
 /** Everything flat on the ground, in one draw: shadows, skids, pads, targets. */
 export class Decals {
   readonly mesh: T.Mesh
+  /** The seat that the next marks belong to, or -1. */
+  owner = -1
   private spot: T.InstancedBufferAttribute
   private turn: T.InstancedBufferAttribute
   private look: T.InstancedBufferAttribute
@@ -101,6 +106,7 @@ export class Decals {
       uniforms: {
         ...T.UniformsUtils.clone(T.UniformsLib.fog),
         uTime: clock.uTime,
+        uHide: clock.uHide,
       },
     })
     this.mesh = new T.Mesh(this.geo, mat)
@@ -110,6 +116,7 @@ export class Decals {
 
   begin() {
     this.n = 0
+    this.owner = -1
   }
 
   add(
@@ -128,7 +135,7 @@ export class Decals {
     if (this.n >= this.max) return
     this.spot.setXYZW(this.n, x, y, z, yaw)
     this.turn.setXYZW(this.n, halfW, halfL, pitch, bank)
-    this.look.setXYZ(this.n, kind, alpha, u)
+    this.look.setXYZ(this.n, tagged(kind, this.owner), alpha, u)
     this.n++
   }
 

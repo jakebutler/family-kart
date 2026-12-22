@@ -24,14 +24,14 @@ const shots = [
   ['start', 'Start and depot'],
   ['hairpin', 'Depot hairpin'],
   ['timber', 'Timber run'],
-  ['ramp', 'Creek log ramp'],
-  ['bridge', 'Timber bridge'],
-  ['switchback', 'Falls switchback'],
+  ['ramp', 'Log ramp'],
+  ['bridge', 'Timber trestle'],
+  ['switchback', 'Rock climb'],
   ['launch', 'Glider launch'],
-  ['falls', 'Mid-glide Snoqualmie Falls'],
-  ['water', 'Plunge pool underwater'],
-  ['mill', 'Mill pond rise'],
-  ['home', 'Home stretch arch'],
+  ['falls', 'Mid-glide falls'],
+  ['water', 'Underwater'],
+  ['mill', 'Sawmill'],
+  ['home', 'Home stretch'],
   ['orbit', 'Orbit overview'],
   ['grid0', 'Grid countdown seat 0'],
   ['grid1', 'Grid countdown seat 1'],
@@ -39,13 +39,21 @@ const shots = [
   ['grid3', 'Grid countdown seat 3'],
   ['pass', 'Close pass'],
   ['crossing', 'Railroad crossing'],
-  ['canyon', 'Canyon walls'],
+  ['canyon', 'Gorge walls'],
   ['grandstand', 'Start grandstand'],
-  ['curtain', 'Falls curtain'],
-  ['mist', 'Mist curtain'],
+  ['curtain', 'Mill flume'],
+  ['mist', 'Steam vents'],
   ['elk', 'Elk crossing'],
   ['boost', 'Boost pad'],
   ['downtown', 'Downtown hairpin'],
+  ['overpass', 'Overpass'],
+  ['cedars', 'Giant cedars'],
+  ['logs', 'Rolling logs'],
+  ['bigfoot', 'Bigfoot'],
+  ['saw', 'Saw shed'],
+  ['dock', 'Landing dock'],
+  ['glide', 'Gliding past the falls'],
+  ['dive', 'Swimming'],
 ]
 
 try {
@@ -177,6 +185,7 @@ try {
       worst = 1,
       worstAt = {},
       floating = 0,
+      astride = 0,
       lean = 0
     const center = world.karts[0].root.position.clone()
     for (const p of samples) {
@@ -199,15 +208,23 @@ try {
         }
         world.update(race, 16)
         for (const k of race.gp.karts) {
-          const v = world.karts[k.seat]
+          const { root, kart: v } = world.karts[k.seat]
           lean = Math.max(lean, Math.abs(v.body.rotation.z))
-          v.root.updateMatrixWorld(true)
+          root.updateMatrixWorld(true)
+          const floors = [],
+            gaps = []
           for (let i = 0; i < 4; i++) {
             const wheel = v.spins[i]
             center.setFromMatrixPosition(wheel.matrixWorld)
-            const scale = wheel.getWorldScale(v.root.scale.clone()).x
-            const floor = world.course.surface.height(center.x, center.z, k.y)
-            const gap = center.y - v.radii[i] * scale - floor
+            const scale = wheel.getWorldScale(root.scale.clone()).x
+            floors[i] = world.surface.height(center.x, center.z, k.y)
+            gaps[i] = center.y - v.radii[i] * scale - floors[i]
+          }
+          // Across the ledge of a raised lane four wheels cannot all touch.
+          // Allow for that step and for nothing else.
+          const step = Math.abs(floors[0] + floors[3] - floors[1] - floors[2])
+          for (let i = 0; i < 4; i++) {
+            const gap = gaps[i]
             if (!Number.isFinite(gap)) {
               unsupported++
               continue
@@ -217,18 +234,20 @@ try {
               worst = gap
               worstAt = { s: p.s, lane, seat: k.seat, i }
             }
-            if (gap > 0.2) floating++
+            if (gap > 0.2) astride++
+            if (gap > 0.2 + step) floating++
           }
         }
       }
     }
-    return { unsupported, count, worst, worstAt, floating, lean }
+    return { unsupported, count, worst, worstAt, floating, astride, lean }
   })
   console.log('Wheel contacts', contacts)
   assert(contacts.count > 24000)
   assert.equal(contacts.unsupported, 0, JSON.stringify(contacts))
   assert(contacts.worst >= 0, JSON.stringify(contacts.worstAt))
   assert.equal(contacts.floating, 0)
+  assert(contacts.astride < contacts.count / 400)
   assert(contacts.lean > 0 && contacts.lean <= 0.046)
   assert.equal(errors.length, 0, errors.join('\n'))
 } finally {

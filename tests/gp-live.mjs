@@ -72,6 +72,14 @@ try {
       z: kart?.z ?? 0,
     }
   })
+  const helped = () =>
+    tv.evaluate(() => !!window.familyKart.race().gp.assists?.[0])
+  assert.equal(await helped(), false)
+  await tv.keyboard.press('h')
+  await tv.waitForFunction(() => window.familyKart.race().gp.assists[0])
+  await tv.locator('#gpCoach', { hasText: 'Steering help is on' }).waitFor()
+  await tv.keyboard.press('h')
+  await tv.waitForFunction(() => !window.familyKart.race().gp.assists[0])
   await tv.keyboard.down('ArrowUp')
   await wait(2500)
   await tv.screenshot({ path: out + '/race.png' })
@@ -196,6 +204,7 @@ try {
   await phone.locator('#ready').waitFor()
   await phone.locator('#controller.gp').waitFor()
   await phone.locator('#autoGas').waitFor()
+  await phone.locator('#steerHelpOn').check()
   await phone.screenshot({ path: out + '/pad-lobby.png' })
   await phone.locator('#ready').tap()
   await tv.locator('#start:enabled').click()
@@ -203,6 +212,7 @@ try {
   await phone.locator('#gas').waitFor()
   await phone.locator('#gpDrift').waitFor()
   await phone.screenshot({ path: out + '/pad-race.png' })
+  await tv.waitForFunction(() => window.familyKart.race().gp.assists[0])
   await giveAcorn()
   await phone.locator('#gpItemName', { hasText: 'Acorn' }).waitFor()
   assert.equal(await phone.locator('#gpCoinN').innerText(), '4')

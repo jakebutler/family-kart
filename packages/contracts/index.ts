@@ -24,6 +24,8 @@ export type Input = {
   tilt?: boolean
   climb?: boolean
   autoGas?: boolean
+  /** Steering help for this driver. */
+  help?: boolean
 }
 export const neutral = (): Input => ({ steer: 0, brake: false })
 const id = z.string().regex(/^[a-f0-9]{32}$/)
@@ -47,6 +49,7 @@ export const message = z.discriminatedUnion('t', [
     tilt: z.boolean().optional(),
     climb: z.boolean().optional(),
     autoGas: z.boolean().optional(),
+    help: z.boolean().optional(),
   }),
   z.object({ t: z.literal('bye'), gen: id }),
 ])
@@ -82,6 +85,7 @@ export type Status = {
     spark: 0 | 1 | 2 | 3
     wrongWay: boolean
     gliding?: boolean
+    swimming?: boolean
     leaderLap?: number
     weather?: 0 | 1 | 2
     coach?: number

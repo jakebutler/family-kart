@@ -169,13 +169,20 @@ let frameSum = 0
 let shot = params.get('shot') || 'chase'
 let previewLap = Number(params.get('lap') || '1') || 1
 
+/** Up or down on seat 0's stick, over whatever the script does. */
+let pitch: number | null = null
+
+function autopilot(on: typeof race, seat: number): Input {
+  const input = gpScriptedDrive(on, seat)
+  return pitch === null || seat ? input : { ...input, pitch }
+}
+
 function jumpTo(tick: number) {
   race = boot()
   const target = Math.max(0, tick | 0)
   for (let i = 0; i < target; i++) {
     inputs.clear()
-    for (const k of race.karts)
-      inputs.set(k.seat, gpScriptedDrive(race, k.seat))
+    for (const k of race.karts) inputs.set(k.seat, autopilot(race, k.seat))
     stepGp(race, inputs)
   }
   world.update(race, 16)
@@ -196,8 +203,7 @@ function findClosePass() {
   let best = { steps: 495, seat: 3, d: 99 }
   for (let i = 0; i < 900; i++) {
     inputs.clear()
-    for (const k of probe.karts)
-      inputs.set(k.seat, gpScriptedDrive(probe, k.seat))
+    for (const k of probe.karts) inputs.set(k.seat, autopilot(probe, k.seat))
     stepGp(probe, inputs)
     if (probe.tick < 400) continue
     const gp = probe.gp!
@@ -230,8 +236,7 @@ function tickForHazard(kind: string, s: number) {
   let near = -1
   for (let i = 0; i < 16000; i++) {
     inputs.clear()
-    for (const k of probe.karts)
-      inputs.set(k.seat, gpScriptedDrive(probe, k.seat))
+    for (const k of probe.karts) inputs.set(k.seat, autopilot(probe, k.seat))
     stepGp(probe, inputs)
     const lap = Math.max(1, probe.gp!.leaderLap || 1)
     if ((kind === 'curtain' || kind === 'bigfoot') && lap < 2) continue
@@ -271,8 +276,7 @@ function tickForStation(s: number) {
   const probe = boot()
   for (let i = 0; i < 12000; i++) {
     inputs.clear()
-    for (const k of probe.karts)
-      inputs.set(k.seat, gpScriptedDrive(probe, k.seat))
+    for (const k of probe.karts) inputs.set(k.seat, autopilot(probe, k.seat))
     stepGp(probe, inputs)
     const lead = probe.gp!.karts[0]
     if (lead.lap >= 1 && Math.abs(lead.wrapS - s) < 8) return i
@@ -324,8 +328,7 @@ function draw(now: number) {
     acc += dt
     while (acc >= 1000 / 60) {
       inputs.clear()
-      for (const k of race.karts)
-        inputs.set(k.seat, gpScriptedDrive(race, k.seat))
+      for (const k of race.karts) inputs.set(k.seat, autopilot(race, k.seat))
       stepGp(race, inputs)
       acc -= 1000 / 60
     }
@@ -453,6 +456,8 @@ declare global {
       setLap: (lap: number) => void
       /** Puts the camera anywhere, or gives it back with null. */
       look: (s: number | null, view?: View) => void
+      /** Holds seat 0's stick up (1) or down (-1), or lets go with null. */
+      stick: (lift: number | null) => void
       pause: () => void
       stats: () => { frames: number; avg: number; calls: number; tris: number }
     }
@@ -473,6 +478,9 @@ window.gpLab = {
   setLap: (lap: number) => {
     previewLap = lap
     lapSel.value = String(lap)
+  },
+  stick: (lift) => {
+    pitch = lift
   },
   look: (s, view) => {
     free = s === null || !view ? null : { s, view }

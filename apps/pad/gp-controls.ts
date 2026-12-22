@@ -17,6 +17,7 @@ const held = {
   look: false,
 }
 let autoGas = false
+let help = false
 let tiltOn = false
 let tiltSteer = 0
 let tiltReady = false
@@ -34,6 +35,10 @@ function remember(key: string, value?: string) {
 
 export function gpAutoGas() {
   return autoGas
+}
+
+export function gpHelp() {
+  return help
 }
 
 export function gpTiltOn() {
@@ -87,6 +92,14 @@ export function mountGpPad(changed: () => void, useItem: () => void) {
   box.onchange = () => {
     autoGas = box.checked
     remember('kart:gpAutoGas', autoGas ? '1' : '')
+    changed()
+  }
+  help = remember('kart:gpHelp') === '1'
+  const aid = el<HTMLInputElement>('steerHelpOn')
+  aid.checked = help
+  aid.onchange = () => {
+    help = aid.checked
+    remember('kart:gpHelp', help ? '1' : '')
     changed()
   }
   bindHold('gas', 'gas', changed)
@@ -198,6 +211,7 @@ export function showGpPad(on: boolean, racing: boolean, lobby: boolean) {
   el('gpPad').hidden = !(on && racing)
   el('gpHud').hidden = !(on && racing)
   el('autoGas').hidden = !(on && lobby)
+  el('steerHelp').hidden = !(on && lobby)
   el('tilt').hidden = !(on && lobby)
   let tip = document.getElementById('tiltNote')
   if (note && on) {

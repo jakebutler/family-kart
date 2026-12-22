@@ -49,7 +49,9 @@ export class Rig {
     this.skeleton.update = () => {}
     this.fill = fill
     for (const list of nodes) {
-      const geo = bake(list, slot)
+      const ends: number[] = []
+      const geo = bake(list, slot, ends)
+      this.ends.push(ends)
       const mesh = new T.SkinnedMesh(geo, this.material)
       mesh.bindMode = T.DetachedBindMode
       mesh.bind(this.skeleton, new T.Matrix4())
@@ -65,12 +67,23 @@ export class Rig {
   }
 
   private fill: () => void
+  /** Where each joint's triangles end in each model's index. */
+  private ends: number[][] = []
 
   /** Copies the skeleton to the GPU's bones. Hidden groups shrink to nothing. */
   pose() {
     this.root.updateMatrixWorld(true)
-    for (const j of this.joints) if (!shown(j)) j.matrixWorld.makeScale(0, 0, 0)
+    let last = 0
+    this.joints.forEach((j, i) => {
+      if (shown(j)) last = i
+      else j.matrixWorld.makeScale(0, 0, 0)
+    })
     this.fill()
+    // Hidden joints at the end of the list, such as a folded glider, are left
+    // out of the draw.
+    this.meshes.forEach((m, i) => {
+      m.geometry.setDrawRange(0, this.ends[i][last])
+    })
   }
 
   /** Shows one of the models, or none. */
@@ -106,7 +119,7 @@ function nodesOf(root: T.Object3D) {
   return out
 }
 
-function bake(nodes: T.Object3D[], slot: Map<number, number>) {
+function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
   let verts = 0
   let count = 0
   const parts: [Part, number][] = []
@@ -157,7 +170,9 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>) {
       idx[end++] = flip ? d : e
     }
     at += p.count
+    ends[b] = end
   }
+  for (let i = 0; i < slot.size; i++) ends[i] ??= ends[i - 1] ?? 0
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.BufferAttribute(col, 3))

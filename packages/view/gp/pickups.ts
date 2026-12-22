@@ -146,7 +146,7 @@ export function buildPickups(track: GpTrack, phone: boolean) {
     new T.BoxGeometry(1.25, 1.25, 1.25),
     32,
     1.2,
-    new T.MeshLambertMaterial({ map: boxTexture(), emissive: '#1c1c24' }),
+    new T.MeshLambertMaterial({ map: boxTexture(), emissive: '#34343c' }),
   )
   const coins = new Flock(geometryOf([coin()]), track.coins.length, 0.6)
   const rings = new Flock(ring(), track.rings.length, 4)

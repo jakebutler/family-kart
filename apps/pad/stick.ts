@@ -6,6 +6,8 @@ export function mountStick(
   ring: HTMLElement,
   enabled: () => boolean,
   changed: () => void,
+  /** In the air or under water, where up and down matter as much as turning. */
+  aloft: () => boolean = () => false,
 ) {
   let owner: number | undefined
   let cx = 0,
@@ -33,7 +35,7 @@ export function mountStick(
     // Clamp the cap to the ring, but allow full steering during a climb.
     // An almost horizontal swipe should not inadvertently dive.
     const turn = wheelPosition((rotated ? dy : dx) / travel)
-    const lift = Math.abs(y) >= 0.56 ? wheelPosition(-y) : 0
+    const lift = Math.abs(y) >= (aloft() ? 0.24 : 0.56) ? wheelPosition(-y) : 0
     if (turn === steer && pitch === lift) return
     steer = turn
     pitch = lift

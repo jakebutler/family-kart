@@ -15,6 +15,7 @@ import './gp.css'
 import {
   clearGpPad,
   gpAutoGas,
+  gpHelp,
   gpPadState,
   gpTiltOn,
   gpTiltSteer,
@@ -188,7 +189,12 @@ const wheel = mountControls(
     send()
   },
 )
-const stick = mountStick(el('stick'), controlsEnabled, send)
+const stick = mountStick(
+  el('stick'),
+  controlsEnabled,
+  send,
+  () => !!(status?.gp?.gliding || status?.gp?.swimming),
+)
 mountGpPad(send, () => use++)
 function send() {
   if (!connected || !pad || !status || pad.status !== 'connected') return
@@ -219,6 +225,7 @@ function send() {
           climb: extra.climb,
           tilt: extra.tilt,
           autoGas: gpAutoGas(),
+          help: gpHelp(),
         }
       : {}),
   })
@@ -241,7 +248,10 @@ document.addEventListener('visibilitychange', () => {
 
 function paintGpPad(state: Status) {
   if (state.engine !== 'gp' || !state.gp) return
-  el('gpFlight').hidden = !state.gp.gliding
+  const flight = el('gpFlight')
+  flight.hidden = !(state.gp.gliding || state.gp.swimming)
+  const words = state.gp.swimming ? '↑ Up · ↓ Deeper' : '↑ Climb · ↓ Dive'
+  if (flight.textContent !== words) flight.textContent = words
   el('gpLap').textContent = 'LAP ' + state.gp.lap + '/' + state.gp.laps
   const progress = document.getElementById('progress')
   if (progress)

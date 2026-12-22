@@ -13,6 +13,8 @@ type Face = {
 }
 const cell = (x: number, z: number) => x * 65536 + z
 const bin = (v: number) => Math.floor(v / 4)
+/** The most that a wheel's ground can lie above the middle of its kart. */
+const STEP = 0.85
 
 export class RoadSurface {
   private bins = new Map<number, Face[]>()
@@ -58,7 +60,10 @@ export class RoadSurface {
     }
   }
 
-  /** Highest face within 1.4 m of `near`, or -Infinity. */
+  /**
+   * Highest face at most `STEP` above `near` and not far below it, or
+   * -Infinity. A lane overhead is a roof, not ground.
+   */
   height(x: number, z: number, near: number) {
     const faces = this.bins.get(cell(bin(x), bin(z)))
     let top = -Infinity
@@ -70,8 +75,8 @@ export class RoadSurface {
         const v = f.vx * dx + f.vz * dz
         if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue
         const y = f.y + f.uy * u + f.vy * v
-        // The other level of an overpass is not under this wheel.
-        if (Math.abs(y - near) < 1.4 && y > top) top = y
+        const rise = y - near
+        if (rise < STEP && rise > -1.4 && y > top) top = y
       }
     return top
   }
