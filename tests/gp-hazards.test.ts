@@ -223,8 +223,6 @@ describe('GP hazards', () => {
     expect(train.periodTicks).toBe(2400)
     expect(hazardEffect('salmon').stumble).toBe(0.35)
     expect(hazardEffect('train').spin).toBe(true)
-    expect(hazardEffect('curtain', 268).slow).toBe(0)
-    expect(hazardEffect('curtain', 792).slow).toBe(0.1)
   })
 
   it('scales Picnic tells and keeps Picnic train length and eagles off', () => {
@@ -277,22 +275,25 @@ describe('GP hazards', () => {
   })
 
   it('gates mist curtains by lap and Picnic class', () => {
+    const id = track.hazards.find(
+      (h) => h.kind === 'curtain' && h.periodTicks > 1,
+    )!.id
     let lap1 = false
     let lap2 = false
     let picnicLap2 = false
     let picnicLap3 = false
     for (let tick = 480; tick < 2000; tick++) {
-      if (hazardPoseLap(track, tick, true, 1).find((p) => p.id === 4)!.active)
+      if (hazardPoseLap(track, tick, true, 1).find((p) => p.id === id)!.active)
         lap1 = true
-      if (hazardPoseLap(track, tick, true, 2).find((p) => p.id === 4)!.active)
+      if (hazardPoseLap(track, tick, true, 2).find((p) => p.id === id)!.active)
         lap2 = true
       if (
-        hazardPoseLap(track, tick, true, 2, 'picnic').find((p) => p.id === 4)!
+        hazardPoseLap(track, tick, true, 2, 'picnic').find((p) => p.id === id)!
           .active
       )
         picnicLap2 = true
       if (
-        hazardPoseLap(track, tick, true, 3, 'picnic').find((p) => p.id === 4)!
+        hazardPoseLap(track, tick, true, 3, 'picnic').find((p) => p.id === id)!
           .active
       )
         picnicLap3 = true

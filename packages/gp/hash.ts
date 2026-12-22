@@ -20,6 +20,7 @@ export const GpChannel = {
   roulette: 6,
   hazard: 7,
   slip: 8,
+  cpuRoute: 9,
 } as const
 
 const FNV_OFFSET = 2166136261
@@ -33,6 +34,7 @@ const MODES: readonly GpMode[] = [
   'rescue',
   'bullet',
   'leap',
+  'swim',
 ]
 const SURFACES: readonly GpSurface[] = [
   'road',
@@ -246,6 +248,11 @@ function feedKartExtra(k: GpKart) {
   push(opt(k.prevHold))
   push(opt(k.starWas))
   push(qM(opt(k.steerSmooth)))
+  push(qM(opt(k.pitchSmooth)))
+  push(opt(k.bubbleTicks))
+  push(qM(opt(k.airBest)))
+  push(opt(k.rollTicks))
+  push(opt(k.rollCool))
 }
 
 function feedProj(p: GpProjectile) {

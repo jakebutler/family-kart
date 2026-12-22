@@ -13,6 +13,7 @@ import {
   pushEvent,
   speedXZ,
   startSpin,
+  tryRoll,
 } from './physics'
 import type { GpKart, GpState, GpTune } from './types'
 
@@ -174,7 +175,11 @@ export function stepDrift(gp: GpState, k: GpKart, tick: number) {
     pushEvent(gp, tick, 'snap', k.seat, k.driftDir)
   }
 
-  if (k.mode === 'air') {
+  const afloat = k.mode === 'swim'
+  if (press && !k.driftOn && (afloat || k.mode === 'glide'))
+    tryRoll(gp, k, tick)
+
+  if (k.mode === 'air' || afloat) {
     k.hopAge = n0(k.hopAge) + 1
     if (drift) k.driftHeldAir = 1
     if (release) {

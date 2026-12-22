@@ -1,4 +1,5 @@
 import { hashStr } from './hash'
+import { GP_ZONE } from './types'
 import type {
   GpCourse,
   GpHit,
@@ -37,9 +38,9 @@ export type GpCorridor = {
 const SPACING = 2
 const DENSE = 12
 const Y_WEIGHT = 2.4
-const LOST2 = 18 * 18
-const WIN_BACK = 12
-const WIN_FWD = 18
+const LOST2 = 34 * 34
+/** Farther than this below a deck's planks counts as beside it. */
+const DECK_REACH = 0.9
 const FNV_OFFSET = 2166136261
 const FNV_PRIME = 16777619
 
@@ -212,43 +213,24 @@ function frame(
   sample.bank = bank
 }
 
-function copySample(dst: GpSample, src: GpSample) {
-  dst.i = src.i
-  dst.s = src.s
-  dst.x = src.x
-  dst.y = src.y
-  dst.z = src.z
-  dst.tx = src.tx
-  dst.ty = src.ty
-  dst.tz = src.tz
-  dst.nx = src.nx
-  dst.ny = src.ny
-  dst.nz = src.nz
-  dst.yaw = src.yaw
-  dst.pitch = src.pitch
-  dst.bank = src.bank
-  dst.leftW = src.leftW
-  dst.rightW = src.rightW
-  dst.leftShoulder = src.leftShoulder
-  dst.rightShoulder = src.rightShoulder
-  dst.surface = src.surface
-  dst.wallL = src.wallL
-  dst.wallR = src.wallR
-  dst.zones = src.zones
-  dst.level = src.level
-  dst.line = src.line
+function wrapYaw(a: number) {
+  return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a
 }
 
-function mixGeom(track: GpTrack, s: number, out: GpSample) {
+function mixSample(track: GpTrack, s: number, out: GpSample) {
   const n = track.samples.length
-  const lap = track.lapLength
-  const d = wrapS(s, lap)
-  const span = lap / n
+  const d = wrapS(s, track.lapLength)
+  const span = track.lapLength / n
   let i = Math.floor(d / span)
   if (i >= n) i = n - 1
+  blend(track, i, (d - track.samples[i].s) / span, d, out)
+}
+
+/** Writes the road frame between samples `i` and `i + 1`. */
+function blend(track: GpTrack, i: number, u: number, d: number, out: GpSample) {
+  const n = track.samples.length
   const a = track.samples[i]
-  const b = track.samples[(i + 1) % n]
-  const u = (d - a.s) / span
+  const b = track.samples[i + 1 === n ? 0 : i + 1]
   out.i = i
   out.s = d
   out.x = lerp(a.x, b.x, u)
@@ -268,6 +250,11 @@ function mixGeom(track: GpTrack, s: number, out: GpSample) {
   out.nx = nx / nl
   out.ny = ny / nl
   out.nz = nz / nl
+  let turn = b.yaw - a.yaw
+  if (turn > Math.PI) turn -= Math.PI * 2
+  else if (turn < -Math.PI) turn += Math.PI * 2
+  out.yaw = wrapYaw(a.yaw + turn * u)
+  out.pitch = lerp(a.pitch, b.pitch, u)
   out.bank = lerp(a.bank, b.bank, u)
   out.leftW = lerp(a.leftW, b.leftW, u)
   out.rightW = lerp(a.rightW, b.rightW, u)
@@ -282,10 +269,74 @@ function mixGeom(track: GpTrack, s: number, out: GpSample) {
   out.level = hold.level
 }
 
-function mixSample(track: GpTrack, s: number, out: GpSample) {
-  mixGeom(track, s, out)
-  out.yaw = Math.atan2(out.tx, -out.tz)
-  out.pitch = Math.atan2(out.ty, Math.hypot(out.tx, out.tz) || 1)
+/** Height of a raised lane above the road, or 0 beside it. */
+export function deckRise(track: GpTrack, s: number, lateral: number) {
+  const decks = track.decks
+  for (let i = 0; i < decks.length; i++) {
+    const d = decks[i]
+    if (s < d.s0 || s > d.s1 || lateral < d.lat0 || lateral > d.lat1) continue
+    return keyed(d.rise, s)
+  }
+  return 0
+}
+
+/** Straight-line value between [station, value] keys, held at the ends. */
+export function keyed(keys: readonly [number, number][], s: number) {
+  const n = keys.length
+  if (s <= keys[0][0]) return keys[0][1]
+  for (let i = 1; i < n; i++) {
+    const b = keys[i]
+    if (s > b[0]) continue
+    const a = keys[i - 1]
+    return a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0] || 1)
+  }
+  return keys[n - 1][1]
+}
+
+/** Highest a kart may fly at this station; Infinity outside the airspace. */
+export function ceilingAt(track: GpTrack, s: number) {
+  for (let i = 0; i < track.air.length; i++) {
+    const a = track.air[i]
+    if (s >= a.s0 && s <= a.s1) return keyed(a.ceil, s)
+  }
+  return Infinity
+}
+
+/**
+ * Moves a planned lane clear of anything that splits the road between two
+ * stations. `side` is the lateral the traveller is on now.
+ */
+export function clearLane(
+  track: GpTrack,
+  s0: number,
+  s1: number,
+  lane: number,
+  side: number,
+  y: number,
+  margin: number,
+) {
+  for (let i = 0; i < track.blocks.length; i++) {
+    const b = track.blocks[i]
+    if (s1 < b.s0 || s0 > b.s1 || y > (b.top ?? Infinity)) continue
+    if (lane < b.lat0 - margin || lane > b.lat1 + margin) continue
+    lane = side < (b.lat0 + b.lat1) / 2 ? b.lat0 - margin : b.lat1 + margin
+  }
+  return lane
+}
+
+export function sectionOf(track: GpTrack, s: number) {
+  const d = wrapS(s, track.lapLength)
+  for (let i = 0; i < track.sections.length; i++) {
+    const c = track.sections[i]
+    if (d >= c.s0 && d < c.s1) return c
+  }
+  return track.sections[0]
+}
+
+export function spanOf(track: GpTrack, key: string) {
+  for (let i = 0; i < track.sections.length; i++)
+    if (track.sections[i].key === key) return track.sections[i]
+  throw Error(`Track has no "${key}" section.`)
 }
 
 export function segmentIndex(track: GpTrack, s: number) {
@@ -409,11 +460,13 @@ function hashTrack(track: GpTrack) {
     hashPush(qM(b.s))
     hashPush(b.lanes.length)
     for (const lane of b.lanes) hashPush(qM(lane))
+    hashPush(qM(b.y ?? 0))
   }
   for (const c of track.coins) {
     hashPush(c.id)
     hashPush(qM(c.s))
     hashPush(qM(c.lateral))
+    hashPush(qM(c.y ?? 0))
   }
   for (const c of track.checkpoints) {
     hashPush(qM(c.s))
@@ -433,6 +486,17 @@ function hashTrack(track: GpTrack) {
     hashPush(qM(h.b))
     hashPush(qM(h.c))
   }
+  for (const d of track.decks) {
+    for (const v of [d.s0, d.s1, d.lat0, d.lat1]) hashPush(qM(v))
+    for (const [s, h] of d.rise) hashPush(qM(s * 7 + h))
+    hashPush(d.rail ? 1 : 0)
+  }
+  for (const b of track.blocks)
+    for (const v of [b.s0, b.s1, b.lat0, b.lat1, b.top ?? 999]) hashPush(qM(v))
+  for (const c of track.currents)
+    for (const v of [c.s0, c.s1, c.lateral, c.y, c.radius]) hashPush(qM(v))
+  for (const a of track.air)
+    for (const [s, h] of a.ceil) hashPush(qM(s * 7 + h))
   for (const s of track.introShots) {
     hashPush(qM(s.s))
     hashPush(qM(s.camX))
@@ -581,6 +645,11 @@ export function compileTrack(course: GpCourse): GpTrack {
     checkpoints: course.checkpoints,
     respawns: course.respawns,
     hazards: course.hazards,
+    decks: course.decks,
+    blocks: course.blocks,
+    currents: course.currents,
+    air: course.air,
+    sections: course.sections,
     introShots: course.introShots,
     hash: '',
   }
@@ -588,12 +657,13 @@ export function compileTrack(course: GpCourse): GpTrack {
   return track
 }
 
-function writeAt(out: GpAtPose, lateral: number) {
+function writeAt(track: GpTrack, out: GpAtPose, lateral: number) {
   const rx = -scratchSample.nx
   const ry = -scratchSample.ny
   const rz = -scratchSample.nz
   out.x = scratchSample.x + rx * lateral
-  out.y = scratchSample.y + ry * lateral
+  out.y =
+    scratchSample.y + ry * lateral + deckRise(track, scratchSample.s, lateral)
   out.z = scratchSample.z + rz * lateral
   out.tx = scratchSample.tx
   out.ty = scratchSample.ty
@@ -616,8 +686,9 @@ export function at(
   out?: GpAtPose,
 ): GpAtPose {
   mixSample(track, s, scratchSample)
-  if (out) return writeAt(out, lateral)
+  if (out) return writeAt(track, out, lateral)
   return writeAt(
+    track,
     {
       x: 0,
       y: 0,
@@ -637,92 +708,34 @@ export function at(
   )
 }
 
-function consider(
-  track: GpTrack,
-  x: number,
-  y: number,
-  z: number,
-  i: number,
-  hintLevel: number,
-  useLevel: boolean,
-  best: {
-    score: number
-    i: number
-    t: number
-    lat: number
-    roadY: number
-    dist: number
-    level: number
-  },
-) {
-  const samples = track.samples
-  const n = samples.length
-  const a = samples[i]
-  const b = samples[(i + 1) % n]
-  if (useLevel && Math.abs(a.level - hintLevel) > 1) return
-  const sx = b.x - a.x
-  const sy = b.y - a.y
-  const sz = b.z - a.z
-  const len2 = sx * sx + sy * sy + sz * sz || 1e-12
-  let t = ((x - a.x) * sx + (y - a.y) * sy + (z - a.z) * sz) / len2
-  if (t < 0) t = 0
-  else if (t > 1) t = 1
-  const cx = a.x + sx * t
-  const cy = a.y + sy * t
-  const cz = a.z + sz * t
-  const nx = lerp(a.nx, b.nx, t)
-  const ny = lerp(a.ny, b.ny, t)
-  const nz = lerp(a.nz, b.nz, t)
-  const lat = -((x - cx) * nx + (y - cy) * ny + (z - cz) * nz)
-  const roadY = cy - lat * ny
-  const ddx = x - cx
-  const ddz = z - cz
-  const ddy = y - roadY
-  const score = ddx * ddx + ddz * ddz + Y_WEIGHT * ddy * ddy
-  if (score >= best.score) return
-  best.score = score
-  best.i = i
-  best.t = t
-  best.lat = lat
-  best.roadY = roadY
-  best.level = a.level
+const found = { i: -1, d2: Infinity }
+
+function planar2(track: GpTrack, i: number, x: number, z: number) {
+  const p = track.samples[i]
+  const dx = x - p.x
+  const dz = z - p.z
+  return dx * dx + dz * dz
 }
 
-const bestBuf = {
-  score: Infinity,
-  i: 0,
-  t: 0,
-  lat: 0,
-  roadY: 0,
-  dist: 0,
-  level: 0,
-}
-
-function resetBest() {
-  bestBuf.score = Infinity
-  bestBuf.i = 0
-  bestBuf.t = 0
-  bestBuf.lat = 0
-  bestBuf.roadY = 0
-  bestBuf.dist = 0
-  bestBuf.level = 0
-}
-
-function scanWindow(
-  track: GpTrack,
-  x: number,
-  y: number,
-  z: number,
-  hintI: number,
-  hintLevel: number,
-  useLevel: boolean,
-) {
+/** Walk downhill from the last known sample. A kart moves < 1 m per tick. */
+function walk(track: GpTrack, x: number, z: number, hintI: number) {
   const n = track.samples.length
-  const origin = wrapI(hintI, n)
-  for (let k = -WIN_BACK; k <= WIN_FWD; k++)
-    consider(track, x, y, z, wrapI(origin + k, n), hintLevel, useLevel, bestBuf)
+  let i = wrapI(hintI, n)
+  let d2 = planar2(track, i, x, z)
+  for (let dir = -1; dir <= 1; dir += 2) {
+    for (let k = 0; k < 40; k++) {
+      const j = i + dir < 0 ? n - 1 : i + dir === n ? 0 : i + dir
+      const e2 = planar2(track, j, x, z)
+      if (e2 >= d2) break
+      i = j
+      d2 = e2
+    }
+  }
+  found.i = i
+  found.d2 = d2
 }
 
+/** Height counts only here: it tells stacked roads apart. */
 function scanAll(
   track: GpTrack,
   x: number,
@@ -731,56 +744,88 @@ function scanAll(
   hintLevel: number,
   useLevel: boolean,
 ) {
-  const n = track.samples.length
-  for (let i = 0; i < n; i++)
-    consider(track, x, y, z, i, hintLevel, useLevel, bestBuf)
-}
-
-function writeHit(track: GpTrack, x: number, y: number, z: number, out: GpHit) {
-  const n = track.samples.length
-  const span = track.lapLength / n
-  let s = wrapS(track.samples[bestBuf.i].s + bestBuf.t * span, track.lapLength)
-  let lat = bestBuf.lat
-  for (let k = 0; k < 2; k++) {
-    mixGeom(track, s, scratchSample)
-    const cx = scratchSample.x - lat * scratchSample.nx
-    const cy = scratchSample.y - lat * scratchSample.ny
-    const cz = scratchSample.z - lat * scratchSample.nz
-    s = wrapS(
-      s +
-        (x - cx) * scratchSample.tx +
-        (y - cy) * scratchSample.ty +
-        (z - cz) * scratchSample.tz,
-      track.lapLength,
-    )
-    mixGeom(track, s, scratchSample)
-    lat = -(
-      (x - scratchSample.x) * scratchSample.nx +
-      (y - scratchSample.y) * scratchSample.ny +
-      (z - scratchSample.z) * scratchSample.nz
-    )
+  const samples = track.samples
+  let best = Infinity
+  found.i = -1
+  for (let i = 0; i < samples.length; i++) {
+    const p = samples[i]
+    if (useLevel && Math.abs(p.level - hintLevel) > 1) continue
+    const d2 = planar2(track, i, x, z)
+    if (d2 >= best) continue
+    let dy = y - p.y
+    if (dy > 0 && (p.zones & GP_ZONE.glide) !== 0) dy = 0
+    const score = d2 + Y_WEIGHT * dy * dy
+    if (score >= best) continue
+    best = score
+    found.i = i
+    found.d2 = d2
   }
-  mixSample(track, s, scratchSample)
-  const px = scratchSample.x - lat * scratchSample.nx
-  const py = scratchSample.y - lat * scratchSample.ny
-  const pz = scratchSample.z - lat * scratchSample.nz
-  out.i = segmentIndex(track, s)
-  out.s = s
-  out.lateral = lat
-  out.y = py
-  out.dist = Math.hypot(x - px, y - py, z - pz)
-  out.level = scratchSample.level
-  copySample(out.sample, scratchSample)
-  return out
 }
 
 /**
- * Nearest-road hit for a world pose. Windowed search uses `hintI`/`hintLevel`;
+ * Solves for the station whose cross-section passes through the point. The
+ * solve is flat: a kart high in the air keeps the station straight below it.
+ */
+function writeHit(track: GpTrack, x: number, y: number, z: number, out: GpHit) {
+  const samples = track.samples
+  const n = samples.length
+  let i = found.i
+  let u = 0
+  for (let k = 0; k < 6; k++) {
+    const a = samples[i]
+    const b = samples[i + 1 === n ? 0 : i + 1]
+    const ex = b.x - a.x
+    const ez = b.z - a.z
+    const mx = b.nx - a.nx
+    const mz = b.nz - a.nz
+    const px = x - (a.x + ex * u)
+    const pz = z - (a.z + ez * u)
+    const nx = a.nx + mx * u
+    const nz = a.nz + mz * u
+    // Right is -n, so forward is (-nz, nx).
+    const f = -px * nz + pz * nx
+    const df = ex * nz - ez * nx - px * mz + pz * mx
+    const du = Math.abs(df) > 1e-6 ? -f / df : 0
+    u += du
+    if (u < 0 && k < 5) {
+      i = i === 0 ? n - 1 : i - 1
+      u = Math.max(0, 1 + u)
+    } else if (u >= 1 && k < 5) {
+      i = i + 1 === n ? 0 : i + 1
+      u = Math.min(1, u - 1)
+    } else if (Math.abs(du) < 1e-5) break
+  }
+  if (u < 0) u = 0
+  else if (u > 0.999999) u = 0.999999
+  const s = samples[i].s + (u * track.lapLength) / n
+  const sm = out.sample
+  blend(track, i, u, s, sm)
+  const flat = sm.nx * sm.nx + sm.nz * sm.nz || 1
+  const lat = -((x - sm.x) * sm.nx + (z - sm.z) * sm.nz) / flat
+  out.i = i
+  out.s = s
+  out.lateral = lat
+  out.level = sm.level
+  out.y = roadY(track, sm, lat, y)
+  out.dist = Math.hypot(
+    x - (sm.x - lat * sm.nx),
+    y - out.y,
+    z - (sm.z - lat * sm.nz),
+  )
+  return out
+}
+
+function roadY(track: GpTrack, sm: GpSample, lateral: number, y: number) {
+  const road = sm.y - lateral * sm.ny
+  const rise = deckRise(track, sm.s, lateral)
+  return rise > 0 && y >= road + rise - DECK_REACH ? road + rise : road
+}
+
+/**
+ * Nearest-road hit for a world pose. `hintI` is the last known sample;
  * `hintI < 0` forces a full scan. Writes into `out` when provided; otherwise
- * reuses a module scratch `GpHit` whose `sample` is a module scratch `GpSample`.
- * The next `project()`, `at()`, `corridor()`, or `groundHeight()` overwrites
- * that memory. Callers that keep a hit must pass their own `out` or copy
- * immediately (`copyHit`).
+ * reuses a module scratch `GpHit` whose `sample` is a module scratch
+ * `GpSample`, which the next `project()`, `at()` or `corridor()` overwrites.
  */
 export function project(
   track: GpTrack,
@@ -791,27 +836,17 @@ export function project(
   hintLevel: number,
   out: GpHit = scratchHit,
 ): GpHit {
-  resetBest()
-  if (hintI < 0) scanAll(track, x, y, z, hintLevel, true)
-  else scanWindow(track, x, y, z, hintI, hintLevel, true)
-  if (bestBuf.score === Infinity)
-    if (hintI < 0) scanAll(track, x, y, z, hintLevel, false)
-    else scanWindow(track, x, y, z, hintI, hintLevel, false)
-  if (hintI >= 0 && (bestBuf.score === Infinity || bestBuf.score > LOST2)) {
-    resetBest()
+  if (hintI >= 0) walk(track, x, z, hintI)
+  if (hintI < 0 || found.d2 > LOST2) {
     scanAll(track, x, y, z, hintLevel, true)
-    if (bestBuf.score === Infinity) scanAll(track, x, y, z, hintLevel, false)
-  }
-  if (bestBuf.score === Infinity) {
-    resetBest()
-    scanAll(track, x, y, z, hintLevel, false)
+    if (found.i < 0) scanAll(track, x, y, z, hintLevel, false)
   }
   return writeHit(track, x, y, z, out)
 }
 
-export function groundHeight(track: GpTrack, hit: GpHit) {
-  mixSample(track, hit.s, scratchSample)
-  return scratchSample.y - hit.lateral * scratchSample.ny
+/** Ground under a hit whose lateral may have been moved since projection. */
+export function groundHeight(track: GpTrack, hit: GpHit, y = hit.y) {
+  return roadY(track, hit.sample, hit.lateral, y)
 }
 
 function writeCorridor(out: GpCorridor) {

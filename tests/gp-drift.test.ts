@@ -193,7 +193,6 @@ describe('GP drift', () => {
     place(wet, 16, 0, 840)
     const wk = wet.gp!.karts[0]
     wk.inWater = true
-    wk.y = -3.4
     wk.surface = 'water'
     const hold = new Map<number, Input>([
       [0, { steer: 0.7, brake: false, gas: true, drift: true }],

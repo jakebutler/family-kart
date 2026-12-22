@@ -1,7 +1,7 @@
 import type { Input } from '../contracts'
 import type { Race } from '../sim'
 import { gpTrack } from './session'
-import { at } from './track'
+import { at, clearLane } from './track'
 import type { GpKart } from './types'
 
 function wrapPi(a: number) {
@@ -24,13 +24,16 @@ export function gpScriptedDrive(race: Race, seat: number): Input {
   const k = kartOf(race, seat)
   if (!track || !k) return { steer: 0, brake: false, gas: true, drift: false }
   const v = Math.hypot(k.vx, k.vz)
-  let look = 8 + v * 0.34
+  const n = track.samples.length
+  const i = Math.floor((k.wrapS / track.lapLength) * n) % n
+  const bend = wrapPi(track.samples[(i + 9) % n].yaw - track.samples[i].yaw)
+  let look = 7 + v * 0.36
   if (k.mode === 'glide' || k.mode === 'air') look = 14
-  if (k.wrapS > 118 && k.wrapS < 220) look = 7
-  if (k.wrapS > 430 && k.wrapS < 510) look = 8
+  else if (Math.abs(bend) > 0.34) look = 6.5 + v * 0.2
   let s = k.wrapS + look
   if (s >= track.lapLength) s -= track.lapLength
-  const target = at(track, s, 0)
+  const lane = clearLane(track, s - 4, s + 14, 0, 1, k.y, 3)
+  const target = at(track, s, lane)
   const dx = target.x - k.x
   const dz = target.z - k.z
   const want = Math.atan2(dx, -dz)

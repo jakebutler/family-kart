@@ -9,6 +9,7 @@ import {
   fwdX,
   fwdZ,
   hopReady,
+  popBubble,
   HZ,
   kartRadius,
   pushEvent,
@@ -16,11 +17,13 @@ import {
   spinTicksFor,
   startShock,
   startSpin,
+  waterLevel,
   wrapPi,
 } from './physics'
 import { gpTrack } from './session'
 import {
   at,
+  clearLane,
   corridor,
   groundHeight,
   project,
@@ -28,6 +31,7 @@ import {
   type GpCorridor,
 } from './track'
 import type {
+  GpCoin,
   GpHit,
   GpItemId,
   GpKart,
@@ -54,31 +58,23 @@ const PIE_SPEED = 28
 const OWNER_SAFE = 30
 const PROJ_R = 0.48
 const TRAIL_FLAG = -1
+const BUBBLE_TICKS = 11 * HZ
 
-const MVP_ITEMS: readonly GpItemId[] = [
-  'acorn',
-  'peel',
-  'bouncer',
-  'seeker',
-  'mushroom',
-  'jay',
-  'star',
-  'bolt',
-  'salmon',
-  'pie',
-]
-
-const MVP_W: readonly (readonly number[])[] = [
-  [30, 12, 3, 0],
-  [25, 15, 11, 4],
-  [19, 19, 11, 4],
-  [6, 18, 18, 12],
-  [6, 12, 14, 12],
-  [0, 3, 11, 16],
-  [0, 0, 5, 16],
-  [0, 0, 3, 12],
-  [6, 9, 14, 16],
-  [8, 12, 10, 8],
+// Weights by race position, leader first. Every column adds up to 100.
+const ROLL: readonly (readonly [GpItemId, ...number[]])[] = [
+  ['acorn', 22, 8, 2, 0],
+  ['peel', 21, 13, 8, 2],
+  ['bouncer', 15, 15, 10, 4],
+  ['seeker', 5, 15, 15, 9],
+  ['mushroom', 5, 11, 13, 9],
+  ['tripleMushroom', 0, 0, 7, 14],
+  ['bubble', 13, 10, 5, 3],
+  ['horn', 7, 7, 3, 1],
+  ['jay', 0, 3, 9, 13],
+  ['star', 0, 0, 5, 15],
+  ['bolt', 0, 0, 3, 11],
+  ['salmon', 5, 8, 12, 13],
+  ['pie', 7, 10, 8, 6],
 ]
 
 const pose: GpAtPose = {
@@ -145,7 +141,7 @@ const hit: GpHit = {
   sample: blankSample(),
 }
 
-const weights = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const weights = ROLL.map(() => 0)
 
 function n0(v: number | undefined) {
   return v ?? 0
@@ -221,9 +217,9 @@ function fillWeights(
 ) {
   const col = tableCol(place, seats)
   let sum = 0
-  for (let i = 0; i < MVP_ITEMS.length; i++) {
-    let w = MVP_W[i][col]
-    const id = MVP_ITEMS[i]
+  for (let i = 0; i < ROLL.length; i++) {
+    const id = ROLL[i][0]
+    let w = ROLL[i][col + 1] as number
     if (gp.klass === 'picnic' && (id === 'bolt' || id === 'pie'))
       w = Math.floor(w / 2)
     if (
@@ -266,26 +262,48 @@ export function rollGpItem(
   const channel = GpChannel.itemRoll + boxId * 19 + lap * 131 + pickups * 1009
   const u = gpSample(race.seed, seat, channel) * sum
   let acc = 0
-  for (let i = 0; i < MVP_ITEMS.length; i++) {
+  for (let i = 0; i < ROLL.length; i++) {
     acc += weights[i]
-    if (u < acc) return MVP_ITEMS[i]
+    if (u < acc) return ROLL[i][0]
   }
-  return MVP_ITEMS[0]
+  return ROLL[0][0]
 }
 
-function boxLane(track: GpTrack, index: number) {
-  let n = 0
-  for (let r = 0; r < track.boxes.length; r++) {
-    const row = track.boxes[r]
-    for (let lane = 0; lane < row.lanes.length; lane++) {
-      if (n === index) {
-        at(track, row.s, row.lanes[lane], pose)
-        return
-      }
-      n++
+type Spots = { box: Float64Array; coin: Float64Array }
+
+const spotCache = new WeakMap<GpTrack, Spots>()
+
+/** World positions of every pickup. They never move, so look them up once. */
+function spotsOf(track: GpTrack): Spots {
+  let spots = spotCache.get(track)
+  if (spots) return spots
+  const box: number[] = []
+  for (const row of track.boxes)
+    for (const lane of row.lanes) {
+      const p = at(track, row.s, lane, pose)
+      box.push(p.x, row.y ?? p.y + BOX_HOVER, p.z)
     }
+  const coin: number[] = []
+  for (const c of track.coins) {
+    const p = at(track, c.s, c.lateral, pose)
+    coin.push(p.x, coinHeight(track, c, p.y), p.z)
   }
-  at(track, 0, 0, pose)
+  spots = { box: Float64Array.from(box), coin: Float64Array.from(coin) }
+  spotCache.set(track, spots)
+  return spots
+}
+
+/** Coins float at `y` when it is given, or above whatever lies below them. */
+export function coinHeight(track: GpTrack, coin: GpCoin, ground: number) {
+  if (coin.y === undefined) return ground + 0.85
+  // Over a gap the authored height is measured from the road.
+  return keepsRoad(track, coin.s) ? ground + coin.y : coin.y
+}
+
+function keepsRoad(track: GpTrack, s: number) {
+  for (let i = 0; i < track.air.length; i++)
+    if (s >= track.air[i].s0 && s <= track.air[i].s1) return false
+  return true
 }
 
 function allocProj(gp: GpState): GpProjectile | null {
@@ -300,6 +318,7 @@ function allocProj(gp: GpState): GpProjectile | null {
     p.vx = 0
     p.vy = 0
     p.vz = 0
+    p.i = -1
     return p
   }
   return null
@@ -383,8 +402,11 @@ function fireForward(
   p.yaw = back ? wrapPi(k.yaw + Math.PI) : k.yaw
   p.bounce = 0
   p.target = -1
+  p.i = k.projI
+  // In the air or under water a throw keeps the line the kart is on.
+  if (kind !== 'pie' && k.mode !== 'ground')
+    p.vy = k.vy * (back ? -1 : 1) * (speed / Math.max(8, speedXZ(k)))
   if (kind === 'seeker' || kind === 'jay') {
-    project(track, p.x, p.y, p.z, k.projI, 0, hit)
     p.target = kind === 'jay' ? leaderSeat(gp) : nextAhead(gp, track, k)
   }
   pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf(kindToItem(kind)))
@@ -432,6 +454,35 @@ function trailCapable(item: GpItemId | null) {
   return item === 'peel' || item === 'bouncer' || item === 'seeker'
 }
 
+/** Clears shells and peels nearby and shoves every rival in range. */
+function blowHorn(gp: GpState, k: GpKart, tick: number) {
+  const r = gp.tune.hornRadius
+  for (let i = 0; i < gp.projectiles.length; i++) {
+    const p = gp.projectiles[i]
+    if (!p.live || p.owner === k.seat) continue
+    if (Math.hypot(p.x - k.x, p.y - k.y, p.z - k.z) > r) continue
+    if (p.bounce === TRAIL_FLAG) {
+      const owner = gpKart(gp, p.owner)
+      dropHeld(owner)
+    }
+    killProj(gp, p, tick, true)
+  }
+  for (let i = 0; i < gp.karts.length; i++) {
+    const o = gp.karts[i]
+    if (o.seat === k.seat || o.mode === 'rescue') continue
+    const dx = o.x - k.x
+    const dz = o.z - k.z
+    const d = Math.hypot(dx, dz)
+    if (d > r || Math.abs(o.y - k.y) > r) continue
+    if (o.starTicks > 0 || o.invulnTicks > 0) continue
+    if (popBubble(gp, o, tick)) continue
+    startShock(o, gp.tune)
+    o.vx = o.vx * 0.72 + (dx / (d || 1)) * 7
+    o.vz = o.vz * 0.72 + (dz / (d || 1)) * 7
+    o.invulnTicks = Math.max(o.invulnTicks, 40)
+  }
+}
+
 function fireItem(
   race: Race,
   track: GpTrack,
@@ -451,15 +502,30 @@ function fireItem(
     pushEvent(gp, tick, 'coin', k.seat, k.coins)
     return
   }
-  if (item === 'mushroom') {
+  if (item === 'mushroom' || item === 'tripleMushroom') {
     applyBoost(
       k,
       Math.round(tune.mushroomSec * HZ),
       tune.mushroomMul,
       BOOST_MUSHROOM,
     )
-    dropHeld(k)
+    if (item === 'tripleMushroom' && k.itemCount > 1) {
+      k.itemCount--
+      if (k.itemCount === 1) k.item = 'mushroom'
+    } else dropHeld(k)
     pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf('mushroom'))
+    return
+  }
+  if (item === 'bubble') {
+    k.bubbleTicks = BUBBLE_TICKS
+    dropHeld(k)
+    pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf('bubble'))
+    return
+  }
+  if (item === 'horn') {
+    dropHeld(k)
+    pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf('horn'))
+    blowHorn(gp, k, tick)
     return
   }
   if (item === 'star') {
@@ -491,7 +557,7 @@ function fireItem(
     for (let i = 0; i < gp.karts.length; i++) {
       const o = gp.karts[i]
       if (o.seat === k.seat) continue
-      if (o.starTicks > 0) continue
+      if (o.starTicks > 0 || popBubble(gp, o, tick)) continue
       o.shrinkTicks = ticks
       dropHeld(o)
       clearTrail(gp, o, tick, true)
@@ -528,6 +594,7 @@ function fireItem(
       }
       p.yaw = k.yaw
       p.bounce = 0
+      p.i = k.projI
     }
     dropHeld(k)
     pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf('peel'))
@@ -612,7 +679,11 @@ function hitKart(
   const dz = k.z - p.z
   if (dx * dx + dz * dz > r * r) return false
   if (dy > 1.8 || dy < -1.8) return false
-  if (p.kind === 'peel' && k.mode === 'air' && k.y > p.y + 0.22) return false
+  if (p.kind === 'pie' && popBubble(gp, k, tick)) {
+    killProj(gp, p, tick, true)
+    return true
+  }
+  if (p.kind === 'peel' && k.mode !== 'ground' && k.y > p.y + 0.22) return false
   if (k.trail) {
     const shield = findTrail(gp, k.seat)
     if (shield && shield !== p) {
@@ -638,33 +709,47 @@ function hitKart(
   return true
 }
 
-function bounceWall(
-  gp: GpState,
-  track: GpTrack,
-  p: GpProjectile,
-  tick: number,
-) {
-  project(track, p.x, p.y, p.z, -1, 0, hit)
+function locate(track: GpTrack, p: GpProjectile) {
+  project(track, p.x, p.y, p.z, p.i ?? -1, 0, hit)
+  p.i = hit.i
+}
+
+/** Shells skim the ground, drop off ledges and glance off walls. */
+function rollShell(gp: GpState, track: GpTrack, p: GpProjectile, tick: number) {
+  locate(track, p)
+  const floor = groundHeight(track, hit, p.y) + 0.45
+  const wet = p.y < waterLevel(track, hit.s)
+  if (p.y <= floor) {
+    p.y = floor
+    p.vy = Math.max(0, hit.sample.ty * Math.hypot(p.vx, p.vz))
+  } else if (!wet) p.vy -= gp.tune.gravity * DT
   corridor(track, hit.s, corr)
-  const rad = PROJ_R
   let side: -1 | 0 | 1 = 0
-  if (hit.lateral - rad < corr.left) side = -1
-  else if (hit.lateral + rad > corr.right) side = 1
+  let edge = 0
+  if (hit.lateral - PROJ_R < corr.left) {
+    side = -1
+    edge = corr.left + PROJ_R
+  } else if (hit.lateral + PROJ_R > corr.right) {
+    side = 1
+    edge = corr.right - PROJ_R
+  }
+  for (let i = 0; i < track.blocks.length; i++) {
+    const b = track.blocks[i]
+    if (hit.s < b.s0 || hit.s > b.s1 || p.y > (b.top ?? Infinity)) continue
+    if (hit.lateral < b.lat0 - PROJ_R || hit.lateral > b.lat1 + PROJ_R) continue
+    side = hit.lateral < (b.lat0 + b.lat1) / 2 ? 1 : -1
+    edge = side > 0 ? b.lat0 - PROJ_R : b.lat1 + PROJ_R
+  }
   if (!side) return
-  const wall = side < 0 ? corr.wallL : corr.wallR
-  if (wall === 'none' || wall === 'fall') return
   const sm = hit.sample
   const rx = -sm.nx
   const rz = -sm.nz
   let vLat = p.vx * rx + p.vz * rz
-  if ((side < 0 && vLat < 0) || (side > 0 && vLat > 0)) vLat = -vLat
-  const fx = sm.tx
-  const fz = sm.tz
-  const vFwd = p.vx * fx + p.vz * fz
-  p.vx = fx * vFwd + rx * vLat
-  p.vz = fz * vFwd + rz * vLat
-  const push =
-    side < 0 ? corr.left + rad - hit.lateral : corr.right - rad - hit.lateral
+  if (vLat * side > 0) vLat = -vLat
+  const vFwd = p.vx * sm.tx + p.vz * sm.tz
+  p.vx = sm.tx * vFwd + rx * vLat
+  p.vz = sm.tz * vFwd + rz * vLat
+  const push = edge - hit.lateral
   p.x += rx * push
   p.z += rz * push
   p.bounce++
@@ -693,14 +778,22 @@ function followTrack(
   speed: number,
   look: number,
 ) {
-  project(track, p.x, p.y, p.z, -1, 0, hit)
+  locate(track, p)
   let s = hit.s + look
   if (s >= track.lapLength) s -= track.lapLength
-  at(track, s, hit.lateral * 0.35, pose)
+  const lat = hit.lateral
+  const lane = clearLane(track, hit.s, s + 6, lat * 0.35, lat, p.y, 1.6)
+  at(track, s, lane, pose)
   p.yaw = Math.atan2(pose.x - p.x, -(pose.z - p.z))
   p.vx = fwdX(p.yaw) * speed
   p.vz = fwdZ(p.yaw) * speed
-  p.y += (hit.y + 0.45 - p.y) * 0.25
+  const floor = groundHeight(track, hit, p.y) + 0.45
+  if (p.y < floor) p.y = floor
+}
+
+/** Match a target's height, or settle to the road when there is none. */
+function trackHeight(p: GpProjectile, y: number, rate: number) {
+  p.vy = Math.max(-22, Math.min(22, (y - p.y) * rate))
 }
 
 function stepOneProj(
@@ -739,18 +832,16 @@ function stepOneProj(
       p.vy = (lead.y + 0.4 - p.y) * 4
     } else {
       followTrack(track, p, spd, 10)
-      p.vy = 0
-      project(track, p.x, p.y, p.z, -1, 0, hit)
-      p.y = hit.y + 3.1
+      trackHeight(p, Math.max(hit.y, waterLevel(track, hit.s)) + 3.1, 5)
     }
     p.x += p.vx * DT
     p.y += p.vy * DT
     p.z += p.vz * DT
     p.age++
-    if (dist < JAY_BLAST && p.age > 12) {
+    if (dist < JAY_BLAST - 1 && Math.abs(lead.y - p.y) < 3 && p.age > 12) {
       for (let i = 0; i < gp.karts.length; i++) {
         const k = gp.karts[i]
-        const d = Math.hypot(k.x - p.x, k.z - p.z)
+        const d = Math.hypot(k.x - p.x, k.y - p.y, k.z - p.z)
         if (d <= JAY_BLAST) startSpin(gp, k, spinTicksFor(gp), tick)
       }
       killProj(gp, p, tick, true)
@@ -776,12 +867,27 @@ function stepOneProj(
       if (dist < SEEKER_HOME && err < SEEKER_CONE)
         steerToward(p, target.x, target.z, 0.18)
       else followTrack(track, p, spd, 8)
-    } else followTrack(track, p, spd, 8)
+      trackHeight(p, dist < SEEKER_HOME ? target.y + 0.45 : hit.y + 0.45, 6)
+    } else {
+      followTrack(track, p, spd, 8)
+      trackHeight(p, hit.y + 0.45, 6)
+    }
     const mag = Math.hypot(p.vx, p.vz) || 1
     p.vx *= spd / mag
     p.vz *= spd / mag
   } else if (p.kind === 'pie') {
     p.vy -= tune.gravity * DT
+  } else if (p.kind === 'peel') {
+    // Dropped in the air it falls; dropped under water it drifts down.
+    locate(track, p)
+    const floor = groundHeight(track, hit, p.y) + 0.28
+    const wet = p.y < waterLevel(track, hit.s)
+    if (p.y > floor + 0.02)
+      p.vy = wet ? Math.max(-0.7, p.vy - 2 * DT) : p.vy - tune.gravity * DT
+    else {
+      p.y = floor
+      p.vy = 0
+    }
   }
 
   p.x += p.vx * DT
@@ -790,7 +896,7 @@ function stepOneProj(
   p.age++
 
   if (p.kind === 'bouncer') {
-    bounceWall(gp, track, p, tick)
+    rollShell(gp, track, p, tick)
     if (!p.live) return
     if (p.age >= BOUNCE_LIFE) {
       killProj(gp, p, tick, true)
@@ -812,8 +918,8 @@ function stepOneProj(
       hitKart(gp, p, k, tick, false)
       if (!p.live) return
     }
-    project(track, p.x, p.y, p.z, -1, 0, hit)
-    const gh = groundHeight(track, hit)
+    locate(track, p)
+    const gh = groundHeight(track, hit, p.y)
     if (p.y <= gh + 0.2 || p.age > 4 * HZ) {
       if (p.live) killProj(gp, p, tick, true)
       return
@@ -852,65 +958,59 @@ export function stepProjectiles(race: Race, track: GpTrack) {
   }
 }
 
+const MULTI: { [K in GpItemId]?: number } = { tripleMushroom: 3 }
+
 function pickupBoxes(race: Race, track: GpTrack) {
   const gp = race.gp as GpState
   const tick = race.tick
-  for (let b = 0; b < gp.boxes.length; b++) {
-    const box = gp.boxes[b]
-    if (box.cool > 0) continue
-    boxLane(track, b)
-    const bx = pose.x
-    const by = pose.y + BOX_HOVER
-    const bz = pose.z
-    for (let i = 0; i < gp.karts.length; i++) {
-      const k = gp.karts[i]
-      if (k.mode === 'rescue') continue
-      const r = kartRadius(k, gp.tune) + BOX_PAD
-      const dx = k.x - bx
-      const dy = k.y - by
-      const dz = k.z - bz
-      if (dx * dx + dz * dz > r * r) continue
-      if (dy > 2.4 || dy < -2.4) continue
+  const at3 = spotsOf(track).box
+  for (let i = 0; i < gp.karts.length; i++) {
+    const k = gp.karts[i]
+    if (k.mode === 'rescue') continue
+    const r = kartRadius(k, gp.tune) + BOX_PAD
+    const r2 = r * r
+    for (let b = 0; b < gp.boxes.length; b++) {
+      const dx = k.x - at3[b * 3]
+      if (dx > r || dx < -r) continue
+      const dz = k.z - at3[b * 3 + 2]
+      if (dx * dx + dz * dz > r2) continue
+      const dy = k.y - at3[b * 3 + 1]
+      const box = gp.boxes[b]
+      if (dy > 2.4 || dy < -2.4 || box.cool > 0) continue
       box.cool = gp.tune.boxRespawn
       pushEvent(gp, tick, 'box', k.seat, box.id)
-      if (k.item == null && k.rouletteTicks <= 0) {
-        const lap = Math.max(1, k.lap)
-        const n = n0(k.pickups)
-        k.item = rollGpItem(race, k.seat, box.id, lap, n)
-        k.itemCount = 1
-        k.pickups = n + 1
-        k.rouletteTicks = gp.tune.rouletteTicks
-        pushEvent(gp, tick, 'roulette', k.seat, GP_ITEMS.indexOf(k.item))
-      }
-      break
+      if (k.item != null || k.rouletteTicks > 0) continue
+      const n = n0(k.pickups)
+      k.item = rollGpItem(race, k.seat, box.id, Math.max(1, k.lap), n)
+      k.itemCount = MULTI[k.item] ?? 1
+      k.pickups = n + 1
+      k.rouletteTicks = gp.tune.rouletteTicks
+      pushEvent(gp, tick, 'roulette', k.seat, GP_ITEMS.indexOf(k.item))
     }
   }
 }
 
 function pickupCoins(race: Race, track: GpTrack) {
   const gp = race.gp as GpState
-  const tick = race.tick
-  for (let c = 0; c < gp.coins.length; c++) {
-    const coin = gp.coins[c]
-    if (coin.cool > 0) continue
-    const def = track.coins[c]
-    if (!def) continue
-    at(track, def.s, def.lateral, pose)
-    const air = def.s >= 414 && def.s <= 430
-    const cy = pose.y + (air ? 2.4 : 0.85)
-    for (let i = 0; i < gp.karts.length; i++) {
-      const k = gp.karts[i]
-      if (k.mode === 'rescue') continue
-      const r = kartRadius(k, gp.tune) + COIN_PAD
-      const dx = k.x - pose.x
-      const dy = k.y - cy
-      const dz = k.z - pose.z
-      if (dx * dx + dz * dz > r * r) continue
-      if (dy > COIN_Y || dy < -COIN_Y) continue
+  const at3 = spotsOf(track).coin
+  for (let i = 0; i < gp.karts.length; i++) {
+    const k = gp.karts[i]
+    if (k.mode === 'rescue') continue
+    // Coins float in open air and water too, so reach a little further there.
+    const free = k.mode === 'glide' || k.mode === 'swim'
+    const r = kartRadius(k, gp.tune) + COIN_PAD + (free ? 0.8 : 0)
+    const r2 = r * r
+    for (let c = 0; c < gp.coins.length; c++) {
+      const dx = k.x - at3[c * 3]
+      if (dx > r || dx < -r) continue
+      const dz = k.z - at3[c * 3 + 2]
+      if (dx * dx + dz * dz > r2) continue
+      const dy = k.y - at3[c * 3 + 1]
+      const coin = gp.coins[c]
+      if (dy > COIN_Y || dy < -COIN_Y || coin.cool > 0) continue
       coin.cool = gp.tune.coinRespawn
       if (k.coins < 10) k.coins++
-      pushEvent(gp, tick, 'coin', k.seat, k.coins)
-      break
+      pushEvent(gp, race.tick, 'coin', k.seat, k.coins)
     }
   }
 }

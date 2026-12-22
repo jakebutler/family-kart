@@ -122,7 +122,7 @@ describe('GP race', () => {
       expect(k.next).toBe(12)
       expect(k.retired).toBe(false)
     }
-    expect(raceSpan(race)).toBe(3450)
+    expect(raceSpan(race)).toBe(3600)
     expect(progress01(race, 0)).toBe(1)
     expect(finishedAt).toBeGreaterThan(0)
     const times = race.karts.map((k) => k.finish)
@@ -169,7 +169,7 @@ describe('GP race', () => {
     const inputs = new Map<number, Input>()
     for (let i = 0; i < 180; i++) stepGp(race, inputs)
     const k = race.gp!.karts[0]
-    const p = at(track, 1148, 0)
+    const p = at(track, 1198, 0)
     k.x = p.x
     k.y = p.y
     k.z = p.z
@@ -178,14 +178,14 @@ describe('GP race', () => {
     k.vy = 0
     k.vz = -Math.cos(p.yaw) * 18
     k.mode = 'ground'
-    k.wrapS = 1148
-    k.prevS = 1148
+    k.wrapS = 1198
+    k.prevS = 1198
     k.armed = 1
     k.lap = 1
     k.projI = p.i
     k.hitLevel = p.level
     race.karts[0].next = 3
-    race.karts[0].s = 1148
+    race.karts[0].s = 1198
     inputs.set(0, { steer: 0, brake: false, gas: true, drift: false })
     let crossed = false
     for (let i = 0; i < 30; i++) {

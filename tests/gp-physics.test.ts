@@ -38,10 +38,18 @@ function initOf(partial: Partial<GpInit> = {}): GpInit {
   }
 }
 
-function boot(seats = [0], init: Partial<GpInit> = {}) {
-  setGpTrack(track)
+/** Falls with nothing that pushes a kart along: rings, updrafts, currents. */
+const still = compileTrack({
+  ...fallsCourse,
+  rings: [],
+  updrafts: [],
+  currents: [],
+})
+
+function boot(seats = [0], init: Partial<GpInit> = {}, on = track) {
+  setGpTrack(on)
   const race = createRace(seats, 1)
-  initGp(race, track, initOf(init))
+  initGp(race, on, initOf(init))
   return race
 }
 
@@ -170,11 +178,11 @@ describe('GP physics', () => {
   it('caps grass speed near the offroad fraction', () => {
     const race = boot([0])
     go(race)
-    place(race, 0, 40, 11.7, 4)
+    place(race, 0, 1150, 10.35, 4)
     const inputs = new Map<number, Input>([
       [0, { steer: 0, brake: false, gas: true, drift: false }],
     ])
-    for (let i = 0; i < 180; i++) stepGp(race, inputs)
+    for (let i = 0; i < 100; i++) stepGp(race, inputs)
     const v = Math.hypot(race.gp!.karts[0].vx, race.gp!.karts[0].vz)
     const vmax = race.gp!.karts[0].stats.speed
     expect(race.gp!.karts[0].surface).toBe('grass')
@@ -294,9 +302,9 @@ describe('GP physics', () => {
   })
 
   it('caps speed inside the Falls water volume', () => {
-    const race = boot([0])
+    const race = boot([0], undefined, still)
     go(race)
-    place(race, 0, 840, 0, 18)
+    place(race, 0, 852, -5, 18)
     const k = race.gp!.karts[0]
     k.inWater = true
     k.y = -3.4
@@ -409,7 +417,7 @@ describe('GP physics', () => {
   })
 
   it('glides with a small launch rise and then a steady descent', () => {
-    const race = boot([0])
+    const race = boot([0], undefined, still)
     go(race)
     place(race, 0, 640, 0, 20)
     const k = race.gp!.karts[0]
@@ -450,13 +458,13 @@ describe('GP physics', () => {
     const race = boot()
     go(race)
     const k = race.gp!.karts[0]
-    const road = at(track, 40, 0)
+    const road = at(track, 1150, 0)
     for (let tick = 1; tick <= 3; tick++) {
-      place(race, 0, 40, road.rightW + 3, 0)
+      place(race, 0, 1150, road.rightW + 3, 0)
       stepGp(race, new Map())
       expect(k.wallPin).toBe(tick)
     }
-    place(race, 0, 40, 0, 0)
+    place(race, 0, 1150, 0, 0)
     stepGp(race, new Map())
     expect(k.wallPin).toBe(0)
   })

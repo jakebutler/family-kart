@@ -39,6 +39,11 @@ export type {
   GpView,
   GpViewMsg,
   GpHazardPose,
+  GpDeck,
+  GpBlock,
+  GpCurrent,
+  GpAirspace,
+  GpSection,
 } from './types'
 export { GP_ZONE } from './types'
 export { gpSample, hashTune, hashGp, hashStr, GpChannel } from './hash'
@@ -77,6 +82,10 @@ export {
   groundHeight,
   corridor,
   segmentIndex,
+  ceilingAt,
+  deckRise,
+  sectionOf,
+  spanOf,
   copyHit,
   type GpAtPose,
   type GpCorridor,

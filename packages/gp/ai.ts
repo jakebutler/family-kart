@@ -3,28 +3,19 @@ import type { Race } from '../sim'
 import { gpSample, GpChannel } from './hash'
 import { hazardPoseLap } from './hazards'
 import { gpTrack } from './session'
-import { at, corridor, type GpAtPose, type GpCorridor } from './track'
-import type { GpKart, GpState } from './types'
+import { hitOf } from './physics'
+import {
+  at,
+  clearLane,
+  corridor,
+  type GpAtPose,
+  type GpCorridor,
+} from './track'
+import { GP_ZONE, type GpKart, type GpState, type GpTrack } from './types'
 
 export type GpSkill = 'easy' | 'normal' | 'hard'
 
 const pose: GpAtPose = {
-  x: 0,
-  y: 0,
-  z: 0,
-  tx: 0,
-  ty: 0,
-  tz: -1,
-  yaw: 0,
-  pitch: 0,
-  bank: 0,
-  leftW: 8,
-  rightW: 8,
-  i: 0,
-  level: 0,
-}
-
-const pose2: GpAtPose = {
   x: 0,
   y: 0,
   z: 0,
@@ -80,6 +71,8 @@ function skillLook(skill: GpSkill) {
   return 0.45
 }
 
+const LIFT = { easy: 0.3, normal: 0.12, hard: 0 }
+
 function rocketChance(klass: GpState['klass']) {
   if (klass === 'picnic') return 0
   if (klass === 'rally') return 0.35
@@ -92,12 +85,6 @@ function rubberCap(klass: GpState['klass']) {
   if (klass === 'rally') return 0.08
   if (klass === 'dash') return 0.03
   return 0.05
-}
-
-function lineAt(track: NonNullable<ReturnType<typeof gpTrack>>, s: number) {
-  at(track, s, 0, pose)
-  const sm = track.samples[pose.i] ?? track.samples[0]
-  return sm.line
 }
 
 function placeOf(race: Race, seat: number) {
@@ -118,10 +105,12 @@ function nearestOpponent(race: Race, self: GpKart, direction: 1 | -1) {
   let best = Infinity
   const fx = Math.sin(self.yaw)
   const fz = -Math.cos(self.yaw)
-  for (const other of race.gp!.karts) {
+  const gp = race.gp as GpState
+  for (let i = 0; i < gp.karts.length; i++) {
+    const other = gp.karts[i]
     if (other.seat === self.seat || other.mode === 'rescue') continue
-    const driver = race.karts.find((k) => k.seat === other.seat)
-    if (!driver || driver.finish !== null || driver.retired) continue
+    const driver = race.karts[i]
+    if (driver.finish !== null || driver.retired) continue
     const dx = other.x - self.x
     const dz = other.z - self.z
     if ((dx * fx + dz * fz) * direction > 0.4)
@@ -130,60 +119,147 @@ function nearestOpponent(race: Race, self: GpKart, direction: 1 | -1) {
   return best
 }
 
-function curvatureAhead(
-  track: NonNullable<ReturnType<typeof gpTrack>>,
-  s: number,
-  look: number,
-) {
-  at(track, s, 0, pose)
-  const yaw0 = pose.yaw
-  let s1 = s + look
-  if (s1 >= track.lapLength) s1 -= track.lapLength
-  at(track, s1, 0, pose2)
-  return Math.abs(wrapPi(pose2.yaw - yaw0))
+function sampleAt(track: GpTrack, s: number) {
+  const n = track.samples.length
+  return track.samples[Math.floor((s / track.lapLength) * n) % n]
 }
 
-function hazardShift(
+/** How far the road turns over the next `look` metres. Positive is right. */
+function bendAhead(track: GpTrack, s: number, look: number) {
+  const a = sampleAt(track, s)
+  const b = sampleAt(track, wrapS(s + look, track.lapLength))
+  return wrapPi(b.yaw - a.yaw)
+}
+
+/** One steady choice per driver, lap and fork. */
+function choice(race: Race, k: GpKart, fork: number) {
+  return gpSample(
+    race.seed,
+    k.seat,
+    GpChannel.cpuRoute + fork * 31 + Math.max(1, k.lap) * 977,
+  )
+}
+
+/** Distance ahead along the lap, negative when just passed. */
+function aheadOf(track: GpTrack, k: GpKart, s: number) {
+  let d = s - k.wrapS
+  if (d < -track.lapLength / 2) d += track.lapLength
+  else if (d > track.lapLength / 2) d -= track.lapLength
+  return d
+}
+
+const plan = { lat: 0, brake: false, hop: false }
+
+/** Bend the lane round whatever is in the way, and time the odd hop. */
+function dodge(
   race: Race,
-  track: NonNullable<ReturnType<typeof gpTrack>>,
+  track: GpTrack,
   k: GpKart,
+  skill: GpSkill,
   lat: number,
+  v: number,
 ) {
   const gp = race.gp as GpState
-  const on = gp.hazards !== false
-  const poses = hazardPoseLap(track, race.tick, on, gp.leaderLap || 1, gp.klass)
-  let shift = 0
+  plan.lat = lat
+  plan.brake = plan.hop = false
+  if (gp.hazards === false || gp.school) return
+  const poses = hazardPoseLap(
+    track,
+    race.tick,
+    true,
+    gp.leaderLap || 1,
+    gp.klass,
+  )
+  const reach = skill === 'easy' ? 18 : 30
   for (let i = 0; i < poses.length; i++) {
     const h = poses[i]
     if (!h.active && !h.cue) continue
-    at(track, k.wrapS, 0, pose)
-    const dx = h.x - k.x
-    const dz = h.z - k.z
-    const dist = Math.hypot(dx, dz)
-    if (dist > 60) continue
-    projectLat(track, h.x, h.y, h.z, k.wrapS)
-    const hLat = pose.bank
-    if (Math.abs(hLat - lat) > 3.4) continue
-    const side = lat >= hLat ? 1 : -1
-    const mag = h.kind === 'train' || h.kind === 'bigfoot' ? 3.2 : 2.2
-    shift += side * mag * (1 - dist / 60)
+    const ds = aheadOf(track, k, h.s)
+    if (ds < -2 || ds > 48) continue
+    if (h.kind === 'train') {
+      // Stop short of the crossing, unless on the bridge above it.
+      const shut = h.active || (h.gateClosure ?? 0) > 0.2
+      if (shut && ds > 4 && ds < 7 + v * 0.75 && k.y < h.y + 2.5)
+        plan.brake = v > 0.8
+      continue
+    }
+    if (h.kind === 'stomp') {
+      const d = Math.hypot(h.x - k.x, h.z - k.z)
+      if (h.active && skill !== 'easy' && Math.abs(d - h.radius) < 3.4)
+        plan.hop = true
+      continue
+    }
+    if (h.kind === 'ranger' || h.kind === 'curtain' || h.kind === 'geyser')
+      continue
+    if (h.kind === 'drone' || ds > reach || ds < 0.4) continue
+    if (k.y > h.y + h.height + 1.5 || k.y < h.y - 4) continue
+    const across = h.vLat !== 0 && h.kind !== 'log' && h.kind !== 'flume'
+    const room =
+      1.5 +
+      (h.kind === 'whirl' ? h.radius * 0.7 : h.radius) +
+      (across ? h.halfLength : 0)
+    const time = Math.min(ds / Math.max(8, v), h.kind === 'saw' ? 0.5 : 9)
+    const there = h.lateral + h.vLat * time
+    if (Math.abs(plan.lat - there) > room) continue
+    // Pass behind anything that is crossing, else on the nearer side.
+    const side = h.vLat ? -Math.sign(h.vLat) : plan.lat >= there ? 1 : -1
+    plan.lat = there + side * room
+    if (h.hop && skill === 'hard' && ds < 3.5 + v * 0.1) plan.hop = true
   }
-  return shift
 }
 
-function projectLat(
-  track: NonNullable<ReturnType<typeof gpTrack>>,
-  x: number,
-  y: number,
-  z: number,
-  sHint: number,
+const goal = { lat: 0, y: 0, ds: 0, on: false }
+
+/** Next ring worth flying or swimming through, or the landing stage. */
+function pickGoal(
+  race: Race,
+  track: GpTrack,
+  k: GpKart,
+  lat: number,
+  high: boolean,
 ) {
-  at(track, sHint, 0, pose)
-  const rx = -Math.cos(pose.yaw)
-  const rz = -Math.sin(pose.yaw)
-  pose.bank = (x - pose.x) * rx + (z - pose.z) * rz
-  void y
-  void track
+  goal.on = false
+  const swim = k.mode === 'swim'
+  let best = 60
+  for (let i = 0; i < track.rings.length; i++) {
+    const r = track.rings[i]
+    const ds = r.s - k.wrapS
+    if (ds < 4 || ds > 75) continue
+    if (((k.ringMask ?? 0) & (1 << i)) !== 0) continue
+    const dy = r.y - 0.6 - k.y
+    const slope = dy / ds
+    if (slope > (swim ? 0.28 : 0.2) || slope < (swim ? -0.28 : -0.48)) continue
+    if (Math.abs(r.lateral - lat) / ds > 0.42) continue
+    const cost = ds + (high ? Math.max(0, -dy) * 5 : Math.max(0, dy + 2) * 3)
+    if (cost >= best) continue
+    best = cost
+    goal.on = true
+    goal.lat = r.lateral
+    goal.y = r.y - 0.6
+    goal.ds = ds
+  }
+  if (goal.on || !high || swim) return
+  for (let i = 0; i < track.decks.length; i++) {
+    const d = track.decks[i]
+    const ds = d.s0 + 9 - k.wrapS
+    if ((sampleAt(track, d.s0).zones & GP_ZONE.water) === 0) continue
+    if (ds < 0 || ds > 90) continue
+    at(track, d.s0 + 9, (d.lat0 + d.lat1) / 2, pose)
+    goal.on = true
+    goal.lat = (d.lat0 + d.lat1) / 2
+    goal.y = pose.y + 0.3
+    goal.ds = Math.max(8, ds)
+  }
+}
+
+/** A live shell close by and not our own. */
+function incoming(gp: GpState, k: GpKart) {
+  for (let i = 0; i < gp.projectiles.length; i++) {
+    const p = gp.projectiles[i]
+    if (!p.live || p.owner === k.seat || p.kind === 'peel') continue
+    if (Math.hypot(p.x - k.x, p.z - k.z) < gp.tune.hornRadius) return true
+  }
+  return false
 }
 
 function itemThink(
@@ -219,9 +295,23 @@ function itemThink(
     out.use = true
     return out
   }
+  // Keep the shield for the next hit, but do not sit on it for ever.
+  if (item === 'bubble') {
+    out.use = behind < 22 || ahead < 12 || curv < 0.05
+    return out
+  }
+  if (item === 'horn') {
+    out.use = Math.min(ahead, behind) < gp.tune.hornRadius * 0.8
+    if (!out.use) out.use = incoming(gp, k)
+    return out
+  }
   if (
-    (item === 'mushroom' || item === 'star' || item === 'salmon') &&
-    straight
+    (item === 'mushroom' ||
+      item === 'tripleMushroom' ||
+      item === 'star' ||
+      item === 'salmon') &&
+    straight &&
+    k.boostTicks < 12
   ) {
     out.use = true
     return out
@@ -258,7 +348,7 @@ function itemThink(
     }
   }
   if (item === 'mushroom' || item === 'star' || item === 'salmon') {
-    if (skill !== 'easy') out.use = true
+    if (skill !== 'easy' && k.boostTicks < 12) out.use = true
   }
   return out
 }
@@ -291,13 +381,55 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
   if (gp.flow !== 'race') return rest
 
   const v = Math.hypot(k.vx, k.vz)
-  let look = 8 + v * skillLook(skill)
+  const curv = Math.abs(bendAhead(track, k.wrapS, 18 + v * 0.4))
+  const here = sampleAt(track, k.wrapS)
+  const lap = track.lapLength
+  let look = 7 + v * skillLook(skill)
   if (k.mode === 'glide' || k.mode === 'air') look = 14
-  if (k.wrapS > 118 && k.wrapS < 220) look = 7
-  if (k.wrapS > 430 && k.wrapS < 510) look = 8
-  let s = wrapS(k.wrapS + look, track.lapLength)
-  let lat = lineAt(track, s)
-  lat += hazardShift(race, track, k, lat)
+  else if (Math.abs(bendAhead(track, k.wrapS, 16)) > 0.34)
+    look = Math.min(look, 6.5 + v * 0.22)
+  let s = wrapS(k.wrapS + look, lap)
+  let lat = sampleAt(track, s).line
+  const hit = hitOf(k.seat)
+
+  // Choose a side at each fork and hold it: raised lanes, then splitters.
+  for (let i = 0; i < track.decks.length; i++) {
+    const d = track.decks[i]
+    if ((sampleAt(track, d.s0).zones & GP_ZONE.water) !== 0) continue
+    const ds = aheadOf(track, k, d.s0)
+    if (ds > 34 || k.wrapS > d.s1 - 6) continue
+    const mid = (d.lat0 + d.lat1) / 2
+    const up = ds < 0 && hit.lateral > d.lat0 && hit.lateral < d.lat1
+    const bold = skill === 'easy' ? 0.3 : 0.5
+    const trainDue = d.rail && crossingShut(race, track, d.s1 - k.wrapS)
+    if (up || (ds > 0 && (trainDue || (!d.rail && choice(race, k, i) < bold))))
+      lat = mid
+  }
+  dodge(race, track, k, skill, lat, v)
+  lat = clearLane(track, s - 4, s + 12, plan.lat, hit.lateral, k.y, 2.5)
+
+  const afloat = k.mode === 'glide' || k.mode === 'swim'
+  let pitch = 0
+  if (afloat) {
+    const high = choice(race, k, 9) < (skill === 'easy' ? 0.35 : 0.55)
+    pickGoal(race, track, k, hit.lateral, high)
+    const rest = k.mode === 'glide' ? -2.5 : 0
+    const bed = here.y
+    let y = !high ? bed + 3.4 : k.wrapS > 936 ? bed : Math.max(3.4, k.y - 2)
+    let ds = 16
+    if (goal.on) {
+      y = goal.y
+      ds = goal.ds
+      const near = Math.min(look, ds)
+      s = wrapS(k.wrapS + near, lap)
+      lat = hit.lateral + ((goal.lat - hit.lateral) * near) / ds
+      lat = clearLane(track, s - 4, s + 6, lat, hit.lateral, k.y, 2.5)
+    }
+    const climb = ((y - k.y) * Math.max(8, v)) / ds
+    pitch = (climb - rest) / (climb > rest ? 7 : 8)
+    pitch = Math.max(-1, Math.min(1, pitch))
+  }
+
   corridor(track, s, corr)
   const pad = 1.3
   if (lat < corr.left + pad) lat = corr.left + pad
@@ -311,21 +443,18 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
   lat += noise * 1.6
 
   at(track, s, lat, pose)
-  const dx = pose.x - k.x
-  const dz = pose.z - k.z
-  const want = Math.atan2(dx, -dz)
+  const want = Math.atan2(pose.x - k.x, -(pose.z - k.z))
   const err = wrapPi(want - k.yaw)
-  let steer = err * (skill === 'easy' ? 1.55 : 1.9)
+  let steer = err * (skill === 'easy' ? 1.7 : 2.2)
   if (steer > 1) steer = 1
   if (steer < -1) steer = -1
 
-  const curv = curvatureAhead(track, k.wrapS, 18 + v * 0.4)
   let brake = false
   let gas = true
-  const brakeAt = skill === 'easy' ? 0.42 : skill === 'hard' ? 0.72 : 0.58
-  if (curv > brakeAt && v > (skill === 'easy' ? 13 : 17)) brake = true
-  if (Math.abs(err) > 0.55 && v > 16) brake = true
-  if (brake) gas = false
+  if (k.mode === 'ground' && !k.driftOn) {
+    if (Math.abs(err) > 0.62 && v > 15) gas = false
+    if (Math.abs(err) > 0.85 && v > 13) brake = true
+  }
 
   const humanBehind = humanGap(race, seat)
   const cap = rubberCap(gp.klass)
@@ -336,32 +465,38 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
     gas = true
     brake = false
   }
+  // Weaker drivers lift now and then, so a new player can keep up.
+  const lift = gpSample(
+    race.seed,
+    seat,
+    GpChannel.slip + ((race.tick / 40) | 0) * 7,
+  )
+  if (lift < LIFT[skill] && k.mode === 'ground') gas = false
+  if (plan.brake) {
+    brake = true
+    gas = false
+  }
+  if (brake) gas = false
 
   let drift = false
   const wantTier = skill === 'easy' ? 1 : skill === 'hard' ? 3 : 2
-  const longBend = curv > 0.22 && k.wrapS > 110 && k.wrapS < 520
-  if (
-    longBend &&
-    v > 10 &&
-    Math.abs(steer) > 0.28 &&
-    k.mode === 'ground' &&
-    skill !== 'easy'
-  ) {
-    drift = true
-    if (k.driftOn && k.driftTier >= wantTier && curv < 0.18) drift = false
-  }
-  if (skill === 'easy' && longBend && v > 12 && Math.abs(steer) > 0.34) {
-    if (gpSample(race.seed, seat, GpChannel.cpuHop) > 0.55) drift = true
-    if (k.driftOn && k.driftTier >= 1) drift = false
-  }
-
-  let pitch = 0
-  if (k.mode === 'glide') {
-    gas = true
-    brake = false
-    drift = false
-    if (k.y > 27.5) pitch = -1
-    else pitch = 0
+  if (k.mode === 'ground' && !k.inWater && !plan.brake) {
+    if (k.driftOn)
+      drift =
+        steer * k.driftDir > -0.55 &&
+        !(k.driftTier >= wantTier && curv < 0.3) &&
+        curv > 0.12
+    else if (curv > 0.42 && v > 12 && Math.abs(steer) > 0.45)
+      drift =
+        k.prevDrift === 0 &&
+        (skill !== 'easy' ||
+          gpSample(race.seed, seat, GpChannel.cpuHop + (k.wrapS >> 6)) > 0.6)
+    if (plan.hop && !k.driftOn) drift = k.prevDrift === 0
+  } else if (k.mode === 'air') {
+    // Hold a slide through its hop; otherwise trick off every jump.
+    if (k.driftOn) drift = true
+    else if (k.trickWindow > 0 && (k.launched ?? 0) > 0 && skill !== 'easy')
+      drift = k.prevDrift === 0
   }
 
   const items = itemThink(race, k, skill, curv, placeOf(race, seat))
@@ -386,6 +521,23 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
     pitch,
     look: false,
   }
+}
+
+/** Will the crossing be shut when a driver `reach` metres short gets there? */
+function crossingShut(race: Race, track: GpTrack, reach: number) {
+  if (reach < 0) return false
+  const gp = race.gp as GpState
+  if (gp.hazards === false || gp.school) return false
+  const poses = hazardPoseLap(
+    track,
+    race.tick,
+    true,
+    gp.leaderLap || 1,
+    gp.klass,
+  )
+  for (let i = 0; i < poses.length; i++)
+    if (poses[i].kind === 'train') return poses[i].cue || poses[i].active
+  return false
 }
 
 function humanGap(race: Race, seat: number) {

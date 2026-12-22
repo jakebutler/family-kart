@@ -27,6 +27,9 @@ export const GP_ROULETTE: readonly GpItemId[] = [
   'bouncer',
   'seeker',
   'mushroom',
+  'tripleMushroom',
+  'bubble',
+  'horn',
   'star',
   'bolt',
   'jay',
@@ -106,7 +109,19 @@ export function gpItemTeach(id: string | null | undefined, pad = false) {
     return pad
       ? 'Got an Acorn! Tap ITEM for +2 coins'
       : 'Got an Acorn! Press X for +2 coins'
-  if (id === 'mushroom' || id === 'tripleMushroom')
+  if (id === 'bubble')
+    return pad
+      ? 'Got a Bubble! Tap ITEM — it blocks the next hit'
+      : 'Got a Bubble! Press X — it blocks the next hit'
+  if (id === 'horn')
+    return pad
+      ? 'Got a Horn! Tap ITEM to blast shells and karts away'
+      : 'Got a Horn! Press X to blast shells and karts away'
+  if (id === 'tripleMushroom')
+    return pad
+      ? 'Got 3 Mushrooms! Tap ITEM for each boost'
+      : 'Got 3 Mushrooms! Press X for each boost'
+  if (id === 'mushroom')
     return pad
       ? 'Got a Mushroom! Tap ITEM to boost'
       : 'Got a Mushroom! Press X to boost'

@@ -97,13 +97,12 @@ function blankCorridor(): GpCorridor {
 describe('GP track', () => {
   it('compiles Falls with consistent sample count and lap length', () => {
     expect(track.key).toBe('falls')
-    expect(track.lapLength).toBeCloseTo(1150, 2)
+    expect(track.lapLength).toBeCloseTo(1200, 2)
     expect(Math.abs(track.samples.length * 2 - track.lapLength)).toBeLessThan(
       0.05,
     )
-    expect(track.samples.length).toBe(575)
-    // Rings follow the descent from the Falls launch to the riverbank.
-    expect(track.hash).toBe('b7401745')
+    expect(track.samples.length).toBe(600)
+    expect(track.hash).toBe('59592715')
     expect(compileTrack(fallsCourse).hash).toBe(track.hash)
   })
 
@@ -156,19 +155,20 @@ describe('GP track', () => {
     }
   })
 
-  it('matches bible corridor widths at named stations', () => {
+  it('matches the authored corridor widths at named stations', () => {
     const stations: [number, number, number][] = [
-      [30, 11, 11],
-      [170, 10, 10],
-      [280, 8, 8],
-      [420, 7, 7],
-      [470, 4.5, 4.5],
-      [560, 9, 9],
-      [650, 8, 8],
-      [770, 8, 8],
-      [820, 8, 8],
-      [970, 7, 7],
-      [1080, 10, 10],
+      [10, 10, 10],
+      [66, 10, 14.6],
+      [200, 8.5, 8.5],
+      [270, 10.5, 10.5],
+      [330, 8.5, 8.5],
+      [470, 6.2, 6.2],
+      [600, 9, 9],
+      [740, 17, 17],
+      [860, 13.7, 13.8],
+      [980, 8, 13.6],
+      [1040, 8, 8],
+      [1120, 10, 10],
     ]
     for (const [s, left, right] of stations) {
       const c = corridor(track, s)
@@ -239,15 +239,11 @@ describe('GP track', () => {
     }
   })
 
-  it('authors checkpoints at the contract stations', () => {
+  it('authors checkpoints in driving order', () => {
     const marks = track.checkpoints.map((c) => c.s)
     expect(marks).toContain(0)
-    expect(marks).toContain(280)
-    expect(marks).toContain(560)
-    expect(marks).toContain(860)
-    expect(
-      track.checkpoints.some((c) => c.kind === 'split' && c.s === 280),
-    ).toBe(true)
+    const splits = track.checkpoints.filter((c) => c.kind === 'split')
+    expect(splits.map((c) => c.s)).toEqual([300, 620, 930])
     expect(track.checkpoints.some((c) => c.kind === 'lap')).toBe(true)
   })
 
@@ -281,15 +277,16 @@ describe('GP track', () => {
       const a = track.samples[i]
       for (let j = i + 1; j < n; j++) {
         const b = track.samples[j]
+        // The cliff is one steep road, not two that cross.
+        if (Math.min(j - i, n - (j - i)) < 24) continue
         if (Math.hypot(a.x - b.x, a.z - b.z) < 8 && Math.abs(a.y - b.y) > 3)
           expect(a.level).not.toBe(b.level)
       }
     }
-    const launch = at(track, 650)
-    const land = at(track, 770)
-    expect(land.y).toBeLessThan(launch.y)
+    const lip = at(track, track.glide[0].s)
     const bed = at(track, 860)
-    expect(bed.y).toBeLessThan(track.water[0].yMax)
+    expect(lip.y - track.water[0].yMax).toBeGreaterThan(25)
+    expect(bed.y).toBeLessThan(track.water[0].yMax - 6)
     expect(track.samples[430].level).toBe(-1)
   })
 

@@ -50,7 +50,6 @@ export type GpSample = {
   line: number
 }
 
-export type GpRamp = { s: number; length: number; vy: number }
 export type GpGlideLaunch = { s: number; vy: number }
 export type GpUpdraft = {
   s: number
@@ -77,8 +76,53 @@ export type GpWaterVolume = {
   yMax: number
 }
 export type GpFallZone = { s0: number; s1: number; drop: number }
-export type GpBoxRow = { id: number; s: number; lanes: number[] }
-export type GpCoin = { id: number; s: number; lateral: number }
+/** `y` is an absolute height for pickups that float in the air or water. */
+export type GpBoxRow = { id: number; s: number; lanes: number[]; y?: number }
+export type GpCoin = { id: number; s: number; lateral: number; y?: number }
+/** Launches a kart off its far end. `lat0`..`lat1` limit it to one lane. */
+export type GpRamp = {
+  s: number
+  length: number
+  vy: number
+  lat0?: number
+  lat1?: number
+}
+
+/** A raised lane beside the road. `rise` is [station, metres above the road]. */
+export type GpDeck = {
+  s0: number
+  s1: number
+  lat0: number
+  lat1: number
+  rise: [number, number][]
+  /** Keep a kart on top from sliding off the sides. */
+  rail: boolean
+}
+/** A solid that splits the course. `top` is absolute; without it, no way over. */
+export type GpBlock = {
+  s0: number
+  s1: number
+  lat0: number
+  lat1: number
+  top?: number
+  look: 'cedar' | 'rock' | 'mill'
+}
+/** A tube of fast water. */
+export type GpCurrent = {
+  s0: number
+  s1: number
+  lateral: number
+  y: number
+  radius: number
+}
+/** Invisible flight limits. `ceil` is [station, absolute metres]. */
+export type GpAirspace = {
+  s0: number
+  s1: number
+  ceil: [number, number][]
+}
+/** Named stretches. Drivers, cameras and scenery read these, not stations. */
+export type GpSection = { key: string; name: string; s0: number; s1: number }
 export type GpCheckpoint = { s: number; kind: 'arm' | 'split' | 'lap' }
 export type GpRespawn = { s: number; lateral: number; yaw: number }
 export type GpHazardDef = {
@@ -95,6 +139,10 @@ export type GpHazardDef = {
     | 'ranger'
     | 'flume'
     | 'drone'
+    | 'saw'
+    | 'whirl'
+    | 'stomp'
+    | 'geyser'
   s: number
   periodTicks: number
   a: number
@@ -147,6 +195,11 @@ export type GpCourse = {
   checkpoints: GpCheckpoint[]
   respawns: GpRespawn[]
   hazards: GpHazardDef[]
+  decks: GpDeck[]
+  blocks: GpBlock[]
+  currents: GpCurrent[]
+  air: GpAirspace[]
+  sections: GpSection[]
   introShots: GpIntroShot[]
 }
 
@@ -168,6 +221,11 @@ export type GpTrack = {
   checkpoints: GpCheckpoint[]
   respawns: GpRespawn[]
   hazards: GpHazardDef[]
+  decks: GpDeck[]
+  blocks: GpBlock[]
+  currents: GpCurrent[]
+  air: GpAirspace[]
+  sections: GpSection[]
   introShots: GpIntroShot[]
   hash: string
 }
@@ -183,7 +241,15 @@ export type GpHit = {
 }
 
 export type GpMode =
-  'ground' | 'air' | 'glide' | 'spin' | 'squash' | 'rescue' | 'bullet' | 'leap'
+  | 'ground'
+  | 'air'
+  | 'glide'
+  | 'spin'
+  | 'squash'
+  | 'rescue'
+  | 'bullet'
+  | 'leap'
+  | 'swim'
 export type GpItemId =
   | 'acorn'
   | 'peel'
@@ -293,6 +359,11 @@ export type GpKart = {
   prevHold?: number
   starWas?: number
   steerSmooth?: number
+  pitchSmooth?: number
+  bubbleTicks?: number
+  airBest?: number
+  rollTicks?: number
+  rollCool?: number
 }
 
 export type GpStats = {
@@ -327,6 +398,8 @@ export type GpProjectile = {
   vy: number
   vz: number
   yaw: number
+  /** Last road sample, so that each step searches only nearby road. */
+  i?: number
   age: number
   bounce: number
   target: number
@@ -384,6 +457,11 @@ export type GpEventKind =
   | 'weather'
   | 'bark'
   | 'crash'
+  | 'ring'
+  | 'breach'
+  | 'pop'
+  | 'current'
+  | 'clear'
 
 export type GpEvent = {
   tick: number
@@ -552,8 +630,17 @@ export type GpTune = {
   waterCharge: number
   glidePopVy: number
   glidePopTicks: number
-  glideHover: number
-  glideFollow: number
+  flyRate: number
+  flyEdge: number
+  swimRise: number
+  swimDive: number
+  swimTurn: number
+  currentPush: number
+  breachVy: number
+  hornRadius: number
+  roadFollow: number
+  helpSteer: number
+  counterSteer: number
   waterExitVy: number
   waterSurface: number
   camWaterBlend: number
@@ -704,6 +791,15 @@ export type GpHazardPose = {
   phase: number
   radius: number
   halfLength: number
+  /** Station and offset from the centreline. */
+  s: number
+  lateral: number
+  /** Sideways speed in metres per second while it crosses the road. */
+  vLat: number
+  /** Metres above `y` that the body still blocks. */
+  height: number
+  /** A well-timed hop clears it. */
+  hop: boolean
 }
 
 export const GP_MODES = [
@@ -715,6 +811,7 @@ export const GP_MODES = [
   'rescue',
   'bullet',
   'leap',
+  'swim',
 ] as const
 export const GP_ITEMS = [
   'acorn',
@@ -801,6 +898,11 @@ export const GP_EVENT_KINDS = [
   'weather',
   'bark',
   'crash',
+  'ring',
+  'breach',
+  'pop',
+  'current',
+  'clear',
 ] as const
 export const GP_FLOWS = [
   'flyover',

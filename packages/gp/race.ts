@@ -12,8 +12,6 @@ import { stepItems, stepProjectiles, useItem } from './items'
 import {
   applyPads,
   applyWalls,
-  driveDrift,
-  driveGas,
   fillDrive,
   GRID_S,
   HZ,
@@ -43,7 +41,6 @@ import type {
 } from './types'
 
 const REST: Input = { steer: 0, brake: false, gas: false }
-const CHECKS = [0, 280, 560, 860]
 const seatOrder = [0, 1, 2, 3]
 let bound: GpTrack | null = null
 
@@ -155,6 +152,11 @@ function blankKart(
     prevHold: 0,
     starWas: 0,
     steerSmooth: 0,
+    pitchSmooth: 0,
+    bubbleTicks: 0,
+    airBest: 0,
+    rollTicks: 0,
+    rollCool: 0,
   }
 }
 
@@ -198,13 +200,23 @@ function writeBridge(
   legacy.turn = Math.max(-1, Math.min(1, legacy.turn))
 }
 
+/** Station of split `slot`, in driving order after the start line. */
+function splitAt(track: GpTrack, slot: number) {
+  let n = 0
+  for (let i = 0; i < track.checkpoints.length; i++) {
+    if (track.checkpoints[i].kind !== 'split') continue
+    if (n++ === slot) return track.checkpoints[i].s
+  }
+  return 0
+}
+
 function crossForward(prev: number, now: number, line: number, lap: number) {
   if (line === 0) return prev > lap * 0.5 && now < 2
   return prev < line && now >= line
 }
 
 function stepCheckpoints(
-  race: Race,
+  track: GpTrack,
   gp: GpState,
   k: GpKart,
   legacy: Kart,
@@ -252,7 +264,7 @@ function stepCheckpoints(
       }
     }
   } else {
-    const line = CHECKS[slot + 1]
+    const line = splitAt(track, slot)
     if (line > 0 && crossForward(prev, now, line, gp.lapLength)) legacy.next++
   }
   k.prevS = now
@@ -421,7 +433,7 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     const k = gpKart(gp, legacy.seat)
     const input = inputs.get(legacy.seat) ?? REST
     const hit = projectKart(track, k)
-    fillDrive(gp, k, input, hit, poses)
+    fillDrive(track, gp, k, input, hit, poses)
     stepDrift(gp, k, tick)
     stepKartPhysics(track, gp, k, tick, legacy)
     flushLandBoosts(gp, k, tick)
@@ -452,12 +464,12 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
       applyPads(track, gp, k, tick)
       if (
         k.mode !== 'glide' &&
-        k.y < groundHeight(track, hit) - gp.tune.fallDrop
+        k.y < groundHeight(track, hit, k.y) - gp.tune.fallDrop
       )
         startRescue(gp, k, tick)
     }
     const hit = hitOf(k.seat)
-    stepCheckpoints(race, gp, k, legacy, tick)
+    stepCheckpoints(track, gp, k, legacy, tick)
     writeBridge(race, gp, k, legacy, hit.lateral)
   }
 
@@ -481,8 +493,6 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     if (activeKart(race.karts[i])) any = true
   race.done = !any
   if (race.done) gp.flow = 'finish'
-  void driveDrift
-  void driveGas
 }
 
 export function raceSpan(race: Race) {
