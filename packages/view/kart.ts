@@ -14,7 +14,7 @@ import {
 } from './garage'
 import { driver } from './drivers'
 import * as T from 'three'
-import { batch, box } from './geometry'
+import { batch, box, partDetail } from './geometry'
 import { colors } from '../contracts'
 import { HZ } from '../sim'
 
@@ -45,6 +45,7 @@ function tires(rear: T.Group, wheels: T.Group, seat: number, rolling: boolean) {
     { x: 0.718, front: 0.379, rear: 0.414, width: 0.45 },
     { x: 0.685, front: 0.307, rear: 0.386, width: 0.413 },
   ][seat]
+  const far = partDetail() === 2
   const pivots: T.Group[] = []
   const spins: T.Group[] = []
   const radii: number[] = []
@@ -64,23 +65,25 @@ function tires(rear: T.Group, wheels: T.Group, seat: number, rolling: boolean) {
       const width = wheelStyle.width
       const x = s * (width / 2)
       disc(wheel, rubber, 0, 0, 0, r, width, 18, true)
-      disc(wheel, '#344168', x, 0, 0, r * 0.92, 0.04, 16, true)
+      if (!far) disc(wheel, '#344168', x, 0, 0, r * 0.92, 0.04, 16, true)
       disc(wheel, rim, x * 1.13, 0, 0, r * 0.709, 0.028, 14, true)
-      disc(wheel, dark, x * 1.19, 0, 0, r * 0.542, 0.029, 14, true)
-      disc(
-        wheel,
-        seat === 1 ? white : ice,
-        x * 1.27,
-        0,
-        0,
-        r * 0.274,
-        0.055,
-        7,
-        true,
-      )
+      if (!far) disc(wheel, dark, x * 1.19, 0, 0, r * 0.542, 0.029, 14, true)
+      if (!far)
+        disc(
+          wheel,
+          seat === 1 ? white : ice,
+          x * 1.27,
+          0,
+          0,
+          r * 0.274,
+          0.055,
+          7,
+          true,
+        )
       if (seat === 2) {
-        for (let i = 0; i < 12; i++) {
-          const a = (i * Math.PI) / 6
+        const knobs = far ? 6 : 12
+        for (let i = 0; i < knobs; i++) {
+          const a = (i * Math.PI * 2) / knobs
           const tread = box(
             wheel,
             '#273049',
@@ -94,7 +97,7 @@ function tires(rear: T.Group, wheels: T.Group, seat: number, rolling: boolean) {
           tread.rotation.x = -a
           tread.rotation.z = i % 2 ? 0.11 : -0.11
         }
-      } else
+      } else if (!partDetail())
         for (const side of sides) {
           disc(
             wheel,
@@ -123,8 +126,9 @@ function tires(rear: T.Group, wheels: T.Group, seat: number, rolling: boolean) {
         ).rotation.x = -a
       }
       if (rolling) {
-        for (let i = 0; i < 8; i++) {
-          const a = (Math.PI * i) / 4
+        const treads = [8, 5, 0][partDetail()]
+        for (let i = 0; i < treads; i++) {
+          const a = (Math.PI * 2 * i) / treads
           box(
             wheel,
             '#2a3348',
@@ -151,7 +155,15 @@ function suit(g: T.Group, seat: number) {
   const wheel = part(
     g,
     dark,
-    new T.TorusGeometry(0.257, 0.038, 5, 16),
+    new T.TorusGeometry(
+      0.257,
+      0.038,
+      ...[
+        [5, 16],
+        [4, 9],
+        [3, 6],
+      ][partDetail()],
+    ),
     0,
     0.874,
     -0.468,

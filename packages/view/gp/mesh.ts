@@ -1,71 +1,349 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { GpSample, GpTrack } from '../../gp/types'
 
-export const lambert = new T.MeshLambertMaterial({
-  vertexColors: true,
-  flatShading: true,
-})
-export const lambertD = new T.MeshLambertMaterial({
-  vertexColors: true,
-  flatShading: true,
-  side: T.DoubleSide,
-})
-export const lambertMap = new T.MeshLambertMaterial({
-  vertexColors: true,
-  flatShading: true,
-  map: null,
-  side: T.DoubleSide,
-})
-
-const tmpC = new T.Color()
+/** Surface textures the scenery shader can lay over a vertex colour. */
+export const KIND = { road: 0, leaf: 1, rock: 2, wood: 3, plain: 4 } as const
 
 export function hash(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
   return x - Math.floor(x)
 }
 
-export function hex(c: string) {
-  tmpC.set(c)
-  return tmpC
+export function hash2(x: number, z: number) {
+  const n = Math.sin(x * 127.1 + z * 269.5) * 43758.5453
+  return n - Math.floor(n)
 }
 
-export function paintGeo(geo: T.BufferGeometry, color: string | T.Color) {
-  const col = typeof color === 'string' ? hex(color) : color
-  const n = geo.getAttribute('position').count
-  const v = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) col.toArray(v, i * 3)
-  geo.setAttribute('color', new T.BufferAttribute(v, 3))
-  geo.deleteAttribute('uv')
-  if (!geo.index) geo.setIndex(Array.from({ length: n }, (_, i) => i))
-  return geo
+/** Smooth value noise in 0..1. */
+export function noise2(x: number, z: number) {
+  const ix = Math.floor(x)
+  const iz = Math.floor(z)
+  const fx = x - ix
+  const fz = z - iz
+  const u = fx * fx * (3 - 2 * fx)
+  const v = fz * fz * (3 - 2 * fz)
+  const a = hash2(ix, iz)
+  const b = hash2(ix + 1, iz)
+  const c = hash2(ix, iz + 1)
+  const d = hash2(ix + 1, iz + 1)
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
 }
 
-export function paintFn(
-  geo: T.BufferGeometry,
-  fn: (i: number, x: number, y: number, z: number, c: T.Color) => void,
-) {
-  const p = geo.getAttribute('position')
-  const v = new Float32Array(p.count * 3)
-  const c = new T.Color()
-  for (let i = 0; i < p.count; i++) {
-    fn(i, p.getX(i), p.getY(i), p.getZ(i), c)
-    c.toArray(v, i * 3)
+export function clamp(v: number, a: number, b: number) {
+  return v < a ? a : v > b ? b : v
+}
+
+export function ease(a: number, b: number, v: number) {
+  const u = clamp((v - a) / (b - a), 0, 1)
+  return u * u * (3 - 2 * u)
+}
+
+const paints = new Map<string, T.Color>()
+/** A shared colour. Never write to the result. */
+export function ink(c: string | T.Color) {
+  if (typeof c !== 'string') return c
+  let hit = paints.get(c)
+  if (!hit) paints.set(c, (hit = new T.Color(c)))
+  return hit
+}
+
+const mixed = new T.Color()
+export function blendInk(a: string, b: string, u: number, out = mixed) {
+  return out.copy(ink(a)).lerp(ink(b), u)
+}
+
+const e3 = new T.Euler()
+const q4 = new T.Quaternion()
+const p3 = new T.Vector3()
+const s3 = new T.Vector3()
+const m4 = new T.Matrix4()
+const n4 = new T.Matrix4()
+const v3 = new T.Vector3()
+const axis = new T.Vector3()
+const up = new T.Vector3(0, 1, 0)
+
+/**
+ * Collects triangles for one merged mesh. Shapes are given in the frame set by
+ * `place`; the pen (`kind`, `sway`, `glow`, `wet`) applies to what follows.
+ */
+export class Bag {
+  pos: number[] = []
+  col: number[] = []
+  fx: number[] = []
+  idx: number[] = []
+  kind: number = KIND.plain
+  /** 0..1: how far wind moves it. */
+  sway = 0
+  /** 0..1: how high it bounces with the crowd. */
+  cheer = 0
+  phase = 0
+  /** 0..1: light of its own. */
+  glow = 0
+  /** 0..1: lies under water. */
+  wet = 0
+  /** Multiplies every colour that follows. */
+  shade = 1
+  /** How dark the foot of a box is: 1 is no darker. */
+  foot = 0.8
+  private frame = new T.Matrix4()
+  private set = false
+
+  place(x: number, y: number, z: number, yaw = 0, scale = 1, tilt = 0) {
+    this.frame.compose(
+      p3.set(x, y, z),
+      q4.setFromEuler(e3.set(tilt, -yaw, 0, 'YXZ')),
+      s3.setScalar(scale),
+    )
+    this.set = true
+    return this
   }
-  geo.setAttribute('color', new T.BufferAttribute(v, 3))
-  if (!geo.index) geo.setIndex(Array.from({ length: p.count }, (_, i) => i))
-  return geo
+
+  home() {
+    this.set = false
+    return this
+  }
+
+  get tris() {
+    return this.idx.length / 3
+  }
+
+  vert(x: number, y: number, z: number, c: T.Color, shade = 1) {
+    const i = this.pos.length / 3
+    if (this.set) {
+      v3.set(x, y, z).applyMatrix4(this.frame)
+      this.pos.push(v3.x, v3.y, v3.z)
+    } else this.pos.push(x, y, z)
+    const k = shade * this.shade
+    this.col.push(c.r * k, c.g * k, c.b * k)
+    // Two effects share a byte: the halves of the range tell them apart.
+    this.fx.push(
+      this.cheer > 0 ? 0.5 + this.cheer / 2 : this.sway * 0.49,
+      this.phase,
+      this.kind / 4,
+      this.glow > 0 ? 0.5 + this.glow / 2 : this.wet * 0.49,
+    )
+    return i
+  }
+
+  tri(a: number, b: number, c: number) {
+    this.idx.push(a, b, c)
+  }
+
+  /** `a b` is the near edge and `c d` the far one, both left to right. */
+  quad(a: number, b: number, c: number, d: number) {
+    this.idx.push(a, b, d, a, d, c)
+  }
+
+  geo(g: T.BufferGeometry, color: string | T.Color, m?: T.Matrix4) {
+    const c = ink(color)
+    const p = g.getAttribute('position')
+    const base = this.pos.length / 3
+    for (let i = 0; i < p.count; i++) {
+      v3.fromBufferAttribute(p, i)
+      if (m) v3.applyMatrix4(m)
+      this.vert(v3.x, v3.y, v3.z, c)
+    }
+    const flip = m ? m.determinant() < 0 : false
+    const n = g.index ? g.index.count : p.count
+    for (let i = 0; i < n; i += 3) {
+      const a = base + (g.index ? g.index.getX(i) : i)
+      const b = base + (g.index ? g.index.getX(i + 1) : i + 1)
+      const d = base + (g.index ? g.index.getX(i + 2) : i + 2)
+      if (flip) this.idx.push(a, d, b)
+      else this.idx.push(a, b, d)
+    }
+    g.dispose()
+  }
+
+  /** Centred on x, y and z. */
+  box(
+    color: string | T.Color,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    turn?: { x?: number; y?: number; z?: number },
+  ) {
+    const c = ink(color)
+    if (turn)
+      m4.compose(
+        p3.set(x, y, z),
+        q4.setFromEuler(e3.set(turn.x ?? 0, turn.y ?? 0, turn.z ?? 0, 'XYZ')),
+        s3.set(1, 1, 1),
+      )
+    const base = this.pos.length / 3
+    const low = h > 0.8 ? this.foot : 1
+    for (let i = 0; i < 8; i++) {
+      const px = (i & 1 ? 0.5 : -0.5) * w
+      const py = (i & 2 ? 0.5 : -0.5) * h
+      const pz = (i & 4 ? 0.5 : -0.5) * d
+      if (turn) axis.set(px, py, pz).applyMatrix4(m4)
+      else axis.set(px + x, py + y, pz + z)
+      this.vert(axis.x, axis.y, axis.z, c, i & 2 ? 1 : low)
+    }
+    // Nobody sees under something that stands on the ground.
+    const faces = h > 1.2 ? 5 : 6
+    for (let i = 0; i < faces; i++) {
+      const [a, b, e, f] = BOX[i]
+      this.idx.push(base + a, base + b, base + e, base + a, base + e, base + f)
+    }
+  }
+
+  /** A tapered post between two points. */
+  tube(
+    color: string | T.Color,
+    x0: number,
+    y0: number,
+    z0: number,
+    r0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    r1: number,
+    sides = 5,
+    cap = true,
+  ) {
+    const c = ink(color)
+    axis.set(x1 - x0, y1 - y0, z1 - z0)
+    const len = axis.length() || 1
+    q4.setFromUnitVectors(up, axis.divideScalar(len))
+    n4.compose(p3.set(x0, y0, z0), q4, s3.set(1, 1, 1))
+    const base = this.pos.length / 3
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2
+      const dx = Math.cos(a)
+      const dz = Math.sin(a)
+      axis.set(dx * r0, 0, dz * r0).applyMatrix4(n4)
+      this.vert(axis.x, axis.y, axis.z, c, 0.86)
+      axis.set(dx * r1, len, dz * r1).applyMatrix4(n4)
+      this.vert(axis.x, axis.y, axis.z, c)
+    }
+    for (let i = 0; i < sides; i++) {
+      const a = base + i * 2
+      const b = base + ((i + 1) % sides) * 2
+      if (r1 > 0) this.idx.push(a, a + 1, b + 1, a, b + 1, b)
+      else this.idx.push(a, a + 1, b)
+    }
+    if (cap && r1 > 0)
+      for (let i = 1; i < sides - 1; i++)
+        this.idx.push(base + 1, base + (i + 1) * 2 + 1, base + i * 2 + 1)
+  }
+
+  /** An upright cone whose foot is darker than its tip. */
+  cone(
+    color: string | T.Color,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    h: number,
+    sides: number,
+    turn = 0,
+    low = 0.62,
+  ) {
+    const c = ink(color)
+    const base = this.pos.length / 3
+    const sway = this.sway
+    this.vert(x, y + h, z, c, 1.12)
+    this.sway = sway * 0.55
+    for (let i = 0; i < sides; i++) {
+      const a = turn + (i / sides) * Math.PI * 2
+      this.vert(x + Math.cos(a) * r, y, z + Math.sin(a) * r, c, low)
+    }
+    this.sway = sway
+    for (let i = 0; i < sides; i++)
+      this.idx.push(base, base + 1 + ((i + 1) % sides), base + 1 + i)
+  }
+
+  /** A rough lump: rocks, bushes and leaf crowns. */
+  lump(
+    color: string | T.Color,
+    x: number,
+    y: number,
+    z: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    seed: number,
+    detail = 0,
+    top?: string,
+  ) {
+    const g = new T.IcosahedronGeometry(1, detail)
+    const p = g.getAttribute('position')
+    const c = ink(color)
+    const cap = top ? ink(top) : c
+    const base = this.pos.length / 3
+    for (let i = 0; i < p.count; i += 3) {
+      // One colour for each facet keeps the edges crisp.
+      let high = 0
+      for (let k = 0; k < 3; k++) high += p.getY(i + k) / 3
+      const tone = high > 0.45 ? cap : c
+      const shade = 0.78 + 0.3 * clamp(high * 0.5 + 0.5, 0, 1)
+      for (let k = 0; k < 3; k++) {
+        const vx = p.getX(i + k)
+        const vy = p.getY(i + k)
+        const vz = p.getZ(i + k)
+        const bump =
+          0.82 +
+          0.36 * hash2(Math.round(vx * 50) + seed, Math.round(vz * 50 + vy * 9))
+        this.vert(
+          x + vx * rx * bump,
+          y + vy * ry * bump,
+          z + vz * rz * bump,
+          tone,
+          shade,
+        )
+      }
+      this.idx.push(base + i, base + i + 1, base + i + 2)
+    }
+    g.dispose()
+  }
 }
 
-export function meshOf(geo: T.BufferGeometry, mat: T.Material = lambert) {
-  return new T.Mesh(geo, mat)
+const BOX = [
+  [0, 4, 6, 2],
+  [5, 1, 3, 7],
+  [1, 0, 2, 3],
+  [4, 5, 7, 6],
+  [2, 6, 7, 3],
+  [0, 1, 5, 4],
+] as const
+
+export function geometryOf(bags: readonly Bag[]) {
+  let verts = 0
+  let count = 0
+  for (const b of bags) {
+    verts += b.pos.length / 3
+    count += b.idx.length
+  }
+  const pos = new Float32Array(verts * 3)
+  const col = new Float32Array(verts * 3)
+  const fx = new Uint8Array(verts * 4)
+  const idx = verts > 65535 ? new Uint32Array(count) : new Uint16Array(count)
+  let v = 0
+  let at = 0
+  for (const b of bags) {
+    pos.set(b.pos, v * 3)
+    col.set(b.col, v * 3)
+    for (let i = 0; i < b.fx.length; i++)
+      fx[v * 4 + i] = Math.round(clamp(b.fx[i], 0, 1) * 255)
+    for (let i = 0; i < b.idx.length; i++) idx[at + i] = b.idx[i] + v
+    v += b.pos.length / 3
+    at += b.idx.length
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.BufferAttribute(pos, 3))
+  g.setAttribute('color', new T.BufferAttribute(col, 3))
+  g.setAttribute('fx', new T.BufferAttribute(fx, 4, true))
+  g.setIndex(new T.BufferAttribute(idx, 1))
+  return g
 }
 
 export function canvasTex(
   w: number,
   h: number,
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
-  wrap = false,
 ) {
   const el = document.createElement('canvas')
   el.width = w
@@ -74,222 +352,26 @@ export function canvasTex(
   const tex = new T.CanvasTexture(el)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
-  if (wrap) {
-    tex.wrapS = T.RepeatWrapping
-    tex.wrapT = T.RepeatWrapping
-  }
   return tex
 }
 
-export function merge(geos: T.BufferGeometry[]) {
-  const live = geos.filter((g) => g.getAttribute('position')?.count)
-  if (!live.length) return new T.BufferGeometry()
-  const m = mergeGeometries(live, false)
-  for (const g of live) g.dispose()
-  return m ?? new T.BufferGeometry()
-}
-
-export class Ribbon {
-  pos: number[] = []
-  col: number[] = []
-  idx: number[] = []
-  uv: number[] = []
-  vert(x: number, y: number, z: number, c: T.Color, u = 0, v = 0) {
-    const i = this.pos.length / 3
-    this.pos.push(x, y, z)
-    this.col.push(c.r, c.g, c.b)
-    this.uv.push(u, v)
-    return i
-  }
-  quad(a: number, b: number, c: number, d: number) {
-    this.idx.push(a, c, b, b, c, d)
-  }
-  geo(withUv = false) {
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3))
-    if (withUv) g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
-    g.setIndex(this.idx)
-    g.computeVertexNormals()
-    return g
-  }
-}
-
-export function wrapS(s: number, lap: number) {
-  return ((s % lap) + lap) % lap
-}
-
-export function sampleAt(track: GpTrack, s: number) {
-  const n = track.samples.length
-  const d = wrapS(s, track.lapLength)
-  let i = Math.floor(d / 2)
-  if (i >= n) i = n - 1
-  return track.samples[i]
-}
-
-export function mix(track: GpTrack, s: number, out: GpSample) {
-  const n = track.samples.length
-  const d = wrapS(s, track.lapLength)
-  let i = Math.floor(d / 2)
-  if (i >= n) i = n - 1
-  const a = track.samples[i]
-  const b = track.samples[(i + 1) % n]
-  const u = (d - a.s) / 2
-  out.i = i
-  out.s = d
-  out.x = a.x + (b.x - a.x) * u
-  out.y = a.y + (b.y - a.y) * u
-  out.z = a.z + (b.z - a.z) * u
-  out.tx = a.tx + (b.tx - a.tx) * u
-  out.ty = a.ty + (b.ty - a.ty) * u
-  out.tz = a.tz + (b.tz - a.tz) * u
-  const tl = Math.hypot(out.tx, out.ty, out.tz) || 1
-  out.tx /= tl
-  out.ty /= tl
-  out.tz /= tl
-  out.nx = a.nx + (b.nx - a.nx) * u
-  out.ny = a.ny + (b.ny - a.ny) * u
-  out.nz = a.nz + (b.nz - a.nz) * u
-  const nl = Math.hypot(out.nx, out.ny, out.nz) || 1
-  out.nx /= nl
-  out.ny /= nl
-  out.nz /= nl
-  out.yaw = a.yaw + wrapPi(b.yaw - a.yaw) * u
-  out.pitch = a.pitch + (b.pitch - a.pitch) * u
-  out.bank = a.bank + (b.bank - a.bank) * u
-  out.leftW = a.leftW + (b.leftW - a.leftW) * u
-  out.rightW = a.rightW + (b.rightW - a.rightW) * u
-  out.leftShoulder = a.leftShoulder + (b.leftShoulder - a.leftShoulder) * u
-  out.rightShoulder = a.rightShoulder + (b.rightShoulder - a.rightShoulder) * u
-  const hold = u < 0.5 ? a : b
-  out.surface = hold.surface
-  out.wallL = hold.wallL
-  out.wallR = hold.wallR
-  out.zones = hold.zones
-  out.level = hold.level
-  out.line = a.line + (b.line - a.line) * u
-  return out
-}
-
-export function wrapPi(a: number) {
-  while (a > Math.PI) a -= Math.PI * 2
-  while (a < -Math.PI) a += Math.PI * 2
-  return a
-}
-
-export function blankSample(): GpSample {
-  return {
-    i: 0,
-    s: 0,
-    x: 0,
-    y: 0,
-    z: 0,
-    tx: 0,
-    ty: 0,
-    tz: -1,
-    nx: -1,
-    ny: 0,
-    nz: 0,
-    yaw: 0,
-    pitch: 0,
-    bank: 0,
-    leftW: 8,
-    rightW: 8,
-    leftShoulder: 1,
-    rightShoulder: 1,
-    surface: 'road',
-    wallL: 'rail',
-    wallR: 'rail',
-    zones: 0,
-    level: 0,
-    line: 0,
-  }
-}
-
-export function edge(
-  p: GpSample,
-  lat: number,
-  yOff: number,
-  o: { x: number; y: number; z: number },
-) {
-  o.x = p.x - p.nx * lat
-  o.y = p.y - p.ny * lat + yOff
-  o.z = p.z - p.nz * lat
-  return o
-}
-
-export function poseAt(track: GpTrack, s: number, lat: number, out: GpSample) {
-  mix(track, s, out)
-  out.x -= out.nx * lat
-  out.y -= out.ny * lat
-  out.z -= out.nz * lat
-  return out
-}
-
-export function boxGeo(
-  w: number,
-  h: number,
-  d: number,
-  color: string | T.Color,
-  x = 0,
-  y = 0,
-  z = 0,
-) {
-  const g = new T.BoxGeometry(w, h, d)
-  g.translate(x, y, z)
-  return paintGeo(g, color)
-}
-
-export function coneGeo(
-  r: number,
-  h: number,
-  n: number,
-  color: string | T.Color,
-  x = 0,
-  y = 0,
-  z = 0,
-) {
-  const g = new T.ConeGeometry(r, h, n)
-  g.translate(x, y, z)
-  return paintGeo(g, color)
-}
-
-export function cylGeo(
-  rt: number,
-  rb: number,
-  h: number,
-  n: number,
-  color: string | T.Color,
-  x = 0,
-  y = 0,
-  z = 0,
-) {
-  const g = new T.CylinderGeometry(rt, rb, h, n)
-  g.translate(x, y, z)
-  return paintGeo(g, color)
-}
-
 export function disposeObject(root: T.Object3D) {
-  const geos = new Set<T.BufferGeometry>()
-  const mats = new Set<T.Material>()
-  const maps = new Set<T.Texture>()
+  const items = new Set<{ dispose(): void }>()
   root.traverse((m) => {
-    if (m instanceof T.InstancedMesh) m.dispose()
-    if (!(m instanceof T.Mesh) && !(m instanceof T.Points)) return
-    geos.add(m.geometry)
+    if (m instanceof T.InstancedMesh) items.add(m)
+    if (m instanceof T.SkinnedMesh) items.add(m.skeleton)
+    if (!(m instanceof T.Mesh)) return
+    items.add(m.geometry)
     const list = Array.isArray(m.material) ? m.material : [m.material]
     for (const mat of list) {
-      mats.add(mat)
+      items.add(mat)
       const map = (mat as T.MeshLambertMaterial).map
-      if (map) maps.add(map)
+      if (map) items.add(map)
+      const uniforms = (mat as T.ShaderMaterial).uniforms
+      if (uniforms)
+        for (const u of Object.values(uniforms))
+          if (u.value instanceof T.Texture) items.add(u.value)
     }
   })
-  for (const item of [...geos, ...mats, ...maps]) item.dispose()
+  for (const item of items) item.dispose()
 }
-
-export const dummy = new T.Object3D()
-export const mat4 = new T.Matrix4()
-export const col = new T.Color()
-export const v3 = new T.Vector3()
-export const v3b = new T.Vector3()
-export const quat = new T.Quaternion()

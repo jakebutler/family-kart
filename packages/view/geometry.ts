@@ -8,6 +8,22 @@ const paint = new T.MeshLambertMaterial({
 })
 const palette = new Map<string, T.MeshLambertMaterial>()
 
+// How finely karts are modelled: 0 is the full garage model, 1 suits a quarter
+// of a TV, 2 a rival down the road. Only Grand Prix asks for 1 and 2.
+export type PartDetail = 0 | 1 | 2
+let detail: PartDetail = 0
+export const partDetail = () => detail
+export function withDetail<R>(level: PartDetail, build: () => R) {
+  const before = detail
+  detail = level
+  try {
+    return build()
+  } finally {
+    detail = before
+  }
+}
+const SMALLEST = [0, 0.05, 0.155]
+
 export function box(
   g: T.Object3D,
   c: string,
@@ -45,6 +61,13 @@ export function batch(g: T.Group) {
     const geo = m.geometry
       .clone()
       .applyMatrix4(new T.Matrix4().multiplyMatrices(toLocal, m.matrixWorld))
+    if (detail) {
+      geo.computeBoundingSphere()
+      if (geo.boundingSphere!.radius < SMALLEST[detail]) {
+        remove.push(m)
+        return
+      }
+    }
     const attr = geo.getAttribute('position')
     const v = new Float32Array(attr.count * 3)
     for (let i = 0; i < attr.count; i++) m.material.color.toArray(v, i * 3)

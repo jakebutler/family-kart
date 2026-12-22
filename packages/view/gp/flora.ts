@@ -1,224 +1,345 @@
-import * as T from 'three'
+import { spanOf } from '../../gp/track'
 import type { GpTrack } from '../../gp/types'
+import { bankAt, type Land, reach } from './land'
+import { type Bag, hash, ink, KIND } from './mesh'
 import type { GpCaps } from './quality'
-import { groundY } from './course'
-import { coneGeo, cylGeo, dummy, hash, lambert, merge, boxGeo } from './mesh'
+import type { Plot } from './world'
 
-function firGeo(variant: number) {
-  const shades = [
-    ['#134340', '#145740', '#10734b', '#19874c'],
-    ['#0c4646', '#0e6156', '#0a7362', '#288660'],
-    ['#2c5836', '#437236', '#548132', '#7b9c32'],
-  ][variant]
-  const parts = [cylGeo(0.22, 0.38, 3.4, 6, '#6a3a24', 0, 1.7, 0)]
-  for (let i = 0; i < 4; i++)
-    parts.push(
-      coneGeo(
-        2.5 - i * 0.38,
-        3.4 - i * 0.2,
-        5,
-        shades[i],
-        0,
-        2.4 + i * 1.55,
-        0,
-      ),
+const FIRS = [
+  ['#1c5c46', '#22704f', '#2c8558', '#3d9c62'],
+  ['#1d6450', '#237a5a', '#2d9066', '#46a873'],
+  ['#3a6a38', '#4a8040', '#5f9748', '#7fb052'],
+]
+const FALL = [
+  ['#d9602c', '#f08a35'],
+  ['#e0a02e', '#f5c44a'],
+  ['#c9452f', '#e56a3c'],
+]
+
+function fir(b: Bag, tall: number, wide: number, tone: number, far: boolean) {
+  const c = FIRS[tone % FIRS.length]
+  b.kind = KIND.wood
+  if (!far) b.tube('#6e4630', 0, -0.6, 0, 0.3, 0, tall * 0.3, 0, 0.2, 4, false)
+  b.kind = KIND.leaf
+  const tiers = far ? 2 : 4
+  const sides = far ? 5 : 7
+  for (let i = 0; i < tiers; i++) {
+    const u = i / tiers
+    b.sway = 0.08 + u * 0.16
+    b.cone(
+      c[far ? i * 2 : i],
+      0,
+      tall * (0.17 + u * 0.76),
+      0,
+      wide * (1 - u * 0.82),
+      tall * (far ? 0.6 - u * 0.12 : 0.4 - u * 0.11),
+      sides,
+      i * 0.9 + b.phase * 6,
     )
-  return merge(parts)
-}
-
-function mapleGeo() {
-  return merge([
-    cylGeo(0.16, 0.28, 3.2, 6, '#6a4030', 0, 1.6, 0),
-    coneGeo(2.4, 2.2, 6, '#c45a28', 0, 3.6, 0),
-    coneGeo(1.8, 1.8, 6, '#e07830', 0, 4.6, 0),
-    boxGeo(1.4, 0.8, 1.4, '#d4a030', 0.6, 3.4, 0.2),
-  ])
-}
-
-function fernGeo() {
-  return merge([
-    coneGeo(0.18, 0.9, 5, '#3f8a38', 0, 0.45, 0),
-    coneGeo(0.14, 0.7, 5, '#5aaa40', 0.22, 0.4, 0.1),
-    coneGeo(0.14, 0.7, 5, '#2f6c30', -0.2, 0.38, -0.08),
-  ])
-}
-
-function rockGeo() {
-  const g = new T.DodecahedronGeometry(1)
-  g.scale(1.3, 0.8, 1.1)
-  const n = g.getAttribute('position').count
-  const v = new Float32Array(n * 3)
-  const c = new T.Color('#6a6468')
-  const moss = new T.Color('#4f7a38')
-  const p = g.getAttribute('position')
-  for (let i = 0; i < n; i++) (p.getY(i) > 0.2 ? moss : c).toArray(v, i * 3)
-  g.setAttribute('color', new T.BufferAttribute(v, 3))
-  g.deleteAttribute('uv')
-  if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
-  return g
-}
-
-function impostorGeo() {
-  return merge([
-    cylGeo(0.18, 0.28, 2.6, 5, '#5a3420', 0, 1.3, 0),
-    coneGeo(2.2, 5.4, 5, '#1a5a40', 0, 4.2, 0),
-  ])
-}
-
-function hillGeo() {
-  return merge([
-    coneGeo(3.4, 6.2, 5, '#1a4a34', 0, 3.1, 0),
-    coneGeo(2.6, 4.8, 5, '#245838', 1.6, 2.4, 0.6),
-    coneGeo(2.2, 4.2, 5, '#163e2c', -1.4, 2.1, -0.5),
-  ])
-}
-
-function nearRoad(track: GpTrack, x: number, z: number, pad: number) {
-  const samples = track.samples
-  for (let i = 0; i < samples.length; i += 2) {
-    const s = samples[i]
-    const dx = s.x - x
-    const dz = s.z - z
-    const lim = s.leftW + s.rightW + s.leftShoulder + s.rightShoulder + pad
-    if (dx * dx + dz * dz < lim * lim) return true
   }
-  return false
+  b.sway = 0
 }
 
-function blocked(x: number, z: number) {
-  if (x > -28 && x < 22 && z > 304 && z < 334) return true
-  return false
-}
-
-function nearLandmark(track: GpTrack, x: number, z: number) {
-  const spots = [
-    [22, -24, 16],
-    [28, 24, 16],
-    [48, 16.4, 12],
-    [168, 22, 20],
-    [618, -22, 16],
-    [970, 18, 14],
-    [10, -16.8, 12],
-    [10, 16.8, 12],
-  ] as const
-  for (const [s, lat, r] of spots) {
-    const p = track.samples[Math.min(track.samples.length - 1, (s / 2) | 0)]
-    const lx = p.x - p.nx * lat
-    const lz = p.z - p.nz * lat
-    const dx = lx - x
-    const dz = lz - z
-    if (dx * dx + dz * dz < r * r) return true
+function maple(b: Bag, tall: number, tone: number, far: boolean, seed: number) {
+  const c = FALL[tone % FALL.length]
+  b.kind = KIND.wood
+  if (!far)
+    b.tube('#7a5136', 0, -0.5, 0, 0.26, 0, tall * 0.5, 0, 0.16, 5, false)
+  b.kind = KIND.leaf
+  b.sway = 0.14
+  if (far) b.cone(c[0], 0, tall * 0.3, 0, tall * 0.42, tall * 0.75, 5)
+  else {
+    b.lump(
+      c[0],
+      0,
+      tall * 0.62,
+      0,
+      tall * 0.4,
+      tall * 0.34,
+      tall * 0.4,
+      seed,
+      0,
+      c[1],
+    )
+    b.lump(
+      c[1],
+      tall * 0.22,
+      tall * 0.84,
+      0.1,
+      tall * 0.26,
+      tall * 0.22,
+      tall * 0.26,
+      seed + 3,
+    )
   }
-  return false
+  b.sway = 0
 }
 
-function scatter(
-  track: GpTrack,
-  count: number,
-  geo: T.BufferGeometry,
-  seed: number,
-  scale0: number,
-  scale1: number,
+function cedar(
+  b: Bag,
+  tall: number,
+  thick: number,
   far: boolean,
+  seed: number,
 ) {
-  const mesh = new T.InstancedMesh(geo, lambert, count)
-  mesh.frustumCulled = true
-  let n = 0
-  let tries = 0
-  while (n < count && tries < count * 22) {
-    tries++
-    const x = far
-      ? -240 + hash(seed + tries * 1.7) * 460
-      : -160 + hash(seed + tries * 1.7) * 320
-    const z = far
-      ? -220 + hash(seed + tries * 2.3) * 620
-      : -180 + hash(seed + tries * 2.3) * 540
-    if (nearRoad(track, x, z, far ? 26 : 16)) continue
-    if (!far && (x < -110 || x > 140 || z < -170 || z > 340)) continue
-    if (blocked(x, z) || nearLandmark(track, x, z)) continue
-    const y = groundY(track, x, z)
-    if (y < -4.8) continue
-    dummy.position.set(x, y, z)
-    dummy.rotation.set(0, hash(tries * 4.1) * Math.PI * 2, 0)
-    const sc = scale0 + hash(tries * 5.5) * (scale1 - scale0)
-    dummy.scale.setScalar(sc)
-    dummy.updateMatrix()
-    mesh.setMatrixAt(n++, dummy.matrix)
+  b.kind = KIND.wood
+  const n = far ? 5 : 9
+  b.tube('#a35f3f', 0, -0.8, 0, thick * 1.5, 0, 2.2, 0, thick, n, false)
+  b.tube('#96563a', 0, 2.2, 0, thick, 0, tall * 0.92, 0, thick * 0.36, n, false)
+  b.kind = KIND.leaf
+  const rows = far ? 3 : 5
+  for (let i = 0; i < rows; i++) {
+    const u = i / rows
+    b.sway = 0.1
+    b.cone(
+      FIRS[1][Math.min(3, i)],
+      0,
+      tall * (0.4 + u * 0.5),
+      0,
+      thick * (4.4 - u * 2.8),
+      tall * 0.2,
+      far ? 5 : 8,
+      seed + i,
+      0.55,
+    )
   }
-  mesh.count = n
-  mesh.instanceMatrix.needsUpdate = true
-  mesh.computeBoundingSphere()
-  return mesh
+  b.sway = 0
 }
 
-function alongTrack(
+function fern(b: Bag, size: number, seed: number) {
+  b.kind = KIND.leaf
+  for (let i = 0; i < 5; i++) {
+    const a = seed + i * 1.257
+    const x = Math.cos(a) * size
+    const z = Math.sin(a) * size
+    const c = i % 2 ? '#5cb84a' : '#479c3f'
+    b.sway = 0
+    const p = b.vert(-z * 0.16, 0, x * 0.16, ink(c), 0.7)
+    const q = b.vert(z * 0.16, 0, -x * 0.16, ink(c), 0.7)
+    b.sway = 0.12
+    const m = b.vert(x * 0.6 - z * 0.2, size * 0.7, z * 0.6 + x * 0.2, ink(c))
+    const k = b.vert(x * 0.6 + z * 0.2, size * 0.7, z * 0.6 - x * 0.2, ink(c))
+    const tip = b.vert(x * 1.2, size * 0.42, z * 1.2, ink(c), 1.15)
+    b.idx.push(p, k, q, p, m, k, m, tip, k, p, q, k, p, k, m, m, k, tip)
+  }
+  b.sway = 0
+}
+
+function flower(b: Bag, seed: number) {
+  const tones = ['#ff6f91', '#ffd23f', '#ffffff', '#b78cff', '#ff8a3d']
+  b.kind = KIND.plain
+  for (let i = 0; i < 4; i++) {
+    const x = (hash(seed + i) - 0.5) * 1.9
+    const z = (hash(seed + i * 2.3) - 0.5) * 1.9
+    b.sway = 0.05
+    b.cone(tones[Math.floor(hash(seed) * 5)], x, 0.25, z, 0.17, 0.2, 4, i, 0.9)
+  }
+  b.sway = 0
+}
+
+function weed(b: Bag, tall: number, seed: number) {
+  b.kind = KIND.leaf
+  b.wet = 1
+  for (let i = 0; i < 4; i++) {
+    const a = seed + i * 1.6
+    const x = Math.cos(a) * 0.5
+    const z = Math.sin(a) * 0.5
+    const c = ink(i % 2 ? '#3f9c6a' : '#6fbf5a')
+    let l = b.vert(x - 0.14, -0.1, z, c, 0.6)
+    let r = b.vert(x + 0.14, -0.1, z, c, 0.6)
+    for (let k = 1; k <= 3; k++) {
+      b.sway = 0.13 * k
+      const h = (tall * k) / 3
+      const w = k === 3 ? 0.01 : 0.14
+      const nl = b.vert(x - w, h, z + k * 0.06, c, 0.7 + k * 0.14)
+      const nr = b.vert(x + w, h, z + k * 0.06, c, 0.7 + k * 0.14)
+      b.idx.push(l, r, nr, l, nr, nl, l, nr, r, l, nl, nr)
+      l = nl
+      r = nr
+    }
+  }
+  b.sway = 0
+  b.wet = 0
+}
+
+type Spot = { s: number; lat: number; r: number }
+
+export function buildFlora(
   track: GpTrack,
-  count: number,
-  geo: T.BufferGeometry,
-  seed: number,
-  lat0: number,
-  lat1: number,
-  scale0: number,
-  scale1: number,
+  land: Land,
+  plot: Plot,
+  caps: GpCaps,
+  /** Ground kept clear for buildings: station, lateral, radius. */
+  clear: readonly Spot[],
 ) {
-  const mesh = new T.InstancedMesh(geo, lambert, count)
-  mesh.frustumCulled = true
-  const samples = track.samples
-  let n = 0
-  let i = 0
-  while (n < count && i < count * 8) {
-    i++
-    const p = samples[(hash(seed + i * 1.9) * samples.length) | 0]
-    if (p.s > 668 && p.s < 760) continue
-    if (p.s >= 418 && p.s <= 434) continue
-    if (p.s >= 800 && p.s <= 904) continue
-    const side = hash(seed + i * 2.7) > 0.5 ? 1 : -1
-    const w = side < 0 ? p.leftW : p.rightW
-    const sh = side < 0 ? p.leftShoulder : p.rightShoulder
-    const lat = side * (w + sh + lat0 + hash(seed + i * 3.3) * (lat1 - lat0))
+  const n = track.samples.length
+  const keep = clear.map((c) => {
+    const p = track.samples[Math.round(c.s / 2) % n]
+    return { x: p.x - p.nx * c.lat, z: p.z - p.nz * c.lat, r: c.r }
+  })
+  const taken: number[] = []
+  const free = (x: number, z: number, gap: number) => {
+    for (const k of keep) if (Math.hypot(k.x - x, k.z - z) < k.r) return false
+    for (let i = 0; i < taken.length; i += 2)
+      if (Math.hypot(taken[i] - x, taken[i + 1] - z) < gap) return false
+    return true
+  }
+  const timber = spanOf(track, 'timber')
+  const climb = spanOf(track, 'climb')
+  const gorge = spanOf(track, 'gorge')
+  const trestle = spanOf(track, 'trestle')
+
+  const tree = (x: number, z: number, seed: number, close: boolean) => {
+    const y = land.height(x, z)
+    if (y < -5) return
+    const hit = land.nearest(x, z)
+    const s = hit.p.s
+    const wood = s >= timber.s0 && s < trestle.s1
+    const autumn = hash(seed * 1.9) < (wood ? 0.12 : 0.2)
+    const tall = (autumn ? 6.5 : 9) + hash(seed * 3.3) * (autumn ? 3 : 7)
+    const wide = tall * (0.25 + hash(seed * 5.1) * 0.07)
+    const tone = Math.floor(hash(seed * 7.7) * 3)
+    land.cast(x, z, wide * 1.15, tall * 0.42, 0.42)
+    taken.push(x, z)
+    plot.at(s).forEach((b, level) => {
+      const far = level === 1
+      // Every other distant tree is enough to fill a hillside.
+      if (far && !close && hash(seed * 9.1) < 0.35) return
+      b.phase = hash(seed * 2.1)
+      b.place(x, y, z, hash(seed) * 6, 1)
+      if (autumn) maple(b, tall, tone, far, seed)
+      else fir(b, tall, wide, tone, far)
+      b.home()
+      b.kind = KIND.plain
+    })
+  }
+
+  // A line of trees close behind the fences.
+  let seed = 1
+  for (let i = 0; i < n; i += 5)
+    for (const side of [-1, 1]) {
+      const p = track.samples[i]
+      seed += 1.37
+      const dense =
+        (p.s >= timber.s0 && p.s < timber.s1) ||
+        (p.s >= climb.s0 && p.s < climb.s1)
+      if (hash(seed) > (dense ? 0.86 : 0.5) * caps.trees) continue
+      if (p.s >= 650 && p.s < gorge.s0) continue
+      const drop = bankAt(p, side) - p.y
+      const out = drop > 1.4 ? 5 + hash(seed * 3) * 5 : 6 + hash(seed * 3) * 9
+      const lat = side * (reach(p, side) + out + (drop < -3 ? 8 : 0))
+      const x = p.x - p.nx * lat
+      const z = p.z - p.nz * lat
+      if (land.nearest(x, z).d < 4.5 || !free(x, z, 3.4)) continue
+      tree(x, z, seed, true)
+    }
+  // Woods beyond.
+  const want = Math.round(caps.woods * caps.trees)
+  for (let k = 0, made = 0; k < want * 9 && made < want; k++) {
+    seed += 1.71
+    const x = land.x0 - 62 + hash(seed) * (land.x1 - land.x0 + 124)
+    const z = land.z0 - 62 + hash(seed * 1.3) * (land.z1 - land.z0 + 124)
+    const hit = land.nearest(x, z)
+    if (hit.d < 9 || hit.d > 74) continue
+    const inside = x > land.x0 && x < land.x1 && z > land.z0 && z < land.z1
+    // Meadows inside the loop, thick woods outside it.
+    if (inside && hash(seed * 4.7) < 0.62) continue
+    if (!free(x, z, 5)) continue
+    tree(x, z, seed, false)
+    made++
+  }
+
+  // The great cedars that split the road, and a few more in the timber.
+  for (const b of track.blocks) {
+    if (b.look !== 'cedar') continue
+    for (let k = 0; k < 4; k++) {
+      const s = b.s0 + 9 + (k * (b.s1 - b.s0 - 18)) / 3
+      const p = track.samples[Math.round(s / 2)]
+      const lat = (b.lat0 + b.lat1) / 2
+      const x = p.x - p.nx * lat
+      const z = p.z - p.nz * lat
+      land.cast(x, z, 4.2, 5, 0.3)
+      plot.at(s).forEach((bag, level) => {
+        bag.phase = k / 4
+        bag.place(x, p.y + 0.6, z, k)
+        cedar(bag, 30 + (k % 2) * 7, 1.15 + (k % 2) * 0.22, level === 1, k)
+        bag.home()
+        bag.kind = KIND.plain
+      })
+    }
+  }
+  for (const [s, lat] of [
+    [182, -17],
+    [222, 17],
+    [236, -18],
+    [308, 17],
+    [326, 18],
+    [348, -17],
+    [536, -17],
+  ]) {
+    const p = track.samples[s / 2]
     const x = p.x - p.nx * lat
     const z = p.z - p.nz * lat
-    if (blocked(x, z) || nearLandmark(track, x, z)) continue
-    const y = groundY(track, x, z)
-    if (p.y - y > 6) continue
-    dummy.position.set(x, y, z)
-    dummy.rotation.set(0, hash(i * 4.4) * Math.PI * 2, 0)
-    dummy.scale.setScalar(scale0 + hash(i * 5.1) * (scale1 - scale0))
-    dummy.updateMatrix()
-    mesh.setMatrixAt(n++, dummy.matrix)
+    if (land.nearest(x, z).d < 3) continue
+    land.cast(x, z, 5, 8, 0.4)
+    plot.at(s).forEach((bag, level) => {
+      bag.place(x, land.height(x, z), z, s)
+      cedar(bag, 27 + hash(s) * 9, 1.2, level === 1, s)
+      bag.home()
+      bag.kind = KIND.plain
+    })
   }
-  mesh.count = n
-  mesh.instanceMatrix.needsUpdate = true
-  mesh.computeBoundingSphere()
-  return mesh
-}
 
-export function buildFlora(track: GpTrack, caps: GpCaps) {
-  const root = new T.Group()
-  root.add(alongTrack(track, caps.treeLine, firGeo(0), 3, 7, 16, 0.9, 1.4))
-  root.add(
-    alongTrack(track, (caps.treeLine / 2) | 0, firGeo(1), 7, 10, 20, 0.85, 1.3),
-  )
-  root.add(scatter(track, caps.firs, firGeo(0), 11, 0.85, 1.4, false))
-  root.add(scatter(track, (caps.firs / 2) | 0, firGeo(1), 29, 0.8, 1.3, false))
-  root.add(
-    scatter(track, (caps.firs / 3) | 0, firGeo(2), 47, 0.75, 1.25, false),
-  )
-  root.add(scatter(track, caps.maples, mapleGeo(), 61, 0.8, 1.25, false))
-  root.add(scatter(track, caps.ferns, fernGeo(), 83, 0.8, 1.45, false))
-  root.add(
-    alongTrack(track, (caps.ferns / 2) | 0, fernGeo(), 91, 3.2, 8, 0.9, 1.5),
-  )
-  root.add(scatter(track, caps.rocks, rockGeo(), 97, 0.7, 1.5, false))
-  root.add(scatter(track, caps.impostor, impostorGeo(), 113, 1.15, 1.9, true))
-  root.add(scatter(track, caps.hillside, hillGeo(), 131, 1.2, 2.1, true))
-  const si = new T.Group()
-  const a = new T.Mesh(coneGeo(52, 68, 7, '#2e3e56', 0, 34, 0), lambert)
-  const b = new T.Mesh(coneGeo(36, 50, 6, '#3a4c64', 42, 25, 10), lambert)
-  const snowA = new T.Mesh(coneGeo(16, 18, 6, '#f2f7fa', 0, 60, 0), lambert)
-  const snowB = new T.Mesh(coneGeo(11, 13, 6, '#e8f0f4', 42, 44, 10), lambert)
-  si.add(a, b, snowA, snowB)
-  si.position.set(-56, -22, 448)
-  root.add(si)
-  return root
+  // Undergrowth is only worth drawing up close.
+  for (let i = 0; i < n; i += 2)
+    for (const side of [-1, 1]) {
+      const p = track.samples[i]
+      seed += 1.93
+      if (hash(seed) > 0.62 * caps.plants) continue
+      const [near] = plot.at(p.s)
+      if (p.level < 0) {
+        if (p.s < 712 || p.s > 948) continue
+        const lat = side * (reach(p, side) - 0.6 - hash(seed * 3) * 4)
+        near.phase = hash(seed * 5)
+        near.place(p.x - p.nx * lat, p.y - p.ny * lat, p.z - p.nz * lat, 0)
+        if (hash(seed * 7) < 0.7) weed(near, 1.6 + hash(seed * 9) * 2.6, seed)
+        else {
+          near.wet = 1
+          near.kind = KIND.rock
+          near.lump('#8f8a72', 0, 0.2, 0, 1.1, 0.7, 0.9, seed, 0, '#7f9a68')
+          near.wet = 0
+        }
+        near.home()
+        near.kind = KIND.plain
+        continue
+      }
+      if (p.s >= 640 && p.s < 700) continue
+      if (p.s >= trestle.s0 && p.s < trestle.s1) continue
+      const drop = bankAt(p, side) - p.y
+      if (drop > 1.4) {
+        // Ferns and moss at the foot of a rock face.
+        const lat = side * (reach(p, side) - 0.25)
+        near.phase = hash(seed * 5)
+        near.place(p.x - p.nx * lat, p.y - p.ny * lat, p.z - p.nz * lat)
+        fern(near, 0.5 + hash(seed * 3) * 0.4, seed)
+        near.home()
+        near.kind = KIND.plain
+        continue
+      }
+      const lat = side * (reach(p, side) + 1.4 + hash(seed * 3) * 3.4)
+      const x = p.x - p.nx * lat
+      const z = p.z - p.nz * lat
+      if (land.nearest(x, z).d < 0.9) continue
+      near.phase = hash(seed * 5)
+      near.place(x, p.y - p.ny * lat - 0.2, z)
+      const kind = hash(seed * 7)
+      if (drop < -1.4 || kind < 0.4) fern(near, 0.55 + kind * 0.6, seed)
+      else if (kind < 0.85) flower(near, seed)
+      else {
+        near.kind = KIND.rock
+        near.lump('#8a7d80', 0, 0.1, 0, 0.9, 0.6, 0.8, seed, 0, '#5aa843')
+      }
+      near.home()
+      near.kind = KIND.plain
+    }
 }

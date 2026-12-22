@@ -1,862 +1,939 @@
-import * as T from 'three'
+import { keyed, spanOf } from '../../gp/track'
+import type { GpBlock, GpDeck, GpSample, GpTrack } from '../../gp/types'
+import { bankAt, Land, reach, rocky } from './land'
+import { Bag, blendInk, ease, hash, hash2, ink, KIND } from './mesh'
 import { RoadSurface } from './surface'
-import { GP_ZONE, type GpSample, type GpTrack } from '../../gp/types'
-import {
-  Ribbon,
-  blankSample,
-  canvasTex,
-  edge,
-  hash,
-  lambertD,
-  lambertMap,
-  meshOf,
-  mix,
-  paintFn,
-} from './mesh'
+import type { Plot } from './world'
 
-const ASPH = new T.Color('#4a5568')
-const ASPH2 = new T.Color('#3e4a5c')
-const WEAR = new T.Color('#2e3848')
-const LINE = new T.Color('#f6edd4')
-const EDGE = new T.Color('#f4ead0')
-const CURB_R = new T.Color('#e23b32')
-const CURB_W = new T.Color('#f6f0e4')
-const GRASS = new T.Color('#2f7a32')
-const GRASS2 = new T.Color('#246428')
-const DIRT = new T.Color('#9a6840')
-const DIRT2 = new T.Color('#7a4e2c')
-const DIRTLINE = new T.Color('#c4a070')
-const WATERBED = new T.Color('#b8a878')
-const WATERBED2 = new T.Color('#9a8a60')
-const WET = new T.Color('#4a5558')
-const WET2 = new T.Color('#3a4548')
-const RAIL = new T.Color('#e2d0a4')
-const POST = new T.Color('#6a4030')
-const CLIFF = new T.Color('#6a6468')
-const STRATA = new T.Color('#5a524c')
-const STRATA2 = new T.Color('#7a6e64')
-const MOSS = new T.Color('#3f7a34')
-const GORGE = new T.Color('#2e383c')
-const WOOD = new T.Color('#c47840')
-const WOOD2 = new T.Color('#8a4a28')
-const CREEK = new T.Color('#3aa0b8')
-const CREEK2 = new T.Color('#2f8498')
-const ROOF = new T.Color('#5a3018')
-const BANK = new T.Color('#5a6a48')
+const RED = '#e5382f'
+const CREAM = '#fff3dc'
+const GRASS = ['#4f9a3c', '#5aa843', '#458c38', '#67b34a']
+const FOREST = ['#2f7038', '#377d3d', '#2a6635', '#418a42']
+const ROCK = ['#7f747b', '#8a7d80', '#746a73', '#938685']
+const CANYON = ['#93705c', '#a07a62', '#876554', '#ad8769']
+const SAND = ['#d8c088', '#cdb27a', '#e2cd98']
 
-const scratch = blankSample()
-const L = { x: 0, y: 0, z: 0 }
-const R = { x: 0, y: 0, z: 0 }
-const L2 = { x: 0, y: 0, z: 0 }
-const R2 = { x: 0, y: 0, z: 0 }
-
-// Give the rear axle a full strip under it at the 760 m touchdown.
-const landingEdge = 758
-function airGap(p: GpSample) {
-  return p.s > 668 && p.s < landingEdge && (p.zones & GP_ZONE.glide) !== 0
+type V3 = { x: number; y: number; z: number }
+type Look = {
+  kind: number
+  /** Colour of one road cell. `u` runs from -1 at the left to 1. */
+  paint: (p: GpSample, u: number, lane: number) => string
+  kerb: (p: GpSample, side: number) => string | null
+  line: string | null
+  shoulder: (p: GpSample, side: number) => string
 }
 
-function turning(p: GpSample) {
-  return (
-    Math.abs(p.bank) > 0.035 ||
-    (p.s > 118 && p.s < 222) ||
-    (p.s > 236 && p.s < 364) ||
-    (p.s > 500 && p.s < 642) ||
-    (p.s > 1076 && p.s < 1124)
-  )
+const A = { x: 0, y: 0, z: 0 }
+const B = { x: 0, y: 0, z: 0 }
+const C = { x: 0, y: 0, z: 0 }
+const D = { x: 0, y: 0, z: 0 }
+
+function put(p: GpSample, lat: number, lift: number, o: V3) {
+  o.x = p.x - p.nx * lat
+  o.y = p.y - p.ny * lat + lift
+  o.z = p.z - p.nz * lat
+  return o
 }
 
-function shoulderColor(p: GpSample, side: number) {
-  if (p.surface === 'water' || (p.s >= 800 && p.s <= 904))
-    return side < 0 ? WATERBED : WATERBED2
-  if (p.s >= 220 && p.s < 400) return side < 0 ? DIRT : DIRT2
-  if (p.s >= 148 && p.s <= 196 && side < 0) return GRASS2
-  return hash(p.i * 3 + side) > 0.5 ? GRASS : GRASS2
-}
+const pick = (list: readonly string[], n: number) =>
+  list[Math.floor(hash(n) * list.length) % list.length]
 
-function roadColor(p: GpSample, lat: number, edgeBand: boolean) {
-  if (p.surface === 'water' || (p.s >= 800 && p.s <= 904))
-    return ((p.i + ((lat * 2) | 0)) & 1) === 0 ? WATERBED : WATERBED2
-  if (p.s >= 418 && p.s <= 506) {
-    if (edgeBand) return WOOD
-    return ((p.s / 1.05) | 0) % 2 === 0 ? WOOD : WOOD2
+function looks(track: GpTrack): (p: GpSample) => Look {
+  const every = (p: GpSample, m: number) => Math.floor(p.s / m) % 2 === 0
+  const stripes = (p: GpSample) => (every(p, 4) ? RED : CREAM)
+  const asphalt: Look = {
+    kind: KIND.road,
+    paint: (p, u) =>
+      Math.abs(u) < 0.42
+        ? pick(['#565f70', '#525b6c'], p.i * 1.7 + u)
+        : pick(['#626c7d', '#5d6778'], p.i * 2.3 + u),
+    kerb: (p) => (Math.abs(p.bank) > 0.03 ? stripes(p) : CREAM),
+    line: '#ffe9b0',
+    shoulder: (p, side) =>
+      (side < 0 ? p.leftShoulder : p.rightShoulder) > 2
+        ? pick(['#a7d25a', '#98c64f'], p.i)
+        : pick(GRASS, p.i * 3 + side),
   }
-  if (p.s >= 640 && p.s <= 668) {
-    if (edgeBand) return new T.Color('#d8f0ff')
-    return ((p.i + ((lat * 2) | 0)) & 1) === 0
-      ? new T.Color('#2a6aaa')
-      : new T.Color('#1e5488')
+  const dirt: Look = {
+    kind: KIND.rock,
+    paint: (p, u) =>
+      Math.abs(Math.abs(u) - 0.32) < 0.14
+        ? '#8a5836'
+        : pick(['#b17a48', '#a87243', '#b9834f'], p.i * 1.3 + u * 5),
+    kerb: (p) => (Math.abs(p.bank) > 0.05 ? stripes(p) : null),
+    line: null,
+    shoulder: (p, side) =>
+      (side < 0 ? p.leftShoulder : p.rightShoulder) > 2
+        ? pick(['#c99a5b', '#bf8f50'], p.i)
+        : pick(FOREST, p.i * 3 + side),
   }
-  if (p.s >= 640 && p.s <= 790) {
-    if (edgeBand) return EDGE
-    return ((p.i + ((lat * 2) | 0)) & 1) === 0 ? WET : WET2
+  const planks: Look = {
+    kind: KIND.wood,
+    paint: (p) => ['#c98d52', '#b97c44', '#d49a5e'][p.i % 3],
+    kerb: () => '#8f5a33',
+    line: null,
+    shoulder: () => '#8f5a33',
   }
-  if (p.s >= 220 && p.s < 400) {
-    if (edgeBand) return DIRTLINE
-    const wear = Math.abs(lat) < 1.15
-    if (wear) return DIRT2
-    return ((p.i + ((lat * 2) | 0)) & 1) === 0 ? DIRT : DIRT2
-  }
-  if (edgeBand) return EDGE
-  const stripe = Math.abs(lat) < 0.18 && ((p.s / 3.2) | 0) % 2 === 0
-  if (stripe) return LINE
-  if (Math.abs(lat) < 1.05) return WEAR
-  return ((p.i + ((lat * 2) | 0)) & 1) === 0 ? ASPH : ASPH2
-}
-
-function addRoadStrip(
-  track: GpTrack,
-  i0: number,
-  i1: number,
-  road: Ribbon,
-  curb: Ribbon,
-  sh: Ribbon,
-) {
-  const samples = track.samples
-  const n = samples.length
-  for (let i = i0; i < i1; i++) {
-    const a = samples[i]
-    const b = samples[(i + 1) % n]
-    if (airGap(a) || airGap(b)) continue
-    const yLift = 0.1
-    const bands = [-1, -0.9, -0.78, 0, 0.78, 0.9, 1]
-    const idxA: number[] = []
-    const idxB: number[] = []
-    for (let k = 0; k < bands.length; k++) {
-      const u = bands[k]
-      const latA = u < 0 ? u * a.leftW : u * a.rightW
-      const latB = u < 0 ? u * b.leftW : u * b.rightW
-      const edgeBand = Math.abs(u) > 0.9
-      edge(a, latA, yLift, L)
-      edge(b, latB, yLift, L2)
-      idxA.push(
-        road.vert(
-          L.x,
-          L.y,
-          L.z,
-          roadColor(a, latA, edgeBand),
-          (u + 1) * 0.5,
-          a.s * 0.08,
-        ),
-      )
-      idxB.push(
-        road.vert(
-          L2.x,
-          L2.y,
-          L2.z,
-          roadColor(b, latB, edgeBand),
-          (u + 1) * 0.5,
-          b.s * 0.08,
-        ),
-      )
-    }
-    for (let k = 0; k < bands.length - 1; k++)
-      road.quad(idxA[k], idxA[k + 1], idxB[k], idxB[k + 1])
-
-    const curbOn = turning(a) || turning(b)
-    for (const side of [-1, 1] as const) {
-      const wA = side < 0 ? a.leftW : a.rightW
-      const wB = side < 0 ? b.leftW : b.rightW
-      const shA = side < 0 ? a.leftShoulder : a.rightShoulder
-      const shB = side < 0 ? b.leftShoulder : b.rightShoulder
-      edge(a, side * wA, yLift, L)
-      edge(a, side * (wA + shA), -0.02, R)
-      edge(b, side * wB, yLift, L2)
-      edge(b, side * (wB + shB), -0.02, R2)
-      const s0 = sh.vert(L.x, L.y, L.z, shoulderColor(a, side))
-      const s1 = sh.vert(R.x, R.y, R.z, shoulderColor(a, side))
-      const s2 = sh.vert(L2.x, L2.y, L2.z, shoulderColor(b, side))
-      const s3 = sh.vert(R2.x, R2.y, R2.z, shoulderColor(b, side))
-      if (side < 0) sh.quad(s1, s0, s3, s2)
-      else sh.quad(s0, s1, s2, s3)
-
-      if (curbOn && a.surface !== 'water' && a.s < 800) {
-        const stripe = ((a.s / 1.6) | 0) % 2 === 0 ? CURB_R : CURB_W
-        edge(a, side * wA, yLift + 0.12, L)
-        edge(a, side * (wA + 0.52), yLift + 0.12, R)
-        edge(b, side * wB, yLift + 0.12, L2)
-        edge(b, side * (wB + 0.52), yLift + 0.12, R2)
-        const c0 = curb.vert(L.x, L.y, L.z, stripe)
-        const c1 = curb.vert(R.x, R.y, R.z, stripe)
-        const c2 = curb.vert(L2.x, L2.y, L2.z, stripe)
-        const c3 = curb.vert(R2.x, R2.y, R2.z, stripe)
-        if (side < 0) curb.quad(c1, c0, c3, c2)
-        else curb.quad(c0, c1, c2, c3)
-        edge(a, side * (wA + 0.52), yLift + 0.12, L)
-        edge(a, side * (wA + 0.52), yLift - 0.02, R)
-        edge(b, side * (wB + 0.52), yLift + 0.12, L2)
-        edge(b, side * (wB + 0.52), yLift - 0.02, R2)
-        const d0 = curb.vert(L.x, L.y, L.z, stripe)
-        const d1 = curb.vert(R.x, R.y, R.z, POST)
-        const d2 = curb.vert(L2.x, L2.y, L2.z, stripe)
-        const d3 = curb.vert(R2.x, R2.y, R2.z, POST)
-        if (side < 0) curb.quad(d0, d1, d2, d3)
-        else curb.quad(d1, d0, d3, d2)
-      }
-    }
-  }
-}
-
-function addWalls(
-  track: GpTrack,
-  walls: Ribbon,
-  cliffs: Ribbon,
-  gorge: Ribbon,
-) {
-  const samples = track.samples
-  const n = samples.length
-  for (let i = 0; i < n; i++) {
-    const a = samples[i]
-    const b = samples[(i + 1) % n]
-    if (airGap(a) || airGap(b)) continue
-    for (const side of [-1, 1] as const) {
-      const wall = side < 0 ? a.wallL : a.wallR
-      const wA = side < 0 ? a.leftW : a.rightW
-      const wB = side < 0 ? b.leftW : b.rightW
-      const shA = side < 0 ? a.leftShoulder : a.rightShoulder
-      const shB = side < 0 ? b.leftShoulder : b.rightShoulder
-      if (wall === 'rail') {
-        edge(a, side * (wA + shA + 0.08), 0, L)
-        edge(b, side * (wB + shB + 0.08), 0, L2)
-        const r0 = walls.vert(L.x, L.y + 0.42, L.z, RAIL)
-        const r1 = walls.vert(L.x, L.y + 0.62, L.z, RAIL)
-        const r2 = walls.vert(L2.x, L2.y + 0.42, L2.z, RAIL)
-        const r3 = walls.vert(L2.x, L2.y + 0.62, L2.z, RAIL)
-        walls.quad(r0, r1, r2, r3)
-        const t0 = walls.vert(L.x, L.y + 0.86, L.z, RAIL)
-        const t1 = walls.vert(L.x, L.y + 1.04, L.z, RAIL)
-        const t2 = walls.vert(L2.x, L2.y + 0.86, L2.z, RAIL)
-        const t3 = walls.vert(L2.x, L2.y + 1.04, L2.z, RAIL)
-        walls.quad(t0, t1, t2, t3)
-        if (i % 2 === 0) {
-          const px = L.x,
-            py = L.y,
-            pz = L.z
-          const p0 = walls.vert(px, py, pz, POST)
-          const p1 = walls.vert(px, py + 1.12, pz, POST)
-          const p2 = walls.vert(px + a.tx * 0.16, py, pz + a.tz * 0.16, POST)
-          const p3 = walls.vert(
-            px + a.tx * 0.16,
-            py + 1.12,
-            pz + a.tz * 0.16,
-            POST,
-          )
-          walls.quad(p0, p1, p2, p3)
-        }
-      } else if (wall === 'cliff') {
-        edge(a, side * (wA + shA), 0, L)
-        edge(b, side * (wB + shB), 0, L2)
-        // Build the profile from the endpoint sample so neighbours share the
-        // same silhouette, including the shoulder seam and the mossy top.
-        const profile = (p: GpSample, foot: typeof L) => {
-          const rise = 7.2 + hash(p.i * 2) * 2.4
-          const point = (distance: number, height: number, color: T.Color) =>
-            cliffs.vert(
-              foot.x - p.nx * side * distance,
-              foot.y + height,
-              foot.z - p.nz * side * distance,
-              color,
-            )
-          const row = [point(0, -0.02, GORGE)]
-          for (let band = 1; band < 5; band++) {
-            const u = band / 5
-            const jag = (hash(p.i * 7 + band) - 0.5) * 0.75
-            row.push(
-              point(
-                0.7 + u * 5.4 + jag,
-                u * rise - 0.35,
-                band % 2 ? STRATA : STRATA2,
-              ),
-            )
-          }
-          row.push(
-            point(6.4, rise, MOSS),
-            point(10, rise - 0.4, CLIFF),
-            point(10, -1.8, GORGE),
-          )
-          return row
-        }
-        const start = profile(a, L)
-        const end = profile(b, L2)
-        for (let j = 1; j < start.length; j++) {
-          if (side < 0) cliffs.quad(start[j - 1], start[j], end[j - 1], end[j])
-          else cliffs.quad(start[j], start[j - 1], end[j], end[j - 1])
-        }
-      } else if (wall === 'fall') {
-        edge(a, side * (wA + shA * 0.25), 0, L)
-        edge(b, side * (wB + shB * 0.25), 0, L2)
-        const ox = -a.nx * side * 2.8
-        const oz = -a.nz * side * 2.8
-        const g0 = gorge.vert(L.x, L.y, L.z, CLIFF)
-        const g1 = gorge.vert(
-          L.x + ox,
-          Math.min(-4.8, L.y - 12),
-          L.z + oz,
-          GORGE,
-        )
-        const g2 = gorge.vert(L2.x, L2.y, L2.z, CLIFF)
-        const g3 = gorge.vert(
-          L2.x + ox,
-          Math.min(-4.8, L2.y - 12),
-          L2.z + oz,
-          GORGE,
-        )
-        if (side < 0) gorge.quad(g0, g1, g2, g3)
-        else gorge.quad(g1, g0, g3, g2)
-      }
-    }
-  }
-}
-
-function addCliffRocks(track: GpTrack, rib: Ribbon) {
-  const stone = new T.Color('#5a585c')
-  const stone2 = new T.Color('#6a6468')
-  const moss = new T.Color('#4f7a38')
-  const fern = new T.Color('#3f8a38')
-  for (let i = 0; i < track.samples.length; i += 1) {
-    const p = track.samples[i]
-    for (const side of [-1, 1] as const) {
-      const wall = side < 0 ? p.wallL : p.wallR
-      if (wall !== 'cliff') continue
-      const w = side < 0 ? p.leftW : p.rightW
-      const sh = side < 0 ? p.leftShoulder : p.rightShoulder
-      for (let layer = 0; layer < 2; layer++) {
-        edge(
-          p,
-          side * (w + sh + 3.95 + layer * 1.4 + hash(i + layer) * 0.45),
-          0,
-          L,
-        )
-        const h = 2.2 + hash(i * 3 + layer) * 2.4
-        const g = new T.IcosahedronGeometry(1, 0)
-        g.scale(2.6 + hash(i + layer) * 0.5, h, 3.1 + hash(i * 2 + layer) * 0.4)
-        g.rotateY(hash(i * 5 + layer) * 3)
-        g.translate(L.x, p.y + h * 0.38 - 0.15, L.z)
-        const pos = g.getAttribute('position')
-        const base = rib.pos.length / 3
-        const c =
-          hash(i * 7 + layer) > 0.62
-            ? moss
-            : hash(i + layer) > 0.5
-              ? stone
-              : stone2
-        for (let k = 0; k < pos.count; k++)
-          rib.vert(pos.getX(k), pos.getY(k), pos.getZ(k), c)
-        const idx = g.getIndex()
-        if (idx)
-          for (let k = 0; k < idx.count; k += 3)
-            rib.idx.push(
-              base + idx.getX(k),
-              base + idx.getX(k + 1),
-              base + idx.getX(k + 2),
-            )
-        else
-          for (let k = 0; k < pos.count; k += 3)
-            rib.idx.push(base + k, base + k + 1, base + k + 2)
-        g.dispose()
-      }
-      if (i % 2 === 0) {
-        edge(p, side * (w + sh + 0.7), 0, L)
-        const tuft = new T.ConeGeometry(0.28, 0.7, 5)
-        tuft.translate(L.x, p.y + 0.28, L.z)
-        const pos = tuft.getAttribute('position')
-        const base = rib.pos.length / 3
-        for (let k = 0; k < pos.count; k++)
-          rib.vert(pos.getX(k), pos.getY(k), pos.getZ(k), fern)
-        const idx = tuft.getIndex()
-        if (idx)
-          for (let k = 0; k < idx.count; k += 3)
-            rib.idx.push(
-              base + idx.getX(k),
-              base + idx.getX(k + 1),
-              base + idx.getX(k + 2),
-            )
-        tuft.dispose()
-      }
-    }
-  }
-}
-
-function addBridge(track: GpTrack, rib: Ribbon, deck: Ribbon) {
-  const stone = new T.Color('#7a746c')
-  const stone2 = new T.Color('#5a564e')
-  for (const s of [436, 504]) {
-    mix(track, s, scratch)
-    const p = { ...scratch }
-    for (const side of [-1, 1] as const) {
-      const w = side < 0 ? p.leftW : p.rightW
-      edge(p, side * (w + 0.15), 0.1, L)
-      edge(p, side * (w + 1.6), -1.4, R)
-      mix(track, s + (s < 460 ? 6 : -6), scratch)
-      const w2 = side < 0 ? scratch.leftW : scratch.rightW
-      edge(scratch, side * (w2 + 0.15), 0.1, L2)
-      edge(scratch, side * (w2 + 1.6), -1.4, R2)
-      const a = rib.vert(L.x, L.y, L.z, stone)
-      const b = rib.vert(R.x, R.y, R.z, stone2)
-      const c = rib.vert(L2.x, L2.y, L2.z, stone)
-      const d = rib.vert(R2.x, R2.y, R2.z, stone2)
-      if (side < 0) rib.quad(b, a, d, c)
-      else rib.quad(a, b, c, d)
-    }
-    mix(track, s, scratch)
-    edge(scratch, -scratch.leftW - 0.4, 0.11, L)
-    edge(scratch, scratch.rightW + 0.4, 0.11, R)
-    mix(track, s + (s < 460 ? 5.5 : -5.5), scratch)
-    edge(scratch, -scratch.leftW - 0.4, 0.11, L2)
-    edge(scratch, scratch.rightW + 0.4, 0.11, R2)
-    rib.quad(
-      rib.vert(L.x, L.y, L.z, WOOD),
-      rib.vert(R.x, R.y, R.z, WOOD),
-      rib.vert(L2.x, L2.y, L2.z, WOOD2),
-      rib.vert(R2.x, R2.y, R2.z, WOOD2),
-    )
-  }
-  for (let s = 418; s <= 506; s += 1.05) {
-    mix(track, s, scratch)
-    const p = { ...scratch }
-    edge(p, -p.leftW - p.leftShoulder - 0.42, 0.11, L)
-    edge(p, p.rightW + p.rightShoulder + 0.42, 0.11, R)
-    const plank = ((s / 1.05) | 0) % 2 === 0 ? WOOD : WOOD2
-    const a = deck.vert(L.x, L.y, L.z, plank)
-    const b = deck.vert(R.x, R.y, R.z, plank)
-    mix(track, s + 0.98, scratch)
-    edge(scratch, -scratch.leftW - scratch.leftShoulder - 0.42, 0.11, L2)
-    edge(scratch, scratch.rightW + scratch.rightShoulder + 0.42, 0.11, R2)
-    const c = deck.vert(L2.x, L2.y, L2.z, plank)
-    const d = deck.vert(R2.x, R2.y, R2.z, plank)
-    deck.quad(a, b, c, d)
-    if (s >= 436 && ((s / 1.05) | 0) % 3 === 0) {
-      for (const side of [-1, 1] as const) {
-        const w =
-          side < 0 ? p.leftW + p.leftShoulder : p.rightW + p.rightShoulder
-        edge(p, side * (w + 0.42), 0, L)
-        const post = rib.vert(L.x, L.y - 2.6, L.z, POST)
-        const top = rib.vert(L.x, L.y + 3.7, L.z, WOOD)
-        const post2 = rib.vert(
-          L.x + p.tx * 0.28,
-          L.y - 2.6,
-          L.z + p.tz * 0.28,
-          POST,
-        )
-        const top2 = rib.vert(
-          L.x + p.tx * 0.28,
-          L.y + 3.7,
-          L.z + p.tz * 0.28,
-          WOOD,
-        )
-        rib.quad(post, top, post2, top2)
-        const wall0 = rib.vert(L.x, L.y + 0.2, L.z, WOOD2)
-        const wall1 = rib.vert(L.x, L.y + 2.55, L.z, WOOD)
-        mix(track, s + 1.05, scratch)
-        const w2 =
-          side < 0
-            ? scratch.leftW + scratch.leftShoulder
-            : scratch.rightW + scratch.rightShoulder
-        edge(scratch, side * (w2 + 0.42), 0, L2)
-        const wall2 = rib.vert(L2.x, L2.y + 0.2, L2.z, WOOD2)
-        const wall3 = rib.vert(L2.x, L2.y + 2.55, L2.z, WOOD)
-        if (side < 0) rib.quad(wall0, wall1, wall2, wall3)
-        else rib.quad(wall1, wall0, wall3, wall2)
-      }
-    }
-  }
-  for (let s = 436; s <= 506; s += 1.6) {
-    mix(track, s, scratch)
-    const peak = 4.55
-    edge(scratch, -(scratch.leftW + 1.05), 3.55, L)
-    edge(scratch, 0, peak, R)
-    mix(track, s + 1.6, scratch)
-    edge(scratch, -(scratch.leftW + 1.05), 3.55, L2)
-    edge(scratch, 0, peak, R2)
-    const roof = ((s / 1.6) | 0) % 2 === 0 ? ROOF : WOOD2
-    rib.quad(
-      rib.vert(L.x, L.y, L.z, roof),
-      rib.vert(R.x, R.y, R.z, roof),
-      rib.vert(L2.x, L2.y, L2.z, roof),
-      rib.vert(R2.x, R2.y, R2.z, roof),
-    )
-    mix(track, s, scratch)
-    edge(scratch, 0, peak, L)
-    edge(scratch, scratch.rightW + 1.05, 3.55, R)
-    mix(track, s + 1.6, scratch)
-    edge(scratch, 0, peak, L2)
-    edge(scratch, scratch.rightW + 1.05, 3.55, R2)
-    rib.quad(
-      rib.vert(L.x, L.y, L.z, roof),
-      rib.vert(R.x, R.y, R.z, roof),
-      rib.vert(L2.x, L2.y, L2.z, roof),
-      rib.vert(R2.x, R2.y, R2.z, roof),
-    )
-  }
-}
-
-function addCreek(track: GpTrack, rib: Ribbon) {
-  mix(track, 426, scratch)
-  const p = scratch
-  const y = -2.35
-  for (let i = 0; i < 14; i++) {
-    const lat = -20 + i * 3.0
-    edge(p, lat, 0, L)
-    const a = rib.vert(
-      L.x - p.tx * 12,
-      y,
-      L.z - p.tz * 12,
-      i % 2 ? CREEK : CREEK2,
-    )
-    const b = rib.vert(
-      L.x + p.tx * 12,
-      y,
-      L.z + p.tz * 12,
-      i % 2 ? CREEK : CREEK2,
-    )
-    edge(p, lat + 3.0, 0, R)
-    const c = rib.vert(
-      R.x - p.tx * 12,
-      y,
-      R.z - p.tz * 12,
-      i % 2 ? CREEK2 : CREEK,
-    )
-    const d = rib.vert(
-      R.x + p.tx * 12,
-      y,
-      R.z + p.tz * 12,
-      i % 2 ? CREEK2 : CREEK,
-    )
-    rib.quad(a, c, b, d)
-  }
-  for (const side of [-1, 1] as const) {
-    mix(track, 418, scratch)
-    edge(scratch, side * 8.2, -0.2, L)
-    mix(track, 434, scratch)
-    edge(scratch, side * 8.2, 1.4, L2)
-    const b0 = rib.vert(L.x, -2.3, L.z, BANK)
-    const b1 = rib.vert(L.x, L.y, L.z, DIRT)
-    const b2 = rib.vert(L2.x, -2.3, L2.z, BANK)
-    const b3 = rib.vert(L2.x, L2.y, L2.z, DIRT)
-    rib.quad(b0, b1, b2, b3)
-  }
-}
-
-function addRamp(track: GpTrack, rib: Ribbon) {
-  const ramp = new T.Color('#c47840')
-  const ramp2 = new T.Color('#8a4a28')
-  // End just past the takeoff point. The track profile provides the rise.
-  const liftAt = (s: number) => 0.12 + (s - 406) * 0.008
-  for (let s = 406; s < 420; s++) {
-    mix(track, s, scratch)
-    const lift = liftAt(s)
-    edge(scratch, -scratch.leftW - scratch.leftShoulder, lift, L)
-    edge(scratch, scratch.rightW + scratch.rightShoulder, lift, R)
-    mix(track, s + 1, scratch)
-    const lift2 = liftAt(s + 1)
-    edge(scratch, -scratch.leftW - scratch.leftShoulder, lift2, L2)
-    edge(scratch, scratch.rightW + scratch.rightShoulder, lift2, R2)
-    const plank = ((s / 1.2) | 0) % 2 === 0 ? ramp : ramp2
-    rib.quad(
-      rib.vert(L.x, L.y, L.z, plank),
-      rib.vert(R.x, R.y, R.z, plank),
-      rib.vert(L2.x, L2.y, L2.z, plank),
-      rib.vert(R2.x, R2.y, R2.z, plank),
-    )
-  }
-  mix(track, 416, scratch)
-  const yel = new T.Color('#ffe14a')
-  for (const lat of [-2.2, 2.2]) {
-    edge(scratch, lat, liftAt(416) + 0.02, L)
-    const a = rib.vert(L.x, L.y, L.z, yel)
-    const b = rib.vert(
-      L.x + scratch.tx * 1.4,
-      L.y + 0.08,
-      L.z + scratch.tz * 1.4,
-      yel,
-    )
-    const c = rib.vert(
-      L.x - scratch.nx * 0.35,
-      L.y,
-      L.z - scratch.nz * 0.35,
-      yel,
-    )
-    rib.idx.push(a, b, c)
-  }
-}
-
-function addLaunchChevrons(track: GpTrack, rib: Ribbon) {
-  const blue = new T.Color('#3a8ad4')
-  const wing = new T.Color('#e8f6ff')
-  const lip = new T.Color('#1e4a78')
-  // Paint the launch markings on the sloped surface, sharing its grade and bank.
-  const point = (s: number, lat: number) => {
-    mix(track, s, scratch)
-    edge(scratch, lat, 0.145, L)
-    return rib.vert(L.x, L.y, L.z, wing)
-  }
-  for (let s = 642; s <= 662; s += 5) {
-    for (const side of [-1, 1]) {
-      rib.quad(
-        point(s, side * 2.8),
-        point(s + 1.5, 0),
-        point(s + 0.7, side * 2.8),
-        point(s + 2.2, 0),
-      )
-    }
-  }
-  mix(track, 666, scratch)
-  edge(scratch, -scratch.leftW, 0.18, L)
-  edge(scratch, scratch.rightW, 0.18, R)
-  mix(track, 668, scratch)
-  edge(scratch, -scratch.leftW, 0.42, L2)
-  edge(scratch, scratch.rightW, 0.42, R2)
-  rib.quad(
-    rib.vert(L.x, L.y, L.z, blue),
-    rib.vert(R.x, R.y, R.z, blue),
-    rib.vert(L2.x, L2.y, L2.z, lip),
-    rib.vert(R2.x, R2.y, R2.z, lip),
-  )
-}
-
-function addStartLine(track: GpTrack, rib: Ribbon) {
-  mix(track, 0, scratch)
-  const p = scratch
-  const black = new T.Color('#141414')
-  for (let i = 0; i < 12; i++) {
-    const lat0 = -p.leftW + (i * (p.leftW + p.rightW)) / 12
-    const lat1 = lat0 + (p.leftW + p.rightW) / 12
-    const c = i % 2 ? CURB_W : black
-    edge(p, lat0, 0.11, L)
-    edge(p, lat1, 0.11, R)
-    mix(track, 1.8, scratch)
-    edge(scratch, lat0, 0.11, L2)
-    edge(scratch, lat1, 0.11, R2)
-    rib.quad(
-      rib.vert(L.x, L.y, L.z, c),
-      rib.vert(R.x, R.y, R.z, c),
-      rib.vert(L2.x, L2.y, L2.z, c),
-      rib.vert(R2.x, R2.y, R2.z, c),
-    )
-  }
-}
-
-function addLipDrop(track: GpTrack, rib: Ribbon) {
-  mix(track, 666, scratch)
-  const a = scratch
-  edge(a, -a.leftW - 1.2, 0, L)
-  edge(a, a.rightW + 1.2, 0, R)
-  const y0 = a.y
-  const i0 = rib.vert(L.x, y0, L.z, CLIFF)
-  const i1 = rib.vert(R.x, y0, R.z, CLIFF)
-  const i2 = rib.vert(L.x + a.tx * 1.4, -5.4, L.z + a.tz * 1.4, GORGE)
-  const i3 = rib.vert(R.x + a.tx * 1.4, -5.4, R.z + a.tz * 1.4, GORGE)
-  rib.quad(i0, i1, i2, i3)
-  mix(track, landingEdge, scratch)
-  const b = scratch
-  edge(b, -b.leftW - 1.2, 0, L)
-  edge(b, b.rightW + 1.2, 0, R)
-  const j0 = rib.vert(L.x, b.y, L.z, CLIFF)
-  const j1 = rib.vert(R.x, b.y, R.z, CLIFF)
-  const j2 = rib.vert(L.x - b.tx * 1.4, -5.4, L.z - b.tz * 1.4, GORGE)
-  const j3 = rib.vert(R.x - b.tx * 1.4, -5.4, R.z - b.tz * 1.4, GORGE)
-  rib.quad(j1, j0, j3, j2)
-}
-
-function addGorgeFloor(track: GpTrack, rib: Ribbon) {
-  const river = new T.Color('#2f8ea0')
-  const river2 = new T.Color('#246878')
-  const bed = new T.Color('#3a4a40')
-  const bands = [-36, -14, 14, 36]
-  let prev: number[] = []
-  for (let s = 656; s <= 792; s += 2) {
-    mix(track, s, scratch)
-    const row: number[] = []
-    for (let i = 0; i < bands.length; i++) {
-      const lat = bands[i]
-      edge(scratch, lat, 0, L)
-      const col = Math.abs(lat) < 12 ? river : Math.abs(lat) < 22 ? river2 : bed
-      const y = Math.abs(lat) < 12 ? -5.15 : -5.45
-      row.push(rib.vert(L.x, y, L.z, col))
-    }
-    if (prev.length)
-      for (let i = 0; i < bands.length - 1; i++)
-        rib.quad(prev[i], prev[i + 1], row[i], row[i + 1])
-    prev = row
-  }
-}
-
-function nearestRoad(track: GpTrack, x: number, z: number) {
-  const samples = track.samples
-  let best = 1e9
-  let roadY = 0
-  let roadS = 0
-  let glide = 1e9
-  for (let k = 0; k < samples.length; k += 2) {
-    const s = samples[k]
-    const dx = s.x - x
-    const dz = s.z - z
-    const d2 = dx * dx + dz * dz
-    if (s.s > 668 && s.s < 760) {
-      if (d2 < glide) glide = d2
-      continue
-    }
-    if (d2 < best) {
-      best = d2
-      roadY = s.y
-      roadS = s.s
-    }
-  }
-  return { dist: Math.sqrt(best), roadY, roadS, glide: Math.sqrt(glide) }
-}
-
-export function groundY(track: GpTrack, x: number, z: number) {
-  const hit = nearestRoad(track, x, z)
-  let y = -2.6 + hash(x * 0.17 + z * 0.11) * 0.55 + Math.sin(x * 0.04) * 0.35
-  const inGorge = hit.glide < 58 && hit.dist > 8
-  if (inGorge) {
-    const t = Math.min(1, (1 - hit.glide / 58) * 1.15)
-    y = y * (1 - t) + -5.6 * t
-  }
-  mix(track, 714, scratch)
-  const fx = scratch.x + scratch.nx * 34
-  const fz = scratch.z + scratch.nz * 34
-  const fd = Math.hypot(x - fx, z - fz)
-  if (fd < 28) {
-    const t = 1 - fd / 28
-    y = y * (1 - t) + -5.35 * t
-  }
-  if (hit.roadS >= 800 && hit.roadS <= 904) y = Math.min(y, hit.roadY - 0.85)
-  if (!inGorge && fd >= 28 && hit.dist < 38) {
-    const t = 1 - hit.dist / 38
-    const bed =
-      hit.roadS >= 800 && hit.roadS <= 904 ? hit.roadY - 0.9 : hit.roadY - 1.45
-    y = y * (1 - t) + bed * t
-  }
-  if (!inGorge && fd >= 22 && hit.dist < 16) y = Math.min(y, hit.roadY - 1.25)
-  if (hit.roadS >= 400 && hit.roadS <= 442 && hit.dist < 26)
-    y = Math.min(y, -3.2)
-  if (hit.roadS >= 930 && hit.roadS <= 1010 && hit.dist < 22)
-    y = Math.min(y, hit.roadY - 1.4)
-  return y
-}
-
-function terrain(track: GpTrack) {
-  const geo = new T.PlaneGeometry(560, 680, 64, 76)
-  geo.rotateX(-Math.PI / 2)
-  geo.translate(-8, 0, 76)
-  const pos = geo.getAttribute('position')
-  for (let i = 0; i < pos.count; i++)
-    pos.setY(i, groundY(track, pos.getX(i), pos.getZ(i)))
-  geo.computeVertexNormals()
-  paintFn(geo, (_i, x, y, z, c) => {
-    if (y < -4.4) c.set('#1e4a48')
-    else if (y > 12) c.set('#2a5e28')
-    else if (y > 4)
-      c.set(hash(x * 0.17 + z * 0.11) > 0.5 ? '#2f6a2c' : '#245824')
-    else c.set(hash(x * 0.2 + z * 0.13) > 0.5 ? '#2f7a32' : '#246428')
-  })
-  return meshOf(geo)
-}
-
-function skirt() {
-  const geo = new T.CircleGeometry(520, 40)
-  geo.rotateX(-Math.PI / 2)
-  geo.translate(-8, -7.2, 76)
-  paintFn(geo, (_i, x, _y, z, c) => {
-    c.set(hash(x * 0.05 + z * 0.04) > 0.5 ? '#245824' : '#1e4a28')
-  })
-  return meshOf(geo)
-}
-
-export function buildCourse(track: GpTrack) {
-  const root = new T.Group()
-  root.add(skirt())
-  root.add(terrain(track))
-  const asphalt = canvasTex(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#d8d2c6'
-      ctx.fillRect(0, 0, w, h)
-      for (let i = 0; i < 1400; i++) {
-        const g = 90 + ((hash(i * 1.7) * 80) | 0)
-        ctx.fillStyle = `rgba(${g},${g - 4},${g - 10},0.42)`
-        ctx.fillRect(hash(i * 3) * w, hash(i * 5) * h, 2, 2)
-      }
-      ctx.fillStyle = 'rgba(40,36,32,0.12)'
-      ctx.fillRect(w * 0.42, 0, w * 0.16, h)
-      for (let i = 0; i < 18; i++) {
-        ctx.strokeStyle = `rgba(50,46,40,${0.08 + hash(i) * 0.1})`
-        ctx.beginPath()
-        ctx.moveTo(hash(i * 4) * w, 0)
-        ctx.lineTo(hash(i * 6) * w, h)
-        ctx.stroke()
-      }
+  const leap: Look = {
+    ...planks,
+    paint: (p, u) => {
+      // Arrows of light point at the lip.
+      const v = (p.s + Math.abs(u) * 5) % 8
+      return v < 2.6 && Math.abs(u) < 0.9 ? '#ffd24a' : planks.paint(p, u, 0)
     },
-    true,
+    kerb: (p) => stripes(p),
+  }
+  const bed: Look = {
+    kind: KIND.rock,
+    paint: (p, u) => pick(SAND, p.i * 1.9 + Math.round(u * 6)),
+    kerb: () => null,
+    line: null,
+    shoulder: (p, side) => pick(['#8d9a72', '#7d8a68'], p.i + side),
+  }
+  const cliff: Look = {
+    ...bed,
+    paint: (p, u) => pick(CANYON, p.i * 1.1 + Math.round(u * 5)),
+    shoulder: (p, side) => pick(CANYON, p.i * 1.3 + side),
+  }
+  const yard: Look = {
+    ...asphalt,
+    kind: KIND.road,
+    paint: (p, u) =>
+      Math.abs(u) < 0.42
+        ? pick(['#6b6a6c', '#656468'], p.i + u)
+        : pick(['#7a7672', '#827d76'], p.i * 2.1 + u),
+    shoulder: (p, side) => pick(['#d9b677', '#cfa967'], p.i * 3 + side),
+  }
+  const timber = spanOf(track, 'timber')
+  const creek = spanOf(track, 'creek')
+  const trestle = spanOf(track, 'trestle')
+  const mill = spanOf(track, 'mill')
+  const flights = spanOf(track, 'leap')
+  const lip = track.glide[0].s
+  const water = track.water[0]
+  return (p) => {
+    const s = p.s
+    if (s >= timber.s0 && s < creek.s0) return dirt
+    if (s >= creek.s0 && s < creek.s1) return s < 368 ? dirt : planks
+    if (s >= trestle.s0 && s < trestle.s1) return planks
+    if (s >= flights.s0 && s < lip) return leap
+    if (s >= lip && s < water.s0 + 6) return cliff
+    if (s >= water.s0 && s < water.s1) return bed
+    if (s >= mill.s0 && s < mill.s1) return yard
+    return asphalt
+  }
+}
+
+/** Two metres of road, as separate flat cells so that every colour is crisp. */
+function cell(
+  bag: Bag,
+  a: GpSample,
+  b: GpSample,
+  a0: number,
+  a1: number,
+  b0: number,
+  b1: number,
+  h0: number,
+  h1: number,
+  color: string,
+  land: Land,
+  tint = 1,
+) {
+  put(a, a0, h0, A)
+  put(a, a1, h1, B)
+  put(b, b0, h0, C)
+  put(b, b1, h1, D)
+  const c = ink(color)
+  bag.quad(
+    bag.vert(A.x, A.y, A.z, c, tint * land.shadeAt(A.x, A.z)),
+    bag.vert(B.x, B.y, B.z, c, tint * land.shadeAt(B.x, B.z)),
+    bag.vert(C.x, C.y, C.z, c, tint * land.shadeAt(C.x, C.z)),
+    bag.vert(D.x, D.y, D.z, c, tint * land.shadeAt(D.x, D.z)),
   )
-  asphalt.repeat.set(2.4, 2.4)
-  const roadMat = lambertMap.clone()
-  roadMat.map = asphalt
+}
+
+const LANES = [-1, -0.62, -0.3, 0.3, 0.62, 1]
+
+function road(track: GpTrack, land: Land, plot: Plot, surface: RoadSurface) {
+  const look = looks(track)
+  const water = track.water[0]
   const n = track.samples.length
-  const surface = new RoadSurface()
-  const chunk = Math.ceil(n / 4)
-  for (let c = 0; c < 4; c++) {
-    const road = new Ribbon()
-    const curb = new Ribbon()
-    const sh = new Ribbon()
-    addRoadStrip(track, c * chunk, Math.min(n, (c + 1) * chunk), road, curb, sh)
-    for (const part of [road, curb, sh]) surface.add(part)
-    if (road.idx.length) root.add(meshOf(road.geo(true), roadMat))
-    if (sh.idx.length) root.add(meshOf(sh.geo()))
-    if (curb.idx.length) root.add(meshOf(curb.geo(), lambertD))
-  }
-  const walls = new Ribbon()
-  const cliffs = new Ribbon()
-  const gorge = new Ribbon()
-  addWalls(track, walls, cliffs, gorge)
-  if (walls.idx.length) root.add(meshOf(walls.geo(), lambertD))
-  if (cliffs.idx.length) root.add(meshOf(cliffs.geo(), lambertD))
-  const rocks = new Ribbon()
-  addCliffRocks(track, rocks)
-  if (rocks.idx.length) root.add(meshOf(rocks.geo(), lambertD))
-  if (gorge.idx.length) root.add(meshOf(gorge.geo(), lambertD))
-  const floor = new Ribbon()
-  addGorgeFloor(track, floor)
-  addLipDrop(track, floor)
-  if (floor.idx.length) root.add(meshOf(floor.geo(), lambertD))
-  const bridge = new Ribbon()
-  const deck = new Ribbon()
-  addBridge(track, bridge, deck)
-  addRamp(track, deck)
-  surface.add(deck)
-  root.add(meshOf(deck.geo(), lambertD))
-  root.add(meshOf(bridge.geo(), lambertD))
-  const creek = new Ribbon()
-  addCreek(track, creek)
-  addLaunchChevrons(track, creek)
-  addStartLine(track, creek)
-  root.add(meshOf(creek.geo(), lambertD))
-
-  const wet = canvasTex(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#3d4a62'
-    ctx.fillRect(0, 0, w, h)
-    for (let i = 0; i < 80; i++) {
-      ctx.fillStyle = `rgba(180,210,230,${0.04 + hash(i) * 0.08})`
-      ctx.fillRect(hash(i * 3) * w, hash(i * 5) * h, 18, 3)
+  const drive = new Bag()
+  for (let i = 0; i < n; i++) {
+    const a = track.samples[i]
+    const b = track.samples[(i + 1) % n]
+    const [near, far] = plot.at(a.s)
+    const l = look(a)
+    const wet = a.s >= water.s0 - 2 && a.s < water.s1 ? 1 : 0
+    const start = near.pos.length
+    const from = near.idx.length
+    near.kind = l.kind
+    near.wet = wet
+    const w = (p: GpSample, u: number) => u * (u < 0 ? p.leftW : p.rightW)
+    for (let k = 0; k + 1 < LANES.length; k++) {
+      const u0 = LANES[k]
+      const u1 = LANES[k + 1]
+      const mid = (u0 + u1) / 2
+      cell(
+        near,
+        a,
+        b,
+        w(a, u0),
+        w(a, u1),
+        w(b, u0),
+        w(b, u1),
+        0,
+        0,
+        l.paint(a, mid, k),
+        land,
+      )
     }
-  })
-  const wetMat = new T.MeshLambertMaterial({
-    map: wet,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-  })
-  const wetMesh = new T.Mesh(new T.PlaneGeometry(1, 1), wetMat)
-  wetMesh.visible = false
-  root.add(wetMesh)
+    const kerbs = [l.kerb(a, -1), l.kerb(a, 1)]
+    for (const side of [-1, 1]) {
+      const kerb = kerbs[side < 0 ? 0 : 1]
+      const ea = side < 0 ? -a.leftW : a.rightW
+      const eb = side < 0 ? -b.leftW : b.rightW
+      const oa = side * reach(a, side)
+      const ob = side * reach(b, side)
+      near.kind = kerb ? KIND.plain : l.kind
+      if (kerb) {
+        const ia = ea - side * 0.55
+        const ib = eb - side * 0.55
+        if (side < 0) cell(near, a, b, ea, ia, eb, ib, 0.09, 0.02, kerb, land)
+        else cell(near, a, b, ia, ea, ib, eb, 0.02, 0.09, kerb, land)
+      }
+      near.kind = l === planksOf(l) ? l.kind : wet ? KIND.rock : KIND.leaf
+      const tone = l.shoulder(a, side)
+      const lift = kerb ? 0.07 : 0
+      if (side < 0) cell(near, a, b, oa, ea, ob, eb, 0, lift, tone, land)
+      else cell(near, a, b, ea, oa, eb, ob, lift, 0, tone, land)
+    }
+    drive.pos = near.pos.slice(start)
+    drive.idx = near.idx.slice(from).map((v) => v - start / 3)
+    surface.add(drive)
+    if (l.line) {
+      near.kind = KIND.plain
+      if (i % 4 < 2)
+        cell(near, a, b, -0.13, 0.13, -0.13, 0.13, 0.02, 0.02, l.line, land)
+    }
+    near.kind = KIND.plain
+    near.wet = 0
 
-  return {
-    root,
-    surface,
-    setWet(lap: number) {
-      wetMat.opacity = lap >= 2 ? 0.18 : 0
-    },
+    if (i % 2) continue
+    const c = track.samples[(i + 2) % n]
+    far.wet = wet
+    far.kind = l.kind
+    for (const side of [-1, 1]) {
+      const ea = side < 0 ? -a.leftW : a.rightW
+      const ec = side < 0 ? -c.leftW : c.rightW
+      const tone = l.paint(a, side * 0.5, 0)
+      if (side < 0) cell(far, a, c, ea, 0, ec, 0, 0, 0, tone, land)
+      else cell(far, a, c, 0, ea, 0, ec, 0, 0, tone, land)
+      const oa = side * reach(a, side)
+      const oc = side * reach(c, side)
+      const edge = kerbs[0] ?? l.shoulder(a, side)
+      if (side < 0) cell(far, a, c, oa, ea, oc, ec, 0, 0.05, edge, land)
+      else cell(far, a, c, ea, oa, ec, oc, 0.05, 0, edge, land)
+    }
+    far.kind = KIND.plain
+    far.wet = 0
   }
+}
+
+/** Wooden looks keep their planks out to the edge. */
+function planksOf(l: Look) {
+  return l.kind === KIND.wood ? l : null
+}
+
+function startLine(track: GpTrack, plot: Plot, land: Land) {
+  const a = track.samples[0]
+  const b = track.samples[1]
+  plot.both(0, (bag) => {
+    for (let row = 0; row < 2; row++)
+      for (let k = 0; k < 16; k++) {
+        const w = (a.leftW + a.rightW) / 16
+        const lat = -a.leftW + k * w
+        const mid = (p: GpSample) => ({ ...p })
+        const p0 = mid(a)
+        const p1 = mid(b)
+        for (const key of ['x', 'y', 'z'] as const) {
+          const d = b[key] - a[key]
+          p0[key] = a[key] + d * row * 0.5
+          p1[key] = a[key] + d * (row + 1) * 0.5
+        }
+        const tone = (k + row) % 2 ? '#fffaf0' : '#1d2333'
+        cell(bag, p0, p1, lat, lat + w, lat, lat + w, 0.035, 0.035, tone, land)
+      }
+  })
+}
+
+type Rung = [out: number, y: number, color: string, kind: number]
+
+/** What stands beside the road at one station, from its edge outward. */
+function beside(p: GpSample, side: number, land: Land, room: number): Rung[] {
+  const lat = side * reach(p, side)
+  const foot = p.y - p.ny * lat
+  const bank = bankAt(p, side)
+  const climb = bank - foot
+  const at = (out: number) => {
+    const x = p.x - p.nx * (lat + side * out)
+    const z = p.z - p.nz * (lat + side * out)
+    return land.height(x, z)
+  }
+  const wide = (out: number) => Math.min(out, room)
+  const n = p.i * 4 + (side < 0 ? 0 : 2)
+  const rough = (k: number, m: number) => hash(n * 3.7 + k * 11) * m
+  const grass = pick(rocky(p, side) ? FOREST : GRASS, n)
+  if (climb > 1.4) {
+    const canyon = p.level < 0 || climb > 16
+    const tones = canyon ? CANYON : ROCK
+    const tone = (k: number) => pick(tones, n * 1.7 + k * 5.3)
+    const out: Rung[] = [[0, foot - 0.2, tone(0), KIND.rock]]
+    const steps = climb > 16 ? 5 : climb > 7 ? 3 : 2
+    const lean = climb > 16 ? 0.12 : 0.24
+    // Below water a ledge at the surface hides the seam.
+    if (p.level < 0 && foot < -1)
+      out.push([wide(0.3 + rough(1, 0.5)), 0.5, '#4c5a4a', KIND.rock])
+    const base = out[out.length - 1][1]
+    for (let k = 1; k <= steps; k++) {
+      const u = k / steps
+      const jut = k % 2 ? 1.1 : 0.2
+      out.push([
+        wide(0.4 + u * (bank - base) * lean + jut + rough(k, 1.1)),
+        base +
+          (bank - base) * u * (k === steps ? 1 : 0.92 + rough(k + 7, 0.12)),
+        tone(k),
+        KIND.rock,
+      ])
+    }
+    const rim = out[out.length - 1][0]
+    out.push([wide(rim + 1.6), bank + 0.35 + rough(9, 0.5), grass, KIND.leaf])
+    out.push([
+      wide(rim + 5),
+      Math.max(at(rim + 5) + 0.3, bank * 0.9),
+      grass,
+      KIND.leaf,
+    ])
+    out.push([wide(rim + 16), at(rim + 16) - 0.7, grass, KIND.leaf])
+    return out
+  }
+  if (climb < -1.4)
+    return [
+      [0, foot - 0.05, grass, KIND.leaf],
+      [wide(1), foot - 0.25, grass, KIND.leaf],
+      [
+        wide(1.6 - climb * 0.75),
+        bank + 0.1,
+        pick(['#8b7a5a', '#7f7356'], n),
+        KIND.rock,
+      ],
+      [wide(9 - climb * 0.75), at(9 - climb * 0.75) + 0.15, grass, KIND.leaf],
+      [wide(17 - climb), at(17 - climb) - 0.7, grass, KIND.leaf],
+    ]
+  return [
+    [0, foot - 0.02, grass, KIND.leaf],
+    [wide(2), foot - 0.12, grass, KIND.leaf],
+    [wide(6), at(6) + 0.12, grass, KIND.leaf],
+    [wide(13), at(13) - 0.7, grass, KIND.leaf],
+  ]
+}
+
+/** Metres of free ground on the inside of a bend, before its centre. */
+function roomFor(track: GpTrack, i: number, side: number) {
+  const n = track.samples.length
+  const a = track.samples[(i - 4 + n) % n]
+  const b = track.samples[(i + 4) % n]
+  let turn = b.yaw - a.yaw
+  if (turn > Math.PI) turn -= Math.PI * 2
+  if (turn < -Math.PI) turn += Math.PI * 2
+  if (turn * side <= 0.02) return Infinity
+  return Math.max(
+    0.6,
+    (16 / Math.abs(turn) - reach(track.samples[i], side)) * 0.92,
+  )
+}
+
+function verges(track: GpTrack, land: Land, plot: Plot) {
+  const n = track.samples.length
+  const trestle = spanOf(track, 'trestle')
+  const skip = (s: number) => s >= trestle.s0 + 4 && s < 506
+  for (const side of [-1, 1])
+    for (const [level, step] of [
+      [0, 2],
+      [1, 4],
+    ] as const) {
+      const rungs: (Rung[] | null)[] = []
+      for (let i = 0; i < n; i += step) {
+        const p = track.samples[i]
+        rungs.push(
+          skip(p.s) ? null : beside(p, side, land, roomFor(track, i, side)),
+        )
+      }
+      for (let k = 0; k < rungs.length; k++) {
+        const i = k * step
+        const p = track.samples[i]
+        const q = track.samples[(i + step) % n]
+        const a = rungs[k]
+        const b = rungs[(k + 1) % rungs.length]
+        if (!a || !b) continue
+        const bag = plot.at(p.s)[level]
+        const last = Math.max(a.length, b.length) - 1
+        // Two profiles of different length share their ends.
+        const rung = (list: Rung[], j: number) =>
+          list[Math.round((j * (list.length - 1)) / last)]
+        const spot = (s: GpSample, r: Rung, o: V3) => {
+          const lat = side * (reach(s, side) + r[0])
+          o.x = s.x - s.nx * lat
+          o.y = r[1]
+          o.z = s.z - s.nz * lat
+          return o
+        }
+        const sunk = p.level < 0
+        for (let j = 0; j < last; j++) {
+          const r = rung(a, j + 1)
+          spot(p, rung(a, j), A)
+          spot(p, r, B)
+          spot(q, rung(b, j), C)
+          spot(q, rung(b, j + 1), D)
+          bag.kind = r[3]
+          bag.wet = sunk && j < 2 ? 1 : 0
+          const c = ink(r[2])
+          const steep = r[3] === KIND.rock ? 0.86 + hash2(i, j) * 0.24 : 1
+          const lit = (o: V3) => steep * land.shadeAt(o.x, o.z)
+          const va = bag.vert(A.x, A.y, A.z, c, lit(A) * (j ? 1 : 0.8))
+          const vb = bag.vert(B.x, B.y, B.z, c, lit(B))
+          const vc = bag.vert(C.x, C.y, C.z, c, lit(C) * (j ? 1 : 0.8))
+          const vd = bag.vert(D.x, D.y, D.z, c, lit(D))
+          if (side < 0) bag.quad(vb, va, vd, vc)
+          else bag.quad(va, vb, vc, vd)
+        }
+        bag.kind = KIND.plain
+        bag.wet = 0
+      }
+    }
+}
+
+/** A straight run of rail, board or beam between two stations. */
+function beam(
+  bag: Bag,
+  p: GpSample,
+  q: GpSample,
+  latP: number,
+  latQ: number,
+  y0: number,
+  y1: number,
+  thick: number,
+  color: string,
+) {
+  const c = ink(color)
+  const h = thick / 2
+  const v: number[] = []
+  for (const [s, lat] of [
+    [p, latP],
+    [q, latQ],
+  ] as const)
+    for (const [o, y] of [
+      [-h, y0],
+      [h, y0],
+      [h, y1],
+      [-h, y1],
+    ] as const) {
+      put(s, lat + o, y, A)
+      v.push(bag.vert(A.x, A.y, A.z, c, y === y0 && y1 - y0 > 0.5 ? 0.85 : 1))
+    }
+  for (let k = 0; k < 4; k++) {
+    const m = (k + 1) % 4
+    bag.idx.push(v[k], v[k + 4], v[m + 4], v[k], v[m + 4], v[m])
+  }
+}
+
+/** Fences, boards and arrows along every edge that is not a rock face. */
+function rails(track: GpTrack, plot: Plot) {
+  const n = track.samples.length
+  const lip = track.glide[0].s
+  const water = track.water[0]
+  const trestle = spanOf(track, 'trestle')
+  const home = spanOf(track, 'home')
+  for (let i = 0; i < n; i += 2) {
+    const p = track.samples[i]
+    const q = track.samples[(i + 2) % n]
+    if (p.s >= lip - 2 && p.s < water.s1 + 6) continue
+    const [near, far] = plot.at(p.s)
+    const onTrestle = p.s >= trestle.s0 && p.s < trestle.s1
+    for (const side of [-1, 1]) {
+      const foot = p.y - p.ny * side * reach(p, side)
+      const climb = bankAt(p, side) - foot
+      if (climb > 1.4 && !onTrestle) continue
+      const lp = side * (reach(p, side) + 0.25)
+      const lq = side * (reach(q, side) + 0.25)
+      const bend = Math.abs(p.bank) > 0.06 && p.bank * side > 0
+      if (onTrestle) {
+        near.kind = KIND.wood
+        beam(near, p, q, lp, lq, 0.95, 1.12, 0.16, '#d9a05f')
+        beam(near, p, q, lp, lq, 0.45, 0.58, 0.1, '#a8703f')
+        put(p, lp, 0, A)
+        near.box('#8f5a33', A.x, A.y + 0.55, A.z, 0.2, 1.15, 0.2)
+        far.kind = KIND.wood
+        beam(far, p, q, lp, lq, 0.5, 1.12, 0.12, '#c08a50')
+      } else if (bend) {
+        // Boards with arrows on the outside of a corner.
+        const tone = (i >> 1) % 2 ? RED : CREAM
+        for (const bag of [near, far])
+          beam(bag, p, q, lp, lq, 0.1, 1.05, 0.22, tone)
+        beam(near, p, q, lp, lq, 1.05, 1.18, 0.3, '#2a3350')
+      } else if (p.s < 102 || p.s >= home.s0) {
+        const tone = pick(
+          ['#1f8bd6', '#ffc531', '#e5382f', '#2fae5e', '#fff3dc'],
+          i * 1.37,
+        )
+        beam(near, p, q, lp, lq, 0.12, 0.8, 0.18, tone)
+        beam(near, p, q, lp, lq, 0.8, 0.9, 0.28, '#fff8e8')
+        beam(far, p, q, lp, lq, 0.12, 0.9, 0.18, tone)
+      } else {
+        near.kind = KIND.wood
+        beam(near, p, q, lp, lq, 0.62, 0.82, 0.12, '#caa06a')
+        beam(near, p, q, lp, lq, 0.24, 0.42, 0.1, '#b48a58')
+        put(p, lp + side * 0.12, 0, A)
+        near.box('#7d5233', A.x, A.y + 0.35, A.z, 0.22, 1.1, 0.22)
+        far.kind = KIND.wood
+        beam(far, p, q, lp, lq, 0.3, 0.82, 0.1, '#b98f5c')
+      }
+      near.kind = far.kind = KIND.plain
+    }
+  }
+}
+
+/** Timber bents under the trestle, down to the ravine floor. */
+function trestleLegs(track: GpTrack, land: Land, plot: Plot) {
+  const span = spanOf(track, 'trestle')
+  for (let s = span.s0 + 2; s < span.s1 - 6; s += 6) {
+    const p = track.samples[Math.round(s / 2)]
+    const [near, far] = plot.at(s)
+    const lats = [-6, -2.1, 2.1, 6]
+    const floor = (lat: number, spread: number) => {
+      put(p, lat * spread, 0, A)
+      return land.height(A.x, A.z) - 0.6
+    }
+    for (const bag of [near, far]) {
+      bag.kind = KIND.wood
+      for (const lat of bag === near ? lats : [-6, 6]) {
+        const y = floor(lat, 1.35)
+        put(p, lat, -0.3, B)
+        put(p, lat * 1.35, 0, C)
+        if (y > B.y - 0.6) continue
+        bag.tube('#8a5a36', C.x, y, C.z, 0.36, B.x, B.y, B.z, 0.28, 4, false)
+      }
+    }
+    // Cross braces, one storey for every 4 m of height.
+    const low = Math.min(floor(-6, 1.35), floor(6, 1.35))
+    const deep = p.y - 0.5 - low
+    const storeys = Math.max(1, Math.round(deep / 4))
+    if (deep > 1.6)
+      for (let k = 0; k < storeys; k++) {
+        const y0 = low + (deep * k) / storeys
+        const y1 = low + (deep * (k + 1)) / storeys
+        const w0 = 6 * (1.35 - (0.35 * k) / storeys)
+        const w1 = 6 * (1.35 - (0.35 * (k + 1)) / storeys)
+        put(p, -w0, 0, A)
+        put(p, w1, 0, B)
+        near.tube('#a9713f', A.x, y0, A.z, 0.13, B.x, y1, B.z, 0.13, 3, false)
+        put(p, w0, 0, A)
+        put(p, -w1, 0, B)
+        near.tube('#a9713f', A.x, y0, A.z, 0.13, B.x, y1, B.z, 0.13, 3, false)
+        put(p, -w1, 0, A)
+        put(p, w1, 0, B)
+        near.tube('#95613a', A.x, y1, A.z, 0.16, B.x, y1, B.z, 0.16, 3, false)
+      }
+    near.kind = far.kind = KIND.plain
+  }
+  // A deep edge beam hides the underside.
+  for (let i = span.s0 / 2; i < span.s1 / 2; i += 2) {
+    const p = track.samples[i]
+    const q = track.samples[i + 2]
+    for (const side of [-1, 1])
+      plot.both(p.s, (bag) => {
+        bag.kind = KIND.wood
+        const lp = side * reach(p, side)
+        const lq = side * reach(q, side)
+        beam(bag, p, q, lp, lq, -0.62, -0.02, 0.3, '#7d4f2e')
+        bag.kind = KIND.plain
+      })
+  }
+}
+
+function sampleAt(track: GpTrack, s: number): GpSample {
+  const n = track.samples.length
+  const i = Math.floor(s / 2) % n
+  const a = track.samples[i]
+  const b = track.samples[(i + 1) % n]
+  const u = s / 2 - Math.floor(s / 2)
+  const out = { ...a }
+  for (const k of ['x', 'y', 'z', 'nx', 'ny', 'nz', 'leftW', 'rightW'] as const)
+    out[k] = a[k] + (b[k] - a[k]) * u
+  out.s = s
+  return out
+}
+
+/** Raised lanes: overpass, boardwalk and landing stage. */
+function decks(track: GpTrack, land: Land, plot: Plot, surface: RoadSurface) {
+  for (const d of track.decks) {
+    const mid = (d.s0 + d.s1) / 2
+    const dock = track.water.some((w) => mid > w.s0 && mid < w.s1)
+    const tones = dock
+      ? ['#d8a765', '#c99554', '#e0b273']
+      : ['#c98d52', '#b97c44', '#d49a5e']
+    const step = 2
+    const top = new Bag()
+    for (let s = d.s0; s < d.s1; s += step) {
+      const p = sampleAt(track, s)
+      const q = sampleAt(track, Math.min(d.s1, s + step))
+      const h0 = keyed(d.rise, p.s)
+      const h1 = keyed(d.rise, q.s)
+      const k = Math.round(s / step)
+      const a = { ...p, y: p.y + h0 }
+      const b = { ...q, y: q.y + h1 }
+      const [near, far] = plot.at(s)
+      const start = near.pos.length
+      const from = near.idx.length
+      for (const bag of [near, far]) {
+        bag.kind = KIND.wood
+        cell(
+          bag,
+          a,
+          b,
+          d.lat0,
+          d.lat1,
+          d.lat0,
+          d.lat1,
+          0.01,
+          0.01,
+          tones[k % 3],
+          land,
+        )
+      }
+      top.pos = near.pos.slice(start)
+      top.idx = near.idx.slice(from).map((v) => v - start / 3)
+      surface.add(top)
+      for (const [lat, side] of [
+        [d.lat0, -1],
+        [d.lat1, 1],
+      ] as const) {
+        if (Math.max(h0, h1) < 0.3) continue
+        plot.both(s, (bag) => {
+          bag.kind = KIND.wood
+          beam(bag, a, b, lat, lat, -0.42, 0.02, 0.24, '#8f5a33')
+        })
+        if (d.rail) {
+          near.kind = KIND.plain
+          beam(near, a, b, lat, lat, 0.7, 0.85, 0.14, CREAM)
+          beam(near, a, b, lat, lat, 0.3, 0.42, 0.1, RED)
+          if (k % 2 === 0) {
+            put(a, lat, 0, A)
+            near.box('#2a3350', A.x, A.y + 0.4, A.z, 0.16, 0.9, 0.16)
+          }
+          beam(far, a, b, lat, lat, 0.3, 0.85, 0.12, CREAM)
+        } else
+          beam(
+            near,
+            a,
+            b,
+            lat - side * 0.12,
+            lat - side * 0.12,
+            0.02,
+            0.14,
+            0.24,
+            dock ? '#ffd24a' : '#e9c88e',
+          )
+        near.kind = far.kind = KIND.plain
+      }
+      if (k % 3 === 0 && h0 > 0.7) legs(track, d, p, h0, land, near, far)
+    }
+    deckEnd(track, d, plot, land)
+  }
+}
+
+function legs(
+  track: GpTrack,
+  d: GpDeck,
+  p: GpSample,
+  h: number,
+  land: Land,
+  near: Bag,
+  far: Bag,
+) {
+  // Nothing may stand on the railway.
+  const train = track.hazards.find((z) => z.kind === 'train')
+  if (train && Math.abs(p.s - train.s) < 3.4) return
+  for (const lat of [d.lat0 + 0.3, d.lat1 - 0.3]) {
+    put(p, lat, 0, A)
+    const out = lat > reach(p, 1) || lat < -reach(p, -1)
+    const foot = out ? land.height(A.x, A.z) - 0.5 : A.y - 0.3
+    for (const bag of [near, far]) {
+      bag.kind = KIND.wood
+      bag.wet = foot < -2 ? 1 : 0
+      bag.tube(
+        '#7d5233',
+        A.x,
+        foot,
+        A.z,
+        0.24,
+        A.x,
+        A.y + h - 0.3,
+        A.z,
+        0.2,
+        4,
+        false,
+      )
+      bag.wet = 0
+      bag.kind = KIND.plain
+    }
+  }
+}
+
+/** Closes the drop at a deck's far end. */
+function deckEnd(track: GpTrack, d: GpDeck, plot: Plot, land: Land) {
+  const h = keyed(d.rise, d.s1)
+  if (h < 0.4) return
+  const p = sampleAt(track, d.s1)
+  plot.both(d.s1 - 1, (bag) => {
+    bag.kind = KIND.wood
+    put(p, d.lat0, h, A)
+    put(p, d.lat1, h, B)
+    put(p, d.lat0, -0.2, C)
+    put(p, d.lat1, -0.2, D)
+    const c = ink('#8f5a33')
+    const v = [A, B, C, D].map((o) =>
+      bag.vert(o.x, o.y, o.z, c, land.shadeAt(o.x, o.z)),
+    )
+    bag.quad(v[0], v[1], v[2], v[3])
+    bag.kind = KIND.plain
+  })
+}
+
+/** Solid islands. Their sides match what a kart can hit. */
+function blocks(track: GpTrack, plot: Plot, land: Land) {
+  for (const b of track.blocks) {
+    if (b.look === 'cedar') cedars(track, b, plot, land)
+    else boulder(track, b, plot)
+  }
+}
+
+function cedars(track: GpTrack, b: GpBlock, plot: Plot, land: Land) {
+  const w = (b.lat1 - b.lat0) / 2
+  for (let s = b.s0; s < b.s1; s += 2) {
+    const p = sampleAt(track, s)
+    const q = sampleAt(track, s + 2)
+    // The island narrows to a rounded nose at either end.
+    const taper = (at: number) =>
+      w * Math.sqrt(ease(0, 7, at - b.s0) * ease(0, 7, b.s1 - at) + 0.02)
+    const wp = taper(s)
+    const wq = taper(s + 2)
+    const stripe = Math.min(s - b.s0, b.s1 - s) < 7
+    for (const bag of plot.at(s)) {
+      const edge = stripe ? ((s / 2) % 2 ? RED : CREAM) : '#8b7f86'
+      bag.kind = stripe ? KIND.plain : KIND.rock
+      cell(bag, p, q, -wp, -wp + 0.3, -wq, -wq + 0.3, 0, 0.5, edge, land)
+      cell(bag, p, q, wp - 0.3, wp, wq - 0.3, wq, 0.5, 0, edge, land)
+      bag.kind = KIND.leaf
+      cell(
+        bag,
+        p,
+        q,
+        -wp + 0.3,
+        0,
+        -wq + 0.3,
+        0,
+        0.5,
+        0.95,
+        pick(FOREST, s),
+        land,
+        0.8,
+      )
+      cell(
+        bag,
+        p,
+        q,
+        0,
+        wp - 0.3,
+        0,
+        wq - 0.3,
+        0.95,
+        0.5,
+        pick(FOREST, s + 1),
+        land,
+        0.8,
+      )
+      bag.kind = KIND.plain
+    }
+  }
+}
+
+function boulder(track: GpTrack, b: GpBlock, plot: Plot) {
+  const mid = (b.lat0 + b.lat1) / 2
+  const half = (b.lat1 - b.lat0) / 2
+  const long = (b.s1 - b.s0) / 2
+  const p = sampleAt(track, (b.s0 + b.s1) / 2)
+  put(p, mid, 0, A)
+  const base = A.y - 0.6
+  const top = b.top ?? base + 20
+  const rings = Math.max(2, Math.round((top - base) / 4.5))
+  const sides = 9
+  const cos = Math.cos(p.yaw)
+  const sin = Math.sin(p.yaw)
+  plot.both(p.s, (bag) => {
+    bag.kind = KIND.rock
+    const grid: V3[][] = []
+    for (let r = 0; r <= rings; r++) {
+      const u = r / rings
+      const y = base + (top - base) * u
+      const slim = 1.05 - 0.3 * u * u
+      grid.push(
+        Array.from({ length: sides }, (_, k) => {
+          const a = (k / sides) * Math.PI * 2
+          const j = 0.88 + 0.2 * hash(b.s0 + k * 3.1 + r * 7.7)
+          // A squared circle: closer to the box that karts collide with.
+          const sq = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))
+          const m = (1 + (sq - 1) * 0.6) * slim * j
+          const lat = Math.cos(a) * half * m
+          const along = Math.sin(a) * long * m
+          return {
+            x: A.x + cos * lat + sin * along,
+            y,
+            z: A.z + sin * lat - cos * along,
+          }
+        }),
+      )
+    }
+    for (let r = 0; r < rings; r++)
+      for (let k = 0; k < sides; k++) {
+        const m = (k + 1) % sides
+        const q = [grid[r][k], grid[r][m], grid[r + 1][k], grid[r + 1][m]]
+        const c = blendInk(
+          pick(CANYON, b.s0 + r * 3 + k),
+          '#5d6b52',
+          q[2].y < 1.5 ? 0.6 : 0,
+        )
+        bag.wet = q[0].y < 0 ? 1 : 0
+        const v = q.map((o) =>
+          bag.vert(o.x, o.y, o.z, c, 0.9 + 0.2 * hash(k + r)),
+        )
+        bag.quad(v[0], v[1], v[2], v[3])
+      }
+    bag.wet = top < 0 ? 1 : 0
+    bag.kind = KIND.leaf
+    const cap = ink(top < 0 ? '#5f8a5a' : '#5aa843')
+    const ring = grid[rings]
+    const hub = bag.vert(A.x, top + 0.5, A.z, cap, 1.05)
+    const rim = ring.map((o) => bag.vert(o.x, o.y, o.z, cap, 0.92))
+    for (let k = 0; k < sides; k++) bag.tri(hub, rim[k], rim[(k + 1) % sides])
+    bag.wet = 0
+    bag.kind = KIND.plain
+  })
+}
+
+const GRID = 11
+
+/** Rolling ground, sorted into the stretch of road that it lies nearest to. */
+function terrain(track: GpTrack, land: Land, plot: Plot) {
+  const pad = 150
+  const x0 = land.x0 - pad
+  const z0 = land.z0 - pad
+  const nx = Math.ceil((land.x1 + pad - x0) / GRID)
+  const nz = Math.ceil((land.z1 + pad - z0) / GRID)
+  type Node = {
+    x: number
+    y: number
+    z: number
+    d: number
+    s: number
+    cut: boolean
+    steep: number
+  }
+  const nodes: Node[] = []
+  const trestle = spanOf(track, 'trestle')
+  for (let j = 0; j <= nz; j++)
+    for (let i = 0; i <= nx; i++) {
+      const wob = i > 0 && j > 0 && i < nx && j < nz ? 3.4 : 0
+      const x = x0 + i * GRID + (hash2(i, j) - 0.5) * wob
+      const z = z0 + j * GRID + (hash2(j + 50, i) - 0.5) * wob
+      const hit = land.nearest(x, z)
+      const p = hit.p
+      const y = land.height(x, z)
+      const under = p.s >= trestle.s0 && p.s < trestle.s1
+      const foot = p.y - p.ny * hit.side * reach(p, hit.side)
+      const step = Math.abs(bankAt(p, hit.side) - foot)
+      const sink = under ? 0 : 2.4 * (1 - ease(1, 11, hit.d))
+      // Nothing may poke up through the road.
+      const lid = hit.d < 2.5 ? foot - (under ? 1.3 : 2) : Infinity
+      nodes.push({
+        x,
+        y: Math.min(y - sink, lid),
+        z,
+        d: hit.d,
+        s: p.s,
+        cut: !under && step > 1.4 && hit.d < 2.5,
+        steep: 0,
+      })
+    }
+  const tri = (a: Node, b: Node, c: Node) => {
+    if (a.cut || b.cut || c.cut) return
+    // Hidden entirely below the road.
+    if (Math.max(a.d, b.d, c.d) < -1) return
+    const far = Math.min(a.d, b.d, c.d)
+    const ux = b.x - a.x
+    const uy = b.y - a.y
+    const uz = b.z - a.z
+    const vx = c.x - a.x
+    const vy = c.y - a.y
+    const vz = c.z - a.z
+    const ny = uz * vx - ux * vz
+    const flat =
+      ny / (Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1)
+    const seed = a.x * 0.37 + b.z * 0.71
+    const inside =
+      a.x > land.x0 && a.x < land.x1 && a.z > land.z0 && a.z < land.z1
+    const color =
+      flat < 0.72
+        ? pick(ROCK, seed)
+        : pick(inside && far > 14 ? GRASS : FOREST, seed)
+    const s = a.d < b.d ? (a.d < c.d ? a.s : c.s) : b.d < c.d ? b.s : c.s
+    plot.both(s, (bag) => {
+      bag.kind = flat < 0.72 ? KIND.rock : KIND.leaf
+      const c0 = ink(color)
+      bag.tri(
+        ...([a, b, c].map((o) =>
+          bag.vert(o.x, o.y, o.z, c0, 0.5 + 0.5 * land.shadeAt(o.x, o.z)),
+        ) as [number, number, number]),
+      )
+      bag.kind = KIND.plain
+    })
+  }
+  const row = nx + 1
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const a = nodes[j * row + i]
+      const b = nodes[j * row + i + 1]
+      const c = nodes[(j + 1) * row + i]
+      const d = nodes[(j + 1) * row + i + 1]
+      if ((i + j) % 2) {
+        tri(a, c, b)
+        tri(b, c, d)
+      } else {
+        tri(a, c, d)
+        tri(a, d, b)
+      }
+    }
+}
+
+export function buildCourse(track: GpTrack, land: Land, plot: Plot) {
+  const surface = new RoadSurface()
+  terrain(track, land, plot)
+  road(track, land, plot, surface)
+  startLine(track, plot, land)
+  verges(track, land, plot)
+  rails(track, plot)
+  trestleLegs(track, land, plot)
+  decks(track, land, plot, surface)
+  blocks(track, plot, land)
+  return surface
 }

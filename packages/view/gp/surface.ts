@@ -1,8 +1,6 @@
-import type { Ribbon } from './mesh'
-
-// Match tire contacts to the rendered triangles, including the raised curbs,
-// shoulder transitions and bridge planks. Keep the simulation's heights intact.
-type Triangle = {
+// Finds the drawn road under a wheel, so that tyres meet the triangles on
+// screen: kerbs, planks and ramps included. The simulation keeps its heights.
+type Face = {
   x: number
   y: number
   z: number
@@ -15,24 +13,25 @@ type Triangle = {
 }
 const cell = (x: number, z: number) => x * 65536 + z
 const bin = (v: number) => Math.floor(v / 4)
-export class RoadSurface {
-  private bins = new Map<number, Triangle[]>()
 
-  add({ pos, idx }: Ribbon) {
+export class RoadSurface {
+  private bins = new Map<number, Face[]>()
+
+  add({ pos, idx }: { pos: number[]; idx: number[] }) {
     for (let i = 0; i < idx.length; i += 3) {
-      const a = idx[i] * 3,
-        b = idx[i + 1] * 3,
-        c = idx[i + 2] * 3
-      const x = pos[a],
-        y = pos[a + 1],
-        z = pos[a + 2]
-      const bx = pos[b] - x,
-        bz = pos[b + 2] - z,
-        cx = pos[c] - x,
-        cz = pos[c + 2] - z
+      const a = idx[i] * 3
+      const b = idx[i + 1] * 3
+      const c = idx[i + 2] * 3
+      const x = pos[a]
+      const y = pos[a + 1]
+      const z = pos[a + 2]
+      const bx = pos[b] - x
+      const bz = pos[b + 2] - z
+      const cx = pos[c] - x
+      const cz = pos[c + 2] - z
       const det = bx * cz - bz * cx
       if (Math.abs(det) < 1e-6) continue
-      const tri = {
+      const face = {
         x,
         y,
         z,
@@ -53,25 +52,26 @@ export class RoadSurface {
         ) {
           const id = cell(ix, iz)
           const list = this.bins.get(id)
-          if (list) list.push(tri)
-          else this.bins.set(id, [tri])
+          if (list) list.push(face)
+          else this.bins.set(id, [face])
         }
     }
   }
 
-  height(x: number, z: number, reference: number) {
+  /** Highest face within 1.4 m of `near`, or -Infinity. */
+  height(x: number, z: number, near: number) {
     const faces = this.bins.get(cell(bin(x), bin(z)))
     let top = -Infinity
     if (faces)
       for (const f of faces) {
-        const dx = x - f.x,
-          dz = z - f.z
-        const u = f.ux * dx + f.uz * dz,
-          v = f.vx * dx + f.vz * dz
+        const dx = x - f.x
+        const dz = z - f.z
+        const u = f.ux * dx + f.uz * dz
+        const v = f.vx * dx + f.vz * dz
         if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue
         const y = f.y + f.uy * u + f.vy * v
-        // Reject the other level of an overpass.
-        if (Math.abs(y - reference) < 1.4 && y > top) top = y
+        // The other level of an overpass is not under this wheel.
+        if (Math.abs(y - near) < 1.4 && y > top) top = y
       }
     return top
   }

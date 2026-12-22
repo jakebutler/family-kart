@@ -1,728 +1,756 @@
-import * as T from 'three'
-import type { GpEvent, GpKart, GpProjectile } from '../../gp/types'
+import { ceilingAt } from '../../gp/track'
+import type {
+  GpEvent,
+  GpHazardPose,
+  GpKart,
+  GpProjectile,
+  GpTrack,
+} from '../../gp/types'
+import { type Decals, DECAL } from './decals'
+import { reach } from './land'
+import { MOTE, Particles, type MoteSpec } from './particles'
 import type { GpCaps } from './quality'
-import { dummy, hash, merge, boxGeo, coneGeo } from './mesh'
-import { sparkColor } from './karts'
+import { SHELL, type Shells } from './shells'
+import { FALLS } from './water'
 
-function bouncerGeo() {
-  return merge([
-    coneGeo(0.02, 0.02, 4, '#3dcc4a', 0, 0, 0),
-    (() => {
-      const g = new T.SphereGeometry(0.4, 8, 6)
-      const n = g.getAttribute('position').count
-      const v = new Float32Array(n * 3)
-      const c = new T.Color('#3dcc4a')
-      for (let i = 0; i < n; i++) c.toArray(v, i * 3)
-      g.setAttribute('color', new T.BufferAttribute(v, 3))
-      g.deleteAttribute('uv')
-      if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
-      return g
-    })(),
-    (() => {
-      const g = new T.TorusGeometry(0.4, 0.06, 5, 10)
-      g.rotateX(Math.PI / 2)
-      const n = g.getAttribute('position').count
-      const v = new Float32Array(n * 3)
-      const c = new T.Color('#f4f4f0')
-      for (let i = 0; i < n; i++) c.toArray(v, i * 3)
-      g.setAttribute('color', new T.BufferAttribute(v, 3))
-      g.deleteAttribute('uv')
-      if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
-      return g
-    })(),
-  ])
+const TIER = ['#dfe8f2', '#49d6ff', '#ffa02e', '#ff5ce0']
+const PARTY = ['#ff5a4a', '#ffd24a', '#4ad0ff', '#7dff6a', '#d070ff']
+
+const DUST: Record<string, string> = {
+  grass: '#a3c878',
+  dirt: '#c9a06c',
+  road: '#d5d8dc',
+  ice: '#e8f6ff',
+  water: '#e8ffff',
+  boost: '#ffd24a',
 }
-
-function seekerGeo() {
-  return merge([
-    (() => {
-      const g = new T.SphereGeometry(0.36, 8, 6)
-      const n = g.getAttribute('position').count
-      const v = new Float32Array(n * 3)
-      const c = new T.Color('#e23b32')
-      for (let i = 0; i < n; i++) c.toArray(v, i * 3)
-      g.setAttribute('color', new T.BufferAttribute(v, 3))
-      g.deleteAttribute('uv')
-      if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
-      return g
-    })(),
-    coneGeo(0.16, 0.42, 6, '#f0d0c8', 0, 0, -0.42),
-  ])
-}
-
-function jayGeo() {
-  return merge([
-    boxGeo(0.22, 0.16, 0.55, '#3a6ad8', 0, 0, 0),
-    boxGeo(0.7, 0.05, 0.22, '#5a8aef', 0.42, 0.04, 0),
-    boxGeo(0.7, 0.05, 0.22, '#5a8aef', -0.42, 0.04, 0),
-    coneGeo(0.08, 0.22, 5, '#f0d060', 0, 0, -0.38),
-    boxGeo(0.16, 0.12, 0.16, '#2a4a98', 0, 0.02, 0.32),
-  ])
-}
-
-function peelGeo() {
-  const g = new T.TorusGeometry(0.28, 0.09, 5, 8, Math.PI * 1.15)
-  g.rotateX(Math.PI / 2)
-  const n = g.getAttribute('position').count
-  const v = new Float32Array(n * 3)
-  const c = new T.Color('#f0d24a')
-  for (let i = 0; i < n; i++) c.toArray(v, i * 3)
-  g.setAttribute('color', new T.BufferAttribute(v, 3))
-  g.deleteAttribute('uv')
-  if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
-  return g
-}
-
-function salmonGeo() {
-  return merge([
-    coneGeo(0.16, 0.7, 5, '#e8eef4', 0, 0, 0),
-    boxGeo(0.28, 0.04, 0.18, '#d0d8e0', 0, 0, 0.28),
-  ])
-}
-
-function pieGeo() {
-  const g = new T.CylinderGeometry(0.38, 0.4, 0.12, 10)
-  const n = g.getAttribute('position').count
-  const v = new Float32Array(n * 3)
-  const c = new T.Color('#e050a0')
-  for (let i = 0; i < n; i++) c.toArray(v, i * 3)
-  g.setAttribute('color', new T.BufferAttribute(v, 3))
-  g.deleteAttribute('uv')
-  if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
-  return g
-}
-
-function paintSphere(color: string) {
-  const g = new T.SphereGeometry(0.34, 7, 5)
-  const n = g.getAttribute('position').count
-  const v = new Float32Array(n * 3)
-  const c = new T.Color(color)
-  for (let i = 0; i < n; i++) c.toArray(v, i * 3)
-  g.setAttribute('color', new T.BufferAttribute(v, 3))
-  g.deleteAttribute('uv')
-  if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
-  return g
-}
-
-const lambertV = new T.MeshLambertMaterial({
-  vertexColors: true,
-  flatShading: true,
+const puff = (
+  color: string,
+  size = 0.32,
+  life = 0.5,
+  alpha = 0.6,
+): MoteSpec => ({
+  kind: MOTE.puff,
+  color,
+  size,
+  life,
+  grow: 1.1,
+  fall: -0.5,
+  alpha,
 })
+const DUSTS = Object.fromEntries(
+  Object.entries(DUST).map(([k, c]) => [k, puff(c)]),
+)
+const SMOKE = puff('#eef1f5', 0.34, 0.45, 0.5)
+const STEAM: MoteSpec = {
+  ...puff('#f4f6f8', 0.8, 2.6, 0.75),
+  grow: 1.5,
+  fall: -0.8,
+  drag: 0.6,
+}
+const SPARKS = TIER.map((color): MoteSpec => ({
+  kind: MOTE.spark,
+  color,
+  size: 0.1,
+  life: 0.26,
+  fall: 12,
+  drag: 0.5,
+}))
+const SPRAY: MoteSpec = {
+  kind: MOTE.puff,
+  color: '#effcff',
+  size: 0.2,
+  life: 0.7,
+  grow: 0.35,
+  fall: 11,
+  drag: 0.6,
+  alpha: 0.9,
+}
+const MIST: MoteSpec = {
+  ...puff('#eaf7fb', 2.2, 2.2, 0.32),
+  grow: 1.6,
+  fall: -0.2,
+  drag: 0.5,
+}
+const VAPOR: MoteSpec = {
+  ...puff('#e9f4f6', 0.9, 0.9, 0.62),
+  grow: 1.4,
+  drag: 0.8,
+}
+const BUBBLE: MoteSpec = {
+  kind: MOTE.bubble,
+  color: '#d8ffff',
+  size: 0.13,
+  life: 1.1,
+  fall: -3.4,
+  drag: 1.4,
+  alpha: 0.95,
+}
+const WIND: MoteSpec = {
+  kind: MOTE.spark,
+  color: '#eaffff',
+  size: 0.07,
+  life: 0.35,
+  fall: 0,
+  drag: 0,
+  alpha: 0.6,
+}
+const GLINT: MoteSpec = {
+  kind: MOTE.star,
+  color: '#ffe27a',
+  size: 0.34,
+  life: 0.5,
+  grow: -0.4,
+  fall: 1,
+}
+const STAR = PARTY.map((color): MoteSpec => ({ ...GLINT, color, life: 0.45 }))
+const PAPER = PARTY.map((color): MoteSpec => ({
+  kind: MOTE.chip,
+  color,
+  size: 0.13,
+  life: 1.1,
+  fall: 7,
+  drag: 1.6,
+}))
+const STREAMER = PARTY.map((color): MoteSpec => ({
+  ...PAPER[0],
+  color,
+  size: 0.17,
+  life: 3.4,
+  fall: 1.7,
+}))
+const FEATHER: MoteSpec = {
+  kind: MOTE.chip,
+  color: '#7a5136',
+  size: 0.16,
+  life: 1.3,
+  fall: 2,
+  drag: 2.4,
+}
+const CHIPS: MoteSpec = { ...PAPER[0], color: '#d59b5c', size: 0.1, life: 0.8 }
+const FIRE: MoteSpec = { ...puff('#ff9a3d', 0.6, 0.45, 0.95), grow: 2.6 }
+const BERRY: MoteSpec = { ...SPRAY, color: '#d2489a', life: 0.8 }
+const NIBBLE: MoteSpec = { ...SPARKS[2], size: 0.09, life: 0.2 }
 
-export function buildFx(caps: GpCaps) {
-  const root = new T.Group()
-  const sparks = new T.InstancedMesh(
-    new T.SphereGeometry(0.08, 5, 4),
-    new T.MeshBasicMaterial({ color: '#ffffff', vertexColors: false }),
-    caps.sparks,
-  )
-  sparks.frustumCulled = false
-  sparks.instanceColor = new T.InstancedBufferAttribute(
-    new Float32Array(caps.sparks * 3),
-    3,
-  )
-  root.add(sparks)
+type Wave = {
+  x: number
+  y: number
+  z: number
+  life: number
+  span: number
+  wide: number
+  tall: number
+  color: string
+  kind: number
+}
+type Skid = { x: number; y: number; z: number; yaw: number; life: number }
 
-  const skids = new T.InstancedMesh(
-    new T.PlaneGeometry(0.28, 0.7),
-    new T.MeshBasicMaterial({
-      color: '#1a1a22',
-      transparent: true,
-      opacity: 0.45,
-      depthWrite: false,
-    }),
-    caps.skids,
-  )
-  skids.frustumCulled = false
-  root.add(skids)
+const chance = (rate: number, dt: number) => Math.random() < rate * dt
 
-  const flames = new T.InstancedMesh(
-    new T.ConeGeometry(0.16, 0.7, 5),
-    new T.MeshBasicMaterial({ color: '#ff9a2a' }),
-    16,
-  )
-  flames.frustumCulled = false
-  root.add(flames)
+export function buildFx(track: GpTrack, caps: GpCaps) {
+  const motes = new Particles(caps.particles, caps.phone ? 110 : 240)
+  const waves: Wave[] = []
+  const skids: Skid[] = []
+  const maxSkids = caps.phone ? 24 : 72
+  let skidAt = 0
+  let lastTick = -1
+  const old = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, swim: false }))
+  const pool = track.samples[Math.round((FALLS.s0 + FALLS.s1) / 4)]
+  const river = track.water[0]
 
-  const wind = new T.InstancedMesh(
-    new T.PlaneGeometry(0.08, 1.6),
-    new T.MeshBasicMaterial({
-      color: '#e8f8ff',
-      transparent: true,
-      opacity: 0.35,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
-    24,
-  )
-  wind.frustumCulled = false
-  root.add(wind)
-
-  const rain = new T.InstancedMesh(
-    new T.BoxGeometry(0.03, 0.7, 0.03),
-    new T.MeshBasicMaterial({
-      color: '#c8d8e0',
-      transparent: true,
-      opacity: 0.45,
-    }),
-    caps.rain,
-  )
-  rain.frustumCulled = false
-  root.add(rain)
-
-  const projN = 24
-  const mk = (geo: T.BufferGeometry) => {
-    const m = new T.InstancedMesh(geo, lambertV, projN)
-    m.frustumCulled = false
-    root.add(m)
-    return m
-  }
-  const bouncers = mk(bouncerGeo())
-  const seekers = mk(seekerGeo())
-  const jays = mk(jayGeo())
-  const peels = mk(peelGeo())
-  const pies = mk(pieGeo())
-  const salmons = mk(salmonGeo())
-  const misc = mk(paintSphere('#d0d8e0'))
-  misc.instanceColor = new T.InstancedBufferAttribute(
-    new Float32Array(projN * 3),
-    3,
-  )
-
-  const jayTrail = new T.InstancedMesh(
-    new T.SphereGeometry(0.1, 5, 4),
-    new T.MeshBasicMaterial({
-      color: '#7ab0ff',
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-    }),
-    32,
-  )
-  jayTrail.frustumCulled = false
-  root.add(jayTrail)
-
-  const burstN = 36
-  const burst = new T.InstancedMesh(
-    new T.BoxGeometry(0.18, 0.18, 0.18),
-    new T.MeshBasicMaterial({ color: '#ffe27a' }),
-    burstN,
-  )
-  burst.frustumCulled = false
-  burst.instanceColor = new T.InstancedBufferAttribute(
-    new Float32Array(burstN * 3),
-    3,
-  )
-  root.add(burst)
-
-  const sparkleN = 24
-  const sparkle = new T.InstancedMesh(
-    new T.OctahedronGeometry(0.12),
-    new T.MeshBasicMaterial({ color: '#ffe27a' }),
-    sparkleN,
-  )
-  sparkle.frustumCulled = false
-  root.add(sparkle)
-
-  const whooshN = 20
-  const whoosh = new T.InstancedMesh(
-    new T.PlaneGeometry(0.1, 1.8),
-    new T.MeshBasicMaterial({
-      color: '#e8f8ff',
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
-    whooshN,
-  )
-  whoosh.frustumCulled = false
-  root.add(whoosh)
-
-  const splashN = 28
-  const splash = new T.InstancedMesh(
-    new T.SphereGeometry(0.14, 5, 4),
-    new T.MeshBasicMaterial({
-      color: '#d8ffff',
-      transparent: true,
-      opacity: 0.7,
-      depthWrite: false,
-    }),
-    splashN,
-  )
-  splash.frustumCulled = false
-  root.add(splash)
-  const whooshLife: {
-    x: number
-    y: number
-    z: number
-    yaw: number
-    life: number
-  }[] = []
-  const splashLife: { x: number; y: number; z: number; life: number }[] = []
-  let lastFxTick = -1
-
-  const rainPos = new Float32Array(caps.rain * 3)
-  for (let i = 0; i < caps.rain; i++) {
-    rainPos[i * 3] = (hash(i * 1.7) - 0.5) * 40
-    rainPos[i * 3 + 1] = hash(i * 2.3) * 16
-    rainPos[i * 3 + 2] = (hash(i * 3.1) - 0.5) * 40
+  const wave = (
+    x: number,
+    y: number,
+    z: number,
+    wide: number,
+    tall: number,
+    color: string,
+    span = 0.5,
+    kind: number = SHELL.ring,
+  ) => {
+    waves.push({ x, y, z, life: span, span, wide, tall, color, kind })
+    if (waves.length > 14) waves.shift()
   }
 
-  // Ground dust / extra skid marks (drive feel). Separate from glide/water FX.
-  const dustN = caps.phone ? 28 : 56
-  const dust = new T.InstancedMesh(
-    new T.SphereGeometry(0.16, 5, 4),
-    new T.MeshBasicMaterial({
-      color: '#c4b49a',
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-    }),
-    dustN,
-  )
-  dust.frustumCulled = false
-  root.add(dust)
-  let dustI = 0
-  const dustLife = new Float32Array(dustN)
-  const dustPos = new Float32Array(dustN * 3)
-  const dustVel = new Float32Array(dustN * 3)
-
-  let skidN = 0
-  const color = new T.Color()
-  const bursts: {
-    x: number
-    y: number
-    z: number
-    life: number
-    coin: boolean
-  }[] = []
-  let lastBox: number[] = []
-  let lastCoin: number[] = []
-  const cullMeshes: T.InstancedMesh[] = []
-  root.traverse((o) => {
-    if (o instanceof T.InstancedMesh && o !== rain) cullMeshes.push(o)
-  })
-  const snaps: {
-    mesh: T.InstancedMesh
-    count: number
-    visible: boolean
-    mats: Float32Array
-  }[] = []
-  const hideM = new T.Matrix4()
-  const hideP = new T.Vector3()
-  const hideQ = new T.Quaternion()
-  const hideS = new T.Vector3()
-
-  function hide(mesh: T.InstancedMesh, from: number, _n: number) {
-    mesh.count = from
-    mesh.visible = from > 0
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+  function onEvent(e: GpEvent, k: GpKart) {
+    const { x, y, z, vx, vz } = k
+    switch (e.kind) {
+      case 'coin':
+        motes.burst(GLINT, 4, x, y + 1, z, 1.6, 2.4, vx * 0.8, vz * 0.8)
+        break
+      case 'box':
+        for (let i = 0; i < 5; i++)
+          motes.burst(PAPER[i], 3, x, y + 1.1, z, 3.4, 4.5, vx * 0.5, vz * 0.5)
+        wave(x, y + 1, z, 2.2, 0.7, '#fff1b0', 0.35)
+        break
+      case 'ring':
+        motes.burst(GLINT, 7, x, y + 0.7, z, 3, 2, vx, vz)
+        wave(x, y + 0.8, z, 3.4, 1.4, '#ffe14a', 0.45, SHELL.bubble)
+        break
+      case 'glideOn':
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2
+          motes.add(
+            { ...WIND, life: 0.6, size: 0.12 },
+            x + Math.cos(a) * 1.6,
+            y + 1 + Math.sin(a) * 1.4,
+            z,
+            vx * 0.5,
+            1.5,
+            vz * 0.5,
+          )
+        }
+        break
+      case 'waterIn':
+      case 'waterOut':
+      case 'breach':
+        motes.burst(SPRAY, 16, x, 0.1, z, 3.6, 8.5, vx * 0.35, vz * 0.35)
+        motes.burst(VAPOR, 4, x, 0.4, z, 2.2, 2, vx * 0.3, vz * 0.3)
+        wave(x, 0.05, z, 4.6, 0.9, '#f2ffff', 0.7)
+        if (e.kind === 'waterIn')
+          motes.burst(BUBBLE, 12, x, -0.8, z, 1.6, -2, vx * 0.5, vz * 0.5)
+        break
+      case 'explode':
+        motes.burst(FIRE, 8, x, y + 0.6, z, 4, 3)
+        motes.burst(SMOKE, 6, x, y + 0.8, z, 3, 3)
+        wave(x, y + 0.5, z, 5, 2.4, '#ffb04a', 0.4, SHELL.bubble)
+        break
+      case 'horn':
+        wave(x, y + 0.6, z, 8, 1.8, '#fff27a', 0.45)
+        wave(x, y + 0.6, z, 6, 4, '#ffe14a', 0.4, SHELL.bubble)
+        break
+      case 'bolt':
+        motes.burst(SPARKS[1], 14, x, y + 2, z, 9, 6)
+        break
+      case 'shrink':
+        motes.burst(STAR[2], 7, x, y + 0.9, z, 2.4, 2.6)
+        break
+      case 'pie':
+        motes.burst(BERRY, 14, x, y + 1.2, z, 3.4, 4, vx * 0.6, vz * 0.6)
+        break
+      case 'pop':
+        motes.burst(BUBBLE, 12, x, y + 0.8, z, 4.4, 2)
+        wave(x, y + 0.8, z, 2.6, 2.6, '#c8ffff', 0.25, SHELL.bubble)
+        break
+      case 'crash':
+      case 'spin':
+        motes.burst(STAR[1], 6, x, y + 1.3, z, 2.6, 3)
+        motes.burst(SMOKE, 4, x, y + 0.4, z, 2.4, 1.4)
+        break
+      case 'snatch':
+        motes.burst(FEATHER, 10, x, y + 1.6, z, 3, 2.6, vx * 0.6, vz * 0.6)
+        motes.burst(GLINT, 3, x, y + 1.2, z, 2, 3)
+        break
+      case 'clear':
+        motes.burst(STAR[3], 6, x, y + 0.4, z, 2, 2.4, vx * 0.7, vz * 0.7)
+        break
+      case 'trickLand':
+        wave(x, y + 0.1, z, 2.8, 0.5, '#ffd24a', 0.35)
+        break
+      case 'mt':
+      case 'slipFire':
+      case 'rocket':
+        wave(x, y + 0.4, z, 2.4, 0.9, '#bff4ff', 0.3)
+        break
+      case 'pad':
+        motes.burst(SPARKS[2], 8, x, y + 0.2, z, 4, 4, vx * 0.6, vz * 0.6)
+        break
+      case 'wall':
+      case 'scrape':
+        motes.burst(NIBBLE, 4, x, y + 0.4, z, 5, 3, vx * 0.6, vz * 0.6)
+        break
+      case 'finish':
+        for (let i = 0; i < 5; i++)
+          motes.burst(STREAMER[i], 12, x, y + 5, z, 6, 6, vx * 0.6, vz * 0.6)
+        break
+    }
   }
 
-  function spawn(x: number, y: number, z: number, coin: boolean) {
-    bursts.push({ x, y, z, life: 1, coin })
-    if (bursts.length > 8) bursts.shift()
+  function onKart(
+    k: GpKart,
+    dt: number,
+    t: number,
+    decals: Decals,
+    shells: Shells,
+  ) {
+    const last = old[k.seat]
+    const v = Math.hypot(k.vx, k.vz)
+    const sin = Math.sin(k.yaw + (k.driftOn ? k.driftAngle : 0))
+    const cos = Math.cos(k.yaw + (k.driftOn ? k.driftAngle : 0))
+    const down = k.mode === 'ground'
+    const side = Math.random() < 0.5 ? -1 : 1
+    // Behind a rear wheel.
+    const bx = k.x - sin * 0.95 + cos * side * 0.72
+    const bz = k.z + cos * 0.95 + sin * side * 0.72
+    const by = k.y + 0.16
+    if (k.driftOn && down && !k.inWater) {
+      const spec = SPARKS[k.driftTier]
+      if (chance(k.driftTier ? 46 : 14, dt))
+        motes.add(
+          spec,
+          bx,
+          by,
+          bz,
+          k.vx * 0.35 + (Math.random() - 0.5) * 3 - sin * 2,
+          1.6 + Math.random() * 2.6,
+          k.vz * 0.35 + (Math.random() - 0.5) * 3 + cos * 2,
+          1 + k.driftTier * 0.18,
+        )
+      if (chance(16, dt))
+        motes.add(SMOKE, bx, by, bz, k.vx * 0.2, 0.6, k.vz * 0.2)
+      if (Math.hypot(k.x - last.x, k.z - last.z) > 0.62 && v > 8) {
+        last.x = k.x
+        last.z = k.z
+        skids[skidAt] = { x: k.x, y: k.y, z: k.z, yaw: k.yaw, life: 2.6 }
+        skidAt = (skidAt + 1) % maxSkids
+      }
+    }
+    if (down && !k.inWater && v > 7) {
+      const loose = k.surface === 'dirt' || k.surface === 'grass'
+      if (loose && chance(v * 0.7, dt))
+        motes.add(DUSTS[k.surface], bx, by, bz, k.vx * 0.25, 0.9, k.vz * 0.25)
+    }
+    if (down && k.groundedTicks === 1 && !k.inWater)
+      motes.burst(
+        DUSTS[k.surface] ?? SMOKE,
+        5,
+        k.x,
+        k.y + 0.1,
+        k.z,
+        2.6,
+        0.7,
+        k.vx * 0.4,
+        k.vz * 0.4,
+      )
+    // Skimming or wading throws up spray.
+    const inRiver = k.wrapS > river.s0 && k.wrapS < river.s1
+    if (inRiver && Math.abs(k.y + 0.4) < 0.9 && v > 6 && chance(30, dt))
+      motes.add(
+        SPRAY,
+        k.x + cos * side * 0.7,
+        0.1,
+        k.z + sin * side * 0.7,
+        k.vx * 0.4 + cos * side * 2.4,
+        2.4 + Math.random() * 2.4,
+        k.vz * 0.4 + sin * side * 2.4,
+      )
+    if (k.inWater && k.y < -0.7 && chance(k.boostTicks > 0 ? 40 : 11, dt))
+      motes.add(
+        BUBBLE,
+        k.x - sin * 1.3 + (Math.random() - 0.5) * 0.8,
+        k.y + 0.5 + Math.random() * 0.5,
+        k.z + cos * 1.3 + (Math.random() - 0.5) * 0.8,
+        k.vx * 0.3,
+        0.4,
+        k.vz * 0.3,
+        0.6 + Math.random() * 0.9,
+      )
+    if (k.boostTicks > 0 || k.starTicks > 0) {
+      const lift = Math.sin(k.pitch)
+      const size = (k.boostTicks > 0 ? 1 : 0.6) * (k.shrinkTicks > 0 ? 0.6 : 1)
+      for (const e of [-0.32, 0.32])
+        shells.add(
+          SHELL.jet,
+          k.x - sin * 1.05 * size + cos * e * size,
+          k.y + (0.52 - lift) * size,
+          k.z + cos * 1.05 * size + sin * e * size,
+          k.yaw,
+          0.2 * size,
+          0.2 * size,
+          1.5 * size,
+          k.inWater
+            ? '#6ff0ff'
+            : k.starTicks > 0
+              ? PARTY[Math.floor(t * 12) % 5]
+              : '#ff7a1e',
+          0.95,
+        )
+    }
+    if (k.starTicks > 0) {
+      shells.add(
+        SHELL.bubble,
+        k.x,
+        k.y + 0.75,
+        k.z,
+        t,
+        1.5,
+        1.3,
+        1.5,
+        PARTY[Math.floor(t * 9) % 5],
+        0.8,
+      )
+      if (chance(26, dt))
+        motes.add(
+          STAR[Math.floor(Math.random() * 5)],
+          bx,
+          k.y + 0.4 + Math.random(),
+          bz,
+          k.vx * 0.3,
+          1.2,
+          k.vz * 0.3,
+        )
+    }
+    if ((k.bubbleTicks ?? 0) > 0) {
+      const left = k.bubbleTicks ?? 0
+      const blink = left < 90 ? 0.55 + 0.45 * Math.sin(t * 22) : 1
+      shells.add(
+        SHELL.bubble,
+        k.x,
+        k.y + 0.8,
+        k.z,
+        0,
+        1.65,
+        1.5,
+        1.65,
+        '#6fe4ff',
+        blink,
+      )
+    }
+    if ((k.rollTicks ?? 0) > 0 && chance(60, dt)) {
+      const a = t * 24
+      motes.add(
+        WIND,
+        k.x + cos * Math.cos(a) * 1.7,
+        k.y + 0.8 + Math.sin(a) * 1.7,
+        k.z + sin * Math.cos(a) * 1.7,
+        k.vx * 0.6,
+        0,
+        k.vz * 0.6,
+        1.8,
+      )
+    }
+    if (k.mode === 'glide' && v > 10 && chance(34, dt))
+      motes.add(
+        WIND,
+        k.x + cos * side * 2.1,
+        k.y + 1.75,
+        k.z + sin * side * 2.1,
+        k.vx * 0.15,
+        k.vy * 0.15,
+        k.vz * 0.15,
+        1.2,
+      )
+    if (k.slipTicks > 20 && chance(30, dt))
+      motes.add(
+        WIND,
+        k.x + sin * 1.5 + cos * side * (0.7 + Math.random() * 0.5),
+        k.y + 0.4 + Math.random() * 0.9,
+        k.z - cos * 1.5 + sin * side * (0.7 + Math.random() * 0.5),
+        -k.vx * 0.3,
+        0,
+        -k.vz * 0.3,
+      )
+  }
+
+  function onHazard(
+    p: GpHazardPose,
+    dt: number,
+    t: number,
+    decals: Decals,
+    shells: Shells,
+    karts: GpKart[],
+  ) {
+    let near = false
+    for (const k of karts)
+      if (Math.hypot(k.x - p.x, k.z - p.z) < 85) near = true
+    if (!near) return
+    const sample = track.samples[Math.round(p.s / 2) % track.samples.length]
+    if (
+      p.kind === 'curtain' &&
+      p.radius &&
+      track.hazards[p.id].periodTicks > 1
+    ) {
+      // Vents breathe out before the whole road disappears.
+      const l = -reach(sample, -1)
+      const r = reach(sample, 1)
+      if (p.cue && chance(16, dt)) {
+        const e = Math.random() < 0.5 ? l : r
+        motes.add(
+          VAPOR,
+          sample.x - sample.nx * e,
+          sample.y + 0.7,
+          sample.z - sample.nz * e,
+          sample.nx * Math.sign(e) * 3,
+          1.4,
+          sample.nz * Math.sign(e) * 3,
+        )
+      }
+      if (p.active)
+        for (let i = 0; i < 2; i++)
+          if (chance(24, dt)) {
+            const e = l + (r - l) * Math.random()
+            motes.add(
+              VAPOR,
+              sample.x - sample.nx * e + sample.tx * (Math.random() - 0.5) * 2,
+              sample.y + 0.3 + Math.random() * 2.4,
+              sample.z - sample.nz * e,
+              0,
+              0.7,
+              0,
+              1.7,
+            )
+          }
+    } else if (p.kind === 'geyser') {
+      if (p.cue && chance(20, dt))
+        motes.add(
+          BUBBLE,
+          p.x + (Math.random() - 0.5) * p.radius,
+          p.y + 0.3,
+          p.z + (Math.random() - 0.5) * p.radius,
+          0,
+          2,
+          0,
+          1.4,
+        )
+      if (!p.active) return
+      const fade = Math.min(1, (1 - p.phase) * 14)
+      shells.add(
+        SHELL.column,
+        p.x,
+        p.y,
+        p.z,
+        0,
+        p.radius * 0.85,
+        8.4,
+        p.radius * 0.85,
+        '#bafcff',
+        fade,
+      )
+      if (chance(46, dt))
+        motes.add(
+          BUBBLE,
+          p.x + (Math.random() - 0.5) * p.radius * 1.4,
+          p.y + 0.3,
+          p.z + (Math.random() - 0.5) * p.radius * 1.4,
+          0,
+          8,
+          0,
+          1.8,
+        )
+      if (chance(18, dt)) motes.burst(SPRAY, 2, p.x, 0.1, p.z, 1.8, 6.5)
+    } else if (p.kind === 'whirl') {
+      const on = p.active ? 1 : p.cue ? 0.4 : 0
+      if (!on) return
+      shells.add(
+        SHELL.funnel,
+        p.x,
+        p.y + 0.2,
+        p.z,
+        0,
+        p.radius,
+        7.6,
+        p.radius,
+        '#8fe9f0',
+        on,
+      )
+      if (p.active && chance(26, dt)) {
+        const a = Math.random() * 7
+        motes.add(
+          BUBBLE,
+          p.x + Math.cos(a) * p.radius * 0.8,
+          -1 - Math.random() * 4,
+          p.z + Math.sin(a) * p.radius * 0.8,
+          -Math.sin(a) * 7,
+          -1,
+          Math.cos(a) * 7,
+        )
+      }
+    } else if (p.kind === 'stomp') {
+      if (!p.active) return
+      const fade = 1 - (p.radius - 1) / 12
+      shells.add(
+        SHELL.ring,
+        p.x,
+        p.y,
+        p.z,
+        0,
+        p.radius,
+        0.9,
+        p.radius,
+        '#ffb35a',
+        0.35 + fade * 0.6,
+      )
+      decals.add(
+        DECAL.target,
+        p.x,
+        p.y + 0.08,
+        p.z,
+        sample.yaw,
+        p.radius,
+        p.radius,
+        sample.pitch,
+        0,
+        0.5 * fade,
+        0,
+      )
+      if (p.radius < 1.6) motes.burst(DUSTS.dirt, 5, p.x, p.y + 0.2, p.z, 5, 2)
+    } else if (p.kind === 'pinecone') {
+      const drop = p.cue ? 0.15 : Math.min(1, 1 - (p.y - sample.y) / 9)
+      if (p.cue || (p.active && p.y > sample.y + 1.4))
+        decals.add(
+          DECAL.target,
+          sample.x - sample.nx * p.lateral,
+          sample.y - sample.ny * p.lateral + 0.06,
+          sample.z - sample.nz * p.lateral,
+          sample.yaw,
+          1.5,
+          1.5,
+          sample.pitch,
+          0,
+          0.95,
+          Math.max(0, drop),
+        )
+    } else if (p.kind === 'train') {
+      if (!p.active) return
+      const lead = (p.trainOffset ?? 0) + p.halfLength - 1.9
+      if (chance(16, dt))
+        motes.add(
+          STEAM,
+          p.x + Math.sin(p.yaw) * lead,
+          p.y + 4.4,
+          p.z - Math.cos(p.yaw) * lead,
+          0,
+          3.4,
+          0,
+        )
+    } else if (p.kind === 'saw') {
+      if (chance(26, dt))
+        motes.add(
+          CHIPS,
+          p.x,
+          p.y + 0.4,
+          p.z,
+          (Math.random() - 0.5) * 4 + p.vLat * -sample.nx * 0.3,
+          3 + Math.random() * 3,
+          (Math.random() - 0.5) * 4,
+        )
+    } else if (
+      (p.kind === 'log' || p.kind === 'flume') &&
+      p.active &&
+      chance(12, dt)
+    )
+      motes.add(
+        DUSTS.dirt,
+        p.x,
+        p.y + 0.2,
+        p.z,
+        (Math.random() - 0.5) * 2,
+        0.8,
+        (Math.random() - 0.5) * 2,
+      )
+    else if (p.kind === 'salmon' && p.active && chance(9, dt))
+      motes.add(BUBBLE, p.x, p.y, p.z, 0, 0.5, 0)
   }
 
   return {
-    root,
-    snapshot() {
-      if (!snaps.length)
-        for (const mesh of cullMeshes)
-          snaps.push({
-            mesh,
-            count: 0,
-            visible: true,
-            mats: new Float32Array(mesh.instanceMatrix.array.length),
-          })
-      for (const snap of snaps) {
-        snap.count = snap.mesh.count
-        snap.visible = snap.mesh.visible
-        snap.mats.set(snap.mesh.instanceMatrix.array)
-      }
-    },
-    restore() {
-      for (const snap of snaps) {
-        snap.mesh.count = snap.count
-        snap.mesh.visible = snap.visible
-        snap.mesh.instanceMatrix.array.set(snap.mats)
-        snap.mesh.instanceMatrix.needsUpdate = true
-      }
-    },
-    hideNear(
-      x: number,
-      y: number,
-      z: number,
-      r = 2.8,
-      extra: { x: number; y: number; z: number }[] = [],
-    ) {
-      const near = (px: number, py: number, pz: number) => {
-        if (Math.hypot(px - x, py - y, pz - z) < r) return true
-        for (const e of extra)
-          if (Math.hypot(px - e.x, py - e.y, pz - e.z) < 2.6) return true
-        return false
-      }
-      for (const mesh of cullMeshes) {
-        const n = mesh.count
-        let dirty = false
-        for (let i = 0; i < n; i++) {
-          mesh.getMatrixAt(i, hideM)
-          hideM.decompose(hideP, hideQ, hideS)
-          if (hideS.x === 0 && hideS.y === 0 && hideS.z === 0) continue
-          if (!near(hideP.x, hideP.y, hideP.z)) continue
-          dummy.position.copy(hideP)
-          dummy.quaternion.copy(hideQ)
-          dummy.scale.setScalar(0)
-          dummy.updateMatrix()
-          mesh.setMatrixAt(i, dummy.matrix)
-          dirty = true
-        }
-        if (dirty) mesh.instanceMatrix.needsUpdate = true
-      }
-    },
+    motes,
     update(
       karts: GpKart[],
       projectiles: GpProjectile[],
+      poses: GpHazardPose[],
+      events: GpEvent[],
+      tick: number,
       t: number,
-      lap: number,
-      camX: number,
-      camY: number,
-      camZ: number,
-      events?: GpEvent[],
-      boxes?: { cool: number }[],
-      coins?: { cool: number }[],
+      dt: number,
+      rain: number,
+      decals: Decals,
+      shells: Shells,
     ) {
-      let si = 0
-      let fi = 0
-      let wi = 0
-      for (let k = 0; k < karts.length; k++) {
-        const kart = karts[k]
-        const v = Math.hypot(kart.vx, kart.vz)
-        if (kart.driftOn && kart.driftTier > 0 && si < caps.sparks - 2) {
-          color.set(sparkColor(kart.driftTier))
-          for (const side of [-1, 1]) {
-            dummy.position.set(
-              kart.x -
-                Math.sin(kart.yaw) * 0.9 +
-                Math.cos(kart.yaw) * side * 0.55,
-              kart.y + 0.18,
-              kart.z +
-                Math.cos(kart.yaw) * 0.9 +
-                Math.sin(kart.yaw) * side * 0.55,
-            )
-            dummy.scale.setScalar(0.8 + kart.driftTier * 0.25)
-            dummy.rotation.set(0, 0, 0)
-            dummy.updateMatrix()
-            sparks.setMatrixAt(si, dummy.matrix)
-            sparks.setColorAt(si, color)
-            si++
-          }
-        }
-        if (kart.driftOn && v > 8 && skidN < caps.skids) {
-          dummy.position.set(kart.x, kart.y + 0.04, kart.z)
-          dummy.rotation.set(-Math.PI / 2, -kart.yaw, 0, 'YXZ')
-          dummy.scale.set(1, 1, 1)
-          dummy.updateMatrix()
-          skids.setMatrixAt(skidN, dummy.matrix)
-          skidN = (skidN + 1) % caps.skids
-        }
-        const offroad =
-          kart.surface === 'grass' ||
-          kart.surface === 'dirt' ||
-          kart.mode === 'spin'
-        const puff =
-          (offroad && v > 6) ||
-          (kart.driftOn && v > 10) ||
-          kart.groundedTicks === 1
-        if (puff) {
-          const slot = dustI++ % dustN
-          dustLife[slot] = 1
-          dustPos[slot * 3] =
-            kart.x - Math.sin(kart.yaw) * 0.85 + (hash(slot + t) - 0.5) * 0.4
-          dustPos[slot * 3 + 1] = kart.y + 0.12
-          dustPos[slot * 3 + 2] =
-            kart.z +
-            Math.cos(kart.yaw) * 0.85 +
-            (hash(slot * 1.7 + t) - 0.5) * 0.4
-          dustVel[slot * 3] = (hash(slot * 2.1) - 0.5) * 1.4
-          dustVel[slot * 3 + 1] = 0.8 + hash(slot * 3.3) * 0.8
-          dustVel[slot * 3 + 2] = (hash(slot * 4.4) - 0.5) * 1.4
-        }
-        if ((kart.boostTicks > 0 || kart.starTicks > 0) && fi < 16) {
-          dummy.position.set(
-            kart.x - Math.sin(kart.yaw) * 1.3,
-            kart.y + 0.45,
-            kart.z + Math.cos(kart.yaw) * 1.3,
-          )
-          dummy.rotation.set(Math.PI / 2, -kart.yaw, 0, 'YXZ')
-          dummy.scale.setScalar(0.8 + 0.3 * Math.sin(t * 24))
-          dummy.updateMatrix()
-          flames.setMatrixAt(fi++, dummy.matrix)
-        }
-        if (kart.slipTicks > 20 && wi < 24) {
-          dummy.position.set(
-            kart.x + Math.cos(kart.yaw) * 0.8,
-            kart.y + 0.8,
-            kart.z + Math.sin(kart.yaw) * 0.8,
-          )
-          dummy.rotation.set(0, -kart.yaw, 0, 'YXZ')
-          dummy.scale.set(1, 1, 1)
-          dummy.updateMatrix()
-          wind.setMatrixAt(wi++, dummy.matrix)
-        }
+      if (tick < lastTick) {
+        // A new race: nothing from the last one may linger.
+        lastTick = tick - 1
+        skids.length = 0
+        waves.length = 0
+        motes.clear()
       }
-      sparks.count = si
-      sparks.visible = si > 0
-      flames.count = fi
-      flames.visible = fi > 0
-      wind.count = wi
-      wind.visible = wi > 0
-      sparks.instanceMatrix.needsUpdate = true
-      if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true
-      flames.instanceMatrix.needsUpdate = true
-      wind.instanceMatrix.needsUpdate = true
-      skids.instanceMatrix.needsUpdate = true
-
-      let di = 0
-      for (let i = 0; i < dustN; i++) {
-        if (dustLife[i] <= 0) continue
-        dustLife[i] -= 0.045
-        dustPos[i * 3] += dustVel[i * 3] * 0.016
-        dustPos[i * 3 + 1] += dustVel[i * 3 + 1] * 0.016
-        dustPos[i * 3 + 2] += dustVel[i * 3 + 2] * 0.016
-        dummy.position.set(
-          dustPos[i * 3],
-          dustPos[i * 3 + 1],
-          dustPos[i * 3 + 2],
-        )
-        dummy.rotation.set(0, 0, 0)
-        dummy.scale.setScalar(0.55 + (1 - dustLife[i]) * 1.1)
-        dummy.updateMatrix()
-        dust.setMatrixAt(di++, dummy.matrix)
+      for (const e of events) {
+        if (e.tick <= lastTick) continue
+        const k = karts.find((o) => o.seat === e.seat)
+        if (k) onEvent(e, k)
       }
-      dust.count = di
-      dust.visible = di > 0
-      dust.instanceMatrix.needsUpdate = true
-
-      const counts = {
-        bouncer: 0,
-        seeker: 0,
-        jay: 0,
-        peel: 0,
-        pie: 0,
-        salmon: 0,
-        misc: 0,
-      }
-      let trailI = 0
-      for (let i = 0; i < projectiles.length; i++) {
-        const p = projectiles[i]
+      lastTick = Math.max(lastTick, tick)
+      for (const k of karts) onKart(k, dt, t, decals, shells)
+      for (const p of poses) onHazard(p, dt, t, decals, shells, karts)
+      for (const p of projectiles) {
         if (!p.live) continue
-        const kind = p.kind as string
-        dummy.position.set(p.x, p.y + 0.4, p.z)
-        dummy.rotation.set(
-          0,
-          -p.yaw,
-          kind === 'jay' ? Math.sin(t * 10) * 0.3 : 0,
-          'YXZ',
+        if (p.kind === 'jay' && chance(40, dt))
+          motes.add(STAR[2], p.x, p.y + 0.5, p.z, 0, 0.4, 0)
+        else if (p.kind === 'seeker' && chance(26, dt))
+          motes.add(SPARKS[2], p.x, p.y + 0.4, p.z, -p.vx * 0.2, 1, -p.vz * 0.2)
+      }
+      // Spray hangs where the falls meet the pool.
+      const close = karts.some((k) => k.wrapS > 640 && k.wrapS < 880)
+      if (close && chance(caps.phone ? 5 : 13, dt)) {
+        const p = track.samples[pool.i + Math.round((Math.random() - 0.5) * 18)]
+        const lat = -reach(p, -1) + 1.4 + Math.random() * 3
+        motes.add(
+          MIST,
+          p.x - p.nx * lat,
+          0.6 + Math.random(),
+          p.z - p.nz * lat,
+          p.nx * -2.4,
+          1.8,
+          p.nz * -2.4,
         )
-        dummy.scale.setScalar(kind === 'jay' ? 1.25 : 1)
-        dummy.updateMatrix()
-        if (kind === 'bouncer' && counts.bouncer < projN)
-          bouncers.setMatrixAt(counts.bouncer++, dummy.matrix)
-        else if (kind === 'seeker' && counts.seeker < projN)
-          seekers.setMatrixAt(counts.seeker++, dummy.matrix)
-        else if (kind === 'jay' && counts.jay < projN) {
-          dummy.rotation.set(0.2, -p.yaw, Math.sin(t * 12 + i) * 0.4, 'YXZ')
-          dummy.updateMatrix()
-          jays.setMatrixAt(counts.jay++, dummy.matrix)
-          for (let k = 1; k <= 3 && trailI < 32; k++) {
-            dummy.position.set(
-              p.x - Math.sin(p.yaw) * k * 0.45,
-              p.y + 0.4,
-              p.z + Math.cos(p.yaw) * k * 0.45,
-            )
-            dummy.scale.setScalar(0.7 - k * 0.12)
-            dummy.rotation.set(0, 0, 0)
-            dummy.updateMatrix()
-            jayTrail.setMatrixAt(trailI++, dummy.matrix)
-          }
-        } else if (kind === 'peel' && counts.peel < projN)
-          peels.setMatrixAt(counts.peel++, dummy.matrix)
-        else if (kind === 'pie' && counts.pie < projN)
-          pies.setMatrixAt(counts.pie++, dummy.matrix)
-        else if (kind === 'salmon' && counts.salmon < projN) {
-          dummy.rotation.set(Math.PI / 2, -p.yaw, 0, 'YXZ')
-          dummy.updateMatrix()
-          salmons.setMatrixAt(counts.salmon++, dummy.matrix)
-        } else if (counts.misc < projN) {
-          misc.setMatrixAt(counts.misc, dummy.matrix)
-          if (kind === 'fake') color.set('#6a4030')
-          else if (kind === 'horn') color.set('#f0d060')
-          else if (kind === 'logRoll') color.set('#8a4e2c')
-          else if (kind === 'stomp') color.set('#8a8a90')
-          else color.set('#d0d8e0')
-          misc.setColorAt(counts.misc, color)
-          counts.misc++
-        }
       }
-      hide(bouncers, counts.bouncer, projN)
-      hide(seekers, counts.seeker, projN)
-      hide(jays, counts.jay, projN)
-      hide(peels, counts.peel, projN)
-      hide(pies, counts.pie, projN)
-      hide(salmons, counts.salmon, projN)
-      hide(misc, counts.misc, projN)
-      if (misc.instanceColor) misc.instanceColor.needsUpdate = true
-      hide(jayTrail, trailI, 32)
-
-      if (events) {
-        const tick = events[0]?.tick ?? lastFxTick
-        const fresh = tick !== lastFxTick
-        if (fresh) lastFxTick = tick
-        for (const e of events) {
-          const kart = karts.find((k) => k.seat === e.seat) ?? karts[0]
-          if (!kart) continue
-          if (e.kind === 'box') spawn(kart.x, kart.y + 1.2, kart.z, false)
-          if (e.kind === 'coin') spawn(kart.x, kart.y + 0.9, kart.z, true)
-          if (!fresh) continue
-          if (e.kind === 'glideOn')
-            whooshLife.push({
-              x: kart.x,
-              y: kart.y + 1.4,
-              z: kart.z,
-              yaw: kart.yaw,
-              life: 1,
-            })
-          if (e.kind === 'waterIn' || e.kind === 'waterOut')
-            splashLife.push({
-              x: kart.x,
-              y: 0.2,
-              z: kart.z,
-              life: 1,
-            })
-        }
+      for (const d of track.updrafts) {
+        if (!close || !chance(9, dt)) continue
+        const p = track.samples[Math.round(d.s / 2)]
+        const a = Math.random() * 7
+        const r = d.radius * 0.7
+        motes.add(
+          WIND,
+          p.x - p.nx * d.lateral + Math.cos(a) * r,
+          1 + Math.random() * Math.min(18, ceilingAt(track, d.s)),
+          p.z - p.nz * d.lateral + Math.sin(a) * r,
+          0,
+          9,
+          0,
+          2,
+        )
       }
-      let wiWhoosh = 0
-      for (let i = whooshLife.length - 1; i >= 0; i--) {
-        const w = whooshLife[i]
-        w.life -= 0.055
+      for (let i = waves.length - 1; i >= 0; i--) {
+        const w = waves[i]
+        w.life -= dt
         if (w.life <= 0) {
-          whooshLife.splice(i, 1)
+          waves.splice(i, 1)
           continue
         }
-        for (let n = 0; n < 5 && wiWhoosh < whooshN; n++) {
-          dummy.position.set(
-            w.x - Math.sin(w.yaw) * (0.6 + n * 0.35),
-            w.y + n * 0.08,
-            w.z + Math.cos(w.yaw) * (0.6 + n * 0.35),
+        const u = 1 - w.life / w.span
+        const r = w.wide * (0.25 + 0.75 * Math.sqrt(u))
+        shells.add(
+          w.kind,
+          w.x,
+          w.y,
+          w.z,
+          0,
+          r,
+          w.kind === SHELL.bubble ? r * (w.tall / w.wide) : w.tall,
+          r,
+          w.color,
+          1 - u,
+        )
+      }
+      for (const s of skids) {
+        if (s.life <= 0) continue
+        s.life -= dt
+        const cos = Math.cos(s.yaw)
+        const sin = Math.sin(s.yaw)
+        for (const e of [-0.72, 0.72])
+          decals.add(
+            DECAL.skid,
+            s.x + cos * e - sin * 0.6,
+            s.y + 0.03,
+            s.z + sin * e + cos * 0.6,
+            s.yaw,
+            0.15,
+            0.42,
+            0,
+            0,
+            Math.min(0.55, s.life * 0.4),
           )
-          dummy.rotation.set(0.2, -w.yaw, 0, 'YXZ')
-          dummy.scale.setScalar(w.life)
-          dummy.updateMatrix()
-          whoosh.setMatrixAt(wiWhoosh++, dummy.matrix)
-        }
       }
-      hide(whoosh, wiWhoosh, whooshN)
-      let siSplash = 0
-      for (let i = splashLife.length - 1; i >= 0; i--) {
-        const s = splashLife[i]
-        s.life -= 0.04
-        if (s.life <= 0) {
-          splashLife.splice(i, 1)
-          continue
-        }
-        for (let n = 0; n < 7 && siSplash < splashN; n++) {
-          const ang = (n / 7) * Math.PI * 2
-          const rad = (1 - s.life) * 1.6
-          dummy.position.set(
-            s.x + Math.cos(ang) * rad,
-            s.y + (1 - s.life) * 1.4,
-            s.z + Math.sin(ang) * rad,
-          )
-          dummy.rotation.set(0, 0, 0)
-          dummy.scale.setScalar(0.6 + s.life * 0.8)
-          dummy.updateMatrix()
-          splash.setMatrixAt(siSplash++, dummy.matrix)
-        }
-      }
-      hide(splash, siSplash, splashN)
-      if (boxes) {
-        if (lastBox.length !== boxes.length) lastBox = boxes.map((b) => b.cool)
-        else
-          for (let i = 0; i < boxes.length; i++) {
-            if (lastBox[i] <= 0 && boxes[i].cool > 0) {
-              const kart = karts[0]
-              if (kart) spawn(kart.x, kart.y + 1.2, kart.z, false)
-            }
-            lastBox[i] = boxes[i].cool
-          }
-      }
-      if (coins) {
-        if (lastCoin.length !== coins.length)
-          lastCoin = coins.map((c) => c.cool)
-        else
-          for (let i = 0; i < coins.length; i++) {
-            if (lastCoin[i] <= 0 && coins[i].cool > 0) {
-              const kart = karts[0]
-              if (kart) spawn(kart.x, kart.y + 0.9, kart.z, true)
-            }
-            lastCoin[i] = coins[i].cool
-          }
-      }
-
-      let bi = 0
-      let ci = 0
-      for (let i = bursts.length - 1; i >= 0; i--) {
-        const b = bursts[i]
-        b.life -= 0.045
-        if (b.life <= 0) {
-          bursts.splice(i, 1)
-          continue
-        }
-        const n = b.coin ? 4 : 6
-        for (let k = 0; k < n; k++) {
-          const ang = (k / n) * Math.PI * 2 + t
-          const rad = (1 - b.life) * (b.coin ? 0.8 : 1.4)
-          dummy.position.set(
-            b.x + Math.cos(ang) * rad,
-            b.y + (1 - b.life) * 1.1,
-            b.z + Math.sin(ang) * rad,
-          )
-          dummy.rotation.set(t * 4, t * 3, 0)
-          dummy.scale.setScalar(b.life * (b.coin ? 0.8 : 1.1))
-          dummy.updateMatrix()
-          if (b.coin && ci < sparkleN) sparkle.setMatrixAt(ci++, dummy.matrix)
-          else if (!b.coin && bi < burstN) {
-            burst.setMatrixAt(bi, dummy.matrix)
-            color.set(k % 2 ? '#ff5a4a' : '#4ad0ff')
-            burst.setColorAt(bi, color)
-            bi++
-          }
-        }
-      }
-      hide(burst, bi, burstN)
-      if (burst.instanceColor) burst.instanceColor.needsUpdate = true
-      hide(sparkle, ci, sparkleN)
-
-      const raining = lap >= 2
-      rain.visible = raining
-      if (raining) {
-        for (let i = 0; i < caps.rain; i++) {
-          const y = (((rainPos[i * 3 + 1] - t * 14) % 16) + 16) % 16
-          dummy.position.set(
-            camX + rainPos[i * 3],
-            camY + y,
-            camZ + rainPos[i * 3 + 2],
-          )
-          dummy.rotation.set(0.2, 0, 0)
-          dummy.scale.setScalar(1)
-          dummy.updateMatrix()
-          rain.setMatrixAt(i, dummy.matrix)
-        }
-        rain.instanceMatrix.needsUpdate = true
-      }
+      motes.update(dt, rain)
     },
   }
 }

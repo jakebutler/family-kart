@@ -1,17 +1,24 @@
 import * as T from 'three'
-import { project, segmentIndex } from '../../gp/track'
-import type { GpKart, GpTune, GpTrack } from '../../gp/types'
+import { ceilingAt, groundHeight, project, segmentIndex } from '../../gp/track'
+import type { GpKart, GpTrack, GpTune } from '../../gp/types'
+import { reach } from './land'
+import { clamp } from './mesh'
 
 export type ChaseState = {
   yaw: number
   x: number
   y: number
   z: number
+  /** Smoothed climb angle of the kart. */
+  slope: number
   fov: number
   dip: number
   shake: number
   glideBlend: number
   waterBlend: number
+  /** The lens follows the kart under the surface. */
+  diving: boolean
+  ready: boolean
 }
 
 export function blankChase(): ChaseState {
@@ -20,11 +27,14 @@ export function blankChase(): ChaseState {
     x: 0,
     y: 0,
     z: 0,
+    slope: 0,
     fov: 60,
     dip: 0,
     shake: 0,
     glideBlend: 0,
     waterBlend: 0,
+    diving: false,
+    ready: false,
   }
 }
 
@@ -32,6 +42,16 @@ function wrapPi(a: number) {
   while (a > Math.PI) a -= Math.PI * 2
   while (a < -Math.PI) a += Math.PI * 2
   return a
+}
+
+/** Metres between the lens and the water, so that waves never cut it. */
+const DRY = 0.45
+const NEAR = 0.65
+
+/** Is this point in the river? */
+export function underwater(track: GpTrack, s: number, y: number) {
+  const w = track.water[0]
+  return !!w && y < 0 && s > w.s0 && s < w.s1
 }
 
 export function frameChase(
@@ -46,101 +66,116 @@ export function frameChase(
   track: GpTrack,
 ) {
   const v = Math.hypot(k.vx, k.vz)
-  const vmax = Math.max(8, k.stats.speed)
-  const u = Math.min(1, v / vmax)
-  const glideWant = k.mode === 'glide' ? 1 : 0
-  const waterWant = k.inWater ? 1 : 0
-  const glideRate = reduced
-    ? 1
-    : Math.min(1, dt / Math.max(0.16, tune.camGlideBlend))
-  const waterRate = reduced
-    ? 1
-    : Math.min(1, dt / Math.max(0.25, tune.camWaterBlend))
-  state.glideBlend += (glideWant - state.glideBlend) * glideRate
-  state.waterBlend += (waterWant - state.waterBlend) * waterRate
-  const dist =
-    tune.camDistBase +
-    tune.camDistSpeed * u +
-    state.glideBlend * tune.camGlideDist
-  let height = tune.camHeight + state.glideBlend * tune.camGlideHeight
-  height += (tune.camWaterHeight - height) * state.waterBlend
-  const look = tune.camLookAhead
-  const targetYaw = k.yaw + k.driftAngle * tune.camDriftLook
-  const lag = reduced ? 1 : Math.min(1, dt / Math.max(0.04, tune.camYawLag))
-  if (state.x === 0 && state.z === 0 && state.y === 0) {
-    state.yaw = targetYaw
+  const u = Math.min(1, v / Math.max(8, k.stats.speed))
+  // A rescue or a new race moves the kart too far to follow.
+  const jump = Math.hypot(k.x - state.x, k.z - state.z) > 24
+  if (!state.ready || jump) {
+    state.yaw = k.yaw
     state.x = k.x
     state.y = k.y
     state.z = k.z
+    state.slope = k.pitch
+    state.ready = true
+    state.diving = k.inWater && k.y < -1
   }
-  state.yaw += wrapPi(targetYaw - state.yaw) * lag
-  state.x += (k.x - state.x) * Math.min(1, dt * 10)
-  state.y += (k.y - state.y) * Math.min(1, dt * 8)
-  state.z += (k.z - state.z) * Math.min(1, dt * 10)
+  const toward = (seconds: number) =>
+    reduced ? 1 : 1 - Math.exp(-dt / Math.max(0.02, seconds))
+  state.glideBlend +=
+    ((k.mode === 'glide' ? 1 : 0) - state.glideBlend) *
+    toward(tune.camGlideBlend * 0.6)
+  // Two limits, so that a kart bobbing at the surface does not flip the view.
+  if (!k.inWater || k.y > -0.75) state.diving = false
+  else if (k.y < -1.25) state.diving = true
+  state.waterBlend +=
+    ((state.diving ? 1 : 0) - state.waterBlend) *
+    toward(tune.camWaterBlend * 0.4)
+  const glide = state.glideBlend
+  const water = state.waterBlend
+
+  const targetYaw = k.yaw + k.driftAngle * tune.camDriftLook
+  state.yaw += wrapPi(targetYaw - state.yaw) * toward(tune.camYawLag)
+  state.x += (k.x - state.x) * Math.min(1, dt * 11)
+  state.y += (k.y - state.y) * Math.min(1, dt * 11)
+  state.z += (k.z - state.z) * Math.min(1, dt * 11)
+  const slope = k.mode === 'spin' || k.trickPending ? state.slope : k.pitch
+  state.slope += (clamp(slope, -0.6, 0.5) - state.slope) * toward(0.22)
   if (k.groundedTicks === 1) state.dip = tune.camLandDip
   state.dip *= Math.max(0, 1 - dt * 8)
   if (!reduced && k.mode === 'spin') state.shake = tune.camShakeSec
   state.shake = Math.max(0, state.shake - dt)
   const shake = reduced ? 0 : state.shake * 0.04
+
+  const dist =
+    tune.camDistBase + tune.camDistSpeed * u + glide * tune.camGlideDist
+  let height = tune.camHeight + glide * tune.camGlideHeight
+  height += (tune.camWaterHeight - height) * water
+  // Climbing and diving tilt the view, more so off the ground.
+  const tilt = 0.5 + 0.35 * Math.max(glide, water)
+  const rise = Math.sin(state.slope) * tilt
   const fx = Math.sin(state.yaw)
   const fz = -Math.cos(state.yaw)
   let cx = state.x - fx * dist
-  let cy = state.y + height - state.dip
+  let cy = state.y + height - state.dip - rise * dist
   let cz = state.z - fz * dist
-  if (state.waterBlend > 0.04 && !reduced) {
-    cy += Math.sin(t * Math.PI * 2 * tune.camWaterHz) * 0.08 * state.waterBlend
-    cx += Math.sin(t * 3.1) * 0.04 * state.waterBlend
-  }
-  const surface = tune.waterSurface
-  const nearPool = k.wrapS >= 776 && k.wrapS <= 942
-  if (nearPool || state.waterBlend > 0.02) {
-    if (state.waterBlend >= 0.52 || (k.inWater && k.y < surface - 0.28)) {
-      const underY = surface - 0.26
-      if (cy > underY) {
-        const pull = Math.min(1, Math.max(state.waterBlend, 0.55))
-        cy += (underY - cy) * pull
-      }
-    } else if (cy < surface + 0.3 && cy > surface - 0.42) {
-      cy = surface + 0.3
-    }
-  }
+  if (water > 0.04 && !reduced)
+    cy += Math.sin(t * Math.PI * 2 * tune.camWaterHz) * 0.08 * water
   cx += Math.sin(t * 40) * shake
   cy += Math.cos(t * 36) * shake
-  // The camera trails through the outside of a bend before the kart does.
-  // Keep its near plane inside the same solid corridor, including underwater.
-  if (k.mode !== 'glide' && k.mode !== 'rescue') {
+
+  // Stay between the walls, out of the rocks, above the ground, and on the
+  // kart's side of the water.
+  if (k.mode !== 'rescue') {
     const index = segmentIndex(track, k.wrapS)
     const hit = project(track, cx, cy, cz, index, track.samples[index].level)
     const p = hit.sample
-    const min =
-      p.wallL === 'fall' ? -Infinity : -p.leftW - p.leftShoulder + 0.65
-    const max =
-      p.wallR === 'fall' ? Infinity : p.rightW + p.rightShoulder - 0.65
-    const shift = Math.max(min, Math.min(max, hit.lateral)) - hit.lateral
+    let min = p.wallL === 'fall' ? -Infinity : NEAR - reach(p, -1)
+    let max = p.wallR === 'fall' ? Infinity : reach(p, 1) - NEAR
+    const side = -((k.x - p.x) * p.nx + (k.z - p.z) * p.nz)
+    for (const b of track.blocks) {
+      if (hit.s < b.s0 - 1.5 || hit.s > b.s1 + 1.5) continue
+      if (b.top !== undefined && cy > b.top + 1) continue
+      if (side < (b.lat0 + b.lat1) / 2) max = Math.min(max, b.lat0 - NEAR)
+      else min = Math.max(min, b.lat1 + NEAR)
+    }
+    const shift = clamp(hit.lateral, min, max) - hit.lateral
     cx -= p.nx * shift
     cz -= p.nz * shift
-    cy = Math.max(cy, hit.y - p.ny * shift + 0.65)
+    if (shift) project(track, cx, cy, cz, index, p.level, hit)
+    const floor = groundHeight(track, hit, Math.max(cy, state.y + 0.4))
+    cy = Math.max(cy, floor + NEAR)
+    cy = Math.min(cy, ceilingAt(track, hit.s) + 3)
+    const river = track.water[0]
+    if (river && hit.s > river.s0 && hit.s < river.s1) {
+      if (state.diving) cy = Math.min(cy, -DRY)
+      else cy = Math.max(cy, DRY)
+    }
   }
   cam.position.set(cx, cy, cz)
+  const look = tune.camLookAhead
   cam.lookAt(
     state.x + fx * look,
-    state.y + 1.1 - state.waterBlend * 0.32,
+    state.y + 1.1 - water * 0.2 + rise * look * 1.15,
     state.z + fz * look,
   )
-  if (!reduced && state.glideBlend < 0.45 && state.waterBlend < 0.45) {
-    const lean = Math.max(-0.025, Math.min(0.025, k.yawRate * 0.01))
+  if (!reduced) {
+    // Lean with the kart: a little on the road, more in the air.
+    const most = 0.025 + 0.085 * glide + 0.05 * water
+    const lean = clamp(
+      k.yawRate * (0.01 + 0.055 * glide + 0.03 * water),
+      -most,
+      most,
+    )
     cam.rotateZ(-lean)
   }
   let fov = tune.camFovBase + tune.camFovSpeed * u
   if (k.boostTicks > 0) fov += tune.camFovBoost
   if (k.starTicks > 0) fov += tune.camFovStar
-  fov += state.glideBlend * tune.camGlideFov
-  fov += state.waterBlend * 3.6
+  fov += glide * tune.camGlideFov + water * 3.6
   state.fov += (fov - state.fov) * Math.min(1, dt * 8)
   cam.fov = state.fov
   cam.aspect = aspect
   cam.near = 0.12
-  cam.far = 280
+  cam.far = 420
   cam.updateProjectionMatrix()
 }
 
@@ -171,6 +206,9 @@ export function frameGrid(
   state.shake = 0
   state.glideBlend = 0
   state.waterBlend = 0
+  state.slope = k.pitch
+  state.diving = false
+  state.ready = true
   cam.position.set(
     k.x - fx * dist + rx * side,
     k.y + height,
@@ -180,7 +218,7 @@ export function frameGrid(
   cam.fov = 57
   cam.aspect = aspect
   cam.near = 0.12
-  cam.far = 280
+  cam.far = 420
   cam.updateProjectionMatrix()
 }
 
@@ -226,5 +264,7 @@ export function frameFinish(
   cam.lookAt(k.x, k.y + 1, k.z)
   cam.fov = 55
   cam.aspect = aspect
+  cam.near = 0.12
+  cam.far = 420
   cam.updateProjectionMatrix()
 }

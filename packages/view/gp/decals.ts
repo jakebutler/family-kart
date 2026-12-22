@@ -1,0 +1,144 @@
+import * as T from 'three'
+import { clock, ROUND_FOG } from './world'
+
+export const DECAL = { shadow: 0, skid: 1, pad: 2, target: 3 } as const
+
+const VERTEX = `
+attribute vec4 spot;
+attribute vec4 turn;
+attribute vec3 look;
+varying vec2 vAt;
+varying vec3 vLook;
+#include <common>
+#include <fog_pars_vertex>
+void main() {
+  vAt = position.xy;
+  vLook = look;
+  // spot: centre and yaw. turn: half width, half length, nose-up pitch and right-up bank.
+  vec3 f = vec3(sin(spot.w) * cos(turn.z), sin(turn.z), -cos(spot.w) * cos(turn.z));
+  vec3 r = vec3(cos(spot.w), tan(turn.w), sin(spot.w));
+  vec3 p = spot.xyz + r * position.x * turn.x + f * position.y * turn.y;
+  vec4 mvPosition = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  // Lift it toward the eye so that it never fights the road.
+  gl_Position.z -= 0.0006 * gl_Position.w;
+  ${ROUND_FOG}
+}`
+
+const FRAGMENT = `
+uniform float uTime;
+varying vec2 vAt;
+varying vec3 vLook;
+#include <common>
+#include <fog_pars_fragment>
+void main() {
+  float kind = floor(vLook.x + 0.5);
+  vec3 col = vec3(0.03, 0.05, 0.12);
+  float a = 0.0;
+  float d = length(vAt);
+  if (kind < 0.5) a = (1.0 - smoothstep(0.35, 1.0, d)) * vLook.y;
+  else if (kind < 1.5) {
+    col = vec3(0.07, 0.07, 0.1);
+    a = (1.0 - smoothstep(0.55, 1.0, abs(vAt.x))) * vLook.y;
+  } else if (kind < 2.5) {
+    // Boost pad: arrows run toward the front.
+    float v = fract((vAt.y + abs(vAt.x) * 0.55) * 1.35 - uTime * 1.9);
+    float arrow = step(0.42, v) * step(abs(vAt.x), 0.8);
+    float rim = step(0.86, abs(vAt.x)) + step(0.94, abs(vAt.y));
+    col = mix(vec3(0.93, 0.23, 0.06), vec3(1.0, 0.86, 0.22), arrow);
+    col = mix(col, vec3(1.0, 0.97, 0.8), min(1.0, rim));
+    a = 1.0;
+  } else {
+    // A ring closes in on the spot where something will land.
+    float ring = 1.0 - smoothstep(0.0, 0.09, abs(d - (1.0 - 0.72 * vLook.z)));
+    float edge = 1.0 - smoothstep(0.0, 0.07, abs(d - 0.93));
+    col = mix(vec3(1.0, 0.24, 0.1), vec3(1.0, 0.85, 0.3), ring);
+    a = max(max(ring, edge), (1.0 - smoothstep(0.8, 1.0, d)) * 0.28 * vLook.z) * vLook.y;
+  }
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(col, a);
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`
+
+/** Everything flat on the ground, in one draw: shadows, skids, pads, targets. */
+export class Decals {
+  readonly mesh: T.Mesh
+  private spot: T.InstancedBufferAttribute
+  private turn: T.InstancedBufferAttribute
+  private look: T.InstancedBufferAttribute
+  private geo = new T.InstancedBufferGeometry()
+  private n = 0
+
+  constructor(readonly max: number) {
+    this.geo.setAttribute(
+      'position',
+      new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
+    )
+    this.geo.setIndex([0, 1, 2, 0, 2, 3])
+    const make = (size: number) => {
+      const a = new T.InstancedBufferAttribute(
+        new Float32Array(max * size),
+        size,
+      )
+      a.setUsage(T.DynamicDrawUsage)
+      return a
+    }
+    this.spot = make(4)
+    this.turn = make(4)
+    this.look = make(3)
+    this.geo.setAttribute('spot', this.spot)
+    this.geo.setAttribute('turn', this.turn)
+    this.geo.setAttribute('look', this.look)
+    const mat = new T.ShaderMaterial({
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      fog: true,
+      uniforms: {
+        ...T.UniformsUtils.clone(T.UniformsLib.fog),
+        uTime: clock.uTime,
+      },
+    })
+    this.mesh = new T.Mesh(this.geo, mat)
+    this.mesh.frustumCulled = false
+    this.mesh.matrixAutoUpdate = false
+  }
+
+  begin() {
+    this.n = 0
+  }
+
+  add(
+    kind: number,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    halfW: number,
+    halfL: number,
+    pitch = 0,
+    bank = 0,
+    alpha = 1,
+    u = 0,
+  ) {
+    if (this.n >= this.max) return
+    this.spot.setXYZW(this.n, x, y, z, yaw)
+    this.turn.setXYZW(this.n, halfW, halfL, pitch, bank)
+    this.look.setXYZ(this.n, kind, alpha, u)
+    this.n++
+  }
+
+  end() {
+    this.geo.instanceCount = this.n
+    this.mesh.visible = this.n > 0
+    for (const a of [this.spot, this.turn, this.look]) {
+      a.clearUpdateRanges()
+      a.addUpdateRange(0, this.n * a.itemSize)
+      a.needsUpdate = true
+    }
+  }
+}

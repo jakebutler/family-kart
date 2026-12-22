@@ -1,26 +1,33 @@
 import * as T from 'three'
+import { groundHeight, project, segmentIndex } from '../../gp/track'
+import type { GpKart, GpTrack } from '../../gp/types'
 import type { Race } from '../../sim'
-import type { GpTrack } from '../../gp/types'
-import { buildCourse } from './course'
-import { buildLandmarks } from './props'
-import { buildFlora } from './flora'
-import { buildSky, LAP_SKY, WATER_FOG } from './sky'
-import { buildWater } from './water'
-import { buildHazards } from './hazards'
-import { buildGpKart, poseKart, type KartView } from './karts'
-import { buildPickups } from './pickups'
-import { buildFx } from './fx'
-import { buildLife } from './life'
 import {
   blankChase,
+  type ChaseState,
   frameChase,
   frameFinish,
   frameGrid,
   kartOccludesCam,
-  type ChaseState,
+  underwater,
 } from './chase'
-import { capsOf, type GpQuality } from './quality'
+import { buildCourse } from './course'
+import { Decals, DECAL } from './decals'
+import { buildFlora } from './flora'
+import { buildFx } from './fx'
+import { buildHazardGround, buildHazards } from './hazards'
+import { buildGpKart, type KartView, poseKart } from './karts'
+import { Land } from './land'
 import { disposeObject } from './mesh'
+import { buildPickups } from './pickups'
+import { buildProps, CLEARINGS } from './props'
+import { capsOf, type GpQuality } from './quality'
+import { Shells } from './shells'
+import { Signs } from './signs'
+import { buildSky, SkyMix, WATER_FOG } from './sky'
+import type { RoadSurface } from './surface'
+import { buildWater } from './water'
+import { clock, dropGrain, Plot, Scenery } from './world'
 
 export type GpWorldOpts = {
   phone?: boolean
@@ -32,68 +39,75 @@ export class GpWorld {
   readonly scene = new T.Scene()
   readonly track: GpTrack
   private caps
-  private course
-  private flora!: T.Group
+  private scenery: Scenery
+  private surface: RoadSurface
   private sky
   private water
   private hazards
   private pickups
+  private decals = new Decals(260)
+  private shells = new Shells(48)
   private fx
-  private life
+  private signs: T.Mesh
   private karts: KartView[] = []
-  private chase: ChaseState[] = [
-    blankChase(),
-    blankChase(),
-    blankChase(),
-    blankChase(),
-  ]
-  private glide = [0, 0, 0, 0]
-  private prop = [0, 0, 0, 0]
-  private hemi: T.HemisphereLight
-  private sun: T.DirectionalLight
-  private fog: T.Fog
+  private chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
+  private hemi = new T.HemisphereLight()
+  private sun = new T.DirectionalLight()
+  private fog = new T.Fog('#ffffff', 10, 200)
+  private haze = new T.Color(WATER_FOG.color)
+  private mix = new SkyMix()
+  private frustum = new T.Frustum()
+  private matrix = new T.Matrix4()
   private previewLap = 0
   private reduced = false
   private time = 0
-  private lastCam = new T.Vector3()
   private race: Race | null = null
   private under = false
-  private waterBlend = 0
+  private split = false
 
   constructor(track: GpTrack, opts: GpWorldOpts = {}) {
     this.track = track
     this.caps = capsOf(!!opts.phone, opts.quality)
     this.reduced = !!opts.reducedMotion
-    const pal = LAP_SKY[0]
-    this.fog = new T.Fog(pal.fog, pal.near, pal.far)
+    const { phone } = this.caps
+    // Everything is placed in world space, so three need not walk the scene.
+    this.scene.matrixWorldAutoUpdate = false
     this.scene.fog = this.fog
-    this.scene.background = new T.Color(pal.horizon)
-    this.hemi = new T.HemisphereLight(pal.hemiSky, pal.hemiGround, 2.0)
-    this.sun = new T.DirectionalLight(pal.sun, 2.25)
-    this.sun.position.set(-45, 100, -35)
     this.scene.add(this.hemi, this.sun)
-    this.sky = buildSky()
-    this.scene.add(this.sky.mesh)
-    this.course = buildCourse(track)
-    this.scene.add(this.course.root)
-    this.scene.add(buildLandmarks(track))
-    this.flora = buildFlora(track, this.caps)
-    this.scene.add(this.flora)
-    this.water = buildWater(track, this.caps)
-    this.scene.add(this.water.root)
-    this.hazards = buildHazards(track)
-    this.scene.add(this.hazards.root)
-    this.pickups = buildPickups(track)
-    this.scene.add(this.pickups.root)
-    this.fx = buildFx(this.caps)
-    this.scene.add(this.fx.root)
-    this.life = buildLife(track)
-    this.scene.add(this.life.root)
+
+    const land = new Land(track)
+    const plot = new Plot(track)
+    const signs = new Signs()
+    // Trees and buildings first: their shadows are painted on the ground.
+    buildFlora(track, land, plot, this.caps, CLEARINGS)
+    buildProps(track, land, plot, signs)
+    buildHazardGround(track, land, plot)
+    this.surface = buildCourse(track, land, plot)
+    this.scenery = new Scenery(plot, this.caps.detail[0], phone)
+    this.signs = signs.build()
+    this.water = buildWater(track, land)
+    this.sky = buildSky(this.mix)
+    this.hazards = buildHazards(track, phone)
+    this.pickups = buildPickups(track, phone)
+    this.fx = buildFx(track, this.caps)
+    this.scene.add(
+      this.scenery.mesh,
+      this.signs,
+      this.water.mesh,
+      this.sky.mesh,
+      this.hazards.root,
+      this.pickups.root,
+      this.decals.mesh,
+      this.shells.mesh,
+      this.fx.motes.mesh,
+    )
     for (let i = 0; i < 4; i++) {
-      const k = buildGpKart(i)
+      const k = buildGpKart(i, phone)
       this.karts.push(k)
-      this.scene.add(k.root)
+      k.rig.addTo(this.scene)
     }
+    this.scene.updateMatrixWorld(true)
+    this.weather(1, 0)
   }
 
   setPreviewLap(lap: number) {
@@ -111,110 +125,164 @@ export class GpWorld {
   update(race: Race, frameMs: number) {
     const gp = race.gp
     if (!gp) return
+    const fresh = !this.race || race.tick < this.race.tick
     this.race = race
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
     this.time += dt
-    const lap = this.previewLap || Math.max(1, gp.leaderLap || 1)
-    this.applyLap(lap)
     const t = this.time
-    for (let i = 0; i < gp.karts.length && i < 4; i++) {
-      const k = gp.karts[i]
-      const view = this.karts[k.seat] ?? this.karts[i]
-      const wantGlide = k.mode === 'glide' ? 1 : 0
-      const wantProp = k.inWater ? 1 : 0
-      this.glide[k.seat] +=
-        (wantGlide - this.glide[k.seat]) * Math.min(1, dt / 0.14)
-      this.prop[k.seat] +=
-        (wantProp - this.prop[k.seat]) * Math.min(1, dt / 0.12)
-      poseKart(
-        view,
-        k,
-        race.tick,
-        t,
-        this.glide[k.seat],
-        this.prop[k.seat],
-        this.course.surface,
-      )
-      view.root.visible = true
+    clock.uTime.value = t
+    const lap = Math.max(1, gp.leaderLap || 1)
+    this.weather(this.previewLap || lap, fresh ? 0 : dt)
+
+    this.split =
+      race.karts.filter((k) => !race.views || race.views.includes(k.seat))
+        .length > 2 && !this.caps.phone
+    this.decals.begin()
+    this.shells.begin()
+    for (const k of gp.karts) {
+      const view = this.karts[k.seat]
+      if (!view) continue
+      poseKart(view, k, race.tick, t, dt, this.surface)
+      this.shadow(k)
     }
-    this.hazards.update(
+    const poses = this.hazards.update(
       Math.max(0, race.tick - 1),
       gp.hazards !== false && !gp.school,
-      Math.max(1, gp.leaderLap || 1),
+      lap,
       t,
       gp.klass,
     )
-    this.pickups.update(t, gp.boxes, gp.coins)
-    this.water.update(t, lap, this.waterBlend, gp.karts)
-    this.course.setWet(lap)
-    this.life.update(t)
-    this.life.root.visible = !this.under
-    this.hazards.root.visible = true
-    this.pickups.root.visible = true
+    const loose = gp.projectiles ?? []
+    this.pickups.update(t, gp.boxes, gp.coins, gp.karts, loose, this.decals)
     this.fx.update(
       gp.karts,
-      gp.projectiles ?? [],
+      loose,
+      poses,
+      gp.events ?? [],
+      race.tick,
       t,
-      lap,
-      this.lastCam.x,
-      this.lastCam.y,
-      this.lastCam.z,
-      gp.events,
-      gp.boxes,
-      gp.coins,
+      dt,
+      this.mix.rain,
+      this.decals,
+      this.shells,
     )
-    this.fx.snapshot()
-    void dt
+    this.decals.end()
+    this.shells.end()
   }
 
-  private restorePane() {
-    for (const view of this.karts) view.root.visible = true
-    this.fx.restore()
+  /** A soft shadow straight below, on the road or on the river. */
+  private shadow(k: GpKart) {
+    const { track } = this
+    let y = this.surface.height(k.x, k.z, k.y)
+    let pitch = 0
+    let bank = 0
+    if (Number.isFinite(y)) {
+      const sin = Math.sin(k.yaw)
+      const cos = Math.cos(k.yaw)
+      const f = this.surface.height(k.x + sin, k.z - cos, y)
+      const b = this.surface.height(k.x - sin, k.z + cos, y)
+      const r = this.surface.height(k.x + cos * 0.7, k.z + sin * 0.7, y)
+      const l = this.surface.height(k.x - cos * 0.7, k.z - sin * 0.7, y)
+      if (Number.isFinite(f - b)) pitch = Math.atan2(f - b, 2)
+      if (Number.isFinite(r - l)) bank = Math.atan2(r - l, 1.4)
+    } else {
+      const i = segmentIndex(track, k.wrapS)
+      const hit = project(track, k.x, k.y, k.z, i, track.samples[i].level)
+      y = groundHeight(track, hit, k.y)
+      const w = track.water[0]
+      if (w && k.y > 0 && hit.s > w.s0 && hit.s < w.s1) y = Math.max(y, 0.04)
+    }
+    const high = Math.max(0, k.y - y)
+    const size = (k.shrinkTicks > 0 ? 0.6 : 1) * (1 + high * 0.05)
+    this.decals.add(
+      DECAL.shadow,
+      k.x,
+      y + 0.05,
+      k.z,
+      k.yaw + (k.driftOn ? k.driftAngle : 0),
+      1.15 * size,
+      1.55 * size,
+      pitch,
+      bank,
+      Math.max(0.28, 0.72 - high * 0.03),
+    )
   }
 
-  private cullPane(
-    seat: number,
-    cam: T.PerspectiveCamera,
-    selfX: number,
-    selfY: number,
-    selfZ: number,
-  ) {
-    this.restorePane()
-    const gp = this.race?.gp
-    if (!gp) return
-    const hidden: { x: number; y: number; z: number }[] = []
-    const cx = cam.position.x
-    const cy = cam.position.y
-    const cz = cam.position.z
-    const self = gp.karts.find((k) => k.seat === seat) ?? gp.karts[0]
+  /** Karts at full detail near the lens; rivals in the way step aside. */
+  private showKarts(self: GpKart, cam: T.PerspectiveCamera, chasing: boolean) {
+    const gp = this.race!.gp!
+    const { x: cx, y: cy, z: cz } = cam.position
     const grid =
       gp.flow === 'countdown' || gp.flow === 'flyover' || gp.flow === 'sting'
-    const fx = self ? Math.sin(self.yaw) : 0
-    const fz = self ? -Math.cos(self.yaw) : -1
-    for (const other of gp.karts) {
-      if (other.seat === seat) continue
-      const behind =
-        grid && (other.x - selfX) * -fx + (other.z - selfZ) * -fz > 1
-      if (
-        !behind &&
-        !kartOccludesCam(
-          cx,
-          cy,
-          cz,
-          selfX,
-          selfY,
-          selfZ,
-          other.x,
-          other.y,
-          other.z,
+    const fx = Math.sin(self.yaw)
+    const fz = -Math.cos(self.yaw)
+    for (const view of this.karts) view.rig.show(-1)
+    for (const k of gp.karts) {
+      const view = this.karts[k.seat]
+      if (!view) continue
+      const d = Math.hypot(k.x - cx, k.y - cy, k.z - cz)
+      if (k.seat !== self.seat) {
+        const behind = grid && (k.x - self.x) * -fx + (k.z - self.z) * -fz > 1
+        if (d > this.fog.far) continue
+        if (
+          chasing &&
+          (behind ||
+            kartOccludesCam(cx, cy, cz, self.x, self.y, self.z, k.x, k.y, k.z))
         )
+          continue
+      }
+      const fine = this.split ? 1 : 0
+      view.rig.show(
+        k.seat === self.seat
+          ? fine
+          : d < (this.split ? 7 : 16)
+            ? 1 + (this.split ? 0 : -1)
+            : d < 34 && !this.split
+              ? 1
+              : 2,
       )
-        continue
-      const view = this.karts[other.seat]
-      if (view) view.root.visible = false
-      hidden.push({ x: other.x, y: other.y, z: other.z })
     }
-    this.fx.hideNear(cx, cy, cz, 2.8, hidden)
+  }
+
+  /** Chooses what this camera draws. Call last, just before rendering. */
+  private look(cam: T.PerspectiveCamera, clear = 0) {
+    cam.updateMatrixWorld()
+    const { x, y, z } = cam.position
+    const i = this.track.samples[this.nearest(x, z)]
+    this.applyViewFog(underwater(this.track, i.s, y))
+    // An overview from far above looks through the haze.
+    if (clear) {
+      this.fog.near = clear * 0.8
+      this.fog.far = clear
+    }
+    this.frustum.setFromProjectionMatrix(
+      this.matrix.multiplyMatrices(
+        cam.projectionMatrix,
+        cam.matrixWorldInverse,
+      ),
+    )
+    const far = this.fog.far
+    const detail = this.caps.detail[this.split ? 1 : 0]
+    this.scenery.view(cam, far, detail)
+    this.water.view(cam, far, this.under ? 1 : 0)
+    this.hazards.view(cam, this.frustum, far, detail)
+    this.pickups.view(cam, far, this.split)
+    this.sky.mesh.visible = !this.under
+    this.signs.visible = !this.under
+  }
+
+  private nearest(x: number, z: number) {
+    const { samples } = this.track
+    let best = Infinity
+    let at = 0
+    for (let i = 0; i < samples.length; i += 3) {
+      const d = (samples[i].x - x) ** 2 + (samples[i].z - z) ** 2
+      if (d < best) {
+        best = d
+        at = i
+      }
+    }
+    return at
   }
 
   camera(
@@ -223,108 +291,87 @@ export class GpWorld {
     aspect: number,
     frameMs: number,
   ) {
-    const race = this.race
-    const gp = race?.gp
+    const gp = this.race?.gp
     if (!gp) return
     const k = gp.karts.find((x) => x.seat === seat) ?? gp.karts[0]
     if (!k) return
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
-    const grid =
-      gp.flow === 'countdown' || gp.flow === 'flyover' || gp.flow === 'sting'
-    if (grid) frameGrid(cam, k, this.chase[seat] ?? this.chase[0], aspect)
+    const state = this.chase[seat] ?? this.chase[0]
+    if (gp.flow === 'countdown' || gp.flow === 'flyover' || gp.flow === 'sting')
+      frameGrid(cam, k, state, aspect)
     else
       frameChase(
         cam,
         k,
         gp.tune,
-        this.chase[seat] ?? this.chase[0],
+        state,
         dt,
         aspect,
         this.reduced,
         this.time,
         this.track,
       )
-    this.lastCam.copy(cam.position)
-    this.cullPane(k.seat, cam, k.x, k.y, k.z)
-    this.pickups.hideNear(cam.position.x, cam.position.y, cam.position.z)
-    const chase = this.chase[seat] ?? this.chase[0]
-    this.applyViewFog(grid ? !!k.inWater : chase.waterBlend)
-    this.sky.follow(cam, this.fog.far)
-    this.water.followCam(cam)
+    this.showKarts(k, cam, true)
+    this.look(cam)
   }
 
-  followSky(cam: T.PerspectiveCamera) {
-    this.restorePane()
-    this.lastCam.copy(cam.position)
-    this.sky.follow(cam, this.fog.far)
-    this.water.followCam(cam)
-    this.pickups.hideNear(cam.position.x, cam.position.y, cam.position.z)
+  finishCamera(cam: T.PerspectiveCamera, aspect: number, _frameMs: number) {
+    const k = this.race?.gp?.karts[0]
+    if (!k) return
+    frameFinish(cam, k, this.time, aspect)
+    this.showKarts(k, cam, true)
+    this.look(cam)
+  }
+
+  /** For a camera placed by hand. `clear` is how far it sees, if not usual. */
+  followSky(cam: T.PerspectiveCamera, clear = 0) {
+    const k = this.race?.gp?.karts[0]
+    if (k) this.showKarts(k, cam, false)
+    this.look(cam, clear)
   }
 
   applyViewFog(under: boolean | number) {
-    const b = Math.max(
-      0,
-      Math.min(1, typeof under === 'number' ? under : under ? 1 : 0),
-    )
-    this.waterBlend = b
-    this.under = b > 0.5
-    const lap = this.previewLap || Math.max(1, this.race?.gp?.leaderLap || 1)
-    if (b <= 0.001) {
-      this.flora.visible = true
-      this.life.root.visible = true
-      this.pickups.root.visible = true
-      this.hazards.root.visible = true
-      this.sky.setVisible(true)
-      this.hemi.intensity = 2.0
-      this.sun.intensity = 2.25
-      this.applyLap(lap)
-      this.water.update(this.time, lap, 0, this.race?.gp?.karts)
-      return
+    this.under = Number(under) > 0.5
+    const { mix } = this
+    if (this.under) {
+      this.fog.color.copy(this.haze)
+      this.fog.near = WATER_FOG.near
+      this.fog.far = WATER_FOG.far
+      this.hemi.intensity = mix.hemiPower * 0.92
+      this.sun.intensity = mix.sunPower * 0.5
+    } else {
+      this.fog.color.copy(mix.fog)
+      this.fog.near = mix.near
+      this.fog.far = mix.far
+      this.hemi.intensity = mix.hemiPower
+      this.sun.intensity = mix.sunPower
     }
-    const pal = LAP_SKY[Math.max(0, Math.min(2, lap - 1))]
-    const wet = new T.Color(WATER_FOG.color)
-    this.fog.color.set(pal.fog).lerp(wet, b)
-    this.fog.near = pal.near + (WATER_FOG.near - pal.near) * b
-    this.fog.far = pal.far + (WATER_FOG.far - pal.far) * b
-    this.scene.background = new T.Color(pal.horizon).lerp(wet, b)
-    this.flora.visible = b < 0.62
-    this.life.root.visible = b < 0.55
-    this.pickups.root.visible = true
-    this.hazards.root.visible = true
-    this.sky.setVisible(b < 0.72)
-    this.hemi.intensity = 2.0 + (1.15 - 2.0) * b
-    this.sun.intensity = 2.25 + (0.55 - 2.25) * b
-    this.water.update(this.time, lap, b, this.race?.gp?.karts)
-  }
-
-  finishCamera(cam: T.PerspectiveCamera, aspect: number, frameMs: number) {
-    const gp = this.race?.gp
-    if (!gp) return
-    const k = gp.karts[0]
-    if (!k) return
-    void frameMs
-    frameFinish(cam, k, this.time, aspect)
-    this.lastCam.copy(cam.position)
-    this.cullPane(k.seat, cam, k.x, k.y, k.z)
-    this.applyViewFog(this.chase[0]?.waterBlend ?? !!k.inWater)
-    this.sky.follow(cam, this.fog.far)
-    this.water.followCam(cam)
+    this.scene.background = this.fog.color
   }
 
   applyLap(lap: number) {
-    const pal = LAP_SKY[Math.max(0, Math.min(2, lap - 1))]
-    this.fog.color.set(pal.fog)
-    this.fog.near = pal.near
-    this.fog.far = pal.far
-    this.scene.background = new T.Color(pal.horizon)
-    this.hemi.color.set(pal.hemiSky)
-    this.hemi.groundColor.set(pal.hemiGround)
-    this.sun.color.set(pal.sun)
-    this.sky.setLap(lap)
+    this.weather(lap, 0)
+  }
+
+  /** Moves the sky toward this lap's weather; at once when `dt` is 0. */
+  private weather(lap: number, dt: number) {
+    const { mix } = this
+    if (!mix.step(lap, dt || 1, !dt)) return
+    this.haze.set(WATER_FOG.color).lerp(mix.fog, 0.12)
+    this.hemi.color.copy(mix.hemiSky)
+    this.hemi.groundColor.copy(mix.hemiGround)
+    this.sun.color.copy(mix.sun)
+    this.sun.position.copy(mix.dir).multiplyScalar(100)
+    this.sun.updateMatrixWorld()
+    clock.uRain.value = mix.rain
+    clock.uSky.value.copy(mix.horizon)
+    this.water.tint(mix.sun)
+    this.sky.refresh()
   }
 
   dispose() {
     disposeObject(this.scene)
+    dropGrain()
   }
 }
 

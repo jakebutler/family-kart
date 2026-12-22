@@ -12,7 +12,6 @@ import type { GpAtPose } from '../packages/gp/track'
 import type { Input } from '../packages/contracts'
 import { GpWorld } from '../packages/view/gp'
 import type { GpQuality } from '../packages/view/gp'
-import { fallsAnchor } from '../packages/view/gp/water'
 
 const $ = (id: string) => document.getElementById(id)!
 const canvas = $('screen') as HTMLCanvasElement
@@ -25,268 +24,80 @@ const qualSel = $('quality') as HTMLSelectElement
 const scrub = $('scrub') as HTMLInputElement
 const playBtn = $('play') as HTMLButtonElement
 
-const SHOTS: {
-  id: string
-  label: string
-  s: number
+type View = {
+  /** Metres behind the station, right of the centreline and above the road. */
   back: number
   side: number
   up: number
-  look: number
-}[] = [
-  {
-    id: 'start',
-    label: 'Start / depot',
-    s: 8,
-    back: 22,
-    side: 14,
-    up: 7,
-    look: 1.4,
+  /** Where to look: metres ahead, right and above the road there. */
+  ahead?: number
+  lat?: number
+  look?: number
+}
+type Shot = { id: string; label: string; s: number; view?: View }
+
+const from = (
+  id: string,
+  label: string,
+  s: number,
+  view: [back: number, side: number, up: number],
+  aim: [ahead: number, lat: number, look: number] = [10, 0, 1.4],
+): Shot => ({
+  id,
+  label,
+  s,
+  view: {
+    back: view[0],
+    side: view[1],
+    up: view[2],
+    ahead: aim[0],
+    lat: aim[1],
+    look: aim[2],
   },
-  {
-    id: 'hairpin',
-    label: 'Depot hairpin',
-    s: 170,
-    back: 20,
-    side: -14,
-    up: 9,
-    look: 1.2,
-  },
-  {
-    id: 'timber',
-    label: 'Timber run',
-    s: 310,
-    back: 16,
-    side: 9,
-    up: 5.5,
-    look: 1.2,
-  },
-  {
-    id: 'ramp',
-    label: 'Log ramp',
-    s: 412,
-    back: 18,
-    side: -9,
-    up: 7,
-    look: 1.6,
-  },
-  {
-    id: 'bridge',
-    label: 'Timber bridge',
-    s: 450,
-    back: 18,
-    side: 11,
-    up: 6.5,
-    look: 1.6,
-  },
-  {
-    id: 'switchback',
-    label: 'Switchback',
-    s: 600,
-    back: 18,
-    side: 12,
-    up: 8,
-    look: 1.6,
-  },
-  {
-    id: 'launch',
-    label: 'Glider launch',
-    s: 648,
-    back: 10,
-    side: 7,
-    up: 4.5,
-    look: 1.4,
-  },
-  {
-    id: 'falls',
-    label: 'Mid-glide falls',
-    s: 720,
-    back: 0,
-    side: 0,
-    up: 0,
-    look: 8,
-  },
-  {
-    id: 'water',
-    label: 'Underwater',
-    s: 850,
-    back: 11,
-    side: 0,
-    up: 0.9,
-    look: 0.2,
-  },
-  {
-    id: 'mill',
-    label: 'Mill pond',
-    s: 970,
-    back: 18,
-    side: -12,
-    up: 7,
-    look: 1.2,
-  },
-  {
-    id: 'home',
-    label: 'Home stretch',
-    s: 1100,
-    back: 18,
-    side: 11,
-    up: 6.5,
-    look: 1.4,
-  },
-  {
-    id: 'chase',
-    label: 'Chase seat 0',
-    s: 40,
-    back: 0,
-    side: 0,
-    up: 0,
-    look: 0,
-  },
-  {
-    id: 'split',
-    label: '4-way split',
-    s: 80,
-    back: 0,
-    side: 0,
-    up: 0,
-    look: 0,
-  },
-  {
-    id: 'orbit',
-    label: 'Orbit overview',
-    s: 0,
-    back: 0,
-    side: 0,
-    up: 0,
-    look: 0,
-  },
-  {
-    id: 'grid0',
-    label: 'Grid countdown seat 0',
-    s: 0,
-    back: 0,
-    side: 0,
-    up: 0,
-    look: 0,
-  },
-  {
-    id: 'grid1',
-    label: 'Grid countdown seat 1',
-    s: 0,
-    back: 0,
-    side: 0,
-    up: 0,
-    look: 0,
-  },
-  {
-    id: 'grid2',
-    label: 'Grid countdown seat 2',
-    s: 0,
-    back: 0,
-    side: 0,
-    up: 0,
-    look: 0,
-  },
-  {
-    id: 'grid3',
-    label: 'Grid countdown seat 3',
-    s: 0,
-    back: 0,
-    side: 0,
-    up: 0,
-    look: 0,
-  },
-  {
-    id: 'pass',
-    label: 'Close pass',
-    s: 0,
-    back: 0,
-    side: 0,
-    up: 0,
-    look: 0,
-  },
-  {
-    id: 'crossing',
-    label: 'Railroad crossing',
-    s: 78,
-    back: 16,
-    side: 12,
-    up: 6,
-    look: 1.4,
-  },
-  {
-    id: 'canyon',
-    label: 'Canyon walls',
-    s: 300,
-    back: 14,
-    side: -8,
-    up: 5,
-    look: 1.4,
-  },
-  {
-    id: 'grandstand',
-    label: 'Start grandstand',
-    s: 10,
-    back: 8,
-    side: -18,
-    up: 4.5,
-    look: 1.6,
-  },
-  {
-    id: 'curtain',
-    label: 'Falls curtain',
-    s: 792,
-    back: 16,
-    side: 8,
-    up: 5,
-    look: 1.6,
-  },
-  {
-    id: 'mist',
-    label: 'Mist curtain',
-    s: 268,
-    back: 14,
-    side: 8,
-    up: 5,
-    look: 1.4,
-  },
-  {
-    id: 'elk',
-    label: 'Elk crossing',
-    s: 548,
-    back: 14,
-    side: 10,
-    up: 5.5,
-    look: 1.4,
-  },
-  {
-    id: 'boost',
-    label: 'Boost pad',
-    s: 632,
-    back: 12,
-    side: 6,
-    up: 4,
-    look: 1.2,
-  },
-  {
-    id: 'downtown',
-    label: 'Downtown hairpin',
-    s: 160,
-    back: 16,
-    side: 14,
-    up: 6,
-    look: 1.6,
-  },
+})
+/** The race camera of a driver who is passing station `s`. */
+const ride = (id: string, label: string, s = 0): Shot => ({ id, label, s })
+
+const SHOTS: Shot[] = [
+  from('start', 'Start / depot', 8, [26, 9, 6], [22, -6, 3]),
+  from('hairpin', 'Depot hairpin', 118, [16, 10, 9], [18, 0, 1]),
+  from('timber', 'Timber run', 190, [18, 5, 5]),
+  from('ramp', 'Log ramp', 366, [18, -7, 6]),
+  from('bridge', 'Timber trestle', 440, [20, 24, 7], [20, 0, 0]),
+  from('switchback', 'Rock climb', 560, [18, 5, 7], [20, -2, 3]),
+  from('launch', 'Glider launch', 640, [14, 3, 5.4], [60, 0, -4]),
+  from('falls', 'Mid-glide falls', 724, [0, 10, 20], [74, -14, 17]),
+  from('water', 'Underwater', 806, [12, 3, 3], [14, -2, 3]),
+  from('mill', 'Sawmill', 1000, [18, -7, 7], [30, 0, 2]),
+  from('home', 'Home stretch', 1090, [18, 9, 7]),
+  ride('chase', 'Chase seat 0'),
+  ride('split', '4-way split'),
+  ride('orbit', 'Orbit overview'),
+  ride('grid0', 'Grid countdown seat 0'),
+  ride('grid1', 'Grid countdown seat 1'),
+  ride('grid2', 'Grid countdown seat 2'),
+  ride('grid3', 'Grid countdown seat 3'),
+  ride('pass', 'Close pass'),
+  from('crossing', 'Railroad crossing', 66, [22, -7, 6], [4, 0, 1.4]),
+  from('canyon', 'Gorge walls', 860, [8, 5, 11], [30, 0, 5]),
+  from('grandstand', 'Start grandstand', 1184, [2, 4, 2.6], [4, -17, 2]),
+  from('curtain', 'Mill flume', 1010, [14, 3, 4], [16, 0, 2]),
+  from('mist', 'Steam vents', 232, [16, 4, 4]),
+  from('elk', 'Elk crossing', 514, [16, 4, 4], [2, 0, 1.4]),
+  from('boost', 'Boost pad', 632, [10, 0, 4], [4, 0, 0]),
+  from('downtown', 'Downtown hairpin', 128, [10, 11, 6], [8, -20, 3]),
+  from('overpass', 'Overpass', 34, [18, 4, 7], [24, 8, 4]),
+  from('cedars', 'Giant cedars', 226, [12, 2, 5], [26, 0, 5]),
+  from('logs', 'Rolling logs', 316, [16, 3, 4], [10, 0, 1]),
+  from('bigfoot', 'Bigfoot', 596, [14, -2, 4], [0, 3, 2]),
+  from('saw', 'Saw shed', 1048, [18, 1, 3.4], [2, 0, 1.6]),
+  from('dock', 'Landing dock', 906, [14, 9, 9], [30, 6, 2]),
+  ride('glide', 'Gliding past the falls', 740),
+  ride('dive', 'Swimming', 830),
 ]
 
 function chaseCamShot(id: string) {
-  return (
-    id === 'chase' ||
-    id === 'split' ||
-    id === 'orbit' ||
-    id === 'pass' ||
-    id.startsWith('grid')
-  )
+  return !SHOTS.find((s) => s.id === id)?.view
 }
 
 function gridSeat(id: string) {
@@ -423,13 +234,14 @@ function tickForHazard(kind: string, s: number) {
       inputs.set(k.seat, gpScriptedDrive(probe, k.seat))
     stepGp(probe, inputs)
     const lap = Math.max(1, probe.gp!.leaderLap || 1)
-    if (kind === 'curtain' && s < 780 && lap < 2) continue
+    if ((kind === 'curtain' || kind === 'bigfoot') && lap < 2) continue
     const poses = hazardPoseLap(track, probe.tick, true, lap)
-    const hit = poses.find((p) => p.kind === kind && p.active)
+    const hit = poses.find(
+      (p) => p.kind === kind && p.active && Math.abs(p.s - s) < 12,
+    )
     if (kind === 'train' && Math.abs(hit?.trainOffset ?? Infinity) > 0.3)
       continue
-    if (!hit || (kind === 'elk' && Math.abs(hit.phase - 0.875) > 0.015))
-      continue
+    if (!hit || (kind === 'elk' && !hit.active)) continue
     const lead = probe.gp!.karts[0]
     if (Math.abs(lead.wrapS - s) < 22) return i + 2
     if (near < 0) near = i + 2
@@ -437,18 +249,22 @@ function tickForHazard(kind: string, s: number) {
   return near >= 0 ? near : tickForStation(s)
 }
 
+const STAGED: Record<string, [kind: string, s: number]> = {
+  crossing: ['train', 66],
+  elk: ['elk', 514],
+  mist: ['curtain', 232],
+  logs: ['log', 326],
+  bigfoot: ['bigfoot', 596],
+}
+
 function applyShot(id: string) {
   const seat = gridSeat(id)
+  const staged = STAGED[id]
+  const spec = SHOTS.find((s) => s.id === id)
   if (seat >= 0) jumpGrid(seat)
   else if (id === 'pass') jumpPass()
-  else if (id === 'crossing') jumpTo(tickForHazard('train', 78))
-  else if (id === 'elk') jumpTo(tickForHazard('elk', 548))
-  else if (id === 'mist') jumpTo(tickForHazard('curtain', 268))
-  else if (id === 'curtain') jumpTo(tickForStation(792))
-  else if (!chaseCamShot(id)) {
-    const spec = SHOTS.find((s) => s.id === id)
-    if (spec) jumpTo(tickForStation(spec.s || 8))
-  }
+  else if (staged) jumpTo(tickForHazard(...staged))
+  else if (spec?.s) jumpTo(tickForStation(spec.s))
 }
 
 function tickForStation(s: number) {
@@ -464,113 +280,35 @@ function tickForStation(s: number) {
   return 600
 }
 
+let free: { s: number; view: View } | null = null
+
 function applyShotCam(cam: T.PerspectiveCamera, id: string, aspect: number) {
+  if (free) {
+    aim(cam, free.s, free.view, aspect)
+    return true
+  }
   const spec = SHOTS.find((s) => s.id === id)
-  if (!spec || chaseCamShot(spec.id)) return false
-  at(track, spec.s, 0, pose)
-  const rx = Math.cos(pose.yaw)
-  const rz = Math.sin(pose.yaw)
+  const view = spec?.view
+  if (!view) return false
+  aim(cam, spec.s, view, aspect)
+  return true
+}
+
+function aim(cam: T.PerspectiveCamera, s: number, view: View, aspect: number) {
+  at(track, s, 0, pose)
   cam.position.set(
-    pose.x - pose.tx * spec.back + rx * spec.side,
-    pose.y + spec.up,
-    pose.z - pose.tz * spec.back + rz * spec.side,
+    pose.x - pose.tx * view.back + Math.cos(pose.yaw) * view.side,
+    pose.y + view.up,
+    pose.z - pose.tz * view.back + Math.sin(pose.yaw) * view.side,
   )
-  let lx = pose.x + pose.tx * 10
-  let ly = pose.y + spec.look
-  let lz = pose.z + pose.tz * 10
-  if (id === 'falls') {
-    const a = fallsAnchor(track)
-    const fx = Math.sin(a.yaw)
-    const fz = Math.cos(a.yaw)
-    const rx = Math.cos(a.yaw)
-    const rz = -Math.sin(a.yaw)
-    cam.position.set(a.x + fx * 40 + rx * 26, 13.2, a.z + fz * 40 + rz * 26)
-    lx = a.x
-    ly = 10.2
-    lz = a.z
-  }
-  if (id === 'water') {
-    const k = race.gp!.karts[0]
-    cam.position.set(
-      k.x - Math.sin(k.yaw) * 10.5 + Math.cos(k.yaw) * 1.6,
-      Math.max(k.y + 1.15, -2.35),
-      k.z + Math.cos(k.yaw) * 10.5 + Math.sin(k.yaw) * 1.6,
-    )
-    lx = k.x + Math.sin(k.yaw) * 8
-    ly = k.y + 0.45
-    lz = k.z - Math.cos(k.yaw) * 8
-  }
-  if (id === 'start') {
-    lx = 0
-    ly = 2.2
-    lz = -24
-  }
-  if (id === 'launch') {
-    const a = fallsAnchor(track)
-    at(track, 644, 2, pose)
-    cam.position.set(pose.x - pose.tx * 12, pose.y + 4.8, pose.z - pose.tz * 12)
-    lx = a.x * 0.48 + (pose.x + pose.tx * 36) * 0.52
-    ly = 8.2
-    lz = a.z * 0.48 + (pose.z + pose.tz * 36) * 0.52
-  }
-  if (id === 'switchback') {
-    const a = fallsAnchor(track)
-    lx = a.x * 0.55 + lx * 0.45
-    ly = 8
-    lz = a.z * 0.55 + lz * 0.45
-  }
-  if (id === 'bridge') {
-    at(track, 436, 0, pose)
-    cam.position.set(pose.x - pose.tx * 14, pose.y + 3.2, pose.z - pose.tz * 14)
-    lx = pose.x + pose.tx * 16
-    ly = pose.y + 1.4
-    lz = pose.z + pose.tz * 16
-  }
-  if (id === 'grandstand') {
-    at(track, 8, -4, pose)
-    cam.position.set(pose.x + pose.tx * 2, pose.y + 2.6, pose.z + pose.tz * 2)
-    at(track, 10, -16.8, pose)
-    lx = pose.x
-    ly = pose.y + 1.8
-    lz = pose.z
-  }
-  if (id === 'elk') {
-    at(track, 548, 0, pose)
-    cam.position.set(
-      pose.x - pose.tx * 8 + rx * 6,
-      pose.y + 3.2,
-      pose.z - pose.tz * 8 + rz * 6,
-    )
-    lx = pose.x
-    ly = pose.y + 1.2
-    lz = pose.z
-  }
-  if (id === 'crossing') {
-    at(track, 78, 0, pose)
-    cam.position.set(
-      pose.x - pose.tx * 14 - rx * 10,
-      pose.y + 5.2,
-      pose.z - pose.tz * 14 - rz * 10,
-    )
-    lx = pose.x
-    ly = pose.y + 1.2
-    lz = pose.z
-  }
-  if (id === 'boost') {
-    at(track, 632, 0, pose)
-    cam.position.set(pose.x - pose.tx * 8, pose.y + 3.4, pose.z - pose.tz * 8)
-    lx = pose.x + pose.tx * 4
-    ly = pose.y + 0.4
-    lz = pose.z + pose.tz * 4
-  }
-  cam.lookAt(lx, ly, lz)
-  cam.fov = id === 'falls' ? 56 : 54
+  at(track, s + (view.ahead ?? 10), view.lat ?? 0, pose)
+  cam.lookAt(pose.x, pose.y + (view.look ?? 1.4), pose.z)
+  cam.fov = 58
   cam.aspect = aspect
   cam.near = 0.12
   cam.far = 520
   cam.updateProjectionMatrix()
   world.followSky(cam)
-  return true
 }
 
 function resize() {
@@ -594,7 +332,6 @@ function draw(now: number) {
   }
   world.setPreviewLap(previewLap)
   world.update(race, dt)
-  world.setUnderwater((shotSel.value || shot) === 'water')
   const w = canvas.width
   const h = canvas.height
   renderer.setScissorTest(false)
@@ -620,16 +357,19 @@ function draw(now: number) {
     renderer.setViewport(0, 0, w, h)
     const cam = cameras[0]
     if (mode === 'orbit') {
-      const fog = world.scene.fog
-      if (fog && 'far' in fog) fog.far = 880
-      overview.position.set(-36, 118, -40)
-      overview.lookAt(-8, 2, 110)
+      overview.position.set(190, 330, 330)
+      overview.lookAt(200, 0, 20)
       overview.aspect = w / h
-      overview.near = 0.4
+      overview.near = 1
       overview.far = 1400
       overview.updateProjectionMatrix()
-      world.followSky(overview)
+      world.applyViewFog(false)
+      const fog = world.scene.fog as T.Fog
+      const { near, far } = fog
+      world.followSky(overview, 900)
       renderer.render(world.scene, overview)
+      fog.near = near
+      fog.far = far
     } else if (!applyShotCam(cam, mode, w / h)) {
       const seat = Number(camSel.value) || 0
       world.camera(seat, cam, w / h, dt)
@@ -711,6 +451,8 @@ declare global {
       jump: (tick: number) => void
       setShot: (id: string) => void
       setLap: (lap: number) => void
+      /** Puts the camera anywhere, or gives it back with null. */
+      look: (s: number | null, view?: View) => void
       pause: () => void
       stats: () => { frames: number; avg: number; calls: number; tris: number }
     }
@@ -731,6 +473,9 @@ window.gpLab = {
   setLap: (lap: number) => {
     previewLap = lap
     lapSel.value = String(lap)
+  },
+  look: (s, view) => {
+    free = s === null || !view ? null : { s, view }
   },
   pause: () => {
     playing = false

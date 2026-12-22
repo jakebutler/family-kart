@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { ROLL_TICKS } from '../../gp/physics'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart } from '../../gp/types'
+import { batch, box, type PartDetail, withDetail } from '../geometry'
 import { buildKart } from '../kart'
-import { box, batch } from '../geometry'
+import { Rig } from './rig'
 import type { RoadSurface } from './surface'
 
-const SPARK = ['#4aa8ff', '#ff9a2a', '#c060ff']
 const GLIDER = ['#ff5940', '#d7f4ff', '#ffc427', '#20dda4']
 
 function glider(seat: number) {
@@ -74,17 +75,30 @@ function eagleCarry() {
   return g
 }
 
-export type KartView = {
+type Model = {
   root: T.Group
-  body: T.Group
-  pivots: T.Group[]
+  kart: ReturnType<typeof buildKart>
   glider: T.Group
   prop: T.Group
   eagle: T.Group
-  fish: T.Mesh
-  animate: ReturnType<typeof buildKart>['animate']
-  spins: T.Group[]
-  radii: number[]
+}
+
+function model(seat: number, detail: PartDetail): Model {
+  return withDetail(detail, () => {
+    const kart = buildKart(seat, true)
+    const root = new T.Group()
+    root.add(kart.kart)
+    kart.kart.scale.setScalar(KART_SCALE[seat] ?? 1)
+    const wing = glider(seat)
+    const screw = prop(seat)
+    const eagle = eagleCarry()
+    kart.kart.add(wing, screw, eagle)
+    return { root, kart, glider: wing, prop: screw, eagle }
+  })
+}
+
+export type KartView = Model & {
+  rig: Rig
   travel: number
   lastX: number
   lastZ: number
@@ -93,35 +107,20 @@ export type KartView = {
   lastV: number
   squash: number
   primed: boolean
+  glide: number
+  swim: number
 }
 
-export function buildGpKart(seat: number): KartView {
-  const built = buildKart(seat, true)
-  const root = new T.Group()
-  root.add(built.kart)
-  built.kart.scale.setScalar(KART_SCALE[seat] ?? 1)
-  const gld = glider(seat)
-  const pr = prop(seat)
-  const eg = eagleCarry()
-  const fish = new T.Mesh(
-    new T.ConeGeometry(0.18, 0.7, 5),
-    new T.MeshLambertMaterial({ color: '#e8eef4', flatShading: true }),
-  )
-  fish.rotation.x = Math.PI / 2
-  fish.position.set(0, 0.35, 0.2)
-  fish.visible = false
-  built.kart.add(gld, pr, eg, fish)
+/** Models of one kart: full, split-screen and distant. */
+export function buildGpKart(seat: number, phone: boolean): KartView {
+  const levels: PartDetail[] = phone ? [1, 1, 2] : [0, 1, 2]
+  const models = levels.map((d) => model(seat, d))
   return {
-    root,
-    body: built.body,
-    pivots: built.pivots,
-    glider: gld,
-    prop: pr,
-    eagle: eg,
-    fish,
-    animate: built.animate,
-    spins: built.spins,
-    radii: built.radii,
+    ...models[0],
+    rig: new Rig(
+      models[0].root,
+      models.map((m) => m.root),
+    ),
     travel: 0,
     lastX: 0,
     lastZ: 0,
@@ -130,20 +129,23 @@ export function buildGpKart(seat: number): KartView {
     lastV: 0,
     squash: 0,
     primed: false,
+    glide: 0,
+    swim: 0,
   }
 }
 
 const wheelCenter = new T.Vector3()
+const smooth = (u: number) => u * u * (3 - 2 * u)
 
 export function poseKart(
   view: KartView,
   k: GpKart,
   tick: number,
   t: number,
-  glideOpen: number,
-  propOpen: number,
+  dt: number,
   surface: RoadSurface,
 ) {
+  const { kart } = view
   const v = Math.hypot(k.vx, k.vz)
   if (!view.primed || tick < view.lastTick) {
     view.lastX = k.x
@@ -153,13 +155,18 @@ export function poseKart(
     view.lastV = v
     view.primed = true
   }
+  const flying = k.mode === 'glide'
+  const swimming = k.mode === 'swim'
+  view.glide += ((flying ? 1 : 0) - view.glide) * Math.min(1, dt / 0.14)
+  view.swim += ((k.inWater ? 1 : 0) - view.swim) * Math.min(1, dt / 0.12)
   const dx = k.x - view.lastX
   const dz = k.z - view.lastZ
   const dist = Math.hypot(dx, dz)
   const fx = Math.sin(k.yaw)
   const fz = -Math.cos(k.yaw)
   const ticks = Math.max(1, tick - view.lastTick)
-  const scale = (KART_SCALE[k.seat] ?? 1) * (k.shrinkTicks > 0 ? 0.55 : 1)
+  const shrink = k.shrinkTicks > 0 ? 0.55 : 1
+  const scale = (KART_SCALE[k.seat] ?? 1) * shrink
   if (dist < 1.5 * ticks && k.mode !== 'rescue')
     view.travel += (dx * fx + dz * fz) / scale
   const yawRate = k.yawRate
@@ -177,22 +184,34 @@ export function poseKart(
   let grounded = false
   if (k.mode === 'spin') yaw += (tick % 20) * 0.31
   if (k.driftOn) yaw += k.driftAngle
-  if (k.trickPending || k.mode === 'air') {
-    if (k.trickKind)
-      pitch += Math.sin(Math.min(1, k.airTicks / 18) * Math.PI) * 0.8
+  if (k.trickKind && (k.trickPending || k.mode === 'air')) {
+    // The stick picks the stunt: a spin to either side, or a backflip.
+    const u = smooth(Math.min(1, k.airTicks / 26)) * Math.PI * 2
+    if (k.trickKind === 1) yaw -= u
+    else if (k.trickKind === 2) yaw += u
+    else pitch += u
+  }
+  if (flying || swimming) {
+    // Bank into every turn; the sim's pitch already points along the climb.
+    roll += Math.max(-0.75, Math.min(0.75, -yawRate * (flying ? 0.5 : 0.32)))
+    if (flying) pitch += Math.sin(t * 2.1 + k.seat) * 0.02
+  }
+  if (k.rollTicks) {
+    const u = smooth(1 - k.rollTicks / ROLL_TICKS)
+    roll -= u * Math.PI * 2 * (k.driftDir || Math.sign(yawRate) || 1)
   }
   // Keep the axle plane on the road. Suspension and driver movement are
   // local to the body so that neither steering nor braking buries a tire.
-  if (k.mode !== 'rescue' && k.mode !== 'glide') {
-    const left = view.spins[0].parent!.position
+  if (k.mode !== 'rescue' && !flying) {
+    const left = kart.spins[0].parent!.position
     const halfWidth = Math.abs(left.x) * scale
     const halfLength = Math.abs(left.z) * scale
-    const sin = Math.sin(yaw),
-      cos = Math.cos(yaw)
-    const wx = halfWidth * cos,
-      wz = halfWidth * sin
-    const lx = halfLength * sin,
-      lz = -halfLength * cos
+    const sin = Math.sin(yaw)
+    const cos = Math.cos(yaw)
+    const wx = halfWidth * cos
+    const wz = halfWidth * sin
+    const lx = halfLength * sin
+    const lz = -halfLength * cos
     let fl = surface.height(k.x - wx + lx, k.z - wz + lz, k.y)
     let fr = surface.height(k.x + wx + lx, k.z + wz + lz, k.y)
     let rl = surface.height(k.x - wx - lx, k.z - wz - lz, k.y)
@@ -216,9 +235,9 @@ export function poseKart(
   if (grounded) {
     // Pitch and bank shift each wheel's centre slightly. Check the actual
     // rotated positions as well, especially on the lip of a curb.
-    for (let i = 0; i < view.spins.length; i++) {
+    for (let i = 0; i < kart.spins.length; i++) {
       wheelCenter
-        .copy(view.spins[i].parent!.position)
+        .copy(kart.spins[i].parent!.position)
         .multiplyScalar(scale)
         .applyQuaternion(view.root.quaternion)
       const floor = surface.height(
@@ -228,79 +247,60 @@ export function poseKart(
       )
       view.root.position.y = Math.max(
         view.root.position.y,
-        floor + view.radii[i] * scale - wheelCenter.y + 0.01,
+        floor + kart.radii[i] * scale - wheelCenter.y + 0.01,
       )
     }
   }
+  const { body } = kart
   const lean = Math.max(
     -0.045,
     Math.min(0.045, yawRate * 0.019 + k.driftAngle * 0.05),
   )
   const bob = Math.sin(t * 14) * Math.min(0.035, v * 0.0018)
   const hop = k.mode === 'air' || k.hopTicks > 0 ? 0.12 : 0
-  if (k.groundedTicks === 1 || drop > 0.18) view.squash = 1
-  view.squash *= 0.82
+  if (k.groundedTicks === 1 || drop > 0.18 * ticks) view.squash = 1
+  view.squash *= Math.pow(0.82, ticks)
   const squat = view.squash * 0.1
-  view.body.rotation.z +=
-    (lean - view.body.rotation.z) * (1 - Math.exp(-ticks / 5))
-  view.body.rotation.x = Math.max(-0.036, Math.min(0.036, accel * 0.002))
-  view.body.position.y = bob + hop - squat
-  view.body.scale.set(1 + squat * 0.35, 1 - squat, 1 + squat * 0.2)
-  let steerVis = Math.max(-1, Math.min(1, yawRate / 2.1))
-  if (k.driftOn) steerVis = -(k.driftDir || 1) * 0.62 + steerVis * 0.28
-  for (const pivot of view.pivots) pivot.rotation.y = -steerVis * 0.46
-  for (let i = 0; i < view.spins.length; i++)
-    view.spins[i].rotation.x = -view.travel / view.radii[i]
-  const shrink = k.shrinkTicks > 0 ? 0.55 : 1
+  body.rotation.z += (lean - body.rotation.z) * (1 - Math.exp(-ticks / 5))
+  body.rotation.x = Math.max(-0.036, Math.min(0.036, accel * 0.002))
+  body.position.y = bob + hop - squat
+  body.scale.set(1 + squat * 0.35, 1 - squat, 1 + squat * 0.2)
+  let steer = Math.max(-1, Math.min(1, yawRate / 2.1))
+  if (k.driftOn) steer = -(k.driftDir || 1) * 0.62 + steer * 0.28
+  // Wheels fold flat for flight, like a hovercraft's.
+  const fold = view.glide * 0.9
+  for (const pivot of kart.pivots) pivot.rotation.y = -steer * 0.46
+  for (let i = 0; i < kart.spins.length; i++) {
+    const hub = kart.spins[i].parent!
+    hub.rotation.z = fold * (hub.position.x > 0 ? 1 : -1)
+    kart.spins[i].rotation.x = -view.travel / kart.radii[i]
+  }
   view.root.scale.setScalar(shrink)
-  view.animate(tick, v, steerVis * 0.5, k.boostTicks > 0 || k.starTicks > 0)
-  const unfold = glideOpen * glideOpen * (3 - 2 * glideOpen)
-  view.glider.visible = k.mode === 'glide' || glideOpen > 0.04
+  kart.animate(tick, v, steer * 0.5, k.boostTicks > 0 || k.starTicks > 0)
+  const open = smooth(Math.max(0, Math.min(1, view.glide)))
+  view.glider.visible = open > 0.02
   view.glider.scale.set(
-    0.14 + 0.86 * unfold,
-    0.42 + 0.58 * unfold,
-    0.18 + 0.82 * unfold,
+    0.14 + 0.86 * open,
+    0.42 + 0.58 * open,
+    0.18 + 0.82 * open,
   )
-  view.glider.rotation.x = (1 - unfold) * 1.35
-  view.glider.rotation.z = (1 - unfold) * 0.38
-  view.glider.position.y = 1.7 + (1 - unfold) * 0.12
-  view.prop.visible = k.inWater || propOpen > 0.04
-  view.prop.rotation.z = t * 18
-  view.prop.rotation.x = (1 - propOpen) * 1.15
-  view.prop.scale.setScalar(
-    Math.max(0.05, propOpen * propOpen * (3 - 2 * propOpen)),
-  )
+  view.glider.rotation.x = (1 - open) * 1.35 - k.pitch * 0.25
+  view.glider.rotation.z = (1 - open) * 0.38
+  view.glider.position.y = 1.7 + (1 - open) * 0.12
+  const spin = smooth(Math.max(0, Math.min(1, view.swim)))
+  view.prop.visible = spin > 0.02
+  view.prop.rotation.z = t * (8 + v * 0.6)
+  view.prop.scale.setScalar(Math.max(0.05, spin))
   view.eagle.visible = k.mode === 'rescue'
-  if (k.mode === 'rescue') {
+  if (view.eagle.visible) {
     view.eagle.position.y = 2.6 + Math.sin(t * 6) * 0.12
     view.eagle.rotation.z = Math.sin(t * 8) * 0.08
-    view.root.position.y = k.y + 1.4
+    view.root.position.y = k.y + 0.4
   }
-  const leap = (k.leapTicks ?? 0) > 0 || k.mode === 'leap'
-  view.fish.visible = leap
-  if (leap) {
-    view.fish.position.y = 0.35 + Math.sin(t * 10) * 0.08
-    view.fish.rotation.z = Math.sin(t * 12) * 0.18
-  }
-  if (k.starTicks > 0) {
-    const hue = (t * 2.4) % 1
-    view.body.traverse((m) => {
-      if (m instanceof T.Mesh && m.material instanceof T.MeshLambertMaterial)
-        m.material.emissive.setHSL(hue, 0.7, 0.18)
-    })
-  } else if ((k.pieTicks ?? 0) > 0) {
-    view.body.traverse((m) => {
-      if (m instanceof T.Mesh && m.material instanceof T.MeshLambertMaterial)
-        m.material.emissive.set('#a03070')
-    })
-  } else {
-    view.body.traverse((m) => {
-      if (m instanceof T.Mesh && m.material instanceof T.MeshLambertMaterial)
-        m.material.emissive.setHex(0)
-    })
-  }
-}
-
-export function sparkColor(tier: number) {
-  return SPARK[Math.max(0, Math.min(2, tier - 1))]
+  const glow = view.rig.material.emissive
+  if (k.starTicks > 0) glow.setHSL((t * 2.4) % 1, 0.7, 0.2)
+  else if ((k.pieTicks ?? 0) > 0) glow.set('#a03070')
+  else if (k.boostTicks > 0) glow.setRGB(0.1, 0.05, 0.01)
+  else glow.setHex(0)
+  view.rig.pose()
 }
