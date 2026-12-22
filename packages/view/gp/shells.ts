@@ -47,6 +47,9 @@ void main() {
   } else p = vec3(cos(a) * (0.4 + 0.6 * v), v, sin(a) * (0.4 + 0.6 * v));
   vUv = vec2(position.x, v);
   vTone = tone;
+  // Tall columns thin out before the lens passes through them.
+  if (kind > 0.5 && kind < 2.5)
+    vTone.a *= 0.12 + 0.88 * smoothstep(size.x, size.x + 6.5, distance(cameraPosition.xz, spot.xz));
   vKind = kind;
   p *= size.xyz;
   float s = sin(spot.w), c = cos(spot.w);

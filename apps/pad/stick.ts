@@ -35,7 +35,8 @@ export function mountStick(
     // Clamp the cap to the ring, but allow full steering during a climb.
     // An almost horizontal swipe should not inadvertently dive.
     const turn = wheelPosition((rotated ? dy : dx) / travel)
-    const lift = Math.abs(y) >= (aloft() ? 0.24 : 0.56) ? wheelPosition(-y) : 0
+    const level = aloft() ? Math.max(0.24, Math.abs(x) * 0.55) : 0.56
+    const lift = Math.abs(y) >= level ? wheelPosition(-y) : 0
     if (turn === steer && pitch === lift) return
     steer = turn
     pitch = lift
