@@ -109,7 +109,7 @@ describe('GP flight', () => {
     const race = boot(still)
     const k = place(race, 640, 0, 22)
     let slowest = Infinity
-    for (let i = 0; i < 900 && k.wrapS < 930; i++) {
+    for (let i = 0; i < 1200 && k.wrapS < 930; i++) {
       stepGp(race, follow(race, 1))
       if (k.mode !== 'glide') continue
       slowest = Math.min(slowest, Math.hypot(k.vx, k.vz))

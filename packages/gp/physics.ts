@@ -984,7 +984,7 @@ function stepFlight(
     if (near > 0) want += u.lift * Math.min(1, near * 2.2)
   }
   const ceil = ceilingAt(track, hit.s)
-  if (k.y > ceil - 5) want = Math.min(want, (ceil - k.y) * 1.4)
+  if (k.y > ceil - 5) want = Math.min(want, (ceil - k.y) * 3)
   // Past the airspace there is only road: bring the kart down.
   if (ceil === Infinity) want = Math.min(want, -6)
   k.vy += (want - k.vy) * Math.min(1, 4.6 * tune.flyRate * DT)
