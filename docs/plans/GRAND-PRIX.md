@@ -8,11 +8,13 @@ Hard rule: nothing that works today may break. Legacy road races, balloon battle
 
 ## Executive summary (one screen)
 
-**What.** A Mario Kart-style Grand Prix inside Family Kart: real heading and slip, hop-drift with blue/orange/purple mini-turbos, tricks, gliding, underwater driving, item roulette (shells, lightning, star, plus family originals), three laps, final-lap music. Showcase course: **Snoqualmie Falls Grand Prix** (`falls`), 3 × 1150 m. Six other courses remake later. Evergreen Rally stays the legacy Snoqualmie track.
+**What.** A Mario Kart-style Grand Prix inside Family Kart: real heading and slip, hop-drift with blue/orange/purple mini-turbos, tricks, gliding, underwater driving, item roulette (shells, lightning, star, plus family originals), three laps, final-lap music. Showcase course: **Snoqualmie Falls Grand Prix** (`falls`), 3 × 1200 m. Six other courses remake later. Evergreen Rally stays the legacy Snoqualmie track.
 
 **How.** A second 60 Hz world-space engine on `race.gp`, same branch pattern as balloon battle. Host Mac runs the sim. iPhones are controllers. TV is split-screen. Legacy courses never set `race.gp`. Kill switch: `?gp=0` or `localStorage kart:gp=0`.
 
 **Where we are (19 Dec 2026, after MVP-I).** Waves 0, 1, 2, 3, 1R, 1C, 2R, MVP-S and MVP-I are committed (`0aedac5`). Falls is selectable in Single player and Race, drivable with keyboard or a phone (GAS, DRIFT, BRAKE, ITEM, LOOK, Auto gas and Tilt switches), with 3 CPU rivals, the MVP items, 28 boxes, 56 coins, hazards, HUD and the `T` tune panel. Rendering is the `packages/view/gp` world (pass 2), previewable in `node tools/gp-lab.mjs` → `GP-Lab.html`. Gates: `npm run check` 295/295, golden hashes unchanged, `tests/gp-live.mjs` plus the legacy `e2e`, `e2e:extras`, `pad-steering`, `solo-live`, `setup-live`, `battle-live` and `cup-live` suites all pass. Deferred from MVP-I: GP cup, trial and replay; flyover and podium; phone climb during glide; Picnic assists UI; remaining items and hazards; weather; garage parts. Next: the owner's couch playtest (§22), then Wave 4. The rest of this section records the state at the round-5 freeze.
+
+**Falls rebuild (22 Dec 2026).** The Falls route, driving, flight, swimming, hazards and renderer were rebuilt on `claude/modest-fermi-2jto48`. §1F, §2.5, §2.9, §4.6, §4.7, §6, §8 and Appendix B describe the rebuilt course. Where an older section (including §8.2 to §8.5 of earlier revisions, §15 and §19) names a station from the 1150 m route, `packages/gp/courses/falls.ts` wins.
 
 **State at the round-5 freeze.** Wave 0 (`0062bbc`) and Wave 1 (`eea70f0`) are committed. The working tree already has `physics.ts`, `drift.ts`, `hazards.ts`, `race.ts`, `testing.ts`, empty `items.ts`, family tune keys, and `GpInit` assist arrays. `npx vitest run`: **260** cases. A quiet full run was **260/260**. An earlier full run failed only the 10k projection bench (45.7 ms vs 20 ms); isolated, that bench is ~19–24 ms. Physics, drift, hazards, and the 3-lap scripted finish are green (scripted GP times 146.9–158.4 s). The owner still cannot drive Falls: host, pad, view, items, and `gpBot` are unwired. `gpAllowed()` is unused. Selecting `falls` is not a lobby path.
 
@@ -511,6 +513,7 @@ Target: the MacBook that already runs 4-way split Snow Circuit, a TV browser, up
 | `hashGp` | < 0.05 ms |
 | Draw calls | ≤ 120 one pane, ≤ 280 four-way |
 | Triangles | ≤ 90k / ≤ 180k |
+| Falls measured, high quality, full lap | One pane: median 18 draws / 43k triangles. Four-way: median 73 draws / 116k triangles, peak 96 / 135k. The first version drew 482 / 587k four-way |
 | Fog | near 28, far 160 on gorge |
 | GP view JSON | < 7500 bytes |
 | Hot-loop allocs | zero new objects in `stepGp` / `project` |
@@ -607,7 +610,7 @@ LOOK hidden on Picnic. CLIMB chip exists only in glide.
 Slide-to-drift is out.
 
 ### 2.5 Keyboard, mixed seats, gamepad
-GP only: Up/W gas, Down brake, ←→/AD steer, Space or Shift drift, X item, C look, **R climb in glide**. During glide, Up/W stays cruise; Up is **not** climb. S is not used (legacy camera toggle stays S on legacy; GP camera toggle can stay S when not typing). Legacy test drive keeps Space = brake.
+GP only: Up/W gas, Down brake, ←→/AD steer, Space or Shift drift, X item, C look, **H steering help**. In the air and under water, Up/W climbs once it has been released and pressed again, so a held gas key still cruises. Down dives. R always climbs. S is not used (legacy camera toggle stays S on legacy; GP camera toggle can stay S when not typing). Legacy test drive keeps Space = brake.
 
 Gamepad: left stick, A gas, B brake, R1/RT drift, L1/LT item, R3 look.
 
@@ -624,8 +627,8 @@ Default off. iOS `requestPermission` on the Tilt tap. HTTP LAN: chip disabled, c
 
 Axis: landscape 90 → `beta`, 270/−90 → `-beta`, 180 → `-gamma`, else `gamma`. Positive raw steers right. Calibrate 20 frames. Deadzone 3°. Full lock ±18°. Expo 1.35. Low-pass 8 Hz. Recenter long-press 0.6 s. Rail overrides tilt while touched.
 
-### 2.9 Glide pitch
-During `mode === 'glide'` only: GAS = cruise, BRAKE = dive, CLIMB chip or keyboard **R** or `pitch = +1` = climb. Releasing gas does **not** climb. No swipe zones.
+### 2.9 Climb and dive
+During `glide` and `swim`: `pitch` runs from −1 (dive) to +1 (climb) and is analog on the phone stick and a gamepad. The stick's vertical dead zone drops from 0.56 to 0.24 of its travel while aloft, or 55% of the sideways push if that is larger, so a hard turn does not dive. BRAKE dives. Releasing gas does **not** climb.
 
 ### 2.10 needsNeutral
 GP epoch start: steer 0, brake/gas/drift/look false. Pad `clear()` also releases gas/drift/itemHold/look/pitch.
@@ -781,10 +784,10 @@ Lip: airborne if next ballistic y is > 0.06 m above ground. Air steer 55%. Ramp 
 Falls ramps: creek s=408 vy 7.4; leap s=640 vy 9.2; mill exit s=920 vy 6.8. Physics launches a ramp at the lip (`s >= ramp.s + ramp.length - 2.4`). Glide launch window is `g.s - 2 .. g.s + 16` (Falls 650–668).
 
 ### 4.6 Glide
-Launch `vy` 9.2 at s=652. Gravity 4.2, steer 62%. Climb = pitch +1 (slower, more air). Dive = brake or pitch −1. Cruise = gas held or pitch 0. Updrafts +3.5 m/s². Rings 0.8 s at +20%, radius 1.4. Soft land keeps 92% speed. Missed landing ⇒ rescue. Glider stat changes sink ±12%.
+Launch from the lip at s=656 with `vy` 3.4. Climb, dive and bank are free inside a corridor: soft limits at the canyon walls and a ceiling that falls from 33 m to 11 m toward the mill. Diving trades height for speed and climbing trades it back. Updrafts lift 7 m/s². Rings give 0.8 s at +20%. Four rock pillars stand in the canyon and block at the height they are drawn. Touching the river turns the glide into a swim, so there is no failed landing.
 
 ### 4.7 Water
-Gravity ×0.42, vmax ×0.86, accel ×0.78, grip ×0.82, hop ×0.70, drift charge ×0.90. Volume s=800–904, yMin −5.2, yMax 0.2. **Required fix:** live drift charge does not yet apply the 0.90 water mul, and `TUNE_SPEC` has no `waterCharge` key. Wave 1C adds the key; Wave 2R or MVP-S applies it.
+Volume s=694–976, yMin −9.6, yMax 0. `pitch` rises and sinks at up to 6.4 m/s (`swimRise`, `swimDive`). Close to the bed a level kart settles onto its wheels and can hop and drift there. Currents carry a kart along at its road speed. Leaving the surface while rising breaches with `vy` 7.4. Gravity ×0.42, vmax ×0.86, accel ×0.78, grip ×0.82, drift charge ×0.90.
 
 ### 4.8 Walls, falls, rescue
 Restitution 0.32, lose 22% speed. Glancing scrape < 4 m/s loses 8% and keeps drift. Fall drop 6 m. Rescue timeline: whistle 8, lift 36, carry 72, drop 30 = **146 ticks**. Place at `lastSafe`, `v = 0`, 90 ticks invuln, items kept. Also rescue if wrong-way off-road 90 ticks, or pinned v<1 for 150 ticks. Live wrong-way counts `along < -1.5` rather than heading·tangent < −0.35. Keep the live test; HUD still uses 40 ticks (`wrongWayTicks`).
@@ -906,24 +909,25 @@ Shells cast a blob shadow and whistle. Incoming Jay: TV banner "Steller's Jay!" 
 
 `hazardPose` is lap-1. Race/view call `hazardPoseLap`. Phones use max kart `lap`.
 
-| Hazard | Where | Period / trigger | Telegraph | Hit | Picnic | Rally+ | MVP |
-|---|---|---|---|---|---|---|---|
-| Valley steam train | s=78 | 2400 ticks (40.0 s). Lap 1: 3 cars. Lap 2: 4. Lap 3: 5 + caboose | Bell + lamps + gates 4.0 s early (Picnic 6.0 s) | Solid wall. Hit = spin | Gates 6 s; 3 cars all laps | Lap-scaled length | yes |
-| Crossing ranger | s=74, left shoulder | While train tell is live | Stop disc | 12% speed loss, not a spin | Same | Same | visual with train |
-| Rolling logs | s=300 | 660 ticks (11.0 s). 2 logs lap 1–2, 3 lap 3 | Truck horn 1.2 s; logs on bank 0.8 s | 1.1 m radius, 9 m/s, 0.45 s stumble + 20% | 1 log, 7 m/s | Table | yes |
-| Falling pinecones | s=250–360 | 420 ticks (7.0 s), 3 cones | Shadows 0.6 s | 0.25 s wobble, 8% speed. Hop avoids | 2 cones | 3 cones | later |
-| Mist curtain | s=268 and s=590 | Lap 2–3, 2.5 s pulses | Fog thickens 1.0 s | Visibility only | Lap 3 only | Lap 2–3 | later |
-| Elk herd | s=548 | 1080 ticks (18.0 s), 4.5 s on road | 3.5 s rustle + bugle | 0.70 s stumble, not a spin | 2 elk, rustle 5.0 s | 3 lap 1, 4 lap 3 | later |
-| Bald eagle snatch | Glider Leap, `mode==='glide'` and holding an item | Earliest 8.0 s after launch, then every 14.0 s (840 ticks) | Cry + shadow 1.4 s | Held item drops. Miss if `|pitch| ≥ 0.6` | **Off** | On | later |
-| Waterfall curtain | s=792 | Always | Mist wall 30 m out | 10% speed loss, camera soak 0.8 s | Same | Same | visual |
-| Salmon | s=820–900 | 180 ticks, 6 fish | Silver flash 0.4 s | 0.35 s stumble; spin only if shrunk | 4 fish, slower | 6 fish | yes |
-| Bigfoot | s=968, right bank | Lap 3 only, on road 2.4 s, every 16.0 s of lap 3 (960 ticks) | Laps 1–2 silhouette + knock 2.0 s. Lap 3 wave then step | Solid. Hit = spin | Steps 1.6 s, tell 3.0 s | Table | later |
-| Log flume | s=1004 | 540 ticks (9.0 s) | Water roar + log nose 1.0 s | Same as rolling logs | 1 log | 2 logs | later |
-| Ranger drone | Follows pack at y+8 | Always | Soft rotor | None | On | On | later |
+| Hazard | s | Period | Warning | Effect and counterplay | Picnic |
+|---|---|---|---|---|---|
+| Valley steam train | 66 | 40 s | Bell, lamps, gates 4 s | Solid. 3, 4, then 6 cars by lap. The overpass at s=30–100 is always open | 3 cars |
+| Crossing ranger | 61 | with the train | Stop disc | Stumble, but stands outside the road | Same |
+| Falling pinecones | 190, 204, 214 | 7 s | Shadow 0.8 s | Stumble. They roll on after landing | Longer warning |
+| Mist | 232, 552 | 2.5 s pulses | Thickens | Visibility only, from lap 2 | Lap 3 |
+| Rolling logs | 316, 326, 336 | 8 s | 1.2 s | Stumble. Neighbours roll opposite ways. 2 on lap 1, then 3 | 1 log, slower |
+| Elk herd | 513–517 | 15 s | Bugle 3 s | Stumble. 2, 3, then 4 elk | 2 elk, slower |
+| Bigfoot | 596 | 10 s | 1.6 s | Solid from lap 2, hit = spin. His stomp sends rings along the road | Lap 3 |
+| Bald eagle | 764 | 9 s | Cry and shadow 1.4 s | Takes 2 coins and knocks a flyer down. Change height or barrel roll | Off |
+| Geysers | 812, 858, 912 | 7 s | Bubbles 1 s | Throws swimmers and flyers up, toward the high line | Longer warning |
+| Salmon runs | 826, 880 | 5 s | Flash 0.5 s | Stumble. Swim over or under | Smaller |
+| Whirlpool | 890 | 12 s | Swirl 1.5 s | Skim the rim to be slung out faster. The middle spins the kart | Off |
+| Log flume | 1020 | 9 s | Roar | Same as rolling logs | Slower |
+| Mill curtain | 1028 | always | Always visible | 10% speed loss | Same |
+| Mill saw | 1048 | 5.5 s sweep | Always visible | Solid, hit = spin. Pass behind the blade | Half speed, shorter sweep |
+| Ranger drone | with the pack | always | Rotor | None | None |
 
-Picnic telegraphs ×1.5. No hazard in the first 8 s after GO (`HAZARD_GRACE_TICKS = 480`). Rescue invulnerability ignores hazards. Star/Bill/Salmon Leap pass elk, logs, salmon and pinecones; they still stop for the train. Smart Steer brakes a Picnic kart inside 18 m of a downed train gate.
-
-Authored tuples in `falls.ts`: train `a=3,b=4,c=8`; ranger `12,-12.2,0`; log `2,9,1.1`; pinecone `3,0.6,360`; curtains `2,2.5,1` and waterfall `10,0.8,0`; elk `3,4.5,3.5`; eagle `8,1.4,0.6`; salmon `6,820,900`; bigfoot `2.4,2,3`; flume `2,1,0`; drone `8,0,0`.
+Hopping clean over a log, cone or stomp ring counts as a trick and gives a boost on landing. A star or bubble prevents the stumble or spin, but solid hazards still block. DRIFT while aloft is a barrel roll, which shakes off the eagle. Picnic warnings are ×1.5. No hazard in the first 8 s after GO (`HAZARD_GRACE_TICKS = 480`). Rescue invulnerability ignores hazards. What each `a`, `b` and `c` means is written above its function in `hazards.ts`.
 
 ### 6.2 Fairness
 Every solid hazard has a tell ≥ 1.2 s (Picnic ≥ 1.8 s) except the always-visible curtain. CPU shifts line away from active hazards in the next 60 m.
@@ -948,110 +952,48 @@ Difficulty maps from Family/Standard/Expert. CPU never writes human steer.
 
 ## 8. Showcase course: Snoqualmie Falls Grand Prix
 
-Key `falls`. 3 laps × 1150 m. Full road widths **9–22 m** (start 22 m = 11/11; Timber Bridge 9 m = 4.5/4.5). Target clean lap, Grand Prix stat-3: Picnic 58 s, Rally 52 s, GP 47 s, Dash 41 s.
+Key `falls`. 3 laps × 1200 m, clockwise. The route is authored as straights and corners (`LEGS`), heights (`ROAD_Y`) and widths, and two straights flex so that the lap closes. A CPU finishes in about 3:00, close to the first version. View and sim both read `GpTrack.samples`.
 
-Checkpoints: **0 arm, 280, 560, 860, 0 lap**. Missed split: lap does not count. Rescue places after the last valid checkpoint.
-
-Compiled truth overrides a rounded bible y when they differ by ≤ 0.8 m. View and sim both read `GpTrack.samples`.
+Checkpoints: **0 arm, 300, 620, 930, 0 lap**. Missed split: lap does not count.
 
 ### 8.1 Master table
-| # | Section | s | L/R | y bible | Feature |
-|---|---|---|---|---|---|
-| 1 | Railroad Ave | 0–120 | 11/11 | 0.0→0.2 | depot, train s=78, boxes 100 |
-| 2 | Depot Hairpin | 120–220 | 10/10 | 0.2→0.4 | grass cut 148–196 |
-| 3 | Timber Run | 220–400 | 8/8 | 0.4→−1.4 | logs, split 280 |
-| 4 | Creek Log Ramp | 400–440 | 7/7 | −1.4→1.6 | ramp 408 vy 7.4 |
-| 5 | Timber Bridge | 440–500 | 4.5/4.5 | 1.6→2.0 | level 1 deck |
-| 6 | Switchback | 500–640 | 9/9 | 2.0→~23.3 | climb, elk, split 560 |
-| 7 | Glider Leap | 640–780 | 8/8 | deck ~24 → 1.2 | glide, rings, updrafts |
-| 8 | Plunge Pool | 780–920 | 8/8 | 1.2→0.4 | water, split 860 |
-| 9 | Mill Pond Rise | 920–1020 | 7/7 | 0.4→1.2 | Bigfoot lap 3, flume |
-| 10 | Home | 1020–1150 | 10/10 | 1.2→0.0 | pads, boxes, arch |
+| # | Section | s | Height | What a driver decides |
+|---|---|---|---|---|
+| 1 | Railroad Avenue | 0–102 | 0.6→2.2 | Cross the tracks at s=66 or take the overpass on the right |
+| 2 | Depot Hairpin | 102–172 | 2.2→−1.4 | Grass cut inside, s=116–150, for a kart with a boost |
+| 3 | Timber Run | 172–354 | −2.6→1.2→−2.8 | Cedar Split: low road on the right or boardwalk with a jump on the left. Then Fern Gully and its logs |
+| 4 | Creek Log Jump | 354–416 | −2.8→0.2 | Trick over the creek, gap at s=386–400 |
+| 5 | Timber Trestle | 416–520 | 0.2→9.8 | Narrow climbing curve, 12.4 m wide |
+| 6 | Switchback | 520–622 | 9.8→23.6 | Left then right. Rock ledge inside, s=582–612, past Bigfoot |
+| 7 | Glider Leap | 622–700 | 27.2 | Pads at s=632, lip at s=656 |
+| 8 | Falls Gorge | 700–958 | bed −7 to −8.6 | One canyon, 26 to 34 m wide: fly the upper rings or swim the lower ones |
+| 9 | Mill Run | 958–1060 | −6→3.2 | Upper landing stage for gliders, ramp for swimmers, then the mill |
+| 10 | Valley Run | 1060–1200 | 3.2→0.6 | Fast sweeper, pads at s=1112, boxes at s=1132 |
 
-Compiled y samples: s0 0.00, s60 0.10, s120 0.20, s280 −0.26, s400 −1.33, s418 −0.19, s440 1.52, s500 2.08, s560 10.04, s610 18.31, s640 23.29, s650 24.04, s668 23.85, s760 2.50, s780 1.20, s800 −0.41, s860 −3.60, s920 −0.77, s1020 1.20, s1148 0.01.
-
-Compiled level: bridge 440–500 level 1; launch/air 646–760 level 1; landing 762+ level 0; riverbed 800–900 level −1. Authored launch deck starts at 640; compiled glide zones start at 646. Glide test from s=640 still lands. Do not retune pins unless the owner reports a fall-through at 640–646.
-
-### 8.2 Section bible
-
-Authoring source is `packages/gp/courses/falls.ts`. View set pieces below are for the showcase-complete mesh. MVP greybox still uses these stations.
-
-#### 8.2.1 Railroad Ave start — s 0–120
-- Road `leftW=11`, `rightW=11`, shoulders 1.6/1.6, `rail`/`rail`, bank 0. y = 0.00 at s=0, 0.10 at 60, 0.20 at 120. Heading −Z.
-- Left: 1890 Queen Anne depot. Right: Train Shed. s=36 right: Centennial Log, 6.4 m. Finish arch at s=0, banner "FALLS GP".
-- Train s=78. Ranger s=74. Gates s=70 and s=86.
-- Box row id 0 at s=100, lanes −6, −2, 2, 6. Six coins s=40–64, lateral 0. No pad.
-- Lap 2 wet sheen. Lap 3 sunset, longer train.
-
-#### 8.2.2 Depot Hairpin — s 120–220
-- Width 20 m (`10/10`), shoulders 2.0 inside / 1.2 outside. Bank −8°. y 0.2→0.4. Inner wall `none` with grass shoulder. Outer `rail`.
-- False-front downtown, pie cafe window at s=168 right. Twin Peaks egg, family-safe.
-- Shortcut A: inner grass s=148–196, width 5.5 m. Without mushroom/star/Bill/Salmon Leap the 52% grass cap loses ~0.6 s. With mushroom it gains ~0.4 s. Split 280 is after the hairpin.
-- Four coins s=150–190, lateral +6. Long right drift; purple if held from s=140. Dash brake-drift lives here.
-
-#### 8.2.3 Timber Run — s 220–400
-- Width 16 m (`8/8`), shoulders 1.4 dirt. Left bend s=240–290, right s=310–360. Bank +7° then −7°. y 0.4 at 220, −0.6 at 310, −1.4 at 400. Walls `cliff`.
-- Logs s=300. Pinecones s=250–360. Mist s=268 lap 2–3.
-- Box row id 1 at s=248, lanes −5, −1.6, 1.6, 5. Seven coins s=300–340, weaving ±2 m.
-- Split at s=280. High line avoids logs; low line hops them. Both pass 280.
-
-#### 8.2.4 Creek Log Ramp — s 400–440
-- Width 14 m (`7/7`). y −1.4 at 400, lip −0.2 at 418, landing 1.6 at 440. Zone `ramp` s=408–422, `vy` 7.4. Gap fall zone s=418–432, drop 6. Creek plane y=−2.4.
-- Teaching trick ramp. Three air coins at s=414, 422, 430.
-
-#### 8.2.5 Timber Bridge — s 440–500
-- Bottleneck **9 m** (`4.5/4.5`), shoulders 0.4. y 1.6→2.0. Level **1**. Creek remains level 0.
-- Four coins s=455–485. No boxes.
-
-#### 8.2.6 Falls Switchback — s 500–640
-- Width 18 m (`9/9`), shoulders 1.8. Climb y=2.0 at 500, 10.0 at 560, 18.0 at 610, **~23.3 at 640**. Deck reaches **24.0 by s=650**. Bank +10° / −10°. Left `cliff`, right `rail` then `fall` on the overlook lip s=620–640.
-- First full falls view at s=560 (34 m toy drop). Lodge on the cliff. Elk s=548. Mist s=590 lap 2–3.
-- Shortcut B: overlook ledge s=612–636, right, extra shoulder 3.2 m, wall `fall`. Saves ~0.35 s. Smart Steer refuses it.
-- Box row id 2 at s=528. Six coins s=575–610, lateral −4. Boost pad s=632, halfW 2.2, halfL 2.4.
-- Split at s=560.
-
-#### 8.2.7 Glider Leap — s 640–780
-- Launch deck authored s=640–668, width 16 m, y≈24, zones `glide`+`ramp`, `GpGlideLaunch` s=652 vy 9.2. Walls `fall` after s=652. Level 1 from compiled s=646.
-- Air s=668–760. Landing s=760–780, y=2.4→1.2, compiled level 0 from s=762. Soft land 92% speed. Miss ⇒ rescue.
-- Updrafts: s=690 lat −3 r=4.5 lift 3.5; s=718 lat +2.5 r=5.0 lift 3.5; s=742 lat 0 r=4.0 lift 3.5.
-- Rings radius 1.4, +20% for 0.8 s: s=684 y=22.5; s=710 lat −2.2 y=20.0; s=736 lat +2.0 y=17.2; s=758 y=14.0.
-- Five coins along the ring line. Rainbow lap 3 opacity 0.55, lap 1 faint 0.25. Eagle snatch Rally+ only.
-
-#### 8.2.8 Plunge Pool — s 780–920
-- Entry s=780–800, y=1.2→−0.4. Curtain s=792. Water from s=800. Riverbed s=800–900, y=−3.6, `8/8`, surface `water`, level −1. Volume s0=800 s1=904 yMin=−5.2 yMax=0.2.
-- Sunken logging truck at s=848. Shortcut C: culvert s=836–868, compiled `rightW=12` (4 m extra), zones water+shortcut. Split 860 stays on the main bed; culvert rejoins ~872.
-- Box row id 3 at s=868. Six coins s=820–850. Split at s=860.
-
-#### 8.2.9 Mill Pond Rise — s 920–1020
-- Width 14 m (`7/7`). Exit ramp s=920–938, `vy` 6.8, y 0.4→1.8, then 1.8→1.2 at 1020.
-- Bigfoot s=968 lap 3. Shortcut D: flume s=948–1010, left shoulder 4.4, surface water on the cut, item-gated. Rejoins before 1020. Does not skip split 860 or the lap line.
-- Box row id 4 at s=990, lanes −4.5, −1.5, 1.5, 4.5. Four coins s=940–960. Six flume coins s=956+, lateral −8.2.
-
-#### 8.2.10 Home stretch — s 1020–1150
-- Width 20 m (`10/10`), shoulders 1.6. y=1.2→0.0. Gentle left s=1080–1120, bank +4°.
-- Box rows id 5 at s=1048 and id 6 at s=1104. Pads s=1036 and s=1072, lateral ±3.5. Five coins s=1110–1136.
-- Finish is the s=0 lap checkpoint, not a mark at 1150.
-
-Box rows 7 × 4 = 28. Coins 6+4+7+3+4+6+5+6+4+5 = 50, plus 6 flume = 56.
+### 8.2 Building blocks
+- **Decks** (`decks`) are second roads above the first: the overpass, the boardwalk and the landing stage. A lane overhead is a roof, not ground, in both the sim and the drawing.
+- **Blocks** (`blocks`) are solid shapes on the course: the great cedars and four rock pillars. Those with a `top` can be flown over.
+- **Air** (`air`) gives the flight ceiling. **Currents** (`currents`) are underwater lanes.
+- Boxes: 8 rows × 4 = 32, one row at flying height and one under water. Coins: 64.
 
 ### 8.3 Lap-to-lap show (view/audio only; grip unchanged)
 | Beat | Lap 1 | Lap 2 | Lap 3 |
 |---|---|---|---|
 | Sky | Late morning | Rain streaks | Sunset |
 | Falls | Mist, faint rainbow 0.25 | Thicker mist | Full rainbow |
-| Train | 3 cars | 4 cars | 5 cars + caboose |
-| Bigfoot | Silhouette | Silhouette | Steps onto Mill Pond rise |
-| Elk | 3 | 3 | 4 |
-| Logs | 2 | 2 | 3 |
+| Train | 3 cars | 4 cars | 6 cars |
+| Bigfoot | Hidden | Steps onto the Switchback | Steps onto the Switchback |
+| Elk | 2 | 3 | 4 |
+| Logs | 2 | 3 | 3 |
 | Music | Theme | Theme + rain bed | Final-lap lift |
 
 Weather is post-MVP.
 
-### 8.4 Intro shots (7.5 s)
-s≈20 depot; 170 hairpin; 310 timber S; 450 bridge; 600 switchback; 720 gorge; 850 riverbed; 970 Mill Pond; 1140 arch. Live `falls.ts` already authors these 9 shots.
+### 8.4 Intro shots
+Ten shots at s=26, 140, 268, 392, 470, 600, 740, 860, 1000 and 1150.
 
 ### 8.5 Authoring notes
-Pins at least every 20 m (Falls uses ~8 m). `level` 1 on bridge and launch deck; −1 on riverbed. Glide air has no samples of its own; landing resumes at s=760. Evergreen Rally is never rewritten.
+Pins every 5 m. `level` is 1 on the trestle and launch deck and −1 in the river. Evergreen Rally is never rewritten.
 
 ---
 
@@ -1060,6 +1002,8 @@ Pins at least every 20 m (Falls uses ~8 m). `level` 1 on bridge and launch deck;
 Procedural low-poly, `box` + `batch`, Lambert, vertex colours, canvas textures, no image files, no shadow maps. `packages/view/gp/course.ts` builds from `GpTrack.samples`, never from `pose()`. MVP greybox: road ribbon, rail/cliff colour, water plane, simple 34 m falls sheet, depot block, lodge block, karts with hop/lean/sparks. Full bible below is showcase-complete.
 
 ### 9.1 Budgets and LOD
+Falls now merges scenery, water, effects and hazards into a few draws per pane. Each 3D chunk has a near, middle and far model, chosen per camera by distance to the road, and is skipped when the camera cannot see it. Each kart is one draw. The table below is the original plan.
+
 Stay inside §1F: 120/280 draws, 90k/180k tris, fog far 160, ≤ 80 mist, one river plane, one waterfall sheet.
 
 | Layer | Technique | Cap |
@@ -1654,4 +1598,4 @@ Tonight: MVP script. Next session: three notes, one tune A/B. After three sessio
 See `tests/legacy-golden.test.ts`. Implementation agents copy nothing from this appendix into code; they run the test.
 
 ## Appendix B. Live Falls feature counts
-ramps 3; glide 1; updrafts 3; rings 4; pads 5; water 1; falls 3; box rows 7 (28 pickups); coins 56; checkpoints 5; respawns 29; hazards 13; intro shots 9; pins 159; samples 575; hash `b7401745`.
+ramps 4; glide 1; updrafts 3; rings 10; pads 7; currents 3; decks 3; blocks 5; water 1; falls 2; box rows 8 (32 pickups); coins 64; checkpoints 5; respawns 30; hazards 27; intro shots 10; pins 237; samples 600; hash `59592715`.

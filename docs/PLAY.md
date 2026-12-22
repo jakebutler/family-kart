@@ -4,9 +4,13 @@
 
 For the original circuits, choose **Single player**, a circuit and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**. Use ← and → or A and D to steer, Space or ↓ to brake and X to use a gift. Press S to see the other drivers and again to return to your chase camera. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done**, ready up on the phone and start on the Mac.
 
-**Snoqualmie Falls GP** has its own controls. Choose **Single player**, **Snoqualmie Falls GP**, a driver and **Start solo**. Hold ↑ or W for gas, steer with ← and → or A and D, brake with ↓ and hold Space or Shift while turning to drift. Release to spend a charged boost. Use R to climb and ↓ to dive while gliding. Release both to follow the normal descent. C looks back.
+**Snoqualmie Falls GP** has its own controls. Choose **Single player**, **Snoqualmie Falls GP**, a driver and **Start solo**. Hold ↑ or W for gas, steer with ← and → or A and D, brake with ↓ and hold Space or Shift while turning to drift. Release to spend a charged boost. C looks back.
 
-On a phone, slide the GP thumbstick left or right to steer. While gliding, push up to climb or down to dive. A diagonal move combines both. Lift your thumb to center the stick. Use **Swap sides** in the lobby for right-handed steering. Turn on **Auto gas** to free your other thumb for drifting and items.
+In the air and under water, release ↑ and press it again to climb. ↓ dives, and R also climbs. Release both to follow the normal descent. Steering banks the glider. Tap drift to barrel roll. Rings give a burst of speed, warm updrafts lift you and underwater currents carry you along. Stay high to land on the upper stage by the mill, or dive early and swim the riverbed.
+
+Press **H** for steering help. It guides the kart round corners and away from edges, and you can still steer over it.
+
+On a phone, slide the GP thumbstick left or right to steer. While gliding or swimming, push up to climb or down to dive. A diagonal move combines both. Lift your thumb to center the stick. Use **Swap sides** in the lobby for right-handed steering. Turn on **Auto gas** to free your other thumb for drifting and items. Turn on **Steer help** for a younger driver. Each phone has its own switch, so it changes nothing for anyone else.
 
 Press **X** to use the item shown under your driver name, or tap **ITEM** on a phone. The gold counter holds up to 10 coins. Each coin adds 0.35% to top speed and 2.5% to acceleration at the default settings.
 
