@@ -156,7 +156,7 @@
 }
 
 /* On the card of a course */
-.setup .picks .grand .trial-badge {
+.setup .picks .grand[aria-pressed] .picture .trial-badge {
   position: absolute;
   z-index: 2;
   left: 0.6em;
@@ -169,7 +169,7 @@
   background: #071336d9;
   color: #fff;
   font:
-    700 max(12px, calc(1.5 * var(--unit))) / 1.2 Barlow,
+    700 1.05em / 1.2 Barlow,
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
