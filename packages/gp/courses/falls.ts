@@ -1,34 +1,25 @@
-import { at, compileTrack, keyed } from '../track'
 import {
   GP_ZONE,
   type GpBlock,
   type GpBoxRow,
   type GpCheckpoint,
-  type GpCoin,
-  type GpCourse,
   type GpDeck,
   type GpHazardDef,
-  type GpIntroShot,
-  type GpPin,
-  type GpRespawn,
   type GpSection,
-  type GpSurface,
-  type GpWall,
 } from '../types'
+import {
+  type Attr,
+  buildPlan,
+  coinRows,
+  heightAt,
+  type Keys,
+  type Leg,
+  pad,
+  PLAIN,
+  ring,
+} from './kit'
 
 const LAP = 1200
-const PIN_STEP = 5
-const DEG = Math.PI / 180
-
-type Keys = readonly [number, number][]
-type Leg = {
-  /** Metres of straight, or a corner of `r` metres through `deg` degrees. */
-  len?: number
-  r?: number
-  deg?: number
-  /** Two straights flex so that the lap closes on the start line. */
-  flex?: true
-}
 
 // Clockwise from the start line, facing north. Right turns are positive.
 const LEGS: readonly Leg[] = [
@@ -190,26 +181,8 @@ const RIGHT_W: Keys = [
   [LAP, 10],
 ]
 
-type Attr = {
-  leftShoulder: number
-  rightShoulder: number
-  surface: GpSurface
-  wall: GpWall
-  zones: number
-  level: number
-  line: number
-}
-
 function attrAt(s: number): Attr {
-  const a: Attr = {
-    leftShoulder: 1.4,
-    rightShoulder: 1.4,
-    surface: 'road',
-    wall: 'rail',
-    zones: 0,
-    level: 0,
-    line: 0,
-  }
+  const a: Attr = { ...PLAIN }
   if (s < 102) a.line = s > 40 && s < 96 ? -2.5 : 0
   else if (s < 172) {
     // A grass cut inside the hairpin pays off with a boost.
@@ -260,123 +233,7 @@ function attrAt(s: number): Attr {
   return a
 }
 
-function yAt(s: number) {
-  const w = keyed(ROAD_SOFT, s)
-  let sum = 0
-  for (let k = -3; k <= 3; k++)
-    sum += keyed(ROAD_Y, (s + (k * w) / 3 + LAP) % LAP)
-  return sum / 7
-}
-
-type Mark = { x: number; z: number; turn: number }
-
-/** Lays the legs end to end and closes the loop by flexing two straights. */
-function layOut(scale: number): Mark[] {
-  let yaw = 0
-  let x = 0
-  let z = 0
-  const flex: { len: number; yaw: number }[] = []
-  for (const leg of LEGS) {
-    if (leg.len !== undefined) {
-      if (leg.flex) flex.push({ len: leg.len * scale, yaw })
-      x += Math.sin(yaw) * leg.len * scale
-      z -= Math.cos(yaw) * leg.len * scale
-      continue
-    }
-    const turn = leg.deg! * DEG
-    const chord = 2 * leg.r! * scale * Math.sin(Math.abs(turn) / 2)
-    x += Math.sin(yaw + turn / 2) * chord
-    z -= Math.cos(yaw + turn / 2) * chord
-    yaw += turn
-  }
-  const [a, b] = flex
-  const ax = Math.sin(a.yaw)
-  const az = -Math.cos(a.yaw)
-  const bx = Math.sin(b.yaw)
-  const bz = -Math.cos(b.yaw)
-  const det = ax * bz - bx * az
-  a.len += (-x * bz + bx * z) / det
-  b.len += (-ax * z + az * x) / det
-
-  const marks: Mark[] = [{ x: 0, z: 0, turn: 0 }]
-  let next = 0
-  x = z = yaw = 0
-  for (const leg of LEGS) {
-    const turn = (leg.deg ?? 0) * DEG
-    const len = leg.flex
-      ? flex[next++].len
-      : (leg.len ?? leg.r! * Math.abs(turn)) * scale
-    const steps = Math.max(1, Math.round(len / PIN_STEP))
-    const da = turn / steps
-    const chord = turn
-      ? 2 * leg.r! * scale * Math.sin(Math.abs(da) / 2)
-      : len / steps
-    for (let i = 0; i < steps; i++) {
-      x += Math.sin(yaw + da / 2) * chord
-      z -= Math.cos(yaw + da / 2) * chord
-      yaw += da
-      marks.push({ x, z, turn: turn ? Math.sign(turn) / (leg.r! * scale) : 0 })
-    }
-  }
-  if (Math.hypot(x, z) > 0.05) throw Error('Falls layout failed to close.')
-  marks.pop()
-  return marks
-}
-
-function pinsFrom(marks: Mark[]): { pins: GpPin[]; length: number } {
-  const n = marks.length
-  const s = new Float64Array(n)
-  for (let i = 1; i < n; i++)
-    s[i] =
-      s[i - 1] +
-      Math.hypot(marks[i].x - marks[i - 1].x, marks[i].z - marks[i - 1].z)
-  // Height depends on station and station on climbed distance: settle both.
-  let length = 0
-  for (let pass = 0; pass < 24; pass++) {
-    let run = 0
-    let y0 = yAt(0)
-    const first = y0
-    for (let i = 1; i < n; i++) {
-      const y = yAt(Math.min(LAP, s[i]))
-      run += Math.hypot(
-        marks[i].x - marks[i - 1].x,
-        y - y0,
-        marks[i].z - marks[i - 1].z,
-      )
-      s[i] = run
-      y0 = y
-    }
-    length = run + Math.hypot(marks[n - 1].x, y0 - first, marks[n - 1].z)
-  }
-  const pins = marks.map((m, i) => {
-    const d = Math.min(LAP, s[i])
-    const a = attrAt(d)
-    // Bank with the corner: tight bends lean about 9 degrees.
-    let lean = 0
-    for (let k = -1; k <= 1; k++) lean += marks[(i + k + n) % n].turn / 3
-    const flat = a.zones & (GP_ZONE.glide | GP_ZONE.water | GP_ZONE.ramp)
-    return {
-      x: m.x,
-      y: yAt(d),
-      z: m.z,
-      leftW: keyed(LEFT_W, d),
-      rightW: keyed(RIGHT_W, d),
-      leftShoulder: a.leftShoulder,
-      rightShoulder: a.rightShoulder,
-      bank:
-        flat || (d > 976 && d < 1016)
-          ? 0
-          : -Math.sign(lean) * Math.min(9 * DEG, Math.abs(lean) * 4.6),
-      surface: a.surface,
-      wallL: a.wall,
-      wallR: a.wall,
-      zones: a.zones,
-      level: a.level,
-      line: a.line,
-    }
-  })
-  return { pins, length }
-}
+const yAt = (s: number) => heightAt({ lap: LAP, y: ROAD_Y, soft: ROAD_SOFT }, s)
 
 const DECKS: GpDeck[] = [
   // Over the railway: always open, slower than a clear crossing.
@@ -441,19 +298,8 @@ function boxes(): GpBoxRow[] {
   ]
 }
 
-function coins(): GpCoin[] {
-  const out: GpCoin[] = []
-  const add = (s: number, lateral: number, y?: number) =>
-    out.push({ id: out.length, s, lateral, y })
-  const row = (
-    n: number,
-    s: number,
-    step: number,
-    lat: (i: number) => number,
-    y?: (i: number) => number,
-  ) => {
-    for (let i = 0; i < n; i++) add(s + i * step, lat(i), y?.(i))
-  }
+function coinList() {
+  const { coins, row } = coinRows()
   row(4, 22, 5, () => -2.5)
   row(3, 56, 7, () => 11.8)
   row(5, 120, 7, () => 7)
@@ -494,7 +340,7 @@ function coins(): GpCoin[] {
   row(4, 984, 8, () => -4)
   row(5, 1072, 6, (i) => 5 - i * 0.4)
   row(4, 1152, 7, () => 0)
-  return out
+  return coins
 }
 
 const CHECKPOINTS: GpCheckpoint[] = [
@@ -536,25 +382,18 @@ const HAZARDS: Omit<GpHazardDef, 'id'>[] = [
   { kind: 'drone', s: 0, periodTicks: 1, a: 8, b: 0, c: 0 },
 ]
 
-function draft(pins: GpPin[]): GpCourse {
-  const ring = (s: number, lateral: number, y: number, radius = 2.7) => ({
-    s,
-    lateral,
-    y,
-    radius,
-  })
-  const pad = (s: number, lateral: number, halfW = 1.7) => ({
-    s,
-    lateral,
-    halfW,
-    halfL: 2.3,
-  })
-  return {
-    key: 'falls',
-    name: 'Snoqualmie Falls Grand Prix',
-    lapLength: LAP,
-    laps: 3,
-    pins,
+export const fallsCourse = buildPlan({
+  key: 'falls',
+  name: 'Snoqualmie Falls Grand Prix',
+  lap: LAP,
+  legs: LEGS,
+  y: ROAD_Y,
+  soft: ROAD_SOFT,
+  left: LEFT_W,
+  right: RIGHT_W,
+  attr: attrAt,
+  flat: (s) => s > 976 && s < 1016,
+  fittings: {
     ramps: [
       { s: 370, length: 16, vy: 7.6 },
       { s: 284, length: 14, vy: 3.8, lat0: -10.6, lat1: -1.4 },
@@ -615,25 +454,11 @@ function draft(pins: GpPin[]): GpCourse {
     ],
     sections: SECTIONS,
     boxes: boxes(),
-    coins: coins(),
+    coins: coinList(),
     checkpoints: CHECKPOINTS,
-    respawns: [],
     hazards: HAZARDS.map((h, id) => ({ id, ...h })),
-    introShots: [],
-  }
-}
-
-function respawnsFor(course: GpCourse): GpRespawn[] {
-  const track = compileTrack(course)
-  const out: GpRespawn[] = []
-  for (let s = 0; s < LAP; s += 40)
-    out.push({ s, lateral: 0, yaw: at(track, s, 0).yaw })
-  return out
-}
-
-function shotsFor(course: GpCourse): GpIntroShot[] {
-  const track = compileTrack(course)
-  const spec = [
+  },
+  tour: [
     { s: 26, back: 20, side: -14, up: 8 },
     { s: 140, back: 10, side: 20, up: 12 },
     { s: 268, back: 24, side: -4, up: 9 },
@@ -644,36 +469,5 @@ function shotsFor(course: GpCourse): GpIntroShot[] {
     { s: 860, back: 14, side: 5, up: 4 },
     { s: 1000, back: 26, side: -14, up: 10 },
     { s: 1150, back: 26, side: -8, up: 9 },
-  ]
-  return spec.map((q) => {
-    const p = at(track, q.s, 0)
-    const rx = Math.cos(p.yaw)
-    const rz = Math.sin(p.yaw)
-    return {
-      s: q.s,
-      camX: p.x - Math.sin(p.yaw) * q.back + rx * q.side,
-      camY: p.y + q.up,
-      camZ: p.z + Math.cos(p.yaw) * q.back + rz * q.side,
-      lookX: p.x,
-      lookY: p.y + 1.2,
-      lookZ: p.z,
-    }
-  })
-}
-
-function buildCourse(): GpCourse {
-  let scale = 1
-  let pins: GpPin[] = []
-  for (let i = 0; i < 24; i++) {
-    const laid = pinsFrom(layOut(scale))
-    pins = laid.pins
-    if (Math.abs(laid.length - LAP) < 0.02) break
-    scale *= LAP / laid.length
-  }
-  const course = draft(pins)
-  course.respawns = respawnsFor(course)
-  course.introShots = shotsFor(course)
-  return course
-}
-
-export const fallsCourse: GpCourse = buildCourse()
+  ],
+})
