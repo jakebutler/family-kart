@@ -70,6 +70,9 @@ const trial = params.get('trial')
 const holiday = params.get('holiday') === '1'
 const looks = params.get('looks')
 if (looks) setCrew(looks.split(',').map(Number))
+/** What the governor would leave out: 0, 1 or 2. */
+const trim = Number(params.get('trim') || 0) as 0 | 1 | 2
+let cold = true
 
 /**
  * `?sky=night` puts that sky on every lap: see `skies.ts`. `?trial=lamps` lines
@@ -324,7 +327,10 @@ function draw(now: number) {
   world.setPreviewLap(previewLap)
   // At once: nobody wants to wait here for the weather to blend.
   world.applyLap(previewLap)
-  world.update(race, dt)
+  world.trim = trim
+  world.update(race, dt, (shotSel.value || shot) === 'split' ? 4 : 1)
+  if (cold) world.warm(renderer, cameras[0])
+  cold = false
   const w = canvas.width
   const h = canvas.height
   renderer.info.reset()
@@ -436,6 +442,7 @@ lapSel.onchange = () => {
 qualSel.onchange = () => {
   quality = qualSel.value as GpQuality
   world.dispose()
+  cold = true
   world = new GpWorld(track, {
     quality,
     phone: quality === 'low',

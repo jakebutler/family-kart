@@ -87,11 +87,19 @@ export class SunShadow {
     this.solid.frustumCulled = false
     this.scene.add(this.solid)
     this.scene.matrixWorldAutoUpdate = false
-    const p = geo.getAttribute('position')
-    const index = geo.index!
-    const end = Math.min(index.count, geo.drawRange.count)
-    for (let i = 0; i < end; i++)
-      this.box.expandByPoint(this.v.fromBufferAttribute(p, index.getX(i)))
+    const p = geo.getAttribute('position').array
+    const list = geo.index!.array
+    const end = Math.min(list.length, geo.drawRange.count)
+    const { min, max } = this.box
+    for (let i = 0; i < end; i++) {
+      const at = list[i] * 3
+      min.x = Math.min(min.x, p[at])
+      min.y = Math.min(min.y, p[at + 1])
+      min.z = Math.min(min.z, p[at + 2])
+      max.x = Math.max(max.x, p[at])
+      max.y = Math.max(max.y, p[at + 1])
+      max.z = Math.max(max.z, p[at + 2])
+    }
     this.nearCam.layers.set(CASTS)
     lit.uSunMap.value = this.far.depthTexture
     lit.uNearMap.value = this.near.depthTexture
@@ -135,11 +143,19 @@ export class SunShadow {
     return this.slant.set(dir.x * k, LEAST, dir.z * k)
   }
 
-  /** Draws the large map again if the sun has moved. */
+  /** Has the driver build the shader of the large map, and waits for it. */
+  async ready(gl: T.WebGLRenderer) {
+    gl.setRenderTarget(this.far)
+    const wait = gl.compileAsync(this.scene, this.cam)
+    gl.setRenderTarget(null)
+    await wait
+  }
+
+  /** Draws the large map again if the sun has moved. True if it was drawn. */
   refresh(gl: T.WebGLRenderer, sun: T.Vector3) {
     const dir = this.lean(sun)
     if (!this.open) this.lookDown(gl)
-    if (this.drawnCount && this.drawn.dot(dir) > Math.cos(0.005)) return
+    if (this.drawnCount && this.drawn.dot(dir) > Math.cos(0.005)) return false
     this.drawn.copy(dir)
     this.drawnCount++
     this.face(this.cam, dir)
@@ -160,6 +176,7 @@ export class SunShadow {
         }
     this.place(this.cam, lit.uSunMat, fit)
     this.draw(gl, this.far, this.scene, this.cam)
+    return true
   }
 
   /** Draws what moves near `at` for the pane that comes next. */

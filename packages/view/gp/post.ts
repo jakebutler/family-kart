@@ -65,7 +65,7 @@ void main() {
 
 const UP = `
 varying vec2 vAt;
-uniform sampler2D uFrom;
+uniform sampler2D uFrom, uFine;
 uniform vec2 uStep;
 void main() {
   vec3 c = texture2D(uFrom, vAt).rgb * 4.0;
@@ -75,7 +75,7 @@ void main() {
     c += texture2D(uFrom, vAt + uStep * d * 1.5).rgb * 2.0;
     c += texture2D(uFrom, vAt + uStep * (d + vec2(-d.y, d.x))).rgb;
   }
-  gl_FragColor = vec4(c / 16.0, 1.0);
+  gl_FragColor = vec4(c / 16.0 + texture2D(uFine, vAt).rgb, 1.0);
 }`
 
 const FINISH = `
@@ -140,12 +140,14 @@ export class Finish {
     )
   }
 
-  /** Bloom passes for each pane: `levels` down and one fewer up. */
+  /** Bloom takes up to `levels` passes down and one fewer up. */
   constructor(samples: number, levels = 4) {
     this.target = new T.WebGLRenderTarget(4, 4, {
       type: T.HalfFloatType,
       colorSpace: T.SRGBColorSpace,
       samples,
+      // Nobody reads the depth again.
+      resolveDepthBuffer: false,
     })
     // Three writes a target in linear light unless told it is a screen.
     Object.assign(this.target, { isXRRenderTarget: true })
@@ -170,7 +172,7 @@ export class Finish {
         ),
       })
     this.first = make(DOWN, ['uFirst'])
-    this.wide = make(UP, [])
+    this.wide = make(UP, ['uFine'])
     this.last = make(FINISH, [
       'uGlow',
       'uExposure',
@@ -194,6 +196,17 @@ export class Finish {
     this.quad.frustumCulled = false
     this.scene.add(this.quad)
     this.scene.matrixWorldAutoUpdate = false
+  }
+
+  /** Has the driver build all shaders side by side, and waits for them. */
+  async ready(gl: T.WebGLRenderer) {
+    const wait = [this.first, this.wide, this.last].map((mat) => {
+      this.quad.material = mat
+      gl.setRenderTarget(mat === this.last ? null : this.down[0])
+      return gl.compileAsync(this.scene, this.cam)
+    })
+    gl.setRenderTarget(null)
+    await Promise.all(wait)
   }
 
   /** Whatever is drawn next lands on this pane's film. */
@@ -224,7 +237,7 @@ export class Finish {
     gl.render(this.scene, this.cam)
   }
 
-  /** Puts the finished pane on the canvas. */
+  /** Puts the finished pane on the canvas, with `levels` steps of bloom. */
   end(
     gl: T.WebGLRenderer,
     left: number,
@@ -232,20 +245,19 @@ export class Finish {
     w: number,
     h: number,
     f: Finishing,
+    levels = this.down.length,
   ) {
-    const { down, up, target } = this
+    const { up, target } = this
+    const down = this.down.slice(0, levels)
     down.forEach((d, i) => {
       this.first.uniforms.uFirst.value = i ? 0 : 1
       this.pass(gl, this.first, i ? down[i - 1] : target, d, 1)
     })
-    // Each step up adds the finer glare below it.
+    // Each step up adds the finer glare of its own size.
     let from = down[down.length - 1]
-    this.wide.blending = T.NoBlending
-    for (let i = up.length - 1; i >= 0; i--) {
+    for (let i = down.length - 2; i >= 0; i--) {
+      this.wide.uniforms.uFine.value = down[i].texture
       this.pass(gl, this.wide, from, up[i], 1)
-      this.wide.blending = T.AdditiveBlending
-      this.pass(gl, this.wide, down[i], up[i], 0.5)
-      this.wide.blending = T.NoBlending
       from = up[i]
     }
     const u = this.last.uniforms

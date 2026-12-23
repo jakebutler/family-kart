@@ -1,11 +1,9 @@
-import { spanOf } from '../../../../gp/track'
 import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
 import type { Stage } from '../../stage'
 import { FLOW, type Sheet } from '../../water'
-
-/** The great falls stand where the gorge bends, straight ahead of the leap. */
-export const FALLS = { s0: 782, s1: 822, top: 37.4 }
+import { FALLS } from './falls'
+import { POND } from './ground'
 
 const spot = (p: GpSample, lat: number) => ({
   x: p.x - p.nx * lat,
@@ -46,8 +44,8 @@ export function behind(sheet: Sheet, stage: Stage) {
           o.x,
           FALLS.top + drop,
           o.z,
-          -drop * 6,
-          s,
+          -drop * 2.6,
+          s * 1.7,
           FLOW.fall,
           0.45 + edge * 0.7,
         ),
@@ -115,12 +113,9 @@ export function front(sheet: Sheet, stage: Stage) {
   sheet.grid(arc)
   sheet.cut()
 
-  // Creeks under the log jump and the trestle.
-  const trestle = spanOf(track, 'trestle')
-  for (const [s, wide, y] of [
-    [393, 5.4, -5.5],
-    [trestle.s0 + 38, 7, -6.7],
-  ]) {
+  // The creek under the log jump runs into the pond below the trestle.
+  sheet.flat(258, -104, 338, -26, POND.y, FLOW.river, 0.05, 20)
+  for (const [s, wide, y] of [[393, 5.4, -5.5]]) {
     const p = sample(s)
     const rows: number[][] = []
     for (let lat = -54; lat <= 54; lat += 9) {

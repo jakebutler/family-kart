@@ -27,12 +27,18 @@ import {
 
 import { arch, checkpoint } from './arch'
 import { gpTrack } from '../gp/session'
-import type { GpWorld } from './gp'
+import type { GpQuality, GpWorld, Pace } from './gp'
 
-let GpWorldClass: typeof GpWorld | undefined
+let gpView: typeof import('./gp') | undefined
 export async function prepareGpView() {
-  GpWorldClass ??= (await import('./gp')).GpWorld
+  gpView ??= await import('./gp')
 }
+/** Counts the views that were opened. Only the newest is still wanted. */
+let newest = 0
+
+const asked = (name: string) => new URLSearchParams(location.search).get(name)
+
+type Shown = number | 'director' | 'finish' | undefined
 
 export class Track {
   canvas: HTMLCanvasElement
@@ -53,45 +59,43 @@ export class Track {
   private bumps: ReturnType<typeof sideSparks>[] = []
   private poses: ReturnType<typeof buildKart>['animate'][] = []
   caption = ''
-  scale = 1
+  /**
+   * Canvas pixels for each CSS pixel. 0 lets a Grand Prix choose for itself.
+   * `?scale=1` in the address fixes it, for pictures that must not vary.
+   */
+  scale = Number(asked('scale')) || 0
   private setStart?: (show: boolean) => void
   private fence: WebGLSync | null = null
   private gpWorld?: GpWorld
+  private pace?: Pace
+  private tier: GpQuality = 'high'
+  /** What to show again once a lost graphics context is back. */
+  private shown?: Parameters<Track['draw']>
+  private gone = false
+  private over = false
+  private job = 0
+  private rescue = 0
   private lastDraw = 0
   animateGifts?: (tick: number) => void
   /** Built with the Christmas decorations. */
   readonly festive = season.on
-  /** `quality` is for a Grand Prix: 'medium' helps a slower computer. */
+  /**
+   * A Grand Prix finds the quality that this computer can keep smooth. With
+   * `?quality=high`, `medium` or `low` in the address it stays in that tier.
+   */
   constructor(
     canvas: HTMLCanvasElement,
-    handset = false,
-    quality: 'high' | 'medium' | 'low' = handset ? 'low' : 'high',
+    private handset = false,
+    quality = asked('quality'),
+    later = false,
   ) {
     this.canvas = canvas
     const gp = gpTrack()
-    this.renderer = new T.WebGLRenderer({
-      canvas,
-      // A Grand Prix smooths its edges before the picture reaches the canvas.
-      antialias: !handset && !gp,
-      alpha: false,
-      powerPreference: 'high-performance',
-    })
-    this.renderer.autoClear = false
+    this.renderer = this.openGl(canvas)
     if (gp) {
-      if (!GpWorldClass) throw Error('GP view is not loaded')
-      this.gpWorld = new GpWorldClass(gp, {
-        phone: handset,
-        quality,
-        holiday: season.on,
-        reducedMotion:
-          typeof matchMedia === 'function' &&
-          matchMedia('(prefers-reduced-motion: reduce)').matches,
-      })
-      this.scene = this.gpWorld.scene
-      for (const camera of this.cameras) {
-        camera.near = 0.12
-        camera.far = this.gpWorld.horizon
-      }
+      if (!gpView) throw Error('GP view is not loaded')
+      this.pace = new gpView.Pace(handset, quality)
+      if (!later) this.openGp(this.pace.first(this.chip))
       return
     }
     const scene = this.scene
@@ -202,13 +206,166 @@ export class Track {
       this.scene.add(kart)
     })
   }
+  /**
+   * Builds the view in slices, so that phones are answered meanwhile, and finds
+   * a quality that suits this computer. Dispose of the old view first. Fails if
+   * another one is opened before it is done.
+   */
+  static async open(canvas: HTMLCanvasElement, handset = false) {
+    const mine = ++newest
+    if (!gpTrack()) return new Track(canvas, handset)
+    await prepareGpView()
+    if (mine !== newest) throw Error('No longer wanted')
+    const track = new Track(canvas, handset, undefined, true)
+    try {
+      await track.prepare(track.pace!.first(track.chip), mine)
+      if (track.pace!.curious) await track.gauge(mine)
+    } catch (e) {
+      track.dispose()
+      throw e
+    }
+    return track
+  }
+  private async prepare(tier: GpQuality, mine: number) {
+    const job = ++this.job
+    const alive = () => mine === newest && job === this.job && !this.over
+    this.gone = true
+    const { stroll, GpWorld } = gpView!
+    this.gpWorld?.dispose()
+    this.gpWorld = undefined
+    const world = await stroll(
+      GpWorld.steps(gpTrack()!, this.options(tier)),
+      alive,
+    )
+    this.settle(world, tier)
+    await world.warmly(this.renderer, this.cameras[0], alive)
+    this.cold = false
+    this.gone = false
+  }
+  /** Draws the grid a few times to see how long that takes. */
+  private async gauge(mine: number) {
+    const { breathe, gridOf } = gpView!
+    const race = gridOf(gpTrack()!)
+    let best = Infinity
+    for (let i = 0, sum = 0; i < 6 && sum < 150; i++) {
+      await breathe()
+      const from = performance.now()
+      this.draw(race)
+      const gl = this.renderer.getContext() as WebGL2RenderingContext
+      let ms = 0
+      do {
+        await breathe()
+        if (mine !== newest || this.over) throw Error('No longer wanted')
+        ms = performance.now() - from
+      } while (
+        this.fence &&
+        ms < 2000 &&
+        gl.clientWaitSync(this.fence, 0, 0) === gl.TIMEOUT_EXPIRED
+      )
+      sum += ms
+      best = Math.min(best, ms)
+    }
+    const pace = this.pace!
+    pace.measured(best)
+    if (pace.rung.tier !== this.tier) await this.prepare(pace.rung.tier, mine)
+  }
+  /** What the browser calls the graphics chip. */
+  private get chip() {
+    const gl = this.renderer.getContext()
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    return String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '')
+  }
+  private openGl(canvas: HTMLCanvasElement) {
+    const gl = new T.WebGLRenderer({
+      canvas,
+      // A Grand Prix smooths its edges before the picture reaches the canvas.
+      antialias: !this.handset && !gpTrack(),
+      alpha: false,
+      powerPreference: 'high-performance',
+    })
+    gl.autoClear = false
+    // After three's own, so that it is ready when these are called.
+    canvas.addEventListener('webglcontextlost', this.lose)
+    canvas.addEventListener('webglcontextrestored', this.regain)
+    return gl
+  }
+  private closeGl() {
+    this.canvas.removeEventListener('webglcontextlost', this.lose)
+    this.canvas.removeEventListener('webglcontextrestored', this.regain)
+    this.renderer.dispose()
+  }
+  private options(quality: GpQuality) {
+    return {
+      phone: this.handset,
+      quality,
+      holiday: this.festive,
+      reducedMotion:
+        typeof matchMedia === 'function' &&
+        matchMedia('(prefers-reduced-motion: reduce)').matches,
+    }
+  }
+  private settle(world: GpWorld, tier: GpQuality) {
+    this.tier = tier
+    this.gpWorld = world
+    this.scene = world.scene
+    for (const camera of this.cameras) {
+      camera.near = 0.12
+      camera.far = world.horizon
+    }
+  }
+  /** Builds the course at once, or builds it again in another tier. */
+  private openGp(tier: GpQuality) {
+    this.gpWorld?.dispose()
+    this.cold = true
+    this.settle(new gpView!.GpWorld(gpTrack()!, this.options(tier)), tier)
+  }
+  /** The graphics driver took everything away. It mostly gives it back. */
+  private lose = (e: Event) => {
+    e.preventDefault()
+    this.gone = true
+    this.fence = null
+    clearTimeout(this.rescue)
+    this.rescue = window.setTimeout(this.replace, 2500)
+  }
+  private regain = async () => {
+    clearTimeout(this.rescue)
+    this.arena?.dispose()
+    this.arena = undefined
+    // Maps that were drawn once are empty now, so the course is built again.
+    if (this.gpWorld)
+      try {
+        await this.prepare(this.tier, newest)
+      } catch {
+        return
+      }
+    this.gone = false
+    if (this.shown) this.draw(...this.shown)
+  }
+  /** It did not. A new canvas gets a new context. */
+  private replace = () => {
+    const old = this.canvas
+    const canvas = old.cloneNode() as HTMLCanvasElement
+    try {
+      const gl = this.openGl(canvas)
+      this.closeGl()
+      this.renderer = gl
+      this.canvas = canvas
+      old.replaceWith(canvas)
+      void this.regain()
+    } catch {
+      this.rescue = window.setTimeout(this.replace, 2500)
+    }
+  }
   dispose() {
+    clearTimeout(this.rescue)
+    this.gone = this.over = true
+    this.pace?.stop()
     this.ghost.dispose()
     this.arena?.dispose()
     this.festival?.dispose()
     this.gpWorld?.dispose()
-    if (this.gpWorld) {
-      this.renderer.dispose()
+    if (this.pace) {
+      this.closeGl()
       return
     }
     const geometries = new Set<T.BufferGeometry>()
@@ -228,39 +385,39 @@ export class Track {
       (this.renderer.getContext() as WebGL2RenderingContext).deleteSync(
         this.fence,
       )
-    this.renderer.dispose()
+    this.closeGl()
   }
   draw(
     r: Race,
     view?: number | 'director' | 'finish',
     skipIfBusy = false,
     cue?: FinishCue,
-  ) {
+  ): boolean | undefined {
+    this.shown = [r, view, false, cue]
+    if (this.gone) return false
     // Bound GPU queue depth so a slow renderer can't starve pad messages.
     const context = this.renderer.getContext() as WebGL2RenderingContext
     if (this.fence) {
       if (
         skipIfBusy &&
         context.clientWaitSync(this.fence, 0, 0) === context.TIMEOUT_EXPIRED
-      )
+      ) {
+        this.pace?.hold()
         return false
+      }
       context.deleteSync(this.fence)
       this.fence = null
     }
     this.animateGifts?.(r.tick)
     const mobile = typeof view === 'number'
-    const w = Math.max(
-      1,
-      Math.floor(
-        ((mobile && this.canvas.clientWidth) || innerWidth) * this.scale,
-      ),
-    )
-    const h = Math.max(
-      1,
-      Math.floor(
-        ((mobile && this.canvas.clientHeight) || innerHeight) * this.scale,
-      ),
-    )
+    const wide = (mobile && this.canvas.clientWidth) || innerWidth
+    const tall = (mobile && this.canvas.clientHeight) || innerHeight
+    const grid = !skipIfBusy && r.gp?.flow === 'countdown' && !r.tick
+    const scale = this.gpWorld
+      ? this.steer(r, view, wide, tall, grid)
+      : this.scale || 1
+    const w = Math.max(1, Math.floor(wide * scale))
+    const h = Math.max(1, Math.floor(tall * scale))
     const gl = this.renderer
     if (this.canvas.width !== w || this.canvas.height !== h)
       gl.setSize(w, h, false)
@@ -271,7 +428,7 @@ export class Track {
     this.caption = ''
     if (!r.karts.length) return
     if (this.gpWorld || r.gp) {
-      const drawn = this.drawGp(r, view, w, h)
+      const drawn = this.drawGp(r, view, w, h, grid)
       this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
       context.flush()
       return drawn
@@ -362,29 +519,56 @@ export class Track {
     context.flush()
     return true
   }
-  private drawGp(
-    r: Race,
-    view: number | 'director' | 'finish' | undefined,
-    w: number,
-    h: number,
-  ) {
+  /** The karts that this picture follows. */
+  private subjects(r: Race, view: Shown) {
+    return view === 'finish'
+      ? [r.karts[0]]
+      : view === 'director'
+        ? [r.karts.find((k) => k.seat === 0) ?? r.karts[0]]
+        : r.karts.filter((k) =>
+            typeof view === 'number'
+              ? k.seat === view
+              : !r.views || r.views.includes(k.seat),
+          )
+  }
+  /** Says what the governor chose, for the test page. */
+  get picture() {
+    const { pace } = this
+    if (!pace || this.scale) return ''
+    const { tier, scale, trim } = pace.rung
+    return ` · ${tier} ${scale * 100}%${trim ? ' −' + trim : ''}`
+  }
+  /** Shaders are not ready yet. */
+  private cold = true
+  /** Fits the picture to what this computer can keep smooth. */
+  private steer(r: Race, view: Shown, w: number, h: number, grid: boolean) {
+    const pace = this.pace!
+    pace.plan({
+      panes: this.subjects(r, view).length,
+      w,
+      h,
+      ratio: devicePixelRatio,
+      built: this.tier,
+      idle: grid && (!!r.views || view !== undefined),
+      racing: r.gp?.flow === 'race' && !this.scale,
+    })
+    if (grid && !this.scale && pace.rung.tier !== this.tier)
+      this.openGp(pace.rung.tier)
+    this.gpWorld!.trim = this.scale ? 0 : pace.rung.trim
+    return this.scale || pace.scale
+  }
+  private drawGp(r: Race, view: Shown, w: number, h: number, grid = false) {
     const world = this.gpWorld
     if (!world || !r.gp) return false
     const now = performance.now()
     const dt = this.lastDraw ? Math.min(50, now - this.lastDraw) : 16
     this.lastDraw = now
-    world.update(r, dt)
-    const mobile = typeof view === 'number'
+    const subjects = this.subjects(r, view)
+    world.update(r, dt, subjects.length)
+    if (this.cold || grid) world.warm(this.renderer, this.cameras[0])
+    this.cold = false
     const finish = view === 'finish'
-    const broadcast = view === 'director'
-    const subjects = finish
-      ? [r.karts[0]]
-      : broadcast
-        ? [r.karts.find((k) => k.seat === 0) ?? r.karts[0]]
-        : mobile
-          ? r.karts.filter((k) => k.seat === view)
-          : r.karts.filter((k) => !r.views || r.views.includes(k.seat))
-    if (broadcast) this.caption = 'Chase'
+    if (view === 'director') this.caption = 'Chase'
     const cols = subjects.length === 1 ? 1 : 2,
       rows = subjects.length <= 2 ? 1 : 2
     const width = Math.floor(w / cols),

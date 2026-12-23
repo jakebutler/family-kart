@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { lit, look } from './light'
 import { ink } from './mesh'
+import { rush, type Steps } from './steps'
 
 type Lamp = {
   x: number
@@ -45,7 +46,11 @@ export class Lamps {
   }
 
   /** Paints the map and hands it to every shader. */
-  build(size = look.fine ? 1024 : 512) {
+  build() {
+    rush(this.paint())
+  }
+
+  *paint(size = look.fine ? 1024 : 512): Steps<void> {
     look.lamps = this.list.length > 0
     if (!look.lamps) return
     let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity]
@@ -62,7 +67,8 @@ export class Lamps {
     const hue = new Float32Array(size * size * 4)
     const aim = new Float32Array(size * size * 4)
     const step = span / size
-    for (const l of this.list) {
+    for (const [i, l] of this.list.entries()) {
+      if (i % 40 === 39) yield 'lamps'
       const reach = Math.max(6, l.radius)
       const ix = (l.x - x0) / step
       const iz = (l.z - z0) / step
@@ -114,7 +120,9 @@ export class Lamps {
       const k = hue[i + 3]
       if (k) for (let c = 0; c < 4; c++) aim[i + c] /= k
     }
+    yield 'lamps'
     lit.uLampHue.value = half(hue)
+    yield 'lamps'
     lit.uLampAim.value = half(aim)
     lit.uLampBox.value.set(x0, z0, 1 / span, 1 / span)
   }
