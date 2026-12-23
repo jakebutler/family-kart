@@ -4,7 +4,9 @@ import { SEGUNDO } from '../../../../gp/courses/segundo'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { lathe } from '../../shapes'
 import type { Site, Stage } from '../../stage'
+import { blockText } from './movers'
 import {
+  across,
   type Along,
   between,
   C,
@@ -142,8 +144,8 @@ function skin(stage: Stage) {
       if (row === 1 && k % 2 === 0) return null
       const rib = k % 8 === 7
       if (row === 6) return { color: '#fff3d0', glow: rib ? 0.2 : 0.75 }
-      if (rib) return { color: '#ffb277', glow: 0.24 }
-      return { color: walls[row], glow: 0.2 }
+      if (rib) return { color: '#ffb277', glow: 0.36 }
+      return { color: walls[row], glow: 0.34 }
     },
     { along: line, far: false },
   )
@@ -157,7 +159,7 @@ function skin(stage: Stage) {
       const row = i < m ? i : m * 2 - 1 - i
       return {
         color: row === 1 ? '#bfe3ee' : walls[row],
-        glow: row === 6 ? 0.75 : row === 1 ? 0.5 : 0.2,
+        glow: row === 6 ? 0.75 : row === 1 ? 0.5 : 0.34,
       }
     },
     { along: line, near: false },
@@ -658,7 +660,7 @@ function galley(stage: Stage) {
   for (let i = 0; i * 4 < NOSE - s0 - 2; i++) {
     const s = s0 + 2 + i * 4
     const at = seat(s, 0.52)
-    stage.stand({ ...at, yaw: at.yaw - Math.PI / 2 }, (b, far) =>
+    stage.stand({ ...at, yaw: at.yaw + Math.PI / 2 }, (b, far) =>
       unit(b, far, [2, 0, 1, 3, 1, 0, 3][i % 7]),
     )
   }
@@ -914,8 +916,37 @@ function slide(stage: Stage) {
   )
 }
 
+/** Diamonds woven into the carpet, all the way down the aisle. */
+function weave(stage: Stage) {
+  for (let s = TAIL + 4, i = 0; s < NOSE - 3; s += 3, i++) {
+    const b = stage.plot.at(s)[0]
+    b.glow = 0.16
+    const lats = s < STAIRS - 6 ? [-4.6, 0, 4.6] : [-4.6]
+    for (const lat of lats)
+      for (const [r, long, lift, color] of [
+        [1.7, 1.36, 0.035, i % 2 ? '#ff9a3d' : '#ffc42e'],
+        [0.8, 0.64, 0.055, i % 2 ? '#fff0cf' : '#1fa7a0'],
+      ] as const) {
+        const c = ink(color)
+        const put = (ds: number, dl: number) => {
+          const p = across(stage, s + ds, lat + dl, lift)
+          return b.vert(p.x, p.y, p.z, c)
+        }
+        const [near, right, ahead, left] = [
+          put(-long, 0),
+          put(0, r),
+          put(long, 0),
+          put(0, -r),
+        ]
+        b.idx.push(near, right, ahead, near, ahead, left)
+      }
+    b.glow = 0
+  }
+}
+
 export function jumbo(stage: Stage) {
   const { seat } = hangarLine(stage)
+  weave(stage)
   skin(stage)
   hood(stage)
   limbs(stage)
@@ -930,25 +961,26 @@ export function jumbo(stage: Stage) {
     stage.lamp(seat(s + 6, 6), '#ff9a4a', 10, 1.1, 8.4)
   }
   stage.lamp(seat(NOSE + 10, 0), '#ffc42e', 16, 1.4, 6)
-  // Its name, along both sides.
-  for (const side of [-1, 1]) {
-    const at = seat(436, side * 13.1, 8.4)
-    stage.signs.add(
-      'JETSTREAM',
-      {
-        back: C.white,
-        edge: C.white,
-        ink: C.orange,
-        bare: true,
-        font: '"Arial Black", Impact, sans-serif',
-      },
-      at.x,
-      at.y,
-      at.z,
-      at.yaw + (side * Math.PI) / 2 + Math.PI,
-      34,
-      3.6,
-      false,
-    )
-  }
+  // Its name, painted over the curve of the roof on both sides.
+  const ledge = OUT.slice(6, 9)
+  for (const side of [-1, 1])
+    stage.stand(seat(434, 0), (b, far) => {
+      const from = b.pos.length
+      b.glow = 0.2
+      blockText(b, 'JETSTREAM', far ? C.orange : '#f2722b', 1.14, 0)
+      b.glow = 0
+      b.rework(from, (v) => {
+        const { x, y, z } = v
+        let t = y + 3.4
+        let i = 0
+        const len = (k: number) =>
+          Math.hypot(ledge[k + 1][0] - ledge[k][0], ledge[k + 1][1] - ledge[k][1])
+        while (i < ledge.length - 2 && t > len(i)) t -= len(i++)
+        const u = t / len(i)
+        const lat = ledge[i][0] + (ledge[i + 1][0] - ledge[i][0]) * u
+        const up = ledge[i][1] + (ledge[i + 1][1] - ledge[i][1]) * u
+        const out = 0.1 + z * 1.6
+        v.set(side * (-lat + out * 0.8), up + out * 0.6, -side * x)
+      })
+    })
 }

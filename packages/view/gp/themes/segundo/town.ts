@@ -685,6 +685,13 @@ function homes(stage: Stage) {
           ),
       )
   }
+  const hangars = [
+    ...[-1, 1].map((side) => {
+      const h = across(stage, SEGUNDO.bridge, side * (TAXI.reach + 18))
+      return [h.x, h.z, 34] as const
+    }),
+    [-57, -45, 36] as const,
+  ]
   let seed = 1
   for (const [x0, x1, zs] of [
     [38, 160, [-84, -20, 14, 48]],
@@ -693,8 +700,10 @@ function homes(stage: Stage) {
     for (const z of zs)
       for (let x = x0; x <= x1; x += 17) {
         seed++
-        // The saucer needs its lawn.
+        // The saucer needs its lawn, and the hangars theirs.
         if (Math.hypot(x - 66, z + 48) < 27) continue
+        if (hangars.some(([hx, hz, r]) => Math.hypot(x - hx, z - hz) < r))
+          continue
         if (stage.land.nearest(x, z).d < 16) continue
         lot(x, z, seed % 2 ? 0 : Math.PI, seed)
       }
@@ -909,7 +918,7 @@ function bridge(stage: Stage) {
     const g = stage.land.height(end.x, end.z)
     // The shed's mouth is on +z, toward the bridge.
     stage.stand(
-      { ...end, yaw: p.yaw - (side * Math.PI) / 2, s: side < 0 ? 1264 : S - 30 },
+      { ...end, yaw: p.yaw + (side * Math.PI) / 2, s: side < 0 ? 1264 : S - 30 },
       (b, dim) => shed(b, dim, Math.max(4, TAXI.y - g + 5)),
       0.86,
     )

@@ -245,6 +245,44 @@ export function shed(b: Bag, far: boolean, base: number) {
   }
   // The gable at the back, and a floor that glows with work lights.
   plate(b, '#e2dccb', [...outer, [w / 2, 9], [-w / 2, 9]], -d + 1, -d)
+  // The back is a postcard: a sun going down behind three waves.
+  const sun = (r: number, color: string, z: number) => {
+    const m = far ? 7 : 16
+    plate(
+      b,
+      color,
+      Array.from({ length: m + 1 }, (_, i) => {
+        const a = (Math.PI * i) / m
+        return [Math.cos(a) * r, 3.4 + Math.sin(a) * r] as const
+      }),
+      -d - z,
+      -d,
+    )
+  }
+  sun(13.4, '#ffd98a', 0.1)
+  sun(10.4, '#ffb52e', 0.2)
+  sun(7.4, C.orange, 0.3)
+  if (!far)
+    for (let i = 1; i < 8; i++) {
+      const a = (Math.PI * i) / 8
+      const at = (r: number, o: number) =>
+        [Math.cos(a + o) * r, 3.4 + Math.sin(a + o) * r] as const
+      plate(b, '#ff8b3d', [at(14, -0.07), at(14, 0.07), at(16.6, 0)], -d - 0.2, -d)
+    }
+  for (let i = 0; i < 3; i++) {
+    const m = far ? 6 : 14
+    const top = Array.from({ length: m + 1 }, (_, k) => {
+      const x = -w / 2 + (w * k) / m
+      return [x, 4.4 - i * 1.7 + (k % 2 ? 0.7 : -0.3)] as const
+    })
+    plate(
+      b,
+      ['#5ec6cc', C.teal, '#0f6f78'][i],
+      [...top, [w / 2, -1.6 - base * 0.2], [-w / 2, -1.6 - base * 0.2]],
+      -d - 0.4 - i * 0.12,
+      -d,
+    )
+  }
   b.glow = 0.14
   b.box('#8c9499', 0, 0.02, -d / 2 + 1, w - 1.4, 0.1, d)
   b.glow = 0
@@ -259,13 +297,12 @@ function sheds(stage: Stage) {
   const { seat } = hangarLine(stage)
   for (const side of [-1, 1]) {
     const at = seat(SHED.s, side * SHED.mouth, FIELD + 0.1 - 25)
+    // Its mouth looks at the runway.
     const site = { ...at, yaw: at.yaw + (side * Math.PI) / 2 }
     const base = side < 0 ? 9.6 : 2
     stage.lamps.add(at.x, FIELD + 12, at.z, '#ffcf8a', 34, 1.6)
     stage.lamps.add(at.x, FIELD + 9, at.z + side * -22, '#ffcf8a', 30, 1.6)
-    stage.stand({ ...site, yaw: site.yaw + Math.PI }, (b, far) =>
-      shed(b, far, base),
-    )
+    stage.stand(site, (b, far) => shed(b, far, base))
     // The way out to the runway.
     const z0 = at.z + (side < 0 ? -SHED.mouth + 32 : 2)
     const z1 = at.z + (side < 0 ? 2 : SHED.mouth - 32)

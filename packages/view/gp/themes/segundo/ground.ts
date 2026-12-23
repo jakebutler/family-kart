@@ -22,7 +22,7 @@ const SCRUB = ['#a9b56a', '#98a85c', '#b7bd78', '#8d9f58']
 export const LAWN = ['#7fb04f', '#72a548', '#8bba58', '#6b9c44']
 const DRY = ['#b9b56c', '#adab62', '#c2bb77', '#a3a65c']
 export const SLAB = ['#b9bdbd', '#b3b8b9', '#bfc3c2']
-const BED = ['#c3b98d', '#b5b088', '#ccc296', '#a9aa88']
+const BED = ['#e6d6a4', '#dccc9a', '#eee0b4', '#d2c594']
 const BLUFF = ['#d6b27a', '#c9a36b', '#dfbd87']
 
 /** The waterline. Land lies to the left of its course. */
@@ -214,6 +214,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
     line: null,
   }
   const tiles: Look = {
+    glow: 0.16,
     kind: KIND.plain,
     paint: (p, _u, k) =>
       (Math.floor(p.i / 2) + k) % 2 ? '#f1ece0' : '#d9e6e4',
@@ -224,6 +225,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const claim: Look = {
     ...tiles,
+    glow: 0.16,
     // Moving rubber on the left of the carousel, tiles on the right.
     paint: (p, u, k) => {
       if (u > -0.2) return tiles.paint(p, u, k)
@@ -232,6 +234,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const chute: Look = {
     ...tiles,
+    glow: 0.16,
     paint: (p) => (p.i % 2 ? '#aeb9c4' : '#98a5b2'),
     shoulder: (p) => (every(p, 4) ? C.yellow : BLACK),
   }
@@ -260,11 +263,10 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const carpet: Look = {
     kind: KIND.plain,
-    // The carpet that every airline had in 1974.
-    paint: (p, _u, k) => {
-      const d = (p.i + (k % 2) * 2) % 4
-      return d === 0 ? '#ff8b3d' : d === 2 ? '#b8431f' : '#7c2f3b'
-    },
+    glow: 0.14,
+    // The carpet that every airline had in 1974. Its diamonds are in jumbo.ts.
+    paint: (_p, u) =>
+      Math.abs(u) > 0.8 ? '#ff9a3d' : Math.abs(u) > 0.3 ? '#a83f33' : '#7c2f3b',
     kerb: () => null,
     line: null,
     shoulder: () => '#5b2433',

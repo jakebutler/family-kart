@@ -130,11 +130,33 @@ function ceiling(stage: Stage) {
       }
     })
   }
+  // A lining that the lamps in the ceiling reach.
+  for (const side of [-1, 1])
+    loft(
+      stage,
+      H0 + 1,
+      H1,
+      4,
+      (s) => {
+        const lat = side * (wide(s) - 0.4)
+        const top = CEILING - between(stage, s).y
+        const list = [
+          [lat, 1.25],
+          [lat, top * 0.5],
+          [lat, top],
+        ] as Corner[]
+        return side < 0 ? list.reverse() : list
+      },
+      (i, k) => ({
+        color: k % 2 ? '#efe7d4' : '#e6dcc6',
+        glow: (side < 0 ? i === 0 : i === 1) ? 0.3 : 0.2,
+      }),
+    )
   // Stripes of 1974 sweep along both walls.
   const bands = [C.orange, C.yellow, C.teal, '#b8431f']
   bands.forEach((color, n) => {
     const y = (s: number, o: number) =>
-      4.6 + Math.sin(s * 0.045) * 1.5 + (o + n) * 0.72
+      3.4 + Math.sin(s * 0.045) * 1.5 + (o + n) * 1.05
     for (const side of [-1, 1])
       loft(
         stage,
@@ -142,14 +164,14 @@ function ceiling(stage: Stage) {
         H1 - 3,
         4,
         (s) => {
-          const lat = side * (wide(s) - 0.13)
+          const lat = side * (wide(s) - 0.46)
           const list = [
             [lat, y(s, 0)],
             [lat, y(s, 0.8)],
           ] as Corner[]
           return side < 0 ? list.reverse() : list
         },
-        () => ({ color, glow: 0.12 }),
+        () => ({ color, glow: 0.24 }),
       )
   })
 }
@@ -297,45 +319,66 @@ function balcony(stage: Stage) {
   }
 }
 
-/** The carousel's own body: a steel skirt, a rubber belt and a hill of cases. */
-/** It follows the bend and tapers to a rounded nose: half its width at `s`. */
-export const carouselHalf = (s: number) =>
-  4 *
-  Math.sqrt(
-    Math.max(0.01, Math.min(1, (s - 164) / 6) * Math.min(1, (222 - s) / 6)),
-  )
+/** Half the carousel's width at `s`: it has round ends. */
+export const carouselHalf = (s: number) => {
+  const d = Math.min(s - 164, 222 - s) / 4
+  return d >= 1 ? 4 : 4 * Math.sqrt(Math.max(0.01, 1 - (1 - d) * (1 - d)))
+}
 
+/** The carousel's body: a steel skirt, a rubber belt and a hill of cases. */
 export function carousel(stage: Stage) {
-  const half = carouselHalf
   loft(
     stage,
-    164,
-    222,
+    168,
+    218,
     2,
-    (s) => {
-      const w = half(s)
-      return [
-        [-w, 0],
-        [-w, 0.95],
-        [-w + 0.24, 1.1],
-        [-w * 0.42, 1.5],
-        [-w * 0.36, 2.6],
-        [w * 0.36, 2.6],
-        [w * 0.42, 1.5],
-        [w - 0.24, 1.1],
-        [w, 0.95],
-        [w, 0],
-      ] as Corner[]
-    },
+    [
+      [-4, -0.2],
+      [-4, 0.95],
+      [-3.76, 1.1],
+      [-1.68, 1.5],
+      [-1.44, 2.6],
+      [1.44, 2.6],
+      [1.68, 1.5],
+      [3.76, 1.1],
+      [4, 0.95],
+      [4, -0.2],
+    ],
     (i, k) => {
       const row = Math.min(i, 8 - i)
       if (row === 0) return { color: k % 2 ? C.yellow : '#262b34' }
-      if (row === 1) return { color: '#dfe6ea' }
-      if (row === 2) return { color: GREY[k % 2] }
-      if (row === 3) return { color: C.teal, glow: 0.12 }
-      return { color: '#157f7a' }
+      if (row === 1) return { color: '#dfe6ea', glow: 0.1 }
+      if (row === 2) return { color: k % 2 ? '#4a5462' : '#3f4855', glow: 0.1 }
+      if (row === 3) return { color: C.teal, glow: 0.22 }
+      return { color: '#157f7a', glow: 0.1 }
     },
   )
+  for (const s of [168, 218])
+    stage.stand(across(stage, s, 0), (b, far) => {
+      const n = far ? 10 : 20
+      b.glow = 0.1
+      lathe(
+        b,
+        (j, k) =>
+          [k % 2 ? C.yellow : '#262b34', '#dfe6ea', k % 2 ? '#4a5462' : '#3f4855', C.teal, C.orange, C.yellow][j],
+        0,
+        0,
+        0,
+        [
+          [4, -0.4],
+          [4, 0.95],
+          [3.76, 1.1],
+          [1.68, 1.5],
+          [1.44, 2.58],
+          [1, 3],
+          [0.02, 3.5],
+        ],
+        n,
+      )
+      b.glow = 1
+      b.lump('#ffb52e', 0, 3.7, 0, 0.42, 0.42, 0.42, 1)
+      b.glow = 0
+    })
   // Boards on the hill say where everything is.
   for (const s of [172, 193, 214]) {
     stage.stand(across(stage, s, 0, 2.6), (b) => {

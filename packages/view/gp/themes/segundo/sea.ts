@@ -241,7 +241,7 @@ function lostAndFound(stage: Stage) {
 
 /** The platform in the shallows, its red tower and its board. */
 function pad(stage: Stage) {
-  const at = { ...anywhere(stage, PAD.x, 0, PAD.z, Math.PI * 1.25), s: 1150 }
+  const at = { ...anywhere(stage, PAD.x, 0, PAD.z, Math.PI * 0.25), s: 1150 }
   stage.stand(at, (b, far) => {
     const n = far ? 5 : 8
     for (const [x, z] of [

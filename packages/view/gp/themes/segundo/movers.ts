@@ -343,6 +343,8 @@ export function stamp(far: boolean) {
 }
 
 const FONT: Record<string, string> = {
+  J: '001001001101111',
+  T: '111010010010010',
   A: '010101111101101',
   D: '110101101101110',
   E: '111100110100111',

@@ -1,6 +1,7 @@
 import type { Theme } from '../../theme'
 import { ground, land, look, rail, SLAB, spans, verge, LAWN } from './ground'
 import { cast } from './cast'
+import { festive } from './festive'
 import { fx } from './fx'
 import { sky } from './sky'
 import { water } from './water'
@@ -28,5 +29,6 @@ export const segundo: Theme = {
   cast,
   water,
   sky,
+  festive,
   fx,
 }
