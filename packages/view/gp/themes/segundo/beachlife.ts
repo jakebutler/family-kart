@@ -374,11 +374,11 @@ function boardwalk(stage: Stage) {
     b.glow = 0.24
     blockText(b, 'EL SEGUNDO', '#fff6dc', 0.74, 0)
     b.glow = 0
-    b.rework(from, (v) => v.set(v.x, v.y + 7, v.z * 5 + 0.6))
+    b.rework(from, (v) => v.set(v.x, v.y + 7, v.z * 3 + 0.5))
     // A dark copy behind it, so that it reads against sand, sky and sunset.
     const back = b.pos.length
     blockText(b, 'EL SEGUNDO', '#8f2f1c', 0.74, 0)
-    b.rework(back, (v) => v.set(v.x + 0.34, v.y + 6.7, v.z * 6 - 0.1))
+    b.rework(back, (v) => v.set(v.x + 0.3, v.y + 6.7, v.z - 0.5))
     if (far) return
     b.kind = KIND.wood
     for (let x = -10; x < 11; x += 4)

@@ -651,10 +651,11 @@ function beachHouse(
     b.phase = 0
     b.kind = KIND.plain
     b.kind = KIND.glass
-    for (const z of [-2, -5.6]) {
-      b.phase = hash(seed * 3 + f - z)
-      b.box('#ffd98a', w / 2, y + 1.6, z, 0.16, 1.3, 1.5)
-    }
+    for (const z of [-2, -5.6])
+      for (const side of [-1, 1]) {
+        b.phase = hash(seed * 3 + f - z * side)
+        b.box('#ffd98a', (side * w) / 2, y + 1.6, z, 0.16, 1.3, 1.5)
+      }
     b.phase = 0
     b.kind = KIND.plain
     if (f && !far) {
@@ -721,7 +722,7 @@ function strand(stage: Stage) {
   house.forEach(([x, z, wall, trim], i) => {
     const at = onBed(stage, x, z + 4)
     // The front looks south, over the road.
-    stage.stand({ ...at, yaw: Math.PI }, (b, far) =>
+    stage.stand({ ...at, yaw: 0 }, (b, far) =>
       beachHouse(b, far, wall, trim, i + 2),
     )
     stage.land.cast(x, z, 6, 6, 0.3)
@@ -744,7 +745,8 @@ function strand(stage: Stage) {
     [-176, 43, '#ffc42e'],
   ]
   vans.forEach(([x, z, color], i) => {
-    const at = onBed(stage, x, z, Math.PI)
+    // Their awnings look at the sea.
+    const at = onBed(stage, x, z)
     if (at.y < 0.4) return
     stage.stand(at, (b, far) => camper(b, far, color, i * 7))
     stage.lamps.add(x, at.y + 3, z + 4, '#ffd98a', 9, 1.2)

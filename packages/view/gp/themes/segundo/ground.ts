@@ -317,7 +317,12 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
         ? '#c9a96f'
         : pick(['#dcc186', '#d6ba7e', '#e0c78f'], p.i * 1.3 + u * 5),
   }
-  const leap: Look = { ...beach, kind: KIND.plain, paint: hazardTape }
+  const leap: Look = {
+    ...beach,
+    kind: KIND.plain,
+    worn: 0.3,
+    paint: hazardTape,
+  }
   // A boardwalk climbs the bluff: planks, with a wave painted down each side.
   const strand: Look = {
     kind: KIND.wood,

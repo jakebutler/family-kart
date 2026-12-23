@@ -1,6 +1,6 @@
 // The runway and all that stands around it.
 import { SEGUNDO } from '../../../../gp/courses/segundo'
-import { type Bag, hash } from '../../mesh'
+import { type Bag, hash, KIND } from '../../mesh'
 import { lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { fan } from '../../kit'
@@ -231,6 +231,30 @@ export function shed(b: Bag, far: boolean, base: number) {
     b.box('#e9e4d6', (s * w) / 2, (11 - base) / 2, -d / 2, 1.2, 11 + base, d)
     b.box(C.teal, (s * w) / 2, 1, -d / 2, 1.5, 2, d + 0.2)
     b.box(C.orange, (s * w) / 2, 10.6, -d / 2, 1.5, 0.9, d + 0.2)
+    // The stripes of the old airline sweep along the side, over a row of
+    // windows with the night shift behind them.
+    ;['#ffc42e', '#ff8b3d', '#e5562f'].forEach((c, i) => {
+      b.box(c, (s * w) / 2, 4 + i * 0.95, -d / 2, 1.36 + i * 0.04, 0.96, d)
+      b.box(
+        c,
+        (s * w) / 2,
+        5.6 + i * 0.7,
+        -d * 0.86,
+        1.4 + i * 0.04,
+        0.7,
+        9.6,
+        {
+          x: 0.36,
+        },
+      )
+    })
+    b.kind = KIND.glass
+    for (let i = 0; i < 6; i++) {
+      b.phase = hash(i * 3 + s)
+      b.box('#ffd98a', (s * w) / 2, 8.4, -4 - i * 6.6, 1.4, 1.5, 4)
+    }
+    b.phase = 0
+    b.kind = KIND.plain
   }
   b.box('#dcd6c6', 0, (h - 3 - base) / 2 - 1, -d + 0.4, w, h - 3 + base, 0.8)
   if (base > 1) b.box('#cfc8b6', 0, -base / 2 - 0.1, -d / 2, w - 0.4, base, d)
