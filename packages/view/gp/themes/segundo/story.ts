@@ -18,13 +18,11 @@ export function watch(karts: readonly GpKart[], tick: number, lap: number) {
   // A new race, or a jump backwards in one.
   if (tick < last || lap < 3) began = -1
   last = tick
-  if (began >= 0 || lap < 3) return
-  if (
-    karts.some(
-      (k) => k.lap > 3 || (k.lap === 3 && k.wrapS > START && k.wrapS < 1290),
-    )
+  if (began >= 0 || lap < 3 || !karts.length) return
+  const first = karts.reduce((a, b) =>
+    b.lap > a.lap || (b.lap === a.lap && b.wrapS > a.wrapS) ? b : a,
   )
-    began = tick
+  if (first.wrapS > START && first.wrapS < 1290) began = tick
 }
 
 /** Seconds since it left: negative while it counts, null before that. */

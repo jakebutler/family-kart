@@ -23,7 +23,7 @@ import { climb, dolphin, flight, heavyAt, PAD, PODS, watch } from './story'
 const HAZE = puff('#ffe2c4', 1.1, 0.5, 0.3)
 const EXHAUST = { ...puff('#fff1df', 3.4, 2.6, 0.75), grow: 2.4 }
 /** A thin white line from a wing tip. */
-const TIP = { ...VAPOR, size: 0.42, life: 1.1, alpha: 0.5, grow: 1 }
+const TIP = { ...VAPOR, size: 0.34, life: 1.1, alpha: 0.32, grow: 0.7 }
 const EMBER = { ...SPARKS[2], size: 0.16, life: 1.2, fall: -2.4 }
 
 /** Engines of a jet from the middle: across and along its length. */

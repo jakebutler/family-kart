@@ -298,6 +298,22 @@ function dunes(stage: Stage) {
       0.12 * Math.sin(s),
     )
   }
+  // Paper bags with a candle in each show the way to the water after dark.
+  for (let s = 692, i = 0; s < 792; s += 6, i++)
+    for (const side of [-1, 1]) {
+      const p = stage.sample(s)
+      const at = stage.site(
+        s,
+        side < 0 ? -p.leftW - 2.6 - (i % 2) : p.rightW + 2.6 + (i % 2),
+      )
+      const spot = { ...at, y: bed(at.x, at.z) }
+      stage.stand(spot, (b) => {
+        b.glow = 0.8
+        b.box(i % 3 ? '#ffc46a' : '#ff9a5a', 0, 0.5, 0, 0.8, 1.2, 0.8)
+        b.glow = 0
+      })
+      if ((i + (side > 0 ? 1 : 0)) % 2) stage.lamp(spot, '#ffb060', 13, 1.7, 2)
+    }
 }
 
 // ---- The beach --------------------------------------------------------------

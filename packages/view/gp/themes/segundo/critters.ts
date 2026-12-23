@@ -376,6 +376,8 @@ export function butterfly(parent: T.Object3D, i: number) {
     joint(g, 0, 0, 0, (b) => {
       const v = (x: number, z: number, c: string, k = 1) =>
         b.vert(s * x, 0, z, new T.Color(c), k)
+      // After dark they shine, as nobody has ever seen a real one do.
+      b.glow = 0.5
       const shape: [number, number, string][] = [
         [0.03, -0.1, '#20305f'],
         [0.62, -0.66, blue],
@@ -389,6 +391,7 @@ export function butterfly(parent: T.Object3D, i: number) {
       for (let k = 1; k + 1 < p.length; k++) {
         b.idx.push(p[0], p[k], p[k + 1], p[0], p[k + 1], p[k])
       }
+      b.glow = 0
     }).name = s < 0 ? 'l' : 'r'
   return g
 }

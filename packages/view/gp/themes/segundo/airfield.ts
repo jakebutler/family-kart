@@ -50,7 +50,18 @@ function markings(stage: Stage) {
       const a = side * (1.6 + i * 1.9)
       bar(520, 531, Math.min(a, a + side * 1.2), Math.max(a, a + side * 1.2))
     }
-  for (let s = 552; s < 600; s += 12) bar(s, s + 6, -0.45, 0.45)
+  for (let s = 552; s < 600; s += 12) bar(s, s + 6, -0.45, 0.45, '#f4f1e6', 0.3)
+  // Lights set into the road: a white line that turns red before the lip, and
+  // two rows on either side that draw together like the lines of a comic.
+  for (let s = R0 + 6; s < LIP - 3; s += 4) {
+    const red = s > 606 && Math.round(s / 4) % 2
+    bar(s, s + 1.1, -0.2, 0.2, red ? '#ff3a24' : '#fff3c8', 1)
+  }
+  for (let s = 534, i = 0; s < 604; s += 6, i++)
+    for (const side of [-1, 1]) {
+      const a = side * (9.6 - i * 0.36)
+      bar(s, s + 0.7, a - 0.7, a + 0.7, i % 3 ? '#8fe8ff' : '#ffd25a', 1)
+    }
   for (const side of [-1, 1])
     for (const [s, n] of [
       [566, 3],
@@ -104,8 +115,8 @@ function lights(stage: Stage) {
         stage.lamp(
           across(stage, s, side * 14.4),
           s > 606 ? '#ff5a2a' : '#ffdf9a',
-          12,
-          1.2,
+          13,
+          1.9,
           1.4,
         )
       if (s < 640) {
@@ -119,6 +130,9 @@ function lights(stage: Stage) {
         )
       }
     }
+  // Floodlight along the middle.
+  for (let s = R0 + 8; s < 610; s += 15)
+    stage.lamp(across(stage, s, 0), '#bfdcff', 14, 1, 5)
   for (let i = -6; i <= 6; i++)
     if (Math.abs(i) > 0) lamp(514.6, i * 2, '#4dff8a', 19.66, 0.16)
   // Lights that lead out over the dunes, on a pier of their own.

@@ -221,6 +221,26 @@ function camp(stage: Stage) {
         feather(b, far, WAVES[(i + (side < 0 ? 0 : 3)) % 6], i * 2 + side),
       )
     }
+  // Torches along the road.
+  for (let i = 0, s = 1027; s < 1112; s += 10.4, i++)
+    for (const side of [-1, 1]) {
+      if (side > 0 && s > 1070) continue
+      const at = sandy(stage, s, side * 13.9)
+      stage.stand(at, (b, far) => {
+        b.kind = KIND.wood
+        b.tube('#a9753f', 0, -0.4, 0, 0.12, 0, 2.7, 0, 0.16, far ? 4 : 6)
+        b.kind = KIND.plain
+        b.tube('#5b3a22', 0, 2.6, 0, 0.18, 0, 3.1, 0, 0.34, far ? 4 : 7)
+        b.glow = 1
+        b.sway = 0.1
+        b.phase = hash(s)
+        b.cone('#ff9a2e', 0, 3, 0, 0.3, 1.2, far ? 4 : 6)
+        b.cone('#ffe27a', 0, 3.05, 0, 0.18, 0.8, far ? 4 : 6)
+        b.sway = b.glow = 0
+      })
+      if ((i + (side > 0 ? 1 : 0)) % 2 === 0)
+        stage.lamp(at, '#ffab5a', 14, 1.7, 3.2)
+    }
   const spots: [number, number][] = [
     [1034, 17.5],
     [1043, 17.4],
@@ -351,13 +371,17 @@ function boardwalk(stage: Stage) {
   stage.stand(name, (b, far) => {
     const from = b.pos.length
     b.glow = 0.24
-    blockText(b, 'EL SEGUNDO', '#f2542d', 0.66, 0)
+    blockText(b, 'EL SEGUNDO', '#fff6dc', 0.74, 0)
     b.glow = 0
-    b.rework(from, (v) => v.set(v.x, v.y + 6.2, v.z * 5))
+    b.rework(from, (v) => v.set(v.x, v.y + 7, v.z * 5 + 0.6))
+    // A dark copy behind it, so that it reads against sand, sky and sunset.
+    const back = b.pos.length
+    blockText(b, 'EL SEGUNDO', '#8f2f1c', 0.74, 0)
+    b.rework(back, (v) => v.set(v.x + 0.34, v.y + 6.7, v.z * 6 - 0.1))
     if (far) return
     b.kind = KIND.wood
     for (let x = -10; x < 11; x += 4)
-      b.tube('#8a6240', x, -1.4, -1.4, 0.18, x, 6.4, -0.3, 0.14, 4)
+      b.tube('#8a6240', x, -1.4, -1.4, 0.18, x, 7, -0.4, 0.14, 4)
     b.kind = KIND.plain
   })
   for (const x of [-7, 7])
@@ -489,9 +513,48 @@ function streetArt(stage: Stage) {
 
 export function beachlife(stage: Stage) {
   streetArt(stage)
+  spotters(stage)
   arch(stage)
   camp(stage)
   lunch(stage)
   boardwalk(stage)
   home(stage)
+}
+
+/**
+ * Decks for the people who come to look at aeroplanes. They stand between the
+ * runway and the wheels, under the wings, and would not swap with anybody.
+ */
+function spotters(stage: Stage) {
+  for (const [s, side] of [
+    [574, -1],
+    [586, 1],
+    [622, 1],
+    [632, -1],
+  ] as const) {
+    const p = between(stage, s)
+    const edge =
+      (side < 0 ? p.leftW + p.leftShoulder : p.rightW + p.rightShoulder) + 2.4
+    const at = across(stage, s, side * edge)
+    const n = 11
+    stage.stand({ ...at, yaw: p.yaw + (side * Math.PI) / 2 }, (b, far) => {
+      b.kind = KIND.wood
+      b.box('#c98f56', 0, -0.9, -0.4, 17, 2.2, 3.4)
+      b.kind = KIND.plain
+      b.box(C.teal, 0, 0.9, 1.36, 17, 0.16, 0.16)
+      b.box(C.orange, 0, 0.06, 1.34, 17.2, 0.34, 0.14)
+      for (let x = -8.4; x < 9; x += far ? 8.4 : 2.1)
+        b.box(C.cream, x, 0.5, 1.36, 0.14, 0.9, 0.14)
+      for (let i = 0; i < n; i++)
+        fan(b, -7.6 + i * 1.5, 0.2, i % 2 ? 0.5 : -0.9, s + i * 7, far)
+      if (far) return
+      // One of them has brought a flag, and one a telescope for the front row.
+      b.sway = 0.1
+      b.tube('#eef2f5', -5, 0.2, 0.2, 0.06, -5, 5, 0.2, 0.05, 4)
+      b.box(side < 0 ? '#ffd24a' : '#ff6fa0', -3.8, 4.3, 0.2, 2.4, 1.4, 0.06)
+      b.sway = 0
+      b.tube('#20262f', 5, 0.2, 0.9, 0.05, 5, 1.5, 0.9, 0.05, 4)
+      b.tube('#2f7fd0', 5, 1.5, 0.4, 0.16, 5, 1.9, 1.7, 0.24, 7)
+    })
+  }
 }

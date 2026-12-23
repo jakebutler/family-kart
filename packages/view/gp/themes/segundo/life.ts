@@ -792,7 +792,7 @@ function bay(stage: Stage, phone: boolean): Show {
         const p = across(
           stage,
           Math.max(780, Math.min(1000, s)),
-          7 + (i - 3) * 3.2,
+          20 + (i - 3) * 2.6,
         )
         const edge = ease(1000, 985, s) * ease(778, 795, s)
         g.position.set(
