@@ -239,6 +239,24 @@ export const RICH_TINT = `
     // Lacquer: car bodies, ships and aircraft.
     coat = 0.9;
   }
+  if (uFrost > 0.0 && (kind < 9.5 || kind > 10.5) && vFx.w <= 0.5) {
+    float patchy = texture2D(uNoise, q * 0.023 + 0.2).g * 0.4
+      + texture2D(uNoise, vec2(q.x * 0.8 + q.y * 0.6, q.y * 0.8 - q.x * 0.6) * 0.09).g * 0.35
+      + texture2D(uNoise, q * 0.41).g * 0.25;
+    float white = frostOn(facing.y, patchy);
+    // Not on the bed of a river.
+    if (vFx.w > 0.0) white *= smoothstep(0.0, 0.3, vPlace.y);
+    // Wheels keep the road clear, and roofs keep it dry below them.
+    if (roadness > 0.0) white *= 0.24;
+    else if (kind > 2.5 && kind < 3.5) white *= 0.7;
+    else if (kind > 1.5 && kind < 2.5) white *= 1.0 - 0.6 * smoothstep(0.85, 0.96, facing.y);
+    if (uOpenOn > 0.5) white *= 1.0 - smoothstep(1.5, 4.0,
+      texture2D(uOpen, (vPlace.xz - uOpenBox.xy) * uOpenBox.zw).r - vPlace.y);
+    c = mix(c, RIME * (0.86 + 0.2 * patchy), white);
+    sparkle = max(sparkle, white * 0.9);
+    through *= 1.0 - white;
+    push *= 1.0 - 0.5 * white;
+  }
   bump = -(along * push.x + across * push.y);
   diffuseColor.rgb = max(c, 0.0) * (1.0 - uRain * 0.14);
 }`

@@ -81,6 +81,7 @@ export const SKIES = {
     sunPower: 1.5,
     hemiPower: 1.1,
     night: 1,
+    frost: 0.8,
     exposure: 1.12,
     bloom: 1.4,
     saturation: 1.1,

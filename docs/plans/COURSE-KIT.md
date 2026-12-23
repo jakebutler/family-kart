@@ -226,6 +226,7 @@ Try one on any course with `--sky noon|sunset|night|frost` in `gp-shoot` and
 | `sunPower`            | Sun, or moon                             | 2.5  | 2.7    | 1.15      | 1.5       |
 | `hemiPower`           | Light in the shade                       | 1.75 | 1.6    | 0.95      | 1.1       |
 | `night` (0)           | Lamps, windows, neon, stars and moon     | 0    | 0      | 1         | 1         |
+| `frost` (0)           | White frost on what faces up             | 0    | 0      | 0         | 0.8       |
 | `exposure` (1)        | Brightness of the finished picture       | 1    | 1.06   | 1.1       | 1.12      |
 | `bloom` (1)           | Glare around what is very bright         | 1    | 1.2    | 1.35      | 1.4       |
 | `saturation` (1.08)   | Strength of colour                       | 1.08 | 1.12   | 1.12      | 1.1       |
@@ -236,6 +237,11 @@ Try one on any course with `--sky noon|sunset|night|frost` in `gp-shoot` and
 - Dusk is `night: 0.4` to `0.6` on a sunset sky: lamps are on and the sky still
   burns. It is the prettiest light there is for neon.
 - Keep a night readable: karts, road edge and hazards must show without lamps.
+- `frost` turns grass, verges, leaves, roofs and ledges white from above, with a
+  sparkle in lamp and moon light. Asphalt and dirt get a thin film. Windows,
+  glowing things and places under a roof stay clear. It blends between laps, so a
+  green orchard can freeze over on the last one: 0.4 is a touch, 0.8 is thick, 1
+  is nearly snow. It works by day too, and gives any course a white Christmas.
 - Rain and a low sun soften shadows on their own.
 - Turn the sun so that the longest straight is lit from the side. With the sun
   behind the camera everything looks flat.

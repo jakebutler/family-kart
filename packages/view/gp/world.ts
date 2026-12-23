@@ -152,6 +152,14 @@ const TINT = `
     diffuseColor.rgb *= 1.0 + (g - 0.5) * dot(depth, pick);
     roadness = pick.x * step(0.55, side.y);
   }
+  if (uFrost > 0.0 && (kind < 9.5 || kind > 10.5) && vFx.w <= 0.5) {
+    float patchy = texture2D(uNoise, q * 0.027).g * 0.5
+      + texture2D(uNoise, vec2(q.x * 0.8 + q.y * 0.6, q.y * 0.8 - q.x * 0.6) * 0.13).g * 0.5;
+    float white = frostOn(facing.y, patchy) * (roadness > 0.0 ? 0.24 : 0.9);
+    if (vFx.w > 0.0) white *= smoothstep(0.0, 0.3, vPlace.y);
+    if (kind > 1.5 && kind < 2.5) white *= 1.0 - 0.6 * smoothstep(0.85, 0.96, facing.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, RIME, white);
+  }
   diffuseColor.rgb *= 1.0 - uRain * (0.16 + 0.24 * roadness);
 }`
 

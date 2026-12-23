@@ -85,6 +85,12 @@ void main() {
   vec3 base = (bloom > 0.5 ? vec3(0.03, 0.2, 0.03) : hue.rgb * dry) * 0.86;
   vec3 tip = bloom > 0.5 && up > 0.5 ? hue.rgb * 1.3
     : mix(base * (1.35 + 0.5 * fract(dice * 9.7)), uTip, bloom > 0.5 ? 0.1 : 0.16 + 0.16 * fract(dice * 23.0));
+  if (uFrost > 0.0) {
+    float patchy = textureLod(uNoise, spot.xz * 0.023 + 0.2, 0.0).g * 0.6 + dice * 0.35;
+    float white = frostOn(1.0, patchy);
+    base = mix(base, RIME * 0.6, white * 0.6);
+    tip = mix(tip, RIME * 1.1, white * (bloom > 0.5 ? 0.45 : 1.0));
+  }
   vHue = mix(base, tip, up) * RECIPROCAL_PI * light;
   vHue += tip * up * uSunHue * sun * behind * 0.3;
 #ifdef LAMPS

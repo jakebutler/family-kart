@@ -26,6 +26,8 @@ export const lit = {
   uCloud: { value: new T.Color() },
   /** 0 by day, 1 on a dark night. */
   uNight: { value: 0 },
+  /** Frost lying on what faces up. */
+  uFrost: { value: 0 },
   /** How hard shadows are: 1 in the sun, less under cloud. */
   uCast: { value: 1 },
   /** Static scenery as the sun sees it. */
@@ -65,7 +67,15 @@ export const litKey = () => Object.keys(litDefines()).join()
 /** Needs `uTime`, `uSky` (the horizon) and `uNoise` declared before it. */
 export const LIT_PARS = `
 uniform vec3 uSunDir, uSunHue, uZenith, uEarth, uCloud;
-uniform float uNight, uCast;
+uniform float uNight, uCast, uFrost;
+const vec3 RIME = vec3(0.74, 0.82, 1.0);
+/**
+ * How white this place is with frost. up is how far it faces the sky, and
+ * patchy is noise from 0 to 1 that leaves some of the colour bare.
+ */
+float frostOn(float up, float patchy) {
+  return smoothstep(0.12, 0.72, up) * 0.9 * smoothstep(-0.2, 0.24, uFrost * 0.86 - patchy);
+}
 #ifdef LAMPS
 uniform sampler2D uLampHue, uLampAim;
 uniform vec4 uLampBox;
