@@ -3,7 +3,7 @@
 // kart from all sides and notes which of its triangles do.
 import * as T from 'three'
 import { compileTrack } from '../packages/gp/track'
-import { fallsCourse } from '../packages/gp/courses/falls'
+import { COURSES } from '../packages/gp/courses'
 import { HORIZON } from '../packages/view/gp/chase'
 import { buildGpKart } from '../packages/view/gp/karts'
 import { reach } from '../packages/view/gp/land'
@@ -11,6 +11,7 @@ import { plotCourse } from '../packages/view/gp/plot'
 import { capsOf } from '../packages/view/gp/quality'
 import {
   type CourseSight,
+  nearestSample,
   SIGHT_STEP,
   sightBin,
   sightBins,
@@ -19,13 +20,14 @@ import {
 } from '../packages/view/gp/sight'
 import { markOf, readShown, writeShown } from '../packages/view/gp/shown'
 import { Signs } from '../packages/view/gp/signs'
-import { LAP_SKY } from '../packages/view/gp/sky'
 import { buildWater } from '../packages/view/gp/water'
 import { Scenery } from '../packages/view/gp/world'
 
-const track = compileTrack(fallsCourse)
+/** The page is told which course to look at before this runs. */
+const { gpCourse = 'falls' } = window as { gpCourse?: string }
+const track = compileTrack(COURSES[gpCourse])
 const caps = capsOf(false, 'high')
-const { land, plot } = plotCourse(track, caps, new Signs())
+const { stage, theme, plot } = plotCourse(track, caps, new Signs())
 const scenery = new Scenery(plot, caps.detail, false)
 const { parts, source } = scenery
 const total = parts[parts.length - 1].end
@@ -73,7 +75,7 @@ geo.setAttribute('hop', new T.BufferAttribute(hops, 1))
 const index = new T.BufferAttribute(new Uint32Array(total), 1)
 geo.setIndex(index)
 /** Metres to where the haze is solid, on the clearest lap. */
-const HAZE = Math.max(...LAP_SKY.map((s) => s.far))
+const HAZE = Math.max(...theme.sky.laps.map((s) => s.far))
 /** Fans jump: 1 shows them all at the top of a jump. */
 const uHop = { value: 0 }
 const paint = new T.ShaderMaterial({
@@ -125,7 +127,7 @@ const scene = new T.Scene()
 scene.add(mesh)
 
 // Water hides nothing, so it is looked for on its own, behind the scenery.
-const { pieces } = buildWater(track, land)
+const { pieces } = buildWater(stage, theme)
 const wetPaint = paint.clone()
 wetPaint.side = T.DoubleSide
 const wetGeo = pieces.mesh.geometry.toNonIndexed()
@@ -219,20 +221,6 @@ function look(x: number, y: number, z: number, bin: number) {
   read(wet[bin])
 }
 
-/** The sample that the game takes to be nearest. */
-function nearest(x: number, z: number) {
-  let best = Infinity
-  let near = 0
-  for (let i = 0; i < track.samples.length; i += 3) {
-    const d = (track.samples[i].x - x) ** 2 + (track.samples[i].z - z) ** 2
-    if (d < best) {
-      best = d
-      near = i
-    }
-  }
-  return near
-}
-
 const ACROSS = [-0.96, -0.5, 0, 0.5, 0.96]
 
 /** What this page has seen so far, from each place in the list. */
@@ -251,7 +239,6 @@ function survey(first: number, last: number) {
       const lateral = u * reach(p, Math.sign(u) || 1)
       const x = p.x - p.nx * lateral
       const z = p.z - p.nz * lateral
-      const near = nearest(x, z)
       const [low, middle, high] = sightSpan(track, i, lateral)
       for (const [y0, y1, gap] of [
         [low + 0.2, middle - 0.1, 1.6],
@@ -260,6 +247,8 @@ function survey(first: number, last: number) {
         const steps = Math.max(1, Math.ceil((y1 - y0) / gap))
         for (let k = 0; k <= steps; k++) {
           const y = y0 + ((y1 - y0) * k) / steps
+          // The sample that the game takes to be nearest.
+          const near = nearestSample(track, x, y, z, p.s)
           const upper = y > middle ? along : 0
           const bin = sightBin(track, near, x, y, z)
           uHop.value = views % 2

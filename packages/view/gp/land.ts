@@ -1,72 +1,7 @@
 import { keyed } from '../../gp/track'
 import type { GpSample, GpTrack } from '../../gp/types'
 import { clamp, ease, noise2 } from './mesh'
-
-type Keys = readonly [number, number][]
-
-/** Height of the ground just outside the road, where it leaves road level. */
-const LEFT: Keys = [
-  [172, -1.7],
-  [196, 5.5],
-  [228, 7],
-  [300, 6],
-  [340, 4],
-  [356, -1.6],
-  [376, -2.6],
-  [388, -6],
-  [398, -6],
-  [412, -1.4],
-  [424, -2],
-  [444, -7.4],
-  [476, -6],
-  [492, 1],
-  [504, 7.4],
-  [512, 8.6],
-  [522, 9.8],
-  [530, 17],
-  [540, 22],
-  [566, 27],
-  [600, 34],
-  [640, 36],
-  [700, 38],
-  [790, 38],
-  [822, 36],
-  [862, 26],
-  [902, 16],
-  [940, 7],
-  [964, 2.6],
-  [984, 0.6],
-]
-const RIGHT: Keys = [
-  [172, -1.7],
-  [196, 4],
-  [228, 5],
-  [300, 7],
-  [340, 6],
-  [356, -1.6],
-  [376, -2.6],
-  [388, -6],
-  [398, -6],
-  [412, -1.4],
-  [424, -2],
-  [444, -7.4],
-  [476, -6],
-  [492, 0],
-  [504, 7.2],
-  [512, 8.4],
-  [524, 9.2],
-  [560, 11],
-  [600, 18],
-  [622, 22],
-  [656, 27],
-  [700, 26],
-  [760, 21],
-  [830, 15],
-  [880, 12],
-  [936, 6],
-  [964, 2],
-  [984, 0.6],
-]
+import type { Theme } from './theme'
 
 /** Where a wall of rock, not a verge, meets the road. */
 export function rocky(p: GpSample, side: number) {
@@ -77,15 +12,9 @@ export function reach(p: GpSample, side: number) {
   return side < 0 ? p.leftW + p.leftShoulder : p.rightW + p.rightShoulder
 }
 
-/** Ground level beside the road. */
-export function bankAt(p: GpSample, side: number) {
-  const keys = side < 0 ? LEFT : RIGHT
-  if (p.s < keys[0][0] || p.s > keys[keys.length - 1][0])
-    return p.y - p.ny * side * reach(p, side) - 0.35
-  return keyed(keys, p.s)
-}
-
 export type Shade = (x: number, z: number) => number
+
+type Mark = { p: GpSample; l: number; r: number; hl: number; hr: number }
 
 /** The ground around the course, and the soft shadows that fall on it. */
 export class Land {
@@ -93,10 +22,15 @@ export class Land {
   readonly x1: number
   readonly z0: number
   readonly z1: number
-  private marks: { p: GpSample; l: number; r: number; hl: number; hr: number }[]
+  private marks: Mark[]
+  /** Those that lie on the ground, and so shape it. */
+  private ground: Mark[]
   private casters = new Map<number, number[]>()
 
-  constructor(readonly track: GpTrack) {
+  constructor(
+    readonly track: GpTrack,
+    readonly theme: Pick<Theme, 'land' | 'spans'>,
+  ) {
     let x0 = Infinity
     let x1 = -Infinity
     let z0 = Infinity
@@ -112,22 +46,41 @@ export class Land {
         p,
         l: reach(p, -1),
         r: reach(p, 1),
-        hl: bankAt(p, -1),
-        hr: bankAt(p, 1),
+        hl: this.bank(p, -1),
+        hr: this.bank(p, 1),
       })
     }
+    const high = theme.spans?.filter((b) => b.aloft) ?? []
+    this.ground = high.length
+      ? this.marks.filter(
+          ({ p }) => !high.some((b) => p.s >= b.s0 && p.s < b.s1),
+        )
+      : this.marks
     this.x0 = x0
     this.x1 = x1
     this.z0 = z0
     this.z1 = z1
   }
 
-  /** Nearest road: sample, metres from its edge (negative on it) and side. */
-  nearest(x: number, z: number) {
+  /** Ground level beside the road. */
+  bank(p: GpSample, side: number) {
+    const { left, right } = this.theme.land
+    const keys = side < 0 ? left : right
+    if (!keys.length || p.s < keys[0][0] || p.s > keys[keys.length - 1][0])
+      return p.y - p.ny * side * reach(p, side) - 0.35
+    return keyed(keys, p.s)
+  }
+
+  /**
+   * Nearest road: sample, metres from its edge (negative on it) and side.
+   * `grounded` leaves out road that hangs in the air.
+   */
+  nearest(x: number, z: number, grounded = false) {
+    const marks = grounded ? this.ground : this.marks
     let best = Infinity
-    let hit = this.marks[0]
+    let hit = marks[0]
     let side = 1
-    for (const m of this.marks) {
+    for (const m of marks) {
       const dx = x - m.p.x
       const dz = z - m.p.z
       const lat = -(dx * m.p.nx + dz * m.p.nz)
@@ -141,7 +94,7 @@ export class Land {
     return { p: hit.p, d: best, side }
   }
 
-  /** Hills away from the road: a valley inside the loop, mountains outside. */
+  /** Hills away from the road: a valley inside the loop, higher outside. */
   private wild(x: number, z: number) {
     const out = Math.max(
       this.x0 - 14 - x,
@@ -150,6 +103,8 @@ export class Land {
       z - this.z1 - 14,
       0,
     )
+    const own = this.theme.land.hills
+    if (own) return own(x, z, out)
     const roll = noise2(x / 58 + 7, z / 58 + 3) * 7 + noise2(x / 21, z / 21) * 2
     return (
       -1 + roll + Math.min(46, out * 0.36) * (0.55 + noise2(x / 40, z / 40))
@@ -160,7 +115,7 @@ export class Land {
     let sum = 0
     let weight = 0
     let near = Infinity
-    for (const m of this.marks) {
+    for (const m of this.ground) {
       const dx = x - m.p.x
       const dz = z - m.p.z
       const r2 = dx * dx + dz * dz

@@ -65,6 +65,8 @@ const up = new T.Vector3(0, 1, 0)
  * Collects triangles for one merged mesh. Shapes are given in the frame set by
  * `place`; the pen (`kind`, `sway`, `glow`, `wet`) applies to what follows.
  */
+const unframe = new T.Matrix4()
+
 export class Bag {
   pos: number[] = []
   col: number[] = []
@@ -100,6 +102,18 @@ export class Bag {
   home() {
     this.set = false
     return this
+  }
+
+  /** Turns what was drawn since `from` within the frame of the last `place`. */
+  rework(from: number, turn: (v: T.Vector3) => void) {
+    if (this.set) unframe.copy(this.frame).invert()
+    for (let i = from; i < this.pos.length; i += 3) {
+      v3.fromArray(this.pos, i)
+      if (this.set) v3.applyMatrix4(unframe)
+      turn(v3)
+      if (this.set) v3.applyMatrix4(this.frame)
+      v3.toArray(this.pos, i)
+    }
   }
 
   get tris() {

@@ -2,34 +2,68 @@ import * as T from 'three'
 import { canvasTex } from './mesh'
 import { ROUND_FOG } from './world'
 
-export type SignStyle = 'board' | 'neon' | 'check' | 'wood' | 'warn'
-type Sign = { text: string; style: SignStyle }
-const COLS = 2
-const ROWS = 8
-
-function paint(
+/** Colours of a sign made for one course. */
+export type SignLook = {
+  back: string
+  edge: string
+  ink: string
+  /** Any CSS font family. The usual one is bold and narrow. */
+  font?: string
+  /** Shines by itself at night. */
+  lit?: boolean
+  /** No frame. */
+  bare?: boolean
+}
+export type SignStyle =
+  'board' | 'neon' | 'check' | 'wood' | 'warn' | 'street' | 'banner' | SignLook
+export type Painter = (
   ctx: CanvasRenderingContext2D,
-  sign: Sign,
+  w: number,
+  h: number,
+) => void
+
+const LOOKS: Record<string, SignLook> = {
+  board: { back: '#1d3f8f', edge: '#ffd24a', ink: '#ffffff' },
+  neon: { back: '#2a1746', edge: '#ff6fd0', ink: '#7df3ff', lit: true },
+  check: { back: '#fffaf0', edge: '#1d2333', ink: '#ffffff', lit: true },
+  wood: { back: '#8a5733', edge: '#f0d2a0', ink: '#fff0cf' },
+  warn: { back: '#ffc531', edge: '#1d2333', ink: '#1d2333' },
+  street: { back: '#17663f', edge: '#ffffff', ink: '#ffffff' },
+  banner: { back: '#e5382f', edge: '#ffd24a', ink: '#fff8e8' },
+}
+const lookOf = (s: SignStyle) => (typeof s === 'string' ? LOOKS[s] : s)
+
+/** Pixels of one slot. Pictures may be two or four slots high. */
+const WIDE = 512
+const HIGH = 128
+const COLS = 4
+const ROWS = 16
+
+type Slot = {
+  key: string
+  paint: Painter
+  lit: boolean
+  tall: 1 | 2 | 4
+  col: number
+  row: number
+}
+
+function letters(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  style: SignStyle,
   w: number,
   h: number,
 ) {
-  const { style, text } = sign
-  const back = {
-    board: '#1d3f8f',
-    neon: '#2a1746',
-    check: '#fffaf0',
-    wood: '#8a5733',
-    warn: '#ffc531',
-  }[style]
+  const { back, edge, ink, font: family, bare } = lookOf(style)
   ctx.fillStyle = back
   ctx.fillRect(0, 0, w, h)
-  if (style === 'check')
+  if (style === 'check') {
     for (let y = 0; y < 4; y++)
       for (let x = 0; x < 16; x++) {
         ctx.fillStyle = (x + y) % 2 ? '#fffaf0' : '#1d2333'
         ctx.fillRect((x * w) / 16, (y * h) / 4, w / 16 + 1, h / 4 + 1)
       }
-  if (style === 'check') {
     ctx.fillStyle = '#e5382f'
     ctx.fillRect(w * 0.12, h * 0.14, w * 0.76, h * 0.72)
   }
@@ -37,25 +71,15 @@ function paint(
     ctx.fillStyle = '#74462a'
     for (let y = 1; y < 4; y++) ctx.fillRect(0, (y * h) / 4, w, 3)
   }
-  ctx.strokeStyle = {
-    board: '#ffd24a',
-    neon: '#ff6fd0',
-    check: '#1d2333',
-    wood: '#f0d2a0',
-    warn: '#1d2333',
-  }[style]
-  ctx.lineWidth = 7
-  ctx.strokeRect(7, 7, w - 14, h - 14)
-  ctx.fillStyle = {
-    board: '#ffffff',
-    neon: '#7df3ff',
-    check: '#ffffff',
-    wood: '#fff0cf',
-    warn: '#1d2333',
-  }[style]
+  if (!bare) {
+    ctx.strokeStyle = edge
+    ctx.lineWidth = 7
+    ctx.strokeRect(7, 7, w - 14, h - 14)
+  }
+  ctx.fillStyle = ink
   let size = 74
   const font = (n: number) =>
-    `900 ${n}px "Barlow Condensed", Impact, "Arial Narrow", sans-serif`
+    `900 ${n}px ${family ?? '"Barlow Condensed", Impact, "Arial Narrow", sans-serif'}`
   ctx.font = font(size)
   const room = style === 'check' ? w * 0.7 : w - 44
   const wide = ctx.measureText(text).width || 1
@@ -65,12 +89,27 @@ function paint(
   ctx.fillText(text, w / 2, h / 2 + 4)
 }
 
-/** Every lettered board on the course, in one draw call. */
+/** Every sign and picture on the course, in one draw call. */
 export class Signs {
-  private list: Sign[] = []
+  private slots: Slot[] = []
+  /** Rows used so far in each column. */
+  private used = Array.from({ length: COLS }, () => 0)
   private pos: number[] = []
-  private uv: number[] = []
+  /** For each corner: its slot, then its place there. */
+  private at: [slot: Slot, u: number, v: number][] = []
   private idx: number[] = []
+
+  private slot(key: string, tall: 1 | 2 | 4, lit: boolean, paint: Painter) {
+    const old = this.slots.find((s) => s.key === key)
+    if (old) return old
+    const col = this.used.indexOf(Math.min(...this.used))
+    const row = this.used[col]
+    if (row + tall > ROWS) throw Error('The sign atlas is full.')
+    this.used[col] += tall
+    const slot: Slot = { key, paint, lit, tall, col, row }
+    this.slots.push(slot)
+    return slot
+  }
 
   /** `yaw` is the way the lettering faces away from: drivers heading `yaw` read it. */
   add(
@@ -84,13 +123,45 @@ export class Signs {
     h: number,
     back = true,
   ) {
-    let slot = this.list.findIndex((s) => s.text === text && s.style === style)
-    if (slot < 0) slot = this.list.push({ text, style }) - 1
-    if (slot >= COLS * ROWS) throw Error('The sign atlas is full.')
-    const u0 = (slot % COLS) / COLS
-    const v1 = 1 - Math.floor(slot / COLS) / ROWS
-    const u1 = u0 + 1 / COLS
-    const v0 = v1 - 1 / ROWS
+    const look = lookOf(style)
+    const slot = this.slot(
+      `${text}|${typeof style === 'string' ? style : JSON.stringify(style)}`,
+      1,
+      !!look.lit,
+      (ctx, w, h) => letters(ctx, text, style, w, h),
+    )
+    this.place(slot, x, y, z, yaw, w, h, back)
+  }
+
+  /**
+   * A picture that `draw` paints on a canvas of 512 by 128 times `tall`. Give
+   * the same `key` to show one picture in several places.
+   */
+  picture(
+    key: string,
+    tall: 1 | 2 | 4,
+    draw: Painter,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    w: number,
+    h: number,
+    { back = false, lit = false } = {},
+  ) {
+    this.place(this.slot(key, tall, lit, draw), x, y, z, yaw, w, h, back)
+  }
+
+  private place(
+    slot: Slot,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    w: number,
+    h: number,
+    back: boolean,
+  ) {
     const rx = Math.cos(yaw) * (w / 2)
     const rz = Math.sin(yaw) * (w / 2)
     for (const flip of back ? [1, -1] : [1]) {
@@ -98,41 +169,48 @@ export class Signs {
       // Lift each face off the board so that the two never fight.
       const ox = -Math.sin(yaw) * 0.05 * flip
       const oz = Math.cos(yaw) * 0.05 * flip
-      for (const [a, b, u, v] of [
-        [-1, -1, u0, v0],
-        [1, -1, u1, v0],
-        [1, 1, u1, v1],
-        [-1, 1, u0, v1],
+      for (const [a, b] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
       ]) {
         this.pos.push(
           x + rx * a * flip + ox,
           y + (h / 2) * b,
           z + rz * a * flip + oz,
         )
-        this.uv.push(u, v)
+        this.at.push([slot, (a + 1) / 2, (b + 1) / 2])
       }
       this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3)
     }
   }
 
   build() {
+    let rows = 4
+    while (rows < Math.max(...this.used)) rows *= 2
+    const cols = this.used[1] ? COLS : 1
+    const uv: number[] = []
+    const lit: number[] = []
+    for (const [s, u, v] of this.at) {
+      uv.push((s.col + u) / cols, 1 - (s.row + (1 - v) * s.tall) / rows)
+      lit.push(+s.lit)
+    }
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    g.setAttribute('lit', new T.Float32BufferAttribute(lit, 1))
     g.setIndex(this.idx)
-    const map = canvasTex(1024, 1024, (ctx, w, h) => {
-      this.list.forEach((s, i) => {
+    const map = canvasTex(cols * WIDE, rows * HIGH, (ctx) => {
+      for (const { col, row, tall, paint } of this.slots) {
         ctx.save()
-        ctx.translate(
-          ((i % COLS) * w) / COLS,
-          (Math.floor(i / COLS) * h) / ROWS,
-        )
+        ctx.translate(col * WIDE, row * HIGH)
         ctx.beginPath()
-        ctx.rect(0, 0, w / COLS, h / ROWS)
+        ctx.rect(0, 0, WIDE, HIGH * tall)
         ctx.clip()
-        paint(ctx, s, w / COLS, h / ROWS)
+        paint(ctx, WIDE, HIGH * tall)
         ctx.restore()
-      })
+      }
     })
     const mat = new T.MeshBasicMaterial({ map, color: '#e8e8e8' })
     mat.onBeforeCompile = (s) => {

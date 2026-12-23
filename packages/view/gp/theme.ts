@@ -1,0 +1,207 @@
+import type { Keys } from '../../gp/courses/kit'
+import type {
+  GpBlock,
+  GpDeck,
+  GpHazardPose,
+  GpKart,
+  GpSample,
+  GpTrack,
+} from '../../gp/types'
+import type { Cast } from './cast'
+import type { Decals } from './decals'
+import type { Land } from './land'
+import type { Particles } from './particles'
+import type { GpCaps } from './quality'
+import type { Shells } from './shells'
+import type { LapSky } from './sky'
+import type { Stage } from './stage'
+import type { Sheet } from './water'
+
+/** How a stretch of road is painted. */
+export type Look = {
+  /** Surface texture: one of KIND. */
+  kind: number
+  /** Colour of one road cell. `u` runs from -1 at the left to 1. */
+  paint: (p: GpSample, u: number, lane: number) => string
+  /** The strip at the road's edge, or null for none. */
+  kerb: (p: GpSample, side: number) => string | null
+  /** The dashed line in the middle, or null for none. */
+  line: string | null
+  shoulder: (p: GpSample, side: number) => string
+  /** Texture of the shoulder. Leaves, unless the road is wood or under water. */
+  shoulderKind?: number
+}
+
+/** One step of the ground beside the road, from its edge outward. */
+export type Rung = [out: number, y: number, color: string, kind: number]
+
+export type Beam = { y0: number; y1: number; thick: number; color: string }
+/** A fence, wall or barrier. Each piece runs for four metres. */
+export type Rail = {
+  kind?: number
+  beams: Beam[]
+  /** The same from afar: one or two beams. */
+  far: Beam[]
+  post?: {
+    color: string
+    wide: number
+    high: number
+    /** Height of its middle. */
+    y: number
+    /** Metres outside the beams. */
+    out?: number
+  }
+}
+
+/** Road that crosses over lower ground, or runs on an upper floor. */
+export type Span = {
+  s0: number
+  s1: number
+  /** The verges stop and start here, if not at the ends. */
+  v0?: number
+  v1?: number
+  /** Timber bents, a plain slab, or nothing: the theme draws its own. */
+  body: 'timber' | 'slab' | 'none'
+  /** Colours of a slab, and how deep it is. */
+  slab?: { side: string; under: string; deep: number; kind?: number }
+  /**
+   * The ground takes no notice of this road. Needed where it passes over
+   * another stretch, climbs a spiral, or runs through a building.
+   */
+  aloft?: boolean
+}
+
+export type Clearing = { s: number; lat: number; r: number }
+
+export type Tones = {
+  /** Lawns and verges. */
+  grass: readonly string[]
+  /** Rougher ground: beside rock, and outside the loop. */
+  woods: readonly string[]
+  rock: readonly string[]
+  /** Tall walls, and walls under water. */
+  cliff: readonly string[]
+}
+
+/** What each frame brings to things that move. */
+export type Frame = {
+  tick: number
+  /** Seconds. */
+  t: number
+  dt: number
+  lap: number
+  /** Are hazards switched on? */
+  on: boolean
+}
+
+export type FxKit = {
+  track: GpTrack
+  caps: GpCaps
+  motes: Particles
+  decals: Decals
+  shells: Shells
+  /** True `rate` times a second, on average. */
+  chance(rate: number, dt: number): boolean
+}
+
+export type ThemeFx = {
+  /** Return true when it has drawn this hazard. */
+  hazard?(p: GpHazardPose, f: Frame): boolean
+  ambient?(karts: readonly GpKart[], f: Frame): void
+}
+
+/** Everything that makes one course look like a place. */
+export type Theme = {
+  key: string
+  land: {
+    /**
+     * Height of the ground just outside the road, by station, where it leaves
+     * road level. Before the first and after the last key it follows the road.
+     */
+    left: Keys
+    right: Keys
+    /** Height far from the road. `out` is metres outside the loop. */
+    hills?(x: number, z: number, out: number): number
+  }
+  tones: Tones
+  look(track: GpTrack): (p: GpSample) => Look
+  /**
+   * The ground beside the road. Return null for none, or undefined for the
+   * usual grass, bank or rock face. `foot` is the height of the road's edge.
+   */
+  verge?(
+    p: GpSample,
+    side: number,
+    foot: number,
+    land: Land,
+  ): Rung[] | null | undefined
+  /** What stops karts at the edge. `bend`: this is the outside of a corner. */
+  rail(p: GpSample, side: number, n: number, bend: boolean): Rail | null
+  spans?: readonly Span[]
+  /** Colours and texture of open ground, if not grass and rock. */
+  ground?(
+    x: number,
+    z: number,
+    near: {
+      /** Metres to the road. */
+      d: number
+      s: number
+      y: number
+      steep: boolean
+      inside: boolean
+      /** Different for every triangle, for picking a colour. */
+      seed: number
+    },
+  ): { color: string; kind: number } | undefined
+  /** Ground that trees keep away from. */
+  clearings: readonly Clearing[]
+  /** Planks of a raised lane. */
+  deck?(d: GpDeck):
+    | {
+        tones: readonly string[]
+        edge: string
+        kind?: number
+        /** No posts below it. */
+        bare?: boolean
+      }
+    | undefined
+  /** Draws a solid island. Return false for the usual boulder. */
+  block?(stage: Stage, b: GpBlock): boolean
+  /** Trees and plants. Comes before buildings, so that shadows fall right. */
+  plant(stage: Stage): void
+  /** Buildings, signs, crowds and jokes. */
+  build(stage: Stage): void
+  /**
+   * Christmas decorations, in a mesh of their own: strings of lights, wreaths,
+   * a tree. Only drawn when the holiday switch is on.
+   */
+  festive?(stage: Stage): void
+  /** The parts of hazards that stand still: rails, vents, posts. */
+  fixtures?(stage: Stage): void
+  /** Everything that moves: hazards, animals, traffic. */
+  cast(stage: Stage, phone: boolean): Cast
+  water?: {
+    /** Metres of water past the road's edge. 1.6 if not given. */
+    wide?(s: number, side: number): number
+    /** Foam on the surface, 0 to 1. `edge` is metres from the left bank. */
+    foam?(s: number, edge: number): number
+    /** Drawn before the surface: what shows through it. */
+    behind?(sheet: Sheet, stage: Stage): void
+    /** Drawn after the surface. */
+    front?(sheet: Sheet, stage: Stage): void
+    /** Colour and reach of the view under water. */
+    fog?: { color: string; near: number; far: number }
+  }
+  sky: {
+    /** One for each of the three laps. Weather blends between them. */
+    laps: readonly LapSky[]
+    /**
+     * GLSL that paints the far horizon over `col`. It may use `d` (direction),
+     * `az` (0..1 round the compass, 0.5 is north), `peak(az, n, seed)` and the
+     * uniforms uZenith, uHorizon, uFog, uSun, uCloud, uDir, uTime.
+     */
+    horizon: string
+  }
+  /** Particles and glows of the course's own hazards. */
+  fx?(kit: FxKit): ThemeFx
+}

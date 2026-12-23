@@ -43,11 +43,15 @@ describe('what can be seen from the road', () => {
   })
 
   it('has a list made for the course as it is now', () => {
-    const { land, plot } = plotCourse(track, capsOf(false, 'high'), new Signs())
+    const { stage, theme, plot } = plotCourse(
+      track,
+      capsOf(false, 'high'),
+      new Signs(),
+    )
     const sight = SIGHTS.falls
     // If this fails, run: node tools/gp-sight.mjs course
     expect(new Scenery(plot, 70, false, sight).sighted).toBe(true)
-    expect(buildWater(track, land, sight?.water).pieces.sighted).toBe(true)
+    expect(buildWater(stage, theme, sight?.water).pieces.sighted).toBe(true)
   })
 
   it('knows where the lens is, near the road, above it and off it', () => {
