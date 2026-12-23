@@ -5,15 +5,7 @@ import { compileTrack } from '../packages/gp/track'
 
 // Every course in the registry has to pass, so a new one needs no new test.
 // For the warnings as well, run `node tools/gp-audit.mjs <key>`.
-// A starter loop has no finish line yet. Its author adds one, and then it counts.
-const all = Object.entries(COURSES)
-const built = all.filter(([, c]) => c.checkpoints.some((p) => p.kind === 'lap'))
-
-for (const [key, course] of all)
-  if (!built.some(([k]) => k === key))
-    it.todo(`course ${key}: build ${course.name}`)
-
-describe.each(built)('course %s', (key, course) => {
+describe.each(Object.entries(COURSES))('course %s', (key, course) => {
   it('answers to its own name', () => {
     expect(course.key).toBe(key)
     expect(course.name).toBeTruthy()

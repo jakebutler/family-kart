@@ -278,6 +278,32 @@ describe('hazards that any course can place', () => {
     expect(sent).toContain(String(GP_EVENT_KINDS.indexOf('stunt')))
   })
 
+  it('launches a glide from one lane only', () => {
+    const track = flat([], {
+      glide: [{ s: 100, vy: 5, lat0: 1, lat1: 8 }],
+      air: [{ s0: 90, s1: 220, ceil: [[90, 20]] }],
+    })
+    const flew = [-4, 4].map((lat) => {
+      const race = startAt(track)
+      put(track, race.gp!.karts[0], 90, lat, 20)
+      return drive(race, 60, { gas: true }).some((e) => e.kind === 'glideOn')
+    })
+    expect(flew).toEqual([false, true])
+  })
+
+  it('lights a pad on the laps that it belongs to', () => {
+    const pad = { s: 100, lateral: 0, halfW: 2, halfL: 2, lap0: 2, lap1: 2 }
+    const track = flat([], { pads: [pad] })
+    const fired = [1, 2, 3].map((lap) => {
+      const race = startAt(track)
+      const k = race.gp!.karts[0]
+      put(track, k, 90, 0, 20)
+      k.lap = race.gp!.leaderLap = lap
+      return drive(race, 60, { gas: true }).some((e) => e.kind === 'pad')
+    })
+    expect(fired).toEqual([false, true, false])
+  })
+
   it('leaves CPU drivers a race that they can finish cleanly', () => {
     const plans = KINDS.map((k, i) => {
       const plan = { ...ONE[k] }
