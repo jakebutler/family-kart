@@ -103,13 +103,56 @@ const up = new T.Vector3(0, 1, 0)
  */
 const unframe = new T.Matrix4()
 
+/**
+ * A growing list of plain numbers. A course needs millions of them, and lists
+ * of the usual sort keep the browser busy tidying up.
+ */
+export class Nums<A extends Float32Array | Uint32Array> {
+  length = 0
+  constructor(private list: A) {}
+
+  /** Makes room for `more` numbers and returns where they go. */
+  room(more: number) {
+    const at = this.length
+    const { list } = this
+    if (at + more > list.length) {
+      const Kind = list.constructor as new (n: number) => A
+      this.list = new Kind(Math.max(at + more, list.length * 2))
+      this.list.set(list)
+    }
+    this.length = at + more
+    return at
+  }
+
+  /** What is in it. It stands still, so read it before adding more. */
+  get all() {
+    return this.list.subarray(0, this.length) as A
+  }
+
+  get raw() {
+    return this.list
+  }
+
+  /** In threes. */
+  push(a: number, b: number, c: number, ...more: number[]) {
+    let i = this.room(3 + more.length)
+    const { list } = this
+    list[i++] = a
+    list[i++] = b
+    list[i++] = c
+    for (const n of more) list[i++] = n
+  }
+}
+const reals = (n: number) => new Nums(new Float32Array(n))
+const wholes = (n: number) => new Nums(new Uint32Array(n))
+
 export class Bag {
-  pos: number[] = []
-  col: number[] = []
-  fx: number[] = []
-  idx: number[] = []
+  pos = reals(96)
+  col = reals(96)
+  fx = reals(128)
+  idx = wholes(96)
   /** Road only: a corner's number, metres right of the middle and its code. */
-  lane: number[] = []
+  lane = reals(6)
   kind: number = KIND.plain
   /** 0..1: how far wind moves it. */
   sway = 0
@@ -144,22 +187,22 @@ export class Bag {
 
   /** Forgets every shape, and keeps the pen. */
   empty() {
-    this.pos = []
-    this.col = []
-    this.fx = []
-    this.idx = []
-    this.lane = []
+    this.pos = reals(96)
+    this.col = reals(96)
+    this.fx = reals(128)
+    this.idx = wholes(96)
+    this.lane = reals(6)
   }
 
   /** Turns what was drawn since `from` within the frame of the last `place`. */
   rework(from: number, turn: (v: T.Vector3) => void) {
     if (this.set) unframe.copy(this.frame).invert()
     for (let i = from; i < this.pos.length; i += 3) {
-      v3.fromArray(this.pos, i)
+      v3.fromArray(this.pos.raw, i)
       if (this.set) v3.applyMatrix4(unframe)
       turn(v3)
       if (this.set) v3.applyMatrix4(this.frame)
-      v3.toArray(this.pos, i)
+      v3.toArray(this.pos.raw, i)
     }
   }
 
@@ -180,12 +223,12 @@ export class Bag {
     const k = shade * this.shade
     this.col.push(c.r * k, c.g * k, c.b * k)
     // Two effects share a byte: the halves of the range tell them apart.
-    this.fx.push(
-      this.cheer > 0 ? 0.5 + this.cheer / 2 : this.sway * 0.49,
-      this.phase,
-      this.kind / 16,
-      this.glow > 0 ? 0.5 + this.glow / 2 : this.wet * 0.49,
-    )
+    const at = this.fx.room(4)
+    const fx = this.fx.raw
+    fx[at] = this.cheer > 0 ? 0.5 + this.cheer / 2 : this.sway * 0.49
+    fx[at + 1] = this.phase
+    fx[at + 2] = this.kind / 16
+    fx[at + 3] = this.glow > 0 ? 0.5 + this.glow / 2 : this.wet * 0.49
     return i
   }
 
@@ -403,15 +446,18 @@ export function geometryOf(bags: readonly Bag[]) {
   let v = 0
   let at = 0
   for (const b of bags) {
-    pos.set(b.pos, v * 3)
-    col.set(b.col, v * 3)
+    pos.set(b.pos.all, v * 3)
+    col.set(b.col.all, v * 3)
+    const from = b.fx.raw
     for (let i = 0; i < b.fx.length; i++)
-      fx[v * 4 + i] = Math.round(clamp(b.fx[i], 0, 1) * 255)
-    for (let i = 0; i < b.idx.length; i++) idx[at + i] = b.idx[i] + v
+      fx[v * 4 + i] = Math.round(clamp(from[i], 0, 1) * 255)
+    const list = b.idx.raw
+    for (let i = 0; i < b.idx.length; i++) idx[at + i] = list[i] + v
+    const way = b.lane.raw
     for (let i = 0; lane && i < b.lane.length; i += 3) {
-      const k = (v + b.lane[i]) * 2
-      lane[k] = Math.round(clamp(b.lane[i + 1], -127, 127) * LANE_ACROSS)
-      lane[k + 1] = Math.round(b.lane[i + 2] * LANE_ALONG)
+      const k = (v + way[i]) * 2
+      lane[k] = Math.round(clamp(way[i + 1], -127, 127) * LANE_ACROSS)
+      lane[k + 1] = Math.round(way[i + 2] * LANE_ALONG)
     }
     v += b.pos.length / 3
     at += b.idx.length
