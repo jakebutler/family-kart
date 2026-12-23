@@ -10,6 +10,7 @@ import { HORIZON } from '../packages/view/gp/chase'
 import { buildGpKart } from '../packages/view/gp/karts'
 import { pointsOf } from '../packages/view/gp/rig'
 import { reach } from '../packages/view/gp/land'
+import '../packages/view/gp/all'
 import { plotCourse } from '../packages/view/gp/plot'
 import { capsOf } from '../packages/view/gp/quality'
 import {

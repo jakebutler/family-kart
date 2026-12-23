@@ -111,7 +111,8 @@ async function phase(page, current, timeout = 12000) {
 }
 async function fullSeats(tv, n) {
   await tv.waitForFunction(
-    (total) => document.querySelectorAll('.seat.occupied').length === total,
+    // Seats that the computer fills look taken as well. Count the phones.
+    (total) => document.querySelector('#count').textContent === total + ' / 4',
     n,
   )
 }
@@ -250,7 +251,8 @@ async function run() {
     ],
   })
   const tv = await pageFor('tv', { viewport: hostSize }, origins)
-  await tv.goto(local)
+  // The short circuit, so that three whole races fit in one rehearsal.
+  await tv.goto(local + '/host/?course=snow')
   await phase(tv, 'lobby')
   await tv.waitForSelector('#qr svg')
   await tv.locator('#demo:enabled').waitFor()
@@ -280,7 +282,7 @@ async function run() {
   assert.match(room, /^[A-Z]{4}$/)
   const phoneOrigin = useLAN ? lan : local
   const link = phoneOrigin + '/pad/?room=' + room
-  const qr = renderSVG(lan + '/pad/?room=' + room, { border: 4, ecc: 'M' })
+  const qr = renderSVG(lan + '/pad/?room=' + room, { border: 2, ecc: 'M' })
   assert(
     await tv.locator('#qr').evaluate((el, expected) => {
       const holder = document.createElement('div')

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compileTrack } from '../packages/gp/track'
 import { COURSES } from '../packages/gp/courses'
+import '../packages/view/gp/all'
 import { plotCourse, plotSteps } from '../packages/view/gp/plot'
 import { capsOf } from '../packages/view/gp/quality'
 import { Signs } from '../packages/view/gp/signs'

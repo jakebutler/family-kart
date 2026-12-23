@@ -186,6 +186,8 @@ export function look(track: GpTrack): (p: GpSample) => Look {
   const wave: Look = {
     // Long bands and no patches: the foam that streams over it does the rest.
     kind: MAT.plain,
+    worn: 0,
+    flow: true,
     paint: (_p, u) =>
       ['#2cc4c9', '#35cdd0', '#3ed4d5'][
         Math.min(2, Math.floor(Math.abs(u) * 3))

@@ -398,10 +398,11 @@ header {
   color: #dcebff;
 }
 #cupMove[data-move='up'] {
-  color: #8dffc1;
-}
-#cupMove[data-move='down'] {
-  color: #ffc0b8;
+  justify-self: start;
+  padding: 0.3em 0.6em;
+  border-radius: 9em;
+  background: #5df39a;
+  color: #06331d;
 }
 #cupPoints {
   grid-area: points;

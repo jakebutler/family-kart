@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { dropPhotos, face, hangPhoto, hasPhoto } from '../../contracts/faces'
+import { dropPhotos, hangPhoto, hasPhoto } from '../../contracts/faces'
 import { season } from '../../contracts/holiday'
 import { buildKart, dropKart, type Mood } from '../kart'
 
@@ -27,6 +27,10 @@ class Studio {
     const rim = new T.DirectionalLight('#9fd0ff', 1.3)
     rim.position.set(6, 5, 7)
     this.scene.add(new T.HemisphereLight('#f4f8ff', '#a9a4c4', 1.9), key, rim)
+  }
+
+  get lost() {
+    return this.gl.getContext().isContextLost()
   }
 
   private model(look: number) {
@@ -77,6 +81,8 @@ class Studio {
     this.cam.position.set(-0.27 * far, y + 0.1 * far, mid.z - 0.95 * far)
     this.cam.lookAt(mid.x, y - 0.02, mid.z)
     this.render(PHOTO, PHOTO)
+    // A phone may take the 3D away at any time. That would be an empty photo.
+    if (this.lost) throw new Error('No 3D')
     return this.gl.domElement.toDataURL('image/webp', 0.9)
   }
 
@@ -122,6 +128,7 @@ let studio: Studio | null | undefined
 let rest = 0
 /** The stage, or null where there is no 3D. It closes when nobody needs it. */
 function open() {
+  if (studio?.lost) studio = null
   if (studio === undefined || (studio === null && !rest)) {
     try {
       studio = new Studio()
@@ -171,8 +178,15 @@ export function takePhotos(looks: readonly number[]) {
 /** Takes the photos on show again, after everybody has changed clothes. */
 export const redress = () => takePhotos(dropPhotos())
 
-/** Turns a kart on a stand until `stop` is called. */
-export function turntable(canvas: HTMLCanvasElement, first: number) {
+/**
+ * Turns a kart on a stand until `stop` is called. `live` hears whether there
+ * is a kart to see: not before the first picture, and never without 3D.
+ */
+export function turntable(
+  canvas: HTMLCanvasElement,
+  first: number,
+  live: (on: boolean) => void,
+) {
   let look = first
   let yaw = 0.55
   let frame = 0
@@ -192,14 +206,12 @@ export function turntable(canvas: HTMLCanvasElement, first: number) {
     const stage = open()
     if (!stage) {
       cancelAnimationFrame(frame)
-      const flat = document.createElement('div')
-      flat.className = 'stand-flat'
-      flat.innerHTML = face(look)
-      canvas.replaceWith(flat)
+      live(false)
       return
     }
     const joy = now < glad && !calm ? 1 : 0
     stage.stand(canvas, look, yaw, calm ? 0 : now * 0.06, { joy }, 5)
+    live(!stage.lost)
   }
   // A phone held upright shows the page turned on its side.
   const along = (e: PointerEvent) => {

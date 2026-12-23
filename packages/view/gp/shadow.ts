@@ -105,6 +105,13 @@ export class SunShadow {
     lit.uNearMap.value = this.near.depthTexture
   }
 
+  /** Something else that stands still and casts a shadow. */
+  also(geo: T.BufferGeometry) {
+    const mesh = new T.Mesh(geo, this.paint)
+    mesh.frustumCulled = false
+    this.scene.add(mesh)
+  }
+
   /** Points a camera from the sun and says how the scene lies in its view. */
   private face(cam: T.OrthographicCamera, dir: T.Vector3) {
     const top = Math.abs(dir.y) > 0.98 ? north : up
@@ -261,6 +268,8 @@ export class SunShadow {
     const hue = gl.getClearColor(new T.Color())
     const alpha = gl.getClearAlpha()
     gl.setClearColor(0x000000, 1)
+    // Only the course itself shades corners and holds water.
+    for (const m of this.scene.children) m.visible = m === this.solid
     this.solid.material = heights
     const maps = [tall, 0.25].map((y) => {
       cam.near = -y
@@ -273,6 +282,7 @@ export class SunShadow {
       return t
     })
     this.solid.material = this.paint
+    for (const m of this.scene.children) m.visible = true
     const open = (this.open = new T.WebGLRenderTarget(1024, 1024, {
       type: T.HalfFloatType,
       minFilter: T.LinearFilter,

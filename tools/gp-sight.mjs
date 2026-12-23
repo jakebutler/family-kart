@@ -107,18 +107,27 @@ async function course(key, pages) {
 async function list() {
   const keys = readdirSync(TABLES)
     .map((f) => f.replace('.ts', ''))
-    .filter((f) => f !== 'index')
+    .filter((f) => f !== 'index' && f !== 'all')
   await save(
-    `${TABLES}/index.ts`,
+    `${TABLES}/all.ts`,
     'CourseSight',
     '../sight',
     `${keys.map((k) => `import { ${k} } from './${k}'`).join('\n')}
 
-/**
+/** The same without a download. For \`gp/all.ts\`. */
+export const ALL_SIGHTS: Record<string, CourseSight> = { ${keys} }`,
+  )
+  await save(
+    `${TABLES}/index.ts`,
+    'CourseSight',
+    '../sight',
+    `/**
  * What can be seen from where, by course. A course without a table, or one
  * that changed since, is drawn in full.
  */
-export const SIGHTS: Record<string, CourseSight | undefined> = { ${keys} }`,
+export const SIGHTS: Record<string, () => Promise<CourseSight>> = {
+  ${keys.map((k) => `${k}: async () => (await import('./${k}')).${k},`).join('\n')}
+}`,
   )
 }
 

@@ -171,6 +171,7 @@ diffuseColor.a = uFade * (0.34 + 0.6 * edge);
     for (const m of this.view.rig.meshes) {
       m.removeFromParent()
       m.geometry.dispose()
+      m.skeleton.dispose()
     }
     this.view.rig.material.dispose()
     this.solid.removeFromParent()

@@ -1,4 +1,4 @@
-import { join, type JoinError, type Pad } from 'joinstick/client'
+import type { Pad } from 'joinstick/client'
 import { el, randomId, type Status } from '../../packages/contracts'
 import {
   gpCoinSvg,
@@ -17,6 +17,7 @@ import {
   gpAutoGas,
   gpHelp,
   gpPadState,
+  gpLevelTilt,
   gpTiltOn,
   gpTiltSteer,
   mountGpPad,
@@ -24,9 +25,10 @@ import {
 } from './gp-controls'
 import { mountStick } from './stick'
 import { mountControls } from './steering'
-import { cameraMessage, cameraState, closeCamera } from './camera'
+import { cameraMessage, cameraState, closeCamera, onBusy } from './camera'
 import { cupLine, statusHud, racingStatus } from './hud'
 import { driverStatus, favorite, mountDriver } from './driver'
+import { enter, PATIENCE, SLOW } from './enter'
 
 const button = (id: string) => el<HTMLButtonElement>(id)
 const codeInput = el<HTMLInputElement>('room')
@@ -194,26 +196,32 @@ function identify() {
   lastHello = performance.now()
   pad.send({ t: 'hello', v: 1, token, look: favorite() })
 }
-const mirror = button('mirror')
-function setHand(mirrored: boolean) {
-  controller.classList.toggle('mirrored', mirrored)
-  mirror.setAttribute('aria-pressed', String(mirrored))
-}
-setHand(remember('kart:mirrored') === '1')
-mirror.onclick = () => {
-  if (!prompt.hidden || mirror.hidden) return
+const mirror = el<HTMLInputElement>('mirrorOn')
+mirror.checked = remember('kart:mirrored') === '1'
+controller.classList.toggle('mirrored', mirror.checked)
+mirror.onchange = () => {
   clear()
-  const flipped = !controller.classList.contains('mirrored')
-  setHand(flipped)
-  remember('kart:mirrored', flipped ? '1' : '')
+  controller.classList.toggle('mirrored', mirror.checked)
+  remember('kart:mirrored', mirror.checked ? '1' : '')
 }
+const settings = button('settings')
+const panel = el('settingsPanel')
+function openSettings(open: boolean) {
+  if (panel.hidden === !open) return
+  clear()
+  panel.hidden = !open
+  ;(open ? button('settingsDone') : settings).focus({ preventScroll: true })
+}
+settings.onclick = () => prompt.hidden && openSettings(true)
+button('settingsDone').onclick = () => openSettings(false)
 const controlsEnabled = () =>
   !!(
     connected &&
     status &&
     !status.finished &&
     status.phase !== 'results' &&
-    prompt.hidden
+    prompt.hidden &&
+    panel.hidden
   )
 const wheel = mountControls(
   { left: button('left'), right: button('right'), brake: button('brake') },
@@ -232,18 +240,28 @@ const stick = mountStick(
   el('stick'),
   controller,
   () => status?.engine === 'gp' && controlsEnabled(),
-  send,
+  () => send(),
   () => !!(status?.gp?.gliding || status?.gp?.swimming),
 )
-mountGpPad(send, () => use++)
-mountDriver((look) => {
-  if (pad && status) pad.send({ t: 'look', gen: status.gen, look })
+mountGpPad(
+  () => send(),
+  () => use++,
+)
+onBusy(() => {
+  if (pad && status) pad.send({ t: 'busy', gen: status.gen })
 })
-function send() {
+mountDriver(
+  (look) => {
+    if (pad && status) pad.send({ t: 'look', gen: status.gen, look })
+  },
+  () => !desiredReady && ready.click(),
+)
+/** `neutral` leaves out the tilt, which never rests at zero by itself. */
+function send(neutral = false) {
   if (!connected || !pad || !status || pad.status !== 'connected') return
   const gp = status.engine === 'gp'
   const wheelNow = wheel.input()
-  const tilt = gp && gpTiltOn() ? gpTiltSteer() : 0
+  const tilt = gp && gpTiltOn() && !neutral ? gpTiltSteer() : 0
   const thumb = stick.input()
   const steer = gp && thumb.active ? thumb.steer : tilt || wheelNow.steer
   // Send both axes together even before takeoff. Only glide physics uses pitch.
@@ -277,7 +295,7 @@ function clear() {
   stick.clear()
   clearGpPad()
   wheel.clear()
-  if (!steer && !brake) send()
+  if ((!steer && !brake) || gpTiltOn()) send(true)
 }
 controller.addEventListener('contextmenu', (e) => e.preventDefault())
 window.addEventListener('blur', clear)
@@ -358,6 +376,7 @@ function showGiftHint() {
 function draw() {
   if (!status) return
   const { phase, finished } = status
+  const gp = status.engine === 'gp'
   if (controller.hidden) {
     controller.hidden = false
     lockViewport(true)
@@ -367,11 +386,13 @@ function draw() {
   document.body.dataset.ready = String(status.ready)
   document.body.dataset.connected = String(connected)
   statusHud(status, connected)
-  mirror.hidden = !connected || finished || phase !== 'lobby'
+  settings.hidden =
+    !connected || finished || !(phase === 'lobby' || (gp && phase === 'pause'))
+  if (settings.hidden) openSettings(false)
   ready.hidden =
     !connected || finished || (phase !== 'lobby' && phase !== 'pause')
   ready.setAttribute('aria-pressed', String(status.ready))
-  ready.textContent = status.ready ? '✓ Ready' : 'Ready'
+  ready.textContent = status.ready ? '✓ Ready!' : 'Ready'
   const result = finished || phase === 'results'
   el('status').textContent = !connected
     ? 'Reconnecting…'
@@ -381,7 +402,9 @@ function draw() {
         ? 'Race paused'
         : phase === 'lobby'
           ? status.ready
-            ? 'Waiting for start'
+            ? status.remote
+              ? 'Nearly there'
+              : 'Look at the TV'
             : status.mode === 'battle'
               ? 'Protect balloons'
               : 'Try the arrows'
@@ -410,23 +433,20 @@ function draw() {
           ? 'Find a gift'
           : 'Release on gold'
   for (const key of controls) button(key).disabled = !connected || result
-  const gp = status.engine === 'gp'
-  showGpPad(
-    gp,
-    gp && phase === 'race' && !finished,
-    gp && (phase === 'lobby' || phase === 'pause'),
-  )
+  showGpPad(gp, gp && phase === 'race' && !finished)
   gift.hidden =
     gp || !connected || !status.party || phase !== 'race' || finished
   controller.classList.toggle('party', !gift.hidden)
   if (gp) {
     if (phase === 'lobby' && !status.ready)
-      el('status').textContent = 'Try the stick'
+      el('status').textContent = 'Tap Ready to race'
     el('auto').hidden = true
     el('mode').textContent = gpAutoGas() ? 'Auto gas' : 'Hold GAS'
     el('extra').textContent = gpAutoGas()
-      ? 'Steer, and brake for tight bends'
+      ? 'Auto gas is on. You just steer.'
       : 'Hold GAS to drive'
+    if (phase === 'lobby' && status.ready)
+      el('extra').textContent = 'It starts when everyone is ready'
     // Between two races of a cup: where to next, and how it stands.
     const table = phase === 'lobby' ? cupLine(status) : ''
     if (table) {
@@ -571,13 +591,9 @@ async function connect(code: string, requested?: number) {
   const slot = requested ?? (Number(remember(key + ':slot')) || undefined)
   token = remember(key + ':token') || randomId()
   try {
-    const p = await join({ server: location.origin, room: code, slot }).catch(
-      (e: JoinError) => {
-        // The host may have released a remembered seat and reassigned it.
-        if (!requested && slot && e.code === 'slot-taken' && e.free?.length)
-          return join({ server: location.origin, room: code })
-        throw e
-      },
+    const p = await enter(
+      { server: location.origin, room: code, slot },
+      !!requested,
     )
     pad = p
     startedAt = performance.now()
@@ -606,6 +622,10 @@ async function connect(code: string, requested?: number) {
         ) {
           exit('')
           void connect(code, next)
+          return
+        }
+        if ('later' in data && data.later) {
+          exit('The others are driving. Tap Join room when they are done.')
           return
         }
         exit(
@@ -656,8 +676,10 @@ async function connect(code: string, requested?: number) {
         if (state.engine === 'gp') paintGpPad(state)
         return
       }
-      if (newEpoch) clear()
-      else if (state.finished) clear()
+      if (newEpoch) {
+        if (state.phase === 'countdown') gpLevelTilt()
+        clear()
+      } else if (state.finished) clear()
       draw()
       cameraState(state)
     })
@@ -680,12 +702,17 @@ window.setInterval(() => {
   if (!pad || document.hidden || pad.status !== 'connected') return
   if (connected) {
     send()
+    if (status?.gp?.roulette) paintGpPad(status)
     return
   }
+  // A TV that builds a course is deaf for a while. If the game there is shut,
+  // the server says so.
   const now = performance.now()
-  if (now - startedAt > 6500)
-    exit('Host is offline. Reopen the game on the laptop.')
+  if (now - startedAt > PATIENCE)
+    exit('The TV does not answer. Reload the game there, then join again.')
   else if (now - lastHello > 500) identify()
+  if (pending && now - startedAt > SLOW)
+    button('join').textContent = 'Waiting for the TV…'
 }, 100)
 codeInput.oninput = () => {
   codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z]/g, '')

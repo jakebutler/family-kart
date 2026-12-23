@@ -77,7 +77,7 @@ function antlers(c: Clay) {
         0.022,
       ] as const
     }).map(([a, b, d, e, g]) => [a, b, d, e, g]),
-    { steps: 9, sides: 6, across: [0, 0, 1] },
+    { steps: 7, sides: 4, across: [0, 0, 1] },
   )
   c.both((p) => {
     p.skin(
@@ -89,7 +89,7 @@ function antlers(c: Clay) {
         [0.46, 0.56, 0.02, 0.03],
         [0.42, 0.68, 0, 0.006],
       ],
-      { steps: 7, sides: 7 },
+      { steps: 5, sides: 5 },
     )
     p.skin(
       ['#a87442', '#c99a63'],
@@ -98,7 +98,7 @@ function antlers(c: Clay) {
         [0.2, 0.34, 0.02, 0.032],
         [0.22, 0.46, 0.02, 0.006],
       ],
-      { steps: 3, sides: 6 },
+      { steps: 3, sides: 5 },
     )
     p.skin(
       ['#a87442', '#c99a63'],
@@ -107,7 +107,7 @@ function antlers(c: Clay) {
         [0.58, 0.4, 0.04, 0.03],
         [0.66, 0.52, 0.04, 0.006],
       ],
-      { steps: 3, sides: 6 },
+      { steps: 3, sides: 5 },
     )
     p.ball('#ffcb2f', 0.3, -0.08, -0.03, 0.055)
   })

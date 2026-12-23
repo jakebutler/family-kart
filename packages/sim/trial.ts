@@ -22,11 +22,14 @@ export function dealTrial(race: Race) {
   }
 }
 
-/** How close to the staff driver earns gold, silver and bronze. */
+/**
+ * How close to the staff driver earns gold, silver and bronze. On the family
+ * level a first try with a late thumb and no items still wins bronze.
+ */
 const MARGIN: Record<Skill, [number, number, number]> = {
-  easy: [1.03, 1.1, 1.24],
-  normal: [1.01, 1.06, 1.16],
-  hard: [1, 1.035, 1.1],
+  easy: [1.04, 1.15, 1.4],
+  normal: [1.02, 1.08, 1.22],
+  hard: [1, 1.04, 1.12],
 }
 export const MEDALS = ['gold', 'silver', 'bronze'] as const
 export type Medal = (typeof MEDALS)[number]
