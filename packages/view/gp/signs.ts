@@ -135,7 +135,8 @@ export class Signs {
 
   /**
    * A picture that `draw` paints on a canvas of 512 by 128 times `tall`. Give
-   * the same `key` to show one picture in several places.
+   * the same `key` to show one picture in several places. `part` cuts out a
+   * share of its width, so that short words need not have a slot each.
    */
   picture(
     key: string,
@@ -147,9 +148,13 @@ export class Signs {
     yaw: number,
     w: number,
     h: number,
-    { back = false, lit = false } = {},
+    {
+      back = false,
+      lit = false,
+      part = [0, 1] as readonly [from: number, to: number],
+    } = {},
   ) {
-    this.place(this.slot(key, tall, lit, draw), x, y, z, yaw, w, h, back)
+    this.place(this.slot(key, tall, lit, draw), x, y, z, yaw, w, h, back, part)
   }
 
   private place(
@@ -161,6 +166,7 @@ export class Signs {
     w: number,
     h: number,
     back: boolean,
+    [u0, u1]: readonly [number, number] = [0, 1],
   ) {
     const rx = Math.cos(yaw) * (w / 2)
     const rz = Math.sin(yaw) * (w / 2)
@@ -180,7 +186,7 @@ export class Signs {
           y + (h / 2) * b,
           z + rz * a * flip + oz,
         )
-        this.at.push([slot, (a + 1) / 2, (b + 1) / 2])
+        this.at.push([slot, a < 0 ? u0 : u1, (b + 1) / 2])
       }
       this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3)
     }

@@ -208,7 +208,7 @@ export class Grass {
         const y = A.y + B.y * u + C.y * w
         const z = A.z + B.z * u + C.z * w
         const d = beside.get(key(x, z)) ?? 99
-        if (hash(s * 5.3) > 1.15 - d / 26) continue
+        if (hash(s * 5.3) > 1.15 - d / 26 || turf.bare?.(x, z)) continue
         const cell = key((x / CELL) * 4, (z / CELL) * 4)
         let home = homes.get(cell)
         if (!home) homes.set(cell, (home = []))
