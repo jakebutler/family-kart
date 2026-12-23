@@ -21,6 +21,16 @@ import {
   RED,
   STONE,
 } from './palette'
+import {
+  atRing,
+  events,
+  furnish,
+  NAMES,
+  NICHE,
+  RING,
+  type Storey,
+  storeyAt,
+} from './storeys'
 
 const {
   spiral: [FOOT, CROWN],
@@ -36,6 +46,9 @@ const DOOR = 676
 export const ROOF_Y = 47
 const SLAB = 1.5
 
+/** Little daylight comes in under the roofs: walls and ceilings bring some. */
+const UNDER = 0.2
+
 /** How far the copper eave reaches out, 0 to 1. */
 const eave = (s: number) => ease(584, 624, s)
 
@@ -47,7 +60,8 @@ function floorOf(p: GpSample, k: number): Rib[] {
   const flap = p.s > CROWN - 4 ? ease(CROWN - 4, LIP, p.s) : 0
   const e = 0.6 + g * 6
   const drop = SLAB + g * 0.7
-  const rafter = k % 2 ? DEEP : '#c4553b'
+  // The ceiling belongs to the storey below.
+  const rafter = storeyAt(p.s - TURN).rafters[k % 2]
   const out: Rib[] = [
     [r, 0, GOLD],
     [r + 0.6, 0, RED],
@@ -55,8 +69,8 @@ function floorOf(p: GpSample, k: number): Rib[] {
     [r + 0.6 + (e - 0.6) * 0.5, -0.75 - g * 1.05, COPPER[(k + 1) % 3]],
     [r + 0.6 + (e - 0.6) * 0.86, -0.75 - g * 1.4, COPPER[2]],
     [r + e + 0.1, -0.75 - g * 0.95, GOLD],
-    [r + e + 0.1, -drop + 0.05, rafter, KIND.wood],
-    [r + 0.6, -SLAB, rafter, KIND.wood],
+    [r + e + 0.1, -drop + 0.05, rafter, KIND.wood, UNDER],
+    [r + 0.6, -SLAB, rafter, KIND.wood, UNDER],
     [l, -SLAB, RED],
   ]
   // Off the wall, the roof has a left edge as well.
@@ -70,36 +84,42 @@ function floorOf(p: GpSample, k: number): Rib[] {
   return out
 }
 
-/** The wall of the tower, seen from the road. It goes down, so it faces right. */
+/**
+ * The wall of the tower, seen from the road, with a row of niches at its foot.
+ * It goes down, so it faces right.
+ */
 function wallOf(p: GpSample, k: number): Rib[] {
   const l = -reach(p, -1)
-  const upper = p.s >= UPPER
-  const top = upper ? ROOF_Y - p.y : TURN * 0.068 - SLAB + 0.3
-  const main = upper ? PLUM : CREAM
-  const band = upper ? '#4d2c57' : INK
-  const inside = p.s > HALL0 - 4 && p.s < HALL1 + 4
-  const out: Rib[] = [
-    [l, top, upper ? '#543062' : '#e9d2b0'],
-    [l, 11.2, DEEP],
-    [l, 10.4, upper ? '#7c4676' : PAPER],
-    [l, 8.8, GOLD],
-    [l, 8.5, band],
-    [l, 6.4, GOLD],
-    [l, 6.1, RED],
-    [l, 5.4, inside ? '#e9c26a' : main],
-    [l, 1, upper ? '#3d2348' : STONE[k % 3]],
+  const top = p.s >= UPPER ? ROOF_Y - p.y : TURN * 0.068 - SLAB + 0.3
+  const f = storeyAt(p.s)
+  const ring = atRing(p.s)
+  const high = ring ? 10.6 : NICHE.high
+  const deep = ring ? RING.deep : NICHE.deep
+  const at = (y: number) => Math.max(y, high)
+  return [
+    [l, top, f.wall, KIND.stucco, UNDER],
+    [l, at(11.2), f.wood],
+    [l, at(10.4), PAPER, KIND.plain, UNDER],
+    [l, at(8.8), GOLD],
+    [l, at(8.5), f.band, KIND.plain, UNDER],
+    [l, at(6.4), GOLD],
+    [l, at(6.1), f.wall, KIND.stucco, UNDER],
+    [l, high, f.wood],
+    [l - deep, high, k % 2 || ring ? f.back : tint(f), KIND.plain, UNDER],
+    [l - deep, 0, f.mat, KIND.wood, UNDER * 0.6],
     [l, 0, RED],
   ]
-  return out
 }
+/** Every other panel at the back of a niche is a little brighter. */
+const tint = (f: Storey) => f.panel ?? f.back
 
-/** Pillars, windows and brackets of one bay. +z faces the road. */
-function bay(b: Bag, far: boolean, n: number, upper: boolean, tall: number) {
-  const frame = upper ? '#3a2146' : '#7a3325'
+/** Pillar, brackets and upper windows of one bay. +z faces the road. */
+function bay(b: Bag, far: boolean, n: number, f: Storey, tall: number) {
   const wide = 6.1
-  // The pillar at the bay's edge, with its brackets.
+  const post = f.key === 'sky' || f.key === 'doors' ? f.wood : f.band
+  b.glow = 0.1
   b.tube(
-    RED,
+    f.key === 'cats' || f.key === 'drums' ? RED : post,
     -wide / 2,
     0,
     0.1,
@@ -111,79 +131,37 @@ function bay(b: Bag, far: boolean, n: number, upper: boolean, tall: number) {
     far ? 4 : 7,
     false,
   )
-  if (far) {
-    b.glow = 0.22
-    b.box(LAMP, 0.1, 3.1, 0.06, 3.4, 3.2, 0.14)
-    b.glow = 0
-    return
-  }
-  for (const y of [1, 5.6, 10.6])
-    b.box(GOLD, -wide / 2, y, 0.1, 1.06, 0.24, 1.06)
-  for (const [y, w, d] of [
-    [tall - 1.7, 1.5, 1.2],
-    [tall - 1.1, 2.5, 2],
-    [tall - 0.5, 3.6, 2.9],
-  ])
-    b.box(y > tall - 1 ? DEEP : RED, -wide / 2, y, d / 2 - 0.3, w, 0.46, d)
-  const kind = n % 4
-  if (kind === 1) {
-    // A round moon window with a branch of bamboo.
-    const disc = (r: number, z: number, c: string) =>
-      plate(
-        b,
-        c,
-        Array.from({ length: 14 }, (_, i) => {
-          const a = (i / 14) * Math.PI * 2
-          return [0.1 + Math.cos(a) * r, 3.2 + Math.sin(a) * r] as const
-        }),
-        0,
-        z,
-      )
-    disc(2.1, 0.16, frame)
-    b.glow = 0.24
-    disc(1.8, 0.2, upper ? '#ffc27a' : LAMP)
-    b.glow = 0
-    for (const [x, t] of [
-      [-0.7, 0.1],
-      [0.4, -0.06],
-      [0.95, 0.05],
+  b.glow = 0
+  if (!far) {
+    for (const y of [1, 5.6, 10.6])
+      b.box(GOLD, -wide / 2, y, 0.1, 1.06, 0.24, 1.06)
+    for (const [y, w, d] of [
+      [tall - 1.7, 1.5, 1.2],
+      [tall - 1.1, 2.5, 2],
+      [tall - 0.5, 3.6, 2.9],
     ])
-      b.box('#2f4a3a', x, 3.2, 0.24, 0.1, 3, 0.06, { z: t })
-    for (let i = 0; i < 6; i++)
       b.box(
-        '#2f4a3a',
-        -0.6 + (i % 3) * 0.7,
-        2.4 + i * 0.32,
-        0.25,
-        0.7,
-        0.12,
-        0.05,
-        { z: i % 2 ? 0.6 : -0.5 },
+        y > tall - 1 ? f.rafters[0] : f.rafters[1],
+        -wide / 2,
+        y,
+        d / 2 - 0.3,
+        w,
+        0.46,
+        d,
       )
-  } else {
-    // Sliding paper doors.
-    b.box(frame, 0.1, 3.15, 0.08, 4.1, 4.1, 0.2)
-    b.glow = 0.24
-    b.box(kind === 3 ? '#ffc27a' : LAMP, 0.1, 3.15, 0.14, 3.7, 3.7, 0.16)
-    b.glow = 0
-    for (let i = -1; i < 2; i++)
-      b.box(frame, 0.1 + i * 0.93, 3.15, 0.2, i ? 0.09 : 0.18, 3.7, 0.12)
-    for (let i = 0; i < 3; i++)
-      b.box(frame, 0.1, 2.2 + i * 0.92, 0.2, 3.7, 0.09, 0.12)
+    // Crests along the band.
+    for (const x of [-1.6, 0.1, 1.8]) {
+      b.box(f.crest, x, 7.45, 0.05, 0.9, 0.9, 0.12, { z: Math.PI / 4 })
+      b.box(f.band, x, 7.45, 0.1, 0.42, 0.42, 0.1, { z: Math.PI / 4 })
+    }
+    for (const x of [-1.5, 0.1, 1.7]) {
+      b.box(f.wood, x, 9.6, 0.05, 1, 1.1, 0.12)
+      b.glow = 0.24
+      b.box(f.lanterns[1], x, 9.6, 0.1, 0.76, 0.86, 0.1)
+      b.glow = 0
+    }
   }
-  // Gold crests along the dark band.
-  for (const x of [-1.6, 0.1, 1.8]) {
-    b.box(GOLD, x, 7.45, 0.05, 0.9, 0.9, 0.12, { z: Math.PI / 4 })
-    b.box(upper ? '#4d2c57' : INK, x, 7.45, 0.1, 0.42, 0.42, 0.1, {
-      z: Math.PI / 4,
-    })
-  }
-  for (const x of [-1.5, 0.1, 1.7]) {
-    b.box(frame, x, 9.6, 0.05, 1, 1.1, 0.12)
-    b.glow = 0.22
-    b.box(LAMP, x, 9.6, 0.1, 0.76, 0.86, 0.1)
-    b.glow = 0
-  }
+  furnish(b, far, n, f)
 }
 
 /** The storey below the first turn, seen from outside. */
@@ -278,7 +256,7 @@ function climb(stage: Stage) {
       if (k % 2 === 0) {
         const r = samples[i + 4]
         const few = (s: GpSample) =>
-          wallOf(s, k).filter((_, j) => [0, 1, 4, 5, 7, 9].includes(j))
+          wallOf(s, k).filter((_, j) => [0, 4, 6, 7, 8, 9, 10].includes(j))
         strip(far, p, r, few(p), few(r))
       }
     }
@@ -304,69 +282,54 @@ function climb(stage: Stage) {
   let n = 0
   for (let s = FOOT; s < CROWN - 8; s += 8, n++) {
     const p = stage.sample(s)
+    const f = storeyAt(s + 2)
     const upper = s >= UPPER
     const l = -reach(p, -1)
-    const inside = s > HALL0 - 8 && s < HALL1 + 4
     const tall = upper ? Math.min(14, ROOF_Y - p.y) : 12.7
-    stage.stand(stage.site(s, l, p.y), (b, far) => {
-      if (inside) screen(b, far, n)
-      else bay(b, far, n, upper, tall)
-    })
+    if (!atRing(s))
+      stage.stand(stage.site(s, l, p.y), (b, far) => bay(b, far, n, f, tall))
     // Posts along the rail hold up the floor above.
     if (!upper && s > FOOT + 6 && n % 2 === 0)
       stage.stand(stage.onRoad(s, reach(p, 1) + 0.6), (b, far) => {
-        b.tube(RED, 0, -0.6, 0, 0.34, 0, 12.8, 0, 0.3, far ? 4 : 7, false)
+        b.tube(
+          f.key === 'drums' ? RED : f.wood,
+          0,
+          -0.6,
+          0,
+          0.34,
+          0,
+          12.8,
+          0,
+          0.3,
+          far ? 4 : 7,
+          false,
+        )
         if (far) return
         b.box(GOLD, 0, 1.6, 0, 0.8, 0.2, 0.8)
-        b.box(DEEP, 0, 11.9, 0, 0.6, 0.5, 3.4)
-        b.box(RED, -1.4, 12.4, 0, 3.4, 0.4, 0.5)
+        b.box(f.rafters[0], 0, 11.9, 0, 0.6, 0.5, 3.4)
+        b.box(f.rafters[1], -1.4, 12.4, 0, 3.4, 0.4, 0.5)
       })
-    // Lanterns under the ceiling, or on the edge of the great roof.
-    const y = upper ? ROOF_Y - p.y - 1.4 : 12.4
-    if (y > 5.4)
+    // Lanterns hang low enough to light the road, in the colours of the storey.
+    const low = f.key === 'cats' || f.key === 'tea' ? 0 : 10
+    // None where they would hide the name of a storey.
+    const board = NAMES.some(([at]) => at > s - 2 && at < s + 22)
+    if (low && !board && s < CROWN - 20)
       stage.stand(stage.onRoad(s + 4, 0), (b, far) => {
-        for (const [x, c] of upper
-          ? [[-0.6, 1]]
-          : [
-              [-3.6, n % 2 ? 0 : 1],
-              [3.8, n % 2 ? 1 : 2],
-            ]) {
-          const long = upper ? Math.max(1, y - 9) : 2.4
-          if (!far) b.box('#3a2430', x, y - long / 2, 0, 0.06, long, 0.06)
-          lantern(b, far, x, y - long, 0, 0.85, LANTERN[c])
+        const roof = upper ? 13 : 12.4
+        for (const x of [-4.6, 4.4]) {
+          const odd = (n + (x > 0 ? 1 : 0)) % 2
+          if (!far)
+            b.box('#3a2430', x, (roof + low) / 2, 0, 0.06, roof - low, 0.06)
+          b.sway = 0.05
+          b.phase = hash(n + x)
+          lantern(b, far, x, low, 0, 0.95, f.lanterns[odd])
+          b.sway = 0
+          b.phase = 0
         }
       })
+    if (n % 2 === 0)
+      stage.lamp(stage.onRoad(s + 4, n % 4 ? 3 : -4), f.light, 15, 1.1, 6)
   }
-}
-
-/** Gold folding screens in the lantern hall. +z faces the road. */
-function screen(b: Bag, far: boolean, n: number) {
-  b.tube(RED, -3, 0, 0.1, 0.4, -3, 12.7, 0.1, 0.4, far ? 4 : 6, false)
-  for (let i = 0; i < 4; i++) {
-    b.glow = 0.12
-    b.box('#f0c65a', -2 + i * 1.35, 2.6, 0.7, 1.36, 3.4, 0.1, {
-      y: i % 2 ? 0.5 : -0.5,
-    })
-    b.glow = 0
-  }
-  if (far) return
-  // A crane, or a pine on a hill, across the panels.
-  if (n % 2) {
-    b.box(PAPER, -0.5, 2.6, 1.15, 1.7, 0.42, 0.06, { z: 0.35 })
-    b.box(PAPER, 0.55, 3.3, 1.15, 1.2, 0.3, 0.06, { z: 0.9 })
-    b.box(INK, -1.4, 2.3, 1.15, 0.6, 0.3, 0.06, { z: 0.2 })
-    b.box(RED, 0.95, 3.85, 1.17, 0.3, 0.2, 0.06)
-    for (const x of [-0.6, -0.2]) b.box(INK, x, 1.7, 1.15, 0.07, 1, 0.05)
-  } else {
-    b.box('#5b3226', 0, 2, 1.12, 0.3, 1.8, 0.06, { z: 0.25 })
-    for (const [x, y, w] of [
-      [-0.8, 3.2, 1.7],
-      [0.7, 2.8, 1.5],
-      [0.1, 3.8, 1.6],
-    ])
-      b.box('#3f7f5c', x, y, 1.16, w, 0.5, 0.06)
-  }
-  b.box(DUSK, 0, 0.75, 0.6, 5.6, 0.24, 1.3)
 }
 
 /** The three round roofs over the climb, and the spire with its gold rings. */
@@ -640,6 +603,7 @@ export function pagoda(stage: Stage) {
   crown(stage)
   brackets(stage)
   door(stage)
+  events(stage)
   // Its shadow falls over the streets beside it.
   const c = tower(stage)
   stage.land.cast(c.x, c.z, 44, 10, 0.4)

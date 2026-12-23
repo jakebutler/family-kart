@@ -18,8 +18,8 @@ import {
   PLUM,
   RED,
   STONE,
-  TIMBER,
 } from './palette'
+import { STOREYS, storeyAt } from './storeys'
 
 const { spiral, lane, hall, lip } = JAPANTOWN
 const [FOOT, CROWN] = spiral
@@ -164,23 +164,29 @@ export function look(): (p: GpSample) => Look {
     line: null,
     shoulder: (p, side) => pick(MOSS, p.i * 3 + side),
   }
-  // Polished boards inside gold edges. The upper turn is darker and richer.
-  const boards: Look = {
-    kind: KIND.wood,
-    paint: (p, _u, k) => {
-      const high = p.s > hall[1] + 14
+  // Every storey of the tower has boards of its own. No daylight meets them.
+  const boards = STOREYS.map((f): Look => ({
+    kind: f.key === 'sky' ? KIND.plain : KIND.wood,
+    glow: 0.15,
+    paint: (p, u, k) => {
       if (p.s >= hall[0] - 4 && p.s <= hall[1] + 4 && k < 2)
-        return pick(['#7f9a5e', '#8aa566'], Math.floor(p.i / 3) + k)
-      if (k === 0 || k === 4) return high ? '#7a3347' : '#8f3f2c'
-      return high
-        ? pick(['#a34a55', '#97434f', '#ae535c'], p.i * 1.3)
-        : pick(TIMBER, p.i * 1.3)
+        // Straw mats where the wrestlers live, with a dark hem.
+        return p.i % 6 === 0
+          ? '#3f5a44'
+          : pick(['#b9c67c', '#c4d08a'], Math.floor(p.i / 6) + k)
+      if (k === 0 || k === 4) return f.edge
+      if (f.key === 'drums') {
+        // Rings of sound, painted across the boards.
+        const v = (p.s + u * u * 5) % 14
+        if (v < 1.8) return '#fff0d0'
+      }
+      return pick(f.floor, p.i * 1.3)
     },
     kerb: () => GOLD,
     line: null,
     shoulder: () => BRASS,
     shoulderKind: KIND.plain,
-  }
+  }))
   const roof: Look = {
     kind: KIND.plain,
     paint: (p, u, k) => {
@@ -227,7 +233,7 @@ export function look(): (p: GpSample) => Look {
     if (s < 200) return mall
     if (s < 414) return s >= 340 ? curve : hills
     if (s < FOOT) return crooked
-    if (s < CROWN + 2) return boards
+    if (s < CROWN + 2) return boards[STOREYS.indexOf(storeyAt(s))]
     if (s < lip + 2) return roof
     if (s < 1212) return pond
     if (s < 1236) return bridge

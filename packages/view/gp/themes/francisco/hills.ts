@@ -1,6 +1,6 @@
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
-import { hang, pipe } from '../../shapes'
+import { ball, hang, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { bench, car, streetLamp, stringLights } from '../../town'
 import { tower } from './draw'
@@ -207,17 +207,64 @@ function backdrop(stage: Stage, taken: [number, number][]) {
         land.height(px + 3, pz + 4),
         land.height(px - 3, pz - 4),
       )
+      // Walls count when they look at the road, or up at the tower.
+      const seen = (turn: number) => {
+        const a = (turn * Math.PI) / 2 - yaw
+        const [nx, nz] = [Math.sin(a), Math.cos(a)]
+        const sees = (x: number, z: number) =>
+          (nx * (x - px) + nz * (z - pz)) / Math.hypot(x - px, z - pz)
+        return sees(near.p.x, near.p.z) > -0.1 || sees(c.x, c.z) > 0.25
+      }
       stage.plot.at(s).forEach((b, level) => {
         if (level && hash(seed * 5.3) < 0.25) return
         b.place(px, y, pz, yaw)
         // Whoever stands close to the road has a real front.
         if (near.d < 52 && !level) victorian(b, true, seed)
-        else hut(b, level === 1, seed)
+        else hut(b, level === 1, seed, seen)
         b.home()
       })
       if (hash(seed * 4.1) < 0.12)
         stage.lamp({ x: px + 5, y, z: pz + 7 }, '#ffb765', 13, 0.8, 5)
     }
+}
+
+/** An airship with news for travellers. Its side, at +z, carries the letters. */
+function airship(b: Bag, far: boolean) {
+  const n = far ? 9 : 20
+  b.kind = KIND.gloss
+  const hull = (x: number) =>
+    4.5 * Math.sqrt(Math.max(0, 1 - Math.abs(x / 13.6) ** 2.4))
+  const step = far ? 5.4 : 2.72
+  for (let x = -13.6; x < 13.5; x += step) {
+    const k = Math.round(x / step)
+    const tone = Math.abs(x + step / 2) > 10.6 ? RED : k % 2 ? PAPER : CREAM
+    b.tube(tone, x, 0, 0, hull(x), x + step, 0, 0, hull(x + step), n, false)
+  }
+  for (const [y, z, a] of [
+    [3.4, 0, 0],
+    [-3.4, 0, 0],
+    [0, 3.4, 1],
+    [0, -3.4, 1],
+  ])
+    b.box(RED, 11.4, y, z, 3.6, a ? 0.3 : 4, a ? 4 : 0.3, { z: 0.12 })
+  b.kind = KIND.plain
+  b.box(INK, -1, -4.9, 0, 6, 1.5, 2.2)
+  b.kind = KIND.glass
+  b.phase = 0.8
+  b.box('#ffd98a', -1, -4.8, 0, 5.2, 0.7, 2.3)
+  b.phase = 0
+  b.kind = KIND.plain
+  if (far) return
+  // The nose is a cat's, whiskers and all.
+  for (const s of [-1, 1]) {
+    b.cone(RED, -10.6, 2.4, s * 1.5, 1, 1.9, 4, 0.78, 1)
+    for (const y of [-0.4, 0.5])
+      b.tube(DUSK, -12.2, y, s * 1.6, 0.06, -13, y * 2, s * 4.4, 0.03, 3)
+    b.box(DUSK, -12.5, 0.9, s * 1.35, 0.5, 0.8, 0.5)
+  }
+  ball(b, '#ff9fb4', -13.6, 0, 0, 0.5, 0.4, 8, 5)
+  // It is tied to a roof, in case the fog comes back.
+  pipe(b, DUSK, hang([-1, -5.4, 0], [15, -9, 3], 1.6, 8), 0.07, 3)
 }
 
 export function plantHills(stage: Stage) {
@@ -277,6 +324,20 @@ export function hills(stage: Stage) {
   roofTop(stage)
   for (const s of CROSSINGS) crossStreet(stage, s)
   backdrop(stage, taken)
+  // Right over the street, where everybody looks who climbs it.
+  const ship = { ...stage.onRoad(306, -3), y: stage.sample(306).y + 21 }
+  stage.stand(ship, airship)
+  stage.signs.add(
+    'FOG DELAY: 1 MINUTE OR 1 SUMMER',
+    { back: INK, edge: GOLD, ink: CREAM, lit: true },
+    ship.x - Math.sin(ship.yaw) * 4.7,
+    ship.y,
+    ship.z + Math.cos(ship.yaw) * 4.7,
+    ship.yaw,
+    18,
+    3.6,
+    false,
+  )
   // Street lamps on alternating sides.
   let side = 1
   for (const s of [212, 232, 254, 290, 312, 352, 372, 420, 446, 474]) {

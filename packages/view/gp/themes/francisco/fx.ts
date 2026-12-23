@@ -18,6 +18,7 @@ import { SHELL } from '../../shells'
 import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { BEAT } from './cast'
 import { TAIKO } from './plaza'
+import { DOORS, opened } from './storeys'
 
 const { spiral, lip: LIP, lap: LAP, bowl } = JAPANTOWN
 const [FOOT, CROWN] = spiral
@@ -295,11 +296,39 @@ export function fx({
             '#ffd98a',
             (1 - u) ** 2 * 0.5,
           )
+      // On the drum floor the boards themselves shake.
+      if (here(FOOT - 24, 584))
+        for (const s of [534, 550, 566]) {
+          const d = spot(s, -reach(sample(s), -1) - 1.4)
+          shells.add(
+            SHELL.ring,
+            d.x,
+            d.p.y + 2.4,
+            d.z,
+            0,
+            2 + u * 12,
+            0.8,
+            2 + u * 12,
+            '#ffb35a',
+            (1 - u) ** 2 * 0.42,
+          )
+        }
+      // Paper doors slide away before the first kart gets there.
+      DOORS.forEach((s, i) => {
+        const near = here(s - 21, s + 7)
+        const want = near ? 1 : 0
+        const pace = near ? 5 : 1.7
+        opened[i] += Math.max(
+          -pace * f.dt,
+          Math.min(pace * f.dt, want - opened[i]),
+        )
+      })
       const now = Math.floor(f.t / BEAT)
       if (now !== lastBeat) {
         lastBeat = now
         for (const k of karts) {
-          if (k.wrapS > 80 && k.wrapS < LAP - 40) continue
+          const storey = k.wrapS > FOOT - 20 && k.wrapS < 578
+          if (k.wrapS > 80 && k.wrapS < LAP - 40 && !storey) continue
           for (const side of [-1, 1]) {
             const s = k.wrapS + 8 + Math.random() * 22
             const at = spot(s, side * (reach(sample(s), side) - 1.4))
@@ -355,6 +384,28 @@ export function fx({
         // Splashes round the floats of a kart that skims the bay.
         if (k.mode === 'glide' && k.y < 1.4 && k.y > -0.5 && chance(20, f.dt))
           motes.burst(SPRAY, 1, k.x, 0.1, k.z, 2, 2.4, k.vx * 0.4, k.vz * 0.4)
+      }
+
+      // Steam from the kettles and tea bowls.
+      if (here(780, 862) && chance(16 * few, f.dt)) {
+        const s = 806 + Math.floor(Math.random() * 6) * 8
+        const at = spot(s + rnd(1), -reach(sample(s), -1) - 1.2)
+        motes.add(STEAM, at.x, at.y + 2.6, at.z, rnd(0.5), 1.6, rnd(0.5), 1.5)
+      }
+      // Coins glitter in the shrine of the cats.
+      if (here(716, 800) && chance(10 * few, f.dt)) {
+        const s = 728 + Math.random() * 62
+        const at = spot(s, -reach(sample(s), -1) + 0.2)
+        motes.add(
+          TWINKLE,
+          at.x,
+          at.y + 1 + Math.random() * 3.6,
+          at.z,
+          0,
+          0,
+          0,
+          0.7,
+        )
       }
 
       // Steam from the bowl and the stalls.

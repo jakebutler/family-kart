@@ -56,6 +56,8 @@ const laps: LapSky[] = [
     at: [150, 38],
     cloud: '#5a5aa4',
     cover: 0.3,
+    // A shower has just passed: every lantern shines twice.
+    wet: 0.85,
   },
 ]
 
