@@ -57,8 +57,8 @@ export const SEGUNDO = {
   lip: 646,
   /** End of the drop below the lip. */
   dunes: 688,
-  water: [800, 1000],
-  bluff: 1090,
+  water: [800, 1020],
+  bluff: 1110,
   /** Middle of the taxiway that crosses above the road. */
   bridge: 1236,
 } as const
@@ -74,16 +74,19 @@ const SECTIONS: GpSection[] = [
   { key: 'runway', name: 'Runway 25 Left', s0: 506, s1: LIP },
   { key: 'flight', name: 'Over the Dunes', s0: LIP, s1: WATER0 },
   { key: 'splash', name: 'Dockweiler Splash', s0: WATER0, s1: WATER1 },
-  { key: 'beach', name: 'Beach Fires', s0: WATER1, s1: 1090 },
-  { key: 'home', name: 'Final Approach', s0: 1090, s1: LAP },
+  { key: 'beach', name: 'Beach Fires', s0: WATER1, s1: 1120 },
+  { key: 'home', name: 'Final Approach', s0: 1120, s1: LAP },
 ]
 
 const ROAD_Y: Keys = [
   [0, 13],
   [40, 14],
-  [72, 13],
-  [112, 7.4],
-  [128, 6.6],
+  [78, 13.4],
+  [90, 13],
+  [100, 12.4],
+  [104, 11],
+  [124, 6.8],
+  [134, 6.6],
   [160, 6.6],
   // The belt climbs, then a chute drops onto the apron.
   [208, 10.8],
@@ -108,14 +111,14 @@ const ROAD_Y: Keys = [
   [822, -7],
   [860, -8],
   [900, -6.6],
-  [944, -7.6],
-  [974, -6],
-  [1002, 0.8],
-  [1018, 1],
-  [1036, 3.2],
-  [1048, 1.2],
-  [1088, 1.6],
-  [1180, 11.6],
+  [950, -7.8],
+  [994, -6],
+  [1022, 0.8],
+  [1038, 1],
+  [1056, 3.2],
+  [1068, 1.2],
+  [1106, 1.6],
+  [1192, 11.6],
   [1216, 12.4],
   [1250, 12],
   [LAP, 13],
@@ -124,6 +127,11 @@ const ROAD_Y: Keys = [
 /** Smoothing half-width in metres. Ramps and lips stay crisp. */
 const ROAD_SOFT: Keys = [
   [0, 9],
+  [84, 8],
+  [96, 2],
+  [104, 3],
+  [116, 6],
+  [130, 9],
   [240, 8],
   [286, 8],
   [366, 6],
@@ -135,12 +143,12 @@ const ROAD_SOFT: Keys = [
   [654, 1],
   [688, 4],
   [700, 7],
-  [960, 7],
-  [990, 4],
-  [1020, 5],
-  [1032, 1.5],
-  [1042, 1.5],
-  [1052, 6],
+  [980, 7],
+  [1010, 4],
+  [1040, 5],
+  [1052, 1.5],
+  [1062, 1.5],
+  [1072, 6],
   [LAP, 9],
 ]
 
@@ -159,13 +167,13 @@ const LEFT_W: Keys = [
   [502, 9],
   [520, 13],
   [LIP, 13],
-  [664, 17],
-  [790, 17],
+  [664, 16],
+  [790, 16],
   [830, 14],
-  [980, 13],
-  [1004, 12],
-  [1080, 12],
-  [1100, 9],
+  [1000, 13],
+  [1024, 12],
+  [1140, 12],
+  [1156, 9],
   [LAP, 9.5],
 ]
 
@@ -174,11 +182,11 @@ const RIGHT_W: Keys = LEFT_W
 function attrAt(s: number): Attr {
   const a: Attr = { ...PLAIN }
   const [hall0, hall1] = SEGUNDO.hall
-  if (s < hall0) a.line = s < 40 ? 0 : 0
-  else if (s < hall1) {
+  if (s < hall0) {
+    if (s >= 90 && s < 100) a.zones |= GP_ZONE.ramp
+  } else if (s < hall1) {
     a.wall = 'cliff'
     a.leftShoulder = a.rightShoulder = 0.6
-    if (s < 160) a.level = 0
   } else if (s < SEGUNDO.tail) {
     if (s > 300) {
       a.level = 1
@@ -205,13 +213,12 @@ function attrAt(s: number): Attr {
     a.wall = 'none'
     a.surface = 'water'
     a.zones |= GP_ZONE.water
-    if (s < 940) a.zones |= GP_ZONE.glide
-    if (s >= 980) a.zones |= GP_ZONE.ramp
+    if (s < 920) a.zones |= GP_ZONE.glide
+    if (s >= 1000) a.zones |= GP_ZONE.ramp
     a.line = s > 900 ? -2 : 0
   } else if (s < SEGUNDO.bluff) {
-    a.surface = 'dirt'
-    if (s < 1008) a.zones |= GP_ZONE.ramp
-    if (s >= 1024 && s <= 1036) a.zones |= GP_ZONE.ramp
+    if (s < 1028) a.zones |= GP_ZONE.ramp
+    if (s >= 1044 && s <= 1056) a.zones |= GP_ZONE.ramp
   } else if (s < 1188) a.line = 0
   else if (s < 1254) {
     a.line = -3.5
@@ -243,6 +250,20 @@ const DECKS: GpDeck[] = [
       [SEGUNDO.nose, UPPER + 1.2],
     ],
   },
+  // Up the lifeguards' ramp and off the end.
+  {
+    s0: 1074,
+    s1: 1116,
+    lat0: 5.2,
+    lat1: 11.6,
+    rail: true,
+    rise: [
+      [1074, 0],
+      [1090, 3.2],
+      [1106, 3.2],
+      [1116, 4],
+    ],
+  },
 ]
 
 const BLOCKS: GpBlock[] = [
@@ -256,20 +277,20 @@ const BLOCKS: GpBlock[] = [
     lat1: 1.8,
     look: 'galley',
   },
-  { s0: 1062, s1: 1070, lat0: -6.4, lat1: -2.4, look: 'bonfire' },
-  { s0: 1078, s1: 1086, lat0: 2.4, lat1: 6.4, look: 'bonfire' },
+  { s0: 1080, s1: 1087, lat0: -7, lat1: -3, look: 'bonfire' },
+  { s0: 1100, s1: 1107, lat0: -2, lat1: 2, look: 'bonfire' },
 ]
 
 function boxes(): GpBoxRow[] {
   return [
-    { id: 0, s: 88, lanes: [-6, -2, 2, 6] },
-    { id: 1, s: 244, lanes: [-6, -2, 2, 6] },
+    { id: 0, s: 80, lanes: [-6, -2, 2, 6] },
+    { id: 1, s: 264, lanes: [-6, -2, 2, 6] },
     { id: 2, s: 374, lanes: [-6, -2, 2, 6] },
     { id: 3, s: 548, lanes: [-9, -3, 3, 9] },
-    { id: 4, s: 730, lanes: [-9, -3, 3, 9], y: 19 },
+    { id: 4, s: 696, lanes: [-8, -2.6, 2.6, 8], y: 23.4 },
     { id: 5, s: 900, lanes: [-7, -2.4, 2.4, 7], y: -3.6 },
-    { id: 6, s: 1020, lanes: [-7, -2.4, 2.4, 7] },
-    { id: 7, s: 1170, lanes: [-6, -2, 2, 6] },
+    { id: 6, s: 1040, lanes: [-7, -2.4, 2.4, 7] },
+    { id: 7, s: 1184, lanes: [-6, -2, 2, 6] },
   ]
 }
 
@@ -301,19 +322,19 @@ function coinList() {
   )
   row(
     5,
-    930,
+    936,
     8,
     (i) => -5 + i,
     () => -4,
   )
   row(
     3,
-    1041,
+    1061,
     5,
     () => 0,
-    (i) => yAt(1036) + [1.2, 1.5, 0.9][i],
+    (i) => yAt(1056) + [1.2, 1.5, 0.9][i],
   )
-  row(4, 1108, 9, (i) => (i % 2 ? 3 : -3))
+  row(4, 1126, 7, (i) => (i % 2 ? 3 : -3))
   row(5, 1200, 9, () => -11)
   row(4, 1262, 7, () => 0)
   return coins
@@ -323,7 +344,7 @@ const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'arm' },
   { s: 330, kind: 'split' },
   { s: 620, kind: 'split' },
-  { s: 1010, kind: 'split' },
+  { s: 1034, kind: 'split' },
   { s: 0, kind: 'lap' },
 ]
 
@@ -337,7 +358,7 @@ export const JETS = 8
 /** Seconds between one jet and the next. */
 const GAP = 2
 /** Metres from the middle of the runway to the middle of a jet. */
-export const JET_LANE = 23
+export const JET_LANE = 22
 
 function jets(): GpHazardPlan[] {
   const s = 516
@@ -371,7 +392,6 @@ function jets(): GpHazardPlan[] {
       delay: i * GAP,
       speed: 25,
       warn: 0.5,
-      fx: 'none',
       path,
       sway: [
         [s, side * 40],
@@ -381,7 +401,7 @@ function jets(): GpHazardPlan[] {
       r: 4,
       len: 34,
       tall: 9,
-      draft: 12,
+      draft: 15,
     } satisfies GpHazardPlan
   })
 }
@@ -445,6 +465,18 @@ const HAZARDS: GpHazardPlan[] = [
     speed: 7,
     lap1: 2,
   },
+  // A spare tire gets away down the boarding ramp.
+  {
+    kind: 'roll',
+    look: 'tire',
+    s: 374,
+    s1: 296,
+    wide: 12,
+    every: 14,
+    speed: 9,
+    r: 1.5,
+    bounce: 2.4,
+  },
   {
     kind: 'cross',
     look: 'truck',
@@ -478,47 +510,60 @@ const HAZARDS: GpHazardPlan[] = [
     r: 1,
     lap0: 3,
   },
-  // Engines blow across the runway.
+  // Engines blow down the start of the runway: a shove in the back.
   {
     kind: 'wind',
     look: 'blast',
-    s: 566,
-    s1: 590,
-    every: 6,
-    run: 2.4,
-    side: 0,
-    across: 5,
-    along: 0,
+    s: 514,
+    s1: 546,
+    every: 4,
+    run: 2.2,
+    warn: 1.2,
+    along: 6,
   },
   // The bay.
   { kind: 'swim', look: 'lion', s: 870, y: -4.6, every: 6, wide: 20 },
   {
     kind: 'swim',
     look: 'lion',
-    s: 924,
+    s: 904,
     y: -4,
     every: 6,
     delay: 3,
     wide: 20,
   },
   {
-    kind: 'spring',
+    kind: 'swim',
     look: 'whale',
-    s: 952,
-    lat: 5,
-    up: 3,
+    s: 944,
+    s1: 986,
+    lat: 4,
+    y: -5,
     tall: 5,
-    r: 3.4,
-    power: 12,
-    every: 7,
-    run: 4,
+    r: 3,
+    len: 16,
+    fx: 'launch',
+    power: 20,
+    every: 9,
+    run: 6,
+    warn: 1,
   },
   // The beach.
   {
+    kind: 'cross',
+    look: 'pillow',
+    s: 1140,
+    every: 13,
+    side: 0,
+    len: 3,
+    r: 1.2,
+    speed: 4.5,
+  },
+  {
     kind: 'roll',
     look: 'ball',
-    s: 1140,
-    s1: 1052,
+    s: 1166,
+    s1: 1084,
     wide: 12,
     every: 19,
     speed: 7,
@@ -547,7 +592,10 @@ export const segundoCourse = buildPlan({
         lat0: 1.8,
         lat1: 9.2,
       },
-      { s: 1024, length: 12, vy: 7 },
+      // Over the kerb and in through the baggage hatch.
+      { s: 90, length: 10, vy: 5 },
+      { s: 1044, length: 12, vy: 7 },
+      { s: 1104, length: 12, vy: 5, lat0: 5.2, lat1: 11.6 },
     ],
     glide: [{ s: LIP, vy: 4.4 }],
     updrafts: [
@@ -558,23 +606,30 @@ export const segundoCourse = buildPlan({
       ring(676, -7, 29),
       ring(676, 7, 24),
       ring(716, 9, 26),
-      ring(716, -6, 15),
+      ring(708, -5, 17),
       ring(752, -8, 24),
       ring(756, 4, 9),
       ring(796, 6, 19),
-      ring(836, 0, 12),
+      ring(834, 0, 11),
       ring(866, 3, -3.6),
       ring(912, -3, -4),
-      ring(958, 5, 4),
+      ring(952, -4, -4.4),
+      ring(974, 4, 3.4),
+      ring(996, -3, -3),
     ],
     pads: [
-      pad(210, -10),
+      pad(210, -8),
+      pad(250, 0, 2.4),
       pad(448, 5.5),
-      pad(512, -5),
-      pad(536, 6),
-      pad(596, -5),
-      pad(620, 5),
+      pad(512, -4.4, 2.4),
+      pad(556, 7.5),
+      pad(556, -7.5),
+      pad(602, 9),
+      pad(602, -9),
+      pad(1030, 0, 2.4),
       pad(1128, 0),
+      pad(1260, -3),
+      pad(1260, 3),
     ],
     water: [{ s0: WATER0, s1: WATER1, yMin: -9, yMax: 0 }],
     falls: [{ s0: LIP, s1: SEGUNDO.dunes, drop: 6 }],
@@ -584,13 +639,13 @@ export const segundoCourse = buildPlan({
     air: [
       {
         s0: LIP - 8,
-        s1: 900,
+        s1: 862,
         ceil: [
           [LIP - 8, 33],
           [700, 33],
           [780, 28],
-          [860, 14],
-          [900, 9],
+          [826, 16],
+          [862, 7],
         ],
       },
     ],
