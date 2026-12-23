@@ -382,7 +382,7 @@ function stairs(stage: Stage) {
     for (let i = 0; i < flights; i++) {
       const [a, c] = i % 2 ? [s1, s0] : [s0, s1]
       const [y0, y1] = [2 + i * 5, 7 + i * 5]
-      const n = far ? 1 : 9
+      const n = far ? 1 : 12
       for (const off of [0.3, 2]) {
         const p = at(a, y0, off)
         const q = at(c, y1, off)
@@ -408,7 +408,7 @@ function stairs(stage: Stage) {
         const s = a + (c - a) * u
         const y = y0 + (y1 - y0) * u
         const [p, q] = [at(s, y, 0.2), at(s, y, 2.1)]
-        b.tube('#c98d52', ...p, 0.24, ...q, 0.24, 4, false)
+        b.tube('#d9a05f', ...p, 0.36, ...q, 0.36, 4, false)
         if (k % 3 === 0 && !far)
           b.tube(DARK, ...q, 0.1, q[0], q[1] + 1.35, q[2], 0.1, 4, false)
       }
@@ -498,7 +498,7 @@ function meadow(stage: Stage) {
   const sign = stage.onRoad(934, reach(stage.sample(934), 1) + 5)
   const y = land.height(sign.x, sign.z)
   const hail = { ...sign, y, yaw: sign.yaw - 0.2 }
-  letterBoard(stage, hail, 'HAPPY LANDINGS', 12, 2.6, shopSign('#b3152a'), 5.6)
+  letterBoard(stage, hail, 'HAPPY LANDINGS', 9.6, 2.1, shopSign('#b3152a'), 5)
 }
 
 /** A sign on two posts, away from the road. */

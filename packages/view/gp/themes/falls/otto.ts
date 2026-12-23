@@ -61,7 +61,7 @@ function model(stick: Stick): Model {
       (_u, _a, x, y, z) => {
         const side = Math.abs(x)
         if (y < -0.18) return mix(OTTO.tan, OTTO.cream, rise(0.3, 0.1, side))
-        const saddle = rise(0.02, 0.16, y - side * 0.24) * rise(-0.62, -0.3, z)
+        const saddle = rise(-0.1, 0.05, y - side * 0.2) * rise(-0.62, -0.3, z)
         return mix(OTTO.tan, OTTO.sable, saddle)
       },
       [
