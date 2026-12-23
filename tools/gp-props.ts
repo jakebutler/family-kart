@@ -9,6 +9,7 @@ import { blankFinishing, Finish } from '../packages/view/gp/post'
 import { SunShadow } from '../packages/view/gp/shadow'
 import { buildSky, SkyMix } from '../packages/view/gp/sky'
 import { SKIES } from '../packages/view/gp/skies'
+import { rush } from '../packages/view/gp/steps'
 import { calmed, clock, sceneryMaterial } from '../packages/view/gp/world'
 
 export type Props = Record<string, (b: Bag, far: boolean) => void>
@@ -65,7 +66,7 @@ export function show(props: Props) {
     lawn.kind = KIND.leaf
     lawn.box('#6fae4c', 0, -0.52, 0, 400, 1, 400)
     const geo = geometryOf(ground ? [lawn, b] : [b])
-    geo.setAttribute('calm', calmed(geo))
+    geo.setAttribute('calm', rush(calmed(geo)))
     geo.setDrawRange(0, geo.index!.count)
     mesh = new T.Mesh(geo, material)
     mesh.frustumCulled = false

@@ -64,7 +64,14 @@ export function patch(
   lat0: number,
   lat1: number,
   color: string,
-  { lift = 0.03, kind = KIND.plain as number, step = 2, far = true } = {},
+  {
+    lift = 0.03,
+    kind = KIND.plain as number,
+    step = 2,
+    far = true,
+    /** Shines a little of its own, for places with their own weather. */
+    glow = 0,
+  } = {},
 ) {
   const c = ink(color)
   const n = Math.max(1, Math.ceil((s1 - s0) / step))
@@ -74,6 +81,7 @@ export function patch(
     const bags = stage.plot.at(p.s)
     for (const b of far ? bags : bags.slice(0, 1)) {
       b.kind = kind
+      b.glow = glow
       const v = [
         [p, lat0],
         [p, lat1],
@@ -85,6 +93,49 @@ export function patch(
       })
       b.quad(v[0], v[1], v[2], v[3])
       b.kind = KIND.plain
+      b.glow = 0
+    }
+  }
+}
+
+/** A painted line that wanders over the road: `lat` says where it runs. */
+export function trail(
+  stage: Stage,
+  s0: number,
+  s1: number,
+  lat: (s: number) => number,
+  wide: number,
+  color: string,
+  {
+    lift = 0.035,
+    kind = KIND.plain as number,
+    step = 1.5,
+    far = false,
+    glow = 0,
+  } = {},
+) {
+  const c = ink(color)
+  const n = Math.max(1, Math.ceil((s1 - s0) / step))
+  for (let i = 0; i < n; i++) {
+    const [u, v] = [i, i + 1].map((k) => s0 + ((s1 - s0) * k) / n)
+    const [p, q] = [u, v].map((s) => sampleAt(stage.track, s))
+    const bags = stage.plot.at(p.s)
+    for (const b of far ? bags : bags.slice(0, 1)) {
+      b.kind = kind
+      b.glow = glow
+      const corner = (o: typeof p, l: number) => {
+        put(o, l, lift, a)
+        return b.vert(a.x, a.y, a.z, c)
+      }
+      const h = wide / 2
+      b.quad(
+        corner(p, lat(u) - h),
+        corner(p, lat(u) + h),
+        corner(q, lat(v) - h),
+        corner(q, lat(v) + h),
+      )
+      b.kind = KIND.plain
+      b.glow = 0
     }
   }
 }

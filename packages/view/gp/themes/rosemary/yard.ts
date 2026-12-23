@@ -310,7 +310,7 @@ const beans: Veg = (b, far, seed) => {
   }
 }
 
-function garden(stage: Stage) {
+function* garden(stage: Stage): Generator<string, void> {
   // Which vegetable stands where: nearest the road first, tall ones behind.
   const plan: [s0: number, s1: number, side: number, near: Veg, back: Veg][] = [
     [1030, 1050, -1, cabbage, corn],
@@ -322,7 +322,7 @@ function garden(stage: Stage) {
     [1094, 1110, -1, melon, corn],
     [1090, 1108, 1, pumpkin, tomato],
   ]
-  plan.forEach(([s0, s1, side, near, back], n) => {
+  for (const [n, [s0, s1, side, near, back]] of plan.entries()) {
     const gap = side > 0 ? 5.4 : 4.4
     for (let s = s0 + 2, i = 0; s <= s1; s += gap, i++) {
       const edge = reach(stage.sample(s), side)
@@ -353,7 +353,8 @@ function garden(stage: Stage) {
         b.kind = KIND.plain
       })
     }
-  })
+    yield 'bed'
+  }
   stage.notice(
     1032,
     -12.4,
@@ -694,8 +695,6 @@ function pool(stage: Stage) {
     'street',
     4.4,
   )
-  // A duck for a very large bath.
-  stage.stand(stage.site(1168, -14.6), (b, far) => rubberDuck(b, far), 1.5, 0.6)
   for (const [s, lat, c] of [
     [1172, 15, '#2fae5e'],
     [1132, -14.4, '#e5382f'],
@@ -953,11 +952,16 @@ function overhead(stage: Stage) {
   }
 }
 
-export function yard(stage: Stage) {
-  garden(stage)
+export function* yard(stage: Stage): Generator<string, void> {
+  yield* garden(stage)
+  yield 'garden'
   fences(stage)
+  yield 'fences'
   pool(stage)
+  yield 'pool'
   grill(stage)
+  yield 'grill'
   theresa(stage)
+  yield 'theresa'
   overhead(stage)
 }

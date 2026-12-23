@@ -10,13 +10,16 @@ import {
   castRoles,
   part,
   type Role,
+  type Memory,
 } from '../../cast'
 import { balloon } from '../../kit'
 import type { Stage } from '../../stage'
 import type { Frame } from '../../theme'
 import { INFIELD } from './draw'
 import { coming, live, raced } from './live'
+import * as K from './kids'
 import * as M from './mascots'
+import * as L from './onlookers'
 import { BOARD } from './park'
 
 const R = ROSEMARY
@@ -30,6 +33,22 @@ const legs = (o: T.Object3D, far: number, pace: number, reach: number) => {
   const a = sin(far * pace) * reach
   part(o, 'legL').rotation.x = a
   part(o, 'legR').rotation.x = -a
+}
+/**
+ * How flat somebody lies on the ground, kept in `m.a`: all the way just after a
+ * kart went past within `reach` metres. It is funny, and it keeps them out of
+ * the way of the camera behind that kart.
+ */
+const faint = (p: GpHazardPose, f: Frame, m: Memory, reach: number) => {
+  const passed = live.karts.some((k) => {
+    const on = k.wrapS - p.s
+    return (
+      on > -1.5 &&
+      on < 13 &&
+      Math.hypot(k.x - p.x, k.z - p.z) < Math.hypot(on, reach)
+    )
+  })
+  m.a += ((passed ? 1 : 0) - m.a) * min(1, f.dt * (passed ? 34 : 6))
 }
 /** Things that throw karts pulse, so that children know. */
 const springy = (o: T.Object3D, _p: GpHazardPose, f: Frame) => {
@@ -110,16 +129,34 @@ function roles(): Record<string, Role> {
       },
     },
     trampoline: { make: M.trampoline, radius: 5, always: true, play: springy },
+    cone: {
+      make: M.cone,
+      radius: 3,
+      always: true,
+      play: (o, p, f, m) => {
+        faint(p, f, m, 4.5)
+        // They watch the ball with some concern.
+        const lean = part(o, 'lean')
+        const wide = 1.05 + 0.25 * m.a
+        lean.scale.set(wide, 1.05 - 0.9 * m.a, wide)
+        lean.rotation.z = 0.05 * sin(f.t * 3 + p.s)
+      },
+    },
     keeper: {
       make: M.keeper,
       radius: 8,
       always: true,
-      play: (o, p, f) => {
+      play: (o, p, f, m) => {
+        // Whoever gets past him flattens him with grief.
+        faint(p, f, m, 9)
         // He throws himself wherever he is going.
         const lean = part(o, 'lean')
         const v = max(-1, min(1, p.vLat / 9))
         lean.rotation.z = v * 0.75
         lean.position.y = abs(v) * 0.5 + abs(sin(f.t * 6)) * 0.14 * (1 - abs(v))
+        lean.scale.set(1 + 0.2 * m.a, 1 - 0.83 * m.a, 1 + 0.2 * m.a)
+        lean.rotation.z *= 1 - m.a
+        lean.position.y *= 1 - m.a
         part(o, 'armL').rotation.z = -0.35 - v * 0.7 + sin(f.t * 5) * 0.12
         part(o, 'armR').rotation.z = 0.35 - v * 0.7 - sin(f.t * 5) * 0.12
         legs(o, f.t, 6, 0.3 + abs(v) * 0.3)
@@ -138,6 +175,8 @@ function roles(): Record<string, Role> {
       make: M.sauces,
       radius: 6,
       play: (o, p, f) => {
+        // No taller than a driver, or they would hide the race.
+        o.scale.setScalar(0.62)
         for (let i = 0; i < 3; i++) {
           const one = part(o, `run${i}`)
           one.position.y = abs(sin(f.t * 9 + i)) * 0.5
@@ -147,6 +186,28 @@ function roles(): Record<string, Role> {
           // Every race has another leader.
           one.position.x = [0, -0.7, 0.87][i] + sin(f.t * 1.1 + i * 2) * 0.5
         }
+      },
+    },
+    popfly: {
+      make: M.pitch,
+      radius: 2,
+      play: (o, p, f) => {
+        part(o, 'roll').rotation.x = -f.t * 6
+        void p
+      },
+    },
+    slider: {
+      make: M.slider,
+      radius: 5,
+      play: (o, p, f) => {
+        // He shivers in the dust and waves for a verdict.
+        part(o, 'slide').rotation.z = sin(f.t * 21) * 0.05
+        o.position.y += p.active ? 0 : -0.1
+        for (const [n, s] of [
+          ['armL', -1],
+          ['armR', 1],
+        ] as const)
+          part(o, n).rotation.z = s * (0.3 + sin(f.t * 11 + s) * 0.5)
       },
     },
     bats: {
@@ -195,6 +256,7 @@ function roles(): Record<string, Role> {
       radius: 5,
       always: true,
       play: (o, p, f) => {
+        o.scale.setScalar(0.8)
         const hit = coming(p.s, 16)
         const angry = hit !== undefined && hit > 0 ? 1 : 0.35
         for (const [n, s] of [
@@ -291,7 +353,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
   // Who leads? The board knows.
   const rows = [0, 1, 2, 3]
   add(
-    M.ranks(colors),
+    L.ranks(colors),
     14,
     BOARD.x + 1.7,
     BOARD.y,
@@ -316,7 +378,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
   // The umpire has seen everything.
   const second = stage.site(R.second, -13.8)
   add(
-    M.squirrel,
+    L.squirrel,
     5,
     second.x,
     second.y + 2.3,
@@ -346,7 +408,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
   ] as const) {
     const at = stage.site(s, lat)
     const n = 12
-    add(M.waver(n, s), 18, at.x, at.y, at.z, at.yaw + PI, (o, f) => {
+    add(L.waver(n, s), 18, at.x, at.y, at.z, at.yaw + PI, (o, f) => {
       if (f.lap < 3) return false
       // It follows the first kart that comes by.
       const d = coming(s, 40)
@@ -368,11 +430,13 @@ export function cast(stage: Stage, phone: boolean): Cast {
     })
   }
 
-  // The band plays on the infield, for the finale only.
-  add(M.band, 10, 270, INFIELD - 0.2, -238, PI, (o, f) => {
+  // The band marches along the touchline, for the finale only.
+  const march = stage.onRoad(354, 20)
+  add(L.band, 10, march.x, march.y, march.z, march.yaw + PI, (o, f) => {
     if (f.lap < 3) return false
     const beat = f.t * 3.6
-    o.position.x = 270 + sin(f.t * 0.24) * 9
+    const p = stage.onRoad(354 + sin(f.t * 0.3) * 7, 20)
+    o.position.set(p.x, stage.land.height(p.x, p.z) + 0.05, p.z)
     for (let i = 0; i < 8; i++) {
       const m = part(o, `m${i}`)
       m.position.y = abs(sin(beat + (i % 2) * 1.57)) * 0.35
@@ -381,7 +445,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     return true
   })
 
-  add(M.balloons(balloon), 95, 236, 34, -56, 0, (o, f) => {
+  add(L.balloons(balloon), 95, 236, 34, -56, 0, (o, f) => {
     SKY.forEach(([x, y, z, size, pace], i) => {
       const b = part(o, `b${i}`)
       b.position.set(
@@ -394,9 +458,117 @@ export function cast(stage: Stage, phone: boolean): Cast {
     })
   })
 
+  // The mower goes round and round the mound.
+  add(L.mower, 5, 272, INFIELD, -214, 0, (o, f) => {
+    const a = f.t * 0.2
+    const x = 272 + cos(a) * 19
+    const z = -214 + sin(a) * 19
+    o.position.set(x, stage.land.height(x, z) + 0.05, z)
+    // Its front is -z, and it drives clockwise as seen from above.
+    o.rotation.y = -(a + PI)
+  }).reach = 110
+
+  // Emerson crosses the street the short way.
+  const over = stage.onRoad(K.RAMP.s)
+  const boy = add(K.emerson, 9, over.x, over.y, over.z, over.yaw, (o, f, a) => {
+    const r = K.ride(f.t)
+    o.position.set(
+      over.x + cos(over.yaw) * r.lat,
+      over.y + r.up,
+      over.z + sin(over.yaw) * r.lat,
+    )
+    a.at.copy(o.position)
+    const spin = part(o, 'spin')
+    // The board points along its way, which is across the road.
+    spin.rotation.set(0, (r.way * -PI) / 2 + r.spin, 0)
+    part(o, 'lean').rotation.x = 0
+    spin.rotateX(-r.tilt * r.way)
+    K.lift(o, r.flying ? 2.5 : 1.3 + 0.2 * sin(f.t * 6), r.flying ? 2.2 : 1.3)
+    const d = coming(K.RAMP.s, 60)
+    K.say(o, r.flying && d !== undefined && d > 6, f.t, f.dt)
+  })
+  boy.rig.root.scale.setScalar(2.3)
+  boy.reach = 150
+
+  // Eliza stands on the pitching machine and turns it up.
+  const arm = stage.onRoad(R.machine)
+  const girl = add(
+    K.eliza,
+    8,
+    arm.x + cos(arm.yaw) * K.ELIZA.x - sin(arm.yaw) * 1.4,
+    arm.y + K.ELIZA.up + 0.6,
+    arm.z + sin(arm.yaw) * K.ELIZA.x + cos(arm.yaw) * 1.4,
+    arm.yaw,
+    (o, f) => {
+      const d = coming(R.machine, 75)
+      const busy = d !== undefined && d > 0
+      part(o, 'wheel').rotation.z = f.t * (busy ? 9 : 1.6)
+      const body = part(o, 'body')
+      body.position.y = abs(sin(f.t * (busy ? 8 : 3))) * (busy ? 0.24 : 0.06)
+      body.rotation.y = 0.2 * sin(f.t * 1.7)
+      K.lift(
+        o,
+        busy ? 2.4 + 0.5 * sin(f.t * 13) : 0.6,
+        1.3 + 0.35 * sin(f.t * 9),
+      )
+      // She throws one up and always catches it.
+      const u = (f.t * 0.9) % 1
+      part(o, 'ball').position.y = 1.9 + 1.7 * 4 * u * (1 - u)
+      K.say(o, busy && d < 62 && d > 12, f.t, f.dt)
+    },
+  )
+  girl.rig.root.scale.setScalar(3.4)
+  girl.reach = 150
+
+  // Everlyn rides a duck that was not asked.
+  const nest = stage.site(K.DUCK.s, K.DUCK.lat)
+  const face = nest.yaw + 0.55
+  const rider = add(K.everlyn, 10, nest.x, nest.y, nest.z, face, (o, f) => {
+    const d = coming(K.DUCK.s, 50)
+    const wild = d !== undefined && d < 34 && d > -8
+    const beat = f.t * (wild ? 7 : 2.4)
+    o.position.y =
+      nest.y + 0.5 + (wild ? abs(sin(beat)) * 1.5 : 0.1 * sin(beat))
+    const rock = part(o, 'rock')
+    rock.rotation.x = sin(beat * 2) * (wild ? 0.2 : 0.07)
+    rock.rotation.z = sin(beat) * (wild ? 0.12 : 0.05)
+    part(o, 'seat').position.y = 3.98 + (wild ? abs(sin(beat + 0.5)) * 0.4 : 0)
+    K.lift(o, wild ? 2.7 + 0.3 * sin(f.t * 15) : 1.2, 1)
+    part(o, 'noodle').rotation.z = -0.3 + 0.25 * sin(beat)
+    K.say(o, wild && d > -2, f.t, f.dt)
+  })
+  rider.rig.root.scale.setScalar(1.5)
+  rider.reach = 130
+
+  // Koi race whoever dives in, and never mind who wins.
+  let lead = 930
+  add(L.koi, 26, over.x, -3, over.z, 0, (o, f, a) => {
+    const swims = live.karts.find((k) => k.inWater && k.wrapS > 856)
+    const goal = swims ? swims.wrapS + 11 : 930 + 40 * sin(f.t * 0.12)
+    lead += (goal - lead) * min(1, f.dt * 2.2)
+    if (abs(goal - lead) > 60) lead = goal
+    for (let i = 0; i < L.KOI; i++) {
+      const s = max(
+        866,
+        min(992, lead + [0, 7, 15, 3, 21][i] + 2.5 * sin(f.t * 0.7 + i * 2)),
+      )
+      const lat = [-9.4, 4.6, -8.2, 6.6, 3.8][i] + sin(f.t * 0.9 + i) * 0.7
+      const p = stage.onRoad(s, lat)
+      const fish = part(o, `k${i}`)
+      fish.position.set(
+        p.x - over.x,
+        max(p.y + 1.4, -3 + 0.8 * sin(f.t * 0.8 + i * 1.7)) + 3,
+        p.z - over.z,
+      )
+      fish.rotation.y = -p.yaw + 0.16 * sin(f.t * 0.9 + i + 1.5)
+      part(fish, 'tail').rotation.y = 0.55 * sin(f.t * 8 + i * 2)
+      if (!i) a.at.set(p.x, p.y, p.z)
+    }
+  })
+
   // Goldfish circle in the deep part of the creek.
   const deep = stage.onRoad(900, 0.4)
-  add(M.shoal, 14, deep.x, -2.9, deep.z, 0, (o, f) => {
+  add(L.shoal, 14, deep.x, -2.9, deep.z, 0, (o, f) => {
     for (let i = 0; i < 9; i++) {
       const a = f.t * (0.42 + (i % 3) * 0.05) + i * 0.62
       const r = 4.4 + (i % 3) * 1.4
