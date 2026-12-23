@@ -21,6 +21,8 @@ export const FLOW = {
   shaft: 5,
   rainbow: 6,
   veil: 7,
+  /** Fog that lies low. `v` is its layer, from 0 below to 1 on top. */
+  mist: 8,
 } as const
 
 const VERTEX = `
@@ -114,10 +116,11 @@ void main() {
       vec3 half_ = normalize(view + uSunDir);
       vec2 tilt = half_.xz / max(half_.y, 0.05) - w * 0.2;
       float sheen = exp(-dot(tilt, tilt) * 11.0);
-      float spark = texture2D(uNoise, at * 0.061 + run * 0.9, 1.6).r * texture2D(uNoise, at.yx * 0.047 - run * 0.7, 1.6).r;
-      float soft = 0.05 + fwidth(spark);
-      spark = smoothstep(0.42 - soft, 0.42 + soft, spark) / (1.0 + eye * 0.02);
-      col += uSunHue * sun * (1.0 - white) * sheen * (0.14 + 1.5 * spark);
+      float spark = texture2D(uNoise, at * vec2(0.24, 0.13) + run * 1.9, 1.0).r
+        * texture2D(uNoise, at.yx * vec2(0.09, 0.19) - run * 1.3, 1.0).r;
+      float soft = 0.03 + fwidth(spark);
+      spark = smoothstep(0.45 - soft, 0.45 + soft, spark) / (1.0 + eye * 0.03);
+      col += uSunHue * sun * (1.0 - white) * sheen * (0.16 + 0.9 * spark * sheen);
       col += lampGleam(vPlace, ray) * (0.25 + f);
       a = clamp(max(mix(0.34, 0.93, smoothstep(0.1, 4.2, depth)), max(f + 0.12 + 0.3 * sheen * sun, white)), 0.0, 1.0);
       if (kind > 0.5) a = max(a, 0.86);
@@ -152,13 +155,31 @@ void main() {
     float s = 0.6 + 0.4 * sin(uTime * 0.7 + v);
     col = vec3(0.75, 1.0, 0.95);
     a = k * 0.2 * s * uUnder;
+  } else if (kind > 7.5) {
+    // Soft heaps that drift. Each layer has more holes than the one below it.
+    vec2 q = vPlace.xz;
+    float big = tex(q * 0.0036 + uTime * vec2(0.0024, 0.001));
+    float mid = tex(q * 0.0105 - uTime * vec2(0.001, 0.0032));
+    float body = big * 0.62 + mid * 0.3 + tex(q * 0.034 + uTime * 0.005) * 0.08 - (1.0 - k) * 0.42;
+    // Grain hides the steps between the few greys of the noise.
+    body += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5) - 0.5) * 0.035;
+    float low = 0.24 + v * 0.22;
+    a = smoothstep(low, low + 0.34, body) * smoothstep(0.0, 0.2, k) * 0.9;
+    // Karts that fly through it still see where they go.
+    a *= smoothstep(5.0, 34.0, distance(cameraPosition, vPlace)) * (1.0 - uUnder);
+    float crown = smoothstep(low, low + 0.36, body);
+    col = mix(mix(vec3(0.78, 0.85, 0.93), uSky, 0.35), vec3(1.0), 0.35 + 0.65 * crown);
+    col *= mix(vec3(1.0), uSunTint, 0.55);
   } else if (kind > 6.5) {
-    // Ropes of water with clear gaps, so the road beyond stays in view.
-    float s = tex(vec2(v * 0.21, u * 0.008 - uTime * 0.5));
-    float t = tex(vec2(v * 0.47 + 0.3, u * 0.016 - uTime * 0.8));
-    float line = smoothstep(0.5, 0.66, s * 0.6 + t * 0.4);
-    col = mix(vec3(0.62, 0.88, 0.96), vec3(1.0), line);
-    a = 0.05 + line * 0.7;
+    // Ropes of water with clear gaps, so the road beyond stays in view. A rope
+    // hangs from top to bottom; only the light in it runs down.
+    float sway = sin(u * 0.09 - uTime * 1.6 + v) * 0.05;
+    float rope = tex(vec2((v + sway) * 0.37, uTime * 0.017 + u * 0.0011));
+    float thread = tex(vec2((v + sway) * 1.31, uTime * 0.03 - u * 0.0017));
+    float run = tex(vec2(v * 0.62, u * 0.013 - uTime * 0.78));
+    float thick = smoothstep(0.42, 0.7, rope * 0.62 + thread * 0.38 + (run - 0.5) * 0.16);
+    col = mix(vec3(0.55, 0.84, 0.94), vec3(1.0), smoothstep(0.35, 0.65, run) * 0.7 + thick * 0.3);
+    a = (0.1 + thick * (0.42 + 0.34 * run)) * (0.45 + 0.55 * k);
   } else {
     vec3 hue = clamp(abs(fract(v * 0.82 + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
     col = mix(vec3(1.0), hue, 0.75);

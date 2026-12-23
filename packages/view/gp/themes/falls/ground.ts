@@ -1,4 +1,5 @@
 import type { Keys } from '../../../../gp/courses/kit'
+import { keyed } from '../../../../gp/track'
 import type { GpSample } from '../../../../gp/types'
 import { pick } from '../../course'
 import { type Land, reach } from '../../land'
@@ -10,11 +11,32 @@ export const GRASS = ['#5aa244', '#66ae48', '#509a42', '#74b850']
 export const FOREST = ['#2f6a38', '#38763c', '#295f34', '#437f42']
 const MEADOW = ['#8fbf52', '#a2c85a', '#7fb44c', '#b3cc62']
 const ALPINE = ['#7f9a5a', '#8ea566', '#70904f']
-export const ROCK = ['#86827a', '#969086', '#76746f', '#a59d90']
-export const CLIFF = ['#a38f7c', '#b7a189', '#8f7f71', '#c6b094', '#99897c']
-const MOSSY = ['#7d8270', '#8b8d7c', '#6e7564', '#97968a']
+export const ROCK = ['#86827a', '#8f8a81', '#7f7c75', '#97918a']
+/** From dark to light. Panels side by side are never far apart. */
+export const CLIFF = ['#a08d7a', '#ad9984', '#baa58c']
+const MOSSY = ['#7b806e', '#868978', '#919283']
 export const MOSS = ['#5f8f3f', '#6f9f48', '#527f3a', '#7dab50']
-const WET = ['#5d5a52', '#676257', '#524f49']
+const WET = ['#76736a', '#827e74', '#8a867b']
+/** Low banks by the river are half meadow. */
+const TURF = ['#769a46', '#86a74f', '#92a655']
+
+const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
+/** A tone that drifts through a list, from metre to metre along the road. */
+function drift(tones: readonly string[], x: number, y: number) {
+  const u = clamp(noise2(x, y) * 1.3 - 0.15, 0, 0.999) * (tones.length - 1)
+  const k = Math.floor(u)
+  return blend(tones[k], tones[k + 1], u - k)
+}
+function blend(a: string, b: string, u: number) {
+  const [p, q] = [rgb(a), rgb(b)]
+  return `#${p
+    .map((c, i) =>
+      Math.round(c + (q[i] - c) * u)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
 
 /** Height of the ground just outside the road, where it leaves road level. */
 export const LEFT: Keys = [
@@ -99,7 +121,12 @@ const PADS: [x: number, z: number, r: number, soft: number, y: number][] = [
   [-78, -66, 10, 22, 17],
   // The pond, and the knoll where Steve and Mary live.
   [300, -76, 22, 16, -9],
-  [344, -94, 15, 18, 1.6],
+  [342, -57, 12, 15, 4.4],
+  // Knolls with a tunnel for the log railway beside the trestle.
+  [250, -28, 5, 9, 8.5],
+  [310, -7, 6, 9, 14],
+  // The lodge on the rim.
+  [342, 146, 17, 12, 38],
   // Meadow with a camp, and the mill yard.
   [156, 44, 26, 26, 2.2],
   [92, 74, 26, 24, 2],
@@ -127,11 +154,41 @@ export const OPEN: [x: number, z: number, r: number][] = [
   // Tents by the creek, Steve and Mary's, the look-out.
   [215, -60, 12],
   [217, -18, 9],
-  [343, -93, 17],
-  [330, -84, 12],
-  [320, -72, 12],
-  [306, -80, 24],
-  [350, -42, 7],
+  [340, -58, 17],
+  [322, -66, 12],
+  [306, -76, 24],
+  [350, -80, 7],
+  // The log railway.
+  [262, -37, 9],
+  [278, -37, 11],
+  [292, -33, 10],
+  [304, -22, 9],
+  [312, -12, 6],
+  // The lodge, and the look-out across from it.
+  [342, 146, 19],
+  [322, 128, 5],
+  [300, 88, 7],
+  [310, 76, 6],
+  [204, 76, 15],
+  [166, 82, 9],
+  [178, 85, 8],
+  // The mill, its yard, and the farms.
+  [90, 149, 20],
+  [106, 146, 12],
+  [122, 90, 12],
+  [104, 88, 16],
+  [86, 96, 14],
+  [66, 90, 12],
+  [137, 90, 8],
+  [12, 131, 18],
+  [36, 129, 16],
+  [0, 112, 13],
+  [-14, 94, 12],
+  [-28, 90, 13],
+  [-40, 76, 12],
+  [26, 80, 14],
+  [22, 64, 14],
+  [36, 72, 12],
   // Inside the switchback, and the glider club.
   [378, 19, 13],
   [366, 38, 9],
@@ -185,8 +242,20 @@ const FIELDS: [
   [-120, 112, -40, 150, ['#c99a4a', '#d3a855']],
 ]
 
+const walled = (s: number, y: number) =>
+  (s >= 182 && s < 350 && y > 2.5) ||
+  (s >= 528 && s < 650 && y > keyed(RIGHT, s) + 5) ||
+  (s >= 650 && s < 900 && y > 5)
+
 export const ground: Theme['ground'] = (x, z, near) => {
-  const { d, steep, inside, seed, y } = near
+  const { d, steep, inside, seed, y, s } = near
+  // The coarse ground pokes through the rock faces here and there. It wears
+  // their colour there, so that nobody sees it.
+  if (d < 15 && walled(s, y))
+    return {
+      color: drift(s < 360 ? MOSSY : CLIFF, s / 24, y / 9),
+      kind: KIND.rock,
+    }
   if (steep) return { color: pick(ROCK, seed), kind: KIND.rock }
   if (d < 15) return undefined
   for (const [x0, z0, x1, z1, tones] of FIELDS)
@@ -235,7 +304,7 @@ const GORGE: Face = {
     [0.6, 1.8],
     [0.82, 1.5],
   ],
-  ribs: 2.4,
+  ribs: 3.7,
   lean: 0.05,
   tones: CLIFF,
 }
@@ -273,7 +342,7 @@ function face(
       p.x - p.nx * (lat + side * out),
       p.z - p.nz * (lat + side * out),
     )
-  const grass = pick(FOREST, n)
+  const grass = drift(FOREST.slice(0, 2), p.s / 14 + side * 9, 4.4)
   const wash = side < 0 ? near(p.s) : 0
   const v = side * 40
   const rib =
@@ -281,14 +350,19 @@ function face(
     f.ribs *
     (1 - 0.6 * wash)
   const tone = (k: number) =>
-    pick(wash > 0.5 ? WET : f.tones, Math.floor(p.s / 7) * 1.7 + k * 5.3 + v)
+    blend(
+      drift(f.tones, p.s / 24 + v, k * 0.7 + 3.1),
+      drift(WET, p.s / 24 + v, k * 0.7 + 3.1),
+      wash,
+    )
+  const moss = (k: number) => drift(MOSS.slice(0, 2), p.s / 9 + v, k * 1.3)
   const out: Rung[] = [[0, foot - 0.2, tone(0), KIND.rock]]
   let o = 0.3
   let base = foot
   if (p.level < 0 && foot < -1) {
     // A wet line and a mossy ledge at the surface hide the seam.
     out.push([o + rib * 0.5, 0.35, '#4a5648', KIND.rock])
-    out.push([o + 0.7 + rib, 0.7, pick(MOSS, n), KIND.leaf])
+    out.push([o + 0.7 + rib, 0.7, moss(0), KIND.leaf])
     o += 0.8
     base = 0.7
   }
@@ -304,15 +378,15 @@ function face(
       tone(1),
       KIND.rock,
     ])
-    out.push([
-      f.shelf + hash(n + 2) * 0.5,
-      foot + 0.95,
-      pick(MOSS, n),
-      KIND.leaf,
-    ])
+    out.push([f.shelf + hash(n + 2) * 0.5, foot + 0.95, moss(1), KIND.leaf])
     o = f.shelf + 0.4
     base = foot + 0.95
   }
+  // Neighbours need the same number of steps. Otherwise a ledge meets a wall,
+  // and a green flag of moss hangs there.
+  const join = f === CLIMB && p.s > 640
+  while (out.length < (f === CLIMB && !join ? 2 : 3))
+    out.push([out[out.length - 1][0], base, tone(1), KIND.rock])
   const high = bank - base
   let last = base
   f.ledges.forEach(([up, wide], k) => {
@@ -321,15 +395,30 @@ function face(
       high *
         clamp(up + (noise2(p.s / 15 + v, k * 9.1) - 0.5) * 0.16, 0.08, 0.92)
     o += (y - last) * f.lean + 0.15 + hash(n + k * 7) * 0.35
-    out.push([o + rib, y, tone(k + 2), KIND.rock])
+    // A low bank is grass with rocks in it, not a wall with stripes.
+    const soft =
+      f === GORGE &&
+      high < 13.5 &&
+      noise2(p.s / 11 + v, k * 3.3 + 20) > 0.36 + high * 0.012
+    if (soft) o += (y - last) * 0.55
+    out.push([
+      o + rib,
+      y,
+      soft ? drift(TURF, p.s / 13 + v, k * 0.9) : tone(k + 2),
+      soft ? KIND.leaf : KIND.rock,
+    ])
     const shelf =
       wide *
       (1 - 0.8 * wash) *
       clamp(noise2(p.s / 10 + v, k * 5.7 + 2) * 2.4 - 0.5, 0.12, 1.3)
     o += shelf
-    out.push([o + rib, y + 0.25, pick(MOSS, n + k), KIND.leaf])
+    out.push([o + rib, y + 0.25, moss(k + 2), KIND.leaf])
     last = y
   })
+  if (join) {
+    const [x, y, moss, leaf] = out[out.length - 1]
+    out.push([x, y, tone(6), KIND.rock], [x, y, moss, leaf])
+  }
   o += (bank - last) * f.lean + 0.3 + hash(n + 3) * 0.4
   out.push([o + rib, bank, tone(9), KIND.rock])
   o += rib

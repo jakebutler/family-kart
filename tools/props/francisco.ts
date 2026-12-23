@@ -96,5 +96,5 @@ export const PROPS: Props = {
   cherry: (b, far) => cherry(b, far, 8, 4),
   pine: (b, far) => pine(b, far, 7, 2),
   bamboo: (b, far) => bamboo(b, far, 9, 3),
-  hydrangea: (b, far) => hydrangea(b, far, 1.2, 3),
+  hydrangea: (b, far) => hydrangea(b, far, 1.2, 3, true),
 }

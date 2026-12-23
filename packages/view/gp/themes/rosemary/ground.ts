@@ -3,7 +3,7 @@ import type { Keys } from '../../../../gp/courses/kit'
 import { ROSEMARY } from '../../../../gp/courses/rosemary'
 import type { GpSample } from '../../../../gp/types'
 import { pick } from '../../course'
-import { KIND } from '../../mesh'
+import { hash, KIND } from '../../mesh'
 import { RAILS } from '../../rails'
 import type { Look, Rung, Theme } from '../../theme'
 import {
@@ -23,6 +23,7 @@ import {
   RED,
   ROYAL,
   SAND,
+  STONES,
   TERRACOTTA,
   TURF,
 } from './palette'
@@ -103,6 +104,8 @@ const ANCHORS = [
 
 export function look(): (p: GpSample) => Look {
   const boards: Look = {
+    // Polished once a week. The rest of the week looks like this.
+    worn: 0.2,
     kind: KIND.wood,
     paint: (p, _u, lane) =>
       pick(PLANKS, Math.floor(p.i / 3 + lane * 1.7) * 3.1 + lane),
@@ -118,6 +121,7 @@ export function look(): (p: GpSample) => Look {
     shoulderKind: KIND.tile,
   }
   const steps: Look = {
+    worn: 0,
     kind: KIND.plain,
     paint: (p) => (p.i % 2 ? '#f0dcb8' : TERRACOTTA),
     kerb: () => null,
@@ -145,6 +149,7 @@ export function look(): (p: GpSample) => Look {
     line: '#ffe08a',
   }
   const pitch: Look = {
+    worn: 0.35,
     kind: KIND.leaf,
     paint: (p) => TURF[odd(p.s / 8) ? 1 : 0],
     kerb: () => CHALK,
@@ -152,15 +157,15 @@ export function look(): (p: GpSample) => Look {
     shoulder: (p) => TURF[odd(p.s / 8) ? 1 : 0],
   }
   const tunnel: Look = {
-    kind: KIND.road,
+    kind: KIND.plain,
+    worn: 0,
+    // Rubber mats, so that nobody slips in their cleats.
     paint: (p, u) =>
-      Math.abs(u) < 0.3
-        ? pick(['#3a66c4', '#3560bb'], p.i)
-        : pick(['#5b6c94', '#55658c'], p.i + u),
+      Math.abs(u) < 0.3 ? (odd(p.s / 4) ? '#ffc531' : '#3a66c4') : '#3a66c4',
     kerb: () => GOLD,
     line: null,
     shoulder: () => '#47557a',
-    shoulderKind: KIND.road,
+    shoulderKind: KIND.plain,
   }
   const base: Look = {
     kind: KIND.sand,
@@ -176,10 +181,12 @@ export function look(): (p: GpSample) => Look {
     shoulderKind: KIND.sand,
   }
   const drain: Look = {
-    kind: KIND.wet,
+    worn: 0.4,
+    kind: KIND.road,
+    // A trickle runs down the middle.
     paint: (p, u) =>
-      Math.abs(u) < 0.3
-        ? pick(['#6f98a0', '#79a3a9'], p.i)
+      Math.abs(u) < 0.3 && p.s > R.drain[0] + 10
+        ? pick(['#3fb4c6', '#4abccd'], p.i)
         : pick(DRAIN, p.i * 1.7 + u),
     kerb: () => null,
     line: null,
@@ -187,6 +194,7 @@ export function look(): (p: GpSample) => Look {
     shoulderKind: KIND.road,
   }
   const beach: Look = {
+    worn: 0.6,
     kind: KIND.sand,
     // Raked in stripes, like the infield of a tidy club.
     paint: (p, u) =>
@@ -198,7 +206,14 @@ export function look(): (p: GpSample) => Look {
   }
   const bed: Look = {
     ...beach,
-    paint: (p, u) => pick(PEBBLE, p.i * 1.9 + Math.round(u * 6)),
+    worn: 0,
+    // Sand where one swims, and soft colours beside it.
+    paint: (p, u, lane) => {
+      const wild = hash(p.i * 3.1 + lane * 7.7)
+      return Math.abs(u + 0.2) < 0.34 && wild < 0.86
+        ? pick(PEBBLE, p.i * 1.9 + Math.round(u * 6))
+        : pick(STONES, wild * 97)
+    },
   }
   const rows: Look = {
     kind: KIND.rock,
@@ -221,12 +236,14 @@ export function look(): (p: GpSample) => Look {
   }
   const yard: Look = {
     ...drive,
+    worn: 0.2,
     kind: KIND.leaf,
     paint: (p) => pick(LAWN, Math.floor(p.i / 3)),
     kerb: () => null,
   }
   const patio: Look = {
     ...drive,
+    worn: 0.3,
     kind: KIND.tile,
     paint: (p, _u, lane) =>
       pick(

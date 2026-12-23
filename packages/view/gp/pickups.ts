@@ -224,6 +224,9 @@ export function buildPickups(track: GpTrack, phone: boolean, holiday = false) {
     const p = at(track, c.s, c.lateral)
     return { x: p.x, y: coinHeight(track, c, p.y), z: p.z, yaw: p.yaw }
   })
+  // Rings shine by themselves, or nobody finds them on a night lap.
+  const gold = rings.mesh.material as T.MeshLambertMaterial
+  gold.emissive.set('#7a5312')
   const hoops = track.rings.map((r) => {
     const p = at(track, r.s, r.lateral)
     return { ...r, x: p.x, z: p.z, yaw: p.yaw }

@@ -194,8 +194,11 @@ export type Theme = {
   festive?: Act
   /** The parts of hazards that stand still: rails, vents, posts. */
   fixtures?: Act
-  /** Everything that moves: hazards, animals, traffic. */
-  cast(stage: Stage, phone: boolean): Cast
+  /**
+   * Everything that moves: hazards, animals, traffic. Best as a generator that
+   * yields a name after each model, so that phones are answered meanwhile.
+   */
+  cast(stage: Stage, phone: boolean): Cast | Generator<string, Cast>
   water?: {
     /** Metres of water past the road's edge. 1.6 if not given. */
     wide?(s: number, side: number): number

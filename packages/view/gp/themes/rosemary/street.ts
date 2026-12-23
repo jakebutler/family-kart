@@ -6,7 +6,15 @@ import { beam, sampleAt } from '../../course'
 import { type Bag, hash, KIND } from '../../mesh'
 import { ball, hang, lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
-import { bench, bunting, car, stall, stringLights, umbrella } from '../../town'
+import {
+  bench,
+  bunting,
+  car,
+  stall,
+  streetLamp,
+  stringLights,
+  umbrella,
+} from '../../town'
 import { patch } from './draw'
 import { glazing, hip } from './house'
 import {
@@ -20,11 +28,20 @@ import {
   TERRACOTTA,
 } from './palette'
 import { FAMILY, fanLooks, person } from './people'
+import { crooked, MURALS } from './porches'
 import { tag } from './tags'
 
 const R = ROSEMARY
 
-type Paint = { wall: string; door: string; garage?: string }
+type Paint = {
+  wall: string
+  door: string
+  garage?: string
+  /** Which picture is on the garage door. */
+  mural?: number
+  /** Lights along the eaves, hung by a neighbour with a ladder. */
+  lit?: number
+}
 /** The neighbours' colours: sage, terracotta, sky and sand. */
 export const HOMES: Paint[] = [
   { wall: '#f4dcae', door: '#2f8f83' },
@@ -37,7 +54,11 @@ export const HOMES: Paint[] = [
 ]
 
 /** A Californian villa, 20 m wide, with tiled roofs and a garage. */
-export function villa(b: Bag, far: boolean, { wall, door, garage }: Paint) {
+export function villa(
+  b: Bag,
+  far: boolean,
+  { wall, door, garage, mural, lit }: Paint,
+) {
   b.kind = KIND.stucco
   b.box(wall, -3.4, 2.6, -1, 13, 10.4, 10)
   b.box(wall, 7, 1, 1, 9, 7.2, 10)
@@ -56,8 +77,16 @@ export function villa(b: Bag, far: boolean, { wall, door, garage }: Paint) {
   // Garage.
   b.box(CHALK, 7, 1.2, 6.02, 7, 4, 0.16)
   b.box(garage ?? '#efe4cd', 7, 1, 6.12, 6.3, 3.6, 0.16)
-  if (!far)
+  if (mural !== undefined) {
+    const from = b.pos.length
+    MURALS[mural](b, 6.2)
+    b.rework(from, (v) => v.set(v.x + 7, v.y + 1, v.z))
+  } else if (!far)
     for (const y of [0.2, 1.1, 2]) b.box('#cbbd9f', 7, y, 6.22, 6.3, 0.07, 0.06)
+  if (lit) {
+    crooked(b, far, -11.2, 4.4, 7.7, 5.5, lit)
+    crooked(b, far, 12.8, 1.2, 4.5, 7.5, lit + 2)
+  }
   for (const [x, y] of [
     [-7.8, 5.4],
     [-7.8, 1.6],
@@ -331,21 +360,24 @@ function lemonade(stage: Stage) {
   crew.forEach(([who, x]) =>
     tag(stage, at, who.toUpperCase(), 7.1, 3.4, 2.9, 1.1, x * 1.5),
   )
-  const sign = stage.site(141, -13)
+  // Between the ramp and the stand, back from the kerb: the camera cuts this
+  // corner.
+  const sign = stage.site(142.9, -15.6)
+  const turn = sign.p.yaw - 0.3
   stage.signs.add(
     'EMERSON, ELIZA & EVERLYN: MANAGEMENT',
     'board',
     sign.x,
-    sign.p.y + 3,
+    sign.p.y + 3.6,
     sign.z,
-    sign.p.yaw - 0.5,
-    8.4,
-    2,
+    turn,
+    5.4,
+    2.6,
   )
   stage.plot.both(sign.s, (b) => {
-    b.place(sign.x, sign.y, sign.z, sign.p.yaw - 0.5)
-    for (const x of [-3.6, 3.6])
-      b.box('#7d5233', x, 1.4, -0.12, 0.26, 4.6, 0.26)
+    b.place(sign.x, sign.y, sign.z, turn)
+    for (const x of [-2.2, 2.2])
+      b.box('#7d5233', x, 1.6, -0.12, 0.26, 5.2, 0.26)
     b.home()
   })
 }
@@ -407,29 +439,67 @@ function overhead(stage: Stage) {
           size: b === near ? 0.24 : 0.36,
         })
     }
-    if (k % 2 === 0) {
+    {
       const mid = hang([p.x, p.y, p.z], [q.x, q.y, q.z], 0, 2)[1]
-      stage.lamps.add(mid[0], mid[1] + 6, mid[2], '#ffb566', 15, 1.1)
+      stage.lamps.add(mid[0], mid[1] + 6, mid[2], '#ffb566', 19, 1.9)
     }
   }
 }
 
-function neighbours(stage: Stage) {
-  const rows: [s: number, lat: number, look: number, scale: number][] = [
-    [106, -30, 0, 1.35],
-    [129, -29, 1, 1.35],
-    [176, -27, 2, 1.4],
-    [226, -29, 4, 1.4],
-    [156, 39, 5, 1.35],
-    [184, 41, 3, 1.35],
-    [212, 41, 6, 1.35],
-    [240, 38, 0, 1.35],
+/** Lamp posts round the corner, before the lights of the party begin. */
+function lampPosts(stage: Stage) {
+  for (const [s, lat] of [
+    [96, 11.6],
+    [114, -11.8],
+    [150, 11.8],
+    [240, -11.8],
+  ]) {
+    const at = stage.site(s, lat)
+    stage.stand(at, (b, far) => streetLamp(b, far, '#2f4a45', 5.2, 1.3), 1.5)
+    stage.lamp(stage.onRoad(s, lat * 0.7), '#ffd29a', 22, 2, 7)
+  }
+}
+
+function* neighbours(stage: Stage): Generator<string, void> {
+  lampPosts(stage)
+  const rows: [
+    s: number,
+    lat: number,
+    look: number,
+    scale: number,
+    mural: number,
+    lit: number,
+  ][] = [
+    [106, -30, 0, 1.35, 2, 1],
+    [129, -29, 1, 1.35, 0, 0],
+    [176, -27, 2, 1.4, 1, 4],
+    [226, -29, 4, 1.4, 3, 7],
+    [156, 39, 5, 1.35, 1, 0],
+    [184, 41, 3, 1.35, 0, 3],
+    [212, 41, 6, 1.35, 2, 0],
+    [240, 38, 0, 1.35, 3, 5],
   ]
-  for (const [s, lat, k, scale] of rows) {
+  for (const [s, lat, k, scale, mural, lit] of rows) {
     const at = stage.site(s, lat)
     stage.land.cast(at.x, at.z, 13, 9)
-    stage.stand(at, (b, far) => villa(b, far, HOMES[k]), scale)
-    stage.lamp(at, '#ffb566', 15, 0.9, 5)
+    stage.stand(
+      at,
+      (b, far) => villa(b, far, { ...HOMES[k], mural, lit }),
+      scale,
+    )
+    // The porch light, in front of the door.
+    stage.lamp(
+      {
+        ...at,
+        x: at.x - Math.sin(at.yaw) * 13,
+        z: at.z + Math.cos(at.yaw) * 13,
+      },
+      '#ffb566',
+      20,
+      2,
+      4,
+    )
+    yield 'villa'
   }
   const jump = stage.site(203, -20)
   stage.stand(jump, castle, 1.15, 0.25)
@@ -441,7 +511,7 @@ function neighbours(stage: Stage) {
     string,
     'van' | 'sedan' | 'pickup' | 'beetle',
   ][] = [
-    [118, -14, '#2f7fd0', 'van'],
+    [104, -14.6, '#2f7fd0', 'van'],
     [164, -14.6, RED, 'beetle'],
     [187, -14, '#e8edf2', 'sedan'],
     [218, -14.6, '#2fa08c', 'pickup'],
@@ -514,7 +584,7 @@ function clutter(stage: Stage) {
     )
   // Gnomes and flamingos keep watch over the gardens.
   for (let i = 0; i < 9; i++) {
-    const at = stage.site(164 + i * 8, 22.2 + hash(i) * 2)
+    const at = stage.site(164 + i * 8, 23.4 + hash(i) * 1.6)
     at.y = Math.max(at.y, at.p.y)
     stage.close(
       at,
@@ -581,12 +651,17 @@ function flamingo(b: Bag) {
   b.tube('#23283a', 0, 1.98, 0.42, 0.07, 0, 1.84, 0.6, 0.03, 5)
 }
 
-export function street(stage: Stage) {
-  neighbours(stage)
+export function* street(stage: Stage): Generator<string, void> {
+  yield* neighbours(stage)
+  yield 'neighbours'
   lemonade(stage)
+  yield 'lemonade'
   overhead(stage)
+  yield 'overhead'
   chalk(stage)
+  yield 'chalk'
   clutter(stage)
+  yield 'clutter'
   const arch = stage.onRoad(156)
   stage.plot.at(156).forEach((b, level) => {
     // It reaches from the kerb to the edge of the gardens.
@@ -608,7 +683,8 @@ export function street(stage: Stage) {
   )
   stage.notice(108, -11.6, 'ROSEMARY ROW', 5.4, 1.4, 'street', 4)
   stage.notice(166, 11.6, 'GARDENS: BOUNCE NICELY', 6, 1.6, 'wood', 4)
-  stage.notice(134, 12.4, 'SLOW DOWN. OR DO NOT.', 5, 1.5, 'warn', 3)
+  stage.notice(148.5, 12.6, 'SLOW DOWN. OR DO NOT.', 5, 1.5, 'warn', 3)
+  yield 'signs'
   // Bushes along the kerb and round the gardens.
   for (let s = 104, i = 0; s < 246; s += 5, i++)
     for (const side of [-1, 1]) {
@@ -622,7 +698,7 @@ export function street(stage: Stage) {
       )
     }
   for (let s = R.gardens[0] + 8; s < R.gardens[1] - 4; s += 9.5) {
-    const at = stage.onRoad(s, 19.2)
+    const at = stage.onRoad(s, stage.sample(s).rightW - 0.3)
     at.y += 0.3
     stage.stand(at, (b, far) => bush(b, far, s), 0.7)
   }

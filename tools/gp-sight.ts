@@ -309,8 +309,10 @@ function finish(pages: ReturnType<typeof report>[]): CourseSight {
   for (const row of raw)
     for (let i = 0; i < triangles; i++) if (row[i]) ever[i] = 1
   const shown = writeShown(ever, [triangles])
-  // Cut the scenery up again without what nobody can see.
-  const kept = new Scenery(plot, caps.detail, false, { shown })
+  // Cut the scenery up again without what nobody can see. The first plot is
+  // empty by now, as scenery does not keep its shapes twice.
+  const again = plotCourse(track, caps, new Signs()).plot
+  const kept = new Scenery(again, caps.detail, false, { shown })
   // Each stretch now starts with its visible triangles, in the same order.
   const old: number[] = []
   for (const { near } of kept.chunks) {

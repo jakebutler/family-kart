@@ -1,11 +1,14 @@
 import * as T from 'three'
 import { at } from '../../../../gp/track'
 import type { GpHazardPose } from '../../../../gp/types'
-import { actor, type Cast, part, put } from '../../cast'
+import { type Actor, actor, type Cast, part, put } from '../../cast'
 import { reach } from '../../land'
 import { type Bag, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
+import type { Steps } from '../../steps'
+import { alive } from './life'
+import { ottos } from './pups'
 
 const HALF = Math.PI / 2
 
@@ -578,6 +581,32 @@ export function fixtures({ track, plot }: Stage) {
           b.kind = KIND.plain
         }
       })
+    if (h.kind === 'curtain' && h.periodTicks === 1)
+      // The mill's old trough leaks from end to end.
+      plot.at(h.s).forEach((b, level) => {
+        b.place(q.x, q.y, q.z, q.yaw)
+        b.kind = KIND.wood
+        const wide = r - l + 3
+        const mid = (l + r) / 2
+        b.box('#8a5232', mid, 6.15, -0.55, wide, 0.24, 1.3)
+        for (const z of [0.02, -1.14])
+          b.box('#b97c44', mid, 6.6, z, wide, 0.8, 0.18)
+        for (const x of [l - 1.2, r + 1.2]) {
+          b.box('#7d5233', x, 3.4, -0.55, 0.5, 7.4, 0.5)
+          if (level === 0)
+            b.box('#8a5232', x, 5.2, -0.55, 0.3, 2.6, 0.3, {
+              z: x < 0 ? -0.7 : 0.7,
+            })
+        }
+        if (level === 0)
+          for (let x = l + 1.5; x < r; x += 3)
+            b.box('#3a2f35', x, 6.6, -0.55, 0.2, 0.95, 1.5)
+        b.kind = KIND.plain
+        b.wet = 1
+        b.box('#8fd6e8', mid, 6.82, -0.56, wide - 0.4, 0.04, 0.95)
+        b.wet = 0
+        b.home()
+      })
     if (h.kind === 'geyser')
       plot.at(h.s)[0].place(q.x - q.nx * h.b, q.y, q.z - q.nz * h.b)
     if (h.kind === 'geyser') {
@@ -667,25 +696,40 @@ export function fixtures({ track, plot }: Stage) {
 
 // ---- Motion ----------------------------------------------------------------
 
-export function cast({ track }: Stage, phone: boolean): Cast {
+/** Makes one actor after the other, with a pause for the phones in between. */
+function* troupe<K extends string>(
+  makers: Record<K, () => Actor>,
+): Steps<Record<K, Actor>> {
+  const made = {} as Record<K, Actor>
+  for (const key in makers) {
+    made[key] = makers[key]()
+    yield key
+  }
+  return made
+}
+
+export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
+  const { track } = stage
+  const life = yield* alive(stage, phone)
+  const dogs = yield* ottos(stage, phone)
   const flumeDef = track.hazards.find((h) => h.kind === 'flume')!
   const logDef = track.hazards.find((h) => h.kind === 'log')!
-  const roles = {
-    train: actor(train, phone, 26),
-    gate: actor(gate, phone, 16),
-    ranger: actor(ranger, phone, 3),
-    logs: actor(logs(3, logDef.c, 1.9), phone, 16),
-    pinecones: actor(pinecones, phone, 18),
-    squirrels: actor(squirrels, phone, 16),
-    elk: actor(elk, phone, 14),
-    bigfoot: actor(bigfoot, phone, 5),
-    eagle: actor(eagle, phone, 5),
-    salmonA: actor(salmon, phone, 5),
-    salmonB: actor(salmon, phone, 5),
-    flume: actor(logs(1, flumeDef.c, 2), phone, 5),
-    saw: actor(saw, phone, 3),
-    drone: actor(drone, phone, 3),
-  }
+  const roles = yield* troupe({
+    train: () => actor(train, phone, 26),
+    gate: () => actor(gate, phone, 16),
+    ranger: () => actor(ranger, phone, 3),
+    logs: () => actor(logs(3, logDef.c, 1.9), phone, 16),
+    pinecones: () => actor(pinecones, phone, 18),
+    squirrels: () => actor(squirrels, phone, 16),
+    elk: () => actor(elk, phone, 14),
+    bigfoot: () => actor(bigfoot, phone, 5),
+    eagle: () => actor(eagle, phone, 5),
+    salmonA: () => actor(salmon, phone, 5),
+    salmonB: () => actor(salmon, phone, 5),
+    flume: () => actor(logs(1, flumeDef.c, 2), phone, 5),
+    saw: () => actor(saw, phone, 3),
+    drone: () => actor(drone, phone, 3),
+  })
   const steps = new Map<string, { x: number; z: number; d: number }>()
   const stride = (key: string, x: number, z: number) => {
     let s = steps.get(key)
@@ -765,7 +809,11 @@ export function cast({ track }: Stage, phone: boolean): Cast {
   }
 
   return {
-    actors: Object.values(roles),
+    actors: [...Object.values(roles), ...life.actors, ...dogs.actors],
+    idle(f) {
+      life.play(f)
+      dogs.play(f)
+    },
     pose(p, nth, { tick, t, on }) {
       const seen = p.active || p.cue
       switch (p.kind) {

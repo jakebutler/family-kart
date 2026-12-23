@@ -35,6 +35,22 @@ const SHEETS: [text: string, look: SignLook][][] = [
     ['9.9', CARD],
     ['ADVICE FREE', WOOD],
   ],
+  // The three who run this place, and what they have to say about it.
+  [
+    ["EMERSON'S SKY RAMP", look('#1f8bd6', '#ffffff')],
+    ["ELIZA'S PITCHES", look('#e0508f', '#ffffff')],
+    ["EVERLYN'S DUCK", look('#8d5bd0', '#ffffff')],
+  ],
+  [
+    ['HELMET: YES. BRAKES: NO.', look('#ffc531', '#1d2b57', '#1d2b57')],
+    ["TODAY'S PITCH: EXTRA SPICY", look('#ffc531', '#1d2b57', '#1d2b57')],
+    ['THIS DUCK DOES NOT SHARE', look('#ffc531', '#1d2b57', '#1d2b57')],
+  ],
+  [
+    ['LIGHTS BY JED. LEVEL BY NOBODY.', WOOD],
+    ['GARAGE SALE. KIDS NOT INCLUDED.', look('#e5532d', '#fff8ec')],
+    ['KOI WITH RIGHT OF WAY', look('#2fa05a', '#ffffff')],
+  ],
   // Adverts for the wall of the ballpark. None of these firms exist.
   [
     ['NAPS. NOW IN 3 SIZES', look('#ffc531', '#1d2b57', '#1d2b57')],
@@ -49,7 +65,7 @@ const SHEETS: [text: string, look: SignLook][][] = [
     ['HATS FOR DUCKS', look('#5fc4e8', '#1d2b57', '#ffffff')],
   ],
 ]
-export const ADVERTS = SHEETS.slice(5).flatMap((s) => s.map(([text]) => text))
+export const ADVERTS = SHEETS.slice(8).flatMap((s) => s.map(([text]) => text))
 
 const painter =
   (sheet: [string, SignLook][]): Painter =>
@@ -61,16 +77,17 @@ const painter =
       ctx.strokeStyle = o.edge
       ctx.lineWidth = 6
       ctx.strokeRect(i * cell + 6, 6, cell - 12, h - 12)
-      // Long slogans take two lines.
-      const at = text.length > 12 ? middle(text) : 0
-      const lines = at ? [text.slice(0, at), text.slice(at + 1)] : [text]
+      // Long slogans take two lines, or three in a narrow cell.
+      const n = text.length <= 12 ? 1 : cell < 200 && text.length > 16 ? 3 : 2
+      const lines = split(text, n)
+      const high = [0.62, 0.4, 0.29][n - 1]
       lines.forEach((line, k) =>
         words(
           ctx,
           line,
           (i + 0.5) * cell,
-          h * (at ? 0.32 + k * 0.4 : 0.54),
-          at ? h * 0.4 : h * 0.62,
+          h * (0.52 + (k - (n - 1) / 2) * [0, 0.4, 0.29][n - 1] + 0.02),
+          h * high,
           o.ink,
           cell - 30,
         ),
@@ -78,16 +95,15 @@ const painter =
     })
   }
 
-/** The space nearest to the middle of a slogan. */
-function middle(text: string) {
+/** Breaks a slogan into lines of about the same length. */
+function split(text: string, n: number): string[] {
+  if (n < 2) return [text]
+  const goal = text.length / n
   let best = 0
   for (let i = 0; i < text.length; i++)
-    if (
-      text[i] === ' ' &&
-      Math.abs(i - text.length / 2) < Math.abs(best - text.length / 2)
-    )
-      best = i
-  return best
+    if (text[i] === ' ' && Math.abs(i - goal) < Math.abs(best - goal)) best = i
+  if (!best) return [text]
+  return [text.slice(0, best), ...split(text.slice(best + 1), n - 1)]
 }
 
 /** Like `stage.letter`, for the words above. */

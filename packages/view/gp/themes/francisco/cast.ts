@@ -9,6 +9,7 @@ import {
   part,
   type Role,
 } from '../../cast'
+import { reach } from '../../land'
 import { hash } from '../../mesh'
 import type { Stage } from '../../stage'
 import {
@@ -22,20 +23,25 @@ import {
   drummers,
   fishCake,
   gulls,
+  kites,
   koi,
   LINK,
   LINKS,
+  paperDoors,
   paw,
   pigeons,
   riceCake,
   shrine,
   skyLanterns,
+  slide,
   sushi,
+  wrestlers,
 } from './beasts'
 import { tower } from './draw'
 import { CAT } from './mall'
 import { STAGE } from './market'
 import { TAIKO } from './plaza'
+import { DOORS, opened, RING } from './storeys'
 
 /** Seconds between two beats of the great drums. */
 export const BEAT = 0.46
@@ -377,6 +383,103 @@ export function cast(stage: Stage, phone: boolean): Cast {
       at.z,
     )
   }
+
+  // Players in the niches of the drum floor.
+  {
+    const seats = [534, 550, 566].map((s, i) => {
+      const p = stage.sample(s)
+      const at = stage.site(s, -reach(p, -1), p.y)
+      return { ...from(at, i % 2 ? -1 : 1, 0.05, -0.35), k: 1.32 }
+    })
+    const p = stage.sample(550)
+    band(seats, 22, p.x, p.z)
+  }
+
+  const doors = actor(paperDoors(DOORS.map((s) => stage.onRoad(s))), phone, 26)
+  {
+    const p = stage.sample(DOORS[1])
+    doors.at.set(p.x, p.y, p.z)
+    doors.reach = 130
+  }
+  idle.push({
+    a: doors,
+    play() {
+      DOORS.forEach((_, d) => {
+        const u = opened[d]
+        for (let i = 0; i < 4; i++)
+          part(doors.rig.root, `d${d}l${i}`).position.x =
+            (i - 1.5) * 3.86 + slide(i, u)
+      })
+    },
+  })
+
+  // The match of the day. It has gone on for a very long time.
+  const match = actor(wrestlers, phone, 6)
+  match.reach = 120
+  {
+    const at = stage.onRoad(RING.s, RING.lat)
+    match.at.set(at.x, stage.sample(RING.s).y + 0.9, at.z)
+    match.rig.root.position.copy(match.at)
+    match.rig.root.rotation.y = -stage.site(RING.s, RING.lat).yaw
+  }
+  idle.push({
+    a: match,
+    play(f) {
+      // They bow, charge, and shove each other to and fro.
+      const u = (f.t % 9) / 9
+      const met = clamp((u - 0.16) * 12) * clamp((1 - u) * 14)
+      const shove = met * Math.sin(f.t * 1.7) * 1.15
+      for (const i of [0, 1]) {
+        const s = i ? 1 : -1
+        const one = part(match.rig.root, `cat${i}`)
+        const step = Math.sin(f.t * 13 + i * 2)
+        one.position.x = s * (2.9 - met * 1.28) + shove
+        one.rotation.y = -s * (Math.PI / 2) * (0.35 + met * 0.5)
+        part(one, 'body').rotation.z = step * 0.07 * met
+        part(one, 'body').rotation.x = met * 0.2 + (1 - met) * 0.12
+        part(one, 'body').position.y = Math.abs(step) * 0.1 * met
+        for (const k of [0, 1]) {
+          const w = f.t * 13 + k * Math.PI + i
+          part(one, `hand${k}`).rotation.x = -0.25 + Math.sin(w) * 0.42 * met
+          part(one, `foot${k}`).position.y =
+            Math.max(0, Math.sin(w)) * 0.34 * met
+        }
+      }
+    },
+  })
+
+  const KITES = 5
+  const sail = actor(kites(KITES), phone, 34)
+  {
+    const p = stage.onRoad(892, 22)
+    sail.at.set(p.x, p.y + 6, p.z)
+  }
+  const strings = Array.from({ length: KITES }, (_, i) =>
+    stage.onRoad(862 + i * 14, 17 + (i % 2) * 7),
+  )
+  idle.push({
+    a: sail,
+    play(f) {
+      for (let i = 0; i < KITES; i++) {
+        const o = part(sail.rig.root, `kite${i}`)
+        const w = f.t * 0.9 + i * 2.1
+        const { x, y, z, yaw } = strings[i]
+        o.position.set(
+          x + Math.sin(w) * 1.8,
+          y + 5.5 + (i % 3) * 2.2 + Math.sin(w * 2) * 1.1,
+          z + Math.cos(w * 0.7) * 1.4,
+        )
+        o.rotation.set(-0.3, -yaw - 0.35, Math.cos(w) * 0.32, 'YXZ')
+        o.scale.setScalar(1.25)
+        for (const k of [0, 1, 2])
+          part(o, `tail${k}`).rotation.set(
+            Math.sin(f.t * 5 - k) * 0.3 + 0.2,
+            0,
+            Math.sin(f.t * 4 - k * 0.9 + i) * 0.34 - Math.cos(w) * 0.12,
+          )
+      }
+    },
+  })
 
   const FLOCK = 6
   const birds = actor(cranes(FLOCK), phone, 48)

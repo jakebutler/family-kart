@@ -135,7 +135,7 @@ export function mall(stage: Stage) {
     const r = reach(p, 1) + 2.2
     stage.stand(stage.onRoad(s), (b, far) => {
       const path = hang([-l, 11.6, 0], [r, 9.6, 0], 1.5, far ? 5 : 10)
-      if (!far) pipe(b, DUSK, path, 0.05, 3)
+      pipe(b, DUSK, path, far ? 0.07 : 0.05, 3)
       path.forEach(([x, y], k) => {
         if (k === 0 || k === path.length - 1 || (!far && k % 2 === 0)) return
         lantern(b, far, x, y, 0, 0.72, LANTERN[(k + i * 2) % 4])
