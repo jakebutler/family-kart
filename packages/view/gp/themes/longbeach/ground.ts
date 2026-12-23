@@ -171,6 +171,8 @@ export function look(track: GpTrack): (p: GpSample) => Look {
   }
   const wave: Look = {
     kind: MAT.plain,
+    worn: 0,
+    flow: true,
     paint: (p, u, lane) => {
       const streak = hash(p.i * 0.37 + lane * 7.7)
       if (Math.abs(u) > 0.62) return streak > 0.45 ? '#e6fffb' : '#aef5ee'

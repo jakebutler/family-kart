@@ -18,6 +18,7 @@ import * as https from 'node:https'
 import { WebSocket } from 'ws'
 import { renderSVG } from 'uqr'
 import { chromium } from 'playwright'
+import { knowsDriver } from './known-driver.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'kart-https-'))
 const backendPort = Number(process.env.E2E_PORT || 3243)
@@ -372,6 +373,7 @@ async function browser() {
     hasTouch: true,
     viewport: { width: 844, height: 390 },
   })
+  await knowsDriver(phone)
   const errors = []
   for (const page of [tv, phone]) {
     page.setDefaultTimeout(60000)
@@ -390,7 +392,7 @@ async function browser() {
   // The invitation arrives a moment after the room.
   const href = await tv.locator('#addr', { hasText: '#invite=' }).textContent()
   assert(href.startsWith(origin + '/pad/?room=' + code + '#invite='))
-  const qr = renderSVG(href, { border: 4, ecc: 'M' })
+  const qr = renderSVG(href, { border: 2, ecc: 'M' })
   assert(
     await tv.locator('#qr').evaluate((el, text) => {
       const div = document.createElement('div')

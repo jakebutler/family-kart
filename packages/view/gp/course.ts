@@ -1,11 +1,14 @@
+import * as T from 'three'
 import { keyed } from '../../gp/track'
 import type { GpBlock, GpDeck, GpSample, GpTrack } from '../../gp/types'
 import { type Land, reach, rocky } from './land'
+import { lit } from './light'
 import { Bag, blendInk, ease, hash, hash2, ink, KIND } from './mesh'
 import type { Stage } from './stage'
 import { RoadSurface } from './surface'
 import type { Steps } from './steps'
 import type { Beam, Look, Rung, Span, Theme } from './theme'
+import { laneCode, wayMap } from './way'
 import type { Plot } from './world'
 
 const RED = '#e5382f'
@@ -40,39 +43,153 @@ export function cell(
   b1: number,
   h0: number,
   h1: number,
-  color: string,
+  color: string | T.Color,
   land: Land,
   tint = 1,
+  /** The colour at the far end, if it differs. */
+  end = color,
+  /** Lies on the road, and is not the road itself. */
+  laid = true,
 ) {
   put(a, a0, h0, A)
   put(a, a1, h1, B)
   put(b, b0, h0, C)
   put(b, b1, h1, D)
   const c = ink(color)
+  const e = ink(end)
+  const s0 = laneCode(a.s, laid)
+  const s1 = laneCode(b.s < a.s ? a.s + 2 : b.s, laid)
+  const corner = (o: V3, hue: T.Color, lat: number, s: number) =>
+    bag.pave(
+      bag.vert(o.x, o.y, o.z, hue, tint * land.shadeAt(o.x, o.z)),
+      lat,
+      s,
+    )
   bag.quad(
-    bag.vert(A.x, A.y, A.z, c, tint * land.shadeAt(A.x, A.z)),
-    bag.vert(B.x, B.y, B.z, c, tint * land.shadeAt(B.x, B.z)),
-    bag.vert(C.x, C.y, C.z, c, tint * land.shadeAt(C.x, C.z)),
-    bag.vert(D.x, D.y, D.z, c, tint * land.shadeAt(D.x, D.z)),
+    corner(A, c, a0, s0),
+    corner(B, c, a1, s0),
+    corner(C, e, b0, s1),
+    corner(D, e, b1, s1),
   )
 }
 
 const LANES = [-1, -0.62, -0.3, 0.3, 0.62, 1]
 
-function road(
+/** Paint that is meant to have an edge, against tones of one surface. */
+const NATURAL: readonly number[] = [
+  KIND.road,
+  KIND.wet,
+  KIND.rock,
+  KIND.sand,
+  KIND.wood,
+  KIND.snow,
+]
+const rgb = new Map<string, number>()
+function apart(a: string, b: string) {
+  const [p, q] = [a, b].map((c) => {
+    let hit = rgb.get(c)
+    if (hit === undefined) rgb.set(c, (hit = ink(c).getHex()))
+    return hit
+  })
+  return Math.max(
+    Math.abs((p >> 16) - (q >> 16)),
+    Math.abs(((p >> 8) & 255) - ((q >> 8) & 255)),
+    Math.abs((p & 255) - (q & 255)),
+  )
+}
+
+/**
+ * The mean of those in `some` that are a tone of `c`. Themes vary the tone of
+ * a road from cell to cell, which would leave hard edges: the surface shader
+ * wears it instead. Stripes, checks and arrows keep their own colour.
+ */
+export function evenTone(
+  c: string,
+  some: readonly string[],
+  kind: number,
+  flow = false,
+) {
+  const [same, other] = flow
+    ? [120, 255]
+    : NATURAL.includes(kind)
+      ? [30, 52]
+      : [15, 21]
+  const out = new T.Color(0, 0, 0)
+  let sum = 0
+  for (const t of some) {
+    const w = 1 - ease(same, other, apart(c, t))
+    if (!w) continue
+    const { r, g, b } = ink(t)
+    out.r += r * w
+    out.g += g * w
+    out.b += b * w
+    sum += w
+  }
+  return sum ? out.multiplyScalar(1 / sum) : out.copy(ink(c))
+}
+
+/** Paint of the road and of its shoulders at every sample. */
+function paints(track: GpTrack, looks: readonly Look[]) {
+  const n = track.samples.length
+  const cells = track.samples.map((p, i) =>
+    LANES.slice(1).map((u, k) => looks[i].paint(p, (LANES[k] + u) / 2, k)),
+  )
+  const edges = [-1, 1].map((side) =>
+    track.samples.map((p, i) => [looks[i].shoulder(p, side)]),
+  )
+  /** Tones around the line between sample `i - 1` and sample `i`. */
+  const around = (i: number, of: string[][], kind: (l: Look) => number) => {
+    const out: string[] = []
+    const mine = kind(looks[i % n])
+    for (let k = i - 3; k < i + 3; k++) {
+      const j = (k + n) % n
+      if (kind(looks[j]) === mine) out.push(...of[j])
+    }
+    return out
+  }
+  const base = (l: Look) => l.kind
+  const rim = (l: Look) => l.shoulderKind ?? KIND.leaf
+  const blend = (
+    i: number,
+    c: string,
+    of: string[][],
+    kind: (l: Look) => number,
+  ) =>
+    [i, i + 1].map((j) => {
+      const some = around(j, of, kind)
+      return evenTone(c, some, kind(looks[i]), looks[i].flow)
+    }) as [T.Color, T.Color]
+  return {
+    /** Colours of one cell at its near and far end. */
+    cell: (i: number, k: number) => blend(i, cells[i][k], cells, base),
+    edge: (i: number, side: number) => {
+      const of = edges[side < 0 ? 0 : 1]
+      return blend(i, of[i][0], of, rim)
+    },
+  }
+}
+
+function* road(
   { track, land, plot }: Stage,
   theme: Theme,
   surface: RoadSurface,
-) {
+): Steps<void> {
   const look = theme.look(track)
   const n = track.samples.length
   const drive = new Bag()
+  const looks = track.samples.map(look)
+  lit.uWay.value?.dispose()
+  lit.uWay.value = wayMap(track, looks)
+  yield 'way'
+  const paint = paints(track, looks)
+  yield 'paint'
   for (let i = 0; i < n; i++) {
+    if (i % 64 === 63) yield 'road'
     const a = track.samples[i]
     const b = track.samples[(i + 1) % n]
     if (spanAt(theme, a.s)?.open) continue
     const [near, far] = plot.at(a.s)
-    const l = look(a)
+    const l = looks[i]
     const wet = track.water.some((w) => a.s >= w.s0 - 2 && a.s < w.s1) ? 1 : 0
     const start = near.pos.length
     const from = near.idx.length
@@ -83,7 +200,7 @@ function road(
     for (let k = 0; k + 1 < LANES.length; k++) {
       const u0 = LANES[k]
       const u1 = LANES[k + 1]
-      const mid = (u0 + u1) / 2
+      const [c0, c1] = paint.cell(i, k)
       cell(
         near,
         a,
@@ -94,8 +211,11 @@ function road(
         w(b, u1),
         0,
         0,
-        l.paint(a, mid, k),
+        c0,
         land,
+        1,
+        c1,
+        false,
       )
     }
     const kerbs = [l.kerb(a, -1), l.kerb(a, 1)]
@@ -116,10 +236,11 @@ function road(
         l.shoulderKind ??
         // Planks run out to the edge.
         (l.kind === KIND.wood ? l.kind : wet ? KIND.rock : KIND.leaf)
-      const tone = l.shoulder(a, side)
+      const [t0, t1] = paint.edge(i, side)
       const lift = kerb ? 0.07 : 0
-      if (side < 0) cell(near, a, b, oa, ea, ob, eb, 0, lift, tone, land)
-      else cell(near, a, b, ea, oa, eb, ob, lift, 0, tone, land)
+      if (side < 0)
+        cell(near, a, b, oa, ea, ob, eb, 0, lift, t0, land, 1, t1, false)
+      else cell(near, a, b, ea, oa, eb, ob, lift, 0, t0, land, 1, t1, false)
     }
     drive.pos = near.pos.slice(start)
     drive.idx = near.idx.slice(from).map((v) => v - start / 3)
@@ -143,9 +264,11 @@ function road(
     for (const side of [-1, 1]) {
       const ea = side < 0 ? -a.leftW : a.rightW
       const ec = side < 0 ? -c.leftW : c.rightW
-      const tone = l.paint(a, side * 0.5, 0)
-      if (side < 0) cell(far, a, c, ea, 0, ec, 0, 0, 0, tone, land)
-      else cell(far, a, c, 0, ea, 0, ec, 0, 0, tone, land)
+      const lane = side < 0 ? 1 : 3
+      const [c0] = paint.cell(i, lane)
+      const [, c1] = paint.cell((i + 1) % n, lane)
+      if (side < 0) cell(far, a, c, ea, 0, ec, 0, 0, 0, c0, land, 1, c1, false)
+      else cell(far, a, c, 0, ea, 0, ec, 0, 0, c0, land, 1, c1, false)
       const oa = side * reach(a, side)
       const oc = side * reach(c, side)
       const edge = kerbs[0] ?? l.shoulder(a, side)
@@ -520,6 +643,7 @@ function decks(
     const kind = own?.kind ?? KIND.wood
     const edge = own?.edge ?? '#8f5a33'
     const tones = own?.tones ?? (dock ? DOCK : PLANKS)
+    const evens = tones.map((c) => evenTone(c, tones, kind))
     const step = 2
     const top = new Bag()
     for (let s = d.s0; s < d.s1; s += step) {
@@ -545,7 +669,7 @@ function decks(
           d.lat1,
           0.01,
           0.01,
-          tones[k % tones.length],
+          evens[k % evens.length],
           land,
         )
       }
@@ -896,7 +1020,7 @@ function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
 export function* buildCourse(stage: Stage, theme: Theme): Steps<RoadSurface> {
   const surface = new RoadSurface()
   yield* terrain(stage, theme)
-  road(stage, theme, surface)
+  yield* road(stage, theme, surface)
   startLine(stage)
   yield 'road'
   verges(stage, theme)

@@ -2,8 +2,7 @@ import { z } from 'zod'
 import type { GpItemId } from '../gp/types'
 export const symbols = ['●', '▲', '■', '★']
 export const colors = ['#ff4e44', '#2986ff', '#ffba17', '#15c99a']
-import { drivers } from './drivers'
-export const names = drivers.map((d) => d.name)
+export { names } from './crew'
 export const phases = [
   'lobby',
   'countdown',
@@ -29,7 +28,16 @@ export const neutral = (): Input => ({ steer: 0, brake: false })
 const id = z.string().regex(/^[a-f0-9]{32}$/)
 const num = z.number().int().nonnegative()
 export const message = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('hello'), v: z.literal(1), token: id }),
+  z.object({
+    t: z.literal('hello'),
+    v: z.literal(1),
+    token: id,
+    look: num.max(999).optional(),
+  }),
+  /** Somebody chose a driver and an outfit. See crew.ts for the number. */
+  z.object({ t: z.literal('look'), gen: id, look: num.max(999) }),
+  /** This phone is about to build a course, and may be silent for a while. */
+  z.object({ t: z.literal('busy'), gen: id }),
   z.object({
     t: z.literal('controls'),
     gen: id,
@@ -53,6 +61,11 @@ export type Status = {
   t: 'status'
   mode?: 'solo' | 'race' | 'cup' | 'battle' | 'trial'
   driver?: string
+  /** The look in each seat, and the seats that belong to people. */
+  looks?: number[]
+  people?: number[]
+  /** Christmas decorations are on. */
+  holiday?: boolean
   course?: string
   driving?: {
     charge: number

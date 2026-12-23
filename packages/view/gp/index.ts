@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { crew } from '../../contracts/crew'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { initGp } from '../../gp/race'
@@ -19,10 +20,13 @@ import { Daylight } from './daylight'
 import { spanAt } from './course'
 import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
+import { cheerOf } from '../mood'
+import { Attention } from './attention'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart } from './karts'
 import type { Trim } from './governor'
+import type { Lamps } from './lamps'
 import { lit, look } from './light'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
@@ -38,15 +42,15 @@ import {
 import { SunShadow } from './shadow'
 import { Shells } from './shells'
 import { nearestSample, sightBin } from './sight'
-import { SIGHTS } from './sights'
 import { Signs } from './signs'
 import { buildSky, type LapSky, SkyMix, WATER_FOG } from './sky'
+import { sightOf } from './looks'
 import { patiently, rush, type Run, type Steps, stroll } from './steps'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
 import { buildWater, poolAt } from './water'
-import { clock, dropGrain, type Plot, Scenery } from './world'
+import { clock, dropGrain, Scenery } from './world'
 
 export type GpWorldOpts = {
   phone?: boolean
@@ -80,6 +84,7 @@ export class GpWorld {
   private fx!: ReturnType<typeof buildFx>
   private signs!: T.Mesh
   private karts: KartView[] = []
+  private holiday = false
   private ghost: GpGhost | null = null
   private chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
   private day!: Daylight
@@ -91,6 +96,7 @@ export class GpWorld {
   private matrix = new T.Matrix4()
   /** Holds a kart with its wings, or with the eagle above it. */
   private ball = new T.Sphere(new T.Vector3(), 6)
+  private toward = new T.Vector3()
   private previewLap = 0
   private reduced = false
   private time = 0
@@ -99,8 +105,9 @@ export class GpWorld {
   private split = false
   /** Cameras served in the last frame, and so far in this one. */
   private panes = 0
+  private attention = new Attention()
   private served = 0
-  private plot!: Plot
+  private lamps!: Lamps
   private grass: Grass | null = null
   private shadows: SunShadow | null = null
   private finish: Finish | null = null
@@ -117,6 +124,7 @@ export class GpWorld {
     this.track = track
     this.caps = capsOf(!!opts.phone, opts.quality)
     this.reduced = !!opts.reducedMotion
+    this.holiday = !!opts.holiday
     const { phone, film } = this.caps
     look.fine = !!film
     // Everything is placed in world space, so three need not walk the scene.
@@ -150,7 +158,7 @@ export class GpWorld {
     this.day = new Daylight(this.mix, !!film)
     this.scene.add(this.day.hemi, this.day.sun)
     this.deep = theme.water?.fog ?? WATER_FOG
-    this.plot = plot
+    this.lamps = plot.lamps
     opts.dress?.(stage)
     // Christmas lights shine on the course too, so they come before the lamps.
     const trim = opts.holiday && (yield* plotFestive(stage, theme))
@@ -159,7 +167,7 @@ export class GpWorld {
     yield 'lamps'
     const { detail } = this.caps
     this.scenery = yield* patiently(
-      (run) => new Scenery(plot, detail, phone, SIGHTS[track.key], run),
+      (run) => new Scenery(plot, detail, phone, sightOf(track.key), run),
     )
     yield 'scenery'
     if (trim) {
@@ -170,12 +178,12 @@ export class GpWorld {
     }
     this.signs = signs.build()
     yield 'signs'
-    this.water = buildWater(stage, theme, SIGHTS[track.key]?.water)
+    this.water = buildWater(stage, theme, sightOf(track.key)?.water)
     this.sky = buildSky(this.mix, theme.sky.horizon)
     yield 'water'
     this.hazards = stageCast(track, theme.cast(stage, phone))
     yield 'cast'
-    this.pickups = buildPickups(track, phone)
+    this.pickups = buildPickups(track, phone, this.holiday)
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
     if (film) {
       const { solid } = this.scenery
@@ -189,6 +197,7 @@ export class GpWorld {
         floor.expandByPoint(new T.Vector2(p.x, p.z))
       floor.expandByScalar(48)
       this.shadows = new SunShadow(solid, floor, film.sun, film.near)
+      if (this.festive) this.shadows.also(this.festive.solid)
       yield 'shadows'
     }
     this.scene.add(
@@ -202,15 +211,29 @@ export class GpWorld {
       this.shells.mesh,
       this.fx.motes.mesh,
     )
-    for (let i = 0; i < 4; i++) {
-      const k = buildGpKart(i, phone)
-      k.rig.shine.value = 0.8
-      this.karts.push(k)
-      k.rig.addTo(this.scene)
+    for (const [i, look] of crew.entries()) {
+      this.sit(look, i)
       yield 'kart'
     }
     this.scene.updateMatrixWorld(true)
     this.weather(1, 0)
+  }
+
+  /** Puts these drivers in their karts. Those who stay are left alone. */
+  private seat(looks: readonly number[]) {
+    looks.forEach((look, i) => this.sit(look, i))
+  }
+  private sit(look: number, i: number) {
+    const old = this.karts[i]
+    if (old?.look === look) return
+    for (const mesh of old?.rig.meshes ?? []) {
+      mesh.removeFromParent()
+      disposeObject(mesh)
+    }
+    const k = buildGpKart(look, this.caps.phone, this.holiday)
+    k.rig.shine.value = 0.8
+    this.karts[i] = k
+    k.rig.addTo(this.scene)
   }
 
   setPreviewLap(lap: number) {
@@ -229,6 +252,7 @@ export class GpWorld {
   update(race: Race, frameMs: number, panes = 0) {
     const gp = race.gp
     if (!gp) return
+    this.seat(race.looks ?? crew)
     const fresh = !this.race || race.tick < this.race.tick
     this.race = race
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
@@ -250,12 +274,16 @@ export class GpWorld {
     this.plan()
     this.decals.begin()
     this.shells.begin()
+    this.attention.update(gp.karts, race.tick)
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
       if (!view) continue
+      view.cheer = cheerOf(race, k.seat)
+      view.glance = this.attention.of(k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface)
       this.decals.owner = k.seat
       this.shadow(k)
+      this.beam(k, view)
     }
     this.decals.owner = -1
     this.ghost = GpGhost.show(
@@ -303,6 +331,18 @@ export class GpWorld {
     if (!this.share.moving) lit.uNear.value = 0
   }
 
+  /** Points a kart's headlights. They only show at night: see `showKarts`. */
+  private beam(k: GpKart, view: KartView) {
+    const nose = view.root.rotation.x - 0.09
+    const x = Math.sin(k.yaw)
+    const z = -Math.cos(k.yaw)
+    const { x: px, y, z: pz } = view.root.position
+    lit.uBeam.value[k.seat].set(px + x, y + 0.62, pz + z, 0)
+    lit.uBeamTo.value[k.seat]
+      .set(x * Math.cos(nose), Math.sin(nose), z * Math.cos(nose))
+      .normalize()
+  }
+
   /** A soft shadow straight below, on the road or on the river. */
   private shadow(k: GpKart) {
     const { track } = this
@@ -341,6 +381,7 @@ export class GpWorld {
       // a kart in the air will land.
       Math.max(0.28, 0.72 - high * 0.03) *
         (this.share?.moving ? Math.min(1, 0.55 + high * 0.2) : 1),
+      Math.max(0, 1 - high * 2.5),
     )
   }
 
@@ -370,6 +411,9 @@ export class GpWorld {
       const view = this.karts[k.seat]
       if (!view) continue
       const d = Math.hypot(k.x - cx, k.y - cy, k.z - cz)
+      // A light from behind the lens would look like a lamp on the camera.
+      const beam = lit.uBeam.value[k.seat]
+      beam.w = 0
       if (k.seat !== self.seat) {
         const behind = grid && (k.x - self.x) * -fx + (k.z - self.z) * -fz > 1
         if (d > this.fog.far) continue
@@ -381,10 +425,16 @@ export class GpWorld {
           continue
       }
       hide.setComponent(k.seat, 0)
+      cam.getWorldDirection(this.toward)
+      const ahead =
+        (k.x - cx) * this.toward.x +
+        (k.y - cy) * this.toward.y +
+        (k.z - cz) * this.toward.z
+      beam.w = 2.4 * T.MathUtils.clamp((ahead - 1) / 3, 0, 1)
       this.ball.center.set(k.x, k.y + 1, k.z)
       if (!this.frustum.intersectsSphere(this.ball)) continue
       // A smaller pane shows the same detail from nearer by.
-      const [full, fair] = this.split ? [14, 28] : [16, 34]
+      const [full, fair] = this.split ? [9, 20] : [15, 30]
       view.rig.show(k.seat === self.seat || d < full ? 0 : d < fair ? 1 : 2)
     }
   }
@@ -634,13 +684,15 @@ export class GpWorld {
   }
 
   dispose() {
+    this.ghost?.dispose()
     disposeObject(this.scene)
     this.scenery.dispose()
     this.grass?.dispose()
     this.shadows?.dispose()
     this.finish?.dispose()
-    this.plot.lamps.dispose()
+    this.lamps.dispose()
     this.festive?.dispose()
+    for (const b of lit.uBeam.value) b.w = 0
     dropGrain()
   }
 }

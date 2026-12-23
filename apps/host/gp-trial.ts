@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { clock, type Race } from '../../packages/sim'
+import { isLook } from '../../packages/contracts/crew'
 import {
   ghostAt,
   readTape,
@@ -19,6 +20,7 @@ const ms = z.number().int().positive().max(1_000_000)
 const runSchema = z.object({
   hash: z.string(),
   seat: z.number().int().min(0).max(3),
+  look: z.number().refine(isLook).optional(),
   ms,
   marks: z.array(ms).length(12),
   tape: z.string().max(400_000),
@@ -163,15 +165,11 @@ export class GrandTrial {
     this.show(race)
   }
   show(race: Race) {
-    race.gpGhost =
-      (this.tape &&
-        ghostAt(
-          this.tape,
-          this.recorder.clock.ticks,
-          this.ghost!.seat,
-          this.label,
-        )) ??
-      undefined
+    const { seat, look } = this.ghost ?? { seat: 0 }
+    const pose =
+      this.tape &&
+      ghostAt(this.tape, this.recorder.clock.ticks, seat, this.label)
+    race.gpGhost = pose ? { ...pose, look } : undefined
   }
 
   finish() {

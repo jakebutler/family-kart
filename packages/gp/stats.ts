@@ -1,7 +1,7 @@
 import { DEFAULT_TUNE } from './tune'
 import type { GpClass, GpStats } from './types'
 
-// Relative chassis sizes used by the render rigs and solid-wall clearance.
+// Relative chassis sizes by build, used by the render rigs and solid-wall clearance.
 export const KART_SCALE = [1, 0.9, 1.14, 0.98] as const
 
 export type KartBars = {
@@ -16,8 +16,11 @@ export type KartBars = {
   exit: number
   offroad: number
   glide: number
+  /** Makes the four take the same time for a race; see tests/gp-fair.test.ts. */
+  trim: number
 }
 
+/** One for each of `BUILDS`, named after the first driver who has it. */
 export const STAT_BARS: readonly KartBars[] = [
   {
     seat: 0,
@@ -31,6 +34,7 @@ export const STAT_BARS: readonly KartBars[] = [
     exit: 4,
     offroad: 3,
     glide: 3,
+    trim: 1,
   },
   {
     seat: 1,
@@ -44,6 +48,7 @@ export const STAT_BARS: readonly KartBars[] = [
     exit: 3,
     offroad: 2,
     glide: 5,
+    trim: 0.985,
   },
   {
     seat: 2,
@@ -57,6 +62,7 @@ export const STAT_BARS: readonly KartBars[] = [
     exit: 3,
     offroad: 5,
     glide: 2,
+    trim: 1.035,
   },
   {
     seat: 3,
@@ -70,6 +76,7 @@ export const STAT_BARS: readonly KartBars[] = [
     exit: 5,
     offroad: 4,
     glide: 4,
+    trim: 0.993,
   },
 ]
 
@@ -114,15 +121,18 @@ export function classScale(klass: GpClass, tune = DEFAULT_TUNE): ClassScale {
 }
 
 export function statsFor(
-  seat: number,
+  build: number,
   klass: GpClass = 'gp',
   tune = DEFAULT_TUNE,
 ): GpStats {
-  const i = ((seat % 4) + 4) % 4
+  const i = ((build % 4) + 4) % 4
   const bars = STAT_BARS[i]
   const scale = classScale(klass, tune)
   return {
-    speed: map135(bars.speed, tune.vmax1, tune.vmax3, tune.vmax5) * scale.vmax,
+    speed:
+      map135(bars.speed, tune.vmax1, tune.vmax3, tune.vmax5) *
+      bars.trim *
+      scale.vmax,
     accel:
       map135(bars.accel, tune.accelTime1, tune.accelTime3, tune.accelTime5) /
       scale.accel,

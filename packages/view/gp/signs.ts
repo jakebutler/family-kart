@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { canvasTex } from './mesh'
-import { ROUND_FOG } from './world'
+import { lit as light, litDefines, litKey, LIT_PARS } from './light'
+import { clock, ROUND_FOG } from './world'
 
 /** Colours of a sign made for one course. */
 export type SignLook = {
@@ -91,6 +92,33 @@ function letters(
   ctx.textBaseline = 'middle'
   ctx.fillText(text, w / 2, h / 2 + h / 32)
 }
+
+const VERTEX = `
+attribute float lit;
+varying float vLit;
+varying vec3 vPlace;
+#include <common>`
+
+const DRIFT = `
+vLit = lit;
+vPlace = position;`
+
+const FRAGMENT = `
+uniform float uTime;
+uniform vec3 uSky;
+uniform sampler2D uNoise;
+varying float vLit;
+varying vec3 vPlace;
+#include <common>
+${LIT_PARS}`
+
+/** Painted boards grow dim at night, unless a lamp or a kart shines on them. */
+const DUSK = `
+#include <map_fragment>
+if (uNight > 0.0 && vLit < 0.5) {
+  vec3 face = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
+  diffuseColor.rgb *= mix(vec3(1.0), min(vec3(1.0), vec3(0.4, 0.43, 0.52) + 0.75 * lampAt(vPlace, face)), uNight);
+}`
 
 /** Every sign and picture on the course, in one draw call. */
 export class Signs {
@@ -222,12 +250,17 @@ export class Signs {
       }
     })
     const mat = new T.MeshBasicMaterial({ map, color: '#e8e8e8' })
+    Object.assign(mat, { defines: litDefines() })
     mat.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace(
-        '#include <fog_vertex>',
-        ROUND_FOG,
-      )
+      Object.assign(s.uniforms, clock, light)
+      s.vertexShader = s.vertexShader
+        .replace('#include <fog_vertex>', ROUND_FOG + DRIFT)
+        .replace('#include <common>', VERTEX)
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', FRAGMENT)
+        .replace('#include <map_fragment>', DUSK)
     }
+    mat.customProgramCacheKey = () => 'gp-signs' + litKey()
     const mesh = new T.Mesh(g, mat)
     mesh.frustumCulled = false
     mesh.matrixAutoUpdate = false
