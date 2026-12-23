@@ -37,16 +37,17 @@ const DOME: Record<
     [1.08, 0.4, 1],
     [0.72, 0.82, 2],
   ],
+  // Broad shoulders and a flat top: with a point it would pass for a fir.
   0: [
-    [0.95, 0.08, 0],
-    [1, 0.56, 1],
+    [1, 0.1, 0],
+    [0.88, 0.74, 1],
   ],
 }
 
 /**
  * The tree of Lindsay: a round, dark, glossy dome heavy with fruit, on a
  * whitewashed trunk. A distant one costs 23 triangles, a `wide` one that is
- * further away 18, and a `bare` one 12.
+ * further away 21, and a `bare` one 12.
  */
 export function orangeTree(
   b: Bag,
@@ -60,7 +61,7 @@ export function orangeTree(
   const r = tall * (0.43 + hash(seed * 2.3) * 0.06) * (wide ? 1.14 : 1)
   const lush = fine > 2
   if (fine > 2) fine = 2
-  const sides = fine === 2 ? 9 : fine ? 7 : bare || wide ? 4 : 5
+  const sides = fine === 2 ? 9 : fine ? 7 : bare ? 4 : 5
   if (fine) {
     b.kind = KIND.wood
     b.tube(
@@ -94,7 +95,7 @@ export function orangeTree(
       )
     }),
   )
-  const top = b.vert(0, tall * 1.02, 0, c[2], 1.14)
+  const top = b.vert(0, tall * (fine ? 1.02 : 0.96), 0, c[2], 1.14)
   for (let j = 0; j + 1 < ring.length; j++)
     for (let k = 0; k < sides; k++) {
       const m = (k + 1) % sides
@@ -142,7 +143,7 @@ export function orangeTree(
     b.tri(v[0], v[1], v[2])
     b.tri(v[0], v[2], v[3])
   }
-  const many = fine === 2 ? (lush ? 12 : 8) : fine ? 8 : wide ? 3 : 4
+  const many = fine === 2 ? (lush ? 12 : 8) : fine ? 7 : wide ? 3 : 4
   for (let i = 0; i < many; i++) {
     const a = seed * 5 + i * 2.399
     const h = 0.18 + 0.56 * ((i * 0.618) % 1)
@@ -183,7 +184,7 @@ export function orangeTree(
   b.glow = 0
   // Here and there one is still in blossom.
   if (fine && hash(seed * 7.7) < 0.22)
-    for (let i = 0; i < (fine === 2 ? 16 : 8); i++)
+    for (let i = 0; i < (fine === 2 ? 14 : 6); i++)
       diamond(
         0.3 + 0.6 * (((i + 0.5) * 0.618) % 1),
         seed * 3 + i * 2.399,
@@ -359,7 +360,7 @@ export function plant(stage: Stage) {
         if (flown && s > 640 && hit.d < 3) continue
         const y = land.height(x, z)
         const close = flown ? Math.max(0, hit.d) + 12 : hit.d
-        const level = close < 6 ? 3 : close < 13 ? 2 : close < 29 ? 1 : 0
+        const level = close < 6 ? 3 : close < 13 ? 2 : close < 27 ? 1 : 0
         const fine = Math.max(0, level - (caps.phone ? 1 : 0)) as Detail
         const wild = close > 110
         if (caps.phone && close > 60 && (i + j) % 2) continue
