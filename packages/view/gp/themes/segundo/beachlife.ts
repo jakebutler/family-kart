@@ -317,11 +317,12 @@ function boardwalk(stage: Stage) {
         b.kind = KIND.wood
         b.tube('#7d5233', x, -2.4, 0, 0.26, x, 7.4, 0, 0.18, 6)
         b.kind = KIND.plain
+        if (far) continue
         b.box(WAVES[i % 5], x, 7.5, 0, 0.6, 0.6, 0.6, { y: 0.8 })
       }
       stringLights(b, [-l, 7.2, 0], [r, 7.2, 0], {
         sag: 1.5,
-        n: far ? 6 : 14,
+        n: far ? 4 : 14,
         size: far ? 0.34 : 0.24,
         colors: i % 2 ? ['#ffe08a'] : ['#ffe08a', '#ff9a6a', '#8fe8ff'],
       })

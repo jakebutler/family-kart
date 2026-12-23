@@ -57,7 +57,8 @@ const STREETS: Path[] = [
 ]
 
 /** Steps that lead up to a house that moved away long ago. */
-function steps(b: Bag) {
+function steps(b: Bag, far: boolean) {
+  if (far) return b.box('#cfc5b2', 0, 0.8, -3, 5, 1, 7)
   for (let i = 0; i < 4; i++)
     b.box('#d6cdbb', 0, 0.2 + i * 0.32, -i * 0.7, 3.2, 0.5 + i * 0.3, 0.8)
   b.box('#cfc5b2', 0, 1.1, -4.6, 6.4, 0.5, 4.6)
@@ -101,7 +102,7 @@ function oldStreets(stage: Stage) {
             z + Math.sin(yaw) * side * 6,
             yaw - (side * Math.PI) / 2,
           )
-          if (near > 14) stage.stand(house, (bag) => steps(bag))
+          if (near > 14) stage.stand(house, steps)
         } else {
           const tall = 10 + hash(m + n * 7) * 5
           stage.stand(at, (bag, far) => palm(bag, far, tall, m + n * 5))

@@ -14,7 +14,7 @@ import { cap } from './critters'
 import { across, between, C, hull } from './draw'
 import { blockText } from './movers'
 import { FLEET, jet } from './planes'
-import { dolphin, PODS } from './story'
+import { dolphin, heavyAt, PODS } from './story'
 
 type Show = { a: Actor; play(f: Frame): void }
 
@@ -289,25 +289,18 @@ function heavy(phone: boolean): Show {
   const a = actor(jet(FLEET[2]), phone, 44)
   a.rig.shine.value = 0.6
   const { root } = a.rig
-  const EVERY = 13
   return {
     a,
     play(f) {
-      const t = (f.t + 3) % EVERY
-      const x = 190 - 58 * t
-      if (x < -420) return
+      const now = heavyAt(f.t)
+      if (!now) return
       a.live = true
-      // It clears the parked jumbo, sinks over the runway and climbs away.
-      const low = ease(70, -90, x) * (1 - ease(-190, -400, x))
-      root.position.set(x, 80 - 27 * low + 26 * ease(-250, -420, x), -128)
+      const { x } = now
+      root.position.set(x, now.y, now.z)
       root.rotation.order = 'YXZ'
       root.rotation.set(0, Math.PI / 2, 0)
       root.scale.setScalar(1.7)
-      part(root, 'body').rotation.set(
-        0.07 + 0.12 * ease(-170, -260, x),
-        0,
-        Math.sin(f.t * 1.1) * 0.05,
-      )
+      part(root, 'body').rotation.set(now.pitch, 0, Math.sin(f.t * 1.1) * 0.05)
       const gear = part(root, 'gear')
       gear.visible = x > -230
       part(root, 'beacon').visible = (f.t * 1.4) % 1 < 0.45

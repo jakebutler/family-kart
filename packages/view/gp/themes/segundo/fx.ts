@@ -17,10 +17,13 @@ import {
 } from '../../motes'
 import type { Frame, FxKit, Theme, ThemeFx } from '../../theme'
 import { SHELL } from '../../shells'
-import { climb, dolphin, flight, PAD, PODS, watch } from './story'
+import { SEGUNDO } from '../../../../gp/courses/segundo'
+import { climb, dolphin, flight, heavyAt, PAD, PODS, watch } from './story'
 
 const HAZE = puff('#ffe2c4', 1.1, 0.5, 0.3)
 const EXHAUST = { ...puff('#fff1df', 3.4, 2.6, 0.75), grow: 2.4 }
+/** A thin white line from a wing tip. */
+const TIP = { ...VAPOR, size: 0.42, life: 1.1, alpha: 0.5, grow: 1 }
 const EMBER = { ...SPARKS[2], size: 0.16, life: 1.2, fall: -2.4 }
 
 /** Engines of a jet from the middle: across and along its length. */
@@ -236,7 +239,7 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         if (p.s > 640 && chance(20 * busy, dt))
           for (const x of [-17, 17])
             motes.add(
-              VAPOR,
+              TIP,
               p.x + cos * x - sin * 4,
               p.y + 6.6,
               p.z + sin * x + cos * 4,
@@ -306,6 +309,47 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
     },
     ambient(karts, f) {
       rocket(karts, f)
+      // The shadow of the heavy jet runs over the runway, and dust flies up.
+      const big = heavyAt(f.t)
+      if (big && big.x < 78 && big.x > -300) {
+        const s = 460 - big.x
+        const p = place(s, 0)
+        decals.add(
+          DECAL.shadow,
+          p.x,
+          p.y + 0.08,
+          p.z,
+          p.yaw,
+          26,
+          3.4,
+          0,
+          0,
+          0.5,
+        )
+        decals.add(
+          DECAL.shadow,
+          p.x,
+          p.y + 0.08,
+          p.z,
+          p.yaw,
+          3.4,
+          26,
+          0,
+          0,
+          0.5,
+        )
+        if (s > SEGUNDO.runway && s < SEGUNDO.lip && chance(50 * busy, f.dt)) {
+          const q = place(s - 6, (Math.random() - 0.5) * 24)
+          motes.add(HAZE, q.x, q.y + 0.4, q.z, 9, 0.8, 0, 2)
+        }
+      }
+      // The wind over the edge of the runway takes hold of every wing.
+      for (const k of karts) {
+        const s = k.wrapS
+        if (s < 596 || s > 700 || !chance(26 * busy, f.dt)) continue
+        const q = place(s + 14, (Math.random() - 0.5) * 24)
+        motes.add(WIND, q.x, k.y + Math.random() * 6 - 1, q.z, 46, 2, 0, 1.5)
+      }
       // Dolphins throw up water as they come out and as they go back in.
       for (let i = 0; i < PODS * 3; i++) {
         const d = dolphin(i, f.t)

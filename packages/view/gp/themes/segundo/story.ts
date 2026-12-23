@@ -1,6 +1,6 @@
 // The last lap has a rocket. This file knows when it leaves.
 import type { GpKart } from '../../../../gp/types'
-import { clamp } from '../../mesh'
+import { clamp, ease } from '../../mesh'
 
 /** The launch pad: a platform in the shallows, south of the bluff. */
 export const PAD = { x: -58, y: 3.4, z: 156 } as const
@@ -43,6 +43,24 @@ export function climb(t: number) {
     y: PAD.y + up,
     z: PAD.z - 16 * lean * lean * u,
     lean: lean * 0.62,
+  }
+}
+
+const EVERY = 13
+
+/**
+ * The heavy jet that follows the runway out to sea. It clears the parked
+ * jumbo, sinks over the runway and climbs away. Null while it is far off.
+ */
+export function heavyAt(t: number) {
+  const x = 190 - 58 * ((t + 3) % EVERY)
+  if (x < -420) return null
+  const low = ease(70, -90, x) * (1 - ease(-190, -400, x))
+  return {
+    x,
+    y: 80 - 27 * low + 26 * ease(-250, -420, x),
+    z: -128,
+    pitch: 0.07 + 0.12 * ease(-170, -260, x),
   }
 }
 

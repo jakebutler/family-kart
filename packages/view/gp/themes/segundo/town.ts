@@ -772,6 +772,8 @@ function homes(stage: Stage) {
           yaw: turn + Math.PI / 2,
         },
         (b, far) =>
+          // Nobody can see a parked car from the next street.
+          (far && stage.land.nearest(x, z).d > 40) ||
           car(
             b,
             far,
