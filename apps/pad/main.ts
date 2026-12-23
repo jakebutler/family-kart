@@ -382,7 +382,7 @@ function draw() {
   ready.hidden =
     !connected || finished || (phase !== 'lobby' && phase !== 'pause')
   ready.setAttribute('aria-pressed', String(status.ready))
-  ready.textContent = status.ready ? '✓ Ready' : 'Ready'
+  ready.textContent = status.ready ? '✓ Ready!' : 'Ready'
   const result = finished || phase === 'results'
   el('status').textContent = !connected
     ? 'Reconnecting…'
@@ -392,7 +392,9 @@ function draw() {
         ? 'Race paused'
         : phase === 'lobby'
           ? status.ready
-            ? 'Waiting for start'
+            ? status.remote
+              ? 'Nearly there'
+              : 'Look at the TV'
             : status.mode === 'battle'
               ? 'Protect balloons'
               : 'Try the arrows'
@@ -427,12 +429,14 @@ function draw() {
   controller.classList.toggle('party', !gift.hidden)
   if (gp) {
     if (phase === 'lobby' && !status.ready)
-      el('status').textContent = 'Try the stick'
+      el('status').textContent = 'Tap Ready to race'
     el('auto').hidden = true
     el('mode').textContent = gpAutoGas() ? 'Auto gas' : 'Hold GAS'
     el('extra').textContent = gpAutoGas()
-      ? 'Steer, and brake for tight bends'
+      ? 'Auto gas is on. You just steer.'
       : 'Hold GAS to drive'
+    if (phase === 'lobby' && status.ready)
+      el('extra').textContent = 'It starts when everyone is ready'
     // Between two races of a cup: where to next, and how it stands.
     const table = phase === 'lobby' ? cupLine(status) : ''
     if (table) {

@@ -31,12 +31,12 @@ export const controls = `
    <h2>Scan to join</h2>
    <div id="qr" aria-label="Join QR code"></div>
    <div class="roomline">ROOM CODE <b id="code">····</b></div>
-   <p id="hint">Connect to the same Wi-Fi</p>
-   <button id="manual">Manual join & network</button>
+   <p id="hint">Phone on the same Wi-Fi as this laptop</p>
+   <button id="manual">Other ways to join</button>
  </div>
  </section>
  <section class="grid">
- <div class="gridhead"><h2>${icon('group')}Starting grid <span id="count">0 / 4</span></h2><p id="tip">Scan the QR code with your phone to race</p></div>
+ <div class="gridhead"><h2>${icon('group')}Starting grid <span id="count">0 / 4</span></h2><p id="tip">Point your phone’s camera at the code</p></div>
  <div class="seats">${colors
    .map(
      (color, i) => `<div id="seat${i}" class="seat" style="--c:${color}">
@@ -45,7 +45,7 @@ export const controls = `
  <button id="drop${i}" class="drop" hidden aria-label="Remove player ${i + 1}">×</button></div>`,
    )
    .join('')}</div>
- <div class="actions"><button id="chooser" class="btn ghost" aria-label="Choose mode, track and TV view">${icon('setup')}<span id="course">Snow Circuit</span></button><button id="garage" class="btn ghost">Garage</button><button id="single" class="btn ghost">Single player</button><button id="demo" class="btn ghost">${icon('keyboard')}Test drive</button>
+ <div class="actions"><button id="chooser" class="btn ghost" aria-label="Choose mode, track and TV view">${icon('setup')}<span id="course">Snow Circuit</span></button><button id="garage" class="btn ghost">Garage</button><button id="single" class="btn ghost">Single player</button><button id="demo" class="btn ghost">${icon('keyboard')}Use keyboard</button>
  <button id="start" class="btn primary" disabled>${icon('play')}Start race</button></div>
  </section>
 </div>
@@ -54,6 +54,7 @@ export const controls = `
  <div id="broadcast" hidden></div><div id="clock"></div>
  <div id="go"></div><div id="coach"></div>
 </section>
+<p id="soundTip" hidden>${icon('mute')}Press any key for sound</p>
 <nav>
  <button id="pause" hidden aria-label="Pause race" title="Pause race">${icon('pause')}</button>
  <button id="setup" title="Switch TV view (V)" aria-label="Switch TV view">${icon('setup')}</button>

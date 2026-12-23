@@ -88,7 +88,7 @@ await rehearse(
       () => document.querySelector('#chase').width > 300,
     )
     await tv
-      .locator('#seat0.occupied #seatlabel0', { hasText: 'Connected' })
+      .locator('#seat0.occupied #seatlabel0', { hasText: 'Tap Ready' })
       .waitFor()
     assert.equal(
       await tv.locator('.seat strong', { hasText: 'CPU' }).count(),

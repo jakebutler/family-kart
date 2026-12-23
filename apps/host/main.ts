@@ -162,6 +162,8 @@ const rivals = new Map<number, Rival>()
 const personal = () => director || config?.remote
 const resultBySeat = new Map<number, string>()
 let lastSent = -Infinity
+/** When the race starts by itself, now that every phone is ready. */
+let startAt = 0
 /** What each phone was last told about its own race. */
 const told = new Map<number, string | undefined>()
 let frameTime = 0,
@@ -250,6 +252,11 @@ function modeName() {
             : settings.mode === 'cup'
               ? tournament.label
               : 'Start race')
+  if (startAt)
+    btn('start').innerHTML =
+      icon('play') +
+      'Start now · ' +
+      Math.max(1, Math.ceil((startAt - performance.now()) / 1000))
 }
 // Only sanitized course geometry and the render snapshot are shared. Tokens,
 // readiness and player-specific status always use the individually bound slot.
@@ -478,11 +485,16 @@ function unlockSound() {
   try {
     const first = !audio
     audio ??= new AudioContext()
+    audio.onstatechange ??= soundTip
     if (audio.state !== 'running') void audio.resume().catch(() => {})
     if (first) warmAudio(audio)
   } catch {
     // An unavailable audio device must never prevent a player from racing.
   }
+}
+/** Browsers keep a page silent until somebody touches the laptop. */
+function soundTip() {
+  el('soundTip').hidden = !sound || !audio || audio.state === 'running'
 }
 document.addEventListener('pointerdown', unlockSound)
 document.addEventListener('keydown', unlockSound)
@@ -521,7 +533,8 @@ function showQR() {
   el('qr').innerHTML = renderSVG(
     inviteLink || url + '/pad/?room=' + room.code,
     {
-      border: 4,
+      // The card around it is white as well.
+      border: 2,
       ecc: 'M',
     },
   )
@@ -530,7 +543,7 @@ function showQR() {
     : config.cloud
       ? 'Private preview • sign-in required'
       : address
-        ? 'Connect to the same Wi-Fi'
+        ? 'Phone on the same Wi-Fi as this laptop'
         : 'No Wi-Fi address detected'
 }
 btn('manual').onclick = () => {
@@ -559,7 +572,7 @@ btn('manual').onclick = () => {
       'This is your private cloud preview. For four iPhones on your Wi-Fi, launch the Mac download on your laptop.'
   else if (!config.addresses.length)
     el('network').textContent =
-      'No Wi-Fi interface found. Join a Wi-Fi network and restart the launcher. You can still use Test drive.'
+      'No Wi-Fi interface found. Join a Wi-Fi network and restart the launcher. You can still play on the keyboard.'
   else {
     el('network').textContent = 'Laptop address '
     const select = document.createElement('select')
@@ -591,6 +604,7 @@ btn('sound').onclick = () => {
   sound = !sound
   btn('sound').innerHTML = icon(sound ? 'sound' : 'mute')
   if (!sound && audio) silence(audio)
+  soundTip()
   btn('sound').setAttribute('aria-pressed', String(sound))
   play('ready')
 }
@@ -797,18 +811,18 @@ function lobby() {
       ? d.connected
         ? d.ready
           ? 'Ready!'
-          : 'Connected'
+          : 'Tap Ready'
         : 'Reconnecting'
       : fixed
         ? fixed.includes(i)
           ? 'Return here'
           : tournament.cpu.includes(i)
-            ? 'CPU'
+            ? 'Computer'
             : 'Reserved'
         : settings.fill || grand()
           ? solo() && seats.size
-            ? 'CPU'
-            : 'CPU · Join'
+            ? 'Computer'
+            : 'Scan to join'
           : 'Open seat'
     btn('drop' + i).hidden = !d
     btn('drop' + i).onclick = () => {
@@ -821,21 +835,23 @@ function lobby() {
   }
   el('tip').textContent =
     (solo() || (gpAllowed() && settings.mode === 'trial')) && !seats.size
-      ? 'Start on the keyboard or scan to use one phone'
+      ? 'Scan the code, or press Start to use the keyboard'
       : keyboardOnly()
-        ? 'Start on the keyboard against CPUs, or scan to join'
+        ? 'Scan the code with your phones, or press Start to use the keyboard'
         : settings.mode === 'trial' && seats.size > 1
           ? 'For time trials, keep one driver on the grid'
           : !enough && fixed
             ? 'Cup drivers · ' +
               fixed.map((i) => 'P' + (i + 1) + ' ' + names[i]).join(' / ')
             : !enough && seats.size
-              ? 'Add a phone or enable CPUs in setup'
+              ? 'Add a phone, or turn on Fill with CPUs in setup'
               : everyone
-                ? 'Everyone’s ready!'
+                ? seats.size < 4 && !solo() && settings.mode !== 'trial'
+                  ? 'Off we go! There is still time to scan and join'
+                  : 'Everyone is ready. Off we go!'
                 : seats.size
-                  ? 'Steer to test, then tap Ready on each phone'
-                  : 'Scan the QR code with your phone to race'
+                  ? 'Now tap Ready on your phone'
+                  : 'Point your phone’s camera at the code'
   btn('start').disabled =
     !loaded || (!keyboardOnly() && (!everyone || !enough)) || pending
   btn('single').disabled = !loaded || seats.size > 1 || pending
@@ -848,6 +864,37 @@ function lobby() {
       ? 'Keep one phone connected to race solo.'
       : 'Race against three computer drivers'
   btn('demo').disabled = !loaded || !!seats.size || pending
+}
+/**
+ * Starts the race once every phone is ready, so that nobody has to walk back to
+ * the laptop. With free seats it waits a little longer for the last phones.
+ */
+function autoStart() {
+  const go =
+    phase === 'lobby' &&
+    !!seats.size &&
+    !show.view &&
+    !btn('start').disabled &&
+    !document.hidden &&
+    // A cup on the first engine asks who is back before it starts.
+    (settings.mode !== 'cup' || grand()) &&
+    !document.querySelector('dialog[open]')
+  if (!go) {
+    if (!startAt) return
+    startAt = 0
+    if (phase === 'lobby') lobby()
+    return
+  }
+  const now = performance.now()
+  if (!startAt) {
+    const full = seats.size === 4 || solo() || settings.mode === 'trial'
+    startAt = now + (full ? 5000 : 12000)
+  } else if (now >= startAt) {
+    startAt = 0
+    void begin(false)
+    return
+  }
+  modeName()
 }
 function linkLost(i: number) {
   const d = seats.get(i)
@@ -2169,6 +2216,7 @@ function checkPads() {
 }
 setInterval(() => {
   checkPads()
+  autoStart()
   if (phase === 'pause') pausedUI()
 }, 40)
 window.addEventListener('keydown', (e) => {
@@ -2249,6 +2297,15 @@ window.addEventListener('keydown', (e) => {
     stage()
   }
   if (e.key === 'Escape' && demo && !pending) reset()
+  // One key is enough to play, unless a button is about to be pressed anyway.
+  if (
+    e.key === 'Enter' &&
+    !e.repeat &&
+    phase === 'lobby' &&
+    !show.view &&
+    !(target instanceof HTMLButtonElement)
+  )
+    btn(seats.size || keyboardOnly() ? 'start' : 'demo').click()
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => {
@@ -2340,6 +2397,8 @@ async function boot() {
   track.draw(configured(grid))
   loaded = true
   lobby()
+  unlockSound()
+  soundTip()
   bindGpTune(
     () => {
       const keyboard = demo || (solo() && !seats.size)
