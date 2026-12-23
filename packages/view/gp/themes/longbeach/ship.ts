@@ -243,7 +243,7 @@ function portholes(stage: Stage) {
   }
   for (const side of [-1, 1])
     for (const y of [4.1, 7.2])
-      for (let x = 24; x < 130; x += 3.6) {
+      for (let x = y > 6 ? 16.8 : 24; x < 130; x += 3.6) {
         if (y > 6 && x > 88 && x < 112) continue
         const [near] = stage.plot.at(S + x)
         aboard(near, () => round(near, x, y, side, 0.52))
