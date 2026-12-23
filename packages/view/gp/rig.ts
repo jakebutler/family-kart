@@ -316,9 +316,9 @@ export function joint(
   const bag = new Bag()
   draw(bag)
   for (let i = 0; i < bag.fx.length; i += 4) {
-    const glow = (bag.fx[i + 3] - 0.5) * 2
+    const glow = (bag.fx.raw[i + 3] - 0.5) * 2
     if (glow <= 0) continue
-    for (let c = 0; c < 3; c++) bag.col[(i / 4) * 3 + c] *= 1 + glow * 1.6
+    for (let c = 0; c < 3; c++) bag.col.raw[(i / 4) * 3 + c] *= 1 + glow * 1.6
   }
   g.add(new T.Mesh(geometryOf([bag]), paint))
   return g
