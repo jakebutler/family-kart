@@ -42,19 +42,22 @@ function floater(b: Bag, far: boolean, tall: number, seed: number) {
   b.glow = 0
 }
 
-/** A palm trunk wound with bulbs, in the way of warm countries. */
+/** A slim tree in a pot, clipped to a cone and wound with bulbs. */
 function wound(b: Bag, far: boolean, tall: number, seed: number) {
   const n = far ? 7 : 20
+  b.tube(CORAL, 0, -0.5, 0, 0.42, 0, 0.5, 0, 0.56, far ? 5 : 8)
+  b.tube('#2c7a45', 0, 0.45, 0, 0.5, 0, tall + 0.6, 0, 0.08, far ? 5 : 8)
   b.glow = 1
   for (let i = 0; i < n; i++) {
     const u = i / n
     const a = i * 0.9
     const c = seed % 2 ? '#ffd889' : BULBS[i % 5]
+    const out = 0.52 - u * 0.4
     b.box(
       c,
-      Math.cos(a) * 0.42,
-      0.4 + u * tall,
-      Math.sin(a) * 0.42,
+      Math.cos(a) * out,
+      0.6 + u * tall,
+      Math.sin(a) * out,
       0.2,
       0.2,
       0.2,
@@ -96,7 +99,8 @@ export function* festive(stage: Stage) {
     wreath(b, 0, 9.4, 2.4, 1.2, far)
   })
   yield 'Christmas 2'
-  // Garlands over the street with a wreath in the middle of each.
+  // Garlands over the street with a wreath in the middle of each. Gliders come
+  // in low over the end of the beach, so there the poles wear the wreaths.
   for (const s of [22, 74, 1130, 1174, 1206, 1118]) {
     const p = stage.sample(s)
     const l = -(reach(p, -1) + 1.2)
@@ -120,6 +124,10 @@ export function* festive(stage: Stage) {
           )
         b.box(SNOW, x, 8.5, 0, 0.7, 0.3, 0.7)
       }
+      if (s > 1100 && s < 1150) {
+        for (const x of [l, r]) wreath(b, x, 7.3, 0.3, 0.9, far)
+        return
+      }
       lights(b, [l, 8.2, 0], [mid, 7.6, 0], far, 0.8, 0.9, 0.26)
       lights(b, [mid, 7.6, 0], [r, 8.2, 0], far, 0.8, 0.9, 0.26)
       wreath(b, mid, 7.4, 0, 1.1, far)
@@ -127,9 +135,9 @@ export function* festive(stage: Stage) {
     stage.lamp(p, '#ffcf8a', 12, 0.8, 7)
   }
   yield 'Christmas 3'
-  // Palms along the road wear lights from foot to crown.
+  // Candy canes and lit trees along the road, clear of the name of the ship.
   for (let s = 0, i = 0; s < 1215; s += 13, i++) {
-    if (s > 96 && s < 1040) continue
+    if (s > 84 && s < 1040) continue
     for (const side of [-1, 1]) {
       const p = stage.sample(s)
       if (side < 0 && s > 32 && s < 72) continue
