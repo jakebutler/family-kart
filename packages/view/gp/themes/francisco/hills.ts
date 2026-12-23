@@ -17,7 +17,7 @@ const HOME = { s: 394, lat: 25 }
 const crossing = (s: number) => CROSSINGS.some((c) => Math.abs(s - c) < 9.5)
 
 /** Row houses on one side, each a step higher than the last. */
-function row(
+function* row(
   stage: Stage,
   side: number,
   s0: number,
@@ -45,6 +45,7 @@ function row(
       if (open && !sides)
         bareWalls(b, seed, storeysOf(seed), (turn) => turn === 2 - side)
     })
+    yield 'houses'
   }
 }
 
@@ -184,11 +185,12 @@ function roofTop(stage: Stage) {
 }
 
 /** The town behind the front row: street after street of painted houses. */
-function backdrop(stage: Stage, taken: [number, number][]) {
+function* backdrop(stage: Stage, taken: [number, number][]) {
   const { land } = stage
   const c = tower(stage)
   let seed = 11
-  for (let x = land.x0 - 90; x < land.x1 + 120; x += 10.4)
+  for (let x = land.x0 - 90; x < land.x1 + 120; x += 10.4) {
+    yield 'town'
     for (let z = land.z0 - 80; z < land.z1 + 90; z += 15) {
       seed += 1.31
       const col = Math.round((x - land.x0) / 10.4)
@@ -239,6 +241,7 @@ function backdrop(stage: Stage, taken: [number, number][]) {
       if (hash(seed * 4.1) < 0.12)
         stage.lamp({ x: px + 5, y, z: pz + 7 }, '#ffb765', 13, 0.8, 5)
     }
+  }
 }
 
 /** An airship with news for travellers. Its side, at +z, carries the letters. */
@@ -280,7 +283,7 @@ function airship(b: Bag, far: boolean) {
   pipe(b, DUSK, hang([-1, -5.4, 0], [15, -9, 3], 1.6, 8), 0.07, 3)
 }
 
-export function plantHills(stage: Stage) {
+export function* plantHills(stage: Stage) {
   const tree = (
     s: number,
     lat: number,
@@ -307,11 +310,14 @@ export function plantHills(stage: Stage) {
     [388, -26, 9],
   ])
     tree(s, lat, h, s % 4 ? 'pine' : 'cherry')
+  yield 'park'
   for (const s of [418, 432, 446]) tree(s, -24, 8, 'cherry')
   for (const s of [424, 440, 456, 470, 484])
     tree(s, -33, 9, s % 16 ? 'pine' : 'cherry')
+  yield 'trees by the lane'
   // Hydrangeas spill down both sides of the lane.
-  for (let s = 414; s < 500; s += 2.6)
+  for (let s = 414; s < 500; s += 2.6) {
+    yield 'hydrangeas'
     for (const side of [-1, 1]) {
       const p = stage.sample(s)
       for (let k = 0; k < (side < 0 ? 3 : 2); k++) {
@@ -324,19 +330,21 @@ export function plantHills(stage: Stage) {
         })
       }
     }
+  }
 }
 
-export function hills(stage: Stage) {
+export function* hills(stage: Stage) {
   const taken: [number, number][] = []
   const h = stage.site(HOME.s, HOME.lat)
   taken.push([h.x, h.z], [h.x + 3, h.z + 3])
-  row(stage, 1, 206, 384, 5.6, taken)
-  row(stage, 1, 408, 500, 7.4, taken)
-  row(stage, -1, 214, 336, 5.6, taken)
-  row(stage, -1, 408, 424, 13, taken)
+  yield* row(stage, 1, 206, 384, 5.6, taken)
+  yield* row(stage, 1, 408, 500, 7.4, taken)
+  yield* row(stage, -1, 214, 336, 5.6, taken)
+  yield* row(stage, -1, 408, 424, 13, taken)
   roofTop(stage)
   for (const s of CROSSINGS) crossStreet(stage, s)
-  backdrop(stage, taken)
+  yield 'cross streets'
+  yield* backdrop(stage, taken)
   // Right over the street, where everybody looks who climbs it.
   const ship = { ...stage.onRoad(306, -3), y: stage.sample(306).y + 21 }
   stage.stand(ship, airship)

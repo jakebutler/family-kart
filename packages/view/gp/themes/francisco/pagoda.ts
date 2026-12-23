@@ -5,6 +5,7 @@ import { reach } from '../../land'
 import { type Bag, ease, hash, KIND } from '../../mesh'
 import { ball, lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
+import type { Act } from '../../theme'
 import { finial, lantern, type Rib, round, strip, tower } from './draw'
 import {
   BRASS,
@@ -233,10 +234,11 @@ function base(stage: Stage) {
 }
 
 /** Floors, eaves and walls of the climb. */
-function climb(stage: Stage) {
+function* climb(stage: Stage) {
   const { samples } = stage.track
   const { plot, land } = stage
   for (let i = FOOT / 2 - 6; i * 2 < LIP; i += 2) {
+    yield 'climb'
     const p = samples[i]
     const q = samples[i + 2]
     const [near, far] = plot.at(p.s)
@@ -281,6 +283,7 @@ function climb(stage: Stage) {
   // Bays, pillars and lanterns.
   let n = 0
   for (let s = FOOT; s < CROWN - 8; s += 8, n++) {
+    yield 'bays'
     const p = stage.sample(s)
     const f = storeyAt(s + 2)
     const upper = s >= UPPER
@@ -623,14 +626,10 @@ function door(stage: Stage) {
   })
 }
 
-export function pagoda(stage: Stage) {
-  climb(stage)
-  base(stage)
-  crown(stage)
-  brackets(stage)
-  door(stage)
-  events(stage)
-  // Its shadow falls over the streets beside it.
+/** Its shadow falls over the streets beside it. */
+function shadow(stage: Stage) {
   const c = tower(stage)
   stage.land.cast(c.x, c.z, 44, 10, 0.4)
 }
+
+export const pagoda: Act = [climb, base, crown, brackets, door, events, shadow]

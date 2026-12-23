@@ -409,12 +409,15 @@ function cloud(pen: Pen, far: boolean, color: string) {
 }
 
 /** What is painted on the floors of the tower. */
-function floors(stage: Stage) {
+function* floors(stage: Stage) {
   for (const s of [530, 550, 575]) lay(stage, s, 0, commas, 1.05, s)
+  yield 'commas'
   for (const [i, s] of [586, 602, 618, 637].entries())
     lay(stage, s, i % 2 ? 1.6 : -1.6, fan, 1, i % 2 ? 0.3 : -0.3)
+  yield 'fans'
   for (const [i, s] of [656, 664, 676, 685, 694, 712].entries())
     lay(stage, s, i % 2 ? 4 : -0.4, print, 0.95, i % 2 ? 0.2 : -0.2)
+  yield 'paws'
   for (const [i, s] of [735, 742, 756, 770, 777, 790].entries())
     lay(
       stage,
@@ -424,8 +427,10 @@ function floors(stage: Stage) {
       1,
       hash(s) * 1.6 - 0.8,
     )
+  yield 'gold'
   for (const [i, s] of [801, 812, 825, 849].entries())
     lay(stage, s, i % 2 ? 2.6 : 0.4, leaves, 1.05, hash(s) * 2 - 1)
+  yield 'leaves'
   for (const [i, s] of [862, 871, 879, 893, 902, 911, 920].entries())
     lay(
       stage,
@@ -505,11 +510,13 @@ function drift(stage: Stage, s: number, side: number, long: number) {
 }
 
 /** Everything that lies flat on the ground of the town. */
-export function inlays(stage: Stage) {
-  floors(stage)
+export function* inlays(stage: Stage) {
+  yield* floors(stage)
   // A path of flowers leads to the pictures, down the middle of the plaza.
   lay(stage, 34, 0, crane, 1.18)
+  yield 'crane'
   lay(stage, 60, 0, pond, 1.12)
+  yield 'koi'
   for (const [i, s] of [20, 47, 73, 104, 122, 140, 158, 176].entries())
     for (const lat of s < 96 ? [-5.5, 5.5] : [i % 2 ? 4.2 : -0.4])
       lay(
@@ -520,6 +527,7 @@ export function inlays(stage: Stage) {
         s < 96 ? 1.1 : 1.7,
         hash(s + lat) * 6,
       )
+  yield 'flowers'
   // The fans of the festival, laid across the road where the mall begins.
   for (let i = 0; i < 9; i++)
     lay(
@@ -537,7 +545,10 @@ export function inlays(stage: Stage) {
       },
       1.04,
     )
-  for (const s of [198, 268, 280, 328, 340, 1240]) crosswalk(stage, s)
+  for (const s of [198, 268, 280, 328, 340, 1240]) {
+    crosswalk(stage, s)
+    yield 'crosswalk'
+  }
   // The market has its own: a drum, flowers, and a carp by the bowl.
   lay(stage, 1282, 1, commas, 1.15)
   lay(stage, 1332, 0, crane, 1.1)
@@ -550,6 +561,7 @@ export function inlays(stage: Stage) {
       1.5,
       hash(s) * 6,
     )
+  yield 'pictures of the market'
   for (const [n, [s, lat]] of (
     [
       [86, -4],
@@ -576,7 +588,9 @@ export function inlays(stage: Stage) {
       1.15,
       hash(n) * 0.4 - 0.2,
     )
+  yield 'covers'
   for (let i = 0, s = 6; s < 196; s += 13.7, i++) {
+    yield 'petals'
     drift(stage, s + hash(i) * 5, i % 2 ? 1 : -1, 5 + hash(i * 5) * 4)
     if (s < 90) drift(stage, s + 6, i % 2 ? -1 : 1, 4 + hash(i * 7) * 3)
   }

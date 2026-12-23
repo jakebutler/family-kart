@@ -240,10 +240,11 @@ const rocks = (b: Bag, far: boolean, seed: number, size: number) => {
   b.kind = KIND.plain
 }
 
-export function plantGarden(stage: Stage) {
+export function* plantGarden(stage: Stage) {
   const { land } = stage
   // Bamboo closes in where the road leaves the water.
-  for (let s = 1192; s < 1244; s += 3.4)
+  for (let s = 1192; s < 1244; s += 3.4) {
+    yield 'bamboo'
     for (const side of [-1, 1]) {
       const p = stage.sample(s)
       for (let k = 0; k < 2; k++) {
@@ -256,6 +257,7 @@ export function plantGarden(stage: Stage) {
         )
       }
     }
+  }
   const tree = (s: number, out: number, tall: number, kind: number) => {
     const p = stage.sample(s)
     const side = Math.sign(out)
@@ -290,9 +292,12 @@ export function plantGarden(stage: Stage) {
     [1172, 25, 11, 0],
     [1136, 26, 10, 0],
     [1190, 25, 10, 1],
-  ])
+  ]) {
     tree(s, out, tall, kind)
-  for (let s = 1112; s < 1196; s += 4.6)
+    yield 'trees of the garden'
+  }
+  for (let s = 1112; s < 1196; s += 4.6) {
+    yield 'bank of the pond'
     for (const side of [-1, 1]) {
       const p = stage.sample(s)
       const at = stage.site(s, side * (reach(p, side) + 3.4 + hash(s) * 3))
@@ -302,6 +307,7 @@ export function plantGarden(stage: Stage) {
         stage.stand(at, (b, far) => rocks(b, far, seed, 1.3 + hash(seed * 3)))
       else stage.stand(at, (b, far) => hydrangea(b, far, 1.1, seed))
     }
+  }
 }
 
 export function garden(stage: Stage) {
