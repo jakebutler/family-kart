@@ -377,7 +377,7 @@ function rails({ track, plot, land }: Stage, theme: Theme) {
     for (const side of [-1, 1]) {
       const foot = p.y - p.ny * side * reach(p, side)
       if (!bridge && land.bank(p, side) - foot > 1.4) continue
-      const bend = Math.abs(p.bank) > 0.06 && p.bank * side > 0
+      const bend = Math.abs(p.bank) > 0.06 && p.bank * side < 0
       const r = theme.rail(p, side, i, bend)
       if (!r) continue
       const lp = side * (reach(p, side) + 0.25)

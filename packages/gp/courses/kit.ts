@@ -82,7 +82,7 @@ export type Plan = {
   lean?: number
   /** Places where the road stays level, besides ramps, water and flights. */
   flat?(s: number): boolean
-  /** Replaces the automatic lean. In radians; negative leans into rights. */
+  /** Replaces the automatic lean. In radians; positive drops the right side. */
   bank?(s: number, auto: number): number
   fittings: Fittings
   tour: readonly TourShot[]
@@ -206,7 +206,7 @@ function pinsFrom(
     const auto =
       flat || plan.flat?.(d)
         ? 0
-        : -Math.sign(lean) * Math.min(most, Math.abs(lean) * 4.6)
+        : Math.sign(lean) * Math.min(most, Math.abs(lean) * 4.6)
     return {
       x: m.x,
       y: yAt(d),
