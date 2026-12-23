@@ -4,6 +4,7 @@ import type { Clearing } from '../../theme'
 import { airfield } from './airfield'
 import { jumbo } from './jumbo'
 import { carousel, heaps, terminal } from './terminal'
+import { island, town } from './town'
 
 export const CLEARINGS: Clearing[] = []
 
@@ -21,6 +22,7 @@ export function deck(d: GpDeck) {
 
 export function block(stage: Stage, b: GpBlock) {
   if (b.look === 'carousel') carousel(stage)
+  if (b.look === 'island') island(stage)
   return true
 }
 
@@ -29,4 +31,5 @@ export function build(stage: Stage) {
   terminal(stage)
   heaps(stage)
   airfield(stage)
+  town(stage)
 }

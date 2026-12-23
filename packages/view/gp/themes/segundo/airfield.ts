@@ -91,7 +91,7 @@ function markings(stage: Stage) {
 function lights(stage: Stage) {
   const lamp = (s: number, lat: number, color: string, y: number, r = 0.24) =>
     stage.stand(across(stage, s, lat, y - between(stage, s).y), (b, far) => {
-      if (!far) b.box('#ffb01f', 0, 0.1, 0, 0.3, 0.3, 0.3)
+      if (!far && r > 0.2) b.box('#ffb01f', 0, 0.1, 0, 0.3, 0.3, 0.3)
       b.glow = 1
       b.lump(color, 0, 0.42, 0, r, r * 1.2, r, 1)
       b.glow = 0
@@ -103,7 +103,7 @@ function lights(stage: Stage) {
       if (s < 640) lamp(s + 4, side * 31.4, '#4a8dff', FIELD + 0.1, 0.34)
     }
   for (let i = -6; i <= 6; i++)
-    if (Math.abs(i) > 0) lamp(514.6, i * 2, '#4dff8a', 20.1, 0.2)
+    if (Math.abs(i) > 0) lamp(514.6, i * 2, '#4dff8a', 19.66, 0.16)
   // Lights that lead out over the dunes, on a pier of their own.
   for (let k = 0; k < 7; k++) {
     const p = between(stage, LIP)
@@ -283,10 +283,10 @@ function sheds(stage: Stage) {
     stage.signs.add(
       text,
       {
-        back: '#e9e4d6',
-        edge: '#e9e4d6',
-        ink: '#d9551f',
-        bare: true,
+        back: '#0f5e63',
+        edge: '#ffd98a',
+        ink: '#fff3dc',
+        lit: true,
         font: '"Arial Black", Impact, sans-serif',
       },
       x,
