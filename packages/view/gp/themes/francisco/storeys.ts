@@ -210,7 +210,7 @@ export function tinyCat(
 /** Gives what was drawn since `from` a little light of its own. */
 function brighten(b: Bag, from: number, glow: number) {
   for (let i = from + 3; i < b.fx.length; i += 4)
-    if (b.fx[i] <= 0.5) b.fx[i] = 0.5 + glow / 2
+    if (b.fx.raw[i] <= 0.5) b.fx.raw[i] = 0.5 + glow / 2
 }
 
 /** What fills one bay of the wall, 6 m wide. +z is the road, z < 0 the niche. */
