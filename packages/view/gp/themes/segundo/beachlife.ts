@@ -328,7 +328,8 @@ function camp(stage: Stage) {
 
 /** The boardwalk up the bluff: lights overhead, flowers and big letters. */
 function boardwalk(stage: Stage) {
-  for (let s = 1117, i = 0; s < 1200; s += 11.6, i++) {
+  // Not before the raised lane ends, or karts would leap into the lights.
+  for (let s = 1130, i = 0; s < 1200; s += 11.6, i++) {
     const p = between(stage, s)
     const l = p.leftW + p.leftShoulder + 1
     const r = p.rightW + p.rightShoulder + 1
