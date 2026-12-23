@@ -9,28 +9,6 @@ const result = await build({
   write: false,
 })
 
-const shots = [
-  ['start', 'Start / depot'],
-  ['hairpin', 'Depot hairpin'],
-  ['timber', 'Timber run'],
-  ['ramp', 'Log ramp'],
-  ['bridge', 'Timber bridge'],
-  ['switchback', 'Switchback'],
-  ['launch', 'Glider launch'],
-  ['falls', 'Mid-glide falls'],
-  ['water', 'Underwater'],
-  ['mill', 'Mill pond'],
-  ['home', 'Home stretch'],
-  ['chase', 'Chase seat 0'],
-  ['split', '4-way split'],
-  ['orbit', 'Orbit overview'],
-  ['grid0', 'Grid countdown seat 0'],
-  ['grid1', 'Grid countdown seat 1'],
-  ['grid2', 'Grid countdown seat 2'],
-  ['grid3', 'Grid countdown seat 3'],
-  ['pass', 'Close pass'],
-]
-
 await writeFile(
   process.argv[2] || 'GP-Lab.html',
   `<!doctype html>

@@ -41,6 +41,8 @@ export class GpWorld {
   readonly horizon = HORIZON
   readonly track: GpTrack
   readonly theme: Theme
+  /** The corners of the course. */
+  readonly bounds: { x0: number; x1: number; z0: number; z1: number }
   private caps
   readonly scenery: Scenery
   private surface: RoadSurface
@@ -87,6 +89,7 @@ export class GpWorld {
     const signs = new Signs()
     const { plot, stage, theme, surface } = plotCourse(track, this.caps, signs)
     this.theme = theme
+    this.bounds = stage.land
     this.surface = surface
     this.mix = new SkyMix(theme.sky.laps)
     this.deep = theme.water?.fog ?? WATER_FOG

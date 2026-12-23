@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { createRace, type Race } from '../packages/sim'
 import { compileTrack } from '../packages/gp/track'
-import { fallsCourse } from '../packages/gp/courses/falls'
+import { COURSES } from '../packages/gp/courses'
 import { setGpTrack } from '../packages/gp/session'
 import { initGp, stepGp } from '../packages/gp/race'
 import { gpScriptedDrive } from '../packages/gp/testing'
@@ -12,6 +12,8 @@ import type { GpAtPose } from '../packages/gp/track'
 import type { Input } from '../packages/contracts'
 import { GpWorld } from '../packages/view/gp'
 import type { GpQuality } from '../packages/view/gp'
+import { SHOT_LISTS } from './shots'
+import { USUAL, type View } from './shots/shot'
 
 const $ = (id: string) => document.getElementById(id)!
 const canvas = $('screen') as HTMLCanvasElement
@@ -24,78 +26,6 @@ const qualSel = $('quality') as HTMLSelectElement
 const scrub = $('scrub') as HTMLInputElement
 const playBtn = $('play') as HTMLButtonElement
 
-type View = {
-  /** Metres behind the station, right of the centreline and above the road. */
-  back: number
-  side: number
-  up: number
-  /** Where to look: metres ahead, right and above the road there. */
-  ahead?: number
-  lat?: number
-  look?: number
-}
-type Shot = { id: string; label: string; s: number; view?: View }
-
-const from = (
-  id: string,
-  label: string,
-  s: number,
-  view: [back: number, side: number, up: number],
-  aim: [ahead: number, lat: number, look: number] = [10, 0, 1.4],
-): Shot => ({
-  id,
-  label,
-  s,
-  view: {
-    back: view[0],
-    side: view[1],
-    up: view[2],
-    ahead: aim[0],
-    lat: aim[1],
-    look: aim[2],
-  },
-})
-/** The race camera of a driver who is passing station `s`. */
-const ride = (id: string, label: string, s = 0): Shot => ({ id, label, s })
-
-const SHOTS: Shot[] = [
-  from('start', 'Start / depot', 8, [26, 9, 6], [22, -6, 3]),
-  from('hairpin', 'Depot hairpin', 118, [16, 10, 9], [18, 0, 1]),
-  from('timber', 'Timber run', 190, [18, 5, 5]),
-  from('ramp', 'Log ramp', 366, [18, -7, 6]),
-  from('bridge', 'Timber trestle', 440, [20, 24, 7], [20, 0, 0]),
-  from('switchback', 'Rock climb', 560, [18, 5, 7], [20, -2, 3]),
-  from('launch', 'Glider launch', 640, [14, 3, 5.4], [60, 0, -4]),
-  from('falls', 'Mid-glide falls', 724, [0, 10, 20], [74, -14, 17]),
-  from('water', 'Underwater', 806, [12, 3, 3], [14, -2, 3]),
-  from('mill', 'Sawmill', 1000, [18, -7, 7], [30, 0, 2]),
-  from('home', 'Home stretch', 1090, [18, 9, 7]),
-  ride('chase', 'Chase seat 0'),
-  ride('split', '4-way split'),
-  ride('orbit', 'Orbit overview'),
-  ride('grid0', 'Grid countdown seat 0'),
-  ride('grid1', 'Grid countdown seat 1'),
-  ride('grid2', 'Grid countdown seat 2'),
-  ride('grid3', 'Grid countdown seat 3'),
-  ride('pass', 'Close pass'),
-  from('crossing', 'Railroad crossing', 66, [22, -7, 6], [4, 0, 1.4]),
-  from('canyon', 'Gorge walls', 860, [8, 5, 11], [30, 0, 5]),
-  from('grandstand', 'Start grandstand', 1184, [2, 4, 2.6], [4, -17, 2]),
-  from('curtain', 'Mill flume', 1010, [14, 3, 4], [16, 0, 2]),
-  from('mist', 'Steam vents', 232, [16, 4, 4]),
-  from('elk', 'Elk crossing', 514, [16, 4, 4], [2, 0, 1.4]),
-  from('boost', 'Boost pad', 632, [10, 0, 4], [4, 0, 0]),
-  from('downtown', 'Downtown hairpin', 128, [10, 11, 6], [8, -20, 3]),
-  from('overpass', 'Overpass', 34, [18, 4, 7], [24, 8, 4]),
-  from('cedars', 'Giant cedars', 226, [12, 2, 5], [26, 0, 5]),
-  from('logs', 'Rolling logs', 316, [16, 3, 4], [10, 0, 1]),
-  from('bigfoot', 'Bigfoot', 596, [14, -2, 4], [0, 3, 2]),
-  from('saw', 'Saw shed', 1048, [18, 1, 3.4], [2, 0, 1.6]),
-  from('dock', 'Landing dock', 906, [14, 9, 9], [30, 6, 2]),
-  ride('glide', 'Gliding past the falls', 740),
-  ride('dive', 'Swimming', 830),
-]
-
 function chaseCamShot(id: string) {
   return !SHOTS.find((s) => s.id === id)?.view
 }
@@ -106,7 +36,11 @@ function gridSeat(id: string) {
   return n >= 0 && n <= 3 ? n : -1
 }
 
-const track = compileTrack(fallsCourse)
+const params = new URLSearchParams(location.search)
+const course = params.get('course') || 'falls'
+const { shots: OWN = [], staged: STAGED = {} } = SHOT_LISTS[course] ?? {}
+const SHOTS = [...USUAL, ...OWN]
+const track = compileTrack(COURSES[course])
 setGpTrack(track)
 const pose: GpAtPose = {
   x: 0,
@@ -124,7 +58,6 @@ const pose: GpAtPose = {
   level: 0,
 }
 
-const params = new URLSearchParams(location.search)
 let quality = (params.get('quality') as GpQuality) || 'high'
 let world = new GpWorld(track, { quality, phone: quality === 'low' })
 const renderer = new T.WebGLRenderer({
@@ -242,7 +175,10 @@ function tickForHazard(kind: string, s: number) {
     if ((kind === 'curtain' || kind === 'bigfoot') && lap < 2) continue
     const poses = hazardPoseLap(track, probe.tick, true, lap)
     const hit = poses.find(
-      (p) => p.kind === kind && p.active && Math.abs(p.s - s) < 12,
+      (p) =>
+        (p.kind === kind || (p as { look?: string }).look === kind) &&
+        p.active &&
+        Math.abs(p.s - s) < 12,
     )
     if (kind === 'train' && Math.abs(hit?.trainOffset ?? Infinity) > 0.3)
       continue
@@ -252,14 +188,6 @@ function tickForHazard(kind: string, s: number) {
     if (near < 0) near = i + 2
   }
   return near >= 0 ? near : tickForStation(s)
-}
-
-const STAGED: Record<string, [kind: string, s: number]> = {
-  crossing: ['train', 66],
-  elk: ['elk', 514],
-  mist: ['curtain', 232],
-  logs: ['log', 326],
-  bigfoot: ['bigfoot', 596],
 }
 
 function applyShot(id: string) {
@@ -360,8 +288,12 @@ function draw(now: number) {
     renderer.setViewport(0, 0, w, h)
     const cam = cameras[0]
     if (mode === 'orbit') {
-      overview.position.set(190, 330, 330)
-      overview.lookAt(200, 0, 20)
+      const mx = (world.bounds.x0 + world.bounds.x1) / 2
+      const mz = (world.bounds.z0 + world.bounds.z1) / 2
+      const size = world.bounds.x1 - world.bounds.x0
+      overview.position.set(mx, size * 0.8 + 60, mz + size * 0.8 + 60)
+      overview.lookAt(mx, 0, mz)
+      overview.fov = 55
       overview.aspect = w / h
       overview.near = 1
       overview.far = 1400
@@ -373,6 +305,24 @@ function draw(now: number) {
       renderer.render(world.scene, overview)
       fog.near = near
       fog.far = far
+    } else if (mode === 'map') {
+      const { x0, x1, z0, z1 } = world.bounds
+      const mx = (x0 + x1) / 2
+      const mz = (z0 + z1) / 2
+      const tall = Math.max(z1 - z0 + 60, ((x1 - x0 + 60) * h) / w)
+      // Far away through a long lens: almost flat.
+      overview.fov = 14
+      overview.position.set(mx, tall / 2 / Math.tan((7 * Math.PI) / 180), mz)
+      overview.up.set(0, 0, -1)
+      overview.lookAt(mx, 0, mz)
+      overview.up.set(0, 1, 0)
+      overview.aspect = w / h
+      overview.near = 100
+      overview.far = 6000
+      overview.updateProjectionMatrix()
+      world.applyViewFog(false)
+      world.followSky(overview, 6000)
+      renderer.render(world.scene, overview)
     } else if (!applyShotCam(cam, mode, w / h)) {
       const seat = Number(camSel.value) || 0
       world.camera(seat, cam, w / h, dt)
@@ -456,6 +406,10 @@ declare global {
       setLap: (lap: number) => void
       /** Puts the camera anywhere, or gives it back with null. */
       look: (s: number | null, view?: View) => void
+      /** Drives seat 0 on to a station, then holds still. Returns its place. */
+      drive: (s: number) => string
+      /** Stations and where they are on the map, 0 to 1 across and down. */
+      labels: () => { s: number; x: number; y: number; name?: string }[]
       /** Holds seat 0's stick up (1) or down (-1), or lets go with null. */
       stick: (lift: number | null) => void
       pause: () => void
@@ -478,6 +432,34 @@ window.gpLab = {
   setLap: (lap: number) => {
     previewLap = lap
     lapSel.value = String(lap)
+  },
+  drive: (s) => {
+    playing = false
+    for (let i = 0; i < 9000; i++) {
+      const lead = race.gp!.karts[0]
+      const ahead = (s - lead.wrapS + track.lapLength) % track.lapLength
+      if (lead.lap >= 1 && ahead < 3) break
+      inputs.clear()
+      for (const k of race.karts) inputs.set(k.seat, autopilot(race, k.seat))
+      stepGp(race, inputs)
+      // The camera and the scenery follow, as they would in a race.
+      if (i % 2 === 0) world.update(race, 33)
+      if (i % 2 === 0) world.camera(0, cameras[0], 16 / 9, 33)
+    }
+    const k = race.gp!.karts[0]
+    return `lap ${k.lap} s ${k.wrapS.toFixed(0)} ${k.mode} ${Math.hypot(k.vx, k.vz).toFixed(1)} m/s`
+  },
+  labels: () => {
+    const out: { s: number; x: number; y: number; name?: string }[] = []
+    const v = new T.Vector3()
+    const add = (s: number, name?: string) => {
+      const p = at(track, s, 0, pose)
+      v.set(p.x, p.y, p.z).project(overview)
+      out.push({ s, x: v.x / 2 + 0.5, y: 0.5 - v.y / 2, name })
+    }
+    for (let s = 0; s < track.lapLength; s += 20) add(s)
+    for (const q of track.sections) add((q.s0 + q.s1) / 2, q.name)
+    return out
   },
   stick: (lift) => {
     pitch = lift
