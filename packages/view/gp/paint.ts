@@ -192,8 +192,10 @@ export const RICH_TINT = `
       // Rock lies in layers: level, a little bent, each split by its own cracks.
       float x = side.x > side.z ? vPlace.z : vPlace.x;
       float y = vPlace.y + x * 0.05 + (texture2D(uNoise, vec2(x * 0.009, vPlace.y * 0.012)).g - 0.5) * 3.2
-        + (texture2D(uNoise, vec2(x * 0.06, vPlace.y * 0.05)).g - 0.5) * 0.5;
-      float t = y / 1.45;
+        + (texture2D(uNoise, vec2(x * 0.05, vPlace.y * 0.04)).g - 0.5) * 0.3;
+      // Thick ones and thin ones.
+      y += sin(y * 0.9) * 0.55 + sin(y * 0.37) * 0.8;
+      float t = y / 1.7;
       float id = floor(t);
       float f = t - id;
       float thin = fwidth(t) + 0.01;
@@ -203,7 +205,7 @@ export const RICH_TINT = `
       float grain = texture2D(uNoise, vec2(x * 0.05, y * 0.21)).b;
       // The gap below a layer is dark, and its upper edge catches the light.
       float gape = smoothstep(0.3, 0.62, texture2D(uNoise, vec2(x * 0.043, id * 0.37)).g);
-      float gap = (1.0 - smoothstep(0.02, 0.07 + 0.05 * gape + thin, f)) * (0.35 + 0.65 * gape) * clear;
+      float gap = (1.0 - smoothstep(0.02, 0.07 + 0.05 * gape + thin, f)) * (0.12 + 0.88 * gape) * clear;
       float lip = smoothstep(0.8, 0.98, f) * clear;
       // Cracks run down from layer to layer, and now and then through several.
       float w = 2.0 + 3.4 * tone;
@@ -212,7 +214,7 @@ export const RICH_TINT = `
       float split_ = seam(g * w, w, 0.02 + 0.035 * gape, fwidth(g) * w) * step(0.35, block);
       float cleft = abs(texture2D(uNoise, vec2(x * 0.031, vPlace.y * 0.0042)).g - 0.5);
       cleft = (1.0 - smoothstep(0.004, 0.011 + 0.0015 * eye * 0.1, cleft)) * close;
-      vec3 cliff = c * (0.9 + 0.16 * (tone - 0.5) * clear + 0.12 * (block - 0.5) * clear
+      vec3 cliff = c * (0.9 + 0.26 * (tone - 0.5) * clear + 0.12 * (block - 0.5) * clear
         + (bands - 0.5) * 0.5 + (grain - 0.5) * 0.34 + 0.14 * lip);
       cliff *= 1.0 - 0.5 * max(gap, max(split_ * 0.9, cleft));
       cliff = mix(cliff, cliff * vec3(1.16, 1.03, 0.86), smoothstep(0.4, 0.75, texture2D(uNoise, q * 0.013).g));

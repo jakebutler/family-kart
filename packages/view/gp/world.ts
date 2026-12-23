@@ -212,9 +212,17 @@ if (vFx.w > 0.5) totalEmissiveRadiance += diffuseColor.rgb * (vFx.w - 0.5) * (2.
 else if (vFx.w > 0.0) {
   float deep = clamp(-vPlace.y / 8.0, 0.0, 1.0);
   if (vPlace.y < 0.0) {
+#ifdef FINE
+    // Two nets of light that slide over each other.
+    vec2 drift = vec2(uTime * 0.013, uTime * 0.009);
+    vec2 bend = (texture2D(uNoise, vPlace.xz * 0.03 + drift).rg - 0.5) * 0.05;
+    float web = min(texture2D(uRelief, vPlace.xz * 0.023 + bend + drift).b, texture2D(uRelief, vPlace.zx * 0.031 - bend - drift.yx).b + 0.06);
+    web = 0.9 * (1.0 - smoothstep(0.0, 0.42, web));
+#else
     float a = texture2D(uNoise, vPlace.xz * 0.055 + vec2(uTime * 0.021, uTime * 0.013)).g;
     float b = texture2D(uNoise, vPlace.zx * 0.062 - vec2(uTime * 0.017, uTime * 0.024)).g;
     float web = 1.0 - smoothstep(0.0, 0.13, abs(a - b));
+#endif
     diffuseColor.rgb *= mix(vec3(0.72, 0.95, 0.95), vec3(0.4, 0.66, 0.76), deep);
     totalEmissiveRadiance += vec3(0.2, 0.42, 0.4) * web * web * (1.0 - 0.55 * deep) * max(0.15, abs(facing.y));
   } else diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 1.6, vPlace.y));
@@ -407,6 +415,15 @@ export class Plot {
   at(s: number): [Bag, Bag] {
     const i = this.index(s)
     return [this.near[i], this.far[i]]
+  }
+
+  /**
+   * Forgets the shapes once they are on their way to the graphics chip: they
+   * take a hundred megabytes. `far` false keeps the simple ones.
+   */
+  empty(far = true) {
+    for (const b of this.near) b.empty()
+    if (far) for (const b of this.far) b.empty()
   }
 
   /** Draws the same shape into both. */
@@ -607,6 +624,13 @@ export class Scenery {
     this.most = at
     geo.setDrawRange(0, at)
     if (!phone) plot.far.forEach((b, i) => (this.chunks[i].far = range(b)))
+    plot.empty()
+    // A phone is short of memory, and builds all again if the chip forgets.
+    if (phone)
+      for (const a of Object.values(geo.attributes))
+        (a as T.BufferAttribute).onUpload(function (this: T.BufferAttribute) {
+          this.array = new Float32Array(0)
+        })
     if (!phone && sight?.land) this.seen = readSight(sight.land, this.parts)
     yield 'sight'
     clock.uNoise.value ??= yield* grain()

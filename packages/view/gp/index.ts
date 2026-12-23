@@ -23,6 +23,7 @@ import { GpGhost } from './ghost'
 import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart } from './karts'
 import type { Trim } from './governor'
+import type { Lamps } from './lamps'
 import { lit, look } from './light'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
@@ -46,7 +47,7 @@ import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
 import { buildWater, poolAt } from './water'
-import { clock, dropGrain, type Plot, Scenery } from './world'
+import { clock, dropGrain, Scenery } from './world'
 
 export type GpWorldOpts = {
   phone?: boolean
@@ -100,7 +101,7 @@ export class GpWorld {
   /** Cameras served in the last frame, and so far in this one. */
   private panes = 0
   private served = 0
-  private plot!: Plot
+  private lamps!: Lamps
   private grass: Grass | null = null
   private shadows: SunShadow | null = null
   private finish: Finish | null = null
@@ -150,7 +151,7 @@ export class GpWorld {
     this.day = new Daylight(this.mix, !!film)
     this.scene.add(this.day.hemi, this.day.sun)
     this.deep = theme.water?.fog ?? WATER_FOG
-    this.plot = plot
+    this.lamps = plot.lamps
     opts.dress?.(stage)
     // Christmas lights shine on the course too, so they come before the lamps.
     const trim = opts.holiday && (yield* plotFestive(stage, theme))
@@ -189,6 +190,7 @@ export class GpWorld {
         floor.expandByPoint(new T.Vector2(p.x, p.z))
       floor.expandByScalar(48)
       this.shadows = new SunShadow(solid, floor, film.sun, film.near)
+      if (this.festive) this.shadows.also(this.festive.solid)
       yield 'shadows'
     }
     this.scene.add(
@@ -256,6 +258,7 @@ export class GpWorld {
       poseKart(view, k, race.tick, t, dt, this.surface)
       this.decals.owner = k.seat
       this.shadow(k)
+      this.beam(k, view)
     }
     this.decals.owner = -1
     this.ghost = GpGhost.show(
@@ -303,6 +306,18 @@ export class GpWorld {
     if (!this.share.moving) lit.uNear.value = 0
   }
 
+  /** Points a kart's headlights. They only show at night. */
+  private beam(k: GpKart, view: KartView) {
+    const nose = view.root.rotation.x - 0.09
+    const x = Math.sin(k.yaw)
+    const z = -Math.cos(k.yaw)
+    const { x: px, y, z: pz } = view.root.position
+    lit.uBeam.value[k.seat].set(px + x, y + 0.62, pz + z, 1.15)
+    lit.uBeamTo.value[k.seat]
+      .set(x * Math.cos(nose), Math.sin(nose), z * Math.cos(nose))
+      .normalize()
+  }
+
   /** A soft shadow straight below, on the road or on the river. */
   private shadow(k: GpKart) {
     const { track } = this
@@ -341,6 +356,7 @@ export class GpWorld {
       // a kart in the air will land.
       Math.max(0.28, 0.72 - high * 0.03) *
         (this.share?.moving ? Math.min(1, 0.55 + high * 0.2) : 1),
+      Math.max(0, 1 - high * 2.5),
     )
   }
 
@@ -639,7 +655,7 @@ export class GpWorld {
     this.grass?.dispose()
     this.shadows?.dispose()
     this.finish?.dispose()
-    this.plot.lamps.dispose()
+    this.lamps.dispose()
     this.festive?.dispose()
     dropGrain()
   }

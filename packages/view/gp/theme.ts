@@ -34,6 +34,8 @@ export type Look = {
   glow?: number
   /** Tyre marks, ruts and dirt, 0 to 1. 0 for a road of water, light or ice. */
   worn?: number
+  /** All its colours run into each other, as in water. */
+  flow?: boolean
 }
 
 /** One step of the ground beside the road, from its edge outward. */

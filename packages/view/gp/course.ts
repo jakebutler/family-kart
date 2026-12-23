@@ -103,8 +103,17 @@ function apart(a: string, b: string) {
  * a road from cell to cell, which would leave hard edges: the surface shader
  * wears it instead. Stripes, checks and arrows keep their own colour.
  */
-export function evenTone(c: string, some: readonly string[], kind: number) {
-  const [same, other] = NATURAL.includes(kind) ? [30, 52] : [15, 21]
+export function evenTone(
+  c: string,
+  some: readonly string[],
+  kind: number,
+  flow = false,
+) {
+  const [same, other] = flow
+    ? [120, 255]
+    : NATURAL.includes(kind)
+      ? [30, 52]
+      : [15, 21]
   const out = new T.Color(0, 0, 0)
   let sum = 0
   for (const t of some) {
@@ -148,7 +157,7 @@ function paints(track: GpTrack, looks: readonly Look[]) {
   ) =>
     [i, i + 1].map((j) => {
       const some = around(j, of, kind)
-      return evenTone(c, some, kind(looks[i]))
+      return evenTone(c, some, kind(looks[i]), looks[i].flow)
     }) as [T.Color, T.Color]
   return {
     /** Colours of one cell at its near and far end. */

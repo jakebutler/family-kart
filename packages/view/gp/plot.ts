@@ -9,14 +9,20 @@ import type { Act, Theme } from './theme'
 import { themeOf } from './themes'
 import { Plot } from './world'
 
+/** Phones draw simple shapes only, so the others need not pile up. */
+const thin = ({ caps, plot }: Stage) => caps.phone && plot.empty(false)
+
 function* act(name: string, part: Act, stage: Stage): Steps<void> {
   if (typeof part !== 'function') {
     for (const [i, one] of part.entries())
       yield* act(`${name} ${i}`, one, stage)
     return
   }
-  const more = part(stage)
-  if (more) yield* more
+  for (const step of part(stage) ?? []) {
+    thin(stage)
+    yield step
+  }
+  thin(stage)
   yield name
 }
 

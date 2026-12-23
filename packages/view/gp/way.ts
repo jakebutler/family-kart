@@ -43,28 +43,38 @@ export function racingLine({ samples, blocks }: GpTrack) {
       else high[i] = Math.max(low[i], Math.min(high[i], b.lat0 - KEEP))
     })
   }
-  const rx = samples.map((p) => -p.tz / (Math.hypot(p.tx, p.tz) || 1))
-  const rz = samples.map((p) => p.tx / (Math.hypot(p.tx, p.tz) || 1))
-  const x = (i: number) => samples[i].x + rx[i] * lat[i]
-  const z = (i: number) => samples[i].z + rz[i] * lat[i]
+  const rx = new Float64Array(n)
+  const rz = new Float64Array(n)
+  const x = new Float64Array(n)
+  const z = new Float64Array(n)
+  const move = (i: number, to: number) => {
+    lat[i] = clamp(to, low[i], high[i])
+    x[i] = samples[i].x + rx[i] * lat[i]
+    z[i] = samples[i].z + rz[i] * lat[i]
+  }
+  samples.forEach((p, i) => {
+    const flat = Math.hypot(p.tx, p.tz) || 1
+    rx[i] = -p.tz / flat
+    rz[i] = p.tx / flat
+    move(i, 0)
+  })
   // Long bends first, then the small ones, each as gently as it can be.
   for (const h of [16, 8, 4, 2, 1]) {
     for (let turn = 0; turn < 40; turn++)
       for (let i = 0; i < n; i += h) {
-        const [a, b, c, d] = [i - 2 * h, i - h, i + h, i + 2 * h].map(
-          (k) => ((k % n) + n) % n,
-        )
-        const gx = (4 * (x(b) + x(c)) - x(a) - x(d)) / 6
-        const gz = (4 * (z(b) + z(c)) - z(a) - z(d)) / 6
-        const move = (gx - x(i)) * rx[i] + (gz - z(i)) * rz[i]
-        lat[i] = clamp(lat[i] + move, low[i], high[i])
+        const a = (i - 2 * h + n) % n
+        const b = (i - h + n) % n
+        const c = (i + h) % n
+        const d = (i + 2 * h) % n
+        const gx = (4 * (x[b] + x[c]) - x[a] - x[d]) / 6 - x[i]
+        const gz = (4 * (z[b] + z[c]) - z[a] - z[d]) / 6 - z[i]
+        move(i, lat[i] + gx * rx[i] + gz * rz[i])
       }
     if (h > 1)
       for (let i = 0; i < n; i++) {
-        const from = i - (i % h)
-        const to = (from + h) % n
-        const u = (i - from) / h
-        lat[i] = clamp(lat[from] * (1 - u) + lat[to] * u, low[i], high[i])
+        const u = (i % h) / h
+        if (u)
+          move(i, lat[i - (i % h)] * (1 - u) + lat[(i - (i % h) + h) % n] * u)
       }
   }
   return lat
@@ -152,7 +162,7 @@ export function wayMap(track: GpTrack, looks: readonly Look[]) {
       const c = ink(l.shoulder(p, side))
       const green = (l.shoulderKind ?? KIND.leaf) === KIND.leaf
       const grows = green && l.kind !== KIND.wood && !wet[i]
-      put(i, row, [c.r, c.g, c.b, grows ? (l.kerb(p, side) ? 0.35 : 1) : 0])
+      put(i, row, [c.r, c.g, c.b, grows ? (l.kerb(p, side) ? 0.2 : 1) : 0])
     }
     const d = dust[i]
     put(i, 4, d ? [d.c.r, d.c.g, d.c.b, d.k] : [0, 0, 0, 0])
@@ -187,8 +197,8 @@ vec2 tarOn(float s, float lat, vec4 way, vec2 wide, float old) {
   float id = floor(row);
   float a = hash11(id * 3.1 + 5.0);
   float b = hash11(id * 7.7 + 2.0);
-  float bend = (texture2D(uNoise, vec2(lat * 0.03 + a, b)).g - 0.5) * 3.6
-    + (texture2D(uNoise, vec2(lat * 0.21 + b, a)).g - 0.5) * 0.7;
+  float bend = (texture2D(uNoise, vec2(lat * 0.02 + a, b)).g - 0.5) * 2.4
+    + (texture2D(uNoise, vec2(lat * 0.11 + b, a)).g - 0.5) * 0.24;
   float d = abs((row - id - 0.5) * 12.0 - (a - 0.5) * 5.0 - bend);
   // It starts at one edge and stops somewhere.
   float from = (way.x + way.y) * (0.25 + 0.7 * b);
@@ -223,7 +233,7 @@ float rubberOn(float s, float lat, vec4 way, vec2 wide) {
   float streak = texture2D(uNoise, vec2(s * 0.0043, lat * 0.19)).g;
   float line = exp(-x * x * 0.13) * (0.2 + 0.55 * streak);
   line += exp(-square((abs(x) - 0.62) * 2.4)) * 0.16;
-  line *= 0.55 + 0.45 * way.w;
+  line *= 0.75 + 0.45 * way.w;
   float marks = max(skidOn(s, x, way, wide, 13.0, 0.0), skidOn(s, x, way, wide, 21.0, 0.37));
   return clamp(line + marks * 0.55, 0.0, 1.0);
 }

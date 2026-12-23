@@ -142,6 +142,15 @@ export class Bag {
     return this
   }
 
+  /** Forgets every shape, and keeps the pen. */
+  empty() {
+    this.pos = []
+    this.col = []
+    this.fx = []
+    this.idx = []
+    this.lane = []
+  }
+
   /** Turns what was drawn since `from` within the frame of the last `place`. */
   rework(from: number, turn: (v: T.Vector3) => void) {
     if (this.set) unframe.copy(this.frame).invert()
