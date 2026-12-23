@@ -297,8 +297,14 @@ function deck(
 
 const DECKS: GpDeck[] = [
   // A terrace of front gardens beside the street.
-  deck(ROSEMARY.gardens[0], ROSEMARY.gardens[1], [10.6, 20.4], false, (s) =>
-    Math.min(0.35, (s - ROSEMARY.gardens[0]) * 0.05, (236 - s) * 0.05) + yAt(s),
+  deck(
+    ROSEMARY.gardens[0],
+    ROSEMARY.gardens[1],
+    [10.6, 20.4],
+    false,
+    (s) =>
+      Math.min(0.35, (s - ROSEMARY.gardens[0]) * 0.05, (236 - s) * 0.05) +
+      yAt(s),
   ),
   // The batter's box: level while the road beside it slides away.
   deck(ROSEMARY.box[0], ROSEMARY.box[1], [-13.4, -1.8], true, (s) =>
@@ -446,53 +452,47 @@ const STREET_LIFE: GpHazardPlan[] = [
     lap0: 2,
   },
   // Trampolines in the front gardens.
-  ...[176, 195, 214].map(
-    (s): GpHazardPlan => ({
-      kind: 'spring',
-      look: 'trampoline',
-      s,
-      lat: 15,
-      r: 2.3,
-      power: 9,
-    }),
-  ),
+  ...[176, 195, 214].map((s): GpHazardPlan => ({
+    kind: 'spring',
+    look: 'trampoline',
+    s,
+    lat: 15,
+    r: 2.3,
+    power: 9,
+  })),
 ]
 
 const FIELD_LIFE: GpHazardPlan[] = [
   // Dribble round the cones.
-  ...[-5, 1, 7, -5, 1].map(
-    (lat, i): GpHazardPlan => ({
-      kind: 'patrol',
-      look: 'cone',
-      s: 268 + i * 12,
-      lat,
-      wide: 0,
-      // They tip over instead of standing in the way.
-      fx: 'slow',
-      r: 1.2,
-      tall: 3,
-    }),
-  ),
-  ...[0, 7, 3.5].map(
-    (delay, i): GpHazardPlan => ({
-      kind: 'roll',
-      look: 'soccer',
-      s: 350,
-      s1: 258,
-      lanes: [
-        [-8, 0, 7],
-        [6, -4, 9],
-        [0, 8, -9],
-      ][i],
-      weave: i === 1 ? 4 : 0,
-      speed: 10,
-      r: [2.4, 2, 2.8][i],
-      bounce: [5, 0, 6][i],
-      every: 14,
-      delay,
-      lap0: i === 2 ? 2 : 1,
-    }),
-  ),
+  ...[-5, 1, 7, -5, 1].map((lat, i): GpHazardPlan => ({
+    kind: 'patrol',
+    look: 'cone',
+    s: 268 + i * 12,
+    lat,
+    wide: 0,
+    // They tip over instead of standing in the way.
+    fx: 'slow',
+    r: 1.2,
+    tall: 3,
+  })),
+  ...[0, 7, 3.5].map((delay, i): GpHazardPlan => ({
+    kind: 'roll',
+    look: 'soccer',
+    s: 350,
+    s1: 258,
+    lanes: [
+      [-8, 0, 7],
+      [6, -4, 9],
+      [0, 8, -9],
+    ][i],
+    weave: i === 1 ? 4 : 0,
+    speed: 10,
+    r: [2.4, 2, 2.8][i],
+    bounce: [5, 0, 6][i],
+    every: 14,
+    delay,
+    lap0: i === 2 ? 2 : 1,
+  })),
   {
     kind: 'patrol',
     look: 'keeper',
@@ -505,22 +505,20 @@ const FIELD_LIFE: GpHazardPlan[] = [
 ]
 
 const DIAMOND_LIFE: GpHazardPlan[] = [
-  ...[0, 4.2].map(
-    (delay, i): GpHazardPlan => ({
-      kind: 'roll',
-      look: 'baseball',
-      s: ROSEMARY.machine - 4,
-      s1: 430,
-      lanes: i ? [5, -5, 0] : [-5, 0, 5],
-      speed: 14,
-      r: 1.2,
-      bounce: 1.3 + i,
-      every: 8.4,
-      warn: 1.2,
-      delay,
-      lap0: 1 + i,
-    }),
-  ),
+  ...[0, 4.2].map((delay, i): GpHazardPlan => ({
+    kind: 'roll',
+    look: 'baseball',
+    s: ROSEMARY.machine - 4,
+    s1: 430,
+    lanes: i ? [5, -5, 0] : [-5, 0, 5],
+    speed: 14,
+    r: 1.2,
+    bounce: 1.3 + i,
+    every: 8.4,
+    warn: 1.2,
+    delay,
+    lap0: 1 + i,
+  })),
   // Ketchup leads. Mustard says it was a false start.
   {
     kind: 'escort',
@@ -550,20 +548,18 @@ const DIAMOND_LIFE: GpHazardPlan[] = [
 
 const HOMERUN_LIFE: GpHazardPlan[] = [
   // Every ball that this neighborhood ever lost is down the drain.
-  ...[0, 5.5].map(
-    (delay, i): GpHazardPlan => ({
-      kind: 'roll',
-      look: 'lostball',
-      s: 654,
-      s1: 742,
-      lanes: i ? [6, -6] : [-6, 6],
-      speed: 13,
-      r: 1.5,
-      bounce: 2,
-      every: 11,
-      delay,
-    }),
-  ),
+  ...[0, 5.5].map((delay, i): GpHazardPlan => ({
+    kind: 'roll',
+    look: 'lostball',
+    s: 654,
+    s1: 742,
+    lanes: i ? [6, -6] : [-6, 6],
+    speed: 13,
+    r: 1.5,
+    bounce: 2,
+    every: 11,
+    delay,
+  })),
   {
     kind: 'swoop',
     look: 'bats',
@@ -730,12 +726,7 @@ export const rosemaryCourse = buildPlan({
       ring(812, -6, 9.6),
       ring(838, -5, 4.4),
     ],
-    pads: [
-      pad(364, 0, 3),
-      pad(660, 5, 3),
-      pad(690, 5, 3),
-      pad(746, 0, 4),
-    ],
+    pads: [pad(364, 0, 3), pad(660, 5, 3), pad(690, 5, 3), pad(746, 0, 4)],
     water: [
       { s0: ROSEMARY.water[0], s1: ROSEMARY.water[1], yMin: -6.6, yMax: 0 },
     ],

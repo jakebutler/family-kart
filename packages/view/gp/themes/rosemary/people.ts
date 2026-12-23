@@ -38,7 +38,11 @@ export function arm(
   lift: number,
 ) {
   const at = (r: number) =>
-    [side * Math.sin(lift) * r + side * 0.03, -Math.cos(lift) * r, r * 0.12] as const
+    [
+      side * Math.sin(lift) * r + side * 0.03,
+      -Math.cos(lift) * r,
+      r * 0.12,
+    ] as const
   const n = far ? 3 : 6
   b.tube(sleeve, 0, 0, 0, 0.1, ...at(0.26), 0.095, n)
   b.tube(skin, ...at(0.24), 0.07, ...at(0.52), 0.06, n)
@@ -177,7 +181,18 @@ export function person(b: Bag, far: boolean, o: Looks, x = 0, y = 0, z = 0) {
   const legs = o.legs ?? '#3b4a7a'
   const n = far ? 5 : 9
   for (const s of [-1, 1]) {
-    b.tube(o.dress ? skin : legs, s * 0.13, 0.06, 0, 0.1, s * 0.12, 0.62, 0, 0.12, far ? 3 : 6)
+    b.tube(
+      o.dress ? skin : legs,
+      s * 0.13,
+      0.06,
+      0,
+      0.1,
+      s * 0.12,
+      0.62,
+      0,
+      0.12,
+      far ? 3 : 6,
+    )
     if (!far) ball(b, '#ffffff', s * 0.14, 0.08, 0.07, 0.13, 0.09, 7, 4)
   }
   lathe(
@@ -258,7 +273,9 @@ export function person(b: Bag, far: boolean, o: Looks, x = 0, y = 0, z = 0) {
 /** The same person for the same seed, dressed for the home team. */
 export const fanLooks = (seed: number): Looks => ({
   shirt: FANS[Math.floor(hash(seed) * FANS.length)],
-  legs: ['#3b4a7a', '#56617f', '#caa777', '#2f3b57'][Math.floor(hash(seed * 3) * 4)],
+  legs: ['#3b4a7a', '#56617f', '#caa777', '#2f3b57'][
+    Math.floor(hash(seed * 3) * 4)
+  ],
   skin: SKINS[Math.floor(hash(seed * 5) * SKINS.length)],
   hair: HAIRS[Math.floor(hash(seed * 7) * HAIRS.length)],
   style: (['short', 'long', 'cap', 'bun', 'cap', 'pony', 'curls'] as const)[
