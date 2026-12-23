@@ -242,7 +242,8 @@ export function look(track: GpTrack): (p: GpSample) => Look {
     if (s < ship.s0) return hops
     if (s < SEA0) return deck
     if (s < SEA1 - 6) return sea
-    if (s < LIP) return wave
+    // No road is drawn from the lip to the sand. This keeps the sand off it.
+    if (s < 1033) return wave
     if (s < 1118) return beach
     if (s < 1128) return boardwalk
     if (s < 1196) return pinball

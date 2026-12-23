@@ -24,6 +24,8 @@ const SMOKE = {
 }
 // Small enough that it never cuts into the road.
 const HAZE = { ...MIST, size: 1.3, grow: 0.9 }
+// Steam across the deck: one sees the danger, and still one's own kart.
+const JET = { ...STEAM, size: 0.5, life: 0.9, alpha: 0.34 }
 const FOAM = { ...SPRAY, size: 0.2, life: 0.9, alpha: 0.75 }
 const BIG = { ...BUBBLE, size: 0.24, life: 1.6 }
 
@@ -110,7 +112,7 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
           const way = Math.sign(p.vLat || 1)
           const from = at(724 + Math.random() * 14)
           motes.add(
-            STEAM,
+            JET,
             ...off(from, 0.6 - way * 2, 0.8 + Math.random() * 1.6),
             -from.nx * way * 11,
             0.8,
