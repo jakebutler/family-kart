@@ -417,7 +417,7 @@ export function sea(stage: Stage) {
       const mine = seed
       if (hash(seed * 1.9) > 0.3)
         stage.stand(p, (b, far) => kelp(b, far, tall, mine))
-      const q = stage.site(s + 2, side * (13.4 + hash(seed * 7) * 6))
+      const q = stage.site(s + 2, side * (17 + hash(seed * 7) * 5))
       if (q.y < -3) stage.stand(q, (b, far) => coral(b, far, mine))
     }
   seaplane(stage)

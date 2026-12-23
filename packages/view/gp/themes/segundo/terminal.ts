@@ -251,25 +251,26 @@ function machinery(stage: Stage) {
     const p = between(stage, s)
     const lat = -(reach(p, -1) - 0.2)
     stage.stand(across(stage, s, lat), (b, far) => {
+      // The bend is banked, so there is little room above its outer edge.
       const y = 17 - p.y
       pipe(
         b,
         color,
         [
           [-0.6, y, 0],
-          [1.6, y - 0.4, 0],
-          [2.8, y - 1.8, 0],
-          [3.1, y - 3.4, 0],
+          [1.1, y - 0.2, 0],
+          [2, y - 0.9, 0],
+          [2.3, y - 1.8, 0],
         ],
         1.15,
         far ? 7 : 12,
       )
-      b.tube('#20262f', 3.1, y - 3.42, 0, 0.95, 3.1, y - 3.44, 0, 0.95, 10)
+      b.tube('#20262f', 2.3, y - 1.82, 0, 0.95, 2.3, y - 1.84, 0, 0.95, 10)
       lathe(
         b,
         '#fff3dc',
-        3.1,
-        y - 3.6,
+        2.3,
+        y - 2,
         0,
         [
           [1.2, 0],
@@ -279,7 +280,7 @@ function machinery(stage: Stage) {
       )
       if (!far)
         for (const i of [0, 1])
-          luggageAt(b, 3.1, y - 5.6 - i * 0.1, 0, i + Math.round(s))
+          luggageAt(b, 2.3, y - 3 - i * 0.1, 0, i * 2 + Math.round(s))
     })
   }
 }
@@ -459,18 +460,18 @@ function scanner(stage: Stage) {
   const s = 236
   stage.stand(across(stage, s, 0), (b, far) => {
     for (const x of [-1, 1]) {
-      b.box('#e9eef0', x * 9.1, 3, 0, 1.4, 6, 5)
-      b.box(C.teal, x * 9.1, 5.2, 0, 1.5, 0.5, 5.1)
+      b.box('#e9eef0', x * 10.7, 3, 0, 1.4, 6, 5)
+      b.box(C.teal, x * 10.7, 5.2, 0, 1.5, 0.5, 5.1)
       b.glow = 1
-      b.box('#6dff9c', x * 8.36, 3, 1.4, 0.1, 5, 0.3)
-      b.box('#6dff9c', x * 8.36, 3, -1.4, 0.1, 5, 0.3)
+      b.box('#6dff9c', x * 9.96, 3, 1.4, 0.1, 5, 0.3)
+      b.box('#6dff9c', x * 9.96, 3, -1.4, 0.1, 5, 0.3)
       b.glow = 0
       if (far) continue
       for (let i = 0; i < 4; i++) {
         b.glow = 1
         b.lump(
           ['#ff4636', '#ffc42e', '#4dff7a', '#4ad0ff'][i],
-          x * 9.1,
+          x * 10.7,
           1 + i * 0.9,
           2.56,
           0.18,
@@ -481,8 +482,8 @@ function scanner(stage: Stage) {
         b.glow = 0
       }
     }
-    b.box('#e9eef0', 0, 6.5, 0, 19.6, 1, 5)
-    b.box(C.teal, 0, 6.05, 0, 19.7, 0.16, 5.1)
+    b.box('#e9eef0', 0, 6.5, 0, 22.8, 1, 5)
+    b.box(C.teal, 0, 6.05, 0, 22.9, 0.16, 5.1)
   })
 }
 

@@ -51,7 +51,7 @@ function arch(stage: Stage) {
       board(
         b,
         far,
-        19.5,
+        22.6,
         1.9,
         side < 0
           ? [C.teal, '#fff3dc', '#ffd24a']
@@ -62,14 +62,14 @@ function arch(stage: Stage) {
       const [c, q] = [Math.cos(a), Math.sin(a)]
       b.rework(from, (v) =>
         v.set(
-          side * 14.9 + v.x * c - v.y * q,
+          side * 17.4 + v.x * c - v.y * q,
           -1.6 + v.x * q + v.y * c,
           v.z + side * 0.5,
         ),
       )
       // A heap of sand holds each foot.
       b.kind = KIND.sand
-      ball(b, '#ecd9ab', side * 14.9, -0.8, 0, 2.6, 1.5, far ? 6 : 10, 4)
+      ball(b, '#ecd9ab', side * 17.4, -0.8, 0, 2.6, 1.5, far ? 6 : 10, 4)
       b.kind = KIND.plain
     })
   stage.signs.add(

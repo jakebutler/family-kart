@@ -476,7 +476,7 @@ export function festive(stage: Stage) {
     stage.stand(across(stage, s, 0), (b, far) => {
       const top = 17.4 - p.y
       for (const x of [-p.leftW * 0.72, p.rightW * 0.72]) {
-        const drop = 1.2 + hash(i + x) * 1.2
+        const drop = 0.4 + hash(i + x) * 0.8
         b.box('#d9cfbb', x, top - drop / 2, 0, 0.05, drop, 0.05)
         b.glow = 0.45
         ball(
