@@ -300,6 +300,7 @@ as they are. `node tools/gp-props.mjs kinds` shows them all.
 | `gloss`  | Cars, ships, aircraft, signs                     | Strong shine on flat colour. No seams                          |
 | `glass`  | Windows, windscreens                             | See below                                                      |
 | `foam`   | A strip where water meets sand                   | Moves. Paint it the colour of the water                        |
+| `room`   | Inside a hall, a cabin or a shop                 | Its `glow` is the same by day and at night: about 0.4 on walls |
 | `plain`  | Everything else                                  | A soft sheen like toy paint                                    |
 
 - **Windows**: `glass` mirrors the sky by day and shines in its painted colour at

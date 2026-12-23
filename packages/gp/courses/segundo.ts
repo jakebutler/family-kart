@@ -313,12 +313,13 @@ function coinList() {
     (i) => 29.5 - i * 1.4,
   )
   row(5, 700, 10, (i) => Math.sin(i) * 4)
+  // Down into the seaplane, and out through its nose.
   row(
-    6,
-    836,
     8,
-    (i) => Math.sin(i * 0.9) * 4,
-    (i) => -3 - i * 0.3,
+    842,
+    8.5,
+    (i) => Math.max(-6, 1 - i * 1.8),
+    (i) => Math.max(-4, -2.6 - i * 0.4),
   )
   row(
     5,
@@ -386,6 +387,7 @@ function jets(): GpHazardPlan[] {
     return {
       kind: 'escort',
       look: `jet${i}`,
+      cheer: 'Cleared for take-off!',
       s,
       s1,
       every: JETS * GAP,
@@ -409,7 +411,16 @@ function jets(): GpHazardPlan[] {
 const HAZARDS: GpHazardPlan[] = [
   ...jets(),
   // Main Street: Captain Gil looks for snacks.
-  { kind: 'swoop', look: 'gull', s: 44, every: 9, side: 0, wide: 34 },
+  {
+    kind: 'swoop',
+    look: 'gull',
+    cheer: 'Fries saved!',
+    ouch: 'Snack tax!',
+    s: 44,
+    every: 9,
+    side: 0,
+    wide: 34,
+  },
   // Baggage Claim.
   {
     kind: 'zone',
@@ -423,6 +434,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'suitcase',
+    cheer: 'Travelling light!',
+    ouch: 'Lost luggage!',
     s: 228,
     s1: 150,
     lanes: [-9, -11, -7],
@@ -435,6 +448,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'drop',
     look: 'stamp',
+    cheer: 'No visa needed!',
+    ouch: 'Approved!',
     s: 180,
     lat: 7,
     every: 4,
@@ -445,6 +460,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'drop',
     look: 'stamp',
+    cheer: 'No visa needed!',
+    ouch: 'Approved!',
     s: 200,
     lat: 10.6,
     every: 4,
@@ -457,6 +474,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'cross',
     look: 'train',
+    cheer: 'Express bag drop!',
+    ouch: 'Mind the bags!',
     s: 276,
     every: 11,
     side: -1,
@@ -469,6 +488,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'tire',
+    cheer: 'Good as new!',
+    ouch: 'So tired!',
     s: 374,
     s1: 296,
     wide: 12,
@@ -480,6 +501,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'cross',
     look: 'truck',
+    cheer: 'Extra shot!',
+    ouch: 'Decaf!',
     s: 278,
     every: 8,
     side: 1,
@@ -489,10 +512,21 @@ const HAZARDS: GpHazardPlan[] = [
     lap0: 2,
   },
   // In the jumbo.
-  { kind: 'patrol', look: 'trolley', s: 428, lat: -4.4, wide: 6, every: 4.4 },
   {
     kind: 'patrol',
     look: 'trolley',
+    cheer: 'No thanks!',
+    ouch: 'Chicken or pasta?',
+    s: 428,
+    lat: -4.4,
+    wide: 6,
+    every: 4.4,
+  },
+  {
+    kind: 'patrol',
+    look: 'trolley',
+    cheer: 'No thanks!',
+    ouch: 'Chicken or pasta?',
     s: 458,
     lat: -4.4,
     wide: 6,
@@ -502,6 +536,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'can',
+    cheer: 'Refreshing!',
+    ouch: 'Fizzed!',
     s: 486,
     s1: 404,
     lanes: [-6.6, -4.4, -2.2],
@@ -509,6 +545,32 @@ const HAZARDS: GpHazardPlan[] = [
     speed: 9,
     r: 1,
     lap0: 3,
+  },
+  // The lockers have opinions about how they were packed.
+  {
+    kind: 'drop',
+    look: 'locker',
+    cheer: 'Packed light!',
+    ouch: 'Contents shifted!',
+    s: 420,
+    lat: -6.6,
+    every: 5,
+    r: 1,
+    up: 6.4,
+    run: 1.8,
+  },
+  {
+    kind: 'drop',
+    look: 'locker',
+    cheer: 'Packed light!',
+    ouch: 'Contents shifted!',
+    s: 456,
+    lat: -2.4,
+    every: 5,
+    delay: 2.5,
+    r: 1,
+    up: 6.4,
+    run: 1.8,
   },
   // Engines blow down the start of the runway: a shove in the back.
   {
@@ -522,10 +584,21 @@ const HAZARDS: GpHazardPlan[] = [
     along: 6,
   },
   // The bay.
-  { kind: 'swim', look: 'lion', s: 870, y: -4.6, every: 6, wide: 20 },
   {
     kind: 'swim',
     look: 'lion',
+    cheer: 'Nice dive!',
+    ouch: 'Excuse me!',
+    s: 870,
+    y: -4.6,
+    every: 6,
+    wide: 20,
+  },
+  {
+    kind: 'swim',
+    look: 'lion',
+    cheer: 'Nice dive!',
+    ouch: 'Excuse me!',
     s: 904,
     y: -4,
     every: 6,
@@ -535,6 +608,7 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'swim',
     look: 'whale',
+    cheer: 'Whale hello!',
     s: 944,
     s1: 986,
     lat: 4,
@@ -548,10 +622,35 @@ const HAZARDS: GpHazardPlan[] = [
     run: 6,
     warn: 1,
   },
-  // The beach.
+  // The beach. Surfers have the right of way; just ask them.
+  {
+    kind: 'cross',
+    look: 'surfers',
+    cheer: 'Hang ten!',
+    ouch: 'Wipe-out!',
+    s: 1036,
+    every: 11,
+    side: -1,
+    len: 6,
+    r: 1.1,
+    speed: 6,
+  },
+  // A jet comes in very low, and pushes everybody up the boardwalk.
+  {
+    kind: 'wind',
+    look: 'lowjet',
+    s: 1114,
+    s1: 1160,
+    every: 8,
+    run: 2.2,
+    warn: 1.6,
+    along: 5,
+  },
   {
     kind: 'cross',
     look: 'pillow',
+    cheer: 'Have a nice trip!',
+    ouch: 'Oof. Soft!',
     s: 1140,
     every: 13,
     side: 0,
@@ -562,6 +661,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'ball',
+    cheer: 'Nice save!',
+    ouch: 'Spiked!',
     s: 1166,
     s1: 1084,
     wide: 12,
@@ -606,9 +707,9 @@ export const segundoCourse = buildPlan({
       ring(676, -7, 29),
       ring(676, 7, 24),
       ring(716, 9, 26),
-      ring(708, -5, 17),
+      ring(708, -4, 20),
       ring(752, -8, 24),
-      ring(756, 4, 9),
+      ring(756, 4, 20),
       ring(796, 6, 19),
       ring(834, 0, 11),
       ring(866, 3, -3.6),
@@ -620,12 +721,11 @@ export const segundoCourse = buildPlan({
     pads: [
       pad(210, -8),
       pad(250, 0, 2.4),
-      pad(448, 5.5),
-      pad(512, -4.4, 2.4),
+      pad(444, -4.4),
+      pad(512, -2.6, 2.4),
       pad(556, 7.5),
       pad(556, -7.5),
-      pad(602, 9),
-      pad(602, -9),
+      pad(600, 0, 2.6),
       pad(1030, 0, 2.4),
       pad(1128, 0),
       pad(1260, -3),

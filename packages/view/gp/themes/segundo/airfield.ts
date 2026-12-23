@@ -1,6 +1,6 @@
 // The runway and all that stands around it.
 import { SEGUNDO } from '../../../../gp/courses/segundo'
-import { type Bag, hash } from '../../mesh'
+import { type Bag, hash, KIND } from '../../mesh'
 import { lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { fan } from '../../kit'
@@ -50,7 +50,18 @@ function markings(stage: Stage) {
       const a = side * (1.6 + i * 1.9)
       bar(520, 531, Math.min(a, a + side * 1.2), Math.max(a, a + side * 1.2))
     }
-  for (let s = 552; s < 600; s += 12) bar(s, s + 6, -0.45, 0.45)
+  for (let s = 552; s < 600; s += 12) bar(s, s + 6, -0.45, 0.45, '#f4f1e6', 0.3)
+  // Lights set into the road: a white line that turns red before the lip, and
+  // two rows on either side that draw together like the lines of a comic.
+  for (let s = R0 + 6; s < LIP - 3; s += 4) {
+    const red = s > 606 && Math.round(s / 4) % 2
+    bar(s, s + 1.1, -0.2, 0.2, red ? '#ff3a24' : '#fff3c8', 1)
+  }
+  for (let s = 534, i = 0; s < 604; s += 6, i++)
+    for (const side of [-1, 1]) {
+      const a = side * (9.6 - i * 0.36)
+      bar(s, s + 0.7, a - 0.7, a + 0.7, i % 3 ? '#8fe8ff' : '#ffd25a', 1)
+    }
   for (const side of [-1, 1])
     for (const [s, n] of [
       [566, 3],
@@ -104,8 +115,8 @@ function lights(stage: Stage) {
         stage.lamp(
           across(stage, s, side * 14.4),
           s > 606 ? '#ff5a2a' : '#ffdf9a',
-          12,
-          1.2,
+          13,
+          1.9,
           1.4,
         )
       if (s < 640) {
@@ -119,6 +130,9 @@ function lights(stage: Stage) {
         )
       }
     }
+  // Floodlight along the middle.
+  for (let s = R0 + 8; s < 610; s += 15)
+    stage.lamp(across(stage, s, 0), '#bfdcff', 14, 1, 5)
   for (let i = -6; i <= 6; i++)
     if (Math.abs(i) > 0) lamp(514.6, i * 2, '#4dff8a', 19.66, 0.16)
   // Lights that lead out over the dunes, on a pier of their own.
@@ -217,6 +231,30 @@ export function shed(b: Bag, far: boolean, base: number) {
     b.box('#e9e4d6', (s * w) / 2, (11 - base) / 2, -d / 2, 1.2, 11 + base, d)
     b.box(C.teal, (s * w) / 2, 1, -d / 2, 1.5, 2, d + 0.2)
     b.box(C.orange, (s * w) / 2, 10.6, -d / 2, 1.5, 0.9, d + 0.2)
+    // The stripes of the old airline sweep along the side, over a row of
+    // windows with the night shift behind them.
+    ;['#ffc42e', '#ff8b3d', '#e5562f'].forEach((c, i) => {
+      b.box(c, (s * w) / 2, 4 + i * 0.95, -d / 2, 1.36 + i * 0.04, 0.96, d)
+      b.box(
+        c,
+        (s * w) / 2,
+        5.6 + i * 0.7,
+        -d * 0.86,
+        1.4 + i * 0.04,
+        0.7,
+        9.6,
+        {
+          x: 0.36,
+        },
+      )
+    })
+    b.kind = KIND.glass
+    for (let i = 0; i < 6; i++) {
+      b.phase = hash(i * 3 + s)
+      b.box('#ffd98a', (s * w) / 2, 8.4, -4 - i * 6.6, 1.4, 1.5, 4)
+    }
+    b.phase = 0
+    b.kind = KIND.plain
   }
   b.box('#dcd6c6', 0, (h - 3 - base) / 2 - 1, -d + 0.4, w, h - 3 + base, 0.8)
   if (base > 1) b.box('#cfc8b6', 0, -base / 2 - 0.1, -d / 2, w - 0.4, base, d)
@@ -630,12 +668,19 @@ function masts(stage: Stage) {
   }
 }
 
-export function airfield(stage: Stage) {
+export function* airfield(stage: Stage) {
   markings(stage)
+  yield 'markings'
   lights(stage)
+  yield 'lights'
   jump(stage)
+  yield 'jump'
   sheds(stage)
+  yield 'sheds'
   sides(stage)
+  yield 'sides'
   guests(stage)
+  yield 'guests'
   masts(stage)
+  yield 'masts'
 }

@@ -17,10 +17,22 @@ import {
 } from '../../motes'
 import type { Frame, FxKit, Theme, ThemeFx } from '../../theme'
 import { SHELL } from '../../shells'
-import { climb, flight, PAD, watch } from './story'
+import { SEGUNDO } from '../../../../gp/courses/segundo'
+import {
+  climb,
+  dolphin,
+  flight,
+  heavyAt,
+  PAD,
+  party,
+  PODS,
+  watch,
+} from './story'
 
 const HAZE = puff('#ffe2c4', 1.1, 0.5, 0.3)
 const EXHAUST = { ...puff('#fff1df', 3.4, 2.6, 0.75), grow: 2.4 }
+/** A thin white line from a wing tip. */
+const TIP = { ...VAPOR, size: 0.34, life: 1.1, alpha: 0.32, grow: 0.7 }
 const EMBER = { ...SPARKS[2], size: 0.16, life: 1.2, fall: -2.4 }
 
 /** Engines of a jet from the middle: across and along its length. */
@@ -36,6 +48,7 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
     karts.some((k) => Math.hypot(k.x - x, k.z - z) < far)
   const place = (s: number, lat: number) => at(track, s, lat)
   let burst = 0
+  const leaps: number[] = []
 
   function rocket(karts: readonly GpKart[], f: Frame) {
     watch(karts, f.tick, f.lap)
@@ -61,30 +74,6 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
       const hot = ease(-1.6, 0.2, t)
       const lean = p.lean
       const y = p.y + 1.4
-      shells.add(
-        SHELL.column,
-        p.x,
-        y - 15 * hot,
-        p.z + lean * 6,
-        f.t,
-        2.2,
-        15 * hot,
-        2.2,
-        '#ff8a1e',
-        1,
-      )
-      shells.add(
-        SHELL.column,
-        p.x,
-        y - 9 * hot,
-        p.z + lean * 3,
-        -f.t,
-        1.4,
-        9 * hot,
-        1.4,
-        '#ffe79a',
-        1,
-      )
       shells.add(
         SHELL.bubble,
         p.x,
@@ -112,8 +101,9 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         motes.add(
           EXHAUST,
           p.x + (Math.random() - 0.5) * 3,
-          y - 8,
-          p.z + lean * 5,
+          // Below the flames, so that they stay bright.
+          Math.max(PAD.y, y - 17),
+          p.z + lean * 9,
           (Math.random() - 0.5) * 4,
           -3,
           (Math.random() - 0.5) * 4,
@@ -132,33 +122,34 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         )
       }
     }
-    // Then fireworks over the town, until the race is over.
-    if (t > 5.5 && f.t > burst) {
-      burst = f.t + 0.42 + Math.random() * 0.4
-      const side = Math.random() < 0.5 ? -1 : 1
-      const x = side * (24 + Math.random() * 40)
-      const z = -100 + Math.random() * 130
-      const y = 44 + Math.random() * 20
-      const hue = Math.floor(Math.random() * 5)
-      motes.burst(
-        { ...STAR[hue], size: 1.7, life: 1.5, fall: 7 },
-        caps.phone ? 7 : 16,
-        x,
-        y,
-        z,
-        15,
-        9,
-      )
-      motes.burst(
-        { ...STAR[(hue + 2) % 5], size: 1.1, life: 1.2, fall: 7 },
-        caps.phone ? 4 : 9,
-        x,
-        y,
-        z,
-        7,
-        5,
-      )
-    }
+  }
+
+  function fireworks(f: Frame) {
+    if (!party() || f.t < burst) return
+    burst = f.t + 0.42 + Math.random() * 0.4
+    const side = Math.random() < 0.5 ? -1 : 1
+    const x = side * (24 + Math.random() * 40)
+    const z = -100 + Math.random() * 130
+    const y = 44 + Math.random() * 20
+    const hue = Math.floor(Math.random() * 5)
+    motes.burst(
+      { ...STAR[hue], size: 1.7, life: 1.5, fall: 7 },
+      caps.phone ? 7 : 16,
+      x,
+      y,
+      z,
+      15,
+      9,
+    )
+    motes.burst(
+      { ...STAR[(hue + 2) % 5], size: 1.1, life: 1.2, fall: 7 },
+      caps.phone ? 4 : 9,
+      x,
+      y,
+      z,
+      7,
+      5,
+    )
   }
 
   return {
@@ -214,6 +205,7 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         return true
       }
       if (p.kind === 'zone') return true
+      if (p.look === 'surfers' || p.look === 'locker') return true
       if (p.look?.startsWith('jet')) {
         if (!p.active) return true
         const [sin, cos] = [Math.sin(p.yaw), Math.cos(p.yaw)]
@@ -234,7 +226,7 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         if (p.s > 640 && chance(20 * busy, dt))
           for (const x of [-17, 17])
             motes.add(
-              VAPOR,
+              TIP,
               p.x + cos * x - sin * 4,
               p.y + 6.6,
               p.z + sin * x + cos * 4,
@@ -304,10 +296,63 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
     },
     ambient(karts, f) {
       rocket(karts, f)
+      fireworks(f)
+      // The shadow of the heavy jet runs over the runway, and dust flies up.
+      const big = heavyAt(f.t)
+      if (big && big.x < 78 && big.x > -300) {
+        const s = 460 - big.x
+        const p = place(s, 0)
+        decals.add(
+          DECAL.shadow,
+          p.x,
+          p.y + 0.08,
+          p.z,
+          p.yaw,
+          26,
+          3.4,
+          0,
+          0,
+          0.5,
+        )
+        decals.add(
+          DECAL.shadow,
+          p.x,
+          p.y + 0.08,
+          p.z,
+          p.yaw,
+          3.4,
+          26,
+          0,
+          0,
+          0.5,
+        )
+        if (s > SEGUNDO.runway && s < SEGUNDO.lip && chance(50 * busy, f.dt)) {
+          const q = place(s - 6, (Math.random() - 0.5) * 24)
+          motes.add(HAZE, q.x, q.y + 0.4, q.z, 9, 0.8, 0, 2)
+        }
+      }
+      // The wind over the edge of the runway takes hold of every wing.
+      for (const k of karts) {
+        const s = k.wrapS
+        if (s < 596 || s > 700 || !chance(26 * busy, f.dt)) continue
+        const q = place(s + 14, (Math.random() - 0.5) * 24)
+        motes.add(WIND, q.x, k.y + Math.random() * 6 - 1, q.z, 46, 2, 0, 1.5)
+      }
+      // Dolphins throw up water as they come out and as they go back in.
+      for (let i = 0; i < PODS * 3; i++) {
+        const d = dolphin(i, f.t)
+        const first = leaps[i] === undefined
+        if (d.leap === leaps[i]) continue
+        leaps[i] = d.leap
+        const p = place(d.s, d.lat)
+        if (first || !near(karts, p.x, p.z, 80)) continue
+        motes.burst(SPRAY, caps.phone ? 5 : 11, p.x, 0.2, p.z, 3, 5)
+      }
       // Sparks over the beach fires.
       for (const [s, lat] of [
         [1083.5, -5],
         [1103.5, 0],
+        [1093, -19],
       ]) {
         const p = place(s, lat)
         if (!near(karts, p.x, p.z, 90)) continue
@@ -329,14 +374,15 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         const d = Math.abs(k.wrapS - 236)
         if (d < 5 && k.mode === 'ground')
           for (const y of [0.5, 1.4])
+            // Columns, not rings: they fade before the lens of whoever is next.
             shells.add(
-              SHELL.ring,
+              SHELL.column,
               k.x,
               k.y + y + Math.sin(f.t * 24) * 0.7,
               k.z,
               0,
               2.1,
-              0.24,
+              0.34,
               2.1,
               '#5dff9a',
               clamp(1.2 - d / 5, 0, 1),

@@ -332,7 +332,7 @@ function beside(
     const lean = climb > 16 ? 0.12 : 0.24
     // Below water a ledge at the surface hides the seam.
     if (p.level < 0 && foot < -1)
-      out.push([wide(0.3 + rough(1, 0.5)), 0.5, '#4c5a4a', KIND.rock])
+      out.push([wide(0.3 + rough(1, 0.5)), 0.5, '#a99c7e', KIND.rock])
     const base = out[out.length - 1][1]
     for (let k = 1; k <= steps; k++) {
       const u = k / steps
