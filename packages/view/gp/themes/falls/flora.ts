@@ -6,6 +6,7 @@ import { flower, weed } from '../../plants'
 import { Grove, type Stage } from '../../stage'
 import { inField, isOpen, ledges, POND, wooded, zoneOf } from './ground'
 import { CLEARINGS } from './props'
+import { CASCADES } from './water'
 import {
   birch,
   bush,
@@ -199,6 +200,10 @@ function undergrowth(stage: Stage) {
       if (hash(seed) > caps.plants) continue
       const zone = zoneOf(p, side)
       const dice = hash(seed * 7)
+      if (
+        CASCADES.some(([a, z, k]) => k === side && p.s > a - 3 && p.s < z + 3)
+      )
+        continue
       if (zone && zone !== 'town') {
         const spots = ledges(p, side, land)
         spots.forEach((o, k) => {

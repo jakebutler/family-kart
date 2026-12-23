@@ -1,10 +1,11 @@
 // Where things stand from the timber run to the leap.
 import { fan } from '../../kit'
 import { reach } from '../../land'
-import type { Bag } from '../../mesh'
+import { type Bag, KIND } from '../../mesh'
 import type { Site, Stage } from '../../stage'
 import { car } from '../../town'
 import {
+  carver,
   beaverDam,
   burrow,
   cabin,
@@ -264,6 +265,15 @@ export function woodland(stage: Stage) {
     letter(place, text, n ? 6 : 4.6, 0.9, 6.6, 1.06, WOOD_LONG)
     stage.lamp(from(place, 1, 0, 2.4), '#ffb45a', 11, 1.1, 2.6)
   }
+  const stall = stage.site(545, reach(stage.sample(545), 1) + 5.4)
+  stage.stand(stall, carver, 1.15)
+  stage.lamp(from(stall, 0, 0, 3), '#ffcf8a', 13, 1.1, 3)
+  letter(stall, 'BEARS $5. REAL ONES FREE.', 7.6, -2, 8.4, 1.36, WOOD_LONG, -1)
+  stage.stand(stall, (b) => {
+    b.kind = KIND.wood
+    for (const x of [-4.6, 2.6]) b.box('#7a4a2c', x, 3.4, -2.2, 0.3, 9, 0.3)
+    b.kind = KIND.plain
+  })
   const lab = spot(stage, 379, 14.5, 2.2, 17.4)
   stage.stand(lab, research)
   letter(lab, 'BIGFOOT RESEARCH', 4.4, 2.9, 7.2, 1.2, longSign('#24503c'))

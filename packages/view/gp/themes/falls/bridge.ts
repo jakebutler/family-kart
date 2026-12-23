@@ -520,7 +520,8 @@ export function bridge(stage: Stage) {
     fishStory(b, far)
   })
   letter(at, 'STEVE’S STORY: 9 FEET', 8.5, 0.3, 7.6, 1.2, WOOD_LONG)
-  at = perchAt(481, -1)
+  // Not further back: the cabin needs its view of the road.
+  at = perchAt(497, -1)
   stage.stand(at, (b, far) => {
     perch(b, far)
     for (let k = 0; k < 6; k++)

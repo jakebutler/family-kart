@@ -7,6 +7,7 @@ import type { SignStyle } from '../../signs'
 import type { Site, Stage } from '../../stage'
 import { stringLights, umbrella } from '../../town'
 import { FALLS } from './falls'
+import { verge } from './ground'
 import { campfire, canoe, picnic, tent } from './camp'
 import {
   CREAM,
@@ -26,6 +27,8 @@ import {
   WOOD_LONG,
 } from './parts'
 import { from } from './woodland'
+
+type P3 = [number, number, number]
 
 const LOG = '#b5733f'
 const DARK = '#7a4a2c'
@@ -318,10 +321,6 @@ function breakers(b: Bag, far: boolean) {
     [-4, 37.4, -2.4, 2.6, 2.4, 7],
     [9.4, 37.2, -1.6, 2.8, 3.4, 11],
     [19, 36.6, -1, 3.6, 3, 14],
-    [-7.6, 20, -0.6, 3, 2.6, 18],
-    [13.4, 25, -0.8, 2.6, 2.2, 25],
-    [-15, 9, -0.4, 4, 4, 29],
-    [18.4, 6, -0.2, 4.4, 4.6, 33],
     [-9, 0.2, 2.6, 2.6, 1.7, 37],
     [2.4, 0.1, 3.2, 2.2, 1.5, 41],
     [12, 0.2, 2.8, 2.9, 1.8, 45],
@@ -341,21 +340,6 @@ function breakers(b: Bag, far: boolean) {
       y > 30 ? '#5f8f3f' : '#9fb0a8',
     )
     b.wet = 0
-    if (far || y < 3 || y > 30) continue
-    // The water breaks white on top, and parts.
-    b.kind = KIND.foam
-    b.lump('#f4fcff', x, y + tall * 0.72, z, r * 1.12, tall * 0.42, r, seed, 1)
-    for (const e of [-1, 1])
-      b.lump(
-        '#e4f6fb',
-        x + e * r * 0.9,
-        y + tall * 0.1,
-        z,
-        r * 0.34,
-        tall * 0.9,
-        r * 0.5,
-        seed + e,
-      )
   }
   // Where it all lands, it boils.
   b.kind = KIND.foam
@@ -374,6 +358,91 @@ function breakers(b: Bag, far: boolean) {
     )
   }
   b.kind = KIND.plain
+}
+
+/**
+ * The guests of the lodge walk down to the river: seven flights of wooden
+ * stairs that zigzag over the bare rock.
+ */
+function stairs(stage: Stage) {
+  const [s0, s1] = [742, 759]
+  const flights = 7
+  const at = (s: number, y: number, off: number): P3 => {
+    const p = stage.sample(s)
+    const r = reach(p, -1)
+    const rungs = verge(p, -1, p.y + p.ny * r, stage.land) ?? [[0, 0]]
+    let out = 0
+    for (const [o, h] of rungs) if (h <= y + 1) out = Math.max(out, o)
+    const lat = -(r + out - off)
+    return [p.x - p.nx * lat, y, p.z - p.nz * lat]
+  }
+  const mid = stage.sample((s0 + s1) / 2)
+  stage.plot.at(mid.s).forEach((b, level) => {
+    const far = level === 1
+    for (let i = 0; i < flights; i++) {
+      const [a, c] = i % 2 ? [s1, s0] : [s0, s1]
+      const [y0, y1] = [2 + i * 5, 7 + i * 5]
+      const n = far ? 1 : 9
+      for (const off of [0.3, 2]) {
+        const p = at(a, y0, off)
+        const q = at(c, y1, off)
+        b.kind = KIND.wood
+        b.tube(DARK, ...p, 0.2, ...q, 0.2, 4, false)
+        if (off < 1 || far) continue
+        b.tube(
+          '#e0ad6c',
+          p[0],
+          p[1] + 1.3,
+          p[2],
+          0.1,
+          q[0],
+          q[1] + 1.3,
+          q[2],
+          0.1,
+          4,
+          false,
+        )
+      }
+      for (let k = 0; k <= n; k++) {
+        const u = k / n
+        const s = a + (c - a) * u
+        const y = y0 + (y1 - y0) * u
+        const [p, q] = [at(s, y, 0.2), at(s, y, 2.1)]
+        b.tube('#c98d52', ...p, 0.24, ...q, 0.24, 4, false)
+        if (k % 3 === 0 && !far)
+          b.tube(DARK, ...q, 0.1, q[0], q[1] + 1.35, q[2], 0.1, 4, false)
+      }
+      // A landing on struts, and now and then somebody out of breath.
+      const [p, q, w] = [at(c, y1, -0.4), at(c, y1, 2.6), at(c, y1 - 3.4, 0)]
+      b.tube(PLANK, ...p, 1.3, ...q, 1.3, 4)
+      b.tube(DARK, ...q, 0.2, ...w, 0.2, 4, false)
+      b.kind = KIND.plain
+      if (i % 2 === 0) {
+        b.glow = 1
+        b.tube(WARM, q[0], y1 + 2, q[2], 0.2, q[0], y1 + 2.6, q[2], 0.32, 6)
+        b.glow = 0
+        b.tube('#3a2c26', q[0], y1, q[2], 0.1, q[0], y1 + 2, q[2], 0.1, 4)
+        if (i % 4 === 0)
+          stage.lamp({ x: q[0], y: y1, z: q[2] }, '#ffb45a', 15, 1.2, 2)
+      }
+    }
+  })
+  for (const [i, top, hat] of [
+    [1, '#ffc531', ''],
+    [2, '#c9402f', '#2f5f8a'],
+    [4, '#7a55c4', '#ffc531'],
+    [5, '#36a657', ''],
+  ] as const) {
+    const s = i % 2 ? s0 + 0.6 : s1 - 0.6
+    const [x, , z] = at(s, 7 + i * 5, 1.2)
+    const site = { ...stage.site(s, -20, 7.4 + i * 5), x, z }
+    stage.stand(
+      site,
+      (b, far) => folk(b, 0, 0, 0, 0, far, { top, hat, size: 1.5 }),
+      1,
+      i * 0.7 - 1.4,
+    )
+  }
 }
 
 /** A meadow above the landing, where balloons wait for the wind. */
@@ -426,9 +495,9 @@ function meadow(stage: Stage) {
       fan(b, 0, 0, 0, 700 + i, far),
     )
   }
-  const sign = stage.onRoad(936, reach(stage.sample(936), 1) + 7)
+  const sign = stage.onRoad(934, reach(stage.sample(934), 1) + 5)
   const y = land.height(sign.x, sign.z)
-  const hail = { ...sign, y, yaw: sign.yaw - 0.35 }
+  const hail = { ...sign, y, yaw: sign.yaw - 0.2 }
   letterBoard(stage, hail, 'HAPPY LANDINGS', 12, 2.6, shopSign('#b3152a'), 5.6)
 }
 
@@ -544,6 +613,7 @@ export function gorge(stage: Stage) {
     1.3,
   )
   meadow(stage)
+  stairs(stage)
 
   // Rocks break the falls into veils.
   const mid = stage.sample((FALLS.s0 + FALLS.s1) / 2)
@@ -565,7 +635,6 @@ export function gorge(stage: Stage) {
 function wallLamps(stage: Stage) {
   for (const [s, side, y] of [
     [704, -1, 6],
-    [748, -1, 9],
     [762, 1, 7],
     [846, -1, 6],
     [880, 1, 5],

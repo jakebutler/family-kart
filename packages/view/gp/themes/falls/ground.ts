@@ -150,6 +150,8 @@ export const OPEN: [x: number, z: number, r: number][] = [
   [300, 88, 7],
   [310, 76, 6],
   [204, 76, 15],
+  [166, 82, 9],
+  [178, 85, 8],
   // The mill, its yard, and the farms.
   [90, 149, 20],
   [106, 146, 12],
