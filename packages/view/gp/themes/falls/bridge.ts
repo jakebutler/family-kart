@@ -8,7 +8,19 @@ import { ball, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { stringLights, umbrella } from '../../town'
 import { spruce } from './trees'
-import { CREAM, folk, GOLD, RED, shopSign, spot, sub, tub, WARM } from './parts'
+import {
+  CREAM,
+  folk,
+  GOLD,
+  RED,
+  shopSign,
+  spot,
+  sub,
+  tub,
+  WARM,
+  WARN_LONG,
+  WOOD_LONG,
+} from './parts'
 import { tunnel } from './station'
 
 const BARN = '#b4402f'
@@ -450,7 +462,7 @@ export function bridge(stage: Stage) {
   stage.stand(enter, (b, far) => portal(b, far, w0))
   stage.stand(leave, (b, far) => portal(b, far, w1), 1, Math.PI)
   letter(enter, 'SALMON BRIDGE', 9, 0.55, 7, 1.5, shopSign('#7a2418'))
-  stage.notice(396, 11.4, 'FISH HAVE RIGHT OF WAY', 5, 1.25, 'warn', 3)
+  stage.notice(396, 11.4, 'FISH HAVE RIGHT OF WAY', 7, 1.12, WARN_LONG, 3)
 
   // ---- Gates with lamps, and strings of bulbs from one to the next
   const tops = [ROOFED.s1, ...GATES].map((s) => {
@@ -507,7 +519,7 @@ export function bridge(stage: Stage) {
     perch(b, far)
     fishStory(b, far)
   })
-  letter(at, 'STEVE’S STORY: 9 FEET', 8.5, 0.3, 6.4, 1.2, 'wood')
+  letter(at, 'STEVE’S STORY: 9 FEET', 8.5, 0.3, 7.6, 1.2, WOOD_LONG)
   at = perchAt(481, -1)
   stage.stand(at, (b, far) => {
     perch(b, far)

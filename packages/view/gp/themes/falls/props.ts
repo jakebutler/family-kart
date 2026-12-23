@@ -1,8 +1,9 @@
-import { balloon, fan, gable, LAMP, windows } from '../../kit'
+import { balloon, fan } from '../../kit'
 import { type Bag, hash, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
 import type { Clearing } from '../../theme'
 import { bridge } from './bridge'
+import { gorge } from './gorge'
 import { mill } from './mill'
 import { street } from './street'
 import { valley } from './valley'
@@ -26,8 +27,6 @@ export const CLEARINGS: Clearing[] = [
   { s: 206, lat: -19, r: 8 },
   { s: 296, lat: 21, r: 6 },
   { s: 652, lat: 17, r: 8 },
-  { s: 720, lat: -36, r: 19 },
-  { s: 742, lat: -36, r: 14 },
   { s: 790, lat: -34, r: 20 },
   { s: 812, lat: -34, r: 20 },
   { s: 1040, lat: 22, r: 12 },
@@ -59,37 +58,6 @@ function logPile(b: Bag, far: boolean) {
       )
       if (!far) b.tube('#e2b77e', x, y, 3.38, 0.42, x, y, 3.44, 0.42, 7)
     }
-  b.kind = KIND.plain
-}
-
-function lodge(b: Bag, far: boolean) {
-  b.kind = KIND.rock
-  b.box('#8a7d80', 0, 0.2, 0, 27, 4.4, 13)
-  b.kind = KIND.plain
-  b.box('#c27a46', 0, 5, 0, 26, 5.4, 12)
-  b.box('#f2dfb8', 0, 7.9, 0, 26.6, 0.5, 12.6)
-  b.foot = 1
-  gable(b, '#3b6a56', 7.8, 28.4, 14, 5.4)
-  b.foot = 0.8
-  // A cross gable over the entrance.
-  b.box('#c27a46', 0, 8.4, 4, 8, 4.6, 6)
-  for (const s of [-1, 1])
-    b.box('#2f5a48', s * 2.6, 12, 3.6, 6.4, 0.34, 8.4, { z: -s * 0.74 })
-  b.kind = KIND.rock
-  b.box('#7b7078', 9.4, 9.6, -2, 2.1, 9, 2.1)
-  b.box('#7b7078', -9.4, 9, -2, 1.7, 7.6, 1.7)
-  b.kind = KIND.plain
-  windows(b, -10.8, -4.6, 5.2, 6.02, far ? 1 : 3, far ? 6 : 1.7, 2.2)
-  windows(b, 4.6, 10.8, 5.2, 6.02, far ? 1 : 3, far ? 6 : 1.7, 2.2)
-  b.glow = 0.6
-  b.box(LAMP, 0, 5, 7.05, 4.6, 5.2, 0.12)
-  b.glow = 0
-  if (far) return
-  b.kind = KIND.wood
-  b.box('#c98d52', 0, 2.5, 9, 27, 0.3, 5.4)
-  for (let i = 0; i < 10; i++)
-    b.box('#8f5a33', -13 + i * 2.9, 3.1, 11.6, 0.2, 1.2, 0.2)
-  b.box('#d9a05f', 0, 3.7, 11.6, 27, 0.18, 0.24)
   b.kind = KIND.plain
 }
 
@@ -129,6 +97,7 @@ export function build(stage: Stage) {
   street(stage)
   woodland(stage)
   bridge(stage)
+  gorge(stage)
   mill(stage)
   valley(stage)
   let at = site(0, 0)
@@ -155,22 +124,6 @@ export function build(stage: Stage) {
 
   stand0(site(206, -19), logPile, 1, Math.PI / 2)
   stand0(site(346, 17), logPile, 0.9, Math.PI / 2)
-
-  // The lodge keeps watch from the rim beside the falls.
-  at = site(742, -36, 37)
-  stand0(at, lodge)
-  letter(at, 'SALISH LODGE', 9.4, 7.2, 5.4, 1.3)
-  // A viewpoint on the other rim.
-  at = site(716, 24, 26.4)
-  stand0(at, (b, far) => {
-    b.kind = KIND.wood
-    b.box('#c98d52', 0, 0, 0, 13, 0.4, 5)
-    for (const x of [-6, -2, 2, 6]) b.box('#7d5233', x, -2.4, 1.8, 0.4, 5, 0.4)
-    b.box('#d9a05f', 0, 1.15, 2.3, 13, 0.2, 0.2)
-    b.kind = KIND.plain
-    for (let k = 0; k < 7; k++)
-      fan(b, -5 + k * 1.7, 0.2, 0.9 + (k % 2) * 0.5, 700 + k, far)
-  })
 
   // On the river bed.
   const wreck = track.samples[422]

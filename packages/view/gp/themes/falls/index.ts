@@ -2,12 +2,11 @@ import { spanOf } from '../../../../gp/track'
 import type { GpSample, GpTrack } from '../../../../gp/types'
 import { median, pick } from '../../course'
 import { KIND } from '../../mesh'
-import { MIST } from '../../motes'
 import { RAILS } from '../../rails'
-import { reach } from '../../land'
 import type { Look, Theme } from '../../theme'
 import { cast, fixtures } from './cast'
 import { festive } from './festive'
+import { fx } from './fx'
 import { plant } from './flora'
 import {
   CLIFF as CANYON,
@@ -22,7 +21,6 @@ import {
 } from './ground'
 import { build, CLEARINGS } from './props'
 import { sky } from './sky'
-import { FALLS } from './falls'
 import { behind, foam, front } from './water'
 
 const RED = '#e5382f'
@@ -142,25 +140,5 @@ export const falls: Theme = {
   cast,
   water: { foam, behind, front },
   sky,
-  fx({ track, caps, motes, chance }) {
-    const pool = track.samples[Math.round((FALLS.s0 + FALLS.s1) / 4)]
-    return {
-      ambient(karts, f) {
-        // Spray hangs where the falls meet the pool.
-        const close = karts.some((k) => k.wrapS > 640 && k.wrapS < 880)
-        if (!close || !chance(caps.phone ? 5 : 13, f.dt)) return
-        const p = track.samples[pool.i + Math.round((Math.random() - 0.5) * 18)]
-        const lat = -reach(p, -1) + 1.4 + Math.random() * 3
-        motes.add(
-          MIST,
-          p.x - p.nx * lat,
-          0.6 + Math.random(),
-          p.z - p.nz * lat,
-          p.nx * -2.4,
-          1.8,
-          p.nz * -2.4,
-        )
-      },
-    }
-  },
+  fx,
 }

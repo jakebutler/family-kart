@@ -20,6 +20,8 @@ import {
   shopSign,
   spot,
   sub,
+  WARN_LONG,
+  WOOD_LONG,
 } from './parts'
 import { from } from './woodland'
 
@@ -414,7 +416,7 @@ export function valley(stage: Stage) {
     [54, 123, 56, 136],
   ])
     fence(stage, x0, z0, x1, z1)
-  stage.notice(1062, -11.6, 'COWS HAVE RIGHT OF WAY', 5, 1.25, 'warn', 3)
+  stage.notice(1062, -11.6, 'COWS HAVE RIGHT OF WAY', 7, 1.12, WARN_LONG, 3)
   for (const [x, z, n] of [
     [50, 127, 3],
     [22, 126, 2],
@@ -442,7 +444,7 @@ export function valley(stage: Stage) {
     for (const y of [0.5, 1.05]) b.box(CREAM, PEN.r, y, 0, 3.2, 0.2, 0.14)
     b.kind = KIND.plain
   })
-  stage.notice(1092, 14.4, 'COUNTING SHEEP: 4,216', 5, 1.25, wood, 3)
+  stage.notice(1092, 14.4, 'COUNTING SHEEP: 4,216', 7, 1.12, WOOD_LONG, 3)
   for (let i = 0; i < 16; i++) {
     const x = 17 + (i % 4) * 2.3 + hash(i) * 0.9
     const z = 58 + (i >> 2) * 2.6 + hash(i + 9)
@@ -455,7 +457,7 @@ export function valley(stage: Stage) {
   letter(prize, 'FUTURE PIE', 4.9, 0, 3.8, 1, wood)
   const straw = spot(stage, 21, 66, -1.3)
   stage.stand(straw, scarecrow, 1.25)
-  letter(straw, 'RACED ONCE. WON.', 5.6, 0, 4, 0.9, 'wood')
+  letter(straw, 'RACED ONCE. WON.', 5.6, 0, 6, 0.96, WOOD_LONG)
   stage.stand(spot(stage, 34, 66, -0.7), tractor, 1.2)
   for (let i = 0; i < 4; i++)
     stage.stand(spot(stage, 36 + i * 4, 88 - i * 4, 0.6 + i), (b, far) =>
@@ -465,7 +467,7 @@ export function valley(stage: Stage) {
   // ---- Flowers up to the fence, both sides of the last straight
   tulips(stage, 1116, 1174, 1, 10, 2.4)
   tulips(stage, 1122, 1174, -1, 8, 2.4)
-  stage.notice(1118, 12.8, 'NO SNIFFING AT SPEED', 5, 1.25, wood, 3.2)
+  stage.notice(1118, 12.8, 'NO SNIFFING AT SPEED', 7, 1.12, WOOD_LONG, 3.2)
   garlands(stage)
   for (const s of [1118, 1140, 1162])
     for (const side of [-1, 1])

@@ -103,6 +103,8 @@ const PADS: [x: number, z: number, r: number, soft: number, y: number][] = [
   // Knolls with a tunnel for the log railway beside the trestle.
   [250, -28, 5, 9, 8.5],
   [310, -7, 6, 9, 14],
+  // The lodge on the rim.
+  [342, 146, 17, 12, 38],
   // Meadow with a camp, and the mill yard.
   [156, 44, 26, 26, 2.2],
   [92, 74, 26, 24, 2],
@@ -140,6 +142,11 @@ export const OPEN: [x: number, z: number, r: number][] = [
   [292, -33, 10],
   [304, -22, 9],
   [312, -12, 6],
+  // The lodge, and the look-out across from it.
+  [342, 146, 19],
+  [322, 128, 5],
+  [300, 88, 7],
+  [310, 76, 6],
   // The mill, its yard, and the farms.
   [90, 149, 20],
   [106, 146, 12],

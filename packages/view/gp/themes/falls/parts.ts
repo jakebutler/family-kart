@@ -14,6 +14,17 @@ export const STONE = '#8d857b'
 export const shopSign = (back: string, ink = '#fff3dc', edge = '#f0c96a') =>
   ({ back, edge, ink, lit: true }) satisfies SignStyle
 
+/** Long signs share a slot of the sign atlas with one more. */
+export const longSign = (back: string, ink = '#ffeccb', edge = '#caa06a') =>
+  ({ back, edge, ink, lit: true, slim: true }) satisfies SignStyle
+export const WARN_LONG: SignStyle = {
+  back: '#ffc531',
+  edge: '#1d2333',
+  ink: '#1d2333',
+  slim: true,
+}
+export const WOOD_LONG: SignStyle = longSign('#6d4329')
+
 /** Draws something in a frame of its own inside a larger model. */
 export function sub(
   b: Bag,

@@ -31,7 +31,16 @@ import {
   woodpile,
 } from './camp'
 import { BAYS, POND } from './ground'
-import { GOLD, RED, shopSign, spot, sub } from './parts'
+import {
+  GOLD,
+  longSign,
+  RED,
+  shopSign,
+  spot,
+  sub,
+  WARN_LONG,
+  WOOD_LONG,
+} from './parts'
 
 /** Steve and Mary live here, straight ahead of everyone on the trestle. */
 export const CABIN = { x: 342, z: -57, yaw: 1.42 }
@@ -68,13 +77,21 @@ export function woodland(stage: Stage) {
   const wood = shopSign('#6d4329', '#ffeccb', '#caa06a')
 
   // ---- Timber run ----------------------------------------------------------
-  const board = (s: number, side: number, text: string, w = 4.4, out = 1) => {
+  const board = (s: number, side: number, text: string, w = 6.6, out = 1.9) => {
     const p = stage.sample(s)
-    stage.notice(s, side * (reach(p, side) + out), text, w, w / 4, wood, 3)
+    stage.notice(
+      s,
+      side * (reach(p, side) + out),
+      text,
+      w,
+      w / 6.2,
+      WOOD_LONG,
+      3,
+    )
   }
-  board(192, -1, 'QUIET: TREES THINKING', 4.8)
+  board(192, -1, 'QUIET: TREES THINKING', 7)
   board(226, 1, 'MOSS: PLEASE KNOCK')
-  board(326, -1, 'SQUIRRELS HAVE RIGHT OF WAY', 5)
+  board(326, -1, 'SQUIRRELS HAVE RIGHT OF WAY', 7.4)
   lanterns(stage, [
     [186, 1],
     [206, -1],
@@ -127,13 +144,13 @@ export function woodland(stage: Stage) {
     'NO SWINGING BEFORE NOON',
     deck - 0.9,
     0.95,
-    5.4,
-    1,
-    wood,
+    7,
+    1.12,
+    WOOD_LONG,
   )
 
   // ---- Creek ------------------------------------------------------------------
-  stage.notice(374, -10.6, 'BRIDGE OPENS 1987', 4.8, 1.2, 'warn', 2.9)
+  stage.notice(374, -10.6, 'BRIDGE OPENS 1987', 6.6, 1.06, WARN_LONG, 2.9)
   stage.stand(spot(stage, 212, -62, 0.2), (b, far) =>
     tent(b, far, '#ff8a3d', 1),
   )
@@ -159,13 +176,21 @@ export function woodland(stage: Stage) {
   letter(
     from(home, 13.4, 0, 1),
     'STEVE BUILT THIS',
-    3.5,
+    3.4,
     2.6,
-    4.6,
-    0.95,
-    'wood',
+    5.4,
+    0.9,
+    WOOD_LONG,
   )
-  letter(from(home, 13.4, 0, 1), 'MARY FIXED IT', 2.4, 2.75, 4.2, 0.95, 'wood')
+  letter(
+    from(home, 13.4, 0, 1),
+    'MARY FIXED IT',
+    2.3,
+    2.75,
+    5.2,
+    0.86,
+    WOOD_LONG,
+  )
   stage.stand(from(home, -10.6, -0.2, 5), kennel, 1.2, 0.3)
   letter(
     from(home, -10.6, -0.2, 5),
@@ -212,9 +237,9 @@ export function woodland(stage: Stage) {
     407,
     -10.6,
     'COOKIES: NEXT CABIN',
-    5,
-    1.25,
-    shopSign('#8f2440'),
+    7,
+    1.12,
+    longSign('#8f2440'),
     3,
   )
   stage.notice(500, 7.6, 'ELK CROSSING', 4, 1.15)
@@ -236,13 +261,13 @@ export function woodland(stage: Stage) {
     )
     const place = { ...at, yaw: at.yaw - Math.PI / 2, y: at.y + 0.1 }
     stage.stand(place, model)
-    letter(place, text, n ? 6 : 4.6, 0.9, 4.8, 1.1, 'wood')
+    letter(place, text, n ? 6 : 4.6, 0.9, 6.6, 1.06, WOOD_LONG)
     stage.lamp(from(place, 1, 0, 2.4), '#ffb45a', 11, 1.1, 2.6)
   }
   const lab = spot(stage, 379, 14.5, 2.2, 17.4)
   stage.stand(lab, research)
-  letter(lab, 'BIGFOOT RESEARCH', 4.4, 2.9, 6, 1.2, shopSign('#24503c'))
-  letter(lab, '0 SIGHTINGS. 0!', 3.2, 3.2, 4, 0.9, 'warn')
+  letter(lab, 'BIGFOOT RESEARCH', 4.4, 2.9, 7.2, 1.2, longSign('#24503c'))
+  letter(lab, '0 SIGHTINGS. 0!', 3.2, 3.2, 5.6, 0.92, WARN_LONG)
   stage.lamp(from(lab, 0, 0, 4), '#ffcf8a', 14, 1.2, 3)
   stage.stand(spot(stage, 371, 24, -1.2), (b, far) =>
     tent(b, far, '#ffc531', 3),
@@ -251,7 +276,7 @@ export function woodland(stage: Stage) {
   stage.stand(spot(stage, 381, 22, 0), campfire)
   stage.lamp(spot(stage, 381, 22), '#ff9a4a', 13, 1.4, 1.4)
   stage.notice(576, 11.4, 'BIGFOOT XING', 4.6, 1.3)
-  stage.notice(612, 14.6, 'HE’S BEHIND YOU', 4.6, 1.15, 'warn')
+  stage.notice(612, 14.6, 'HE’S BEHIND YOU', 6.6, 1.06, WARN_LONG)
   lanterns(stage, [
     [528, 1, 1.3],
     [556, 1, 1.3],
@@ -268,12 +293,12 @@ export function woodland(stage: Stage) {
     622,
     11.6,
     'DID YOU PACK WINGS?',
-    5,
-    1.25,
-    shopSign('#5b3a8f'),
+    7,
+    1.12,
+    longSign('#5b3a8f'),
     2.9,
   )
-  stage.notice(637, 11.4, 'NO REFUNDS PAST HERE', 5, 1.25, 'warn', 2.9)
+  stage.notice(637, 11.4, 'NO REFUNDS PAST HERE', 7, 1.12, WARN_LONG, 2.9)
   for (let i = 0; i < 6; i++)
     for (const side of [-1, 1]) {
       const s = 628 + i * 5

@@ -16,6 +16,8 @@ import {
   spot,
   sub,
   WARM,
+  WARN_LONG,
+  WOOD_LONG,
 } from './parts'
 import { from } from './woodland'
 
@@ -31,7 +33,7 @@ export const SAWS = [
   { x: -3.6, y: 3.2, z: 5.2, r: 2.5 },
   { x: 4, y: 3.2, z: 5.2, r: 2.5 },
 ]
-export const WHEEL = { x: -17.4, y: 3.6, z: 3, r: 4.6 }
+export const WHEEL = { x: -20, y: 3.8, z: 4, r: 4.6 }
 export const CHAIN = { x: -10.6, y0: 0.9, z0: 20.5, y1: 5.4, z1: 5.5 }
 export const CRANE = { x: 107, z: 92, y: 2.4, high: 11, arm: 11 }
 export const BURNER = { x: 66, z: 88, y: 2.6 }
@@ -485,38 +487,29 @@ export function mill(stage: Stage) {
       b.box(BEAM, x, 11.6, 6.8, 0.3, 4, 0.3)
     b.kind = KIND.plain
   })
-  letter(home, 'DAYS WITHOUT A SPLINTER: 0', 7, 7.3, 11, 1.25, 'warn', 5.4)
+  letter(home, 'DAYS WITHOUT A SPLINTER: 0', 7, 7.3, 11.4, 1.6, WARN_LONG, 5.4)
   letter(home, 'BOARD MEETING', 7, 7.3, 6.6, 1.25, 'wood', -10)
   stage.stand(home, chainWay)
   // Water for the wheel comes down a trough on stilts.
   stage.stand(home, (b, far) => {
-    b.kind = KIND.wood
     const top = WHEEL.y + WHEEL.r + 0.6
-    b.box(PLANK, WHEEL.x, top, WHEEL.z - 9, 1.7, 0.2, 18)
+    const { x, z } = WHEEL
+    b.kind = KIND.wood
+    b.box(PLANK, x - 9, top, z, 18, 0.2, 1.7)
     for (const e of [-1, 1])
-      b.box(BEAM, WHEEL.x + e * 0.85, top + 0.35, WHEEL.z - 9, 0.2, 0.8, 18)
-    for (const z of far ? [-14] : [-4, -9, -14])
+      b.box(BEAM, x - 9, top + 0.35, z + e * 0.85, 18, 0.8, 0.2)
+    for (const out of far ? [-13] : [-7, -13])
       for (const e of [-1, 1])
-        b.box(
-          BEAM,
-          WHEEL.x + e * 0.9,
-          top / 2 - 1,
-          WHEEL.z + z,
-          0.34,
-          top + 2,
-          0.34,
-          {
-            z: e * 0.06,
-          },
-        )
-    b.box(BEAM, WHEEL.x - 2, WHEEL.y / 2 - 1, WHEEL.z, 0.7, WHEEL.y + 2.4, 1)
-    b.kind = KIND.plain
+        b.box(BEAM, x + out, top / 2 - 1, z + e * 0.9, 0.34, top + 2, 0.34, {
+          x: e * -0.06,
+        })
+    // Two posts carry the axle.
+    for (const e of [-1, 1])
+      b.box(BEAM, x, WHEEL.y / 2 - 1, z + e * 1.5, 1, WHEEL.y + 2.4, 0.5)
     b.wet = 0.5
     b.kind = KIND.foam
-    b.box('#d8f2f5', WHEEL.x, top + 0.24, WHEEL.z - 9, 1.5, 0.1, 18)
-    b.box('#e6f8fa', WHEEL.x, top - 2.6, WHEEL.z + 1.5, 1.4, 6, 0.2, {
-      x: -0.24,
-    })
+    b.box('#d8f2f5', x - 9, top + 0.24, z, 18, 0.1, 1.5)
+    b.box('#e6f8fa', x + 1.4, top - 2.4, z, 0.2, 5.6, 1.4, { z: 0.26 })
     b.wet = 0
     b.kind = KIND.plain
   })
@@ -572,7 +565,7 @@ export function mill(stage: Stage) {
       })
   })
   stage.lamp(from(office, 0, 0, 5), '#ffcf8a', 11, 1, 3)
-  stage.notice(1016, 14, 'SAW IT. SAWED IT.', 4.8, 1.2, 'wood', 3)
+  stage.notice(1016, 14, 'SAW IT. SAWED IT.', 6.6, 1.05, WOOD_LONG, 3)
   for (const [s, side] of [
     [978, -1],
     [992, 1],
@@ -591,7 +584,7 @@ export function mill(stage: Stage) {
       const p = stage.sample(1048 + ds)
       land.cast(p.x - p.nx * lat, p.z - p.nz * lat, 6, 0, 0.32)
     }
-  letter(roof, 'DUCK! SAWS OVERHEAD', 9.5, 10.4, 11, 1.7, 'warn')
+  letter(roof, 'DUCK! SAWS OVERHEAD', 9.5, 10.4, 12, 1.9, WARN_LONG)
   for (const z of [-6, 6])
     stage.lamp(from(roof, 0, 0, z), '#ffdf9a', 17, 1.4, 6.4)
 }

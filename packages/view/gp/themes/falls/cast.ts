@@ -6,6 +6,8 @@ import { reach } from '../../land'
 import { type Bag, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
+import { alive } from './life'
+import { ottos } from './pups'
 
 const HALF = Math.PI / 2
 
@@ -667,7 +669,10 @@ export function fixtures({ track, plot }: Stage) {
 
 // ---- Motion ----------------------------------------------------------------
 
-export function cast({ track }: Stage, phone: boolean): Cast {
+export function cast(stage: Stage, phone: boolean): Cast {
+  const { track } = stage
+  const life = alive(stage, phone)
+  const dogs = ottos(stage, phone)
   const flumeDef = track.hazards.find((h) => h.kind === 'flume')!
   const logDef = track.hazards.find((h) => h.kind === 'log')!
   const roles = {
@@ -765,7 +770,11 @@ export function cast({ track }: Stage, phone: boolean): Cast {
   }
 
   return {
-    actors: Object.values(roles),
+    actors: [...Object.values(roles), ...life.actors, ...dogs.actors],
+    idle(f) {
+      life.play(f)
+      dogs.play(f)
+    },
     pose(p, nth, { tick, t, on }) {
       const seen = p.active || p.cue
       switch (p.kind) {

@@ -2,7 +2,7 @@
 import type { Bag } from '../../mesh'
 import type { Stage } from '../../stage'
 import { bench, car, crowd } from '../../town'
-import { lampPost, shopSign, spot } from './parts'
+import { lampPost, longSign, shopSign, spot, WOOD_LONG } from './parts'
 import {
   caboose,
   depot,
@@ -77,7 +77,7 @@ export function street(stage: Stage) {
   stage.stand(spot(stage, LINE.x, -51, 0, LINE.y + 0.3), caboose)
   stage.stand(spot(stage, LINE.x, -1.6, 0, LINE.y + 0.3), handcar)
   at = spot(stage, LINE.x + 2.3, -40, WEST, LINE.y)
-  letter(at, 'LOCO 7 STILL THINKS IT CAN', 1.6, 0, 6.4, 1, 'wood')
+  letter(at, 'LOCO 7 STILL THINKS IT CAN', 1.6, 0, 7.4, 1.18, WOOD_LONG)
   stage.stand(spot(stage, -21.6, -58, 0, 1), (b) => semaphore(b, true))
   stage.stand(spot(stage, 20.5, -73, 0, 1), (b) => semaphore(b, false))
   stage.stand(spot(stage, -49, -66, WEST, 1), tunnel)
@@ -134,13 +134,13 @@ export function street(stage: Stage) {
       out,
       w,
       h,
-      shopSign(back),
+      longSign(back),
       along,
     )
   }
   extra(1, 'IF HE CAN’T, MARY CAN', 8.05, 3.62, 6, 0.95, '#a4523c')
   extra(2, 'LEFT ONES HALF PRICE', 6.7, 3.62, 7, 1, '#3f6f2a')
-  extra(7, 'OTTO APPROVED', 6.4, 3.62, 4.6, 0.95, '#2f7f6a')
+  extra(7, 'OTTO APPROVED', 6.4, 3.62, 5.6, 0.9, '#2f7f6a')
   extra(8, 'RAIN 2: STILL RAINING', 3.2, 5.3, 7.4, 1.2, '#b3152a')
   at = stage.site(HALL, SHOP_LAT - 1.4)
   at = { ...at, y: at.p.y + 0.14 }
@@ -193,9 +193,9 @@ export function street(stage: Stage) {
     'WHO WAS HE?',
     2,
     1.8,
-    3,
-    0.8,
-    shopSign('#4a5a4f'),
+    4.8,
+    0.77,
+    longSign('#4a5a4f'),
   )
   stage.stand(spot(stage, -34, -124, -0.7), church)
   HOMES.forEach(([x, z, yaw], i) => {
