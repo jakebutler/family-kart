@@ -26,6 +26,7 @@ export function mountPicker(root: HTMLElement, options: PickerOptions) {
   root.innerHTML = `
   <div class="picker-stage">
     <div class="picker-stand"></div>
+    <div class="stand-flat"></div>
     <canvas aria-label="Drag to turn the kart. Tap to cheer."></canvas>
     <div class="picker-who" aria-live="polite"><h2></h2><p></p></div>
   </div>
@@ -43,6 +44,7 @@ export function mountPicker(root: HTMLElement, options: PickerOptions) {
   </div>`
   const find = <E extends Element>(q: string) => root.querySelector<E>(q)!
   const canvas = find<HTMLCanvasElement>('canvas')
+  const flat = find<HTMLElement>('.stand-flat')
   const title = find<HTMLElement>('.picker-who h2')
   const line = find<HTMLElement>('.picker-who p')
   const outfits = find<HTMLElement>('.picker-outfits')
@@ -62,6 +64,10 @@ export function mountPicker(root: HTMLElement, options: PickerOptions) {
     const d = drivers[who]
     const taken = options.taken()
     root.style.setProperty('--paint', d.color)
+    if (flat.dataset.shown !== String(look)) {
+      flat.dataset.shown = String(look)
+      flat.innerHTML = face(look)
+    }
     title.textContent = d.name
     line.innerHTML = `${d.joke}<small>${d.kart} · ${BUILDS[d.build].name}</small>`
     buttons.forEach((b, i) => {
@@ -121,16 +127,25 @@ export function mountPicker(root: HTMLElement, options: PickerOptions) {
   }
 
   paint()
-  void import('../cast/studio').then(({ takePhotos, turntable }) => {
+  // Everything above works without 3D. The photos and the turning kart come
+  // later, after the first picture is on the screen, or not at all.
+  async function dress() {
+    const { takePhotos, turntable } = await import('../cast/studio')
     if (gone) return
     photos = takePhotos
-    stand = turntable(canvas, look)
+    stand = turntable(canvas, look, (on) => {
+      flat.hidden = on
+      canvas.style.visibility = on ? '' : 'hidden'
+    })
     const who = driverOf(look)
     takePhotos([
       ...drivers.map((_, i) => lookFor(i)),
       ...drivers[who].outfits.map((_, i) => lookOf(who, i)),
     ])
-  })
+  }
+  requestAnimationFrame(() =>
+    setTimeout(() => dress().catch((e) => console.warn('No 3D here', e)), 0),
+  )
 
   return {
     get look() {

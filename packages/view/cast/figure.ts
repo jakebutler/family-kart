@@ -14,6 +14,8 @@ export type Beat = {
   joy: number
   woe: number
   air: number
+  /** Where the head looks, away from the road: right is more. */
+  look: number
 }
 export type Move = (b: Beat) => void
 
@@ -109,18 +111,19 @@ export function figure(parent: T.Object3D, b: Build): Figure {
   ) as [T.Group, T.Group]
 
   const moves: Move[] = [
-    ({ t, pace, turn, boost, joy, woe, air }) => {
+    ({ t, pace, turn, boost, joy, woe, air, look }) => {
       const bounce = Math.abs(wave(t * 9)) * joy
       const hum = 0.006 * wave(t * 3.4) + 0.012 * pace * wave(t * 11)
       root.position.y = hips[1] + hum + bounce * 0.07 + air * 0.05 - woe * 0.05
-      root.rotation.z = -turn * 0.1 * (1 - woe) + joy * 0.06 * wave(t * 4.5)
+      root.rotation.z = -turn * 0.15 * (1 - woe) + joy * 0.06 * wave(t * 4.5)
       root.rotation.x = woe * -0.14 + boost * 0.07 + air * 0.05
-      // The head looks into a turn. Parked, it looks around.
+      // The head looks into a turn, or at a rival. Parked, it looks around.
       const calm = 1 - Math.min(1, pace * 6)
       const glance =
         rise(0.55, 0.8, wave(t * 0.9)) - rise(0.6, 0.85, wave(t * 0.7 + 2))
+      const bend = turn * 0.62 * Math.max(0, 1 - Math.abs(look))
       head.rotation.y =
-        -turn * 0.34 + calm * glance * 0.45 + woe * 0.12 * wave(t * 5)
+        -bend - look + calm * glance * 0.45 + woe * 0.12 * wave(t * 5)
       head.rotation.z =
         -turn * 0.1 + 0.02 * wave(t * 2.3) + joy * 0.12 * wave(t * 4.5 + 1)
       head.rotation.x =

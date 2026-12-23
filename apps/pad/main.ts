@@ -1,4 +1,4 @@
-import { join, type JoinError, type Pad } from 'joinstick/client'
+import type { Pad } from 'joinstick/client'
 import { el, randomId, type Status } from '../../packages/contracts'
 import {
   gpCoinSvg,
@@ -27,6 +27,7 @@ import { mountControls } from './steering'
 import { cameraMessage, cameraState, closeCamera } from './camera'
 import { cupLine, statusHud, racingStatus } from './hud'
 import { driverStatus, favorite, mountDriver } from './driver'
+import { enter, PATIENCE, SLOW } from './enter'
 
 const button = (id: string) => el<HTMLButtonElement>(id)
 const codeInput = el<HTMLInputElement>('room')
@@ -571,13 +572,9 @@ async function connect(code: string, requested?: number) {
   const slot = requested ?? (Number(remember(key + ':slot')) || undefined)
   token = remember(key + ':token') || randomId()
   try {
-    const p = await join({ server: location.origin, room: code, slot }).catch(
-      (e: JoinError) => {
-        // The host may have released a remembered seat and reassigned it.
-        if (!requested && slot && e.code === 'slot-taken' && e.free?.length)
-          return join({ server: location.origin, room: code })
-        throw e
-      },
+    const p = await enter(
+      { server: location.origin, room: code, slot },
+      !!requested,
     )
     pad = p
     startedAt = performance.now()
@@ -682,10 +679,14 @@ window.setInterval(() => {
     send()
     return
   }
+  // A TV that builds a course is deaf for a while. If the game there is shut,
+  // the server says so.
   const now = performance.now()
-  if (now - startedAt > 6500)
-    exit('Host is offline. Reopen the game on the laptop.')
+  if (now - startedAt > PATIENCE)
+    exit('The TV does not answer. Reload the game there, then join again.')
   else if (now - lastHello > 500) identify()
+  if (pending && now - startedAt > SLOW)
+    button('join').textContent = 'Waiting for the TV…'
 }, 100)
 codeInput.oninput = () => {
   codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z]/g, '')

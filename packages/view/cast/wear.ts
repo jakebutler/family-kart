@@ -275,7 +275,7 @@ export function campaign(f: Figure) {
 /** A twisted festival headband, knotted at the back. */
 export function hachimaki(f: Figure, a = '#ffffff', b = '#e23b3b') {
   hat(f, (c) => {
-    const n = [11, 6, 1][partDetail()]
+    const n = [8, 5, 1][partDetail()]
     for (let i = 0; i < n * 2; i++) {
       const arc = (Math.PI * 2) / (n * 2)
       c.at(0, 0.2, 0.0, { x: 0.18, y: i * arc }, [1.03, 1, 1]).hoop(

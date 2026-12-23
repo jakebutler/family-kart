@@ -21,6 +21,7 @@ import { spanAt } from './course'
 import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
 import { cheerOf } from '../mood'
+import { Attention } from './attention'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart } from './karts'
@@ -102,6 +103,7 @@ export class GpWorld {
   private split = false
   /** Cameras served in the last frame, and so far in this one. */
   private panes = 0
+  private attention = new Attention()
   private served = 0
   private plot!: Plot
   private grass: Grass | null = null
@@ -269,10 +271,12 @@ export class GpWorld {
     this.plan()
     this.decals.begin()
     this.shells.begin()
+    this.attention.update(gp.karts, race.tick)
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
       if (!view) continue
       view.cheer = cheerOf(race, k.seat)
+      view.glance = this.attention.of(k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface)
       this.decals.owner = k.seat
       this.shadow(k)
@@ -404,7 +408,7 @@ export class GpWorld {
       this.ball.center.set(k.x, k.y + 1, k.z)
       if (!this.frustum.intersectsSphere(this.ball)) continue
       // A smaller pane shows the same detail from nearer by.
-      const [full, fair] = this.split ? [14, 28] : [16, 34]
+      const [full, fair] = this.split ? [9, 20] : [15, 30]
       view.rig.show(k.seat === self.seat || d < full ? 0 : d < fair ? 1 : 2)
     }
   }

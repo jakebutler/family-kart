@@ -38,7 +38,7 @@ function tyre(
   w: number,
   rim: number,
   wall: string = RUBBER,
-  sides = 20,
+  sides = 16,
 ) {
   const h = w / 2
   const e = Math.min(0.07, w * 0.2)
@@ -61,15 +61,13 @@ function tyre(
   if (partDetail()) return
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2
-    c.at(0, Math.sin(a) * r, Math.cos(a) * r, { x: -a }).soft(
+    c.at(0, Math.sin(a) * r, Math.cos(a) * r, { x: Math.PI / 2 - a }).tile(
       TREAD,
       0,
-      0,
+      0.011,
       0,
       w * 0.74,
       0.07,
-      0.022,
-      0,
     )
   }
 }
@@ -288,7 +286,7 @@ const rock: Ride = {
   wheels: { x: 0.74, front: 0.38, rear: 0.42, width: 0.42 },
   tire(c, r, w) {
     tyre(c, r * 0.95, w, r * 0.52, RUBBER, 16)
-    const n = [11, 8, 0][partDetail()]
+    const n = [8, 6, 0][partDetail()]
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
       const q = c.at(0, Math.sin(a) * r * 0.95, Math.cos(a) * r * 0.95, {
@@ -707,9 +705,9 @@ const cable: Ride = {
         [0, h + 0.01],
       ],
       { z: -Math.PI / 2 },
-      20,
+      16,
     )
-    const n = [12, 8, 0][partDetail()]
+    const n = [9, 6, 0][partDetail()]
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
       c.ball(
