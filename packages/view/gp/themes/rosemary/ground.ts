@@ -45,9 +45,10 @@ const SIDES: Keys = [
   [384, 13],
   [420, 15],
   [600, 15],
-  [656, 14.6],
-  [670, 12.4],
-  [744, 11.6],
+  [626, 15],
+  [650, 12.5],
+  [670, 12.2],
+  [744, 11.8],
   [764, 9.8],
   [790, 4],
   [816, 1.5],
@@ -76,6 +77,8 @@ export const land: Theme['land'] = {
   },
 }
 const ANCHORS = [
+  // The hill with the letters on it.
+  [6, -236, 52],
   [0, 0, 6],
   [-60, 0, 9],
   [-30, -120, 5],
@@ -168,11 +171,7 @@ export function look(): (p: GpSample) => Look {
   }
   const slide: Look = {
     ...base,
-    paint: (p, u) => {
-      // Chevrons point down the chute.
-      const v = (p.s + Math.abs(u) * 5) % 10
-      return u > -0.3 && v < 3 ? GOLD : pick(['#b8602f', '#b25a2c'], p.i + u)
-    },
+    paint: (p, u) => pick(['#c96a38', '#c26434'], p.i + Math.round(u * 3)),
     shoulder: (p, side) => pick(CLAY, p.i * 3 + side),
     shoulderKind: KIND.sand,
   }
@@ -189,7 +188,9 @@ export function look(): (p: GpSample) => Look {
   }
   const beach: Look = {
     kind: KIND.sand,
-    paint: (p, u) => pick(SAND, p.i * 1.7 + Math.round(u * 5)),
+    // Raked in stripes, like the infield of a tidy club.
+    paint: (p, u) =>
+      odd(p.s / 6) ? '#ecca82' : pick(SAND, p.i * 1.7 + Math.round(u * 5)),
     kerb: () => null,
     line: null,
     shoulder: (p, side) => pick(MUD, p.i * 3 + side),
@@ -282,8 +283,8 @@ export const verge: Theme['verge'] = (p, side, foot, land) => {
     return [
       [0, foot - 0.02, turf, KIND.leaf],
       [6, foot - 0.05, turf, KIND.leaf],
-      [13, foot - 0.1, turf, KIND.leaf],
-      [16, foot - 1.4, lawn, KIND.leaf],
+      [12, foot - 0.1, turf, KIND.leaf],
+      [16, foot - 0.4, lawn, KIND.leaf],
     ]
   }
   if (s >= R.tunnel[0] && s < R.tunnel[1]) {
@@ -295,6 +296,19 @@ export const verge: Theme['verge'] = (p, side, foot, land) => {
       [0.15, wall, '#e4e9f2', KIND.stucco],
       [2, wall + 0.2, lawn, KIND.leaf],
       [7, Math.max(bank, wall - 1.5), lawn, KIND.leaf],
+      [16, bank - 0.8, lawn, KIND.leaf],
+    ]
+  }
+  if (s >= 376 && s < 446 && bank - foot > 0.5) {
+    // Painted walls lead into the dugout and out of it.
+    const top = bank + 0.4
+    return [
+      [0, foot - 0.2, ROYAL, KIND.stucco],
+      [0.1, foot + 0.9, GOLD, KIND.stucco],
+      [0.12, foot + 1.3, GOLD, KIND.stucco],
+      [0.2, Math.max(top, foot + 1.4), ROYAL, KIND.stucco],
+      [0.9, Math.max(top, foot + 1.4), CHALK, KIND.plain],
+      [6, bank + 0.1, lawn, KIND.leaf],
       [16, bank - 0.8, lawn, KIND.leaf],
     ]
   }
@@ -316,12 +330,28 @@ export const verge: Theme['verge'] = (p, side, foot, land) => {
       [18, bank - 1, lawn, KIND.leaf],
     ]
   }
+  if (s >= R.water[0] - 4 && s < R.water[1] + 4) {
+    // A muddy shore instead of a cliff.
+    const path = side > 0
+    const brim = path ? 1 : 0.35
+    const mud = (k: number) => pick(MUD, p.i + k * 3)
+    return [
+      [0, Math.min(foot - 0.2, brim), mud(0), KIND.rock],
+      [0.5, Math.min(foot + 2.4, brim - 0.4), mud(1), KIND.rock],
+      [0.8, brim - 0.3, mud(2), KIND.rock],
+      [path ? 1.8 : 3.4, brim, pick(SAND, p.i), KIND.sand],
+      [path ? 4 : 6, Math.max(bank, brim + 0.3), lawn, KIND.leaf],
+      [12, bank + 0.6, lawn, KIND.leaf],
+      [18, bank - 0.8, lawn, KIND.leaf],
+    ]
+  }
   return undefined
 }
 
 const PICKET = RAILS.picket(CHALK)
-const PAD = RAILS.block(ROYAL, GOLD, 1.3)
-const STONE = RAILS.block('#e8ddc6', TERRACOTTA, 1.1)
+const PADS = [ROYAL, ROYAL, CREAM, ROYAL, ROYAL, '#2fa05a'].map((c) =>
+  RAILS.block(c, GOLD, 1.3),
+)
 const HANDRAIL = RAILS.tube(CHALK)
 
 export const rail: Theme['rail'] = ({ s }, side, i) => {
@@ -330,10 +360,10 @@ export const rail: Theme['rail'] = ({ s }, side, i) => {
   if (s < 246) return PICKET
   if (s < 372) return RAILS.party(i)
   if (s >= R.tunnel[0] && s < R.tunnel[1]) return null
-  if (s < 600) return PAD
+  if (s < 600) return PADS[Math.floor(i / 2) % 6]
   if (s < 764) return null
   if (s < R.water[0] - 4) return RAILS.wood
   if (s < R.water[1] + 6) return null
   if (s < R.garden[1]) return RAILS.wood
-  return s < 1140 ? null : side < 0 ? PICKET : STONE
+  return s < 1140 ? null : PICKET
 }

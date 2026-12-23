@@ -20,6 +20,7 @@ import {
   TERRACOTTA,
 } from './palette'
 import { FAMILY, fanLooks, person } from './people'
+import { tag } from './tags'
 
 const R = ROSEMARY
 
@@ -298,7 +299,7 @@ function lemonade(stage: Stage) {
     edge: '#e5382f',
     ink: '#1d2b57',
   })
-  stage.letter(at, 'ADVICE FREE', 1.1, 2.78, 4.6, 1.15, 'wood')
+  tag(stage, at, 'ADVICE FREE', 1.1, 2.78, 4.2, 1.3)
   // Who is in charge?
   const crew = [
     ['emerson', -2.4, 1],
@@ -326,17 +327,9 @@ function lemonade(stage: Stage) {
     },
     1.45,
   )
+  // Each has a name tag, in case somebody has a complaint.
   crew.forEach(([who, x]) =>
-    stage.letter(
-      at,
-      who.toUpperCase(),
-      6.35 - 1,
-      3.72,
-      2.6,
-      0.72,
-      'wood',
-      x * 1.5,
-    ),
+    tag(stage, at, who.toUpperCase(), 7.1, 3.4, 2.9, 1.1, x * 1.5),
   )
   const sign = stage.site(141, -13)
   stage.signs.add(

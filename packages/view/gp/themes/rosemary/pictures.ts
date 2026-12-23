@@ -131,16 +131,39 @@ export function telly(ctx: Ctx, w: number, h: number) {
   )
 }
 
-/** A number made of lamps, for the scoreboard. */
-export function stripes(ctx: Ctx, w: number, h: number, text: string) {
-  ctx.fillStyle = '#0d1636'
+/** The scoreboard, twice as wide as it is high. The right half is for karts. */
+export function board(ctx: Ctx, w: number, h: number) {
+  ctx.fillStyle = '#101c46'
   ctx.fillRect(0, 0, w, h)
-  // Slots are wider than the board's field, so draw the figure wide.
+  // Its canvas is square: everything is drawn narrow.
   ctx.save()
-  ctx.translate(w / 2, h / 2)
-  ctx.scale(1.75, 1)
-  words(ctx, text, 0, h * 0.04, h * 0.98, '#ffd24a')
+  ctx.scale(0.5, 1)
+  const W = w * 2
+  words(ctx, 'ROSEMARY ROW PARK', W / 2, h * 0.1, h * 0.17, '#ffc531', W * 0.9)
+  words(ctx, 'HOME', W * 0.13, h * 0.29, h * 0.12, '#ffffff')
+  words(ctx, 'GUESTS', W * 0.37, h * 0.29, h * 0.12, '#ffffff')
+  for (const [x, n] of [
+    [0.13, '9'],
+    [0.37, '8'],
+  ] as const) {
+    ctx.fillStyle = '#060b22'
+    ctx.fillRect(W * (x - 0.1), h * 0.37, W * 0.2, h * 0.42)
+    words(ctx, n, W * x, h * 0.6, h * 0.46, '#ffd24a')
+  }
+  words(
+    ctx,
+    'HOME IS ALWAYS AHEAD BY ONE',
+    W * 0.25,
+    h * 0.89,
+    h * 0.1,
+    '#8fd6ff',
+    W * 0.46,
+  )
+  ctx.fillStyle = '#060b22'
+  ctx.fillRect(W * 0.52, h * 0.2, W * 0.46, h * 0.76)
+  words(ctx, 'KART RACE', W * 0.75, h * 0.29, h * 0.13, '#ffc531')
+  ;['1', '2', '3', '4'].forEach((n, i) =>
+    words(ctx, n, W * 0.565, h * (0.44 + i * 0.145), h * 0.14, '#ffffff'),
+  )
   ctx.restore()
-  ctx.fillStyle = 'rgba(13,22,54,0.45)'
-  for (let y = 0; y < h; y += 12) ctx.fillRect(0, y, w, 3)
 }

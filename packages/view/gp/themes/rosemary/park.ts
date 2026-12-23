@@ -6,20 +6,10 @@ import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { arc, face, INFIELD, patch, PITCH, prop, ribbon } from './draw'
-import {
-  CHALK,
-  CREAM,
-  GOLD,
-  INK,
-  LAWN,
-  NAVY,
-  PARTY,
-  RED,
-  ROYAL,
-  STEEL,
-} from './palette'
+import { CHALK, CREAM, GOLD, INK, NAVY, PARTY, RED, ROYAL } from './palette'
 import { supporter } from './people'
-import { stripes } from './pictures'
+import { board } from './pictures'
+import { ADVERTS, tag } from './tags'
 
 const R = ROSEMARY
 
@@ -50,6 +40,28 @@ function bleacher(
   const top = rows * STEP.high
   const back = -rows * STEP.deep
   b.box(ROYAL, 0, top - 1, back - 0.2, wide + 0.6, top + 5, 0.4)
+  // Its back is seen too: stripes in the colours of the team.
+  for (let i = 0; i < 3; i++)
+    b.box(
+      [GOLD, CREAM, GOLD][i],
+      0,
+      top * 0.35 + i * 1.5,
+      back - 0.44,
+      wide + 0.6,
+      0.7,
+      0.1,
+    )
+  if (!far)
+    for (let i = 0; i < 4; i++)
+      b.box(
+        CREAM,
+        (i - 1.5) * (wide / 4),
+        top + 0.6,
+        back - 0.46,
+        wide / 7,
+        1.6,
+        0.12,
+      )
   b.box(GOLD, 0, 0.6, 1, wide + 0.6, 1.5, 0.24)
   b.box(ROYAL, 0, 0.6, 1.14, wide, 0.4, 0.1)
   for (const s of [-1, 1])
@@ -413,7 +425,7 @@ function dugout(stage: Stage) {
   ]) {
     const p = stage.onRoad(s)
     prop(stage, s ? s : 0, p.x, p.y, p.z, p.yaw + turn, (b) => {
-      const w = 9.1
+      const w = 9.9
       b.kind = KIND.stucco
       plate(
         b,
@@ -702,57 +714,43 @@ function scoreboard(stage: Stage) {
       )
     b.glow = 0
   })
-  const front = z + 0.05
-  const add = (
-    text: string,
-    dx: number,
-    up: number,
-    w: number,
-    h: number,
-    color = '#ffffff',
-    back = '#1d2b57',
-  ) =>
-    stage.signs.add(
-      text,
-      { back, edge: back, ink: color, bare: true, lit: true },
-      x + dx,
-      y + up,
-      front,
-      0,
-      w,
-      h,
-      false,
-    )
-  add('ROSEMARY ROW PARK', 0, 15, 26, 3.4, '#ffc531')
-  add('HOME', -12.6, 11.2, 7, 2)
-  add('GUESTS', -4.4, 11.2, 7, 2)
   stage.signs.picture(
-    'nine',
-    2,
-    (c, w, h) => stripes(c, w, h, '9'),
-    x - 12.6,
-    y + 6.6,
-    front,
+    'scoreboard',
+    4,
+    board,
+    x,
+    y + high / 2,
+    z + 0.05,
     0,
-    7,
-    6,
+    wide - 0.6,
+    high - 0.6,
     { lit: true },
   )
-  stage.signs.picture(
-    'eight',
-    2,
-    (c, w, h) => stripes(c, w, h, '8'),
-    x - 4.4,
-    y + 6.6,
-    front,
-    0,
-    7,
-    6,
-    { lit: true },
-  )
-  add('HOME IS ALWAYS AHEAD BY ONE', -8.5, 1.8, 16, 2.2, '#8fd6ff')
-  add('KART RACE', 8.6, 12, 14, 2, '#ffc531')
-  ;['1', '2', '3', '4'].forEach((n, i) => add(n, 2.4, 9.5 - i * 2.6, 2, 2.1))
+}
+
+/** The wall behind the outfield, let to firms that do not exist. */
+function outfield(stage: Stage) {
+  const spots: [s: number, lat: number][] = [
+    [503, 13.4],
+    [511, 14.2],
+    [519, 14.6],
+    [527, 14.6],
+    [535, 14.2],
+    [543, 13.6],
+    [612, 13.4],
+    [622, 13.8],
+  ]
+  spots.forEach(([s, lat], i) => {
+    const at = stage.site(s, lat, INFIELD - 0.4)
+    stage.stand(at, (b) => {
+      b.kind = KIND.wood
+      b.box('#2f7a4f', 0, 2.6, -0.4, 9.6, 6, 0.5)
+      b.box(GOLD, 0, 5.7, -0.4, 9.8, 0.3, 0.8)
+      for (const x of [-4.4, 4.4]) b.box('#7d5233', x, 2.4, -0.9, 0.4, 6, 0.6)
+      b.kind = KIND.plain
+    })
+    tag(stage, at, ADVERTS[i % ADVERTS.length], 3.5, -0.1, 8.8, 3.4)
+  })
 }
 
 function diamond(stage: Stage) {
@@ -763,11 +761,7 @@ function diamond(stage: Stage) {
   ] as const) {
     const at = stage.site(s, lat)
     stage.stand(at, pillow, 1.25)
-    stage.letter({ ...at, yaw: at.p.yaw }, name, 5.2, 0, 7, 1.8, {
-      back: '#2352b8',
-      edge: '#ffc531',
-      ink: '#ffffff',
-    })
+    tag(stage, { ...at, yaw: at.p.yaw }, name, 5.2, 0, 7, 2.2)
     stage.stand({ ...at, yaw: at.p.yaw }, (b) => {
       for (const x of [-2.6, 2.6]) b.box(CHALK, x, 3, -0.3, 0.3, 4, 0.3)
       b.box(ROYAL, 0, 5.2, -0.2, 7.6, 2.4, 0.2)
@@ -799,6 +793,7 @@ function diamond(stage: Stage) {
   seats(stage, 484, 17.6, 24, 7)
   seats(stage, 560, 17.4, 30, 6)
   seats(stage, 594, 17.4, 26, 6)
+  outfield(stage)
   // Foul poles and flags along the wall.
   for (const [s, lat] of [
     [432, 14],
@@ -807,13 +802,13 @@ function diamond(stage: Stage) {
     stage.stand(stage.site(s, lat), (b, far) =>
       b.tube(GOLD, 0, -1, 0, 0.34, 0, 24, 0, 0.3, far ? 4 : 8),
     )
-  for (let s = 528; s < 548; s += 6)
+  for (let s = 500; s < 552; s += 8)
     stage.stand(
-      stage.site(s, 15.4),
-      (b, far) => flag(b, far, 10, PARTY[((s / 6) % 5) | 0], CHALK),
+      stage.site(s, 17),
+      (b, far) => flag(b, far, 11, PARTY[((s / 6) % 5) | 0], CHALK),
       1.2,
     )
-  stage.notice(536, 13.6, 'HIT A HOME RUN. WIN A NAP.', 7.6, 1.8, 'banner', 4)
+  stage.notice(604, 14.6, 'HIT A HOME RUN. WIN A NAP.', 8.4, 2, 'banner', 7.4)
   stage.notice(
     500,
     -14,
@@ -877,7 +872,256 @@ function diamond(stage: Stage) {
   stage.lamps.add(mx, INFIELD + 13, mz, '#ffe6bd', 34, 1.2)
 }
 
+/** An arrow over the whole road, open at the back. */
+function chevron(
+  stage: Stage,
+  s: number,
+  lat: number,
+  half: number,
+  color: string,
+  deck = 0,
+) {
+  const at = (o: number, l: number) => {
+    const p = sampleAt(stage.track, s + o)
+    const m = lat + l
+    return [
+      p.x - p.nx * m,
+      (deck || p.y - p.ny * m) + 0.05,
+      p.z - p.nz * m,
+    ] as const
+  }
+  for (const b of stage.plot.at(s))
+    for (const m of [-1, 1]) {
+      const [a, c] = m < 0 ? [half, 0] : [0, half]
+      // From the tip in the middle, back to each side.
+      const f = (l: number) => (half - l) * 0.62
+      face(
+        b,
+        color,
+        at(f(a), m * a),
+        at(f(c), m * c),
+        at(f(a) + 2.2, m * a),
+        at(f(c) + 2.2, m * c),
+      )
+    }
+}
+
+/** Home plate, and the machine that sends karts to the next county. */
+function batter(stage: Stage) {
+  for (const s of [608, 618, 628, 638]) chevron(stage, s, 4.4, 3.4, CHALK)
+  for (const s of [602, 611, 620])
+    chevron(stage, s, -7.6, 4, GOLD, INFIELD + 0.1)
+  const p = stage.onRoad(R.bat, -7.6)
+  const y = INFIELD + 0.14
+  // The deck hangs on steel, so that the slide below stays open.
+  for (let s = 612; s < 642; s += 6) {
+    const a = stage.onRoad(s, -13.3)
+    const c = stage.onRoad(s + 6, -13.3)
+    const e = stage.onRoad(s, -1.9)
+    const f = stage.onRoad(s + 6, -1.9)
+    for (const b of stage.plot.at(s)) {
+      b.kind = KIND.metal
+      for (const [u, v] of [
+        [a, c],
+        [e, f],
+      ])
+        b.tube(
+          ROYAL,
+          u.x,
+          INFIELD - 0.8,
+          u.z,
+          0.34,
+          v.x,
+          INFIELD - 0.8,
+          v.z,
+          0.34,
+          5,
+          false,
+        )
+      b.tube(
+        ROYAL,
+        a.x,
+        INFIELD - 0.8,
+        a.z,
+        0.26,
+        e.x,
+        INFIELD - 0.8,
+        e.z,
+        0.26,
+        5,
+        false,
+      )
+      b.tube(
+        ROYAL,
+        a.x,
+        INFIELD - 0.8,
+        a.z,
+        0.2,
+        f.x,
+        INFIELD - 0.8,
+        f.z,
+        0.2,
+        4,
+        false,
+      )
+      b.tube(
+        GOLD,
+        a.x,
+        a.y - 0.3,
+        a.z,
+        0.4,
+        a.x,
+        INFIELD - 0.8,
+        a.z,
+        0.4,
+        6,
+        false,
+      )
+      b.kind = KIND.plain
+    }
+  }
+  prop(stage, R.bat, p.x, y, p.z, p.yaw, (b) => {
+    const c = ink(CHALK)
+    const v = [
+      [-2.6, 1.6],
+      [2.6, 1.6],
+      [2.6, -1],
+      [0, -3.2],
+      [-2.6, -1],
+    ].map(([x, z]) => b.vert(x, 0.03, z, c))
+    b.tri(v[0], v[1], v[2])
+    b.tri(v[0], v[2], v[3])
+    b.tri(v[0], v[3], v[4])
+  })
+  for (const [a, c] of [
+    [-13, -11.6],
+    [-3.6, -2.2],
+  ])
+    for (const b of stage.plot.at(626)) {
+      const at = (s: number, l: number) => {
+        const o = stage.onRoad(s, l)
+        return [o.x, y, o.z] as const
+      }
+      face(b, CHALK, at(622, a), at(622, c), at(642, a), at(642, c))
+    }
+  // The post that the bat turns on.
+  const h = stage.onRoad(R.bat, -17)
+  prop(stage, R.bat, h.x, INFIELD - 1, h.z, h.yaw, (b, far) => {
+    const n = far ? 6 : 14
+    b.kind = KIND.gloss
+    lathe(
+      b,
+      (j) => (j % 2 ? GOLD : ROYAL),
+      0,
+      0,
+      0,
+      [
+        [3, 0],
+        [2.7, 1.4],
+        [2, 1.7],
+        [1.8, 3.2],
+        [1.3, 3.4],
+        [1.3, 9],
+        [0, 9.3],
+      ],
+      n,
+    )
+    b.kind = KIND.plain
+    b.box(NAVY, 0, 13.6, 0, 9.4, 3.8, 0.5)
+    b.tube(NAVY, 0, 9, 0, 0.4, 0, 12.4, 0, 0.4, 6)
+    b.glow = 1
+    for (let i = 0; i < (far ? 5 : 11); i++)
+      for (const u of [11.6, 15.6])
+        ball(
+          b,
+          i % 2 ? '#ffb84a' : '#ff5a3a',
+          -4.7 + (9.4 * i) / (far ? 4 : 10),
+          u,
+          0.3,
+          0.24,
+          undefined,
+          5,
+          3,
+        )
+    b.glow = 0
+  })
+  stage.signs.add(
+    'THE BIG BAT',
+    { back: '#22336e', edge: '#ffc531', ink: '#ffc531', lit: true, bare: true },
+    h.x - Math.sin(h.yaw) * 0.3,
+    INFIELD + 12.6,
+    h.z + Math.cos(h.yaw) * 0.3,
+    h.yaw,
+    8.8,
+    3,
+    false,
+  )
+}
+
+/** Where home runs come down. */
+function runway(stage: Stage) {
+  for (let i = 0; i < 7; i++)
+    patch(stage, 800, 808, -9.6 + i * 2.9, -8 + i * 2.9, CHALK)
+  for (const s of [776, 785, 814, 821]) patch(stage, s, s + 4, -0.6, 0.6, CHALK)
+  for (let s = 774; s < 826; s += 10)
+    for (const side of [-1, 1]) {
+      const at = stage.onRoad(s, side * (side < 0 ? 12.6 : 13.6))
+      stage.close(at, (b) => {
+        b.box(INK, 0, 0.3, 0, 0.8, 0.8, 0.8)
+        b.glow = 1
+        ball(
+          b,
+          s % 20 < 10 ? '#4fd0ff' : '#ffb03a',
+          0,
+          0.9,
+          0,
+          0.34,
+          undefined,
+          7,
+          4,
+        )
+        b.glow = 0
+      })
+    }
+  const at = stage.site(790, 19)
+  stage.stand(
+    at,
+    (b, far) => {
+      // A windsock.
+      b.tube(CHALK, 0, -1, 0, 0.2, 0, 9, 0, 0.14, far ? 4 : 7)
+      b.sway = 0.08
+      for (let i = 0; i < 5; i++)
+        b.tube(
+          i % 2 ? CHALK : '#ff7a2e',
+          i * 1.1,
+          8.7 - i * i * 0.05,
+          0,
+          0.8 - i * 0.1,
+          i * 1.1 + 1.1,
+          8.65 - (i + 1) ** 2 * 0.05,
+          0,
+          0.7 - i * 0.1,
+          far ? 5 : 9,
+          false,
+        )
+      b.sway = 0
+    },
+    1.2,
+  )
+  stage.notice(
+    794,
+    -15.6,
+    'HOME RUN ARRIVALS',
+    8,
+    2,
+    { back: '#22336e', edge: '#ffffff', ink: '#ffc531', lit: true },
+    4,
+  )
+}
+
 export function park(stage: Stage) {
+  batter(stage)
+  runway(stage)
   soccer(stage)
   dugout(stage)
   diamond(stage)
@@ -891,7 +1135,45 @@ export function park(stage: Stage) {
   floodlight(stage, 500, 330, -262, field)
   floodlight(stage, 556, 216, -262, field)
   floodlight(stage, 404, 304, -128, field)
-  // Grass on the infield is mown in rings.
-  void LAWN
-  void STEEL
+}
+
+/** Cones to dribble round. They have seen worse. */
+export function fixtures(stage: Stage) {
+  for (const h of stage.track.hazards) {
+    if (h.look !== 'cone') continue
+    const at = stage.onRoad(h.s, h.lat ?? 0)
+    stage.stand(
+      at,
+      (b, far) => {
+        const n = far ? 6 : 14
+        b.kind = KIND.gloss
+        b.box('#ff7a1e', 0, 0.14, 0, 2.5, 0.28, 2.5)
+        lathe(
+          b,
+          (j) => (j === 1 || j === 3 ? '#ffffff' : '#ff7a1e'),
+          0,
+          0.28,
+          0,
+          [
+            [1, 0],
+            [0.82, 0.62],
+            [0.64, 1.24],
+            [0.48, 1.8],
+            [0.34, 2.3],
+            [0.16, 2.9],
+            [0, 2.92],
+          ],
+          n,
+        )
+        b.kind = KIND.plain
+        if (far) return
+        for (const s of [-1, 1]) {
+          ball(b, '#ffffff', s * 0.27, 1.85, 0.42, 0.21, 0.26, 8, 5)
+          ball(b, INK, s * 0.25, 1.83, 0.6, 0.1, 0.14, 6, 4)
+        }
+        b.box(INK, 0, 1.42, 0.6, 0.42, 0.09, 0.12)
+      },
+      1.05,
+    )
+  }
 }
