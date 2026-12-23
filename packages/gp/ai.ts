@@ -166,6 +166,7 @@ function meet(
   v: number,
 ) {
   const near = ds - h.halfLength
+  const self = hitOf(k.seat).lateral
   const keen = skill !== 'easy' && choice(race, k, 40 + h.id) < 0.65
   if (h.kind === 'wind') {
     if (Math.abs(ds) < h.halfLength + 4) plan.lat -= h.vLat * 0.6
@@ -180,13 +181,13 @@ function meet(
       if (keen && h.active && Math.abs(off) < 3 + near * 0.25)
         plan.lat = h.lateral
     } else if (near > 0 && Math.abs(off) < h.radius + 1.4)
-      steerRound(track, h.s, h.lateral, h.radius + 1.6, 0)
+      steerRound(track, h.s, h.lateral, h.radius + 1.6, 0, self)
     return
   }
   if (h.kind === 'escort' && h.draft > 0 && Math.abs(ds) < h.halfLength + 24) {
     // Tuck in beside it, or right inside a wave.
     const solid = h.fx !== 'none'
-    const side = k.wrapS && plan.lat < h.lateral ? -1 : 1
+    const side = plan.lat < h.lateral ? -1 : 1
     if (keen)
       plan.lat = h.lateral + (solid ? side * (h.radius + 1.6 + h.draft / 3) : 0)
     if (!solid || keen) return
@@ -202,13 +203,13 @@ function meet(
     h.kind === 'cross' || h.kind === 'spinner' || h.kind === 'swim'
       ? h.halfLength
       : 0
-  const room = 1.6 + h.radius + wide
+  const room = 2.1 + h.radius + wide
   const time = Math.max(0, ds - long) / Math.max(8, closing)
   const drift = h.kind === 'roll' || h.kind === 'patrol' ? 0 : h.vLat
   const there = h.lateral + drift * Math.min(time, 1.5)
   if (Math.abs(plan.lat - there) > room) return
   const behind = drift ? -Math.sign(drift) : 0
-  if (steerRound(track, h.s, there, room, behind) || h.vAlong) return
+  if (steerRound(track, h.s, there, room, behind, self) || h.vAlong) return
   // Something as wide as the road: wait for it to clear.
   if (ds > 4 && ds < 7 + v * 0.75) plan.brake = v > 3
 }
@@ -220,6 +221,7 @@ function steerRound(
   lat: number,
   room: number,
   side: number,
+  self: number,
 ) {
   corridor(track, s, corr)
   const left = lat - room
@@ -227,7 +229,9 @@ function steerRound(
   const canLeft = left > corr.left + 1
   const canRight = right < corr.right - 1
   if (!canLeft && !canRight) return false
-  const go = side || (plan.lat >= lat ? 1 : -1)
+  // Stay on the side that the kart is on already.
+  const from = Math.abs(self - lat) > 1 ? self : plan.lat
+  const go = side || (from >= lat ? 1 : -1)
   plan.lat = go > 0 ? (canRight ? right : left) : canLeft ? left : right
   return true
 }
