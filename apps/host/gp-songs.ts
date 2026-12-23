@@ -27,7 +27,7 @@ const country: Song = {
   bpm: 118,
   key: 2,
   swing: 0.08,
-  gain: 1.22,
+  gain: 1.34,
   form: 'ABDC',
   sections: {
     A: make(train, {
@@ -172,7 +172,7 @@ const lantern: Song = {
         ['F', 'a...a.9.8...6...'],
         ['G', '9...9.8.7...5...'],
         ['Am', '6.7.8.9.a...c...'],
-        ['E7', 'K...b...a...7...'],
+        ['E7', 'K...9...a...7...'],
       ],
     }),
     // The drums keep walking while a bamboo flute takes its time.
@@ -328,7 +328,7 @@ const flight: Song = {
   bpm: 136,
   key: 2,
   swing: 0,
-  gain: 1.06,
+  gain: 0.99,
   form: 'ABACD',
   sections: {
     A: make(jetBeat, {
@@ -538,7 +538,7 @@ export const between: Song = {
   bpm: 104,
   key: 2,
   swing: 0.24,
-  gain: 0.92,
+  gain: 1.28,
   form: 'AB',
   sections: {
     A: make(easy, {

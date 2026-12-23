@@ -216,43 +216,51 @@
   color: #ffe55c;
 }
 .tour-move {
-  width: calc(4.6 * var(--u));
+  width: calc(6.4 * var(--u));
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 0.25em;
+  justify-content: center;
+  gap: 0.28em;
   font:
-    800 calc(2 * var(--u)) / 1 Barlow,
+    800 calc(1.7 * var(--u)) / 1 Barlow,
     sans-serif;
+  color: #c4d3f2;
   opacity: 0;
   transition: opacity 0.3s 0.4s;
 }
 .moved .tour-move {
-  opacity: 1;
+  opacity: 0.75;
 }
 .tour-move i {
-  display: block;
-  width: 0.72em;
-  height: 0.18em;
-  border-radius: 1em;
-  background: #ffffff66;
-}
-.tour-move.up {
-  color: #7dffb8;
-}
-.tour-move.down {
-  color: #ffa3a3;
-}
-.tour-move:is(.up, .down) i {
-  width: 0;
-  height: 0;
-  border-radius: 0;
-  background: none;
-  border: 0.42em solid transparent;
+  border: 0.36em solid transparent;
   border-top-width: 0;
-  border-bottom: 0.62em solid currentcolor;
+  border-bottom: 0.54em solid currentcolor;
 }
 .tour-move.down i {
   transform: scaleY(-1);
+}
+/* Climbing is the news. Falling is just a small note. */
+.tour-move.up {
+  width: auto;
+  min-width: calc(5.2 * var(--u));
+  margin: 0 calc(0.6 * var(--u));
+  height: calc(3.6 * var(--u));
+  border-radius: 9em;
+  background: linear-gradient(#8dffb0, #2fd877);
+  color: #06331d;
+  font-size: calc(2.5 * var(--u));
+  box-shadow: 0 0 calc(2 * var(--u)) #4bff9a88;
+}
+.moved .tour-move.up {
+  opacity: 1;
+  animation: tour-climb 0.7s 0.45s backwards cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes tour-climb {
+  from {
+    opacity: 0;
+    transform: translateY(1.4em) scale(0.3) rotate(-14deg);
+  }
 }
 .tour-row > svg {
   width: calc(6.2 * var(--u));
@@ -585,5 +593,8 @@
 @media (prefers-reduced-motion: reduce) {
   #tour * {
     transition: none !important;
+  }
+  #tour .tour-move {
+    animation: none;
   }
 }

@@ -81,9 +81,10 @@ export type TourStanding = {
   time: number | null
   earned: number
   total: number
-  /** Place in the cup now, and before the last race. */
+  /** Place in the cup now. */
   place: number
-  was: number
+  /** Places won or lost in the last race. The first one cannot move anyone. */
+  moved: number
   wins: number
 }
 
@@ -122,7 +123,7 @@ export function tourStandings(
     earned: 0,
     total: 0,
     place: 1,
-    was: 1,
+    moved: 0,
     // How often this driver came first, second and so on.
     tally: [0, 0, 0, 0],
   }))
@@ -147,15 +148,17 @@ export function tourStandings(
     attempts.add(race.attempt)
     tourScore(race.times).forEach((row, i) => {
       const s = seats[i]
-      s.was = s.place
       s.finish = row.finish
       s.time = race.times[i]
       s.earned = row.earned
       s.total += row.earned
       if (row.finish) s.tally[row.finish - 1]++
     })
-    for (const s of seats)
-      s.place = 1 + seats.filter((o) => above(o, s) < 0).length
+    for (const s of seats) {
+      const place = 1 + seats.filter((o) => above(o, s) < 0).length
+      s.moved = index ? s.place - place : 0
+      s.place = place
+    }
   }
   return seats
     .sort((a, b) => above(a, b) || a.seat - b.seat)

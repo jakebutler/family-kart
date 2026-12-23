@@ -23,7 +23,7 @@ export const gpCourses = {
   longbeach: {
     name: 'Retro Row GP',
     place: 'Long Beach',
-    tease: 'Leap off the Queen Mary into a giant wave',
+    tease: 'Ride the coaster, the ship and the big wave',
     color: '#ff6f91',
   },
   segundo: {
@@ -35,7 +35,7 @@ export const gpCourses = {
   rosemary: {
     name: 'Rosemary Row GP',
     place: 'Murrieta',
-    tease: 'Beat a giant goalkeeper, slide into home',
+    tease: 'Beat a giant goalkeeper, hit a home run',
     color: '#a5e34f',
   },
 } as const

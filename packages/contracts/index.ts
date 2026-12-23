@@ -36,6 +36,8 @@ export const message = z.discriminatedUnion('t', [
   }),
   /** Somebody chose a driver and an outfit. See crew.ts for the number. */
   z.object({ t: z.literal('look'), gen: id, look: num.max(999) }),
+  /** This phone is about to build a course, and may be silent for a while. */
+  z.object({ t: z.literal('busy'), gen: id }),
   z.object({
     t: z.literal('controls'),
     gen: id,

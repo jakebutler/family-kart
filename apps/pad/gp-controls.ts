@@ -18,7 +18,6 @@ let tiltOn = false
 let tiltSteer = 0
 let tiltReady = false
 const owners = new Map<string, number>()
-let note = ''
 
 function remember(key: string, value?: string) {
   try {
@@ -43,10 +42,6 @@ export function gpTiltOn() {
 
 export function gpTiltSteer() {
   return tiltOn && tiltReady ? tiltSteer : 0
-}
-
-export function gpNote() {
-  return note
 }
 
 function bindHold(
@@ -100,50 +95,40 @@ export function mountGpPad(changed: () => void, useItem: () => void) {
   }
   bindHold('gas', 'gas', changed)
   bindHold('item', 'item', changed, useItem)
-  el('tilt').onclick = () => void enableTilt(changed)
+  // Browsers only tell a page how the phone is held over a secure link. The
+  // one on the home Wi-Fi is not, so do not offer what can never work there.
+  el('tilt').hidden =
+    !window.isSecureContext || !('DeviceOrientationEvent' in window)
+  tiltBox().onchange = () => void setTilt(tiltBox().checked, changed)
 }
+const tiltBox = () => el<HTMLInputElement>('tiltOn')
 
-async function enableTilt(changed: () => void) {
-  note = ''
-  if (!window.isSecureContext) {
-    note = 'Tilt needs a secure phone link. Use the stick to steer.'
-    tiltOn = false
-    el('tilt').setAttribute('aria-pressed', 'false')
-    changed()
-    return
-  }
-  const orient = DeviceOrientationEvent as typeof DeviceOrientationEvent & {
-    requestPermission?: () => Promise<string>
-  }
-  try {
-    if (typeof orient.requestPermission === 'function') {
-      const ok = await orient.requestPermission()
-      if (ok !== 'granted') {
-        note = 'Tilt permission denied. Use the stick to steer.'
-        tiltOn = false
-        changed()
-        return
-      }
+async function setTilt(on: boolean, changed: () => void) {
+  if (on) {
+    const orient = DeviceOrientationEvent as typeof DeviceOrientationEvent & {
+      requestPermission?: () => Promise<string>
     }
-  } catch {
-    note = 'Tilt needs a secure phone link. Use the stick to steer.'
-    tiltOn = false
-    changed()
-    return
+    try {
+      on = ((await orient.requestPermission?.()) ?? 'granted') === 'granted'
+    } catch {
+      on = false
+    }
+    if (!on) el('tiltHint').textContent = 'This phone does not allow it'
   }
-  tiltOn = !tiltOn
-  el('tilt').setAttribute('aria-pressed', String(tiltOn))
-  if (tiltOn) window.addEventListener('deviceorientation', onTilt)
-  else {
-    window.removeEventListener('deviceorientation', onTilt)
-    tiltReady = false
-    tiltSteer = 0
-  }
+  tiltOn = tiltBox().checked = on
+  gpLevelTilt()
+  if (on) window.addEventListener('deviceorientation', onTilt)
+  else window.removeEventListener('deviceorientation', onTilt)
   changed()
 }
 
 let samples = 0
 let zero = 0
+/** However the phone is held right now becomes straight ahead. */
+export function gpLevelTilt() {
+  samples = zero = tiltSteer = 0
+  tiltReady = false
+}
 function onTilt(e: DeviceOrientationEvent) {
   const angle = screen.orientation?.angle ?? window.orientation ?? 0
   const raw =
@@ -194,24 +179,11 @@ export function gpPadState(pitch: number): GpPadInput {
   }
 }
 
-export function showGpPad(on: boolean, racing: boolean, lobby: boolean) {
+export function showGpPad(on: boolean, racing: boolean) {
   const root = el('controller')
   root.classList.toggle('gp', on)
   root.classList.toggle('racing', on && racing)
   root.classList.toggle('manual-gas', on && !autoGas)
   el('gpPad').hidden = !(on && racing)
   el('gpHud').hidden = !(on && racing)
-  el('autoGas').hidden = !(on && lobby)
-  el('steerHelp').hidden = !(on && lobby)
-  el('tilt').hidden = !(on && lobby)
-  let tip = document.getElementById('tiltNote')
-  if (note && on) {
-    if (!tip) {
-      tip = document.createElement('div')
-      tip.id = 'tiltNote'
-      root.append(tip)
-    }
-    tip.textContent = note
-    tip.hidden = false
-  } else if (tip) tip.hidden = true
 }
