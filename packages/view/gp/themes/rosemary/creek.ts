@@ -476,6 +476,11 @@ export function creek(stage: Stage) {
     4.4,
     2.4,
   )
+  stage.stand(stage.onRoad(862, -10.8), (b) => {
+    b.kind = KIND.wood
+    for (const x of [-1.9, 1.9]) b.box('#7a5136', x, 3.2, 0, 0.26, 7.2, 0.26)
+    b.kind = KIND.plain
+  })
   stage.notice(
     1004,
     19,

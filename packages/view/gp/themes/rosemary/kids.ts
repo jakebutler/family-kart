@@ -24,7 +24,7 @@ const named = <O extends T.Object3D>(o: O, name: string) => {
 function shout(parent: T.Object3D, text: string, color: string, y: number) {
   return named(
     joint(parent, 0, y, 0, (b) => {
-      const k = 0.11
+      const k = 0.095
       const half = (width(text) * k) / 2 + 0.3
       const [low, high] = [0.4, 0.4 + 5 * k + 0.5]
       b.glow = 0.55
@@ -273,9 +273,10 @@ export const eliza: Make = (far) => {
   joint(o, 0, 0, 0, (b) => {
     const n = far ? 6 : 12
     b.kind = KIND.gloss
-    b.tube('#e0508f', 0, -1.6, 0, 1.5, 0, 0, 0, 1.7, n)
+    b.tube(CHALK, 0, -0.9, 0, 0.75, 0, -0.25, 0, 0.85, n)
+    b.tube('#e0508f', 0, -0.25, 0, 1.05, 0, 0, 0, 1.1, n)
     b.kind = KIND.plain
-    b.tube(CHALK, 1.35, 0, 0.5, 0.06, 1.35, 1.1, 0.5, 0.06, 4)
+    b.tube(CHALK, 1, 0, 0.5, 0.06, 1.35, 1.1, 0.5, 0.06, 4)
   })
   named(
     joint(o, 1.35, 1.1, 0.55, (b) => {

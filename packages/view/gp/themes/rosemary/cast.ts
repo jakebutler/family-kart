@@ -221,6 +221,7 @@ function roles(): Record<string, Role> {
       radius: 5,
       always: true,
       play: (o, p, f) => {
+        o.scale.setScalar(0.8)
         const hit = coming(p.s, 16)
         const angry = hit !== undefined && hit > 0 ? 1 : 0.35
         for (const [n, s] of [
@@ -458,7 +459,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     K.eliza,
     8,
     arm.x + cos(arm.yaw) * K.ELIZA.x - sin(arm.yaw) * 1.4,
-    arm.y + K.ELIZA.up,
+    arm.y + K.ELIZA.up + 0.6,
     arm.z + sin(arm.yaw) * K.ELIZA.x + cos(arm.yaw) * 1.4,
     arm.yaw,
     (o, f) => {

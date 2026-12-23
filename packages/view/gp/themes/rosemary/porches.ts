@@ -375,8 +375,8 @@ function drawings(stage: Stage) {
   })
   sunFace(stage, 206, -3.4)
   flowers(stage)
-  chalkWords(stage, 'HI!', 116, 4.6, 0.62, '#c8f0ff')
-  chalkWords(stage, 'BEEP', 226, 2.6, 0.5, '#ffd6e6')
+  chalkWords(stage, 'HI!', 112, 4.6, 0.6, '#c8f0ff')
+  chalkWords(stage, 'BEEP', 224, 2.6, 0.5, '#ffd6e6')
 }
 
 function trailCorner(

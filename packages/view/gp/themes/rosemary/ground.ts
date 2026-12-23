@@ -199,8 +199,7 @@ export function look(): (p: GpSample) => Look {
   }
   const bed: Look = {
     ...beach,
-    kind: KIND.plain,
-    // Sand where one swims, and a mosaic of pebbles beside it.
+    // Sand where one swims, and soft colours beside it.
     paint: (p, u, lane) => {
       const wild = hash(p.i * 3.1 + lane * 7.7)
       return Math.abs(u + 0.2) < 0.34 && wild < 0.86

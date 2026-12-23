@@ -223,8 +223,8 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
                 k.vz * 0.3,
               )
               motes.burst(
-                puff('#eafcff', 1.2, 0.8, 0.7),
-                5,
+                puff('#eafcff', 0.8, 0.6, 0.45),
+                3,
                 k.x,
                 8.6,
                 k.z,

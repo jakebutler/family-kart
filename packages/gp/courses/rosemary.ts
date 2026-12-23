@@ -814,7 +814,13 @@ export const rosemaryCourse = buildPlan({
       ring(812, -6, 9.6),
       ring(838, -5, 4.4),
     ],
-    pads: [pad(364, 0, 3), pad(660, 5, 3), pad(690, 5, 3), pad(746, 0, 4)],
+    pads: [
+      pad(364, 0, 3),
+      pad(660, 5, 3),
+      pad(690, 5, 3),
+      pad(716, 5, 3),
+      pad(746, 0, 4),
+    ],
     water: [
       { s0: ROSEMARY.water[0], s1: ROSEMARY.water[1], yMin: -6.6, yMax: 0 },
     ],

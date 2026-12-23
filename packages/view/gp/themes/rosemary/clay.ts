@@ -23,7 +23,7 @@ export function chalkWords(
   lat: number,
   size: number,
   color = CHALK,
-  long = 1.5,
+  long = 3,
 ) {
   const w = width(text) * size
   // The far edge of the letters is their top.
@@ -62,14 +62,14 @@ function bags(stage: Stage) {
     [R.second, '2'],
     [R.third, '3'],
   ] as const) {
-    patch(stage, s - 3.4, s + 3.4, -3.4, 3.4, ROYAL, { lift: 0.045 })
-    patch(stage, s - 2.9, s + 2.9, -2.9, 2.9, CHALK, { lift: 0.06 })
+    patch(stage, s - 5, s + 5, -3.4, 3.4, ROYAL, { lift: 0.045 })
+    patch(stage, s - 4.4, s + 4.4, -2.9, 2.9, CHALK, { lift: 0.06 })
     strokes(name, (col, row, run) => {
-      const near = s - 2 + (4 - row) * 0.84
+      const near = s - 3.7 + (4 - row) * 1.48
       patch(
         stage,
         near,
-        near + 0.82,
+        near + 1.46,
         col * 0.8 - 2,
         (col + run) * 0.8 - 2,
         RED,
@@ -81,11 +81,11 @@ function bags(stage: Stage) {
     })
     // Chalk lanes lead in and out.
     for (const lat of [-6.4, 6.4])
-      patch(stage, s - 15, s - 6, lat - 0.16, lat + 0.16, CHALK, { lift: 0.05 })
+      patch(stage, s - 17, s - 7, lat - 0.16, lat + 0.16, CHALK, { lift: 0.05 })
   }
-  chalkWords(stage, 'RUN!', 456, 0, 0.62)
-  chalkWords(stage, 'SAFE!', 556, 0, 0.6)
-  chalkWords(stage, 'GO!', 588, 5.2, 0.7, GOLD)
+  chalkWords(stage, 'RUN!', 452.5, 0, 0.6)
+  chalkWords(stage, 'SAFE!', 552, 0, 0.56)
+  chalkWords(stage, 'GO!', 585, 5.2, 0.6, GOLD)
 }
 
 /** The batting cage. Nets hang between hoops, over the road. */

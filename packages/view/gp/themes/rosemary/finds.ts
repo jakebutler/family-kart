@@ -548,28 +548,28 @@ export function finds(stage: Stage) {
     return at
   }
   put(868, -9.8, bottle, 0.5, 1.2)
-  put(872, 5.2, tower, 0.3, 0.72)
-  put(884, -10, sneaker, 0.5, 1.05)
-  put(899, 5, tricycle, 0.7, 1.4)
+  put(872, 7.4, tower, 0.3, 0.72)
+  put(884, -9.4, sneaker, 0.6, 1.15)
+  put(899, 8, tricycle, 0.7, 1.3)
   put(912, -10.2, diver, 0.5, 1.15)
-  put(922, 6.2, catfish, -0.6, 1.05)
+  put(920, 8, catfish, -0.7, 1.05)
   put(957, -10, tower, -0.2, 0.8)
-  put(970, 5.6, trophy, 0.2, 1.05)
+  put(970, 6.8, trophy, 0.2, 1.05)
   const gold = put(984, -9.2, chest, 0.6, 1.25)
   stage.lamp({ ...gold, y: gold.y + 3 }, '#ffcf5a', 12, 1.6, 0)
   for (const [i, s] of [866, 906, 938, 976].entries())
-    put(s, [-8.4, 3.2, -9.6, 3.4][i], boat(i), 0.4 - i * 0.25, 0.95, -0.1)
+    put(s, [-8.4, 4.2, -9.6, 4.6][i], boat(i), 0.4 - i * 0.25, 0.95, -0.1)
   // Marbles and flowers fill the edges of the way.
   for (let s = 860, i = 0; s < 996; s += 4.6, i++) {
     const side = i % 2 ? 1 : -1
-    const wide = side < 0 ? 8.2 + hash(i * 3) * 2.6 : 4.4 + hash(i * 5) * 3.4
+    const wide = side < 0 ? 8.2 + hash(i * 3) * 2.6 : 5.6 + hash(i * 5) * 3.4
     if (hash(i * 7.7) < 0.42)
       put(s, side * wide, marble(i), i, 0.65 + hash(i * 11) * 0.6)
     else put(s, side * wide, bouquet(i), i, 1.15)
     if (hash(i * 13.3) < 0.6)
       put(
         s + 2,
-        -side * (side > 0 ? 9.2 + hash(i) * 2 : 5.4 + hash(i) * 4),
+        -side * (side > 0 ? 9.2 + hash(i) * 2 : 6 + hash(i) * 4),
         bouquet(i + 3),
         i,
         1,
