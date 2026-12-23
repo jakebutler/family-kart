@@ -74,6 +74,27 @@ function damp(k: GpKart, keep: number) {
   k.vz *= keep
 }
 
+/** Turns a head-on hit into a slide past, so that nobody is left standing. */
+function glance(k: GpKart, nx: number, nz: number) {
+  const into = k.vx * nx + k.vz * nz
+  if (into >= 0) return
+  k.vx -= nx * into
+  k.vz -= nz * into
+  const least = Math.min(9, -into * 0.6)
+  if (speedXZ(k) >= least) return
+  const { sample, lateral } = hitOf(k.seat)
+  let way = -k.vx * nz + k.vz * nx
+  if (Math.abs(way) < 0.5) way = lateral * (-sample.nx * -nz + -sample.nz * nx)
+  // Along the obstacle, but never back down the road.
+  const go = way < 0 ? -1 : 1
+  k.vx = -nz * go * least
+  k.vz = nx * go * least
+  if (k.vx * sample.tx + k.vz * sample.tz < -1) {
+    k.vx = -k.vx
+    k.vz = -k.vz
+  }
+}
+
 /** Slides a kart to the side of something that rolls down the road. */
 function shoveAside(k: GpKart, p: GpHazardPose, deep: number) {
   const { sample, lateral } = hitOf(k.seat)
@@ -150,11 +171,7 @@ export function strike(
     else {
       k.x += contact.nx * (contact.overlap + 0.04)
       k.z += contact.nz * (contact.overlap + 0.04)
-      const into = k.vx * contact.nx + k.vz * contact.nz
-      if (into < 0) {
-        k.vx -= contact.nx * into
-        k.vz -= contact.nz * into
-      }
+      glance(k, contact.nx, contact.nz)
     }
   }
   if (k.invulnTicks > 0 || k.starTicks > 0) return

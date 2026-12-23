@@ -71,18 +71,104 @@ Pictures go to `shots/`, which git ignores; use `--out` for elsewhere.
 - Checkpoints: an `arm` at 0, a `split` at about 25, 50 and 75 percent, and the
   `lap` at 0, as in Falls.
 - Sections name the places. Names go on the TV: short, funny, specific.
-- Respawns must be safe: use `noRespawn` over gaps.
+- A rescued kart goes back to the last piece of road that it drove on. Mark
+  every gap and cliff face with `GP_ZONE.fall`, so that this is never one.
+  (`noRespawn` only thins out a list that the engine does not use.)
+
+### Speeds, slopes and jumps
+
+Measured on Standard rally with a middle kart. Picnic is 10% slower.
+
+| Where | Metres per second                                                |
+| ----- | ---------------------------------------------------------------- |
+| Road  | 22, or 25 to 28 with a boost                                     |
+| Water | 19                                                               |
+| Air   | 25 level, sinking 2; 18 nose up, sinking 1; 28 diving, sinking 8 |
+
+- **Slopes** hardly slow a kart: 20 m/s at the top of 30%. The audit warns above
+  34% and fails above 50%.
+- **A crest never throws a kart by itself.** Put a ramp on its last 6 to 8 m.
+  `vy` is the speed upwards at the lip, and at least what the slope gives.
+- A ramp starts a trick that pays a boost on landing. No button is needed.
+
+| Ramp `vy` | On the flat | On a crest, 25% up and 25% down |
+| --------- | ----------- | ------------------------------- |
+| 5         | 9 m         |                                 |
+| 7.6       | 13 m        |                                 |
+| 9         | 16 m        | 22 m, 1.0 s, 2.4 m high         |
+| 12        | 21 m        | 28 m, 1.3 s, 4.3 m high         |
+| 15        |             | 34 m, 1.5 s, 6.5 m high         |
+
+- Nobody steers much in the air: keep the road straight as far as they fly.
+- **Glides** need an `air` entry that starts before the launch and ends beyond
+  the landing, and `GP_ZONE.glide | GP_ZONE.fall` on the drop. Karts can land, on
+  road or water, as soon as that marking ends. From 10 m up they fly about 125 m
+  if nobody steers, 35 m if they dive and 160 m if they pull up. With `lat0` and
+  `lat1` only one lane of the road launches; the rest needs a deck or a road
+  that is safe to drive down.
+- **Water** ends at a ramp that rises to the surface. If the bed drops away
+  instead, karts fall out over the edge, as from a waterfall.
+- At most 31 rings, and exactly three splits.
+
+### Roads over roads
+
+- Nothing reaches through a floor: karts, items, hazards and rescues stay on
+  their own. The audit needs 4.6 m between surfaces, edges and lean included.
+- A **tower** works with a radius of 20 m, half-widths of 6 m and 5.5 m a turn.
+  Give it no lean (`flat`). The way in passes under the first floor, so dip it by
+  2 m and start to climb 15 m before the bend. `tests/gp-tower.ts` has one, with
+  rows of seats and a leap from the roof onto a road.
+- Rows of `blocks` need gaps of 3 m, and 4 m to feel good. Computer drivers pick
+  a side of any block longer than 16 m with 3.4 m free on both sides.
 
 ## Hazards
 
 `packages/gp/types.ts` lists the kinds under `GpMobKind`, and `mobs.ts` says
 which fields each reads. Give each one a `look`, and your cast draws that look.
+Write them with `hazards()` from `mobs.ts`, which counts in seconds:
+
+```ts
+hazards: hazards([
+  { kind: 'roll', look: 'orange', s: 420, s1: 260, every: 22, r: 2, bounce: 4 },
+  { kind: 'patrol', look: 'keeper', s: 700, wide: 8, every: 4, lap0: 2 },
+])
+```
+
+| Kind      | What it does                                                   | Usual effect |
+| --------- | -------------------------------------------------------------- | ------------ |
+| `cross`   | Crosses the road once per `every`                              | bump         |
+| `roll`    | Rolls from `s` to `s1`, towards karts if `s1` is smaller       | bump         |
+| `patrol`  | To and fro, across by `wide` or along to `s1`                  | bump         |
+| `spinner` | A bar that turns once per `every`                              | bump         |
+| `drop`    | Falls on its marker, then rests or rolls to `s1`               | bump         |
+| `swim`    | Crosses the water, or swims to `s1`                            | bump         |
+| `swoop`   | Dives across the road or a flight, or along to `s1`            | takes coins  |
+| `escort`  | Something huge that travels from `s` to `s1`                   | bump, tows   |
+| `wind`    | Carries karts by `across` and `along` m/s between `s` and `s1` | none         |
+| `zone`    | A patch from `s` to `s1` that changes `grip` and `pace`        | none         |
+| `spring`  | Throws karts up                                                | launch       |
+
+- `fx` changes the effect of any of them. An `escort` with `fx: 'none'` is
+  something to ride inside, such as a wave.
+- **Stunt boosts** need no button: a `spring` or any `launch`, racing close to an
+  `escort` (`draft` metres), and driving under a ball while it is up in a bounce.
+- Nothing here can follow the leaders, because each phone works out every
+  hazard from the clock alone. Time an `escort` so that it meets them.
+- `every` must hold the warning and the whole journey, which is a quarter longer
+  on Picnic. The audit checks that. Leave `every` out for things that never go
+  away.
+- In flights and in water give an absolute height `y`.
 
 - Everything is fair: it is visible or announced 1.2 seconds ahead, it leaves a
   way past, and it bumps, slows or launches. Save `spin` for two or three.
+- Let them talk: `cheer` is shown to a driver who makes a stunt of one ("Home
+  run!") and `ouch` to a driver who runs into one ("Squeezed!"). Two or three
+  words, funny, never mean.
 - They must be alive: a personality, a wind-up, a reaction. A cow that chews and
   moos beats a box that slides.
-- Use `lap0` and `lap1` so that the third lap is not the first lap again.
+- Use `lap0` and `lap1` so that the third lap is not the first lap again. They
+  work on hazards, pads and rings. For a solid thing that stands there on some
+  laps only, use a `patrol` with `wide: 0`.
 - Aim for 8 to 12 hazards of 5 or more kinds, with quiet stretches between.
 
 ## The look

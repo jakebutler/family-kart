@@ -15,6 +15,9 @@ export type {
   GpCheckpoint,
   GpRespawn,
   GpHazardDef,
+  GpHazardFields,
+  GpHazardFx,
+  GpMobKind,
   GpIntroShot,
   GpPin,
   GpCourse,
@@ -84,12 +87,17 @@ export {
   segmentIndex,
   ceilingAt,
   deckRise,
+  onLap,
+  otherFloor,
   sectionOf,
   spanOf,
+  stationGap,
   copyHit,
   type GpAtPose,
   type GpCorridor,
 } from './track'
+export { hazards, isMob, MOB, type GpHazardPlan } from './mobs'
+export { STUNT } from './strikes'
 export { setGpTrack, gpTrack } from './session'
 export { fallsCourse } from './courses/falls'
 export {

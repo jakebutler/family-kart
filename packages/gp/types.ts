@@ -158,12 +158,16 @@ export type GpMobKind =
 
 /**
  * Named fields of a hazard. Distances are metres, times are seconds, speeds
- * are metres per second and laterals are positive to the right. hazards.ts has
- * the defaults; docs in `MOB` there say which kind reads what.
+ * are metres per second and laterals are positive to the right. `MOB` in
+ * mobs.ts has the defaults and says what each kind does.
  */
 export type GpHazardFields = {
   /** Which model the course's view draws. Copied to the pose. */
   look?: string
+  /** Told to a driver who makes a stunt of it, such as "Home run!" */
+  cheer?: string
+  /** Told to a driver who runs into it, such as "Squeezed!" */
+  ouch?: string
   /** First and last lap that has it, counted by the race leader. */
   lap0?: number
   lap1?: number
