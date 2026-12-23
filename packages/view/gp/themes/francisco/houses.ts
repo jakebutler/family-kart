@@ -50,7 +50,7 @@ export type House = {
   /** Storeys above the garage. */
   tall?: number
   roof?: string
-  /** 0 a pointed gable, 1 a flat top with a heavy cornice, 2 a round turret. */
+  /** 0 a pointed gable, 1 a flat top with a heavy cornice, 2 a round turret, 3 nothing. */
   top?: number
 }
 
@@ -198,7 +198,7 @@ export function victorian(b: Bag, far: boolean, seed: number, o: House = {}) {
       trim,
     )
     if (!far) b.box(GOLD, 0, y + 1.1, 5.14, 0.8, 0.5, 0.1)
-  } else {
+  } else if (top === 2) {
     b.box(tiles, 0, y + 0.45, 0, w, 0.5, 10)
     lathe(
       b,

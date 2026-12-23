@@ -1,0 +1,338 @@
+import { reach } from '../../land'
+import { type Bag, hash, KIND } from '../../mesh'
+import { hang, pipe } from '../../shapes'
+import type { Stage } from '../../stage'
+import { bench, car, streetLamp, stringLights } from '../../town'
+import { tower } from './draw'
+import { mochiCat, person } from './festival'
+import { cherry, hydrangea, pine } from './flora'
+import { hut, victorian } from './houses'
+import { NEON } from './letters'
+import { BRASS, CREAM, DUSK, GOLD, INK, PAPER, RED } from './palette'
+import { shore } from './road'
+
+/** Where cable cars cross. */
+export const CROSSINGS = [274, 334] as const
+const HOME = { s: 394, lat: 25 }
+const crossing = (s: number) => CROSSINGS.some((c) => Math.abs(s - c) < 9.5)
+
+/** Row houses on one side, each a step higher than the last. */
+function row(
+  stage: Stage,
+  side: number,
+  s0: number,
+  s1: number,
+  out: number,
+  taken: [number, number][],
+) {
+  for (let s = s0; s < s1; s += 2) {
+    if (crossing(s)) continue
+    const p = stage.sample(s)
+    const lat = side * (reach(p, side) + out + 5)
+    const at = stage.site(s, lat, p.y + 0.1)
+    if (taken.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 7.7)) continue
+    const near = stage.land.nearest(at.x, at.z)
+    if (near.d < 6.5) continue
+    taken.push([at.x, at.z])
+    const seed = s * 1.37 + side * 31
+    stage.land.cast(at.x, at.z, 6, 6, 0.3)
+    stage.stand(at, (b, far) => victorian(b, far, seed))
+  }
+}
+
+/** The street that crosses, flat, with rails and a slot for the cable. */
+function crossStreet(stage: Stage, s: number) {
+  const at = stage.onRoad(s)
+  const l = reach(at.p, -1)
+  const r = reach(at.p, 1)
+  const long = 58
+  stage.stand(at, (b, far) => {
+    b.kind = KIND.road
+    for (const [x, w] of [
+      [-l - long / 2, long],
+      [r + long / 2, long],
+    ]) {
+      b.box('#5d6374', x, -3.8, 0, w, 7.7, 8.4)
+      b.kind = KIND.plain
+      for (const z of [-4.6, 4.6]) b.box('#cfc7ba', x, -3.7, z, w, 7.9, 1)
+      b.kind = KIND.road
+    }
+    // Rails right over the race track.
+    b.kind = KIND.metal
+    const wide = far ? 40 : long * 2 + l + r
+    for (const z of [-0.75, 0.75])
+      b.box('#d5dce4', (r - l) / 2, 0.06, z, wide, 0.07, 0.14)
+    b.kind = KIND.plain
+    b.box('#2b3145', (r - l) / 2, 0.045, 0, wide, 0.05, 0.12)
+    if (far) return
+    for (const x of [-l - 1.3, r + 1.3]) {
+      // A bell on a post for each side.
+      b.tube(INK, x, 0, 3.6, 0.14, x, 4.2, 3.6, 0.1, 6)
+      b.kind = KIND.gloss
+      b.cone(GOLD, x, 3.5, 3.6, 0.5, 0.7, 8, 0, 0.9)
+      b.kind = KIND.plain
+      b.glow = 0.7
+      b.box('#ff4a3a', x, 4.4, 3.6, 0.42, 0.42, 0.42)
+      b.glow = 0
+    }
+  })
+  stage.lamp(stage.onRoad(s, r + 3), '#ffbf74', 15, 1.1, 5)
+}
+
+/** Home: a red door, a roof with a view, and two people who wave. */
+export function home(b: Bag, far: boolean) {
+  victorian(b, far, 5, {
+    wall: '#7fcfc4',
+    trim: PAPER,
+    door: '#e02d22',
+    tall: 3,
+    top: 3,
+    roof: '#8a5a46',
+  })
+  const y = 12.6
+  b.kind = KIND.wood
+  b.box('#c98d52', 0, y + 0.1, 0, 7.6, 0.2, 10.4)
+  b.kind = KIND.plain
+  // The red door is as big as it is dear.
+  b.box(PAPER, 2.05, 2.7, 5.16, 2.1, 3.2, 0.1)
+  b.kind = KIND.gloss
+  b.box('#e02d22', 2.05, 2.6, 5.24, 1.6, 2.8, 0.14)
+  b.kind = KIND.plain
+  if (far) return
+  b.box(GOLD, 2.6, 2.5, 5.36, 0.16, 0.16, 0.12)
+  for (const z of [-5, 5.1]) b.box(PAPER, 0, y + 1, z, 7.6, 0.14, 0.14)
+  for (const x of [-3.75, 3.75]) b.box(PAPER, x, y + 1, 0, 0.14, 0.14, 10.2)
+  for (let i = 0; i < 6; i++)
+    for (const z of [-5, 5.1])
+      b.box(PAPER, -3.7 + i * 1.48, y + 0.5, z, 0.12, 1, 0.12)
+  for (let i = 1; i < 6; i++)
+    for (const x of [-3.75, 3.75])
+      b.box(PAPER, x, y + 0.5, -5 + i * 1.7, 0.12, 1, 0.12)
+  for (const [x, z] of [
+    [-3.6, 5],
+    [3.6, 5],
+    [-3.6, -4.9],
+    [3.6, -4.9],
+  ])
+    b.box(DUSK, x, y + 1.8, z, 0.12, 3.6, 0.12)
+  const corners = [
+    [-3.6, y + 3.5, 5],
+    [3.6, y + 3.5, 5],
+    [3.6, y + 3.5, -4.9],
+    [-3.6, y + 3.5, -4.9],
+  ] as const
+  corners.forEach((c, i) =>
+    stringLights(b, c, corners[(i + 1) % 4], {
+      n: 9,
+      colors: ['#ffc85a', '#ff8a4a'],
+      size: 0.2,
+    }),
+  )
+  person(b, -1.4, y + 0.2, 4, 2, '#2f7fd0', 1)
+  person(b, 0.1, y + 0.2, 4.1, 9, '#e85a9a', 1)
+}
+
+/** Things on the roof that need a frame of their own. */
+function roofTop(stage: Stage) {
+  const p = stage.sample(HOME.s)
+  const at = stage.site(HOME.s, HOME.lat, p.y + 0.1)
+  const k = 1.25
+  stage.stand(at, (b, far) => {
+    b.place(at.x, at.y, at.z, at.yaw, k)
+    home(b, far)
+  })
+  const put = (x: number, y: number, z: number) => {
+    const c = Math.cos(at.yaw)
+    const s = Math.sin(at.yaw)
+    return {
+      ...at,
+      x: at.x + (x * c - z * s) * k,
+      y: at.y + y * k,
+      z: at.z + (x * s + z * c) * k,
+    }
+  }
+  stage.close(put(2.4, 12.8, 3.4), (b) => {
+    b.box('#c98d52', 0, 0.25, 0, 1.3, 0.5, 1.3)
+    b.place(
+      put(2.4, 12.8, 3.4).x,
+      put(2.4, 12.8, 3.4).y + 0.5,
+      put(2.4, 12.8, 3.4).z,
+      at.yaw,
+    )
+    mochiCat(b, false, 0.42)
+  })
+  stage.close(put(-2.4, 12.8, 0), (b) => {
+    // A telescope for looking at the bridge, and a grill.
+    b.tube(DUSK, 0, 0, 0, 0.09, 0, 1.3, 0, 0.09, 5)
+    b.tube(BRASS, -0.6, 1.1, 0, 0.2, 0.7, 1.7, 0, 0.13, 8)
+    b.tube('#33304a', 2.4, 0, -2, 0.1, 2.4, 0.8, -2, 0.1, 4)
+    b.kind = KIND.gloss
+    b.tube(RED, 2.4, 0.8, -2, 0.5, 2.4, 1.2, -2, 0.62, 9)
+    b.kind = KIND.plain
+  })
+  stage.letter(put(0, 0, 0), 'JAKE & KRISTA', 16.7, 6.95, 8.4, 1.4, NEON.gold)
+  stage.lamp(put(0, 0, 0), '#ffc46a', 17, 1.6, 18)
+  stage.lamp(put(1, 0, 8), '#ffb765', 11, 1.2, 4)
+}
+
+/** The town behind the front row: street after street of painted houses. */
+function backdrop(stage: Stage, taken: [number, number][]) {
+  const { land } = stage
+  const c = tower(stage)
+  let seed = 11
+  for (let x = land.x0 - 90; x < land.x1 + 120; x += 10.4)
+    for (let z = land.z0 - 80; z < land.z1 + 90; z += 15) {
+      seed += 1.31
+      const col = Math.round((x - land.x0) / 10.4)
+      // Every seventh plot is a street.
+      if (((col % 7) + 7) % 7 === 0) continue
+      const px = x + hash(seed) * 1.6
+      const pz = z + (hash(seed * 1.7) - 0.5) * 3
+      if (shore(px, pz) > -20) continue
+      if (Math.hypot(px - c.x, pz - c.z) < 58) continue
+      const near = land.nearest(px, pz)
+      const s = near.p.s
+      const garden = s > 1100 && s < 1230
+      if (near.d < (garden ? 34 : 25) || near.d > 118) continue
+      if (s > 0 && s < 92 && near.side > 0 && near.d < 44) continue
+      if (s > 430 && s < 1000) continue
+      if (taken.some(([a, b]) => Math.hypot(a - px, b - pz) < 10)) continue
+      if (hash(seed * 2.9) < 0.1) continue
+      // Front rows look at the road, the others down the hill.
+      const yaw = Math.round(hash(seed * 3.7)) * Math.PI
+      const y = Math.min(
+        land.height(px, pz),
+        land.height(px + 3, pz + 4),
+        land.height(px - 3, pz - 4),
+      )
+      stage.plot.at(s).forEach((b, level) => {
+        if (level && hash(seed * 5.3) < 0.25) return
+        b.place(px, y, pz, yaw)
+        hut(b, level === 1, seed)
+        b.home()
+      })
+      if (hash(seed * 4.1) < 0.12)
+        stage.lamp({ x: px + 5, y, z: pz + 7 }, '#ffb765', 13, 0.8, 5)
+    }
+}
+
+export function plantHills(stage: Stage) {
+  const tree = (
+    s: number,
+    lat: number,
+    tall: number,
+    kind: 'cherry' | 'pine',
+  ) => {
+    const at = stage.site(s, lat)
+    stage.land.cast(at.x, at.z, 3.2, 4, 0.3)
+    const seed = s * 0.31 + lat
+    stage.stand(at, (b, far) =>
+      (kind === 'pine' ? pine : cherry)(b, far, tall, seed),
+    )
+  }
+  // The park on the inside of the great curve.
+  for (const [s, lat, h] of [
+    [344, -21, 8],
+    [352, -26, 10],
+    [362, -22, 9],
+    [370, -27, 11],
+    [380, -21, 8],
+    [388, -26, 9],
+  ])
+    tree(s, lat, h, s % 4 ? 'pine' : 'cherry')
+  for (const s of [418, 432, 446]) tree(s, -24, 8, 'cherry')
+  for (const s of [424, 440, 456, 470, 484])
+    tree(s, -33, 9, s % 16 ? 'pine' : 'cherry')
+  // Hydrangeas spill down both sides of the lane.
+  for (let s = 414; s < 500; s += 2.6)
+    for (const side of [-1, 1]) {
+      const p = stage.sample(s)
+      for (let k = 0; k < (side < 0 ? 3 : 2); k++) {
+        const lat = side * (reach(p, side) + 1.6 + k * 2.2 + hash(s + k) * 0.8)
+        const at = stage.site(s, lat)
+        const seed = s * 1.3 + k * 7 + side
+        stage.stand(at, (b, far) => {
+          if (far && k !== 1) return
+          hydrangea(b, far, (far ? 1.7 : 1.1) + hash(seed) * 0.5, seed)
+        })
+      }
+    }
+}
+
+export function hills(stage: Stage) {
+  const taken: [number, number][] = []
+  const h = stage.site(HOME.s, HOME.lat)
+  taken.push([h.x, h.z], [h.x + 3, h.z + 3])
+  row(stage, 1, 206, 384, 5.6, taken)
+  row(stage, 1, 408, 500, 7.4, taken)
+  row(stage, -1, 214, 336, 5.6, taken)
+  row(stage, -1, 408, 424, 13, taken)
+  roofTop(stage)
+  for (const s of CROSSINGS) crossStreet(stage, s)
+  backdrop(stage, taken)
+  // Street lamps on alternating sides.
+  let side = 1
+  for (const s of [212, 232, 254, 290, 312, 352, 372, 420, 446, 474]) {
+    const p = stage.sample(s)
+    const at = stage.site(s, side * (reach(p, side) + 1.5), p.y)
+    stage.stand(at, (b, far) => streetLamp(b, far, INK, 5.6, 1.6))
+    stage.lamp(at, '#ffc27a', 15, 1.1, 5)
+    side = -side
+  }
+  // Wires from roof to roof.
+  for (const s of [222, 246, 292, 316]) {
+    const p = stage.sample(s)
+    const w = reach(p, 1) + 7
+    stage.close(stage.onRoad(s), (b) => {
+      for (const z of [0, 1])
+        pipe(b, '#3a4054', hang([-w, 13, z], [w, 13.6, z], 1.6, 8), 0.035, 3)
+    })
+  }
+  // Parked by Jake, on the steepest bit.
+  const steep = stage.site(290, 12.4, stage.sample(290).y + 1.5)
+  stage.close(
+    steep,
+    (b) => car(b, false, '#ffc531', 'beetle'),
+    1.15,
+    Math.PI / 2,
+    -0.95,
+  )
+  stage.close(stage.site(292.5, 12.4, stage.sample(292).y), (b) => {
+    b.tube(RED, 0, 0, 0, 0.3, 0, 1.1, 0, 0.26, 7)
+    b.box(RED, 0, 0.75, 0, 0.9, 0.26, 0.26)
+  })
+  stage.notice(284, 11.6, 'PARKED BY JAKE', 4.4, 1.2, 'warn', 3.4)
+  for (const [s, lat, look] of [
+    [236, 10.7, 'fifties'],
+    [262, -10.7, 'van'],
+    [320, -10.7, 'sedan'],
+  ] as const) {
+    const p = stage.sample(s)
+    const q = stage.sample(s + 4)
+    const at = stage.site(s, lat * 1.12, p.y)
+    stage.close(
+      at,
+      (b) => car(b, false, [RED, '#5fb8d0', CREAM][s % 3], look),
+      1.1,
+      lat < 0 ? -Math.PI / 2 : Math.PI / 2,
+      -Math.atan2(q.y - p.y, 4),
+    )
+  }
+  // Names of real streets, and advice.
+  stage.notice(208, 11.8, 'POST ST', 4, 1.3, 'street', 3.4)
+  stage.notice(262, 11.8, 'CABLE CARS ALWAYS WIN', 5.6, 1.4, 'warn', 3.6)
+  stage.notice(268, -11.8, 'SUTTER ST', 4, 1.3, 'street', 3.4)
+  stage.notice(322, 11.8, 'BUSH ST', 4, 1.3, 'street', 3.4)
+  stage.notice(222, -11.8, 'UP: 25%. DOWN: WHEEE!', 5.6, 1.4, 'warn', 3.6)
+  stage.notice(
+    434,
+    10.8,
+    'SLOWEST STREET, FASTEST KARTS',
+    6.4,
+    1.5,
+    'board',
+    3.6,
+  )
+  stage.close(stage.site(360, -17), (b) => bench(b, RED))
+  stage.close(stage.site(374, -17), (b) => bench(b, RED))
+}
