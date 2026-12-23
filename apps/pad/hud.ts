@@ -13,6 +13,7 @@ const drift = el('drift')
 const signal = el('signal')
 const bar = el('distanceBar')
 const balloons = Array.from(balloonSlot.children)
+const places = ['1st', '2nd', '3rd', '4th']
 let lastSeat = -1
 let lastEpoch = -1
 let lastPhase: Status['phase'] | undefined
@@ -100,20 +101,23 @@ export function racingStatus(
         String(seconds % 60).padStart(2, '0') +
         '.' +
         Math.floor((data.ms % 1000) / 100)
-      : ['1st', '2nd', '3rd', '4th'][data.position - 1]
-  const label =
-    (state.mode === 'cup' ? 'R' + (state.heat || 1) + ' · ' : '') +
-    data.percent +
-    '%'
+      : places[data.position - 1]
+  // Laps say more than a percentage when there are laps to count.
+  const label = state.gp
+    ? 'LAP ' + state.gp.lap + '/' + state.gp.laps
+    : (state.mode === 'cup' ? 'R' + (state.heat || 1) + ' · ' : '') +
+      data.percent +
+      '%'
   if (place.textContent !== position) place.textContent = position
   if (progress.textContent !== label) {
     progress.textContent = label
-    bar.style.setProperty('--distance', data.percent + '%')
   }
+  bar.style.setProperty('--distance', data.percent + '%')
   bar.hidden = false
   el('identity').classList.add('with-standing')
   standing.hidden = false
 }
+const points = (n: number) => n + (n === 1 ? ' point' : ' points')
 export function resetHud() {
   el('identity').classList.remove('with-standing')
   standing.hidden = true
@@ -127,7 +131,9 @@ export function statusHud(state: Status, connected: boolean) {
   const { phase, seat, finished } = state
   const battle = state.mode === 'battle'
   const cup = state.mode === 'cup'
-  const heat = 'Race ' + (state.heat || 1) + ' of 3'
+  const grand = state.cup
+  const heat =
+    'Race ' + (grand?.race ?? (state.heat || 1)) + ' of ' + (grand?.races ?? 3)
   const controller = el('controller')
   const name = state.driver || drivers[seat].name
   const result = connected && (finished || phase === 'results')
@@ -145,6 +151,13 @@ export function statusHud(state: Status, connected: boolean) {
   if (state.engine === 'gp' && state.gp && connected && !result) {
     const label = 'LAP ' + state.gp.lap + '/' + state.gp.laps
     if (progress.textContent !== label) progress.textContent = label
+    standing.hidden = false
+    el('identity').classList.add('with-standing')
+  }
+  // Between the races of a cup the driver sees where they stand.
+  if (connected && !result && phase === 'lobby' && grand?.place) {
+    place.textContent = places[grand.place - 1]
+    progress.textContent = points(grand.points)
     standing.hidden = false
     el('identity').classList.add('with-standing')
   }
@@ -170,7 +183,7 @@ export function statusHud(state: Status, connected: boolean) {
         : battle
           ? 'Balloon battle'
           : cup
-            ? 'Cup · ' + heat
+            ? (grand?.name ?? 'Cup') + ' · ' + heat
             : ''
   event.textContent = title
   event.hidden = !title
@@ -183,6 +196,23 @@ export function statusHud(state: Status, connected: boolean) {
   if (battle) lives(state.balloons ?? 3)
   el('outcome').hidden = !result
   el('controls').hidden = result
+  const table = result && phase === 'results' && grand?.place ? grand : null
+  el('cupCard').hidden = !table
+  if (table) {
+    el('cupPlace').textContent = places[table.place! - 1]
+    el('cupPoints').textContent = points(table.points)
+    const move = el('cupMove')
+    move.dataset.move = table.moved > 0 ? 'up' : table.moved < 0 ? 'down' : ''
+    move.textContent = table.done
+      ? table.place === 1
+        ? 'Champion!'
+        : 'Final place'
+      : table.moved > 0
+        ? 'Up ' + table.moved
+        : table.moved < 0
+          ? 'Down ' + -table.moved
+          : 'In the cup'
+  }
   if (result) {
     el('resultTitle').textContent = spectating
       ? 'Spectator'
@@ -196,9 +226,13 @@ export function statusHud(state: Status, connected: boolean) {
     el('result').textContent = state.result || state.text
     el('resultHint').textContent =
       phase === 'results'
-        ? cup && (state.heat || 1) < 3
-          ? 'Next race starts with the host'
-          : 'Waiting for the host'
+        ? grand
+          ? grand.done
+            ? 'Look at the TV!'
+            : 'The next race is coming up on the TV'
+          : cup && (state.heat || 1) < 3
+            ? 'Next race starts with the host'
+            : 'Waiting for the host'
         : battle
           ? 'Battle in progress'
           : 'Waiting for other drivers'

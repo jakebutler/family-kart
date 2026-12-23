@@ -1,6 +1,7 @@
 import { el, type Status } from '../../packages/contracts'
 import { courseReceiver } from '../../packages/contracts/course'
 import { createRace, setRoute, type Race } from '../../packages/sim'
+import { trialTrack } from '../../packages/sim/trial'
 import { raceHud, resetHud } from './hud'
 import type { Track } from '../../packages/view'
 import type { GpTrack, GpView, GpViewMsg } from '../../packages/gp/types'
@@ -114,6 +115,7 @@ let gpTrackLocal: GpTrack | null = null
 let gpBase: Race | null = null
 let applyGpView:
   ((base: Race, view: GpView, track: GpTrack | null) => Race) | undefined
+let leaveGp = () => {}
 let warmed = false
 let frame = 0
 // Start each session with a light grid preview. Limit GPU work if a handset
@@ -203,13 +205,20 @@ async function open() {
     if (status.engine === 'gp') {
       const gp = await import('../../packages/gp')
       if (version !== request) return
-      gpTrackLocal = gp.compileTrack(gp.fallsCourse)
+      const course = gp.COURSES[status.courseKey ?? '']
+      // A phone that still runs yesterday's page may not know a new course.
+      if (!course) throw Error('Unknown course')
+      gpTrackLocal = gp.compileTrack(course)
+      // The host leaves the item boxes out of a time trial.
+      if (status.mode === 'trial') gpTrackLocal = trialTrack(gpTrackLocal)
       gp.setGpTrack(gpTrackLocal)
+      leaveGp = () => gp.setGpTrack(null)
       applyGpView = gp.applyGpView
       await view.prepareGpView()
       if (version !== request) return
       track = new view.Track(canvas, true)
     } else {
+      leaveGp()
       setRoute(route, status.party)
       track = new view.Track(canvas, true)
     }
@@ -294,10 +303,17 @@ toggle.onclick = () => {
   } else schedule()
 }
 
+/** Everything that decides which world this phone has to build. */
+const worldOf = (s: Status) =>
+  s.engine === 'gp'
+    ? ['gp', s.courseKey, s.mode === 'trial'].join()
+    : [s.engine, s.party].join()
+
 export function cameraState(next?: Status) {
-  if (next && status && status.party !== next.party) {
+  if (next && status && worldOf(status) !== worldOf(next)) {
     stop()
     dispose()
+    failed = false
   }
   if (next?.engine === 'gp' && status?.engine !== 'gp') controlsOnly = true
   if (next && status?.mode !== next.mode) warmed = false
@@ -365,7 +381,11 @@ export function cameraMessage(data: object & { t: unknown }) {
     if (gap > 300 || prev.race.tick > race.tick) samples.length = 0
     else delayMs = Math.max(35, Math.min(100, delayMs * 0.85 + gap * 0.15))
   }
-  raceHud(status, race, status.engine === 'gp' ? 3450 : (route?.length ?? 320))
+  raceHud(
+    status,
+    race,
+    race.gp ? race.gp.laps * race.gp.lapLength : (route?.length ?? 320),
+  )
   samples.push({ time, race })
   if (samples.length > 5) samples.shift()
   schedule()
