@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack } from '../../gp/types'
-import type { Race } from '../../sim'
+import { initGp } from '../../gp/race'
+import { defaultTune } from '../../gp/tune'
+import { createRace, type Race } from '../../sim'
 import {
   blankChase,
   type ChaseState,
@@ -20,18 +22,26 @@ import { buildFx } from './fx'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart } from './karts'
-import { look } from './light'
+import type { Trim } from './governor'
+import { lit, look } from './light'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
-import { plotCourse, plotFestive } from './plot'
+import { plotFestive, plotSteps } from './plot'
 import { blankFinishing, Finish } from './post'
-import { capsOf, type GpQuality } from './quality'
+import {
+  capsOf,
+  type Film,
+  type GpQuality,
+  type PaneFilm,
+  paneFilm,
+} from './quality'
 import { SunShadow } from './shadow'
 import { Shells } from './shells'
 import { nearestSample, sightBin } from './sight'
 import { SIGHTS } from './sights'
 import { Signs } from './signs'
 import { buildSky, type LapSky, SkyMix, WATER_FOG } from './sky'
+import { patiently, rush, type Run, type Steps, stroll } from './steps'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
@@ -54,29 +64,29 @@ export class GpWorld {
   readonly scene = new T.Scene()
   readonly horizon = HORIZON
   readonly track: GpTrack
-  readonly theme: Theme
+  theme!: Theme
   /** The corners of the course. */
-  readonly bounds: { x0: number; x1: number; z0: number; z1: number }
+  bounds!: { x0: number; x1: number; z0: number; z1: number }
   private caps
-  readonly scenery: Scenery
+  scenery!: Scenery
   private festive: Scenery | null = null
-  private surface: RoadSurface
-  private sky
-  private water
-  private hazards
-  private pickups
+  private surface!: RoadSurface
+  private sky!: ReturnType<typeof buildSky>
+  private water!: ReturnType<typeof buildWater>
+  private hazards!: ReturnType<typeof stageCast>
+  private pickups!: ReturnType<typeof buildPickups>
   private decals = new Decals(260)
   private shells = new Shells(48)
-  private fx
-  private signs: T.Mesh
+  private fx!: ReturnType<typeof buildFx>
+  private signs!: T.Mesh
   private karts: KartView[] = []
   private ghost: GpGhost | null = null
   private chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
-  private day: Daylight
+  private day!: Daylight
   private fog = new T.Fog('#ffffff', 10, 200)
   private haze = new T.Color()
   private deep = WATER_FOG
-  private mix: SkyMix
+  private mix!: SkyMix
   private frustum = new T.Frustum()
   private matrix = new T.Matrix4()
   /** Holds a kart with its wings, or with the eagle above it. */
@@ -90,26 +100,49 @@ export class GpWorld {
   /** Cameras served in the last frame, and so far in this one. */
   private panes = 0
   private served = 0
-  private plot: Plot
+  private plot!: Plot
   private grass: Grass | null = null
   private shadows: SunShadow | null = null
   private finish: Finish | null = null
   private film = blankFinishing()
+  /** How much of the film's work is left out to keep the game smooth. */
+  trim: Trim = 0
+  /** What each pane gets of it in this frame. */
+  private share: PaneFilm | null = null
+  /** Frames since the shadows of the scenery were last drawn. */
+  private still = 99
   private subject = new T.Vector3()
 
-  constructor(track: GpTrack, opts: GpWorldOpts = {}) {
+  constructor(track: GpTrack, opts: GpWorldOpts = {}, run: Run = rush) {
     this.track = track
     this.caps = capsOf(!!opts.phone, opts.quality)
     this.reduced = !!opts.reducedMotion
     const { phone, film } = this.caps
     look.fine = !!film
-    look.taps = film?.taps ?? 4
     // Everything is placed in world space, so three need not walk the scene.
     this.scene.matrixWorldAutoUpdate = false
     this.scene.fog = this.fog
+    run(this.raise(track, opts, phone, film))
+  }
 
+  /**
+   * The same in slices, with time for the browser in between. Nothing else may
+   * be built or drawn from this folder until it is done.
+   */
+  static steps(track: GpTrack, opts: GpWorldOpts = {}): Steps<GpWorld> {
+    return patiently((run) => new GpWorld(track, opts, run))
+  }
+
+  /** Builds everything. */
+  private *raise(
+    track: GpTrack,
+    opts: GpWorldOpts,
+    phone: boolean,
+    film: Film | null,
+  ): Steps<void> {
     const signs = new Signs()
-    const { plot, stage, theme, surface } = plotCourse(track, this.caps, signs)
+    const plan = yield* plotSteps(track, this.caps, signs)
+    const { plot, stage, theme, surface } = plan
     this.theme = theme
     this.bounds = stage.land
     this.surface = surface
@@ -120,28 +153,43 @@ export class GpWorld {
     this.plot = plot
     opts.dress?.(stage)
     // Christmas lights shine on the course too, so they come before the lamps.
-    const trim = opts.holiday && plotFestive(stage, theme)
-    plot.lamps.build()
-    this.scenery = new Scenery(plot, this.caps.detail, phone, SIGHTS[track.key])
+    const trim = opts.holiday && (yield* plotFestive(stage, theme))
+    yield 'decks'
+    yield* plot.lamps.paint()
+    yield 'lamps'
+    const { detail } = this.caps
+    this.scenery = yield* patiently(
+      (run) => new Scenery(plot, detail, phone, SIGHTS[track.key], run),
+    )
+    yield 'scenery'
     if (trim) {
-      this.festive = new Scenery(trim, this.caps.detail, phone)
+      this.festive = yield* patiently(
+        (run) => new Scenery(trim, detail, phone, undefined, run),
+      )
       this.scene.add(this.festive.mesh)
     }
     this.signs = signs.build()
+    yield 'signs'
     this.water = buildWater(stage, theme, SIGHTS[track.key]?.water)
     this.sky = buildSky(this.mix, theme.sky.horizon)
+    yield 'water'
     this.hazards = stageCast(track, theme.cast(stage, phone))
+    yield 'cast'
     this.pickups = buildPickups(track, phone)
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
     if (film) {
       const { solid } = this.scenery
-      this.grass = new Grass(solid, track, plot.turf, film.grass)
+      yield 'effects'
+      this.grass = yield* patiently(
+        (run) => new Grass(solid, track, plot.turf, film.grass, run),
+      )
       this.scene.add(this.grass.mesh)
       const floor = new T.Box2()
       for (const p of track.samples)
         floor.expandByPoint(new T.Vector2(p.x, p.z))
       floor.expandByScalar(48)
       this.shadows = new SunShadow(solid, floor, film.sun, film.near)
+      yield 'shadows'
     }
     this.scene.add(
       this.scenery.mesh,
@@ -159,6 +207,7 @@ export class GpWorld {
       k.rig.shine.value = 0.8
       this.karts.push(k)
       k.rig.addTo(this.scene)
+      yield 'kart'
     }
     this.scene.updateMatrixWorld(true)
     this.weather(1, 0)
@@ -176,7 +225,8 @@ export class GpWorld {
     this.applyViewFog(on)
   }
 
-  update(race: Race, frameMs: number) {
+  /** `panes` is how many cameras will be served, if that is known. */
+  update(race: Race, frameMs: number, panes = 0) {
     const gp = race.gp
     if (!gp) return
     const fresh = !this.race || race.tick < this.race.tick
@@ -185,16 +235,19 @@ export class GpWorld {
     this.time += dt
     const t = this.time
     clock.uTime.value = t
-    const lap = Math.max(1, gp.leaderLap || 1)
-    this.weather(this.previewLap || lap, fresh ? 0 : dt)
+    // A preview shows the hazards of its lap too, not only the weather.
+    const lap = this.previewLap || Math.max(1, gp.leaderLap || 1)
+    this.weather(lap, fresh ? 0 : dt)
 
     if (this.served) this.panes = this.served
     this.served = 0
-    const panes =
+    const many =
+      panes ||
       this.panes ||
       race.karts.filter((k) => !race.views || race.views.includes(k.seat))
         .length
-    this.split = panes > 2 && !this.caps.phone
+    this.split = many > 2 && !this.caps.phone
+    this.plan()
     this.decals.begin()
     this.shells.begin()
     for (const k of gp.karts) {
@@ -240,6 +293,16 @@ export class GpWorld {
     this.grass?.update(this.mix.hemiSky, this.day.skyPower, gp.karts)
   }
 
+  /** Decides what each pane gets of the film's work. */
+  private plan() {
+    const { film } = this.caps
+    this.still++
+    if (!film) return
+    this.share = paneFilm(film, this.split, this.trim)
+    lit.uSoft.value = this.share.soft ? 1 : 0
+    if (!this.share.moving) lit.uNear.value = 0
+  }
+
   /** A soft shadow straight below, on the road or on the river. */
   private shadow(k: GpKart) {
     const { track } = this
@@ -277,7 +340,7 @@ export class GpWorld {
       // The sun draws the true shadow. This one is for contact, and for where
       // a kart in the air will land.
       Math.max(0.28, 0.72 - high * 0.03) *
-        (this.shadows ? Math.min(1, 0.55 + high * 0.2) : 1),
+        (this.share?.moving ? Math.min(1, 0.55 + high * 0.2) : 1),
     )
   }
 
@@ -347,7 +410,7 @@ export class GpWorld {
     const whole = this.split ? detail : Infinity
     this.scenery.view(cam, horizon, whole, bin, pane)
     if (this.grass && !this.under)
-      this.grass.view(cam, this.frustum, pane, this.split ? 0.6 : 1)
+      this.grass.view(cam, this.frustum, pane, this.share?.grass)
     else if (this.grass) this.grass.mesh.visible = false
     this.festive?.view(cam, horizon, detail, -1, pane)
     this.water.view(cam, far, this.under ? 1 : 0, bin)
@@ -378,21 +441,120 @@ export class GpWorld {
       return
     }
     this.finish ??= new Finish(film.samples, film.bloom)
-    if (this.shadows) {
-      this.shadows.refresh(gl, this.mix.dir)
-      // What moves is most worth a shadow a little ahead of the lens.
-      cam.getWorldDirection(this.subject)
-      this.subject.y *= 0.5
-      this.subject.normalize().multiplyScalar(17).add(cam.position)
-      this.shadows.follow(gl, this.scene, this.mix.dir, this.subject)
-    }
+    this.shade(gl, cam)
     this.finish.begin(gl, w, h)
     gl.render(this.scene, cam)
     const { film: f, under } = this
     this.day.grade(f, under)
     f.wobble = under && !this.reduced ? 0.0022 : 0
     f.time = this.time
-    this.finish.end(gl, left, bottom, w, h, f)
+    this.finish.end(gl, left, bottom, w, h, f, this.share?.bloom)
+  }
+
+  /** Brings the shadows up to date for the pane that comes next. */
+  private shade(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+    if (!this.shadows) return
+    // While the sun moves from one lap to the next, a few times a second will
+    // do for all the shadows of the scenery.
+    if (
+      this.still > (this.split || this.trim ? 7 : 4) &&
+      this.shadows.refresh(gl, this.mix.dir)
+    )
+      this.still = 0
+    if (this.share?.moving === false) return
+    // What moves is most worth a shadow a little ahead of the lens.
+    cam.getWorldDirection(this.subject)
+    this.subject.y *= 0.5
+    this.subject.normalize().multiplyScalar(17).add(cam.position)
+    this.shadows.follow(gl, this.scene, this.mix.dir, this.subject)
+  }
+
+  /**
+   * Makes every shader, buffer and texture that a race may ask for, so that
+   * none of them holds up a frame later. Call it while nobody drives, before
+   * the panes are drawn. Later calls cost next to nothing.
+   */
+  warm(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+    this.aside(gl)
+    // All shaders at once: drivers build them side by side.
+    gl.compile(this.scene, cam)
+    rush(this.rehearse(gl, cam))
+  }
+
+  /** The same without holding up the browser. Draw nothing until it is done. */
+  async warmly(
+    gl: T.WebGLRenderer,
+    cam: T.PerspectiveCamera,
+    alive: () => boolean,
+  ) {
+    const film = this.aside(gl)
+    await Promise.all([
+      gl.compileAsync(this.scene, cam),
+      film && this.finish!.ready(gl),
+      this.shadows?.ready(gl),
+    ])
+    if (!alive()) throw Error('No longer wanted')
+    await stroll(this.rehearse(gl, cam), alive)
+  }
+
+  /** Points the renderer at a few pixels: enough for a driver to get ready. */
+  private aside(gl: T.WebGLRenderer) {
+    const { film } = this.caps
+    gl.setScissor(0, 0, 16, 16)
+    gl.setViewport(0, 0, 16, 16)
+    if (!film || !Finish.supported(gl)) return false
+    this.finish ??= new Finish(film.samples, film.bloom)
+    this.finish.begin(gl, 16, 16)
+    return true
+  }
+
+  /** Draws each thing once, even what no driver has met yet. */
+  private *rehearse(
+    gl: T.WebGLRenderer,
+    cam: T.PerspectiveCamera,
+  ): Steps<void> {
+    const { scene } = this
+    const undo: (() => void)[] = []
+    const cast: T.Object3D[] = []
+    scene.traverse((o) => {
+      const { visible, frustumCulled } = o
+      o.visible = true
+      o.frustumCulled = false
+      undo.push(() => Object.assign(o, { visible, frustumCulled }))
+      if (!(o instanceof T.Mesh)) return
+      cast.push(o)
+      const geo = o.geometry as T.InstancedBufferGeometry
+      if (o instanceof T.InstancedMesh && !o.count) {
+        o.count = 1
+        undo.push(() => (o.count = 0))
+      }
+      if (geo.isInstancedBufferGeometry && !geo.instanceCount) {
+        geo.instanceCount = 1
+        undo.push(() => (geo.instanceCount = 0))
+      }
+      if (Array.isArray(o.material) && !geo.groups.length) {
+        geo.addGroup(0, 3, 0)
+        undo.push(() => geo.clearGroups())
+      }
+    })
+    if (this.aside(gl)) {
+      yield 'rehearsal'
+      this.shadows?.refresh(gl, this.mix.dir)
+      yield 'first sun map'
+      this.shade(gl, cam)
+      yield 'first shadows'
+      this.aside(gl)
+    }
+    for (const o of cast) o.visible = false
+    for (const o of cast) {
+      o.visible = true
+      gl.render(scene, cam)
+      o.visible = false
+      yield 'first ' + o.type
+    }
+    if (this.finish) this.finish.end(gl, 0, 0, 16, 16, this.film)
+    gl.setRenderTarget(null)
+    for (const f of undo) f()
   }
 
   camera(
@@ -464,6 +626,7 @@ export class GpWorld {
   private weather(lap: number, dt: number) {
     const { mix } = this
     if (!mix.step(lap, dt || 1, !dt)) return
+    if (!dt) this.still = 99
     this.haze.set(this.deep.color).lerp(mix.fog, 0.12)
     this.day.refresh()
     this.water.tint(mix.sun)
@@ -484,3 +647,21 @@ export class GpWorld {
 
 export type { GpQuality }
 export { capsOf }
+export { Pace } from './pace'
+export { breathe, longest, stroll } from './steps'
+
+/** Four karts that wait on the grid, for trying out how fast this draws. */
+export function gridOf(track: GpTrack): Race {
+  const race = createRace([0, 1, 2, 3], 1)
+  const all = [0, 1, 2, 3]
+  initGp(race, track, {
+    klass: 'gp',
+    laps: 3,
+    hazards: true,
+    tune: defaultTune(),
+    liveTune: false,
+    assists: all.map(() => false),
+    autoGas: all.map(() => false),
+  })
+  return race
+}

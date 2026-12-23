@@ -1,0 +1,47 @@
+// The last lap has a rocket. This file knows when it leaves.
+import type { GpKart } from '../../../../gp/types'
+import { clamp } from '../../mesh'
+
+/** The launch pad: a platform in the shallows, south of the bluff. */
+export const PAD = { x: -58, y: 3.4, z: 156 } as const
+
+/** Seconds from the start of the count to the moment that it leaves. */
+const COUNT = 5
+/** The count starts when somebody on the last lap comes up for air. */
+const START = 985
+
+let began = -1
+let last = -1
+
+/** Looks at the race once a frame. Nothing here goes back into it. */
+export function watch(karts: readonly GpKart[], tick: number, lap: number) {
+  // A new race, or a jump backwards in one.
+  if (tick < last || lap < 3) began = -1
+  last = tick
+  if (began >= 0 || lap < 3) return
+  if (
+    karts.some(
+      (k) => k.lap > 3 || (k.lap === 3 && k.wrapS > START && k.wrapS < 1290),
+    )
+  )
+    began = tick
+}
+
+/** Seconds since it left: negative while it counts, null before that. */
+export function flight(tick: number) {
+  if (began < 0) return null
+  return (tick - began) / 60 - COUNT
+}
+
+/** Where it is, `t` seconds after it left. It leans over the course. */
+export function climb(t: number) {
+  const u = Math.max(0, t)
+  const up = 2.4 * u * u + 0.18 * u * u * u
+  const lean = clamp((u - 2.4) / 6, 0, 1)
+  return {
+    x: PAD.x + 5 * lean * lean * u,
+    y: PAD.y + up,
+    z: PAD.z - 16 * lean * lean * u,
+    lean: lean * 0.62,
+  }
+}

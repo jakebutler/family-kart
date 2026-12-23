@@ -159,8 +159,12 @@ export class Bag {
   vert(x: number, y: number, z: number, c: T.Color, shade = 1) {
     const i = this.pos.length / 3
     if (this.set) {
-      v3.set(x, y, z).applyMatrix4(this.frame)
-      this.pos.push(v3.x, v3.y, v3.z)
+      const m = this.frame.elements
+      this.pos.push(
+        m[0] * x + m[4] * y + m[8] * z + m[12],
+        m[1] * x + m[5] * y + m[9] * z + m[13],
+        m[2] * x + m[6] * y + m[10] * z + m[14],
+      )
     } else this.pos.push(x, y, z)
     const k = shade * this.shade
     this.col.push(c.r * k, c.g * k, c.b * k)

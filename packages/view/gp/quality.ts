@@ -1,3 +1,5 @@
+import type { Trim } from './governor'
+
 export type GpQuality = 'high' | 'medium' | 'low'
 
 export type GpCaps = {
@@ -27,6 +29,32 @@ export type Film = {
   bloom: number
   /** Tufts of grass in each pane at most. */
   grass: number
+}
+
+/** What one pane gets of the film, which can change from frame to frame. */
+export type PaneFilm = {
+  /** Nine fetches for the shadows of the scenery, or four. */
+  soft: boolean
+  /** Do karts and hazards cast shadows that move? */
+  moving: boolean
+  bloom: number
+  /** Share of the grass that grows here. */
+  grass: number
+}
+
+/**
+ * A pane that is one of three or four shows less detail, and one step less of
+ * bloom reaches just as far across it. `trim` is how much more must go to keep
+ * the game smooth. None of it needs a new shader or a new target.
+ */
+export function paneFilm(film: Film, split: boolean, trim: Trim): PaneFilm {
+  const small = split ? 1 : 0
+  return {
+    soft: film.taps === 9 && !split && !trim,
+    moving: trim < 2,
+    bloom: Math.max(2, film.bloom - small - trim),
+    grass: [1, 0.55, 0.3][trim] * (split ? 0.5 : 1),
+  }
 }
 
 export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {

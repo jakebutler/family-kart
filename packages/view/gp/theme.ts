@@ -30,6 +30,8 @@ export type Look = {
   shoulder: (p: GpSample, side: number) => string
   /** Texture of the shoulder. Leaves, unless the road is wood or under water. */
   shoulderKind?: number
+  /** Light of its own, 0 to 1. About 0.15 for floors that no daylight meets. */
+  glow?: number
 }
 
 /** One step of the ground beside the road, from its edge outward. */
@@ -112,6 +114,14 @@ export type ThemeFx = {
   ambient?(karts: readonly GpKart[], f: Frame): void
 }
 
+/**
+ * Draws a part of the course. Work that takes long is best given as a list, or
+ * as a generator that yields a name after each section: phones are answered and
+ * buttons react in between.
+ */
+export type Act =
+  ((stage: Stage) => void | Generator<string, void>) | readonly Act[]
+
 /** Everything that makes one course look like a place. */
 export type Theme = {
   key: string
@@ -170,16 +180,16 @@ export type Theme = {
   /** Draws a solid island. Return false for the usual boulder. */
   block?(stage: Stage, b: GpBlock): boolean
   /** Trees and plants. Comes before buildings, so that shadows fall right. */
-  plant(stage: Stage): void
+  plant: Act
   /** Buildings, signs, crowds and jokes. */
-  build(stage: Stage): void
+  build: Act
   /**
    * Christmas decorations, in a mesh of their own: strings of lights, wreaths,
    * a tree. Only drawn when the holiday switch is on.
    */
-  festive?(stage: Stage): void
+  festive?: Act
   /** The parts of hazards that stand still: rails, vents, posts. */
-  fixtures?(stage: Stage): void
+  fixtures?: Act
   /** Everything that moves: hazards, animals, traffic. */
   cast(stage: Stage, phone: boolean): Cast
   water?: {
@@ -187,6 +197,8 @@ export type Theme = {
     wide?(s: number, side: number): number
     /** Foam on the surface, 0 to 1. `edge` is metres from the left bank. */
     foam?(s: number, edge: number): number
+    /** Open sea: no weir where it starts and no foam along its sides. */
+    calm?: boolean
     /** Drawn before the surface: what shows through it. */
     behind?(sheet: Sheet, stage: Stage): void
     /** Drawn after the surface. */

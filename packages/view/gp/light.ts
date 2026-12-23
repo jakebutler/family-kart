@@ -10,8 +10,6 @@ import * as T from 'three'
 export const look = {
   /** Shadows and rich surfaces. Phones go without. */
   fine: false,
-  /** Texture fetches for each soft shadow: 9 or 4. */
-  taps: 9 as 9 | 4,
   /** Does this course have lamps? */
   lamps: false,
 }
@@ -37,6 +35,8 @@ export const lit = {
   uNearMap: { value: null as T.Texture | null },
   uNearMat: { value: new T.Matrix4() },
   uNear: { value: 0 },
+  /** 1 for nine fetches in each shadow, 0 for four. */
+  uSoft: { value: 0 },
   /**
    * Seen from above: height averaged over a small and a wide circle, then the
    * height of the bed under water.
@@ -57,7 +57,6 @@ export const lit = {
 export function litDefines() {
   const d: Record<string, string> = {}
   if (look.fine) d.FINE = ''
-  if (look.fine && look.taps === 9) d.SOFT = ''
   if (look.lamps) d.LAMPS = ''
   return d
 }
@@ -121,7 +120,7 @@ vec3 skyAt(vec3 d) {
 #ifdef FINE
 uniform highp sampler2DShadow uSunMap, uNearMap;
 uniform mat4 uSunMat, uNearMat;
-uniform float uNear, uOpenOn;
+uniform float uNear, uSoft, uOpenOn;
 uniform sampler2D uOpen;
 uniform vec4 uOpenBox;
 float shade4(highp sampler2DShadow map, vec3 q) {
@@ -167,12 +166,7 @@ float sunAt(vec3 p, vec3 n) {
   float side = clamp(dot(n, uSunDir), 0.0, 1.0);
   float open = 1.0;
   vec3 q = (uSunMat * vec4(p + n * (0.1 + 0.3 * (1.0 - side)), 1.0)).xyz;
-  if (inside(q))
-  #ifdef SOFT
-    open = shade9(uSunMap, q);
-  #else
-    open = shade4(uSunMap, q);
-  #endif
+  if (inside(q)) open = uSoft > 0.5 ? shade9(uSunMap, q) : shade4(uSunMap, q);
   if (uNear > 0.0 && open > 0.0) {
     q = (uNearMat * vec4(p + n * (0.03 + 0.07 * (1.0 - side)), 1.0)).xyz;
     if (inside(q)) {

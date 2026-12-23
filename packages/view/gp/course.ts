@@ -4,6 +4,7 @@ import { type Land, reach, rocky } from './land'
 import { Bag, blendInk, ease, hash, hash2, ink, KIND } from './mesh'
 import type { Stage } from './stage'
 import { RoadSurface } from './surface'
+import type { Steps } from './steps'
 import type { Beam, Look, Rung, Span, Theme } from './theme'
 import type { Plot } from './world'
 
@@ -77,6 +78,7 @@ function road(
     const from = near.idx.length
     near.kind = l.kind
     near.wet = wet
+    near.glow = far.glow = l.glow ?? 0
     const w = (p: GpSample, u: number) => u * (u < 0 ? p.leftW : p.rightW)
     for (let k = 0; k + 1 < LANES.length; k++) {
       const u0 = LANES[k]
@@ -130,7 +132,11 @@ function road(
     near.kind = KIND.plain
     near.wet = 0
 
-    if (i % 2) continue
+    near.glow = 0
+    if (i % 2) {
+      far.glow = 0
+      continue
+    }
     const c = track.samples[(i + 2) % n]
     far.wet = wet
     far.kind = l.kind
@@ -148,6 +154,7 @@ function road(
     }
     far.kind = KIND.plain
     far.wet = 0
+    far.glow = 0
   }
 }
 
@@ -781,7 +788,7 @@ export function boulder(
 const GRID = 11
 
 /** Rolling ground, sorted into the stretch of road that it lies nearest to. */
-function terrain({ land, plot }: Stage, theme: Theme) {
+function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
   const pad = 150
   const x0 = land.x0 - pad
   const z0 = land.z0 - pad
@@ -797,7 +804,8 @@ function terrain({ land, plot }: Stage, theme: Theme) {
     steep: number
   }
   const nodes: Node[] = []
-  for (let j = 0; j <= nz; j++)
+  for (let j = 0; j <= nz; j++) {
+    yield 'heights'
     for (let i = 0; i <= nx; i++) {
       const wob = i > 0 && j > 0 && i < nx && j < nz ? 3.4 : 0
       const x = x0 + i * GRID + (hash2(i, j) - 0.5) * wob
@@ -805,7 +813,8 @@ function terrain({ land, plot }: Stage, theme: Theme) {
       const hit = land.nearest(x, z, true)
       const p = hit.p
       const y = land.height(x, z)
-      const under = !!spanAt(theme, p.s)
+      const span = spanAt(theme, p.s)
+      const under = !!span
       const foot = p.y - p.ny * hit.side * reach(p, hit.side)
       const step = Math.abs(land.bank(p, hit.side) - foot)
       const sink = under ? 0 : 2.4 * (1 - ease(1, 11, hit.d))
@@ -815,12 +824,14 @@ function terrain({ land, plot }: Stage, theme: Theme) {
         x,
         y: Math.min(y - sink, lid),
         z,
-        d: hit.d,
+        // Where there is no road, nothing hides the ground.
+        d: span?.open ? Math.max(0, hit.d) : hit.d,
         s: p.s,
         cut: !under && step > 1.4 && hit.d < 2.5,
         steep: 0,
       })
     }
+  }
   const tri = (a: Node, b: Node, c: Node) => {
     if (a.cut || b.cut || c.cut) return
     // Hidden entirely below the road.
@@ -864,7 +875,8 @@ function terrain({ land, plot }: Stage, theme: Theme) {
     })
   }
   const row = nx + 1
-  for (let j = 0; j < nz; j++)
+  for (let j = 0; j < nz; j++) {
+    yield 'ground'
     for (let i = 0; i < nx; i++) {
       const a = nodes[j * row + i]
       const b = nodes[j * row + i + 1]
@@ -878,15 +890,19 @@ function terrain({ land, plot }: Stage, theme: Theme) {
         tri(a, d, b)
       }
     }
+  }
 }
 
-export function buildCourse(stage: Stage, theme: Theme) {
+export function* buildCourse(stage: Stage, theme: Theme): Steps<RoadSurface> {
   const surface = new RoadSurface()
-  terrain(stage, theme)
+  yield* terrain(stage, theme)
   road(stage, theme, surface)
   startLine(stage)
+  yield 'road'
   verges(stage, theme)
+  yield 'verges'
   rails(stage, theme)
+  yield 'rails'
   for (const span of theme.spans ?? []) {
     if (span.body === 'timber') trestleLegs(stage, span)
     if (span.body === 'slab') slab(stage, span)

@@ -26,6 +26,8 @@ export class Land {
   private marks: Mark[]
   /** Those that lie on the ground, and so shape it. */
   private ground: Mark[]
+  /** The most that a road reaches to one side. */
+  private widest: number
   private casters = new Map<number, number[]>()
 
   constructor(
@@ -51,6 +53,7 @@ export class Land {
         hr: this.bank(p, 1),
       })
     }
+    this.widest = Math.max(...this.marks.map((m) => Math.max(m.l, m.r)))
     const high = theme.spans?.filter((b) => b.aloft) ?? []
     this.ground = high.length
       ? this.marks.filter(
@@ -81,15 +84,20 @@ export class Land {
     let best = Infinity
     let hit = marks[0]
     let side = 1
+    // No mark farther off than this can still win.
+    let limit = Infinity
     for (const m of marks) {
       const dx = x - m.p.x
       const dz = z - m.p.z
+      if (dx * dx + dz * dz > limit) continue
       const lat = -(dx * m.p.nx + dz * m.p.nz)
       const d = Math.hypot(dx, dz) - (lat < 0 ? m.l : m.r)
       if (d < best) {
         best = d
         hit = m
         side = lat < 0 ? -1 : 1
+        const far = Math.max(0, d + this.widest) + 0.01
+        limit = far * far
       }
     }
     return { p: hit.p, d: best, side }

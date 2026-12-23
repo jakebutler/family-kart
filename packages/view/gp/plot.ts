@@ -4,12 +4,24 @@ import { Land } from './land'
 import type { GpCaps } from './quality'
 import type { Signs } from './signs'
 import { Stage } from './stage'
-import type { Theme } from './theme'
+import { rush, type Steps } from './steps'
+import type { Act, Theme } from './theme'
 import { themeOf } from './themes'
 import { Plot } from './world'
 
+function* act(name: string, part: Act, stage: Stage): Steps<void> {
+  if (typeof part !== 'function') {
+    for (const [i, one] of part.entries())
+      yield* act(`${name} ${i}`, one, stage)
+    return
+  }
+  const more = part(stage)
+  if (more) yield* more
+  yield name
+}
+
 /** Builds the shapes of everything that stands still. */
-export function plotCourse(
+export function* plotSteps(
   track: GpTrack,
   caps: GpCaps,
   signs: Signs,
@@ -19,19 +31,30 @@ export function plotCourse(
   const plot = new Plot(track)
   const stage = new Stage(track, land, plot, signs, caps)
   // Trees and buildings first: their shadows are painted on the ground.
-  theme.plant(stage)
-  theme.build(stage)
-  theme.fixtures?.(stage)
-  return { land, plot, stage, theme, surface: buildCourse(stage, theme) }
+  yield 'land'
+  yield* act('plants', theme.plant, stage)
+  yield* act('buildings', theme.build, stage)
+  if (theme.fixtures) yield* act('fixtures', theme.fixtures, stage)
+  const surface = yield* buildCourse(stage, theme)
+  return { land, plot, stage, theme, surface }
+}
+
+/** The same, all at once. */
+export function plotCourse(...args: Parameters<typeof plotSteps>) {
+  return rush(plotSteps(...args))
 }
 
 /** Christmas decorations, apart from the scenery that `sights` knows. */
-export function plotFestive(
+export function* plotFestive(
   { track, land, lamps, signs, caps }: Stage,
   theme: Theme,
-) {
+): Steps<Plot | null> {
   if (!theme.festive) return null
   const plot = new Plot(track, lamps)
-  theme.festive(new Stage(track, land, plot, signs, caps))
+  yield* act(
+    'Christmas',
+    theme.festive,
+    new Stage(track, land, plot, signs, caps),
+  )
   return plot
 }
