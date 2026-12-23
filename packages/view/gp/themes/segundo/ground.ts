@@ -168,8 +168,8 @@ export const land: Theme['land'] = { left: LEFT, right: RIGHT, hills }
 export const ground: NonNullable<Theme['ground']> = (x, z, near) => {
   const { seed, y } = near
   const l = inland(x, z)
-  if (y < -0.4) return { color: pick(BED, seed), kind: KIND.rock }
-  if (l < 9) return { color: pick(WETSAND, seed), kind: KIND.road }
+  if (y < -0.4) return { color: pick(BED, seed), kind: KIND.sand }
+  if (l < 9) return { color: pick(WETSAND, seed), kind: KIND.sand }
   if (onApron(x, z) > 0.5 && x < 230 && z > -290)
     return { color: pick(SLAB, seed), kind: KIND.road }
   if (onField(x, z) > 0.4) {
@@ -181,10 +181,10 @@ export const ground: NonNullable<Theme['ground']> = (x, z, near) => {
   if (near.steep) return { color: pick(BLUFF, seed), kind: KIND.rock }
   if (x > -96 && l > 44) return { color: pick(LAWN, seed), kind: KIND.leaf }
   if (l < 44 && noise2(x / 9, z / 9) < 0.78)
-    return { color: pick(SAND, seed), kind: KIND.road }
+    return { color: pick(SAND, seed), kind: KIND.sand }
   return noise2(x / 13 + 5, z / 13) > 0.52
     ? { color: pick(SCRUB, seed), kind: KIND.leaf }
-    : { color: pick(SAND, seed), kind: KIND.road }
+    : { color: pick(SAND, seed), kind: KIND.sand }
 }
 
 const BLACK = '#262b34'
@@ -293,7 +293,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
     kerb: (p) => (every(p, 4) ? C.red : C.white),
   }
   const sand: Look = {
-    kind: KIND.road,
+    kind: KIND.sand,
     paint: (p, u) =>
       Math.abs(Math.abs(u) - 0.4) < 0.12
         ? '#d2b67e'
@@ -301,14 +301,12 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
     kerb: () => null,
     line: null,
     shoulder: (p, side) => pick(SAND, p.i * 3 + side),
-    shoulderKind: KIND.road,
+    shoulderKind: KIND.sand,
   }
   const bed: Look = {
     ...sand,
-    kind: KIND.rock,
     paint: (p, u) => pick(BED, p.i * 1.9 + Math.round(u * 6)),
     shoulder: (p, side) => pick(BED, p.i + side),
-    shoulderKind: KIND.rock,
   }
   const beach: Look = {
     ...sand,
@@ -317,7 +315,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
         ? '#c9a96f'
         : pick(['#dcc186', '#d6ba7e', '#e0c78f'], p.i * 1.3 + u * 5),
   }
-  const leap: Look = { ...beach, paint: hazardTape }
+  const leap: Look = { ...beach, kind: KIND.plain, paint: hazardTape }
   // The bike path that runs the length of the bay.
   const strand: Look = {
     kind: KIND.road,
@@ -417,7 +415,7 @@ export function verge(
   const wet = foot < -0.6
   const tones = wet ? BED : SAND
   const tone = (k: number) => pick(tones, p.i * 1.7 + side * 3 + k * 5.3)
-  const kind = wet ? KIND.rock : KIND.road
+  const kind = KIND.sand
   const lawn = s > 1116
   const green = (k: number) =>
     lawn ? pick(SCRUB, p.i * 1.3 + side * 5 + k * 3.7) : tone(k)

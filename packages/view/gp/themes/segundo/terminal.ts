@@ -19,7 +19,6 @@ import { APRON, FIELD, SLAB } from './ground'
 import { passenger } from './jumbo'
 
 const [H0, H1] = SEGUNDO.hall
-const [BELT0, BELT1] = SEGUNDO.carousel
 /** Height of the hall's ceiling. */
 const CEILING = 18.3
 /** Where the hall opens on the apron, and the front on Main Street. */
@@ -111,7 +110,7 @@ function ceiling(stage: Stage) {
       const lamp = (i === 1 || i === 5) && k % 4 < 3
       return {
         color: lamp ? '#fff4d2' : k % 4 === 3 ? '#cfe3e1' : '#f4efe2',
-        glow: lamp ? 1 : 0.4,
+        glow: lamp ? 1 : 0.34,
       }
     },
     { base: 0 },
@@ -979,8 +978,24 @@ export function terminal(stage: Stage) {
   strips(stage, H1 + 0.6, 10, FIELD, 15.4, [C.yellow, '#262b34'])
   scanner(stage)
   hallSigns(stage)
+  // Tubes along the ceiling, and a lamp over every chute.
+  for (let s = H0 + 6; s < H1; s += 9) {
+    const p = between(stage, s)
+    for (const lat of p.leftW > 12 ? [-10, 9] : [-4.8, 4.8])
+      stage.lamp(across(stage, s, lat), '#fff0cc', 10, 0.8, 6.5)
+  }
+  stage.lamp(across(stage, 236, -6), '#5dff9a', 7, 1.6, 3)
+  stage.lamp(across(stage, 236, 6), '#5dff9a', 7, 1.6, 3)
   apron(stage)
   boarding(stage)
+  for (const x of [-9, 9]) stage.lamp(across(stage, 100, x), '#ffb347', 14, 1.6, 7)
+  stage.lamp(across(stage, 96, 0), '#ffd98a', 16, 1.2, 9)
+  for (let x = -46; x < 72; x += 18)
+    if (Math.abs(x + 8) > 14)
+      stage.lamps.add(x, 17, FRONT + 7, '#ffd9a0', 14, 1)
+  for (let s = 306; s < 380; s += 12)
+    stage.lamp(across(stage, s, 0), '#ffe2ae', 13, 1, 7)
+  stage.lamp(across(stage, 268, 8), '#ffb347', 14, 1.2, 6)
   const at: Site = anywhere(stage, TOWER.x, FIELD, TOWER.z)
   stage.stand(at, tower)
   stage.land.cast(TOWER.x, TOWER.z, 9, 8, 0.4)
@@ -1013,5 +1028,3 @@ export function heaps(stage: Stage) {
   pile(anywhere(stage, 88, APRON - 0.1, -180), 6, 21)
   pile(anywhere(stage, 128, APRON - 0.1, -196), 6, 41)
 }
-void BELT0
-void BELT1

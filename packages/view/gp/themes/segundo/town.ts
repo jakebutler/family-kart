@@ -320,7 +320,15 @@ function shops(stage: Stage) {
     const at = stage.site(o.s, o.side * LINE, stage.sample(o.s).y + 0.02)
     stage.stand(at, (b, far) => shop(b, far, o))
     stage.letter(at, o.name, o.h - 0.55, 0.36, o.w * 0.92, 1.5, o.style)
-    stage.land.cast(at.x - o.side * -4, at.z, o.w * 0.6, 5, 0.35)
+    stage.land.cast(at.x + o.side * 4, at.z, o.w * 0.6, 5, 0.35)
+    const look = o.style
+    stage.lamp(
+      stage.site(o.s, o.side * (LINE - 2), stage.sample(o.s).y),
+      typeof look === 'object' && look.lit ? look.ink : '#ffd9a0',
+      10,
+      1.4,
+      4.4,
+    )
   }
   // The marquee of the music hall.
   const hall = stage.site(17, -LINE, stage.sample(17).y)
@@ -430,6 +438,7 @@ function layover(stage: Stage) {
   const at = stage.site(65, -LINE - 1.6, stage.sample(65).y)
   stage.stand(at, lounge)
   stage.land.cast(at.x, at.z, 11, 5, 0.4)
+  stage.lamp(stage.site(65, -LINE + 2, stage.sample(65).y), '#ff8fc0', 13, 1.7, 5)
   stage.letter(at, 'LAYOVER LOUNGE', 7.2, 0.9, 12, 2.4, neon('#2a1746', '#ff9ecb'))
   stage.letter(at, 'STEVE & MARY', 5.2, 3.9, 7, 1, {
     back: '#fff3dc',
@@ -708,7 +717,7 @@ function kerbside(stage: Stage) {
     [1256, 14.4, 10],
   ]) {
     const at = stage.site(s, lat)
-    stage.stand(at, (b, far) => palm(b, far, tall, s + lat))
+    stage.stand(at, (b, far) => palm(b, far, tall, Math.round(Math.abs(s + lat))))
     stage.land.cast(at.x, at.z, 2.6, 8, 0.3)
   }
   for (const [s, side] of [
@@ -724,6 +733,7 @@ function kerbside(stage: Stage) {
   ]) {
     const at = stage.site(s, side * 12, stage.sample(s).y)
     stage.stand(at, (b, far) => streetLamp(b, far, C.deep, 6, 1.6))
+    stage.lamp(at, '#ffc27a', 17, 1.1, 5)
   }
   const looks: CarLook[] = ['fifties', 'beetle', 'pickup', 'van']
   for (const [s, lat, n] of [
@@ -809,6 +819,7 @@ function grid(stage: Stage) {
     stage.land.cast(at.x, at.z, 7, 4, 0.4)
   }
   stage.over(0, 'JETSTREAM GP', 'check', 7.6, 14, 2.9, C.teal)
+  stage.lamp(across(stage, 1296, 0), '#fff0cc', 18, 1.3, 8)
   stage.signs.add(
     'ARRIVALS ARE ALSO DEPARTURES',
     { back: '#141a24', edge: C.orange, ink: '#ffb52e', lit: true },
@@ -963,6 +974,7 @@ export function town(stage: Stage) {
   refinery(stage)
   const sauce = anywhere(stage, 66, null, -48)
   stage.stand(sauce, saucer)
+  stage.lamp(sauce, '#ff9a5a', 34, 1.6, 9)
   stage.land.cast(sauce.x, sauce.z, 12, 12, 0.35)
   const tank = { ...anywhere(stage, -46, null, 14), s: 1282 }
   stage.stand(tank, waterTower)

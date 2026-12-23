@@ -2,7 +2,7 @@
 // aisle or up the stairs, and out of the open nose.
 import { SEGUNDO } from '../../../../gp/courses/segundo'
 import { type Bag, hash, ink, KIND } from '../../mesh'
-import { ball, lathe, pipe, plate } from '../../shapes'
+import { lathe } from '../../shapes'
 import type { Site, Stage } from '../../stage'
 import {
   type Along,
@@ -105,7 +105,7 @@ function skin(stage: Stage) {
     (i, k) => {
       const row = i < n ? i : n * 2 - 1 - i
       if (pane(row, k)) return null
-      return { color: bands[row], shade: 0.8 + row * 0.022 }
+      return { color: bands[row], shade: 0.8 + row * 0.022, kind: KIND.gloss }
     },
     { along: line, far: false },
   )
@@ -923,6 +923,12 @@ export function jumbo(stage: Stage) {
   lounge(stage)
   cabin(stage)
   slide(stage)
+  // Light from the ceiling, warm in the cabin and orange in the lounge.
+  for (let s = TAIL + 4; s < NOSE; s += 12) {
+    stage.lamp(seat(s, -4.4), '#ffd9a0', 11, 1, 6.4)
+    stage.lamp(seat(s + 6, 6), '#ff9a4a', 10, 1.1, 8.4)
+  }
+  stage.lamp(seat(NOSE + 10, 0), '#ffc42e', 16, 1.4, 6)
   // Its name, along both sides.
   for (const side of [-1, 1]) {
     const at = seat(436, side * 13.1, 8.4)
@@ -944,8 +950,4 @@ export function jumbo(stage: Stage) {
       false,
     )
   }
-  void ball
-  void pipe
-  void plate
-  void KIND
 }

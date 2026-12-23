@@ -1,7 +1,7 @@
 // The runway and all that stands around it.
 import { SEGUNDO } from '../../../../gp/courses/segundo'
-import { type Bag, hash, KIND } from '../../mesh'
-import { ball, hang, lathe, pipe, plate } from '../../shapes'
+import { type Bag, hash } from '../../mesh'
+import { lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { fan } from '../../kit'
 import {
@@ -14,7 +14,7 @@ import {
   pave,
   stripe,
 } from './draw'
-import { APRON, FIELD, SLAB } from './ground'
+import { APRON, FIELD } from './ground'
 import { hangarLine } from './jumbo'
 import { FLEET, parked } from './planes'
 
@@ -99,8 +99,25 @@ function lights(stage: Stage) {
   for (let s = R0 + 4; s < LIP; s += 8)
     for (const side of [-1, 1]) {
       const y = between(stage, s).y + 0.44
-      lamp(s, side * 14.9, s > 606 ? '#ff5a3a' : '#fff3c4', y, 0.3)
-      if (s < 640) lamp(s + 4, side * 31.4, '#4a8dff', FIELD + 0.1, 0.34)
+      lamp(s, side * 14.9, s > 606 ? '#ff4a2a' : '#ffd25a', y, 0.3)
+      if (Math.round((s - R0) / 8) % 2 === (side < 0 ? 0 : 1))
+        stage.lamp(
+          across(stage, s, side * 14.4),
+          s > 606 ? '#ff5a2a' : '#ffdf9a',
+          12,
+          1.2,
+          1.4,
+        )
+      if (s < 640) {
+        lamp(s + 4, side * 31.4, '#2f6bff', FIELD + 0.1, 0.34)
+        stage.lamp(
+          across(stage, s + 4, side * 31.4, FIELD - between(stage, s + 4).y),
+          '#2f6bff',
+          9,
+          1,
+          1.2,
+        )
+      }
     }
   for (let i = -6; i <= 6; i++)
     if (Math.abs(i) > 0) lamp(514.6, i * 2, '#4dff8a', 19.66, 0.16)
@@ -244,6 +261,8 @@ function sheds(stage: Stage) {
     const at = seat(SHED.s, side * SHED.mouth, FIELD + 0.1 - 25)
     const site = { ...at, yaw: at.yaw + (side * Math.PI) / 2 }
     const base = side < 0 ? 9.6 : 2
+    stage.lamps.add(at.x, FIELD + 12, at.z, '#ffcf8a', 34, 1.6)
+    stage.lamps.add(at.x, FIELD + 9, at.z + side * -22, '#ffcf8a', 30, 1.6)
     stage.stand({ ...site, yaw: site.yaw + Math.PI }, (b, far) =>
       shed(b, far, base),
     )
@@ -509,7 +528,8 @@ function masts(stage: Stage) {
     [70, -168, FIELD],
     [24, -182, FIELD],
     [-26, -186, FIELD],
-  ])
+  ]) {
+    stage.lamps.add(x, y + 14, z, '#ffeccb', 30, 1.5)
     stage.stand(anywhere(stage, x, y, z), (b, far) => {
       b.tube('#dfe5ea', 0, -0.3, 0, 0.36, 0, 17, 0, 0.18, far ? 4 : 7)
       b.box('#5b6675', 0, 17, 0, 4.6, 0.5, 0.8)
@@ -518,6 +538,7 @@ function masts(stage: Stage) {
       for (const s of [-1.6, 0, 1.6]) b.box('#fff6d8', s, 16.7, -0.5, 1.2, 0.8, 0.3)
       b.glow = 0
     })
+  }
 }
 
 export function airfield(stage: Stage) {
@@ -528,9 +549,4 @@ export function airfield(stage: Stage) {
   sides(stage)
   guests(stage)
   masts(stage)
-  void ball
-  void hang
-  void pipe
-  void SLAB
-  void KIND
 }
