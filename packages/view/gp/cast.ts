@@ -11,6 +11,8 @@ export type Actor = {
   at: T.Vector3
   radius: number
   live: boolean
+  /** Metres beyond which it is left out. Otherwise the fog decides. */
+  reach?: number
 }
 
 export type Cast = {
@@ -46,6 +48,8 @@ export type Role = {
   radius: number
   /** Show it even when it neither warns nor hits. */
   always?: boolean
+  /** Metres beyond which it is left out, for small things and hidden ones. */
+  reach?: number
   /** Moves its joints. It already stands where the hazard is. */
   play?(o: T.Object3D, p: GpHazardPose, f: Frame, memory: Memory): void
 }
@@ -77,7 +81,7 @@ export function castRoles(
     const role = roles[roleOf(h)]
     if (!role) continue
     mine.set(h.id, {
-      a: actor(role.make, phone, role.radius),
+      a: { ...actor(role.make, phone, role.radius), reach: role.reach },
       role,
       m: { x: 0, z: 0, far: 0, a: 0, b: 0 },
     })
@@ -137,7 +141,8 @@ export function stageCast(track: GpTrack, cast: Cast) {
         const d = a.at.distanceTo(cam.position) - a.radius
         ball.center.copy(a.at)
         ball.radius = a.radius
-        const show = a.live && d < fogFar && frustum.intersectsSphere(ball)
+        const far = Math.min(fogFar, a.reach ?? fogFar)
+        const show = a.live && d < far && frustum.intersectsSphere(ball)
         a.rig.show(!show ? -1 : d < detail || a.rig.meshes.length < 2 ? 0 : 1)
       }
     },
