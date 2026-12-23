@@ -386,7 +386,7 @@ function draw() {
             ? status.countdown
               ? String(status.countdown)
               : 'Get set!'
-            : status.remote
+            : status.remote || status.shared
               ? 'Race camera'
               : 'Eyes on the TV'
   el('auto').hidden = !ready.hidden

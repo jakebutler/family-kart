@@ -111,6 +111,8 @@ let track: Track | undefined
 let pending = false
 let failed = false
 let controlsOnly = false
+/** What the player chose by hand: controls only or the race view. */
+let chosen: boolean | undefined
 let gpTrackLocal: GpTrack | null = null
 let gpBase: Race | null = null
 let applyGpView:
@@ -296,6 +298,7 @@ toggle.onclick = () => {
     failed = false
     controlsOnly = false
   } else controlsOnly = !controlsOnly
+  chosen = controlsOnly
   if (controlsOnly) {
     cancelAnimationFrame(frame)
     frame = 0
@@ -315,7 +318,9 @@ export function cameraState(next?: Status) {
     dispose()
     failed = false
   }
-  if (next?.engine === 'gp' && status?.engine !== 'gp') controlsOnly = true
+  // In a Grand Prix the driver watches the TV, unless the TV has no pane for
+  // each kart. Then this phone is the only place to see your own.
+  if (next) controlsOnly = chosen ?? (next.engine === 'gp' && !next.shared)
   if (next && status?.mode !== next.mode) warmed = false
   // The grid and the live race share one scene. Keep the last grid image
   // during this transition so the buttons don't jump under a held thumb.
@@ -395,5 +400,5 @@ export function closeCamera() {
   dispose()
   route = null
   receive = courseReceiver()
-  controlsOnly = failed = false
+  failed = false
 }

@@ -80,6 +80,8 @@ export type Status = {
   }
   result?: string
   remote?: boolean
+  /** The TV shows one picture for everybody, not a pane for each driver. */
+  shared?: boolean
   party?: boolean
   held?: 'Dash' | 'Swap' | 'Catch-up' | null
   engine?: 'road' | 'arena' | 'gp'

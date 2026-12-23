@@ -286,6 +286,7 @@ function changeView() {
   saveOptions(settings, director)
   modeName()
   sendView(undefined, !config.remote)
+  broadcast()
   if (phase !== 'lobby' && race.karts.length) render()
 }
 /** What has to be built for these settings. */
@@ -674,6 +675,7 @@ function send(i: number) {
           }
         : undefined,
     remote: config.remote,
+    shared: director,
     party: battle() || !!giftRows.length || gpSession(),
     engine: battle() ? 'arena' : gpSession() ? 'gp' : 'road',
     courseKey: settings.key,
@@ -747,6 +749,8 @@ function cupStatus(seat: number): Status['cup'] {
 function fresh(p: Phase) {
   phase = p
   epoch++
+  onGrid = false
+  waitUntil = 0
   if (p !== 'race' || !demo) keys.clear()
   keyboardUse = false
   lastInput.clear()
@@ -854,6 +858,8 @@ function linkLost(i: number) {
     lobby()
     return
   }
+  // Before the green light nobody loses anything. See holdStart.
+  if (phase === 'countdown' || onGrid) return
   if (!demo && race.karts.some((k) => k.seat === i && active(k))) {
     if (qualifies) stats.drops++
     pause('Controller disconnected')
@@ -899,7 +905,10 @@ function listen() {
           token: m.token,
           gen: randomId(),
           seq: -1,
-          ready: false,
+          // Back in time for the start, so there is no need to tap again.
+          ready:
+            starters.includes(i) &&
+            (pending || phase === 'countdown' || onGrid),
           connected: true,
           missing: 0,
           last: performance.now(),
@@ -920,7 +929,11 @@ function listen() {
       if (phase === 'lobby' || phase === 'results') {
         seats.delete(i)
         if (phase === 'lobby') lobby()
-      } else linkLost(i)
+      } else {
+        const starting = phase === 'countdown' || onGrid
+        linkLost(i)
+        if (starting) pause('Controller disconnected')
+      }
       return
     }
     if (!d.connected) {
@@ -1025,12 +1038,37 @@ function stage() {
   race.karts.forEach(hud)
   show.close()
 }
+const seatNames = (list: number[]) =>
+  new Intl.ListFormat('en').format(list.map((i) => 'P' + (i + 1)))
+const waitText = (list: number[]) => 'Waiting for ' + seatNames(list) + '…'
+/** Gives a phone that has just dropped out a moment to come back. */
+async function gather(people: number[]) {
+  const until = performance.now() + REJOIN
+  for (;;) {
+    const gone = people.filter((i) => !seats.get(i)?.connected)
+    if (
+      people.some(
+        (i) => !seats.has(i) || (!gone.includes(i) && !seats.get(i)!.ready),
+      )
+    )
+      throw Error('All drivers must be ready.')
+    if (!gone.length) return
+    if (performance.now() > until)
+      throw Error(
+        seatNames(gone) +
+          ' did not come back. Check that phone and start again.',
+      )
+    warn(waitText(gone))
+    await new Promise((done) => setTimeout(done, 100))
+  }
+}
 async function begin(isDemo: boolean) {
   if (!loaded || pending || (!isDemo && btn('start').disabled)) return
   if (phase === 'lobby') cup = isDemo ? new CupHost(true) : tournament
   const previous = demo
   demo = isDemo
   const { people, all, cpu } = roster()
+  starters = demo ? [] : people
   pending = true
   try {
     let seed = crypto.getRandomValues(new Uint32Array(1))[0]
@@ -1074,14 +1112,7 @@ async function begin(isDemo: boolean) {
         cpu,
       )
     }
-    if (
-      !demo &&
-      people.some((i) => !seats.get(i)?.ready || !seats.get(i)?.connected)
-    ) {
-      cup.interrupt()
-      tour.interrupt()
-      throw Error('All drivers must be ready.')
-    }
+    if (!demo) await gather(people)
     warn('')
     el('confetti')?.remove()
     replay.clear()
@@ -1137,8 +1168,10 @@ async function begin(isDemo: boolean) {
     resuming = false
     countIn()
   } catch (e) {
+    cup.interrupt()
+    tour.interrupt()
     demo = previous
-    warn(String(e))
+    warn(e instanceof Error ? e.message : String(e))
   } finally {
     pending = false
     lobby()
@@ -1758,8 +1791,14 @@ function hud(k: Race['karts'][number]) {
     Math.max(0, Math.min(100, (k.s / LENGTH) * 100)) + '%'
 }
 let last = 0,
-  acc = 0,
-  awaitingStartUntil = 0
+  acc = 0
+/** How long a start waits for a phone that dropped out. */
+const REJOIN = 10000
+/** The drivers of the race that is about to start, on phones. */
+let starters: number[] = []
+/** From the green light until every phone has answered it. */
+let onGrid = false
+let waitUntil = 0
 const lastInput = new Map<number, Input>()
 /** The computer drives everyone for a while, or to the finish. For tests. */
 function runAhead(seconds = Infinity) {
@@ -1771,7 +1810,7 @@ function runAhead(seconds = Infinity) {
     run?.update(race, 0)
   }
   if (phase === 'countdown') fresh('race')
-  awaitingStartUntil = 0
+  onGrid = false
   for (let n = seconds * HZ; n > 0 && !race.done; n--) tick(true)
   autopilot = false
   if (race.done) results()
@@ -1865,6 +1904,10 @@ function frame(now: number) {
   last = now
   if (phase !== 'race' && phase !== 'countdown') return
   if (phase === 'countdown') {
+    if (holdStart()) {
+      timer += elapsed
+      return
+    }
     if (race.gp) {
       for (const k of race.karts) {
         if (!rivals.has(k.seat))
@@ -1900,12 +1943,12 @@ function frame(now: number) {
       }
       if (race.gp.flow === 'race') {
         checkPads()
-        if (phase !== 'countdown') return
+        if (holdStart()) return
         fresh('race')
         timer = now + 700
         elapsed = 0
         acc = 0
-        awaitingStartUntil = demo ? 0 : performance.now() + 1500
+        onGrid = !demo
       }
     } else {
       const time = Math.max(0, Math.ceil((timer - performance.now()) / 1000))
@@ -1917,25 +1960,27 @@ function frame(now: number) {
       }
       if (!time) {
         checkPads()
-        if (phase !== 'countdown') return
+        if (holdStart()) return
         fresh('race')
         timer = now + 700
         elapsed = 0
         acc = 0
-        awaitingStartUntil = demo ? 0 : performance.now() + 1500
+        onGrid = !demo
       }
     }
   } else {
     // Hold the starting grid until all active pads acknowledge this epoch
     // with neutral controls. A slow scene transition cannot start a kart early.
-    if (awaitingStartUntil) {
-      if (!allowStart()) return
+    if (onGrid) {
+      if (holdStart()) return
       elapsed = 0
       timer = now + 700
-      awaitingStartUntil = 0
+      onGrid = false
     }
     if (qualifies) frameTime += elapsed
-    if (!demo && elapsed > 500) {
+    // The race stands still while the page does, so a hitch costs nobody
+    // anything. The step limit below keeps the karts from jumping.
+    if (!demo && elapsed > 4000) {
       if (frameTime) stats.frames.push(frameTime)
       frameTime = 0
       pause('Display interrupted')
@@ -2055,20 +2100,51 @@ function frame(now: number) {
 window.addEventListener('resize', () => {
   if (track && phase === 'countdown') render()
 })
-function allowStart() {
-  const waiting = race.karts.filter(
-    (k) => active(k) && seats.get(k.seat)?.needsNeutral,
-  )
-  if (!waiting.length) return true
-  if (performance.now() >= awaitingStartUntil)
-    for (const k of waiting) linkLost(k.seat)
-  return false
+/**
+ * Keeps the karts on the grid while a phone reconnects or is still busy
+ * loading the course. Without it one short dropout would cancel the start.
+ */
+function holdStart() {
+  const gone = race.karts
+    .filter((k) => {
+      const d = seats.get(k.seat)
+      return (
+        !demo &&
+        active(k) &&
+        !rivals.has(k.seat) &&
+        (!d?.connected || (onGrid && d.needsNeutral))
+      )
+    })
+    .map((k) => k.seat)
+  const now = performance.now()
+  if (!gone.length) {
+    if (waitUntil) warn('')
+    waitUntil = 0
+    return false
+  }
+  waitUntil ||= now + REJOIN
+  // The answer to the green light takes a moment. That is not worth a line.
+  if (!onGrid || now > waitUntil - REJOIN + 1200) warn(waitText(gone))
+  if (now < waitUntil) return true
+  waitUntil = 0
+  warn('')
+  gone.forEach(linkLost)
+  onGrid = false
+  pause('Controller disconnected')
+  if (phase !== 'pause')
+    warn(seatNames(gone) + ' did not come back. Get ready again to start.')
+  return true
 }
+let lastCheck = 0
 function checkPads() {
   const now = performance.now()
+  // While this page stands still it hears nobody. That is not the phones' fault.
+  const stall = now - lastCheck - 200
+  lastCheck = now
+  if (stall > 0) seats.forEach((d) => (d.last = Math.min(now, d.last + stall)))
   // Warm-up is neutral. Socket leave events still cancel countdown immediately.
   if (!loaded || (phase === 'countdown' && now < timer)) return
-  if (phase === 'race' && awaitingStartUntil && now < awaitingStartUntil) return
+  if (onGrid) return
   const live = phase === 'race' || phase === 'countdown'
   for (const [i, d] of seats) {
     if (!d.connected) continue

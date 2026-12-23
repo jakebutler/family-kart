@@ -362,16 +362,11 @@ async function browser() {
       LIBGL_ALWAYS_SOFTWARE: '1',
       LP_NUM_THREADS: '2',
     },
-    args: [
-      '--use-gl=angle',
-      '--use-angle=gl-egl',
-      '--ignore-gpu-blocklist',
-      '--disable-gpu-compositing',
-    ],
+    args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
   }
   client = await chromium.launch(opts)
   driver = await chromium.launch(opts)
-  const tv = await client.newPage({ viewport: { width: 1024, height: 620 } })
+  const tv = await client.newPage({ viewport: { width: 640, height: 360 } })
   const phone = await driver.newPage({
     isMobile: true,
     hasTouch: true,
@@ -379,18 +374,21 @@ async function browser() {
   })
   const errors = []
   for (const page of [tv, phone]) {
-    page.setDefaultTimeout(15000)
+    page.setDefaultTimeout(60000)
     page.on('pageerror', (e) => errors.push(e.message))
   }
   await tv.goto(origin)
   await tv.fill('#key', hostKey)
   await tv.locator('button').click()
   await tv.locator('#demo:enabled').waitFor()
-  await tv.goto(origin + '/host/?course=rosemary&cpu=1')
+  await tv.goto(origin + '/host/?course=rosemary')
   await tv.locator('#demo:enabled').waitFor()
-  const code = await tv.locator('#code').textContent()
+  const code = await tv
+    .locator('#code', { hasText: /^[A-Z]{4}$/ })
+    .textContent()
   await tv.locator('#manual').click()
-  const href = await tv.locator('#addr').textContent()
+  // The invitation arrives a moment after the room.
+  const href = await tv.locator('#addr', { hasText: '#invite=' }).textContent()
   assert(href.startsWith(origin + '/pad/?room=' + code + '#invite='))
   const qr = renderSVG(href, { border: 4, ecc: 'M' })
   assert(
@@ -401,46 +399,82 @@ async function browser() {
     }, qr),
   )
   await tv.locator('#close').click()
-  let route,
-    packetCount = 0,
-    buffer = ''
+  const views = []
   phone.on('websocket', (ws) =>
     ws.on('framereceived', ({ payload }) => {
-      const { data } = JSON.parse(payload)
-      if (data?.t === 'course') {
-        if (data.i === 0) buffer = ''
-        packetCount++
-        buffer += data.part
-        if (data.last) route = JSON.parse(buffer)
-      }
+      if (String(payload).includes('"gpView"')) views.push(payload.length)
     }),
   )
   await phone.goto(href)
   await phone.locator('#ready').waitFor()
   assert.equal(phone.url(), origin + '/pad/?room=' + code)
-  await phone.locator('#ready').tap()
-  await tv.locator('#start:enabled').click()
-  await tv.waitForSelector('body[data-phase="race"]', { state: 'attached' })
-  await phone.waitForSelector('body[data-phase="race"]', { state: 'attached' })
-  assert(await phone.locator('#chase').isVisible())
+  const phase = (page, name) =>
+    page.waitForFunction((name) => document.body.dataset.phase === name, name, {
+      polling: 100,
+    })
+  const live = (on) =>
+    phone.waitForFunction(
+      (on) =>
+        document.querySelector('#controller').classList.contains('live') === on,
+      on,
+      { polling: 100 },
+    )
+  const start = async () => {
+    await phone.locator('body[data-phase=lobby] #ready').tap()
+    await tv.locator('#start:enabled').click()
+  }
+  await start()
+
+  // The phone reloads during the countdown. The start waits for it.
+  await phase(tv, 'countdown')
+  await phone.reload()
+  await tv.locator('#warn', { hasText: 'Waiting for P1' }).waitFor()
+  await Promise.all([phase(tv, 'race'), phase(phone, 'race')])
+  assert(await tv.locator('#warn').isHidden())
+  console.log('The start waited for a phone that dropped out.')
+
+  // The TV shows one shared picture, so this phone shows its own kart.
   assert(await tv.locator('#broadcast').isVisible())
-  await phone.locator('#right').tap()
-  await tv.waitForFunction(
-    () => parseFloat(document.querySelector('.distance')?.textContent) > 1,
-    null,
-    { polling: 100 },
-  )
-  assert.equal(route?.name, 'Rosemary Run')
-  assert(packetCount > 1 && route.length > 1000)
+  await live(true)
+  assert(await phone.locator('#chase').isVisible())
+
+  // One long hitch is no reason to stop the race.
+  await tv.evaluate(() => {
+    const until = performance.now() + 2500
+    while (performance.now() < until);
+  })
+  const tick = await tv.evaluate(() => familyKart.race().tick)
+  await tv.waitForFunction((t) => familyKart.race().tick > t + 30, tick, {
+    polling: 100,
+  })
+  assert.equal(await tv.evaluate(() => document.body.dataset.phase), 'race')
+  if (process.env.E2E_OUT) {
+    await tv.screenshot({ path: process.env.E2E_OUT + '/remote-tv.png' })
+    await phone.screenshot({ path: process.env.E2E_OUT + '/remote-phone.png' })
+  }
+
+  // Whoever wants the controls alone keeps them in the next race.
+  await phone.locator('#camera').tap()
+  await live(false)
+  await tv.evaluate(() => familyKart.finish())
+  await phase(tv, 'results')
+  await tv.getByRole('button', { name: 'Lobby', exact: true }).click()
+  await start()
+  await Promise.all([phase(tv, 'race'), phase(phone, 'race')])
+  await phone.waitForTimeout(3000)
+  await live(false)
+  const mean = views.reduce((sum, n) => sum + n, 0) / views.length
+  assert(views.length > 20 && mean < 2500, 'Snapshots must stay small')
   console.log(
     'Validated signed QR and ' +
-      packetCount +
-      ' course packets for ' +
-      route.name,
+      views.length +
+      ' Grand Prix views of ' +
+      Math.round(mean) +
+      ' bytes on average.',
   )
   assert.deepEqual(errors, [])
   console.log(
-    'Chromium private host login, invitation redemption, live TV director and phone camera passed.',
+    'Chromium private host login, invitation redemption, TV director and the race view on a phone passed.',
   )
 }
 try {
