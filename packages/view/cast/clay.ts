@@ -230,8 +230,11 @@ export class Clay {
       this.at(x, y, z, turn).ball(c, 0, 0, 0, w, h, d, undefined, fine)
       return this
     }
-    const cols = Math.round(grain(r * this.size) * fine)
-    const { at, idx } = globe(cols, Math.max(2, Math.round(cols * 0.63)))
+    const cols = Math.max(
+      fine > 0.5 && !partDetail() ? 5 : 4,
+      Math.round(grain(r * this.size) * fine),
+    )
+    const { at, idx } = globe(cols, cols < 5 ? 2 : Math.round(cols * 0.63))
     const pos: number[] = []
     const nor: number[] = []
     for (let i = 0; i < at.length; i += 3) {
@@ -477,7 +480,7 @@ export class Clay {
     }
     const n = sides
       ? Math.max(4, Math.round(sides * [1, 0.66, 0.42][partDetail()]))
-      : grain(most * this.size, 6)
+      : grain(most * this.size, 8)
     const at: number[] = []
     const nor: number[] = []
     const idx: number[] = []

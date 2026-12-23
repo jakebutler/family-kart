@@ -167,7 +167,7 @@ export function arc(
       const r = thick * (Math.abs(u) === 1 ? 0.5 : 1)
       return [x + u * w, y + h * u * u, z + curve * u * u, r, r] as const
     }).map(([a, b, d, e, f]) => [a, b, d, e, f]),
-    { sides: 5, steps: 8, across: [0, 1, 0] },
+    { sides: 4, steps: 6, across: [0, 1, 0] },
   )
 }
 

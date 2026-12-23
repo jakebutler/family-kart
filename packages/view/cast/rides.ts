@@ -285,8 +285,8 @@ const rock: Ride = {
   wreath: [0, 0.62, 1.24, 0.19],
   wheels: { x: 0.74, front: 0.38, rear: 0.42, width: 0.42 },
   tire(c, r, w) {
-    tyre(c, r * 0.95, w, r * 0.52, RUBBER, 16)
-    const n = [8, 6, 0][partDetail()]
+    tyre(c, r * 0.95, w, r * 0.52, RUBBER, 13)
+    const n = [7, 5, 0][partDetail()]
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
       const q = c.at(0, Math.sin(a) * r * 0.95, Math.cos(a) * r * 0.95, {
@@ -364,7 +364,7 @@ const rock: Ride = {
     })
     // The spare.
     const spare = c.at(0, 0.62, 1.08, { y: -Math.PI / 2 })
-    tyre(spare, 0.31, 0.2, 0.17, RUBBER, 16)
+    tyre(spare, 0.31, 0.2, 0.17, RUBBER, 13)
     spokes(spare, 0.18, 0.08, '#8a4413', '#ffb91c', 4, '#fff5e6', 0.34)
   },
 }

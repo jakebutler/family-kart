@@ -588,6 +588,7 @@ export function lei(f: Figure, tones: string[], r = 1.12) {
           0.06,
           0.075,
           { y: a },
+          0.8,
         )
         ring.ball(
           '#ffe36b',
