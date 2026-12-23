@@ -252,7 +252,7 @@ const ROLLING: readonly number[] = [KIND.leaf, KIND.snow, KIND.sand]
  * Smooth normals and colours for open ground. The last byte says that a corner has one.
  * Corners that stand in one place share theirs, whichever stretch drew them.
  */
-function calmed(geo: T.BufferGeometry) {
+export function calmed(geo: T.BufferGeometry) {
   const pos = geo.getAttribute('position').array
   const fx = geo.getAttribute('fx').array
   const list = geo.index!.array

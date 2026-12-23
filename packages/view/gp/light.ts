@@ -106,7 +106,7 @@ vec3 skyAt(vec3 d) {
   float puff = textureLod(uNoise, d.xz / (max(d.y, 0.0) + 0.22) * 0.075, 2.0).g;
   up = mix(up, uCloud, smoothstep(0.42, 0.66, puff) * smoothstep(0.02, 0.2, d.y) * 0.8);
 #endif
-  return mix(uEarth * 0.42, up, smoothstep(-0.35, 0.08, d.y));
+  return mix(mix(uEarth, uSky, 0.4) * 0.5, up, smoothstep(-0.35, 0.08, d.y));
 }
 #ifdef FINE
 uniform highp sampler2DShadow uSunMap, uNearMap;

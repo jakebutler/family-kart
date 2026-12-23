@@ -40,32 +40,6 @@ const USUAL = {
   lift: '#000000',
 }
 
-/**
- * A clear frosty night under a full moon, to start from. Keep `sun` pale blue
- * and `sunPower` low, and let lamps and glowing paint carry the light.
- */
-export const NIGHT_SKY: LapSky = {
-  zenith: '#0b1440',
-  horizon: '#3a4f94',
-  fog: '#2c3c78',
-  near: 34,
-  far: 200,
-  sun: '#a9c4ff',
-  hemiSky: '#6f86d6',
-  hemiGround: '#3a3f6e',
-  at: [212, 34],
-  cloud: '#4a5a9a',
-  cover: 0.34,
-  rain: 0,
-  sunPower: 1.15,
-  hemiPower: 0.95,
-  night: 1,
-  exposure: 1.1,
-  bloom: 1.35,
-  saturation: 1.12,
-  lift: '#04061a',
-}
-
 /** The view under water, unless the theme has its own. */
 export const WATER_FOG = { color: '#1c8fa6', near: 3, far: 62 }
 

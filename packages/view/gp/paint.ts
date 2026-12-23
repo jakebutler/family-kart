@@ -116,20 +116,22 @@ export const RICH_TINT = `
     vec4 r = texture2D(uRelief, q * (leafy ? 0.36 : 0.21));
     if (leafy) {
       // Tufts of leaves with dark gaps between them.
-      float tuft = r.b;
+      float tuft = r.b * 0.55 + texture2D(uRelief, q.yx * 0.79 + 0.37).b * 0.45;
       float veins = texture2D(uNoise, q * 0.33).g;
-      c *= 0.7 + 0.5 * smoothstep(0.02, 0.5, tuft) + (veins - 0.5) * 0.5 * (0.4 + 0.6 * close);
+      c *= 0.76 + 0.42 * smoothstep(0.08, 0.6, tuft) + (veins - 0.5) * 0.5 * (0.4 + 0.6 * close);
       push = (r.rg - 0.5) * 1.5;
       through = 1.0;
     } else {
       // Meadow: broad drifts of dry and lush, then blades.
       float broad = texture2D(uNoise, q * 0.0085).g;
       float drift = texture2D(uNoise, q * 0.037 + 0.3).g;
-      float blades = texture2D(uNoise, q * 0.42).g * 0.6 + texture2D(uNoise, q * vec2(1.35, 1.1)).g * 0.4;
+      // Turned, so that the rows of the two layers never line up.
+      vec2 t = vec2(q.x * 0.8 + q.y * 0.6, q.y * 0.8 - q.x * 0.6);
+      float blades = texture2D(uNoise, q * 0.42).g * 0.6 + texture2D(uNoise, t * 1.13).g * 0.4;
       float dry = smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5);
       c *= mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), dry);
       c *= 1.0 + (blades - 0.5) * mix(0.35, 1.0, close) + (drift - 0.5) * 0.28;
-      push = (r.rg - 0.5) * 1.1 + (texture2D(uRelief, q * 0.9).rg - 0.5) * 0.9 * close;
+      push = (r.rg - 0.5) * 1.1 + (texture2D(uRelief, t * 0.83).rg - 0.5) * 0.9 * close;
     }
   } else if (kind < 2.5) {
     // Rock: strata, cracks and sun-bleached edges.
@@ -223,9 +225,11 @@ export const RICH_TINT = `
     sparkle = 0.25;
   } else if (kind < 12.5) {
     // Foam at the water's edge comes and goes.
-    float a = texture2D(uRelief, q * 0.21 + vec2(uTime * 0.02, 0.0)).b;
-    float b = texture2D(uRelief, q * 0.33 - vec2(0.0, uTime * 0.026)).b;
-    c = mix(c, vec3(1.0), 1.0 - smoothstep(0.0, 0.62, a * b * 2.4 + 0.08 * sin(uTime * 0.9 + q.x * 0.2)));
+    vec2 sway = vec2(sin(uTime * 0.5 + q.y * 0.3), cos(uTime * 0.43 + q.x * 0.3)) * 0.02;
+    vec2 bend = (texture2D(uNoise, q * 0.05 + sway * 0.3).rg - 0.5) * 0.12;
+    float lace = min(texture2D(uRelief, q * 0.06 + bend + sway).b, texture2D(uRelief, q * 0.11 - bend + 0.4).b + 0.12);
+    float wash = texture2D(uNoise, q * 0.045 - sway).g + 0.1 * sin(uTime * 0.8 + q.x * 0.2 + q.y * 0.13);
+    c = mix(c, vec3(1.0), 0.95 * smoothstep(0.5, 0.05, lace - (wash - 0.45) * 1.1));
   } else if (kind < 13.5) {
     // Stucco: a rough coat with rain marks.
     float g = texture2D(uNoise, q * vec2(0.11, 0.035)).g;
@@ -259,6 +263,8 @@ export const RICH_NORMAL = `
   solid = normalize(facing + bump * 0.55 * seat);
   normal = normalize((viewMatrix * vec4(solid, 0.0)).xyz);
   sunlit = sunAt(vPlace, facing) * cloudAt(vPlace.xz);
+  // A face turned away is in its own shade. Leaves let some light through.
+  if (through < 0.5) sunlit *= smoothstep(0.0, 0.1, dot(facing, uSunDir));
   open = openAt(vPlace);
   if (vPlace.y < 0.0 && vFx.w > 0.0) {
     // Water scatters light into every corner.

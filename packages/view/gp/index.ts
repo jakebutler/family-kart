@@ -13,22 +13,23 @@ import {
   underwater,
 } from './chase'
 import { stageCast } from './cast'
+import { Daylight } from './daylight'
 import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
 import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart } from './karts'
-import { lit, look } from './light'
-import { disposeObject, ease } from './mesh'
+import { look } from './light'
+import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
 import { plotCourse, plotFestive } from './plot'
-import { Finish, type Finishing } from './post'
+import { blankFinishing, Finish } from './post'
 import { capsOf, type GpQuality } from './quality'
 import { SunShadow } from './shadow'
 import { Shells } from './shells'
 import { nearestSample, sightBin } from './sight'
 import { SIGHTS } from './sights'
 import { Signs } from './signs'
-import { buildSky, SkyMix, WATER_FOG } from './sky'
+import { buildSky, type LapSky, SkyMix, WATER_FOG } from './sky'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
@@ -41,6 +42,8 @@ export type GpWorldOpts = {
   reducedMotion?: boolean
   /** Adds to the course before it is built: a trial prop, or lamps. */
   dress?: (stage: Stage) => void
+  /** One sky for every lap, in place of the theme's. */
+  sky?: LapSky
   /** Show the Christmas decorations. */
   holiday?: boolean
 }
@@ -66,8 +69,7 @@ export class GpWorld {
   private signs: T.Mesh
   private karts: KartView[] = []
   private chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
-  private hemi = new T.HemisphereLight()
-  private sun = new T.DirectionalLight()
+  private day: Daylight
   private fog = new T.Fog('#ffffff', 10, 200)
   private haze = new T.Color()
   private deep = WATER_FOG
@@ -89,21 +91,8 @@ export class GpWorld {
   private grass: Grass | null = null
   private shadows: SunShadow | null = null
   private finish: Finish | null = null
-  private film: Finishing = {
-    exposure: 1,
-    bloom: 1,
-    saturation: 1,
-    contrast: 0,
-    lift: new T.Color(0, 0, 0),
-    gain: new T.Color(1, 1, 1),
-    vignette: 0,
-    wobble: 0,
-    time: 0,
-  }
+  private film = blankFinishing()
   private subject = new T.Vector3()
-  /** With true shadows the sun is stronger and the shade deeper. */
-  private sunny = 1
-  private shady = 1
 
   constructor(track: GpTrack, opts: GpWorldOpts = {}) {
     this.track = track
@@ -112,18 +101,18 @@ export class GpWorld {
     const { phone, film } = this.caps
     look.fine = !!film
     look.taps = film?.taps ?? 4
-    if (film) [this.sunny, this.shady] = [1.6, 0.86]
     // Everything is placed in world space, so three need not walk the scene.
     this.scene.matrixWorldAutoUpdate = false
     this.scene.fog = this.fog
-    this.scene.add(this.hemi, this.sun)
 
     const signs = new Signs()
     const { plot, stage, theme, surface } = plotCourse(track, this.caps, signs)
     this.theme = theme
     this.bounds = stage.land
     this.surface = surface
-    this.mix = new SkyMix(theme.sky.laps)
+    this.mix = new SkyMix(opts.sky ? [opts.sky] : theme.sky.laps)
+    this.day = new Daylight(this.mix, !!film)
+    this.scene.add(this.day.hemi, this.day.sun)
     this.deep = theme.water?.fog ?? WATER_FOG
     this.plot = plot
     opts.dress?.(stage)
@@ -236,11 +225,7 @@ export class GpWorld {
     )
     this.decals.end()
     this.shells.end()
-    this.grass?.update(
-      this.mix.hemiSky,
-      this.mix.hemiPower * this.shady,
-      gp.karts,
-    )
+    this.grass?.update(this.mix.hemiSky, this.day.skyPower, gp.karts)
   }
 
   /** A soft shadow straight below, on the road or on the river. */
@@ -390,16 +375,10 @@ export class GpWorld {
     }
     this.finish.begin(gl, w, h)
     gl.render(this.scene, cam)
-    const { mix, film: f, under } = this
-    f.exposure = mix.exposure * (under ? 1.16 : 1.04)
-    f.bloom = mix.bloom * (under ? 1.5 : 1)
-    f.saturation = mix.saturation
-    f.contrast = 0.16
-    f.vignette = 0.2 + 0.12 * mix.night + (under ? 0.12 : 0)
+    const { film: f, under } = this
+    this.day.grade(f, under)
     f.wobble = under && !this.reduced ? 0.0022 : 0
     f.time = this.time
-    f.gain.copy(mix.gain)
-    f.lift.copy(mix.lift)
     this.finish.end(gl, left, bottom, w, h, f)
   }
 
@@ -455,15 +434,12 @@ export class GpWorld {
       this.fog.color.copy(this.haze)
       this.fog.near = this.deep.near
       this.fog.far = this.deep.far
-      this.hemi.intensity = mix.hemiPower * 0.92
-      this.sun.intensity = mix.sunPower * 0.5 * this.sunny
     } else {
       this.fog.color.copy(mix.fog)
       this.fog.near = mix.near
       this.fog.far = mix.far
-      this.hemi.intensity = mix.hemiPower * this.shady
-      this.sun.intensity = mix.sunPower * this.sunny
     }
+    this.day.power(this.under)
     this.scene.background = this.fog.color
   }
 
@@ -476,25 +452,7 @@ export class GpWorld {
     const { mix } = this
     if (!mix.step(lap, dt || 1, !dt)) return
     this.haze.set(this.deep.color).lerp(mix.fog, 0.12)
-    this.hemi.color.copy(mix.hemiSky)
-    this.hemi.groundColor.copy(mix.hemiGround)
-    this.sun.color.copy(mix.sun)
-    this.sun.position.copy(mix.dir).multiplyScalar(100)
-    this.sun.updateMatrixWorld()
-    clock.uRain.value = mix.rain
-    clock.uSky.value.copy(mix.horizon)
-    lit.uNight.value = mix.night
-    lit.uSunDir.value.copy(mix.dir)
-    lit.uSunHue.value
-      .copy(mix.sun)
-      .multiplyScalar((mix.sunPower * this.sunny) / Math.PI)
-    lit.uZenith.value.copy(mix.zenith)
-    lit.uEarth.value.copy(mix.hemiGround)
-    lit.uCloud.value.copy(mix.cloud)
-    // Rain clouds soften every shadow, and so does the glow of a low sun.
-    const low = (1 - ease(0.2, 0.55, mix.dir.y)) * (1 - mix.night)
-    lit.uCast.value = (1 - 0.62 * mix.rain) * (1 - 0.22 * low)
-    if (this.shadows) this.shady = 0.86 + 0.22 * low
+    this.day.refresh()
     this.water.tint(mix.sun)
     this.sky.refresh()
   }

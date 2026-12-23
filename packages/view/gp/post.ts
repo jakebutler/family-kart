@@ -16,6 +16,18 @@ export type Finishing = {
   time: number
 }
 
+export const blankFinishing = (): Finishing => ({
+  exposure: 1,
+  bloom: 1,
+  saturation: 1,
+  contrast: 0,
+  lift: new T.Color(0, 0, 0),
+  gain: new T.Color(1, 1, 1),
+  vignette: 0,
+  wobble: 0,
+  time: 0,
+})
+
 const VERTEX = `
 varying vec2 vAt;
 void main() {

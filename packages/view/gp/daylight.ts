@@ -1,0 +1,68 @@
+import * as T from 'three'
+import { lit } from './light'
+import { ease } from './mesh'
+import type { Finishing } from './post'
+import type { SkyMix } from './sky'
+import { clock } from './world'
+
+/** Sun and sky as lamps for three, and as uniforms for every shader. */
+export class Daylight {
+  readonly hemi = new T.HemisphereLight()
+  readonly sun = new T.DirectionalLight()
+  private low = 0
+
+  /** With true `shadows` the sun is stronger and the shade deeper. */
+  constructor(
+    private mix: SkyMix,
+    private shadows: boolean,
+  ) {}
+
+  /** Call when the sky has changed. */
+  refresh() {
+    const { mix, hemi, sun } = this
+    hemi.color.copy(mix.hemiSky)
+    hemi.groundColor.copy(mix.hemiGround)
+    sun.color.copy(mix.sun)
+    sun.position.copy(mix.dir).multiplyScalar(100)
+    sun.updateMatrixWorld()
+    clock.uRain.value = mix.rain
+    clock.uSky.value.copy(mix.horizon)
+    lit.uNight.value = mix.night
+    lit.uSunDir.value.copy(mix.dir)
+    lit.uSunHue.value
+      .copy(mix.sun)
+      .multiplyScalar((mix.sunPower * (this.shadows ? 1.6 : 1)) / Math.PI)
+    lit.uZenith.value.copy(mix.zenith)
+    lit.uEarth.value.copy(mix.hemiGround)
+    lit.uCloud.value.copy(mix.cloud)
+    // Rain clouds soften every shadow, and so does the glow of a low sun.
+    this.low = (1 - ease(0.2, 0.55, mix.dir.y)) * (1 - mix.night)
+    lit.uCast.value = (1 - 0.62 * mix.rain) * (1 - 0.22 * this.low)
+  }
+
+  /** Strength of the light from the sky, above water. */
+  get skyPower() {
+    const share = this.shadows ? 0.86 + 0.22 * this.low : 1
+    return this.mix.hemiPower * share
+  }
+
+  /** Sets the power for one pane. Less of the sun gets through water. */
+  power(under: boolean) {
+    const { mix, shadows } = this
+    const sun = shadows ? 1.6 : 1
+    this.hemi.intensity = under ? mix.hemiPower * 0.92 : this.skyPower
+    this.sun.intensity = mix.sunPower * (under ? 0.5 : 1) * sun
+  }
+
+  /** How the finished picture should look in this weather. */
+  grade(f: Finishing, under: boolean) {
+    const { mix } = this
+    f.exposure = mix.exposure * (under ? 1.16 : 1.04)
+    f.bloom = mix.bloom * (under ? 1.5 : 1)
+    f.saturation = mix.saturation
+    f.contrast = 0.16
+    f.vignette = 0.2 + 0.12 * mix.night + (under ? 0.12 : 0)
+    f.gain.copy(mix.gain)
+    f.lift.copy(mix.lift)
+  }
+}

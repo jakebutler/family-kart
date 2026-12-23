@@ -13,9 +13,9 @@ import type { Input } from '../packages/contracts'
 import { GpWorld } from '../packages/view/gp'
 import type { GpQuality } from '../packages/view/gp'
 import { KIND } from '../packages/view/gp/mesh'
-import { NIGHT_SKY } from '../packages/view/gp/sky'
+import { SKIES } from '../packages/view/gp/skies'
 import type { Stage } from '../packages/view/gp/stage'
-import { themeOf } from '../packages/view/gp/themes'
+import { KIND_PAINTS } from './props/kinds'
 import { SHOT_LISTS } from './shots'
 import { USUAL, type View } from './shots/shot'
 
@@ -64,10 +64,15 @@ const pose: GpAtPose = {
 
 let quality = (params.get('quality') as GpQuality) || 'high'
 
-/** `?night=1` puts lamps along the road; `?kinds=1` shows every surface. */
+const sky = SKIES[params.get('sky') as keyof typeof SKIES]
+const trial = params.get('trial')
+
+/**
+ * `?sky=night` puts that sky on every lap: see `skies.ts`. `?trial=lamps` lines
+ * the road with coloured lamps; `?trial=kinds` shows every surface.
+ */
 function dress({ plot, lamps }: Stage) {
-  if (params.get('night')) {
-    themeOf(course).sky.laps = [NIGHT_SKY, NIGHT_SKY, NIGHT_SKY]
+  if (trial === 'lamps') {
     const hues = ['#ffb45a', '#ff4fa3', '#4fd8ff', '#ffd98a', '#8f6bff']
     for (let s = 4; s < track.lapLength; s += 22) {
       const n = Math.round(s / 22)
@@ -84,45 +89,30 @@ function dress({ plot, lamps }: Stage) {
       lamps.add(p.x, p.y + 6.2, p.z, hue, 17, 1.6)
     }
   }
-  if (params.get('kinds')) {
-    const paints: Record<string, string> = {
-      road: '#5b5f70',
-      leaf: '#4fae3c',
-      rock: '#8d7a63',
-      wood: '#b07a45',
-      plain: '#e8523f',
-      snow: '#f2f7ff',
-      wet: '#4a4e5e',
-      brick: '#b4563c',
-      tile: '#2f9fb0',
-      metal: '#b9c2cc',
-      glass: '#ffd98a',
-      sand: '#e7cf96',
-      foam: '#5fb8c8',
-      stucco: '#f0dcc0',
-      gloss: '#e23b3b',
-    }
-    Object.entries(KIND).forEach(([name, kind], i) => {
+  if (trial === 'kinds') {
+    const names = Object.keys(KIND) as (keyof typeof KIND)[]
+    names.forEach((name, i) => {
       const s = 14 + Math.floor(i / 2) * 9
       const p = at(track, s, i % 2 ? 4.6 : -4.6, 0)
       const [b] = plot.at(s)
-      b.kind = kind
+      b.kind = KIND[name]
       b.phase = 0.3
-      b.box(paints[name], p.x, p.y + 0.15, p.z, 7, 0.4, 7)
-      b.box(paints[name], p.x, p.y + 2.2, p.z, 3, 4, 3, { y: 0.5 })
-      b.lump(paints[name], p.x + 2.4, p.y + 1.2, p.z + 1.6, 1, 1, 1, i, 1)
+      const paint = KIND_PAINTS[name]
+      b.box(paint, p.x, p.y + 0.15, p.z, 7, 0.4, 7)
+      b.box(paint, p.x, p.y + 2.2, p.z, 3, 4, 3, { y: 0.5 })
+      b.lump(paint, p.x + 2.4, p.y + 1.2, p.z + 1.6, 1, 1, 1, i, 1)
       b.kind = KIND.plain
       b.phase = 0
     })
   }
 }
 
-const holiday = params.get('holiday') === '1'
 let world = new GpWorld(track, {
   quality,
   phone: quality === 'low',
   holiday,
   dress,
+  sky,
 })
 const renderer = new T.WebGLRenderer({
   canvas,
@@ -445,6 +435,7 @@ qualSel.onchange = () => {
     phone: quality === 'low',
     holiday,
     dress,
+    sky,
   })
 }
 shotSel.onchange = () => {
