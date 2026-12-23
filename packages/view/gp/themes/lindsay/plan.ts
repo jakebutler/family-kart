@@ -161,8 +161,8 @@ export function heaters(stage: Stage): Spot[][] {
   beside(2, 1048, 1166, 10, [-1, 1], [2.8, 11])
   beside(3, 282, 476, 11, [-1, 1], [2.8])
   // Hundreds of small fires below the flight.
-  for (let e = 40; e < 168; e += 8)
-    for (const n of [34, 42, 50, 56, 72, 78, 86, 94]) {
+  for (let e = 58; e < 168; e += 9)
+    for (const n of [34, 42, 50, 56, 64, 73, 81, 89, 97]) {
       const seed = e * 3.1 + n
       if (hash(seed) < 0.16) continue
       add(4, e + hash(seed * 3) * 2, -n, 0)

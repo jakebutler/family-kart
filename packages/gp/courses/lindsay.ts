@@ -232,6 +232,13 @@ function coinList() {
     (i) => 30.4 - i * 0.4,
   )
   row(
+    5,
+    576,
+    6,
+    (i) => -6 + i * 0.6,
+    (i) => 24.6 - i * 1.7,
+  )
+  row(
     4,
     624,
     8,
@@ -280,6 +287,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'patrol',
     look: 'band',
+    cheer: 'Encore!',
+    ouch: 'Wrong note!',
     s: 24,
     s1: 58,
     lat: 7,
@@ -291,6 +300,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'patrol',
     look: 'tower',
+    cheer: 'Outran the orange!',
+    ouch: 'Orange you sorry?',
     s: 6,
     s1: 126,
     r: 3.4,
@@ -314,6 +325,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'drop',
     look: 'juicer',
+    cheer: 'No pulp today!',
+    ouch: 'Freshly squeezed!',
     s: 190,
     lat: -8,
     r: 1.7,
@@ -324,6 +337,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'drop',
     look: 'juicer',
+    cheer: 'No pulp today!',
+    ouch: 'Freshly squeezed!',
     s: 212,
     lat: -8,
     r: 1.7,
@@ -335,6 +350,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'drop',
     look: 'juicer',
+    cheer: 'No pulp today!',
+    ouch: 'Freshly squeezed!',
     s: 234,
     lat: -8,
     r: 1.7,
@@ -346,6 +363,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'spinner',
     look: 'brush',
+    cheer: 'Squeaky clean!',
+    ouch: 'Scrub-a-dub!',
     s: 222,
     lat: -2.8,
     len: 4.6,
@@ -355,6 +374,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'loose',
+    cheer: 'Hopped it!',
+    ouch: 'Fruit punch!',
     s: 250,
     s1: 200,
     lat: 7.4,
@@ -367,6 +388,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'orange',
+    cheer: 'Vitamin C ya!',
+    ouch: 'Citrus smack!',
     s: 488,
     s1: 306,
     r: 1.9,
@@ -379,6 +402,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'orange',
+    cheer: 'Vitamin C ya!',
+    ouch: 'Citrus smack!',
     s: 488,
     s1: 306,
     r: 1.9,
@@ -392,6 +417,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'orange',
+    cheer: 'Vitamin C ya!',
+    ouch: 'Citrus smack!',
     s: 488,
     s1: 306,
     r: 1.9,
@@ -406,6 +433,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'tire',
+    cheer: 'Tire-less!',
+    ouch: 'Flat out!',
     s: 488,
     s1: 306,
     r: 1.3,
@@ -421,6 +450,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'olive',
+    cheer: 'Olive that!',
+    ouch: 'Olive oops!',
     s: 488,
     s1: 306,
     r: 2.4,
@@ -432,11 +463,22 @@ const HAZARDS: GpHazardPlan[] = [
     delay: 13.4,
     lap0: 3,
   },
-  { kind: 'patrol', look: 'cow', s: 424, wide: 9, r: 1.2, len: 2.6, every: 11 },
+  {
+    kind: 'patrol',
+    look: 'cow',
+    cheer: 'Moo-ve over!',
+    ouch: 'Beg your pardon!',
+    s: 424,
+    wide: 9,
+    r: 1.2,
+    len: 2.6,
+    every: 11,
+  },
   // Blossom Leap.
   {
     kind: 'escort',
     look: 'plane',
+    cheer: 'Wing buddy!',
     s: 548,
     s1: 752,
     speed: 23,
@@ -453,11 +495,47 @@ const HAZARDS: GpHazardPlan[] = [
     draft: 6,
     every: 14,
   },
-  { kind: 'swoop', look: 'jay', s: 676, y: 15, lat: 0, every: 7 },
+  // A balloon with no idea where it is going.
+  {
+    kind: 'swim',
+    look: 'drifter',
+    cheer: 'Threaded it!',
+    ouch: 'Boing!',
+    s: 628,
+    y: 20,
+    wide: 26,
+    r: 3,
+    tall: 9,
+    run: 8,
+    every: 14,
+  },
+  {
+    kind: 'swoop',
+    look: 'jay',
+    cheer: 'Kept your lunch!',
+    ouch: 'Jay walked!',
+    s: 604,
+    y: 17,
+    lat: 2,
+    every: 7,
+    delay: 3.5,
+  },
+  {
+    kind: 'swoop',
+    look: 'jay',
+    cheer: 'Kept your lunch!',
+    ouch: 'Jay walked!',
+    s: 676,
+    y: 15,
+    lat: 0,
+    every: 7,
+  },
   // Friant-Kern Canal: two gates take turns. There is room to dive under.
   {
     kind: 'swim',
     look: 'gate',
+    cheer: 'Slipped through!',
+    ouch: 'Gate crasher!',
     s: 865,
     lat: -0.7,
     wide: 0,
@@ -472,6 +550,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'swim',
     look: 'gate',
+    cheer: 'Slipped through!',
+    ouch: 'Gate crasher!',
     s: 865,
     lat: -9.3,
     wide: 0,
@@ -487,6 +567,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'swim',
     look: 'turtle',
+    cheer: 'Slow and dizzy!',
+    ouch: 'Turtle bump!',
     s: 900,
     s1: 796,
     lat: -7,
@@ -495,7 +577,17 @@ const HAZARDS: GpHazardPlan[] = [
     run: 13,
     every: 19,
   },
-  { kind: 'swim', look: 'carp', s: 882, y: -4, wide: 22, run: 3.4, every: 6 },
+  {
+    kind: 'swim',
+    look: 'carp',
+    cheer: 'Fishy business!',
+    ouch: 'Holy carp!',
+    s: 882,
+    y: -4,
+    wide: 22,
+    run: 3.4,
+    every: 6,
+  },
   // Wind Machine Grove.
   {
     kind: 'zone',
@@ -510,6 +602,7 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'wind',
     look: 'fan',
+    ouch: 'Hair-raising!',
     s: 980,
     s1: 1000,
     across: 7,
@@ -521,6 +614,7 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'wind',
     look: 'fan',
+    ouch: 'Hair-raising!',
     s: 1032,
     s1: 1056,
     across: 7,
@@ -564,6 +658,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'escort',
     look: 'tractor',
+    cheer: 'Class dismissed!',
+    ouch: "He's still learning!",
     s: 1054,
     s1: 1160,
     speed: 6,
@@ -600,7 +696,8 @@ export const lindsayCourse = buildPlan({
       { s: RAIL - 14, length: 14, vy: 6.4 },
     ],
     glide: [{ s: LIP, vy: 3.4 }],
-    updrafts: [],
+    // Warm air off the orchard lifts a low flyer back to the high rings.
+    updrafts: [{ s: 604, lateral: 9, radius: 6, lift: 7 }],
     rings: [
       // High, behind the plane.
       ring(572, 0, 31.4),
@@ -662,7 +759,16 @@ export const lindsayCourse = buildPlan({
     hazards: hazards(HAZARDS),
   },
   tour: [
-    { s: 0, back: 20, side: 6, up: 8 },
-    { s: 200, back: 20, side: 6, up: 8 },
+    { s: 26, back: 24, side: -5, up: 7 },
+    { s: 116, back: 26, side: 13, up: 9 },
+    { s: 214, back: 30, side: 5, up: 7 },
+    { s: 356, back: 22, side: 16, up: 10 },
+    { s: 496, back: 26, side: 10, up: 9 },
+    { s: 600, back: 40, side: -16, up: 26 },
+    { s: 712, back: 30, side: 20, up: 16 },
+    { s: 846, back: 24, side: -8, up: 13 },
+    { s: 984, back: 30, side: 10, up: 9 },
+    { s: 1090, back: 26, side: -20, up: 12 },
+    { s: 1190, back: 24, side: -14, up: 9 },
   ],
 })

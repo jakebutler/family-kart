@@ -179,7 +179,7 @@ const DUST_LIGHT = {
   fall: -0.1,
   drag: 0.8,
 }
-const BREATH = { ...puff('#eaf4ff', 0.24, 0.9, 0.5), grow: 1.8, fall: -0.4 }
+const BREATH = { ...puff('#eaf4ff', 0.13, 0.7, 0.3), grow: 0.7, fall: -0.4 }
 const SMUDGE = {
   ...puff('#8a7f96', 0.7, 3, 0.26),
   grow: 1.8,
@@ -408,7 +408,7 @@ export const lindsay: Theme = {
           if (
             dry &&
             Math.sin(f.t * 3.4 + k.seat) > 0.55 &&
-            chance(30 * rate, f.dt)
+            chance(16 * rate, f.dt)
           )
             motes.add(
               BREATH,

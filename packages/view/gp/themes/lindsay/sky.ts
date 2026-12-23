@@ -36,12 +36,18 @@ const laps: LapSky[] = [
   },
   {
     ...SKIES.frost,
-    near: 55,
-    far: 250,
-    // A little violet, so that the small fires look warmer still.
-    zenith: '#14205f',
-    horizon: '#7f8fd6',
-    fog: '#5566ac',
+    near: 80,
+    far: 330,
+    // Darker than usual: hundreds of small fires light this one.
+    zenith: '#0a1145',
+    horizon: '#5a68b8',
+    fog: '#38478f',
+    hemiSky: '#7f98e6',
+    sunPower: 1.3,
+    hemiPower: 0.86,
+    exposure: 1.14,
+    // The green still shows through, and the fruit even more.
+    frost: 0.66,
     at: [140, 40],
   },
 ]

@@ -458,6 +458,8 @@ export function plant(stage: Stage) {
         heater(b, level === 1)
         b.home()
       })
+      // A small pool of fire light for each.
+      stage.lamps.add(x, y + 0.6, z, '#ff9a2a', 7.5, 2.4)
     }
 
   // Poppies, lupins and mustard at the foot of the fences.

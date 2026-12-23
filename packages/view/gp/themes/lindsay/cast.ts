@@ -34,6 +34,8 @@ function body(root: T.Object3D, y = 0) {
 /** An orange with a dimpled peel, a stalk and a leaf. */
 function orange(b: Bag, far: boolean, r: number) {
   const n = far ? 8 : 16
+  // A little light of its own, so that the last lap does not hide it.
+  b.glow = 0.12
   ball(
     b,
     (ring, k) =>
@@ -178,6 +180,55 @@ function crown(far: boolean) {
   return root
 }
 
+/** The balloon that drifts across the leap: an orange in a hurry to be a sun. */
+function drifter(far: boolean) {
+  const root = joint(null, 0, 0, 0)
+  joint(root, 0, 3.4, 0, (b) => {
+    b.glow = 0.1
+    ball(
+      b,
+      (_, k) => (k % 4 < 2 ? '#ff8a1e' : '#fff3dc'),
+      0,
+      1,
+      0,
+      3.2,
+      3.6,
+      far ? 8 : 16,
+      far ? 5 : 9,
+    )
+    b.glow = 0
+    leaf(b, 0.2, 4.6, 0, 1.6, 0.5)
+    b.box('#a9713f', 0, -4, 0, 1.3, 1, 1.3)
+    for (const x of [-0.5, 0.5])
+      for (const z of [-0.5, 0.5]) b.box('#6e4630', x, -3, z, 0.06, 1.6, 0.06)
+    if (far) return
+    // Its captain has a telescope and the wrong map.
+    folkBust(b, 0, -3.3, 0)
+  }).name = 'bag'
+  return root
+}
+
+function folkBust(b: Bag, x: number, y: number, z: number) {
+  ball(b, '#f0cba6', x, y + 0.3, z, 0.34, undefined, 8, 5)
+  ball(b, RED, x, y + 0.46, z, 0.36, 0.26, 8, 4)
+  b.box('#2f86c9', x, y - 0.1, z, 0.66, 0.44, 0.5)
+  for (const s of [-1, 1]) {
+    b.tube(
+      '#5d6875',
+      x + s * 0.12,
+      y + 0.34,
+      z - 0.3,
+      0.07,
+      x + s * 0.12,
+      y + 0.4,
+      z - 0.95,
+      0.12,
+      6,
+    )
+    b.box('#2f86c9', x + s * 0.4, y + 0.12, z - 0.3, 0.14, 0.14, 0.5)
+  }
+}
+
 function runaway(far: boolean) {
   const root = joint(null, 0, 0, 0)
   joint(root, 0, 3.7, 0, (b) => {
@@ -220,6 +271,7 @@ function tire(b: Bag, far: boolean) {
 function greenOlive(b: Bag, far: boolean) {
   const n = far ? 8 : 14
   const from = b.pos.length
+  b.glow = 0.14
   ball(
     b,
     (r, k) => ((k + r) % 6 === 0 ? '#a2b542' : '#86a032'),
@@ -232,6 +284,7 @@ function greenOlive(b: Bag, far: boolean) {
     far ? 6 : 9,
   )
   ball(b, '#e0452f', 0, 2.75, 0, 0.95, 0.6, n, 5)
+  b.glow = 0
   // Its long way lies across the road, so that it rolls.
   b.rework(from, (v) => v.set(v.y, -v.x, v.z))
 }
@@ -1425,7 +1478,7 @@ const flames = (list: [number, number, number][]) => (far: boolean) => {
       b.glow = 1
       list.forEach(([x, y, z], i) => {
         if (i % 4 !== phase) return
-        const h = 0.85 + hash(i) * 0.4
+        const h = 1.1 + hash(i) * 0.5
         b.cone('#ff7a18', x - ox, y - oy, z - oz, 0.34, h, far ? 3 : 5, i, 0.95)
         if (!far)
           b.cone(
@@ -1550,6 +1603,15 @@ export function cast(stage: Stage, phone: boolean): Cast {
         g.rotation.z = Math.sin(f.t * 0.9) * 0.16
         g.rotation.x = Math.sin(f.t * 1.7 + 1) * 0.05
         part(o, 'prop').rotation.z = f.t * 34
+      },
+    },
+    drifter: {
+      make: drifter,
+      radius: 7,
+      play(o, _p, f) {
+        const g = part(o, 'bag')
+        g.rotation.z = Math.sin(f.t * 1.1) * 0.09
+        g.rotation.x = Math.sin(f.t * 0.8) * 0.06
       },
     },
     jay: {

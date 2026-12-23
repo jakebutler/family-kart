@@ -846,7 +846,7 @@ export function flume(stage: Stage) {
   const face = {
     x: mid.x,
     y: mid.y,
-    z: mid.z - mid.nz * -10.9,
+    z: mid.z - mid.nz * -11.9,
     yaw: 0,
     s: 720,
     p: mid,
@@ -1527,36 +1527,77 @@ export function olive(b: Bag, far: boolean) {
     ],
     n,
   )
+  // It stands on end, with a pimento for a hat.
   b.kind = KIND.gloss
-  // Lying on its side, pimento to the road.
-  const from = b.pos.length
   ball(
     b,
-    (r, k) => ((k + r) % 7 === 0 ? '#93a83a' : '#7f9a2e'),
+    (r, k) => ((k * 3 + r * 5) % 11 === 0 ? '#a3ba45' : '#86a332'),
     0,
+    12.6,
     0,
-    0,
-    5.4,
-    7.6,
+    5.6,
+    7.4,
     n,
-    far ? 8 : 14,
+    far ? 8 : 16,
   )
-  b.rework(from, (v) => v.set(v.x, 10.4 + v.z, v.y))
-  const red = b.pos.length
-  ball(b, '#e0452f', 0, 0, 0, 1.9, 1.3, far ? 8 : 14, far ? 4 : 7)
-  b.rework(red, (v) => v.set(v.x, 10.4 + v.z, 6.7 + v.y))
+  ball(b, '#e0452f', 0, 19.4, 0, 2.2, 1.7, far ? 8 : 14, far ? 4 : 7)
   b.kind = KIND.plain
-  const rim = b.pos.length
-  hoop(b, '#5f7a22', 0, 0, 0, 2.3, 0.5, 0.6, far ? 8 : 16)
-  b.rework(rim, (v) => v.set(v.z, 10.4 + v.y, 7 + v.x))
+  lathe(
+    b,
+    '#5f7a22',
+    0,
+    19,
+    0,
+    [
+      [2.7, -0.4],
+      [2.7, 0.35],
+      [2.1, 0.4],
+    ],
+    n,
+  )
   // A cheerful face: it is on every postcard of the town.
-  if (!far)
-    for (const s of [-1, 1]) {
-      const side = b.pos.length
-      ball(b, WHITE, 0, 0, 0, 0.95, undefined, 10, 6)
-      ball(b, INK, 0, 0, 0.6, 0.5, undefined, 8, 5)
-      b.rework(side, (v) => v.set(v.x + s * 2.7, v.y + 13.2, v.z + 5.2))
-    }
+  const at = (x: number, y: number, out: number) => {
+    const h = (y - 12.6) / 7.4
+    const w = 5.6 * Math.sqrt(Math.max(0, 1 - h * h))
+    return Math.sqrt(Math.max(0, w * w - x * x)) + out
+  }
+  for (const s of [-1, 1]) {
+    ball(
+      b,
+      WHITE,
+      s * 1.7,
+      14.4,
+      at(1.7, 14.4, -0.25),
+      1,
+      1.25,
+      far ? 6 : 12,
+      far ? 4 : 7,
+    )
+    ball(
+      b,
+      INK,
+      s * 1.55,
+      14.3,
+      at(1.6, 14.3, 0.45),
+      0.5,
+      0.62,
+      far ? 5 : 9,
+      far ? 3 : 5,
+    )
+    ball(b, '#d9684a', s * 3.3, 12.3, at(3.3, 12.3, -0.15), 0.6, 0.45, 7, 4)
+    if (!far)
+      b.box('#5f7a22', s * 1.75, 16.1, at(1.75, 16.1, 0.1), 1.6, 0.3, 0.3, {
+        z: -s * 0.2,
+      })
+  }
+  for (let i = 0; i < (far ? 5 : 11); i++) {
+    const u = (i + 0.5) / (far ? 5 : 11) - 0.5
+    const x = u * 4.4
+    const y = 11.9 - (0.25 - u * u) * 3.4
+    b.box('#4a2a16', x, y, at(x, y, 0.05), far ? 1 : 0.5, 0.3, 0.3, {
+      z: u * 1.7,
+    })
+  }
 }
 
 /** An old postcard, painted on the side of a shop. */
@@ -1642,4 +1683,35 @@ export function mural(ctx: CanvasRenderingContext2D, wide: number, h: number) {
   ctx.strokeStyle = '#fff3dc'
   ctx.lineWidth = 16
   ctx.strokeRect(8, 8, w - 16, h - 16)
+}
+
+/** A faded advertisement on bricks. */
+export function advert(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.fillStyle = '#f0d9a4'
+  ctx.fillRect(0, 0, w, h)
+  ctx.fillStyle = '#e8792a'
+  ctx.beginPath()
+  ctx.arc(w * 0.8, h * 0.5, h * 0.36, 0, 7)
+  ctx.fill()
+  ctx.fillStyle = '#fff1cf'
+  ctx.beginPath()
+  ctx.arc(w * 0.8, h * 0.5, h * 0.3, 0, 7)
+  ctx.fill()
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2
+    ctx.fillStyle = i % 2 ? '#ff9a2e' : '#ffb143'
+    ctx.beginPath()
+    ctx.moveTo(w * 0.8, h * 0.5)
+    ctx.arc(w * 0.8, h * 0.5, h * 0.27, a + 0.06, a + 0.62)
+    ctx.fill()
+  }
+  ctx.textAlign = 'center'
+  const word = (text: string, y: number, size: number, c: string) => {
+    ctx.font = `900 ${size}px "Barlow Condensed", Impact, "Arial Narrow", sans-serif`
+    ctx.fillStyle = c
+    ctx.fillText(text, w * 0.35, h * y)
+  }
+  word('AN ORANGE A DAY', 0.36, h * 0.17, '#a8382a')
+  word('KEEPS THE SCURVY', 0.6, h * 0.17, '#2f5a8f')
+  word('SAFELY AT SEA', 0.84, h * 0.17, '#2f5a8f')
 }

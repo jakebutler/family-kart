@@ -27,6 +27,7 @@ import {
 import { CREAM, HALL, INK, LEAF, ORANGE, PEEL, RED, spot, WHITE } from './place'
 import { HOUSE, MACHINES, OLIVE_AT, TOWER_AT, TREE_AT, WHEEL } from './plan'
 import {
+  advert,
   canal,
   flume,
   gates,
@@ -79,9 +80,9 @@ function store(
     at.x - Math.sin(at.yaw) * out,
     y + 2.4,
     at.z + Math.cos(at.yaw) * out,
-    '#ffb868',
-    8,
-    1,
+    '#ffae52',
+    9,
+    1.7,
   )
   return here
 }
@@ -99,6 +100,7 @@ function town(stage: Stage) {
     top: 'curve',
     seed: 3,
   })
+  stage.signs.picture('advert', 2, advert, -22, 4.7, 21.95, 0, 8.6, 4.6)
   const show = { ...spot(stage, -18, -4.2, 90) }
   show.y = show.p.y + 0.1
   stage.stand(show, theatre)
@@ -274,7 +276,7 @@ function town(stage: Stage) {
     if (s - 1288 > 50 && s - 1288 < 76) continue
     const at = stage.site(s, lat)
     stage.stand(at, (b, far) => streetLamp(b, far, '#2f5a4a', 5.6, 1.6), 1.1)
-    stage.lamp(stage.onRoad(s, lat * 0.8), '#ffbe72', 13, 1.1, 5)
+    stage.lamp(stage.onRoad(s, lat * 0.8), '#ffb45e', 14, 1.9, 5)
   }
   for (const s of [1238, 1256, 1274, 18, 34, 48, 84, 98]) {
     const l = stage.site(s, -16.4)
@@ -476,6 +478,8 @@ function fruitBalloon(b: Bag, far: boolean, n: number) {
   b.sway = 0.5
   const color = [ORANGE, '#ffd23f', '#8fbf3a'][n % 3]
   const dark = [PEEL, '#f2b52a', '#7aa82e'][n % 3]
+  // Lanterns by night.
+  b.glow = 0.16
   ball(
     b,
     (_, k) => (k % 4 ? color : dark),
@@ -487,6 +491,7 @@ function fruitBalloon(b: Bag, far: boolean, n: number) {
     far ? 10 : 20,
     far ? 7 : 12,
   )
+  b.glow = 0
   b.tube('#6b7f35', 0, 10.2, 0, 0.5, 0, 11.2, 0, 0.3, 6)
   b.box(LEAF, 1.3, 11, 0, 2.4, 0.2, 1.1, { z: 0.4 })
   for (const s of [-1, 1]) {
@@ -595,6 +600,8 @@ function heart(b: Bag, far: boolean) {
       16 +
       2.1,
   ]
+  // They keep their colour through the frost.
+  b.glow = 0.12
   const rings = far ? 3 : 6
   for (let r = 1; r <= rings; r++) {
     const k = r / rings
@@ -621,6 +628,7 @@ function heart(b: Bag, far: boolean) {
     b.box('#ff4f6e', -2.15, -6.2, 0.1, 1.2, 0.4, 0.1)
     b.box('#ff4f6e', -2.15, -6.2, 0.1, 0.4, 1.2, 0.1)
   }
+  b.glow = 0
   b.rework(from, (v) => {
     const y = v.y * Math.cos(lean) + v.z * Math.sin(lean)
     const z = -v.y * Math.sin(lean) + v.z * Math.cos(lean)
@@ -676,9 +684,9 @@ function grove(stage: Stage) {
 
 function oliveBend(stage: Stage) {
   const at = spot(stage, ...OLIVE_AT)
-  stage.stand({ ...at, y: at.y + 0.4 }, olive)
-  stage.letter(at, "WORLD'S LARGEST OLIVE", 4.9, 5.1, 9, 1.5, look('#6b7f2a'))
-  stage.letter(at, '(WE CHECKED)', 3.4, 5.1, 5, 0.95, HAND)
+  stage.stand({ ...at, y: at.y + 0.4 }, olive, 1.15)
+  stage.letter(at, "WORLD'S LARGEST OLIVE", 5.3, 5.6, 9.6, 1.6, look('#6b7f2a'))
+  stage.letter(at, '(WE CHECKED)', 3.7, 5.6, 5.4, 1.05, HAND)
   stage.lamp(at, '#c8ff7a', 16, 1.7, 8)
   stage.notice(1066, -14.4, 'OLIVE YOU MORE', 7, 1.7, look('#6b7f2a'), 3.6)
   stage.notice(
