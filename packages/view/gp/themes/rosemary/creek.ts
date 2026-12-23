@@ -190,16 +190,129 @@ export function leg(stage: Stage, o: GpBlock) {
   const lat = (o.lat0 + o.lat1) / 2
   for (let s = o.s0; s < o.s1; s += 4) {
     const p = stage.onRoad(s + 2, lat)
-    stage.plot.at(p.s).forEach((b, k) => {
-      b.kind = KIND.rock
+    stage.plot.at(p.s).forEach((b) => {
+      b.kind = KIND.brick
       b.place(p.x, p.y, p.z, p.yaw)
-      const end = s === o.s0 || s + 4 >= o.s1
-      b.lump('#a89c86', 0, 1, 0, 1.15, 1.5, 2.6, s, k ? 0 : 1, '#93a878')
-      b.box(s % 8 ? '#c9b48f' : '#bfa983', 0, 3.6, 0, end ? 1.3 : 1.9, 6.6, 4.1)
-      b.home()
+      b.box(s % 8 ? '#d08a5c' : '#c67f52', 0, 3.4, 0, 1.8, 7, 4.1)
       b.kind = KIND.plain
+      b.box('#f0dcb8', 0, 0.3, 0, 2.1, 1, 4.1)
+      b.box('#f0dcb8', 0, 6.9, 0, 2.1, 0.4, 4.1)
+      b.home()
     })
   }
+  // Its nose is painted, so that nobody swims into it.
+  const p = stage.onRoad(o.s0, lat)
+  prop(stage, o.s0, p.x, p.y, p.z, p.yaw, (b, far) => {
+    b.kind = KIND.gloss
+    for (let i = 0; i < 7; i++)
+      b.tube(
+        i % 2 ? CHALK : RED,
+        0,
+        i,
+        0,
+        1.08,
+        0,
+        i + 1,
+        0,
+        1.08,
+        far ? 7 : 14,
+      )
+    b.kind = KIND.plain
+    b.glow = 0.5
+    for (const m of [-1, 1])
+      plate(
+        b,
+        GOLD,
+        [
+          [m * 0.3, 2.4],
+          [m * 1.6, 3.1],
+          [m * 0.3, 3.8],
+        ],
+        1.05,
+        1.25,
+      )
+    b.glow = 0
+  })
+}
+
+/** He keeps the bridge. Not now, though. */
+export function troll(b: Bag, far: boolean) {
+  const n = far ? 7 : 14
+  const [SKIN, DARK, JEANS] = ['#8fc46a', '#6fa552', '#3f66b8']
+  // Belly, braces and a check shirt.
+  lathe(
+    b,
+    (j) => (j < 2 ? JEANS : j % 2 ? '#e8573f' : '#f7e4c8'),
+    0,
+    0,
+    -0.6,
+    [
+      [1.7, -0.2],
+      [2.1, 0.7],
+      [2.05, 1.3],
+      [1.95, 1.8],
+      [1.7, 2.4],
+      [1.2, 2.9],
+      [0.6, 3.1],
+    ],
+    n,
+  )
+  // Legs over the edge, trousers rolled up, feet on the pier.
+  for (const s of [-1, 1]) {
+    b.tube(JEANS, s * 0.8, 0.3, -0.2, 0.7, s * 0.9, 0.3, 1.8, 0.62, n)
+    b.tube(JEANS, s * 0.9, 0.5, 1.8, 0.62, s * 0.9, -2.6, 2, 0.6, n)
+    b.tube(CHALK, s * 0.9, -2.5, 2, 0.68, s * 0.9, -3, 2, 0.68, n)
+    b.sway = 0.05
+    b.tube(SKIN, s * 0.9, -2.8, 2, 0.42, s * 0.9, -5.2, 2.1, 0.44, n)
+    ball(b, SKIN, s * 0.95, -5.5, 2.7, 0.62, 0.42, n, 6)
+    ball(b, SKIN, s * 0.95, -5.5, 3.3, 0.6, 0.36, n, 6)
+    if (!far)
+      for (let i = 0; i < 3; i++)
+        ball(b, DARK, s * 0.95 - 0.36 + i * 0.36, -5.4, 3.8, 0.22, 0.2, 6, 4)
+    b.sway = 0
+  }
+  // A head with more nose than plans.
+  ball(b, SKIN, 0, 4, -0.3, 1.35, 1.2, n, far ? 5 : 9)
+  ball(b, DARK, 0, 3.8, 1.15, 0.5, 0.62, n, 6)
+  for (const s of [-1, 1]) {
+    b.cone(SKIN, s * 1.5, 3.9, -0.3, 0.3, 1, 6)
+    ball(b, '#ffffff', s * 0.5, 4.4, 0.86, 0.34, undefined, 8, 6)
+    ball(b, INK, s * 0.44, 4.4, 1.16, 0.15, undefined, 6, 4)
+    b.box(DARK, s * 0.52, 4.86, 0.92, 0.8, 0.18, 0.3, { z: s * 0.16 })
+  }
+  b.box('#5a2a2a', 0, 3.16, 0.95, 1.1, 0.2, 0.2)
+  b.box('#ffffff', 0.3, 3.32, 1.02, 0.22, 0.26, 0.14)
+  for (let i = 0; i < 5; i++)
+    b.lump('#e0793a', -0.8 + i * 0.4, 5.15, -0.5, 0.5, 0.45, 0.6, i)
+  // One hand for the sandwich, one for the driver.
+  b.tube(SKIN, 1.5, 2.3, -0.4, 0.42, 1.6, 1.7, 1.6, 0.36, n)
+  ball(b, SKIN, 1.5, 1.8, 1.9, 0.5, undefined, 8, 6)
+  for (const [y, c, w] of [
+    [2.1, '#e8b56a', 1.5],
+    [2.35, '#6cc24a', 1.7],
+    [2.5, '#ffd23f', 1.6],
+    [2.68, '#e5382f', 1.4],
+    [2.95, '#e8b56a', 1.5],
+  ] as const)
+    b.box(c, 1.5, y, 2.1, w, 0.24, 1.1)
+  b.sway = 0.12
+  b.tube(SKIN, -1.5, 2.3, -0.4, 0.42, -2.7, 4, 0.3, 0.34, n)
+  ball(b, SKIN, -2.8, 4.4, 0.4, 0.55, undefined, 8, 6)
+  if (!far)
+    for (let i = 0; i < 4; i++)
+      b.tube(
+        SKIN,
+        -2.8,
+        4.5,
+        0.4,
+        0.15,
+        -3.3 + i * 0.34,
+        5.3 - Math.abs(i - 1.5) * 0.12,
+        0.4,
+        0.12,
+        5,
+      )
+  b.sway = 0
 }
 
 /** A stone bridge from the days before cars. */
@@ -291,6 +404,25 @@ function bridge(stage: Stage) {
     12,
     2,
     false,
+  )
+  const seat = stage.onRoad(s, -3.4)
+  prop(
+    stage,
+    s,
+    seat.x - Math.sin(p.yaw) * 5.2,
+    deck + 1.7,
+    seat.z + Math.cos(p.yaw) * 5.2,
+    p.yaw,
+    troll,
+    1.25,
+  )
+  stage.lamps.add(
+    seat.x - Math.sin(p.yaw) * 10,
+    deck + 3,
+    seat.z + Math.cos(p.yaw) * 10,
+    '#ffd9a0',
+    14,
+    1.6,
   )
   for (const lat of [-9, 1.4, 10.6]) {
     const q = stage.onRoad(s, lat)

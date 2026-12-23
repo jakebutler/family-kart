@@ -157,15 +157,15 @@ export function look(): (p: GpSample) => Look {
     shoulder: (p) => TURF[odd(p.s / 8) ? 1 : 0],
   }
   const tunnel: Look = {
-    kind: KIND.road,
+    kind: KIND.plain,
+    worn: 0,
+    // Rubber mats, so that nobody slips in their cleats.
     paint: (p, u) =>
-      Math.abs(u) < 0.3
-        ? pick(['#3a66c4', '#3560bb'], p.i)
-        : pick(['#5b6c94', '#55658c'], p.i + u),
+      Math.abs(u) < 0.3 ? (odd(p.s / 4) ? '#ffc531' : '#3a66c4') : '#3a66c4',
     kerb: () => GOLD,
     line: null,
     shoulder: () => '#47557a',
-    shoulderKind: KIND.road,
+    shoulderKind: KIND.plain,
   }
   const base: Look = {
     kind: KIND.sand,
@@ -182,10 +182,11 @@ export function look(): (p: GpSample) => Look {
   }
   const drain: Look = {
     worn: 0.4,
-    kind: KIND.wet,
+    kind: KIND.road,
+    // A trickle runs down the middle.
     paint: (p, u) =>
       Math.abs(u) < 0.3
-        ? pick(['#6f98a0', '#79a3a9'], p.i)
+        ? pick(['#3fb4c6', '#4abccd'], p.i)
         : pick(DRAIN, p.i * 1.7 + u),
     kerb: () => null,
     line: null,

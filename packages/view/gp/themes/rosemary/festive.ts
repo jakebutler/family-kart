@@ -179,7 +179,12 @@ function lantern(b: Bag) {
   b.box('#ffc879', 0, 0.55, 0, 0.8, 1.1, 0.6)
   b.glow = 0.25
   b.box('#f0d2a4', 0, 1.16, 0, 0.84, 0.16, 0.64)
+  // A star, cut out with nail scissors.
+  b.glow = 1
+  for (const turn of [0, Math.PI / 4])
+    b.box('#fff6d0', 0, 0.58, 0.3, 0.32, 0.32, 0.05, { z: turn })
   b.glow = 0
+  b.box('#c9925a', 0, 0.06, 0, 0.86, 0.14, 0.66)
 }
 
 const SCARF = '#e0263a'

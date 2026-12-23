@@ -3,9 +3,19 @@ import type { Bag } from '../../packages/view/gp/mesh'
 import * as K from '../../packages/view/gp/themes/rosemary/kids'
 import * as M from '../../packages/view/gp/themes/rosemary/mascots'
 import * as L from '../../packages/view/gp/themes/rosemary/onlookers'
-import { lily, reeds } from '../../packages/view/gp/themes/rosemary/creek'
+import {
+  lily,
+  reeds,
+  troll,
+} from '../../packages/view/gp/themes/rosemary/creek'
 import { cypress } from '../../packages/view/gp/themes/rosemary/flora'
 import { FAMILY, person } from '../../packages/view/gp/themes/rosemary/people'
+import {
+  bucket,
+  mitt,
+  sandcastle,
+  truck,
+} from '../../packages/view/gp/themes/rosemary/sandbox'
 import {
   bush,
   HOMES,
@@ -83,6 +93,11 @@ const others = {
 }
 
 export const PROPS: Props = {
+  bucket,
+  mitt,
+  sandcastle,
+  troll,
+  truck,
   ...cast,
   ...others,
   villa: (b, far) => villa(b, far, HOMES[0]),

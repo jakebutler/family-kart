@@ -233,7 +233,7 @@ export function plant(stage: Stage) {
     tip: '#c4e86a',
     flowers: ['#ffffff', '#ffe25a', '#ff9ecb', '#a99bf0'],
     bare: (x: number, z: number) =>
-      inside(x, z, [146, -162, 262, -117]) ||
+      inside(x, z, [146, -162, 274, -117]) ||
       inside(x, z, [210, -100, 266, -80]) ||
       (inside(x, z, [-14, 66, 40, 124]) && inPool(land, x, z)),
   })

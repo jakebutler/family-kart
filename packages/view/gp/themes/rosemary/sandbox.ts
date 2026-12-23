@@ -11,7 +11,7 @@ const WET = '#cda85f'
 const DRY = '#e9cf92'
 
 /** Towers from a bucket, a wall with teeth, and a flag for whoever built it. */
-function sandcastle(b: Bag, far: boolean) {
+export function sandcastle(b: Bag, far: boolean) {
   const n = far ? 7 : 14
   b.kind = KIND.sand
   const tower = (x: number, z: number, r: number, h: number) => {
@@ -85,7 +85,7 @@ function sandcastle(b: Bag, far: boolean) {
 }
 
 /** A bucket and a spade, as high as a house. */
-function bucket(b: Bag, far: boolean) {
+export function bucket(b: Bag, far: boolean) {
   const n = far ? 8 : 18
   b.kind = KIND.gloss
   lathe(
@@ -134,7 +134,7 @@ function bucket(b: Bag, far: boolean) {
 }
 
 /** A toy dump truck. The load is sand and one more kart's hat. */
-function truck(b: Bag, far: boolean) {
+export function truck(b: Bag, far: boolean) {
   const n = far ? 7 : 14
   b.kind = KIND.gloss
   b.box(INK, 0, 1.3, 0, 3, 0.5, 8.4)
@@ -164,7 +164,7 @@ function truck(b: Bag, far: boolean) {
 }
 
 /** The mitt that was meant to stop the ball. */
-function mitt(b: Bag, far: boolean) {
+export function mitt(b: Bag, far: boolean) {
   const n = far ? 6 : 10
   const [LEATHER, DARK] = ['#a8622f', '#7d4520']
   b.kind = KIND.plain
