@@ -154,3 +154,22 @@
 #shade .fun span {
   color: #d8e7ff;
 }
+
+/* On the card of a course */
+.setup .picks .grand .trial-badge {
+  position: absolute;
+  z-index: 2;
+  left: 0.6em;
+  top: 0.6em;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.22em 0.65em 0.22em 0.3em;
+  border-radius: 2em;
+  background: #071336d9;
+  color: #fff;
+  font:
+    700 max(12px, calc(1.5 * var(--unit))) / 1.2 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}

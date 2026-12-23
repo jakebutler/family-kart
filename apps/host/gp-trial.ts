@@ -27,6 +27,7 @@ const saveSchema = z.object({
   hash: z.string(),
   lap: ms,
   run: runSchema.nullable(),
+  medal: z.enum(MEDALS).nullable(),
 })
 type Save = z.infer<typeof saveSchema>
 type Store = Pick<Storage, 'getItem' | 'setItem'> | null
@@ -34,17 +35,26 @@ type Store = Pick<Storage, 'getItem' | 'setItem'> | null
 const place = (key: string, skill: Skill) =>
   'family-kart:grand-prix-trial:1:' + key + ':' + skill
 
+function forget(store: Store, key: string, skill: Skill) {
+  try {
+    store?.setItem(place(key, skill), 'null')
+  } catch {
+    /* Then the next run replaces it. */
+  }
+}
 /** The records of one course. A course that has changed starts afresh. */
 export function trialRecords(
   store: Store,
   key: string,
   skill: Skill,
-  hash: string,
+  hash?: string,
 ): Save | null {
   try {
     const raw = store?.getItem(place(key, skill))
     const save = saveSchema.safeParse(JSON.parse(raw ?? 'null'))
-    return save.success && save.data.hash === hash ? save.data : null
+    return save.success && (hash ?? save.data.hash) === save.data.hash
+      ? save.data
+      : null
   } catch {
     return null
   }
@@ -115,6 +125,9 @@ export class GrandTrial {
   ) {
     this.recorder = new RunRecorder(seat)
     this.records = trialRecords(store, key, skill, hash)
+    // The road has changed. Old times and the old ghost do not fit it.
+    if (!this.records && trialRecords(store, key, skill))
+      forget(store, key, skill)
     const own = this.records?.run ?? null
     this.tape = own && readTape(own.tape)
     this.ghost = this.tape ? own : staff
@@ -173,6 +186,8 @@ export class GrandTrial {
     const lap = Math.min(...recorder.laps)
     const bestRun = !records?.run || run.ms < records.run.ms
     const bestLap = !records || lap < records.lap
+    const limits = this.staff && medalTimes(this.staff.ms, this.skill)
+    const medal = this.staff && medalFor(run.ms, this.staff.ms, this.skill)
     let saved = this.open
     if (this.open && (bestRun || bestLap))
       try {
@@ -182,13 +197,12 @@ export class GrandTrial {
             hash: this.hash,
             lap: Math.min(lap, records?.lap ?? Infinity),
             run: bestRun ? run : records!.run,
+            medal: bestRun ? medal : records!.medal,
           } satisfies Save),
         )
       } catch {
         saved = false
       }
-    const limits = this.staff && medalTimes(this.staff.ms, this.skill)
-    const medal = this.staff && medalFor(run.ms, this.staff.ms, this.skill)
     const next = limits && limits[(medal ? MEDALS.indexOf(medal) : 3) - 1]
     const title = medal
       ? medalName[medal] + ' medal!'
@@ -235,16 +249,10 @@ export class GrandTrial {
   }
 }
 
-/** The medal a course card shows for its best run. */
-export function trialBadge(
-  store: Store,
-  key: string,
-  skill: Skill,
-  hash: string,
-  staffMs: number | undefined,
-) {
-  const run = trialRecords(store, key, skill, hash)?.run
-  if (!run) return ''
-  const medal = staffMs ? medalFor(run.ms, staffMs, skill) : null
-  return `<span class="trial-badge">${disc(medal)}${clock(run.ms)}</span>`
+/** The best run on a course card, with its medal. */
+export function trialBadge(store: Store, key: string, skill: Skill) {
+  const save = trialRecords(store, key, skill)
+  return save?.run
+    ? `<span class="trial-badge">${disc(save.medal)}${clock(save.run.ms)}</span>`
+    : ''
 }

@@ -117,7 +117,7 @@
 .setup:has(.saved-cup) #brief {
   display: none;
 }
-.setup:has(.saved-cup) fieldset {
+.setup:has(.saved-cup) .picks {
   margin-top: var(--space);
 }
 .setup:has(.saved-cup) .tuning {

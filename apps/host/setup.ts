@@ -24,6 +24,7 @@ import {
   isGpKey,
   type GpKey,
 } from './gp-courses'
+import { trialBadge } from './gp-trial'
 import { cupCards, gpCards } from './gp-picker'
 import './setup.css'
 import './gp-picker.css'
@@ -184,6 +185,14 @@ const grandBrief = {
   cup: 'A race on every course. Win points each time and stand on the podium.',
   trial: 'Just you and the clock. Three laps against a ghost of the best run.',
 }
+/** Private windows can refuse storage altogether. */
+function trialStore() {
+  try {
+    return localStorage
+  } catch {
+    return null
+  }
+}
 const courseID = (key: string) =>
   key === 'rosemary' && !gpOn(key) ? 'hood' : key === 'studio' ? 'saved' : key
 const studioLink = 'href="/studio/" target="_blank" rel="noopener"'
@@ -316,7 +325,13 @@ export function setup(
       : grand
         ? cupCards(o.cup, o.route)
         : gp
-          ? gpCards(o.key, (key) => (solo ? soloBadge(key, o.skill) : '')) +
+          ? gpCards(o.key, (key) =>
+              solo
+                ? soloBadge(key, o.skill)
+                : o.mode === 'trial'
+                  ? trialBadge(trialStore(), key, o.skill)
+                  : '',
+            ) +
             card('snow', 'Short warm-up · One lap') +
             card('studio')
           : (Object.keys(circuits) as Circuit[]).map((id) => card(id)).join('')
