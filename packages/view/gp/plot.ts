@@ -24,3 +24,11 @@ export function plotCourse(
   theme.fixtures?.(stage)
   return { land, plot, stage, theme, surface: buildCourse(stage, theme) }
 }
+
+/** Christmas decorations, apart from the scenery that `sights` knows. */
+export function plotFestive({ track, land, signs, caps }: Stage, theme: Theme) {
+  if (!theme.festive) return null
+  const plot = new Plot(track)
+  theme.festive(new Stage(track, land, plot, signs, caps))
+  return plot
+}

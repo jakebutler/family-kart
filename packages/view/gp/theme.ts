@@ -171,6 +171,11 @@ export type Theme = {
   plant(stage: Stage): void
   /** Buildings, signs, crowds and jokes. */
   build(stage: Stage): void
+  /**
+   * Christmas decorations, in a mesh of their own: strings of lights, wreaths,
+   * a tree. Only drawn when the holiday switch is on.
+   */
+  festive?(stage: Stage): void
   /** The parts of hazards that stand still: rails, vents, posts. */
   fixtures?(stage: Stage): void
   /** Everything that moves: hazards, animals, traffic. */

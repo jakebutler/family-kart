@@ -59,7 +59,8 @@ const pose: GpAtPose = {
 }
 
 let quality = (params.get('quality') as GpQuality) || 'high'
-let world = new GpWorld(track, { quality, phone: quality === 'low' })
+const holiday = params.get('holiday') === '1'
+let world = new GpWorld(track, { quality, phone: quality === 'low', holiday })
 const renderer = new T.WebGLRenderer({
   canvas,
   antialias: quality !== 'low',
@@ -377,7 +378,7 @@ lapSel.onchange = () => {
 qualSel.onchange = () => {
   quality = qualSel.value as GpQuality
   world.dispose()
-  world = new GpWorld(track, { quality, phone: quality === 'low' })
+  world = new GpWorld(track, { quality, phone: quality === 'low', holiday })
 }
 shotSel.onchange = () => {
   shot = shotSel.value

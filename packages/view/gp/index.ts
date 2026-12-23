@@ -18,7 +18,7 @@ import { buildFx } from './fx'
 import { buildGpKart, type KartView, poseKart } from './karts'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
-import { plotCourse } from './plot'
+import { plotCourse, plotFestive } from './plot'
 import { capsOf, type GpQuality } from './quality'
 import { Shells } from './shells'
 import { nearestSample, sightBin } from './sight'
@@ -34,6 +34,8 @@ export type GpWorldOpts = {
   phone?: boolean
   quality?: GpQuality
   reducedMotion?: boolean
+  /** Show the Christmas decorations. */
+  holiday?: boolean
 }
 
 export class GpWorld {
@@ -45,6 +47,7 @@ export class GpWorld {
   readonly bounds: { x0: number; x1: number; z0: number; z1: number }
   private caps
   readonly scenery: Scenery
+  private festive: Scenery | null = null
   private surface: RoadSurface
   private sky
   private water
@@ -94,6 +97,11 @@ export class GpWorld {
     this.mix = new SkyMix(theme.sky.laps)
     this.deep = theme.water?.fog ?? WATER_FOG
     this.scenery = new Scenery(plot, this.caps.detail, phone, SIGHTS[track.key])
+    const trim = opts.holiday && plotFestive(stage, theme)
+    if (trim) {
+      this.festive = new Scenery(trim, this.caps.detail, phone)
+      this.scene.add(this.festive.mesh)
+    }
     this.signs = signs.build()
     this.water = buildWater(stage, theme, SIGHTS[track.key]?.water)
     this.sky = buildSky(this.mix, theme.sky.horizon)
@@ -288,6 +296,7 @@ export class GpWorld {
     // Off the course the list says nothing. A lone view can afford it all.
     const whole = this.split ? detail : Infinity
     this.scenery.view(cam, horizon, whole, bin, pane)
+    this.festive?.view(cam, horizon, detail, -1, pane)
     this.water.view(cam, far, this.under ? 1 : 0, bin)
     this.hazards.view(cam, this.frustum, far, detail)
     this.pickups.view(cam, far)
@@ -382,6 +391,7 @@ export class GpWorld {
   dispose() {
     disposeObject(this.scene)
     this.scenery.dispose()
+    this.festive?.dispose()
     dropGrain()
   }
 }
