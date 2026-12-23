@@ -300,14 +300,18 @@ function cover(pen: Pen, far: boolean, n: number) {
 
 /** Three commas chase each other, as on the skin of a drum. */
 function commas(pen: Pen, far: boolean) {
-  const n = far ? 14 : 30
-  pen('#fff0d0', disc(0, 0, 4.2, n))
-  pen('#8f2f22', disc(0, 0, 3.8, n), 1)
+  // In small pieces: long ones would cut through the crown of the road.
+  pen('#8f2f22', disc(0, 0, 1.9, far ? 6 : 12), 1)
+  for (let i = 0; i < 6; i++) {
+    const [a0, a1] = [(i * Math.PI) / 3, ((i + 1) * Math.PI) / 3]
+    pen('#8f2f22', arc(1.9, 3.8, a0, a1, far ? 2 : 5), 1)
+    pen('#fff0d0', arc(3.8, 4.2, a0, a1, far ? 2 : 5), 1)
+  }
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2
     const m = far ? 6 : 14
     // A round head, and a tail that thins along the rim.
-    pen('#fff0d0', disc(Math.cos(a) * 1.95, Math.sin(a) * 1.95, 1.2, m), 2)
+    pen('#fff0d0', disc(Math.cos(a) * 1.95, Math.sin(a) * 1.95, 1.2, m), 4)
     const edge = (r: (u: number) => number) =>
       Array.from({ length: m + 1 }, (_, k): P2 => {
         const t = a + (k / m) * 2
@@ -316,7 +320,7 @@ function commas(pen: Pen, far: boolean) {
     pen(
       '#fff0d0',
       [...edge(() => 3.15), ...edge((u) => 0.95 + 2.15 * u ** 0.55).reverse()],
-      3,
+      5,
     )
   }
 }
