@@ -446,12 +446,16 @@ function verges({ track, land, plot }: Stage, theme: Theme) {
           bag.kind = r[3]
           bag.wet = sunk && j < 2 ? 1 : 0
           const c = ink(r[2])
-          const steep = r[3] === KIND.rock ? 0.86 + hash2(i, j) * 0.24 : 1
-          const lit = (o: V3) => steep * land.shadeAt(o.x, o.z)
-          const va = bag.vert(A.x, A.y, A.z, c, lit(A) * (j ? 1 : 0.8))
-          const vb = bag.vert(B.x, B.y, B.z, c, lit(B))
-          const vc = bag.vert(C.x, C.y, C.z, c, lit(C) * (j ? 1 : 0.8))
-          const vd = bag.vert(D.x, D.y, D.z, c, lit(D))
+          // Rock is lighter here and darker there, but from corner to corner:
+          // a tone for each panel makes a checkerboard.
+          const lit = (o: V3, i: number, j: number) =>
+            (r[3] === KIND.rock ? 0.88 + hash2(i % n, j) * 0.2 : 1) *
+            land.shadeAt(o.x, o.z)
+          const e = i + step
+          const va = bag.vert(A.x, A.y, A.z, c, lit(A, i, j) * (j ? 1 : 0.8))
+          const vb = bag.vert(B.x, B.y, B.z, c, lit(B, i, j + 1))
+          const vc = bag.vert(C.x, C.y, C.z, c, lit(C, e, j) * (j ? 1 : 0.8))
+          const vd = bag.vert(D.x, D.y, D.z, c, lit(D, e, j + 1))
           if (side < 0) bag.quad(vb, va, vd, vc)
           else bag.quad(va, vb, vc, vd)
         }
