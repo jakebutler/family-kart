@@ -1,6 +1,6 @@
 // Under water: kelp, a sunken seaplane and everything that the airport lost.
 import { type Bag, hash, ink, KIND } from '../../mesh'
-import { ball, lathe } from '../../shapes'
+import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { octopus } from './critters'
 import { across, anywhere, C, type Corner, loft } from './draw'
@@ -55,34 +55,29 @@ function coral(b: Bag, far: boolean, seed: number) {
   const c = ['#ff6f91', '#ff9a3d', '#a06ad6', '#ffd24a', '#38c2b0'][seed % 5]
   b.wet = 1
   if (seed % 3 === 0) {
-    // Fingers.
+    // Fingers: each bends outward, forks once and ends in a pale bud.
     for (let i = 0; i < (far ? 3 : 7); i++) {
       const a = i * 2.4 + seed
-      const r = 0.24 + i * 0.1
-      const h = 1.6 + hash(seed + i) * 1.6
-      b.tube(
-        c,
-        Math.cos(a) * r,
-        -0.3,
-        Math.sin(a) * r,
-        0.26,
-        Math.cos(a) * r * 2,
-        h,
-        Math.sin(a) * r * 2,
-        0.17,
-        far ? 4 : 6,
-      )
-      if (!far)
-        b.lump(
-          '#fff3dc',
-          Math.cos(a) * r * 2,
-          h,
-          Math.sin(a) * r * 2,
-          0.2,
-          0.2,
-          0.2,
-          i,
+      const [cos, sin] = [Math.cos(a), Math.sin(a)]
+      const r = 0.2 + i * 0.09
+      const h = 1.3 + hash(seed + i) * 1.5
+      const arm = (k: number, tall: number, side: number, fat: number) => {
+        const [x, z] = [cos * k - sin * side, sin * k + cos * side]
+        pipe(
+          b,
+          c,
+          [
+            [cos * r, -0.3, sin * r],
+            [cos * r * 1.5 + x * 0.2, tall * 0.45, sin * r * 1.5 + z * 0.2],
+            [x, tall, z],
+          ],
+          (u) => fat * (1 - u * 0.35),
+          far ? 4 : 6,
         )
+        if (!far) b.lump('#fff3dc', x, tall, z, 0.24, 0.26, 0.24, i)
+      }
+      arm(r * 3 + 0.3, h, 0, 0.3)
+      if (!far) arm(r * 2.4 + 0.5, h * 0.66, i % 2 ? 0.6 : -0.6, 0.2)
     }
   } else if (seed % 3 === 1) {
     // A table.

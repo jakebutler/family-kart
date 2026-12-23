@@ -351,7 +351,7 @@ function boardwalk(stage: Stage) {
   stage.stand(name, (b, far) => {
     const from = b.pos.length
     b.glow = 0.24
-    blockText(b, 'EL SEGUNDO', '#fffaf0', 0.62, 0)
+    blockText(b, 'EL SEGUNDO', '#f2542d', 0.66, 0)
     b.glow = 0
     b.rework(from, (v) => v.set(v.x, v.y + 6.2, v.z * 5))
     if (far) return
