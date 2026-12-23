@@ -70,9 +70,19 @@ function globe(cols: number, rows: number) {
   return hit
 }
 
-/** How round a shape of this size is, at each level of detail. */
-function grain(r: number, big: Triple, mid: Triple, small: Triple) {
-  return (r > 0.3 ? big : r > 0.13 ? mid : small)[partDetail()]
+/** Sides that a round shape of size 1 would have, at each level of detail. */
+const ROUND = [22, 15, 10.5]
+/**
+ * How many sides make a shape of this size look round. The gap between a circle
+ * and its corners grows with the size and shrinks with the square of the
+ * corners, so this keeps it below a pixel for a head as well as for a button.
+ */
+function grain(r: number, least = 5) {
+  const level = partDetail()
+  return Math.max(
+    level ? Math.min(least, 5 - level + 1) : least,
+    Math.min(16, Math.round(ROUND[level] * Math.sqrt(r))),
+  )
 }
 
 const p3 = new T.Vector3()
@@ -220,10 +230,11 @@ export class Clay {
       this.at(x, y, z, turn).ball(c, 0, 0, 0, w, h, d, undefined, fine)
       return this
     }
-    const cols = Math.round(
-      grain(r * this.size, [16, 10, 7], [12, 8, 5], [8, 6, 4]) * fine,
+    const cols = Math.max(
+      fine > 0.5 && !partDetail() ? 5 : 4,
+      Math.round(grain(r * this.size) * fine),
     )
-    const { at, idx } = globe(cols, Math.max(2, Math.round(cols * 0.63)))
+    const { at, idx } = globe(cols, cols < 5 ? 2 : Math.round(cols * 0.63))
     const pos: number[] = []
     const nor: number[] = []
     for (let i = 0; i < at.length; i += 3) {
@@ -239,7 +250,10 @@ export class Clay {
     )
   }
 
-  /** The top of an egg, down to `low` on a ball of size 1. */
+  /**
+   * The top of an egg, down to `low` on a ball of size 1. It is a hat with some
+   * room for a head from afar, unless it is `snug`.
+   */
   dome(
     c: Paint,
     x: number,
@@ -250,11 +264,15 @@ export class Clay {
     d: number,
     low = 0,
     turn?: Turn,
+    snug = false,
   ): Clay {
     const r = Math.max(w, h, d)
     if (this.tiny(r)) return this
-    const pen = this.at(x, y, z, turn)
-    const cols = grain(r * this.size, [18, 12, 7], [12, 8, 6], [8, 6, 4])
+    const cols = grain(r * this.size, 6)
+    // With few corners a hat gets flat sides, and the head would poke through.
+    const room =
+      snug || !partDetail() ? 1 : 0.2 + 0.8 / Math.cos(Math.PI / cols)
+    const pen = this.at(x, y, z, turn, room)
     const end = Math.acos(low)
     const rows = Math.max(2, Math.round((cols * end) / 5.4))
     const unit = [0, 1, 0]
@@ -300,10 +318,11 @@ export class Clay {
     })
     if (this.tiny(Math.max(most, span / 2))) return this
     const { square = 2, cup = 0, open, straight } = opts
-    const full = opts.sides ?? (most > 0.3 ? 16 : most > 0.13 ? 10 : 7)
     const sides = Math.max(
       square > 2 ? 8 : 4,
-      Math.round(full * [1, 0.68, 0.42][level]),
+      opts.sides
+        ? Math.round(opts.sides * [1, 0.68, 0.42][level])
+        : grain(most * this.size, 6),
     )
     const gaps = ribs.length - 1
     const steps = straight
@@ -468,7 +487,7 @@ export class Clay {
     }
     const n = sides
       ? Math.max(4, Math.round(sides * [1, 0.66, 0.42][partDetail()]))
-      : grain(most * this.size, [18, 11, 7], [13, 8, 6], [9, 6, 4])
+      : grain(most * this.size, 8)
     const at: number[] = []
     const nor: number[] = []
     const idx: number[] = []
@@ -566,9 +585,9 @@ export class Clay {
     if (this.tiny(r) || thick * this.size < [0, 0.012, 0.045][partDetail()])
       return this
     const pen = this.at(x, y, z, turn)
-    const round = grain(r * this.size, [22, 13, 8], [16, 10, 7], [12, 8, 6])
+    const round = grain(r * this.size, 8) + 2
     const n = Math.max(3, Math.round((round * arc) / (Math.PI * 2)))
-    const m = [6, 4, 3][partDetail()]
+    const m = [thick * this.size > 0.06 ? 6 : 5, 4, 3][partDetail()]
     const at: number[] = []
     const nor: number[] = []
     const idx: number[] = []
@@ -686,6 +705,15 @@ export class Clay {
           : c,
       ),
     )
+  }
+
+  /** A flat tile that faces up: a tread, or a sticker. */
+  tile(c: Hue, x: number, y: number, z: number, w: number, d: number) {
+    const [i, k] = [w / 2, d / 2]
+    const at = [x - i, y, z - k, x - i, y, z + k, x + i, y, z + k]
+    at.push(x + i, y, z - k)
+    const up = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]
+    return this.put(at, up, [0, 1, 2, 0, 2, 3], () => tone(c))
   }
 
   /** A flat shape cut from a board, facing the back. */

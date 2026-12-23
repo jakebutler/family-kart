@@ -200,6 +200,11 @@ canvas.addEventListener('webglcontextrestored', () => {
   schedule()
 })
 
+let warn = () => {}
+/** `busy` runs before this phone stands still to build a course. */
+export function onBusy(busy: () => void) {
+  warn = busy
+}
 async function open() {
   const request = version
   pending = true
@@ -214,6 +219,7 @@ async function open() {
     if (status.engine === 'gp') {
       const gp = await import('../../packages/gp')
       if (version !== request) return
+      warn()
       const course = gp.COURSES[status.courseKey ?? '']
       // A phone that still runs yesterday's page may not know a new course.
       if (!course) throw Error('Unknown course')
@@ -398,11 +404,13 @@ export function cameraMessage(data: object & { t: unknown }) {
     if (gap > 300 || prev.race.tick > race.tick) samples.length = 0
     else delayMs = Math.max(35, Math.min(100, delayMs * 0.85 + gap * 0.15))
   }
-  raceHud(
-    status,
-    race,
-    race.gp ? race.gp.laps * race.gp.lapLength : (route?.length ?? 320),
-  )
+  // Without the picture this phone knows no places. The host tells it instead.
+  if (status.engine !== 'gp' || race.gp)
+    raceHud(
+      status,
+      race,
+      race.gp ? race.gp.laps * race.gp.lapLength : (route?.length ?? 320),
+    )
   samples.push({ time, race })
   if (samples.length > 5) samples.shift()
   schedule()

@@ -105,6 +105,10 @@ export type KartView = Model & {
   mood: Mood
   /** How glad the driver is to have finished, up to 1. */
   cheer: number
+  /** Fades from 1 after a hit, while the driver still sulks. */
+  sore: number
+  /** An angle to look at, for a glance at a rival. */
+  glance: number
   rig: Rig
   travel: number
   lastX: number
@@ -132,6 +136,8 @@ export function buildGpKart(
     look,
     mood: {},
     cheer: 0,
+    sore: 0,
+    glance: 0,
     rig: new Rig(
       models[0].root,
       models.map((m) => m.root),
@@ -289,7 +295,10 @@ export function poseKart(
   const stunt = k.trickPending || (k.trickKind > 0 && k.mode === 'air')
   const hurt = k.mode === 'spin' || k.mode === 'squash' || k.shockTicks > 0
   const mood = view.mood
-  mood.woe = hurt || k.mode === 'rescue' ? 1 : 0
+  if (hurt || k.mode === 'rescue') view.sore = 1
+  else view.sore = stunt ? 0 : Math.max(0, view.sore - ticks / 110)
+  mood.woe = view.sore === 1 ? 1 : Math.min(1, view.sore * 1.4) * 0.75
+  mood.look = view.glance
   mood.joy = hurt ? 0 : stunt || k.starTicks > 0 ? 1 : view.cheer
   mood.air = flying ? 0.8 : k.mode === 'air' ? 1 : 0
   const boost = k.boostTicks > 0 || k.starTicks > 0

@@ -35,6 +35,8 @@ export type Mood = {
   woe?: number
   /** Off the ground. */
   air?: number
+  /** An angle to look at, away from the road: right is more. */
+  look?: number
 }
 const CALM: Mood = {}
 
@@ -102,6 +104,7 @@ export function buildKart(look: number, rolling = false, holiday = false) {
     joy: 0,
     woe: 0,
     air: 0,
+    look: 0,
   }
   let last = -1
   function animate(
@@ -114,7 +117,7 @@ export function buildKart(look: number, rolling = false, holiday = false) {
     const steps = tick - last
     const fresh = last < 0 || steps < 0 || steps > 40
     const ease = (per: number) => (fresh ? 1 : 1 - Math.exp(-steps * per))
-    const side = Math.max(-1, Math.min(1, turn * 1.8))
+    const side = Math.max(-1, Math.min(1, turn * 2.4))
     beat.t = tick / HZ
     beat.pace = Math.min(1, Math.abs(speed) / 17)
     beat.turn += (side - beat.turn) * ease(0.25)
@@ -123,6 +126,7 @@ export function buildKart(look: number, rolling = false, holiday = false) {
     beat.joy += ((mood.joy ?? 0) - beat.joy) * ease(0.14)
     beat.woe += ((mood.woe ?? 0) - beat.woe) * ease(0.12)
     beat.air += ((mood.air ?? 0) - beat.air) * ease(0.12)
+    beat.look += ((mood.look ?? 0) - beat.look) * ease(0.13)
     last = tick
     for (const move of figure.moves) move(beat)
     jets.visible = boost

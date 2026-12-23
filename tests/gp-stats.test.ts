@@ -11,7 +11,10 @@ describe('GP stats', () => {
     expect(STAT_BARS).toHaveLength(4)
     for (const bars of STAT_BARS) {
       const s = statsFor(bars.seat)
-      expect(s.speed).toBeCloseTo(map135(bars.speed, 21.2, 23.4, 25.2), 10)
+      expect(s.speed).toBeCloseTo(
+        map135(bars.speed, 23.1, 23.9, 24.7) * bars.trim,
+        10,
+      )
       expect(s.accel).toBeCloseTo(map135(bars.accel, 3.4, 2.6, 2.1), 10)
       expect(s.mass).toBeCloseTo(map135(bars.weight, 0.78, 1, 1.28), 10)
       expect(s.turnRate).toBeCloseTo(
@@ -26,7 +29,7 @@ describe('GP stats', () => {
     expect(statsFor(0).speed).toBeCloseTo(24.3, 10)
     expect(statsFor(0).accel).toBe(2.6)
     expect(statsFor(0).mass).toBe(1)
-    expect(statsFor(1).speed).toBe(25.2)
+    expect(statsFor(1).speed).toBeCloseTo(24.7 * 0.985, 10)
     expect(statsFor(1).mass).toBeCloseTo(0.89, 10)
     expect(statsFor(1).turnRate).toBe(2.15)
     expect(statsFor(1).glide).toBeCloseTo(1.12, 10)

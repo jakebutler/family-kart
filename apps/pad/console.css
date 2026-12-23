@@ -43,36 +43,9 @@
 .charging header .brand {
   display: none;
 }
-#mirror {
-  display: grid;
-  place-content: center;
-  align-items: center;
-  justify-items: center;
-  margin-left: auto;
-  padding: 0 0.4em;
-  min-height: 44px;
-  width: 16%;
-  font: 800 max(12px, calc(15 * var(--unit)))/1 var(--condensed);
-  color: #cddffc;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  gap: 3px;
-  white-space: nowrap;
-  line-height: 1.15;
-}
-#mirror svg {
-  height: 1.25em;
-  color: var(--yellow);
-}
-#mirror[aria-pressed='true'] svg {
-  transform: rotateY(180deg);
-}
 #leave {
   padding: 0 max(5px, calc(10 * var(--unit)));
   min-width: 44px;
-}
-#mirror:not([hidden]) ~ #leave {
-  border-left: 1px solid #ffffff35;
 }
 .mirrored .controls {
   grid-template-columns: 26% 32% 42%;

@@ -179,8 +179,10 @@ export class RunRecorder {
     this.tape.record(race, this.seat, ticks)
     const kart = race.karts.find((k) => k.seat === this.seat)
     if (!kart || kart.next <= this.marks.length) return -1
-    this.marks.push(this.clock.ms)
-    if (kart.finish !== null) this.ms = this.clock.ms
+    // The race itself times the finish. Use that, so that nobody ever sees two
+    // times for one run.
+    this.marks.push(kart.finish ?? this.clock.ms)
+    this.ms = kart.finish
     return this.marks.length - 1
   }
 

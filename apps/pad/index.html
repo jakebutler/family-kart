@@ -71,10 +71,10 @@
             <strong id="event"></strong><span id="trackName"></span>
           </div>
           <button
-            id="mirror"
+            id="settings"
             type="button"
-            aria-pressed="false"
-            aria-label="Swap steering and brake sides"
+            aria-haspopup="dialog"
+            aria-label="Controller settings"
             hidden
           >
             <svg
@@ -82,22 +82,14 @@
               fill="none"
               stroke="currentColor"
               stroke-width="3"
-              stroke-linejoin="round"
               stroke-linecap="round"
               aria-hidden="true"
             >
-              <path d="M3 7h21l-5-5M25 17H4l5 5" />
+              <path d="M2 6h11m8 0h5M2 18h4m8 0h12" />
+              <circle cx="17" cy="6" r="3.6" />
+              <circle cx="10" cy="18" r="3.6" />
             </svg>
-            Swap sides
-          </button>
-          <label id="autoGas" hidden
-            ><input id="autoGasOn" type="checkbox" /> Auto gas</label
-          >
-          <label id="steerHelp" hidden
-            ><input id="steerHelpOn" type="checkbox" /> Steer help</label
-          >
-          <button id="tilt" type="button" hidden aria-pressed="false">
-            Tilt
+            Settings
           </button>
           <button id="camera" aria-pressed="false" hidden>
             <svg
@@ -271,6 +263,37 @@
             <strong id="cupPoints"></strong>
           </div>
           <span id="resultHint"></span>
+        </section>
+        <section
+          id="settingsPanel"
+          role="dialog"
+          aria-label="Controller settings"
+          hidden
+        >
+          <h2>Settings</h2>
+          <div>
+            <label id="autoGas" class="setting">
+              <strong>Auto gas</strong>
+              <span>The kart drives, you steer</span>
+              <input id="autoGasOn" type="checkbox" role="switch" />
+            </label>
+            <label id="steerHelp" class="setting">
+              <strong>Steering help</strong>
+              <span>Keeps you on the road</span>
+              <input id="steerHelpOn" type="checkbox" role="switch" />
+            </label>
+            <label id="mirror" class="setting">
+              <strong>Swap sides</strong>
+              <span>Stick on the right</span>
+              <input id="mirrorOn" type="checkbox" role="switch" />
+            </label>
+            <label id="tilt" class="setting">
+              <strong>Tilt to steer</strong>
+              <span id="tiltHint">Turn the phone like a wheel</span>
+              <input id="tiltOn" type="checkbox" role="switch" />
+            </label>
+          </div>
+          <button class="action" id="settingsDone" type="button">Done</button>
         </section>
         <section
           id="driverPicker"

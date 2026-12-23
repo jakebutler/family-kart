@@ -77,6 +77,13 @@ try {
     assert(box && box.width >= 56 && box.height >= 56, id + ' too small')
     return { id: number, x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
+  /** Swap sides lives on the settings page. */
+  async function swap() {
+    await p.locator('#settings').tap()
+    await p.locator('#mirror').tap()
+    await p.locator('#settingsDone').tap()
+    await p.locator('#settingsPanel').waitFor({ state: 'hidden' })
+  }
   let cursor = 0
   async function expectInput(steer, brake = false) {
     const matches = (m) =>
@@ -98,7 +105,7 @@ try {
         JSON.stringify(messages.slice(-3)),
     )
   }
-  await p.locator('#mirror').waitFor()
+  await p.locator('#settings').waitFor()
   assert.equal(await p.locator('#trackName').innerText(), 'Jetstream Junction')
   await shot('garage')
   for (const [w, h] of [
@@ -136,7 +143,7 @@ try {
     await touch('Start', left, { ...right, id: 2 })
     await expectInput(0)
     await touch('End')
-    await p.locator('#mirror').tap()
+    await swap()
     const swapped = await key('left')
     const pedal = await key('brake')
     assert(
@@ -147,13 +154,13 @@ try {
     await expectInput(-1)
     await touch('End')
     await expectInput(0)
-    await p.locator('#mirror').tap()
+    await swap()
   }
-  await p.locator('#mirror').tap()
+  await swap()
   await p.reload()
   await p.locator('#controller.mirrored #ready').waitFor()
   await shot('mirrored')
-  await p.locator('#mirror').tap()
+  await swap()
   await touch('Start', await key('right'))
   await expectInput(1)
   set({ phase: 'countdown', epoch: 2, countdown: 3 })
@@ -230,7 +237,7 @@ try {
       (w) => document.getElementById('controller').clientWidth === w,
       Math.max(width, height),
     )
-    if (mirror) await p.locator('#mirror').tap()
+    if (mirror) await swap()
     set({ phase: 'race', epoch: state.epoch + 1, driving, gp })
     await p.locator('#gpFlight').waitFor()
     await packet((m) => m.autoGas && !m.steer && !m.pitch && !m.gas)
@@ -277,11 +284,11 @@ try {
     await touch('End')
     await packet((m) => !m.steer)
     set({ phase: 'lobby', epoch: state.epoch + 1, driving: undefined })
-    await p.locator('#mirror').waitFor()
+    await p.locator('#settings').waitFor()
   }
   // A back swipe during a race keeps the controller, its seat and its page.
   await p.setViewportSize({ width: 740, height: 360 })
-  await p.locator('#mirror').tap()
+  await swap()
   set({ phase: 'race', epoch: state.epoch + 1, driving, gp })
   await p.locator('#gpFlight').waitFor()
   await p.evaluate(() => (window.samePage = true))
