@@ -67,10 +67,13 @@ const pulse = (t: number, every: number, long: number) => {
   return u < 1 ? sin(u * Math.PI) : 0
 }
 
+// Everything has a `reach`, for each model on show is a draw of its own. What
+// lies under water is hidden from afar anyway.
 const roles: Record<string, Role> = {
   lowrider: {
     make: lowrider,
     radius: 4,
+    reach: 140,
     always: true,
     play(o, p, f) {
       // It waits at the kerb and dances on its springs.
@@ -86,6 +89,7 @@ const roles: Record<string, Role> = {
   hopper: {
     make: mattress,
     radius: 3,
+    reach: 140,
     always: true,
     play(o, _p, f) {
       const bob = 0.72 + sin(f.t * 3.1) * 0.12
@@ -97,6 +101,7 @@ const roles: Record<string, Role> = {
   bowling: {
     make: bowling,
     radius: 2,
+    reach: 130,
     play(o, p) {
       part(o, 'ball').rotation.x = -p.turn
     },
@@ -104,6 +109,7 @@ const roles: Record<string, Role> = {
   disc: {
     make: disc,
     radius: 1.4,
+    reach: 110,
     always: true,
     play(o, p) {
       part(o, 'disc').rotation.y = p.lateral * 0.9
@@ -112,6 +118,7 @@ const roles: Record<string, Role> = {
   seal: {
     make: seal,
     radius: 2.6,
+    reach: 140,
     always: true,
     play(o, p, f) {
       o.scale.setScalar(1.25)
@@ -127,6 +134,7 @@ const roles: Record<string, Role> = {
   arm: {
     make: arm,
     radius: 16,
+    reach: 90,
     play(o, p, f) {
       // He reaches over from the right, whichever way the hand moves.
       if (p.vLat > 0) o.rotation.y += Math.PI
@@ -137,6 +145,7 @@ const roles: Record<string, Role> = {
   jelly: {
     make: jelly,
     radius: 3.4,
+    reach: 80,
     always: true,
     play(o, p, f) {
       const t = f.t * 2.3 + p.id
@@ -153,6 +162,7 @@ const roles: Record<string, Role> = {
   ray: {
     make: ray,
     radius: 5,
+    reach: 100,
     play(o, _p, f) {
       const w = sin(f.t * 3.4)
       part(o, 'wing0').rotation.z = -w * 0.5
@@ -165,6 +175,7 @@ const roles: Record<string, Role> = {
   pelican: {
     make: pelican,
     radius: 3,
+    reach: 140,
     play(o, _p, f) {
       o.scale.setScalar(1.35)
       const w = sin(f.t * 2.7)
@@ -179,6 +190,7 @@ const roles: Record<string, Role> = {
   volleyball: {
     make: volleyball,
     radius: 2.6,
+    reach: 130,
     play(o, p) {
       part(o, 'ball').rotation.x = -p.turn
     },
@@ -186,6 +198,7 @@ const roles: Record<string, Role> = {
   gull: {
     make: (far) => gull(far, 1.7),
     radius: 4,
+    reach: 140,
     play(o, p, f) {
       const w = sin(f.t * (p.u < 0.5 ? 5 : 15))
       part(o, 'wing0').rotation.z = -w * 0.5
@@ -197,6 +210,7 @@ const roles: Record<string, Role> = {
   bumper: {
     make: bumper,
     radius: 2.4,
+    reach: 130,
     always: true,
     play(o, p, f) {
       // They bump by themselves now and then, to stay in practice.
@@ -210,6 +224,7 @@ const roles: Record<string, Role> = {
   pinball: {
     make: pinball,
     radius: 2,
+    reach: 120,
     play(o, p) {
       part(o, 'ball').rotation.x = -p.turn
     },
@@ -315,16 +330,25 @@ export function cast(stage: Stage, phone: boolean) {
     }
   })
 
-  // Two trains that race for ever on the inner track.
-  const mid = V(-58, 18, -140)
-  const cars = add(trains, 62, V(0, 0, 0), 0.6)
-  cars.at.copy(mid)
+  // What can be seen from everywhere shares one model: two trains that race for
+  // ever on the inner track, bulbs that run along the coaster, and the gulls.
+  const everywhere = add(
+    (far) => {
+      const root = joint(null, 0, 0, 0)
+      root.add(trains(far), chase(far), gulls(far))
+      return root
+    },
+    190,
+    V(0, 0, 0),
+    0.4,
+  )
+  everywhere.at.set(40, 30, -40)
   const m = new T.Matrix4()
   const [p0, p1] = [V(0, 0, 0), V(0, 0, 0)]
   const up = V(0, 1, 0)
   const watch = watchOf(track)
   let clock = 0
-  live(cars, (o, f) => {
+  live(everywhere, (o, f) => {
     // The next train hurries or waits, so as to race whoever comes to the drop.
     let rate = 1
     if (watch.climb) {
@@ -349,12 +373,7 @@ export function cast(stage: Stage, phone: boolean) {
         car.quaternion.setFromRotationMatrix(m.lookAt(p0, p1, up))
       }
     }
-  })
-
-  // Bulbs that run along the coaster, two of three alight.
-  const run = add(chase, 92, V(0, 0, 0), 0)
-  run.at.set(-34, 14, -118)
-  live(run, (o, f) => {
+    // Two bulbs of three are alight.
     for (let i = 0; i < 3; i++)
       part(o, `run${i}`).visible = Math.floor(f.t * 5) % 3 !== i
   })
@@ -640,9 +659,7 @@ export function cast(stage: Stage, phone: boolean) {
 
   // Gulls wheel over the ship, the beach and the coaster.
   const homes = [V(84, 34, -88), V(90, 26, 92), V(-24, 44, -140)]
-  const birds = add(gulls, 190, V(0, 0, 0))
-  birds.at.set(40, 30, -40)
-  live(birds, (o, f) => {
+  live(everywhere, (o, f) => {
     for (let i = 0; i < GULLS; i++) {
       const g = part(o, `g${i}`)
       const h = homes[i % 3]
@@ -703,6 +720,27 @@ export function cast(stage: Stage, phone: boolean) {
     part(o, 'air').scale.setScalar(1 + sin(f.t * 1.1) * 0.012)
     float.at.copy(o.position)
   })
+
+  // Seen from the road these are small, or hidden, from farther away than this.
+  const shown: [Actor, number][] = [
+    [sleepy, 230],
+    [fit, 100],
+    [gang, 170],
+    [nap, 110],
+    [fair, 150],
+    [rack, 130],
+    [film, 110],
+    [octo, 80],
+    [boat, 80],
+    [fish, 70],
+    [big, 120],
+    [blower, 60],
+    [team, 110],
+    [float, 190],
+    [foam, 190],
+    [high, 210],
+  ]
+  for (const [a, reach] of shown) a.reach = reach
 
   const base = castRoles(track, phone, roles, {
     actors: all,

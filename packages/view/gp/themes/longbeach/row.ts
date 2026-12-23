@@ -189,7 +189,7 @@ export const front = (stage: Stage, s: number, side: number, out = FRONT) => {
   return { ...at, y: at.p.y + 0.12 }
 }
 
-export function row(stage: Stage) {
+export function* row(stage: Stage) {
   for (const e of SHOPS) {
     const at = front(stage, e.s, e.side)
     stage.stand(at, (b, far) => {
@@ -199,6 +199,7 @@ export function row(stage: Stage) {
     stage.letter(at, e.name, BAND, 0.28, e.shop.w * 0.84, 1.36, e.look)
     stage.land.cast(at.x, at.z, e.shop.w * 0.6, 3, 0.3)
     stage.lamp(at, e.shop.neon, 13, 1.7, 5)
+    yield 'shops'
   }
   const eat = front(stage, DINER.s, 1)
   stage.stand(eat, diner)
@@ -213,12 +214,15 @@ export function row(stage: Stage) {
     -2.2,
   )
   stage.lamp(eat, PINK, 14, 2, 4)
+  yield 'diner'
   const art = front(stage, THEATRE.s, 1)
   stage.stand(art, theatre)
   stage.lamp(art, '#ffd27a', 12, 1.6, 4)
   stage.lamp(art, CYAN, 17, 1.4, 11)
+  yield 'theatre'
   julia(stage)
-  street(stage)
+  yield 'second chances'
+  yield* street(stage)
   behind(stage)
 }
 
@@ -407,7 +411,7 @@ function julia(stage: Stage) {
 }
 
 /** Palms, lamps, strings of bulbs, parked cars and people. */
-function street(stage: Stage) {
+function* street(stage: Stage) {
   const lamps: [number, number][] = [
     [-14, -1],
     [2, 1],
@@ -441,6 +445,7 @@ function street(stage: Stage) {
     stage.stand(at, (b, far) => palm(b, far, 10 + hash(i) * 4, i + 3, 1, false))
     stage.land.cast(at.x, at.z, 2.4, 6, 0.3)
   }
+  yield 'palms'
   // Strings of bulbs from side to side, high over the street.
   for (const [i, s] of [12, 30, 70].entries()) {
     const p = stage.sample(s)
@@ -456,6 +461,7 @@ function street(stage: Stage) {
     stringLights(far, l, r, { sag: 1.1, n: 6, colors: ['#ffd36b'], size: 0.34 })
     stage.lamp({ x: p.x, y: p.y, z: p.z }, '#ffcf87', 12, 0.7, 7)
   }
+  yield 'strings'
   // People stop to look.
   for (let i = 0; i < 46; i++) {
     const side = i % 2 ? 1 : -1
@@ -466,6 +472,7 @@ function street(stage: Stage) {
     const at = front(stage, s, side, reach(p, side) + 1.6 + hash(i * 3) * 1.8)
     stage.stand(at, (b, far) => fan(b, 0, 0, 0, i * 7.7 + s, far))
   }
+  yield 'people'
   // Boards outside the surf shop, clothes on the pavement, a bench.
   const surf = front(stage, 3, -1, FRONT - 0.8)
   stage.stand(surf, (b, far) => {

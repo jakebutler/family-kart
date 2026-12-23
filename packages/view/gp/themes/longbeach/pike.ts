@@ -534,11 +534,15 @@ function paddock(stage: Stage) {
   }
 }
 
-export function pike(stage: Stage) {
+export function* pike(stage: Stage) {
   wheelStand(stage)
+  yield 'wheel'
   backbox(stage)
+  yield 'backbox'
   table(stage)
+  yield 'table'
   arcade(stage)
+  yield 'arcade'
   paddock(stage)
   stage.signs.add(
     'NO TILTING THE STREET',

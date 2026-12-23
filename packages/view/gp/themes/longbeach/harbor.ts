@@ -769,7 +769,7 @@ function bay(stage: Stage) {
   }
 }
 
-export function harbor(stage: Stage) {
+export function* harbor(stage: Stage) {
   const hulk = stage.onRoad(829)
   stage.stand(hulk, wreck)
   stage.signs.add(
@@ -784,6 +784,7 @@ export function harbor(stage: Stage) {
     false,
   )
   stage.lamp(hulk, '#5fffe0', 13, 1.6, 5)
+  yield 'wreck'
   const p = stage.sample(806)
   const [x, , z] = off(p, -8)
   stage.stand({ ...stage.site(806, -8, -5), x, z, yaw: p.yaw }, screw)
@@ -815,11 +816,19 @@ export function harbor(stage: Stage) {
     ink: '#22304f',
   })
   below(stage, 872, -15, -3, 'DEEP END', 5.6, 1.6)
+  yield 'signs below'
   garden(stage)
+  yield 'garden'
   floats(stage)
+  yield 'floats'
   port(stage)
+  yield 'port'
   bay(stage)
-  for (const i of ISLES) isle(stage, i)
+  yield 'bay'
+  for (const i of ISLES) {
+    isle(stage, i)
+    yield 'oil islands'
+  }
   stage.signs.add(
     'NOTHING TO SEE HERE',
     { back: '#fff4dc', edge: CORAL, ink: '#22304f' },

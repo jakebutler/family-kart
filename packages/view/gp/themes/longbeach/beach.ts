@@ -341,8 +341,9 @@ function apron(stage: Stage) {
   })
 }
 
-export function beach(stage: Stage) {
+export function* beach(stage: Stage) {
   net(stage)
+  yield 'net'
   const { signs, land } = stage
   for (const [i, [s, lat, c, guard]] of (
     [
@@ -364,12 +365,14 @@ export function beach(stage: Stage) {
     )
     stage.lamp(at, '#ffcf8a', 14, 1.4, 6)
   }
+  yield 'towers'
   apron(stage)
   const tub = stage.onRoad(1012, -6)
   stage.stand({ ...tub, y: land.height(tub.x, tub.z) - 0.2 }, pool)
   const keep = stage.site(1074, -29)
   stage.stand(keep, castle, 1.25)
   stage.lamp(keep, '#ffb36b', 20, 1.6, 7)
+  yield 'castle'
   // Umbrellas and towels, thick near the road and thinner toward the sea.
   for (let i = 0; i < 64; i++) {
     const side = i % 3 ? -1 : 1
@@ -417,6 +420,7 @@ export function beach(stage: Stage) {
     const at = stage.site(s, lat)
     stage.stand(at, (b, far) => fan(b, 0, 0, 0, i * 5.3, far))
   }
+  yield 'sunbathers'
   // The promenade north of the sand.
   const line: [number, string, string, string][] = [
     [1056, 'CLAM AND JAM', '#ffd98a', CYAN],
@@ -457,6 +461,7 @@ export function beach(stage: Stage) {
       palm(b, far, 10 + (i % 2) * 3, i + 51, 1.1),
     )
   }
+  yield 'promenade'
   const surf = stage.site(1052, 24)
   stage.stand(surf, shack)
   stage.letter(surf, 'WAVES: YES', 5.3, 1.8, 7, 1.5, {

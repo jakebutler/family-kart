@@ -82,7 +82,7 @@ export const twin = new T.CatmullRomCurve3(
   'centripetal',
 )
 
-function twinTrack(stage: Stage) {
+function* twinTrack(stage: Stage) {
   const free = roomIn(stage)
   const N = 52
   const near = (x: number, z: number) => stage.land.nearest(x, z).p.s
@@ -107,9 +107,10 @@ function twinTrack(stage: Stage) {
       r: 1.5,
       tilt: 0,
     })
-  lattice(stage, bents, { posts: 2, spread: 1.7, free, thick: 0.17 })
+  yield* lattice(stage, bents, { posts: 2, spread: 1.7, free, thick: 0.17 })
   const M = 140
   for (let i = 0; i < M; i++) {
+    if (i % 20 === 0) yield 'coaster track'
     const a = twin.getPointAt(i / M)
     const b = twin.getPointAt(((i + 1) % M) / M)
     const t = b.clone().sub(a)
@@ -142,24 +143,29 @@ function twinTrack(stage: Stage) {
   }
 }
 
-export function coaster(stage: Stage) {
+export function* coaster(stage: Stage) {
   const free = roomIn(stage)
-  lattice(stage, bentsOf(stage, 108, 372, 6), { free })
+  yield* lattice(stage, bentsOf(stage, 108, 372, 6), { free })
   // The outside of the bowl stands on its own posts; the inside lies low.
-  lattice(stage, bentsOf(stage, 378, 508, 6.5), { free, posts: 3 })
+  yield* lattice(stage, bentsOf(stage, 378, 508, 6.5), { free, posts: 3 })
+  yield 'bowl'
   trough(stage, 102, 366)
+  yield 'track'
   trough(stage, 366, 524, TURQ, '#8c6a48')
+  yield 'bowl track'
   bulbs(stage, 106, 364, 4, ['#ffe7a0', '#ffd0dc'])
   bulbs(stage, 368, 520, 6, ['#7ff0f0', '#ffe7a0'])
-  twinTrack(stage)
+  yield 'bulbs'
+  yield* twinTrack(stage)
   // The high track, and the two raised lanes farther on.
   const [high, sun, pier] = stage.track.decks
   soffit(stage, high, '#a98a68')
   soffit(stage, sun, '#d8cbb2', false)
   soffit(stage, pier, '#8f6f50')
+  yield 'lanes'
   const mid = (high.lat0 + high.lat1) / 2
   const wide = (high.lat1 - high.lat0) / 2 - 0.4
-  lattice(
+  yield* lattice(
     stage,
     bentsOf(stage, high.s0 + 4, high.s1 - 3, 7).map((b) => {
       const rise = keyed(high.rise, b.s)

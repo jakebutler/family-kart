@@ -119,11 +119,16 @@ export function pin(b: Bag, far: boolean) {
   b.kind = MAT.plain
 }
 
-export function park(stage: Stage) {
+export function* park(stage: Stage) {
   const { plot, signs } = stage
   const free = roomIn(stage)
   // The Bunny Hops: hills of timber that end as a bridge over the street.
-  lattice(stage, bentsOf(stage, 570, 632, 5), { free, posts: 3, spread: 1.06 })
+  yield* lattice(stage, bentsOf(stage, 570, 632, 5), {
+    free,
+    posts: 3,
+    spread: 1.06,
+  })
+  yield 'hops'
   trough(stage, 568, 632, '#ff9ec2', '#d9b892')
   for (let s = 572; s < 632; s += 4) {
     const p = stage.sample(s)
@@ -140,10 +145,13 @@ export function park(stage: Stage) {
       })
     }
   }
+  yield 'hops track'
   gate(stage)
   words(stage)
+  yield 'gate'
   lookout(stage)
   glow(stage)
+  yield 'lookout'
 
   // Things to do between the street and the bowl.
   const tents: [number, number, number, [string, string]][] = [
@@ -162,6 +170,7 @@ export function park(stage: Stage) {
     stage.land.cast(at.x, at.z, r * 1.1, 2, 0.35)
     stage.lamp(at, c[0], r * 2.6, 0.9, 4)
   }
+  yield 'tents'
   const carts: [number, number, string, string, number][] = [
     [-27, 34, RED, '#fff3c9', 90],
     [-24, 50, '#ff9ec2', '#ffd1e4', 90],
@@ -193,10 +202,15 @@ export function park(stage: Stage) {
         some([BUTTER, '#ff9ec2'], i),
       ),
     )
+  yield 'stalls'
   ride(stage)
+  yield 'rides'
   crowds(stage)
+  yield 'crowds'
   greens(stage)
+  yield 'greens'
   bowl(stage)
+  yield 'bowl'
   // Warnings nobody heeds.
   signs.picture(
     'round',

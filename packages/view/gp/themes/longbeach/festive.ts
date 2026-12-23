@@ -64,7 +64,7 @@ function wound(b: Bag, far: boolean, tall: number, seed: number) {
 }
 
 /** Christmas in Long Beach: warm sand, lit palms and trees that float. */
-export function festive(stage: Stage) {
+export function* festive(stage: Stage) {
   dressed.add(stage.track)
   // The shops of the row: bulbs, a wreath and a little snow from a can.
   for (const e of SHOPS) {
@@ -95,6 +95,7 @@ export function festive(stage: Stage) {
       lights(b, [s * 7.4, 11, 0.5], [0, 16.4, 2.4], far, 0.5, 0.9, 0.24)
     wreath(b, 0, 9.4, 2.4, 1.2, far)
   })
+  yield 'Christmas 2'
   // Garlands over the street with a wreath in the middle of each.
   for (const s of [22, 74, 1130, 1174, 1206, 1118]) {
     const p = stage.sample(s)
@@ -125,6 +126,7 @@ export function festive(stage: Stage) {
     })
     stage.lamp(p, '#ffcf8a', 12, 0.8, 7)
   }
+  yield 'Christmas 3'
   // Palms along the road wear lights from foot to crown.
   for (let s = 0, i = 0; s < 1215; s += 13, i++) {
     if (s > 96 && s < 1040) continue
@@ -137,6 +139,7 @@ export function festive(stage: Stage) {
       else if (i % 3 === 1) stage.stand(q, (b, far) => wound(b, far, 3.4, i))
     }
   }
+  yield 'Christmas 4'
   // The great tree by the beach, dug into the sand with a snowman of sand.
   const tree = stage.site(1112, 27)
   stage.stand({ ...tree, y: Math.max(1.4, tree.y) }, (b, far) =>
@@ -155,6 +158,7 @@ export function festive(stage: Stage) {
     },
     1.1,
   )
+  yield 'Christmas 5'
   // Everybody has brought Jojo something.
   const seat = spot(stage, JOJO.x, JOJO.n, { face: JOJO.face })
   stage.stand(seat, (b, far) => {
@@ -191,6 +195,7 @@ export function festive(stage: Stage) {
     8,
     1.5,
   )
+  yield 'Christmas 6'
   // The coaster and the ship in outline.
   for (let s = 108; s < 364; s += 8) {
     const [p, q] = [stage.sample(s), stage.sample(s + 8)]
@@ -224,6 +229,7 @@ export function festive(stage: Stage) {
         b.glow = 0
       }
     })
+  yield 'Christmas 7'
   // Trees that float on the lagoon and off the beach.
   const pools: [number, number, number, number][] = [
     [78, 44, 11, 600],

@@ -468,9 +468,11 @@ function gate(b: Bag, far: boolean) {
   }
 }
 
-export function ship(stage: Stage) {
+export function* ship(stage: Stage) {
   hull(stage)
+  yield 'hull'
   portholes(stage)
+  yield 'portholes'
   const { plot, signs } = stage
   // Funnels.
   for (const [i, s] of [678, 700, 722].entries())
@@ -534,6 +536,7 @@ export function ship(stage: Stage) {
       3.3,
       false,
     )
+  yield 'funnels'
   // Lifeboats hang along both sides.
   for (const side of [-1, 1])
     for (let k = 0; k < 6; k++) {
@@ -553,6 +556,7 @@ export function ship(stage: Stage) {
         b.kind = MAT.plain
       })
     }
+  yield 'boats'
   // Chairs, passengers and lamps along the promenade.
   for (let x = 38, i = 0; x < 122; x += 2.1, i++) {
     const s = S + x
@@ -574,8 +578,10 @@ export function ship(stage: Stage) {
       }
     near.kind = far.kind = MAT.plain
   }
+  yield 'promenade'
   mast(stage)
   sunDeck(stage)
+  yield 'sun deck'
   for (let x = 40; x < 124; x += 17) {
     stage.lamp({ x, y: 14, z: -NORTH + 11 }, '#ffcf80', 13, 1, 4)
     stage.lamp({ x: x + 8, y: 14, z: -NORTH - 14 }, '#ffcf80', 13, 1, 6)

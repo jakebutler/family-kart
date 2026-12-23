@@ -151,7 +151,7 @@ export const lay: Put = (p, [lat, up]) => {
   return [p.x - (p.nx / h) * lat, p.y + up, p.z - (p.nz / h) * lat]
 }
 
-export function wave(stage: Stage) {
+export function* wave(stage: Stage) {
   const at = (s: number) => between(stage, s)
   /**
    * A sheet of water whose colours melt into each other. `line(s, u)` gives a
@@ -187,7 +187,7 @@ export function wave(stage: Stage) {
     }
     b.glow = 0
   }
-  const skin = (b: Bag, step: number, fine: number) => {
+  const skin = function* (b: Bag, step: number, fine: number) {
     const list = stations(step)
     b.kind = MAT.gloss
     // The hollow, seen from inside. The sun shines through its lip.
@@ -201,6 +201,7 @@ export function wave(stage: Stage) {
         (0.42 + clamp((u * 11 - 4.5) / 6.5, 0, 1) ** 1.3 * 0.43) *
         (0.3 + 0.7 * grown(s)),
     )
+    yield 'hollow'
     // The lip is white, and thick.
     sheet(
       b,
@@ -221,6 +222,7 @@ export function wave(stage: Stage) {
           : [PALE, DEEP, (u - 0.16) / 0.84],
       (_s, u) => 0.1 * (1 - u),
     )
+    yield 'back'
     // Down the outside to the open sea.
     sheet(
       b,
@@ -261,10 +263,11 @@ export function wave(stage: Stage) {
   // Each stretch of road keeps its own piece, so that only near ones are drawn.
   for (const level of [0, 1]) {
     const whole = stage.plot.at(W0 + 50)[level]
-    skin(whole, level ? 8 : 3, level ? 1 : 3)
+    yield* skin(whole, level ? 8 : 3, level ? 1 : 3)
     whole.kind = MAT.plain
+    yield 'outside'
   }
-  foam(stage)
+  yield* foam(stage)
 }
 
 /**
@@ -370,7 +373,7 @@ function mouth(b: Bag, p: GpSample) {
 }
 
 /** Foam boils along the lip, round the mouth and at the foot. */
-function foam(stage: Stage) {
+function* foam(stage: Stage) {
   const at = (s: number) => between(stage, s)
   const puff = (s: number, q: P2, r: number, seed: number, near = false) => {
     const p = at(s)
@@ -428,6 +431,7 @@ function foam(stage: Stage) {
   }
   for (let s = W0 + 26, i = 0; s < W1; s += 1.25, i++)
     claw(s, grown(s) * (0.7 + hash(i * 3.7) * 0.75), i)
+  yield 'fingers'
   // Lumps of many sizes, in heaps: never a string of pearls.
   for (let s = W0 + 18, i = 0; s < W1; s += 0.9 + hash(i * 1.7) * 1.4, i++) {
     const g = grown(s)
@@ -446,6 +450,7 @@ function foam(stage: Stage) {
     const [lat, up] = mix(face(W1, i), face(W1, i + 1), Math.max(0, u - i))
     puff(W1 - 0.2, [lat, up], 0.3 + hash(k * 7) ** 2 * 1.5, 200 + k, k % 3 > 0)
   }
+  yield 'heaps'
   streaks(stage)
   shine(stage)
   wash(stage)

@@ -272,10 +272,11 @@ function under(stage: Stage) {
 }
 
 /** Everything that stands beside and above the coaster. */
-export function structure(stage: Stage) {
+export function* structure(stage: Stage) {
   chasing.length = 0
   // The lift: a tunnel of white timber, with a chain down its middle.
   walls(stage, 104, 156, 5.2, 5.4)
+  yield 'lift walls'
   for (const [i, s] of [108, 125, 142].entries())
     arch(stage, s, 10.6, 10.6, 10.5, i)
   ribbon(stage, 102, 160, 0, 1.1, () => '#2c3148', MAT.metal)
@@ -291,12 +292,15 @@ export function structure(stage: Stage) {
       b.home()
     })
   }
+  yield 'chain'
   // Round the top, then through the shed.
   for (const [i, s] of [170, 187, 205].entries()) {
     const p = stage.sample(s)
     arch(stage, s, reach(p, -1) + 1.6, reach(p, 1) + 1.6, 11.5, i + 1)
   }
+  yield 'arches'
   shed(stage, 220, 248)
+  yield 'shed'
   // The drop: arches that hold the high track, and the train runs inside.
   for (const [i, s, top] of [
     [0, 273, 13],
@@ -306,11 +310,13 @@ export function structure(stage: Stage) {
     [0, 340, 15],
   ])
     arch(stage, s, s < 300 ? 20.4 : 16.6, 10.2, top, i, s < 300 ? -12 : -0.8)
+  yield 'drop'
   // Five more hold the lamps over the bowl.
   for (const [i, s] of [388, 414, 440, 466, 492].entries()) {
     const p = stage.sample(s)
     arch(stage, s, reach(p, -1) + 1.7, reach(p, 1) + 1.4, 12.5, i)
   }
+  yield 'bowl arches'
   walls(stage, 268, 300, 5.4, 3.6, [1])
   walls(stage, 344, 366, 5.5, 3.4)
   under(stage)
