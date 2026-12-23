@@ -626,14 +626,15 @@ export class Scenery {
     if (!phone) plot.far.forEach((b, i) => (this.chunks[i].far = range(b)))
     plot.empty()
     // A phone is short of memory, and builds all again if the chip forgets.
-    if (phone) {
-      // Three measures it right after the upload.
-      geo.computeBoundingSphere()
+    if (phone)
       for (const a of Object.values(geo.attributes))
         (a as T.BufferAttribute).onUpload(function (this: T.BufferAttribute) {
           this.array = new Float32Array(0)
         })
-    }
+    // Three would measure every point again, once for each pane.
+    const all = new T.Box3()
+    for (const c of this.chunks) all.union(c.box)
+    geo.boundingSphere = all.getBoundingSphere(new T.Sphere())
     if (!phone && sight?.land) this.seen = readSight(sight.land, this.parts)
     yield 'sight'
     clock.uNoise.value ??= yield* grain()
@@ -665,6 +666,7 @@ export class Scenery {
     const index = new T.BufferAttribute(new Kind(this.most), 1)
     index.setUsage(T.DynamicDrawUsage)
     geo.setIndex(index)
+    geo.boundingSphere = this.base.boundingSphere
     return (this.panes[i] = geo)
   }
 

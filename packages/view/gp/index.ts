@@ -684,6 +684,7 @@ export class GpWorld {
   }
 
   dispose() {
+    this.ghost?.dispose()
     disposeObject(this.scene)
     this.scenery.dispose()
     this.grass?.dispose()
