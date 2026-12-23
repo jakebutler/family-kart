@@ -2,9 +2,11 @@ import * as T from 'three'
 import { HZ, type Race } from '../sim'
 import type { ArenaDriver } from '../sim/arena'
 import { names } from '../contracts'
+import { crew } from '../contracts/crew'
 import { parkSky, park } from './arena-park'
 import { collisions } from './arena-impact'
 import { character, pads, effects, indicators } from './arena-props'
+import { dropKart } from './kart'
 
 type Shot = 'Chase' | 'Skycam' | 'Orbit'
 
@@ -51,7 +53,7 @@ export class ArenaView {
   private particles = effects(this.scene)
   private hud = indicators(this.scene)
   private hits = collisions(this.scene)
-  private pilots = Array.from({ length: 4 }, (_, i) => character(i))
+  private pilots = crew.map((look, i) => character(i, look))
   constructor(private gl: T.WebGLRenderer) {
     const sun = new T.DirectionalLight(0xfff2d9, 2.5)
     sun.position.set(-44, 76, 40)
@@ -72,6 +74,16 @@ export class ArenaView {
     gl.setViewport(0, 0, 8, 8)
     gl.setScissor(0, 0, 8, 8)
     gl.render(this.scene, this.cam)
+  }
+
+  /** Puts these drivers in their karts. Those who stay are left alone. */
+  private seat(looks: readonly number[]) {
+    looks.forEach((look, i) => {
+      if (this.pilots[i].look === look) return
+      dropKart(this.pilots[i].kart)
+      this.pilots[i] = character(i, look)
+      this.scene.add(this.pilots[i].kart)
+    })
   }
 
   draw(r: Race, view?: number | 'director') {
@@ -101,6 +113,7 @@ export class ArenaView {
     const response = this.hits(a, r.tick)
     this.pickups(a, time)
     this.particles(a, time)
+    this.seat(r.looks ?? crew)
     for (const p of this.pilots) p.kart.visible = false
     for (const k of r.karts) {
       const d = a.drivers[k.seat],
@@ -114,7 +127,11 @@ export class ArenaView {
       p.body.rotation.x = -roll * 0.069
       p.body.rotation.z = -k.turn * 0.08 + roll * 0.18
       p.wheels.rotation.y = -k.turn * 0.16
-      p.animate(r.tick, k.v, k.turn, false)
+      const won = r.done && alive.length === 1 && alive[0] === k
+      p.animate(r.tick, k.v, k.turn, false, {
+        joy: won ? 1 : 0,
+        woe: kick > 0.05 || !d.balloons ? 1 : 0,
+      })
       p.balloons.forEach((b, i) => {
         b.visible = i < d.balloons
         b.rotation.z =

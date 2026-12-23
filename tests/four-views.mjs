@@ -1,6 +1,7 @@
 // Optional stress test. Each controller draws a real scene. Run alone.
 import assert from 'node:assert/strict'
 import { rehearse } from './phone.mjs'
+import { knowsDriver } from './known-driver.mjs'
 await rehearse('four-views', 'tv=director', async ({ tv, phone, out }) => {
   const clients = [phone]
   const room = phone.url()
@@ -14,7 +15,7 @@ await rehearse('four-views', 'tv=director', async ({ tv, phone, out }) => {
           isMobile: true,
           hasTouch: true,
         })
-      clients.push(page)
+      clients.push(await knowsDriver(page))
       await page.goto(room)
     }
     const p = clients[i]

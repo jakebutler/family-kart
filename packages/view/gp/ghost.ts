@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { FIRST_CREW } from '../../contracts/crew'
+import { season } from '../../contracts/holiday'
 import type { GpKart } from '../../gp/types'
 import type { Race } from '../../sim'
 import { buildGpKart, type KartView, poseKart } from './karts'
@@ -8,7 +10,7 @@ import type { RoadSurface } from './surface'
 /** A see-through kart that repeats an earlier run. */
 export class GpGhost {
   private view: KartView
-  private seat: number
+  private look: number
   private depth = new T.MeshBasicMaterial({
     colorWrite: false,
     // Behind the surface itself, which is drawn on top of it.
@@ -23,11 +25,11 @@ export class GpGhost {
 
   constructor(
     private scene: T.Scene,
-    seat: number,
+    look: number,
     phone: boolean,
   ) {
-    this.seat = seat
-    this.view = buildGpKart(seat, phone)
+    this.look = look
+    this.view = buildGpKart(look, phone, season.on)
     const { rig } = this.view
     const mat = rig.material
     mat.transparent = true
@@ -76,12 +78,13 @@ diffuseColor.a = uFade * (0.34 + 0.6 * edge);
     phone: boolean,
   ) {
     const pose = race.gpGhost
-    if (ghost && ghost.seat !== pose?.seat && pose) {
+    const look = pose && (pose.look ?? FIRST_CREW[pose.seat])
+    if (ghost && look !== undefined && ghost.look !== look) {
       ghost.dispose()
       ghost = null
     }
-    if (!ghost && !pose) return null
-    ghost ??= new GpGhost(scene, pose!.seat, phone)
+    if (!ghost && look === undefined) return null
+    ghost ??= new GpGhost(scene, look!, phone)
     ghost.update(race, t, dt, surface)
     return ghost
   }
@@ -168,6 +171,7 @@ diffuseColor.a = uFade * (0.34 + 0.6 * edge);
     for (const m of this.view.rig.meshes) {
       m.removeFromParent()
       m.geometry.dispose()
+      m.skeleton.dispose()
     }
     this.view.rig.material.dispose()
     this.solid.removeFromParent()

@@ -353,6 +353,8 @@ export type GpFlow = 'flyover' | 'sting' | 'countdown' | 'race' | 'finish'
 
 export type GpKart = {
   seat: number
+  /** Which set of stats it has. Without one, its seat decides. */
+  build?: number
   x: number
   y: number
   z: number
@@ -735,6 +737,8 @@ export type GpInit = {
   wallSoft?: boolean[]
   rescueFast?: boolean[]
   seatClass?: GpClass[]
+  /** The driver's build in each seat: which set of stats. */
+  builds?: number[]
   school?: boolean
   parts?: { body: number; wheels: number; glider: number }[]
 }
@@ -790,6 +794,7 @@ export type GpViewMsg = {
     deadline: number
     views?: number[]
     cpu?: number[]
+    looks?: number[]
     karts: {
       seat: number
       s: number

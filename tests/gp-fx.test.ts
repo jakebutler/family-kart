@@ -6,6 +6,7 @@ import { setGpTrack } from '../packages/gp/session'
 import { compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
 import { buildFx } from '../packages/view/gp/fx'
+import '../packages/view/gp/all'
 import { themeOf } from '../packages/view/gp/themes'
 
 const track = compileTrack(fallsCourse)

@@ -1,24 +1,3 @@
-#autoGas,
-#steerHelp,
-#tilt {
-  display: none;
-}
-#controller.gp #autoGas:not([hidden]),
-#controller.gp #steerHelp:not([hidden]),
-#controller.gp #tilt:not([hidden]) {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  padding: 0 0.4em;
-  font: 800 max(12px, calc(14 * var(--unit)))/1 var(--condensed);
-  color: #cddffc;
-  text-transform: uppercase;
-}
-#controller.gp #autoGas,
-#controller.gp #steerHelp {
-  grid-auto-flow: column;
-  gap: 6px;
-}
 #gpHud {
   pointer-events: none;
   position: absolute;
@@ -196,10 +175,6 @@
 #item {
   font-size: max(17px, calc(25 * var(--unit)));
 }
-#item.ready #itemFace::after {
-  content: 'ITEM';
-  font: 800 12px/1 var(--condensed);
-}
 #item.ready {
   background: linear-gradient(#ffe971, #ffc71d);
   border-color: #ffe785;
@@ -207,6 +182,7 @@
   box-shadow: 0 0 14px #ffcf3388;
 }
 #itemFace {
+  min-height: 0;
   display: grid;
   place-items: center;
   align-self: stretch;
@@ -217,9 +193,9 @@
 #item.key svg,
 #itemFace svg {
   position: static;
-  width: min(64px, calc(54 * var(--unit)));
-  height: min(64px, calc(54 * var(--unit)));
-  filter: none;
+  width: 74%;
+  height: min(88%, calc(118 * var(--unit)));
+  filter: drop-shadow(0 3px 2px #0a1c3f66);
 }
 #controller.gp.mirrored.racing .controls {
   grid-template-columns: 48% 12% 40%;
@@ -232,18 +208,6 @@
 #controller.gp.mirrored.racing #pedal {
   grid-column: 1;
 }
-#tiltNote {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: 8%;
-  background: #0a1e42ee;
-  padding: 8px;
-  border-radius: 8px;
-  text-align: center;
-  z-index: 5;
-}
-
 #controller.gp.racing #brake {
   flex-direction: row;
   gap: 0.4em;
@@ -254,32 +218,103 @@
   height: 54%;
   width: auto;
 }
+/* In the race view the picture comes first: small, see-through controls low in
+   the corners, with the road, the kart and its rivals between and above them. */
 #controller.gp.live.racing .controls {
-  grid-template-columns: 40% 16% 44%;
-  grid-template-rows: 1fr 40%;
-  padding-top: calc(55 * var(--unit));
+  --key: clamp(66px, calc(96 * var(--unit)), 104px);
+  --gap: max(10px, calc(14 * var(--unit)));
+  --low: calc(16 * var(--unit));
+  display: block;
+  padding: 0;
 }
-#controller.gp.live.mirrored.racing .controls {
-  grid-template-columns: 44% 16% 40%;
-}
-#controller.gp.live.racing #gpPad {
-  align-self: end;
+#controller.gp.live.racing #steering {
+  position: absolute;
+  left: 0;
+  bottom: var(--low);
+  width: clamp(126px, calc(188 * var(--unit)), 210px);
+  height: auto;
+  aspect-ratio: 1;
 }
 #controller.gp.live.racing #stick {
-  background: #10284aaa;
+  width: 100%;
+  border-width: 2px;
+  border-color: #cfe5ffb0;
+  background: #0c1e4055;
+  box-shadow: 0 0 0 2px #0818324d;
 }
-#controller.gp.live.racing #pedal {
-  padding-top: 8px;
+#controller.gp.live.racing #stick svg {
+  opacity: 0.8;
 }
-#controller.gp.live.racing #gas {
-  background: #ffda3ddc;
+#controller.gp.live.racing #stick i {
+  opacity: 0.82;
+  box-shadow: 0 3px 8px #030d2688;
+}
+#controller.gp.live.racing :is(#gpPad, #pedal) {
+  display: contents;
+}
+#controller.gp.live.racing :is(#item, #gas, #brake) {
+  position: absolute;
+  right: 0;
+  bottom: var(--low);
+  width: var(--key);
+  min-width: 0;
+  height: var(--key);
+  flex-direction: column;
+  gap: 0.15em;
+  border-radius: 50%;
+  border: 2px solid #ffffffa8;
+  box-shadow: 0 2px 8px #0008;
+  font-size: max(13px, calc(17 * var(--unit)));
+}
+#controller.gp.live.racing :is(#item, #gas, #brake).held {
+  transform: scale(0.93);
+}
+#controller.gp.live.racing #brake {
+  background: #d3173f8c;
+}
+#controller.gp.live.racing #brake.held {
+  background: #86092de0;
+}
+#controller.gp.live.racing #brake svg {
+  width: 52%;
+  height: auto;
+}
+#controller.gp.live.racing #item {
+  right: calc(var(--key) + var(--gap));
+  color: #ffffffd0;
+  background: #0c1e4055;
+  border-color: #ffffff70;
 }
 #controller.gp.live.racing #item.ready {
-  color: #071b3a;
+  background: #ffd83be6;
+  border-color: #fff3b8;
 }
-#controller.gp.live.racing #itemFace svg {
-  width: min(40px, calc(34 * var(--unit)));
-  height: min(40px, calc(34 * var(--unit)));
+#controller.gp.live.racing #gas {
+  background: #ffda3da0;
+}
+/* The thumb that holds GAS has BRAKE beside it and ITEM above it. */
+#controller.gp.live.racing.manual-gas #brake {
+  right: calc(var(--key) + var(--gap));
+}
+#controller.gp.live.racing.manual-gas #item {
+  right: 0;
+  bottom: calc(var(--low) + var(--key) + var(--gap));
+}
+#controller.gp.live.mirrored.racing #steering {
+  left: auto;
+  right: 0;
+}
+#controller.gp.live.mirrored.racing :is(#item, #gas, #brake) {
+  right: auto;
+  left: 0;
+}
+#controller.gp.live.mirrored.racing:not(.manual-gas) #item,
+#controller.gp.live.mirrored.racing.manual-gas #brake {
+  left: calc(var(--key) + var(--gap));
+}
+/* The button itself shows the item. */
+#controller.gp.live #gpItem {
+  display: none;
 }
 #controller.gp:not(.racing) #venue {
   display: none;
@@ -316,35 +351,118 @@
 #controller.gp.mirrored.manual-gas #gas {
   order: -1;
 }
-#autoGasOn,
-#steerHelpOn {
+/* The boost bar belongs to the first engine. */
+.gp #drift,
+.gp.live #drift {
+  display: none;
+}
+
+#settings {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 1em;
+  font-size: max(15px, calc(19 * var(--unit)));
+  font-weight: 800;
+  color: #d8e8ff;
+  border: 2px solid #a8c7fa55;
+  border-radius: 2em;
+}
+#settings svg {
+  height: 1.15em;
+  color: var(--yellow);
+}
+#settings:not([hidden]) ~ #leave {
+  margin-left: calc(8 * var(--unit));
+}
+#settingsPanel {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  gap: calc(12 * var(--unit));
+  padding: calc(16 * var(--unit)) max(var(--padding), 24px)
+    max(calc(20 * var(--unit)), 14px);
+  background: #0f2450;
+}
+#settingsPanel h2 {
   margin: 0;
-  width: 32px;
-  height: 18px;
-  border-radius: 10px;
-  border: 1px solid #9bb7e0;
+  font: 400 max(20px, calc(30 * var(--unit)))/1.1 var(--display);
+}
+#settingsPanel > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: calc(12 * var(--unit));
+  width: min(100%, 780px);
+}
+#settingsDone {
+  width: min(60%, 300px);
+  min-height: max(48px, calc(56 * var(--unit)));
+  font-size: max(18px, calc(26 * var(--unit)));
+}
+.setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: center;
+  gap: 0.15em 1em;
+  padding: 0 calc(20 * var(--unit));
+  max-height: 118px;
+  border-radius: calc(20 * var(--unit));
+  background: #1d3a72;
+  border: 2px solid #5278b5;
+}
+.setting strong {
+  font:
+    800 max(16px, calc(23 * var(--unit))) / 1.1 Barlow,
+    sans-serif;
+}
+.setting span {
+  grid-row: 2;
+  font-size: max(13px, calc(16 * var(--unit)));
+  color: #cfe1ff;
+}
+.setting input {
+  grid-area: 1 / 2 / 3;
+  appearance: none;
+  position: relative;
+  margin: 0;
+  width: max(48px, calc(62 * var(--unit)));
+  aspect-ratio: 1.75;
+  border-radius: 9em;
+  border: 2px solid #9bb7e0;
   background: #0a1b36;
+  transition: background 0.15s;
 }
-#autoGasOn::before,
-#steerHelpOn::before {
+.setting input::before {
   content: '';
-  display: block;
-  margin: 2px;
-  width: 12px;
-  height: 12px;
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: white;
+  background: #dbe9ff;
+  transition: transform 0.15s;
 }
-#autoGasOn:checked,
-#steerHelpOn:checked {
+.setting input:checked {
   background: #ffda36;
-  border-color: #ffda36;
+  border-color: #ffef9e;
 }
-#autoGasOn:checked::before,
-#steerHelpOn:checked::before {
-  transform: translateX(14px);
+.setting input:checked::before {
+  transform: translateX(calc(100% - 2px + 14%));
   background: #102342;
 }
-#tiltNote {
-  pointer-events: none;
+.setting:has(:checked) {
+  border-color: #ffda36;
+}
+#controller:not(.gp) .setting:not(#mirror) {
+  display: none;
+}
+#controller:not(.gp) #settingsPanel > div {
+  grid-template-columns: min(100%, 420px);
+  justify-content: center;
 }

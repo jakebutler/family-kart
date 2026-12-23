@@ -1,6 +1,7 @@
 import { colors, el, symbols, type Status } from '../../packages/contracts'
-import { drivers, portrait } from '../../packages/contracts/drivers'
-import { HZ, rank, type Race } from '../../packages/sim'
+import { crew, pilot } from '../../packages/contracts/crew'
+import { portrait } from '../../packages/contracts/faces'
+import { HZ, raceMs, rank, type Race } from '../../packages/sim'
 import { CHARGE_FULL, CHARGE_MAX, CHARGE_READY } from '../../packages/sim/skill'
 
 const portraitSlot = el('portrait')
@@ -14,7 +15,7 @@ const signal = el('signal')
 const bar = el('distanceBar')
 const balloons = Array.from(balloonSlot.children)
 const places = ['1st', '2nd', '3rd', '4th']
-let lastSeat = -1
+let lastLook = -1
 let lastEpoch = -1
 let lastPhase: Status['phase'] | undefined
 
@@ -37,7 +38,7 @@ export function raceHud(state: Status, race: Race, length: number) {
     lives(own.balloons)
     // Only the host picks a Bubble target. The screen offers timing help,
     // never an independent guess about who can be hit.
-    const aim = own.aim === null ? null : drivers[own.aim]
+    const aim = own.aim === null ? null : pilot(own.aim)
     const shield = Math.max(own.shield, own.protection)
     const cue =
       state.finished || state.phase !== 'race'
@@ -54,7 +55,7 @@ export function raceHud(state: Status, race: Race, length: number) {
     }
     const seconds = Math.max(
       0,
-      Math.ceil(race.deadline / 1000 - race.tick / HZ),
+      Math.ceil((race.deadline - raceMs(race)) / 1000),
     )
     const time =
       Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
@@ -68,7 +69,7 @@ export function raceHud(state: Status, race: Race, length: number) {
     burst: driver.drift?.burst ?? 0,
     position: rank(race, driver),
     percent: Math.max(0, Math.min(100, Math.floor((100 * driver.s) / length))),
-    ms: Math.floor((race.tick * 1000) / HZ),
+    ms: Math.floor(raceMs(race)),
   })
 }
 
@@ -140,12 +141,13 @@ export function statusHud(state: Status, connected: boolean) {
   const heat =
     'Race ' + (grand?.race ?? (state.heat || 1)) + ' of ' + (grand?.races ?? 3)
   const controller = el('controller')
-  const name = state.driver || drivers[seat].name
+  const name = state.driver || pilot(seat).name
   const result = connected && (finished || phase === 'results')
   const spectating = battle && finished && phase === 'race'
-  if (lastSeat !== seat) {
+  const look = crew[seat]
+  if (lastLook !== look) {
     portraitSlot.innerHTML = portrait(seat)
-    lastSeat = seat
+    lastLook = look
   }
   const leavingGrid = lastPhase === 'countdown' && state.phase === 'race'
   if ((!leavingGrid && lastEpoch !== state.epoch) || result || !connected) {
@@ -167,7 +169,7 @@ export function statusHud(state: Status, connected: boolean) {
   const id = el('identity')
   id.setAttribute(
     'aria-label',
-    name + ', Player ' + (seat + 1) + ', ' + drivers[seat].kart,
+    name + ', Player ' + (seat + 1) + ', ' + pilot(seat).kart,
   )
   controller.style.setProperty('--color', colors[seat])
   controller.dataset.mode = state.mode || 'race'

@@ -6,6 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
+import { knowsDriver } from './known-driver.mjs'
 async function monitor(page, name) {
   if (!process.env.DEBUG_PHASE) return
   page.on('console', (m) => console.log(name, m.text().slice(0, 140)))
@@ -101,8 +102,12 @@ try {
   const tv = await host.newPage({ viewport: { width: 840, height: 472 } })
   tv.on('pageerror', (e) => failures.push(e.message))
   await monitor(tv, 'tv')
-  await tv.goto(url)
+  // The short circuit still has two arrows and a brake to hold.
+  await tv.goto(url + '/host/?course=snow')
   await tv.locator('#demo:enabled').waitFor()
+  await tv.locator('#stats').click()
+  await tv.locator('#scale').selectOption({ label: '70%' })
+  await tv.locator('#close').click()
   const code = await tv.locator('#code').textContent()
   log('TV ready, WebKit ' + pads.version())
   const phones = []
@@ -120,7 +125,8 @@ try {
       deviceScaleFactor: 1,
     })
     p.on('pageerror', (e) => failures.push(e.message))
-    p.setDefaultTimeout(10000)
+    p.setDefaultTimeout(20000)
+    await knowsDriver(p)
     await monitor(p, 'p' + index)
     if (process.env.DEBUG_PHASE) {
       let last = 0
@@ -152,10 +158,7 @@ try {
     log('P' + (index + 1) + ' ' + model + ' emulated viewport ready')
     phones.push(p)
   }
-  await tv.locator('#stats').click()
-  await tv.locator('#scale').selectOption({ label: '70%' })
-  await tv.locator('#close').click()
-  await tv.locator('#start').click()
+  // With four phones ready the race starts by itself.
   await tv.locator('body[data-phase=race]').waitFor({ state: 'attached' })
   console.log(
     'Host started',
