@@ -215,6 +215,15 @@ describe('GP view codec', () => {
     expect(msg.race?.gpView.coinChunks?.length).toBe(2)
   })
 
+  it('shows a phone every item box, also beyond the first 32', () => {
+    const race = fixture(2, 38)
+    race.gp!.boxes[3].cool = 9
+    race.gp!.boxes[37].cool = 9
+    const out = applyGpView(race, compactGpView(race), tinyTrack(2, 38))
+    const gone = out.gp!.boxes.filter((b) => b.cool > 0).map((b) => b.id)
+    expect(gone).toEqual([3, 37])
+  })
+
   it('round-trips kart poses within 0.01 m and 0.01 rad', () => {
     const race = fixture()
     const gp = race.gp!
