@@ -220,14 +220,16 @@ function modeName() {
     : settings.mode === 'trial'
       ? 'Trial · '
       : grand()
-        ? CUPS[tour.rules?.cup ?? settings.cup].name + ' · '
+        ? CUPS[tour.rules?.cup ?? settings.cup].name
         : settings.mode === 'cup'
           ? 'Cup · '
           : ''
   el('course').textContent =
     (battle()
       ? 'Balloon battle'
-      : tag + (gpSession() ? gpName() : course?.name || 'Snow Circuit')) +
+      : grand()
+        ? tag
+        : tag + (gpSession() ? gpName() : course?.name || 'Snow Circuit')) +
     (director ? ' · TV' : '')
   btn('start').innerHTML =
     icon('play') +

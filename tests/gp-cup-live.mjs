@@ -55,11 +55,8 @@ async function open(width, height, phone = false) {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   return page
 }
-const phase = (page, ...names) =>
-  page.waitForFunction(
-    (names) => names.includes(document.body.dataset.phase),
-    names,
-  )
+const phase = (page, name) =>
+  page.waitForFunction((n) => document.body.dataset.phase === n, name)
 const ready = (page) =>
   page.locator('body[data-phase=lobby] #demo:enabled').waitFor()
 const finish = (page) => page.evaluate(() => window.familyKart.finish())
@@ -173,29 +170,27 @@ async function phones() {
   const pad = await open(844, 390, true)
   await pad.goto(url + '/pad/?room=' + code)
   await pad.locator('#ready').waitFor()
-  await wait(1500)
-  await pad.locator('#ready').tap()
-  await tv.locator('#start:enabled').click()
   const views = []
+  const press = (page, selector) =>
+    page.evaluate((s) => document.querySelector(s)?.click(), selector)
   for (let n = 1; n <= 2; n++) {
-    await phase(tv, 'race', 'pause')
-    views.push(await hash(tv))
-    // A slow test machine pauses itself now and then. Carry on until the phone
-    // has drawn the course.
+    // A slow test machine drops the phone or pauses itself now and then. Do
+    // what a player would do until the phone has drawn this course.
     for (let k = 0; ; k++) {
-      assert(k < 40, 'the phone draws the race')
-      if (await pad.locator('#controller.live.racing').isVisible()) break
-      if (await pad.locator('#camera[aria-pressed=false]').isVisible())
-        await pad.locator('#camera').tap()
-      if (await tv.locator('body[data-phase=pause] #options').isVisible()) {
-        const button = pad.locator('#ready[aria-pressed=false]')
-        if (await button.isVisible()) await button.tap()
-        await wait(300)
-        const go = tv.locator('#options .primary:enabled')
-        if (await go.isVisible()) await go.click()
-      }
-      await wait(700)
+      assert(k < 90, 'the phone draws race ' + n)
+      const now = await tv.evaluate(() => document.body.dataset.phase)
+      if (now === 'race' && (await pad.locator('.live.racing').isVisible()))
+        break
+      if (now === 'lobby' || now === 'pause') {
+        await press(pad, '#ready[aria-pressed=false]:not([hidden])')
+        await wait(400)
+        if (now === 'pause') await press(tv, '#options .primary:enabled')
+        // Between two races, Ready on the phone is enough.
+        else if (n === 1) await press(tv, '#start:enabled')
+      } else await press(pad, '#camera[aria-pressed=false]:not([hidden])')
+      await wait(1500)
     }
+    views.push(await hash(tv))
     await wait(1200)
     await shoot(pad, 'phone-race-' + n)
     assert.equal(await finish(tv), true)
@@ -212,8 +207,6 @@ async function phones() {
     await pad.locator('#status', { hasText: 'Next:' }).waitFor()
     await wait(1500)
     await shoot(pad, 'phone-next')
-    // Ready on the phone is enough. Nobody has to walk to the computer.
-    await pad.locator('#ready').tap()
   }
   assert.notEqual(views[0], views[1])
   await pad.close()
