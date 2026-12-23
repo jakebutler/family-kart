@@ -36,7 +36,7 @@ sudo sh -eu -c '
 '
 ```
 
-Store the generated 64-character lowercase hex key in the host's password manager. Retrieve it privately from the file on the machine. Keep it out of share links, shell history, screenshots, messages and the game source. Leave `KART_PREVIEW` unset.
+Store the generated key in the host's password manager. A phrase of 6 to 128 characters also works, and capitals and spaces do not matter. Longer is safer: anyone who guesses it can host. The server accepts 60 wrong keys a minute from everyone together. Retrieve it privately from the file on the machine. Keep it out of share links, shell history, screenshots, messages and the game source. Leave `KART_PREVIEW` unset.
 
 3. From the source tree install the [systemd unit](../tools/linux/family-kart.service). It uses a temporary unprivileged identity and restricts network access to loopback. The remote launcher refuses to run if either required setting is missing. With the same environment `npm run start:remote` also works in the foreground.
 
@@ -61,14 +61,16 @@ Health returns the app name and version. From an unsigned browser verify that th
 
 ## Render setup
 
-[render.yaml](../render.yaml) describes the same private relay as a Render web service. Render's proxy terminates HTTPS and sets `X-Forwarded-Proto`, so there is no Caddy step. `KART_LISTEN_HOST=0.0.0.0` lets the proxy reach the instance and `KART_CLIENT_IP_HEADER=x-forwarded-for` keys the sign-in limit to each visitor. Set `KART_REMOTE_ORIGIN` to the service's exact `https://<name>.onrender.com` origin and `KART_HOST_KEY` to fresh `openssl rand -hex 32` output as secret environment variables in the dashboard. Do not set a health check path: health probes skip the proxy headers and receive 403.
+[render.yaml](../render.yaml) describes the same private relay as a Render web service. Render's proxy terminates HTTPS and sets `X-Forwarded-Proto`, so there is no Caddy step. `KART_LISTEN_HOST=0.0.0.0` lets the proxy reach the instance and `KART_CLIENT_IP_HEADER=x-forwarded-for` keys the sign-in limit to each visitor. Set `KART_REMOTE_ORIGIN` to the service's exact `https://<name>.onrender.com` origin and `KART_HOST_KEY` to a phrase only the hosts know as secret environment variables in the dashboard. Do not set a health check path: health probes skip the proxy headers and receive 403.
+
+A push to the service's branch deploys by itself only if Render's GitHub app has access to this repository. Without it, a deploy started by hand still works because the repository is public, but pushes are silently ignored. Check the live commit on the Render dashboard after pushing.
 
 On the free plan the service sleeps after 15 idle minutes and takes about a minute to wake. Render may also restart it at any time. A restart signs everyone out and ends the room, so open the root again and create a new one. Choose the region closest to the players. Every steer and phone camera frame makes a round trip through it.
 
 What to expect from the six Grand Prix courses there:
 
 - **The computer at the TV does the work.** It runs the race and draws the picture, just as at home. Render only serves the pages and passes messages on, so the free plan's tenth of a processor is enough. In a test with a host and four phones the service used 3% of one core, 74 MB of memory and about 165 MB of traffic per hour. The free plan includes 5 GB a month.
-- **Pages load fast.** The whole game is under 1 MB of compressed downloads, a course is about 40 KB, and a browser keeps them for the next visit.
+- **Pages load fast.** The whole game is under 1 MB of compressed downloads, a course is about 50 to 250 KB, and a browser keeps them for the next visit.
 - **Phones draw their own view** when the race is sent to them. Older phones draw a simpler picture.
 - **Wake it up first.** Open the page a few minutes before everybody arrives. A session lasts four hours.
 - **At home, the Mac launcher is still the better choice**: no round trip over the internet, no sleeping server, no sign-in.
@@ -79,7 +81,7 @@ What to expect from the six Grand Prix courses there:
 2. Share the **complete driver invitation** in a trusted family channel, or scan the TV QR code. The four-letter room code alone cannot grant remote access. The link can admit multiple drivers for 15 minutes, up to four occupied seats. Someone receiving a forwarded invitation can join too. Use an ordinary Safari tab if a messaging app's built-in browser loses its session.
 3. Have everyone tap Ready and verify that the host sees each seat. Start one short race. Check phone steering and braking independently, lock one phone, then unlock it and recover the same seat. Race again without rescanning. Keep the same browser and site storage to reclaim a controller.
 4. A driver who cannot join should ask for the current link. The part starting with `#invite=` is essential. Browsers exchange it in a same-origin POST and remove it from the address bar. Anyone with a copy of the original message or QR image still has the invitation until it expires.
-5. When finished, stop the service with `sudo systemctl stop family-kart`. If an invitation leaks, stop or restart the service. Restarting invalidates existing session cookies and invitations and interrupts current races. If the host key leaks, replace it with fresh random hex before restarting. Remove the Caddy site when retiring this installation.
+5. When finished, stop the service with `sudo systemctl stop family-kart`. If an invitation leaks, stop or restart the service. Restarting invalidates existing session cookies and invitations and interrupts current races. If the host key leaks, replace it with a new one before restarting. Remove the Caddy site when retiring this installation.
 
 ## Boundaries and troubleshooting
 

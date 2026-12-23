@@ -96,6 +96,45 @@ describe('Private remote invitations', () => {
     vi.stubEnv('KART_CLIENT_IP_HEADER', 'X-Forwarded-For')
     expect(() => remoteMode()).toThrow()
   })
+  it('accepts a simple key however a phone types it', async () => {
+    vi.stubEnv('KART_REMOTE_ORIGIN', url.origin)
+    for (const short of ['', 'fox', ' f o x e s ']) {
+      vi.stubEnv('KART_HOST_KEY', short)
+      expect(() => remoteMode()).toThrow()
+    }
+    vi.stubEnv('KART_HOST_KEY', 'River otter 7')
+    const access = remoteMode()!
+    for (const key of ['River otter 7', ' river Otter 7 ', 'riverotter7'])
+      expect(
+        (await request(access, '/session', '', { hostKey: key })).code,
+      ).toBe(204)
+    for (const key of ['river otter', '', 'river otter 77'])
+      expect(
+        (await request(access, '/session', '', { hostKey: key })).code,
+      ).toBe(403)
+  })
+  it('limits wrong keys from many addresses, but not invitations', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const access = new RemoteAccess(url, 'river otter 7')
+    const host = (
+      await request(access, '/session', '', { hostKey: 'river otter 7' })
+    ).cookie
+    const owner = access.sessions({
+      headers: { cookie: host },
+    } as IncomingMessage).host!
+    access.opened(room, 'first', owner.id)
+    const { data } = await request(access, '/config?room=' + room, host)
+    let from = 0
+    vi.spyOn(access, 'clientIp').mockImplementation(() => 'visitor ' + from++)
+    const attempt = async (key: string) =>
+      (await request(access, '/session', '', { hostKey: key })).code
+    for (let i = 0; i < 60; i++) expect(await attempt('guess' + i)).toBe(403)
+    expect(await attempt('river otter 7')).toBe(429)
+    const login = { room, invitation: data!.invitation }
+    expect((await request(access, '/session', '', login)).code).toBe(204)
+    vi.setSystemTime(Date.now() + 60001)
+    expect(await attempt('river otter 7')).toBe(204)
+  })
   it('limits invalid sign-ins for a minute', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const access = new RemoteAccess(url, hostKey)
