@@ -92,7 +92,7 @@ export function* woodland(stage: Stage): Steps<void> {
     )
   }
   board(192, -1, 'QUIET: TREES THINKING', 7)
-  board(219, 1, 'MOSS: PLEASE KNOCK', 6, 1.1)
+  board(219, 1, 'MOSS: PLEASE KNOCK', 5.4, 0.5)
   board(326, -1, 'SQUIRRELS HAVE RIGHT OF WAY', 7.4)
   lanterns(stage, [
     [186, 1],
