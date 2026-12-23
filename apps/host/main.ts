@@ -76,6 +76,7 @@ import {
   drainGp,
   enterGp,
   fillGpStatus,
+  gpNews,
   gpClass,
   gpCountShown,
   gpCpu,
@@ -161,6 +162,8 @@ const rivals = new Map<number, Rival>()
 const personal = () => director || config?.remote
 const resultBySeat = new Map<number, string>()
 let lastSent = -Infinity
+/** What each phone was last told about its own race. */
+const told = new Map<number, string | undefined>()
 let frameTime = 0,
   qualifies = false
 const solo = () => settings.mode === 'solo'
@@ -2087,6 +2090,13 @@ function frame(now: number) {
   if (personal() && !demo && now - lastSent >= 1000 / 12) {
     lastSent = now
     sendView()
+    // The picture alone says nothing about coins, items and laps.
+    if (race.gp && phase === 'race')
+      for (const [i] of seats) {
+        const news = gpNews(race, i)
+        if (told.get(i) !== news) send(i)
+        told.set(i, news)
+      }
   } else if (
     !demo &&
     !personal() &&

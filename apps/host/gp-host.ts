@@ -1,5 +1,5 @@
 import type { Input, Status } from '../../packages/contracts'
-import { raceMs, type Race } from '../../packages/sim'
+import { raceMs, rank, type Race } from '../../packages/sim'
 import type { Cue } from './effects'
 import { trialTrack } from '../../packages/sim/trial'
 import { gpCourses, gpOn, isGpKey } from './gp-courses'
@@ -324,6 +324,23 @@ export function fillGpStatus(
       ms: Math.floor(raceMs(race)),
     },
   }
+}
+
+/** Changes whenever a phone should hear from the host again. */
+export function gpNews(race: Race, seat: number) {
+  const k = gpKart(race, seat)
+  const kart = race.karts.find((k) => k.seat === seat)
+  return (
+    k &&
+    kart && [
+      k.item,
+      k.rouletteTicks > 0,
+      k.coins,
+      k.lap,
+      k.mode,
+      rank(race, kart),
+    ]
+  )?.join()
 }
 
 export function gpKart(race: Race, seat: number) {

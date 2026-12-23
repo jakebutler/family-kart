@@ -685,6 +685,7 @@ window.setInterval(() => {
   if (!pad || document.hidden || pad.status !== 'connected') return
   if (connected) {
     send()
+    if (status?.gp?.roulette) paintGpPad(status)
     return
   }
   const now = performance.now()

@@ -398,11 +398,13 @@ export function cameraMessage(data: object & { t: unknown }) {
     if (gap > 300 || prev.race.tick > race.tick) samples.length = 0
     else delayMs = Math.max(35, Math.min(100, delayMs * 0.85 + gap * 0.15))
   }
-  raceHud(
-    status,
-    race,
-    race.gp ? race.gp.laps * race.gp.lapLength : (route?.length ?? 320),
-  )
+  // Without the picture this phone knows no places. The host tells it instead.
+  if (status.engine !== 'gp' || race.gp)
+    raceHud(
+      status,
+      race,
+      race.gp ? race.gp.laps * race.gp.lapLength : (route?.length ?? 320),
+    )
   samples.push({ time, race })
   if (samples.length > 5) samples.shift()
   schedule()
