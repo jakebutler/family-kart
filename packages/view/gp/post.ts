@@ -198,6 +198,17 @@ export class Finish {
     this.scene.matrixWorldAutoUpdate = false
   }
 
+  /** Has the driver build all shaders side by side, and waits for them. */
+  async ready(gl: T.WebGLRenderer) {
+    const wait = [this.first, this.wide, this.last].map((mat) => {
+      this.quad.material = mat
+      gl.setRenderTarget(mat === this.last ? null : this.down[0])
+      return gl.compileAsync(this.scene, this.cam)
+    })
+    gl.setRenderTarget(null)
+    await Promise.all(wait)
+  }
+
   /** Whatever is drawn next lands on this pane's film. */
   begin(gl: T.WebGLRenderer, w: number, h: number) {
     const t = this.target

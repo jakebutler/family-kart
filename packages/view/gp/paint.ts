@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { hash2 } from './mesh'
+import type { Steps } from './steps'
 
 /**
  * What each `KIND` looks like up close on medium and high quality. Phones use
@@ -7,7 +8,7 @@ import { hash2 } from './mesh'
  */
 
 /** Slopes of a bumpy field in red and green, cells in blue, speckle in alpha. */
-export function relief() {
+export function* relief(): Steps<T.DataTexture> {
   const n = 256
   const high = new Float32Array(n * n)
   const wave = (cells: number, seed: number, gain: number) => {
@@ -32,12 +33,15 @@ export function relief() {
   }
   wave(8, 1, 1)
   wave(18, 2, 0.6)
+  yield 'relief'
   wave(41, 3, 0.36)
   wave(96, 4, 0.2)
+  yield 'relief'
   // One point in each square; blue is the distance to the nearest.
   const cells = 16
   const px = new Uint8Array(n * n * 4)
-  for (let y = 0; y < n; y++)
+  for (let y = 0; y < n; y++) {
+    if (y % 32 === 31) yield 'relief'
     for (let x = 0; x < n; x++) {
       const at = (i: number, j: number) =>
         high[((j + n) % n) * n + ((i + n) % n)]
@@ -66,6 +70,7 @@ export function relief() {
       px[i + 2] = Math.min(255, (next - best) * 300)
       px[i + 3] = hash2(x + 3, y + 11) * 255
     }
+  }
   const tex = new T.DataTexture(px, n, n, T.RGBAFormat)
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   tex.magFilter = T.LinearFilter

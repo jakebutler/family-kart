@@ -23,7 +23,7 @@ export const clock = {
 }
 
 /** Tiling grain: red road, green leaves, blue rock strata, alpha wood. */
-function grain() {
+function* grain(): Steps<T.DataTexture> {
   const n = 256
   const px = new Uint8Array(n * n * 4)
   const tile = (x: number, y: number, fx: number, fy: number, seed: number) => {
@@ -43,7 +43,8 @@ function grain() {
     const w = g(ix + 1, iy + 1)
     return p + (q - p) * s + (r - p) * t + (p - q - r + w) * s * t
   }
-  for (let y = 0; y < n; y++)
+  for (let y = 0; y < n; y++) {
+    if (y % 32 === 31) yield 'grain'
     for (let x = 0; x < n; x++) {
       const i = (y * n + x) * 4
       const road = hash2(x, y) * 0.45 + tile(x, y, 12, 12, 1) * 0.55
@@ -61,6 +62,7 @@ function grain() {
       px[i + 2] = clamp((rock - 0.5) * 1.6 + 0.5, 0, 1) * 255
       px[i + 3] = clamp((wood - 0.5) * 1.5 + 0.5, 0, 1) * 255
     }
+  }
   const tex = new T.DataTexture(px, n, n, T.RGBAFormat)
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   tex.magFilter = T.LinearFilter
@@ -196,9 +198,9 @@ if (uRain * roadness > 0.0) {
 
 /** One lambert material for all scenery. Vertex data says what it looks like. */
 export function sceneryMaterial(both = false) {
-  clock.uNoise.value ??= grain()
+  clock.uNoise.value ??= rush(grain())
   const { fine } = look
-  if (fine) lit.uRelief.value ??= relief()
+  if (fine) lit.uRelief.value ??= rush(relief())
   const mat = new T.MeshLambertMaterial({
     vertexColors: true,
     flatShading: true,
@@ -558,9 +560,9 @@ export class Scenery {
     if (!phone) plot.far.forEach((b, i) => (this.chunks[i].far = range(b)))
     if (!phone && sight?.land) this.seen = readSight(sight.land, this.parts)
     yield 'sight'
-    clock.uNoise.value ??= grain()
+    clock.uNoise.value ??= yield* grain()
     yield 'grain'
-    if (look.fine) lit.uRelief.value ??= relief()
+    if (look.fine) lit.uRelief.value ??= yield* relief()
     yield 'relief'
     this.mesh = new T.Mesh(this.pane(0), sceneryMaterial())
     this.mesh.frustumCulled = false

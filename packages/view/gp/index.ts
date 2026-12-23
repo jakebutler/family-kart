@@ -152,7 +152,8 @@ export class GpWorld {
     opts.dress?.(stage)
     // Christmas lights shine on the course too, so they come before the lamps.
     const trim = opts.holiday && (yield* plotFestive(stage, theme))
-    plot.lamps.build()
+    yield 'decks'
+    yield* plot.lamps.paint()
     yield 'lamps'
     const { detail } = this.caps
     this.scenery = yield* patiently(
@@ -474,8 +475,13 @@ export class GpWorld {
     cam: T.PerspectiveCamera,
     alive: () => boolean,
   ) {
-    this.aside(gl)
-    await gl.compileAsync(this.scene, cam)
+    const film = this.aside(gl)
+    await Promise.all([
+      gl.compileAsync(this.scene, cam),
+      film && this.finish!.ready(gl),
+      this.shadows?.ready(gl),
+    ])
+    if (!alive()) throw Error('No longer wanted')
     await stroll(this.rehearse(gl, cam), alive)
   }
 
@@ -521,6 +527,8 @@ export class GpWorld {
     })
     if (this.aside(gl)) {
       yield 'rehearsal'
+      this.shadows?.refresh(gl, this.mix.dir)
+      yield 'first sun map'
       this.shade(gl, cam)
       yield 'first shadows'
       this.aside(gl)
