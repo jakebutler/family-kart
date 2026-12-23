@@ -16,7 +16,7 @@ import {
   WHITE,
 } from './kit'
 
-const HULL = '#26304d'
+const HULL = '#2c3a64'
 const BOOT = '#c93a34'
 const FUNNEL = '#ff5238'
 const BRASS = '#f0bd4c'
@@ -143,6 +143,8 @@ function hull(stage: Stage) {
           ? [BOOT, HULL, WHITE]
           : [BOOT, WHITE, HULL, HULL, BUTTER, WHITE, TEAK]
         const [l0, l1] = [levels(x0), levels(x1)]
+        // Her stern lies in the shade of the bridge, and would look like a hole.
+        b.glow = x0 < 30 ? 0.09 : 0
         for (let j = 0; j + 1 < l0.length; j++)
           for (const side of [-1, 1]) {
             const c = ink(tone[j])
@@ -161,6 +163,7 @@ function hull(stage: Stage) {
             if (side > 0) b.quad(v[0], v[1], v[2], v[3])
             else b.quad(v[1], v[0], v[3], v[2])
           }
+        b.glow = 0
         // The deck itself, from rail to rail.
         b.kind = MAT.wood
         const c = ink(some(['#d3a877', '#cba06f', '#dab183'], i))
@@ -176,12 +179,34 @@ function hull(stage: Stage) {
       b.kind = MAT.gloss
       const y = [-3, 1.3, 5.4, 9.6, 13.7]
       const tone = [BOOT, HULL, HULL, WHITE]
+      b.glow = 0.09
       for (let j = 0; j < 4; j++) {
         const c = ink(tone[j])
         const at = (side: number, h: number) =>
           b.vert(...P(STERN, MID + side * beamAt(STERN, h), h), c, 0.96)
         b.quad(at(-1, y[j]), at(1, y[j]), at(-1, y[j + 1]), at(1, y[j + 1]))
       }
+      b.glow = 0
+      // Cabins with a view of the shops.
+      for (const lat of [-3, -1, 1, 3])
+        for (const [size, out, tint] of [
+          [0.66, 0.03, '#d9b46a'],
+          [0.48, 0.07, '#ffdc92'],
+        ] as const) {
+          b.kind = out > 0.05 ? MAT.glass : MAT.metal
+          const v = [0, 1, 2, 3, 4, 5].map((k) => {
+            const a = (k / 6) * Math.PI * 2
+            const side = MID + lat + Math.cos(a) * size
+            return b.vert(
+              ...P(STERN - out, side, 4.3 + Math.sin(a) * size),
+              ink(tint),
+            )
+          })
+          for (let k = 1; k < 5; k++) b.tri(v[0], v[k], v[k + 1])
+        }
+      b.kind = MAT.glass
+      for (const lat of [-5.4, -1.8, 1.8, 5.4])
+        b.box('#ffdc92', MID + lat, 11.4, -STERN, 2.2, 1.8, 0.1)
     }),
   )
 }

@@ -218,6 +218,8 @@ export function look(track: GpTrack): (p: GpSample) => Look {
   }
   const pinball: Look = {
     kind: MAT.gloss,
+    // Lacquer: its blues melt into each other.
+    flow: true,
     paint: (p, u, lane) => {
       const v = (p.s - 1128 + Math.abs(u) * 6) % 20
       if (v < 3 && lane !== 0 && lane !== 4) return '#4467d4'
