@@ -147,19 +147,22 @@ function vineyard(
         b.phase = hash(k)
         b.box(hash(k) < 0.5 ? '#5f9a35' : '#6fae40', 0, 1.5, 0, 1.5, 1.4, 7.1)
         if (!level) {
-          for (let i = 0; i < 3; i++)
+          // Grapes can only be told from close by.
+          const close = hit.d < 26
+          const n = close ? 3 : 1
+          for (let i = 0; i < n; i++)
             b.lump(
               '#86c04a',
               (hash(k + i) - 0.5) * 0.7,
               2.2,
-              -2.4 + i * 2.4,
+              close ? -2.4 + i * 2.4 : 0,
               0.85,
               0.6,
-              1.3,
+              close ? 1.3 : 3,
               k + i,
             )
           b.kind = KIND.plain
-          for (let i = 0; i < 2; i++)
+          for (let i = 0; close && i < 2; i++)
             for (const m of [-1, 1])
               b.box('#7a3fa0', m * 0.78, 0.8, -1.8 + i * 3.4, 0.4, 0.7, 0.5)
         }
