@@ -30,6 +30,7 @@ node tools/gp-shoot.mjs <key> map ride    # from above, and as drivers see it
 node tools/gp-shoot.mjs <key> ride:300-520:10 --lap 3
 node tools/gp-shoot.mjs <key> look:320,14,3,5,20,0,2
 node tools/gp-props.mjs <key> truck,cow   # models on a turntable, in seconds
+node tools/gp-shoot.mjs <key> ride --sky frost   # any light: noon sunset night
 ```
 
 Pictures go to `shots/`, which git ignores; use `--out` for elsewhere.
@@ -161,6 +162,9 @@ hazards: hazards([
 
 - Everything is fair: it is visible or announced 1.2 seconds ahead, it leaves a
   way past, and it bumps, slows or launches. Save `spin` for two or three.
+- Let them talk: `cheer` is shown to a driver who makes a stunt of one ("Home
+  run!") and `ouch` to a driver who runs into one ("Squeezed!"). Two or three
+  words, funny, never mean.
 - They must be alive: a personality, a wind-up, a reaction. A cow that chews and
   moos beats a box that slides.
 - Use `lap0` and `lap1` so that the third lap is not the first lap again. They
@@ -198,6 +202,141 @@ Renderer: see "Light, surfaces and glow" below.
 - `festive(stage)` adds the Christmas layer: strings of lights on buildings and
   palms or lanterns, wreaths, one great tree or local answer to one. It must be
   lovely at night.
+
+## Light, surfaces and glow
+
+You get sun shadows, soft shade in corners, reflections and a glow around bright
+things without asking. This is what you choose.
+
+### Skies
+
+`sky.laps` holds a `LapSky` for each lap, and the weather blends between them in
+five seconds. Start from `SKIES` in `skies.ts` and change what your place needs:
+
+```ts
+laps: [SKIES.noon, { ...SKIES.sunset, at: [262, 11] }, SKIES.frost]
+```
+
+Try one on any course with `--sky noon|sunset|night|frost` in `gp-shoot` and
+`gp-props`.
+
+| Field                 | What it does                             | Noon | Sunset | Night     | Frost     |
+| --------------------- | ---------------------------------------- | ---- | ------ | --------- | --------- |
+| `at[1]`, sun's height | Low is long shadows. Never below 10      | 48   | 14     | 34        | 42        |
+| `sunPower`            | Sun, or moon                             | 2.5  | 2.7    | 1.15      | 1.5       |
+| `hemiPower`           | Light in the shade                       | 1.75 | 1.6    | 0.95      | 1.1       |
+| `night` (0)           | Lamps, windows, neon, stars and moon     | 0    | 0      | 1         | 1         |
+| `frost` (0)           | White frost on what faces up             | 0    | 0      | 0         | 0.8       |
+| `exposure` (1)        | Brightness of the finished picture       | 1    | 1.06   | 1.1       | 1.12      |
+| `bloom` (1)           | Glare around what is very bright         | 1    | 1.2    | 1.35      | 1.4       |
+| `saturation` (1.08)   | Strength of colour                       | 1.08 | 1.12   | 1.12      | 1.1       |
+| `gain`, `lift`        | Tint of the bright and of the dark parts | none | none   | blue lift | cool both |
+
+- `sun` is the colour of light, `hemiSky` of the shade, `hemiGround` of what the
+  ground throws back up. Contrast between `sun` and `hemiSky` makes the mood.
+- Dusk is `night: 0.4` to `0.6` on a sunset sky: lamps are on and the sky still
+  burns. It is the prettiest light there is for neon.
+- Keep a night readable: karts, road edge and hazards must show without lamps.
+- `frost` turns grass, verges, leaves, roofs and ledges white from above, with a
+  sparkle in lamp and moon light. Asphalt and dirt get a thin film. Windows,
+  glowing things and places under a roof stay clear. It blends between laps, so a
+  green orchard can freeze over on the last one: 0.4 is a touch, 0.8 is thick, 1
+  is nearly snow. It works by day too, and gives any course a white Christmas.
+- Rain and a low sun soften shadows on their own.
+- Turn the sun so that the longest straight is lit from the side. With the sun
+  behind the camera everything looks flat.
+- The sky's `horizon` code may use `uNight`. Dim painted snow and white walls
+  with it, and light painted windows.
+
+### Lamps
+
+```ts
+const at = stage.site(320, 11)
+stage.stand(at, (b, far) => streetLamp(b, far))
+stage.lamp(at, '#ffc27a', 16) // colour, metres, power 1, 4 m up
+stage.lamp(at, '#ff4fa3', 12, 1.8, 7) // neon: stronger, 7 m up
+stage.lamps.add(x, y, z, '#ff9a3c', 9, 2) // anywhere
+```
+
+- Place them in `plant`, `build`, `fixtures` or `festive`, never later: all lamps
+  are painted once into one map seen from above. A thousand cost what one does.
+- They shine on ground, walls, karts, hazards, grass and water, in step with
+  `night`. By day they are off, so they never spoil a noon lap.
+- Light reaches `radius` metres sideways, and as far up and down (6 m at least).
+  It throws no shadows and passes through walls: keep the radius of a lamp
+  inside a building smaller than the building.
+- `power`: 0.6 for a string of bulbs, 1 for a street lamp, 1.5 to 2 for neon and
+  fires, 3 for a floodlight. Where lamps overlap their colours add up.
+- One every 18 to 26 m along a road, on alternating sides, gives pools of light
+  with dusk between them. Light all of it and it looks like day again.
+- On a stack of roads all light hangs between the lowest and highest lamp of the
+  spot. Where a bridge and the road below both have lamps, use a small radius.
+- Lamps cannot move. A moving light is a `glow` on its model.
+
+### Surfaces
+
+Set `b.kind` before a shape. It gives the colour you paint a surface; shapes stay
+as they are. `node tools/gp-props.mjs kinds` shows them all.
+
+| `KIND`   | For                                              | Good to know                                                   |
+| -------- | ------------------------------------------------ | -------------------------------------------------------------- |
+| `road`   | Asphalt, concrete                                | Puddles come with rain                                         |
+| `wet`    | Asphalt after rain, a city at night              | Mirrors sky, and lamps at night                                |
+| `leaf`   | Meadow where flat, leaves where steep or swaying | Flat ground rolls smoothly. Grass grows on it near the road    |
+| `snow`   | Snow and frost                                   | Rolls smoothly. Sparkles near the lens                         |
+| `sand`   | Beach, desert, infields                          | Rolls smoothly. Ripples                                        |
+| `rock`   | Cliffs; dirt and gravel where flat               |                                                                |
+| `wood`   | Planks, trunks                                   | Grain runs along the longer way of the world, not of the board |
+| `brick`  | Walls, paving                                    | Paint it the colour of the brick; mortar is added              |
+| `tile`   | Pools, roofs, lacquered fronts                   | 0.7 m squares, shiny                                           |
+| `stucco` | Plaster, adobe                                   |                                                                |
+| `metal`  | Hangars, silos, containers, rails                | Panels 2.4 by 1.6 m                                            |
+| `gloss`  | Cars, ships, aircraft, signs                     | Strong shine on flat colour. No seams                          |
+| `glass`  | Windows, windscreens                             | See below                                                      |
+| `foam`   | A strip where water meets sand                   | Moves. Paint it the colour of the water                        |
+| `plain`  | Everything else                                  | A soft sheen like toy paint                                    |
+
+- **Windows**: `glass` mirrors the sky by day and shines in its painted colour at
+  night, so paint it as it should look lit: `#ffd98a`, not blue. Set `b.phase` to
+  a different number (0 to 1) for each window: about a quarter stay dark. Always
+  put `b.phase = 0` back.
+- Kinds are in world metres, so they line up across shapes and never stretch.
+- `plot.turf` sets the grass that grows on flat `leaf` by the road: `density` (0
+  for none, 1 usual), `height`, `tip` (straw `#e3cf7a`, frost `#dcecff`) and
+  `flowers`. Change it in `plant`: `stage.plot.turf.density = 0.3`.
+
+### Glow
+
+- `b.glow` from 0 to 1 makes a colour shine by itself; put it back to 0 after.
+  At night it is three times as strong. A lamp's bulb wants 1, a lit sign 0.5, a
+  hot vent 0.8.
+- Bloom starts where something is brighter than white. By day only the sun, its
+  glints and `glow` near 1 get there; at night most glowing things do.
+- Paint glowing things in strong colour (`#ff2f8f`, not `#ffb0d8`). Pale colours
+  burn out to white, and strong ones keep their hue and tint the halo.
+- Glow alone lights nothing around it. Neon needs `glow` for the tube **and** a
+  `stage.lamp` for the wall and street. That pair is the whole trick.
+- Small is fine: a 0.1 m tube reads from 60 m at night, because of its halo.
+
+### Hazards, karts and moving things
+
+Every `Rig` casts and receives shadows, takes light from lamps and has a little
+shine: `rig.shine.value` is 0.12 as it comes, 0.8 on karts. Raise it for cars,
+trams and aircraft.
+
+### What things cost
+
+| Thing                             | On High                                                  |
+| --------------------------------- | -------------------------------------------------------- |
+| Shadows of scenery                | One draw of all of it when the sun moves, else nothing   |
+| Shadows of karts and hazards      | Each moving model near the camera is drawn once more     |
+| Lamps, shade, clouds, surfaces    | The same for none or many. No draws, no triangles        |
+| Grass                             | One draw, up to 9,000 tufts of 12 triangles in each pane |
+| Finish: glow, grade, smooth edges | 11 small passes a pane. The same for every course        |
+
+So triangles and moving models are yours to spend, within the budgets above, and
+light is free. A phone gets lamps, glow and night, with plainer surfaces and no
+shadows, bloom or grass: check `--quality low` once for each lap.
 
 ## Words
 

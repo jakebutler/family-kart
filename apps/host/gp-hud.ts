@@ -8,6 +8,8 @@ import {
   GP_ROULETTE,
 } from '../../packages/contracts/gp-items'
 import { el, names } from '../../packages/contracts'
+import { gpTrack } from '../../packages/gp/session'
+import { STUNT } from '../../packages/gp/strikes'
 import { GP_ITEMS } from '../../packages/gp/types'
 import type { Race } from '../../packages/sim'
 import { gpKart, gpMustBrake, gpProgress } from './gp-host'
@@ -33,6 +35,14 @@ type Note = { text: string; tone: 'good' | 'bad'; face?: string; until: number }
 const notes = new Map<number, Note>()
 const seatName = (seat: number) => (names[seat] ?? 'a rival').toUpperCase()
 
+const CHEERS: Record<number, string> = {
+  [STUNT.launch]: 'Big air!',
+  [STUNT.spring]: 'Boing!',
+  [STUNT.escort]: 'Great company!',
+  [STUNT.under]: 'Under it! So close!',
+}
+const hazard = (id: number) => gpTrack()?.hazards.find((h) => h.id === id)
+
 /** Turns this step's hits and corners into a short line for each driver. */
 export function gpNotes(race: Race) {
   const now = performance.now()
@@ -47,7 +57,12 @@ export function gpNotes(race: Race) {
         say(e.a, 'good', 'You got ' + seatName(e.seat) + '!', item)
       }
     } else if (e.kind === 'corner') say(e.seat, 'good', 'Clean corner!')
-    else if (e.kind === 'wide') say(e.seat, 'bad', 'Too fast! Brake earlier')
+    else if (e.kind === 'stunt')
+      say(e.seat, 'good', hazard(e.b)?.cheer ?? CHEERS[e.a] ?? 'Nice!')
+    else if (e.kind === 'crash' || e.kind === 'snatch') {
+      const ouch = hazard(e.b)?.ouch
+      if (ouch) say(e.seat, 'bad', ouch)
+    } else if (e.kind === 'wide') say(e.seat, 'bad', 'Too fast! Brake earlier')
     else if (e.kind === 'pop') say(e.seat, 'good', 'Blocked!', 'bubble')
     else if (e.kind === 'ring' && e.a > 1)
       say(e.seat, 'good', e.a + ' rings in a row!')

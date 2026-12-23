@@ -12,6 +12,10 @@ import type { GpAtPose } from '../packages/gp/track'
 import type { Input } from '../packages/contracts'
 import { GpWorld } from '../packages/view/gp'
 import type { GpQuality } from '../packages/view/gp'
+import { KIND } from '../packages/view/gp/mesh'
+import { SKIES } from '../packages/view/gp/skies'
+import type { Stage } from '../packages/view/gp/stage'
+import { KIND_PAINTS } from './props/kinds'
 import { SHOT_LISTS } from './shots'
 import { USUAL, type View } from './shots/shot'
 
@@ -59,17 +63,68 @@ const pose: GpAtPose = {
 }
 
 let quality = (params.get('quality') as GpQuality) || 'high'
+
+const sky = SKIES[params.get('sky') as keyof typeof SKIES]
+const trial = params.get('trial')
 const holiday = params.get('holiday') === '1'
-let world = new GpWorld(track, { quality, phone: quality === 'low', holiday })
+
+/**
+ * `?sky=night` puts that sky on every lap: see `skies.ts`. `?trial=lamps` lines
+ * the road with coloured lamps; `?trial=kinds` shows every surface.
+ */
+function dress({ plot, lamps }: Stage) {
+  if (trial === 'lamps') {
+    const hues = ['#ffb45a', '#ff4fa3', '#4fd8ff', '#ffd98a', '#8f6bff']
+    for (let s = 4; s < track.lapLength; s += 22) {
+      const n = Math.round(s / 22)
+      const side = n % 2 ? 1 : -1
+      const p = at(track, s, side * 9.6, 0)
+      const hue = hues[n % hues.length]
+      const [b] = plot.at(s)
+      b.kind = KIND.metal
+      b.tube('#5b6270', p.x, p.y - 1, p.z, 0.16, p.x, p.y + 6, p.z, 0.1, 6)
+      b.glow = 1
+      b.lump(hue, p.x, p.y + 6.2, p.z, 0.55, 0.55, 0.55, n, 1)
+      b.glow = 0
+      b.kind = KIND.plain
+      lamps.add(p.x, p.y + 6.2, p.z, hue, 17, 1.6)
+    }
+  }
+  if (trial === 'kinds') {
+    const names = Object.keys(KIND) as (keyof typeof KIND)[]
+    names.forEach((name, i) => {
+      const s = 14 + Math.floor(i / 2) * 9
+      const p = at(track, s, i % 2 ? 4.6 : -4.6, 0)
+      const [b] = plot.at(s)
+      b.kind = KIND[name]
+      b.phase = 0.3
+      const paint = KIND_PAINTS[name]
+      b.box(paint, p.x, p.y + 0.15, p.z, 7, 0.4, 7)
+      b.box(paint, p.x, p.y + 2.2, p.z, 3, 4, 3, { y: 0.5 })
+      b.lump(paint, p.x + 2.4, p.y + 1.2, p.z + 1.6, 1, 1, 1, i, 1)
+      b.kind = KIND.plain
+      b.phase = 0
+    })
+  }
+}
+
+let world = new GpWorld(track, {
+  quality,
+  phone: quality === 'low',
+  holiday,
+  dress,
+  sky,
+})
 const renderer = new T.WebGLRenderer({
   canvas,
-  antialias: quality !== 'low',
+  antialias: false,
   alpha: false,
   preserveDrawingBuffer: true,
   powerPreference: 'high-performance',
 })
 renderer.autoClear = false
-renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1))
+// Count every pass of a frame together.
+renderer.info.autoReset = false
 const cameras = Array.from(
   { length: 4 },
   () => new T.PerspectiveCamera(60, 1, 0.12, 220),
@@ -247,7 +302,8 @@ function aim(cam: T.PerspectiveCamera, s: number, view: View, aspect: number) {
 function resize() {
   const w = canvas.clientWidth || 1280
   const h = canvas.clientHeight || 720
-  renderer.setSize(w, h, false)
+  const k = Math.min(2, devicePixelRatio || 1)
+  renderer.setSize(Math.round(w * k), Math.round(h * k), false)
 }
 
 function draw(now: number) {
@@ -263,9 +319,12 @@ function draw(now: number) {
     }
   }
   world.setPreviewLap(previewLap)
+  // At once: nobody wants to wait here for the weather to blend.
+  world.applyLap(previewLap)
   world.update(race, dt)
   const w = canvas.width
   const h = canvas.height
+  renderer.info.reset()
   renderer.setScissorTest(false)
   renderer.setClearColor(0x11213d)
   renderer.clear()
@@ -280,13 +339,9 @@ function draw(now: number) {
       world.camera(i, cameras[i], pw / ph, dt)
       const left = (i % cols) * pw
       const bottom = h - (Math.floor(i / cols) + 1) * ph
-      renderer.setScissor(left, bottom, pw, ph)
-      renderer.setViewport(left, bottom, pw, ph)
-      renderer.render(world.scene, cameras[i])
+      world.draw(renderer, cameras[i], left, bottom, pw, ph)
     }
   } else {
-    renderer.setScissor(0, 0, w, h)
-    renderer.setViewport(0, 0, w, h)
     const cam = cameras[0]
     if (mode === 'orbit') {
       const mx = (world.bounds.x0 + world.bounds.x1) / 2
@@ -303,7 +358,7 @@ function draw(now: number) {
       const fog = world.scene.fog as T.Fog
       const { near, far } = fog
       world.followSky(overview, 900)
-      renderer.render(world.scene, overview)
+      world.draw(renderer, overview, 0, 0, w, h)
       fog.near = near
       fog.far = far
     } else if (mode === 'map') {
@@ -327,9 +382,9 @@ function draw(now: number) {
     } else if (!applyShotCam(cam, mode, w / h)) {
       const seat = Number(camSel.value) || 0
       world.camera(seat, cam, w / h, dt)
-      renderer.render(world.scene, cam)
+      world.draw(renderer, cam, 0, 0, w, h)
     } else {
-      renderer.render(world.scene, cam)
+      world.draw(renderer, cam, 0, 0, w, h)
     }
   }
   frames++
@@ -378,7 +433,13 @@ lapSel.onchange = () => {
 qualSel.onchange = () => {
   quality = qualSel.value as GpQuality
   world.dispose()
-  world = new GpWorld(track, { quality, phone: quality === 'low', holiday })
+  world = new GpWorld(track, {
+    quality,
+    phone: quality === 'low',
+    holiday,
+    dress,
+    sky,
+  })
 }
 shotSel.onchange = () => {
   shot = shotSel.value

@@ -204,6 +204,7 @@ const CUE: Record<string, Cue> = {
   hop: 'charge',
   land: 'bump',
   corner: 'corner',
+  stunt: 'stunt',
   wide: 'skid',
   ring: 'ring',
   trick: 'boost',
