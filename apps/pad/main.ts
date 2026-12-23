@@ -26,7 +26,7 @@ import { mountStick } from './stick'
 import { mountControls } from './steering'
 import { cameraMessage, cameraState, closeCamera } from './camera'
 import { cupLine, statusHud, racingStatus } from './hud'
-import { drivers } from '../../packages/contracts/drivers'
+import { driverStatus, favorite, mountDriver } from './driver'
 
 const button = (id: string) => el<HTMLButtonElement>(id)
 const codeInput = el<HTMLInputElement>('room')
@@ -192,7 +192,7 @@ window.visualViewport?.addEventListener('scroll', fit)
 function identify() {
   if (!pad || pad.status !== 'connected') return
   lastHello = performance.now()
-  pad.send({ t: 'hello', v: 1, token })
+  pad.send({ t: 'hello', v: 1, token, look: favorite() })
 }
 const mirror = button('mirror')
 function setHand(mirrored: boolean) {
@@ -236,6 +236,9 @@ const stick = mountStick(
   () => !!(status?.gp?.gliding || status?.gp?.swimming),
 )
 mountGpPad(send, () => use++)
+mountDriver((look) => {
+  if (pad && status) pad.send({ t: 'look', gen: status.gen, look })
+})
 function send() {
   if (!connected || !pad || !status || pad.status !== 'connected') return
   const gp = status.engine === 'gp'
@@ -539,8 +542,9 @@ button('exit').onclick = () =>
 function joinError(code: string, requested?: number) {
   if (requested && code === 'slot-taken')
     return (
-      drivers[requested - 1].name +
-      ' is already taken. Scan another driver or tap Join room for any open seat.'
+      'Player ' +
+      requested +
+      ' is already taken. Tap Join room for any open seat.'
     )
   if (code === 'slot-taken') return 'Room full. Ask the host to free a seat.'
   if (code === 'replaced') return 'Your controller is open in another tab.'
@@ -606,7 +610,8 @@ async function connect(code: string, requested?: number) {
         }
         exit(
           requested
-            ? drivers[requested - 1].name +
+            ? 'Player ' +
+                requested +
                 ' is reserved. Ask the host to open that seat.'
             : 'Seat reserved. Ask the host to open a seat.',
         )
@@ -645,6 +650,7 @@ async function connect(code: string, requested?: number) {
         !status.finished &&
         state.held === status.held
       status = state
+      driverStatus(state, connected)
       if (telemetryOnly && state.driving) {
         racingStatus(state, state.driving)
         if (state.engine === 'gp') paintGpPad(state)

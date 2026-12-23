@@ -868,8 +868,9 @@ body[data-phase='lobby'] #setup {
   font-size: 0.83em;
   top: 0.65em;
 }
+/* The place stands clear of the name, however long that is. */
 #views .place {
-  left: 8.45em;
+  left: calc(5.6em + var(--n, 5) * 0.57em);
   font-size: 0.84em;
   top: 0.65em;
 }
@@ -877,8 +878,5 @@ body[data-phase='lobby'] #setup {
   #views:not(.players1) .flag,
   #views:not(.players1) .place {
     font-size: 1.94vw;
-  }
-  #views:not(.players1) .place {
-    left: 8.7em;
   }
 }

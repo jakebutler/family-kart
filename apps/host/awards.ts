@@ -1,5 +1,5 @@
 import { colors, el, names } from '../../packages/contracts'
-import { portrait } from '../../packages/contracts/drivers'
+import { portrait } from '../../packages/contracts/faces'
 import { ordered, type Race } from '../../packages/sim'
 import type { Tally } from './gp-tally'
 

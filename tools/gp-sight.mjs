@@ -29,7 +29,6 @@ const TABLES = 'packages/view/gp/sights'
 const PAGES = 3
 const STRETCH = 10
 const LEVELS = 3
-const SEATS = 4
 
 const bundle = await build({
   entryPoints: ['tools/gp-sight.ts'],
@@ -124,22 +123,25 @@ export const SIGHTS: Record<string, CourseSight | undefined> = { ${keys} }`,
 }
 
 async function karts(pages) {
+  const looks = await pages[0].evaluate(() => window.gpSight.looks)
   const jobs = []
-  for (let level = 0; level < LEVELS; level++)
-    for (let seat = 0; seat < SEATS; seat++) jobs.push([seat, level])
-  const all = Array.from({ length: SEATS }, () => [])
-  await share(pages, 'karts', jobs, async (page, [seat, level]) => {
-    all[seat][level] = await page.evaluate(
-      ([s, l]) => window.gpSight.kart(s, l),
-      [seat, level],
+  // One driver's outfits stay together: a page remembers what they share.
+  for (const look of looks)
+    for (let level = 0; level < LEVELS; level++) jobs.push([look, level])
+  const all = {}
+  await share(pages, 'karts', jobs, async (page, job) => {
+    Object.assign(
+      all,
+      await page.evaluate(([l, d]) => window.gpSight.kart(l, d), job),
     )
   })
+  const sorted = Object.fromEntries(Object.entries(all).sort())
   await save(
     'packages/view/gp/kart-shown.ts',
-    'Shown',
+    'ShownJoints',
     './shown',
-    `/** By seat, then by detail. */
-    export const KART_SHOWN: Shown[][] = ${JSON.stringify(all)}`,
+    `/** By the mark of each joint's shape. */
+    export const KART_SHOWN: ShownJoints = ${JSON.stringify(sorted)}`,
   )
 }
 

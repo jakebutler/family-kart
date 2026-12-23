@@ -1,3 +1,4 @@
+import { season } from '../contracts/holiday'
 import * as T from 'three'
 import { colors, names } from '../contracts'
 import type { Kart } from '../sim'
@@ -108,12 +109,12 @@ function shield() {
   return { aura: g, shell }
 }
 
-export function character(seat: number) {
-  const kart = buildKart(seat)
+export function character(seat: number, look: number) {
+  const kart = buildKart(look, false, season.on)
   const balloons = [0, 1, 2].map((i) => balloon(seat, i))
   const { aura, shell } = shield()
   kart.kart.add(...balloons, aura)
-  return { ...kart, balloons, aura, shell }
+  return { ...kart, look, balloons, aura, shell }
 }
 
 export function pads(scene: T.Scene) {

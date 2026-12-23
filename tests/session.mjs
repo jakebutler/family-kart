@@ -9,6 +9,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { renderSVG } from 'uqr'
+import { knowsDriver } from './known-driver.mjs'
 
 const port = Number(process.env.E2E_PORT ?? 3232)
 assert(port > 1023 && port <= 65535, 'Use an unoccupied unprivileged E2E_PORT')
@@ -82,6 +83,7 @@ async function pageFor(name, options, origins) {
     return route.abort()
   })
   const page = await context.newPage()
+  if (name !== 'tv') await knowsDriver(page)
   page.setDefaultTimeout(10000)
   page.on('pageerror', (e) => {
     failures.push(name + ': ' + e.message)
