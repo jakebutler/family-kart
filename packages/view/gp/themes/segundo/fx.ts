@@ -374,14 +374,15 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         const d = Math.abs(k.wrapS - 236)
         if (d < 5 && k.mode === 'ground')
           for (const y of [0.5, 1.4])
+            // Columns, not rings: they fade before the lens of whoever is next.
             shells.add(
-              SHELL.ring,
+              SHELL.column,
               k.x,
               k.y + y + Math.sin(f.t * 24) * 0.7,
               k.z,
               0,
               2.1,
-              0.24,
+              0.34,
               2.1,
               '#5dff9a',
               clamp(1.2 - d / 5, 0, 1),
