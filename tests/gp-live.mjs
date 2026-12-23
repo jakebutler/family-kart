@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium, webkit } from 'playwright'
+import { knowsDriver } from './known-driver.mjs'
 
 const port = Number(process.env.E2E_PORT ?? 3241)
 assert(port > 1023 && port <= 65535)
@@ -143,7 +144,8 @@ try {
     await tv.locator('#pane0 .gp-item-hint').innerText(),
     'Speed boost',
   )
-  assert.equal(await tv.locator('#pane0 .gp-coin-n').innerText(), '4')
+  // The kart rolls on, and may find another coin on the way.
+  assert(Number(await tv.locator('#pane0 .gp-coin-n').innerText()) >= 4)
   await tv.screenshot({ path: out + '/item.png' })
   await tv.keyboard.press('x')
   await tv.waitForFunction(
@@ -202,11 +204,15 @@ try {
     }),
   )
   phone.on('pageerror', (error) => errors.push('pad ' + error.message))
+  await knowsDriver(phone)
   await phone.goto(url + '/pad/?room=' + code)
   await phone.locator('#ready').waitFor()
   await phone.locator('#controller.gp').waitFor()
+  await phone.locator('#settings').tap()
   await phone.locator('#autoGas').waitFor()
-  await phone.locator('#steerHelpOn').check()
+  await phone.locator('#steerHelp').tap()
+  await phone.screenshot({ path: out + '/pad-settings.png' })
+  await phone.locator('#settingsDone').tap()
   await phone.screenshot({ path: out + '/pad-lobby.png' })
   await phone.locator('#ready').tap()
   await tv.locator('#start:enabled').click()

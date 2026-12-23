@@ -1,0 +1,253 @@
+/* Sizes follow --u, which each page sets: about 1/340 of the short side. */
+.picker {
+  --u: 1px;
+  display: grid;
+  grid-template-columns: 38fr 62fr;
+  min-height: 0;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.picker button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.picker-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    repeating-linear-gradient(
+      -56deg,
+      #ffffff1c 0 calc(22 * var(--u)),
+      transparent 0 calc(52 * var(--u))
+    ),
+    linear-gradient(
+      172deg,
+      var(--paint),
+      color-mix(in srgb, var(--paint) 30%, #fff) 74%
+    );
+  transition: background-color 0.2s;
+}
+.picker-stand {
+  position: absolute;
+  z-index: -1;
+  left: 9%;
+  bottom: 27%;
+  width: 82%;
+  height: 21%;
+  border-radius: 50%;
+  background: #ffffffa8;
+  box-shadow:
+    0 calc(4 * var(--u)) #d0ecff,
+    0 calc(7 * var(--u)) #243456,
+    0 calc(11 * var(--u)) var(--paint),
+    0 calc(15 * var(--u)) #17264d;
+}
+.picker-stage canvas {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 82%;
+  touch-action: none;
+  cursor: grab;
+}
+.picker-stage .stand-flat {
+  position: absolute;
+  inset: 8% 18% auto;
+}
+.picker-who {
+  position: absolute;
+  inset: auto 0 0;
+  padding: calc(7 * var(--u)) calc(14 * var(--u)) calc(9 * var(--u));
+  text-align: center;
+  background: #0d1c40e8;
+}
+.picker-who h2 {
+  margin: 0;
+  font:
+    400 calc(29 * var(--u)) / 1 'Racing Sans One',
+    Impact,
+    sans-serif;
+  color: #ffd84a;
+  text-shadow: 0 calc(2 * var(--u)) #03112f;
+}
+.picker-who p {
+  margin: calc(3 * var(--u)) 0 0;
+  font:
+    600 calc(13.5 * var(--u)) / 1.2 Barlow,
+    sans-serif;
+  text-wrap: balance;
+}
+.picker-who small {
+  display: block;
+  margin-top: calc(3 * var(--u));
+  font-size: calc(11.5 * var(--u));
+  color: #a9c6ee;
+}
+.picker-choices {
+  display: flex;
+  flex-direction: column;
+  gap: calc(9 * var(--u));
+  min-width: 0;
+  min-height: 0;
+  padding: calc(9 * var(--u)) calc(11 * var(--u));
+}
+.picker-faces {
+  flex: 1;
+  display: grid;
+  grid-template: 1fr 1fr / repeat(5, 1fr);
+  gap: calc(8 * var(--u));
+  min-height: 0;
+}
+.picker-faces button,
+.picker-outfits button {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: calc(2.5 * var(--u)) solid #ffffff30;
+  border-radius: calc(13 * var(--u));
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, var(--paint) 78%, #fff),
+    color-mix(in srgb, var(--paint) 72%, #10244e)
+  );
+  box-shadow: 0 calc(3 * var(--u)) #061226;
+  transition:
+    transform 0.12s,
+    border-color 0.12s;
+}
+.picker-faces button {
+  overflow: hidden;
+}
+.picker-face {
+  position: absolute;
+  inset: calc(-1 * var(--u)) 0 calc(14 * var(--u));
+  display: grid;
+  place-items: center;
+}
+.picker .portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.picker-faces b {
+  position: absolute;
+  inset: auto 0 0;
+  padding: calc(2 * var(--u)) 0 calc(3 * var(--u));
+  overflow: hidden;
+  font:
+    800 calc(13.5 * var(--u)) / 1 'Barlow Condensed',
+    Barlow,
+    sans-serif;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-align: center;
+  background: #0b1a3cc4;
+}
+.picker-faces i {
+  position: absolute;
+  top: calc(3 * var(--u));
+  right: calc(3 * var(--u));
+  min-width: calc(17 * var(--u));
+  height: calc(17 * var(--u));
+  padding: 0 calc(3 * var(--u));
+  display: grid;
+  place-items: center;
+  border-radius: calc(9 * var(--u));
+  font:
+    800 calc(12 * var(--u)) / 1 'Barlow Condensed',
+    Barlow,
+    sans-serif;
+  color: #0b1a3c;
+  background: #fff;
+}
+.picker-faces i:empty {
+  display: none;
+}
+.picker-faces i svg {
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+}
+.picker button[aria-pressed='true'] {
+  z-index: 1;
+  border-color: #ffe25c;
+  box-shadow:
+    0 0 0 calc(2 * var(--u)) #ffe25c,
+    0 calc(5 * var(--u)) #061226;
+  transform: scale(1.045);
+}
+.picker button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.picker button:focus-visible {
+  outline: calc(3 * var(--u)) solid #fff;
+  outline-offset: calc(2 * var(--u));
+}
+.picker-faces button:disabled {
+  cursor: default;
+  filter: saturate(0.25) brightness(0.62);
+}
+.picker-row {
+  flex: none;
+  display: flex;
+  gap: calc(10 * var(--u));
+  height: calc(62 * var(--u));
+}
+.picker-outfits {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  gap: calc(8 * var(--u));
+}
+.picker .picker-done {
+  flex: none;
+  padding: 0 calc(16 * var(--u)) calc(3 * var(--u));
+  border: calc(2 * var(--u)) solid #ffe785;
+  border-radius: calc(13 * var(--u));
+  font:
+    400 calc(23 * var(--u)) / 1 'Racing Sans One',
+    Impact,
+    sans-serif;
+  color: #0d1a37;
+  background: linear-gradient(#ffe971, #ffc71d);
+  box-shadow:
+    0 calc(4 * var(--u)) #b2690a,
+    inset 0 calc(2 * var(--u)) #fff8c7;
+}
+.picker-outfits button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  padding: 0 calc(6 * var(--u)) 0 calc(2 * var(--u));
+  background: #1c3666;
+  text-align: left;
+}
+.picker-outfits .picker-face {
+  position: static;
+  flex: none;
+  width: calc(54 * var(--u));
+  height: calc(54 * var(--u));
+}
+.picker-outfits b {
+  font:
+    800 calc(15 * var(--u)) / 1.02 'Barlow Condensed',
+    Barlow,
+    sans-serif;
+}
+.picker-outfits button:nth-last-child(3):first-child .picker-face,
+.picker-outfits button:nth-last-child(3):first-child ~ button .picker-face {
+  width: calc(44 * var(--u));
+}
+@media (prefers-reduced-motion: reduce) {
+  .picker button {
+    transition: none;
+  }
+}

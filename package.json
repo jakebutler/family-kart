@@ -19,7 +19,7 @@
     "package": "npm run build && node tools/package.mjs",
     "lint": "prettier --check apps packages tests tools *.ts --ignore-unknown",
     "e2e:webkit": "node tests/webkit.mjs",
-    "e2e:extras": "node tests/director.mjs && node tests/party.mjs && node tests/studio.mjs",
+    "e2e:extras": "node tests/picker-live.mjs && node tests/director.mjs && node tests/party.mjs && node tests/studio.mjs",
     "evidence": "node tools/evidence.mjs",
     "e2e:remote": "node tests/remote.mjs",
     "start:remote": "node tools/linux/start.mjs"

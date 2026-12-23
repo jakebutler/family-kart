@@ -1,3 +1,5 @@
+import { crew } from '../contracts/crew'
+import { season } from '../contracts/holiday'
 import { sideSparks } from './bumps'
 import { districtOf } from './district'
 import { GhostKart } from './ghost'
@@ -9,7 +11,8 @@ import { giftRows } from '../sim'
 import { buildCourse } from './course'
 import { batch, box } from './geometry'
 import { course, pose, LENGTH, RADIUS, type Race, type Kart } from '../sim'
-import { buildKart } from './kart'
+import { buildKart, dropKart } from './kart'
+import { cheerOf } from './mood'
 import { buildRoad } from './road'
 import { skyline } from './sky'
 import { forest } from './trees'
@@ -46,6 +49,7 @@ export class Track {
     { length: 4 },
     () => new T.PerspectiveCamera(61, 1, 0.1, 250),
   )
+  private looks: number[] = []
   drivers: T.Group[] = []
   bodies: T.Group[] = []
   wheels: T.Group[] = []
@@ -74,6 +78,8 @@ export class Track {
   private rescue = 0
   private lastDraw = 0
   animateGifts?: (tick: number) => void
+  /** Built with the Christmas decorations. */
+  readonly festive = season.on
   /**
    * A Grand Prix finds the quality that this computer can keep smooth. With
    * `?quality=high`, `medium` or `low` in the address it stays in that tier.
@@ -183,15 +189,23 @@ export class Track {
       T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial> | undefined
     this.setStart = banner?.material.userData.setStart
     this.festival = new Festival(scene, course)
-    for (let i = 0; i < 4; i++) {
-      const { kart, body, wheels, animate } = buildKart(i)
-      this.poses.push(animate)
-      this.bumps.push(sideSparks(kart))
-      this.drivers.push(kart)
-      this.bodies.push(body)
-      this.wheels.push(wheels)
-      scene.add(kart)
-    }
+    this.seat(crew)
+  }
+  /** Puts these drivers in their karts. Those who stay are left alone. */
+  private seat(looks: readonly number[]) {
+    looks.forEach((look, i) => {
+      if (this.looks[i] === look) return
+      this.looks[i] = look
+      const old = this.drivers[i]
+      if (old) dropKart(old)
+      const { kart, body, wheels, animate } = buildKart(look, false, season.on)
+      this.poses[i] = animate
+      this.bumps[i] = sideSparks(kart)
+      this.drivers[i] = kart
+      this.bodies[i] = body
+      this.wheels[i] = wheels
+      this.scene.add(kart)
+    })
   }
   /**
    * Builds the view in slices, so that phones are answered meanwhile, and finds
@@ -287,6 +301,7 @@ export class Track {
     return {
       phone: this.handset,
       quality,
+      holiday: this.festive,
       reducedMotion:
         typeof matchMedia === 'function' &&
         matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -442,6 +457,7 @@ export class Track {
         : mobile
           ? r.karts.filter((k) => k.seat === view)
           : r.karts.filter((k) => !r.views || r.views.includes(k.seat))
+    this.seat(r.looks ?? crew)
     this.drivers.forEach((d) => (d.visible = false))
     for (const k of r.karts) {
       const pos = pose(k.s, k.x),
@@ -451,6 +467,7 @@ export class Track {
         k.v,
         k.turn,
         !!(k.drift?.burst || k.gift.ticks),
+        { joy: cheerOf(r, k.seat) },
       )
       d.visible = true
       d.position.set(pos.x, 0, pos.z)

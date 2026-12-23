@@ -5,6 +5,7 @@ import type { GpItemId, GpKart, GpProjectile, GpTrack } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
 import { Bag, canvasTex, geometryOf } from './mesh'
+import { bauble, presents } from './presents'
 
 function bagOf(draw: (b: Bag) => void) {
   const b = new Bag()
@@ -186,19 +187,29 @@ const MODEL: Record<GpItemId, () => Bag> = {
     }),
 }
 
-export function buildPickups(track: GpTrack, phone: boolean) {
-  const boxes = new Flock(
-    new T.BoxGeometry(1.25, 1.25, 1.25),
-    32,
-    1.2,
-    new T.MeshLambertMaterial({ map: boxTexture(), emissive: '#34343c' }),
+export function buildPickups(track: GpTrack, phone: boolean, holiday = false) {
+  const boxes = holiday
+    ? presents()
+    : [
+        new Flock(
+          new T.BoxGeometry(1.25, 1.25, 1.25),
+          32,
+          1.2,
+          new T.MeshLambertMaterial({ map: boxTexture(), emissive: '#34343c' }),
+        ),
+      ]
+  // Presents stay the right way up, so that their bows show.
+  const tip = holiday ? 0.14 : 0.42
+  const coins = new Flock(
+    holiday ? bauble() : geometryOf([coin()]),
+    track.coins.length,
+    0.6,
   )
-  const coins = new Flock(geometryOf([coin()]), track.coins.length, 0.6)
   const rings = new Flock(ring(), track.rings.length, 4)
   const loose = Object.fromEntries(
     Object.entries(MODEL).map(([k, make]) => [k, new Flock(make(), 24, 1.2)]),
   ) as Record<GpItemId, Flock>
-  const flocks = [boxes, coins, rings, ...Object.values(loose)]
+  const flocks = [...boxes, coins, rings, ...Object.values(loose)]
   const root = new T.Group()
   root.matrixAutoUpdate = false
   for (const f of flocks) root.add(f.mesh)
@@ -249,13 +260,13 @@ export function buildPickups(track: GpTrack, phone: boolean) {
         // Pops back with a small overshoot.
         const u = 1 - cool / 12
         const size = cool > 0 ? u * (1.6 - 0.6 * u) : 1
-        boxes.add(
+        boxes[i % boxes.length].add(
           b.x,
           b.y + Math.sin(t * 2.1 + i) * 0.09,
           b.z,
           t * 1.3 + i * 0.7,
-          0.42,
-          0.42,
+          tip,
+          tip,
           size,
         )
       })
@@ -319,7 +330,7 @@ export function buildPickups(track: GpTrack, phone: boolean) {
         if (k.mode === 'rescue' || k.mode === 'spin') continue
         loose[k.item].add(
           k.x - Math.sin(k.yaw) * 0.2,
-          k.y + 2.45 + Math.sin(t * 3 + k.seat) * 0.05,
+          k.y + 3 + Math.sin(t * 3 + k.seat) * 0.05,
           k.z + Math.cos(k.yaw) * 0.2,
           k.item === 'star' ? k.yaw : k.yaw + Math.sin(t * 1.6) * 0.5,
           0,
@@ -330,7 +341,7 @@ export function buildPickups(track: GpTrack, phone: boolean) {
     },
     view(cam: T.PerspectiveCamera, fogFar: number) {
       const far = Math.min(fogFar, phone ? 95 : 150)
-      boxes.view(cam, far, 3.2)
+      for (const f of boxes) f.view(cam, far, 3.2)
       coins.view(cam, phone ? 62 : 95, 2)
       rings.view(cam, fogFar, 4)
       for (const f of Object.values(loose)) f.view(cam, far, 2.2)

@@ -18,6 +18,7 @@ import { KIND } from '../packages/view/gp/mesh'
 import { SKIES } from '../packages/view/gp/skies'
 import type { Stage } from '../packages/view/gp/stage'
 import { KIND_PAINTS } from './props/kinds'
+import { setCrew } from '../packages/contracts/crew'
 import { SHOT_LISTS } from './shots'
 import { USUAL, type View } from './shots/shot'
 
@@ -69,6 +70,8 @@ let quality = (params.get('quality') as GpQuality) || 'high'
 const sky = SKIES[params.get('sky') as keyof typeof SKIES]
 const trial = params.get('trial')
 const holiday = params.get('holiday') === '1'
+const looks = params.get('looks')
+if (looks) setCrew(looks.split(',').map(Number))
 /** What the governor would leave out: 0, 1 or 2. */
 const trim = Number(params.get('trim') || 0) as 0 | 1 | 2
 let cold = true

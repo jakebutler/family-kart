@@ -1,0 +1,57 @@
+/* A string of lights along the top of the lobby, and snow behind it. */
+body.holiday #lobby::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  height: clamp(20px, 4.4vh, 46px);
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 40'%3E%3Cpath d='M0 3Q40 24 80 10T160 3' fill='none' stroke='%23194a35' stroke-width='3'/%3E%3Cg stroke='%23102040' stroke-width='1.5'%3E%3Cellipse cx='16' cy='20' rx='5.5' ry='8' fill='%23ff4e44'/%3E%3Cellipse cx='48' cy='26' rx='5.5' ry='8' fill='%23ffd23c'/%3E%3Cellipse cx='82' cy='20' rx='5.5' ry='8' fill='%2331d67b'/%3E%3Cellipse cx='114' cy='14' rx='5.5' ry='8' fill='%233e9aff'/%3E%3Cellipse cx='144' cy='14' rx='5.5' ry='8' fill='%23ff7ac4'/%3E%3C/g%3E%3C/svg%3E")
+    0 0 / auto 100% repeat-x;
+  animation: twinkle 1.6s ease-in-out infinite alternate;
+}
+body.holiday .stage::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 30% 20%, #fff 0 2.4px, #fff0 3.2px),
+    radial-gradient(circle at 70% 60%, #fffc 0 1.7px, #fff0 2.4px),
+    radial-gradient(circle at 20% 80%, #fff 0 3.4px, #fff0 4.4px),
+    radial-gradient(circle at 60% 30%, #fffd 0 2px, #fff0 2.8px),
+    radial-gradient(circle at 45% 70%, #fff 0 2.9px, #fff0 3.8px);
+  background-size:
+    137px 173px,
+    89px 107px,
+    263px 311px,
+    71px 151px,
+    193px 229px;
+  animation: snow 14s linear infinite;
+}
+@keyframes twinkle {
+  from {
+    filter: brightness(0.82) saturate(0.8);
+  }
+  to {
+    filter: brightness(1.2) saturate(1.25);
+  }
+}
+/* Each layer falls a whole number of its own tiles, so the loop has no seam. */
+@keyframes snow {
+  to {
+    background-position:
+      137px 519px,
+      -89px 321px,
+      263px 933px,
+      71px 453px,
+      -193px 687px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.holiday #lobby::before,
+  body.holiday .stage::after {
+    animation: none;
+  }
+}

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { crew } from '../contracts/crew'
 import { HZ, pose, type Race } from '../sim'
 import { buildKart } from './kart'
 
@@ -66,13 +67,13 @@ export class GhostKart {
   private model?: ReturnType<typeof buildKart>
   private material?: T.ShaderMaterial
   private tag?: T.Sprite
-  private seat = -1
+  private look = -1
 
   constructor(private readonly scene: T.Scene) {}
 
-  private load(seat: number) {
+  private load(look: number) {
     this.dispose()
-    const model = buildKart(seat)
+    const model = buildKart(look)
     const material = projection()
     // Drop the separate shadow plane before touching any materials. Its
     // texture and the normal kart paint belong to the shared model library.
@@ -90,7 +91,7 @@ export class GhostKart {
     this.tag = bestTag()
     model.kart.add(this.tag)
     this.scene.add(model.kart)
-    this.seat = seat
+    this.look = look
   }
 
   update(r: Race) {
@@ -108,7 +109,8 @@ export class GhostKart {
       return
     }
     // Build once when a record first arrives, including a tied grid start.
-    if (trace.seat !== this.seat) this.load(trace.seat)
+    const look = (r.looks ?? crew)[trace.seat] ?? 0
+    if (look !== this.look) this.load(look)
     const p = pose(trace.s, trace.x)
     const here = pose(player.s, player.x)
     const range = Math.hypot(p.x - here.x, p.z - here.z)
@@ -154,6 +156,6 @@ export class GhostKart {
     this.model = undefined
     this.tag = undefined
     this.material = undefined
-    this.seat = -1
+    this.look = -1
   }
 }

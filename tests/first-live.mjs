@@ -1,0 +1,101 @@
+// The first seconds on Christmas morning: a laptop that nobody touches again,
+// and two phones that have never seen the game. Run after npm run build.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright'
+
+const port = Number(process.env.E2E_PORT ?? 3249)
+const url = 'http://127.0.0.1:' + port
+const out = 'test-results/first-live'
+const executablePath =
+  process.env.CHROMIUM_PATH ||
+  [
+    '/usr/bin/chromium',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ].find(existsSync)
+await mkdir(out, { recursive: true })
+assert(existsSync('dist/server.mjs'), 'Run npm run build first')
+const errors = []
+const server = spawn(process.execPath, ['dist/server.mjs'], {
+  env: { ...process.env, PORT: String(port), KART_PREVIEW: '0' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+})
+await Promise.race([
+  once(server.stdout, 'data'),
+  once(server, 'exit').then(() => {
+    throw Error('Check E2E_PORT')
+  }),
+])
+const browser = await chromium.launch({
+  executablePath,
+  args: [
+    '--enable-unsafe-swiftshader',
+    '--disable-renderer-backgrounding',
+    '--disable-background-timer-throttling',
+  ],
+})
+async function open(width, height, phone = false) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    isMobile: phone,
+    hasTouch: phone,
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(30000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  return page
+}
+try {
+  const tv = await open(960, 540)
+  await tv.goto(url + '/host/')
+  await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
+  const room = url + '/pad/?room=' + (await tv.locator('#code').innerText())
+  const start = tv.locator('#start')
+  const counting = tv.locator('#start:enabled', { hasText: 'Start now' })
+
+  // One scan and one tap.
+  const first = await open(390, 700, true)
+  await first.goto(room)
+  await first.locator('.picker-done').tap()
+  await tv.locator('#seat0.ready').waitFor()
+  await counting.waitFor()
+  await tv.screenshot({ path: out + '/counting.png' })
+
+  // Nobody is left behind: a phone that joins now stops the clock.
+  const second = await open(740, 340, true)
+  await second.goto(room)
+  await second.locator('.picker-done').waitFor()
+  await tv.locator('#start:disabled').waitFor()
+  assert.doesNotMatch(await start.innerText(), /Start now/)
+  await second.locator('.picker-done').tap()
+  await counting.waitFor()
+  // Ready can be taken back as well.
+  await second.locator('#ready[aria-pressed=true]').tap()
+  await tv.locator('#start:disabled').waitFor()
+  await second.locator('#ready[aria-pressed=false]').tap()
+  const tapped = Date.now()
+  await tv.locator('body[data-phase=countdown]').waitFor({ state: 'attached' })
+  const waited = (Date.now() - tapped) / 1000
+  assert(waited < 16, 'the race starts by itself, not after ' + waited + ' s')
+  await tv.locator('body[data-phase=race]').waitFor({ state: 'attached' })
+  for (const phone of [first, second])
+    await phone.locator('body[data-phase=race] #stick').waitFor()
+  await first.screenshot({ path: out + '/phone.png' })
+  console.log('Two new phones, no press on the laptop. Waited', waited, 's')
+  await tv.close()
+
+  // Nobody has a phone at hand: one key, and off you go.
+  const alone = await open(960, 540)
+  await alone.goto(url + '/host/')
+  await alone.locator('body[data-phase=lobby] #demo:enabled').waitFor()
+  await alone.keyboard.press('Enter')
+  await alone.locator('body[data-phase=race]').waitFor({ state: 'attached' })
+  assert.deepEqual(errors, [])
+  console.log('One key starts a race on the keyboard')
+} finally {
+  await browser.close()
+  server.kill()
+}
