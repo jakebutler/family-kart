@@ -129,6 +129,22 @@ describe('Private remote invitations', () => {
     expect(access.sessions(req).racer).toBeUndefined()
     expect((await request(access, '/config', host)).code).toBe(403)
   })
+  it('asks a driver to wait while the TV is reconnecting', async () => {
+    const access = new RemoteAccess(url, hostKey)
+    const host = (await request(access, '/session', '', { hostKey })).cookie
+    const owner = access.sessions({
+      headers: { cookie: host },
+    } as IncomingMessage).host!
+    const away = access.opened(room, 'first incarnation', owner.id)
+    const { data } = await request(access, '/config?room=' + room, host)
+    const login = { room, invitation: data!.invitation }
+    away()
+    // Waiting never counts as a failed sign-in.
+    for (let i = 0; i < 30; i++)
+      expect((await request(access, '/session', '', login)).code).toBe(503)
+    access.opened(room, 'first incarnation', owner.id)
+    expect((await request(access, '/session', '', login)).code).toBe(204)
+  })
   it('does not carry an invite to a reused code or another host session', async () => {
     const access = new RemoteAccess(url, hostKey)
     const host = (await request(access, '/session', '', { hostKey })).cookie
