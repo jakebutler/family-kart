@@ -98,12 +98,12 @@ await rehearse(
       .locator('#seat0.occupied #seatlabel0', { hasText: 'Getting ready' })
       .waitFor()
     assert.equal(
-      await tv.locator('.seat strong', { hasText: 'CPU' }).count(),
+      await tv.locator('.seat strong', { hasText: 'Scan to join' }).count(),
       3,
     )
     assert.match(await tv.locator('#start').innerText(), /Start battle/i)
     assert(await tv.locator('#start').isDisabled())
-    log('One phone paired, three CPU seats available')
+    log('One phone paired, three seats still free')
     await tv.setViewportSize({ width: 608, height: 342 })
     await startMatch()
     // The first straight from spawn intersects a pad with no steering.
