@@ -392,7 +392,7 @@ async function browser() {
   // The invitation arrives a moment after the room.
   const href = await tv.locator('#addr', { hasText: '#invite=' }).textContent()
   assert(href.startsWith(origin + '/pad/?room=' + code + '#invite='))
-  const qr = renderSVG(href, { border: 4, ecc: 'M' })
+  const qr = renderSVG(href, { border: 2, ecc: 'M' })
   assert(
     await tv.locator('#qr').evaluate((el, text) => {
       const div = document.createElement('div')

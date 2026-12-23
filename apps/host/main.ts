@@ -120,6 +120,8 @@ type Driver = {
   seq: number
   last: number
   missing: number
+  /** It said that it would be quiet until then. */
+  busy?: number
   ready: boolean
   input: Input
   connected: boolean
@@ -1024,6 +1026,10 @@ function listen() {
       }
       // The answer also tells a phone that somebody else was faster.
       send(i)
+      return
+    }
+    if (m.t === 'busy') {
+      d.busy = performance.now() + 8000
       return
     }
     if (m.t === 'bye') {
@@ -2260,6 +2266,9 @@ function checkPads() {
     // Release the controls at once, but ride out a short stall. A phone goes
     // quiet for a moment during system gestures and Wi-Fi hiccups.
     if (live && quiet > 350) d.input = neutral()
+    // A phone that draws its first picture of a course stands still. A closed
+    // connection is noticed without waiting for this.
+    if (now < (d.busy ?? 0)) continue
     if (quiet > (phase === 'lobby' && (!d.ready || pending) ? 6000 : 1600))
       linkLost(i)
   }

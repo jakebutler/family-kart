@@ -25,7 +25,7 @@ import {
 } from './gp-controls'
 import { mountStick } from './stick'
 import { mountControls } from './steering'
-import { cameraMessage, cameraState, closeCamera } from './camera'
+import { cameraMessage, cameraState, closeCamera, onBusy } from './camera'
 import { cupLine, statusHud, racingStatus } from './hud'
 import { driverStatus, favorite, mountDriver } from './driver'
 
@@ -246,6 +246,9 @@ mountGpPad(
   () => send(),
   () => use++,
 )
+onBusy(() => {
+  if (pad && status) pad.send({ t: 'busy', gen: status.gen })
+})
 mountDriver(
   (look) => {
     if (pad && status) pad.send({ t: 'look', gen: status.gen, look })

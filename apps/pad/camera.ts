@@ -200,6 +200,11 @@ canvas.addEventListener('webglcontextrestored', () => {
   schedule()
 })
 
+let warn = () => {}
+/** `busy` runs before this phone stands still to build a course. */
+export function onBusy(busy: () => void) {
+  warn = busy
+}
 async function open() {
   const request = version
   pending = true
@@ -214,6 +219,7 @@ async function open() {
     if (status.engine === 'gp') {
       const gp = await import('../../packages/gp')
       if (version !== request) return
+      warn()
       const course = gp.COURSES[status.courseKey ?? '']
       // A phone that still runs yesterday's page may not know a new course.
       if (!course) throw Error('Unknown course')
