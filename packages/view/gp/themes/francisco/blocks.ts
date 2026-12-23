@@ -47,7 +47,7 @@ function bed(stage: Stage, b: GpBlock) {
       const at = stage.onRoad(s, lat)
       stage.stand({ ...at, y: at.y + 0.5 }, (bag, far) => {
         if (far && k % 2) return
-        hydrangea(bag, far, 1.02 + hash(seed) * 0.35, seed)
+        hydrangea(bag, far, 1.02 + hash(seed) * 0.35, seed, true)
       })
     }
 }
