@@ -59,4 +59,6 @@ export const PROPS: Props = {
   lantern: camp.lantern,
   hangar: camp.hangar,
   windsock: camp.windsock,
+  carver: camp.carver,
+  mural: town.mural,
 }
