@@ -5,6 +5,7 @@ import { cast } from './cast'
 import { creek, leg } from './creek'
 import { drain, pier } from './drain'
 import { plant } from './flora'
+import { festive } from './festive'
 import { fx } from './fx'
 import { land, look, rail, verge } from './ground'
 import { house } from './house'
@@ -67,6 +68,7 @@ export const rosemary: Theme = {
   },
   cast,
   fx,
+  festive,
   fixtures,
   water: {
     wide: (s, side) => (side < 0 && s > 836 && s < 1018 ? 4 : 0.6),

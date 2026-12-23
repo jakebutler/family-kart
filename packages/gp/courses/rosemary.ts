@@ -398,6 +398,7 @@ const HOUSE_LIFE: GpHazardPlan[] = [
   {
     kind: 'drop',
     look: 'ornament',
+    ouch: 'Jingled!',
     s: 10,
     s1: 40,
     lanes: [5, -1, 2],
@@ -407,10 +408,20 @@ const HOUSE_LIFE: GpHazardPlan[] = [
     every: 6,
     lap0: 2,
   },
-  { kind: 'cross', look: 'train', s: 32, len: 9, speed: 8, every: 9, lap0: 2 },
+  {
+    kind: 'cross',
+    look: 'train',
+    ouch: 'Choo-choosed!',
+    s: 32,
+    len: 9,
+    speed: 8,
+    every: 9,
+    lap0: 2,
+  },
   {
     kind: 'patrol',
     look: 'vacuum',
+    ouch: 'Vacuumed!',
     s: 47,
     wide: 9,
     every: 6,
@@ -419,7 +430,15 @@ const HOUSE_LIFE: GpHazardPlan[] = [
     fx: 'launch',
     power: 6,
   },
-  { kind: 'spring', look: 'sofa', s: 1232, lat: -8, r: 2.7, power: 9 },
+  {
+    kind: 'spring',
+    look: 'sofa',
+    cheer: 'Sofa jump!',
+    s: 1232,
+    lat: -8,
+    r: 2.7,
+    power: 9,
+  },
 ]
 
 const STREET_LIFE: GpHazardPlan[] = [
@@ -427,6 +446,7 @@ const STREET_LIFE: GpHazardPlan[] = [
   {
     kind: 'wind',
     look: 'sprinkler',
+    ouch: 'Sprinkled!',
     s: 100,
     s1: 134,
     lat: 12,
@@ -436,11 +456,21 @@ const STREET_LIFE: GpHazardPlan[] = [
     every: 4.4,
     lap1: 1,
   },
-  { kind: 'patrol', look: 'dog', s: 184, lat: -1, wide: 11, every: 5, r: 1 },
+  {
+    kind: 'patrol',
+    look: 'dog',
+    ouch: 'Good boy!',
+    s: 184,
+    lat: -1,
+    wide: 11,
+    every: 5,
+    r: 1,
+  },
   // Garbage day, on a hill.
   {
     kind: 'roll',
     look: 'bin',
+    ouch: 'Trash talked!',
     s: 236,
     s1: 176,
     lanes: [-6, -2, 3],
@@ -455,6 +485,7 @@ const STREET_LIFE: GpHazardPlan[] = [
   ...[176, 195, 214].map((s): GpHazardPlan => ({
     kind: 'spring',
     look: 'trampoline',
+    cheer: 'Boing!',
     s,
     lat: 15,
     r: 2.3,
@@ -467,6 +498,7 @@ const FIELD_LIFE: GpHazardPlan[] = [
   ...[-5, 1, 7, -5, 1].map((lat, i): GpHazardPlan => ({
     kind: 'patrol',
     look: 'cone',
+    ouch: 'Coned!',
     s: 268 + i * 12,
     lat,
     wide: 0,
@@ -478,6 +510,7 @@ const FIELD_LIFE: GpHazardPlan[] = [
   ...[0, 7, 3.5].map((delay, i): GpHazardPlan => ({
     kind: 'roll',
     look: 'soccer',
+    ouch: 'Header!',
     s: 350,
     s1: 258,
     lanes: [
@@ -496,6 +529,7 @@ const FIELD_LIFE: GpHazardPlan[] = [
   {
     kind: 'patrol',
     look: 'keeper',
+    ouch: 'Saved!',
     s: 353,
     wide: 8,
     every: 4,
@@ -508,6 +542,7 @@ const DIAMOND_LIFE: GpHazardPlan[] = [
   ...[0, 4.2].map((delay, i): GpHazardPlan => ({
     kind: 'roll',
     look: 'baseball',
+    ouch: 'Steee-rike!',
     s: ROSEMARY.machine - 4,
     s1: 430,
     lanes: i ? [5, -5, 0] : [-5, 0, 5],
@@ -523,6 +558,7 @@ const DIAMOND_LIFE: GpHazardPlan[] = [
   {
     kind: 'escort',
     look: 'sauces',
+    ouch: 'Relished!',
     s: 526,
     s1: 600,
     lat: 5.4,
@@ -539,6 +575,7 @@ const DIAMOND_LIFE: GpHazardPlan[] = [
   {
     kind: 'spring',
     look: 'bat',
+    cheer: 'Home run!',
     s: ROSEMARY.bat,
     lat: -7.6,
     r: 6.6,
@@ -551,6 +588,7 @@ const HOMERUN_LIFE: GpHazardPlan[] = [
   ...[0, 5.5].map((delay, i): GpHazardPlan => ({
     kind: 'roll',
     look: 'lostball',
+    ouch: 'Tennis, anyone?',
     s: 654,
     s1: 742,
     lanes: i ? [6, -6] : [-6, 6],
@@ -563,6 +601,7 @@ const HOMERUN_LIFE: GpHazardPlan[] = [
   {
     kind: 'swoop',
     look: 'bats',
+    ouch: 'Bat attack!',
     s: 690,
     lat: 5,
     wide: 22,
@@ -572,6 +611,7 @@ const HOMERUN_LIFE: GpHazardPlan[] = [
   {
     kind: 'swoop',
     look: 'gull',
+    ouch: 'Mine!',
     s: 742,
     y: 20.6,
     lat: 2,
@@ -587,6 +627,7 @@ const CREEK_LIFE: GpHazardPlan[] = [
   {
     kind: 'swim',
     look: 'ducks',
+    ouch: 'Quacked!',
     s: 884,
     y: -0.3,
     lat: -3.4,
@@ -599,6 +640,7 @@ const CREEK_LIFE: GpHazardPlan[] = [
   {
     kind: 'swim',
     look: 'turtle',
+    ouch: 'Turtled!',
     s: 918,
     y: -3.4,
     lat: -3.4,
@@ -612,6 +654,7 @@ const CREEK_LIFE: GpHazardPlan[] = [
   {
     kind: 'patrol',
     look: 'crawdad',
+    ouch: 'Pinched!',
     s: 972,
     lat: -3.6,
     wide: 9,
@@ -622,6 +665,7 @@ const CREEK_LIFE: GpHazardPlan[] = [
   {
     kind: 'patrol',
     look: 'frog',
+    ouch: 'Ribbit!',
     s: 940,
     lat: 10.4,
     wide: 6,
@@ -633,6 +677,7 @@ const CREEK_LIFE: GpHazardPlan[] = [
   {
     kind: 'spring',
     look: 'plank',
+    cheer: 'Sproing!',
     s: 980,
     lat: 10.4,
     r: 2.6,
@@ -642,10 +687,19 @@ const CREEK_LIFE: GpHazardPlan[] = [
 ]
 
 const HOME_LIFE: GpHazardPlan[] = [
-  { kind: 'spinner', look: 'scarecrow', s: 1056, len: 5, every: 3.6, up: 1 },
+  {
+    kind: 'spinner',
+    look: 'scarecrow',
+    ouch: 'Hay there!',
+    s: 1056,
+    len: 5,
+    every: 3.6,
+    up: 1,
+  },
   {
     kind: 'roll',
     look: 'pumpkin',
+    ouch: 'Squashed!',
     s: 1106,
     s1: 1034,
     lanes: [-5, 5, 0],
@@ -658,6 +712,7 @@ const HOME_LIFE: GpHazardPlan[] = [
   {
     kind: 'cross',
     look: 'roadrunner',
+    ouch: 'Outrun!',
     s: 1086,
     len: 2.6,
     r: 0.9,
@@ -676,6 +731,7 @@ const HOME_LIFE: GpHazardPlan[] = [
   {
     kind: 'roll',
     look: 'beachball',
+    ouch: 'Bonk!',
     s: 1196,
     s1: 1136,
     lat: 0,

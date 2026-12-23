@@ -92,7 +92,7 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
     }
   }
   const smokeFrom = at(1190, -17.4, 5.6)
-  const chimney = [-33, 34, -14] as const
+  const chimney = [-22.4, 40, -14] as const
 
   const hazards: Record<string, (p: GpHazardPose, f: Frame) => void> = {
     sprinkler(p, f) {
