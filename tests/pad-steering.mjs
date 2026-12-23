@@ -196,16 +196,14 @@ try {
     held: null,
   })
   await p.locator('#stick').waitFor()
-  await p.locator('#autoGasOn').check()
+  assert(await p.locator('#autoGasOn').isChecked(), 'auto gas starts on')
   await shot('gp-lobby')
   const gp = {
     lap: 1,
     laps: 3,
     coins: 4,
     item: 'seeker',
-    itemCount: 1,
     roulette: 0,
-    spark: 0,
     wrongWay: false,
     gliding: true,
   }
@@ -237,7 +235,8 @@ try {
     await p.locator('#gpFlight').waitFor()
     await packet((m) => m.autoGas && !m.steer && !m.pitch && !m.gas)
     const stick = await key('stick')
-    const gas = await key('gas', 2)
+    assert(await p.locator('#gas').isHidden(), 'auto gas needs no pedal')
+    const brake = await key('brake', 2)
     const item = await key('item', 3)
     const itemBox = await p.locator('#item').boundingBox()
     const portrait = width < height
@@ -245,7 +244,9 @@ try {
       (portrait ? itemBox.height : itemBox.width) >=
         Math.max(width, height) * 0.16,
     )
-    assert.equal(portrait ? stick.y > gas.y : stick.x > gas.x, mirror)
+    // ITEM sits over BRAKE on the side away from the stick.
+    assert.equal(portrait ? stick.y > item.y : stick.x > item.x, mirror)
+    assert(portrait ? item.x > brake.x : item.y < brake.y)
     const point = (x, y) => ({
       ...stick,
       x: stick.x + (portrait ? y : x),
@@ -254,24 +255,61 @@ try {
     await touch('Start', stick)
     await touch('Move', point(85, 40))
     await packet((m) => m.steer === 1 && m.pitch === 0)
-    await touch('Start', point(85, 40), gas)
-    await packet((m) => m.steer === 1 && m.gas)
-    await touch('Move', point(78, 78), gas)
-    await packet((m) => m.steer === 1 && m.pitch > 0.4 && m.climb && m.gas)
-    await touch('Start', point(78, 78), gas, item)
-    await packet((m) => m.itemHold && m.gas && m.climb)
+    await touch('Start', point(85, 40), brake)
+    await packet((m) => m.steer === 1 && m.brake)
+    await touch('Move', point(78, 78), brake)
+    await packet((m) => m.steer === 1 && m.pitch > 0.4 && m.climb && m.brake)
+    await touch('Start', point(78, 78), brake, item)
+    await packet((m) => m.itemHold && m.brake && m.climb)
     await shot('gp-' + width)
-    await touch('Move', point(-60, -60), gas, item)
+    await touch('Move', point(-60, -60), brake, item)
     await packet(
-      (m) =>
-        m.steer < -0.5 && m.pitch < -0.4 && !m.brake && m.gas && m.itemHold,
+      (m) => m.steer < -0.5 && m.pitch < -0.4 && m.brake && m.itemHold,
     )
     assert.equal(await p.evaluate(() => window.visualViewport.scale), 1)
     await touch('Cancel')
-    await packet((m) => !m.gas && !m.steer && !m.pitch && !m.itemHold)
+    await packet((m) => !m.brake && !m.steer && !m.pitch && !m.itemHold)
+    // A thumb that lands or slides beside the ring still steers.
+    const ring = await p.locator('#stick').boundingBox()
+    const wide = portrait ? ring.height : ring.width
+    await touch('Start', point(wide * 0.62 * (mirror ? -1 : 1), 0))
+    await packet((m) => m.steer === (mirror ? -1 : 1))
+    await touch('End')
+    await packet((m) => !m.steer)
     set({ phase: 'lobby', epoch: state.epoch + 1, driving: undefined })
     await p.locator('#mirror').waitFor()
   }
+  // A back swipe during a race keeps the controller, its seat and its page.
+  await p.setViewportSize({ width: 740, height: 360 })
+  await p.locator('#mirror').tap()
+  set({ phase: 'race', epoch: state.epoch + 1, driving, gp })
+  await p.locator('#gpFlight').waitFor()
+  await p.evaluate(() => (window.samePage = true))
+  for (let n = 0; n < 5; n++) {
+    await p.goBack()
+    assert(await p.evaluate(() => window.samePage), 'back must not reload')
+    assert(await p.locator('#controller').isVisible())
+    // One quick swipe can follow another before the next touch.
+    if (n % 2) (await touch('Start', await key('stick')), await touch('End'))
+  }
+  await touch('Start', await key('stick'))
+  await touch('Move', { ...(await key('stick')), x: 0 })
+  await packet((m) => m.steer === -1)
+  await touch('End')
+  const claimed = await p.evaluate(() => {
+    const root = document.getElementById('controller')
+    return ['touchstart', 'touchmove'].map(
+      (type) =>
+        !root.dispatchEvent(
+          new TouchEvent(type, { bubbles: true, cancelable: true }),
+        ),
+    )
+  })
+  assert.deepEqual(claimed, [true, true], 'edge touches belong to the game')
+  // If a browser drops the page anyway, the bare address finds the room again.
+  await p.goto(base + '/pad/')
+  await p.locator('#stick').waitFor()
+  console.log('Back swipe, edge touches and automatic rejoin passed')
   console.log(
     'GP steering, climb, dive, auto gas, three-finger controls and cancellation passed',
   )

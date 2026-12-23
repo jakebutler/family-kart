@@ -165,7 +165,7 @@ export class GpWorld {
       gp.karts,
       loose,
       poses,
-      gp.events ?? [],
+      gp.recent ?? gp.events ?? [],
       race.tick,
       t,
       dt,
@@ -200,13 +200,13 @@ export class GpWorld {
       if (w && k.y > 0 && hit.s > w.s0 && hit.s < w.s1) y = Math.max(y, 0.04)
     }
     const high = Math.max(0, k.y - y)
-    const size = (k.shrinkTicks > 0 ? 0.6 : 1) * (1 + high * 0.05)
+    const size = 1 + high * 0.05
     this.decals.add(
       DECAL.shadow,
       k.x,
       y + 0.05,
       k.z,
-      k.yaw + (k.driftOn ? k.driftAngle : 0),
+      k.yaw,
       1.15 * size,
       1.55 * size,
       pitch,

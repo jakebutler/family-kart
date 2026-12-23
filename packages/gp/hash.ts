@@ -45,27 +45,14 @@ const SURFACES: readonly GpSurface[] = [
   'boost',
 ]
 const ITEMS: readonly GpItemId[] = [
-  'acorn',
   'peel',
-  'bouncer',
-  'triplePeel',
-  'tripleBouncer',
   'seeker',
-  'tripleSeeker',
   'mushroom',
-  'tripleMushroom',
   'bubble',
   'horn',
   'jay',
   'star',
-  'bolt',
-  'bill',
-  'fake',
   'salmon',
-  'pie',
-  'stomp',
-  'mist',
-  'logRoll',
 ]
 const FLOWS: readonly GpFlow[] = [
   'flyover',
@@ -74,18 +61,7 @@ const FLOWS: readonly GpFlow[] = [
   'race',
   'finish',
 ]
-const PROJ: readonly GpProjectile['kind'][] = [
-  'bouncer',
-  'seeker',
-  'jay',
-  'peel',
-  'fake',
-  'horn',
-  'pie',
-  'logRoll',
-  'stomp',
-]
-const DRIFT: readonly ('out' | 'in')[] = ['out', 'in']
+const PROJ: readonly GpProjectile['kind'][] = ['seeker', 'jay', 'peel']
 const CLASSES: readonly GpClass[] = ['picnic', 'rally', 'gp', 'dash']
 
 let buf = new Int32Array(512)
@@ -171,26 +147,16 @@ function feedKart(k: GpKart) {
   push(k.airTicks)
   push(k.hopTicks)
   push(qM(k.hopVy))
-  push(bit(k.driftOn))
-  push(k.driftDir)
-  push(idx(DRIFT, k.driftType))
-  push(qM(k.driftCharge))
-  push(k.driftTier)
-  push(k.snapTicks)
-  push(qA(k.driftAngle))
   push(k.boostTicks)
   push(qM(k.boostMul))
   push(k.boostSrc)
   push(bit(k.trickPending))
   push(k.trickKind)
-  push(k.trickWindow)
   push(k.coins)
   push(idx(ITEMS, k.item))
-  push(k.itemCount)
   push(bit(k.trail))
   push(k.rouletteTicks)
   push(k.starTicks)
-  push(k.shrinkTicks)
   push(k.shockTicks)
   push(k.invulnTicks)
   push(k.lap)
@@ -212,17 +178,14 @@ function feedKart(k: GpKart) {
   push(qM(s.mass))
   push(qA(s.turnRate))
   push(qM(s.grip))
-  push(qM(s.mt))
+  push(qM(s.exit))
   push(qM(s.offroad))
   push(qM(s.glide))
-  push(idx(DRIFT, s.driftType))
 }
 
 function feedKartExtra(k: GpKart) {
   push(opt(k.cloakTicks))
-  push(opt(k.pieTicks))
   push(opt(k.leapTicks))
-  push(opt(k.pendingMt))
   push(opt(k.hopCool))
   push(opt(k.launched))
   push(opt(k.ringMask))
@@ -234,11 +197,6 @@ function feedKartExtra(k: GpKart) {
   push(opt(k.squashLeft))
   push(qM(opt(k.prevS)))
   push(opt(k.armed))
-  push(opt(k.prevDrift))
-  push(opt(k.hopAge))
-  push(opt(k.airBuf))
-  push(opt(k.driftHeldAir))
-  push(opt(k.trickArmed))
   push(qM(opt(k.rescueX)))
   push(qM(opt(k.rescueY)))
   push(qM(opt(k.rescueZ)))
@@ -252,7 +210,11 @@ function feedKartExtra(k: GpKart) {
   push(opt(k.bubbleTicks))
   push(qM(opt(k.airBest)))
   push(opt(k.rollTicks))
-  push(opt(k.rollCool))
+  push(opt(k.rollDir))
+  push(opt(k.corner))
+  push(opt(k.cornerRun))
+  push(opt(k.wideTicks))
+  push(bit(!!k.skid))
 }
 
 function feedProj(p: GpProjectile) {
@@ -320,14 +282,13 @@ export function hashGp(race: Race) {
   for (let seat = 0; seat <= maxSeat; seat++) {
     push(bit(!!gp.assists?.[seat]))
     push(bit(!!gp.autoGas?.[seat]))
-    push(bit(!!gp.driftAssist?.[seat]))
     push(bit(!!gp.autoItem?.[seat]))
     push(bit(!!gp.wallSoft?.[seat]))
     push(bit(!!gp.rescueFast?.[seat]))
     push(idx(CLASSES, gp.seatClass?.[seat] ?? gp.klass))
   }
   push(bit(!!gp.school))
-  push(gp.boltLap ?? -1)
+  push(gp.cornering ?? 0)
   push(gp.jayTick ?? -9999)
   return digest()
 }

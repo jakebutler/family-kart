@@ -73,6 +73,7 @@ export function configureGp(
   race: Race,
   hazards: boolean,
   autoGas: boolean[] = [false, false, false, false],
+  skill: Skill = 'easy',
 ) {
   if (!api || !session) return
   const track = api.gpTrack()
@@ -86,6 +87,7 @@ export function configureGp(
     liveTune,
     assists: [kid, kid, kid, kid],
     autoGas: autoGas.slice(),
+    cornering: skill === 'hard' ? 2 : skill === 'normal' ? 1 : 0,
   })
 }
 
@@ -136,14 +138,13 @@ export function gpKeyboard(
   if (!aloft) gasSinceRoad = true
   else if (!up) gasSinceRoad = false
   const climb = keys.has('KeyR') || (aloft && up && !gasSinceRoad)
-  const brake = keys.has('ArrowDown')
+  const brake = keys.has('ArrowDown') || keys.has('Space')
   return {
     steer:
       Number(keys.has('ArrowRight') || keys.has('KeyD')) -
       Number(keys.has('ArrowLeft') || keys.has('KeyA')),
     brake,
     gas: up,
-    drift: keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight'),
     climb,
     pitch: climb ? 1 : brake ? -1 : 0,
     use,
@@ -156,7 +157,6 @@ export function gpPadInput(
     steer: number
     brake: boolean
     gas?: boolean
-    drift?: boolean
     pitch?: number
     itemHold?: boolean
     climb?: boolean
@@ -168,7 +168,6 @@ export function gpPadInput(
     steer: m.steer,
     brake: m.brake,
     gas: !!m.gas,
-    drift: !!m.drift,
     pitch: m.brake ? -1 : (m.pitch ?? (m.climb ? 1 : 0)),
     itemHold: !!m.itemHold,
     climb: !!m.climb,
@@ -181,9 +180,8 @@ export function gpNeedsNeutral(m: {
   steer: number
   brake: boolean
   gas?: boolean
-  drift?: boolean
 }) {
-  return !!(m.steer || m.brake || m.gas || m.drift)
+  return !!(m.steer || m.brake || m.gas)
 }
 
 export function gpGoLabel(race: Race) {
@@ -205,10 +203,9 @@ export function gpCountShown(race: Race) {
 const CUE: Record<string, Cue> = {
   hop: 'charge',
   land: 'bump',
-  snap: 'charge',
-  spark: 'charge',
-  tier: 'boost',
-  mt: 'boost',
+  corner: 'corner',
+  wide: 'skid',
+  ring: 'ring',
   trick: 'boost',
   trickLand: 'boost',
   pad: 'boost',
@@ -220,11 +217,9 @@ const CUE: Record<string, Cue> = {
   coin: 'pickup',
   box: 'pickup',
   rouletteStop: 'pickup',
-  itemFire: 'Dash',
-  bounce: 'bump',
   explode: 'pop',
-  horn: 'pop',
-  bolt: 'Catch-up',
+  horn: 'honk',
+  struck: 'clash',
   starOn: 'boost',
   jay: 'jet',
   rescue: 'gravel',
@@ -232,20 +227,33 @@ const CUE: Record<string, Cue> = {
   finalLap: 'go',
   spin: 'pop',
   squash: 'bump',
+  snatch: 'Swap',
+  leap: 'splash',
   waterIn: 'splash',
   waterOut: 'splash',
   glideOn: 'boost',
   finish: 'finish',
-  pie: 'pop',
   crash: 'bump',
 }
+
+/** Each item has a voice of its own, in the order of GP_ITEMS. */
+const FIRE: (Cue | undefined)[] = [
+  'Ribbon',
+  'launch',
+  'Dash',
+  'Shield',
+  undefined,
+  'launch',
+  'Catch-up',
+  undefined,
+]
 
 export function drainGp(race: Race, play: (name: Cue, seat?: number) => void) {
   const events = race.gp?.events
   if (!events) return
   for (let i = 0; i < events.length; i++) {
     const e = events[i]
-    const cue = CUE[e.kind]
+    const cue = e.kind === 'itemFire' ? FIRE[e.a] : CUE[e.kind]
     if (cue) play(cue, e.seat)
   }
 }
@@ -271,7 +279,6 @@ export function fillGpStatus(
   'engine' | 'courseKey' | 'gp' | 'driving' | 'party' | 'course'
 > {
   const k = race.gp?.karts.find((x) => x.seat === seat)
-  const spark = (k?.driftTier ?? 0) as 0 | 1 | 2 | 3
   return {
     engine: 'gp',
     courseKey: 'falls',
@@ -282,16 +289,14 @@ export function fillGpStatus(
       laps: race.gp?.laps ?? 3,
       coins: k?.coins ?? 0,
       item: k?.item ?? null,
-      itemCount: k?.itemCount ?? 0,
       roulette: k?.rouletteTicks ?? 0,
-      spark: spark > 3 ? 3 : spark,
       wrongWay: (k?.wrongWayTicks ?? 0) > 40,
       gliding: k?.mode === 'glide',
       swimming: k?.mode === 'swim',
       leaderLap: race.gp?.leaderLap,
     },
     driving: {
-      charge: k?.driftCharge ?? 0,
+      charge: 0,
       burst: k?.boostTicks ?? 0,
       position: rank,
       percent: Math.max(
@@ -305,6 +310,14 @@ export function fillGpStatus(
 
 export function gpKart(race: Race, seat: number) {
   return race.gp?.karts.find((k) => k.seat === seat)
+}
+
+/** Is this driver's kart too fast for the tight bend ahead? */
+export function gpMustBrake(race: Race, seat: number) {
+  const k = gpKart(race, seat)
+  const track = api?.gpTrack()
+  if (!api || !track || !k || !race.gp) return false
+  return !race.gp.assists?.[seat] && api.mustBrake(track, race.gp, k, 1.05)
 }
 
 export function gpSamples() {

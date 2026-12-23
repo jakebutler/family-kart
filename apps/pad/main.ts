@@ -101,6 +101,15 @@ function remember(key: string, value?: string) {
   }
   return ''
 }
+/** The room to rejoin if the browser drops the code from the address. */
+function lastRoom(code?: string) {
+  if (code !== undefined) {
+    remember('kart:last', code && code + ':' + Date.now())
+    return ''
+  }
+  const [name, at] = remember('kart:last').split(':')
+  return Date.now() - Number(at) < 2 * 3600 * 1000 ? name : ''
+}
 const viewport = document.querySelector<HTMLMetaElement>('meta[name=viewport]')!
 const unlocked = viewport.content
 function lockViewport(active: boolean) {
@@ -116,13 +125,43 @@ const suppressZoom = (event: Event) => {
 }
 for (const name of ['gesturestart', 'gesturechange', 'dblclick'])
   controller.addEventListener(name, suppressZoom, { passive: false })
+// iPhone browsers begin their back swipe from a touch near the screen edge.
+// Claim every touch that a pointer handler already covers. Plain buttons and
+// switches still need their click.
 controller.addEventListener(
-  'touchmove',
+  'touchstart',
   (event) => {
-    if (event.touches.length > 1) suppressZoom(event)
+    const target = event.target as Element
+    if (!target.closest('button:not(.key, #gift), label, input'))
+      suppressZoom(event)
   },
   { passive: false },
 )
+controller.addEventListener('touchmove', suppressZoom, { passive: false })
+
+// Some browsers, such as Chrome on iPhone, own the back swipe and ignore the
+// page. Spare history entries absorb it: a swipe pops one of them and the
+// controller stays loaded. Leave is the way out.
+const GUARDS = 3
+function guardBack() {
+  const depth = Number(history.state?.kartPad ?? 0)
+  if (!pad || depth >= GUARDS) return
+  try {
+    history.pushState({ kartPad: depth + 1 }, '', location.href)
+  } catch {
+    // Browsers cap how often a page may do this. The next touch tries again.
+  }
+}
+window.addEventListener('popstate', () => {
+  if (pad) clear()
+})
+// WebKit skips entries that were made without a tap, so stack them on touches.
+for (const name of ['touchend', 'click'])
+  controller.addEventListener(name, guardBack)
+// A page restored from the back/forward cache has a dead connection.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload()
+})
 function fit() {
   const visual = window.visualViewport
   const width = visual?.width ?? window.innerWidth,
@@ -191,7 +230,8 @@ const wheel = mountControls(
 )
 const stick = mountStick(
   el('stick'),
-  controlsEnabled,
+  controller,
+  () => status?.engine === 'gp' && controlsEnabled(),
   send,
   () => !!(status?.gp?.gliding || status?.gp?.swimming),
 )
@@ -218,7 +258,6 @@ function send() {
     ...(extra
       ? {
           gas: extra.gas,
-          drift: extra.drift,
           pitch: extra.pitch,
           itemHold: extra.itemHold,
           climb: extra.climb,
@@ -295,14 +334,11 @@ function paintGpPad(state: Status) {
   itemBtn.setAttribute(
     'aria-label',
     held
-      ? gpItemName(state.gp.item) + '. ' + gpItemHint(state.gp.item, true)
+      ? gpItemName(state.gp.item) + '. ' + gpItemHint(state.gp.item)
       : rolling
         ? 'Item roulette. Tap ITEM to stop'
         : 'Item',
   )
-  const pip = el('sparkPip')
-  pip.hidden = !state.gp.spark
-  pip.style.background = ['', '#4db2ff', '#ff9a2a', '#d46bff'][state.gp.spark]
 }
 
 function showGiftHint() {
@@ -384,10 +420,10 @@ function draw() {
     if (phase === 'lobby' && !status.ready)
       el('status').textContent = 'Try the stick'
     el('auto').hidden = true
-    el('mode').textContent = gpAutoGas() ? 'Auto gas' : 'Gas • Drift'
+    el('mode').textContent = gpAutoGas() ? 'Auto gas' : 'Hold GAS'
     el('extra').textContent = gpAutoGas()
-      ? 'Auto gas is on'
-      : 'Hold GAS · tap DRIFT'
+      ? 'Steer, and brake for tight bends'
+      : 'Hold GAS to drive'
     if (status.gp) paintGpPad(status)
     if (phase === 'race') el('status').textContent = 'Eyes on the TV'
   }
@@ -474,6 +510,7 @@ function exit(message: string, forget = false) {
   button('join').disabled = false
   button('join').textContent = 'Join room'
   history.replaceState(null, '', location.pathname)
+  lastRoom('')
 }
 button('leave').onclick = () => {
   clear()
@@ -582,7 +619,13 @@ async function connect(code: string, requested?: number) {
         desiredReady = state.ready
         remember(key + ':slot', String(p.slot))
         remember(key + ':token', token)
-        history.replaceState(null, '', location.pathname + '?room=' + code)
+        history.replaceState(
+          history.state,
+          '',
+          location.pathname + '?room=' + code,
+        )
+        lastRoom(code)
+        guardBack()
       }
       // Split-screen sends a lightweight driver readout. Avoid rebuilding the
       // inventory, refreshing live regions and resetting taps eight times/s.
@@ -640,7 +683,7 @@ el<HTMLFormElement>('joinForm').onsubmit = (event) => {
   void connect(codeInput.value.trim().toUpperCase())
 }
 const query = new URLSearchParams(location.search)
-const room = query.get('room')
+const room = query.get('room') || lastRoom()
 if (room) {
   codeInput.value = room.toUpperCase()
   // Only local HTTP Garage codes request a seat. Remote invitations always

@@ -13,10 +13,9 @@ export type KartBars = {
   weight: number
   handling: number
   grip: number
-  mt: number
+  exit: number
   offroad: number
   glide: number
-  driftType: 'out' | 'in'
 }
 
 export const STAT_BARS: readonly KartBars[] = [
@@ -29,10 +28,9 @@ export const STAT_BARS: readonly KartBars[] = [
     weight: 3,
     handling: 4,
     grip: 3,
-    mt: 4,
+    exit: 4,
     offroad: 3,
     glide: 3,
-    driftType: 'out',
   },
   {
     seat: 1,
@@ -43,10 +41,9 @@ export const STAT_BARS: readonly KartBars[] = [
     weight: 2,
     handling: 5,
     grip: 3,
-    mt: 3,
+    exit: 3,
     offroad: 2,
     glide: 5,
-    driftType: 'in',
   },
   {
     seat: 2,
@@ -57,10 +54,9 @@ export const STAT_BARS: readonly KartBars[] = [
     weight: 5,
     handling: 2,
     grip: 4,
-    mt: 3,
+    exit: 3,
     offroad: 5,
     glide: 2,
-    driftType: 'out',
   },
   {
     seat: 3,
@@ -71,10 +67,9 @@ export const STAT_BARS: readonly KartBars[] = [
     weight: 3,
     handling: 4,
     grip: 4,
-    mt: 5,
+    exit: 5,
     offroad: 4,
     glide: 4,
-    driftType: 'out',
   },
 ]
 
@@ -134,9 +129,8 @@ export function statsFor(
     mass: map135(bars.weight, 0.78, 1, 1.28),
     turnRate: map135(bars.handling, 1.55, tune.turnRatePeak, 2.15),
     grip: map135(bars.grip, 8, tune.gripRoad, 14) * scale.grip,
-    mt: 1.12 - 0.06 * bars.mt,
+    exit: 1.12 - 0.06 * bars.exit,
     offroad: map135(bars.offroad, 0.4, tune.offroadGrass, 0.64),
     glide: map135(bars.glide, 0.88, tune.glideSink, 1.12),
-    driftType: bars.driftType,
   }
 }

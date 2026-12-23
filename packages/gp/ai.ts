@@ -3,6 +3,7 @@ import type { Race } from '../sim'
 import { gpSample, GpChannel } from './hash'
 import { hazardPoseLap } from './hazards'
 import { gpTrack } from './session'
+import { mustBrake } from './corners'
 import { hitOf } from './physics'
 import {
   at,
@@ -148,9 +149,9 @@ function aheadOf(track: GpTrack, k: GpKart, s: number) {
   return d
 }
 
-const plan = { lat: 0, brake: false, hop: false }
+const plan = { lat: 0, brake: false }
 
-/** Bend the lane round whatever is in the way, and time the odd hop. */
+/** Bend the lane round whatever is in the way. */
 function dodge(
   race: Race,
   track: GpTrack,
@@ -161,7 +162,7 @@ function dodge(
 ) {
   const gp = race.gp as GpState
   plan.lat = lat
-  plan.brake = plan.hop = false
+  plan.brake = false
   if (gp.hazards === false || gp.school) return
   const poses = hazardPoseLap(
     track,
@@ -183,13 +184,12 @@ function dodge(
         plan.brake = v > 0.8
       continue
     }
-    if (h.kind === 'stomp') {
-      const d = Math.hypot(h.x - k.x, h.z - k.z)
-      if (h.active && skill !== 'easy' && Math.abs(d - h.radius) < 3.4)
-        plan.hop = true
-      continue
-    }
-    if (h.kind === 'ranger' || h.kind === 'curtain' || h.kind === 'geyser')
+    if (
+      h.kind === 'stomp' ||
+      h.kind === 'ranger' ||
+      h.kind === 'curtain' ||
+      h.kind === 'geyser'
+    )
       continue
     if (h.kind === 'drone' || ds > reach || ds < 0.4) continue
     if (k.y > h.y + h.height + 1.5 || k.y < h.y - 4) continue
@@ -204,7 +204,6 @@ function dodge(
     // Pass behind anything that is crossing, else on the nearer side.
     const side = h.vLat ? -Math.sign(h.vLat) : plan.lat >= there ? 1 : -1
     plan.lat = there + side * room
-    if (h.hop && skill === 'hard' && ds < 3.5 + v * 0.1) plan.hop = true
   }
 }
 
@@ -268,11 +267,10 @@ function itemThink(
   skill: GpSkill,
   curv: number,
   place: number,
-): { use: boolean; hold: boolean; brake: boolean } {
+): { use: boolean; hold: boolean } {
   const gp = race.gp as GpState
-  const out = { use: false, hold: false, brake: false }
+  const out = { use: false, hold: false }
   // Stopping the roulette and firing the item require separate presses.
-  // Holding a backward throw would otherwise keep the brake engaged.
   if (k.prevUse) return out
   if (k.rouletteTicks > 0) {
     const elapsed = gp.tune.rouletteTicks - k.rouletteTicks
@@ -289,12 +287,7 @@ function itemThink(
   const ahead = nearestOpponent(race, k, 1)
   const straight = curv < 0.12
   const leading = place === 1
-  const backHalf = place >= Math.ceil(gp.karts.length / 2)
 
-  if (item === 'acorn') {
-    out.use = true
-    return out
-  }
   // Keep the shield for the next hit, but do not sit on it for ever.
   if (item === 'bubble') {
     out.use = behind < 22 || ahead < 12 || curv < 0.05
@@ -306,17 +299,10 @@ function itemThink(
     return out
   }
   if (
-    (item === 'mushroom' ||
-      item === 'tripleMushroom' ||
-      item === 'star' ||
-      item === 'salmon') &&
+    (item === 'mushroom' || item === 'star' || item === 'salmon') &&
     straight &&
     k.boostTicks < 12
   ) {
-    out.use = true
-    return out
-  }
-  if (item === 'bolt' && backHalf) {
     out.use = true
     return out
   }
@@ -328,16 +314,7 @@ function itemThink(
     out.use = true
     return out
   }
-  if (item === 'bouncer' && (ahead < 40 || behind < 18)) {
-    if (behind < 12) out.brake = true
-    out.use = true
-    return out
-  }
-  if (item === 'pie' && ahead < 36) {
-    out.use = true
-    return out
-  }
-  if (item === 'peel' || item === 'bouncer' || item === 'seeker') {
+  if (item === 'peel' || item === 'seeker') {
     if (leading) {
       out.hold = true
       return out
@@ -360,7 +337,6 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
     steer: 0,
     brake: false,
     gas: false,
-    drift: false,
     use: false,
     itemHold: false,
     pitch: 0,
@@ -376,7 +352,7 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
     if (want && t >= 60 && t < 70) gas = true
     if (want && t >= 70) gas = true
     if (!want && t >= 120) gas = true
-    return { steer: 0, brake: false, gas, drift: false, use: false }
+    return { steer: 0, brake: false, gas, use: false }
   }
   if (gp.flow !== 'race') return rest
 
@@ -451,7 +427,7 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
 
   let brake = false
   let gas = true
-  if (k.mode === 'ground' && !k.driftOn) {
+  if (k.mode === 'ground') {
     if (Math.abs(err) > 0.62 && v > 15) gas = false
     if (Math.abs(err) > 0.85 && v > 13) brake = true
   }
@@ -472,50 +448,25 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
     GpChannel.slip + ((race.tick / 40) | 0) * 7,
   )
   if (lift < LIFT[skill] && k.mode === 'ground') gas = false
-  if (plan.brake) {
+  // Brake late for the bends that this level makes too tight to take flat.
+  const late = skill === 'hard' ? 1 : 0.95
+  if (plan.brake || mustBrake(track, gp, k, late)) {
     brake = true
     gas = false
   }
   if (brake) gas = false
 
-  let drift = false
-  const wantTier = skill === 'easy' ? 1 : skill === 'hard' ? 3 : 2
-  if (k.mode === 'ground' && !k.inWater && !plan.brake) {
-    if (k.driftOn)
-      drift =
-        steer * k.driftDir > -0.55 &&
-        !(k.driftTier >= wantTier && curv < 0.3) &&
-        curv > 0.12
-    else if (curv > 0.42 && v > 12 && Math.abs(steer) > 0.45)
-      drift =
-        k.prevDrift === 0 &&
-        (skill !== 'easy' ||
-          gpSample(race.seed, seat, GpChannel.cpuHop + (k.wrapS >> 6)) > 0.6)
-    if (plan.hop && !k.driftOn) drift = k.prevDrift === 0
-  } else if (k.mode === 'air') {
-    // Hold a slide through its hop; otherwise trick off every jump.
-    if (k.driftOn) drift = true
-    else if (k.trickWindow > 0 && (k.launched ?? 0) > 0 && skill !== 'easy')
-      drift = k.prevDrift === 0
-  }
-
   const items = itemThink(race, k, skill, curv, placeOf(race, seat))
-  if (items.brake) {
-    brake = true
-    gas = false
-  }
 
   if (k.mode === 'spin' || k.mode === 'squash' || k.mode === 'rescue') {
     gas = true
     brake = false
-    drift = false
   }
 
   return {
     steer,
     brake,
     gas,
-    drift,
     use: items.use,
     itemHold: items.hold,
     pitch,

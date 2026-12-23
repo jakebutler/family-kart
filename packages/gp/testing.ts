@@ -22,7 +22,7 @@ function kartOf(race: Race, seat: number): GpKart | undefined {
 export function gpScriptedDrive(race: Race, seat: number): Input {
   const track = gpTrack()
   const k = kartOf(race, seat)
-  if (!track || !k) return { steer: 0, brake: false, gas: true, drift: false }
+  if (!track || !k) return { steer: 0, brake: false, gas: true }
   const v = Math.hypot(k.vx, k.vz)
   const n = track.samples.length
   const i = Math.floor((k.wrapS / track.lapLength) * n) % n
@@ -45,11 +45,10 @@ export function gpScriptedDrive(race: Race, seat: number): Input {
     steer,
     brake: false,
     gas: true,
-    drift: false,
     pitch: 0,
   }
 }
 
 export function gpRest(): Input {
-  return { steer: 0, brake: false, gas: false, drift: false }
+  return { steer: 0, brake: false, gas: false }
 }

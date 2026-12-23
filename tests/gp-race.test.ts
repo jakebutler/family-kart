@@ -89,11 +89,11 @@ describe('GP race', () => {
       const race = boot([0, 1])
       const inputs = new Map<number, Input>()
       for (let i = 0; i < 180; i++) stepGp(race, inputs)
-      inputs.set(0, { steer: 0.2, brake: false, gas: true, drift: false })
-      inputs.set(1, { steer: -0.1, brake: false, gas: true, drift: false })
+      inputs.set(0, { steer: 0.2, brake: false, gas: true })
+      inputs.set(1, { steer: -0.1, brake: false, gas: true })
       for (let i = 0; i < 90; i++) stepGp(race, inputs)
       if (nudge) {
-        inputs.set(0, { steer: 0.21, brake: false, gas: true, drift: false })
+        inputs.set(0, { steer: 0.21, brake: false, gas: true })
         stepGp(race, inputs)
       }
       return hashGp(race)
@@ -186,7 +186,7 @@ describe('GP race', () => {
     k.hitLevel = p.level
     race.karts[0].next = 3
     race.karts[0].s = 1198
-    inputs.set(0, { steer: 0, brake: false, gas: true, drift: false })
+    inputs.set(0, { steer: 0, brake: false, gas: true })
     let crossed = false
     for (let i = 0; i < 30; i++) {
       const prev = k.wrapS
@@ -224,7 +224,7 @@ describe('GP race', () => {
     k.hitLevel = p.level
     race.karts[0].next = 3
     race.karts[0].s = 10
-    inputs.set(0, { steer: 0, brake: false, gas: false, drift: false })
+    inputs.set(0, { steer: 0, brake: false, gas: false })
     stepGp(race, inputs)
     expect(k.wrapS).toBeGreaterThanOrEqual(2)
     expect(k.prevS).toBeGreaterThanOrEqual(2)
@@ -232,7 +232,7 @@ describe('GP race', () => {
     expect(k.lap).toBe(1)
   })
 
-  it('continues identically for 30 ticks after structuredClone mid-hop, mid-drift and mid-glide', () => {
+  it('continues identically for 30 ticks after structuredClone mid-leap, mid-corner and mid-glide', () => {
     const run = (
       setup: (race: ReturnType<typeof boot>) => Map<number, Input>,
       warm: number,
@@ -270,8 +270,10 @@ describe('GP race', () => {
         k.projI = p.i
         k.hitLevel = p.level
         k.groundedTicks = 12
+        k.item = 'salmon'
+        k.prevUse = 0
         return new Map<number, Input>([
-          [0, { steer: 0, brake: false, gas: false, drift: true }],
+          [0, { steer: 0, brake: false, gas: false, use: true }],
         ])
       },
       2,
@@ -300,17 +302,15 @@ describe('GP race', () => {
         k.lap = 1
         k.armed = 1
         k.groundedTicks = 12
-        k.stats.mt = 1
         race.karts[0].next = 0
         return new Map<number, Input>([
-          [0, { steer: 0.7, brake: false, gas: true, drift: true }],
+          [0, { steer: 0.7, brake: false, gas: true }],
         ])
       },
       40,
       (race) => {
-        expect(race.gp!.karts[0].driftOn).toBe(true)
         expect(race.gp!.karts[0].mode).toBe('ground')
-        expect(race.gp!.karts[0].driftCharge).toBeGreaterThan(0)
+        expect(Math.abs(race.gp!.karts[0].yawRate)).toBeGreaterThan(0.1)
       },
     )
 
@@ -335,7 +335,7 @@ describe('GP race', () => {
         k.groundedTicks = 12
         race.karts[0].next = 2
         return new Map<number, Input>([
-          [0, { steer: 0, brake: false, gas: true, drift: false, pitch: 0 }],
+          [0, { steer: 0, brake: false, gas: true, pitch: 0 }],
         ])
       },
       24,

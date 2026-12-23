@@ -4,6 +4,8 @@ import { wheelPosition } from './steering'
 // Measure the ring once per press. The moving cap is never the hit target.
 export function mountStick(
   ring: HTMLElement,
+  /** Presses beside the ring steer too, so a drifting thumb never goes dead. */
+  zone: HTMLElement,
   enabled: () => boolean,
   changed: () => void,
   /** In the air or under water, where up and down matter as much as turning. */
@@ -42,14 +44,20 @@ export function mountStick(
     pitch = lift
     changed()
   }
-  ring.addEventListener('pointerdown', (e) => {
+  zone.addEventListener('pointerdown', (e) => {
     if (!enabled() || owner !== undefined || e.button !== 0) return
-    e.preventDefault()
+    const target = e.target as Element
+    if (target.closest('button, label, header, #exitPrompt')) return
     const bounds = ring.getBoundingClientRect()
-    cx = bounds.x + bounds.width / 2
-    cy = bounds.y + bounds.height / 2
-    travel = Math.max(1, bounds.width * 0.31)
+    const x = bounds.x + bounds.width / 2
+    const y = bounds.y + bounds.height / 2
     rotated = matchMedia('(orientation: portrait)').matches
+    const aside = Math.abs(rotated ? e.clientY - y : e.clientX - x)
+    if (!ring.contains(target) && aside > bounds.width * 0.85) return
+    e.preventDefault()
+    cx = x
+    cy = y
+    travel = Math.max(1, bounds.width * 0.31)
     owner = e.pointerId
     if (e.isTrusted) ring.setPointerCapture(owner)
     ring.classList.add('active')

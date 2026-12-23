@@ -164,6 +164,11 @@ function navigate(e: KeyboardEvent) {
   e.preventDefault()
   nodes[(i + step + nodes.length) % nodes.length].focus()
 }
+const gpBrief = {
+  easy: 'Family: just steer. Every bend can be taken flat out.',
+  normal: 'Standard: brake into tight bends to earn a boost on the way out.',
+  hard: 'Expert: more bends need the brakes, and rivals are quick.',
+}
 const levels = { easy: 'Family', normal: 'Standard', hard: 'Expert' }
 const row = (label: string, items: Record<string, string>, selected: string) =>
   '<div class="tabs" role="group" aria-label="' +
@@ -238,7 +243,7 @@ export function setup(
       .join('')
     el('details').innerHTML = `<section class="setup">
  <header><h2>Race setup</h2>${row('Mode', modes, o.mode)}</header>
- <p id="brief">${solo ? soloGuide(o.skill, phoneCount()) : brief[o.mode]}</p>
+ <p id="brief">${o.key === 'falls' ? gpBrief[o.skill] : solo ? soloGuide(o.skill, phoneCount()) : brief[o.mode]}</p>
  <fieldset ${locked ? 'disabled' : ''} aria-label="Race options">
  ${battle ? battleGuide : `<div class="picks" role="group" aria-label="Course">${selections}</div>`}
  <div class="tuning">

@@ -32,9 +32,8 @@ export {
 } from './types'
 
 export const GP_FLAG = {
-  driftOn: 1,
+  skid: 1,
   star: 2,
-  shrink: 4,
   inWater: 8,
   trail: 16,
   boost: 32,
@@ -54,10 +53,9 @@ const ZERO_STATS: GpStats = {
   mass: 1,
   turnRate: 2.05,
   grip: 11,
-  mt: 1,
+  exit: 1,
   offroad: 0.52,
   glide: 1,
-  driftType: 'out',
 }
 
 function q2(v: number) {
@@ -72,9 +70,8 @@ function idx(list: readonly string[], v: string | null) {
 
 function flagsOf(k: GpKart) {
   let f = 0
-  if (k.driftOn) f |= GP_FLAG.driftOn
+  if (k.skid) f |= GP_FLAG.skid
   if (k.starTicks > 0) f |= GP_FLAG.star
-  if (k.shrinkTicks > 0) f |= GP_FLAG.shrink
   if (k.inWater) f |= GP_FLAG.inWater
   if (k.trail) f |= GP_FLAG.trail
   if (k.boostTicks > 0) f |= GP_FLAG.boost
@@ -142,26 +139,16 @@ function emptyKart(seat: number): GpKart {
     airTicks: 0,
     hopTicks: 0,
     hopVy: 0,
-    driftOn: false,
-    driftDir: 0,
-    driftType: 'out',
-    driftCharge: 0,
-    driftTier: 0,
-    snapTicks: 0,
-    driftAngle: 0,
     boostTicks: 0,
     boostMul: 1,
     boostSrc: 0,
     trickPending: false,
     trickKind: 0,
-    trickWindow: 0,
     coins: 0,
     item: null,
-    itemCount: 0,
     trail: false,
     rouletteTicks: 0,
     starTicks: 0,
-    shrinkTicks: 0,
     shockTicks: 0,
     invulnTicks: 0,
     lap: 0,
@@ -209,12 +196,9 @@ function applyKart(dst: GpKart, row: GpViewKart) {
   dst.vz = v * -Math.cos(dst.yaw)
   dst.lap = row[8] | 0
   dst.wrapS = row[9]
-  dst.driftOn = (flags & GP_FLAG.driftOn) !== 0
-  dst.driftDir = row[14] ?? 0
-  dst.driftAngle = row[15] ?? 0
-  dst.yawRate = row[16] ?? 0
+  dst.skid = (flags & GP_FLAG.skid) !== 0
+  dst.yawRate = row[13] ?? 0
   dst.starTicks = flags & GP_FLAG.star ? 1 : 0
-  dst.shrinkTicks = flags & GP_FLAG.shrink ? 1 : 0
   dst.inWater = (flags & GP_FLAG.inWater) !== 0
   dst.trail = (flags & GP_FLAG.trail) !== 0
   dst.boostTicks = flags & GP_FLAG.boost ? 1 : 0
@@ -227,8 +211,6 @@ function applyKart(dst: GpKart, row: GpViewKart) {
   if (flags & GP_FLAG.squash) dst.mode = 'squash'
   dst.item = itemOf(row[11] | 0)
   dst.coins = row[12] | 0
-  const tier = row[13] | 0
-  dst.driftTier = (tier < 0 ? 0 : tier > 3 ? 3 : tier) as 0 | 1 | 2 | 3
 }
 
 export function compactGpView(race: Race): GpView {
@@ -251,9 +233,6 @@ export function compactGpView(race: Race): GpView {
       flagsOf(k),
       idx(GP_ITEMS, k.item),
       k.coins | 0,
-      k.driftTier | 0,
-      k.driftDir,
-      q2(k.driftAngle),
       q2(k.yawRate),
     ])
   }
@@ -272,12 +251,19 @@ export function compactGpView(race: Race): GpView {
   }
   const boxChunks = packLive(gp.boxes)
   const coinChunks = packLive(gp.coins)
-  const events: [number, number, number][] = []
-  const start = gp.events.length > 16 ? gp.events.length - 16 : 0
-  for (let i = start; i < gp.events.length; i++) {
-    const e = gp.events[i]
-    events.push([idx(GP_EVENT_KINDS, e.kind), e.seat | 0, q2(e.a)])
-  }
+  // Views go out less often than the engine steps. Repeat the last few steps;
+  // the age lets the receiver skip what it has already shown.
+  const events: GpView['events'] = []
+  const last = race.tick - 1
+  const recent = gp.recent?.filter((e) => e.tick > last - 8) ?? gp.events
+  for (const e of recent.slice(-16))
+    events.push([
+      idx(GP_EVENT_KINDS, e.kind),
+      e.seat | 0,
+      q2(e.a),
+      q2(e.b),
+      Math.max(0, last - e.tick),
+    ])
   const view: GpView = {
     t: 'gpview',
     klass: gp.klass,
@@ -338,7 +324,7 @@ export function applyGpView(
     const p = view.proj[i]
     projectiles.push({
       id: p[0] | 0,
-      kind: GP_PROJ_KINDS[p[1] | 0] ?? 'bouncer',
+      kind: GP_PROJ_KINDS[p[1] | 0] ?? 'seeker',
       owner: 0,
       x: p[2],
       y: p[3],
@@ -369,11 +355,11 @@ export function applyGpView(
   for (let i = 0; i < view.events.length && events.length < 16; i++) {
     const e = view.events[i]
     events.push({
-      tick: view.tick,
+      tick: view.tick - 1 - (e[4] ?? 0),
       kind: GP_EVENT_KINDS[e[0] | 0] ?? 'hop',
       seat: e[1] | 0,
       a: e[2],
-      b: 0,
+      b: e[3] ?? 0,
     })
   }
   let leaderLap = 0
