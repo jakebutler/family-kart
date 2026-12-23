@@ -251,7 +251,7 @@ export const ground: Theme['ground'] = (x, z, near) => {
   const { d, steep, inside, seed, y, s } = near
   // The coarse ground pokes through the rock faces here and there. It wears
   // their colour there, so that nobody sees it.
-  if (d < 8 && walled(s, y))
+  if (d < 15 && walled(s, y))
     return {
       color: drift(s < 360 ? MOSSY : CLIFF, s / 24, y / 9),
       kind: KIND.rock,
