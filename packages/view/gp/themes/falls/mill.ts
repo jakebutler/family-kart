@@ -10,6 +10,7 @@ import {
   footing,
   GOLD,
   lampPost,
+  longSign,
   panes,
   RED,
   shopSign,
@@ -199,6 +200,8 @@ function stack(b: Bag, x: number, y: number, z: number, i: number) {
 /** Boards that are stacked as high as anyone dares. */
 function boards(b: Bag, far: boolean, high: number, seed: number) {
   b.kind = KIND.wood
+  // Long sleepers, for the grass is never level.
+  for (const z of [-1.8, 1.8]) b.box('#6e4630', 0, -0.7, z, 3.4, 1.5, 0.5)
   for (let j = 0; j < high; j++) {
     const off = (hash(seed + j * 3) - 0.5) * 0.3
     b.box(
@@ -474,6 +477,99 @@ function shed(b: Bag, far: boolean, w: number) {
     }
 }
 
+/** An axe as high as a house, in a stump to match. */
+function bigAxe(b: Bag, far: boolean) {
+  const n = far ? 8 : 16
+  b.kind = KIND.wood
+  lathe(
+    b,
+    (j) => (j > 2 ? '#e3b57c' : '#7a5138'),
+    0,
+    0,
+    0,
+    [
+      [4.6, -2],
+      [3.6, 0.4],
+      [3.1, 1.6],
+      [3, 2.2],
+      [0, 2.3],
+    ],
+    n,
+  )
+  if (!far) {
+    for (const r of [2.4, 1.6, 0.8])
+      b.tube('#c18d55', 0, 2.22, 0, r, 0, 2.34 - r * 0.02, 0, r - 0.14, n)
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05 + 0.3
+      b.tube(
+        '#6b4631',
+        Math.cos(a) * 3,
+        0.9,
+        Math.sin(a) * 3,
+        0.8,
+        Math.cos(a) * 5.4,
+        -0.9,
+        Math.sin(a) * 5.4,
+        0.3,
+        6,
+      )
+    }
+  }
+  // The handle leans back, and the blade is still in the wood.
+  sub(b, 0.6, 2, 0, 0, () => {
+    const from = b.pos.length
+    b.tube('#d9a05f', 0, 0.9, 0, 0.42, 0, 11.4, 0, 0.34, far ? 5 : 9)
+    b.tube(RED, 0, 9.2, 0, 0.45, 0, 11.6, 0, 0.5, far ? 5 : 9)
+    b.kind = KIND.metal
+    plate(
+      b,
+      '#c9d3dd',
+      [
+        [-0.8, 0.5],
+        [0.9, 0.6],
+        [2.4, -0.5],
+        [2.6, 2.9],
+        [0.9, 2],
+        [-0.8, 2.1],
+      ],
+      -0.34,
+      0.34,
+      RED,
+    )
+    b.rework(from, (v) => {
+      const a = 0.62
+      return v.set(
+        v.x * Math.cos(a) - v.y * Math.sin(a),
+        v.x * Math.sin(a) * 0.9 + v.y * Math.cos(a) + 0.6,
+        v.z,
+      )
+    })
+  })
+  b.kind = KIND.plain
+}
+
+/** Two people, one saw, and a log that has seen it all before. */
+function sawyers(b: Bag, far: boolean) {
+  b.kind = KIND.wood
+  b.tube('#8f5a38', -2.6, 1.5, 0, 0.62, 2.6, 1.5, 0, 0.58, far ? 6 : 10, false)
+  for (const e of [-1, 1]) {
+    b.tube('#edc88f', e * 2.6, 1.5, 0, 0.6, e * 2.62, 1.5, 0, 0.6, far ? 6 : 10)
+    for (const z of [-1, 1])
+      b.box(BEAM, e * 1.7, 0.8, 0, 0.2, 2.6, 0.2, { x: z * 0.62 })
+  }
+  b.kind = KIND.metal
+  b.box('#dfe6ee', 0.5, 2.1, 0, 0.06, 0.44, 4.4)
+  b.kind = KIND.plain
+  for (const z of [-1, 1]) {
+    b.box(RED, 0.5, 2.4, z * 2.2, 0.14, 0.7, 0.14)
+    folk(b, 0.5, 0, z * 2.9, z > 0 ? Math.PI : 0, far, {
+      top: z > 0 ? '#e5382f' : '#36a657',
+      hat: z > 0 ? '#ffc531' : '#2f5f8a',
+      size: 1.3,
+    })
+  }
+}
+
 export function mill(stage: Stage) {
   const { land } = stage
   const letter = stage.letter.bind(stage)
@@ -521,6 +617,23 @@ export function mill(stage: Stage) {
   ])
     stage.lamp(from(home, x, 0, z), '#ffcf8a', 15, 1.2, 5)
 
+  // ---- The lawn by the river: the axe of a very large lumberjack
+  const axe = spot(stage, 126, 135, -2.1)
+  stage.stand(axe, bigAxe)
+  land.cast(axe.x, axe.z, 4.5, 4, 0.4)
+  letter(axe, 'BACK IN 5 MINUTES. PAUL', 3.1, 4.5, 8.6, 1.4, WOOD_LONG)
+  stage.notice(
+    1001,
+    -11.4,
+    'LOST: 1 STICK. BIG.',
+    6.6,
+    1.06,
+    longSign('#24466b'),
+    2.9,
+  )
+  stage.stand(spot(stage, 116, 137, -2.3), sawyers)
+  stage.stand(spot(stage, 134, 130, 0.9), (b, far) => boards(b, far, 4, 9))
+
   // ---- The yard on the other side of the road
   const crane = spot(stage, CRANE.x, CRANE.z, 0, CRANE.y)
   stage.stand(crane, craneFoot)
@@ -534,8 +647,8 @@ export function mill(stage: Stage) {
     [88, 96, 1.4, 7, 2],
     [84, 101, 1.35, 4, 3],
     [82, 95, 1.3, 8, 4],
-    [132, 93, 0.6, 5, 5],
-    [137, 89, 0.6, 7, 6],
+    [131, 82, 0.6, 5, 5],
+    [141, 82, 0.6, 7, 6],
     [102, 141, -1.2, 5, 7],
   ])
     stage.stand(spot(stage, x, z, turn), (b, far) => boards(b, far, high, seed))

@@ -1,12 +1,13 @@
 // The river gorge: the lodge on the rim, a cable car, bears, climbers, jokes.
-import { fan } from '../../kit'
+import { balloon, fan } from '../../kit'
 import { reach } from '../../land'
-import { type Bag, KIND } from '../../mesh'
+import { type Bag, hash, KIND } from '../../mesh'
 import { hang, lathe, pipe } from '../../shapes'
-import type { Stage } from '../../stage'
+import type { SignStyle } from '../../signs'
+import type { Site, Stage } from '../../stage'
 import { stringLights, umbrella } from '../../town'
 import { FALLS } from './falls'
-import { canoe, tent } from './camp'
+import { campfire, canoe, picnic, tent } from './camp'
 import {
   CREAM,
   door,
@@ -202,7 +203,13 @@ function lodge(b: Bag, far: boolean) {
         size: 1.1,
       })
   }
-  for (const x of [-15.8, -9, 9, 15.8])
+  // A long bench for visitors. Otto thinks it is his stage.
+  b.kind = KIND.wood
+  b.box('#c98d52', 0, 1.56, TERRACE.z, 24, 0.18, 1.7)
+  for (let i = 0; i < 7; i++)
+    b.box(DARK, -11.4 + i * 3.8, 1, TERRACE.z, 0.3, 1, 1.3)
+  b.kind = KIND.plain
+  for (const x of [-15.8, 15.8])
     tub(b, DARK, x, 0.5, 13.9, 0.6, 0.8, true, Math.abs(x) | 0)
   const posts = [-16.8, -8.4, 0, 8.4, 16.8]
   posts.forEach((x, i) => {
@@ -306,24 +313,23 @@ function climber(b: Bag, far: boolean, top: string, up: number) {
 
 /** Boulders at the lip and halfway down, where the falls break. */
 function breakers(b: Bag, far: boolean) {
-  b.kind = KIND.rock
-  b.wet = 0.4
   for (const [x, y, z, r, tall, seed] of [
     [-12.4, 37, -1.4, 3, 3, 3],
     [-4, 37.4, -2.4, 2.6, 2.4, 7],
     [9.4, 37.2, -1.6, 2.8, 3.4, 11],
     [19, 36.6, -1, 3.6, 3, 14],
-    [-7.6, 21, 0.6, 2.2, 3, 18],
-    [5.4, 14, 1, 2.6, 3.4, 22],
-    [13.4, 24, 0.4, 1.9, 2.6, 25],
-    [-15, 9, 0.6, 3.4, 5, 29],
-    [18.4, 6, 0.8, 3.8, 5.4, 33],
-    [-9, 0.4, 2.6, 2.6, 1.9, 37],
-    [2.4, 0.2, 3.2, 2.2, 1.6, 41],
-    [12, 0.4, 2.8, 2.9, 2, 45],
-  ])
+    [-7.6, 20, -0.6, 3, 2.6, 18],
+    [13.4, 25, -0.8, 2.6, 2.2, 25],
+    [-15, 9, -0.4, 4, 4, 29],
+    [18.4, 6, -0.2, 4.4, 4.6, 33],
+    [-9, 0.2, 2.6, 2.6, 1.7, 37],
+    [2.4, 0.1, 3.2, 2.2, 1.5, 41],
+    [12, 0.2, 2.8, 2.9, 1.8, 45],
+  ]) {
+    b.kind = KIND.rock
+    b.wet = 0.5
     b.lump(
-      ['#5f5b54', '#6d6860', '#54514c'][seed % 3],
+      ['#77736a', '#858076', '#6b6862'][seed % 3],
       x,
       y,
       z,
@@ -332,10 +338,118 @@ function breakers(b: Bag, far: boolean) {
       r * 0.9,
       seed,
       far ? 0 : 1,
-      y > 30 ? '#5f8f3f' : undefined,
+      y > 30 ? '#5f8f3f' : '#9fb0a8',
     )
-  b.wet = 0
+    b.wet = 0
+    if (far || y < 3 || y > 30) continue
+    // The water breaks white on top, and parts.
+    b.kind = KIND.foam
+    b.lump('#f4fcff', x, y + tall * 0.72, z, r * 1.12, tall * 0.42, r, seed, 1)
+    for (const e of [-1, 1])
+      b.lump(
+        '#e4f6fb',
+        x + e * r * 0.9,
+        y + tall * 0.1,
+        z,
+        r * 0.34,
+        tall * 0.9,
+        r * 0.5,
+        seed + e,
+      )
+  }
+  // Where it all lands, it boils.
+  b.kind = KIND.foam
+  for (let i = 0; i < (far ? 5 : 11); i++) {
+    const u = (i + 0.5) / (far ? 5 : 11)
+    b.lump(
+      i % 2 ? '#ffffff' : '#e6f7fb',
+      -18 + u * 37,
+      0.1,
+      1.4 + hash(i * 3) * 1.6,
+      (far ? 4 : 2.4) + hash(i) * 1.2,
+      0.8 + hash(i * 7) * 1.3,
+      1.8,
+      i,
+      0,
+    )
+  }
   b.kind = KIND.plain
+}
+
+/** A meadow above the landing, where balloons wait for the wind. */
+function meadow(stage: Stage) {
+  const { land } = stage
+  for (const [x, z, k, up, size] of [
+    [214, 80, 0, 1.6, 0.95],
+    [192, 64, 1, 9, 1.05],
+  ]) {
+    const at = spot(stage, x, z, k)
+    land.cast(x, z, 7, 5, 0.3)
+    stage.stand(
+      { ...at, y: at.y + up },
+      (b, far) => {
+        balloon(b, far, k)
+        if (far) return
+        for (const e of [-1, 1])
+          b.tube(
+            '#e8c58a',
+            e * 0.8,
+            0.4,
+            0,
+            0.05,
+            e * 3.4,
+            -up - 0.4,
+            1,
+            0.05,
+            3,
+          )
+      },
+      size,
+    )
+  }
+  for (const [x, z, yaw, c] of [
+    [202, 76, 2.4, '#ff8a3d'],
+    [196, 80, 2.9, '#2f7fd0'],
+    [207, 70, 2.2, '#e5382f'],
+  ] as const)
+    stage.stand(spot(stage, x, z, yaw), (b, far) => tent(b, far, c, x), 1.35)
+  const fire = spot(stage, 203, 83, 2.6)
+  stage.stand(fire, campfire, 1.2)
+  stage.lamp(fire, '#ff9a4a', 13, 1.3, 1.4)
+  stage.stand(spot(stage, 209, 86, 0.6), picnic, 1.3)
+  // People on the rim, who have come to see splashes.
+  for (let i = 0; i < 16; i++) {
+    const s = 880 + i * 3.4
+    const p = stage.sample(s)
+    const at = stage.site(s, reach(p, 1) + 13.4 + hash(i) * 2)
+    stage.stand({ ...at, y: land.height(at.x, at.z) }, (b, far) =>
+      fan(b, 0, 0, 0, 700 + i, far),
+    )
+  }
+  const sign = stage.onRoad(936, reach(stage.sample(936), 1) + 7)
+  const y = land.height(sign.x, sign.z)
+  const hail = { ...sign, y, yaw: sign.yaw - 0.35 }
+  letterBoard(stage, hail, 'HAPPY LANDINGS', 12, 2.6, shopSign('#b3152a'), 5.6)
+}
+
+/** A sign on two posts, away from the road. */
+function letterBoard(
+  stage: Stage,
+  at: Site,
+  text: string,
+  w: number,
+  h: number,
+  style: SignStyle,
+  up: number,
+) {
+  stage.letter(at, text, up, 0.24, w, h, style)
+  stage.stand(at, (b, far) => {
+    b.kind = KIND.wood
+    for (const e of [-1, 1])
+      b.box(DARK, e * w * 0.38, up / 2 - 0.6, 0, 0.44, up + 1.6 + h / 2, 0.36)
+    if (!far) b.box(DARK, 0, up, 0.02, w + 0.3, h + 0.3, 0.1)
+    b.kind = KIND.plain
+  })
 }
 
 export function gorge(stage: Stage) {
@@ -387,7 +501,7 @@ export function gorge(stage: Stage) {
   for (const [s, side, y, top, up] of [
     [716, -1, 14, '#ffc531', 22],
     [722, -1, 20, '#36a657', 16],
-    [842, -1, 15, '#8f5bb0', 14],
+    [862, -1, 13, '#8f5bb0', 12],
   ] as const) {
     const p0 = stage.sample(s)
     const lat = side * (reach(p0, side) + 1.6 + y * 0.14)
@@ -413,8 +527,8 @@ export function gorge(stage: Stage) {
       b.kind = KIND.plain
     })
   }
-  board(wall(776, -1, 8.4, 1.6), 'NO RUNNING', 8, 2, 0.75)
-  board(wall(838, -1, 7, 1.2), 'WATERFALL: ALWAYS ON', 9, 1.9, 0.5)
+  board(wall(774, -1, 9.4, -0.4), 'NO RUNNING', 6.6, 1.65, 0.95)
+  board(wall(832, -1, 9, 0), 'WATERFALL: ALWAYS ON', 8.6, 1.4, 0.95)
   for (const [s, side, fur, turn] of [
     [862, 1, '#7a4d30', 0.5],
     [868, 1, '#5a3a26', -0.4],
@@ -429,6 +543,8 @@ export function gorge(stage: Stage) {
     (b, far) => canoe(b, far, GOLD),
     1.3,
   )
+  meadow(stage)
+
   // Rocks break the falls into veils.
   const mid = stage.sample((FALLS.s0 + FALLS.s1) / 2)
   const lat = -reach(mid, -1) - 1.6
@@ -442,11 +558,11 @@ export function gorge(stage: Stage) {
     const at = stage.site(s, -reach(p0, -1) + 3, 0)
     stage.lamp(at, '#8fd8ff', 20, 1.1, 7)
   }
-  b0(stage)
+  wallLamps(stage)
 }
 
 /** Lanterns on the ledges, so that the walls are not black at night. */
-function b0(stage: Stage) {
+function wallLamps(stage: Stage) {
   for (const [s, side, y] of [
     [704, -1, 6],
     [748, -1, 9],

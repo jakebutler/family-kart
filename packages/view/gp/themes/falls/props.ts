@@ -108,7 +108,7 @@ export function build(stage: Stage) {
 
   // Groups at the fences.
   for (const [s, lat, many] of [
-    [30, -14, 6],
+    [15, 13.8, 7],
     [108, -13.4, 5],
     [160, -13.2, 5],
     [398, -13, 4],

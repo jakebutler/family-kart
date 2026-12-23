@@ -18,59 +18,51 @@ export function foam(s: number, edge: number) {
   )
 }
 
-/** Smaller falls on the walls of the gorge: from, to, side, top and thickness. */
-export const CASCADES: [
-  s0: number,
-  s1: number,
-  side: number,
-  top: number,
-  k: number,
-][] = [
-  [730, 738, -1, 37, 0.9],
-  [840, 850, -1, 30, 1],
-  [762, 768, 1, 19.6, 0.8],
-  [806, 816, 1, 16, 1],
-  [874, 880, -1, 21, 0.8],
+/** Smaller falls on the walls of the gorge: from, to, side and thickness. */
+export const CASCADES: [s0: number, s1: number, side: number, k: number][] = [
+  [728, 738, -1, 0.95],
+  [840, 852, -1, 1],
+  [760, 768, 1, 0.9],
+  [806, 816, 1, 1],
+  [874, 882, -1, 0.9],
 ]
 
-/** Water that jumps from ledge to ledge down a wall of rock. */
+/** Water that jumps from ledge to ledge, down from the rim. */
 function cascade(
   sheet: Sheet,
   stage: Stage,
   s0: number,
   s1: number,
   side: number,
-  top: number,
   k: number,
 ) {
-  const n = 14
   const cols: number[][] = []
   for (let s = s0; s <= s1; s += 2) {
     const p = stage.sample(s)
     const foot = p.y - p.ny * side * reach(p, side)
     const rungs = verge(p, side, foot, stage.land)
     if (!rungs) return
-    // How far back the rock is at a height, seen from the river.
-    const out = (y: number) => {
-      for (let i = 1; i < rungs.length; i++) {
-        const [o0, y0] = rungs[i - 1]
-        const [o1, y1] = rungs[i]
-        if (y1 >= y && y1 > y0)
-          return o0 + ((o1 - o0) * Math.max(0, y - y0)) / (y1 - y0)
-      }
-      return rungs[rungs.length - 1][0]
-    }
-    const col: number[] = []
+    // Down the steps of the rock itself, and a little in front of them.
+    const steps = rungs
+      .slice(1, -2)
+      .reverse()
+      .map(([o, y], j, all) => {
+        const lip = all[j - 1]?.[1] <= y + 0.5
+        return [o - (lip ? 1.1 : 0.5), y + (lip ? 0.45 : 0.6)]
+      })
+    const end = steps[steps.length - 1]
+    steps.push([end[0] - 0.8, -0.3])
+    const edge = s === s0 || s === s1 ? 0.45 : 1
     let run = 0
-    for (let j = 0; j <= n; j++) {
-      const y = top * (1 - j / n) - 0.2
-      const o = spot(p, side * (reach(p, side) + Math.max(-0.4, out(y) - 0.7)))
-      const edge = s === s0 || s === s1 ? 0.4 : 1
-      run += top / n
-      col.push(sheet.vert(o.x, y, o.z, run * 2.6, s * 1.7, FLOW.fall, edge * k))
-    }
-    cols.push(col)
+    cols.push(
+      steps.map(([out, y], j) => {
+        if (j) run += Math.hypot(out - steps[j - 1][0], y - steps[j - 1][1])
+        const o = spot(p, side * (reach(p, side) + out))
+        return sheet.vert(o.x, y, o.z, run * 2.4, s * 1.7, FLOW.fall, edge * k)
+      }),
+    )
   }
+  if (cols.some((c) => c.length !== cols[0].length)) return
   sheet.grid(side < 0 ? cols : cols.reverse())
   sheet.cut()
 }
@@ -229,7 +221,7 @@ function shafts(sheet: Sheet, stage: Stage) {
           y + up,
           o.z + p.nz * up * 0.34 + p.tz * e * w,
           s * 3,
-          s + e * w * 2.4,
+          s + e * 1.1,
           FLOW.draft,
           (e ? 0 : k * 1.5) * Math.min(1, (1 - h) * 3.4) * (h ? 1 : 0.5),
         ),

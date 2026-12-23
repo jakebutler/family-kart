@@ -9,6 +9,7 @@ import type { Stage } from '../../stage'
 import type { Frame } from '../../theme'
 import { along, hauled, logLine } from './bridge'
 import { FALLS } from './falls'
+import { TRAM } from './gorge'
 import { POND } from './ground'
 import { CHAIN, CRANE, MILL, SAWS, WHEEL } from './mill'
 import { CREAM, GOLD, RED } from './parts'
@@ -339,6 +340,37 @@ function swallows(far: boolean) {
           b.idx.push(v[p], v[q], v[r], v[p], v[r], v[q])
       })
   }
+  // The two cabins of the cable car. One passenger is rather tall.
+  for (const e of [-1, 1])
+    joint(root, 0, 0, 0, (b) => {
+      const c = e < 0 ? RED : '#2f7fd0'
+      b.tube('#2b3145', 0, 0.2, 0, 0.1, 0, -1.7, 0, 0.1, 4)
+      b.box('#2b3145', 0, 0.1, 0, 0.3, 0.3, 1.5)
+      b.box(CREAM, 0, -1.8, 0, 2.5, 0.3, 3.5)
+      b.box(c, 0, -3.9, 0, 2.5, 1.3, 3.5)
+      b.box(CREAM, 0, -3.24, 0, 2.6, 0.16, 3.6)
+      for (const x of [-1.1, 1.1])
+        for (const z of [-1.6, 1.6]) b.box(c, x, -2.6, z, 0.2, 1.4, 0.2)
+      if (far) return
+      if (e < 0)
+        for (const [z, coat] of [
+          [-0.9, '#ffc531'],
+          [0, '#36a657'],
+          [0.9, '#8f5bb0'],
+        ] as const) {
+          b.box(coat, 0, -3, z, 0.6, 0.7, 0.5)
+          b.lump('#eab98d', 0, -2.4, z, 0.26, 0.3, 0.26, 2)
+        }
+      else {
+        b.lump('#7a5236', 0, -2.9, 0, 0.8, 0.9, 0.7, 3)
+        b.lump('#7a5236', 0, -2.2, 0, 0.42, 0.42, 0.42, 5)
+        for (const x of [-1, 1]) {
+          b.box('#d9a878', x * 0.4, -2.2, 0, 0.1, 0.3, 0.44)
+          for (const z of [-0.12, 0.12])
+            b.box('#1d2333', x * 0.46, -2.14, z, 0.06, 0.1, 0.08)
+        }
+      }
+    }).name = `cab${e}`
   return root
 }
 const wing = new T.Color('#3a4c80')
@@ -530,6 +562,20 @@ export function alive(stage: Stage, phone: boolean): Alive {
       })
       // ---- Swallows sweep along the gorge
       kids(birds).forEach((o, i) => {
+        if (i >= BIRDS) {
+          // One cabin goes up while the other comes down.
+          const e = i > BIRDS ? 1 : -1
+          const u = 0.5 + 0.47 * Math.sin(t * 0.17) * e
+          const { p, q, sag } = TRAM
+          o.position.set(
+            p[0] + (q[0] - p[0]) * u + e * 1.8,
+            p[1] + (q[1] - p[1]) * u - 4 * sag * u * (1 - u),
+            p[2] + (q[2] - p[2]) * u - e,
+          )
+          const swing = Math.sin(t * 1.3 + e) * 0.04
+          o.rotation.set(swing, Math.atan2(q[0] - p[0], q[2] - p[2]), swing)
+          return
+        }
         const h = hash(i * 3.1)
         const w = 0.34 + h * 0.22
         const at = (q: number) => {

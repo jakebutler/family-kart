@@ -288,7 +288,7 @@ export const fx: Theme['fx'] = ({ track, caps, motes, chance }) => {
         const k = lap < 1 ? lap : 2 - lap
         const s = RIPPLES.s0 + k * k * (3 - 2 * k) * (RIPPLES.s1 - RIPPLES.s0)
         const p = sample(s)
-        const lat = -reach(p, -1) + 2.4 + any(1.6)
+        const lat = -reach(p, -1) + 6 + any(1.6)
         motes.add(
           RIPPLE,
           p.x - p.nx * lat,

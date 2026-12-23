@@ -14,7 +14,9 @@ export const ROCK = ['#86827a', '#969086', '#76746f', '#a59d90']
 export const CLIFF = ['#a38f7c', '#b7a189', '#8f7f71', '#c6b094', '#99897c']
 const MOSSY = ['#7d8270', '#8b8d7c', '#6e7564', '#97968a']
 export const MOSS = ['#5f8f3f', '#6f9f48', '#527f3a', '#7dab50']
-const WET = ['#5d5a52', '#676257', '#524f49']
+const WET = ['#7d7a70', '#8b8678', '#6d6c66']
+/** Low banks by the river are half meadow. */
+const TURF = ['#7f9f4a', '#8fae55', '#6f9442', '#9a9a58']
 
 /** Height of the ground just outside the road, where it leaves road level. */
 export const LEFT: Keys = [
@@ -147,6 +149,7 @@ export const OPEN: [x: number, z: number, r: number][] = [
   [322, 128, 5],
   [300, 88, 7],
   [310, 76, 6],
+  [204, 76, 15],
   // The mill, its yard, and the farms.
   [90, 149, 20],
   [106, 146, 12],
@@ -267,7 +270,7 @@ const GORGE: Face = {
     [0.6, 1.8],
     [0.82, 1.5],
   ],
-  ribs: 2.4,
+  ribs: 3.7,
   lean: 0.05,
   tones: CLIFF,
 }
@@ -353,7 +356,18 @@ function face(
       high *
         clamp(up + (noise2(p.s / 15 + v, k * 9.1) - 0.5) * 0.16, 0.08, 0.92)
     o += (y - last) * f.lean + 0.15 + hash(n + k * 7) * 0.35
-    out.push([o + rib, y, tone(k + 2), KIND.rock])
+    // A low bank is grass with rocks in it, not a wall with stripes.
+    const soft =
+      f === GORGE &&
+      high < 13.5 &&
+      noise2(p.s / 11 + v, k * 3.3 + 20) > 0.36 + high * 0.012
+    if (soft) o += (y - last) * 0.55
+    out.push([
+      o + rib,
+      y,
+      soft ? pick(TURF, n + k) : tone(k + 2),
+      soft ? KIND.leaf : KIND.rock,
+    ])
     const shelf =
       wide *
       (1 - 0.8 * wash) *
