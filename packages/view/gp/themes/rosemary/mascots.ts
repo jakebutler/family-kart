@@ -946,12 +946,43 @@ function duck(b: Bag, far: boolean, size: number, body: string, head: string) {
   eyes(b, far, 1.16 * k, -0.68 * k, 0.17 * k, 0.09 * k)
 }
 
+/** What swimmers see of a duck: two orange feet. */
+function paddles(b: Bag, far: boolean, k: number) {
+  if (far) return
+  b.sway = 0.2
+  for (const s of [-1, 1]) {
+    b.tube(
+      '#ff8a1e',
+      s * 0.35 * k,
+      -0.1,
+      0,
+      0.1 * k,
+      s * 0.4 * k,
+      -0.75 * k,
+      0.2 * s,
+      0.08 * k,
+      5,
+    )
+    b.box(
+      '#ff8a1e',
+      s * 0.4 * k,
+      -0.8 * k,
+      -0.2 * k + 0.2 * s,
+      0.6 * k,
+      0.12 * k,
+      0.8 * k,
+    )
+  }
+  b.sway = 0
+}
+
 /** Mother leads in a yellow vest, and holds up the sign. */
 export const ducks: Make = (far) => {
   const o = root()
   const mum = named(
     joint(o, 0, 0, -2.4, (b) => {
       duck(b, far, 1.7, '#c9a06c', '#2f8f5a')
+      paddles(b, far, 1.3)
       for (const z of [0.6, 0])
         b.tube(
           '#e8ff3a',
@@ -977,9 +1008,10 @@ export const ducks: Make = (far) => {
   void mum
   for (let i = 0; i < 5; i++)
     named(
-      joint(o, Math.sin(i * 2) * 0.3, 0, -0.6 + i * 1.1, (b) =>
-        duck(b, far, i === 4 ? 0.62 : 0.8, '#ffdc3a', '#ffdc3a'),
-      ),
+      joint(o, Math.sin(i * 2) * 0.3, 0, -0.6 + i * 1.1, (b) => {
+        duck(b, far, i === 4 ? 0.62 : 0.8, '#ffdc3a', '#ffdc3a')
+        paddles(b, far, 0.6)
+      }),
       `d${i}`,
     )
   return o

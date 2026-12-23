@@ -200,6 +200,11 @@ const RIGHT_W: Keys = [
   [92, 9.5],
   [142, 9.5],
   [156, 19.5],
+  [170, 19.5],
+  // Room to land: the street bends away under the first trampoline.
+  [182, 21.4],
+  [196, 21.4],
+  [210, 19.5],
   [232, 19.5],
   [242, 9.5],
   [256, 14],
@@ -488,18 +493,13 @@ const STREET_LIFE: GpHazardPlan[] = [
     warn: 1.2,
     lap0: 2,
   },
-  // Trampolines in the front gardens. The street bends left under the first
-  // jump, so that one stands further in.
-  ...[
-    [176, 14.2],
-    [195, 15],
-    [214, 15],
-  ].map(([s, lat]): GpHazardPlan => ({
+  // Trampolines in the front gardens.
+  ...[176, 195, 214].map((s): GpHazardPlan => ({
     kind: 'spring',
     look: 'trampoline',
     cheer: 'Boing!',
     s,
-    lat,
+    lat: 15,
     r: 2.3,
     power: 9,
   })),

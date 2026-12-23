@@ -2,6 +2,7 @@
 import { hash, KIND } from '../../mesh'
 import { ball, lathe, pipe, plate } from '../../shapes'
 import type { Draw, Stage } from '../../stage'
+import { patch, trail } from './draw'
 import { CHALK, CREAM, GOLD, INK, NAVY, RED, ROYAL, WOOD } from './palette'
 
 const CANDY = ['#ff4f7b', '#ffc531', '#37c6d6', '#8d6be0', '#5fd06a', '#ff8a2e']
@@ -526,6 +527,52 @@ const bottle: Draw = (b, far) => {
   b.rework(from, (v) => v.set(v.y - 1.6, 0.7 + v.x, v.z))
 }
 
+/** A fish of coloured stones on the bed, as long as three karts. */
+function stoneFish(stage: Stage, s: number, lat: number, k: number) {
+  const n = 9
+  const c = CANDY[k % 6]
+  const at = { lift: 0.05, far: false, glow: 0.12, step: 1.1 }
+  for (let i = 0; i < n; i++) {
+    const half = 1.7 * Math.sin(((i + 0.6) / n) * Math.PI) ** 0.7
+    const from = s + i
+    patch(
+      stage,
+      from,
+      from + 0.94,
+      lat - half,
+      lat + half,
+      i % 2 ? c : '#fff6e2',
+      at,
+    )
+  }
+  for (const [o, half] of [
+    [0.3, 0.7],
+    [1.2, 1.3],
+    [2.1, 1.8],
+  ])
+    patch(stage, s - o - 0.9, s - o, lat - half, lat + half, c, at)
+  patch(stage, s + 6.8, s + 7.6, lat - 0.9, lat - 0.3, INK, {
+    ...at,
+    lift: 0.07,
+  })
+}
+
+/** Somebody laid out pebbles by colour. It must have taken all summer. */
+function mosaic(stage: Stage) {
+  for (const [k, c] of ['#ff8f7a', '#ffd24a', '#5fe0c4', '#b79cf0'].entries())
+    trail(
+      stage,
+      856,
+      1006,
+      (s) => -3.4 + 4.6 * Math.sin(s / 8.5 + (k * Math.PI) / 2),
+      0.95,
+      c,
+      { lift: 0.035 + k * 0.004, glow: 0.12, step: 2 },
+    )
+  for (const [k, s] of [866, 890, 914, 956, 980].entries())
+    stoneFish(stage, s, k % 2 ? 4.6 : -9, k)
+}
+
 /** Things that somebody will be missing. */
 export function finds(stage: Stage) {
   const put = (
@@ -559,8 +606,9 @@ export function finds(stage: Stage) {
   stage.lamp({ ...gold, y: gold.y + 3 }, '#ffcf5a', 12, 1.6, 0)
   for (const [i, s] of [866, 906, 938, 976].entries())
     put(s, [-8.4, 4.2, -9.6, 4.6][i], boat(i), 0.4 - i * 0.25, 0.95, -0.1)
+  mosaic(stage)
   // Marbles and flowers fill the edges of the way.
-  for (let s = 860, i = 0; s < 996; s += 4.6, i++) {
+  for (let s = 860, i = 0; s < 1006; s += 4.6, i++) {
     const side = i % 2 ? 1 : -1
     const wide = side < 0 ? 8.2 + hash(i * 3) * 2.6 : 5.6 + hash(i * 5) * 3.4
     if (hash(i * 7.7) < 0.42)

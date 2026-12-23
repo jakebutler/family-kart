@@ -189,6 +189,8 @@ function hill(stage: Stage) {
       const lean = (hash(letter * 3 + line) - 0.5) * 0.1
       for (const b of stage.plot.at(84)) {
         b.foot = 1
+        // Bright enough for the haze of the evening, and lit at night.
+        b.glow = 0.4
         b.box(
           CHALK,
           x + (y - base) * lean,
@@ -200,6 +202,7 @@ function hill(stage: Stage) {
           { z: -lean },
         )
         b.foot = 0.8
+        b.glow = 0
       }
       if (row === 4)
         stage.plot

@@ -580,7 +580,7 @@ function clutter(stage: Stage) {
     )
   // Gnomes and flamingos keep watch over the gardens.
   for (let i = 0; i < 9; i++) {
-    const at = stage.site(164 + i * 8, 22.2 + hash(i) * 2)
+    const at = stage.site(164 + i * 8, 23.4 + hash(i) * 1.6)
     at.y = Math.max(at.y, at.p.y)
     stage.close(
       at,
@@ -688,7 +688,7 @@ export function street(stage: Stage) {
       )
     }
   for (let s = R.gardens[0] + 8; s < R.gardens[1] - 4; s += 9.5) {
-    const at = stage.onRoad(s, 19.2)
+    const at = stage.onRoad(s, stage.sample(s).rightW - 0.3)
     at.y += 0.3
     stage.stand(at, (b, far) => bush(b, far, s), 0.7)
   }
