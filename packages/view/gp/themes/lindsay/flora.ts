@@ -367,6 +367,8 @@ export function* plant(stage: Stage) {
         const c = s > 1000 && s < 1200 ? close * 1.45 : close
         const level = c < 6 ? 3 : c < 13 ? 2 : c < 27 ? 1 : 0
         const fine = Math.max(0, level - (caps.phone ? 1 : 0)) as Detail
+        // A phone draws nothing but the far ones: round beside the road.
+        const plain = caps.phone && c < 14 ? 1 : 0
         const wild = close > 110
         if (caps.phone && close > 60 && (i + j) % 2) continue
         const tall =
@@ -395,7 +397,7 @@ export function* plant(stage: Stage) {
           else
             orangeTree(
               b,
-              b === far ? 0 : fine,
+              b === far ? plain : fine,
               tall,
               seed,
               b === far && close > 20,
@@ -452,7 +454,7 @@ export function* plant(stage: Stage) {
       const at = stage.onRoad(s, (bl.lat0 + bl.lat1) / 2)
       land.cast(at.x, at.z, 2.2, 2, 0.4)
       stage.stand({ ...at, y: at.y + 0.6 }, (b, far) =>
-        orangeTree(b, far ? 0 : 3, 5, s),
+        orangeTree(b, far ? (caps.phone ? 1 : 0) : 3, 5, s),
       )
     }
   }
