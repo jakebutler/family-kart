@@ -70,7 +70,7 @@ On the free plan the service sleeps after 15 idle minutes and takes about a minu
 What to expect from the six Grand Prix courses there:
 
 - **The computer at the TV does the work.** It runs the race and draws the picture, just as at home. Render only serves the pages and passes messages on, so the free plan's tenth of a processor is enough. In a test with a host and four phones the service used 3% of one core, 74 MB of memory and about 165 MB of traffic per hour. The free plan includes 5 GB a month.
-- **Pages load fast.** The whole game is under 1 MB of compressed downloads, a course is about 50 to 250 KB, and a browser keeps them for the next visit.
+- **Pages load fast.** Everything together is about 2 MB of compressed downloads. A phone needs well under 1 MB for the first race and about 300 KB for each further course, and the browser keeps them for the next visit.
 - **Phones draw their own view** when the race is sent to them. Older phones draw a simpler picture.
 - **Wake it up first.** Open the page a few minutes before everybody arrives. A session lasts four hours.
 - **At home, the Mac launcher is still the better choice**: no round trip over the internet, no sleeping server, no sign-in.
