@@ -35,6 +35,7 @@ export type Cue =
   | 'clash'
   | 'pass'
   | 'corner'
+  | 'stunt'
   | 'skid'
   | 'ring'
   | 'honk'
@@ -306,6 +307,11 @@ function effects(ctx: AudioContext) {
       case 'corner':
         sweep(420, 2100, 0.36, 0.17)
         ripple([67, 74], 'marimba', 0.15, 0.06, 0.26)
+        break
+      case 'stunt':
+        sweep(500, 3200, 0.42, 0.2)
+        ripple([67, 72, 76, 79, 84], 'marimba', 0.15, 0.045, 0.3)
+        note('chime', 88, 0.1, 0.24, 0.5, side)
         break
       case 'skid':
         note('chirp', 70 + color, 0.17, 0, 0.3, side, -4)
