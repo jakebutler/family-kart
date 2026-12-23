@@ -5,37 +5,37 @@ export const gpCourses = {
   falls: {
     name: 'Snoqualmie Falls GP',
     place: 'Snoqualmie',
-    tease: 'Shoot the rapids, leap off the falls and fly.',
+    tease: 'Shoot the rapids and fly off the falls',
     color: '#5fe0c0',
   },
   lindsay: {
     name: 'Citrus Crossing GP',
     place: 'Lindsay',
-    tease: 'Dodge runaway giant oranges. The last lap freezes over.',
+    tease: 'Dodge giant oranges before the big freeze',
     color: '#ffa531',
   },
   francisco: {
     name: 'Japantown GP',
     place: 'San Francisco',
-    tease: 'Spiral up the pagoda and glide past the Golden Gate.',
+    tease: 'Climb the pagoda, glide by the Golden Gate',
     color: '#ff8fc4',
   },
   longbeach: {
     name: 'Retro Row GP',
     place: 'Long Beach',
-    tease: 'Leap off the Queen Mary and ride inside a giant wave.',
+    tease: 'Leap off the Queen Mary into a giant wave',
     color: '#ff6f91',
   },
   segundo: {
     name: 'Jetstream Junction GP',
     place: 'El Segundo',
-    tease: 'Drive through a jumbo jet, then chase one into the sky.',
+    tease: 'Race through a jumbo jet and take off',
     color: '#6fc6ff',
   },
   rosemary: {
     name: 'Rosemary Row GP',
     place: 'Murrieta',
-    tease: 'Beat the giant goalkeeper and slide into home plate.',
+    tease: 'Beat a giant goalkeeper, slide into home',
     color: '#a5e34f',
   },
 } as const

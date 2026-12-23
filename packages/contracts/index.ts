@@ -65,6 +65,19 @@ export type Status = {
   balloons?: number
   battleItem?: 'Bubble' | 'Shield' | 'Ribbon' | null
   heat?: number
+  /** How this driver stands in a Grand Prix Cup. */
+  cup?: {
+    name: string
+    race: number
+    races: number
+    /** Missing until the first race is over. */
+    place?: number
+    points: number
+    gained: number
+    /** Places won or lost in the last race. */
+    moved: number
+    done: boolean
+  }
   result?: string
   remote?: boolean
   party?: boolean

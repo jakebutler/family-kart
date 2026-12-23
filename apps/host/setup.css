@@ -525,13 +525,15 @@
   margin-bottom: 0;
   font-weight: 700;
 }
-#confetti {
+#confetti,
+.confetti {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
-#confetti i {
+#confetti i,
+.confetti i {
   position: absolute;
   top: -5%;
   width: 1vw;
@@ -544,7 +546,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #confetti {
+  #confetti,
+  .confetti {
     display: none;
   }
 }

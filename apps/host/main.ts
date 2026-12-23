@@ -1,15 +1,29 @@
 import { soloRecord, soloResult, levelName } from './solo'
 import { setLobbyScene } from './art'
-import { Passport, destination, stops, type Stop } from './passport'
+import { Passport, stopAt, stops, type Stop } from './passport'
 import { openTrip, stampMessage } from './roadtrip'
 import { Trial } from './trial'
 import { confirmGame } from './confirm'
 import { Replay } from './replay'
 import { music } from './music'
 import { coursePackets } from '../../packages/contracts/course'
-import { options, setup, circuits, saveOptions, type Options } from './setup'
+import {
+  options,
+  setup,
+  roadOf,
+  saveOptions,
+  titleOf,
+  type Key,
+  type Options,
+} from './setup'
+import { gpOn, gpRename } from './gp-courses'
+import { Tally } from './gp-tally'
+import { GrandTrial, staffGhost } from './gp-trial'
+import { TourHost, tourRoute } from './tour'
+import { TourShow, type Waiting } from './tour-show'
 import { CupHost } from './cup'
 import { Rival } from '../../packages/sim/rivals'
+import { CUPS } from '../../packages/sim/tour'
 import {
   arenaOrder,
   arenaBot,
@@ -53,6 +67,7 @@ import type { Track } from '../../packages/view'
 import './style.css'
 import './cockpit.css'
 import './solo.css'
+import './gp-trial.css'
 import { guide, readCourse } from './copilot'
 import { gpAllowed } from './gp-flag'
 import {
@@ -60,11 +75,14 @@ import {
   drainGp,
   enterGp,
   fillGpStatus,
+  gpClass,
   gpCountShown,
   gpCpu,
   gpGoLabel,
+  gpHash,
   gpKeyboard,
   gpName,
+  gpPendingTune,
   gpNeedsNeutral,
   gpPadInput,
   gpSetHelp,
@@ -124,6 +142,13 @@ let settings = options(query),
   splitDemo = false,
   pending = false
 let trial: Trial | undefined
+/** The Grand Prix Cup and the show between its races. */
+const tour = new TourHost()
+const show = new TourShow((name) => play(name))
+/** Counts for the awards of the current Grand Prix race. */
+let tally = new Tally()
+/** The current Grand Prix time trial, if there is one. */
+let run: GrandTrial | undefined
 const replay = new Replay()
 function replayAction(): [string, () => void][] {
   return replay.ready ? [['Watch replay', () => replay.play(track!)]] : []
@@ -140,11 +165,18 @@ let frameTime = 0,
 const solo = () => settings.mode === 'solo'
 const battle = () => settings.mode === 'battle'
 const multi = () => settings.mode === 'cup' || battle()
-const keyboardOnly = () => (solo() || battle()) && !seats.size
+/** Is this a cup across several Grand Prix courses? */
+const grand = () => settings.mode === 'cup' && gpAllowed()
+const grandTrial = () => settings.mode === 'trial' && gpOn(settings.key)
+const keyboardOnly = () =>
+  (solo() ||
+    battle() ||
+    (gpAllowed() && (settings.mode === 'cup' || settings.mode === 'trial'))) &&
+  !seats.size
 function roster() {
   const people = demo ? [demoSeat] : [...seats.keys()].sort()
   const all =
-    settings.mode !== 'trial' && (demo || settings.fill || solo())
+    settings.mode !== 'trial' && (demo || settings.fill || solo() || grand())
       ? grid
       : people
   const cpu = all.filter((i) => !people.includes(i))
@@ -155,24 +187,26 @@ function configured(all: number[], seed = 1): Race {
   r.difficulty = settings.skill
   r.hazards = settings.hazards
   if (battle()) return initArena(r)
-  if (gpSession()) configureGp(r, settings.hazards, undefined, settings.skill)
+  if (gpSession())
+    configureGp(r, settings.hazards || grandTrial(), undefined, settings.skill)
   return r
 }
 let store: Storage | null = null
 try {
   store = localStorage
 } catch {}
-const passport = new Passport(store)
+const passport = new Passport(store, gpAllowed())
 async function visit(stop: Stop, restart = false) {
   if (!loaded || pending) return
+  const key = gpRename(stop) as Key
   const keepDriver = demo
   if (phase === 'results') reset()
   if (phase !== 'lobby') return
   await applySettings(
-    { ...settings, mode: solo() ? 'solo' : 'race', key: stop, steal: false },
+    { ...settings, mode: solo() ? 'solo' : 'race', key, steal: false },
     director,
   )
-  if (keepDriver && restart && settings.key === stop && !seats.size)
+  if (keepDriver && restart && settings.key === key && !seats.size)
     await begin(true)
 }
 btn('trip').onclick = () => openTrip(passport, (id) => void visit(id))
@@ -201,9 +235,13 @@ function modeName() {
         ? 'Start trial'
         : battle()
           ? 'Start battle'
-          : settings.mode === 'cup'
-            ? tournament.label
-            : 'Start race')
+          : grand()
+            ? tour.active
+              ? tour.label
+              : 'Start cup'
+            : settings.mode === 'cup'
+              ? tournament.label
+              : 'Start race')
 }
 // Only sanitized course geometry and the render snapshot are shared. Tokens,
 // readiness and player-specific status always use the individually bound slot.
@@ -246,36 +284,35 @@ function changeView() {
   sendView(undefined, !config.remote)
   if (phase !== 'lobby' && race.karts.length) render()
 }
+/** What has to be built for these settings. */
+const worldOf = (o: Options) =>
+  o.mode === 'battle' ? 'battle' : [o.key, o.mode === 'trial'].join()
+/** Puts the road for these settings under the wheels, in either engine. */
+async function openCourse(o: Options) {
+  if (o.mode !== 'battle' && (await enterGp(o.key, o.mode === 'trial'))) {
+    setRoute(null, false)
+    gpHudCss()
+    if (o.mode === 'trial') void staffGhost(o.key, o.skill, gpClass())
+    return
+  }
+  leaveGp()
+  hideGpTune()
+  setRoute(o.mode === 'battle' ? null : roadOf(o.key), o.mode !== 'trial')
+}
 async function applySettings(next: Options, tv: boolean) {
   if (!loaded || pending || phase !== 'lobby') return
-  const changed =
-    next.mode !== settings.mode ||
-    next.key !== settings.key ||
-    next.key === 'studio'
+  const changed = worldOf(next) !== worldOf(settings) || next.key === 'studio'
   try {
-    if (next.key === 'falls' && !gpAllowed()) {
-      next = { ...next, key: 'snow' }
-      warn('Grand Prix is off. Loading Snow Circuit.')
-    }
-    const wantGp = next.mode !== 'battle' && next.key === 'falls' && gpAllowed()
-    const route =
-      next.mode === 'battle' || wantGp ? null : circuits[next.key][2]()
+    // A studio track that cannot be read must fail before anything is torn down.
+    if (next.mode !== 'battle' && !gpOn(next.key)) roadOf(next.key)
     loaded = false
     lobby()
     if (changed) {
       const view = await import('../../packages/view')
       const scale = track?.scale ?? 1
       track?.dispose()
-      if (wantGp) {
-        await enterGp()
-        await view.prepareGpView()
-        setRoute(null, false)
-        gpHudCss()
-      } else {
-        leaveGp()
-        hideGpTune()
-        setRoute(route, next.mode !== 'trial')
-      }
+      await openCourse(next)
+      if (gpSession()) await view.prepareGpView()
       track = new view.Track(el<HTMLCanvasElement>('track'))
       track.scale = scale
     }
@@ -322,7 +359,10 @@ function showSetup(initial: Options) {
     initial.mode === 'solo' && !solo() ? rememberedSkill() : initial.skill
   setup(
     { ...initial, skill },
-    (initial.mode === 'solo' || initial.mode === 'battle') && !seats.size
+    (initial.mode === 'solo' ||
+      initial.mode === 'battle' ||
+      (gpAllowed() && (initial.mode === 'cup' || initial.mode === 'trial'))) &&
+      !seats.size
       ? false
       : director,
     config.remote,
@@ -333,7 +373,7 @@ function showSetup(initial: Options) {
         return
       }
       await applySettings(next, tv)
-      if (battle() && !seats.size && !el('warn').textContent) {
+      if (!solo() && keyboardOnly() && !el('warn').textContent) {
         demoSeat = driver
         splitDemo = false
         await begin(true)
@@ -350,6 +390,7 @@ function showSetup(initial: Options) {
     },
     () => seats.size,
     demoSeat,
+    tour,
   )
   dialog.onclose = () => {
     lobby()
@@ -637,8 +678,9 @@ function send(i: number) {
       : {}),
     balloons: race.arena?.drivers[i]?.balloons ?? (battle() ? 3 : undefined),
     battleItem: race.arena?.drivers[i]?.held ?? null,
+    cup: grand() ? cupStatus(i) : undefined,
     heat:
-      settings.mode === 'cup'
+      settings.mode === 'cup' && !grand()
         ? Math.min(
             3,
             cup.completed +
@@ -662,7 +704,9 @@ function send(i: number) {
       : phase === 'lobby'
         ? d.ready
           ? 'Ready!'
-          : 'Try steering, then ready up'
+          : show.view === 'next'
+            ? 'Tap Ready for the next race'
+            : 'Try steering, then ready up'
         : phase === 'pause'
           ? d.ready
             ? 'Paused'
@@ -680,6 +724,22 @@ function send(i: number) {
 function broadcast() {
   seats.forEach((_, i) => send(i))
 }
+/** What a phone shows about the cup it is racing in. */
+function cupStatus(seat: number): Status['cup'] {
+  const row = tour.table.find((s) => s.seat === seat)
+  const after = tour.completed > 0
+  return {
+    name: tour.active ? tour.name : CUPS[settings.cup].name,
+    race:
+      phase === 'results' ? Math.max(1, tour.completed) : tour.completed + 1,
+    races: tour.count || settings.route.length,
+    place: after ? row?.place : undefined,
+    points: row?.total ?? 0,
+    gained: row?.earned ?? 0,
+    moved: row && tour.completed > 1 ? row.was - row.place : 0,
+    done: tour.finished,
+  }
+}
 function fresh(p: Phase) {
   phase = p
   epoch++
@@ -696,12 +756,13 @@ function fresh(p: Phase) {
   broadcast()
 }
 function lockedSeats() {
-  if (settings.mode !== 'cup' || !tournament.active) return null
+  if (settings.mode !== 'cup' || grand() || !tournament.active) return null
   return tournament.seats.filter((i) => !tournament.cpu.includes(i))
 }
 function lobby() {
   if (phase !== 'lobby') return
   modeName()
+  crew()
   btn('trip').disabled = !loaded || pending
   btn('garage').disabled = !loaded || pending
   const fixed = lockedSeats()
@@ -710,7 +771,7 @@ function lobby() {
       ? seats.size === 1
       : fixed
         ? fixed.join() === [...seats.keys()].sort().join()
-        : !multi() || settings.fill || seats.size >= 2
+        : !multi() || grand() || settings.fill || seats.size >= 2
   el('count').textContent = seats.size + ' / 4'
   const everyone =
     seats.size > 0 && [...seats.values()].every((d) => d.connected && d.ready)
@@ -718,7 +779,7 @@ function lobby() {
     const d = seats.get(i),
       seat = el('seat' + i)
     if (!d) seat.style.setProperty('--turn', '0')
-    seat.classList.toggle('occupied', !!d || settings.fill)
+    seat.classList.toggle('occupied', !!d || settings.fill || grand())
     seat.classList.toggle('ready', !!d?.ready)
     el('seatlabel' + i).textContent = d
       ? d.connected
@@ -732,7 +793,7 @@ function lobby() {
           : tournament.cpu.includes(i)
             ? 'CPU'
             : 'Reserved'
-        : settings.fill
+        : settings.fill || grand()
           ? solo() && seats.size
             ? 'CPU'
             : 'CPU · Join'
@@ -747,7 +808,7 @@ function lobby() {
     }
   }
   el('tip').textContent =
-    solo() && !seats.size
+    (solo() || (gpAllowed() && settings.mode === 'trial')) && !seats.size
       ? 'Start on the keyboard or scan to use one phone'
       : keyboardOnly()
         ? 'Start on the keyboard against CPUs, or scan to join'
@@ -912,9 +973,12 @@ function listen() {
         if (room.connected(i)) room.send(i, { t: 'identify' })
   })
 }
-function reset() {
+/** Back to the grid. Between the races of a cup its show stays on top. */
+function reset(keepShow: unknown = false) {
   if (pending) return
   hideGpTune()
+  tour.interrupt()
+  if (keepShow !== true) show.close()
   cup.interrupt()
   cup = tournament
   resultBySeat.clear()
@@ -925,6 +989,7 @@ function reset() {
   resuming = false
   race = createRace([])
   trial = undefined
+  run = undefined
   el('shade').hidden = true
   el('game').hidden = true
   el('lobby').hidden = false
@@ -954,6 +1019,7 @@ function stage() {
   btn('pause').hidden = false
   if (gpSession()) gpHudReset()
   race.karts.forEach(hud)
+  show.close()
 }
 async function begin(isDemo: boolean) {
   if (!loaded || pending || (!isDemo && btn('start').disabled)) return
@@ -964,7 +1030,17 @@ async function begin(isDemo: boolean) {
   pending = true
   try {
     let seed = crypto.getRandomValues(new Uint32Array(1))[0]
-    if (settings.mode === 'cup') {
+    if (grand()) {
+      if (!tour.active)
+        await tour.start(
+          settings.cup,
+          settings.route,
+          settings.skill,
+          settings.hazards,
+          isDemo ? demoSeat : null,
+        )
+      seed = await tour.begin(isDemo ? demoSeat : null)
+    } else if (settings.mode === 'cup') {
       if (
         cup.active &&
         !demo &&
@@ -999,6 +1075,7 @@ async function begin(isDemo: boolean) {
       people.some((i) => !seats.get(i)?.ready || !seats.get(i)?.connected)
     ) {
       cup.interrupt()
+      tour.interrupt()
       throw Error('All drivers must be ready.')
     }
     warn('')
@@ -1009,8 +1086,23 @@ async function begin(isDemo: boolean) {
     resultBySeat.clear()
     rivals.clear()
     race = configured(all, seed)
+    tally = new Tally()
+    homeAt = 0
     trial = undefined
-    if (settings.mode === 'trial') {
+    run = undefined
+    if (grandTrial()) {
+      run = new GrandTrial(
+        store,
+        settings.key,
+        settings.skill,
+        gpHash(),
+        all[0],
+        await staffGhost(settings.key, settings.skill, gpClass()),
+        !gpPendingTune(),
+      )
+      run.before(race)
+      run.show(race)
+    } else if (settings.mode === 'trial') {
       const bytes = new TextEncoder().encode(JSON.stringify(course))
       const key = Array.from(
         new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
@@ -1026,7 +1118,7 @@ async function begin(isDemo: boolean) {
       )
       trial.update(race)
     }
-    race.views = demo && splitDemo && !trial ? all : people
+    race.views = demo && splitDemo && !trial && !run ? all : people
     race.cpu = cpu
     for (const i of cpu) rivals.set(i, new Rival(settings.skill))
     qualifies =
@@ -1253,30 +1345,144 @@ async function recordCup() {
   ])
   celebrate()
 }
+/** Who drove this seat in the last race. */
+const whoDrove = (seat: number) =>
+  tour.races.at(-1)?.humans.includes(seat) ? 'Player ' + (seat + 1) : 'CPU'
+let showTimer = 0
+/** Moves the show along by itself. Phones have no button for it. */
+function later(view: string, run: () => void, ms: number) {
+  clearTimeout(showTimer)
+  showTimer = window.setTimeout(() => show.view === view && run(), ms)
+}
+async function recordTour() {
+  const humans = race.karts.map((k) => k.seat).filter((i) => !rivals.has(i))
+  try {
+    await tour.commit(race, humans, tally.deeds)
+  } catch (e) {
+    warn(String(e))
+    reset()
+    return
+  }
+  for (const s of tour.table)
+    resultBySeat.set(
+      s.seat,
+      (s.finish ? places[s.finish - 1] : 'Out of time') +
+        ' · +' +
+        s.earned +
+        (s.earned === 1 ? ' point' : ' points'),
+    )
+  broadcast()
+  const go = tour.finished ? podium : nextRace
+  await show.results(tour, whoDrove, [
+    { label: tour.finished ? 'To the podium' : 'Next race', run: go },
+    { label: 'Lobby', run: reset },
+  ])
+  if (tour.finished || seats.size) later('table', go, 9000)
+}
+/** Loads the next course behind its card, while everyone gets ready. */
+async function nextRace() {
+  clearTimeout(showTimer)
+  if (pending || !tour.active || tour.finished) return
+  if (!tour.kept) warn('')
+  show.next(tour, [
+    { label: 'Start race', run: startNext, id: 'tourGo' },
+    { label: 'Lobby', run: reset },
+  ])
+  reset(true)
+  crew()
+  // Let the card appear before the course takes the processor.
+  await new Promise((done) => setTimeout(done, 420))
+  if (show.view !== 'next') return
+  await applySettings({ ...settings, key: tour.key! }, director)
+}
+const startNext = () => {
+  splitDemo = false
+  void begin(!seats.size)
+}
+/** Updates the seats on the next-race card. Starts once every phone is ready. */
+function crew() {
+  if (show.view !== 'next') return
+  const phones = [...seats.values()]
+  const waiting = grid.map<Waiting>((seat) => {
+    const d = seats.get(seat)
+    return {
+      seat,
+      phone: !phones.length
+        ? seat === demoSeat
+          ? 'ready'
+          : null
+        : d
+          ? !d.connected
+            ? 'away'
+            : d.ready
+              ? 'ready'
+              : 'waiting'
+          : null,
+    }
+  })
+  const open = loaded && !pending && settings.key === tour.key
+  const everyone = phones.every((d) => d.connected && d.ready)
+  show.crew(
+    tour,
+    waiting,
+    !open
+      ? 'Getting the course ready…'
+      : !phones.length
+        ? 'Press Enter to race'
+        : everyone
+          ? 'Here we go!'
+          : 'Tap Ready on your phone. Join any time with code ' + room.code,
+    open && everyone,
+  )
+  if (open && everyone && phones.length) later('next', startNext, 1400)
+  else clearTimeout(showTimer)
+}
+function podium() {
+  clearTimeout(showTimer)
+  for (const s of tour.table)
+    resultBySeat.set(
+      s.seat,
+      (s.place === 1
+        ? 'You won the cup!'
+        : places[s.place - 1] + ' in the cup') +
+        ' · ' +
+        s.total +
+        ' points',
+    )
+  broadcast()
+  void show.podium(tour, whoDrove, tour.awards, [
+    { label: 'Finish', run: () => void endTour(false) },
+    { label: 'Another cup', run: () => void endTour(true) },
+  ])
+}
+async function endTour(again: boolean) {
+  await tour.end()
+  reset()
+  const route = tourRoute(settings.cup, false)
+  await applySettings({ ...settings, route, key: route[0] }, director)
+  if (again) showSetup(settings)
+}
 function results() {
   if (phase === 'results') return
   fresh('results')
   if (qualifies && race.karts.every((k) => k.finish !== null)) stats.races++
   play('win')
+  const stop = stopAt(settings.key)
   const mark = passport.finish(settings.key, race)
-  const trip =
-    mark && destination(settings.key)
-      ? stampMessage(settings.key, passport, mark)
-      : ''
+  const trip = mark && stop ? stampMessage(stop, passport, mark) : ''
   const next = passport.next(settings.key)
   const visitNext: [string, () => void][] =
-    (settings.mode === 'race' || solo()) &&
-    settings.key !== 'studio' &&
-    settings.key !== 'falls'
+    (settings.mode === 'race' || solo()) && settings.key !== 'studio'
       ? [['Next · ' + stops[next], () => void visit(next, true)]]
       : []
+  if (grand()) {
+    void recordTour()
+    return
+  }
   if (settings.mode === 'cup') {
     overlay('Family cup', 'Saving heat…', '', [])
     void recordCup()
     return
-  }
-  if (gpSession()) {
-    /* Falls medals use soloRecord via the finish bridge. */
   }
   const a = race.arena
   const list = a ? arenaOrder(race) : ordered(race)
@@ -1286,9 +1492,10 @@ function results() {
         .filter((k) => k.finish !== null && k.finish === list[0].finish)
         .map((k) => k.seat)
   const outcome = solo() ? soloRecord(settings.key, settings.skill, race) : null
-  const run = trial?.finish(race)
+  const outcomeOfTrial = run?.finish()
+  const lapRecord = outcomeOfTrial ?? trial?.finish(race)
   const title =
-    run?.title ??
+    lapRecord?.title ??
     (winners.length === 0
       ? 'No finishers'
       : winners.length > 1
@@ -1309,9 +1516,9 @@ function results() {
           : clock(k.finish)
       resultBySeat.set(
         i,
-        (run ? title : winners.includes(i) ? 'You won!' : title) +
+        (lapRecord ? title : winners.includes(i) ? 'You won!' : title) +
           ' · ' +
-          detail,
+          (outcomeOfTrial?.detail ?? detail),
       )
       return (
         '<div class="line"><b style="color:' +
@@ -1329,8 +1536,10 @@ function results() {
     .join('')
   broadcast()
   overlay(
-    run
-      ? 'Time trial'
+    lapRecord
+      ? outcomeOfTrial
+        ? gpName() + ' · ' + levelName[settings.skill]
+        : 'Time trial'
       : solo()
         ? 'Single player · ' + levelName[settings.skill]
         : demo
@@ -1339,16 +1548,25 @@ function results() {
             ? 'Balloon battle'
             : 'Finish line',
     title,
-    rows +
-      (outcome
-        ? soloResult(outcome)
-        : run
-          ? '<p class="award">' + run.detail + '</p>'
-          : showAwards(race)) +
-      trip,
+    outcomeOfTrial
+      ? outcomeOfTrial.html + trip
+      : rows +
+          (outcome ? soloResult(outcome) : '') +
+          (lapRecord
+            ? '<p class="award">' + lapRecord.detail + '</p>'
+            : outcome && !race.gp
+              ? ''
+              : showAwards(race, tally)) +
+          trip,
     [
       [
-        demo ? 'Drive again' : a ? 'Battle again' : 'Race again',
+        outcomeOfTrial
+          ? 'Try again'
+          : demo
+            ? 'Drive again'
+            : a
+              ? 'Battle again'
+              : 'Race again',
         () => (demo ? begin(true) : reset()),
       ],
       ...visitNext,
@@ -1387,6 +1605,23 @@ function results() {
 }
 
 const places = ['1st', '2nd', '3rd', '4th']
+/** The time to beat, and how far ahead of it this driver is. */
+function trialHud(run: GrandTrial, pane: HTMLElement) {
+  const place = pane.querySelector<HTMLElement>('.place')!
+  place.classList.add('trial-rival')
+  if (place.textContent !== run.rival) place.textContent = run.rival
+  let split = pane.querySelector<HTMLElement>('.trial-split')
+  if (!split) {
+    split = document.createElement('b')
+    split.className = 'trial-split'
+    pane.append(split)
+  }
+  const live = !!run.split && performance.now() < run.split.until
+  split.hidden = !live
+  if (!live) return
+  split.classList.toggle('good', run.split!.good)
+  if (split.textContent !== run.split!.text) split.textContent = run.split!.text
+}
 function hud(k: Race['karts'][number]) {
   const i = k.seat,
     pane = el('pane' + i)
@@ -1422,6 +1657,7 @@ function hud(k: Race['karts'][number]) {
   }
   if (race.gp) {
     gpHud(race, i, rank(race, k), pane, !rivals.has(i), !demo)
+    if (run) trialHud(run, pane)
     set(
       '.over',
       k.retired
@@ -1508,6 +1744,87 @@ let last = 0,
   acc = 0,
   awaitingStartUntil = 0
 const lastInput = new Map<number, Input>()
+/** Drives the rest of the race at once. For tests. */
+function finishNow() {
+  if (!race.gp || (phase !== 'race' && phase !== 'countdown')) return false
+  autopilot = true
+  const inputs = new Map<number, Input>()
+  while (race.gp.flow === 'countdown') {
+    stepGpHost(race, inputs)
+    run?.update(race, 0)
+  }
+  if (phase === 'countdown') fresh('race')
+  awaitingStartUntil = 0
+  while (!race.done) tick(true)
+  autopilot = false
+  results()
+  return true
+}
+/** Set by tests: the computer drives everyone. */
+let autopilot = false
+/** When the last person came home, while computer drivers still race. */
+let homeAt = 0
+/** One step of the race. A quiet step makes no sound and shows no notes. */
+function tick(quiet = false) {
+  const before = race.karts.map((k) => {
+    const d = race.arena?.drivers[k.seat]
+    return {
+      held: d?.held ?? k.gift.held,
+      lives: d?.balloons,
+      bursts: k.drift?.chains ?? 0,
+    }
+  })
+  for (const k of race.karts) {
+    const ai = rivals.get(k.seat)
+    if (ai)
+      lastInput.set(
+        k.seat,
+        race.gp
+          ? gpCpu(race, k.seat, settings.skill)
+          : race.arena
+            ? arenaBot(race, k, settings.skill)
+            : ai.input(race, k),
+      )
+  }
+  if (autopilot)
+    for (const k of race.karts)
+      if (!rivals.has(k.seat))
+        lastInput.set(k.seat, gpCpu(race, k.seat, 'hard'))
+  run?.before(race)
+  if (race.gp) stepGpHost(race, lastInput)
+  else if (race.arena) stepArena(race, lastInput)
+  else step(race, lastInput, settings.mode === 'cup' ? cup.onSwap : undefined)
+  if (race.gp) {
+    tally.update(race)
+    run?.update(race, performance.now())
+    if (quiet) return
+    drainGp(race, play)
+    gpNotes(race)
+    if (race.gp.events.some((e) => e.kind === 'finalLap'))
+      gpBanner('FINAL LAP', 1600)
+    else if (race.gp.events.some((e) => e.kind === 'lap'))
+      gpBanner('LAP ' + (race.gp.leaderLap || 2), 1200)
+  }
+  trial?.update(race)
+  replay.capture(race)
+  keyboardUse = false
+  lastInput.forEach((input) => {
+    if (input.use) input.use = false
+  })
+  race.karts.forEach((k, index) => {
+    const d = race.arena?.drivers[k.seat],
+      prev = before[index]
+    const held = d?.held ?? k.gift.held
+    if (prev.held !== held || prev.lives !== d?.balloons) {
+      if (!demo) send(k.seat)
+      if (prev.lives !== d?.balloons) play('pop', k.seat)
+      else if (!rivals.has(k.seat))
+        play(held ? 'pickup' : (prev.held ?? 'pickup'), k.seat)
+    }
+    if ((k.drift?.chains ?? 0) > prev.bursts && !rivals.has(k.seat))
+      play('boost', k.seat)
+  })
+}
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (audio)
@@ -1552,6 +1869,7 @@ function frame(now: number) {
             lastInput.set(k.seat, gpCpu(race, k.seat, settings.skill))
         }
         stepGpHost(race, lastInput)
+        run?.update(race, now)
         drainGp(race, play)
         acc--
         steps++
@@ -1632,59 +1950,9 @@ function frame(now: number) {
     }
     let steps = 0
     while (acc >= 1 && !race.done && steps < 5) {
-      const before = race.karts.map((k) => {
-        const d = race.arena?.drivers[k.seat]
-        return {
-          held: d?.held ?? k.gift.held,
-          lives: d?.balloons,
-          bursts: k.drift?.chains ?? 0,
-        }
-      })
-      for (const k of race.karts) {
-        const ai = rivals.get(k.seat)
-        if (ai)
-          lastInput.set(
-            k.seat,
-            race.gp
-              ? gpCpu(race, k.seat, settings.skill)
-              : race.arena
-                ? arenaBot(race, k, settings.skill)
-                : ai.input(race, k),
-          )
-      }
-      if (race.gp) stepGpHost(race, lastInput)
-      else if (race.arena) stepArena(race, lastInput)
-      else
-        step(race, lastInput, settings.mode === 'cup' ? cup.onSwap : undefined)
-      if (race.gp) {
-        drainGp(race, play)
-        gpNotes(race)
-        if (race.gp.events.some((e) => e.kind === 'finalLap'))
-          gpBanner('FINAL LAP', 1600)
-        else if (race.gp.events.some((e) => e.kind === 'lap'))
-          gpBanner('LAP ' + (race.gp.leaderLap || 2), 1200)
-      }
-      trial?.update(race)
-      replay.capture(race)
+      tick()
       acc--
       steps++
-      keyboardUse = false
-      lastInput.forEach((input) => {
-        if (input.use) input.use = false
-      })
-      race.karts.forEach((k, index) => {
-        const d = race.arena?.drivers[k.seat],
-          prev = before[index]
-        const held = d?.held ?? k.gift.held
-        if (prev.held !== held || prev.lives !== d?.balloons) {
-          if (!demo) send(k.seat)
-          if (prev.lives !== d?.balloons) play('pop', k.seat)
-          else if (!rivals.has(k.seat))
-            play(held ? 'pickup' : (prev.held ?? 'pickup'), k.seat)
-        }
-        if ((k.drift?.chains ?? 0) > prev.bursts && !rivals.has(k.seat))
-          play('boost', k.seat)
-      })
     }
     if (acc >= 1) {
       acc %= 1
@@ -1697,6 +1965,18 @@ function frame(now: number) {
           send(k.seat)
           event('Finish P' + (k.seat + 1))
         }
+    // Nobody wants to watch the computer finish. Once every person is home and
+    // has seen it, the rest of the race runs at once.
+    if (
+      race.gp &&
+      !race.done &&
+      race.karts.every((k) => !active(k) || rivals.has(k.seat))
+    ) {
+      homeAt ||= now
+      const until = performance.now() + 9
+      if (now - homeAt > 2600)
+        while (!race.done && performance.now() < until) tick(true)
+    }
     if (race.done) results()
   }
   const seconds = (race.deadline - (race.tick * 1000) / HZ) / 1000
@@ -1707,9 +1987,11 @@ function frame(now: number) {
         : gpSession()
           ? gpName()
           : course?.name || 'Snow Circuit'
-      : race.arena || seconds <= 45
-        ? Math.max(0, Math.ceil(seconds)) + ' s left'
-        : clock((race.tick * 1000) / HZ).slice(0, -1)
+      : run
+        ? clock(run.ms).slice(0, -1)
+        : race.arena || seconds <= 45
+          ? Math.max(0, Math.ceil(seconds)) + ' s left'
+          : clock((race.tick * 1000) / HZ).slice(0, -1)
   race.karts.forEach(hud)
   if (race.views?.length === 3)
     el('standings').innerHTML = (race.arena ? arenaOrder(race) : ordered(race))
@@ -1854,6 +2136,7 @@ window.addEventListener('keydown', (e) => {
     phase === 'race' &&
     e.code === 'KeyS' &&
     !trial &&
+    !run &&
     !director
   ) {
     splitDemo = !splitDemo
@@ -1870,28 +2153,41 @@ window.addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause('Window hidden')
 })
+/** Picks up a Grand Prix Cup where it stopped, after a reload or a crash. */
+async function resumeTour() {
+  if (!gpAllowed() || !(await tour.load())) return
+  // A link that asks for something else wins. The cup waits in race setup.
+  if (query.get('mode') && !grand()) return
+  if (tour.finished && !grand()) {
+    await tour.end()
+    return
+  }
+  const { cup, difficulty, hazards, driver } = tour.rules!
+  settings = {
+    ...settings,
+    mode: 'cup',
+    key: tour.key!,
+    cup,
+    route: tour.keys,
+    skill: difficulty,
+    hazards,
+    fill: true,
+    steal: false,
+  }
+  demoSeat = driver ?? demoSeat
+}
 async function boot() {
+  await resumeTour()
   try {
-    if (settings.key === 'falls' && gpAllowed() && settings.mode !== 'battle') {
-      await enterGp()
-      setRoute(null, false)
-    } else {
-      if (settings.key === 'falls') settings.key = 'snow'
-      leaveGp()
-      setRoute(
-        battle() ? null : circuits[settings.key][2](),
-        settings.mode !== 'trial',
-      )
-    }
+    await openCourse(settings)
   } catch {
-    settings.key = 'snow'
+    settings.key = gpAllowed() ? 'falls' : 'snow'
     settings.steal = false
-    leaveGp()
-    setRoute(null)
-    warn('Could not load that circuit. Using Snow Circuit.')
+    await openCourse(settings)
+    warn('Could not load that circuit. Using ' + titleOf(settings.key) + '.')
   }
   try {
-    if ((await tournament.load()) && settings.mode === 'cup') {
+    if (!gpAllowed() && (await tournament.load()) && settings.mode === 'cup') {
       const saved = tournament.course()!
       if (tournament.finished) {
         overlay('Saved tournament', tournament.title, tournament.html(), [
@@ -1900,10 +2196,10 @@ async function boot() {
         ])
       } else {
         const key = saved.key as Options['key']
-        setRoute(circuits[key][2](), true)
+        setRoute(roadOf(key), true)
         settings = {
+          ...settings,
           mode: 'cup',
-          music: settings.music,
           key,
           skill: saved.difficulty as Options['skill'],
           hazards: saved.hazards,
@@ -1933,10 +2229,7 @@ async function boot() {
   event('QR visible')
   fresh('lobby')
   const view = await import('../../packages/view')
-  if (gpSession()) {
-    await view.prepareGpView()
-    gpHudCss()
-  }
+  if (gpSession()) await view.prepareGpView()
   track = new view.Track(el<HTMLCanvasElement>('track'))
   track.draw(configured(grid))
   loaded = true
@@ -1953,7 +2246,10 @@ async function boot() {
     race: () => race,
     phase: () => phase,
     gp: () => !!race.gp,
+    /** The computer drives everyone to the finish. */
+    finish: finishNow,
   }
+  if (tour.finished && grand()) podium()
   requestAnimationFrame(frame)
 }
 boot().catch((err) => {

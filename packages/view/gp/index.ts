@@ -15,6 +15,7 @@ import {
 import { stageCast } from './cast'
 import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
+import { GpGhost } from './ghost'
 import { buildGpKart, type KartView, poseKart } from './karts'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
@@ -58,6 +59,7 @@ export class GpWorld {
   private fx
   private signs: T.Mesh
   private karts: KartView[] = []
+  private ghost: GpGhost | null = null
   private chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
   private hemi = new T.HemisphereLight()
   private sun = new T.DirectionalLight()
@@ -169,6 +171,15 @@ export class GpWorld {
       this.shadow(k)
     }
     this.decals.owner = -1
+    this.ghost = GpGhost.show(
+      this.ghost,
+      this.scene,
+      race,
+      t,
+      dt,
+      this.surface,
+      this.caps.phone,
+    )
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,

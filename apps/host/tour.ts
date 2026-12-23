@@ -15,7 +15,7 @@ import {
   type TourRules,
 } from '../../packages/sim/tour'
 import { cupStore, forgetCup } from './cup-storage'
-import { gpCourses, isGpKey, type GpKey } from './gp-courses'
+import { isGpKey, type GpKey } from './gp-courses'
 
 const DATABASE = 'family-kart-grand-prix'
 
@@ -226,6 +226,3 @@ export class TourHost {
     if (saved) await this.write({ previous: saved.header, next: null })
   }
 }
-
-export const courseTitle = (key: string) =>
-  isGpKey(key) ? gpCourses[key].name : key

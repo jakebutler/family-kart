@@ -273,7 +273,9 @@ const prizes: Prize[] = [
  * One kind award for every driver, for what they did best next to the rest.
  * People choose first, so that no computer takes a prize from them.
  */
-export function tourAwards(races: readonly TourRace[]): TourAward[] {
+export function tourAwards(
+  races: readonly Pick<TourRace, 'deeds' | 'humans'>[],
+): TourAward[] {
   const all = [0, 1, 2, 3]
   const total = all.map((seat) => {
     const sum = noDeeds()
