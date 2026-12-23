@@ -13,6 +13,7 @@ import {
 import { clamp, ease, hash } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
+import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
 import { butterfly, gull, swimmer, traveller, whale } from './critters'
 import { across, between, C } from './draw'
@@ -48,17 +49,20 @@ const TURN = Math.PI * 2
  * The departures. While a jet can touch karts its place comes from the race.
  * Before that it rolls out of its hangar; afterwards it climbs into the haze.
  */
-function departures(stage: Stage, phone: boolean) {
+function* departures(stage: Stage, phone: boolean) {
   const { track } = stage
   const { seat } = hangarLine(stage)
   const defs = track.hazards.filter((h) => h.look?.startsWith('jet'))
-  const planes = new Map(
-    defs.map((d, i) => {
-      const a = actor(jet(FLEET[i % FLEET.length]), phone, 24)
-      a.rig.shine.value = 0.55
-      return [d.id, { a, d, run: 0, last: new T.Vector3(), yaw: 0 }]
-    }),
-  )
+  const waiting = (d: (typeof defs)[number], i: number) => {
+    const a = actor(jet(FLEET[i % FLEET.length]), phone, 24)
+    a.rig.shine.value = 0.55
+    return { a, d, run: 0, last: new T.Vector3(), yaw: 0 }
+  }
+  const planes = new Map<number, ReturnType<typeof waiting>>()
+  for (const [i, d] of defs.entries()) {
+    planes.set(d.id, waiting(d, i))
+    yield 'jet'
+  }
   const pose = (p: GpHazardPose, f: Frame) => {
     const one = planes.get(p.id)
     if (!one) return
@@ -611,18 +615,16 @@ function digits(b: Parameters<typeof blockText>[0], n: string) {
       )
 }
 
-export function cast(stage: Stage, phone: boolean): Cast {
-  const jets = departures(stage, phone)
-  const solo = [
-    carousel(stage, phone),
-    belt(stage, phone),
-    taxi(stage, phone),
-    banner(phone),
-    butterflies(stage, phone),
-    fishes(stage, phone),
-    ...life(stage, phone),
-  ]
+/** Built in steps, as phones wait for an answer meanwhile. */
+export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
+  const jets = yield* departures(stage, phone)
+  const solo = [carousel(stage, phone), belt(stage, phone), taxi(stage, phone)]
+  yield 'belts'
+  solo.push(banner(phone), butterflies(stage, phone), fishes(stage, phone))
+  yield 'butterflies'
+  solo.push(...(yield* life(stage, phone)))
   const finale = launch(phone)
+  yield 'rocket'
   const idle: Actor[] = [...jets.actors, ...solo.map((o) => o.a), ...finale.all]
   const base = castRoles(stage.track, phone, roles, {
     actors: idle,

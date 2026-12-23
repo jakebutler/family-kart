@@ -1106,16 +1106,25 @@ export function tower(b: Bag, far: boolean) {
   b.glow = 0
 }
 
-export function terminal(stage: Stage) {
+export function* terminal(stage: Stage) {
   shell(stage)
+  yield 'shell'
   portal(stage)
+  yield 'portal'
   ceiling(stage)
+  yield 'ceiling'
   machinery(stage)
+  yield 'machinery'
   balcony(stage)
+  yield 'balcony'
   strips(stage, H0 + 1, 9.6, 21, 17.2, [C.yellow, '#262b34'])
+  yield 'strips'
   strips(stage, H1 + 0.6, 10, FIELD, 15.4, [C.yellow, '#262b34'])
+  yield 'strips'
   scanner(stage)
+  yield 'scanner'
   hallSigns(stage)
+  yield 'hallSigns'
   // Tubes along the ceiling, and a lamp over every chute.
   for (let s = H0 + 6; s < H1; s += 9) {
     const p = between(stage, s)
@@ -1125,7 +1134,9 @@ export function terminal(stage: Stage) {
   stage.lamp(across(stage, 236, -6), '#5dff9a', 7, 1.6, 3)
   stage.lamp(across(stage, 236, 6), '#5dff9a', 7, 1.6, 3)
   apron(stage)
+  yield 'apron'
   boarding(stage)
+  yield 'boarding'
   for (const x of [-9, 9])
     stage.lamp(across(stage, 100, x), '#ffb347', 14, 1.6, 7)
   stage.lamp(across(stage, 96, 0), '#ffd98a', 16, 1.2, 9)

@@ -732,7 +732,7 @@ function waterTower(b: Bag, far: boolean) {
 }
 
 /** Streets of bungalows with palms, cars and lawns, as far as the haze. */
-function homes(stage: Stage) {
+function* homes(stage: Stage) {
   const walls = [
     '#f0dcb4',
     '#bfe0d8',
@@ -794,7 +794,7 @@ function homes(stage: Stage) {
     [38, 160, [-84, -20, 14, 48]],
     [-104, -36, [2, 34]],
   ] as const)
-    for (const z of zs)
+    for (const z of zs) {
       for (let x = x0; x <= x1; x += 17) {
         seed++
         // The saucer needs its lawn, and the hangars theirs.
@@ -804,10 +804,12 @@ function homes(stage: Stage) {
         if (stage.land.nearest(x, z).d < 16) continue
         lot(x, z, seed % 2 ? 0 : Math.PI, seed)
       }
+      yield 'street of homes'
+    }
 }
 
 /** Palms, lamps, benches and cars along the pavement. */
-function kerbside(stage: Stage) {
+function* kerbside(stage: Stage) {
   for (const [s, lat, tall] of [
     [6, -13.6, 11],
     [6, 13.6, 10],
@@ -829,6 +831,7 @@ function kerbside(stage: Stage) {
     )
     stage.land.cast(at.x, at.z, 2.6, 8, 0.3)
   }
+  yield 'palms'
   for (const [s, side] of [
     [12, 1],
     [36, -1],
@@ -1129,14 +1132,21 @@ function refinery(stage: Stage) {
   })
 }
 
-export function town(stage: Stage) {
+export function* town(stage: Stage) {
   shops(stage)
+  yield 'shops'
   layover(stage)
-  kerbside(stage)
+  yield 'layover'
+  yield* kerbside(stage)
+  yield 'kerbside'
   grid(stage)
-  homes(stage)
+  yield 'grid'
+  yield* homes(stage)
+  yield 'homes'
   bridge(stage)
+  yield 'bridge'
   refinery(stage)
+  yield 'refinery'
   const sauce = anywhere(stage, 66, null, -48)
   stage.stand(sauce, saucer)
   stage.lamp(sauce, '#ff9a5a', 34, 1.6, 9)

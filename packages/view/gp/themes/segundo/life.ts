@@ -285,7 +285,7 @@ function runway(stage: Stage, phone: boolean): Show {
 }
 
 /** A heavy jet follows the runway out to sea, right over everybody's heads. */
-function heavy(phone: boolean): Show {
+function heavy(_stage: Stage, phone: boolean): Show {
   const a = actor(jet(FLEET[2]), phone, 44)
   a.rig.shine.value = 0.6
   const { root } = a.rig
@@ -1055,14 +1055,11 @@ function hosts(stage: Stage, phone: boolean): Show {
   }
 }
 
-export function life(stage: Stage, phone: boolean): Show[] {
-  return [
-    hall(stage, phone),
-    runway(stage, phone),
-    heavy(phone),
-    shore(stage, phone),
-    bay(stage, phone),
-    parade(stage, phone),
-    hosts(stage, phone),
-  ]
+export function* life(stage: Stage, phone: boolean) {
+  const shows: Show[] = []
+  for (const make of [hall, runway, heavy, shore, bay, parade, hosts]) {
+    shows.push(make(stage, phone))
+    yield make.name
+  }
+  return shows
 }

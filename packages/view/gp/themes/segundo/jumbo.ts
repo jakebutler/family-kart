@@ -81,7 +81,7 @@ const mirror = (list: readonly Corner[]) => [
 const RIND = mirror(OUT)
 const LINING = [...mirror(IN)].reverse()
 
-function skin(stage: Stage) {
+function* skin(stage: Stage) {
   const { line } = hangarLine(stage)
   const n = OUT.length - 1
   // Bands of the livery, from the keel up to the crown.
@@ -190,6 +190,7 @@ function skin(stage: Stage) {
       { along: line },
     )
     // Lockers for hand luggage.
+    yield 'outer skin'
     loft(
       stage,
       TAIL + 6,
@@ -676,7 +677,7 @@ function unit(b: Bag, far: boolean, n: number) {
   b.glow = 0
 }
 
-function galley(stage: Stage) {
+function* galley(stage: Stage) {
   const { seat, line } = hangarLine(stage)
   const s0 = STAIRS - 4
   for (let i = 0; i * 4 < NOSE - s0 - 2; i++) {
@@ -686,6 +687,7 @@ function galley(stage: Stage) {
       unit(b, far, [2, 0, 1, 3, 1, 0, 3][i % 7]),
     )
   }
+  yield 'galley units'
   // The back of the wall, its top and its two ends.
   loft(
     stage,
@@ -738,7 +740,7 @@ function galley(stage: Stage) {
 }
 
 /** Sofas, a bar and lava lamps: the lounge that people still talk about. */
-function lounge(stage: Stage) {
+function* lounge(stage: Stage) {
   const { seat, line } = hangarLine(stage)
   // Its floor runs on to the windows.
   loft(
@@ -765,6 +767,7 @@ function lounge(stage: Stage) {
     () => ({ color: '#d9cdb6', glow: 0.1 }),
     { along: line, far: false },
   )
+  yield 'lounge floor'
   // The end of the deck above the slide.
   stage.stand(seat(NOSE - 1, 7.3, UPPER), (b) =>
     b.box(C.yellow, 0, -0.2, -0.4, 11, 0.5, 0.4),
@@ -858,7 +861,7 @@ export function passenger(
   b.cheer = 0
 }
 
-function cabin(stage: Stage) {
+function* cabin(stage: Stage) {
   const { seat } = hangarLine(stage)
   for (let i = 0; i < 40; i++) {
     const s = TAIL + 6 + i * 2.55
@@ -867,6 +870,7 @@ function cabin(stage: Stage) {
     // Below the lounge nobody would see them.
     if (s < STAIRS + 12)
       stage.stand(seat(s, 11.2, 0.12), (b, far) => row(b, far, i + 7))
+    if (i % 8 === 7) yield 'rows of seats'
   }
   // Lit signs hang across the aisle, and one locker has come open.
   for (const [s, above, below] of [
@@ -984,17 +988,26 @@ function weave(stage: Stage) {
   }
 }
 
-export function jumbo(stage: Stage) {
+export function* jumbo(stage: Stage) {
   const { seat } = hangarLine(stage)
   weave(stage)
-  skin(stage)
+  yield 'weave'
+  yield* skin(stage)
+  yield 'skin'
   hood(stage)
+  yield 'hood'
   limbs(stage)
+  yield 'limbs'
   visor(stage)
-  galley(stage)
-  lounge(stage)
-  cabin(stage)
+  yield 'visor'
+  yield* galley(stage)
+  yield 'galley'
+  yield* lounge(stage)
+  yield 'lounge'
+  yield* cabin(stage)
+  yield 'cabin'
   slide(stage)
+  yield 'slide'
   // Light from the ceiling, warm in the cabin and orange in the lounge.
   for (let s = TAIL + 4; s < NOSE; s += 12) {
     stage.lamp(seat(s, -4.4), '#ffd9a0', 11, 1, 6.4)

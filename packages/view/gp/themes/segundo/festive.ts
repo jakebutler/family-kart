@@ -403,7 +403,7 @@ function neon(b: Bag, far: boolean) {
       b.box('#3a4350', x, Math.max(0, x * 0.14) - 0.6, 0.2, 0.24, 4, 0.24)
 }
 
-export function festive(stage: Stage) {
+export function* festive(stage: Stage) {
   const { track } = stage
   // Garlands over Main Street, with a big golden bell or star in each.
   for (const [i, s] of [1202, 1254, 1268, 1282, 16, 30, 82].entries()) {
@@ -456,6 +456,7 @@ export function festive(stage: Stage) {
     })
     if (i % 2) stage.lamp(at, '#ffcf7a', 13, 1.1, 6)
   }
+  yield 'decorations'
   // The tree stands where the road turns into town.
   const corner = { ...anywhere(stage, 20, null, 103), s: 1212 }
   stage.stand(corner, tree)
@@ -470,6 +471,7 @@ export function festive(stage: Stage) {
   stage.stand(door, (b, far) => {
     for (const s of [-1, 1]) wreath(b, s * 12.6, y0, 2.4, 1.9, far)
   })
+  yield 'decorations'
   // Baubles under the beams of the hall, and presents that missed their belt.
   for (let s = SEGUNDO.hall[0] + 11, i = 0; s < SEGUNDO.hall[1]; s += 8, i++) {
     const p = between(stage, s)
@@ -494,6 +496,7 @@ export function festive(stage: Stage) {
       }
     })
   }
+  yield 'decorations'
   // Lights along the lockers of the jumbo, all the way to its nose.
   const { seat } = hangarLine(stage)
   for (let s = SEGUNDO.tail + 6; s < SEGUNDO.nose - 4; s += 2.6) {
@@ -505,6 +508,7 @@ export function festive(stage: Stage) {
       b.glow = 0
     })
   }
+  yield 'decorations'
   // On the roof of a hangar, where every jet has to pass it.
   const roof: Site = { ...across(stage, 534, -76), y: FIELD + 21.4 }
   stage.stand({ ...roof, yaw: between(stage, 534).yaw + Math.PI / 2 }, neon)
@@ -530,6 +534,7 @@ export function festive(stage: Stage) {
         i,
       )
   })
+  yield 'decorations'
   // A garland all along the rail of the bluff.
   for (let s = 1122; s < 1176; s += 9)
     for (const lat of [-1, 1]) {

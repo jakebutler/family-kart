@@ -69,9 +69,9 @@ function steps(b: Bag, far: boolean) {
  * Streets whose houses left when the jets came. Palms, lamps and front steps
  * are still there, and butterflies have the place to themselves.
  */
-function oldStreets(stage: Stage) {
+function* oldStreets(stage: Stage) {
   const { land } = stage
-  STREETS.forEach((path, n) => {
+  for (const [n, path] of STREETS.entries()) {
     trail(stage, path, 8.4, (k, l) =>
       hash(k * 3.1 + l) > 0.9
         ? '#a9b56a'
@@ -110,7 +110,8 @@ function oldStreets(stage: Stage) {
         }
       }
     }
-  })
+    yield 'old street'
+  }
   // A barrier that nobody has moved since.
   for (const [x, z] of [
     [-263, -154],
@@ -251,11 +252,11 @@ export function icePlant(b: Bag, far: boolean, seed: number, size = 1) {
   }
 }
 
-function dunes(stage: Stage) {
+function* dunes(stage: Stage) {
   const bed = bedOf(stage)
   let seed = 5
   // Tufts, thick near the flight and thinner beyond it.
-  for (let z = -258; z < 116; z += 6.5)
+  for (let z = -258, n = 1; z < 116; z += 6.5, n++) {
     for (let x = -318; x < -62; x += 6.5) {
       seed++
       const px = x + (hash(seed) - 0.5) * 6
@@ -279,6 +280,8 @@ function dunes(stage: Stage) {
           )
         }
     }
+    if (n % 8 === 0) yield 'dune grass'
+  }
   for (const [s, lat, long] of [
     [700, 21, 9],
     [714, 21.6, 9],
@@ -700,7 +703,7 @@ function cyclist(b: Bag, far: boolean, color: string) {
   passenger(b, far, 0, 0.7, 0.2, color.length + 3)
 }
 
-function strand(stage: Stage) {
+function* strand(stage: Stage) {
   // The path runs along the left of the road, from the camp to the bluff.
   trail(
     stage,
@@ -715,6 +718,7 @@ function strand(stage: Stage) {
     (k, l) =>
       l === 0 && k % 3 === 0 ? '#ffe08a' : k % 2 ? '#cfc9bb' : '#d8d2c4',
   )
+  yield 'path'
   const house: [number, number, string, string][] = [
     [-150, 49, '#f7f4ec', '#1fa7a0'],
     [-141, 49, '#ffb39a', '#8f3f5c'],
@@ -741,6 +745,7 @@ function strand(stage: Stage) {
     stage.stand(onBed(stage, x, 64, Math.PI / 2), (b, far) =>
       cyclist(b, far, color),
     )
+  yield 'beach houses'
   const vans: [number, number, string][] = [
     [-212, 47, '#e5382f'],
     [-203, 45, '#1fa7a0'],
@@ -1232,13 +1237,19 @@ export function seaLion(b: Bag, x: number, y: number, z: number, turn: number) {
   )
 }
 
-export function coast(stage: Stage) {
-  oldStreets(stage)
+export function* coast(stage: Stage) {
+  yield* oldStreets(stage)
+  yield 'oldStreets'
   towels(stage)
-  dunes(stage)
-  strand(stage)
+  yield 'towels'
+  yield* dunes(stage)
+  yield 'dunes'
+  yield* strand(stage)
+  yield 'strand'
   beach(stage)
+  yield 'beach'
   offshore(stage)
+  yield 'offshore'
   // A sign for pilots and one for everybody else.
   stage.notice(
     700,

@@ -109,7 +109,7 @@ function coral(b: Bag, far: boolean, seed: number) {
 }
 
 /** The wreck round the fast water, s0 to s1, open on the side of the road. */
-function seaplane(stage: Stage) {
+function* seaplane(stage: Stage) {
   const c = stage.track.currents[0]
   if (!c) return
   const s0 = c.s0 - 3
@@ -125,7 +125,7 @@ function seaplane(stage: Stage) {
     })
   const mid = (i: number, inside: boolean) =>
     ((i + 0.5) / N) * Math.PI * 2 * (inside ? -1 : 1)
-  for (const inside of [false, true])
+  for (const inside of [false, true]) {
     loft(
       stage,
       s0,
@@ -149,6 +149,8 @@ function seaplane(stage: Stage) {
       },
       { base: 0 },
     )
+    yield 'seaplane skin'
+  }
   for (let s = s0; s <= s1 + 0.1; s += 3.4) {
     const at = { ...across(stage, s, c.lateral), y: c.y }
     stage.stand(at, (b, far) => {
@@ -172,6 +174,7 @@ function seaplane(stage: Stage) {
       }
     })
   }
+  yield 'seaplane ribs'
   // Wings, floats and a propeller that has become a home.
   const wingAt = { ...across(stage, (s0 + s1) / 2 - 2, c.lateral), y: c.y }
   stage.stand(wingAt, (b, far) => {
@@ -232,6 +235,7 @@ function seaplane(stage: Stage) {
   })
   for (let s = s0; s < s1; s += 9)
     stage.lamps.add(...spot(stage, s, c.lateral, c.y + 1), '#ffe14a', 9, 1.6)
+  yield 'seaplane wings'
   const guard = { ...across(stage, s0 - 3, c.lateral - r - 3.4), y: -7.8 }
   stage.stand(guard, octopus, 0.95)
   const sign = across(stage, s0 - 1.4, c.lateral)
@@ -405,9 +409,9 @@ function pad(stage: Stage) {
   )
 }
 
-export function sea(stage: Stage) {
+export function* sea(stage: Stage) {
   let seed = 3
-  for (let s = 822; s < 1002; s += 4.6)
+  for (let s = 822; s < 1002; s += 4.6) {
     for (const side of [-1, 1]) {
       seed++
       const lat = side * (14.6 + hash(seed) * 13)
@@ -420,7 +424,12 @@ export function sea(stage: Stage) {
       const q = stage.site(s + 2, side * (17 + hash(seed * 7) * 5))
       if (q.y < -3) stage.stand(q, (b, far) => coral(b, far, mine))
     }
-  seaplane(stage)
+    if (seed % 20 < 2) yield 'kelp'
+  }
+  yield* seaplane(stage)
+  yield 'seaplane'
   lostAndFound(stage)
+  yield 'lostAndFound'
   pad(stage)
+  yield 'pad'
 }

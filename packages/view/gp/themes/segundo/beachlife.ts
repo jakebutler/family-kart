@@ -512,14 +512,21 @@ function streetArt(stage: Stage) {
   }
 }
 
-export function beachlife(stage: Stage) {
+export function* beachlife(stage: Stage) {
   streetArt(stage)
+  yield 'streetArt'
   spotters(stage)
+  yield 'spotters'
   arch(stage)
+  yield 'arch'
   camp(stage)
+  yield 'camp'
   lunch(stage)
+  yield 'lunch'
   boardwalk(stage)
+  yield 'boardwalk'
   home(stage)
+  yield 'home'
 }
 
 /**

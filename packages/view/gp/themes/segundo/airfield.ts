@@ -668,12 +668,19 @@ function masts(stage: Stage) {
   }
 }
 
-export function airfield(stage: Stage) {
+export function* airfield(stage: Stage) {
   markings(stage)
+  yield 'markings'
   lights(stage)
+  yield 'lights'
   jump(stage)
+  yield 'jump'
   sheds(stage)
+  yield 'sheds'
   sides(stage)
+  yield 'sides'
   guests(stage)
+  yield 'guests'
   masts(stage)
+  yield 'masts'
 }
