@@ -91,7 +91,7 @@ export function woodland(stage: Stage) {
     )
   }
   board(192, -1, 'QUIET: TREES THINKING', 7)
-  board(226, 1, 'MOSS: PLEASE KNOCK')
+  board(226, 1, 'MOSS: PLEASE KNOCK', 5, 0.6)
   board(326, -1, 'SQUIRRELS HAVE RIGHT OF WAY', 7.4)
   lanterns(stage, [
     [186, 1],
@@ -162,8 +162,8 @@ export function woodland(stage: Stage) {
   stage.lamp(spot(stage, 214, -56), '#ff9a4a', 14, 1.4, 1.4)
   stage.stand(spot(stage, 221, -20, 0.6), picnic)
   stage.stand(
-    spot(stage, 214, -17, 0.6),
-    (b, far) => car(b, far, '#4fae8c', 'van'),
+    spot(stage, 214, -17, 0.9, stage.land.height(214, -17) + 0.5),
+    (b, far) => car(b, far, '#ff8a3d', 'fifties'),
     1.1,
   )
 
@@ -266,6 +266,8 @@ export function woodland(stage: Stage) {
     stage.lamp(from(place, 1, 0, 2.4), '#ffb45a', 11, 1.1, 2.6)
   }
   const stall = stage.site(545, reach(stage.sample(545), 1) + 5.4)
+  // His stage of planks keeps the smallest bear above the barrier.
+  Object.assign(stall, { y: stall.p.y + 1.1 })
   stage.stand(stall, carver, 1.15)
   stage.lamp(from(stall, 0, 0, 3), '#ffcf8a', 13, 1.1, 3)
   letter(stall, 'BEARS $5. REAL ONES FREE.', 7.6, -2, 8.4, 1.36, WOOD_LONG, -1)

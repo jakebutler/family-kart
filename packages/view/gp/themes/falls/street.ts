@@ -23,6 +23,7 @@ import {
   house,
   hydrant,
   mailbox,
+  mural,
   shop,
   SHOPS,
   statue,
@@ -138,6 +139,19 @@ export function street(stage: Stage) {
       along,
     )
   }
+  // The side of the pie shop greets the town's visitors. It is not dry yet.
+  const pies = stage.site(PLOTS[0], SHOP_LAT)
+  const wall = { ...pies, y: pies.p.y + 0.14 }
+  stage.stand(wall, mural)
+  letter(
+    { ...wall, yaw: wall.yaw + Math.PI / 2 },
+    'PIE IS A VEGETABLE',
+    5.5,
+    4.58,
+    6.6,
+    1.1,
+    longSign('#8f2440'),
+  )
   extra(1, 'IF HE CAN’T, MARY CAN', 8.05, 3.62, 6, 0.95, '#a4523c')
   extra(2, 'LEFT ONES HALF PRICE', 6.7, 3.62, 7, 1, '#3f6f2a')
   extra(7, 'OTTO APPROVED', 6.4, 3.62, 5.6, 0.9, '#2f7f6a')

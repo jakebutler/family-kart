@@ -1122,6 +1122,9 @@ export function carved(b: Bag, far: boolean, tall: number, seed: number) {
 
 /** Where the bears come from. One of them is not for sale. */
 export function carver(b: Bag, far: boolean) {
+  b.kind = KIND.wood
+  b.box('#b08150', 0, -0.2, 0.4, 16, 0.4, 5.6)
+  b.box('#7a4a2c', 0, -2.2, 0.4, 15.4, 3.8, 5)
   ;[
     [-6.4, 0.6, 2.6],
     [-3.9, -0.6, 4],
