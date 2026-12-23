@@ -159,7 +159,7 @@ export function bamboo(b: Bag, far: boolean, tall: number, seed: number) {
   b.kind = KIND.plain
 }
 
-const FLORET = ['#dfe6ff', '#f6d9f2', '#c6d4ff'] as const
+const FLORET = ['#b4c6f8', '#e2b6e6', '#a3b6f4'] as const
 
 /** Hydrangeas, blue to pink. */
 export function hydrangea(
@@ -186,7 +186,7 @@ export function hydrangea(
   )
   b.kind = KIND.plain
   // Lanterns stand all along the lane: the heads catch their light.
-  if (close) b.glow = 0.1
+  if (close) b.glow = 0.05
   if (!far)
     for (let i = close ? 0 : 1; i < 6; i++) {
       const a = seed + i * (close ? 1.05 : 1.57)
@@ -204,16 +204,15 @@ export function hydrangea(
         tones[Math.floor(seed + i / 2 + 1) % 5],
       )
       if (close)
-        for (let k = 0; k < 8; k++) {
+        for (let k = 0; k < 13; k++) {
           // Spread evenly over the upper half of the head, as flat diamonds.
-          const up = 1 - (k + 0.4) / 9.5
+          const up = 1 - (k + 0.4) / 14.5
           const w = Math.sqrt(1 - up * up)
           const t = k * 2.39996 + i
           const [ct, st] = [Math.cos(t), Math.sin(t)]
-          const q = size * 0.4
-          const h = size * 0.13
+          const q = size * 0.35
+          const h = size * 0.075
           const c = ink(FLORET[(k + i) % 3])
-          b.glow = 0.2
           const at = (u: number, v: number) =>
             b.vert(
               Math.cos(a) * r + ct * w * q - st * u * h - ct * up * v * h,
@@ -222,7 +221,6 @@ export function hydrangea(
               c,
             )
           b.quad(at(-1, 0), at(0, 1), at(0, -1), at(1, 0))
-          b.glow = 0.1
         }
     }
   else
