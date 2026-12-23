@@ -24,39 +24,39 @@ const named = <O extends T.Object3D>(o: O, name: string) => {
 function shout(parent: T.Object3D, text: string, color: string, y: number) {
   return named(
     joint(parent, 0, y, 0, (b) => {
-      const k = 0.2
-      const half = (width(text) * k) / 2 + 0.5
-      const [low, high] = [0.7, 0.7 + 5 * k + 0.8]
+      const k = 0.11
+      const half = (width(text) * k) / 2 + 0.3
+      const [low, high] = [0.4, 0.4 + 5 * k + 0.5]
       b.glow = 0.55
       plate(
         b,
         '#ffffff',
         [
-          [-half, low + 0.3],
-          [-half + 0.3, low],
-          [-0.5, low],
+          [-half, low + 0.2],
+          [-half + 0.2, low],
+          [-0.3, low],
           [0, 0],
-          [0.3, low],
-          [half - 0.3, low],
-          [half, low + 0.3],
-          [half, high - 0.3],
-          [half - 0.3, high],
-          [-half + 0.3, high],
-          [-half, high - 0.3],
+          [0.15, low],
+          [half - 0.2, low],
+          [half, low + 0.2],
+          [half, high - 0.2],
+          [half - 0.2, high],
+          [-half + 0.2, high],
+          [-half, high - 0.2],
         ],
-        -0.1,
-        0.1,
+        -0.06,
+        0.06,
         color,
       )
       strokes(text, (col, row, run) =>
         b.box(
           color,
-          (col + run / 2) * k - half + 0.5,
-          high - 0.4 - (row + 0.5) * k,
-          0.14,
+          (col + run / 2) * k - half + 0.3,
+          high - 0.25 - (row + 0.5) * k,
+          0.08,
           run * k,
           k,
-          0.12,
+          0.08,
         ),
       )
       b.glow = 0
@@ -336,21 +336,6 @@ export const everlyn: Make = (far) => {
         ball(b, '#ffffff', s * 0.42, 3.4, 1.9, 0.25, 0.3, 9, 6)
         ball(b, INK, s * 0.41, 3.42, 2.09, 0.12, 0.16, 7, 5)
       }
-      // A captain's hat.
-      lathe(
-        b,
-        (j) => (j < 1 ? NAVY : '#ffffff'),
-        0,
-        3.95,
-        1.1,
-        [
-          [0.62, 0],
-          [0.62, 0.22],
-          [0.82, 0.55],
-          [0, 0.62],
-        ],
-        n,
-      )
       // Reins, in case the duck should ever listen.
       b.kind = KIND.plain
       if (!far)
@@ -361,7 +346,7 @@ export const everlyn: Make = (far) => {
             [
               [s * 0.8, 3, 1.7],
               [s * 0.9, 2.9, 0.7],
-              [s * 0.3, 3.2, 0.1],
+              [s * 0.3, 4.2, 0.9],
             ],
             0.06,
             4,
@@ -369,8 +354,26 @@ export const everlyn: Make = (far) => {
     }),
     'rock',
   )
-  const seat = named(joint(rock, 0, 2.35, -0.45), 'seat')
+  const seat = named(joint(rock, 0, 3.98, 1.1), 'seat')
+  // On top of its head: the view is better.
   child(seat, far, FAMILY.everlyn)
+  seat.scale.setScalar(1.3)
+  joint(seat, 0, 0, 0, (b) =>
+    lathe(
+      b,
+      (j) => (j < 1 ? NAVY : '#ffffff'),
+      0,
+      1.92,
+      0,
+      [
+        [0.3, 0],
+        [0.31, 0.12],
+        [0.42, 0.3],
+        [0, 0.36],
+      ],
+      far ? 6 : 12,
+    ),
+  )
   named(
     joint(seat, 0.4, 1.9, 0.1, (b) => {
       // A pool noodle is a lance if you hold it right.
@@ -378,7 +381,7 @@ export const everlyn: Make = (far) => {
     }),
     'noodle',
   )
-  shout(o, 'SPLASH!', '#8d5bd0', 5.6)
+  shout(o, 'SPLASH!', '#8d5bd0', 6.9)
   return o
 }
 /** The deck of a small platform, on which the duck stands. */

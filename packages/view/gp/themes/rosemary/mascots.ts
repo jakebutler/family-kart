@@ -579,7 +579,11 @@ export const football =
   (far) => {
     const o = root()
     named(
-      joint(o, 0, r, 0, (b) => soccerBall(b, far, 0, 0, 0, r)),
+      joint(o, 0, r, 0, (b) => {
+        // They glow a little, for the game under the lights.
+        b.glow = 0.22
+        soccerBall(b, far, 0, 0, 0, r)
+      }),
       'roll',
     )
     return o
@@ -687,7 +691,10 @@ export const keeper: Make = (far) => {
 export const pitch: Make = (far) => {
   const o = root()
   named(
-    joint(o, 0, 1.2, 0, (b) => baseball(b, far, 0, 0, 0, 1.2)),
+    joint(o, 0, 1.2, 0, (b) => {
+      b.glow = 0.22
+      baseball(b, far, 0, 0, 0, 1.2)
+    }),
     'roll',
   )
   joint(o, 0, 1.2, 0, (b) => {
@@ -815,6 +822,7 @@ export const stray: Make = (far) => {
   const n = far ? 9 : 18
   named(
     joint(o, 0, 1.5, 0, (b) => {
+      b.glow = 0.3
       ball(b, '#d6ee3a', 0, 0, 0, 1.5, undefined, n, n / 2)
       for (const s of [-1, 1])
         b.tube(

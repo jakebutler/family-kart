@@ -142,6 +142,18 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
       if (chance(2 * thrift, f.dt))
         motes.add(DROPS, p.x, p.y + 0.6, p.z, 0, 3, 0, 0.6)
     },
+    slider(p, f) {
+      if (p.active && chance(26 * thrift, f.dt))
+        motes.add(
+          puff('#d08050', 0.9, 0.9, 0.75),
+          p.x + random() - 0.5,
+          p.y + 0.3,
+          p.z + random() - 0.5,
+          0,
+          1.6,
+          0,
+        )
+    },
     turtle(p, f) {
       if (chance(6 * thrift, f.dt))
         motes.add(BUBBLE, p.x, p.y + 2, p.z, 0, 1, 0, 1.6)
@@ -275,6 +287,14 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
         )
       if (near(chimney[0], chimney[2], 110) && chance(3 * thrift, f.dt))
         motes.add(COOKING, chimney[0], chimney[1], chimney[2], 0.8, 1.6, 0, 1.6)
+      // The treasure winks at whoever swims by.
+      if (
+        karts.some((k) => k.inWater && Math.abs(k.wrapS - 975) < 36) &&
+        chance(9 * thrift, f.dt)
+      ) {
+        const [x, y, z] = at(982 + random() * 4, -9.2 + random() * 4 - 2, 2)
+        motes.add(GLINT, x, y + random() * 2.4, z, 0, 1.2, 0, 2.2)
+      }
       // Petals by day, fireflies by night, beside whoever drives there.
       const k = karts[Math.floor(random() * karts.length)]
       if (!k || k.inWater) return

@@ -467,6 +467,15 @@ export function creek(stage: Stage) {
   )
   stage.notice(866, 18.4, 'DUCK CROSSING. DUCK!', 6.4, 1.8, 'warn', 4)
   stage.notice(926, 18.6, 'FROG PARKING ONLY', 6, 1.7, 'street', 4)
+  tag(
+    stage,
+    stage.onRoad(862, -10.8),
+    'KOI WITH RIGHT OF WAY',
+    5.6,
+    0.3,
+    4.4,
+    2.4,
+  )
   stage.notice(
     1004,
     19,

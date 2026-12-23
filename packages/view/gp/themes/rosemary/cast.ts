@@ -479,7 +479,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
       K.say(o, busy && d < 62 && d > 12, f.t, f.dt)
     },
   )
-  girl.rig.root.scale.setScalar(2.2)
+  girl.rig.root.scale.setScalar(2.7)
   girl.reach = 150
 
   // Everlyn rides a duck that was not asked.
@@ -494,7 +494,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     const rock = part(o, 'rock')
     rock.rotation.x = sin(beat * 2) * (wild ? 0.2 : 0.07)
     rock.rotation.z = sin(beat) * (wild ? 0.12 : 0.05)
-    part(o, 'seat').position.y = 2.35 + (wild ? abs(sin(beat + 0.5)) * 0.4 : 0)
+    part(o, 'seat').position.y = 3.98 + (wild ? abs(sin(beat + 0.5)) * 0.4 : 0)
     K.lift(o, wild ? 2.7 + 0.3 * sin(f.t * 15) : 1.2, 1)
     part(o, 'noodle').rotation.z = -0.3 + 0.25 * sin(beat)
     K.say(o, wild && d > -2, f.t, f.dt)
