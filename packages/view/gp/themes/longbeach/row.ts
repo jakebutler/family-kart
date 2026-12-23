@@ -225,6 +225,9 @@ const J0 = 38
 const J1 = 66
 const WALL = -16.8
 
+/** Where Jojo sits in it. */
+export const FITTING = { s: 43.5, lat: -12.1, up: 7.2 }
+
 /** Julia's shop: the left lane runs straight through it. */
 function julia(stage: Stage) {
   const { plot } = stage
@@ -336,26 +339,64 @@ function julia(stage: Stage) {
   sign(58, 'SECOND CHANCES', 7.7, 12, 3)
   const p = at(J0)
   const [x, y, z] = off(p, -12.1)
-  stage.signs.add(
-    "JULIA'S SECOND CHANCES",
-    pink,
-    x - Math.sin(p.yaw) * 0.7,
-    y + 8.1,
-    z + Math.cos(p.yaw) * 0.7,
-    p.yaw,
-    9.4,
-    2.2,
-    false,
-  )
-  stage.signs.add(
+  const face = (
+    text: string,
+    look: SignLook,
+    up: number,
+    w: number,
+    h: number,
+  ) =>
+    stage.signs.add(
+      text,
+      look,
+      x - Math.sin(p.yaw) * 0.7,
+      y + up,
+      z + Math.cos(p.yaw) * 0.7,
+      p.yaw,
+      w,
+      h,
+      false,
+    )
+  face("JULIA'S SECOND CHANCES", pink, 8.4, 9.8, 2.5)
+  face(
     'CLOTHES AND OTHERWISE',
     { back: '#fff4dc', edge: '#ff7a63', ink: '#5c1546' },
-    x - Math.sin(p.yaw) * 0.7,
-    y + 6.4,
-    z + Math.cos(p.yaw) * 0.7,
-    p.yaw,
-    8.6,
-    1.15,
+    6.4,
+    8.8,
+    1.3,
+  )
+  // Jojo tried on the shop. The roof tiles lie where his ears came through.
+  const seat = off(at(FITTING.s), FITTING.lat)
+  plot.at(J0).forEach((b, far) => {
+    b.place(seat[0], seat[1] + 10, seat[2], p.yaw)
+    for (let i = 0; i < (far ? 7 : 15); i++) {
+      const a = (i / (far ? 7 : 15)) * Math.PI * 2
+      const r = 4.5 + hash(i) * 0.3
+      b.box(
+        some(['#ff8fb8', '#fff4dc', '#e8749f'], i),
+        Math.cos(a) * r,
+        0.3 + hash(i * 3) * 0.4,
+        Math.sin(a) * r,
+        1.7,
+        1.3,
+        0.24,
+        { y: -a + Math.PI / 2, x: 0.5 - hash(i * 7) * 0.9 },
+      )
+    }
+    // The sign that hangs round his neck, on two cords.
+    b.box('#fff4dc', 0, 5.2, 4.75, 7.2, 2.3, 0.2, { x: -0.14 })
+    b.home()
+  })
+  const card = at(FITTING.s)
+  stage.signs.add(
+    'IT FITS.',
+    { back: '#fff4dc', edge: '#ff4f86', ink: '#5c1546' },
+    seat[0] - Math.sin(card.yaw) * 4.95,
+    seat[1] + 15.2,
+    seat[2] + Math.cos(card.yaw) * 4.95,
+    card.yaw,
+    7,
+    2.1,
     false,
   )
   stage.lamp({ x, y, z }, PINK, 13, 2, 6)

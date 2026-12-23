@@ -1,7 +1,16 @@
 import { LIP } from '../../../../gp/courses/longbeach'
 import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
-import { type Bag, blendInk, clamp, ease, hash, hash2 } from '../../mesh'
+import {
+  type Bag,
+  blendInk,
+  clamp,
+  ease,
+  hash,
+  hash2,
+  ink,
+  noise2,
+} from '../../mesh'
 import type { Stage } from '../../stage'
 import { FLOW, type Sheet } from '../../water'
 import { ball, pipe } from '../../shapes'
@@ -11,7 +20,7 @@ import { MAT } from './kit'
 export const W0 = 890
 const W1 = LIP + 0.5
 
-type P2 = readonly [lat: number, up: number]
+export type P2 = readonly [lat: number, up: number]
 
 /**
  * The hollow of the wave from the driver's left foot, up the face, over the
@@ -66,37 +75,67 @@ const mix = (a: P2, b: P2, u: number): P2 => [
   a[1] + (b[1] - a[1]) * u,
 ]
 
+/** A line without corners through a list of points. */
+export function curve(list: readonly P2[], k: number): P2 {
+  const n = list.length - 1
+  const i = clamp(Math.floor(k), 0, n - 1)
+  const u = k - i
+  if (u < 1e-6) return list[i]
+  const [a, b, c, d] = [
+    list[Math.max(0, i - 1)],
+    list[i],
+    list[i + 1],
+    list[Math.min(n, i + 2)],
+  ]
+  const at = (j: 0 | 1) =>
+    0.5 *
+    (2 * b[j] +
+      (c[j] - a[j]) * u +
+      (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u +
+      (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u * u * u)
+  return [at(0), at(1)]
+}
+
 /** A point of the hollow. `k` runs from 0 at its foot to 11 at the lip. */
 export function face(s: number, k: number, inset = 0): P2 {
   const g = grown(s)
   // The lip comes over last, so that the wave seems to close above you.
   const u = clamp(g * 1.35 - (k / 11) * 0.35, 0, 1)
-  const [lat, up] = mix(SWELL[k], FACE[k], u)
+  const [lat, up] = mix(curve(SWELL, k), curve(FACE, k), u)
   if (!inset) return [lat, up]
   const [cx, cy] = [-1.5, 6.5]
   const d = Math.hypot(lat - cx, up - cy) || 1
   return [lat - ((lat - cx) / d) * inset, up - ((up - cy) / d) * inset]
 }
 
-function back(s: number, k: number): P2 {
+/** The same on the outside: 0 at the lip, 7 where it meets the slope. */
+export function back(s: number, k: number): P2 {
   const g = grown(s)
   const [tipLat, tipUp] = face(s, 11)
   const flat: P2 = [tipLat - 1 - k * 1.6, tipUp + 0.5 - k * 0.14]
-  return mix(flat, BACK[k], clamp(g * 1.2 - 0.1, 0, 1))
+  return mix(flat, curve(BACK, k), clamp(g * 1.2 - 0.1, 0, 1))
 }
 
-const DEEP = '#0c7f99'
-const MID = '#1cb3bf'
-const PALE = '#59dcd6'
-const LIGHT = '#b6fbe9'
+const DEEP = '#07718f'
+const MID = '#0fa3b5'
+const PALE = '#45d6cf'
+const LIGHT = '#c4ffd9'
+
+type Tone = readonly [string, string, number]
 
 /** Deep at its foot, and light where the sun shines through the lip. */
-const hue = (k: number) =>
+const hue = (k: number): Tone =>
   k < 4
-    ? ([DEEP, MID, k / 4] as const)
-    : k < 8
-      ? ([MID, PALE, (k - 4) / 4] as const)
-      : ([PALE, LIGHT, (k - 8) / 3] as const)
+    ? [MID, DEEP, Math.sin((k / 4) * Math.PI) * 0.8]
+    : k < 7.5
+      ? [MID, PALE, (k - 4) / 3.5]
+      : [PALE, LIGHT, (k - 7.5) / 3.5]
+
+/** Long soft bands of lighter water that climb as they run. */
+const band = (s: number, k: number) =>
+  0.94 +
+  0.16 * noise2(k * 1.5 - s * 0.05, s * 0.03 + 3) +
+  0.06 * noise2(k * 4.1 - s * 0.16, s * 0.07)
 
 const stations = (step: number) => {
   const out: number[] = []
@@ -114,114 +153,115 @@ export const lay: Put = (p, [lat, up]) => {
 
 export function wave(stage: Stage) {
   const at = (s: number) => between(stage, s)
-  const skin = (b: Bag, step: number) => {
+  /**
+   * A sheet of water whose colours melt into each other. `line(s, u)` gives a
+   * point for u from 0 to 1, and right of it lies what the driver sees.
+   */
+  const sheet = (
+    b: Bag,
+    list: readonly number[],
+    n: number,
+    line: (s: number, u: number, p: GpSample) => P2,
+    tone: (s: number, u: number) => Tone,
+    glow: (s: number, u: number) => number = () => 0,
+  ) => {
+    let last: number[] | null = null
+    for (const s of list) {
+      const p = at(s)
+      const row = Array.from({ length: n + 1 }, (_, i) => {
+        const u = i / n
+        const o = lay(p, line(s, u, p))
+        b.glow = glow(s, u)
+        return b.vert(
+          o[0],
+          o[1],
+          o[2],
+          blendInk(...tone(s, u)),
+          band(s, u * 11),
+        )
+      })
+      if (last)
+        for (let i = 0; i < n; i++)
+          b.quad(last[i + 1], last[i], row[i + 1], row[i])
+      last = row
+    }
+    b.glow = 0
+  }
+  const skin = (b: Bag, step: number, fine: number) => {
     const list = stations(step)
     b.kind = MAT.gloss
-    for (let j = 0; j + 1 < list.length; j++) {
-      const [s0, s1] = [list[j], list[j + 1]]
-      const [p, q] = [at(s0), at(s1)]
-      const cell = (
-        a0: P2,
-        a1: P2,
-        b0: P2,
-        b1: P2,
-        tone: readonly [string, string, number],
-        glow: number,
-        seed: number,
-      ) => {
-        const c = blendInk(tone[0], tone[1], tone[2])
-        const shade = 0.9 + 0.2 * hash2(j * 1.7, seed)
-        b.glow = glow
-        const v = [lay(p, a0), lay(p, a1), lay(q, b0), lay(q, b1)].map((o) =>
-          b.vert(o[0], o[1], o[2], c, shade),
-        )
-        b.quad(v[0], v[1], v[2], v[3])
-        b.glow = 0
-      }
-      const g = grown(s0)
-      for (let k = 0; k < 11; k++) {
-        const light = clamp((k - 4) / 7, 0, 1) * g
-        // Seen from inside the hollow.
-        cell(
-          face(s0, k + 1),
-          face(s0, k),
-          face(s1, k + 1),
-          face(s1, k),
-          hue(k),
-          (0.16 + light * 0.42) * (0.3 + 0.7 * g),
-          k,
-        )
-      }
-      // The lip is white, and thick.
-      cell(
-        back(s0, 0),
-        face(s0, 11),
-        back(s1, 0),
-        face(s1, 11),
-        ['#ffffff', '#ffffff', 0],
-        0.25,
-        20,
-      )
-      for (let k = 0; k < 7; k++)
-        cell(
-          back(s0, k + 1),
-          back(s0, k),
-          back(s1, k + 1),
-          back(s1, k),
-          k < 1 ? ['#e9fffb', PALE, 0.3] : [PALE, DEEP, k / 7],
-          0,
-          30 + k,
-        )
-      // Down the outside to the open sea.
-      const far = (s: number, r: GpSample): P2[] => {
+    // The hollow, seen from inside. The sun shines through its lip.
+    sheet(
+      b,
+      list,
+      11 * fine,
+      (s, u) => face(s, u * 11),
+      (_s, u) => hue(u * 11),
+      (s, u) =>
+        (0.2 + clamp((u * 11 - 4.5) / 6.5, 0, 1) ** 1.3 * 0.62) *
+        (0.3 + 0.7 * grown(s)),
+    )
+    // The lip is white, and thick.
+    sheet(
+      b,
+      list,
+      1,
+      (s, u) => (u ? back(s, 0) : face(s, 11)),
+      () => ['#ffffff', '#ffffff', 0],
+      () => 0.3,
+    )
+    sheet(
+      b,
+      list,
+      7 * fine,
+      (s, u) => back(s, u * 7),
+      (_s, u) =>
+        u < 0.16
+          ? ['#eafffb', PALE, u / 0.16]
+          : [PALE, DEEP, (u - 0.16) / 0.84],
+      (_s, u) => 0.1 * (1 - u),
+    )
+    // Down the outside to the open sea.
+    sheet(
+      b,
+      list,
+      2 + fine,
+      (s, u, p) => {
         const [lat, up] = back(s, 7)
-        const low = -r.y - 0.6
+        const low = -p.y - 0.6
         return [
-          [lat, up],
-          [lat - 9 - 5 * g, up + (low - up) * 0.55],
-          [lat - 22 - 14 * g, low],
+          lat - (22 + 14 * grown(s)) * u,
+          up + (low - up) * (1 - (1 - u) ** 1.35),
         ]
-      }
-      const [f0, f1] = [far(s0, p), far(s1, q)]
-      for (let k = 0; k < 2; k++)
-        cell(
-          f0[k + 1],
-          f0[k],
-          f1[k + 1],
-          f1[k],
-          [DEEP, '#0a6b86', k],
-          0,
-          40 + k,
+      },
+      (_s, u) => [DEEP, '#0a5f7c', u],
+    )
+    // The shoulder under the road falls away to the right.
+    sheet(
+      b,
+      list,
+      3 * fine,
+      (_s, u, p) => {
+        const edge = reach(p, 1)
+        const low = -p.y - 0.6
+        return curve(
+          [
+            [edge + 4 - low * 0.95, low],
+            [edge + 2.6 - low * 0.3, low * 0.6],
+            [edge + 1.4, low * 0.16 - 0.3],
+            [edge - 0.2, -0.12],
+          ],
+          u * 3,
         )
-      // The shoulder under the road falls away to the right.
-      const side = (r: GpSample): P2[] => {
-        const edge = reach(r, 1)
-        const low = -r.y - 0.6
-        return [
-          [edge - 0.2, -0.12],
-          [edge + 1.4, low * 0.16 - 0.3],
-          [edge + 2.6 - low * 0.3, low * 0.6],
-          [edge + 4 - low * 0.95, low],
-        ]
-      }
-      const [r0, r1] = [side(p), side(q)]
-      for (let k = 0; k < 3; k++)
-        cell(
-          r0[k],
-          r0[k + 1],
-          r1[k],
-          r1[k + 1],
-          k === 0 ? ['#ffffff', '#ffffff', 0] : [MID, DEEP, (k - 1) * 0.7],
-          0,
-          50 + k,
-        )
-    }
+      },
+      (_s, u) => (u > 0.8 ? [PALE, '#ffffff', (u - 0.8) * 5] : [DEEP, PALE, u]),
+    )
     mouth(b, at(W1))
   }
   // Each stretch of road keeps its own piece, so that only near ones are drawn.
   for (const level of [0, 1]) {
     const whole = stage.plot.at(W0 + 50)[level]
-    skin(whole, level ? 8 : 3)
+    skin(whole, level ? 8 : 3, level ? 1 : 3)
     whole.kind = MAT.plain
   }
   foam(stage)
@@ -274,7 +314,7 @@ function mouth(b: Bag, p: GpSample) {
           rows[j + 1][i],
           rows[j + 1][i + 1],
         ].map((o) =>
-          b.vert(o[0], o[1], o[2], c, 0.9 + hash2(i * 3.1, j) * 0.18),
+          b.vert(o[0], o[1], o[2], c, 0.97 + hash2(i * 3.1, j) * 0.06),
         )
         b.quad(v[0], v[1], v[2], v[3])
         b.glow = 0
@@ -407,6 +447,42 @@ function foam(stage: Stage) {
     puff(W1 - 0.2, [lat, up], 0.3 + hash(k * 7) ** 2 * 1.5, 200 + k, k % 3 > 0)
   }
   streaks(stage)
+  shine(stage)
+}
+
+/**
+ * Bright threads that run up the hollow and along it: foam by day. By night
+ * the sea lights up where it breaks, as it does on warm nights.
+ */
+function shine(stage: Stage) {
+  for (let i = 0; i < 30; i++) {
+    const k0 = 0.8 + hash(i * 7.7) * 8.4
+    const from = W0 + 20 + hash(i * 3.1) * 56
+    const long = 12 + hash(i * 1.9) * 20
+    const c = ink(['#7ff3ff', '#c8fff6', '#4fe3ff'][i % 3])
+    const wide = 0.05 + hash(i * 5.3) * 0.075
+    stage.plot.at(from + long / 2).forEach((b, level) => {
+      if (level && i % 3) return
+      b.glow = 0.75
+      const n = level ? 4 : 10
+      let was: [number, number] | null = null
+      for (let j = 0; j <= n; j++) {
+        const u = j / n
+        const s = Math.min(LIP, from + long * u)
+        const p = between(stage, s)
+        const k = clamp(k0 + u * 2 + Math.sin(u * 7 + i) * 0.16, 0, 10.8)
+        const w = wide * Math.sin(Math.PI * (0.04 + u * 0.92))
+        const [up, low] = [k + w, k - w].map((q) => lay(p, face(s, q, 0.3)))
+        const next: [number, number] = [
+          b.vert(up[0], up[1], up[2], c),
+          b.vert(low[0], low[1], low[2], c),
+        ]
+        if (was) b.quad(was[0], was[1], next[0], next[1])
+        was = next
+      }
+      b.glow = 0
+    })
+  }
 }
 
 /** Threads of foam that run down the back of the wave to the sea. */

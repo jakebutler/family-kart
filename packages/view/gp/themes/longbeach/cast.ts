@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { LIP } from '../../../../gp/courses/longbeach'
 import type { GpHazardPose } from '../../../../gp/types'
 import { type Actor, actor, castRoles, part, type Role } from '../../cast'
 import { hash } from '../../mesh'
@@ -23,7 +24,7 @@ import { dressed } from './festive'
 import { drowse, hat, jojo } from './jojo'
 import { surge } from './surge'
 import { BOWL } from './ground'
-import { spot } from './kit'
+import { off, spot } from './kit'
 import {
   balloon,
   bigFan,
@@ -49,8 +50,13 @@ import {
 } from './machines'
 import { CAROUSEL, JOJO, SWING } from './park'
 import { WHEEL } from './pike'
-import { front, THEATRE } from './row'
+import { FITTING, front, THEATRE } from './row'
 import { hullMid, STERN } from './ship'
+import { fitting, floater, surfers } from './stars'
+import { chase } from './structure'
+import { watchOf } from './watch'
+import { between, face, grown, lay, W0 } from './wave'
+import { LIPS, yawner } from './yawn'
 
 const TURN = Math.PI * 2
 const sin = Math.sin
@@ -226,8 +232,17 @@ const RUN = (() => {
     times.push(times[i] + len / n / v)
   }
   const all = times[n]
+  // When a train comes to the top of its drop.
+  let top0 = 0
+  let best = 1e9
+  for (let i = 0; i < n; i++) {
+    const p = twin.getPointAt((i + 0.5) / n)
+    const d = Math.hypot(p.x + 47.4, p.z + 151)
+    if (d < best) [best, top0] = [d, times[i]]
+  }
   return {
     all,
+    crest: top0,
     at(t: number) {
       const u = ((t % all) + all) % all
       let i = 0
@@ -307,9 +322,24 @@ export function cast(stage: Stage, phone: boolean) {
   const m = new T.Matrix4()
   const [p0, p1] = [V(0, 0, 0), V(0, 0, 0)]
   const up = V(0, 1, 0)
+  const watch = watchOf(track)
+  let clock = 0
   live(cars, (o, f) => {
+    // The next train hurries or waits, so as to race whoever comes to the drop.
+    let rate = 1
+    if (watch.climb) {
+      const goal = RUN.crest - (262 - watch.climb) / 21
+      let off = 1e9
+      for (let t = 0; t < TRAINS; t++) {
+        let d = goal - clock - (t * RUN.all) / TRAINS
+        d -= Math.round(d / RUN.all) * RUN.all
+        if (Math.abs(d) < Math.abs(off)) off = d
+      }
+      rate = Math.max(0.3, Math.min(2.6, 1 + off * 0.7))
+    }
+    clock += Math.min(0.1, f.dt) * rate
     for (let t = 0; t < TRAINS; t++) {
-      const lead = RUN.at(f.t + (t * RUN.all) / TRAINS) * RUN.len
+      const lead = RUN.at(clock + (t * RUN.all) / TRAINS) * RUN.len
       for (let c = 0; c < CARS; c++) {
         const d = (lead - c * 3.5 + RUN.len) % RUN.len
         twin.getPointAt(d / RUN.len, p0)
@@ -319,6 +349,108 @@ export function cast(stage: Stage, phone: boolean) {
         car.quaternion.setFromRotationMatrix(m.lookAt(p0, p1, up))
       }
     }
+  })
+
+  // Bulbs that run along the coaster, two of three alight.
+  const run = add(chase, 92, V(0, 0, 0), 0)
+  run.at.set(-34, 14, -118)
+  live(run, (o, f) => {
+    for (let i = 0; i < 3; i++)
+      part(o, `run${i}`).visible = Math.floor(f.t * 5) % 3 !== i
+  })
+
+  // Jojo yawns at the foot of the drop.
+  const sleepy = add(yawner, 20, V(LIPS.x, 0, -LIPS.n))
+  sleepy.at.y = 18
+  sleepy.rig.root.rotation.y = Math.PI
+  live(sleepy, (o, f) => {
+    const t = f.t
+    // A long slow blink: he has been awake for nearly an hour.
+    const shut = Math.max(0, sin(t * 0.7)) ** 3
+    part(o, 'lids').position.y = 18.48 - shut * 2.3
+    part(o, 'nose').scale.set(1 + sin(t * 9) * 0.05, 1 - sin(t * 9) * 0.07, 1)
+    const flick = t % 4.3 < 0.6 ? sin((t % 4.3) * 21) * 0.12 : 0
+    part(o, 'ear0').rotation.set(-0.12 + sin(t * 1.1) * 0.06, 0, 0.04 + flick)
+    part(o, 'ear1').rotation.set(-0.3, 0, -0.5 - sin(t * 1.3) * 0.1)
+  })
+
+  // In Julia's shop he tried on the shop.
+  const room = stage.sample(FITTING.s)
+  const [jx, jy, jz] = off(room, FITTING.lat, FITTING.up)
+  const fit = add(fitting, 14, V(jx, jy, jz))
+  fit.at.y += 6
+  live(fit, (o, f) => {
+    // He wriggles now and then. Nothing comes of it.
+    const w = Math.max(0, sin(f.t * 0.9)) ** 2 * sin(f.t * 11) * 0.03
+    o.rotation.set(0, Math.PI - room.yaw + Math.PI + w * 2, w)
+    const him = part(o, 'jojo')
+    drowse(him, f.t + 3)
+    const wave = sin(f.t * 5)
+    part(him, 'paw0').rotation.z = -1.9 + wave * 0.35
+    part(him, 'paw0').position.y = 2
+  })
+
+  // In the wave he surfs just ahead of whoever comes, with two sea lions.
+  const gang = add(surfers, 11, V(0, 0, 0), 0.3)
+  let at0 = 936
+  const [ex, ey, ez] = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)]
+  live(gang, (o, f) => {
+    const busy = f.t - watch.seen < 0.6
+    const goal = busy ? watch.surf + 12 : 940 + sin(f.t * 0.4) * 24
+    const most = Math.min(LIP - 5, Math.max(W0 + 24, goal))
+    at0 += (most - at0) * (1 - Math.exp(-f.dt * 3.4))
+    const ride = (s: number, k: number, inset: number, lean: number) => {
+      const p = between(stage, s)
+      const [x, y, z] = lay(p, face(s, k, inset))
+      const h = Math.hypot(p.nx, p.nz) || 1
+      // Up leans out of the wall; back is against the way.
+      ey.set((-p.nx / h) * lean, 1, (-p.nz / h) * lean).normalize()
+      ez.set(-sin(p.yaw), -sin(p.pitch), Math.cos(p.yaw))
+      ex.crossVectors(ey, ez).normalize()
+      ez.crossVectors(ex, ey)
+      m.makeBasis(ex, ey, ez)
+      return [x, y, z] as const
+    }
+    const g = grown(at0)
+    const sway = sin(f.t * 1.7)
+    const [x, y, z] = ride(at0, 2.1 + sway * 0.5, 1.5, 0.42 + sway * 0.12)
+    o.position.set(x, y, z)
+    gang.at.copy(o.position)
+    o.quaternion.setFromRotationMatrix(m)
+    const b = part(o, 'board')
+    b.rotation.set(sin(f.t * 2.3) * 0.05, 0.12 + sway * 0.16, 0)
+    const him = part(o, 'jojo')
+    // He looks back at the driver, and waves a paw.
+    him.rotation.y = 0.5 + sin(f.t * 0.8) * 0.2
+    drowse(him, f.t)
+    part(him, 'paw1').rotation.z = 1.5 + sin(f.t * 6) * 0.4
+    for (const i of [0, 1]) {
+      const l = part(o, `lion${i}`)
+      // They leap from the wall in turns.
+      const u = (f.t * 0.55 + i * 0.5) % 1
+      const up = Math.sin(u * Math.PI)
+      l.position.set(
+        -1.4 + up * 1.2 + i * 0.6,
+        up * 5.2 * g - 1.2,
+        6.4 + i * 4.4 - u * 7,
+      )
+      l.rotation.set(-1.25 + u * 2.1, 0, 0.3)
+      l.visible = u > 0.04 && u < 0.96
+    }
+  })
+
+  // And beside the wreck of the bow he floats, asleep, on a rubber ring.
+  const buoy = stage.sample(756)
+  const [bx, , bz] = off(buoy, 11.5)
+  const nap = add(floater, 7, V(bx, 0, bz), 0.4)
+  live(nap, (o, f) => {
+    o.position.y = 0.1 + sin(f.t * 1.1) * 0.2
+    o.rotation.set(
+      sin(f.t * 0.9) * 0.07,
+      0.4 - buoy.yaw + sin(f.t * 0.2) * 0.4,
+      sin(f.t * 1.2) * 0.07,
+    )
+    drowse(part(o, 'jojo'), f.t * 0.7)
   })
 
   // Carousel and swings share one model.
@@ -534,12 +666,12 @@ export function cast(stage: Stage, phone: boolean) {
   })
 
   // The balloon hangs over the street until it is his turn to come down.
-  const hang = stage.sample(56)
+  const hang = stage.sample(84)
   const float = add(balloon, 12, V(0, 0, 0), 0.7)
   const seen = { id: -1, t: -9, x: 0, y: 0, z: 0, yaw: 0 }
   live(float, (o, f) => {
     const sway = sin(f.t * 0.5)
-    const home = V(hang.x + sway * 2 + 1, 21 + sin(f.t * 0.7) * 0.8, hang.z)
+    const home = V(hang.x + sway * 2 + 15, 26 + sin(f.t * 0.7) * 0.8, hang.z)
     const down = f.t - seen.t < 0.2 && f.lap >= 2
     const goal = down ? p0.set(seen.x, seen.y, seen.z) : home
     if (o.position.lengthSq() < 1) o.position.copy(goal)

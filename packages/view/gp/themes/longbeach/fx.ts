@@ -12,6 +12,8 @@ import {
 } from '../../motes'
 import type { FxKit, Frame, ThemeFx } from '../../theme'
 import { off } from './kit'
+import { watchOf } from './watch'
+import { W0 } from './wave'
 
 const SMOKE = {
   ...puff('#5c6270', 1.5, 4.2, 0.5),
@@ -35,13 +37,47 @@ const FLASH = { ...GLINT, color: '#ffffff', size: 3.4, life: 0.22, fall: 0 }
 
 /** Metres east of the three funnels, and how high they end. */
 const FUNNELS = [61, 83, 105]
-const TOP = 37
+const TOP = 39
 
 export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
   const less = caps.phone ? 0.4 : 1
   const r = (w = 1) => (Math.random() - 0.5) * 2 * w
   const at = (s: number) =>
     track.samples[Math.round(s / 2) % track.samples.length]
+  const watch = watchOf(track)
+  let rocket = 0
+  /** Fireworks over whatever a driver has in front of him. */
+  const party = (karts: readonly GpKart[], t: number) => {
+    if (t < rocket) return
+    rocket = t + 0.34 + Math.random() * 0.5
+    const sees = karts.filter((k) => k.wrapS < SEA0 || k.wrapS > LIP - 30)
+    const k = sees[Math.floor(Math.random() * sees.length)]
+    if (!k) return
+    const a = k.yaw + r(0.62)
+    const d = 75 + Math.random() * 45
+    const x = k.x + Math.sin(a) * d
+    const y = Math.max(k.y, 4) + 26 + Math.random() * 20
+    const z = k.z - Math.cos(a) * d
+    const hue = Math.floor(Math.random() * STAR.length)
+    const ring = (
+      i: number,
+      n: number,
+      size: number,
+      v: number,
+      life: number,
+    ) =>
+      motes.burst(
+        { ...STAR[(hue + i) % STAR.length], size, life, fall: 5, drag: 0.9 },
+        Math.ceil(n * less),
+        x,
+        y,
+        z,
+        v,
+        3,
+      )
+    ring(0, 20, 1.9, 19, 1.7)
+    ring(2, 12, 1.3, 10, 1.4)
+  }
   const near = (karts: readonly GpKart[], a: number, b: number) =>
     karts.some((k) => k.wrapS > a && k.wrapS < b)
   return {
@@ -107,6 +143,17 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
     ambient(karts, f) {
       const { dt } = f
       const last = f.lap >= 3
+      // What the coaster train and the surfers wait for.
+      watch.climb = 0
+      for (const k of karts) {
+        if (k.wrapS > 150 && k.wrapS < 264)
+          watch.climb = Math.max(watch.climb, k.wrapS)
+        if (k.wrapS > W0 + 12 && k.wrapS < LIP && f.t - watch.seen > 0.05) {
+          watch.surf = k.wrapS
+          watch.seen = f.t
+        }
+      }
+      if (last) party(karts, f.t)
       if (near(karts, 560, 790) || near(karts, 960, 1120)) {
         // Three funnels: a wisp on the first two laps, a head of steam later.
         for (const [i, x] of FUNNELS.entries())

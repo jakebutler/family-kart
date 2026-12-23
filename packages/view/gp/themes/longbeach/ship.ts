@@ -275,43 +275,48 @@ function hatch(b: Bag) {
 
 export function funnel(b: Bag, far: boolean) {
   const n = far ? 8 : 14
-  // The house that karts drive round.
+  // A low plinth that karts drive round, and columns: the camera, which rides
+  // behind them, must see over the one and between the others.
   b.kind = MAT.gloss
-  b.box(WHITE, 0, 1.6, 0, 4, 3.4, 8)
-  b.box(TURQ, 0, 2.9, 0, 4.06, 0.34, 8.06)
-  b.box(TEAK, 0, 3.4, 0, 4.5, 0.24, 8.6)
-  if (!far) {
-    for (const [turn, x] of [
-      [1, 2],
-      [3, -2],
-    ] as const) {
-      for (const z of [-2.7, 2.7])
-        onWall(b, turn, x, 1.9, z, () => porthole(b, 0.42))
-      onWall(b, turn, x, 0.06, 0.7, () => hatch(b))
-      onWall(b, turn, x, 1.8, -0.9, () => ring(b))
+  b.box(WHITE, 0, 0.5, 0, 4, 1.1, 8)
+  b.box(TEAK, 0, 1.1, 0, 4.24, 0.16, 8.24)
+  for (const s of [-1, 1])
+    for (let i = 0; i < 12; i++) {
+      const c = i % 2 ? CREAM : CORAL
+      const z = -3.67 + i * 0.667
+      b.box(c, s * 2.02, 0.55, z, 0.08, 0.72, 0.667)
+      if (i < 6) b.box(c, -1.67 + i * 0.667, 0.55, s * 4.02, 0.667, 0.72, 0.08)
     }
-    // What a driver sees first: two round eyes and a ring.
-    for (const x of [-1.2, 1.2])
-      onWall(b, 0, x, 1.95, 4, () => porthole(b, 0.4))
-    onWall(b, 0, 0, 1.75, 4, () => ring(b))
-    for (let i = 0; i < 6; i++)
-      b.box(
-        i % 2 ? CREAM : CORAL,
-        -1.67 + i * 0.67,
-        0.45,
-        4.05,
-        0.67,
-        0.8,
-        0.06,
-      )
+  for (const x of [-1.6, 1.6])
+    for (const z of far ? [-3.3, 3.3] : [-3.3, 0, 3.3]) {
+      b.tube(WHITE, x, 1.1, z, 0.17, x * 0.86, 5, z * 0.72, 0.17, far ? 4 : 7)
+      if (!far) ball(b, BRASS, x, 1.3, z, 0.27, 0.27, 7, 4)
+    }
+  // Its pipes, and a deck chair where it is warm.
+  if (!far) {
+    for (const [x, z, r] of [
+      [-0.5, 0.4, 0.34],
+      [0.5, -0.6, 0.26],
+    ])
+      b.tube(BRASS, x, 1.1, z, r, x, 5, z, r, 9)
+    b.box(TURQ, 0, 1.7, 2.7, 1.1, 0.1, 1.7, { x: 0.5 })
+    b.box(TEAK, 0, 1.45, 2.7, 1.2, 0.5, 0.12)
   }
+  b.box(WHITE, 0, 5.05, 0, 4.4, 0.3, 6.2)
+  b.box(TURQ, 0, 5.3, 0, 4.7, 0.24, 6.5)
+  b.glow = 0.7
+  if (!far)
+    for (let i = 0; i < 8; i++)
+      for (const s of [-1, 1])
+        ball(b, '#ffe2a0', s * 2.2, 4.86, -2.8 + i * 0.8, 0.13, 0.13, 5, 3)
+  b.glow = 0
   // Raked, oval and far too big.
   const from = b.pos.length
   lathe(
     b,
     (j) => (j >= 5 ? NAVY : FUNNEL),
     0,
-    3.4,
+    5.3,
     0,
     [
       [2.5, 0],
@@ -327,7 +332,7 @@ export function funnel(b: Bag, far: boolean) {
     n,
   )
   if (!far)
-    for (const y of [5.4, 8.2, 11])
+    for (const y of [7.3, 10.1, 12.9])
       lathe(
         b,
         '#c4321f',
@@ -342,11 +347,11 @@ export function funnel(b: Bag, far: boolean) {
         ],
         n,
       )
-  b.tube(NAVY, 0, 17.4, 0, 2.7, 0, 17.5, 0, 2.7, n)
+  b.tube(NAVY, 0, 19.3, 0, 2.7, 0, 19.4, 0, 2.7, n)
   // A steam whistle in brass.
-  b.tube('#e9b949', 0, 14, -3.2, 0.24, 0, 17, -3.5, 0.24, 6)
-  b.tube('#e9b949', 0, 17, -3.5, 0.5, 0, 17.8, -3.6, 0.36, 6)
-  b.rework(from, (v) => v.set(v.x, v.y, v.z * 1.2 + (v.y - 3.4) * 0.16))
+  b.tube('#e9b949', 0, 15.9, -3.2, 0.24, 0, 18.9, -3.5, 0.24, 6)
+  b.tube('#e9b949', 0, 18.9, -3.5, 0.5, 0, 19.7, -3.6, 0.36, 6)
+  b.rework(from, (v) => v.set(v.x, v.y, v.z * 1.2 + (v.y - 5.3) * 0.16))
 }
 
 export function lifeboat(b: Bag, far: boolean) {
