@@ -188,8 +188,8 @@ export function hydrangea(
   // Lanterns stand all along the lane: the heads catch their light.
   if (close) b.glow = 0.1
   if (!far)
-    for (let i = 0; i < 6; i++) {
-      const a = seed + i * 1.05
+    for (let i = close ? 0 : 1; i < 6; i++) {
+      const a = seed + i * (close ? 1.05 : 1.57)
       const r = i === 5 ? 0 : size * 0.72
       b.lump(
         tones[Math.floor(seed + i / 2) % 5],

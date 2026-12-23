@@ -321,6 +321,8 @@ export function* plantHills(stage: Stage) {
     for (const side of [-1, 1]) {
       const p = stage.sample(s)
       for (let k = 0; k < (side < 0 ? 3 : 2); k++) {
+        // The last row hides behind the first two.
+        if (k === 2 && Math.round(s / 2.6) % 2) continue
         const lat = side * (reach(p, side) + 1.6 + k * 2.2 + hash(s + k) * 0.8)
         const at = stage.site(s, lat)
         const seed = s * 1.3 + k * 7 + side
