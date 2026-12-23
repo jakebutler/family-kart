@@ -11,7 +11,9 @@ import { hazardPose } from '../packages/gp/hazards'
 import { initGp, stepGp } from '../packages/gp/race'
 import { at, compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
+import type { GpKart } from '../packages/gp/types'
 import { createRace } from '../packages/sim'
+import { flight, party, watch } from '../packages/view/gp/themes/segundo/story'
 
 const track = compileTrack(course)
 
@@ -159,5 +161,33 @@ describe('Jetstream Junction GP', () => {
       const text = h.ouch ?? h.cheer ?? ''
       expect(text, h.look).toMatch(/^.{4,22}$/)
     }
+  })
+
+  it('sends up a rocket for late drivers too, but only on the last lap', () => {
+    // Two karts at 25 m/s, the second far behind the first.
+    const GAP = 20
+    const seen: number[][] = [[], []]
+    const play = (lap: number) => {
+      for (let tick = 0; tick < 60 * 50; tick++) {
+        const karts = [0, GAP].map((late) => {
+          const s = 900 + 25 * (tick / 60 - late)
+          return { lap: s < 1300 ? lap : lap + 1, wrapS: s % 1300 } as GpKart
+        })
+        watch(karts, tick, lap)
+        const t = flight(tick)
+        if (t === null || t < 0 || t > 3) continue
+        // It leaves while they are on the sand, with the sky before them.
+        karts.forEach((k, i) => {
+          if (k.wrapS > 990 && k.wrapS < 1190) seen[i].push(tick)
+        })
+      }
+    }
+    play(2)
+    expect(seen.flat()).toEqual([])
+    expect(party()).toBe(false)
+    play(3)
+    expect(seen[0].length).toBeGreaterThan(60)
+    expect(seen[1].length).toBeGreaterThan(60)
+    expect(party()).toBe(true)
   })
 })

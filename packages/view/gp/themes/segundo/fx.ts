@@ -18,7 +18,16 @@ import {
 import type { Frame, FxKit, Theme, ThemeFx } from '../../theme'
 import { SHELL } from '../../shells'
 import { SEGUNDO } from '../../../../gp/courses/segundo'
-import { climb, dolphin, flight, heavyAt, PAD, PODS, watch } from './story'
+import {
+  climb,
+  dolphin,
+  flight,
+  heavyAt,
+  PAD,
+  party,
+  PODS,
+  watch,
+} from './story'
 
 const HAZE = puff('#ffe2c4', 1.1, 0.5, 0.3)
 const EXHAUST = { ...puff('#fff1df', 3.4, 2.6, 0.75), grow: 2.4 }
@@ -136,33 +145,34 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         )
       }
     }
-    // Then fireworks over the town, until the race is over.
-    if (t > 5.5 && f.t > burst) {
-      burst = f.t + 0.42 + Math.random() * 0.4
-      const side = Math.random() < 0.5 ? -1 : 1
-      const x = side * (24 + Math.random() * 40)
-      const z = -100 + Math.random() * 130
-      const y = 44 + Math.random() * 20
-      const hue = Math.floor(Math.random() * 5)
-      motes.burst(
-        { ...STAR[hue], size: 1.7, life: 1.5, fall: 7 },
-        caps.phone ? 7 : 16,
-        x,
-        y,
-        z,
-        15,
-        9,
-      )
-      motes.burst(
-        { ...STAR[(hue + 2) % 5], size: 1.1, life: 1.2, fall: 7 },
-        caps.phone ? 4 : 9,
-        x,
-        y,
-        z,
-        7,
-        5,
-      )
-    }
+  }
+
+  function fireworks(f: Frame) {
+    if (!party() || f.t < burst) return
+    burst = f.t + 0.42 + Math.random() * 0.4
+    const side = Math.random() < 0.5 ? -1 : 1
+    const x = side * (24 + Math.random() * 40)
+    const z = -100 + Math.random() * 130
+    const y = 44 + Math.random() * 20
+    const hue = Math.floor(Math.random() * 5)
+    motes.burst(
+      { ...STAR[hue], size: 1.7, life: 1.5, fall: 7 },
+      caps.phone ? 7 : 16,
+      x,
+      y,
+      z,
+      15,
+      9,
+    )
+    motes.burst(
+      { ...STAR[(hue + 2) % 5], size: 1.1, life: 1.2, fall: 7 },
+      caps.phone ? 4 : 9,
+      x,
+      y,
+      z,
+      7,
+      5,
+    )
   }
 
   return {
@@ -309,6 +319,7 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
     },
     ambient(karts, f) {
       rocket(karts, f)
+      fireworks(f)
       // The shadow of the heavy jet runs over the runway, and dust flies up.
       const big = heavyAt(f.t)
       if (big && big.x < 78 && big.x > -300) {

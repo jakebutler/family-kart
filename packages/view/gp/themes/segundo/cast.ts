@@ -37,7 +37,7 @@ import {
 } from './movers'
 import { FLEET, jet } from './planes'
 import { life } from './life'
-import { climb, flight, PAD } from './story'
+import { climb, flight, PAD, rising } from './story'
 import { carouselHalf } from './terminal'
 import { TAXI } from './town'
 
@@ -561,13 +561,13 @@ function launch(phone: boolean) {
     all: [a, clock],
     play(f: Frame) {
       const t = flight(f.tick)
-      if (t !== null && t > 14) return
+      if (t !== null && t > 13) return
       a.live = true
       const p = climb(t ?? -9)
       const shake = t !== null && t > -1.6 && t < 1.4 ? 0.09 : 0
       root.position.set(
         p.x + Math.sin(f.t * 61) * shake,
-        p.y,
+        p.y - 40 * (1 - rising(f.tick)),
         p.z + Math.sin(f.t * 53) * shake,
       )
       root.rotation.x = -p.lean

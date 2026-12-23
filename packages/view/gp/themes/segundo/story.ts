@@ -13,25 +13,57 @@ const COUNT = 4
 /** The count starts when somebody on the last lap comes up for air. */
 const START = 985
 
+/** Seconds after it left that the next one rises out of the platform. */
+const NEXT = 15
+/** How long that takes. */
+const RISE = 2.4
+
 let began = -1
 let last = -1
+let ready = -1
+let flown = false
 
-/** Looks at the race once a frame. Nothing here goes back into it. */
+/**
+ * Looks at the race once a frame. Nothing here goes back into it. Every kart
+ * that comes ashore on the last lap finds a rocket, not only the first.
+ */
 export function watch(karts: readonly GpKart[], tick: number, lap: number) {
   // A new race, or a jump backwards in one.
-  if (tick < last || lap < 3) began = -1
+  if (tick < last || lap < 3) {
+    began = ready = -1
+    flown = false
+  }
   last = tick
-  if (began >= 0 || lap < 3 || !karts.length) return
-  const first = karts.reduce((a, b) =>
-    b.lap > a.lap || (b.lap === a.lap && b.wrapS > a.wrapS) ? b : a,
-  )
-  if (first.wrapS > START && first.wrapS < 1290) began = tick
+  if (lap < 3 || !karts.length) return
+  if (began >= 0) {
+    const t = (tick - began) / 60 - COUNT
+    if (t > 5.5) flown = true
+    if (t < NEXT) return
+    began = -1
+    ready = tick
+  }
+  if (rising(tick) < 1) return
+  const from = Math.min(3, Math.max(...karts.map((k) => k.lap)))
+  // The first may come from anywhere on the beach, the others from the sea.
+  const to = flown ? START + 60 : 1290
+  if (karts.some((k) => k.lap >= from && k.wrapS > START && k.wrapS < to))
+    began = tick
 }
 
 /** Seconds since it left: negative while it counts, null before that. */
 export function flight(tick: number) {
   if (began < 0) return null
   return (tick - began) / 60 - COUNT
+}
+
+/** How far the next one has come up through the platform, 0 to 1. */
+export function rising(tick: number) {
+  return ready < 0 ? 1 : ease(0, RISE, (tick - ready) / 60)
+}
+
+/** Once one has flown there are fireworks until the race is over. */
+export function party() {
+  return flown
 }
 
 /** Where it is, `t` seconds after it left. It leans over the course. */
