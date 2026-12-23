@@ -357,7 +357,7 @@ function table(stage: Stage) {
 }
 
 /** The arcade along the outside of the bend, and stalls along the inside. */
-function arcade(stage: Stage) {
+function* arcade(stage: Stage) {
   const fronts: [
     number,
     string,
@@ -399,6 +399,7 @@ function arcade(stage: Stage) {
     )
     stage.lamp(at, tube, 14, 1.8, 5)
   }
+  yield 'fronts'
   // Prizes, in rows. They all look alike.
   const wall0 = stage.site(1146, 21)
   const wall = { ...wall0, y: wall0.p.y + 0.1 }
@@ -541,8 +542,8 @@ export function* pike(stage: Stage) {
   yield 'backbox'
   table(stage)
   yield 'table'
-  arcade(stage)
-  yield 'arcade'
+  yield* arcade(stage)
+  yield 'prizes'
   paddock(stage)
   stage.signs.add(
     'NO TILTING THE STREET',

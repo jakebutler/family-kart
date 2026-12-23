@@ -460,8 +460,8 @@ function* street(stage: Stage) {
     })
     stringLights(far, l, r, { sag: 1.1, n: 6, colors: ['#ffd36b'], size: 0.34 })
     stage.lamp({ x: p.x, y: p.y, z: p.z }, '#ffcf87', 12, 0.7, 7)
+    yield 'strings'
   }
-  yield 'strings'
   // People stop to look.
   for (let i = 0; i < 46; i++) {
     const side = i % 2 ? 1 : -1
