@@ -388,7 +388,7 @@ export function market(stage: Stage) {
       for (const x of [-l, r])
         b.tube('#5b3226', x, 0, 0, 0.2, x, 9.4, 0, 0.14, far ? 3 : 6)
       const path = hang([-l, 9.2, 0], [r, 9.2, 0], 1.6, far ? 4 : 10)
-      if (!far) pipe(b, DUSK, path, 0.05, 3)
+      pipe(b, DUSK, path, far ? 0.07 : 0.05, 3)
       path.forEach(([x, y], k) => {
         if (k === 0 || k === path.length - 1 || (!far && k % 2 === 0)) return
         lantern(b, far, x, y, 0, 0.72, LANTERN[(k + s) % 4])

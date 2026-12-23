@@ -668,7 +668,7 @@ export function events(stage: Stage) {
     const o = stage.onRoad(s)
     stage.stand(o, (b, far) => {
       const wire = hang([-7.5, 10, 0], [8.6, 9.4, 0], 0.9, far ? 2 : 8)
-      if (!far) pipe(b, DUSK, wire, 0.04, 3)
+      pipe(b, DUSK, wire, far ? 0.06 : 0.04, 3)
       b.tube('#5b3a26', 8.7, 0, 0, 0.2, 8.7, 9.6, 0, 0.14, far ? 3 : 6)
       for (const [k, x] of [-4.6, 0, 4.6].entries()) {
         b.sway = 0.12
