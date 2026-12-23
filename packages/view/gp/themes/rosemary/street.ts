@@ -360,22 +360,24 @@ function lemonade(stage: Stage) {
   crew.forEach(([who, x]) =>
     tag(stage, at, who.toUpperCase(), 7.1, 3.4, 2.9, 1.1, x * 1.5),
   )
-  // Well back from the kerb: the camera cuts this corner.
-  const sign = stage.site(137, -17.4)
+  // Between the ramp and the stand, back from the kerb: the camera cuts this
+  // corner.
+  const sign = stage.site(142.9, -15.6)
+  const turn = sign.p.yaw - 0.3
   stage.signs.add(
     'EMERSON, ELIZA & EVERLYN: MANAGEMENT',
     'board',
     sign.x,
-    sign.p.y + 3,
+    sign.p.y + 3.6,
     sign.z,
-    sign.p.yaw - 0.5,
-    8.4,
-    2,
+    turn,
+    5.4,
+    2.6,
   )
   stage.plot.both(sign.s, (b) => {
-    b.place(sign.x, sign.y, sign.z, sign.p.yaw - 0.5)
-    for (const x of [-3.6, 3.6])
-      b.box('#7d5233', x, 1.4, -0.12, 0.26, 4.6, 0.26)
+    b.place(sign.x, sign.y, sign.z, turn)
+    for (const x of [-2.2, 2.2])
+      b.box('#7d5233', x, 1.6, -0.12, 0.26, 5.2, 0.26)
     b.home()
   })
 }
