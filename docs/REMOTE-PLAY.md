@@ -36,7 +36,7 @@ sudo sh -eu -c '
 '
 ```
 
-   Store the generated 64-character lowercase hex key in the host's password manager. Retrieve it privately from the file on the machine. Keep it out of share links, shell history, screenshots, messages and the game source. Leave `KART_PREVIEW` unset.
+Store the generated 64-character lowercase hex key in the host's password manager. Retrieve it privately from the file on the machine. Keep it out of share links, shell history, screenshots, messages and the game source. Leave `KART_PREVIEW` unset.
 
 3. From the source tree install the [systemd unit](../tools/linux/family-kart.service). It uses a temporary unprivileged identity and restricts network access to loopback. The remote launcher refuses to run if either required setting is missing. With the same environment `npm run start:remote` also works in the foreground.
 
@@ -47,7 +47,7 @@ sudo systemctl start family-kart
 sudo systemctl status family-kart
 ```
 
-   Expect a message identifying the private relay on `127.0.0.1:3456`. A request straight to the Node port without the correct proxy headers receives HTTP 403.
+Expect a message identifying the private relay on `127.0.0.1:3456`. A request straight to the Node port without the correct proxy headers receives HTTP 403.
 
 4. Add the site block from [Caddyfile.example](../tools/linux/Caddyfile.example) to the existing Caddy configuration after replacing the hostname. Caddy obtains a trusted certificate, forwards the original host and WebSocket upgrades and sets the two headers the service expects. Use a dedicated origin to keep cookies and browser storage isolated. Disable request-body, cookie and response-body logging. Do not cache pages, service responses or session traffic.
 
@@ -57,7 +57,7 @@ sudo systemctl reload caddy
 curl --fail https://kart.example.org/health
 ```
 
-   Health returns the app name and version. From an unsigned browser verify that the root shows host sign-in and `/config` is forbidden. The first network test should use two households or one phone on cellular.
+Health returns the app name and version. From an unsigned browser verify that the root shows host sign-in and `/config` is forbidden. The first network test should use two households or one phone on cellular.
 
 ## Render setup
 
