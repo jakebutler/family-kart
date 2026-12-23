@@ -6,18 +6,18 @@ import type { Theme } from '../../theme'
 const laps: LapSky[] = [
   {
     ...SKIES.noon,
-    zenith: '#3f97dd',
-    horizon: '#ffe9c0',
-    fog: '#f2e2c4',
-    near: 100,
-    far: 330,
+    zenith: '#2f86d6',
+    horizon: '#ffdfae',
+    fog: '#ecdfc0',
+    near: 120,
+    far: 400,
     sun: '#ffe6b0',
     hemiSky: '#e2f0ff',
     hemiGround: '#b5a468',
-    at: [112, 34],
+    at: [132, 38],
     cloud: '#fffdf4',
-    cover: 0.4,
-    sunPower: 2.7,
+    cover: 0.32,
+    sunPower: 2.8,
     hemiPower: 1.65,
   },
   {
@@ -32,7 +32,7 @@ const laps: LapSky[] = [
     hemiGround: '#a5835a',
     at: [250, 17],
     cloud: '#ffd8a6',
-    cover: 0.42,
+    cover: 0.36,
   },
   {
     ...SKIES.frost,
@@ -51,15 +51,22 @@ const horizon = `
   float east = az - 0.75;
   float tall = exp(-east * east * 34.0);
   float base = 0.02 + 0.115 * tall;
-  float crest = base + (0.05 + 0.07 * tall) * peak(az, 30.0, 3.0) + 0.02 * peak(az, 84.0, 7.0) + 0.012 * peak(az, 190.0, 2.0);
+  float ridge = peak(az, 30.0, 3.0);
+  float crest = base + (0.05 + 0.08 * tall) * ridge + 0.022 * peak(az, 84.0, 7.0) + 0.012 * peak(az, 190.0, 2.0);
   if (d.y < crest) {
-    float facet = peak(az, 170.0, 4.0);
-    float line = 0.085 + 0.03 * peak(az, 60.0, 8.0);
-    float snow = smoothstep(line, line + 0.012, d.y + 0.022 * (facet - 0.5)) * step(0.05, tall);
-    vec3 rock = mix(uZenith, uHorizon, 0.42) * (0.82 + 0.3 * facet);
-    vec3 white = mix(vec3(1.0, 0.985, 0.96), vec3(0.6, 0.7, 0.98), uNight) * (0.84 + 0.18 * facet);
-    col = mix(rock, mix(white, uSun, 0.2 * (1.0 - uNight)), snow);
-    col = mix(uFog, col, smoothstep(-0.02, 0.1, d.y));
+    // Every spur has a sunny side and a blue one.
+    float a1 = az + d.y * 0.11 * (ridge - 0.5);
+    float a2 = az - d.y * 0.16 * (ridge - 0.5);
+    float slope = peak(a1 + 0.004, 84.0, 7.0) - peak(a1, 84.0, 7.0) + 0.6 * (peak(a2 + 0.003, 150.0, 2.0) - peak(a2, 150.0, 2.0));
+    float bright = smoothstep(-0.3, 0.3, slope + 0.6 * (peak(az + d.y * 0.3, 70.0, 4.0) - 0.5));
+    float line = 0.075 + 0.045 * peak(az, 60.0, 8.0);
+    float snow = smoothstep(line, line + 0.01, d.y) * step(0.05, tall);
+    vec3 slate = mix(uZenith, vec3(0.42, 0.45, 0.55), 0.45) * mix(0.62, 0.95, bright);
+    vec3 white = mix(mix(vec3(0.5, 0.63, 0.86), uZenith, 0.15), vec3(1.0, 0.97, 0.92), bright);
+    white = mix(white, vec3(0.3, 0.38, 0.72) * (0.7 + 0.7 * bright), uNight);
+    slate = mix(slate, slate * 0.8, uNight);
+    col = mix(slate, white, snow);
+    col = mix(uFog, col, smoothstep(-0.03, 0.12, d.y) * mix(0.7, 0.95, tall));
   }
   // Foothills in front, golden by day.
   float foot = 0.012 + (0.03 + 0.045 * tall) * peak(az, 17.0, 5.0) + 0.02 * tall;

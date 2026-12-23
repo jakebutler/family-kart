@@ -85,7 +85,7 @@ function look(): (p: GpSample) => Look {
     kind: KIND.plain,
     paint: (p, u, lane) =>
       pick(
-        lane % 2 ? ['#b9b3a8', '#b3ada2'] : ['#c2bcb0', '#bdb7ab'],
+        lane % 2 ? ['#ead9b6', '#e4d2ad'] : ['#f2e3c4', '#ecdcba'],
         p.i * 1.3 + u,
       ),
     kerb: () => null,
@@ -247,13 +247,14 @@ export const lindsay: Theme = {
         [9, foot - 0.12, '#cdb287', KIND.rock],
         [16, at(16) - 0.7, '#cdb287', KIND.rock],
       ]
-    if (s >= SLIDE && s < 928) {
+    if (s >= SLIDE && s < 940) {
       // A lined canal, with a road for its keeper along the top.
       const top = Math.max(1.1, foot + 0.1)
+      const sunk = foot < 0.2
       return [
-        [0, foot - 0.1, '#a3c4b6', KIND.rock],
-        [0.5, foot + (0.2 - foot) * 0.9, '#c4cfc0', KIND.rock],
-        [0.9, top, '#e0d8c4', KIND.rock],
+        [0, foot - 0.1, '#9fcabd', KIND.stucco],
+        [0.5, sunk ? foot * 0.1 + 0.18 : foot, '#dfe2d0', KIND.stucco],
+        [0.9, top, '#f0e8d6', KIND.stucco],
         [2, top + 0.05, '#e6dfcd', KIND.plain],
         [6.4, top - 0.05, '#cfb585', KIND.rock],
         [11, Math.max(at(11), 0.7), lawn, KIND.leaf],
@@ -270,7 +271,7 @@ export const lindsay: Theme = {
         : side < 0
           ? SAFETY
           : null
-    if (s >= 500 && s < 928) return null
+    if (s >= 500 && s < 936) return null
     if (s >= 1164 && s < RAIL + 8) return null
     if (bend) return RAILS.arrows(i)
     if (s < 112 || s >= 1212) return RAILS.picket()

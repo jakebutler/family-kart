@@ -284,9 +284,11 @@ export function theatre(b: Bag, far: boolean) {
 /** Bill and Carolyn's house: white boards, blue shutters and a deep porch. */
 export function home(b: Bag, far: boolean) {
   const wall = '#fff9ea'
-  b.kind = KIND.wood
   b.box(wall, 0, 2.2, -4.6, 13, 4.4, 8.4)
-  b.kind = KIND.plain
+  // Clapboards.
+  if (!far)
+    for (let y = 1.1; y < 4.3; y += 0.4)
+      b.box('#eee4cc', 0, y, -4.6, 13.06, 0.05, 8.46)
   const from = b.pos.length
   roof(b, '#7d8f9c', 4.4, 8.4, 13, 3.2, wall, 0.7)
   // The ridge runs along the street.

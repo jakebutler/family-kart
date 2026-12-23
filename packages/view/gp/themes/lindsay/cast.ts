@@ -1661,7 +1661,10 @@ export function cast(stage: Stage, phone: boolean): Cast {
   })
 
   const hall = stage.onRoad((172 + 256) / 2)
-  stand(belts, 50, hall.x, hall.y, hall.z, hall.yaw, (f, o) => {
+  // The floor climbs a little on its way through.
+  const climb = Math.atan2(stage.onRoad(256).y - stage.onRoad(172).y, 84)
+  stand(belts, 50, hall.x, hall.y + 0.03, hall.z, hall.yaw, (f, o) => {
+    o.rotation.set(climb, -hall.yaw, 0, 'YXZ')
     part(o, 'fast').position.z = -((f.t * 9) % SLAT)
     part(o, 'slow').position.z = -((f.t * 2.2) % SLAT)
     part(o, 'rail').position.z = -((f.t * 3.4) % 5.6)

@@ -56,24 +56,28 @@ const BAY = 10.2
 function bay(b: Bag, far: boolean, n: number) {
   const { half, eave, ridge } = HALL
   const d = BAY
+  const [sill, head] = [6.2, 10.6]
   for (const s of [-1, 1]) {
-    // White boards outside, green ones along the floor inside.
-    b.kind = KIND.wood
+    // White boards outside, and a long open window that lets the sun in.
+    b.kind = KIND.plain
     b.foot = 0.92
-    b.box('#fff8e8', s * (half + 0.2), eave / 2 - 0.6, 0, 0.3, eave + 1.2, d)
+    const x = s * (half + 0.2)
+    b.box('#fff2d2', x, sill / 2 - 0.6, 0, 0.3, sill + 1.2, d)
+    b.box('#fff2d2', x, (head + eave) / 2, 0, 0.3, eave - head, d)
     if (!far) {
+      // Inside it is bright, and green along the floor.
+      b.foot = 1
+      b.glow = 0.14
+      b.box('#fff3d6', s * (half + 0.02), 4.3, 0, 0.1, sill - 2.4, d)
+      b.box('#fff3d6', s * (half + 0.02), 11.5, 0, 0.1, eave - head, d)
+      b.glow = 0.05
       b.box(GREEN, s * (half - 0.02), 1.2, 0, 0.16, 2.4, d)
+      b.glow = 0
       b.kind = KIND.plain
       b.box(ORANGE, s * (half - 0.04), 2.5, 0, 0.2, 0.22, d)
-      // High windows, open to the sky.
-      for (const z of [-2.5, 2.5]) {
-        b.box('#e9dcc0', s * half, 8.3, z, 0.7, 2.5, 3.2)
-        b.glow = 0.4
-        b.box('#cfeeff', s * half, 8.3, z, 0.8, 2.1, 2.8)
-        b.glow = 0
-        b.box('#e9dcc0', s * half, 8.3, z, 0.84, 0.12, 2.8)
-        b.box('#e9dcc0', s * half, 8.3, z, 0.84, 2.1, 0.12)
-      }
+      for (const y of [sill, head]) b.box(GREEN, x, y, 0, 0.6, 0.26, d)
+      for (const z of [-2.5, 0, 2.5])
+        b.box(GREEN, x, (sill + head) / 2, z, 0.2, head - sill, 0.2)
     }
     b.foot = 0.8
     b.kind = KIND.wood
@@ -153,11 +157,11 @@ function gate(b: Bag, far: boolean, front: boolean) {
   const door = 10.9
   const top = 11.3
   const out = front ? 0.4 : -0.4
-  b.kind = KIND.wood
+  b.kind = KIND.plain
   b.foot = 0.92
   for (const s of [-1, 1])
     b.box(
-      '#fff8e8',
+      '#fff2d2',
       s * ((door + half + 0.7) / 2 + 0.3),
       eave / 2,
       0,
@@ -169,7 +173,7 @@ function gate(b: Bag, far: boolean, front: boolean) {
   // Steps up to a flat top, like a mission front.
   plate(
     b,
-    '#fff8e8',
+    '#fff2d2',
     [
       [-half - 0.7, top],
       [half + 0.7, top],
@@ -307,6 +311,14 @@ export function packingHouse(stage: Stage) {
       b.kind = KIND.plain
     })
   }
+  for (let n = 0; n < bays; n++)
+    stage.lamp(
+      stage.onRoad(s0 + BAY * (n + 1), n % 2 ? -7 : 1.5),
+      '#ffcf8a',
+      12.5,
+      1.3,
+      8,
+    )
   across(stage, s0, (b, far) => gate(b, far, true))
   across(stage, s1, (b, far) => gate(b, far, false))
   const front = stage.onRoad(s0)
@@ -397,18 +409,6 @@ export function packingHouse(stage: Stage) {
         for (const y of [1.2, 2.4, 3.6])
           b.box(CREAM, -12.2, y, z, 0.64, 0.5, 0.64)
       // The gauge shows when it will fall.
-      lathe(
-        b,
-        CREAM,
-        0,
-        0,
-        0,
-        [
-          [0.01, 0],
-          [0.01, 0.01],
-        ],
-        3,
-      )
       for (let i = 0; i < 5; i++)
         b.box(
           i % 2 ? '#2a3350' : '#ffd24a',
@@ -592,7 +592,10 @@ export function giantCrate(stage: Stage) {
 }
 
 /** The picture on the crate, in the manner of an old fruit label. */
-function label(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function label(ctx: CanvasRenderingContext2D, wide: number, h: number) {
+  // The canvas is square and the board is not.
+  const w = h * 3.28
+  ctx.scale(wide / w, 1)
   const sky = ctx.createLinearGradient(0, 0, 0, h)
   sky.addColorStop(0, '#1d4f9a')
   sky.addColorStop(0.5, '#f9a13a')
@@ -604,8 +607,8 @@ function label(ctx: CanvasRenderingContext2D, w: number, h: number) {
   for (let i = -8; i <= 8; i++) {
     ctx.beginPath()
     ctx.moveTo(w / 2, h * 0.66)
-    ctx.lineTo(w / 2 + i * 60 - 12, -20)
-    ctx.lineTo(w / 2 + i * 60 + 12, -20)
+    ctx.lineTo(w / 2 + i * 150 - 34, -20)
+    ctx.lineTo(w / 2 + i * 150 + 34, -20)
     ctx.fill()
   }
   const peaks = [0, 70, 130, 190, 256, 320, 390, 450, 512]
@@ -622,17 +625,17 @@ function label(ctx: CanvasRenderingContext2D, w: number, h: number) {
     const y = high[i] * h
     ctx.beginPath()
     ctx.moveTo(x, y)
-    ctx.lineTo(x + 26, y + 34)
-    ctx.lineTo(x + 8, y + 26)
-    ctx.lineTo(x - 6, y + 38)
-    ctx.lineTo(x - 26, y + 32)
+    ctx.lineTo(x + 80, y + 40)
+    ctx.lineTo(x + 24, y + 26)
+    ctx.lineTo(x - 18, y + 44)
+    ctx.lineTo(x - 80, y + 38)
     ctx.fill()
   }
   ctx.fillStyle = '#2f7d3a'
   ctx.fillRect(0, h * 0.68, w, h)
   ctx.fillStyle = '#4fa04a'
   for (let r = 0; r < 4; r++)
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 46; i++) {
       ctx.beginPath()
       ctx.arc(i * 38 + (r % 2) * 19, h * (0.7 + r * 0.08), 13 + r * 2, 0, 7)
       ctx.fill()
@@ -640,18 +643,18 @@ function label(ctx: CanvasRenderingContext2D, w: number, h: number) {
   // One orange, in the middle of everything.
   ctx.fillStyle = '#ff8a1e'
   ctx.beginPath()
-  ctx.arc(w * 0.16, h * 0.5, h * 0.24, 0, 7)
-  ctx.arc(w * 0.84, h * 0.5, h * 0.24, 0, 7)
+  ctx.arc(w * 0.13, h * 0.5, h * 0.27, 0, 7)
+  ctx.arc(w * 0.87, h * 0.5, h * 0.27, 0, 7)
   ctx.fill()
   ctx.fillStyle = '#ffb35a'
   ctx.beginPath()
-  ctx.arc(w * 0.135, h * 0.42, h * 0.1, 0, 7)
-  ctx.arc(w * 0.815, h * 0.42, h * 0.1, 0, 7)
+  ctx.arc(w * 0.11, h * 0.42, h * 0.1, 0, 7)
+  ctx.arc(w * 0.85, h * 0.42, h * 0.1, 0, 7)
   ctx.fill()
   ctx.fillStyle = '#3f8f3a'
-  for (const x of [0.16, 0.84]) {
+  for (const x of [0.13, 0.87]) {
     ctx.beginPath()
-    ctx.ellipse(w * x + 24, h * 0.24, 30, 11, -0.5, 0, 7)
+    ctx.ellipse(w * x + 34, h * 0.23, 44, 16, -0.4, 0, 7)
     ctx.fill()
   }
   ctx.textAlign = 'center'
@@ -670,12 +673,12 @@ function label(ctx: CanvasRenderingContext2D, w: number, h: number) {
     ctx.fillStyle = fill
     ctx.fillText(text, w / 2, y)
   }
-  word('BLOSSOM LEAP', h * 0.32, h * 0.25, '#fff6d8', '#a8281e')
-  word('ORANGES', h * 0.64, h * 0.32, '#ffc531', '#a8281e')
+  word('BLOSSOM LEAP', h * 0.36, h * 0.32, '#fff6d8', '#a8281e')
+  word('ORANGES', h * 0.72, h * 0.37, '#ffc531', '#a8281e')
   word(
     'PACKED BY HAND · LAUNCHED BY KART',
-    h * 0.88,
-    h * 0.12,
+    h * 0.92,
+    h * 0.13,
     '#fffaf0',
     '#1d4f3a',
   )
@@ -901,9 +904,9 @@ export function flume(stage: Stage) {
   for (const side of [-1, 1]) {
     const path: [number, number, number][] = []
     for (const [s, lat, up] of [
-      [600, 24, -4],
-      [630, 20, -3.2],
-      [650, 17, -1],
+      [610, 17, -6.4],
+      [630, 16, -6],
+      [650, 15.4, -2.4],
       [661, 14.4, 2.6],
       [667, 13, 3.6],
       [670, 10.6, 3.4],
@@ -969,7 +972,7 @@ export function siphon(stage: Stage, block: GpBlock) {
         b.wet = y < 0.5 ? 1 : 0
         return b.vert(at.x - at.nx * lat, y, at.z - at.nz * lat, ink(c), shade)
       }
-      b.kind = KIND.rock
+      b.kind = KIND.stucco
       for (let i = 0; i < n; i++) {
         const [u0, u1] = [i / n, (i + 1) / n]
         const stripe = Math.floor((s - s0) / 4) % 2
@@ -982,11 +985,12 @@ export function siphon(stage: Stage, block: GpBlock) {
         ]
         b.quad(v[0], v[1], v[2], v[3])
         if (u1 > 0.82) continue
+        const band = stripe ? '#fff3dc' : '#58b0b8'
         const w = [
-          vert(p, outer(u0), '#d9d2c2', 1),
-          vert(p, outer(u1), '#d9d2c2', 1),
-          vert(q, outer(u0), '#d9d2c2', 1),
-          vert(q, outer(u1), '#d9d2c2', 1),
+          vert(p, outer(u0), band, 1),
+          vert(p, outer(u1), band, 1),
+          vert(q, outer(u0), band, 1),
+          vert(q, outer(u1), band, 1),
         ]
         b.quad(w[1], w[0], w[3], w[2])
       }
@@ -1050,6 +1054,7 @@ export function siphon(stage: Stage, block: GpBlock) {
     })
   }
   const at = stage.onRoad(s0, mid)
+  stage.stand({ ...at, y: 7.4 }, (b, far) => duck(b, far, true), 1.3)
   stage.signs.add(
     'SIPHON: DUCK!',
     { back: '#1f6f8f', edge: '#ffd24a', ink: '#ffffff' },
@@ -1068,14 +1073,14 @@ export function gates(stage: Stage) {
   across(stage, s, (b, far) => {
     const p = stage.sample(s)
     const y = (v: number) => v - p.y
-    b.kind = KIND.rock
+    b.kind = KIND.stucco
     for (const [x, w] of [
       [-13.6, 1.4],
       [-5, 1.2],
       [3.4, 0.9],
     ]) {
       b.wet = 0
-      b.box('#d9d2c2', x, y(4.4), 0, w, 9.6, 2.6)
+      b.box('#fff3dc', x, y(4.4), 0, w, 9.6, 2.6)
       b.wet = 1
       b.box('#8fb3ab', x, y(-4), 0, w + 0.05, 7.4, 2.7)
       b.wet = 0
@@ -1124,8 +1129,99 @@ export function gates(stage: Stage) {
   )
 }
 
+/** A rubber duck, for scale. */
+function duck(b: Bag, far: boolean, cool = false) {
+  const n = far ? 7 : 12
+  lathe(
+    b,
+    '#ffd23f',
+    0,
+    0,
+    0,
+    [
+      [0.7, -0.5],
+      [1.25, 0],
+      [1.3, 0.5],
+      [0.8, 1],
+      [0, 1.1],
+    ],
+    n,
+  )
+  b.cone('#ffd23f', 0, 0.7, -1.2, 0.5, 0.9, 5)
+  ball(b, '#ffd23f', 0, 1.7, 0.55, 0.78, undefined, n, far ? 4 : 7)
+  b.box('#ff8a1e', 0, 1.6, 1.4, 0.7, 0.2, 0.6)
+  if (far) return
+  for (const s of [-1, 1]) {
+    if (cool) b.box(INK, s * 0.32, 1.95, 1.18, 0.52, 0.34, 0.16)
+    else ball(b, INK, s * 0.36, 1.95, 1.18, 0.13, undefined, 6, 4)
+    b.lump('#f5bd2a', s * 1.2, 0.5, -0.1, 0.24, 0.42, 0.7, s)
+  }
+  if (cool) b.box(INK, 0, 2.0, 1.2, 1, 0.09, 0.12)
+}
+
+/** Ground below the flume's mouth, where the canal begins. */
+function apron(stage: Stage) {
+  const { land } = stage
+  const lats = [-27, -19, -12, -6, 0, 6, 12, 19, 27]
+  const at = (s: number) => {
+    const p = sampleAt(stage.track, s)
+    return lats.map((lat) => {
+      const x = p.x - p.nx * lat
+      const z = p.z - p.nz * lat
+      return [x, Math.min(land.height(x, z), 1.05) - 0.12, z] as const
+    })
+  }
+  for (let s = 732; s < 768; s += 6) {
+    const [p, q] = [at(s), at(s + 6)]
+    stage.plot.both(s, (b) => {
+      b.kind = KIND.leaf
+      for (let i = 0; i + 1 < lats.length; i++) {
+        const c = ink(['#7fae48', '#8ab550', '#76a644'][(i + s / 6) % 3])
+        const v = [p[i], p[i + 1], q[i], q[i + 1]].map((o) => b.vert(...o, c))
+        b.quad(v[0], v[1], v[2], v[3])
+      }
+      b.kind = KIND.plain
+    })
+  }
+}
+
 /** Ladders, marks and a sunken surprise or two in the canal. */
 export function canal(stage: Stage) {
+  apron(stage)
+  // Ducks that somebody will miss at bath time.
+  for (const [s, lat, size] of [
+    [790, 10.6, 1],
+    [796, 11.4, 0.6],
+    [799, 10.4, 0.6],
+    [836, -11, 1.1],
+    [912, 10, 0.9],
+  ]) {
+    const at = stage.onRoad(s, lat)
+    stage.stand({ ...at, y: 0.05 }, (b, far) => duck(b, far, s === 836), size)
+  }
+  // Arrows along the bed, for those who dive.
+  for (let s = 800; s < 900; s += 16) {
+    const p = stage.sample(s)
+    const [b] = stage.plot.at(s)
+    b.place(p.x, p.y + 0.12, p.z, p.yaw)
+    b.wet = 1
+    b.glow = 0
+    const lat = s > 834 && s < 892 ? -0.6 : 0
+    for (const e of [-1, 1])
+      for (const k of [0, 1.7]) {
+        const c = ink('#ffb347')
+        const v = [
+          b.vert(lat, 0, -2 + k, c),
+          b.vert(lat + e * 2.4, 0, k, c),
+          b.vert(lat, 0, -1.1 + k, c),
+          b.vert(lat + e * 2.4, 0, 0.9 + k, c),
+        ]
+        if (e > 0) b.quad(v[0], v[1], v[2], v[3])
+        else b.quad(v[1], v[0], v[3], v[2])
+      }
+    b.home()
+    b.wet = 0
+  }
   for (let s = 784; s < 900; s += 22)
     for (const side of [-1, 1]) {
       const p = stage.sample(s)
@@ -1461,4 +1557,89 @@ export function olive(b: Bag, far: boolean) {
       ball(b, INK, 0, 0, 0.6, 0.5, undefined, 8, 5)
       b.rework(side, (v) => v.set(v.x + s * 2.7, v.y + 13.2, v.z + 5.2))
     }
+}
+
+/** An old postcard, painted on the side of a shop. */
+export function mural(ctx: CanvasRenderingContext2D, wide: number, h: number) {
+  const w = h * 1.6
+  ctx.scale(wide / w, 1)
+  const sky = ctx.createLinearGradient(0, 0, 0, h)
+  sky.addColorStop(0, '#2f86c9')
+  sky.addColorStop(0.55, '#ffd98a')
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, w, h)
+  // The sun is an orange, of course.
+  ctx.fillStyle = '#ff8a1e'
+  ctx.beginPath()
+  ctx.arc(w * 0.74, h * 0.4, h * 0.2, 0, 7)
+  ctx.fill()
+  ctx.fillStyle = '#6f86c4'
+  ctx.beginPath()
+  ctx.moveTo(0, h)
+  for (const [x, y] of [
+    [0, 0.5],
+    [0.14, 0.36],
+    [0.26, 0.48],
+    [0.42, 0.32],
+    [0.56, 0.5],
+    [0.7, 0.42],
+    [0.86, 0.52],
+    [1, 0.44],
+  ])
+    ctx.lineTo(w * x, h * y)
+  ctx.lineTo(w, h)
+  ctx.fill()
+  ctx.fillStyle = '#ffffff'
+  for (const [x, y] of [
+    [0.14, 0.36],
+    [0.42, 0.32],
+  ]) {
+    ctx.beginPath()
+    ctx.moveTo(w * x, h * y)
+    ctx.lineTo(w * (x + 0.05), h * (y + 0.07))
+    ctx.lineTo(w * x, h * (y + 0.05))
+    ctx.lineTo(w * (x - 0.05), h * (y + 0.06))
+    ctx.fill()
+  }
+  ctx.fillStyle = '#2f7d3a'
+  ctx.fillRect(0, h * 0.56, w, h)
+  // Rows that run to the hills.
+  for (let r = 0; r < 6; r++)
+    for (let i = -9; i <= 9; i++) {
+      const u = r / 5
+      const x = w / 2 + i * (18 + u * 74)
+      const y = h * (0.58 + u * u * 0.36)
+      ctx.fillStyle = r % 2 ? '#3f9a46' : '#4fae50'
+      ctx.beginPath()
+      ctx.arc(x, y, 7 + u * 26, 0, 7)
+      ctx.fill()
+      ctx.fillStyle = '#ff9a2e'
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath()
+        ctx.arc(
+          x + (k - 1) * (3 + u * 13),
+          y + ((k % 2) - 0.4) * (3 + u * 12),
+          1.5 + u * 5,
+          0,
+          7,
+        )
+        ctx.fill()
+      }
+    }
+  ctx.textAlign = 'center'
+  ctx.lineJoin = 'round'
+  const word = (text: string, y: number, size: number, fill: string) => {
+    ctx.font = `900 ${size}px "Barlow Condensed", Impact, "Arial Narrow", sans-serif`
+    ctx.lineWidth = size * 0.16
+    ctx.strokeStyle = '#7a1f16'
+    ctx.strokeText(text, w / 2, y)
+    ctx.fillStyle = fill
+    ctx.fillText(text, w / 2, y)
+  }
+  word('GREETINGS FROM', h * 0.2, h * 0.13, '#fff6d8')
+  word('LINDSAY', h * 0.62, h * 0.42, '#fffaf0')
+  word('WHERE MOM AND DAD LIVE', h * 0.9, h * 0.12, '#ffd257')
+  ctx.strokeStyle = '#fff3dc'
+  ctx.lineWidth = 16
+  ctx.strokeRect(8, 8, w - 16, h - 16)
 }

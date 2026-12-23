@@ -32,6 +32,7 @@ import {
   gates,
   giantCrate,
   machine,
+  mural,
   olive,
   packingHouse,
   railroad,
@@ -147,6 +148,8 @@ function town(stage: Stage) {
     top: 'curve',
     seed: 17,
   })
+  // Its side wall greets everyone who comes home.
+  stage.signs.picture('mural', 4, mural, 22.2, 5.1, 37.05, 0, 9.4, 5.9)
   store(stage, 17, -18.6, 'PIE, THEN MORE PIE', look('#c23a5a'), {
     w: 10.6,
     wall: '#f2e3c4',
@@ -381,7 +384,7 @@ function truck(b: Bag, far: boolean) {
 function hill(stage: Stage) {
   const at = stage.site(492, -14.4)
   stage.stand(at, truck, 1.35, Math.PI)
-  stage.letter({ ...at, y: at.y }, 'OOPS', 6.6, 0, 5, 1.5, SUN)
+  stage.notice(486, -14.8, 'OOPS!', 5, 1.7, SUN, 5)
   // Its driver would rather not look.
   stage.stand(stage.site(484, -12.8), (b, far) =>
     folk(b, far, { seed: 12, pose: 'hips', hat: RED, size: 1.2 }),
@@ -479,8 +482,8 @@ function fruitBalloon(b: Bag, far: boolean, n: number) {
     0,
     5.6,
     0,
-    5,
-    4.8,
+    4.7,
+    5.5,
     far ? 10 : 20,
     far ? 7 : 12,
   )
@@ -548,7 +551,7 @@ function flight(stage: Stage) {
   stage.lamp(at, '#ff8a9a', 15, 1.6, 9)
   // Everybody holds up a score.
   for (const [i, text] of ['10', '10', '9.9'].entries()) {
-    const q = stage.onRoad(690 + i * 3.2, -13.6)
+    const q = stage.onRoad(672 + i * 3.4, -13.6)
     const base = { ...q, y: q.p.y + 2.2 }
     stage.stand(base, (b, far) => {
       b.kind = KIND.wood
@@ -612,16 +615,20 @@ function heart(b: Bag, far: boolean) {
       )
     }
   }
-  if (!far) letters(b, 'BILL', -5.6, -7.4, 0.1, 2.4, WHITE)
-  if (!far) letters(b, 'CAROLYN', 3.9, -7.4, 0.1, 2.4, WHITE)
+  if (!far) {
+    letters(b, 'BILL', -6.5, -7.2, 0.1, 2, WHITE)
+    letters(b, 'CAROLYN', 4.35, -7.2, 0.1, 2, WHITE)
+    b.box('#ff4f6e', -2.15, -6.2, 0.1, 1.2, 0.4, 0.1)
+    b.box('#ff4f6e', -2.15, -6.2, 0.1, 0.4, 1.2, 0.1)
+  }
   b.rework(from, (v) => {
     const y = v.y * Math.cos(lean) + v.z * Math.sin(lean)
     const z = -v.y * Math.sin(lean) + v.z * Math.cos(lean)
-    v.set(v.x, y + 7.4, z)
+    v.set(v.x, y + 9.4, z)
   })
   // Earth behind, so that it stands on a hill of its own.
   b.kind = KIND.leaf
-  b.cone('#6f9f42', 0, -0.6, -7.5, 11, 13.6, far ? 6 : 9, 0.3, 0.8)
+  b.cone('#6f9f42', 0, -0.6, -7.5, 12, 15.4, far ? 6 : 9, 0.3, 0.8)
   b.kind = KIND.plain
 }
 

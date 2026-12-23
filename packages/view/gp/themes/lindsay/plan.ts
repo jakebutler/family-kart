@@ -9,7 +9,7 @@ type Place = [e: number, n: number, face: number]
 export const TOWER_AT: Place = [-5, 170, 172]
 export const HOUSE: Place = [22, 23, 270]
 export const TREE_AT: Place = [-19, -40, 90]
-export const OLIVE_AT: Place = [22, -156, 190]
+export const OLIVE_AT: Place = [6, -209, 334]
 export const WHEEL = { e: 60, n: 26, r: 10.5, face: 300 }
 
 /** Wind machines, taller than every tree. */
@@ -17,7 +17,7 @@ export const MACHINES: readonly Place[] = [
   [-36, -98, 200],
   [-60, -141, 60],
   [-9, -142, 230],
-  [-26, -196, 20],
+  [-34, -204, 20],
   [-104, -178, 60],
   [-112, -84, 90],
   [66, -196, 300],
@@ -38,133 +38,45 @@ export type Field = {
   tree: 'orange' | 'olive'
 }
 
+const field = (
+  tree: Field['tree'],
+  along: number,
+  [e, n]: [number, number],
+  [long, wide]: [number, number],
+  row = 8,
+  gap = 5.6,
+): Field => ({ tree, along, e, n, long, wide, row, gap })
+
+/** Where two fields meet, the first one in this list has the ground. */
 export const FIELDS: readonly Field[] = [
   // Under the flight, down the hill to the town.
-  {
-    e: 134,
-    n: 101,
-    along: 90,
-    long: 196,
-    wide: 66,
-    row: 8,
-    gap: 5.6,
-    tree: 'orange',
-  },
-  {
-    e: 146,
-    n: 64,
-    along: 90,
-    long: 170,
-    wide: 9,
-    row: 8,
-    gap: 5.6,
-    tree: 'orange',
-  },
-  {
-    e: 148,
-    n: 18,
-    along: 90,
-    long: 190,
-    wide: 72,
-    row: 8,
-    gap: 5.6,
-    tree: 'orange',
-  },
+  field('orange', 90, [134, 101], [196, 66]),
+  field('orange', 90, [146, 60], [170, 18]),
+  field('orange', 90, [148, 18], [190, 72]),
   // East of the hill road, up the first slopes.
-  {
-    e: 292,
-    n: 96,
-    along: 4,
-    long: 230,
-    wide: 60,
-    row: 9,
-    gap: 6,
-    tree: 'orange',
-  },
+  field('orange', 4, [292, 96], [230, 60], 9, 6),
   // North of the packing house and of the hill.
-  {
-    e: 96,
-    n: 192,
-    along: 90,
-    long: 170,
-    wide: 52,
-    row: 8.5,
-    gap: 6,
-    tree: 'orange',
-  },
-  {
-    e: 226,
-    n: 214,
-    along: 90,
-    long: 110,
-    wide: 44,
-    row: 9,
-    gap: 6,
-    tree: 'orange',
-  },
+  field('orange', 90, [130, 192], [238, 52], 8.5, 6),
   // The grove: its rows run along the road.
-  {
-    e: -80,
-    n: -160,
-    along: 148,
-    long: 170,
-    wide: 76,
-    row: 8,
-    gap: 5.4,
-    tree: 'orange',
-  },
-  {
-    e: -22,
-    n: -126,
-    along: 148,
-    long: 110,
-    wide: 26,
-    row: 8,
-    gap: 5.4,
-    tree: 'orange',
-  },
+  field('orange', 148, [-80, -160], [170, 76], 8, 5.4),
+  field('orange', 148, [-22, -126], [110, 26], 8, 5.4),
+  // Inside the olive bend, and beside the railway.
+  field('orange', 148, [-14, -84], [56, 40], 8, 5.4),
+  field('orange', 148, [16, -142], [70, 40], 8, 5.4),
   // Between the canal and the town, and beyond the canal.
-  {
-    e: -46,
-    n: -8,
-    along: 0,
-    long: 88,
-    wide: 22,
-    row: 8,
-    gap: 5.6,
-    tree: 'orange',
-  },
-  {
-    e: -140,
-    n: 8,
-    along: 0,
-    long: 190,
-    wide: 66,
-    row: 9,
-    gap: 6,
-    tree: 'orange',
-  },
+  field('orange', 0, [-46, -8], [88, 22]),
+  field('orange', 0, [-140, 8], [190, 66]),
   // Olives, all round their bend.
-  {
-    e: 84,
-    n: -158,
-    along: 8,
-    long: 120,
-    wide: 62,
-    row: 10.5,
-    gap: 9,
-    tree: 'olive',
-  },
-  {
-    e: 14,
-    n: -222,
-    along: 90,
-    long: 130,
-    wide: 44,
-    row: 10.5,
-    gap: 9,
-    tree: 'olive',
-  },
+  field('olive', 8, [84, -158], [120, 62], 10.5, 9),
+  field('olive', 90, [14, -222], [130, 44], 10.5, 9),
+  // And then more orchards, as far as anyone can see.
+  field('orange', 90, [146, -60], [200, 70], 8.6, 6.4),
+  field('orange', 0, [186, -200], [128, 230], 8.6, 6.4),
+  field('orange', 90, [40, -300], [420, 100], 8.6, 6.4),
+  field('orange', 0, [-72, 108], [94, 70], 8.6, 6.2),
+  field('orange', 90, [20, 254], [520, 66], 8.6, 6.4),
+  field('orange', 0, [-214, -10], [560, 72], 8.6, 6.4),
+  field('orange', 0, [-140, 160], [110, 66], 8.6, 6.4),
 ]
 
 /** Is this spot part of a field, and how far into it across the rows? */
@@ -190,8 +102,10 @@ export const KEEP: readonly [number, number, number, number][] = [
   // Where the truck has come to grief, and the giant crate.
   [214, 34, 246, 52],
   [172, 46, 214, 82],
+  // The heart of flowers, and the view of it.
+  [58, 74, 100, 104],
   // The world's largest olive.
-  [10, -168, 34, -144],
+  [-8, -224, 20, -192],
 ]
 
 /** Height of open country: a flat valley, one hill, and the first Sierra slopes. */
@@ -202,7 +116,7 @@ export function hills(x: number, z: number) {
   const flat = 0.2 + roll * 1.1
   // The hill rises from the orchard behind the town to the giant crate.
   const west = ease(84, 214, e)
-  const south = ease(-70, 44, n)
+  const south = ease(-40, 48, n)
   const north = 1 - 0.72 * ease(96, 190, n)
   const hill = 24 * west * south * north
   // East of the road it climbs on, golden and round.
