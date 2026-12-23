@@ -97,7 +97,7 @@ function store(
   return here
 }
 
-function town(stage: Stage) {
+function* town(stage: Stage) {
   const brick = KIND.brick
   const stucco = KIND.stucco
   const wood = KIND.wood
@@ -151,6 +151,7 @@ function town(stage: Stage) {
     awn: '#8a9f3a',
     seed: 13,
   })
+  yield 'west side'
   // East side.
   store(stage, 17, -31, 'SOUTHPAW BOWLING', TEAL, {
     w: 11.6,
@@ -182,6 +183,7 @@ function town(stage: Stage) {
     awn: ORANGE,
     seed: 29,
   })
+  yield 'east side'
   // Beyond the flume.
   store(stage, -17, 83, 'FIRST BANK OF VITAMIN C', look('#2f6a4a'), {
     w: 13,
@@ -200,6 +202,7 @@ function town(stage: Stage) {
     seed: 37,
   })
 
+  yield 'far end'
   // Bill and Carolyn's house, with the garden that everyone slows down for.
   const house = spot(stage, ...HOUSE)
   stage.stand(house, home)
@@ -225,6 +228,7 @@ function town(stage: Stage) {
   stage.letter(club, "CAROLYN'S GARDEN CLUB", 2.9, 1.56, 6.4, 0.95, TEAL)
   stage.letter(club, 'WEEDS BY APPOINTMENT', 2.02, 1.56, 5.8, 0.72, HAND)
 
+  yield 'home'
   // The square with the great orange tree.
   const tree = spot(stage, ...TREE_AT)
   stage.stand(tree, greatTree)
@@ -247,6 +251,7 @@ function town(stage: Stage) {
   ])
     stage.stand(spot(stage, e, n, 270), pyramid, s)
 
+  yield 'square'
   // The band plays inside the corner.
   const music = spot(stage, 24.5, 90, 270)
   stage.stand(music, bandstand, 1.15)
@@ -280,6 +285,7 @@ function town(stage: Stage) {
     )
   }
 
+  yield 'cars'
   // Lamps down both sides, and flags from eave to eave.
   for (let s = 1216, i = 0; s < 1288 + 112; s += 19, i++) {
     const lat = i % 2 ? 12.2 : -12.2
@@ -325,6 +331,7 @@ function town(stage: Stage) {
   ] as const)
     stage.notice(s, lat, text, 5, 1.1, STREET, 4)
 
+  yield 'lamps'
   // Everyone came.
   for (const [s, lat, many] of [
     [1282, -14.6, 6],
@@ -868,21 +875,34 @@ function oliveBend(stage: Stage) {
   crowd(stage, 1118, 14, 5)
 }
 
-export function build(stage: Stage) {
+/** Yields between its parts, so that phones get their answers. */
+export function* build(stage: Stage) {
   const { track } = stage
-  town(stage)
+  yield* town(stage)
+  yield 'town'
   packingHouse(stage)
+  yield 'packing house'
   hill(stage)
+  yield 'hill'
   giantCrate(stage)
+  yield 'fruit crate'
   flume(stage)
+  yield 'flume'
   flight(stage)
+  yield 'flight'
   canal(stage)
+  yield 'canal'
   for (const b of track.blocks) if (b.look === 'siphon') siphon(stage, b)
   gates(stage)
+  yield 'siphon'
   grove(stage)
+  yield 'grove'
   oliveBend(stage)
+  yield 'olive bend'
   railroad(stage)
+  yield 'railroad'
   works(stage)
+  yield 'yard'
 }
 
 /** Yard of the packing house, the tower, the wheel and the canal banks. */

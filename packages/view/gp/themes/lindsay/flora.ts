@@ -95,7 +95,7 @@ export function orangeTree(
       )
     }),
   )
-  const top = b.vert(0, tall * (fine ? 1.02 : 0.96), 0, c[2], 1.14)
+  const top = b.vert(0, tall * (fine ? 0.98 : 0.96), 0, c[2], 1.14)
   for (let j = 0; j + 1 < ring.length; j++)
     for (let k = 0; k < sides; k++) {
       const m = (k + 1) % sides
@@ -315,7 +315,8 @@ function onRails(t: ReturnType<typeof railway>, x: number, z: number) {
   return off < 6.5 && along > TRACK.from - 18 && along < TRACK.to + 18
 }
 
-export function plant(stage: Stage) {
+/** Yields after every sixty trees, so that phones get their answers. */
+export function* plant(stage: Stage) {
   const { track, land, plot, caps } = stage
   for (const list of frozen(track)) list.length = 0
   Object.assign(plot.turf, {
@@ -332,7 +333,8 @@ export function plant(stage: Stage) {
     const f = fieldAt(e, n, 3.5)
     return !!f && FIELDS.indexOf(f) < k
   }
-  FIELDS.forEach((f, k) => {
+  let done = 0
+  for (const [k, f] of FIELDS.entries()) {
     const a = (f.along * Math.PI) / 180
     const rows = Math.max(1, Math.floor(f.wide / f.row) + 1)
     const many = Math.floor(f.long / f.gap) + 1
@@ -399,11 +401,13 @@ export function plant(stage: Stage) {
           b.home()
           b.kind = KIND.plain
         }
+        if (++done % 60 === 0) yield 'orange trees'
       }
-  })
+  }
+  yield 'orange trees'
 
   // Black hoses along the rows bring them water, one drop at a time.
-  FIELDS.forEach((f, k) => {
+  for (const [k, f] of FIELDS.entries()) {
     const a = (f.along * Math.PI) / 180
     const rows = Math.max(1, Math.floor(f.wide / f.row) + 1)
     for (let i = 0; i < rows; i++)
@@ -431,10 +435,12 @@ export function plant(stage: Stage) {
         ]
         b.quad(w[0], w[1], w[2], w[3])
       }
-  })
+    yield 'hoses'
+  }
 
-  litter(stage)
+  yield* litter(stage)
   boughs(stage, 1112, OLIVES)
+  yield 'old olives'
 
   // The trees that split the grove road.
   for (const bl of track.blocks) {
@@ -447,6 +453,8 @@ export function plant(stage: Stage) {
       )
     }
   }
+
+  yield 'grove rows'
 
   // Live oaks on the golden slopes, and big shade trees in town.
   for (let i = 0; i < 70; i++) {
@@ -488,6 +496,8 @@ export function plant(stage: Stage) {
     })
   }
 
+  yield 'shade trees'
+
   // Windbreaks between the fields.
   for (const [e0, n0, e1, n1] of [
     [-106, 104, -106, -46],
@@ -511,6 +521,7 @@ export function plant(stage: Stage) {
         b.home()
       })
     }
+    yield 'windbreaks'
   }
   // Tall old fan palms line the avenue.
   for (const [s, lat] of [
@@ -528,8 +539,10 @@ export function plant(stage: Stage) {
     stage.stand(at, (b, far) => palm(b, far, 13 + hash(s) * 4, s))
   }
 
+  yield 'palms'
+
   // Heaters wait all year for one cold night.
-  for (const group of heaters(stage))
+  for (const group of heaters(stage)) {
     for (const [x, y, z] of group) {
       const { s } = land.nearest(x, z).p
       plot.at(s).forEach((b, level) => {
@@ -540,11 +553,14 @@ export function plant(stage: Stage) {
       // A small pool of fire light for each.
       stage.lamps.add(x, y + 0.6, z, '#ff9a2a', 7.5, 2.4)
     }
+    yield 'heaters'
+  }
 
   // Poppies, lupins and mustard at the foot of the fences.
   const n = track.samples.length
   let seed = 7
-  for (let i = 0; i < n; i += 1)
+  for (let i = 0; i < n; i += 1) {
+    if (i % 100 === 99) yield 'flowers'
     for (const side of [-1, 1]) {
       const p = track.samples[i]
       seed += 1.93
@@ -580,4 +596,5 @@ export function plant(stage: Stage) {
       near.home()
       near.kind = KIND.plain
     }
+  }
 }

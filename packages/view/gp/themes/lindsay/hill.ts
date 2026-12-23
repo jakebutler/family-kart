@@ -308,8 +308,9 @@ export function tracks(stage: Stage, s0: number, s1: number) {
   })
 }
 
-export function litter(stage: Stage) {
+export function* litter(stage: Stage) {
   tracks(stage, 274, 508)
+  yield 'wheel marks'
 
   // Squashed and spilled oranges, all the way up to the truck.
   for (let i = 0; i < 26; i++) {
@@ -342,6 +343,7 @@ export function litter(stage: Stage) {
       b.glow = 0
     })
   }
+  yield 'spilled oranges'
   // Leaves that the wind has swept together.
   for (let i = 0; i < 90; i++) {
     const s = 290 + hash(i * 2.7) * 210
@@ -358,7 +360,11 @@ export function litter(stage: Stage) {
     b.quad(v[2], v[0], v[3], v[1])
   }
 
-  for (const s of [312, 390, 452]) boughs(stage, s)
+  yield 'leaves'
+  for (const s of [312, 390, 452]) {
+    boughs(stage, s)
+    yield 'old trees'
+  }
   ladder(stage, 312, -1)
   ladder(stage, 390, 1)
   ladder(stage, 452, -1)
@@ -370,4 +376,5 @@ export function litter(stage: Stage) {
     [476, 1],
   ])
     harvest(stage, s, side, s)
+  yield 'harvest'
 }

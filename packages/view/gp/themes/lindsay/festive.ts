@@ -247,7 +247,7 @@ function sleigh(b: Bag, far: boolean) {
   b.phase = 0
 }
 
-function town(stage: Stage) {
+function* town(stage: Stage) {
   // Lights along the eaves of every shop, and garlands from side to side.
   const eaves = (s0: number, s1: number, side: number) => {
     for (let s = s0; s < s1 - 1; s += 9) {
@@ -312,6 +312,7 @@ function town(stage: Stage) {
     bulb(near, MIXED[i % 5], -9.6 + i * 1.2, 9.6, 0.5, 0.2)
   near.home()
 
+  yield 'eaves'
   // The great orange tree is the town's Christmas tree.
   const tree = spot(stage, ...TREE_AT)
   stage.stand(tree, (b, far) => {
@@ -349,6 +350,7 @@ function town(stage: Stage) {
   })
   stage.lamp(tree, '#ffcf5a', 20, 1.6, 14)
 
+  yield 'great tree'
   // Bill and Carolyn's house, outlined in light.
   const house = spot(stage, ...HOUSE)
   stage.stand(house, (b, far) => {
@@ -404,9 +406,11 @@ function town(stage: Stage) {
   })
 }
 
-export function festive(stage: Stage) {
+/** Yields between its parts, so that phones get their answers. */
+export function* festive(stage: Stage) {
   const { track } = stage
-  town(stage)
+  yield* town(stage)
+  yield 'town lights'
 
   // The water tower becomes a tree of light.
   const base = spot(stage, ...TOWER_AT)
@@ -428,6 +432,7 @@ export function festive(stage: Stage) {
     }
   })
 
+  yield 'tower lights'
   // The packing house wears lights along its front and its eaves.
   const front = stage.onRoad(HALL.s0)
   stage.stand(front, (b, far) => {
@@ -460,6 +465,7 @@ export function festive(stage: Stage) {
   })
   stage.lamp(front, '#ffcf5a', 15, 1.4, 12)
 
+  yield 'hall lights'
   // Both sides of the flume, all the way down to the water.
   for (let s = FLUME; s < SLIDE + 12; s += 3)
     for (const side of [-1, 1]) {
@@ -479,6 +485,7 @@ export function festive(stage: Stage) {
       })
     }
 
+  yield 'flume lights'
   // Sixteen hooves and one red nose over the orchard.
   const at = stage.onRoad(648, -15)
   stage.stand({ ...at, y: at.p.y + 15 }, sleigh, 1.25, Math.PI + 0.12)
@@ -510,6 +517,7 @@ export function festive(stage: Stage) {
     }
   }
 
+  yield 'grove lights'
   // Garlands of light under the old trees on the hill.
   for (const s of [312, 390, 452]) {
     const p = stage.sample(s)
@@ -531,6 +539,7 @@ export function festive(stage: Stage) {
       b.home()
     })
   }
+  yield 'garlands'
   // Candy canes round the first corner and the olive bend, and flags of light.
   const canes: [number, number][] = []
   for (let s = 110; s < 158; s += 8) canes.push([s, -1])
@@ -540,6 +549,7 @@ export function festive(stage: Stage) {
     const q: Site = stage.site(s, side * (reach(p, side) + 1.2))
     stage.stand(q, (b, far) => candy(b, far), 1.15, hash(s) - 0.5)
   }
+  yield 'candy canes'
   // Lanterns hang over the canal.
   for (const s of [800, 824, 900]) {
     const l = stage.site(s, -16)
