@@ -2,6 +2,8 @@ import { hashStr } from './hash'
 import { GP_ZONE } from './types'
 import type {
   GpCourse,
+  GpHazardDef,
+  GpHazardFields,
   GpHit,
   GpPin,
   GpSample,
@@ -302,6 +304,73 @@ export function ceilingAt(track: GpTrack, s: number) {
   return Infinity
 }
 
+type Lap = { lapLength: number }
+
+/** Metres along the lap between two stations, the shorter way round. */
+export function stationGap(lap: Lap, a: number, b: number) {
+  const d = Math.abs(a - b) % lap.lapLength
+  return Math.min(d, lap.lapLength - d)
+}
+
+/**
+ * Are two heights at two stations on different floors of a road that passes
+ * over itself? Everything that looks for neighbours in the plan view asks this.
+ * `near` is how far apart they look there.
+ */
+export function otherFloor(
+  lap: Lap,
+  sa: number,
+  ya: number,
+  sb: number,
+  yb: number,
+  near: number,
+) {
+  return Math.abs(ya - yb) > 2.6 && stationGap(lap, sa, sb) > 45 + near
+}
+
+/** Is a pad, ring or hazard on the road in this lap of the leader's? */
+export function onLap(p: { lap0?: number; lap1?: number }, lap: number) {
+  return lap >= (p.lap0 ?? 0) && lap <= (p.lap1 ?? Infinity)
+}
+
+const HUG = 1.3
+
+/** Middle of the nearest gap wide enough for a kart between rows of solids. */
+function gapNear(
+  track: GpTrack,
+  s0: number,
+  s1: number,
+  lane: number,
+  y: number,
+  margin: number,
+) {
+  const n = track.samples.length
+  const sm = track.samples[segmentIndex(track, (s0 + s1) / 2) % n]
+  let best = lane
+  let cost = Infinity
+  // Each gap starts at the road's edge or at the right side of a solid.
+  for (let i = -1; i < track.blocks.length; i++) {
+    const from = i < 0 ? -sm.leftW - 0.5 : track.blocks[i].lat1
+    if (i >= 0) {
+      const b = track.blocks[i]
+      if (s1 < b.s0 || s0 > b.s1 || y > (b.top ?? Infinity)) continue
+    }
+    let to = sm.rightW + 0.5
+    for (let j = 0; j < track.blocks.length; j++) {
+      const b = track.blocks[j]
+      if (s1 < b.s0 || s0 > b.s1 || y > (b.top ?? Infinity)) continue
+      if (b.lat1 > from && b.lat0 < to) to = Math.max(from, b.lat0)
+    }
+    if (to - from < HUG * 2) continue
+    const pad = Math.min(margin, (to - from) / 2)
+    const at = Math.max(from + pad, Math.min(to - pad, lane))
+    if (Math.abs(at - lane) >= cost) continue
+    cost = Math.abs(at - lane)
+    best = at
+  }
+  return best
+}
+
 /**
  * Moves a planned lane clear of anything that splits the road between two
  * stations. `side` is the lateral the traveller is on now.
@@ -320,6 +389,13 @@ export function clearLane(
     if (s1 < b.s0 || s0 > b.s1 || y > (b.top ?? Infinity)) continue
     if (lane < b.lat0 - margin || lane > b.lat1 + margin) continue
     lane = side < (b.lat0 + b.lat1) / 2 ? b.lat0 - margin : b.lat1 + margin
+  }
+  // Rows of solids, such as seats: stepping round one can end up in the next.
+  for (let i = 0; i < track.blocks.length; i++) {
+    const b = track.blocks[i]
+    if (s1 < b.s0 || s0 > b.s1 || y > (b.top ?? Infinity)) continue
+    if (lane > b.lat0 - HUG && lane < b.lat1 + HUG)
+      return gapNear(track, s0, s1, side, y, margin)
   }
   return lane
 }
@@ -384,6 +460,60 @@ function idx(list: readonly string[], v: string) {
   return list.indexOf(v)
 }
 
+const PARTS = ['lat0', 'lat1', 'lap0', 'lap1'] as const
+
+/** Optional parts count only where a course has them. */
+function hashParts(p: { [K in (typeof PARTS)[number]]?: number }) {
+  for (let i = 0; i < PARTS.length; i++) {
+    const v = p[PARTS[i]]
+    if (v === undefined) continue
+    hashPush(i + 1)
+    hashPush(qM(v))
+  }
+}
+
+const HAZARD_FIELDS: readonly (keyof GpHazardFields)[] = [
+  'look',
+  'lap0',
+  'lap1',
+  'fx',
+  'power',
+  'warn',
+  'run',
+  'delay',
+  'speed',
+  's1',
+  'lat',
+  'side',
+  'wide',
+  'lanes',
+  'weave',
+  'r',
+  'len',
+  'tall',
+  'y',
+  'up',
+  'path',
+  'sway',
+  'bounce',
+  'draft',
+  'across',
+  'along',
+  'grip',
+  'pace',
+]
+
+function hashHazard(h: GpHazardDef) {
+  for (let i = 0; i < HAZARD_FIELDS.length; i++) {
+    const v = h[HAZARD_FIELDS[i]]
+    if (v === undefined) continue
+    hashPush(i + 1)
+    if (typeof v === 'number') hashPush(qM(v))
+    else if (typeof v === 'string') hashPush(hashStr(v))
+    else for (const x of v.flat()) hashPush(qM(x))
+  }
+}
+
 function hashTrack(track: GpTrack) {
   hashReset()
   hashPush(hashStr(track.key))
@@ -425,6 +555,7 @@ function hashTrack(track: GpTrack) {
   for (const g of track.glide) {
     hashPush(qM(g.s))
     hashPush(qM(g.vy))
+    hashParts(g)
   }
   for (const u of track.updrafts) {
     hashPush(qM(u.s))
@@ -437,12 +568,14 @@ function hashTrack(track: GpTrack) {
     hashPush(qM(r.lateral))
     hashPush(qM(r.y))
     hashPush(qM(r.radius))
+    hashParts(r)
   }
   for (const p of track.pads) {
     hashPush(qM(p.s))
     hashPush(qM(p.lateral))
     hashPush(qM(p.halfW))
     hashPush(qM(p.halfL))
+    hashParts(p)
   }
   for (const w of track.water) {
     hashPush(qM(w.s0))
@@ -485,6 +618,7 @@ function hashTrack(track: GpTrack) {
     hashPush(qM(h.a))
     hashPush(qM(h.b))
     hashPush(qM(h.c))
+    hashHazard(h)
   }
   for (const d of track.decks) {
     for (const v of [d.s0, d.s1, d.lat0, d.lat1]) hashPush(qM(v))

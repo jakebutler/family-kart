@@ -237,6 +237,8 @@ function stepCheckpoints(
         pushEvent(gp, tick, 'finish', k.seat, legacy.finish)
       } else {
         k.lap++
+        // A flight clears the list of rings. Without one, a new lap does.
+        if (!track.glide.length) k.ringMask = k.airBest = 0
         pushEvent(gp, tick, 'lap', k.seat, k.lap)
         if (k.lap > gp.leaderLap) {
           const was = gp.leaderLap
@@ -321,7 +323,7 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
     coins.push({ id: track.coins[i].id, cool: 0 })
   const gp: GpState = {
     v: 1,
-    key: 'falls',
+    key: track.key,
     trackHash: track.hash,
     tune,
     tuneHash: hashTune(tune),
@@ -430,7 +432,7 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     parked[legacy.seat] = legacy.finish !== null || !!legacy.retired
   }
   resolveContacts(gp, tick, parked)
-  resolveHazards(poses, gp, tick, parked)
+  resolveHazards(track, poses, gp, tick, parked)
   resolveSlipstream(gp, tick)
   stepItems(race, inputs, track)
 
