@@ -102,7 +102,7 @@ describe('GP track', () => {
       0.05,
     )
     expect(track.samples.length).toBe(600)
-    expect(track.hash).toBe('59592715')
+    expect(track.hash).toBe('2b2921b3')
     expect(compileTrack(fallsCourse).hash).toBe(track.hash)
   })
 

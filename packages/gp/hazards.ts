@@ -1,5 +1,16 @@
+import { fillMob, isMob, MOB, mobCueTicks, readyMob } from './mobs'
 import { at, corridor, type GpAtPose, type GpCorridor } from './track'
-import type { GpClass, GpHazardDef, GpHazardPose, GpTrack } from './types'
+import type {
+  GpClass,
+  GpHazardDef,
+  GpHazardFx,
+  GpHazardPose,
+  GpMobKind,
+  GpTrack,
+} from './types'
+
+/** The hazards made for Snoqualmie. The rest are in mobs.ts. */
+type LocalKind = Exclude<GpHazardDef['kind'], GpMobKind>
 
 export type GpHazardEffect = {
   spin: boolean
@@ -31,7 +42,7 @@ type Cycle = {
 
 const poseCache = new WeakMap<GpTrack, HazardCache>()
 
-const EFFECT: { [K in GpHazardDef['kind']]: GpHazardEffect } = {
+const EFFECT: { [K in LocalKind]: GpHazardEffect } = {
   train: { spin: true, slow: 0, bump: false, stumble: 0 },
   ranger: { spin: false, slow: 0.12, bump: true, stumble: 0 },
   log: { spin: false, slow: 0.2, bump: true, stumble: 0.45 },
@@ -98,7 +109,7 @@ function wrapTick(tick: number, period: number) {
 }
 
 /** Metres above its base that each body still blocks. */
-const HEIGHT: { [K in GpHazardDef['kind']]: number } = {
+const HEIGHT: { [K in LocalKind]: number } = {
   train: 3.9,
   ranger: 1.9,
   log: 1.25,
@@ -116,8 +127,26 @@ const HEIGHT: { [K in GpHazardDef['kind']]: number } = {
   geyser: 9,
 }
 
+const FX: { [K in LocalKind]: GpHazardFx } = {
+  train: 'spin',
+  ranger: 'none',
+  log: 'bump',
+  pinecone: 'bump',
+  curtain: 'slow',
+  elk: 'bump',
+  eagle: 'snatch',
+  salmon: 'bump',
+  bigfoot: 'spin',
+  flume: 'bump',
+  drone: 'none',
+  saw: 'spin',
+  whirl: 'spin',
+  stomp: 'push',
+  geyser: 'launch',
+}
+
 function blankPose(def: GpHazardDef): GpHazardPose {
-  return {
+  const pose: GpHazardPose = {
     id: def.id,
     kind: def.kind,
     s: def.s,
@@ -132,9 +161,24 @@ function blankPose(def: GpHazardDef): GpHazardPose {
     phase: 0,
     radius: 1,
     halfLength: 0,
-    height: HEIGHT[def.kind],
+    height: 0,
     hop: def.kind === 'log' || def.kind === 'pinecone',
+    fx: 'none',
+    power: 0,
+    u: 0,
+    warn: 0,
+    turn: 0,
+    vAlong: 0,
+    ground: 0,
+    draft: 0,
   }
+  if (isMob(def.kind)) readyMob(def, pose)
+  else {
+    pose.look = def.look
+    pose.fx = FX[def.kind]
+    pose.height = HEIGHT[def.kind]
+  }
+  return pose
 }
 
 function cacheFor(track: GpTrack) {
@@ -447,11 +491,7 @@ function fillDrone(c: Cycle, def: GpHazardDef, pose: GpHazardPose) {
 }
 
 const FILL: {
-  [K in GpHazardDef['kind']]: (
-    c: Cycle,
-    def: GpHazardDef,
-    pose: GpHazardPose,
-  ) => void
+  [K in LocalKind]: (c: Cycle, def: GpHazardDef, pose: GpHazardPose) => void
 } = {
   train: fillTrain,
   ranger: fillRanger,
@@ -510,7 +550,8 @@ export function hazardPoseLap(
     curLeft = cache.left[i]
     curRight = cache.right[i]
     curHalf = cache.half[i]
-    FILL[def.kind](cycle, def, pose)
+    if (isMob(def.kind)) fillMob(cycle, def, pose)
+    else FILL[def.kind](cycle, def, pose)
     if (def.kind === 'train') cycle.train = pose
     if (!hazardsOn) pose.active = pose.cue = false
     else if (tick < HAZARD_GRACE_TICKS && pose.active) {
@@ -614,12 +655,20 @@ export function hazardContact(
 }
 
 export function hazardEffect(kind: GpHazardDef['kind']): GpHazardEffect {
-  return EFFECT[kind]
+  if (!isMob(kind)) return EFFECT[kind]
+  const { fx } = MOB[kind]
+  return {
+    spin: fx === 'spin',
+    slow: fx === 'slow' ? 0.2 : 0,
+    bump: fx === 'bump',
+    stumble: 0,
+  }
 }
 
 /** Shortest warning before a hazard turns solid. */
 export function hazardCueTicks(def: GpHazardDef, klass?: GpClass): number {
   const picnic = klass === 'picnic'
+  if (isMob(def.kind)) return mobCueTicks(def, picnic)
   switch (def.kind) {
     case 'train':
     case 'ranger':
