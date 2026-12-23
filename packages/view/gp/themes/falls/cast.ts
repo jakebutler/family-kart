@@ -581,6 +581,32 @@ export function fixtures({ track, plot }: Stage) {
           b.kind = KIND.plain
         }
       })
+    if (h.kind === 'curtain' && h.periodTicks === 1)
+      // The mill's old trough leaks from end to end.
+      plot.at(h.s).forEach((b, level) => {
+        b.place(q.x, q.y, q.z, q.yaw)
+        b.kind = KIND.wood
+        const wide = r - l + 3
+        const mid = (l + r) / 2
+        b.box('#8a5232', mid, 6.15, -0.55, wide, 0.24, 1.3)
+        for (const z of [0.02, -1.14])
+          b.box('#b97c44', mid, 6.6, z, wide, 0.8, 0.18)
+        for (const x of [l - 1.2, r + 1.2]) {
+          b.box('#7d5233', x, 3.4, -0.55, 0.5, 7.4, 0.5)
+          if (level === 0)
+            b.box('#8a5232', x, 5.2, -0.55, 0.3, 2.6, 0.3, {
+              z: x < 0 ? -0.7 : 0.7,
+            })
+        }
+        if (level === 0)
+          for (let x = l + 1.5; x < r; x += 3)
+            b.box('#3a2f35', x, 6.6, -0.55, 0.2, 0.95, 1.5)
+        b.kind = KIND.plain
+        b.wet = 1
+        b.box('#8fd6e8', mid, 6.82, -0.56, wide - 0.4, 0.04, 0.95)
+        b.wet = 0
+        b.home()
+      })
     if (h.kind === 'geyser')
       plot.at(h.s)[0].place(q.x - q.nx * h.b, q.y, q.z - q.nz * h.b)
     if (h.kind === 'geyser') {
