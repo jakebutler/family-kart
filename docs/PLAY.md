@@ -75,15 +75,15 @@ After each race the TV shows the points and the new standings, then the next cou
 
 ## The family tour
 
-| Course                | Place         | Look for                                               |
-| --------------------- | ------------- | ------------------------------------------------------ |
-| Snoqualmie Falls GP   | Snoqualmie    | Rapids, a leap off the falls and a long glide          |
-| Citrus Crossing GP    | Lindsay       | Runaway oranges, rail crossings and a frosty last lap  |
-| Japantown GP          | San Francisco | A climb up the pagoda and a glide past the Golden Gate |
-| Retro Row GP          | Long Beach    | A jump from the Queen Mary and a ride inside a wave    |
-| Jetstream Junction GP | El Segundo    | A jumbo jet to drive through and a take-off            |
-| Rosemary Row GP       | Murrieta      | A giant goalkeeper and a slide into home plate         |
-| Snow Circuit          | Practice      | A snowy stadium and a very short rematch               |
+| Course                | Place         | Look for                                                     |
+| --------------------- | ------------- | ------------------------------------------------------------ |
+| Snoqualmie Falls GP   | Snoqualmie    | Rapids, a leap off the falls and a long glide                |
+| Citrus Crossing GP    | Lindsay       | Falling oranges, a leap over the grove and a frosty last lap |
+| Japantown GP          | San Francisco | A climb up the pagoda and a glide past the Golden Gate       |
+| Retro Row GP          | Long Beach    | A wooden coaster, the Queen Mary and one very big wave       |
+| Jetstream Junction GP | El Segundo    | A jumbo jet to drive through and a take-off                  |
+| Rosemary Row GP       | Murrieta      | A giant goalkeeper, a home run and a dive in the pool        |
+| Snow Circuit          | Practice      | A snowy stadium and a very short rematch                     |
 
 Each course has its own music, which speeds up on the last lap. If the Grand Prix engine ever gives trouble, add `?gp=0` to the address on the Mac to play the first seven circuits and the 3-heat cup instead.
 

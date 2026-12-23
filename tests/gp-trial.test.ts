@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { GrandTrial, trialRecords } from '../apps/host/gp-trial'
+import { gpKeys } from '../apps/host/gp-courses'
 import * as gp from '../packages/gp'
+import type { Input } from '../packages/contracts'
 import { createRace, type Race } from '../packages/sim'
 import {
   ghostAt,
   GhostTape,
   readTape,
+  RunRecorder,
   STRIDE,
   tapeLength,
 } from '../packages/sim/ghost'
@@ -28,10 +31,10 @@ const box = () => {
 const track = trialTrack(gp.compileTrack(gp.COURSES.falls))
 const staff = staffRun(gp, 'falls', 'easy')!
 
-function solo(seat = 2) {
+function solo(seat = 2, road = track) {
   const race = createRace([seat], 1)
   race.difficulty = 'easy'
-  gp.initGp(race, track, {
+  gp.initGp(race, road, {
     klass: 'rally',
     laps: 3,
     hazards: true,
@@ -111,6 +114,28 @@ describe('Grand Prix time trial', () => {
     expect(silver).toBeLessThan(bronze)
     expect(medalFor(gold, staff.ms, 'easy')).toBe('gold')
     expect(medalFor(bronze + 1, staff.ms, 'easy')).toBeNull()
+  })
+
+  it.each(gpKeys)('sets medals on %s that a beginner can win', (key) => {
+    const road = trialTrack(gp.compileTrack(gp.COURSES[key]))
+    const best = staffRun(gp, key, 'easy')!
+    expect(best.marks).toHaveLength(12)
+    // Reacts late, wobbles, and never touches an item.
+    const race = solo(2, road)
+    const recorder = new RunRecorder(2)
+    const inputs = new Map<number, Input>()
+    const late: Input[] = []
+    for (let i = 0; i < 60 * 420 && !race.done; i++) {
+      const bot = gp.gpBot(race, 2, 'easy')
+      const steer = Math.sign(bot.steer) * Number(Math.abs(bot.steer) > 0.15)
+      late.push({ ...bot, steer: i % 90 < 9 ? 0 : steer, use: false })
+      inputs.set(2, late.length > 14 ? late.shift()! : late[0])
+      gp.stepGp(race, inputs)
+      recorder.update(race)
+    }
+    const time = recorder.ms!
+    expect(medalFor(time, best.ms, 'easy')).not.toBeNull()
+    expect(medalFor(time, best.ms, 'easy')).not.toBe('gold')
   })
 
   it('races the staff ghost, then your own best, and forgets both when the road changes', () => {

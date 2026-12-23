@@ -461,26 +461,33 @@ function francisco() {
         1.16,
         path('#3b2a68', 'M-110 10H110L92 -10H-92Z') +
           path(stone.url, 'M-96 -8H96L88 -26H-88Z') +
-          path(stone.url, 'M-19 -26L-13 -300H13L19 -26Z') +
+          // Five storeys of red pillars and lamplight under dark roofs.
           repeat(5, (i) => {
-            const y = -76 - i * 48
-            const w = 84 - i * 10
+            const y = -76 - i * 46
+            const w = 92 - i * 11
+            const b = w * 0.66
             return (
+              box(-b, y, b * 2, 52, '#8e1f35') +
+              box(-b, y + 10, b * 2, 26, '#ffcf6b') +
+              repeat(7, (n) =>
+                box(-b + (n * (b * 2 - 5)) / 6, y, 5, 52, '#e23d36'),
+              ) +
+              box(-b - 6, y + 34, b * 2 + 12, 6, '#ff6a4b') +
               path(
-                '#8c78b8',
-                `M${-w} ${y}Q0 ${y + 26} ${w} ${y}L${w * 0.6} ${y + 14}Q0 ${y + 26} ${-w * 0.6} ${y + 14}Z`,
+                '#5a1c46',
+                `M${-w} ${y + 4}Q${-w * 0.5} ${y - 6} ${-w * 0.36} ${y - 22}H${w * 0.36}Q${w * 0.5} ${y - 6} ${w} ${y + 4}Z`,
               ) +
               path(
-                '#fff',
-                `M${-w} ${y}Q${-w * 0.4} ${y - 8} -14 ${y - 22}H14Q${w * 0.4} ${y - 8} ${w} ${y}Q0 ${y + 18} ${-w} ${y}Z`,
+                '#7d2a55',
+                `M${w * 0.1} ${y - 22}H${w * 0.36}Q${w * 0.5} ${y - 6} ${w} ${y + 4}H${w * 0.3}Z`,
               ) +
               path(
-                '#e6dbf6',
-                `M14 ${y - 22}Q${w * 0.4} ${y - 8} ${w} ${y}Q${w * 0.4} ${y + 9} 0 ${y + 9}V${y - 22}Z`,
+                '#ffb83e',
+                `M${-w - 3} ${y + 1}H${w + 3}L${w - 3} ${y + 8}H${-w + 3}Z`,
               )
             )
           }) +
-          path('#ffd45e', 'M-5 -300H5L2 -352H-2Z') +
+          path('#ffd45e', 'M-7 -280H7L2 -352H-2Z') +
           repeat(4, (i) => oval(0, -310 - i * 9, 9 - i * 1.6, 2.6, '#ffc02e')) +
           disk(0, -354, 5, '#ffe58d'),
       ) +
