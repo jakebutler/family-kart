@@ -277,11 +277,12 @@ export function birch(b: Bag, tall: number, fine: 0 | 1 | 2, seed: number) {
       x * 0.15,
       -0.8,
       z * 0.15,
-      0.17,
+      // From afar a thin trunk is lost, and the crown would float.
+      fine > 1 ? 0.17 : 0.32,
       x,
       h * 0.86,
       z,
-      0.07,
+      fine > 1 ? 0.07 : 0.2,
       [3, 4, 6][fine],
       false,
     )
