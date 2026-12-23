@@ -154,7 +154,7 @@ export function orangeTree(
       continue
     }
     const [x, y, z] = hung(h, a)
-    ball(b, c, x, y, z, 0.29, undefined, lush ? 7 : 6, lush ? 4 : 3)
+    ball(b, c, x, y, z, 0.29, undefined, 6, lush ? 4 : 3)
     // They grow in twos and threes.
     if (lush && i % 3 === 0) {
       const [x2, y2, z2] = hung(h - 0.05, a + 0.24)
@@ -359,7 +359,7 @@ export function plant(stage: Stage) {
         if (flown && s > 640 && hit.d < 3) continue
         const y = land.height(x, z)
         const close = flown ? Math.max(0, hit.d) + 12 : hit.d
-        const level = close < 6 ? 3 : close < 14 ? 2 : close < 32 ? 1 : 0
+        const level = close < 6 ? 3 : close < 13 ? 2 : close < 29 ? 1 : 0
         const fine = Math.max(0, level - (caps.phone ? 1 : 0)) as Detail
         const wild = close > 110
         if (caps.phone && close > 60 && (i + j) % 2) continue
