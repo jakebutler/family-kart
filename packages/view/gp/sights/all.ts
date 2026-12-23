@@ -2,7 +2,12 @@
 import type { CourseSight } from '../sight'
 
 import { falls } from './falls'
+import { longbeach } from './longbeach'
 import { segundo } from './segundo'
 
 /** The same without a download. For `gp/all.ts`. */
-export const ALL_SIGHTS: Record<string, CourseSight> = { falls, segundo }
+export const ALL_SIGHTS: Record<string, CourseSight> = {
+  falls,
+  longbeach,
+  segundo,
+}

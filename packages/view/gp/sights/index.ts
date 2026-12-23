@@ -7,5 +7,6 @@ import type { CourseSight } from '../sight'
  */
 export const SIGHTS: Record<string, () => Promise<CourseSight>> = {
   falls: async () => (await import('./falls')).falls,
+  longbeach: async () => (await import('./longbeach')).longbeach,
   segundo: async () => (await import('./segundo')).segundo,
 }
