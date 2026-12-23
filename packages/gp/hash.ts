@@ -215,6 +215,7 @@ function feedKartExtra(k: GpKart) {
   push(opt(k.cornerRun))
   push(opt(k.wideTicks))
   push(bit(!!k.skid))
+  if (k.stuntTicks) push(k.stuntTicks)
 }
 
 function feedProj(p: GpProjectile) {
