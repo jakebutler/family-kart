@@ -58,6 +58,7 @@ import {
   ordered,
   rank,
   clock,
+  raceMs,
   active,
   HZ,
   LENGTH,
@@ -671,7 +672,7 @@ function send(i: number) {
                 ),
               ),
             ),
-            ms: Math.floor((race.tick * 1000) / HZ),
+            ms: Math.floor(raceMs(race)),
           }
         : undefined,
     remote: config.remote,
@@ -742,7 +743,7 @@ function cupStatus(seat: number): Status['cup'] {
     place: after ? row?.place : undefined,
     points: row?.total ?? 0,
     gained: row?.earned ?? 0,
-    moved: row && tour.completed > 1 ? row.was - row.place : 0,
+    moved: row?.moved ?? 0,
     done: tour.finished,
   }
 }
@@ -2043,7 +2044,7 @@ function frame(now: number) {
     }
     if (race.done) results()
   }
-  const seconds = (race.deadline - (race.tick * 1000) / HZ) / 1000
+  const seconds = (race.deadline - raceMs(race)) / 1000
   el('clock').textContent =
     phase === 'countdown'
       ? battle()
@@ -2055,7 +2056,7 @@ function frame(now: number) {
         ? clock(run.ms).slice(0, -1)
         : race.arena || seconds <= 45
           ? Math.max(0, Math.ceil(seconds)) + ' s left'
-          : clock((race.tick * 1000) / HZ).slice(0, -1)
+          : clock(raceMs(race)).slice(0, -1)
   race.karts.forEach(hud)
   if (race.views?.length === 3)
     el('standings').innerHTML = (race.arena ? arenaOrder(race) : ordered(race))

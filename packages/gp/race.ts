@@ -1,5 +1,5 @@
 import type { Input } from '../contracts'
-import { LENGTH, type Kart, type Race } from '../sim'
+import { LENGTH, raceMs, type Kart, type Race } from '../sim'
 import { applyRocketGo, landTrick, sampleRocket } from './boosts'
 import { stepCorner } from './corners'
 import { hashTune } from './hash'
@@ -226,7 +226,9 @@ function stepCheckpoints(
       legacy.next++
       if (legacy.next >= gp.laps * lapMarks) {
         legacy.next = gp.laps * lapMarks
-        legacy.finish = Math.round((tick * 1000) / HZ)
+        legacy.finish = Math.round(
+          ((tick - gp.tune.countdownTicks) * 1000) / HZ,
+        )
         k.lap = gp.laps
         gp.finished++
         pushEvent(gp, tick, 'finish', k.seat, legacy.finish)
@@ -463,7 +465,7 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     race.deadline = Math.min(race.deadline, firstFinish + 90_000)
 
   race.tick++
-  if ((race.tick * 1000) / HZ >= race.deadline) {
+  if (raceMs(race) >= race.deadline) {
     for (let i = 0; i < race.karts.length; i++)
       if (activeKart(race.karts[i])) race.karts[i].retired = true
   }

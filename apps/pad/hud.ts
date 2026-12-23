@@ -1,6 +1,6 @@
 import { colors, el, symbols, type Status } from '../../packages/contracts'
 import { drivers, portrait } from '../../packages/contracts/drivers'
-import { HZ, rank, type Race } from '../../packages/sim'
+import { HZ, raceMs, rank, type Race } from '../../packages/sim'
 import { CHARGE_FULL, CHARGE_MAX, CHARGE_READY } from '../../packages/sim/skill'
 
 const portraitSlot = el('portrait')
@@ -54,7 +54,7 @@ export function raceHud(state: Status, race: Race, length: number) {
     }
     const seconds = Math.max(
       0,
-      Math.ceil(race.deadline / 1000 - race.tick / HZ),
+      Math.ceil((race.deadline - raceMs(race)) / 1000),
     )
     const time =
       Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
@@ -68,7 +68,7 @@ export function raceHud(state: Status, race: Race, length: number) {
     burst: driver.drift?.burst ?? 0,
     position: rank(race, driver),
     percent: Math.max(0, Math.min(100, Math.floor((100 * driver.s) / length))),
-    ms: Math.floor((race.tick * 1000) / HZ),
+    ms: Math.floor(raceMs(race)),
   })
 }
 

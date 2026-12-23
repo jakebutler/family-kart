@@ -1,5 +1,5 @@
 import type { Input, Status } from '../../packages/contracts'
-import type { Race } from '../../packages/sim'
+import { raceMs, type Race } from '../../packages/sim'
 import type { Cue } from './effects'
 import { trialTrack } from '../../packages/sim/trial'
 import { gpCourses, gpOn, isGpKey } from './gp-courses'
@@ -321,7 +321,7 @@ export function fillGpStatus(
         0,
         Math.min(100, Math.round(100 * gpProgress(race, seat))),
       ),
-      ms: Math.floor((race.tick * 1000) / 60),
+      ms: Math.floor(raceMs(race)),
     },
   }
 }

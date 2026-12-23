@@ -178,8 +178,8 @@ export class TourShow {
     root.classList.add('totals')
     if (race.index) {
       put(
-        [...table].sort((a, b) => a.was - b.was || a.seat - b.seat),
-        (s) => s.was,
+        [...table].sort((a, b) => was(a) - was(b) || a.seat - b.seat),
+        was,
       )
       if (!(await this.pause(900))) return
     }
@@ -200,7 +200,7 @@ export class TourShow {
     root.classList.remove('counting')
     if (!(await this.pause(450))) return
     finish()
-    if (table.some((s) => s.place !== s.was) && race.index) this.play('Swap')
+    if (table.some((s) => s.moved > 0)) this.play('Swap')
   }
 
   /** The next course on a big card, and everyone who still has to be ready. */
@@ -321,11 +321,12 @@ function progress(tour: TourHost, raced = false) {
     .join('')}</ol>`
 }
 
+const was = (row: TourStanding) => row.place + row.moved
 function line(row: TourStanding, who: string) {
-  const move = row.was - row.place
+  const move = row.moved
   return `<div class="tour-row" data-row="${row.seat}" style="--c:${colors[row.seat]}">
  <b class="tour-place"></b>
- <span class="tour-move ${move > 0 ? 'up' : move < 0 ? 'down' : ''}">${move ? '<i></i>' + Math.abs(move) : '<i></i>'}</span>
+ <span class="tour-move ${move > 0 ? 'up' : move < 0 ? 'down' : ''}">${move ? '<i></i>' + Math.abs(move) : ''}</span>
  ${portrait(row.seat)}
  <div class="tour-name"><strong>${names[row.seat]}</strong><span>${who}</span></div>
  <span class="tour-time">${row.time === null ? 'Out of time' : clock(row.time)}</span>

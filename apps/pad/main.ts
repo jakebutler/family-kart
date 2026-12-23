@@ -17,6 +17,7 @@ import {
   gpAutoGas,
   gpHelp,
   gpPadState,
+  gpLevelTilt,
   gpTiltOn,
   gpTiltSteer,
   mountGpPad,
@@ -194,26 +195,32 @@ function identify() {
   lastHello = performance.now()
   pad.send({ t: 'hello', v: 1, token })
 }
-const mirror = button('mirror')
-function setHand(mirrored: boolean) {
-  controller.classList.toggle('mirrored', mirrored)
-  mirror.setAttribute('aria-pressed', String(mirrored))
-}
-setHand(remember('kart:mirrored') === '1')
-mirror.onclick = () => {
-  if (!prompt.hidden || mirror.hidden) return
+const mirror = el<HTMLInputElement>('mirrorOn')
+mirror.checked = remember('kart:mirrored') === '1'
+controller.classList.toggle('mirrored', mirror.checked)
+mirror.onchange = () => {
   clear()
-  const flipped = !controller.classList.contains('mirrored')
-  setHand(flipped)
-  remember('kart:mirrored', flipped ? '1' : '')
+  controller.classList.toggle('mirrored', mirror.checked)
+  remember('kart:mirrored', mirror.checked ? '1' : '')
 }
+const settings = button('settings')
+const panel = el('settingsPanel')
+function openSettings(open: boolean) {
+  if (panel.hidden === !open) return
+  clear()
+  panel.hidden = !open
+  ;(open ? button('settingsDone') : settings).focus({ preventScroll: true })
+}
+settings.onclick = () => prompt.hidden && openSettings(true)
+button('settingsDone').onclick = () => openSettings(false)
 const controlsEnabled = () =>
   !!(
     connected &&
     status &&
     !status.finished &&
     status.phase !== 'results' &&
-    prompt.hidden
+    prompt.hidden &&
+    panel.hidden
   )
 const wheel = mountControls(
   { left: button('left'), right: button('right'), brake: button('brake') },
@@ -232,15 +239,19 @@ const stick = mountStick(
   el('stick'),
   controller,
   () => status?.engine === 'gp' && controlsEnabled(),
-  send,
+  () => send(),
   () => !!(status?.gp?.gliding || status?.gp?.swimming),
 )
-mountGpPad(send, () => use++)
-function send() {
+mountGpPad(
+  () => send(),
+  () => use++,
+)
+/** `neutral` leaves out the tilt, which never rests at zero by itself. */
+function send(neutral = false) {
   if (!connected || !pad || !status || pad.status !== 'connected') return
   const gp = status.engine === 'gp'
   const wheelNow = wheel.input()
-  const tilt = gp && gpTiltOn() ? gpTiltSteer() : 0
+  const tilt = gp && gpTiltOn() && !neutral ? gpTiltSteer() : 0
   const thumb = stick.input()
   const steer = gp && thumb.active ? thumb.steer : tilt || wheelNow.steer
   // Send both axes together even before takeoff. Only glide physics uses pitch.
@@ -274,7 +285,7 @@ function clear() {
   stick.clear()
   clearGpPad()
   wheel.clear()
-  if (!steer && !brake) send()
+  if ((!steer && !brake) || gpTiltOn()) send(true)
 }
 controller.addEventListener('contextmenu', (e) => e.preventDefault())
 window.addEventListener('blur', clear)
@@ -355,6 +366,7 @@ function showGiftHint() {
 function draw() {
   if (!status) return
   const { phase, finished } = status
+  const gp = status.engine === 'gp'
   if (controller.hidden) {
     controller.hidden = false
     lockViewport(true)
@@ -364,7 +376,9 @@ function draw() {
   document.body.dataset.ready = String(status.ready)
   document.body.dataset.connected = String(connected)
   statusHud(status, connected)
-  mirror.hidden = !connected || finished || phase !== 'lobby'
+  settings.hidden =
+    !connected || finished || !(phase === 'lobby' || (gp && phase === 'pause'))
+  if (settings.hidden) openSettings(false)
   ready.hidden =
     !connected || finished || (phase !== 'lobby' && phase !== 'pause')
   ready.setAttribute('aria-pressed', String(status.ready))
@@ -407,12 +421,7 @@ function draw() {
           ? 'Find a gift'
           : 'Release on gold'
   for (const key of controls) button(key).disabled = !connected || result
-  const gp = status.engine === 'gp'
-  showGpPad(
-    gp,
-    gp && phase === 'race' && !finished,
-    gp && (phase === 'lobby' || phase === 'pause'),
-  )
+  showGpPad(gp, gp && phase === 'race' && !finished)
   gift.hidden =
     gp || !connected || !status.party || phase !== 'race' || finished
   controller.classList.toggle('party', !gift.hidden)
@@ -650,8 +659,10 @@ async function connect(code: string, requested?: number) {
         if (state.engine === 'gp') paintGpPad(state)
         return
       }
-      if (newEpoch) clear()
-      else if (state.finished) clear()
+      if (newEpoch) {
+        if (state.phase === 'countdown') gpLevelTilt()
+        clear()
+      } else if (state.finished) clear()
       draw()
       cameraState(state)
     })

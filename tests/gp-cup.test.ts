@@ -123,8 +123,8 @@ describe('Grand Prix Cup', () => {
     expect(cup.table.map((s) => s.seat)).toEqual([1, 2, 3, 0])
     await race(cup, [100, 400, 200, 300])
     const top = cup.table[0]
-    expect(top).toMatchObject({ seat: 2, total: 14, place: 1, was: 2 })
-    expect(cup.table[1]).toMatchObject({ seat: 0, total: 13, was: 4 })
+    expect(top).toMatchObject({ seat: 2, total: 14, place: 1, moved: 1 })
+    expect(cup.table[1]).toMatchObject({ seat: 0, total: 13, moved: 2 })
     await race(cup, [100, 200, 400, 300])
     expect(cup.finished).toBe(true)
     expect(cup.table[0]).toMatchObject({ seat: 0, total: 23, wins: 2 })
