@@ -558,6 +558,9 @@ window.gpLab = {
     shotSel.value = shot
   },
   build: async () => {
+    // Shared pictures go with it, so nothing may be drawn after this. Drawing
+    // would take turns with the work, too, and spoil the time.
+    cancelAnimationFrame(next)
     const from = performance.now()
     const spare = await stroll(
       GpWorld.steps(track, { quality, phone: quality === 'low', holiday }),
@@ -565,8 +568,6 @@ window.gpLab = {
     const ms = Math.round(performance.now() - from)
     const slow = longest.toSorted((a, b) => b.ms - a.ms).slice(0, 4)
     const scenery = spare.scenery.source.length / 3
-    // Shared pictures go with it, so nothing may be drawn after this.
-    cancelAnimationFrame(next)
     spare.dispose()
     return { ms, slow, scenery }
   },

@@ -93,18 +93,21 @@ for (const course of courses)
             [l, n],
           )
           await settle()
-          const { calls, tris } = await page.evaluate(() =>
-            window.gpLab.stats(),
-          )
+          const { calls, tris, scenery } = await page.evaluate(() => ({
+            ...window.gpLab.stats(),
+            scenery:
+              window.gpLab.world().scenery.mesh.geometry.drawRange.count / 3,
+          }))
           const key = `lap ${l}, ${n}`
           total[key] = (total[key] ?? 0) + tris
-          if (tris > (most[key]?.tris ?? 0)) most[key] = { tris, s }
+          if (tris > (most[key]?.tris ?? 0))
+            most[key] = { tris, s, scenery, calls: most[key]?.calls }
           most[key].calls = Math.max(most[key].calls ?? 0, calls)
         }
     }
     for (const [key, m] of Object.entries(most))
       row[key] =
-        `${m.calls} calls, ${Math.round(m.tris / 1000)}k at ${m.s}, mean ${Math.round(total[key] / stops / 1000)}k`
+        `${m.calls} calls, ${Math.round(m.tris / 1000)}k at ${m.s} (${key.endsWith('1') ? Math.round(m.scenery / 1000) + 'k of them scenery' : 'all panes'}), mean ${Math.round(total[key] / stops / 1000)}k`
     const { buffer, texture, target } = await page.evaluate(() => window.scales)
     row.memory = `${mb(buffer + texture)} MB: ${mb(buffer)} shapes, ${mb(texture)} pictures, ${mb(target)} smoothing`
     const { ms, slow, scenery } = await page.evaluate(() =>
