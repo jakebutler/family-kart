@@ -7,7 +7,7 @@ import type { SignLook } from '../../signs'
 import type { Site, Stage } from '../../stage'
 import { bench, bunting, car, hayBale, streetLamp, umbrella } from '../../town'
 import { crowd, folk } from './folk'
-import { strip } from './hill'
+import { splat, strip, tracks } from './hill'
 import { letters } from './letters'
 import {
   bandstand,
@@ -26,7 +26,15 @@ import {
   wagonWheel,
 } from './models'
 import { CREAM, HALL, INK, LEAF, ORANGE, PEEL, RED, spot, WHITE } from './place'
-import { HOUSE, MACHINES, OLIVE_AT, TOWER_AT, TREE_AT, WHEEL } from './plan'
+import {
+  HOUSE,
+  MACHINES,
+  OLIVE_AT,
+  PUMP,
+  TOWER_AT,
+  TREE_AT,
+  WHEEL,
+} from './plan'
 import {
   advert,
   canal,
@@ -37,6 +45,7 @@ import {
   mural,
   olive,
   packingHouse,
+  pump,
   railroad,
   siphon,
 } from './works'
@@ -503,8 +512,8 @@ function fruitBalloon(b: Bag, far: boolean, n: number) {
     0,
     4.7,
     5.5,
-    far ? 10 : 20,
-    far ? 7 : 12,
+    far ? 10 : 16,
+    far ? 7 : 10,
   )
   b.glow = 0
   b.tube('#6b7f35', 0, 10.2, 0, 0.5, 0, 11.2, 0, 0.3, 6)
@@ -724,6 +733,17 @@ function heart(b: Bag, far: boolean) {
 
 function grove(stage: Stage) {
   for (const place of MACHINES) stage.stand(spot(stage, ...place), machine)
+  tracks(stage, 926, 1042)
+  for (const [s, lat, r] of [
+    [944, 4, 0.9],
+    [962, 7, 1.1],
+    [986, -3, 1],
+    [996, 2.4, 0.8],
+    [1012, 6.2, 1.2],
+    [1026, -8, 0.9],
+    [1034, 1.5, 0.8],
+  ])
+    splat(stage, s, lat, r)
   stage.over(938, 'WIND MACHINE GROVE', 'wood', 7.2, 14, 1.9, '#7d5233')
   stage.notice(974, -13.8, 'HOLD ON TO YOUR HAT', 6.8, 1.4, SUN, 3.2)
   stage.notice(1000, 13.6, 'TREES AT WORK', 5.6, 1.3, HAND, 3)
@@ -780,6 +800,7 @@ function oliveBend(stage: Stage) {
     'warn',
     3.4,
   )
+  stage.stand(spot(stage, ...PUMP), pump)
   // Jars for the harvest, big enough to live in.
   for (const [s, lat, tone] of [
     [1084, -16, '#c9683f'],

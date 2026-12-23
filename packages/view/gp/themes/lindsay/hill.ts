@@ -279,7 +279,8 @@ export function bales(stage: Stage, s: number, lat: number) {
   })
 }
 
-export function litter(stage: Stage) {
+/** Wheel marks in a dirt road. */
+export function tracks(stage: Stage, s0: number, s1: number) {
   // Two trucks a day for fifty years leave their marks.
   const ruts = [
     (s: number) => -3.4 + Math.sin(s / 27) * 1.1,
@@ -289,19 +290,23 @@ export function litter(stage: Stage) {
   for (const line of ruts)
     for (const off of [-0.95, 0.95]) {
       const lane = (s: number) => line(s) + off
-      strip(stage, 274, 508, lane, 0.62, (s) =>
+      strip(stage, s0, s1, lane, 0.62, (s) =>
         fade(s) < 0.5 ? '#9a6a3a' : '#a47242',
       )
       strip(
         stage,
-        274,
-        508,
+        s0,
+        s1,
         (s) => lane(s) + 0.42,
         0.2,
         () => '#e6bf85',
         0.05,
       )
     }
+}
+
+export function litter(stage: Stage) {
+  tracks(stage, 274, 508)
 
   // Squashed and spilled oranges, all the way up to the truck.
   for (let i = 0; i < 26; i++) {

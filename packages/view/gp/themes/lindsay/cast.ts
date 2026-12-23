@@ -36,10 +36,11 @@ import {
   HOUSE,
   type Icy,
   MACHINES,
+  PUMP,
   TOWER_AT,
   WHEEL,
 } from './plan'
-import { duck, MACHINE, railway, TRACK } from './works'
+import { duck, HUB, MACHINE, railway, TRACK } from './works'
 
 const TAU = Math.PI * 2
 /** Radius of the oranges that thunder down the hill. */
@@ -1381,7 +1382,14 @@ function tractor(far: boolean) {
 
 /** A flat patch on the road: ice, or a puddle below a sprinkler. */
 const patch =
-  (long: number, wide: number, rim: string, mid: string, seed: number) =>
+  (
+    long: number,
+    wide: number,
+    rim: string,
+    mid: string,
+    seed: number,
+    shiny = true,
+  ) =>
   (far: boolean) => {
     const root = joint(null, 0, 0, 0)
     joint(root, 0, 0.05, 0, (b) => {
@@ -1410,7 +1418,7 @@ const patch =
         b.tri(w[0], w[1], w[3])
         b.tri(w[0], w[3], w[2])
       }
-      if (far) return
+      if (far || !shiny) return
       // Scratches of light.
       for (let k = 0; k < 7; k++) {
         const x = (hash(seed + k * 3) - 0.5) * wide * 0.6
@@ -1429,7 +1437,7 @@ const patch =
 
 /** Wet earth below a sprinkler, and the rainbow that comes with it. */
 function rainbow(far: boolean) {
-  const root = patch(20, 8, '#8a7350', '#7fb2c4', 4)(far)
+  const root = patch(20, 8, '#5d6a70', '#4a7d96', 4, false)(far)
   joint(root, 0, 0, 0, (b) => {
     const n = far ? 8 : 18
     b.glow = 0.5
@@ -1678,6 +1686,30 @@ function blades(far: boolean) {
       ball(b, '#c9992a', 0, 0, 0.05, 0.36, undefined, 8, 5)
     }).name = `prop${i}`
   })
+  // The pump's wheel turns in any breeze.
+  const vane = joint(root, 0, 0, 0, (b) => {
+    b.box('#5d6875', 0, 0, -1.6, 0.16, 0.16, 3.4)
+    b.box(RED, 0, 0.1, -3.9, 0.1, 1.7, 2.2)
+    b.box(WHITE, 0, 0.1, -3.9, 0.14, 0.5, 2.24)
+  })
+  vane.name = 'vane'
+  joint(vane, 0, 0, 0.5, (b) => {
+    const n = far ? 8 : 14
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * TAU
+      b.box(
+        k % 2 ? '#dfe7ea' : ORANGE,
+        Math.sin(a) * 2,
+        Math.cos(a) * 2,
+        0,
+        0.62,
+        2.3,
+        0.07,
+        { z: -a, y: 0.3 },
+      )
+    }
+    ball(b, RED, 0, 0, 0.1, 0.4, undefined, 7, 4)
+  }).name = 'rotor'
   return root
 }
 
@@ -2168,6 +2200,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     (v, m) => v.add(new T.Vector3(m.x / base.length, 0, m.z / base.length)),
     new T.Vector3(),
   )
+  const mill = spot(stage, ...PUMP)
   const speed = { a: 0 }
   stand(blades, 150, centre.x, 0, centre.z, 0, (f, o) => {
     speed.a += f.dt * (f.lap >= 3 ? 11 : 1.2)
@@ -2182,6 +2215,10 @@ export function cast(stage: Stage, phone: boolean): Cast {
       head.rotation.set(0.1, -m.yaw + Math.sin(f.t * 0.18 + i) * 0.7, 0, 'YXZ')
       part(o, `prop${i}`).rotation.z = speed.a * (1 + (i % 3) * 0.08) + i
     })
+    const vane = part(o, 'vane')
+    vane.position.set(mill.x - centre.x, mill.y + HUB, mill.z - centre.z)
+    vane.rotation.y = -mill.yaw + Math.sin(f.t * 0.23) * 0.35
+    part(o, 'rotor').rotation.z = f.t * 1.7
   })
 
   const icy = frozen(track)

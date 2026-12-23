@@ -8,7 +8,7 @@ import type { Stage } from '../../stage'
 import { broadleaf, palm } from '../../town'
 import { LEAF, ORANGE, PEEL, pickOf, WHITE } from './place'
 import { boughs, litter, OLIVES } from './hill'
-import { fieldAt, FIELDS, frozen, heaters, KEEP } from './plan'
+import { fieldAt, FIELDS, frozen, heaters, keptFree } from './plan'
 import { railway, TRACK } from './works'
 
 const GREENS = [
@@ -201,7 +201,7 @@ function eucalyptus(b: Bag, far: boolean, tall: number, seed: number) {
   b.kind = KIND.leaf
   b.phase = hash(seed)
   b.sway = 0.2
-  const n = far ? 2 : 4
+  const n = far ? 2 : 3
   for (let i = 0; i < n; i++) {
     const h = 0.42 + (0.5 * i) / Math.max(1, n - 1)
     const a = seed + i * 2.399
@@ -324,9 +324,7 @@ export function plant(stage: Stage) {
     bare: (x: number, z: number) => !!fieldAt(x, -z, 1),
   })
   const rails = railway(stage)
-  const kept = (e: number, n: number) =>
-    onRails(rails, e, -n) ||
-    KEEP.some(([w, s, x, y]) => e > w && e < x && n > s && n < y)
+  const kept = (e: number, n: number) => onRails(rails, e, -n) || keptFree(e, n)
 
   // Ruler-straight rows. What stands far from the road is drawn more simply.
   const taken = (e: number, n: number, k: number) => {
@@ -361,7 +359,7 @@ export function plant(stage: Stage) {
         if (flown && s > 640 && hit.d < 3) continue
         const y = land.height(x, z)
         const close = flown ? Math.max(0, hit.d) + 12 : hit.d
-        const level = close < 6 ? 3 : close < 14 ? 2 : close < 36 ? 1 : 0
+        const level = close < 6 ? 3 : close < 14 ? 2 : close < 32 ? 1 : 0
         const fine = Math.max(0, level - (caps.phone ? 1 : 0)) as Detail
         const wild = close > 110
         if (caps.phone && close > 60 && (i + j) % 2) continue
@@ -420,10 +418,10 @@ export function plant(stage: Stage) {
         if (kept(e, n) || taken(e, n, k)) continue
         const hit = land.nearest(e, -n)
         const low = hit.p.s > 544 && hit.p.s < 700
-        if (hit.d < (low ? -30 : 2) || hit.d > (low ? 24 : 26)) continue
+        if (hit.d < (low ? 5 : 2) || hit.d > (low ? 24 : 26)) continue
         const [b] = plot.at(hit.p.s)
-        const c = ink('#4a3326')
-        const [ux, uz] = [Math.cos(a) * 0.13, Math.sin(a) * 0.13]
+        const c = ink('#6a4a33')
+        const [ux, uz] = [Math.cos(a) * 0.1, Math.sin(a) * 0.1]
         const w = [
           b.vert(p[0] - ux, p[1], p[2] - uz, c),
           b.vert(p[0] + ux, p[1], p[2] + uz, c),

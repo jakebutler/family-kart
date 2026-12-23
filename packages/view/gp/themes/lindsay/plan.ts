@@ -12,6 +12,8 @@ export const TREE_AT: Place = [-19, -40, 90]
 export const OLIVE_AT: Place = [6, -209, 334]
 export const WHEEL = { e: 60, n: 26, r: 10.5, face: 300 }
 
+/** The old water pump of the farm inside the olive bend. */
+export const PUMP: Place = [22, -128, 140]
 /** Wind machines, taller than every tree. */
 export const MACHINES: readonly Place[] = [
   [-36, -98, 200],
@@ -72,10 +74,10 @@ export const FIELDS: readonly Field[] = [
   // And then more orchards, as far as anyone can see.
   field('orange', 90, [146, -60], [200, 70], 10, 7.8),
   field('orange', 0, [186, -200], [128, 230], 10, 7.8),
-  field('orange', 90, [40, -300], [420, 100], 10, 7.8),
+  field('orange', 90, [40, -282], [360, 64], 10, 7.8),
   field('orange', 0, [-72, 108], [94, 70], 9, 6.8),
-  field('orange', 90, [20, 254], [520, 66], 10, 7.8),
-  field('orange', 0, [-214, -10], [560, 72], 10, 7.8),
+  field('orange', 90, [40, 246], [460, 50], 10, 7.8),
+  field('orange', 0, [-208, -10], [460, 60], 10, 7.8),
   field('orange', 0, [-140, 160], [110, 66], 10, 7.8),
 ]
 
@@ -104,9 +106,14 @@ export const KEEP: readonly [number, number, number, number][] = [
   [172, 46, 214, 82],
   // The heart of flowers, and the view of it.
   [58, 74, 100, 104],
+  // The farm's water pump and its tank.
+  [12, -138, 34, -114],
   // The world's largest olive.
   [-8, -224, 20, -192],
 ]
+
+export const keptFree = (e: number, n: number) =>
+  KEEP.some(([w, s, x, y]) => e > w && e < x && n > s && n < y)
 
 /** Height of open country: a flat valley, one hill, and the first Sierra slopes. */
 export function hills(x: number, z: number) {

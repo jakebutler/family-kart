@@ -12,7 +12,7 @@ import { festive } from './festive'
 import { plant } from './flora'
 import { CREAM, FLUME, LIP, ORANGE, RAIL, RED, SLIDE, TIMBER } from './place'
 import { bales } from './hill'
-import { fieldAt, hills, litHeaters } from './plan'
+import { fieldAt, hills, keptFree, litHeaters } from './plan'
 import { build } from './props'
 import { sky } from './sky'
 import { front } from './water'
@@ -314,7 +314,8 @@ export const lindsay: Theme = {
     if (e > -34 && e < 40 && n > -66 && n < 122)
       return { color: pick(GRASS, seed), kind: KIND.leaf }
     // Bare tilled earth between the rows, golden grass on open ground.
-    if (fieldAt(e, n, 3)) return { color: pick(TILTH, seed), kind: KIND.rock }
+    if (fieldAt(e, n, 3) && !keptFree(e, n))
+      return { color: pick(TILTH, seed), kind: KIND.rock }
     // The banks of the canal are the only green ones out here.
     if (d < 14 && e < -40 && y < 3 && n > -90)
       return { color: pick(GRASS, seed), kind: KIND.leaf }

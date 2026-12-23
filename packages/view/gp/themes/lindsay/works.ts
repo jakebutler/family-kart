@@ -1142,6 +1142,60 @@ export function gates(stage: Stage) {
   )
 }
 
+/** Height of the pump's hub above the ground. */
+export const HUB = 12.4
+
+/** A steel windmill that lifts water into a wooden tank. */
+export function pump(b: Bag, far: boolean) {
+  for (const x of [-1, 1])
+    for (const z of [-1, 1])
+      b.tube(
+        '#c3ced4',
+        x * 2.2,
+        -0.4,
+        z * 2.2,
+        0.17,
+        x * 0.35,
+        HUB - 0.5,
+        z * 0.35,
+        0.12,
+        far ? 3 : 5,
+        false,
+      )
+  for (const [y, w] of [
+    [3.2, 1.72],
+    [6.2, 1.28],
+    [9.2, 0.86],
+  ])
+    for (const s of [-1, 1]) {
+      b.box(STEEL, 0, y, s * w, w * 2, 0.14, 0.1)
+      b.box(STEEL, s * w, y, 0, 0.1, 0.14, w * 2)
+    }
+  // The tank, on legs of its own, with a leak that nobody minds.
+  b.kind = KIND.wood
+  b.tube('#b5814a', 7, 2.6, 0, 2.5, 7, 6.4, 0, 2.5, far ? 8 : 14)
+  b.kind = KIND.metal
+  b.cone('#d8502a', 7, 6.4, 0, 2.8, 1.5, far ? 8 : 14)
+  b.kind = KIND.plain
+  for (const y of [3.2, 5.8])
+    b.tube('#5d6875', 7, y, 0, 2.56, 7, y + 0.18, 0, 2.56, far ? 8 : 14, false)
+  for (const x of [-1, 1])
+    for (const z of [-1, 1])
+      b.box('#8a5a36', 7 + x * 1.6, 1.2, z * 1.6, 0.34, 2.8, 0.34)
+  pipe(
+    b,
+    STEEL,
+    [
+      [0, 1, 0],
+      [2.6, 1, 0],
+      [3.4, 5.4, 0],
+      [4.6, 5.6, 0],
+    ],
+    0.13,
+    4,
+  )
+}
+
 /** A rubber duck, for scale. */
 export function duck(b: Bag, far: boolean, cool = false) {
   const n = far ? 7 : 12

@@ -52,7 +52,7 @@ export function front(sheet: Sheet, stage: Stage) {
           z + p.nz * inward + p.tz * k * 1.1,
           u * 22,
           k * 1.2,
-          FLOW.fall,
+          FLOW.creek,
           k ? 0.34 : 0.12,
         )
       }),
