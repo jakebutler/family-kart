@@ -562,8 +562,8 @@ function crown(stage: Stage) {
 /** Big red timbers under the end of the roof ramp. */
 function brackets(stage: Stage) {
   for (const [s, deep] of [
-    [936, 9],
-    [944, 6],
+    [936, 1.4],
+    [944, 0],
   ]) {
     const at = stage.onRoad(s)
     stage.stand(at, (b) => {
@@ -643,5 +643,4 @@ export function pagoda(stage: Stage) {
   // Its shadow falls over the streets beside it.
   const c = tower(stage)
   stage.land.cast(c.x, c.z, 44, 10, 0.4)
-  void hash
 }

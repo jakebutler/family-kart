@@ -1,15 +1,16 @@
 import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { LAMP } from '../../kit'
 import { type Bag, hash, KIND } from '../../mesh'
-import { hang, pipe } from '../../shapes'
+import { ball, hang, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { BRASS, ORANGE } from './palette'
+import { ORANGE } from './palette'
 import { shore } from './road'
 
 /** Half the distance between the towers. */
 const HALF = 37
 /** Turned from square, so that flyers see the front of both towers. */
 const TURN = (38 * Math.PI) / 180
+export const BRIDGE_HALF = HALF
 export const BRIDGE = { deck: 9.6, top: 63, west: 104, east: -88 }
 const SHADE = '#c4452a'
 const DARK = '#a83a26'
@@ -143,7 +144,6 @@ export function bridge(stage: Stage) {
         b.glow = 0
       }
   })
-  void BRASS
 }
 
 /** Heaps of fog on the bay. The flight keeps a clear way through them. */
@@ -157,7 +157,7 @@ export function fogBanks(stage: Stage) {
       const px = x + (hash(seed) - 0.5) * 16
       const pz = z + (hash(seed * 1.9) - 0.5) * 16
       const wet = shore(px, pz)
-      if (wet < 6) continue
+      if (wet < 14) continue
       const near = stage.land.nearest(px, pz)
       const s = near.p.s
       // Metres from the middle of the flight, seen from above.
@@ -167,22 +167,40 @@ export function fogBanks(stage: Stage) {
         off = Math.min(off, Math.hypot(p.x - px, p.z - pz))
       }
       if (off < 26) continue
-      const big = 8 + hash(seed * 3.1) * 7
-      stage.plot.at(Math.min(s, 1100)).forEach((b, level) => {
-        const n = level ? 1 : 3
-        for (let i = 0; i < n; i++)
-          b.lump(
-            '#eef3f6',
-            px + (hash(seed + i * 5) - 0.5) * big * 1.7,
-            1 + hash(seed + i) * 1.2,
-            pz + (hash(seed + i * 7) - 0.5) * big * 1.7,
-            big * (i ? 0.75 : 1.05),
-            big * 0.42,
-            big * (i ? 0.7 : 0.95),
-            seed + i,
-            level ? 0 : 1,
-            '#ffffff',
-          )
-      })
+      heap(stage, px, pz, 8 + hash(seed * 3.1) * 7, seed, Math.min(s, 1100))
     }
+}
+
+/** Fog in round puffs, bright all through, so that it never looks like ice. */
+function heap(
+  stage: Stage,
+  x: number,
+  z: number,
+  big: number,
+  seed: number,
+  s: number,
+) {
+  stage.plot.at(s).forEach((b, level) => {
+    b.kind = KIND.snow
+    b.glow = 0.2
+    const n = level ? 2 : 6
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + seed
+      const out = i ? big * (0.45 + hash(seed + i) * 0.5) : 0
+      const r = big * (i ? 0.42 + hash(seed + i * 3) * 0.22 : 0.72)
+      ball(
+        b,
+        (j) => (j < 3 ? '#dfe9f1' : j < 4 ? '#eef4f8' : '#ffffff'),
+        x + Math.cos(a) * out,
+        r * 0.14,
+        z + Math.sin(a) * out,
+        r,
+        r * 0.62,
+        level ? 6 : 11,
+        level ? 4 : 6,
+      )
+    }
+    b.glow = 0
+    b.kind = KIND.plain
+  })
 }

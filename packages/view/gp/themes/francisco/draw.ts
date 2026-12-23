@@ -3,7 +3,7 @@ import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { GOLD, LANTERN } from './palette'
+import { GOLD, LANTERN, PAPER } from './palette'
 
 /**
  * One corner of a strip along the road: metres right of the middle, metres
@@ -120,4 +120,41 @@ export function finial(b: Bag, x: number, y: number, z: number, r: number) {
     ],
     8,
   )
+}
+
+/** A crane folded from one sheet of paper. It faces +z. */
+export function origami(
+  b: Bag,
+  _far: boolean,
+  size: number,
+  color = PAPER,
+  under = '#ff9fbe',
+  part: 'all' | 'body' | 'left' | 'right' = 'all',
+) {
+  const tri = (c: string, ...p: (readonly [number, number, number])[]) => {
+    for (const flip of [false, true]) {
+      const v = p.map(([x, y, z]) =>
+        b.vert(x * size, y * size, z * size, ink(flip ? under : c)),
+      )
+      if (flip) b.tri(v[0], v[2], v[1])
+      else b.tri(v[0], v[1], v[2])
+    }
+  }
+  for (const s of [-1, 1]) {
+    if (part === 'all' || part === (s < 0 ? 'left' : 'right'))
+      tri(
+        color,
+        [s * 0.1, 0.72, 0.34],
+        [s * 1.7, 1.55, 0.05],
+        [s * 0.1, 0.72, -0.4],
+      )
+    if (part === 'left' || part === 'right') continue
+    // Body, neck, head and tail, one fold each.
+    tri(color, [0, 0.9, 0.1], [s * 0.34, 0.5, 0], [0, 0.35, 0.62])
+    tri(color, [0, 0.9, 0.1], [0, 0.35, -0.62], [s * 0.34, 0.5, 0])
+    tri('#f0e6da', [s * 0.34, 0.5, 0], [0, 0.35, -0.62], [0, 0.35, 0.62])
+    tri(color, [s * 0.1, 0.42, 0.5], [0, 1.6, 1.16], [0, 0.5, 0.9])
+    tri(color, [0, 1.6, 1.16], [s * 0.08, 1.42, 1.02], [0, 1.2, 1.62])
+    tri(color, [s * 0.1, 0.42, -0.5], [0, 0.55, -0.85], [0, 1.5, -1.5])
+  }
 }

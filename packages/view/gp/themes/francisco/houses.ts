@@ -40,6 +40,37 @@ export function pane(
   b.kind = KIND.plain
   if (far) return
   b.box(frame, x, y, z, w + 0.34, h + 0.34, 0.1, { y: turn })
+  // Curtains, or a blind at half height, so that no two windows are alike.
+  const taste = hash(seed * 9.1)
+  const cloth = one(
+    ['#fff3dc', '#ffc9d2', '#bfe0ea', '#ffdf9a', '#e2472d'],
+    seed * 4,
+  )
+  if (taste < 0.4)
+    b.box(
+      cloth,
+      x + sin * 0.1,
+      y + h * 0.27,
+      z + cos * 0.1,
+      w * 0.96,
+      h * 0.44,
+      0.08,
+      {
+        y: turn,
+      },
+    )
+  else if (taste < 0.8)
+    for (const s of [-1, 1])
+      b.box(
+        cloth,
+        x + sin * 0.1 + cos * s * w * 0.35,
+        y,
+        z + cos * 0.1 - sin * s * w * 0.35,
+        w * 0.26,
+        h * 0.96,
+        0.08,
+        { y: turn },
+      )
   b.box(frame, x + sin * 0.12, y, z + cos * 0.12, w, 0.09, 0.06, { y: turn })
 }
 
@@ -52,6 +83,8 @@ export type House = {
   roof?: string
   /** 0 a pointed gable, 1 a flat top with a heavy cornice, 2 a round turret, 3 nothing. */
   top?: number
+  /** Windows in the wall on this side: -1 or 1. */
+  sides?: number
 }
 
 /**
@@ -106,6 +139,23 @@ export function victorian(b: Bag, far: boolean, seed: number, o: House = {}) {
     b.box(trim, bx, y - 1.34, 5.55, 3.3, 0.24, 1.9)
     b.box(door, bx, y - 1.05, 6.34, 2.4, 0.34, 0.1)
   }
+  // Windows in a side wall that a cross street leaves open.
+  for (const s of [-1, 1])
+    if (o.sides && Math.sign(o.sides) === s)
+      for (let k = 0; k < n; k++)
+        for (const z of [-2.8, 0.2, 3])
+          pane(
+            b,
+            far,
+            (s * w) / 2,
+            4.3 + k * 3.2,
+            z,
+            1.2,
+            1.7,
+            trim,
+            seed + k * 5 + z,
+            (s * Math.PI) / 2,
+          )
   // The garage, and steps up to the front door.
   if (!far) {
     b.box(trim, bx, 1.35, 5.04, 3.1, 2.5, 0.12)
@@ -381,6 +431,38 @@ export const SHOPS: readonly Shop[] = [
   },
 ]
 
+/** A paper screen: warm by day, a lantern by night. */
+export function shoji(
+  b: Bag,
+  far: boolean,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  seed: number,
+  bars = 3,
+) {
+  const lit = hash(seed * 2.7) > 0.25
+  b.glow = lit ? 0.2 : 0
+  b.box(
+    lit ? one(['#ffe6b0', '#ffd99a', '#fff0cc'], seed) : '#c9c2c8',
+    x,
+    y,
+    z,
+    w,
+    h,
+    0.12,
+  )
+  b.glow = 0
+  if (far) return
+  const wood = '#5b3226'
+  for (let i = 0; i <= bars; i++)
+    b.box(wood, x - w / 2 + (i * w) / bars, y, z + 0.08, 0.09, h, 0.08)
+  for (const k of [-0.5, 0, 0.5])
+    b.box(wood, x, y + k * h, z + 0.08, w, 0.09, 0.08)
+}
+
 /** A narrow shop with a flat above it, 8 m wide, its front at z = 4. */
 export function shop(b: Bag, far: boolean, n: number) {
   const { wall, tiles, cloth, goods, tall = 0 } = SHOPS[n % SHOPS.length]
@@ -391,11 +473,9 @@ export function shop(b: Bag, far: boolean, n: number) {
   const wood = '#6b3d2a'
   // The open shop front.
   b.box('#3a2430', 0, 1.7, 4.02, 7.4, 3.2, 0.1)
-  b.kind = KIND.glass
-  b.phase = 0.3
-  b.box('#ffcf7a', -1.2, 1.8, 4.08, 4.4, 2.3, 0.12)
-  b.phase = 0
-  b.kind = KIND.plain
+  b.glow = 0.26
+  b.box('#ffc56a', -1.2, 1.8, 4.08, 4.4, 2.3, 0.12)
+  b.glow = 0
   if (!far) {
     for (const x of [-3.7, 1.15, 3.7]) b.box(wood, x, 1.8, 4.15, 0.3, 3.4, 0.3)
     b.box(wood, -1.2, 0.5, 4.3, 4.6, 0.9, 0.7)
@@ -423,11 +503,11 @@ export function shop(b: Bag, far: boolean, n: number) {
   for (let f = 0; f <= tall; f++) {
     const y = 5.9 + f * 3
     if (far) {
-      pane(b, true, 0, y, 4, 5.6, 1.5, wood, n + f * 7)
+      shoji(b, true, 0, y, 4, 5.6, 1.5, n + f * 7)
       continue
     }
     for (const x of [-2.3, 0, 2.3])
-      pane(b, false, x, y, 4.03, 1.7, 1.7, wood, n * 3 + x + f)
+      shoji(b, false, x, y, 4.03, 1.9, 1.8, n * 3 + x + f)
     b.box(wood, 0, y - 1.2, 4.5, 7.6, 0.14, 0.9)
     b.box(wood, 0, y - 0.5, 4.9, 7.6, 0.12, 0.1)
     for (let i = 0; i < 9; i++)

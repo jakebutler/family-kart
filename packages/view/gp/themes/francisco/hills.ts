@@ -36,7 +36,9 @@ function row(
     taken.push([at.x, at.z])
     const seed = s * 1.37 + side * 31
     stage.land.cast(at.x, at.z, 6, 6, 0.3)
-    stage.stand(at, (b, far) => victorian(b, far, seed))
+    const c = CROSSINGS.find((c) => Math.abs(s - c) < 19)
+    const sides = c ? Math.sign(s - c) * side : 0
+    stage.stand(at, (b, far) => victorian(b, far, seed, { sides }))
   }
 }
 
@@ -208,7 +210,9 @@ function backdrop(stage: Stage, taken: [number, number][]) {
       stage.plot.at(s).forEach((b, level) => {
         if (level && hash(seed * 5.3) < 0.25) return
         b.place(px, y, pz, yaw)
-        hut(b, level === 1, seed)
+        // Whoever stands close to the road has a real front.
+        if (near.d < 52 && !level) victorian(b, true, seed)
+        else hut(b, level === 1, seed)
         b.home()
       })
       if (hash(seed * 4.1) < 0.12)
@@ -224,6 +228,9 @@ export function plantHills(stage: Stage) {
     kind: 'cherry' | 'pine',
   ) => {
     const at = stage.site(s, lat)
+    // Not up through the floors of the tower.
+    const c = tower(stage)
+    if (Math.hypot(at.x - c.x, at.z - c.z) < 50) return
     stage.land.cast(at.x, at.z, 3.2, 4, 0.3)
     const seed = s * 0.31 + lat
     stage.stand(at, (b, far) =>

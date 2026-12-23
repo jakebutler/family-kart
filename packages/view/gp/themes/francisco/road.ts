@@ -133,7 +133,7 @@ export function look(): (p: GpSample) => Look {
       (side < 0 ? p.leftShoulder : p.rightShoulder) > 2
         ? pick(['#a7d25a', '#98c64f'], p.i)
         : walk(p, side),
-    shoulderKind: KIND.leaf,
+    shoulderKind: KIND.road,
   }
   const hills: Look = {
     ...asphalt,
@@ -144,9 +144,16 @@ export function look(): (p: GpSample) => Look {
       return asphalt.paint(p, u, k)
     },
   }
+  // Lawn on both sides of the great curve.
+  const curve: Look = {
+    ...hills,
+    shoulder: (p, side) => pick(LAWN, p.i * 3 + side),
+    shoulderKind: KIND.leaf,
+  }
   // Red brick between flower beds, and pale stairs on the right.
   const crooked: Look = {
     ...asphalt,
+    shoulderKind: KIND.leaf,
     paint: (p, u, k) =>
       p.s >= lane[0] && p.s < lane[1] && k >= 3
         ? p.i % 2
@@ -218,7 +225,7 @@ export function look(): (p: GpSample) => Look {
   return ({ s }) => {
     if (s < 96) return plaza
     if (s < 200) return mall
-    if (s < 414) return hills
+    if (s < 414) return s >= 340 ? curve : hills
     if (s < FOOT) return crooked
     if (s < CROWN + 2) return boards
     if (s < lip + 2) return roof
@@ -294,9 +301,9 @@ export const verge: Theme['verge'] = (p, side, foot, ground) => {
   const out: Rung[] = [
     [0, foot - 0.02, tone, KIND.road],
     [0.5, foot + 0.02, tone, KIND.road],
-    [0.55, foot + 0.2, '#a9a294', KIND.plain],
+    [0.55, foot + 0.2, '#8d90a0', KIND.plain],
     [wide, foot + 0.2, tone, KIND.road],
-    [wide + 0.1, foot + 0.05, '#a9a294', KIND.plain],
+    [wide + 0.1, foot + 0.05, '#8d90a0', KIND.plain],
     [wide + 7, at(wide + 7) - 0.6, tone, KIND.road],
   ]
   return out
@@ -308,9 +315,10 @@ export const spans: Span[] = [
 ]
 
 export const deck = (_d: GpDeck) => ({
-  tones: ['#3f5f8f', '#48699b', '#3a5885'],
-  edge: RED,
-  kind: KIND.plain,
+  // The tiles of the shops below, with a gutter of gold.
+  tones: ['#3f7f86', '#47898f', '#38767e'],
+  edge: BRASS,
+  kind: KIND.tile,
   bare: true,
 })
 
@@ -323,6 +331,6 @@ export const ground: Theme['ground'] = (x, z, near) => {
   const garden = (s > 1090 && s < 1236) || (s > 410 && s < 520)
   if (garden)
     return { color: pick(d < 24 ? MOSS : LAWN, near.seed), kind: KIND.leaf }
-  if (d < 26) return { color: pick(PAVE, near.seed), kind: KIND.road }
+  if (d < 17) return { color: pick(PAVE, near.seed), kind: KIND.road }
   return { color: pick(LAWN, near.seed), kind: KIND.leaf }
 }

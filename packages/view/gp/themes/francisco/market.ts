@@ -1,11 +1,11 @@
 import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { reach } from '../../land'
-import { type Bag, hash, ink, KIND } from '../../mesh'
+import { type Bag, hash, KIND } from '../../mesh'
 import { ball, hang, hoop, lathe, pipe, plate } from '../../shapes'
 import type { Painter } from '../../signs'
 import type { Stage } from '../../stage'
 import { car, crowd, tires } from '../../town'
-import { lantern } from './draw'
+import { lantern, origami } from './draw'
 import { drum, person, STALLS, yatai } from './festival'
 import { cherry } from './flora'
 import { kawara, noren } from './houses'
@@ -14,44 +14,9 @@ import { CREAM, DEEP, DUSK, GOLD, INK, LANTERN, PAPER, RED } from './palette'
 
 const {
   bowl: [BOWL0, BOWL1],
-  lap: LAP,
 } = JAPANTOWN
 /** The big stage outside the last bend. */
 export const STAGE = { s: 1290, lat: 25 }
-
-/** A crane folded from one sheet of paper. It faces +z. */
-export function origami(
-  b: Bag,
-  _far: boolean,
-  size: number,
-  color = PAPER,
-  under = '#ff9fbe',
-) {
-  const tri = (c: string, ...p: (readonly [number, number, number])[]) => {
-    for (const flip of [false, true]) {
-      const v = p.map(([x, y, z]) =>
-        b.vert(x * size, y * size, z * size, ink(flip ? under : c)),
-      )
-      if (flip) b.tri(v[0], v[2], v[1])
-      else b.tri(v[0], v[1], v[2])
-    }
-  }
-  for (const s of [-1, 1]) {
-    // Body, wing, neck, head and tail, one fold each.
-    tri(color, [0, 0.9, 0.1], [s * 0.34, 0.5, 0], [0, 0.35, 0.62])
-    tri(color, [0, 0.9, 0.1], [0, 0.35, -0.62], [s * 0.34, 0.5, 0])
-    tri('#f0e6da', [s * 0.34, 0.5, 0], [0, 0.35, -0.62], [0, 0.35, 0.62])
-    tri(
-      color,
-      [s * 0.1, 0.72, 0.34],
-      [s * 1.7, 1.55, 0.05],
-      [s * 0.1, 0.72, -0.4],
-    )
-    tri(color, [s * 0.1, 0.42, 0.5], [0, 1.6, 1.16], [0, 0.5, 0.9])
-    tri(color, [0, 1.6, 1.16], [s * 0.08, 1.42, 1.02], [0, 1.2, 1.62])
-    tri(color, [s * 0.1, 0.42, -0.5], [0, 0.55, -0.85], [0, 1.5, -1.5])
-  }
-}
 
 /** A ramen shop with a steaming bowl over its door and two hearts for sale. */
 function ramenShop(b: Bag, far: boolean) {
@@ -206,7 +171,7 @@ function lanternWall(stage: Stage, s: number) {
   )
 }
 
-const wave: Painter = (ctx, w, h) => {
+export const wave: Painter = (ctx, w, h) => {
   // The back wall of the stage: sun, waves and a pagoda.
   ctx.fillStyle = '#f6c65a'
   ctx.fillRect(0, 0, w, h)
@@ -405,10 +370,9 @@ export function market(stage: Stage) {
   })
   stage.lamp(crane, '#ffd9e6', 12, 1.2, 4)
   // Strings of lanterns down the home straight.
-  for (const s of [1306, 1316, 1326, 1336, 14, 28, 42, 56, 70]) {
+  for (const s of [1306, 1316, 1326, 28, 56]) {
     const o = stage.onRoad(s)
     const [l, r] = [reach(o.p, -1) + 1.6, reach(o.p, 1) + 1.6]
-    if (s % LAP < 100 && s % 28) continue
     stage.stand(o, (b, far) => {
       for (const x of [-l, r])
         b.tube('#5b3226', x, 0, 0, 0.2, x, 9.4, 0, 0.14, far ? 3 : 6)

@@ -2,6 +2,8 @@ import type { Theme } from '../../theme'
 import { block } from './blocks'
 import { build, CLEARINGS, plant } from './build'
 import { cast } from './cast'
+import { festive } from './festive'
+import { fx } from './fx'
 import {
   deck,
   ground,
@@ -37,6 +39,8 @@ export const francisco: Theme = {
   plant,
   build,
   cast,
+  fx,
+  festive,
   water,
   sky,
 }

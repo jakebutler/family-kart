@@ -8,13 +8,14 @@ export const CREAM = '#fff3dc'
 export const PAPER = '#fffaf0'
 export const GOLD = '#ffcf4a'
 export const BRASS = '#d99a3a'
-export const TIMBER = ['#a8573a', '#9c4e34', '#b26142']
+export const TIMBER = ['#c4704a', '#b86542', '#ce7b54']
 export const CEDAR = ['#c98d52', '#b97c44', '#d49a5e']
 /** Old copper: green on top, darker in the folds. */
 export const COPPER = ['#4fae9b', '#46a190', '#5bbca6']
 export const PATINA = '#2f7f76'
 export const STONE = ['#8f98a8', '#858fa0', '#9aa3b1']
-export const PAVE = ['#d9d3c7', '#d0cabd', '#e1dbcf']
+/** Pavement: cool and a little dark, so that the sun does not turn it to sand. */
+export const PAVE = ['#a9adb9', '#a1a5b2', '#b2b6c1']
 export const CHERRY = ['#ff7aa5', '#ff8fb4', '#f96a99', '#ff9dbd']
 /** The painted houses. */
 export const PASTEL = [

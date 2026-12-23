@@ -7,6 +7,7 @@ import { lantern } from './draw'
 import { mochiCat, torii } from './festival'
 import { shop, SHOPS } from './houses'
 import { KANJI, NEON, tall } from './letters'
+import { wave } from './market'
 import { CREAM, DEEP, DUSK, GOLD, INK, LANTERN, PAPER, RED } from './palette'
 
 const {
@@ -14,7 +15,7 @@ const {
   eaves: EAVES,
 } = JAPANTOWN
 /** The lucky cat ten metres tall. Its paw belongs to the cast. */
-export const CAT = { s: 178, lat: 18.5, size: 3.3 }
+export const CAT = { s: 178, lat: 18.5, size: 3.6, turn: -0.75 }
 
 /** Names over the doors, right side then left. */
 const NAMES: readonly (readonly [
@@ -38,11 +39,10 @@ function under(b: Bag, far: boolean, n: number) {
   const { wall, goods } = SHOPS[n % SHOPS.length]
   b.kind = KIND.stucco
   b.box(wall, 0, 1.6, 0, 8.3, 4.8, 8)
-  b.kind = KIND.glass
-  b.phase = 0.35
-  b.box('#ffd08a', 0, 1.9, 4.05, 6.6, 2.5, 0.14)
-  b.phase = 0
   b.kind = KIND.plain
+  b.glow = 0.26
+  b.box(n % 2 ? '#ffc56a' : '#ffb35a', 0, 1.9, 4.05, 6.6, 2.5, 0.14)
+  b.glow = 0
   if (far) return
   for (const x of [-4, -1.4, 1.4, 4])
     b.box('#6b3d2a', x, 1.9, 4.14, 0.3, 3.7, 0.3)
@@ -106,11 +106,28 @@ export function mall(stage: Stage) {
     stage.stand(at, (b, far) => {
       if (s < ROOF0 + 14) return
       for (const x of far ? [0] : [-3.6, 3.6]) {
-        b.tube(RED, x, 1, 4.6, 0.2, x, 3.6, 9.4, 0.16, 4, false)
-        b.box(DEEP, x, 3.55, 7.8, 0.3, 0.3, 7)
+        b.tube('#6b3d2a', x, 1, 4.6, 0.2, x, 3.6, 9.4, 0.16, 4, false)
+        b.box('#5b3226', x, 3.55, 7.8, 0.3, 0.3, 7)
       }
     })
   }
+  // Murals on the walls that drivers see first.
+  const wall = (s: number, lat: number, y: number, w: number, h: number) => {
+    const o = stage.sample(s)
+    stage.signs.picture(
+      'festival wave',
+      2,
+      wave,
+      o.x - o.nx * lat,
+      o.y + y,
+      o.z - o.nz * lat,
+      o.yaw,
+      w,
+      h,
+    )
+  }
+  wall(98.6, reach(stage.sample(103), 1) + 6, 3.6, 7.2, 4.6)
+  wall(114.8, -(reach(stage.sample(119), -1) + 5.2), EAVES + 3.4, 7.2, 4.4)
   // Lanterns from house to house, above the highest jump.
   for (let s = 106, i = 0; s < 190; s += 9, i++) {
     const p = stage.sample(s)
@@ -158,12 +175,9 @@ export function mall(stage: Stage) {
     b.box(GOLD, 0, 1.1, 0.4, CAT.size * 2.86, 0.24, CAT.size * 2.76)
     for (const x of [-1, 1])
       ball(b, GOLD, x * CAT.size * 1.36, 1.2, CAT.size * 1.66, 0.5, 0.5, 6, 4)
-    b.place(at.x, at.y + 1.1, at.z, at.yaw + 0.5)
+    b.place(at.x, at.y + 1.1, at.z, at.yaw + CAT.turn)
     mochiCat(b, far, CAT.size, false)
   })
   stage.lamp({ ...at, x: at.x - 5 }, '#ffd9a0', 17, 1.6, 7)
   stage.notice(162, 11.4, 'MOCHI SAYS HI', 4.4, 1.2, 'warn', 3.2)
-  const q = stage.sample(ROOF1 - 2)
-  void q
-  void hash
 }
