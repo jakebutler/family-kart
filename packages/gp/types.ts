@@ -50,7 +50,13 @@ export type GpSample = {
   line: number
 }
 
-export type GpGlideLaunch = { s: number; vy: number }
+/** `lat0`..`lat1` limit the launch to one lane. */
+export type GpGlideLaunch = {
+  s: number
+  vy: number
+  lat0?: number
+  lat1?: number
+}
 export type GpUpdraft = {
   s: number
   lateral: number
@@ -62,12 +68,17 @@ export type GpBoostRing = {
   lateral: number
   y: number
   radius: number
+  /** First and last lap that has it, counted by the race leader. */
+  lap0?: number
+  lap1?: number
 }
 export type GpBoostPad = {
   s: number
   lateral: number
   halfW: number
   halfL: number
+  lap0?: number
+  lap1?: number
 }
 export type GpWaterVolume = {
   s0: number
@@ -105,7 +116,8 @@ export type GpBlock = {
   lat0: number
   lat1: number
   top?: number
-  look: 'cedar' | 'rock' | 'mill'
+  /** Which model the course's view draws. */
+  look: string
 }
 /** A tube of fast water. */
 export type GpCurrent = {
@@ -125,6 +137,83 @@ export type GpAirspace = {
 export type GpSection = { key: string; name: string; s0: number; s1: number }
 export type GpCheckpoint = { s: number; kind: 'arm' | 'split' | 'lap' }
 export type GpRespawn = { s: number; lateral: number; yaw: number }
+
+/** What touching a hazard does. All but `spin` keep a kart rolling. */
+export type GpHazardFx =
+  'none' | 'spin' | 'bump' | 'slow' | 'launch' | 'push' | 'snatch'
+
+/** Hazards that any course can use. They read the named fields. */
+export type GpMobKind =
+  | 'cross'
+  | 'roll'
+  | 'patrol'
+  | 'wind'
+  | 'spinner'
+  | 'drop'
+  | 'spring'
+  | 'escort'
+  | 'swoop'
+  | 'swim'
+  | 'zone'
+
+/**
+ * Named fields of a hazard. Distances are metres, times are seconds, speeds
+ * are metres per second and laterals are positive to the right. hazards.ts has
+ * the defaults; docs in `MOB` there say which kind reads what.
+ */
+export type GpHazardFields = {
+  /** Which model the course's view draws. Copied to the pose. */
+  look?: string
+  /** First and last lap that has it, counted by the race leader. */
+  lap0?: number
+  lap1?: number
+  /** What a touch does, instead of the usual for its kind. */
+  fx?: GpHazardFx
+  /** Launch speed up, push speed, or an escort's boost multiplier. */
+  power?: number
+  /** Seconds of warning before it turns live. */
+  warn?: number
+  /** Seconds that it stays live, where its speed does not settle that. */
+  run?: number
+  /** Seconds by which this one runs behind others of the same period. */
+  delay?: number
+  speed?: number
+  /** Far end of a journey along the road or of a stretch. May be behind `s`. */
+  s1?: number
+  lat?: number
+  /** Side it comes from, or way it turns: -1 left, 1 right, 0 in turns. */
+  side?: number
+  /** Width of a patrol, a stretch or a dive, or of the random spread. */
+  wide?: number
+  /** One of these laterals is drawn for each cycle. */
+  lanes?: number[]
+  /** Metres that a rolling body swings to either side. */
+  weave?: number
+  /** Radius of the body. */
+  r?: number
+  /** Length of the whole body, nose to tail. */
+  len?: number
+  /** Height that the body blocks. */
+  tall?: number
+  /** Absolute height of the underside, for sea and air. */
+  y?: number
+  /** Height of the underside above the road, where `y` is not given. */
+  up?: number
+  /** Height above the road and lateral by station, for an escort. */
+  path?: [s: number, up: number][]
+  sway?: [s: number, lateral: number][]
+  /** Metres that a rolling body bounces. */
+  bounce?: number
+  /** Metres around an escort in which a kart gets the boost. */
+  draft?: number
+  /** Wind: metres per second that it carries a kart right and forward. */
+  across?: number
+  along?: number
+  /** Stretch of road: how much grip and top speed is left. 1 is normal. */
+  grip?: number
+  pace?: number
+}
+
 export type GpHazardDef = {
   id: number
   kind:
@@ -143,12 +232,15 @@ export type GpHazardDef = {
     | 'whirl'
     | 'stomp'
     | 'geyser'
+    | GpMobKind
   s: number
+  /** Ticks from one appearance to the next. 1 or less is always there. */
   periodTicks: number
+  /** Only the Snoqualmie kinds read these. */
   a: number
   b: number
   c: number
-}
+} & GpHazardFields
 
 export type GpIntroShot = {
   s: number
@@ -335,6 +427,8 @@ export type GpKart = {
   wideTicks?: number
   /** Tires are locked up or sliding wide. */
   skid?: boolean
+  /** Counts down until the next stunt can pay a boost. */
+  stuntTicks?: number
 }
 
 export type GpStats = {
@@ -419,6 +513,7 @@ export type GpEventKind =
   | 'corner'
   | 'wide'
   | 'struck'
+  | 'stunt'
 
 export type GpEvent = {
   tick: number
@@ -586,7 +681,7 @@ export type GpTune = {
 
 export type GpState = {
   v: 1
-  key: 'falls'
+  key: string
   trackHash: string
   tune: GpTune
   tuneHash: string
@@ -729,6 +824,22 @@ export type GpHazardPose = {
   height: number
   /** A well-timed hop clears it. */
   hop: boolean
+  /** Which model to draw, from the course. */
+  look?: string
+  fx: GpHazardFx
+  /** Wind: 0 to 1, how hard it blows now. Otherwise as in the definition. */
+  power: number
+  /** Progress through the active window and through the warning, 0 to 1. */
+  u: number
+  warn: number
+  /** Radians that it has rolled or turned. */
+  turn: number
+  /** Speed along the course in metres per second. */
+  vAlong: number
+  /** Height of the road below it, for shadows and ground markers. */
+  ground: number
+  /** Metres around the body in which a kart gets a boost. */
+  draft: number
 }
 
 export const GP_MODES = [
@@ -804,6 +915,7 @@ export const GP_EVENT_KINDS = [
   'corner',
   'wide',
   'struck',
+  'stunt',
 ] as const
 export const GP_FLOWS = [
   'flyover',

@@ -1,13 +1,17 @@
 import type { Input } from '../contracts'
 import { hazardContact, hazardHit, hazardPoseLap } from './hazards'
 import { cornerGrip, mustBrake, nextCorner } from './corners'
+import { isMob } from './mobs'
 import { KART_SCALE } from './stats'
+import { blow, overZone, sameStretch, strike } from './strikes'
 import {
   at,
   ceilingAt,
   clearLane,
   deckRise,
   groundHeight,
+  onLap,
+  otherFloor,
   project,
   type GpAtPose,
 } from './track'
@@ -39,24 +43,7 @@ export const BOOST_STAR = 7
 export const BOOST_BULLET = 8
 export const BOOST_RING = 9
 export const BOOST_CURRENT = 10
-
-const HAZARD_R: Record<GpHazardPose['kind'], number> = {
-  train: 1.55,
-  log: 1.1,
-  elk: 1.4,
-  bigfoot: 1.2,
-  salmon: 0.7,
-  curtain: 1.6,
-  pinecone: 0.45,
-  eagle: 1.1,
-  ranger: 0.7,
-  flume: 1.1,
-  drone: 0.6,
-  saw: 1.6,
-  whirl: 6,
-  stomp: 1,
-  geyser: 2.6,
-}
+export const BOOST_STUNT = 11
 
 const EVENT_POOL: GpEvent[] = []
 const hits: GpHit[] = []
@@ -69,6 +56,7 @@ export const driveUse = [false, false, false, false]
 export const ownBrake = [false, false, false, false]
 const driveHelp = [false, false, false, false]
 const hazardSlow = [1, 1, 1, 1]
+const hazardGrip = [1, 1, 1, 1]
 
 function n0(v: number | undefined) {
   return v ?? 0
@@ -124,7 +112,7 @@ export function resetPhysicsScratch(n: number) {
     drivePitch[i] = 0
     driveUse[i] = false
     driveHelp[i] = false
-    hazardSlow[i] = 1
+    hazardSlow[i] = hazardGrip[i] = 1
   }
   while (hits.length < n) {
     hits.push(blankHit())
@@ -292,6 +280,7 @@ function gripOf(k: GpKart, gp: GpState, hit: GpHit) {
   else if (surf === 'grass') grip *= tune.gripGrass / tune.gripRoad
   else if (surf === 'ice') grip *= tune.gripIce / tune.gripRoad
   if (k.inWater) grip *= tune.waterGrip
+  grip *= hazardGrip[k.seat] ?? 1
   return grip
 }
 
@@ -808,6 +797,7 @@ function tryLaunch(
   for (let i = 0; i < track.glide.length; i++) {
     const g = track.glide[i]
     if (hit.s < g.s - 1 || hit.s > g.s + 16) continue
+    if (hit.lateral < (g.lat0 ?? -99) || hit.lateral > (g.lat1 ?? 99)) continue
     k.vy = Math.max(k.vy, g.vy)
     k.mode = 'glide'
     k.airTicks = 0
@@ -852,6 +842,7 @@ function takeRings(
   for (let i = 0; i < track.rings.length; i++) {
     const ring = track.rings[i]
     if ((n0(k.ringMask) & (1 << i)) !== 0) continue
+    if (!onLap(ring, gp.leaderLap)) continue
     const ds = hit.s - ring.s
     if (ds > reach || ds < -16) continue
     const dl = hit.lateral - ring.lateral
@@ -896,7 +887,7 @@ function surge(k: GpKart, v: number) {
 }
 
 /** A stunt off a ramp or out of the river. The stick picks which one. */
-function startTrick(gp: GpState, k: GpKart, tick: number) {
+export function startTrick(gp: GpState, k: GpKart, tick: number) {
   const steer = driveSteer[k.seat]
   k.trickPending = true
   k.trickKind = steer < -0.3 ? 1 : steer > 0.3 ? 2 : 3
@@ -1080,6 +1071,7 @@ function tickTimers(k: GpKart) {
   k.hopCool = count(k.hopCool)
   k.rollTicks = count(k.rollTicks)
   k.wideTicks = count(k.wideTicks)
+  if (k.stuntTicks) k.stuntTicks--
   k.bubbleTicks = count(k.bubbleTicks)
   if (k.boostTicks > 0 && --k.boostTicks <= 0) {
     k.boostMul = 1
@@ -1177,6 +1169,10 @@ export function stepKartPhysics(
         k.launched = 3
         pushEvent(gp, tick, 'breach', k.seat, k.vy)
         startTrick(gp, k, tick)
+      } else if (surface === -Infinity && k.y > gh + 1.2) {
+        // Swam over the edge of a waterfall.
+        k.mode = 'air'
+        k.airTicks = 0
       } else {
         k.y = Math.max(gh, surface - DRAFT)
         if (k.vy > 0) k.vy = 0
@@ -1401,6 +1397,7 @@ export function resolveSlipstream(gp: GpState, tick: number) {
       const dz = o.z - k.z
       const dist = Math.hypot(dx, dz)
       if (dist < 4.5 || dist > 13) continue
+      if (otherFloor(gp, k.wrapS, k.y, o.wrapS, o.y)) continue
       const ahead = dx * fx + dz * fz
       if (ahead < 4.5) continue
       const lat = Math.abs(dx * rightX(k.yaw) + dz * rightZ(k.yaw))
@@ -1460,19 +1457,33 @@ function stir(p: GpHazardPose, k: GpKart) {
 }
 
 export function poseHazards(track: GpTrack, gp: GpState, tick: number) {
-  hazardSlow[0] = hazardSlow[1] = hazardSlow[2] = hazardSlow[3] = 1
+  hazardSlow.fill(1)
+  hazardGrip.fill(1)
   const on = gp.hazards !== false && gp.school !== true
   const poseBuf = hazardPoseLap(track, tick, on, gp.leaderLap || 1, gp.klass)
   if (!on) return poseBuf
   for (let h = 0; h < poseBuf.length; h++) {
     const p = poseBuf[h]
     if (!p.active) continue
-    if (p.kind !== 'curtain' && p.kind !== 'geyser' && p.kind !== 'whirl')
+    if (
+      p.kind !== 'curtain' &&
+      p.kind !== 'geyser' &&
+      p.kind !== 'whirl' &&
+      p.kind !== 'wind' &&
+      p.kind !== 'zone'
+    )
       continue
     for (let i = 0; i < gp.karts.length; i++) {
       const k = gp.karts[i]
       if (k.mode === 'rescue') continue
-      if (p.kind === 'curtain') {
+      if (p.kind === 'wind') blow(track, k, p)
+      else if (p.kind === 'zone') {
+        if (!overZone(track, k, p)) continue
+        const def = track.hazards[h]
+        hazardSlow[k.seat] *= def.pace ?? 1
+        hazardGrip[k.seat] *= def.grip ?? 1
+      } else if (!sameStretch(track, k, p)) continue
+      else if (p.kind === 'curtain') {
         if (hazardHit(p, k.x, k.z, kartRadius(k, gp.tune)))
           hazardSlow[k.seat] = Math.min(hazardSlow[k.seat], 0.9)
       } else if (p.kind === 'geyser' || k.inWater) stir(p, k)
@@ -1482,6 +1493,7 @@ export function poseHazards(track: GpTrack, gp: GpState, tick: number) {
 }
 
 export function resolveHazards(
+  track: GpTrack,
   poseBuf: GpHazardPose[],
   gp: GpState,
   tick: number,
@@ -1496,9 +1508,14 @@ export function resolveHazards(
     for (let h = 0; h < poseBuf.length; h++) {
       const p = poseBuf[h]
       if (!p.active) continue
+      if (isMob(p.kind)) {
+        strike(track, gp, k, p, tick)
+        continue
+      }
       if (p.kind === 'curtain' || p.kind === 'drone' || p.kind === 'geyser')
         continue
       if (k.y > p.y + p.height || k.y < p.y - 2.2) continue
+      if (!sameStretch(track, k, p)) continue
       if (p.kind === 'stomp') {
         const d = Math.hypot(k.x - p.x, k.z - p.z)
         if (Math.abs(d - p.radius) > 1.2) continue
@@ -1534,7 +1551,7 @@ export function resolveHazards(
         k.coins = Math.max(0, k.coins - 2)
         k.vy -= 4
         k.invulnTicks = Math.max(k.invulnTicks, 70)
-        pushEvent(gp, tick, 'snatch', k.seat, k.coins)
+        pushEvent(gp, tick, 'snatch', k.seat, k.coins, p.id)
         continue
       }
       if (SOLID_HAZARD[p.kind]) {
@@ -1548,7 +1565,7 @@ export function resolveHazards(
       }
       if (k.invulnTicks > 0 || k.starTicks > 0) continue
       if (popBubble(gp, k, tick)) continue
-      pushEvent(gp, tick, 'crash', k.seat, contact.overlap)
+      pushEvent(gp, tick, 'crash', k.seat, contact.overlap, p.id)
       if (p.kind === 'train' || p.kind === 'bigfoot' || p.kind === 'saw') {
         startSpin(gp, k, spinTicksFor(gp), tick)
         k.vx += contact.nx * tune.hazardKnock
@@ -1581,6 +1598,7 @@ export function applyPads(
   const hit = hitOf(k.seat)
   for (let i = 0; i < track.pads.length; i++) {
     const p = track.pads[i]
+    if (!onLap(p, gp.leaderLap)) continue
     let ds = hit.s - p.s
     const lap = track.lapLength
     if (ds > lap * 0.5) ds -= lap

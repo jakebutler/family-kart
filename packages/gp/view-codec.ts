@@ -367,7 +367,7 @@ export function applyGpView(
     if (karts[i].lap > leaderLap) leaderLap = karts[i].lap
   const gp: GpState = {
     v: 1,
-    key: 'falls',
+    key: track?.key ?? src?.key ?? 'falls',
     trackHash: track?.hash ?? src?.trackHash ?? '',
     tune: src?.tune ?? defaultTune(),
     tuneHash: src?.tuneHash ?? '',
