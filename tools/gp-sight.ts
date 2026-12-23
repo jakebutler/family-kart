@@ -407,7 +407,8 @@ const known = new Map<number, string>()
 /** A list for each joint of a kart, by the mark of its shape. */
 function kart(look: number, detail: number) {
   uHop.value = 0
-  const { geometry } = buildGpKart(look, false, true).rig.meshes[detail]
+  // With its Christmas trimmings, and with nothing left out yet.
+  const { geometry } = buildGpKart(look, false, true, {}).rig.meshes[detail]
   const joints = geometry.getAttribute('skinIndex')
   const index = geometry.index!
   const out: Record<string, string> = {}
