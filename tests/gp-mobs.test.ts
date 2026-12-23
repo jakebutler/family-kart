@@ -179,6 +179,20 @@ describe('hazards that any course can place', () => {
     expect(events.some((e) => e.kind === 'crash')).toBe(false)
   })
 
+  it('counts a checkpoint that a spinning kart slides over', () => {
+    const track = flat([])
+    const race = startAt(track)
+    const k = race.gp!.karts[0]
+    const own = race.karts.find((o) => o.seat === 0)!
+    own.next = 0
+    put(track, k, 249, 0, 8)
+    // Facing the wrong way, still sliding up the road.
+    k.yaw += Math.PI
+    drive(race, 20)
+    expect(k.wrapS).toBeGreaterThan(250)
+    expect(own.next).toBe(1)
+  })
+
   it('springs a kart up and boosts it without any button', () => {
     const track = flat([ONE.spring])
     const race = startAt(track)
