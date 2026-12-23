@@ -235,7 +235,7 @@ function* backdrop(stage: Stage, taken: [number, number][]) {
         if (near.d < 52 && !level) {
           victorian(b, true, seed)
           bareWalls(b, seed, storeysOf(seed), seen)
-        } else hut(b, level === 1 || near.d > 88, seed, seen)
+        } else hut(b, level === 1 || near.d > 66, seed, seen)
         b.home()
       })
       if (hash(seed * 4.1) < 0.12)
