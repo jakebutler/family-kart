@@ -68,7 +68,9 @@ const horizon = `
   float night = uNight;
   // The bay lies to the west, the city everywhere else.
   float west = smoothstep(0.02, 0.12, az) * (1.0 - smoothstep(0.36, 0.46, az));
-  if (night > 0.01) {
+  // Kept for the last lap.
+  float show = smoothstep(0.55, 0.9, night);
+  if (show > 0.01) {
     // Fireworks over the water, half of them low and ahead of whoever leaps.
     for (int i = 0; i < 6; i++) {
       float n = float(i);
@@ -84,8 +86,8 @@ const horizon = `
       float spoke = 0.5 + 0.5 * cos(atan(p.y, p.x) * (13.0 + 2.0 * mod(seed, 4.0)));
       float trail = smoothstep(size * 0.25, size, r) * (1.0 - smoothstep(size, size * 1.05 + 0.003, r));
       vec3 hue = 0.55 + 0.45 * cos(6.28318 * (fract(seed * 0.381) + vec3(0.0, 0.33, 0.67)));
-      col += hue * trail * pow(spoke, 6.0) * (1.0 - t) * 2.2 * night;
-      col += hue * exp(-r * 26.0) * (1.0 - smoothstep(0.0, 0.35, t)) * 1.6 * night;
+      col += hue * trail * pow(spoke, 6.0) * (1.0 - t) * 2.2 * show;
+      col += hue * exp(-r * 26.0) * (1.0 - smoothstep(0.0, 0.35, t)) * 1.6 * show;
     }
   }
   // Headlands across the water.
