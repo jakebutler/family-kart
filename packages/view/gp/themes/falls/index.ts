@@ -1,4 +1,3 @@
-import type { Keys } from '../../../../gp/courses/kit'
 import { spanOf } from '../../../../gp/track'
 import type { GpSample, GpTrack } from '../../../../gp/types'
 import { median, pick } from '../../course'
@@ -10,81 +9,25 @@ import type { Look, Theme } from '../../theme'
 import { cast, fixtures } from './cast'
 import { festive } from './festive'
 import { plant } from './flora'
+import {
+  CLIFF as CANYON,
+  FOREST,
+  GRASS,
+  ground,
+  hills,
+  LEFT,
+  RIGHT,
+  ROCK,
+  verge,
+} from './ground'
 import { build, CLEARINGS } from './props'
 import { sky } from './sky'
-import { behind, FALLS, foam, front } from './water'
+import { FALLS } from './falls'
+import { behind, foam, front } from './water'
 
 const RED = '#e5382f'
 const CREAM = '#fff3dc'
-const GRASS = ['#4f9a3c', '#5aa843', '#458c38', '#67b34a']
-const FOREST = ['#2f7038', '#377d3d', '#2a6635', '#418a42']
-const ROCK = ['#7f747b', '#8a7d80', '#746a73', '#938685']
-const CANYON = ['#93705c', '#a07a62', '#876554', '#ad8769']
 const SAND = ['#d8c088', '#cdb27a', '#e2cd98']
-
-/** Height of the ground just outside the road, where it leaves road level. */
-const LEFT: Keys = [
-  [172, -1.7],
-  [196, 5.5],
-  [228, 7],
-  [300, 6],
-  [340, 4],
-  [356, -1.6],
-  [376, -2.6],
-  [388, -6],
-  [398, -6],
-  [412, -1.4],
-  [424, -2],
-  [444, -7.4],
-  [476, -6],
-  [492, 1],
-  [504, 7.4],
-  [512, 8.6],
-  [522, 9.8],
-  [530, 17],
-  [540, 22],
-  [566, 27],
-  [600, 34],
-  [640, 36],
-  [700, 38],
-  [790, 38],
-  [822, 36],
-  [862, 26],
-  [902, 16],
-  [940, 7],
-  [964, 2.6],
-  [984, 0.6],
-]
-const RIGHT: Keys = [
-  [172, -1.7],
-  [196, 4],
-  [228, 5],
-  [300, 7],
-  [340, 6],
-  [356, -1.6],
-  [376, -2.6],
-  [388, -6],
-  [398, -6],
-  [412, -1.4],
-  [424, -2],
-  [444, -7.4],
-  [476, -6],
-  [492, 0],
-  [504, 7.2],
-  [512, 8.4],
-  [524, 9.2],
-  [560, 11],
-  [600, 18],
-  [622, 22],
-  [656, 27],
-  [700, 26],
-  [760, 21],
-  [830, 15],
-  [880, 12],
-  [936, 6],
-  [964, 2],
-  [984, 0.6],
-]
 
 function look(track: GpTrack): (p: GpSample) => Look {
   const every = (p: GpSample, m: number) => Math.floor(p.s / m) % 2 === 0
@@ -174,9 +117,11 @@ function look(track: GpTrack): (p: GpSample) => Look {
 
 export const falls: Theme = {
   key: 'falls',
-  land: { left: LEFT, right: RIGHT },
+  land: { left: LEFT, right: RIGHT, hills },
   tones: { grass: GRASS, woods: FOREST, rock: ROCK, cliff: CANYON },
   look,
+  verge,
+  ground,
   rail(p, _side, i, bend) {
     if (p.s >= 654 && p.s < 982) return null
     if (p.s >= 416 && p.s < 520) return RAILS.trestle

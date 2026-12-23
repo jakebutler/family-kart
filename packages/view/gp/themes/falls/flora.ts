@@ -1,162 +1,297 @@
 import { spanOf } from '../../../../gp/track'
 import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
-import { hash, KIND } from '../../mesh'
-import { cedar, fern, fir, flower, maple, weed } from '../../plants'
+import { type Bag, hash, KIND } from '../../mesh'
+import { flower, weed } from '../../plants'
 import { Grove, type Stage } from '../../stage'
+import { inField, isOpen, ledges, POND, wooded, zoneOf } from './ground'
 import { CLEARINGS } from './props'
+import {
+  birch,
+  bush,
+  giant,
+  maple,
+  mossRock,
+  nurseLog,
+  roots,
+  spruce,
+  stump,
+  swordFern,
+  toadstools,
+} from './trees'
+
+/** Metres between trees in the deep woods. */
+const GAP = 6.4
 
 export function plant(stage: Stage) {
   const { track, land, plot, caps } = stage
-  const n = track.samples.length
   const grove = new Grove(stage, CLEARINGS)
   const timber = spanOf(track, 'timber')
   const climb = spanOf(track, 'climb')
-  const gorge = spanOf(track, 'gorge')
   const trestle = spanOf(track, 'trestle')
+  const inTimber = (s: number) => s >= timber.s0 + 4 && s < timber.s1
 
-  const tree = (x: number, z: number, seed: number, close: boolean) => {
+  /** `fine` 2 stands by the road, 0 on a distant hill. */
+  const tree = (x: number, z: number, seed: number, fine: 0 | 1 | 2) => {
     const y = land.height(x, z)
-    if (y < -5) return
+    if (y < POND.y + 0.8 || isOpen(x, z)) return
     const hit = land.nearest(x, z)
-    const s = hit.p.s
-    const wood = s >= timber.s0 && s < trestle.s1
-    const autumn = hash(seed * 1.9) < (wood ? 0.12 : 0.2)
-    const tall = (autumn ? 6.5 : 9) + hash(seed * 3.3) * (autumn ? 3 : 7)
-    const wide = tall * (0.25 + hash(seed * 5.1) * 0.07)
-    const tone = Math.floor(hash(seed * 7.7) * 3)
+    const { s } = hit.p
+    const w = wooded(x, z)
+    const dice = hash(seed * 1.9)
+    const town = s > 1100 || s < 170
+    const golden = w < 0.5 && dice < (fine ? 0.34 : 0.16)
+    const red = !golden && dice > (town ? 0.72 : 0.88) && fine > 0
+    const tone = Math.floor(hash(seed * 7.7) * 4)
+    const tall = red
+      ? 6.5 + hash(seed * 3.3) * 3
+      : golden
+        ? 7.5 + hash(seed * 3.3) * 4
+        : 8.5 + hash(seed * 3.3) * 8.5 + (inTimber(s) ? 3 : 0)
+    const wide = tall * (0.23 + hash(seed * 5.1) * 0.07)
     land.cast(x, z, wide * 1.15, tall * 0.42, 0.42)
     grove.take(x, z)
-    plot.at(s).forEach((b, level) => {
-      const far = level === 1
-      // Every other distant tree is enough to fill a hillside.
-      if (far && !close && hash(seed * 9.1) < 0.35) return
+    const draw = (b: Bag, f: 0 | 1 | 2) => {
       b.phase = hash(seed * 2.1)
       b.place(x, y, z, hash(seed) * 6, 1)
-      if (autumn) maple(b, tall, tone, far, seed)
-      else fir(b, tall, wide, tone, far)
+      if (golden) birch(b, tall, f, seed)
+      else if (red) maple(b, tall, tone, f, seed)
+      else spruce(b, tall, wide, tone, f, seed)
       b.home()
-      b.kind = KIND.plain
+    }
+    const [near, far] = plot.at(s)
+    draw(near, fine)
+    if (fine || hash(seed * 9.1) < 0.6) draw(far, fine > 1 ? 1 : 0)
+  }
+
+  const old = (
+    x: number,
+    z: number,
+    y: number,
+    s: number,
+    tall: number,
+    r: number,
+    seed: number,
+  ) => {
+    land.cast(x, z, 5, 8, 0.4)
+    grove.take(x, z)
+    plot.at(s).forEach((bag, level) => {
+      bag.phase = hash(seed)
+      bag.place(x, y, z, seed)
+      giant(bag, tall, r, level === 1, seed)
+      bag.home()
     })
+  }
+
+  // The great cedars that split the road.
+  for (const b of track.blocks) {
+    if (b.look !== 'cedar') continue
+    for (let k = 0; k < 4; k++) {
+      const s = b.s0 + 9 + (k * (b.s1 - b.s0 - 18)) / 3
+      const p = stage.sample(s)
+      const lat = (b.lat0 + b.lat1) / 2
+      old(
+        p.x - p.nx * lat,
+        p.z - p.nz * lat,
+        p.y + 0.7,
+        s,
+        33 + (k % 2) * 6,
+        1.12 + (k % 2) * 0.1,
+        k * 1.7 + 1,
+      )
+      if (k === 3) continue
+      const q = stage.sample(s + 7)
+      const [near] = plot.at(s)
+      near.place(q.x, q.y + 0.75, q.z, q.yaw + 1.4)
+      if (k === 1) toadstools(near, 0, 0, 0, 5, 3)
+      else swordFern(near, 1.2, k + 2)
+      near.home()
+    }
+  }
+  // Old growth on both rims of the timber run, and by the climb.
+  for (let i = 0; i < 40; i++) {
+    const s = i < 34 ? 180 + i * 5.1 : 524 + (i - 34) * 18
+    const side = i % 2 ? 1 : -1
+    if (i >= 34 && side > 0) continue
+    const p = stage.sample(s)
+    const lat = side * (reach(p, side) + 7.5 + hash(i * 3.7) * 8)
+    const x = p.x - p.nx * lat
+    const z = p.z - p.nz * lat
+    if (land.nearest(x, z).d < 6.4 || !grove.free(x, z, 5)) continue
+    old(
+      x,
+      z,
+      land.height(x, z),
+      p.s,
+      27 + hash(i) * 12,
+      1 + hash(i * 5) * 0.5,
+      i * 1.3 + 0.4,
+    )
   }
 
   // A line of trees close behind the fences.
   const drop = (p: GpSample, side: number) => land.bank(p, side) - p.y
   let seed = grove.line({
-    density(p) {
-      if (p.s >= 650 && p.s < gorge.s0) return 0
-      const dense =
-        (p.s >= timber.s0 && p.s < timber.s1) ||
-        (p.s >= climb.s0 && p.s < climb.s1)
-      return dense ? 0.86 : 0.5
+    density(p, side) {
+      if (p.s >= 640 && p.s < 700 && side > 0) return 0
+      // The town and the mill yard have better things to show.
+      if (p.s < 168 || p.s > 1150 || (p.s > 960 && p.s < 1070)) return 0.12
+      if (p.s >= trestle.s0 && p.s < trestle.s1 - 20) return 0.2
+      if (inTimber(p.s) || (p.s >= climb.s0 && p.s < climb.s1)) return 0.95
+      return 0.55
     },
     out(p, side, seed) {
       const d = drop(p, side)
+      const wall = zoneOf(p, side)
       return d > 1.4
-        ? 5 + hash(seed * 3) * 5
+        ? (wall === 'gorge' || wall === 'climb' ? 9.5 : 6.4) +
+            hash(seed * 3) * 4
         : 6 + hash(seed * 3) * 9 + (d < -3 ? 8 : 0)
     },
-    tree: (x, z, seed) => tree(x, z, seed, true),
-  })
-  // Meadows inside the loop, thick woods outside it.
-  seed = grove.wood({
-    count: Math.round(caps.woods * caps.trees),
-    meadow: 0.62,
-    seed,
-    tree: (x, z, seed) => tree(x, z, seed, false),
+    tree: (x, z, seed) => tree(x, z, seed, 2),
   })
 
-  // The great cedars that split the road, and a few more in the timber.
-  for (const b of track.blocks) {
-    if (b.look !== 'cedar') continue
-    for (let k = 0; k < 4; k++) {
-      const s = b.s0 + 9 + (k * (b.s1 - b.s0 - 18)) / 3
-      const p = track.samples[Math.round(s / 2)]
-      const lat = (b.lat0 + b.lat1) / 2
-      const x = p.x - p.nx * lat
-      const z = p.z - p.nz * lat
-      land.cast(x, z, 4.2, 5, 0.3)
-      plot.at(s).forEach((bag, level) => {
-        bag.phase = k / 4
-        bag.place(x, p.y + 0.6, z, k)
-        cedar(bag, 30 + (k % 2) * 7, 1.15 + (k % 2) * 0.22, level === 1, k)
-        bag.home()
-        bag.kind = KIND.plain
-      })
+  // The woods beyond: thick on the hills, in groves inside the loop.
+  const m = 150
+  const step = caps.phone ? GAP * 1.6 : GAP / Math.sqrt(caps.trees)
+  for (let gz = land.z0 - m; gz < land.z1 + m; gz += step)
+    for (let gx = land.x0 - m; gx < land.x1 + m; gx += step) {
+      seed += 1.71
+      const x = gx + (hash(seed) - 0.5) * step * 0.9
+      const z = gz + (hash(seed * 1.3) - 0.5) * step * 0.9
+      const { d, p } = land.nearest(x, z)
+      if (d < 9 || d > 160 || inField(x, z)) continue
+      const inside = x > land.x0 && x < land.x1 && z > land.z0 && z < land.z1
+      const deep = inside && inTimber(p.s) && d < 34
+      // From afar a few taller trees do for many.
+      if (d > 90 && hash(seed * 2.9) < 0.45) continue
+      if (!deep && wooded(x, z) < (inside ? 0.545 : 0.43)) continue
+      if (!grove.free(x, z, 3.2)) continue
+      tree(x, z, seed, d < 26 ? 2 : d < 66 ? 1 : 0)
     }
-  }
-  for (const [s, lat] of [
-    [182, -17],
-    [222, 17],
-    [236, -18],
-    [308, 17],
-    [326, 18],
-    [348, -17],
-    [536, -17],
-  ]) {
-    const p = track.samples[s / 2]
-    const x = p.x - p.nx * lat
-    const z = p.z - p.nz * lat
-    if (land.nearest(x, z).d < 3) continue
-    land.cast(x, z, 5, 8, 0.4)
-    plot.at(s).forEach((bag, level) => {
-      bag.place(x, land.height(x, z), z, s)
-      cedar(bag, 27 + hash(s) * 9, 1.2, level === 1, s)
-      bag.home()
-      bag.kind = KIND.plain
-    })
-  }
 
-  // Undergrowth is only worth drawing up close.
-  for (let i = 0; i < n; i += 2)
+  undergrowth(stage)
+}
+
+/** What only shows up close: ferns, flowers, mushrooms, logs and weeds. */
+function undergrowth(stage: Stage) {
+  const { track, land, plot, caps } = stage
+  if (!caps.plants) return
+  let seed = 900
+  const put = (
+    s: number,
+    o: { x: number; y: number; z: number },
+    draw: (b: Bag) => void,
+    turn = 0,
+  ) => {
+    const [near] = plot.at(s)
+    near.phase = hash(seed * 5)
+    near.place(o.x, o.y, o.z, turn)
+    draw(near)
+    near.home()
+    near.kind = KIND.plain
+    near.phase = 0
+  }
+  track.samples.forEach((p, i) => {
     for (const side of [-1, 1]) {
-      const p = track.samples[i]
       seed += 1.93
-      if (hash(seed) > 0.62 * caps.plants) continue
-      const [near] = plot.at(p.s)
-      if (p.level < 0) {
-        if (p.s < 712 || p.s > 948) continue
-        const lat = side * (reach(p, side) - 0.6 - hash(seed * 3) * 4)
-        near.phase = hash(seed * 5)
-        near.place(p.x - p.nx * lat, p.y - p.ny * lat, p.z - p.nz * lat, 0)
-        if (hash(seed * 7) < 0.7) weed(near, 1.6 + hash(seed * 9) * 2.6, seed)
-        else {
-          near.wet = 1
-          near.kind = KIND.rock
-          near.lump('#8f8a72', 0, 0.2, 0, 1.1, 0.7, 0.9, seed, 0, '#7f9a68')
-          near.wet = 0
+      if (hash(seed) > caps.plants) continue
+      const zone = zoneOf(p, side)
+      const dice = hash(seed * 7)
+      if (zone && zone !== 'town') {
+        const spots = ledges(p, side, land)
+        spots.forEach((o, k) => {
+          const pick = hash(seed * 3 + k * 7.7)
+          const turn = p.yaw + (side < 0 ? 0 : Math.PI)
+          if (zone === 'timber' && k === 0) {
+            if (i % 13 === 4)
+              put(
+                p.s,
+                { ...o, y: o.y - 0.15 },
+                (b) => nurseLog(b, 6 + pick * 2, 0.5 + pick * 0.2, i),
+                p.yaw + Math.PI / 2 + 0.1,
+              )
+            else if (i % 13 === 9)
+              put(p.s, o, (b) => toadstools(b, 0, 0, 0, 4, i))
+            else if (pick < 0.62)
+              put(p.s, o, (b) => swordFern(b, 0.8 + pick, i))
+            else if (pick < 0.8)
+              put(p.s, o, (b) => mossRock(b, 0.6 + pick * 0.4, i))
+            else put(p.s, o, (b) => bush(b, 0.8, i, '#d8342c'))
+            return
+          }
+          if (o.wide < 0.55 || i % 2) return
+          if (p.level < 0 && k === 0) {
+            if (pick < 0.4)
+              put(p.s, o, (b) => mossRock(b, 0.8 + pick, i, '#6b6a62'))
+            else if (pick < 0.7) put(p.s, o, (b) => swordFern(b, 1, i))
+            return
+          }
+          if (pick < 0.34) put(p.s, o, (b) => swordFern(b, 1 + pick, i))
+          else if (pick < 0.52) put(p.s, o, (b) => bush(b, 0.9 + pick * 0.6, i))
+          else if (pick < 0.72 && o.wide > 1)
+            put(p.s, o, (b) => spruce(b, 2.6 + pick * 4, 1.2, i, 1, i))
+          else if (pick < 0.8)
+            put(p.s, o, (b) => mossRock(b, 0.8, i, '#a08d79'))
+          else if (pick < 0.88)
+            put(
+              p.s,
+              { ...o, y: o.y + 0.1 },
+              (b) => roots(b, 3.4 + pick * 2, i),
+              turn,
+            )
+        })
+        // Weeds and stones on the river bed.
+        if (p.level < 0 && p.s > 708 && p.s < 950) {
+          const lat = side * (reach(p, side) - 0.6 - dice * 4.4)
+          put(
+            p.s,
+            { x: p.x - p.nx * lat, y: p.y - p.ny * lat, z: p.z - p.nz * lat },
+            (b) => {
+              if (dice < 0.62) weed(b, 1.6 + hash(seed * 9) * 2.6, seed)
+              else {
+                b.wet = 1
+                b.kind = KIND.rock
+                b.lump(
+                  ['#8f8a72', '#7d8a86', '#a08f74'][i % 3],
+                  0,
+                  0.2,
+                  0,
+                  1.2,
+                  0.8,
+                  1,
+                  seed,
+                  0,
+                  '#7f9a68',
+                )
+                b.lump('#7b7768', 1, 0.1, 0.5, 0.6, 0.4, 0.5, seed + 2)
+                b.wet = 0
+              }
+            },
+          )
         }
-        near.home()
-        near.kind = KIND.plain
         continue
       }
-      if (p.s >= 640 && p.s < 700) continue
-      if (p.s >= trestle.s0 && p.s < trestle.s1) continue
-      const drop = land.bank(p, side) - p.y
-      if (drop > 1.4) {
-        // Ferns and moss at the foot of a rock face.
-        const lat = side * (reach(p, side) - 0.25)
-        near.phase = hash(seed * 5)
-        near.place(p.x - p.nx * lat, p.y - p.ny * lat, p.z - p.nz * lat)
-        fern(near, 0.5 + hash(seed * 3) * 0.4, seed)
-        near.home()
-        near.kind = KIND.plain
-        continue
-      }
-      const lat = side * (reach(p, side) + 1.4 + hash(seed * 3) * 3.4)
+      if (zone === 'town' || (p.s >= 640 && p.s < 700)) continue
+      if (p.s >= 418 && p.s < 508) continue
+      const lat = side * (reach(p, side) + 1.6 + hash(seed * 3) * 4.4)
       const x = p.x - p.nx * lat
       const z = p.z - p.nz * lat
-      if (land.nearest(x, z).d < 0.9) continue
-      near.phase = hash(seed * 5)
-      near.place(x, p.y - p.ny * lat - 0.2, z)
-      const kind = hash(seed * 7)
-      if (drop < -1.4 || kind < 0.4) fern(near, 0.55 + kind * 0.6, seed)
-      else if (kind < 0.85) flower(near, seed)
-      else {
-        near.kind = KIND.rock
-        near.lump('#8a7d80', 0, 0.1, 0, 0.9, 0.6, 0.8, seed, 0, '#5aa843')
-      }
-      near.home()
-      near.kind = KIND.plain
+      if (land.nearest(x, z).d < 1.1) continue
+      const o = { x, y: p.y - p.ny * lat - 0.15, z }
+      const wild = p.s > 350 && p.s < 660
+      if (dice < (wild ? 0.34 : 0.14))
+        put(p.s, o, (b) => swordFern(b, 0.7 + dice, seed))
+      else if (dice < 0.5) put(p.s, o, (b) => flower(b, seed))
+      else if (dice < 0.62)
+        put(p.s, o, (b) =>
+          bush(b, 0.55 + dice * 0.4, seed, dice > 0.57 ? '#4b57b8' : undefined),
+        )
+      else if (dice < 0.7)
+        put(p.s, { ...o, y: o.y - 0.1 }, (b) =>
+          mossRock(b, 0.6 + dice * 0.5, i),
+        )
+      else if (wild && dice < 0.74) put(p.s, o, (b) => stump(b, 0.8, i))
     }
+  })
 }
