@@ -177,7 +177,7 @@ function tickForHazard(kind: string, s: number) {
     const poses = hazardPoseLap(track, probe.tick, true, lap)
     const hit = poses.find(
       (p) =>
-        (p.kind === kind || (p as { look?: string }).look === kind) &&
+        (p.kind === kind || p.look === kind) &&
         p.active &&
         Math.abs(p.s - s) < 12,
     )

@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
+import { takeTurn } from './turn.mjs'
 
 const args = process.argv.slice(2)
 const option = (name, usual) => {
@@ -33,6 +34,7 @@ show(PROPS)`,
   format: 'iife',
   write: false,
 })
+await takeTurn()
 const chrome = '/opt/pw-browsers/chromium'
 const browser = await chromium.launch({
   executablePath:

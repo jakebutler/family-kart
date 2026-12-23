@@ -118,7 +118,7 @@ export function stageCast(track: GpTrack, cast: Cast) {
       cast.idle?.(f)
       count.clear()
       for (const p of poses) {
-        const key = (p as { look?: string }).look || p.kind
+        const key = p.look || p.kind
         const nth = count.get(key) ?? 0
         count.set(key, nth + 1)
         cast.pose(p, nth, f)
