@@ -220,7 +220,7 @@ export function look(track: GpTrack): (p: GpSample) => Look {
     kind: MAT.gloss,
     paint: (p, u, lane) => {
       const v = (p.s - 1128 + Math.abs(u) * 6) % 20
-      if (v < 3 && lane !== 0 && lane !== 4) return BUTTER
+      if (v < 3 && lane !== 0 && lane !== 4) return '#4467d4'
       if (lane === 0 || lane === 4) return every(p, 4) ? '#5a3fa8' : '#4e3796'
       return ['#2f4fb0', '#2a479f'][Math.floor(p.s / 4) % 2]
     },

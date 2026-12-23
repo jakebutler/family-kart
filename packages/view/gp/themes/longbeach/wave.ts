@@ -245,7 +245,8 @@ export function* wave(stage: Stage) {
       3 * fine,
       (_s, u, p) => {
         const edge = reach(p, 1)
-        const low = -p.y - 0.6
+        // Where the road is still under water it hides below the bed.
+        const low = Math.min(-0.4, -p.y - 0.6)
         return curve(
           [
             [edge + 4 - low * 0.95, low],

@@ -51,7 +51,7 @@ import {
 import { CAROUSEL, JOJO, SWING } from './park'
 import { WHEEL } from './pike'
 import { FITTING, front, THEATRE } from './row'
-import { hullMid, STERN } from './ship'
+import { hullMid, STEM, STERN } from './ship'
 import { fitting, floater, surfers } from './stars'
 import { chase } from './structure'
 import { watchOf } from './watch'
@@ -681,7 +681,7 @@ export function cast(stage: Stage, phone: boolean) {
 
   // The last lap: the old ship has got under way.
   const foam = add(wake, 84, V(0, 0, 0), 0)
-  foam.at.set((STERN + 143) / 2, 0, -94 + hullMid)
+  foam.at.set((STERN + STEM) / 2, 0, -94 + hullMid)
   plays.push((f) => {
     foam.live = f.lap >= 3
     if (!foam.live) return

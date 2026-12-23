@@ -793,7 +793,7 @@ export function* harbor(stage: Stage) {
   const foot = stage.site(790, 11.6, stage.sample(790).y)
   stage.stand(foot, anchor, 1.1, 0.5)
   stage.plot.at(764).forEach((b, far) => {
-    chain(b, !!far, [134, 8.4, -86], [foot.x, foot.y + 6.6, foot.z], 1.6)
+    chain(b, !!far, [129, 8.4, -86], [foot.x, foot.y + 6.6, foot.z], 1.6)
   })
   below(stage, 788, -15.4, -3.4, 'NO SWIMMING', 7.6, 1.7, {
     back: '#fff4dc',

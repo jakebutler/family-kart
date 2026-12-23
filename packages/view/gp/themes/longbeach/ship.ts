@@ -29,7 +29,8 @@ const NORTH = 94
 const MID = -2.6
 const HALF = 16.2
 export const STERN = 15
-export const STEM = 143
+// She ends soon after the ramp: slow karts drop steeply.
+export const STEM = 134
 
 /** Draws in metres east (`x`), right of the road and up. */
 const aboard = (b: Bag, draw: () => void) => {
@@ -52,6 +53,8 @@ const along = (keys: readonly (readonly [number, number])[], x: number) => {
   }
   return keys[keys.length - 1][1]
 }
+/** The widths below were drawn for a longer bow. */
+const bow = (x: number) => (x < 124 ? x : 124 + ((x - 124) * 19) / (STEM - 124))
 /** Half width at the deck and at the water, as a share of the full one. */
 const wide = (x: number) =>
   along(
@@ -69,7 +72,7 @@ const wide = (x: number) =>
       [141, 0.2],
       [143, 0],
     ],
-    x,
+    bow(x),
   )
 const slim = (x: number) =>
   along(
@@ -86,10 +89,10 @@ const slim = (x: number) =>
       [137, 0],
       [143, 0],
     ],
-    x,
+    bow(x),
   )
 /** Height of the deck edge: the nose sits below the ramp. */
-const sheer = (x: number) => (x > 128 ? 11.2 + (x - 128) * 0.12 : 13.7)
+const sheer = (x: number) => (x >= 128 ? 10.9 : 13.7)
 
 /** Half width of the hull at a height, in metres. */
 export function beamAt(x: number, y: number) {
@@ -100,8 +103,27 @@ export function beamAt(x: number, y: number) {
 export const hullMid = MID
 
 const XS = [
-  15, 17, 21, 28, 36, 48, 60, 72, 84, 96, 106, 114, 119, 124, 128, 131, 134,
-  137, 139.5, 141.5, 143,
+  15,
+  17,
+  21,
+  28,
+  36,
+  48,
+  60,
+  72,
+  84,
+  96,
+  106,
+  114,
+  119,
+  124,
+  126,
+  128,
+  129.6,
+  131,
+  132.2,
+  133.2,
+  STEM,
 ]
 
 function hull(stage: Stage) {
@@ -196,7 +218,7 @@ function portholes(stage: Stage) {
   }
   for (const side of [-1, 1])
     for (const y of [4.1, 7.2])
-      for (let x = 24; x < 134; x += 3.6) {
+      for (let x = 24; x < 130; x += 3.6) {
         if (y > 6 && x > 88 && x < 112) continue
         const [near] = stage.plot.at(S + x)
         aboard(near, () => round(near, x, y, side, 0.52))
@@ -676,25 +698,32 @@ function sunDeck(stage: Stage) {
 function gangway(stage: Stage) {
   for (let s = 612; s < 634; s += 5) {
     const p = stage.sample(s)
+    const q = stage.sample(s + 5)
+    // How far the next pair of posts stands above this one.
+    const climb = q.y - p.y
     stage.plot.at(s).forEach((b, far) => {
       b.place(p.x, p.y, p.z, p.yaw)
       const l = p.leftW + 0.6
       const r = p.rightW + 0.6
-      for (const x of [-l, r]) b.box(WHITE, x, 1.6, 0, 0.24, 4.4, 0.24)
+      for (const x of [-l, r]) {
+        b.box(WHITE, x, 2.4, 0, 0.24, 6, 0.24)
+        if (far) continue
+        b.box(BUTTER, x, 5.5, 0, 0.42, 0.24, 0.42)
+        if (s < 632)
+          b.box(WHITE, x, 5.36 + climb / 2, -2.5, 0.16, 0.18, 5.04, {
+            x: Math.atan2(climb, 5),
+          })
+      }
       const n = far ? 2 : 8
+      const wide = (l + r) / n + 0.05
       for (let i = 0; i < n; i++) {
-        const x = -l + ((i + 0.5) * (l + r)) / n
         const u = (i + 0.5) / n - 0.5
-        b.box(
-          i % 2 ? CREAM : CORAL,
-          x,
-          6.9 - 4 * u * u * 1.6,
-          -2.5,
-          (l + r) / n + 0.05,
-          0.14,
-          3.4,
-          { z: -u * 0.55 },
-        )
+        const x = -l + ((i + 0.5) * (l + r)) / n
+        // The outer edges rest on the posts.
+        const y = 7 - 5.4 * u * u
+        const z = -u * 0.6
+        b.box(i % 2 ? CREAM : CORAL, x, y, -1.7, wide, 0.14, 3.4, { z })
+        if (!far) b.box(WHITE, x, y - 0.17, 0, wide, 0.2, 0.2, { z })
       }
       b.home()
     })
