@@ -485,10 +485,10 @@ function paddock(stage: Stage) {
     stage.stand(at, (b, far) => globes(b, far, '#7a3fa8'))
     stage.lamp(at, '#ffc877', 13, 1, 4.8)
   }
-  for (const [i, s] of [1126, 1160, 1208].entries()) {
+  for (const [i, s] of [1141, 1160, 1208].entries()) {
     const p = stage.sample(s)
-    // The first one hangs above whoever comes down from the sky.
-    const up = i ? 8.5 : 14
+    // The first one hangs where everybody has landed.
+    const up = i ? 8.5 : 11
     const l = off(p, -16.5, up)
     const r = off(p, 16.5, up)
     const [near, far] = stage.plot.at(s)

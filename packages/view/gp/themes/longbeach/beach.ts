@@ -444,8 +444,9 @@ export function beach(stage: Stage) {
   }
   const p = stage.sample(1118)
   const [near, far] = stage.plot.at(1118)
-  const l = off(p, -17, 9)
-  const r = off(p, 17, 9)
+  // High enough for whoever still glides.
+  const l = off(p, -17, 15)
+  const r = off(p, 17, 15)
   stringLights(near, l, r, {
     sag: 1.2,
     n: 24,
@@ -453,6 +454,10 @@ export function beach(stage: Stage) {
     size: 0.28,
   })
   stringLights(far, l, r, { sag: 1.2, n: 6, colors: [BUTTER], size: 0.4 })
+  stage.plot.both(1118, (b) => {
+    for (const [x, y, z] of [l, r])
+      b.tube(CREAM, x, y - 16.5, z, 0.22, x, y + 0.4, z, 0.13, 5)
+  })
   signs.add(
     'LOST: HUGE BALL',
     { back: '#fff4dc', edge: RED, ink: '#22304f' },
