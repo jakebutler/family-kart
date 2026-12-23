@@ -18,8 +18,9 @@ export function front(sheet: Sheet, stage: Stage) {
       for (let i = 0; i <= 6; i++) {
         const u = [0, 0.05, 0.25, 0.5, 0.75, 0.95, 1][i]
         const lat = -l + (l + r) * u
-        const edge = i === 0 || i === 6 ? 0.75 : 0
-        const quick = s > 742 ? 0.6 : 0.08
+        const edge = i === 0 || i === 6 ? 0.6 : 0
+        // White streaks with green water between them down the last slope.
+        const quick = s > 742 ? [0, 0.3, 0.12, 0.34, 0.1, 0.32, 0][i] : 0.08
         row.push(
           sheet.vert(
             p.x - p.nx * lat,
@@ -52,8 +53,8 @@ export function front(sheet: Sheet, stage: Stage) {
           z + p.nz * inward + p.tz * k * 1.1,
           u * 22,
           k * 1.2,
-          FLOW.fall,
-          k ? 0.8 : 1.2,
+          FLOW.creek,
+          k ? 0.34 : 0.12,
         )
       }),
     )

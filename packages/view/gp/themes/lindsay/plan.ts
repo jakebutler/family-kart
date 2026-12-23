@@ -12,6 +12,8 @@ export const TREE_AT: Place = [-19, -40, 90]
 export const OLIVE_AT: Place = [6, -209, 334]
 export const WHEEL = { e: 60, n: 26, r: 10.5, face: 300 }
 
+/** The old water pump of the farm inside the olive bend. */
+export const PUMP: Place = [22, -128, 140]
 /** Wind machines, taller than every tree. */
 export const MACHINES: readonly Place[] = [
   [-36, -98, 200],
@@ -70,13 +72,13 @@ export const FIELDS: readonly Field[] = [
   field('olive', 8, [84, -158], [120, 62], 10.5, 9),
   field('olive', 90, [14, -222], [130, 44], 10.5, 9),
   // And then more orchards, as far as anyone can see.
-  field('orange', 90, [146, -60], [200, 70], 8.6, 6.4),
-  field('orange', 0, [186, -200], [128, 230], 8.6, 6.4),
-  field('orange', 90, [40, -300], [420, 100], 8.6, 6.4),
-  field('orange', 0, [-72, 108], [94, 70], 8.6, 6.2),
-  field('orange', 90, [20, 254], [520, 66], 8.6, 6.4),
-  field('orange', 0, [-214, -10], [560, 72], 8.6, 6.4),
-  field('orange', 0, [-140, 160], [110, 66], 8.6, 6.4),
+  field('orange', 90, [146, -60], [200, 70], 10, 7.8),
+  field('orange', 0, [186, -200], [128, 230], 10, 7.8),
+  field('orange', 90, [40, -282], [360, 64], 10, 7.8),
+  field('orange', 0, [-72, 108], [94, 70], 9, 6.8),
+  field('orange', 90, [40, 246], [460, 50], 10, 7.8),
+  field('orange', 0, [-208, -10], [460, 60], 10, 7.8),
+  field('orange', 0, [-140, 160], [110, 66], 10, 7.8),
 ]
 
 /** Is this spot part of a field, and how far into it across the rows? */
@@ -104,9 +106,16 @@ export const KEEP: readonly [number, number, number, number][] = [
   [172, 46, 214, 82],
   // The heart of flowers, and the view of it.
   [58, 74, 100, 104],
+  // Below the mouth of the flume.
+  [48, 52, 92, 76],
+  // The farm's water pump and its tank.
+  [12, -138, 34, -114],
   // The world's largest olive.
   [-8, -224, 20, -192],
 ]
+
+export const keptFree = (e: number, n: number) =>
+  KEEP.some(([w, s, x, y]) => e > w && e < x && n > s && n < y)
 
 /** Height of open country: a flat valley, one hill, and the first Sierra slopes. */
 export function hills(x: number, z: number) {
@@ -129,6 +138,17 @@ const cache = new WeakMap<GpTrack, Spot[][]>()
 
 /** The heaters again, for effects that come after planting. */
 export const litHeaters = (track: GpTrack) => cache.get(track) ?? []
+
+/** An icicle: where it hangs from, and its length. */
+export type Icy = [x: number, y: number, z: number, long: number]
+const ice = new WeakMap<GpTrack, Icy[][]>()
+
+/** The icicles of the last lap, in the same groups as the heaters. */
+export function frozen(track: GpTrack) {
+  let list = ice.get(track)
+  if (!list) ice.set(track, (list = [[], [], [], []]))
+  return list
+}
 
 /** Where the orchard heaters stand, in groups that lie close together. */
 export function heaters(stage: Stage): Spot[][] {

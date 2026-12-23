@@ -520,11 +520,11 @@ export function crate(b: Bag, far: boolean, size = 1, full = true, seed = 1) {
   if (far) b.box('#d9a865', 0, h / 2, 0, w, h, d)
   else {
     b.box('#a8743f', 0, h / 2, 0, w * 0.94, h * 0.96, d * 0.92)
-    for (let i = 0; i < 3; i++) {
-      const y = h * (0.17 + i * 0.33)
+    for (let i = 0; i < 2; i++) {
+      const y = h * (0.26 + i * 0.5)
       for (const s of [-1, 1]) {
-        b.box('#e2b676', 0, y, (s * d) / 2, w, h * 0.25, 0.05 * size)
-        b.box('#d9a865', (s * w) / 2, y, 0, 0.05 * size, h * 0.25, d)
+        b.box('#e2b676', 0, y, (s * d) / 2, w, h * 0.38, 0.05 * size)
+        b.box('#d9a865', (s * w) / 2, y, 0, 0.05 * size, h * 0.38, d)
       }
     }
     for (const x of [-1, 1])
@@ -556,7 +556,7 @@ export function crate(b: Bag, far: boolean, size = 1, full = true, seed = 1) {
       r,
       undefined,
       6,
-      4,
+      3,
     )
 }
 

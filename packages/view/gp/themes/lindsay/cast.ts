@@ -9,18 +9,42 @@ import {
   type Role,
 } from '../../cast'
 import { type Bag, ease, hash, ink, KIND } from '../../mesh'
+import { reach } from '../../land'
 import { joint } from '../../rig'
+import { sampleAt } from '../../course'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import type { Frame } from '../../theme'
 import { folk, type Folk } from './folk'
 import { letters } from './letters'
 import { TOWER } from './models'
-import { CREAM, HALL, INK, LEAF, ORANGE, PEEL, RED, spot, WHITE } from './place'
-import { heaters, HOUSE, MACHINES, TOWER_AT, WHEEL } from './plan'
-import { MACHINE, railway, TRACK } from './works'
+import {
+  CREAM,
+  FLUME,
+  HALL,
+  INK,
+  LEAF,
+  ORANGE,
+  PEEL,
+  RED,
+  spot,
+  WHITE,
+} from './place'
+import {
+  frozen,
+  heaters,
+  HOUSE,
+  type Icy,
+  MACHINES,
+  PUMP,
+  TOWER_AT,
+  WHEEL,
+} from './plan'
+import { duck, HUB, MACHINE, railway, TRACK } from './works'
 
 const TAU = Math.PI * 2
+/** Radius of the oranges that thunder down the hill. */
+const ORANGES = 3
 
 /** Models are built with their front at +z. This turns them to face the way they go. */
 function body(root: T.Object3D, y = 0) {
@@ -241,6 +265,100 @@ function runaway(far: boolean) {
   return root
 }
 
+/** Eyes and a wide open mouth, on the side that comes at you. */
+function scream(b: Bag, far: boolean, r: number, round = true) {
+  const from = b.pos.length
+  b.glow = 0.14
+  for (const s of [-1, 1]) {
+    ball(
+      b,
+      WHITE,
+      s * r * 0.3,
+      r * 0.3,
+      r * 0.86,
+      r * 0.23,
+      r * 0.29,
+      far ? 7 : 12,
+      far ? 4 : 7,
+    )
+    ball(
+      b,
+      INK,
+      s * r * 0.27,
+      r * 0.3,
+      r * 1.07,
+      r * 0.09,
+      r * 0.11,
+      far ? 5 : 9,
+      5,
+    )
+    b.box(
+      '#a8441c',
+      s * r * 0.34,
+      r * 0.68,
+      r * 0.84,
+      r * 0.42,
+      r * 0.09,
+      r * 0.12,
+      { z: s * -0.42 },
+    )
+  }
+  ball(
+    b,
+    '#7a1f16',
+    0,
+    -r * 0.24,
+    r * 0.86,
+    r * (round ? 0.25 : 0.32),
+    r * (round ? 0.27 : 0.18),
+    far ? 7 : 12,
+    far ? 4 : 7,
+  )
+  if (!far) {
+    ball(b, '#ff6a4a', 0, -r * 0.36, r * 0.98, r * 0.15, r * 0.11, 9, 5)
+    b.box(WHITE, 0, -r * 0.06, r * 1.03, r * 0.24, r * 0.07, r * 0.06)
+  }
+  b.glow = 0
+  b.rework(from, (v) => v.set(-v.x, v.y, -v.z))
+}
+
+/**
+ * The star of the hill: the fruit rolls, but the face stays upright and stares
+ * at whoever is in its way.
+ */
+const monster = (r: number, round: boolean) => (far: boolean) => {
+  const root = joint(null, 0, 0, 0)
+  joint(root, 0, r, 0, (b) => {
+    orange(b, far, r)
+    // Mud and a bruise or two show how fast it turns.
+    if (!far)
+      for (let i = 0; i < 7; i++) {
+        const [a, h] = [i * 2.4, Math.sin(i * 1.7) * 0.7]
+        const w = Math.sqrt(1 - h * h) * r * 0.96
+        ball(
+          b,
+          i % 2 ? '#c9551a' : '#a87038',
+          Math.cos(a) * w,
+          h * r * 0.93,
+          Math.sin(a) * w,
+          r * 0.17,
+          r * 0.12,
+          6,
+          3,
+        )
+      }
+  }).name = 'fruit'
+  joint(root, 0, r, 0, (b) => scream(b, far, r, round)).name = 'face'
+  return root
+}
+
+const tumble: Role['play'] = (o, p, f) => {
+  part(o, 'fruit').rotation.x = -p.turn
+  const g = part(o, 'face')
+  g.rotation.z = Math.sin(f.t * 5 + p.s * 0.1) * 0.12
+  g.rotation.x = Math.sin(f.t * 7) * 0.07
+}
+
 const rolling =
   (r: number, draw: (b: Bag, far: boolean) => void) => (far: boolean) => {
     const root = joint(null, 0, 0, 0)
@@ -456,83 +574,128 @@ function cow(far: boolean) {
   const root = joint(null, 0, 0, 0)
   const g = joint(root, 0, 0, 0)
   g.name = 'cow'
-  const hide = '#fff6e8'
+  // Not white: headlights would burn it out at night.
+  const hide = '#e3d6c0'
   const spot = '#5a3a2a'
-  joint(g, 0, 1.75, 0, (b) => {
-    latheZ(
-      b,
-      [
-        [0.35, -1.6],
-        [0.95, -1.25],
-        [1.05, 0],
-        [0.95, 0.95],
-        [0.5, 1.4],
-      ],
-      hide,
-      far ? 7 : 11,
-    )
-    if (!far)
-      for (const [x, y, z, r] of [
-        [0.75, 0.35, -0.5, 0.55],
-        [-0.8, 0.2, 0.3, 0.6],
-        [0.5, 0.7, 0.6, 0.45],
-        [-0.55, 0.6, -0.9, 0.42],
-      ])
-        b.lump(spot, x, y, z, r * 0.7, r * 0.7, r, z * 5, 0)
-    b.lump('#ff9fa8', 0, -0.95, -0.7, 0.42, 0.3, 0.42, 3)
+  // Middles of the spots, as the ring and the side of the barrel.
+  const spots = [
+    [3, 2, 1.7],
+    [6, 5, 1.5],
+    [4, 9, 1.8],
+    [8, 12, 1.6],
+    [2, 14, 1.3],
+  ]
+  const barrel: [number, number][] = [
+    [0, -1.5],
+    [0.42, -1.44],
+    [0.74, -1.26],
+    [0.95, -0.94],
+    [1.05, -0.5],
+    [1.1, 0],
+    [1.06, 0.46],
+    [0.94, 0.84],
+    [0.76, 1.14],
+    [0.5, 1.36],
+    [0, 1.46],
+  ]
+  joint(g, 0, 1.72, 0, (b) => {
+    if (far) latheZ(b, [barrel[0], barrel[3], barrel[6], barrel[10]], hide, 7)
+    else {
+      latheZ(
+        b,
+        barrel,
+        (ring, side) =>
+          spots.some(([r, k, wide]) => {
+            const d = Math.abs(side - k)
+            return Math.hypot(ring - r, Math.min(d, 16 - d)) < wide
+          })
+            ? spot
+            : hide,
+        16,
+      )
+      ball(b, '#ff9fa8', 0, -0.92, -0.62, 0.42, 0.32, 10, 6)
+      for (const x of [-0.16, 0.16])
+        b.tube('#f0808c', x, -1.12, -0.62, 0.07, x, -1.34, -0.62, 0.05, 6)
+    }
     pipe(
       b,
-      spot,
+      hide,
       [
-        [0, 0.5, -1.5],
-        [0, 0.6, -1.85],
-        [0.1, -0.3, -2],
+        [0, 0.45, -1.4],
+        [0, 0.5, -1.75],
+        [0.1, -0.3, -1.88],
       ],
       0.07,
-      4,
+      5,
     )
-    b.lump(spot, 0.1, -0.45, -2, 0.16, 0.28, 0.16, 2)
+    ball(b, spot, 0.1, -0.45, -1.88, 0.15, 0.26, far ? 4 : 7, far ? 2 : 5)
   }).name = 'trunk'
-  joint(g, 0, 2.35, 1.35, (b) => {
-    lathe(
-      b,
-      hide,
-      0,
-      -0.25,
-      0.3,
-      [
-        [0.3, -0.3],
-        [0.56, 0],
-        [0.54, 0.5],
-        [0.3, 0.85],
-        [0, 0.9],
-      ],
-      far ? 6 : 9,
-    )
-    b.lump('#ffb6ae', 0, -0.25, 0.75, 0.48, 0.34, 0.36, 4, 0)
-    b.lump(spot, -0.28, 0.32, 0.52, 0.26, 0.28, 0.28, 6)
+  joint(g, 0, 2.3, 1.3, (b) => {
+    // A round head on a short neck, with a broad soft muzzle.
+    b.tube(hide, 0, -0.42, -0.3, 0.62, 0, -0.08, 0.3, 0.46, far ? 6 : 12)
+    ball(b, hide, 0, 0.12, 0.42, 0.55, 0.56, far ? 6 : 14, far ? 4 : 9)
+    const from = b.pos.length
+    ball(b, '#ffb6ae', 0, 0, 0, 0.44, 0.31, far ? 6 : 14, far ? 3 : 8)
+    b.rework(from, (v) => v.set(v.x, v.y - 0.16, v.z * 0.86 + 0.84))
     if (far) return
+    ball(b, spot, 0.2, 0.3, 0.52, 0.42, 0.42, 12, 8)
     for (const s of [-1, 1]) {
-      ball(b, WHITE, s * 0.3, 0.22, 0.72, 0.2, undefined, 8, 5)
-      ball(b, INK, s * 0.27, 0.24, 0.87, 0.1, undefined, 6, 4)
-      b.box(hide, s * 0.72, 0.35, 0.2, 0.5, 0.12, 0.3, { z: s * 0.25 })
-      b.tube('#e9d6a6', s * 0.3, 0.6, 0.2, 0.1, s * 0.52, 0.95, 0.2, 0.03, 5)
-      b.box('#c97a72', s * 0.16, -0.18, 1.1, 0.09, 0.12, 0.05)
+      ball(b, WHITE, s * 0.24, 0.3, 0.86, 0.19, 0.22, 11, 7)
+      ball(b, INK, s * 0.22, 0.31, 1.0, 0.1, 0.12, 9, 6)
+      ball(b, WHITE, s * 0.22 + 0.04, 0.36, 1.08, 0.035, undefined, 5, 3)
+      // Ears that hang a little, and small horns.
+      const ear = b.pos.length
+      ball(b, s < 0 ? hide : spot, 0, 0, 0, 0.36, 0.13, 9, 5)
+      b.rework(ear, (v) =>
+        v.set(
+          s * 0.8 + v.x,
+          0.28 + v.y - (s * v.x + 0.36) * 0.3,
+          0.32 + v.z * 0.5,
+        ),
+      )
+      b.tube(
+        '#e9d6a6',
+        s * 0.26,
+        0.58,
+        0.32,
+        0.1,
+        s * 0.42,
+        0.78,
+        0.32,
+        0.07,
+        7,
+      )
+      b.tube(
+        '#e9d6a6',
+        s * 0.42,
+        0.78,
+        0.32,
+        0.07,
+        s * 0.42,
+        0.98,
+        0.34,
+        0.02,
+        7,
+      )
+      ball(b, '#c97a72', s * 0.16, -0.08, 1.2, 0.055, undefined, 6, 4)
     }
     // What it is thinking about.
-    ball(b, ORANGE, 0, -0.42, 1.12, 0.24, undefined, 8, 5)
-    b.tube(RED, 0, -0.62, 0.15, 0.4, 0, -0.52, 0.12, 0.42, 9, false)
-    ball(b, '#ffd24a', 0, -0.85, 0.5, 0.17, undefined, 7, 4)
+    ball(b, ORANGE, 0, -0.36, 1.16, 0.23, undefined, 12, 8)
+    b.box(LEAF, 0.06, -0.12, 1.2, 0.2, 0.03, 0.1, { z: 0.5 })
+    b.tube(RED, 0, -0.62, 0.05, 0.6, 0, -0.48, 0.0, 0.62, 14, false)
+    ball(b, '#ffd24a', 0, -0.9, 0.52, 0.17, undefined, 9, 6)
   }).name = 'head'
   for (const [k, x, z] of [
-    [0, -0.6, 0.85],
-    [1, 0.6, 0.85],
-    [2, -0.6, -0.9],
-    [3, 0.6, -0.9],
+    [0, -0.56, 0.82],
+    [1, 0.56, 0.82],
+    [2, -0.56, -0.86],
+    [3, 0.56, -0.86],
   ])
     joint(g, x, 1.15, z, (b) => {
-      b.tube(hide, 0, 0.1, 0, 0.24, 0, -0.95, 0, 0.18, 6, false)
-      b.tube(INK, 0, -0.9, 0, 0.2, 0, -1.14, 0, 0.23, 6)
+      const n = far ? 5 : 10
+      if (!far) ball(b, hide, 0, 0.12, 0, 0.36, 0.42, n, 6)
+      b.tube(hide, 0, 0.1, 0, 0.29, 0, -0.9, 0, 0.19, n, false)
+      b.tube(spot, 0, -0.88, 0, 0.21, 0, -1.14, 0, 0.25, n)
     }).name = `leg${k}`
   return root
 }
@@ -1090,6 +1253,66 @@ function carp(far: boolean) {
   return root
 }
 
+/** A mother and five ducklings. They have not heard about the race. */
+function ducks(far: boolean) {
+  const root = joint(null, 0, 0, 0)
+  for (let i = 0; i < 6; i++)
+    joint(root, 0, 0, i ? -1.4 - i * 1.15 + 3.2 : 3.2, (b) => {
+      const from = b.pos.length
+      b.glow = 0.08
+      duck(b, far || i > 0, false)
+      b.glow = 0
+      const k = i ? 0.42 : 1
+      b.rework(from, (v) => v.set(-v.x * k, (v.y + 0.55) * k, -v.z * k))
+      for (const s of [-1, 1])
+        b.box('#ff8a1e', s * 0.4 * k, 0.06, -0.2 * k, 0.4 * k, 0.12, 0.6 * k)
+    }).name = `d${i}`
+  return root
+}
+
+/** Seven geese on their way south, and one that is late. */
+function geese(far: boolean) {
+  const root = joint(null, 0, 0, 0)
+  for (let i = 0; i < 8; i++) {
+    const side = i % 2 ? 1 : -1
+    const n = Math.ceil(i / 2)
+    const g = joint(
+      root,
+      side * n * 2.6,
+      (i % 3) * 0.3,
+      i === 7 ? 17 : n * 2.7,
+      (b) => {
+        b.lump('#f4efe4', 0, 0, 0, 0.42, 0.4, 1.05, 2, 0)
+        b.tube('#f4efe4', 0, 0.1, -0.8, 0.16, 0, 0.5, -1.9, 0.1, far ? 3 : 5)
+        b.lump('#3a3a44', 0, 0.56, -2, 0.2, 0.18, 0.28, 1, 0)
+        b.cone(ORANGE, 0, 0.5, -2.3, 0.1, 0.2, 4)
+      },
+    )
+    g.name = `g${i}`
+    for (const s of [-1, 1])
+      joint(g, s * 0.25, 0.15, 0, (b) => {
+        const c = ink('#f4efe4')
+        const d = ink('#5d6875')
+        const v = [
+          b.vert(0, 0, -0.55, c),
+          b.vert(0, 0, 0.5, c),
+          b.vert(s * 1.3, 0.1, -0.4, c),
+          b.vert(s * 1.3, 0.1, 0.5, c),
+          b.vert(s * 2.5, 0, 0.35, d),
+        ]
+        for (const [x, y, z] of [
+          [0, 1, 3],
+          [0, 3, 2],
+          [2, 3, 4],
+        ]) {
+          b.tri(v[x], v[y], v[z])
+          b.tri(v[x], v[z], v[y])
+        }
+      }).name = `g${i}${s < 0 ? 'l' : 'r'}`
+  }
+  return root
+}
+
 /** The slowest tractor in the valley, with a load of crates. */
 function tractor(far: boolean) {
   const root = joint(null, 0, 0, 0)
@@ -1161,7 +1384,10 @@ function tractor(far: boolean) {
     })
     b.rework(from, (v) => v.set(v.x, v.y + 1.52, v.z - 0.75))
   })
-  joint(g, 0, 0, -2.2, (b) => {
+  // The trailer swings about its hitch.
+  const hitch = joint(g, 0, 0, 0)
+  hitch.name = 'hitch'
+  joint(hitch, 0, 0, -2.2, (b) => {
     b.kind = KIND.wood
     b.box('#c98d52', 0, 1.15, 0, 2.4, 0.24, 3.9)
     b.box('#8a5a36', 0, 0.9, 2.3, 0.16, 0.16, 1.4)
@@ -1194,14 +1420,21 @@ function tractor(far: boolean) {
   wheel(g, 'w1', 1.05, 0.8, 0.95, 0.5)
   wheel(g, 'w2', -0.75, 3.4, 0.5, 0.3)
   wheel(g, 'w3', 0.75, 3.4, 0.5, 0.3)
-  wheel(g, 'w4', -1.25, -2.4, 0.55, 0.3)
-  wheel(g, 'w5', 1.25, -2.4, 0.55, 0.3)
+  wheel(hitch, 'w4', -1.25, -2.4, 0.55, 0.3)
+  wheel(hitch, 'w5', 1.25, -2.4, 0.55, 0.3)
   return root
 }
 
 /** A flat patch on the road: ice, or a puddle below a sprinkler. */
 const patch =
-  (long: number, wide: number, rim: string, mid: string, seed: number) =>
+  (
+    long: number,
+    wide: number,
+    rim: string,
+    mid: string,
+    seed: number,
+    shiny = true,
+  ) =>
   (far: boolean) => {
     const root = joint(null, 0, 0, 0)
     joint(root, 0, 0.05, 0, (b) => {
@@ -1230,6 +1463,19 @@ const patch =
         b.tri(w[0], w[1], w[3])
         b.tri(w[0], w[3], w[2])
       }
+      if (!shiny) return
+      // Crystals along the edge, so that it is seen from far away.
+      b.glow = 0.3
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * TAU + hash(seed + k)
+        const h = 0.35 + hash(seed * 2 + k) * 0.55
+        // Inside the rim, which is nowhere narrower than 0.86.
+        const x = Math.cos(a) * wide * 0.4
+        const z = Math.sin(a) * long * 0.41
+        b.cone(k % 2 ? '#d6f1ff' : WHITE, x, 0, z, 0.2, h, 4, k, 1)
+        b.cone('#bfe6ff', x + 0.24, 0, z + 0.1, 0.13, h * 0.6, 4, k * 2, 1)
+      }
+      b.glow = 0
       if (far) return
       // Scratches of light.
       for (let k = 0; k < 7; k++) {
@@ -1246,6 +1492,38 @@ const patch =
     })
     return root
   }
+
+/** Wet earth below a sprinkler, and the rainbow that comes with it. */
+function rainbow(far: boolean) {
+  const root = patch(20, 8, '#5d6a70', '#4a7d96', 4, false)(far)
+  joint(root, 0, 0, 0, (b) => {
+    const n = far ? 8 : 18
+    b.glow = 0.5
+    ;['#e5382f', '#ff9a2e', '#ffd23f', '#46c86a', '#4aa8ff', '#9a6be0'].forEach(
+      (c, k) => {
+        const r = 5 - k * 0.24
+        for (let i = 0; i < n; i++) {
+          const [a, e] = [(i / n) * Math.PI, ((i + 1) / n) * Math.PI]
+          b.tube(
+            c,
+            Math.cos(a) * r,
+            Math.sin(a) * r,
+            0,
+            0.13,
+            Math.cos(e) * r,
+            Math.sin(e) * r,
+            0,
+            0.13,
+            4,
+            false,
+          )
+        }
+      },
+    )
+    b.glow = 0
+  })
+  return root
+}
 
 const WAGON = 9.4
 const WAGONS = 11
@@ -1466,36 +1744,124 @@ function blades(far: boolean) {
       ball(b, '#c9992a', 0, 0, 0.05, 0.36, undefined, 8, 5)
     }).name = `prop${i}`
   })
+  // The pump's wheel turns in any breeze.
+  const vane = joint(root, 0, 0, 0, (b) => {
+    b.box('#5d6875', 0, 0, -1.6, 0.16, 0.16, 3.4)
+    b.box(RED, 0, 0.1, -3.9, 0.1, 1.7, 2.2)
+    b.box(WHITE, 0, 0.1, -3.9, 0.14, 0.5, 2.24)
+  })
+  vane.name = 'vane'
+  joint(vane, 0, 0, 0.5, (b) => {
+    const n = far ? 8 : 14
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * TAU
+      b.box(
+        k % 2 ? '#dfe7ea' : ORANGE,
+        Math.sin(a) * 2,
+        Math.cos(a) * 2,
+        0,
+        0.62,
+        2.3,
+        0.07,
+        { z: -a, y: 0.3 },
+      )
+    }
+    ball(b, RED, 0, 0, 0.1, 0.4, undefined, 7, 4)
+  }).name = 'rotor'
   return root
 }
 
 /** Flames above every orchard heater. Only the frost night lights them. */
-const flames = (list: [number, number, number][]) => (far: boolean) => {
-  const root = joint(null, 0, 0, 0)
-  for (let phase = 0; phase < 4; phase++)
-    joint(root, 0, 0, 0, (b) => {
-      const [ox, oy, oz] = list[0]
-      b.glow = 1
-      list.forEach(([x, y, z], i) => {
-        if (i % 4 !== phase) return
-        const h = 1.1 + hash(i) * 0.5
-        b.cone('#ff7a18', x - ox, y - oy, z - oz, 0.34, h, far ? 3 : 5, i, 0.95)
-        if (!far)
-          b.cone(
-            '#ffd24a',
-            x - ox,
-            y - oy + 0.02,
-            z - oz,
-            0.2,
-            h * 0.62,
-            4,
-            i * 2,
-            1,
-          )
+/** Ice that hangs from fruit, branches and eaves. */
+function icicles(b: Bag, icy: Icy[], ox: number, oy: number, oz: number) {
+  b.kind = KIND.gloss
+  icy.forEach(([x, y, z, long], i) => {
+    b.glow = 0.22
+    b.tube(
+      i % 3 ? '#d6f1ff' : '#ffffff',
+      x - ox,
+      y - oy,
+      z - oz,
+      long * 0.13,
+      x - ox,
+      y - oy - long,
+      z - oz,
+      0.01,
+      3,
+      false,
+    )
+  })
+  b.glow = 0
+  b.kind = KIND.plain
+}
+
+const flames =
+  (list: [number, number, number][], icy: Icy[]) => (far: boolean) => {
+    const root = joint(null, 0, 0, 0)
+    if (icy.length)
+      joint(root, 0, 0, 0, (b) => {
+        const [ox, oy, oz] = list[0]
+        if (!far) icicles(b, icy, ox, oy, oz)
+        else b.box('#ff7a18', 0, 0, 0, 0.1, 0.1, 0.1)
       })
-      b.glow = 0
-    }).name = `f${phase}`
-  return root
+    for (let phase = 0; phase < 4; phase++)
+      joint(root, 0, 0, 0, (b) => {
+        const [ox, oy, oz] = list[0]
+        b.glow = 1
+        list.forEach(([x, y, z], i) => {
+          if (i % 4 !== phase) return
+          const h = 1.1 + hash(i) * 0.5
+          b.cone(
+            '#ff7a18',
+            x - ox,
+            y - oy,
+            z - oz,
+            0.34,
+            h,
+            far ? 3 : 5,
+            i,
+            0.95,
+          )
+          if (!far)
+            b.cone(
+              '#ffd24a',
+              x - ox,
+              y - oy + 0.02,
+              z - oz,
+              0.2,
+              h * 0.62,
+              4,
+              i * 2,
+              1,
+            )
+        })
+        b.glow = 0
+      }).name = `f${phase}`
+    return root
+  }
+
+/** Where ice hangs in the town: along the flume and both ends of the hall. */
+function eaves(stage: Stage) {
+  const out: Icy[] = []
+  for (let s = FLUME; s < FLUME + 74; s += 0.8) {
+    const p = sampleAt(stage.track, s)
+    for (const side of [-1, 1]) {
+      const lat = side * (reach(p, side) + 0.5)
+      const long = 0.3 + hash(s * 3.7 + side) ** 3 * 1.9
+      out.push([p.x - p.nx * lat, p.y - 0.5, p.z - p.nz * lat, long])
+    }
+  }
+  const front = stage.onRoad(HALL.s0)
+  for (let x = -6.6; x < 6.7; x += 0.45) {
+    const long = 0.3 + hash(x * 5.1) ** 2 * 1.5
+    out.push([
+      front.x + Math.cos(front.yaw) * x - Math.sin(front.yaw) * 0.9,
+      front.y + 9.1,
+      front.z + Math.sin(front.yaw) * x + Math.cos(front.yaw) * 0.9,
+      long,
+    ])
+  }
+  return out
 }
 
 // ---- Staging -------------------------------------------------------------------
@@ -1577,21 +1943,80 @@ export function cast(stage: Stage, phone: boolean): Cast {
       play: spin,
     },
     orange: {
-      make: rolling(1.9, (b, far) => orange(b, far, 2)),
-      radius: 3,
+      make: monster(ORANGES, true),
+      radius: ORANGES * 1.5,
+      lens: ORANGES + 2.6,
+      reach: 190,
+      play: tumble,
+    },
+    baby: {
+      make: monster(1.05, false),
+      radius: 1.6,
+      lens: 3,
+      reach: 120,
+      play: tumble,
+    },
+    bigolive: {
+      make(far) {
+        const root = joint(null, 0, 0, 0)
+        joint(root, 0, 1.3, 0, (b) => {
+          b.glow = 0.12
+          ball(
+            b,
+            (r, k) => ((k + r) % 6 === 0 ? '#a2b542' : '#86a032'),
+            0,
+            0,
+            0,
+            1.3,
+            1.5,
+            far ? 8 : 12,
+            far ? 6 : 8,
+          )
+          ball(b, '#e0452f', 0, 1.4, 0, 0.5, 0.36, 8, 4)
+          b.glow = 0
+        }).name = 'fruit'
+        joint(root, 0, 1.3, 0, (b) => scream(b, far, 1.3, true)).name = 'face'
+        return root
+      },
+      radius: 2.2,
+      reach: 110,
+      lens: 3.4,
+      play: tumble,
+    },
+    ducks: {
+      make: ducks,
+      radius: 4,
+      always: true,
+      reach: 130,
+      play(o, p, f, m) {
+        // They turn round on the pavement, and always in single file.
+        m.a = toward(m.a, p.vLat > 0 ? -Math.PI / 2 : Math.PI / 2, f.dt * 3)
+        o.rotation.y = -(p.yaw - Math.PI) + m.a
+        for (let i = 0; i < 6; i++) {
+          const g = part(o, `d${i}`)
+          g.rotation.z = Math.sin(f.t * 9 + i * 1.3) * 0.16
+          g.position.y = Math.abs(Math.sin(f.t * 9 + i * 1.3)) * 0.1
+        }
+      },
+    },
+    tire: {
+      make: rolling(1.3, tire),
+      radius: 2,
+      lens: 3.6,
       reach: 170,
       play: spin,
     },
-    tire: { make: rolling(1.3, tire), radius: 2, reach: 170, play: spin },
     olive: {
       make: rolling(2.4, greenOlive),
       radius: 4,
+      lens: 5.4,
       reach: 190,
       play: spin,
     },
     cow: {
       make: cow,
       radius: 3.2,
+      lens: 5.8,
       reach: 130,
       always: true,
       play(o, p, f, m) {
@@ -1678,13 +2103,9 @@ export function cast(stage: Stage, phone: boolean): Cast {
         part(o, 'carp').rotation.y = Math.PI + Math.sin(f.t * 11 + 1) * 0.1
       },
     },
-    spray: {
-      make: patch(20, 8, '#8a7350', '#7fb2c4', 4),
-      radius: 11,
-      reach: 90,
-    },
+    spray: { make: rainbow, radius: 11, reach: 110 },
     ice: {
-      make: patch(15, 5.8, '#eef8ff', '#bfe6ff', 9),
+      make: patch(12.5, 5.6, '#ffffff', '#a9dcff', 9),
       radius: 9,
       reach: 90,
     },
@@ -1696,6 +2117,8 @@ export function cast(stage: Stage, phone: boolean): Cast {
         const r = [0.95, 0.95, 0.5, 0.5, 0.55, 0.55]
         r.forEach((v, i) => (part(o, `w${i}`).rotation.x = m.far / v))
         part(o, 'rig').rotation.z = Math.sin(f.t * 8) * 0.012
+        part(o, 'hitch').rotation.y = Math.sin(f.t * 1.5) * 0.24
+        part(o, 'hitch').rotation.z = Math.sin(f.t * 3 + 1) * 0.05
       },
     },
   }
@@ -1818,11 +2241,35 @@ export function cast(stage: Stage, phone: boolean): Cast {
     }
   })
 
+  // Round and round above the leap, beside the flyers and across their way.
+  const sky = spot(stage, 118, 66, 0)
+  stand(
+    geese,
+    20,
+    sky.x,
+    26,
+    sky.z,
+    0,
+    (f, o) => {
+      const a = f.t * 0.2
+      const [x, z] = [Math.cos(a) * 62, Math.sin(a) * 27]
+      o.position.set(sky.x + x, 25 + Math.sin(f.t * 0.4) * 2, sky.z + z)
+      o.rotation.set(0, Math.atan2(Math.sin(a) * 62, -Math.cos(a) * 27), 0)
+      for (let i = 0; i < 8; i++) {
+        const flap = Math.sin(f.t * (i === 7 ? 9 : 5.5) - i * 0.8) * 0.55
+        part(o, `g${i}l`).rotation.z = -flap
+        part(o, `g${i}r`).rotation.z = flap
+      }
+    },
+    190,
+  )
+
   const base = MACHINES.map(([e, n, face]) => spot(stage, e, n, face))
   const centre = base.reduce(
     (v, m) => v.add(new T.Vector3(m.x / base.length, 0, m.z / base.length)),
     new T.Vector3(),
   )
+  const mill = spot(stage, ...PUMP)
   const speed = { a: 0 }
   stand(blades, 150, centre.x, 0, centre.z, 0, (f, o) => {
     speed.a += f.dt * (f.lap >= 3 ? 11 : 1.2)
@@ -1837,15 +2284,37 @@ export function cast(stage: Stage, phone: boolean): Cast {
       head.rotation.set(0.1, -m.yaw + Math.sin(f.t * 0.18 + i) * 0.7, 0, 'YXZ')
       part(o, `prop${i}`).rotation.z = speed.a * (1 + (i % 3) * 0.08) + i
     })
+    const vane = part(o, 'vane')
+    vane.position.set(mill.x - centre.x, mill.y + HUB, mill.z - centre.z)
+    vane.rotation.y = -mill.yaw + Math.sin(f.t * 0.23) * 0.35
+    part(o, 'rotor').rotation.z = f.t * 1.7
   })
 
-  heaters(stage).forEach((list) => {
+  const icy = frozen(track)
+  // The flume, the packing house and the arches of the town freeze as well.
+  const cold = eaves(stage)
+  const mid = stage.onRoad(40)
+  stand(
+    () => {
+      const root = joint(null, 0, 0, 0)
+      joint(root, 0, 0, 0, (b) => icicles(b, cold, mid.x, mid.y, mid.z))
+      return root
+    },
+    90,
+    mid.x,
+    mid.y,
+    mid.z,
+    0,
+    (f) => f.lap >= 3,
+    60,
+  )
+  heaters(stage).forEach((list, group) => {
     if (!list.length) return
     let r = 0
     for (const [x, , z] of list)
       r = Math.max(r, Math.hypot(x - list[0][0], z - list[0][2]))
     stand(
-      flames(list),
+      flames(list, icy[group] ?? []),
       r + 2,
       ...list[0],
       0,
@@ -1865,7 +2334,10 @@ export function cast(stage: Stage, phone: boolean): Cast {
   const poses = castRoles(track, phone, roles, {
     actors: mine.map((m) => m.a),
     play(f) {
-      for (const m of mine) m.a.live = m.play(f, m.a.rig.root) !== false
+      for (const m of mine) {
+        m.a.live = m.play(f, m.a.rig.root) !== false
+        m.a.at.copy(m.a.rig.root.position)
+      }
     },
   })
   return poses

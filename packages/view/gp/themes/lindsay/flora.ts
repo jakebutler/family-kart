@@ -7,7 +7,8 @@ import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { broadleaf, palm } from '../../town'
 import { LEAF, ORANGE, PEEL, pickOf, WHITE } from './place'
-import { fieldAt, FIELDS, heaters, KEEP } from './plan'
+import { boughs, litter, OLIVES } from './hill'
+import { fieldAt, FIELDS, frozen, heaters, keptFree } from './plan'
 import { railway, TRACK } from './works'
 
 const GREENS = [
@@ -36,15 +37,17 @@ const DOME: Record<
     [1.08, 0.4, 1],
     [0.72, 0.82, 2],
   ],
+  // Broad shoulders and a flat top: with a point it would pass for a fir.
   0: [
-    [0.95, 0.08, 0],
-    [1, 0.56, 1],
+    [0.94, 0.1, 0],
+    [0.96, 0.66, 1],
   ],
 }
 
 /**
  * The tree of Lindsay: a round, dark, glossy dome heavy with fruit, on a
- * whitewashed trunk. A distant one costs 26 triangles, and `bare` ones 12.
+ * whitewashed trunk. A distant one costs 23 triangles, a `wide` one that is
+ * further away 21, and a `bare` one 12.
  */
 export function orangeTree(
   b: Bag,
@@ -52,9 +55,10 @@ export function orangeTree(
   tall = 4.6,
   seed = 1,
   bare = false,
+  wide = false,
 ) {
   const c = GREENS[Math.floor(hash(seed * 1.7) * 3)].map(ink)
-  const r = tall * (0.43 + hash(seed * 2.3) * 0.06)
+  const r = tall * (0.43 + hash(seed * 2.3) * 0.06) * (wide ? 1.14 : 1)
   const lush = fine > 2
   if (fine > 2) fine = 2
   const sides = fine === 2 ? 9 : fine ? 7 : bare ? 4 : 5
@@ -91,7 +95,7 @@ export function orangeTree(
       )
     }),
   )
-  const top = b.vert(0, tall * 1.02, 0, c[2], 1.14)
+  const top = b.vert(0, tall * (fine ? 0.98 : 0.96), 0, c[2], 1.14)
   for (let j = 0; j + 1 < ring.length; j++)
     for (let k = 0; k < sides; k++) {
       const m = (k + 1) % sides
@@ -139,25 +143,48 @@ export function orangeTree(
     b.tri(v[0], v[1], v[2])
     b.tri(v[0], v[2], v[3])
   }
-  const many = fine === 2 ? (lush ? 17 : 13) : fine ? 10 : 4
+  const many = fine === 2 ? (lush ? 12 : 8) : fine ? 7 : wide ? 3 : 4
   for (let i = 0; i < many; i++) {
     const a = seed * 5 + i * 2.399
     const h = 0.18 + 0.56 * ((i * 0.618) % 1)
+    const c = i % 3 ? ORANGE : PEEL
     b.glow = 0.16
-    if (fine === 2) {
-      const [x, y, z] = hung(h, a)
-      const round = lush && i % 2 === 0
-      const c = i % 3 ? ORANGE : PEEL
-      ball(b, c, x, y, z, 0.28, undefined, round ? 6 : 4, round ? 3 : 2)
-    } else {
+    if (fine < 2) {
       const size = fine ? 0.36 : 0.5
-      diamond(h, a, size, size, ink(i % 3 ? ORANGE : PEEL))
+      diamond(h, a, size, size, ink(c))
+      continue
+    }
+    const [x, y, z] = hung(h, a)
+    ball(b, c, x, y, z, 0.29, undefined, 6, lush ? 4 : 3)
+    // They grow in twos and threes.
+    if (lush && i % 3 === 0) {
+      const [x2, y2, z2] = hung(h - 0.05, a + 0.24)
+      ball(b, ORANGE, x2, y2, z2, 0.25, undefined, 6, 3)
     }
   }
+  // The ripest have dropped already.
+  if (lush)
+    for (let i = 0; i < 3; i++) {
+      const a = seed * 2 + i * 2.1
+      const d = r * (0.95 + hash(seed + i) * 0.45)
+      b.sway = 0
+      b.glow = 0.08
+      ball(
+        b,
+        i ? ORANGE : PEEL,
+        Math.cos(a) * d,
+        0.16,
+        Math.sin(a) * d,
+        0.24,
+        undefined,
+        6,
+        3,
+      )
+    }
   b.glow = 0
   // Here and there one is still in blossom.
   if (fine && hash(seed * 7.7) < 0.22)
-    for (let i = 0; i < (fine === 2 ? 16 : 8); i++)
+    for (let i = 0; i < (fine === 2 ? 14 : 6); i++)
       diamond(
         0.3 + 0.6 * (((i + 0.5) * 0.618) % 1),
         seed * 3 + i * 2.399,
@@ -175,7 +202,7 @@ function eucalyptus(b: Bag, far: boolean, tall: number, seed: number) {
   b.kind = KIND.leaf
   b.phase = hash(seed)
   b.sway = 0.2
-  const n = far ? 2 : 5
+  const n = far ? 2 : 3
   for (let i = 0; i < n; i++) {
     const h = 0.42 + (0.5 * i) / Math.max(1, n - 1)
     const a = seed + i * 2.399
@@ -288,19 +315,26 @@ function onRails(t: ReturnType<typeof railway>, x: number, z: number) {
   return off < 6.5 && along > TRACK.from - 18 && along < TRACK.to + 18
 }
 
-export function plant(stage: Stage) {
+/** Yields after every sixty trees, so that phones get their answers. */
+export function* plant(stage: Stage) {
   const { track, land, plot, caps } = stage
+  for (const list of frozen(track)) list.length = 0
+  Object.assign(plot.turf, {
+    tip: '#efd98a',
+    flowers: ['#ffb52e', '#fff3dc', '#ff9a2e'],
+    // Nothing grows between the rows but trees.
+    bare: (x: number, z: number) => !!fieldAt(x, -z, 1),
+  })
   const rails = railway(stage)
-  const kept = (e: number, n: number) =>
-    onRails(rails, e, -n) ||
-    KEEP.some(([w, s, x, y]) => e > w && e < x && n > s && n < y)
+  const kept = (e: number, n: number) => onRails(rails, e, -n) || keptFree(e, n)
 
   // Ruler-straight rows. What stands far from the road is drawn more simply.
   const taken = (e: number, n: number, k: number) => {
     const f = fieldAt(e, n, 3.5)
     return !!f && FIELDS.indexOf(f) < k
   }
-  FIELDS.forEach((f, k) => {
+  let done = 0
+  for (const [k, f] of FIELDS.entries()) {
     const a = (f.along * Math.PI) / 180
     const rows = Math.max(1, Math.floor(f.wide / f.row) + 1)
     const many = Math.floor(f.long / f.gap) + 1
@@ -328,13 +362,32 @@ export function plant(stage: Stage) {
         if (flown && s > 640 && hit.d < 3) continue
         const y = land.height(x, z)
         const close = flown ? Math.max(0, hit.d) + 12 : hit.d
-        const level = close < 6 ? 3 : close < 14 ? 2 : close < 36 ? 1 : 0
+        // The long view back over the grove from the olive bend is the fullest
+        // of the lap: trees grow simple a little sooner there.
+        const c = s > 1000 && s < 1200 ? close * 1.45 : close
+        const level = c < 6 ? 3 : c < 13 ? 2 : c < 27 ? 1 : 0
         const fine = Math.max(0, level - (caps.phone ? 1 : 0)) as Detail
+        // A phone draws nothing but the far ones: round beside the road.
+        const plain = caps.phone && c < 14 ? 1 : 0
         const wild = close > 110
         if (caps.phone && close > 60 && (i + j) % 2) continue
         const tall =
-          (olive ? 5.2 : 4.6) + hash(seed * 3.3) * 1.1 + (wild ? 0.5 : 0)
+          (olive ? 5.2 : 4.6) + hash(seed * 3.3) * 1.1 + (wild ? 1 : 0)
         if (close < 60) land.cast(x, z, tall * 0.44, tall * 0.4, 0.4)
+        // Ice for the last lap, where drivers pass close by.
+        if (level === 3 && !olive && !flown) {
+          const group = s < 520 ? 3 : s < 986 ? 0 : s < 1044 ? 1 : 2
+          for (let i = 0; i < 7; i++) {
+            const a = seed + i * 2.399
+            const h = 0.2 + hash(seed + i) * 0.3
+            frozen(track)[group].push([
+              x + Math.cos(a) * tall * 0.47,
+              y + tall * h,
+              z + Math.sin(a) * tall * 0.47,
+              0.35 + hash(seed * 3 + i) * 0.6,
+            ])
+          }
+        }
         const [near, far] = plot.at(s)
         for (const b of [near, far]) {
           // Every other one is enough when the whole stretch is far away.
@@ -344,16 +397,55 @@ export function plant(stage: Stage) {
           else
             orangeTree(
               b,
-              b === far ? 0 : fine,
+              b === far ? plain : fine,
               tall,
               seed,
               b === far && close > 20,
+              close > 70,
             )
           b.home()
           b.kind = KIND.plain
         }
+        if (++done % 60 === 0) yield 'orange trees'
       }
-  })
+  }
+  yield 'orange trees'
+
+  // Black hoses along the rows bring them water, one drop at a time.
+  for (const [k, f] of FIELDS.entries()) {
+    const a = (f.along * Math.PI) / 180
+    const rows = Math.max(1, Math.floor(f.wide / f.row) + 1)
+    for (let i = 0; i < rows; i++)
+      for (let u = -f.long / 2; u < f.long / 2; u += 6) {
+        const v = (i - (rows - 1) / 2) * f.row + 1.5
+        const at = (w: number) => {
+          const e = f.e + Math.sin(a) * w + Math.cos(a) * v
+          const n = f.n + Math.cos(a) * w - Math.sin(a) * v
+          return [e, land.height(e, -n) + 0.1, -n] as const
+        }
+        const [p, q] = [at(u), at(Math.min(f.long / 2, u + 6))]
+        const [e, n] = [(p[0] + q[0]) / 2, -(p[2] + q[2]) / 2]
+        if (kept(e, n) || taken(e, n, k)) continue
+        const hit = land.nearest(e, -n)
+        const low = hit.p.s > 544 && hit.p.s < 700
+        if (hit.d < (low ? 5 : 2) || hit.d > (low ? 24 : 26)) continue
+        const [b] = plot.at(hit.p.s)
+        const c = ink('#6a4a33')
+        const [ux, uz] = [Math.cos(a) * 0.1, Math.sin(a) * 0.1]
+        const w = [
+          b.vert(p[0] - ux, p[1], p[2] - uz, c),
+          b.vert(p[0] + ux, p[1], p[2] + uz, c),
+          b.vert(q[0] - ux, q[1], q[2] - uz, c),
+          b.vert(q[0] + ux, q[1], q[2] + uz, c),
+        ]
+        b.quad(w[0], w[1], w[2], w[3])
+      }
+    yield 'hoses'
+  }
+
+  yield* litter(stage)
+  boughs(stage, 1112, OLIVES)
+  yield 'old olives'
 
   // The trees that split the grove road.
   for (const bl of track.blocks) {
@@ -362,14 +454,17 @@ export function plant(stage: Stage) {
       const at = stage.onRoad(s, (bl.lat0 + bl.lat1) / 2)
       land.cast(at.x, at.z, 2.2, 2, 0.4)
       stage.stand({ ...at, y: at.y + 0.6 }, (b, far) =>
-        orangeTree(b, far ? 0 : 3, 5, s),
+        orangeTree(b, far ? (caps.phone ? 1 : 0) : 3, 5, s),
       )
     }
   }
 
+  yield 'grove rows'
+
   // Live oaks on the golden slopes, and big shade trees in town.
   for (let i = 0; i < 70; i++) {
-    const e = 318 + hash(i * 3.7) * 110
+    // The ground ends 150 m beyond the road.
+    const e = land.x1 + 62 + hash(i * 3.7) * 76
     const n = -150 + hash(i * 5.3) * 360
     const s = land.nearest(e, -n).p.s
     const y = land.height(e, -n)
@@ -406,6 +501,8 @@ export function plant(stage: Stage) {
     })
   }
 
+  yield 'shade trees'
+
   // Windbreaks between the fields.
   for (const [e0, n0, e1, n1] of [
     [-106, 104, -106, -46],
@@ -429,6 +526,7 @@ export function plant(stage: Stage) {
         b.home()
       })
     }
+    yield 'windbreaks'
   }
   // Tall old fan palms line the avenue.
   for (const [s, lat] of [
@@ -446,8 +544,10 @@ export function plant(stage: Stage) {
     stage.stand(at, (b, far) => palm(b, far, 13 + hash(s) * 4, s))
   }
 
+  yield 'palms'
+
   // Heaters wait all year for one cold night.
-  for (const group of heaters(stage))
+  for (const group of heaters(stage)) {
     for (const [x, y, z] of group) {
       const { s } = land.nearest(x, z).p
       plot.at(s).forEach((b, level) => {
@@ -458,11 +558,14 @@ export function plant(stage: Stage) {
       // A small pool of fire light for each.
       stage.lamps.add(x, y + 0.6, z, '#ff9a2a', 7.5, 2.4)
     }
+    yield 'heaters'
+  }
 
   // Poppies, lupins and mustard at the foot of the fences.
   const n = track.samples.length
   let seed = 7
-  for (let i = 0; i < n; i += 1)
+  for (let i = 0; i < n; i += 1) {
+    if (i % 100 === 99) yield 'flowers'
     for (const side of [-1, 1]) {
       const p = track.samples[i]
       seed += 1.93
@@ -498,4 +601,5 @@ export function plant(stage: Stage) {
       near.home()
       near.kind = KIND.plain
     }
+  }
 }
