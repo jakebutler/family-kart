@@ -626,11 +626,14 @@ export class Scenery {
     if (!phone) plot.far.forEach((b, i) => (this.chunks[i].far = range(b)))
     plot.empty()
     // A phone is short of memory, and builds all again if the chip forgets.
-    if (phone)
+    if (phone) {
+      // Three measures it right after the upload.
+      geo.computeBoundingSphere()
       for (const a of Object.values(geo.attributes))
         (a as T.BufferAttribute).onUpload(function (this: T.BufferAttribute) {
           this.array = new Float32Array(0)
         })
+    }
     if (!phone && sight?.land) this.seen = readSight(sight.land, this.parts)
     yield 'sight'
     clock.uNoise.value ??= yield* grain()

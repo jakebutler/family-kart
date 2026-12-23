@@ -90,8 +90,8 @@ vec3 beamAt(vec3 p, vec3 n) {
     float d = length(to);
     if (d > 32.0) continue;
     to /= max(d, 0.01);
-    float cone = smoothstep(0.84, 0.985, dot(to, uBeamTo[i]));
-    sum += uBeam[i].w * cone * (0.42 + 0.58 * max(0.0, -dot(n, to)))
+    float cone = smoothstep(0.82, 0.97, dot(to, uBeamTo[i]));
+    sum += uBeam[i].w * cone * (0.6 + 0.4 * max(0.0, -dot(n, to)))
       * (1.0 - smoothstep(12.0, 32.0, d)) / (1.0 + d * 0.05);
   }
   return vec3(1.0, 0.86, 0.62) * sum * uNight;

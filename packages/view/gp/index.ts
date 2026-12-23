@@ -92,6 +92,7 @@ export class GpWorld {
   private matrix = new T.Matrix4()
   /** Holds a kart with its wings, or with the eagle above it. */
   private ball = new T.Sphere(new T.Vector3(), 6)
+  private toward = new T.Vector3()
   private previewLap = 0
   private reduced = false
   private time = 0
@@ -306,13 +307,13 @@ export class GpWorld {
     if (!this.share.moving) lit.uNear.value = 0
   }
 
-  /** Points a kart's headlights. They only show at night. */
+  /** Points a kart's headlights. They only show at night: see `showKarts`. */
   private beam(k: GpKart, view: KartView) {
     const nose = view.root.rotation.x - 0.09
     const x = Math.sin(k.yaw)
     const z = -Math.cos(k.yaw)
     const { x: px, y, z: pz } = view.root.position
-    lit.uBeam.value[k.seat].set(px + x, y + 0.62, pz + z, 1.15)
+    lit.uBeam.value[k.seat].set(px + x, y + 0.62, pz + z, 0)
     lit.uBeamTo.value[k.seat]
       .set(x * Math.cos(nose), Math.sin(nose), z * Math.cos(nose))
       .normalize()
@@ -386,6 +387,9 @@ export class GpWorld {
       const view = this.karts[k.seat]
       if (!view) continue
       const d = Math.hypot(k.x - cx, k.y - cy, k.z - cz)
+      // A light from behind the lens would look like a lamp on the camera.
+      const beam = lit.uBeam.value[k.seat]
+      beam.w = 0
       if (k.seat !== self.seat) {
         const behind = grid && (k.x - self.x) * -fx + (k.z - self.z) * -fz > 1
         if (d > this.fog.far) continue
@@ -397,6 +401,12 @@ export class GpWorld {
           continue
       }
       hide.setComponent(k.seat, 0)
+      cam.getWorldDirection(this.toward)
+      const ahead =
+        (k.x - cx) * this.toward.x +
+        (k.y - cy) * this.toward.y +
+        (k.z - cz) * this.toward.z
+      beam.w = 2.4 * T.MathUtils.clamp((ahead - 1) / 3, 0, 1)
       this.ball.center.set(k.x, k.y + 1, k.z)
       if (!this.frustum.intersectsSphere(this.ball)) continue
       // A smaller pane shows the same detail from nearer by.
@@ -657,6 +667,7 @@ export class GpWorld {
     this.finish?.dispose()
     this.lamps.dispose()
     this.festive?.dispose()
+    for (const b of lit.uBeam.value) b.w = 0
     dropGrain()
   }
 }

@@ -64,14 +64,16 @@ void main() {
     vec2 p = vec2(u * 0.028 - uTime * 0.03 * speed, v * 0.05);
     float r = tex(p) * 0.55 + tex(p * 2.3 + vec2(uTime * -0.021, 0.013 * uTime)) * 0.45;
     float line = 1.0 - smoothstep(0.0, 0.035, abs(r - 0.5));
-    float foam = smoothstep(0.62 - k * 0.55, 0.7 - k * 0.5, r + k * 0.25);
+    float foam = smoothstep(0.66 - k * 0.59, 0.76 - k * 0.56, r + k * 0.25);
     vec3 deep = kind < 0.5 ? vec3(0.02, 0.29, 0.36) : vec3(0.06, 0.40, 0.46);
     vec3 view = normalize(cameraPosition - vPlace);
     float graze = pow(1.0 - abs(view.y), 2.2);
     col = mix(deep, uSky, 0.18 + 0.62 * graze);
-    col = mix(col, vec3(0.86, 0.98, 1.0), line * 0.2);
-    col = mix(col, vec3(1.0), foam * (0.55 + 0.45 * k));
-    a = mix(kind < 0.5 ? 0.6 : 0.88, 0.96, max(graze * 0.6, foam));
+    col = mix(col, vec3(0.86, 0.98, 1.0), line * 0.16);
+    // Out in the open there is hardly any: foam needs a bank, a rock or a weir.
+    float froth = foam * (0.14 + 0.86 * k);
+    col = mix(col, vec3(1.0), froth);
+    a = mix(kind < 0.5 ? 0.6 : 0.88, 0.96, max(graze * 0.6, froth));
     if (!gl_FrontFacing) {
       // Seen from below: a bright, moving ceiling.
       float glow = 1.0 - smoothstep(0.0, 0.16, abs(r - 0.5));
