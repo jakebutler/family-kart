@@ -22,6 +22,8 @@ const laps: LapSky[] = [
     rain: 0,
     sunPower: 2.6,
     hemiPower: 1.7,
+    // The lanterns under the roofs of the tower are lit all day.
+    lamps: 0.6,
   },
   {
     zenith: '#4a55a8',
@@ -40,6 +42,7 @@ const laps: LapSky[] = [
     sunPower: 2.7,
     hemiPower: 1.55,
     night: 0.35,
+    lamps: 0.65,
     exposure: 1.05,
     bloom: 1.2,
     saturation: 1.12,

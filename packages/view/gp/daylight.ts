@@ -28,6 +28,7 @@ export class Daylight {
     clock.uRain.value = Math.max(mix.rain, mix.wet)
     clock.uSky.value.copy(mix.horizon)
     lit.uNight.value = mix.night
+    lit.uLamps.value = Math.max(mix.night, mix.lamps)
     lit.uFrost.value = mix.frost
     lit.uSunDir.value.copy(mix.dir)
     lit.uSunHue.value

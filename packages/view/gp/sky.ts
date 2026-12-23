@@ -21,6 +21,8 @@ export type LapSky = {
   hemiPower: number
   /** 0 by day, 1 on a dark night: lamps, windows, stars and glowing paint. */
   night?: number
+  /** How much of the lamps shows by day, for courses under a roof: 0 to 1. */
+  lamps?: number
   /** Frost on everything that faces up: 0 is none, 1 is a hard white frost. */
   frost?: number
   /** Brightness of the finished picture. 1 if left out. */
@@ -38,6 +40,7 @@ export type LapSky = {
 const USUAL = {
   wet: 0,
   night: 0,
+  lamps: 0,
   frost: 0,
   exposure: 1,
   bloom: 1,
@@ -67,6 +70,7 @@ export class SkyMix {
   sunPower = 0
   hemiPower = 0
   night = 0
+  lamps = 0
   frost = 0
   exposure = 1
   bloom = 1
@@ -114,6 +118,7 @@ export class SkyMix {
     for (const k of [
       'wet',
       'night',
+      'lamps',
       'frost',
       'exposure',
       'bloom',
