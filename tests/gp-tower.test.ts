@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Input } from '../packages/contracts'
 import { gpBot } from '../packages/gp/ai'
 import { auditCourse } from '../packages/gp/audit'
@@ -20,9 +20,6 @@ import { TOWER, towerCourse } from './gp-tower'
 
 const track = compileTrack(towerCourse)
 const FLOORS = [0, 1].map((n) => 230 + n * TOWER.turn)
-
-// Some of these race for minutes of game time.
-vi.setConfig({ testTimeout: 60_000 })
 
 afterEach(() => {
   setGpTrack(null)

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { auditCourse, auditRace } from '../packages/gp/audit'
 import { hazardCueTicks, hazardPoseLap } from '../packages/gp/hazards'
 import { MOB, type GpHazardPlan } from '../packages/gp/mobs'
@@ -14,9 +14,6 @@ import {
 } from '../packages/gp/types'
 import { compactGpView } from '../packages/gp/view-codec'
 import { drive, flat, flatCourse, put, startAt } from './gp-drive'
-
-// Some of these race for minutes of game time.
-vi.setConfig({ testTimeout: 60_000 })
 
 afterEach(() => {
   setGpTrack(null)

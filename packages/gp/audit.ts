@@ -899,14 +899,14 @@ export function auditRace(
     races,
     finish: {
       mean: mean(ends),
-      best: Math.min(...ends),
-      last: Math.max(...ends),
+      best: ends.length ? Math.min(...ends) : 0,
+      last: ends.length ? Math.max(...ends) : 0,
     },
     spread: spread / races,
     lap: {
       mean: mean(laps),
-      best: Math.min(...laps),
-      worst: Math.max(...laps),
+      best: laps.length ? Math.min(...laps) : 0,
+      worst: laps.length ? Math.max(...laps) : 0,
     },
     lost,
     rescues: rescue / runs,
@@ -945,6 +945,7 @@ export function judgeRace(course: GpCourse, r: GpRaceReport): GpFinding[] {
   const say = (level: GpFinding['level'], s: number, message: string) =>
     out.push({ level, s, message })
   if (r.lost) say('error', 0, `${r.lost} karts never finished.`)
+  if (!r.lap.mean) return out
   if (r.rescues > 0.5)
     say('error', 0, `${r.rescues.toFixed(2)} rescues per kart and lap.`)
   else if (r.rescues > 0.12)
