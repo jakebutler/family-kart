@@ -69,6 +69,7 @@ function road(
   for (let i = 0; i < n; i++) {
     const a = track.samples[i]
     const b = track.samples[(i + 1) % n]
+    if (spanAt(theme, a.s)?.open) continue
     const [near, far] = plot.at(a.s)
     const l = look(a)
     const wet = track.water.some((w) => a.s >= w.s0 - 2 && a.s < w.s1) ? 1 : 0
@@ -265,7 +266,7 @@ function roomFor(track: GpTrack, i: number, side: number) {
   )
 }
 
-const spanAt = (theme: Theme, s: number): Span | undefined =>
+export const spanAt = (theme: Theme, s: number): Span | undefined =>
   theme.spans?.find((b) => s >= b.s0 && s < b.s1)
 
 function verges({ track, land, plot }: Stage, theme: Theme) {
@@ -373,7 +374,9 @@ function rails({ track, plot, land }: Stage, theme: Theme) {
     const p = track.samples[i]
     const q = track.samples[(i + 2) % n]
     const [near, far] = plot.at(p.s)
-    const bridge = !!spanAt(theme, p.s)
+    const span = spanAt(theme, p.s)
+    if (span?.open) continue
+    const bridge = !!span
     for (const side of [-1, 1]) {
       const foot = p.y - p.ny * side * reach(p, side)
       if (!bridge && land.bank(p, side) - foot > 1.4) continue
