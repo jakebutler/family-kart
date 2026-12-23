@@ -65,9 +65,17 @@ curl --fail https://kart.example.org/health
 
 On the free plan the service sleeps after 15 idle minutes and takes about a minute to wake. Render may also restart it at any time. A restart signs everyone out and ends the room, so open the root again and create a new one. Choose the region closest to the players. Every steer and phone camera frame makes a round trip through it.
 
+What to expect from the six Grand Prix courses there:
+
+- **The computer at the TV does the work.** It runs the race and draws the picture, just as at home. Render only serves the pages and passes messages on, so the free plan's tenth of a processor is enough. In a test with a host and four phones the service used 3% of one core, 74 MB of memory and about 165 MB of traffic per hour. The free plan includes 5 GB a month.
+- **Pages load fast.** The whole game is under 1 MB of compressed downloads, a course is about 40 KB, and a browser keeps them for the next visit.
+- **Phones draw their own view** when the race is sent to them. Older phones draw a simpler picture.
+- **Wake it up first.** Open the page a few minutes before everybody arrives. A session lasts four hours.
+- **At home, the Mac launcher is still the better choice**: no round trip over the internet, no sleeping server, no sign-in.
+
 ## Run a private race
 
-1. Open the origin itself, sign in with the host key, choose a course and keep the host tab in front. Use the director view so each remote racer sees their kart on their phone.
+1. Open the origin itself, sign in with the host key, choose a course and keep the host tab in front. Turn on phone views so each remote racer sees their kart on their phone.
 2. Share the **complete driver invitation** in a trusted family channel, or scan the TV QR code. The four-letter room code alone cannot grant remote access. The link can admit multiple drivers for 15 minutes, up to four occupied seats. Someone receiving a forwarded invitation can join too. Use an ordinary Safari tab if a messaging app's built-in browser loses its session.
 3. Have everyone tap Ready and verify that the host sees each seat. Start one short race. Check phone steering and braking independently, lock one phone, then unlock it and recover the same seat. Race again without rescanning. Keep the same browser and site storage to reclaim a controller.
 4. A driver who cannot join should ask for the current link. The part starting with `#invite=` is essential. Browsers exchange it in a same-origin POST and remove it from the address bar. Anyone with a copy of the original message or QR image still has the invitation until it expires.
