@@ -57,7 +57,7 @@ export const JAPANTOWN = {
   spiral: [518, 930],
   hall: [654, 716],
   lip: 952,
-  bridge: 1020,
+  bridge: 1062,
   water: [996, 1218],
   bowl: [1246, 1259],
 } as const
