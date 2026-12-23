@@ -987,7 +987,7 @@ function stage() {
       .map(
         (
           k,
-        ) => `<div class="pane" style="--c:${colors[k.seat]}" id="pane${k.seat}">
+        ) => `<div class="pane" style="--c:${colors[k.seat]};--n:${names[k.seat].length}" id="pane${k.seat}">
  <b class="flag">${symbols[k.seat]} P${k.seat + 1} · ${names[k.seat]}</b><b class="place"></b>
  <div class="turnhint"><svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" d="M3 30V14a7 7 0 017-7h7V1l13 10-13 10v-6h-5a2 2 0 00-2 2v13z"/></svg><span></span></div><div class="charge" hidden><i></i></div><div class="prize"></div><div class="indicator"></div><div class="progress"><div></div></div><span class="distance"></span>
  <div class="over"></div></div>`,

@@ -34,6 +34,8 @@ open = openAt(vPlace + vec3(0.0, 0.5, 0.0));
 const COAT = `
 #include <aomap_fragment>
 reflectedLight.indirectDiffuse += diffuseColor.rgb * lampAt(vPlace, solid);
+// After dark a little light of their own keeps drivers easy to find.
+reflectedLight.indirectDiffuse += diffuseColor.rgb * uNight * vec3(0.13, 0.12, 0.12);
 #ifdef FINE
 {
   vec3 back = normalize(cameraPosition - vPlace);
