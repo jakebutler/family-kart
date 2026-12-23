@@ -22,6 +22,7 @@ import {
   spot,
   TURQ,
   WHITE,
+  love,
 } from './kit'
 import {
   BAND,
@@ -188,7 +189,7 @@ export const front = (stage: Stage, s: number, side: number, out = FRONT) => {
   return { ...at, y: at.p.y + 0.12 }
 }
 
-export function row(stage: Stage) {
+export function* row(stage: Stage) {
   for (const e of SHOPS) {
     const at = front(stage, e.s, e.side)
     stage.stand(at, (b, far) => {
@@ -198,6 +199,7 @@ export function row(stage: Stage) {
     stage.letter(at, e.name, BAND, 0.28, e.shop.w * 0.84, 1.36, e.look)
     stage.land.cast(at.x, at.z, e.shop.w * 0.6, 3, 0.3)
     stage.lamp(at, e.shop.neon, 13, 1.7, 5)
+    yield 'shops'
   }
   const eat = front(stage, DINER.s, 1)
   stage.stand(eat, diner)
@@ -212,18 +214,24 @@ export function row(stage: Stage) {
     -2.2,
   )
   stage.lamp(eat, PINK, 14, 2, 4)
+  yield 'diner'
   const art = front(stage, THEATRE.s, 1)
   stage.stand(art, theatre)
   stage.lamp(art, '#ffd27a', 12, 1.6, 4)
   stage.lamp(art, CYAN, 17, 1.4, 11)
+  yield 'theatre'
   julia(stage)
-  street(stage)
+  yield 'second chances'
+  yield* street(stage)
   behind(stage)
 }
 
 const J0 = 38
 const J1 = 66
 const WALL = -16.8
+
+/** Where Jojo sits in it. */
+export const FITTING = { s: 45, lat: -12.1, up: 7.4 }
 
 /** Julia's shop: the left lane runs straight through it. */
 function julia(stage: Stage) {
@@ -336,26 +344,64 @@ function julia(stage: Stage) {
   sign(58, 'SECOND CHANCES', 7.7, 12, 3)
   const p = at(J0)
   const [x, y, z] = off(p, -12.1)
-  stage.signs.add(
-    "JULIA'S SECOND CHANCES",
-    pink,
-    x - Math.sin(p.yaw) * 0.7,
-    y + 8.1,
-    z + Math.cos(p.yaw) * 0.7,
-    p.yaw,
-    9.4,
-    2.2,
-    false,
-  )
-  stage.signs.add(
+  const face = (
+    text: string,
+    look: SignLook,
+    up: number,
+    w: number,
+    h: number,
+  ) =>
+    stage.signs.add(
+      text,
+      look,
+      x - Math.sin(p.yaw) * 0.7,
+      y + up,
+      z + Math.cos(p.yaw) * 0.7,
+      p.yaw,
+      w,
+      h,
+      false,
+    )
+  face("JULIA'S SECOND CHANCES", pink, 8.4, 9.8, 2.5)
+  face(
     'CLOTHES AND OTHERWISE',
     { back: '#fff4dc', edge: '#ff7a63', ink: '#5c1546' },
-    x - Math.sin(p.yaw) * 0.7,
-    y + 6.4,
-    z + Math.cos(p.yaw) * 0.7,
-    p.yaw,
-    8.6,
-    1.15,
+    6.4,
+    8.8,
+    1.3,
+  )
+  // Jojo tried on the shop. The roof tiles lie where his ears came through.
+  const seat = off(at(FITTING.s), FITTING.lat)
+  plot.at(J0).forEach((b, far) => {
+    b.place(seat[0], seat[1] + 10, seat[2], p.yaw)
+    for (let i = 0; i < (far ? 7 : 15); i++) {
+      const a = (i / (far ? 7 : 15)) * Math.PI * 2
+      const r = 4.5 + hash(i) * 0.3
+      b.box(
+        some(['#ff8fb8', '#fff4dc', '#e8749f'], i),
+        Math.cos(a) * r,
+        0.3 + hash(i * 3) * 0.4,
+        Math.sin(a) * r,
+        1.7,
+        1.3,
+        0.24,
+        { y: -a + Math.PI / 2, x: 0.5 - hash(i * 7) * 0.9 },
+      )
+    }
+    // The sign that hangs round his neck, on two cords.
+    b.box('#fff4dc', 0, 1.5, 4.75, 6.6, 2.1, 0.2)
+    b.home()
+  })
+  const card = at(FITTING.s)
+  stage.signs.add(
+    'IT FITS.',
+    { back: '#fff4dc', edge: '#ff4f86', ink: '#5c1546' },
+    seat[0] - Math.sin(card.yaw) * 4.95,
+    seat[1] + 11.5,
+    seat[2] + Math.cos(card.yaw) * 4.95,
+    card.yaw,
+    6.4,
+    1.9,
     false,
   )
   stage.lamp({ x, y, z }, PINK, 13, 2, 6)
@@ -365,7 +411,7 @@ function julia(stage: Stage) {
 }
 
 /** Palms, lamps, strings of bulbs, parked cars and people. */
-function street(stage: Stage) {
+function* street(stage: Stage) {
   const lamps: [number, number][] = [
     [-14, -1],
     [2, 1],
@@ -399,6 +445,7 @@ function street(stage: Stage) {
     stage.stand(at, (b, far) => palm(b, far, 10 + hash(i) * 4, i + 3, 1, false))
     stage.land.cast(at.x, at.z, 2.4, 6, 0.3)
   }
+  yield 'palms'
   // Strings of bulbs from side to side, high over the street.
   for (const [i, s] of [12, 30, 70].entries()) {
     const p = stage.sample(s)
@@ -413,6 +460,7 @@ function street(stage: Stage) {
     })
     stringLights(far, l, r, { sag: 1.1, n: 6, colors: ['#ffd36b'], size: 0.34 })
     stage.lamp({ x: p.x, y: p.y, z: p.z }, '#ffcf87', 12, 0.7, 7)
+    yield 'strings'
   }
   // People stop to look.
   for (let i = 0; i < 46; i++) {
@@ -424,6 +472,7 @@ function street(stage: Stage) {
     const at = front(stage, s, side, reach(p, side) + 1.6 + hash(i * 3) * 1.8)
     stage.stand(at, (b, far) => fan(b, 0, 0, 0, i * 7.7 + s, far))
   }
+  yield 'people'
   // Boards outside the surf shop, clothes on the pavement, a bench.
   const surf = front(stage, 3, -1, FRONT - 0.8)
   stage.stand(surf, (b, far) => {
@@ -501,7 +550,7 @@ function behind(stage: Stage) {
         for (const x of [-1.2, 1.2])
           for (const z of [-1.2, 1.2])
             bar(b, '#8a6a4c', [x + 2, h, z], [x + 2, h + 2.4, z], 0.12, 4)
-        b.tube('#b98a5e', 2, h + 2.4, 0, 1.8, 2, h + 5, 0, 1.8, 10)
+        b.tube('#d8a067', 2, h + 2.4, 0, 1.8, 2, h + 5, 0, 1.8, 10)
         b.cone(CORAL, 2, h + 5, 0, 2, 1.3, 10)
       }
       b.kind = MAT.plain
@@ -573,20 +622,20 @@ function mayor(c: CanvasRenderingContext2D, w: number, high: number) {
   }
   const [x, y] = [w * 0.27, h * 0.56]
   for (const s of [-1, 1]) {
-    dot('#b98a5e', x + s * 46, y - 170, 27, 92, s * 0.25)
-    dot('#f2a7a4', x + s * 46, y - 166, 15, 70, s * 0.25)
+    dot('#d8a067', x + s * 46, y - 170, 27, 92, s * 0.25)
+    dot('#ffb9a8', x + s * 46, y - 166, 15, 70, s * 0.25)
   }
-  dot('#b98a5e', x, y + 190, 190, 170)
-  dot('#f6e6cd', x, y + 220, 120, 130)
-  dot('#b98a5e', x, y, 128, 104)
-  for (const s of [-1, 1]) dot('#b98a5e', x + s * 68, y + 40, 74, 60)
-  dot('#f6e6cd', x, y + 44, 56, 42)
-  dot('#e8787a', x, y + 16, 20, 13)
-  for (const s of [-1, 1]) {
-    dot('#2b1d1a', x + s * 58, y - 16, 25, 30)
-    dot('#9c7049', x + s * 60, y - 38, 36, 24)
-    dot('#ffffff', x + s * 52, y - 10, 7, 7)
-  }
+  dot('#d8a067', x, y + 190, 190, 170)
+  dot('#fff0d8', x, y + 220, 120, 130)
+  dot('#d8a067', x, y, 128, 104)
+  for (const s of [-1, 1]) dot('#d8a067', x + s * 68, y + 40, 74, 60)
+  dot('#fff0d8', x, y + 44, 56, 42)
+  dot('#e8788a', x, y + 16, 20, 13)
+  for (const [color, r] of [
+    ['#e8306e', 58],
+    ['#4a0f2e', 40],
+  ] as const)
+    for (const s of [-1, 1]) love(c, color, x + s * 58, y - 22, r)
   // A sash, and the promise.
   c.save()
   c.translate(x, y + 170)

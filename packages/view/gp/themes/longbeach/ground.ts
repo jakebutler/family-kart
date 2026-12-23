@@ -4,17 +4,17 @@ import { BOW, LIP, SEA0, SEA1 } from '../../../../gp/courses/longbeach'
 import type { Keys } from '../../../../gp/courses/kit'
 import { pick } from '../../course'
 import { type Land, reach } from '../../land'
-import { clamp, ease, hash, noise2 } from '../../mesh'
+import { ease, hash, noise2 } from '../../mesh'
 import { RAILS } from '../../rails'
 import type { Look, Rail, Rung, Span, Theme } from '../../theme'
-import { BUTTER, CORAL, CREAM, LAGOON, MAT, NAVY, TURQ, WHITE } from './kit'
+import { BUTTER, CORAL, CREAM, MAT, TURQ, WHITE } from './kit'
 
 export const LAWN = ['#7fb856', '#8cc25e', '#74ad50', '#98ca68']
-export const BEACH = ['#f0dba6', '#ead29a', '#f4e2b4', '#e6cb90']
+export const BEACH = ['#e0c792', '#d8bd86', '#e6d09f', '#d1b47c']
 export const PAVING = ['#d8cfc4', '#cfc5ba', '#e0d8cc']
 export const BED = ['#f2dfae', '#e9d49f', '#f8e9c0', '#dfca94']
 export const REEF = ['#6d7f86', '#7c6f86', '#5f7a80', '#86767a']
-export const PLANK = ['#c9a27a', '#bd9469', '#d4b088']
+export const PLANK = ['#b0804f', '#a47445', '#bc8c5a']
 
 /** The Cyclone Bowl: its middle, east and north of the start. */
 export const BOWL = { x: -96, n: 61 }
@@ -112,8 +112,8 @@ export function look(track: GpTrack): (p: GpSample) => Look {
   }
   const planks: V = (p, u) => {
     const rail = Math.abs(Math.abs(u) - 0.46) < 0.17
-    if (rail) return ['#a8744a', '#9c6a42'][p.i % 2]
-    return ['#e9cda0', '#dcb988', '#f0d8b0'][p.i % 3]
+    if (rail) return ['#86492a', '#7b4226'][p.i % 2]
+    return ['#d2ac7a', '#c7a06e', '#dbb787'][p.i % 3]
   }
   const coaster: Look = {
     kind: MAT.wood,
@@ -122,19 +122,33 @@ export function look(track: GpTrack): (p: GpSample) => Look {
     line: null,
     shoulder: () => WHITE,
   }
+  // Jojo's tongue. Watch the groove.
+  const tongue: Look = {
+    kind: MAT.gloss,
+    paint: (p, u) =>
+      Math.abs(u) < 0.09
+        ? '#c94f6c'
+        : Math.abs(u) > 0.62
+          ? '#e8718a'
+          : ['#f58ba0', '#ef8198'][(p.i >> 1) % 2],
+    kerb: () => '#ffffff',
+    line: null,
+    shoulder: () => '#e8718a',
+    glow: 0.14,
+  }
   const bowl: Look = {
     ...coaster,
     // A bowling alley: pale maple, a gutter, and arrows to aim by.
     paint: (p, u, lane) => {
       const v = p.s % 24
       if (v < 2 && Math.abs(u) < 0.3) return CORAL
-      if (v >= 2 && v < 4 && lane === 2) return '#f3dcb2'
+      if (v >= 2 && v < 4 && lane === 2) return '#ffe0a3'
       return [
-        ['#e6b877', '#efc88c'],
-        ['#f1cf97', '#ebc386'],
-        ['#f5d9a8', '#eecb94'],
-        ['#ebc386', '#f1cf97'],
-        ['#dfae6c', '#e8bd7e'],
+        ['#b17e4c', '#ba8854'],
+        ['#c79a66', '#be905d'],
+        ['#d3a874', '#ca9e6a'],
+        ['#be905d', '#c79a66'],
+        ['#a97648', '#b38052'],
       ][lane][p.i % 2]
     },
     kerb: (p) => (every(p, 6) ? TURQ : WHITE),
@@ -144,8 +158,8 @@ export function look(track: GpTrack): (p: GpSample) => Look {
     ...coaster,
     paint: (p, u) => {
       const v = (p.s + Math.abs(u) * 4) % 12
-      if (v < 2.2) return '#ffd1dc'
-      return ['#f3e2c0', '#ead3aa'][p.i % 2]
+      if (v < 2.2) return '#ff8fb4'
+      return ['#dcb47c', '#d0a66d'][p.i % 2]
     },
     kerb: (p) => (every(p, 4) ? '#ff9ec2' : WHITE),
   }
@@ -155,7 +169,7 @@ export function look(track: GpTrack): (p: GpSample) => Look {
       // The shuffleboard court.
       if (p.s >= 684 && p.s < 694)
         return (p.i + lane) % 2 ? '#3aa6a0' : '#2f938f'
-      return pick(['#d8b184', '#cfa677', '#dfba90'], lane * 3.7 + (p.i >> 2))
+      return pick(['#c08d57', '#b5824e', '#c99763'], lane * 3.7 + (p.i >> 2))
     },
     kerb: () => WHITE,
     line: null,
@@ -170,27 +184,26 @@ export function look(track: GpTrack): (p: GpSample) => Look {
     shoulderKind: MAT.sand,
   }
   const wave: Look = {
+    // Long bands and no patches: the foam that streams over it does the rest.
     kind: MAT.plain,
     worn: 0,
     flow: true,
-    paint: (p, u, lane) => {
-      const streak = hash(p.i * 0.37 + lane * 7.7)
-      if (Math.abs(u) > 0.62) return streak > 0.45 ? '#e6fffb' : '#aef5ee'
-      return streak > 0.86
-        ? '#c6fbf5'
-        : ['#5fe0dd', '#54d6d6', '#6ce8e2'][p.i % 3]
-    },
+    paint: (_p, u) =>
+      ['#2cc4c9', '#35cdd0', '#3ed4d5'][
+        Math.min(2, Math.floor(Math.abs(u) * 3))
+      ],
     kerb: () => null,
     line: null,
-    shoulder: () => '#effffb',
+    shoulder: () => '#c9fbf4',
     shoulderKind: MAT.plain,
+    glow: 0.12,
   }
   const beach: Look = {
     kind: MAT.sand,
     paint: (p, u) =>
       Math.abs(Math.abs(u) - 0.3) < 0.1
-        ? pick(['#d6bd84', '#dcc48d'], p.i)
-        : pick(['#e3cb93', '#e9d39d', '#dfc58b'], p.i * 1.3 + u * 5),
+        ? pick(['#c3a26a', '#c9a973'], p.i)
+        : pick(['#d6b67e', '#dcbe88', '#cfaf76'], p.i * 1.3 + u * 5),
     kerb: (p) => (every(p, 8) ? '#ffffff' : TURQ),
     line: null,
     shoulder: (p, side) => pick(BEACH, p.i * 3 + side),
@@ -205,9 +218,11 @@ export function look(track: GpTrack): (p: GpSample) => Look {
   }
   const pinball: Look = {
     kind: MAT.gloss,
+    // Lacquer: its blues melt into each other.
+    flow: true,
     paint: (p, u, lane) => {
       const v = (p.s - 1128 + Math.abs(u) * 6) % 20
-      if (v < 3 && lane !== 0 && lane !== 4) return BUTTER
+      if (v < 3 && lane !== 0 && lane !== 4) return '#4467d4'
       if (lane === 0 || lane === 4) return every(p, 4) ? '#5a3fa8' : '#4e3796'
       return ['#2f4fb0', '#2a479f'][Math.floor(p.s / 4) % 2]
     },
@@ -223,12 +238,14 @@ export function look(track: GpTrack): (p: GpSample) => Look {
   return (p) => {
     const s = p.s
     if (s < lift.s0) return street
+    if (s >= 300 && s < 320) return tongue
     if (s < at('bowl').s0) return coaster
     if (s < hop.s0) return bowl
     if (s < ship.s0) return hops
     if (s < SEA0) return deck
     if (s < SEA1 - 6) return sea
-    if (s < LIP) return wave
+    // No road is drawn from the lip to the sand. This keeps the sand off it.
+    if (s < 1033) return wave
     if (s < 1118) return beach
     if (s < 1128) return boardwalk
     if (s < 1196) return pinball
@@ -389,7 +406,3 @@ export const tones: Theme['tones'] = {
   rock: REEF,
   cliff: REEF,
 }
-
-export const seaTone = LAGOON
-export const ink = NAVY
-export const level = clamp

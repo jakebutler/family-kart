@@ -9,6 +9,7 @@ export const SIGHTS: Record<string, () => Promise<CourseSight>> = {
   falls: async () => (await import('./falls')).falls,
   francisco: async () => (await import('./francisco')).francisco,
   lindsay: async () => (await import('./lindsay')).lindsay,
+  longbeach: async () => (await import('./longbeach')).longbeach,
   rosemary: async () => (await import('./rosemary')).rosemary,
   segundo: async () => (await import('./segundo')).segundo,
 }

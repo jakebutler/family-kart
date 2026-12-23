@@ -44,27 +44,35 @@ const bentsOf = (stage: Stage, s0: number, s1: number, gap: number) => {
 }
 
 /**
- * The twin track inside the loop of the road, from the bottom of its lift.
- * Metres east and north of the start, and height above the sea.
+ * The twin track: up beside the lift, round the top, over the heads of
+ * everybody at the end of the shed, down on the right side of the drop, and
+ * home below the road. Metres east and north of the start, and height.
  */
 const TWIN: readonly (readonly [x: number, n: number, y: number])[] = [
   [-13.5, 112, 9],
   [-13.5, 126, 14.5],
   [-13.5, 140, 20.5],
   [-13.5, 153, 26.6],
-  [-15.6, 165, 30.4],
-  [-22, 175, 32.6],
-  [-32, 180, 33],
-  [-42, 175, 32.2],
-  [-47, 164, 30.6],
-  [-47.4, 152, 27.4],
-  [-47.4, 142, 20],
-  [-47.2, 133, 12.6],
-  [-46, 124, 8.6],
-  [-42, 115, 8.4],
-  [-35, 108.6, 11],
-  [-26.6, 106.6, 12.4],
-  [-18.6, 108, 9.4],
+  [-17, 163, 31],
+  [-26, 169, 34.4],
+  [-40, 170, 35.8],
+  [-54, 167.4, 36],
+  [-67, 164.4, 35.4],
+  [-75.4, 158, 32.8],
+  [-78, 149, 25.6],
+  [-78.4, 139, 16.4],
+  [-80.4, 129, 9.6],
+  [-86.6, 121, 8.6],
+  [-96, 118.6, 11.4],
+  [-104, 125, 14],
+  [-104.6, 135, 13.4],
+  [-98, 144, 11],
+  [-84, 149, 8.8],
+  [-64, 147, 8.4],
+  [-46, 141, 8.8],
+  [-31, 130, 9.4],
+  [-22, 116, 8.8],
+  [-17, 109, 8.6],
 ]
 
 /** The train's way round, closed. */
@@ -74,9 +82,9 @@ export const twin = new T.CatmullRomCurve3(
   'centripetal',
 )
 
-function twinTrack(stage: Stage) {
+function* twinTrack(stage: Stage) {
   const free = roomIn(stage)
-  const N = 34
+  const N = 52
   const near = (x: number, z: number) => stage.land.nearest(x, z).p.s
   const bents: Bent[] = []
   const pts = Array.from({ length: N + 1 }, (_, i) => {
@@ -99,9 +107,10 @@ function twinTrack(stage: Stage) {
       r: 1.5,
       tilt: 0,
     })
-  lattice(stage, bents, { posts: 2, spread: 1.7, free, thick: 0.17 })
-  const M = 90
+  yield* lattice(stage, bents, { posts: 2, spread: 1.7, free, thick: 0.17 })
+  const M = 140
   for (let i = 0; i < M; i++) {
+    if (i % 20 === 0) yield 'coaster track'
     const a = twin.getPointAt(i / M)
     const b = twin.getPointAt(((i + 1) % M) / M)
     const t = b.clone().sub(a)
@@ -134,24 +143,29 @@ function twinTrack(stage: Stage) {
   }
 }
 
-export function coaster(stage: Stage) {
+export function* coaster(stage: Stage) {
   const free = roomIn(stage)
-  lattice(stage, bentsOf(stage, 108, 372, 6), { free })
+  yield* lattice(stage, bentsOf(stage, 108, 372, 6), { free })
   // The outside of the bowl stands on its own posts; the inside lies low.
-  lattice(stage, bentsOf(stage, 378, 508, 6.5), { free, posts: 3 })
+  yield* lattice(stage, bentsOf(stage, 378, 508, 6.5), { free, posts: 3 })
+  yield 'bowl'
   trough(stage, 102, 366)
+  yield 'track'
   trough(stage, 366, 524, TURQ, '#8c6a48')
+  yield 'bowl track'
   bulbs(stage, 106, 364, 4, ['#ffe7a0', '#ffd0dc'])
   bulbs(stage, 368, 520, 6, ['#7ff0f0', '#ffe7a0'])
-  twinTrack(stage)
+  yield 'bulbs'
+  yield* twinTrack(stage)
   // The high track, and the two raised lanes farther on.
   const [high, sun, pier] = stage.track.decks
   soffit(stage, high, '#a98a68')
   soffit(stage, sun, '#d8cbb2', false)
   soffit(stage, pier, '#8f6f50')
+  yield 'lanes'
   const mid = (high.lat0 + high.lat1) / 2
   const wide = (high.lat1 - high.lat0) / 2 - 0.4
-  lattice(
+  yield* lattice(
     stage,
     bentsOf(stage, high.s0 + 4, high.s1 - 3, 7).map((b) => {
       const rise = keyed(high.rise, b.s)

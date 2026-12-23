@@ -7,9 +7,9 @@ import { look } from '../packages/view/gp/light'
 import { Bag, geometryOf, KIND } from '../packages/view/gp/mesh'
 import { blankFinishing, Finish } from '../packages/view/gp/post'
 import { SunShadow } from '../packages/view/gp/shadow'
+import { rush } from '../packages/view/gp/steps'
 import { buildSky, SkyMix } from '../packages/view/gp/sky'
 import { SKIES } from '../packages/view/gp/skies'
-import { rush } from '../packages/view/gp/steps'
 import { calmed, clock, sceneryMaterial } from '../packages/view/gp/world'
 
 export type Props = Record<string, (b: Bag, far: boolean) => void>
@@ -54,7 +54,7 @@ export function show(props: Props) {
     shadows?.dispose()
     const b = new Bag()
     props[name](b, far)
-    const box = new T.Box3().setFromArray(b.pos)
+    const box = new T.Box3().setFromArray(b.pos.all)
     const size = box.getSize(new T.Vector3())
     const mid = box.getCenter(new T.Vector3())
     const reach = Math.max(

@@ -7,6 +7,11 @@ export const CASTS = 1
 /** Metres that one pane's moving shadows cover, and how deep. */
 const NEAR_SPAN = 46
 const NEAR_DEPTH = 70
+/** They are centred on a place this far ahead of the lens. */
+export const AHEAD = 17
+/** Metres from the lens beyond which nothing can reach the moving shadows. */
+export const CAST_REACH =
+  AHEAD + Math.hypot(NEAR_SPAN / 2, NEAR_SPAN / 2, NEAR_DEPTH / 2)
 /** Sine of the lowest angle that shadows fall at: 25 degrees. */
 const LEAST = 0.42
 

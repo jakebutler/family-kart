@@ -4,6 +4,7 @@ import {
   BUBBLE,
   GLINT,
   MIST,
+  PARTY,
   puff,
   SPARKS,
   SPRAY,
@@ -12,6 +13,8 @@ import {
 } from '../../motes'
 import type { FxKit, Frame, ThemeFx } from '../../theme'
 import { off } from './kit'
+import { watchOf } from './watch'
+import { W0 } from './wave'
 
 const SMOKE = {
   ...puff('#5c6270', 1.5, 4.2, 0.5),
@@ -19,13 +22,17 @@ const SMOKE = {
   fall: -1.4,
   drag: 0.4,
 }
+// Small enough that it never cuts into the road.
+const HAZE = { ...MIST, size: 0.8, grow: 0.7, life: 1.4, alpha: 0.24 }
+// Steam across the deck: one sees the danger, and still one's own kart.
+const JET = { ...STEAM, size: 0.5, life: 0.9, alpha: 0.34 }
 const FOAM = { ...SPRAY, size: 0.2, life: 0.9, alpha: 0.75 }
 const BIG = { ...BUBBLE, size: 0.24, life: 1.6 }
 
 /** The sea shines at night where somebody touches it. */
 const SHINE = {
-  ...puff('#2fd8ff', 0.5, 1.5, 0.75),
-  grow: 1.2,
+  ...puff('#2fd8ff', 0.3, 0.9, 0.3),
+  grow: 0.7,
   fall: -0.15,
   drag: 1.6,
 }
@@ -35,13 +42,63 @@ const FLASH = { ...GLINT, color: '#ffffff', size: 3.4, life: 0.22, fall: 0 }
 
 /** Metres east of the three funnels, and how high they end. */
 const FUNNELS = [61, 83, 105]
-const TOP = 37
+const TOP = 39
 
 export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
   const less = caps.phone ? 0.4 : 1
   const r = (w = 1) => (Math.random() - 0.5) * 2 * w
   const at = (s: number) =>
     track.samples[Math.round(s / 2) % track.samples.length]
+  const watch = watchOf(track)
+  let rocket = 0
+  /** Fireworks over whatever a driver has in front of him. */
+  const party = (karts: readonly GpKart[], t: number) => {
+    if (t < rocket) return
+    rocket = t + 0.34 + Math.random() * 0.5
+    const sees = karts.filter((k) => k.wrapS < SEA0 || k.wrapS > LIP - 30)
+    const k = sees[Math.floor(Math.random() * sees.length)]
+    if (!k) return
+    const a = k.yaw + r(0.62)
+    const d = 70 + Math.random() * 35
+    const x = k.x + Math.sin(a) * d
+    const y = Math.max(k.y, 4) + 24 + Math.random() * 16
+    const z = k.z - Math.cos(a) * d
+    const hue = Math.floor(Math.random() * STAR.length)
+    // A ball of stars that hangs for a moment, then sinks.
+    const ring = (
+      i: number,
+      n: number,
+      size: number,
+      v: number,
+      life: number,
+    ) => {
+      const spec = {
+        ...STAR[(hue + i) % STAR.length],
+        size,
+        life,
+        fall: 5,
+        drag: 0.9,
+      }
+      for (let k = 0; k < n * less; k++) {
+        const up = r()
+        const w = Math.sqrt(1 - up * up)
+        const b = Math.random() * 6.283
+        const q = v * (0.86 + Math.random() * 0.2)
+        motes.add(
+          spec,
+          x,
+          y,
+          z,
+          Math.cos(b) * w * q,
+          up * q,
+          Math.sin(b) * w * q,
+        )
+      }
+    }
+    ring(0, 26, 4.4, 27, 1.9)
+    ring(2, 14, 3, 13, 1.6)
+    motes.add({ ...puff(PARTY[hue], 5, 0.5, 0.5), grow: 14 }, x, y, z, 0, 0, 0)
+  }
   const near = (karts: readonly GpKart[], a: number, b: number) =>
     karts.some((k) => k.wrapS > a && k.wrapS < b)
   return {
@@ -55,7 +112,7 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
           const way = Math.sign(p.vLat || 1)
           const from = at(724 + Math.random() * 14)
           motes.add(
-            STEAM,
+            JET,
             ...off(from, 0.6 - way * 2, 0.8 + Math.random() * 1.6),
             -from.nx * way * 11,
             0.8,
@@ -107,6 +164,17 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
     ambient(karts, f) {
       const { dt } = f
       const last = f.lap >= 3
+      // What the coaster train and the surfers wait for.
+      watch.climb = 0
+      for (const k of karts) {
+        if (k.wrapS > 90 && k.wrapS < 264)
+          watch.climb = Math.max(watch.climb, k.wrapS)
+        if (k.wrapS > W0 + 12 && k.wrapS < LIP && f.t - watch.seen > 0.05) {
+          watch.surf = k.wrapS
+          watch.seen = f.t
+        }
+      }
+      if (last) party(karts, f.t)
       if (near(karts, 560, 790) || near(karts, 960, 1120)) {
         // Three funnels: a wisp on the first two laps, a head of steam later.
         for (const [i, x] of FUNNELS.entries())
@@ -143,7 +211,15 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
         for (const k of karts) {
           const wet = k.wrapS > SEA0 && k.wrapS < LIP && k.mode !== 'air'
           if (!wet || !chance(34 * less, dt)) continue
-          motes.add(SHINE, k.x + r(0.9), k.y + 0.3, k.z + r(0.9), r(), 0.3, r())
+          motes.add(
+            SHINE,
+            k.x - Math.sin(k.yaw) * 1.7 + r(0.9),
+            k.y + 0.2,
+            k.z + Math.cos(k.yaw) * 1.7 + r(0.9),
+            r(),
+            0.3,
+            r(),
+          )
           if (Math.random() < 0.5)
             motes.add(
               SPARKLE,
@@ -195,7 +271,7 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
             r(2) - p.nz * 2,
           )
         if (chance(10 * less, dt))
-          motes.add(MIST, ...off(p, 9 + r(1.6), 1), r(), 1.4, r())
+          motes.add(HAZE, ...off(p, 11.6 + r(1.4), 4.6), r(), 1.6, r())
         if (chance(24 * less, dt))
           motes.add(
             FOAM,

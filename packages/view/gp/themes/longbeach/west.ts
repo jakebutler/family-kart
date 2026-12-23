@@ -23,8 +23,9 @@ const STREETS = [20, 74, 128, 182]
 const [EAST, WEST] = [-156, -268]
 
 /** The town beyond the park: streets, gardens, and a pool in every other one. */
-export function town(stage: Stage) {
+export function* town(stage: Stage) {
   avenue(stage)
+  yield 'avenue'
   for (const [j, n] of STREETS.entries()) {
     street(stage, n)
     for (let x = EAST - 12, i = j * 20; x > WEST; x -= 19, i++)
@@ -54,6 +55,7 @@ export function town(stage: Stage) {
         stage.land.cast(at.x, at.z, 6, 2, 0.3)
         if (seed % 2) garden(stage, x + dx, n + side * 23.5, seed)
       }
+    yield 'homes'
     for (let x = EAST - 4, i = 0; x > WEST; x -= 27, i++) {
       const at = spot(stage, x, n + (i % 2 ? 5.4 : -5.4))
       stage.stand(at, (b, far) => palm(b, far, 9 + hash(i + n) * 4, i + n))
@@ -137,7 +139,7 @@ function garden(stage: Stage, x: number, n: number, seed: number) {
 }
 
 /** The long beach that gave the town its name, west of the Pike. */
-export function strand(stage: Stage) {
+export function* strand(stage: Stage) {
   let i = 0
   for (let x = -40; x > -176; x -= 11)
     for (let n = -36; n > -92; n -= 11) {
@@ -157,6 +159,7 @@ export function strand(stage: Stage) {
         if (!far) sunbather(b, far, i)
       })
     }
+  yield 'umbrellas'
   // A promenade of palms along the top of the beach.
   for (let x = -34, k = 0; x > -176; x -= 12, k++) {
     const at = spot(stage, x, -20 - (k % 2) * 3, { s: 1140 })

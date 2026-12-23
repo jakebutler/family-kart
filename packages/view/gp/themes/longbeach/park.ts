@@ -119,11 +119,16 @@ export function pin(b: Bag, far: boolean) {
   b.kind = MAT.plain
 }
 
-export function park(stage: Stage) {
+export function* park(stage: Stage) {
   const { plot, signs } = stage
   const free = roomIn(stage)
   // The Bunny Hops: hills of timber that end as a bridge over the street.
-  lattice(stage, bentsOf(stage, 570, 632, 5), { free, posts: 3, spread: 1.06 })
+  yield* lattice(stage, bentsOf(stage, 570, 632, 5), {
+    free,
+    posts: 3,
+    spread: 1.06,
+  })
+  yield 'hops'
   trough(stage, 568, 632, '#ff9ec2', '#d9b892')
   for (let s = 572; s < 632; s += 4) {
     const p = stage.sample(s)
@@ -140,10 +145,13 @@ export function park(stage: Stage) {
       })
     }
   }
+  yield 'hops track'
   gate(stage)
   words(stage)
+  yield 'gate'
   lookout(stage)
   glow(stage)
+  yield 'lookout'
 
   // Things to do between the street and the bowl.
   const tents: [number, number, number, [string, string]][] = [
@@ -162,6 +170,7 @@ export function park(stage: Stage) {
     stage.land.cast(at.x, at.z, r * 1.1, 2, 0.35)
     stage.lamp(at, c[0], r * 2.6, 0.9, 4)
   }
+  yield 'tents'
   const carts: [number, number, string, string, number][] = [
     [-27, 34, RED, '#fff3c9', 90],
     [-24, 50, '#ff9ec2', '#ffd1e4', 90],
@@ -193,27 +202,31 @@ export function park(stage: Stage) {
         some([BUTTER, '#ff9ec2'], i),
       ),
     )
+  yield 'stalls'
   ride(stage)
+  yield 'rides'
   crowds(stage)
+  yield 'crowds'
   greens(stage)
+  yield 'greens'
   bowl(stage)
+  yield 'bowl'
   // Warnings nobody heeds.
-  signs.picture(
-    'round',
-    2,
-    round,
-    ...sideOf(stage, 101, -11.8, 3.6),
-    7.2,
-    3.6,
-    { back: true },
-  )
-  post(stage, 101, -11.8, 2)
   signs.add(
     'PLEASE DO NOT FEED JOJO',
     'wood',
     ...sideOf(stage, 560, 11.6, 3.3),
     9.6,
     1.7,
+  )
+  // He is lit from the front, as a landmark should be.
+  const beam = (JOJO.face * Math.PI) / 180
+  stage.lamp(
+    spot(stage, JOJO.x + Math.sin(beam) * 10, JOJO.n + Math.cos(beam) * 10),
+    '#ffd9a8',
+    18,
+    1.9,
+    7,
   )
   signs.add('HE HAS EATEN', 'warn', ...sideOf(stage, 560, 11.6, 1.75), 5.6, 1.2)
   post(stage, 560, 11.6, 3)
@@ -368,6 +381,19 @@ function gate(stage: Stage) {
     0,
     15,
     3.2,
+  )
+  // On the tower, as the braces of the bridge would cross it anywhere else.
+  signs.picture(
+    'round',
+    2,
+    round,
+    -11.8,
+    stage.sample(84).y + 3.7,
+    z + 1.12,
+    0,
+    6,
+    3,
+    { back: true },
   )
   plot.both(84, (b) => {
     b.place(0, 0, z, 0)
@@ -878,11 +904,11 @@ function round(c: CanvasRenderingContext2D, w: number, h: number) {
     c.ellipse(x, y, rx, ry, t, 0, 7)
     c.fill()
   }
-  const F = '#b98a5e'
+  const F = '#d8a067'
   for (const s of [-1, 1]) dot(F, 104 + s * 20, 52, 11, 34, s * 0.3)
   dot(F, 104, 168, 78, 62)
-  dot('#f6e6cd', 104, 180, 52, 44)
+  dot('#fff0d8', 104, 180, 52, 44)
   dot(F, 104, 96, 46, 38)
   for (const s of [-1, 1]) dot('#2b1d1a', 104 + s * 18, 92, 7, 6)
-  dot('#e8787a', 104, 106, 7, 5)
+  dot('#e8788a', 104, 106, 7, 5)
 }

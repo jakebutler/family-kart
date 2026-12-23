@@ -1,153 +1,127 @@
 import { LIP } from '../../../../gp/courses/longbeach'
-import { type Bag, clamp, hash, ink } from '../../mesh'
+import { type Bag, blendInk, clamp, hash, ink, noise2 } from '../../mesh'
 import { joint } from '../../rig'
-import { pipe } from '../../shapes'
+import { ball, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { between, face, grown, lay, W0 } from './wave'
-
-type P2 = readonly [lat: number, up: number]
+import { back, between, curve, lay, type P2, W0 } from './wave'
 
 /** The crest of the last lap, from inside the lip over the top to the back. */
 const HIGH: readonly P2[] = [
-  [11.7, 7.6],
-  [15.4, 8.6],
-  [15.6, 14],
-  [11.6, 20],
-  [4.6, 24.6],
-  [-4.4, 26.4],
-  [-14, 24.2],
-  [-23, 17.6],
+  [11.9, 7.4],
+  [15, 8],
+  [16.2, 13],
+  [13, 19.4],
+  [6, 24],
+  [-3.4, 26],
+  [-13, 24],
+  [-22.4, 17.8],
   [-31, 8.6],
   [-41, -2],
 ]
-const TONES = [
-  '#ffffff',
-  '#eafffb',
-  '#b6fbf0',
-  '#59dcd6',
-  '#2bbcc6',
-  '#1a9fb4',
-  '#128aa3',
-  '#0d7690',
-  '#0a6580',
-]
+const TONES = ['#ffffff', '#c9fff4', '#4fe0dc', '#17a5bb', '#0b7f9c', '#07506e']
 
 /**
- * The wave is bigger on the last lap: a second crest stands on the first, and
- * the sea lights up where it breaks, as it does on warm nights.
+ * The wave is bigger on the last lap: a second crest stands on the first. Its
+ * paint is brighter than white near the lip, for the water shines at night.
  */
 export function surge(stage: Stage, far: boolean) {
   const root = joint(null, 0, 0, 0)
-  joint(root, 0, 0, 0, (b) => {
-    crest(stage, b, far)
-    shine(stage, b, far)
-  }).name = 'crest'
+  joint(root, 0, 0, 0, (b) => crest(stage, b, far)).name = 'crest'
   return root
 }
 
 const rise = (s: number) => clamp((s - W0 - 20) / 40, 0, 1)
 
 function crest(stage: Stage, b: Bag, far: boolean) {
-  const step = far ? 8 : 4
-  const ring = (s: number) => {
-    const p = between(stage, s)
-    const u = rise(s) ** 0.7
-    return HIGH.map(([lat, up], k) => {
-      const q: P2 = [lat, up * u - (1 - u) * (k > 1 ? 4 : 0)]
-      return lay(p, q)
-    })
+  const n = far ? 9 : 27
+  // It grows out of the back of the first crest, so it never crosses the road.
+  const line = (s: number, u: number): P2 => {
+    const w = rise(s) ** 0.7
+    const [x0, y0] = back(s, u * 7)
+    const [x1, y1] = curve(HIGH, u * 9)
+    return [x0 + (x1 - x0) * w, y0 - 0.2 + (y1 - y0 + 0.2) * w]
   }
+  const top = (s: number, u: number) => lay(between(stage, s), line(s, u))
   const end = LIP + 0.3
   const list: number[] = []
-  for (let s = W0 + 22; s < end; s += step) list.push(s)
+  for (let s = W0 + 22; s < end; s += far ? 8 : 3) list.push(s)
   list.push(end)
-  for (let j = 0; j + 1 < list.length; j++) {
-    const [p, q] = [ring(list[j]), ring(list[j + 1])]
-    for (let k = 0; k + 1 < HIGH.length; k++) {
-      const white = k > 1 && hash(j * 5.3 + k) > 0.82
-      const c = ink(white ? '#d8f8f4' : TONES[k])
-      const v = [p[k + 1], p[k], q[k + 1], q[k]].map((o) =>
-        b.vert(o[0], o[1], o[2], c, 0.9 + hash(j * 1.7 + k) * 0.2),
+  let last: number[] | null = null
+  for (const s of list) {
+    const row = Array.from({ length: n + 1 }, (_, i) => {
+      const u = i / n
+      const k = Math.min(4.999, u * 5)
+      const tone = blendInk(TONES[Math.floor(k)], TONES[Math.ceil(k)], k % 1)
+      const o = top(s, u)
+      // Foam runs down it in long bands.
+      const run = noise2(s * 0.5 + u * 5, u * 2.4) ** 3
+      return b.vert(
+        o[0],
+        o[1],
+        o[2],
+        tone,
+        (2.7 - 1.7 * Math.min(1, u * 1.5)) * (0.86 + run * 1.3),
       )
-      b.quad(v[0], v[1], v[2], v[3])
-    }
+    })
+    if (last)
+      for (let i = 0; i < n; i++)
+        b.quad(last[i + 1], last[i], row[i + 1], row[i])
+    last = row
   }
   // Its open end, between the old mouth and the new top.
-  const last = ring(end)
   const p = between(stage, end)
-  const inner: P2[] = [
-    [11.7, 7.6],
-    [12.4, 8.4],
-    [11.5, 12],
-    [7.4, 15.4],
-    [2.4, 17.4],
-    [-4, 18.2],
-    [-10.6, 17],
-    [-17, 13.4],
-    [-24, 7.6],
-    [-38, -2],
-  ]
-  for (let k = 0; k + 1 < last.length; k++) {
-    const c = ink(k % 3 ? '#8cebe2' : '#f2fffc')
-    const v = [last[k + 1], last[k], lay(p, inner[k + 1]), lay(p, inner[k])]
-    const ids = v.map((o) => b.vert(o[0], o[1], o[2], c, 1))
-    b.quad(ids[2], ids[3], ids[0], ids[1])
-    b.quad(ids[0], ids[1], ids[2], ids[3])
+  const c0 = ink('#eafffb')
+  const c1 = ink('#5fe6e0')
+  let was: [number, number] | null = null
+  for (let i = 0; i <= n; i++) {
+    const u = i / n
+    const o = top(end, u)
+    const q =
+      u > 0.88
+        ? ([-24 - (u - 0.88) * 120, 7.6 - (u - 0.88) * 80] as P2)
+        : back(LIP, Math.min(7, (u / 0.88) * 7))
+    const r = lay(p, q)
+    const next: [number, number] = [
+      b.vert(o[0], o[1], o[2], c0, 1.9),
+      b.vert(r[0], r[1], r[2], c1, 1.3),
+    ]
+    if (was) {
+      b.quad(was[0], was[1], next[0], next[1])
+      b.quad(next[0], next[1], was[0], was[1])
+    }
+    was = next
   }
-  // Fingers of foam, longer than those below them.
-  for (let s = W0 + 46, i = 0; s < end; s += far ? 6 : 3, i++) {
+  // Heaps of foam along the edge, and fingers longer than those below them.
+  b.glow = 0.8
+  for (let s = W0 + 44, i = 0; s < end; s += far ? 5 : 1.7, i++) {
     const at = between(stage, s)
-    const u = rise(s) ** 0.7
-    const size = 1.2 + hash(i * 3.3) * 1.3
-    const path = (
-      [
-        [15.2, 9.6],
-        [15.8 + size * 0.7, 8.2 - size * 0.4],
-        [15.4 + size * 0.5, 7 - size * 1.4],
-        [14.4, 6 - size * 2],
-      ] as const
-    ).map(([lat, up]) => lay(at, [lat, up * u]))
-    pipe(b, '#ffffff', path, (w) => (0.62 - w * 0.5) * size, far ? 3 : 5)
-  }
-}
-
-/** Threads of blue light that run up the hollow and along it. */
-function shine(stage: Stage, b: Bag, far: boolean) {
-  b.glow = 1
-  const n = far ? 6 : 15
-  for (let i = 0; i < n; i++) {
-    const k0 = 1.2 + hash(i * 7.7) * 8.6
-    const from = W0 + 24 + hash(i * 3.1) * 52
-    const long = 9 + hash(i * 1.9) * 16
-    const c = i % 3 ? '#38e6ff' : '#8dfff0'
-    let was: { a: number; b: number } | null = null
-    const wide = 0.1 + hash(i) * 0.12
-    for (let j = 0; j <= 8; j++) {
-      const u = j / 8
-      const s = Math.min(LIP, from + long * u)
-      // The threads climb as they run, for the water does so too.
-      const k = clamp(k0 + u * 1.6 + Math.sin(j * 1.3 + i) * 0.18, 0, 10.9)
-      const f = Math.floor(k)
-      const p = between(stage, s)
-      const at = (q: number) => {
-        const e = Math.min(10.99, Math.max(0, q))
-        const g = Math.floor(e)
-        const [a, d] = [face(s, g, 0.5), face(s, Math.min(11, g + 1), 0.5)]
-        return lay(p, [
-          a[0] + (d[0] - a[0]) * (e - g),
-          a[1] + (d[1] - a[1]) * (e - g),
-        ])
-      }
-      if (f > 11 || grown(s) < 0.2) continue
-      const w = wide * Math.sin(Math.PI * (0.06 + u * 0.88))
-      const blue = ink(c)
-      const [up, down] = [at(k + w), at(k - w)]
-      const next = {
-        a: b.vert(up[0], up[1], up[2], blue, 1),
-        b: b.vert(down[0], down[1], down[2], blue, 1),
-      }
-      if (was) b.quad(was.a, was.b, next.a, next.b)
-      was = next
+    const [tipLat, tipUp] = line(s, 0)
+    const size = 0.7 + hash(i * 3.3) * 1.2
+    const heap = lay(at, [
+      tipLat + 3.1 + hash(i * 7) * 0.8,
+      tipUp + 0.8 + hash(i * 5) * 2.4,
+    ])
+    ball(
+      b,
+      '#f4fffd',
+      heap[0],
+      heap[1],
+      heap[2],
+      size,
+      size * 0.7,
+      far ? 5 : 7,
+      far ? 3 : 4,
+    )
+    if (i % 2 && !far) {
+      const path = (
+        [
+          [3.1, 1.2],
+          [3.7 + size * 0.5, -size * 0.4],
+          [3.3 + size * 0.3, -0.8 - size * 1.1],
+          [2.7, -1.2 - size * 1.7],
+        ] as const
+      ).map(([lat, up]) => lay(at, [tipLat + lat, tipUp + up]))
+      pipe(b, '#e2fffa', path, (w) => (0.5 - w * 0.42) * size, 5)
     }
   }
   b.glow = 0

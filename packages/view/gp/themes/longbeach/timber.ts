@@ -39,7 +39,7 @@ const point = (b: Bent, lat: number, y: number): [number, number, number] => [
  * A white lattice of timber below a track, as on the old seaside coasters.
  * Posts leave room for every other road that runs through it.
  */
-export function lattice(
+export function* lattice(
   stage: Stage,
   bents: readonly Bent[],
   {
@@ -67,7 +67,8 @@ export function lattice(
     for (let y = BASE + STOREY; y < b.y - 1.2; y += STOREY) out.push(y)
     return out
   }
-  bents.forEach((b, i) => {
+  for (const [i, b] of bents.entries()) {
+    if (i % 6 === 5) yield 'timber'
     const [near, far] = stage.plot.at(b.s)
     const next = bents[i + 1]
     const ys = levels(b)
@@ -147,7 +148,7 @@ export function lattice(
         }
       }
     near.kind = far.kind = MAT.plain
-  })
+  }
 }
 
 /** Sides and underside of a timber road, with a painted edge. */

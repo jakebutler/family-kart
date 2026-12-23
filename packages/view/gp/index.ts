@@ -39,7 +39,7 @@ import {
   type PaneFilm,
   paneFilm,
 } from './quality'
-import { SunShadow } from './shadow'
+import { AHEAD, CAST_REACH, SunShadow } from './shadow'
 import { Shells } from './shells'
 import { nearestSample, sightBin } from './sight'
 import { Signs } from './signs'
@@ -437,7 +437,11 @@ export class GpWorld {
       if (!this.frustum.intersectsSphere(this.ball)) continue
       // A smaller pane shows the same detail from nearer by.
       const [full, fair] = this.split ? [9, 20] : [15, 30]
-      view.rig.show(k.seat === self.seat || d < full ? 0 : d < fair ? 1 : 2)
+      view.rig.show(
+        k.seat === self.seat || d < full ? 0 : d < fair ? 1 : 2,
+        // Three metres for its size.
+        d < CAST_REACH + 3,
+      )
     }
   }
 
@@ -517,7 +521,7 @@ export class GpWorld {
     // What moves is most worth a shadow a little ahead of the lens.
     cam.getWorldDirection(this.subject)
     this.subject.y *= 0.5
-    this.subject.normalize().multiplyScalar(17).add(cam.position)
+    this.subject.normalize().multiplyScalar(AHEAD).add(cam.position)
     this.shadows.follow(gl, this.scene, this.mix.dir, this.subject)
   }
 

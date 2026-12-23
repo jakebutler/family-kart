@@ -1,6 +1,7 @@
 import { SEA0, SEA1 } from '../../../../gp/courses/longbeach'
 import { reach } from '../../land'
-import { type Bag, hash } from '../../mesh'
+import { type Bag, hash, ink } from '../../mesh'
+import { pick } from '../../course'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import type { SignLook } from '../../signs'
 import type { Stage } from '../../stage'
@@ -24,6 +25,8 @@ import {
 } from './kit'
 import { loft } from './shops'
 import { bulb } from './timber'
+import { BED } from './ground'
+import { between } from './wave'
 
 type P3 = [number, number, number]
 
@@ -288,6 +291,41 @@ function anchor(b: Bag, far: boolean) {
 }
 
 /** Kelp, coral and stars along both sides of the channel. */
+/**
+ * Sea bed up to the first of the road. The ground itself keeps clear of any
+ * road, and water over a hole looks like a white slab.
+ */
+function shelf(stage: Stage) {
+  const list = [764, 768, 772, 776, 780, 783, 786]
+  const lats = [-26, -20, -14.5, -9, -4, 1, 6, 10.5, 14.5, 20, 26]
+  const top = stage.sample(786).y - 0.1
+  stage.plot.both(778, (b) => {
+    b.kind = MAT.sand
+    b.wet = 1
+    const rows = list.map((s, j) => {
+      const p = between(stage, s)
+      return lats.map((lat, i) => {
+        // It rises to the road. Its edges lie under the ground.
+        const wide = Math.abs(lat) > 15
+        const up = wide ? 0 : (j / (list.length - 1)) ** 1.6
+        const bump = up && up < 1 ? hash(i * 7 + j) * 0.9 : 0
+        const y = -11.9 + (top + 11.9) * up + bump
+        return b.vert(
+          p.x - p.nx * lat,
+          y,
+          p.z - p.nz * lat,
+          ink(pick(BED, i * 1.7 + j)),
+        )
+      })
+    })
+    for (let j = 0; j + 1 < rows.length; j++)
+      for (let i = 0; i + 1 < lats.length; i++)
+        b.quad(rows[j][i], rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1])
+    b.wet = 0
+    b.kind = MAT.plain
+  })
+}
+
 function garden(stage: Stage) {
   const hues = [CORAL, PINK, '#ff9ec2', '#ffb347', '#8a6fd0', TURQ]
   for (let s = SEA0 + 14; s < SEA1 - 14; s += 3)
@@ -769,7 +807,7 @@ function bay(stage: Stage) {
   }
 }
 
-export function harbor(stage: Stage) {
+export function* harbor(stage: Stage) {
   const hulk = stage.onRoad(829)
   stage.stand(hulk, wreck)
   stage.signs.add(
@@ -784,6 +822,7 @@ export function harbor(stage: Stage) {
     false,
   )
   stage.lamp(hulk, '#5fffe0', 13, 1.6, 5)
+  yield 'wreck'
   const p = stage.sample(806)
   const [x, , z] = off(p, -8)
   stage.stand({ ...stage.site(806, -8, -5), x, z, yaw: p.yaw }, screw)
@@ -792,7 +831,7 @@ export function harbor(stage: Stage) {
   const foot = stage.site(790, 11.6, stage.sample(790).y)
   stage.stand(foot, anchor, 1.1, 0.5)
   stage.plot.at(764).forEach((b, far) => {
-    chain(b, !!far, [134, 8.4, -86], [foot.x, foot.y + 6.6, foot.z], 1.6)
+    chain(b, !!far, [129, 8.4, -86], [foot.x, foot.y + 6.6, foot.z], 1.6)
   })
   below(stage, 788, -15.4, -3.4, 'NO SWIMMING', 7.6, 1.7, {
     back: '#fff4dc',
@@ -815,11 +854,20 @@ export function harbor(stage: Stage) {
     ink: '#22304f',
   })
   below(stage, 872, -15, -3, 'DEEP END', 5.6, 1.6)
+  shelf(stage)
+  yield 'signs below'
   garden(stage)
+  yield 'garden'
   floats(stage)
+  yield 'floats'
   port(stage)
+  yield 'port'
   bay(stage)
-  for (const i of ISLES) isle(stage, i)
+  yield 'bay'
+  for (const i of ISLES) {
+    isle(stage, i)
+    yield 'oil islands'
+  }
   stage.signs.add(
     'NOTHING TO SEE HERE',
     { back: '#fff4dc', edge: CORAL, ink: '#22304f' },

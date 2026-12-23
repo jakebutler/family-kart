@@ -16,7 +16,7 @@ import {
   WHITE,
 } from './kit'
 
-const HULL = '#26304d'
+const HULL = '#2c3a64'
 const BOOT = '#c93a34'
 const FUNNEL = '#ff5238'
 const BRASS = '#f0bd4c'
@@ -29,7 +29,8 @@ const NORTH = 94
 const MID = -2.6
 const HALF = 16.2
 export const STERN = 15
-export const STEM = 143
+// She ends soon after the ramp: slow karts drop steeply.
+export const STEM = 134
 
 /** Draws in metres east (`x`), right of the road and up. */
 const aboard = (b: Bag, draw: () => void) => {
@@ -52,6 +53,8 @@ const along = (keys: readonly (readonly [number, number])[], x: number) => {
   }
   return keys[keys.length - 1][1]
 }
+/** The widths below were drawn for a longer bow. */
+const bow = (x: number) => (x < 124 ? x : 124 + ((x - 124) * 19) / (STEM - 124))
 /** Half width at the deck and at the water, as a share of the full one. */
 const wide = (x: number) =>
   along(
@@ -69,7 +72,7 @@ const wide = (x: number) =>
       [141, 0.2],
       [143, 0],
     ],
-    x,
+    bow(x),
   )
 const slim = (x: number) =>
   along(
@@ -86,10 +89,10 @@ const slim = (x: number) =>
       [137, 0],
       [143, 0],
     ],
-    x,
+    bow(x),
   )
 /** Height of the deck edge: the nose sits below the ramp. */
-const sheer = (x: number) => (x > 128 ? 11.2 + (x - 128) * 0.12 : 13.7)
+const sheer = (x: number) => (x >= 128 ? 10.9 : 13.7)
 
 /** Half width of the hull at a height, in metres. */
 export function beamAt(x: number, y: number) {
@@ -100,8 +103,27 @@ export function beamAt(x: number, y: number) {
 export const hullMid = MID
 
 const XS = [
-  15, 17, 21, 28, 36, 48, 60, 72, 84, 96, 106, 114, 119, 124, 128, 131, 134,
-  137, 139.5, 141.5, 143,
+  15,
+  17,
+  21,
+  28,
+  36,
+  48,
+  60,
+  72,
+  84,
+  96,
+  106,
+  114,
+  119,
+  124,
+  126,
+  128,
+  129.6,
+  131,
+  132.2,
+  133.2,
+  STEM,
 ]
 
 function hull(stage: Stage) {
@@ -121,6 +143,8 @@ function hull(stage: Stage) {
           ? [BOOT, HULL, WHITE]
           : [BOOT, WHITE, HULL, HULL, BUTTER, WHITE, TEAK]
         const [l0, l1] = [levels(x0), levels(x1)]
+        // Her stern lies in the shade of the bridge, and would look like a hole.
+        b.glow = x0 < 30 ? 0.09 : 0
         for (let j = 0; j + 1 < l0.length; j++)
           for (const side of [-1, 1]) {
             const c = ink(tone[j])
@@ -139,6 +163,7 @@ function hull(stage: Stage) {
             if (side > 0) b.quad(v[0], v[1], v[2], v[3])
             else b.quad(v[1], v[0], v[3], v[2])
           }
+        b.glow = 0
         // The deck itself, from rail to rail.
         b.kind = MAT.wood
         const c = ink(some(['#d3a877', '#cba06f', '#dab183'], i))
@@ -154,22 +179,57 @@ function hull(stage: Stage) {
       b.kind = MAT.gloss
       const y = [-3, 1.3, 5.4, 9.6, 13.7]
       const tone = [BOOT, HULL, HULL, WHITE]
+      b.glow = 0.09
       for (let j = 0; j < 4; j++) {
         const c = ink(tone[j])
         const at = (side: number, h: number) =>
           b.vert(...P(STERN, MID + side * beamAt(STERN, h), h), c, 0.96)
         b.quad(at(-1, y[j]), at(1, y[j]), at(-1, y[j + 1]), at(1, y[j + 1]))
       }
+      b.glow = 0
+      // Cabins with a view of the shops.
+      for (const lat of [-3, -1, 1, 3])
+        for (const [size, out, tint] of [
+          [0.66, 0.03, '#d9b46a'],
+          [0.48, 0.07, '#ffdc92'],
+        ] as const) {
+          b.kind = out > 0.05 ? MAT.glass : MAT.metal
+          const v = [0, 1, 2, 3, 4, 5].map((k) => {
+            const a = (k / 6) * Math.PI * 2
+            const side = MID + lat + Math.cos(a) * size
+            return b.vert(
+              ...P(STERN - out, side, 4.6 + Math.sin(a) * size),
+              ink(tint),
+            )
+          })
+          for (let k = 1; k < 5; k++) b.tri(v[0], v[k], v[k + 1])
+        }
+      b.kind = MAT.glass
+      for (const lat of [-5.4, -1.8, 1.8, 5.4])
+        b.box('#ffdc92', MID + lat, 11.4, -STERN, 2.2, 1.8, 0.1)
     }),
   )
+}
+
+const PLATES = [1.7, 5.4, 9.2]
+/** Half her width on the flat plates that she is drawn with, inside `beamAt`. */
+function plateAt(x: number, y: number) {
+  const span = (list: number[], v: number) => {
+    let i = 0
+    while (i + 2 < list.length && v > list[i + 1]) i++
+    const [a, b] = [list[i], list[i + 1]]
+    return [a, b, (v - a) / (b - a)]
+  }
+  const [x0, x1, u] = span(XS, x)
+  const [y0, y1, v] = span(PLATES, y)
+  const low = beamAt(x0, y0) * (1 - u) + beamAt(x1, y0) * u
+  const high = beamAt(x0, y1) * (1 - u) + beamAt(x1, y1) * u
+  return low + (high - low) * v
 }
 
 /** Rows of round windows. They light up at night. */
 function portholes(stage: Stage) {
   const round = (b: Bag, x: number, y: number, side: number, r: number) => {
-    const lat = MID + side * (beamAt(x, y) + 0.05)
-    // Follows the flare of the bow and the tuck of the stern.
-    const lean = (beamAt(x + 1, y) - beamAt(x - 1, y)) / 2
     for (const [q, out, tint, pane] of [
       [r * 1.35, 0.03, '#d9b46a', false],
       [r, 0.07, '#ffdc92', true],
@@ -178,15 +238,9 @@ function portholes(stage: Stage) {
       b.phase = pane ? hash(x * 3 + y) : 0
       const v = [0, 1, 2, 3, 4, 5].map((k) => {
         const a = (k / 6) * Math.PI * 2
-        const dx = Math.cos(a) * q
-        return b.vert(
-          ...P(
-            x + dx,
-            lat + side * (lean * dx * side + out),
-            y + Math.sin(a) * q,
-          ),
-          ink(tint),
-        )
+        const [px, py] = [x + Math.cos(a) * q, y + Math.sin(a) * q]
+        const lat = MID + side * (plateAt(px, py) + 0.04 + out)
+        return b.vert(...P(px, lat, py), ink(tint))
       })
       for (let k = 1; k < 5; k++)
         if (side > 0) b.tri(v[0], v[k], v[k + 1])
@@ -196,7 +250,7 @@ function portholes(stage: Stage) {
   }
   for (const side of [-1, 1])
     for (const y of [4.1, 7.2])
-      for (let x = 24; x < 134; x += 3.6) {
+      for (let x = y > 6 ? 19 : 24; x < 130; x += 3.6) {
         if (y > 6 && x > 88 && x < 112) continue
         const [near] = stage.plot.at(S + x)
         aboard(near, () => round(near, x, y, side, 0.52))
@@ -275,43 +329,43 @@ function hatch(b: Bag) {
 
 export function funnel(b: Bag, far: boolean) {
   const n = far ? 8 : 14
-  // The house that karts drive round.
+  // A low plinth that karts drive round, and columns: the camera, which rides
+  // behind them, must see over the one and between the others.
   b.kind = MAT.gloss
-  b.box(WHITE, 0, 1.6, 0, 4, 3.4, 8)
-  b.box(TURQ, 0, 2.9, 0, 4.06, 0.34, 8.06)
-  b.box(TEAK, 0, 3.4, 0, 4.5, 0.24, 8.6)
-  if (!far) {
-    for (const [turn, x] of [
-      [1, 2],
-      [3, -2],
-    ] as const) {
-      for (const z of [-2.7, 2.7])
-        onWall(b, turn, x, 1.9, z, () => porthole(b, 0.42))
-      onWall(b, turn, x, 0.06, 0.7, () => hatch(b))
-      onWall(b, turn, x, 1.8, -0.9, () => ring(b))
+  b.box(WHITE, 0, 0.5, 0, 4, 1.1, 8)
+  b.box(TEAK, 0, 1.1, 0, 4.24, 0.16, 8.24)
+  for (const s of [-1, 1])
+    for (let i = 0; i < 12; i++) {
+      const c = i % 2 ? CREAM : CORAL
+      const z = -3.67 + i * 0.667
+      b.box(c, s * 2.02, 0.55, z, 0.08, 0.72, 0.667)
+      if (i < 6) b.box(c, -1.67 + i * 0.667, 0.55, s * 4.02, 0.667, 0.72, 0.08)
     }
-    // What a driver sees first: two round eyes and a ring.
-    for (const x of [-1.2, 1.2])
-      onWall(b, 0, x, 1.95, 4, () => porthole(b, 0.4))
-    onWall(b, 0, 0, 1.75, 4, () => ring(b))
-    for (let i = 0; i < 6; i++)
-      b.box(
-        i % 2 ? CREAM : CORAL,
-        -1.67 + i * 0.67,
-        0.45,
-        4.05,
-        0.67,
-        0.8,
-        0.06,
-      )
+  for (const x of [-1.6, 1.6])
+    for (const z of [-3.3, 3.3]) {
+      b.tube(WHITE, x, 1.1, z, 0.1, x * 0.9, 5, z * 0.8, 0.1, far ? 4 : 6)
+      if (!far) ball(b, BRASS, x, 1.26, z, 0.17, 0.17, 6, 4)
+    }
+  // A deck chair where it is warm.
+  if (!far) {
+    b.box(TURQ, 0, 1.6, 2.2, 1.1, 0.1, 1.7, { x: 0.5 })
+    b.box(TEAK, 0, 1.4, 2.2, 1.2, 0.4, 0.12)
   }
+  b.box(WHITE, 0, 5.05, 0, 4.4, 0.3, 6.2)
+  b.box(TURQ, 0, 5.3, 0, 4.7, 0.24, 6.5)
+  b.glow = 0.7
+  if (!far)
+    for (let i = 0; i < 8; i++)
+      for (const s of [-1, 1])
+        ball(b, '#ffe2a0', s * 2.2, 4.86, -2.8 + i * 0.8, 0.13, 0.13, 5, 3)
+  b.glow = 0
   // Raked, oval and far too big.
   const from = b.pos.length
   lathe(
     b,
     (j) => (j >= 5 ? NAVY : FUNNEL),
     0,
-    3.4,
+    5.3,
     0,
     [
       [2.5, 0],
@@ -327,7 +381,7 @@ export function funnel(b: Bag, far: boolean) {
     n,
   )
   if (!far)
-    for (const y of [5.4, 8.2, 11])
+    for (const y of [7.3, 10.1, 12.9])
       lathe(
         b,
         '#c4321f',
@@ -342,11 +396,11 @@ export function funnel(b: Bag, far: boolean) {
         ],
         n,
       )
-  b.tube(NAVY, 0, 17.4, 0, 2.7, 0, 17.5, 0, 2.7, n)
+  b.tube(NAVY, 0, 19.3, 0, 2.7, 0, 19.4, 0, 2.7, n)
   // A steam whistle in brass.
-  b.tube('#e9b949', 0, 14, -3.2, 0.24, 0, 17, -3.5, 0.24, 6)
-  b.tube('#e9b949', 0, 17, -3.5, 0.5, 0, 17.8, -3.6, 0.36, 6)
-  b.rework(from, (v) => v.set(v.x, v.y, v.z * 1.2 + (v.y - 3.4) * 0.16))
+  b.tube('#e9b949', 0, 15.9, -3.2, 0.24, 0, 18.9, -3.5, 0.24, 6)
+  b.tube('#e9b949', 0, 18.9, -3.5, 0.5, 0, 19.7, -3.6, 0.36, 6)
+  b.rework(from, (v) => v.set(v.x, v.y, v.z * 1.2 + (v.y - 5.3) * 0.16))
 }
 
 export function lifeboat(b: Bag, far: boolean) {
@@ -468,9 +522,11 @@ function gate(b: Bag, far: boolean) {
   }
 }
 
-export function ship(stage: Stage) {
+export function* ship(stage: Stage) {
   hull(stage)
+  yield 'hull'
   portholes(stage)
+  yield 'portholes'
   const { plot, signs } = stage
   // Funnels.
   for (const [i, s] of [678, 700, 722].entries())
@@ -534,6 +590,7 @@ export function ship(stage: Stage) {
       3.3,
       false,
     )
+  yield 'funnels'
   // Lifeboats hang along both sides.
   for (const side of [-1, 1])
     for (let k = 0; k < 6; k++) {
@@ -553,6 +610,7 @@ export function ship(stage: Stage) {
         b.kind = MAT.plain
       })
     }
+  yield 'boats'
   // Chairs, passengers and lamps along the promenade.
   for (let x = 38, i = 0; x < 122; x += 2.1, i++) {
     const s = S + x
@@ -574,8 +632,10 @@ export function ship(stage: Stage) {
       }
     near.kind = far.kind = MAT.plain
   }
+  yield 'promenade'
   mast(stage)
   sunDeck(stage)
+  yield 'sun deck'
   for (let x = 40; x < 124; x += 17) {
     stage.lamp({ x, y: 14, z: -NORTH + 11 }, '#ffcf80', 13, 1, 4)
     stage.lamp({ x: x + 8, y: 14, z: -NORTH - 14 }, '#ffcf80', 13, 1, 6)
@@ -670,25 +730,32 @@ function sunDeck(stage: Stage) {
 function gangway(stage: Stage) {
   for (let s = 612; s < 634; s += 5) {
     const p = stage.sample(s)
+    const q = stage.sample(s + 5)
+    // How far the next pair of posts stands above this one.
+    const climb = q.y - p.y
     stage.plot.at(s).forEach((b, far) => {
       b.place(p.x, p.y, p.z, p.yaw)
       const l = p.leftW + 0.6
       const r = p.rightW + 0.6
-      for (const x of [-l, r]) b.box(WHITE, x, 1.6, 0, 0.24, 4.4, 0.24)
+      for (const x of [-l, r]) {
+        b.box(WHITE, x, 2.4, 0, 0.24, 6, 0.24)
+        if (far) continue
+        b.box(BUTTER, x, 5.5, 0, 0.42, 0.24, 0.42)
+        if (s < 632)
+          b.box(WHITE, x, 5.36 + climb / 2, -2.5, 0.16, 0.18, 5.04, {
+            x: Math.atan2(climb, 5),
+          })
+      }
       const n = far ? 2 : 8
+      const wide = (l + r) / n + 0.05
       for (let i = 0; i < n; i++) {
-        const x = -l + ((i + 0.5) * (l + r)) / n
         const u = (i + 0.5) / n - 0.5
-        b.box(
-          i % 2 ? CREAM : CORAL,
-          x,
-          6.9 - 4 * u * u * 1.6,
-          -2.5,
-          (l + r) / n + 0.05,
-          0.14,
-          3.4,
-          { z: -u * 0.55 },
-        )
+        const x = -l + ((i + 0.5) * (l + r)) / n
+        // The outer edges rest on the posts.
+        const y = 7 - 5.4 * u * u
+        const z = -u * 0.6
+        b.box(i % 2 ? CREAM : CORAL, x, y, -1.7, wide, 0.14, 3.4, { z })
+        if (!far) b.box(WHITE, x, y - 0.17, 0, wide, 0.2, 0.2, { z })
       }
       b.home()
     })

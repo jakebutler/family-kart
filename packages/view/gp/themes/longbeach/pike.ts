@@ -18,6 +18,7 @@ import {
   some,
   TURQ,
   WHITE,
+  love,
 } from './kit'
 import { still } from './jojo'
 import { cart, sideOf } from './park'
@@ -213,22 +214,25 @@ function glass(c: CanvasRenderingContext2D, wide: number, h: number) {
   for (let i = 0; i < 6; i++)
     c.fillRect(w / 2 - 200, h * (0.64 + i * 0.055), 400, 5 + i * 3)
   const [x, y] = [w / 2, h * 0.6]
-  const F = '#b98a5e'
+  const F = '#d8a067'
   for (const s of [-1, 1]) {
     dot(F, x + s * 46, y - 170, 26, 88, s * 0.28)
-    dot('#f2a7a4', x + s * 46, y - 166, 14, 66, s * 0.28)
+    dot('#ffb9a8', x + s * 46, y - 166, 14, 66, s * 0.28)
   }
   dot(F, x, y + 150, 176, 140)
-  dot('#f6e6cd', x, y + 176, 112, 104)
+  dot('#fff0d8', x, y + 176, 112, 104)
   dot(F, x, y - 8, 116, 94)
   for (const s of [-1, 1]) dot(F, x + s * 62, y + 26, 66, 52)
-  dot('#f6e6cd', x, y + 34, 50, 38)
-  dot('#e8787a', x, y + 8, 18, 12)
-  // Dark glasses, for once.
-  c.fillStyle = '#1b1430'
-  c.fillRect(x - 100, y - 44, 200, 12)
-  for (const s of [-1, 1]) dot('#1b1430', x + s * 50, y - 22, 46, 32)
-  for (const s of [-1, 1]) dot('#ff6fc0', x + s * 38, y - 32, 15, 8, -0.4)
+  dot('#fff0d8', x, y + 34, 50, 38)
+  dot('#e8788a', x, y + 8, 18, 12)
+  // His heart shades.
+  c.fillStyle = '#e8306e'
+  c.fillRect(x - 100, y - 34, 200, 10)
+  for (const [color, r] of [
+    ['#e8306e', 52],
+    ['#4a0f2e', 36],
+  ] as const)
+    for (const s of [-1, 1]) love(c, color, x + s * 52, y - 24, r)
   const say = (
     text: string,
     tx: number,
@@ -353,7 +357,7 @@ function table(stage: Stage) {
 }
 
 /** The arcade along the outside of the bend, and stalls along the inside. */
-function arcade(stage: Stage) {
+function* arcade(stage: Stage) {
   const fronts: [
     number,
     string,
@@ -395,6 +399,7 @@ function arcade(stage: Stage) {
     )
     stage.lamp(at, tube, 14, 1.8, 5)
   }
+  yield 'fronts'
   // Prizes, in rows. They all look alike.
   const wall0 = stage.site(1146, 21)
   const wall = { ...wall0, y: wall0.p.y + 0.1 }
@@ -481,10 +486,10 @@ function paddock(stage: Stage) {
     stage.stand(at, (b, far) => globes(b, far, '#7a3fa8'))
     stage.lamp(at, '#ffc877', 13, 1, 4.8)
   }
-  for (const [i, s] of [1126, 1160, 1208].entries()) {
+  for (const [i, s] of [1141, 1160, 1208].entries()) {
     const p = stage.sample(s)
-    // The first one hangs above whoever comes down from the sky.
-    const up = i ? 8.5 : 14
+    // The first one hangs where everybody has landed.
+    const up = i ? 8.5 : 11
     const l = off(p, -16.5, up)
     const r = off(p, 16.5, up)
     const [near, far] = stage.plot.at(s)
@@ -530,11 +535,15 @@ function paddock(stage: Stage) {
   }
 }
 
-export function pike(stage: Stage) {
+export function* pike(stage: Stage) {
   wheelStand(stage)
+  yield 'wheel'
   backbox(stage)
+  yield 'backbox'
   table(stage)
-  arcade(stage)
+  yield 'table'
+  yield* arcade(stage)
+  yield 'prizes'
   paddock(stage)
   stage.signs.add(
     'NO TILTING THE STREET',

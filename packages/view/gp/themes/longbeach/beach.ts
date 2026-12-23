@@ -1,5 +1,6 @@
+import { pick } from '../../course'
 import { fan } from '../../kit'
-import { type Bag, hash } from '../../mesh'
+import { type Bag, hash, ink, noise2 } from '../../mesh'
 import { ball, lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { palm, stringLights, umbrella } from '../../town'
@@ -19,9 +20,11 @@ import {
   TURQ,
   WHITE,
 } from './kit'
+import { BEACH } from './ground'
 import { still } from './jojo'
 import { cart, sideOf } from './park'
 import { board, globes, shop } from './shops'
+import { between } from './wave'
 
 /** A tower for lifeguards. `guard` puts the calmest one on duty. */
 function tower(b: Bag, far: boolean, color: string, guard: boolean) {
@@ -73,10 +76,7 @@ function tower(b: Bag, far: boolean, color: string, guard: boolean) {
   const from = b.pos.length
   still(b, far)
   if (!far) {
-    // A whistle and dark glasses.
-    b.box('#1b1430', -0.42, 2.86, 1.2, 0.62, 0.36, 0.14)
-    b.box('#1b1430', 0.42, 2.86, 1.2, 0.62, 0.36, 0.14)
-    b.box('#1b1430', 0, 2.95, 1.2, 0.4, 0.08, 0.1)
+    // A whistle.
     ball(b, BUTTER, 0, 1.9, 1.42, 0.16, 0.13, 6, 4)
   }
   b.rework(from, (v) => v.set(v.x * 0.86, 3.5 + v.y * 0.86, 2.4 + v.z * 0.86))
@@ -308,8 +308,42 @@ function shack(b: Bag, far: boolean) {
   }
 }
 
-export function beach(stage: Stage) {
+/**
+ * Sand up to the first of the road. The ground itself keeps clear of any road,
+ * so without this one would look down on the sea there.
+ */
+function apron(stage: Stage) {
+  const { plot, land } = stage
+  const road = stage.sample(1034).y - 0.06
+  const list = [1006, 1012, 1018, 1023, 1028, 1031, 1034]
+  const lats = [-27, -21, -15.6, -10, -5, 0, 5, 10, 15.6, 21, 27]
+  plot.both(1030, (b) => {
+    b.kind = MAT.sand
+    const rows = list.map((s, j) => {
+      const p = between(stage, s)
+      const near = Math.max(0, (s - 1024) / 10) ** 2
+      return lats.map((lat, i) => {
+        const x = p.x - p.nx * lat
+        const z = p.z - p.nz * lat
+        const rim = !j || !i || i === lats.length - 1
+        // It rises to the road, and its edges lie under the beach.
+        const up = Math.abs(lat) < 16 ? near : 0
+        const own =
+          land.height(x, z) + (rim ? -0.5 : 0.06 + noise2(x / 5, z / 5) * 0.2)
+        const y = own + (road - own) * up
+        return b.vert(x, y, z, ink(pick(BEACH, i * 1.7 + j)))
+      })
+    })
+    for (let j = 0; j + 1 < rows.length; j++)
+      for (let i = 0; i + 1 < lats.length; i++)
+        b.quad(rows[j][i], rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1])
+    b.kind = MAT.plain
+  })
+}
+
+export function* beach(stage: Stage) {
   net(stage)
+  yield 'net'
   const { signs, land } = stage
   for (const [i, [s, lat, c, guard]] of (
     [
@@ -331,11 +365,14 @@ export function beach(stage: Stage) {
     )
     stage.lamp(at, '#ffcf8a', 14, 1.4, 6)
   }
+  yield 'towers'
+  apron(stage)
   const tub = stage.onRoad(1012, -6)
   stage.stand({ ...tub, y: land.height(tub.x, tub.z) - 0.2 }, pool)
   const keep = stage.site(1074, -29)
   stage.stand(keep, castle, 1.25)
   stage.lamp(keep, '#ffb36b', 20, 1.6, 7)
+  yield 'castle'
   // Umbrellas and towels, thick near the road and thinner toward the sea.
   for (let i = 0; i < 64; i++) {
     const side = i % 3 ? -1 : 1
@@ -383,6 +420,7 @@ export function beach(stage: Stage) {
     const at = stage.site(s, lat)
     stage.stand(at, (b, far) => fan(b, 0, 0, 0, i * 5.3, far))
   }
+  yield 'sunbathers'
   // The promenade north of the sand.
   const line: [number, string, string, string][] = [
     [1056, 'CLAM AND JAM', '#ffd98a', CYAN],
@@ -423,6 +461,7 @@ export function beach(stage: Stage) {
       palm(b, far, 10 + (i % 2) * 3, i + 51, 1.1),
     )
   }
+  yield 'promenade'
   const surf = stage.site(1052, 24)
   stage.stand(surf, shack)
   stage.letter(surf, 'WAVES: YES', 5.3, 1.8, 7, 1.5, {
@@ -447,8 +486,9 @@ export function beach(stage: Stage) {
   }
   const p = stage.sample(1118)
   const [near, far] = stage.plot.at(1118)
-  const l = off(p, -17, 9)
-  const r = off(p, 17, 9)
+  // High enough for whoever still glides.
+  const l = off(p, -17, 15)
+  const r = off(p, 17, 15)
   stringLights(near, l, r, {
     sag: 1.2,
     n: 24,
@@ -456,6 +496,10 @@ export function beach(stage: Stage) {
     size: 0.28,
   })
   stringLights(far, l, r, { sag: 1.2, n: 6, colors: [BUTTER], size: 0.4 })
+  stage.plot.both(1118, (b) => {
+    for (const [x, y, z] of [l, r])
+      b.tube(CREAM, x, y - 16.5, z, 0.22, x, y + 0.4, z, 0.13, 5)
+  })
   signs.add(
     'LOST: HUGE BALL',
     { back: '#fff4dc', edge: RED, ink: '#22304f' },
@@ -478,7 +522,7 @@ export function pool(b: Bag, far: boolean) {
   const n = far ? 12 : 24
   for (const [j, y] of [0.7, 1.9].entries()) {
     const tube = far ? 4 : 7
-    const at = (k: number, i: number): [number, number] => {
+    const at = (i: number): [number, number] => {
       const a = (i / tube) * Math.PI * 2
       return [9.4 + Math.cos(a) * 0.86, y + Math.sin(a) * 0.72]
     }
@@ -489,7 +533,7 @@ export function pool(b: Bag, far: boolean) {
       0,
       0,
       // From the inside over the top and back again below.
-      Array.from({ length: tube + 1 }, (_, i) => at(0, i)),
+      Array.from({ length: tube + 1 }, (_, i) => at(i % tube)),
       n,
     )
   }

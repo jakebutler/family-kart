@@ -4,6 +4,7 @@ import type { CourseSight } from '../sight'
 import { falls } from './falls'
 import { francisco } from './francisco'
 import { lindsay } from './lindsay'
+import { longbeach } from './longbeach'
 import { rosemary } from './rosemary'
 import { segundo } from './segundo'
 
@@ -12,6 +13,7 @@ export const ALL_SIGHTS: Record<string, CourseSight> = {
   falls,
   francisco,
   lindsay,
+  longbeach,
   rosemary,
   segundo,
 }

@@ -153,10 +153,13 @@ export class Rig {
     })
   }
 
-  /** Shows one of the models, or none. */
-  show(level: number) {
-    for (let i = 0; i < this.meshes.length; i++)
-      this.meshes[i].visible = i === level
+  /** Shows one of the models, or none. Distant ones need cast no shadow. */
+  show(level: number, casts = true) {
+    this.meshes.forEach((m, i) => {
+      m.visible = i === level
+      if (casts) m.layers.enable(CASTS)
+      else m.layers.disable(CASTS)
+    })
   }
 
   addTo(scene: T.Object3D) {
