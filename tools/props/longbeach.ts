@@ -63,8 +63,9 @@ const rig = (make: (far: boolean) => T.Object3D) => (b: Bag, far: boolean) => {
       const tone = { r: c.getX(i), g: c.getY(i), b: c.getZ(i) } as T.Color
       b.vert(v.x, v.y, v.z, tone)
     }
-    for (let i = 0; i < geometry.index!.count; i++)
-      b.idx.push(base + geometry.index!.getX(i))
+    const { array } = geometry.index!
+    for (let i = 0; i < array.length; i += 3)
+      b.tri(base + array[i], base + array[i + 1], base + array[i + 2])
   })
 }
 

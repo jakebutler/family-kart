@@ -212,16 +212,6 @@ export function* park(stage: Stage) {
   bowl(stage)
   yield 'bowl'
   // Warnings nobody heeds.
-  signs.picture(
-    'round',
-    2,
-    round,
-    ...sideOf(stage, 101, -11.8, 3.6),
-    7.2,
-    3.6,
-    { back: true },
-  )
-  post(stage, 101, -11.8, 2)
   signs.add(
     'PLEASE DO NOT FEED JOJO',
     'wood',
@@ -391,6 +381,19 @@ function gate(stage: Stage) {
     0,
     15,
     3.2,
+  )
+  // On the tower, as the braces of the bridge would cross it anywhere else.
+  signs.picture(
+    'round',
+    2,
+    round,
+    -11.8,
+    stage.sample(84).y + 3.7,
+    z + 1.12,
+    0,
+    6,
+    3,
+    { back: true },
   )
   plot.both(84, (b) => {
     b.place(0, 0, z, 0)

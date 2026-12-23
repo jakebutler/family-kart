@@ -48,9 +48,9 @@ export function seal(far: boolean) {
   const grey = '#7f8ea3'
   const n = far ? 6 : 11
   const body = joint(root, 0, 0, 0, (b) => {
-    ball(b, grey, 0, 0.72, 0.2, 0.74, 0.76, n, far ? 4 : 6)
-    ball(b, grey, 0, 1.3, -0.06, 0.58, 0.72, n, far ? 4 : 6)
-    ball(b, '#d5dde6', 0, 0.94, -0.26, 0.56, 0.72, n, far ? 4 : 6)
+    ball(b, grey, 0, 0.72, 0.2, 0.74, 0.76, n, far ? 3 : 6)
+    ball(b, grey, 0, 1.3, -0.06, 0.58, 0.72, n, far ? 3 : 6)
+    ball(b, '#d5dde6', 0, 0.94, -0.26, 0.56, 0.72, n, far ? 3 : 6)
     b.tube(grey, 0, 0.5, 0.7, 0.44, 0, 0.2, 1.7, 0.14, far ? 4 : 7)
     for (const s of [-1, 1])
       plate(
@@ -82,7 +82,7 @@ export function seal(far: boolean) {
   })
   body.name = 'body'
   const head = joint(body, 0, 2.1, -0.12, (b) => {
-    ball(b, grey, 0, 0, 0, 0.55, 0.52, n, far ? 4 : 6)
+    ball(b, grey, 0, 0, 0, 0.55, 0.52, n, far ? 3 : 6)
     for (const s of [-1, 1])
       ball(
         b,
@@ -92,12 +92,22 @@ export function seal(far: boolean) {
         -0.4,
         0.25,
         0.2,
-        far ? 5 : 8,
-        far ? 3 : 5,
+        far ? 4 : 8,
+        far ? 2 : 5,
       )
-    ball(b, '#22283c', 0, -0.02, -0.6, 0.13, 0.1, 6, 4)
+    ball(b, '#22283c', 0, -0.02, -0.6, 0.13, 0.1, far ? 4 : 6, far ? 2 : 4)
     for (const s of [-1, 1])
-      ball(b, '#1b2338', s * 0.25, 0.13, -0.42, 0.11, 0.13, 6, 4)
+      ball(
+        b,
+        '#1b2338',
+        s * 0.25,
+        0.13,
+        -0.42,
+        0.11,
+        0.13,
+        far ? 4 : 6,
+        far ? 2 : 4,
+      )
     lathe(
       b,
       WHITE,
@@ -214,8 +224,8 @@ export function octopus(far: boolean) {
   const n = far ? 8 : 16
   const root = joint(null, 0, 0, 0)
   const head = joint(root, 0, 0, 0, (b) => {
-    ball(b, skin, 0, 1.2, 0, 4.2, 4, n, far ? 5 : 9)
-    ball(b, skin, 0, -2.2, 0.2, 3.3, 2, n, far ? 4 : 6)
+    ball(b, skin, 0, 1.2, 0, 4.2, 4, n, far ? 4 : 9)
+    ball(b, skin, 0, -2.2, 0.2, 3.3, 2, n, far ? 3 : 6)
     if (!far) {
       for (const [x, y, z] of [
         [-2.8, 2.9, 1.9],
@@ -240,7 +250,7 @@ export function octopus(far: boolean) {
         )
     }
     b.tube(BUTTER, 0, -1.9, 3.9, 0.3, 0.2, -2, 4.7, 0.2, 6)
-    ball(b, BUTTER, 0, -1.9, 3.7, 0.5, 0.42, far ? 5 : 8, 5)
+    ball(b, BUTTER, 0, -1.9, 3.7, 0.5, 0.42, far ? 4 : 8, far ? 2 : 5)
     // The cap.
     lathe(
       b,
@@ -276,14 +286,24 @@ export function octopus(far: boolean) {
   head.name = 'head'
   joint(head, 0, 0, 0, (b) => {
     b.glow = 1
-    ball(b, '#3f8cff', 0, 7, 0.1, 0.6, 0.6, far ? 5 : 8, 5)
+    ball(b, '#3f8cff', 0, 7, 0.1, 0.6, 0.6, far ? 5 : 8, far ? 3 : 5)
     b.glow = 0
   }).name = 'lamp'
   // Eyes that follow the traffic.
   joint(head, 0, 0.6, 3.5, (b) => {
     for (const s of [-1, 1]) {
-      ball(b, '#ffffff', s * 1.35, 0, 0, 1.1, 1.2, n, far ? 4 : 7)
-      ball(b, '#c08cf0', s * 1.35, 0.9, -0.1, 1.2, 0.72, n, far ? 3 : 5)
+      ball(b, '#ffffff', s * 1.35, 0, 0, 1.1, 1.2, far ? 6 : n, far ? 3 : 7)
+      ball(
+        b,
+        '#c08cf0',
+        s * 1.35,
+        0.9,
+        -0.1,
+        1.2,
+        0.72,
+        far ? 6 : n,
+        far ? 3 : 5,
+      )
     }
   })
   joint(head, 0, 0.5, 4.5, (b) => {
@@ -326,9 +346,9 @@ export function octopus(far: boolean) {
           [side * 3.1, 2.6, 1.6],
         ],
         (u) => 0.86 - u * 0.46,
-        far ? 5 : 8,
+        far ? 4 : 8,
       )
-      ball(b, WHITE, side * 3.1, 2.9, 1.6, 0.62, 0.6, far ? 5 : 8, 5)
+      ball(b, WHITE, side * 3.1, 2.9, 1.6, 0.62, 0.6, far ? 5 : 8, far ? 3 : 5)
       b.tube(CREAM, side * 3.1, 2.4, 1.7, 0.12, side * 3.1, 5, 1.7, 0.12, 5)
       const from = b.pos.length
       const disc = Array.from({ length: 8 }, (_, i): [number, number] => {

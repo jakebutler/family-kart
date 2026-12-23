@@ -198,7 +198,7 @@ function hull(stage: Stage) {
             const a = (k / 6) * Math.PI * 2
             const side = MID + lat + Math.cos(a) * size
             return b.vert(
-              ...P(STERN - out, side, 4.3 + Math.sin(a) * size),
+              ...P(STERN - out, side, 4.6 + Math.sin(a) * size),
               ink(tint),
             )
           })
@@ -211,12 +211,25 @@ function hull(stage: Stage) {
   )
 }
 
+const PLATES = [1.7, 5.4, 9.2]
+/** Half her width on the flat plates that she is drawn with, inside `beamAt`. */
+function plateAt(x: number, y: number) {
+  const span = (list: number[], v: number) => {
+    let i = 0
+    while (i + 2 < list.length && v > list[i + 1]) i++
+    const [a, b] = [list[i], list[i + 1]]
+    return [a, b, (v - a) / (b - a)]
+  }
+  const [x0, x1, u] = span(XS, x)
+  const [y0, y1, v] = span(PLATES, y)
+  const low = beamAt(x0, y0) * (1 - u) + beamAt(x1, y0) * u
+  const high = beamAt(x0, y1) * (1 - u) + beamAt(x1, y1) * u
+  return low + (high - low) * v
+}
+
 /** Rows of round windows. They light up at night. */
 function portholes(stage: Stage) {
   const round = (b: Bag, x: number, y: number, side: number, r: number) => {
-    const lat = MID + side * (beamAt(x, y) + 0.05)
-    // Follows the flare of the bow and the tuck of the stern.
-    const lean = (beamAt(x + 1, y) - beamAt(x - 1, y)) / 2
     for (const [q, out, tint, pane] of [
       [r * 1.35, 0.03, '#d9b46a', false],
       [r, 0.07, '#ffdc92', true],
@@ -225,15 +238,9 @@ function portholes(stage: Stage) {
       b.phase = pane ? hash(x * 3 + y) : 0
       const v = [0, 1, 2, 3, 4, 5].map((k) => {
         const a = (k / 6) * Math.PI * 2
-        const dx = Math.cos(a) * q
-        return b.vert(
-          ...P(
-            x + dx,
-            lat + side * (lean * dx * side + out),
-            y + Math.sin(a) * q,
-          ),
-          ink(tint),
-        )
+        const [px, py] = [x + Math.cos(a) * q, y + Math.sin(a) * q]
+        const lat = MID + side * (plateAt(px, py) + 0.04 + out)
+        return b.vert(...P(px, lat, py), ink(tint))
       })
       for (let k = 1; k < 5; k++)
         if (side > 0) b.tri(v[0], v[k], v[k + 1])
@@ -243,7 +250,7 @@ function portholes(stage: Stage) {
   }
   for (const side of [-1, 1])
     for (const y of [4.1, 7.2])
-      for (let x = y > 6 ? 16.8 : 24; x < 130; x += 3.6) {
+      for (let x = y > 6 ? 19 : 24; x < 130; x += 3.6) {
         if (y > 6 && x > 88 && x < 112) continue
         const [near] = stage.plot.at(S + x)
         aboard(near, () => round(near, x, y, side, 0.52))
