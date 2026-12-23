@@ -42,7 +42,7 @@ function applyLive() {
   state.liveTune = true
   for (const k of state.karts)
     k.stats = gp.statsFor(
-      k.seat,
+      k.build ?? k.seat,
       state.seatClass?.[k.seat] ?? state.klass,
       state.tune,
     )

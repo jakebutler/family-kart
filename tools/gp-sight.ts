@@ -2,10 +2,13 @@
 // and notes which parts of the scenery reach the screen. Then looks at each
 // kart from all sides and notes which of its triangles do.
 import * as T from 'three'
+import { lookOf } from '../packages/contracts/crew'
+import { drivers } from '../packages/contracts/drivers'
 import { compileTrack } from '../packages/gp/track'
 import { COURSES } from '../packages/gp/courses'
 import { HORIZON } from '../packages/view/gp/chase'
 import { buildGpKart } from '../packages/view/gp/karts'
+import { pointsOf } from '../packages/view/gp/rig'
 import { reach } from '../packages/view/gp/land'
 import { plotCourse } from '../packages/view/gp/plot'
 import { capsOf } from '../packages/view/gp/quality'
@@ -399,24 +402,25 @@ function outside(points: Float32Array) {
 }
 
 /** Which triangles of one kart, at one level of detail, can be seen. */
-function kart(seat: number, detail: number) {
+const known = new Map<number, string>()
+
+/** A list for each joint of a kart, by the mark of its shape. */
+function kart(look: number, detail: number) {
   uHop.value = 0
-  const { geometry } = buildGpKart(seat, false, []).rig.meshes[detail]
-  const at = geometry.getAttribute('position')
+  const { geometry } = buildGpKart(look, false, true).rig.meshes[detail]
   const joints = geometry.getAttribute('skinIndex')
   const index = geometry.index!
-  const flags = new Uint8Array(index.count / 3)
+  const out: Record<string, string> = {}
   // Joints move, so only the joint itself can hide a triangle for good.
   for (let from = 0, to = 0; from < index.count; from = to) {
     const joint = joints.getX(index.getX(from))
     while (to < index.count && joints.getX(index.getX(to)) === joint) to += 3
-    const points = new Float32Array((to - from) * 3)
-    for (let i = from; i < to; i++)
-      for (let c = 0; c < 3; c++)
-        points[(i - from) * 3 + c] = at.getComponent(index.getX(i), c)
-    flags.set(outside(points), from / 3)
+    const points = pointsOf(geometry, from, to)
+    const mark = markOf(points)
+    if (!known.has(mark)) known.set(mark, writeShown(outside(points), []).bits)
+    out[mark] = known.get(mark)!
   }
-  return writeShown(flags, at.array)
+  return out
 }
 
 Object.assign(window, {
@@ -426,6 +430,8 @@ Object.assign(window, {
     survey,
     report,
     finish,
+    /** Every driver in every outfit. */
+    looks: drivers.flatMap((d, i) => d.outfits.map((_, o) => lookOf(i, o))),
     kart,
   },
 })

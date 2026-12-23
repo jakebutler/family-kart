@@ -3,12 +3,14 @@ import { buildOf, driverOf } from '../../contracts/crew'
 import { ROLL_TICKS } from '../../gp/physics'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart } from '../../gp/types'
+import type { Race } from '../../sim'
 import { type PartDetail, withDetail } from '../geometry'
-import { buildKart } from '../kart'
+import { buildKart, type Mood } from '../kart'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
+import { KART_SHOWN } from './kart-shown'
 import { ink } from './mesh'
 import { joint, Rig } from './rig'
-import type { Shown } from './shown'
+import type { ShownJoints } from './shown'
 import type { RoadSurface } from './surface'
 
 /** The bald eagle that lifts a lost kart back to the road. */
@@ -84,10 +86,10 @@ type Model = {
   flaps: T.Group[]
 }
 
-function model(look: number, detail: PartDetail): Model {
+function model(look: number, detail: PartDetail, holiday: boolean): Model {
   return withDetail(detail, () => {
     const who = driverOf(look)
-    const kart = buildKart(look, true)
+    const kart = buildKart(look, true, holiday)
     const root = new T.Group()
     root.add(kart.kart)
     kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
@@ -100,6 +102,10 @@ function model(look: number, detail: PartDetail): Model {
 }
 
 export type KartView = Model & {
+  look: number
+  mood: Mood
+  /** How glad the driver is to have finished, up to 1. */
+  cheer: number
   rig: Rig
   travel: number
   lastX: number
@@ -117,16 +123,20 @@ export type KartView = Model & {
 export function buildGpKart(
   look: number,
   phone: boolean,
-  shown: readonly Shown[] | undefined = undefined,
+  holiday = false,
+  shown: ShownJoints | undefined = KART_SHOWN,
 ): KartView {
   const levels: PartDetail[] = phone ? [1, 1, 2] : [0, 1, 2]
-  const models = levels.map((d) => model(look, d))
+  const models = levels.map((d) => model(look, d, holiday))
   return {
     ...models[0],
+    look,
+    mood: {},
+    cheer: 0,
     rig: new Rig(
       models[0].root,
       models.map((m) => m.root),
-      levels.map((d) => shown?.[d]),
+      shown,
       true,
     ),
     travel: 0,
@@ -140,6 +150,14 @@ export function buildGpKart(
     glide: 0,
     swim: 0,
   }
+}
+
+/** The winner jumps for joy. Everyone who gets home is happy. */
+export function cheerOf(race: Race, seat: number) {
+  const k = race.karts.find((o) => o.seat === seat)
+  if (!k || k.finish === null) return 0
+  const first = race.karts.every((o) => (o.finish ?? Infinity) >= k.finish!)
+  return first ? 1 : 0.55
 }
 
 const wheelCenter = new T.Vector3()
@@ -173,7 +191,7 @@ export function poseKart(
   const fx = Math.sin(k.yaw)
   const fz = -Math.cos(k.yaw)
   const ticks = Math.max(1, tick - view.lastTick)
-  const scale = KART_SCALE[k.seat] ?? 1
+  const scale = kart.kart.scale.x
   if (dist < 1.5 * ticks && k.mode !== 'rescue')
     view.travel += (dx * fx + dz * fz) / scale
   const yawRate = k.yawRate
@@ -277,7 +295,14 @@ export function poseKart(
     hub.rotation.z = fold * (hub.position.x > 0 ? 1 : -1)
     kart.spins[i].rotation.x = -view.travel / kart.radii[i]
   }
-  kart.animate(tick, v, steer * 0.5, k.boostTicks > 0 || k.starTicks > 0)
+  const stunt = k.trickPending || (k.trickKind > 0 && k.mode === 'air')
+  const hurt = k.mode === 'spin' || k.mode === 'squash' || k.shockTicks > 0
+  const mood = view.mood
+  mood.woe = hurt || k.mode === 'rescue' ? 1 : 0
+  mood.joy = hurt ? 0 : stunt || k.starTicks > 0 ? 1 : view.cheer
+  mood.air = flying ? 0.8 : k.mode === 'air' ? 1 : 0
+  const boost = k.boostTicks > 0 || k.starTicks > 0
+  kart.animate(tick, v, steer * 0.5, boost, mood)
   const open = smooth(Math.max(0, Math.min(1, view.glide)))
   view.glider.visible = open > 0.02
   view.glider.scale.set(

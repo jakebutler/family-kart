@@ -95,7 +95,15 @@ export function figure(parent: T.Object3D, b: Build): Figure {
           thick * 0.34,
           { x: Math.PI / 2 - 0.1, z: s * 0.2 },
         )
-      pen.ball(b.hand, x, -0.02, -reach - 0.03, thick * 1.12, thick * 1.05, 0.14)
+      pen.ball(
+        b.hand,
+        x,
+        -0.02,
+        -reach - 0.03,
+        thick * 1.12,
+        thick * 1.05,
+        0.14,
+      )
       pen.ball(b.hand, x - s * 0.08, 0.06, -reach - 0.02, 0.045, 0.06, 0.05)
     }),
   ) as [T.Group, T.Group]
@@ -109,10 +117,12 @@ export function figure(parent: T.Object3D, b: Build): Figure {
       root.rotation.x = woe * -0.14 + boost * 0.07 + air * 0.05
       // The head looks into a turn. Parked, it looks around.
       const calm = 1 - Math.min(1, pace * 6)
-      const glance = rise(0.55, 0.8, wave(t * 0.9)) - rise(0.6, 0.85, wave(t * 0.7 + 2))
+      const glance =
+        rise(0.55, 0.8, wave(t * 0.9)) - rise(0.6, 0.85, wave(t * 0.7 + 2))
       head.rotation.y =
         -turn * 0.34 + calm * glance * 0.45 + woe * 0.12 * wave(t * 5)
-      head.rotation.z = -turn * 0.1 + 0.02 * wave(t * 2.3) + joy * 0.12 * wave(t * 4.5 + 1)
+      head.rotation.z =
+        -turn * 0.1 + 0.02 * wave(t * 2.3) + joy * 0.12 * wave(t * 4.5 + 1)
       head.rotation.x =
         joy * 0.2 + boost * 0.1 - woe * 0.42 + 0.02 * wave(t * 3.1) - air * 0.06
       arms.forEach((arm, i) => {
@@ -177,7 +187,14 @@ export function eyes(
       if (look.iris) q.ball(dark, 0, -0.012, -0.03, 0.034, 0.05, 0.026)
       if (look.lash)
         for (const k of [0, 1])
-          q.rod(dark, [0.055, 0.07, 0], [0.115 + k * 0.012, 0.11 - k * 0.05, 0.02], 0.014, 0.004, 4)
+          q.rod(
+            dark,
+            [0.055, 0.07, 0],
+            [0.115 + k * 0.012, 0.11 - k * 0.05, 0.02],
+            0.014,
+            0.004,
+            4,
+          )
     })
     // The light comes from one side, so its glint is on that side of both.
     for (const s of [1, -1]) {
@@ -281,7 +298,10 @@ export function ear(f: Figure, s: number, e: EarShape) {
     // One ear twitches now and then.
     const twitch = Math.max(0, wave(t * 1.3 + s * 2) - 0.96) * 7 * wave(t * 40)
     g.rotation.set(
-      back + loose * (pace * 0.26 + boost * 0.2 + buzz) + woe * 0.75 - joy * 0.1,
+      back +
+        loose * (pace * 0.26 + boost * 0.2 + buzz) +
+        woe * 0.75 -
+        joy * 0.1,
       -s * round,
       -s * (out + woe * 0.5) +
         (turn - lag) * 0.5 * loose +
@@ -339,9 +359,13 @@ export function tail(
   f.moves.push(({ t, pace, turn, lag, joy, woe, air }) => {
     const beat = wave(t * (speed + joy * 9))
     const swing = wag * (1 + joy * 1.6) * (1 - woe)
-    base.rotation.x = -lift + woe * lift * 0.85 + pace * 0.12 + 0.03 * wave(t * 9)
-    base.rotation.y = side + beat * swing + (turn - lag) * 0.8 * loose + lag * 0.12
-    end.rotation.y = 0.8 * swing * wave(t * (speed + joy * 9) - 0.9) + (turn - lag) * 0.6 * loose
+    base.rotation.x =
+      -lift + woe * lift * 0.85 + pace * 0.12 + 0.03 * wave(t * 9)
+    base.rotation.y =
+      side + beat * swing + (turn - lag) * 0.8 * loose + lag * 0.12
+    end.rotation.y =
+      0.8 * swing * wave(t * (speed + joy * 9) - 0.9) +
+      (turn - lag) * 0.6 * loose
     end.rotation.x = -0.12 - air * 0.3 + 0.06 * wave(t * 7 - 1)
   })
   return { base, end }

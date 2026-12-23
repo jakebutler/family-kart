@@ -57,11 +57,12 @@ const ACTS: Record<
 
 type Kart = ReturnType<typeof buildGpKart>
 const karts = new Map<string, Kart>()
+/** Add 1000 to a look for its holiday trimmings. */
 function load(look: number, phone: boolean) {
   const key = look + (phone ? 'p' : '')
   let k = karts.get(key)
   if (!k) {
-    k = buildGpKart(look, phone)
+    k = buildGpKart(look % 1000, phone, look >= 1000)
     k.rig.addTo(scene)
     karts.set(key, k)
   }
@@ -107,13 +108,15 @@ Object.assign(window, {
         tris: k.rig.meshes.map((m) => m.geometry.drawRange.count / 3),
         all: k.rig.meshes.map((m) => m.geometry.index!.count / 3),
         joints: k.rig.meshes[0].skeleton.bones.length,
-        scale: KART_SCALE[buildOf(look)],
+        scale: KART_SCALE[buildOf(look % 1000)],
       }
     },
     /** Triangles of each joint of the full model, to see where they go. */
     joints(look: number, level: 0 | 1 | 2) {
       const out: [string, number][] = []
-      withDetail(level, () => buildKart(look, true)).kart.traverse((o) => {
+      withDetail(level, () =>
+        buildKart(look % 1000, true, look >= 1000),
+      ).kart.traverse((o) => {
         if (!(o instanceof T.Mesh) || !o.geometry.index) return
         const path: string[] = []
         for (let p = o.parent; p; p = p.parent)

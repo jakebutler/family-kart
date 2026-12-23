@@ -71,7 +71,7 @@ export const drivers: readonly Driver[] = [
     build: 0,
     joke: 'Thinks the finish line is a giant stick.',
     home: 'falls',
-    outfits: ['Red bandana'],
+    outfits: ['Red bandana', 'Park ranger'],
   },
   {
     key: 'clementine',
@@ -82,7 +82,7 @@ export const drivers: readonly Driver[] = [
     build: 2,
     joke: 'Udderly calm until the light turns green.',
     home: 'groves',
-    outfits: ['Overalls'],
+    outfits: ['Overalls', 'Pilot'],
   },
   {
     key: 'mochi',
@@ -93,7 +93,7 @@ export const drivers: readonly Driver[] = [
     build: 3,
     joke: 'Waves at everyone. Even the walls.',
     home: 'japantown',
-    outfits: ['Happi coat'],
+    outfits: ['Happi coat', 'Surfer'],
   },
   {
     key: 'jojo',
@@ -104,7 +104,7 @@ export const drivers: readonly Driver[] = [
     build: 2,
     joke: 'Would rather be napping. May already be.',
     home: 'shoreline',
-    outfits: ['Heart shades'],
+    outfits: ['Heart shades', 'Beach day'],
   },
   {
     key: 'gil',
@@ -115,7 +115,7 @@ export const drivers: readonly Driver[] = [
     build: 1,
     joke: 'This is your captain squawking.',
     home: 'aerospace',
-    outfits: ['Captain'],
+    outfits: ['Captain', 'Astronaut'],
   },
   {
     key: 'sage',
@@ -126,7 +126,7 @@ export const drivers: readonly Driver[] = [
     build: 1,
     joke: 'Runs 20 miles an hour. Drives because of snacks.',
     home: 'temecula',
-    outfits: ['Soccer kit'],
+    outfits: ['Soccer kit', 'Festival coat'],
   },
 ]
 

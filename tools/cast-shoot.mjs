@@ -15,7 +15,9 @@ const flag = (name, fallback) => {
   return i < 0 ? fallback : args[i + 1]
 }
 const out = args[0]
-const looks = flag('looks', '0,10,20,30,40,50,60,70,80,90').split(',').map(Number)
+const looks = flag('looks', '0,10,20,30,40,50,60,70,80,90')
+  .split(',')
+  .map(Number)
 const shots = flag('shots', 'race,front:idle,side,face:idle').split(',')
 const [w, h] = flag('size', '360x320').split('x').map(Number)
 const wide = flag('across', 'shots')
@@ -66,7 +68,14 @@ try {
   if (args.includes('--counts'))
     for (const look of looks) {
       const c = await page.evaluate((l) => window.castLab.counts(l), look)
-      console.log(look, c.tris.join('/'), 'of', c.all.join('/'), 'joints', c.joints)
+      console.log(
+        look,
+        c.tris.join('/'),
+        'of',
+        c.all.join('/'),
+        'joints',
+        c.joints,
+      )
     }
   if (args.includes('--joints'))
     for (const look of looks)

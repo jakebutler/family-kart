@@ -61,11 +61,13 @@ function blankProj(id: number): GpProjectile {
 
 function blankKart(
   seat: number,
+  build: number,
   klass: GpClass,
   tune: GpState['tune'],
 ): GpKart {
   return {
     seat,
+    build,
     x: 0,
     y: 0,
     z: 0,
@@ -108,7 +110,7 @@ function blankKart(
     gasOn3: 0,
     gasFirstAfter2: -1,
     wrongWayTicks: 0,
-    stats: statsFor(seat, klass, tune),
+    stats: statsFor(build, klass, tune),
     cloakTicks: 0,
     leapTicks: 0,
     hopCool: 0,
@@ -280,7 +282,7 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
   for (let i = 0; i < n; i++) {
     const seat = race.karts[i].seat
     const seatKlass = init.seatClass?.[seat] ?? klass
-    const k = blankKart(seat, seatKlass, tune)
+    const k = blankKart(seat, init.builds?.[seat] ?? seat, seatKlass, tune)
     const row = i < 2 ? 0 : 1
     const col = i % 2
     const back = 4 + row * 4.2

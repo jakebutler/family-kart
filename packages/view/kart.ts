@@ -4,6 +4,7 @@ import { HZ } from '../sim'
 import { ANIMALS } from './cast/animals'
 import { limb } from './cast/clay'
 import type { Beat } from './cast/figure'
+import { trimForHolidays } from './cast/festive'
 import { WARDROBE } from './cast/outfits'
 import { flames, helm, RIDES } from './cast/rides'
 
@@ -38,7 +39,7 @@ export type Mood = {
 const CALM: Mood = {}
 
 /** A driver in a kart. `look` says who, and in which outfit. */
-export function buildKart(look: number, rolling = false) {
+export function buildKart(look: number, rolling = false, holiday = false) {
   const who = driverOf(look)
   const ride = RIDES[who]
   const wear = WARDROBE[who][outfitOf(look)] ?? WARDROBE[who][0]
@@ -77,6 +78,7 @@ export function buildKart(look: number, rolling = false) {
   const figure = ANIMALS[who](seat, wear)
   wear.dress?.(figure)
   ride.parts?.(tub, figure.moves)
+  if (holiday) trimForHolidays(who, ride, figure, tub)
   const jets = limb(tub, 0, ride.jets[1], ride.jets[2], (c) =>
     flames(c, ride.jets),
   )

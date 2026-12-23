@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Bag, geometryOf } from './mesh'
-import { readShown, type Shown } from './shown'
+import { markOf, readBits, type ShownJoints } from './shown'
 import { ROUND_FOG } from './world'
 
 const white = new T.Color(1, 1, 1)
@@ -21,8 +21,8 @@ export class Rig {
   constructor(
     readonly root: T.Object3D,
     models: readonly T.Object3D[] = [root],
-    /** For each model, the triangles that can be seen from outside. */
-    outside: readonly (Shown | undefined)[] = [],
+    /** The triangles that can be seen from outside. */
+    outside?: ShownJoints,
     /** Shades each part by its own normals, instead of in flat facets. */
     smooth = false,
   ) {
@@ -55,10 +55,10 @@ export class Rig {
     const fill = this.skeleton.update.bind(this.skeleton)
     this.skeleton.update = () => {}
     this.fill = fill
-    for (const [i, list] of nodes.entries()) {
+    for (const list of nodes) {
       const ends: number[] = []
       const geo = bake(list, slot, ends, smooth)
-      this.trimmed &&= trim(geo, ends, outside[i])
+      this.trimmed = trim(geo, ends, outside) && this.trimmed
       this.ends.push(ends)
       const mesh = new T.SkinnedMesh(geo, this.material)
       mesh.bindMode = T.DetachedBindMode
@@ -209,22 +209,35 @@ function bake(
 }
 
 /** Leaves out the triangles that nothing outside can see. */
-function trim(geo: T.BufferGeometry, ends: number[], shown?: Shown) {
+function trim(geo: T.BufferGeometry, ends: number[], shown?: ShownJoints) {
+  if (!shown) return false
   const index = geo.index!.array
-  const flags = readShown(
-    shown,
-    geo.getAttribute('position').array,
-    index.length / 3,
-  )
-  if (!flags) return false
   const kept: number[] = []
-  let joint = 0
-  for (let i = 0; i <= index.length; i += 3) {
-    while (joint < ends.length && ends[joint] === i) ends[joint++] = kept.length
-    if (flags[i / 3]) kept.push(index[i], index[i + 1], index[i + 2])
-  }
+  let whole = true
+  let from = 0
+  ends.forEach((to, joint) => {
+    const bits = shown[markOf(pointsOf(geo, from, to))]
+    const flags = readBits(bits, (to - from) / 3)
+    whole &&= !!flags || from === to
+    for (let i = from; i < to; i += 3)
+      if (!flags || flags[(i - from) / 3])
+        kept.push(index[i], index[i + 1], index[i + 2])
+    from = to
+    ends[joint] = kept.length
+  })
   geo.setIndex(new T.BufferAttribute(Uint16Array.from(kept), 1))
-  return true
+  return whole
+}
+
+/** The corners of a stretch of triangles, one after the other. */
+export function pointsOf(geo: T.BufferGeometry, from: number, to: number) {
+  const index = geo.index!.array
+  const at = geo.getAttribute('position').array
+  const points = new Float32Array((to - from) * 3)
+  for (let i = from; i < to; i++)
+    for (let c = 0; c < 3; c++)
+      points[(i - from) * 3 + c] = at[index[i] * 3 + c]
+  return points
 }
 
 const paint = new T.MeshLambertMaterial({ vertexColors: true })

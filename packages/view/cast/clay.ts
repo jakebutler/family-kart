@@ -125,7 +125,13 @@ export class Clay {
   private size: number
 
   /** A pen that is moved, turned and scaled. */
-  at(x: number, y: number, z: number, turn: Turn = {}, scale: number | Triple = 1) {
+  at(
+    x: number,
+    y: number,
+    z: number,
+    turn: Turn = {},
+    scale: number | Triple = 1,
+  ) {
     const [a, b, c] = typeof scale === 'number' ? [scale, scale, scale] : scale
     const m = new T.Matrix4().compose(
       p3.set(x, y, z),
@@ -316,13 +322,20 @@ export class Clay {
         return j === 4 ? (r[4] ?? r[3]) : (r[j] as number)
       }
       return [0, 1, 2, 3, 4].map((j) => {
-        const [a, b, d, e] = [at(i - 1, j), at(i, j), at(i + 1, j), at(i + 2, j)]
+        const [a, b, d, e] = [
+          at(i - 1, j),
+          at(i, j),
+          at(i + 1, j),
+          at(i + 2, j),
+        ]
         if (straight) return b + (d - b) * t
         const v =
           b +
           0.5 *
             t *
-            (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a)))
+            (d -
+              a +
+              t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a)))
         return j > 2 ? Math.max(0, v) : v
       })
     }
@@ -345,7 +358,7 @@ export class Clay {
         const pow = (v: number) =>
           Math.sign(v) * Math.pow(Math.abs(v), 2 / square)
         const u = pow(Math.cos(t)) * r[3]
-        const v = pow(Math.sin(t)) * r[4] + cup * (u * u) / (r[3] || 1)
+        const v = pow(Math.sin(t)) * r[4] + (cup * (u * u)) / (r[3] || 1)
         at.push(
           r[0] + side.x * u + deep.x * v,
           r[1] + side.y * u + deep.y * v,
@@ -564,7 +577,11 @@ export class Clay {
       for (let k = 0; k < m; k++) {
         const a = (k / m) * Math.PI * 2
         const out = r + Math.cos(a) * thick
-        at.push(Math.sin(t) * out, Math.sin(a) * thick * flat, Math.cos(t) * out)
+        at.push(
+          Math.sin(t) * out,
+          Math.sin(a) * thick * flat,
+          Math.cos(t) * out,
+        )
         nor.push(
           Math.sin(t) * Math.cos(a),
           Math.sin(a) / flat,
@@ -599,8 +616,7 @@ export class Clay {
       return this
     }
     const half = [w / 2, h / 2, d / 2]
-    const cut =
-      partDetail() === 2 ? 0 : Math.min(r, w / 2.2, h / 2.2, d / 2.2)
+    const cut = partDetail() === 2 ? 0 : Math.min(r, w / 2.2, h / 2.2, d / 2.2)
     const at: number[] = []
     const nor: number[] = []
     const unit: number[] = []

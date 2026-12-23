@@ -62,6 +62,8 @@ export type Race = {
   spent?: Record<number, number>
   views?: number[]
   cpu?: number[]
+  /** Who drives each seat, and in what. Only pictures read this. */
+  looks?: number[]
   difficulty?: 'easy' | 'normal' | 'hard'
   hazards?: boolean
   seed: number
