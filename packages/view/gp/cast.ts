@@ -2,6 +2,7 @@ import * as T from 'three'
 import { hazardPoseLap } from '../../gp/hazards'
 import type { GpClass, GpHazardPose, GpTrack } from '../../gp/types'
 import { Rig } from './rig'
+import { CAST_REACH } from './shadow'
 import type { Frame } from './theme'
 
 /** A model that moves, in one draw call. */
@@ -143,7 +144,10 @@ export function stageCast(track: GpTrack, cast: Cast) {
         ball.radius = a.radius
         const far = Math.min(fogFar, a.reach ?? fogFar)
         const show = a.live && d < far && frustum.intersectsSphere(ball)
-        a.rig.show(!show ? -1 : d < detail || a.rig.meshes.length < 2 ? 0 : 1)
+        a.rig.show(
+          !show ? -1 : d < detail || a.rig.meshes.length < 2 ? 0 : 1,
+          d < CAST_REACH,
+        )
       }
     },
   }
