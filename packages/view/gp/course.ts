@@ -395,7 +395,7 @@ function roomFor(track: GpTrack, i: number, side: number) {
 export const spanAt = (theme: Theme, s: number): Span | undefined =>
   theme.spans?.find((b) => s >= b.s0 && s < b.s1)
 
-function verges({ track, land, plot }: Stage, theme: Theme) {
+function* verges({ track, land, plot }: Stage, theme: Theme): Steps<void> {
   const n = track.samples.length
   const skip = (s: number) =>
     theme.spans?.some((b) => s >= (b.v0 ?? b.s0) && s < (b.v1 ?? b.s1))
@@ -414,6 +414,7 @@ function verges({ track, land, plot }: Stage, theme: Theme) {
         )
       }
       for (let k = 0; k < rungs.length; k++) {
+        if (k % 100 === 0) yield 'verges'
         const i = k * step
         const p = track.samples[i]
         const q = track.samples[(i + step) % n]
@@ -1019,7 +1020,7 @@ export function* buildCourse(stage: Stage, theme: Theme): Steps<RoadSurface> {
   yield* road(stage, theme, surface)
   startLine(stage)
   yield 'road'
-  verges(stage, theme)
+  yield* verges(stage, theme)
   yield 'verges'
   rails(stage, theme)
   yield 'rails'
