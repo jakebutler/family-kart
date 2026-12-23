@@ -1,5 +1,6 @@
 // Trees, vineyards, and a hill with the street's name on it.
 import { ROSEMARY } from '../../../../gp/courses/rosemary'
+import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
 import { flower } from '../../plants'
@@ -126,13 +127,14 @@ function inPool(land: Stage['land'], x: number, z: number) {
 }
 
 /** Rows of vines on posts, from the north to the south of a field. */
-function vineyard(
+function* vineyard(
   stage: Stage,
   [x0, z0, x1, z1]: readonly number[],
   gap: number,
-) {
+): Generator<string, void> {
   const { land } = stage
-  for (let x = x0, r = 0; x < x1; x += gap, r++)
+  for (let x = x0, r = 0; x < x1; x += gap, r++) {
+    if (r % 4 === 3) yield 'vines'
     for (let z = z0; z < z1; z += 7) {
       const y = land.height(x, z)
       const end = land.height(x, z + 7)
@@ -174,6 +176,7 @@ function vineyard(
         b.home()
       }
     }
+  }
 }
 
 /** ROSEMARY ROW, in planks as tall as houses. */
@@ -228,7 +231,7 @@ function hill(stage: Stage) {
     stage.lamps.add(x, land.height(x, -216) + 6, -212, '#ffdca0', 26, 2)
 }
 
-export function plant(stage: Stage) {
+export function* plant(stage: Stage): Generator<string, void> {
   const { plot, land } = stage
   Object.assign(plot.turf, {
     density: 0.85,
@@ -261,31 +264,47 @@ export function plant(stage: Stage) {
       b.sway = b.phase = 0
     })
   }
-  let seed = grove.line({
-    density(p) {
-      if (p.s < R.steps + 10 || p.s >= R.patio) return 0
+  let seed = 1
+  const avenue = (s0: number, s1: number) => ({
+    density(p: GpSample) {
+      if (p.s < s0 || p.s >= s1) return 0
       if (p.s > 640 && p.s < 750) return 0
       return p.s > 826 && p.s < 1030 ? 0.3 : 0.62
     },
-    out: (p, _side, k) =>
+    out: (p: GpSample, _side: number, k: number) =>
       p.s > 1126
         ? 13 + hash(k * 3) * 5
         : p.s > 750 && p.s < 830
           ? 9 + hash(k * 3) * 9
           : 7 + hash(k * 3) * 10,
-    tree: (x, z, k) => tree(x, z, k, true),
+    tree: (x: number, z: number, k: number) => tree(x, z, k, true),
     gap: 5,
-  })
-  seed = grove.wood({
-    count: Math.round(stage.caps.woods * stage.caps.trees),
-    meadow: 0.35,
     seed,
-    near: 14,
-    far: 90,
-    gap: 6,
-    skip: (x, z) => OPEN.some((o) => inside(x, z, o)),
-    tree: (x, z, k) => tree(x, z, k, false),
   })
+  for (const [s0, s1] of [
+    [R.steps + 10, 380],
+    [380, 640],
+    [640, 890],
+    [890, 1020],
+    [1020, R.patio],
+  ]) {
+    seed = grove.line(avenue(s0, s1))
+    yield 'avenue'
+  }
+  // In parts: every tree looks for a free place, and that takes a while.
+  for (let part = 0; part < 5; part++) {
+    seed = grove.wood({
+      count: Math.round((stage.caps.woods * stage.caps.trees) / 5),
+      meadow: 0.35,
+      seed,
+      near: 14,
+      far: 90,
+      gap: 6,
+      skip: (x, z) => OPEN.some((o) => inside(x, z, o)),
+      tree: (x, z, k) => tree(x, z, k, false),
+    })
+    yield 'wood'
+  }
   // A row of cypresses behind the ballpark.
   for (let i = 0; i < 26; i++) {
     const [x, z] = i < 14 ? [214 + i * 9, -298] : [348, -290 + (i - 14) * 12]
@@ -297,10 +316,13 @@ export function plant(stage: Stage) {
       b.phase = 0
     })
   }
-  vineyard(stage, [264, -66, 334, 36], 6.4)
-  vineyard(stage, [116, -82, 198, 2], 6.4)
-  vineyard(stage, [92, 184, 170, 232], 6.4)
+  yield 'cypresses'
+  yield* vineyard(stage, [264, -66, 334, 36], 6.4)
+  yield* vineyard(stage, [116, -82, 198, 2], 6.4)
+  yield* vineyard(stage, [92, 184, 170, 232], 6.4)
+  yield 'vines'
   hill(stage)
+  yield 'hill'
   // Flowers at the foot of fences.
   for (const p of stage.track.samples) {
     if (p.i % 3 || p.level < 0 || p.s < 86 || p.s > R.patio - 8) continue

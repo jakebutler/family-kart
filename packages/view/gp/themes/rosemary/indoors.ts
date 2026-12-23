@@ -751,10 +751,13 @@ function picture(
   )
 }
 
-export function indoors(stage: Stage) {
+export function* indoors(stage: Stage): Generator<string, void> {
   crayons(stage)
+  yield 'crayons'
   rug(stage)
+  yield 'rug'
   trainTrack(stage)
+  yield 'trainTrack'
   const west = -W + 0.9
   const [L, R] = [-Math.PI / 2, Math.PI / 2]
   const put = (

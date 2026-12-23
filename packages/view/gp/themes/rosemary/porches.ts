@@ -464,7 +464,7 @@ function flowers(stage: Stage) {
   }
 }
 
-export function porches(stage: Stage) {
+export function* porches(stage: Stage): Generator<string, void> {
   // Jed's own work, on his own garage. The front looks to -z.
   prop(stage, 84, 0, FLOOR, 0, PI, (b, far) => {
     crooked(b, far, -20, -46.6, 10, 61.7, 3, 0.4)
@@ -483,6 +483,7 @@ export function porches(stage: Stage) {
     3.4,
   )
   drawings(stage)
+  yield 'drawings'
   const lawn = (s: number, lat: number, draw: Draw, scale: number, turn = 0) =>
     stage.stand(stage.site(s, lat), draw, scale, turn)
   for (const [s, lat, c, turn] of [
@@ -505,6 +506,7 @@ export function porches(stage: Stage) {
   lawn(114, -20, paddling, 1.5)
   lawn(236, -17, hula, 2)
   lawn(146, 21, hula, 1.9)
+  yield 'lawns'
   // A sale on the lawn: lamps, records, a rocking horse, one brother.
   const sale = stage.site(178, -15.4)
   stage.stand(

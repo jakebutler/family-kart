@@ -290,13 +290,18 @@ function flag(b: Bag, far: boolean, high: number, c: string, d: string) {
   b.sway = 0
 }
 
-function soccer(stage: Stage) {
+function* soccer(stage: Stage): Generator<string, void> {
   lines(stage)
   goal(stage)
+  yield 'goal'
   seats(stage, 272, -21, 30, 7)
+  yield 'seats'
   seats(stage, 306, -21, 30, 7)
+  yield 'seats'
   seats(stage, 278, 21, 26, 4, { roofed: false, full: 0.7 })
+  yield 'seats'
   seats(stage, 310, 21, 26, 4, { roofed: false, full: 0.7 })
+  yield 'seats'
   for (const s of [254, 290, 326])
     for (const lat of [-17, 17])
       stage.stand(
@@ -753,7 +758,7 @@ function outfield(stage: Stage) {
   })
 }
 
-function diamond(stage: Stage) {
+function* diamond(stage: Stage): Generator<string, void> {
   for (const [s, lat, name] of [
     [R.first, -13.4, 'FIRST BASE'],
     [R.second, -13.8, 'SECOND BASE'],
@@ -789,11 +794,17 @@ function diamond(stage: Stage) {
   })
   machine(stage)
   scoreboard(stage)
+  yield 'scoreboard'
   seats(stage, 452, 17.6, 30, 7)
+  yield 'seats'
   seats(stage, 484, 17.6, 24, 7)
+  yield 'seats'
   seats(stage, 560, 17.4, 30, 6)
+  yield 'seats'
   seats(stage, 594, 17.4, 26, 6)
+  yield 'seats'
   outfield(stage)
+  yield 'outfield'
   // Foul poles and flags along the wall.
   for (const [s, lat] of [
     [432, 14],
@@ -1119,12 +1130,17 @@ function runway(stage: Stage) {
   )
 }
 
-export function park(stage: Stage) {
+export function* park(stage: Stage): Generator<string, void> {
   batter(stage)
+  yield 'batter'
   runway(stage)
-  soccer(stage)
+  yield 'runway'
+  yield* soccer(stage)
+  yield 'soccer'
   dugout(stage)
-  diamond(stage)
+  yield 'dugout'
+  yield* diamond(stage)
+  yield 'diamond'
   const pitch = [200, PITCH_Z] as const
   const field = [272, -214] as const
   floodlight(stage, 260, 146, -168, pitch)

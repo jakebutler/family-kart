@@ -457,7 +457,7 @@ function lampPosts(stage: Stage) {
   }
 }
 
-function neighbours(stage: Stage) {
+function* neighbours(stage: Stage): Generator<string, void> {
   lampPosts(stage)
   const rows: [
     s: number,
@@ -496,6 +496,7 @@ function neighbours(stage: Stage) {
       2,
       4,
     )
+    yield 'villa'
   }
   const jump = stage.site(203, -20)
   stage.stand(jump, castle, 1.15, 0.25)
@@ -647,12 +648,17 @@ function flamingo(b: Bag) {
   b.tube('#23283a', 0, 1.98, 0.42, 0.07, 0, 1.84, 0.6, 0.03, 5)
 }
 
-export function street(stage: Stage) {
-  neighbours(stage)
+export function* street(stage: Stage): Generator<string, void> {
+  yield* neighbours(stage)
+  yield 'neighbours'
   lemonade(stage)
+  yield 'lemonade'
   overhead(stage)
+  yield 'overhead'
   chalk(stage)
+  yield 'chalk'
   clutter(stage)
+  yield 'clutter'
   const arch = stage.onRoad(156)
   stage.plot.at(156).forEach((b, level) => {
     // It reaches from the kerb to the edge of the gardens.
@@ -675,6 +681,7 @@ export function street(stage: Stage) {
   stage.notice(108, -11.6, 'ROSEMARY ROW', 5.4, 1.4, 'street', 4)
   stage.notice(166, 11.6, 'GARDENS: BOUNCE NICELY', 6, 1.6, 'wood', 4)
   stage.notice(148.5, 12.6, 'SLOW DOWN. OR DO NOT.', 5, 1.5, 'warn', 3)
+  yield 'signs'
   // Bushes along the kerb and round the gardens.
   for (let s = 104, i = 0; s < 246; s += 5, i++)
     for (const side of [-1, 1]) {

@@ -638,11 +638,16 @@ function garden(stage: Stage) {
   stage.stand(stage.site(1206, -20), (b, far) => pile(b, far, 9, 2, 1.3))
 }
 
-export function festive(stage: Stage) {
+export function* festive(stage: Stage): Generator<string, void> {
   home(stage)
+  yield 'home'
   row(stage)
+  yield 'row'
   sports(stage)
+  yield 'sports'
   flight(stage)
+  yield 'flight'
   water(stage)
+  yield 'water'
   garden(stage)
 }

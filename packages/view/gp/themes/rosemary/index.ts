@@ -61,19 +61,19 @@ export const rosemary: Theme = {
     return true
   },
   plant,
-  build(stage) {
-    house(stage)
-    indoors(stage)
-    street(stage)
-    porches(stage)
-    park(stage)
-    clay(stage)
-    sandbox(stage)
-    drain(stage)
-    creek(stage)
-    yard(stage)
-    kids(stage)
-  },
+  build: [
+    house,
+    indoors,
+    street,
+    porches,
+    park,
+    clay,
+    sandbox,
+    drain,
+    creek,
+    yard,
+    kids,
+  ],
   cast,
   fx,
   festive,

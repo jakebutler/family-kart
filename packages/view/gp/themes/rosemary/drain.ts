@@ -332,12 +332,15 @@ export function pier(stage: Stage, o: GpBlock) {
   })
 }
 
-export function drain(stage: Stage) {
+export function* drain(stage: Stage): Generator<string, void> {
   shell(stage)
+  yield 'shell'
   portal(stage, S0, 0, 12.9)
   portal(stage, S1, Math.PI, 12.2)
   heaps(stage)
+  yield 'heaps'
   roof(stage)
+  yield 'roof'
   const p = stage.onRoad(S0)
   stage.signs.add(
     'LOST BALLS THIS WAY',

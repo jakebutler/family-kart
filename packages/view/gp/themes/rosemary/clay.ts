@@ -264,9 +264,12 @@ function team(stage: Stage) {
     })
 }
 
-export function clay(stage: Stage) {
+export function* clay(stage: Stage): Generator<string, void> {
   rakes(stage)
+  yield 'rakes'
   bags(stage)
+  yield 'bags'
   cage(stage)
+  yield 'cage'
   team(stage)
 }

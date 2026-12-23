@@ -578,7 +578,7 @@ function mosaic(stage: Stage) {
 }
 
 /** Things that somebody will be missing. */
-export function finds(stage: Stage) {
+export function* finds(stage: Stage): Generator<string, void> {
   const put = (
     s: number,
     lat: number,
@@ -610,7 +610,9 @@ export function finds(stage: Stage) {
   stage.lamp({ ...gold, y: gold.y + 3 }, '#ffcf5a', 12, 1.6, 0)
   for (const [i, s] of [866, 906, 938, 976].entries())
     put(s, [-8.4, 4.2, -9.6, 4.6][i], boat(i), 0.4 - i * 0.25, 0.95, -0.1)
+  yield 'finds'
   mosaic(stage)
+  yield 'mosaic'
   // Marbles and flowers fill the edges of the way.
   for (let s = 860, i = 0; s < 1006; s += 4.6, i++) {
     const side = i % 2 ? 1 : -1

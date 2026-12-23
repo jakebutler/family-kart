@@ -438,7 +438,7 @@ function bridge(stage: Stage) {
 }
 
 /** What grows on the banks, floats on the water and lies on the bed. */
-function banks(stage: Stage) {
+function* banks(stage: Stage): Generator<string, void> {
   const { land } = stage
   const place = (
     s: number,
@@ -452,6 +452,7 @@ function banks(stage: Stage) {
     return at
   }
   for (let s = 830, i = 0; s < 1030; s += 3.4, i++) {
+    if (i % 15 === 14) yield 'reeds'
     const p = stage.sample(s)
     const l = reach(p, -1)
     const r = reach(p, 1)
@@ -503,6 +504,7 @@ function banks(stage: Stage) {
       near.kind = KIND.plain
     }
   }
+  yield 'reeds'
   // Sycamores lean over the water and close the roof.
   for (let s = 836, i = 0; s < 1030; s += 13, i++)
     for (const side of [-1, 1]) {
@@ -529,10 +531,13 @@ function banks(stage: Stage) {
     }
 }
 
-export function creek(stage: Stage) {
+export function* creek(stage: Stage): Generator<string, void> {
   bridge(stage)
-  banks(stage)
-  finds(stage)
+  yield 'bridge'
+  yield* banks(stage)
+  yield 'banks'
+  yield* finds(stage)
+  yield 'finds'
   // A tire swing.
   const p = stage.site(872, 21)
   const q = stage.site(872, 5)

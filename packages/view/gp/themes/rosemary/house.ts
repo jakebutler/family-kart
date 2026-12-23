@@ -572,12 +572,15 @@ function wings(stage: Stage) {
     stage.lamps.add(s * 7, FLOOR + 8, N - 8.8, '#ffb566', 17, 1.5)
 }
 
-export function house(stage: Stage) {
+export function* house(stage: Stage): Generator<string, void> {
   longWall(stage, -1)
   longWall(stage, 1)
   roofs(stage)
+  yield 'roofs'
   ends(stage)
+  yield 'ends'
   wings(stage)
+  yield 'wings'
   const { signs } = stage
   const over = (
     z: number,
