@@ -61,6 +61,7 @@ void main() {
 }`
 
 const FRAGMENT = `
+uniform float uNight;
 varying vec2 vAt;
 varying vec4 vTone;
 varying float vKind;
@@ -87,6 +88,8 @@ void main() {
     col = mix(col, vec3(1.0), min(1.0, s));
   } else a *= (1.0 - vAt.y * vAt.y) * (1.0 - abs(vAt.x));
   if (a < 0.012) discard;
+  // Dust and rain are dark at night. Sparks are not.
+  if (vKind < 0.5 || vKind > 1.5 && vKind < 3.5 || vKind > 4.5) col *= 1.0 - 0.6 * uNight;
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -165,6 +168,7 @@ export class Particles {
       uniforms: {
         ...T.UniformsUtils.clone(T.UniformsLib.fog),
         uTime: clock.uTime,
+        uNight: clock.uNight,
       },
     })
     this.mesh = new T.Mesh(this.geo, mat)
