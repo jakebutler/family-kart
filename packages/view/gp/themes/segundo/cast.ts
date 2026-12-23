@@ -575,6 +575,18 @@ function launch(phone: boolean) {
         p.z + Math.sin(f.t * 53) * shake,
       )
       root.rotation.x = -p.lean
+      // Sparks first, then all of it at once.
+      const hot = t === null ? 0 : ease(-1.4, 0.3, t)
+      for (let i = 0; i < 3; i++) {
+        const o = part(root, `flame${i}`)
+        o.visible = hot > 0.02
+        const lick = 1 + 0.16 * Math.sin(f.t * (31 + i * 9) + i * 2)
+        o.scale.set(
+          0.5 + 0.5 * hot,
+          Math.max(0.02, hot * lick),
+          0.5 + 0.5 * hot,
+        )
+      }
       a.at.set(p.x, p.y + 17, p.z)
       if (t === null || t > 2.4) return
       clock.live = true

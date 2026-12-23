@@ -75,30 +75,6 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
       const lean = p.lean
       const y = p.y + 1.4
       shells.add(
-        SHELL.column,
-        p.x,
-        y - 15 * hot,
-        p.z + lean * 6,
-        f.t,
-        2.2,
-        15 * hot,
-        2.2,
-        '#ff8a1e',
-        1,
-      )
-      shells.add(
-        SHELL.column,
-        p.x,
-        y - 9 * hot,
-        p.z + lean * 3,
-        -f.t,
-        1.4,
-        9 * hot,
-        1.4,
-        '#ffe79a',
-        1,
-      )
-      shells.add(
         SHELL.bubble,
         p.x,
         y - 1,
@@ -125,8 +101,9 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         motes.add(
           EXHAUST,
           p.x + (Math.random() - 0.5) * 3,
-          y - 8,
-          p.z + lean * 5,
+          // Below the flames, so that they stay bright.
+          Math.max(PAD.y, y - 17),
+          p.z + lean * 9,
           (Math.random() - 0.5) * 4,
           -3,
           (Math.random() - 0.5) * 4,

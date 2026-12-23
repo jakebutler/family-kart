@@ -573,6 +573,34 @@ export function rocket(far: boolean) {
       8,
     )
   }).name = 'body'
+  // Three flames in one another, each a joint so that they can flicker. They
+  // hang from the engine and are as tall as a house.
+  const flames: [string, number, number][] = [
+    ['#ff5a1a', 3, 21],
+    ['#ff9a1e', 2.2, 15],
+    ['#fff0a8', 1.4, 9],
+  ]
+  flames.forEach(([color, r, long], i) => {
+    joint(root, 0, 1.7, 0, (b) => {
+      b.glow = 1
+      lathe(
+        b,
+        color,
+        0,
+        0,
+        0,
+        [
+          [0.01, -long],
+          [r * 0.42, -long * 0.72],
+          [r * 0.92, -long * 0.36],
+          [r, -long * 0.16],
+          [r * 0.62, 0],
+        ],
+        far ? 6 : 10,
+      )
+      b.glow = 0
+    }).name = `flame${i}`
+  })
   return root
 }
 
