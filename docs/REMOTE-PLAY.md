@@ -63,6 +63,8 @@ curl --fail https://kart.example.org/health
 
 [render.yaml](../render.yaml) describes the same private relay as a Render web service. Render's proxy terminates HTTPS and sets `X-Forwarded-Proto`, so there is no Caddy step. `KART_LISTEN_HOST=0.0.0.0` lets the proxy reach the instance and `KART_CLIENT_IP_HEADER=x-forwarded-for` keys the sign-in limit to each visitor. Set `KART_REMOTE_ORIGIN` to the service's exact `https://<name>.onrender.com` origin and `KART_HOST_KEY` to fresh `openssl rand -hex 32` output as secret environment variables in the dashboard. Do not set a health check path: health probes skip the proxy headers and receive 403.
 
+A push to the service's branch deploys by itself only if Render's GitHub app has access to this repository. Without it, a deploy started by hand still works because the repository is public, but pushes are silently ignored. Check the live commit on the Render dashboard after pushing.
+
 On the free plan the service sleeps after 15 idle minutes and takes about a minute to wake. Render may also restart it at any time. A restart signs everyone out and ends the room, so open the root again and create a new one. Choose the region closest to the players. Every steer and phone camera frame makes a round trip through it.
 
 ## Run a private race
