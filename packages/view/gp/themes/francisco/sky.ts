@@ -1,3 +1,4 @@
+import { SKIES } from '../../skies'
 import type { LapSky } from '../../sky'
 import type { Theme } from '../../theme'
 
@@ -32,42 +33,37 @@ const laps: LapSky[] = [
     hemiSky: '#ffd2c4',
     hemiGround: '#8d5a7a',
     // The flight off the roof heads straight for it.
-    at: [203, 9],
+    at: [203, 11],
     cloud: '#ff9a9a',
     cover: 0.5,
     rain: 0,
     sunPower: 2.7,
     hemiPower: 1.55,
+    night: 0.35,
+    exposure: 1.05,
+    bloom: 1.2,
+    saturation: 1.12,
   },
   {
-    zenith: '#0d1238',
-    horizon: '#3a3f8c',
-    fog: '#262b62',
-    near: 60,
+    ...SKIES.night,
+    zenith: '#0d1246',
+    horizon: '#4a4a9c',
+    fog: '#33387c',
+    near: 50,
     far: 300,
-    sun: '#a9bcff',
-    hemiSky: '#6a74c8',
-    hemiGround: '#5a3f66',
-    at: [230, 42],
-    cloud: '#4a4f9a',
+    hemiSky: '#7d86dc',
+    hemiGround: '#4c3d70',
+    at: [150, 38],
+    cloud: '#5a5aa4',
     cover: 0.3,
-    rain: 0,
-    sunPower: 1.1,
-    hemiPower: 1.35,
   },
 ]
 
 const horizon = `
-  float night = 1.0 - smoothstep(0.02, 0.09, uZenith.g);
+  float night = uNight;
   // The bay lies to the west, the city everywhere else.
   float west = smoothstep(0.02, 0.12, az) * (1.0 - smoothstep(0.36, 0.46, az));
   if (night > 0.01) {
-    vec3 cell = d * 110.0;
-    vec3 grid = floor(cell);
-    float h = fract(sin(dot(grid, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    float dotted = smoothstep(0.42, 0.08, length(fract(cell) - 0.5));
-    float blink = 0.6 + 0.4 * sin(uTime * (1.0 + h * 40.0) + h * 900.0);
-    col += vec3(0.95, 0.95, 1.0) * step(0.988, h) * dotted * blink * night * smoothstep(0.05, 0.3, d.y);
     // Fireworks over the water.
     for (int i = 0; i < 4; i++) {
       float n = float(i);

@@ -112,7 +112,7 @@ function bay(b: Bag, far: boolean, n: number, upper: boolean, tall: number) {
     false,
   )
   if (far) {
-    b.glow = 0.5
+    b.glow = 0.22
     b.box(LAMP, 0.1, 3.1, 0.06, 3.4, 3.2, 0.14)
     b.glow = 0
     return
@@ -140,7 +140,7 @@ function bay(b: Bag, far: boolean, n: number, upper: boolean, tall: number) {
         z,
       )
     disc(2.1, 0.16, frame)
-    b.glow = 0.55
+    b.glow = 0.24
     disc(1.8, 0.2, upper ? '#ffc27a' : LAMP)
     b.glow = 0
     for (const [x, t] of [
@@ -163,7 +163,7 @@ function bay(b: Bag, far: boolean, n: number, upper: boolean, tall: number) {
   } else {
     // Sliding paper doors.
     b.box(frame, 0.1, 3.15, 0.08, 4.1, 4.1, 0.2)
-    b.glow = 0.55
+    b.glow = 0.24
     b.box(kind === 3 ? '#ffc27a' : LAMP, 0.1, 3.15, 0.14, 3.7, 3.7, 0.16)
     b.glow = 0
     for (let i = -1; i < 2; i++)
@@ -180,7 +180,7 @@ function bay(b: Bag, far: boolean, n: number, upper: boolean, tall: number) {
   }
   for (const x of [-1.5, 0.1, 1.7]) {
     b.box(frame, x, 9.6, 0.05, 1, 1.1, 0.12)
-    b.glow = 0.5
+    b.glow = 0.22
     b.box(LAMP, x, 9.6, 0.1, 0.76, 0.86, 0.1)
     b.glow = 0
   }
@@ -234,7 +234,7 @@ function base(stage: Stage) {
           false,
         )
         b.box('#5b3226', 0, h / 2, 0.1, 3.4, h, 0.3)
-        b.glow = 0.55
+        b.glow = 0.24
         b.box(LAMP, 0, h / 2 - 0.1, 0.18, 2.8, h - 0.6, 0.26)
         b.glow = 0
         if (dim) return
@@ -243,7 +243,7 @@ function base(stage: Stage) {
         b.box('#5b3226', 0, h * 0.6, 0.3, 2.9, 0.12, 0.1)
         if (tall > 8) {
           b.box('#5b3226', 0, tall - 2, 0.1, 3, 1.7, 0.3)
-          b.glow = 0.5
+          b.glow = 0.22
           b.box(LAMP, 0, tall - 2, 0.2, 2.5, 1.2, 0.26)
           b.glow = 0
         }
@@ -477,7 +477,7 @@ function crown(stage: Stage) {
         Math.sin(turn + Math.PI / posts),
         Math.cos(turn + Math.PI / posts),
       ]
-      b.glow = 0.6
+      b.glow = 0.24
       b.box(LAMP, s2 * r, y0 + h * 0.44, c2 * r, r * 0.26, h * 0.5, 0.5, {
         y: turn + Math.PI / posts,
       })

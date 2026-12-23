@@ -57,10 +57,10 @@ export function lantern(
   tall = 1.25,
 ) {
   const h = r * tall
-  b.glow = 0.62
+  b.glow = 0.4
   if (far) b.box(color, x, y - h, z, r * 1.5, h * 1.8, r * 1.5)
   else {
-    ball(b, (j) => (j % 2 ? color : color), x, y - h, z, r, h, 8, 4)
+    ball(b, color, x, y - h, z, r, h, 8, 4)
     b.glow = 0
     b.box('#3a2430', x, y - 0.06, z, r * 0.9, 0.16, r * 0.9)
     b.box('#3a2430', x, y - h * 2 + 0.02, z, r * 0.8, 0.14, r * 0.8)
