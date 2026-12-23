@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { keyed } from '../../../../gp/track'
 import { reach } from '../../land'
 import type { Stage } from '../../stage'
 import { bar, CORAL, MAT, TURQ, WHITE } from './kit'
-import { type Bent, bulbs, lattice, type Room, trough } from './timber'
+import { type Bent, bulbs, lattice, type Room, soffit, trough } from './timber'
 
 /** Roads that pass below another: is there room for a post here? */
 export function roomIn({ track }: Stage): Room {
@@ -143,6 +144,29 @@ export function coaster(stage: Stage) {
   bulbs(stage, 106, 364, 4, ['#ffe7a0', '#ffd0dc'])
   bulbs(stage, 368, 520, 6, ['#7ff0f0', '#ffe7a0'])
   twinTrack(stage)
+  // The high track, and the two raised lanes farther on.
+  const [high, sun, pier] = stage.track.decks
+  soffit(stage, high, '#a98a68')
+  soffit(stage, sun, '#d8cbb2', false)
+  soffit(stage, pier, '#8f6f50')
+  const mid = (high.lat0 + high.lat1) / 2
+  const wide = (high.lat1 - high.lat0) / 2 - 0.4
+  lattice(
+    stage,
+    bentsOf(stage, high.s0 + 4, high.s1 - 3, 7).map((b) => {
+      const rise = keyed(high.rise, b.s)
+      return {
+        ...b,
+        x: b.x + b.rx * mid,
+        y: b.y + rise,
+        z: b.z + b.rz * mid,
+        l: wide,
+        r: wide,
+        tilt: 0,
+      }
+    }),
+    { free, posts: 2, spread: 1.4 },
+  )
 }
 
 export { bentsOf }

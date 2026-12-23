@@ -483,8 +483,10 @@ function paddock(stage: Stage) {
   }
   for (const [i, s] of [1126, 1160, 1208].entries()) {
     const p = stage.sample(s)
-    const l = off(p, -16.5, 8.5)
-    const r = off(p, 16.5, 8.5)
+    // The first one hangs above whoever comes down from the sky.
+    const up = i ? 8.5 : 14
+    const l = off(p, -16.5, up)
+    const r = off(p, 16.5, up)
     const [near, far] = stage.plot.at(s)
     stringLights(near, l, r, {
       sag: 1.2,
@@ -501,7 +503,7 @@ function paddock(stage: Stage) {
         b.tube(
           WHITE,
           e[0],
-          e[1] - 9,
+          e[1] - up - 0.5,
           e[2],
           0.2,
           e[0],

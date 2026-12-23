@@ -303,6 +303,8 @@ function words(stage: Stage) {
   for (let s = 164, i = 0; s < 252; s += 8, i++) {
     const p = stage.sample(s)
     const [x, y, z] = off(p, p.rightW + 1.1)
+    // The camera needs a clear view.
+    if (s > 218 && s < 244) continue
     plot.both(s, (b) => {
       b.box(WHITE, x, y + 2.6, z, 0.16, 6.4, 0.16)
       b.sway = 0.35

@@ -340,7 +340,7 @@ function foam(stage: Stage) {
       b.kind = MAT.plain
       b.sway = 0.5
       b.phase = hash(seed)
-      b.glow = 0.3
+      b.glow = 0.5
       ball(
         b,
         hash(seed * 3) > 0.35 ? '#ffffff' : '#dcfbf7',
@@ -375,7 +375,7 @@ function foam(stage: Stage) {
       ]
     })
     stage.plot.at(s).forEach((b, level) => {
-      b.glow = 0.3
+      b.glow = 0.5
       pipe(
         b,
         hash(seed * 5) > 0.3 ? '#ffffff' : '#c9f7f2',

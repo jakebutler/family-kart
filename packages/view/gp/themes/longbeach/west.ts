@@ -24,6 +24,7 @@ const [EAST, WEST] = [-156, -268]
 
 /** The town beyond the park: streets, gardens, and a pool in every other one. */
 export function town(stage: Stage) {
+  avenue(stage)
   for (const [j, n] of STREETS.entries()) {
     street(stage, n)
     for (let x = EAST - 12, i = j * 20; x > WEST; x -= 19, i++)
@@ -87,6 +88,30 @@ function street(stage: Stage, n: number) {
       if (!far)
         b.box(CREAM, x - 7, (y(x) + y(x - step)) / 2 + 0.03, -n, 4, 0.05, 0.3)
     })
+  }
+}
+
+/** The avenue along the park, with palms down its middle. */
+function avenue(stage: Stage) {
+  const x = EAST + 11
+  for (let n = 6; n < 200; n += 14) {
+    const y = (q: number) => stage.land.height(x, -q) + 0.14
+    const mid = spot(stage, x, n + 7)
+    stage.plot.at(mid.s).forEach((b) => {
+      b.kind = MAT.road
+      flat(
+        b,
+        '#8d93a3',
+        [x - 5, y(n), -n],
+        [x + 5, y(n), -n],
+        [x - 5, y(n + 14), -n - 14],
+        [x + 5, y(n + 14), -n - 14],
+      )
+      b.kind = MAT.plain
+    })
+    const at = spot(stage, x, n)
+    if (stage.land.nearest(at.x, at.z).d > 4)
+      stage.stand(at, (b, far) => palm(b, far, 10 + hash(n) * 4, n))
   }
 }
 

@@ -474,6 +474,7 @@ export function beach(stage: Stage) {
 
 /** An inflatable pool on the sand, for a whale who came for the day. */
 export function pool(b: Bag, far: boolean) {
+  b.kind = MAT.plain
   const n = far ? 12 : 24
   for (const [j, y] of [0.7, 1.9].entries()) {
     const tube = far ? 4 : 7

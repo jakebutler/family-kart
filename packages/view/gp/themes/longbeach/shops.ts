@@ -64,6 +64,66 @@ export type Shop = {
 export const BAND = 4.7
 
 /** One shop of the street. Its front stands on z = 0 and looks along +z. */
+/** Backs and side walls, which people see from the coaster and the sky. */
+function behind(b: Bag, far: boolean, o: Shop, d: number) {
+  const { w, h, trim, tile } = o
+  const seed = w * 3.7 + h
+  // A big round painting on each side.
+  const rings = [tile, '#fff4dc', o.neon]
+  for (const s of [-1, 1])
+    for (let j = 0; j < (far ? 2 : 3); j++) {
+      const r = Math.min(d * 0.4, h * 0.42) * (1 - j * 0.3)
+      const x = s * (w / 2 + 0.01 + j * 0.02)
+      b.tube(
+        rings[j],
+        x,
+        h * 0.5,
+        -d / 2,
+        r,
+        x + s * 0.05,
+        h * 0.5,
+        -d / 2,
+        r,
+        far ? 8 : 14,
+      )
+    }
+  b.box(trim, 0, h - 0.7, -d - 0.05, w + 0.1, 0.7, 0.14)
+  b.box(tile, 0, 0.5, -d - 0.05, w + 0.1, 1, 0.14)
+  const n = Math.max(2, Math.floor(w / 3.4))
+  b.kind = MAT.glass
+  for (let y = 2.4; y < h - 1.6; y += 3)
+    for (let i = 0; i < n; i++) {
+      if (far && i % 2) continue
+      b.phase = hash(seed + i * 5 + y)
+      const x = -w / 2 + ((i + 0.5) * w) / n
+      b.box('#ffd08a', x, y, -d - 0.06, 1.5, 1.5, 0.12)
+    }
+  b.phase = 0
+  b.kind = MAT.plain
+  if (far) return
+  for (let y = 2.4; y < h - 1.6; y += 3)
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + ((i + 0.5) * w) / n
+      b.box(i % 2 ? CREAM : trim, x, y - 0.95, -d - 0.2, 1.9, 0.24, 0.5)
+    }
+  // An air conditioner that drips, and boxes on the roof.
+  b.box('#cfd6dc', w * 0.2, h + 0.7, -d * 0.7, 1.8, 1.4, 1.6)
+  b.box('#8a94a0', w * 0.2, h + 1.42, -d * 0.7, 1.3, 0.1, 1.1)
+  b.tube(
+    '#b9c1c9',
+    -w * 0.25,
+    h,
+    -d * 0.6,
+    0.35,
+    -w * 0.25,
+    h + 1.8,
+    -d * 0.6,
+    0.35,
+    7,
+  )
+  b.cone('#b9c1c9', -w * 0.25, h + 1.9, -d * 0.6, 0.6, 0.5, 7)
+}
+
 export function shop(b: Bag, far: boolean, o: Shop) {
   const { w, h, wall, trim } = o
   const d = o.d ?? 9
@@ -73,6 +133,7 @@ export function shop(b: Bag, far: boolean, o: Shop) {
   // The band for the name, a little proud of the wall.
   b.box(trim, 0, BAND, 0.1, w + 0.2, 1.7, 0.3)
   crown(b, far, o)
+  behind(b, far, o, d)
   if (far) {
     b.kind = MAT.glass
     b.box('#ffd98a', 0, 1.9, 0.06, w - 1.6, 2.4, 0.1)

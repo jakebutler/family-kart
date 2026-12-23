@@ -1,4 +1,5 @@
-import type { GpSample } from '../../../../gp/types'
+import { keyed } from '../../../../gp/track'
+import type { GpDeck, GpSample } from '../../../../gp/types'
 import { beam } from '../../course'
 import { reach } from '../../land'
 import { type Bag, hash, ink } from '../../mesh'
@@ -211,15 +212,10 @@ export function bulbs(
       const lat = side * (reach(p, side) + 0.25)
       const [b, far] = stage.plot.at(s)
       for (const bag of i % 2 ? [b] : [b, far]) {
+        const [x, y, z] = [p.x - p.nx * lat, p.y - p.ny * lat, p.z - p.nz * lat]
+        if (bag === b) bag.box(WHITE, x, y + up - 0.5, z, 0.1, 0.9, 0.1)
         bag.glow = 1
-        bulb(
-          bag,
-          colors[i % colors.length],
-          p.x - p.nx * lat,
-          p.y - p.ny * lat + up,
-          p.z - p.nz * lat,
-          0.2,
-        )
+        bulb(bag, colors[i % colors.length], x, y + up, z, 0.17)
         bag.glow = 0
       }
     }
@@ -250,3 +246,48 @@ export function bulb(
 }
 
 export const rough = (n: number) => hash(n)
+
+/** The boards that you see when you look up at a raised lane. */
+export function soffit(stage: Stage, d: GpDeck, under: string, white = true) {
+  const tone = ink(under)
+  for (let s = d.s0; s < d.s1; s += 3) {
+    const e = Math.min(d.s1, s + 3)
+    const [p, q] = [stage.sample(s), stage.sample(e)]
+    const [h0, h1] = [keyed(d.rise, s), keyed(d.rise, e)]
+    if (Math.max(h0, h1) < 0.6) continue
+    const at = (b: Bag, r: GpSample, h: number, lat: number) =>
+      b.vert(
+        r.x - r.nx * lat,
+        r.y - r.ny * lat + h - 0.34,
+        r.z - r.nz * lat,
+        tone,
+        0.8,
+      )
+    stage.plot.both(s, (b) => {
+      b.kind = MAT.wood
+      b.quad(
+        at(b, p, h0, d.lat1),
+        at(b, p, h0, d.lat0),
+        at(b, q, h1, d.lat1),
+        at(b, q, h1, d.lat0),
+      )
+      if (white)
+        for (const [lat, side] of [
+          [d.lat0, -1],
+          [d.lat1, 1],
+        ] as const)
+          beam(
+            b,
+            { ...p, y: p.y + h0 },
+            { ...q, y: q.y + h1 },
+            lat - side * 0.4,
+            lat - side * 0.4,
+            -0.95,
+            -0.34,
+            0.3,
+            WHITE,
+          )
+      b.kind = MAT.plain
+    })
+  }
+}
