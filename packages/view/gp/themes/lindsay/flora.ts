@@ -449,7 +449,8 @@ export function plant(stage: Stage) {
 
   // Live oaks on the golden slopes, and big shade trees in town.
   for (let i = 0; i < 70; i++) {
-    const e = 318 + hash(i * 3.7) * 110
+    // The ground ends 150 m beyond the road.
+    const e = land.x1 + 62 + hash(i * 3.7) * 76
     const n = -150 + hash(i * 5.3) * 360
     const s = land.nearest(e, -n).p.s
     const y = land.height(e, -n)

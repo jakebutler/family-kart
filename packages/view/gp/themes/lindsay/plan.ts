@@ -106,6 +106,8 @@ export const KEEP: readonly [number, number, number, number][] = [
   [172, 46, 214, 82],
   // The heart of flowers, and the view of it.
   [58, 74, 100, 104],
+  // Below the mouth of the flume.
+  [48, 52, 92, 76],
   // The farm's water pump and its tank.
   [12, -138, 34, -114],
   // The world's largest olive.

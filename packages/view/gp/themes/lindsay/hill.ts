@@ -61,7 +61,7 @@ function pool(
   const hub = b.vert(...onto(stage, s, lat, up), c)
   const rim = Array.from({ length: n }, (_, k) => {
     const a = (k / n) * Math.PI * 2
-    const r = 0.62 + 0.55 * hash(seed + k * 1.7)
+    const r = 0.82 + 0.3 * hash(seed + k * 1.7) - (k % 3 ? 0 : 0.14)
     return b.vert(
       ...onto(
         stage,
@@ -81,7 +81,7 @@ export function splat(stage: Stage, s: number, lat: number, r: number) {
   stage.plot.at(s).forEach((b, level) => {
     b.kind = KIND.plain
     b.glow = 0.05
-    pool(b, stage, s, lat, r * 1.25, r, '#f27a12', seed, level ? 6 : 11, 0.05)
+    pool(b, stage, s, lat, r * 1.25, r, '#f27a12', seed, level ? 7 : 15, 0.05)
     pool(b, stage, s, lat, r * 0.6, r * 0.5, '#ffae2e', seed + 9, 6, 0.065)
     if (level) return
     for (let i = 0; i < 4; i++) {

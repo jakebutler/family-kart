@@ -510,6 +510,27 @@ export function festive(stage: Stage) {
     }
   }
 
+  // Garlands of light under the old trees on the hill.
+  for (const s of [312, 390, 452]) {
+    const p = stage.sample(s)
+    stage.plot.at(s).forEach((b, level) => {
+      b.place(p.x, p.y, p.z, p.yaw)
+      const n = level ? 9 : 27
+      for (let i = 0; i < n; i++) {
+        const x = (i / (n - 1) - 0.5) * 25
+        const y = 10.2 - (x / 12.5) ** 2 * 2.4 + Math.sin(i * 1.7) * 0.35
+        bulb(
+          b,
+          MIXED[i % 5],
+          x,
+          y,
+          2.6 + Math.sin(i) * 0.3,
+          level ? 0.32 : 0.22,
+        )
+      }
+      b.home()
+    })
+  }
   // Candy canes round the first corner and the olive bend, and flags of light.
   const canes: [number, number][] = []
   for (let s = 110; s < 158; s += 8) canes.push([s, -1])

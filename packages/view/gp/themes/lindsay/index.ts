@@ -112,6 +112,8 @@ function look(): (p: GpSample) => Look {
   }
   const crate: Look = {
     kind: KIND.wood,
+    // Swept clean on the frosty night, so that its arrows can be read.
+    glow: 0.05,
     paint: (p, u) => {
       // Arrows run up to the lip.
       const v = (p.s + Math.abs(u) * 6) % 9
@@ -315,7 +317,7 @@ export const lindsay: Theme = {
       return { color: pick(GRASS, seed), kind: KIND.leaf }
     // Bare tilled earth between the rows, golden grass on open ground.
     if (fieldAt(e, n, 3) && !keptFree(e, n))
-      return { color: pick(TILTH, seed), kind: KIND.rock }
+      return { color: pick(TILTH, seed), kind: KIND.sand }
     // The banks of the canal are the only green ones out here.
     if (d < 14 && e < -40 && y < 3 && n > -90)
       return { color: pick(GRASS, seed), kind: KIND.leaf }

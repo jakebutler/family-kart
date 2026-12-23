@@ -1062,6 +1062,21 @@ export function siphon(stage: Stage, block: GpBlock) {
     stage.plot.both(s, (b) => {
       b.glow = 0.9
       ball(b, c, x, 5.9, z, 0.24, undefined, 5, 3)
+      // Portholes low on the side that drivers pass.
+      const out = block.lat0 + 0.35
+      b.glow = 0.7
+      if (s % 8 < 4)
+        ball(
+          b,
+          '#9ffff0',
+          p.x - p.nx * out,
+          2.3,
+          p.z - p.nz * out,
+          0.62,
+          undefined,
+          8,
+          4,
+        )
       b.glow = 0
     })
     if ((s - s0) % 12 === 2) stage.lamps.add(x, 7.4, z, '#8ff0e6', 9, 1.1)

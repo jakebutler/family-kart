@@ -1418,7 +1418,18 @@ const patch =
         b.tri(w[0], w[1], w[3])
         b.tri(w[0], w[3], w[2])
       }
-      if (far || !shiny) return
+      if (!shiny) return
+      // Crystals along the edge, so that it is seen from far away.
+      b.glow = 0.3
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * TAU + hash(seed + k)
+        const h = 0.35 + hash(seed * 2 + k) * 0.55
+        const [x, z] = [Math.cos(a) * wide * 0.5, Math.sin(a) * long * 0.5]
+        b.cone(k % 2 ? '#d6f1ff' : WHITE, x, 0, z, 0.2, h, 4, k, 1)
+        b.cone('#bfe6ff', x + 0.24, 0, z + 0.1, 0.13, h * 0.6, 4, k * 2, 1)
+      }
+      b.glow = 0
+      if (far) return
       // Scratches of light.
       for (let k = 0; k < 7; k++) {
         const x = (hash(seed + k * 3) - 0.5) * wide * 0.6
@@ -1887,12 +1898,14 @@ export function cast(stage: Stage, phone: boolean): Cast {
     orange: {
       make: monster(ORANGES, true),
       radius: ORANGES * 1.5,
+      lens: ORANGES + 2.6,
       reach: 190,
       play: tumble,
     },
     baby: {
       make: monster(1.05, false),
       radius: 1.6,
+      lens: 3,
       reach: 120,
       play: tumble,
     },
@@ -1920,6 +1933,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
       },
       radius: 2.2,
       reach: 110,
+      lens: 3.4,
       play: tumble,
     },
     ducks: {
@@ -1938,10 +1952,17 @@ export function cast(stage: Stage, phone: boolean): Cast {
         }
       },
     },
-    tire: { make: rolling(1.3, tire), radius: 2, reach: 170, play: spin },
+    tire: {
+      make: rolling(1.3, tire),
+      radius: 2,
+      lens: 3.6,
+      reach: 170,
+      play: spin,
+    },
     olive: {
       make: rolling(2.4, greenOlive),
       radius: 4,
+      lens: 5.4,
       reach: 190,
       play: spin,
     },
@@ -2036,7 +2057,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     },
     spray: { make: rainbow, radius: 11, reach: 110 },
     ice: {
-      make: patch(15, 5.8, '#eef8ff', '#bfe6ff', 9),
+      make: patch(12.5, 5.6, '#ffffff', '#a9dcff', 9),
       radius: 9,
       reach: 90,
     },
