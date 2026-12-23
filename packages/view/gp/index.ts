@@ -12,21 +12,22 @@ import {
   kartOccludesCam,
   underwater,
 } from './chase'
+import { stageCast } from './cast'
 import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
-import { buildHazards } from './hazards'
 import { buildGpKart, type KartView, poseKart } from './karts'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
 import { plotCourse } from './plot'
 import { capsOf, type GpQuality } from './quality'
 import { Shells } from './shells'
-import { sightBin } from './sight'
+import { nearestSample, sightBin } from './sight'
 import { SIGHTS } from './sights'
 import { Signs } from './signs'
 import { buildSky, SkyMix, WATER_FOG } from './sky'
 import type { RoadSurface } from './surface'
-import { buildWater } from './water'
+import type { Theme } from './theme'
+import { buildWater, poolAt } from './water'
 import { clock, dropGrain, Scenery } from './world'
 
 export type GpWorldOpts = {
@@ -39,6 +40,7 @@ export class GpWorld {
   readonly scene = new T.Scene()
   readonly horizon = HORIZON
   readonly track: GpTrack
+  readonly theme: Theme
   private caps
   readonly scenery: Scenery
   private surface: RoadSurface
@@ -55,8 +57,9 @@ export class GpWorld {
   private hemi = new T.HemisphereLight()
   private sun = new T.DirectionalLight()
   private fog = new T.Fog('#ffffff', 10, 200)
-  private haze = new T.Color(WATER_FOG.color)
-  private mix = new SkyMix()
+  private haze = new T.Color()
+  private deep = WATER_FOG
+  private mix: SkyMix
   private frustum = new T.Frustum()
   private matrix = new T.Matrix4()
   /** Holds a kart with its wings, or with the eagle above it. */
@@ -82,15 +85,18 @@ export class GpWorld {
     this.scene.add(this.hemi, this.sun)
 
     const signs = new Signs()
-    const { land, plot, surface } = plotCourse(track, this.caps, signs)
+    const { plot, stage, theme, surface } = plotCourse(track, this.caps, signs)
+    this.theme = theme
     this.surface = surface
+    this.mix = new SkyMix(theme.sky.laps)
+    this.deep = theme.water?.fog ?? WATER_FOG
     this.scenery = new Scenery(plot, this.caps.detail, phone, SIGHTS[track.key])
     this.signs = signs.build()
-    this.water = buildWater(track, land, SIGHTS[track.key]?.water)
-    this.sky = buildSky(this.mix)
-    this.hazards = buildHazards(track, phone)
+    this.water = buildWater(stage, theme, SIGHTS[track.key]?.water)
+    this.sky = buildSky(this.mix, theme.sky.horizon)
+    this.hazards = stageCast(track, theme.cast(stage, phone))
     this.pickups = buildPickups(track, phone)
-    this.fx = buildFx(track, this.caps)
+    this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
     this.scene.add(
       this.scenery.mesh,
       this.signs,
@@ -152,13 +158,14 @@ export class GpWorld {
       this.shadow(k)
     }
     this.decals.owner = -1
-    const poses = this.hazards.update(
-      Math.max(0, race.tick - 1),
-      gp.hazards !== false && !gp.school,
+    const frame = {
+      tick: Math.max(0, race.tick - 1),
+      on: gp.hazards !== false && !gp.school,
       lap,
       t,
-      gp.klass,
-    )
+      dt,
+    }
+    const poses = this.hazards.update(frame, gp.klass)
     const loose = gp.projectiles ?? []
     this.pickups.update(t, gp.boxes, gp.coins, gp.karts, loose, this.decals)
     this.fx.update(
@@ -170,8 +177,7 @@ export class GpWorld {
       t,
       dt,
       this.mix.rain,
-      this.decals,
-      this.shells,
+      frame,
     )
     this.decals.end()
     this.shells.end()
@@ -196,8 +202,7 @@ export class GpWorld {
       const i = segmentIndex(track, k.wrapS)
       const hit = project(track, k.x, k.y, k.z, i, track.samples[i].level)
       y = groundHeight(track, hit, k.y)
-      const w = track.water[0]
-      if (w && k.y > 0 && hit.s > w.s0 && hit.s < w.s1) y = Math.max(y, 0.04)
+      if (k.y > 0 && poolAt(track, hit.s)) y = Math.max(y, 0.04)
     }
     const high = Math.max(0, k.y - y)
     const size = 1 + high * 0.05
@@ -261,10 +266,10 @@ export class GpWorld {
   }
 
   /** Chooses what this camera draws. Call last, just before rendering. */
-  private look(cam: T.PerspectiveCamera, clear = 0) {
+  private look(cam: T.PerspectiveCamera, clear = 0, near?: number) {
     const pane = this.served++ % 4
     const { x, y, z } = cam.position
-    const i = this.nearest(x, z)
+    const i = nearestSample(this.track, x, y, z, near)
     this.applyViewFog(underwater(this.track, this.track.samples[i].s, y))
     // An overview from far above looks through the haze.
     if (clear) {
@@ -285,20 +290,6 @@ export class GpWorld {
     this.pickups.view(cam, far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
-  }
-
-  private nearest(x: number, z: number) {
-    const { samples } = this.track
-    let best = Infinity
-    let at = 0
-    for (let i = 0; i < samples.length; i += 3) {
-      const d = (samples[i].x - x) ** 2 + (samples[i].z - z) ** 2
-      if (d < best) {
-        best = d
-        at = i
-      }
-    }
-    return at
   }
 
   camera(
@@ -328,7 +319,7 @@ export class GpWorld {
         this.track,
       )
     this.showKarts(k, cam, true)
-    this.look(cam)
+    this.look(cam, 0, k.wrapS)
   }
 
   finishCamera(cam: T.PerspectiveCamera, aspect: number, _frameMs: number) {
@@ -336,7 +327,7 @@ export class GpWorld {
     if (!k) return
     frameFinish(cam, k, this.time, aspect)
     this.showKarts(k, cam, true)
-    this.look(cam)
+    this.look(cam, 0, k.wrapS)
   }
 
   /** For a camera placed by hand. `clear` is how far it sees, if not usual. */
@@ -351,8 +342,8 @@ export class GpWorld {
     const { mix } = this
     if (this.under) {
       this.fog.color.copy(this.haze)
-      this.fog.near = WATER_FOG.near
-      this.fog.far = WATER_FOG.far
+      this.fog.near = this.deep.near
+      this.fog.far = this.deep.far
       this.hemi.intensity = mix.hemiPower * 0.92
       this.sun.intensity = mix.sunPower * 0.5
     } else {
@@ -373,7 +364,7 @@ export class GpWorld {
   private weather(lap: number, dt: number) {
     const { mix } = this
     if (!mix.step(lap, dt || 1, !dt)) return
-    this.haze.set(WATER_FOG.color).lerp(mix.fog, 0.12)
+    this.haze.set(this.deep.color).lerp(mix.fog, 0.12)
     this.hemi.color.copy(mix.hemiSky)
     this.hemi.groundColor.copy(mix.hemiGround)
     this.sun.color.copy(mix.sun)
