@@ -41,7 +41,7 @@ Finish a Grand Prix course to earn a **Road trip** stamp. Collect one per locati
 
 1. Connect the Mac and TV by HDMI, open the launcher, then scan the room QR from each phone. Choose a driver and tap **Let’s go!** Once every phone is ready, the race starts by itself after a short countdown. A phone that joins in the meantime stops the clock until it is ready too. **Start now** on the Mac skips the wait. If the TV says **Press any key for sound**, press a key on the Mac once. To claim a favorite on home Wi-Fi, open **Garage**, choose a driver, and select **Join as** to show their own QR before connecting. The room QR assigns the next available seat. Keep each player in their seat during a cup.
 2. Try **Snow Circuit** on the TV. The cars accelerate and follow the road. Steer into a corner until the meter turns gold, then let go. You'll get a quick burst. Each kart has the same steering, weight and speed. A side scrape nudges both karts apart. Running into a slower driver costs a little speed. Leave space on the inside.
-3. Tap the course name on the Mac. Pick **Rosemary Row GP** and press **Done**. Everyone taps **Ready** again in the same room. Pass through wrapped presents and tap the item button. Try a race without hazards for younger players.
+3. Tap the course name on the Mac. Pick **Rosemary Row GP** and press **Done**. Everyone taps **Ready** again in the same room. Drive through the item boxes and tap **ITEM**. Try a race without hazards for younger players.
 4. Switch to **Balloon battle**. Keep moving, collect presents, line up a rival, and use the item. The game follows the action for anyone whose balloons have all popped.
 5. Play a **Grand Prix Cup** when everyone knows the controls. The Country Cup and the Coast Cup have three races each.
 
@@ -61,9 +61,9 @@ Finish a Grand Prix course to earn a **Road trip** stamp. Collect one per locati
 
 ## How to win
 
-**Race.** First over the line after all checkpoints wins. Racing through a bend on the inside takes less time. Keep off the edges. Steer into a curve for 0.30 seconds and release to boost, or hold for about 0.47 seconds for the longer burst. A brake or scrape cancels it. Corner and item boosts do not multiply. The field has 45 seconds after the first finisher, subject to the race time limit.
+**Race.** First over the line after all checkpoints wins. Racing through a bend on the inside takes less time. Keep off the edges. Whoever is lost for six seconds is carried back to the road. On Snow Circuit and Track Studio circuits, steer into a curve for 0.30 seconds and release to boost, or hold for about 0.47 seconds for the longer burst. A brake or scrape cancels it. Corner and item boosts do not multiply. The field has 45 seconds after the first finisher, subject to the race time limit.
 
-**Gifts.** Snow Circuit is for practicing steering. Longer races have six rows of gifts. Dash is a short burst. Swap takes a nearby leader’s unused Dash when available. Catch-up is for a driver who trails by six seconds at a shared gate. A wet patch reduces grip. Sand reduces speed. Watch for the ball, moving barrier and sprinkler.
+**Gifts.** These are for circuits from Track Studio, which have six rows of them. Dash is a short burst. Swap takes a nearby leader’s unused Dash when available. Catch-up is for a driver who trails by six seconds at a shared gate. A wet patch reduces grip. Sand reduces speed. Watch for the ball, moving barrier and sprinkler.
 
 **Grand Prix Cup.** One race on each of several courses. The **Country Cup** visits Lindsay, Snoqualmie and Murrieta. The **Coast Cup** visits Long Beach, San Francisco and El Segundo. The **Grand Tour** has all six. **Shuffle the courses** changes the order. Places pay 10, 7, 5 and 3 points, and a kart that runs out of time still gets 1. Equal points go to whoever won more races. Computer drivers take the empty seats, so anyone can join or leave between races, and one person can play a whole cup on the keyboard.
 
@@ -82,7 +82,7 @@ After each race the TV shows the points and the new standings, then the next cou
 | Japantown GP          | San Francisco | A climb up the pagoda and a glide past the Golden Gate       |
 | Retro Row GP          | Long Beach    | A wooden coaster, the Queen Mary and one very big wave       |
 | Jetstream Junction GP | El Segundo    | A jumbo jet to drive through and a take-off                  |
-| Rosemary Row GP       | Murrieta      | A giant goalkeeper, a home run and a dive in the pool        |
+| Rosemary Row GP       | Murrieta      | A giant goalkeeper, a home run and a dive in the creek       |
 | Snow Circuit          | Practice      | A snowy stadium and a very short rematch                     |
 
 Each course has its own music, which speeds up on the last lap. If the Grand Prix engine ever gives trouble, add `?gp=0` to the address on the Mac to play the first seven circuits and the 3-heat cup instead.

@@ -22,6 +22,7 @@ services:
       # Exact https://<service>.onrender.com origin, no trailing slash.
       - key: KART_REMOTE_ORIGIN
         sync: false
-      # 64 lowercase hex characters: openssl rand -hex 32. Keep it secret.
+      # Any phrase of 6 to 128 characters. Capitals and spaces do not matter.
+      # Anyone who knows it can host, so keep it between you and co-hosts.
       - key: KART_HOST_KEY
         sync: false

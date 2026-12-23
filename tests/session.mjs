@@ -358,7 +358,7 @@ async function run() {
   const frozen = await tv.locator('.pane .distance').allInnerTexts()
   const resume = tv.getByRole('button', { name: 'Resume', exact: true })
   await challenger.goto(link)
-  await dismissFifth(challenger, /progress|reserved|full/i)
+  await dismissFifth(challenger, /others are driving|reserved|full/i)
   assert(await resume.isDisabled(), 'Cannot resume with original driver absent')
   assert.deepEqual(await tv.locator('.pane .distance').allInnerTexts(), frozen)
   await pads[2].goto(link)
