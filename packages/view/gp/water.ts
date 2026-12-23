@@ -116,10 +116,11 @@ void main() {
       vec3 half_ = normalize(view + uSunDir);
       vec2 tilt = half_.xz / max(half_.y, 0.05) - w * 0.2;
       float sheen = exp(-dot(tilt, tilt) * 11.0);
-      float spark = texture2D(uNoise, at * 0.061 + run * 0.9, 1.6).r * texture2D(uNoise, at.yx * 0.047 - run * 0.7, 1.6).r;
-      float soft = 0.05 + fwidth(spark);
-      spark = smoothstep(0.42 - soft, 0.42 + soft, spark) / (1.0 + eye * 0.02);
-      col += uSunHue * sun * (1.0 - white) * sheen * (0.14 + 1.5 * spark);
+      float spark = texture2D(uNoise, at * vec2(0.24, 0.13) + run * 1.9, 1.0).r
+        * texture2D(uNoise, at.yx * vec2(0.09, 0.19) - run * 1.3, 1.0).r;
+      float soft = 0.03 + fwidth(spark);
+      spark = smoothstep(0.45 - soft, 0.45 + soft, spark) / (1.0 + eye * 0.03);
+      col += uSunHue * sun * (1.0 - white) * sheen * (0.16 + 0.9 * spark * sheen);
       col += lampGleam(vPlace, ray) * (0.25 + f);
       a = clamp(max(mix(0.34, 0.93, smoothstep(0.1, 4.2, depth)), max(f + 0.12 + 0.3 * sheen * sun, white)), 0.0, 1.0);
       if (kind > 0.5) a = max(a, 0.86);
