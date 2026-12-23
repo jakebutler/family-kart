@@ -17,6 +17,30 @@ export type LapSky = {
   rain: number
   sunPower: number
   hemiPower: number
+  /** 0 by day, 1 on a dark night: lamps, windows, stars and glowing paint. */
+  night?: number
+  /** Frost on everything that faces up: 0 is none, 1 is a hard white frost. */
+  frost?: number
+  /** Brightness of the finished picture. 1 if left out. */
+  exposure?: number
+  /** Glare around lamps, fire and sun: 0 is none, 1 is usual. */
+  bloom?: number
+  /** Strength of colours: 1 leaves them as they are. */
+  saturation?: number
+  /** Tints of bright and of dark parts: white and black change nothing. */
+  gain?: string
+  lift?: string
+}
+
+/** What a sky has where it does not say. */
+const USUAL = {
+  night: 0,
+  frost: 0,
+  exposure: 1,
+  bloom: 1,
+  saturation: 1.08,
+  gain: '#ffffff',
+  lift: '#000000',
 }
 
 /** The view under water, unless the theme has its own. */
@@ -38,6 +62,13 @@ export class SkyMix {
   rain = 0
   sunPower = 0
   hemiPower = 0
+  night = 0
+  frost = 0
+  exposure = 1
+  bloom = 1
+  saturation = 1
+  readonly gain = new T.Color(1, 1, 1)
+  readonly lift = new T.Color(0, 0, 0)
   private lap = -1
   private from = 0
   private u = 1
@@ -53,7 +84,7 @@ export class SkyMix {
       this.lap = to
       this.u = this.from === to ? 1 : 0
     } else if (this.u >= 1) return false
-    this.u = Math.min(1, this.u + dt / 5)
+    this.u = instant ? 1 : Math.min(1, this.u + dt / 5)
     const p = this.laps[this.from]
     const q = this.laps[to]
     const u = this.u * this.u * (3 - 2 * this.u)
@@ -76,6 +107,22 @@ export class SkyMix {
       'hemiPower',
     ] as const)
       this[k] = p[k] + (q[k] - p[k]) * u
+    for (const k of [
+      'night',
+      'frost',
+      'exposure',
+      'bloom',
+      'saturation',
+    ] as const) {
+      const a = p[k] ?? USUAL[k]
+      this[k] = a + ((q[k] ?? USUAL[k]) - a) * u
+    }
+    // Grades are read as they look on the screen.
+    for (const k of ['gain', 'lift'] as const)
+      this[k]
+        .set(p[k] ?? USUAL[k])
+        .convertLinearToSRGB()
+        .lerp(this.a.set(q[k] ?? USUAL[k]).convertLinearToSRGB(), u)
     const az = ((p.at[0] + (q.at[0] - p.at[0]) * u) * Math.PI) / 180
     const up = ((p.at[1] + (q.at[1] - p.at[1]) * u) * Math.PI) / 180
     this.dir.set(
@@ -97,7 +144,7 @@ void main() {
 
 const fragment = (horizon: string) => `
 uniform vec3 uZenith, uHorizon, uFog, uSun, uCloud, uDir;
-uniform float uTime, uCover;
+uniform float uTime, uCover, uNight;
 uniform sampler2D uNoise;
 varying vec3 vDir;
 float peak(float a, float n, float seed) {
@@ -114,7 +161,20 @@ void main() {
   vec3 col = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.75, up), 0.72));
   float s = max(0.0, dot(d, uDir));
   col += uSun * (pow(s, 7.0) * 0.22 + pow(s, 60.0) * 0.4);
-  col = mix(col, vec3(1.0, 0.97, 0.88), smoothstep(0.9982, 0.9990, s));
+  if (uNight > 0.0 && d.y > 0.0) {
+    // Stars that twinkle a little.
+    vec3 g = d * 90.0;
+    vec3 cell = floor(g);
+    float seed = fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5);
+    vec3 spot = 0.3 + 0.4 * fract(seed * vec3(17.0, 131.0, 977.0));
+    float glint = smoothstep(0.16, 0.0, length(g - cell - spot)) * step(0.93, seed);
+    col += vec3(0.85, 0.92, 1.0) * glint * uNight * smoothstep(0.02, 0.25, d.y)
+      * (1.2 + 0.6 * sin(uTime * 2.0 + seed * 900.0)) * (0.4 + 40.0 * (seed - 0.93));
+  }
+  // The sun glares. The moon is a cool, larger disc with grey seas.
+  float disc = mix(smoothstep(0.9982, 0.9990, s), smoothstep(0.9968, 0.9974, s), uNight);
+  vec3 moon = vec3(1.5, 1.6, 1.8) * (0.72 + 0.5 * texture2D(uNoise, d.xz * 2.3).g);
+  col = mix(col, mix(vec3(5.0, 4.6, 3.6), moon, uNight), disc);
   // Puffy, two-tone clouds.
   if (d.y > 0.015) {
     vec2 q = d.xz / (d.y + 0.22) * 0.075 + vec2(uTime * 0.0011, 0.0);
@@ -146,6 +206,7 @@ export function buildSky(mix: SkyMix, horizon = '') {
       uDir: { value: mix.dir },
       uCover: { value: 0.5 },
       uTime: clock.uTime,
+      uNight: clock.uNight,
       uNoise: clock.uNoise,
     },
   })

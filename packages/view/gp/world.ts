@@ -1,6 +1,9 @@
 import * as T from 'three'
 import type { GpTrack } from '../../gp/types'
-import { Bag, clamp, geometryOf, hash2 } from './mesh'
+import { Lamps } from './lamps'
+import { lit, litDefines, litKey, LIT_LOOP, LIT_PARS, look } from './light'
+import { Bag, clamp, geometryOf, hash2, KIND } from './mesh'
+import { relief, RICH_NORMAL, RICH_SHADE, RICH_TINT, RICH_VARS } from './paint'
 import { type CourseSight, readSight, type Sight } from './sight'
 import { readShown } from './shown'
 
@@ -14,6 +17,8 @@ export const clock = {
   uNoise: { value: null as T.Texture | null },
   /** 1 for each seat whose kart this camera leaves out. */
   uHide: { value: new T.Vector4() },
+  /** 0 by day, 1 on a dark night. */
+  uNight: lit.uNight,
 }
 
 /** Tiling grain: red road, green leaves, blue rock strata, alpha wood. */
@@ -70,6 +75,10 @@ attribute vec4 fx;
 uniform float uTime;
 varying vec3 vPlace;
 varying vec4 vFx;
+#ifdef FINE
+attribute vec4 calm;
+varying vec4 vCalm;
+#endif
 #include <common>`
 
 const MOVE = `
@@ -83,7 +92,10 @@ if (fx.x > 0.5) {
   transformed.x += sin(uTime * 1.35 + fx.y * 6.3 + position.x * 0.05) * gust;
   transformed.z += cos(uTime * 1.1 + fx.y * 9.1 + position.z * 0.06) * gust * 0.7;
 }
-vPlace = transformed;`
+vPlace = transformed;
+#ifdef FINE
+vCalm = calm;
+#endif`
 
 // Fog by true distance, so that far stretches can be dropped without a pop.
 /**
@@ -112,8 +124,12 @@ uniform sampler2D uNoise;
 varying vec3 vPlace;
 varying vec4 vFx;
 float roadness = 0.0;
+#ifndef FINE
+vec3 glowing = vec3(0.0);
+#endif
 vec3 facing = vec3(0.0, 1.0, 0.0);
-#include <common>`
+#include <common>
+${LIT_PARS}`
 
 const TINT = `
 #include <color_fragment>
@@ -121,7 +137,13 @@ const TINT = `
   facing = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
   vec3 side = abs(facing);
   vec2 q = side.y > 0.55 ? vPlace.xz : side.x > side.z ? vPlace.zy : vPlace.xy;
-  float kind = floor(vFx.z * 4.0 + 0.5);
+  float kind = floor(vFx.z * 16.0 + 0.5);
+  if (kind > 5.5 && kind < 6.5) kind = 0.0;
+  if (kind > 9.5 && kind < 10.5) {
+    // A window is lit from within at night.
+    glowing = diffuseColor.rgb * uNight * (fract(vFx.y * 7.31 + 0.61) > 0.28 ? 1.0 : 0.06);
+    diffuseColor.rgb *= 1.0 - 0.6 * uNight;
+  }
   if (kind < 3.5) {
     vec4 pick = vec4(kind < 0.5, kind > 0.5 && kind < 1.5, kind > 1.5 && kind < 2.5, kind > 2.5);
     vec4 depth = vec4(0.34, 0.5, 0.62, 0.42);
@@ -130,12 +152,22 @@ const TINT = `
     diffuseColor.rgb *= 1.0 + (g - 0.5) * dot(depth, pick);
     roadness = pick.x * step(0.55, side.y);
   }
+  if (uFrost > 0.0 && (kind < 9.5 || kind > 10.5) && vFx.w <= 0.5) {
+    float patchy = texture2D(uNoise, q * 0.027).g * 0.5
+      + texture2D(uNoise, vec2(q.x * 0.8 + q.y * 0.6, q.y * 0.8 - q.x * 0.6) * 0.13).g * 0.5;
+    float white = frostOn(facing.y, patchy) * (roadness > 0.0 ? 0.24 : 0.9);
+    if (vFx.w > 0.0) white *= smoothstep(0.0, 0.3, vPlace.y);
+    if (kind > 1.5 && kind < 2.5) white *= 1.0 - 0.6 * smoothstep(0.85, 0.96, facing.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, RIME, white);
+  }
   diffuseColor.rgb *= 1.0 - uRain * (0.16 + 0.24 * roadness);
 }`
 
 const LIGHT = `
 #include <emissivemap_fragment>
-if (vFx.w > 0.5) totalEmissiveRadiance += diffuseColor.rgb * (vFx.w - 0.5) * 2.0;
+totalEmissiveRadiance += glowing;
+// Glowing paint burns brighter once the sun is down.
+if (vFx.w > 0.5) totalEmissiveRadiance += diffuseColor.rgb * (vFx.w - 0.5) * (2.0 + 4.0 * uNight);
 else if (vFx.w > 0.0) {
   float deep = clamp(-vPlace.y / 8.0, 0.0, 1.0);
   if (vPlace.y < 0.0) {
@@ -146,6 +178,12 @@ else if (vFx.w > 0.0) {
     totalEmissiveRadiance += vec3(0.2, 0.42, 0.4) * web * web * (1.0 - 0.55 * deep) * max(0.15, abs(facing.y));
   } else diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 1.6, vPlace.y));
 }`
+
+const DIM = `
+#include <aomap_fragment>
+#ifdef LAMPS
+reflectedLight.indirectDiffuse += diffuseColor.rgb * lampAt(vPlace, facing) * 0.8;
+#endif`
 
 const GLOSS = `
 if (uRain * roadness > 0.0) {
@@ -158,30 +196,42 @@ if (uRain * roadness > 0.0) {
 /** One lambert material for all scenery. Vertex data says what it looks like. */
 export function sceneryMaterial(both = false) {
   clock.uNoise.value ??= grain()
+  const { fine } = look
+  if (fine) lit.uRelief.value ??= relief()
   const mat = new T.MeshLambertMaterial({
     vertexColors: true,
     flatShading: true,
     side: both ? T.DoubleSide : T.FrontSide,
   })
+  Object.assign(mat, { defines: litDefines() })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, clock)
+    Object.assign(shader.uniforms, clock, lit)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', VERTEX)
       .replace('#include <begin_vertex>', MOVE)
       .replace('#include <fog_vertex>', ROUND_FOG)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', FRAGMENT)
-      .replace('#include <color_fragment>', TINT)
+      .replace('#include <common>', fine ? FRAGMENT + RICH_VARS : FRAGMENT)
+      .replace('#include <color_fragment>', fine ? RICH_TINT : TINT)
       .replace('#include <emissivemap_fragment>', LIGHT)
-      .replace('#include <opaque_fragment>', GLOSS)
+    shader.fragmentShader = fine
+      ? shader.fragmentShader
+          .replace('#include <normal_fragment_begin>', RICH_NORMAL)
+          .replace('#include <lights_fragment_begin>', LIT_LOOP)
+          .replace('#include <aomap_fragment>', RICH_SHADE)
+      : shader.fragmentShader
+          .replace('#include <aomap_fragment>', DIM)
+          .replace('#include <opaque_fragment>', GLOSS)
   }
-  mat.customProgramCacheKey = () => 'gp-scenery'
+  mat.customProgramCacheKey = () => 'gp-scenery' + litKey()
   return mat
 }
 
 export function dropGrain() {
   clock.uNoise.value?.dispose()
   clock.uNoise.value = null
+  lit.uRelief.value?.dispose()
+  lit.uRelief.value = null
 }
 
 type Chunk = {
@@ -194,13 +244,102 @@ type Chunk = {
   spine: T.Vector3[]
 }
 
+export type Turf = {
+  /** 1 is a lush meadow, 0 is none. */
+  density: number
+  height: number
+  /** Colour that blades fade to: straw, frost or fresh green. */
+  tip: string
+  flowers: string[]
+}
+
+/** Kinds that roll smoothly instead of showing their triangles. */
+const ROLLING: readonly number[] = [KIND.leaf, KIND.snow, KIND.sand]
+
+/**
+ * Smooth normals and colours for open ground. The last byte says that a corner has one.
+ * Corners that stand in one place share theirs, whichever stretch drew them.
+ */
+export function calmed(geo: T.BufferGeometry) {
+  const pos = geo.getAttribute('position').array
+  const fx = geo.getAttribute('fx').array
+  const list = geo.index!.array
+  const n = pos.length / 3
+  const col = geo.getAttribute('color').array
+  const out = new Int8Array(n * 4)
+  const spots = new Map<string, number>()
+  const which = new Int32Array(n).fill(-1)
+  const sums: number[] = []
+  const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
+  const kind = (v: number) => Math.round((fx[v * 4 + 2] / 255) * 16)
+  const rolls = (v: number) => fx[v * 4] === 0 && ROLLING.includes(kind(v))
+  // Rock keeps its facets, but its colour runs on from one to the next.
+  const cliff = (v: number) => fx[v * 4] === 0 && kind(v) === KIND.rock
+  for (let i = 0; i < list.length; i += 3) {
+    const rock = cliff(list[i])
+    if (!rock && !rolls(list[i])) continue
+    a.fromArray(pos, list[i] * 3)
+    b.fromArray(pos, list[i + 1] * 3).sub(a)
+    c.fromArray(pos, list[i + 2] * 3).sub(a)
+    const face = b.cross(c)
+    // Banks and hills roll. A lump or a cut face does not.
+    if (rock ? face.y > 0.85 * face.length() : face.y < 0.42 * face.length())
+      continue
+    if (face.lengthSq() < 0.09) continue
+    for (let k = 0; k < 3; k++) {
+      const v = list[i + k]
+      const key = `${rock ? 'r' : 'g'}${Math.round(pos[v * 3] * 20)},${Math.round(pos[v * 3 + 1] * 10)},${Math.round(pos[v * 3 + 2] * 20)}`
+      let at = spots.get(key)
+      if (at === undefined) {
+        spots.set(key, (at = sums.length))
+        sums.push(0, 0, 0, 0, 0, 0, 0)
+      }
+      which[v] = at
+      sums[at] += face.x
+      sums[at + 1] += face.y
+      sums[at + 2] += face.z
+      const size = Math.sqrt(face.length())
+      for (let c = 0; c < 3; c++) sums[at + 3 + c] += col[v * 3 + c] * size
+      sums[at + 6] += size
+    }
+  }
+  for (let v = 0; v < n; v++) {
+    if (which[v] < 0) continue
+    const rock = cliff(v)
+    if (!rock) {
+      a.fromArray(sums, which[v]).normalize()
+      out[v * 4] = Math.round(a.x * 127)
+      out[v * 4 + 1] = Math.round(a.y * 127)
+      out[v * 4 + 2] = Math.round(a.z * 127)
+      out[v * 4 + 3] = 127
+    }
+    // One field's green runs into the next.
+    for (let c = 0; c < 3; c++) {
+      const even = sums[which[v] + 3 + c] / sums[which[v] + 6]
+      col[v * 3 + c] += (even - col[v * 3 + c]) * (rock ? 0.75 : 0.85)
+    }
+  }
+  return new T.BufferAttribute(out, 4, true)
+}
+
 /** Scenery in the making: one near and one far bag for every 40 m of course. */
 export class Plot {
   readonly near: Bag[]
   readonly far: Bag[]
+  /** Grass and flowers that stand on the meadows near the road. */
+  readonly turf: Turf = {
+    density: 1,
+    height: 1,
+    tip: '#b4dc58',
+    flowers: ['#ffffff', '#ffe25a', '#ff9ecb'],
+  }
   private n: number
 
-  constructor(readonly track: GpTrack) {
+  constructor(
+    readonly track: GpTrack,
+    /** Lights for the night. See `Lamps.add`. */
+    readonly lamps = new Lamps(),
+  ) {
     this.n = Math.ceil(track.lapLength / CHUNK)
     this.near = Array.from({ length: this.n }, () => new Bag())
     this.far = Array.from({ length: this.n }, () => new Bag())
@@ -373,6 +512,7 @@ export class Scenery {
     const near = phone ? plot.far : plot.near
     const geo = geometryOf(phone ? plot.far : [...plot.near, ...plot.far])
     this.base = geo
+    if (look.fine) geo.setAttribute('calm', calmed(geo))
     this.source = geo.index!.array as Uint16Array | Uint32Array
     const p = geo.getAttribute('position')
     const index = geo.index!
@@ -401,11 +541,17 @@ export class Scenery {
       if (!phone) cut(geo, r[0], r[1], this.parts, shown)
     }
     this.most = at
+    geo.setDrawRange(0, at)
     if (!phone) plot.far.forEach((b, i) => (this.chunks[i].far = range(b)))
     if (!phone && sight?.land) this.seen = readSight(sight.land, this.parts)
     this.mesh = new T.Mesh(this.pane(0), sceneryMaterial())
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
+  }
+
+  /** All of it at full detail, for shadows and for whatever grows on it. */
+  get solid() {
+    return this.base
   }
 
   /** Is there a list of what can be seen that fits this scenery? */
