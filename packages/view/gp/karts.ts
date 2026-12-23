@@ -336,8 +336,7 @@ export function poseKart(
   const fx = Math.sin(k.yaw)
   const fz = -Math.cos(k.yaw)
   const ticks = Math.max(1, tick - view.lastTick)
-  const shrink = k.shrinkTicks > 0 ? 0.55 : 1
-  const scale = (KART_SCALE[k.seat] ?? 1) * shrink
+  const scale = KART_SCALE[k.seat] ?? 1
   if (dist < 1.5 * ticks && k.mode !== 'rescue')
     view.travel += (dx * fx + dz * fz) / scale
   const yawRate = k.yawRate
@@ -354,7 +353,6 @@ export function poseKart(
   let roll = 0
   let grounded = false
   if (k.mode === 'spin') yaw += (tick % 20) * 0.31
-  if (k.driftOn) yaw += k.driftAngle
   if (k.trickKind && (k.trickPending || k.mode === 'air')) {
     // The stick picks the stunt: a spin to either side, or a backflip.
     const u = smooth(Math.min(1, k.airTicks / 26)) * Math.PI * 2
@@ -369,7 +367,7 @@ export function poseKart(
   }
   if (k.rollTicks) {
     const u = smooth(1 - k.rollTicks / ROLL_TICKS)
-    roll -= u * Math.PI * 2 * (k.driftDir || Math.sign(yawRate) || 1)
+    roll -= u * Math.PI * 2 * (k.rollDir || 1)
   }
   // Keep the axle plane on the road. Suspension and driver movement are
   // local to the body so that neither steering nor braking buries a tire.
@@ -423,10 +421,7 @@ export function poseKart(
     }
   }
   const { body } = kart
-  const lean = Math.max(
-    -0.045,
-    Math.min(0.045, yawRate * 0.019 + k.driftAngle * 0.05),
-  )
+  const lean = Math.max(-0.045, Math.min(0.045, yawRate * 0.019))
   const bob = Math.sin(t * 14) * Math.min(0.035, v * 0.0018)
   const hop = k.mode === 'air' || k.hopTicks > 0 ? 0.12 : 0
   if (k.groundedTicks === 1 || drop > 0.18 * ticks) view.squash = 1
@@ -436,8 +431,7 @@ export function poseKart(
   body.rotation.x = Math.max(-0.036, Math.min(0.036, accel * 0.002))
   body.position.y = bob + hop - squat
   body.scale.set(1 + squat * 0.35, 1 - squat, 1 + squat * 0.2)
-  let steer = Math.max(-1, Math.min(1, yawRate / 2.1))
-  if (k.driftOn) steer = -(k.driftDir || 1) * 0.62 + steer * 0.28
+  const steer = Math.max(-1, Math.min(1, yawRate / 2.1))
   // Wheels fold flat for flight, like a hovercraft's.
   const fold = view.glide * 0.9
   for (const pivot of kart.pivots) pivot.rotation.y = -steer * 0.46
@@ -446,7 +440,6 @@ export function poseKart(
     hub.rotation.z = fold * (hub.position.x > 0 ? 1 : -1)
     kart.spins[i].rotation.x = -view.travel / kart.radii[i]
   }
-  view.root.scale.setScalar(shrink)
   kart.animate(tick, v, steer * 0.5, k.boostTicks > 0 || k.starTicks > 0)
   const open = smooth(Math.max(0, Math.min(1, view.glide)))
   view.glider.visible = open > 0.02
@@ -471,7 +464,6 @@ export function poseKart(
   }
   const glow = view.rig.material.emissive
   if (k.starTicks > 0) glow.setHSL((t * 2.4) % 1, 0.7, 0.2)
-  else if ((k.pieTicks ?? 0) > 0) glow.set('#a03070')
   else if (k.boostTicks > 0) glow.setRGB(0.1, 0.05, 0.01)
   else glow.setHex(0)
   view.rig.pose()

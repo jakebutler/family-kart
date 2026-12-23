@@ -1,5 +1,6 @@
 import type { Input } from '../contracts'
 import { hazardContact, hazardHit, hazardPoseLap } from './hazards'
+import { cornerGrip, mustBrake, nextCorner } from './corners'
 import { KART_SCALE } from './stats'
 import {
   at,
@@ -28,7 +29,7 @@ export const HZ = 60
 export const DT = 1 / 60
 export const GRID_S = -4
 
-export const BOOST_MT = 1
+export const BOOST_CORNER = 1
 export const BOOST_TRICK = 2
 export const BOOST_MUSHROOM = 3
 export const BOOST_SLIP = 4
@@ -62,9 +63,10 @@ const hits: GpHit[] = []
 export const driveSteer = [0, 0, 0, 0]
 export const driveBrake = [false, false, false, false]
 export const driveGas = [false, false, false, false]
-export const driveDrift = [false, false, false, false]
 export const drivePitch = [0, 0, 0, 0]
 export const driveUse = [false, false, false, false]
+/** The driver, not steering help, is on the brake. */
+export const ownBrake = [false, false, false, false]
 const driveHelp = [false, false, false, false]
 const hazardSlow = [1, 1, 1, 1]
 
@@ -118,7 +120,7 @@ export function resetPhysicsScratch(n: number) {
     driveSteer[i] = 0
     driveBrake[i] = false
     driveGas[i] = false
-    driveDrift[i] = false
+    ownBrake[i] = false
     drivePitch[i] = 0
     driveUse[i] = false
     driveHelp[i] = false
@@ -150,6 +152,7 @@ export function pushEvent(
   e.a = a
   e.b = b
   gp.events.push(e)
+  ;(gp.recent ??= []).push({ tick, kind, seat, a, b })
 }
 
 export function wrapPi(a: number) {
@@ -190,8 +193,8 @@ export function cancelBoost(k: GpKart) {
 }
 
 export function kartRadius(k: GpKart, tune: GpTune) {
-  const shrink = k.shrinkTicks > 0 ? tune.shrinkScale : 1
-  return tune.kartRadius * shrink
+  void k
+  return tune.kartRadius
 }
 
 export function hintLevel(k: GpKart) {
@@ -266,10 +269,7 @@ export function vmaxOf(k: GpKart, gp: GpState, hit: GpHit) {
   else if (k.boostTicks > 0) vmax *= k.boostMul
   if (k.inWater) vmax *= tune.waterVmax
   const ignoreOff =
-    k.starTicks > 0 ||
-    k.boostSrc === BOOST_MUSHROOM ||
-    k.boostSrc === BOOST_PAD ||
-    k.boostSrc === BOOST_MT
+    k.starTicks > 0 || k.boostSrc === BOOST_MUSHROOM || k.boostSrc === BOOST_PAD
   if (!ignoreOff && !k.inWater) {
     const road = onRoadSurface(hit)
     const surf = road ? hit.sample.surface : 'grass'
@@ -278,6 +278,7 @@ export function vmaxOf(k: GpKart, gp: GpState, hit: GpHit) {
       vmax *=
         tune.offroadDirt * (k.stats.offroad / Math.max(0.2, tune.offroadGrass))
   }
+  if (n0(k.wideTicks) > 0) vmax *= 0.42
   vmax *= hazardSlow[k.seat] ?? 1
   return vmax
 }
@@ -291,10 +292,6 @@ function gripOf(k: GpKart, gp: GpState, hit: GpHit) {
   else if (surf === 'grass') grip *= tune.gripGrass / tune.gripRoad
   else if (surf === 'ice') grip *= tune.gripIce / tune.gripRoad
   if (k.inWater) grip *= tune.waterGrip
-  if (k.driftOn) {
-    grip = k.driftType === 'in' ? tune.gripDriftIn : tune.gripDriftOut
-    grip *= k.stats.grip / tune.gripRoad
-  }
   return grip
 }
 
@@ -318,10 +315,7 @@ export function startSpin(gp: GpState, k: GpKart, ticks: number, tick: number) {
   if (popBubble(gp, k, tick)) return
   k.mode = 'spin'
   k.spinLeft = ticks
-  k.driftOn = false
-  k.driftCharge = 0
-  k.driftTier = 0
-  k.snapTicks = 0
+  k.trickPending = false
   const v = speedXZ(k)
   const fx = fwdX(k.yaw)
   const fz = fwdZ(k.yaw)
@@ -331,16 +325,6 @@ export function startSpin(gp: GpState, k: GpKart, ticks: number, tick: number) {
   if (k.coins > 3) k.coins -= 3
   else k.coins = 0
   pushEvent(gp, tick, 'spin', k.seat, ticks)
-}
-
-export function startSquash(gp: GpState, k: GpKart, tick: number) {
-  if (k.invulnTicks > 0 || k.starTicks > 0) return
-  if (popBubble(gp, k, tick)) return
-  k.mode = 'squash'
-  k.squashLeft = Math.round(0.9 * HZ)
-  k.driftOn = false
-  k.invulnTicks = Math.round(1.4 * HZ)
-  pushEvent(gp, tick, 'squash', k.seat)
 }
 
 export function startShock(k: GpKart, tune: GpTune) {
@@ -356,10 +340,6 @@ export function startShock(k: GpKart, tune: GpTune) {
 export function startRescue(gp: GpState, k: GpKart, tick: number) {
   if (k.mode === 'rescue') return
   k.mode = 'rescue'
-  k.driftOn = false
-  k.driftCharge = 0
-  k.driftTier = 0
-  k.snapTicks = 0
   k.trickPending = false
   const fast = gp.rescueFast?.[k.seat] ? gp.tune.rescueFastMul : 1
   k.rescueTicks = Math.max(1, Math.round(gp.tune.rescueTicks * fast))
@@ -461,6 +441,7 @@ export function fillDrive(
   let gas = !!input?.gas
   if (auto) gas = !brake
   if (brake) gas = false
+  ownBrake[seat] = brake
   let pitch = Math.max(-1, Math.min(1, input?.pitch ?? 0))
   const afloat = k.mode === 'glide' || k.mode === 'swim'
   if (afloat) {
@@ -481,12 +462,16 @@ export function fillDrive(
           if (gap < 13) brake = speedXZ(k) > 1.5
         }
       }
+    // It also slows for bends that this level makes too tight to take flat.
+    if (mustBrake(track, gp, k, 0.86)) {
+      gas = false
+      brake = true
+    }
   }
   driveHelp[seat] = help
   driveSteer[seat] = steer
   driveBrake[seat] = brake
   driveGas[seat] = gas
-  driveDrift[seat] = !!input?.drift
   drivePitch[seat] = pitch
   driveUse[seat] = !!input?.use
 }
@@ -511,8 +496,6 @@ function applyEngine(
     if (vf > 0.4) vf -= tune.brakeDecel * DT
     else vf -= tune.brakeDecel * 0.45 * DT
     if (vf < -tune.reverseMax) vf = -tune.reverseMax
-    if (gp.klass === 'dash' && k.driftOn && vf > 0)
-      vf -= tune.dashBrakeScrub * DT
   } else if (gas) {
     const remain = Math.max(0.04, 1 - Math.max(0, vf) / Math.max(1, vmax))
     const a0 = (vmax / Math.max(0.4, accelTime)) * 1.94
@@ -524,7 +507,8 @@ function applyEngine(
   vf += -0.35 * grade * tune.gravity * DT
   if (!gas && !brake && vf > 0) vf *= 1 - tune.dragRoad
   else if (vf > 0) vf *= 1 - tune.dragRoad
-  if (k.boostTicks <= 0 && vf > vmax) vf += (vmax - vf) * 0.9 * DT
+  if (k.boostTicks <= 0 && vf > vmax)
+    vf += (vmax - vf) * (n0(k.wideTicks) > 0 ? 2.6 : 0.9) * DT
   if (vf > vmax * 1.45) vf = vmax * 1.45
   const rx = rightX(k.yaw)
   const rz = rightZ(k.yaw)
@@ -564,24 +548,13 @@ function applySteer(
   if (k.mode === 'glide')
     rate = 1.9 * tune.glideSteer * (0.7 + 0.3 * k.stats.glide)
   else if (k.mode === 'swim') rate = 1.75 * tune.swimTurn
-  else if (!grounded && !(k.driftOn && k.hopTicks > 0)) rate *= tune.airSteer
-  if (gp.klass === 'dash' && k.driftOn && driveBrake[k.seat])
-    rate *= 1 + tune.dashBrakeRadius
+  else if (!grounded) rate *= tune.airSteer
+  if (grounded) {
+    // Too fast into a tight bend, the front tires give up and it runs wide.
+    rate = Math.min(rate, tightGrip(k, gp) / Math.max(6, v))
+  }
   let target = steer * rate
-  // A hop into a slide turns at once, before the wheels are back down.
-  if (k.driftOn && (grounded || k.hopTicks > 0)) {
-    const dir = k.driftDir || 1
-    const into = steer * dir
-    const inside = k.driftType === 'in'
-    if (k.snapTicks > 0) target = dir * tune.snapYaw + steer * rate * 0.35
-    else if (inside) {
-      const hold = into > 0.2 ? 1 : into < -0.2 ? 0.55 : 0.82
-      target = dir * (0.78 + 0.28 * Math.max(0, into)) * rate * hold
-    } else {
-      const hold = into > 0.2 ? 1 : into < -0.2 ? 0.38 : 0.7
-      target = dir * (0.62 + 0.38 * Math.max(0, into)) * rate * hold
-    }
-  } else if (grounded && v > 6) {
+  if (grounded && v > 6) {
     // A resting stick follows the road a little, so long bends need less work.
     const free = Math.max(0, 1 - Math.abs(steer) * 1.6)
     const face = wrapPi(hit.sample.yaw - k.yaw)
@@ -590,6 +563,23 @@ function applySteer(
   }
   k.yawRate += (target - k.yawRate) * tune.yawEase
   k.yaw = wrapPi(k.yaw + k.yawRate * DT)
+}
+
+/** The limit on sideways grip here: only tight bends have one. */
+function tightGrip(k: GpKart, gp: GpState) {
+  const level = gp.cornering ?? 0
+  if (!bendTrack || k.starTicks > 0) return Infinity
+  const c = nextCorner(bendTrack, level, k.wrapS)
+  return c && k.wrapS > c.s0 - 8 ? cornerGrip(level, gp.tune) : Infinity
+}
+
+/** Is the driver asking for more turn than the tires can give? */
+function runsWide(k: GpKart, gp: GpState) {
+  if (n0(k.wideTicks) > 0) return true
+  const grip = tightGrip(k, gp)
+  const v = speedXZ(k)
+  const ask = Math.abs(k.steerSmooth ?? 0) * turnRateAt(k, v, gp.tune) * 0.7
+  return ask * v > grip * 1.15
 }
 
 let bendTrack: GpTrack | null = null
@@ -712,11 +702,10 @@ export function applyWalls(
   const sm = hit.sample
   let leftB = -(sm.leftW + sm.leftShoulder)
   let rightB = sm.rightW + sm.rightShoulder
-  // Include the outside wheels when a kart yaws or drifts across the lane.
+  // Include the outside wheels when a kart yaws across the lane.
   // Test the narrower end of the current segment where the road tapers.
-  const scale =
-    (KART_SCALE[k.seat] ?? 1) * (k.shrinkTicks > 0 ? tune.shrinkScale : 1)
-  const angle = k.yaw + (k.driftOn ? k.driftAngle : 0) - sm.yaw
+  const scale = KART_SCALE[k.seat] ?? 1
+  const angle = k.yaw - sm.yaw
   const across = Math.abs(Math.sin(angle))
   const along = Math.abs(Math.cos(angle))
   const r = Math.max(
@@ -775,10 +764,7 @@ export function applyWalls(
       k.yaw + wrapPi(want - k.yaw) * tune.wallAlign * (0.4 + 0.6 * impact),
     )
     if (closing > 6) {
-      k.driftOn = false
-      k.driftCharge = 0
-      k.driftTier = 0
-      k.snapTicks = 0
+      k.trickPending = false
     }
     if (closing > 4) pushEvent(gp, tick, 'wall', k.seat, closing)
     else if (closing > 1.15) pushEvent(gp, tick, 'scrape', k.seat, closing)
@@ -827,12 +813,10 @@ function tryLaunch(
     k.airTicks = 0
     k.hopTicks = 0
     k.groundedTicks = 0
-    k.trickWindow = gp.tune.trickWindow
     k.launched = 2
     k.ringMask = 0
     k.airBest = 0
     k.pitchSmooth = 0
-    k.driftOn = false
     pushEvent(gp, tick, 'glideOn', k.seat, k.vy)
     return
   }
@@ -850,9 +834,9 @@ function tryLaunch(
     k.airTicks = 0
     k.hopTicks = 0
     k.groundedTicks = 0
-    k.trickWindow = gp.tune.trickWindow
     k.launched = 1
     pushEvent(gp, tick, 'hop', k.seat, k.vy)
+    startTrick(gp, k, tick)
   }
 }
 
@@ -872,26 +856,30 @@ function takeRings(
     if (ds > reach || ds < -16) continue
     const dl = hit.lateral - ring.lateral
     const dy = k.y + 0.6 - ring.y
-    const rad = ring.radius + 0.7
+    const rad = ring.radius + 1.1
     const d2 = dl * dl + dy * dy
     if (ds < -reach) {
-      // Steering help also lines a kart up with a ring that is nearly right.
-      if (driveHelp[k.seat] && d2 < 49) {
-        k.vy -= dy * 1.6 * DT
-        moveAcross(k, hit, -dl * 0.7 * DT)
+      // A ring that is nearly right draws the kart in. Help draws harder.
+      const help = driveHelp[k.seat]
+      if (d2 < (help ? 49 : 25)) {
+        k.vy -= dy * (help ? 1.6 : 0.9) * DT
+        moveAcross(k, hit, -dl * (help ? 0.7 : 0.45) * DT)
       }
       continue
     }
     if (d2 > rad * rad) continue
     k.ringMask = n0(k.ringMask) | (1 << i)
     k.airBest = n0(k.airBest) + 1
+    // A victory roll, which also shakes off an eagle.
+    k.rollTicks = ROLL_TICKS
+    k.rollDir = dl > 0 ? -1 : 1
     applyBoost(
       k,
       Math.round(gp.tune.ringBoostSec * HZ),
       gp.tune.ringBoostMul,
       BOOST_RING,
     )
-    surge(k, k.stats.speed * (1.12 + 0.03 * Math.min(4, k.airBest)))
+    surge(k, k.stats.speed * (1.14 + 0.045 * Math.min(4, k.airBest)))
     if (k.coins < 10) k.coins++
     pushEvent(gp, tick, 'ring', k.seat, k.airBest)
   }
@@ -907,19 +895,12 @@ function surge(k: GpKart, v: number) {
   k.vz += fz * (v - now)
 }
 
-/** Barrel roll in the air, dolphin kick under water. Shakes off an eagle. */
-export function tryRoll(gp: GpState, k: GpKart, tick: number) {
-  if (n0(k.rollCool) > 0) return
-  const push = k.mode === 'swim' ? 5 : 3.2
+/** A stunt off a ramp or out of the river. The stick picks which one. */
+function startTrick(gp: GpState, k: GpKart, tick: number) {
   const steer = driveSteer[k.seat]
-  k.rollCool = 84
-  k.rollTicks = ROLL_TICKS
-  k.driftDir = steer < 0 ? -1 : 1
-  const side = Math.abs(steer) > 0.25 ? Math.sign(steer) * 4.5 : 0
-  surge(k, speedXZ(k) + push)
-  k.vx += rightX(k.yaw) * side
-  k.vz += rightZ(k.yaw) * side
-  pushEvent(gp, tick, 'trick', k.seat, steer < -0.25 ? 1 : steer > 0.25 ? 2 : 3)
+  k.trickPending = true
+  k.trickKind = steer < -0.3 ? 1 : steer > 0.3 ? 2 : 3
+  pushEvent(gp, tick, 'trick', k.seat, k.trickKind)
 }
 
 export const ROLL_TICKS = 34
@@ -958,20 +939,23 @@ function stepFlight(
 ) {
   const tune = gp.tune
   const pitch = (k.pitchSmooth =
-    n0(k.pitchSmooth) + (drivePitch[k.seat] - n0(k.pitchSmooth)) * 0.16)
+    n0(k.pitchSmooth) + (drivePitch[k.seat] - n0(k.pitchSmooth)) * 0.2)
   const cruise = k.stats.speed
   const quality = 0.5 + 0.5 * k.stats.glide
   const v = speedXZ(k)
-  const power = Math.max(0, Math.min(1, (v - 11) / (cruise * 0.92 - 11)))
-  let want = (-2.5 * tune.glideSink) / quality
+  // Pulling up always lifts a little, and much more with speed to spend.
+  const power = Math.max(0.3, Math.min(1.15, (v - 9) / (cruise * 0.92 - 9)))
+  let want = (-2.1 * tune.glideSink) / quality
   if (driveHelp[k.seat]) want *= 0.8
-  let next = v + (cruise * (k.boostTicks > 0 ? k.boostMul : 1) - v) * 0.7 * DT
+  const pace = cruise * (k.boostTicks > 0 ? k.boostMul : 1)
+  // Speed won in a dive bleeds off slowly, so it can be carried to the next ring.
+  let next = v + (pace - v) * (v > pace ? 0.38 : 0.8) * DT
   if (pitch > 0) {
     want += pitch * power * 8.4 * tune.glideClimb * quality
     next -= pitch * power * 5 * DT
   } else {
     want += pitch * 9.5 * tune.glideDive
-    next = Math.min(Math.max(v, cruise * 1.38), next - pitch * 9 * DT)
+    next = Math.min(Math.max(v, cruise * 1.5), next - pitch * 12 * DT)
   }
   for (let i = 0; i < track.updrafts.length; i++) {
     const u = track.updrafts[i]
@@ -984,7 +968,7 @@ function stepFlight(
   if (k.y > ceil - 5) want = Math.min(want, (ceil - k.y) * 3)
   // Past the airspace there is only road: bring the kart down.
   if (ceil === Infinity) want = Math.min(want, -6)
-  k.vy += (want - k.vy) * Math.min(1, 4.6 * tune.flyRate * DT)
+  k.vy += (want - k.vy) * Math.min(1, 6 * tune.flyRate * DT)
   const keep = next / Math.max(0.1, v)
   k.vx *= keep
   k.vz *= keep
@@ -1008,7 +992,7 @@ function stepSwim(
   let want = pitch > 0 ? pitch * tune.swimRise : pitch * tune.swimDive
   // Close to the bed a level kart settles back onto its wheels.
   const depth = k.y - groundHeight(track, hit, k.y)
-  if (depth < 1.5 && Math.abs(pitch) < 0.2) want = k.driftOn ? -7 : -3
+  if (depth < 1.5 && Math.abs(pitch) < 0.2) want = -3
   k.vy += (want - k.vy) * Math.min(1, 5.2 * DT)
   holdCorridor(k, hit, 2.5)
   takeRings(track, gp, k, hit, tick)
@@ -1079,7 +1063,7 @@ function landKart(
   k.airTicks = 0
   k.hopTicks = 0
   k.groundedTicks = 1
-  k.hopCool = gp.tune.hopCooldown
+  k.hopCool = 4
   k.launched = 0
   k.rollTicks = 0
   pushEvent(gp, tick, 'land', k.seat, glide ? 1 : 0)
@@ -1093,10 +1077,9 @@ function tickTimers(k: GpKart) {
   if (k.invulnTicks > 0) k.invulnTicks--
   if (k.shockTicks > 0) k.shockTicks--
   if (k.starTicks > 0) k.starTicks--
-  if (k.shrinkTicks > 0) k.shrinkTicks--
   k.hopCool = count(k.hopCool)
-  k.rollCool = count(k.rollCool)
   k.rollTicks = count(k.rollTicks)
+  k.wideTicks = count(k.wideTicks)
   k.bubbleTicks = count(k.bubbleTicks)
   if (k.boostTicks > 0 && --k.boostTicks <= 0) {
     k.boostMul = 1
@@ -1137,6 +1120,12 @@ export function stepKartPhysics(
     if (n0(k.squashLeft) <= 0) k.mode = k.inWater ? 'swim' : 'air'
   }
 
+  k.skid =
+    k.mode === 'ground' &&
+    !k.inWater &&
+    speedXZ(k) > 9 &&
+    (driveBrake[k.seat] || runsWide(k, gp))
+
   const free = k.mode !== 'spin' && k.mode !== 'squash'
   const controllable = free && k.rocket !== 1
   const rawSteer = controllable ? driveSteer[k.seat] : 0
@@ -1146,7 +1135,7 @@ export function stepKartPhysics(
   raceKart.turn += (steer - raceKart.turn) * 0.28
 
   const grounded = k.mode === 'ground'
-  if (free) applySteer(k, gp, k.driftOn ? rawSteer : steer, grounded, hit)
+  if (free) applySteer(k, gp, steer, grounded, hit)
   if (grounded || k.mode === 'swim') applyEngine(k, gp, hit, gas, brake)
   else if (k.mode === 'air' && gas && speedXZ(k) < vmaxOf(k, gp, hit)) {
     k.vx += fwdX(k.yaw) * 4 * DT
@@ -1185,9 +1174,9 @@ export function stepKartPhysics(
         k.vy = tune.breachVy
         k.mode = 'air'
         k.airTicks = 0
-        k.trickWindow = tune.trickWindow + 8
         k.launched = 3
         pushEvent(gp, tick, 'breach', k.seat, k.vy)
+        startTrick(gp, k, tick)
       } else {
         k.y = Math.max(gh, surface - DRAFT)
         if (k.vy > 0) k.vy = 0
@@ -1230,7 +1219,6 @@ export function stepKartPhysics(
     if (arc > gh + 0.03 && (drop > 0.4 || (!k.inWater && speedXZ(k) > 9))) {
       k.mode = 'air'
       k.y = Math.max(gh, k.y + k.vy * DT)
-      k.trickWindow = tune.trickWindow
       k.groundedTicks = 0
     } else {
       k.y = gh
@@ -1243,7 +1231,6 @@ export function stepKartPhysics(
         k.mode = 'swim'
         k.vy = 2.6
         k.y += 0.05
-        k.driftOn = false
       }
     }
   }
@@ -1261,8 +1248,7 @@ export function stepKartPhysics(
   if (k.mode === 'ground') {
     k.pitchSmooth = 0
     k.pitch += (hit.sample.pitch - k.pitch) * 0.22
-    if (!k.driftOn)
-      k.roll += (hit.sample.bank + k.yawRate * 0.1 - k.roll) * 0.18
+    k.roll += (hit.sample.bank + k.yawRate * 0.1 - k.roll) * 0.18
   } else if (k.mode === 'air') {
     k.pitch += (Math.max(-0.4, Math.min(0.3, k.vy * 0.03)) - k.pitch) * 0.08
     k.roll *= 0.95
@@ -1289,7 +1275,6 @@ export function stepKartPhysics(
     k.lastSafeI = hit.i
   }
 
-  if (k.trickWindow > 0) k.trickWindow--
   if (!Number.isFinite(k.x + k.y + k.z + k.vx + k.vy + k.vz + k.yaw)) {
     k.x = k.y = k.z = 0
     startRescue(gp, k, tick)
@@ -1311,7 +1296,6 @@ function settleWater(gp: GpState, k: GpKart, surface: number, tick: number) {
       BOOST_TRICK,
     )
     k.trickPending = false
-    k.trickArmed = 0
     pushEvent(gp, tick, 'trickLand', k.seat, k.trickKind)
   }
   if (k.mode === 'glide') {
@@ -1394,8 +1378,6 @@ export function resolveContacts(gp: GpState, tick: number, parked?: boolean[]) {
         startSpin(gp, b, spinTicksFor(gp), tick)
       if (b.starTicks > 0 || b.mode === 'bullet')
         startSpin(gp, a, spinTicksFor(gp), tick)
-      if (a.shrinkTicks > 0 && b.shrinkTicks <= 0) startSquash(gp, a, tick)
-      if (b.shrinkTicks > 0 && a.shrinkTicks <= 0) startSquash(gp, b, tick)
       // Resting side-by-side overlap re-resolves every tick; only a real
       // impact may play the bump cue.
       if (closing < -BUMP_CLOSING) pushEvent(gp, tick, 'bump', a.seat, b.seat)
@@ -1526,10 +1508,11 @@ export function resolveHazards(
         }
         if (k.invulnTicks > 0 || k.starTicks > 0) continue
         if (popBubble(gp, k, tick)) continue
-        pushEvent(gp, tick, 'crash', k.seat, 0.4)
-        startShock(k, tune)
-        k.vx *= 0.7
-        k.vz *= 0.7
+        // Nobody can jump the wave, so it only rocks a kart outwards.
+        k.vx += ((k.x - p.x) / Math.max(1, d)) * 2.4
+        k.vz += ((k.z - p.z) / Math.max(1, d)) * 2.4
+        k.yawRate *= 0.5
+        pushEvent(gp, tick, 'bump', k.seat, k.seat)
         k.invulnTicks = Math.max(k.invulnTicks, 50)
         continue
       }
@@ -1580,12 +1563,11 @@ export function resolveHazards(
   }
 }
 
-/** Hopping over a hazard counts as a trick. */
+/** Clearing a hazard in the air counts as a trick. */
 function clearHop(gp: GpState, k: GpKart, tick: number) {
   if (k.trickPending) return
   k.trickPending = true
   k.trickKind = 3
-  k.trickArmed = 1
   pushEvent(gp, tick, 'clear', k.seat)
 }
 

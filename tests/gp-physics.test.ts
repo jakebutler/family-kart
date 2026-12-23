@@ -142,37 +142,37 @@ describe('GP physics', () => {
     place(race, 0, 35, 0, 12)
     place(race, 1, 42, 0, 12)
     const k = race.gp!.karts[0]
-    k.item = 'bouncer'
+    k.item = 'seeker'
     k.prevUse = 1
     expect(gpBot(race, 0, 'hard')).toMatchObject({ brake: false, use: false })
     k.prevUse = 0
     expect(gpBot(race, 0, 'hard')).toMatchObject({ brake: false, use: true })
     place(race, 1, 28, 0, 12)
-    expect(gpBot(race, 0, 'hard')).toMatchObject({ brake: true, use: true })
+    expect(gpBot(race, 0, 'hard')).toMatchObject({ brake: false, use: false })
     race.karts[1].finish = 1000
     expect(gpBot(race, 0, 'hard')).toMatchObject({ brake: false, use: false })
   })
 
-  it('hops to a peak near 0.32 m', () => {
+  it('leaps with a salmon and lands again', () => {
     const race = boot([0])
     go(race)
     place(race, 0, 40, 0, 0)
-    const inputs = new Map<number, Input>([
-      [0, { steer: 0, brake: false, gas: false, drift: true }],
-    ])
-    stepGp(race, inputs)
-    inputs.set(0, { steer: 0, brake: false, gas: false, drift: false })
     const k = race.gp!.karts[0]
+    k.item = 'salmon'
+    k.prevUse = 0
+    const rest = { steer: 0, brake: false, gas: false }
+    stepGp(race, new Map([[0, { ...rest, use: true }]]))
+    expect(k.mode).toBe('air')
     let peak = 0
-    for (let i = 0; i < 40; i++) {
-      stepGp(race, inputs)
+    let down = false
+    for (let i = 0; i < 90 && !down; i++) {
+      stepGp(race, new Map([[0, rest]]))
       const hit = project(track, k.x, k.y, k.z, k.projI, 0)
-      const h = k.y - groundHeight(track, hit)
-      if (h > peak) peak = h
-      if (k.mode === 'ground' && i > 4) break
+      peak = Math.max(peak, k.y - groundHeight(track, hit))
+      down = k.mode === 'ground'
     }
     expect(peak).toBeGreaterThan(0.29)
-    expect(peak).toBeLessThan(0.35)
+    expect(down).toBe(true)
   })
 
   it('caps grass speed near the offroad fraction', () => {
@@ -180,7 +180,7 @@ describe('GP physics', () => {
     go(race)
     place(race, 0, 1150, 10.35, 4)
     const inputs = new Map<number, Input>([
-      [0, { steer: 0, brake: false, gas: true, drift: false }],
+      [0, { steer: 0, brake: false, gas: true }],
     ])
     for (let i = 0; i < 100; i++) stepGp(race, inputs)
     const v = Math.hypot(race.gp!.karts[0].vx, race.gp!.karts[0].vz)
@@ -200,7 +200,7 @@ describe('GP physics', () => {
     k.vz = -Math.cos(k.yaw) * 16
     const before = Math.hypot(k.vx, k.vz)
     const inputs = new Map<number, Input>([
-      [0, { steer: 1, brake: false, gas: true, drift: false }],
+      [0, { steer: 1, brake: false, gas: true }],
     ])
     let hit = false
     let after = before
@@ -226,10 +226,10 @@ describe('GP physics', () => {
     const k = race.gp!.karts[0]
     const yaw0 = k.yaw
     const inputs = new Map<number, Input>([
-      [0, { steer: 1, brake: false, gas: true, drift: false }],
+      [0, { steer: 1, brake: false, gas: true }],
     ])
     for (let i = 0; i < 30; i++) stepGp(race, inputs)
-    inputs.set(0, { steer: 0, brake: false, gas: true, drift: false })
+    inputs.set(0, { steer: 0, brake: false, gas: true })
     for (let i = 0; i < 12; i++) stepGp(race, inputs)
     const turned = Math.abs(k.yaw - yaw0)
     expect(turned).toBeGreaterThan(0.18)
@@ -245,7 +245,7 @@ describe('GP physics', () => {
     k.vx = Math.sin(k.yaw) * 17
     k.vz = -Math.cos(k.yaw) * 17
     const inputs = new Map<number, Input>([
-      [0, { steer: 0.15, brake: false, gas: true, drift: false }],
+      [0, { steer: 0.15, brake: false, gas: true }],
     ])
     let hit = false
     for (let i = 0; i < 90; i++) {
@@ -272,7 +272,6 @@ describe('GP physics', () => {
           steer: u * 2 - 1,
           brake: v > 0.92,
           gas: v < 0.85,
-          drift: gpSample(race.seed, seat, t + 17) > 0.7,
         })
       }
       stepGp(race, inputs)
@@ -309,7 +308,7 @@ describe('GP physics', () => {
     k.inWater = true
     k.y = -3.4
     const inputs = new Map<number, Input>([
-      [0, { steer: 0, brake: false, gas: true, drift: false }],
+      [0, { steer: 0, brake: false, gas: true }],
     ])
     for (let i = 0; i < 90; i++) {
       inputs.set(0, gpScriptedDrive(race, 0))
@@ -354,7 +353,7 @@ describe('GP physics', () => {
     place(race, 0, 640, 0, 20)
     const k = race.gp!.karts[0]
     const inputs = new Map<number, Input>([
-      [0, { steer: 0, brake: false, gas: true, drift: false, pitch: 0 }],
+      [0, { steer: 0, brake: false, gas: true, pitch: 0 }],
     ])
     let glided = false
     let fell = false
@@ -496,7 +495,7 @@ describe('GP physics', () => {
     k.invulnTicks = 0
     k.lap = 1
     const inputs = new Map<number, Input>([
-      [0, { steer: 0, brake: false, gas: true, drift: false }],
+      [0, { steer: 0, brake: false, gas: true }],
     ])
     let maxS = k.wrapS
     let crashed = false

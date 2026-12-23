@@ -42,26 +42,16 @@ function kart(seat: number, x = 0): GpKart {
     airTicks: 0,
     hopTicks: 0,
     hopVy: 0,
-    driftOn: false,
-    driftDir: 0,
-    driftType: 'out',
-    driftCharge: 0,
-    driftTier: 0,
-    snapTicks: 0,
-    driftAngle: 0,
     boostTicks: 0,
     boostMul: 1,
     boostSrc: 0,
     trickPending: false,
     trickKind: 0,
-    trickWindow: 0,
     coins: 0,
     item: null,
-    itemCount: 0,
     trail: false,
     rouletteTicks: 0,
     starTicks: 0,
-    shrinkTicks: 0,
     shockTicks: 0,
     invulnTicks: 0,
     lap: 1,
@@ -83,10 +73,9 @@ function kart(seat: number, x = 0): GpKart {
       mass: 1,
       turnRate: 2.05,
       grip: 11,
-      mt: 1,
+      exit: 1,
       offroad: 0.52,
       glide: 1,
-      driftType: 'out',
     },
   }
 }
@@ -195,9 +184,8 @@ describe('GP view codec', () => {
       k.wrapS = 1149.99
       k.lap = 3
       k.coins = 10
-      k.item = 'tripleSeeker'
-      k.driftTier = 3
-      k.driftOn = true
+      k.item = 'seeker'
+      k.skid = true
       k.starTicks = 20
       k.mode = 'glide'
     }
@@ -305,7 +293,7 @@ describe('GP view codec', () => {
     }
   })
 
-  it('round-trips appended leap, original items, projectiles and events', () => {
+  it('round-trips the leap, items, projectiles and events', () => {
     const race = fixture()
     const gp = race.gp!
     gp.karts[0].mode = 'leap'
@@ -313,13 +301,13 @@ describe('GP view codec', () => {
     expect(applyGpView(race, compactGpView(race), null).gp!.karts[0].mode).toBe(
       'leap',
     )
-    for (const item of ['salmon', 'pie', 'stomp', 'mist', 'logRoll'] as const) {
+    for (const item of ['salmon', 'star', 'horn'] as const) {
       gp.karts[0].item = item
       const view = compactGpView(race)
       expect(view.karts[0][11]).toBe(GP_ITEMS.indexOf(item))
       expect(applyGpView(race, view, null).gp!.karts[0].item).toBe(item)
     }
-    for (const kind of ['pie', 'logRoll', 'stomp'] as const) {
+    for (const kind of GP_PROJ_KINDS) {
       gp.projectiles = [proj(1, kind)]
       const view = compactGpView(race)
       expect(view.proj[0][1]).toBe(GP_PROJ_KINDS.indexOf(kind))
@@ -328,13 +316,15 @@ describe('GP view codec', () => {
     for (const kind of [
       'cloakOn',
       'cloakOff',
-      'pie',
       'stomp',
       'leap',
       'snatch',
       'weather',
       'bark',
       'crash',
+      'corner',
+      'wide',
+      'struck',
     ] as const) {
       gp.events = [{ tick: 4, kind, seat: 1, a: 2, b: 0 }]
       const view = compactGpView(race)
@@ -343,15 +333,27 @@ describe('GP view codec', () => {
     }
   })
 
+  it('repeats recent events with their age and both values', () => {
+    const race = fixture()
+    race.tick = 50
+    race.gp!.recent = [
+      { tick: 30, kind: 'pop', seat: 0, a: 0, b: 0 },
+      { tick: 46, kind: 'struck', seat: 1, a: 2, b: 1 },
+      { tick: 49, kind: 'horn', seat: 2, a: 0, b: 0 },
+    ]
+    const out = applyGpView(race, compactGpView(race), null).gp!.events
+    expect(out).toEqual([
+      { tick: 46, kind: 'struck', seat: 1, a: 2, b: 1 },
+      { tick: 49, kind: 'horn', seat: 2, a: 0, b: 0 },
+    ])
+  })
+
   it('round-trips presentation flags and live box/coin bits', () => {
     const race = fixture(40, 4)
     const k = race.gp!.karts[0]
-    k.driftOn = true
-    k.driftDir = -1
-    k.driftAngle = -0.374
+    k.skid = true
     k.yawRate = -1.862
     k.starTicks = 12
-    k.shrinkTicks = 8
     k.inWater = true
     k.trail = true
     k.boostTicks = 5
@@ -366,9 +368,8 @@ describe('GP view codec', () => {
     race.gp!.coins[33].cool = 7
     const view = compactGpView(race)
     const flags = view.karts[0][10]
-    expect(flags & GP_FLAG.driftOn).toBeTruthy()
+    expect(flags & GP_FLAG.skid).toBeTruthy()
     expect(flags & GP_FLAG.star).toBeTruthy()
-    expect(flags & GP_FLAG.shrink).toBeTruthy()
     expect(flags & GP_FLAG.inWater).toBeTruthy()
     expect(flags & GP_FLAG.trail).toBeTruthy()
     expect(flags & GP_FLAG.boost).toBeTruthy()
@@ -379,12 +380,9 @@ describe('GP view codec', () => {
     expect(view.boxes & 1).toBe(1)
     expect(view.boxes & 2).toBe(0)
     const out = applyGpView(race, view, tinyTrack(40, 4)).gp!.karts[0]
-    expect(out.driftOn).toBe(true)
-    expect(out.driftDir).toBe(-1)
-    expect(out.driftAngle).toBe(-0.37)
+    expect(out.skid).toBe(true)
     expect(out.yawRate).toBe(-1.86)
     expect(out.starTicks).toBeGreaterThan(0)
-    expect(out.shrinkTicks).toBeGreaterThan(0)
     expect(out.inWater).toBe(true)
     expect(out.trail).toBe(true)
     expect(out.boostTicks).toBeGreaterThan(0)

@@ -2,7 +2,6 @@ import { el } from '../../packages/contracts'
 
 export type GpPadInput = {
   gas: boolean
-  drift: boolean
   itemHold: boolean
   climb: boolean
   tilt: boolean
@@ -11,10 +10,9 @@ export type GpPadInput = {
 
 const held = {
   gas: false,
-  drift: false,
   item: false,
 }
-let autoGas = false
+let autoGas = true
 let help = false
 let tiltOn = false
 let tiltSteer = 0
@@ -84,12 +82,12 @@ function bindHold(
 }
 
 export function mountGpPad(changed: () => void, useItem: () => void) {
-  autoGas = remember('kart:gpAutoGas') === '1'
+  autoGas = remember('kart:gpAutoGas') !== '0'
   const box = el<HTMLInputElement>('autoGasOn')
   box.checked = autoGas
   box.onchange = () => {
     autoGas = box.checked
-    remember('kart:gpAutoGas', autoGas ? '1' : '')
+    remember('kart:gpAutoGas', autoGas ? '1' : '0')
     changed()
   }
   help = remember('kart:gpHelp') === '1'
@@ -101,7 +99,6 @@ export function mountGpPad(changed: () => void, useItem: () => void) {
     changed()
   }
   bindHold('gas', 'gas', changed)
-  bindHold('gpDrift', 'drift', changed)
   bindHold('item', 'item', changed, useItem)
   el('tilt').onclick = () => void enableTilt(changed)
 }
@@ -177,8 +174,8 @@ function onTilt(e: DeviceOrientationEvent) {
 
 export function clearGpPad() {
   owners.clear()
-  held.gas = held.drift = held.item = false
-  for (const id of ['gas', 'gpDrift', 'item']) {
+  held.gas = held.item = false
+  for (const id of ['gas', 'item']) {
     const node = document.getElementById(id)
     node?.classList.remove('held')
     node?.setAttribute('aria-pressed', 'false')
@@ -186,13 +183,10 @@ export function clearGpPad() {
 }
 
 export function gpPadState(pitch: number): GpPadInput {
-  const drift = held.drift
   // The host applies autoGas. Sending simulated gas here prevents the fresh
   // neutral packet required after a countdown, pause or reconnect.
-  const gas = held.gas || drift
   return {
-    gas,
-    drift,
+    gas: held.gas,
     itemHold: held.item,
     climb: pitch > 0.4,
     tilt: tiltOn,
@@ -204,6 +198,7 @@ export function showGpPad(on: boolean, racing: boolean, lobby: boolean) {
   const root = el('controller')
   root.classList.toggle('gp', on)
   root.classList.toggle('racing', on && racing)
+  root.classList.toggle('manual-gas', on && !autoGas)
   el('gpPad').hidden = !(on && racing)
   el('gpHud').hidden = !(on && racing)
   el('autoGas').hidden = !(on && lobby)

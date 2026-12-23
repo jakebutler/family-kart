@@ -21,15 +21,7 @@ import {
   wrapPi,
 } from './physics'
 import { gpTrack } from './session'
-import {
-  at,
-  clearLane,
-  corridor,
-  groundHeight,
-  project,
-  type GpAtPose,
-  type GpCorridor,
-} from './track'
+import { at, clearLane, groundHeight, project, type GpAtPose } from './track'
 import type {
   GpCoin,
   GpHit,
@@ -49,12 +41,9 @@ const COIN_Y = 2.6
 const TRAIL_BACK = 1.5
 const PEEL_BACK = 1.6
 const PEEL_LIFE = 20 * HZ
-const BOUNCE_LIFE = Math.round(7.5 * HZ)
-const BOUNCE_MAX = 6
 const SEEKER_HOME = 48
 const SEEKER_CONE = (28 * Math.PI) / 180
 const JAY_BLAST = 4.2
-const PIE_SPEED = 28
 const OWNER_SAFE = 30
 const PROJ_R = 0.48
 const TRAIL_FLAG = -1
@@ -62,19 +51,14 @@ const BUBBLE_TICKS = 11 * HZ
 
 // Weights by race position, leader first. Every column adds up to 100.
 const ROLL: readonly (readonly [GpItemId, ...number[]])[] = [
-  ['acorn', 22, 8, 2, 0],
-  ['peel', 21, 13, 8, 2],
-  ['bouncer', 15, 15, 10, 4],
-  ['seeker', 5, 15, 15, 9],
-  ['mushroom', 5, 11, 13, 9],
-  ['tripleMushroom', 0, 0, 7, 14],
-  ['bubble', 13, 10, 5, 3],
-  ['horn', 7, 7, 3, 1],
-  ['jay', 0, 3, 9, 13],
-  ['star', 0, 0, 5, 15],
-  ['bolt', 0, 0, 3, 11],
-  ['salmon', 5, 8, 12, 13],
-  ['pie', 7, 10, 8, 6],
+  ['peel', 34, 16, 8, 3],
+  ['seeker', 0, 22, 22, 14],
+  ['mushroom', 22, 22, 22, 20],
+  ['bubble', 26, 16, 9, 5],
+  ['horn', 18, 12, 6, 3],
+  ['salmon', 0, 12, 17, 20],
+  ['jay', 0, 0, 8, 15],
+  ['star', 0, 0, 8, 20],
 ]
 
 const pose: GpAtPose = {
@@ -91,15 +75,6 @@ const pose: GpAtPose = {
   rightW: 8,
   i: 0,
   level: 0,
-}
-
-const corr: GpCorridor = {
-  left: 0,
-  right: 0,
-  leftShoulder: 0,
-  rightShoulder: 0,
-  wallL: 'rail',
-  wallR: 'rail',
 }
 
 function blankSample(): GpSample {
@@ -209,7 +184,6 @@ function tableCol(place: number, seats: number) {
 }
 
 function fillWeights(
-  gp: GpState,
   place: number,
   seats: number,
   lap: number,
@@ -220,26 +194,10 @@ function fillWeights(
   for (let i = 0; i < ROLL.length; i++) {
     const id = ROLL[i][0]
     let w = ROLL[i][col + 1] as number
-    if (gp.klass === 'picnic' && (id === 'bolt' || id === 'pie'))
-      w = Math.floor(w / 2)
-    if (
-      firstRow &&
-      lap <= 1 &&
-      place <= 2 &&
-      (id === 'jay' || id === 'star' || id === 'bolt')
-    )
+    if (firstRow && lap <= 1 && place <= 2 && (id === 'jay' || id === 'star'))
       w = 0
-    if (id === 'bolt' && (gp.boltLap ?? -1) === lap) w = 0
     weights[i] = w
     sum += w
-  }
-  if (gp.klass === 'picnic') {
-    const extra = 100 - sum
-    if (extra > 0) {
-      weights[0] += Math.ceil(extra / 2)
-      weights[1] += Math.floor(extra / 2)
-      sum = 100
-    }
   }
   if (sum <= 0) {
     weights[0] = 100
@@ -258,7 +216,7 @@ export function rollGpItem(
   const gp = race.gp as GpState
   const place = racePlace(race, seat)
   const firstRow = boxId >= 0 && boxId < 4
-  const sum = fillWeights(gp, place, gp.karts.length, lap, firstRow)
+  const sum = fillWeights(place, gp.karts.length, lap, firstRow)
   const channel = GpChannel.itemRoll + boxId * 19 + lap * 131 + pickups * 1009
   const u = gpSample(race.seed, seat, channel) * sum
   let acc = 0
@@ -340,7 +298,6 @@ function findTrail(gp: GpState, seat: number) {
 
 function dropHeld(k: GpKart) {
   k.item = null
-  k.itemCount = 0
   k.trail = false
 }
 
@@ -363,9 +320,7 @@ function spawnTrail(gp: GpState, k: GpKart) {
   let p = findTrail(gp, k.seat)
   if (!p) p = allocProj(gp)
   if (!p) return
-  const kind =
-    k.item === 'peel' ? 'peel' : k.item === 'seeker' ? 'seeker' : 'bouncer'
-  p.kind = kind
+  p.kind = k.item === 'peel' ? 'peel' : 'seeker'
   p.owner = k.seat
   p.bounce = TRAIL_FLAG
   p.target = k.seat
@@ -381,44 +336,31 @@ function fireForward(
   gp: GpState,
   track: GpTrack,
   k: GpKart,
-  kind: GpProjectile['kind'],
+  kind: 'seeker' | 'jay',
   speed: number,
-  back: boolean,
   tick: number,
 ) {
   const p = allocProj(gp)
   if (!p) return
-  const dir = back ? -1 : 1
-  const fx = fwdX(k.yaw) * dir
-  const fz = fwdZ(k.yaw) * dir
+  const fx = fwdX(k.yaw)
+  const fz = fwdZ(k.yaw)
   p.kind = kind
   p.owner = k.seat
   p.x = k.x + fx * 1.7
   p.y = k.y + 0.45
   p.z = k.z + fz * 1.7
   p.vx = fx * speed
-  p.vy = kind === 'pie' ? 7.2 : 0
+  p.vy = 0
   p.vz = fz * speed
-  p.yaw = back ? wrapPi(k.yaw + Math.PI) : k.yaw
+  p.yaw = k.yaw
   p.bounce = 0
   p.target = -1
   p.i = k.projI
   // In the air or under water a throw keeps the line the kart is on.
-  if (kind !== 'pie' && k.mode !== 'ground')
-    p.vy = k.vy * (back ? -1 : 1) * (speed / Math.max(8, speedXZ(k)))
-  if (kind === 'seeker' || kind === 'jay') {
-    p.target = kind === 'jay' ? leaderSeat(gp) : nextAhead(gp, track, k)
-  }
-  pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf(kindToItem(kind)))
+  if (k.mode !== 'ground') p.vy = k.vy * (speed / Math.max(8, speedXZ(k)))
+  p.target = kind === 'jay' ? leaderSeat(gp) : nextAhead(gp, track, k)
+  pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf(kind))
   if (kind === 'jay') pushEvent(gp, tick, 'jay', k.seat, p.target)
-}
-
-function kindToItem(kind: GpProjectile['kind']): GpItemId {
-  if (kind === 'peel') return 'peel'
-  if (kind === 'seeker') return 'seeker'
-  if (kind === 'jay') return 'jay'
-  if (kind === 'pie') return 'pie'
-  return 'bouncer'
 }
 
 function leaderSeat(gp: GpState) {
@@ -451,7 +393,7 @@ function nextAhead(gp: GpState, track: GpTrack, self: GpKart) {
 }
 
 function trailCapable(item: GpItemId | null) {
-  return item === 'peel' || item === 'bouncer' || item === 'seeker'
+  return item === 'peel' || item === 'seeker'
 }
 
 /** Clears shells and peels nearby and shoves every rival in range. */
@@ -477,42 +419,27 @@ function blowHorn(gp: GpState, k: GpKart, tick: number) {
     if (o.starTicks > 0 || o.invulnTicks > 0) continue
     if (popBubble(gp, o, tick)) continue
     startShock(o, gp.tune)
+    struck(gp, o, k.seat, 'horn', tick)
     o.vx = o.vx * 0.72 + (dx / (d || 1)) * 7
     o.vz = o.vz * 0.72 + (dz / (d || 1)) * 7
     o.invulnTicks = Math.max(o.invulnTicks, 40)
   }
 }
 
-function fireItem(
-  race: Race,
-  track: GpTrack,
-  k: GpKart,
-  back: boolean,
-  tick: number,
-) {
+function fireItem(race: Race, track: GpTrack, k: GpKart, tick: number) {
   const gp = race.gp as GpState
   const item = k.item
   if (!item) return
   if (k.trail) clearTrail(gp, k, tick, false)
   const tune = gp.tune
-  if (item === 'acorn') {
-    k.coins = Math.min(10, k.coins + 2)
-    dropHeld(k)
-    pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf('acorn'))
-    pushEvent(gp, tick, 'coin', k.seat, k.coins)
-    return
-  }
-  if (item === 'mushroom' || item === 'tripleMushroom') {
+  if (item === 'mushroom') {
     applyBoost(
       k,
       Math.round(tune.mushroomSec * HZ),
       tune.mushroomMul,
       BOOST_MUSHROOM,
     )
-    if (item === 'tripleMushroom' && k.itemCount > 1) {
-      k.itemCount--
-      if (k.itemCount === 1) k.item = 'mushroom'
-    } else dropHeld(k)
+    dropHeld(k)
     pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf('mushroom'))
     return
   }
@@ -545,33 +472,12 @@ function fireItem(
     pushEvent(gp, tick, 'leap', k.seat, tune.salmonLeapTicks)
     return
   }
-  if (item === 'bolt') {
-    const lap = Math.max(1, gp.leaderLap)
-    if ((gp.boltLap ?? -1) === lap) return
-    gp.boltLap = lap
-    const ticks =
-      gp.klass === 'picnic' ? tune.lightningPicnicTicks : tune.lightningTicks
-    dropHeld(k)
-    pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf('bolt'))
-    pushEvent(gp, tick, 'bolt', k.seat, ticks)
-    for (let i = 0; i < gp.karts.length; i++) {
-      const o = gp.karts[i]
-      if (o.seat === k.seat) continue
-      if (o.starTicks > 0 || popBubble(gp, o, tick)) continue
-      o.shrinkTicks = ticks
-      dropHeld(o)
-      clearTrail(gp, o, tick, true)
-      startShock(o, tune)
-      pushEvent(gp, tick, 'shrink', o.seat, ticks)
-    }
-    return
-  }
   if (item === 'jay') {
     const lock = Math.round(tune.jayRepeatSec * HZ)
     if (race.tick - (gp.jayTick ?? -9999) < lock) return
     gp.jayTick = race.tick
     const spd = tune.shellJaySpeed * (gp.klass === 'picnic' ? 0.85 : 1)
-    fireForward(gp, track, k, 'jay', spd, false, tick)
+    fireForward(gp, track, k, 'jay', spd, tick)
     dropHeld(k)
     return
   }
@@ -580,18 +486,10 @@ function fireItem(
     if (p) {
       p.kind = 'peel'
       p.owner = k.seat
-      if (back) {
-        const fx = fwdX(k.yaw)
-        const fz = fwdZ(k.yaw)
-        p.x = k.x + fx * 2.2
-        p.y = k.y + 0.28
-        p.z = k.z + fz * 2.2
-      } else {
-        placeBehind(k, PEEL_BACK)
-        p.x = pose.x
-        p.y = pose.y
-        p.z = pose.z
-      }
+      placeBehind(k, PEEL_BACK)
+      p.x = pose.x
+      p.y = pose.y
+      p.z = pose.z
       p.yaw = k.yaw
       p.bounce = 0
       p.i = k.projI
@@ -600,31 +498,14 @@ function fireItem(
     pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf('peel'))
     return
   }
-  if (item === 'bouncer') {
-    const spd = back ? tune.shellBouncerBack : tune.shellBouncerSpeed
-    fireForward(gp, track, k, 'bouncer', spd, back, tick)
-    dropHeld(k)
-    return
-  }
   if (item === 'seeker') {
-    fireForward(gp, track, k, 'seeker', tune.shellSeekerSpeed, back, tick)
-    dropHeld(k)
-    return
-  }
-  if (item === 'pie') {
-    fireForward(gp, track, k, 'pie', PIE_SPEED, back, tick)
+    fireForward(gp, track, k, 'seeker', tune.shellSeekerSpeed, tick)
     dropHeld(k)
     return
   }
 }
 
-export function useItem(
-  race: Race,
-  seat: number,
-  back = false,
-  hold = false,
-  use = false,
-) {
+export function useItem(race: Race, seat: number, hold = false, use = false) {
   const gp = race.gp
   if (!gp || gp.flow !== 'race') return
   const k = gpKart(gp, seat)
@@ -643,7 +524,7 @@ export function useItem(
         tick,
         'rouletteStop',
         seat,
-        GP_ITEMS.indexOf(k.item ?? 'acorn'),
+        GP_ITEMS.indexOf(k.item ?? 'peel'),
       )
     }
     return
@@ -655,22 +536,39 @@ export function useItem(
   }
   if (!holdNow && k.trail && trailCapable(k.item)) {
     const track = gpTrack()
-    if (track) fireItem(race, track, k, back, tick)
+    if (track) fireItem(race, track, k, tick)
     return
   }
   if (useEdge) {
     const track = gpTrack()
-    if (track) fireItem(race, track, k, back, tick)
+    if (track) fireItem(race, track, k, tick)
   }
 }
 
-function hitKart(
+/** Names who did it and with what, for both drivers' screens. */
+function struck(
   gp: GpState,
-  p: GpProjectile,
   k: GpKart,
+  by: number,
+  item: GpItemId,
   tick: number,
-  spin: boolean,
 ) {
+  pushEvent(gp, tick, 'struck', k.seat, by, GP_ITEMS.indexOf(item))
+}
+
+function spinOut(
+  gp: GpState,
+  k: GpKart,
+  by: number,
+  item: GpItemId,
+  tick: number,
+) {
+  const was = k.mode
+  startSpin(gp, k, spinTicksFor(gp), tick)
+  if (k.mode === 'spin' && was !== 'spin') struck(gp, k, by, item, tick)
+}
+
+function hitKart(gp: GpState, p: GpProjectile, k: GpKart, tick: number) {
   if (k.mode === 'rescue') return false
   if (k.starTicks > 0) return false
   const r = kartRadius(k, gp.tune) + PROJ_R
@@ -679,10 +577,6 @@ function hitKart(
   const dz = k.z - p.z
   if (dx * dx + dz * dz > r * r) return false
   if (dy > 1.8 || dy < -1.8) return false
-  if (p.kind === 'pie' && popBubble(gp, k, tick)) {
-    killProj(gp, p, tick, true)
-    return true
-  }
   if (p.kind === 'peel' && k.mode !== 'ground' && k.y > p.y + 0.22) return false
   if (k.trail) {
     const shield = findTrail(gp, k.seat)
@@ -694,17 +588,7 @@ function hitKart(
       return true
     }
   }
-  if (p.kind === 'pie') {
-    const ticks =
-      gp.klass === 'picnic'
-        ? gp.tune.pieSplatPicnicTicks
-        : gp.tune.pieSplatTicks
-    k.pieTicks = ticks
-    pushEvent(gp, tick, 'pie', k.seat, ticks)
-    killProj(gp, p, tick, true)
-    return true
-  }
-  if (spin) startSpin(gp, k, spinTicksFor(gp), tick)
+  spinOut(gp, k, p.owner, p.kind, tick)
   killProj(gp, p, tick, true)
   return true
 }
@@ -712,50 +596,6 @@ function hitKart(
 function locate(track: GpTrack, p: GpProjectile) {
   project(track, p.x, p.y, p.z, p.i ?? -1, 0, hit)
   p.i = hit.i
-}
-
-/** Shells skim the ground, drop off ledges and glance off walls. */
-function rollShell(gp: GpState, track: GpTrack, p: GpProjectile, tick: number) {
-  locate(track, p)
-  const floor = groundHeight(track, hit, p.y) + 0.45
-  const wet = p.y < waterLevel(track, hit.s)
-  if (p.y <= floor) {
-    p.y = floor
-    p.vy = Math.max(0, hit.sample.ty * Math.hypot(p.vx, p.vz))
-  } else if (!wet) p.vy -= gp.tune.gravity * DT
-  corridor(track, hit.s, corr)
-  let side: -1 | 0 | 1 = 0
-  let edge = 0
-  if (hit.lateral - PROJ_R < corr.left) {
-    side = -1
-    edge = corr.left + PROJ_R
-  } else if (hit.lateral + PROJ_R > corr.right) {
-    side = 1
-    edge = corr.right - PROJ_R
-  }
-  for (let i = 0; i < track.blocks.length; i++) {
-    const b = track.blocks[i]
-    if (hit.s < b.s0 || hit.s > b.s1 || p.y > (b.top ?? Infinity)) continue
-    if (hit.lateral < b.lat0 - PROJ_R || hit.lateral > b.lat1 + PROJ_R) continue
-    side = hit.lateral < (b.lat0 + b.lat1) / 2 ? 1 : -1
-    edge = side > 0 ? b.lat0 - PROJ_R : b.lat1 + PROJ_R
-  }
-  if (!side) return
-  const sm = hit.sample
-  const rx = -sm.nx
-  const rz = -sm.nz
-  let vLat = p.vx * rx + p.vz * rz
-  if (vLat * side > 0) vLat = -vLat
-  const vFwd = p.vx * sm.tx + p.vz * sm.tz
-  p.vx = sm.tx * vFwd + rx * vLat
-  p.vz = sm.tz * vFwd + rz * vLat
-  const push = edge - hit.lateral
-  p.x += rx * push
-  p.z += rz * push
-  p.bounce++
-  p.yaw = Math.atan2(p.vx, -p.vz)
-  pushEvent(gp, tick, 'bounce', p.owner, p.bounce)
-  if (p.bounce > BOUNCE_MAX) killProj(gp, p, tick, true)
 }
 
 function steerToward(p: GpProjectile, tx: number, tz: number, rate: number) {
@@ -842,7 +682,7 @@ function stepOneProj(
       for (let i = 0; i < gp.karts.length; i++) {
         const k = gp.karts[i]
         const d = Math.hypot(k.x - p.x, k.y - p.y, k.z - p.z)
-        if (d <= JAY_BLAST) startSpin(gp, k, spinTicksFor(gp), tick)
+        if (d <= JAY_BLAST) spinOut(gp, k, p.owner, 'jay', tick)
       }
       killProj(gp, p, tick, true)
     } else if (p.age > 18 * HZ) killProj(gp, p, tick, true)
@@ -875,8 +715,6 @@ function stepOneProj(
     const mag = Math.hypot(p.vx, p.vz) || 1
     p.vx *= spd / mag
     p.vz *= spd / mag
-  } else if (p.kind === 'pie') {
-    p.vy -= tune.gravity * DT
   } else if (p.kind === 'peel') {
     // Dropped in the air it falls; dropped under water it drifts down.
     locate(track, p)
@@ -895,14 +733,6 @@ function stepOneProj(
   p.z += p.vz * DT
   p.age++
 
-  if (p.kind === 'bouncer') {
-    rollShell(gp, track, p, tick)
-    if (!p.live) return
-    if (p.age >= BOUNCE_LIFE) {
-      killProj(gp, p, tick, true)
-      return
-    }
-  }
   if (p.kind === 'seeker' && p.age >= 12 * HZ) {
     killProj(gp, p, tick, true)
     return
@@ -911,28 +741,11 @@ function stepOneProj(
     killProj(gp, p, tick, false)
     return
   }
-  if (p.kind === 'pie') {
-    for (let i = 0; i < gp.karts.length; i++) {
-      const k = gp.karts[i]
-      if (k.seat === p.owner && p.age < OWNER_SAFE) continue
-      hitKart(gp, p, k, tick, false)
-      if (!p.live) return
-    }
-    locate(track, p)
-    const gh = groundHeight(track, hit, p.y)
-    if (p.y <= gh + 0.2 || p.age > 4 * HZ) {
-      if (p.live) killProj(gp, p, tick, true)
-      return
-    }
-  }
-
   for (let i = 0; i < gp.karts.length; i++) {
     const k = gp.karts[i]
     if (k.seat === p.owner && p.age < OWNER_SAFE) continue
-    if (p.kind === 'peel' || p.kind === 'bouncer' || p.kind === 'seeker') {
-      hitKart(gp, p, k, tick, true)
-      if (!p.live) return
-    }
+    hitKart(gp, p, k, tick)
+    if (!p.live) return
   }
 }
 
@@ -958,8 +771,6 @@ export function stepProjectiles(race: Race, track: GpTrack) {
   }
 }
 
-const MULTI: { [K in GpItemId]?: number } = { tripleMushroom: 3 }
-
 function pickupBoxes(race: Race, track: GpTrack) {
   const gp = race.gp as GpState
   const tick = race.tick
@@ -982,7 +793,6 @@ function pickupBoxes(race: Race, track: GpTrack) {
       if (k.item != null || k.rouletteTicks > 0) continue
       const n = n0(k.pickups)
       k.item = rollGpItem(race, k.seat, box.id, Math.max(1, k.lap), n)
-      k.itemCount = MULTI[k.item] ?? 1
       k.pickups = n + 1
       k.rouletteTicks = gp.tune.rouletteTicks
       pushEvent(gp, tick, 'roulette', k.seat, GP_ITEMS.indexOf(k.item))
@@ -1041,25 +851,13 @@ export function stepItems(
           tick,
           'rouletteStop',
           k.seat,
-          GP_ITEMS.indexOf(k.item ?? 'acorn'),
+          GP_ITEMS.indexOf(k.item ?? 'peel'),
         )
       }
     }
     if (n0(k.starWas) > 0 && k.starTicks <= 0) {
       k.starWas = 0
       pushEvent(gp, tick, 'starOff', k.seat)
-    }
-    let pieFresh = false
-    for (let e = 0; e < gp.events.length; e++)
-      if (gp.events[e].kind === 'pie' && gp.events[e].seat === k.seat)
-        pieFresh = true
-    if (!pieFresh && n0(k.pieTicks) > 0) k.pieTicks = n0(k.pieTicks) - 1
-    if (n0(k.pieTicks) > 0) {
-      const v = speedXZ(k)
-      if (v > 1) {
-        k.vx *= 0.82
-        k.vz *= 0.82
-      }
     }
     if (n0(k.leapTicks) > 0) k.leapTicks = n0(k.leapTicks) - 1
   }

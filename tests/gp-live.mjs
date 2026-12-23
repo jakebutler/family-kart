@@ -86,9 +86,9 @@ try {
   await tv.keyboard.down('ArrowRight')
   await wait(350)
   await tv.keyboard.up('ArrowRight')
-  await tv.keyboard.down('Space')
-  await wait(700)
-  await tv.keyboard.up('Space')
+  await tv.keyboard.down('ArrowDown')
+  await wait(300)
+  await tv.keyboard.up('ArrowDown')
   let peak = 0
   for (let i = 0; i < 15; i++) {
     await wait(1000)
@@ -125,27 +125,29 @@ try {
   assert(peak > 2, 'kart should be moving, peak v=' + peak)
   assert.match(hud, /LAP|1st|2nd|3rd|4th/)
   // Use a fixed pickup outcome to exercise the real render + controller loop.
-  const giveAcorn = () =>
+  const giveMushroom = () =>
     tv.evaluate(() => {
       const k = window.familyKart.race().gp.karts.find((k) => k.seat === 0)
       Object.assign(k, {
-        item: 'acorn',
-        itemCount: 1,
+        item: 'mushroom',
         rouletteTicks: 0,
         coins: 4,
         trail: false,
       })
     })
-  await giveAcorn()
+  await giveMushroom()
   await tv
-    .locator('#pane0 .gp-item.held .gp-item-name', { hasText: 'Acorn' })
+    .locator('#pane0 .gp-item.held .gp-item-name', { hasText: 'Mushroom' })
     .waitFor()
-  assert.match(await tv.locator('#pane0 .gp-item-hint').innerText(), /X to use/)
+  assert.equal(
+    await tv.locator('#pane0 .gp-item-hint').innerText(),
+    'Speed boost',
+  )
   assert.equal(await tv.locator('#pane0 .gp-coin-n').innerText(), '4')
   await tv.screenshot({ path: out + '/item.png' })
   await tv.keyboard.press('x')
   await tv.waitForFunction(
-    () => document.querySelector('#pane0 .gp-coin-n')?.textContent === '6',
+    () => window.familyKart.race().gp.karts[0].boostTicks > 0,
   )
   await tv.keyboard.press('t')
   const grip = tv.locator('#gpTune [data-k=gripRoad]')
@@ -209,18 +211,17 @@ try {
   await phone.locator('#ready').tap()
   await tv.locator('#start:enabled').click()
   await tv.locator('body[data-phase=race] #game').waitFor({ timeout: 12000 })
-  await phone.locator('#gas').waitFor()
-  await phone.locator('#gpDrift').waitFor()
+  await phone.locator('#item').waitFor()
+  assert(await phone.locator('#gas').isHidden(), 'auto gas is the default')
   await phone.screenshot({ path: out + '/pad-race.png' })
   await tv.waitForFunction(() => window.familyKart.race().gp.assists[0])
-  await giveAcorn()
-  await phone.locator('#gpItemName', { hasText: 'Acorn' }).waitFor()
+  await giveMushroom()
+  await phone.locator('#gpItemName', { hasText: 'Mushroom' }).waitFor()
   assert.equal(await phone.locator('#gpCoinN').innerText(), '4')
-  assert.match(await tv.locator('#pane0 .gp-item-hint').innerText(), /ITEM/)
   await phone.screenshot({ path: out + '/pad-item.png' })
   await phone.locator('#item').tap()
-  await phone.waitForFunction(
-    () => document.getElementById('gpCoinN')?.textContent === '6',
+  await tv.waitForFunction(
+    () => window.familyKart.race().gp.karts[0].boostTicks > 0,
   )
   const stick = await phone.locator('#stick').boundingBox()
   assert(stick)
@@ -234,20 +235,9 @@ try {
     stick.x + stick.width * 0.86,
     stick.y + stick.height / 2,
   )
-  const gas = phone.locator('#gas')
-  const drift = phone.locator('#gpDrift')
-  const gasBox = await gas.boundingBox()
-  const driftBox = await drift.boundingBox()
-  assert(gasBox && driftBox)
-  await phone.touchscreen.tap(
-    gasBox.x + gasBox.width / 2,
-    gasBox.y + gasBox.height / 2,
-  )
-  await wait(200)
-  await phone.dispatchEvent('#gas', 'pointerdown', { button: 0, pointerId: 1 })
-  await phone.dispatchEvent('#gpDrift', 'pointerdown', {
+  await phone.dispatchEvent('#brake', 'pointerdown', {
     button: 0,
-    pointerId: 2,
+    pointerId: 1,
   })
   await wait(400)
   assert(
@@ -263,11 +253,9 @@ try {
     'right should steer',
   )
   assert.equal(await phone.evaluate(() => window.visualViewport.scale), 1)
-  const sent = packets.filter((m) => m.gas || m.drift)
-  assert(sent.length, 'GP pad should send gas/drift')
   assert(
-    sent.some((m) => m.drift && m.gas),
-    'Drift hold should imply gas',
+    packets.some((m) => m.autoGas && m.brake),
+    'brake should work with auto gas',
   )
   assert.deepEqual(errors, [])
   console.log('GP live keyboard + pad rehearsal passed. Screenshots in ' + out)

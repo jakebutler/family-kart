@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { coinHeight } from '../../gp/items'
 import { at } from '../../gp/track'
-import type { GpKart, GpProjectile, GpTrack } from '../../gp/types'
+import type { GpItemId, GpKart, GpProjectile, GpTrack } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
 import { Bag, canvasTex, geometryOf } from './mesh'
@@ -71,17 +71,86 @@ function ring() {
   return g
 }
 
-const MODEL = {
-  bouncer: () =>
-    bagOf((b) => {
-      b.lump('#36c24a', 0, 0.12, 0, 0.5, 0.4, 0.5, 5, 0, '#6be36a')
-      b.tube('#fff6e0', 0, -0.1, 0, 0.5, 0, 0.06, 0, 0.5, 8)
-    }),
+const STAR_POINTS = 5
+
+const MODEL: Record<GpItemId, () => Bag> = {
+  // A little rocket with an eye on the kart ahead. Its nose points forward.
   seeker: () =>
     bagOf((b) => {
-      b.lump('#e8322c', 0, 0.12, 0, 0.5, 0.4, 0.5, 5, 0, '#ff6a52')
-      b.tube('#fff6e0', 0, -0.1, 0, 0.5, 0, 0.06, 0, 0.5, 8)
-      b.tube('#ffd24a', 0, 0.1, -0.4, 0.16, 0, 0.1, -0.86, 0, 5)
+      b.tube('#ef3b3b', 0, 0.14, 0.5, 0.3, 0, 0.14, -0.25, 0.3, 8)
+      b.tube('#ff6a52', 0, 0.14, -0.25, 0.3, 0, 0.14, -0.82, 0.03, 8)
+      b.tube('#fff6e0', 0, 0.14, 0.08, 0.32, 0, 0.14, -0.08, 0.32, 8)
+      b.lump('#ffffff', 0, 0.36, -0.3, 0.16, 0.14, 0.16, 3)
+      b.lump('#13294f', 0, 0.44, -0.38, 0.08, 0.08, 0.08, 2)
+      for (const s of [-1, 1])
+        b.box('#8e1414', s * 0.36, 0.14, 0.42, 0.3, 0.06, 0.3)
+      b.box('#8e1414', 0, 0.46, 0.42, 0.06, 0.32, 0.3)
+      b.glow = 1
+      b.tube('#ffb02e', 0, 0.14, 0.5, 0.2, 0, 0.14, 0.92, 0.02, 6)
+      b.glow = 0
+    }),
+  mushroom: () =>
+    bagOf((b) => {
+      b.tube('#fff3dc', 0, -0.3, 0, 0.24, 0, 0.1, 0, 0.2, 8)
+      b.lump('#ef3b3b', 0, 0.2, 0, 0.52, 0.36, 0.52, 5, 0, '#ff6a52')
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2
+        b.lump(
+          '#ffffff',
+          Math.cos(a) * 0.4,
+          0.3,
+          Math.sin(a) * 0.4,
+          0.13,
+          0.1,
+          0.13,
+          2,
+        )
+      }
+      b.lump('#ffffff', 0, 0.54, 0, 0.16, 0.07, 0.16, 2)
+    }),
+  bubble: () =>
+    bagOf((b) => {
+      b.glow = 0.4
+      b.lump('#7ad7ff', 0, 0.1, 0, 0.48, 0.48, 0.48, 6, 0, '#d8f6ff')
+      b.lump('#ffffff', -0.2, 0.36, -0.3, 0.12, 0.12, 0.1, 2)
+      b.glow = 0
+    }),
+  horn: () =>
+    bagOf((b) => {
+      b.tube('#ffcf33', 0, 0.12, 0.3, 0.12, 0, 0.12, -0.2, 0.2, 8)
+      b.tube('#ffe27a', 0, 0.12, -0.2, 0.2, 0, 0.12, -0.62, 0.48, 10)
+      b.lump('#d3202f', 0, 0.12, 0.46, 0.24, 0.24, 0.26, 3)
+    }),
+  star: () =>
+    bagOf((b) => {
+      b.glow = 0.7
+      for (let i = 0; i < STAR_POINTS; i++) {
+        const a = (i / STAR_POINTS) * Math.PI * 2 + Math.PI / 2
+        b.tube(
+          '#ffdc35',
+          0,
+          0.14,
+          0,
+          0.3,
+          Math.cos(a) * 0.66,
+          0.14 + Math.sin(a) * 0.66,
+          0,
+          0.03,
+          4,
+        )
+      }
+      b.glow = 0
+      for (const s of [-1, 1])
+        b.box('#4a3208', s * 0.1, 0.2, -0.29, 0.07, 0.16, 0.06)
+    }),
+  salmon: () =>
+    bagOf((b) => {
+      b.tube('#ff8a4a', 0, 0.12, 0.1, 0.27, 0, 0.12, -0.6, 0.08, 7)
+      b.tube('#ff8a4a', 0, 0.12, 0.1, 0.27, 0, 0.12, 0.6, 0.07, 7)
+      b.box('#e86a30', 0, 0.12, 0.76, 0.06, 0.52, 0.28)
+      b.box('#e86a30', 0, 0.42, 0.05, 0.05, 0.22, 0.34)
+      for (const s of [-1, 1])
+        b.lump('#13294f', s * 0.16, 0.2, -0.36, 0.06, 0.06, 0.06, 2)
     }),
   jay: () =>
     bagOf((b) => {
@@ -115,30 +184,6 @@ const MODEL = {
         )
       }
     }),
-  pie: () =>
-    bagOf((b) => {
-      b.tube('#d9a05f', 0, -0.1, 0, 0.36, 0, 0.1, 0, 0.5, 9)
-      b.cone('#d2489a', 0, 0.1, 0, 0.42, 0.14, 9, 0, 0.9)
-      b.lump('#fff6e8', 0, 0.26, 0, 0.17, 0.14, 0.17, 2)
-    }),
-  fake: () =>
-    bagOf((b) => {
-      b.box('#8a5232', 0, 0.5, 0, 1.1, 1.1, 1.1)
-      b.box('#e5382f', 0, 0.62, 0.56, 0.2, 0.5, 0.05)
-      b.box('#e5382f', 0, 0.24, 0.56, 0.2, 0.16, 0.05)
-    }),
-  logRoll: () =>
-    bagOf((b) => b.tube('#9c6240', -0.9, 0.3, 0, 0.42, 0.9, 0.3, 0, 0.42, 8)),
-}
-type Shape = keyof typeof MODEL
-
-const TRAILS: Record<string, Shape> = {
-  peel: 'peel',
-  triplePeel: 'peel',
-  bouncer: 'bouncer',
-  tripleBouncer: 'bouncer',
-  seeker: 'seeker',
-  tripleSeeker: 'seeker',
 }
 
 export function buildPickups(track: GpTrack, phone: boolean) {
@@ -152,7 +197,7 @@ export function buildPickups(track: GpTrack, phone: boolean) {
   const rings = new Flock(ring(), track.rings.length, 4)
   const loose = Object.fromEntries(
     Object.entries(MODEL).map(([k, make]) => [k, new Flock(make(), 24, 1.2)]),
-  ) as Record<Shape, Flock>
+  ) as Record<GpItemId, Flock>
   const flocks = [boxes, coins, rings, ...Object.values(loose)]
   const root = new T.Group()
   root.matrixAutoUpdate = false
@@ -223,9 +268,25 @@ export function buildPickups(track: GpTrack, phone: boolean) {
           c.yaw + t * 2.6 + i * 0.35,
         )
       })
-      hoops.forEach((h, i) =>
-        rings.add(h.x, h.y, h.z, h.yaw, 0, t * 0.7 + i, h.radius),
-      )
+      // The next ring for anyone in the air or the river swells and beats.
+      hoops.forEach((h, i) => {
+        let near = 0
+        for (const k of karts) {
+          if (k.mode !== 'glide' && k.mode !== 'swim') continue
+          const ds = h.s - k.wrapS
+          if (ds > -2 && ds < 60) near = Math.max(near, 1 - Math.abs(ds) / 60)
+        }
+        const beat = 1 + near * (0.1 + 0.07 * Math.sin(t * 9))
+        rings.add(
+          h.x,
+          h.y,
+          h.z,
+          h.yaw,
+          0,
+          t * (0.7 + near) + i,
+          h.radius * beat,
+        )
+      })
       for (const p of pads)
         decals.add(
           DECAL.pad,
@@ -239,33 +300,32 @@ export function buildPickups(track: GpTrack, phone: boolean) {
           p.bank,
         )
       for (const p of projectiles) {
-        if (!p.live || p.kind === 'horn' || p.kind === 'stomp') continue
-        const f = loose[p.kind as Shape]
-        if (!f) continue
-        const spin = p.kind === 'bouncer' || p.kind === 'seeker' ? t * 16 : 0
+        if (!p.live) continue
         const flap = p.kind === 'jay' ? Math.sin(t * 18) * 0.3 : 0
-        f.add(
+        loose[p.kind].add(
           p.x,
           p.y + (p.kind === 'jay' ? 0.6 : 0.24),
           p.z,
-          p.yaw + spin,
-          p.kind === 'pie' ? t * 5 : 0,
-          flap,
-          p.kind === 'jay' ? 1.5 : 1.15,
+          p.yaw + (p.kind === 'peel' ? t : 0),
+          0,
+          p.kind === 'seeker' ? Math.sin(t * 9) * 0.25 : flap,
+          p.kind === 'jay' ? 1.5 : 1.3,
         )
       }
-      // Whatever a driver drags behind the kart.
+      // What a driver holds floats over their head, for everyone to see. Held
+      // out as a shield, it drops down behind the bumper instead.
       for (const k of karts) {
-        const shape = k.trail && k.item ? TRAILS[k.item] : undefined
-        if (!shape) continue
-        const many = k.item!.startsWith('triple') ? Math.max(1, k.itemCount) : 1
-        for (let i = 0; i < many; i++)
-          loose[shape].add(
-            k.x - Math.sin(k.yaw) * (1.9 + i * 0.95),
-            k.y + 0.26,
-            k.z + Math.cos(k.yaw) * (1.9 + i * 0.95),
-            k.yaw + t * 2,
-          )
+        if (!k.item || k.rouletteTicks > 0 || k.trail) continue
+        if (k.mode === 'rescue' || k.mode === 'spin') continue
+        loose[k.item].add(
+          k.x - Math.sin(k.yaw) * 0.2,
+          k.y + 2.45 + Math.sin(t * 3 + k.seat) * 0.05,
+          k.z + Math.cos(k.yaw) * 0.2,
+          k.item === 'star' ? k.yaw : k.yaw + Math.sin(t * 1.6) * 0.5,
+          0,
+          0,
+          0.52,
+        )
       }
     },
     view(cam: T.PerspectiveCamera, fogFar: number) {

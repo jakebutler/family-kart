@@ -34,6 +34,11 @@ export type Cue =
   | 'dissolve'
   | 'clash'
   | 'pass'
+  | 'corner'
+  | 'skid'
+  | 'ring'
+  | 'honk'
+  | 'launch'
 
 type Emitter = ReturnType<typeof effects>
 const buses = new WeakMap<AudioContext, Emitter>()
@@ -297,6 +302,28 @@ function effects(ctx: AudioContext) {
         break
       case 'finish':
         ripple([72, 76, 79], 'ep', 0.14, 0.065, 0.45)
+        break
+      case 'corner':
+        sweep(420, 2100, 0.36, 0.17)
+        ripple([67, 74], 'marimba', 0.15, 0.06, 0.26)
+        break
+      case 'skid':
+        note('chirp', 70 + color, 0.17, 0, 0.3, side, -4)
+        note('chirp', 66 + color, 0.13, 0.09, 0.34, side, -6)
+        sweep(1900, 620, 0.42, 0.17, 0.03)
+        break
+      case 'ring':
+        ripple([72, 79, 84], 'chime', 0.12, 0.04, 0.42)
+        break
+      case 'honk':
+        duck(ctx)
+        for (const m of [55, 59, 62]) note('horn', m, 0.15, 0, 0.42)
+        sweep(260, 1500, 0.4, 0.26, 0.02)
+        break
+      case 'launch':
+        sweep(500, 3000, 0.3, 0.24, 0.02)
+        note('drop', 58 + color, 0.17, 0, 0.2, side, 12)
+        note('rubber', 50, 0.13, 0, 0.12)
         break
       case 'win':
         note('stands', 0, 0.12, 0, 1.62, -0.51)

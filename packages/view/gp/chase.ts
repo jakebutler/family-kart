@@ -95,7 +95,7 @@ export function frameChase(
   const glide = state.glideBlend
   const water = state.waterBlend
 
-  const targetYaw = k.yaw + k.driftAngle * tune.camDriftLook
+  const targetYaw = k.yaw
   state.yaw += wrapPi(targetYaw - state.yaw) * toward(tune.camYawLag)
   state.x += (k.x - state.x) * Math.min(1, dt * 11)
   state.y += (k.y - state.y) * Math.min(1, dt * 11)
@@ -104,9 +104,10 @@ export function frameChase(
   state.slope += (clamp(slope, -0.6, 0.5) - state.slope) * toward(0.22)
   if (k.groundedTicks === 1) state.dip = tune.camLandDip
   state.dip *= Math.max(0, 1 - dt * 8)
-  if (!reduced && k.mode === 'spin') state.shake = tune.camShakeSec
+  if (!reduced && k.mode === 'spin' && (k.spinLeft ?? 0) > 34)
+    state.shake = tune.camShakeSec
   state.shake = Math.max(0, state.shake - dt)
-  const shake = reduced ? 0 : state.shake * 0.04
+  const shake = reduced ? 0 : state.shake * 0.9
 
   const dist =
     tune.camDistBase + tune.camDistSpeed * u + glide * tune.camGlideDist

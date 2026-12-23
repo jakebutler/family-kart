@@ -1,21 +1,20 @@
-import { el } from '../../packages/contracts'
 import {
   gpCoinSvg,
   gpEmptyItemSvg,
   gpItemHint,
   gpItemName,
-  gpItemPips,
   gpItemSvg,
   gpItemTeach,
   GP_ROULETTE,
 } from '../../packages/contracts/gp-items'
+import { el, names } from '../../packages/contracts'
+import { GP_ITEMS } from '../../packages/gp/types'
 import type { Race } from '../../packages/sim'
-import { gpKart, gpProgress } from './gp-host'
+import { gpKart, gpMustBrake, gpProgress } from './gp-host'
 
-const SPARK = ['', '#4db2ff', '#ff9a2a', '#d46bff']
 const PLACE = ['1st', '2nd', '3rd', '4th']
 const TEACH_ITEM = 'kart:gpTaughtItem'
-const TEACH_DRIFT = 'kart:gpTaughtDrift'
+const TEACH_BRAKE = 'kart:gpTaughtBrake'
 const TEACH_FLY = 'kart:gpTaughtFly'
 const TEACH_SWIM = 'kart:gpTaughtSwim'
 
@@ -29,6 +28,75 @@ const dingUntil = new Map<number, number>()
 const coinPopUntil = new Map<number, number>()
 const coinLossUntil = new Map<number, number>()
 const coinDelta = new Map<number, number>()
+
+type Note = { text: string; tone: 'good' | 'bad'; face?: string; until: number }
+const notes = new Map<number, Note>()
+const seatName = (seat: number) => (names[seat] ?? 'a rival').toUpperCase()
+
+/** Turns this step's hits and corners into a short line for each driver. */
+export function gpNotes(race: Race) {
+  const now = performance.now()
+  const say = (seat: number, tone: Note['tone'], text: string, face?: string) =>
+    notes.set(seat, { text, tone, face, until: now + 1900 })
+  for (const e of race.gp?.events ?? []) {
+    if (e.kind === 'struck') {
+      const item = GP_ITEMS[e.b]
+      if (e.a === e.seat) say(e.seat, 'bad', 'Hit by your own ' + item, item)
+      else {
+        say(e.seat, 'bad', 'Hit by ' + seatName(e.a), item)
+        say(e.a, 'good', 'You got ' + seatName(e.seat) + '!', item)
+      }
+    } else if (e.kind === 'corner') say(e.seat, 'good', 'Clean corner!')
+    else if (e.kind === 'wide') say(e.seat, 'bad', 'Too fast! Brake earlier')
+    else if (e.kind === 'pop') say(e.seat, 'good', 'Blocked!', 'bubble')
+    else if (e.kind === 'ring' && e.a > 1)
+      say(e.seat, 'good', e.a + ' rings in a row!')
+  }
+}
+
+/** The item closing in on this driver, if there is one. */
+function incoming(race: Race, seat: number) {
+  const k = gpKart(race, seat)
+  if (!k) return ''
+  for (const p of race.gp!.projectiles) {
+    if (!p.live || p.kind === 'peel' || p.bounce < 0 || p.owner === seat)
+      continue
+    if (p.target !== seat) continue
+    const reach = p.kind === 'jay' ? 90 : 45
+    if (Math.hypot(p.x - k.x, p.z - k.z) < reach) return p.kind
+  }
+  return ''
+}
+
+function paintAlerts(race: Race, seat: number, pane: HTMLElement) {
+  let box = pane.querySelector<HTMLElement>('.gp-alerts')
+  if (!box) {
+    box = document.createElement('div')
+    box.className = 'gp-alerts'
+    box.innerHTML =
+      '<b class="gp-brake" hidden>BRAKE!</b><b class="gp-danger" hidden><i></i><span></span></b><b class="gp-note" hidden><i></i><span></span></b>'
+    pane.append(box)
+  }
+  const [brake, danger, note] = box.children as unknown as HTMLElement[]
+  brake.hidden = !gpMustBrake(race, seat)
+  const threat = race.gp?.flow === 'race' ? incoming(race, seat) : ''
+  danger.hidden = !threat
+  if (threat && danger.dataset.face !== threat) {
+    danger.dataset.face = threat
+    danger.children[0].innerHTML = gpItemSvg(threat)
+    danger.children[1].textContent = gpItemName(threat) + ' incoming!'
+  }
+  const line = notes.get(seat)
+  const live = !!line && performance.now() < line.until
+  note.hidden = !live
+  const key = live ? line.text + line.tone + line.face : ''
+  if (live && note.dataset.key !== key) {
+    note.dataset.key = key
+    note.className = 'gp-note ' + line.tone
+    note.children[0].innerHTML = line.face ? gpItemSvg(line.face) : ''
+    note.children[1].textContent = line.text
+  }
+}
 
 function stored(key: string) {
   try {
@@ -44,6 +112,9 @@ function remember(key: string) {
   } catch {}
 }
 
+/** Whose item the current tip describes. Using the item ends the tip. */
+let taught = -1
+
 export function gpHudReset() {
   lastCoins.clear()
   lastRoll.clear()
@@ -51,6 +122,7 @@ export function gpHudReset() {
   coinPopUntil.clear()
   coinLossUntil.clear()
   coinDelta.clear()
+  notes.clear()
   coachUntil = 0
 }
 
@@ -60,6 +132,7 @@ export function gpBanner(text: string, ms = 1400) {
 }
 
 export function gpCoach(text: string, ms = 4200) {
+  taught = -1
   coachText = text
   coachUntil = performance.now() + ms
 }
@@ -94,16 +167,9 @@ function ensureSlot(pane: HTMLElement) {
   slot = document.createElement('div')
   slot.className = 'gp-item'
   slot.innerHTML =
-    '<div class="gp-item-box"><i class="gp-item-icon"></i><span class="gp-item-pips"></span></div><b class="gp-item-name"></b><span class="gp-item-hint"></span>'
+    '<div class="gp-item-box"><i class="gp-item-icon"></i></div><b class="gp-item-name"></b><span class="gp-item-hint"></span>'
   pane.append(slot)
   return slot
-}
-
-function paintPips(node: HTMLElement, n: number) {
-  const want = n > 1 ? n : 0
-  if (node.childElementCount === want) return
-  node.replaceChildren()
-  for (let i = 0; i < want; i++) node.append(document.createElement('i'))
 }
 
 export function gpHud(
@@ -126,7 +192,7 @@ export function gpHud(
     extra = document.createElement('div')
     extra.className = 'gp-extra'
     extra.innerHTML =
-      '<b class="gp-lap"></b><b class="gp-coins"><i class="gp-coin-icon"></i><span class="gp-coin-n"></span><em class="gp-coin-max" hidden>MAX</em><i class="gp-coin-delta"></i></b><i class="gp-spark"></i><em class="gp-wrong" hidden>WRONG WAY</em>'
+      '<b class="gp-lap"></b><b class="gp-coins"><i class="gp-coin-icon"></i><span class="gp-coin-n"></span><em class="gp-coin-max" hidden>MAX</em><i class="gp-coin-delta"></i></b><em class="gp-wrong" hidden>WRONG WAY</em>'
     extra.querySelector('.gp-coin-icon')!.innerHTML = gpCoinSvg()
     pane.append(extra)
   }
@@ -188,20 +254,17 @@ export function gpHud(
   const icon = slot.querySelector<HTMLElement>('.gp-item-icon')!
   const name = slot.querySelector<HTMLElement>('.gp-item-name')!
   const useHint = slot.querySelector<HTMLElement>('.gp-item-hint')!
-  const pips = slot.querySelector<HTMLElement>('.gp-item-pips')!
   let face = ''
   let title = ''
   let hintText = ''
-  let pipN = 0
   if (rolling) {
     face = GP_ROULETTE[Math.floor(now / 70) % GP_ROULETTE.length]
     title = '···'
-    hintText = gpItemHint(null, pad, true)
+    hintText = gpItemHint(null, true)
   } else if (k.item) {
     face = k.item
     title = gpItemName(k.item)
-    hintText = gpItemHint(k.item, pad)
-    pipN = gpItemPips(k.item, k.itemCount)
+    hintText = gpItemHint(k.item)
   } else {
     title = ''
     hintText = ''
@@ -213,24 +276,20 @@ export function gpHud(
   }
   if (name.textContent !== title) name.textContent = title
   if (useHint.textContent !== hintText) useHint.textContent = hintText
-  paintPips(pips, pipN)
-  const spark = extra.querySelector<HTMLElement>('.gp-spark')!
-  spark.style.background = SPARK[k.driftTier] || 'transparent'
-  spark.hidden = !k.driftOn && k.driftTier <= 0
   const wrong = extra.querySelector<HTMLElement>('.gp-wrong')!
   wrong.hidden = k.wrongWayTicks <= 40
   const bar = pane.querySelector<HTMLElement>('.progress div')
   if (bar)
     bar.style.width =
       Math.max(0, Math.min(100, gpProgress(race, seat) * 100)) + '%'
+  if (human) paintAlerts(race, seat, pane)
   if (human && race.gp?.flow === 'race') {
-    if (!stored(TEACH_DRIFT) && !k.item && k.rouletteTicks <= 0) {
-      remember(TEACH_DRIFT)
+    if (gpMustBrake(race, seat) && !stored(TEACH_BRAKE)) {
+      remember(TEACH_BRAKE)
       gpCoach(
-        pad
-          ? 'Hold DRIFT while turning, then release on sparks'
-          : 'Hold Space while turning to drift, then release on sparks',
-        4600,
+        (pad ? 'Tap BRAKE' : 'Tap ↓') +
+          ' before a tight bend. A clean corner gives you a boost',
+        5200,
       )
     }
     if (k.mode === 'glide' && !stored(TEACH_FLY)) {
@@ -254,7 +313,8 @@ export function gpHud(
     if (!stored(TEACH_ITEM) && k.item && k.rouletteTicks <= 0) {
       remember(TEACH_ITEM)
       gpCoach(gpItemTeach(k.item, pad), 5200)
-    }
+      taught = seat
+    } else if (taught === seat && !k.item) coachUntil = 0
   }
   showBanner()
   showCoach()
@@ -279,8 +339,6 @@ export function gpHudCss() {
 .gp-pane .gp-coins.loss{animation:gp-coin-loss .7s ease-out;border-color:#ff5a6a;background:#5a1020ee}
 .gp-pane .gp-coins.loss .gp-coin-delta{color:#ff8a96}
 .gp-pane .gp-coins.max{border-color:#ffdc35}
-.gp-pane .gp-spark{width:.85em;height:.85em;border-radius:50%;box-shadow:0 0 8px currentColor;display:inline-block}
-.gp-pane .gp-spark[hidden]{display:none}
 .gp-pane .gp-wrong{position:absolute;left:50%;top:28%;transform:translateX(-50%);background:#c4122fcc;padding:.25em .6em;border-radius:.35em;font-style:normal;letter-spacing:.08em}
 .gp-pane .gp-item{position:absolute;left:.5em;top:2.35em;z-index:2;display:flex;flex-direction:column;align-items:center;gap:.14em;pointer-events:none;text-align:center;max-width:9.2em}
 .gp-pane .gp-item-box{position:relative;width:3.85em;height:3.85em;border-radius:.55em;background:#0a1e42f2;border:3px solid #ffdc35;box-shadow:0 .14em #061633,0 0 12px #0006;display:grid;place-items:center}
@@ -289,14 +347,22 @@ export function gpHudCss() {
 .gp-pane .gp-item.rolling .gp-item-box{border-color:#d7b6ff;animation:gp-roll .28s linear infinite}
 .gp-pane .gp-item.ding .gp-item-box{animation:gp-ding .48s ease-out;border-color:#fff6bb;background:#3a2a08f2}
 .gp-pane .gp-item-icon,.gp-pane .gp-item-icon svg{width:2.7em;height:2.7em;display:block}
-.gp-pane .gp-item-pips{position:absolute;right:-.15em;bottom:-.15em;display:flex;gap:.12em}
-.gp-pane .gp-item-pips i{width:.42em;height:.42em;border-radius:50%;background:#ffdc35;border:1px solid #10203f;display:block}
 .gp-pane .gp-item-name{font:800 .78em/1.1 Barlow,sans-serif;color:#fff;text-shadow:0 1px 2px #041022;min-height:1em}
 .gp-pane .gp-item-hint{font:700 .62em/1.2 Barlow,sans-serif;color:#ffe9a0;text-shadow:0 1px 2px #041022;white-space:pre-line}
 #views:not(.players1) .gp-pane .gp-item{top:2.1em;max-width:7.4em}
 #views:not(.players1) .gp-pane .gp-item-box{width:2.9em;height:2.9em;border-width:2px}
 #views:not(.players1) .gp-pane .gp-item-icon,#views:not(.players1) .gp-pane .gp-item-icon svg{width:2.05em;height:2.05em}
 #views:not(.players1) .gp-pane .gp-item-hint{font-size:.54em}
+.gp-pane .gp-alerts{position:absolute;left:50%;top:24%;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:.35em;pointer-events:none;white-space:nowrap}
+.gp-pane .gp-alerts b{display:flex;align-items:center;gap:.35em;padding:.3em .7em;border-radius:.45em;font:800 1.05em/1 Barlow,sans-serif;color:#fff;background:#0a1e42ee;border:2px solid #ffffffb0}
+.gp-pane .gp-alerts b[hidden]{display:none}
+.gp-pane .gp-alerts i:empty{display:none}
+.gp-pane .gp-alerts i svg{width:1.5em;height:1.5em;display:block}
+.gp-pane .gp-brake{background:#d3202f!important;font-size:1.5em!important;letter-spacing:.05em}
+.gp-pane .gp-danger{background:#7a1020f2!important;border-color:#ff8a4a!important;animation:gp-danger .36s linear infinite alternate}
+.gp-pane .gp-note.good{border-color:#ffdc35;color:#ffe56a}
+.gp-pane .gp-note.bad{border-color:#ff5a6a;color:#ffc2c8}
+@keyframes gp-danger{from{transform:scale(1)}to{transform:scale(1.07)}}
 #gpBanner{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:4;padding:.35em .9em;background:#0b1d44e8;border:3px solid #ffdc35;border-radius:.5em;font:400 2.1em/1 'Racing Sans One',sans-serif;color:#ffdc35;pointer-events:none}
 #gpCoach{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);z-index:5;max-width:min(42em,86vw);padding:.45em .9em;background:#0b1d44f0;border:3px solid #8eb6ff;border-radius:.55em;font:800 clamp(14px,2.2vh,26px)/1.25 Barlow,sans-serif;color:#fff;text-align:center;pointer-events:none}
 #gpTune{position:fixed;right:12px;top:12px;z-index:20;width:min(360px,92vw);max-height:92vh;display:flex;flex-direction:column;background:#0c1a38f2;border:2px solid #8eb6ff;border-radius:12px;padding:12px;color:#fff;font:600 13px/1.3 Barlow,sans-serif}
@@ -318,7 +384,7 @@ export function gpHudCss() {
 @keyframes gp-coin-pop{0%{transform:scale(1)}40%{transform:scale(1.16)}100%{transform:scale(1)}}
 @keyframes gp-coin-loss{0%{transform:translateX(0)}20%{transform:translateX(-3px)}40%{transform:translateX(3px)}100%{transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce){
-.gp-pane .gp-item.rolling .gp-item-box,.gp-pane .gp-item.ding .gp-item-box,.gp-pane .gp-coins.pop,.gp-pane .gp-coins.loss{animation:none}
+.gp-pane .gp-danger,.gp-pane .gp-item.rolling .gp-item-box,.gp-pane .gp-item.ding .gp-item-box,.gp-pane .gp-coins.pop,.gp-pane .gp-coins.loss{animation:none}
 }
 `
   document.head.append(style)

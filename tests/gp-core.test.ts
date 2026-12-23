@@ -32,26 +32,16 @@ function kart(seat: number, x = 0): GpKart {
     airTicks: 0,
     hopTicks: 0,
     hopVy: 0,
-    driftOn: false,
-    driftDir: 0,
-    driftType: 'out',
-    driftCharge: 0,
-    driftTier: 0,
-    snapTicks: 0,
-    driftAngle: 0,
     boostTicks: 0,
     boostMul: 1,
     boostSrc: 0,
     trickPending: false,
     trickKind: 0,
-    trickWindow: 0,
     coins: 0,
     item: null,
-    itemCount: 0,
     trail: false,
     rouletteTicks: 0,
     starTicks: 0,
-    shrinkTicks: 0,
     shockTicks: 0,
     invulnTicks: 0,
     lap: 0,
@@ -73,10 +63,9 @@ function kart(seat: number, x = 0): GpKart {
       mass: 1,
       turnRate: 2.05,
       grip: 11,
-      mt: 1,
+      exit: 1,
       offroad: 0.52,
       glide: 1,
-      driftType: 'out',
     },
   }
 }
@@ -158,74 +147,47 @@ describe('GP core', () => {
       'bullet',
     ])
     expect(GP_MODES[7]).toBe('leap')
-    expect(GP_ITEMS.slice(0, 16)).toEqual([
-      'acorn',
+    expect(GP_ITEMS).toEqual([
       'peel',
-      'bouncer',
-      'triplePeel',
-      'tripleBouncer',
       'seeker',
-      'tripleSeeker',
       'mushroom',
-      'tripleMushroom',
       'bubble',
       'horn',
       'jay',
       'star',
-      'bolt',
-      'bill',
-      'fake',
-    ])
-    expect(GP_ITEMS.slice(16)).toEqual([
       'salmon',
-      'pie',
-      'stomp',
-      'mist',
-      'logRoll',
     ])
-    expect(GP_PROJ_KINDS.slice(0, 6)).toEqual([
-      'bouncer',
-      'seeker',
-      'jay',
-      'peel',
-      'fake',
-      'horn',
-    ])
-    expect(GP_PROJ_KINDS.slice(6)).toEqual(['pie', 'logRoll', 'stomp'])
+    expect(GP_PROJ_KINDS).toEqual(['seeker', 'jay', 'peel'])
     const cloak = GP_EVENT_KINDS.indexOf('cloakOn')
-    expect(GP_EVENT_KINDS.indexOf('bark')).toBe(cloak + 7)
-    expect(GP_EVENT_KINDS.indexOf('crash')).toBe(cloak + 8)
+    expect(GP_EVENT_KINDS.indexOf('bark')).toBe(cloak + 6)
+    expect(GP_EVENT_KINDS.indexOf('crash')).toBe(cloak + 7)
     // Later kinds only ever join the end: replays store the index.
-    expect(GP_EVENT_KINDS.slice(cloak + 9)).toEqual([
+    expect(GP_EVENT_KINDS.slice(cloak + 8)).toEqual([
       'ring',
       'breach',
       'pop',
       'current',
       'clear',
+      'corner',
+      'wide',
+      'struck',
     ])
     expect(GP_MODES[GP_MODES.length - 1]).toBe('swim')
   })
-  it('lands original-item tune keys and keeps hashTune stable', () => {
-    expect(TUNE_SPEC.pieSplatTicks.default).toBe(42)
-    expect(TUNE_SPEC.pieSplatPicnicTicks.default).toBe(21)
-    expect(TUNE_SPEC.cloakTicks.default).toBe(240)
-    expect(TUNE_SPEC.stompRadius.default).toBe(7.5)
+  it('lands item and corner tune keys and keeps hashTune stable', () => {
     expect(TUNE_SPEC.salmonLeapTicks.default).toBe(69)
-    expect(TUNE_SPEC.logRollLife.default).toBe(240)
-    expect(TUNE_SPEC.fakePicnicWeight.default).toBe(0)
-    expect(TUNE_SPEC.waterCharge.default).toBe(0.9)
+    expect(TUNE_SPEC.cornerBoostSec.default).toBe(1.1)
     const a = hashTune(defaultTune())
     expect(hashTune(defaultTune())).toBe(a)
-    expect(hashTune(clampTune({ waterCharge: 0.9 }))).toBe(a)
+    expect(hashTune(clampTune({ cornerBoostSec: 1.1 }))).toBe(a)
   })
   it('hashes missing optional kart timers as 0', () => {
     const race = fixture()
     const missing = hashGp(race)
     const k = race.gp!.karts[0]
     k.cloakTicks = 0
-    k.pieTicks = 0
+    k.wideTicks = 0
     k.leapTicks = 0
-    k.pendingMt = 0
     k.hopCool = 0
     k.launched = 0
     k.ringMask = 0
@@ -255,10 +217,9 @@ describe('GP core', () => {
       message.parse({
         ...legacy,
         gas: true,
-        drift: true,
         tilt: true,
         climb: false,
       }),
-    ).toMatchObject({ gas: true, drift: true, tilt: true, climb: false })
+    ).toMatchObject({ gas: true, tilt: true, climb: false })
   })
 })

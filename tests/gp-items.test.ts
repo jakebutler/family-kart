@@ -7,6 +7,7 @@ import { setGpTrack } from '../packages/gp/session'
 import { compactGpView } from '../packages/gp/view-codec'
 import { at, compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
+import { GP_ITEMS } from '../packages/gp/types'
 import type { GpInit, GpItemId, GpKart } from '../packages/gp/types'
 import type { Input } from '../packages/contracts'
 
@@ -77,7 +78,7 @@ function place(
 }
 
 function rest(): Input {
-  return { steer: 0, brake: false, gas: false, drift: false, use: false }
+  return { steer: 0, brake: false, gas: false, use: false }
 }
 
 function stepN(
@@ -93,7 +94,6 @@ function stepN(
 
 function give(k: GpKart, item: GpItemId) {
   k.item = item
-  k.itemCount = 1
   k.rouletteTicks = 0
   k.trail = false
 }
@@ -135,7 +135,7 @@ describe('GP items', () => {
     place(race, 0, row.s - 3, row.lanes[1], 16)
     const k = kartOf(race, 0)
     const inputs = new Map<number, Input>([
-      [0, { steer: 0, brake: false, gas: true, drift: false }],
+      [0, { steer: 0, brake: false, gas: true }],
     ])
     let picked = false
     for (let i = 0; i < 40; i++) {
@@ -150,7 +150,6 @@ describe('GP items', () => {
     expect(k.item).not.toBeNull()
     expect(k.rouletteTicks).toBe(84)
     k.item = null
-    k.itemCount = 0
     k.rouletteTicks = 0
     for (let i = 0; i < 149; i++) stepGp(race, inputs)
     expect(race.gp!.boxes[1].cool).toBe(1)
@@ -166,7 +165,7 @@ describe('GP items', () => {
     const k = kartOf(race, 0)
     give(k, 'peel')
     const inputs = new Map<number, Input>([
-      [0, { steer: 0, brake: false, gas: true, drift: false }],
+      [0, { steer: 0, brake: false, gas: true }],
     ])
     for (let i = 0; i < 40; i++) stepGp(race, inputs)
     expect(race.gp!.boxes[1].cool).toBeGreaterThan(0)
@@ -182,7 +181,7 @@ describe('GP items', () => {
     const coin = track.coins[0]
     place(race, 0, coin.s - 2.5, coin.lateral, 14)
     const inputs = new Map<number, Input>([
-      [0, { steer: 0, brake: false, gas: true, drift: false }],
+      [0, { steer: 0, brake: false, gas: true }],
     ])
     for (let i = 0; i < 30; i++) stepGp(race, inputs)
     expect(k.coins).toBe(10)
@@ -195,37 +194,37 @@ describe('GP items', () => {
     expect(k.coins).toBe(10)
   })
 
-  it('never rolls jay, star or bolt for 1st place in 200 draws', () => {
+  it('never rolls a catch-up item for 1st place in 200 draws', () => {
     const race = boot([0, 1, 2, 3], {}, 7)
     go(race)
     place(race, 0, 80, 0, 0)
     place(race, 1, 40, 0, 0)
     place(race, 2, 20, 0, 0)
     place(race, 3, 10, 0, 0)
-    const banned = new Set(['jay', 'star', 'bolt'])
+    const banned = new Set(['jay', 'star', 'seeker', 'salmon'])
     for (let i = 0; i < 200; i++) {
       const item = rollGpItem(race, 0, 8, 2, i)
       expect(banned.has(item)).toBe(false)
     }
   })
 
-  it('lets 4th place roll catch-up items at least sometimes', () => {
+  it('lets 4th place roll catch-up items most of the time', () => {
     const race = boot([0, 1, 2, 3], {}, 11)
     go(race)
-    place(race, 0, 10, 0, 0)
-    place(race, 1, 20, 0, 0)
-    place(race, 2, 30, 0, 0)
-    place(race, 3, 80, 0, 0)
-    const catchup = new Set(['jay', 'star', 'bolt', 'seeker', 'salmon'])
+    place(race, 0, 80, 0, 0)
+    place(race, 1, 40, 0, 0)
+    place(race, 2, 20, 0, 0)
+    place(race, 3, 10, 0, 0)
+    const catchup = new Set(['jay', 'star', 'seeker', 'salmon'])
     let hits = 0
     for (let i = 0; i < 200; i++) {
       const item = rollGpItem(race, 3, 8, 2, i)
       if (catchup.has(item)) hits++
     }
-    expect(hits).toBeGreaterThan(0)
+    expect(hits).toBeGreaterThan(100)
   })
 
-  it('lets a trailing peel or shell block a seeker', () => {
+  it('lets a trailing peel block a seeker', () => {
     const race = boot([0, 1])
     go(race)
     place(race, 0, 40, 0, 0)
@@ -251,29 +250,6 @@ describe('GP items', () => {
     }
     expect(blocked).toBe(true)
     expect(lead.mode).not.toBe('spin')
-  })
-
-  it('reflects a bouncer off a wall and expires it after 7.5 s', () => {
-    const race = boot([0])
-    go(race)
-    place(race, 0, 50, 8.5, 0)
-    const k = kartOf(race, 0)
-    give(k, 'bouncer')
-    k.yaw = at(track, 50, 8.5).yaw + Math.PI / 2
-    fire(race, 0)
-    let bounced = false
-    let live = 0
-    const inputs = new Map<number, Input>([[0, rest()]])
-    for (let i = 0; i < 460; i++) {
-      stepGp(race, inputs)
-      for (let e = 0; e < race.gp!.events.length; e++)
-        if (race.gp!.events[e].kind === 'bounce') bounced = true
-      live = 0
-      for (let p = 0; p < race.gp!.projectiles.length; p++)
-        if (race.gp!.projectiles[p].live) live++
-    }
-    expect(bounced).toBe(true)
-    expect(live).toBe(0)
   })
 
   it('lets a seeker reach and spin the kart ahead on a straight', () => {
@@ -320,38 +296,6 @@ describe('GP items', () => {
     expect(spun).toBe(true)
   })
 
-  it('ends a pie splat at 42 ticks', () => {
-    const race = boot([0, 1])
-    go(race)
-    place(race, 0, 48, 0, 0)
-    place(race, 1, 36, 0, 0)
-    give(kartOf(race, 1), 'pie')
-    fire(race, 1)
-    const inputs = new Map<number, Input>([
-      [0, rest()],
-      [1, rest()],
-    ])
-    const victim = kartOf(race, 0)
-    let hit = false
-    for (let i = 0; i < 120; i++) {
-      stepGp(race, inputs)
-      if ((victim.pieTicks ?? 0) > 0) {
-        hit = true
-        break
-      }
-    }
-    expect(hit).toBe(true)
-    expect(victim.pieTicks).toBe(42)
-    expect(victim.mode).not.toBe('spin')
-    let n = 0
-    while ((victim.pieTicks ?? 0) > 0 && n < 80) {
-      stepGp(race, inputs)
-      n++
-    }
-    expect(n).toBe(42)
-    expect(victim.pieTicks ?? 0).toBe(0)
-  })
-
   it('boosts with a mushroom for 1.00 s', () => {
     const race = boot([0])
     go(race)
@@ -361,7 +305,7 @@ describe('GP items', () => {
     fire(race, 0)
     expect(k.boostTicks).toBe(60)
     const inputs = new Map<number, Input>([
-      [0, { steer: 0, brake: false, gas: true, drift: false }],
+      [0, { steer: 0, brake: false, gas: true }],
     ])
     for (let i = 0; i < 59; i++) stepGp(race, inputs)
     expect(k.boostTicks).toBeGreaterThan(0)
@@ -369,7 +313,7 @@ describe('GP items', () => {
     expect(k.boostTicks).toBe(0)
   })
 
-  it('runs star and bolt for 450 ticks, star contact spins, shrink squashes', () => {
+  it('runs a star for 450 ticks and spins whoever it touches', () => {
     const starRace = boot([0, 1])
     go(starRace)
     place(starRace, 0, 40, 0, 0)
@@ -386,24 +330,36 @@ describe('GP items', () => {
     expect(kartOf(starRace, 0).starTicks).toBe(1)
     stepGp(starRace, bump)
     expect(kartOf(starRace, 0).starTicks).toBe(0)
+  })
 
-    const boltRace = boot([0, 1])
-    go(boltRace)
-    place(boltRace, 0, 40, -3, 0)
-    place(boltRace, 1, 40, 3, 0)
-    give(kartOf(boltRace, 1), 'bolt')
-    fire(boltRace, 1)
-    expect(kartOf(boltRace, 0).shrinkTicks).toBe(450)
-    expect(kartOf(boltRace, 1).shrinkTicks).toBe(0)
-    place(boltRace, 0, 40, 0, 0)
-    place(boltRace, 1, 40, 0.4, 0)
-    let squashed = false
-    for (let i = 0; i < 20; i++) {
-      stepGp(boltRace, bump)
-      if (kartOf(boltRace, 0).mode === 'squash') squashed = true
+  it('names who hit whom, and with what', () => {
+    const race = boot([0, 1])
+    go(race)
+    place(race, 0, 70, 0, 0)
+    place(race, 1, 40, 0, 0)
+    give(kartOf(race, 1), 'seeker')
+    fire(race, 1)
+    for (let i = 0; i < 180; i++) {
+      stepN(race, 1)
+      const hit = race.gp!.events.find((e) => e.kind === 'struck')
+      if (!hit) continue
+      expect(hit).toMatchObject({
+        seat: 0,
+        a: 1,
+        b: GP_ITEMS.indexOf('seeker'),
+      })
+      return
     }
-    expect(squashed).toBe(true)
-    for (let i = 0; i < 430; i++) stepGp(boltRace, bump)
-    expect(kartOf(boltRace, 0).shrinkTicks).toBe(0)
+    throw new Error('the seeker never hit')
+  })
+
+  it('gives every place a full table with the leader kept off the big items', () => {
+    const race = boot([0, 1, 2, 3], {}, 5)
+    go(race)
+    for (let seat = 0; seat < 4; seat++) place(race, seat, 80 - seat * 15, 0, 0)
+    const seen = new Set<string>()
+    for (let seat = 0; seat < 4; seat++)
+      for (let i = 0; i < 300; i++) seen.add(rollGpItem(race, seat, 8, 2, i))
+    expect([...seen].sort()).toEqual([...GP_ITEMS].sort())
   })
 })

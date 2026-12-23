@@ -211,8 +211,7 @@ try {
             wrapS: p.s,
             mode: 'ground',
             yawRate: 3,
-            driftOn: false,
-            driftAngle: 0,
+            skid: false,
             inWater: p.surface === 'water',
           })
         }

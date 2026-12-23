@@ -251,27 +251,7 @@ export type GpMode =
   | 'leap'
   | 'swim'
 export type GpItemId =
-  | 'acorn'
-  | 'peel'
-  | 'bouncer'
-  | 'triplePeel'
-  | 'tripleBouncer'
-  | 'seeker'
-  | 'tripleSeeker'
-  | 'mushroom'
-  | 'tripleMushroom'
-  | 'bubble'
-  | 'horn'
-  | 'jay'
-  | 'star'
-  | 'bolt'
-  | 'bill'
-  | 'fake'
-  | 'salmon'
-  | 'pie'
-  | 'stomp'
-  | 'mist'
-  | 'logRoll'
+  'peel' | 'seeker' | 'mushroom' | 'bubble' | 'horn' | 'jay' | 'star' | 'salmon'
 export type GpClass = 'picnic' | 'rally' | 'gp' | 'dash'
 export type GpFlow = 'flyover' | 'sting' | 'countdown' | 'race' | 'finish'
 
@@ -294,26 +274,16 @@ export type GpKart = {
   airTicks: number
   hopTicks: number
   hopVy: number
-  driftOn: boolean
-  driftDir: -1 | 0 | 1
-  driftType: 'out' | 'in'
-  driftCharge: number
-  driftTier: 0 | 1 | 2 | 3
-  snapTicks: number
-  driftAngle: number
   boostTicks: number
   boostMul: number
   boostSrc: number
   trickPending: boolean
   trickKind: number
-  trickWindow: number
   coins: number
   item: GpItemId | null
-  itemCount: number
   trail: boolean
   rouletteTicks: number
   starTicks: number
-  shrinkTicks: number
   shockTicks: number
   invulnTicks: number
   lap: number
@@ -331,9 +301,7 @@ export type GpKart = {
   wrongWayTicks: number
   stats: GpStats
   cloakTicks?: number
-  pieTicks?: number
   leapTicks?: number
-  pendingMt?: number
   hopCool?: number
   launched?: number
   ringMask?: number
@@ -345,11 +313,6 @@ export type GpKart = {
   squashLeft?: number
   prevS?: number
   armed?: number
-  prevDrift?: number
-  hopAge?: number
-  airBuf?: number
-  driftHeldAir?: number
-  trickArmed?: number
   rescueX?: number
   rescueY?: number
   rescueZ?: number
@@ -363,7 +326,15 @@ export type GpKart = {
   bubbleTicks?: number
   airBest?: number
   rollTicks?: number
-  rollCool?: number
+  rollDir?: number
+  /** The braking bend being driven, or -1. */
+  corner?: number
+  /** 0 not braked yet, 1 braked and clean so far, 2 spoiled. */
+  cornerRun?: number
+  /** Counts down while a kart that came in too fast gathers itself. */
+  wideTicks?: number
+  /** Tires are locked up or sliding wide. */
+  skid?: boolean
 }
 
 export type GpStats = {
@@ -372,24 +343,15 @@ export type GpStats = {
   mass: number
   turnRate: number
   grip: number
-  mt: number
+  /** Lower holds the boost out of a bend for longer. */
+  exit: number
   offroad: number
   glide: number
-  driftType: 'out' | 'in'
 }
 
 export type GpProjectile = {
   id: number
-  kind:
-    | 'bouncer'
-    | 'seeker'
-    | 'jay'
-    | 'peel'
-    | 'fake'
-    | 'horn'
-    | 'pie'
-    | 'logRoll'
-    | 'stomp'
+  kind: 'seeker' | 'jay' | 'peel'
   owner: number
   x: number
   y: number
@@ -409,10 +371,6 @@ export type GpProjectile = {
 export type GpEventKind =
   | 'hop'
   | 'land'
-  | 'snap'
-  | 'spark'
-  | 'tier'
-  | 'mt'
   | 'trick'
   | 'trickLand'
   | 'pad'
@@ -428,11 +386,8 @@ export type GpEventKind =
   | 'roulette'
   | 'rouletteStop'
   | 'itemFire'
-  | 'bounce'
   | 'explode'
   | 'horn'
-  | 'bolt'
-  | 'shrink'
   | 'starOn'
   | 'starOff'
   | 'jay'
@@ -450,7 +405,6 @@ export type GpEventKind =
   | 'finish'
   | 'cloakOn'
   | 'cloakOff'
-  | 'pie'
   | 'stomp'
   | 'leap'
   | 'snatch'
@@ -462,6 +416,9 @@ export type GpEventKind =
   | 'pop'
   | 'current'
   | 'clear'
+  | 'corner'
+  | 'wide'
+  | 'struck'
 
 export type GpEvent = {
   tick: number
@@ -497,44 +454,24 @@ export type GpTune = {
   brakeDecel: number
   reverseMax: number
   dragRoad: number
-  dashBrakeScrub: number
-  dashBrakeRadius: number
   gripRoad: number
   gripDirt: number
   gripGrass: number
   gripIce: number
-  gripDriftOut: number
-  gripDriftIn: number
   turnRatePeak: number
   turnRateFloor: number
   turnRatePeakSpeed: number
   yawEase: number
   offroadGrass: number
   offroadDirt: number
+  cornerGripStandard: number
+  cornerGripExpert: number
+  wideTicks: number
+  cornerBoostSec: number
+  cornerBoostMul: number
   hopVy: number
   gravity: number
-  driftEnterSteer: number
-  driftEnterSpeed: number
-  snapTicks: number
-  snapYaw: number
-  snapKickOut: number
-  snapKickIn: number
-  chargeIntoMul: number
-  chargeCounterMul: number
-  chargeNeutralMul: number
-  tierBlue: number
-  tierOrange: number
-  tierPurple: number
-  mtBlueSec: number
-  mtOrangeSec: number
-  mtPurpleSec: number
-  mtBlueMul: number
-  mtOrangeMul: number
-  mtPurpleMul: number
-  hopCooldown: number
-  hopBuffer: number
   airSteer: number
-  trickWindow: number
   trickBoostSec: number
   trickBoostMul: number
   rampVy: number
@@ -569,13 +506,10 @@ export type GpTune = {
   rouletteStopAfter: number
   boxRespawn: number
   coinRespawn: number
-  shellBouncerSpeed: number
-  shellBouncerBack: number
   shellSeekerSpeed: number
   shellJaySpeed: number
   starTicks: number
   starVmax: number
-  lightningTicks: number
   coinVmaxEach: number
   coinAccelEach: number
   mushroomSec: number
@@ -583,7 +517,6 @@ export type GpTune = {
   bubbleTicks: number
   billTicks: number
   billMul: number
-  shrinkScale: number
   lookAheadBase: number
   lookAheadSpeed: number
   camDistBase: number
@@ -595,7 +528,6 @@ export type GpTune = {
   camFovBoost: number
   camFovStar: number
   camYawLag: number
-  camDriftLook: number
   camLandDip: number
   camShakeSec: number
   camGlideHeight: number
@@ -613,21 +545,17 @@ export type GpTune = {
   rescueFastMul: number
   spinPicnicSec: number
   spinRallySec: number
-  lightningPicnicTicks: number
   jayRepeatSec: number
   draftGapSec: number
   draftBoostSec: number
   draftBoostMul: number
   gapPicnicSec: number
   gapRallySec: number
-  pieSplatTicks: number
-  pieSplatPicnicTicks: number
   cloakTicks: number
   stompRadius: number
   salmonLeapTicks: number
   logRollLife: number
   fakePicnicWeight: number
-  waterCharge: number
   glidePopVy: number
   glidePopTicks: number
   flyRate: number
@@ -674,20 +602,23 @@ export type GpState = {
   nextProjId: number
   boxes: GpBoxState[]
   coins: GpCoinState[]
+  /** This step only. */
   events: GpEvent[]
+  /** The last few steps, for a renderer that draws less often. Not hashed. */
+  recent?: GpEvent[]
   eventCap: 64
   leaderLap: number
   finished: number
   hazards?: boolean
   assists?: boolean[]
   autoGas?: boolean[]
-  driftAssist?: boolean[]
+  /** How hard bends are: 0 Family, 1 Standard, 2 Expert. */
+  cornering?: 0 | 1 | 2
   autoItem?: boolean[]
   wallSoft?: boolean[]
   rescueFast?: boolean[]
   seatClass?: GpClass[]
   school?: boolean
-  boltLap?: number
   jayTick?: number
 }
 
@@ -699,7 +630,8 @@ export type GpInit = {
   liveTune: boolean
   assists: boolean[]
   autoGas: boolean[]
-  driftAssist?: boolean[]
+  /** How hard bends are: 0 Family, 1 Standard, 2 Expert. */
+  cornering?: 0 | 1 | 2
   autoItem?: boolean[]
   wallSoft?: boolean[]
   rescueFast?: boolean[]
@@ -722,9 +654,6 @@ export type GpViewKart = [
   flags: number,
   item: number,
   coins: number,
-  tier: number,
-  driftDir?: -1 | 0 | 1,
-  driftAngle?: number,
   yawRate?: number,
 ]
 
@@ -748,7 +677,7 @@ export type GpView = {
   boxes: number
   coins: number
   coinChunks?: number[]
-  events: [kind: number, seat: number, a: number][]
+  events: [kind: number, seat: number, a: number, b?: number, age?: number][]
 }
 
 export type GpViewMsg = {
@@ -814,46 +743,19 @@ export const GP_MODES = [
   'swim',
 ] as const
 export const GP_ITEMS = [
-  'acorn',
   'peel',
-  'bouncer',
-  'triplePeel',
-  'tripleBouncer',
   'seeker',
-  'tripleSeeker',
   'mushroom',
-  'tripleMushroom',
   'bubble',
   'horn',
   'jay',
   'star',
-  'bolt',
-  'bill',
-  'fake',
   'salmon',
-  'pie',
-  'stomp',
-  'mist',
-  'logRoll',
 ] as const
-export const GP_PROJ_KINDS = [
-  'bouncer',
-  'seeker',
-  'jay',
-  'peel',
-  'fake',
-  'horn',
-  'pie',
-  'logRoll',
-  'stomp',
-] as const
+export const GP_PROJ_KINDS = ['seeker', 'jay', 'peel'] as const
 export const GP_EVENT_KINDS = [
   'hop',
   'land',
-  'snap',
-  'spark',
-  'tier',
-  'mt',
   'trick',
   'trickLand',
   'pad',
@@ -869,11 +771,8 @@ export const GP_EVENT_KINDS = [
   'roulette',
   'rouletteStop',
   'itemFire',
-  'bounce',
   'explode',
   'horn',
-  'bolt',
-  'shrink',
   'starOn',
   'starOff',
   'jay',
@@ -891,7 +790,6 @@ export const GP_EVENT_KINDS = [
   'finish',
   'cloakOn',
   'cloakOff',
-  'pie',
   'stomp',
   'leap',
   'snatch',
@@ -903,6 +801,9 @@ export const GP_EVENT_KINDS = [
   'pop',
   'current',
   'clear',
+  'corner',
+  'wide',
+  'struck',
 ] as const
 export const GP_FLOWS = [
   'flyover',

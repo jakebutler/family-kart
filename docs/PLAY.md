@@ -4,15 +4,30 @@
 
 For the original circuits, choose **Single player**, a circuit and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**. Use ← and → or A and D to steer, Space or ↓ to brake and X to use a gift. Press S to see the other drivers and again to return to your chase camera. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done**, ready up on the phone and start on the Mac.
 
-**Snoqualmie Falls GP** has its own controls. Choose **Single player**, **Snoqualmie Falls GP**, a driver and **Start solo**. Hold ↑ or W for gas, steer with ← and → or A and D, brake with ↓ and hold Space or Shift while turning to drift. Release to spend a charged boost.
+**Snoqualmie Falls GP** has its own controls. Choose **Single player**, **Snoqualmie Falls GP**, a driver and **Start solo**. Hold ↑ or W for gas, steer with ← and → or A and D, and brake with ↓ or Space.
 
-In the air and under water, release ↑ and press it again to climb. ↓ dives, and R also climbs. Release both to follow the normal descent. Steering banks the glider. Tap drift to barrel roll. Rings give a burst of speed, warm updrafts lift you and underwater currents carry you along. Stay high to land on the upper stage by the mill, or dive early and swim the riverbed.
+**Family** is about steering: every bend can be taken flat out. **Standard** and **Expert** also need the brakes. When **BRAKE!** shows before a tight bend, slow down on the way in and stay off the walls to earn a boost on the way out. Arrive too fast and the kart slides wide. Expert asks for it in more bends and at lower speeds. Computer drivers follow the same rules.
+
+In the air and under water, release ↑ and press it again to climb. ↓ dives, and R also climbs. Release both to follow the normal descent. Steering banks the glider. Diving builds speed that you can carry back up into a climb. Ramps and leaps out of the river pay a short boost on landing. Rings give a burst of speed, and the next one pulses. A row of them pays more. Warm updrafts lift you and underwater currents carry you along. Stay high to land on the upper stage by the mill, or dive early and swim the riverbed.
 
 Press **H** for steering help. It guides the kart round corners and away from edges, and you can still steer over it.
 
-On a phone, slide the GP thumbstick left or right to steer. While gliding or swimming, push up to climb or down to dive. A diagonal move combines both. Lift your thumb to center the stick. Use **Swap sides** in the lobby for right-handed steering. Turn on **Auto gas** to free your other thumb for drifting and items. Turn on **Steer help** for a younger driver. Each phone has its own switch, so it changes nothing for anyone else.
+On a phone, slide the GP thumbstick left or right to steer. **ITEM** and **BRAKE** are under your other thumb. While gliding or swimming, push up to climb or down to dive. A diagonal move combines both. Lift your thumb to center the stick. Use **Swap sides** in the lobby for right-handed steering. The kart accelerates by itself. Turn off **Auto gas** to get a **GAS** pedal beside ITEM. Turn on **Steer help** for a younger driver. Each phone has its own switch, so it changes nothing for anyone else. Swiping back by accident keeps you in the race. Use **Leave** in the lobby to go.
 
 Press **X** to use the item shown under your driver name, or tap **ITEM** on a phone. The gold counter holds up to 10 coins. Each coin adds 0.35% to top speed and 2.5% to acceleration at the default settings.
+
+| Item | What it does |
+| --- | --- |
+| Mushroom | Speed boost |
+| Peel | Trap behind you. Hold ITEM to drag it as a shield |
+| Seeker | Chases the kart ahead. Hold ITEM to drag it as a shield |
+| Bubble | Blocks one hit |
+| Horn | Blasts everyone near you and clears incoming seekers |
+| Salmon | Leap ahead |
+| Jay | Dives at first place |
+| Star | Invincible and fast |
+
+Drivers further back roll the stronger items more often. The leader never gets a Seeker, Salmon, Jay or Star.
 
 Press **T** during a solo GP to tune the active race. Start with one change at a time. Lower **Steering response** for gentler taps or increase **Road grip** to slide less. Press **T** again to close the panel. **Restart race** starts over with your changes. **Apply next race** keeps them for subsequent races until page reload. Use **Copy JSON** and **Load JSON** to keep a setup across reloads.
 

@@ -64,8 +64,6 @@ function draw() {
     steerRampOut: 'Steering release',
     turnRateFloor: 'High-speed turning',
     gripRoad: 'Road grip',
-    gripDriftOut: 'Drift grip · outward',
-    gripDriftIn: 'Drift grip · inward',
     camYawLag: 'Camera delay',
     camFovBase: 'Field of view',
   }

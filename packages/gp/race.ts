@@ -1,12 +1,7 @@
 import type { Input } from '../contracts'
 import { LENGTH, type Kart, type Race } from '../sim'
-import {
-  applyRocketGo,
-  flushLandBoosts,
-  resetDriftScratch,
-  sampleRocket,
-  stepDrift,
-} from './drift'
+import { applyRocketGo, landTrick, sampleRocket } from './boosts'
+import { stepCorner } from './corners'
 import { hashTune } from './hash'
 import { stepItems, stepProjectiles, useItem } from './items'
 import {
@@ -16,6 +11,7 @@ import {
   GRID_S,
   HZ,
   hitOf,
+  ownBrake,
   poseHazards,
   projectKart,
   pushEvent,
@@ -47,7 +43,7 @@ let bound: GpTrack | null = null
 function blankProj(id: number): GpProjectile {
   return {
     id,
-    kind: 'bouncer',
+    kind: 'seeker',
     owner: 0,
     x: 0,
     y: 0,
@@ -87,26 +83,16 @@ function blankKart(
     airTicks: 0,
     hopTicks: 0,
     hopVy: 0,
-    driftOn: false,
-    driftDir: 0,
-    driftType: 'out',
-    driftCharge: 0,
-    driftTier: 0,
-    snapTicks: 0,
-    driftAngle: 0,
     boostTicks: 0,
     boostMul: 1,
     boostSrc: 0,
     trickPending: false,
     trickKind: 0,
-    trickWindow: 0,
     coins: 0,
     item: null,
-    itemCount: 0,
     trail: false,
     rouletteTicks: 0,
     starTicks: 0,
-    shrinkTicks: 0,
     shockTicks: 0,
     invulnTicks: 0,
     lap: 0,
@@ -124,9 +110,7 @@ function blankKart(
     wrongWayTicks: 0,
     stats: statsFor(seat, klass, tune),
     cloakTicks: 0,
-    pieTicks: 0,
     leapTicks: 0,
-    pendingMt: 0,
     hopCool: 0,
     launched: 0,
     ringMask: 0,
@@ -138,11 +122,6 @@ function blankKart(
     squashLeft: 0,
     prevS: 0,
     armed: 0,
-    prevDrift: 0,
-    hopAge: 0,
-    airBuf: 0,
-    driftHeldAir: 0,
-    trickArmed: 0,
     rescueX: 0,
     rescueY: 0,
     rescueZ: 0,
@@ -156,7 +135,11 @@ function blankKart(
     bubbleTicks: 0,
     airBest: 0,
     rollTicks: 0,
-    rollCool: 0,
+    rollDir: 1,
+    corner: -1,
+    cornerRun: 0,
+    wideTicks: 0,
+    skid: false,
   }
 }
 
@@ -292,7 +275,6 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
   const karts: GpKart[] = []
   const n = race.karts.length
   resetPhysicsScratch(Math.max(4, n))
-  resetDriftScratch()
   for (let i = 0; i < n; i++) {
     const seat = race.karts[i].seat
     const seatKlass = init.seatClass?.[seat] ?? klass
@@ -312,7 +294,6 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
     k.lastSafeX = lat
     k.lastSafeYaw = p.yaw
     k.lastSafeI = 0
-    k.driftType = k.stats.driftType
     karts.push(k)
     const legacy = race.karts[i]
     legacy.s = GRID_S
@@ -363,13 +344,12 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
     hazards: init.hazards,
     assists: init.assists.slice(),
     autoGas: init.autoGas.slice(),
-    driftAssist: init.driftAssist?.slice(),
+    cornering: init.cornering ?? 0,
     autoItem: init.autoItem?.slice(),
     wallSoft: init.wallSoft?.slice(),
     rescueFast: init.rescueFast?.slice(),
     seatClass: init.seatClass?.slice(),
     school: init.school,
-    boltLap: -1,
     jayTick: -9999,
   }
   race.gp = gp
@@ -390,6 +370,8 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
   if (!gp || !track) return
   gp.events.length = 0
   const tick = race.tick
+  const recent = gp.recent
+  while (recent?.length && recent[0].tick < tick - 20) recent.shift()
 
   if (gp.flow === 'countdown') {
     const n = sortSeats(race)
@@ -434,10 +416,10 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     const input = inputs.get(legacy.seat) ?? REST
     const hit = projectKart(track, k)
     fillDrive(track, gp, k, input, hit, poses)
-    stepDrift(gp, k, tick)
     stepKartPhysics(track, gp, k, tick, legacy)
-    flushLandBoosts(gp, k, tick)
-    useItem(race, k.seat, input.brake, !!input.itemHold, !!input.use)
+    landTrick(gp, k, tick)
+    stepCorner(track, gp, k, ownBrake[k.seat], tick)
+    useItem(race, k.seat, !!input.itemHold, !!input.use)
   }
 
   stepProjectiles(race, track)

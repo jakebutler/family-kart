@@ -17,7 +17,6 @@ export type Input = {
   brake: boolean
   use?: boolean
   gas?: boolean
-  drift?: boolean
   pitch?: number
   itemHold?: boolean
   tilt?: boolean
@@ -41,7 +40,6 @@ export const message = z.discriminatedUnion('t', [
     brake: z.boolean(),
     ready: z.boolean(),
     gas: z.boolean().optional(),
-    drift: z.boolean().optional(),
     pitch: z.number().min(-1).max(1).optional(),
     itemHold: z.boolean().optional(),
     tilt: z.boolean().optional(),
@@ -78,9 +76,7 @@ export type Status = {
     laps: number
     coins: number
     item: GpItemId | null
-    itemCount: number
     roulette: number
-    spark: 0 | 1 | 2 | 3
     wrongWay: boolean
     gliding?: boolean
     swimming?: boolean

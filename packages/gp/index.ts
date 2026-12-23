@@ -108,14 +108,15 @@ export {
   startRescue,
   startShock,
   startSpin,
-  startSquash,
 } from './physics'
+export { applyRocketGo, landTrick, sampleRocket } from './boosts'
 export {
-  applyRocketGo,
-  flushLandBoosts,
-  sampleRocket,
-  stepDrift,
-} from './drift'
+  cornersOf,
+  mustBrake,
+  nextCorner,
+  type GpCorner,
+  type GpCornering,
+} from './corners'
 export { initGp, progress01, raceSpan, stepGp } from './race'
 export {
   rollGpItem,

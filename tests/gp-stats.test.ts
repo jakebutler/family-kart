@@ -19,15 +19,13 @@ describe('GP stats', () => {
         10,
       )
       expect(s.grip).toBeCloseTo(map135(bars.grip, 8, 11, 14), 10)
-      expect(s.mt).toBeCloseTo(1.12 - 0.06 * bars.mt, 10)
+      expect(s.exit).toBeCloseTo(1.12 - 0.06 * bars.exit, 10)
       expect(s.offroad).toBeCloseTo(map135(bars.offroad, 0.4, 0.52, 0.64), 10)
       expect(s.glide).toBeCloseTo(map135(bars.glide, 0.88, 1, 1.12), 10)
-      expect(s.driftType).toBe(bars.driftType)
     }
     expect(statsFor(0).speed).toBeCloseTo(24.3, 10)
     expect(statsFor(0).accel).toBe(2.6)
     expect(statsFor(0).mass).toBe(1)
-    expect(statsFor(0).driftType).toBe('out')
     expect(statsFor(1).speed).toBe(25.2)
     expect(statsFor(1).mass).toBeCloseTo(0.89, 10)
     expect(statsFor(1).turnRate).toBe(2.15)
@@ -35,16 +33,7 @@ describe('GP stats', () => {
     expect(statsFor(2).mass).toBe(1.28)
     expect(statsFor(2).accel).toBe(3)
     expect(statsFor(3).accel).toBe(2.1)
-    expect(statsFor(3).mt).toBeCloseTo(0.82, 10)
-  })
-
-  it('gives Skye inside drift and the others outside', () => {
-    expect(statsFor(1).driftType).toBe('in')
-    expect(statsFor(0).driftType).toBe('out')
-    expect(statsFor(2).driftType).toBe('out')
-    expect(statsFor(3).driftType).toBe('out')
-    expect(STAT_BARS[1].driver).toBe('Skye')
-    expect(STAT_BARS[1].driftType).toBe('in')
+    expect(statsFor(3).exit).toBeCloseTo(0.82, 10)
   })
 
   it('scales vmax, grip and accel time by class', () => {
@@ -57,8 +46,7 @@ describe('GP stats', () => {
       expect(s.accel).toBeCloseTo(gp.accel / scale.accel, 10)
       expect(s.mass).toBe(gp.mass)
       expect(s.turnRate).toBe(gp.turnRate)
-      expect(s.mt).toBe(gp.mt)
-      expect(s.driftType).toBe(gp.driftType)
+      expect(s.exit).toBe(gp.exit)
     }
     expect(classScale('picnic')).toEqual({
       vmax: 0.82,

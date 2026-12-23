@@ -21,7 +21,7 @@ const still = compileTrack({
 
 afterEach(() => setGpTrack(null))
 
-const GAS: Input = { steer: 0, brake: false, gas: true, drift: false, pitch: 0 }
+const GAS: Input = { steer: 0, brake: false, gas: true, pitch: 0 }
 
 function boot(on = track, init: Partial<GpInit> = {}, seats = [0]) {
   setGpTrack(on)
@@ -199,7 +199,7 @@ describe('GP swimming', () => {
     const race = boot(still)
     const k = place(race, 840, 0, 17)
     stepGp(race, follow(race, 0))
-    stepGp(race, follow(race, 0, { drift: true }))
+    Object.assign(k, { mode: 'swim', vy: 3, y: k.y + 0.1 })
     let down = -1
     for (let i = 0; i < 120 && down < 0; i++) {
       stepGp(race, follow(race, 0))
@@ -283,10 +283,9 @@ describe('GP split roads', () => {
 })
 
 describe('GP hazards and power-ups together', () => {
-  function give(race: Race, item: GpItemId, count = 1, seat = 0) {
+  function give(race: Race, item: GpItemId, seat = 0) {
     const k = race.gp!.karts[seat]
     k.item = item
-    k.itemCount = count
     k.prevUse = 0
     return k
   }
@@ -322,19 +321,6 @@ describe('GP hazards and power-ups together', () => {
     expect(run(true)).toEqual({ crash: false, clear: true })
   })
 
-  it('spends three mushrooms one press at a time', () => {
-    const race = boot()
-    const k = place(race, 1150, 0, 15)
-    give(race, 'tripleMushroom', 3)
-    for (const left of [2, 1, 0]) {
-      stepGp(race, use())
-      expect(k.itemCount).toBe(left)
-      expect(k.boostTicks).toBeGreaterThan(30)
-      stepGp(race, new Map([[0, GAS]]))
-    }
-    expect(k.item).toBeNull()
-  })
-
   it('pops a bubble instead of spinning the kart', () => {
     const race = boot(track, {}, [0, 1])
     const k = place(race, 1150, 0, 15)
@@ -342,7 +328,7 @@ describe('GP hazards and power-ups together', () => {
     give(race, 'bubble')
     stepGp(race, use())
     expect(k.bubbleTicks).toBeGreaterThan(0)
-    give(race, 'bouncer', 1, 1)
+    give(race, 'seeker', 1)
     stepGp(race, use(1))
     let popped = false
     for (let i = 0; i < 60; i++) {
@@ -353,11 +339,11 @@ describe('GP hazards and power-ups together', () => {
     expect(popped).toBe(true)
   })
 
-  it('blasts shells and rivals with the horn', () => {
+  it('blasts seekers and rivals with the horn', () => {
     const race = boot(track, {}, [0, 1])
     place(race, 1150, 0, 15)
     const rival = place(race, 1147, 3, 15, 1)
-    give(race, 'bouncer', 1, 1)
+    give(race, 'seeker', 1)
     stepGp(race, use(1))
     expect(race.gp!.projectiles.some((p) => p.live)).toBe(true)
     const before = Math.hypot(rival.vx, rival.vz)
@@ -368,10 +354,10 @@ describe('GP hazards and power-ups together', () => {
     expect(Math.hypot(rival.vx, rival.vz)).not.toBeCloseTo(before, 0)
   })
 
-  it('keeps a shell on the road when the road climbs', () => {
+  it('keeps a seeker on the road when the road climbs', () => {
     const race = boot(track)
     place(race, 440, 0, 15)
-    give(race, 'bouncer')
+    give(race, 'seeker')
     stepGp(race, use())
     for (let i = 0; i < 40; i++) stepGp(race, new Map([[0, GAS]]))
     const p = race.gp!.projectiles.find((q) => q.live)!

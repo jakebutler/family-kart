@@ -6,6 +6,7 @@ import type {
   GpProjectile,
   GpTrack,
 } from '../../gp/types'
+import { GP_ITEMS, type GpItemId } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { reach } from './land'
 import { MOTE, Particles, type MoteSpec } from './particles'
@@ -15,6 +16,13 @@ import { FALLS } from './water'
 
 const TIER = ['#dfe8f2', '#49d6ff', '#ffa02e', '#ff5ce0']
 const PARTY = ['#ff5a4a', '#ffd24a', '#4ad0ff', '#7dff6a', '#d070ff']
+
+const HIT: { [K in GpItemId]?: string } = {
+  seeker: '#ff5a3a',
+  peel: '#ffe14a',
+  jay: '#4d9aff',
+  horn: '#fff27a',
+}
 
 const DUST: Record<string, string> = {
   grass: '#a3c878',
@@ -129,7 +137,6 @@ const FEATHER: MoteSpec = {
 }
 const CHIPS: MoteSpec = { ...PAPER[0], color: '#d59b5c', size: 0.1, life: 0.8 }
 const FIRE: MoteSpec = { ...puff('#ff9a3d', 0.6, 0.45, 0.95), grow: 2.6 }
-const BERRY: MoteSpec = { ...SPRAY, color: '#d2489a', life: 0.8 }
 const NIBBLE: MoteSpec = { ...SPARKS[2], size: 0.09, life: 0.2 }
 
 type Wave = {
@@ -219,15 +226,6 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
         wave(x, y + 0.6, z, 8, 1.8, '#fff27a', 0.45)
         wave(x, y + 0.6, z, 6, 4, '#ffe14a', 0.4, SHELL.bubble)
         break
-      case 'bolt':
-        motes.burst(SPARKS[1], 14, x, y + 2, z, 9, 6)
-        break
-      case 'shrink':
-        motes.burst(STAR[2], 7, x, y + 0.9, z, 2.4, 2.6)
-        break
-      case 'pie':
-        motes.burst(BERRY, 14, x, y + 1.2, z, 3.4, 4, vx * 0.6, vz * 0.6)
-        break
       case 'pop':
         motes.burst(BUBBLE, 12, x, y + 0.8, z, 4.4, 2)
         wave(x, y + 0.8, z, 2.6, 2.6, '#c8ffff', 0.25, SHELL.bubble)
@@ -236,6 +234,40 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
       case 'spin':
         motes.burst(STAR[1], 6, x, y + 1.3, z, 2.6, 3)
         motes.burst(SMOKE, 4, x, y + 0.4, z, 2.4, 1.4)
+        break
+      case 'struck': {
+        // Each weapon marks its victim in its own colour.
+        const item = GP_ITEMS[e.b]
+        const color = HIT[item] ?? '#ffb04a'
+        for (let i = 0; i < 5; i++)
+          motes.burst(STAR[i], 4, x, y + 1.1, z, 5, 5, vx * 0.4, vz * 0.4)
+        wave(x, y + 0.6, z, 4.6, 2.6, color, 0.42, SHELL.bubble)
+        wave(x, y + 0.2, z, 6.5, 0.8, color, 0.5)
+        if (item !== 'horn')
+          motes.burst(FIRE, item === 'peel' ? 2 : 9, x, y + 0.7, z, 4, 4)
+        break
+      }
+      case 'itemFire': {
+        const item = GP_ITEMS[e.a]
+        if (item === 'seeker' || item === 'jay') {
+          motes.burst(SMOKE, 6, x, y + 0.6, z, 3, 1.6, vx * 0.7, vz * 0.7)
+          wave(x, y + 0.7, z, 2.4, 1.2, HIT[item]!, 0.25)
+        } else if (item === 'mushroom') {
+          motes.burst(FIRE, 8, x, y + 0.4, z, 2.6, 2, vx * 0.4, vz * 0.4)
+          wave(x, y + 0.4, z, 3, 1.1, '#ff8a3a', 0.3)
+        } else if (item === 'bubble') {
+          motes.burst(BUBBLE, 10, x, y + 0.8, z, 3, 2, vx, vz)
+          wave(x, y + 0.8, z, 2.6, 2.4, '#8fe9ff', 0.35, SHELL.bubble)
+        } else if (item === 'salmon') {
+          motes.burst(SPRAY, 14, x, y + 0.2, z, 3.6, 6, vx * 0.6, vz * 0.6)
+          wave(x, y + 0.1, z, 3.4, 1, '#ff9a6a', 0.4)
+        } else if (item === 'star')
+          for (let i = 0; i < 5; i++)
+            motes.burst(STAR[i], 4, x, y + 1, z, 4, 4, vx * 0.7, vz * 0.7)
+        break
+      }
+      case 'wide':
+        motes.burst(SMOKE, 9, x, y + 0.2, z, 3, 1.4, vx * 0.5, vz * 0.5)
         break
       case 'snatch':
         motes.burst(FEATHER, 10, x, y + 1.6, z, 3, 2.6, vx * 0.6, vz * 0.6)
@@ -247,7 +279,7 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
       case 'trickLand':
         wave(x, y + 0.1, z, 2.8, 0.5, '#ffd24a', 0.35)
         break
-      case 'mt':
+      case 'corner':
       case 'slipFire':
       case 'rocket':
         wave(x, y + 0.4, z, 2.4, 0.9, '#bff4ff', 0.3)
@@ -275,28 +307,16 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
   ) {
     const last = old[k.seat]
     const v = Math.hypot(k.vx, k.vz)
-    const sin = Math.sin(k.yaw + (k.driftOn ? k.driftAngle : 0))
-    const cos = Math.cos(k.yaw + (k.driftOn ? k.driftAngle : 0))
+    const sin = Math.sin(k.yaw)
+    const cos = Math.cos(k.yaw)
     const down = k.mode === 'ground'
     const side = Math.random() < 0.5 ? -1 : 1
     // Behind a rear wheel.
     const bx = k.x - sin * 0.95 + cos * side * 0.72
     const bz = k.z + cos * 0.95 + sin * side * 0.72
     const by = k.y + 0.16
-    if (k.driftOn && down && !k.inWater) {
-      const spec = SPARKS[k.driftTier]
-      if (chance(k.driftTier ? 46 : 14, dt))
-        motes.add(
-          spec,
-          bx,
-          by,
-          bz,
-          k.vx * 0.35 + (Math.random() - 0.5) * 3 - sin * 2,
-          1.6 + Math.random() * 2.6,
-          k.vz * 0.35 + (Math.random() - 0.5) * 3 + cos * 2,
-          1 + k.driftTier * 0.18,
-        )
-      if (chance(16, dt))
+    if (k.skid) {
+      if (chance(30, dt))
         motes.add(SMOKE, bx, by, bz, k.vx * 0.2, 0.6, k.vz * 0.2)
       if (Math.hypot(k.x - last.x, k.z - last.z) > 0.62 && v > 8) {
         last.x = k.x
@@ -347,7 +367,7 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
       )
     if (k.boostTicks > 0 || k.starTicks > 0) {
       const lift = Math.sin(k.pitch)
-      const size = (k.boostTicks > 0 ? 1 : 0.6) * (k.shrinkTicks > 0 ? 0.6 : 1)
+      const size = k.boostTicks > 0 ? 1 : 0.6
       for (const e of [-0.32, 0.32])
         shells.add(
           SHELL.jet,
@@ -656,9 +676,11 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
       decals: Decals,
       shells: Shells,
     ) {
-      if (tick < lastTick) {
+      // The engine has already counted past the step that it just finished.
+      const now = tick - 1
+      if (now < lastTick) {
         // A new race: nothing from the last one may linger.
-        lastTick = tick - 1
+        lastTick = now - 1
         skids.length = 0
         waves.length = 0
         motes.clear()
@@ -668,7 +690,7 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
         const k = karts.find((o) => o.seat === e.seat)
         if (k) onEvent(e, k)
       }
-      lastTick = Math.max(lastTick, tick)
+      lastTick = Math.max(lastTick, now)
       for (const k of karts) {
         shells.owner = k.seat
         onKart(k, dt, t, decals, shells)

@@ -75,7 +75,14 @@ import {
   leaveGp,
   stepGpHost,
 } from './gp-host'
-import { gpBanner, gpCoach, gpHud, gpHudCss, gpHudReset } from './gp-hud'
+import {
+  gpBanner,
+  gpCoach,
+  gpHud,
+  gpHudCss,
+  gpHudReset,
+  gpNotes,
+} from './gp-hud'
 import { bindGpTune, hideGpTune, toggleGpTune } from './gp-tune'
 
 el('app').innerHTML = controls
@@ -148,7 +155,7 @@ function configured(all: number[], seed = 1): Race {
   r.difficulty = settings.skill
   r.hazards = settings.hazards
   if (battle()) return initArena(r)
-  if (gpSession()) configureGp(r, settings.hazards)
+  if (gpSession()) configureGp(r, settings.hazards, undefined, settings.skill)
   return r
 }
 let store: Storage | null = null
@@ -665,7 +672,7 @@ function send(i: number) {
             : phase === 'countdown'
               ? 'Get set!'
               : gpSession()
-                ? 'Gas • Drift'
+                ? 'Steer • Brake'
                 : 'Steer • Auto gas',
   }
   room.send(i + 1, data)
@@ -1064,8 +1071,8 @@ function countIn() {
   if (gpSession()) {
     el('coach').innerHTML = demo
       ? player +
-        '<span><kbd>↑</kbd> Gas</span><span><kbd>Space</kbd> Drift</span><span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span><span><kbd>H</kbd> Steering help</span><span><kbd>T</kbd> Tune</span>'
-      : 'Hold GAS to drive · DRIFT to slide · Tap ITEM to use'
+        '<span><kbd>↑</kbd> Gas</span><span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span><span><kbd>H</kbd> Steering help</span><span><kbd>T</kbd> Tune</span>'
+      : 'Steer with the stick · Tap BRAKE for tight bends · Tap ITEM to use'
   } else {
     el('coach').innerHTML = demo
       ? player +
@@ -1651,6 +1658,7 @@ function frame(now: number) {
         step(race, lastInput, settings.mode === 'cup' ? cup.onSwap : undefined)
       if (race.gp) {
         drainGp(race, play)
+        gpNotes(race)
         if (race.gp.events.some((e) => e.kind === 'finalLap'))
           gpBanner('FINAL LAP', 1600)
         else if (race.gp.events.some((e) => e.kind === 'lap'))
@@ -1761,17 +1769,16 @@ function checkPads() {
   // Warm-up is neutral. Socket leave events still cancel countdown immediately.
   if (!loaded || (phase === 'countdown' && now < timer)) return
   if (phase === 'race' && awaitingStartUntil && now < awaitingStartUntil) return
-  for (const [i, d] of seats)
-    if (
-      d.connected &&
-      now - d.last >
-        (phase === 'lobby' && (!d.ready || pending)
-          ? 6000
-          : phase === 'race' || phase === 'countdown'
-            ? 350
-            : 1600)
-    )
+  const live = phase === 'race' || phase === 'countdown'
+  for (const [i, d] of seats) {
+    if (!d.connected) continue
+    const quiet = now - d.last
+    // Release the controls at once, but ride out a short stall. A phone goes
+    // quiet for a moment during system gestures and Wi-Fi hiccups.
+    if (live && quiet > 350) d.input = neutral()
+    if (quiet > (phase === 'lobby' && (!d.ready || pending) ? 6000 : 1600))
       linkLost(i)
+  }
 }
 setInterval(() => {
   checkPads()
