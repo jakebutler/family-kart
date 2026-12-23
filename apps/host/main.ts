@@ -773,6 +773,7 @@ function lobby() {
   crew()
   btn('trip').disabled = !loaded || pending
   btn('garage').disabled = !loaded || pending
+  btn('chooser').disabled = !loaded || pending
   const fixed = lockedSeats()
   const enough =
     solo() || settings.mode === 'trial'
@@ -2319,7 +2320,7 @@ async function boot() {
     await refreshInvite()
     setInterval(() => refreshInvite().catch((e) => warn(String(e))), 600000)
   } else showQR()
-  btn('manual').disabled = btn('chooser').disabled = false
+  btn('manual').disabled = false
   event('QR visible')
   fresh('lobby')
   const view = await import('../../packages/view')
