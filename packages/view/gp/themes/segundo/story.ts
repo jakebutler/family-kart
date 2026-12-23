@@ -2,8 +2,11 @@
 import type { GpKart } from '../../../../gp/types'
 import { clamp, ease } from '../../mesh'
 
-/** The launch pad: a platform in the shallows, south of the bluff. */
-export const PAD = { x: -58, y: 3.4, z: 156 } as const
+/**
+ * The launch pad: a platform in the shallows beyond the bluff, where drivers
+ * have it before them from the last breaker to the last bend.
+ */
+export const PAD = { x: 32, y: 3.4, z: 148 } as const
 
 /** Seconds from the start of the count to the moment that it leaves. */
 const COUNT = 5
