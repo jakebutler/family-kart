@@ -363,7 +363,8 @@ export function guardTower(b: Bag, far: boolean) {
 const RINGSTONE = '#c9beac'
 
 /** Logs and flames in a concrete ring. Big ones stand on the road. */
-export function fire(b: Bag, far: boolean, r = 1, high = 1.6) {
+/** `many` gives more and slimmer tongues, for a fire that karts pass closely. */
+export function fire(b: Bag, far: boolean, r = 1, high = 1.6, many = 1) {
   lathe(
     b,
     (j) => (j === 1 ? '#e2d8c6' : RINGSTONE),
@@ -404,11 +405,12 @@ export function fire(b: Bag, far: boolean, r = 1, high = 1.6) {
     ['#ff7a12', 0.42, 0.86, 5],
     ['#ffb81e', 0.2, 1.1, 3],
   ]
-  tongues.forEach(([color, out, tall, n], ring) => {
+  tongues.forEach(([color, out, tall, some], ring) => {
+    const n = far ? some : Math.round(some * many)
     for (let i = 0; i < (far ? Math.ceil(n / 2) : n); i++) {
       const a = (i / (far ? Math.ceil(n / 2) : n)) * Math.PI * 2 + ring
       const h = high * tall * (0.7 + hash(i * 3.1 + ring) * 0.5)
-      const w = r * (0.3 - ring * 0.03)
+      const w = (r * (0.3 - ring * 0.03)) / Math.sqrt(many)
       const [x, z] = [Math.cos(a) * r * out, Math.sin(a) * r * out]
       b.phase = hash(i * 7.7 + ring * 3)
       b.sway = 0.3
@@ -445,7 +447,7 @@ export function bonfire(stage: Stage, s0: number, s1: number, lat: number) {
   const at = across(stage, s, lat, 0)
   stage.stand(at, (b, far) => {
     const from = b.pos.length
-    fire(b, far, 2, 4.4)
+    fire(b, far, 2, 3.3, 2.4)
     // The ring is longer than it is wide, as the way past it is.
     b.rework(from, (v) => v.setZ(v.z * 1.72))
     // Marshmallows on sticks as long as a bus.
@@ -453,9 +455,9 @@ export function bonfire(stage: Stage, s0: number, s1: number, lat: number) {
       [-2.6, 1],
       [2.6, -1],
     ]) {
-      b.tube('#7d5233', x, 0, 2.4, 0.07, x * 0.36, 3.6, 0.6, 0.05, 4)
-      b.box('#fff6ea', x * 0.36, 3.7, 0.6, 0.6, 0.55, 0.6, { y: turn, z: 0.4 })
-      b.box('#c98a4a', x * 0.33, 3.95, 0.6, 0.5, 0.2, 0.5, { y: turn, z: 0.4 })
+      b.tube('#7d5233', x, 0, 2.4, 0.07, x * 0.36, 3.2, 0.6, 0.05, 4)
+      b.box('#fff6ea', x * 0.36, 3.3, 0.6, 0.6, 0.55, 0.6, { y: turn, z: 0.4 })
+      b.box('#c98a4a', x * 0.33, 3.55, 0.6, 0.5, 0.2, 0.5, { y: turn, z: 0.4 })
     }
   })
   stage.lamp(at, '#ff8a34', 26, 2.4, 3)
