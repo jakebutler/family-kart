@@ -15,7 +15,7 @@
     "dev": "npm run build && npm start",
     "build": "vite build && esbuild apps/lan/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.mjs",
     "start": "node dist/server.mjs",
-    "e2e": "node tests/session.mjs",
+    "e2e": "node tests/session.mjs && node tests/courses-live.mjs",
     "package": "npm run build && node tools/package.mjs",
     "lint": "prettier --check apps packages tests tools *.ts --ignore-unknown",
     "e2e:webkit": "node tests/webkit.mjs",
