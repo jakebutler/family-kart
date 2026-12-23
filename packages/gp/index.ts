@@ -92,6 +92,7 @@ export {
 } from './track'
 export { setGpTrack, gpTrack } from './session'
 export { fallsCourse } from './courses/falls'
+export { COURSES, isGpCourse } from './courses'
 export {
   hazardPose,
   hazardPoseLap,
