@@ -176,7 +176,6 @@ function* road(
 ): Steps<void> {
   const look = theme.look(track)
   const n = track.samples.length
-  const drive = new Bag()
   const looks = track.samples.map(look)
   lit.uWay.value?.dispose()
   lit.uWay.value = wayMap(track, looks)
@@ -191,7 +190,6 @@ function* road(
     const [near, far] = plot.at(a.s)
     const l = looks[i]
     const wet = track.water.some((w) => a.s >= w.s0 - 2 && a.s < w.s1) ? 1 : 0
-    const start = near.pos.length
     const from = near.idx.length
     near.kind = l.kind
     near.wet = wet
@@ -242,9 +240,7 @@ function* road(
         cell(near, a, b, oa, ea, ob, eb, 0, lift, t0, land, 1, t1, false)
       else cell(near, a, b, ea, oa, eb, ob, lift, 0, t0, land, 1, t1, false)
     }
-    drive.pos = near.pos.slice(start)
-    drive.idx = near.idx.slice(from).map((v) => v - start / 3)
-    surface.add(drive)
+    surface.add(near.pos.all, near.idx.all.subarray(from))
     if (l.line) {
       near.kind = KIND.plain
       if (i % 4 < 2)
@@ -649,7 +645,6 @@ function decks(
     const tones = own?.tones ?? (dock ? DOCK : PLANKS)
     const evens = tones.map((c) => evenTone(c, tones, kind))
     const step = 2
-    const top = new Bag()
     for (let s = d.s0; s < d.s1; s += step) {
       const p = sampleAt(track, s)
       const q = sampleAt(track, Math.min(d.s1, s + step))
@@ -659,7 +654,6 @@ function decks(
       const a = { ...p, y: p.y + h0 }
       const b = { ...q, y: q.y + h1 }
       const [near, far] = plot.at(s)
-      const start = near.pos.length
       const from = near.idx.length
       for (const bag of [near, far]) {
         bag.kind = kind
@@ -677,9 +671,7 @@ function decks(
           land,
         )
       }
-      top.pos = near.pos.slice(start)
-      top.idx = near.idx.slice(from).map((v) => v - start / 3)
-      surface.add(top)
+      surface.add(near.pos.all, near.idx.all.subarray(from))
       for (const [lat, side] of [
         [d.lat0, -1],
         [d.lat1, 1],
