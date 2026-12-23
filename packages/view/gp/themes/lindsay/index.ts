@@ -343,8 +343,10 @@ export const lindsay: Theme = {
     front,
     fog: { color: '#2aa7a8', near: 4, far: 74 },
     wide: () => 0.7,
-    foam: (s) =>
-      Math.max(0, 1 - Math.abs(s - 776) / 10) * 0.9 +
+    // Streaks where the slide pours in, and a line below the gates.
+    foam: (s, edge) =>
+      Math.max(0, 1 - Math.abs(s - 774) / 12) *
+        (0.28 + 0.24 * Math.sin(edge * 1.3)) +
       (s > 868 && s < 880 ? 0.4 : 0),
   },
   sky,

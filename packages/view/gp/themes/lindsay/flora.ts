@@ -39,8 +39,8 @@ const DOME: Record<
   ],
   // Broad shoulders and a flat top: with a point it would pass for a fir.
   0: [
-    [1, 0.1, 0],
-    [0.88, 0.74, 1],
+    [0.94, 0.1, 0],
+    [0.96, 0.66, 1],
   ],
 }
 
