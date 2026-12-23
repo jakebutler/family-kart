@@ -111,8 +111,8 @@ function ceiling(stage: Stage) {
     (i, k) => {
       const lamp = (i === 1 || i === 5) && k % 4 < 3
       return {
-        color: lamp ? '#fff4d2' : k % 4 === 3 ? '#cfe3e1' : '#f4efe2',
-        glow: lamp ? 1 : 0.34,
+        color: lamp ? '#ffeab8' : k % 4 === 3 ? '#bfe3df' : '#fff3da',
+        glow: lamp ? 1 : 0.42,
       }
     },
     { base: 0 },
@@ -132,26 +132,28 @@ function ceiling(stage: Stage) {
       }
     })
   }
-  // A lining that the lamps in the ceiling reach.
+  // A lining that the lamps in the ceiling reach, in panels of warm plaster.
   for (const side of [-1, 1])
     loft(
       stage,
       H0 + 1,
       H1,
-      4,
+      2,
       (s) => {
         const lat = side * (wide(s) - 0.4)
         const top = CEILING - between(stage, s).y
         const list = [
           [lat, 1.25],
-          [lat, top * 0.5],
+          [lat, top * 0.4],
+          [lat, top * 0.7],
           [lat, top],
         ] as Corner[]
         return side < 0 ? list.reverse() : list
       },
-      (i, k) => ({
-        color: k % 2 ? '#efe7d4' : '#e6dcc6',
-        glow: (side < 0 ? i === 0 : i === 1) ? 0.3 : 0.2,
+      (_i, k) => ({
+        color: k % 4 === 3 ? '#ffe2b0' : '#fff1d6',
+        glow: 0.4,
+        kind: KIND.stucco,
       }),
     )
   // Stripes of 1974 sweep along both walls.
@@ -173,7 +175,7 @@ function ceiling(stage: Stage) {
           ] as Corner[]
           return side < 0 ? list.reverse() : list
         },
-        () => ({ color, glow: 0.24 }),
+        () => ({ color, glow: 0.34 }),
       )
   })
 }
@@ -390,20 +392,17 @@ export function carousel(stage: Stage) {
           [3.76, 1.1],
           [1.68, 1.5],
           [1.44, 2.58],
-          [1, 3],
-          [0.02, 3.5],
+          [1, 2.62],
+          [0.02, 2.64],
         ],
         n,
       )
-      b.glow = 1
-      b.lump('#ffb52e', 0, 3.7, 0, 0.42, 0.42, 0.42, 1)
-      b.glow = 0
     })
   // Boards on the hill say where everything is.
-  for (const s of [172, 193, 214]) {
+  for (const s of [177, 195, 213]) {
     stage.stand(across(stage, s, 0, 2.6), (b) => {
-      b.box('#20262f', 0, 0.7, 0, 0.5, 1.5, 0.5)
-      b.box('#20262f', 0, 2.3, 0, 5.6, 2.1, 0.5)
+      b.box('#20262f', 0, 0.9, 0, 0.5, 1.9, 0.5)
+      b.box('#20262f', 0, 2.8, 0, 6.8, 2, 0.5)
     })
   }
 }
@@ -602,12 +601,12 @@ function hallSigns(stage: Stage) {
   hung(166, 8.6, 15, 'THIS WAY IS QUICKER?', 7, 1.6)
   const board = lit('#141a24', '#141a24', '#ffb52e')
   for (const [s, text] of [
-    [172, 'FLIGHT 12: UNDER A SOFA'],
-    [193, 'FLIGHT 25: STILL IN PERU'],
-    [214, 'FLIGHT 7: YOU ARE ON IT'],
+    [177, 'FLIGHT 12: UNDER A SOFA'],
+    [195, 'STEVE & MARY: NOW BOARDING'],
+    [213, 'FLIGHT 7: YOU ARE ON IT'],
   ] as const) {
-    const at = across(stage, s - 0.35, 0, 4.9)
-    stage.signs.add(text, board, at.x, at.y, at.z, at.yaw, 5.4, 1.35)
+    const at = across(stage, s - 0.35, 0, 5.4)
+    stage.signs.add(text, board, at.x, at.y, at.z, at.yaw, 6.6, 1.65)
   }
   const top = across(stage, 238.6, 0, 8.6)
   stage.signs.picture('xray', 4, xray, top.x, top.y, top.z, top.yaw, 5.4, 5.4, {

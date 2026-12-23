@@ -45,3 +45,37 @@ export function climb(t: number) {
     lean: lean * 0.62,
   }
 }
+
+/** Pods of three dolphins that race the karts across the bay. */
+export const PODS = 3
+
+/** Where dolphin `i` is at `t`, for its model and for the splash. */
+export function dolphin(i: number, t: number) {
+  const pod = Math.floor(i / 3)
+  const nth = i % 3
+  const run = 186
+  // As fast as a kart, so that whoever has one beside him keeps it.
+  const far = (((t * 22 + (pod * run) / PODS - nth * 4.6) % run) + run) % run
+  const s = 812 + far
+  const side = pod % 2 ? 1 : -1
+  const w = far / 15 + nth * 0.35
+  const u = w - Math.floor(w)
+  // They leap for more than half of the time and swim the rest just below.
+  const air = Math.sin(Math.PI * Math.min(1, u / 0.62))
+  const up = u < 0.62
+  const edge = Math.min(1, far / 8, (run - far) / 8)
+  return {
+    s,
+    lat: side * (9.4 + nth * 2.3),
+    y:
+      (up
+        ? air * 3.3 - 0.8
+        : -0.8 - Math.sin((Math.PI * (u - 0.62)) / 0.38) * 0.7) -
+      (1 - edge) * 5,
+    pitch: up
+      ? Math.cos(Math.PI * (u / 0.62)) * 0.8
+      : -0.8 + (1.6 * (u - 0.62)) / 0.38,
+    /** Which leap this is: it changes as it dives in and as it comes out. */
+    leap: Math.floor(w) * 2 + (up ? 0 : 1),
+  }
+}

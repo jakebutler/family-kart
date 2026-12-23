@@ -144,8 +144,8 @@ function skin(stage: Stage) {
       if (row === 1 && k % 2 === 0) return null
       const rib = k % 8 === 7
       if (row === 6) return { color: '#fff3d0', glow: rib ? 0.2 : 0.75 }
-      if (rib) return { color: '#ffb277', glow: 0.36 }
-      return { color: walls[row], glow: 0.34 }
+      if (rib) return { color: '#ffb277', glow: 0.44 }
+      return { color: walls[row], glow: 0.42 }
     },
     { along: line, far: false },
   )
@@ -159,7 +159,7 @@ function skin(stage: Stage) {
       const row = i < m ? i : m * 2 - 1 - i
       return {
         color: row === 1 ? '#bfe3ee' : walls[row],
-        glow: row === 6 ? 0.75 : row === 1 ? 0.5 : 0.34,
+        glow: row === 6 ? 0.75 : row === 1 ? 0.5 : 0.42,
       }
     },
     { along: line, near: false },

@@ -17,7 +17,7 @@ import {
 } from '../../motes'
 import type { Frame, FxKit, Theme, ThemeFx } from '../../theme'
 import { SHELL } from '../../shells'
-import { climb, flight, PAD, watch } from './story'
+import { climb, dolphin, flight, PAD, PODS, watch } from './story'
 
 const HAZE = puff('#ffe2c4', 1.1, 0.5, 0.3)
 const EXHAUST = { ...puff('#fff1df', 3.4, 2.6, 0.75), grow: 2.4 }
@@ -36,6 +36,7 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
     karts.some((k) => Math.hypot(k.x - x, k.z - z) < far)
   const place = (s: number, lat: number) => at(track, s, lat)
   let burst = 0
+  const leaps: number[] = []
 
   function rocket(karts: readonly GpKart[], f: Frame) {
     watch(karts, f.tick, f.lap)
@@ -214,6 +215,7 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
         return true
       }
       if (p.kind === 'zone') return true
+      if (p.look === 'surfers' || p.look === 'locker') return true
       if (p.look?.startsWith('jet')) {
         if (!p.active) return true
         const [sin, cos] = [Math.sin(p.yaw), Math.cos(p.yaw)]
@@ -304,10 +306,21 @@ export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
     },
     ambient(karts, f) {
       rocket(karts, f)
+      // Dolphins throw up water as they come out and as they go back in.
+      for (let i = 0; i < PODS * 3; i++) {
+        const d = dolphin(i, f.t)
+        const first = leaps[i] === undefined
+        if (d.leap === leaps[i]) continue
+        leaps[i] = d.leap
+        const p = place(d.s, d.lat)
+        if (first || !near(karts, p.x, p.z, 80)) continue
+        motes.burst(SPRAY, caps.phone ? 5 : 11, p.x, 0.2, p.z, 3, 5)
+      }
       // Sparks over the beach fires.
       for (const [s, lat] of [
         [1083.5, -5],
         [1103.5, 0],
+        [1093, -19],
       ]) {
         const p = place(s, lat)
         if (!near(karts, p.x, p.z, 90)) continue

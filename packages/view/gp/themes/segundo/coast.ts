@@ -464,31 +464,6 @@ function party(stage: Stage, x: number, z: number, seed: number) {
   stage.lamp(at, '#ff9440', 12, 1.8, 1.6)
 }
 
-function volleyball(b: Bag, far: boolean) {
-  for (const x of [-4.4, 4.4])
-    b.tube('#e5382f', x, -0.2, 0, 0.12, x, 2.9, 0, 0.12, 5)
-  b.box('#ffffff', 0, 2.8, 0, 8.8, 0.12, 0.05)
-  b.box('#ffffff', 0, 2, 0, 8.8, 0.06, 0.05)
-  if (!far) {
-    for (let i = 0; i < 18; i++)
-      b.box('#ffffff', -4.2 + i * 0.5, 2.4, 0, 0.03, 0.8, 0.03)
-    for (let i = 1; i < 3; i++)
-      b.box('#ffffff', 0, 2 + i * 0.26, 0, 8.8, 0.03, 0.03)
-  }
-  for (const [x, z] of [
-    [-2, 2.4],
-    [2.2, 3.4],
-    [1.4, -2.6],
-    [-2.6, -3.2],
-  ])
-    fan(b, x, 0, z, x * 3 + z, far)
-  b.cheer = 0.9
-  b.phase = 0.3
-  ball(b, '#fff3b8', 0.6, 4.6, 0.8, 0.36, 0.36, far ? 6 : 10, far ? 4 : 6)
-  b.cheer = 0
-  b.phase = 0
-}
-
 /** A sand castle with a control tower. */
 function sandCastle(b: Bag, far: boolean) {
   const c = '#e0c388'
@@ -757,22 +732,6 @@ function strand(stage: Stage) {
     stage.stand(at, (b, far) => camper(b, far, color, i * 7))
     stage.lamps.add(x, at.y + 3, z + 4, '#ffd98a', 9, 1.2)
   })
-  // Lunch. The kart-sized queue is part of the show.
-  for (const [s, lat, c, name] of [
-    [1056, -17, C.orange, 'FISH TACOS'],
-    [1066, -17, '#ff6fa0', 'SHAVE ICE'],
-  ] as const) {
-    const q = stage.site(s, lat)
-    const at = { ...onBed(stage, q.x, q.z), yaw: q.yaw }
-    stage.stand(at, (b, far) => stall(b, far, c, '#fff8ec', c), 1.3)
-    stage.letter(at, name, 4.1, 1.7, 4.6, 1.1, {
-      back: '#fff3dc',
-      edge: c,
-      ink: '#5b2433',
-    })
-    stage.lamp(at, '#ffd98a', 9, 1.2, 3)
-    crowd(stage, s + 4, lat + 2.6, 3)
-  }
   for (const [x, z] of [
     [-168, 66],
     [-152, 67],
@@ -795,8 +754,6 @@ function beach(stage: Stage) {
   stage.lamp(tower, '#ffe2a0', 12, 1, 5)
   const two = onBed(stage, -262, -64, 2.4)
   stage.stand(two, (b, far) => guardTower(b, far))
-  const net = stage.site(1064, 24)
-  stage.stand({ ...onBed(stage, net.x, net.z), yaw: 0.5 }, volleyball)
   const castle = stage.site(1040, 21)
   stage.stand(onBed(stage, castle.x, castle.z, 0.4), sandCastle, 1.2)
   for (const [s, lat, i] of [
@@ -823,20 +780,6 @@ function beach(stage: Stage) {
     [1072, 15.6, 4],
   ])
     crowd(stage, s, lat, n)
-  stage.notice(
-    1030,
-    -14.6,
-    'WELCOME ASHORE. WIPE YOUR FEET.',
-    7.4,
-    1.7,
-    {
-      slim: true,
-      back: '#fff3dc',
-      edge: C.teal,
-      ink: C.deep,
-    },
-    3.4,
-  )
   stage.notice(
     1070,
     14.6,

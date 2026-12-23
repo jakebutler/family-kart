@@ -210,10 +210,11 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
     line: null,
   }
   const tiles: Look = {
-    glow: 0.16,
-    kind: KIND.plain,
+    glow: 0.3,
+    // Polished every night, so that it mirrors the lamps.
+    kind: KIND.gloss,
     paint: (p, _u, k) =>
-      (Math.floor(p.i / 2) + k) % 2 ? '#f1ece0' : '#d9e6e4',
+      (Math.floor(p.i / 2) + k) % 2 ? '#fff0d6' : '#cfe6e2',
     kerb: () => null,
     line: null,
     shoulder: () => C.teal,
@@ -221,7 +222,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const claim: Look = {
     ...tiles,
-    glow: 0.16,
+    glow: 0.26,
     // Moving rubber on the left of the carousel, tiles on the right.
     paint: (p, u, k) => {
       if (u > -0.2) return tiles.paint(p, u, k)
@@ -230,7 +231,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const chute: Look = {
     ...tiles,
-    glow: 0.16,
+    glow: 0.26,
     paint: (p) => (p.i % 2 ? '#aeb9c4' : '#98a5b2'),
     shoulder: (p) => (every(p, 4) ? C.yellow : BLACK),
   }
@@ -259,7 +260,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const carpet: Look = {
     kind: KIND.plain,
-    glow: 0.14,
+    glow: 0.24,
     // The carpet that every airline had in 1974. Its diamonds are in jumbo.ts.
     paint: (_p, u) =>
       Math.abs(u) > 0.8 ? '#ff9a3d' : Math.abs(u) > 0.3 ? '#a83f33' : '#7c2f3b',
@@ -314,18 +315,19 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
         : pick(['#dcc186', '#d6ba7e', '#e0c78f'], p.i * 1.3 + u * 5),
   }
   const leap: Look = { ...beach, kind: KIND.plain, paint: hazardTape }
-  // The bike path that runs the length of the bay.
+  // A boardwalk climbs the bluff: planks, with a wave painted down each side.
   const strand: Look = {
-    kind: KIND.road,
-    paint: (p, u) => pick(['#cfc8b8', '#c8c1b1', '#d4cdbd'], p.i * 1.7 + u * 3),
-    kerb: (p) =>
-      Math.abs(p.bank) > 0.03 ? (every(p, 4) ? C.orange : C.cream) : null,
-    line: '#e7a32c',
-    shoulder: (p, side) =>
-      (side < 0 ? p.leftShoulder : p.rightShoulder) > 2
-        ? pick(['#d8628f', '#c9527f', '#7da552'], p.i * 1.7)
-        : pick(SAND, p.i * 3 + side),
-    shoulderKind: KIND.leaf,
+    kind: KIND.wood,
+    paint: (p, u) =>
+      Math.abs(Math.abs(u) - 0.46) < 0.1
+        ? pick(['#2fb0a8', '#38bdb4'], p.i * 1.7)
+        : Math.abs(u) > 0.7
+          ? pick(['#f0d9ae', '#e8cfa0'], p.i * 2.3)
+          : pick(['#c98f56', '#bd8450', '#d39b62', '#c4884f'], p.i * 1.7),
+    kerb: (p) => (every(p, 4) ? C.orange : C.cream),
+    line: null,
+    shoulder: (p) => pick(['#b57c49', '#c08853'], p.i * 1.7),
+    shoulderKind: KIND.wood,
   }
   return (p) => {
     const s = p.s
@@ -343,8 +345,8 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
     if (s < SEGUNDO.water[0] + 4) return sand
     if (s < SEGUNDO.water[1]) return bed
     if (s >= 1044 && s < 1057) return leap
-    if (s < SEGUNDO.bluff + 10) return beach
-    if (s < 1246) return strand
+    if (s < SEGUNDO.bluff + 2) return beach
+    if (s < 1200) return strand
     return street
   }
 }

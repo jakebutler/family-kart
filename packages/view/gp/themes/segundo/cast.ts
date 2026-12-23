@@ -24,16 +24,19 @@ import {
   blockText,
   cases,
   coffeeTruck,
+  locker,
   planeTyre,
   rocket,
   runaway,
   slats,
   sodaCan,
   stamp,
+  surfers,
   train,
   trolley,
 } from './movers'
 import { FLEET, jet } from './planes'
+import { life } from './life'
 import { climb, flight, PAD } from './story'
 import { carouselHalf } from './terminal'
 import { TAXI } from './town'
@@ -186,6 +189,61 @@ const roles: Record<string, Role> = {
       if (p.cue) o.position.y += Math.sin(p.warn * 40) * 0.16 + p.warn * 0.7
     },
   },
+  /** The lid drops first, then everything that was behind it. */
+  locker: {
+    make: locker,
+    radius: 5,
+    always: true,
+    reach: 90,
+    play(o, p, f) {
+      const high = p.ground + 6.4
+      const box = part(o, 'case')
+      const shut = p.cue ? p.warn : p.active ? 1 : 0
+      o.position.y = high
+      part(o, 'lid').rotation.x = -1.9 * ease(0, 0.4, shut)
+      box.visible = p.cue || p.active
+      box.position.y = p.active ? p.y - high : 0.5
+      box.rotation.set(
+        p.active ? (high - p.y) * 0.5 : Math.sin(f.t * 40) * 0.06 * shut,
+        0.5,
+        p.active ? (high - p.y) * 0.12 : 0,
+      )
+    },
+  },
+  surfers: {
+    make: surfers,
+    radius: 7,
+    play(o, _p, f) {
+      for (let i = 0; i < 4; i++) {
+        const s = part(o, `s${i}`)
+        s.position.y = Math.abs(Math.sin(f.t * 8 + i * 0.8)) * 0.3
+        s.rotation.x = Math.sin(f.t * 8 + i * 0.8) * 0.05
+      }
+    },
+  },
+  /** It comes in over the sea behind the karts and passes low overhead. */
+  lowjet: {
+    make: jet(FLEET[6]),
+    radius: 40,
+    always: true,
+    play(o, p, f) {
+      const fly_ = p.cue || p.active
+      o.visible = fly_
+      if (!fly_) return
+      const u = p.cue ? -(1 - p.warn) * 1.6 : p.u * 2.2
+      const ahead = -30 + u * 74
+      const [sin, cos] = [Math.sin(p.yaw), Math.cos(p.yaw)]
+      o.position.set(
+        p.x + sin * ahead - cos * 3,
+        p.ground + 17 + Math.max(0, ahead) * 0.12 + Math.max(0, -ahead) * 0.06,
+        p.z - cos * ahead - sin * 3,
+      )
+      o.rotation.order = 'YXZ'
+      o.scale.setScalar(1.15)
+      part(o, 'body').rotation.set(0.1, 0, Math.sin(f.t * 1.7) * 0.06)
+      fly(o, f.t, 2, 1)
+    },
+  },
   train: {
     make: train,
     radius: 8,
@@ -325,28 +383,6 @@ function belt(stage: Stage, phone: boolean) {
         o.rotation.z = -(between(stage, s0 + d).bank ?? 0)
         o.scale.setScalar(Math.min(1, d / 3, (s1 - s0 - d) / 3) + 0.001)
       }
-    },
-  }
-}
-
-/** One lands every quarter of a minute, low over the terminal's front door. */
-function arrivals(phone: boolean) {
-  const a = actor(jet(FLEET[5]), phone, 24)
-  a.rig.shine.value = 0.55
-  const { root } = a.rig
-  return {
-    a,
-    play(f: Frame) {
-      const t = f.t % 15
-      if (t > 11.5) return
-      const u = t / 11.5
-      a.live = true
-      root.position.set(270 - 560 * u, 47 - 9 * u, -88)
-      root.rotation.order = 'YXZ'
-      root.rotation.y = Math.PI / 2
-      part(root, 'body').rotation.set(0.1, 0, Math.sin(f.t * 1.3) * 0.05)
-      fly(root, f.t, 3, 1)
-      a.at.copy(root.position)
     },
   }
 }
@@ -580,11 +616,11 @@ export function cast(stage: Stage, phone: boolean): Cast {
   const solo = [
     carousel(stage, phone),
     belt(stage, phone),
-    arrivals(phone),
     taxi(stage, phone),
     banner(phone),
     butterflies(stage, phone),
     fishes(stage, phone),
+    ...life(stage, phone),
   ]
   const finale = launch(phone)
   const idle: Actor[] = [...jets.actors, ...solo.map((o) => o.a), ...finale.all]
