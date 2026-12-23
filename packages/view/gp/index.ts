@@ -183,8 +183,9 @@ export class GpWorld {
     this.time += dt
     const t = this.time
     clock.uTime.value = t
-    const lap = Math.max(1, gp.leaderLap || 1)
-    this.weather(this.previewLap || lap, fresh ? 0 : dt)
+    // The lab can ask for a lap: its sky, and what moves on it.
+    const lap = this.previewLap || Math.max(1, gp.leaderLap || 1)
+    this.weather(lap, fresh ? 0 : dt)
 
     if (this.served) this.panes = this.served
     this.served = 0
