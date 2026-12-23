@@ -16,7 +16,7 @@ import { blockText } from './movers'
 import { FLEET, jet } from './planes'
 import { dolphin, heavyAt, PODS } from './story'
 
-type Show = { a: Actor; play(f: Frame): void }
+export type Show = { a: Actor; play(f: Frame): void }
 
 const TURN = Math.PI * 2
 const SKINS = ['#f3d2b0', '#c98d62', '#8d5a3c', '#e9b98f', '#6b4630']
@@ -1057,8 +1057,19 @@ function hosts(stage: Stage, phone: boolean): Show {
 
 export function* life(stage: Stage, phone: boolean) {
   const shows: Show[] = []
-  for (const make of [hall, runway, heavy, shore, bay, parade, hosts]) {
-    shows.push(make(stage, phone))
+  // With the distance beyond which nobody can make them out.
+  for (const [make, reach] of [
+    [hall, 60],
+    [runway, 220],
+    [heavy, Infinity],
+    [shore, 200],
+    [bay, 240],
+    [parade, 180],
+    [hosts, 150],
+  ] as const) {
+    const show = make(stage, phone)
+    show.a.reach = reach
+    shows.push(show)
     yield make.name
   }
   return shows

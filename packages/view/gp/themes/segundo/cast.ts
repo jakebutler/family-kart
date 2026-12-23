@@ -37,7 +37,7 @@ import {
   trolley,
 } from './movers'
 import { FLEET, jet } from './planes'
-import { life } from './life'
+import { life, type Show } from './life'
 import { climb, flight, PAD, rising } from './story'
 import { carouselHalf } from './terminal'
 import { TAXI } from './town'
@@ -151,6 +151,7 @@ const roles: Record<string, Role> = {
   gull: {
     make: gull,
     radius: 6,
+    reach: 140,
     always: true,
     play(o, p, f) {
       const dive = p.active ? ease(3, 8, p.y - p.ground) : 1
@@ -171,6 +172,7 @@ const roles: Record<string, Role> = {
   suitcase: {
     make: runaway,
     radius: 3,
+    reach: 110,
     play: (o, p) => {
       const box = part(o, 'case')
       box.rotation.x = -p.turn
@@ -180,6 +182,7 @@ const roles: Record<string, Role> = {
   stamp: {
     make: stamp,
     radius: 11,
+    reach: 130,
     always: true,
     play(o, p, f, m) {
       const high = 5
@@ -217,6 +220,7 @@ const roles: Record<string, Role> = {
   surfers: {
     make: surfers,
     radius: 7,
+    reach: 170,
     play(o, _p, f) {
       for (let i = 0; i < 4; i++) {
         const s = part(o, `s${i}`)
@@ -251,6 +255,7 @@ const roles: Record<string, Role> = {
   train: {
     make: train,
     radius: 8,
+    reach: 200,
     play(o, _p, f) {
       part(o, 'lamp').rotation.y = f.t * 7
       part(o, 'tug').position.y = Math.abs(Math.sin(f.t * 9)) * 0.06
@@ -265,6 +270,7 @@ const roles: Record<string, Role> = {
   truck: {
     make: coffeeTruck,
     radius: 5,
+    reach: 180,
     play(o, _p, f) {
       part(o, 'body').position.y = Math.abs(Math.sin(f.t * 8)) * 0.07
       const cup = part(o, 'cup')
@@ -272,12 +278,13 @@ const roles: Record<string, Role> = {
       cup.rotation.x = Math.cos(f.t * 4) * 0.08
     },
   },
-  tire: { make: planeTyre, radius: 3, play: rolling('wheel') },
-  can: { make: sodaCan, radius: 2.4, play: rolling('can') },
-  ball: { make: beachBall, radius: 3, play: rolling('ball') },
+  tire: { make: planeTyre, radius: 3, reach: 150, play: rolling('wheel') },
+  can: { make: sodaCan, radius: 2.4, reach: 150, play: rolling('can') },
+  ball: { make: beachBall, radius: 3, reach: 200, play: rolling('ball') },
   trolley: {
     make: trolley,
     radius: 3,
+    reach: 120,
     play(o, p, f) {
       part(o, 'cart').rotation.z = p.vLat * -0.035
       const crew = part(o, 'crew')
@@ -289,6 +296,7 @@ const roles: Record<string, Role> = {
   lion: {
     make: swimmer,
     radius: 4,
+    reach: 160,
     play(o, p, f) {
       const w = f.t * 6 + p.id
       const front = part(o, 'front')
@@ -304,6 +312,7 @@ const roles: Record<string, Role> = {
   whale: {
     make: whale,
     radius: 12,
+    reach: 220,
     play(o, p, f) {
       const w = f.t * 2.4
       const front = part(o, 'front')
@@ -319,6 +328,7 @@ const roles: Record<string, Role> = {
   pillow: {
     make: traveller,
     radius: 5,
+    reach: 140,
     play(o, _p, f, m) {
       const w = m.far * 1.7
       const body = part(o, 'body')
@@ -630,9 +640,22 @@ function digits(b: Parameters<typeof blockText>[0], n: string) {
 /** Built in steps, as phones wait for an answer meanwhile. */
 export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   const jets = yield* departures(stage, phone)
-  const solo = [carousel(stage, phone), belt(stage, phone), taxi(stage, phone)]
+  /** Small things far off are a call for nothing: nobody can see them. */
+  const within = (reach: number, o: Show) => {
+    o.a.reach = reach
+    return o
+  }
+  const solo: Show[] = [
+    within(80, carousel(stage, phone)),
+    within(80, belt(stage, phone)),
+    taxi(stage, phone),
+  ]
   yield 'belts'
-  solo.push(banner(phone), butterflies(stage, phone), fishes(stage, phone))
+  solo.push(
+    banner(phone),
+    within(140, butterflies(stage, phone)),
+    within(80, fishes(stage, phone)),
+  )
   yield 'butterflies'
   solo.push(...(yield* life(stage, phone)))
   const finale = launch(phone)
