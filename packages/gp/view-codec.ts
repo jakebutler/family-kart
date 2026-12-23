@@ -106,9 +106,9 @@ function liveAt(chunks: number[], i: number) {
   return ((chunks[c] ?? 0) & (1 << bit)) !== 0
 }
 
-function coinChunksOf(view: GpView) {
-  if (view.coinChunks && view.coinChunks.length) return view.coinChunks
-  return [view.coins >>> 0]
+// Rows of more than 32 travel as a list of numbers with 32 bits each.
+function chunksOf(first: number, chunks?: number[]) {
+  return chunks?.length ? chunks : [first >>> 0]
 }
 
 function pickupCount(track: GpTrack | null, src: GpState | undefined) {
@@ -276,6 +276,7 @@ export function compactGpView(race: Race): GpView {
     coins: coinChunks[0] >>> 0,
     events,
   }
+  if (gp.boxes.length > 32) view.boxChunks = boxChunks
   if (gp.coins.length > 32) view.coinChunks = coinChunks
   return view
 }
@@ -290,8 +291,8 @@ export function applyGpView(
   const laps = track?.laps ?? src?.laps ?? 3
   const nBox = pickupCount(track, src ?? undefined)
   const nCoin = track ? track.coins.length : (src?.coins.length ?? 0)
-  const boxBits = [view.boxes >>> 0]
-  const coinBits = coinChunksOf(view)
+  const boxBits = chunksOf(view.boxes, view.boxChunks)
+  const coinBits = chunksOf(view.coins, view.coinChunks)
   const karts: GpKart[] = []
   const legacy = []
   for (let i = 0; i < view.karts.length; i++) {

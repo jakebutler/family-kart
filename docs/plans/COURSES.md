@@ -19,6 +19,11 @@ packing houses, the Friant-Kern Canal, olive trees, the Sierra Nevada in snow to
 the east, the Orange Blossom Festival. Mom and Dad live here: **Bill and
 Carolyn**, so it is the warmest and most loving course.
 
+**Trees.** Jake: "lindsay has orange trees primarily, not pine trees". Orange
+trees fill nearly every view, near and far, in rows that run to the horizon. No
+firs, pines or other conifers anywhere. Olives, valley oaks, palms and a
+eucalyptus windbreak are accents. The hills are golden, dry grass.
+
 **Rhythm.** Wide, bouncy and generous: the first course that new players love.
 
 **Colours.** Orange, leaf green, whitewash, sky blue; brick and gingham red. On

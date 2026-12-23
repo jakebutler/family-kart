@@ -34,7 +34,13 @@ ${
 const statusText=document.querySelector('p'),form=document.querySelector('form')
 async function login(payload,url) {
  try {
-  const result=await fetch('/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  let result
+  for(let tries=0;tries<30;tries++){
+   result=await fetch('/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+   if(result.status!==503)break
+   statusText.textContent='Waiting for the TV…'
+   await new Promise(done=>setTimeout(done,2000))
+  }
   if(result.ok){ location.replace(url);return }
   statusText.textContent=result.status===429?'Too many sign-in attempts. Wait a minute and reopen the page.':form?'Check the host key and try again.':'Ask the host for a fresh invitation. The original link may have expired.'
  } catch { statusText.textContent='Could not reach the race. Check your connection and reopen the link.' }
