@@ -1397,7 +1397,7 @@ export function resolveSlipstream(gp: GpState, tick: number) {
       const dz = o.z - k.z
       const dist = Math.hypot(dx, dz)
       if (dist < 4.5 || dist > 13) continue
-      if (otherFloor(gp, k.wrapS, k.y, o.wrapS, o.y)) continue
+      if (otherFloor(gp, k.wrapS, k.y, o.wrapS, o.y, dist)) continue
       const ahead = dx * fx + dz * fz
       if (ahead < 4.5) continue
       const lat = Math.abs(dx * rightX(k.yaw) + dz * rightZ(k.yaw))

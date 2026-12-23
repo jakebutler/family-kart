@@ -315,6 +315,7 @@ export function stationGap(lap: Lap, a: number, b: number) {
 /**
  * Are two heights at two stations on different floors of a road that passes
  * over itself? Everything that looks for neighbours in the plan view asks this.
+ * `near` is how far apart they look there.
  */
 export function otherFloor(
   lap: Lap,
@@ -322,8 +323,9 @@ export function otherFloor(
   ya: number,
   sb: number,
   yb: number,
+  near: number,
 ) {
-  return Math.abs(ya - yb) > 2.6 && stationGap(lap, sa, sb) > 45
+  return Math.abs(ya - yb) > 2.6 && stationGap(lap, sa, sb) > 45 + near
 }
 
 /** Is a pad, ring or hazard on the road in this lap of the leader's? */

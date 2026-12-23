@@ -21,7 +21,14 @@ import {
   wrapPi,
 } from './physics'
 import { gpTrack } from './session'
-import { at, clearLane, groundHeight, project, type GpAtPose } from './track'
+import {
+  at,
+  clearLane,
+  groundHeight,
+  otherFloor,
+  project,
+  type GpAtPose,
+} from './track'
 import type {
   GpCoin,
   GpHit,
@@ -416,6 +423,7 @@ function blowHorn(gp: GpState, k: GpKart, tick: number) {
     const dz = o.z - k.z
     const d = Math.hypot(dx, dz)
     if (d > r || Math.abs(o.y - k.y) > r) continue
+    if (otherFloor(gp, k.wrapS, k.y, o.wrapS, o.y, d)) continue
     if (o.starTicks > 0 || o.invulnTicks > 0) continue
     if (popBubble(gp, o, tick)) continue
     startShock(o, gp.tune)
@@ -598,6 +606,17 @@ function locate(track: GpTrack, p: GpProjectile) {
   p.i = hit.i
 }
 
+/** Is the target upstairs or downstairs, however near it looks on the map? */
+function elsewhere(
+  track: GpTrack,
+  p: GpProjectile,
+  k: GpKart,
+  near: number,
+) {
+  const s = track.samples[p.i ?? k.projI].s
+  return otherFloor(track, s, p.y, k.wrapS, k.y, near)
+}
+
 function steerToward(p: GpProjectile, tx: number, tz: number, rate: number) {
   const dx = tx - p.x
   const dz = tz - p.z
@@ -665,7 +684,7 @@ function stepOneProj(
     const dx = lead.x - p.x
     const dz = lead.z - p.z
     const dist = Math.hypot(dx, dz)
-    if (dist < 10) {
+    if (dist < 10 && !elsewhere(track, p, lead, dist)) {
       p.yaw = Math.atan2(dx, -dz)
       p.vx = fwdX(p.yaw) * spd
       p.vz = fwdZ(p.yaw) * spd
@@ -699,15 +718,16 @@ function stepOneProj(
       target = nxt >= 0 ? gpKart(gp, nxt) : null
     }
     if (target) {
+      locate(track, p)
       const dx = target.x - p.x
       const dz = target.z - p.z
       const dist = Math.hypot(dx, dz)
       const want = Math.atan2(dx, -dz)
       const err = Math.abs(wrapPi(want - p.yaw))
-      if (dist < SEEKER_HOME && err < SEEKER_CONE)
-        steerToward(p, target.x, target.z, 0.18)
+      const near = dist < SEEKER_HOME && !elsewhere(track, p, target, dist)
+      if (near && err < SEEKER_CONE) steerToward(p, target.x, target.z, 0.18)
       else followTrack(track, p, spd, 8)
-      trackHeight(p, dist < SEEKER_HOME ? target.y + 0.45 : hit.y + 0.45, 6)
+      trackHeight(p, near ? target.y + 0.45 : hit.y + 0.45, 6)
     } else {
       followTrack(track, p, spd, 8)
       trackHeight(p, hit.y + 0.45, 6)
