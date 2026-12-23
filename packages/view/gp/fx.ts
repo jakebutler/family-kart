@@ -586,6 +586,8 @@ export function buildFx(
         // A new race: nothing from the last one may linger.
         lastTick = now - 1
         skids.length = 0
+        // Or the next mark lands past the end and leaves holes in the list.
+        skidAt = 0
         waves.length = 0
         motes.clear()
       }
