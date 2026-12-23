@@ -144,7 +144,8 @@ try {
     await tv.locator('#pane0 .gp-item-hint').innerText(),
     'Speed boost',
   )
-  assert.equal(await tv.locator('#pane0 .gp-coin-n').innerText(), '4')
+  // The kart rolls on, and may find another coin on the way.
+  assert(Number(await tv.locator('#pane0 .gp-coin-n').innerText()) >= 4)
   await tv.screenshot({ path: out + '/item.png' })
   await tv.keyboard.press('x')
   await tv.waitForFunction(
