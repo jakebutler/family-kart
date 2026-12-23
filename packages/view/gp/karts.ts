@@ -1,180 +1,15 @@
 import * as T from 'three'
+import { buildOf, driverOf } from '../../contracts/crew'
 import { ROLL_TICKS } from '../../gp/physics'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
 import { buildKart } from '../kart'
-import { KART_SHOWN } from './kart-shown'
-import { type Bag, ink } from './mesh'
+import { glider, GLIDER_Y, screw } from '../cast/gliders'
+import { ink } from './mesh'
 import { joint, Rig } from './rig'
+import type { Shown } from './shown'
 import type { RoadSurface } from './surface'
-
-/** One station of a wing: how far out, how high, and its chord. */
-type Rib = [x: number, y: number, lead: number, trail: number, thick: number]
-
-/** A wing on either side, lofted from its root to its tip. */
-function wings(b: Bag, top: string, under: string, ribs: Rib[]) {
-  const over = ink(top)
-  const below = ink(under)
-  for (const side of [-1, 1]) {
-    const rows = ribs.map(([x, y, lead, trail, thick]) => {
-      const crest = lead + (trail - lead) * 0.35
-      return {
-        lead: [x * side, y, lead] as const,
-        trail: [x * side, y, trail] as const,
-        crest: [x * side, y + thick, crest] as const,
-        keel: [x * side, y - thick * 0.4, crest] as const,
-      }
-    })
-    const face = (
-      a: readonly [number, number, number],
-      c: readonly [number, number, number],
-      d: readonly [number, number, number],
-      e: readonly [number, number, number],
-      tone: T.Color,
-      shade: number,
-      flip: boolean,
-    ) => {
-      const v = [a, c, d, e].map((o) => b.vert(o[0], o[1], o[2], tone, shade))
-      if (flip) b.quad(v[1], v[0], v[3], v[2])
-      else b.quad(v[0], v[1], v[2], v[3])
-    }
-    for (let k = 0; k + 1 < rows.length; k++) {
-      const p = rows[k]
-      const q = rows[k + 1]
-      const left = side < 0
-      face(p.trail, q.trail, p.crest, q.crest, over, 1, left)
-      face(p.crest, q.crest, p.lead, q.lead, over, 1.15, left)
-      face(p.keel, q.keel, p.trail, q.trail, below, 0.9, left)
-      face(p.lead, q.lead, p.keel, q.keel, below, 0.8, left)
-    }
-  }
-}
-
-function glider(seat: number) {
-  const g = joint(null, 0, 1.75, 0.15, (b) => {
-    const strut = (color: string, x: number, y: number, z: number) => {
-      for (const side of [-1, 1])
-        b.tube(color, side * 0.42, -0.95, 0.1, 0.05, side * x, y, z, 0.05, 3)
-    }
-    if (seat === 0) {
-      // A swept kite with a fox's white-tipped tail.
-      wings(b, '#ff5940', '#ffb08a', [
-        [0, 0.12, -1.15, 0.75, 0.13],
-        [1.15, 0.26, -0.55, 0.85, 0.1],
-        [2.05, 0.42, 0.1, 0.95, 0.05],
-      ])
-      wings(b, '#fff3e0', '#fff3e0', [
-        [2.04, 0.42, 0.1, 0.96, 0.06],
-        [2.5, 0.56, 0.62, 1.05, 0.02],
-      ])
-      b.tube('#ff7a4a', 0, 0.16, 0.6, 0.12, 0, 0.3, 1.35, 0.24, 5)
-      b.tube('#fff3e0', 0, 0.3, 1.35, 0.24, 0, 0.42, 1.95, 0.02, 5)
-      strut('#3a2a30', 0.7, 0.14, -0.1)
-    } else if (seat === 1) {
-      // Long, thin sailplane wings with upturned tips.
-      wings(b, '#e6f7ff', '#8fd0f2', [
-        [0, 0.1, -0.5, 0.45, 0.12],
-        [1.5, 0.2, -0.38, 0.4, 0.09],
-        [2.4, 0.32, -0.18, 0.36, 0.05],
-      ])
-      wings(b, '#2f8cff', '#2f8cff', [
-        [2.38, 0.32, -0.2, 0.38, 0.06],
-        [2.62, 0.82, 0.12, 0.5, 0.02],
-      ])
-      wings(b, '#2f8cff', '#8fd0f2', [
-        [0, 0.24, 1.15, 1.6, 0.05],
-        [0.75, 0.3, 1.3, 1.62, 0.02],
-      ])
-      b.tube('#cfe9f7', 0, 0.14, -0.55, 0.16, 0, 0.24, 1.5, 0.05, 5)
-      strut('#2a4a70', 0.8, 0.1, 0)
-    } else if (seat === 2) {
-      // A barnstormer's double wing.
-      for (const y of [0.52, -0.12])
-        wings(b, '#ffc427', '#e89a1c', [
-          [0, y, -0.62, 0.5, 0.1],
-          [1.35, y + 0.05, -0.56, 0.46, 0.09],
-          [1.85, y + 0.09, -0.34, 0.36, 0.04],
-        ])
-      for (const side of [-1, 1]) {
-        b.box('#6a4030', side * 1.3, 0.24, -0.3, 0.08, 0.62, 0.08)
-        b.box('#6a4030', side * 1.3, 0.24, 0.22, 0.08, 0.62, 0.08)
-        b.box('#5b3527', side * 0.95, 0.63, -0.05, 0.2, 0.05, 0.92)
-      }
-      strut('#6a4030', 0.42, -0.12, 0)
-    } else {
-      // A dragon's wings: ribs between scoops of skin.
-      wings(b, '#20dda4', '#8df0c8', [
-        [0, 0.08, -0.75, 0.62, 0.1],
-        [0.62, 0.34, -0.82, 0.24, 0.08],
-        [1.2, 0.46, -0.7, 0.72, 0.07],
-        [1.62, 0.42, -0.42, 0.3, 0.05],
-        [2.25, 0.28, 0.02, 0.78, 0.02],
-      ])
-      for (const side of [-1, 1]) {
-        b.tube(
-          '#c4ff39',
-          0,
-          0.16,
-          -0.76,
-          0.07,
-          side * 1.2,
-          0.52,
-          -0.72,
-          0.06,
-          4,
-        )
-        b.tube(
-          '#c4ff39',
-          side * 1.2,
-          0.52,
-          -0.72,
-          0.06,
-          side * 2.25,
-          0.3,
-          0.02,
-          0.03,
-          4,
-        )
-        b.cone('#c4ff39', side * 1.2, 0.52, -0.72, 0.08, 0.3, 4)
-      }
-      strut('#12805e', 0.6, 0.24, -0.1)
-    }
-  })
-  g.visible = false
-  return g
-}
-
-/** Three twisted blades behind the kart, in the racer's metal. */
-function prop(seat: number) {
-  const metal = ['#e8b04a', '#d8e8f0', '#c98d52', '#c4ff39'][seat]
-  const g = joint(null, 0, 0.42, 1.18, (b) => {
-    const c = ink(metal)
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2
-      const spot = (r: number, w: number, z: number) =>
-        b.vert(
-          Math.cos(a) * r - Math.sin(a) * w,
-          Math.sin(a) * r + Math.cos(a) * w,
-          z,
-          c,
-          z > 0 ? 1.1 : 0.85,
-        )
-      const v = [
-        spot(0.08, -0.07, 0.07),
-        spot(0.08, 0.07, -0.07),
-        spot(0.56, -0.17, 0.05),
-        spot(0.56, 0.17, -0.05),
-      ]
-      b.quad(v[0], v[1], v[2], v[3])
-      b.quad(v[1], v[0], v[3], v[2])
-    }
-    b.tube('#2a3350', 0, 0, -0.2, 0.13, 0, 0, 0.12, 0.13, 5)
-    b.tube(metal, 0, 0, 0.12, 0.13, 0, 0, 0.3, 0, 5)
-  })
-  g.visible = false
-  return g
-}
 
 /** The bald eagle that lifts a lost kart back to the road. */
 function eagleCarry() {
@@ -249,17 +84,18 @@ type Model = {
   flaps: T.Group[]
 }
 
-function model(seat: number, detail: PartDetail): Model {
+function model(look: number, detail: PartDetail): Model {
   return withDetail(detail, () => {
-    const kart = buildKart(seat, true)
+    const who = driverOf(look)
+    const kart = buildKart(look, true)
     const root = new T.Group()
     root.add(kart.kart)
-    kart.kart.scale.setScalar(KART_SCALE[seat] ?? 1)
-    const wing = glider(seat)
-    const screw = prop(seat)
+    kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
+    const wing = glider(who)
+    const blades = screw(who)
     const { eagle, flaps } = eagleCarry()
-    kart.kart.add(wing, screw, eagle)
-    return { root, kart, glider: wing, prop: screw, eagle, flaps }
+    kart.kart.add(wing, blades, eagle)
+    return { root, kart, glider: wing, prop: blades, eagle, flaps }
   })
 }
 
@@ -279,18 +115,19 @@ export type KartView = Model & {
 
 /** Models of one kart: full, split-screen and distant. */
 export function buildGpKart(
-  seat: number,
+  look: number,
   phone: boolean,
-  shown = KART_SHOWN[seat],
+  shown: readonly Shown[] | undefined = undefined,
 ): KartView {
   const levels: PartDetail[] = phone ? [1, 1, 2] : [0, 1, 2]
-  const models = levels.map((d) => model(seat, d))
+  const models = levels.map((d) => model(look, d))
   return {
     ...models[0],
     rig: new Rig(
       models[0].root,
       models.map((m) => m.root),
       levels.map((d) => shown?.[d]),
+      true,
     ),
     travel: 0,
     lastX: 0,
@@ -450,7 +287,7 @@ export function poseKart(
   )
   view.glider.rotation.x = (1 - open) * 1.35 - k.pitch * 0.25
   view.glider.rotation.z = (1 - open) * 0.38
-  view.glider.position.y = 1.75 + (1 - open) * 0.12
+  view.glider.position.y = GLIDER_Y + (1 - open) * 0.12
   const spin = smooth(Math.max(0, Math.min(1, view.swim)))
   view.prop.visible = spin > 0.02
   view.prop.rotation.z = t * (8 + v * 0.6)

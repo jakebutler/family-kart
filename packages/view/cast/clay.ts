@@ -6,15 +6,15 @@ import { partDetail } from '../geometry'
  * fur and paintwork look round, and creases stay crisp.
  */
 
+export type Hue = string | T.Color
 /** A colour, or one for each corner of a shape. */
-export type Paint =
-  string | ((x: number, y: number, z: number) => string | T.Color)
+export type Paint = Hue | ((x: number, y: number, z: number) => Hue)
 export type Turn = { x?: number; y?: number; z?: number }
 type Triple = [number, number, number]
 
 const tones = new Map<string, T.Color>()
 /** A shared colour. Never write to the result. */
-export function tone(c: string | T.Color) {
+export function tone(c: Hue) {
   if (typeof c !== 'string') return c
   let hit = tones.get(c)
   if (!hit) tones.set(c, (hit = new T.Color(c)))
@@ -22,7 +22,7 @@ export function tone(c: string | T.Color) {
 }
 
 /** A colour part of the way from one to another. */
-export const mix = (a: string, b: string, u: number) =>
+export const mix = (a: Hue, b: Hue, u: number) =>
   new T.Color().copy(tone(a)).lerp(tone(b), Math.max(0, Math.min(1, u)))
 
 /** 0 below `a`, 1 above `b`, and smooth between them. */
@@ -100,15 +100,9 @@ export type SkinOpts = {
 }
 /** Paint for a skin: by how far along it is, and by its angle and place. */
 export type SkinPaint =
-  | string
-  | readonly string[]
-  | ((
-      along: number,
-      angle: number,
-      x: number,
-      y: number,
-      z: number,
-    ) => string | T.Color)
+  | Hue
+  | readonly Hue[]
+  | ((along: number, angle: number, x: number, y: number, z: number) => Hue)
 
 /** A lump of clay for one joint, or a pen that adds to it from elsewhere. */
 export class Clay {
@@ -191,7 +185,7 @@ export class Clay {
     d = w,
     turn?: Turn,
     fine = 1,
-  ): this {
+  ): Clay {
     const r = Math.max(w, h, d)
     if (this.tiny(r)) return this
     if (turn) {
@@ -228,7 +222,7 @@ export class Clay {
     d: number,
     low = 0,
     turn?: Turn,
-  ): this {
+  ): Clay {
     const r = Math.max(w, h, d)
     if (this.tiny(r)) return this
     const pen = this.at(x, y, z, turn)
@@ -365,7 +359,7 @@ export class Clay {
       }
     const colour = (i: number) => {
       const u = Math.floor(i / sides) / steps
-      if (typeof c === 'string') return tone(c)
+      if (typeof c === 'string' || c instanceof T.Color) return tone(c)
       if (typeof c === 'function')
         return tone(
           c(
@@ -422,14 +416,14 @@ export class Clay {
    * top. Corners sharper than about 35 degrees stay sharp.
    */
   lathe(
-    c: string | readonly string[],
+    c: Hue | readonly Hue[],
     x: number,
     y: number,
     z: number,
     line: readonly [number, number][],
     turn?: Turn,
     sides?: number,
-  ): this {
+  ): Clay {
     const most = Math.max(...line.map((p) => p[0]))
     if (this.tiny(Math.max(most, (line.at(-1)![1] - line[0][1]) / 2)))
       return this
@@ -443,13 +437,13 @@ export class Clay {
     const at: number[] = []
     const nor: number[] = []
     const idx: number[] = []
-    const own: string[] = []
+    const own: Hue[] = []
     const slope = (i: number) => {
       const [a, b] = [line[i], line[i + 1]]
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
       return [(b[1] - a[1]) / len, (a[0] - b[0]) / len]
     }
-    const ring = (p: readonly [number, number], s: number[], paint: string) => {
+    const ring = (p: readonly [number, number], s: number[], paint: Hue) => {
       const from = at.length / 3
       for (let k = 0; k < n; k++) {
         const t = (k / n) * Math.PI * 2
@@ -469,7 +463,10 @@ export class Clay {
         const len = Math.hypot(o[0] + s[0], o[1] + s[1])
         return [(o[0] + s[0]) / len, (o[1] + s[1]) / len]
       }
-      const paint = typeof c === 'string' ? c : c[Math.min(i, c.length - 1)]
+      const paint =
+        typeof c === 'string' || c instanceof T.Color
+          ? c
+          : c[Math.min(i, c.length - 1)]
       const a = ring(line[i], blend(i - 1), paint)
       const b = ring(line[i + 1], blend(i + 1), paint)
       for (let k = 0; k < n; k++) {
@@ -483,7 +480,7 @@ export class Clay {
 
   /** A wheel or a coin: its axis along x, y or z. */
   disc(
-    c: string,
+    c: Hue,
     x: number,
     y: number,
     z: number,
@@ -530,7 +527,7 @@ export class Clay {
     turn?: Turn,
     arc = Math.PI * 2,
     flat = 1,
-  ): this {
+  ): Clay {
     if (this.tiny(r) || thick * this.size < [0, 0.012, 0.045][partDetail()])
       return this
     const pen = this.at(x, y, z, turn)
@@ -573,7 +570,7 @@ export class Clay {
     r = 0.05,
     turn?: Turn,
     top: [number, number] = [1, 1],
-  ): this {
+  ): Clay {
     if (this.tiny(Math.hypot(w, h, d) / 2)) return this
     if (turn) {
       this.at(x, y, z, turn).soft(c, 0, 0, 0, w, h, d, r, undefined, top)
@@ -662,7 +659,7 @@ export class Clay {
     xy: readonly number[],
     depth = 0.04,
     turn?: Turn,
-  ): this {
+  ): Clay {
     let far = 0
     for (let i = 0; i < xy.length; i += 2)
       far = Math.max(far, Math.hypot(xy[i] - xy[0], xy[i + 1] - xy[1]) / 2)

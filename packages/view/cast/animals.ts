@@ -18,7 +18,8 @@ export type Animal = (seat: T.Object3D, wear: Wear) => Figure
 const wave = Math.sin
 
 /** The usual body: a pear in a shirt and trousers. */
-function trunk(f: Figure, wear: Wear, w = 0.37, d = 0.31, tall = 0.5) {
+function trunk(f: Figure, wear: Wear, tall = 0.5) {
+  const { w, d } = f.chest
   f.torso.add(
     limb(null, 0, 0, 0, (c) => {
       c.skin(
@@ -178,8 +179,10 @@ export const rabbit: Animal = (seat, wear) => {
     hand: wear.arms.hand ?? fur,
     skull: { w: 0.43, h: 0.43, d: 0.42 },
     neck: [0.43, -0.05],
+    chest: [0.33, 0.28],
+    collar: 0.23,
   })
-  trunk(f, wear, 0.33, 0.28)
+  trunk(f, wear)
   face(f, (c) => {
     c.ball((_x, y) => mix('#dfe3f2', fur, y * 0.9 + 0.8), 0, 0.4, 0, 0.43, 0.43, 0.42)
     c.both((p) => {
@@ -230,8 +233,10 @@ export const bear: Animal = (seat, wear) => {
     skull: { w: 0.53, h: 0.46, d: 0.48 },
     shoulder: [0.4, 0.26, -0.08],
     arm: 0.14,
+    chest: [0.45, 0.36],
+    collar: 0.33,
   })
-  trunk(f, wear, 0.45, 0.36)
+  trunk(f, wear)
   face(f, (c) => {
     c.ball((_x, y) => mix('#7b4120', '#a4622f', y * 0.6 + 0.5), 0, 0.4, 0, 0.53, 0.46, 0.48)
     c.both((p) => {
@@ -492,8 +497,10 @@ export const cow: Animal = (seat, wear) => {
     hand: wear.arms.hand ?? '#5a4a4a',
     skull: { w: 0.48, h: 0.44, d: 0.44 },
     arm: 0.125,
+    chest: [0.42, 0.34],
+    collar: 0.28,
   })
-  trunk(f, wear, 0.42, 0.34)
+  trunk(f, wear)
   face(f, (c) => {
     c.ball((_x, y) => mix('#e4dfe4', hide, y + 0.9), 0, 0.4, 0, 0.48, 0.44, 0.44)
     patch(c, f, ink, 0.86, { x: -0.75, z: -0.85 })
@@ -564,8 +571,10 @@ export const cat: Animal = (seat, wear) => {
     hand: wear.arms.hand ?? fur,
     skull: { w: 0.56, h: 0.46, d: 0.48 },
     arm: 0.13,
+    chest: [0.42, 0.35],
+    collar: 0.3,
   })
-  trunk(f, wear, 0.42, 0.35)
+  trunk(f, wear)
   face(f, (c) => {
     c.ball((_x, y) => mix('#e6e2ee', fur, y + 0.9), 0, 0.4, 0, 0.56, 0.46, 0.48)
     patch(c, f, ginger, 0.8, { x: 0.25, z: -0.72 })
@@ -663,6 +672,8 @@ export const loaf: Animal = (seat, wear) => {
     shoulder: [0.5, 0.42, -0.42],
     reach: 0.16,
     arm: 0.1,
+    chest: [0.8, 0.66],
+    collar: 0.4,
   })
   const tum = limb(f.torso, 0, 0, 0, (c) => {
     c.ball(
@@ -730,8 +741,10 @@ export const gull: Animal = (seat, wear) => {
     skull: { w: 0.42, h: 0.41, d: 0.42 },
     arm: 0.1,
     neck: [0.46, -0.05],
+    chest: [0.4, 0.36],
+    collar: 0.33,
   })
-  trunk(f, wear, 0.4, 0.36, 0.56)
+  trunk(f, wear, 0.56)
   face(f, (c) => {
     c.ball((_x, y) => mix('#dfe6ee', white, y + 0.9), 0, 0.4, 0, 0.42, 0.41, 0.42)
     c.skin([white, white], [
@@ -813,8 +826,10 @@ export const runner: Animal = (seat, wear) => {
     skull: { y: 0.42, w: 0.35, h: 0.35, d: 0.4 },
     neck: [0.6, -0.04],
     arm: 0.1,
+    chest: [0.34, 0.31],
+    collar: 0.22,
   })
-  trunk(f, wear, 0.34, 0.31, 0.56)
+  trunk(f, wear, 0.56)
   const streak = (x: number, y: number, z: number) =>
     wave(x * 17 + z * 5) * wave(y * 13 + z * 9) > 0.25 ? cream : brown
   face(f, (c) => {

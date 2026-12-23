@@ -2,8 +2,7 @@ import { z } from 'zod'
 import type { GpItemId } from '../gp/types'
 export const symbols = ['●', '▲', '■', '★']
 export const colors = ['#ff4e44', '#2986ff', '#ffba17', '#15c99a']
-import { drivers } from './drivers'
-export const names = drivers.map((d) => d.name)
+export { names } from './crew'
 export const phases = [
   'lobby',
   'countdown',

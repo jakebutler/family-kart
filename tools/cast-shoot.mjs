@@ -1,0 +1,74 @@
+// Photographs drivers and puts the pictures on one sheet:
+//   node tools/cast-shoot.mjs sheet.png --looks 0,1,40 --shots race,front:idle
+// A shot is a view, then what the driver does, then the level of detail, as in
+// race:joy:1. Without --looks it takes everyone's first outfit.
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import { build } from 'esbuild'
+
+const args = process.argv.slice(2)
+const flag = (name, fallback) => {
+  const i = args.indexOf('--' + name)
+  return i < 0 ? fallback : args[i + 1]
+}
+const out = args[0]
+const looks = flag('looks', '0,10,20,30,40,50,60,70,80,90').split(',').map(Number)
+const shots = flag('shots', 'race,front:idle,side,face:idle').split(',')
+const [w, h] = flag('size', '360x320').split('x').map(Number)
+const wide = flag('across', 'shots')
+
+const { outputFiles } = await build({
+  entryPoints: ['tools/cast-lab.ts'],
+  bundle: true,
+  write: false,
+  format: 'iife',
+  target: 'es2022',
+  minify: true,
+})
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium',
+  args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
+})
+const dir = mkdtempSync(join(tmpdir(), 'cast-'))
+try {
+  const page = await browser.newPage()
+  page.on('pageerror', (e) => console.error(e.message))
+  await page.setContent('<!doctype html><title>Cast</title>')
+  await page.addScriptTag({ content: outputFiles[0].text })
+  const files = []
+  const one = async (look, shot) => {
+    const [view, act = 'drive', level = '0', at = '100'] = shot.split(':')
+    const url = await page.evaluate(
+      (a) => window.castLab.shoot(...a),
+      [look, view, act, +level, w, h, +at],
+    )
+    const file = join(dir, `${files.length}.png`)
+    writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'))
+    files.push(file)
+  }
+  if (wide === 'shots')
+    for (const look of looks) for (const shot of shots) await one(look, shot)
+  else for (const shot of shots) for (const look of looks) await one(look, shot)
+  const cols = +flag('cols', wide === 'shots' ? shots.length : looks.length)
+  execFileSync('montage', [
+    ...files,
+    '-tile',
+    cols + 'x',
+    '-geometry',
+    '+3+3',
+    '-background',
+    '#22303a',
+    out,
+  ])
+  if (args.includes('--counts'))
+    for (const look of looks) {
+      const c = await page.evaluate((l) => window.castLab.counts(l), look)
+      console.log(look, c.tris.join('/'), 'of', c.all.join('/'), 'joints', c.joints)
+    }
+} finally {
+  await browser.close()
+  rmSync(dir, { recursive: true, force: true })
+}

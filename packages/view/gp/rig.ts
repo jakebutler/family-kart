@@ -23,6 +23,8 @@ export class Rig {
     models: readonly T.Object3D[] = [root],
     /** For each model, the triangles that can be seen from outside. */
     outside: readonly (Shown | undefined)[] = [],
+    /** Shades each part by its own normals, instead of in flat facets. */
+    smooth = false,
   ) {
     const nodes = models.map(nodesOf)
     if (nodes.some((list) => list.length !== nodes[0].length))
@@ -35,7 +37,7 @@ export class Rig {
     this.joints = used
     this.material = new T.MeshLambertMaterial({
       vertexColors: true,
-      flatShading: true,
+      flatShading: !smooth,
       side: T.FrontSide,
     })
     this.material.onBeforeCompile = (s) => {
@@ -55,7 +57,7 @@ export class Rig {
     this.fill = fill
     for (const [i, list] of nodes.entries()) {
       const ends: number[] = []
-      const geo = bake(list, slot, ends)
+      const geo = bake(list, slot, ends, smooth)
       this.trimmed &&= trim(geo, ends, outside[i])
       this.ends.push(ends)
       const mesh = new T.SkinnedMesh(geo, this.material)
@@ -125,7 +127,12 @@ function nodesOf(root: T.Object3D) {
   return out
 }
 
-function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
+function bake(
+  nodes: T.Object3D[],
+  slot: Map<number, number>,
+  ends: number[],
+  smooth: boolean,
+) {
   let verts = 0
   let count = 0
   const parts: [Part, number][] = []
@@ -134,6 +141,10 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
       if (!isPart(m)) continue
       const mesh = m as Part
       parts.push([mesh, slot.get(i)!])
+      if (smooth && !mesh.geometry.hasAttribute('normal')) {
+        mesh.geometry = mesh.geometry.toNonIndexed()
+        mesh.geometry.computeVertexNormals()
+      }
       const n = mesh.geometry.getAttribute('position').count
       verts += n
       count += mesh.geometry.index ? mesh.geometry.index.count : n
@@ -141,6 +152,8 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
   })
   const pos = new Float32Array(verts * 3)
   const col = new Float32Array(verts * 3)
+  const nor = smooth ? new Float32Array(verts * 3) : null
+  const turn = new T.Matrix3()
   const bone = new Uint8Array(verts * 4)
   const weight = new Uint8Array(verts * 4)
   const idx = new Uint16Array(count)
@@ -154,9 +167,14 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
     const mat = mesh.material
     const flat = mat.color ?? white
     mesh.updateMatrix()
+    turn.getNormalMatrix(mesh.matrix)
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrix)
       v.toArray(pos, (at + i) * 3)
+      if (nor)
+        v.fromBufferAttribute(g.getAttribute('normal'), i)
+          .applyNormalMatrix(turn)
+          .toArray(nor, (at + i) * 3)
       if (c && mat.vertexColors) {
         col[(at + i) * 3] = c.getX(i)
         col[(at + i) * 3 + 1] = c.getY(i)
@@ -182,6 +200,7 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.BufferAttribute(col, 3))
+  if (nor) geo.setAttribute('normal', new T.BufferAttribute(nor, 3))
   geo.setAttribute('skinIndex', new T.BufferAttribute(bone, 4))
   geo.setAttribute('skinWeight', new T.BufferAttribute(weight, 4, true))
   geo.setIndex(new T.BufferAttribute(idx, 1))

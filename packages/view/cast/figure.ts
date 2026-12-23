@@ -30,6 +30,10 @@ export type Figure = {
   head: T.Group
   arms: [T.Group, T.Group]
   skull: Skull
+  /** Half the width and depth of the body, and the neck to put scarves on. */
+  chest: { w: number; d: number; neck: [number, number]; collar: number }
+  /** How high headwear reaches above the middle of the skull. */
+  crown: number
   moves: Move[]
 }
 
@@ -43,6 +47,8 @@ export type Build = {
   /** How far the hands reach, and how thick the arms are. */
   reach?: number
   arm?: number
+  chest?: [number, number]
+  collar?: number
   sleeve: string
   cuff?: string
   hand: string
@@ -119,7 +125,9 @@ export function figure(parent: T.Object3D, b: Build): Figure {
       })
     },
   ]
-  return { root, torso, head, arms, skull, moves }
+  const [w, d] = b.chest ?? [0.37, 0.31]
+  const chest = { w, d, neck: [neckY, neckZ], collar: b.collar ?? 0.26 }
+  return { root, torso, head, arms, skull, chest, crown: 0.4, moves } as Figure
 }
 
 /** A pen in which a head of the usual size is the wearer's. */
@@ -171,7 +179,7 @@ export type EarShape = {
   wide: number
   /** Leans out, back and round. */
   lean?: [number, number, number]
-  back: Paint | string
+  back: Paint
   inner: string
   tip?: string
   /** 0 is a point, 1 is round. */
@@ -200,7 +208,7 @@ export function ear(f: Figure, s: number, e: EarShape) {
     }
     const paint = (u: number) => {
       if (e.tip && u > 0.62) return e.tip
-      return typeof e.back === 'string' ? e.back : e.back(0, u, 0)
+      return typeof e.back === 'function' ? e.back(0, u, 0) : e.back
     }
     p.skin(
       paint,
