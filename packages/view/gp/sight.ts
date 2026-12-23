@@ -1,8 +1,7 @@
 import { ceilingAt } from '../../gp/track'
 import type { GpTrack } from '../../gp/types'
-import { reach } from './land'
+import { poolAt, reach } from './land'
 import type { Shown } from './shown'
-import { poolAt } from './water'
 
 /** Which parts of something can be seen from each stretch of road. */
 export type Sight = {
