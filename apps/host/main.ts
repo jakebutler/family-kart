@@ -219,9 +219,11 @@ function modeName() {
     ? 'Solo · '
     : settings.mode === 'trial'
       ? 'Trial · '
-      : settings.mode === 'cup'
-        ? 'Cup · '
-        : ''
+      : grand()
+        ? CUPS[tour.rules?.cup ?? settings.cup].name + ' · '
+        : settings.mode === 'cup'
+          ? 'Cup · '
+          : ''
   el('course').textContent =
     (battle()
       ? 'Balloon battle'
@@ -1212,6 +1214,8 @@ function overlay(
 function pause(reason: string) {
   if (phase === 'countdown' && !resuming) {
     reset()
+    // In the middle of a cup, everyone gets ready again on the same card.
+    if (grand() && tour.active && tour.completed) void nextRace()
     return
   }
   if (phase !== 'race' && phase !== 'countdown' && phase !== 'pause') return
@@ -1450,12 +1454,9 @@ function podium() {
   for (const s of tour.table)
     resultBySeat.set(
       s.seat,
-      (s.place === 1
-        ? 'You won the cup!'
-        : places[s.place - 1] + ' in the cup') +
-        ' · ' +
-        s.total +
-        ' points',
+      ['You won the cup!', 'So close!', 'On the podium!', 'Well raced!'][
+        s.place - 1
+      ],
     )
   broadcast()
   void show.podium(tour, whoDrove, tour.awards, [
@@ -1524,7 +1525,13 @@ function results() {
           : clock(k.finish)
       resultBySeat.set(
         i,
-        (lapRecord ? title : winners.includes(i) ? 'You won!' : title) +
+        (lapRecord
+          ? title
+          : winners.includes(i)
+            ? 'You won!'
+            : a || k.finish === null
+              ? title
+              : places[list.indexOf(k)] + ' place') +
           ' · ' +
           (outcomeOfTrial?.detail ?? detail),
       )
@@ -1754,7 +1761,7 @@ let last = 0,
 const lastInput = new Map<number, Input>()
 /** Drives the rest of the race at once. For tests. */
 function finishNow() {
-  if (!race.gp || (phase !== 'race' && phase !== 'countdown')) return false
+  if (!race.gp || !['countdown', 'race', 'pause'].includes(phase)) return false
   autopilot = true
   const inputs = new Map<number, Input>()
   while (race.gp.flow === 'countdown') {
@@ -2257,6 +2264,8 @@ async function boot() {
     gp: () => !!race.gp,
     /** The computer drives everyone to the finish. */
     finish: finishNow,
+    /** The computer takes the wheel, or gives it back. */
+    drive: (on: boolean) => (autopilot = on),
   }
   if (tour.finished && grand()) podium()
   requestAnimationFrame(frame)

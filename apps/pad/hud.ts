@@ -118,6 +118,11 @@ export function racingStatus(
   standing.hidden = false
 }
 const points = (n: number) => n + (n === 1 ? ' point' : ' points')
+/** '2nd · 17 points', once a cup has a first result. */
+export const cupLine = ({ cup }: Status) =>
+  cup?.place
+    ? places[cup.place - 1] + ' in the cup · ' + points(cup.points)
+    : ''
 export function resetHud() {
   el('identity').classList.remove('with-standing')
   standing.hidden = true
@@ -151,13 +156,6 @@ export function statusHud(state: Status, connected: boolean) {
   if (state.engine === 'gp' && state.gp && connected && !result) {
     const label = 'LAP ' + state.gp.lap + '/' + state.gp.laps
     if (progress.textContent !== label) progress.textContent = label
-    standing.hidden = false
-    el('identity').classList.add('with-standing')
-  }
-  // Between the races of a cup the driver sees where they stand.
-  if (connected && !result && phase === 'lobby' && grand?.place) {
-    place.textContent = places[grand.place - 1]
-    progress.textContent = points(grand.points)
     standing.hidden = false
     el('identity').classList.add('with-standing')
   }
@@ -219,7 +217,9 @@ export function statusHud(state: Status, connected: boolean) {
       : battle
         ? 'Battle results'
         : cup
-          ? heat
+          ? grand?.done
+            ? grand.name
+            : heat
           : phase === 'results'
             ? 'Race results'
             : 'Finish'
