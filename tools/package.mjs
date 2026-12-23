@@ -88,7 +88,11 @@ async function stage() {
     await put(path.join(root, file), file)
   }
   const assets = 'dist/public/assets'
-  const assetNames = await readdir(path.join(root, assets))
+  // The packed copies are for the hosted game. A phone on the home network
+  // connects without HTTPS and never asks for them.
+  const assetNames = (await readdir(path.join(root, assets))).filter(
+    (file) => !file.endsWith('.br'),
+  )
   if (!assetNames.length)
     throw new Error('The browser build is empty. Run npm run build first.')
   for (const file of assetNames) {
