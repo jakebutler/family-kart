@@ -46,8 +46,24 @@ export function luggage(b: Bag, far: boolean, kind: number, size = 1) {
     // A shell case with ribs, on wheels.
     b.box(c, 0, 0.95 * s, 0, 1.3 * s, 1.7 * s, 0.7 * s)
     if (far) return
-    for (const x of [-0.4, 0, 0.4])
-      b.box(c, x * s, 0.95 * s, 0, 0.12 * s, 1.74 * s, 0.8 * s)
+    for (const x of [-0.4, 0.4])
+      b.box('#fff3dc', x * s, 0.95 * s, 0, 0.12 * s, 1.74 * s, 0.8 * s)
+    b.box('#20262f', 0, 0.95 * s, 0, 1.36 * s, 0.1 * s, 0.76 * s)
+    // Where it has been, on the back.
+    for (const [x, y, t] of [
+      [0.02, 1.4, 0.3],
+      [-0.16, 0.5, -0.2],
+    ])
+      b.box(
+        tones[(kind + 3) % 8],
+        x * s,
+        y * s,
+        -0.38 * s,
+        0.42 * s,
+        0.42 * s,
+        0.06 * s,
+        { z: t },
+      )
     b.box('#20262f', 0, 1.98 * s, 0, 0.7 * s, 0.1 * s, 0.1 * s)
     for (const x of [-0.3, 0.3])
       b.box('#20262f', x * s, 1.88 * s, 0, 0.08 * s, 0.26 * s, 0.08 * s)
@@ -113,6 +129,7 @@ function ceiling(stage: Stage) {
       return {
         color: lamp ? '#ffeab8' : k % 4 === 3 ? '#bfe3df' : '#fff3da',
         glow: lamp ? 1 : 0.42,
+        kind: lamp ? KIND.plain : KIND.room,
       }
     },
     { base: 0 },
@@ -153,7 +170,7 @@ function ceiling(stage: Stage) {
       (_i, k) => ({
         color: k % 4 === 3 ? '#ffe2b0' : '#fff1d6',
         glow: 0.4,
-        kind: KIND.stucco,
+        kind: KIND.room,
       }),
     )
   // Stripes of 1974 sweep along both walls.
@@ -175,7 +192,7 @@ function ceiling(stage: Stage) {
           ] as Corner[]
           return side < 0 ? list.reverse() : list
         },
-        () => ({ color, glow: 0.34 }),
+        () => ({ color, glow: 0.4, kind: KIND.room }),
       )
   })
 }
@@ -959,11 +976,11 @@ function boarding(stage: Stage) {
   }
   stage.over(
     303,
-    'NOW BOARDING',
+    'STEVE & MARY: NOW BOARDING',
     { slim: true, back: '#141a24', edge: '#ff8b3d', ink: '#ffb52e', lit: true },
     8.4,
-    13,
-    2.3,
+    15.4,
+    2.5,
     C.teal,
   )
   const at = across(stage, 366, 0, 8.6)

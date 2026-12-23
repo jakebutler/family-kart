@@ -1,4 +1,5 @@
 // The beach comes right up to the road, and goes on up the bluff.
+import * as T from 'three'
 import { fan } from '../../kit'
 import { type Bag, hash, KIND } from '../../mesh'
 import { ball, lathe, pipe, plate } from '../../shapes'
@@ -342,22 +343,24 @@ function boardwalk(stage: Stage) {
     if (i % 2)
       stage.close(sandy(stage, s + 1.7, lat + 1.4), (b) => duneGrass(b, i, 1.5))
   }
-  // The town signs its name on the hill, as hills in California do.
-  const name = sandy(stage, 1148, -25)
+  // The town signs its name on the hill, as towns in California do. It faces
+  // the karts as they come up the beach, and stands clear of the bridge.
+  const p = between(stage, 1150)
+  const name = { ...sandy(stage, 1150, -23), yaw: p.yaw - 0.34 }
   stage.stand(name, (b, far) => {
     const from = b.pos.length
-    b.glow = 0.22
-    blockText(b, 'EL SEGUNDO', '#fffaf0', 1.02, 0)
+    b.glow = 0.24
+    blockText(b, 'EL SEGUNDO', '#fffaf0', 0.62, 0)
     b.glow = 0
-    b.rework(from, (v) => v.set(v.x, v.y + 3.6, v.z * 9))
+    b.rework(from, (v) => v.set(v.x, v.y + 6.2, v.z * 5))
     if (far) return
     b.kind = KIND.wood
-    for (let x = -18; x < 20; x += 4)
-      b.tube('#8a6240', x, -1.4, -2.4, 0.16, x, 4.6, -0.4, 0.12, 4)
+    for (let x = -10; x < 11; x += 4)
+      b.tube('#8a6240', x, -1.4, -1.4, 0.18, x, 6.4, -0.3, 0.14, 4)
     b.kind = KIND.plain
   })
-  for (const x of [-13, 0, 13])
-    stage.lamps.add(name.x + x, name.y + 4, name.z + 3, '#ffe9c0', 11, 1.4)
+  for (const x of [-7, 7])
+    stage.lamps.add(name.x + x, name.y + 7, name.z, '#ffe9c0', 11, 1.2)
 }
 
 // ---- The house ---------------------------------------------------------------
@@ -439,7 +442,52 @@ function home(stage: Stage) {
   stage.land.cast(at.x, at.z, 11, 8, 0.4)
 }
 
+/** Half of a jet seen from above, nose first, as `[side, ahead]`. */
+const JET: [number, number][] = [
+  [0, 6],
+  [0.75, 4.6],
+  [0.85, 1.8],
+  [6, -1.7],
+  [6, -2.8],
+  [0.85, -1.3],
+  [0.6, -4],
+  [2.3, -5.2],
+  [2.3, -6.1],
+  [0, -5.5],
+]
+
+/** Jets painted on Main Street. Everybody here parks with their nose out. */
+function streetArt(stage: Stage) {
+  const whole = [
+    ...JET,
+    ...JET.slice(1, -1)
+      .reverse()
+      .map(([x, z]): [number, number] => [-x, z]),
+  ]
+  const faces = T.ShapeUtils.triangulateShape(
+    whole.map(([x, z]) => new T.Vector2(x, z)),
+    [],
+  )
+  for (const [s, lat, size, color] of [
+    [17, 0, 0.95, C.orange],
+    [44, -5.6, 0.6, C.yellow],
+    [44, 5.6, 0.6, '#3cc0b4'],
+    [1254, 0, 0.8, '#3cc0b4'],
+    [1282, 0, 0.95, C.yellow],
+  ] as const) {
+    const c = new T.Color(color)
+    for (const bag of stage.plot.at(s)) {
+      const row = whole.map(([x, z]) => {
+        const q = across(stage, s + z * size, lat + x * size, 0.045)
+        return bag.vert(q.x, q.y, q.z, c)
+      })
+      for (const [i, j, k] of faces) bag.idx.push(row[i], row[j], row[k])
+    }
+  }
+}
+
 export function beachlife(stage: Stage) {
+  streetArt(stage)
   arch(stage)
   camp(stage)
   lunch(stage)

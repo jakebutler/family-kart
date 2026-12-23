@@ -125,12 +125,12 @@ function skin(stage: Stage) {
   )
   const m = IN.length - 1
   const walls = [
-    '#e9ddc4',
-    '#efe5cf',
-    '#f3ead6',
-    '#f7f0e0',
-    '#fbf5e8',
-    '#fbf5e8',
+    '#ff9a5c',
+    '#ffd2a0',
+    '#ffc163',
+    '#ffeccd',
+    '#fff3dc',
+    '#fff3dc',
     '#fffaf0',
   ]
   loft(
@@ -144,8 +144,8 @@ function skin(stage: Stage) {
       if (row === 1 && k % 2 === 0) return null
       const rib = k % 8 === 7
       if (row === 6) return { color: '#fff3d0', glow: rib ? 0.2 : 0.75 }
-      if (rib) return { color: '#ffb277', glow: 0.44 }
-      return { color: walls[row], glow: 0.42 }
+      if (rib) return { color: '#ff9d5c', glow: 0.42, kind: KIND.room }
+      return { color: walls[row], glow: 0.42, kind: KIND.room }
     },
     { along: line, far: false },
   )
@@ -160,6 +160,7 @@ function skin(stage: Stage) {
       return {
         color: row === 1 ? '#bfe3ee' : walls[row],
         glow: row === 6 ? 0.75 : row === 1 ? 0.5 : 0.42,
+        kind: row === 6 ? KIND.plain : KIND.room,
       }
     },
     { along: line, near: false },
@@ -957,7 +958,8 @@ function slide(stage: Stage) {
 function weave(stage: Stage) {
   for (let s = TAIL + 4, i = 0; s < NOSE - 3; s += 3, i++) {
     const b = stage.plot.at(s)[0]
-    b.glow = 0.16
+    b.kind = KIND.room
+    b.glow = 0.26
     const lats = s < STAIRS - 6 ? [-4.6, 0, 4.6] : [-4.6]
     for (const lat of lats)
       for (const [r, long, lift, color] of [
@@ -977,6 +979,7 @@ function weave(stage: Stage) {
         ]
         b.idx.push(near, right, ahead, near, ahead, left)
       }
+    b.kind = KIND.plain
     b.glow = 0
   }
 }

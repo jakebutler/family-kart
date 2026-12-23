@@ -34,8 +34,8 @@ export function block(stage: Stage, b: GpBlock) {
 }
 
 /**
- * Daylight does not reach what stands in the hall or in the jumbo, and lamps
- * only shine at night, so everything in there gives a little light of its own.
+ * Daylight does not reach what stands in the hall or in the jumbo, so all of
+ * it is painted for a room, with a little light of its own.
  */
 function indoors(stage: Stage, least: number) {
   const { hall, tail, nose } = SEGUNDO
@@ -48,10 +48,11 @@ function indoors(stage: Stage, least: number) {
       seen.add(b)
       for (let i = 0, k = 0; i < b.pos.length; i += 3, k += 4) {
         const now = b.fx[k + 3]
-        if (now > 0.5 + least / 2) continue
+        if (now > 0.8) continue
         // The shell outside has a shine; glass looks after itself.
         const kind = Math.round(b.fx[k + 2] * 16)
-        if (kind === KIND.gloss || kind === KIND.glass) continue
+        if (kind === KIND.gloss || kind === KIND.glass || kind === KIND.room)
+          continue
         const [x, y, z] = [b.pos[i], b.pos[i + 1], b.pos[i + 2]]
         const aboard =
           x > x0 && x < x1 && y > 19 && y < 37 && Math.abs(z - line) < 12.7
@@ -60,7 +61,8 @@ function indoors(stage: Stage, least: number) {
           const { p, d } = stage.land.nearest(x, z)
           if (p.s < hall[0] + 2 || p.s > hall[1] - 1 || d > -0.1) continue
         }
-        b.fx[k + 3] = 0.5 + least / 2
+        b.fx[k + 2] = KIND.room / 16
+        b.fx[k + 3] = Math.max(now, 0.5 + least / 2)
       }
     }
 }

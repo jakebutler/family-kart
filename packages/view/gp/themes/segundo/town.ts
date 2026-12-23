@@ -981,6 +981,24 @@ function bridge(stage: Stage) {
       }
     })
   }
+  // Drivers see its belly, so that wears the stripes of the old airline.
+  const belly = ['#ffc42e', '#ff8b3d', '#e5562f', '#1fa7a0', '#fff0d2']
+  for (let i = 0; i < 20; i++) {
+    const x = -19 + i * 2
+    stage.stand(across(stage, S, x, up), (b) => {
+      b.kind = KIND.room
+      b.glow = 0.36
+      b.box(belly[Math.floor(i / 2) % 5], 0, -1.78, 0, 2.02, 0.14, half * 2)
+      b.kind = KIND.plain
+      b.glow = 1
+      if (i % 5 === 2)
+        for (const z of [-7, 0, 7])
+          b.box('#fff0c0', 0, -1.92, z, 1.1, 0.14, 1.1, { y: 0.8 })
+      b.glow = 0
+    })
+  }
+  for (const x of [-9, 0, 9])
+    stage.lamp(across(stage, S, x), '#ffd9a0', 13, 1.3, 5)
   // Legs keep clear of the road.
   for (const x of [-46, -30, -14.6, 14.6, 30, 46])
     for (const z of [-8, 8]) {
@@ -1002,7 +1020,11 @@ function bridge(stage: Stage) {
         },
       )
     }
-  const face = across(stage, S - half - 0.45, 0, 0)
+  const face = {
+    x: p.x - Math.sin(p.yaw) * (half + 0.5),
+    z: p.z + Math.cos(p.yaw) * (half + 0.5),
+    yaw: p.yaw,
+  }
   stage.signs.add(
     'JETS HAVE RIGHT OF WAY. AND LEFT.',
     { slim: true, back: '#262b34', edge: '#ffc42e', ink: '#ffc42e', lit: true },

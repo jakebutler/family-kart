@@ -4,7 +4,7 @@ import * as T from 'three'
 import { SEGUNDO } from '../../../../gp/courses/segundo'
 import { at } from '../../../../gp/track'
 import { type Actor, actor, part } from '../../cast'
-import { type Bag, clamp, ease, hash } from '../../mesh'
+import { type Bag, clamp, ease, hash, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
@@ -12,7 +12,6 @@ import type { Frame } from '../../theme'
 import { HOME, sandy } from './beachlife'
 import { cap } from './critters'
 import { across, between, C, hull } from './draw'
-import { FIELD } from './ground'
 import { blockText } from './movers'
 import { FLEET, jet } from './planes'
 import { dolphin, PODS } from './story'
@@ -234,7 +233,7 @@ function runway(stage: Stage, phone: boolean): Show {
           b.glow = 0
         }).name = `l${i}`
       crew.forEach((_, i) => {
-        person(root, `m${i}`, i + 1, 1.7, () => {}).name = `m${i}`
+        person(root, `m${i}`, i + 1, 1.7)
         const arms = part(root, `m${i}arms`)
         for (const s of [-1, 1])
           joint(arms, s * 1.02, 1.02, 0, (b) => {
@@ -918,6 +917,89 @@ function floaty(b: Bag, far: boolean, look: number, seed: number) {
   b.box('#20262f', 0, 1.42, -0.72, 0.5, 0.14, 0.1)
 }
 
+// ---- Main Street ----------------------------------------------------------------
+
+const SHOW: readonly (readonly [number, number, number])[] = [
+  // Station, lateral and height over the road.
+  [58, -9.5, 15.5],
+  [1246, 13, 15],
+]
+
+/** Two balloons from the parade: a jet with a smile, and its biggest fan. */
+function parade(stage: Stage, phone: boolean): Show {
+  const a = actor(
+    (far) => {
+      const root = joint(null, 0, 0, 0)
+      const n = far ? 8 : 14
+      const face = (b: Bag, y: number, z: number, wide: number) => {
+        for (const s of [-1, 1]) {
+          ball(b, '#ffffff', s * wide, y, z, 0.62, 0.8, 8, 6)
+          ball(b, '#20262f', s * wide * 0.92, y, z + 0.44, 0.34, 0.46, 7, 5)
+        }
+        pipe(
+          b,
+          '#7c1f2b',
+          [
+            [-wide, y - 1.5, z + 0.36],
+            [0, y - 2.1, z + 0.6],
+            [wide, y - 1.5, z + 0.36],
+          ],
+          0.16,
+          5,
+        )
+      }
+      joint(root, 0, 0, 0, (b) => {
+        b.kind = KIND.gloss
+        ball(b, C.orange, 0, 0, 0, 3.1, 2.8, n, far ? 6 : 10)
+        ball(b, '#fff3dc', 0, -1, 0.5, 2.8, 2.1, n, far ? 5 : 8)
+        for (const s of [-1, 1]) {
+          ball(b, C.teal, s * 3.8, 0.1, -0.5, 2, 0.5, n, 5)
+          ball(b, '#ffd24a', s * 3.6, -0.8, 0.3, 0.7, 0.7, 8, 5)
+        }
+        b.box(C.teal, 0, 3, -1.8, 0.5, 2.4, 1.8, { x: -0.3 })
+        b.kind = KIND.plain
+        face(b, 0.8, 2.6, 1)
+        b.tube('#eef2f5', 0, -2.7, 0, 0.05, 0, -14, 0, 0.05, 3)
+      }).name = 'b0'
+      joint(root, 0, 0, 0, (b) => {
+        b.kind = KIND.gloss
+        ball(b, '#8a6f5c', 0, -0.6, 0, 2.5, 3, n, far ? 6 : 10)
+        ball(b, '#8a6f5c', 0, 2.6, 0.5, 1.9, 1.7, n, far ? 5 : 8)
+        ball(b, '#d8c4ab', 0, 2, 2, 1, 0.66, 9, 6)
+        ball(b, '#20262f', 0, 2.5, 2.9, 0.36, 0.28, 7, 5)
+        for (const s of [-1, 1])
+          ball(b, '#6f5747', s * 2.9, 0.2, 0.2, 1.3, 0.5, 8, 5)
+        // A pilot's cap, and goggles pushed up on it.
+        ball(b, '#a04a26', 0, 3.5, 0.2, 1.8, 1.2, n, 6)
+        b.box('#ffd24a', 0, 3.6, 1.9, 2.5, 0.8, 0.3)
+        b.kind = KIND.plain
+        for (const s of [-1, 1])
+          ball(b, '#14181f', s * 0.86, 3, 1.95, 0.26, 0.32, 7, 5)
+        b.tube('#eef2f5', 0, -3.4, 0, 0.05, 0, -14, 0, 0.05, 3)
+      }).name = 'b1'
+      return root
+    },
+    phone,
+    70,
+  )
+  const mid = between(stage, 4)
+  a.at.set(mid.x, mid.y + 14, mid.z)
+  return {
+    a,
+    play(f) {
+      a.live = true
+      SHOW.forEach(([s, lat, up], i) => {
+        const p = across(stage, s, lat)
+        const o = part(a.rig.root, `b${i}`)
+        const w = f.t * 0.8 + i * 2
+        o.position.set(p.x + Math.sin(w) * 0.8, p.y + up, p.z)
+        // They look back at whoever is coming, and rock on their ropes.
+        o.rotation.set(Math.sin(w * 1.3) * 0.06, -p.yaw, Math.cos(w) * 0.1)
+      })
+    },
+  }
+}
+
 // ---- Steve and Mary ------------------------------------------------------------
 
 /** They wave from their balcony on every lap. */
@@ -981,13 +1063,13 @@ function hosts(stage: Stage, phone: boolean): Show {
 }
 
 export function life(stage: Stage, phone: boolean): Show[] {
-  void FIELD
   return [
     hall(stage, phone),
     runway(stage, phone),
     heavy(phone),
     shore(stage, phone),
     bay(stage, phone),
+    parade(stage, phone),
     hosts(stage, phone),
   ]
 }

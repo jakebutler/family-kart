@@ -212,7 +212,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   const tiles: Look = {
     glow: 0.3,
     // Polished every night, so that it mirrors the lamps.
-    kind: KIND.gloss,
+    kind: KIND.room,
     paint: (p, _u, k) =>
       (Math.floor(p.i / 2) + k) % 2 ? '#fff0d6' : '#cfe6e2',
     kerb: () => null,
@@ -259,8 +259,8 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
     shoulderKind: KIND.plain,
   }
   const carpet: Look = {
-    kind: KIND.plain,
-    glow: 0.24,
+    kind: KIND.room,
+    glow: 0.26,
     // The carpet that every airline had in 1974. Its diamonds are in jumbo.ts.
     paint: (_p, u) =>
       Math.abs(u) > 0.8 ? '#ff9a3d' : Math.abs(u) > 0.3 ? '#a83f33' : '#7c2f3b',

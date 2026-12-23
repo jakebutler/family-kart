@@ -513,7 +513,7 @@ export function festive(stage: Stage) {
     const q = stage.site(s, lat)
     return { ...onBed(stage, q.x, q.z), yaw: q.yaw, s }
   }
-  const boards = sandy(1052, -15)
+  const boards = sandy(1025, 21)
   stage.stand(boards, boardTree)
   stage.lamp(boards, '#9dffb0', 11, 1.4, 6)
   stage.stand(sandy(1034, 14), sandman, 1.1)

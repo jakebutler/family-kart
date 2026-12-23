@@ -41,7 +41,14 @@ const laps: LapSky[] = [
     near: 60,
     far: 320,
     at: [215, 38],
-    hemiPower: 1.15,
+    // Moonlight on pale sand: a bright, blue night.
+    zenith: '#0c1a58',
+    horizon: '#5267b8',
+    fog: '#3a4d92',
+    hemiSky: '#8ea6f2',
+    hemiGround: '#5a5a86',
+    sunPower: 1.5,
+    hemiPower: 1.45,
   },
 ]
 
