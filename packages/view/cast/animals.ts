@@ -4,6 +4,7 @@ import {
   arc,
   dark,
   ear,
+  type EarShape,
   eyes,
   type Figure,
   figure,
@@ -474,23 +475,59 @@ export const dragon: Animal = (seat, wear) => {
   return f
 }
 
-// Otto: a shepherd puppy whose ears have not agreed on a direction.
-export const dog: Animal = (seat, wear) => {
-  const tan = '#dd9c54'
-  const sable = '#3a2a26'
-  const cream = '#f6d4a0'
-  const f = figure(seat, {
-    ...wear.arms,
-    hand: wear.arms.hand ?? '#c98742',
-    skull: { w: 0.46, h: 0.42, d: 0.45 },
-  })
-  trunk(f, wear)
+/**
+ * Otto's colours and features, all in one place: he also stands beside the road
+ * in his home town, and he must be the same dog there.
+ */
+export const OTTO = {
+  tan: '#dd9c54',
+  sable: '#3a2a26',
+  cream: '#f6d4a0',
+  paw: '#c98742',
+  chin: '#8a6242',
+  muzzle: ['#5a4034', '#33262a'],
+  nose: '#17141f',
+  iris: '#7a4313',
+  tongue: ['#ff6d86', '#ff8ba0'],
+  tailTip: '#241b1e',
+  bandana: '#e8323a',
+  skull: { w: 0.46, h: 0.42, d: 0.45 },
+  /** On his right one ear stands up. The left one folds over halfway. */
+  ears: [
+    {
+      at: [0.25, 0.68, 0.02],
+      tall: 0.6,
+      wide: 0.21,
+      lean: [0.16, 0, 0.1],
+      back: '#5b4030',
+      tip: '#3a2a26',
+      inner: '#f3b98f',
+      round: 0.25,
+      loose: 0.7,
+    },
+    {
+      at: [0.25, 0.68, 0.02],
+      tall: 0.62,
+      wide: 0.22,
+      lean: [0.34, 0, 0.1],
+      back: '#5b4030',
+      tip: '#3a2a26',
+      inner: '#f3b98f',
+      round: 0.35,
+      loose: 1.3,
+      flop: [1.0, 1.7],
+    },
+  ] as [EarShape, EarShape],
+}
+
+/** Puts Otto's face, ears and tongue on a figure whose skull is OTTO.skull. */
+export function ottoHead(f: Figure) {
   face(f, (c) => {
     c.ball(
       (x, y, z) => {
         const saddle =
           rise(0.55, 0.2, Math.abs(x)) * rise(-0.5, 0.1, y + z * 0.5)
-        return mix(tan, sable, saddle * 0.95)
+        return mix(OTTO.tan, OTTO.sable, saddle * 0.95)
       },
       0,
       0.4,
@@ -503,7 +540,7 @@ export const dog: Animal = (seat, wear) => {
     )
     c.both((p) => {
       p.skin(
-        [tan, cream],
+        [OTTO.tan, OTTO.cream],
         [
           [0.26, 0.3, -0.08, 0.17, 0.14],
           [0.42, 0.22, 0, 0.1, 0.08],
@@ -511,12 +548,12 @@ export const dog: Animal = (seat, wear) => {
         ],
         { across: [0, 1, 0], steps: 4 },
       )
-      p.ball(cream, 0.15, 0.62, -0.36, 0.06, 0.04, 0.035, { z: 0.3 })
+      p.ball(OTTO.cream, 0.15, 0.62, -0.36, 0.06, 0.04, 0.035, { z: 0.3 })
     })
     // A dark muzzle, as shepherds have.
     c.skin(
       (u, _a, _x, y) =>
-        y < 0.2 ? '#8a6242' : mix('#5a4034', '#33262a', u * 1.6),
+        y < 0.2 ? OTTO.chin : mix(OTTO.muzzle[0], OTTO.muzzle[1], u * 1.6),
       [
         [0, 0.33, -0.26, 0.24, 0.19],
         [0, 0.28, -0.45, 0.165, 0.135],
@@ -526,14 +563,14 @@ export const dog: Animal = (seat, wear) => {
       ],
       { steps: 8 },
     )
-    c.ball('#17141f', 0, 0.345, -0.725, 0.08, 0.06, 0.06)
+    c.ball(OTTO.nose, 0, 0.345, -0.725, 0.08, 0.06, 0.06)
     c.ball('#ffffff', 0.025, 0.375, -0.77, 0.02, 0.012, 0.012)
-    smile(c, 0.2, -0.7, 0.055, '#17141f')
+    smile(c, 0.2, -0.7, 0.055, OTTO.nose)
   })
-  eyes(f, 0.18, 0.46, -0.39, 1.05, { iris: '#7a4313' })
+  eyes(f, 0.18, 0.46, -0.39, 1.05, { iris: OTTO.iris })
   const tongue = limb(f.head, 0.07, 0.17, -0.6, (c) => {
     c.skin(
-      ['#ff6d86', '#ff8ba0'],
+      [...OTTO.tongue],
       [
         [0, 0.02, 0.06, 0.06, 0.02],
         [0.02, -0.01, -0.06, 0.07, 0.022],
@@ -549,30 +586,18 @@ export const dog: Animal = (seat, wear) => {
       -0.3 - pace * 0.8 + lag * 0.3 + 0.15 * wave(t * 14) * pace
     tongue.rotation.x = 0.1 * wave(t * (8 + joy * 6)) - pace * 0.25
   })
-  ear(f, 1, {
-    at: [0.25, 0.68, 0.02],
-    tall: 0.6,
-    wide: 0.21,
-    lean: [0.16, 0, 0.1],
-    back: '#5b4030',
-    tip: sable,
-    inner: '#f3b98f',
-    round: 0.25,
-    loose: 0.7,
+  for (const s of [1, -1]) ear(f, s, OTTO.ears[s > 0 ? 0 : 1])
+}
+
+// Otto: a shepherd puppy whose ears have not agreed on a direction.
+export const dog: Animal = (seat, wear) => {
+  const f = figure(seat, {
+    ...wear.arms,
+    hand: wear.arms.hand ?? OTTO.paw,
+    skull: OTTO.skull,
   })
-  // The other one folds over halfway.
-  ear(f, -1, {
-    at: [0.25, 0.68, 0.02],
-    tall: 0.62,
-    wide: 0.22,
-    lean: [0.34, 0, 0.1],
-    back: '#5b4030',
-    tip: sable,
-    inner: '#f3b98f',
-    round: 0.35,
-    loose: 1.3,
-    flop: [1.0, 1.7],
-  })
+  trunk(f, wear)
+  ottoHead(f)
   tail(
     f,
     [0.16, 0.02, 0.22],
@@ -580,7 +605,7 @@ export const dog: Animal = (seat, wear) => {
     [
       (c) =>
         c.skin(
-          (_u, a) => (wave(a) > -0.2 ? sable : tan),
+          (_u, a) => (wave(a) > -0.2 ? OTTO.sable : OTTO.tan),
           [
             [0, 0, -0.05, 0.09],
             [0, 0, 0.14, 0.13],
@@ -590,7 +615,8 @@ export const dog: Animal = (seat, wear) => {
         ),
       (c) =>
         c.skin(
-          (u, a) => (u > 0.72 ? '#241b1e' : wave(a) > -0.2 ? sable : tan),
+          (u, a) =>
+            u > 0.72 ? OTTO.tailTip : wave(a) > -0.2 ? OTTO.sable : OTTO.tan,
           [
             [0, 0, -0.04, 0.16],
             [0, 0.03, 0.14, 0.155],

@@ -63,7 +63,9 @@ class Studio {
     const m = this.model(look)
     m.kart.rotation.y = 0
     m.kart.position.y = 0
-    m.animate(0, 0, 0, false, { joy: 0.12 })
+    // Idle drivers look about. By now they look at the camera.
+    m.animate(140, 0, 0, false)
+    m.animate(146, 0, 0, false)
     m.kart.updateMatrixWorld(true)
     const box = new T.Box3().setFromObject(m.figure.head)
     const size = box.getSize(new T.Vector3())

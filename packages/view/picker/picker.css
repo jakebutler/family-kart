@@ -144,6 +144,7 @@
   overflow: hidden;
   font:
     800 calc(13.5 * var(--u)) / 1 'Barlow Condensed',
+    Barlow,
     sans-serif;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -162,6 +163,7 @@
   border-radius: calc(9 * var(--u));
   font:
     800 calc(12 * var(--u)) / 1 'Barlow Condensed',
+    Barlow,
     sans-serif;
   color: #0b1a3c;
   background: #fff;
@@ -237,6 +239,7 @@
 .picker-outfits b {
   font:
     800 calc(15 * var(--u)) / 1.02 'Barlow Condensed',
+    Barlow,
     sans-serif;
 }
 @media (prefers-reduced-motion: reduce) {

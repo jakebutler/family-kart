@@ -6,11 +6,11 @@
 .solo-driver {
   display: flex;
   align-items: center;
-  gap: 0.3em;
+  gap: 0.26em;
 }
 .roster .portrait {
-  width: 2.4em;
-  height: 2.4em;
+  width: 2.2em;
+  height: 2.2em;
 }
 .solo-outfit {
   display: flex;
@@ -39,8 +39,15 @@
   background: #ffdb38;
   color: #071a3e;
 }
-.solo-driver[aria-pressed='false'] span {
-  display: none;
+.solo-outfit small {
+  display: block;
+  font-size: 0.78em;
+  color: #ffdb38;
+}
+.solo-outfit span {
+  text-align: left;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 .setup .picture .solo-badge {
   position: absolute;

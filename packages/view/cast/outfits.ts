@@ -1,3 +1,4 @@
+import { OTTO } from './animals'
 import { mix, rise } from './clay'
 import {
   bandana,
@@ -216,7 +217,7 @@ export const WARDROBE: Wear[][] = [
           rise(-0.25, 0.15, z + 0.1) * rise(0.98, 0.6, Math.abs(x)),
         ),
       dress(f) {
-        bandana(f, '#e8323a', '#ffffff')
+        bandana(f, OTTO.bandana, '#ffffff')
       },
     },
     {

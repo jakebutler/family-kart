@@ -26,10 +26,10 @@ export const rosterButtons = (seat: number) => `
  <div role="group" aria-label="Choose driver" class="roster" data-seat="${seat}">${drivers
    .map((d, i) => {
      const on = driverOf(crew[seat]) === i
-     return `<button id="soloDriver${i}" type="button" title="${d.name} · ${d.kart}" class="solo-driver" data-solo-look="${on ? crew[seat] : lookOf(i)}" aria-label="${d.name}" aria-pressed="${on}">${face(on ? crew[seat] : lookOf(i))}<span>${d.name}</span></button>`
+     return `<button id="soloDriver${i}" type="button" title="${d.name} · ${d.kart}" class="solo-driver" data-solo-look="${on ? crew[seat] : lookOf(i)}" aria-label="${d.name}" aria-pressed="${on}">${face(on ? crew[seat] : lookOf(i))}</button>`
    })
    .join('')}</div>
- <button type="button" class="solo-outfit" data-solo-outfit title="Change clothes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8 3 2 6l2 5 3-1v11h10V10l3 1 2-5-6-3q-4 4-8 0Z"/></svg><b>${pilot(seat).outfits[outfitOf(crew[seat])]}</b></button>`
+ <button type="button" class="solo-outfit" data-solo-outfit title="Change clothes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8 3 2 6l2 5 3-1v11h10V10l3 1 2-5-6-3q-4 4-8 0Z"/></svg><span><small>${pilot(seat).name}</small>${pilot(seat).outfits[outfitOf(crew[seat])]}</span></button>`
 
 // Race setup is drawn again and again, so one listener serves them all.
 if (typeof document !== 'undefined')
