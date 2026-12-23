@@ -1,10 +1,9 @@
 import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { LAMP } from '../../kit'
-import { type Bag, hash, KIND } from '../../mesh'
-import { ball, hang, pipe } from '../../shapes'
+import { type Bag, KIND } from '../../mesh'
+import { hang, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { ORANGE } from './palette'
-import { shore } from './road'
 
 /** Half the distance between the towers. */
 const HALF = 37
@@ -35,6 +34,8 @@ function mast(b: Bag, far: boolean, x: number) {
     [deck + 28, deck + 41, 3.7, 3.2],
     [deck + 41, top, 3.2, 2.7],
   ]
+  // Floodlights keep the towers orange all night.
+  b.glow = 0.1
   for (const z of [-7, 7]) {
     for (const [y0, y1, w, d] of steps) {
       b.box(ORANGE, x, (y0 + y1) / 2, z, w, y1 - y0, d)
@@ -68,6 +69,7 @@ function mast(b: Bag, far: boolean, x: number) {
     b.glow = 0
   }
   // Struts between the legs, each lower than the last.
+  b.glow = 0.1
   for (const [y, h] of [
     [deck + 14, 5],
     [deck + 28, 4.2],
@@ -86,6 +88,7 @@ function mast(b: Bag, far: boolean, x: number) {
         x: Math.PI / 4,
       })
   }
+  b.glow = 0
 }
 
 export function bridge(stage: Stage) {
@@ -122,7 +125,9 @@ export function bridge(stage: Stage) {
       const left = hang([east, deck, z], [-HALF, top, z], 5, n)
       const right = hang([HALF, top, z], [west, deck, z], 5, n)
       const path = [...left, ...main.slice(1), ...right.slice(1)]
+      b.glow = 0.12
       pipe(b, ORANGE, path, far ? 0.55 : 0.5, far ? 3 : 6)
+      b.glow = 0
       const cable = (x: number) => {
         const k = path.findIndex((p) => p[0] >= x)
         const [p, q] = [path[Math.max(0, k - 1)], path[Math.max(1, k)]]
@@ -144,63 +149,13 @@ export function bridge(stage: Stage) {
         b.glow = 0
       }
   })
-}
-
-/** Heaps of fog on the bay. The flight keeps a clear way through them. */
-export function fogBanks(stage: Stage) {
-  const { track } = stage
-  const [x0, x1, z0, z1] = [-330, -100, -300, 60]
-  let seed = 3
-  for (let x = x0; x < x1; x += 21)
-    for (let z = z0; z < z1; z += 21) {
-      seed += 1.7
-      const px = x + (hash(seed) - 0.5) * 16
-      const pz = z + (hash(seed * 1.9) - 0.5) * 16
-      const wet = shore(px, pz)
-      if (wet < 14) continue
-      const near = stage.land.nearest(px, pz)
-      const s = near.p.s
-      // Metres from the middle of the flight, seen from above.
-      let off = 99
-      for (let k = JAPANTOWN.lip; k < 1140; k += 4) {
-        const p = track.samples[k / 2]
-        off = Math.min(off, Math.hypot(p.x - px, p.z - pz))
-      }
-      if (off < 26) continue
-      heap(stage, px, pz, 8 + hash(seed * 3.1) * 7, seed, Math.min(s, 1100))
-    }
-}
-
-/** Fog in round puffs, bright all through, so that it never looks like ice. */
-function heap(
-  stage: Stage,
-  x: number,
-  z: number,
-  big: number,
-  seed: number,
-  s: number,
-) {
-  stage.plot.at(s).forEach((b, level) => {
-    b.kind = KIND.snow
-    b.glow = 0.2
-    const n = level ? 2 : 6
-    for (let i = 0; i < n; i++) {
-      const a = i * 2.4 + seed
-      const out = i ? big * (0.45 + hash(seed + i) * 0.5) : 0
-      const r = big * (i ? 0.42 + hash(seed + i * 3) * 0.22 : 0.72)
-      ball(
-        b,
-        (j) => (j < 3 ? '#dfe9f1' : j < 4 ? '#eef4f8' : '#ffffff'),
-        x + Math.cos(a) * out,
-        r * 0.14,
-        z + Math.sin(a) * out,
-        r,
-        r * 0.62,
-        level ? 6 : 11,
-        level ? 4 : 6,
-      )
-    }
-    b.glow = 0
-    b.kind = KIND.plain
-  })
+  const [cos, sin] = [Math.cos(at.yaw), Math.sin(at.yaw)]
+  for (let x = east + 14; x < west; x += 29)
+    stage.lamp(
+      { x: at.x + x * cos, y: 0, z: at.z + x * sin },
+      '#ffb05a',
+      20,
+      1.5,
+      deck + 5,
+    )
 }

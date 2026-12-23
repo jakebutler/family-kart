@@ -1103,3 +1103,34 @@ export function mailbox(b: Bag) {
   b.box('#22283c', 0, 1.3, 0.3, 0.5, 0.08, 0.05)
   card(b, CREAM, 0, 0.9, 0.31, 0.4, 0.26)
 }
+
+/** A painted pie on the end wall of a shop, and the painter on his ladder. */
+export function mural(b: Bag, far: boolean) {
+  const x = -4.52
+  b.box('#8f2440', x, 0.9, 0, 0.08, 1.8, DEEP)
+  b.box('#fff3dc', x, 1.9, 0, 0.1, 0.24, DEEP)
+  const round = (c: string, r: number, out: number) =>
+    b.tube(c, x, 3.2, 0, r, x - out, 3.2, 0, r, far ? 8 : 18)
+  round('#fff3dc', 1.75, 0.06)
+  round('#e0a552', 1.55, 0.1)
+  round('#b3152a', 1.1, 0.13)
+  for (let i = 0; i < 3; i++)
+    b.box('#e9b868', x - 0.1, 3.2, 0, 0.1, 0.2, 2.9, { x: (i * Math.PI) / 3 })
+  if (far) return
+  // Steam, in three strokes. The third one still drips.
+  for (const z of [-0.7, 0, 0.7])
+    b.box('#ffffff', x - 0.06, 4.75, z, 0.06, 0.7, 0.16, { x: z * 0.3 })
+  b.kind = KIND.wood
+  for (const z of [1.9, 2.7])
+    b.box('#d9a05f', x - 0.9, 1.9, z, 0.12, 4.3, 0.12, { z: -0.36 })
+  for (let i = 0; i < 6; i++)
+    b.box('#d9a05f', x - 1.5 + i * 0.24, 0.5 + i * 0.62, 2.3, 0.1, 0.1, 0.8)
+  b.kind = KIND.plain
+  folk(b, x - 1.2, 1.7, 2.3, Math.PI / 2, false, {
+    top: '#fff3dc',
+    hat: '#e5382f',
+    size: 1.2,
+  })
+  b.tube('#54606f', x - 1.8, 0, 1.2, 0.26, x - 1.8, 0.5, 1.2, 0.3, 8)
+  b.tube('#ffffff', x - 1.8, 0.42, 1.2, 0.27, x - 1.8, 0.46, 1.2, 0.27, 8)
+}

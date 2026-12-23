@@ -406,6 +406,9 @@ export type GpKart = {
   rescueAge?: number
   wallPin?: number
   offWrong?: number
+  /** The furthest this kart has come, and for how long it has not got past it. */
+  farS?: number
+  lostTicks?: number
   slipHold?: number
   spinLeft?: number
   squashLeft?: number

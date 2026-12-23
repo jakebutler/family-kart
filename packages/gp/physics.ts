@@ -960,9 +960,20 @@ function stepFlight(
   // Past the airspace there is only road: bring the kart down.
   if (ceil === Infinity) want = Math.min(want, -6)
   k.vy += (want - k.vy) * Math.min(1, 6 * tune.flyRate * DT)
-  const keep = next / Math.max(0.1, v)
-  k.vx *= keep
-  k.vz *= keep
+  // A bump may throw a glider back. The wing pulls it forward again: keeping
+  // its speed would carry it backwards all the way to the start of the flight.
+  const fx = fwdX(k.yaw)
+  const fz = fwdZ(k.yaw)
+  const ahead = k.vx * fx + k.vz * fz
+  if (ahead < 8) {
+    const pull = Math.min(8 - ahead, 30 * DT)
+    k.vx += fx * pull
+    k.vz += fz * pull
+  } else {
+    const keep = next / v
+    k.vx *= keep
+    k.vz *= keep
+  }
   holdCorridor(k, hit, 4.5 * tune.flyEdge)
   takeRings(track, gp, k, hit, tick)
   k.pitch += (pitch * 0.34 + k.vy * 0.018 - k.pitch) * 0.14

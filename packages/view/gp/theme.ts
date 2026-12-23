@@ -195,8 +195,8 @@ export type Theme = {
   /** The parts of hazards that stand still: rails, vents, posts. */
   fixtures?: Act
   /**
-   * Everything that moves: hazards, animals, traffic. With many models, write it
-   * as a generator that yields a name now and then, like an `Act`.
+   * Everything that moves: hazards, animals, traffic. Best as a generator that
+   * yields a name after each model, so that phones are answered meanwhile.
    */
   cast(stage: Stage, phone: boolean): Cast | Generator<string, Cast>
   water?: {

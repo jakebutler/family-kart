@@ -209,20 +209,19 @@ export function maple(
   const c = FALL[tone % FALL.length]
   const r = tall * 0.3
   b.kind = KIND.wood
-  if (fine)
-    b.tube(
-      '#6f5140',
-      0,
-      -1,
-      0,
-      tall * 0.045,
-      0,
-      tall * 0.5,
-      0,
-      tall * 0.026,
-      fine > 1 ? 6 : 4,
-      false,
-    )
+  b.tube(
+    '#6f5140',
+    0,
+    -1,
+    0,
+    tall * 0.045,
+    0,
+    tall * 0.5,
+    0,
+    tall * 0.026,
+    [3, 4, 6][fine],
+    false,
+  )
   if (fine > 1)
     for (let i = 0; i < 3; i++) {
       const a = seed + i * 2.1
@@ -273,35 +272,34 @@ export function birch(b: Bag, tall: number, fine: 0 | 1 | 2, seed: number) {
     const h = tall * (1 - k * 0.14)
     const [x, z] = [Math.cos(a) * lean, Math.sin(a) * lean]
     b.kind = KIND.plain
-    if (fine) {
-      b.tube(
-        '#ece6da',
-        x * 0.15,
-        -0.8,
-        z * 0.15,
-        0.17,
-        x,
-        h * 0.86,
-        z,
-        0.07,
-        fine > 1 ? 6 : 4,
-        false,
-      )
-      if (fine > 1)
-        for (let i = 0; i < 4; i++) {
-          const u = 0.14 + i * 0.12
-          b.box(
-            '#4a4440',
-            x * (0.15 + 0.85 * u),
-            h * 0.86 * u,
-            z * (0.15 + 0.85 * u),
-            0.33,
-            0.07,
-            0.33,
-            { y: i },
-          )
-        }
-    }
+    b.tube(
+      '#ece6da',
+      x * 0.15,
+      -0.8,
+      z * 0.15,
+      // From afar a thin trunk is lost, and the crown would float.
+      fine > 1 ? 0.17 : 0.32,
+      x,
+      h * 0.86,
+      z,
+      fine > 1 ? 0.07 : 0.2,
+      [3, 4, 6][fine],
+      false,
+    )
+    if (fine > 1)
+      for (let i = 0; i < 4; i++) {
+        const u = 0.14 + i * 0.12
+        b.box(
+          '#4a4440',
+          x * (0.15 + 0.85 * u),
+          h * 0.86 * u,
+          z * (0.15 + 0.85 * u),
+          0.33,
+          0.07,
+          0.33,
+          { y: i },
+        )
+      }
     b.kind = KIND.leaf
     b.sway = 0.14
     const lobes = fine > 1 ? 3 : 2

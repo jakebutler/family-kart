@@ -25,9 +25,10 @@ export class Daylight {
     sun.color.copy(mix.sun)
     sun.position.copy(mix.dir).multiplyScalar(100)
     sun.updateMatrixWorld()
-    clock.uRain.value = mix.rain
+    clock.uRain.value = Math.max(mix.rain, mix.wet)
     clock.uSky.value.copy(mix.horizon)
     lit.uNight.value = mix.night
+    lit.uLamps.value = Math.max(mix.night, mix.lamps)
     lit.uFrost.value = mix.frost
     lit.uSunDir.value.copy(mix.dir)
     lit.uSunHue.value

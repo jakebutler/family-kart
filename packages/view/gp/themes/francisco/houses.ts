@@ -87,6 +87,9 @@ export type House = {
   sides?: number
 }
 
+/** Storeys above the garage, when nobody says how many. */
+export const storeysOf = (seed: number) => (hash(seed * 11) > 0.55 ? 3 : 2)
+
 /**
  * A painted wooden row house, 7.4 m wide, its front at z = 5. It stands on a
  * deep foot, so that it can step down a hill.
@@ -98,7 +101,7 @@ export function victorian(b: Bag, far: boolean, seed: number, o: House = {}) {
     o.door ?? one(['#24466b', '#7a3150', '#2f6a5b', '#8a4a2a'], seed * 5)
   const tiles =
     o.roof ?? one(['#5a5f76', '#6b5a6e', '#4f6a72', '#7a5a52'], seed * 7)
-  const n = o.tall ?? (hash(seed * 11) > 0.55 ? 3 : 2)
+  const n = o.tall ?? storeysOf(seed)
   const top = o.top ?? Math.floor(hash(seed * 13) * 3)
   const h = 2.6 + n * 3.2
   const w = 7.4
@@ -516,42 +519,207 @@ export function shop(b: Bag, far: boolean, n: number) {
   kawara(b, far, tiles, h, 8, 8, 2.1, 1, wall)
 }
 
-/** A house of the hills behind, only good for a distance. Its front is at +z. */
-export function hut(b: Bag, far: boolean, seed: number) {
+/** A flat panel on a wall. `turn` 0 faces +z, 1 faces +x, and so on round. */
+function panel(
+  b: Bag,
+  color: string,
+  turn: number,
+  along: number,
+  y: number,
+  out: number,
+  w: number,
+  h: number,
+) {
+  const a = (turn * Math.PI) / 2
+  const [sin, cos] = [Math.sin(a), Math.cos(a)]
+  const c = ink(color)
+  const at = (u: number, v: number) =>
+    b.vert(cos * u + sin * out, v, -sin * u + cos * out, c)
+  const [l, r] = [along - w / 2, along + w / 2]
+  const [low, top] = [y - h / 2, y + h / 2]
+  b.quad(at(l, low), at(r, low), at(l, top), at(r, top))
+}
+
+/** Windows painted on the sides and the back of a `victorian`. */
+export function bareWalls(
+  b: Bag,
+  seed: number,
+  floors: number,
+  seen: (turn: number) => boolean,
+) {
+  for (const turn of [1, 2, 3]) {
+    if (!seen(turn)) continue
+    const back = turn === 2
+    const out = back ? 5 : 3.7
+    for (let k = 0; k < floors; k++) {
+      const y = 4.3 + k * 3.2
+      for (const x of back ? [-1.9, 1.9] : [-3, 0, 3]) {
+        panel(b, PAPER, turn, x, y, out + 0.03, 1.6, 2.1)
+        b.kind = KIND.glass
+        b.phase = hash(seed + x * 1.3 + y + turn * 5)
+        panel(b, one(PANES, seed + y + x), turn, x, y, out + 0.06, 1.2, 1.7)
+        b.phase = 0
+        b.kind = KIND.plain
+      }
+      panel(b, PAPER, turn, 0, 2.8 + k * 3.2, out + 0.02, back ? 7.4 : 10, 0.24)
+    }
+  }
+}
+
+/**
+ * A house of the hills behind, with all its windows painted on. Its front is
+ * at +z. `seen` leaves out the windows of walls that nobody ever sees; walls
+ * are numbered as in `panel`.
+ */
+export function hut(
+  b: Bag,
+  far: boolean,
+  seed: number,
+  seen: (turn: number) => boolean = () => true,
+) {
   const wall = one(PASTEL, seed * 2.3)
-  const h = 6 + hash(seed) * 5
-  const w = 6.6 + hash(seed * 3) * 1.6
-  b.box(wall, 0, h / 2 - 1.5, 0, w, h + 3, 9)
-  const roof = one(['#6b6f86', '#7d6a7c', '#5f7a82', '#8f6a5e'], seed * 7)
-  if (hash(seed * 5) > 0.45)
+  const trim = hash(seed * 11) > 0.3 ? PAPER : '#ffe9c2'
+  const dark = one(['#3f4a6e', '#6b3a4e', '#2f5f5a', '#6a4a3a'], seed * 6)
+  const floors = 2 + Math.floor(hash(seed) * 2.6)
+  const h = floors * 2.9 + 0.7
+  const w = 7 + hash(seed * 3) * 1.4
+  const d = 9
+  b.box(wall, 0, h / 2 - 1.5, 0, w, h + 3, d)
+  const window = (
+    turn: number,
+    x: number,
+    y: number,
+    out: number,
+    pw: number,
+    ph: number,
+  ) => {
+    if (!seen(turn)) return
+    if (!far) panel(b, trim, turn, x, y, out + 0.03, pw + 0.36, ph + 0.4)
+    b.kind = KIND.glass
+    b.phase = hash(seed * 3 + x * 1.7 + y * 2.3 + turn)
+    panel(b, one(PANES, seed + y + x), turn, x, y, out + 0.06, pw, ph)
+    b.phase = 0
+    b.kind = KIND.plain
+    // The bar across the middle, and a sill that throws a line of shade.
+    if (!far) panel(b, trim, turn, x, y + ph * 0.08, out + 0.09, pw, 0.1)
+  }
+  // A bay runs up the front, its own little roof on top.
+  const bay = floors > 2 || hash(seed * 8) > 0.4
+  const side = hash(seed * 13) > 0.5 ? 1 : -1
+  const [bx, bw] = [side * w * 0.2, w * 0.46]
+  if (bay) {
+    b.box(wall, bx, h / 2 + 1.3, d / 2 + 0.4, bw, h - 2.9, 1.1)
+    if (!far) b.box(trim, bx, 2.95, d / 2 + 0.45, bw + 0.24, 0.3, 1.3)
+    b.box(trim, bx, h + 0.1, d / 2 + 0.45, bw + 0.4, 0.5, 1.4)
+  }
+  for (let k = 0; k < floors; k++) {
+    const y = 1.75 + k * 2.9
+    if (far) {
+      if (k) window(0, 0, y, d / 2 + (bay ? 1 : 0), w * 0.62, 1.3)
+      window(2, 0, y, d / 2, w * 0.62, 1.3)
+      continue
+    }
+    if (k) {
+      for (const o of [-0.95, 0.95])
+        window(0, bx + o, y, d / 2 + (bay ? 0.95 : 0), 1.15, 1.75)
+      window(0, -side * w * 0.29, y, d / 2, 1.2, 1.75)
+      panel(b, trim, 0, 0, k * 2.9 + 0.25, d / 2 + 0.02, w, 0.2)
+      panel(b, trim, 2, 0, k * 2.9 + 0.25, d / 2 + 0.02, w, 0.2)
+    }
+    for (const o of [-1, 1]) window(2, o * w * 0.24, y, d / 2, 1.5, 1.6)
+    for (const t of [1, 3])
+      for (const o of [-2.2, 2]) window(t, o, y, w / 2, 1.1, 1.6)
+  }
+  // A garage below the bay, and steps up to the front door.
+  if (!far) {
+    panel(b, trim, 0, bx, 1.35, d / 2 + 0.03, 2.9, 2.5)
+    panel(b, dark, 0, bx, 1.25, d / 2 + 0.05, 2.5, 2.2)
+    for (const y of [0.9, 1.6])
+      panel(b, trim, 0, bx, y, d / 2 + 0.07, 2.3, 0.07)
+    const dx = -side * w * 0.29
+    panel(b, trim, 0, dx, 1.75, d / 2 + 0.03, 1.6, 2.7)
+    panel(
+      b,
+      one([RED, INK, '#2f7f5b', '#d99a3a'], seed * 9),
+      0,
+      dx,
+      1.65,
+      d / 2 + 0.06,
+      1.15,
+      2.4,
+    )
+    b.box(trim, dx, 3.2, d / 2 + 0.5, 2, 0.22, 1)
+    for (let k = 0; k < 2; k++)
+      b.box('#c9ccd4', dx, 0.1 - k * 0.3, d / 2 + 0.4 + k * 0.5, 1.6, 0.36, 0.9)
+  }
+  // The cornice, then one of three roofs.
+  b.box(trim, 0, h + 0.1, 0, w + 0.56, 0.46, d + 0.56)
+  if (!far) b.box(dark, 0, h - 0.28, 0, w + 0.24, 0.3, d + 0.24)
+  const tiles = one(['#5a5f7a', '#7d5a6c', '#4f7078', '#8f5a4e'], seed * 7)
+  const style = hash(seed * 5)
+  if (style > 0.5) {
     loaf(
       b,
-      roof,
+      tiles,
       [
-        [5, h - 0.2],
-        [0, h + 2.4],
-        [-5, h - 0.2],
+        [d / 2 + 0.5, h + 0.2],
+        [0, h + 2.9],
+        [-d / 2 - 0.5, h + 0.2],
       ],
-      -w / 2 - 0.2,
-      w / 2 + 0.2,
+      -w / 2 - 0.3,
+      w / 2 + 0.3,
       far ? undefined : wall,
     )
-  else b.box(PAPER, 0, h + 0.2, 0, w + 0.4, 0.5, 9.4)
-  b.kind = KIND.glass
-  for (let k = 0; k < (far ? 1 : 2); k++) {
-    b.phase = hash(seed + k)
-    b.box(one(PANES, seed + k), 0, h - 1.8 - k * 2.9, 4.5, w * 0.62, 1.4, 0.16)
-    if (!far)
-      b.box(
-        one(PANES, seed + k),
-        0,
-        h - 1.8 - k * 2.9,
-        -4.5,
-        w * 0.62,
-        1.4,
-        0.16,
+    if (!far) {
+      // A gable with a round window over the bay.
+      b.cone(
+        tiles,
+        bx,
+        h + 0.3,
+        d / 2 - 0.6,
+        bw * 0.72,
+        2.6,
+        4,
+        Math.PI / 4,
+        0.9,
       )
+    }
+  } else {
+    b.box(tiles, 0, h + 0.32, 0, w - 0.3, 0.1, d - 0.3)
+    if (!far && style > 0.24) {
+      // A roof terrace: planters, and washing on the line.
+      b.box('#c98d52', 0, h + 0.42, -1, w * 0.7, 0.12, 4.4)
+      b.box('#4f8a4a', -w * 0.24, h + 0.8, 0.7, 1.4, 0.7, 0.6)
+      for (let k = 0; k < 4; k++)
+        b.box(
+          one([RED, '#89cde9', PAPER, '#ffd772'], seed + k),
+          -1.5 + k,
+          h + 1.7,
+          -2.6,
+          0.72,
+          0.9,
+          0.06,
+        )
+      for (const x of [-2.1, 2.1]) b.box(DUSK, x, h + 1.2, -2.6, 0.1, 1.9, 0.1)
+    } else if (!far) {
+      // A tank on legs.
+      b.tube(
+        '#a9714e',
+        w * 0.18,
+        h + 1.1,
+        -1.8,
+        1,
+        w * 0.18,
+        h + 2.9,
+        -1.8,
+        1,
+        8,
+      )
+      b.cone('#5b3f52', w * 0.18, h + 2.9, -1.8, 1.2, 0.8, 8)
+      for (const x of [-0.6, 0.6])
+        for (const z of [-0.6, 0.6])
+          b.box(DUSK, w * 0.18 + x, h + 0.7, -1.8 + z, 0.14, 1, 0.14)
+    }
   }
-  b.phase = 0
-  b.kind = KIND.plain
+  if (!far) b.box('#a85f4e', -w * 0.32, h + 1.5, 1.4, 0.8, 2.4, 0.8)
 }

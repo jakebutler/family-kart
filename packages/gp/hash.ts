@@ -192,6 +192,8 @@ function feedKartExtra(k: GpKart) {
   push(opt(k.rescueAge))
   push(opt(k.wallPin))
   push(opt(k.offWrong))
+  push(qM(opt(k.farS)))
+  push(opt(k.lostTicks))
   push(opt(k.slipHold))
   push(opt(k.spinLeft))
   push(opt(k.squashLeft))

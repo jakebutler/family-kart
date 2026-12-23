@@ -1,8 +1,9 @@
 // Where the town stands: Railroad Avenue, the depot and Main Street.
+import type { Steps } from '../../steps'
 import type { Bag } from '../../mesh'
 import type { Stage } from '../../stage'
 import { bench, car, crowd } from '../../town'
-import { lampPost, shopSign, spot } from './parts'
+import { lampPost, longSign, shopSign, spot, WOOD_LONG } from './parts'
 import {
   caboose,
   depot,
@@ -23,6 +24,7 @@ import {
   house,
   hydrant,
   mailbox,
+  mural,
   shop,
   SHOPS,
   statue,
@@ -58,7 +60,7 @@ const HOMES: [x: number, z: number, yaw: number][] = [
   [58, -174, 0.4],
 ]
 
-export function street(stage: Stage) {
+export function* street(stage: Stage): Steps<void> {
   const letter = stage.letter.bind(stage)
 
   // ---- The railway ------------------------------------------------------
@@ -72,25 +74,28 @@ export function street(stage: Stage) {
   stage.stand(spot(stage, LINE.x, -28, 0, LINE.y), (b, far) =>
     siding(b, far, 60),
   )
+  yield 'depot'
   stage.stand(spot(stage, LINE.x, LINE.engine, 0, LINE.y + 0.3), engine)
   stage.stand(spot(stage, LINE.x, -43.9, 0, LINE.y + 0.3), tender)
   stage.stand(spot(stage, LINE.x, -51, 0, LINE.y + 0.3), caboose)
   stage.stand(spot(stage, LINE.x, -1.6, 0, LINE.y + 0.3), handcar)
   at = spot(stage, LINE.x + 2.3, -40, WEST, LINE.y)
-  letter(at, 'LOCO 7 STILL THINKS IT CAN', 1.6, 0, 6.4, 1, 'wood')
+  letter(at, 'LOCO 7 STILL THINKS IT CAN', 1.6, 0, 7.4, 1.18, WOOD_LONG)
   stage.stand(spot(stage, -21.6, -58, 0, 1), (b) => semaphore(b, true))
   stage.stand(spot(stage, 20.5, -73, 0, 1), (b) => semaphore(b, false))
   stage.stand(spot(stage, -49, -66, WEST, 1), tunnel)
   stage.stand(spot(stage, 46.6, -66, -WEST, 1), tunnel)
   stage.stand(stage.site(84, -21), waterTower)
+  yield 'trains'
   at = stage.site(48, 37, 1.6)
   stage.stand(at, roundhouse)
   letter(at, 'ROUNDHOUSE NAPS', 5.6, 4.6, 8, 1.2, shopSign('#24303f'))
   stage.land.cast(at.x, at.z, 12, 6, 0.4)
   stage.notice(52, -12.6, 'TRAIN ALWAYS WINS', 4.6, 1.2, 'warn', 3)
+  yield 'railway'
 
   // ---- Main Street --------------------------------------------------------
-  SHOPS.forEach((o, i) => {
+  for (const [i, o] of SHOPS.entries()) {
     const q = stage.site(PLOTS[i], SHOP_LAT)
     const place = { ...q, y: q.p.y + 0.14 }
     stage.stand(place, (b, far) => shop(b, far, o, i * 5 + 1))
@@ -115,7 +120,8 @@ export function street(stage: Stage) {
       0.8,
       2.4,
     )
-  })
+    yield 'shop'
+  }
   const extra = (
     i: number,
     text: string,
@@ -134,19 +140,33 @@ export function street(stage: Stage) {
       out,
       w,
       h,
-      shopSign(back),
+      longSign(back),
       along,
     )
   }
+  // The side of the pie shop greets the town's visitors. It is not dry yet.
+  const pies = stage.site(PLOTS[0], SHOP_LAT)
+  const wall = { ...pies, y: pies.p.y + 0.14 }
+  stage.stand(wall, mural)
+  letter(
+    { ...wall, yaw: wall.yaw + Math.PI / 2 },
+    'PIE IS A VEGETABLE',
+    5.5,
+    4.58,
+    6.6,
+    1.1,
+    longSign('#8f2440'),
+  )
   extra(1, 'IF HE CAN’T, MARY CAN', 8.05, 3.62, 6, 0.95, '#a4523c')
   extra(2, 'LEFT ONES HALF PRICE', 6.7, 3.62, 7, 1, '#3f6f2a')
-  extra(7, 'OTTO APPROVED', 6.4, 3.62, 4.6, 0.95, '#2f7f6a')
+  extra(7, 'OTTO APPROVED', 6.4, 3.62, 5.6, 0.9, '#2f7f6a')
   extra(8, 'RAIN 2: STILL RAINING', 3.2, 5.3, 7.4, 1.2, '#b3152a')
   at = stage.site(HALL, SHOP_LAT - 1.4)
   at = { ...at, y: at.p.y + 0.14 }
   stage.stand(at, hall)
   letter(at, 'TOWN HALL', 4.6, 6.5, 5, 0.9, shopSign('#24503c'))
 
+  yield 'town hall'
   // What a pavement needs.
   const things = [
     hydrant,
@@ -182,6 +202,7 @@ export function street(stage: Stage) {
   ]
   for (const [x, z, yaw, c, look] of cars)
     stage.stand(spot(stage, x, z, yaw), (b, far) => car(b, far, c, look), 1.12)
+  yield 'main street'
 
   // ---- The green, and the hills behind the town ----------------------------
   at = spot(stage, 22, -101, 0.5, 0.9)
@@ -193,9 +214,9 @@ export function street(stage: Stage) {
     'WHO WAS HE?',
     2,
     1.8,
-    3,
-    0.8,
-    shopSign('#4a5a4f'),
+    4.8,
+    0.77,
+    longSign('#4a5a4f'),
   )
   stage.stand(spot(stage, -34, -124, -0.7), church)
   HOMES.forEach(([x, z, yaw], i) => {
@@ -210,4 +231,5 @@ export function street(stage: Stage) {
         2.5,
       )
   })
+  yield 'homes'
 }
