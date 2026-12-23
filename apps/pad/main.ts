@@ -605,6 +605,10 @@ async function connect(code: string, requested?: number) {
           void connect(code, next)
           return
         }
+        if ('later' in data && data.later) {
+          exit('The others are driving. Tap Join room when they are done.')
+          return
+        }
         exit(
           requested
             ? 'Player ' +

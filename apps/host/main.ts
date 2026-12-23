@@ -932,6 +932,7 @@ function listen() {
         room.send(slot, {
           t: 'denied',
           solo: soloFull,
+          later: phase !== 'lobby' || pending || demo,
           retry: next === undefined ? undefined : next + 1,
         })
         room.kick(slot)
