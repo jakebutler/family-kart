@@ -574,7 +574,8 @@ function cow(far: boolean) {
   const root = joint(null, 0, 0, 0)
   const g = joint(root, 0, 0, 0)
   g.name = 'cow'
-  const hide = '#fff6e8'
+  // Not white: headlights would burn it out at night.
+  const hide = '#e3d6c0'
   const spot = '#5a3a2a'
   // Middles of the spots, as the ring and the side of the barrel.
   const spots = [
