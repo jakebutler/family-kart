@@ -30,6 +30,8 @@ export type Look = {
   shoulder: (p: GpSample, side: number) => string
   /** Texture of the shoulder. Leaves, unless the road is wood or under water. */
   shoulderKind?: number
+  /** Light of its own, 0 to 1. About 0.15 for floors that no daylight meets. */
+  glow?: number
 }
 
 /** One step of the ground beside the road, from its edge outward. */

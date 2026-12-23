@@ -77,6 +77,7 @@ function road(
     const from = near.idx.length
     near.kind = l.kind
     near.wet = wet
+    near.glow = far.glow = l.glow ?? 0
     const w = (p: GpSample, u: number) => u * (u < 0 ? p.leftW : p.rightW)
     for (let k = 0; k + 1 < LANES.length; k++) {
       const u0 = LANES[k]
@@ -130,7 +131,11 @@ function road(
     near.kind = KIND.plain
     near.wet = 0
 
-    if (i % 2) continue
+    near.glow = 0
+    if (i % 2) {
+      far.glow = 0
+      continue
+    }
     const c = track.samples[(i + 2) % n]
     far.wet = wet
     far.kind = l.kind
@@ -148,6 +153,7 @@ function road(
     }
     far.kind = KIND.plain
     far.wet = 0
+    far.glow = 0
   }
 }
 
