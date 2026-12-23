@@ -4,6 +4,7 @@ import { KART_SCALE } from '../../gp/stats'
 import type { GpKart } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
 import { buildKart } from '../kart'
+import { KART_SHOWN } from './kart-shown'
 import { type Bag, ink } from './mesh'
 import { joint, Rig } from './rig'
 import type { RoadSurface } from './surface'
@@ -277,7 +278,11 @@ export type KartView = Model & {
 }
 
 /** Models of one kart: full, split-screen and distant. */
-export function buildGpKart(seat: number, phone: boolean): KartView {
+export function buildGpKart(
+  seat: number,
+  phone: boolean,
+  shown = KART_SHOWN[seat],
+): KartView {
   const levels: PartDetail[] = phone ? [1, 1, 2] : [0, 1, 2]
   const models = levels.map((d) => model(seat, d))
   return {
@@ -285,6 +290,7 @@ export function buildGpKart(seat: number, phone: boolean): KartView {
     rig: new Rig(
       models[0].root,
       models.map((m) => m.root),
+      levels.map((d) => shown?.[d]),
     ),
     travel: 0,
     lastX: 0,

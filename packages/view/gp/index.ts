@@ -8,26 +8,26 @@ import {
   frameChase,
   frameFinish,
   frameGrid,
+  HORIZON,
   kartOccludesCam,
   underwater,
 } from './chase'
-import { buildCourse } from './course'
 import { Decals, DECAL } from './decals'
-import { buildFlora } from './flora'
 import { buildFx } from './fx'
-import { buildHazardGround, buildHazards } from './hazards'
+import { buildHazards } from './hazards'
 import { buildGpKart, type KartView, poseKart } from './karts'
-import { Land } from './land'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
-import { buildProps, CLEARINGS } from './props'
+import { plotCourse } from './plot'
 import { capsOf, type GpQuality } from './quality'
 import { Shells } from './shells'
+import { sightBin } from './sight'
+import { SIGHTS } from './sights'
 import { Signs } from './signs'
 import { buildSky, SkyMix, WATER_FOG } from './sky'
 import type { RoadSurface } from './surface'
 import { buildWater } from './water'
-import { clock, dropGrain, Plot, Scenery } from './world'
+import { clock, dropGrain, Scenery } from './world'
 
 export type GpWorldOpts = {
   phone?: boolean
@@ -37,9 +37,10 @@ export type GpWorldOpts = {
 
 export class GpWorld {
   readonly scene = new T.Scene()
+  readonly horizon = HORIZON
   readonly track: GpTrack
   private caps
-  private scenery: Scenery
+  readonly scenery: Scenery
   private surface: RoadSurface
   private sky
   private water
@@ -58,6 +59,8 @@ export class GpWorld {
   private mix = new SkyMix()
   private frustum = new T.Frustum()
   private matrix = new T.Matrix4()
+  /** Holds a kart with its wings, or with the eagle above it. */
+  private ball = new T.Sphere(new T.Vector3(), 6)
   private previewLap = 0
   private reduced = false
   private time = 0
@@ -78,17 +81,12 @@ export class GpWorld {
     this.scene.fog = this.fog
     this.scene.add(this.hemi, this.sun)
 
-    const land = new Land(track)
-    const plot = new Plot(track)
     const signs = new Signs()
-    // Trees and buildings first: their shadows are painted on the ground.
-    buildFlora(track, land, plot, this.caps, CLEARINGS)
-    buildProps(track, land, plot, signs)
-    buildHazardGround(track, land, plot)
-    this.surface = buildCourse(track, land, plot)
-    this.scenery = new Scenery(plot, this.caps.detail[0], phone)
+    const { land, plot, surface } = plotCourse(track, this.caps, signs)
+    this.surface = surface
+    this.scenery = new Scenery(plot, this.caps.detail, phone, SIGHTS[track.key])
     this.signs = signs.build()
-    this.water = buildWater(track, land)
+    this.water = buildWater(track, land, SIGHTS[track.key]?.water)
     this.sky = buildSky(this.mix)
     this.hazards = buildHazards(track, phone)
     this.pickups = buildPickups(track, phone)
@@ -217,6 +215,17 @@ export class GpWorld {
     )
   }
 
+  /** Notes what this camera has in view. */
+  private aim(cam: T.PerspectiveCamera) {
+    cam.updateMatrixWorld()
+    this.frustum.setFromProjectionMatrix(
+      this.matrix.multiplyMatrices(
+        cam.projectionMatrix,
+        cam.matrixWorldInverse,
+      ),
+    )
+  }
+
   /** Karts at full detail near the lens; rivals in the way step aside. */
   private showKarts(self: GpKart, cam: T.PerspectiveCamera, chasing: boolean) {
     const gp = this.race!.gp!
@@ -226,6 +235,7 @@ export class GpWorld {
     const fx = Math.sin(self.yaw)
     const fz = -Math.cos(self.yaw)
     const hide = clock.uHide.value.set(1, 1, 1, 1)
+    this.aim(cam)
     for (const view of this.karts) view.rig.show(-1)
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
@@ -242,43 +252,37 @@ export class GpWorld {
           continue
       }
       hide.setComponent(k.seat, 0)
-      const fine = this.split ? 1 : 0
-      view.rig.show(
-        k.seat === self.seat
-          ? fine
-          : d < (this.split ? 7 : 16)
-            ? 1 + (this.split ? 0 : -1)
-            : d < 34 && !this.split
-              ? 1
-              : 2,
-      )
+      this.ball.center.set(k.x, k.y + 1, k.z)
+      if (!this.frustum.intersectsSphere(this.ball)) continue
+      // A smaller pane shows the same detail from nearer by.
+      const [full, fair] = this.split ? [14, 28] : [16, 34]
+      view.rig.show(k.seat === self.seat || d < full ? 0 : d < fair ? 1 : 2)
     }
   }
 
   /** Chooses what this camera draws. Call last, just before rendering. */
   private look(cam: T.PerspectiveCamera, clear = 0) {
-    this.served++
-    cam.updateMatrixWorld()
+    const pane = this.served++ % 4
     const { x, y, z } = cam.position
-    const i = this.track.samples[this.nearest(x, z)]
-    this.applyViewFog(underwater(this.track, i.s, y))
+    const i = this.nearest(x, z)
+    this.applyViewFog(underwater(this.track, this.track.samples[i].s, y))
     // An overview from far above looks through the haze.
     if (clear) {
       this.fog.near = clear * 0.8
       this.fog.far = clear
     }
-    this.frustum.setFromProjectionMatrix(
-      this.matrix.multiplyMatrices(
-        cam.projectionMatrix,
-        cam.matrixWorldInverse,
-      ),
-    )
+    this.aim(cam)
     const far = this.fog.far
-    const detail = this.caps.detail[this.split ? 1 : 0]
-    this.scenery.view(cam, far, detail)
-    this.water.view(cam, far, this.under ? 1 : 0)
+    const { detail } = this.caps
+    const bin = clear ? -1 : sightBin(this.track, i, x, y, z)
+    // Haze hides nothing from the sky behind it, so hills stay to the horizon.
+    const horizon = this.under || bin < 0 ? far : cam.far
+    // Off the course the list says nothing. A lone view can afford it all.
+    const whole = this.split ? detail : Infinity
+    this.scenery.view(cam, horizon, whole, bin, pane)
+    this.water.view(cam, far, this.under ? 1 : 0, bin)
     this.hazards.view(cam, this.frustum, far, detail)
-    this.pickups.view(cam, far, this.split)
+    this.pickups.view(cam, far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
   }
@@ -383,6 +387,7 @@ export class GpWorld {
 
   dispose() {
     disposeObject(this.scene)
+    this.scenery.dispose()
     dropGrain()
   }
 }

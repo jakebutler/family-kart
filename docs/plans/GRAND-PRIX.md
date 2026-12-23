@@ -513,7 +513,7 @@ Target: the MacBook that already runs 4-way split Snow Circuit, a TV browser, up
 | `hashGp` | < 0.05 ms |
 | Draw calls | ≤ 120 one pane, ≤ 280 four-way |
 | Triangles | ≤ 90k / ≤ 180k |
-| Falls measured, high quality, full lap | One pane: median 18 draws / 43k triangles. Four-way: median 73 draws / 116k triangles, peak 96 / 135k. The first version drew 482 / 587k four-way |
+| Falls measured, high quality, full lap | One pane: median 16 draws / 28k triangles, peak 21 / 49k. Four-way at the same detail: median 61 draws / 101k triangles, peak 84 / 175k. The first version drew a median of 464 / 574k four-way, peak 561 / 604k |
 | Fog | near 28, far 160 on gorge |
 | GP view JSON | < 7500 bytes |
 | Hot-loop allocs | zero new objects in `stepGp` / `project` |
@@ -1002,7 +1002,14 @@ Pins every 5 m. `level` is 1 on the trestle and launch deck and −1 in the rive
 Procedural low-poly, `box` + `batch`, Lambert, vertex colours, canvas textures, no image files, no shadow maps. `packages/view/gp/course.ts` builds from `GpTrack.samples`, never from `pose()`. MVP greybox: road ribbon, rail/cliff colour, water plane, simple 34 m falls sheet, depot block, lodge block, karts with hop/lean/sparks. Full bible below is showcase-complete.
 
 ### 9.1 Budgets and LOD
-Falls now merges scenery, water, effects and hazards into a few draws per pane. Each 3D chunk has a near, middle and far model, chosen per camera by distance to the road, and is skipped when the camera cannot see it. Each kart is one draw. The table below is the original plan.
+Falls now merges scenery, water, effects and hazards into a few draws per pane. Each kart is one draw. Split screen shows the same detail as a single view. It is cheap because each pane leaves out what cannot be seen:
+
+- `packages/view/gp/sights.ts` lists the parts of the scenery and water that can be seen from each 10 m of road, once for a lens near the road and once for one that flies. A pane draws the listed parts that are in view and face the lens, in full. Past the haze everything has one colour, so there only what stands against the sky is listed. Four panes that look from off the course, and phones, use simpler shapes far from the lens.
+- `packages/view/gp/kart-shown.ts` lists the kart triangles that can be seen from outside. The rest are buried in the bodywork.
+
+Run `node tools/gp-sight.mjs course` after changing the scenery and `node tools/gp-sight.mjs karts` after changing a kart. `tests/gp-sight.test.ts` and `tests/gp-lab.mjs` fail when a list is out of date. Until it is made again, split screen goes back to simpler shapes far away, or draws the karts' buried triangles too.
+
+The table below is the original plan.
 
 Stay inside §1F: 120/280 draws, 90k/180k tris, fog far 160, ≤ 80 mist, one river plane, one waterfall sheet.
 

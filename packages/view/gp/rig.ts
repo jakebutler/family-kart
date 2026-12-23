@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Bag, geometryOf } from './mesh'
+import { readShown, type Shown } from './shown'
 import { ROUND_FOG } from './world'
 
 const white = new T.Color(1, 1, 1)
@@ -13,11 +14,15 @@ export class Rig {
   private skeleton: T.Skeleton
   private joints: T.Object3D[] = []
   readonly material: T.MeshLambertMaterial
+  /** Is everything that nothing outside can see left out? */
+  readonly trimmed: boolean = true
 
   /** `models` share one hierarchy and differ only in how finely it is built. */
   constructor(
     readonly root: T.Object3D,
     models: readonly T.Object3D[] = [root],
+    /** For each model, the triangles that can be seen from outside. */
+    outside: readonly (Shown | undefined)[] = [],
   ) {
     const nodes = models.map(nodesOf)
     if (nodes.some((list) => list.length !== nodes[0].length))
@@ -48,9 +53,10 @@ export class Rig {
     const fill = this.skeleton.update.bind(this.skeleton)
     this.skeleton.update = () => {}
     this.fill = fill
-    for (const list of nodes) {
+    for (const [i, list] of nodes.entries()) {
       const ends: number[] = []
       const geo = bake(list, slot, ends)
+      this.trimmed &&= trim(geo, ends, outside[i])
       this.ends.push(ends)
       const mesh = new T.SkinnedMesh(geo, this.material)
       mesh.bindMode = T.DetachedBindMode
@@ -181,6 +187,25 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
   geo.setIndex(new T.BufferAttribute(idx, 1))
   geo.boundingSphere = new T.Sphere(new T.Vector3(), Infinity)
   return geo
+}
+
+/** Leaves out the triangles that nothing outside can see. */
+function trim(geo: T.BufferGeometry, ends: number[], shown?: Shown) {
+  const index = geo.index!.array
+  const flags = readShown(
+    shown,
+    geo.getAttribute('position').array,
+    index.length / 3,
+  )
+  if (!flags) return false
+  const kept: number[] = []
+  let joint = 0
+  for (let i = 0; i <= index.length; i += 3) {
+    while (joint < ends.length && ends[joint] === i) ends[joint++] = kept.length
+    if (flags[i / 3]) kept.push(index[i], index[i + 1], index[i + 2])
+  }
+  geo.setIndex(new T.BufferAttribute(Uint16Array.from(kept), 1))
+  return true
 }
 
 const paint = new T.MeshLambertMaterial({ vertexColors: true })

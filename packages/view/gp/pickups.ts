@@ -268,10 +268,10 @@ export function buildPickups(track: GpTrack, phone: boolean) {
           )
       }
     },
-    view(cam: T.PerspectiveCamera, fogFar: number, split: boolean) {
-      const far = Math.min(fogFar, split || phone ? 95 : 150)
+    view(cam: T.PerspectiveCamera, fogFar: number) {
+      const far = Math.min(fogFar, phone ? 95 : 150)
       boxes.view(cam, far, 3.2)
-      coins.view(cam, split || phone ? 62 : 95, 2)
+      coins.view(cam, phone ? 62 : 95, 2)
       rings.view(cam, fogFar, 4)
       for (const f of Object.values(loose)) f.view(cam, far, 2.2)
     },

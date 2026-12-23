@@ -8,8 +8,8 @@ export type GpCaps = {
   /** Trees beyond the roadside. */
   woods: number
   plants: number
-  /** Metres within which scenery is drawn in full, alone and in split screen. */
-  detail: [solo: number, split: number]
+  /** Metres within which hazards, and scenery without `sights`, are full. */
+  detail: number
   particles: number
 }
 
@@ -22,7 +22,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       trees: 0.7,
       woods: 170,
       plants: 0,
-      detail: [0, 0],
+      detail: 0,
       particles: 180,
     }
   if (q === 'medium')
@@ -32,7 +32,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       trees: 0.85,
       woods: 240,
       plants: 0.7,
-      detail: [46, 16],
+      detail: 46,
       particles: 320,
     }
   return {
@@ -41,7 +41,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
     trees: 1,
     woods: 330,
     plants: 1,
-    detail: [70, 21],
+    detail: 70,
     particles: 460,
   }
 }

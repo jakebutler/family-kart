@@ -77,7 +77,7 @@ export class Track {
       this.scene = this.gpWorld.scene
       for (const camera of this.cameras) {
         camera.near = 0.12
-        camera.far = 420
+        camera.far = this.gpWorld.horizon
       }
       return
     }

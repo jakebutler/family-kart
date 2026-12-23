@@ -3,6 +3,7 @@ import { at, spanOf } from '../../gp/track'
 import type { GpSample, GpTrack } from '../../gp/types'
 import { type Land, reach } from './land'
 import { hash } from './mesh'
+import type { Sight } from './sight'
 import { clock, Pieces, ROUND_FOG } from './world'
 
 const RIVER = 0
@@ -144,7 +145,7 @@ class Sheet {
   }
 }
 
-export function buildWater(track: GpTrack, land: Land) {
+export function buildWater(track: GpTrack, land: Land, sight?: Sight) {
   const w = track.water[0]
   const sheet = new Sheet()
   const lip = track.glide[0].s
@@ -240,6 +241,7 @@ export function buildWater(track: GpTrack, land: Land) {
     feeder.push(row)
   }
   sheet.grid(feeder)
+  sheet.cut()
   // Two small cascades beside the leap.
   for (const side of [-1, 1]) {
     const rows: number[][] = []
@@ -265,6 +267,7 @@ export function buildWater(track: GpTrack, land: Land) {
     }
     sheet.grid(rows)
   }
+  sheet.cut()
   // The river fills the gorge from wall to wall. It hides what lies behind it,
   // seen from above or from below, so it comes after those parts.
   const river: number[][] = []
@@ -297,7 +300,10 @@ export function buildWater(track: GpTrack, land: Land) {
     }
     river.push(row)
   }
-  sheet.grid(river)
+  for (let j = 0; j + 1 < river.length; j += 8) {
+    sheet.grid(river.slice(j, j + 9))
+    sheet.cut()
+  }
 
   for (const d of track.updrafts) {
     const p = at(track, d.s, d.lateral)
@@ -323,6 +329,7 @@ export function buildWater(track: GpTrack, land: Land) {
       rows.push(row)
     }
     sheet.grid(rows)
+    sheet.cut()
   }
   const bow = sample(772)
   const arc: number[][] = [[], []]
@@ -406,13 +413,14 @@ export function buildWater(track: GpTrack, land: Land) {
       uNoise: clock.uNoise,
     },
   })
-  const pieces = new Pieces(geo, mat, sheet.marks)
+  const pieces = new Pieces(geo, mat, sheet.marks, sight)
   pieces.mesh.renderOrder = 1
   return {
+    pieces,
     mesh: pieces.mesh,
-    view(cam: T.PerspectiveCamera, fogFar: number, under: number) {
+    view(cam: T.PerspectiveCamera, fogFar: number, under: number, bin: number) {
       mat.uniforms.uUnder.value = under
-      pieces.view(cam, fogFar)
+      pieces.view(cam, fogFar, bin)
     },
     tint(sun: T.Color) {
       mat.uniforms.uSunTint.value.copy(sun)

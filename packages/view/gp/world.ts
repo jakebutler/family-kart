@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { GpTrack } from '../../gp/types'
 import { Bag, clamp, geometryOf, hash2 } from './mesh'
+import { type CourseSight, readSight, type Sight } from './sight'
+import { readShown } from './shown'
 
 const CHUNK = 40
 
@@ -183,6 +185,7 @@ export function dropGrain() {
 }
 
 type Chunk = {
+  /** First index of its full shapes, and the one after the last. */
   near: [number, number]
   far: [number, number]
   box: T.Box3
@@ -223,37 +226,169 @@ export class Plot {
 const frustum = new T.Frustum()
 const matrix = new T.Matrix4()
 
+/** Neighbouring triangles that face one way, drawn or left out together. */
+export type Part = {
+  start: number
+  end: number
+  ball: T.Sphere
+  box: T.Box3
+  /** Mean direction it faces, and the sine of the widest angle from that. */
+  face: T.Vector3
+  spread: number
+}
+
+/** Most triangles in a part, and the most metres it may span. */
+const PART_TRIS = 24
+const PART_SPAN = 20
+/** Metres between the lines that sort triangles by place. */
+const TILE = 14
+
+/** Up, down or one of four sides. */
+function facing(x: number, y: number, z: number) {
+  const steep = Math.hypot(x, y, z) * 0.75
+  if (y > steep) return 0
+  if (y < -steep) return 1
+  return Math.abs(x) > Math.abs(z) ? (x > 0 ? 2 : 3) : z > 0 ? 4 : 5
+}
+
 /**
- * All static scenery in one mesh. For each camera it draws only the stretches
- * in view, distant ones in less detail. Neighbouring stretches share a call.
+ * Sorts a stretch of index by size, place and facing, then cuts it up. When
+ * `shown` is given, triangles that it leaves out go last and to no part.
+ */
+function cut(
+  geo: T.BufferGeometry,
+  from: number,
+  to: number,
+  out: Part[],
+  shown: Uint8Array | null,
+) {
+  const pos = geo.getAttribute('position').array
+  const list = geo.index!.array
+  const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
+  const box = new T.Box3()
+  const size = new T.Vector3()
+  const read = (i: number) => {
+    a.fromArray(pos, list[i] * 3)
+    b.fromArray(pos, list[i + 1] * 3)
+    c.fromArray(pos, list[i + 2] * 3)
+  }
+  const tile = (u: number) => Math.floor(u / 3 / TILE) + 32
+  const keys: [key: number, i: number][] = []
+  for (let i = from; i < to; i += 3) {
+    read(i)
+    box.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c)
+    box.getSize(size)
+    let key = Math.max(size.x, size.y, size.z) > TILE ? 1 : 0
+    key = key * 128 + tile(a.x + b.x + c.x)
+    key = key * 128 + tile(a.z + b.z + c.z)
+    key = key * 128 + tile(a.y + b.y + c.y)
+    const n = c.sub(a).cross(b.sub(a)).negate()
+    keys.push([key * 8 + facing(n.x, n.y, n.z), i])
+  }
+  keys.sort((p, q) => p[0] - q[0] || p[1] - q[1])
+  if (shown) {
+    const kept = keys.filter((_, n) => shown[from / 3 + n])
+    const rest = keys.filter((_, n) => !shown[from / 3 + n])
+    keys.splice(0, keys.length, ...kept, ...rest)
+    to = from + kept.length * 3
+  }
+  const copy = list.slice(from, from + keys.length * 3)
+  keys.forEach(([, i], n) => {
+    for (let k = 0; k < 3; k++) list[from + n * 3 + k] = copy[i - from + k]
+  })
+
+  let start = from
+  const grown = new T.Box3()
+  const normal = (i: number, out: T.Vector3) => {
+    read(i)
+    return out.crossVectors(b.sub(a), c.sub(a)).normalize()
+  }
+  const close = (end: number) => {
+    // Leaves sway and fans jump.
+    const room = box.clone().expandByScalar(0.6)
+    const face = new T.Vector3()
+    const n = new T.Vector3()
+    for (let i = start; i < end; i += 3) face.add(normal(i, n))
+    face.normalize()
+    let least = 1
+    for (let i = start; i < end; i += 3)
+      if (normal(i, n).lengthSq() > 0.5) least = Math.min(least, n.dot(face))
+    out.push({
+      start,
+      end,
+      ball: room.getBoundingSphere(new T.Sphere()),
+      box: room,
+      face,
+      // Leaves turn a little in the wind.
+      spread: least > 0.1 ? Math.min(1, Math.sqrt(1 - least * least) + 0.1) : 2,
+    })
+    start = end
+    box.makeEmpty()
+  }
+  box.makeEmpty()
+  for (let i = from; i < to; i += 3) {
+    read(i)
+    grown.copy(box).expandByPoint(a).expandByPoint(b).expandByPoint(c)
+    if (
+      i > start &&
+      (i - start >= PART_TRIS * 3 ||
+        keys[(i - from) / 3][0] % 8 !== keys[(start - from) / 3][0] % 8 ||
+        grown.getSize(size).length() > PART_SPAN)
+    ) {
+      close(i)
+      read(i)
+    }
+    box.expandByPoint(a).expandByPoint(b).expandByPoint(c)
+  }
+  if (to > start) close(to)
+}
+
+/**
+ * All static scenery in one mesh. For each camera it gathers what to draw into
+ * one call. On the course, `sight` says which parts can be seen from where, and
+ * those are drawn in full. Elsewhere distant stretches use simpler shapes.
  */
 export class Scenery {
   readonly mesh: T.Mesh
-  private chunks: Chunk[] = []
-  private groups: { start: number; count: number; materialIndex: number }[] = []
-  private spare: { start: number; count: number; materialIndex: number }[] = []
+  /** Full-detail scenery in small parts. */
+  readonly parts: Part[] = []
+  /** Every triangle there is, near shapes first. */
+  readonly source: Uint16Array | Uint32Array
+  readonly chunks: Chunk[] = []
+  private seen: Uint16Array[] | null = null
+  /** One index per pane, so that no pane waits for another's draw. */
+  private panes: T.BufferGeometry[] = []
+  private base: T.BufferGeometry
+  private most = 0
+  private fill = 0
+  private into!: Uint16Array | Uint32Array
 
   constructor(
     plot: Plot,
     /** Metres within which a stretch is drawn in full. */
     readonly detail: number,
     phone: boolean,
+    sight?: Pick<CourseSight, 'shown'> & Partial<CourseSight>,
   ) {
     const near = phone ? plot.far : plot.near
     const geo = geometryOf(phone ? plot.far : [...plot.near, ...plot.far])
+    this.base = geo
+    this.source = geo.index!.array as Uint16Array | Uint32Array
     const p = geo.getAttribute('position')
     const index = geo.index!
     let at = 0
     const range = (b: Bag): [number, number] => {
-      const r: [number, number] = [at, b.idx.length]
+      const r: [number, number] = [at, at + b.idx.length]
       at += b.idx.length
       return r
     }
     const v = new T.Vector3()
+    const count = near.reduce((n, b) => n + b.idx.length / 3, 0)
+    const shown = readShown(sight?.shown, [count], count)
     for (const b of near) {
       const r = range(b)
       const box = new T.Box3()
-      for (let i = r[0]; i < r[0] + r[1]; i++)
+      for (let i = r[0]; i < r[1]; i++)
         box.expandByPoint(v.fromBufferAttribute(p, index.getX(i)))
       const ball = box.getBoundingSphere(new T.Sphere())
       const { samples } = plot.track
@@ -263,57 +398,113 @@ export class Scenery {
         return new T.Vector3(q.x, q.y, q.z)
       })
       this.chunks.push({ near: r, far: r, box, ball, spine })
+      if (!phone) cut(geo, r[0], r[1], this.parts, shown)
     }
+    this.most = at
     if (!phone) plot.far.forEach((b, i) => (this.chunks[i].far = range(b)))
-    this.mesh = new T.Mesh(geo, [sceneryMaterial()])
+    if (!phone && sight?.land) this.seen = readSight(sight.land, this.parts)
+    this.mesh = new T.Mesh(this.pane(0), sceneryMaterial())
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
   }
 
-  /** Chooses what this camera draws. Returns the number of triangles. */
-  view(cam: T.PerspectiveCamera, fogFar: number, detail = this.detail) {
+  /** Is there a list of what can be seen that fits this scenery? */
+  get sighted() {
+    return !!this.seen
+  }
+
+  private pane(i: number) {
+    const old = this.panes[i]
+    if (old) return old
+    const geo = new T.BufferGeometry()
+    for (const [name, a] of Object.entries(this.base.attributes))
+      geo.setAttribute(name, a)
+    const Kind = this.source instanceof Uint32Array ? Uint32Array : Uint16Array
+    const index = new T.BufferAttribute(new Kind(this.most), 1)
+    index.setUsage(T.DynamicDrawUsage)
+    geo.setIndex(index)
+    return (this.panes[i] = geo)
+  }
+
+  private add(start: number, end: number) {
+    const { source, into } = this
+    let k = this.fill
+    for (let i = start; i < end; i++) into[k++] = source[i]
+    this.fill = k
+  }
+
+  /**
+   * Chooses what this camera draws. `bin` is its place in the list of what can
+   * be seen, or -1 where that list does not reach. Returns the triangle count.
+   */
+  view(
+    cam: T.PerspectiveCamera,
+    fogFar: number,
+    detail = this.detail,
+    bin = -1,
+    pane = 0,
+  ) {
     frustum.setFromProjectionMatrix(
       matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
     )
-    const groups = this.groups
-    while (groups.length) this.spare.push(groups.pop()!)
-    let total = 0
-    for (let pass = 0; pass < 2; pass++)
+    const geo = this.pane(pane)
+    const index = geo.index!
+    this.into = index.array as Uint16Array | Uint32Array
+    this.fill = 0
+    const list = bin < 0 ? undefined : this.seen?.[bin]
+    if (list) {
+      const { x, y, z } = cam.position
+      for (let i = 0; i < list.length; i++) {
+        const { start, end, ball, box, face, spread } = this.parts[list[i]]
+        const c = ball.center
+        const dx = c.x - x
+        const dy = c.y - y
+        const dz = c.z - z
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+        if (d > fogFar + ball.radius) continue
+        // Every triangle in it faces the other way.
+        const away = dx * face.x + dy * face.y + dz * face.z
+        if (away > d * spread + ball.radius) continue
+        if (frustum.intersectsSphere(ball) && frustum.intersectsBox(box))
+          this.add(start, end)
+      }
+    } else
       for (const c of this.chunks) {
-        let road = Infinity
-        for (const q of c.spine)
-          road = Math.min(road, q.distanceTo(cam.position))
-        if (road < detail !== (pass === 0)) continue
         if (c.box.distanceToPoint(cam.position) > fogFar) continue
         if (!frustum.intersectsSphere(c.ball) || !frustum.intersectsBox(c.box))
           continue
-        const [start, count] = pass ? c.far : c.near
-        if (!count) continue
-        total += count / 3
-        const last = groups[groups.length - 1]
-        if (last && last.start + last.count === start) last.count += count
-        else {
-          const g = this.spare.pop() ?? { start, count, materialIndex: 0 }
-          g.start = start
-          g.count = count
-          groups.push(g)
-        }
+        let road = Infinity
+        for (const q of c.spine)
+          road = Math.min(road, q.distanceTo(cam.position))
+        const [start, end] = road < detail ? c.near : c.far
+        this.add(start, end)
       }
-    this.mesh.geometry.groups = groups
-    return total
+    index.clearUpdateRanges()
+    index.addUpdateRange(0, this.fill)
+    index.needsUpdate = true
+    geo.setDrawRange(0, this.fill)
+    this.mesh.geometry = geo
+    return this.fill / 3
+  }
+
+  dispose() {
+    for (const g of this.panes) g.dispose()
+    this.base.dispose()
   }
 }
 
 /** A merged mesh whose parts are each shown only when they are in view. */
 export class Pieces {
   readonly mesh: T.Mesh
-  private parts: { start: number; count: number; ball: T.Sphere }[] = []
+  readonly parts: { start: number; end: number; ball: T.Sphere }[] = []
+  private seen: Uint16Array[] | null = null
 
   /** `marks` holds the first index of each part, then the end of the last. */
   constructor(
     geo: T.BufferGeometry,
     mat: T.Material,
     marks: readonly number[],
+    sight?: Sight,
   ) {
     const p = geo.getAttribute('position')
     const index = geo.index!
@@ -324,27 +515,38 @@ export class Pieces {
         box.expandByPoint(v.fromBufferAttribute(p, index.getX(i)))
       this.parts.push({
         start: marks[k],
-        count: marks[k + 1] - marks[k],
+        end: marks[k + 1],
         ball: box.getBoundingSphere(new T.Sphere()),
       })
     }
+    if (sight) this.seen = readSight(sight, this.parts)
     this.mesh = new T.Mesh(geo, [mat])
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
   }
 
-  view(cam: T.PerspectiveCamera, fogFar: number) {
+  /** Is there a list of what can be seen that fits these parts? */
+  get sighted() {
+    return !!this.seen
+  }
+
+  /** `bin` is the camera's place in the list of what can be seen, or -1. */
+  view(cam: T.PerspectiveCamera, fogFar: number, bin = -1) {
     frustum.setFromProjectionMatrix(
       matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
     )
     const geo = this.mesh.geometry
+    const list = bin < 0 ? undefined : this.seen?.[bin]
     geo.clearGroups()
-    for (const p of this.parts)
-      if (
-        p.ball.distanceToPoint(cam.position) < fogFar &&
-        frustum.intersectsSphere(p.ball)
-      )
-        geo.addGroup(p.start, p.count, 0)
+    this.parts.forEach((p, i) => {
+      if (list && !list.includes(i)) return
+      if (p.ball.distanceToPoint(cam.position) > fogFar) return
+      if (!frustum.intersectsSphere(p.ball)) return
+      const last = geo.groups[geo.groups.length - 1]
+      if (last && last.start + last.count === p.start)
+        last.count = p.end - last.start
+      else geo.addGroup(p.start, p.end - p.start, 0)
+    })
     this.mesh.visible = geo.groups.length > 0
   }
 }

@@ -154,6 +154,16 @@ try {
     frames.stats.tris,
   )
 
+  // If one of these fails, run node tools/gp-sight.mjs with the word given.
+  const lists = await page.evaluate(() => {
+    const world = window.gpLab.world()
+    return {
+      course: world.scenery.sighted,
+      karts: world.karts.every((k) => k.rig.trimmed),
+    }
+  })
+  assert.deepEqual(lists, { course: true, karts: true })
+
   await page.evaluate(() => {
     window.gpLab.setShot('split')
     window.gpLab.pause()

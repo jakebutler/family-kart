@@ -4,6 +4,9 @@ import type { GpKart, GpTrack, GpTune } from '../../gp/types'
 import { reach } from './land'
 import { clamp } from './mesh'
 
+/** Metres that a race camera sees: past the farthest hill, so none is cut. */
+export const HORIZON = 720
+
 export type ChaseState = {
   yaw: number
   x: number
@@ -175,7 +178,7 @@ export function frameChase(
   cam.fov = state.fov
   cam.aspect = aspect
   cam.near = 0.12
-  cam.far = 420
+  cam.far = HORIZON
   cam.updateProjectionMatrix()
 }
 
@@ -218,7 +221,7 @@ export function frameGrid(
   cam.fov = 57
   cam.aspect = aspect
   cam.near = 0.12
-  cam.far = 420
+  cam.far = HORIZON
   cam.updateProjectionMatrix()
 }
 
@@ -265,6 +268,6 @@ export function frameFinish(
   cam.fov = 55
   cam.aspect = aspect
   cam.near = 0.12
-  cam.far = 420
+  cam.far = HORIZON
   cam.updateProjectionMatrix()
 }
