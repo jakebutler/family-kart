@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fallsCourse } from '../packages/gp/courses/falls'
 import { compileTrack } from '../packages/gp/track'
+import '../packages/view/gp/all'
 import { plotCourse } from '../packages/view/gp/plot'
 import { reach } from '../packages/view/gp/land'
 import { capsOf } from '../packages/view/gp/quality'
@@ -42,13 +43,13 @@ describe('what can be seen from the road', () => {
     expect(readSight({ ...sight, step: 99 }, parts)).toBeNull()
   })
 
-  it('has a list made for the course as it is now', () => {
+  it('has a list made for the course as it is now', async () => {
     const { stage, theme, plot } = plotCourse(
       track,
       capsOf(false, 'high'),
       new Signs(),
     )
-    const sight = SIGHTS.falls
+    const sight = await SIGHTS.falls()
     // If this fails, run: node tools/gp-sight.mjs course
     expect(new Scenery(plot, 70, false, sight).sighted).toBe(true)
     expect(buildWater(stage, theme, sight?.water).pieces.sighted).toBe(true)

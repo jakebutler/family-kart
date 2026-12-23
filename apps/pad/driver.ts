@@ -36,6 +36,8 @@ export const favorite = saved
 let status: Status | undefined
 let picker: ReturnType<typeof mountPicker> | undefined
 let ask: (look: number) => void = () => {}
+/** Whoever says “Let’s go!” is ready. That saves a new player one more tap. */
+let go: () => void = () => {}
 /** Asked for, and not answered yet. */
 let wanted: { look: number; at: number } | undefined
 let greeted = false
@@ -50,7 +52,7 @@ function taken() {
   return map
 }
 
-function open() {
+function open(first = false) {
   if (picker || !status) return
   panel.hidden = false
   picker = mountPicker(panel, {
@@ -61,7 +63,13 @@ function open() {
       save(look)
       ask(look)
     },
-    done: { label: 'Let’s go!', run: close },
+    done: {
+      label: first ? 'Let’s go!' : 'Done',
+      run() {
+        close()
+        if (first) go()
+      },
+    },
   })
 }
 function close() {
@@ -72,9 +80,10 @@ function close() {
 }
 
 /** `send` puts a wish on its way to the host. */
-export function mountDriver(send: (look: number) => void) {
+export function mountDriver(send: (look: number) => void, ready: () => void) {
   ask = send
-  change.onclick = open
+  go = ready
+  change.onclick = () => open()
 }
 
 /** Takes in who drives, and whether it is Christmas. Call it before drawing. */
@@ -84,7 +93,10 @@ export function driverStatus(state: Status, connected: boolean) {
   if (season.on !== !!state.holiday) {
     season.on = !!state.holiday
     // The first status names the season before there is any photo.
-    if (greeted) void studio().then((s) => s.redress())
+    if (greeted)
+      studio()
+        .then((s) => s.redress())
+        .catch(() => {})
   }
   document.body.classList.toggle('holiday', season.on)
   const free = connected && state.phase === 'lobby' && !!state.looks
@@ -95,10 +107,10 @@ export function driverStatus(state: Status, connected: boolean) {
   }
   // The first thing a new player does.
   if (!greeted) {
-    greeted = true
     const mine = saved()
-    if (mine === undefined || taken().has(driverOf(mine))) open()
+    if (mine === undefined || taken().has(driverOf(mine))) open(true)
     else void portraits()
+    greeted = true
   }
   const now = crew[state.seat]
   if (wanted) {
@@ -114,6 +126,10 @@ export function driverStatus(state: Status, connected: boolean) {
 
 const studio = () => import('../../packages/view/cast/studio')
 async function portraits() {
-  const { takePhotos } = await studio()
-  takePhotos([crew[status?.seat ?? 0]])
+  try {
+    const { takePhotos } = await studio()
+    takePhotos([crew[status?.seat ?? 0]])
+  } catch {
+    /* The drawing stays. */
+  }
 }

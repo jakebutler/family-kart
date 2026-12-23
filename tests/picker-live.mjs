@@ -1,0 +1,109 @@
+// Run after npm run build. A phone that joins for the first time must get its
+// driver picker, whatever goes wrong with the 3D or with the TV.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright'
+import { takeTurn } from '../tools/turn.mjs'
+
+const port = Number(process.env.E2E_PORT ?? 3236)
+const base = 'http://127.0.0.1:' + port
+const out = 'test-results/picker'
+await mkdir(out, { recursive: true })
+const server = spawn(process.execPath, ['dist/server.mjs'], {
+  env: { ...process.env, PORT: String(port), KART_PREVIEW: '0' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+})
+await once(server.stdout, 'data')
+await takeTurn()
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+  args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
+})
+const errors = []
+
+try {
+  const tv = await browser.newPage({ viewport: { width: 640, height: 360 } })
+  tv.setDefaultTimeout(90000)
+  await tv.goto(base + '/host/')
+  await tv.locator('#garage:enabled').waitFor()
+  const code = (await tv.locator('#code').textContent()).trim()
+
+  /** A phone that nobody has played on. */
+  async function phone(spoil) {
+    const context = await browser.newContext({
+      viewport: { width: 667, height: 375 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    const page = await context.newPage()
+    page.setDefaultTimeout(30000)
+    page.on('pageerror', (e) => errors.push(e.message))
+    await spoil?.(page)
+    await page.goto(base + '/pad/?room=' + code)
+    return page
+  }
+  /** Ten names and ten faces, and a big one on the stand. */
+  async function complete(page) {
+    await page.locator('#driverPicker .picker-faces').waitFor()
+    assert.equal(await page.locator('.picker-faces b').count(), 10)
+    assert.equal(await page.locator('.picker-faces svg.portrait').count(), 10)
+  }
+
+  // The TV builds a course and hears nothing for a long while.
+  const nap = tv.evaluate(() => {
+    const until = performance.now() + 20000
+    while (performance.now() < until);
+  })
+  const patient = await phone()
+  await patient.locator('#join', { hasText: 'Waiting for the TV' }).waitFor()
+  await nap
+  await complete(patient)
+  console.log('The picker opened after the TV had been busy for 20 s')
+  await patient.close()
+
+  // No 3D at all.
+  const flat = await phone((page) =>
+    page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+        return kind.startsWith('webgl') ? null : get.call(this, kind, ...rest)
+      }
+    }),
+  )
+  await complete(flat)
+  await flat.locator('.stand-flat svg.portrait').waitFor()
+  await flat.tap('[data-driver="6"]')
+  await flat.locator('.stand-flat svg[data-look="60"]').waitFor()
+  await flat.screenshot({ path: out + '/no-3d.png' })
+  await flat.tap('.picker-done')
+  await flat.locator('#ready').waitFor()
+  console.log('The picker works without 3D')
+  await flat.close()
+
+  // The code for the photos never comes.
+  const slow = await phone((page) =>
+    page.route(/\/assets\/studio-.*\.js/, () => {}),
+  )
+  await complete(slow)
+  await slow.tap('[data-driver="7"]')
+  await slow
+    .locator('.picker-faces [data-driver="7"][aria-pressed=true]')
+    .waitFor()
+  await slow.screenshot({ path: out + '/no-photos.png' })
+  console.log('The picker works before the photos come')
+  await slow.close()
+
+  // And on a good day, the kart turns on its stand.
+  const good = await phone()
+  await complete(good)
+  await good.locator('.stand-flat').waitFor({ state: 'hidden' })
+  await good.locator('.picker-faces svg.portrait image').first().waitFor()
+  await good.screenshot({ path: out + '/with-3d.png' })
+  assert.deepEqual(errors, [])
+  console.log('The photos and the turning kart follow')
+} finally {
+  await browser.close()
+  server.kill()
+}

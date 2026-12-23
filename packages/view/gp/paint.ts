@@ -99,22 +99,64 @@ export const RICH_TINT = `
   float close = 1.0 - smoothstep(14.0, 60.0, eye);
   vec2 push = vec2(0.0);
   vec3 c = diffuseColor.rgb;
+  // On the road: metres along and across it, and its best line.
+  bool paved = vLane.y > 4.0 && flat_ && (vFx.w <= 0.0 || vFx.w > 0.5);
+  bool laid = vLane.y > 1604.0;
+  float s = vLane.y - (laid ? 1608.0 : 8.0);
+  float lat = vLane.x;
+  vec2 wide = fwidth(vLane) + 1e-4;
+  vec4 way = vec4(0.0);
+  // Metres from the best line, how much wheels wear this spot, and to the edge.
+  float off = 0.0, worn = 0.0, hard = 0.0, edge = 9.0;
+  float rubber = 0.0;
+  if (paved) {
+    way = wayAt(s, 0.0);
+    vec4 to = wayAt(s, 1.0);
+    to.xy = normalize(to.xy);
+    hard = to.z;
+    along = vec3(to.x, 0.0, to.y);
+    across = vec3(-to.y, 0.0, to.x);
+    off = lat - way.z;
+    worn = hard * exp(-off * off * 0.12);
+    if (!laid) edge = min(way.x + lat, way.y - lat);
+    if (kind < 0.5 || kind > 2.5 && kind < 10.5) rubber = hard * rubberOn(s, lat, way, wide);
+  }
   if (kind < 0.5 || kind > 5.5 && kind < 6.5) {
-    // Asphalt: chips of stone, worn patches, tar-filled cracks.
+    // Asphalt: chips of stone and worn patches.
     vec4 far = texture2D(uNoise, q * 0.043);
     vec4 r = texture2D(uRelief, q * 0.62);
     float chips = texture2D(uNoise, q * 0.55).r;
-    c *= 1.0 + (chips - 0.5) * 0.62 * (0.35 + 0.65 * close) + (far.g - 0.5) * 0.3;
-    float lines = texture2D(uRelief, q * 0.021 + far.rg * 0.012).b;
-    c *= 1.0 - 0.3 * (1.0 - smoothstep(0.012, 0.05, lines)) * smoothstep(0.5, 0.7, far.g);
-    push = (r.rg - 0.5) * 0.5 * close;
+    float grit = texture2D(uRelief, q * 0.83).a;
+    float pale = smoothstep(0.24, 0.34, dot(c, vec3(0.3, 0.59, 0.11)));
+    c *= 1.0 + ((chips - 0.5) * 0.3 + (grit - 0.5) * 0.34 * close) * (1.0 - 0.55 * pale) + (far.g - 0.5) * 0.2;
+    c *= 1.0 + 0.55 * smoothstep(0.86, 1.0, grit) * close * (1.0 - 0.7 * pale);
+    push = (r.rg - 0.5) * 0.4 * close;
+    if (paved) {
+      vec3 sheet = c;
+      // Concrete is poured in slabs. Asphalt cracks, and tar mends it.
+      float lanes = max(1.0, floor((way.x + way.y) / 4.4));
+      float strip = (way.x + way.y) / lanes;
+      float slab = hash11(floor(s / 5.0) + 31.0 * floor((lat + way.x) / strip));
+      float joint = max(seam(s, 5.0, 0.022, wide.y), seam(lat + way.x, strip, 0.02, wide.x));
+      float soft = max(seam(s, 5.0, 0.12, 0.3 + wide.y), seam(lat + way.x, strip, 0.12, 0.3 + wide.x));
+      vec3 poured = c * (0.96 + 0.08 * slab) * (1.0 - 0.14 * soft * far.g) * (1.0 - 0.5 * joint);
+      vec2 tar = tarOn(s, lat, way, wide, far.g);
+      c *= 1.0 - 0.42 * tar.x;
+      c = mix(c, c * 0.55, tar.y);
+      c = mix(c, poured, pale);
+      push *= 1.0 - max(tar.x, 0.6 * rubber);
+      coat += 0.25 * tar.x * (1.0 - pale);
+      // Dust gathers where no wheel goes.
+      float swept = 1.0 - smoothstep(0.0, 1.5, edge + (chips - 0.5) * 1.4 + (far.g - 0.5) * 1.2);
+      c = mix(c, mix(c, vec3(0.34, 0.29, 0.22), 0.4), swept * (1.0 - 0.5 * pale));
+    }
     roadness = step(0.55, side.y);
     float wet = max(uRain, step(5.5, kind));
     float pool = smoothstep(0.44, 0.6, texture2D(uNoise, q * 0.03).g) * roadness;
     puddle = wet * pool;
     push *= 1.0 - puddle;
     if (wet > 0.0) push += (texture2D(uRelief, q * 0.3 + uTime * 0.05).rg - 0.5) * 0.1 * puddle * uRain;
-    coat = 0.1 * roadness + wet * roadness * (0.3 + 0.7 * pool);
+    coat += 0.1 * roadness + wet * roadness * (0.3 + 0.7 * pool);
     c *= 1.0 - wet * (0.3 + 0.2 * pool) * roadness;
   } else if (kind < 1.5) {
     bool leafy = vFx.x > 0.0 || !flat_;
@@ -139,23 +181,78 @@ export const RICH_TINT = `
       push = (r.rg - 0.5) * 1.1 + (texture2D(uRelief, t * 0.83).rg - 0.5) * 0.9 * close;
     }
   } else if (kind < 2.5) {
-    // Rock: strata, cracks and sun-bleached edges.
-    vec4 r = texture2D(uRelief, q * vec2(0.038, 0.06) + (texture2D(uNoise, q * 0.02).rg - 0.5) * 0.25);
     vec4 fine = texture2D(uRelief, q * 0.34);
-    float bands = texture2D(uNoise, q * vec2(0.045, 0.085)).b * 0.6 + texture2D(uNoise, q * 0.27).b * 0.4;
-    // Trodden ground has pebbles and ruts where a cliff has cracks.
+    // Trodden ground has pebbles where a cliff has layers.
     float floor_ = smoothstep(0.72, 0.92, side.y);
-    // Cracks open and close along their length.
-    float gape = smoothstep(0.42, 0.7, texture2D(uNoise, q * 0.047 + 0.4).g);
-    float crack = (1.0 - smoothstep(0.0, 0.03 + 0.1 * gape, r.b)) * gape * (1.0 - floor_);
     vec4 grit = texture2D(uRelief, q * 0.85);
-    r.b = mix(r.b, 0.5, floor_);
-    c *= 1.0 + floor_ * ((texture2D(uNoise, q * 0.5).r - 0.5) * 0.5 + (0.24 * smoothstep(0.3, 0.75, grit.b) - 0.08) * close);
-    r.rg = mix(r.rg, mix(vec2(0.5), grit.rg, 0.5 * close), floor_);
-    c *= 0.86 + (bands - 0.5) * 0.85 + 0.2 * smoothstep(0.2, 0.7, r.b);
-    c *= 1.0 - 0.55 * crack;
-    c = mix(c, c * vec3(1.16, 1.03, 0.86), smoothstep(0.4, 0.75, texture2D(uNoise, q * 0.013).g));
-    push = (r.rg - 0.5) * 1.5 + (fine.rg - 0.5) * 1.1 * close;
+    vec3 earth = c * (0.96 + (texture2D(uNoise, q * 0.5).r - 0.5) * 0.5 + (0.24 * smoothstep(0.3, 0.75, grit.b) - 0.08) * close
+      + (texture2D(uNoise, q * 0.045).b - 0.5) * 0.3);
+    push = (grit.rg - 0.5) * 0.75 * close + (fine.rg - 0.5) * 0.7;
+    if (floor_ < 1.0) {
+      // Rock lies in layers: level, a little bent, each split by its own cracks.
+      float x = side.x > side.z ? vPlace.z : vPlace.x;
+      float y = vPlace.y + x * 0.05 + (texture2D(uNoise, vec2(x * 0.009, vPlace.y * 0.012)).g - 0.5) * 3.2
+        + (texture2D(uNoise, vec2(x * 0.05, vPlace.y * 0.04)).g - 0.5) * 0.3;
+      // Thick ones and thin ones.
+      y += sin(y * 0.9) * 0.55 + sin(y * 0.37) * 0.8;
+      float t = y / 1.7;
+      float id = floor(t);
+      float f = t - id;
+      float thin = fwidth(t) + 0.01;
+      float clear = 1.0 - smoothstep(0.25, 0.8, thin);
+      float tone = hash11(id);
+      float bands = texture2D(uNoise, vec2(x * 0.012, y * 0.042)).b;
+      float grain = texture2D(uNoise, vec2(x * 0.05, y * 0.21)).b;
+      // The gap below a layer is dark, and its upper edge catches the light.
+      float gape = smoothstep(0.3, 0.62, texture2D(uNoise, vec2(x * 0.043, id * 0.37)).g);
+      float gap = (1.0 - smoothstep(0.02, 0.07 + 0.05 * gape + thin, f)) * (0.12 + 0.88 * gape) * clear;
+      float lip = smoothstep(0.8, 0.98, f) * clear;
+      // Cracks run down from layer to layer, and now and then through several.
+      float w = 2.0 + 3.4 * tone;
+      float g = x / w + tone * 9.0 + (texture2D(uNoise, vec2(x * 0.1, vPlace.y * 0.16)).g - 0.5) * 0.42;
+      float block = hash11(id + floor(g) * 13.0);
+      float split_ = seam(g * w, w, 0.02 + 0.035 * gape, fwidth(g) * w) * step(0.35, block);
+      float cleft = abs(texture2D(uNoise, vec2(x * 0.031, vPlace.y * 0.0042)).g - 0.5);
+      cleft = (1.0 - smoothstep(0.004, 0.011 + 0.0015 * eye * 0.1, cleft)) * close;
+      vec3 cliff = c * (0.9 + 0.26 * (tone - 0.5) * clear + 0.12 * (block - 0.5) * clear
+        + (bands - 0.5) * 0.5 + (grain - 0.5) * 0.34 + 0.14 * lip);
+      cliff *= 1.0 - 0.5 * max(gap, max(split_ * 0.9, cleft));
+      cliff = mix(cliff, cliff * vec3(1.16, 1.03, 0.86), smoothstep(0.4, 0.75, texture2D(uNoise, q * 0.013).g));
+      earth = mix(cliff, earth, floor_);
+      push = mix(vec2(0.0, (gap - lip) * 0.55) + (fine.rg - 0.5) * (0.5 + 0.8 * close), push, floor_);
+    }
+    c = earth;
+    if (paved) {
+      // Packed earth where karts go, loose stones beside it.
+      float few = texture2D(uNoise, q * 0.11).g;
+      float loose = clamp(1.1 - 1.2 * worn, 0.0, 1.0);
+      vec4 pebble = texture2D(uRelief, q.yx * 0.27 + 0.2);
+      float stone = smoothstep(0.55, 0.75, pebble.b) * smoothstep(0.52, 0.66, few * 0.7 + 0.3 * loose) * close;
+      c *= 1.0 - 0.1 * worn;
+      c = mix(c, c * 1.22 + 0.02, stone);
+      push = push * (1.0 - 0.65 * worn) + (pebble.rg - 0.5) * 1.6 * stone;
+    }
+  } else if (kind < 3.5 && paved) {
+    // Boards across the road, each with its own tone, grain and nails.
+    float row = s / 0.46;
+    float id = floor(row);
+    float shift = hash11(id);
+    float col = lat / 3.8 + shift * 5.0;
+    float board = hash11(id * 1.31 + floor(col) * 17.0);
+    float clear = 1.0 - smoothstep(0.3, 0.9, wide.y / 0.46);
+    float grain = texture2D(uNoise, vec2(s * 0.31 + board, lat * 0.055 + board * 7.0)).a;
+    float knots = texture2D(uNoise, vec2(s * 0.9 + board * 3.0, lat * 0.12)).a;
+    c *= 1.0 + clear * (0.34 * board - 0.17);
+    c = mix(c, c * vec3(1.07, 0.98, 0.88), clear * (hash11(board * 91.0) - 0.3));
+    c *= 1.0 + (grain - 0.5) * 0.36 * (0.4 + 0.6 * clear) + (knots - 0.5) * 0.26 * close;
+    float gap = max(seam(s, 0.46, 0.014, wide.y), seam(col * 3.8, 3.8, 0.012, wide.x) * clear);
+    float bevel = seam(s, 0.46, 0.035, 0.04 + wide.y) * clear;
+    c *= 1.0 - 0.62 * gap - 0.12 * bevel;
+    vec2 nail = vec2(abs(fract(row) - 0.5) * 0.46 - 0.13, 1.9 - abs(fract(col) - 0.5) * 3.8 - 0.09);
+    float dots = 1.0 - smoothstep(0.012, 0.022 + wide.x, length(nail));
+    c *= 1.0 - 0.5 * dots * close * step(wide.x, 0.02);
+    push = vec2((fract(row) - 0.5) * bevel * 0.9, (knots - 0.5) * 0.25 * close);
+    coat = 0.08 + 0.05 * worn;
   } else if (kind < 3.5) {
     float g = texture2D(uNoise, q * 0.085).a * 0.5 + texture2D(uNoise, q * 0.31).a * 0.5;
     float pores = texture2D(uNoise, q * 0.93).a;
@@ -167,6 +264,16 @@ export const RICH_TINT = `
     float g = texture2D(uNoise, q * 0.05).g;
     c *= 1.0 + (g - 0.5) * 0.1;
     coat = 0.1;
+    if (paved && !laid && way.x > 0.0) {
+      // A painted floor: joints, scuffs and a dull film of dust.
+      float lanes = max(1.0, floor((way.x + way.y) / 4.4));
+      float strip = (way.x + way.y) / lanes;
+      float joint = max(seam(s, 5.0, 0.018, wide.y), seam(lat + way.x, strip, 0.016, wide.x));
+      float soft = max(seam(s, 5.0, 0.1, 0.3 + wide.y), seam(lat + way.x, strip, 0.1, 0.3 + wide.x));
+      float scuff = texture2D(uNoise, vec2(s * 0.021, lat * 0.13)).g;
+      float dust = texture2D(uNoise, q * 0.6).r;
+      c *= 1.0 - hard * (0.34 * joint + 0.12 * soft + 0.16 * smoothstep(0.45, 0.8, scuff) - 0.1 * (dust - 0.5) * close);
+    }
   } else if (kind < 5.5) {
     // Snow and frost: soft drifts, blue hollows, sparks of light.
     vec4 r = texture2D(uRelief, q * 0.05);
@@ -248,6 +355,41 @@ export const RICH_TINT = `
     c *= 1.0 + (texture2D(uNoise, q * 0.05).g - 0.5) * 0.08;
     coat = facing.y > 0.9 ? 0.5 : 0.1;
   }
+  if (paved) {
+    // Loose ground keeps the ruts of two lanes of karts.
+    if (kind > 0.5 && kind < 2.5 || kind > 10.5 && kind < 11.5) {
+      vec4 bend = texture2D(uNoise, vec2(s * 0.007, 0.4));
+      vec2 x = vec2(off + (bend.g - 0.5) * 1.5, off + (way.z > 0.0 ? 3.1 : -3.1) + (bend.r - 0.5) * 2.4);
+      vec2 y = abs(x) - 0.62;
+      float rough = texture2D(uNoise, vec2(s * 0.03, lat * 0.24)).g;
+      vec2 rut = exp(-y * y * 13.0) * vec2(1.0, 0.6) * smoothstep(0.1, 0.55, vec2(rough, 1.0 - rough) + vec2(0.35, 0.0));
+      float deep = kind < 1.5 ? 0.5 : 1.0;
+      c *= 1.0 - deep * (0.24 * max(rut.x, rut.y) + 0.05 * worn);
+      push.y += dot(y * sign(x) * rut, vec2(1.0)) * 3.4 * deep;
+      // Waves that brakes push up.
+      push.x += cos(s * 8.0 + bend.a * 6.0 + lat * 0.4) * way.w * worn * 0.3 * close * deep;
+      // Treads, right in front of the lens.
+      push.x += sin(s * 34.0 + abs(y.x) * 24.0) * rut.x * 0.35 * deep * (1.0 - smoothstep(0.05, 0.12, wide.y));
+    }
+    float bite = kind < 0.5 || kind > 5.5 && kind < 6.5 ? 1.0 : kind > 2.5 && kind < 3.5 ? 0.55 : 0.4;
+    c *= 1.0 - 0.72 * rubber * bite;
+    coat += 0.06 * rubber;
+    if (!laid) {
+      vec4 bank = wayAt(s, lat < 0.0 ? 2.0 : 3.0);
+      if (bank.a > 0.0 && edge < 2.0) {
+        float tuft = texture2D(uNoise, q * 0.21).g * 0.55 + texture2D(uNoise, q * 0.77).g * 0.45;
+        float creep = bank.a * smoothstep(0.0, 0.12, tuft - 0.3 - edge * 0.42);
+        c = mix(c, bank.rgb * (0.55 + 0.75 * tuft), creep);
+        push = mix(push, (texture2D(uRelief, q * 0.6).rg - 0.5) * 1.4, creep);
+        coat *= 1.0 - creep;
+      }
+    }
+    vec4 dirt = wayAt(s, 4.0);
+    if (dirt.a > 0.0) {
+      float streak = texture2D(uNoise, vec2(s * 0.017, lat * 0.33)).g * 0.6 + texture2D(uNoise, q * 0.3).g * 0.4;
+      c = mix(c, dirt.rgb * (0.75 + 0.5 * streak), smoothstep(0.62, 0.3, streak + 0.42 - 0.72 * dirt.a * (0.5 + 0.5 * worn)) * 0.8);
+    }
+  }
   if (uFrost > 0.0 && (kind < 9.5 || kind > 10.5) && vFx.w <= 0.5) {
     float patchy = texture2D(uNoise, q * 0.023 + 0.2).g * 0.4
       + texture2D(uNoise, vec2(q.x * 0.8 + q.y * 0.6, q.y * 0.8 - q.x * 0.6) * 0.09).g * 0.35
@@ -261,6 +403,7 @@ export const RICH_TINT = `
     else if (kind > 1.5 && kind < 2.5) white *= 1.0 - 0.6 * smoothstep(0.85, 0.96, facing.y);
     if (uOpenOn > 0.5) white *= 1.0 - smoothstep(1.5, 4.0,
       texture2D(uOpen, (vPlace.xz - uOpenBox.xy) * uOpenBox.zw).r - vPlace.y);
+    if (paved) white *= 1.0 - 0.75 * exp(-off * off * 0.09);
     c = mix(c, RIME * (0.86 + 0.2 * patchy), white);
     sparkle = max(sparkle, white * 0.9);
     through *= 1.0 - white;

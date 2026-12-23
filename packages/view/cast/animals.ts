@@ -32,7 +32,7 @@ function trunk(f: Figure, wear: Wear, tall = 0.5) {
         [0, tall * 0.72, -0.02, w * 0.84, d * 0.84],
         [0, tall * 0.96, -0.05, w * 0.5, d * 0.56],
       ],
-      { steps: 9, sides: 18 },
+      { steps: 9, sides: 15 },
     )
   })
 }
@@ -75,6 +75,7 @@ export function patch(
     1,
     size,
     turn,
+    true,
   )
 }
 
@@ -865,7 +866,7 @@ export const loaf: Animal = (seat, wear) => {
       0.56,
       0.64,
       undefined,
-      1.4,
+      1.2,
     )
     // Two chins and a cushion on either side.
     c.ball(cream, 0, 0.64, -0.3, 0.36, 0.2, 0.26)

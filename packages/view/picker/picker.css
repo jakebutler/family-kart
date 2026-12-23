@@ -242,6 +242,10 @@
     Barlow,
     sans-serif;
 }
+.picker-outfits button:nth-last-child(3):first-child .picker-face,
+.picker-outfits button:nth-last-child(3):first-child ~ button .picker-face {
+  width: calc(44 * var(--u));
+}
 @media (prefers-reduced-motion: reduce) {
   .picker button {
     transition: none;

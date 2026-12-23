@@ -91,7 +91,7 @@ await rehearse('setup-live', '', async ({ tv, phone, out }) => {
       await tv.locator('#director').click()
     await tv.locator('#apply').click()
     await tv.locator('#course', { hasText: name }).waitFor()
-    await tv.locator('#seat0 strong', { hasText: 'Connected' }).waitFor()
+    await tv.locator('#seat0 strong', { hasText: 'Getting ready' }).waitFor()
     assert.equal(await tv.locator('#code').textContent(), code)
     assert.equal(await phone.locator('#seat').textContent(), 'Player 1')
     assert(await tv.locator('#start').isDisabled())

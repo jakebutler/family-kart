@@ -5,7 +5,7 @@ import { buildOf } from '../packages/contracts/crew'
 import { KART_SCALE } from '../packages/gp/stats'
 import { withDetail } from '../packages/view/geometry'
 import { buildGpKart } from '../packages/view/gp/karts'
-import { buildKart } from '../packages/view/kart'
+import { buildKart, type Mood } from '../packages/view/kart'
 
 const canvas = document.createElement('canvas')
 document.body.append(canvas)
@@ -41,10 +41,7 @@ const VIEWS: Record<string, [number, number, number, number, number]> = {
   sky: [1.6, 2.6, 8, 1.8, 36],
 }
 /** What a driver is doing: speed, turn, boost and mood. */
-const ACTS: Record<
-  string,
-  [number, number, boolean, { joy?: number; woe?: number; air?: number }]
-> = {
+const ACTS: Record<string, [number, number, boolean, Mood]> = {
   idle: [0, 0, false, {}],
   drive: [15, 0, false, {}],
   left: [15, -0.5, false, {}],
@@ -52,6 +49,8 @@ const ACTS: Record<
   joy: [6, 0, false, { joy: 1 }],
   woe: [2, 0, false, { woe: 1 }],
   boost: [22, 0, true, {}],
+  back: [18, 0, false, { look: 1.9 }],
+  aside: [18, 0, false, { look: -1.4 }],
   fly: [18, 0, false, { air: 1 }],
 }
 

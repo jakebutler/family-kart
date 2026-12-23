@@ -49,6 +49,11 @@ export const lit = {
   uLampHue: { value: null as T.Texture | null },
   uLampAim: { value: null as T.Texture | null },
   uLampBox: { value: new T.Vector4(0, 0, 1, 1) },
+  /** Headlights of the four karts: place and power, then direction. */
+  uBeam: { value: [0, 1, 2, 3].map(() => new T.Vector4()) },
+  uBeamTo: { value: [0, 1, 2, 3].map(() => new T.Vector3()) },
+  /** The road by station: see `way.ts`. */
+  uWay: { value: null as T.Texture | null },
   /** Small bumps: slope in x and y, cells, speckle. */
   uRelief: { value: null as T.Texture | null },
 }
@@ -75,22 +80,39 @@ const vec3 RIME = vec3(0.74, 0.82, 1.0);
 float frostOn(float up, float patchy) {
   return smoothstep(0.12, 0.72, up) * 0.9 * smoothstep(-0.2, 0.24, uFrost * 0.86 - patchy);
 }
+uniform vec4 uBeam[4];
+uniform vec3 uBeamTo[4];
+/** What the headlights of karts throw on a point with this normal. */
+vec3 beamAt(vec3 p, vec3 n) {
+  float sum = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec3 to = p - uBeam[i].xyz;
+    float d = length(to);
+    if (d > 32.0) continue;
+    to /= max(d, 0.01);
+    float cone = smoothstep(0.82, 0.97, dot(to, uBeamTo[i]));
+    sum += uBeam[i].w * cone * (0.6 + 0.4 * max(0.0, -dot(n, to)))
+      * (1.0 - smoothstep(12.0, 32.0, d)) / (1.0 + d * 0.05);
+  }
+  return vec3(1.0, 0.86, 0.62) * sum * uNight;
+}
 #ifdef LAMPS
 uniform sampler2D uLampHue, uLampAim;
 uniform vec4 uLampBox;
-/** Light that lamps throw on a point with this normal. */
+/** Light that lamps and headlights throw on a point with this normal. */
 vec3 lampAt(vec3 p, vec3 n) {
   if (uNight < 0.01) return vec3(0.0);
+  vec3 beam = beamAt(p, n);
   vec2 q = (p.xz - uLampBox.xy) * uLampBox.zw;
   vec3 hue = texture2D(uLampHue, q).rgb;
-  if (hue.r + hue.g + hue.b < 0.004) return vec3(0.0);
+  if (hue.r + hue.g + hue.b < 0.004) return beam;
   // aim: metres to the lamps in x and z, their height and their reach.
   vec4 aim = texture2D(uLampAim, q);
   float rise = aim.z - p.y;
   float gone = rise / max(aim.w, 1.0);
   vec3 to = normalize(vec3(aim.x, rise + 0.6, aim.y));
   float turn = 0.32 + 0.68 * max(0.0, dot(n, to));
-  return hue * turn * max(0.0, 1.0 - gone * gone) * uNight;
+  return beam + hue * turn * max(0.0, 1.0 - gone * gone) * uNight;
 }
 /** Lamps mirrored in a wet floor, drawn out toward the eye. */
 vec3 lampGleam(vec3 p, vec3 ray) {
@@ -104,7 +126,7 @@ vec3 lampGleam(vec3 p, vec3 ray) {
   return sum * uNight;
 }
 #else
-vec3 lampAt(vec3 p, vec3 n) { return vec3(0.0); }
+vec3 lampAt(vec3 p, vec3 n) { return uNight < 0.01 ? vec3(0.0) : beamAt(p, n); }
 vec3 lampGleam(vec3 p, vec3 ray) { return vec3(0.0); }
 #endif
 /** The sky in this direction. */
