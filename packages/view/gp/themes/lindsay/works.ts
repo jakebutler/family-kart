@@ -1250,7 +1250,10 @@ function apron(stage: Stage) {
     return lats.map((lat) => {
       const x = p.x - p.nx * lat
       const z = p.z - p.nz * lat
-      return [x, Math.min(land.height(x, z), 1.05) - 0.12, z] as const
+      // Below the slide where that dips into the canal, or it hides the water.
+      const over = Math.abs(lat) <= reach(p, Math.sign(lat) || 1) + 1
+      const top = Math.min(land.height(x, z), 1.05, over ? p.y - 0.3 : 9)
+      return [x, top - 0.12, z] as const
     })
   }
   for (let s = 732; s < 768; s += 6) {
