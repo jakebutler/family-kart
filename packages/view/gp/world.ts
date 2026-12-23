@@ -170,7 +170,8 @@ const LIGHT = `
 #include <emissivemap_fragment>
 totalEmissiveRadiance += glowing;
 // Glowing paint burns brighter once the sun is down.
-if (vFx.w > 0.5) totalEmissiveRadiance += diffuseColor.rgb * (vFx.w - 0.5) * (2.0 + 4.0 * uNight);
+if (vFx.w > 0.5) totalEmissiveRadiance += diffuseColor.rgb * (vFx.w - 0.5)
+  * (vFx.z > 0.92 ? 3.2 : 2.0 + 4.0 * uNight);
 else if (vFx.w > 0.0) {
   float deep = clamp(-vPlace.y / 8.0, 0.0, 1.0);
   if (vPlace.y < 0.0) {

@@ -18,6 +18,8 @@ import * as T from 'three'
  * - `foam` white water that comes and goes: a strip along a shore
  * - `stucco` rough plaster for walls
  * - `gloss` lacquer: cars, ships and aircraft
+ * - `room` the inside of a building. Floors are polished, and its `glow` is
+ *   as strong by day as at night, because lamps there never go out
  *
  * `glow` works with every kind, and is three times as strong at night.
  */
@@ -37,6 +39,7 @@ export const KIND = {
   foam: 12,
   stucco: 13,
   gloss: 14,
+  room: 15,
 } as const
 
 export function hash(n: number) {
