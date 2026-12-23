@@ -11,6 +11,16 @@ const inviteSeconds = 15 * 60
 const roomPattern = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/
 const headerPattern = /^[a-z0-9-]{1,64}$/
 
+// A host key may be a short phrase. Phones capitalize and add spaces, so
+// neither matters.
+const shortestKey = 6
+function plainKey(text: string) {
+  return text.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+}
+// Wrong keys a minute from everyone together. An address can be forged, so
+// the limit for each visitor cannot protect a short key alone.
+const wrongKeys = 60
+
 type Role = 'host' | 'invite' | 'racer'
 type Pass = { role: Role; room: string; id: string; until: number }
 type ActiveRoom = { owner: string; id: string; timeout?: NodeJS.Timeout }
@@ -37,9 +47,16 @@ export function remoteMode() {
     KART_CLIENT_IP_HEADER: ipHeader = 'x-real-ip',
   } = process.env
   if (origin === undefined && key === undefined) return
-  if (!origin || !key || KART_PREVIEW === '1' || !/^[a-f0-9]{64}$/.test(key))
+  if (!origin || !key || KART_PREVIEW === '1')
     throw Error(
-      'Remote mode requires KART_REMOTE_ORIGIN, a random 64-character lowercase hex KART_HOST_KEY, and no preview mode.',
+      'Remote mode requires KART_REMOTE_ORIGIN, KART_HOST_KEY, and no preview mode.',
+    )
+  const size = plainKey(key).length
+  if (size < shortestKey || size > 128)
+    throw Error(
+      'KART_HOST_KEY needs ' +
+        shortestKey +
+        ' to 128 characters, not counting spaces.',
     )
   const url = new URL(origin)
   if (url.protocol !== 'https:' || url.origin !== origin)
@@ -55,13 +72,27 @@ export class RemoteAccess {
   private readonly rooms = new Map<string, ActiveRoom>()
   private readonly secret = randomBytes(32)
   private readonly failed = new Map<string, { count: number; until: number }>()
+  private wrong = { count: 0, until: 0 }
+  private readonly key: string
   constructor(
     readonly url: URL,
-    private readonly key: string,
+    key: string,
     // Caddy sets x-real-ip. Hosted proxies such as Render's put the visitor
     // first in x-forwarded-for.
     private readonly ipHeader = 'x-real-ip',
-  ) {}
+  ) {
+    this.key = plainKey(key)
+  }
+
+  /** Counts wrong keys. Undefined means that nobody may try for now. */
+  private keyMatches(text: string) {
+    const now = Date.now()
+    if (this.wrong.until <= now) this.wrong = { count: 0, until: now + 60000 }
+    if (this.wrong.count >= wrongKeys) return
+    const ok = equal(plainKey(text), this.key)
+    if (!ok) this.wrong.count++
+    return ok
+  }
 
   // Used only for rate limits: the host key and signed passes guard access.
   clientIp(req: IncomingMessage) {
@@ -156,7 +187,11 @@ export class RemoteAccess {
     }
     const until = Date.now() + sessionSeconds * 1000
     let pass: Pass
-    if (typeof data?.hostKey === 'string' && equal(data.hostKey, this.key)) {
+    const known =
+      typeof data?.hostKey === 'string' && this.keyMatches(data.hostKey)
+    if (known === undefined)
+      return res.writeHead(429, { 'Retry-After': '60' }).end()
+    if (known) {
       pass = {
         role: 'host',
         room: '',
