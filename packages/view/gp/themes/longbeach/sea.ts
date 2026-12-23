@@ -13,16 +13,16 @@ const CELL = 30
 const HOLE = { x0: 120, x1: 270, z0: -150, z1: 30 }
 
 /**
- * Metres of the channel's own water past the road's edge. It starts as narrow
- * as the bow of the ship, so that the white water there has the shape of a
- * splash and not of a slab.
+ * Metres of the channel's own water past the road's edge. Where the bed is
+ * shallow this water is one white slab, so it starts from a point and only where
+ * the bed lies deep. The open sea fills in beside it.
  */
 export function wide(s: number) {
   return s < TAKEN[1][0] - 4 ? open(s) : -narrow(s)
 }
 
 function open(s: number) {
-  const u = Math.sin(clamp((s - SEA0 + 6) / 22, 0.02, 1) * (Math.PI / 2))
+  const u = Math.sin(clamp((s - SEA0 - 4) / 18, 0.02, 1) * (Math.PI / 2))
   return 1.6 - 15.2 * (1 - u)
 }
 
@@ -129,4 +129,4 @@ export function front(sheet: Sheet, stage: Stage) {
 
 /** Foam where karts splash in, and where the wave takes the water up. */
 export const foam = (s: number) =>
-  s < SEA0 + 6 ? 0.34 : s > SEA1 - 16 ? 0.24 : 0
+  s < SEA0 + 16 ? 0.3 : s > SEA1 - 16 ? 0.24 : 0
