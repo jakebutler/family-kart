@@ -282,7 +282,9 @@ export const RICH_NORMAL = `
   normal = normalize((viewMatrix * vec4(solid, 0.0)).xyz);
   sunlit = sunAt(vPlace, facing) * cloudAt(vPlace.xz);
   // A face turned away is in its own shade. Leaves let some light through.
-  if (through < 0.5) sunlit *= smoothstep(0.0, 0.1, dot(facing, uSunDir));
+  // Cliffs that the sun just grazes fade in slowly, or their facets would flash.
+  float graze = vFx.z > 0.09 && vFx.z < 0.16 && facing.y < 0.7 ? 0.5 : 0.1;
+  if (through < 0.5) sunlit *= smoothstep(0.0, graze, dot(facing, uSunDir));
   open = openAt(vPlace);
   if (vPlace.y < 0.0 && vFx.w > 0.0) {
     // Water scatters light into every corner.
