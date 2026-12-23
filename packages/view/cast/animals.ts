@@ -75,6 +75,7 @@ export function patch(
     1,
     size,
     turn,
+    true,
   )
 }
 

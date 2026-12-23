@@ -250,7 +250,10 @@ export class Clay {
     )
   }
 
-  /** The top of an egg, down to `low` on a ball of size 1. */
+  /**
+   * The top of an egg, down to `low` on a ball of size 1. It is a hat with some
+   * room for a head from afar, unless it is `snug`.
+   */
   dome(
     c: Paint,
     x: number,
@@ -261,11 +264,15 @@ export class Clay {
     d: number,
     low = 0,
     turn?: Turn,
+    snug = false,
   ): Clay {
     const r = Math.max(w, h, d)
     if (this.tiny(r)) return this
-    const pen = this.at(x, y, z, turn)
     const cols = grain(r * this.size, 6)
+    // With few corners a hat gets flat sides, and the head would poke through.
+    const room =
+      snug || !partDetail() ? 1 : 0.2 + 0.8 / Math.cos(Math.PI / cols)
+    const pen = this.at(x, y, z, turn, room)
     const end = Math.acos(low)
     const rows = Math.max(2, Math.round((cols * end) / 5.4))
     const unit = [0, 1, 0]
