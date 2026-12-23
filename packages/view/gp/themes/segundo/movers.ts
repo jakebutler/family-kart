@@ -417,6 +417,11 @@ export function stamp(far: boolean) {
 }
 
 const FONT: Record<string, string> = {
+  C: '011100100100011',
+  F: '111100110100100',
+  L: '100100100100111',
+  U: '101101101101111',
+  W: '101101111111101',
   J: '001001001101111',
   T: '111010010010010',
   A: '010101111101101',
@@ -568,6 +573,34 @@ export function rocket(far: boolean) {
       8,
     )
   }).name = 'body'
+  // Three flames in one another, each a joint so that they can flicker. They
+  // hang from the engine and are as tall as a house.
+  const flames: [string, number, number][] = [
+    ['#ff5a1a', 3, 21],
+    ['#ff9a1e', 2.2, 15],
+    ['#fff0a8', 1.4, 9],
+  ]
+  flames.forEach(([color, r, long], i) => {
+    joint(root, 0, 1.7, 0, (b) => {
+      b.glow = 1
+      lathe(
+        b,
+        color,
+        0,
+        0,
+        0,
+        [
+          [0.01, -long],
+          [r * 0.42, -long * 0.72],
+          [r * 0.92, -long * 0.36],
+          [r, -long * 0.16],
+          [r * 0.62, 0],
+        ],
+        far ? 6 : 10,
+      )
+      b.glow = 0
+    }).name = `flame${i}`
+  })
   return root
 }
 
@@ -623,5 +656,70 @@ export function slats(count: number) {
         else b.idx.push(p[0], p[1], p[2], p[0], p[2], p[3])
       }
     }).name = `s${i}`
+  return root
+}
+
+/** A locker that hangs over the aisle, and a case that will not stay in it. */
+export function locker(far: boolean) {
+  const root = joint(null, 0, 0, 0)
+  joint(root, 0, 0, 0, (b) => {
+    b.box('#fff3dc', 0, 1.7, 0, 5.2, 0.3, 2.6)
+    b.box('#efe2c6', 0, 0.7, -1.2, 5.2, 1.9, 0.2)
+    b.box('#efe2c6', 0, -0.2, 0, 5.2, 0.2, 2.6)
+    for (const s of [-1, 1]) {
+      b.box(C.teal, s * 2.6, 0.7, 0, 0.24, 2.1, 2.7)
+      b.box('#5b6675', s * 2, 3.4, 0, 0.16, 3.4, 0.16)
+    }
+    if (far) return
+    b.box('#4aa8e0', -1.6, 0.4, -0.2, 1, 1, 1)
+    b.box('#ff6fa0', 1.7, 0.3, -0.3, 1.1, 0.8, 1)
+  })
+  joint(root, 0, 1.6, 1.32, (b) => {
+    b.box(C.orange, 0, -0.9, 0, 5.1, 1.8, 0.16)
+    b.box('#ffd24a', 0, -1.5, 0.1, 1.2, 0.2, 0.1)
+  }).name = 'lid'
+  joint(root, 0, 0.5, 0, (b) => {
+    b.box('#e5382f', 0, 0.9, 0, 2.1, 1.7, 1)
+    for (const x of [-0.6, 0.6]) b.box('#ffd24a', x, 0.9, 0, 0.26, 1.74, 1.04)
+    b.box('#20262f', 0, 1.86, 0, 0.8, 0.24, 0.2)
+    b.box('#fff3dc', 0, 0.8, 0.52, 0.5, 0.4, 0.05, { z: 0.3 })
+  }).name = 'case'
+  return root
+}
+
+/** Four of them, in step, each under a board. */
+export function surfers(far: boolean) {
+  const root = joint(null, 0, 0, 0)
+  for (let i = 0; i < 4; i++) {
+    const [suit, tone] = [
+      ['#20304a', '#ffd24a'],
+      ['#7c2f5b', '#38c2b0'],
+      ['#1f5f6f', '#ff6fa0'],
+      ['#20304a', '#ff8b3d'],
+    ][i]
+    joint(root, 0, 0, -3.6 + i * 2.4, (b) => {
+      const z = 0
+      for (const s of [-1, 1]) {
+        b.box(suit, s * 0.2, 0.5, z, 0.26, 1, 0.3)
+        b.box('#e9b98f', s * 0.42, 1.95, z, 0.18, 1, 0.2, { z: s * 0.2 })
+      }
+      b.box(suit, 0, 1.35, z, 0.76, 0.8, 0.44)
+      b.box('#e9b98f', 0, 1.98, z, 0.5, 0.5, 0.48)
+      b.box(i % 2 ? '#e2b04a' : '#3a2a20', 0, 2.24, z + 0.06, 0.56, 0.18, 0.56)
+      // The board lies along the way they walk.
+      hull(
+        b,
+        [
+          [-2.5, 0.04, 0.04, 2.76],
+          [-1.7, 0.5, 0.1, 2.64],
+          [0.4, 0.62, 0.12, 2.56],
+          [1.9, 0.3, 0.1, 2.58],
+          [2.2, 0.04, 0.04, 2.6],
+        ],
+        far ? 5 : 9,
+        (j) => (j === 1 ? '#fff8ec' : tone),
+      )
+    }).name = `s${i}`
+  }
   return root
 }

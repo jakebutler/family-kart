@@ -15,6 +15,7 @@ import type { GpCaps } from './quality'
 import type { Shells } from './shells'
 import type { LapSky } from './sky'
 import type { Stage } from './stage'
+import type { Steps } from './steps'
 import type { Sheet } from './water'
 
 /** How a stretch of road is painted. */
@@ -198,7 +199,7 @@ export type Theme = {
    * Everything that moves: hazards, animals, traffic. Best as a generator that
    * yields a name after each model, so that phones are answered meanwhile.
    */
-  cast(stage: Stage, phone: boolean): Cast | Generator<string, Cast>
+  cast(stage: Stage, phone: boolean): Cast | Steps<Cast>
   water?: {
     /** Metres of water past the road's edge. 1.6 if not given. */
     wide?(s: number, side: number): number

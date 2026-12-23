@@ -81,7 +81,7 @@ const mirror = (list: readonly Corner[]) => [
 const RIND = mirror(OUT)
 const LINING = [...mirror(IN)].reverse()
 
-function skin(stage: Stage) {
+function* skin(stage: Stage) {
   const { line } = hangarLine(stage)
   const n = OUT.length - 1
   // Bands of the livery, from the keel up to the crown.
@@ -125,12 +125,12 @@ function skin(stage: Stage) {
   )
   const m = IN.length - 1
   const walls = [
-    '#e9ddc4',
-    '#efe5cf',
-    '#f3ead6',
-    '#f7f0e0',
-    '#fbf5e8',
-    '#fbf5e8',
+    '#ff9a5c',
+    '#ffd2a0',
+    '#ffc163',
+    '#ffeccd',
+    '#fff3dc',
+    '#fff3dc',
     '#fffaf0',
   ]
   loft(
@@ -144,8 +144,8 @@ function skin(stage: Stage) {
       if (row === 1 && k % 2 === 0) return null
       const rib = k % 8 === 7
       if (row === 6) return { color: '#fff3d0', glow: rib ? 0.2 : 0.75 }
-      if (rib) return { color: '#ffb277', glow: 0.36 }
-      return { color: walls[row], glow: 0.34 }
+      if (rib) return { color: '#ff9d5c', glow: 0.42, kind: KIND.room }
+      return { color: walls[row], glow: 0.42, kind: KIND.room }
     },
     { along: line, far: false },
   )
@@ -159,7 +159,8 @@ function skin(stage: Stage) {
       const row = i < m ? i : m * 2 - 1 - i
       return {
         color: row === 1 ? '#bfe3ee' : walls[row],
-        glow: row === 6 ? 0.75 : row === 1 ? 0.5 : 0.34,
+        glow: row === 6 ? 0.75 : row === 1 ? 0.5 : 0.42,
+        kind: row === 6 ? KIND.plain : KIND.room,
       }
     },
     { along: line, near: false },
@@ -189,6 +190,7 @@ function skin(stage: Stage) {
       { along: line },
     )
     // Lockers for hand luggage.
+    yield 'outer skin'
     loft(
       stage,
       TAIL + 6,
@@ -675,7 +677,7 @@ function unit(b: Bag, far: boolean, n: number) {
   b.glow = 0
 }
 
-function galley(stage: Stage) {
+function* galley(stage: Stage) {
   const { seat, line } = hangarLine(stage)
   const s0 = STAIRS - 4
   for (let i = 0; i * 4 < NOSE - s0 - 2; i++) {
@@ -685,6 +687,7 @@ function galley(stage: Stage) {
       unit(b, far, [2, 0, 1, 3, 1, 0, 3][i % 7]),
     )
   }
+  yield 'galley units'
   // The back of the wall, its top and its two ends.
   loft(
     stage,
@@ -737,7 +740,7 @@ function galley(stage: Stage) {
 }
 
 /** Sofas, a bar and lava lamps: the lounge that people still talk about. */
-function lounge(stage: Stage) {
+function* lounge(stage: Stage) {
   const { seat, line } = hangarLine(stage)
   // Its floor runs on to the windows.
   loft(
@@ -764,6 +767,7 @@ function lounge(stage: Stage) {
     () => ({ color: '#d9cdb6', glow: 0.1 }),
     { along: line, far: false },
   )
+  yield 'lounge floor'
   // The end of the deck above the slide.
   stage.stand(seat(NOSE - 1, 7.3, UPPER), (b) =>
     b.box(C.yellow, 0, -0.2, -0.4, 11, 0.5, 0.4),
@@ -857,7 +861,7 @@ export function passenger(
   b.cheer = 0
 }
 
-function cabin(stage: Stage) {
+function* cabin(stage: Stage) {
   const { seat } = hangarLine(stage)
   for (let i = 0; i < 40; i++) {
     const s = TAIL + 6 + i * 2.55
@@ -866,6 +870,7 @@ function cabin(stage: Stage) {
     // Below the lounge nobody would see them.
     if (s < STAIRS + 12)
       stage.stand(seat(s, 11.2, 0.12), (b, far) => row(b, far, i + 7))
+    if (i % 8 === 7) yield 'rows of seats'
   }
   // Lit signs hang across the aisle, and one locker has come open.
   for (const [s, above, below] of [
@@ -957,7 +962,8 @@ function slide(stage: Stage) {
 function weave(stage: Stage) {
   for (let s = TAIL + 4, i = 0; s < NOSE - 3; s += 3, i++) {
     const b = stage.plot.at(s)[0]
-    b.glow = 0.16
+    b.kind = KIND.room
+    b.glow = 0.26
     const lats = s < STAIRS - 6 ? [-4.6, 0, 4.6] : [-4.6]
     for (const lat of lats)
       for (const [r, long, lift, color] of [
@@ -977,21 +983,31 @@ function weave(stage: Stage) {
         ]
         b.idx.push(near, right, ahead, near, ahead, left)
       }
+    b.kind = KIND.plain
     b.glow = 0
   }
 }
 
-export function jumbo(stage: Stage) {
+export function* jumbo(stage: Stage) {
   const { seat } = hangarLine(stage)
   weave(stage)
-  skin(stage)
+  yield 'weave'
+  yield* skin(stage)
+  yield 'skin'
   hood(stage)
+  yield 'hood'
   limbs(stage)
+  yield 'limbs'
   visor(stage)
-  galley(stage)
-  lounge(stage)
-  cabin(stage)
+  yield 'visor'
+  yield* galley(stage)
+  yield 'galley'
+  yield* lounge(stage)
+  yield 'lounge'
+  yield* cabin(stage)
+  yield 'cabin'
   slide(stage)
+  yield 'slide'
   // Light from the ceiling, warm in the cabin and orange in the lounge.
   for (let s = TAIL + 4; s < NOSE; s += 12) {
     stage.lamp(seat(s, -4.4), '#ffd9a0', 11, 1, 6.4)
