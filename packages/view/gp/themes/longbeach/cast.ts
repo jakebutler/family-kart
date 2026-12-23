@@ -1,7 +1,14 @@
 import * as T from 'three'
 import { LIP } from '../../../../gp/courses/longbeach'
 import type { GpHazardPose } from '../../../../gp/types'
-import { type Actor, actor, castRoles, part, type Role } from '../../cast'
+import {
+  type Actor,
+  actor,
+  type Cast,
+  castRoles,
+  part,
+  type Role,
+} from '../../cast'
 import { hash } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
@@ -268,7 +275,7 @@ const RUN = (() => {
   }
 })()
 
-export function cast(stage: Stage, phone: boolean) {
+export function* cast(stage: Stage, phone: boolean): Generator<string, Cast> {
   const { track } = stage
   const all: Actor[] = []
   const add = (
@@ -312,6 +319,7 @@ export function cast(stage: Stage, phone: boolean) {
     drowse(o, f.t)
   }).at.y += 7
 
+  yield 'cast'
   // The wheel over the Pike.
   const hub = stage.sample(WHEEL.s)
   const wheel = add(ferris, WHEEL.r + 4, V(hub.x, hub.y + WHEEL.up, hub.z), 0.5)
@@ -330,6 +338,7 @@ export function cast(stage: Stage, phone: boolean) {
     }
   })
 
+  yield 'cast'
   // What can be seen from everywhere shares one model: two trains that race for
   // ever on the inner track, bulbs that run along the coaster, and the gulls.
   const everywhere = add(
@@ -378,6 +387,7 @@ export function cast(stage: Stage, phone: boolean) {
       part(o, `run${i}`).visible = Math.floor(f.t * 5) % 3 !== i
   })
 
+  yield 'cast'
   // Jojo yawns at the foot of the drop.
   const sleepy = add(
     (far) => yawner(far, dressed.has(track)),
@@ -398,6 +408,7 @@ export function cast(stage: Stage, phone: boolean) {
     part(o, 'ear1').rotation.set(-0.3, 0, -0.5 - sin(t * 1.3) * 0.1)
   })
 
+  yield 'cast'
   // In Julia's shop he tried on the shop.
   const room = stage.sample(FITTING.s)
   const [jx, jy, jz] = off(room, FITTING.lat, FITTING.up)
@@ -415,6 +426,7 @@ export function cast(stage: Stage, phone: boolean) {
     part(him, 'paw1').position.y = 2.02
   })
 
+  yield 'cast'
   // In the wave he surfs just ahead of whoever comes, with two sea lions.
   const gang = add(
     (far) =>
@@ -475,6 +487,7 @@ export function cast(stage: Stage, phone: boolean) {
     }
   })
 
+  yield 'cast'
   // And beside the wreck of the bow he floats, asleep, on a rubber ring.
   const buoy = stage.sample(756)
   const [bx, , bz] = off(buoy, 11.5)
@@ -489,6 +502,7 @@ export function cast(stage: Stage, phone: boolean) {
     drowse(part(o, 'jojo'), f.t * 0.7)
   })
 
+  yield 'cast'
   // Carousel and swings share one model.
   const c0 = spot(stage, CAROUSEL.x, CAROUSEL.n)
   const w0 = spot(stage, SWING.x, SWING.n)
@@ -508,6 +522,7 @@ export function cast(stage: Stage, phone: boolean) {
     for (let i = 0; i < 10; i++) part(o, `seat${i}`).rotation.z = 0.5
   })
 
+  yield 'cast'
   // Ten pins in the middle of the bowl. They fall when the ball comes by, and
   // the machine sets them up again.
   const lane0 = spot(stage, BOWL.x, BOWL.n, { s: 450 })
@@ -536,6 +551,7 @@ export function cast(stage: Stage, phone: boolean) {
     }
   })
 
+  yield 'cast'
   // The marquee, and the record that turns next door.
   const art = front(stage, THEATRE.s, THEATRE.side)
   const disk = front(stage, 53, 1)
@@ -558,6 +574,7 @@ export function cast(stage: Stage, phone: boolean) {
     r.rotation.set(0, 0.8, f.t * 1.4, 'YXZ')
   })
 
+  yield 'cast'
   // The harbor.
   const cop = stage.site(812, 18.8, -4.4)
   const octo = add(octopus, 12, V(cop.x, cop.y, cop.z), 0.3)
@@ -603,6 +620,7 @@ export function cast(stage: Stage, phone: boolean) {
       part(o, `ring${k}`).rotation.y = f.t * (k % 2 ? 0.7 : -0.9)
   })
 
+  yield 'cast'
   // A paddling pool below the flight.
   const under = stage.onRoad(1012, -6)
   const tub = stage.land.height(under.x, under.z) + 1.7
@@ -620,6 +638,7 @@ export function cast(stage: Stage, phone: boolean) {
     part(o, 'blades').rotation.y = f.t * 9
   })
 
+  yield 'cast'
   // Two crabs with a net between them.
   const sides = [1062, 1087].map((s) => stage.site(s, -18.4))
   const team = add(
@@ -657,6 +676,7 @@ export function cast(stage: Stage, phone: boolean) {
     }
   })
 
+  yield 'cast'
   // Gulls wheel over the ship, the beach and the coaster.
   const homes = [V(84, 34, -88), V(90, 26, 92), V(-24, 44, -140)]
   live(everywhere, (o, f) => {
@@ -679,6 +699,7 @@ export function cast(stage: Stage, phone: boolean) {
     }
   })
 
+  yield 'cast'
   // The last lap: the old ship has got under way.
   const foam = add(wake, 84, V(0, 0, 0), 0)
   foam.at.set((STERN + STEM) / 2, 0, -94 + hullMid)
@@ -691,6 +712,7 @@ export function cast(stage: Stage, phone: boolean) {
     part(o, 'bow').scale.y = 1 + sin(f.t * 5) * 0.2
   })
 
+  yield 'cast'
   // And the wave has grown.
   const tube = stage.sample(944)
   const high = add((far) => surge(stage, far), 62, V(0, 0, 0), 0.6)
@@ -699,6 +721,7 @@ export function cast(stage: Stage, phone: boolean) {
     high.live = f.lap >= 3
   })
 
+  yield 'cast'
   // The balloon hangs over the street until it is his turn to come down.
   const hang = stage.sample(84)
   const float = add(balloon, 12, V(0, 0, 0), 0.7)
@@ -721,6 +744,7 @@ export function cast(stage: Stage, phone: boolean) {
     float.at.copy(o.position)
   })
 
+  yield 'cast'
   // Seen from the road these are small, or hidden, from farther away than this.
   const shown: [Actor, number][] = [
     [sleepy, 230],
