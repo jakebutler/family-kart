@@ -455,7 +455,7 @@ export function beach(stage: Stage) {
   })
   stringLights(far, l, r, { sag: 1.2, n: 6, colors: [BUTTER], size: 0.4 })
   signs.add(
-    'LOST: ONE BEACH BALL. HUGE.',
+    'LOST: HUGE BALL',
     { back: '#fff4dc', edge: RED, ink: '#22304f' },
     ...sideOf(stage, 1062, -18, 3),
     9,

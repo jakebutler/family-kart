@@ -21,6 +21,7 @@ import {
 } from './creatures'
 import { dressed } from './festive'
 import { drowse, hat, jojo } from './jojo'
+import { surge } from './surge'
 import { BOWL } from './ground'
 import { spot } from './kit'
 import {
@@ -521,6 +522,14 @@ export function cast(stage: Stage, phone: boolean) {
     part(o, 'run').position.x = -((f.t * 7) % CREST)
     part(o, 'run').position.y = sin(f.t * 3) * 0.1
     part(o, 'bow').scale.y = 1 + sin(f.t * 5) * 0.2
+  })
+
+  // And the wave has grown.
+  const tube = stage.sample(944)
+  const high = add((far) => surge(stage, far), 62, V(0, 0, 0), 0.6)
+  high.at.set(tube.x, 12, tube.z)
+  plays.push((f) => {
+    high.live = f.lap >= 3
   })
 
   // The balloon hangs over the street until it is his turn to come down.

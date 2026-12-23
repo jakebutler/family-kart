@@ -8,7 +8,7 @@ import { ball, pipe } from '../../shapes'
 import { MAT } from './kit'
 
 /** Where the wave starts to rise. */
-const W0 = 890
+export const W0 = 890
 const W1 = LIP + 0.5
 
 type P2 = readonly [lat: number, up: number]
@@ -59,7 +59,7 @@ const BACK: readonly P2[] = [
 ]
 
 /** How far the wave has grown, 0 to 1. */
-const grown = (s: number) => ease(W0 + 4, W0 + 46, s)
+export const grown = (s: number) => ease(W0 + 4, W0 + 46, s)
 
 const mix = (a: P2, b: P2, u: number): P2 => [
   a[0] + (b[0] - a[0]) * u,
@@ -67,7 +67,7 @@ const mix = (a: P2, b: P2, u: number): P2 => [
 ]
 
 /** A point of the hollow. `k` runs from 0 at its foot to 11 at the lip. */
-function face(s: number, k: number, inset = 0): P2 {
+export function face(s: number, k: number, inset = 0): P2 {
   const g = grown(s)
   // The lip comes over last, so that the wave seems to close above you.
   const u = clamp(g * 1.35 - (k / 11) * 0.35, 0, 1)
@@ -106,7 +106,7 @@ const stations = (step: number) => {
 }
 
 type Put = (p: GpSample, q: P2) => [number, number, number]
-const lay: Put = (p, [lat, up]) => {
+export const lay: Put = (p, [lat, up]) => {
   // Level across, whatever the road does.
   const h = Math.hypot(p.nx, p.nz) || 1
   return [p.x - (p.nx / h) * lat, p.y + up, p.z - (p.nz / h) * lat]
@@ -413,7 +413,7 @@ function foam(stage: Stage) {
 }
 
 /** The road between two samples. */
-function between({ track }: Stage, s: number): GpSample {
+export function between({ track }: Stage, s: number): GpSample {
   const n = track.samples.length
   const i = Math.floor(s / 2) % n
   const a = track.samples[i]

@@ -216,53 +216,9 @@ export function row(stage: Stage) {
   stage.stand(art, theatre)
   stage.lamp(art, '#ffd27a', 12, 1.6, 4)
   stage.lamp(art, CYAN, 17, 1.4, 11)
-  // The blade is read from both ends of the street.
-  for (const turn of [0, Math.PI])
-    stage.signs.picture(
-      'blade',
-      4,
-      (c, w, h) => {
-        c.fillStyle = '#22304f'
-        c.fillRect(0, 0, w, h)
-        c.fillStyle = '#ffd66b'
-        c.textAlign = 'center'
-        c.textBaseline = 'middle'
-        c.font = '900 150px "Barlow Condensed", Impact, sans-serif'
-        ;[...'ART'].forEach((l, i) => {
-          c.save()
-          c.translate(w / 2, h * (0.19 + i * 0.31))
-          c.scale(2.9, 1)
-          c.fillText(l, 0, 6)
-          c.restore()
-        })
-      },
-      ...beside(art, 0, 12.4, 0.9, 0.56, turn),
-      1.8,
-      8,
-      { lit: true },
-    )
   julia(stage)
   street(stage)
   behind(stage)
-}
-
-/** A point in a site's own frame, for a sign that looks along the street. */
-function beside(
-  at: { x: number; y: number; z: number; yaw: number },
-  x: number,
-  y: number,
-  z: number,
-  out: number,
-  turn: number,
-): [number, number, number, number] {
-  const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)]
-  const along = x + (turn ? -out : out)
-  return [
-    at.x + c * along - s * z,
-    at.y + y,
-    at.z + s * along + c * z,
-    at.yaw - Math.PI / 2 + turn,
-  ]
 }
 
 const J0 = 38
@@ -547,7 +503,7 @@ export function vote(
   yaw: number,
   s: number,
 ) {
-  stage.signs.picture('mayor', 4, mayor, x, y, z, yaw, 15, 7.5, {
+  stage.signs.picture('mayor', 2, mayor, x, y, z, yaw, 15, 7.5, {
     back: true,
   })
   stage.plot.both(s, (b) => {
@@ -567,7 +523,10 @@ export function vote(
   stage.lamp({ x, y, z }, '#ffe0a8', 10, 1.4, 3)
 }
 
-function mayor(c: CanvasRenderingContext2D, w: number, h: number) {
+function mayor(c: CanvasRenderingContext2D, w: number, high: number) {
+  // Drawn on a square. The board is twice as wide, and so is he.
+  const h = w
+  c.scale(1, high / h)
   c.fillStyle = '#2fb7b4'
   c.fillRect(0, 0, w, h)
   c.fillStyle = '#5fd0c6'

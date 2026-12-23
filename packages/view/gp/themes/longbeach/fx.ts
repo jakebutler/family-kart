@@ -22,6 +22,15 @@ const SMOKE = {
 const FOAM = { ...SPRAY, size: 0.34, life: 1 }
 const BIG = { ...BUBBLE, size: 0.24, life: 1.6 }
 
+/** The sea shines at night where somebody touches it. */
+const SHINE = {
+  ...puff('#2fd8ff', 0.5, 1.5, 0.75),
+  grow: 1.2,
+  fall: -0.15,
+  drag: 1.6,
+}
+const SPARKLE = { ...GLINT, color: '#a8fbff', size: 0.3, life: 0.9, fall: 0 }
+
 /** Metres east of the three funnels, and how high they end. */
 const FUNNELS = [61, 83, 105]
 const TOP = 37
@@ -123,6 +132,22 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
           side * 5,
         )
       }
+      if (last)
+        for (const k of karts) {
+          const wet = k.wrapS > SEA0 && k.wrapS < LIP && k.mode !== 'air'
+          if (!wet || !chance(34 * less, dt)) continue
+          motes.add(SHINE, k.x + r(0.9), k.y + 0.3, k.z + r(0.9), r(), 0.3, r())
+          if (Math.random() < 0.5)
+            motes.add(
+              SPARKLE,
+              k.x + r(1.8),
+              k.y + r(0.8) + 0.6,
+              k.z + r(1.8),
+              r(1.5),
+              r(1),
+              r(1.5),
+            )
+        }
       // Where karts dive in.
       if (near(karts, SEA0 - 40, SEA0 + 20) && chance(18 * less, dt))
         motes.add(

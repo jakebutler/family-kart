@@ -140,26 +140,9 @@ function backbox(stage: Stage) {
   const at = { x: -19, y: 3, z: 74 }
   const yaw = -Math.PI / 2 + 0.1
   const [w, h, up] = [26, 16, 12.5]
-  const cos = Math.cos(yaw)
-  const sin = Math.sin(yaw)
-  for (const k of [0, 1])
-    stage.signs.picture(
-      `glass${k}`,
-      4,
-      (c, cw, ch) => {
-        c.save()
-        c.translate(k ? -cw : 0, 0)
-        glass(c, cw * 2, ch)
-        c.restore()
-      },
-      at.x + cos * (k - 0.5) * (w / 2),
-      at.y + up,
-      at.z + sin * (k - 0.5) * (w / 2),
-      yaw,
-      w / 2,
-      h,
-      { lit: true },
-    )
+  stage.signs.picture('glass', 4, glass, at.x, at.y + up, at.z, yaw, w, h, {
+    lit: true,
+  })
   stage.plot.at(1140).forEach((b, far) => {
     b.place(at.x, at.y, at.z, yaw)
     b.kind = MAT.gloss
@@ -200,7 +183,9 @@ function backbox(stage: Stage) {
   stage.lamp({ x: at.x + 7, y: 3, z: at.z }, '#b26bff', 24, 2, 9)
 }
 
-function glass(c: CanvasRenderingContext2D, w: number, h: number) {
+function glass(c: CanvasRenderingContext2D, wide: number, h: number) {
+  const w = wide * 2
+  c.scale(0.5, 1)
   const sky = c.createLinearGradient(0, 0, 0, h)
   sky.addColorStop(0, '#2a1a6a')
   sky.addColorStop(0.55, '#c2338f')

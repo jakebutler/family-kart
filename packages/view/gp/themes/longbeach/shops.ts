@@ -7,6 +7,7 @@ import {
   CORAL,
   CREAM,
   CYAN,
+  letters,
   MAT,
   NAVY,
   PINK,
@@ -377,12 +378,23 @@ export function theatre(b: Bag, far: boolean) {
       ],
       0.08,
     )
+  // Its letters are read from both ends of the street.
+  b.glow = 0.9
+  for (const side of [-1, 1]) {
+    const from = b.pos.length
+    ;[...'ART'].forEach((c, i) => {
+      if (far) b.box('#ffd66b', 0, 15 - i * 2.7, 0.58, 1.3, 1.9, 0.1)
+      else letters(b, c, '#ffd66b', 0, 13.9 - i * 2.7, 0.6, 2.25, 0.16)
+    })
+    b.rework(from, (v) => v.set(side * v.z, v.y, 0.9 - side * v.x))
+  }
+  b.glow = 0
   // The marquee: a wedge over the pavement, bright below.
   const out: [number, number][] = [
-    [-6.4, 0],
-    [6.4, 0],
-    [5.4, 3.2],
-    [-5.4, 3.2],
+    [-6.5, 0],
+    [6.5, 0],
+    [0.8, 5],
+    [-0.8, 5],
   ]
   const from = b.pos.length
   plate(b, CREAM, out, -5.9, -3.9, WHITE)
@@ -395,20 +407,25 @@ export function theatre(b: Bag, far: boolean) {
       b,
       c,
       [
-        [-6.45, y, 0],
-        [-5.45, y, 3.26],
-        [5.45, y, 3.26],
-        [6.45, y, 0],
+        [-6.58, y, 0],
+        [-0.82, y, 5.06],
+        [0.82, y, 5.06],
+        [6.58, y, 0],
       ],
       0.1,
     )
   if (!far)
-    for (let i = 0; i < 9; i++)
-      for (const z of [0.8, 2.2]) {
-        b.glow = 1
-        b.box('#ffe08a', -4.8 + i * 1.2, 3.84, z, 0.3, 0.12, 0.3)
-        b.glow = 0
-      }
+    for (const [z, n] of [
+      [0.8, 9],
+      [2, 7],
+      [3.2, 4],
+      [4.3, 2],
+    ]) {
+      b.glow = 1
+      for (let i = 0; i < n; i++)
+        b.box('#ffe08a', (i - (n - 1) / 2) * 1.2, 3.84, z, 0.3, 0.12, 0.3)
+      b.glow = 0
+    }
   // Doors, the ticket booth, and posters in glowing frames.
   b.kind = MAT.gloss
   b.box('#8f2f45', 0, 1.5, 0.05, 6.4, 3, 0.2)
