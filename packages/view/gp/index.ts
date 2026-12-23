@@ -13,6 +13,7 @@ import {
   underwater,
 } from './chase'
 import { stageCast } from './cast'
+import { spanAt } from './course'
 import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
 import { buildGpKart, type KartView, poseKart } from './karts'
@@ -212,6 +213,7 @@ export class GpWorld {
     } else {
       const i = segmentIndex(track, k.wrapS)
       const hit = project(track, k.x, k.y, k.z, i, track.samples[i].level)
+      if (spanAt(this.theme, hit.s)?.open) return
       y = groundHeight(track, hit, k.y)
       if (k.y > 0 && poolAt(track, hit.s)) y = Math.max(y, 0.04)
     }

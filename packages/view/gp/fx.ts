@@ -187,6 +187,11 @@ export function buildFx(
       case 'trickLand':
         wave(x, y + 0.1, z, 2.8, 0.5, '#ffd24a', 0.35)
         break
+      case 'stunt':
+        for (let i = 0; i < 5; i++)
+          motes.burst(STAR[i], 4, x, y + 0.8, z, 5, 5, vx * 0.7, vz * 0.7)
+        wave(x, y + 0.5, z, 4.2, 1.6, '#ffe27a', 0.4)
+        break
       case 'corner':
       case 'slipFire':
       case 'rocket':

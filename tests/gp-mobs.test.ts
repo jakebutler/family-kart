@@ -118,6 +118,39 @@ describe('hazards that any course can place', () => {
     }
   })
 
+  it('leaves a kart alone on a raised lane beside it', () => {
+    const track = flat(
+      [{ ...ONE.roll, r: 1.5, tall: 3, bounce: 3, weave: 0, lanes: [6] }],
+      {
+        decks: [
+          {
+            s0: 80,
+            s1: 220,
+            lat0: -4,
+            lat1: 4,
+            rail: true,
+            rise: [
+              [80, 0],
+              [100, 5],
+              [220, 5],
+            ],
+          },
+        ],
+      },
+    )
+    // At this height the ball reaches past the wheels but not its middle.
+    const beside = when(
+      track,
+      (p) => p.active && p.s > 120 && p.s < 200 && p.y > 2.05 && p.y < 2.15,
+    )
+    const race = startAt(track, beside)
+    const k = race.gp!.karts[0]
+    put(track, k, look(track, beside).s, 0, 0)
+    const events = drive(race, 4)
+    expect(Number.isFinite(k.x + k.y + k.z)).toBe(true)
+    expect(events).toEqual([])
+  })
+
   it('rolls down the road inside its edges, in a new lane each time', () => {
     const track = flat([ONE.roll])
     const lanes = new Set<string>()
