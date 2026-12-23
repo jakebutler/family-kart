@@ -499,8 +499,10 @@ function row(stage: Stage) {
   ])
     stage.stand(stage.site(s, lat), (b, far) => pile(b, far, 6, s))
   stage.stand(stage.site(139, 19), (b, far) => snowman(b, far), 1.7, -0.3)
+  // None on the inside of the bend, where the camera comes past.
   for (let s = 108; s < 242; s += 9)
-    stage.close(stage.onRoad(s, -10.9), (b) => candyCane(b, 2.8, s))
+    if (s < 120 || s > 140)
+      stage.close(stage.onRoad(s, -10.9), (b) => candyCane(b, 2.8, s))
 }
 
 function sports(stage: Stage) {

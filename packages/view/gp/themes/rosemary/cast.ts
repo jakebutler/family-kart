@@ -131,7 +131,7 @@ function roles(): Record<string, Role> {
         const v = max(-1, min(1, p.vLat / 9))
         lean.rotation.z = v * 0.75
         lean.position.y = abs(v) * 0.5 + abs(sin(f.t * 6)) * 0.14 * (1 - abs(v))
-        lean.scale.set(1 + 0.35 * m.a, 1 - 0.72 * m.a, 1 + 0.35 * m.a)
+        lean.scale.set(1 + 0.2 * m.a, 1 - 0.83 * m.a, 1 + 0.2 * m.a)
         lean.rotation.z *= 1 - m.a
         lean.position.y *= 1 - m.a
         part(o, 'armL').rotation.z = -0.35 - v * 0.7 + sin(f.t * 5) * 0.12
