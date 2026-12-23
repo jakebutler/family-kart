@@ -219,7 +219,6 @@ function send() {
       ? {
           gas: extra.gas,
           drift: extra.drift,
-          look: extra.look,
           pitch: extra.pitch,
           itemHold: extra.itemHold,
           climb: extra.climb,

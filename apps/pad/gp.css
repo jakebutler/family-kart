@@ -179,12 +179,6 @@
   height: 100%;
   align-self: stretch;
 }
-#gpItems {
-  display: grid;
-  grid-template-rows: 1.8fr 1fr;
-  gap: calc(17 * var(--unit));
-  height: 100%;
-}
 .gp-key {
   min-width: 56px;
   min-height: 0;
@@ -226,10 +220,6 @@
   width: min(64px, calc(54 * var(--unit)));
   height: min(64px, calc(54 * var(--unit)));
   filter: none;
-}
-#look {
-  min-width: 44px;
-  min-height: 0;
 }
 #sparkPip {
   position: absolute;
@@ -290,10 +280,6 @@
 #controller.gp.live.racing #stick {
   background: #10284aaa;
 }
-#controller.gp.live.racing #gpItems {
-  grid-template-rows: 1fr 32%;
-  gap: 6px;
-}
 #controller.gp.live.racing #pedal {
   padding-top: 8px;
 }
@@ -328,7 +314,7 @@
 #controller.gp.mirrored.racing #gpPad {
   grid-template-columns: 1fr 30%;
 }
-#controller.gp.mirrored.racing #gpItems {
+#controller.gp.mirrored.racing #item {
   grid-column: 2;
   grid-row: 1;
 }

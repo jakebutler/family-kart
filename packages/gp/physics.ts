@@ -65,7 +65,6 @@ export const driveGas = [false, false, false, false]
 export const driveDrift = [false, false, false, false]
 export const drivePitch = [0, 0, 0, 0]
 export const driveUse = [false, false, false, false]
-export const driveLook = [false, false, false, false]
 const driveHelp = [false, false, false, false]
 const hazardSlow = [1, 1, 1, 1]
 
@@ -122,7 +121,6 @@ export function resetPhysicsScratch(n: number) {
     driveDrift[i] = false
     drivePitch[i] = 0
     driveUse[i] = false
-    driveLook[i] = false
     driveHelp[i] = false
     hazardSlow[i] = 1
   }
@@ -491,7 +489,6 @@ export function fillDrive(
   driveDrift[seat] = !!input?.drift
   drivePitch[seat] = pitch
   driveUse[seat] = !!input?.use
-  driveLook[seat] = !!input?.look
 }
 
 function applyEngine(

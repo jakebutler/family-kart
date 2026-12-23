@@ -4,7 +4,6 @@ export type GpPadInput = {
   gas: boolean
   drift: boolean
   itemHold: boolean
-  look: boolean
   climb: boolean
   tilt: boolean
   pitch: number
@@ -14,7 +13,6 @@ const held = {
   gas: false,
   drift: false,
   item: false,
-  look: false,
 }
 let autoGas = false
 let help = false
@@ -104,7 +102,6 @@ export function mountGpPad(changed: () => void, useItem: () => void) {
   }
   bindHold('gas', 'gas', changed)
   bindHold('gpDrift', 'drift', changed)
-  bindHold('look', 'look', changed)
   bindHold('item', 'item', changed, useItem)
   el('tilt').onclick = () => void enableTilt(changed)
 }
@@ -180,8 +177,8 @@ function onTilt(e: DeviceOrientationEvent) {
 
 export function clearGpPad() {
   owners.clear()
-  held.gas = held.drift = held.item = held.look = false
-  for (const id of ['gas', 'gpDrift', 'item', 'look']) {
+  held.gas = held.drift = held.item = false
+  for (const id of ['gas', 'gpDrift', 'item']) {
     const node = document.getElementById(id)
     node?.classList.remove('held')
     node?.setAttribute('aria-pressed', 'false')
@@ -197,7 +194,6 @@ export function gpPadState(pitch: number): GpPadInput {
     gas,
     drift,
     itemHold: held.item,
-    look: held.look,
     climb: pitch > 0.4,
     tilt: tiltOn,
     pitch,

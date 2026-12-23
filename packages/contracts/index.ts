@@ -18,7 +18,6 @@ export type Input = {
   use?: boolean
   gas?: boolean
   drift?: boolean
-  look?: boolean
   pitch?: number
   itemHold?: boolean
   tilt?: boolean
@@ -43,7 +42,6 @@ export const message = z.discriminatedUnion('t', [
     ready: z.boolean(),
     gas: z.boolean().optional(),
     drift: z.boolean().optional(),
-    look: z.boolean().optional(),
     pitch: z.number().min(-1).max(1).optional(),
     itemHold: z.boolean().optional(),
     tilt: z.boolean().optional(),

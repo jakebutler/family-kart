@@ -519,7 +519,6 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
     use: items.use,
     itemHold: items.hold,
     pitch,
-    look: false,
   }
 }
 

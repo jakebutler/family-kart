@@ -1808,7 +1808,6 @@ window.addEventListener('keydown', (e) => {
           'KeyD',
           'KeyW',
           'KeyX',
-          'KeyC',
           'KeyR',
           'ShiftLeft',
           'ShiftRight',

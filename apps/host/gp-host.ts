@@ -144,7 +144,6 @@ export function gpKeyboard(
     brake,
     gas: up,
     drift: keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight'),
-    look: keys.has('KeyC'),
     climb,
     pitch: climb ? 1 : brake ? -1 : 0,
     use,
@@ -158,7 +157,6 @@ export function gpPadInput(
     brake: boolean
     gas?: boolean
     drift?: boolean
-    look?: boolean
     pitch?: number
     itemHold?: boolean
     climb?: boolean
@@ -171,7 +169,6 @@ export function gpPadInput(
     brake: m.brake,
     gas: !!m.gas,
     drift: !!m.drift,
-    look: !!m.look,
     pitch: m.brake ? -1 : (m.pitch ?? (m.climb ? 1 : 0)),
     itemHold: !!m.itemHold,
     climb: !!m.climb,
@@ -185,9 +182,8 @@ export function gpNeedsNeutral(m: {
   brake: boolean
   gas?: boolean
   drift?: boolean
-  look?: boolean
 }) {
-  return !!(m.steer || m.brake || m.gas || m.drift || m.look)
+  return !!(m.steer || m.brake || m.gas || m.drift)
 }
 
 export function gpGoLabel(race: Race) {

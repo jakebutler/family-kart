@@ -12,7 +12,7 @@ Hard rule: nothing that works today may break. Legacy road races, balloon battle
 
 **How.** A second 60 Hz world-space engine on `race.gp`, same branch pattern as balloon battle. Host Mac runs the sim. iPhones are controllers. TV is split-screen. Legacy courses never set `race.gp`. Kill switch: `?gp=0` or `localStorage kart:gp=0`.
 
-**Where we are (19 Dec 2026, after MVP-I).** Waves 0, 1, 2, 3, 1R, 1C, 2R, MVP-S and MVP-I are committed (`0aedac5`). Falls is selectable in Single player and Race, drivable with keyboard or a phone (GAS, DRIFT, BRAKE, ITEM, LOOK, Auto gas and Tilt switches), with 3 CPU rivals, the MVP items, 28 boxes, 56 coins, hazards, HUD and the `T` tune panel. Rendering is the `packages/view/gp` world (pass 2), previewable in `node tools/gp-lab.mjs` → `GP-Lab.html`. Gates: `npm run check` 295/295, golden hashes unchanged, `tests/gp-live.mjs` plus the legacy `e2e`, `e2e:extras`, `pad-steering`, `solo-live`, `setup-live`, `battle-live` and `cup-live` suites all pass. Deferred from MVP-I: GP cup, trial and replay; flyover and podium; phone climb during glide; Picnic assists UI; remaining items and hazards; weather; garage parts. Next: the owner's couch playtest (§22), then Wave 4. The rest of this section records the state at the round-5 freeze.
+**Where we are (19 Dec 2026, after MVP-I).** Waves 0, 1, 2, 3, 1R, 1C, 2R, MVP-S and MVP-I are committed (`0aedac5`). Falls is selectable in Single player and Race, drivable with keyboard or a phone (GAS, DRIFT, BRAKE, ITEM, Auto gas and Tilt switches), with 3 CPU rivals, the MVP items, 28 boxes, 56 coins, hazards, HUD and the `T` tune panel. Rendering is the `packages/view/gp` world (pass 2), previewable in `node tools/gp-lab.mjs` → `GP-Lab.html`. Gates: `npm run check` 295/295, golden hashes unchanged, `tests/gp-live.mjs` plus the legacy `e2e`, `e2e:extras`, `pad-steering`, `solo-live`, `setup-live`, `battle-live` and `cup-live` suites all pass. Deferred from MVP-I: GP cup, trial and replay; flyover and podium; phone climb during glide; Picnic assists UI; remaining items and hazards; weather; garage parts. Next: the owner's couch playtest (§22), then Wave 4. The rest of this section records the state at the round-5 freeze.
 
 **Falls rebuild (22 Dec 2026).** The Falls route, driving, flight, swimming, hazards and renderer were rebuilt on `claude/modest-fermi-2jto48`. §1F, §2.5, §2.9, §4.6, §4.7, §6, §8 and Appendix B describe the rebuilt course. Where an older section (including §8.2 to §8.5 of earlier revisions, §15 and §19) names a station from the 1150 m route, `packages/gp/courses/falls.ts` wins.
 
@@ -44,7 +44,7 @@ Branch `feature/grand-prix-showcase`. Commits: `dedb909` golden hashes, `0062bbc
 | Golden hashes | `tests/legacy-golden.test.ts` | snow `fced18bf`, rosemary `b9e5b296`, lindsay `e5148a25`, francisco `3746f2ad`, segundo `71fefe0d`, snoqualmie `b3dc4b67`, longbeach `969da7af`, battle `d6d7f72a`, plus `:classic` variants. Do not regenerate. |
 | Types / hash / tune | `packages/gp/types.ts`, `hash.ts`, `tune.ts` | Committed Wave 0 is the round-2 freeze. Working tree already has the 12 family tune keys and optional `GpInit`/`GpState` assist arrays. Round-3 unions, kart timers, original-item tune keys, `Input.tilt/climb`, and `Status.gp.leaderLap` are still absent. §C11 is the checklist. |
 | Kill switch | `apps/host/gp-flag.ts` | `gpAllowed()`. Host does not call it yet. |
-| Contracts | `packages/contracts/index.ts` | `Input` gas/drift/look/pitch/itemHold; `Status.engine/courseKey/gp`. `Status.gp` lacks `leaderLap`/`weather`. |
+| Contracts | `packages/contracts/index.ts` | `Input` gas/drift/pitch/itemHold; `Status.engine/courseKey/gp`. `Status.gp` lacks `leaderLap`/`weather`. |
 | Race attachment | `packages/sim/index.ts` | `gp?: GpState` only. |
 | Track | `packages/gp/track.ts`, `session.ts`, `courses/falls.ts` | 575 samples, lap 1150, hash `e6b140c2` (will change if pins change). |
 | Stats | `packages/gp/stats.ts` | `statsFor(seat, klass = 'gp')`. |
@@ -172,13 +172,13 @@ Anything in this section is the parallel-agent API. Later rounds may **add** opt
 `packages/sim/index.ts` already has `gp?: import('../gp/types').GpState`. No other edit to this file. `createRace` never sets `gp`. Host `configured()` calls `initGp` after `createRace` when the session is GP.
 
 ### C2. Input and wire (landed, additive)
-Landed on `Input`: `gas?`, `drift?`, `look?`, `pitch?`, `itemHold?`. Landed on `controls` zod: the same optional keys. Landed on `Status`: `engine?: 'road'|'arena'|'gp'`, `courseKey?`, `gp?: { lap, laps, coins, item, itemCount, roulette, spark, wrongWay }`.
+Landed on `Input`: `gas?`, `drift?`, `pitch?`, `itemHold?`. Landed on `controls` zod: the same optional keys. Landed on `Status`: `engine?: 'road'|'arena'|'gp'`, `courseKey?`, `gp?: { lap, laps, coins, item, itemCount, roulette, spark, wrongWay }`.
 
 Missing `gas` still means auto-gas for **legacy** engines. GP pads always send `gas` explicitly. **Required fix:** GP `fillDrive` currently treats missing `gas` as `!brake`. After Wave 2R, missing `gas` on a GP tick is false unless `autoGas[seat]` is true.
 
 Pending C2 fields: §C11 (`tilt`, `climb`, `Status.gp.leaderLap/weather/coach/assist/layout`).
 
-Legacy `listen()` still stores `{steer, brake, use}` and ignores `use` while braking. GP host work (MVP integrator) must copy gas/drift/look/pitch/itemHold, accept brake+item, and extend `needsNeutral` with `!gas && !drift && !look`.
+Legacy `listen()` still stores `{steer, brake, use}` and ignores `use` while braking. GP host work (MVP integrator) must copy gas/drift/pitch/itemHold, accept brake+item, and extend `needsNeutral` with `!gas && !drift`.
 
 ### C3. Track format (landed)
 Live types match Wave 1. Zone bits (`packages/gp/types.ts` `GP_ZONE`):
@@ -372,7 +372,7 @@ Committed `packages/gp/types.ts` is the round-2 freeze. The working tree already
 
 **Already in (do not redo)**
 - `Race.gp`
-- Input gas/drift/look/pitch/itemHold and controls zod
+- Input gas/drift/pitch/itemHold and controls zod
 - Status engine/courseKey/gp base
 - `GP_ZONE` bits
 - `coinChunks`
@@ -402,7 +402,7 @@ Rule: if a path can run while `race.gp` is set, it is listed. Handling is **brid
 | `send` `:540-549` | `k.s / LENGTH` | **branch**: `progress01` |
 | `send` `:553` | `giftRows.length` | **branch**: GP sets `party: true` so the item button shows |
 | `send` `:590` | `'Steer • Auto gas'` | **branch**: GP copy `'Gas • Drift'` |
-| `listen` `:780-788` | steer/brake/use | **branch**: copy GP verbs; `needsNeutral` includes gas/drift/look |
+| `listen` `:780-788` | steer/brake/use | **branch**: copy GP verbs; `needsNeutral` includes gas/drift |
 | `begin` `:884-888` | cup hash `JSON.stringify(course)` | **branch**: `gpTrack().hash` + klass + tuneHash |
 | `begin` `:918-929` | trial key | **branch**: GP trial key from `track.hash` |
 | `begin` `:937` | `readCourse()` | **disabled** for GP |
@@ -444,7 +444,7 @@ Rule: if a path can run while `race.gp` is set, it is listed. Handling is **brid
 | `view/index.ts:229` start banner `k.s > LENGTH/2` | **disabled** for GP |
 | `view/camera.ts`, `gifts.ts`, `festival2.ts` | **disabled** for GP |
 | `pad/camera.ts`, `hud.ts`, `main.ts` | **branch**: GP session, `gpView` lerp, Gas/Drift layout |
-| `pad/main.ts` send path | **branch**: GP sends gas/drift/look/pitch/itemHold; Drift implies gas |
+| `pad/main.ts` send path | **branch**: GP sends gas/drift/pitch/itemHold; Drift implies gas |
 | `packages/sim` `step`, `rivals`, `gifts`, `skill` | **disabled** when `race.gp` |
 | `packages/routes/*`, Studio | **disabled** |
 
@@ -566,7 +566,7 @@ Owner rules: **dedicated Drift button**; **Auto gas is a switch, default off**; 
 Legacy phone layout is unchanged when `status.engine !== 'gp'`.
 
 ### 2.1 Input contract
-Landed optional fields: `gas`, `drift`, `look`, `pitch` (−1 dive … +1 climb), `itemHold`. GP `needsNeutral` also requires `!gas && !drift && !look`. GP allows brake+item (back-fire).
+Landed optional fields: `gas`, `drift`, `pitch` (−1 dive … +1 climb), `itemHold`. GP `needsNeutral` also requires `!gas && !drift`. GP allows brake+item (back-fire).
 
 Pad rule: while Drift is held, the GP pad sends `gas: true` even if GAS is up (**Drift implies gas**). Host `stepGp` reads `gas` and `drift` separately. Keyboard sends them independently.
 
@@ -582,12 +582,12 @@ SE landscape 667×375 (568×252 floor scales GAS 80 / DRIFT 72 / BRAKE 56 / ITEM
 │ ● P1  LAP 1/3   2nd                          [view] [leave]  │
 │     ◀              ▶       │   ITEM   │   DRIFT      GAS     │
 │    88pt           88pt     │   72pt   │   84pt      96pt     │
-│      TAP OR SLIDE          │   LOOK   │         BRAKE        │
-│      =====●===========     │   44pt   │         64pt         │
+│      TAP OR SLIDE          │          │         BRAKE        │
+│      =====●===========     │          │         64pt         │
         left 44%                 14%              right 42%
 ```
 
-Large 932×430: arrows 104, ITEM 80, DRIFT 96, GAS 112, LOOK 48, BRAKE 72. Mirror swaps sides. GAS gold `#ffcf33`. Spark pip above DRIFT.
+Large 932×430: arrows 104, ITEM 80, DRIFT 96, GAS 112, BRAKE 72. Mirror swaps sides. GAS gold `#ffcf33`. Spark pip above DRIFT.
 
 | Intent | Wire |
 |---|---|
@@ -599,7 +599,7 @@ Large 932×430: arrows 104, ITEM 80, DRIFT 96, GAS 112, LOOK 48, BRAKE 72. Mirro
 | Item tap / trail | `use` edge / `itemHold` ≥ 8 ticks |
 | Glide cruise / dive / climb | GAS / BRAKE `pitch=−1` / CLIMB chip `pitch=+1` |
 
-LOOK hidden on Picnic. CLIMB chip exists only in glide.
+CLIMB chip exists only in glide.
 
 ### 2.4 Alternate layouts
 1. Gas + Drift (default).
@@ -610,9 +610,9 @@ LOOK hidden on Picnic. CLIMB chip exists only in glide.
 Slide-to-drift is out.
 
 ### 2.5 Keyboard, mixed seats, gamepad
-GP only: Up/W gas, Down brake, ←→/AD steer, Space or Shift drift, X item, C look, **H steering help**. In the air and under water, Up/W climbs once it has been released and pressed again, so a held gas key still cruises. Down dives. R always climbs. S is not used (legacy camera toggle stays S on legacy; GP camera toggle can stay S when not typing). Legacy test drive keeps Space = brake.
+GP only: Up/W gas, Down brake, ←→/AD steer, Space or Shift drift, X item, **H steering help**. In the air and under water, Up/W climbs once it has been released and pressed again, so a held gas key still cruises. Down dives. R always climbs. S is not used (legacy camera toggle stays S on legacy; GP camera toggle can stay S when not typing). Legacy test drive keeps Space = brake.
 
-Gamepad: left stick, A gas, B brake, R1/RT drift, L1/LT item, R3 look.
+Gamepad: left stick, A gas, B brake, R1/RT drift, L1/LT item.
 
 MVP: keyboard Test drive / solo Falls, and phones in a GP race. Mixed keyboard+phones in one heat is post-MVP (§2D) unless the integrator can add one KEYS seat without touching join/hello.
 
@@ -631,7 +631,7 @@ Axis: landscape 90 → `beta`, 270/−90 → `-beta`, 180 → `-gamma`, else `ga
 During `glide` and `swim`: `pitch` runs from −1 (dive) to +1 (climb) and is analog on the phone stick and a gamepad. The stick's vertical dead zone drops from 0.56 to 0.24 of its travel while aloft, or 55% of the sideways push if that is larger, so a hard turn does not dive. BRAKE dives. Releasing gas does **not** climb.
 
 ### 2.10 needsNeutral
-GP epoch start: steer 0, brake/gas/drift/look false. Pad `clear()` also releases gas/drift/itemHold/look/pitch.
+GP epoch start: steer 0, brake/gas/drift false. Pad `clear()` also releases gas/drift/itemHold/pitch.
 
 ---
 
@@ -892,7 +892,7 @@ Scale 0.55, vmax ×0.70, accel ×0.75, handling ×0.88, hop ×0.80. Picnic 300 t
 Hold item: peel/shell/triple sits 1.5 m behind. A seeker that hits a trailing item destroys both and does not spin the kart. Bubble is instant, not trailed. Mist Cloak cannot be trailed.
 
 ### 5.6 Projectile readability
-Shells cast a blob shadow and whistle. Incoming Jay: TV banner "Steller's Jay!" plus sky shadow 1.2 s before the dive. Incoming seeker: rear chevron if `look` or shell within 18 m behind. Pie: magenta disc readable at 20 m. Stomp: gold ground circle, 0.4 s telegraph.
+Shells cast a blob shadow and whistle. Incoming Jay: TV banner "Steller's Jay!" plus sky shadow 1.2 s before the dive. Incoming seeker: rear chevron if a shell is within 18 m behind. Pie: magenta disc readable at 20 m. Stomp: gold ground circle, 0.4 s telegraph.
 
 ### 5.7 Original-item counterplay
 | Item | Counterplay | Kid read |
@@ -1057,7 +1057,7 @@ Lean max 0.18 rad. Glider opens over 10 ticks. Propeller deploys in 8 ticks. Par
 | Glide | height +2.2 m, distance +1.8 m | |
 | Water | wobble 0.6 Hz | |
 
-Speed lines opacity `clamp((v/vmax - 0.70)/0.30, 0, 1)` plus 0.35 during boost. Look-back yaw 180° over 6 ticks, max 1.2 s. Winner finish orbit 2.4 s. Pie splat that pane only, 0.70 s (Picnic 0.35 s), opacity 0.72, centre 30% clearer. Legacy chase stays FOV 61.
+Speed lines opacity `clamp((v/vmax - 0.70)/0.30, 0, 1)` plus 0.35 during boost. Winner finish orbit 2.4 s. Pie splat that pane only, 0.70 s (Picnic 0.35 s), opacity 0.72, centre 30% clearer. Legacy chase stays FOV 61.
 
 ### 9.9 HUD
 Per pane: place, lap `1/3`, coins `n/10`, item roulette, spark pip, wrong-way, incoming Jay. Minimap on in 2–4 way split. 3 m / 4-way sizes: place 64 pt (punch 76), lap 28, item 72, spark 18, coins 24, minimap 120×120, wrong-way 36, caption 28. Identity is colour and ●▲■★. Lightning full-white ≤ 2 frames. Star rainbow ≤ 3 Hz. Train lamps ≤ 2 Hz.
