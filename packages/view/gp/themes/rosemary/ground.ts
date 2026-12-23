@@ -185,7 +185,7 @@ export function look(): (p: GpSample) => Look {
     kind: KIND.road,
     // A trickle runs down the middle.
     paint: (p, u) =>
-      Math.abs(u) < 0.3
+      Math.abs(u) < 0.3 && p.s > R.drain[0] + 10
         ? pick(['#3fb4c6', '#4abccd'], p.i)
         : pick(DRAIN, p.i * 1.7 + u),
     kerb: () => null,

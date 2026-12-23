@@ -527,12 +527,21 @@ function sports(stage: Stage) {
       lights(b, [-24, 13, 0], [24, 13, 0], far, 3.4, 1.7, 0.5),
     )
   }
-  // The great tree of the neighborhood stands behind the mound.
-  prop(stage, 500, 262, INFIELD - 0.4, -198, 0, (b, far) => {
-    greatTree(b, 25, far)
-    pile(b, far, 8, 3, 1.4)
-  })
-  stage.land.cast(262, -198, 7, 7, 0.4)
+  // The great tree of the neighborhood stands behind the mound, and not in
+  // front of the bat.
+  prop(
+    stage,
+    500,
+    282,
+    stage.land.height(282, -184) - 0.4,
+    -184,
+    0,
+    (b, far) => {
+      greatTree(b, 25, far)
+      pile(b, far, 8, 3, 1.4)
+    },
+  )
+  stage.land.cast(282, -184, 7, 7, 0.4)
   // Bulbs between the light towers, all round the bases.
   for (const s of [432, 470, 494, 548, 566, 590]) across(stage, s, 9.6, 1)
   const post = stage.onRoad(R.bat, -17)

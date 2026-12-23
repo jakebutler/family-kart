@@ -395,11 +395,13 @@ export function cast(stage: Stage, phone: boolean): Cast {
     })
   }
 
-  // The band plays on the infield, for the finale only.
-  add(L.band, 10, 270, INFIELD - 0.2, -238, PI, (o, f) => {
+  // The band marches along the touchline, for the finale only.
+  const march = stage.onRoad(354, 20)
+  add(L.band, 10, march.x, march.y, march.z, march.yaw + PI, (o, f) => {
     if (f.lap < 3) return false
     const beat = f.t * 3.6
-    o.position.x = 270 + sin(f.t * 0.24) * 9
+    const p = stage.onRoad(354 + sin(f.t * 0.3) * 7, 20)
+    o.position.set(p.x, stage.land.height(p.x, p.z) + 0.05, p.z)
     for (let i = 0; i < 8; i++) {
       const m = part(o, `m${i}`)
       m.position.y = abs(sin(beat + (i % 2) * 1.57)) * 0.35
@@ -480,7 +482,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
       K.say(o, busy && d < 62 && d > 12, f.t, f.dt)
     },
   )
-  girl.rig.root.scale.setScalar(2.7)
+  girl.rig.root.scale.setScalar(3.4)
   girl.reach = 150
 
   // Everlyn rides a duck that was not asked.
