@@ -1,0 +1,362 @@
+import type { Keys } from '../../../../gp/courses/kit'
+import type { GpSample } from '../../../../gp/types'
+import { pick } from '../../course'
+import { type Land, reach } from '../../land'
+import { clamp, ease, hash, KIND, noise2 } from '../../mesh'
+import type { Rung, Theme } from '../../theme'
+import { FALLS } from './falls'
+
+export const GRASS = ['#5aa244', '#66ae48', '#509a42', '#74b850']
+export const FOREST = ['#2f6a38', '#38763c', '#295f34', '#437f42']
+const MEADOW = ['#8fbf52', '#a2c85a', '#7fb44c', '#b3cc62']
+const ALPINE = ['#7f9a5a', '#8ea566', '#70904f']
+export const ROCK = ['#86827a', '#969086', '#76746f', '#a59d90']
+export const CLIFF = ['#a38f7c', '#b7a189', '#8f7f71', '#c6b094', '#99897c']
+const MOSSY = ['#7d8270', '#8b8d7c', '#6e7564', '#97968a']
+export const MOSS = ['#5f8f3f', '#6f9f48', '#527f3a', '#7dab50']
+const WET = ['#5d5a52', '#676257', '#524f49']
+
+/** Height of the ground just outside the road, where it leaves road level. */
+export const LEFT: Keys = [
+  [172, -1.7],
+  [186, 4.6],
+  [198, 6.4],
+  [228, 8],
+  [300, 7],
+  [340, 5],
+  [356, -1.6],
+  [376, -2.6],
+  [388, -6],
+  [398, -6],
+  [412, -2.4],
+  [424, -4.4],
+  [440, -8],
+  [478, -7.6],
+  [494, 0],
+  [504, 7.4],
+  [512, 8.6],
+  [522, 9.8],
+  [530, 17],
+  [540, 22],
+  [566, 27],
+  [600, 34],
+  [640, 36],
+  [700, 38],
+  [790, 38],
+  [822, 36],
+  [862, 26],
+  [902, 16],
+  [940, 7],
+  [964, 2.6],
+  [984, 0.6],
+]
+export const RIGHT: Keys = [
+  [172, -1.7],
+  [184, 5],
+  [198, 6.6],
+  [228, 6.4],
+  [300, 8],
+  [340, 7],
+  [356, -1.6],
+  [376, -2.6],
+  [388, -6],
+  [398, -6],
+  [412, -2.4],
+  [424, -4.4],
+  [440, -8],
+  [478, -7.4],
+  [494, -1],
+  [504, 7.2],
+  [512, 8.4],
+  [524, 9.2],
+  [560, 11],
+  [600, 18],
+  [622, 22],
+  [656, 27],
+  [700, 26],
+  [760, 21],
+  [830, 15],
+  [880, 12],
+  [936, 6],
+  [964, 2],
+  [984, 0.6],
+]
+
+/** Still water under and beside the trestle. */
+export const POND = { y: -5.1, x: 300, z: -74 }
+
+/** Ground levelled for a purpose: metres of flat, then of slope around it. */
+const PADS: [x: number, z: number, r: number, soft: number, y: number][] = [
+  // Depot park, the ground behind Main Street and the houses above it.
+  [-34, -14, 24, 26, 1.8],
+  [-30, 40, 14, 22, 1.4],
+  [20, -146, 30, 20, 2.4],
+  [-34, -112, 16, 18, 4],
+  [70, -20, 26, 26, 1.6],
+  // Hills that the railway runs into.
+  [-78, -66, 10, 22, 17],
+  // The pond, and the knoll where Steve and Mary live.
+  [300, -76, 22, 16, -9],
+  [344, -94, 15, 18, 1.6],
+  // Meadow with a camp, and the mill yard.
+  [156, 44, 26, 26, 2.2],
+  [92, 74, 26, 24, 2],
+  // The valley farm.
+  [-34, 96, 18, 26, 3],
+  [44, 56, 24, 24, 0.6],
+]
+
+/** Flat steps with steep rock between them. */
+function terrace(h: number, size: number) {
+  const k = Math.floor(h / size)
+  const u = h / size - k
+  return size * (k + 0.28 * u + 0.72 * ease(0.5, 0.78, u))
+}
+
+/** Height far from the road: a valley inside the loop, mountains outside. */
+export function hills(x: number, z: number, out: number) {
+  const roll =
+    noise2(x / 58 + 7, z / 58 + 3) * 7 + noise2(x / 21, z / 21) * 2 - 1
+  let h = roll
+  if (out > 0) {
+    h +=
+      Math.min(74, out * 0.5) *
+      (0.4 + noise2(x / 54 + 2, z / 54 + 5) * 0.75) *
+      (0.75 + 0.4 * noise2(x / 23, z / 23 + 8))
+    const banded = ease(0.3, 0.5, noise2(x / 74 + 3, z / 74 + 9))
+    h += (terrace(h, 17) - h) * banded
+  }
+  for (const [px, pz, r, soft, y] of PADS) {
+    const d = Math.hypot(x - px, z - pz)
+    if (d < r + soft) h += (y - h) * (1 - ease(r, r + soft, d))
+  }
+  return h
+}
+
+/** 0 in a clearing, 1 in the deep woods. */
+export function wooded(x: number, z: number) {
+  return (
+    noise2(x / 47 + 11, z / 47 + 2) * 0.62 +
+    noise2(x / 17 + 4, z / 17 + 6) * 0.38
+  )
+}
+
+/** Farm fields inside the last bends. */
+const FIELDS: [
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  tones: readonly string[],
+][] = [
+  [-120, 58, -52, 84, ['#d9b84e', '#e4c65e']],
+  [-120, 84, -52, 112, ['#7cb043', '#8abc4a']],
+  [-120, 112, -40, 150, ['#c99a4a', '#d3a855']],
+]
+
+export const ground: Theme['ground'] = (x, z, near) => {
+  const { d, steep, inside, seed, y } = near
+  if (steep) return { color: pick(ROCK, seed), kind: KIND.rock }
+  if (d < 15) return undefined
+  for (const [x0, z0, x1, z1, tones] of FIELDS)
+    if (x > x0 && x < x1 && z > z0 && z < z1)
+      return { color: tones[Math.floor(z / 11) & 1], kind: KIND.leaf }
+  if (y > 46) return { color: pick(ALPINE, seed), kind: KIND.leaf }
+  const w = wooded(x, z)
+  const tones = w > 0.52 ? FOREST : w < 0.4 || inside ? MEADOW : GRASS
+  return { color: pick(tones, seed), kind: KIND.leaf }
+}
+
+/** Where a stretch of rock face sits, and how it looks. */
+type Face = {
+  /** Height of each ledge as a share of the wall, and its greatest width. */
+  ledges: [up: number, wide: number][]
+  /** Metres that ribs and coves reach back. */
+  ribs: number
+  /** Metres outward for each metre up. */
+  lean: number
+  tones: readonly string[]
+  /** A shelf at the foot, for ferns and fallen logs. */
+  shelf?: number
+}
+
+const TIMBER: Face = {
+  ledges: [[0.62, 1.5]],
+  ribs: 0.9,
+  lean: 0.12,
+  tones: MOSSY,
+  shelf: 2,
+}
+const CLIMB: Face = {
+  ledges: [
+    [0.22, 1.5],
+    [0.52, 1.8],
+    [0.8, 1.6],
+  ],
+  ribs: 1.8,
+  lean: 0.07,
+  tones: CLIFF,
+}
+const GORGE: Face = {
+  ledges: [
+    [0.2, 1.6],
+    [0.4, 2],
+    [0.6, 1.8],
+    [0.82, 1.5],
+  ],
+  ribs: 2.4,
+  lean: 0.05,
+  tones: CLIFF,
+}
+
+export type Zone = 'town' | 'timber' | 'climb' | 'gorge'
+export function zoneOf(p: GpSample, side: number): Zone | null {
+  const { s } = p
+  if (side < 0 ? s >= 1156 || s < 169 : s >= 1156 || s < 109) return 'town'
+  if (s >= 180 && s < 350) return 'timber'
+  if (side < 0 && s >= 528 && s < 650) return 'climb'
+  if (s >= 650 && s < 972) return 'gorge'
+  return null
+}
+
+/** Height of a pavement beside the road. */
+export const kerbTop = (p: GpSample, side: number) =>
+  p.y - p.ny * side * reach(p, side) + 0.16
+
+const near = (s: number) =>
+  1 - ease(4, 16, Math.max(0, FALLS.s0 - s, s - FALLS.s1))
+
+/** The rock face, step by step from the road's edge to the top. */
+function face(
+  p: GpSample,
+  side: number,
+  foot: number,
+  land: Land,
+  f: Face,
+): Rung[] {
+  const n = p.i * 4 + (side < 0 ? 0 : 2)
+  const bank = land.bank(p, side)
+  const lat = side * reach(p, side)
+  const at = (out: number) =>
+    land.height(
+      p.x - p.nx * (lat + side * out),
+      p.z - p.nz * (lat + side * out),
+    )
+  const grass = pick(FOREST, n)
+  const wash = side < 0 ? near(p.s) : 0
+  const v = side * 40
+  const rib =
+    (noise2(p.s / 8.5 + v, 1.5) * 0.7 + noise2(p.s / 3.7 + v, 7.5) * 0.3) *
+    f.ribs *
+    (1 - 0.6 * wash)
+  const tone = (k: number) =>
+    pick(wash > 0.5 ? WET : f.tones, Math.floor(p.s / 7) * 1.7 + k * 5.3 + v)
+  const out: Rung[] = [[0, foot - 0.2, tone(0), KIND.rock]]
+  let o = 0.3
+  let base = foot
+  if (p.level < 0 && foot < -1) {
+    // A wet line and a mossy ledge at the surface hide the seam.
+    out.push([o + rib * 0.5, 0.35, '#4a5648', KIND.rock])
+    out.push([o + 0.7 + rib, 0.7, pick(MOSS, n), KIND.leaf])
+    o += 0.8
+    base = 0.7
+  }
+  if (f.shelf) {
+    out.push([
+      0.35 + hash(n) * 0.3,
+      foot + 0.55 + hash(n + 1) * 0.35,
+      tone(1),
+      KIND.rock,
+    ])
+    out.push([
+      f.shelf + hash(n + 2) * 0.5,
+      foot + 0.95,
+      pick(MOSS, n),
+      KIND.leaf,
+    ])
+    o = f.shelf + 0.4
+    base = foot + 0.95
+  }
+  const high = bank - base
+  let last = base
+  f.ledges.forEach(([up, wide], k) => {
+    const y =
+      base +
+      high *
+        clamp(up + (noise2(p.s / 15 + v, k * 9.1) - 0.5) * 0.16, 0.08, 0.92)
+    o += (y - last) * f.lean + 0.15 + hash(n + k * 7) * 0.35
+    out.push([o + rib, y, tone(k + 2), KIND.rock])
+    const shelf =
+      wide *
+      (1 - 0.8 * wash) *
+      clamp(noise2(p.s / 10 + v, k * 5.7 + 2) * 2.4 - 0.5, 0.12, 1.3)
+    o += shelf
+    out.push([o + rib, y + 0.25, pick(MOSS, n + k), KIND.leaf])
+    last = y
+  })
+  o += (bank - last) * f.lean + 0.3 + hash(n + 3) * 0.4
+  out.push([o + rib, bank, tone(9), KIND.rock])
+  o += rib
+  out.push([o + 1.6, bank + 0.35 + hash(n + 5) * 0.4, grass, KIND.leaf])
+  out.push([o + 5, Math.max(at(o + 5) + 0.3, bank * 0.9), grass, KIND.leaf])
+  out.push([o + 16, at(o + 16) - 0.7, grass, KIND.leaf])
+  return out
+}
+
+const FACES = { timber: TIMBER, climb: CLIMB, gorge: GORGE }
+
+/** The ground beside the road, or undefined for the usual grass or rock. */
+export const verge = (
+  p: GpSample,
+  side: number,
+  foot: number,
+  land: Land,
+): Rung[] | undefined => {
+  const zone = zoneOf(p, side)
+  if (!zone) return undefined
+  if (zone !== 'town') {
+    if (land.bank(p, side) - foot < 2.4) return undefined
+    return face(p, side, foot, land, FACES[zone])
+  }
+  const lat = side * reach(p, side)
+  const at = (out: number) =>
+    land.height(
+      p.x - p.nx * (lat + side * out),
+      p.z - p.nz * (lat + side * out),
+    )
+  const lawn = pick(GRASS, p.i * 4 + side)
+  const slab = (Math.floor(p.s / 4) + (side < 0 ? 0 : 1)) & 1
+  return [
+    [0, foot - 0.02, lawn, KIND.plain],
+    [0.5, foot + 0.14, '#d8cdbb', KIND.plain],
+    [2.6, foot + 0.16, slab ? '#b98a72' : '#c39680', KIND.brick],
+    [6, foot + 0.16, slab ? '#b28069' : '#bb8c76', KIND.brick],
+    [6.3, foot + 0.02, '#d8cdbb', KIND.plain],
+    [9, at(9) + 0.14, lawn, KIND.leaf],
+    [14, at(14) - 0.7, lawn, KIND.leaf],
+  ]
+}
+
+/** Where something can stand on a rock face: on its `k`-th mossy ledge. */
+export function ledges(p: GpSample, side: number, land: Land) {
+  const foot = p.y - p.ny * side * reach(p, side)
+  const rungs = verge(p, side, foot, land)
+  if (!rungs) return []
+  const spots: { x: number; y: number; z: number; wide: number }[] = []
+  for (let k = 1; k + 3 < rungs.length; k++) {
+    if (rungs[k][3] !== KIND.leaf) continue
+    const [o0, y0] = rungs[k - 1]
+    const [o1, y1] = rungs[k]
+    const lat = side * (reach(p, side) + (o0 + o1) / 2)
+    spots.push({
+      x: p.x - p.nx * lat,
+      y: (y0 + y1) / 2,
+      z: p.z - p.nz * lat,
+      wide: o1 - o0,
+    })
+  }
+  return spots
+}
+
+export const inField = (x: number, z: number) =>
+  FIELDS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)

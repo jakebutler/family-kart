@@ -3,9 +3,7 @@ import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
 import type { Stage } from '../../stage'
 import { FLOW, type Sheet } from '../../water'
-
-/** The great falls stand where the gorge bends, straight ahead of the leap. */
-export const FALLS = { s0: 782, s1: 822, top: 37.4 }
+import { FALLS } from './falls'
 
 const spot = (p: GpSample, lat: number) => ({
   x: p.x - p.nx * lat,
