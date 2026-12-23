@@ -527,6 +527,7 @@ function checkHazards(track: GpTrack, say: Report) {
       )
   }
   const shut = new Map<number, number>()
+  const longest = track.hazards.map(() => 0)
   for (let lap = 1; lap <= 3; lap++) {
     shut.clear()
     for (let tick = 600; tick < 600 + 90 * HZ; tick += 6) {
@@ -554,15 +555,18 @@ function checkHazards(track: GpTrack, say: Report) {
           gapsAt(track, p.s, cuts) >= GP_LIMITS.gap - 0.4
         const time = open ? 0 : (shut.get(p.id) ?? 0) + 6
         shut.set(p.id, time)
-        if (time > GP_LIMITS.shut * HZ)
-          once(
-            time > GP_LIMITS.shut * 2 * HZ ? 'error' : 'warn',
-            p.id,
-            `shuts the whole road for over ${GP_LIMITS.shut} s.`,
-          )
+        longest[p.id] = Math.max(longest[p.id], time / HZ)
       }
     }
   }
+  longest.forEach((sec, id) => {
+    if (sec > GP_LIMITS.shut)
+      once(
+        sec > GP_LIMITS.shut * 2 ? 'error' : 'warn',
+        id,
+        `shuts the whole road for ${sec.toFixed(0)} s.`,
+      )
+  })
   for (const h of track.hazards) {
     if (h.kind !== 'patrol' && h.kind !== 'spinner') continue
     const half = h.kind === 'spinner' ? (h.len ?? 6) / 2 : (h.wide ?? 6) / 2

@@ -888,7 +888,8 @@ function scanAll(
     if (d2 >= best) continue
     let dy = y - p.y
     if (dy > 0 && (p.zones & GP_ZONE.glide) !== 0) dy = 0
-    const score = d2 + Y_WEIGHT * dy * dy
+    // Nothing hangs below its own road, so a floor overhead is the wrong one.
+    const score = d2 + (dy < -1 ? 3 : 1) * Y_WEIGHT * dy * dy
     if (score >= best) continue
     best = score
     found.i = i

@@ -171,6 +171,7 @@ describe('GP core', () => {
       'corner',
       'wide',
       'struck',
+      'stunt',
     ])
     expect(GP_MODES[GP_MODES.length - 1]).toBe('swim')
   })
