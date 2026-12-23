@@ -29,6 +29,25 @@ export class Stage {
     readonly caps: GpCaps,
   ) {}
 
+  /** Every lamp of the course. They are drawn once and then cost the same. */
+  get lamps() {
+    return this.plot.lamps
+  }
+
+  /**
+   * A lamp `up` metres above a place. It lights everything within `radius`
+   * metres as far as the sky's `night` allows. Model the bulb with `b.glow`.
+   */
+  lamp(
+    { x, y, z }: { x: number; y: number; z: number },
+    color: string,
+    radius: number,
+    power = 1,
+    up = 4,
+  ) {
+    this.lamps.add(x, y + up, z, color, radius, power)
+  }
+
   /** The road sample nearest to a station. */
   sample(s: number) {
     const { samples } = this.track

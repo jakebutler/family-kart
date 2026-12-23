@@ -26,9 +26,12 @@ export function plotCourse(
 }
 
 /** Christmas decorations, apart from the scenery that `sights` knows. */
-export function plotFestive({ track, land, signs, caps }: Stage, theme: Theme) {
+export function plotFestive(
+  { track, land, lamps, signs, caps }: Stage,
+  theme: Theme,
+) {
   if (!theme.festive) return null
-  const plot = new Plot(track)
+  const plot = new Plot(track, lamps)
   theme.festive(new Stage(track, land, plot, signs, caps))
   return plot
 }
