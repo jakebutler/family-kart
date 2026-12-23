@@ -192,10 +192,10 @@ export function blossom(c: Clay, x: number, y: number, z: number, r = 0.09) {
       r * 0.5,
       r * 0.22,
       undefined,
-      0.7,
+      0.5,
     )
   }
-  q.ball('#ffb91e', 0, 0, 0.03, r * 0.36, r * 0.36, r * 0.25)
+  q.ball('#ffb91e', 0, 0, 0.03, r * 0.36, r * 0.36, r * 0.25, undefined, 0.6)
 }
 export function leaf(
   c: Clay,

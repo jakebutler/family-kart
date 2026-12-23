@@ -249,7 +249,7 @@ export const WARDROBE: Wear[][] = [
           0.12,
         )
         straw(f, '#ff9526', (c) => {
-          for (const a of [0.5, 1.9, 3.1, 4.2, 5.6]) {
+          for (const a of [0.5, 2.1, 3.6, 5.2]) {
             blossom(c, Math.sin(a) * 0.47, 0.12, Math.cos(a) * 0.47, 0.12)
             leaf(
               c,
@@ -260,7 +260,7 @@ export const WARDROBE: Wear[][] = [
               0.13,
             )
           }
-          for (const a of [1.2, 3.65, 5])
+          for (const a of [1.3, 2.85, 4.4])
             c.ball(
               '#ff9526',
               Math.sin(a) * 0.46,

@@ -5,24 +5,25 @@ import { glow, type Ride } from './rides'
 
 const wave = Math.sin
 
-/** How each driver wears it: antlers or a hat, how big, and where. */
+/** How each driver wears it: antlers or a hat, how big, where, and tipped. */
 const TOPS: [
   kind: 'hat' | 'antlers',
   size: number,
   x: number,
   z: number,
   tip: number,
+  lift: number,
 ][] = [
-  ['hat', 1.02, 0, 0, 0.1],
-  ['hat', 0.84, 0, -0.13, 0.12],
-  ['antlers', 1.15, 0, 0, 0],
-  ['hat', 0.84, 0, -0.1, 0.1],
-  ['antlers', 0.9, 0, -0.06, 0],
-  ['hat', 1.1, 0, 0, 0.1],
-  ['hat', 1, 0.1, -0.04, -0.28],
-  ['hat', 1, -0.03, -0.04, 0.12],
-  ['hat', 1.15, 0, 0, 0.12],
-  ['hat', 0.95, 0, -0.14, 0.1],
+  ['hat', 1.02, 0, 0, 0.1, 0],
+  ['hat', 1.12, 0, 0.02, 0.12, 0.02],
+  ['antlers', 1.15, 0, 0, 0, 0],
+  ['hat', 1.02, 0, -0.04, 0.1, 0.03],
+  ['antlers', 0.9, 0, -0.06, 0, 0],
+  ['hat', 1.1, 0, 0, 0.1, 0],
+  ['hat', 1, 0.1, -0.04, -0.28, 0],
+  ['hat', 1.06, -0.03, -0.04, 0.12, 0],
+  ['hat', 1.15, 0, 0, 0.12, 0],
+  ['hat', 1.3, 0, 0, 0.14, 0.1],
 ]
 
 /** A red hat whose bobble lags behind its wearer. */
@@ -121,12 +122,17 @@ export function trimForHolidays(
   f: Figure,
   tub: T.Object3D,
 ) {
-  const [kind, size, x, z, tip] = TOPS[who]
+  const [kind, size, x, z, tip, lift] = TOPS[who]
   const { y, z: sz, w, h, d } = f.skull
   const top = limb(f.head, 0, 0, 0)
   if (kind === 'hat') {
     // Hats sit on whatever the driver already wears.
-    const base = limb(top, x, y + (f.crown * h) / 0.46 - 0.04, sz + z + 0.02)
+    const base = limb(
+      top,
+      x,
+      y + (f.crown * h) / 0.46 - 0.04 + lift,
+      sz + z + 0.02,
+    )
     base.rotation.set(0.08, 0, tip)
     base.scale.setScalar((size * (w + d)) / 0.97)
     santa(f, base)
@@ -181,7 +187,7 @@ export function trimForHolidays(
         0.26,
         0.36,
         undefined,
-        0.8,
+        0.62,
       )
       if (i % 3 === 1)
         g.ball(
@@ -193,7 +199,7 @@ export function trimForHolidays(
           0.13,
           0.13,
           undefined,
-          0.7,
+          0.5,
         )
     }
     c.both((p) => {
@@ -229,7 +235,7 @@ export function trimForHolidays(
           0.078,
           0.066,
           undefined,
-          0.8,
+          0.5,
         )
       }
     }),
