@@ -321,8 +321,8 @@ toggle.onclick = () => {
 /** Everything that decides which world this phone has to build. */
 const worldOf = (s: Status) =>
   s.engine === 'gp'
-    ? ['gp', s.courseKey, s.mode === 'trial'].join()
-    : [s.engine, s.party].join()
+    ? ['gp', s.courseKey, s.mode === 'trial', s.holiday].join()
+    : [s.engine, s.party, s.holiday].join()
 
 export function cameraState(next?: Status) {
   if (next && status && worldOf(status) !== worldOf(next)) {

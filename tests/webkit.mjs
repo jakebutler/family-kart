@@ -6,6 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
+import { knowsDriver } from './known-driver.mjs'
 async function monitor(page, name) {
   if (!process.env.DEBUG_PHASE) return
   page.on('console', (m) => console.log(name, m.text().slice(0, 140)))
@@ -121,6 +122,7 @@ try {
     })
     p.on('pageerror', (e) => failures.push(e.message))
     p.setDefaultTimeout(10000)
+    await knowsDriver(p)
     await monitor(p, 'p' + index)
     if (process.env.DEBUG_PHASE) {
       let last = 0

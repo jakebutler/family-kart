@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { rehearse } from './phone.mjs'
+import { knowsDriver } from './known-driver.mjs'
 
 await rehearse('recovery', '', async ({ tv, phone, out }) => {
   const second = await phone
@@ -11,6 +12,7 @@ await rehearse('recovery', '', async ({ tv, phone, out }) => {
       isMobile: true,
     })
   const room = phone.url()
+  await knowsDriver(second)
   await second.goto(room)
   for (const p of [phone, second]) await p.locator('#ready').tap()
   await tv.locator('#start').click()

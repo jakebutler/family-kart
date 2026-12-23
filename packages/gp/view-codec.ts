@@ -397,6 +397,7 @@ export function applyGpView(
     spent: base.spent,
     views: base.views,
     cpu: base.cpu,
+    looks: base.looks,
     difficulty: base.difficulty,
     hazards: base.hazards,
     seed: base.seed,
@@ -439,5 +440,6 @@ export function buildGpViewMsg(race: Race, epoch: number): GpViewMsg {
   }
   if (race.views) msg.race!.views = race.views
   if (race.cpu) msg.race!.cpu = race.cpu
+  if (race.looks) msg.race!.looks = race.looks
   return msg
 }

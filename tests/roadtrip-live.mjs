@@ -69,7 +69,7 @@ try {
   async function drive(name) {
     await wait('race')
     assert.equal(await page.locator('#views .pane').count(), 1)
-    const pane = page.locator('#pane3')
+    const pane = page.locator('#pane0')
     await pane.waitFor()
     await page.waitForTimeout(2100)
     await page.keyboard.down('ArrowLeft')
@@ -86,7 +86,7 @@ try {
     const start = Date.now()
     while (Date.now() - start < 380000) {
       const hud = await page.evaluate(() => {
-        const pane = document.getElementById('pane3')
+        const pane = document.getElementById('pane0')
         const turn = pane.querySelector('.turnhint')
         return {
           phase: document.body.dataset.phase,
