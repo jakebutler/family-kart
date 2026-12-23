@@ -319,6 +319,8 @@ function draw(now: number) {
     }
   }
   world.setPreviewLap(previewLap)
+  // At once: nobody wants to wait here for the weather to blend.
+  world.applyLap(previewLap)
   world.update(race, dt)
   const w = canvas.width
   const h = canvas.height

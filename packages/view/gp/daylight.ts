@@ -40,16 +40,21 @@ export class Daylight {
     lit.uCast.value = (1 - 0.62 * mix.rain) * (1 - 0.22 * this.low)
   }
 
+  /** Without the film finish, light itself must do what `exposure` would. */
+  private get plain() {
+    return this.mix.exposure * (1 + 0.3 * this.mix.night)
+  }
+
   /** Strength of the light from the sky, above water. */
   get skyPower() {
-    const share = this.shadows ? 0.86 + 0.22 * this.low : 1
+    const share = this.shadows ? 0.86 + 0.22 * this.low : this.plain
     return this.mix.hemiPower * share
   }
 
   /** Sets the power for one pane. Less of the sun gets through water. */
   power(under: boolean) {
     const { mix, shadows } = this
-    const sun = shadows ? 1.6 : 1
+    const sun = shadows ? 1.6 : this.plain
     this.hemi.intensity = under ? mix.hemiPower * 0.92 : this.skyPower
     this.sun.intensity = mix.sunPower * (under ? 0.5 : 1) * sun
   }

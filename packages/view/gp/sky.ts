@@ -80,7 +80,7 @@ export class SkyMix {
       this.lap = to
       this.u = this.from === to ? 1 : 0
     } else if (this.u >= 1) return false
-    this.u = Math.min(1, this.u + dt / 5)
+    this.u = instant ? 1 : Math.min(1, this.u + dt / 5)
     const p = this.laps[this.from]
     const q = this.laps[to]
     const u = this.u * this.u * (3 - 2 * this.u)
