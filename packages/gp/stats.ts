@@ -1,7 +1,7 @@
 import { DEFAULT_TUNE } from './tune'
 import type { GpClass, GpStats } from './types'
 
-// Relative chassis sizes used by the render rigs and solid-wall clearance.
+// Relative chassis sizes by build, used by the render rigs and solid-wall clearance.
 export const KART_SCALE = [1, 0.9, 1.14, 0.98] as const
 
 export type KartBars = {
@@ -18,6 +18,7 @@ export type KartBars = {
   glide: number
 }
 
+/** One for each of `BUILDS`, named after the first driver who has it. */
 export const STAT_BARS: readonly KartBars[] = [
   {
     seat: 0,
@@ -114,11 +115,11 @@ export function classScale(klass: GpClass, tune = DEFAULT_TUNE): ClassScale {
 }
 
 export function statsFor(
-  seat: number,
+  build: number,
   klass: GpClass = 'gp',
   tune = DEFAULT_TUNE,
 ): GpStats {
-  const i = ((seat % 4) + 4) % 4
+  const i = ((build % 4) + 4) % 4
   const bars = STAT_BARS[i]
   const scale = classScale(klass, tune)
   return {

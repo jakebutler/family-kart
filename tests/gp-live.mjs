@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium, webkit } from 'playwright'
+import { knowsDriver } from './known-driver.mjs'
 
 const port = Number(process.env.E2E_PORT ?? 3241)
 assert(port > 1023 && port <= 65535)
@@ -202,6 +203,7 @@ try {
     }),
   )
   phone.on('pageerror', (error) => errors.push('pad ' + error.message))
+  await knowsDriver(phone)
   await phone.goto(url + '/pad/?room=' + code)
   await phone.locator('#ready').waitFor()
   await phone.locator('#controller.gp').waitFor()

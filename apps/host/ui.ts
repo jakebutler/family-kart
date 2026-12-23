@@ -1,4 +1,5 @@
-import { portrait, drivers } from '../../packages/contracts/drivers'
+import { pilot } from '../../packages/contracts/crew'
+import { portrait } from '../../packages/contracts/faces'
 import { art } from './art'
 import { colors, symbols } from '../../packages/contracts'
 export const icons = {
@@ -40,8 +41,8 @@ export const controls = `
  <div class="seats">${colors
    .map(
      (color, i) => `<div id="seat${i}" class="seat" style="--c:${color}">
- <button class="badge" id="driver${i}" title="Meet ${drivers[i].name}" aria-label="View ${drivers[i].name} in garage">${portrait(i)}</button>
- <div><small>${symbols[i]} P${i + 1} · ${drivers[i].name.toUpperCase()}</small><strong id="seatlabel${i}">Open seat</strong></div>
+ <button class="badge" id="driver${i}" title="Choose a driver" aria-label="Choose the driver of player ${i + 1}">${portrait(i)}</button>
+ <div><small>${symbols[i]} P${i + 1} · <span id="seatname${i}">${pilot(i).name.toUpperCase()}</span></small><strong id="seatlabel${i}">Open seat</strong></div>
  <button id="drop${i}" class="drop" hidden aria-label="Remove player ${i + 1}">×</button></div>`,
    )
    .join('')}</div>

@@ -1,7 +1,7 @@
 // The Grand Prix Cup between the races: the table after each one, the course
 // to come, and the podium at the end. It covers the whole TV.
 import { colors, names } from '../../packages/contracts'
-import { portrait } from '../../packages/contracts/drivers'
+import { portrait } from '../../packages/contracts/faces'
 import { clock } from '../../packages/sim'
 import type { TourAward, TourStanding } from '../../packages/sim/tour'
 import { confetti } from './awards'

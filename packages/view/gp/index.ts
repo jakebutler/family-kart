@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { crew } from '../../contracts/crew'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { initGp } from '../../gp/race'
@@ -19,6 +20,7 @@ import { Daylight } from './daylight'
 import { spanAt } from './course'
 import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
+import { cheerOf } from '../mood'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart } from './karts'
@@ -80,6 +82,7 @@ export class GpWorld {
   private fx!: ReturnType<typeof buildFx>
   private signs!: T.Mesh
   private karts: KartView[] = []
+  private holiday = false
   private ghost: GpGhost | null = null
   private chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
   private day!: Daylight
@@ -117,6 +120,7 @@ export class GpWorld {
     this.track = track
     this.caps = capsOf(!!opts.phone, opts.quality)
     this.reduced = !!opts.reducedMotion
+    this.holiday = !!opts.holiday
     const { phone, film } = this.caps
     look.fine = !!film
     // Everything is placed in world space, so three need not walk the scene.
@@ -175,7 +179,7 @@ export class GpWorld {
     yield 'water'
     this.hazards = stageCast(track, theme.cast(stage, phone))
     yield 'cast'
-    this.pickups = buildPickups(track, phone)
+    this.pickups = buildPickups(track, phone, this.holiday)
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
     if (film) {
       const { solid } = this.scenery
@@ -202,15 +206,29 @@ export class GpWorld {
       this.shells.mesh,
       this.fx.motes.mesh,
     )
-    for (let i = 0; i < 4; i++) {
-      const k = buildGpKart(i, phone)
-      k.rig.shine.value = 0.8
-      this.karts.push(k)
-      k.rig.addTo(this.scene)
+    for (const [i, look] of crew.entries()) {
+      this.sit(look, i)
       yield 'kart'
     }
     this.scene.updateMatrixWorld(true)
     this.weather(1, 0)
+  }
+
+  /** Puts these drivers in their karts. Those who stay are left alone. */
+  private seat(looks: readonly number[]) {
+    looks.forEach((look, i) => this.sit(look, i))
+  }
+  private sit(look: number, i: number) {
+    const old = this.karts[i]
+    if (old?.look === look) return
+    for (const mesh of old?.rig.meshes ?? []) {
+      mesh.removeFromParent()
+      disposeObject(mesh)
+    }
+    const k = buildGpKart(look, this.caps.phone, this.holiday)
+    k.rig.shine.value = 0.8
+    this.karts[i] = k
+    k.rig.addTo(this.scene)
   }
 
   setPreviewLap(lap: number) {
@@ -229,6 +247,7 @@ export class GpWorld {
   update(race: Race, frameMs: number, panes = 0) {
     const gp = race.gp
     if (!gp) return
+    this.seat(race.looks ?? crew)
     const fresh = !this.race || race.tick < this.race.tick
     this.race = race
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
@@ -253,6 +272,7 @@ export class GpWorld {
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
       if (!view) continue
+      view.cheer = cheerOf(race, k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface)
       this.decals.owner = k.seat
       this.shadow(k)

@@ -142,7 +142,7 @@ try {
   await taken.locator('#error').waitFor()
   assert.match(
     await taken.locator('#error').textContent(),
-    /Moss is already taken/,
+    /Player 4 is already taken/,
   )
   assert(!room.connected(2))
   await taken.locator('#join').tap()
