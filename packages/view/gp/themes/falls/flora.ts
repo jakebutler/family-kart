@@ -61,7 +61,8 @@ export function plant(stage: Stage) {
     }
     const [near, far] = plot.at(s)
     draw(near, fine)
-    if (fine || hash(seed * 9.1) < 0.6) draw(far, fine > 1 ? 1 : 0)
+    // From afar only the first row keeps its branches.
+    if (fine > 1 || hash(seed * 9.1) < 0.6) draw(far, hit.d < 12 ? 1 : 0)
   }
 
   const old = (

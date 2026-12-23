@@ -29,7 +29,7 @@ const PLANK = '#c08a55'
 
 /** The covered part, from its first portal to its last. */
 export const ROOFED = { s0: 418, s1: 446 }
-const GATES = [460, 474, 488, 502]
+export const GATES = [460, 474, 488, 502]
 
 // ---- The log railway -----------------------------------------------------------
 

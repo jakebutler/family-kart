@@ -406,6 +406,7 @@ export function alive(stage: Stage, phone: boolean): Alive {
   const cows = make(herd, 28, 24, 2, 122, 130)
   const birds = make(swallows, 42, pool.x + 10, 14, pool.z - 20, 170)
   const cask = make(barrel, 32, 0, 0, 0, 190)
+  // Only joints are left here: the rig has taken what they carried.
   const kids = (a: Actor) => a.rig.root.children
 
   // ---- Places that never change
@@ -469,7 +470,7 @@ export function alive(stage: Stage, phone: boolean): Alive {
         const climb = Math.atan2((top - from) * 4 * (1 - 2 * u), 28)
         o.rotation.set(climb, -p.yaw - Math.PI / 2, 0, 'YXZ')
         o.scale.setScalar(2.3)
-        o.children[1].rotation.y = Math.sin(t * 16 + i) * 0.7
+        o.children[0].rotation.y = Math.sin(t * 16 + i) * 0.7
       })
       for (let i = 0; i < 7; i++) {
         const o = kids(pond)[LEAPS.length + i]
@@ -520,7 +521,7 @@ export function alive(stage: Stage, phone: boolean): Alive {
         o.rotation.set(near > 0 ? -Math.sin(a) * 0.9 : 0, Math.PI - a, 0, 'YXZ')
       })
       COWS.forEach((_, i) => {
-        const [, head, tail] = kids(cows)[i].children
+        const [head, tail] = kids(cows)[i].children
         // They look up from the grass when somebody drives by.
         const dip = part01(Math.sin(t * 0.35 + i * 1.7), 0.1, 0.5)
         head.rotation.x = -dip * 1.05 + Math.sin(t * 5 + i) * 0.04
@@ -551,8 +552,8 @@ export function alive(stage: Stage, phone: boolean): Alive {
         o.scale.setScalar(1.7)
         const glide = Math.sin(t * 0.9 + i * 2) > 0.2 ? 0.25 : 1
         const beat = Math.sin(t * 17 + i * 1.3) * 0.75 * glide
-        o.children[1].rotation.z = -beat
-        o.children[2].rotation.z = beat
+        o.children[0].rotation.z = -beat
+        o.children[1].rotation.z = beat
       })
       // ---- One beaver, one barrel
       {
@@ -582,7 +583,7 @@ export function alive(stage: Stage, phone: boolean): Alive {
           Math.sin(t * 4) * 0.16,
         )
         o.scale.setScalar(1.7)
-        o.children.slice(1).forEach((arm, i) => {
+        o.children.forEach((arm, i) => {
           arm.rotation.z = Math.sin(t * 13 + i * 2) * 0.35 * (i ? 1 : -1)
         })
       }
