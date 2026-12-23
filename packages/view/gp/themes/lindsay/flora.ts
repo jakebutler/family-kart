@@ -1,11 +1,11 @@
 // Orange trees in rows, olives, oaks, and what flowers beside the road.
 import { reach } from '../../land'
-import { type Bag, hash, ink } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { fern } from '../../plants'
 import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { broadleaf } from '../../town'
-import { K, LEAF, ORANGE, PEEL, pickOf, WHITE } from './place'
+import { LEAF, ORANGE, PEEL, pickOf, WHITE } from './place'
 import { FIELDS, heaters, KEEP } from './plan'
 
 const GREENS = [
@@ -23,10 +23,22 @@ export function orangeTree(b: Bag, fine: Detail, tall = 4.6, seed = 1) {
   const r = tall * (0.4 + hash(seed * 2.3) * 0.05)
   const sides = fine === 2 ? 9 : fine ? 7 : 5
   if (fine) {
-    b.kind = K.wood
-    b.tube('#f6f1e4', 0, -0.4, 0, 0.2, 0, tall * 0.34, 0, 0.17, fine === 2 ? 6 : 4, false)
+    b.kind = KIND.wood
+    b.tube(
+      '#f6f1e4',
+      0,
+      -0.4,
+      0,
+      0.2,
+      0,
+      tall * 0.34,
+      0,
+      0.17,
+      fine === 2 ? 6 : 4,
+      false,
+    )
   }
-  b.kind = K.leaf
+  b.kind = KIND.leaf
   b.phase = hash(seed * 3.1)
   const rows: [number, number, number][] =
     fine === 2
@@ -72,7 +84,7 @@ export function orangeTree(b: Bag, fine: Detail, tall = 4.6, seed = 1) {
     }
   const last = ring[ring.length - 1]
   for (let k = 0; k < sides; k++) b.tri(top, last[(k + 1) % sides], last[k])
-  b.kind = K.plain
+  b.kind = KIND.plain
   // Fruit in the sun, and here and there a tree still in blossom.
   const bloom = hash(seed * 7.7) < 0.12
   const many = fine === 2 ? 11 : fine ? 6 : 3
@@ -82,20 +94,55 @@ export function orangeTree(b: Bag, fine: Detail, tall = 4.6, seed = 1) {
     const w = Math.sqrt(Math.max(0, 1 - ((h - 0.48) / 0.52) ** 2)) * 1.03
     b.sway = 0.02 + h * 0.05
     const size = fine === 2 ? 0.25 : fine ? 0.3 : 0.42
-    ball(b, bloom ? WHITE : i % 3 ? ORANGE : PEEL, Math.cos(a) * r * w, tall * h, Math.sin(a) * r * w, size, undefined, 4, 2)
+    ball(
+      b,
+      bloom ? WHITE : i % 3 ? ORANGE : PEEL,
+      Math.cos(a) * r * w,
+      tall * h,
+      Math.sin(a) * r * w,
+      size,
+      undefined,
+      4,
+      2,
+    )
   }
   b.sway = 0
 }
 
 /** An olive tree: a twisted trunk below a cloud of silver. */
 export function oliveTree(b: Bag, fine: Detail, tall = 5.4, seed = 1) {
-  b.kind = K.wood
+  b.kind = KIND.wood
   const lean = (hash(seed) - 0.5) * 1.2
   if (fine) {
-    b.tube('#8d7a68', 0, -0.5, 0, 0.42, lean * 0.5, tall * 0.26, 0.1, 0.3, 5, false)
-    for (const s of [-1, 1]) b.tube('#8d7a68', lean * 0.5, tall * 0.25, 0.1, 0.24, lean + s * 0.9, tall * 0.55, s * 0.4, 0.12, 4, false)
+    b.tube(
+      '#8d7a68',
+      0,
+      -0.5,
+      0,
+      0.42,
+      lean * 0.5,
+      tall * 0.26,
+      0.1,
+      0.3,
+      5,
+      false,
+    )
+    for (const s of [-1, 1])
+      b.tube(
+        '#8d7a68',
+        lean * 0.5,
+        tall * 0.25,
+        0.1,
+        0.24,
+        lean + s * 0.9,
+        tall * 0.55,
+        s * 0.4,
+        0.12,
+        4,
+        false,
+      )
   }
-  b.kind = K.leaf
+  b.kind = KIND.leaf
   b.phase = hash(seed * 3)
   b.sway = 0.09
   const lobes = fine === 2 ? 5 : fine ? 3 : 1
@@ -117,7 +164,7 @@ export function oliveTree(b: Bag, fine: Detail, tall = 5.4, seed = 1) {
     )
   }
   b.sway = 0
-  b.kind = K.plain
+  b.kind = KIND.plain
 }
 
 /** A small stove with a chimney that stands between the trees. */
@@ -126,7 +173,22 @@ function heater(b: Bag, far: boolean) {
     b.box('#4a4f58', 0, 0.6, 0, 0.4, 1.2, 0.4)
     return
   }
-  lathe(b, '#5b5148', 0, 0, 0, [[0.42, 0], [0.44, 0.4], [0.16, 0.52], [0.16, 1.16], [0.26, 1.24], [0, 1.26]], 6)
+  lathe(
+    b,
+    '#5b5148',
+    0,
+    0,
+    0,
+    [
+      [0.42, 0],
+      [0.44, 0.4],
+      [0.16, 0.52],
+      [0.16, 1.16],
+      [0.26, 1.24],
+      [0, 1.26],
+    ],
+    6,
+  )
   b.glow = 0.35
   b.box('#ff8a2e', 0, 0.26, 0.36, 0.3, 0.16, 0.2)
   b.glow = 0
@@ -134,7 +196,8 @@ function heater(b: Bag, far: boolean) {
 
 export function plant(stage: Stage) {
   const { track, land, plot, caps } = stage
-  const kept = (e: number, n: number) => KEEP.some(([w, s, x, y]) => e > w && e < x && n > s && n < y)
+  const kept = (e: number, n: number) =>
+    KEEP.some(([w, s, x, y]) => e > w && e < x && n > s && n < y)
 
   // Ruler-straight rows. What stands far from the road is drawn more simply.
   FIELDS.forEach((f, k) => {
@@ -160,7 +223,15 @@ export function plant(stage: Stage) {
         if (hash(seed * 1.3) < 0.03) continue
         const y = land.height(x, z)
         const close = flown ? Math.max(0, hit.d) + 12 : hit.d
-        const fine: Detail = caps.phone ? (close < 16 ? 1 : 0) : close < 15 ? 2 : close < 40 ? 1 : 0
+        const fine: Detail = caps.phone
+          ? close < 16
+            ? 1
+            : 0
+          : close < 15
+            ? 2
+            : close < 40
+              ? 1
+              : 0
         if (hash(seed * 5.9) > caps.trees + (close < 20 ? 1 : 0)) continue
         const tall = (olive ? 5.2 : 4.5) + hash(seed * 3.3) * 1.1
         land.cast(x, z, tall * 0.44, tall * 0.4, 0.4)
@@ -170,7 +241,7 @@ export function plant(stage: Stage) {
           if (olive) oliveTree(b, d, tall, seed)
           else orangeTree(b, d, tall, seed)
           b.home()
-          b.kind = K.plain
+          b.kind = KIND.plain
         })
       }
   })
@@ -181,7 +252,9 @@ export function plant(stage: Stage) {
     for (let s = bl.s0 + 2.6; s < bl.s1 - 1; s += 5) {
       const at = stage.onRoad(s, (bl.lat0 + bl.lat1) / 2)
       land.cast(at.x, at.z, 2.2, 2, 0.4)
-      stage.stand({ ...at, y: at.y + 0.6 }, (b, far) => orangeTree(b, far ? 0 : 2, 5.4, s))
+      stage.stand({ ...at, y: at.y + 0.6 }, (b, far) =>
+        orangeTree(b, far ? 0 : 2, 5.4, s),
+      )
     }
   }
 
@@ -196,7 +269,7 @@ export function plant(stage: Stage) {
       b.place(e, y - 0.3, -n, i)
       broadleaf(b, true, 8 + hash(i) * 4, i, ['#4a6b35', '#7c9448'])
       b.home()
-      b.kind = K.plain
+      b.kind = KIND.plain
     })
   }
   for (const [e, n, tall] of [
@@ -220,7 +293,7 @@ export function plant(stage: Stage) {
       b.place(e, land.height(e, -n), -n, e)
       broadleaf(b, level === 1, tall, e, ['#3f7f3a', '#7ab552'])
       b.home()
-      b.kind = K.plain
+      b.kind = KIND.plain
     })
   }
 
@@ -244,7 +317,8 @@ export function plant(stage: Stage) {
       seed += 1.93
       if (hash(seed) > 0.6 * caps.plants) continue
       if (p.level !== 0 || p.s > 1172) continue
-      if (p.s < 278 || (p.s > 505 && p.s < 930) || (p.s > 1160 && p.s < 1200)) continue
+      if (p.s < 278 || (p.s > 505 && p.s < 930) || (p.s > 1160 && p.s < 1200))
+        continue
       const lat = side * (reach(p, side) + 1.1 + hash(seed * 3) * 2.6)
       const x = p.x - p.nx * lat
       const z = p.z - p.nz * lat
@@ -254,20 +328,23 @@ export function plant(stage: Stage) {
       near.phase = hash(seed * 5)
       if (hash(seed * 7) < 0.3) fern(near, 0.5, seed)
       else {
-        const c = pickOf(['#ff9a2e', '#ffb52e', '#8a7be0', '#ffd84a', WHITE], Math.floor(p.s / 26) + side)
+        const c = pickOf(
+          ['#ff9a2e', '#ffb52e', '#8a7be0', '#ffd84a', WHITE],
+          Math.floor(p.s / 26) + side,
+        )
         for (let k = 0; k < 4; k++) {
           const fx = (hash(seed + k) - 0.5) * 1.6
           const fz = (hash(seed + k * 2.3) - 0.5) * 1.6
           const h = 0.3 + hash(seed + k * 5) * 0.3
           near.sway = 0.06
-          near.kind = K.leaf
+          near.kind = KIND.leaf
           near.cone(LEAF, fx, 0, fz, 0.12, h, 3, k)
-          near.kind = K.plain
+          near.kind = KIND.plain
           near.cone(c, fx, h - 0.06, fz, 0.19, 0.14, 5, k, 0.95)
           near.sway = 0
         }
       }
       near.home()
-      near.kind = K.plain
+      near.kind = KIND.plain
     }
 }

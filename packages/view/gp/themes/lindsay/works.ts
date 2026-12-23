@@ -4,7 +4,7 @@ import { keyed } from '../../../../gp/track'
 import type { GpBlock, GpSample } from '../../../../gp/types'
 import { beam, median, put, sampleAt } from '../../course'
 import { reach } from '../../land'
-import { type Bag, hash, ink } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { folk } from './folk'
@@ -14,7 +14,6 @@ import {
   FLUME,
   HALL,
   INK,
-  K,
   LEAF,
   LIP,
   ORANGE,
@@ -39,7 +38,7 @@ function across(stage: Stage, s: number, draw: (b: Bag, far: boolean) => void) {
     b.place(p.x, p.y, p.z, p.yaw)
     draw(b, level === 1)
     b.home()
-    b.kind = K.plain
+    b.kind = KIND.plain
     b.wet = 0
   })
 }
@@ -59,12 +58,12 @@ function bay(b: Bag, far: boolean, n: number) {
   const d = BAY
   for (const s of [-1, 1]) {
     // White boards outside, green ones along the floor inside.
-    b.kind = K.wood
+    b.kind = KIND.wood
     b.foot = 0.92
     b.box('#fff8e8', s * (half + 0.2), eave / 2 - 0.6, 0, 0.3, eave + 1.2, d)
     if (!far) {
       b.box(GREEN, s * (half - 0.02), 1.2, 0, 0.16, 2.4, d)
-      b.kind = K.plain
+      b.kind = KIND.plain
       b.box(ORANGE, s * (half - 0.04), 2.5, 0, 0.2, 0.22, d)
       // High windows, open to the sky.
       for (const z of [-2.5, 2.5]) {
@@ -77,10 +76,10 @@ function bay(b: Bag, far: boolean, n: number) {
       }
     }
     b.foot = 0.8
-    b.kind = K.wood
+    b.kind = KIND.wood
     b.box('#c98d52', s * (half - 0.45), eave / 2, d / 2, 0.42, eave, 0.42)
     // The roof, in rusty red sheets, up to the open lantern.
-    b.kind = K.metal
+    b.kind = KIND.metal
     const run = half + 1.2 - 3
     const rise = ridge - 1.6 - eave
     b.box(
@@ -97,14 +96,14 @@ function bay(b: Bag, far: boolean, n: number) {
     b.box('#d5603a', s * 2, ridge + 1.1, 0, 4.4, 0.2, d + 0.04, {
       z: -s * 0.24,
     })
-    b.kind = K.plain
+    b.kind = KIND.plain
     if (far) continue
     b.box(WHITE, s * 3.2, ridge - 1.2, d / 2, 0.24, 3.2, 0.24)
     b.box(WHITE, s * 3.2, ridge - 1.2, 0, 0.14, 3.2, 0.14)
   }
   if (far) return
   // The truss.
-  b.kind = K.wood
+  b.kind = KIND.wood
   const z = d / 2
   b.box('#b97c44', 0, eave - 0.1, z, half * 2, 0.42, 0.3)
   for (const s of [-1, 1]) {
@@ -125,7 +124,7 @@ function bay(b: Bag, far: boolean, n: number) {
       b.box('#a8703f', s * x, eave + h / 2, z, 0.2, h, 0.2)
     b.box('#a8703f', s * 6.8, eave + 1.5, z, 4.8, 0.2, 0.2, { z: s * 0.5 })
   }
-  b.kind = K.plain
+  b.kind = KIND.plain
   // A lamp over the belts.
   const x = n % 2 ? -7 : 1.5
   b.tube(INK, x, eave - 0.2, z, 0.03, x, 9.9, z, 0.03, 3)
@@ -154,7 +153,7 @@ function gate(b: Bag, far: boolean, front: boolean) {
   const door = 10.9
   const top = 11.3
   const out = front ? 0.4 : -0.4
-  b.kind = K.wood
+  b.kind = KIND.wood
   b.foot = 0.92
   for (const s of [-1, 1])
     b.box(
@@ -188,7 +187,7 @@ function gate(b: Bag, far: boolean, front: boolean) {
     -0.25,
     0.25,
   )
-  b.kind = K.plain
+  b.kind = KIND.plain
   for (const [x, y, w] of [
     [0, ridge + 3.5, 14.2],
     [8.7, 16.7, 4],
@@ -226,10 +225,10 @@ function gate(b: Bag, far: boolean, front: boolean) {
     }
   if (!front) return
   // Sliding doors, rolled back to either side.
-  b.kind = K.wood
+  b.kind = KIND.wood
   for (const s of [-1, 1]) {
     b.box(GREEN, s * 17.6, 5, 0.7, 6, 10, 0.3)
-    b.kind = K.plain
+    b.kind = KIND.plain
     if (!far) {
       for (const r of [0.99, -0.99])
         b.box(CREAM, s * 17.6, 5, 0.9, 10.6, 0.5, 0.12, { z: r })
@@ -241,9 +240,9 @@ function gate(b: Bag, far: boolean, front: boolean) {
       ])
         b.box(CREAM, s * x, y, 0.92, w, h, 0.14)
     }
-    b.kind = K.wood
+    b.kind = KIND.wood
   }
-  b.kind = K.plain
+  b.kind = KIND.plain
   b.box(INK, 0, 10.6, 0.75, 42, 0.24, 0.2)
   // The mark of the house: half an orange, sliced open.
   slice(b, far, 0, ridge - 1.1, 0.5, 2.7)
@@ -305,7 +304,7 @@ export function packingHouse(stage: Stage) {
       b.place(p.x, p.y, p.z, p.yaw)
       bay(b, level === 1, n)
       b.home()
-      b.kind = K.plain
+      b.kind = KIND.plain
     })
   }
   across(stage, s0, (b, far) => gate(b, far, true))
@@ -478,7 +477,7 @@ function slats(
     const p = sampleAt(stage.track, s)
     const q = sampleAt(stage.track, Math.min(s1, s + step))
     stage.plot.both(s, (b) => {
-      b.kind = K.wood
+      b.kind = KIND.wood
       rows.forEach(([y0, y1], i) =>
         beam(
           b,
@@ -492,7 +491,7 @@ function slats(
           pickOf(tones, s * 0.13 + i * 7),
         ),
       )
-      b.kind = K.plain
+      b.kind = KIND.plain
     })
   }
 }
@@ -519,9 +518,9 @@ export function giantCrate(stage: Stage) {
     for (const s of [s0, (s0 + s1) / 2, s1])
       across(stage, Math.round(s / 2) * 2, (b, far) => {
         const x = side * 10.05
-        b.kind = K.wood
+        b.kind = KIND.wood
         b.box('#a8703f', x + side * 0.5, 1, 0, 1.5, 9, 1.5)
-        b.kind = K.plain
+        b.kind = KIND.plain
         if (far) return
         for (const y of [0.8, 2.6, 4.4])
           b.tube(
@@ -540,11 +539,11 @@ export function giantCrate(stage: Stage) {
   }
   // The label over the way in.
   across(stage, s0, (b, far) => {
-    b.kind = K.wood
+    b.kind = KIND.wood
     for (const s of [-1, 1]) b.box('#a8703f', s * 10.55, 6, 0, 1.6, 17, 1.6)
     b.box('#c98d52', 0, 13.9, 0, 23.6, 0.9, 1.5)
     b.box('#c98d52', 0, 7.1, 0, 22, 0.7, 1.2)
-    b.kind = K.plain
+    b.kind = KIND.plain
     b.box('#8a5a36', 0, 10.5, -0.2, 19.6, 6.2, 0.3)
     // More fruit than it can hold.
     for (let i = 0; i < 9; i++)
@@ -725,7 +724,7 @@ export function flume(stage: Stage) {
     const wide = reach(p, 1) + 0.7
     const street = s > 704 && s < 738
     across(stage, s, (b, far) => {
-      b.kind = K.wood
+      b.kind = KIND.wood
       b.box('#8f5f36', 0, -1.1, 0, wide * 2 + 1.6, 0.5, 0.6)
       for (const e of [-1, 1]) {
         b.box('#8f5f36', e * (wide + 0.05), 0.3, 0, 0.36, 3, 0.46)
@@ -734,7 +733,7 @@ export function flume(stage: Stage) {
             z: e * 0.75,
           })
       }
-      b.kind = K.plain
+      b.kind = KIND.plain
     })
     if (street) continue
     const foot = (lat: number) =>
@@ -742,7 +741,7 @@ export function flume(stage: Stage) {
     const low = Math.min(foot(-9), foot(9))
     if (low > -1.8) continue
     across(stage, s, (b, far) => {
-      b.kind = K.wood
+      b.kind = KIND.wood
       const top = -1.3
       for (const x of far ? [-8, 8] : [-8.6, -3, 3, 8.6]) {
         const splay = Math.abs(x) > 5 ? 1.22 : 1
@@ -789,7 +788,7 @@ export function flume(stage: Stage) {
       const y = land.height(c.x, c.z)
       if (a.y - y < 3 || (s > 698 && s < 738)) continue
       const [near] = stage.plot.at(s)
-      near.kind = K.wood
+      near.kind = KIND.wood
       near.tube(
         '#a9713f',
         a.x,
@@ -803,7 +802,7 @@ export function flume(stage: Stage) {
         4,
         false,
       )
-      near.kind = K.plain
+      near.kind = KIND.plain
     }
     // Two great towers carry the crossing.
     for (const s of [704, 738])
@@ -811,13 +810,13 @@ export function flume(stage: Stage) {
         const p = stage.sample(s)
         const lat = side * 10.9
         const low = land.height(p.x - p.nx * lat, p.z - p.nz * lat) - p.y - 1
-        b.kind = K.brick
+        b.kind = KIND.brick
         b.box('#b9583f', lat, (low - 0.6) / 2 + 0.4, 0, 2.6, -low + 1.4, 2.6)
-        b.kind = K.plain
+        b.kind = KIND.plain
         b.box(CREAM, lat, 1.3, 0, 3.1, 0.4, 3.1)
         b.box(CREAM, lat, low + 1.2, 0, 3.1, 0.8, 3.1)
         ball(b, ORANGE, lat, 2.6, 0, 1.15, undefined, far ? 6 : 11, far ? 4 : 7)
-        b.kind = K.leaf
+        b.kind = KIND.leaf
         if (!far) b.box(LEAF, lat + 0.5, 3.8, 0, 1.2, 0.14, 0.6, { z: 0.5 })
       })
     for (let i = 0; i < 12; i++) {
@@ -829,13 +828,13 @@ export function flume(stage: Stage) {
         return [o.x, p.y - 1.2 - 4 * (2 * u - 1) ** 2, o.z] as const
       }
       stage.plot.both(720, (b) => {
-        b.kind = K.wood
+        b.kind = KIND.wood
         b.tube('#a8703f', ...at(u0), 0.36, ...at(u1), 0.36, 5, false)
         const top = sampleAt(track, 705.4 + u1 * 31.2).y - 1
         const [x, y, z] = at(u1)
         if (i < 11 && top - y > 0.6)
           b.tube('#a8703f', x, y, z, 0.16, x, top, z, 0.16, 4, false)
-        b.kind = K.plain
+        b.kind = KIND.plain
       })
     }
   }
@@ -872,9 +871,9 @@ export function flume(stage: Stage) {
     false,
   )
   both(stage, 720, (b, far) => {
-    b.kind = K.wood
+    b.kind = KIND.wood
     b.box('#8a5a36', face.x, face.y + 1.75, face.z + 0.05, 14, 5, 0.4)
-    b.kind = K.plain
+    b.kind = KIND.plain
     for (const s of [-1, 1]) {
       b.box(
         '#8a5a36',
@@ -913,9 +912,9 @@ export function flume(stage: Stage) {
       path.push([o.x, o.y, o.z])
     }
     both(stage, 664, (b, far) => {
-      b.kind = K.metal
+      b.kind = KIND.metal
       pipe(b, '#3f9fb0', path, 1, far ? 5 : 9)
-      b.kind = K.plain
+      b.kind = KIND.plain
       if (far) return
       for (const [x, y, z] of path.slice(1, 5))
         ball(b, '#ffd24a', x, y, z, 1.2, undefined, 9, 5)
@@ -970,7 +969,7 @@ export function siphon(stage: Stage, block: GpBlock) {
         b.wet = y < 0.5 ? 1 : 0
         return b.vert(at.x - at.nx * lat, y, at.z - at.nz * lat, ink(c), shade)
       }
-      b.kind = K.rock
+      b.kind = KIND.rock
       for (let i = 0; i < n; i++) {
         const [u0, u1] = [i / n, (i + 1) / n]
         const stripe = Math.floor((s - s0) / 4) % 2
@@ -991,7 +990,7 @@ export function siphon(stage: Stage, block: GpBlock) {
         ]
         b.quad(w[1], w[0], w[3], w[2])
       }
-      b.kind = K.plain
+      b.kind = KIND.plain
       if (lamp) {
         // Hoops of light lead the way through.
         b.glow = 0.9
@@ -1028,7 +1027,7 @@ export function siphon(stage: Stage, block: GpBlock) {
     const p = sampleAt(track, s)
     both(stage, s, (b, far) => {
       const n = far ? 8 : 18
-      b.kind = K.plain
+      b.kind = KIND.plain
       for (let i = 0; i < n; i++) {
         const [u0, u1] = [(i / n) * 0.82, ((i + 1) / n) * 0.82]
         const c = i % 2 ? '#fff3dc' : '#e5382f'
@@ -1069,7 +1068,7 @@ export function gates(stage: Stage) {
   across(stage, s, (b, far) => {
     const p = stage.sample(s)
     const y = (v: number) => v - p.y
-    b.kind = K.rock
+    b.kind = KIND.rock
     for (const [x, w] of [
       [-13.6, 1.4],
       [-5, 1.2],
@@ -1081,7 +1080,7 @@ export function gates(stage: Stage) {
       b.box('#8fb3ab', x, y(-4), 0, w + 0.05, 7.4, 2.7)
       b.wet = 0
     }
-    b.kind = K.plain
+    b.kind = KIND.plain
     b.box('#2f86c9', -5, y(9.4), 0, 18.6, 0.7, 2.8)
     for (const [x, w] of [
       [-9.3, 7.2],
@@ -1145,7 +1144,7 @@ export function canal(stage: Stage) {
     { ...wreck, y: wreck.y + 0.3 },
     (b) => {
       b.wet = 1
-      b.kind = K.wood
+      b.kind = KIND.wood
       plate(
         b,
         '#b5543c',
@@ -1163,7 +1162,7 @@ export function canal(stage: Stage) {
         2.4,
       )
       b.box('#8a5a36', 0, 0.6, 0.8, 1.9, 0.1, 0.5)
-      b.kind = K.plain
+      b.kind = KIND.plain
       for (let i = 0; i < 7; i++)
         ball(
           b,
@@ -1203,14 +1202,14 @@ export function railway(stage: Stage) {
 
 function shed(b: Bag, far: boolean, wall: string, roofTone: string) {
   // A long shed whose mouth, at +z, swallows a train.
-  b.kind = K.wood
+  b.kind = KIND.wood
   for (const s of [-1, 1]) b.box(wall, s * 3.6, 2.6, -9, 0.4, 5.6, 18)
   b.box(wall, 0, 2.6, -17.9, 7.4, 5.6, 0.4)
   b.box(wall, 0, 5.3, 0, 7.6, 1.6, 0.5)
-  b.kind = K.metal
+  b.kind = KIND.metal
   for (const s of [-1, 1])
     b.box(roofTone, s * 2.2, 7, -8.8, 5, 0.26, 19.4, { z: -s * 0.42 })
-  b.kind = K.wood
+  b.kind = KIND.wood
   plate(
     b,
     wall,
@@ -1222,7 +1221,7 @@ function shed(b: Bag, far: boolean, wall: string, roofTone: string) {
     -0.25,
     0.25,
   )
-  b.kind = K.plain
+  b.kind = KIND.plain
   b.box(INK, 0, 2.4, -3, 6.8, 5, 0.2)
   for (let i = 0; i < (far ? 3 : 9); i++) {
     const w = 7.6 / (far ? 3 : 9)
@@ -1239,17 +1238,17 @@ export function railroad(stage: Stage) {
     const s = Math.abs(k + 5) < 24 ? RAIL + 4 : land.nearest(mid.x, mid.z).p.s
     stage.plot.at(s).forEach((b, level) => {
       b.place(mid.x, t.y, mid.z, t.yaw)
-      b.kind = K.rock
+      b.kind = KIND.rock
       b.box('#b3a48c', 0, -0.62, 0, 10, 1, 4.6)
       b.box('#a89a84', 0, -0.2, 0, 10, 0.3, 3.4)
-      b.kind = K.wood
+      b.kind = KIND.wood
       if (level === 0)
         for (let i = 0; i < 9; i++)
           b.box('#6e4a30', -4.6 + i * 1.12, 0.02, 0, 0.42, 0.16, 2.9)
-      b.kind = K.metal
+      b.kind = KIND.metal
       for (const z of [-0.8, 0.8]) b.box('#aeb8c0', 0, 0.16, z, 10, 0.16, 0.14)
       b.home()
-      b.kind = K.plain
+      b.kind = KIND.plain
     })
   }
   for (const [k, turn, wall, tone] of [
@@ -1282,7 +1281,7 @@ export function railroad(stage: Stage) {
   const wall = (s: number, b: Bag, side: number) => {
     const p = sampleAt(stage.track, s)
     const q = sampleAt(stage.track, s + 2)
-    b.kind = K.wood
+    b.kind = KIND.wood
     const lat = (v: GpSample) => side * (reach(v, side) + 0.2)
     for (let y = 0; y < 4; y++)
       if (p.y > 1.2 + y * 0.75)
@@ -1298,12 +1297,12 @@ export function railroad(stage: Stage) {
           pickOf(TIMBER, s + y * 3 + side),
         )
     beam(b, p, q, lat(p), lat(q), -0.62, 0.02, 0.5, '#8a5a36')
-    b.kind = K.plain
+    b.kind = KIND.plain
   }
   for (let s = 1166; s < RAIL; s += 2)
     for (const side of [-1, 1]) stage.plot.both(s, (b) => wall(s, b, side))
   across(stage, RAIL, (b, far) => {
-    b.kind = K.wood
+    b.kind = KIND.wood
     for (let y = 0; y < (far ? 1 : 5); y++)
       b.box(
         pickOf(TIMBER, y * 3.1),
@@ -1314,7 +1313,7 @@ export function railroad(stage: Stage) {
         far ? 3.8 : 0.7,
         0.4,
       )
-    b.kind = K.plain
+    b.kind = KIND.plain
     for (let i = 0; i < 12; i++)
       b.box(
         i % 2 ? INK : '#ffd24a',
@@ -1341,7 +1340,7 @@ export function railroad(stage: Stage) {
   })
   // Far side: the road starts again behind a timber sill.
   across(stage, RAIL + 8, (b) => {
-    b.kind = K.wood
+    b.kind = KIND.wood
     b.box('#8a5a36', 0, -0.4, 0.15, 20.8, 0.9, 0.5)
   })
 }
@@ -1349,7 +1348,7 @@ export function railroad(stage: Stage) {
 // ---- Islands in the grove -------------------------------------------------
 
 export function row(stage: Stage, b: GpBlock) {
-  median(stage, b, ['#8a6a42', '#7d5f3a', '#94734a'], K.rock)
+  median(stage, b, ['#8a6a42', '#7d5f3a', '#94734a'], KIND.rock)
 }
 
 // ---- Landmarks ------------------------------------------------------------
@@ -1387,7 +1386,7 @@ export function machine(b: Bag, far: boolean) {
 /** The world's largest olive, on a pedestal in the middle of its own bend. */
 export function olive(b: Bag, far: boolean) {
   const n = far ? 12 : 24
-  b.kind = K.rock
+  b.kind = KIND.rock
   lathe(
     b,
     '#cfc3ab',
@@ -1401,7 +1400,7 @@ export function olive(b: Bag, far: boolean) {
     ],
     n,
   )
-  b.kind = K.leaf
+  b.kind = KIND.leaf
   lathe(
     b,
     (_, k) => (k % 4 ? '#7fae4a' : '#ff8a5a'),
@@ -1414,7 +1413,7 @@ export function olive(b: Bag, far: boolean) {
     ],
     n,
   )
-  b.kind = K.stucco
+  b.kind = KIND.stucco
   lathe(
     b,
     '#fff3dc',
@@ -1432,7 +1431,7 @@ export function olive(b: Bag, far: boolean) {
     ],
     n,
   )
-  b.kind = K.gloss
+  b.kind = KIND.gloss
   // Lying on its side, pimento to the road.
   const from = b.pos.length
   ball(
@@ -1450,7 +1449,7 @@ export function olive(b: Bag, far: boolean) {
   const red = b.pos.length
   ball(b, '#e0452f', 0, 0, 0, 1.9, 1.3, far ? 8 : 14, far ? 4 : 7)
   b.rework(red, (v) => v.set(v.x, 10.4 + v.z, 6.7 + v.y))
-  b.kind = K.plain
+  b.kind = KIND.plain
   const rim = b.pos.length
   hoop(b, '#5f7a22', 0, 0, 0, 2.3, 0.5, 0.6, far ? 8 : 16)
   b.rework(rim, (v) => v.set(v.z, 10.4 + v.y, 7 + v.x))

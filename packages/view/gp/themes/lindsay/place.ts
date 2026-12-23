@@ -1,5 +1,5 @@
 // Where things stand in Lindsay, and the colours they share.
-import { hash, KIND } from '../../mesh'
+import { hash } from '../../mesh'
 import type { Site, Stage } from '../../stage'
 
 export const INK = '#2a2430'
@@ -34,17 +34,3 @@ export function spot(stage: Stage, e: number, n: number, face = 180): Site {
 
 export const pickOf = <V>(list: readonly V[], n: number) =>
   list[Math.floor(hash(n) * list.length) % list.length]
-
-/** Surfaces. Until the richer ones arrive they fall back to plain paint. */
-export const K = {
-  brick: KIND.plain,
-  tile: KIND.plain,
-  stucco: KIND.plain,
-  metal: KIND.plain,
-  gloss: KIND.plain,
-  glass: KIND.plain,
-  snow: KIND.plain,
-  sand: KIND.rock,
-  wet: KIND.road,
-  ...KIND,
-}

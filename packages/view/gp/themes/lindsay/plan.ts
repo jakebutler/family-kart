@@ -40,23 +40,131 @@ export type Field = {
 
 export const FIELDS: readonly Field[] = [
   // Under the flight, down the hill to the town.
-  { e: 134, n: 101, along: 90, long: 196, wide: 66, row: 8, gap: 5.6, tree: 'orange' },
-  { e: 146, n: 64, along: 90, long: 170, wide: 9, row: 8, gap: 5.6, tree: 'orange' },
-  { e: 148, n: 18, along: 90, long: 190, wide: 72, row: 8, gap: 5.6, tree: 'orange' },
+  {
+    e: 134,
+    n: 101,
+    along: 90,
+    long: 196,
+    wide: 66,
+    row: 8,
+    gap: 5.6,
+    tree: 'orange',
+  },
+  {
+    e: 146,
+    n: 64,
+    along: 90,
+    long: 170,
+    wide: 9,
+    row: 8,
+    gap: 5.6,
+    tree: 'orange',
+  },
+  {
+    e: 148,
+    n: 18,
+    along: 90,
+    long: 190,
+    wide: 72,
+    row: 8,
+    gap: 5.6,
+    tree: 'orange',
+  },
   // East of the hill road, up the first slopes.
-  { e: 292, n: 96, along: 4, long: 230, wide: 60, row: 9, gap: 6, tree: 'orange' },
+  {
+    e: 292,
+    n: 96,
+    along: 4,
+    long: 230,
+    wide: 60,
+    row: 9,
+    gap: 6,
+    tree: 'orange',
+  },
   // North of the packing house and of the hill.
-  { e: 96, n: 192, along: 90, long: 170, wide: 52, row: 8.5, gap: 6, tree: 'orange' },
-  { e: 226, n: 214, along: 90, long: 110, wide: 44, row: 9, gap: 6, tree: 'orange' },
+  {
+    e: 96,
+    n: 192,
+    along: 90,
+    long: 170,
+    wide: 52,
+    row: 8.5,
+    gap: 6,
+    tree: 'orange',
+  },
+  {
+    e: 226,
+    n: 214,
+    along: 90,
+    long: 110,
+    wide: 44,
+    row: 9,
+    gap: 6,
+    tree: 'orange',
+  },
   // The grove: its rows run along the road.
-  { e: -80, n: -160, along: 148, long: 170, wide: 76, row: 8, gap: 5.4, tree: 'orange' },
-  { e: -22, n: -126, along: 148, long: 110, wide: 26, row: 8, gap: 5.4, tree: 'orange' },
+  {
+    e: -80,
+    n: -160,
+    along: 148,
+    long: 170,
+    wide: 76,
+    row: 8,
+    gap: 5.4,
+    tree: 'orange',
+  },
+  {
+    e: -22,
+    n: -126,
+    along: 148,
+    long: 110,
+    wide: 26,
+    row: 8,
+    gap: 5.4,
+    tree: 'orange',
+  },
   // Between the canal and the town, and beyond the canal.
-  { e: -46, n: -8, along: 0, long: 88, wide: 22, row: 8, gap: 5.6, tree: 'orange' },
-  { e: -140, n: 8, along: 0, long: 190, wide: 66, row: 9, gap: 6, tree: 'orange' },
+  {
+    e: -46,
+    n: -8,
+    along: 0,
+    long: 88,
+    wide: 22,
+    row: 8,
+    gap: 5.6,
+    tree: 'orange',
+  },
+  {
+    e: -140,
+    n: 8,
+    along: 0,
+    long: 190,
+    wide: 66,
+    row: 9,
+    gap: 6,
+    tree: 'orange',
+  },
   // Olives, all round their bend.
-  { e: 84, n: -158, along: 8, long: 120, wide: 62, row: 10.5, gap: 9, tree: 'olive' },
-  { e: 14, n: -222, along: 90, long: 130, wide: 44, row: 10.5, gap: 9, tree: 'olive' },
+  {
+    e: 84,
+    n: -158,
+    along: 8,
+    long: 120,
+    wide: 62,
+    row: 10.5,
+    gap: 9,
+    tree: 'olive',
+  },
+  {
+    e: 14,
+    n: -222,
+    along: 90,
+    long: 130,
+    wide: 44,
+    row: 10.5,
+    gap: 9,
+    tree: 'olive',
+  },
 ]
 
 /** Is this spot part of a field, and how far into it across the rows? */
@@ -105,6 +213,9 @@ export function hills(x: number, z: number) {
 type Spot = [x: number, y: number, z: number]
 const cache = new WeakMap<GpTrack, Spot[][]>()
 
+/** The heaters again, for effects that come after planting. */
+export const litHeaters = (track: GpTrack) => cache.get(track) ?? []
+
 /** Where the orchard heaters stand, in groups that lie close together. */
 export function heaters(stage: Stage): Spot[][] {
   const { track, land } = stage
@@ -115,7 +226,14 @@ export function heaters(stage: Stage): Spot[][] {
     if (land.nearest(x, z).d < room) return
     groups[g].push([x, land.height(x, z) + 1.32, z])
   }
-  const beside = (g: number, s0: number, s1: number, gap: number, sides: number[], outs: number[]) => {
+  const beside = (
+    g: number,
+    s0: number,
+    s1: number,
+    gap: number,
+    sides: number[],
+    outs: number[],
+  ) => {
     for (let s = s0; s < s1; s += gap)
       for (const side of sides)
         outs.forEach((out, k) => {

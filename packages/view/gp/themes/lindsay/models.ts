@@ -1,7 +1,7 @@
 // Buildings and furniture of the town. Each stands on y = 0 and faces +z.
-import { type Bag, hash, ink } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, hang, hoop, lathe, pipe, plate, roof } from '../../shapes'
-import { CREAM, INK, K, LEAF, ORANGE, PEEL, pickOf, RED, WHITE } from './place'
+import { CREAM, INK, LEAF, ORANGE, PEEL, pickOf, RED, WHITE } from './place'
 
 /** A window: glass that is lit at night, in a painted frame. */
 export function pane(
@@ -15,13 +15,13 @@ export function pane(
   seed = x * 3.7 + y,
   bars = true,
 ) {
-  b.kind = K.plain
+  b.kind = KIND.plain
   b.box(frame, x, y, z, w + 0.32, h + 0.32, 0.14)
-  b.kind = K.glass
+  b.kind = KIND.glass
   b.phase = hash(seed)
   b.box('#ffd98a', x, y, z + 0.05, w, h, 0.12)
   b.phase = 0
-  b.kind = K.plain
+  b.kind = KIND.plain
   if (!bars) return
   b.box(frame, x, y, z + 0.12, 0.09, h, 0.06)
   b.box(frame, x, y + h * 0.12, z + 0.12, w, 0.09, 0.06)
@@ -82,13 +82,13 @@ export function shop(b: Bag, far: boolean, o: Shop = {}) {
   const wall = o.wall ?? '#b9583f'
   const trim = o.trim ?? CREAM
   const seed = o.seed ?? 1
-  b.kind = o.kind ?? K.brick
+  b.kind = o.kind ?? KIND.brick
   b.box(wall, 0, h / 2, -d / 2, w, h, d)
   const top = o.top ?? 'step'
   if (top === 'step') {
     b.box(wall, 0, h + 0.5, -0.3, w * 0.62, 1.2, 0.6)
     b.box(wall, 0, h + 1.4, -0.3, w * 0.3, 0.8, 0.6)
-    b.kind = K.plain
+    b.kind = KIND.plain
     b.box(trim, 0, h + 1.12, -0.28, w * 0.64, 0.2, 0.76)
     b.box(trim, 0, h + 1.85, -0.28, w * 0.33, 0.2, 0.76)
   } else if (top === 'curve') {
@@ -101,7 +101,7 @@ export function shop(b: Bag, far: boolean, o: Shop = {}) {
         ] as const,
     )
     plate(b, wall, arc, -0.6, 0)
-    b.kind = K.plain
+    b.kind = KIND.plain
     if (!far)
       pipe(
         b,
@@ -111,17 +111,17 @@ export function shop(b: Bag, far: boolean, o: Shop = {}) {
         5,
       )
   }
-  b.kind = K.plain
+  b.kind = KIND.plain
   b.box(trim, 0, h - 0.05, 0.02, w + 0.3, 0.34, 0.5)
   for (const s of [-1, 1])
     b.box(trim, s * (w / 2 - 0.2), h / 2, 0, 0.42, h, 0.16)
   // Shop windows and the door.
   const door = o.door ?? '#2f7f6a'
   if (far) {
-    b.kind = K.glass
+    b.kind = KIND.glass
     b.box('#ffd98a', 0, 1.6, 0.04, w * 0.8, 1.9, 0.1)
     b.box('#ffd98a', 0, h - 1.9, 0.04, w * 0.7, 1.3, 0.1)
-    b.kind = K.plain
+    b.kind = KIND.plain
   } else {
     const side = w / 2 - 1.5
     b.box(door, 0, 1.6, 0.04, w - 0.9, 3.1, 0.12)
@@ -131,11 +131,11 @@ export function shop(b: Bag, far: boolean, o: Shop = {}) {
       b.box(trim, cx, 1.75, 0.26, 0.1, 1.9, 0.06)
     }
     b.box(trim, 0, 1.35, 0.12, 1.5, 2.7, 0.1)
-    b.kind = K.glass
+    b.kind = KIND.glass
     b.phase = hash(seed * 3)
     b.box('#ffd98a', 0, 1.75, 0.18, 0.95, 1.3, 0.1)
     b.phase = 0
-    b.kind = K.plain
+    b.kind = KIND.plain
     b.box('#e8b64a', 0.5, 1.05, 0.22, 0.1, 0.1, 0.1)
     // Upstairs.
     const n = Math.max(2, Math.round(w / 3.4))
@@ -145,9 +145,9 @@ export function shop(b: Bag, far: boolean, o: Shop = {}) {
       b.box(trim, x, h - 2.95, 0.1, 1.7, 0.14, 0.34)
       if (hash(seed + i * 5) < 0.6) {
         // Window boxes.
-        b.kind = K.leaf
+        b.kind = KIND.leaf
         b.box(LEAF, x, h - 2.72, 0.24, 1.4, 0.24, 0.26)
-        b.kind = K.plain
+        b.kind = KIND.plain
         for (let k = 0; k < 4; k++)
           b.lump(
             pickOf([ORANGE, '#ff6f91', '#ffd23f', WHITE], seed + i + k),
@@ -171,9 +171,9 @@ export function shop(b: Bag, far: boolean, o: Shop = {}) {
 export function theatre(b: Bag, far: boolean) {
   const w = 14
   const h = 9.4
-  b.kind = K.stucco
+  b.kind = KIND.stucco
   b.box('#f5d9a8', 0, h / 2, -7, w, h, 14)
-  b.kind = K.plain
+  b.kind = KIND.plain
   // Stepped fins in the colours of a sunrise.
   const fins = ['#f08a2a', '#ffc14d', '#e8574a']
   for (let i = 0; i < 3; i++)
@@ -204,9 +204,9 @@ export function theatre(b: Bag, far: boolean) {
     ],
     far ? 6 : 10,
   )
-  b.kind = K.leaf
+  b.kind = KIND.leaf
   b.box(LEAF, 0.55, 16, 0.7, 1.1, 0.2, 0.5, { z: 0.5 })
-  b.kind = K.plain
+  b.kind = KIND.plain
   b.glow = 1
   if (!far)
     for (let i = 0; i < 13; i++)
@@ -284,9 +284,9 @@ export function theatre(b: Bag, far: boolean) {
 /** Bill and Carolyn's house: white boards, blue shutters and a deep porch. */
 export function home(b: Bag, far: boolean) {
   const wall = '#fff9ea'
-  b.kind = K.wood
+  b.kind = KIND.wood
   b.box(wall, 0, 2.2, -4.6, 13, 4.4, 8.4)
-  b.kind = K.plain
+  b.kind = KIND.plain
   const from = b.pos.length
   roof(b, '#7d8f9c', 4.4, 8.4, 13, 3.2, wall, 0.7)
   // The ridge runs along the street.
@@ -298,10 +298,10 @@ export function home(b: Bag, far: boolean) {
   b.rework(dormer, (v) => v.set(v.x, v.y, v.z - 2.2))
   pane(b, 0, 6.3, -0.86, 1.3, 1.2, WHITE, 2)
   // The porch: floor, steps, posts and its own roof.
-  b.kind = K.wood
+  b.kind = KIND.wood
   b.box('#a9b8bf', 0, 0.42, 1.5, 13, 0.84, 4)
   b.box('#c7d2d6', 0, 0.28, 4, 2.6, 0.56, 1.2)
-  b.kind = K.plain
+  b.kind = KIND.plain
   b.box('#8c9daa', 0, 4.15, 1.6, 13.8, 0.26, 4.7, { x: 0.13 })
   const posts = [-6.2, -2.4, 2.4, 6.2]
   for (const x of posts) {
@@ -309,9 +309,9 @@ export function home(b: Bag, far: boolean) {
     if (!far) b.box('#c98a5a', x, 1.1, 3.2, 0.44, 0.7, 0.44)
   }
   if (far) {
-    b.kind = K.glass
+    b.kind = KIND.glass
     b.box('#ffd98a', 0, 2.6, -0.36, 10, 1.5, 0.1)
-    b.kind = K.plain
+    b.kind = KIND.plain
     return
   }
   for (const [x0, x1] of [
@@ -330,24 +330,24 @@ export function home(b: Bag, far: boolean) {
   }
   // The front door, wide open, with light behind it.
   b.box(WHITE, 0, 2.1, -0.34, 1.9, 2.8, 0.14)
-  b.kind = K.glass
+  b.kind = KIND.glass
   b.phase = 0.4
   b.box('#ffcf7a', 0, 2.05, -0.28, 1.35, 2.45, 0.12)
   b.phase = 0
-  b.kind = K.plain
+  b.kind = KIND.plain
   b.box('#e8574a', -1.15, 2.05, 0.25, 0.12, 2.45, 1.2, { y: 0.35 })
   b.box('#c98a5a', 0, 0.87, 0.6, 1.5, 0.06, 0.9)
   // The chimney.
-  b.kind = K.brick
+  b.kind = KIND.brick
   b.box('#b9583f', 4.6, 6.8, -5.4, 1.2, 4.6, 1.2)
-  b.kind = K.plain
+  b.kind = KIND.plain
   b.box(CREAM, 4.6, 9.1, -5.4, 1.5, 0.3, 1.5)
   // Hanging baskets.
   for (const x of [-4.4, 4.4]) {
     b.tube(INK, x, 3.9, 3.2, 0.02, x, 3.3, 3.2, 0.02, 3)
-    b.kind = K.leaf
+    b.kind = KIND.leaf
     b.lump(LEAF, x, 3.05, 3.2, 0.42, 0.3, 0.42, x, 0)
-    b.kind = K.plain
+    b.kind = KIND.plain
     for (let k = 0; k < 6; k++)
       b.lump(
         pickOf(['#ff6f91', '#ffd23f', WHITE, '#e8574a'], k + x),
@@ -366,7 +366,7 @@ export function home(b: Bag, far: boolean) {
 export function bandstand(b: Bag, far: boolean) {
   const n = 8
   const r = 5
-  b.kind = K.wood
+  b.kind = KIND.wood
   lathe(
     b,
     '#e9dcc0',
@@ -381,7 +381,7 @@ export function bandstand(b: Bag, far: boolean) {
     n,
     Math.PI / 8,
   )
-  b.kind = K.plain
+  b.kind = KIND.plain
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * Math.PI * 2
     const x = Math.cos(a) * r
@@ -427,14 +427,14 @@ export function bandstand(b: Bag, far: boolean) {
     Math.PI / 8,
   )
   ball(b, ORANGE, 0, 7.9, 0, 0.75, undefined, far ? 6 : 10, far ? 4 : 6)
-  b.kind = K.leaf
+  b.kind = KIND.leaf
   b.box(LEAF, 0.35, 8.7, 0, 0.8, 0.12, 0.4, { z: 0.5 })
-  b.kind = K.plain
+  b.kind = KIND.plain
 }
 
 /** A stand built from crates under a striped roof, buried in oranges. */
 export function fruitStand(b: Bag, far: boolean) {
-  b.kind = K.wood
+  b.kind = KIND.wood
   for (const x of [-4, 4])
     for (const [z, h] of [
       [-1.8, 4.2],
@@ -442,7 +442,7 @@ export function fruitStand(b: Bag, far: boolean) {
     ])
       b.box('#8a5a36', x, h / 2, z, 0.24, h, 0.24)
   b.box('#c98d52', 0, 1.5, -1.9, 8.2, 3, 0.16)
-  b.kind = K.plain
+  b.kind = KIND.plain
   const n = far ? 1 : 10
   for (let i = 0; i < n; i++)
     b.box(
@@ -459,9 +459,9 @@ export function fruitStand(b: Bag, far: boolean) {
   const fruit = [ORANGE, '#ffc531', '#8fbf3a', ORANGE, '#f2700f']
   for (let k = 0; k < 5; k++) {
     const x = -3.1 + k * 1.55
-    b.kind = K.wood
+    b.kind = KIND.wood
     b.box('#d9a865', x, 0.62, 1.2, 1.46, 1.24, 1.5)
-    b.kind = K.plain
+    b.kind = KIND.plain
     if (far) {
       b.box(fruit[k], x, 1.36, 1.1, 1.3, 0.3, 1.3, { x: 0.25 })
       continue
@@ -485,9 +485,9 @@ export function fruitStand(b: Bag, far: boolean) {
 
 /** Oranges stacked in a pyramid as high as a door. */
 export function pyramid(b: Bag, far: boolean, rows = 6, r = 0.36) {
-  b.kind = K.wood
+  b.kind = KIND.wood
   b.box('#c98d52', 0, 0.2, 0, rows * r * 2 + 0.4, 0.4, rows * r * 2 + 0.4)
-  b.kind = K.plain
+  b.kind = KIND.plain
   for (let y = 0; y < rows; y++) {
     const n = rows - y
     for (let i = 0; i < n; i++)
@@ -514,7 +514,7 @@ export function crate(b: Bag, far: boolean, size = 1, full = true, seed = 1) {
   const w = 1.5 * size
   const h = 0.85 * size
   const d = 1.05 * size
-  b.kind = K.wood
+  b.kind = KIND.wood
   if (far) b.box('#d9a865', 0, h / 2, 0, w, h, d)
   else {
     b.box('#a8743f', 0, h / 2, 0, w * 0.94, h * 0.96, d * 0.92)
@@ -537,7 +537,7 @@ export function crate(b: Bag, far: boolean, size = 1, full = true, seed = 1) {
           0.1 * size,
         )
   }
-  b.kind = K.plain
+  b.kind = KIND.plain
   if (!full) return
   if (far) {
     b.box(ORANGE, 0, h * 1.1, 0, w * 0.8, h * 0.3, d * 0.8)
@@ -670,9 +670,9 @@ export function tower(b: Bag, far: boolean) {
 
 /** A flower bed with a small fence, for the garden club. */
 export function garden(b: Bag, far: boolean, w = 9, d = 5, seed = 1) {
-  b.kind = K.rock
+  b.kind = KIND.rock
   b.box('#7a5236', 0, 0.12, 0, w, 0.24, d)
-  b.kind = K.plain
+  b.kind = KIND.plain
   const tones = ['#ff6f91', '#ffd23f', WHITE, '#b78cff', '#e8574a', ORANGE]
   const nx = far ? 4 : Math.round(w / 0.62)
   const nz = far ? 2 : Math.round(d / 0.8)
@@ -687,11 +687,11 @@ export function garden(b: Bag, far: boolean, w = 9, d = 5, seed = 1) {
         continue
       }
       const h = 0.45 + hash(i * 3 + j) * 0.25 + (j === 0 ? 0.3 : 0)
-      b.kind = K.leaf
+      b.kind = KIND.leaf
       b.sway = 0.05
       b.phase = hash(i + j)
       b.cone(LEAF, x, 0.2, z, 0.2, h * 0.9, 4, i)
-      b.kind = K.plain
+      b.kind = KIND.plain
       ball(b, c, x, h + 0.24, z, 0.2, 0.15, 5, 2)
       b.sway = 0
     }
@@ -703,7 +703,7 @@ export function garden(b: Bag, far: boolean, w = 9, d = 5, seed = 1) {
 
 /** The great orange tree of the town square. Its crown reaches over the road. */
 export function greatTree(b: Bag, far: boolean) {
-  b.kind = K.wood
+  b.kind = KIND.wood
   const n = far ? 6 : 10
   lathe(
     b,
@@ -738,7 +738,7 @@ export function greatTree(b: Bag, far: boolean) {
       (u) => 1.1 - u * 0.75,
       far ? 4 : 7,
     )
-  b.kind = K.leaf
+  b.kind = KIND.leaf
   const crown: [number, number, number, number][] = [
     [0, 17.5, 0, 8.4],
     [8, 14, 1.5, 6.4],
@@ -766,7 +766,7 @@ export function greatTree(b: Bag, far: boolean) {
       '#64ad48',
     )
   })
-  b.kind = K.plain
+  b.kind = KIND.plain
   // Oranges as big as a kart, near the outside of the crown.
   crown.forEach(([x, y, z, r], i) => {
     const many = far ? 3 : 11
@@ -846,7 +846,7 @@ export function clock(b: Bag, far: boolean) {
 
 /** A wagon wheel, a barrel or a sack: things that lean on walls. */
 export function barrel(b: Bag, far: boolean, x = 0, z = 0, color = '#a8743f') {
-  b.kind = K.wood
+  b.kind = KIND.wood
   lathe(
     b,
     (j) => (j % 2 ? '#4a4f58' : color),
@@ -864,7 +864,7 @@ export function barrel(b: Bag, far: boolean, x = 0, z = 0, color = '#a8743f') {
     ],
     far ? 6 : 10,
   )
-  b.kind = K.plain
+  b.kind = KIND.plain
 }
 
 export function wagonWheel(b: Bag, color = '#8a5a36') {

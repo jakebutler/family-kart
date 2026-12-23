@@ -2,7 +2,7 @@ import type { Keys } from '../../../../gp/courses/kit'
 import type { GpSample } from '../../../../gp/types'
 import { pick } from '../../course'
 import { reach } from '../../land'
-import { hash } from '../../mesh'
+import { hash, KIND } from '../../mesh'
 import { puff } from '../../motes'
 import { MOTE, type MoteSpec } from '../../particles'
 import { RAILS } from '../../rails'
@@ -10,8 +10,8 @@ import type { Look, Rail, Theme } from '../../theme'
 import { cast } from './cast'
 import { festive } from './festive'
 import { plant } from './flora'
-import { CREAM, FLUME, K, LIP, ORANGE, RAIL, RED, SLIDE, TIMBER } from './place'
-import { fieldAt, heaters, hills } from './plan'
+import { CREAM, FLUME, LIP, ORANGE, RAIL, RED, SLIDE, TIMBER } from './place'
+import { fieldAt, hills, litHeaters } from './plan'
 import { build } from './props'
 import { sky } from './sky'
 import { front } from './water'
@@ -55,7 +55,7 @@ const land = (near: number): Keys => [
 
 /** White boards of a farm in good repair. */
 const RANCH: Rail = {
-  kind: K.wood,
+  kind: KIND.wood,
   beams: [
     { y0: 0.86, y1: 1.06, thick: 0.1, color: '#fffaf0' },
     { y0: 0.34, y1: 0.54, thick: 0.1, color: '#f4ecdc' },
@@ -71,7 +71,7 @@ function look(): (p: GpSample) => Look {
   const every = (p: GpSample, m: number) => Math.floor(p.s / m) % 2 === 0
   const stripes = (p: GpSample) => (every(p, 4) ? ORANGE : CREAM)
   const street: Look = {
-    kind: K.road,
+    kind: KIND.road,
     paint: (p, u) =>
       Math.abs(u) < 0.42
         ? pick(['#6a6e78', '#666a74'], p.i * 1.7 + u)
@@ -79,10 +79,10 @@ function look(): (p: GpSample) => Look {
     kerb: (p) => (Math.abs(p.bank) > 0.03 ? stripes(p) : CREAM),
     line: '#ffd257',
     shoulder: (p, side) => pick(['#dccfb4', '#d5c7aa'], p.i * 3 + side),
-    shoulderKind: K.plain,
+    shoulderKind: KIND.plain,
   }
   const floor: Look = {
-    kind: K.plain,
+    kind: KIND.plain,
     paint: (p, u, lane) =>
       pick(
         lane % 2 ? ['#b9b3a8', '#b3ada2'] : ['#c2bcb0', '#bdb7ab'],
@@ -91,10 +91,10 @@ function look(): (p: GpSample) => Look {
     kerb: () => null,
     line: null,
     shoulder: () => '#ffd24a',
-    shoulderKind: K.plain,
+    shoulderKind: KIND.plain,
   }
   const dirt: Look = {
-    kind: K.rock,
+    kind: KIND.rock,
     paint: (p, u) =>
       Math.abs(Math.abs(u) - 0.4) < 0.16
         ? pick(['#bf8f58', '#b98a54'], p.i)
@@ -107,7 +107,7 @@ function look(): (p: GpSample) => Look {
         : pick(GRASS, p.i * 3 + side),
   }
   const crate: Look = {
-    kind: K.wood,
+    kind: KIND.wood,
     paint: (p, u) => {
       // Arrows run up to the lip.
       const v = (p.s + Math.abs(u) * 6) % 9
@@ -120,19 +120,16 @@ function look(): (p: GpSample) => Look {
     shoulder: () => '#a8703f',
   }
   const channel: Look = {
-    kind: K.wood,
+    kind: KIND.wood,
     paint: (p) => ['#a9713f', '#9a6638', '#b57d49'][p.i % 3],
     kerb: () => null,
     line: null,
     shoulder: () => '#8f5f36',
   }
   const bed: Look = {
-    kind: K.rock,
+    kind: KIND.rock,
     paint: (p, u) =>
-      pick(
-        ['#a9c9bb', '#9fc0b3', '#b3d0c0'],
-        p.i * 0.5 + Math.round(u * 2),
-      ),
+      pick(['#a9c9bb', '#9fc0b3', '#b3d0c0'], p.i * 0.5 + Math.round(u * 2)),
     kerb: () => null,
     line: null,
     shoulder: (p, side) => pick(['#93b8aa', '#8bb0a3'], p.i + side),
@@ -152,7 +149,7 @@ function look(): (p: GpSample) => Look {
         : pick(['#807e78', '#7b7973'], p.i * 2.3 + u),
     kerb: (p) => (every(p, 4) ? '#7f9a2e' : CREAM),
     shoulder: (p, side) => pick(GRASS, p.i * 3 + side),
-    shoulderKind: K.leaf,
+    shoulderKind: KIND.leaf,
   }
   return (p) => {
     const s = p.s
@@ -237,30 +234,30 @@ export const lindsay: Theme = {
     if (s < 112 || s >= 1212)
       // Pavements and small front gardens.
       return [
-        [0, foot + 0.02, '#e9dfc8', K.plain],
-        [0.4, foot + 0.18, '#e9dfc8', K.plain],
-        [4.4, foot + 0.16, pave, K.plain],
-        [9, foot + 0.02, lawn, K.leaf],
-        [15, at(15) - 0.6, lawn, K.leaf],
+        [0, foot + 0.02, '#e9dfc8', KIND.plain],
+        [0.4, foot + 0.18, '#e9dfc8', KIND.plain],
+        [4.4, foot + 0.16, pave, KIND.plain],
+        [9, foot + 0.02, lawn, KIND.leaf],
+        [15, at(15) - 0.6, lawn, KIND.leaf],
       ]
     if (s >= 158 && s < 274)
       return [
-        [0, foot, '#b9b3a8', K.plain],
-        [2.7, foot, '#c9b48a', K.plain],
-        [9, foot - 0.12, '#cdb287', K.rock],
-        [16, at(16) - 0.7, '#cdb287', K.rock],
+        [0, foot, '#b9b3a8', KIND.plain],
+        [2.7, foot, '#c9b48a', KIND.plain],
+        [9, foot - 0.12, '#cdb287', KIND.rock],
+        [16, at(16) - 0.7, '#cdb287', KIND.rock],
       ]
     if (s >= SLIDE && s < 928) {
       // A lined canal, with a road for its keeper along the top.
       const top = Math.max(1.1, foot + 0.1)
       return [
-        [0, foot - 0.1, '#a3c4b6', K.rock],
-        [0.5, foot + (0.2 - foot) * 0.9, '#c4cfc0', K.rock],
-        [0.9, top, '#e0d8c4', K.rock],
-        [2, top + 0.05, '#e6dfcd', K.plain],
-        [6.4, top - 0.05, '#cfb585', K.rock],
-        [11, Math.max(at(11), 0.7), lawn, K.leaf],
-        [18, at(18) - 0.7, lawn, K.leaf],
+        [0, foot - 0.1, '#a3c4b6', KIND.rock],
+        [0.5, foot + (0.2 - foot) * 0.9, '#c4cfc0', KIND.rock],
+        [0.9, top, '#e0d8c4', KIND.rock],
+        [2, top + 0.05, '#e6dfcd', KIND.plain],
+        [6.4, top - 0.05, '#cfb585', KIND.rock],
+        [11, Math.max(at(11), 0.7), lawn, KIND.leaf],
+        [18, at(18) - 0.7, lawn, KIND.leaf],
       ]
     }
     return undefined
@@ -287,12 +284,12 @@ export const lindsay: Theme = {
   ],
   ground(x, z, { d, y, steep, seed }) {
     const [e, n] = [x, -z]
-    if (steep) return { color: pick(ROCK, seed), kind: K.rock }
+    if (steep) return { color: pick(ROCK, seed), kind: KIND.rock }
     // Swept yards round the packing house.
     if (e > 24 && e < 164 && n > 122 && n < 164)
-      return { color: pick(['#cdb287', '#c7ab7f'], seed), kind: K.rock }
+      return { color: pick(['#cdb287', '#c7ab7f'], seed), kind: KIND.rock }
     if (e > -34 && e < 40 && n > -66 && n < 122)
-      return { color: pick(GRASS, seed), kind: K.leaf }
+      return { color: pick(GRASS, seed), kind: KIND.leaf }
     const f = fieldAt(e, n, 4)
     if (f)
       return {
@@ -300,17 +297,17 @@ export const lindsay: Theme = {
           f.tree === 'olive' ? TILTH : [...GRASS.slice(0, 2), '#93a852'],
           seed,
         ),
-        kind: K.leaf,
+        kind: KIND.leaf,
       }
     // Ripe grass on the slopes, green down in the valley.
     const ripe = y > 9 || e > 250 || (d > 40 && hash(seed) > 0.5)
-    return { color: pick(ripe ? GOLD : GRASS, seed), kind: K.leaf }
+    return { color: pick(ripe ? GOLD : GRASS, seed), kind: KIND.leaf }
   },
   clearings: [],
   deck: () => ({
     tones: ['#e3b46e', '#dcab64', '#e9bd7a'],
     edge: '#3f8f6a',
-    kind: K.wood,
+    kind: KIND.wood,
   }),
   block(stage, b) {
     // The siphon and the pier are drawn with the canal.
@@ -423,10 +420,12 @@ export const lindsay: Theme = {
             )
           // Smoke of the heaters lies over the rows.
           if (chance(5 * rate, f.dt)) {
-            const h = heaters(track)?.find(
-              ([hx, , hz]) =>
-                Math.hypot(hx - x, hz - z) < 14 && Math.random() < 0.5,
-            )
+            const h = litHeaters(track)
+              .flat()
+              .find(
+                ([hx, , hz]) =>
+                  Math.hypot(hx - x, hz - z) < 14 && Math.random() < 0.5,
+              )
             if (h) motes.add(SMUDGE, h[0], h[1] + 0.9, h[2], 0.6, 0.5, 0.3)
           }
         }
