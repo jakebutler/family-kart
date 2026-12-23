@@ -162,6 +162,9 @@ hazards: hazards([
 
 - Everything is fair: it is visible or announced 1.2 seconds ahead, it leaves a
   way past, and it bumps, slows or launches. Save `spin` for two or three.
+- Let them talk: `cheer` is shown to a driver who makes a stunt of one ("Home
+  run!") and `ouch` to a driver who runs into one ("Squeezed!"). Two or three
+  words, funny, never mean.
 - They must be alive: a personality, a wind-up, a reaction. A cow that chews and
   moos beats a box that slides.
 - Use `lap0` and `lap1` so that the third lap is not the first lap again. They

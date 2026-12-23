@@ -164,6 +164,10 @@ export type GpMobKind =
 export type GpHazardFields = {
   /** Which model the course's view draws. Copied to the pose. */
   look?: string
+  /** Told to a driver who makes a stunt of it, such as "Home run!" */
+  cheer?: string
+  /** Told to a driver who runs into it, such as "Squeezed!" */
+  ouch?: string
   /** First and last lap that has it, counted by the race leader. */
   lap0?: number
   lap1?: number
