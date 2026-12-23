@@ -227,7 +227,7 @@ const J1 = 66
 const WALL = -16.8
 
 /** Where Jojo sits in it. */
-export const FITTING = { s: 43.5, lat: -12.1, up: 7.2 }
+export const FITTING = { s: 45, lat: -12.1, up: 7.4 }
 
 /** Julia's shop: the left lane runs straight through it. */
 function julia(stage: Stage) {
@@ -385,7 +385,7 @@ function julia(stage: Stage) {
       )
     }
     // The sign that hangs round his neck, on two cords.
-    b.box('#fff4dc', 0, 5.2, 4.75, 7.2, 2.3, 0.2, { x: -0.14 })
+    b.box('#fff4dc', 0, 1.5, 4.75, 6.6, 2.1, 0.2)
     b.home()
   })
   const card = at(FITTING.s)
@@ -393,11 +393,11 @@ function julia(stage: Stage) {
     'IT FITS.',
     { back: '#fff4dc', edge: '#ff4f86', ink: '#5c1546' },
     seat[0] - Math.sin(card.yaw) * 4.95,
-    seat[1] + 15.2,
+    seat[1] + 11.5,
     seat[2] + Math.cos(card.yaw) * 4.95,
     card.yaw,
-    7,
-    2.1,
+    6.4,
+    1.9,
     false,
   )
   stage.lamp({ x, y, z }, PINK, 13, 2, 6)

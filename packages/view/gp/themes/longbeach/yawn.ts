@@ -89,8 +89,10 @@ export function yawn(stage: Stage) {
     b.box(FUR, CX, 4.2, -7, HW * 2.3, 3.8, 14)
     ball(b, BELLY, CX, 3.6, 0.2, 8, 2.8, far ? 8 : 16, 6)
     // Two front teeth, as rabbits have.
+    b.glow = 0.34
     for (const s of [-1, 1])
       b.box('#fffdf4', CX + s * 1.25, FLOOR + H - 0.7, 0.1, 2.3, 2.9, 0.7)
+    b.glow = 0.12
     // Big paws on both sides of the road.
     for (const s of [-1, 1]) {
       const x = CX + s * (HW + 2.2)
@@ -102,6 +104,7 @@ export function yawn(stage: Stage) {
           ball(b, EAR, k * 1, 0.5 - Math.abs(k) * 0.3, 3.5, 0.45, 0.45, 7, 5)
       b.rework(from, (v) => v.set(x + v.x, 7.4 + v.y, 2.4 + v.z * 1.2))
     }
+    b.glow = 0.1
     // The powder puff above the way out.
     ball(b, BELLY, CX, FLOOR + H + 1.6, -15.4, 3, 3, far ? 7 : 12, far ? 5 : 8)
     if (!far) {
@@ -150,6 +153,17 @@ export function yawn(stage: Stage) {
         8,
       )
     }
+    b.glow = 0
+    b.home()
+  })
+  // What drivers read who come out of the bowl behind him.
+  const back = spot(stage, -80, 109, { y: 8.6 })
+  stage.signs.add('WIDE LOAD', 'warn', back.x, back.y, back.z, 1.05, 9, 2.4)
+  stage.plot.at(308).forEach((b) => {
+    b.place(back.x, 0, back.z, 1.05)
+    b.kind = MAT.wood
+    for (const x of [-3.4, 3.4]) b.box('#8a5a34', x, 6, -0.3, 0.4, 7, 0.3)
+    b.kind = MAT.plain
     b.home()
   })
   const mouth = spot(stage, LIPS.x - CX, LIPS.n - 6, { y: 8 })

@@ -19,7 +19,7 @@ export const sky: Theme['sky'] = {
       sunPower: 2.6,
       hemiPower: 1.3,
       exposure: 0.94,
-      saturation: 1.16,
+      saturation: 1.1,
     },
     {
       zenith: '#4b3796',

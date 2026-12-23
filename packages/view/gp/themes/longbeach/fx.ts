@@ -163,7 +163,7 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
       // What the coaster train and the surfers wait for.
       watch.climb = 0
       for (const k of karts) {
-        if (k.wrapS > 150 && k.wrapS < 264)
+        if (k.wrapS > 90 && k.wrapS < 264)
           watch.climb = Math.max(watch.climb, k.wrapS)
         if (k.wrapS > W0 + 12 && k.wrapS < LIP && f.t - watch.seen > 0.05) {
           watch.surf = k.wrapS

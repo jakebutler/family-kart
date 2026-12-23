@@ -227,8 +227,14 @@ function shed(stage: Stage, s0: number, s1: number) {
   for (const s of [s0, s1])
     stage.plot.at(s === s1 ? s - 1 : s).forEach((b) => {
       const low = ring(s, 1)
-      const lip = ring(s, 1.11)
-      loft(b, () => WHITE, s === s0 ? [low, lip] : [lip, low])
+      const lip = ring(s, 1.07)
+      b.glow = 0.2
+      loft(
+        b,
+        (_, k) => (k % 2 ? BUTTER : CORAL),
+        s === s0 ? [low, lip] : [lip, low],
+      )
+      b.glow = 0
     })
   const p = stage.sample(s0)
   const [x, y, z] = off(p, (reach(p, 1) - reach(p, -1)) / 2, 10.6)
@@ -243,6 +249,26 @@ function shed(stage: Stage, s0: number, s1: number) {
     12,
     2.8,
   )
+}
+
+/** Neon below the bridge at the foot of the lift, where it is dark at noon. */
+function under(stage: Stage) {
+  const bridge = stage.sample(614)
+  const y = bridge.y - 1.5
+  stage.plot.both(100, (b) => {
+    for (const [i, n] of [87, 91, 95, 99].entries())
+      neon(
+        b,
+        [PINK, BUTTER, CYAN, PINK][i],
+        [
+          [-9.4, y - 0.9, -n],
+          [-6, y, -n],
+          [6, y, -n],
+          [9.4, y - 0.9, -n],
+        ],
+        0.14,
+      )
+  })
 }
 
 /** Everything that stands beside and above the coaster. */
@@ -287,6 +313,7 @@ export function structure(stage: Stage) {
   }
   walls(stage, 268, 300, 5.4, 3.6, [1])
   walls(stage, 344, 366, 5.5, 3.4)
+  under(stage)
   // Red rails that lead down into the yawn.
   for (const lat of [-7, 6.6]) {
     ribbon(stage, 250, 302, lat, 0.8, () => '#d94a3a', MAT.gloss)

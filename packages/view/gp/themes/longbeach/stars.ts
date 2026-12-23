@@ -1,3 +1,4 @@
+import type * as T from 'three'
 import type { Bag } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, lathe } from '../../shapes'
@@ -36,8 +37,12 @@ export function surfers(far: boolean, dress = shades) {
     const s = seal(far)
     s.name = `lion${i}`
     s.scale.setScalar(1.35)
-    // Their mops stay at work.
+    // Their mops stay at work, and the wave lights their coats.
     s.getObjectByName('mop')!.clear()
+    s.traverse((o) => {
+      const c = (o as T.Mesh).geometry?.getAttribute('color')
+      if (c) for (let k = 0; k < c.count * 3; k++) c.array[k] *= 1.7
+    })
     root.add(s)
   }
   return root

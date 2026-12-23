@@ -228,7 +228,7 @@ const RUN = (() => {
     const v =
       i / n < 0.3 && up > 0.2
         ? 6.4
-        : Math.sqrt(110 + 17 * Math.max(0, top - p.y))
+        : Math.sqrt(256 + 14 * Math.max(0, top - p.y))
     times.push(times[i] + len / n / v)
   }
   const all = times[n]
@@ -328,14 +328,14 @@ export function cast(stage: Stage, phone: boolean) {
     // The next train hurries or waits, so as to race whoever comes to the drop.
     let rate = 1
     if (watch.climb) {
-      const goal = RUN.crest - (243 - watch.climb) / 25
+      const goal = RUN.crest - (238 - watch.climb) / 25
       let off = 1e9
       for (let t = 0; t < TRAINS; t++) {
         let d = goal - clock - (t * RUN.all) / TRAINS
         d -= Math.round(d / RUN.all) * RUN.all
         if (Math.abs(d) < Math.abs(off)) off = d
       }
-      rate = Math.max(0.3, Math.min(2.6, 1 + off * 0.7))
+      rate = Math.max(0.2, Math.min(3, 1 + off * 1.4))
     }
     clock += Math.min(4, f.dt) * rate
     for (let t = 0; t < TRAINS; t++) {
@@ -393,6 +393,7 @@ export function cast(stage: Stage, phone: boolean) {
     const wave = sin(f.t * 5)
     part(him, 'paw0').rotation.z = -1.9 + wave * 0.35
     part(him, 'paw0').position.y = 2
+    part(him, 'paw1').position.y = 2.02
   })
 
   // In the wave he surfs just ahead of whoever comes, with two sea lions.
@@ -448,7 +449,7 @@ export function cast(stage: Stage, phone: boolean) {
       // They leap from the wall in turns.
       const u = (f.t * 0.55 + i * 0.5) % 1
       const up = Math.sin(u * Math.PI)
-      l.position.set(2.9 + i * 0.7, up * 3.4 * g - 2, 5.4 + i * 1.5 - u * 9)
+      l.position.set(4 + i * 1.6, up * 3.2 * g - 1.9, -2 - i * 5 - u * 7)
       l.rotation.set(-1 + u * 2, 0, 0.3)
       l.visible = u > 0.04 && u < 0.96
     }

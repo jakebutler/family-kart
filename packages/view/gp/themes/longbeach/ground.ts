@@ -10,7 +10,7 @@ import type { Look, Rail, Rung, Span, Theme } from '../../theme'
 import { BUTTER, CORAL, CREAM, MAT, TURQ, WHITE } from './kit'
 
 export const LAWN = ['#7fb856', '#8cc25e', '#74ad50', '#98ca68']
-export const BEACH = ['#dfbd7c', '#d7b271', '#e5c68a', '#cfa866']
+export const BEACH = ['#e0c792', '#d8bd86', '#e6d09f', '#d1b47c']
 export const PAVING = ['#d8cfc4', '#cfc5ba', '#e0d8cc']
 export const BED = ['#f2dfae', '#e9d49f', '#f8e9c0', '#dfca94']
 export const REEF = ['#6d7f86', '#7c6f86', '#5f7a80', '#86767a']
@@ -113,7 +113,7 @@ export function look(track: GpTrack): (p: GpSample) => Look {
   const planks: V = (p, u) => {
     const rail = Math.abs(Math.abs(u) - 0.46) < 0.17
     if (rail) return ['#86492a', '#7b4226'][p.i % 2]
-    return ['#d6aa70', '#cb9e64', '#dfb57d'][p.i % 3]
+    return ['#d2ac7a', '#c7a06e', '#dbb787'][p.i % 3]
   }
   const coaster: Look = {
     kind: MAT.wood,
@@ -144,11 +144,11 @@ export function look(track: GpTrack): (p: GpSample) => Look {
       if (v < 2 && Math.abs(u) < 0.3) return CORAL
       if (v >= 2 && v < 4 && lane === 2) return '#ffe0a3'
       return [
-        ['#b87a3c', '#c18544'],
-        ['#cd9350', '#c48a48'],
-        ['#d8a15e', '#cf9754'],
-        ['#c48a48', '#cd9350'],
-        ['#b0733a', '#ba7d42'],
+        ['#b17e4c', '#ba8854'],
+        ['#c79a66', '#be905d'],
+        ['#d3a874', '#ca9e6a'],
+        ['#be905d', '#c79a66'],
+        ['#a97648', '#b38052'],
       ][lane][p.i % 2]
     },
     kerb: (p) => (every(p, 6) ? TURQ : WHITE),
@@ -200,8 +200,8 @@ export function look(track: GpTrack): (p: GpSample) => Look {
     kind: MAT.sand,
     paint: (p, u) =>
       Math.abs(Math.abs(u) - 0.3) < 0.1
-        ? pick(['#c39c58', '#c9a361'], p.i)
-        : pick(['#d6b06c', '#dcb876', '#cfa964'], p.i * 1.3 + u * 5),
+        ? pick(['#c3a26a', '#c9a973'], p.i)
+        : pick(['#d6b67e', '#dcbe88', '#cfaf76'], p.i * 1.3 + u * 5),
     kerb: (p) => (every(p, 8) ? '#ffffff' : TURQ),
     line: null,
     shoulder: (p, side) => pick(BEACH, p.i * 3 + side),
