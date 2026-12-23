@@ -82,7 +82,7 @@ export const RICH_TINT = `
 {
   facing = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
   // Rolling ground is smooth. Everything else keeps its crisp facets.
-  if (vCalm.w > 0.5) facing = normalize(mix(facing, vCalm.xyz, 0.82));
+  if (vCalm.w > 0.5 && dot(facing, normalize(vCalm.xyz)) > 0.55) facing = normalize(mix(facing, vCalm.xyz, 0.82));
   vec3 side = abs(facing);
   bool flat_ = side.y > 0.55;
   vec2 q = flat_ ? vPlace.xz : side.x > side.z ? vPlace.zy : vPlace.xy;
@@ -207,10 +207,11 @@ export const RICH_TINT = `
   } else if (kind < 10.5) {
     // Glass: sky by day. At night a room behind it, lit in its own colour.
     float room = fract(vFx.y * 7.31 + 0.61);
-    glowing = c * uNight * (room > 0.28 ? 1.5 + room : 0.06);
-    c = mix(c * 0.4, vec3(0.03, 0.05, 0.08), 0.5 * uNight + 0.25);
+    glowing = c * uNight * (room > 0.28 ? 0.9 + 0.6 * room : 0.06);
+    c = mix(c, vec3(0.06, 0.12, 0.18), 0.86);
+    tinted = 0.0;
     coat = 1.0;
-    steel = 0.6 * (1.0 - 0.8 * uNight);
+    steel = 0.75 * (1.0 - 0.8 * uNight);
   } else if (kind < 11.5) {
     // Sand: ripples and bright grains.
     float bend = texture2D(uNoise, q * 0.03).g * 9.0;
@@ -222,9 +223,9 @@ export const RICH_TINT = `
     sparkle = 0.25;
   } else if (kind < 12.5) {
     // Foam at the water's edge comes and goes.
-    float a = texture2D(uRelief, q * 0.1 + vec2(uTime * 0.012, 0.0)).b;
-    float b = texture2D(uRelief, q * 0.17 - vec2(0.0, uTime * 0.016)).b;
-    c = mix(c, vec3(1.0), 1.0 - smoothstep(0.04, 0.3, a * b * 2.4 + 0.08 * sin(uTime * 0.9 + q.x * 0.2)));
+    float a = texture2D(uRelief, q * 0.21 + vec2(uTime * 0.02, 0.0)).b;
+    float b = texture2D(uRelief, q * 0.33 - vec2(0.0, uTime * 0.026)).b;
+    c = mix(c, vec3(1.0), 1.0 - smoothstep(0.0, 0.62, a * b * 2.4 + 0.08 * sin(uTime * 0.9 + q.x * 0.2)));
   } else if (kind < 13.5) {
     // Stucco: a rough coat with rain marks.
     float g = texture2D(uNoise, q * vec2(0.11, 0.035)).g;
@@ -245,7 +246,7 @@ uniform sampler2D uRelief;
 vec3 bump = vec3(0.0);
 /** How shiny, how much of that is metal, and light of its own. */
 float coat = 0.0, steel = 0.0, sparkle = 0.0, through = 0.0, puddle = 0.0;
-float sunlit = 1.0, open = 1.0;
+float sunlit = 1.0, open = 1.0, tinted = 0.7;
 vec3 glowing = vec3(0.0);
 vec3 solid = vec3(0.0, 1.0, 0.0);
 `
@@ -259,6 +260,11 @@ export const RICH_NORMAL = `
   normal = normalize((viewMatrix * vec4(solid, 0.0)).xyz);
   sunlit = sunAt(vPlace, facing) * cloudAt(vPlace.xz);
   open = openAt(vPlace);
+  if (vPlace.y < 0.0 && vFx.w > 0.0) {
+    // Water scatters light into every corner.
+    sunlit = mix(0.4, 1.0, sunlit);
+    open = mix(1.25, 1.0, open);
+  }
 }`
 
 /** Ambient light is dimmer in corners and bluer in the shade. */
@@ -285,7 +291,7 @@ export const RICH_SHADE = `
     vec3 up = normalize(mix(solid, facing, max(puddle, 0.4)));
     vec3 shine = coatAt(up, back, sunlit, mix(24.0, 90.0, max(coat, puddle)));
     float f = pow(1.0 - clamp(dot(back, up), 0.0, 1.0), 4.0);
-    shine = mix(shine, skyAt(reflect(-back, up)) * mix(vec3(1.0), diffuseColor.rgb * 1.4, 0.7), steel);
+    shine = mix(shine, skyAt(reflect(-back, up)) * mix(vec3(1.0), diffuseColor.rgb * 1.4, tinted), steel);
     reflectedLight.directDiffuse *= 1.0 - steel * 0.45;
     reflectedLight.indirectDiffuse *= 1.0 - max(steel, coat * f * 0.8) * 0.7;
     reflectedLight.indirectDiffuse += shine * coat * mix(ao, 1.0, 0.4);

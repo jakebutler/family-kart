@@ -18,7 +18,7 @@ import { Grass } from './grass'
 import { buildHazards } from './hazards'
 import { buildGpKart, type KartView, poseKart } from './karts'
 import { lit, look } from './light'
-import { disposeObject } from './mesh'
+import { disposeObject, ease } from './mesh'
 import { buildPickups } from './pickups'
 import { plotCourse } from './plot'
 import { Finish, type Finishing } from './post'
@@ -330,7 +330,8 @@ export class GpWorld {
     // Off the course the list says nothing. A lone view can afford it all.
     const whole = this.split ? detail : Infinity
     this.scenery.view(cam, horizon, whole, bin, pane)
-    if (this.grass && !this.under) this.grass.view(cam, this.frustum, pane)
+    if (this.grass && !this.under)
+      this.grass.view(cam, this.frustum, pane, this.split ? 0.6 : 1)
     else if (this.grass) this.grass.mesh.visible = false
     this.water.view(cam, far, this.under ? 1 : 0, bin)
     this.hazards.view(cam, this.frustum, far, detail)
@@ -371,7 +372,7 @@ export class GpWorld {
     this.finish.begin(gl, w, h)
     gl.render(this.scene, cam)
     const { mix, film: f, under } = this
-    f.exposure = mix.exposure
+    f.exposure = mix.exposure * (under ? 1.16 : 1.04)
     f.bloom = mix.bloom * (under ? 1.5 : 1)
     f.saturation = mix.saturation
     f.contrast = 0.16
@@ -484,9 +485,11 @@ export class GpWorld {
       .multiplyScalar((mix.sunPower * this.sunny) / Math.PI)
     lit.uZenith.value.copy(mix.zenith)
     lit.uEarth.value.copy(mix.hemiGround)
-    lit.uAir.value.copy(mix.fog)
-    // Rain clouds soften every shadow.
-    lit.uCast.value = 1 - 0.62 * mix.rain
+    lit.uCloud.value.copy(mix.cloud)
+    // Rain clouds soften every shadow, and so does the glow of a low sun.
+    const low = (1 - ease(0.2, 0.55, mix.dir.y)) * (1 - mix.night)
+    lit.uCast.value = (1 - 0.62 * mix.rain) * (1 - 0.22 * low)
+    if (this.shadows) this.shady = 0.86 + 0.22 * low
     this.water.tint(mix.sun)
     this.sky.refresh()
   }

@@ -77,7 +77,7 @@ void main() {
       vec2 w = texture2D(uRelief, at * 0.045 - run).rg + texture2D(uRelief, at.yx * 0.11 + run.yx * vec2(1.0, -1.7)).rg
         + 0.7 * texture2D(uRelief, at * 0.29 - run * 3.1).rg - 1.35;
       float eye = distance(cameraPosition, vPlace);
-      vec3 n = normalize(vec3(w.x * 0.42, 1.0 + eye * 0.012, w.y * 0.42).xyz);
+      vec3 n = normalize(vec3(w.x * 0.36, 1.0 + eye * 0.014, w.y * 0.36));
       float sun = sunAt(vPlace, vec3(0.0, 1.0, 0.0)) * cloudAt(vPlace.xz);
       float bed = texture2D(uOpen, (vPlace.xz - uOpenBox.xy) * uOpenBox.zw).b;
       float depth = kind < 0.5 ? max(0.0, vPlace.y - bed) : 0.8;
@@ -96,7 +96,7 @@ void main() {
       float white = clamp(max(lace * 0.75, max(foam * k, shore * 0.85)), 0.0, 1.0);
       col = mix(body, sky, min(1.0, f + 0.1));
       col = mix(col, uSky * 0.35 + (uSunHue * 0.95 * sun + 0.25) * (1.0 - 0.8 * uNight), white);
-      float hot = pow(max(0.0, dot(ray, uSunDir)), 220.0) * 14.0 + pow(max(0.0, dot(ray, uSunDir)), 40.0) * 0.35;
+      float hot = pow(max(0.0, dot(ray, uSunDir)), 220.0) * 9.0 + pow(max(0.0, dot(ray, uSunDir)), 40.0) * 0.35;
       col += uSunHue * hot * sun * (1.0 - white);
       col += lampGleam(vPlace, ray) * (0.25 + f);
       a = clamp(max(mix(0.34, 0.93, smoothstep(0.1, 4.2, depth)), max(f + 0.12, white)), 0.0, 1.0);
@@ -110,6 +110,10 @@ void main() {
     float s2 = tex(vec2(v * 0.13, u * 0.011 + d * 0.62));
     float s3 = tex(vec2(v * 0.31, u * 0.021 + d));
     float body = s1 * 0.45 + s2 * 0.35 + s3 * 0.2;
+#ifdef FINE
+    // Fine threads break up the edges of the sheets.
+    body += (tex(vec2(v * 0.71, u * 0.034 + d * 1.5)) - 0.5) * 0.3 + (tex(vec2(v * 1.7, u * 0.06 + d * 2.1)) - 0.5) * 0.14;
+#endif
     col = mix(vec3(0.33, 0.68, 0.80), vec3(0.97, 1.0, 1.0), smoothstep(0.34, 0.6, body));
     col *= 0.9 + 0.1 * uSunTint;
     a = smoothstep(0.0, 0.3, k - (0.62 - body) * 0.8) * 0.96;

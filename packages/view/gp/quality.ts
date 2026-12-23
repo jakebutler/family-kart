@@ -74,7 +74,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       taps: 9,
       samples: 4,
       bloom: 4,
-      grass: 12000,
+      grass: 9000,
     },
   }
 }

@@ -55,7 +55,12 @@ export class Track {
   private gpWorld?: GpWorld
   private lastDraw = 0
   animateGifts?: (tick: number) => void
-  constructor(canvas: HTMLCanvasElement, handset = false) {
+  /** `quality` is for a Grand Prix: 'medium' helps a slower computer. */
+  constructor(
+    canvas: HTMLCanvasElement,
+    handset = false,
+    quality: 'high' | 'medium' | 'low' = handset ? 'low' : 'high',
+  ) {
     this.canvas = canvas
     const gp = gpTrack()
     this.renderer = new T.WebGLRenderer({
@@ -70,7 +75,7 @@ export class Track {
       if (!GpWorldClass) throw Error('GP view is not loaded')
       this.gpWorld = new GpWorldClass(gp, {
         phone: handset,
-        quality: handset ? 'low' : 'high',
+        quality,
         reducedMotion:
           typeof matchMedia === 'function' &&
           matchMedia('(prefers-reduced-motion: reduce)').matches,

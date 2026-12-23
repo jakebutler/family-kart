@@ -8,8 +8,12 @@ import { clock, ROUND_FOG, type Turf } from './world'
 const REACH = 46
 const CELL = 10
 /** Tufts for each square metre beside the road. */
-const THICK = 5
+const THICK = 6
 const MOST = 190000
+
+/** What part of the tufts still stands at this distance. */
+const SHARE = (far: string) =>
+  `clamp(1.18 - 1.18 * ${far} / ${REACH.toFixed(1)}, 0.0, 1.0)`
 
 const VERTEX = `
 attribute vec4 spot;
@@ -26,19 +30,21 @@ ${LIT_PARS}
 void main() {
   // position: across, up the blade 0..1, and which blade. spot.w: a seed.
   float seed = spot.w;
+  float dice = fract(seed * 91.7 + spot.x * 7.31 + spot.z * 3.17);
   float far = distance(spot.xyz, cameraPosition);
   float blade = position.z;
-  float turn = seed * 40.0 + blade * 2.4;
+  float turn = dice * 40.0 + blade * 2.4;
   float bloom = step(0.5, hue.a);
-  float size = (0.62 + 0.75 * fract(seed * 17.3 + blade * 0.37)) * uTall;
-  size *= smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.62).toFixed(1)}, far + seed * 6.0) * uFull;
+  float size = (0.62 + 0.75 * fract(dice * 17.3 + blade * 0.37)) * uTall;
+  // Farther off there are fewer. Each has a rank, and shrinks when its turn comes.
+  size *= smoothstep(0.0, 0.12, ${SHARE('far')} * uFull - seed);
   vec2 out_ = vec2(cos(turn), sin(turn));
   float up = position.y;
   // Far blades are wider, or they would twinkle.
   float wide = (0.042 + 0.003 * far) * (1.0 + bloom * step(0.9, up) * 2.4);
   vec3 p = spot.xyz;
-  vec2 lean = out_ * (0.16 + 0.2 * fract(blade * 0.61 + seed * 5.0));
-  float gust = sin(uTime * 1.5 + spot.x * 0.21 + spot.z * 0.16) + 0.5 * sin(uTime * 3.1 + seed * 30.0);
+  vec2 lean = out_ * (0.16 + 0.2 * fract(blade * 0.61 + dice * 5.0));
+  float gust = sin(uTime * 1.5 + spot.x * 0.21 + spot.z * 0.16) + 0.5 * sin(uTime * 3.1 + dice * 30.0);
   lean += vec2(0.09, 0.05) * gust;
   // Karts part the grass.
   for (int i = 0; i < 4; i++) {
@@ -47,7 +53,7 @@ void main() {
     lean += normalize(d + 0.001) * near * 0.9 * uPress[i].w;
     size *= 1.0 - near * 0.65 * uPress[i].w;
   }
-  p.xz += out_ * 0.16 * fract(blade * 0.37 + seed) + lean * up * up * size;
+  p.xz += out_ * 0.16 * fract(blade * 0.37 + dice) + lean * up * up * size;
   p.xz += vec2(-out_.y, out_.x) * position.x * wide;
   p.y += up * size * (bloom > 0.5 ? 1.25 : 1.0) - 0.03;
   vec3 n = vec3(0.0, 1.0, 0.0);
@@ -78,7 +84,7 @@ void main() {
   vec3 dry = mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5));
   vec3 base = (bloom > 0.5 ? vec3(0.03, 0.2, 0.03) : hue.rgb * dry) * 0.86;
   vec3 tip = bloom > 0.5 && up > 0.5 ? hue.rgb * 1.3
-    : mix(base * (1.35 + 0.5 * fract(seed * 9.7)), uTip, bloom > 0.5 ? 0.1 : 0.16 + 0.16 * fract(seed * 23.0));
+    : mix(base * (1.35 + 0.5 * fract(dice * 9.7)), uTip, bloom > 0.5 ? 0.1 : 0.16 + 0.16 * fract(dice * 23.0));
   vHue = mix(base, tip, up) * RECIPROCAL_PI * light;
   vHue += tip * up * uSunHue * sun * behind * 0.3;
 #ifdef LAMPS
@@ -234,12 +240,18 @@ export class Grass {
     let n = 0
     for (const home of homes.values()) {
       const from = n
+      // Shuffled, so that the first few are spread over the whole cell.
+      for (let i = home.length - 1; i > 0; i--) {
+        const j = Math.floor(hash(i * 3.3 + n) * (i + 1))
+        ;[home[i], home[j]] = [home[j], home[i]]
+      }
       let [x, y, z] = [0, 0, 0]
       for (const o of home) {
         for (let c = 0; c < 4; c++) {
           this.spots[n * 4 + c] = spots[o * 4 + c]
           this.hues[n * 4 + c] = hues[o * 4 + c]
         }
+        this.spots[n * 4 + 3] = (n - from) / home.length
         x += spots[o * 4]
         y += spots[o * 4 + 1]
         z += spots[o * 4 + 2]
@@ -302,7 +314,8 @@ export class Grass {
     })
   }
 
-  view(cam: T.PerspectiveCamera, frustum: T.Frustum, pane: number) {
+  /** `share` thins the grass out where panes are small. */
+  view(cam: T.PerspectiveCamera, frustum: T.Frustum, pane: number, share = 1) {
     if (!this.planted) return 0
     const geo = this.pane(pane)
     const spot = geo.getAttribute('spot') as T.InstancedBufferAttribute
@@ -317,9 +330,16 @@ export class Grass {
     }
     near.sort((p, q) => p[0] - q[0])
     let n = 0
-    for (const [, c] of near) {
-      const k = Math.min(c.to - c.from, this.most - n)
-      if (k <= 0) break
+    this.mat.uniforms.uFull.value = share
+    for (const [d, c] of near) {
+      const all = c.to - c.from
+      const left = 1.18 - (1.18 * Math.max(0, d - CELL)) / REACH
+      const k = Math.min(
+        Math.ceil(all * Math.min(1, left) * share),
+        this.most - n,
+      )
+      if (n >= this.most) break
+      if (k <= 0) continue
       spot.array.set(this.spots.subarray(c.from * 4, (c.from + k) * 4), n * 4)
       hue.array.set(this.hues.subarray(c.from * 4, (c.from + k) * 4), n * 4)
       n += k

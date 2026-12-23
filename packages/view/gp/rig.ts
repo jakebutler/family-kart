@@ -25,7 +25,8 @@ const NORMAL = `
 #include <normal_fragment_begin>
 solid = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
 #ifdef FINE
-sunlit = sunAt(vPlace, solid) * cloudAt(vPlace.xz);
+// Drivers are the heroes: shade never swallows them.
+sunlit = mix(0.24, 1.0, sunAt(vPlace, solid) * cloudAt(vPlace.xz));
 open = openAt(vPlace + vec3(0.0, 0.5, 0.0));
 #endif`
 
@@ -36,7 +37,7 @@ reflectedLight.indirectDiffuse += diffuseColor.rgb * lampAt(vPlace, solid);
 #ifdef FINE
 {
   vec3 back = normalize(cameraPosition - vPlace);
-  reflectedLight.indirectDiffuse *= open * mix(vec3(0.84, 0.94, 1.1), vec3(1.0), sunlit);
+  reflectedLight.indirectDiffuse *= mix(open, 1.0, 0.4) * mix(vec3(1.04, 1.12, 1.26), vec3(1.14), sunlit);
   float top = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
   float coat = uShine * (0.12 + 0.88 * smoothstep(0.08, 0.4, top));
   reflectedLight.indirectDiffuse += coatAt(solid, back, sunlit, 46.0) * coat * open;

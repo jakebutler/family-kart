@@ -23,7 +23,7 @@ export const lit = {
   uSunHue: { value: new T.Color() },
   uZenith: { value: new T.Color() },
   uEarth: { value: new T.Color() },
-  uAir: { value: new T.Color() },
+  uCloud: { value: new T.Color() },
   /** 0 by day, 1 on a dark night. */
   uNight: { value: 0 },
   /** How hard shadows are: 1 in the sun, less under cloud. */
@@ -64,7 +64,7 @@ export const litKey = () => Object.keys(litDefines()).join()
 
 /** Needs `uTime`, `uSky` (the horizon) and `uNoise` declared before it. */
 export const LIT_PARS = `
-uniform vec3 uSunDir, uSunHue, uZenith, uEarth, uAir;
+uniform vec3 uSunDir, uSunHue, uZenith, uEarth, uCloud;
 uniform float uNight, uCast;
 #ifdef LAMPS
 uniform sampler2D uLampHue, uLampAim;
@@ -98,10 +98,15 @@ vec3 lampGleam(vec3 p, vec3 ray) {
 vec3 lampAt(vec3 p, vec3 n) { return vec3(0.0); }
 vec3 lampGleam(vec3 p, vec3 ray) { return vec3(0.0); }
 #endif
-/** The sky in this direction, without clouds. */
+/** The sky in this direction. */
 vec3 skyAt(vec3 d) {
   vec3 up = mix(uSky, uZenith, smoothstep(0.0, 0.55, d.y));
-  return mix(uEarth * 0.42, up, smoothstep(-0.16, 0.1, d.y));
+#ifdef FINE
+  // The same drift of clouds as overhead, a little blurred.
+  float puff = textureLod(uNoise, d.xz / (max(d.y, 0.0) + 0.22) * 0.075, 2.0).g;
+  up = mix(up, uCloud, smoothstep(0.42, 0.66, puff) * smoothstep(0.02, 0.2, d.y) * 0.8);
+#endif
+  return mix(uEarth * 0.42, up, smoothstep(-0.35, 0.08, d.y));
 }
 #ifdef FINE
 uniform highp sampler2DShadow uSunMap, uNearMap;
@@ -178,7 +183,7 @@ float openAt(vec3 p) {
   vec2 h = texture2D(uOpen, (p.xz - uOpenBox.xy) * uOpenBox.zw).rg - p.y;
   float close = max(0.0, h.x - 0.12);
   float wide = max(0.0, h.y - 0.4);
-  return (1.0 - 0.42 * close / (close + 1.1)) * (1.0 - 0.34 * wide / (wide + 5.0));
+  return (1.0 - 0.42 * close / (close + 1.1)) * (1.0 - 0.24 * wide / (wide + 5.0));
 }
 /** Sun and sky mirrored in a shiny coat. */
 vec3 coatAt(vec3 n, vec3 view, float open, float tight) {
