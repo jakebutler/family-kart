@@ -1,4 +1,3 @@
-import { dropPhotos } from '../../packages/contracts/faces'
 import {
   readHoliday,
   saveHoliday,
@@ -21,7 +20,7 @@ function flip(e: Event) {
   if (!(box instanceof HTMLInputElement) || box.id !== 'holidayOn') return
   season.on = box.checked
   saveHoliday(season.on, store)
-  dropPhotos()
+  void import('../../packages/view/cast/studio').then((s) => s.redress())
   dress()
 }
 

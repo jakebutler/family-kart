@@ -130,8 +130,17 @@ export const portrait = (seat: number) => face(crew[seat] ?? 0)
 
 export const hasPhoto = (look: number) => photos.has(look)
 
-/** Everybody has changed clothes: the old photos are no good. */
-export const dropPhotos = () => photos.clear()
+/**
+ * Everybody has changed clothes: the old photos are no good. Returns the looks
+ * whose old photo still hangs somewhere, for the studio to take again.
+ */
+export function dropPhotos() {
+  const old = [...photos.keys()]
+  photos.clear()
+  return old.filter((look) =>
+    document.querySelector(`svg.portrait[data-look="${look}"]`),
+  )
+}
 
 /** Puts a new photo in every picture of this look, now and from here on. */
 export function hangPhoto(look: number, url: string) {

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { face, hangPhoto, hasPhoto } from '../../contracts/faces'
+import { dropPhotos, face, hangPhoto, hasPhoto } from '../../contracts/faces'
 import { season } from '../../contracts/holiday'
 import { buildKart, dropKart, type Mood } from '../kart'
 
@@ -167,6 +167,9 @@ export function takePhotos(looks: readonly number[]) {
   }
   if (!busy && queue.length) next()
 }
+
+/** Takes the photos on show again, after everybody has changed clothes. */
+export const redress = () => takePhotos(dropPhotos())
 
 /** Turns a kart on a stand until `stop` is called. */
 export function turntable(canvas: HTMLCanvasElement, first: number) {

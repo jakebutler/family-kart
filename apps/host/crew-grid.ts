@@ -5,6 +5,9 @@ import { lookOf } from '../../packages/contracts/crew'
 
 let painted = ''
 
+/** A captain has no room for his rank next to the button that lets him go. */
+const short = (seat: number) => pilot(seat).name.split(' ').pop()!.toUpperCase()
+
 /** Shows the crew on the starting grid. Returns true if anybody changed. */
 export function paintGrid() {
   if (crew.join() === painted) return false
@@ -13,7 +16,7 @@ export function paintGrid() {
     const badge = document.getElementById('driver' + i)
     const name = document.getElementById('seatname' + i)
     if (badge) badge.innerHTML = portrait(i)
-    if (name) name.textContent = pilot(i).name.toUpperCase()
+    if (name) name.textContent = short(i)
   })
   void photos()
   return true

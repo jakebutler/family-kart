@@ -2,7 +2,6 @@
 // and shows what the status says.
 import { el, type Status } from '../../packages/contracts'
 import { crew, driverOf, isLook, setCrew } from '../../packages/contracts/crew'
-import { dropPhotos } from '../../packages/contracts/faces'
 import { season } from '../../packages/contracts/holiday'
 import { mountPicker } from '../../packages/view/picker'
 import './driver.css'
@@ -84,7 +83,8 @@ export function driverStatus(state: Status, connected: boolean) {
   if (state.looks) setCrew(state.looks)
   if (season.on !== !!state.holiday) {
     season.on = !!state.holiday
-    dropPhotos()
+    // The first status names the season before there is any photo.
+    if (greeted) void studio().then((s) => s.redress())
   }
   document.body.classList.toggle('holiday', season.on)
   const free = connected && state.phase === 'lobby' && !!state.looks
@@ -112,7 +112,8 @@ export function driverStatus(state: Status, connected: boolean) {
   }
 }
 
+const studio = () => import('../../packages/view/cast/studio')
 async function portraits() {
-  const { takePhotos } = await import('../../packages/view/cast/studio')
+  const { takePhotos } = await studio()
   takePhotos([crew[status?.seat ?? 0]])
 }
