@@ -90,7 +90,9 @@ const PADS: [x: number, z: number, r: number, soft: number, y: number][] = [
   // Depot park, the ground behind Main Street and the houses above it.
   [-34, -14, 24, 26, 1.8],
   [-30, 40, 14, 22, 1.4],
-  [20, -146, 30, 20, 2.4],
+  [20, -140, 20, 14, 2.4],
+  [4, -176, 24, 16, 11],
+  [58, -164, 18, 16, 9],
   [-34, -112, 16, 18, 4],
   [70, -20, 26, 26, 1.6],
   // Hills that the railway runs into.
@@ -104,6 +106,24 @@ const PADS: [x: number, z: number, r: number, soft: number, y: number][] = [
   // The valley farm.
   [-34, 96, 18, 26, 3],
   [44, 56, 24, 24, 0.6],
+]
+
+/** Round places where no wild tree may grow. */
+export const OPEN: [x: number, z: number, r: number][] = [
+  // The line and its park, Main Street, and the gardens above the town.
+  [-26, -24, 22],
+  [-24, 2, 14],
+  [-46, -66, 12],
+  [-30, -66, 10],
+  [38, -58, 14],
+  [34, -40, 20],
+  [21, -101, 13],
+  [-18, -104, 14],
+  [-14, -124, 14],
+  [4, -140, 16],
+  [28, -144, 14],
+  [50, -132, 14],
+  [62, -118, 12],
 ]
 
 /** Flat steps with steep rock between them. */
@@ -360,3 +380,6 @@ export function ledges(p: GpSample, side: number, land: Land) {
 
 export const inField = (x: number, z: number) =>
   FIELDS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
+
+export const isOpen = (x: number, z: number) =>
+  OPEN.some(([ox, oz, r]) => Math.hypot(ox - x, oz - z) < r)

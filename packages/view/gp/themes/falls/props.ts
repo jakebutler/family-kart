@@ -3,6 +3,7 @@ import { balloon, fan, gable, LAMP, stand, windows } from '../../kit'
 import { type Bag, hash, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
 import type { Clearing } from '../../theme'
+import { street } from './street'
 
 /** Keeps the trees off every building. */
 export const CLEARINGS: Clearing[] = [
@@ -33,113 +34,6 @@ export const CLEARINGS: Clearing[] = [
   { s: 1146, lat: 26, r: 15 },
   { s: 1166, lat: 26, r: 15 },
 ]
-
-function depot(b: Bag, far: boolean) {
-  b.box('#e9dcc0', 0, 2, 0, 17, 4, 8)
-  b.box('#b7452f', 0, 0.6, 0, 17.2, 1.2, 8.2)
-  b.foot = 1
-  b.cone('#3f7f5c', 0, 3.9, 0, 11.6, 3.4, 4, Math.PI / 4, 0.8)
-  b.foot = 0.8
-  // Octagonal waiting-room tower.
-  b.tube('#e9dcc0', 5.6, 0, 3.2, 2.7, 5.6, 6.2, 3.2, 2.7, 8, false)
-  b.cone('#2f6a4b', 5.6, 6, 3.2, 3.6, 3.8, 8, 0, 0.8)
-  if (!far) {
-    b.tube('#ffd24a', 5.6, 9.7, 3.2, 0.09, 5.6, 11.1, 3.2, 0.04, 4)
-    windows(b, -6.2, 1.4, 2.4, 4.03, 4)
-    windows(b, 5.6, 5.6, 3.2, 5.9, 1, 1.5, 1.7)
-    b.box('#5a3325', -2.4, 1.3, 4.05, 1.5, 2.5, 0.2)
-  }
-  b.kind = KIND.wood
-  b.box('#c49a68', -1, 0.18, 6.4, 20, 0.36, 5)
-  b.kind = KIND.plain
-  if (!far)
-    for (const x of [-9, -4.5, 0, 9]) b.box('#3a5f4c', x, 1.8, 8, 0.2, 3.2, 0.2)
-  b.box('#4f9a72', -2, 3.55, 6.6, 16.5, 0.22, 4.4, { x: 0.12 })
-}
-
-function shop(b: Bag, far: boolean, n: number) {
-  const wall = ['#e8b04a', '#d8584a', '#4f8fc0', '#7fb069', '#c77fb8'][n % 5]
-  const trim = ['#7c4a2a', '#fff3dc', '#24466b', '#fff3dc', '#5b2f58'][n % 5]
-  const h = [6.4, 7.6, 5.8, 7, 6.2][n % 5]
-  b.box(wall, 0, h / 2, 0, 9, h, 7)
-  b.box(trim, 0, h + 0.3, 0, 9.5, 0.6, 7.5)
-  if (n % 2) b.box(trim, 0, h + 1, 3, 5, 0.9, 0.5)
-  // Striped awning.
-  for (let i = 0; i < (far ? 1 : 6); i++)
-    b.box(
-      i % 2 ? '#fff8ec' : trim === '#fff3dc' ? '#e5382f' : trim,
-      far ? 0 : -3.6 + i * 1.44,
-      2.95,
-      4.2,
-      far ? 8.6 : 1.44,
-      0.16,
-      1.7,
-      { x: 0.38 },
-    )
-  b.glow = 0.45
-  b.box(LAMP, -1.9, 1.5, 3.52, 4.2, 1.9, 0.1)
-  b.glow = 0
-  if (far) return
-  b.box('#4a2f24', 2.7, 1.25, 3.53, 1.5, 2.5, 0.14)
-  windows(b, -2.8, 2.8, h - 1.7, 3.5, 3, 1.1, 1.5)
-}
-
-function waterTower(b: Bag, far: boolean) {
-  b.kind = KIND.wood
-  for (const x of [-1.7, 1.7])
-    for (const z of [-1.7, 1.7])
-      b.tube(
-        '#7d5233',
-        x * 1.25,
-        -0.4,
-        z * 1.25,
-        0.22,
-        x,
-        6.2,
-        z,
-        0.18,
-        4,
-        false,
-      )
-  b.tube('#b5653b', 0, 6, 0, 2.7, 0, 9.8, 0, 2.5, far ? 7 : 11)
-  b.kind = KIND.plain
-  b.cone('#5a6b86', 0, 9.7, 0, 3.1, 1.8, far ? 7 : 11, 0, 0.8)
-  if (!far) {
-    b.tube('#3a4660', 0, 6.7, 0, 2.78, 0, 6.95, 0, 2.76, 11, false)
-    b.tube('#3a4660', 0, 8.7, 0, 2.64, 0, 8.95, 0, 2.62, 11, false)
-    b.tube('#3a4660', 2.4, 7, 0, 0.14, 4.4, 5.8, 0, 0.14, 4)
-  }
-}
-
-function museum(b: Bag, far: boolean) {
-  b.box('#8f3f33', 0, 2.8, 0, 20, 5.6, 9)
-  b.foot = 1
-  gable(b, '#46536e', 5.5, 21, 10, 2.6)
-  b.foot = 0.8
-  b.box('#8f3f33', 0, 6, 0, 13, 2.2, 8.8)
-  for (let i = 0; i < 3; i++) {
-    const x = -6.4 + i * 6.4
-    b.box('#2c2430', x, 2.1, 4.46, 4.4, 4.2, 0.2)
-    if (far) continue
-    // An engine peers out of each stall.
-    b.tube(
-      ['#2f3f55', '#355c46', '#5b2f2b'][i],
-      x,
-      1.9,
-      3.6,
-      1.1,
-      x,
-      1.9,
-      5.6,
-      1.1,
-      9,
-    )
-    b.glow = 0.8
-    b.tube('#fff1b8', x, 3.2, 5, 0.3, x, 3.2, 5.7, 0.3, 6)
-    b.glow = 0
-    b.box('#c33d30', x, 0.8, 5.6, 2.3, 0.5, 0.4)
-  }
-}
 
 function logPile(b: Bag, far: boolean) {
   b.kind = KIND.wood
@@ -323,30 +217,8 @@ export function build(stage: Stage) {
   const letter = stage.letter.bind(stage)
   const over = stage.over.bind(stage)
 
-  let at = site(20, -29)
-  stand0(at, depot)
-  letter(at, 'SNOQUALMIE', 3.6, 8.75, 6.4, 1.6)
-  land.cast(at.x, at.z, 10, 6, 0.4)
-  at = site(46, 33)
-  stand0(at, museum)
-  letter(at, 'RAILWAY MUSEUM', 6.2, 5.2, 9, 1.7)
-  land.cast(at.x, at.z, 11, 6, 0.4)
-  stand0(site(84, -20), waterTower)
-  for (let i = 0; i < 5; i++) {
-    at = site(116 + i * 10, -21.5)
-    const k = i
-    stand0(at, (b, far) => shop(b, far, k))
-    land.cast(at.x, at.z, 6, 5, 0.35)
-    if (i % 2 === 0)
-      letter(
-        at,
-        ['BAKERY', '', 'TOYS', '', 'ICE CREAM'][i],
-        [6.4, 0, 5.8, 0, 6.2][i] - 2.1 + 1.9,
-        3.8,
-        4.6,
-        1.1,
-      )
-  }
+  street(stage)
+  let at = site(0, 0)
 
   over(0, 'FALLS GP', 'check', 7.2, 13, 2.7, '#e5382f')
   over(646, 'GLIDER LEAP', 'neon', 8.2, 12, 2.5, '#5b3a8f')

@@ -4,7 +4,7 @@ import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
 import { flower, weed } from '../../plants'
 import { Grove, type Stage } from '../../stage'
-import { inField, ledges, POND, wooded, zoneOf } from './ground'
+import { inField, isOpen, ledges, POND, wooded, zoneOf } from './ground'
 import { CLEARINGS } from './props'
 import {
   birch,
@@ -34,7 +34,7 @@ export function plant(stage: Stage) {
   /** `fine` 2 stands by the road, 0 on a distant hill. */
   const tree = (x: number, z: number, seed: number, fine: 0 | 1 | 2) => {
     const y = land.height(x, z)
-    if (y < POND.y + 0.8) return
+    if (y < POND.y + 0.8 || isOpen(x, z)) return
     const hit = land.nearest(x, z)
     const { s } = hit.p
     const w = wooded(x, z)
