@@ -18,6 +18,7 @@ import * as https from 'node:https'
 import { WebSocket } from 'ws'
 import { renderSVG } from 'uqr'
 import { chromium } from 'playwright'
+import { knowsDriver } from './known-driver.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'kart-https-'))
 const backendPort = Number(process.env.E2E_PORT || 3243)
@@ -356,6 +357,7 @@ async function browser() {
     hasTouch: true,
     viewport: { width: 844, height: 390 },
   })
+  await knowsDriver(phone)
   const errors = []
   for (const page of [tv, phone]) {
     page.setDefaultTimeout(15000)

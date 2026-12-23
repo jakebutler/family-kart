@@ -750,3 +750,9 @@ export function limb(
   }
   return g
 }
+
+/** Adds a shape that moves with this part. From afar it may be too small to draw. */
+export function mold(part: T.Object3D, draw: (pen: Clay) => unknown) {
+  const [mesh] = limb(null, 0, 0, 0, draw as (pen: Clay) => void).children
+  if (mesh) part.add(mesh)
+}

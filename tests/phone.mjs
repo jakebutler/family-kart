@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { knowsDriver } from './known-driver.mjs'
 
 export async function rehearse(name, query, test) {
   const port = Number(process.env.E2E_PORT ?? 3233)
@@ -53,6 +54,7 @@ export async function rehearse(name, query, test) {
       isMobile,
       hasTouch: isMobile,
     })
+    if (isMobile) await knowsDriver(page)
     page.setDefaultTimeout(15000)
     page.on('pageerror', (error) => errors.push(error.message))
     pages.push(page)

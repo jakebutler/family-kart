@@ -14,6 +14,7 @@
 //   --size 960x540                --quality high|medium|low (low = phone)
 //   --holiday 1               with the Christmas decorations
 //   --sky noon|sunset|night|frost   that sky on every lap (skies.ts)
+//   --looks 40,50,60,70       who drives in seats 1 to 4 (driver, outfit)
 //   --trial lamps|kinds       coloured lamps along the road, or every surface
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -31,6 +32,7 @@ const out = option('out', 'shots')
 const holiday = option('holiday', '0')
 const sky = option('sky', '')
 const trial = option('trial', '')
+const looks = option('looks', '')
 const [width, height] = option('size', '960x540').split('x').map(Number)
 const quality = option('quality', 'high')
 const [course, ...rest] = args
@@ -76,7 +78,7 @@ await page.route('http://lab/**', (r) =>
   r.fulfill({ contentType: 'text/html', body: html }),
 )
 await page.goto(
-  `http://lab/?course=${course}&shot=chase&pause=1&lap=${lap}&quality=${quality}&holiday=${holiday}&sky=${sky}&trial=${trial}`,
+  `http://lab/?course=${course}&shot=chase&pause=1&lap=${lap}&quality=${quality}&holiday=${holiday}&sky=${sky}&trial=${trial}&looks=${looks}`,
 )
 const began = Date.now()
 await page.addScriptTag({ content: bundle.outputFiles[0].text })

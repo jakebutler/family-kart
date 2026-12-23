@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { type Clay, limb, mix, type Rib, rise } from './clay'
+import { type Clay, limb, mix, mold, type Rib, rise } from './clay'
 import {
   arc,
   dark,
@@ -22,21 +22,19 @@ const wave = Math.sin
 /** The usual body: a pear in a shirt and trousers. */
 function trunk(f: Figure, wear: Wear, tall = 0.5) {
   const { w, d } = f.chest
-  f.torso.add(
-    limb(null, 0, 0, 0, (c) => {
-      c.crisp.skin(
-        (u, _a, x, _y, z) => wear.shirt(u, x / w, z / d),
-        [
-          [0, -0.12, 0, w * 0.86, d * 0.9],
-          [0, 0.02, 0.01, w * 1.04, d * 1.06],
-          [0, tall * 0.42, 0, w, d],
-          [0, tall * 0.72, -0.02, w * 0.84, d * 0.84],
-          [0, tall * 0.96, -0.05, w * 0.5, d * 0.56],
-        ],
-        { steps: 9, sides: 18 },
-      )
-    }).children[0],
-  )
+  mold(f.torso, (c) => {
+    c.crisp.skin(
+      (u, _a, x, _y, z) => wear.shirt(u, x / w, z / d),
+      [
+        [0, -0.12, 0, w * 0.86, d * 0.9],
+        [0, 0.02, 0.01, w * 1.04, d * 1.06],
+        [0, tall * 0.42, 0, w, d],
+        [0, tall * 0.72, -0.02, w * 0.84, d * 0.84],
+        [0, tall * 0.96, -0.05, w * 0.5, d * 0.56],
+      ],
+      { steps: 9, sides: 18 },
+    )
+  })
 }
 
 /** Three small rods for whiskers on each side. */
@@ -81,7 +79,7 @@ export function patch(
 }
 
 function face(f: Figure, draw: (c: Clay) => void) {
-  f.head.add(limb(null, 0, 0, 0, draw).children[0])
+  mold(f.head, draw)
 }
 
 // Blaze: pointed ears with dark backs, cheek ruffs and a great brush of a tail.
@@ -689,11 +687,7 @@ export const cow: Animal = (seat, wear) => {
       loose: 0.8,
     })
     if (s > 0)
-      g.add(
-        limb(null, 0.02, 0.2, 0.06, (c) =>
-          c.soft('#ffd23c', 0, 0, 0, 0.11, 0.13, 0.03, 0.02),
-        ).children[0],
-      )
+      mold(g, (c) => c.soft('#ffd23c', 0, 0, 0, 0.11, 0.13, 0.03, 0.02))
   }
   tail(
     f,
@@ -764,40 +758,38 @@ export const cat: Animal = (seat, wear) => {
   // The left paw beckons luck all day long.
   const [, paw] = f.arms
   paw.clear()
-  paw.add(
-    limb(null, 0, 0, 0, (c) => {
-      c.skin(
-        wear.arms.sleeve,
-        [
-          [0, -0.04, 0, 0.12],
-          [-0.03, 0.12, 0, 0.14],
-          [-0.04, 0.24, 0, 0.17],
-        ],
-        { steps: 3 },
+  mold(paw, (c) => {
+    c.skin(
+      wear.arms.sleeve,
+      [
+        [0, -0.04, 0, 0.12],
+        [-0.03, 0.12, 0, 0.14],
+        [-0.04, 0.24, 0, 0.17],
+      ],
+      { steps: 3 },
+    )
+    if (wear.arms.cuff) c.hoop(wear.arms.cuff, -0.04, 0.24, 0, 0.145, 0.035)
+    c.skin(
+      [fur, fur],
+      [
+        [-0.04, 0.2, 0, 0.1],
+        [-0.05, 0.42, 0, 0.115],
+        [-0.05, 0.55, -0.04, 0.14],
+        [-0.05, 0.66, -0.1, 0.12],
+        [-0.05, 0.7, -0.14, 0],
+      ],
+      { steps: 7 },
+    )
+    for (const k of [-1, 0, 1])
+      c.ball(
+        '#ff9aa2',
+        -0.05 + k * 0.055,
+        0.66 - Math.abs(k) * 0.02,
+        -0.2,
+        0.03,
       )
-      if (wear.arms.cuff) c.hoop(wear.arms.cuff, -0.04, 0.24, 0, 0.145, 0.035)
-      c.skin(
-        [fur, fur],
-        [
-          [-0.04, 0.2, 0, 0.1],
-          [-0.05, 0.42, 0, 0.115],
-          [-0.05, 0.55, -0.04, 0.14],
-          [-0.05, 0.66, -0.1, 0.12],
-          [-0.05, 0.7, -0.14, 0],
-        ],
-        { steps: 7 },
-      )
-      for (const k of [-1, 0, 1])
-        c.ball(
-          '#ff9aa2',
-          -0.05 + k * 0.055,
-          0.66 - Math.abs(k) * 0.02,
-          -0.2,
-          0.03,
-        )
-      c.ball('#ff9aa2', -0.05, 0.56, -0.17, 0.055, 0.045, 0.03)
-    }).children[0],
-  )
+    c.ball('#ff9aa2', -0.05, 0.56, -0.17, 0.055, 0.045, 0.03)
+  })
   f.moves.push(({ t, pace, joy, woe, turn }) => {
     paw.scale.setScalar(1)
     paw.rotation.set(
