@@ -8,7 +8,7 @@ import { lathe } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { broadleaf, palm } from '../../town'
 import { strokes, width } from './letters'
-import { CHALK, ROYAL } from './palette'
+import { CHALK, GOLD, RED, ROYAL } from './palette'
 
 const R = ROSEMARY
 
@@ -179,49 +179,66 @@ function* vineyard(
   }
 }
 
-/** ROSEMARY ROW, in planks as tall as houses. */
+/** ROSEMARY ROW, in toy blocks as tall as houses. */
 function hill(stage: Stage) {
   const { land } = stage
   const cell = 1.6
   const text = 'ROSEMARY ROW'
   const left = (-width(text) * cell) / 2
   const z = -222
-  // One line on stilts, clear of the roofs. The blue rim keeps the letters
-  // apart from a pale sky.
+  const block = (letter: number) => {
+    const x = left + (letter * 6 + 2.5) * cell
+    return {
+      x,
+      // Clear of the roofs, and none too straight.
+      y: Math.max(land.height(x, z), 34) + hash(letter * 7) * 1.6,
+      lean: (hash(letter * 3) - 0.5) * 0.16,
+    }
+  }
+  const [near, far] = stage.plot.at(84)
+  ;[...text].forEach((c, letter) => {
+    if (c === ' ') return
+    const { x, y, lean } = block(letter)
+    const paint = [ROYAL, RED, '#1f8f4e', '#7a4fc4'][letter % 4]
+    for (const b of [near, far]) {
+      b.box(paint, x, y + 4, z - 2, 8.9, 9.4, 3.4, { z: lean })
+      b.box(GOLD, x, y + 4, z - 2.3, 9.5, 10, 3.2, { z: lean })
+    }
+    for (const side of [-3, 3])
+      near.tube(
+        '#8a6a48',
+        x + side,
+        land.height(x + side, z) - 1,
+        z - 2,
+        0.3,
+        x + side,
+        y,
+        z - 2,
+        0.3,
+        4,
+      )
+  })
   strokes(text, (col, row, run, letter) => {
-    const x0 = left + letter * 6 * cell
-    const base =
-      Math.max(land.height(x0 + 2.5 * cell, z), 35) + hash(letter * 7)
-    const x = left + (col + run / 2) * cell
-    const y = base + (4.5 - row) * cell
-    const lean = (hash(letter * 3) - 0.5) * 0.1
-    const at = x + (y - base) * lean
-    for (const b of stage.plot.at(84)) {
-      b.foot = 1
-      b.box(ROYAL, at, y, z - 0.6, run * cell + 0.9, cell + 0.9, 0.4, {
-        z: -lean,
-      })
+    const { x, y, lean } = block(letter)
+    // Each stroke turns with its block, about the middle of it.
+    const dx = (col - letter * 6 + run / 2 - 2.5) * cell
+    const dy = (2 - row) * cell
+    const [cos, sin] = [Math.cos(lean), Math.sin(lean)]
+    for (const b of [near, far]) {
       // Bright enough for the haze of the evening, and lit at night.
       b.glow = 0.4
-      b.box(CHALK, at, y, z, run * cell + 0.04, cell + 0.04, 0.7, { z: -lean })
-      b.foot = 0.8
+      b.box(
+        CHALK,
+        x + dx * cos - dy * sin,
+        y + 4 + dx * sin + dy * cos,
+        z - 0.2,
+        run * cell + 0.04,
+        cell + 0.04,
+        0.6,
+        { z: lean },
+      )
       b.glow = 0
     }
-    if (row === 4)
-      stage.plot
-        .at(84)[0]
-        .tube(
-          '#8a6a48',
-          x,
-          land.height(x, z) - 1,
-          z - 1.6,
-          0.24,
-          x,
-          base + 5,
-          z - 0.8,
-          0.2,
-          4,
-        )
   })
   for (const x of [-38, 0, 38]) stage.lamps.add(x, 41, -212, '#ffdca0', 26, 2)
 }

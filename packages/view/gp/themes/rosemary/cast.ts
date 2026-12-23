@@ -116,12 +116,23 @@ function roles(): Record<string, Role> {
       make: M.keeper,
       radius: 8,
       always: true,
-      play: (o, p, f) => {
+      play: (o, p, f, m) => {
+        // Whoever gets past him breaks his heart. He falls flat on the grass,
+        // and out of the way of the camera behind that kart.
+        const beaten = live.karts.some(
+          (k) =>
+            k.wrapS > p.s + 0.4 &&
+            k.wrapS < p.s + 15 &&
+            Math.hypot(k.x - p.x, k.z - p.z) < 15,
+        )
+        m.a += ((beaten ? 1 : 0) - m.a) * min(1, f.dt * (beaten ? 15 : 5))
         // He throws himself wherever he is going.
         const lean = part(o, 'lean')
         const v = max(-1, min(1, p.vLat / 9))
         lean.rotation.z = v * 0.75
         lean.position.y = abs(v) * 0.5 + abs(sin(f.t * 6)) * 0.14 * (1 - abs(v))
+        lean.rotation.x = -1.4 * m.a
+        lean.position.y += 0.9 * m.a
         part(o, 'armL').rotation.z = -0.35 - v * 0.7 + sin(f.t * 5) * 0.12
         part(o, 'armR').rotation.z = 0.35 - v * 0.7 - sin(f.t * 5) * 0.12
         legs(o, f.t, 6, 0.3 + abs(v) * 0.3)
