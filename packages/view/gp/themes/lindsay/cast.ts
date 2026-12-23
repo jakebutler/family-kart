@@ -1424,7 +1424,9 @@ const patch =
       for (let k = 0; k < 9; k++) {
         const a = (k / 9) * TAU + hash(seed + k)
         const h = 0.35 + hash(seed * 2 + k) * 0.55
-        const [x, z] = [Math.cos(a) * wide * 0.5, Math.sin(a) * long * 0.5]
+        // Inside the rim, which is nowhere narrower than 0.86.
+        const x = Math.cos(a) * wide * 0.4
+        const z = Math.sin(a) * long * 0.41
         b.cone(k % 2 ? '#d6f1ff' : WHITE, x, 0, z, 0.2, h, 4, k, 1)
         b.cone('#bfe6ff', x + 0.24, 0, z + 0.1, 0.13, h * 0.6, 4, k * 2, 1)
       }
