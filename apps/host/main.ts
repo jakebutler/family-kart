@@ -849,7 +849,7 @@ function lobby() {
       ? d.connected
         ? d.ready
           ? 'Ready!'
-          : 'Tap Ready'
+          : 'Getting ready'
         : 'Reconnecting'
       : fixed
         ? fixed.includes(i)
@@ -888,7 +888,7 @@ function lobby() {
                   ? 'Off we go! There is still time to scan and join'
                   : 'Everyone is ready. Off we go!'
                 : seats.size
-                  ? 'Now tap Ready on your phone'
+                  ? 'Get ready on your phone, and off we go'
                   : 'Point your phone’s camera at the code'
   btn('start').disabled =
     !loaded || (!keyboardOnly() && (!everyone || !enough)) || pending

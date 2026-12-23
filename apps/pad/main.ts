@@ -246,9 +246,12 @@ mountGpPad(
   () => send(),
   () => use++,
 )
-mountDriver((look) => {
-  if (pad && status) pad.send({ t: 'look', gen: status.gen, look })
-})
+mountDriver(
+  (look) => {
+    if (pad && status) pad.send({ t: 'look', gen: status.gen, look })
+  },
+  () => !desiredReady && ready.click(),
+)
 /** `neutral` leaves out the tilt, which never rests at zero by itself. */
 function send(neutral = false) {
   if (!connected || !pad || !status || pad.status !== 'connected') return
