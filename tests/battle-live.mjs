@@ -25,14 +25,21 @@ await rehearse(
         const d = window.familyKart.race().arena.drivers[0]
         return { x: d.x, z: d.z }
       })
+    // Count race time. A busy machine runs slower than the clock.
+    const drive = (seconds) =>
+      solo.evaluate(async (ticks) => {
+        const until = window.familyKart.race().tick + ticks
+        while (window.familyKart.race().tick < until)
+          await new Promise(requestAnimationFrame)
+      }, seconds * 60)
     await solo.keyboard.down('ArrowDown')
-    await solo.waitForTimeout(1000)
+    await drive(1)
     const before = await position()
-    await solo.waitForTimeout(500)
+    await drive(0.5)
     const stopped = await position()
     await solo.keyboard.up('ArrowDown')
     await solo.keyboard.down('ArrowUp')
-    await solo.waitForTimeout(1000)
+    await drive(1)
     const moved = await position()
     await solo.keyboard.up('ArrowUp')
     const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)

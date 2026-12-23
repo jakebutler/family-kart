@@ -772,11 +772,13 @@ function broadcast() {
 /** What a phone shows about the cup it is racing in. */
 function cupStatus(seat: number): Status['cup'] {
   const row = tour.table.find((s) => s.seat === seat)
-  const after = tour.completed > 0
+  // The points come a moment after the flag. Until then there is nothing new.
+  const counted = tour.races.at(-1)?.seed === race.seed
+  const over = phase === 'results'
+  const after = tour.completed > 0 && (!over || counted)
   return {
     name: tour.active ? tour.name : CUPS[settings.cup].name,
-    race:
-      phase === 'results' ? Math.max(1, tour.completed) : tour.completed + 1,
+    race: tour.completed + (over && counted ? 0 : 1),
     races: tour.count || settings.route.length,
     place: after ? row?.place : undefined,
     points: row?.total ?? 0,

@@ -2,7 +2,7 @@
 
 ## Single player
 
-Choose **Single player**, one of the six Grand Prix courses and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**. Hold ↑ or W for gas, steer with ← and → or A and D, and brake with ↓ or Space. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done**, ready up on the phone and start on the Mac.
+Choose **Single player**, one of the six Grand Prix courses and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**, or press Enter. Hold ↑ or W for gas, steer with ← and → or A and D, and brake with ↓ or Space. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done** and tap **Ready** on the phone. The race starts by itself.
 
 **Surprise me** picks a course for you. **Snow Circuit** is a one-lap warm-up from the first version of the game, and **Track Studio** builds a circuit of your own. On those two the kart accelerates by itself.
 
@@ -12,7 +12,7 @@ In the air and under water, release ↑ and press it again to climb. ↓ dives, 
 
 Press **H** for steering help. It guides the kart round corners and away from edges, and you can still steer over it.
 
-On a phone, slide the GP thumbstick left or right to steer. **ITEM** and **BRAKE** are under your other thumb. While gliding or swimming, push up to climb or down to dive. A diagonal move combines both. Lift your thumb to center the stick. Use **Swap sides** in the lobby for right-handed steering. The kart accelerates by itself. Turn off **Auto gas** to get a **GAS** pedal beside ITEM. Turn on **Steer help** for a younger driver. Each phone has its own switch, so it changes nothing for anyone else. Swiping back by accident keeps you in the race. Use **Leave** in the lobby to go.
+On a phone, slide the GP thumbstick left or right to steer. **ITEM** and **BRAKE** are under your other thumb. While gliding or swimming, push up to climb or down to dive. A diagonal move combines both. Lift your thumb to center the stick. The kart accelerates by itself. Tap **Settings** in the lobby, or while the race is paused, for four switches. **Auto gas** off gives you a **GAS** pedal beside ITEM. **Steering help** keeps a younger driver on the road. **Swap sides** puts the stick on the right. **Tilt to steer** appears where the browser allows it. Every phone has its own settings, so they change nothing for anyone else. Swiping back by accident keeps you in the race. Use **Leave** in the lobby to go.
 
 Press **X** to use the item shown under your driver name, or tap **ITEM** on a phone. The gold counter holds up to 10 coins. Each coin adds 0.35% to top speed and 2.5% to acceleration at the default settings.
 
@@ -39,9 +39,9 @@ Finish a Grand Prix course to earn a **Road trip** stamp. Collect one per locati
 
 ## The first ten minutes
 
-1. Connect the Mac and TV by HDMI, open the launcher, then scan the room QR from each phone. To claim a favorite on home Wi-Fi, open **Garage**, choose a driver, and select **Join as** to show their own QR before connecting. The room QR assigns the next available seat. Keep each player in their seat during a cup.
+1. Connect the Mac and TV by HDMI, open the launcher, then scan the room QR from each phone. Choose a driver and tap **Let’s go!** Once every phone is ready, the race starts by itself after a short countdown. A phone that joins in the meantime stops the clock until it is ready too. **Start now** on the Mac skips the wait. If the TV says **Press any key for sound**, press a key on the Mac once. To claim a favorite on home Wi-Fi, open **Garage**, choose a driver, and select **Join as** to show their own QR before connecting. The room QR assigns the next available seat. Keep each player in their seat during a cup.
 2. Try **Snow Circuit** on the TV. The cars accelerate and follow the road. Steer into a corner until the meter turns gold, then let go. You'll get a quick burst. Each kart has the same steering, weight and speed. A side scrape nudges both karts apart. Running into a slower driver costs a little speed. Leave space on the inside.
-3. Tap the course name on the Mac. Pick **Rosemary Row GP** and press **Done**. Everyone readies up again in the same room. Pass through wrapped presents and tap the item button. Try a race without hazards for younger players.
+3. Tap the course name on the Mac. Pick **Rosemary Row GP** and press **Done**. Everyone taps **Ready** again in the same room. Pass through wrapped presents and tap the item button. Try a race without hazards for younger players.
 4. Switch to **Balloon battle**. Keep moving, collect presents, line up a rival, and use the item. The game follows the action for anyone whose balloons have all popped.
 5. Play a **Grand Prix Cup** when everyone knows the controls. The Country Cup and the Coast Cup have three races each.
 
@@ -49,7 +49,7 @@ Finish a Grand Prix course to earn a **Road trip** stamp. Collect one per locati
 
 | Control     | Action                                                                                                                                                                                                                                                               |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Left, right | Hold a side to steer or slide across the center with one thumb. Ease toward center to soften the turn. Use the arrows in the phone lobby to swap steering and brake sides. Karts accelerate automatically.                                                           |
+| Left, right | Hold a side to steer or slide across the center with one thumb. Ease toward center to soften the turn. Use **Swap sides** in the phone’s **Settings** to put steering on the other side. Karts accelerate automatically.                                             |
 | Brake       | Slow down, cancel an active racing boost, or tighten an arena turn.                                                                                                                                                                                                  |
 | Item        | Use a held item. A fresh press is required after picking up a gift.                                                                                                                                                                                                  |
 | Test drive  | Try any driver in Garage before connecting phones. Test drive starts with your driver’s camera on the split-screen setting. Press S during a keyboard race to toggle between one and four. Use ← and → to steer, Space to brake, X to use an item, Escape to return. |
