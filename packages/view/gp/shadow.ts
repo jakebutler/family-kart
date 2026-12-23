@@ -7,6 +7,8 @@ export const CASTS = 1
 /** Metres that one pane's moving shadows cover, and how deep. */
 const NEAR_SPAN = 46
 const NEAR_DEPTH = 70
+/** Sine of the lowest angle that shadows fall at: 25 degrees. */
+const LEAST = 0.42
 
 const toUnit = new T.Matrix4().set(
   ...([0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1] as const),
@@ -65,6 +67,7 @@ export class SunShadow {
   private drawn = new T.Vector3()
   private turn = new T.Quaternion()
   private v = new T.Vector3()
+  private slant = new T.Vector3()
   /** How many times the large map was drawn. */
   drawnCount = 0
 
@@ -121,8 +124,20 @@ export class SunShadow {
       .multiply(cam.matrixWorldInverse)
   }
 
+  /**
+   * Where shadows come from. A sun near the horizon casts them as if it stood a
+   * little higher, or the hills would put the whole course in the shade.
+   */
+  private lean(dir: T.Vector3) {
+    if (dir.y >= LEAST) return dir
+    const wide = Math.hypot(dir.x, dir.z)
+    const k = Math.sqrt(1 - LEAST * LEAST) / wide
+    return this.slant.set(dir.x * k, LEAST, dir.z * k)
+  }
+
   /** Draws the large map again if the sun has moved. */
-  refresh(gl: T.WebGLRenderer, dir: T.Vector3) {
+  refresh(gl: T.WebGLRenderer, sun: T.Vector3) {
+    const dir = this.lean(sun)
     if (!this.open) this.lookDown(gl)
     if (this.drawnCount && this.drawn.dot(dir) > Math.cos(0.005)) return
     this.drawn.copy(dir)
@@ -148,8 +163,8 @@ export class SunShadow {
   }
 
   /** Draws what moves near `at` for the pane that comes next. */
-  follow(gl: T.WebGLRenderer, scene: T.Scene, dir: T.Vector3, at: T.Vector3) {
-    this.face(this.nearCam, dir)
+  follow(gl: T.WebGLRenderer, scene: T.Scene, sun: T.Vector3, at: T.Vector3) {
+    this.face(this.nearCam, this.lean(sun))
     const c = this.v.copy(at).applyQuaternion(this.turn.clone().invert())
     // Whole texels, so that edges do not crawl.
     const step = NEAR_SPAN / this.near.width

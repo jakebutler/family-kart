@@ -64,14 +64,14 @@ const horizon = `
   if (d.y < far) {
     float snow = smoothstep(far - 0.03, far - 0.022, d.y + 0.012 * peak(az, 120.0, 2.0)) * step(0.075, far);
     vec3 rock = mix(uZenith, uHorizon, 0.55);
-    col = mix(rock, vec3(0.96, 0.98, 1.0) * (1.0 - 0.72 * uNight), snow * 0.8);
+    col = mix(rock, vec3(0.96, 0.98, 1.0) * mix(vec3(1.0), vec3(0.16, 0.22, 0.42), uNight), snow * 0.8);
     col = mix(uFog, col, smoothstep(-0.01, 0.09, d.y));
   }
   if (d.y < front) {
     float facet = peak(az, 150.0, 4.0);
     float snow = step(0.17, front) * smoothstep(0.17, 0.176, d.y + 0.05 * (facet - 0.5));
     vec3 rock = mix(uZenith * 0.55 + vec3(0.03, 0.07, 0.06), uHorizon, 0.22) * (0.86 + 0.28 * facet);
-    col = mix(rock, vec3(0.97, 0.99, 1.0) * (1.0 - 0.72 * uNight) * (0.86 + 0.16 * facet), snow);
+    col = mix(rock, vec3(0.97, 0.99, 1.0) * mix(vec3(1.0), vec3(0.16, 0.22, 0.42), uNight) * (0.86 + 0.16 * facet), snow);
     col = mix(uFog, col, smoothstep(-0.02, 0.13, d.y));
   }
 `

@@ -66,6 +66,7 @@ let quality = (params.get('quality') as GpQuality) || 'high'
 
 const sky = SKIES[params.get('sky') as keyof typeof SKIES]
 const trial = params.get('trial')
+const holiday = params.get('holiday') === '1'
 
 /**
  * `?sky=night` puts that sky on every lap: see `skies.ts`. `?trial=lamps` lines

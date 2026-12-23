@@ -55,7 +55,11 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
 })
 const page = await browser.newPage({ viewport: { width, height } })
-page.on('pageerror', (e) => console.error('PAGE ERROR', e.message))
+let ready = false
+page.on('pageerror', (e) => {
+  console.error('PAGE ERROR', e.message)
+  if (!ready) process.exit(1)
+})
 page.on('console', (m) => {
   if (m.type() === 'error') console.error('CONSOLE', m.text().slice(0, 600))
 })
@@ -77,6 +81,7 @@ await page.goto(
 const began = Date.now()
 await page.addScriptTag({ content: bundle.outputFiles[0].text })
 await page.waitForFunction(() => window.gpLab?.ready, null, { timeout: 90000 })
+ready = true
 console.log(`${course} built in ${Date.now() - began} ms`)
 
 const settle = async () => {

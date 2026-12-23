@@ -229,7 +229,7 @@ export const RICH_TINT = `
     vec2 bend = (texture2D(uNoise, q * 0.05 + sway * 0.3).rg - 0.5) * 0.12;
     float lace = min(texture2D(uRelief, q * 0.06 + bend + sway).b, texture2D(uRelief, q * 0.11 - bend + 0.4).b + 0.12);
     float wash = texture2D(uNoise, q * 0.045 - sway).g + 0.1 * sin(uTime * 0.8 + q.x * 0.2 + q.y * 0.13);
-    c = mix(c, vec3(1.0), 0.95 * smoothstep(0.5, 0.05, lace - (wash - 0.45) * 1.1));
+    c = mix(c, vec3(1.0), 0.95 * smoothstep(0.5, 0.05, lace - (wash - 0.55) * 1.1));
   } else if (kind < 13.5) {
     // Stucco: a rough coat with rain marks.
     float g = texture2D(uNoise, q * vec2(0.11, 0.035)).g;
