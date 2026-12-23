@@ -110,8 +110,8 @@ function ceiling(stage: Stage) {
     (i, k) => {
       const lamp = (i === 1 || i === 5) && k % 4 < 3
       return {
-        color: lamp ? '#fff4d2' : k % 4 === 3 ? '#c8cfd0' : '#e4e2d8',
-        glow: lamp ? 1 : 0.16,
+        color: lamp ? '#fff4d2' : k % 4 === 3 ? '#cfe3e1' : '#f4efe2',
+        glow: lamp ? 1 : 0.4,
       }
     },
     { base: 0 },
@@ -539,7 +539,7 @@ function hallSigns(stage: Stage) {
     [193, 'FLIGHT 25: STILL IN PERU'],
     [214, 'FLIGHT 7: YOU ARE ON IT'],
   ] as const) {
-    const at = across(stage, s, 0, 4.9)
+    const at = across(stage, s - 0.35, 0, 4.9)
     stage.signs.add(text, board, at.x, at.y, at.z, at.yaw, 5.4, 1.35)
   }
   const top = across(stage, 238.6, 0, 8.6)
@@ -871,13 +871,13 @@ function boarding(stage: Stage) {
   )
 }
 
-/** Where the tower stands: in the middle of the ramp's bend. */
-export const TOWER = { x: 84, z: -161, top: 58 }
+/** Where the tower stands: beside the runway, left of the jumbo's nose from town. */
+export const TOWER = { x: -102, z: -190, top: 62 }
 
 /** A control tower like a tall glass of soda, with the gull's office on top. */
 export function tower(b: Bag, far: boolean) {
   const n = far ? 8 : 16
-  const h = TOWER.top - APRON
+  const h = TOWER.top - FIELD
   lathe(
     b,
     (j) => (j % 2 ? '#f7f3e8' : j === 0 ? C.teal : '#ff8b3d'),
@@ -981,7 +981,7 @@ export function terminal(stage: Stage) {
   hallSigns(stage)
   apron(stage)
   boarding(stage)
-  const at: Site = anywhere(stage, TOWER.x, APRON - 0.1, TOWER.z)
+  const at: Site = anywhere(stage, TOWER.x, FIELD, TOWER.z)
   stage.stand(at, tower)
   stage.land.cast(TOWER.x, TOWER.z, 9, 8, 0.4)
 }

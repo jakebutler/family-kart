@@ -1,6 +1,7 @@
 import type { GpBlock, GpDeck } from '../../../../gp/types'
 import type { Stage } from '../../stage'
 import type { Clearing } from '../../theme'
+import { airfield } from './airfield'
 import { jumbo } from './jumbo'
 import { carousel, heaps, terminal } from './terminal'
 
@@ -27,4 +28,5 @@ export function build(stage: Stage) {
   jumbo(stage)
   terminal(stage)
   heaps(stage)
+  airfield(stage)
 }

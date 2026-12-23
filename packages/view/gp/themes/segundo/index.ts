@@ -1,6 +1,6 @@
-import { castRoles } from '../../cast'
 import type { Theme } from '../../theme'
 import { ground, land, look, rail, SLAB, spans, verge, LAWN } from './ground'
+import { cast } from './cast'
 import { sky } from './sky'
 import { water } from './water'
 import { block, build, CLEARINGS, deck } from './places'
@@ -24,7 +24,7 @@ export const segundo: Theme = {
   block,
   plant() {},
   build,
-  cast: (stage, phone) => castRoles(stage.track, phone, {}),
+  cast,
   water,
   sky,
 }
