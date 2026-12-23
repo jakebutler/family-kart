@@ -89,12 +89,20 @@ diffuseColor.a = uFade * (0.34 + 0.6 * edge);
   private update(race: Race, t: number, dt: number, surface: RoadSurface) {
     const pose = race.gpGhost
     const own = race.gp?.karts.find((k) => !race.cpu?.includes(k.seat))
-    const near =
-      pose && own
-        ? Math.hypot(pose.x - own.x, pose.y - own.y, pose.z - own.z)
-        : 99
-    // Fade away in front of the lens, where it would hide the road.
-    this.fade.value = Math.max(0, Math.min(1, (near - 1.6) / 3.2))
+    let away = 99
+    let ahead = 99
+    if (pose && own) {
+      const dx = pose.x - own.x
+      const dz = pose.z - own.z
+      away = Math.hypot(dx, pose.y - own.y, dz)
+      ahead = dx * Math.sin(own.yaw) - dz * Math.cos(own.yaw)
+    }
+    // Fade away beside the driver, and behind them in front of the lens,
+    // where a big ghost would hide the road.
+    this.fade.value = Math.max(
+      0,
+      Math.min(1, (away - 1.4) / 3, away > 30 ? 1 : (ahead + 2.6) / 3),
+    )
     const on = !!pose && this.fade.value > 0
     this.view.rig.show(on ? 0 : -1)
     this.solid.visible = this.tag.visible = on
@@ -129,8 +137,8 @@ diffuseColor.a = uFade * (0.34 + 0.6 * edge);
       this.view.rig.pose()
     }
     if (this.label !== pose.label) this.write(pose.label)
-    this.tag.position.set(x, y + (mode === 'glide' ? 4.4 : 3), z)
-    this.tag.scale.set(2.1, 0.7, 1)
+    this.tag.position.set(x, y + (mode === 'glide' ? 4.2 : 2.6), z)
+    this.tag.scale.set(1.5, 0.5, 1)
     this.tag.updateMatrix()
     this.tag.updateMatrixWorld(true)
     this.tag.material.opacity = this.fade.value * 0.92

@@ -1200,6 +1200,14 @@ function overlay(
     b.onclick = fn
     el('options').append(b)
   }
+  // Enter goes on, for whoever plays on the keyboard. Wait a moment, so that a
+  // key held down in the race does not skip the screen.
+  if (keyboardOnly()) {
+    const first = el('options').firstElementChild as HTMLButtonElement | null
+    setTimeout(() => {
+      if (first?.isConnected && !el('shade').hidden) first.focus()
+    }, 900)
+  }
 }
 function pause(reason: string) {
   if (phase === 'countdown' && !resuming) {
@@ -1833,9 +1841,10 @@ function frame(now: number) {
       race,
       settings.music &&
         sound &&
-        phase === 'race' &&
+        (phase === 'race' || !!show.view) &&
         document.hasFocus() &&
         !document.hidden,
+      show.view ? (show.view === 'podium' ? 'podium' : 'cup') : undefined,
     )
   if (audio)
     engineSound(
