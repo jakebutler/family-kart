@@ -9,6 +9,25 @@ type Patch = [
 ]
 const { sin, exp, PI } = Math
 const tau = 2 * PI
+/** A plucked string. High partials are quieter and die sooner. */
+function string(
+  p: number,
+  t: number,
+  dull: number,
+  damp: number,
+  partials = 7,
+) {
+  let y = 0
+  for (let k = 1; k <= partials; k++)
+    y += (sin(k * p) * exp(-damp * (k - 1) * t)) / k ** dull
+  return y
+}
+/** A saw wave made of a few partials, so that it never folds over. */
+function saw(p: number, partials = 7) {
+  let y = 0
+  for (let k = 1; k <= partials; k++) y += sin(k * p) / k
+  return y
+}
 const bank = {
   // A felted electric piano, a short picked string, and a split-coil bass.
   ep: [
@@ -169,6 +188,181 @@ const bank = {
     9,
     (p, t, n) =>
       0.8 * sin(p + 0.95 * (1 - exp(-60 * t))) + 0.22 * n * exp(-35 * t),
+  ],
+  // The bands of the Grand Prix courses. Orange country: banjo and fiddle.
+  banjo: [
+    64,
+    0.55,
+    0.0015,
+    8,
+    (p, t, n) => 0.34 * string(p, t, 0.55, 2.6) + 0.3 * n * exp(-240 * t),
+  ],
+  fiddle: [
+    69,
+    1.3,
+    0.05,
+    0.7,
+    (p, t, _, s) => {
+      const x = p + 0.13 * sin(35 * t) * Math.min(1, t * 5)
+      return 0.4 * saw(x, 8) + 0.16 * sin(2 * x) + 0.05 * s
+    },
+  ],
+  sleigh: [
+    0,
+    0.22,
+    0.004,
+    19,
+    (_, t, n) =>
+      (0.55 + 0.45 * n) *
+      (0.4 * sin(tau * 5230 * t) +
+        0.34 * sin(tau * 6170 * t) +
+        0.3 * sin(tau * 7410 * t) +
+        0.2 * sin(tau * 8930 * t)),
+  ],
+  // Japantown: a koto whose string starts a little sharp, two drums.
+  koto: [
+    67,
+    1.5,
+    0.0015,
+    3.1,
+    (p, t, n) =>
+      0.62 * string(p + 0.8 * (1 - exp(-24 * t)), t, 0.85, 1.9, 8) +
+      0.2 * n * exp(-180 * t),
+  ],
+  taiko: [
+    0,
+    0.95,
+    0.002,
+    5.2,
+    (_, t, n, s) => {
+      const p = tau * (58 * t + 1.7 * (1 - exp(-24 * t)))
+      return (
+        0.78 * sin(p) +
+        0.26 * sin(1.59 * p) * exp(-9 * t) +
+        0.5 * s * exp(-60 * t) +
+        0.16 * n * exp(-150 * t)
+      )
+    },
+  ],
+  shime: [
+    0,
+    0.2,
+    0.001,
+    24,
+    (_, t, n) =>
+      0.55 * sin(tau * (468 * t + 0.5 * (1 - exp(-70 * t)))) +
+      0.24 * sin(tau * 911 * t) +
+      0.4 * n * exp(-80 * t),
+  ],
+  // Long Beach: a guitar through a trembling amplifier, a pier organ.
+  twang: [
+    64,
+    1.3,
+    0.002,
+    2.3,
+    (p, t, n) =>
+      Math.tanh(1.5 * string(p, t, 0.8, 1.1, 8)) *
+        (0.58 + 0.16 * sin(tau * 7.4 * t)) +
+      0.16 * n * exp(-200 * t),
+  ],
+  organ: [
+    67,
+    1.4,
+    0.007,
+    0.25,
+    (p, t) => {
+      const x = p + 0.07 * sin(tau * 6.4 * t)
+      return (
+        0.36 * sin(x) +
+        0.27 * sin(2 * x) +
+        0.17 * sin(3 * x) +
+        0.15 * sin(4 * x) +
+        0.07 * sin(6 * x)
+      )
+    },
+  ],
+  // El Segundo: a wide lead, a short pulse and a bass that shuts its filter.
+  jet: [
+    67,
+    1.4,
+    0.012,
+    0.75,
+    (p, t) =>
+      0.36 * saw(p, 7) +
+      0.29 * saw(p * 0.9945, 6) +
+      0.29 * saw(p * 1.0056, 6) +
+      0.16 * sin(0.5 * p) * exp(-3 * t),
+  ],
+  pulse: [
+    67,
+    0.4,
+    0.002,
+    9,
+    (p, t) =>
+      0.7 * sin(p) +
+      (0.4 * sin(3 * p) + 0.17 * sin(5 * p) + 0.1 * sin(7 * p)) * exp(-9 * t),
+  ],
+  deep: [
+    40,
+    0.8,
+    0.003,
+    2.4,
+    (p, t) => 0.32 * string(p, t, 0.8, 4.4, 9) + 0.42 * sin(p),
+  ],
+  // Murrieta: a marching band.
+  brass: [
+    65,
+    1.3,
+    0.018,
+    1,
+    (p, t) => {
+      const open = 0.35 + 0.65 * (1 - exp(-34 * t))
+      let y = 0
+      for (let k = 1; k <= 8; k++)
+        y +=
+          (sin(k * p) + 0.6 * sin(k * p * 1.0035)) *
+          exp(-0.32 * (k - 1)) *
+          open ** (k - 1)
+      return 0.32 * y
+    },
+  ],
+  bell: [
+    84,
+    1.3,
+    0.001,
+    4.4,
+    (p, t) =>
+      0.62 * sin(p) +
+      0.24 * sin(2.757 * p) * exp(-7 * t) +
+      0.12 * sin(5.404 * p) * exp(-16 * t),
+  ],
+  march: [
+    0,
+    0.2,
+    0.0008,
+    23,
+    (_, t, n, s) =>
+      0.24 * sin(tau * 331 * t) * exp(-26 * t) + 0.68 * (n - 0.5 * s),
+  ],
+  crash: [
+    0,
+    1.7,
+    0.002,
+    2.7,
+    (_, t, n, s) =>
+      0.52 * (n - s) +
+      0.08 * sin(tau * 3127 * t) +
+      0.07 * sin(tau * 4411 * t) +
+      0.06 * sin(tau * 5903 * t),
+  ],
+  clap: [
+    0,
+    0.3,
+    0.001,
+    16,
+    (_, t, n, s) =>
+      (n - 0.7 * s) *
+      (t < 0.028 ? 0.25 + 0.75 * exp(-170 * (t % 0.0095)) : exp(-14 * t)),
   ],
   // The chassis clunk has a rubbery pitch drop, a snappy first contact
   // and a short, slightly inharmonic second resonance.

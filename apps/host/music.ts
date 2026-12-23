@@ -1,14 +1,30 @@
 import { course, HZ, LENGTH, type Race } from '../../packages/sim'
-import { gpSession } from './gp-host'
+import { perform, type Song } from './band'
+import type { GpKey } from './gp-courses'
+import { gpKey, gpSession } from './gp-host'
+import { between, gpSongs, victory } from './gp-songs'
 import { song, measure, readNote } from './songbook'
 import { backing, sample, type Voice } from './soundbank'
 
-function createTrack(ctx: AudioContext, race: Race) {
+/** Music for the screens between races. */
+export type Scene = 'cup' | 'podium'
+const scenes: Record<Scene, Song> = { cup: between, podium: victory }
+
+function createTrack(ctx: AudioContext, race: Race, scene?: Scene) {
+  // The Grand Prix courses bring their own band.
+  const band = scene
+    ? scenes[scene]
+    : race.gp
+      ? gpSongs[gpKey() as GpKey]
+      : undefined
   const theme = song(
     race.gp || gpSession() ? 'Evergreen Rally' : (course?.name ?? ''),
     !!race.arena,
   )
-  const { bpm, groove } = theme
+  const groove = band ? 'pop' : theme.groove
+  const bpm = band?.bpm ?? theme.bpm
+  const swing = band?.swing ?? theme.swing
+  let key = band?.key ?? theme.key
   const jig = groove === 'jig'
   const width = jig ? 12 : 16
   const filter = ctx.createBiquadFilter()
@@ -56,8 +72,7 @@ function createTrack(ctx: AudioContext, race: Race) {
     const voice = ctx.createBufferSource()
     voice.buffer = instrument.buffer
     if (pitch)
-      voice.playbackRate.value =
-        2 ** ((pitch + theme.key - instrument.root) / 12)
+      voice.playbackRate.value = 2 ** ((pitch + key - instrument.root) / 12)
     const gate = ctx.createGain()
     gate.gain.value = volume
     gate.gain.setValueAtTime(volume, at + duration * 0.74)
@@ -238,12 +253,19 @@ function createTrack(ctx: AudioContext, race: Race) {
       step += skip
       next += skip * slice
     }
-    while (next < now + 0.24) {
-      if (step % width === 0 && !lift && late()) {
+    // A course loads behind the cup screens, so those play further ahead.
+    while (next < now + (scene ? 1.6 : 0.24)) {
+      if (step % width === 0 && !scene && !lift && late()) {
         lift = true
-        slice = (jig ? 20 : 15) / (bpm + (race.gp ? 9 : 7))
+        slice = (jig ? 20 : 15) / (band?.last?.bpm ?? bpm + (race.gp ? 9 : 7))
+        if (band) {
+          key = band.last?.key ?? key
+          step = 0
+        }
       }
-      arrange(next + (step % 2 ? slice * theme.swing : 0))
+      const at = next + (step % 2 ? slice * swing : 0)
+      if (band) perform(band, step, at, slice, lift, play)
+      else arrange(at)
       next += slice
       step++
     }
@@ -265,22 +287,32 @@ function createTrack(ctx: AudioContext, race: Race) {
   }
   window.addEventListener('blur', stop)
   document.addEventListener('visibilitychange', visibility)
-  return { race, update, stop }
+  return { id: scene ?? race, update, stop }
 }
 
 const tracks = new WeakMap<AudioContext, ReturnType<typeof createTrack>>()
 export function stopMusic(ctx: AudioContext) {
   tracks.get(ctx)?.stop()
 }
-export function music(ctx: AudioContext, r: Race, enabled: boolean) {
+export function music(
+  ctx: AudioContext,
+  r: Race,
+  enabled: boolean,
+  scene?: Scene,
+) {
   let track = tracks.get(ctx)
-  if (!enabled || r.done || ctx.state !== 'running' || document.hidden) {
+  if (
+    !enabled ||
+    (r.done && !scene) ||
+    ctx.state !== 'running' ||
+    document.hidden
+  ) {
     track?.stop()
     return
   }
-  if (!track || track.race !== r) {
+  if (!track || track.id !== (scene ?? r)) {
     track?.stop()
-    track = createTrack(ctx, r)
+    track = createTrack(ctx, r, scene)
     tracks.set(ctx, track)
   }
   track.update()

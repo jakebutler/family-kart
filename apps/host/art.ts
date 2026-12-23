@@ -5,7 +5,7 @@ export function setLobbyScene(key: string) {
   const original = document.getElementById('alpine')
   const land = layer?.parentElement
   if (!layer || !land || !original || land.dataset.scene === key) return
-  const backdrop = destination(key)
+  const backdrop = destination(key === 'falls' ? 'snoqualmie' : key)
   layer.innerHTML = backdrop
   original.setAttribute('display', backdrop ? 'none' : 'inline')
   document

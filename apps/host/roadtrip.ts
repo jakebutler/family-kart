@@ -1,8 +1,16 @@
 import { itinerary, type Passport, type Stop, stops } from './passport'
 import { portrait } from '../../packages/contracts/drivers'
 import { postcard } from './postcards'
-import { circuits } from './setup'
+import { titleOf } from './setup'
+import { gpOn, gpRename } from './gp-courses'
+import { scene } from './gp-art'
 import './roadtrip.css'
+
+/** The picture of a stop: the Grand Prix course that is there, if it runs. */
+const view = (id: Stop) => {
+  const key = gpRename(id)
+  return gpOn(key) ? scene(key) : postcard(id)
+}
 
 const palette = [
   '#61ebbe',
@@ -44,13 +52,13 @@ export function openTrip(book: Passport, drive?: (stop: Stop) => void) {
   panel.innerHTML = `
  <header><div><b>FAMILY KART &nbsp; / &nbsp; WEST COAST</b><h2>${book.complete ? 'Trip complete!' : 'Family road trip'}</h2></div>
  <strong>${book.count}<small> / 6</small></strong><button id="tripClose" aria-label="Close road trip">×</button></header>
- <p>${book.complete ? 'Six destinations, ' + sum + ' corner boosts on your best runs. Save your souvenir!' : 'Finish each circuit to collect its stamp. Everybody on this screen contributes.'}</p>
+ <p>${book.complete ? 'Six destinations' + (sum ? ', ' + sum + ' corner boosts on your best runs' : '') + '. Save your souvenir!' : 'Finish each circuit to collect its stamp. Everybody on this screen contributes.'}</p>
  <section>${itinerary
    .map((id, i) => {
      const stamp = book.stamps.get(id)
      return `<button style="--color:${palette[i]}" id="trip-${id}" class="destination ${stamp ? 'visited' : ''}" ${drive ? '' : 'disabled'}>
- <div class="vista">${postcard(id)}<i>${stamp ? check : '0' + (i + 1)}</i></div>
- <div><b>${stops[id]}</b><strong>${circuits[id][0]}</strong><span>${stamp ? portrait(stamp.seat) : ''}${book.line(id)}</span></div></button>`
+ <div class="vista">${view(id)}<i>${stamp ? check : '0' + (i + 1)}</i></div>
+ <div><b>${stops[id]}</b><strong>${titleOf(gpRename(id))}</strong><span>${stamp ? portrait(stamp.seat) : ''}${book.line(id)}</span></div></button>`
    })
    .join('')}</section>
  <footer><small>${!book.saved ? 'Progress lasts for this session.' : drive ? 'Pick a stop to set up a race.' : 'Choose a stop from the lobby.'}</small>
@@ -92,7 +100,7 @@ async function souvenir(book: Passport) {
       img.src =
         'data:image/svg+xml;charset=utf-8,' +
         encodeURIComponent(
-          postcard(id).replace(
+          view(id).replace(
             '<svg ',
             '<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="448" ',
           ),
@@ -148,7 +156,13 @@ async function souvenir(book: Passport) {
       sans(27),
       hit ? '#21608a' : '#c9def6',
     )
-    fill(circuits[id][0], x + 22, y + 319, race(46), hit ? '#102647' : 'white')
+    fill(
+      titleOf(gpRename(id)).replace(/ GP$/, ''),
+      x + 22,
+      y + 319,
+      race(46),
+      hit ? '#102647' : 'white',
+    )
     fill(
       hit ? book.line(id) : 'Next time!',
       x + 25,

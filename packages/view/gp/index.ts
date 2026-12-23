@@ -19,6 +19,7 @@ import { Daylight } from './daylight'
 import { spanAt } from './course'
 import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
+import { GpGhost } from './ghost'
 import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart } from './karts'
 import type { Trim } from './governor'
@@ -79,6 +80,7 @@ export class GpWorld {
   private fx!: ReturnType<typeof buildFx>
   private signs!: T.Mesh
   private karts: KartView[] = []
+  private ghost: GpGhost | null = null
   private chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
   private day!: Daylight
   private fog = new T.Fog('#ffffff', 10, 200)
@@ -255,6 +257,15 @@ export class GpWorld {
       this.shadow(k)
     }
     this.decals.owner = -1
+    this.ghost = GpGhost.show(
+      this.ghost,
+      this.scene,
+      race,
+      t,
+      dt,
+      this.surface,
+      this.caps.phone,
+    )
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,

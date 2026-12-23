@@ -1,4 +1,11 @@
-import { gpApi, gpHash, gpPendingTune, loadGp, setPendingTune } from './gp-host'
+import {
+  gpApi,
+  gpHash,
+  gpName,
+  gpPendingTune,
+  loadGp,
+  setPendingTune,
+} from './gp-host'
 import { gpHudCss } from './gp-hud'
 import type { Race } from '../../packages/sim'
 
@@ -73,7 +80,7 @@ function draw() {
   }
   const groups = [...new Set(keys.map((k) => spec[k].group))]
   root.innerHTML = `
-    <header><h2>Falls tune</h2><button type="button" id="gpClose">Close · T</button></header>
+    <header><h2>${gpName()}</h2><button type="button" id="gpClose">Close · T</button></header>
     <div class="options">
       <button type="button" class="helpBtn" id="gpTuneHelpBtn" aria-expanded="${helpOpen}">? Help</button>
       <div class="help" id="gpTuneHelp" ${helpOpen ? '' : 'hidden'}>Sliders change this race immediately. Try a lower steering response for gentler taps, or raise road grip to slide less. Press T to return to driving. Apply next race keeps your settings until reload.</div>

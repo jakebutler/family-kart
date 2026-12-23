@@ -288,9 +288,20 @@
   width: 42%;
   font-size: max(15px, calc(21 * var(--unit)));
 }
+/* The lap already stands under the place. */
+#controller.gp.racing #gpLap {
+  display: none;
+}
+/* Coins and items sit there. */
+#controller.gp.racing #event:not([hidden]) + #trackName {
+  display: none;
+}
 #controller.gp.racing #gpHud {
   top: calc(18% - 4px);
   white-space: nowrap;
+}
+#controller.gp.racing.has-camera:not(.live) #gpHud {
+  top: calc(18% + 5px);
 }
 #controller.gp.racing #gpFlight:not([hidden]) ~ #gpLap {
   display: none;
