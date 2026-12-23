@@ -826,6 +826,8 @@ export function skyLanterns(count: number) {
     const root = joint(null, 0, 0, 0)
     for (let i = 0; i < count; i++)
       joint(root, 0, 0, 0, (b) => {
+        // Bright enough to shine by themselves in the dark.
+        b.shade = 3.4
         b.glow = 0.5
         lathe(
           b,
@@ -844,6 +846,7 @@ export function skyLanterns(count: number) {
         b.glow = 1
         b.box('#fff3c0', 0, 0.02, 0, 0.5, 0.12, 0.5)
         b.glow = 0
+        b.shade = 1
       })
     return root
   }

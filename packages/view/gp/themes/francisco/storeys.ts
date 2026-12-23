@@ -211,7 +211,7 @@ function brighten(b: Bag, from: number, glow: number) {
 export function furnish(b: Bag, far: boolean, n: number, f: Storey) {
   const from = b.fx.length
   fill(b, far, n, f)
-  brighten(b, from, 0.17)
+  brighten(b, from, 0.15)
 }
 
 function fill(b: Bag, far: boolean, n: number, f: Storey) {

@@ -269,6 +269,17 @@ export function plantMarket(stage: Stage) {
 }
 
 export function market(stage: Stage) {
+  // Lanterns on tall posts lead up out of the water and over the bridge.
+  for (const s of [1215, 1224, 1233])
+    for (const side of [-1, 1]) {
+      const at = stage.onRoad(s, side * (reach(stage.sample(s), side) + 0.7))
+      stage.stand(at, (b, far) => {
+        b.tube(DEEP, 0, -1, 0, 0.22, 0, 4.6, 0, 0.16, far ? 4 : 6)
+        b.box(DEEP, -side * 0.7, 4.3, 0, 1.9, 0.18, 0.18)
+        lantern(b, far, -side * 1.3, 4.2, 0, 0.62, LANTERN[side < 0 ? 0 : 1])
+      })
+      if (side > 0 === (s === 1224)) stage.lamp(at, '#ff9a55', 14, 1.5, 3.5)
+    }
   // Stalls on both sides, with cloth of every colour.
   let n = 0
   const line = (s0: number, s1: number, side: number, step: number) => {

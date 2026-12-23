@@ -34,6 +34,8 @@ function mast(b: Bag, far: boolean, x: number) {
     [deck + 28, deck + 41, 3.7, 3.2],
     [deck + 41, top, 3.2, 2.7],
   ]
+  // Floodlights keep the towers orange all night.
+  b.glow = 0.1
   for (const z of [-7, 7]) {
     for (const [y0, y1, w, d] of steps) {
       b.box(ORANGE, x, (y0 + y1) / 2, z, w, y1 - y0, d)
@@ -67,6 +69,7 @@ function mast(b: Bag, far: boolean, x: number) {
     b.glow = 0
   }
   // Struts between the legs, each lower than the last.
+  b.glow = 0.1
   for (const [y, h] of [
     [deck + 14, 5],
     [deck + 28, 4.2],
@@ -85,6 +88,7 @@ function mast(b: Bag, far: boolean, x: number) {
         x: Math.PI / 4,
       })
   }
+  b.glow = 0
 }
 
 export function bridge(stage: Stage) {
@@ -121,7 +125,9 @@ export function bridge(stage: Stage) {
       const left = hang([east, deck, z], [-HALF, top, z], 5, n)
       const right = hang([HALF, top, z], [west, deck, z], 5, n)
       const path = [...left, ...main.slice(1), ...right.slice(1)]
+      b.glow = 0.12
       pipe(b, ORANGE, path, far ? 0.55 : 0.5, far ? 3 : 6)
+      b.glow = 0
       const cable = (x: number) => {
         const k = path.findIndex((p) => p[0] >= x)
         const [p, q] = [path[Math.max(0, k - 1)], path[Math.max(1, k)]]
@@ -143,4 +149,13 @@ export function bridge(stage: Stage) {
         b.glow = 0
       }
   })
+  const [cos, sin] = [Math.cos(at.yaw), Math.sin(at.yaw)]
+  for (let x = east + 14; x < west; x += 29)
+    stage.lamp(
+      { x: at.x + x * cos, y: 0, z: at.z + x * sin },
+      '#ffb05a',
+      20,
+      1.5,
+      deck + 5,
+    )
 }

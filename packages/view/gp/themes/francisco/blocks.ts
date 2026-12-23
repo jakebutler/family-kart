@@ -4,9 +4,9 @@ import { type Bag, hash, KIND } from '../../mesh'
 import { ball, lathe, plate } from '../../shapes'
 import { sampleAt } from '../../course'
 import type { Stage } from '../../stage'
-import { type Rib, strip } from './draw'
+import { lantern, type Rib, strip } from './draw'
 import { hydrangea } from './flora'
-import { CREAM, DEEP, GOLD, INK, PAPER, RED } from './palette'
+import { CREAM, DEEP, GOLD, INK, LANTERN, PAPER, RED } from './palette'
 import { RING } from './storeys'
 
 /** A brick wall round a bed of hydrangeas. */
@@ -324,6 +324,13 @@ function gate(stage: Stage, b: GpBlock) {
     bag.kind = KIND.plain
   })
   if (mid < 0) return
+  for (const x of [-4.6, 4.6]) {
+    const o = stage.onRoad((b.s0 + b.s1) / 2 - 1, x)
+    stage.stand({ ...o, y: 0 }, (bag, far) =>
+      lantern(bag, far, 0, 5.9, 1.4, 0.8, LANTERN[x < 0 ? 0 : 2]),
+    )
+    stage.lamp({ ...o, y: 0 }, '#ff9a55', 15, 1.5, 4)
+  }
   // One lintel spans both pillars, high above every wave.
   const top = stage.onRoad((b.s0 + b.s1) / 2, 0)
   stage.stand({ ...top, y: 0 }, (bag, far) => {

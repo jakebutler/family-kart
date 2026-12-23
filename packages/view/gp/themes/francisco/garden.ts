@@ -5,7 +5,7 @@ import { weed } from '../../plants'
 import { ball, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { boat, broadleaf } from '../../town'
-import { bridgeSite } from './bridge'
+import { BRIDGE, bridgeSite } from './bridge'
 import { lantern, one } from './draw'
 import { person, toro } from './festival'
 import { bamboo, cherry, hydrangea, pine } from './flora'
@@ -407,6 +407,44 @@ export function sea(stage: Stage) {
       2.1,
       turn,
     )
+  // The headland where the bridge lands. Its top looks out of the fog.
+  stage.stand({ ...place(BRIDGE.west + 44, 4), s: 1062 }, (b, far) => {
+    const d = far ? 1 : 2
+    b.lump('#8a6f58', 0, -6, 0, 54, 27, 40, 3, d, '#7fae5c')
+    b.lump('#8a6f58', 30, -4, 22, 40, 38, 36, 7, d, '#6f9f54')
+    b.lump('#8a6f58', -26, -5, -20, 26, 16, 20, 5, far ? 0 : 1, '#8fb866')
+    for (const [x, y, z, h] of [
+      [12, 20, 8, 12],
+      [20, 27, 14, 14],
+      [34, 32, 20, 15],
+      [44, 29, 12, 12],
+      [4, 19, 18, 11],
+      [28, 30, 32, 13],
+    ]) {
+      b.tube('#6a4a3c', x, y - 4, z, 0.9, x + 1, y + h * 0.5, z, 0.5, 5)
+      b.lump('#2f6f4f', x + 1, y + h * 0.55, z, 6, 2.6, 5, x, 0, '#4f9a5c')
+      if (!far)
+        b.lump(
+          '#2f6f4f',
+          x - 1.5,
+          y + h * 0.3,
+          z + 1,
+          4,
+          1.8,
+          3.6,
+          z,
+          0,
+          '#4f9a5c',
+        )
+    }
+    // Room for one house with a very good view.
+    b.box('#fd9c99', 16, 24.5, 26, 7, 6, 6)
+    b.cone('#5a5f7a', 16, 27.4, 26, 5.6, 3.6, 4, Math.PI / 4)
+    b.glow = 0.6
+    b.box('#ffd98a', 12.4, 24.6, 26, 0.2, 1.6, 3)
+    b.box('#ffd98a', 16, 24.6, 29.1, 3, 1.6, 0.2)
+    b.glow = 0
+  })
   // The rock.
   const rock = { ...place(150, -70), s: 1070 }
   stage.stand(rock, (b, far) => {

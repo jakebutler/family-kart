@@ -167,7 +167,7 @@ export function look(): (p: GpSample) => Look {
   // Every storey of the tower has boards of its own. No daylight meets them.
   const boards = STOREYS.map((f): Look => ({
     kind: f.key === 'sky' ? KIND.plain : KIND.wood,
-    glow: 0.15,
+    glow: 0.12,
     paint: (p, u, k) => {
       if (p.s >= hall[0] - 4 && p.s <= hall[1] + 4 && k < 2)
         // Straw mats where the wrestlers live, with a dark hem.

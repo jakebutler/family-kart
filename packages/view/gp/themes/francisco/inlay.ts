@@ -538,6 +538,18 @@ export function inlays(stage: Stage) {
       1.04,
     )
   for (const s of [198, 268, 280, 328, 340, 1240]) crosswalk(stage, s)
+  // The market has its own: a drum, flowers, and a carp by the bowl.
+  lay(stage, 1282, 1, commas, 1.15)
+  lay(stage, 1332, 0, crane, 1.1)
+  for (const [i, s] of [1266, 1272, 1296, 1304, 1314, 1322].entries())
+    lay(
+      stage,
+      s,
+      i % 2 ? 4.6 : -4.2,
+      (pen, far) => flower(pen, far, i % 2 ? '#ffd9e4' : CHERRY[0]),
+      1.5,
+      hash(s) * 6,
+    )
   for (const [n, [s, lat]] of (
     [
       [86, -4],
@@ -551,9 +563,9 @@ export function inlays(stage: Stage) {
       [352, 5],
       [374, 4],
       [394, -4],
-      [1276, 4],
-      [1300, -3],
-      [1326, 4],
+      [1258, 7.6],
+      [1300, -1],
+      [1322, -3],
     ] as const
   ).entries())
     lay(

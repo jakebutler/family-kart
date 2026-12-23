@@ -31,6 +31,8 @@ const PETAL: MoteSpec = {
   fall: 0.7,
 }
 const LOW: MoteSpec = { ...MIST, alpha: 0.16, life: 3 }
+/** Steam thin enough to see the soup through it. */
+const WISP: MoteSpec = { ...STEAM, alpha: 0.28, size: 0.6, grow: 0.9 }
 const FLOUR = puff('#fff8ee', 0.6, 0.7, 0.7)
 const DUST = puff('#e8dcc8', 0.42, 0.6, 0.55)
 const TRAIL: MoteSpec = { ...SPARKS[2], size: 0.24, life: 0.5, fall: 3 }
@@ -45,8 +47,8 @@ const SHOW = [
 ].map((color): MoteSpec => ({
   kind: MOTE.spark,
   color,
-  size: 0.34,
-  life: 1.15,
+  size: 0.6,
+  life: 1.35,
   fall: 5,
   drag: 1.5,
 }))
@@ -126,7 +128,7 @@ export function fx({
         r.size,
       )
     }
-    motes.add(TWINKLE, r.x, r.y, r.z, 0, 0, 0, r.size * 3.4)
+    motes.add(TWINKLE, r.x, r.y, r.z, 0, 0, 0, r.size * 2)
   }
 
   function launch(f: Frame, karts: readonly GpKart[]) {
@@ -387,10 +389,10 @@ export function fx({
       }
 
       // Steam from the kettles and tea bowls.
-      if (here(780, 862) && chance(16 * few, f.dt)) {
+      if (here(780, 862) && chance(7 * few, f.dt)) {
         const s = 806 + Math.floor(Math.random() * 6) * 8
         const at = spot(s + rnd(1), -reach(sample(s), -1) - 1.2)
-        motes.add(STEAM, at.x, at.y + 2.6, at.z, rnd(0.5), 1.6, rnd(0.5), 1.5)
+        motes.add(WISP, at.x, at.y + 2.6, at.z, rnd(0.5), 1.6, rnd(0.5))
       }
       // Coins glitter in the shrine of the cats.
       if (here(716, 800) && chance(10 * few, f.dt)) {
@@ -409,9 +411,9 @@ export function fx({
       }
 
       // Steam from the bowl and the stalls.
-      if (here(1200, 1262) && chance(12 * few, f.dt)) {
+      if (here(1200, 1262) && chance(9 * few, f.dt)) {
         const at = spot((bowl[0] + bowl[1]) / 2 + rnd(6), rnd(6))
-        motes.add(STEAM, at.x, at.y + 3.2, at.z, rnd(0.6), 1.8, rnd(0.6), 1.5)
+        motes.add(WISP, at.x, at.y + 3.2, at.z, rnd(0.6), 1.8, rnd(0.6), 1.3)
       }
       if (here(1190, LAP) && chance(8 * few, f.dt)) {
         const s = [1229, 1235, 1262, 1268, 1274, 1306, 1318, 1330][

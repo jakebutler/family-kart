@@ -6,7 +6,7 @@ import { bench, car, streetLamp, stringLights } from '../../town'
 import { tower } from './draw'
 import { mochiCat, person } from './festival'
 import { cherry, hydrangea, pine } from './flora'
-import { hut, victorian } from './houses'
+import { bareWalls, storeysOf, hut, victorian } from './houses'
 import { NEON } from './letters'
 import { BRASS, CREAM, DUSK, GOLD, INK, PAPER, RED } from './palette'
 import { shore } from './road'
@@ -213,14 +213,21 @@ function backdrop(stage: Stage, taken: [number, number][]) {
         const [nx, nz] = [Math.sin(a), Math.cos(a)]
         const sees = (x: number, z: number) =>
           (nx * (x - px) + nz * (z - pz)) / Math.hypot(x - px, z - pz)
-        return sees(near.p.x, near.p.z) > -0.1 || sees(c.x, c.z) > 0.25
+        return (
+          [-70, -40, -14, 14].some((d) => {
+            const p = stage.sample(s + d)
+            return sees(p.x, p.z) > 0.12
+          }) || sees(c.x, c.z) > 0.3
+        )
       }
       stage.plot.at(s).forEach((b, level) => {
         if (level && hash(seed * 5.3) < 0.25) return
         b.place(px, y, pz, yaw)
         // Whoever stands close to the road has a real front.
-        if (near.d < 52 && !level) victorian(b, true, seed)
-        else hut(b, level === 1, seed, seen)
+        if (near.d < 52 && !level) {
+          victorian(b, true, seed)
+          bareWalls(b, seed, storeysOf(seed), seen)
+        } else hut(b, level === 1 || near.d > 88, seed, seen)
         b.home()
       })
       if (hash(seed * 4.1) < 0.12)
@@ -344,8 +351,23 @@ export function hills(stage: Stage) {
     const p = stage.sample(s)
     const at = stage.site(s, side * (reach(p, side) + 1.5), p.y)
     stage.stand(at, (b, far) => streetLamp(b, far, INK, 5.6, 1.6))
-    stage.lamp(at, '#ffc27a', 15, 1.1, 5)
+    stage.lamp(at, '#ffc27a', 18, 1.5, 5)
     side = -side
+  }
+  // Paper lamps on the wall lead down the lane, and in under the tower.
+  for (let s = 455; s < 506; s += 7) {
+    const at = stage.onRoad(s, 2.4)
+    stage.stand({ ...at, y: at.y + 1.16 }, (b, far) => {
+      if (!far) b.box(DUSK, 0, 0.06, 0, 0.8, 0.14, 0.8)
+      b.glow = 0.5
+      b.box('#ffe2a0', 0, 0.62, 0, 0.62, 1, 0.62)
+      b.glow = 0
+      b.box(DUSK, 0, 1.2, 0, 0.9, 0.16, 0.9)
+      if (far) return
+      for (const x of [-0.31, 0.31])
+        for (const z of [-0.31, 0.31]) b.box(DUSK, x, 0.62, z, 0.07, 1, 0.07)
+    })
+    stage.lamp(at, '#ffc36a', 11, 1.2, 2)
   }
   // Wires from roof to roof.
   for (const s of [222, 246, 292, 316]) {

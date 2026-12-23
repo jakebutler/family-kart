@@ -87,6 +87,9 @@ export type House = {
   sides?: number
 }
 
+/** Storeys above the garage, when nobody says how many. */
+export const storeysOf = (seed: number) => (hash(seed * 11) > 0.55 ? 3 : 2)
+
 /**
  * A painted wooden row house, 7.4 m wide, its front at z = 5. It stands on a
  * deep foot, so that it can step down a hill.
@@ -98,7 +101,7 @@ export function victorian(b: Bag, far: boolean, seed: number, o: House = {}) {
     o.door ?? one(['#24466b', '#7a3150', '#2f6a5b', '#8a4a2a'], seed * 5)
   const tiles =
     o.roof ?? one(['#5a5f76', '#6b5a6e', '#4f6a72', '#7a5a52'], seed * 7)
-  const n = o.tall ?? (hash(seed * 11) > 0.55 ? 3 : 2)
+  const n = o.tall ?? storeysOf(seed)
   const top = o.top ?? Math.floor(hash(seed * 13) * 3)
   const h = 2.6 + n * 3.2
   const w = 7.4
@@ -535,6 +538,32 @@ function panel(
   const [l, r] = [along - w / 2, along + w / 2]
   const [low, top] = [y - h / 2, y + h / 2]
   b.quad(at(l, low), at(r, low), at(l, top), at(r, top))
+}
+
+/** Windows painted on the sides and the back of a `victorian`. */
+export function bareWalls(
+  b: Bag,
+  seed: number,
+  floors: number,
+  seen: (turn: number) => boolean,
+) {
+  for (const turn of [1, 2, 3]) {
+    if (!seen(turn)) continue
+    const back = turn === 2
+    const out = back ? 5 : 3.7
+    for (let k = 0; k < floors; k++) {
+      const y = 4.3 + k * 3.2
+      for (const x of back ? [-1.9, 1.9] : [-3, 0, 3]) {
+        panel(b, PAPER, turn, x, y, out + 0.03, 1.6, 2.1)
+        b.kind = KIND.glass
+        b.phase = hash(seed + x * 1.3 + y + turn * 5)
+        panel(b, one(PANES, seed + y + x), turn, x, y, out + 0.06, 1.2, 1.7)
+        b.phase = 0
+        b.kind = KIND.plain
+      }
+      panel(b, PAPER, turn, 0, 2.8 + k * 3.2, out + 0.02, back ? 7.4 : 10, 0.24)
+    }
+  }
 }
 
 /**

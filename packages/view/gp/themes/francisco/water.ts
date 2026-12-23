@@ -50,7 +50,7 @@ export const water: Theme['water'] = {
         if (d < near) [near, at] = [d, p.s]
       }
       // Thin below the flyers, so that the rings and the landing show.
-      const lane = 0.42 + 0.58 * ease(12, 44, near)
+      const lane = 0.62 + 0.38 * ease(10, 40, near)
       const end =
         near < 90 ? 1 - ease(1050, 1096, at) * (1 - ease(40, 90, near)) : 1
       const rim = ease(0, 60, Math.min(x - x0, z - z0, z1 - z))

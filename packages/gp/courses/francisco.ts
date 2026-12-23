@@ -227,9 +227,10 @@ function attrAt(s: number): Attr {
   } else {
     if (s < 1222) a.zones |= GP_ZONE.ramp
     a.line = s > 1274 && s < 1306 ? -4 : 0
-    if (s >= 1276 && s <= 1302) {
+    if (s >= 1276 && s <= 1304) {
       // Behind the stalls.
-      a.leftShoulder = 5
+      // It narrows little by little, so that its end pushes nobody.
+      a.leftShoulder = Math.min(5, (1306 - s) / 2.4)
       a.zones |= GP_ZONE.shortcut
     }
   }

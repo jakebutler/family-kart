@@ -47,7 +47,7 @@ export const ROOF_Y = 47
 const SLAB = 1.5
 
 /** Little daylight comes in under the roofs: walls and ceilings bring some. */
-const UNDER = 0.2
+const UNDER = 0.15
 
 /** How far the copper eave reaches out, 0 to 1. */
 const eave = (s: number) => ease(584, 624, s)
@@ -328,7 +328,7 @@ function climb(stage: Stage) {
         }
       })
     if (n % 2 === 0)
-      stage.lamp(stage.onRoad(s + 4, n % 4 ? 3 : -4), f.light, 15, 1.1, 6)
+      stage.lamp(stage.onRoad(s + 4, n % 4 ? 3 : -4), f.light, 15, 1.4, 6)
   }
 }
 
