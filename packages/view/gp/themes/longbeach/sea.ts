@@ -18,9 +18,27 @@ const HOLE = { x0: 120, x1: 270, z0: -150, z1: 30 }
  * splash and not of a slab.
  */
 export function wide(s: number) {
+  return s < TAKEN[1][0] - 4 ? open(s) : -narrow(s)
+}
+
+function open(s: number) {
   const u = Math.sin(clamp((s - SEA0 + 6) / 22, 0.02, 1) * (Math.PI / 2))
   return 1.6 - 15.2 * (1 - u)
 }
+
+/**
+ * Where the wave takes the road up, shallow sea would be one white sheet. So
+ * the channel's own water ends there, and quick water takes over. The numbers
+ * are half the width of the road, less a hand.
+ */
+const TAKEN = [
+  [896, -1.6],
+  [900, 12.05],
+  [904, 11.35],
+  [908, 10.1],
+  [912, 9.9],
+] as const
+const narrow = (s: number) => TAKEN.find((t) => t[0] >= s)?.[1] ?? TAKEN[4][1]
 
 /** The edge of the channel's own water, as `buildWater` lays it. */
 function channel({ track }: Stage) {
@@ -31,13 +49,13 @@ function channel({ track }: Stage) {
     const p = track.samples[Math.round(s / 2) % n]
     const at = (lat: number) =>
       new T.Vector2(p.x - p.nx * lat, p.z - p.nz * lat)
-    left.push(at(-reach(p, -1) - wide(s)))
-    right.push(at(reach(p, 1) + wide(s)))
+    left.push(at(-reach(p, -1) - open(s)))
+    right.push(at(reach(p, 1) + open(s)))
   }
   return [...left, ...right.reverse()]
 }
 
-function open(sheet: Sheet, stage: Stage) {
+function sea(sheet: Sheet, stage: Stage) {
   const add = (x: number, z: number, foam = 0) =>
     sheet.vert(x, 0, z, x, z, FLOW.river, foam)
   // The port's own bank hides what lies behind it.
@@ -78,11 +96,37 @@ function open(sheet: Sheet, stage: Stage) {
   sheet.cut()
 }
 
+/** Quick water on both sides of the narrow end of the channel. */
+function rapid(sheet: Sheet, { track }: Stage) {
+  for (const side of [-1, 1])
+    sheet.grid(
+      TAKEN.map(([s, less]) => {
+        const p = track.samples[s / 2]
+        const [out, near] = [reach(p, side) + 1.6, reach(p, side) - less]
+        const row = [out, (out + near) / 2, near].map((l) => l * side)
+        if (side > 0) row.reverse()
+        return row.map((lat) =>
+          sheet.vert(
+            p.x - p.nx * lat,
+            0,
+            p.z - p.nz * lat,
+            -s,
+            lat,
+            FLOW.creek,
+            0.12,
+          ),
+        )
+      }),
+    )
+  sheet.cut()
+}
+
 export function front(sheet: Sheet, stage: Stage) {
-  open(sheet, stage)
+  sea(sheet, stage)
+  rapid(sheet, stage)
   overlay(sheet, stage)
 }
 
 /** Foam where karts splash in, and where the wave takes the water up. */
 export const foam = (s: number) =>
-  s < SEA0 + 6 ? 0.7 : s > SEA1 - 16 ? Math.min(1, (s - SEA1 + 16) / 14) : 0
+  s < SEA0 + 6 ? 0.34 : s > SEA1 - 16 ? 0.24 : 0

@@ -22,6 +22,8 @@ const SMOKE = {
   fall: -1.4,
   drag: 0.4,
 }
+// Small enough that it never cuts into the road.
+const HAZE = { ...MIST, size: 1.3, grow: 0.9 }
 const FOAM = { ...SPRAY, size: 0.2, life: 0.9, alpha: 0.75 }
 const BIG = { ...BUBBLE, size: 0.24, life: 1.6 }
 
@@ -267,7 +269,7 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
             r(2) - p.nz * 2,
           )
         if (chance(10 * less, dt))
-          motes.add(MIST, ...off(p, 9 + r(1.6), 1), r(), 1.4, r())
+          motes.add(HAZE, ...off(p, 11 + r(1.6), 3.4), r(), 1.2, r())
         if (chance(24 * less, dt))
           motes.add(
             FOAM,

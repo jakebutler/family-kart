@@ -52,6 +52,7 @@ export const longbeach: Theme = {
   cast,
   water: {
     wide,
+    calm: true,
     foam: (s) => foam(s),
     front(sheet, stage) {
       front(sheet, stage)

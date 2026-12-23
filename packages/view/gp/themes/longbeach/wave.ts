@@ -198,7 +198,7 @@ export function wave(stage: Stage) {
       (s, u) => face(s, u * 11),
       (_s, u) => hue(u * 11),
       (s, u) =>
-        (0.3 + clamp((u * 11 - 4.5) / 6.5, 0, 1) ** 1.3 * 0.55) *
+        (0.42 + clamp((u * 11 - 4.5) / 6.5, 0, 1) ** 1.3 * 0.43) *
         (0.3 + 0.7 * grown(s)),
     )
     // The lip is white, and thick.
@@ -207,8 +207,8 @@ export function wave(stage: Stage) {
       list,
       1,
       (s, u) => (u ? back(s, 0) : face(s, 11)),
-      () => ['#ffffff', '#ffffff', 0],
-      () => 0.3,
+      () => ['#f4fffd', '#f4fffd', 0],
+      () => 0.5,
     )
     sheet(
       b,
@@ -434,7 +434,7 @@ function foam(stage: Stage) {
     const [lat, up] = face(s, 11)
     const r = 0.4 + g * hash(i * 2.9) ** 2 * 1.9
     puff(s, [lat + 0.4, up + r * 0.3], r, i, r < 0.9)
-    if (hash(i * 4.3) > 0.45) {
+    if (hash(i * 4.3) > 0.45 && g > 0.6) {
       const [l2, u2] = back(s, hash(i) * 1.6 > 1 ? 1 : 0)
       puff(s, [l2 - hash(i * 6) * 1.4, u2], 0.4 + g * hash(i * 8), i + 60, true)
     }
@@ -544,13 +544,16 @@ function streaks(stage: Stage) {
     })
     stage.plot.at(s).forEach((b, level) => {
       if (level && i % 3) return
+      // A light of their own, for the sun is often behind the wave.
+      b.glow = 0.5
       pipe(
         b,
         i % 4 ? '#e4fbf8' : '#ffffff',
         path,
-        (u) => 0.08 + Math.sin(Math.PI * u) * (0.16 + 0.3 * hash(i)) * g,
+        (u) => 0.05 + Math.sin(Math.PI * u) * (0.12 + 0.22 * hash(i)) * g,
         3,
       )
+      b.glow = 0
     })
   }
 }

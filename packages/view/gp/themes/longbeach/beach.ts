@@ -1,5 +1,6 @@
+import { pick } from '../../course'
 import { fan } from '../../kit'
-import { type Bag, hash } from '../../mesh'
+import { type Bag, hash, ink, noise2 } from '../../mesh'
 import { ball, lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { palm, stringLights, umbrella } from '../../town'
@@ -19,9 +20,11 @@ import {
   TURQ,
   WHITE,
 } from './kit'
+import { BEACH } from './ground'
 import { still } from './jojo'
 import { cart, sideOf } from './park'
 import { board, globes, shop } from './shops'
+import { between } from './wave'
 
 /** A tower for lifeguards. `guard` puts the calmest one on duty. */
 function tower(b: Bag, far: boolean, color: string, guard: boolean) {
@@ -305,6 +308,39 @@ function shack(b: Bag, far: boolean) {
   }
 }
 
+/**
+ * Sand up to the first of the road. The ground itself keeps clear of any road,
+ * so without this one would look down on the sea there.
+ */
+function apron(stage: Stage) {
+  const { plot, land } = stage
+  const road = stage.sample(1034).y - 0.06
+  const list = [1006, 1012, 1018, 1023, 1028, 1031, 1034]
+  const lats = [-27, -21, -15.6, -10, -5, 0, 5, 10, 15.6, 21, 27]
+  plot.both(1030, (b) => {
+    b.kind = MAT.sand
+    const rows = list.map((s, j) => {
+      const p = between(stage, s)
+      const near = Math.max(0, (s - 1024) / 10) ** 2
+      return lats.map((lat, i) => {
+        const x = p.x - p.nx * lat
+        const z = p.z - p.nz * lat
+        const rim = !j || !i || i === lats.length - 1
+        // It rises to the road, and its edges lie under the beach.
+        const up = Math.abs(lat) < 16 ? near : 0
+        const own =
+          land.height(x, z) + (rim ? -0.5 : 0.06 + noise2(x / 5, z / 5) * 0.2)
+        const y = own + (road - own) * up
+        return b.vert(x, y, z, ink(pick(BEACH, i * 1.7 + j)))
+      })
+    })
+    for (let j = 0; j + 1 < rows.length; j++)
+      for (let i = 0; i + 1 < lats.length; i++)
+        b.quad(rows[j][i], rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1])
+    b.kind = MAT.plain
+  })
+}
+
 export function beach(stage: Stage) {
   net(stage)
   const { signs, land } = stage
@@ -328,6 +364,7 @@ export function beach(stage: Stage) {
     )
     stage.lamp(at, '#ffcf8a', 14, 1.4, 6)
   }
+  apron(stage)
   const tub = stage.onRoad(1012, -6)
   stage.stand({ ...tub, y: land.height(tub.x, tub.z) - 0.2 }, pool)
   const keep = stage.site(1074, -29)
