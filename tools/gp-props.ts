@@ -10,7 +10,6 @@ import { SunShadow } from '../packages/view/gp/shadow'
 import { rush } from '../packages/view/gp/steps'
 import { buildSky, SkyMix } from '../packages/view/gp/sky'
 import { SKIES } from '../packages/view/gp/skies'
-import { rush } from '../packages/view/gp/steps'
 import { calmed, clock, sceneryMaterial } from '../packages/view/gp/world'
 
 export type Props = Record<string, (b: Bag, far: boolean) => void>
