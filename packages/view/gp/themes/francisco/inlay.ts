@@ -301,7 +301,7 @@ function cover(pen: Pen, far: boolean, n: number) {
 /** Three commas chase each other, as on the skin of a drum. */
 function commas(pen: Pen, far: boolean) {
   // In small pieces: long ones would cut through the crown of the road.
-  pen('#8f2f22', disc(0, 0, 1.9, far ? 6 : 12), 1)
+  pen('#8f2f22', disc(0, 0, far ? 2.25 : 2, far ? 6 : 12), 1)
   for (let i = 0; i < 6; i++) {
     const [a0, a1] = [(i * Math.PI) / 3, ((i + 1) * Math.PI) / 3]
     pen('#8f2f22', arc(1.9, 3.8, a0, a1, far ? 2 : 5), 1)

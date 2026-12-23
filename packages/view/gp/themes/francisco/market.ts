@@ -298,15 +298,15 @@ export function market(stage: Stage) {
         lit: true,
       })
       if (n % 2 === 0) stage.lamp(at, '#ffb04a', 11, 1.3, 3)
-      if (hash(n * 3) < 0.6)
-        stage.close(
-          at,
-          (b) => {
-            person(b, -1 + hash(n) * 2, 0, 2.6 + hash(n * 5) * 0.5, n * 3 + 1)
-          },
-          1,
-          0,
-        )
+      if (hash(n * 3) > 0.6) continue
+      // A guest, who stands on the pavement as high as it is there.
+      const seed = n * 3 + 1
+      const spot = stage.site(
+        s - 1 + hash(n) * 2,
+        side * (reach(p, side) + 0.6),
+      )
+      const y = Math.max(at.y, spot.y)
+      stage.close({ ...spot, y }, (b) => person(b, 0, 0, 0, seed), 1, 0)
     }
   }
   line(1229, 1238, -1, 6)
