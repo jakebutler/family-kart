@@ -199,6 +199,18 @@ describe('hazards that any course can place', () => {
     expect(race.gp!.karts[0].boostTicks).toBeGreaterThan(0)
   })
 
+  it('leaves a kart alone that is over the ball, or uphill of it', () => {
+    const track = flat([{ ...ONE.roll, r: 1.2, bounce: 0, weave: 0 }])
+    const tick = when(track, (p) => p.active && p.s < 200)
+    const p = look(track, tick)
+    const race = startAt(track, tick)
+    const k = race.gp!.karts[0]
+    put(track, k, p.s, p.lateral, 12, 5)
+    const events = drive(race, 4, { gas: true })
+    expect(events.some((e) => e.kind === 'crash')).toBe(false)
+    expect(k.x).not.toBeNaN()
+  })
+
   it('lets a kart fly just over the top of a ball', () => {
     const track = flat([
       { ...ONE.roll, r: 1.2, bounce: 0, weave: 0, lanes: [0] },
