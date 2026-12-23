@@ -7,6 +7,8 @@ import { setTimeout } from 'node:timers/promises'
  * one machine without slowing each other to a crawl. Frees it at the end.
  */
 export async function takeTurn(places = 2) {
+  // Started by a job that has its turn already.
+  if (process.env.FAMILY_KART_TURN) return
   const said = Date.now()
   let told = false
   for (;;) {

@@ -31,6 +31,7 @@ node tools/gp-shoot.mjs <key> ride:300-520:10 --lap 3
 node tools/gp-shoot.mjs <key> look:320,14,3,5,20,0,2
 node tools/gp-props.mjs <key> truck,cow   # models on a turntable, in seconds
 node tools/gp-shoot.mjs <key> ride --sky frost   # any light: noon sunset night
+node tools/gp-weigh.mjs <key>             # draws, triangles, memory, build time
 ```
 
 Pictures go to `shots/`, which git ignores; use `--out` for elsewhere.
@@ -199,6 +200,9 @@ Renderer: see "Light, surfaces and glow" below.
   180,000 in one view; 14 moving draw calls; `far` versions at a quarter of the
   near one's triangles or less. Phones get `far` versions and no small plants.
   Everything still is one mesh; everything that moves is a `Rig` with one call.
+- Themes are downloaded one at a time, when their course opens. Code in the game
+  must never import a theme by itself; tools and tests import
+  `packages/view/gp/all`, which holds them all.
 - `festive(stage)` adds the Christmas layer: strings of lights on buildings and
   palms or lanterns, wreaths, one great tree or local answer to one. It must be
   lovely at night.
@@ -271,7 +275,9 @@ stage.lamps.add(x, y, z, '#ff9a3c', 9, 2) // anywhere
   with dusk between them. Light all of it and it looks like day again.
 - On a stack of roads all light hangs between the lowest and highest lamp of the
   spot. Where a bridge and the road below both have lamps, use a small radius.
-- Lamps cannot move. A moving light is a `glow` on its model.
+- Lamps cannot move. A moving light is a `glow` on its model. Only the karts
+  have real headlights, and those light the road ahead of them at night.
+- Signs dim at night unless their look has `lit: true` or a lamp is near.
 
 ### Surfaces
 
@@ -304,6 +310,19 @@ as they are. `node tools/gp-props.mjs kinds` shows them all.
 - `plot.turf` sets the grass that grows on flat `leaf` by the road: `density` (0
   for none, 1 usual), `height`, `tip` (straw `#e3cf7a`, frost `#dcecff`) and
   `flowers`. Change it in `plant`: `stage.plot.turf.density = 0.3`.
+
+### The road's surface
+
+`paint` gives a colour for each cell of the road: 2 m long, five across. The
+renderer lays the rest over it, by the look's `kind` and the real racing line:
+dark rubber and skid marks before bends, tar seams, concrete joints, planks,
+ruts and pebbles, and grass or dust creeping in at the edges.
+
+- Tones that are close to each other blend, so a little change from cell to cell
+  gives soft patches. For a stripe, a check or an arrow use a clearly different
+  colour, by at least 60 of 255 in one channel: it keeps its crisp edge.
+- `worn` in a `Look` says how much of the wear shows: 1 as it comes, 0 for a
+  road of water, ice or light. `flow: true` blends all its colours, as in a wave.
 
 ### Glow
 

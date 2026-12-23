@@ -64,6 +64,8 @@ export type Race = {
   spent?: Record<number, number>
   views?: number[]
   cpu?: number[]
+  /** Who drives each seat, and in what. Only pictures read this. */
+  looks?: number[]
   difficulty?: 'easy' | 'normal' | 'hard'
   hazards?: boolean
   seed: number
@@ -311,6 +313,12 @@ export function rank(r: Race, k: Kart) {
     : 1 +
         r.karts.filter((o) => o.finish !== null && o.finish < k.finish!).length
 }
+/**
+ * What the race clock shows, in ms. A Grand Prix counts steps from the moment
+ * the karts stand on the grid, but its clock starts at the green light.
+ */
+export const raceMs = (r: Race, tick = r.tick) =>
+  (Math.max(0, tick - (r.gp?.tune.countdownTicks ?? 0)) * 1000) / HZ
 export function clock(ms: number) {
   const n = Math.round(ms)
   return (

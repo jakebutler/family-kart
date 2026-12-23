@@ -39,7 +39,15 @@ void main() {
   vec3 col = vec3(0.03, 0.05, 0.12);
   float a = 0.0;
   float d = length(vAt);
-  if (kind < 0.5) a = (1.0 - smoothstep(0.35, 1.0, d)) * vLook.y;
+  if (kind < 0.5) {
+    a = (1.0 - smoothstep(0.35, 1.0, d)) * vLook.y;
+    // Dark right under the tyres, or a kart seems to hover in the shade.
+    vec2 at = abs(vAt) * vec2(1.15, 1.55);
+    float tyre = length(max(abs(at - vec2(0.7, 0.63)) - vec2(0.15, 0.07), 0.0));
+    float belly = length(max(at - vec2(0.5, 0.75), 0.0));
+    float close = max(0.86 * (1.0 - smoothstep(0.0, 0.2, tyre)), 0.6 * (1.0 - smoothstep(0.0, 0.5, belly)));
+    a = mix(a, max(a * 0.7, close), vLook.z);
+  }
   else if (kind < 1.5) {
     col = vec3(0.07, 0.07, 0.1);
     a = (1.0 - smoothstep(0.55, 1.0, abs(vAt.x))) * vLook.y;

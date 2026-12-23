@@ -11,11 +11,14 @@ import { at } from '../packages/gp/track'
 import type { GpAtPose } from '../packages/gp/track'
 import type { Input } from '../packages/contracts'
 import { GpWorld } from '../packages/view/gp'
+import '../packages/view/gp/all'
+import { longest, stroll } from '../packages/view/gp/steps'
 import type { GpQuality } from '../packages/view/gp'
 import { KIND } from '../packages/view/gp/mesh'
 import { SKIES } from '../packages/view/gp/skies'
 import type { Stage } from '../packages/view/gp/stage'
 import { KIND_PAINTS } from './props/kinds'
+import { setCrew } from '../packages/contracts/crew'
 import { SHOT_LISTS } from './shots'
 import { USUAL, type View } from './shots/shot'
 
@@ -67,6 +70,8 @@ let quality = (params.get('quality') as GpQuality) || 'high'
 const sky = SKIES[params.get('sky') as keyof typeof SKIES]
 const trial = params.get('trial')
 const holiday = params.get('holiday') === '1'
+const looks = params.get('looks')
+if (looks) setCrew(looks.split(',').map(Number))
 /** What the governor would leave out: 0, 1 or 2. */
 const trim = Number(params.get('trim') || 0) as 0 | 1 | 2
 let cold = true
@@ -157,6 +162,7 @@ let playing = params.get('pause') !== '1'
 let acc = 0
 let last = performance.now()
 let frames = 0
+let next = 0
 let frameSum = 0
 let shot = params.get('shot') || 'chase'
 let previewLap = Number(params.get('lap') || '1') || 1
@@ -400,7 +406,7 @@ function draw(now: number) {
   status.textContent = `${playing ? 'LIVE' : 'PAUSE'}  tick ${race.tick}  lap ${lead.lap}  s ${lead.wrapS.toFixed(0)}`
   readout.textContent = `v ${Math.hypot(lead.vx, lead.vz).toFixed(1)}  draws ${renderer.info.render.calls}  tris ${renderer.info.render.triangles}`
   scrub.value = String(race.tick)
-  requestAnimationFrame(draw)
+  next = requestAnimationFrame(draw)
 }
 
 function fillShots() {
@@ -482,6 +488,14 @@ declare global {
       /** Holds seat 0's stick up (1) or down (-1), or lets go with null. */
       stick: (lift: number | null) => void
       pause: () => void
+      /** One pane, or four. */
+      pane: (n: number) => void
+      /** Builds the course once more, as the game does, and times it. */
+      build: () => Promise<{
+        ms: number
+        slow: { name: string; ms: number }[]
+        scenery: number
+      }>
       stats: () => { frames: number; avg: number; calls: number; tris: number }
     }
   }
@@ -538,6 +552,23 @@ window.gpLab = {
   },
   pause: () => {
     playing = false
+  },
+  pane: (n) => {
+    shot = n > 1 ? 'split' : 'chase'
+    shotSel.value = shot
+  },
+  build: async () => {
+    const from = performance.now()
+    const spare = await stroll(
+      GpWorld.steps(track, { quality, phone: quality === 'low', holiday }),
+    )
+    const ms = Math.round(performance.now() - from)
+    const slow = longest.toSorted((a, b) => b.ms - a.ms).slice(0, 4)
+    const scenery = spare.scenery.source.length / 3
+    // Shared pictures go with it, so nothing may be drawn after this.
+    cancelAnimationFrame(next)
+    spare.dispose()
+    return { ms, slow, scenery }
   },
   stats: () => ({
     frames,

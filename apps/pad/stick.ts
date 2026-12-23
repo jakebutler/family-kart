@@ -47,7 +47,7 @@ export function mountStick(
   zone.addEventListener('pointerdown', (e) => {
     if (!enabled() || owner !== undefined || e.button !== 0) return
     const target = e.target as Element
-    if (target.closest('button, label, header, #exitPrompt')) return
+    if (target.closest('button, header, #settingsPanel, #exitPrompt')) return
     const bounds = ring.getBoundingClientRect()
     const x = bounds.x + bounds.width / 2
     const y = bounds.y + bounds.height / 2

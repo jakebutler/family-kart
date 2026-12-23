@@ -64,17 +64,20 @@ void main() {
     vec2 p = vec2(u * 0.028 - uTime * 0.03 * speed, v * 0.05);
     float r = tex(p) * 0.55 + tex(p * 2.3 + vec2(uTime * -0.021, 0.013 * uTime)) * 0.45;
     float line = 1.0 - smoothstep(0.0, 0.035, abs(r - 0.5));
-    float foam = smoothstep(0.62 - k * 0.55, 0.7 - k * 0.5, r + k * 0.25);
+    float foam = smoothstep(0.66 - k * 0.59, 0.76 - k * 0.56, r + k * 0.25);
     vec3 deep = kind < 0.5 ? vec3(0.02, 0.29, 0.36) : vec3(0.06, 0.40, 0.46);
     vec3 view = normalize(cameraPosition - vPlace);
     float graze = pow(1.0 - abs(view.y), 2.2);
     col = mix(deep, uSky, 0.18 + 0.62 * graze);
-    col = mix(col, vec3(0.86, 0.98, 1.0), line * 0.42);
-    col = mix(col, vec3(1.0), foam * (0.55 + 0.45 * k));
-    a = mix(kind < 0.5 ? 0.6 : 0.88, 0.96, max(graze * 0.6, foam));
+    col = mix(col, vec3(0.86, 0.98, 1.0), line * 0.16);
+    // Out in the open there is hardly any: foam needs a bank, a rock or a weir.
+    float froth = foam * (0.14 + 0.86 * k);
+    col = mix(col, vec3(1.0), froth);
+    a = mix(kind < 0.5 ? 0.6 : 0.88, 0.96, max(graze * 0.6, froth));
     if (!gl_FrontFacing) {
       // Seen from below: a bright, moving ceiling.
-      col = mix(vec3(0.10, 0.56, 0.62), vec3(0.75, 1.0, 0.96), line * 0.85 + foam * 0.4);
+      float glow = 1.0 - smoothstep(0.0, 0.16, abs(r - 0.5));
+      col = mix(vec3(0.10, 0.56, 0.62), vec3(0.62, 0.96, 0.92), glow * 0.45 + foam * k * 0.6);
       a = 0.62;
     }
 #ifdef FINE
@@ -85,7 +88,9 @@ void main() {
       vec2 w = texture2D(uRelief, at * 0.045 - run).rg + texture2D(uRelief, at.yx * 0.11 + run.yx * vec2(1.0, -1.7)).rg
         + 0.7 * texture2D(uRelief, at * 0.29 - run * 3.1).rg - 1.35;
       float eye = distance(cameraPosition, vPlace);
-      vec3 n = normalize(vec3(w.x * 0.36, 1.0 + eye * 0.014, w.y * 0.36));
+      // Far ripples are too small to see, and would flash.
+      w /= 1.0 + eye * 0.03;
+      vec3 n = normalize(vec3(w.x * 0.26, 1.0, w.y * 0.26));
       float sun = sunAt(vPlace, vec3(0.0, 1.0, 0.0)) * cloudAt(vPlace.xz);
       // Nobody measured the bed far from the course. The sea is deep there.
       vec2 spot = (vPlace.xz - uOpenBox.xy) * uOpenBox.zw;
@@ -95,22 +100,30 @@ void main() {
       vec3 shoal = vec3(0.13, 0.62, 0.56);
       vec3 basin = vec3(0.012, 0.19, 0.31);
       vec3 body = mix(shoal, basin, smoothstep(0.3, 6.5, depth)) * (0.45 + 0.7 * sun);
+      body *= 0.88 + 0.24 * tex(at * 0.011 - run * 0.3);
       float f = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(view, n)), 5.0);
       vec3 ray = reflect(-view, n);
       ray.y = abs(ray.y);
       vec3 sky = skyAt(ray);
-      // Lace: thin foam that rides on the ripples, thick at the banks.
+      // White only where water meets something: banks, rocks, weirs and wakes.
+      float bank = kind < 0.5 ? 1.0 - smoothstep(0.3, 2.4, depth) : 0.35;
       float web = texture2D(uRelief, at * 0.034 - run * 0.7 + w * 0.02).b;
-      float lace = (1.0 - smoothstep(0.02, 0.2, web)) * smoothstep(0.5, 0.68, r + k * 0.5);
+      float lace = (1.0 - smoothstep(0.02, 0.2, web)) * smoothstep(0.6, 0.85, r * 0.6 + max(k, bank) * 0.75);
       float wash = sin(uTime * 1.1 + r * 9.0) * 0.16;
       float shore = kind < 0.5 ? 1.0 - smoothstep(0.25, 1.15 + wash, depth + (r - 0.5) * 0.9) : 0.0;
       float white = clamp(max(lace * 0.75, max(foam * k, shore * 0.85)), 0.0, 1.0);
-      col = mix(body, sky, min(1.0, f + 0.1));
+      col = mix(body, sky, min(1.0, f + 0.08));
       col = mix(col, uSky * 0.35 + (uSunHue * 0.95 * sun + 0.25) * (1.0 - 0.8 * uNight), white);
-      float hot = pow(max(0.0, dot(ray, uSunDir)), 220.0) * 9.0 + pow(max(0.0, dot(ray, uSunDir)), 40.0) * 0.35;
-      col += uSunHue * hot * sun * (1.0 - white);
+      // The path of the sun: a soft sheen, with small sparks that come and go.
+      vec3 half_ = normalize(view + uSunDir);
+      vec2 tilt = half_.xz / max(half_.y, 0.05) - w * 0.2;
+      float sheen = exp(-dot(tilt, tilt) * 11.0);
+      float spark = texture2D(uNoise, at * 0.061 + run * 0.9, 1.6).r * texture2D(uNoise, at.yx * 0.047 - run * 0.7, 1.6).r;
+      float soft = 0.05 + fwidth(spark);
+      spark = smoothstep(0.42 - soft, 0.42 + soft, spark) / (1.0 + eye * 0.02);
+      col += uSunHue * sun * (1.0 - white) * sheen * (0.14 + 1.5 * spark);
       col += lampGleam(vPlace, ray) * (0.25 + f);
-      a = clamp(max(mix(0.34, 0.93, smoothstep(0.1, 4.2, depth)), max(f + 0.12, white)), 0.0, 1.0);
+      a = clamp(max(mix(0.34, 0.93, smoothstep(0.1, 4.2, depth)), max(f + 0.12 + 0.3 * sheen * sun, white)), 0.0, 1.0);
       if (kind > 0.5) a = max(a, 0.86);
     }
 #endif

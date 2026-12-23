@@ -16,6 +16,7 @@ import type { TourHost } from './tour'
 import { tourRoute } from './tour'
 import { CUPS, isCup, type CupId } from '../../packages/sim/tour'
 import { gpAllowed } from './gp-flag'
+import { forcedHoliday, holidaySwitch } from './holiday'
 import {
   gpCourses,
   gpKeys,
@@ -155,6 +156,7 @@ export function saveOptions(o: Options, director: boolean) {
     cpu: String(+o.fill),
     steal: String(+o.steal),
     tv: director ? 'director' : 'split',
+    ...forcedHoliday(),
     ...(o.mode === 'cup' && !off
       ? { cup: o.cup, route: o.route.join('-') }
       : {}),
@@ -348,6 +350,7 @@ export function setup(
         o.mode === 'cup' &&
         o.key !== 'snow' &&
         toggle('steal', 'Steal points in heats 2 & 3', o.steal),
+      holidaySwitch(),
     ]
       .filter(Boolean)
       .join('')

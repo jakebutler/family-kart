@@ -32,7 +32,12 @@ import {
   retireArena,
   initArena,
 } from '../../packages/sim/arena'
-import { portrait } from '../../packages/contracts/drivers'
+import { portrait } from '../../packages/contracts/faces'
+import { crew as cast } from '../../packages/contracts/crew'
+import { season } from '../../packages/contracts/holiday'
+import { casting } from './crew'
+import { paintGrid } from './crew-grid'
+import { bootHoliday, sleighBells } from './holiday'
 import { names } from '../../packages/contracts'
 import { showAwards, celebrate } from './awards'
 import { engineSound, cue, silence, warmAudio, type Cue } from './audio'
@@ -58,6 +63,7 @@ import {
   ordered,
   rank,
   clock,
+  raceMs,
   active,
   HZ,
   LENGTH,
@@ -75,6 +81,7 @@ import {
   drainGp,
   enterGp,
   fillGpStatus,
+  gpNews,
   gpClass,
   gpCountShown,
   gpCpu,
@@ -113,6 +120,8 @@ type Driver = {
   seq: number
   last: number
   missing: number
+  /** It said that it would be quiet until then. */
+  busy?: number
   ready: boolean
   input: Input
   connected: boolean
@@ -160,6 +169,10 @@ const rivals = new Map<number, Rival>()
 const personal = () => director || config?.remote
 const resultBySeat = new Map<number, string>()
 let lastSent = -Infinity
+/** When the race starts by itself, now that every phone is ready. */
+let startAt = 0
+/** What each phone was last told about its own race. */
+const told = new Map<number, string | undefined>()
 let frameTime = 0,
   qualifies = false
 const solo = () => settings.mode === 'solo'
@@ -186,6 +199,7 @@ function configured(all: number[], seed = 1): Race {
   const r = createRace(all, seed)
   r.difficulty = settings.skill
   r.hazards = settings.hazards
+  r.looks = [...cast]
   if (battle()) return initArena(r)
   if (gpSession())
     configureGp(r, settings.hazards || grandTrial(), undefined, settings.skill)
@@ -246,6 +260,11 @@ function modeName() {
             : settings.mode === 'cup'
               ? tournament.label
               : 'Start race')
+  if (startAt)
+    btn('start').innerHTML =
+      icon('play') +
+      'Start now · ' +
+      Math.max(1, Math.ceil((startAt - performance.now()) / 1000))
 }
 // Only sanitized course geometry and the render snapshot are shared. Tokens,
 // readiness and player-specific status always use the individually bound slot.
@@ -306,7 +325,10 @@ async function openCourse(o: Options) {
 }
 async function applySettings(next: Options, tv: boolean) {
   if (!loaded || pending || phase !== 'lobby') return
-  const changed = worldOf(next) !== worldOf(settings) || next.key === 'studio'
+  const changed =
+    worldOf(next) !== worldOf(settings) ||
+    next.key === 'studio' ||
+    track?.festive !== season.on
   try {
     // A studio track that cannot be read must fail before anything is torn down.
     if (next.mode !== 'battle' && !gpOn(next.key)) roadOf(next.key)
@@ -399,6 +421,8 @@ function showSetup(initial: Options) {
   dialog.onclose = () => {
     lobby()
     dialog.onclose = null
+    // Someone switched Christmas on or off, but did not press Done.
+    if (track?.festive !== season.on) void applySettings(settings, director)
   }
 }
 async function garage(i: number) {
@@ -431,7 +455,13 @@ async function garage(i: number) {
             (seat + 1) +
             '</p><div id="driverQR" style="margin:auto;width:min(45vh,65vw)"></div><p id="claim"></p>'
           el('driverQR').innerHTML = renderSVG(
-            url + '/pad/?room=' + room.code + '&driver=' + (seat + 1),
+            url +
+              '/pad/?room=' +
+              room.code +
+              '&driver=' +
+              (seat + 1) +
+              '&look=' +
+              cast[seat],
             { border: 4, ecc: 'M' },
           )
           dialog.showModal()
@@ -466,19 +496,26 @@ function warn(text: string) {
   el('warn').hidden = !text
 }
 function play(name: Cue, seat?: number) {
-  if (sound && audio && document.hasFocus())
-    cue(audio, name, seat, !!race.arena)
+  if (!sound || !audio || !document.hasFocus()) return
+  cue(audio, name, seat, !!race.arena)
+  if (season.on && (name === 'count' || name === 'go'))
+    sleighBells(audio, name === 'go')
 }
 function unlockSound() {
   if (!window.AudioContext) return
   try {
     const first = !audio
     audio ??= new AudioContext()
+    audio.onstatechange ??= soundTip
     if (audio.state !== 'running') void audio.resume().catch(() => {})
     if (first) warmAudio(audio)
   } catch {
     // An unavailable audio device must never prevent a player from racing.
   }
+}
+/** Browsers keep a page silent until somebody touches the laptop. */
+function soundTip() {
+  el('soundTip').hidden = !sound || !audio || audio.state === 'running'
 }
 document.addEventListener('pointerdown', unlockSound)
 document.addEventListener('keydown', unlockSound)
@@ -517,7 +554,8 @@ function showQR() {
   el('qr').innerHTML = renderSVG(
     inviteLink || url + '/pad/?room=' + room.code,
     {
-      border: 4,
+      // The card around it is white as well.
+      border: 2,
       ecc: 'M',
     },
   )
@@ -526,7 +564,7 @@ function showQR() {
     : config.cloud
       ? 'Private preview • sign-in required'
       : address
-        ? 'Connect to the same Wi-Fi'
+        ? 'Phone on the same Wi-Fi as this laptop'
         : 'No Wi-Fi address detected'
 }
 btn('manual').onclick = () => {
@@ -555,7 +593,7 @@ btn('manual').onclick = () => {
       'This is your private cloud preview. For four iPhones on your Wi-Fi, launch the Mac download on your laptop.'
   else if (!config.addresses.length)
     el('network').textContent =
-      'No Wi-Fi interface found. Join a Wi-Fi network and restart the launcher. You can still use Test drive.'
+      'No Wi-Fi interface found. Join a Wi-Fi network and restart the launcher. You can still play on the keyboard.'
   else {
     el('network').textContent = 'Laptop address '
     const select = document.createElement('select')
@@ -587,6 +625,7 @@ btn('sound').onclick = () => {
   sound = !sound
   btn('sound').innerHTML = icon(sound ? 'sound' : 'mute')
   if (!sound && audio) silence(audio)
+  soundTip()
   btn('sound').setAttribute('aria-pressed', String(sound))
   play('ready')
 }
@@ -642,6 +681,9 @@ function send(i: number) {
     t: 'status',
     mode: settings.mode,
     driver: names[i],
+    looks: [...cast],
+    people: [...seats.keys()],
+    holiday: season.on,
     course: battle()
       ? 'Balloon Park'
       : gpSession()
@@ -670,7 +712,7 @@ function send(i: number) {
                 ),
               ),
             ),
-            ms: Math.floor((race.tick * 1000) / HZ),
+            ms: Math.floor(raceMs(race)),
           }
         : undefined,
     remote: config.remote,
@@ -732,16 +774,18 @@ function broadcast() {
 /** What a phone shows about the cup it is racing in. */
 function cupStatus(seat: number): Status['cup'] {
   const row = tour.table.find((s) => s.seat === seat)
-  const after = tour.completed > 0
+  // The points come a moment after the flag. Until then there is nothing new.
+  const counted = tour.races.at(-1)?.seed === race.seed
+  const over = phase === 'results'
+  const after = tour.completed > 0 && (!over || counted)
   return {
     name: tour.active ? tour.name : CUPS[settings.cup].name,
-    race:
-      phase === 'results' ? Math.max(1, tour.completed) : tour.completed + 1,
+    race: tour.completed + (over && counted ? 0 : 1),
     races: tour.count || settings.route.length,
     place: after ? row?.place : undefined,
     points: row?.total ?? 0,
     gained: row?.earned ?? 0,
-    moved: row && tour.completed > 1 ? row.was - row.place : 0,
+    moved: row?.moved ?? 0,
     done: tour.finished,
   }
 }
@@ -766,8 +810,24 @@ function lockedSeats() {
   if (settings.mode !== 'cup' || grand() || !tournament.active) return null
   return tournament.seats.filter((i) => !tournament.cpu.includes(i))
 }
+/** Seats the drivers, and tells the grid and the phones who came. */
+function recast() {
+  casting.deal({
+    people: seats.size ? [...seats.keys()].sort() : [demoSeat],
+    keyboard: !seats.size,
+    course: settings.key,
+    round: stats.races,
+    // A cup keeps its drivers from the first race to the podium.
+    keep: !!lockedSeats() || (grand() && !!tour.completed),
+  })
+  if (!paintGrid()) return
+  broadcast()
+  sendView()
+}
+casting.changed = () => lobby()
 function lobby() {
   if (phase !== 'lobby') return
+  recast()
   modeName()
   crew()
   btn('trip').disabled = !loaded || pending
@@ -793,18 +853,18 @@ function lobby() {
       ? d.connected
         ? d.ready
           ? 'Ready!'
-          : 'Connected'
+          : 'Getting ready'
         : 'Reconnecting'
       : fixed
         ? fixed.includes(i)
           ? 'Return here'
           : tournament.cpu.includes(i)
-            ? 'CPU'
+            ? 'Computer'
             : 'Reserved'
         : settings.fill || grand()
           ? solo() && seats.size
-            ? 'CPU'
-            : 'CPU · Join'
+            ? 'Computer'
+            : 'Scan to join'
           : 'Open seat'
     btn('drop' + i).hidden = !d
     btn('drop' + i).onclick = () => {
@@ -817,21 +877,23 @@ function lobby() {
   }
   el('tip').textContent =
     (solo() || (gpAllowed() && settings.mode === 'trial')) && !seats.size
-      ? 'Start on the keyboard or scan to use one phone'
+      ? 'Scan the code, or press Start to use the keyboard'
       : keyboardOnly()
-        ? 'Start on the keyboard against CPUs, or scan to join'
+        ? 'Scan the code with your phones, or press Start to use the keyboard'
         : settings.mode === 'trial' && seats.size > 1
           ? 'For time trials, keep one driver on the grid'
           : !enough && fixed
             ? 'Cup drivers · ' +
               fixed.map((i) => 'P' + (i + 1) + ' ' + names[i]).join(' / ')
             : !enough && seats.size
-              ? 'Add a phone or enable CPUs in setup'
+              ? 'Add a phone, or turn on Fill with CPUs in setup'
               : everyone
-                ? 'Everyone’s ready!'
+                ? seats.size < 4 && !solo() && settings.mode !== 'trial'
+                  ? 'Off we go! There is still time to scan and join'
+                  : 'Everyone is ready. Off we go!'
                 : seats.size
-                  ? 'Steer to test, then tap Ready on each phone'
-                  : 'Scan the QR code with your phone to race'
+                  ? 'Get ready on your phone, and off we go'
+                  : 'Point your phone’s camera at the code'
   btn('start').disabled =
     !loaded || (!keyboardOnly() && (!everyone || !enough)) || pending
   btn('single').disabled = !loaded || seats.size > 1 || pending
@@ -844,6 +906,37 @@ function lobby() {
       ? 'Keep one phone connected to race solo.'
       : 'Race against three computer drivers'
   btn('demo').disabled = !loaded || !!seats.size || pending
+}
+/**
+ * Starts the race once every phone is ready, so that nobody has to walk back to
+ * the laptop. With free seats it waits a little longer for the last phones.
+ */
+function autoStart() {
+  const go =
+    phase === 'lobby' &&
+    !!seats.size &&
+    !show.view &&
+    !btn('start').disabled &&
+    !document.hidden &&
+    // A cup on the first engine asks who is back before it starts.
+    (settings.mode !== 'cup' || grand()) &&
+    !document.querySelector('dialog[open]')
+  if (!go) {
+    if (!startAt) return
+    startAt = 0
+    if (phase === 'lobby') lobby()
+    return
+  }
+  const now = performance.now()
+  if (!startAt) {
+    const full = seats.size === 4 || solo() || settings.mode === 'trial'
+    startAt = now + (full ? 5000 : 12000)
+  } else if (now >= startAt) {
+    startAt = 0
+    void begin(false)
+    return
+  }
+  modeName()
 }
 function linkLost(i: number) {
   const d = seats.get(i)
@@ -894,6 +987,7 @@ function listen() {
         room.send(slot, {
           t: 'denied',
           solo: soloFull,
+          later: phase !== 'lobby' || pending || demo,
           retry: next === undefined ? undefined : next + 1,
         })
         room.kick(slot)
@@ -916,6 +1010,7 @@ function listen() {
           needsNeutral: true,
         }
         seats.set(i, d)
+        if (phase === 'lobby' && m.look !== undefined) casting.pick(i, m.look)
         event('bound P' + (i + 1))
         play('join', i)
       }
@@ -925,6 +1020,19 @@ function listen() {
       return
     }
     if (!d || m.gen !== d.gen) return
+    if (m.t === 'look') {
+      if (phase === 'lobby') {
+        casting.pick(i, m.look)
+        lobby()
+      }
+      // The answer also tells a phone that somebody else was faster.
+      send(i)
+      return
+    }
+    if (m.t === 'busy') {
+      d.busy = performance.now() + 8000
+      return
+    }
     if (m.t === 'bye') {
       if (phase === 'lobby' || phase === 'results') {
         seats.delete(i)
@@ -1024,7 +1132,7 @@ function stage() {
       .map(
         (
           k,
-        ) => `<div class="pane" style="--c:${colors[k.seat]}" id="pane${k.seat}">
+        ) => `<div class="pane" style="--c:${colors[k.seat]};--n:${names[k.seat].length}" id="pane${k.seat}">
  <b class="flag">${symbols[k.seat]} P${k.seat + 1} · ${names[k.seat]}</b><b class="place"></b>
  <div class="turnhint"><svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" d="M3 30V14a7 7 0 017-7h7V1l13 10-13 10v-6h-5a2 2 0 00-2 2v13z"/></svg><span></span></div><div class="charge" hidden><i></i></div><div class="prize"></div><div class="indicator"></div><div class="progress"><div></div></div><span class="distance"></span>
  <div class="over"></div></div>`,
@@ -2042,7 +2150,7 @@ function frame(now: number) {
     }
     if (race.done) results()
   }
-  const seconds = (race.deadline - (race.tick * 1000) / HZ) / 1000
+  const seconds = (race.deadline - raceMs(race)) / 1000
   el('clock').textContent =
     phase === 'countdown'
       ? battle()
@@ -2054,7 +2162,7 @@ function frame(now: number) {
         ? clock(run.ms).slice(0, -1)
         : race.arena || seconds <= 45
           ? Math.max(0, Math.ceil(seconds)) + ' s left'
-          : clock((race.tick * 1000) / HZ).slice(0, -1)
+          : clock(raceMs(race)).slice(0, -1)
   race.karts.forEach(hud)
   if (race.views?.length === 3)
     el('standings').innerHTML = (race.arena ? arenaOrder(race) : ordered(race))
@@ -2086,6 +2194,13 @@ function frame(now: number) {
   if (personal() && !demo && now - lastSent >= 1000 / 12) {
     lastSent = now
     sendView()
+    // The picture alone says nothing about coins, items and laps.
+    if (race.gp && phase === 'race')
+      for (const [i] of seats) {
+        const news = gpNews(race, i)
+        if (told.get(i) !== news) send(i)
+        told.set(i, news)
+      }
   } else if (
     !demo &&
     !personal() &&
@@ -2152,12 +2267,16 @@ function checkPads() {
     // Release the controls at once, but ride out a short stall. A phone goes
     // quiet for a moment during system gestures and Wi-Fi hiccups.
     if (live && quiet > 350) d.input = neutral()
+    // A phone that draws its first picture of a course stands still. A closed
+    // connection is noticed without waiting for this.
+    if (now < (d.busy ?? 0)) continue
     if (quiet > (phase === 'lobby' && (!d.ready || pending) ? 6000 : 1600))
       linkLost(i)
   }
 }
 setInterval(() => {
   checkPads()
+  autoStart()
   if (phase === 'pause') pausedUI()
 }, 40)
 window.addEventListener('keydown', (e) => {
@@ -2238,6 +2357,15 @@ window.addEventListener('keydown', (e) => {
     stage()
   }
   if (e.key === 'Escape' && demo && !pending) reset()
+  // One key is enough to play, unless a button is about to be pressed anyway.
+  if (
+    e.key === 'Enter' &&
+    !e.repeat &&
+    phase === 'lobby' &&
+    !show.view &&
+    !(target instanceof HTMLButtonElement)
+  )
+    btn(seats.size || keyboardOnly() ? 'start' : 'demo').click()
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => {
@@ -2273,6 +2401,7 @@ async function resumeTour() {
   demoSeat = driver ?? demoSeat
 }
 async function boot() {
+  bootHoliday()
   await resumeTour()
   try {
     await openCourse(settings)
@@ -2329,6 +2458,8 @@ async function boot() {
   track.draw(configured(grid))
   loaded = true
   lobby()
+  unlockSound()
+  soundTip()
   bindGpTune(
     () => {
       const keyboard = demo || (solo() && !seats.size)

@@ -693,7 +693,7 @@ export function applyWalls(
   let rightB = sm.rightW + sm.rightShoulder
   // Include the outside wheels when a kart yaws across the lane.
   // Test the narrower end of the current segment where the road tapers.
-  const scale = KART_SCALE[k.seat] ?? 1
+  const scale = KART_SCALE[k.build ?? k.seat] ?? 1
   const angle = k.yaw - sm.yaw
   const across = Math.abs(Math.sin(angle))
   const along = Math.abs(Math.cos(angle))
