@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import { partDetail } from '../geometry'
 import { type Clay, limb } from './clay'
 import { dark, type Figure, onSkull, streamer } from './figure'
 
@@ -27,16 +28,33 @@ function hat(f: Figure, draw: (c: Clay) => void, loose = 0) {
 }
 
 /** An open racing helmet with a stripe, and goggles pushed up on it. */
-export function helmet(f: Figure, shell: string, stripe: string, glass: string) {
+export function helmet(
+  f: Figure,
+  shell: string,
+  stripe: string,
+  glass?: string,
+) {
   f.crown = 0.43
   hat(f, (c) => {
-    c.dome(
-      (x, y) => (Math.abs(x) < 0.17 && y > 0 ? stripe : shell),
-      0, 0.02, 0.01, 0.535, 0.49, 0.505, 0.12, { x: 0.3 },
-    )
+    c.dome(shell, 0, 0.02, 0.01, 0.535, 0.49, 0.505, 0.12, { x: 0.3 })
+    band(c.at(0, 0.02, 0.01, { x: 0.3 }), stripe, 0.505, 0.525, 0.095, -1.45, 1.45)
     c.hoop(stripe, 0, 0.075, 0.03, 0.52, 0.026, { x: 0.3 }, Math.PI * 2, 1)
-    goggles(c, 0.29, -0.43, dark, glass, -0.45)
+    if (glass) goggles(c, 0.29, -0.43, dark, glass, -0.45)
   })
+}
+
+/** A strip over the top of a hat, from front to back. */
+function band(
+  c: Clay, tone: string, h: number, d: number, w: number, from: number, to: number,
+) {
+  c.skin(
+    tone,
+    Array.from({ length: 9 }, (_, i) => {
+      const a = from + ((to - from) * i) / 8
+      return [0, Math.cos(a) * h, Math.sin(a) * d, w, 0.016]
+    }),
+    { steps: 9, sides: 6, straight: true },
+  )
 }
 
 /** Two round lenses on a strap. */
@@ -59,10 +77,15 @@ export function flyer(f: Figure, leather = '#7b4a2b', wool = '#f3dfb8') {
     c.dome(leather, 0, 0.01, 0.015, 0.53, 0.485, 0.5, -0.05, { x: 0.34 })
     c.hoop(wool, 0, -0.015, 0.03, 0.515, 0.036, { x: 0.34 })
     // Seams.
-    c.hoop('#5b3420', 0, 0.01, 0.015, 0.505, 0.014, { z: Math.PI / 2, x: 0.34 }, Math.PI * 2)
+    band(c.at(0, 0.01, 0.015, { x: 0.34 }), '#5b3420', 0.488, 0.503, 0.022, -1.45, 1.5)
     c.both((p) => {
-      p.soft(leather, 0.5, -0.17, -0.06, 0.07, 0.3, 0.24, 0.03, { z: -0.12 })
-      p.soft(wool, 0.485, -0.32, -0.06, 0.1, 0.05, 0.25, 0.02, { z: -0.12 })
+      p.skin([leather, leather, wool], [
+        [0.5, 0.04, -0.04, 0.17, 0.05],
+        [0.515, -0.14, -0.08, 0.15, 0.05],
+        [0.475, -0.32, -0.12, 0.09, 0.05],
+        [0.45, -0.38, -0.13, 0.04, 0.03],
+      ], { across: [0, 0, 1], steps: 5, sides: 8 })
+      p.ball('#c98d2e', 0.565, -0.22, -0.1, 0.02, 0.035, 0.035)
     })
     goggles(c, 0.27, -0.42, '#c98d2e', '#9fe6ff', -0.4)
   })
@@ -105,7 +128,7 @@ export function blossom(c: Clay, x: number, y: number, z: number, r = 0.09) {
   const q = p.at(0, 0, 0, { y: out, x: 0 }).at(0, 0, 0, { x: -0.35 })
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * Math.PI * 2
-    q.ball('#ffffff', Math.sin(a) * r * 0.72, Math.cos(a) * r * 0.72, 0.01, r * 0.5, r * 0.5, r * 0.22)
+    q.ball('#ffffff', Math.sin(a) * r * 0.72, Math.cos(a) * r * 0.72, 0.01, r * 0.5, r * 0.5, r * 0.22, undefined, 0.7)
   }
   q.ball('#ffb91e', 0, 0, 0.03, r * 0.36, r * 0.36, r * 0.25)
 }
@@ -148,7 +171,7 @@ export function campaign(f: Figure) {
 /** A twisted festival headband, knotted at the back. */
 export function hachimaki(f: Figure, a = '#ffffff', b = '#e23b3b') {
   hat(f, (c) => {
-    const n = 11
+    const n = [11, 6, 1][partDetail()]
     for (let i = 0; i < n * 2; i++) {
       const arc = (Math.PI * 2) / (n * 2)
       c.at(0, 0.2, 0.0, { x: 0.18, y: i * arc }, [1.03, 1, 1]).hoop(
@@ -178,11 +201,12 @@ export function sweatband(f: Figure, main: string, line: string, y = 0.17) {
 }
 
 /** A knitted hat with a bobble. */
-export function woolly(f: Figure, main: string, band: string, bobble: string) {
+export function woolly(f: Figure, main: string, trim: string, bobble: string) {
   f.crown = 0.5
   hat(f, (c) => {
-    c.dome((_x, y) => (y > 0.6 || (y > 0.32 && y < 0.45) ? band : main), 0, 0.06, 0.01, 0.51, 0.5, 0.485, 0.08, { x: 0.24 }, )
-    c.hoop(band, 0, 0.11, 0.02, 0.485, 0.062, { x: 0.24 }, Math.PI * 2, 1.2)
+    c.dome(main, 0, 0.06, 0.01, 0.51, 0.5, 0.485, 0.08, { x: 0.24 })
+    c.hoop(trim, 0, 0.11, 0.02, 0.485, 0.062, { x: 0.24 }, Math.PI * 2, 1.2)
+    c.hoop(trim, 0, 0.32, 0.07, 0.42, 0.024, { x: 0.24 }, Math.PI * 2, 1.4)
     c.ball(bobble, 0, 0.6, 0.14, 0.14)
     c.ball(bobble, 0.07, 0.65, 0.18, 0.08)
     c.ball(bobble, -0.07, 0.62, 0.1, 0.09)
@@ -195,14 +219,14 @@ export function snorkel(f: Figure, tone: string) {
     const m = c.at(0, 0.27, -0.4, { x: -0.5 })
     m.soft(tone, 0, 0, 0, 0.5, 0.24, 0.1, 0.06)
     m.soft('#a8f0ff', 0, 0, -0.035, 0.42, 0.17, 0.06, 0.05)
-    c.at(0, 0.18, 0.0, { x: 0.35 }, [1.02, 1, 0.98]).hoop(dark, 0, 0, 0, 0.485, 0.026, undefined, Math.PI * 2, 1.5)
-    c.skin([tone, tone, '#ffffff'], [
-      [0.53, -0.18, -0.2, 0.035],
-      [0.56, 0.02, -0.06, 0.035],
-      [0.57, 0.3, 0.04, 0.035],
-      [0.56, 0.62, 0.1, 0.04],
-      [0.56, 0.72, 0.12, 0.04],
-    ], { steps: 5, sides: 7 })
+    c.at(0, 0.17, 0.01, { x: 0.2 }, [1.02, 1, 0.98]).hoop(dark, 0, 0, 0, 0.472, 0.026, undefined, Math.PI * 2, 1.5)
+    c.crisp.skin((u) => (u > 0.8 ? '#ff7a59' : tone), [
+      [0.46, -0.2, -0.34, 0.04],
+      [0.53, -0.1, -0.12, 0.04],
+      [0.545, 0.2, 0.0, 0.04],
+      [0.53, 0.52, 0.06, 0.045],
+      [0.52, 0.68, 0.1, 0.045],
+    ], { steps: 8, sides: 7 })
   })
 }
 
@@ -245,10 +269,12 @@ export function captain(f: Figure) {
 export function space(f: Figure) {
   f.crown = 0.5
   hat(f, (c) => {
-    c.dome((x, _y, z) => (Math.abs(x) < 0.13 && z > -0.55 ? '#ff5a3c' : '#f4f7fb'), 0, 0.0, 0.04, 0.6, 0.55, 0.57, -0.5, { x: 0.55 })
-    c.hoop('#b9c5d6', 0, -0.03, 0.05, 0.585, 0.034, { x: 0.55 })
+    c.dome('#f4f7fb', 0, 0, 0.04, 0.6, 0.55, 0.57, -0.36, { x: 1 })
+    // Its rim, round the face.
+    c.at(0, 0, 0.04, { x: 1 }).hoop('#b9c5d6', 0, -0.198, 0, 0.555, 0.036)
+    band(c.at(0, 0, 0.04), '#ff5a3c', 0.565, 0.585, 0.07, 0, 2.3)
     // The visor, pushed up over the brow.
-    c.at(0, 0.0, 0.02).dome('#ffb52e', 0, 0, 0, 0.615, 0.57, 0.59, 0.8, { x: -0.55 })
+    c.dome('#ffb52e', 0, 0.0, 0.03, 0.622, 0.578, 0.6, 0.8, { x: -0.3 })
     c.both((p) => p.disc('#31415f', 0.6, -0.02, 0.05, 0.12, 0.06, 'x', 0.02))
   })
 }
@@ -283,7 +309,7 @@ export function scarf(f: Figure, a: string, b: string) {
           ], { steps: 3, sides: 6 })
         },
         (c) => {
-          c.skin((u) => (u > 0.45 && u < 0.72 ? b : a), [
+          c.crisp.skin((u) => (u > 0.45 && u < 0.72 ? b : a), [
             [0, 0, -0.02, 0.11, 0.022],
             [0, 0, 0.16 * long, 0.12, 0.02],
             [0, 0, 0.36 * long, 0.13, 0.018],
@@ -317,7 +343,7 @@ export function bandana(f: Figure, tone: string, dot: string) {
     }),
   )
   const flap = limb(f.torso, 0, y + 0.02, z + r * 0.8, (c) => {
-    c.skin((u, a) => (u > 0.12 && u < 0.2 ? dot : tone), [
+    c.skin(tone, [
       [0, 0.03, -0.04, r * 1.02, 0.05],
       [0, -0.04, 0.09, r * 1.04, 0.045],
       [0, -0.18, 0.15, r * 0.62, 0.03],
@@ -453,7 +479,7 @@ export function braces(f: Figure, tone: string, clip: string) {
 export function happi(f: Figure, tone: string, hem: string, crest: string) {
   const { w, d } = f.chest
   limb(f.torso, 0, 0, 0, (c) => {
-    c.skin((u) => (u < 0.2 ? hem : tone), [
+    c.crisp.skin((u) => (u < 0.2 ? hem : tone), [
       [0, -0.14, 0.03, w * 1.3, d * 1.32],
       [0, -0.04, 0.03, w * 1.24, d * 1.26],
       [0, 0.18, 0.02, w * 1.12, d * 1.14],
@@ -470,7 +496,7 @@ export function happi(f: Figure, tone: string, hem: string, crest: string) {
         [w * 0.24, -0.1, -d * 1.34, 0.05, 0.022],
       ], { steps: 8, sides: 6 }),
     )
-    const b = c.at(0, 0.19, d * 1.13, { x: -0.16 })
+    const b = c.at(0, 0.2, d * 1.2, { x: -0.3 }, 1.1)
     b.disc('#ffffff', 0, 0, 0, 0.17, 0.03, 'z')
     // The crest: a paw.
     b.ball(crest, 0, -0.035, 0.018, 0.075, 0.06, 0.014)

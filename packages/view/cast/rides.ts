@@ -49,9 +49,9 @@ function tyre(
     sides,
   )
   if (partDetail()) return
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2
-    c.at(0, Math.sin(a) * r, Math.cos(a) * r, { x: -a }).soft(TREAD, 0, 0, 0, w * 0.74, 0.05, 0.022, 0.01)
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2
+    c.at(0, Math.sin(a) * r, Math.cos(a) * r, { x: -a }).soft(TREAD, 0, 0, 0, w * 0.74, 0.07, 0.022, 0)
   }
 }
 
@@ -62,7 +62,7 @@ function spokes(
   c.disc(dish, x - 0.03, 0, 0, r, 0.05, 'x')
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2
-    c.at(x + 0.01, 0, 0, { x: a }).soft(spoke, 0, r * 0.5, 0, 0.05, r * 0.96, r * fat, 0.015)
+    c.at(x + 0.01, 0, 0, { x: a }).soft(spoke, 0, r * 0.5, 0, 0.05, r * 0.96, r * fat, 0)
   }
   c.disc(hub, x + 0.02, 0, 0, r * 0.3, 0.08, 'x', 0.02)
 }
@@ -76,10 +76,25 @@ function hull(
   sides = 16,
   steps = 10,
 ) {
-  c.skin(
+  c.crisp.skin(
     paint,
     ribs.map(([y, z, w, h]): Rib => [0, y, z, w, h]),
     { square, sides, steps },
+  )
+}
+
+/** A racing stripe along the top of a hull. */
+function stripe(
+  c: Clay,
+  tone: string,
+  w: number,
+  ribs: [number, number, number, number][],
+  steps = 10,
+) {
+  c.skin(
+    tone,
+    ribs.map(([y, z, r, h]): Rib => [0, y + h, z, Math.min(w, r * 0.8), 0.016]),
+    { steps, sides: 6 },
   )
 }
 
@@ -98,7 +113,7 @@ const comet: Ride = {
   jets: [0.2, 0.46, 1.1, '#ff7427'],
   body(c) {
     const red = '#ff4a36'
-    hull(c, (_u, _a, x, y) => (Math.abs(x) < 0.1 && y > 0.45 ? '#fff5e6' : red), [
+    const shell: [number, number, number, number][] = [
       [0.33, -1.28, 0.05, 0.04],
       [0.36, -1.16, 0.15, 0.09],
       [0.43, -0.85, 0.22, 0.14],
@@ -107,7 +122,9 @@ const comet: Ride = {
       [0.55, 0.5, 0.46, 0.25],
       [0.52, 0.86, 0.34, 0.2],
       [0.48, 1.04, 0.24, 0.14],
-    ], 2.7, 18, 13)
+    ]
+    hull(c, red, shell, 2.7, 18, 13)
+    stripe(c, '#fff5e6', 0.1, shell, 13)
     c.soft('#1c2140', 0, 0.28, 0.0, 1.1, 0.12, 1.7, 0.04)
     // The seat.
     c.hoop('#1c2140', 0, 0.79, 0.1, 0.4, 0.045, undefined, Math.PI * 2, 1)
@@ -195,8 +212,8 @@ const rock: Ride = {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
       const q = c.at(0, Math.sin(a) * r * 0.95, Math.cos(a) * r * 0.95, { x: -a })
-      q.soft('#3a4160', w * 0.24, 0, 0, w * 0.44, 0.1, 0.12, 0.02)
-      q.at(0, 0, 0, {}, 1).soft('#3a4160', -w * 0.24, 0, 0.06, w * 0.44, 0.1, 0.12, 0.02)
+      q.soft('#3a4160', w * 0.24, 0, 0, w * 0.44, 0.12, 0.09, 0)
+      q.soft('#3a4160', -w * 0.24, 0.06, 0, w * 0.44, 0.12, 0.09, 0)
     }
     spokes(c, r * 0.56, w / 2 - 0.02, '#8a4413', '#ffb91c', 4, '#fff5e6', 0.34)
   },
@@ -262,7 +279,7 @@ const leafy: Ride = {
   jets: [0.24, 0.56, 1.14, '#81f62b'],
   body(c) {
     const green = '#17b67a'
-    hull(c, (_u, a, x, y) => (y < 0.42 ? '#0e7f5c' : Math.abs(x) < 0.05 ? '#c8f542' : green), [
+    const blade: [number, number, number, number][] = [
       [0.4, -1.36, 0, 0],
       [0.42, -1.2, 0.1, 0.05],
       [0.48, -0.9, 0.32, 0.14],
@@ -271,7 +288,9 @@ const leafy: Ride = {
       [0.56, 0.5, 0.48, 0.24],
       [0.54, 0.9, 0.34, 0.2],
       [0.52, 1.02, 0.26, 0.15],
-    ], 2.3, 18, 13)
+    ]
+    hull(c, (_u, _a, _x, y) => (y < 0.42 ? '#0e7f5c' : green), blade, 2.3, 18, 13)
+    stripe(c, '#c8f542', 0.045, blade, 13)
     c.soft('#1c2140', 0, 0.28, 0, 1.0, 0.1, 1.6, 0.04)
     c.hoop('#c8f542', 0, 0.79, 0.1, 0.41, 0.042)
     c.both((p) => {
@@ -434,7 +453,7 @@ const crate: Ride = {
       [-0.36, 0.86, 0.74], [-0.1, 0.84, 0.84], [0.17, 0.86, 0.78], [0.39, 0.84, 0.82], [0.38, 0.84, 0.56], [-0.4, 0.84, 0.5],
     ]
     for (const [i, [x, y, z]] of fruit.entries())
-      c.ball(i % 3 ? '#ff9526' : '#ffa73f', x, y, z, 0.15, 0.145, 0.15)
+      c.ball(i % 3 ? '#ff9526' : '#ffa73f', x, y, z, 0.15, 0.145, 0.15, undefined, 0.85)
     leaf(c, -0.02, 1.02, -0.84, 0.4, 0.13)
     leaf(c, 0.17, 0.99, 0.78, 2.2, 0.13)
     blossom(c, -0.32, 0.98, -0.9, 0.1)
@@ -460,12 +479,12 @@ const cable: Ride = {
     const n = [12, 8, 0][partDetail()]
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
-      c.ball('#ffcb2f', h - 0.035, wave(a) * r * 0.9, Math.cos(a) * r * 0.9, 0.03)
+      c.ball('#ffcb2f', h - 0.035, wave(a) * r * 0.9, Math.cos(a) * r * 0.9, 0.034, 0.034, 0.034, undefined, 0.55)
     }
     // Three commas chase each other round the drum.
     for (let i = 0; i < 3; i++) {
       const p = c.at(h + 0.012, 0, 0, { x: (i / 3) * Math.PI * 2 })
-      p.ball('#1c2140', 0, r * 0.38, 0, 0.012, r * 0.2, r * 0.2)
+      p.ball('#1c2140', 0, r * 0.38, 0, 0.012, r * 0.2, r * 0.2, undefined, 0.85)
       p.skin(['#1c2140', '#1c2140'], [
         [0, r * 0.42, r * 0.1, 0.012, r * 0.13],
         [0, r * 0.3, r * 0.42, 0.012, r * 0.08],
@@ -626,14 +645,14 @@ const plane: Ride = {
     c.at(0, 0.8, -0.5, { x: -0.4 }).dome('#bff0ff', 0, 0, 0, 0.27, 0.2, 0.1, 0)
     c.both((p) => {
       // Stub wings in front with red tips.
-      p.skin((u) => (u > 0.72 ? '#ff5a3c' : white), [
+      p.crisp.skin((u) => (u > 0.72 ? '#ff5a3c' : white), [
         [0.3, 0.66, -0.46, 0.3, 0.06],
         [0.7, 0.72, -0.46, 0.28, 0.05],
         [1.02, 0.77, -0.44, 0.24, 0.04],
         [1.14, 0.79, -0.42, 0.1, 0.02],
       ], { across: [0, 0, 1], steps: 6, sides: 10 })
       // The tailplane.
-      p.skin((u) => (u > 0.66 ? '#ff5a3c' : white), [
+      p.crisp.skin((u) => (u > 0.66 ? '#ff5a3c' : white), [
         [0, 0.7, 1.16, 0.2, 0.035],
         [0.36, 0.72, 1.2, 0.17, 0.03],
         [0.6, 0.74, 1.24, 0.09, 0.02],
@@ -648,7 +667,7 @@ const plane: Ride = {
       ], { steps: 3, sides: 7 })
     })
     // The fin.
-    c.skin((u) => (u > 0.6 ? '#ff5a3c' : white), [
+    c.crisp.skin((u) => (u > 0.6 ? '#ff5a3c' : white), [
       [0, 0.72, 1.1, 0.2, 0.035],
       [0, 0.92, 1.2, 0.16, 0.03],
       [0, 1.08, 1.29, 0.08, 0.02],
@@ -665,7 +684,7 @@ const plane: Ride = {
       ], { x: -Math.PI / 2 }, 12)
       for (const k of [0, 1, 2]) {
         const p = c.at(0, 0, 0, { z: (k / 3) * Math.PI * 2 })
-        p.at(0, 0, 0, { y: 0.35 }).skin((u) => (u > 0.78 ? '#ffcc45' : '#6b4a2f'), [
+        p.at(0, 0, 0, { y: 0.35 }).crisp.skin((u) => (u > 0.78 ? '#ffcc45' : '#6b4a2f'), [
           [0, 0.06, 0, 0.045, 0.025],
           [0, 0.24, 0, 0.085, 0.02],
           [0, 0.42, 0, 0.075, 0.016],
@@ -730,10 +749,10 @@ const cooler: Ride = {
       p.soft('#c4eeff', 0.13, 0.87, 0.8, 0.17, 0.16, 0.17, 0.03, { x: -0.3, y: 1, z: 0.4 })
     })
     for (const [x, hue, tip] of [
-      [-0.3, '#ff5a3c', 0.22],
-      [0.02, '#42d67a', -0.12],
+      [-0.33, '#ff5a3c', 0.24],
+      [-0.13, '#42d67a', 0.05],
     ] as [number, string, number][]) {
-      const b = c.at(x, 0.8, 0.62, { z: tip, x: 0.2 })
+      const b = c.at(x, 0.74, 0.7, { z: tip, x: 0.3 })
       b.lathe([hue, hue, hue, '#ffffff', '#ffffff', '#20253a'], 0, 0, 0, [
         [0.075, 0],
         [0.08, 0.02],

@@ -10,7 +10,7 @@ type Skin = (out: number, top: boolean, chord: number) => Hue
 
 /** The right wing, from its root to its tip. */
 function wing(c: Clay, paint: Skin, spars: Spar[], steps = 6, cup = 0) {
-  c.skin(
+  c.crisp.skin(
     (u, a) => paint(u, Math.sin(a) < 0.1, Math.cos(a)),
     spars.map(([x, y, lead, trail, thick]): Rib => [
       x, y, (lead + trail) / 2, (trail - lead) / 2, thick,
@@ -35,7 +35,7 @@ const DRAW: ((c: Clay) => void)[] = [
         [2.6, 0.56, 0.66, 1.1, 0.01],
       ]),
     )
-    c.skin((u) => (u > 0.6 ? '#fff5e6' : '#ff5940'), [
+    c.crisp.skin((u) => (u > 0.6 ? '#fff5e6' : '#ff5940'), [
       [0, 0.14, 0.5, 0.1],
       [0, 0.24, 1.0, 0.2],
       [0, 0.34, 1.5, 0.22],
@@ -151,7 +151,7 @@ const DRAW: ((c: Clay) => void)[] = [
       for (let i = 0; i < n; i++) {
         const a = -0.95 + (i / (n - 1)) * 1.9
         const q = p.at(0.1, 0.06, 0.1, { y: -a, z: 0.12 })
-        q.skin((u) => (u < 0.34 ? '#ffcb2f' : u > 0.62 && u < 0.76 ? '#ffffff' : i % 2 ? '#e23b63' : '#f2587c'), [
+        q.crisp.skin((u) => (u < 0.34 ? '#ffcb2f' : u > 0.62 && u < 0.76 ? '#ffffff' : i % 2 ? '#e23b63' : '#f2587c'), [
           [0, 0, 0, 0.03, 0.02],
           [0.72, 0, 0, 0.13, 0.03],
           [1.3, 0, 0, 0.24, 0.035],
@@ -166,7 +166,7 @@ const DRAW: ((c: Clay) => void)[] = [
   (c) => {
     c.both((p) => {
       const q = p.at(0.08, 0.06, 0, { z: 0.16 })
-      q.skin((u, a) => (Math.sin(a) > 0.2 ? '#ffffff' : u > 0.42 && u < 0.5 ? '#ff5fa2' : u > 0.54 && u < 0.6 ? '#ffd23c' : '#35c9c4'), [
+      q.crisp.skin((u, a) => (Math.sin(a) > 0.2 ? '#ffffff' : u > 0.42 && u < 0.5 ? '#ff5fa2' : u > 0.54 && u < 0.6 ? '#ffd23c' : '#35c9c4'), [
         [0, 0, 0, 0.34, 0.05],
         [0.5, 0, 0, 0.46, 0.06],
         [1.3, 0.02, 0, 0.44, 0.06],

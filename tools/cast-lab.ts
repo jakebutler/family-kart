@@ -3,7 +3,9 @@
 import * as T from 'three'
 import { buildOf } from '../packages/contracts/crew'
 import { KART_SCALE } from '../packages/gp/stats'
+import { withDetail } from '../packages/view/geometry'
 import { buildGpKart } from '../packages/view/gp/karts'
+import { buildKart } from '../packages/view/kart'
 
 const canvas = document.createElement('canvas')
 document.body.append(canvas)
@@ -107,6 +109,18 @@ Object.assign(window, {
         joints: k.rig.meshes[0].skeleton.bones.length,
         scale: KART_SCALE[buildOf(look)],
       }
+    },
+    /** Triangles of each joint of the full model, to see where they go. */
+    joints(look: number, level: 0 | 1 | 2) {
+      const out: [string, number][] = []
+      withDetail(level, () => buildKart(look, true)).kart.traverse((o) => {
+        if (!(o instanceof T.Mesh) || !o.geometry.index) return
+        const path: string[] = []
+        for (let p = o.parent; p; p = p.parent)
+          path.unshift(String(p.parent?.children.indexOf(p) ?? ''))
+        out.push([path.join('.'), o.geometry.index.count / 3])
+      })
+      return out
     },
   },
 })

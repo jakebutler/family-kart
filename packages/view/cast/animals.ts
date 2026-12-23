@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import { type Clay, limb, mix, type Rib, rise } from './clay'
 import {
+  arc,
   dark,
   ear,
   eyes,
@@ -22,8 +23,8 @@ function trunk(f: Figure, wear: Wear, tall = 0.5) {
   const { w, d } = f.chest
   f.torso.add(
     limb(null, 0, 0, 0, (c) => {
-      c.skin(
-        (u, a, x, y, z) => wear.shirt(u, x / w, z / d),
+      c.crisp.skin(
+        (u, _a, x, _y, z) => wear.shirt(u, x / w, z / d),
         [
           [0, -0.12, 0, w * 0.86, d * 0.9],
           [0, 0.02, 0.01, w * 1.04, d * 1.06],
@@ -52,10 +53,9 @@ function whiskers(c: Clay, x: number, y: number, z: number, long = 0.26) {
   })
 }
 
+/** A cat's mouth: two small curves that meet under the nose. */
 const smile = (c: Clay, y: number, z: number, r = 0.055, tone = dark) =>
-  c.both((p) =>
-    p.hoop(tone, r, y, z, r, 0.012, { x: Math.PI / 2, y: -0.12 }, Math.PI),
-  )
+  c.both((p) => arc(p, tone, r, y - r * 0.8, z, r, r * 0.8, 0.012, 0.012))
 
 /** A patch of another colour that hugs the skull. */
 export function patch(
@@ -66,7 +66,7 @@ export function patch(
   turn: { x?: number; y?: number; z?: number },
 ) {
   const { y, z, w, h, d } = f.skull
-  c.at(0, y, z, {}, [w * 1.014, h * 1.014, d * 1.014]).dome(
+  c.at(0, y, z, {}, [w * 1.02, h * 1.02, d * 1.02]).dome(
     tone,
     0,
     0,
@@ -211,7 +211,7 @@ export const rabbit: Animal = (seat, wear) => {
       inner: '#ff9db0',
       round: 0.8,
       loose: 1.2,
-      flop: s > 0 ? undefined : [0.25, 0.55],
+      flop: s > 0 ? undefined : [0.3, 1.6],
     })
   const puff = limb(f.root, 0, 0, 0.33, (c) => {
     c.ball('#ffffff', 0, 0, 0.03, 0.15, 0.15, 0.14)
@@ -278,23 +278,16 @@ export const dragon: Animal = (seat, wear) => {
   trunk(f, wear)
   face(f, (c) => {
     c.ball((_x, y) => mix(deep, '#2fd993', y * 0.6 + 0.62), 0, 0.41, 0, 0.48, 0.42, 0.45)
-    c.skin(
-      (_u, _a, _x, y) => (y > 0.27 ? skin : '#e8f9a8'),
-      [
-        [0, 0.36, -0.22, 0.37, 0.24],
-        [0, 0.31, -0.44, 0.31, 0.18],
-        [0, 0.3, -0.62, 0.27, 0.15],
-        [0, 0.3, -0.73, 0.19, 0.11],
-        [0, 0.3, -0.78, 0],
-      ],
-      { steps: 8, square: 2.4 },
-    )
+    // A broad snout over a paler jaw.
+    c.ball('#e4f59a', 0, 0.23, -0.34, 0.285, 0.15, 0.27)
+    c.ball((_x, y) => mix(skin, '#45e6a5', y), 0, 0.345, -0.4, 0.295, 0.155, 0.29)
+    arc(c, '#0b5f47', 0, 0.215, -0.635, 0.17, 0.075, 0.013, 0.1)
     c.both((p) => {
-      p.ball(skin, 0.13, 0.43, -0.64, 0.085, 0.06, 0.08)
-      p.ball('#0b5f47', 0.14, 0.44, -0.71, 0.028, 0.022, 0.02)
-      p.ball(skin, 0.21, 0.58, -0.3, 0.13, 0.11, 0.12)
+      p.ball('#45e6a5', 0.1, 0.45, -0.6, 0.062, 0.05, 0.06)
+      p.ball('#0b5f47', 0.108, 0.46, -0.655, 0.024, 0.02, 0.014)
+      p.ball('#ffb59a', 0.3, 0.34, -0.36, 0.06, 0.035, 0.04, { y: -0.8 })
       // One small tooth on each side.
-      p.lathe('#ffffff', 0.19, 0.175, -0.62, [[0, 0], [0.03, 0.075]], undefined, 5)
+      p.lathe('#ffffff', 0.125, 0.17, -0.625, [[0, 0], [0.03, 0.075]], undefined, 6)
       // Horns sweep back.
       p.skin(['#d98a1e', '#ffcf4a', '#fff0b0'], [
         [0.19, 0.74, 0.02, 0.095],
@@ -325,9 +318,8 @@ export const dragon: Animal = (seat, wear) => {
         [0, y + Math.cos(a + 0.7) * r, z + Math.sin(a + 0.7) * r, 0],
       ], { across: [0, -Math.sin(a), Math.cos(a)], steps: 3, sides: 6 })
     }
-    smile(c, 0.225, -0.775, 0.07, '#0b5f47')
   })
-  eyes(f, 0.21, 0.58, -0.4, 1, { iris: '#ffb01e' })
+  eyes(f, 0.19, 0.53, -0.425, 1.12, { white: true, iris: '#ffb01e' })
   for (const s of [1, -1]) {
     const wing = limb(f.torso, s * 0.16, 0.24, 0.27, (pen) => {
       const p = s > 0 ? pen : pen.at(0, 0, 0, {}, [-1, 1, 1])
@@ -462,11 +454,11 @@ export const dog: Animal = (seat, wear) => {
     inner: '#f3b98f',
     round: 0.35,
     loose: 1.3,
-    flop: [0.6, 0.95],
+    flop: [1.0, 1.7],
   })
   tail(
     f,
-    [0.1, 0, 0.26],
+    [0.16, 0.02, 0.22],
     0.36,
     [
       (c) =>
@@ -483,7 +475,7 @@ export const dog: Animal = (seat, wear) => {
           [0, 0.17, 0.4, 0],
         ], { steps: 6 }),
     ],
-    { lift: 1.0, side: 0.75, wag: 0.42, speed: 10 },
+    { lift: 0.85, side: 1.05, wag: 0.4, speed: 10 },
   )
   return f
 }
@@ -505,9 +497,9 @@ export const cow: Animal = (seat, wear) => {
     c.ball((_x, y) => mix('#e4dfe4', hide, y + 0.9), 0, 0.4, 0, 0.48, 0.44, 0.44)
     patch(c, f, ink, 0.86, { x: -0.75, z: -0.85 })
     patch(c, f, ink, 0.9, { x: -0.2, z: -1.15 })
-    patch(c, f, ink, 0.84, { x: 1.55, z: 0.55 })
-    patch(c, f, ink, 0.9, { x: 1.2, z: 0.95 })
-    patch(c, f, ink, 0.93, { x: 1.9, z: -0.5 })
+    patch(c, f, ink, 0.78, { x: 1.35, z: 0.75 })
+    patch(c, f, ink, 0.88, { x: 1.75, z: 0.2 })
+    patch(c, f, ink, 0.95, { x: 1.15, z: -0.75 })
     c.ball('#ffb7b4', 0, 0.23, -0.37, 0.3, 0.185, 0.2)
     c.ball('#ffc9c4', 0, 0.3, -0.42, 0.23, 0.12, 0.14)
     c.both((p) => {
@@ -519,7 +511,7 @@ export const cow: Animal = (seat, wear) => {
         [0.27, 1.0, 0.05, 0],
       ], { steps: 4 })
     })
-    c.hoop('#c9596a', 0, 0.26, -0.55, 0.09, 0.013, { x: Math.PI / 2, y: Math.PI }, Math.PI)
+    arc(c, '#c9596a', 0, 0.155, -0.545, 0.11, 0.045, 0.014, 0.05)
   })
   eyes(f, 0.2, 0.5, -0.375, 1.02, { lash: true, iris: '#5a3a24' })
   for (const s of [1, -1]) {
@@ -583,7 +575,7 @@ export const cat: Animal = (seat, wear) => {
     patch(c, f, coal, 0.93, { x: 0.75, z: 0.75 })
     c.both((p) => {
       // Content, closed eyes.
-      p.hoop(dark, 0.22, 0.42, -0.445, 0.09, 0.022, { x: -Math.PI / 2, y: -0.4, z: 0 }, Math.PI)
+      arc(p, dark, 0.225, 0.47, -0.46, 0.1, -0.075, 0.021, 0.03)
       p.ball('#ffb3b8', 0.34, 0.31, -0.365, 0.08, 0.045, 0.04, { y: -0.6 })
       p.ball(fur, 0.075, 0.26, -0.45, 0.1, 0.075, 0.07)
     })
@@ -667,7 +659,7 @@ export const loaf: Animal = (seat, wear) => {
     ...wear.arms,
     hand: wear.arms.hand ?? cream,
     hips: [0, 0.62, 0.04],
-    neck: [0.78, -0.12],
+    neck: [0.7, -0.12],
     skull: { y: 0.24, w: 0.45, h: 0.37, d: 0.41 },
     shoulder: [0.5, 0.42, -0.42],
     reach: 0.16,
@@ -678,10 +670,10 @@ export const loaf: Animal = (seat, wear) => {
   const tum = limb(f.torso, 0, 0, 0, (c) => {
     c.ball(
       (x, y, z) => mix(fur, cream, rise(0.1, -0.35, z + y * 0.5) * rise(0.95, 0.6, Math.abs(x))),
-      0, 0.38, 0.06, 0.8, 0.62, 0.66, undefined, 1.4,
+      0, 0.35, 0.06, 0.77, 0.56, 0.64, undefined, 1.4,
     )
     // Two chins and a cushion on either side.
-    c.ball(cream, 0, 0.72, -0.3, 0.36, 0.2, 0.26)
+    c.ball(cream, 0, 0.64, -0.3, 0.36, 0.2, 0.26)
     c.both((p) => {
       p.ball(fur, 0.5, 0.08, 0.16, 0.36, 0.3, 0.42)
       p.ball(cream, 0.36, -0.02, -0.6, 0.17, 0.12, 0.2)
@@ -708,15 +700,15 @@ export const loaf: Animal = (seat, wear) => {
   for (const s of [1, -1])
     ear(f, s, {
       at: [0.2, 0.5, 0.06],
-      tall: 0.78,
-      wide: 0.18,
-      lean: s > 0 ? [0.62, 0.15, 0.1] : [0.78, 0.12, 0.1],
+      tall: 0.92,
+      wide: 0.19,
+      lean: s > 0 ? [0.62, 0.05, 0.1] : [0.74, 0.02, 0.1],
       back: (_x, u) => mix(fur, '#b87a45', u),
       inner: '#ffb9a8',
       round: 1,
       thick: 0.07,
       loose: 0.9,
-      flop: s > 0 ? [0.1, 0.55] : [0.15, 0.9],
+      flop: s > 0 ? [0.1, 1.5] : [0.15, 1.9],
     })
   const puff = limb(f.root, 0, -0.02, 0.66, (c) => {
     c.ball('#ffffff', 0, 0, 0.06, 0.23, 0.22, 0.2)
@@ -770,34 +762,40 @@ export const gull: Animal = (seat, wear) => {
   })
   eyes(f, 0.17, 0.45, -0.355, 0.9, { white: true, iris: '#e8b21e' })
   for (const s of [1, -1]) {
-    const wing = limb(f.torso, s * 0.36, 0.28, 0.02, (pen) => {
+    // Half open, so that everyone sees them: grey, a white edge, black tips.
+    const wing = limb(f.torso, s * 0.3, 0.3, 0.1, (pen) => {
       const p = s > 0 ? pen : pen.at(0, 0, 0, {}, [-1, 1, 1])
-      // Three layers of feathers: coverts, a white edge and black tips.
-      p.skin(['#8798ae', grey, grey], [
-        [0, 0.06, -0.12, 0.08, 0.05],
-        [0.05, 0, 0.06, 0.22, 0.09],
-        [0.06, -0.1, 0.32, 0.23, 0.075],
-        [0.03, -0.17, 0.54, 0.15, 0.05],
-        [0, -0.2, 0.66, 0.05, 0.03],
-      ], { across: [0, 1, 0], steps: 7 })
-      p.skin([white, white], [
-        [0.03, -0.16, 0.12, 0.13, 0.06],
-        [0.03, -0.24, 0.4, 0.12, 0.05],
-        [0, -0.24, 0.66, 0.05, 0.03],
-      ], { across: [0, 1, 0], steps: 3 })
-      p.skin(['#1e2130', '#1e2130'], [
-        [0.01, -0.17, 0.5, 0.12, 0.045],
-        [-0.04, -0.16, 0.74, 0.1, 0.035],
-        [-0.1, -0.12, 0.98, 0],
-      ], { across: [0, 1, 0], steps: 4 })
-      for (const z of [0.62, 0.76])
-        p.ball('#ffffff', 0.045 - z * 0.03, -0.14, z, 0.03, 0.04, 0.035)
+      p.crisp.skin(
+        (u, a) => (u > 0.7 ? '#20253a' : Math.cos(a) > 0.55 ? white : grey),
+        [
+          [-0.06, 0, 0, 0.14, 0.08],
+          [0.14, 0.05, 0, 0.23, 0.075],
+          [0.4, 0.09, 0.03, 0.24, 0.055],
+          [0.66, 0.06, 0.1, 0.18, 0.04],
+          [0.86, 0.0, 0.2, 0.1, 0.025],
+          [1.0, -0.06, 0.3, 0],
+        ],
+        { across: [0, 0, 1], steps: 10, sides: 10 },
+      )
+      // Loose feathers at the tip.
+      for (const [x, z, r] of [
+        [0.62, 0.2, 0.5],
+        [0.72, 0.16, 0.25],
+      ])
+        p.at(x, 0.02, z, { y: -r }).skin('#20253a', [
+          [0, 0, 0, 0.05, 0.025],
+          [0.02, -0.01, 0.14, 0.055, 0.02],
+          [0.04, -0.03, 0.28, 0],
+        ], { sides: 6, steps: 3 })
+      p.ball('#ffffff', 0.84, 0.035, 0.17, 0.045, 0.02, 0.035)
     })
-    f.moves.push(({ t, pace, joy, woe, air, turn }) => {
-      const flap = Math.max(joy, air * 0.8)
-      wing.rotation.z = s * (0.12 * pace + flap * (0.95 + 0.75 * wave(t * 15))) - s * woe * 0.15
-      wing.rotation.y = s * (flap * 1.15) + turn * 0.1
-      wing.rotation.x = 0.12 * wave(t * 2.4) * (1 - pace) - pace * 0.06
+    f.moves.push(({ t, pace, joy, woe, air, lag }) => {
+      const flap = Math.max(joy, air * 0.7)
+      wing.rotation.set(
+        0.35 - flap * 0.3,
+        -s * (0.75 - 0.2 * pace - flap * 0.7),
+        s * (0.12 * pace + 0.05 * wave(t * 2.6) - 0.55 * woe + flap * (0.35 + 0.6 * wave(t * 15))) - lag * 0.2,
+      )
     })
   }
   const fan = limb(f.root, 0, 0.02, 0.32, (c) => {
@@ -824,6 +822,7 @@ export const runner: Animal = (seat, wear) => {
     ...wear.arms,
     hand: wear.arms.hand ?? '#7a5f4a',
     skull: { y: 0.42, w: 0.35, h: 0.35, d: 0.4 },
+    hips: [0, 0.8, 0.1],
     neck: [0.6, -0.04],
     arm: 0.1,
     chest: [0.34, 0.31],
@@ -861,17 +860,24 @@ export const runner: Animal = (seat, wear) => {
   eyes(f, 0.185, 0.5, -0.31, 0.95, { white: true, iris: '#ffb52e' })
   const crest = limb(f.head, 0, 0.7, 0.02, (c) => {
     const quill = (x: number, z: number, long: number, back: number) =>
-      c.at(x, 0, z, { x: back, z: -x * 1.6 }).skin([brown, night, night], [
-        [0, -0.06, 0, 0.075, 0.05],
-        [0, long * 0.45, 0.0, 0.085, 0.035],
+      c.at(x, -Math.abs(x) * 0.5, z, { x: back, z: -x * 3.4 }).skin([brown, '#34566e', night], [
+        [0, -0.1, 0, 0.08, 0.06],
+        [0, long * 0.45, 0.0, 0.105, 0.04],
         [0, long, 0.05, 0],
       ], { steps: 4, sides: 7 })
-    quill(0, -0.18, 0.34, 0.1)
-    quill(0.05, -0.06, 0.46, 0.35)
-    quill(-0.06, 0.03, 0.5, 0.6)
-    quill(0.07, 0.12, 0.46, 0.85)
-    quill(-0.05, 0.2, 0.4, 1.15)
-    quill(0.02, 0.27, 0.34, 1.5)
+    // A shaggy mop that no comb ever beat.
+    for (const [x, z, long, back] of [
+      [0, -0.2, 0.36, -0.1],
+      [0.1, -0.1, 0.5, 0.15],
+      [-0.12, -0.06, 0.46, 0.25],
+      [0, 0.02, 0.58, 0.35],
+      [0.17, 0.08, 0.44, 0.55],
+      [-0.17, 0.1, 0.5, 0.6],
+      [0.05, 0.16, 0.54, 0.85],
+      [-0.06, 0.24, 0.46, 1.15],
+      [0.1, 0.27, 0.36, 1.4],
+    ])
+      quill(x, z, long, back)
   })
   f.moves.push(({ t, pace, joy, woe, turn, lag }) => {
     crest.rotation.x = pace * 0.35 + woe * 0.9 - joy * 0.25 + 0.05 * wave(t * 10) * pace
@@ -890,7 +896,7 @@ export const runner: Animal = (seat, wear) => {
     )
   tail(
     f,
-    [0, 0.06, 0.24],
+    [0.1, 0.06, 0.2],
     0.3,
     [
       (c) =>
@@ -907,7 +913,7 @@ export const runner: Animal = (seat, wear) => {
         plume(c, -0.08, -0.42, 0.62, true)
       },
     ],
-    { lift: 0.72, side: 0, wag: 0.1, speed: 3, loose: 0.8 },
+    { lift: 0.86, side: 0.72, wag: 0.12, speed: 3, loose: 0.8 },
   )
   return f
 }

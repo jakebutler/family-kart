@@ -40,10 +40,10 @@ try {
   await page.addScriptTag({ content: outputFiles[0].text })
   const files = []
   const one = async (look, shot) => {
-    const [view, act = 'drive', level = '0', at = '100'] = shot.split(':')
+    const [view, act, level = '0', at = '140'] = shot.split(':')
     const url = await page.evaluate(
       (a) => window.castLab.shoot(...a),
-      [look, view, act, +level, w, h, +at],
+      [look, view, act || 'drive', +level, w, h, +at],
     )
     const file = join(dir, `${files.length}.png`)
     writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'))
@@ -68,6 +68,15 @@ try {
       const c = await page.evaluate((l) => window.castLab.counts(l), look)
       console.log(look, c.tris.join('/'), 'of', c.all.join('/'), 'joints', c.joints)
     }
+  if (args.includes('--joints'))
+    for (const look of looks)
+      for (const level of [0, 1, 2]) {
+        const list = await page.evaluate(
+          ([l, d]) => window.castLab.joints(l, d),
+          [look, level],
+        )
+        console.log(look, level, list.map((j) => j.join(':')).join('  '))
+      }
 } finally {
   await browser.close()
   rmSync(dir, { recursive: true, force: true })

@@ -112,6 +112,8 @@ export class Clay {
     readonly col: number[] = [],
     readonly idx: number[] = [],
     private frame = new T.Matrix4(),
+    /** Gives each face one colour, instead of blending from corner to corner. */
+    private sharp = false,
   ) {
     this.normal = new T.Matrix3().getNormalMatrix(frame)
     this.flipped = frame.determinant() < 0
@@ -130,13 +132,16 @@ export class Clay {
       q4.setFromEuler(e3.set(turn.x ?? 0, turn.y ?? 0, turn.z ?? 0, 'XYZ')),
       s3.set(a, b, c),
     )
-    return new Clay(
-      this.pos,
-      this.nor,
-      this.col,
-      this.idx,
-      m.premultiply(this.frame),
-    )
+    return this.pen(m.premultiply(this.frame), this.sharp)
+  }
+
+  private pen(frame: T.Matrix4, sharp: boolean) {
+    return new Clay(this.pos, this.nor, this.col, this.idx, frame, sharp)
+  }
+
+  /** A pen whose colours meet at a hard edge. */
+  get crisp() {
+    return this.pen(this.frame, true)
   }
 
   /** Draws the same on both sides. `s` is 1 on the right and -1 on the left. */
@@ -156,20 +161,37 @@ export class Clay {
     idx: ArrayLike<number>,
     paint: (i: number) => T.Color,
   ) {
-    const base = this.pos.length / 3
-    for (let i = 0; i < at.length / 3; i++) {
+    const v = new Map<number, number>()
+    const add = (i: number, c: T.Color) => {
+      const key = this.sharp ? i * 0x1000000 + c.getHex() : i
+      let n = v.get(key)
+      if (n !== undefined) return n
+      n = this.pos.length / 3
+      v.set(key, n)
       p3.fromArray(at as number[], i * 3).applyMatrix4(this.frame)
       n3.fromArray(nor as number[], i * 3)
         .applyMatrix3(this.normal)
         .normalize()
       this.pos.push(p3.x, p3.y, p3.z)
       this.nor.push(n3.x, n3.y, n3.z)
-      const c = paint(i)
       this.col.push(c.r, c.g, c.b)
+      return n
     }
+    const b = this.flipped ? 2 : 1
+    let face: T.Color | null = null
     for (let i = 0; i < idx.length; i += 3) {
-      const b = this.flipped ? 2 : 1
-      this.idx.push(base + idx[i], base + idx[i + b], base + idx[i + 3 - b])
+      const corners = [idx[i], idx[i + b], idx[i + 3 - b]]
+      if (this.sharp) {
+        // Both halves of a square take the colour of most of its corners.
+        const twin = i % 6 === 3 && idx[i] === idx[i - 3]
+        if (!twin || !face) {
+          const four = idx[i + 3] === idx[i] ? [idx[i + 5]] : []
+          const votes = [...corners, ...four].map(paint)
+          const count = (c: T.Color) => votes.filter((o) => o.equals(c)).length
+          face = votes.reduce((x, y) => (count(y) > count(x) ? y : x))
+        }
+      }
+      for (const k of corners) this.idx.push(add(k, face ?? paint(k)))
     }
     return this
   }

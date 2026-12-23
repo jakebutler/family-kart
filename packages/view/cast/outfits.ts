@@ -57,7 +57,7 @@ export const WARDROBE: Wear[][] = [
   [
     {
       arms: { sleeve: '#ff4a36', cuff: '#fff5e6', hand: '#fff5e6' },
-      shirt: suit('#ff4a36', '#fff5e6'),
+      shirt: suit('#ff4a36', '#ff4a36'),
       dress(f) {
         helmet(f, '#ff4a36', '#fff5e6', '#ffd34d')
         collar(f, '#ffb01e', 0.05)
@@ -156,7 +156,7 @@ export const WARDROBE: Wear[][] = [
       arms: { sleeve: '#7a3fd0', cuff: '#c8f542', hand: undefined },
       shirt: suit('#7a3fd0', '#c8f542', '#2a1c4c'),
       dress(f) {
-        helmet(f, '#7a3fd0', '#c8f542', '#ffb01e')
+        helmet(f, '#7a3fd0', '#c8f542')
       },
     },
     {
@@ -192,10 +192,9 @@ export const WARDROBE: Wear[][] = [
   [
     {
       arms: { sleeve: '#fffaf0', cuff: '#ff9f43' },
-      shirt: (u, x, z) => {
+      shirt: (u, x) => {
         const bib = Math.abs(x) < 0.62 && u < 0.76
-        if (u < 0.5 || bib) return DENIM
-        return Math.sin(x * 9 + u * 7) * Math.cos(z * 6) > 0.35 ? '#2c2b36' : '#fffaf0'
+        return u < 0.5 || bib ? DENIM : '#fffaf0'
       },
       dress(f) {
         braces(f, '#345f9f', '#ffcf4a')
@@ -262,7 +261,7 @@ export const WARDROBE: Wear[][] = [
       dress(f) {
         sweatband(f, '#ffffff', '#8b4dff', 0.2)
         collar(f, '#ffffff', 0.04, 1.02)
-        onBack(f, (c) => numeral(c, '#ffffff', '7', 0.34), 0.24)
+        onBack(f, (c) => numeral(c, '#ffffff', '7', 0.32), 0.3)
       },
     },
   ],

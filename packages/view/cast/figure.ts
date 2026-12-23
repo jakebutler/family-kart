@@ -117,11 +117,10 @@ export function figure(parent: T.Object3D, b: Build): Figure {
         joy * 0.2 + boost * 0.1 - woe * 0.42 + 0.02 * wave(t * 3.1) - air * 0.06
       arms.forEach((arm, i) => {
         const s = i ? -1 : 1
-        const lift = joy * (1.75 + 0.3 * wave(t * 9 + i * 2))
+        const lift = joy * (1.6 + 0.25 * wave(t * 9 + i * 2))
         arm.rotation.x = lift - s * turn * 0.22 * (1 - joy) - woe * 0.35
-        arm.rotation.z = -s * joy * 0.62
-        arm.rotation.y = s * joy * 0.2 - turn * 0.1
-        arm.scale.setScalar(1 + joy * 0.25)
+        arm.rotation.y = -s * joy * (0.72 + 0.12 * wave(t * 9)) - turn * 0.1
+        arm.scale.setScalar(1 + joy * 0.4)
       })
     },
   ]
@@ -133,6 +132,30 @@ export function figure(parent: T.Object3D, b: Build): Figure {
 /** A pen in which a head of the usual size is the wearer's. */
 export function onSkull(pen: Clay, { y, z, w, h, d }: Skull) {
   return pen.at(0, y, z, {}, [w / SKULL.w, h / SKULL.h, d / SKULL.d])
+}
+
+/** A thin line along an arc in front: smiles, shut eyes and brows. */
+export function arc(
+  c: Clay,
+  tone: string,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  thick = 0.012,
+  curve = 0,
+) {
+  const n = 6
+  c.skin(
+    tone,
+    Array.from({ length: n + 1 }, (_, i) => {
+      const u = (i / n) * 2 - 1
+      const r = thick * (Math.abs(u) === 1 ? 0.5 : 1)
+      return [x + u * w, y + h * u * u, z + curve * u * u, r, r] as const
+    }).map(([a, b, d, e, f]) => [a, b, d, e, f]),
+    { sides: 5, steps: 8, across: [0, 1, 0] },
+  )
 }
 
 /** Two eyes that blink, close in joy and droop in sorrow. */
@@ -187,7 +210,7 @@ export type EarShape = {
   thick?: number
   /** How much wind and turns move it. */
   loose?: number
-  /** Bends its upper half: forward, and out. */
+  /** Curls its upper half over, in radians: forward, and out. */
   flop?: [number, number]
 }
 
@@ -200,11 +223,29 @@ export function ear(f: Figure, s: number, e: EarShape) {
   const g = limb(f.head, x * s, y, z, (pen) => {
     const p = s > 0 ? pen : pen.at(0, 0, 0, {}, [-1, 1, 1])
     const { tall, wide } = e
-    const bend = (u: number, w: number, d: number, dz = 0): [number, number, number, number, number] => {
-      // Past the fold it turns over instead of going up.
-      const over = Math.max(0, u - 0.5) * tall
-      const up = Math.min(u, 0.5) * tall + over * (1 - Math.min(1.7, Math.abs(fold) + Math.abs(away)))
-      return [over * away, up, dz - over * fold, w, d]
+    // Past the fold it curls over, a little at a time.
+    const curl = Math.hypot(fold, away)
+    const spine = [[0, 0]]
+    for (let i = 1; i <= 20; i++) {
+      const a = curl * rise(0.32, 0.72, i / 20)
+      const [r, y] = spine[i - 1]
+      spine.push([r + (Math.sin(a) * tall) / 20, y + (Math.cos(a) * tall) / 20])
+    }
+    const bend = (
+      u: number,
+      w: number,
+      d: number,
+      dz = 0,
+    ): [number, number, number, number, number] => {
+      const [r, y] = spine[Math.round(Math.max(0, u) * 20)]
+      const lift = Math.min(0, u) * tall
+      return [
+        curl ? (r * away) / curl : 0,
+        y + lift,
+        dz - (curl ? (r * fold) / curl : 0),
+        w,
+        d,
+      ]
     }
     const paint = (u: number) => {
       if (e.tip && u > 0.62) return e.tip
@@ -220,7 +261,7 @@ export function ear(f: Figure, s: number, e: EarShape) {
         bend(0.95, wide * (0.1 + 0.55 * fat), thick * 0.45),
         bend(1, 0, 0),
       ],
-      { cup: -0.35, steps: 8 },
+      { cup: -0.35, steps: e.flop ? 12 : 8 },
     )
     p.skin(
       e.inner,
@@ -231,7 +272,7 @@ export function ear(f: Figure, s: number, e: EarShape) {
         bend(0.78, wide * (0.18 + 0.4 * fat), 0.014, -thick * 0.5),
         bend(0.88 + 0.04 * fat, 0, 0, -thick * 0.4),
       ],
-      { cup: -0.35, steps: 6, sides: 8 },
+      { cup: -0.35, steps: e.flop ? 10 : 6, sides: 6 },
     )
   })
   const loose = e.loose ?? 1
