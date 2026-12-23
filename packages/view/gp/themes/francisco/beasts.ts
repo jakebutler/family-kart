@@ -606,6 +606,8 @@ export function dragon(far: boolean) {
       joint(link, 0, 0, 0, (b) => {
         const paint = (c: string, g = glow) => {
           b.glow = g
+          // A rig gives no light of its own, so its paper is brighter.
+          b.shade = 1 + g * 3.6
           return c
         }
         if (i === 0) {
@@ -826,6 +828,8 @@ export function skyLanterns(count: number) {
     const root = joint(null, 0, 0, 0)
     for (let i = 0; i < count; i++)
       joint(root, 0, 0, 0, (b) => {
+        // Bright enough to shine by themselves in the dark.
+        b.shade = 3.4
         b.glow = 0.5
         lathe(
           b,
@@ -844,6 +848,7 @@ export function skyLanterns(count: number) {
         b.glow = 1
         b.box('#fff3c0', 0, 0.02, 0, 0.5, 0.12, 0.5)
         b.glow = 0
+        b.shade = 1
       })
     return root
   }
@@ -858,4 +863,219 @@ export function beat(root: T.Object3D, t: number, rate: number, wide: number) {
     if (l) l.rotation.z = -w
     if (r) r.rotation.z = w
   })
+}
+
+/** Height and width of one leaf of the great paper doors. */
+const LEAF = { w: 3.86, h: 6.5 }
+
+/**
+ * Three pairs of paper doors across the road. Closed, each makes a picture:
+ * the rising sun, a cat that wakes, a wave. Leaves are named `d0l0` and so on,
+ * from left to right.
+ */
+export function paperDoors(
+  sites: readonly { x: number; y: number; z: number; yaw: number }[],
+) {
+  return (far: boolean) => {
+    const root = joint(null, 0, 0, 0)
+    sites.forEach((site, d) => {
+      const frame = joint(root, site.x, site.y, site.z)
+      frame.rotation.y = -site.yaw
+      for (let i = 0; i < 4; i++) {
+        const mid = (i - 1.5) * LEAF.w
+        // The outer leaves run on a track of their own.
+        const z = i === 0 || i === 3 ? 0.14 : -0.14
+        joint(frame, mid, LEAF.h / 2 + 0.06, z, (b) => {
+          b.glow = 0.2
+          b.box('#fff3d2', 0, 0, 0, LEAF.w - 0.1, LEAF.h, 0.08)
+          b.glow = 0.16
+          // Parts of the picture that fall on this leaf, seen from both sides.
+          const disc = (
+            c: string,
+            x: number,
+            y: number,
+            r: number,
+            lift = 0,
+            ry = r,
+          ) => {
+            const n = far ? 12 : 26
+            const pts: [number, number][] = []
+            for (let k = 0; k < n; k++) {
+              const a = (k / n) * Math.PI * 2
+              pts.push([
+                Math.max(-1.86, Math.min(1.86, x + Math.cos(a) * r - mid)),
+                Math.max(-3.1, Math.min(3.1, y + Math.sin(a) * ry)),
+              ])
+            }
+            const wide = pts.map((q) => q[0])
+            if (Math.max(...wide) - Math.min(...wide) < 0.05) return
+            plate(b, c, pts, -0.06 - lift, 0.06 + lift)
+          }
+          if (d === 0) {
+            disc('#ff5a3c', 0, 0.3, 2.3)
+            for (const [x, y, r] of [
+              [-5.4, -2.2, 1.5],
+              [-3, -2.9, 1.7],
+              [3.2, -2.7, 1.7],
+              [5.9, -2, 1.5],
+              [-6, 2.2, 0.8],
+              [5, 2.3, 0.9],
+            ])
+              disc(GOLD, x, y, r, 0.01, r * 0.62)
+          } else if (d === 1) {
+            // Mochi sleeps right across the doors.
+            disc('#ffc2d2', 0, 0, 9)
+            disc('#fffaf2', 0, -1.2, 5, 0.01, 3.6)
+            for (const s of [-1, 1]) {
+              disc('#ffffff', s * 3.3, 2, 1.1, 0.012, 1.4)
+              disc('#ff8fa8', s * 1.9 * 2, -1.5, 0.8, 0.02, 0.5)
+              disc('#2a2030', s * 1.93, -0.3, 0.95, 0.02, 0.22)
+              for (const y of [-1, -1.6])
+                disc('#2a2030', s * 4.6, y - 0.1, 0.9, 0.024, 0.07)
+            }
+            disc('#ff6f8f', 0, -1.15, 0.4, 0.024, 0.28)
+            disc(RED, 0, -3.2, 3.4, 0.02, 0.5)
+          } else {
+            for (let k = 0; k < 7; k++) {
+              const x = -7.2 + k * 2.4
+              const y = -2.6 + Math.sin(k * 1.3 + 0.6) * 0.5
+              disc('#2f6fb0', x, y, 2, 0, 1.8)
+              disc('#fffaf2', x, y + 0.1, 1.5, 0.01, 1.35)
+              disc('#4fa3d8', x, y - 0.1, 1.05, 0.016, 0.95)
+            }
+            disc('#ff9dbd', 3.6, 1.6, 1.1)
+            disc(INK, 0, 1.3, 0.01)
+          }
+          b.glow = 0
+          for (const x of [-1, 1])
+            b.box('#3a2a24', x * (LEAF.w / 2 - 0.09), 0, 0, 0.18, LEAF.h, 0.24)
+          for (const y of [-1, 1])
+            b.box('#3a2a24', 0, y * (LEAF.h / 2 - 0.1), 0, LEAF.w, 0.2, 0.24)
+          if (!far)
+            for (const x of [-0.62, 0.62])
+              b.box('#5b4336', x, 0, 0, 0.07, LEAF.h, 0.2)
+          // A brass pull, where hands would go.
+          const pull = i % 2 ? -1 : 1
+          b.tube(GOLD, pull * 1.5, 0, -0.16, 0.2, pull * 1.5, 0, 0.16, 0.2, 8)
+        }).name = `d${d}l${i}`
+      }
+    })
+    return root
+  }
+}
+/** How far leaf `i` has moved to the right at `open`, 0 to 1. */
+export const slide = (i: number, open: number) =>
+  [-7.7, -11.5, 11.5, 7.7][i] * 0.5 * open * (i === 0 || i === 3 ? 1 : 1.34)
+
+/** Two round cats in belts, each out to push the other from the ring. */
+export function wrestlers(far: boolean) {
+  const root = joint(null, 0, 0, 0)
+  const n = far ? 9 : 16
+  for (const [i, coat, belt] of [
+    [0, '#fffaf2', '#5f3a94'],
+    [1, '#ffb76a', RED],
+  ] as const) {
+    const one = joint(root, i ? 2.2 : -2.2, 0, 0)
+    one.name = `cat${i}`
+    const body = joint(one, 0, 0, 0, (b) => {
+      ball(b, coat, 0, 1.75, 0, 1.7, 1.55, n, far ? 6 : 10)
+      ball(b, coat, 0, 3.55, 0.1, 1.15, 0.98, n, far ? 6 : 9)
+      // The belt, with its fringe.
+      b.tube(belt, 0, 1.02, 0, 1.55, 0, 1.5, 0, 1.76, n, false)
+      b.box(belt, 0, 0.72, 1.35, 0.8, 1.1, 0.3)
+      for (const s of [-1, 1]) {
+        b.cone(coat, s * 0.62, 4.25, 0, 0.36, 0.72, 4, 0.78, 1)
+        b.box('#ff9fb4', s * 0.6, 4.46, 0.2, 0.2, 0.3, 0.1)
+        // Eyes shut tight with effort, brows down.
+        b.box('#2a2030', s * 0.42, 3.66, 1.08, 0.36, 0.09, 0.1, { z: s * 0.5 })
+        b.box('#2a2030', s * 0.42, 3.92, 1.02, 0.42, 0.1, 0.1, { z: s * 0.35 })
+        ball(b, '#ff9fb4', s * 0.74, 3.28, 0.82, 0.22, 0.15, 6, 4)
+      }
+      b.box('#ff6f8f', 0, 3.42, 1.2, 0.2, 0.14, 0.1)
+      b.box('#2a2030', 0, 3.1, 1.12, 0.36, 0.16, 0.08)
+      // A topknot.
+      ball(b, '#2a2030', 0, 4.52, 0, 0.4, 0.2, 8, 4)
+      ball(b, '#2a2030', 0, 4.72, 0.1, 0.17, 0.2, 6, 4)
+    })
+    body.name = 'body'
+    for (const s of [-1, 1]) {
+      joint(one, s * 0.8, 0, 0, (b) => {
+        ball(b, coat, 0, 0.55, 0.15, 0.68, 0.62, far ? 6 : 10, 5)
+        ball(b, '#ff9fb4', 0, 0.2, 0.62, 0.3, 0.16, 6, 4)
+      }).name = `foot${s < 0 ? 0 : 1}`
+      joint(one, s * 1.35, 2.45, 0.4, (b) => {
+        b.tube(coat, 0, 0, 0.3, 0.42, 0, 0, -0.3, 0.4, 8)
+        b.tube(coat, 0, 0, -0.2, 0.44, 0, 0, 1.3, 0.46, far ? 5 : 9)
+        ball(b, coat, 0, 0, 1.4, 0.5, 0.5, 8, 5)
+      }).name = `hand${s < 0 ? 0 : 1}`
+    }
+  }
+  return root
+}
+
+/** Paper kites with bold faces, each with a tail that ripples. */
+export function kites(count: number) {
+  return (far: boolean) => {
+    const root = joint(null, 0, 0, 0)
+    for (let i = 0; i < count; i++) {
+      const back = ['#ffffff', '#ffcf4a', '#58c0e8', '#ff8fb4', '#ffffff'][
+        i % 5
+      ]
+      const mark = [RED, '#5f3a94', '#ffffff', '#ffffff', INK][i % 5]
+      const one = joint(root, 0, 0, 0, (b) => {
+        const six = (k: number): [number, number][] => [
+          [0, 1.9 * k],
+          [1.35 * k, 1 * k],
+          [1.35 * k, -1 * k],
+          [0, -1.9 * k],
+          [-1.35 * k, -1 * k],
+          [-1.35 * k, 1 * k],
+        ]
+        b.glow = 0.22
+        plate(b, mark, six(1.08), -0.03, 0.03)
+        plate(b, back, six(1), -0.05, 0.05)
+        const disc = (c: string, x: number, y: number, r: number) =>
+          plate(
+            b,
+            c,
+            Array.from({ length: far ? 8 : 14 }, (_, k) => {
+              const a = (k / (far ? 8 : 14)) * Math.PI * 2
+              return [x + Math.cos(a) * r, y + Math.sin(a) * r] as const
+            }),
+            -0.08,
+            0.08,
+          )
+        if (i % 5 === 0) disc(mark, 0, 0, 0.82)
+        else if (i % 5 === 1) {
+          // A face that means business.
+          for (const s of [-1, 1]) {
+            disc('#ffffff', s * 0.56, 0.36, 0.36)
+            b.box('#2a2030', s * 0.5, 0.34, 0, 0.26, 0.26, 0.2)
+            b.box('#2a2030', s * 0.58, 0.82, 0, 0.8, 0.2, 0.2, { z: s * 0.4 })
+          }
+          b.box(RED, 0, -0.55, 0, 1.2, 0.42, 0.2)
+          b.box('#ffffff', 0, -0.5, 0, 0.96, 0.14, 0.24)
+        } else if (i % 5 === 2) {
+          // Mount Fuji under a white cap.
+          b.box(INK, 0, -0.45, 0, 1.9, 0.5, 0.18)
+          b.box(INK, 0, 0, 0, 1.2, 0.5, 0.18)
+          b.box('#ffffff', 0, 0.42, 0, 0.62, 0.4, 0.2)
+        } else
+          for (const y of [-0.9, 0, 0.9]) b.box(mark, 0, y, 0, 2, 0.34, 0.18)
+        b.glow = 0
+      })
+      one.name = `kite${i}`
+      let on = one
+      for (let k = 0; k < 3; k++) {
+        on = joint(on, 0, k ? -1.5 : -1.8, 0, (b) => {
+          b.glow = 0.2
+          for (const s of [-1, 1])
+            b.box(k % 2 ? back : mark, s * 0.36, -0.75, 0, 0.26, 1.5, 0.05)
+          b.glow = 0
+        })
+        on.name = `tail${k}`
+      }
+    }
+    return root
+  }
 }

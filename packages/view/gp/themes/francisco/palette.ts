@@ -8,7 +8,6 @@ export const CREAM = '#fff3dc'
 export const PAPER = '#fffaf0'
 export const GOLD = '#ffcf4a'
 export const BRASS = '#d99a3a'
-export const TIMBER = ['#c4704a', '#b86542', '#ce7b54']
 export const CEDAR = ['#c98d52', '#b97c44', '#d49a5e']
 /** Old copper: green on top, darker in the folds. */
 export const COPPER = ['#4fae9b', '#46a190', '#5bbca6']

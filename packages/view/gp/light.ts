@@ -24,6 +24,8 @@ export const lit = {
   uCloud: { value: new T.Color() },
   /** 0 by day, 1 on a dark night. */
   uNight: { value: 0 },
+  /** How much of the lamps shows. By day that is little or nothing. */
+  uLamps: { value: 0 },
   /** Frost lying on what faces up. */
   uFrost: { value: 0 },
   /** How hard shadows are: 1 in the sun, less under cloud. */
@@ -71,7 +73,7 @@ export const litKey = () => Object.keys(litDefines()).join()
 /** Needs `uTime`, `uSky` (the horizon) and `uNoise` declared before it. */
 export const LIT_PARS = `
 uniform vec3 uSunDir, uSunHue, uZenith, uEarth, uCloud;
-uniform float uNight, uCast, uFrost;
+uniform float uNight, uLamps, uCast, uFrost;
 const vec3 RIME = vec3(0.74, 0.82, 1.0);
 /**
  * How white this place is with frost. up is how far it faces the sky, and
@@ -101,8 +103,8 @@ uniform sampler2D uLampHue, uLampAim;
 uniform vec4 uLampBox;
 /** Light that lamps and headlights throw on a point with this normal. */
 vec3 lampAt(vec3 p, vec3 n) {
-  if (uNight < 0.01) return vec3(0.0);
-  vec3 beam = beamAt(p, n);
+  if (uLamps < 0.01) return vec3(0.0);
+  vec3 beam = uNight < 0.01 ? vec3(0.0) : beamAt(p, n);
   vec2 q = (p.xz - uLampBox.xy) * uLampBox.zw;
   vec3 hue = texture2D(uLampHue, q).rgb;
   if (hue.r + hue.g + hue.b < 0.004) return beam;
@@ -112,7 +114,7 @@ vec3 lampAt(vec3 p, vec3 n) {
   float gone = rise / max(aim.w, 1.0);
   vec3 to = normalize(vec3(aim.x, rise + 0.6, aim.y));
   float turn = 0.32 + 0.68 * max(0.0, dot(n, to));
-  return beam + hue * turn * max(0.0, 1.0 - gone * gone) * uNight;
+  return beam + hue * turn * max(0.0, 1.0 - gone * gone) * uLamps;
 }
 /** Lamps mirrored in a wet floor, drawn out toward the eye. */
 vec3 lampGleam(vec3 p, vec3 ray) {

@@ -15,10 +15,14 @@ export type LapSky = {
   cloud: string
   cover: number
   rain: number
+  /** Streets still wet when no rain falls: 0 is dry, 1 mirrors the lamps. */
+  wet?: number
   sunPower: number
   hemiPower: number
   /** 0 by day, 1 on a dark night: lamps, windows, stars and glowing paint. */
   night?: number
+  /** How much of the lamps shows by day, for courses under a roof: 0 to 1. */
+  lamps?: number
   /** Frost on everything that faces up: 0 is none, 1 is a hard white frost. */
   frost?: number
   /** Brightness of the finished picture. 1 if left out. */
@@ -34,7 +38,9 @@ export type LapSky = {
 
 /** What a sky has where it does not say. */
 const USUAL = {
+  wet: 0,
   night: 0,
+  lamps: 0,
   frost: 0,
   exposure: 1,
   bloom: 1,
@@ -60,9 +66,11 @@ export class SkyMix {
   far = 0
   cover = 0
   rain = 0
+  wet = 0
   sunPower = 0
   hemiPower = 0
   night = 0
+  lamps = 0
   frost = 0
   exposure = 1
   bloom = 1
@@ -108,7 +116,9 @@ export class SkyMix {
     ] as const)
       this[k] = p[k] + (q[k] - p[k]) * u
     for (const k of [
+      'wet',
       'night',
+      'lamps',
       'frost',
       'exposure',
       'bloom',

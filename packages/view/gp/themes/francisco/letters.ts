@@ -44,7 +44,8 @@ export function tall(
 ) {
   stage.signs.picture(
     `tall|${text}|${back}|${ink}`,
-    2,
+    // One or two letters are sharp enough in a small slot of the atlas.
+    [...text].length > 2 ? 2 : 1,
     (ctx, cw, ch) => {
       // Drawn in centimetres. The slot itself is wide and low.
       ctx.scale(cw / (w * 100), ch / (h * 100))

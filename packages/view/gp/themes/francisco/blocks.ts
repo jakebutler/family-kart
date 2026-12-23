@@ -4,9 +4,10 @@ import { type Bag, hash, KIND } from '../../mesh'
 import { ball, lathe, plate } from '../../shapes'
 import { sampleAt } from '../../course'
 import type { Stage } from '../../stage'
-import { type Rib, strip } from './draw'
+import { lantern, type Rib, strip } from './draw'
 import { hydrangea } from './flora'
-import { CREAM, DEEP, GOLD, INK, PAPER, RED } from './palette'
+import { CREAM, DEEP, GOLD, INK, LANTERN, PAPER, RED } from './palette'
+import { RING } from './storeys'
 
 /** A brick wall round a bed of hydrangeas. */
 function bed(stage: Stage, b: GpBlock) {
@@ -46,7 +47,7 @@ function bed(stage: Stage, b: GpBlock) {
       const at = stage.onRoad(s, lat)
       stage.stand({ ...at, y: at.y + 0.5 }, (bag, far) => {
         if (far && k % 2) return
-        hydrangea(bag, far, 1.02 + hash(seed) * 0.35, seed)
+        hydrangea(bag, far, 1.02 + hash(seed) * 0.35, seed, true)
       })
     }
 }
@@ -130,23 +131,33 @@ function stairwall(stage: Stage, b: GpBlock) {
 /** Red pillars with lattice between them: the lantern hall behind the balcony. */
 function colonnade(stage: Stage, b: GpBlock) {
   const mid = (b.lat0 + b.lat1) / 2
+  const [plum, dark] = ['#7a4cb8', '#4a2f72']
   for (let s = b.s0 + 1, k = 0; s < b.s1; s += 5, k++) {
     const at = stage.onRoad(s, mid)
+    // Nothing stands between the balcony and the wrestlers but a low fence.
+    const open = Math.abs(s - RING.s) < 11
     stage.stand(at, (bag, far) => {
-      bag.tube(RED, 0, -0.3, 0, 0.62, 0, 12.7, 0, 0.55, far ? 5 : 9, false)
-      bag.box('#3a2430', 0, 0.2, 0, 1.5, 0.8, 1.5)
+      if (!open) {
+        bag.glow = 0.08
+        bag.tube(plum, 0, -0.3, 0, 0.62, 0, 12.7, 0, 0.55, far ? 5 : 9, false)
+        bag.glow = 0
+        bag.box(PAPER, 0, 8.6, 0, 1.3, 0.5, 1.3)
+      } else bag.tube(plum, 0, -0.3, 0, 0.5, 0, 1.6, 0, 0.42, far ? 5 : 9)
+      bag.box(dark, 0, 0.2, 0, 1.5, 0.8, 1.5)
       bag.box(GOLD, 0, 0.7, 0, 1.55, 0.14, 1.55)
       if (s + 5 >= b.s1) return
-      // A low lattice, open above so that both ways can wave.
-      bag.box(DEEP, 0, 1.05, -2.5, 0.26, 0.24, 4)
-      bag.box(DEEP, 0, 4.5, -2.5, 0.3, 0.4, 4)
-      bag.box(INK, 0, 5.3, -2.5, 0.16, 1.3, 4)
+      bag.box(GOLD, 0, 1.15, -2.5, 0.26, 0.2, 4)
+      // The curtain that hangs over every ring, white crests on violet.
+      bag.sway = 0.1
+      bag.phase = hash(k)
+      bag.box('#8a5ad0', 0, 9.4, -2.5, 0.12, 2, 5)
+      bag.sway = 0
+      bag.phase = 0
       if (far) return
-      bag.box(DEEP, 0, 0.35, -2.5, 0.26, 0.24, 4)
+      bag.box(dark, 0, 0.35, -2.5, 0.26, 0.24, 4)
       for (const z of [-1.1, -2, -3, -3.9])
-        bag.box(DEEP, 0, 0.7, z, 0.14, 0.6, 0.14)
-      bag.box(GOLD, 0, 5.3, -2.5, 0.22, 0.8, 0.8, { x: Math.PI / 4 })
-      bag.box('#3a2430', 0, 11, 0, 0.1, 2, 0.1)
+        bag.box(dark, 0, 0.7, z, 0.14, 0.7, 0.14)
+      bag.box(PAPER, 0, 9.4, -2.5, 0.18, 0.9, 0.9, { x: Math.PI / 4 })
     })
   }
 }
@@ -313,6 +324,13 @@ function gate(stage: Stage, b: GpBlock) {
     bag.kind = KIND.plain
   })
   if (mid < 0) return
+  for (const x of [-4.6, 4.6]) {
+    const o = stage.onRoad((b.s0 + b.s1) / 2 - 1, x)
+    stage.stand({ ...o, y: 0 }, (bag, far) =>
+      lantern(bag, far, 0, 5.9, 1.4, 0.8, LANTERN[x < 0 ? 0 : 2]),
+    )
+    stage.lamp({ ...o, y: 0 }, '#ff9a55', 15, 1.5, 4)
+  }
   // One lintel spans both pillars, high above every wave.
   const top = stage.onRoad((b.s0 + b.s1) / 2, 0)
   stage.stand({ ...top, y: 0 }, (bag, far) => {
