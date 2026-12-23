@@ -98,7 +98,7 @@ function shell(stage: Stage) {
         b.box('#3d4a55', -3 + i * 1.2, -0.12, 0, 0.3, 0.16, 3.1)
       b.home()
     })
-    stage.lamps.add(p.x, TOP - 1, p.z, '#bfe6ff', 13, 1.2)
+    stage.lamps.add(p.x, TOP - 1, p.z, '#bfe6ff', 12, 0.6)
   }
   for (const s of [658, 684, 712, 738])
     for (const lat of [-8.6, 8.6]) {
@@ -109,7 +109,7 @@ function shell(stage: Stage) {
         b.glow = 0
         b.box('#3d4a55', 0, 0.26, 0, 1.8, 0.2, 0.9)
       })
-      stage.lamps.add(p.x, TOP - 2, p.z, s % 4 ? '#ffb566' : '#5fe0cc', 11, 1.1)
+      stage.lamps.add(p.x, TOP - 2, p.z, s % 4 ? '#ffb566' : '#5fe0cc', 11, 0.8)
     }
 }
 

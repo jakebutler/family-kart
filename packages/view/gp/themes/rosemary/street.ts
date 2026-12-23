@@ -6,7 +6,15 @@ import { beam, sampleAt } from '../../course'
 import { type Bag, hash, KIND } from '../../mesh'
 import { ball, hang, lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
-import { bench, bunting, car, stall, stringLights, umbrella } from '../../town'
+import {
+  bench,
+  bunting,
+  car,
+  stall,
+  streetLamp,
+  stringLights,
+  umbrella,
+} from '../../town'
 import { patch } from './draw'
 import { glazing, hip } from './house'
 import {
@@ -428,14 +436,29 @@ function overhead(stage: Stage) {
           size: b === near ? 0.24 : 0.36,
         })
     }
-    if (k % 2 === 0) {
+    {
       const mid = hang([p.x, p.y, p.z], [q.x, q.y, q.z], 0, 2)[1]
-      stage.lamps.add(mid[0], mid[1] + 6, mid[2], '#ffb566', 15, 1.1)
+      stage.lamps.add(mid[0], mid[1] + 6, mid[2], '#ffb566', 19, 1.9)
     }
   }
 }
 
+/** Lamp posts round the corner, before the lights of the party begin. */
+function lampPosts(stage: Stage) {
+  for (const [s, lat] of [
+    [96, 11.6],
+    [114, -11.8],
+    [150, 11.8],
+    [240, -11.8],
+  ]) {
+    const at = stage.site(s, lat)
+    stage.stand(at, (b, far) => streetLamp(b, far, '#2f4a45', 5.2, 1.3), 1.5)
+    stage.lamp(stage.onRoad(s, lat * 0.7), '#ffd29a', 22, 2, 7)
+  }
+}
+
 function neighbours(stage: Stage) {
+  lampPosts(stage)
   const rows: [
     s: number,
     lat: number,
@@ -461,7 +484,18 @@ function neighbours(stage: Stage) {
       (b, far) => villa(b, far, { ...HOMES[k], mural, lit }),
       scale,
     )
-    stage.lamp(at, '#ffb566', 15, 0.9, 5)
+    // The porch light, in front of the door.
+    stage.lamp(
+      {
+        ...at,
+        x: at.x - Math.sin(at.yaw) * 13,
+        z: at.z + Math.cos(at.yaw) * 13,
+      },
+      '#ffb566',
+      20,
+      2,
+      4,
+    )
   }
   const jump = stage.site(203, -20)
   stage.stand(jump, castle, 1.15, 0.25)

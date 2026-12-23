@@ -488,13 +488,18 @@ const STREET_LIFE: GpHazardPlan[] = [
     warn: 1.2,
     lap0: 2,
   },
-  // Trampolines in the front gardens.
-  ...[176, 195, 214].map((s): GpHazardPlan => ({
+  // Trampolines in the front gardens. The street bends left under the first
+  // jump, so that one stands further in.
+  ...[
+    [176, 14.2],
+    [195, 15],
+    [214, 15],
+  ].map(([s, lat]): GpHazardPlan => ({
     kind: 'spring',
     look: 'trampoline',
     cheer: 'Boing!',
     s,
-    lat: 15,
+    lat,
     r: 2.3,
     power: 9,
   })),

@@ -15,6 +15,7 @@ import { kids } from './kids'
 import { CHALK, LAWN, MEADOW, MUD } from './palette'
 import { fixtures, park } from './park'
 import { porches } from './porches'
+import { sandbox } from './sandbox'
 import { sky } from './sky'
 import { hedge, street, TERRACE } from './street'
 import { poolWater, yard } from './yard'
@@ -67,6 +68,7 @@ export const rosemary: Theme = {
     porches(stage)
     park(stage)
     clay(stage)
+    sandbox(stage)
     drain(stage)
     creek(stage)
     yard(stage)

@@ -802,7 +802,7 @@ function diamond(stage: Stage) {
     stage.stand(stage.site(s, lat), (b, far) =>
       b.tube(GOLD, 0, -1, 0, 0.34, 0, 24, 0, 0.3, far ? 4 : 8),
     )
-  for (let s = 500; s < 552; s += 8)
+  for (const s of [492, 536, 544, 552])
     stage.stand(
       stage.site(s, 17),
       (b, far) => flag(b, far, 11, PARTY[((s / 6) % 5) | 0], CHALK),
@@ -1062,7 +1062,7 @@ function batter(stage: Stage) {
 function runway(stage: Stage) {
   for (let i = 0; i < 7; i++)
     patch(stage, 800, 808, -9.6 + i * 2.9, -8 + i * 2.9, CHALK)
-  for (const s of [776, 785, 814, 821]) patch(stage, s, s + 4, -0.6, 0.6, CHALK)
+  for (const s of [814, 821]) patch(stage, s, s + 4, -0.6, 0.6, CHALK)
   for (let s = 774; s < 826; s += 10)
     for (const side of [-1, 1]) {
       const at = stage.onRoad(s, side * (side < 0 ? 12.6 : 13.6))

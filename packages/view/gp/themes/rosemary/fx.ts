@@ -8,20 +8,19 @@ import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { live } from './live'
 
 const R = ROSEMARY
-const TAU = Math.PI * 2
 const { random, sin, cos } = Math
 
 /** Sparks of a rocket, larger and slower than those of a kart. */
 const ROCKET = PARTY.map((color): MoteSpec => ({
   kind: MOTE.star,
   color,
-  size: 1.5,
-  life: 1.5,
+  size: 2.4,
+  life: 1.7,
   grow: -0.3,
   fall: 5,
   drag: 1.5,
 }))
-const TRAIL: MoteSpec = { ...GLINT, size: 0.7, life: 0.5, color: '#ffd98a' }
+const TRAIL: MoteSpec = { ...GLINT, size: 1.1, life: 0.5, color: '#ffd98a' }
 const FIREFLY: MoteSpec = {
   kind: MOTE.star,
   color: '#d8ff6a',
@@ -61,7 +60,7 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
         x,
         y,
         z,
-        top: y + 24 + random() * 14,
+        top: y + 26 + random() * 16,
         color: Math.floor(random() * 5),
       })
   }
@@ -269,9 +268,22 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
           )
         }
       }
-      if (f.lap >= 3 && chance(0.5, f.dt)) {
-        const a = random() * TAU
-        launch(262 + cos(a) * 46, 18, -196 + sin(a) * 40)
+      // Fireworks all through the last lap, ahead of somebody who can see them.
+      if (f.lap >= 3 && chance(1.3, f.dt)) {
+        const k = karts[Math.floor(random() * karts.length)]
+        const s = k ? k.wrapS : 0
+        const roof =
+          s < 40 || s > 1206 || (s > 380 && s < 420) || (s > 646 && s < 742)
+        if (k && !k.inWater && !roof) {
+          const away = 60 + random() * 45
+          const aside = (random() - 0.5) * 80
+          const [vx, vz] = [sin(k.yaw), -cos(k.yaw)]
+          launch(
+            k.x + vx * away - vz * aside,
+            k.y - 2,
+            k.z + vz * away + vx * aside,
+          )
+        }
       }
       const near = (x: number, z: number, far: number) =>
         karts.some((k) => Math.hypot(k.x - x, k.z - z) < far)
