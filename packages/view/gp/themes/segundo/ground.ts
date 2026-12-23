@@ -211,10 +211,11 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const tiles: Look = {
     glow: 0.3,
+    worn: 0.2,
     // Polished every night, so that it mirrors the lamps.
     kind: KIND.room,
     paint: (p, _u, k) =>
-      (Math.floor(p.i / 2) + k) % 2 ? '#fff0d6' : '#cfe6e2',
+      (Math.floor(p.i / 2) + k) % 2 ? '#fff0d6' : '#a9dcd6',
     kerb: () => null,
     line: null,
     shoulder: () => C.teal,
@@ -260,6 +261,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const carpet: Look = {
     kind: KIND.room,
+    worn: 0.2,
     glow: 0.26,
     // The carpet that every airline had in 1974. Its diamonds are in jumbo.ts.
     paint: (_p, u) =>
@@ -304,6 +306,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const bed: Look = {
     ...sand,
+    worn: 0,
     paint: (p, u) => pick(BED, p.i * 1.9 + Math.round(u * 6)),
     shoulder: (p, side) => pick(BED, p.i + side),
   }
@@ -318,6 +321,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   // A boardwalk climbs the bluff: planks, with a wave painted down each side.
   const strand: Look = {
     kind: KIND.wood,
+    worn: 0.6,
     paint: (p, u) =>
       Math.abs(Math.abs(u) - 0.46) < 0.1
         ? pick(['#2fb0a8', '#38bdb4'], p.i * 1.7)
