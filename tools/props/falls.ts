@@ -1,3 +1,4 @@
+import * as camp from '../../packages/view/gp/themes/falls/camp'
 import * as station from '../../packages/view/gp/themes/falls/station'
 import * as town from '../../packages/view/gp/themes/falls/town'
 import * as trees from '../../packages/view/gp/themes/falls/trees'
@@ -39,4 +40,23 @@ export const PROPS: Props = {
   church: town.church,
   bandstand: town.bandstand,
   statue: town.statue,
+  // In the woods.
+  cabin: camp.cabin,
+  steve: camp.steve,
+  mary: camp.mary,
+  crookedShed: camp.crookedShed,
+  kennel: camp.kennel,
+  dock: camp.dock,
+  beaverDam: (b, far) => camp.beaverDam(b, far, 13),
+  tent: (b, far) => camp.tent(b, far, '#ff8a3d'),
+  campfire: camp.campfire,
+  research: camp.research,
+  cave: camp.cave,
+  mine: camp.mine,
+  treehouse: (b, far) => camp.treehouse(b, far, 3),
+  burrow: (b, far) => camp.burrow(b, '#e5382f', far),
+  lookout: camp.lookout,
+  lantern: camp.lantern,
+  hangar: camp.hangar,
+  windsock: camp.windsock,
 }

@@ -4,6 +4,7 @@ import { type Bag, hash, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
 import type { Clearing } from '../../theme'
 import { street } from './street'
+import { woodland } from './woodland'
 
 /** Keeps the trees off every building. */
 export const CLEARINGS: Clearing[] = [
@@ -56,23 +57,6 @@ function logPile(b: Bag, far: boolean) {
       if (!far) b.tube('#e2b77e', x, y, 3.38, 0.42, x, y, 3.44, 0.42, 7)
     }
   b.kind = KIND.plain
-}
-
-function lookout(b: Bag, far: boolean) {
-  b.kind = KIND.wood
-  for (const x of [-1.5, 1.5])
-    for (const z of [-1.5, 1.5])
-      b.tube('#7d5233', x * 1.3, -1, z * 1.3, 0.2, x, 7.6, z, 0.17, 4, false)
-  if (!far)
-    for (const y of [1.6, 4.6]) {
-      b.tube('#95613a', -1.9, y, 1.8, 0.1, 1.7, y + 2.6, 1.7, 0.1, 3, false)
-      b.tube('#95613a', 1.9, y, 1.8, 0.1, -1.7, y + 2.6, 1.7, 0.1, 3, false)
-    }
-  b.box('#b5834f', 0, 7.7, 0, 5, 0.3, 5)
-  b.kind = KIND.plain
-  b.box('#a24b36', 0, 9.1, 0, 3.6, 2.5, 3.6)
-  b.cone('#3f6f52', 0, 10.3, 0, 3.6, 1.7, 4, Math.PI / 4, 0.8)
-  windows(b, 0, 0, 9.3, 1.8, 1, 2.2, 0.9)
 }
 
 function lodge(b: Bag, far: boolean) {
@@ -218,14 +202,12 @@ export function build(stage: Stage) {
   const over = stage.over.bind(stage)
 
   street(stage)
+  woodland(stage)
   let at = site(0, 0)
 
   over(0, 'FALLS GP', 'check', 7.2, 13, 2.7, '#e5382f')
   over(646, 'GLIDER LEAP', 'neon', 8.2, 12, 2.5, '#5b3a8f')
   over(176, 'TIMBER RUN', 'wood', 7, 10, 2.1, '#8a5232')
-
-  stage.notice(576, 11.4, 'BIGFOOT XING', 4.6, 1.3)
-  stage.notice(500, 7.6, 'ELK CROSSING', 4, 1.15)
 
   // Grandstands on both sides of the grid.
   for (const [s, lat] of [
@@ -273,8 +255,6 @@ export function build(stage: Stage) {
 
   stand0(site(206, -19), logPile, 1, Math.PI / 2)
   stand0(site(346, 17), logPile, 0.9, Math.PI / 2)
-  at = site(296, 21)
-  stand0(at, lookout)
 
   // The lodge keeps watch from the rim beside the falls.
   at = site(742, -36, 37)

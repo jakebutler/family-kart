@@ -124,6 +124,17 @@ export const OPEN: [x: number, z: number, r: number][] = [
   [28, -144, 14],
   [50, -132, 14],
   [62, -118, 12],
+  // Tents by the creek, Steve and Mary's, the look-out.
+  [215, -60, 12],
+  [217, -18, 9],
+  [343, -93, 17],
+  [330, -84, 12],
+  [320, -72, 12],
+  [306, -80, 24],
+  [350, -42, 7],
+  // Inside the switchback, and the glider club.
+  [378, 19, 13],
+  [366, 38, 9],
 ]
 
 /** Flat steps with steep rock between them. */
@@ -281,7 +292,12 @@ function face(
     o += 0.8
     base = 0.7
   }
-  if (f.shelf) {
+  const hollow = bay(p.s, side)
+  if (hollow > 0.4) {
+    out.push([hollow, foot + 0.12, '#a87f56', KIND.rock])
+    o = hollow + 0.2
+    base = foot + 0.12
+  } else if (f.shelf) {
     out.push([
       0.35 + hash(n) * 0.3,
       foot + 0.55 + hash(n + 1) * 0.35,
@@ -322,6 +338,24 @@ function face(
   out.push([o + 16, at(o + 16) - 0.7, grass, KIND.leaf])
   return out
 }
+
+/** Bays in a rock face, with level ground for something to stand on. */
+export const BAYS = [
+  { s: 540, side: -1, half: 6, deep: 5 },
+  { s: 598, side: -1, half: 6, deep: 5 },
+  { s: 214, side: 1, half: 7, deep: 4.5 },
+] as const
+const bay = (s: number, side: number) =>
+  BAYS.reduce(
+    (o, b) =>
+      b.side === side
+        ? Math.max(
+            o,
+            b.deep * (1 - ease(b.half - 3, b.half + 2, Math.abs(s - b.s))),
+          )
+        : o,
+    0,
+  )
 
 const FACES = { timber: TIMBER, climb: CLIMB, gorge: GORGE }
 
