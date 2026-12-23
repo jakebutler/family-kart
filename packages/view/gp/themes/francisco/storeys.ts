@@ -23,6 +23,8 @@ export type Storey = {
   /** Last station. */
   s1: number
   floor: readonly string[]
+  /** Light of the floor, where it gets less than the others. */
+  glow?: number
   edge: string
   /** Wall above the niches, its band and the wood. */
   wall: string
@@ -75,7 +77,8 @@ export const STOREYS: readonly Storey[] = [
   {
     key: 'sumo',
     s1: 722,
-    floor: ['#d3a36a', '#c9975e', '#dcb078'],
+    floor: ['#ecc28a', '#e3b67c', '#f3cd98'],
+    glow: 0.17,
     edge: '#6d3b8b',
     wall: '#f3e6cf',
     band: '#5f3a94',
@@ -122,7 +125,8 @@ export const STOREYS: readonly Storey[] = [
   {
     key: 'sky',
     s1: 99999,
-    floor: ['#5f86d8', '#547acc', '#6b93e2'],
+    floor: ['#74a2f2', '#6896ea', '#82aef8'],
+    glow: 0.16,
     edge: '#ff8fb4',
     wall: '#2f4f9a',
     band: '#ff8fb4',
@@ -140,6 +144,8 @@ export const storeyAt = (s: number) => STOREYS.find((f) => s < f.s1)!
 
 /** Stations where paper doors open across the road. */
 export const DOORS = [594, 610, 626] as const
+/** Stations of the red gates before the cats. */
+export const GATES = [738, 747, 756, 765, 774, 783] as const
 /** How far each pair stands open, 0 to 1. The effects know where the karts are. */
 export const opened = DOORS.map(() => 0)
 /** Height of the niches in the wall, and how deep they are. */
@@ -654,7 +660,7 @@ export function events(stage: Stage) {
   stage.lamp(site, '#fff0d8', 15, 1.8, 6)
 
   // A tunnel of red gates in front of the cats.
-  for (const s of [738, 747, 756, 765, 774, 783])
+  for (const s of GATES)
     stage.stand(stage.onRoad(s, 0.6), (b, far) => torii(b, far, 8.1, 9.6))
 
   // Paper umbrellas hang above the tea room.

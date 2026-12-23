@@ -135,8 +135,8 @@ export function fx({
     const climbing = karts.filter((k) => k.wrapS > FOOT - 30 && k.wrapS < CROWN)
     for (const k of climbing) {
       // From the floor that the kart is on, a little way round the tower.
-      if (!chance((1.5 * few) / Math.min(3, climbing.length), f.dt)) continue
-      const s = Math.min(LIP - 6, k.wrapS + 30 + Math.random() * 26)
+      if (!chance((2.8 * few) / Math.min(3, climbing.length), f.dt)) continue
+      const s = Math.min(LIP - 6, k.wrapS + 18 + Math.random() * 26)
       const p = sample(s)
       const e = reach(p, 1) + 0.6
       const [ox, oz] = [-p.nx, -p.nz]
@@ -147,8 +147,8 @@ export function fx({
         vx: ox * 17 + rnd(3),
         vy: 15 + rnd(4),
         vz: oz * 17 + rnd(3),
-        fuse: 0.62 + rnd(0.16),
-        size: 0.95,
+        fuse: 0.85 + rnd(0.3),
+        size: 1.5,
         tone: tone++,
       })
     }

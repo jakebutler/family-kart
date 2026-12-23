@@ -595,6 +595,32 @@ function door(stage: Stage) {
     for (const x of [-l + 2, r - 2])
       lantern(b, far, x, 6, 0.4, 1.1, LANTERN[0], 1.5)
   })
+  stage.signs.add(
+    'NO ELEVATOR. JUST GAS.',
+    { back: INK, edge: GOLD, ink: CREAM, lit: true },
+    p.x - (p.nx * (r - l)) / 2 - Math.sin(p.yaw) * 0.32,
+    p.y + 7,
+    p.z - (p.nz * (r - l)) / 2 + Math.cos(p.yaw) * 0.32,
+    p.yaw,
+    9.4,
+    1.6,
+    false,
+  )
+  // The end of the tower's wall, which faces whoever drives in.
+  const q = stage.sample(FOOT - 7)
+  stage.stand(stage.onRoad(FOOT - 7, -reach(q, -1) - 1.7), (b, far) => {
+    b.glow = 0.12
+    b.box('#d9482f', 0, 5.6, 0, 4.4, 14.4, 0.5)
+    b.box(GOLD, 0, 9, 0.2, 4.5, 0.3, 0.4)
+    b.box(CREAM, 0, 10.8, 0.1, 4.45, 3.2, 0.46)
+    b.box(DUSK, 0, 0.5, 0.1, 4.6, 1.4, 0.7)
+    b.glow = 0
+    b.tube(RED, 2, -0.5, 0.2, 0.5, 2, 12.7, 0.2, 0.44, far ? 4 : 8, false)
+    if (far) return
+    for (const y of [1.4, 9]) b.box(GOLD, 2, y, 0.2, 1.15, 0.26, 1.15)
+    lantern(b, false, -0.3, 7.4, 1.1, 1.05, '#ffb03a', 1.5)
+    b.box(DUSK, -0.3, 7.5, 0.6, 0.12, 0.12, 1.2)
+  })
 }
 
 export function pagoda(stage: Stage) {

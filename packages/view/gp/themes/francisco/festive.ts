@@ -9,6 +9,7 @@ import { tower } from './draw'
 import { NEON } from './letters'
 import { CAT } from './mall'
 import { CREAM, GOLD, LANTERN, PAPER, RED } from './palette'
+import { atRing, DOORS, GATES } from './storeys'
 
 const BULBS = ['#ff4a3a', '#ffc83a', '#4fe08a', '#4ab8ff', '#ff7ad0']
 const FIR = '#2f7f4a'
@@ -263,6 +264,33 @@ export function festive(stage: Stage) {
       )
       b.glow = 0
     })
+  }
+  // Garlands on every gate and door frame of the climb.
+  const garland = (s: number, half: number, high: number, mid = 0.6) =>
+    stage.stand(stage.onRoad(s, mid), (b, far) => {
+      const path = hang(
+        [-half, high, 0.7],
+        [half, high, 0.7],
+        0.9,
+        far ? 4 : 12,
+      )
+      pipe(b, FIR, path, 0.26, far ? 3 : 5)
+      b.glow = 1
+      path.forEach(([x, y], i) =>
+        b.box(BULBS[(i + s) % 5], x, y - 0.06, 0.98, 0.3, 0.3, 0.2),
+      )
+      b.glow = 0
+      wreath(b, far, 0, high - 1.6, 0.8, 0.8)
+    })
+  for (const s of DOORS) garland(s, 7.2, 8.9, 0)
+  for (const s of GATES) garland(s, 7.6, 7.4)
+  // And a wreath on every other pillar, above the crests.
+  for (let s = FOOT + 8; s < CROWN - 14; s += 16) {
+    if (atRing(s)) continue
+    const q = stage.sample(s)
+    stage.close(stage.site(s, -reach(q, -1), q.y), (b) =>
+      wreath(b, false, 0.1, 7.45, 0.3, 1),
+    )
   }
   const c = tower(stage)
   stage.stand(

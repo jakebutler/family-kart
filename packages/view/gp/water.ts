@@ -151,8 +151,8 @@ void main() {
     float big = tex(q * 0.0036 + uTime * vec2(0.0024, 0.001));
     float mid = tex(q * 0.0105 - uTime * vec2(0.001, 0.0032));
     float body = big * 0.62 + mid * 0.3 + tex(q * 0.034 + uTime * 0.005) * 0.08 - (1.0 - k) * 0.42;
-    float low = 0.3 + v * 0.22;
-    a = smoothstep(low, low + 0.2, body) * smoothstep(0.0, 0.2, k) * 0.9;
+    float low = 0.24 + v * 0.22;
+    a = smoothstep(low, low + 0.34, body) * smoothstep(0.0, 0.2, k) * 0.9;
     // Karts that fly through it still see where they go.
     a *= smoothstep(5.0, 34.0, distance(cameraPosition, vPlace)) * (1.0 - uUnder);
     float crown = smoothstep(low, low + 0.36, body);

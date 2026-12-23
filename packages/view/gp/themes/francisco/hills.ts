@@ -33,12 +33,18 @@ function row(
     if (taken.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 7.7)) continue
     const near = stage.land.nearest(at.x, at.z)
     if (near.d < 6.5) continue
+    // With no neighbour before it, drivers see the wall on that side.
+    const open = !taken.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 9.4)
     taken.push([at.x, at.z])
     const seed = s * 1.37 + side * 31
     stage.land.cast(at.x, at.z, 6, 6, 0.3)
     const c = CROSSINGS.find((c) => Math.abs(s - c) < 19)
     const sides = c ? Math.sign(s - c) * side : 0
-    stage.stand(at, (b, far) => victorian(b, far, seed, { sides }))
+    stage.stand(at, (b, far) => {
+      victorian(b, far, seed, { sides })
+      if (open && !sides)
+        bareWalls(b, seed, storeysOf(seed), (turn) => turn === 2 - side)
+    })
   }
 }
 

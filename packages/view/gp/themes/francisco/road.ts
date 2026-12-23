@@ -164,10 +164,12 @@ export function look(): (p: GpSample) => Look {
     line: null,
     shoulder: (p, side) => pick(MOSS, p.i * 3 + side),
   }
+  // The end of the lane lies in the shade of the tower.
+  const under: Look = { ...crooked, glow: 0.12 }
   // Every storey of the tower has boards of its own. No daylight meets them.
   const boards = STOREYS.map((f): Look => ({
     kind: f.key === 'sky' ? KIND.plain : KIND.wood,
-    glow: 0.12,
+    glow: f.glow ?? 0.12,
     paint: (p, u, k) => {
       if (p.s >= hall[0] - 4 && p.s <= hall[1] + 4 && k < 2)
         // Straw mats where the wrestlers live, with a dark hem.
@@ -232,7 +234,8 @@ export function look(): (p: GpSample) => Look {
     if (s < 96) return plaza
     if (s < 200) return mall
     if (s < 414) return s >= 340 ? curve : hills
-    if (s < FOOT) return crooked
+    if (s < 464) return crooked
+    if (s < FOOT) return under
     if (s < CROWN + 2) return boards[STOREYS.indexOf(storeyAt(s))]
     if (s < lip + 2) return roof
     if (s < 1212) return pond
