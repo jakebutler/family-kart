@@ -182,7 +182,8 @@ export class GpWorld {
     this.water = buildWater(stage, theme, sightOf(track.key)?.water)
     this.sky = buildSky(this.mix, theme.sky.horizon)
     yield 'water'
-    this.hazards = stageCast(track, theme.cast(stage, phone))
+    const cast = theme.cast(stage, phone)
+    this.hazards = stageCast(track, 'next' in cast ? yield* cast : cast)
     yield 'cast'
     this.pickups = buildPickups(track, phone, this.holiday)
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)

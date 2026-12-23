@@ -15,6 +15,7 @@ import type { GpCaps } from './quality'
 import type { Shells } from './shells'
 import type { LapSky } from './sky'
 import type { Stage } from './stage'
+import type { Steps } from './steps'
 import type { Sheet } from './water'
 
 /** How a stretch of road is painted. */
@@ -194,8 +195,8 @@ export type Theme = {
   festive?: Act
   /** The parts of hazards that stand still: rails, vents, posts. */
   fixtures?: Act
-  /** Everything that moves: hazards, animals, traffic. */
-  cast(stage: Stage, phone: boolean): Cast
+  /** Everything that moves: hazards, animals, traffic. In steps if it is long. */
+  cast(stage: Stage, phone: boolean): Cast | Steps<Cast>
   water?: {
     /** Metres of water past the road's edge. 1.6 if not given. */
     wide?(s: number, side: number): number
