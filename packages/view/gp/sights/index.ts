@@ -7,6 +7,8 @@ import type { CourseSight } from '../sight'
  */
 export const SIGHTS: Record<string, () => Promise<CourseSight>> = {
   falls: async () => (await import('./falls')).falls,
+  francisco: async () => (await import('./francisco')).francisco,
   lindsay: async () => (await import('./lindsay')).lindsay,
+  rosemary: async () => (await import('./rosemary')).rosemary,
   segundo: async () => (await import('./segundo')).segundo,
 }
