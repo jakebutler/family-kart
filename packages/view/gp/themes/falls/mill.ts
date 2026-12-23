@@ -250,6 +250,7 @@ function deck(b: Bag, far: boolean, wide: number, seed: number) {
         false,
       )
       b.tube('#edc88f', x, y, long, r, x, y, long + 0.03, r, n)
+      b.tube('#edc88f', x, y, -long, r * 1.06, x, y, -long - 0.03, r, n)
       if (!far)
         b.tube(
           '#b9834f',
