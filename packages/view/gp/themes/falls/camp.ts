@@ -53,7 +53,7 @@ function logs(
 
 /** Steve built this. Mary fixed it. A log cabin with a wide porch. */
 export function cabin(b: Bag, far: boolean) {
-  footing(b, 13.6, 13, 4, 0, 1.6)
+  footing(b, 13.6, 13, 8, 0, 1.6)
   const n = 7
   const r = 0.28
   logs(b, far, -5.6, 5.6, 0.3, 3, n, r)

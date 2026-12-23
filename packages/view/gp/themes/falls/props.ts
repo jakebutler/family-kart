@@ -1,9 +1,11 @@
-import { reach } from '../../land'
-import { balloon, fan, gable, LAMP, stand, windows } from '../../kit'
+import { balloon, fan, gable, LAMP, windows } from '../../kit'
 import { type Bag, hash, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
 import type { Clearing } from '../../theme'
+import { bridge } from './bridge'
+import { mill } from './mill'
 import { street } from './street'
+import { valley } from './valley'
 import { woodland } from './woodland'
 
 /** Keeps the trees off every building. */
@@ -28,12 +30,13 @@ export const CLEARINGS: Clearing[] = [
   { s: 742, lat: -36, r: 14 },
   { s: 790, lat: -34, r: 20 },
   { s: 812, lat: -34, r: 20 },
-  { s: 994, lat: -20, r: 11 },
   { s: 1040, lat: 22, r: 12 },
-  { s: 1040, lat: -20, r: 10 },
-  { s: 1084, lat: -28, r: 13 },
-  { s: 1146, lat: 26, r: 15 },
-  { s: 1166, lat: 26, r: 15 },
+  { s: 1130, lat: 24, r: 16 },
+  { s: 1150, lat: 24, r: 16 },
+  { s: 1168, lat: 24, r: 16 },
+  { s: 1130, lat: -22, r: 13 },
+  { s: 1150, lat: -22, r: 13 },
+  { s: 1168, lat: -22, r: 13 },
 ]
 
 function logPile(b: Bag, far: boolean) {
@@ -90,84 +93,6 @@ function lodge(b: Bag, far: boolean) {
   b.kind = KIND.plain
 }
 
-function wheelHouse(b: Bag, far: boolean) {
-  b.box('#a4623c', 0, 3, 0, 10, 6, 8)
-  b.foot = 1
-  gable(b, '#7a4638', 5.9, 11.4, 9.2, 3)
-  b.foot = 0.8
-  windows(b, -2.6, 2.6, 3.4, 4.02, 2, 1.5, 1.5)
-  // The wheel stands on the road side.
-  b.kind = KIND.wood
-  const n = far ? 6 : 12
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2
-    const c = Math.cos(a)
-    const s = Math.sin(a)
-    b.box('#8a5a34', c * 3, 2.8 + s * 3, 5.3, 1.75 * (12 / n), 0.3, 1.3, {
-      z: a + Math.PI / 2,
-    })
-    if (!far)
-      b.box('#6e4630', c * 1.5, 2.8 + s * 1.5, 5.3, 3, 0.2, 0.2, { z: a })
-  }
-  b.tube('#54606f', 0, 2.8, 4, 0.34, 0, 2.8, 6.2, 0.34, 7)
-  b.kind = KIND.plain
-}
-
-/** The road runs through this open-sided saw shed. Local -z is ahead. */
-function sawShed(b: Bag, far: boolean, half: number) {
-  const w = half + 1.5
-  b.kind = KIND.wood
-  for (const z of [-10, -3.4, 3.4, 10])
-    for (const x of [-w, w]) {
-      b.box('#8a5232', x, 3.1, z, 0.6, 7.6, 0.6)
-      if (far) continue
-      b.box('#9c6240', x * 0.87, 6, z, 2.6, 0.3, 0.3, { z: x > 0 ? 0.8 : -0.8 })
-    }
-  for (const z of [-10, -3.4, 3.4, 10])
-    b.box('#9c6240', 0, 6.9, z, w * 2 + 0.8, 0.5, 0.5)
-  b.kind = KIND.plain
-  b.foot = 1
-  gable(b, '#b7452f', 7.1, w * 2 + 3, 24, 3.6)
-  b.box('#5a6b86', 0, 10.8, 0, 1.4, 0.4, 24.4)
-  b.foot = 0.8
-  b.box('#c9663f', 0, 8.3, 10.6, w * 1.4, 2.2, 0.3)
-  if (far) return
-  for (const z of [-7, 0, 7]) {
-    b.glow = 1
-    b.box('#fff1b8', 0, 6.5, z, 1.3, 0.28, 1.3)
-    b.glow = 0
-  }
-}
-
-function lumber(b: Bag) {
-  b.kind = KIND.wood
-  for (let j = 0; j < 4; j++) {
-    b.box(j % 2 ? '#e8c58a' : '#dcb374', 0, 0.35 + j * 0.62, 0, 3.4, 0.5, 6)
-    b.box('#8f5a33', 0, 0.06 + j * 0.62, 1.6, 3.4, 0.12, 0.3)
-  }
-  b.kind = KIND.plain
-}
-
-function barn(b: Bag, far: boolean) {
-  b.box('#c8432f', 0, 3, 0, 11, 6, 15)
-  b.foot = 1
-  for (const s of [-1, 1]) {
-    b.box('#5a6b86', s * 4.7, 7.1, 0, 4, 0.3, 16, { z: -s * 1.02 })
-    b.box('#5a6b86', s * 1.9, 9.2, 0, 4.4, 0.3, 16, { z: -s * 0.42 })
-  }
-  b.box('#c8432f', 0, 7.2, 0, 7.6, 2.8, 14.8)
-  b.foot = 0.8
-  b.box('#fff3dc', 0, 2.2, 7.54, 4.6, 4.4, 0.12)
-  b.box('#a5321f', 0, 2.1, 7.6, 4, 4, 0.12)
-  if (!far) {
-    b.box('#fff3dc', 0, 2.1, 7.68, 5.2, 0.3, 0.08, { z: 0.78 })
-    b.box('#fff3dc', 0, 2.1, 7.68, 5.2, 0.3, 0.08, { z: -0.78 })
-    windows(b, 0, 0, 7, 7.42, 1, 1.3, 1.3)
-  }
-  b.tube('#cfd6dd', 9, -0.3, -2, 2.4, 9, 10, -2, 2.4, far ? 7 : 11, false)
-  b.cone('#8f9bab', 9, 9.9, -2, 2.6, 2, far ? 7 : 11, 0, 0.8)
-}
-
 function engineWreck(b: Bag) {
   b.wet = 1
   b.kind = KIND.rock
@@ -203,46 +128,21 @@ export function build(stage: Stage) {
 
   street(stage)
   woodland(stage)
+  bridge(stage)
+  mill(stage)
+  valley(stage)
   let at = site(0, 0)
 
   over(0, 'FALLS GP', 'check', 7.2, 13, 2.7, '#e5382f')
   over(646, 'GLIDER LEAP', 'neon', 8.2, 12, 2.5, '#5b3a8f')
   over(176, 'TIMBER RUN', 'wood', 7, 10, 2.1, '#8a5232')
 
-  // Grandstands on both sides of the grid.
-  for (const [s, lat] of [
-    [1184, -18.5],
-    [1184, 18.5],
-    [6, 18.5],
-  ]) {
-    at = site(s, lat)
-    const base = s * 1.7 + lat
-    stand0(at, (b, far) => {
-      stand(b, far)
-      for (let row = 0; row < 4; row++)
-        for (let k = 0; k < 8; k++) {
-          if (far && (k + row) % 2) continue
-          fan(
-            b,
-            (k - 3.5) * 1.5 + hash(base + k + row) * 0.4,
-            0.5 + row * 0.5,
-            -row * 0.95,
-            base + row * 9 + k,
-            far,
-          )
-        }
-    })
-    land.cast(at.x, at.z, 7, 4, 0.4)
-  }
   // Groups at the fences.
   for (const [s, lat, many] of [
     [30, -14, 6],
     [108, -13.4, 5],
     [160, -13.2, 5],
     [398, -13, 4],
-    [1074, -13, 5],
-    [1120, 14, 5],
-    [1160, -13.6, 6],
   ])
     for (let k = 0; k < many; k++) {
       const q = site(s + (k - many / 2) * 2, lat + (hash(k + s) - 0.5))
@@ -298,78 +198,6 @@ export function build(stage: Stage) {
     b.home()
   }
 
-  at = site(994, -18)
-  stand0(at, wheelHouse)
-  land.cast(at.x, at.z, 6, 5, 0.4)
-  const shed = track.samples[524]
-  plot.at(shed.s).forEach((b, level) => {
-    b.place(shed.x, shed.y, shed.z, shed.yaw)
-    sawShed(b, level === 1, reach(shed, 1))
-    b.home()
-    b.kind = KIND.plain
-  })
-  for (const lat of [-7, 0, 7])
-    for (const ds of [-8, 0, 8]) {
-      const p = track.samples[524 + ds / 2]
-      land.cast(p.x - p.nx * lat, p.z - p.nz * lat, 6, 0, 0.32)
-    }
-  signs.add(
-    'SNOQUALMIE MILL CO',
-    'wood',
-    shed.x - Math.sin(shed.yaw) * 10.9,
-    shed.y + 8.3,
-    shed.z + Math.cos(shed.yaw) * 10.9,
-    shed.yaw,
-    10,
-    1.8,
-    false,
-  )
-  for (const [s, lat] of [
-    [1026, 15],
-    [1068, 14],
-    [1064, -14.5],
-  ])
-    stand0(site(s, lat), lumber, 1.05, Math.PI / 2)
-
-  at = site(1084, -28)
-  stand0(at, barn, 1.05, 0.3)
-  land.cast(at.x, at.z, 9, 6, 0.4)
-  // Rows of tulips in the valley.
-  for (let row = 0; row < 7; row++) {
-    const tone = [
-      '#ff5d73',
-      '#ffd23f',
-      '#ff8fc2',
-      '#fff3dc',
-      '#b57bff',
-      '#ff7a3d',
-      '#ff5d73',
-    ][row]
-    for (let s = 1130; s < 1180; s += 4) {
-      const q = site(s, 16 + row * 2.6)
-      const r = site(s + 4, 16 + row * 2.6)
-      plot.both(q.s, (b) => {
-        b.kind = KIND.leaf
-        b.sway = 0.03
-        b.phase = hash(row + s)
-        b.tube(
-          tone,
-          q.x,
-          q.y + 0.35,
-          q.z,
-          0.62,
-          r.x,
-          r.y + 0.35,
-          r.z,
-          0.62,
-          4,
-          false,
-        )
-        b.sway = 0
-        b.kind = KIND.plain
-      })
-    }
-  }
   for (const [s, lat, up, k] of [
     [1106, 58, 24, 0],
     [610, -62, 58, 1],

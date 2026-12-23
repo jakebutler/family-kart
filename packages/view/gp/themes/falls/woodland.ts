@@ -33,8 +33,8 @@ import {
 import { BAYS, POND } from './ground'
 import { GOLD, RED, shopSign, spot, sub } from './parts'
 
-/** Steve and Mary live here, across the pond from the trestle. */
-export const CABIN = { x: 343, z: -93, yaw: 0.95 }
+/** Steve and Mary live here, straight ahead of everyone on the trestle. */
+export const CABIN = { x: 342, z: -57, yaw: 1.42 }
 
 /** A point given in a building's own frame. */
 export const from = (at: Site, x: number, y: number, z: number) => {
@@ -150,7 +150,7 @@ export function woodland(stage: Stage) {
   )
 
   // ---- Steve and Mary's -----------------------------------------------------------
-  const home = spot(stage, CABIN.x, CABIN.z, CABIN.yaw, 2.1)
+  const home = spot(stage, CABIN.x, CABIN.z, CABIN.yaw, 4.9)
   stage.stand(home, cabin, 1.15)
   letter(home, "STEVE & MARY'S", 6.1, 7.85, 7.2, 1.55, wood)
   stage.stand(from(home, -2.6, 0.45, 9.8), steve, 1.5)
@@ -189,8 +189,8 @@ export function woodland(stage: Stage) {
   stage.lamp(from(home, 4, 0, 9), '#ffcf8a', 15, 1.3, 3.4)
   stage.lamp(from(home, 13, 0, 5), '#ffcf8a', 9, 0.9, 3)
   // Their own landing on the pond.
-  stage.stand(spot(stage, 317, -80, 1.23, POND.y), dock)
-  stage.lamp(spot(stage, 314, -79, 0, POND.y), '#ffcf8a', 13, 1.1, 2.6)
+  stage.stand(spot(stage, 311, -69, 1.3, POND.y), dock)
+  stage.lamp(spot(stage, 308, -68, 0, POND.y), '#ffcf8a', 13, 1.1, 2.6)
   stage.stand(spot(stage, 279, -76, 0.3, POND.y - 0.3), (b, far) =>
     beaverDam(b, far, 13),
   )
@@ -209,8 +209,8 @@ export function woodland(stage: Stage) {
     1.1,
   )
   stage.notice(
-    428,
-    -8.6,
+    407,
+    -10.6,
     'COOKIES: NEXT CABIN',
     5,
     1.25,
@@ -219,22 +219,9 @@ export function woodland(stage: Stage) {
   )
   stage.notice(500, 7.6, 'ELK CROSSING', 4, 1.15)
   // The fire look-out sees everything but the next bend.
-  const post = spot(stage, 350, -42, 0.8)
+  const post = spot(stage, 350, -80, 1.1)
   stage.stand(post, lookout)
   stage.lamp(post, '#ffcf8a', 18, 1.2, 12.6)
-  // Lamps along the trestle hang from its posts.
-  for (let i = 0; i < 6; i++) {
-    const s = 424 + i * 17
-    const side = i % 2 ? 1 : -1
-    const p = stage.sample(s)
-    const at = stage.onRoad(s, side * (reach(p, side) + 0.35))
-    const place = {
-      ...at,
-      yaw: at.yaw + (side < 0 ? -Math.PI / 2 : Math.PI / 2),
-    }
-    stage.stand(place, lantern, 1.05)
-    stage.lamp(from(place, 0, 0, 1), '#ffc877', 15, 1.2, 3.1)
-  }
 
   // ---- Switchback -------------------------------------------------------------------
   for (const [n, model, text] of [
