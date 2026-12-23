@@ -63,7 +63,7 @@ function open(sheet: Sheet, stage: Stage) {
   const hole = channel(stage)
   const faces = T.ShapeUtils.triangulateShape(rim, [hole])
   const all = [...rim, ...hole].map((p) => add(p.x, p.y))
-  for (const [a, b, c] of faces) sheet.idx.push(all[a], all[b], all[c])
+  for (const [a, b, c] of faces) sheet.idx.push(all[a], all[c], all[b])
   sheet.cut()
 }
 

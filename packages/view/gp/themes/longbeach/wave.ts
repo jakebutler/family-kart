@@ -219,50 +219,7 @@ export function wave(stage: Stage) {
           50 + k,
         )
     }
-    // The wall of water that the last of the road hangs over.
-    const p = at(W1)
-    const low = -p.y - 0.6
-    const fringe: P2[] = [
-      [-46, low],
-      [-24, 6],
-      [-15, 0],
-      [-9.6, -0.2],
-      [0, -0.2],
-      [9.6, -0.2],
-      [12, -3],
-      [18, low * 0.7],
-      [24, low],
-    ]
-    const h = Math.hypot(p.nx, p.nz) || 1
-    const ahead = (d: number) =>
-      [(Math.sin(p.yaw) * d) / h, (-Math.cos(p.yaw) * d) / h] as const
-    const rows = [
-      [0, 1],
-      [1.5, 0.62],
-      [4.5, 0.25],
-      [9, 0],
-    ].map(([d, u]) =>
-      fringe.map(([lat, up]) => {
-        const o = lay(p, [lat, low + (up - low) * u])
-        const [dx, dz] = ahead(d)
-        return [o[0] + dx, o[1], o[2] + dz] as const
-      }),
-    )
-    for (let j = 0; j + 1 < rows.length; j++)
-      for (let i = 0; i + 1 < fringe.length; i++) {
-        const c = blendInk(
-          j === 0 ? '#e9fffb' : MID,
-          j === 2 ? '#e9fffb' : DEEP,
-          hash2(i, j * 3) * 0.8,
-        )
-        const v = [
-          rows[j][i],
-          rows[j][i + 1],
-          rows[j + 1][i],
-          rows[j + 1][i + 1],
-        ].map((o) => b.vert(o[0], o[1], o[2], c, 0.9 + hash2(i, j) * 0.2))
-        b.quad(v[0], v[1], v[2], v[3])
-      }
+    mouth(b, at(W1))
   }
   // Each stretch of road keeps its own piece, so that only near ones are drawn.
   for (const level of [0, 1]) {
@@ -273,6 +230,110 @@ export function wave(stage: Stage) {
   foam(stage)
 }
 
+/**
+ * The end of the wave: white water between the hollow and the outside, then a
+ * wall that falls to the sea below the last of the road.
+ */
+function mouth(b: Bag, p: GpSample) {
+  const low = -p.y - 0.6
+  const outer: P2[] = [
+    [-60, low],
+    [-38, 3.6],
+    [-24, 8],
+    [-17, 13.6],
+    [-10.6, 17.2],
+    [-4, 18.4],
+    [2.4, 17.7],
+    [7.4, 15.6],
+    [11, 12],
+    [12.6, 7.6],
+  ]
+  const along = (list: readonly P2[], u: number) => {
+    const at = u * (list.length - 1)
+    const i = Math.min(list.length - 2, Math.floor(at))
+    return mix(list[i], list[i + 1], at - i)
+  }
+  const h = Math.hypot(p.nx, p.nz) || 1
+  const put = (q: P2, ahead: number): [number, number, number] => {
+    const o = lay(p, q)
+    return [
+      o[0] + (Math.sin(p.yaw) * ahead) / h,
+      o[1],
+      o[2] - (Math.cos(p.yaw) * ahead) / h,
+    ]
+  }
+  const patch = (
+    rows: [number, number, number][][],
+    tone: (j: number, i: number) => readonly [string, string, number],
+    glow = 0,
+  ) => {
+    for (let j = 0; j + 1 < rows.length; j++)
+      for (let i = 0; i + 1 < rows[j].length; i++) {
+        const c = blendInk(...tone(j, i))
+        b.glow = glow
+        const v = [
+          rows[j][i],
+          rows[j][i + 1],
+          rows[j + 1][i],
+          rows[j + 1][i + 1],
+        ].map((o) =>
+          b.vert(o[0], o[1], o[2], c, 0.9 + hash2(i * 3.1, j) * 0.18),
+        )
+        b.quad(v[0], v[1], v[2], v[3])
+        b.glow = 0
+      }
+  }
+  const N = 18
+  patch(
+    [0, 0.4, 1].map((w) =>
+      Array.from({ length: N + 1 }, (_, i) => {
+        const u = i / N
+        return put(
+          mix(along(FACE, u), along(outer, u), w),
+          Math.sin(w * 3) * 1.6,
+        )
+      }),
+    ),
+    (j, i) => [j ? MID : '#e9fffb', PALE, hash2(i, j) * 0.7],
+    0.08,
+  )
+  const top: P2[] = [
+    [-60, low],
+    [-34, low * 0.5],
+    [-9.6, -0.3],
+    [-3.2, -0.12],
+    [3.2, -0.12],
+    [9.6, -0.3],
+    [13, low * 0.2 - 0.6],
+    [17, low * 0.6],
+    [22, low],
+  ]
+  patch(
+    [
+      [0, 1],
+      [1.2, 0.7],
+      [4, 0.34],
+      [9, 0.06],
+      [13, 0],
+    ].map(([d, u]) =>
+      top.map(([lat, up], i) =>
+        put(
+          [lat * (1 + d * 0.006), low + (up - low) * u],
+          d + hash(i) * 1.4 * (d ? 1 : 0),
+        ),
+      ),
+    ),
+    (j, i) =>
+      j === 0 || j === 3
+        ? ['#f2fffc', PALE, hash2(i, j) * 0.6]
+        : [
+            MID,
+            hash2(i * 1.3, j) > 0.7 ? '#d8f8f4' : DEEP,
+            0.4 + hash2(i, j) * 0.4,
+          ],
+  )
+}
+
 /** Foam boils along the lip, round the mouth and at the foot. */
 function foam(stage: Stage) {
   const at = (s: number) => between(stage, s)
@@ -281,10 +342,10 @@ function foam(stage: Stage) {
     const o = lay(p, q)
     stage.plot.at(s).forEach((b, level) => {
       if (near && level) return
-      b.kind = MAT.foam
+      b.kind = MAT.plain
       b.sway = 0.5
       b.phase = hash(seed)
-      b.glow = 0.12
+      b.glow = 0.2
       b.lump(
         hash(seed * 3) > 0.35 ? '#ffffff' : '#dcfbf7',
         o[0],
@@ -314,12 +375,7 @@ function foam(stage: Stage) {
     const u = (k / 22) * 11
     const i = Math.min(10, Math.floor(u))
     const [lat, up] = mix(face(W1, i), face(W1, i + 1), u - i)
-    const [bl, bu] = mix(
-      back(W1, 7 - Math.min(7, (i * 7) >> 3)),
-      [lat, up],
-      0.7,
-    )
-    puff(W1 - 0.4, [bl, bu], 1.3 + hash(k * 7) * 0.8, 200 + k)
+    puff(W1 - 0.2, [lat, up], 0.6 + hash(k * 7) * 0.8, 200 + k)
   }
 }
 

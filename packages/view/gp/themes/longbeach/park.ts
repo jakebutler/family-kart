@@ -1,0 +1,568 @@
+import { fan } from '../../kit'
+import { type Bag, hash, ink } from '../../mesh'
+import { ball, lathe } from '../../shapes'
+import type { Stage } from '../../stage'
+import { broadleaf, bungalow, palm, stall, umbrella } from '../../town'
+import { bentsOf, roomIn } from './coaster'
+import { BOWL } from './ground'
+import {
+  bar,
+  BUTTER,
+  CHROME,
+  CORAL,
+  CREAM,
+  lookNeon,
+  MAT,
+  NAVY,
+  off,
+  PINK,
+  RED,
+  some,
+  spot,
+  TURQ,
+  WHITE,
+} from './kit'
+import { carrot } from './jojo'
+import { neon } from './shops'
+import { bulb, lattice, trough } from './timber'
+
+/** Where Jojo sits in person, metres east and north of the start. */
+export const JOJO = { x: -34, n: 71, face: 20, size: 3.5 }
+export const CAROUSEL = { x: -36, n: 40 }
+export const SWING = { x: -60, n: 24 }
+
+export function tent(
+  b: Bag,
+  far: boolean,
+  r: number,
+  colors: readonly [string, string],
+  h = 2.6,
+) {
+  const n = far ? 8 : 16
+  const tone = (_: number, k: number) => colors[far ? k % 2 : (k >> 1) % 2]
+  lathe(
+    b,
+    tone,
+    0,
+    0,
+    0,
+    [
+      [r, 0],
+      [r, h],
+    ],
+    n,
+  )
+  lathe(
+    b,
+    tone,
+    0,
+    h,
+    0,
+    [
+      [r * 1.12, -0.1],
+      [r * 0.5, r * 0.42],
+      [0.1, r * 0.95],
+    ],
+    n,
+  )
+  b.tube(CREAM, 0, h + r * 0.9, 0, 0.07, 0, h + r * 0.95 + 1.6, 0, 0.05, 4)
+  b.sway = 0.3
+  b.box(colors[0], 0.55, h + r * 0.95 + 1.25, 0, 1.1, 0.6, 0.05)
+  b.sway = 0
+  if (far) return
+  b.box('#5a3a2a', 0, 1.1, r - 0.05, 1.5, 2.2, 0.3)
+}
+
+/** A cart of popcorn, floss or taffy. */
+export function cart(b: Bag, far: boolean, color: string, goods: string) {
+  b.kind = MAT.gloss
+  b.box(color, 0, 1, 0, 2, 0.9, 1.1)
+  b.kind = MAT.glass
+  b.box('#ffe2a0', 0, 1.95, 0, 1.8, 1, 0.95)
+  b.kind = MAT.plain
+  ball(b, goods, 0, 1.75, 0, 0.75, 0.55, far ? 5 : 8, far ? 3 : 5)
+  b.box(color, 0, 2.55, 0, 2.2, 0.2, 1.3)
+  b.box(BUTTER, 0, 2.72, 0, 1.5, 0.18, 0.9)
+  if (far) return
+  for (const x of [-0.75, 0.75])
+    for (const z of [-0.6, 0.6])
+      b.tube('#39424f', x, 0.42, z - 0.05, 0.42, x, 0.42, z + 0.05, 0.42, 9)
+}
+
+/** One of the ten pins in the middle of the bowl. */
+export function pin(b: Bag, far: boolean) {
+  b.kind = MAT.gloss
+  lathe(
+    b,
+    (j) => (j === 6 || j === 8 ? RED : WHITE),
+    0,
+    0,
+    0,
+    [
+      [0.62, 0],
+      [0.95, 0.9],
+      [1.18, 2.3],
+      [1.1, 3.4],
+      [0.72, 4.7],
+      [0.5, 5.5],
+      [0.46, 5.75],
+      [0.47, 5.95],
+      [0.5, 6.15],
+      [0.55, 6.35],
+      [0.72, 7],
+      [0.66, 7.5],
+      [0.34, 7.9],
+      [0, 8],
+    ].map(([r, h]) => [r * 1.12, h] as const),
+    far ? 7 : 12,
+  )
+  b.kind = MAT.plain
+}
+
+export function park(stage: Stage) {
+  const { plot, signs } = stage
+  const free = roomIn(stage)
+  // The Bunny Hops: hills of timber that end as a bridge over the street.
+  lattice(stage, bentsOf(stage, 570, 632, 5), { free, posts: 3, spread: 1.06 })
+  trough(stage, 568, 632, '#ff9ec2', '#d9b892')
+  for (let s = 572; s < 632; s += 4) {
+    const p = stage.sample(s)
+    for (const side of [-1, 1]) {
+      const [x, y, z] = off(
+        p,
+        side * ((side < 0 ? p.leftW : p.rightW) + 0.75),
+        1.5,
+      )
+      plot.both(s, (b) => {
+        b.glow = 1
+        bulb(b, (s / 4) % 2 ? '#ff7ac0' : '#ffd36b', x, y, z, 0.2)
+        b.glow = 0
+      })
+    }
+  }
+  gate(stage)
+
+  // Things to do between the street and the bowl.
+  const tents: [number, number, number, [string, string]][] = [
+    [-52, 48, 4.4, [CORAL, WHITE]],
+    [-26, 24, 3.8, [TURQ, WHITE]],
+    [-47, 8, 5, [BUTTER, WHITE]],
+    [-28, 4, 3.4, ['#8a6fd0', WHITE]],
+    [-74, 6, 4, [RED, CREAM]],
+    [-134, 96, 4.4, [TURQ, CREAM]],
+    [-146, 40, 5, [CORAL, CREAM]],
+    [-38, 128, 4.6, [BUTTER, CORAL]],
+  ]
+  for (const [x, n, r, c] of tents) {
+    const at = spot(stage, x, n, { face: x > -100 ? 60 : 90 })
+    stage.stand(at, (b, far) => tent(b, far, r, c))
+    stage.land.cast(at.x, at.z, r * 1.1, 2, 0.35)
+    stage.lamp(at, c[0], r * 2.6, 0.9, 4)
+  }
+  const carts: [number, number, string, string, number][] = [
+    [-27, 34, RED, '#fff3c9', 90],
+    [-24, 50, '#ff9ec2', '#ffd1e4', 90],
+    [-45, 58, TURQ, '#ffe9b0', 40],
+    [-46, 82, RED, '#fff3c9', 0],
+    [-52, 36, BUTTER, '#ffd1e4', 180],
+  ]
+  for (const [x, n, c, g, face] of carts) {
+    const at = spot(stage, x, n, { face })
+    stage.stand(at, (b, far) => cart(b, far, c, g), 1.25)
+    stage.lamp(at, '#ffd48a', 8, 0.9, 3)
+  }
+  for (const [i, [x, n]] of (
+    [
+      [-21, 12],
+      [-21.5, 30],
+      [-23, 62],
+      [-39, 14],
+      [-60, 44],
+      [-62, 6],
+    ] as const
+  ).entries())
+    stage.stand(spot(stage, x, n, { face: 70 + i * 30 }), (b, far) =>
+      stall(
+        b,
+        far,
+        some([CORAL, TURQ, RED, '#8a6fd0'], i),
+        WHITE,
+        some([BUTTER, '#ff9ec2'], i),
+      ),
+    )
+  ride(stage)
+  crowds(stage)
+  greens(stage)
+  bowl(stage)
+  // Warnings nobody heeds.
+  signs.picture(
+    'round',
+    2,
+    round,
+    ...sideOf(stage, 101, -11.8, 3.6),
+    7.2,
+    3.6,
+    { back: true },
+  )
+  post(stage, 101, -11.8, 2)
+  signs.add(
+    'PLEASE DO NOT FEED JOJO',
+    'wood',
+    ...sideOf(stage, 560, 11.6, 3.3),
+    9.6,
+    1.7,
+  )
+  signs.add('HE HAS EATEN', 'warn', ...sideOf(stage, 560, 11.6, 1.75), 5.6, 1.2)
+  post(stage, 560, 11.6, 3)
+}
+
+/** Position and direction of a board that drivers at `s` read. */
+export function sideOf(
+  stage: Stage,
+  s: number,
+  lat: number,
+  up: number,
+): [number, number, number, number] {
+  const p = stage.sample(s)
+  const [x, , z] = off(p, lat)
+  return [x, p.y + up, z, p.yaw]
+}
+
+export function post(stage: Stage, s: number, lat: number, half: number) {
+  const p = stage.sample(s)
+  const [x, , z] = off(p, lat)
+  const foot = Math.min(p.y, stage.land.height(x, z)) - 0.4
+  stage.plot.both(s, (b) => {
+    b.place(x, 0, z, p.yaw)
+    b.kind = MAT.wood
+    for (const k of [-half, half])
+      b.box(
+        '#8a5a36',
+        k,
+        (foot + p.y + 2.4) / 2,
+        -0.18,
+        0.3,
+        p.y + 2.4 - foot,
+        0.24,
+      )
+    b.kind = MAT.plain
+    b.home()
+  })
+}
+
+/** The way in to the coaster, below the bridge. */
+function gate(stage: Stage) {
+  const { plot, signs } = stage
+  const z = -84.6
+  signs.add(
+    'CYCLONE RACER',
+    lookNeon('#b3263c', '#ffd66b', '#fff4dc'),
+    0,
+    11.1,
+    z,
+    0,
+    15,
+    3.2,
+  )
+  plot.both(84, (b) => {
+    b.place(0, 0, z, 0)
+    b.kind = MAT.gloss
+    // Two towers with onion caps carry it.
+    for (const x of [-11.8, 11.8]) {
+      b.box(WHITE, x, 6.4, 0, 2, 13.2, 2)
+      b.box(CORAL, x, 1.2, 0, 2.3, 2.4, 2.3)
+      b.box(TURQ, x, 13.2, 0, 2.6, 0.5, 2.6)
+      lathe(
+        b,
+        TURQ,
+        x,
+        13.4,
+        0,
+        [
+          [0.9, 0],
+          [1.4, 0.8],
+          [1.1, 1.7],
+          [0.3, 2.5],
+          [0.06, 3.6],
+        ],
+        8,
+      )
+    }
+    b.box(WHITE, 0, 12.95, 0, 22, 0.5, 0.7)
+    b.box(WHITE, 0, 9.3, 0, 22, 0.4, 0.7)
+    b.kind = MAT.plain
+    neon(
+      b,
+      '#ffb03a',
+      [
+        [-7.7, 9.45, 0.3],
+        [-7.7, 12.75, 0.3],
+        [7.7, 12.75, 0.3],
+        [7.7, 9.45, 0.3],
+      ],
+      0.09,
+    )
+    b.home()
+  })
+  const [near] = plot.at(84)
+  for (let i = 0; i < 14; i++) {
+    near.glow = 1
+    bulb(
+      near,
+      i % 2 ? '#ffe08a' : '#ff7ac0',
+      -10.4 + i * 1.6,
+      13.5,
+      z + 0.2,
+      0.26,
+    )
+    near.glow = 0
+  }
+  for (const x of [-9, 0, 9])
+    stage.lamp({ x, y: 4, z: z + 3 }, '#ffb45a', 14, 1.5, 7)
+}
+
+/** The parts of the carousel and the swings that stand still. */
+function ride(stage: Stage) {
+  const c = spot(stage, CAROUSEL.x, CAROUSEL.n)
+  stage.stand(c, (b, far) => {
+    const n = far ? 8 : 16
+    lathe(
+      b,
+      (_, k) => (k % 2 ? CREAM : '#ff9ec2'),
+      0,
+      0,
+      0,
+      [
+        [7, 0],
+        [7, 0.5],
+        [0, 0.55],
+      ],
+      n,
+    )
+    lathe(
+      b,
+      (_, k) => (k % 2 ? CORAL : WHITE),
+      0,
+      5.2,
+      0,
+      [
+        [7.4, 0],
+        [4, 1.4],
+        [0.8, 3.4],
+        [0, 4.6],
+      ],
+      n,
+    )
+    lathe(
+      b,
+      (_, k) => (k % 2 ? BUTTER : TURQ),
+      0,
+      4.6,
+      0,
+      [
+        [7.4, 0],
+        [7.5, 0.7],
+      ],
+      n,
+    )
+    b.tube(BUTTER, 0, 0, 0, 1.4, 0, 5.4, 0, 1.4, far ? 6 : 10, false)
+    b.glow = 1
+    for (let k = 0; k < (far ? 6 : 16); k++) {
+      const a = (k / (far ? 6 : 16)) * Math.PI * 2
+      bulb(b, '#ffd36b', Math.cos(a) * 7.55, 4.6, Math.sin(a) * 7.55, 0.2)
+    }
+    b.glow = 0
+  })
+  stage.lamp(c, '#ffcf80', 14, 1.6, 4)
+  const w = spot(stage, SWING.x, SWING.n)
+  stage.stand(w, (b, far) => {
+    b.tube(TURQ, 0, 0, 0, 1, 0, 10, 0, 0.7, far ? 6 : 10)
+    lathe(
+      b,
+      CORAL,
+      0,
+      0,
+      0,
+      [
+        [5.4, 0],
+        [5.4, 0.35],
+        [0, 0.4],
+      ],
+      far ? 8 : 14,
+    )
+  })
+  stage.lamp(w, '#ff9ed6', 14, 1.4, 6)
+}
+
+function crowds(stage: Stage) {
+  for (let i = 0; i < 70; i++) {
+    const x = -56 + hash(i * 1.3) * 34
+    const n = 2 + hash(i * 2.7) * 56
+    if (Math.hypot(x - CAROUSEL.x, n - CAROUSEL.n) < 9) continue
+    if (Math.hypot(x - SWING.x, n - SWING.n) < 8) continue
+    const at = spot(stage, x, n, { face: hash(i) * 360 })
+    if (stage.land.nearest(at.x, at.z).d < 5) continue
+    stage.stand(at, (b, far) => fan(b, 0, 0, 0, i * 3.7, far))
+  }
+  // Around Jojo they stand in a half circle and look up.
+  for (let i = 0; i < 20; i++) {
+    const a = ((i / 19) * 150 - 75 + JOJO.face) * (Math.PI / 180)
+    const r = 9.4 + hash(i) * 1.4
+    const x = JOJO.x + Math.sin(a) * r
+    const n = JOJO.n + Math.cos(a) * r
+    const at = spot(stage, x, n, { face: (a * 180) / Math.PI + 180 })
+    if (stage.land.nearest(at.x, at.z).d < 1.2) continue
+    stage.stand(at, (b, far) => fan(b, 0, 0, 0, i * 9.1 + 4, far))
+  }
+}
+
+/** Palms, trees and little houses toward the town. */
+function greens(stage: Stage) {
+  const palms: [number, number][] = [
+    [-20, 18],
+    [-20, 44],
+    [-52, 60],
+    [-44, 26],
+    [-66, 14],
+    [-84, 8],
+    [-110, 6],
+    [-136, 20],
+    [-144, 62],
+    [-138, 82],
+    [-120, 108],
+    [-98, 108],
+    [-80, 112],
+    [-84, 132],
+    [-86, 160],
+    [-80, 186],
+    [-60, 204],
+    [-30, 206],
+    [-4, 202],
+    [-26, 140],
+    [-34, 150],
+    [-20, 116],
+  ]
+  for (const [i, [x, n]] of palms.entries()) {
+    const at = spot(stage, x, n, { face: i * 70 })
+    if (stage.land.nearest(at.x, at.z).d < 2.5) continue
+    stage.stand(at, (b, far) => palm(b, far, 9 + hash(i * 3) * 6, i * 1.7, 1.1))
+    stage.land.cast(at.x, at.z, 2.6, 6, 0.3)
+  }
+  const walls = [
+    '#ffd3b8',
+    '#bfe8d9',
+    '#ffe9ae',
+    '#bfe3f0',
+    '#ffc2c7',
+    '#f3e2c8',
+  ]
+  const roofs = ['#c8583f', '#b5503c', '#5d7f8f', '#d0694a']
+  let i = 0
+  for (let n = -4; n < 230; n += 21)
+    for (let x = -166; x > -262; x -= 24) {
+      i++
+      if (hash(i * 5.1) < 0.22) {
+        const at = spot(stage, x + hash(i) * 6, n + hash(i * 2) * 6)
+        stage.stand(at, (b, far) => broadleaf(b, far, 7 + hash(i) * 3, i))
+        continue
+      }
+      const at = spot(stage, x + hash(i) * 5, n + hash(i * 3) * 4, { face: 90 })
+      const o = {
+        wall: some(walls, i),
+        roof: some(roofs, i * 3),
+        door: some([TURQ, CORAL, NAVY], i),
+        seed: i,
+      }
+      stage.stand(at, (b, far) => bungalow(b, far, o), 1.15)
+      stage.land.cast(at.x, at.z, 6, 2, 0.3)
+    }
+}
+
+/** The middle of the bowl: a lane for giants. */
+function bowl(stage: Stage) {
+  const at = spot(stage, BOWL.x, BOWL.n, { s: 450 })
+  stage.stand(at, (b, far) => {
+    // A round of boards, with a painted star.
+    lathe(
+      b,
+      (j, k) => (j ? some(['#f1cf97', '#ebc386', '#e6b877'], k) : CORAL),
+      0,
+      0.1,
+      0,
+      [
+        [14, -1.4],
+        [13.6, 0.3],
+        [0, 0.34],
+      ],
+      far ? 12 : 24,
+    )
+    const c = ink('#e2413a')
+    if (!far)
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2
+        const v = [
+          b.vert(0, 0.47, 0, c),
+          b.vert(Math.cos(a - 0.6) * 4.4, 0.47, Math.sin(a - 0.6) * 4.4, c),
+          b.vert(Math.cos(a) * 11.4, 0.47, Math.sin(a) * 11.4, c),
+          b.vert(Math.cos(a + 0.6) * 4.4, 0.47, Math.sin(a + 0.6) * 4.4, c),
+        ]
+        b.tri(v[0], v[2], v[1])
+        b.tri(v[0], v[3], v[2])
+      }
+  })
+  stage.lamp(at, '#fff0c8', 26, 1.5, 9)
+  // Umbrellas and onlookers round the rim.
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + 0.3
+    const q = spot(
+      stage,
+      BOWL.x + Math.cos(a) * 16.4,
+      BOWL.n + Math.sin(a) * 16.4,
+      { s: 450, face: 90 - (a * 180) / Math.PI },
+    )
+    stage.stand(q, (b, far) => {
+      umbrella(b, far, some([CORAL, TURQ, BUTTER], k))
+      for (const x of [-0.8, 0.8]) fan(b, x, 0, 0.6, k * 5 + x, far)
+    })
+  }
+}
+
+function round(c: CanvasRenderingContext2D, w: number, h: number) {
+  c.fillStyle = '#fff4dc'
+  c.fillRect(0, 0, w, h)
+  c.strokeStyle = '#e2413a'
+  c.lineWidth = 12
+  c.strokeRect(8, 8, w - 16, h - 16)
+  c.fillStyle = '#22304f'
+  c.textAlign = 'left'
+  c.font = '900 58px "Barlow Condensed", Impact, sans-serif'
+  c.fillText('YOU MUST BE', 200, 78, 280)
+  c.fillStyle = '#e2413a'
+  c.font = '900 76px "Barlow Condensed", Impact, sans-serif'
+  c.fillText('THIS ROUND', 200, 150, 280)
+  c.fillStyle = '#22304f'
+  c.font = '900 58px "Barlow Condensed", Impact, sans-serif'
+  c.fillText('TO RIDE', 200, 212, 280)
+  const dot = (
+    color: string,
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    t = 0,
+  ) => {
+    c.fillStyle = color
+    c.beginPath()
+    c.ellipse(x, y, rx, ry, t, 0, 7)
+    c.fill()
+  }
+  const F = '#b98a5e'
+  for (const s of [-1, 1]) dot(F, 104 + s * 20, 52, 11, 34, s * 0.3)
+  dot(F, 104, 168, 78, 62)
+  dot('#f6e6cd', 104, 180, 52, 44)
+  dot(F, 104, 96, 46, 38)
+  for (const s of [-1, 1]) dot('#2b1d1a', 104 + s * 18, 92, 7, 6)
+  dot('#e8787a', 104, 106, 7, 5)
+}
+
+export { bar, carrot, CHROME, PINK }

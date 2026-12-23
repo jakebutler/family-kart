@@ -1,5 +1,6 @@
 import type { GpSample } from '../../../../gp/types'
 import { type Bag, hash, KIND } from '../../mesh'
+import type { SignLook } from '../../signs'
 import type { Site, Stage } from '../../stage'
 
 export const TURQ = '#2fc4bd'
@@ -53,6 +54,18 @@ export function off(
 ): [number, number, number] {
   return [p.x - p.nx * lat, p.y - p.ny * lat + up, p.z - p.nz * lat]
 }
+
+/** Colours of a sign that shines at night. */
+export const lookNeon = (
+  back: string,
+  edge: string,
+  text: string,
+): SignLook => ({
+  back,
+  edge,
+  ink: text,
+  lit: true,
+})
 
 export const some = <V>(list: readonly V[], n: number) =>
   list[Math.floor(hash(n) * list.length) % list.length]

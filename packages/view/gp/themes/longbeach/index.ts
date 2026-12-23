@@ -3,6 +3,9 @@ import { cast } from './cast'
 import { coaster } from './coaster'
 import { PLANK, ground, land, look, rail, spans, tones, verge } from './ground'
 import { foam, front } from './sea'
+import { park } from './park'
+import { pike } from './pike'
+import { row } from './row'
 import { ship } from './ship'
 import { sky } from './sky'
 import { wave } from './wave'
@@ -24,7 +27,10 @@ export const longbeach: Theme = {
   block: () => true,
   plant() {},
   build(stage) {
+    row(stage)
     coaster(stage)
+    park(stage)
+    pike(stage)
     ship(stage)
     wave(stage)
     stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63')
