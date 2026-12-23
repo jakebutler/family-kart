@@ -136,6 +136,8 @@ export function strike(
     const mid = p.y + full
     const near = Math.max(k.y + 0.2, Math.min(k.y + KART_TALL, mid))
     const dy = mid - near
+    // A kart on a raised lane passes over a ball on the road below.
+    if (dy <= -full) return
     if (dy < full) p.radius = Math.sqrt(full * full - dy * dy)
     else above = true
   }
