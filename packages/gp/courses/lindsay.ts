@@ -540,6 +540,9 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'drifter',
     cheer: 'Threaded it!',
     ouch: 'Boing!',
+    // Soft: it bounces a glider aside. A solid one would stop it in the air.
+    fx: 'push',
+    power: 9,
     s: 628,
     y: 20,
     wide: 26,

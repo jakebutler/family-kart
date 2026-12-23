@@ -140,6 +140,37 @@ describe('Lindsay, Citrus Crossing GP', () => {
       expect(looks(3).has(look)).toBe(true)
   })
 
+  it('bounces a glider off the drifting balloon without stopping it', () => {
+    setGpTrack(track)
+    let met = 0
+    for (let tick = 900; tick < 900 + 14 * 60; tick += 60) {
+      const race = startAt(track, tick)
+      const k = race.gp!.karts[0]
+      const lat = () => {
+        const p = hazardPoseLap(track, race.tick, true, 1, 'rally').find(
+          (p) => p.look === 'drifter',
+        )!
+        const [a, b] = [at(track, 628, 0), at(track, 628, 1)]
+        return p.active
+          ? (p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)
+          : null
+      }
+      const aim = lat()
+      if (aim === null) continue
+      put(track, k, 612, aim, 24)
+      k.y = 24
+      k.mode = 'glide'
+      let touched = false
+      for (let i = 0; i < 150; i++) {
+        stepGp(race, new Map([[0, { ...REST, gas: true }]]))
+        touched ||= race.gp!.events.some((e) => e.kind === 'bump')
+      }
+      if (touched) met++
+      expect(k.wrapS).toBeGreaterThan(660)
+    }
+    expect(met).toBeGreaterThan(2)
+  })
+
   it('takes four computer drivers round without a rescue', () => {
     setGpTrack(track)
     const race = createRace([0, 1, 2, 3], 5)
