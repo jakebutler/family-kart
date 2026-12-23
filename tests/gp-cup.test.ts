@@ -121,6 +121,8 @@ describe('Grand Prix Cup', () => {
     await race(cup, [400, 100, 200, 300])
     expect(cup.key).toBe('falls')
     expect(cup.table.map((s) => s.seat)).toEqual([1, 2, 3, 0])
+    // Nobody had a place before the first race, so nobody can have lost one.
+    expect(cup.table.map((s) => s.moved)).toEqual([0, 0, 0, 0])
     await race(cup, [100, 400, 200, 300])
     const top = cup.table[0]
     expect(top).toMatchObject({ seat: 2, total: 14, place: 1, moved: 1 })
