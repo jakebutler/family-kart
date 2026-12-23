@@ -9,13 +9,31 @@ import type {
 import { GP_ITEMS, type GpItemId } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { reach } from './land'
-import { MOTE, Particles, type MoteSpec } from './particles'
+import { Particles } from './particles'
 import type { GpCaps } from './quality'
 import { SHELL, type Shells } from './shells'
-import { FALLS } from './water'
-
-const TIER = ['#dfe8f2', '#49d6ff', '#ffa02e', '#ff5ce0']
-const PARTY = ['#ff5a4a', '#ffd24a', '#4ad0ff', '#7dff6a', '#d070ff']
+import {
+  BUBBLE,
+  CHIPS,
+  DUSTS,
+  FEATHER,
+  FIRE,
+  GLINT,
+  NIBBLE,
+  PAPER,
+  PARTY,
+  puff,
+  SMOKE,
+  SPARKS,
+  SPRAY,
+  STAR,
+  STEAM,
+  STREAMER,
+  VAPOR,
+  WIND,
+} from './motes'
+import type { Frame, Theme } from './theme'
+import { poolAt } from './water'
 
 const HIT: { [K in GpItemId]?: string } = {
   seeker: '#ff5a3a',
@@ -23,121 +41,6 @@ const HIT: { [K in GpItemId]?: string } = {
   jay: '#4d9aff',
   horn: '#fff27a',
 }
-
-const DUST: Record<string, string> = {
-  grass: '#a3c878',
-  dirt: '#c9a06c',
-  road: '#d5d8dc',
-  ice: '#e8f6ff',
-  water: '#e8ffff',
-  boost: '#ffd24a',
-}
-const puff = (
-  color: string,
-  size = 0.32,
-  life = 0.5,
-  alpha = 0.6,
-): MoteSpec => ({
-  kind: MOTE.puff,
-  color,
-  size,
-  life,
-  grow: 1.1,
-  fall: -0.5,
-  alpha,
-})
-const DUSTS = Object.fromEntries(
-  Object.entries(DUST).map(([k, c]) => [k, puff(c)]),
-)
-const SMOKE = puff('#eef1f5', 0.34, 0.45, 0.5)
-const STEAM: MoteSpec = {
-  ...puff('#f4f6f8', 0.8, 2.6, 0.75),
-  grow: 1.5,
-  fall: -0.8,
-  drag: 0.6,
-}
-const SPARKS = TIER.map((color): MoteSpec => ({
-  kind: MOTE.spark,
-  color,
-  size: 0.1,
-  life: 0.26,
-  fall: 12,
-  drag: 0.5,
-}))
-const SPRAY: MoteSpec = {
-  kind: MOTE.puff,
-  color: '#effcff',
-  size: 0.2,
-  life: 0.7,
-  grow: 0.35,
-  fall: 11,
-  drag: 0.6,
-  alpha: 0.9,
-}
-const MIST: MoteSpec = {
-  ...puff('#eaf7fb', 2.2, 2.2, 0.32),
-  grow: 1.6,
-  fall: -0.2,
-  drag: 0.5,
-}
-const VAPOR: MoteSpec = {
-  ...puff('#e9f4f6', 0.9, 0.9, 0.62),
-  grow: 1.4,
-  drag: 0.8,
-}
-const BUBBLE: MoteSpec = {
-  kind: MOTE.bubble,
-  color: '#d8ffff',
-  size: 0.13,
-  life: 1.1,
-  fall: -3.4,
-  drag: 1.4,
-  alpha: 0.95,
-}
-const WIND: MoteSpec = {
-  kind: MOTE.spark,
-  color: '#eaffff',
-  size: 0.07,
-  life: 0.35,
-  fall: 0,
-  drag: 0,
-  alpha: 0.6,
-}
-const GLINT: MoteSpec = {
-  kind: MOTE.star,
-  color: '#ffe27a',
-  size: 0.34,
-  life: 0.5,
-  grow: -0.4,
-  fall: 1,
-}
-const STAR = PARTY.map((color): MoteSpec => ({ ...GLINT, color, life: 0.45 }))
-const PAPER = PARTY.map((color): MoteSpec => ({
-  kind: MOTE.chip,
-  color,
-  size: 0.13,
-  life: 1.1,
-  fall: 7,
-  drag: 1.6,
-}))
-const STREAMER = PARTY.map((color): MoteSpec => ({
-  ...PAPER[0],
-  color,
-  size: 0.17,
-  life: 3.4,
-  fall: 1.7,
-}))
-const FEATHER: MoteSpec = {
-  kind: MOTE.chip,
-  color: '#7a5136',
-  size: 0.16,
-  life: 1.3,
-  fall: 2,
-  drag: 2.4,
-}
-const CHIPS: MoteSpec = { ...PAPER[0], color: '#d59b5c', size: 0.1, life: 0.8 }
-const FIRE: MoteSpec = { ...puff('#ff9a3d', 0.6, 0.45, 0.95), grow: 2.6 }
-const NIBBLE: MoteSpec = { ...SPARKS[2], size: 0.09, life: 0.2 }
 
 type Wave = {
   x: number
@@ -154,7 +57,13 @@ type Skid = { x: number; y: number; z: number; yaw: number; life: number }
 
 const chance = (rate: number, dt: number) => Math.random() < rate * dt
 
-export function buildFx(track: GpTrack, caps: GpCaps) {
+export function buildFx(
+  track: GpTrack,
+  caps: GpCaps,
+  theme: Theme,
+  decals: Decals,
+  shells: Shells,
+) {
   const motes = new Particles(caps.particles, caps.phone ? 110 : 240)
   const waves: Wave[] = []
   const skids: Skid[] = []
@@ -162,8 +71,7 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
   let skidAt = 0
   let lastTick = -1
   const old = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, swim: false }))
-  const pool = track.samples[Math.round((FALLS.s0 + FALLS.s1) / 4)]
-  const river = track.water[0]
+  const own = theme.fx?.({ track, caps, motes, decals, shells, chance })
 
   const wave = (
     x: number,
@@ -298,13 +206,7 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
     }
   }
 
-  function onKart(
-    k: GpKart,
-    dt: number,
-    t: number,
-    decals: Decals,
-    shells: Shells,
-  ) {
+  function onKart(k: GpKart, dt: number, t: number) {
     const last = old[k.seat]
     const v = Math.hypot(k.vx, k.vz)
     const sin = Math.sin(k.yaw)
@@ -343,7 +245,7 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
         k.vz * 0.4,
       )
     // Skimming or wading throws up spray.
-    const inRiver = k.wrapS > river.s0 && k.wrapS < river.s1
+    const inRiver = !!poolAt(track, k.wrapS)
     if (inRiver && Math.abs(k.y + 0.4) < 0.9 && v > 6 && chance(30, dt))
       motes.add(
         SPRAY,
@@ -465,15 +367,13 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
   function onHazard(
     p: GpHazardPose,
     dt: number,
-    t: number,
-    decals: Decals,
-    shells: Shells,
     karts: GpKart[],
+    frame: Frame,
   ) {
     let near = false
     for (const k of karts)
       if (Math.hypot(k.x - p.x, k.z - p.z) < 85) near = true
-    if (!near) return
+    if (!near || own?.hazard?.(p, frame)) return
     const sample = track.samples[Math.round(p.s / 2) % track.samples.length]
     if (
       p.kind === 'curtain' &&
@@ -673,8 +573,7 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
       t: number,
       dt: number,
       rain: number,
-      decals: Decals,
-      shells: Shells,
+      frame: Frame,
     ) {
       // The engine has already counted past the step that it just finished.
       const now = tick - 1
@@ -693,10 +592,10 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
       lastTick = Math.max(lastTick, now)
       for (const k of karts) {
         shells.owner = k.seat
-        onKart(k, dt, t, decals, shells)
+        onKart(k, dt, t)
       }
       shells.owner = -1
-      for (const p of poses) onHazard(p, dt, t, decals, shells, karts)
+      for (const p of poses) onHazard(p, dt, karts, frame)
       for (const p of projectiles) {
         if (!p.live) continue
         if (p.kind === 'jay' && chance(40, dt))
@@ -704,30 +603,18 @@ export function buildFx(track: GpTrack, caps: GpCaps) {
         else if (p.kind === 'seeker' && chance(26, dt))
           motes.add(SPARKS[2], p.x, p.y + 0.4, p.z, -p.vx * 0.2, 1, -p.vz * 0.2)
       }
-      // Spray hangs where the falls meet the pool.
-      const close = karts.some((k) => k.wrapS > 640 && k.wrapS < 880)
-      if (close && chance(caps.phone ? 5 : 13, dt)) {
-        const p = track.samples[pool.i + Math.round((Math.random() - 0.5) * 18)]
-        const lat = -reach(p, -1) + 1.4 + Math.random() * 3
-        motes.add(
-          MIST,
-          p.x - p.nx * lat,
-          0.6 + Math.random(),
-          p.z - p.nz * lat,
-          p.nx * -2.4,
-          1.8,
-          p.nz * -2.4,
-        )
-      }
+      own?.ambient?.(karts, frame)
       for (const d of track.updrafts) {
-        if (!close || !chance(9, dt)) continue
-        const p = track.samples[Math.round(d.s / 2)]
+        const p = track.samples[Math.round(d.s / 2) % track.samples.length]
+        if (!chance(9, dt)) continue
+        if (!karts.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < 120)) continue
+        const base = poolAt(track, d.s) ? 0 : p.y
         const a = Math.random() * 7
         const r = d.radius * 0.7
         motes.add(
           WIND,
           p.x - p.nx * d.lateral + Math.cos(a) * r,
-          1 + Math.random() * Math.min(18, ceilingAt(track, d.s)),
+          base + 1 + Math.random() * Math.min(18, ceilingAt(track, d.s) - base),
           p.z - p.nz * d.lateral + Math.sin(a) * r,
           0,
           9,

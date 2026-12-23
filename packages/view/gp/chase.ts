@@ -3,6 +3,7 @@ import { ceilingAt, groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack, GpTune } from '../../gp/types'
 import { reach } from './land'
 import { clamp } from './mesh'
+import { poolAt } from './water'
 
 /** Metres that a race camera sees: past the farthest hill, so none is cut. */
 export const HORIZON = 720
@@ -51,10 +52,9 @@ function wrapPi(a: number) {
 const DRY = 0.45
 const NEAR = 0.65
 
-/** Is this point in the river? */
+/** Is this point under water? */
 export function underwater(track: GpTrack, s: number, y: number) {
-  const w = track.water[0]
-  return !!w && y < 0 && s > w.s0 && s < w.s1
+  return y < 0 && !!poolAt(track, s)
 }
 
 export function frameChase(
@@ -148,8 +148,7 @@ export function frameChase(
     const floor = groundHeight(track, hit, Math.max(cy, state.y + 0.4))
     cy = Math.max(cy, floor + NEAR)
     cy = Math.min(cy, ceilingAt(track, hit.s) + 3)
-    const river = track.water[0]
-    if (river && hit.s > river.s0 && hit.s < river.s1) {
+    if (poolAt(track, hit.s)) {
       if (state.diving) cy = Math.min(cy, -DRY)
       else cy = Math.max(cy, DRY)
     }

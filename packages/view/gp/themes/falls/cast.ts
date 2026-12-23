@@ -1,31 +1,13 @@
 import * as T from 'three'
-import { hazardPoseLap } from '../../gp/hazards'
-import { at } from '../../gp/track'
-import type { GpClass, GpHazardPose, GpTrack } from '../../gp/types'
-import { type Land, reach } from './land'
-import { type Bag, KIND } from './mesh'
-import { joint, Rig } from './rig'
-import type { Plot } from './world'
-
-type Actor = {
-  rig: Rig
-  at: T.Vector3
-  radius: number
-  live: boolean
-}
+import { at } from '../../../../gp/track'
+import type { GpHazardPose } from '../../../../gp/types'
+import { actor, type Cast, part, put } from '../../cast'
+import { reach } from '../../land'
+import { type Bag, KIND } from '../../mesh'
+import { joint } from '../../rig'
+import type { Stage } from '../../stage'
 
 const HALF = Math.PI / 2
-
-/** Two versions of one model, posed together. */
-function actor(
-  make: (far: boolean) => T.Group,
-  phone: boolean,
-  radius: number,
-) {
-  const near = make(phone)
-  const rig = phone ? new Rig(near) : new Rig(near, [near, make(true)])
-  return { rig, at: new T.Vector3(), radius, live: false }
-}
 
 // ---- Train ------------------------------------------------------------
 
@@ -535,7 +517,7 @@ function drone() {
 // ---- Fixed parts ----------------------------------------------------------
 
 /** Rails, vents, the squirrels' rope and the flume's trough. */
-export function buildHazardGround(track: GpTrack, land: Land, plot: Plot) {
+export function fixtures({ track, plot }: Stage) {
   const rail = track.hazards.find((h) => h.kind === 'train')!
   const p = track.samples[rail.s / 2]
   plot.at(rail.s).forEach((b, level) => {
@@ -681,19 +663,14 @@ export function buildHazardGround(track: GpTrack, land: Land, plot: Plot) {
         b.home()
       })
   }
-  void land
 }
 
 // ---- Motion ----------------------------------------------------------------
 
-const part = (o: T.Object3D, name: string) => o.getObjectByName(name)!
-
-export function buildHazards(track: GpTrack, phone: boolean) {
-  const root = new T.Group()
-  root.matrixAutoUpdate = false
+export function cast({ track }: Stage, phone: boolean): Cast {
   const flumeDef = track.hazards.find((h) => h.kind === 'flume')!
   const logDef = track.hazards.find((h) => h.kind === 'log')!
-  const cast = {
+  const roles = {
     train: actor(train, phone, 26),
     gate: actor(gate, phone, 16),
     ranger: actor(ranger, phone, 3),
@@ -709,7 +686,6 @@ export function buildHazards(track: GpTrack, phone: boolean) {
     saw: actor(saw, phone, 3),
     drone: actor(drone, phone, 3),
   }
-  for (const a of Object.values(cast)) a.rig.addTo(root)
   const steps = new Map<string, { x: number; z: number; d: number }>()
   const stride = (key: string, x: number, z: number) => {
     let s = steps.get(key)
@@ -720,15 +696,10 @@ export function buildHazards(track: GpTrack, phone: boolean) {
     s.z = z
     return s.d
   }
-  const put = (o: T.Object3D, p: GpHazardPose, turn = 0) => {
-    o.position.set(p.x, p.y, p.z)
-    o.rotation.set(0, -p.yaw + turn, 0)
-  }
-
   // The gates and the squirrels stay where they are.
   const crossing = track.hazards.find((h) => h.kind === 'train')!
   for (let g = 0; g < 2; g++) {
-    const post = part(cast.gate.rig.root, `post${g}`)
+    const post = part(roles.gate.rig.root, `post${g}`)
     const q = track.samples[Math.round((crossing.s - 5) / 2)]
     const side = g ? 1 : -1
     const lat = side * (reach(q, side) + 0.8)
@@ -736,17 +707,17 @@ export function buildHazards(track: GpTrack, phone: boolean) {
     post.rotation.y = -q.yaw
     if (g) part(post, 'arm').scale.x = -1
   }
-  cast.gate.at.copy(part(cast.gate.rig.root, 'post0').position)
+  roles.gate.at.copy(part(roles.gate.rig.root, 'post0').position)
   const cones = track.hazards.filter((h) => h.kind === 'pinecone')
   cones.forEach((h, i) => {
-    const o = cast.squirrels.rig.root.children[i]
+    const o = roles.squirrels.rig.root.children[i]
     const q = at(track, h.s, h.a)
     o.position.set(q.x, q.y + 9.42 + Math.abs(h.a) * 0.07, q.z)
     // Face the drivers who are coming.
     o.rotation.y = -q.yaw
   })
-  cast.squirrels.at.copy(cast.squirrels.rig.root.children[1].position)
-  cast.pinecones.at.copy(cast.squirrels.at)
+  roles.squirrels.at.copy(roles.squirrels.rig.root.children[1].position)
+  roles.pinecones.at.copy(roles.squirrels.at)
 
   function gallop(o: T.Object3D, gait: number, power: number) {
     part(o, 'body').position.y = Math.abs(Math.sin(gait)) * 0.14 * power
@@ -758,7 +729,7 @@ export function buildHazards(track: GpTrack, phone: boolean) {
   }
 
   function onTrain(p: GpHazardPose, tick: number, t: number) {
-    const a = cast.train
+    const a = roles.train
     a.live = p.cue || p.active
     a.at.set(p.x, p.y, p.z)
     a.radius = p.halfLength + 6
@@ -784,9 +755,9 @@ export function buildHazards(track: GpTrack, phone: boolean) {
     }
     const shut = p.cue || p.active ? (p.gateClosure ?? 0) : 0
     const flash = Math.floor(tick / 18) % 2
-    cast.gate.live = true
+    roles.gate.live = true
     for (let g = 0; g < 2; g++) {
-      const post = part(cast.gate.rig.root, `post${g}`)
+      const post = part(roles.gate.rig.root, `post${g}`)
       part(post, 'arm').rotation.z = (1 - shut) * 1.36 * (g ? -1 : 1)
       for (let k = 0; k < 2; k++)
         part(post, `lamp${k}`).visible = (p.cue || p.active) && flash === k
@@ -794,169 +765,142 @@ export function buildHazards(track: GpTrack, phone: boolean) {
   }
 
   return {
-    root,
-    /** Returns the poses, so that effects need not ask again. */
-    update(tick: number, on: boolean, lap: number, t: number, klass: GpClass) {
-      const poses = hazardPoseLap(track, tick, on, lap, klass)
-      for (const a of Object.values(cast)) a.live = false
-      let logI = 0
-      let coneI = 0
-      let elkI = 0
-      let fishI = 0
-      for (const p of poses) {
-        const seen = p.active || p.cue
-        switch (p.kind) {
-          case 'train':
-            onTrain(p, tick, t)
-            break
-          case 'ranger': {
-            const a = cast.ranger
-            a.live = true
-            a.at.set(p.x, p.y, p.z)
-            put(a.rig.root, p)
-            const o = a.rig.root
-            const arm = part(o, 'right').rotation
-            // Paddle up while a train is on its way, a wave otherwise.
-            arm.x = seen ? Math.PI : 0.2
-            arm.z = seen ? Math.sin(t * 7) * 0.22 : 0
-            part(o, 'left').rotation.z = seen
-              ? -0.3
-              : -2.5 + Math.sin(t * 5) * 0.4
-            break
-          }
-          case 'log':
-          case 'flume': {
-            const flume = p.kind === 'flume'
-            const a = flume ? cast.flume : cast.logs
-            const o = a.rig.root.children[flume ? 0 : logI++]
-            o.visible = seen
-            put(o, p)
-            // Rolls sideways: its axle points along the road.
-            o.rotation.y = -p.yaw + HALF
-            if (flume) o.position.y += p.active ? 0.2 : 1.1
-            const roll = o.children[0]
-            roll.rotation.x = -p.lateral / p.radius
-            if (p.cue) {
-              o.position.y += Math.abs(Math.sin(t * 14)) * 0.14
-              roll.rotation.x += Math.sin(t * 20) * 0.1
-            }
-            if (seen) a.live = true
-            if (logI === 2 || flume) a.at.copy(o.position)
-            break
-          }
-          case 'pinecone': {
-            const o = cast.pinecones.rig.root.children[coneI]
-            const thrower = cast.squirrels.rig.root.children[coneI++]
-            o.visible = seen
-            put(o, p)
-            o.children[0].rotation.x = p.active ? -tick * 0.2 : 0
-            o.scale.setScalar(p.cue ? 0.75 : 1)
-            cast.squirrels.live = true
-            thrower.rotation.x = p.cue ? Math.sin(t * 24) * 0.12 : 0
-            part(thrower, 'tail').rotation.x = Math.sin(t * 4 + coneI) * 0.25
-            if (seen) cast.pinecones.live = true
-            break
-          }
-          case 'elk': {
-            const o = cast.elk.rig.root.children[elkI++]
-            o.visible = seen
-            put(o, p)
-            const d = stride(`elk${elkI}`, p.x, p.z)
-            gallop(o, d * 1.5 + elkI, p.active ? 1 : 0)
-            // It paws the ground before it runs.
-            if (p.cue) part(o, 'leg1').rotation.x = Math.sin(t * 9) * 0.5
-            o.position.y += p.active ? Math.abs(Math.sin(d * 1.5)) * 0.12 : 0
-            if (seen) cast.elk.live = true
-            if (elkI === 1) cast.elk.at.set(p.x, p.y, p.z)
-            break
-          }
-          case 'bigfoot': {
-            const a = cast.bigfoot
-            a.live = seen
-            const o = a.rig.root
-            a.at.set(p.x, p.y, p.z)
-            put(o, p)
-            const d = stride('foot', p.x, p.z)
-            const walk = Math.sin(d * 1.7)
-            // He stops in the middle of the road to stamp.
-            const still = p.active && Math.abs(p.lateral - 3) < 0.01
-            const stamp = still ? Math.max(0, Math.sin(t * 7.6)) : 0
-            o.rotation.y = -p.yaw + (still ? Math.PI : -HALF)
-            part(o, 'legL').rotation.x = still ? 0 : walk * 0.6
-            part(o, 'legR').rotation.x = still ? stamp * 0.9 : -walk * 0.6
-            part(o, 'armL').rotation.x = still ? 2.7 : -walk * 0.6
-            part(o, 'armR').rotation.x = still ? 2.7 : walk * 0.6
-            part(o, 'head').rotation.y = p.cue ? Math.sin(t * 6) * 0.4 : 0
-            o.position.y += stamp * 0.3
-            break
-          }
-          case 'eagle': {
-            const a = cast.eagle
-            a.live = on
-            const o = a.rig.root
-            a.at.set(p.x, p.y, p.z)
-            put(o, p)
-            const dive = p.active ? 1 : 0
-            const flap = Math.sin(t * (dive ? 3 : 7)) * (dive ? 0.12 : 0.5)
-            o.rotation.set(dive ? -0.5 : 0, -p.yaw, dive ? 0 : 0.35)
-            for (const s of ['wingL', 'wingR']) {
-              const way = s === 'wingL' ? -1 : 1
-              part(o, s).rotation.set(0, dive * way * -0.6, way * flap)
-              part(part(o, s), 'tip').rotation.z = way * flap * 0.8
-            }
-            break
-          }
-          case 'salmon': {
-            const a = fishI++ ? cast.salmonB : cast.salmonA
-            a.live = seen
-            const o = a.rig.root
-            a.at.set(p.x, p.y, p.z)
-            put(o, p)
-            o.children.forEach((f, i) => {
-              const w = Math.sin(t * 13 + i * 1.4)
-              f.rotation.y = w * 0.12
-              part(f, 'tail').rotation.y = -w * 0.6
-            })
-            break
-          }
-          case 'saw': {
-            const a = cast.saw
-            a.live = on
-            a.at.set(p.x, p.y, p.z)
-            put(a.rig.root, p)
-            part(a.rig.root, 'blade').rotation.x = -t * 17
-            break
-          }
-          case 'drone': {
-            const a = cast.drone
-            a.live = true
-            a.at.set(p.x, p.y, p.z)
-            put(a.rig.root, p, Math.sin(t * 0.6) * 0.5)
-            a.rig.root.position.y += Math.sin(t * 1.7) * 0.3
-            a.rig.root.children.forEach((o) => {
-              if (o.name === 'rotor') o.rotation.y = t * 30
-            })
-            break
-          }
+    actors: Object.values(roles),
+    pose(p, nth, { tick, t, on }) {
+      const seen = p.active || p.cue
+      switch (p.kind) {
+        case 'train':
+          onTrain(p, tick, t)
+          break
+        case 'ranger': {
+          const a = roles.ranger
+          a.live = true
+          a.at.set(p.x, p.y, p.z)
+          put(a.rig.root, p)
+          const o = a.rig.root
+          const arm = part(o, 'right').rotation
+          // Paddle up while a train is on its way, a wave otherwise.
+          arm.x = seen ? Math.PI : 0.2
+          arm.z = seen ? Math.sin(t * 7) * 0.22 : 0
+          part(o, 'left').rotation.z = seen
+            ? -0.3
+            : -2.5 + Math.sin(t * 5) * 0.4
+          break
         }
-      }
-      for (const a of Object.values(cast)) if (a.live) a.rig.pose()
-      return poses
-    },
-    /** Shows the hazards near this camera, distant ones in less detail. */
-    view(
-      cam: T.PerspectiveCamera,
-      frustum: T.Frustum,
-      fogFar: number,
-      detail: number,
-    ) {
-      const ball = new T.Sphere()
-      for (const a of Object.values(cast)) {
-        const d = a.at.distanceTo(cam.position) - a.radius
-        ball.center.copy(a.at)
-        ball.radius = a.radius
-        const show = a.live && d < fogFar && frustum.intersectsSphere(ball)
-        a.rig.show(!show ? -1 : d < detail || a.rig.meshes.length < 2 ? 0 : 1)
+        case 'log':
+        case 'flume': {
+          const flume = p.kind === 'flume'
+          const a = flume ? roles.flume : roles.logs
+          const o = a.rig.root.children[flume ? 0 : nth]
+          o.visible = seen
+          put(o, p)
+          // Rolls sideways: its axle points along the road.
+          o.rotation.y = -p.yaw + HALF
+          if (flume) o.position.y += p.active ? 0.2 : 1.1
+          const roll = o.children[0]
+          roll.rotation.x = -p.lateral / p.radius
+          if (p.cue) {
+            o.position.y += Math.abs(Math.sin(t * 14)) * 0.14
+            roll.rotation.x += Math.sin(t * 20) * 0.1
+          }
+          if (seen) a.live = true
+          if (nth === 1 || flume) a.at.copy(o.position)
+          break
+        }
+        case 'pinecone': {
+          const o = roles.pinecones.rig.root.children[nth]
+          const thrower = roles.squirrels.rig.root.children[nth]
+          o.visible = seen
+          put(o, p)
+          o.children[0].rotation.x = p.active ? -tick * 0.2 : 0
+          o.scale.setScalar(p.cue ? 0.75 : 1)
+          roles.squirrels.live = true
+          thrower.rotation.x = p.cue ? Math.sin(t * 24) * 0.12 : 0
+          part(thrower, 'tail').rotation.x = Math.sin(t * 4 + nth + 1) * 0.25
+          if (seen) roles.pinecones.live = true
+          break
+        }
+        case 'elk': {
+          const o = roles.elk.rig.root.children[nth]
+          o.visible = seen
+          put(o, p)
+          const d = stride(`elk${nth}`, p.x, p.z)
+          gallop(o, d * 1.5 + nth + 1, p.active ? 1 : 0)
+          // It paws the ground before it runs.
+          if (p.cue) part(o, 'leg1').rotation.x = Math.sin(t * 9) * 0.5
+          o.position.y += p.active ? Math.abs(Math.sin(d * 1.5)) * 0.12 : 0
+          if (seen) roles.elk.live = true
+          if (nth === 0) roles.elk.at.set(p.x, p.y, p.z)
+          break
+        }
+        case 'bigfoot': {
+          const a = roles.bigfoot
+          a.live = seen
+          const o = a.rig.root
+          a.at.set(p.x, p.y, p.z)
+          put(o, p)
+          const d = stride('foot', p.x, p.z)
+          const walk = Math.sin(d * 1.7)
+          // He stops in the middle of the road to stamp.
+          const still = p.active && Math.abs(p.lateral - 3) < 0.01
+          const stamp = still ? Math.max(0, Math.sin(t * 7.6)) : 0
+          o.rotation.y = -p.yaw + (still ? Math.PI : -HALF)
+          part(o, 'legL').rotation.x = still ? 0 : walk * 0.6
+          part(o, 'legR').rotation.x = still ? stamp * 0.9 : -walk * 0.6
+          part(o, 'armL').rotation.x = still ? 2.7 : -walk * 0.6
+          part(o, 'armR').rotation.x = still ? 2.7 : walk * 0.6
+          part(o, 'head').rotation.y = p.cue ? Math.sin(t * 6) * 0.4 : 0
+          o.position.y += stamp * 0.3
+          break
+        }
+        case 'eagle': {
+          const a = roles.eagle
+          a.live = on
+          const o = a.rig.root
+          a.at.set(p.x, p.y, p.z)
+          put(o, p)
+          const dive = p.active ? 1 : 0
+          const flap = Math.sin(t * (dive ? 3 : 7)) * (dive ? 0.12 : 0.5)
+          o.rotation.set(dive ? -0.5 : 0, -p.yaw, dive ? 0 : 0.35)
+          for (const s of ['wingL', 'wingR']) {
+            const way = s === 'wingL' ? -1 : 1
+            part(o, s).rotation.set(0, dive * way * -0.6, way * flap)
+            part(part(o, s), 'tip').rotation.z = way * flap * 0.8
+          }
+          break
+        }
+        case 'salmon': {
+          const a = nth ? roles.salmonB : roles.salmonA
+          a.live = seen
+          const o = a.rig.root
+          a.at.set(p.x, p.y, p.z)
+          put(o, p)
+          o.children.forEach((f, i) => {
+            const w = Math.sin(t * 13 + i * 1.4)
+            f.rotation.y = w * 0.12
+            part(f, 'tail').rotation.y = -w * 0.6
+          })
+          break
+        }
+        case 'saw': {
+          const a = roles.saw
+          a.live = on
+          a.at.set(p.x, p.y, p.z)
+          put(a.rig.root, p)
+          part(a.rig.root, 'blade').rotation.x = -t * 17
+          break
+        }
+        case 'drone': {
+          const a = roles.drone
+          a.live = true
+          a.at.set(p.x, p.y, p.z)
+          put(a.rig.root, p, Math.sin(t * 0.6) * 0.5)
+          a.rig.root.position.y += Math.sin(t * 1.7) * 0.3
+          a.rig.root.children.forEach((o) => {
+            if (o.name === 'rotor') o.rotation.y = t * 30
+          })
+          break
+        }
       }
     },
   }

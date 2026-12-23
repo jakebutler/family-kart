@@ -6,6 +6,7 @@ import { setGpTrack } from '../packages/gp/session'
 import { compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
 import { buildFx } from '../packages/view/gp/fx'
+import { themeOf } from '../packages/view/gp/themes'
 
 const track = compileTrack(fallsCourse)
 
@@ -26,14 +27,15 @@ function blasts(every: number) {
   })
   for (let i = 0; i < 180; i++) stepGp(race, new Map())
   const gp = race.gp!
-  const fx = buildFx(track, { particles: 100, phone: false } as never)
+  const none = new Proxy({}, { get: () => () => {}, set: () => true }) as never
+  const caps = { particles: 100, phone: false } as never
+  const fx = buildFx(track, caps, themeOf('falls'), none, none)
   let seen = 0
   const burst = fx.motes.burst.bind(fx.motes)
   fx.motes.burst = (...args: Parameters<typeof burst>) => {
     seen++
     return burst(...args)
   }
-  const none = new Proxy({}, { get: () => () => {}, set: () => true }) as never
   for (let i = 0; i < 24; i++) {
     if (i === 7) Object.assign(gp.karts[0], { item: 'star', prevUse: 0 })
     const input = { steer: 0, brake: true, gas: false, use: i === 7 }
@@ -48,8 +50,7 @@ function blasts(every: number) {
         0,
         0.016,
         0,
-        none,
-        none,
+        { tick: race.tick - 1, t: 0, dt: 0.016, lap: 1, on: false },
       )
   }
   return { seen, fired: gp.recent!.filter((e) => e.kind === 'itemFire').length }

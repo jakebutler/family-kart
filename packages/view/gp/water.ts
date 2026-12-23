@@ -1,23 +1,31 @@
 import * as T from 'three'
-import { at, spanOf } from '../../gp/track'
+import { at, ceilingAt } from '../../gp/track'
 import type { GpSample, GpTrack } from '../../gp/types'
-import { type Land, reach } from './land'
+import { reach } from './land'
 import { lit, litDefines, LIT_PARS } from './light'
-import { hash } from './mesh'
+import { clamp, hash } from './mesh'
 import type { Sight } from './sight'
+import type { Stage } from './stage'
+import type { Theme } from './theme'
 import { clock, Pieces, ROUND_FOG } from './world'
 
-const RIVER = 0
-const CREEK = 1
-const FALL = 2
-const CURRENT = 3
-const DRAFT = 4
-const SHAFT = 5
-const RAINBOW = 6
-const VEIL = 7
+/** What a sheet of water looks like. */
+export const FLOW = {
+  /** Calm, deep water that a kart can dive into. */
+  river: 0,
+  /** Shallow and quick. */
+  creek: 1,
+  fall: 2,
+  current: 3,
+  draft: 4,
+  shaft: 5,
+  rainbow: 6,
+  veil: 7,
+} as const
 
-/** The great falls stand where the gorge bends, straight ahead of the leap. */
-export const FALLS = { s0: 782, s1: 822, top: 37.4 }
+/** The stretch of open water at a station, if any. Its surface is at 0. */
+export const poolAt = (track: GpTrack, s: number) =>
+  track.water.find((w) => s > w.s0 && s < w.s1)
 
 const VERTEX = `
 attribute vec4 flow;
@@ -158,7 +166,8 @@ void main() {
   #include <fog_fragment>
 }`
 
-class Sheet {
+/** Collects moving water for one draw call. */
+export class Sheet {
   pos: number[] = []
   flow: number[] = []
   idx: number[] = []
@@ -192,20 +201,92 @@ class Sheet {
 
   /** Ends one piece that is shown or hidden as a whole. */
   cut() {
-    this.marks.push(this.idx.length)
+    if (this.idx.length > this.marks[this.marks.length - 1])
+      this.marks.push(this.idx.length)
+  }
+
+  /** Level water between two corners, in pieces: a harbour, pond or canal. */
+  flat(
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    y: number,
+    kind: number = FLOW.river,
+    foam = 0,
+    step = 24,
+  ) {
+    const nx = Math.max(1, Math.round((x1 - x0) / step))
+    const nz = Math.max(1, Math.round((z1 - z0) / step))
+    const size = 4
+    for (let j = 0; j < nz; j += size)
+      for (let i = 0; i < nx; i += size) {
+        const rows: number[][] = []
+        for (let b = j; b <= Math.min(nz, j + size); b++) {
+          const row: number[] = []
+          for (let a = i; a <= Math.min(nx, i + size); a++) {
+            const x = x0 + ((x1 - x0) * a) / nx
+            const z = z0 + ((z1 - z0) * b) / nz
+            row.push(this.vert(x, y, z, x, z, kind, foam))
+          }
+          rows.push(row.reverse())
+        }
+        this.grid(rows)
+        this.cut()
+      }
+  }
+
+  /** Falling water along a line, from `top` to `low`, bulging `out` metres. */
+  drop(
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    top: number,
+    low: number,
+    out = 0.8,
+    thick = 1,
+    kind: number = FLOW.fall,
+  ) {
+    const wide = Math.hypot(x1 - x0, z1 - z0) || 1
+    const ox = (-(z1 - z0) / wide) * out
+    const oz = ((x1 - x0) / wide) * out
+    const n = Math.max(2, Math.round(wide / 4))
+    const rows = [0, 0.12, 0.4, 1].map((u) =>
+      Array.from({ length: n + 1 }, (_, i) => {
+        const a = i / n
+        const bulge = Math.sqrt(u)
+        const edge = Math.min(
+          1,
+          (a * wide + 0.6) / 2,
+          ((1 - a) * wide + 0.6) / 2,
+        )
+        return this.vert(
+          x0 + (x1 - x0) * a + ox * bulge,
+          top + (low - top) * u,
+          z0 + (z1 - z0) * a + oz * bulge,
+          (top - low) * u * 6,
+          a * wide,
+          kind,
+          (0.4 + edge * 0.7) * thick,
+        )
+      }),
+    )
+    this.grid(rows)
+    this.cut()
   }
 }
 
-export function buildWater(track: GpTrack, land: Land, sight?: Sight) {
-  const w = track.water[0]
+const spot = (p: GpSample, lat: number) => ({
+  x: p.x - p.nx * lat,
+  z: p.z - p.nz * lat,
+})
+
+export function buildWater(stage: Stage, theme: Theme, sight?: Sight) {
+  const { track } = stage
+  const own = theme.water
   const sheet = new Sheet()
-  const lip = track.glide[0].s
-  const sample = (s: number) =>
-    track.samples[Math.round(s / 2) % track.samples.length]
-  const spot = (p: GpSample, lat: number) => ({
-    x: p.x - p.nx * lat,
-    z: p.z - p.nz * lat,
-  })
+  const sample = (s: number) => stage.sample(s)
 
   // Tubes of fast water, and shafts of light, lie below the surface.
   for (const c of track.currents) {
@@ -224,7 +305,7 @@ export function buildWater(track: GpTrack, land: Land, sight?: Sight) {
             p.z + Math.sin(p.yaw) * Math.cos(a) * r,
             s,
             i,
-            CURRENT,
+            FLOW.current,
             fade,
           ),
         )
@@ -233,134 +314,63 @@ export function buildWater(track: GpTrack, land: Land, sight?: Sight) {
     }
     sheet.grid(rows)
   }
-  for (let i = 0; i < 16; i++) {
-    const p = sample(708 + i * 15)
-    const o = spot(p, (hash(i * 3.3) - 0.5) * 22)
-    const size = 1.2 + hash(i) * 2
-    const lean = 3 + hash(i * 7) * 2
-    sheet.grid([
-      [
-        sheet.vert(o.x - size, 0, o.z, 0, i, SHAFT, 1),
-        sheet.vert(o.x + size, 0, o.z + 0.6, 0, i, SHAFT, 1),
-      ],
-      [
-        sheet.vert(o.x - size * 2 + lean, -8, o.z + lean, 8, i, SHAFT, 0),
-        sheet.vert(o.x + size * 2 + lean, -8, o.z + lean, 8, i, SHAFT, 0),
-      ],
-    ])
-  }
-
-  // The great falls, from the river on the rim to the pool.
-  const curve: [number, number][] = [
-    [9, 0.2],
-    [5.4, 0],
-    [2.2, -1.6],
-    [0.9, -7],
-    [0.4, -18],
-    [0.1, -FALLS.top - 0.4],
-  ]
-  const falls: number[][] = []
-  curve.forEach(([out, drop], j) => {
-    const row: number[] = []
-    for (let s = FALLS.s0; s <= FALLS.s1; s += 4) {
+  for (const w of track.water)
+    for (let i = 0, s = w.s0 + 14; s <= w.s1 - 43; s += 15, i++) {
       const p = sample(s)
-      const o = spot(p, -reach(p, -1) - out)
-      const edge = Math.min(1, (s - FALLS.s0 + 1) / 5, (FALLS.s1 - s + 1) / 5)
-      row.push(
-        sheet.vert(
-          o.x,
-          FALLS.top + drop,
-          o.z,
-          -drop * 6,
-          s,
-          FALL,
-          0.45 + edge * 0.7,
-        ),
-      )
+      if (p.y > -2.5) continue
+      const low = p.y < -5 ? -8 : p.y
+      const wide = Math.min(22, reach(p, 1) + reach(p, -1))
+      const o = spot(p, (hash(i * 3.3) - 0.5) * wide)
+      const size = 1.2 + hash(i) * 2
+      const lean = 3 + hash(i * 7) * 2
+      const ray = (x: number, y: number, z: number, u: number, k: number) =>
+        sheet.vert(x, y, z, u, i, FLOW.shaft, k)
+      sheet.grid([
+        [ray(o.x - size, 0, o.z, 0, 1), ray(o.x + size, 0, o.z + 0.6, 0, 1)],
+        [
+          ray(o.x - size * 2 + lean, low, o.z + lean, 8, 0),
+          ray(o.x + size * 2 + lean, low, o.z + lean, 8, 0),
+        ],
+      ])
     }
-    falls.push(row)
-  })
-  sheet.grid(falls)
-  const feeder: number[][] = []
-  for (let out = 7; out <= 47; out += 10) {
-    const row: number[] = []
-    for (let i = 0; i <= 4; i++) {
-      const p = sample(FALLS.s0 + ((FALLS.s1 - FALLS.s0) * i) / 4)
-      const o = spot(p, -reach(p, -1) - out)
-      row.push(sheet.vert(o.x, FALLS.top + 0.25, o.z, -out, i * 10, CREEK, 0.2))
-    }
-    feeder.push(row)
-  }
-  sheet.grid(feeder)
+  own?.behind?.(sheet, stage)
   sheet.cut()
-  // Two small cascades beside the leap.
-  for (const side of [-1, 1]) {
-    const rows: number[][] = []
-    for (let s = lip + 4; s <= w.s0 + 4; s += 4) {
+  // Water fills its bed from wall to wall. It hides what lies behind it, seen
+  // from above or from below, so it comes after those parts.
+  for (const w of track.water) {
+    const river: number[][] = []
+    for (let s = w.s0 - 6; s <= w.s1 + 8; s += 4) {
       const p = sample(s)
+      const l = -reach(p, -1) - (own?.wide?.(s, -1) ?? 1.6)
+      const r = reach(p, 1) + (own?.wide?.(s, 1) ?? 1.6)
       const row: number[] = []
-      for (let i = 0; i <= 2; i++) {
-        const lat = side * (reach(p, side) - 0.4 - i * 1.6)
+      for (let i = 0; i <= 6; i++) {
+        const u = [0, 0.09, 0.28, 0.5, 0.72, 0.91, 1][i]
+        const lat = l + (r - l) * u
         const o = spot(p, lat)
-        row.push(
-          sheet.vert(
-            o.x,
-            p.y - p.ny * lat + 0.35,
-            o.z,
-            (s - lip) * 8,
-            i * 1.6 + side * 9,
-            FALL,
-            i === 1 ? 1.1 : 0.55,
-          ),
-        )
+        const weir = Math.max(0, 1 - (s - w.s0 + 6) / 14)
+        const shore = i === 0 || i === 6 ? 0.55 : 0
+        const beach = Math.max(0, (s - w.s1 + 14) / 24)
+        const foam = Math.max(own?.foam?.(s, lat - l) ?? 0, weir, shore, beach)
+        row.push(sheet.vert(o.x, 0, o.z, s, lat, FLOW.river, foam))
       }
-      rows.push(side < 0 ? row : row.reverse())
+      river.push(row)
     }
-    sheet.grid(rows)
-  }
-  sheet.cut()
-  // The river fills the gorge from wall to wall. It hides what lies behind it,
-  // seen from above or from below, so it comes after those parts.
-  const river: number[][] = []
-  for (let s = w.s0 - 6; s <= w.s1 + 8; s += 4) {
-    const p = sample(s)
-    const l = -reach(p, -1) - 1.6
-    const r = reach(p, 1) + 1.6
-    const row: number[] = []
-    for (let i = 0; i <= 6; i++) {
-      const u = [0, 0.09, 0.28, 0.5, 0.72, 0.91, 1][i]
-      const lat = l + (r - l) * u
-      const o = spot(p, lat)
-      const plunge =
-        Math.max(0, 1 - Math.max(0, FALLS.s0 - s, s - FALLS.s1) / 14) *
-        Math.max(0, 1 - (lat - l) / 15)
-      const weir = Math.max(0, 1 - (s - w.s0 + 6) / 14)
-      const shore = i === 0 || i === 6 ? 0.55 : 0
-      const beach = Math.max(0, (s - w.s1 + 14) / 24)
-      row.push(
-        sheet.vert(
-          o.x,
-          0,
-          o.z,
-          s,
-          lat,
-          RIVER,
-          Math.max(plunge, weir, shore, beach),
-        ),
-      )
+    for (let j = 0; j + 1 < river.length; j += 8) {
+      sheet.grid(river.slice(j, j + 9))
+      sheet.cut()
     }
-    river.push(row)
-  }
-  for (let j = 0; j + 1 < river.length; j += 8) {
-    sheet.grid(river.slice(j, j + 9))
-    sheet.cut()
   }
 
   for (const d of track.updrafts) {
     const p = at(track, d.s, d.lateral)
+    const wet = !!poolAt(track, d.s)
+    const base = wet ? 0 : p.y
+    const roof = ceilingAt(track, d.s)
+    const tall = wet ? 25.6 : clamp(roof - base + 3, 6, 25.6)
     const rows: number[][] = []
     for (let j = 0; j <= 4; j++) {
-      const y = 0.4 + j * 6.4
+      const y = base + 0.4 + (j * tall) / 4
       const row: number[] = []
       for (let i = 0; i <= 10; i++) {
         const a = (i / 10) * Math.PI * 2
@@ -372,7 +382,7 @@ export function buildWater(track: GpTrack, land: Land, sight?: Sight) {
             p.z + Math.sin(a) * r,
             y,
             i * 1.1,
-            DRAFT,
+            FLOW.draft,
             j === 0 || j === 4 ? 0 : 1,
           ),
         )
@@ -382,50 +392,10 @@ export function buildWater(track: GpTrack, land: Land, sight?: Sight) {
     sheet.grid(rows)
     sheet.cut()
   }
-  const bow = sample(772)
-  const arc: number[][] = [[], []]
-  for (let i = 0; i <= 18; i++) {
-    const a = (i / 18) * Math.PI
-    const fade = Math.min(1, i / 3, (18 - i) / 3)
-    ;[17, 20.4].forEach((r, j) => {
-      const o = spot(bow, -7 + Math.cos(a) * r * 0.86)
-      arc[j].push(sheet.vert(o.x, Math.sin(a) * r, o.z, i, j, RAINBOW, fade))
-    })
-  }
-  sheet.grid(arc)
+  own?.front?.(sheet, stage)
   sheet.cut()
 
-  // Creeks under the log jump and the trestle.
-  const trestle = spanOf(track, 'trestle')
-  for (const [s, wide, y] of [
-    [393, 5.4, -5.5],
-    [trestle.s0 + 38, 7, -6.7],
-  ]) {
-    const p = sample(s)
-    const rows: number[][] = []
-    for (let lat = -54; lat <= 54; lat += 9) {
-      const o = spot(p, lat)
-      const bend = Math.sin(lat * 0.07) * 3
-      rows.push(
-        [-1, -0.5, 0.5, 1].map((e) => {
-          const along = e * wide + bend
-          return sheet.vert(
-            o.x + p.tx * along,
-            Math.max(y, Math.min(y + 1.5, land.height(o.x, o.z) + 0.2)),
-            o.z + p.tz * along,
-            lat,
-            e * wide,
-            CREEK,
-            Math.abs(e) === 1 ? 0.6 : 0.1,
-          )
-        }),
-      )
-    }
-    sheet.grid(rows)
-    sheet.cut()
-  }
-
-  // Water spills from the mill flume, right across the road.
+  // Water that always falls across the road.
   for (const h of track.hazards) {
     if (h.kind !== 'curtain' || h.periodTicks > 1) continue
     const p = sample(h.s)
@@ -434,7 +404,7 @@ export function buildWater(track: GpTrack, land: Land, sight?: Sight) {
     const rows = [6.1, 4, 2, 0].map((y) =>
       Array.from({ length: 6 }, (_, i) => {
         const o = spot(p, l + ((r - l) * i) / 5)
-        return sheet.vert(o.x, p.y + y, o.z, (6 - y) * 7, i * 3.4, VEIL, 1)
+        return sheet.vert(o.x, p.y + y, o.z, (6 - y) * 7, i * 3.4, FLOW.veil, 1)
       }),
     )
     sheet.grid(rows)

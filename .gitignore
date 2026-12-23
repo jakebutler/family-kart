@@ -22,3 +22,6 @@ family-kart-test.json
 *.p12
 *.zip
 .DS_Store
+
+# Pictures from tools/gp-shoot.mjs
+/shots/

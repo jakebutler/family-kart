@@ -318,8 +318,6 @@ function calmed(geo: T.BufferGeometry) {
 export class Plot {
   readonly near: Bag[]
   readonly far: Bag[]
-  /** Lights for the night. See `Lamps.add`. */
-  readonly lamps = new Lamps()
   /** Grass and flowers that stand on the meadows near the road. */
   readonly turf: Turf = {
     density: 1,
@@ -329,7 +327,11 @@ export class Plot {
   }
   private n: number
 
-  constructor(readonly track: GpTrack) {
+  constructor(
+    readonly track: GpTrack,
+    /** Lights for the night. See `Lamps.add`. */
+    readonly lamps = new Lamps(),
+  ) {
     this.n = Math.ceil(track.lapLength / CHUNK)
     this.near = Array.from({ length: this.n }, () => new Bag())
     this.far = Array.from({ length: this.n }, () => new Bag())

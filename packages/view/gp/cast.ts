@@ -1,0 +1,145 @@
+import * as T from 'three'
+import { hazardPoseLap } from '../../gp/hazards'
+import type { GpClass, GpHazardPose, GpTrack } from '../../gp/types'
+import { Rig } from './rig'
+import type { Frame } from './theme'
+
+/** A model that moves, in one draw call. */
+export type Actor = {
+  rig: Rig
+  /** Where it is, for leaving it out of view. */
+  at: T.Vector3
+  radius: number
+  live: boolean
+}
+
+export type Cast = {
+  actors: Actor[]
+  /** `nth` counts the hazards of one kind and look, from 0. */
+  pose(p: GpHazardPose, nth: number, f: Frame): void
+  /** Things that move by themselves. Set `live` and place them here. */
+  idle?(f: Frame): void
+}
+
+/** Two versions of one model, posed together. */
+export function actor(
+  make: (far: boolean) => T.Group,
+  phone: boolean,
+  radius: number,
+): Actor {
+  const near = make(phone)
+  const rig = phone ? new Rig(near) : new Rig(near, [near, make(true)])
+  return { rig, at: new T.Vector3(), radius, live: false }
+}
+
+export const part = (o: T.Object3D, name: string) => o.getObjectByName(name)!
+
+/** Puts a model where its hazard is, facing the way of the road. */
+export function put(o: T.Object3D, p: GpHazardPose, turn = 0) {
+  o.position.set(p.x, p.y, p.z)
+  o.rotation.set(0, -p.yaw + turn, 0)
+}
+
+export type Role = {
+  make: (far: boolean) => T.Group
+  /** Metres from its middle to its furthest part. */
+  radius: number
+  /** Show it even when it neither warns nor hits. */
+  always?: boolean
+  /** Moves its joints. It already stands where the hazard is. */
+  play?(o: T.Object3D, p: GpHazardPose, f: Frame, memory: Memory): void
+}
+/** Kept for each actor between frames, for steps and wheels that turn. */
+export type Memory = {
+  x: number
+  z: number
+  /** Metres travelled. */
+  far: number
+  /** Free for the role's own use. */
+  a: number
+  b: number
+}
+
+/**
+ * The simple way to stage hazards: one role for each look (or kind). Every
+ * hazard gets a model of its own.
+ */
+export function castRoles(
+  track: GpTrack,
+  phone: boolean,
+  roles: Record<string, Role>,
+  idle?: { actors: Actor[]; play(f: Frame): void },
+): Cast {
+  const roleOf = (h: { look?: string; kind: string }) =>
+    roles[h.look || h.kind] ? h.look || h.kind : ''
+  const mine = new Map<number, { a: Actor; role: Role; m: Memory }>()
+  for (const h of track.hazards) {
+    const role = roles[roleOf(h)]
+    if (!role) continue
+    mine.set(h.id, {
+      a: actor(role.make, phone, role.radius),
+      role,
+      m: { x: 0, z: 0, far: 0, a: 0, b: 0 },
+    })
+  }
+  return {
+    actors: [...[...mine.values()].map((v) => v.a), ...(idle?.actors ?? [])],
+    pose(p, _nth, f) {
+      const one = mine.get(p.id)
+      if (!one) return
+      const { a, role, m } = one
+      a.live = !!role.always || p.active || p.cue
+      if (!a.live) return
+      put(a.rig.root, p)
+      const step = Math.hypot(p.x - m.x, p.z - m.z)
+      if (step < 6) m.far += step
+      m.x = p.x
+      m.z = p.z
+      role.play?.(a.rig.root, p, f, m)
+      a.at.copy(a.rig.root.position)
+    },
+    idle: idle?.play,
+  }
+}
+
+/** Runs a course's cast: poses it once a frame, then shows it to each camera. */
+export function stageCast(track: GpTrack, cast: Cast) {
+  const root = new T.Group()
+  root.matrixAutoUpdate = false
+  for (const a of cast.actors) a.rig.addTo(root)
+  const ball = new T.Sphere()
+  const count = new Map<string, number>()
+  return {
+    root,
+    /** Returns the poses, so that effects need not ask again. */
+    update(f: Frame, klass: GpClass) {
+      const poses = hazardPoseLap(track, f.tick, f.on, f.lap, klass)
+      for (const a of cast.actors) a.live = false
+      cast.idle?.(f)
+      count.clear()
+      for (const p of poses) {
+        const key = p.look || p.kind
+        const nth = count.get(key) ?? 0
+        count.set(key, nth + 1)
+        cast.pose(p, nth, f)
+      }
+      for (const a of cast.actors) if (a.live) a.rig.pose()
+      return poses
+    },
+    /** Shows what is near this camera, distant actors in less detail. */
+    view(
+      cam: T.PerspectiveCamera,
+      frustum: T.Frustum,
+      fogFar: number,
+      detail: number,
+    ) {
+      for (const a of cast.actors) {
+        const d = a.at.distanceTo(cam.position) - a.radius
+        ball.center.copy(a.at)
+        ball.radius = a.radius
+        const show = a.live && d < fogFar && frustum.intersectsSphere(ball)
+        a.rig.show(!show ? -1 : d < detail || a.rig.meshes.length < 2 ? 0 : 1)
+      }
+    },
+  }
+}

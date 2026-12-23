@@ -2,6 +2,7 @@ import type { Input } from '../contracts'
 import type { Race } from '../sim'
 import { gpSample, GpChannel } from './hash'
 import { hazardPoseLap } from './hazards'
+import { isMob } from './mobs'
 import { gpTrack } from './session'
 import { mustBrake } from './corners'
 import { hitOf } from './physics'
@@ -9,10 +10,12 @@ import {
   at,
   clearLane,
   corridor,
+  onLap,
+  otherFloor,
   type GpAtPose,
   type GpCorridor,
 } from './track'
-import { GP_ZONE, type GpKart, type GpState, type GpTrack } from './types'
+import type { GpDeck, GpHazardPose, GpKart, GpState, GpTrack } from './types'
 
 export type GpSkill = 'easy' | 'normal' | 'hard'
 
@@ -114,8 +117,9 @@ function nearestOpponent(race: Race, self: GpKart, direction: 1 | -1) {
     if (driver.finish !== null || driver.retired) continue
     const dx = other.x - self.x
     const dz = other.z - self.z
-    if ((dx * fx + dz * fz) * direction > 0.4)
-      best = Math.min(best, Math.hypot(dx, dz))
+    const d = Math.hypot(dx, dz)
+    if (otherFloor(gp, self.wrapS, self.y, other.wrapS, other.y, d)) continue
+    if ((dx * fx + dz * fz) * direction > 0.4) best = Math.min(best, d)
   }
   return best
 }
@@ -151,6 +155,83 @@ function aheadOf(track: GpTrack, k: GpKart, s: number) {
 
 const plan = { lat: 0, brake: false }
 
+/** Bend the lane round a hazard from mobs.ts, or towards one that helps. */
+function meet(
+  race: Race,
+  track: GpTrack,
+  k: GpKart,
+  h: GpHazardPose,
+  skill: GpSkill,
+  ds: number,
+  v: number,
+) {
+  const near = ds - h.halfLength
+  const keen = skill !== 'easy' && choice(race, k, 40 + h.id) < 0.65
+  if (h.kind === 'wind') {
+    if (Math.abs(ds) < h.halfLength + 4) plan.lat -= h.vLat * 0.6
+    return
+  }
+  if (h.kind === 'spring' || h.kind === 'zone') {
+    if (near > 40 || ds < -h.halfLength) return
+    const def = track.hazards[h.id]
+    const good = h.kind === 'spring' || (def.pace ?? 1) > 1
+    const off = plan.lat - h.lateral
+    if (good) {
+      if (keen && h.active && Math.abs(off) < 3 + near * 0.25)
+        plan.lat = h.lateral
+    } else if (near > 0 && Math.abs(off) < h.radius + 1.4)
+      steerRound(track, h.s, h.lateral, h.radius + 1.6, 0)
+    return
+  }
+  if (h.kind === 'escort' && h.draft > 0 && Math.abs(ds) < h.halfLength + 24) {
+    // Tuck in beside it, or right inside a wave.
+    const solid = h.fx !== 'none'
+    const side = k.wrapS && plan.lat < h.lateral ? -1 : 1
+    if (keen)
+      plan.lat = h.lateral + (solid ? side * (h.radius + 1.6 + h.draft / 3) : 0)
+    if (!solid || keen) return
+  }
+  if (h.fx === 'none') return
+  if (k.y > h.y + h.height + 1.5 || k.y < h.y - 3) return
+  const closing = v - h.vAlong
+  const reach = (skill === 'easy' ? 18 : 30) + Math.max(0, -h.vAlong) * 1.2
+  const long = h.vLat === 0 && h.kind !== 'spinner' ? h.halfLength : 0
+  if (closing < 1 || ds - long > reach || ds + long < 0.4) return
+  // A thing that crosses lies across the road; a bar sweeps all round.
+  const wide =
+    h.kind === 'cross' || h.kind === 'spinner' || h.kind === 'swim'
+      ? h.halfLength
+      : 0
+  const room = 1.6 + h.radius + wide
+  const time = Math.max(0, ds - long) / Math.max(8, closing)
+  const drift = h.kind === 'roll' || h.kind === 'patrol' ? 0 : h.vLat
+  const there = h.lateral + drift * Math.min(time, 1.5)
+  if (Math.abs(plan.lat - there) > room) return
+  const behind = drift ? -Math.sign(drift) : 0
+  if (steerRound(track, h.s, there, room, behind) || h.vAlong) return
+  // Something as wide as the road: wait for it to clear.
+  if (ds > 4 && ds < 7 + v * 0.75) plan.brake = v > 3
+}
+
+/** Picks a side with room. False if the road is shut from edge to edge. */
+function steerRound(
+  track: GpTrack,
+  s: number,
+  lat: number,
+  room: number,
+  side: number,
+) {
+  corridor(track, s, corr)
+  const left = lat - room
+  const right = lat + room
+  const canLeft = left > corr.left + 1
+  const canRight = right < corr.right - 1
+  if (!canLeft && !canRight) return false
+  const go = side || (plan.lat >= lat ? 1 : -1)
+  plan.lat = go > 0 ? (canRight ? right : left) : canLeft ? left : right
+  return true
+}
+
 /** Bend the lane round whatever is in the way. */
 function dodge(
   race: Race,
@@ -176,6 +257,11 @@ function dodge(
     const h = poses[i]
     if (!h.active && !h.cue) continue
     const ds = aheadOf(track, k, h.s)
+    if (isMob(h.kind)) {
+      if (ds < 90 + h.halfLength && ds > -h.halfLength - 24)
+        meet(race, track, k, h, skill, ds, v)
+      continue
+    }
     if (ds < -2 || ds > 48) continue
     if (h.kind === 'train') {
       // Stop short of the crossing, unless on the bridge above it.
@@ -225,6 +311,7 @@ function pickGoal(
     const ds = r.s - k.wrapS
     if (ds < 4 || ds > 75) continue
     if (((k.ringMask ?? 0) & (1 << i)) !== 0) continue
+    if (!onLap(r, (race.gp as GpState).leaderLap)) continue
     const dy = r.y - 0.6 - k.y
     const slope = dy / ds
     if (slope > (swim ? 0.28 : 0.2) || slope < (swim ? -0.28 : -0.48)) continue
@@ -241,13 +328,46 @@ function pickGoal(
   for (let i = 0; i < track.decks.length; i++) {
     const d = track.decks[i]
     const ds = d.s0 + 9 - k.wrapS
-    if ((sampleAt(track, d.s0).zones & GP_ZONE.water) === 0) continue
+    if (!stage(d)) continue
     if (ds < 0 || ds > 90) continue
     at(track, d.s0 + 9, (d.lat0 + d.lat1) / 2, pose)
     goal.on = true
     goal.lat = (d.lat0 + d.lat1) / 2
     goal.y = pose.y + 0.3
     goal.ds = Math.max(8, ds)
+  }
+}
+
+/** A deck that starts in mid air: only flyers can land on it. */
+function stage(d: GpDeck) {
+  return d.rise[0][1] > 0.6
+}
+
+const cruise = { base: 0, exit: 0 }
+
+/**
+ * What a flyer or swimmer stays above, and the station from which it should
+ * come down or swim to the shore.
+ */
+function plotCruise(track: GpTrack, k: GpKart, bed: number) {
+  const s = k.wrapS
+  cruise.base = bed
+  cruise.exit = -Infinity
+  let s0 = s
+  let s1 = s
+  for (let i = 0; i < track.air.length; i++) {
+    const a = track.air[i]
+    if (k.mode !== 'glide' || s < a.s0 || s > a.s1) continue
+    s0 = a.s0
+    s1 = a.s1
+    cruise.exit = a.s1 - 40
+  }
+  for (let i = 0; i < track.water.length; i++) {
+    const w = track.water[i]
+    if (w.s1 < s0 || w.s0 > s1) continue
+    cruise.base = w.yMax
+    cruise.exit = w.s1 - 40
+    if (w.s1 >= s) break
   }
 }
 
@@ -371,16 +491,19 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
   // Choose a side at each fork and hold it: raised lanes, then splitters.
   for (let i = 0; i < track.decks.length; i++) {
     const d = track.decks[i]
-    if ((sampleAt(track, d.s0).zones & GP_ZONE.water) !== 0) continue
+    if (stage(d)) continue
     const ds = aheadOf(track, k, d.s0)
     if (ds > 34 || k.wrapS > d.s1 - 6) continue
     const mid = (d.lat0 + d.lat1) / 2
     const up = ds < 0 && hit.lateral > d.lat0 && hit.lateral < d.lat1
     const bold = skill === 'easy' ? 0.3 : 0.5
-    const trainDue = d.rail && crossingShut(race, track, d.s1 - k.wrapS)
-    if (up || (ds > 0 && (trainDue || (!d.rail && choice(race, k, i) < bold))))
+    const over = d.rail && crossing(track, d)
+    const shut = over && crossingShut(race, track, d, d.s1 - k.wrapS)
+    if (up || (ds > 0 && (shut || (!over && choice(race, k, i) < bold))))
       lat = mid
   }
+  const fork = splitter(race, track, k)
+  if (fork !== null) lat = fork
   dodge(race, track, k, skill, lat, v)
   lat = clearLane(track, s - 4, s + 12, plan.lat, hit.lateral, k.y, 2.5)
 
@@ -391,7 +514,12 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
     pickGoal(race, track, k, hit.lateral, high)
     const rest = k.mode === 'glide' ? -2.5 : 0
     const bed = here.y
-    let y = !high ? bed + 3.4 : k.wrapS > 936 ? bed : Math.max(3.4, k.y - 2)
+    plotCruise(track, k, bed)
+    let y = !high
+      ? bed + 3.4
+      : k.wrapS > cruise.exit
+        ? bed
+        : Math.max(cruise.base + 3.4, k.y - 2)
     let ds = 16
     if (goal.on) {
       y = goal.y
@@ -473,8 +601,46 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
   }
 }
 
+/** Which way round a long splitter, or null where there is none ahead. */
+function splitter(race: Race, track: GpTrack, k: GpKart) {
+  for (let i = 0; i < track.blocks.length; i++) {
+    const b = track.blocks[i]
+    if (b.s1 - b.s0 < 16 || k.y > (b.top ?? Infinity)) continue
+    const ds = aheadOf(track, k, b.s0)
+    if (ds > 34 || ds < 0) continue
+    // A raised lane beside it is a fork of its own.
+    let own = true
+    for (let j = 0; j < track.decks.length; j++) {
+      const d = track.decks[j]
+      if (d.s0 < b.s1 && d.s1 > b.s0) own = false
+    }
+    if (!own) continue
+    corridor(track, b.s0 + 4, corr)
+    const left = b.lat0 - corr.left
+    const right = corr.right - b.lat1
+    if (left < 3.4 || right < 3.4) continue
+    return choice(race, k, 60 + i) < 0.5
+      ? b.lat0 - Math.min(2.6, left / 2)
+      : b.lat1 + Math.min(2.6, right / 2)
+  }
+  return null
+}
+
+function closes(kind: GpHazardPose['kind']) {
+  return kind === 'train' || kind === 'cross'
+}
+
+/** Does this deck lead over a level crossing? */
+function crossing(track: GpTrack, d: GpDeck) {
+  for (let i = 0; i < track.hazards.length; i++) {
+    const h = track.hazards[i]
+    if (closes(h.kind) && h.s > d.s0 && h.s < d.s1) return true
+  }
+  return false
+}
+
 /** Will the crossing be shut when a driver `reach` metres short gets there? */
-function crossingShut(race: Race, track: GpTrack, reach: number) {
+function crossingShut(race: Race, track: GpTrack, d: GpDeck, reach: number) {
   if (reach < 0) return false
   const gp = race.gp as GpState
   if (gp.hazards === false || gp.school) return false
@@ -486,7 +652,8 @@ function crossingShut(race: Race, track: GpTrack, reach: number) {
     gp.klass,
   )
   for (let i = 0; i < poses.length; i++)
-    if (poses[i].kind === 'train') return poses[i].cue || poses[i].active
+    if (closes(poses[i].kind) && poses[i].s > d.s0 && poses[i].s < d.s1)
+      return poses[i].cue || poses[i].active
   return false
 }
 
