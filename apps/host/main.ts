@@ -1759,8 +1759,8 @@ let last = 0,
   acc = 0,
   awaitingStartUntil = 0
 const lastInput = new Map<number, Input>()
-/** Drives the rest of the race at once. For tests. */
-function finishNow() {
+/** The computer drives everyone for a while, or to the finish. For tests. */
+function runAhead(seconds = Infinity) {
   if (!race.gp || !['countdown', 'race', 'pause'].includes(phase)) return false
   autopilot = true
   const inputs = new Map<number, Input>()
@@ -1770,9 +1770,9 @@ function finishNow() {
   }
   if (phase === 'countdown') fresh('race')
   awaitingStartUntil = 0
-  while (!race.done) tick(true)
+  for (let n = seconds * HZ; n > 0 && !race.done; n--) tick(true)
   autopilot = false
-  results()
+  if (race.done) results()
   return true
 }
 /** Set by tests: the computer drives everyone. */
@@ -2262,8 +2262,8 @@ async function boot() {
     race: () => race,
     phase: () => phase,
     gp: () => !!race.gp,
-    /** The computer drives everyone to the finish. */
-    finish: finishNow,
+    /** The computer drives everyone to the finish, or for some seconds. */
+    finish: runAhead,
     /** The computer takes the wheel, or gives it back. */
     drive: (on: boolean) => (autopilot = on),
   }
