@@ -360,7 +360,8 @@ function lemonade(stage: Stage) {
   crew.forEach(([who, x]) =>
     tag(stage, at, who.toUpperCase(), 7.1, 3.4, 2.9, 1.1, x * 1.5),
   )
-  const sign = stage.site(126.5, -12.6)
+  // Well back from the kerb: the camera cuts this corner.
+  const sign = stage.site(137, -17.4)
   stage.signs.add(
     'EMERSON, ELIZA & EVERLYN: MANAGEMENT',
     'board',

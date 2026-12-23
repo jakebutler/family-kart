@@ -8,7 +8,7 @@ import { lathe } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { broadleaf, palm } from '../../town'
 import { strokes, width } from './letters'
-import { CHALK } from './palette'
+import { CHALK, ROYAL } from './palette'
 
 const R = ROSEMARY
 
@@ -182,53 +182,48 @@ function* vineyard(
 /** ROSEMARY ROW, in planks as tall as houses. */
 function hill(stage: Stage) {
   const { land } = stage
-  const cell = 1.9
-  ;(['ROSEMARY', 'ROW'] as const).forEach((text, line) => {
-    const left = 6 - (width(text) * cell) / 2
-    const z = -222 + line * 16
-    strokes(text, (col, row, run, letter) => {
-      const x0 = left + letter * 6 * cell
-      const base =
-        land.height(x0 + 2.5 * cell, z) + 0.4 + hash(letter * 7) * 0.8
-      const x = left + (col + run / 2) * cell
-      const y = base + (4.5 - row) * cell
-      const lean = (hash(letter * 3 + line) - 0.5) * 0.1
-      for (const b of stage.plot.at(84)) {
-        b.foot = 1
-        // Bright enough for the haze of the evening, and lit at night.
-        b.glow = 0.4
-        b.box(
-          CHALK,
-          x + (y - base) * lean,
-          y,
-          z,
-          run * cell + 0.04,
-          cell + 0.04,
-          0.7,
-          { z: -lean },
+  const cell = 1.6
+  const text = 'ROSEMARY ROW'
+  const left = (-width(text) * cell) / 2
+  const z = -222
+  // One line on stilts, clear of the roofs. The blue rim keeps the letters
+  // apart from a pale sky.
+  strokes(text, (col, row, run, letter) => {
+    const x0 = left + letter * 6 * cell
+    const base =
+      Math.max(land.height(x0 + 2.5 * cell, z), 35) + hash(letter * 7)
+    const x = left + (col + run / 2) * cell
+    const y = base + (4.5 - row) * cell
+    const lean = (hash(letter * 3) - 0.5) * 0.1
+    const at = x + (y - base) * lean
+    for (const b of stage.plot.at(84)) {
+      b.foot = 1
+      b.box(ROYAL, at, y, z - 0.6, run * cell + 0.9, cell + 0.9, 0.4, {
+        z: -lean,
+      })
+      // Bright enough for the haze of the evening, and lit at night.
+      b.glow = 0.4
+      b.box(CHALK, at, y, z, run * cell + 0.04, cell + 0.04, 0.7, { z: -lean })
+      b.foot = 0.8
+      b.glow = 0
+    }
+    if (row === 4)
+      stage.plot
+        .at(84)[0]
+        .tube(
+          '#8a6a48',
+          x,
+          land.height(x, z) - 1,
+          z - 1.6,
+          0.24,
+          x,
+          base + 5,
+          z - 0.8,
+          0.2,
+          4,
         )
-        b.foot = 0.8
-        b.glow = 0
-      }
-      if (row === 4)
-        stage.plot
-          .at(84)[0]
-          .tube(
-            '#8a6a48',
-            x,
-            base - 4,
-            z - 1.4,
-            0.24,
-            x,
-            base + 5,
-            z - 0.4,
-            0.2,
-            4,
-          )
-    })
   })
-  for (const x of [-30, 0, 34])
-    stage.lamps.add(x, land.height(x, -216) + 6, -212, '#ffdca0', 26, 2)
+  for (const x of [-38, 0, 38]) stage.lamps.add(x, 41, -212, '#ffdca0', 26, 2)
 }
 
 export function* plant(stage: Stage): Generator<string, void> {
