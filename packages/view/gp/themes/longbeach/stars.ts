@@ -6,6 +6,13 @@ import { seal } from './creatures'
 import { carrot, jojo, shades } from './jojo'
 import { BUTTER, CORAL, CREAM, MAT, PINK, TURQ, WHITE } from './kit'
 
+/** The bright wave lights whoever is inside it. */
+const lit = (who: T.Object3D, much: number) =>
+  who.traverse((o) => {
+    const c = (o as T.Mesh).geometry?.getAttribute('color')
+    if (c) for (let k = 0; k < c.count * 3; k++) c.array[k] *= much
+  })
+
 /** Jojo on a surfboard, and two sea lions who would like to be asked. */
 export function surfers(far: boolean, dress = shades) {
   const root = joint(null, 0, 0, 0)
@@ -33,16 +40,14 @@ export function surfers(far: boolean, dress = shades) {
   const him = jojo(board, far, dress)
   him.position.set(0, 0.16, 0.2)
   him.scale.setScalar(1.35)
+  lit(him, 1.4)
   for (const i of [0, 1]) {
     const s = seal(far)
     s.name = `lion${i}`
     s.scale.setScalar(1.35)
-    // Their mops stay at work, and the wave lights their coats.
+    // Their mops stay at work.
     s.getObjectByName('mop')!.clear()
-    s.traverse((o) => {
-      const c = (o as T.Mesh).geometry?.getAttribute('color')
-      if (c) for (let k = 0; k < c.count * 3; k++) c.array[k] *= 1.7
-    })
+    lit(s, 1.7)
     root.add(s)
   }
   return root

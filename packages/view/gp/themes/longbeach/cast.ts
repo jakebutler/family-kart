@@ -448,10 +448,11 @@ export function cast(stage: Stage, phone: boolean) {
       const l = part(o, `lion${i}`)
       // They leap from the wall in turns.
       const u = (f.t * 0.55 + i * 0.5) % 1
-      const up = Math.sin(u * Math.PI)
-      l.position.set(4 + i * 1.6, up * 3.2 * g - 1.9, -2 - i * 5 - u * 7)
+      // They dive before the lip, where the kart takes off.
+      const up = Math.sin(u * Math.PI) * g * Math.min(1, (LIP - 13 - at0) / 9)
+      l.position.set(4 + i * 1.6, up * 3.2 - 1.9, -2 - i * 5 - u * 7)
       l.rotation.set(-1 + u * 2, 0, 0.3)
-      l.visible = u > 0.04 && u < 0.96
+      l.visible = up > 0.1
     }
   })
 

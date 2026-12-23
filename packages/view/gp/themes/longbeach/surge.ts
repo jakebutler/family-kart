@@ -34,11 +34,14 @@ const rise = (s: number) => clamp((s - W0 - 20) / 40, 0, 1)
 
 function crest(stage: Stage, b: Bag, far: boolean) {
   const n = far ? 9 : 27
-  const top = (s: number, u: number) => {
+  // It grows out of the back of the first crest, so it never crosses the road.
+  const line = (s: number, u: number): P2 => {
     const w = rise(s) ** 0.7
-    const [lat, up] = curve(HIGH, u * 9)
-    return lay(between(stage, s), [lat, up * w - (1 - w) * (u > 0.15 ? 4 : 0)])
+    const [x0, y0] = back(s, u * 7)
+    const [x1, y1] = curve(HIGH, u * 9)
+    return [x0 + (x1 - x0) * w, y0 - 0.2 + (y1 - y0 + 0.2) * w]
   }
+  const top = (s: number, u: number) => lay(between(stage, s), line(s, u))
   const end = LIP + 0.3
   const list: number[] = []
   for (let s = W0 + 22; s < end; s += far ? 8 : 3) list.push(s)
@@ -92,11 +95,11 @@ function crest(stage: Stage, b: Bag, far: boolean) {
   b.glow = 0.8
   for (let s = W0 + 44, i = 0; s < end; s += far ? 5 : 1.7, i++) {
     const at = between(stage, s)
-    const u = rise(s) ** 0.7
+    const [tipLat, tipUp] = line(s, 0)
     const size = 0.7 + hash(i * 3.3) * 1.2
     const heap = lay(at, [
-      15 + hash(i * 7) * 0.8,
-      (8.2 + hash(i * 5) * 2.4) * u,
+      tipLat + 3.1 + hash(i * 7) * 0.8,
+      tipUp + 0.8 + hash(i * 5) * 2.4,
     ])
     ball(
       b,
@@ -112,12 +115,12 @@ function crest(stage: Stage, b: Bag, far: boolean) {
     if (i % 2 && !far) {
       const path = (
         [
-          [15, 8.6],
-          [15.6 + size * 0.5, 7.4 - size * 0.4],
-          [15.2 + size * 0.3, 6.6 - size * 1.1],
-          [14.6, 6.2 - size * 1.7],
+          [3.1, 1.2],
+          [3.7 + size * 0.5, -size * 0.4],
+          [3.3 + size * 0.3, -0.8 - size * 1.1],
+          [2.7, -1.2 - size * 1.7],
         ] as const
-      ).map(([lat, up]) => lay(at, [lat, up * u]))
+      ).map(([lat, up]) => lay(at, [tipLat + lat, tipUp + up]))
       pipe(b, '#e2fffa', path, (w) => (0.5 - w * 0.42) * size, 5)
     }
   }
