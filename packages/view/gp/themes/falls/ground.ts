@@ -1,4 +1,5 @@
 import type { Keys } from '../../../../gp/courses/kit'
+import { keyed } from '../../../../gp/track'
 import type { GpSample } from '../../../../gp/types'
 import { pick } from '../../course'
 import { type Land, reach } from '../../land'
@@ -241,8 +242,20 @@ const FIELDS: [
   [-120, 112, -40, 150, ['#c99a4a', '#d3a855']],
 ]
 
+const walled = (s: number, y: number) =>
+  (s >= 182 && s < 350 && y > 2.5) ||
+  (s >= 528 && s < 650 && y > keyed(LEFT, s) - 6) ||
+  (s >= 650 && s < 900 && y > 5)
+
 export const ground: Theme['ground'] = (x, z, near) => {
-  const { d, steep, inside, seed, y } = near
+  const { d, steep, inside, seed, y, s } = near
+  // The coarse ground pokes through the rock faces here and there. It wears
+  // their colour there, so that nobody sees it.
+  if (d < 8 && walled(s, y))
+    return {
+      color: drift(s < 360 ? MOSSY : CLIFF, s / 24, y / 9),
+      kind: KIND.rock,
+    }
   if (steep) return { color: pick(ROCK, seed), kind: KIND.rock }
   if (d < 15) return undefined
   for (const [x0, z0, x1, z1, tones] of FIELDS)

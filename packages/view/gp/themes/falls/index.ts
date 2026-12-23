@@ -65,12 +65,11 @@ function look(track: GpTrack): (p: GpSample) => Look {
   }
   const leap: Look = {
     ...planks,
-    paint: (p, u) => {
-      // Arrows of light point at the lip.
-      const v = (p.s + Math.abs(u) * 5) % 8
-      return v < 2.6 && Math.abs(u) < 0.9 ? '#ffd24a' : planks.paint(p, u, 0)
-    },
+    // Arrows point at the lip: one cell of the road for each step sideways.
+    paint: (p, u) =>
+      (p.i + Math.round(Math.abs(u) * 2.5)) % 4 ? '#b97c44' : '#ffd24a',
     kerb: (p) => stripes(p),
+    worn: 0.2,
   }
   const bed: Look = {
     kind: KIND.rock,

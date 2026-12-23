@@ -69,7 +69,7 @@ function lanterns(
     const yaw = at.yaw + (side < 0 ? -Math.PI / 2 : Math.PI / 2)
     const place = { ...at, y: at.y + 0.3, yaw }
     stage.stand(place, lantern)
-    stage.lamp(from(place, 0, 0, 1), '#ffc877', 14, 1.15, 3)
+    stage.lamp(from(place, 0, 0, 1), '#ffc877', 19, 1.6, 3)
   }
 }
 
@@ -91,7 +91,7 @@ export function woodland(stage: Stage) {
     )
   }
   board(192, -1, 'QUIET: TREES THINKING', 7)
-  board(226, 1, 'MOSS: PLEASE KNOCK', 5, 0.6)
+  board(219, 1, 'MOSS: PLEASE KNOCK', 6, 1.1)
   board(326, -1, 'SQUIRRELS HAVE RIGHT OF WAY', 7.4)
   lanterns(stage, [
     [186, 1],

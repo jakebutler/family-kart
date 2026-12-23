@@ -44,8 +44,8 @@ const EMBER: MoteSpec = {
 const FIREFLY: MoteSpec = {
   kind: MOTE.star,
   color: '#eaff7a',
-  size: 0.26,
-  life: 2.4,
+  size: 0.3,
+  life: 2.6,
   grow: -0.2,
   fall: -0.12,
   drag: 0.3,
@@ -343,7 +343,7 @@ export const fx: Theme['fx'] = ({ track, caps, motes, chance }) => {
         }
         const wild =
           woods || (s > 400 && s < 640) || (s > 1060 && s < 1170) || s < 40
-        if (night && wild && chance(16 * thin, f.dt)) {
+        if (night && wild && chance((woods ? 30 : 16) * thin, f.dt)) {
           const p = sample(s + 8 + Math.random() * 34)
           const side = Math.random() < 0.5 ? -1 : 1
           const lat = side * (reach(p, side) + 0.6 + Math.random() * 10)
