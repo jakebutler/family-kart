@@ -6,6 +6,7 @@ import { type Bag, hash } from '../../mesh'
 import { joint } from '../../rig'
 import { lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
+import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
 import { along, hauled, logLine } from './bridge'
 import { FALLS } from './falls'
@@ -412,7 +413,7 @@ function barrel(far: boolean) {
 /** Seconds from one jump of the beaver to the next. */
 export const DIVE = { lap: 8.5, slide: 1.8, drop: 1.9 }
 
-export function alive(stage: Stage, phone: boolean): Alive {
+export function* alive(stage: Stage, phone: boolean): Steps<Alive> {
   const { track } = stage
   const sample = stage.sample.bind(stage)
   const make = (
@@ -432,12 +433,19 @@ export function alive(stage: Stage, phone: boolean): Alive {
   const mid = along(line, line.long / 2)
   const pool = sample(800)
   const haul = make(logTrain, 42, mid.x, mid.y + 2, mid.z, 170)
+  yield 'haul'
   const pond = make(pondLife, 34, 288, 0, -58, 130)
+  yield 'pond'
   const works = make(millWorks, 34, 100, 7, 126, 190)
+  yield 'works'
   const farm = make(farmLife, 40, 0, 8, 86, 240)
+  yield 'farm'
   const cows = make(herd, 28, 24, 2, 122, 130)
+  yield 'cows'
   const birds = make(swallows, 42, pool.x + 10, 14, pool.z - 20, 170)
+  yield 'birds'
   const cask = make(barrel, 32, 0, 0, 0, 190)
+  yield 'cask'
   // Only joints are left here: the rig has taken what they carried.
   const kids = (a: Actor) => a.rig.root.children
 

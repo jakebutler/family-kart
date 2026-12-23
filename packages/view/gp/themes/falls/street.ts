@@ -1,4 +1,5 @@
 // Where the town stands: Railroad Avenue, the depot and Main Street.
+import type { Steps } from '../../steps'
 import type { Bag } from '../../mesh'
 import type { Stage } from '../../stage'
 import { bench, car, crowd } from '../../town'
@@ -59,7 +60,7 @@ const HOMES: [x: number, z: number, yaw: number][] = [
   [58, -174, 0.4],
 ]
 
-export function street(stage: Stage) {
+export function* street(stage: Stage): Steps<void> {
   const letter = stage.letter.bind(stage)
 
   // ---- The railway ------------------------------------------------------
@@ -73,6 +74,7 @@ export function street(stage: Stage) {
   stage.stand(spot(stage, LINE.x, -28, 0, LINE.y), (b, far) =>
     siding(b, far, 60),
   )
+  yield 'depot'
   stage.stand(spot(stage, LINE.x, LINE.engine, 0, LINE.y + 0.3), engine)
   stage.stand(spot(stage, LINE.x, -43.9, 0, LINE.y + 0.3), tender)
   stage.stand(spot(stage, LINE.x, -51, 0, LINE.y + 0.3), caboose)
@@ -84,14 +86,16 @@ export function street(stage: Stage) {
   stage.stand(spot(stage, -49, -66, WEST, 1), tunnel)
   stage.stand(spot(stage, 46.6, -66, -WEST, 1), tunnel)
   stage.stand(stage.site(84, -21), waterTower)
+  yield 'trains'
   at = stage.site(48, 37, 1.6)
   stage.stand(at, roundhouse)
   letter(at, 'ROUNDHOUSE NAPS', 5.6, 4.6, 8, 1.2, shopSign('#24303f'))
   stage.land.cast(at.x, at.z, 12, 6, 0.4)
   stage.notice(52, -12.6, 'TRAIN ALWAYS WINS', 4.6, 1.2, 'warn', 3)
+  yield 'railway'
 
   // ---- Main Street --------------------------------------------------------
-  SHOPS.forEach((o, i) => {
+  for (const [i, o] of SHOPS.entries()) {
     const q = stage.site(PLOTS[i], SHOP_LAT)
     const place = { ...q, y: q.p.y + 0.14 }
     stage.stand(place, (b, far) => shop(b, far, o, i * 5 + 1))
@@ -116,7 +120,8 @@ export function street(stage: Stage) {
       0.8,
       2.4,
     )
-  })
+    yield 'shop'
+  }
   const extra = (
     i: number,
     text: string,
@@ -161,6 +166,7 @@ export function street(stage: Stage) {
   stage.stand(at, hall)
   letter(at, 'TOWN HALL', 4.6, 6.5, 5, 0.9, shopSign('#24503c'))
 
+  yield 'town hall'
   // What a pavement needs.
   const things = [
     hydrant,
@@ -196,6 +202,7 @@ export function street(stage: Stage) {
   ]
   for (const [x, z, yaw, c, look] of cars)
     stage.stand(spot(stage, x, z, yaw), (b, far) => car(b, far, c, look), 1.12)
+  yield 'main street'
 
   // ---- The green, and the hills behind the town ----------------------------
   at = spot(stage, 22, -101, 0.5, 0.9)
@@ -224,4 +231,5 @@ export function street(stage: Stage) {
         2.5,
       )
   })
+  yield 'homes'
 }

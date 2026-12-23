@@ -1,4 +1,5 @@
 // Where things stand from the timber run to the leap.
+import type { Steps } from '../../steps'
 import { fan } from '../../kit'
 import { reach } from '../../land'
 import { type Bag, KIND } from '../../mesh'
@@ -73,7 +74,7 @@ function lanterns(
   }
 }
 
-export function woodland(stage: Stage) {
+export function* woodland(stage: Stage): Steps<void> {
   const letter = stage.letter.bind(stage)
   const wood = shopSign('#6d4329', '#ffeccb', '#caa06a')
 
@@ -125,6 +126,7 @@ export function woodland(stage: Stage) {
         stage.lamp(from(trunk, 0, 0, 2.6), '#ffc877', 8, 0.9, 1.6)
     }
   })
+  yield 'doors'
   // A village in the treetops, with a bridge over the road.
   const left = stage.site(306, -16.5)
   const right = stage.site(306, 16.5)
@@ -149,6 +151,7 @@ export function woodland(stage: Stage) {
     1.12,
     WOOD_LONG,
   )
+  yield 'timber run'
 
   // ---- Creek ------------------------------------------------------------------
   stage.notice(374, -10.6, 'BRIDGE OPENS 1987', 6.6, 1.06, WARN_LONG, 2.9)
@@ -166,6 +169,7 @@ export function woodland(stage: Stage) {
     (b, far) => car(b, far, '#ff8a3d', 'fifties'),
     1.1,
   )
+  yield 'creek'
 
   // ---- Steve and Mary's -----------------------------------------------------------
   const home = spot(stage, CABIN.x, CABIN.z, CABIN.yaw, 4.9)
@@ -192,6 +196,7 @@ export function woodland(stage: Stage) {
     0.86,
     WOOD_LONG,
   )
+  yield 'cabin'
   stage.stand(from(home, -10.6, -0.2, 5), kennel, 1.2, 0.3)
   letter(
     from(home, -10.6, -0.2, 5),
@@ -214,6 +219,7 @@ export function woodland(stage: Stage) {
   stage.lamp(from(home, -3, 0, 9), '#ffcf8a', 17, 1.5, 3.4)
   stage.lamp(from(home, 4, 0, 9), '#ffcf8a', 15, 1.3, 3.4)
   stage.lamp(from(home, 13, 0, 5), '#ffcf8a', 9, 0.9, 3)
+  yield 'yard'
   // Their own landing on the pond.
   stage.stand(spot(stage, 311, -69, 1.3, POND.y), dock)
   stage.lamp(spot(stage, 308, -68, 0, POND.y), '#ffcf8a', 13, 1.1, 2.6)
@@ -248,6 +254,7 @@ export function woodland(stage: Stage) {
   const post = spot(stage, 350, -80, 1.1)
   stage.stand(post, lookout)
   stage.lamp(post, '#ffcf8a', 18, 1.2, 12.6)
+  yield 'cabin'
 
   // ---- Switchback -------------------------------------------------------------------
   for (const [n, model, text] of [
@@ -265,6 +272,7 @@ export function woodland(stage: Stage) {
     letter(place, text, n ? 6 : 4.6, 0.9, 6.6, 1.06, WOOD_LONG)
     stage.lamp(from(place, 1, 0, 2.4), '#ffb45a', 11, 1.1, 2.6)
   }
+  yield 'caves'
   const stall = stage.site(545, reach(stage.sample(545), 1) + 5.4)
   // His stage of planks keeps the smallest bear above the barrier.
   Object.assign(stall, { y: stall.p.y + 1.1 })
@@ -295,6 +303,7 @@ export function woodland(stage: Stage) {
     [574, -1, 1],
     [616, -1, 1],
   ])
+  yield 'switchback'
 
   // ---- The leap ------------------------------------------------------------------------
   const club = stage.site(626, 21)
@@ -338,4 +347,5 @@ export function woodland(stage: Stage) {
       fan(b, 0, 0, 0, 640 + k * 3, far),
     )
   }
+  yield 'leap'
 }

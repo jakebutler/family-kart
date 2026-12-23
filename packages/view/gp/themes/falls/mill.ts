@@ -1,4 +1,5 @@
 // The saw mill between the landing and the valley.
+import type { Steps } from '../../steps'
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
 import { lathe, pipe, plate } from '../../shapes'
@@ -570,7 +571,7 @@ function sawyers(b: Bag, far: boolean) {
   }
 }
 
-export function mill(stage: Stage) {
+export function* mill(stage: Stage): Steps<void> {
   const { land } = stage
   const letter = stage.letter.bind(stage)
   const home = spot(stage, MILL.x, MILL.z, MILL.yaw, MILL.y)
@@ -633,6 +634,7 @@ export function mill(stage: Stage) {
   )
   stage.stand(spot(stage, 116, 137, -2.3), sawyers)
   stage.stand(spot(stage, 134, 130, 0.9), (b, far) => boards(b, far, 4, 9))
+  yield 'mill lawn'
 
   // ---- The yard on the other side of the road
   const crane = spot(stage, CRANE.x, CRANE.z, 0, CRANE.y)
@@ -687,6 +689,7 @@ export function mill(stage: Stage) {
     [1064, 1],
   ])
     lampPost(stage, s, side * (reach(stage.sample(s), side) + 0.9))
+  yield 'mill yard'
 
   // ---- The shed over the road. Its posts stand well away from every camera.
   const roof = stage.onRoad(1048)
@@ -700,4 +703,5 @@ export function mill(stage: Stage) {
   letter(roof, 'DUCK! SAWS OVERHEAD', 9.5, 10.4, 12, 1.9, WARN_LONG)
   for (const z of [-6, 6])
     stage.lamp(from(roof, 0, 0, z), '#ffdf9a', 17, 1.4, 6.4)
+  yield 'mill shed'
 }

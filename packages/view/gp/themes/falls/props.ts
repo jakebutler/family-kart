@@ -1,6 +1,7 @@
 import { balloon, fan } from '../../kit'
 import { type Bag, hash, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
+import type { Steps } from '../../steps'
 import type { Clearing } from '../../theme'
 import { bridge } from './bridge'
 import { gorge } from './gorge'
@@ -87,19 +88,19 @@ function chest(b: Bag) {
   b.glow = 0
 }
 
-export function build(stage: Stage) {
+export function* build(stage: Stage): Steps<void> {
   const { track, land, plot, signs } = stage
   const site = stage.site.bind(stage)
   const stand0 = stage.stand.bind(stage)
   const letter = stage.letter.bind(stage)
   const over = stage.over.bind(stage)
 
-  street(stage)
-  woodland(stage)
-  bridge(stage)
-  gorge(stage)
-  mill(stage)
-  valley(stage)
+  yield* street(stage)
+  yield* woodland(stage)
+  yield* bridge(stage)
+  yield* gorge(stage)
+  yield* mill(stage)
+  yield* valley(stage)
   let at = site(0, 0)
 
   over(0, 'FALLS GP', 'check', 7.2, 13, 2.7, '#e5382f')

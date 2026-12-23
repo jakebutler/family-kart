@@ -3,6 +3,7 @@
 import type { Actor } from '../../cast'
 import { reach } from '../../land'
 import type { Stage } from '../../stage'
+import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
 import { LODGE, TERRACE } from './gorge'
 import { MILL } from './mill'
@@ -104,22 +105,25 @@ function patrol(p: Pup, a: P, b: P, t: number, pace: number, turnTo: number) {
   })
 }
 
-export function ottos(
+export function* ottos(
   stage: Stage,
   phone: boolean,
-): { actors: Actor[]; play(f: Frame): void } {
+): Steps<{ actors: Actor[]; play(f: Frame): void }> {
   const { land } = stage
   const ground = (x: number, z: number) => ({ x, y: land.height(x, z), z })
   // By the depot.
   const depot = pup(phone, { half: 0.55, r: 0.07, twig: true }, 2.05, 6, 130)
+  yield 'Otto'
   // On the pavement, where every driver on the grid can see him.
   const run = [ground(-14.4, -9), ground(-14.6, -36)] as const
   // On Steve and Mary's porch, where the pie is.
   const cabin = pup(phone, { half: 0.8, r: 0.08, twig: true }, 1.7, 6, 130)
+  yield 'Otto'
   const porch = spot(stage, CABIN.x, CABIN.z, CABIN.yaw, 4.9)
   const sill = from(porch, 3.1, 0.5, 8)
   // On the terrace of the lodge.
   const lodge = pup(phone, { half: 1.5, r: 0.12, twig: true }, 3, 8, 170)
+  yield 'Otto'
   const inn = spot(stage, LODGE.x, LODGE.z, LODGE.yaw, LODGE.y)
   const deck = [
     from(inn, TERRACE.x0 + 4, TERRACE.y + 1.1, TERRACE.z),
@@ -127,6 +131,7 @@ export function ottos(
   ] as const
   // In the river, clear of the fast water in the middle.
   const river = pup(phone, { half: 1.1, r: 0.1, twig: true }, 2.1, 6, 120)
+  yield 'Otto'
   const wet = [892, 900, 908, 916, 924, 932].map((s) => {
     const p = stage.sample(s)
     const q = stage.onRoad(s, -reach(p, -1) + 6)
@@ -134,6 +139,7 @@ export function ottos(
   })
   // At the mill, in charge of quality.
   const mill = pup(phone, { half: 1.55, r: 0.24 }, 2.1, 9, 130)
+  yield 'Otto'
   const hall = spot(stage, MILL.x, MILL.z, MILL.yaw, MILL.y)
   const yard = [from(hall, -7, 0, 15), from(hall, 11, 0, 13.5)].map((q) =>
     ground(q.x, q.z),

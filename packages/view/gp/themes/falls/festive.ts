@@ -10,6 +10,7 @@ import {
 import { reach } from '../../land'
 import { type Bag, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
+import type { Steps } from '../../steps'
 
 import { GATES, ROOFED } from './bridge'
 import { LODGE } from './gorge'
@@ -120,13 +121,14 @@ function firling(b: Bag, tall: number, far: boolean) {
 }
 
 /** Christmas in Snoqualmie: the buildings are the ones of every day. */
-export function festive(stage: Stage) {
+export function* festive(stage: Stage): Steps<void> {
   // ---- The start ----------------------------------------------------------
   // The great tree is the first thing that everybody sees from the grid.
   const tree = spot(stage, 20.5, -37, 0)
   stage.land.cast(tree.x, tree.z, 6, 6, 0.4)
   stage.stand(tree, (b, far) => greatTree(b, 20, far))
   stage.lamp(tree, '#ffd9a0', 24, 1.7, 5)
+  yield 'great tree'
   stage.stand(spot(stage, 14.6, -44.5, 0.5), (b, far) => snowman(b, far), 1.05)
   // The old engine leads the sleigh this week.
   const loco = spot(stage, LINE.x, LINE.engine, 0, LINE.y + 0.3)
@@ -174,6 +176,7 @@ export function festive(stage: Stage) {
   stage.stand(stage.site(84, -21), (b, far) =>
     wreath(b, 0, 11.4, 3.7, 1.2, far),
   )
+  yield 'great tree'
 
   // ---- Main Street --------------------------------------------------------
   SHOPS.forEach((o, i) => {
@@ -242,6 +245,7 @@ export function festive(stage: Stage) {
       5.5,
     )
   }
+  yield 'street lights'
 
   // ---- The woods and the river --------------------------------------------
   // Even the moss has put on lights.
@@ -310,6 +314,7 @@ export function festive(stage: Stage) {
     (b, far) => firling(b, 9, far),
   )
   stage.lamp(yard, '#ffd9a0', 15, 1.2, 4)
+  yield 'lights in the woods'
 
   // ---- The lodge, bright from the river far below --------------------------
   stage.stand(spot(stage, LODGE.x, LODGE.z, LODGE.yaw, LODGE.y), (b, far) => {
@@ -341,6 +346,7 @@ export function festive(stage: Stage) {
     }
     sub(b, -14.8, 0.55, 11.6, 0, () => firling(b, 8, far))
   })
+  yield 'lodge lights'
 
   // ---- The mill, and home -------------------------------------------------
   stage.stand(spot(stage, MILL.x, MILL.z, MILL.yaw, MILL.y), (b, far) => {
@@ -375,4 +381,5 @@ export function festive(stage: Stage) {
         side < 0 ? 0 : Math.PI,
       )
     }
+  yield 'mill lights'
 }

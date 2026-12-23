@@ -1,4 +1,5 @@
 // The river gorge: the lodge on the rim, a cable car, bears, climbers, jokes.
+import type { Steps } from '../../steps'
 import { balloon, fan } from '../../kit'
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
@@ -521,7 +522,7 @@ function letterBoard(
   })
 }
 
-export function gorge(stage: Stage) {
+export function* gorge(stage: Stage): Steps<void> {
   const { land, plot } = stage
   const letter = stage.letter.bind(stage)
   const home = spot(stage, LODGE.x, LODGE.z, LODGE.yaw, LODGE.y)
@@ -534,6 +535,8 @@ export function gorge(stage: Stage) {
     [12, 11, 1.3],
   ])
     stage.lamp(from(home, x, 0, z), '#ffc877', 18, power, 4)
+
+  yield 'lodge'
 
   // ---- The cable car's towers and rope
   const { p, q, sag } = TRAM
@@ -554,6 +557,7 @@ export function gorge(stage: Stage) {
       0.07,
       3,
     )
+  yield 'cable car'
 
   // ---- The other rim
   const view = stage.site(716, 24, 26.4)
@@ -565,6 +569,7 @@ export function gorge(stage: Stage) {
     (b, far) => tent(b, far, '#ffc531', 5),
     1.2,
   )
+  yield 'other rim'
 
   // ---- On the walls and by the water
   for (const [s, side, y, top, up] of [
@@ -612,8 +617,11 @@ export function gorge(stage: Stage) {
     (b, far) => canoe(b, far, GOLD),
     1.3,
   )
+  yield 'gorge walls'
   meadow(stage)
+  yield 'balloon meadow'
   stairs(stage)
+  yield 'stairs'
 
   // Rocks break the falls into veils.
   const mid = stage.sample((FALLS.s0 + FALLS.s1) / 2)
@@ -629,6 +637,7 @@ export function gorge(stage: Stage) {
     stage.lamp(at, '#8fd8ff', 20, 1.1, 7)
   }
   wallLamps(stage)
+  yield 'gorge walls'
 }
 
 /** Lanterns on the ledges, so that the walls are not black at night. */

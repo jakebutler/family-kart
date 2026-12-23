@@ -1,4 +1,5 @@
 // The farms and flower fields between the mill and the line.
+import type { Steps } from '../../steps'
 import { fan, stand } from '../../kit'
 import { reach } from '../../land'
 import { type Bag, hash, ink, KIND } from '../../mesh'
@@ -398,7 +399,7 @@ function garlands(stage: Stage) {
   }
 }
 
-export function valley(stage: Stage) {
+export function* valley(stage: Stage): Steps<void> {
   const { land } = stage
   const letter = stage.letter.bind(stage)
   const wood = shopSign('#6d4329', '#ffeccb', '#caa06a')
@@ -426,6 +427,7 @@ export function valley(stage: Stage) {
         for (let i = 0; i < n - j; i++)
           hayBale(b, far, (i - (n - j) / 2) * 1.7, j * 1.15, 0)
     })
+  yield 'dairy'
 
   // ---- Windmill and farmhouse, straight ahead through the long bend
   const tower = spot(stage, SAILS.x, SAILS.z, SAILS.yaw, SAILS.y)
@@ -435,6 +437,7 @@ export function valley(stage: Stage) {
   const house = spot(stage, -40, 76, -1.35)
   stage.stand(house, farmhouse)
   stage.lamp(from(house, 0, 0, 9), '#ffcf8a', 15, 1.2, 3)
+  yield 'windmill'
 
   // ---- Inside the bend: sheep, pumpkins, a tractor and a retired racer
   stage.stand(spot(stage, PEN.x, PEN.z, PEN.yaw), (b) => {
@@ -463,11 +466,14 @@ export function valley(stage: Stage) {
     stage.stand(spot(stage, 36 + i * 4, 88 - i * 4, 0.6 + i), (b, far) =>
       hayBale(b, far),
     )
+  yield 'sheep'
 
   // ---- Flowers up to the fence, both sides of the last straight
   tulips(stage, 1116, 1174, 1, 10, 2.4)
+  yield 'flowers'
   tulips(stage, 1122, 1174, -1, 8, 2.4)
   stage.notice(1118, 12.8, 'NO SNIFFING AT SPEED', 7, 1.12, WOOD_LONG, 3.2)
+  yield 'flowers'
   garlands(stage)
   for (const s of [1118, 1140, 1162])
     for (const side of [-1, 1])
@@ -478,6 +484,7 @@ export function valley(stage: Stage) {
         1.2,
         6,
       )
+  yield 'flowers'
 
   // ---- Everybody came
   for (const [s, side, many] of [
@@ -499,6 +506,7 @@ export function valley(stage: Stage) {
         fan(b, (hash(k * 3 + s) - 0.5) * 0.6, 0, 0, s + k * 3, far),
       )
     }
+  yield 'crowds'
   // Grandstands on both sides of the grid.
   for (const [s, lat] of [
     [1184, -18.5],
@@ -523,10 +531,12 @@ export function valley(stage: Stage) {
         }
     })
     land.cast(at.x, at.z, 7, 4, 0.4)
+    yield 'grandstand'
   }
   for (const [s, side] of [
     [1080, 1],
     [1096, -1],
   ])
     lampPost(stage, s, side * (reach(stage.sample(s), side) + 0.9))
+  yield 'crowds'
 }

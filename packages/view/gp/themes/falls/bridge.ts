@@ -1,5 +1,6 @@
 // The trestle over the pond: a covered bridge, timber gates with lamps, people
 // who fish, and the log railway that runs beside it.
+import type { Steps } from '../../steps'
 import type { GpTrack } from '../../../../gp/types'
 import { fan } from '../../kit'
 import { reach } from '../../land'
@@ -443,7 +444,7 @@ function fishStory(b: Bag, far: boolean) {
   }
 }
 
-export function bridge(stage: Stage) {
+export function* bridge(stage: Stage): Steps<void> {
   const { plot } = stage
   const letter = stage.letter.bind(stage)
   railway(stage)
@@ -463,6 +464,7 @@ export function bridge(stage: Stage) {
   stage.stand(leave, (b, far) => portal(b, far, w1), 1, Math.PI)
   letter(enter, 'SALMON BRIDGE', 9, 0.55, 7, 1.5, shopSign('#7a2418'))
   stage.notice(396, 11.4, 'FISH HAVE RIGHT OF WAY', 7, 1.12, WARN_LONG, 3)
+  yield 'covered bridge'
 
   // ---- Gates with lamps, and strings of bulbs from one to the next
   const tops = [ROOFED.s1, ...GATES].map((s) => {
@@ -489,6 +491,7 @@ export function bridge(stage: Stage) {
         size: 0.2,
       })
     }
+  yield 'gates and bulbs'
 
   // ---- People
   const perchAt = (s: number, side: number) => {
@@ -533,4 +536,5 @@ export function bridge(stage: Stage) {
     for (let k = 0; k < 5; k++)
       fan(b, -2.4 + k * 1.2, 0, -0.4 + hash(k + 9) * 0.6, 430 + k * 3, far)
   })
+  yield 'anglers'
 }
