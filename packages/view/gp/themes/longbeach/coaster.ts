@@ -44,27 +44,35 @@ const bentsOf = (stage: Stage, s0: number, s1: number, gap: number) => {
 }
 
 /**
- * The twin track inside the loop of the road, from the bottom of its lift.
- * Metres east and north of the start, and height above the sea.
+ * The twin track: up beside the lift, round the top, over the heads of
+ * everybody at the end of the shed, down on the right side of the drop, and
+ * home below the road. Metres east and north of the start, and height.
  */
 const TWIN: readonly (readonly [x: number, n: number, y: number])[] = [
   [-13.5, 112, 9],
   [-13.5, 126, 14.5],
   [-13.5, 140, 20.5],
   [-13.5, 153, 26.6],
-  [-15.6, 165, 30.4],
-  [-22, 175, 32.6],
-  [-32, 180, 33],
-  [-42, 175, 32.2],
-  [-47, 164, 30.6],
-  [-47.4, 152, 27.4],
-  [-47.2, 143.4, 20],
-  [-46.4, 135.6, 12.8],
-  [-43, 128.6, 9.4],
-  [-37, 121.4, 9.2],
-  [-30.6, 115, 11.4],
-  [-24, 110.6, 12.4],
-  [-17.6, 109, 9.4],
+  [-17, 163, 31],
+  [-26, 169, 34.4],
+  [-40, 170, 35.8],
+  [-54, 167.4, 36],
+  [-67, 164.4, 35.4],
+  [-75.4, 158, 32.8],
+  [-78, 149, 25.6],
+  [-78.4, 139, 16.4],
+  [-80.4, 129, 9.6],
+  [-86.6, 121, 8.6],
+  [-96, 118.6, 11.4],
+  [-104, 125, 14],
+  [-104.6, 135, 13.4],
+  [-98, 144, 11],
+  [-84, 149, 8.8],
+  [-64, 147, 8.4],
+  [-46, 141, 8.8],
+  [-31, 130, 9.4],
+  [-22, 116, 8.8],
+  [-17, 109, 8.6],
 ]
 
 /** The train's way round, closed. */
@@ -76,7 +84,7 @@ export const twin = new T.CatmullRomCurve3(
 
 function twinTrack(stage: Stage) {
   const free = roomIn(stage)
-  const N = 34
+  const N = 52
   const near = (x: number, z: number) => stage.land.nearest(x, z).p.s
   const bents: Bent[] = []
   const pts = Array.from({ length: N + 1 }, (_, i) => {
@@ -100,7 +108,7 @@ function twinTrack(stage: Stage) {
       tilt: 0,
     })
   lattice(stage, bents, { posts: 2, spread: 1.7, free, thick: 0.17 })
-  const M = 90
+  const M = 140
   for (let i = 0; i < M; i++) {
     const a = twin.getPointAt(i / M)
     const b = twin.getPointAt(((i + 1) % M) / M)

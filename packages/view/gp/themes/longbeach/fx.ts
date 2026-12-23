@@ -4,6 +4,7 @@ import {
   BUBBLE,
   GLINT,
   MIST,
+  PARTY,
   puff,
   SPARKS,
   SPRAY,
@@ -26,8 +27,8 @@ const BIG = { ...BUBBLE, size: 0.24, life: 1.6 }
 
 /** The sea shines at night where somebody touches it. */
 const SHINE = {
-  ...puff('#2fd8ff', 0.5, 1.5, 0.75),
-  grow: 1.2,
+  ...puff('#2fd8ff', 0.3, 0.9, 0.3),
+  grow: 0.7,
   fall: -0.15,
   drag: 1.6,
 }
@@ -54,29 +55,45 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
     const k = sees[Math.floor(Math.random() * sees.length)]
     if (!k) return
     const a = k.yaw + r(0.62)
-    const d = 75 + Math.random() * 45
+    const d = 70 + Math.random() * 35
     const x = k.x + Math.sin(a) * d
-    const y = Math.max(k.y, 4) + 26 + Math.random() * 20
+    const y = Math.max(k.y, 4) + 24 + Math.random() * 16
     const z = k.z - Math.cos(a) * d
     const hue = Math.floor(Math.random() * STAR.length)
+    // A ball of stars that hangs for a moment, then sinks.
     const ring = (
       i: number,
       n: number,
       size: number,
       v: number,
       life: number,
-    ) =>
-      motes.burst(
-        { ...STAR[(hue + i) % STAR.length], size, life, fall: 5, drag: 0.9 },
-        Math.ceil(n * less),
-        x,
-        y,
-        z,
-        v,
-        3,
-      )
-    ring(0, 20, 1.9, 19, 1.7)
-    ring(2, 12, 1.3, 10, 1.4)
+    ) => {
+      const spec = {
+        ...STAR[(hue + i) % STAR.length],
+        size,
+        life,
+        fall: 5,
+        drag: 0.9,
+      }
+      for (let k = 0; k < n * less; k++) {
+        const up = r()
+        const w = Math.sqrt(1 - up * up)
+        const b = Math.random() * 6.283
+        const q = v * (0.86 + Math.random() * 0.2)
+        motes.add(
+          spec,
+          x,
+          y,
+          z,
+          Math.cos(b) * w * q,
+          up * q,
+          Math.sin(b) * w * q,
+        )
+      }
+    }
+    ring(0, 26, 4.4, 27, 1.9)
+    ring(2, 14, 3, 13, 1.6)
+    motes.add({ ...puff(PARTY[hue], 5, 0.5, 0.5), grow: 14 }, x, y, z, 0, 0, 0)
   }
   const near = (karts: readonly GpKart[], a: number, b: number) =>
     karts.some((k) => k.wrapS > a && k.wrapS < b)
@@ -190,7 +207,15 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
         for (const k of karts) {
           const wet = k.wrapS > SEA0 && k.wrapS < LIP && k.mode !== 'air'
           if (!wet || !chance(34 * less, dt)) continue
-          motes.add(SHINE, k.x + r(0.9), k.y + 0.3, k.z + r(0.9), r(), 0.3, r())
+          motes.add(
+            SHINE,
+            k.x - Math.sin(k.yaw) * 1.7 + r(0.9),
+            k.y + 0.2,
+            k.z + Math.cos(k.yaw) * 1.7 + r(0.9),
+            r(),
+            0.3,
+            r(),
+          )
           if (Math.random() < 0.5)
             motes.add(
               SPARKLE,

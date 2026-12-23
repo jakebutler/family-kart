@@ -113,7 +113,7 @@ export function look(track: GpTrack): (p: GpSample) => Look {
   const planks: V = (p, u) => {
     const rail = Math.abs(Math.abs(u) - 0.46) < 0.17
     if (rail) return ['#86492a', '#7b4226'][p.i % 2]
-    return ['#cd9d5f', '#c19054', '#d6a86b'][p.i % 3]
+    return ['#d6aa70', '#cb9e64', '#dfb57d'][p.i % 3]
   }
   const coaster: Look = {
     kind: MAT.wood,
@@ -121,6 +121,20 @@ export function look(track: GpTrack): (p: GpSample) => Look {
     kerb: (p) => (every(p, 4) ? CORAL : WHITE),
     line: null,
     shoulder: () => WHITE,
+  }
+  // Jojo's tongue. Watch the groove.
+  const tongue: Look = {
+    kind: MAT.gloss,
+    paint: (p, u) =>
+      Math.abs(u) < 0.09
+        ? '#c94f6c'
+        : Math.abs(u) > 0.62
+          ? '#e8718a'
+          : ['#f58ba0', '#ef8198'][(p.i >> 1) % 2],
+    kerb: () => '#ffffff',
+    line: null,
+    shoulder: () => '#e8718a',
+    glow: 0.14,
   }
   const bowl: Look = {
     ...coaster,
@@ -220,6 +234,7 @@ export function look(track: GpTrack): (p: GpSample) => Look {
   return (p) => {
     const s = p.s
     if (s < lift.s0) return street
+    if (s >= 300 && s < 320) return tongue
     if (s < at('bowl').s0) return coaster
     if (s < hop.s0) return bowl
     if (s < ship.s0) return hops

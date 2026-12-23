@@ -116,7 +116,7 @@ export function back(s: number, k: number): P2 {
   return mix(flat, curve(BACK, k), clamp(g * 1.2 - 0.1, 0, 1))
 }
 
-const DEEP = '#07718f'
+const DEEP = '#0a7f9c'
 const MID = '#0fa3b5'
 const PALE = '#45d6cf'
 const LIGHT = '#c4ffd9'
@@ -198,7 +198,7 @@ export function wave(stage: Stage) {
       (s, u) => face(s, u * 11),
       (_s, u) => hue(u * 11),
       (s, u) =>
-        (0.2 + clamp((u * 11 - 4.5) / 6.5, 0, 1) ** 1.3 * 0.62) *
+        (0.3 + clamp((u * 11 - 4.5) / 6.5, 0, 1) ** 1.3 * 0.55) *
         (0.3 + 0.7 * grown(s)),
     )
     // The lip is white, and thick.
@@ -448,6 +448,7 @@ function foam(stage: Stage) {
   }
   streaks(stage)
   shine(stage)
+  wash(stage)
 }
 
 /**
@@ -459,8 +460,8 @@ function shine(stage: Stage) {
     const k0 = 0.8 + hash(i * 7.7) * 8.4
     const from = W0 + 20 + hash(i * 3.1) * 56
     const long = 12 + hash(i * 1.9) * 20
-    const c = ink(['#7ff3ff', '#c8fff6', '#4fe3ff'][i % 3])
-    const wide = 0.05 + hash(i * 5.3) * 0.075
+    const c = ink(['#b8fbff', '#e6fffb', '#8ff0fb'][i % 3])
+    const wide = 0.025 + hash(i * 5.3) * 0.05
     stage.plot.at(from + long / 2).forEach((b, level) => {
       if (level && i % 3) return
       b.glow = 0.75
@@ -477,6 +478,42 @@ function shine(stage: Stage) {
           b.vert(up[0], up[1], up[2], c),
           b.vert(low[0], low[1], low[2], c),
         ]
+        if (was) b.quad(was[0], was[1], next[0], next[1])
+        was = next
+      }
+      b.glow = 0
+    })
+  }
+}
+
+/** Foam that lies along the road, and so shows how fast one goes. */
+function wash(stage: Stage) {
+  for (let i = 0; i < 64; i++) {
+    const s = W0 + 6 + hash(i * 3.7) * (W1 - W0 - 26)
+    const long = 5 + hash(i * 1.3) * 15
+    const side = (hash(i * 9.1) - 0.5) * 2
+    const wide = 0.025 + hash(i * 2.9) ** 2 * 0.09
+    const c = ink(i % 3 ? '#a9f4ee' : '#effffc')
+    stage.plot.at(s + long / 2).forEach((b, level) => {
+      if (level && i % 3) return
+      b.glow = 0.1
+      let was: [number, number] | null = null
+      const n = level ? 3 : 8
+      for (let j = 0; j <= n; j++) {
+        const u = j / n
+        const p = between(stage, s + long * u)
+        const lat =
+          side * (side < 0 ? reach(p, -1) : reach(p, 1)) * 0.96 +
+          Math.sin(u * 4 + i) * 0.22
+        const w = wide * Math.sin(Math.PI * (0.03 + 0.94 * u))
+        const at = (q: number) =>
+          b.vert(
+            p.x - p.nx * (lat + q),
+            p.y - p.ny * (lat + q) + 0.05,
+            p.z - p.nz * (lat + q),
+            c,
+          )
+        const next: [number, number] = [at(-w), at(w)]
         if (was) b.quad(was[0], was[1], next[0], next[1])
         was = next
       }

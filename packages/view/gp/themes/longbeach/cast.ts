@@ -21,7 +21,7 @@ import {
   whale,
 } from './creatures'
 import { dressed } from './festive'
-import { drowse, hat, jojo } from './jojo'
+import { drowse, hat, jojo, shades } from './jojo'
 import { surge } from './surge'
 import { BOWL } from './ground'
 import { off, spot } from './kit'
@@ -220,15 +220,15 @@ const roles: Record<string, Role> = {
 const RUN = (() => {
   const n = 240
   const len = twin.getLength()
-  const top = 33.4
+  const top = 36
   const times = [0]
   for (let i = 0; i < n; i++) {
     const p = twin.getPointAt((i + 0.5) / n)
     const up = twin.getTangentAt((i + 0.5) / n).y
     const v =
-      i / n < 0.42 && up > 0.2
+      i / n < 0.3 && up > 0.2
         ? 6.4
-        : Math.sqrt(26 + 9 * Math.max(0, top - p.y))
+        : Math.sqrt(110 + 17 * Math.max(0, top - p.y))
     times.push(times[i] + len / n / v)
   }
   const all = times[n]
@@ -237,7 +237,7 @@ const RUN = (() => {
   let best = 1e9
   for (let i = 0; i < n; i++) {
     const p = twin.getPointAt((i + 0.5) / n)
-    const d = Math.hypot(p.x + 47.4, p.z + 151)
+    const d = Math.hypot(p.x + 64, p.z + 165) + Math.abs(p.y - 35.6)
     if (d < best) [best, top0] = [d, times[i]]
   }
   return {
@@ -316,8 +316,8 @@ export function cast(stage: Stage, phone: boolean) {
   })
 
   // Two trains that race for ever on the inner track.
-  const mid = V(-31, 18, -142)
-  const cars = add(trains, 48, V(0, 0, 0), 0.6)
+  const mid = V(-58, 18, -140)
+  const cars = add(trains, 62, V(0, 0, 0), 0.6)
   cars.at.copy(mid)
   const m = new T.Matrix4()
   const [p0, p1] = [V(0, 0, 0), V(0, 0, 0)]
@@ -328,7 +328,7 @@ export function cast(stage: Stage, phone: boolean) {
     // The next train hurries or waits, so as to race whoever comes to the drop.
     let rate = 1
     if (watch.climb) {
-      const goal = RUN.crest - (262 - watch.climb) / 21
+      const goal = RUN.crest - (243 - watch.climb) / 25
       let off = 1e9
       for (let t = 0; t < TRAINS; t++) {
         let d = goal - clock - (t * RUN.all) / TRAINS
@@ -337,7 +337,7 @@ export function cast(stage: Stage, phone: boolean) {
       }
       rate = Math.max(0.3, Math.min(2.6, 1 + off * 0.7))
     }
-    clock += Math.min(0.1, f.dt) * rate
+    clock += Math.min(4, f.dt) * rate
     for (let t = 0; t < TRAINS; t++) {
       const lead = RUN.at(clock + (t * RUN.all) / TRAINS) * RUN.len
       for (let c = 0; c < CARS; c++) {
@@ -360,14 +360,19 @@ export function cast(stage: Stage, phone: boolean) {
   })
 
   // Jojo yawns at the foot of the drop.
-  const sleepy = add(yawner, 20, V(LIPS.x, 0, -LIPS.n))
+  const sleepy = add(
+    (far) => yawner(far, dressed.has(track)),
+    20,
+    V(LIPS.x, 0, -LIPS.n),
+  )
   sleepy.at.y = 18
   sleepy.rig.root.rotation.y = Math.PI
   live(sleepy, (o, f) => {
     const t = f.t
-    // A long slow blink: he has been awake for nearly an hour.
-    const shut = Math.max(0, sin(t * 0.7)) ** 3
-    part(o, 'lids').position.y = 18.48 - shut * 2.3
+    // At the height of the yawn his glasses ride up.
+    const gape = Math.max(0, sin(t * 0.8)) ** 2
+    part(o, 'shades').position.y = 19.2 + gape * 0.9
+    part(o, 'shades').rotation.x = -0.1 - gape * 0.16
     part(o, 'nose').scale.set(1 + sin(t * 9) * 0.05, 1 - sin(t * 9) * 0.07, 1)
     const flick = t % 4.3 < 0.6 ? sin((t % 4.3) * 21) * 0.12 : 0
     part(o, 'ear0').rotation.set(-0.12 + sin(t * 1.1) * 0.06, 0, 0.04 + flick)
@@ -391,7 +396,21 @@ export function cast(stage: Stage, phone: boolean) {
   })
 
   // In the wave he surfs just ahead of whoever comes, with two sea lions.
-  const gang = add(surfers, 11, V(0, 0, 0), 0.3)
+  const gang = add(
+    (far) =>
+      surfers(
+        far,
+        dressed.has(track)
+          ? (b, f) => {
+              shades(b, f)
+              hat(b, f)
+            }
+          : shades,
+      ),
+    11,
+    V(0, 0, 0),
+    0.3,
+  )
   let at0 = 936
   const [ex, ey, ez] = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)]
   live(gang, (o, f) => {
@@ -429,12 +448,8 @@ export function cast(stage: Stage, phone: boolean) {
       // They leap from the wall in turns.
       const u = (f.t * 0.55 + i * 0.5) % 1
       const up = Math.sin(u * Math.PI)
-      l.position.set(
-        -1.4 + up * 1.2 + i * 0.6,
-        up * 5.2 * g - 1.2,
-        6.4 + i * 4.4 - u * 7,
-      )
-      l.rotation.set(-1.25 + u * 2.1, 0, 0.3)
+      l.position.set(2.9 + i * 0.7, up * 3.4 * g - 2, 5.4 + i * 1.5 - u * 9)
+      l.rotation.set(-1 + u * 2, 0, 0.3)
       l.visible = u > 0.04 && u < 0.96
     }
   })

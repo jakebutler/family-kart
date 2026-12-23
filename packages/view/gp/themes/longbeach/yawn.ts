@@ -2,7 +2,19 @@ import { type Bag, hash } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { carrot, ear, BELLY, FUR } from './jojo'
+import {
+  carrot,
+  ear,
+  heart,
+  BELLY,
+  DARK,
+  EAR,
+  FOLD,
+  FRAME,
+  FUR,
+  hat,
+  LENS,
+} from './jojo'
 import { BUTTER, lookNeon, MAT, type P3, spot, WHITE } from './kit'
 import { loft } from './shops'
 
@@ -14,7 +26,7 @@ export const LIPS = { x: -64, n: 121 }
 const YAW = Math.PI
 /** Middle, half width, floor and height of the mouth. */
 const [CX, HW, FLOOR, H] = [-3.15, 12.7, 6, 10.4]
-const DARK = '#a87a50'
+const DIM = '#c08a54'
 const GUM = ['#f58fa0', '#ee7d91', '#e56f86', '#f2879a']
 
 const pow = (v: number, p: number) => Math.sign(v) * Math.abs(v) ** p
@@ -40,6 +52,8 @@ export function yawn(stage: Stage) {
     b.place(LIPS.x, 0, -LIPS.n, YAW)
     const n = far ? 10 : 22
     b.kind = MAT.plain
+    // His face looks away from the sun, so it has a little light of its own.
+    b.glow = 0.12
     // Lips, muzzle, cheeks, back and behind.
     const coat: [number, number, number, string][] = [
       [1, 1, 0, '#d9697f'],
@@ -47,11 +61,11 @@ export function yawn(stage: Stage) {
       [1.12, 1.13, 1, BELLY],
       [1.19, 1.22, 0.4, FUR],
       [1.27, 1.31, -1.4, FUR],
-      [1.33, 1.37, -4.4, '#c1926a'],
+      [1.33, 1.37, -4.4, '#dfa970'],
       [1.34, 1.38, -8, FUR],
-      [1.28, 1.3, -11.4, '#b08256'],
-      [1.14, 1.16, -14, DARK],
-      [1, 1, -15, DARK],
+      [1.28, 1.3, -11.4, '#cc9560'],
+      [1.14, 1.16, -14, DIM],
+      [1, 1, -15, DIM],
     ]
     loft(
       b,
@@ -59,7 +73,7 @@ export function yawn(stage: Stage) {
       coat.map(([kx, ky, z]) => hoop(kx, ky, z, n)),
     )
     // The way down, seen from inside: from the back to the front.
-    b.glow = 0.12
+    b.glow = 0.24
     const depth = far ? 3 : 9
     loft(
       b,
@@ -85,17 +99,7 @@ export function yawn(stage: Stage) {
       ball(b, BELLY, 0, -0.3, 2, 2, 1.6, far ? 6 : 10, far ? 4 : 6)
       if (!far)
         for (const k of [-1, 0, 1])
-          ball(
-            b,
-            '#eca0a0',
-            k * 1,
-            0.5 - Math.abs(k) * 0.3,
-            3.5,
-            0.45,
-            0.45,
-            7,
-            5,
-          )
+          ball(b, EAR, k * 1, 0.5 - Math.abs(k) * 0.3, 3.5, 0.45, 0.45, 7, 5)
       b.rework(from, (v) => v.set(x + v.x, 7.4 + v.y, 2.4 + v.z * 1.2))
     }
     // The powder puff above the way out.
@@ -107,12 +111,12 @@ export function yawn(stage: Stage) {
         const h = hoop(0.94, 0.93, 0, 20)[1 + Math.round(a * 20)]
         const from = b.pos.length
         carrot(b, 0, 0, 0, 2 + hash(i) * 0.8)
-        const lean = (0.5 - a) * 2.6 + Math.PI
+        const lean = (0.5 - a) * 2.6
         b.rework(from, (v) => {
           const [c, s] = [Math.cos(lean), Math.sin(lean)]
           v.set(
-            h[0] + v.x * c - v.y * s,
-            h[1] + v.x * s + v.y * c,
+            h[0] + v.x * c - (v.y - 3) * s,
+            h[1] + v.x * s + (v.y - 3) * c,
             -3 - (i % 3) * 3.6 + v.z,
           )
         })
@@ -166,38 +170,51 @@ export function yawn(stage: Stage) {
 }
 
 /** What moves: ears, nose, and two very sleepy eyes. Faces +z. */
-export function yawner(far: boolean) {
+export function yawner(far: boolean, santa = false) {
   const root = joint(null, 0, 0, 0)
   const top = FLOOR + H * 1.2
   const n = far ? 8 : 16
   joint(root, 0, 0, 0, (b) => {
+    b.glow = 0.3
     for (const s of [-1, 1]) {
-      const x = CX + s * 5.4
-      ball(b, FUR, x, top + 0.5, -1.6, 3.1, 2.9, n, far ? 5 : 9)
-      ball(b, '#2b1d1a', x, top + 0.6, 0.1, 1.9, 2.1, n, far ? 5 : 9)
+      const x = CX + s * 4.9
+      ball(b, FUR, x, top + 0.2, -2, 3.2, 3, n, far ? 5 : 9)
+      if (!far) ball(b, EAR, x + s * 5, top - 3, 0.7, 1.7, 1.1, 9, 5)
+    }
+    if (!santa) return
+    const from = b.pos.length
+    hat(b, far)
+    b.rework(from, (v) =>
+      v.set(CX + 1.2 + v.x * 4.6, top + v.y * 4.6, v.z * 4.6 - 3),
+    )
+  }).name = 'brow'
+  // Heart shades, as big as doors. A yawn lifts them.
+  joint(root, CX, top + 0.7, 1, (b) => {
+    b.glow = 0.3
+    b.kind = MAT.gloss
+    for (const s of [-1, 1]) {
+      const m = far ? 10 : 20
+      heart(b, FRAME, s * 4.5, 0, 0, 3.9, 0.9, m, s * 0.1)
+      heart(b, LENS, s * 4.5, 0, 0.5, 2.9, 0.62, m, s * 0.1)
       if (far) continue
-      ball(b, '#ffffff', x + 0.6, top + 1.4, 1.7, 0.5, 0.5, 8, 5)
-      ball(b, '#ffffff', x - 0.5, top + 0.2, 1.9, 0.24, 0.24, 6, 4)
-      ball(b, '#eca58c', x + s * 4, top - 2.4, 0.5, 1.7, 1.2, 9, 5)
+      b.box('#ffd1e2', s * 4.5 - 1.1, 1.5, 1.1, 1.5, 0.5, 0.14, { z: 0.6 })
+      b.box('#ffd1e2', s * 4.5 - 0.1, 0.6, 1.12, 0.6, 0.3, 0.14, { z: 0.6 })
+      b.tube(FRAME, s * 8.2, 0.6, 0.4, 0.3, s * 10.6, 0.2, -5, 0.3, 6)
     }
-  }).name = 'eyes'
-  joint(root, 0, top, 0, (b) => {
-    for (const s of [-1, 1]) {
-      const x = CX + s * 5.4
-      ball(b, DARK, x, 2.1, -0.3, 2.6, 1.9, n, far ? 4 : 7)
-      if (!far) b.box('#5a3a2a', x, 1, 2, 3.6, 0.32, 0.4, { z: -s * 0.14 })
-    }
-  }).name = 'lids'
+    b.box(FRAME, 0, 0.9, 0.6, 2, 0.6, 0.6)
+  }).name = 'shades'
   joint(root, CX, FLOOR + H * 1.13 + 0.4, 1.2, (b) => {
-    ball(b, '#e8787a', 0, 0, 0, 1.5, 1, far ? 7 : 12, far ? 4 : 7)
+    b.glow = 0.3
+    ball(b, '#e8788a', 0, 0, 0, 1.5, 1, far ? 7 : 12, far ? 4 : 7)
     if (!far)
       for (const s of [-1, 1])
         ball(b, '#b8505c', s * 0.55, -0.2, 1.2, 0.3, 0.24, 6, 4)
   }).name = 'nose'
   for (const [i, x] of [CX - 2.4, CX + 5].entries()) {
     const e = joint(root, x, FLOOR + H * 1.3, -4.6, (b) => {
+      b.glow = 0.3
       const from = b.pos.length
-      ear(b, far)
+      ear(b, far, FOLD[i])
       b.rework(from, (v) => v.multiplyScalar(8))
     })
     e.name = `ear${i}`

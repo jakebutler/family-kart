@@ -14,10 +14,10 @@ import {
   off,
   type P3,
   PINK,
-  TURQ,
   WHITE,
 } from './kit'
 import { bulb } from './timber'
+import { between } from './wave'
 
 /** Where bulbs hang. They run in three groups, one after the other. */
 const chasing: [P3, string][] = []
@@ -32,7 +32,8 @@ function truss(
   color = WHITE,
   edge = CORAL,
 ) {
-  b.kind = MAT.wood
+  b.kind = MAT.gloss
+  b.glow = 0.1
   for (let i = 0; i + 1 < low.length; i++) {
     bar(b, edge, low[i], low[i + 1], 0.2, far ? 3 : 4)
     bar(b, color, high[i], high[i + 1], 0.18, far ? 3 : 4)
@@ -47,6 +48,7 @@ function truss(
       3,
     )
   }
+  b.glow = 0
   b.kind = MAT.plain
 }
 
@@ -202,11 +204,13 @@ function shed(stage: Stage, s0: number, s1: number) {
     stage.plot.at(a).forEach((b, far) => {
       b.kind = MAT.wood
       loft(b, () => (j % 2 ? CREAM : CORAL), [ring(a, 1.05), ring(c, 1.05)])
-      loft(b, (_, k) => (k % 2 ? '#2b3560' : '#243052'), [
+      b.kind = MAT.plain
+      b.glow = 0.16
+      loft(b, (_, k) => ((k + j) % 2 ? '#ff7fa8' : '#5b4bb0'), [
         ring(c, 1),
         ring(a, 1),
       ])
-      b.kind = MAT.plain
+      b.glow = 0
       const tube = ring(a + step / 2, 0.985)
       if (!far || j % 2)
         neon(b, [PINK, CYAN, BUTTER][j % 3], tube.slice(1, -1), 0.13)
@@ -248,17 +252,19 @@ export function structure(stage: Stage) {
   walls(stage, 104, 156, 5.2, 5.4)
   for (const [i, s] of [108, 125, 142].entries())
     arch(stage, s, 10.6, 10.6, 10.5, i)
-  ribbon(stage, 102, 160, 0, 1.5, () => '#3d4359', MAT.metal)
-  ribbon(
-    stage,
-    102,
-    160,
-    0,
-    0.7,
-    (i) => (i % 2 ? BUTTER : '#8d94a8'),
-    MAT.metal,
-    0.09,
-  )
+  ribbon(stage, 102, 160, 0, 1.1, () => '#2c3148', MAT.metal)
+  for (let s = 102.6, i = 0; s < 160; s += 0.95, i++) {
+    const p = between(stage, s)
+    const [x, y, z] = off(p, 0, 0.07)
+    stage.plot.at(s).forEach((b, far) => {
+      if (far) return
+      b.place(x, y, z, p.yaw)
+      b.kind = MAT.metal
+      b.box(BUTTER, 0, 0, 0, i % 2 ? 0.26 : 0.52, 0.08, 0.72, { x: p.pitch })
+      b.kind = MAT.plain
+      b.home()
+    })
+  }
   // Round the top, then through the shed.
   for (const [i, s] of [170, 187, 205].entries()) {
     const p = stage.sample(s)
@@ -273,27 +279,18 @@ export function structure(stage: Stage) {
     [3, 330, 16],
     [0, 340, 15],
   ])
-    arch(stage, s, s < 300 ? 20.4 : 16.6, 10.2, top, i, -12)
+    arch(stage, s, s < 300 ? 20.4 : 16.6, 10.2, top, i, s < 300 ? -12 : -0.8)
+  // Five more hold the lamps over the bowl.
+  for (const [i, s] of [388, 414, 440, 466, 492].entries()) {
+    const p = stage.sample(s)
+    arch(stage, s, reach(p, -1) + 1.7, reach(p, 1) + 1.4, 12.5, i)
+  }
   walls(stage, 268, 300, 5.4, 3.6, [1])
   walls(stage, 344, 366, 5.5, 3.4)
-  // Red rails that lead down into the yawn, and out of it into the bowl.
+  // Red rails that lead down into the yawn.
   for (const lat of [-7, 6.6]) {
     ribbon(stage, 250, 302, lat, 0.8, () => '#d94a3a', MAT.gloss)
-    ribbon(stage, 160, 220, lat, 0.8, () => '#d94a3a', MAT.gloss)
-    ribbon(stage, 330, 372, lat, 0.8, () => '#d94a3a', MAT.gloss)
   }
-  // Arrows, bigger and bigger.
-  for (const [i, s] of [252, 256.5, 261].entries())
-    for (const side of [-1, 1])
-      for (let k = 0; k < 5; k++) {
-        const p = stage.sample(s + (4 - k) * 0.7)
-        const [x, y, z] = off(p, -0.4 + side * k * (0.8 + i * 0.12), 0.06)
-        stage.plot.both(s, (b) => {
-          b.place(x, y, z, p.yaw + side * 0.75)
-          b.box(TURQ, 0, 0, 0, 0.8, 0.03, 1.5)
-          b.home()
-        })
-      }
 }
 
 /** The bulbs of the coaster: joints `run0`, `run1` and `run2`. */

@@ -215,6 +215,15 @@ export function park(stage: Stage) {
     9.6,
     1.7,
   )
+  // He is lit from the front, as a landmark should be.
+  const beam = (JOJO.face * Math.PI) / 180
+  stage.lamp(
+    spot(stage, JOJO.x + Math.sin(beam) * 10, JOJO.n + Math.cos(beam) * 10),
+    '#ffd9a8',
+    18,
+    1.9,
+    7,
+  )
   signs.add('HE HAS EATEN', 'warn', ...sideOf(stage, 560, 11.6, 1.75), 5.6, 1.2)
   post(stage, 560, 11.6, 3)
 }
@@ -878,11 +887,11 @@ function round(c: CanvasRenderingContext2D, w: number, h: number) {
     c.ellipse(x, y, rx, ry, t, 0, 7)
     c.fill()
   }
-  const F = '#b98a5e'
+  const F = '#d8a067'
   for (const s of [-1, 1]) dot(F, 104 + s * 20, 52, 11, 34, s * 0.3)
   dot(F, 104, 168, 78, 62)
-  dot('#f6e6cd', 104, 180, 52, 44)
+  dot('#fff0d8', 104, 180, 52, 44)
   dot(F, 104, 96, 46, 38)
   for (const s of [-1, 1]) dot('#2b1d1a', 104 + s * 18, 92, 7, 6)
-  dot('#e8787a', 104, 106, 7, 5)
+  dot('#e8788a', 104, 106, 7, 5)
 }

@@ -22,6 +22,7 @@ import {
   spot,
   TURQ,
   WHITE,
+  love,
 } from './kit'
 import {
   BAND,
@@ -542,7 +543,7 @@ function behind(stage: Stage) {
         for (const x of [-1.2, 1.2])
           for (const z of [-1.2, 1.2])
             bar(b, '#8a6a4c', [x + 2, h, z], [x + 2, h + 2.4, z], 0.12, 4)
-        b.tube('#b98a5e', 2, h + 2.4, 0, 1.8, 2, h + 5, 0, 1.8, 10)
+        b.tube('#d8a067', 2, h + 2.4, 0, 1.8, 2, h + 5, 0, 1.8, 10)
         b.cone(CORAL, 2, h + 5, 0, 2, 1.3, 10)
       }
       b.kind = MAT.plain
@@ -614,20 +615,20 @@ function mayor(c: CanvasRenderingContext2D, w: number, high: number) {
   }
   const [x, y] = [w * 0.27, h * 0.56]
   for (const s of [-1, 1]) {
-    dot('#b98a5e', x + s * 46, y - 170, 27, 92, s * 0.25)
-    dot('#f2a7a4', x + s * 46, y - 166, 15, 70, s * 0.25)
+    dot('#d8a067', x + s * 46, y - 170, 27, 92, s * 0.25)
+    dot('#ffb9a8', x + s * 46, y - 166, 15, 70, s * 0.25)
   }
-  dot('#b98a5e', x, y + 190, 190, 170)
-  dot('#f6e6cd', x, y + 220, 120, 130)
-  dot('#b98a5e', x, y, 128, 104)
-  for (const s of [-1, 1]) dot('#b98a5e', x + s * 68, y + 40, 74, 60)
-  dot('#f6e6cd', x, y + 44, 56, 42)
-  dot('#e8787a', x, y + 16, 20, 13)
-  for (const s of [-1, 1]) {
-    dot('#2b1d1a', x + s * 58, y - 16, 25, 30)
-    dot('#9c7049', x + s * 60, y - 38, 36, 24)
-    dot('#ffffff', x + s * 52, y - 10, 7, 7)
-  }
+  dot('#d8a067', x, y + 190, 190, 170)
+  dot('#fff0d8', x, y + 220, 120, 130)
+  dot('#d8a067', x, y, 128, 104)
+  for (const s of [-1, 1]) dot('#d8a067', x + s * 68, y + 40, 74, 60)
+  dot('#fff0d8', x, y + 44, 56, 42)
+  dot('#e8788a', x, y + 16, 20, 13)
+  for (const [color, r] of [
+    ['#e8306e', 58],
+    ['#4a0f2e', 40],
+  ] as const)
+    for (const s of [-1, 1]) love(c, color, x + s * 58, y - 22, r)
   // A sash, and the promise.
   c.save()
   c.translate(x, y + 170)

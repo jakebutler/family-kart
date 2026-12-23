@@ -33,6 +33,12 @@ import {
 import { pin } from '../../packages/view/gp/themes/longbeach/park'
 import { funnel, lifeboat } from '../../packages/view/gp/themes/longbeach/ship'
 import {
+  fitting,
+  floater,
+  surfers,
+} from '../../packages/view/gp/themes/longbeach/stars'
+import { yawner } from '../../packages/view/gp/themes/longbeach/yawn'
+import {
   diner,
   mug,
   record,
@@ -63,7 +69,12 @@ const rig = (make: (far: boolean) => T.Object3D) => (b: Bag, far: boolean) => {
 }
 
 export const PROPS: Props = {
-  jojo: still,
+  jojo: (b, far) => still(b, far),
+  drowsy: (b, far) => still(b, far, false),
+  fitting: rig(fitting),
+  floater: rig(floater),
+  surfers: rig(surfers),
+  yawner: rig(yawner),
   carrot: (b) => carrot(b, 0, 0, 0, 2),
   funnel,
   lifeboat,

@@ -73,10 +73,7 @@ function tower(b: Bag, far: boolean, color: string, guard: boolean) {
   const from = b.pos.length
   still(b, far)
   if (!far) {
-    // A whistle and dark glasses.
-    b.box('#1b1430', -0.42, 2.86, 1.2, 0.62, 0.36, 0.14)
-    b.box('#1b1430', 0.42, 2.86, 1.2, 0.62, 0.36, 0.14)
-    b.box('#1b1430', 0, 2.95, 1.2, 0.4, 0.08, 0.1)
+    // A whistle.
     ball(b, BUTTER, 0, 1.9, 1.42, 0.16, 0.13, 6, 4)
   }
   b.rework(from, (v) => v.set(v.x * 0.86, 3.5 + v.y * 0.86, 2.4 + v.z * 0.86))
@@ -478,7 +475,7 @@ export function pool(b: Bag, far: boolean) {
   const n = far ? 12 : 24
   for (const [j, y] of [0.7, 1.9].entries()) {
     const tube = far ? 4 : 7
-    const at = (k: number, i: number): [number, number] => {
+    const at = (i: number): [number, number] => {
       const a = (i / tube) * Math.PI * 2
       return [9.4 + Math.cos(a) * 0.86, y + Math.sin(a) * 0.72]
     }
@@ -489,7 +486,7 @@ export function pool(b: Bag, far: boolean) {
       0,
       0,
       // From the inside over the top and back again below.
-      Array.from({ length: tube + 1 }, (_, i) => at(0, i)),
+      Array.from({ length: tube + 1 }, (_, i) => at(i % tube)),
       n,
     )
   }

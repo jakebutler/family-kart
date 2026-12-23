@@ -159,3 +159,25 @@ export function letters(
       }
   })
 }
+
+/** A heart on a painted board. */
+export function love(
+  c: CanvasRenderingContext2D,
+  color: string,
+  x: number,
+  y: number,
+  r: number,
+) {
+  c.fillStyle = color
+  c.beginPath()
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI * 2
+    const v =
+      13 * Math.cos(a) -
+      5 * Math.cos(2 * a) -
+      2 * Math.cos(3 * a) -
+      Math.cos(4 * a)
+    c.lineTo(x + Math.sin(a) ** 3 * r, y - (v / 16) * r)
+  }
+  c.fill()
+}

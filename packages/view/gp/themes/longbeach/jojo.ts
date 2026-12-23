@@ -2,14 +2,15 @@ import * as T from 'three'
 import { type Bag, ink } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, plate } from '../../shapes'
-import { MAT } from './kit'
 
-/** Fur, belly and ears. Change these three if the real one looks different. */
-export const FUR = '#b98a5e'
-export const BELLY = '#f6e6cd'
-const EAR = '#f2a7a4'
-const DARK = '#9c7049'
-const NOSE = '#e8787a'
+/** Fur, belly, ears and glasses: the same as those of Jojo the driver. */
+export const FUR = '#d8a067'
+export const BELLY = '#fff0d8'
+export const EAR = '#ffb9a8'
+export const DARK = '#b87a45'
+const NOSE = '#e8788a'
+export const FRAME = '#e8306e'
+export const LENS = '#4a0f2e'
 
 /**
  * Jojo, a very fat rabbit. He sits about 2.6 units wide and 3.4 high, looks
@@ -61,7 +62,9 @@ export function head(b: Bag, far: boolean) {
   // Cheeks that rest on the chest.
   for (const s of [-1, 1])
     ball(b, FUR, s * 0.5, -0.26, 0.22, 0.56, 0.44, far ? 6 : 10, far ? 4 : 6)
-  ball(b, BELLY, 0, -0.17, 0.62, 0.42, 0.32, far ? 6 : 10, far ? 4 : 6)
+  ball(b, BELLY, 0, -0.14, 0.5, 0.56, 0.42, far ? 7 : 11, far ? 4 : 6)
+  for (const s of far ? [] : [-1, 1])
+    ball(b, BELLY, s * 0.24, -0.16, 0.72, 0.27, 0.21, 9, 6)
   ball(b, BELLY, 0, -0.52, 0.2, 0.46, 0.24, far ? 6 : 10, far ? 4 : 6)
   ball(b, NOSE, 0, 0, 1.0, 0.15, 0.1, 6, 4)
   if (far) return
@@ -77,7 +80,7 @@ export function head(b: Bag, far: boolean) {
         y: s * 0.35,
       })
     // Rosy cheeks.
-    ball(b, '#eca58c', s * 0.6, -0.2, 0.55, 0.16, 0.11, 7, 4)
+    ball(b, EAR, s * 0.66, -0.12, 0.56, 0.17, 0.11, 7, 4)
   }
 }
 
@@ -108,23 +111,107 @@ export function lids(b: Bag, far: boolean) {
   }
 }
 
-/** An ear 1.5 long, from its root upward. */
-export function ear(b: Bag, far: boolean) {
-  const shape = (w: number, y0: number, y1: number): [number, number][] => [
-    [-w * 0.5, y0],
-    [w * 0.5, y0],
-    [w * 0.95, y0 + (y1 - y0) * 0.45],
-    [w * 0.7, y0 + (y1 - y0) * 0.82],
-    [0, y1],
-    [-w * 0.7, y0 + (y1 - y0) * 0.82],
-    [-w * 0.95, y0 + (y1 - y0) * 0.45],
-  ]
-  plate(b, FUR, shape(0.3, -0.1, 1.36), -0.1, 0.07)
-  if (!far) plate(b, EAR, shape(0.19, 0.08, 1.18), 0.07, 0.11)
+/** A heart that faces +z, `r` wide on either side of its middle. */
+export function heart(
+  b: Bag,
+  color: string,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  thick: number,
+  n = 14,
+  tilt = 0,
+) {
+  const c = ink(color)
+  const [cs, sn] = [Math.cos(tilt), Math.sin(tilt)]
+  const rim = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2
+    const u = (16 * Math.sin(a) ** 3) / 16
+    const v =
+      (13 * Math.cos(a) -
+        5 * Math.cos(2 * a) -
+        2 * Math.cos(3 * a) -
+        Math.cos(4 * a)) /
+        16 +
+      0.1
+    return [x + (u * cs - v * sn) * r, y + (u * sn + v * cs) * r] as const
+  })
+  const mid = b.vert(x, y, z + thick, c, 1.12)
+  const top = rim.map(([u, v]) => b.vert(u, v, z + thick * 0.8, c))
+  const low = rim.map(([u, v]) => b.vert(u, v, z, c, 0.8))
+  for (let i = 0; i < n; i++) {
+    const k = (i + 1) % n
+    // The outline runs clockwise when seen from the front.
+    b.tri(mid, top[k], top[i])
+    b.quad(top[i], top[k], low[i], low[k])
+  }
 }
 
+/** Heart shades, on the eyes of a head whose middle is at 0. */
+export function shades(b: Bag, far: boolean, up = 0.14, out = 0.68) {
+  for (const s of [-1, 1]) {
+    heart(b, FRAME, s * 0.37, up, out, 0.36, 0.14, far ? 8 : 14, s * 0.12)
+    heart(b, LENS, s * 0.37, up, out + 0.08, 0.26, 0.1, far ? 8 : 14, s * 0.12)
+    if (far) continue
+    b.box('#ffd1e2', s * 0.37 - 0.1, up + 0.13, out + 0.17, 0.12, 0.05, 0.03, {
+      z: 0.6,
+    })
+    // Their arms, back to the ears.
+    b.tube(FRAME, s * 0.7, up, out + 0.02, 0.035, s * 0.84, up, 0, 0.035, 4)
+  }
+  b.box(FRAME, 0, up + 0.06, out + 0.08, 0.16, 0.06, 0.06)
+}
+
+/**
+ * A lop ear, 1.75 long, from its root upward. It bends forward by `fold`, as
+ * soft things do: not at one place, but over a third of its length.
+ */
+export function ear(b: Bag, far: boolean, fold = 0.9) {
+  const n = far ? 5 : 11
+  const sides = far ? 5 : 10
+  const fur = [ink(FUR), ink(DARK)]
+  const pink = ink(EAR)
+  let [y, z] = [-0.1, 0]
+  let last: number[] | null = null
+  for (let i = 0; i <= n; i++) {
+    const u = i / n
+    const bend = Math.max(0, Math.min(1, (u - 0.38) / 0.36))
+    const a = fold * bend * bend * (3 - 2 * bend)
+    const [c, s] = [Math.cos(a), Math.sin(a)]
+    const wide =
+      0.02 + 0.4 * Math.sin(Math.PI * (0.1 + 0.88 * u ** 0.85)) ** 0.75
+    const thick = 0.1 * (1 - u * 0.5)
+    const row = Array.from({ length: sides }, (_, k) => {
+      const t = ((k + 0.5) / sides) * Math.PI * 2
+      const x = Math.cos(t) * wide
+      // The front is hollow and pink, with a rim of fur.
+      const inside = Math.sin(t) > 0.2 && Math.abs(Math.cos(t)) < 0.86
+      const d = Math.sin(t) * (inside ? 0.02 : thick)
+      return b.vert(
+        x,
+        y - d * s,
+        z + d * c,
+        inside && u > 0.06 && u < 0.97 ? pink : fur[u > 0.6 ? 1 : 0],
+        0.9 + 0.1 * Math.sin(t),
+      )
+    })
+    if (last)
+      for (let k = 0; k < sides; k++) {
+        const m = (k + 1) % sides
+        b.quad(row[k], row[m], last[k], last[m])
+      }
+    last = row
+    y += (c * 1.75) / n
+    z += (s * 1.75) / n
+  }
+}
+
+/** How far his ears hang over: one always more than the other. */
+export const FOLD = [0.75, 2.1] as const
+
 /** All of him as one still shape. */
-export function still(b: Bag, far: boolean) {
+export function still(b: Bag, far: boolean, cool = true) {
   body(b, far)
   const shift = (from: number, x: number, y: number, z: number, lean = 0) =>
     b.rework(from, (v) => {
@@ -133,13 +220,16 @@ export function still(b: Bag, far: boolean) {
     })
   let from = b.pos.length
   head(b, far)
-  eyes(b, far)
-  lids(b, far)
+  if (cool) shades(b, far)
+  else {
+    eyes(b, far)
+    lids(b, far)
+  }
   shift(from, 0, 2.72, 0.36)
   for (const s of [-1, 1]) {
     from = b.pos.length
-    ear(b, far)
-    shift(from, s * 0.36, 3.22, 0.16, -s * 0.38)
+    ear(b, far, FOLD[s > 0 ? 1 : 0])
+    shift(from, s * 0.36, 3.2, 0.16, -s * 0.52)
     from = b.pos.length
     paw(b, far)
     shift(from, s * 0.5, 1.74, 1.34, s * 0.45)
@@ -164,9 +254,9 @@ export function jojo(
   joint(top, 0, 0, 0, (b) => lids(b, far)).name = 'lids'
   for (const s of [0, 1]) {
     const side = s ? 1 : -1
-    const e = joint(top, side * 0.34, 0.5, -0.18, (b) => ear(b, far))
+    const e = joint(top, side * 0.34, 0.48, -0.18, (b) => ear(b, far, FOLD[s]))
     e.name = `ear${s}`
-    e.rotation.z = -side * 0.38
+    e.rotation.z = -side * 0.52
     const p = joint(root, side * 0.5, 1.74, 1.34, (b) => paw(b, far))
     p.name = `paw${s}`
     p.rotation.z = side * 0.45
@@ -209,8 +299,8 @@ export function drowse(root: T.Object3D, t: number) {
   const lids = of('lids')
   lids.position.y = -0.17 * shut
   const twitch = t % 7.1 < 0.5 ? Math.sin((t % 7.1) * 38) * 0.14 : 0
-  of('ear0').rotation.z = 0.38 + twitch + breath * 0.02
-  of('ear1').rotation.z = -0.38 - breath * 0.02
+  of('ear0').rotation.z = 0.52 + twitch + breath * 0.02
+  of('ear1').rotation.z = -0.52 - breath * 0.02
 }
 
 /** A carrot of length 1 along +y, its tip down. */
@@ -228,6 +318,3 @@ export function carrot(b: Bag, x = 0, y = 0, z = 0, k = 1) {
       { z: -Math.cos(a) * 0.35, x: Math.sin(a) * 0.35 },
     )
 }
-
-export const cream = () => ink(BELLY)
-export const fur = MAT.plain

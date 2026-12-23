@@ -288,19 +288,14 @@ export function funnel(b: Bag, far: boolean) {
       if (i < 6) b.box(c, -1.67 + i * 0.667, 0.55, s * 4.02, 0.667, 0.72, 0.08)
     }
   for (const x of [-1.6, 1.6])
-    for (const z of far ? [-3.3, 3.3] : [-3.3, 0, 3.3]) {
-      b.tube(WHITE, x, 1.1, z, 0.17, x * 0.86, 5, z * 0.72, 0.17, far ? 4 : 7)
-      if (!far) ball(b, BRASS, x, 1.3, z, 0.27, 0.27, 7, 4)
+    for (const z of [-3.3, 3.3]) {
+      b.tube(WHITE, x, 1.1, z, 0.1, x * 0.9, 5, z * 0.8, 0.1, far ? 4 : 6)
+      if (!far) ball(b, BRASS, x, 1.26, z, 0.17, 0.17, 6, 4)
     }
-  // Its pipes, and a deck chair where it is warm.
+  // A deck chair where it is warm.
   if (!far) {
-    for (const [x, z, r] of [
-      [-0.5, 0.4, 0.34],
-      [0.5, -0.6, 0.26],
-    ])
-      b.tube(BRASS, x, 1.1, z, r, x, 5, z, r, 9)
-    b.box(TURQ, 0, 1.7, 2.7, 1.1, 0.1, 1.7, { x: 0.5 })
-    b.box(TEAK, 0, 1.45, 2.7, 1.2, 0.5, 0.12)
+    b.box(TURQ, 0, 1.6, 2.2, 1.1, 0.1, 1.7, { x: 0.5 })
+    b.box(TEAK, 0, 1.4, 2.2, 1.2, 0.4, 0.12)
   }
   b.box(WHITE, 0, 5.05, 0, 4.4, 0.3, 6.2)
   b.box(TURQ, 0, 5.3, 0, 4.7, 0.24, 6.5)
