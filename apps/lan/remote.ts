@@ -165,11 +165,15 @@ export class RemoteAccess {
       }
     } else {
       const invite = this.read(data?.invitation, 'invite')
+      // The invitation is good, but the TV has dropped out for a moment. Its
+      // room waits for it, and so can the driver.
       if (
-        !invite ||
-        invite.room !== data?.room ||
+        invite &&
+        invite.room === data?.room &&
         this.rooms.get(invite.room)?.timeout
-      ) {
+      )
+        return res.writeHead(503, { 'Retry-After': '2' }).end()
+      if (!invite || invite.room !== data?.room) {
         limit.count++
         if (this.failed.size >= 1024)
           this.failed.delete(this.failed.keys().next().value!)

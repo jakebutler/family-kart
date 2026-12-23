@@ -778,6 +778,7 @@ export type GpView = {
   karts: GpViewKart[]
   proj: GpViewProj[]
   boxes: number
+  boxChunks?: number[]
   coins: number
   coinChunks?: number[]
   events: [kind: number, seat: number, a: number, b?: number, age?: number][]
