@@ -382,6 +382,11 @@ function face(
     o = f.shelf + 0.4
     base = foot + 0.95
   }
+  // Neighbours need the same number of steps. Otherwise a ledge meets a wall,
+  // and a green flag of moss hangs there.
+  const join = f === CLIMB && p.s > 640
+  while (out.length < (f === CLIMB && !join ? 2 : 3))
+    out.push([out[out.length - 1][0], base, tone(1), KIND.rock])
   const high = bank - base
   let last = base
   f.ledges.forEach(([up, wide], k) => {
@@ -410,6 +415,10 @@ function face(
     out.push([o + rib, y + 0.25, moss(k + 2), KIND.leaf])
     last = y
   })
+  if (join) {
+    const [x, y, moss, leaf] = out[out.length - 1]
+    out.push([x, y, tone(6), KIND.rock], [x, y, moss, leaf])
+  }
   o += (bank - last) * f.lean + 0.3 + hash(n + 3) * 0.4
   out.push([o + rib, bank, tone(9), KIND.rock])
   o += rib
