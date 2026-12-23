@@ -2015,7 +2015,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     cow: {
       make: cow,
       radius: 3.2,
-      lens: 4.8,
+      lens: 5.8,
       reach: 130,
       always: true,
       play(o, p, f, m) {
