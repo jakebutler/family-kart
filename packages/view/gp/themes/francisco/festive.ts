@@ -167,7 +167,7 @@ function riceMan(b: Bag, far: boolean) {
   hat(b, far, 0, 3.66, 0, 0.72)
 }
 
-export function festive(stage: Stage) {
+export function* festive(stage: Stage) {
   // The tree stands where the plaza ends, beside the way to the tower.
   const p = stage.sample(80)
   const tree = stage.site(80, -23, p.y + 0.15)
@@ -176,6 +176,7 @@ export function festive(stage: Stage) {
   stage.close(stage.site(70, -14.2, p.y + 0.15), (b) => riceMan(b, false))
   stage.close(stage.site(1332, 15.5, p.y), (b) => riceMan(b, false))
 
+  yield 'tree'
   // A garland and a wreath on the great gate.
   const gate = stage.onRoad(0)
   const half = reach(gate.p, 1) + 2.2
@@ -208,14 +209,15 @@ export function festive(stage: Stage) {
   })
 
   // Lights along every house front, and wreaths on the doors.
-  const line = (
+  const line = function* (
     s0: number,
     s1: number,
     side: number,
     out: number,
     high: number,
-  ) => {
+  ) {
     for (let s = s0; s < s1; s += 8) {
+      yield 'lights'
       if (Math.abs(s - 274) < 12 || Math.abs(s - 334) < 12) continue
       const q0 = stage.sample(s)
       const q1 = stage.sample(Math.min(s1, s + 8))
@@ -238,14 +240,15 @@ export function festive(stage: Stage) {
       }
     }
   }
-  line(206, 330, 1, 5.3, 6.8)
-  line(214, 330, -1, 5.3, 6.8)
-  line(342, 390, 1, 5.3, 6.8)
-  line(408, 500, 1, 7.1, 6.8)
-  line(102, 180, 1, 1.8, 7.4)
+  yield* line(206, 330, 1, 5.3, 6.8)
+  yield* line(214, 330, -1, 5.3, 6.8)
+  yield* line(342, 390, 1, 5.3, 6.8)
+  yield* line(408, 500, 1, 7.1, 6.8)
+  yield* line(102, 180, 1, 1.8, 7.4)
 
   // One long string of bulbs winds up the pagoda to a star on the spire.
   for (let s = FOOT + 4; s < CROWN + 14; s += 3) {
+    yield 'lights'
     const q = stage.sample(s)
     const lat = reach(q, 1) + 0.9
     stage.plot.at(q.s).forEach((b, level) => {
@@ -282,10 +285,17 @@ export function festive(stage: Stage) {
       b.glow = 0
       wreath(b, far, 0, high - 1.6, 0.8, 0.8)
     })
-  for (const s of DOORS) garland(s, 7.2, 8.9, 0)
-  for (const s of GATES) garland(s, 7.6, 7.4)
+  for (const s of DOORS) {
+    garland(s, 7.2, 8.9, 0)
+    yield 'garlands'
+  }
+  for (const s of GATES) {
+    garland(s, 7.6, 7.4)
+    yield 'garlands'
+  }
   // And a wreath on every other pillar, above the crests.
   for (let s = FOOT + 8; s < CROWN - 14; s += 16) {
+    yield 'wreaths'
     if (atRing(s)) continue
     const q = stage.sample(s)
     stage.close(stage.site(s, -reach(q, -1), q.y), (b) =>
@@ -303,6 +313,7 @@ export function festive(stage: Stage) {
   )
 
   // Wreaths and coloured cables on the bridge.
+  yield 'star'
   const span = { ...bridgeSite(stage), y: 0 }
   stage.stand(span, (b, far) => {
     for (const z of [-7.4, 7.4]) {
@@ -326,6 +337,7 @@ export function festive(stage: Stage) {
   })
 
   // White stripes turn the chopsticks into candy canes.
+  yield 'bridge'
   const bowl = stage.onRoad((BOWL0 + BOWL1) / 2)
   stage.close(bowl, (b) => {
     for (const x of [-0.6, 0.9])
@@ -349,6 +361,7 @@ export function festive(stage: Stage) {
   })
   // Presents under the lantern wall and round the tree.
   for (let i = 0; i < 9; i++) {
+    yield 'market'
     const g = stage.site(76 + hash(i) * 9, -18 - hash(i * 3) * 9, p.y + 0.15)
     stage.close(g, (b) => {
       const w = 0.8 + hash(i * 5) * 0.8

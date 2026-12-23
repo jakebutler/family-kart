@@ -110,7 +110,7 @@ export function pine(b: Bag, far: boolean, tall: number, seed: number) {
 
 /** A clump of bamboo that bends in the wind. */
 export function bamboo(b: Bag, far: boolean, tall: number, seed: number) {
-  const n = far ? 3 : 7
+  const n = far ? 3 : 6
   for (let i = 0; i < n; i++) {
     const a = seed * 5 + i * 2.4
     const r = 0.35 + hash(seed + i) * 1.1
@@ -121,8 +121,8 @@ export function bamboo(b: Bag, far: boolean, tall: number, seed: number) {
     b.kind = KIND.plain
     if (far) b.tube(c, x, -0.5, z, 0.16, tx, h, tz, 0.08, 3, false)
     else
-      for (let k = 0; k < 4; k++) {
-        const [u, v] = [k / 4, (k + 1) / 4]
+      for (let k = 0; k < 3; k++) {
+        const [u, v] = [k / 3, (k + 1) / 3]
         const at = (w: number) =>
           [x + (tx - x) * w * w, -0.4 + h * w, z + (tz - z) * w * w] as const
         const [p, q] = [at(u), at(v)]
@@ -133,22 +133,22 @@ export function bamboo(b: Bag, far: boolean, tall: number, seed: number) {
           0.15 - k * 0.02,
           ...q,
           0.14 - k * 0.02,
-          4,
+          3,
           false,
         )
       }
     b.kind = KIND.leaf
     b.sway = 0.4
     b.phase = hash(seed)
-    for (let k = 0; k < (far ? 1 : 3); k++)
+    for (let k = 0; k < (far ? 1 : 2); k++)
       b.lump(
         k % 2 ? '#6da544' : '#82b850',
-        tx * (0.7 + k * 0.2),
-        h * (0.72 + k * 0.14),
-        tz * (0.7 + k * 0.2),
-        far ? 1.5 : 1.1,
-        far ? 1.4 : 0.7,
-        far ? 1.5 : 1.1,
+        tx * (0.75 + k * 0.3),
+        h * (0.74 + k * 0.22),
+        tz * (0.75 + k * 0.3),
+        far ? 1.5 : 1.25,
+        far ? 1.4 : 0.85,
+        far ? 1.5 : 1.25,
         seed + i + k,
         0,
         '#a5cf62',
