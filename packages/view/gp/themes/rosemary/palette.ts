@@ -15,7 +15,7 @@ export const GLOW = '#ffe9a8'
 export const LAWN = ['#6cb84c', '#62ad45', '#78c255', '#5aa541']
 export const MEADOW = ['#8cb457', '#9abb5c', '#7da84f', '#a5bf63']
 /** Two shades of the mower's stripes. */
-export const TURF = ['#5dba4b', '#4ba540']
+export const TURF = ['#78d05e', '#47943c']
 export const CLAY = ['#cf7a48', '#c8703f', '#d38352', '#c56b3b']
 export const DIRT = ['#96643e', '#8c5b37', '#a06d45']
 export const FURROW = ['#6e4529', '#76492c']
