@@ -607,12 +607,7 @@ function locate(track: GpTrack, p: GpProjectile) {
 }
 
 /** Is the target upstairs or downstairs, however near it looks on the map? */
-function elsewhere(
-  track: GpTrack,
-  p: GpProjectile,
-  k: GpKart,
-  near: number,
-) {
+function elsewhere(track: GpTrack, p: GpProjectile, k: GpKart, near: number) {
   const s = track.samples[p.i ?? k.projI].s
   return otherFloor(track, s, p.y, k.wrapS, k.y, near)
 }
