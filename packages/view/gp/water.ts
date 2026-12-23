@@ -87,7 +87,10 @@ void main() {
       float eye = distance(cameraPosition, vPlace);
       vec3 n = normalize(vec3(w.x * 0.36, 1.0 + eye * 0.014, w.y * 0.36));
       float sun = sunAt(vPlace, vec3(0.0, 1.0, 0.0)) * cloudAt(vPlace.xz);
-      float bed = texture2D(uOpen, (vPlace.xz - uOpenBox.xy) * uOpenBox.zw).b;
+      // Nobody measured the bed far from the course. The sea is deep there.
+      vec2 spot = (vPlace.xz - uOpenBox.xy) * uOpenBox.zw;
+      vec2 known = step(abs(spot - 0.5), vec2(0.495));
+      float bed = mix(-20.0, texture2D(uOpen, spot).b, known.x * known.y);
       float depth = kind < 0.5 ? max(0.0, vPlace.y - bed) : 0.8;
       vec3 shoal = vec3(0.13, 0.62, 0.56);
       vec3 basin = vec3(0.012, 0.19, 0.31);
