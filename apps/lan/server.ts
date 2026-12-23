@@ -85,12 +85,27 @@ const server = createServer((req, res) => {
     './public' + path + (path.endsWith('/') ? 'index.html' : ''),
     import.meta.url,
   )
-  readFile(fileURLToPath(file))
-    .then((data) =>
-      res
-        .writeHead(200, { 'Content-Type': types[ext] || 'text/html' })
-        .end(data),
-    )
+  const name = fileURLToPath(file)
+  const headers: Record<string, string> = {
+    'Content-Type': types[ext] || 'text/html',
+  }
+  // The build puts a hash of the content into the name of each asset, so that
+  // a browser may keep it. Everyone's second visit then loads at once.
+  if (path.startsWith('/assets/')) {
+    headers['Cache-Control'] = 'private, max-age=31536000, immutable'
+    headers.Vary = 'Accept-Encoding'
+  }
+  const small =
+    /^(js|css|svg)$/.test(ext) &&
+    /\bbr\b/.test(String(req.headers['accept-encoding']))
+      ? readFile(name + '.br').then((data) => {
+          headers['Content-Encoding'] = 'br'
+          return data
+        })
+      : Promise.reject()
+  small
+    .catch(() => readFile(name))
+    .then((data) => res.writeHead(200, headers).end(data))
     .catch(() => res.writeHead(404).end())
 })
 if (remote) await attachRemote(server, remote)

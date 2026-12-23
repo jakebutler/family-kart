@@ -104,7 +104,7 @@ function launchTLS() {
 }
 async function httpCall(
   path,
-  { cookie = '', body, from = origin, status = 200 } = {},
+  { cookie = '', body, from = origin, status = 200, accept = 'identity' } = {},
 ) {
   const payload = body ? JSON.stringify(body) : null
   const req = https.request(origin + path, {
@@ -113,6 +113,7 @@ async function httpCall(
     headers: {
       Cookie: cookie,
       Origin: from,
+      'Accept-Encoding': accept,
       ...(payload
         ? {
             'Content-Type': 'application/json',
@@ -132,7 +133,12 @@ async function httpCall(
       assert(set.includes(flag))
     assert(set.startsWith('__Host-'))
   }
-  return { text: raw, cookie: set?.split(';')[0], data: () => JSON.parse(raw) }
+  return {
+    text: raw,
+    headers: res.headers,
+    cookie: set?.split(';')[0],
+    data: () => JSON.parse(raw),
+  }
 }
 async function open(cookie = '', from = origin, forbidden = false) {
   const socket = new WebSocket(
@@ -162,15 +168,26 @@ async function open(cookie = '', from = origin, forbidden = false) {
   })
   return socket
 }
-async function receive(ws, type) {
-  for (;;) {
-    const [msg] = await once(ws, 'message', {
-      signal: AbortSignal.timeout(4000),
-    })
-    const obj = JSON.parse(msg)
-    if (obj.t === type) return obj
-    assert.notEqual(obj.t, 'error', 'Unexpected Joinstick error: ' + obj.code)
-  }
+// Two frames may arrive in one go, so the listener stays until the right one.
+function receive(ws, type) {
+  return new Promise((resolve, reject) => {
+    const finish = (settle, value) => {
+      clearTimeout(timer)
+      ws.off('message', read)
+      settle(value)
+    }
+    const timer = setTimeout(
+      () => finish(reject, Error('No "' + type + '" frame within 4 s')),
+      4000,
+    )
+    const read = (msg) => {
+      const obj = JSON.parse(msg)
+      if (obj.t === type) finish(resolve, obj)
+      else if (obj.t === 'error')
+        finish(reject, Error('Unexpected Joinstick error: ' + obj.code))
+    }
+    ws.on('message', read)
+  })
 }
 async function sendExpect(sender, frame, recipient, type) {
   const pending = receive(recipient, type)
@@ -208,6 +225,10 @@ async function protocol() {
   assert(asset)
   await httpCall(asset, { status: 403 })
   await httpCall(asset, { cookie: host })
+  const small = await httpCall(asset, { cookie: host, accept: 'br' })
+  assert.equal(small.headers['content-encoding'], 'br')
+  assert.match(small.headers['cache-control'], /private.*immutable/)
+  assert.equal(page.headers['cache-control'], 'no-store')
   await open('', origin, true)
   await open(host, 'https://elsewhere.invalid', true)
   console.log(
