@@ -194,7 +194,17 @@ export function buildPickups(track: GpTrack, phone: boolean) {
     new T.MeshLambertMaterial({ map: boxTexture(), emissive: '#34343c' }),
   )
   const coins = new Flock(geometryOf([coin()]), track.coins.length, 0.6)
-  const rings = new Flock(ring(), track.rings.length, 4)
+  // Rings shine by themselves, or nobody finds them on a night lap.
+  const rings = new Flock(
+    ring(),
+    track.rings.length,
+    4,
+    new T.MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: true,
+      emissive: '#7a5312',
+    }),
+  )
   const loose = Object.fromEntries(
     Object.entries(MODEL).map(([k, make]) => [k, new Flock(make(), 24, 1.2)]),
   ) as Record<GpItemId, Flock>
