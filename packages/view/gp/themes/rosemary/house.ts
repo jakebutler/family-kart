@@ -1,7 +1,7 @@
 // The shell of the house: walls, windows, roof, porch and garage. Shapes are
 // given from the middle of the rug: x to the east, y above the floor, z to the
 // south. The front door is at z = -62 and the patio doors are at z = 46.
-import { type Bag, hash, KIND } from '../../mesh'
+import { type Bag, KIND } from '../../mesh'
 import { ball, lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { FLOOR, face, prop, room } from './draw'
@@ -418,9 +418,8 @@ export function glazing(
 ) {
   b.box(CHALK, x, y, z, w + 0.8, h + 0.8, 0.4)
   b.kind = KIND.glass
-  b.phase = hash(x * 3 + y + z)
+  // Everybody is at home, and leaves every light on.
   b.box('#ffd98a', x, y, z + dz * 0.14, w, h, 0.3)
-  b.phase = 0
   b.kind = KIND.plain
   if (far) return
   b.box(CHALK, x, y, z + dz * 0.3, 0.24, h, 0.14)
@@ -573,12 +572,15 @@ function wings(stage: Stage) {
     stage.lamps.add(s * 7, FLOOR + 8, N - 8.8, '#ffb566', 17, 1.5)
 }
 
-export function house(stage: Stage) {
+export function* house(stage: Stage): Generator<string, void> {
   longWall(stage, -1)
   longWall(stage, 1)
   roofs(stage)
+  yield 'roofs'
   ends(stage)
+  yield 'ends'
   wings(stage)
+  yield 'wings'
   const { signs } = stage
   const over = (
     z: number,

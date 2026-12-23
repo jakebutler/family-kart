@@ -8,20 +8,19 @@ import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { live } from './live'
 
 const R = ROSEMARY
-const TAU = Math.PI * 2
 const { random, sin, cos } = Math
 
 /** Sparks of a rocket, larger and slower than those of a kart. */
 const ROCKET = PARTY.map((color): MoteSpec => ({
   kind: MOTE.star,
   color,
-  size: 1.5,
-  life: 1.5,
+  size: 2.4,
+  life: 1.7,
   grow: -0.3,
   fall: 5,
   drag: 1.5,
 }))
-const TRAIL: MoteSpec = { ...GLINT, size: 0.7, life: 0.5, color: '#ffd98a' }
+const TRAIL: MoteSpec = { ...GLINT, size: 1.1, life: 0.5, color: '#ffd98a' }
 const FIREFLY: MoteSpec = {
   kind: MOTE.star,
   color: '#d8ff6a',
@@ -61,7 +60,7 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
         x,
         y,
         z,
-        top: y + 24 + random() * 14,
+        top: y + 26 + random() * 16,
         color: Math.floor(random() * 5),
       })
   }
@@ -142,6 +141,18 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
       if (chance(2 * thrift, f.dt))
         motes.add(DROPS, p.x, p.y + 0.6, p.z, 0, 3, 0, 0.6)
     },
+    slider(p, f) {
+      if (p.active && chance(26 * thrift, f.dt))
+        motes.add(
+          puff('#d08050', 0.9, 0.9, 0.75),
+          p.x + random() - 0.5,
+          p.y + 0.3,
+          p.z + random() - 0.5,
+          0,
+          1.6,
+          0,
+        )
+    },
     turtle(p, f) {
       if (chance(6 * thrift, f.dt))
         motes.add(BUBBLE, p.x, p.y + 2, p.z, 0, 1, 0, 1.6)
@@ -211,8 +222,8 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
                 k.vz * 0.3,
               )
               motes.burst(
-                puff('#eafcff', 1.2, 0.8, 0.7),
-                5,
+                puff('#eafcff', 0.8, 0.6, 0.45),
+                3,
                 k.x,
                 8.6,
                 k.z,
@@ -257,9 +268,22 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
           )
         }
       }
-      if (f.lap >= 3 && chance(0.5, f.dt)) {
-        const a = random() * TAU
-        launch(262 + cos(a) * 46, 18, -196 + sin(a) * 40)
+      // Fireworks all through the last lap, ahead of somebody who can see them.
+      if (f.lap >= 3 && chance(1.3, f.dt)) {
+        const k = karts[Math.floor(random() * karts.length)]
+        const s = k ? k.wrapS : 0
+        const roof =
+          s < 40 || s > 1206 || (s > 380 && s < 420) || (s > 646 && s < 742)
+        if (k && !k.inWater && !roof) {
+          const away = 60 + random() * 45
+          const aside = (random() - 0.5) * 80
+          const [vx, vz] = [sin(k.yaw), -cos(k.yaw)]
+          launch(
+            k.x + vx * away - vz * aside,
+            k.y - 2,
+            k.z + vz * away + vx * aside,
+          )
+        }
       }
       const near = (x: number, z: number, far: number) =>
         karts.some((k) => Math.hypot(k.x - x, k.z - z) < far)
@@ -275,6 +299,14 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
         )
       if (near(chimney[0], chimney[2], 110) && chance(3 * thrift, f.dt))
         motes.add(COOKING, chimney[0], chimney[1], chimney[2], 0.8, 1.6, 0, 1.6)
+      // The treasure winks at whoever swims by.
+      if (
+        karts.some((k) => k.inWater && Math.abs(k.wrapS - 975) < 36) &&
+        chance(9 * thrift, f.dt)
+      ) {
+        const [x, y, z] = at(982 + random() * 4, -9.2 + random() * 4 - 2, 2)
+        motes.add(GLINT, x, y + random() * 2.4, z, 0, 1.2, 0, 2.2)
+      }
       // Petals by day, fireflies by night, beside whoever drives there.
       const k = karts[Math.floor(random() * karts.length)]
       if (!k || k.inWater) return

@@ -350,6 +350,10 @@ export const RICH_TINT = `
   } else if (kind < 14.5) {
     // Lacquer: car bodies, ships and aircraft.
     coat = 0.9;
+  } else {
+    // Indoors: clean paint, and floors that mirror the lamps.
+    c *= 1.0 + (texture2D(uNoise, q * 0.05).g - 0.5) * 0.08;
+    coat = facing.y > 0.9 ? 0.5 : 0.1;
   }
   if (paved) {
     // Loose ground keeps the ruts of two lanes of karts.

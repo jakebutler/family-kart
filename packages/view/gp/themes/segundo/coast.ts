@@ -57,7 +57,8 @@ const STREETS: Path[] = [
 ]
 
 /** Steps that lead up to a house that moved away long ago. */
-function steps(b: Bag) {
+function steps(b: Bag, far: boolean) {
+  if (far) return b.box('#cfc5b2', 0, 0.8, -3, 5, 1, 7)
   for (let i = 0; i < 4; i++)
     b.box('#d6cdbb', 0, 0.2 + i * 0.32, -i * 0.7, 3.2, 0.5 + i * 0.3, 0.8)
   b.box('#cfc5b2', 0, 1.1, -4.6, 6.4, 0.5, 4.6)
@@ -68,9 +69,9 @@ function steps(b: Bag) {
  * Streets whose houses left when the jets came. Palms, lamps and front steps
  * are still there, and butterflies have the place to themselves.
  */
-function oldStreets(stage: Stage) {
+function* oldStreets(stage: Stage) {
   const { land } = stage
-  STREETS.forEach((path, n) => {
+  for (const [n, path] of STREETS.entries()) {
     trail(stage, path, 8.4, (k, l) =>
       hash(k * 3.1 + l) > 0.9
         ? '#a9b56a'
@@ -101,7 +102,7 @@ function oldStreets(stage: Stage) {
             z + Math.sin(yaw) * side * 6,
             yaw - (side * Math.PI) / 2,
           )
-          if (near > 14) stage.stand(house, (bag) => steps(bag))
+          if (near > 14) stage.stand(house, steps)
         } else {
           const tall = 10 + hash(m + n * 7) * 5
           stage.stand(at, (bag, far) => palm(bag, far, tall, m + n * 5))
@@ -109,7 +110,8 @@ function oldStreets(stage: Stage) {
         }
       }
     }
-  })
+    yield 'old street'
+  }
   // A barrier that nobody has moved since.
   for (const [x, z] of [
     [-263, -154],
@@ -250,11 +252,11 @@ export function icePlant(b: Bag, far: boolean, seed: number, size = 1) {
   }
 }
 
-function dunes(stage: Stage) {
+function* dunes(stage: Stage) {
   const bed = bedOf(stage)
   let seed = 5
   // Tufts, thick near the flight and thinner beyond it.
-  for (let z = -258; z < 116; z += 6.5)
+  for (let z = -258, n = 1; z < 116; z += 6.5, n++) {
     for (let x = -318; x < -62; x += 6.5) {
       seed++
       const px = x + (hash(seed) - 0.5) * 6
@@ -278,6 +280,8 @@ function dunes(stage: Stage) {
           )
         }
     }
+    if (n % 8 === 0) yield 'dune grass'
+  }
   for (const [s, lat, long] of [
     [700, 21, 9],
     [714, 21.6, 9],
@@ -297,6 +301,22 @@ function dunes(stage: Stage) {
       0.12 * Math.sin(s),
     )
   }
+  // Paper bags with a candle in each show the way to the water after dark.
+  for (let s = 692, i = 0; s < 792; s += 6, i++)
+    for (const side of [-1, 1]) {
+      const p = stage.sample(s)
+      const at = stage.site(
+        s,
+        side < 0 ? -p.leftW - 2.6 - (i % 2) : p.rightW + 2.6 + (i % 2),
+      )
+      const spot = { ...at, y: bed(at.x, at.z) }
+      stage.stand(spot, (b) => {
+        b.glow = 0.8
+        b.box(i % 3 ? '#ffc46a' : '#ff9a5a', 0, 0.5, 0, 0.8, 1.2, 0.8)
+        b.glow = 0
+      })
+      if ((i + (side > 0 ? 1 : 0)) % 2) stage.lamp(spot, '#ffb060', 13, 1.7, 2)
+    }
 }
 
 // ---- The beach --------------------------------------------------------------
@@ -345,8 +365,11 @@ export function guardTower(b: Bag, far: boolean) {
 
 const RINGSTONE = '#c9beac'
 
-/** Logs and flames in a concrete ring. Big ones stand on the road. */
-export function fire(b: Bag, far: boolean, r = 1, high = 1.6) {
+/**
+ * Logs and flames in a concrete ring. Big ones stand on the road; `many` gives
+ * them more and slimmer tongues, as karts pass them closely.
+ */
+export function fire(b: Bag, far: boolean, r = 1, high = 1.6, many = 1) {
   lathe(
     b,
     (j) => (j === 1 ? '#e2d8c6' : RINGSTONE),
@@ -387,11 +410,12 @@ export function fire(b: Bag, far: boolean, r = 1, high = 1.6) {
     ['#ff7a12', 0.42, 0.86, 5],
     ['#ffb81e', 0.2, 1.1, 3],
   ]
-  tongues.forEach(([color, out, tall, n], ring) => {
+  tongues.forEach(([color, out, tall, some], ring) => {
+    const n = far ? some : Math.round(some * many)
     for (let i = 0; i < (far ? Math.ceil(n / 2) : n); i++) {
       const a = (i / (far ? Math.ceil(n / 2) : n)) * Math.PI * 2 + ring
       const h = high * tall * (0.7 + hash(i * 3.1 + ring) * 0.5)
-      const w = r * (0.3 - ring * 0.03)
+      const w = (r * (0.3 - ring * 0.03)) / Math.sqrt(many)
       const [x, z] = [Math.cos(a) * r * out, Math.sin(a) * r * out]
       b.phase = hash(i * 7.7 + ring * 3)
       b.sway = 0.3
@@ -428,7 +452,7 @@ export function bonfire(stage: Stage, s0: number, s1: number, lat: number) {
   const at = across(stage, s, lat, 0)
   stage.stand(at, (b, far) => {
     const from = b.pos.length
-    fire(b, far, 2, 4.4)
+    fire(b, far, 2, 3.3, 2.4)
     // The ring is longer than it is wide, as the way past it is.
     b.rework(from, (v) => v.setZ(v.z * 1.72))
     // Marshmallows on sticks as long as a bus.
@@ -436,9 +460,9 @@ export function bonfire(stage: Stage, s0: number, s1: number, lat: number) {
       [-2.6, 1],
       [2.6, -1],
     ]) {
-      b.tube('#7d5233', x, 0, 2.4, 0.07, x * 0.36, 3.6, 0.6, 0.05, 4)
-      b.box('#fff6ea', x * 0.36, 3.7, 0.6, 0.6, 0.55, 0.6, { y: turn, z: 0.4 })
-      b.box('#c98a4a', x * 0.33, 3.95, 0.6, 0.5, 0.2, 0.5, { y: turn, z: 0.4 })
+      b.tube('#7d5233', x, 0, 2.4, 0.07, x * 0.36, 3.2, 0.6, 0.05, 4)
+      b.box('#fff6ea', x * 0.36, 3.3, 0.6, 0.6, 0.55, 0.6, { y: turn, z: 0.4 })
+      b.box('#c98a4a', x * 0.33, 3.55, 0.6, 0.5, 0.2, 0.5, { y: turn, z: 0.4 })
     }
   })
   stage.lamp(at, '#ff8a34', 26, 2.4, 3)
@@ -462,31 +486,6 @@ function party(stage: Stage, x: number, z: number, seed: number) {
     }
   })
   stage.lamp(at, '#ff9440', 12, 1.8, 1.6)
-}
-
-function volleyball(b: Bag, far: boolean) {
-  for (const x of [-4.4, 4.4])
-    b.tube('#e5382f', x, -0.2, 0, 0.12, x, 2.9, 0, 0.12, 5)
-  b.box('#ffffff', 0, 2.8, 0, 8.8, 0.12, 0.05)
-  b.box('#ffffff', 0, 2, 0, 8.8, 0.06, 0.05)
-  if (!far) {
-    for (let i = 0; i < 18; i++)
-      b.box('#ffffff', -4.2 + i * 0.5, 2.4, 0, 0.03, 0.8, 0.03)
-    for (let i = 1; i < 3; i++)
-      b.box('#ffffff', 0, 2 + i * 0.26, 0, 8.8, 0.03, 0.03)
-  }
-  for (const [x, z] of [
-    [-2, 2.4],
-    [2.2, 3.4],
-    [1.4, -2.6],
-    [-2.6, -3.2],
-  ])
-    fan(b, x, 0, z, x * 3 + z, far)
-  b.cheer = 0.9
-  b.phase = 0.3
-  ball(b, '#fff3b8', 0.6, 4.6, 0.8, 0.36, 0.36, far ? 6 : 10, far ? 4 : 6)
-  b.cheer = 0
-  b.phase = 0
 }
 
 /** A sand castle with a control tower. */
@@ -659,10 +658,11 @@ function beachHouse(
     b.phase = 0
     b.kind = KIND.plain
     b.kind = KIND.glass
-    for (const z of [-2, -5.6]) {
-      b.phase = hash(seed * 3 + f - z)
-      b.box('#ffd98a', w / 2, y + 1.6, z, 0.16, 1.3, 1.5)
-    }
+    for (const z of [-2, -5.6])
+      for (const side of [-1, 1]) {
+        b.phase = hash(seed * 3 + f - z * side)
+        b.box('#ffd98a', (side * w) / 2, y + 1.6, z, 0.16, 1.3, 1.5)
+      }
     b.phase = 0
     b.kind = KIND.plain
     if (f && !far) {
@@ -703,7 +703,7 @@ function cyclist(b: Bag, far: boolean, color: string) {
   passenger(b, far, 0, 0.7, 0.2, color.length + 3)
 }
 
-function strand(stage: Stage) {
+function* strand(stage: Stage) {
   // The path runs along the left of the road, from the camp to the bluff.
   trail(
     stage,
@@ -718,6 +718,7 @@ function strand(stage: Stage) {
     (k, l) =>
       l === 0 && k % 3 === 0 ? '#ffe08a' : k % 2 ? '#cfc9bb' : '#d8d2c4',
   )
+  yield 'path'
   const house: [number, number, string, string][] = [
     [-150, 49, '#f7f4ec', '#1fa7a0'],
     [-141, 49, '#ffb39a', '#8f3f5c'],
@@ -729,7 +730,7 @@ function strand(stage: Stage) {
   house.forEach(([x, z, wall, trim], i) => {
     const at = onBed(stage, x, z + 4)
     // The front looks south, over the road.
-    stage.stand({ ...at, yaw: Math.PI }, (b, far) =>
+    stage.stand({ ...at, yaw: 0 }, (b, far) =>
       beachHouse(b, far, wall, trim, i + 2),
     )
     stage.land.cast(x, z, 6, 6, 0.3)
@@ -744,6 +745,7 @@ function strand(stage: Stage) {
     stage.stand(onBed(stage, x, 64, Math.PI / 2), (b, far) =>
       cyclist(b, far, color),
     )
+  yield 'beach houses'
   const vans: [number, number, string][] = [
     [-212, 47, '#e5382f'],
     [-203, 45, '#1fa7a0'],
@@ -752,27 +754,12 @@ function strand(stage: Stage) {
     [-176, 43, '#ffc42e'],
   ]
   vans.forEach(([x, z, color], i) => {
-    const at = onBed(stage, x, z, Math.PI)
+    // Their awnings look at the sea.
+    const at = onBed(stage, x, z)
     if (at.y < 0.4) return
     stage.stand(at, (b, far) => camper(b, far, color, i * 7))
     stage.lamps.add(x, at.y + 3, z + 4, '#ffd98a', 9, 1.2)
   })
-  // Lunch. The kart-sized queue is part of the show.
-  for (const [s, lat, c, name] of [
-    [1056, -17, C.orange, 'FISH TACOS'],
-    [1066, -17, '#ff6fa0', 'SHAVE ICE'],
-  ] as const) {
-    const q = stage.site(s, lat)
-    const at = { ...onBed(stage, q.x, q.z), yaw: q.yaw }
-    stage.stand(at, (b, far) => stall(b, far, c, '#fff8ec', c), 1.3)
-    stage.letter(at, name, 4.1, 1.7, 4.6, 1.1, {
-      back: '#fff3dc',
-      edge: c,
-      ink: '#5b2433',
-    })
-    stage.lamp(at, '#ffd98a', 9, 1.2, 3)
-    crowd(stage, s + 4, lat + 2.6, 3)
-  }
   for (const [x, z] of [
     [-168, 66],
     [-152, 67],
@@ -795,8 +782,6 @@ function beach(stage: Stage) {
   stage.lamp(tower, '#ffe2a0', 12, 1, 5)
   const two = onBed(stage, -262, -64, 2.4)
   stage.stand(two, (b, far) => guardTower(b, far))
-  const net = stage.site(1064, 24)
-  stage.stand({ ...onBed(stage, net.x, net.z), yaw: 0.5 }, volleyball)
   const castle = stage.site(1040, 21)
   stage.stand(onBed(stage, castle.x, castle.z, 0.4), sandCastle, 1.2)
   for (const [s, lat, i] of [
@@ -823,20 +808,6 @@ function beach(stage: Stage) {
     [1072, 15.6, 4],
   ])
     crowd(stage, s, lat, n)
-  stage.notice(
-    1030,
-    -14.6,
-    'WELCOME ASHORE. WIPE YOUR FEET.',
-    7.4,
-    1.7,
-    {
-      slim: true,
-      back: '#fff3dc',
-      edge: C.teal,
-      ink: C.deep,
-    },
-    3.4,
-  )
   stage.notice(
     1070,
     14.6,
@@ -1266,13 +1237,19 @@ export function seaLion(b: Bag, x: number, y: number, z: number, turn: number) {
   )
 }
 
-export function coast(stage: Stage) {
-  oldStreets(stage)
+export function* coast(stage: Stage) {
+  yield* oldStreets(stage)
+  yield 'oldStreets'
   towels(stage)
-  dunes(stage)
-  strand(stage)
+  yield 'towels'
+  yield* dunes(stage)
+  yield 'dunes'
+  yield* strand(stage)
+  yield 'strand'
   beach(stage)
+  yield 'beach'
   offshore(stage)
+  yield 'offshore'
   // A sign for pilots and one for everybody else.
   stage.notice(
     700,

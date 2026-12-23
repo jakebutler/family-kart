@@ -1,6 +1,6 @@
 // Under water: kelp, a sunken seaplane and everything that the airport lost.
 import { type Bag, hash, ink, KIND } from '../../mesh'
-import { ball, lathe } from '../../shapes'
+import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { octopus } from './critters'
 import { across, anywhere, C, type Corner, loft } from './draw'
@@ -55,34 +55,29 @@ function coral(b: Bag, far: boolean, seed: number) {
   const c = ['#ff6f91', '#ff9a3d', '#a06ad6', '#ffd24a', '#38c2b0'][seed % 5]
   b.wet = 1
   if (seed % 3 === 0) {
-    // Fingers.
+    // Fingers: each bends outward, forks once and ends in a pale bud.
     for (let i = 0; i < (far ? 3 : 7); i++) {
       const a = i * 2.4 + seed
-      const r = 0.24 + i * 0.1
-      const h = 1.6 + hash(seed + i) * 1.6
-      b.tube(
-        c,
-        Math.cos(a) * r,
-        -0.3,
-        Math.sin(a) * r,
-        0.26,
-        Math.cos(a) * r * 2,
-        h,
-        Math.sin(a) * r * 2,
-        0.17,
-        far ? 4 : 6,
-      )
-      if (!far)
-        b.lump(
-          '#fff3dc',
-          Math.cos(a) * r * 2,
-          h,
-          Math.sin(a) * r * 2,
-          0.2,
-          0.2,
-          0.2,
-          i,
+      const [cos, sin] = [Math.cos(a), Math.sin(a)]
+      const r = 0.2 + i * 0.09
+      const h = 1.3 + hash(seed + i) * 1.5
+      const arm = (k: number, tall: number, side: number, fat: number) => {
+        const [x, z] = [cos * k - sin * side, sin * k + cos * side]
+        pipe(
+          b,
+          c,
+          [
+            [cos * r, -0.3, sin * r],
+            [cos * r * 1.5 + x * 0.2, tall * 0.45, sin * r * 1.5 + z * 0.2],
+            [x, tall, z],
+          ],
+          (u) => fat * (1 - u * 0.35),
+          far ? 4 : 6,
         )
+        if (!far) b.lump('#fff3dc', x, tall, z, 0.24, 0.26, 0.24, i)
+      }
+      arm(r * 3 + 0.3, h, 0, 0.3)
+      if (!far) arm(r * 2.4 + 0.5, h * 0.66, i % 2 ? 0.6 : -0.6, 0.2)
     }
   } else if (seed % 3 === 1) {
     // A table.
@@ -114,7 +109,7 @@ function coral(b: Bag, far: boolean, seed: number) {
 }
 
 /** The wreck round the fast water, s0 to s1, open on the side of the road. */
-function seaplane(stage: Stage) {
+function* seaplane(stage: Stage) {
   const c = stage.track.currents[0]
   if (!c) return
   const s0 = c.s0 - 3
@@ -130,7 +125,7 @@ function seaplane(stage: Stage) {
     })
   const mid = (i: number, inside: boolean) =>
     ((i + 0.5) / N) * Math.PI * 2 * (inside ? -1 : 1)
-  for (const inside of [false, true])
+  for (const inside of [false, true]) {
     loft(
       stage,
       s0,
@@ -154,6 +149,8 @@ function seaplane(stage: Stage) {
       },
       { base: 0 },
     )
+    yield 'seaplane skin'
+  }
   for (let s = s0; s <= s1 + 0.1; s += 3.4) {
     const at = { ...across(stage, s, c.lateral), y: c.y }
     stage.stand(at, (b, far) => {
@@ -177,6 +174,7 @@ function seaplane(stage: Stage) {
       }
     })
   }
+  yield 'seaplane ribs'
   // Wings, floats and a propeller that has become a home.
   const wingAt = { ...across(stage, (s0 + s1) / 2 - 2, c.lateral), y: c.y }
   stage.stand(wingAt, (b, far) => {
@@ -237,6 +235,7 @@ function seaplane(stage: Stage) {
   })
   for (let s = s0; s < s1; s += 9)
     stage.lamps.add(...spot(stage, s, c.lateral, c.y + 1), '#ffe14a', 9, 1.6)
+  yield 'seaplane wings'
   const guard = { ...across(stage, s0 - 3, c.lateral - r - 3.4), y: -7.8 }
   stage.stand(guard, octopus, 0.95)
   const sign = across(stage, s0 - 1.4, c.lateral)
@@ -326,7 +325,7 @@ function lostAndFound(stage: Stage) {
 
 /** The platform in the shallows, its red tower and its board. */
 function pad(stage: Stage) {
-  const at = { ...anywhere(stage, PAD.x, 0, PAD.z, Math.PI * 0.25), s: 1150 }
+  const at = { ...anywhere(stage, PAD.x, 0, PAD.z, Math.PI * 0.25), s: 1170 }
   stage.stand(at, (b, far) => {
     const n = far ? 5 : 8
     for (const [x, z] of [
@@ -410,9 +409,9 @@ function pad(stage: Stage) {
   )
 }
 
-export function sea(stage: Stage) {
+export function* sea(stage: Stage) {
   let seed = 3
-  for (let s = 822; s < 1002; s += 4.6)
+  for (let s = 822; s < 1002; s += 4.6) {
     for (const side of [-1, 1]) {
       seed++
       const lat = side * (14.6 + hash(seed) * 13)
@@ -422,10 +421,15 @@ export function sea(stage: Stage) {
       const mine = seed
       if (hash(seed * 1.9) > 0.3)
         stage.stand(p, (b, far) => kelp(b, far, tall, mine))
-      const q = stage.site(s + 2, side * (13.4 + hash(seed * 7) * 6))
+      const q = stage.site(s + 2, side * (17 + hash(seed * 7) * 5))
       if (q.y < -3) stage.stand(q, (b, far) => coral(b, far, mine))
     }
-  seaplane(stage)
+    if (seed % 20 < 2) yield 'kelp'
+  }
+  yield* seaplane(stage)
+  yield 'seaplane'
   lostAndFound(stage)
+  yield 'lostAndFound'
   pad(stage)
+  yield 'pad'
 }

@@ -200,6 +200,11 @@ const RIGHT_W: Keys = [
   [92, 9.5],
   [142, 9.5],
   [156, 19.5],
+  [170, 19.5],
+  // Room to land: the street bends away under the first trampoline.
+  [182, 21.4],
+  [196, 21.4],
+  [210, 19.5],
   [232, 19.5],
   [242, 9.5],
   [256, 14],
@@ -375,6 +380,13 @@ function coinList() {
     8,
     (i) => -3 + Math.sin(i * 0.9) * 3,
     (i) => -3 - i * 0.2,
+  )
+  row(
+    7,
+    962,
+    4.4,
+    () => -4.6,
+    () => -2.6,
   )
   row(6, 850, 9, () => 10.4)
   row(5, 1048, 8, () => 4)
@@ -561,15 +573,40 @@ const DIAMOND_LIFE: GpHazardPlan[] = [
     ouch: 'Relished!',
     s: 526,
     s1: 600,
-    lat: 5.4,
+    // Along the outside, clear of the way that most take.
+    lat: 6.6,
     speed: 14,
-    r: 1.3,
-    len: 7,
-    tall: 3.4,
+    r: 0.9,
+    len: 5,
+    tall: 2.4,
     draft: 3,
     power: 1.14,
     every: 9,
     warn: 1.2,
+  },
+  // Somebody always says that they have got it.
+  {
+    kind: 'drop',
+    look: 'popfly',
+    ouch: 'Fly ball!',
+    s: 528,
+    s1: 542,
+    lanes: [-4, 3, -1],
+    r: 1.2,
+    up: 18,
+    bounce: 1.6,
+    every: 5,
+  },
+  {
+    kind: 'cross',
+    look: 'slider',
+    ouch: 'Safe!',
+    s: 567,
+    len: 4,
+    r: 0.9,
+    speed: 11,
+    every: 7,
+    lap0: 2,
   },
   // The giant bat. It is always there, so nobody in its lane stays down.
   {
@@ -782,7 +819,13 @@ export const rosemaryCourse = buildPlan({
       ring(812, -6, 9.6),
       ring(838, -5, 4.4),
     ],
-    pads: [pad(364, 0, 3), pad(660, 5, 3), pad(690, 5, 3), pad(746, 0, 4)],
+    pads: [
+      pad(364, 0, 3),
+      pad(660, 5, 3),
+      pad(690, 5, 3),
+      pad(716, 5, 3),
+      pad(746, 0, 4),
+    ],
     water: [
       { s0: ROSEMARY.water[0], s1: ROSEMARY.water[1], yMin: -6.6, yMax: 0 },
     ],
@@ -793,6 +836,8 @@ export const rosemaryCourse = buildPlan({
       { s0: 862, s1: 896, lateral: -3, y: -3, radius: 3.2 },
       { s0: 926, s1: 956, lateral: -8, y: -3.2, radius: 3.2 },
       { s0: 926, s1: 956, lateral: 1.6, y: -3.2, radius: 3.2 },
+      // The last one leads past the treasure.
+      { s0: 964, s1: 992, lateral: -4.6, y: -2.6, radius: 3.4 },
     ],
     air: [
       {

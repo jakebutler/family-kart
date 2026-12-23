@@ -361,7 +361,7 @@ function face(
   let base = foot
   if (p.level < 0 && foot < -1) {
     // A wet line and a mossy ledge at the surface hide the seam.
-    out.push([o + rib * 0.5, 0.35, '#4a5648', KIND.rock])
+    out.push([o + rib * 0.5, 0.35, '#a99c7e', KIND.rock])
     out.push([o + 0.7 + rib, 0.7, moss(0), KIND.leaf])
     o += 0.8
     base = 0.7

@@ -46,8 +46,24 @@ export function luggage(b: Bag, far: boolean, kind: number, size = 1) {
     // A shell case with ribs, on wheels.
     b.box(c, 0, 0.95 * s, 0, 1.3 * s, 1.7 * s, 0.7 * s)
     if (far) return
-    for (const x of [-0.4, 0, 0.4])
-      b.box(c, x * s, 0.95 * s, 0, 0.12 * s, 1.74 * s, 0.8 * s)
+    for (const x of [-0.4, 0.4])
+      b.box('#fff3dc', x * s, 0.95 * s, 0, 0.12 * s, 1.74 * s, 0.8 * s)
+    b.box('#20262f', 0, 0.95 * s, 0, 1.36 * s, 0.1 * s, 0.76 * s)
+    // Where it has been, on the back.
+    for (const [x, y, t] of [
+      [0.02, 1.4, 0.3],
+      [-0.16, 0.5, -0.2],
+    ])
+      b.box(
+        tones[(kind + 3) % 8],
+        x * s,
+        y * s,
+        -0.38 * s,
+        0.42 * s,
+        0.42 * s,
+        0.06 * s,
+        { z: t },
+      )
     b.box('#20262f', 0, 1.98 * s, 0, 0.7 * s, 0.1 * s, 0.1 * s)
     for (const x of [-0.3, 0.3])
       b.box('#20262f', x * s, 1.88 * s, 0, 0.08 * s, 0.26 * s, 0.08 * s)
@@ -111,8 +127,9 @@ function ceiling(stage: Stage) {
     (i, k) => {
       const lamp = (i === 1 || i === 5) && k % 4 < 3
       return {
-        color: lamp ? '#fff4d2' : k % 4 === 3 ? '#cfe3e1' : '#f4efe2',
-        glow: lamp ? 1 : 0.34,
+        color: lamp ? '#ffeab8' : k % 4 === 3 ? '#bfe3df' : '#fff3da',
+        glow: lamp ? 1 : 0.42,
+        kind: lamp ? KIND.plain : KIND.room,
       }
     },
     { base: 0 },
@@ -132,26 +149,28 @@ function ceiling(stage: Stage) {
       }
     })
   }
-  // A lining that the lamps in the ceiling reach.
+  // A lining that the lamps in the ceiling reach, in panels of warm plaster.
   for (const side of [-1, 1])
     loft(
       stage,
       H0 + 1,
       H1,
-      4,
+      2,
       (s) => {
         const lat = side * (wide(s) - 0.4)
         const top = CEILING - between(stage, s).y
         const list = [
           [lat, 1.25],
-          [lat, top * 0.5],
+          [lat, top * 0.4],
+          [lat, top * 0.7],
           [lat, top],
         ] as Corner[]
         return side < 0 ? list.reverse() : list
       },
-      (i, k) => ({
-        color: k % 2 ? '#efe7d4' : '#e6dcc6',
-        glow: (side < 0 ? i === 0 : i === 1) ? 0.3 : 0.2,
+      (_i, k) => ({
+        color: k % 4 === 3 ? '#ffe2b0' : '#fff1d6',
+        glow: 0.4,
+        kind: KIND.room,
       }),
     )
   // Stripes of 1974 sweep along both walls.
@@ -173,7 +192,7 @@ function ceiling(stage: Stage) {
           ] as Corner[]
           return side < 0 ? list.reverse() : list
         },
-        () => ({ color, glow: 0.24 }),
+        () => ({ color, glow: 0.4, kind: KIND.room }),
       )
   })
 }
@@ -232,25 +251,26 @@ function machinery(stage: Stage) {
     const p = between(stage, s)
     const lat = -(reach(p, -1) - 0.2)
     stage.stand(across(stage, s, lat), (b, far) => {
+      // The bend is banked, so there is little room above its outer edge.
       const y = 17 - p.y
       pipe(
         b,
         color,
         [
           [-0.6, y, 0],
-          [1.6, y - 0.4, 0],
-          [2.8, y - 1.8, 0],
-          [3.1, y - 3.4, 0],
+          [1.1, y - 0.2, 0],
+          [2, y - 0.9, 0],
+          [2.3, y - 1.8, 0],
         ],
         1.15,
         far ? 7 : 12,
       )
-      b.tube('#20262f', 3.1, y - 3.42, 0, 0.95, 3.1, y - 3.44, 0, 0.95, 10)
+      b.tube('#20262f', 2.3, y - 1.82, 0, 0.95, 2.3, y - 1.84, 0, 0.95, 10)
       lathe(
         b,
         '#fff3dc',
-        3.1,
-        y - 3.6,
+        2.3,
+        y - 2,
         0,
         [
           [1.2, 0],
@@ -260,7 +280,7 @@ function machinery(stage: Stage) {
       )
       if (!far)
         for (const i of [0, 1])
-          luggageAt(b, 3.1, y - 5.6 - i * 0.1, 0, i + Math.round(s))
+          luggageAt(b, 2.3, y - 3 - i * 0.1, 0, i * 2 + Math.round(s))
     })
   }
 }
@@ -390,20 +410,17 @@ export function carousel(stage: Stage) {
           [3.76, 1.1],
           [1.68, 1.5],
           [1.44, 2.58],
-          [1, 3],
-          [0.02, 3.5],
+          [1, 2.62],
+          [0.02, 2.64],
         ],
         n,
       )
-      b.glow = 1
-      b.lump('#ffb52e', 0, 3.7, 0, 0.42, 0.42, 0.42, 1)
-      b.glow = 0
     })
   // Boards on the hill say where everything is.
-  for (const s of [172, 193, 214]) {
+  for (const s of [177, 195, 213]) {
     stage.stand(across(stage, s, 0, 2.6), (b) => {
-      b.box('#20262f', 0, 0.7, 0, 0.5, 1.5, 0.5)
-      b.box('#20262f', 0, 2.3, 0, 5.6, 2.1, 0.5)
+      b.box('#20262f', 0, 0.9, 0, 0.5, 1.9, 0.5)
+      b.box('#20262f', 0, 2.8, 0, 6.8, 2, 0.5)
     })
   }
 }
@@ -443,18 +460,18 @@ function scanner(stage: Stage) {
   const s = 236
   stage.stand(across(stage, s, 0), (b, far) => {
     for (const x of [-1, 1]) {
-      b.box('#e9eef0', x * 9.1, 3, 0, 1.4, 6, 5)
-      b.box(C.teal, x * 9.1, 5.2, 0, 1.5, 0.5, 5.1)
+      b.box('#e9eef0', x * 10.7, 3, 0, 1.4, 6, 5)
+      b.box(C.teal, x * 10.7, 5.2, 0, 1.5, 0.5, 5.1)
       b.glow = 1
-      b.box('#6dff9c', x * 8.36, 3, 1.4, 0.1, 5, 0.3)
-      b.box('#6dff9c', x * 8.36, 3, -1.4, 0.1, 5, 0.3)
+      b.box('#6dff9c', x * 9.96, 3, 1.4, 0.1, 5, 0.3)
+      b.box('#6dff9c', x * 9.96, 3, -1.4, 0.1, 5, 0.3)
       b.glow = 0
       if (far) continue
       for (let i = 0; i < 4; i++) {
         b.glow = 1
         b.lump(
           ['#ff4636', '#ffc42e', '#4dff7a', '#4ad0ff'][i],
-          x * 9.1,
+          x * 10.7,
           1 + i * 0.9,
           2.56,
           0.18,
@@ -465,8 +482,8 @@ function scanner(stage: Stage) {
         b.glow = 0
       }
     }
-    b.box('#e9eef0', 0, 6.5, 0, 19.6, 1, 5)
-    b.box(C.teal, 0, 6.05, 0, 19.7, 0.16, 5.1)
+    b.box('#e9eef0', 0, 6.5, 0, 22.8, 1, 5)
+    b.box(C.teal, 0, 6.05, 0, 22.9, 0.16, 5.1)
   })
 }
 
@@ -602,12 +619,12 @@ function hallSigns(stage: Stage) {
   hung(166, 8.6, 15, 'THIS WAY IS QUICKER?', 7, 1.6)
   const board = lit('#141a24', '#141a24', '#ffb52e')
   for (const [s, text] of [
-    [172, 'FLIGHT 12: UNDER A SOFA'],
-    [193, 'FLIGHT 25: STILL IN PERU'],
-    [214, 'FLIGHT 7: YOU ARE ON IT'],
+    [177, 'FLIGHT 12: UNDER A SOFA'],
+    [195, 'STEVE & MARY: NOW BOARDING'],
+    [213, 'FLIGHT 7: YOU ARE ON IT'],
   ] as const) {
-    const at = across(stage, s - 0.35, 0, 4.9)
-    stage.signs.add(text, board, at.x, at.y, at.z, at.yaw, 5.4, 1.35)
+    const at = across(stage, s - 0.35, 0, 5.4)
+    stage.signs.add(text, board, at.x, at.y, at.z, at.yaw, 6.6, 1.65)
   }
   const top = across(stage, 238.6, 0, 8.6)
   stage.signs.picture('xray', 4, xray, top.x, top.y, top.z, top.yaw, 5.4, 5.4, {
@@ -960,11 +977,11 @@ function boarding(stage: Stage) {
   }
   stage.over(
     303,
-    'NOW BOARDING',
+    'STEVE & MARY: NOW BOARDING',
     { slim: true, back: '#141a24', edge: '#ff8b3d', ink: '#ffb52e', lit: true },
     8.4,
-    13,
-    2.3,
+    15.4,
+    2.5,
     C.teal,
   )
   const at = across(stage, 366, 0, 8.6)
@@ -1089,16 +1106,25 @@ export function tower(b: Bag, far: boolean) {
   b.glow = 0
 }
 
-export function terminal(stage: Stage) {
+export function* terminal(stage: Stage) {
   shell(stage)
+  yield 'shell'
   portal(stage)
+  yield 'portal'
   ceiling(stage)
+  yield 'ceiling'
   machinery(stage)
+  yield 'machinery'
   balcony(stage)
+  yield 'balcony'
   strips(stage, H0 + 1, 9.6, 21, 17.2, [C.yellow, '#262b34'])
+  yield 'strips'
   strips(stage, H1 + 0.6, 10, FIELD, 15.4, [C.yellow, '#262b34'])
+  yield 'strips'
   scanner(stage)
+  yield 'scanner'
   hallSigns(stage)
+  yield 'hallSigns'
   // Tubes along the ceiling, and a lamp over every chute.
   for (let s = H0 + 6; s < H1; s += 9) {
     const p = between(stage, s)
@@ -1108,7 +1134,9 @@ export function terminal(stage: Stage) {
   stage.lamp(across(stage, 236, -6), '#5dff9a', 7, 1.6, 3)
   stage.lamp(across(stage, 236, 6), '#5dff9a', 7, 1.6, 3)
   apron(stage)
+  yield 'apron'
   boarding(stage)
+  yield 'boarding'
   for (const x of [-9, 9])
     stage.lamp(across(stage, 100, x), '#ffb347', 14, 1.6, 7)
   stage.lamp(across(stage, 96, 0), '#ffd98a', 16, 1.2, 9)

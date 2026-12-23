@@ -5,7 +5,7 @@ import { ROSEMARY } from '../../../../gp/courses/rosemary'
 import {
   candyCane,
   greatTree,
-  lights,
+  lights as strand,
   present,
   SNOW,
   snowman,
@@ -22,8 +22,19 @@ import { baseball, soccerBall } from './park'
 import { TREE } from './indoors'
 
 const R = ROSEMARY
-const PI = Math.PI
+const { sin, cos, PI } = Math
 type Spot = readonly [number, number, number]
+
+/** Everything here is oversized, so fewer and larger bulbs do. */
+const lights = (
+  b: Bag,
+  from: Spot,
+  to: Spot,
+  far: boolean,
+  sag = 0.5,
+  gap = 1.1,
+  size = 0.28,
+) => strand(b, from, to, far, sag, gap * 1.6, size * 1.25)
 
 /** A Santa hat, for anyone. */
 function hat(b: Bag, x: number, y: number, z: number, r: number, far: boolean) {
@@ -168,7 +179,12 @@ function lantern(b: Bag) {
   b.box('#ffc879', 0, 0.55, 0, 0.8, 1.1, 0.6)
   b.glow = 0.25
   b.box('#f0d2a4', 0, 1.16, 0, 0.84, 0.16, 0.64)
+  // A star, cut out with nail scissors.
+  b.glow = 1
+  for (const turn of [0, Math.PI / 4])
+    b.box('#fff6d0', 0, 0.58, 0.3, 0.32, 0.32, 0.05, { z: turn })
   b.glow = 0
+  b.box('#c9925a', 0, 0.06, 0, 0.86, 0.14, 0.66)
 }
 
 const SCARF = '#e0263a'
@@ -483,8 +499,10 @@ function row(stage: Stage) {
   ])
     stage.stand(stage.site(s, lat), (b, far) => pile(b, far, 6, s))
   stage.stand(stage.site(139, 19), (b, far) => snowman(b, far), 1.7, -0.3)
+  // None on the inside of the bend, where the camera comes past.
   for (let s = 108; s < 242; s += 9)
-    stage.close(stage.onRoad(s, -10.9), (b) => candyCane(b, 2.8, s))
+    if (s < 120 || s > 140)
+      stage.close(stage.onRoad(s, -10.9), (b) => candyCane(b, 2.8, s))
 }
 
 function sports(stage: Stage) {
@@ -511,12 +529,21 @@ function sports(stage: Stage) {
       lights(b, [-24, 13, 0], [24, 13, 0], far, 3.4, 1.7, 0.5),
     )
   }
-  // The great tree of the neighborhood stands behind the mound.
-  prop(stage, 500, 262, INFIELD - 0.4, -198, 0, (b, far) => {
-    greatTree(b, 25, far)
-    pile(b, far, 8, 3, 1.4)
-  })
-  stage.land.cast(262, -198, 7, 7, 0.4)
+  // The great tree of the neighborhood stands behind the mound, and not in
+  // front of the bat.
+  prop(
+    stage,
+    500,
+    282,
+    stage.land.height(282, -184) - 0.4,
+    -184,
+    0,
+    (b, far) => {
+      greatTree(b, 25, far)
+      pile(b, far, 8, 3, 1.4)
+    },
+  )
+  stage.land.cast(282, -184, 7, 7, 0.4)
   // Bulbs between the light towers, all round the bases.
   for (const s of [432, 470, 494, 548, 566, 590]) across(stage, s, 9.6, 1)
   const post = stage.onRoad(R.bat, -17)
@@ -542,7 +569,27 @@ function flight(stage: Stage) {
     [206, -36, 18, 790],
   ]) {
     const y = stage.land.height(x, z)
-    prop(stage, s, x, y, z, 0, (b, far) => greatTree(b, tall, far))
+    prop(stage, s, x, y, z, 0, (b, far) => {
+      // Nobody gets close to these, so light does most of the work.
+      greatTree(b, tall, true)
+      if (far) return
+      b.glow = 1
+      for (let i = 0; i < 46; i++) {
+        const u = (i + 0.5) / 46
+        const r = tall * 0.29 * (1 - u) ** 0.9 + 0.2
+        const a = i * 1.9
+        b.box(
+          PARTY[i % 5],
+          cos(a) * r,
+          tall * (0.12 + u * 0.8),
+          sin(a) * r,
+          0.6,
+          0.7,
+          0.6,
+        )
+      }
+      b.glow = 0
+    })
     stage.land.cast(x, z, 6, 6, 0.4)
   }
   prop(stage, 770, 258, 24, -52, 0.35, sleigh, 1.7)
@@ -593,11 +640,16 @@ function garden(stage: Stage) {
   stage.stand(stage.site(1206, -20), (b, far) => pile(b, far, 9, 2, 1.3))
 }
 
-export function festive(stage: Stage) {
+export function* festive(stage: Stage): Generator<string, void> {
   home(stage)
+  yield 'home'
   row(stage)
+  yield 'row'
   sports(stage)
+  yield 'sports'
   flight(stage)
+  yield 'flight'
   water(stage)
+  yield 'water'
   garden(stage)
 }
