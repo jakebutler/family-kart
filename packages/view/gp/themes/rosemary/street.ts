@@ -20,11 +20,20 @@ import {
   TERRACOTTA,
 } from './palette'
 import { FAMILY, fanLooks, person } from './people'
+import { crooked, MURALS } from './porches'
 import { tag } from './tags'
 
 const R = ROSEMARY
 
-type Paint = { wall: string; door: string; garage?: string }
+type Paint = {
+  wall: string
+  door: string
+  garage?: string
+  /** Which picture is on the garage door. */
+  mural?: number
+  /** Lights along the eaves, hung by a neighbour with a ladder. */
+  lit?: number
+}
 /** The neighbours' colours: sage, terracotta, sky and sand. */
 export const HOMES: Paint[] = [
   { wall: '#f4dcae', door: '#2f8f83' },
@@ -37,7 +46,11 @@ export const HOMES: Paint[] = [
 ]
 
 /** A Californian villa, 20 m wide, with tiled roofs and a garage. */
-export function villa(b: Bag, far: boolean, { wall, door, garage }: Paint) {
+export function villa(
+  b: Bag,
+  far: boolean,
+  { wall, door, garage, mural, lit }: Paint,
+) {
   b.kind = KIND.stucco
   b.box(wall, -3.4, 2.6, -1, 13, 10.4, 10)
   b.box(wall, 7, 1, 1, 9, 7.2, 10)
@@ -56,8 +69,16 @@ export function villa(b: Bag, far: boolean, { wall, door, garage }: Paint) {
   // Garage.
   b.box(CHALK, 7, 1.2, 6.02, 7, 4, 0.16)
   b.box(garage ?? '#efe4cd', 7, 1, 6.12, 6.3, 3.6, 0.16)
-  if (!far)
+  if (mural !== undefined) {
+    const from = b.pos.length
+    MURALS[mural](b, 6.2)
+    b.rework(from, (v) => v.set(v.x + 7, v.y + 1, v.z))
+  } else if (!far)
     for (const y of [0.2, 1.1, 2]) b.box('#cbbd9f', 7, y, 6.22, 6.3, 0.07, 0.06)
+  if (lit) {
+    crooked(b, far, -11.2, 4.4, 7.7, 5.5, lit)
+    crooked(b, far, 12.8, 1.2, 4.5, 7.5, lit + 2)
+  }
   for (const [x, y] of [
     [-7.8, 5.4],
     [-7.8, 1.6],
@@ -331,7 +352,7 @@ function lemonade(stage: Stage) {
   crew.forEach(([who, x]) =>
     tag(stage, at, who.toUpperCase(), 7.1, 3.4, 2.9, 1.1, x * 1.5),
   )
-  const sign = stage.site(141, -13)
+  const sign = stage.site(126.5, -12.6)
   stage.signs.add(
     'EMERSON, ELIZA & EVERLYN: MANAGEMENT',
     'board',
@@ -415,20 +436,31 @@ function overhead(stage: Stage) {
 }
 
 function neighbours(stage: Stage) {
-  const rows: [s: number, lat: number, look: number, scale: number][] = [
-    [106, -30, 0, 1.35],
-    [129, -29, 1, 1.35],
-    [176, -27, 2, 1.4],
-    [226, -29, 4, 1.4],
-    [156, 39, 5, 1.35],
-    [184, 41, 3, 1.35],
-    [212, 41, 6, 1.35],
-    [240, 38, 0, 1.35],
+  const rows: [
+    s: number,
+    lat: number,
+    look: number,
+    scale: number,
+    mural: number,
+    lit: number,
+  ][] = [
+    [106, -30, 0, 1.35, 2, 1],
+    [129, -29, 1, 1.35, 0, 0],
+    [176, -27, 2, 1.4, 1, 4],
+    [226, -29, 4, 1.4, 3, 7],
+    [156, 39, 5, 1.35, 1, 0],
+    [184, 41, 3, 1.35, 0, 3],
+    [212, 41, 6, 1.35, 2, 0],
+    [240, 38, 0, 1.35, 3, 5],
   ]
-  for (const [s, lat, k, scale] of rows) {
+  for (const [s, lat, k, scale, mural, lit] of rows) {
     const at = stage.site(s, lat)
     stage.land.cast(at.x, at.z, 13, 9)
-    stage.stand(at, (b, far) => villa(b, far, HOMES[k]), scale)
+    stage.stand(
+      at,
+      (b, far) => villa(b, far, { ...HOMES[k], mural, lit }),
+      scale,
+    )
     stage.lamp(at, '#ffb566', 15, 0.9, 5)
   }
   const jump = stage.site(203, -20)
@@ -441,7 +473,7 @@ function neighbours(stage: Stage) {
     string,
     'van' | 'sedan' | 'pickup' | 'beetle',
   ][] = [
-    [118, -14, '#2f7fd0', 'van'],
+    [104, -14.6, '#2f7fd0', 'van'],
     [164, -14.6, RED, 'beetle'],
     [187, -14, '#e8edf2', 'sedan'],
     [218, -14.6, '#2fa08c', 'pickup'],
@@ -608,7 +640,7 @@ export function street(stage: Stage) {
   )
   stage.notice(108, -11.6, 'ROSEMARY ROW', 5.4, 1.4, 'street', 4)
   stage.notice(166, 11.6, 'GARDENS: BOUNCE NICELY', 6, 1.6, 'wood', 4)
-  stage.notice(134, 12.4, 'SLOW DOWN. OR DO NOT.', 5, 1.5, 'warn', 3)
+  stage.notice(148.5, 12.6, 'SLOW DOWN. OR DO NOT.', 5, 1.5, 'warn', 3)
   // Bushes along the kerb and round the gardens.
   for (let s = 104, i = 0; s < 246; s += 5, i++)
     for (const side of [-1, 1]) {

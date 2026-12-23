@@ -2,6 +2,7 @@ import { ROSEMARY } from '../../../../gp/courses/rosemary'
 import { KIND } from '../../mesh'
 import type { Theme } from '../../theme'
 import { cast } from './cast'
+import { clay } from './clay'
 import { creek, leg } from './creek'
 import { drain, pier } from './drain'
 import { plant } from './flora'
@@ -10,8 +11,10 @@ import { fx } from './fx'
 import { land, look, rail, verge } from './ground'
 import { house } from './house'
 import { indoors } from './indoors'
+import { kids } from './kids'
 import { CHALK, LAWN, MEADOW, MUD } from './palette'
 import { fixtures, park } from './park'
+import { porches } from './porches'
 import { sky } from './sky'
 import { hedge, street, TERRACE } from './street'
 import { poolWater, yard } from './yard'
@@ -61,10 +64,13 @@ export const rosemary: Theme = {
     house(stage)
     indoors(stage)
     street(stage)
+    porches(stage)
     park(stage)
+    clay(stage)
     drain(stage)
     creek(stage)
     yard(stage)
+    kids(stage)
   },
   cast,
   fx,
@@ -74,7 +80,7 @@ export const rosemary: Theme = {
     wide: (s, side) => (side < 0 && s > 836 && s < 1018 ? 4 : 0.6),
     foam: (s, edge) => (edge < 2 ? 0.25 : 0),
     front: poolWater,
-    fog: { color: '#2f8f8a', near: 10, far: 80 },
+    fog: { color: '#2ba7b4', near: 14, far: 95 },
   },
   sky,
 }

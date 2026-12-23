@@ -694,8 +694,6 @@ function pool(stage: Stage) {
     'street',
     4.4,
   )
-  // A duck for a very large bath.
-  stage.stand(stage.site(1168, -14.6), (b, far) => rubberDuck(b, far), 1.5, 0.6)
   for (const [s, lat, c] of [
     [1172, 15, '#2fae5e'],
     [1132, -14.4, '#e5382f'],

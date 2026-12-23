@@ -118,6 +118,13 @@ const OPEN = [
   [112, -84, 200, 6],
 ] as const
 
+/** Grass would drown in there. */
+function inPool(land: Stage['land'], x: number, z: number) {
+  const { p } = land.nearest(x, z)
+  const lat = -((x - p.x) * p.nx + (z - p.z) * p.nz)
+  return p.s > R.pool[0] - 3 && p.s < R.pool[1] + 3 && lat > -9.6 && lat < 6.6
+}
+
 /** Rows of vines on posts, from the north to the south of a field. */
 function vineyard(
   stage: Stage,
@@ -225,7 +232,7 @@ export function plant(stage: Stage) {
     bare: (x: number, z: number) =>
       inside(x, z, [146, -162, 262, -117]) ||
       inside(x, z, [210, -100, 266, -80]) ||
-      inside(x, z, [6, 74, 30, 104]),
+      (inside(x, z, [-14, 66, 40, 124]) && inPool(land, x, z)),
   })
   const grove = new Grove(stage, CLEAR)
   const tree = (x: number, z: number, seed: number, close: boolean) => {
@@ -235,7 +242,7 @@ export function plant(stage: Stage) {
     const hit = land.nearest(x, z)
     const { s } = hit.p
     // Nobody comes near the trees on the hills.
-    const plain = !close && hit.d > 30
+    const plain = !close && hit.d > 24
     const kind = mix(s, seed)
     land.cast(x, z, 4, 6, 0.4)
     grove.take(x, z)

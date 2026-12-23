@@ -5,7 +5,7 @@ import { ROSEMARY } from '../../../../gp/courses/rosemary'
 import {
   candyCane,
   greatTree,
-  lights,
+  lights as strand,
   present,
   SNOW,
   snowman,
@@ -22,8 +22,19 @@ import { baseball, soccerBall } from './park'
 import { TREE } from './indoors'
 
 const R = ROSEMARY
-const PI = Math.PI
+const { sin, cos, PI } = Math
 type Spot = readonly [number, number, number]
+
+/** Everything here is oversized, so fewer and larger bulbs do. */
+const lights = (
+  b: Bag,
+  from: Spot,
+  to: Spot,
+  far: boolean,
+  sag = 0.5,
+  gap = 1.1,
+  size = 0.28,
+) => strand(b, from, to, far, sag, gap * 1.6, size * 1.25)
 
 /** A Santa hat, for anyone. */
 function hat(b: Bag, x: number, y: number, z: number, r: number, far: boolean) {
@@ -542,7 +553,27 @@ function flight(stage: Stage) {
     [206, -36, 18, 790],
   ]) {
     const y = stage.land.height(x, z)
-    prop(stage, s, x, y, z, 0, (b, far) => greatTree(b, tall, far))
+    prop(stage, s, x, y, z, 0, (b, far) => {
+      // Nobody gets close to these, so light does most of the work.
+      greatTree(b, tall, true)
+      if (far) return
+      b.glow = 1
+      for (let i = 0; i < 46; i++) {
+        const u = (i + 0.5) / 46
+        const r = tall * 0.29 * (1 - u) ** 0.9 + 0.2
+        const a = i * 1.9
+        b.box(
+          PARTY[i % 5],
+          cos(a) * r,
+          tall * (0.12 + u * 0.8),
+          sin(a) * r,
+          0.6,
+          0.7,
+          0.6,
+        )
+      }
+      b.glow = 0
+    })
     stage.land.cast(x, z, 6, 6, 0.4)
   }
   prop(stage, 770, 258, 24, -52, 0.35, sleigh, 1.7)

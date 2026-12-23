@@ -1,4 +1,5 @@
 // The little creek. To a toy kart it is the Amazon.
+import { finds } from './finds'
 import { ROSEMARY } from '../../../../gp/courses/rosemary'
 import { type GpBlock } from '../../../../gp/types'
 import { reach } from '../../land'
@@ -394,105 +395,6 @@ function banks(stage: Stage) {
         })
       })
     }
-}
-
-/** Things that somebody will be missing. */
-function finds(stage: Stage) {
-  const bed = (
-    s: number,
-    lat: number,
-    draw: (b: Bag, far: boolean) => void,
-    turn = 0,
-    scale = 1,
-  ) => {
-    const at = stage.onRoad(s, lat)
-    stage.plot.at(at.s).forEach((b, level) => {
-      b.place(at.x, at.y, at.z, at.yaw + turn, scale)
-      b.wet = 1
-      draw(b, level === 1)
-      b.wet = 0
-      b.home()
-      b.kind = KIND.plain
-    })
-  }
-  // A tricycle.
-  bed(
-    898,
-    4.4,
-    (b, far) => {
-      const n = far ? 6 : 12
-      b.kind = KIND.gloss
-      for (const [x, z, r] of [
-        [0, -1.5, 1],
-        [-0.9, 1.2, 0.7],
-        [0.9, 1.2, 0.7],
-      ]) {
-        b.tube(INK, x - 0.14, r, z, r, x + 0.14, r, z, r, n)
-        b.tube(GOLD, x - 0.17, r, z, r * 0.6, x + 0.17, r, z, r * 0.6, n)
-      }
-      b.tube(RED, 0, 1, -1.5, 0.12, 0, 2.7, -1, 0.12, 5)
-      b.tube(RED, 0, 1.9, -1.1, 0.14, 0, 0.9, 1.2, 0.14, 5)
-      b.tube(CHALK, -0.9, 2.7, -1, 0.1, 0.9, 2.7, -1, 0.1, 5)
-      b.box(ROYAL, 0, 1.9, 0.6, 0.8, 0.2, 1)
-      b.tube(RED, 0, 1.2, 0.9, 0.12, 0, 1.9, 0.6, 0.12, 5)
-    },
-    0.7,
-    1.2,
-  )
-  // A trophy. So that is where it went.
-  bed(
-    964,
-    3.6,
-    (b, far) => {
-      b.kind = KIND.metal
-      lathe(
-        b,
-        '#ffc531',
-        0,
-        0.3,
-        0,
-        [
-          [0.9, 0],
-          [0.9, 0.4],
-          [0.25, 0.7],
-          [0.25, 1.4],
-          [1, 2.2],
-          [1.25, 3.3],
-          [1.1, 3.3],
-          [0.8, 2.4],
-        ],
-        far ? 7 : 14,
-      )
-    },
-    0.3,
-    1.1,
-  )
-  bed(
-    870,
-    -9.6,
-    (b, far) => {
-      // A message in a bottle.
-      b.kind = KIND.gloss
-      const from = b.pos.length
-      lathe(
-        b,
-        '#4fc48a',
-        0,
-        0,
-        0,
-        [
-          [0.7, 0],
-          [0.75, 2],
-          [0.3, 2.7],
-          [0.3, 3.4],
-        ],
-        far ? 6 : 12,
-      )
-      b.tube('#c99a60', 0, 3.3, 0, 0.26, 0, 3.7, 0, 0.26, 7)
-      b.rework(from, (v) => v.set(v.y - 1.6, 0.7 + v.x, v.z))
-    },
-    0.5,
-  )
 }
 
 export function creek(stage: Stage) {

@@ -21,7 +21,17 @@ export const DIRT = ['#96643e', '#8c5b37', '#a06d45']
 export const FURROW = ['#6e4529', '#76492c']
 export const SAND = ['#dcc48c', '#d2b87e', '#e6d09a']
 export const MUD = ['#8f7a55', '#83704d', '#9a855e']
-export const PEBBLE = ['#c9bd95', '#b9ad88', '#d6caa2', '#a89f80']
+export const PEBBLE = ['#f0d9a0', '#e6cb8e', '#f7e4b4', '#dfc284']
+/** The bed of the creek, where the light plays. */
+export const STONES = [
+  '#e9c48a',
+  '#f4a98c',
+  '#7fcfc4',
+  '#c7a4e0',
+  '#f0d9a0',
+  '#6fb0dc',
+  '#e6cb8e',
+]
 export const CONCRETE = ['#c9c6bd', '#bfbcb4', '#d2cfc6']
 export const DRAIN = ['#8f9aa3', '#87929c', '#98a3ab']
 export const PLANKS = ['#d9a466', '#cf985a', '#e0ae71', '#c98f52']

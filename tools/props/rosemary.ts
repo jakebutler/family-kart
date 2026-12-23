@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { Bag } from '../../packages/view/gp/mesh'
+import * as K from '../../packages/view/gp/themes/rosemary/kids'
 import * as M from '../../packages/view/gp/themes/rosemary/mascots'
+import * as L from '../../packages/view/gp/themes/rosemary/onlookers'
 import { lily, reeds } from '../../packages/view/gp/themes/rosemary/creek'
 import { cypress } from '../../packages/view/gp/themes/rosemary/flora'
 import { FAMILY, person } from '../../packages/view/gp/themes/rosemary/people'
@@ -65,15 +67,24 @@ const cast = Object.fromEntries(
       'gourd',
       'sage',
       'beachball',
-      'squirrel',
-      'band',
-      'shoal',
+      'slider',
     ] as const
   ).map((k) => [k, still(M[k])]),
 ) as Props
+const others = {
+  emerson: still(K.emerson),
+  eliza: still(K.eliza),
+  everlyn: still(K.everlyn),
+  squirrel: still(L.squirrel),
+  band: still(L.band),
+  shoal: still(L.shoal),
+  koi: still(L.koi),
+  mower: still(L.mower),
+}
 
 export const PROPS: Props = {
   ...cast,
+  ...others,
   villa: (b, far) => villa(b, far, HOMES[0]),
   bush: (b, far) => bush(b, far, 3),
   cypress: (b, far) => cypress(b, far, 12, 3),

@@ -3,7 +3,7 @@ import type { Keys } from '../../../../gp/courses/kit'
 import { ROSEMARY } from '../../../../gp/courses/rosemary'
 import type { GpSample } from '../../../../gp/types'
 import { pick } from '../../course'
-import { KIND } from '../../mesh'
+import { hash, KIND } from '../../mesh'
 import { RAILS } from '../../rails'
 import type { Look, Rung, Theme } from '../../theme'
 import {
@@ -23,6 +23,7 @@ import {
   RED,
   ROYAL,
   SAND,
+  STONES,
   TERRACOTTA,
   TURF,
 } from './palette'
@@ -198,7 +199,14 @@ export function look(): (p: GpSample) => Look {
   }
   const bed: Look = {
     ...beach,
-    paint: (p, u) => pick(PEBBLE, p.i * 1.9 + Math.round(u * 6)),
+    kind: KIND.plain,
+    // Sand where one swims, and a mosaic of pebbles beside it.
+    paint: (p, u, lane) => {
+      const wild = hash(p.i * 3.1 + lane * 7.7)
+      return Math.abs(u + 0.2) < 0.34 && wild < 0.86
+        ? pick(PEBBLE, p.i * 1.9 + Math.round(u * 6))
+        : pick(STONES, wild * 97)
+    },
   }
   const rows: Look = {
     kind: KIND.rock,
