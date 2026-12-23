@@ -69,6 +69,8 @@ export type Span = {
    * another stretch, climbs a spiral, or runs through a building.
    */
   aloft?: boolean
+  /** No road here at all: karts fly across, or fall. */
+  open?: boolean
 }
 
 export type Clearing = { s: number; lat: number; r: number }
