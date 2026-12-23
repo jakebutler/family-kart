@@ -244,7 +244,7 @@ const FIELDS: [
 
 const walled = (s: number, y: number) =>
   (s >= 182 && s < 350 && y > 2.5) ||
-  (s >= 528 && s < 650 && y > keyed(LEFT, s) - 6) ||
+  (s >= 528 && s < 650 && y > keyed(RIGHT, s) + 5) ||
   (s >= 650 && s < 900 && y > 5)
 
 export const ground: Theme['ground'] = (x, z, near) => {
