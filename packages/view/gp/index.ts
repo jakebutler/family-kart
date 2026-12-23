@@ -38,9 +38,9 @@ import {
 import { SunShadow } from './shadow'
 import { Shells } from './shells'
 import { nearestSample, sightBin } from './sight'
-import { SIGHTS } from './sights'
 import { Signs } from './signs'
 import { buildSky, type LapSky, SkyMix, WATER_FOG } from './sky'
+import { sightOf } from './looks'
 import { patiently, rush, type Run, type Steps, stroll } from './steps'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
@@ -159,7 +159,7 @@ export class GpWorld {
     yield 'lamps'
     const { detail } = this.caps
     this.scenery = yield* patiently(
-      (run) => new Scenery(plot, detail, phone, SIGHTS[track.key], run),
+      (run) => new Scenery(plot, detail, phone, sightOf(track.key), run),
     )
     yield 'scenery'
     if (trim) {
@@ -170,7 +170,7 @@ export class GpWorld {
     }
     this.signs = signs.build()
     yield 'signs'
-    this.water = buildWater(stage, theme, SIGHTS[track.key]?.water)
+    this.water = buildWater(stage, theme, sightOf(track.key)?.water)
     this.sky = buildSky(this.mix, theme.sky.horizon)
     yield 'water'
     this.hazards = stageCast(track, theme.cast(stage, phone))

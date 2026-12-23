@@ -2,11 +2,20 @@ import * as T from 'three'
 import type { GpTrack } from '../../gp/types'
 import { Lamps } from './lamps'
 import { lit, litDefines, litKey, LIT_LOOP, LIT_PARS, look } from './light'
-import { Bag, clamp, geometryOf, hash2, KIND } from './mesh'
+import {
+  Bag,
+  clamp,
+  geometryOf,
+  hash2,
+  KIND,
+  LANE_ACROSS,
+  LANE_ALONG,
+} from './mesh'
 import { relief, RICH_NORMAL, RICH_SHADE, RICH_TINT, RICH_VARS } from './paint'
 import { type CourseSight, readSight, type Sight } from './sight'
 import { readShown } from './shown'
 import { rush, type Run, type Steps } from './steps'
+import { WAY_PARS } from './way'
 
 const CHUNK = 40
 
@@ -75,9 +84,11 @@ function* grain(): Steps<T.DataTexture> {
 
 const VERTEX = `
 attribute vec4 fx;
+attribute vec2 lane;
 uniform float uTime;
 varying vec3 vPlace;
 varying vec4 vFx;
+varying vec2 vLane;
 #ifdef FINE
 attribute vec4 calm;
 varying vec4 vCalm;
@@ -87,6 +98,7 @@ varying vec4 vCalm;
 const MOVE = `
 vec3 transformed = position;
 vFx = fx;
+vLane = lane / vec2(${LANE_ACROSS}.0, ${LANE_ALONG}.0);
 if (fx.x > 0.5) {
   float hop = sin(uTime * (4.6 + fx.y * 2.4) + fx.y * 40.0);
   transformed.y += max(0.0, hop) * (fx.x - 0.5) * 0.9;
@@ -132,7 +144,8 @@ vec3 glowing = vec3(0.0);
 #endif
 vec3 facing = vec3(0.0, 1.0, 0.0);
 #include <common>
-${LIT_PARS}`
+${LIT_PARS}
+${WAY_PARS}`
 
 const TINT = `
 #include <color_fragment>
@@ -154,6 +167,31 @@ const TINT = `
       + dot(texture2D(uNoise, q * 0.31), pick) * 0.35;
     diffuseColor.rgb *= 1.0 + (g - 0.5) * dot(depth, pick);
     roadness = pick.x * step(0.55, side.y);
+  }
+  if (vLane.y > 4.0 && side.y > 0.55) {
+    float s = mod(vLane.y - 8.0, 1600.0);
+    float lat = vLane.x;
+    vec4 way = wayAt(s, 0.0);
+    vec2 wide = fwidth(vec2(lat, s)) + 1e-4;
+    bool loose = kind > 1.5 && kind < 2.5 || kind > 10.5 && kind < 11.5;
+    if (vFx.w > 0.0 && vFx.w <= 0.5) {
+      // The bed of a river: no wheel wears it.
+    } else if (loose) {
+      float x = lat - way.z + (texture2D(uNoise, vec2(s * 0.007, 0.4)).g - 0.5) * 1.6;
+      diffuseColor.rgb *= 1.0 - 0.2 * exp(-square((abs(x) - 0.62) * 3.0)) - 0.1 * exp(-x * x * 0.2);
+    } else diffuseColor.rgb *= 1.0 - 0.6 * rubberOn(s, lat, way, wide) * (kind > 2.5 && kind < 3.5 ? 0.6 : 1.0);
+    if (kind > 2.5 && kind < 3.5) {
+      float clear = 1.0 - smoothstep(0.3, 0.9, wide.y / 0.46);
+      float board = floor(s / 0.46);
+      diffuseColor.rgb *= 1.0 + clear * (0.3 * hash11(board) - 0.15 - 0.45 * seam(s, 0.46, 0.014, wide.y));
+    }
+    if (vLane.y < 1600.0 && (loose || kind < 0.5)) {
+      vec4 bank = wayAt(s, lat < 0.0 ? 2.0 : 3.0);
+      float tuft = texture2D(uNoise, q * 0.21).g * 0.6 + texture2D(uNoise, q * 0.73).g * 0.4;
+      float e = min(way.x + lat, way.y - lat);
+      diffuseColor.rgb = mix(diffuseColor.rgb, bank.rgb * (0.7 + 0.5 * tuft),
+        bank.a * smoothstep(0.0, 0.16, tuft - 0.3 - e * 0.4));
+    }
   }
   if (uFrost > 0.0 && (kind < 9.5 || kind > 10.5) && vFx.w <= 0.5) {
     float patchy = texture2D(uNoise, q * 0.027).g * 0.5
@@ -235,6 +273,8 @@ export function dropGrain() {
   clock.uNoise.value = null
   lit.uRelief.value?.dispose()
   lit.uRelief.value = null
+  lit.uWay.value?.dispose()
+  lit.uWay.value = null
 }
 
 type Chunk = {
@@ -280,10 +320,15 @@ export function* calmed(geo: T.BufferGeometry): Steps<T.BufferAttribute> {
   const rolls = (v: number) => fx[v * 4] === 0 && ROLLING.includes(kind(v))
   // Rock keeps its facets, but its colour runs on from one to the next.
   const cliff = (v: number) => fx[v * 4] === 0 && kind(v) === KIND.rock
+  // The road bends light as one sheet, and its paint keeps every edge.
+  const lane = geo.getAttribute('lane')?.array
+  const paved = (v: number) =>
+    !!lane && lane[v * 2 + 1] > 0 && !ROLLING.includes(kind(v))
   for (let i = 0; i < list.length; i += 3) {
     if (i % 60_000 === 0) yield 'calm ground'
-    const rock = cliff(list[i])
-    if (!rock && !rolls(list[i])) continue
+    const road = paved(list[i])
+    const rock = !road && cliff(list[i])
+    if (!road && !rock && !rolls(list[i])) continue
     a.fromArray(pos, list[i] * 3)
     b.fromArray(pos, list[i + 1] * 3).sub(a)
     c.fromArray(pos, list[i + 2] * 3).sub(a)
@@ -294,7 +339,7 @@ export function* calmed(geo: T.BufferGeometry): Steps<T.BufferAttribute> {
     if (face.lengthSq() < 0.09) continue
     for (let k = 0; k < 3; k++) {
       const v = list[i + k]
-      const key = `${rock ? 'r' : 'g'}${Math.round(pos[v * 3] * 20)},${Math.round(pos[v * 3 + 1] * 10)},${Math.round(pos[v * 3 + 2] * 20)}`
+      const key = `${road ? 'p' : rock ? 'r' : 'g'}${Math.round(pos[v * 3] * 20)},${Math.round(pos[v * 3 + 1] * 10)},${Math.round(pos[v * 3 + 2] * 20)}`
       let at = spots.get(key)
       if (at === undefined) {
         spots.set(key, (at = sums.length))
@@ -311,7 +356,8 @@ export function* calmed(geo: T.BufferGeometry): Steps<T.BufferAttribute> {
   }
   for (let v = 0; v < n; v++) {
     if (which[v] < 0) continue
-    const rock = cliff(v)
+    const road = paved(v)
+    const rock = !road && cliff(v)
     if (!rock) {
       a.fromArray(sums, which[v]).normalize()
       out[v * 4] = Math.round(a.x * 127)
@@ -319,6 +365,7 @@ export function* calmed(geo: T.BufferGeometry): Steps<T.BufferAttribute> {
       out[v * 4 + 2] = Math.round(a.z * 127)
       out[v * 4 + 3] = 127
     }
+    if (road) continue
     // One field's green runs into the next.
     for (let c = 0; c < 3; c++) {
       const even = sums[which[v] + 3 + c] / sums[which[v] + 6]

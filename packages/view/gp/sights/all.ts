@@ -1,0 +1,7 @@
+// Made by tools/gp-sight.mjs. Do not edit.
+import type { CourseSight } from '../sight'
+
+import { falls } from './falls'
+
+/** The same without a download. For `gp/all.ts`. */
+export const ALL_SIGHTS: Record<string, CourseSight> = { falls }

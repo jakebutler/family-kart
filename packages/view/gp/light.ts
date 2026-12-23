@@ -49,6 +49,8 @@ export const lit = {
   uLampHue: { value: null as T.Texture | null },
   uLampAim: { value: null as T.Texture | null },
   uLampBox: { value: new T.Vector4(0, 0, 1, 1) },
+  /** The road by station: see `way.ts`. */
+  uWay: { value: null as T.Texture | null },
   /** Small bumps: slope in x and y, cells, speckle. */
   uRelief: { value: null as T.Texture | null },
 }

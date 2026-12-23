@@ -108,6 +108,8 @@ export class Bag {
   col: number[] = []
   fx: number[] = []
   idx: number[] = []
+  /** Road only: a corner's number, metres right of the middle and its code. */
+  lane: number[] = []
   kind: number = KIND.plain
   /** 0..1: how far wind moves it. */
   sway = 0
@@ -180,6 +182,12 @@ export class Bag {
 
   tri(a: number, b: number, c: number) {
     this.idx.push(a, b, c)
+  }
+
+  /** Tells the road's surface where on the road this corner lies. */
+  pave(i: number, lat: number, code: number) {
+    this.lane.push(i, lat, code)
+    return i
   }
 
   /** `a b` is the near edge and `c d` the far one, both left to right. */
@@ -364,6 +372,10 @@ const BOX = [
   [0, 1, 5, 4],
 ] as const
 
+/** Steps in a metre of the `lane` attribute. */
+export const LANE_ACROSS = 256
+export const LANE_ALONG = 10
+
 export function geometryOf(bags: readonly Bag[]) {
   let verts = 0
   let count = 0
@@ -375,6 +387,10 @@ export function geometryOf(bags: readonly Bag[]) {
   const col = new Float32Array(verts * 3)
   const fx = new Uint8Array(verts * 4)
   const idx = verts > 65535 ? new Uint32Array(count) : new Uint16Array(count)
+  // Whole numbers save half the memory: 4 mm across, 10 cm along.
+  const lane = bags.some((b) => b.lane.length)
+    ? new Int16Array(verts * 2)
+    : null
   let v = 0
   let at = 0
   for (const b of bags) {
@@ -383,6 +399,11 @@ export function geometryOf(bags: readonly Bag[]) {
     for (let i = 0; i < b.fx.length; i++)
       fx[v * 4 + i] = Math.round(clamp(b.fx[i], 0, 1) * 255)
     for (let i = 0; i < b.idx.length; i++) idx[at + i] = b.idx[i] + v
+    for (let i = 0; lane && i < b.lane.length; i += 3) {
+      const k = (v + b.lane[i]) * 2
+      lane[k] = Math.round(clamp(b.lane[i + 1], -127, 127) * LANE_ACROSS)
+      lane[k + 1] = Math.round(b.lane[i + 2] * LANE_ALONG)
+    }
     v += b.pos.length / 3
     at += b.idx.length
   }
@@ -390,6 +411,7 @@ export function geometryOf(bags: readonly Bag[]) {
   g.setAttribute('position', new T.BufferAttribute(pos, 3))
   g.setAttribute('color', new T.BufferAttribute(col, 3))
   g.setAttribute('fx', new T.BufferAttribute(fx, 4, true))
+  if (lane) g.setAttribute('lane', new T.BufferAttribute(lane, 2))
   g.setIndex(new T.BufferAttribute(idx, 1))
   return g
 }
