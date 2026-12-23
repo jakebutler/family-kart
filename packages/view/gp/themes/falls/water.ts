@@ -3,7 +3,7 @@ import { reach } from '../../land'
 import type { Stage } from '../../stage'
 import { FLOW, type Sheet } from '../../water'
 import { FALLS } from './falls'
-import { POND } from './ground'
+import { POND, verge } from './ground'
 
 const spot = (p: GpSample, lat: number) => ({
   x: p.x - p.nx * lat,
@@ -18,7 +18,58 @@ export function foam(s: number, edge: number) {
   )
 }
 
+/** Smaller falls on the walls of the gorge: from, to, side and thickness. */
+export const CASCADES: [s0: number, s1: number, side: number, k: number][] = [
+  [728, 738, -1, 0.95],
+  [840, 852, -1, 1],
+  [760, 768, 1, 0.9],
+  [806, 816, 1, 1],
+  [874, 882, -1, 0.9],
+]
+
+/** Water that jumps from ledge to ledge, down from the rim. */
+function cascade(
+  sheet: Sheet,
+  stage: Stage,
+  s0: number,
+  s1: number,
+  side: number,
+  k: number,
+) {
+  const cols: number[][] = []
+  for (let s = s0; s <= s1; s += 2) {
+    const p = stage.sample(s)
+    const foot = p.y - p.ny * side * reach(p, side)
+    const rungs = verge(p, side, foot, stage.land)
+    if (!rungs) return
+    // Down the steps of the rock itself, and a little in front of them.
+    const steps = rungs
+      .slice(1, -2)
+      .reverse()
+      .map(([o, y], j, all) => {
+        const lip = all[j - 1]?.[1] <= y + 0.5
+        return [o - (lip ? 1.1 : 0.5), y + (lip ? 0.45 : 0.6)]
+      })
+    const end = steps[steps.length - 1]
+    steps.push([end[0] - 0.8, -0.3])
+    const edge = s === s0 || s === s1 ? 0.45 : 1
+    let run = 0
+    cols.push(
+      steps.map(([out, y], j) => {
+        if (j) run += Math.hypot(out - steps[j - 1][0], y - steps[j - 1][1])
+        const o = spot(p, side * (reach(p, side) + out))
+        return sheet.vert(o.x, y, o.z, run * 2.4, s * 1.7, FLOW.fall, edge * k)
+      }),
+    )
+  }
+  if (cols.some((c) => c.length !== cols[0].length)) return
+  sheet.grid(side < 0 ? cols : cols.reverse())
+  sheet.cut()
+}
+
 export function behind(sheet: Sheet, stage: Stage) {
+  for (const c of CASCADES) cascade(sheet, stage, ...c)
+  shafts(sheet, stage)
   const { track } = stage
   const w = track.water[0]
   const lip = track.glide[0].s
@@ -98,15 +149,16 @@ export function behind(sheet: Sheet, stage: Stage) {
 export function front(sheet: Sheet, stage: Stage) {
   const { track, land } = stage
   const sample = stage.sample.bind(stage)
-  const bow = sample(772)
-  const arc: number[][] = [[], []]
-  for (let i = 0; i <= 18; i++) {
-    const a = (i / 18) * Math.PI
-    const fade = Math.min(1, i / 3, (18 - i) / 3)
-    ;[17, 20.4].forEach((r, j) => {
-      const o = spot(bow, -7 + Math.cos(a) * r * 0.86)
+  // A wide, faint bow in the spray. It has no hard edge and no hard end.
+  const bow = sample(806)
+  const arc: number[][] = [[], [], []]
+  for (let i = 0; i <= 28; i++) {
+    const a = (i / 28) * Math.PI
+    const fade = 0.62 * Math.min(1, i / 9, (28 - i) / 9)
+    ;[25, 28, 31].forEach((r, j) => {
+      const o = spot(bow, 1 + Math.cos(a) * r * 0.62)
       arc[j].push(
-        sheet.vert(o.x, Math.sin(a) * r, o.z, i, j, FLOW.rainbow, fade),
+        sheet.vert(o.x, Math.sin(a) * r - 1, o.z, i, j / 2, FLOW.rainbow, fade),
       )
     })
   }
@@ -136,6 +188,45 @@ export function front(sheet: Sheet, stage: Stage) {
         }),
       )
     }
+    sheet.grid(rows)
+    sheet.cut()
+  }
+}
+
+/** Beams of light between the old trees. */
+function shafts(sheet: Sheet, stage: Stage) {
+  for (const [s, lat, wide, k] of [
+    [204, -13, 3.4, 0.5],
+    [222, 14, 4, 0.55],
+    [238, -14, 3, 0.45],
+    [256, 12.5, 3.6, 0.55],
+    [264, -12.5, 4.2, 0.5],
+    [282, 14, 3.2, 0.5],
+    [298, -13, 3.8, 0.55],
+    [316, 13, 4.2, 0.5],
+    [330, -13.5, 3.2, 0.5],
+    [532, 13, 3.6, 0.4],
+    [586, 15, 4, 0.4],
+  ]) {
+    const p = stage.sample(s)
+    const o = spot(p, lat)
+    const y = stage.land.height(o.x, o.z)
+    // They lean with the morning sun, and widen on their way down.
+    const rows = [0, 0.4, 0.75, 1].map((h) => {
+      const up = h * 21
+      const w = wide * (1 - h * 0.45)
+      return [-1, 0, 1].map((e) =>
+        sheet.vert(
+          o.x + p.nx * up * 0.34 + p.tx * e * w,
+          y + up,
+          o.z + p.nz * up * 0.34 + p.tz * e * w,
+          s * 3,
+          s + e * 1.1,
+          FLOW.draft,
+          (e ? 0 : k * 1.5) * Math.min(1, (1 - h) * 3.4) * (h ? 1 : 0.5),
+        ),
+      )
+    })
     sheet.grid(rows)
     sheet.cut()
   }

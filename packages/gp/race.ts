@@ -119,6 +119,8 @@ function blankKart(
     rescueAge: 0,
     wallPin: 0,
     offWrong: 0,
+    farS: GRID_S,
+    lostTicks: 0,
     slipHold: 0,
     spinLeft: 0,
     squashLeft: 0,
@@ -178,11 +180,36 @@ function writeBridge(
   hitLat: number,
 ) {
   const on = (k.armed ?? 0) !== 0 || k.lap > 0
-  legacy.s = on ? (Math.max(1, k.lap) - 1) * gp.lapLength + k.wrapS : GRID_S
-  if (!on) legacy.s = GRID_S
+  // Whoever rolls back over the line has not driven that lap yet.
+  const back = legacy.next % 4 === 0 && k.wrapS > gp.lapLength * 0.75
+  const laps = Math.max(1, k.lap) - (back ? 2 : 1)
+  legacy.s = on ? laps * gp.lapLength + k.wrapS : GRID_S
   legacy.x = hitLat
   legacy.v = speedXZ(k)
   legacy.turn = Math.max(-1, Math.min(1, legacy.turn))
+}
+
+/** So long may somebody drive in circles or against a wall. */
+const LOST = 6 * HZ
+
+/**
+ * Carries a driver back to the road who keeps the gas down but gets nowhere: a
+ * small child turned round holds the stick over and does not know what to do.
+ */
+function freeLost(
+  gp: GpState,
+  k: GpKart,
+  s: number,
+  gas: boolean,
+  tick: number,
+) {
+  if (k.mode === 'rescue' || s > (k.farS ?? GRID_S) + 1) {
+    k.farS = s
+    k.lostTicks = 0
+    return
+  }
+  if (gas) k.lostTicks = (k.lostTicks ?? 0) + 1
+  if ((k.lostTicks ?? 0) >= LOST) startRescue(gp, k, tick)
 }
 
 /** Station of split `slot`, in driving order after the start line. */
@@ -197,7 +224,9 @@ function splitAt(track: GpTrack, slot: number) {
 
 function crossForward(prev: number, now: number, line: number, lap: number) {
   if (line === 0) return prev > lap * 0.5 && now < 2
-  return prev < line && now >= line
+  // Rolling back over the start line jumps to the end of the lap: that passes
+  // no line forward.
+  return prev < line && now >= line && now - prev < lap * 0.5
 }
 
 function stepCheckpoints(
@@ -454,6 +483,9 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     const hit = hitOf(k.seat)
     stepCheckpoints(track, gp, k, legacy, tick)
     writeBridge(race, gp, k, legacy, hit.lateral)
+    const input = inputs.get(k.seat) ?? REST
+    const gas = !input.brake && (!!gp.autoGas?.[k.seat] || !!input.gas)
+    freeLost(gp, k, legacy.s, gas, tick)
   }
 
   compactProjectiles(gp)

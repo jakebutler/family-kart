@@ -1,4 +1,4 @@
-import { type Bag, hash, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { pipe } from '../../shapes'
 import { one } from './draw'
 import { CHERRY } from './palette'
@@ -110,7 +110,7 @@ export function pine(b: Bag, far: boolean, tall: number, seed: number) {
 
 /** A clump of bamboo that bends in the wind. */
 export function bamboo(b: Bag, far: boolean, tall: number, seed: number) {
-  const n = far ? 3 : 7
+  const n = far ? 3 : 6
   for (let i = 0; i < n; i++) {
     const a = seed * 5 + i * 2.4
     const r = 0.35 + hash(seed + i) * 1.1
@@ -121,8 +121,8 @@ export function bamboo(b: Bag, far: boolean, tall: number, seed: number) {
     b.kind = KIND.plain
     if (far) b.tube(c, x, -0.5, z, 0.16, tx, h, tz, 0.08, 3, false)
     else
-      for (let k = 0; k < 4; k++) {
-        const [u, v] = [k / 4, (k + 1) / 4]
+      for (let k = 0; k < 3; k++) {
+        const [u, v] = [k / 3, (k + 1) / 3]
         const at = (w: number) =>
           [x + (tx - x) * w * w, -0.4 + h * w, z + (tz - z) * w * w] as const
         const [p, q] = [at(u), at(v)]
@@ -133,22 +133,22 @@ export function bamboo(b: Bag, far: boolean, tall: number, seed: number) {
           0.15 - k * 0.02,
           ...q,
           0.14 - k * 0.02,
-          4,
+          3,
           false,
         )
       }
     b.kind = KIND.leaf
     b.sway = 0.4
     b.phase = hash(seed)
-    for (let k = 0; k < (far ? 1 : 3); k++)
+    for (let k = 0; k < (far ? 1 : 2); k++)
       b.lump(
         k % 2 ? '#6da544' : '#82b850',
-        tx * (0.7 + k * 0.2),
-        h * (0.72 + k * 0.14),
-        tz * (0.7 + k * 0.2),
-        far ? 1.5 : 1.1,
-        far ? 1.4 : 0.7,
-        far ? 1.5 : 1.1,
+        tx * (0.75 + k * 0.3),
+        h * (0.74 + k * 0.22),
+        tz * (0.75 + k * 0.3),
+        far ? 1.5 : 1.25,
+        far ? 1.4 : 0.85,
+        far ? 1.5 : 1.25,
         seed + i + k,
         0,
         '#a5cf62',
@@ -159,8 +159,17 @@ export function bamboo(b: Bag, far: boolean, tall: number, seed: number) {
   b.kind = KIND.plain
 }
 
+const FLORET = ['#b4c6f8', '#e2b6e6', '#a3b6f4'] as const
+
 /** Hydrangeas, blue to pink. */
-export function hydrangea(b: Bag, far: boolean, size: number, seed: number) {
+export function hydrangea(
+  b: Bag,
+  far: boolean,
+  size: number,
+  seed: number,
+  /** With small flowers on every head, for bushes right beside the road. */
+  close = false,
+) {
   const tones = ['#6f8fe8', '#9a7ae0', '#e88ac0', '#7ab8f0', '#c79af0']
   b.kind = KIND.leaf
   b.lump(
@@ -176,9 +185,11 @@ export function hydrangea(b: Bag, far: boolean, size: number, seed: number) {
     '#57994f',
   )
   b.kind = KIND.plain
+  // Lanterns stand all along the lane: the heads catch their light.
+  if (close) b.glow = 0.05
   if (!far)
-    for (let i = 0; i < 6; i++) {
-      const a = seed + i * 1.05
+    for (let i = close ? 0 : 1; i < 6; i++) {
+      const a = seed + i * (close ? 1.05 : 1.57)
       const r = i === 5 ? 0 : size * 0.72
       b.lump(
         tones[Math.floor(seed + i / 2) % 5],
@@ -192,6 +203,25 @@ export function hydrangea(b: Bag, far: boolean, size: number, seed: number) {
         0,
         tones[Math.floor(seed + i / 2 + 1) % 5],
       )
+      if (close)
+        for (let k = 0; k < 13; k++) {
+          // Spread evenly over the upper half of the head, as flat diamonds.
+          const up = 1 - (k + 0.4) / 14.5
+          const w = Math.sqrt(1 - up * up)
+          const t = k * 2.39996 + i
+          const [ct, st] = [Math.cos(t), Math.sin(t)]
+          const q = size * 0.35
+          const h = size * 0.075
+          const c = ink(FLORET[(k + i) % 3])
+          const at = (u: number, v: number) =>
+            b.vert(
+              Math.cos(a) * r + ct * w * q - st * u * h - ct * up * v * h,
+              size * (i === 5 ? 0.98 : 0.66) + up * q * 0.86 + w * v * h,
+              Math.sin(a) * r + st * w * q + ct * u * h - st * up * v * h,
+              c,
+            )
+          b.quad(at(-1, 0), at(0, 1), at(0, -1), at(1, 0))
+        }
     }
   else
     b.lump(
@@ -205,5 +235,6 @@ export function hydrangea(b: Bag, far: boolean, size: number, seed: number) {
       seed,
       0,
     )
+  b.glow = 0
   b.kind = KIND.plain
 }

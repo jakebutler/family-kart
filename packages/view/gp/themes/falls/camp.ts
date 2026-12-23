@@ -53,7 +53,7 @@ function logs(
 
 /** Steve built this. Mary fixed it. A log cabin with a wide porch. */
 export function cabin(b: Bag, far: boolean) {
-  footing(b, 13.6, 13, 4, 0, 1.6)
+  footing(b, 13.6, 13, 8, 0, 1.6)
   const n = 7
   const r = 0.28
   logs(b, far, -5.6, 5.6, 0.3, 3, n, r)
@@ -1079,4 +1079,68 @@ export function hangar(b: Bag, far: boolean) {
   if (far) return
   folk(b, -2.8, 0, 4.4, 0.4, false, { top: '#8a5232', hat: '#8a5232' })
   tub(b, '#2f7fd0', 3.4, 0, 4, 0.45, 1.1)
+}
+
+/** A bear cut out of one trunk, with a saw and a great deal of patience. */
+export function carved(b: Bag, far: boolean, tall: number, seed: number) {
+  const [skin, light] = [
+    ['#a9703f', '#e0b27a'],
+    ['#8c5a34', '#cf9f68'],
+    ['#c08a52', '#efcb95'],
+  ][seed % 3]
+  sub(
+    b,
+    0,
+    0,
+    0,
+    0,
+    () => {
+      b.kind = KIND.wood
+      b.tube('#7a5138', 0, -1, 0, 0.62, 0, 0.42, 0, 0.56, far ? 6 : 10)
+      const d = far ? 0 : 1
+      b.lump(skin, 0, 1.06, 0, 0.5, 0.68, 0.44, seed, d)
+      b.lump(skin, 0, 1.96, 0.04, 0.38, 0.36, 0.34, seed + 1, d)
+      for (const e of [-1, 1]) {
+        b.lump(skin, e * 0.28, 2.26, 0, 0.13, 0.14, 0.08, seed)
+        if (!far) {
+          b.lump(skin, e * 0.34, 0.6, 0.34, 0.2, 0.2, 0.3, seed + e)
+          b.tube(skin, e * 0.42, 1.42, 0.1, 0.13, e * 0.2, 1.06, 0.44, 0.12, 6)
+        }
+      }
+      if (far) return
+      b.lump(light, 0, 1.06, 0.2, 0.34, 0.5, 0.3, seed + 4, 1)
+      b.lump(light, 0, 1.86, 0.32, 0.2, 0.15, 0.17, seed + 2)
+      b.kind = KIND.plain
+      b.box('#1d2333', 0, 1.92, 0.5, 0.13, 0.09, 0.06)
+      for (const e of [-1, 1])
+        b.box('#1d2333', e * 0.15, 2.04, 0.36, 0.07, 0.09, 0.05)
+    },
+    tall / 2.4,
+  )
+  b.kind = KIND.plain
+}
+
+/** Where the bears come from. One of them is not for sale. */
+export function carver(b: Bag, far: boolean) {
+  b.kind = KIND.wood
+  b.box('#b08150', 0, -0.2, 0.4, 16, 0.4, 5.6)
+  b.box('#7a4a2c', 0, -2.2, 0.4, 15.4, 3.8, 5)
+  ;[
+    [-6.4, 0.6, 2.6],
+    [-3.9, -0.6, 4],
+    [-0.8, -1, 5.6],
+    [2.4, 0, 3.4],
+    [4.4, 1.4, 1.9],
+  ].forEach(([x, z, tall], i) =>
+    sub(b, x, 0, z, (hash(i * 3) - 0.5) * 0.5, () => carved(b, far, tall, i)),
+  )
+  if (far) return
+  // Chips fly everywhere. He has not noticed the customer behind him.
+  b.kind = KIND.sand
+  for (let i = 0; i < 5; i++)
+    b.lump('#efcb95', 5.6 + (i % 3) * 0.9, 0, 2 + (i % 2), 0.7, 0.24, 0.6, i)
+  b.kind = KIND.plain
+  folk(b, 6.4, 0, 1.2, -1.4, false, { top: '#c9402f', hat: GOLD, size: 1.35 })
+  b.box('#ff8a3d', 5.5, 1.3, 1.3, 0.5, 0.36, 0.3)
+  b.box('#c4ccd4', 4.9, 1.3, 1.3, 0.9, 0.18, 0.06)
 }

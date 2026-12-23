@@ -269,6 +269,17 @@ export function plantMarket(stage: Stage) {
 }
 
 export function market(stage: Stage) {
+  // Lanterns on tall posts lead up out of the water and over the bridge.
+  for (const s of [1215, 1224, 1233])
+    for (const side of [-1, 1]) {
+      const at = stage.onRoad(s, side * (reach(stage.sample(s), side) + 0.7))
+      stage.stand(at, (b, far) => {
+        b.tube(DEEP, 0, -1, 0, 0.22, 0, 4.6, 0, 0.16, far ? 4 : 6)
+        b.box(DEEP, -side * 0.7, 4.3, 0, 1.9, 0.18, 0.18)
+        lantern(b, far, -side * 1.3, 4.2, 0, 0.62, LANTERN[side < 0 ? 0 : 1])
+      })
+      if (side > 0 === (s === 1224)) stage.lamp(at, '#ff9a55', 14, 1.5, 3.5)
+    }
   // Stalls on both sides, with cloth of every colour.
   let n = 0
   const line = (s0: number, s1: number, side: number, step: number) => {
@@ -287,15 +298,15 @@ export function market(stage: Stage) {
         lit: true,
       })
       if (n % 2 === 0) stage.lamp(at, '#ffb04a', 11, 1.3, 3)
-      if (hash(n * 3) < 0.6)
-        stage.close(
-          at,
-          (b) => {
-            person(b, -1 + hash(n) * 2, 0, 2.6 + hash(n * 5) * 0.5, n * 3 + 1)
-          },
-          1,
-          0,
-        )
+      if (hash(n * 3) > 0.6) continue
+      // A guest, who stands on the pavement as high as it is there.
+      const seed = n * 3 + 1
+      const spot = stage.site(
+        s - 1 + hash(n) * 2,
+        side * (reach(p, side) + 0.6),
+      )
+      const y = Math.max(at.y, spot.y)
+      stage.close({ ...spot, y }, (b) => person(b, 0, 0, 0, seed), 1, 0)
     }
   }
   line(1229, 1238, -1, 6)
@@ -377,7 +388,7 @@ export function market(stage: Stage) {
       for (const x of [-l, r])
         b.tube('#5b3226', x, 0, 0, 0.2, x, 9.4, 0, 0.14, far ? 3 : 6)
       const path = hang([-l, 9.2, 0], [r, 9.2, 0], 1.6, far ? 4 : 10)
-      if (!far) pipe(b, DUSK, path, 0.05, 3)
+      pipe(b, DUSK, path, far ? 0.07 : 0.05, 3)
       path.forEach(([x, y], k) => {
         if (k === 0 || k === path.length - 1 || (!far && k % 2 === 0)) return
         lantern(b, far, x, y, 0, 0.72, LANTERN[(k + s) % 4])

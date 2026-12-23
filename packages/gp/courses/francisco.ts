@@ -227,9 +227,10 @@ function attrAt(s: number): Attr {
   } else {
     if (s < 1222) a.zones |= GP_ZONE.ramp
     a.line = s > 1274 && s < 1306 ? -4 : 0
-    if (s >= 1276 && s <= 1302) {
+    if (s >= 1276 && s <= 1304) {
       // Behind the stalls.
-      a.leftShoulder = 5
+      // It narrows little by little, so that its end pushes nobody.
+      a.leftShoulder = Math.min(5, (1306 - s) / 2.4)
       a.zones |= GP_ZONE.shortcut
     }
   }
@@ -293,7 +294,7 @@ function boxes(): GpBoxRow[] {
     { id: 3, s: 542, lanes: [-4.5, -1.5, 1.5, 4.5] },
     { id: 4, s: 730, lanes: [-4.5, -1.5, 1.5, 4.5] },
     { id: 5, s: 900, lanes: [-4.5, -1.5, 1.5, 4.5] },
-    { id: 6, s: 1152, lanes: [-7, -2.4, 2.4, 7], y: -3 },
+    { id: 6, s: 1190, lanes: [-6, -2, 2, 6], y: -3.4 },
     { id: 7, s: 1230, lanes: [-6, -2, 2, 6] },
   ]
 }
@@ -416,20 +417,23 @@ const HAZARDS = hazards([
     path: [
       [530, 1],
       [600, 3],
-      [640, 6],
-      [720, 6],
-      [780, 3],
-      [860, 5],
+      [645, 6],
+      [705, 6],
+      [738, 3],
+      [786, 3],
+      [860, 3],
       [910, 8],
     ],
+    // Outside the paper doors and the umbrellas, but under the red gates.
     sway: [
-      [530, 11],
-      [600, 7],
-      [640, 3],
-      [720, 5],
-      [780, 8],
-      [860, 4],
-      [910, 10],
+      [530, 12],
+      [628, 11.5],
+      [650, 3.4],
+      [720, 4],
+      [738, 5],
+      [786, 5],
+      [808, 12],
+      [910, 13],
     ],
   },
   ...[

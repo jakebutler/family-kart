@@ -4,8 +4,10 @@ import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
 import { flower, weed } from '../../plants'
 import { Grove, type Stage } from '../../stage'
+import type { Steps } from '../../steps'
 import { inField, isOpen, ledges, POND, wooded, zoneOf } from './ground'
 import { CLEARINGS } from './props'
+import { CASCADES } from './water'
 import {
   birch,
   bush,
@@ -23,7 +25,7 @@ import {
 /** Metres between trees in the deep woods. */
 const GAP = 6.4
 
-export function plant(stage: Stage) {
+export function* plant(stage: Stage): Steps<void> {
   const { track, land, plot, caps } = stage
   const grove = new Grove(stage, CLEARINGS)
   const timber = spanOf(track, 'timber')
@@ -31,7 +33,11 @@ export function plant(stage: Stage) {
   const trestle = spanOf(track, 'trestle')
   const inTimber = (s: number) => s >= timber.s0 + 4 && s < timber.s1
 
-  /** `fine` 2 stands by the road, 0 on a distant hill. */
+  /**
+   * `fine` 2 stands by the road, 0 on a distant hill. The tree takes its place
+   * at once, and is drawn when its turn comes.
+   */
+  const waiting: (() => void)[] = []
   const tree = (x: number, z: number, seed: number, fine: 0 | 1 | 2) => {
     const y = land.height(x, z)
     if (y < POND.y + 0.8 || isOpen(x, z)) return
@@ -60,8 +66,19 @@ export function plant(stage: Stage) {
       b.home()
     }
     const [near, far] = plot.at(s)
-    draw(near, fine)
-    if (fine || hash(seed * 9.1) < 0.6) draw(far, fine > 1 ? 1 : 0)
+    waiting.push(() => {
+      draw(near, fine)
+      // From afar only the first row keeps its branches.
+      if (fine > 1 || hash(seed * 9.1) < 0.45) draw(far, hit.d < 12 ? 1 : 0)
+    })
+  }
+  function* raise(name: string): Steps<void> {
+    for (const [i, draw] of waiting.entries()) {
+      draw()
+      if (i % 12 === 11) yield name
+    }
+    waiting.length = 0
+    yield name
   }
 
   const old = (
@@ -107,6 +124,7 @@ export function plant(stage: Stage) {
       else swordFern(near, 1.2, k + 2)
       near.home()
     }
+    yield 'cedars'
   }
   // Old growth on both rims of the timber run, and by the climb.
   for (let i = 0; i < 40; i++) {
@@ -127,6 +145,7 @@ export function plant(stage: Stage) {
       1 + hash(i * 5) * 0.5,
       i * 1.3 + 0.4,
     )
+    if (i % 4 === 3) yield 'old trees'
   }
 
   // A line of trees close behind the fences.
@@ -150,11 +169,13 @@ export function plant(stage: Stage) {
     },
     tree: (x, z, seed) => tree(x, z, seed, 2),
   })
+  yield 'places by the road'
+  yield* raise('trees by the road')
 
   // The woods beyond: thick on the hills, in groves inside the loop.
   const m = 150
   const step = caps.phone ? GAP * 1.6 : GAP / Math.sqrt(caps.trees)
-  for (let gz = land.z0 - m; gz < land.z1 + m; gz += step)
+  for (let gz = land.z0 - m; gz < land.z1 + m; gz += step) {
     for (let gx = land.x0 - m; gx < land.x1 + m; gx += step) {
       seed += 1.71
       const x = gx + (hash(seed) - 0.5) * step * 0.9
@@ -169,12 +190,14 @@ export function plant(stage: Stage) {
       if (!grove.free(x, z, 3.2)) continue
       tree(x, z, seed, d < 26 ? 2 : d < 66 ? 1 : 0)
     }
+    yield* raise('woods')
+  }
 
-  undergrowth(stage)
+  yield* undergrowth(stage)
 }
 
 /** What only shows up close: ferns, flowers, mushrooms, logs and weeds. */
-function undergrowth(stage: Stage) {
+function* undergrowth(stage: Stage): Steps<void> {
   const { track, land, plot, caps } = stage
   if (!caps.plants) return
   let seed = 900
@@ -192,12 +215,17 @@ function undergrowth(stage: Stage) {
     near.kind = KIND.plain
     near.phase = 0
   }
-  track.samples.forEach((p, i) => {
+  for (const [i, p] of track.samples.entries()) {
+    if (i % 25 === 24) yield 'undergrowth'
     for (const side of [-1, 1]) {
       seed += 1.93
       if (hash(seed) > caps.plants) continue
       const zone = zoneOf(p, side)
       const dice = hash(seed * 7)
+      if (
+        CASCADES.some(([a, z, k]) => k === side && p.s > a - 3 && p.s < z + 3)
+      )
+        continue
       if (zone && zone !== 'town') {
         const spots = ledges(p, side, land)
         spots.forEach((o, k) => {
@@ -293,5 +321,6 @@ function undergrowth(stage: Stage) {
         )
       else if (wild && dice < 0.74) put(p.s, o, (b) => stump(b, 0.8, i))
     }
-  })
+  }
+  yield 'undergrowth'
 }
