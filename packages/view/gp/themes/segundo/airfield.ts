@@ -421,7 +421,7 @@ function sides(stage: Stage) {
   }
   stage.signs.add(
     'PLANE SPOTTERS CLUB',
-    { back: '#fff3dc', edge: C.orange, ink: C.deep },
+    { slim: true, back: '#fff3dc', edge: C.orange, ink: C.deep },
     ...spot(place(598, -52), 4.4),
     -Math.PI / 2 + 0.5,
     11,

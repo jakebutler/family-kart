@@ -298,16 +298,15 @@ function balcony(stage: Stage) {
 }
 
 /** The carousel's own body: a steel skirt, a rubber belt and a hill of cases. */
+/** It follows the bend and tapers to a rounded nose: half its width at `s`. */
+export const carouselHalf = (s: number) =>
+  4 *
+  Math.sqrt(
+    Math.max(0.01, Math.min(1, (s - 164) / 6) * Math.min(1, (222 - s) / 6)),
+  )
+
 export function carousel(stage: Stage) {
-  // It follows the bend and tapers to a rounded nose.
-  const half = (s: number) =>
-    4 *
-    Math.sqrt(
-      Math.max(
-        0.01,
-        Math.min(1, (s - 164) / 6) * Math.min(1, (222 - s) / 6),
-      ),
-    )
+  const half = carouselHalf
   loft(
     stage,
     164,
@@ -339,12 +338,10 @@ export function carousel(stage: Stage) {
   )
   // Boards on the hill say where everything is.
   for (const s of [172, 193, 214]) {
-    const p = between(stage, s)
     stage.stand(across(stage, s, 0, 2.6), (b) => {
       b.box('#20262f', 0, 0.7, 0, 0.5, 1.5, 0.5)
       b.box('#20262f', 0, 2.3, 0, 5.6, 2.1, 0.5)
     })
-    void p
   }
 }
 
@@ -497,11 +494,12 @@ function xray(ctx: CanvasRenderingContext2D, w: number, h: number) {
 }
 
 function hallSigns(stage: Stage) {
-  const lit = (back: string, edge: string, ink: string) => ({
+  const lit = (back: string, edge: string, ink: string, slim = true) => ({
     back,
     edge,
     ink,
     lit: true,
+    slim,
   })
   const hung = (
     s: number,
@@ -547,7 +545,7 @@ function hallSigns(stage: Stage) {
   })
   hung(226, 7.4, 14.6, 'SMILE FOR THE X-RAY', 6.4, 1.5)
   // The way out.
-  hung(254, 0, 15.6, 'GATE 7', 9, 2.4, lit('#d9551f', '#ffd98a', '#ffffff'))
+  hung(254, 0, 15.6, 'GATE 7', 9, 2.4, lit('#d9551f', '#ffd98a', '#ffffff', false))
 }
 
 // ---- Outside --------------------------------------------------------------
@@ -764,7 +762,7 @@ function shell(stage: Stage) {
   const at = { x: EAST + 2.8, y: low + tall - 0.2, z: -196 }
   stage.signs.add(
     'SORRY, WRONG WAY',
-    { back: '#ffc42e', edge: '#262b34', ink: '#262b34' },
+    { slim: true, back: '#ffc42e', edge: '#262b34', ink: '#262b34' },
     at.x,
     at.y,
     at.z,
@@ -851,7 +849,7 @@ function boarding(stage: Stage) {
   stage.over(
     303,
     'NOW BOARDING',
-    { back: '#141a24', edge: '#ff8b3d', ink: '#ffb52e', lit: true },
+    { slim: true, back: '#141a24', edge: '#ff8b3d', ink: '#ffb52e', lit: true },
     8.4,
     13,
     2.3,

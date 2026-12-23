@@ -1,4 +1,3 @@
-import { at } from '../../../../gp/track'
 import { reach } from '../../land'
 import { ease, noise2 } from '../../mesh'
 import type { Stage } from '../../stage'
@@ -40,7 +39,7 @@ function ocean(sheet: Sheet, stage: Stage) {
     ...[300, 210, 140, 90, 50, 20].map((d) =>
       [0, 0.2, 0.45, 0.7, 1].map((u, i) => {
         const z = north[i][1] - d
-        const x0 = shoreAt(z) + 8
+        const x0 = shoreAt(z) + 26
         return [x0 + (north[4][0] - 40 - x0) * u, z] as const
       }),
     ),
@@ -63,15 +62,14 @@ function ocean(sheet: Sheet, stage: Stage) {
 export const water: NonNullable<Theme['water']> = {
   wide(s, side) {
     if (side > 0) return OPEN
-    return 4 + 40 * ease(812, 850, s) * (1 - ease(992, 1016, s))
+    return 24 + 26 * ease(812, 850, s) * (1 - ease(980, 1008, s))
   },
+  // It opens into the bay, so there is no weir at its upper end.
+  calm: true,
   foam(s, edge) {
-    void edge
     return Math.max(0, noise2(s / 7, edge / 3) - 0.86) * 3
   },
   behind() {},
   front: ocean,
   fog: { color: '#1f93a8', near: 5, far: 70 },
 }
-
-export { at }

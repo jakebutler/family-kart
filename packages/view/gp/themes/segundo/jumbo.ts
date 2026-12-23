@@ -839,6 +839,7 @@ function cabin(stage: Stage) {
       stage.signs.add(
         text,
         {
+          slim: true,
           back: '#2b1f1a',
           edge: '#2b1f1a',
           ink: i ? '#ffffff' : '#ffc84a',
@@ -862,7 +863,7 @@ function cabin(stage: Stage) {
   const up = seat(STAIRS + 6, 5.5, 9.2)
   stage.signs.add(
     'STAIRS TO THE LOUNGE',
-    { back: '#7c2f3b', edge: '#ffd24a', ink: '#ffffff', lit: true },
+    { slim: true, back: '#7c2f3b', edge: '#ffd24a', ink: '#ffffff', lit: true },
     up.x,
     up.y,
     up.z,

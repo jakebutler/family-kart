@@ -1,5 +1,5 @@
 import type { GpSample } from '../../../../gp/types'
-import { type Bag, ink, KIND } from '../../mesh'
+import { type Bag, ease, hash2, ink, KIND } from '../../mesh'
 import type { Site, Stage } from '../../stage'
 
 /** The colours of the whole place: jet-age orange, teal, sky white, sand. */
@@ -318,5 +318,114 @@ export function fin(
       b.vert(x + wide / 2, y1, z1, c, 0.9),
     ]
     b.idx.push(v[0], v[1], v[3], v[0], v[3], v[2])
+  }
+}
+
+const GRID = 11
+const beds = new WeakMap<Stage, (x: number, z: number) => number>()
+
+/**
+ * Height of the ground as it is drawn. The course draws wild ground as
+ * triangles 11 m wide, which can pass a metre from `land.height`. Paths and
+ * other flat things lie on the triangles.
+ */
+export function bedOf(stage: Stage) {
+  const old = beds.get(stage)
+  if (old) return old
+  const { land } = stage
+  const [ox, oz] = [land.x0 - 150, land.z0 - 150]
+  const seen = new Map<number, [number, number, number]>()
+  const node = (i: number, j: number) => {
+    const key = i * 4096 + j
+    let n = seen.get(key)
+    if (!n) {
+      const x = ox + i * GRID + (hash2(i, j) - 0.5) * 3.4
+      const z = oz + j * GRID + (hash2(j + 50, i) - 0.5) * 3.4
+      const { d } = land.nearest(x, z, true)
+      n = [x, land.height(x, z) - 2.4 * (1 - ease(1, 11, d)), z]
+      seen.set(key, n)
+    }
+    return n
+  }
+  const at = (x: number, z: number) => {
+    const ci = Math.floor((x - ox) / GRID)
+    const cj = Math.floor((z - oz) / GRID)
+    for (let ring = 0; ring < 2; ring++)
+      for (let j = cj - ring; j <= cj + ring; j++)
+        for (let i = ci - ring; i <= ci + ring; i++) {
+          const a = node(i, j)
+          const b = node(i + 1, j)
+          const c = node(i, j + 1)
+          const d = node(i + 1, j + 1)
+          const two = (i + j) % 2 ? [a, c, b, b, c, d] : [a, c, d, a, d, b]
+          for (const k of [0, 3]) {
+            const [p, q, r] = two.slice(k, k + 3)
+            const area =
+              (q[0] - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (q[2] - p[2])
+            const u =
+              ((x - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (z - p[2])) / area
+            const v =
+              ((q[0] - p[0]) * (z - p[2]) - (x - p[0]) * (q[2] - p[2])) / area
+            if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue
+            return p[1] + (q[1] - p[1]) * u + (r[1] - p[1]) * v
+          }
+        }
+    return land.height(x, z)
+  }
+  beds.set(stage, at)
+  return at
+}
+
+/** A path, street or boardwalk that follows wild ground. */
+export function trail(
+  stage: Stage,
+  points: readonly (readonly [number, number])[],
+  wide: number,
+  paint: (k: number, lane: number) => string,
+  kind: number = KIND.road,
+  lift = 0.12,
+) {
+  const bed = bedOf(stage)
+  const lanes = Math.max(2, Math.round(wide / 2.4))
+  let k = 0
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [x0, z0] = points[i]
+    const [x1, z1] = points[i + 1]
+    const len = Math.hypot(x1 - x0, z1 - z0)
+    const n = Math.max(1, Math.round(len / 3))
+    const side = (j: number) => {
+      // Neighbouring pieces meet at half the angle between them.
+      const a = points[Math.max(0, j - 1)]
+      const b = points[Math.min(points.length - 1, j + 1)]
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
+    }
+    const [n0, n1] = [side(i), side(i + 1)]
+    const row = (u: number) => {
+      const x = x0 + (x1 - x0) * u
+      const z = z0 + (z1 - z0) * u
+      const nx = n0[0] + (n1[0] - n0[0]) * u
+      const nz = n0[1] + (n1[1] - n0[1]) * u
+      return Array.from({ length: lanes + 1 }, (_, l) => {
+        const o = (l / lanes - 0.5) * wide
+        const [px, pz] = [x + nx * o, z + nz * o]
+        return [px, bed(px, pz) + lift, pz] as const
+      })
+    }
+    for (let j = 0; j < n; j++, k++) {
+      const a = row(j / n)
+      const b = row((j + 1) / n)
+      const { p } = stage.land.nearest(a[0][0], a[0][2])
+      stage.plot.both(p.s, (bag) => {
+        bag.kind = kind
+        for (let l = 0; l < lanes; l++) {
+          const c = ink(paint(k, l))
+          const v = (q: readonly [number, number, number]) =>
+            bag.vert(q[0], q[1], q[2], c)
+          bag.quad(v(a[l]), v(a[l + 1]), v(b[l]), v(b[l + 1]))
+        }
+        bag.kind = KIND.plain
+      })
+    }
   }
 }

@@ -44,6 +44,7 @@ const neon = (back: string, ink: string): SignStyle => ({
   edge: ink,
   ink,
   lit: true,
+  slim: true,
 })
 
 /** One shop: a front with a stepped top, a striped awning and a lit window. */
@@ -250,7 +251,7 @@ const SHOPS: Shop[] = [
     trim: '#2f7fd0',
     awning: ['#e5382f', '#ffffff'],
     name: 'CREW CUTS',
-    style: 'board',
+    style: { slim: true, back: '#1d3f8f', edge: '#ffd24a', ink: '#ffffff' },
     top: pole,
   },
   {
@@ -274,7 +275,7 @@ const SHOPS: Shop[] = [
     trim: '#1f5f8f',
     awning: ['#ffc42e', '#fff6e4'],
     name: 'WAX & WINGS SURF SHOP',
-    style: { back: '#ffc42e', edge: '#1f5f8f', ink: '#1f5f8f' },
+    style: { slim: true, back: '#ffc42e', edge: '#1f5f8f', ink: '#1f5f8f' },
     top: boards,
   },
   {
@@ -298,7 +299,7 @@ const SHOPS: Shop[] = [
     trim: '#24508f',
     awning: ['#2f7fd0', '#ffffff'],
     name: 'AIR MAIL ONLY',
-    style: 'board',
+    style: { slim: true, back: '#1d3f8f', edge: '#ffd24a', ink: '#ffffff' },
     top: letterbox,
   },
   {
@@ -526,7 +527,7 @@ export function island(stage: Stage) {
   const at = across(stage, 56.4, 0, 2.2)
   stage.signs.add(
     'KEEP LEFT. OR RIGHT.',
-    { back: '#ffc42e', edge: '#262b34', ink: '#262b34' },
+    { slim: true, back: '#ffc42e', edge: '#262b34', ink: '#262b34' },
     at.x,
     at.y,
     at.z,
@@ -759,7 +760,15 @@ function kerbside(stage: Stage) {
       Math.PI / 2,
     )
   }
-  stage.notice(98, 14.4, 'TAXIS: ALL OFF DUTY', 5, 1.2, 'warn', 3)
+  stage.notice(
+    98,
+    14.4,
+    'TAXIS: ALL OFF DUTY',
+    5,
+    1.2,
+    { slim: true, back: '#ffc531', edge: '#1d2333', ink: '#1d2333' },
+    3,
+  )
   for (const [s, side] of [
     [38, -1],
     [35, 1],
@@ -822,7 +831,7 @@ function grid(stage: Stage) {
   stage.lamp(across(stage, 1296, 0), '#fff0cc', 18, 1.3, 8)
   stage.signs.add(
     'ARRIVALS ARE ALSO DEPARTURES',
-    { back: '#141a24', edge: C.orange, ink: '#ffb52e', lit: true },
+    { slim: true, back: '#141a24', edge: C.orange, ink: '#ffb52e', lit: true },
     stage.sample(0).x,
     stage.sample(0).y + 10.2,
     stage.sample(0).z,
@@ -886,7 +895,7 @@ function bridge(stage: Stage) {
   const face = across(stage, S - half - 0.45, 0, 0)
   stage.signs.add(
     'JETS HAVE RIGHT OF WAY. AND LEFT.',
-    { back: '#262b34', edge: '#ffc42e', ink: '#ffc42e', lit: true },
+    { slim: true, back: '#262b34', edge: '#ffc42e', ink: '#ffc42e', lit: true },
     face.x,
     TAXI.y - 0.6,
     face.z,
