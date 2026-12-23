@@ -1,3 +1,30 @@
-import { plain } from '../plain'
+import { castRoles } from '../../cast'
+import type { Theme } from '../../theme'
+import { ground, land, look, rail, SLAB, spans, verge, LAWN } from './ground'
+import { sky } from './sky'
+import { water } from './water'
+import { block, build, CLEARINGS, deck } from './places'
 
-export const segundo = plain('segundo')
+export const segundo: Theme = {
+  key: 'segundo',
+  land,
+  tones: {
+    grass: LAWN,
+    woods: LAWN,
+    rock: ['#d6b27a', '#c9a36b', '#dfbd87'],
+    cliff: SLAB,
+  },
+  look,
+  verge,
+  rail,
+  spans,
+  ground,
+  clearings: CLEARINGS,
+  deck,
+  block,
+  plant() {},
+  build,
+  cast: (stage, phone) => castRoles(stage.track, phone, {}),
+  water,
+  sky,
+}
