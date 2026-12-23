@@ -1,9 +1,50 @@
 import * as T from 'three'
+import { lit, litDefines, litKey, LIT_LOOP, LIT_PARS, look } from './light'
 import { Bag, geometryOf } from './mesh'
+import { CASTS } from './shadow'
 import { markOf, readBits, type ShownJoints } from './shown'
-import { ROUND_FOG } from './world'
+import { clock, ROUND_FOG } from './world'
 
 const white = new T.Color(1, 1, 1)
+
+const PLACE = `
+#include <project_vertex>
+vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+
+const PARS = `
+uniform float uTime, uShine;
+uniform vec3 uSky;
+uniform sampler2D uNoise;
+varying vec3 vPlace;
+float sunlit = 1.0, open = 1.0;
+vec3 solid = vec3(0.0, 1.0, 0.0);
+#include <common>
+${LIT_PARS}`
+
+const NORMAL = `
+#include <normal_fragment_begin>
+solid = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+#ifdef FINE
+// Drivers are the heroes: shade never swallows them.
+sunlit = mix(0.24, 1.0, sunAt(vPlace, solid) * cloudAt(vPlace.xz));
+open = openAt(vPlace + vec3(0.0, 0.5, 0.0));
+#endif`
+
+/** Lacquer mirrors the sky; tyres and fur hardly do. */
+const COAT = `
+#include <aomap_fragment>
+reflectedLight.indirectDiffuse += diffuseColor.rgb * lampAt(vPlace, solid);
+#ifdef FINE
+{
+  vec3 back = normalize(cameraPosition - vPlace);
+  reflectedLight.indirectDiffuse *= mix(open, 1.0, 0.4) * mix(vec3(1.04, 1.12, 1.26), vec3(1.14), sunlit);
+  float top = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+  float coat = uShine * (0.12 + 0.88 * smoothstep(0.08, 0.4, top));
+  reflectedLight.indirectDiffuse += coatAt(solid, back, sunlit, 46.0) * coat * open;
+  float rim = pow(1.0 - clamp(dot(back, solid), 0.0, 1.0), 3.0);
+  reflectedLight.directDiffuse += diffuseColor.rgb * uSunHue * sunlit * rim * 0.3;
+}
+#endif`
 
 /**
  * Draws a jointed model in one call. The model's groups stay behind as an
@@ -14,6 +55,8 @@ export class Rig {
   private skeleton: T.Skeleton
   private joints: T.Object3D[] = []
   readonly material: T.MeshLambertMaterial
+  /** How much it shines: 0 is fur, 1 is lacquer. */
+  readonly shine = { value: 0.12 }
   /** Is everything that nothing outside can see left out? */
   readonly trimmed: boolean = true
 
@@ -40,12 +83,25 @@ export class Rig {
       flatShading: !smooth,
       side: T.FrontSide,
     })
+    const { fine, lamps } = look
+    Object.assign(this.material, { defines: litDefines() })
     this.material.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace(
         '#include <fog_vertex>',
         ROUND_FOG,
       )
+      if (!fine && !lamps) return
+      Object.assign(s.uniforms, clock, lit, { uShine: this.shine })
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', 'varying vec3 vPlace;\n#include <common>')
+        .replace('#include <project_vertex>', PLACE)
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', PARS)
+        .replace('#include <normal_fragment_begin>', NORMAL)
+        .replace('#include <lights_fragment_begin>', LIT_LOOP)
+        .replace('#include <aomap_fragment>', COAT)
     }
+    this.material.customProgramCacheKey = () => 'gp-rig' + litKey()
     this.skeleton = new T.Skeleton(
       used as unknown as T.Bone[],
       used.map(() => new T.Matrix4()),
@@ -66,6 +122,7 @@ export class Rig {
       mesh.frustumCulled = false
       mesh.matrixAutoUpdate = false
       mesh.visible = false
+      mesh.layers.enable(CASTS)
       this.meshes.push(mesh)
     }
     for (const list of nodes)

@@ -69,6 +69,8 @@ export type Span = {
    * another stretch, climbs a spiral, or runs through a building.
    */
   aloft?: boolean
+  /** No road here at all: karts fly across, or fall. */
+  open?: boolean
 }
 
 export type Clearing = { s: number; lat: number; r: number }
@@ -198,7 +200,7 @@ export type Theme = {
     /**
      * GLSL that paints the far horizon over `col`. It may use `d` (direction),
      * `az` (0..1 round the compass, 0.5 is north), `peak(az, n, seed)` and the
-     * uniforms uZenith, uHorizon, uFog, uSun, uCloud, uDir, uTime.
+     * uniforms uZenith, uHorizon, uFog, uSun, uCloud, uDir, uTime, uNight.
      */
     horizon: string
   }

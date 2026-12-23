@@ -210,11 +210,6 @@ function stepCheckpoints(
   if (!activeKart(legacy) || k.mode === 'rescue') return
   const now = k.wrapS
   const prev = k.prevS ?? 0
-  const along = k.vx * Math.sin(k.yaw) + k.vz * -Math.cos(k.yaw)
-  if (along < -0.8) {
-    k.prevS = now
-    return
-  }
   if ((k.armed ?? 0) === 0) {
     if (crossForward(prev, now, 0, gp.lapLength)) {
       k.armed = 1

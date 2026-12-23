@@ -5,6 +5,7 @@
 //   node tools/gp-props.mjs lindsay truck,cow  Some of tools/props/lindsay.ts
 //
 //   --out DIR       where to put the sheets (shots/)
+//   --sky night     light it as at noon, sunset, night or frost (skies.ts)
 //   --turn 0,35,90,180   the sides to see: 0 looks at the front (+z)
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
@@ -19,6 +20,7 @@ const option = (name, usual) => {
 }
 const out = option('out', 'shots')
 const turns = option('turn', '25,90,205').split(',').map(Number)
+const sky = option('sky', 'noon')
 const [set, only] = args
 if (!set) throw Error('Give a file of tools/props.')
 mkdirSync(out, { recursive: true })
@@ -43,13 +45,16 @@ const browser = await chromium.launch({
 })
 const page = await browser.newPage({ viewport: { width: 340, height: 260 } })
 page.on('pageerror', (e) => console.error('PAGE ERROR', e.message))
+page.on('console', (m) => {
+  if (m.type() === 'error') console.error('CONSOLE', m.text().slice(0, 600))
+})
 await page.route('http://props/**', (r) =>
   r.fulfill({
     contentType: 'text/html',
     body: '<!doctype html><body style="margin:0"><canvas style="width:100vw;height:100vh;display:block"></canvas>',
   }),
 )
-await page.goto('http://props/')
+await page.goto(`http://props/?sky=${sky}`)
 await page.addScriptTag({ content: bundle.outputFiles[0].text })
 const names = (await page.evaluate(() => window.gpProps.names)).filter(
   (n) => !only || only.split(',').includes(n),
@@ -62,7 +67,7 @@ for (const name of names) {
       ([n, t, f]) => window.gpProps.view(n, t, f, true),
       [name, turn, far],
     )
-    const file = `${out}/.prop-${files.length}.png`
+    const file = `${out}/.prop-${process.pid}-${files.length}.png`
     await page.screenshot({ path: file })
     files.push([
       file,
@@ -75,7 +80,7 @@ const cols = turns.length + 1
 const rows = 6
 for (let i = 0; i * cols * rows < files.length; i++) {
   const part = files.slice(i * cols * rows, (i + 1) * cols * rows)
-  const sheet = `${out}/props-${set}${only ? `-${only.split(',')[0]}` : ''}-${i + 1}.jpg`
+  const sheet = `${out}/props-${set}${sky === 'noon' ? '' : `-${sky}`}${only ? `-${only.split(',')[0]}` : ''}-${i + 1}.jpg`
   execFileSync('montage', [
     ...part.flatMap(([f, label]) => ['-label', label, f]),
     ...['-tile', `${cols}x`, '-geometry', '+3+3', '-pointsize', '13'],

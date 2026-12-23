@@ -1,39 +1,59 @@
-// A turntable for models made with a Bag. See tools/gp-props.mjs.
+// A turntable for models made with a Bag, lit as on the course. See
+// tools/gp-props.mjs.
 import * as T from 'three'
-import { Bag, geometryOf } from '../packages/view/gp/mesh'
-import { clock, sceneryMaterial } from '../packages/view/gp/world'
+import { Daylight } from '../packages/view/gp/daylight'
+import { Lamps } from '../packages/view/gp/lamps'
+import { look } from '../packages/view/gp/light'
+import { Bag, geometryOf, KIND } from '../packages/view/gp/mesh'
+import { blankFinishing, Finish } from '../packages/view/gp/post'
+import { SunShadow } from '../packages/view/gp/shadow'
+import { buildSky, SkyMix } from '../packages/view/gp/sky'
+import { SKIES } from '../packages/view/gp/skies'
+import { calmed, clock, sceneryMaterial } from '../packages/view/gp/world'
 
 export type Props = Record<string, (b: Bag, far: boolean) => void>
 
 declare const window: Window & { gpProps: unknown }
 
 export function show(props: Props) {
+  const params = new URLSearchParams(location.search)
+  const weather = SKIES[(params.get('sky') || 'noon') as keyof typeof SKIES]
   const canvas = document.querySelector('canvas')!
-  const gl = new T.WebGLRenderer({ canvas, antialias: true })
+  const gl = new T.WebGLRenderer({ canvas, antialias: false })
   gl.setSize(innerWidth, innerHeight, false)
   gl.toneMapping = T.ACESFilmicToneMapping
+  look.fine = true
+  // One lamp behind the camera's right shoulder, for night.
+  const lamps = new Lamps()
+  if (weather.night) lamps.add(7, 7, 9, '#ffc27a', 26, 1.2)
+  lamps.build()
   const scene = new T.Scene()
-  scene.background = new T.Color('#a9d4e6')
-  scene.fog = new T.Fog('#a9d4e6', 500, 900)
-  const sun = new T.DirectionalLight('#fff0cc', 2.6)
-  scene.add(new T.HemisphereLight('#e4f4ff', '#8fa86a', 1.7), sun)
-  const floor = new T.Mesh(
-    new T.CircleGeometry(200, 40).rotateX(-Math.PI / 2),
-    new T.MeshLambertMaterial({ color: '#7fae5c' }),
-  )
-  floor.position.y = -0.02
-  scene.add(floor)
+  const mix = new SkyMix([{ ...weather, at: [143, weather.at[1]] }])
+  mix.step(1, 1, true)
+  const day = new Daylight(mix, true)
+  day.refresh()
+  day.power(false)
+  const fog = new T.Fog(mix.fog, 500, 900)
+  scene.background = mix.fog
+  scene.fog = fog
+  const sky = buildSky(mix, '')
+  sky.refresh()
+  scene.add(day.hemi, day.sun, sky.mesh)
+  const film = blankFinishing()
+  day.grade(film, false)
+  film.vignette = 0
+  const finish = new Finish(4, 4)
   const camera = new T.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 900)
   const material = sceneryMaterial()
   let mesh: T.Mesh | null = null
+  let shadows: SunShadow | null = null
   const view = (name: string, turn: number, far: boolean, ground: boolean) => {
     if (mesh) scene.remove(mesh)
+    mesh?.geometry.dispose()
+    shadows?.dispose()
     const b = new Bag()
     props[name](b, far)
-    mesh = new T.Mesh(geometryOf([b]), material)
-    scene.add(mesh)
-    mesh.geometry.computeBoundingBox()
-    const box = mesh.geometry.boundingBox!
+    const box = new T.Box3().setFromArray(b.pos)
     const size = box.getSize(new T.Vector3())
     const mid = box.getCenter(new T.Vector3())
     const reach = Math.max(
@@ -41,6 +61,21 @@ export function show(props: Props) {
       Math.hypot(size.x, size.z) * 0.46,
       0.4,
     )
+    const lawn = new Bag()
+    lawn.kind = KIND.leaf
+    lawn.box('#6fae4c', 0, -0.52, 0, 400, 1, 400)
+    const geo = geometryOf(ground ? [lawn, b] : [b])
+    geo.setAttribute('calm', calmed(geo))
+    geo.setDrawRange(0, geo.index!.count)
+    mesh = new T.Mesh(geo, material)
+    mesh.frustumCulled = false
+    scene.add(mesh)
+    const wide = Math.max(reach * 4, 12)
+    const floor = new T.Box2(
+      new T.Vector2(mid.x - wide, mid.z - wide),
+      new T.Vector2(mid.x + wide, mid.z + wide),
+    )
+    shadows = new SunShadow(geo, floor, 2048, 512)
     const away = (reach / Math.tan((34 * Math.PI) / 360)) * 1.12
     const a = (turn * Math.PI) / 180
     const up = 0.24
@@ -50,10 +85,13 @@ export function show(props: Props) {
       mid.z + Math.cos(a) * away * Math.cos(up),
     )
     camera.lookAt(mid)
-    sun.position.set(-6, 9, 8)
-    floor.visible = ground
+    camera.updateMatrixWorld()
     clock.uTime.value = 1
+    shadows.refresh(gl, mix.dir)
+    shadows.follow(gl, scene, mix.dir, mid)
+    finish.begin(gl, innerWidth, innerHeight)
     gl.render(scene, camera)
+    finish.end(gl, 0, 0, innerWidth, innerHeight, film)
     return {
       tris: b.idx.length / 3,
       size: size.toArray().map((v) => +v.toFixed(1)),
