@@ -362,7 +362,10 @@ export function* plant(stage: Stage) {
         if (flown && s > 640 && hit.d < 3) continue
         const y = land.height(x, z)
         const close = flown ? Math.max(0, hit.d) + 12 : hit.d
-        const level = close < 6 ? 3 : close < 13 ? 2 : close < 27 ? 1 : 0
+        // The long view back over the grove from the olive bend is the fullest
+        // of the lap: trees grow simple a little sooner there.
+        const c = s > 1000 && s < 1200 ? close * 1.45 : close
+        const level = c < 6 ? 3 : c < 13 ? 2 : c < 27 ? 1 : 0
         const fine = Math.max(0, level - (caps.phone ? 1 : 0)) as Detail
         const wild = close > 110
         if (caps.phone && close > 60 && (i + j) % 2) continue
