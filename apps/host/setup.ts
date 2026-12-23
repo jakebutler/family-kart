@@ -12,10 +12,25 @@ import { longbeach } from '../../packages/routes/longbeach'
 import { postcard } from './postcards'
 import type { Skill } from '../../packages/sim/skill'
 import type { CupHost } from './cup'
+import type { TourHost } from './tour'
+import { tourRoute } from './tour'
+import { CUPS, isCup, type CupId } from '../../packages/sim/tour'
 import { gpAllowed } from './gp-flag'
 import { forcedHoliday, holidaySwitch } from './holiday'
+import {
+  gpCourses,
+  gpKeys,
+  gpOn,
+  gpRename,
+  isGpKey,
+  type GpKey,
+} from './gp-courses'
+import { trialBadge } from './gp-trial'
+import { cupCards, gpCards } from './gp-picker'
 import './setup.css'
+import './gp-picker.css'
 
+/** The circuits of the first engine. Grand Prix courses replace all but two. */
 export const circuits = {
   snow: ['Snow Circuit', '320 m · Learn to boost', () => null],
   rosemary: ['Rosemary Run', '1.31 km · Murrieta', rosemary],
@@ -44,14 +59,32 @@ export const circuits = {
     '1.90 km · Long Beach',
     () => compileProject(longbeach),
   ],
-  falls: ['Snoqualmie Falls GP', '1.2 km × 3 laps · Snoqualmie', () => null],
   studio: [
     'Studio track',
     'Your saved course',
     () => parseRaceRoute(JSON.parse(localStorage.getItem(RACE_KEY) || 'null')),
   ],
 } as const
-type Key = keyof typeof circuits
+type Circuit = keyof typeof circuits
+export type Key = Circuit | GpKey
+
+/** What the menus call this course today. */
+export const titleOf = (key: string) =>
+  gpOn(key)
+    ? gpCourses[key].name
+    : Object.hasOwn(circuits, key)
+      ? circuits[key as Circuit][0]
+      : 'Snow Circuit'
+
+/** The road of a circuit of the first engine. Throws if it cannot be read. */
+export const roadOf = (key: Key) =>
+  Object.hasOwn(circuits, key) ? circuits[key as Circuit][2]() : null
+
+const inList = (key: string, allowed: boolean) =>
+  allowed
+    ? isGpKey(key) || key === 'snow' || key === 'studio'
+    : Object.hasOwn(circuits, key)
+
 export type Options = {
   mode: 'solo' | 'race' | 'battle' | 'cup' | 'trial'
   music: boolean
@@ -60,15 +93,38 @@ export type Options = {
   hazards: boolean
   fill: boolean
   steal: boolean
+  /** Which Grand Prix Cup, and its courses in the order of the races. */
+  cup: CupId
+  route: GpKey[]
 }
+
+/** A saved route, if it still has every course of its cup exactly once. */
+function readRoute(cup: CupId, text: string | null) {
+  const keys = (text ?? '').split('-')
+  const own = CUPS[cup].keys as readonly string[]
+  return keys.length === own.length && own.every((k) => keys.includes(k))
+    ? (keys as GpKey[])
+    : tourRoute(cup, false)
+}
+
 export function options(q: URLSearchParams): Options {
-  const raw = q.get('course') as Key
-  const key =
-    Object.hasOwn(circuits, raw) && (raw !== 'falls' || gpAllowed(q))
-      ? raw
-      : 'snow'
+  const allowed = gpAllowed(q)
+  const raw = gpRename(q.get('course') ?? '', allowed)
+  const known = inList(raw, allowed)
   const mode = q.get('mode')
   const skill = q.get('difficulty')
+  const id = q.get('cup')
+  const cup = isCup(id) ? id : 'country'
+  const route = readRoute(cup, q.get('route'))
+  const key = (
+    allowed && mode === 'cup'
+      ? route[0]
+      : known
+        ? raw
+        : allowed
+          ? 'falls'
+          : 'snow'
+  ) as Key
   return {
     mode:
       mode === 'solo' || mode === 'trial' || mode === 'cup' || mode === 'battle'
@@ -78,14 +134,19 @@ export function options(q: URLSearchParams): Options {
     skill: skill === 'hard' || skill === 'normal' ? skill : 'easy',
     music: q.get('music') !== '0',
     hazards: q.get('hazards') !== '0',
+    // Computer drivers fill the Grand Prix grid unless someone said no.
     fill:
       mode === 'solo' ||
       (mode !== 'trial' &&
-        (q.get('cpu') === '1' || (mode === 'battle' && q.get('cpu') !== '0'))),
+        (q.get('cpu') === '1' ||
+          ((mode === 'battle' || allowed) && q.get('cpu') !== '0'))),
     steal: q.get('steal') === '1' && key !== 'snow',
+    cup,
+    route,
   }
 }
 export function saveOptions(o: Options, director: boolean) {
+  const off = new URLSearchParams(location.search).get('gp') === '0'
   const q = new URLSearchParams({
     mode: o.mode,
     course: o.key,
@@ -96,6 +157,11 @@ export function saveOptions(o: Options, director: boolean) {
     steal: String(+o.steal),
     tv: director ? 'director' : 'split',
     ...forcedHoliday(),
+    ...(o.mode === 'cup' && !off
+      ? { cup: o.cup, route: o.route.join('-') }
+      : {}),
+    // The switch that brings back the first engine must outlive a reload.
+    ...(off ? { gp: '0' } : {}),
   })
   history.replaceState(null, '', '?' + q)
 }
@@ -115,8 +181,22 @@ const brief = {
   battle:
     'Last driver with balloons wins. At two minutes, the driver with the most balloons wins.',
 }
+const grandBrief = {
+  race: 'Three laps, four karts, and items in every box.',
+  solo: 'You against three computer drivers. Three laps.',
+  cup: 'A race on every course. Win points each time and stand on the podium.',
+  trial: 'Just you and the clock. Three laps against a ghost of the best run.',
+}
+/** Private windows can refuse storage altogether. */
+function trialStore() {
+  try {
+    return localStorage
+  } catch {
+    return null
+  }
+}
 const courseID = (key: string) =>
-  key === 'rosemary' ? 'hood' : key === 'studio' ? 'saved' : key
+  key === 'rosemary' && !gpOn(key) ? 'hood' : key === 'studio' ? 'saved' : key
 const studioLink = 'href="/studio/" target="_blank" rel="noopener"'
 const shuffle =
   '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M3 6h3c5 0 6 12 11 12h4m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>'
@@ -158,13 +238,25 @@ function navigate(e: KeyboardEvent) {
   ]
   const i = nodes.indexOf(e.target)
   if (i < 0 || !nodes.length) return
-  const columns = getComputedStyle(group).gridTemplateColumns.split(' ').length
-  const v = e.key === 'ArrowUp' || e.key === 'ArrowDown'
-  if (v && !group.classList.contains('picks')) return
-  const step =
-    (v ? columns : 1) * (e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1)
+  const back = e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    if (!group.classList.contains('picks')) return
+    e.preventDefault()
+    // Rows can differ in how many cards they hold. Go to the nearest one.
+    const here = e.target.getBoundingClientRect()
+    const x = here.left + here.width / 2
+    const far = (node: HTMLElement) => {
+      const box = node.getBoundingClientRect()
+      const down = (box.top - here.top) * (back ? -1 : 1)
+      const aside = Math.max(0, box.left - x, x - box.right)
+      return down < 4 ? Infinity : down * 4 + aside
+    }
+    const next = nodes.reduce((a, b) => (far(b) < far(a) ? b : a))
+    if (far(next) < Infinity) next.focus()
+    return
+  }
   e.preventDefault()
-  nodes[(i + step + nodes.length) % nodes.length].focus()
+  nodes[(i + (back ? -1 : 1) + nodes.length) % nodes.length].focus()
 }
 const gpBrief = {
   easy: 'Family: just steer. Every bend can be taken flat out.',
@@ -206,38 +298,56 @@ export function setup(
   apply: (v: Options, tv: boolean, driver: number) => void,
   phoneCount: () => number = () => 0,
   driver = 0,
+  tour?: TourHost,
 ) {
   const o = { ...current }
   const dialog = el<HTMLDialogElement>('info')
+  const gp = gpAllowed()
   const draw = () => {
     const focused = dialog.open && document.activeElement?.id
-    const locked = o.mode === 'cup' && cup.active
+    const grand = gp && o.mode === 'cup'
+    const locked = o.mode === 'cup' && (gp ? !!tour?.active : cup.active)
     const solo = o.mode === 'solo'
     const battle = o.mode === 'battle'
-    const keyboard = (solo || battle) && !phoneCount()
+    const keyboard =
+      (solo || battle || grand || (gp && o.mode === 'trial')) && !phoneCount()
     const saved = cup.course()
     let studio = false
     try {
       studio = !!localStorage.getItem(RACE_KEY)
     } catch {}
+    const card = (id: Circuit, hint?: string) => {
+      const [title, about] = circuits[id]
+      return id === 'studio' && !studio
+        ? `<a class="choice builder" ${studioLink}><div class="picture">${postcard('studio')}</div><strong>Track Studio <svg aria-hidden="true" viewBox="0 0 16 16" width=".76em" height=".76em"><path stroke="currentColor" fill="none" stroke-width="2.3" d="M2 14L14 2H4M14 2V12"/></svg></strong><span>Build a family circuit</span></a>`
+        : courseCard(id, o.key, title, hint ?? about, solo ? o.skill : null)
+    }
     const selections = battle
       ? ''
-      : Object.entries(circuits)
-          .map(([id, [title, hint]]) =>
-            id === 'falls' &&
-            (!gpAllowed() || o.mode === 'cup' || o.mode === 'trial')
-              ? ''
-              : id === 'studio' && !studio
-                ? `<a class="choice builder" ${studioLink}><div class="picture">${postcard('studio')}</div><strong>Track Studio <svg aria-hidden="true" viewBox="0 0 16 16" width=".76em" height=".76em"><path stroke="currentColor" fill="none" stroke-width="2.3" d="M2 14L14 2H4M14 2V12"/></svg></strong><span>Build a family circuit</span></a>`
-                : courseCard(id, o.key, title, hint, solo ? o.skill : null),
-          )
-          .join('')
+      : grand
+        ? cupCards(o.cup, o.route)
+        : gp
+          ? gpCards(o.key, (key) =>
+              solo
+                ? soloBadge(key, o.skill)
+                : o.mode === 'trial'
+                  ? trialBadge(trialStore(), key, o.skill)
+                  : '',
+            ) +
+            card('snow', 'Short warm-up · One lap') +
+            card('studio')
+          : (Object.keys(circuits) as Circuit[]).map((id) => card(id)).join('')
     const toggles = [
-      !solo && o.mode !== 'trial' && toggle('fill', 'Fill with CPUs', o.fill),
+      !solo &&
+        !grand &&
+        o.mode !== 'trial' &&
+        toggle('fill', 'Fill with CPUs', o.fill),
       !battle &&
         o.key !== 'snow' &&
+        !(gpOn(o.key) && o.mode === 'trial') &&
         toggle('hazards', 'Track hazards', o.hazards),
-      o.mode === 'cup' &&
+      !gp &&
+        o.mode === 'cup' &&
         o.key !== 'snow' &&
         toggle('steal', 'Steal points in heats 2 & 3', o.steal),
       holidaySwitch(),
@@ -245,52 +355,66 @@ export function setup(
       .filter(Boolean)
       .join('')
     el('details').innerHTML = `<section class="setup">
- <header><h2>Race setup</h2>${row('Mode', modes, o.mode)}</header>
- <p id="brief">${o.key === 'falls' ? gpBrief[o.skill] : solo ? soloGuide(o.skill, phoneCount()) : brief[o.mode]}</p>
+ <header><h2>Race setup</h2>${row('Mode', gp ? { ...modes, cup: 'Grand Prix Cup' } : modes, o.mode)}</header>
+ <p id="brief">${!battle && (grand || gpOn(o.key)) ? grandBrief[o.mode as keyof typeof grandBrief] + ' ' + gpBrief[o.skill] : solo ? soloGuide(o.skill, phoneCount()) : brief[o.mode]}</p>
  <fieldset ${locked ? 'disabled' : ''} aria-label="Race options">
- ${battle ? battleGuide : `<div class="picks" role="group" aria-label="Course">${selections}</div>`}
+ ${battle ? battleGuide : `<div class="picks${grand ? ' cups' : gp ? ' grands' : ''}" role="group" aria-label="${grand ? 'Cup' : 'Course'}">${selections}</div>`}
  <div class="tuning">
  ${row('Skill', levels, o.skill)}
  ${toggles ? `<div class="switches">${toggles}</div>` : ''}
- ${!battle && !locked ? `<button id="surprise" aria-label="Choose a random family course">${shuffle}Surprise me</button>` : ''}
+ ${!battle && !locked ? `<button id="surprise"${grand ? '' : ' aria-label="Choose a random family course"'}>${shuffle}${grand ? 'Shuffle the courses' : 'Surprise me'}</button>` : ''}
  </div>
  </fieldset>
- ${locked ? `<section class="saved-cup"><strong>${cup.label} · Same players required</strong><button id="exportCup">Export scores</button><button id="endCup">End saved cup</button></section>` : ''}
+ ${locked ? (grand ? `<section class="saved-cup"><strong>${tour!.name} · ${tour!.label}</strong><span>Your cup is saved. Anyone can join in.</span><button id="endCup">End this cup</button></section>` : `<section class="saved-cup"><strong>${cup.label} · Same players required</strong><button id="exportCup">Export scores</button><button id="endCup">End saved cup</button></section>`) : ''}
  <footer>
  ${keyboard ? rosterButtons(driver) : `<button class="choice" id="director" aria-pressed="${tv}">${viewIcon(tv)}<div><strong>${tv ? 'TV director' : solo ? 'Chase camera' : 'Split-screen TV'}</strong><span>${tv ? 'Phone cameras on' : remote ? 'Remote phone views on' : 'Switch to phone views'}</span></div></button>`}
  ${toggle('music', 'Music', o.music)}
  ${studio || battle ? `<a class="studio" ${studioLink}>Track Studio <svg aria-hidden="true" viewBox="0 0 16 16" width=".76em" height=".76em"><path stroke="currentColor" fill="none" stroke-width="2.3" d="M2 14L14 2H4M14 2V12"/></svg></a>` : ''}
- <button class="btn primary" id="apply">${keyboard ? (battle ? 'Start battle' : 'Start solo') : 'Done'}</button></footer></section>`
+ <button class="btn primary" id="apply">${keyboard ? (battle ? 'Start battle' : grand ? (locked ? 'Continue' : 'Start cup') : o.mode === 'trial' ? 'Start trial' : 'Start solo') : 'Done'}</button></footer></section>`
     el('details').querySelector<HTMLElement>('.setup')!.onkeydown = navigate
     if (focused) el(focused)?.focus({ preventScroll: true })
     if (!battle && !locked) {
       el('surprise').onclick = () => {
-        const choices = (Object.keys(circuits) as Key[]).filter(
-          (key) =>
-            key !== 'studio' &&
-            key !== 'snow' &&
-            key !== 'falls' &&
-            key !== o.key,
-        )
-        o.key = choices[Math.floor(Math.random() * choices.length)]
+        if (grand) {
+          const was = o.route.join()
+          while (o.route.join() === was) o.route = tourRoute(o.cup, true)
+          o.key = o.route[0]
+          draw()
+          el('cup-' + o.cup).classList.add('surprised')
+          return
+        }
+        const choices: Key[] = gp
+          ? gpKeys
+          : (Object.keys(circuits) as Circuit[]).filter(
+              (key) => key !== 'studio' && key !== 'snow',
+            )
+        const others = choices.filter((key) => key !== o.key)
+        o.key = others[Math.floor(Math.random() * others.length)]
         draw()
         const selected = el(courseID(o.key))
         selected.classList.add('surprised')
         selected.focus()
       }
     }
-    for (const key of Object.keys(modes) as Options['mode'][]) {
-      const tab = el<HTMLButtonElement>(key)
-      if ((key === 'cup' || key === 'trial') && o.key === 'falls') {
-        tab.disabled = true
-        tab.title = 'Cup and time trial stay on the classic circuits for now'
-      }
-      tab.onclick = () => {
-        if (tab.disabled) return
+    for (const key of Object.keys(modes) as Options['mode'][])
+      el<HTMLButtonElement>(key).onclick = () => {
         if (o.mode !== key)
-          o.fill = key === 'solo' || key === 'battle' || key === 'cup'
+          o.fill =
+            key === 'solo' ||
+            key === 'battle' ||
+            key === 'cup' ||
+            (gp && key === 'race')
         o.mode = key
-        if (key === 'cup' && saved) {
+        if (key === 'cup' && gp) {
+          const rules = tour?.rules
+          if (rules) {
+            o.cup = rules.cup
+            o.route = tour!.keys
+            o.skill = rules.difficulty
+            o.hazards = rules.hazards
+          }
+          o.key = tour?.key ?? o.route[0]
+        } else if (key === 'cup' && saved) {
           o.key = saved.key as Key
           o.fill = !!cup.cpu.length
           o.skill = saved.difficulty as Skill
@@ -299,7 +423,6 @@ export function setup(
         }
         draw()
       }
-    }
     for (const skill of Object.keys(levels) as Skill[])
       el(skill).onclick = () => {
         o.skill = skill
@@ -311,8 +434,18 @@ export function setup(
         (b) =>
           (b.onclick = () => {
             o.key = b.dataset.course as Key
-            if (o.key === 'falls' && (o.mode === 'cup' || o.mode === 'trial'))
-              o.mode = 'race'
+            draw()
+          }),
+      )
+    el('details')
+      .querySelectorAll<HTMLButtonElement>('[data-cup]')
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            const id = b.dataset.cup as CupId
+            if (id !== o.cup) o.route = tourRoute(id, false)
+            o.cup = id
+            o.key = o.route[0]
             draw()
           }),
       )
@@ -321,7 +454,7 @@ export function setup(
       if (b) b.onchange = () => (o[id] = b.checked)
     }
     if (locked) {
-      el('exportCup').onclick = () => cup.export()
+      if (!grand) el('exportCup').onclick = () => cup.export()
       el('endCup').onclick = async () => {
         if (
           await confirmGame(
@@ -331,7 +464,7 @@ export function setup(
           )
         ) {
           try {
-            await cup.end()
+            await (grand ? tour!.end() : cup.end())
             draw()
           } catch (e) {
             alert(String(e))
@@ -358,10 +491,10 @@ export function setup(
       apply(
         {
           ...o,
-          fill: solo || o.fill,
+          fill: solo || grand || (o.mode !== 'trial' && o.fill),
           steal: o.mode === 'cup' && o.key !== 'snow' && o.steal,
         },
-        (solo || battle) && !phoneCount() ? false : tv,
+        keyboard ? false : tv,
         driver,
       )
     }

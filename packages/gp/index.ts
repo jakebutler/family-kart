@@ -100,6 +100,7 @@ export { hazards, isMob, MOB, type GpHazardPlan } from './mobs'
 export { STUNT } from './strikes'
 export { setGpTrack, gpTrack } from './session'
 export { fallsCourse } from './courses/falls'
+export { COURSES, isGpCourse } from './courses'
 export {
   hazardPose,
   hazardPoseLap,

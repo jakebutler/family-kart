@@ -78,7 +78,8 @@ export async function rehearse(name, query, test) {
       }),
     ])
     const tv = await open(752, 423)
-    await tv.goto(url + '/host/?' + query)
+    // These rehearsals drive the short circuits, which gp=0 brings back.
+    await tv.goto(url + '/host/?gp=0&' + query)
     await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
     if (mesa) {
       await tv.locator('#stats').click()

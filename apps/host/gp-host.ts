@@ -2,11 +2,13 @@ import type { Input, Status } from '../../packages/contracts'
 import { buildOf } from '../../packages/contracts/crew'
 import type { Race } from '../../packages/sim'
 import type { Cue } from './effects'
-import { gpAllowed } from './gp-flag'
+import { trialTrack } from '../../packages/sim/trial'
+import { gpCourses, gpOn, isGpKey } from './gp-courses'
 
 type GpApi = typeof import('../../packages/gp')
 type GpTune = import('../../packages/gp/types').GpTune
 type GpClass = import('../../packages/gp/types').GpClass
+type GpTrack = import('../../packages/gp/types').GpTrack
 type Skill = 'easy' | 'normal' | 'hard'
 
 let api: GpApi | undefined
@@ -28,10 +30,20 @@ export async function loadGp() {
   return api
 }
 
-export async function enterGp() {
-  if (!gpAllowed()) return false
+// Built courses, so that a cup or a rematch does not build one twice.
+const built = new Map<string, GpTrack>()
+
+/**
+ * Loads a Grand Prix course. False if this key is not one, or GP is off. A time
+ * trial runs on the same road without item boxes.
+ */
+export async function enterGp(key: string, trial = false) {
+  if (!gpOn(key)) return false
   const gp = await loadGp()
-  gp.setGpTrack(gp.compileTrack(gp.fallsCourse))
+  if (!gp.isGpCourse(key)) return false
+  const track = built.get(key) ?? gp.compileTrack(gp.COURSES[key])
+  built.set(key, track)
+  gp.setGpTrack(trial ? trialTrack(track) : track)
   session = true
   return true
 }
@@ -41,8 +53,13 @@ export function leaveGp() {
   api?.setGpTrack(null)
 }
 
+export function gpKey() {
+  return api?.gpTrack()?.key ?? ''
+}
+
 export function gpName() {
-  return api?.gpTrack()?.name ?? 'Snoqualmie Falls GP'
+  const key = gpKey()
+  return isGpKey(key) ? gpCourses[key].name : 'Grand Prix'
 }
 
 export function gpHash() {
@@ -284,7 +301,7 @@ export function fillGpStatus(
   const k = race.gp?.karts.find((x) => x.seat === seat)
   return {
     engine: 'gp',
-    courseKey: 'falls',
+    courseKey: gpKey(),
     course: gpName(),
     party: true,
     gp: {

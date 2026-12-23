@@ -10,6 +10,7 @@ import { face } from '../../packages/contracts/faces'
 import { casting } from './crew'
 import { type Race, clock } from '../../packages/sim'
 import type { Skill } from '../../packages/sim/skill'
+import { gpOn } from './gp-courses'
 
 export const levelName = { easy: 'Family', normal: 'Standard', hard: 'Expert' }
 const guide = {
@@ -58,8 +59,15 @@ if (typeof document !== 'undefined')
     )
   })
 
+// Most Grand Prix courses share a key with an older, shorter circuit. Their
+// medals are kept apart.
 const prefix = (id: string, skill: Skill) =>
-  'family-kart:solo:1:' + id + ':' + skill
+  'family-kart:solo:' +
+  (gpOn(id) && id !== 'falls' ? 'gp' : '1') +
+  ':' +
+  id +
+  ':' +
+  skill
 const medals = ['Gold', 'Silver', 'Bronze']
 function prior(id: string, skill: Skill) {
   if (id !== 'studio')
@@ -110,7 +118,12 @@ export function soloRecord(id: string, skill: Skill, race: Race) {
       )
     } catch {}
   }
-  return { best, place, record, boosts: player.drift?.chains ?? 0 }
+  return {
+    best,
+    place,
+    record,
+    boosts: race.gp ? null : (player.drift?.chains ?? 0),
+  }
 }
 export function soloResult(result: NonNullable<ReturnType<typeof soloRecord>>) {
   return (
@@ -119,10 +132,12 @@ export function soloResult(result: NonNullable<ReturnType<typeof soloRecord>>) {
     '</strong> · ' +
     (result.record ? 'New best ' : 'Best ') +
     clock(result.best) +
-    ' · ' +
-    result.boosts +
-    ' corner boost' +
-    (result.boosts === 1 ? '' : 's') +
+    (result.boosts === null
+      ? ''
+      : ' · ' +
+        result.boosts +
+        ' corner boost' +
+        (result.boosts === 1 ? '' : 's')) +
     '</p>'
   )
 }

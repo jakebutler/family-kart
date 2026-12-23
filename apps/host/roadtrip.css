@@ -100,12 +100,12 @@
   position: relative;
   border-bottom: 0.42vh solid var(--color);
 }
-#journey .postcard {
+#journey :is(.postcard, .scene) {
   width: 100%;
   display: block;
   aspect-ratio: 2.5;
 }
-#journey .destination:not(.visited) .postcard {
+#journey .destination:not(.visited) :is(.postcard, .scene) {
   filter: saturate(0.67) brightness(0.84);
 }
 #journey i {

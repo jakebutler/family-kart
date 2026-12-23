@@ -25,7 +25,7 @@ import {
 import { mountStick } from './stick'
 import { mountControls } from './steering'
 import { cameraMessage, cameraState, closeCamera } from './camera'
-import { statusHud, racingStatus } from './hud'
+import { cupLine, statusHud, racingStatus } from './hud'
 import { driverStatus, favorite, mountDriver } from './driver'
 
 const button = (id: string) => el<HTMLButtonElement>(id)
@@ -389,7 +389,7 @@ function draw() {
             ? status.countdown
               ? String(status.countdown)
               : 'Get set!'
-            : status.remote
+            : status.remote || status.shared
               ? 'Race camera'
               : 'Eyes on the TV'
   el('auto').hidden = !ready.hidden
@@ -427,6 +427,12 @@ function draw() {
     el('extra').textContent = gpAutoGas()
       ? 'Steer, and brake for tight bends'
       : 'Hold GAS to drive'
+    // Between two races of a cup: where to next, and how it stands.
+    const table = phase === 'lobby' ? cupLine(status) : ''
+    if (table) {
+      if (!status.ready) el('status').textContent = 'Next: ' + status.course
+      el('extra').textContent = table
+    }
     if (status.gp) paintGpPad(status)
     if (phase === 'race') el('status').textContent = 'Eyes on the TV'
   }

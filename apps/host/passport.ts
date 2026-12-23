@@ -16,6 +16,11 @@ export type Stop = keyof typeof stops
 export const itinerary = Object.keys(stops) as Stop[]
 export const destination = (key: string): key is Stop =>
   Object.hasOwn(stops, key)
+/** Which stop of the road trip a course is, if any. */
+export const stopAt = (course: string): Stop | null => {
+  const id = stopOf(course)
+  return destination(id) ? id : null
+}
 const record = z.object({
   seat: z.number().int().min(0).max(3),
   ms: z.number().int().min(1).max(1_000_000),
@@ -23,20 +28,33 @@ const record = z.object({
   look: z.number().refine(isLook).optional(),
   boosts: z.number().int().nonnegative().max(10_000),
 })
-type Stamp = z.infer<typeof record>
+/** `old` is a stamp from the first engine. Its time cannot be compared. */
+type Stamp = z.infer<typeof record> & { old?: boolean }
 /** Seats and drivers were the same thing once. */
 export const lookIn = (stamp: { seat: number; look?: number }) =>
   stamp.look ?? FIRST_CREW[stamp.seat]
 const key = 'family-kart:road-trip:1'
+const grandKey = 'family-kart:road-trip:2'
+/** Snoqualmie has two courses with keys of their own. */
+const stopOf = (id: string) => (id === 'falls' ? 'snoqualmie' : id)
 export class Passport {
   readonly stamps = new Map<Stop, Stamp>()
   saved = true
-  constructor(private store: Pick<Storage, 'getItem' | 'setItem'> | null) {
+  constructor(
+    private store: Pick<Storage, 'getItem' | 'setItem'> | null,
+    /** Are the stops Grand Prix courses? Their times are kept apart. */
+    private grand = false,
+  ) {
+    this.read(key, grand)
+    if (grand) this.read(grandKey, false)
+  }
+  private read(from: string, old: boolean) {
     try {
-      const raw = JSON.parse(store?.getItem(key) ?? '{}')
+      const raw = JSON.parse(this.store?.getItem(from) ?? '{}')
       for (const id of itinerary) {
         const value = record.safeParse(raw?.[id])
-        if (value.success) this.stamps.set(id, value.data)
+        if (value.success)
+          this.stamps.set(id, old ? { ...value.data, old } : value.data)
       }
     } catch {
       /* Older or corrupt data must never strand a family in the lobby. */
@@ -49,13 +67,14 @@ export class Passport {
     return this.count === itinerary.length
   }
   next(after: string) {
-    const index = itinerary.findIndex((id) => id === after)
+    const index = itinerary.findIndex((id) => id === stopOf(after))
     const order = itinerary
       .slice(index + 1)
       .concat(itinerary.slice(0, index + 1))
     return order.find((id) => !this.stamps.has(id)) ?? order[0]
   }
-  finish(id: string, race: Race) {
+  finish(course: string, race: Race) {
+    const id = stopOf(course)
     if (!destination(id) || !race.done || race.arena) return
     const finishers = race.karts.filter(
       (k) => !race.cpu?.includes(k.seat) && !k.retired && k.finish !== null,
@@ -69,24 +88,29 @@ export class Passport {
       look: race.looks?.[first.seat],
       boosts: finishers.reduce((s, k) => s + (k.drift?.chains ?? 0), 0),
     }
-    if (!prev || prev.ms > info.ms) {
+    const better = !prev || prev.old || prev.ms > info.ms
+    if (better) {
       this.stamps.set(id, info)
       try {
         this.saved = !!this.store
         this.store?.setItem(
-          key,
-          JSON.stringify(Object.fromEntries(this.stamps)),
+          this.grand ? grandKey : key,
+          JSON.stringify(
+            Object.fromEntries([...this.stamps].filter(([, s]) => !s.old)),
+          ),
         )
       } catch {
         this.saved = false
       }
     }
-    return prev ? (prev.ms > info.ms ? 'best' : 'return') : 'first'
+    return prev ? (better ? 'best' : 'return') : 'first'
   }
   line(id: Stop) {
     const record = this.stamps.get(id)
-    return record
-      ? drivers[driverOf(lookIn(record))].name + '  ·  ' + clock(record.ms)
-      : 'Ready to race'
+    return record?.old
+      ? 'Visited · No time yet'
+      : record
+        ? drivers[driverOf(lookIn(record))].name + '  ·  ' + clock(record.ms)
+        : 'Ready to race'
   }
 }

@@ -57,6 +57,8 @@ export type Kart = {
 }
 export type Race = {
   ghost?: { seat: number; s: number; x: number; turn: number; ms: number }
+  /** The ghost of a Grand Prix time trial. It is only ever drawn. */
+  gpGhost?: import('./ghost').GhostPose
   arena?: import('./arena').Arena
   gp?: import('../gp/types').GpState
   spent?: Record<number, number>
