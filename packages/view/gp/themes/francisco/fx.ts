@@ -152,6 +152,25 @@ export function fx({
         tone: tone++,
       })
     }
+    // Boats in the bay salute everyone who leaps.
+    const flying = karts.filter((k) => k.mode === 'glide' && k.wrapS > LIP - 10)
+    for (const k of flying) {
+      if (!chance((3.2 * few) / Math.min(3, flying.length), f.dt)) continue
+      const p = sample(Math.min(1150, k.wrapS + 52 + Math.random() * 16))
+      const side = tone % 2 ? 1 : -1
+      const lat = side * (13 + Math.random() * 13)
+      rockets.push({
+        x: p.x - p.nx * lat,
+        y: k.y - 16,
+        z: p.z - p.nz * lat,
+        vx: 0,
+        vy: 30 + rnd(8),
+        vz: 0,
+        fuse: 0.75 + rnd(0.2),
+        size: 1.7,
+        tone: tone++,
+      })
+    }
     // From anywhere else the whole tower is a candle.
     if (climbing.length < karts.length && chance(0.8 * few, f.dt)) {
       const a = Math.random() * 7

@@ -606,6 +606,8 @@ export function dragon(far: boolean) {
       joint(link, 0, 0, 0, (b) => {
         const paint = (c: string, g = glow) => {
           b.glow = g
+          // A rig gives no light of its own, so its paper is brighter.
+          b.shade = 1 + g * 3.6
           return c
         }
         if (i === 0) {

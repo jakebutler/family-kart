@@ -66,14 +66,15 @@ const horizon = `
   // The bay lies to the west, the city everywhere else.
   float west = smoothstep(0.02, 0.12, az) * (1.0 - smoothstep(0.36, 0.46, az));
   if (night > 0.01) {
-    // Fireworks over the water.
-    for (int i = 0; i < 4; i++) {
+    // Fireworks over the water, half of them low and ahead of whoever leaps.
+    for (int i = 0; i < 6; i++) {
       float n = float(i);
-      float clockwork = uTime * 0.42 + n * 0.29;
+      float clockwork = uTime * 0.42 + n * 0.37;
       float t = fract(clockwork);
       float seed = floor(clockwork) + n * 7.0;
-      float a0 = 0.16 + 0.2 * fract(sin(seed * 12.7) * 437.5);
-      float y0 = 0.24 + 0.16 * fract(sin(seed * 31.3) * 215.3);
+      float ahead = step(2.5, n);
+      float a0 = mix(0.16, 0.035, ahead) + mix(0.2, 0.12, ahead) * fract(sin(seed * 12.7) * 437.5);
+      float y0 = mix(0.24, 0.16, ahead) + 0.14 * fract(sin(seed * 31.3) * 215.3);
       vec2 p = vec2((az - a0) * 6.2831853, d.y - y0 + t * t * 0.05);
       float r = length(p);
       float size = (0.1 + 0.07 * fract(seed * 0.37)) * (1.0 - exp(-4.5 * t));
