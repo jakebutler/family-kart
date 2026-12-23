@@ -1,4 +1,13 @@
-import { drivers, portrait } from '../../packages/contracts/drivers'
+import {
+  crew,
+  driverOf,
+  lookOf,
+  outfitOf,
+  pilot,
+} from '../../packages/contracts/crew'
+import { drivers } from '../../packages/contracts/drivers'
+import { face } from '../../packages/contracts/faces'
+import { casting } from './crew'
 import { type Race, clock } from '../../packages/sim'
 import type { Skill } from '../../packages/sim/skill'
 
@@ -12,15 +21,42 @@ export const soloGuide = (skill: Skill, phones: number) =>
   (phones === 1 ? 'One phone' : phones ? 'Keep one phone' : 'Keyboard') +
   ' vs 3 CPUs. ' +
   guide[skill]
-export const rosterButtons = (current: number) =>
-  '<div role="group" aria-label="Choose driver" class="roster">' +
-  drivers
-    .map(
-      (d, i) =>
-        `<button id="soloDriver${i}" title="${d.name} · ${d.kart}" class="solo-driver" data-solo-driver="${i}" aria-label="${d.name}" aria-pressed="${current === i}">${portrait(i)}<span>${d.name}</span></button>`,
+/** Everyone who can drive, for whoever plays on the keyboard. */
+export const rosterButtons = (seat: number) => `
+ <div role="group" aria-label="Choose driver" class="roster" data-seat="${seat}">${drivers
+   .map((d, i) => {
+     const on = driverOf(crew[seat]) === i
+     return `<button id="soloDriver${i}" type="button" title="${d.name} · ${d.kart}" class="solo-driver" data-solo-look="${on ? crew[seat] : lookOf(i)}" aria-label="${d.name}" aria-pressed="${on}">${face(on ? crew[seat] : lookOf(i))}<span>${d.name}</span></button>`
+   })
+   .join('')}</div>
+ <button type="button" class="solo-outfit" data-solo-outfit title="Change clothes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M8 3 2 6l2 5 3-1v11h10V10l3 1 2-5-6-3q-4 4-8 0Z"/></svg><b>${pilot(seat).outfits[outfitOf(crew[seat])]}</b></button>`
+
+// Race setup is drawn again and again, so one listener serves them all.
+if (typeof document !== 'undefined')
+  document.addEventListener('click', (e) => {
+    const hit = (e.target as Element).closest<HTMLElement>(
+      '[data-solo-look],[data-solo-outfit]',
     )
-    .join('') +
-  '</div>'
+    const roster = hit?.parentElement?.querySelector<HTMLElement>('.roster')
+    const box = hit?.closest<HTMLElement>('.roster') ?? roster
+    if (!hit || !box) return
+    const seat = Number(box.dataset.seat)
+    const who = driverOf(crew[seat])
+    const look = hit.dataset.soloLook
+      ? Number(hit.dataset.soloLook)
+      : lookOf(who, (outfitOf(crew[seat]) + 1) % drivers[who].outfits.length)
+    if (!casting.pickMine(seat, look)) return
+    const id = hit.id
+    box.nextElementSibling?.remove()
+    box.outerHTML = rosterButtons(seat)
+    const next = id
+      ? document.getElementById(id)
+      : document.querySelector<HTMLElement>('[data-solo-outfit]')
+    next?.focus({ preventScroll: true })
+    void import('../../packages/view/cast/studio').then((s) =>
+      s.takePhotos([crew[seat]]),
+    )
+  })
 
 const prefix = (id: string, skill: Skill) =>
   'family-kart:solo:1:' + id + ':' + skill

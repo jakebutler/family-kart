@@ -343,9 +343,9 @@ function finish(pages: ReturnType<typeof report>[]): CourseSight {
 }
 
 /** Directions to look at each joint of a kart from. */
-const AROUND = 500
+const AROUND = 220
 /** Pixels to a metre there. */
-const SHARP = 420
+const SHARP = 260
 
 /** The triangles of one joint that can be seen from outside it. */
 function outside(points: Float32Array) {
@@ -366,7 +366,7 @@ function outside(points: Float32Array) {
   shape.computeBoundingSphere()
   const { center, radius } = shape.boundingSphere!
   const r = radius * 1.02
-  const size = Math.min(1024, Math.max(256, Math.ceil(r * 2 * SHARP)))
+  const size = Math.min(640, Math.max(128, Math.ceil(r * 2 * SHARP)))
   const view = new T.WebGLRenderTarget(size, size)
   const words = new Uint32Array(size * size)
   const bytes = new Uint8Array(words.buffer)

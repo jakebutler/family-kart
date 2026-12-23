@@ -18,7 +18,12 @@ import {
   retireArena,
   initArena,
 } from '../../packages/sim/arena'
-import { portrait } from '../../packages/contracts/drivers'
+import { portrait } from '../../packages/contracts/faces'
+import { crew } from '../../packages/contracts/crew'
+import { season } from '../../packages/contracts/holiday'
+import { casting } from './crew'
+import { paintGrid } from './crew-grid'
+import { bootHoliday, sleighBells } from './holiday'
 import { names } from '../../packages/contracts'
 import { showAwards, celebrate } from './awards'
 import { engineSound, cue, silence, warmAudio, type Cue } from './audio'
@@ -154,6 +159,7 @@ function configured(all: number[], seed = 1): Race {
   const r = createRace(all, seed)
   r.difficulty = settings.skill
   r.hazards = settings.hazards
+  r.looks = [...crew]
   if (battle()) return initArena(r)
   if (gpSession()) configureGp(r, settings.hazards, undefined, settings.skill)
   return r
@@ -251,7 +257,8 @@ async function applySettings(next: Options, tv: boolean) {
   const changed =
     next.mode !== settings.mode ||
     next.key !== settings.key ||
-    next.key === 'studio'
+    next.key === 'studio' ||
+    track?.festive !== season.on
   try {
     if (next.key === 'falls' && !gpAllowed()) {
       next = { ...next, key: 'snow' }
@@ -354,6 +361,8 @@ function showSetup(initial: Options) {
   dialog.onclose = () => {
     lobby()
     dialog.onclose = null
+    // Someone switched Christmas on or off, but did not press Done.
+    if (track?.festive !== season.on) void applySettings(settings, director)
   }
 }
 async function garage(i: number) {
@@ -386,7 +395,13 @@ async function garage(i: number) {
             (seat + 1) +
             '</p><div id="driverQR" style="margin:auto;width:min(45vh,65vw)"></div><p id="claim"></p>'
           el('driverQR').innerHTML = renderSVG(
-            url + '/pad/?room=' + room.code + '&driver=' + (seat + 1),
+            url +
+              '/pad/?room=' +
+              room.code +
+              '&driver=' +
+              (seat + 1) +
+              '&look=' +
+              crew[seat],
             { border: 4, ecc: 'M' },
           )
           dialog.showModal()
@@ -421,8 +436,10 @@ function warn(text: string) {
   el('warn').hidden = !text
 }
 function play(name: Cue, seat?: number) {
-  if (sound && audio && document.hasFocus())
-    cue(audio, name, seat, !!race.arena)
+  if (!sound || !audio || !document.hasFocus()) return
+  cue(audio, name, seat, !!race.arena)
+  if (season.on && (name === 'count' || name === 'go'))
+    sleighBells(audio, name === 'go')
 }
 function unlockSound() {
   if (!window.AudioContext) return
@@ -597,6 +614,9 @@ function send(i: number) {
     t: 'status',
     mode: settings.mode,
     driver: names[i],
+    looks: [...crew],
+    people: [...seats.keys()],
+    holiday: season.on,
     course: battle()
       ? 'Balloon Park'
       : gpSession()
@@ -699,8 +719,23 @@ function lockedSeats() {
   if (settings.mode !== 'cup' || !tournament.active) return null
   return tournament.seats.filter((i) => !tournament.cpu.includes(i))
 }
+/** Seats the drivers, and tells the grid and the phones who came. */
+function recast() {
+  casting.deal({
+    people: seats.size ? [...seats.keys()].sort() : [demoSeat],
+    keyboard: !seats.size,
+    course: settings.key,
+    round: stats.races,
+    keep: !!lockedSeats(),
+  })
+  if (!paintGrid()) return
+  broadcast()
+  sendView()
+}
+casting.changed = () => lobby()
 function lobby() {
   if (phase !== 'lobby') return
+  recast()
   modeName()
   btn('trip').disabled = !loaded || pending
   btn('garage').disabled = !loaded || pending
@@ -842,6 +877,7 @@ function listen() {
           needsNeutral: true,
         }
         seats.set(i, d)
+        if (phase === 'lobby' && m.look !== undefined) casting.pick(i, m.look)
         event('bound P' + (i + 1))
         play('join', i)
       }
@@ -851,6 +887,15 @@ function listen() {
       return
     }
     if (!d || m.gen !== d.gen) return
+    if (m.t === 'look') {
+      if (phase === 'lobby') {
+        casting.pick(i, m.look)
+        lobby()
+      }
+      // The answer also tells a phone that somebody else was faster.
+      send(i)
+      return
+    }
     if (m.t === 'bye') {
       if (phase === 'lobby' || phase === 'results') {
         seats.delete(i)
@@ -1871,6 +1916,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause('Window hidden')
 })
 async function boot() {
+  bootHoliday()
   try {
     if (settings.key === 'falls' && gpAllowed() && settings.mode !== 'battle') {
       await enterGp()

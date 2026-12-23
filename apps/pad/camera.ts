@@ -295,7 +295,11 @@ toggle.onclick = () => {
 }
 
 export function cameraState(next?: Status) {
-  if (next && status && status.party !== next.party) {
+  if (
+    next &&
+    status &&
+    (status.party !== next.party || status.holiday !== next.holiday)
+  ) {
     stop()
     dispose()
   }

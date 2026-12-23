@@ -42,6 +42,14 @@
         <header>
           <div id="identity">
             <span id="portrait" aria-hidden="true"></span>
+            <button
+              id="changeDriver"
+              type="button"
+              aria-label="Change driver"
+              hidden
+            >
+              <span>Change</span>
+            </button>
             <div id="driver">
               <span id="driverName"></span>
               <div class="subline">
@@ -259,6 +267,11 @@
           <strong id="result"></strong>
           <span id="resultHint"></span>
         </section>
+        <section
+          id="driverPicker"
+          aria-label="Choose your driver"
+          hidden
+        ></section>
         <div id="exitPrompt" hidden>
           <div>
             <h2>Leave the room?</h2>

@@ -6,16 +6,31 @@
 .solo-driver {
   display: flex;
   align-items: center;
-  gap: 0.36em;
+  gap: 0.3em;
 }
 .roster .portrait {
   width: 2.4em;
   height: 2.4em;
 }
+.solo-outfit {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.5em 0.7em;
+  color: #fff;
+  font-weight: 800;
+  background: #1f3f78;
+  border: 2px solid #6f94cd;
+  border-radius: 0.7em;
+}
+.solo-outfit svg {
+  width: 1.4em;
+  height: 1.4em;
+}
 .solo-driver {
   font-weight: 800;
   background: #13294e;
-  padding: 0.23em 0.4em;
+  padding: 0.12em 0.2em;
   border-radius: 0.7em;
   border: 2px solid #5573a3;
 }

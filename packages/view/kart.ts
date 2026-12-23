@@ -38,6 +38,14 @@ export type Mood = {
 }
 const CALM: Mood = {}
 
+/** Takes a kart away for good. */
+export function dropKart(kart: T.Object3D) {
+  kart.removeFromParent()
+  kart.traverse((node) => {
+    if (node instanceof T.Mesh) node.geometry.dispose()
+  })
+}
+
 /** A driver in a kart. `look` says who, and in which outfit. */
 export function buildKart(look: number, rolling = false, holiday = false) {
   const who = driverOf(look)

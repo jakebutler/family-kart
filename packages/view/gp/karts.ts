@@ -3,7 +3,6 @@ import { buildOf, driverOf } from '../../contracts/crew'
 import { ROLL_TICKS } from '../../gp/physics'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart } from '../../gp/types'
-import type { Race } from '../../sim'
 import { type PartDetail, withDetail } from '../geometry'
 import { buildKart, type Mood } from '../kart'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
@@ -150,14 +149,6 @@ export function buildGpKart(
     glide: 0,
     swim: 0,
   }
-}
-
-/** The winner jumps for joy. Everyone who gets home is happy. */
-export function cheerOf(race: Race, seat: number) {
-  const k = race.karts.find((o) => o.seat === seat)
-  if (!k || k.finish === null) return 0
-  const first = race.karts.every((o) => (o.finish ?? Infinity) >= k.finish!)
-  return first ? 1 : 0.55
 }
 
 const wheelCenter = new T.Vector3()

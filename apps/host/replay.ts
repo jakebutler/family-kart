@@ -1,5 +1,6 @@
 import { colors } from '../../packages/contracts'
-import { drivers, portrait } from '../../packages/contracts/drivers'
+import { pilot } from '../../packages/contracts/crew'
+import { portrait } from '../../packages/contracts/faces'
 import { clock, HZ, LENGTH, ordered, type Race } from '../../packages/sim'
 import type { Track } from '../../packages/view'
 import './replay.css'
@@ -150,7 +151,7 @@ export class Replay {
     const identity = result.cpu?.includes(subject) ? 'CPU' : 'P' + (subject + 1)
     headline.textContent = tie
       ? 'Neck and neck'
-      : drivers[subject].name + ' · ' + identity
+      : pilot(subject).name + ' · ' + identity
     root.classList.add('replaying')
     document.body.append(dialog)
     let frameId = 0,
@@ -231,7 +232,7 @@ export class Replay {
               : result.arena!.drivers[subject].balloons + ' / 3 left'
           headline.textContent = tie
             ? 'Shared victory'
-            : drivers[subject].name + ' wins!'
+            : pilot(subject).name + ' wins!'
         }
       }
       frameId = requestAnimationFrame(draw)

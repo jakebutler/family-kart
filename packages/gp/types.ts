@@ -793,6 +793,7 @@ export type GpViewMsg = {
     deadline: number
     views?: number[]
     cpu?: number[]
+    looks?: number[]
     karts: {
       seat: number
       s: number

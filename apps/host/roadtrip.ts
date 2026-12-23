@@ -1,5 +1,5 @@
-import { itinerary, type Passport, type Stop, stops } from './passport'
-import { portrait } from '../../packages/contracts/drivers'
+import { itinerary, lookIn, type Passport, type Stop, stops } from './passport'
+import { face } from '../../packages/contracts/faces'
 import { postcard } from './postcards'
 import { circuits } from './setup'
 import './roadtrip.css'
@@ -50,7 +50,7 @@ export function openTrip(book: Passport, drive?: (stop: Stop) => void) {
      const stamp = book.stamps.get(id)
      return `<button style="--color:${palette[i]}" id="trip-${id}" class="destination ${stamp ? 'visited' : ''}" ${drive ? '' : 'disabled'}>
  <div class="vista">${postcard(id)}<i>${stamp ? check : '0' + (i + 1)}</i></div>
- <div><b>${stops[id]}</b><strong>${circuits[id][0]}</strong><span>${stamp ? portrait(stamp.seat) : ''}${book.line(id)}</span></div></button>`
+ <div><b>${stops[id]}</b><strong>${circuits[id][0]}</strong><span>${stamp ? face(lookIn(stamp)) : ''}${book.line(id)}</span></div></button>`
    })
    .join('')}</section>
  <footer><small>${!book.saved ? 'Progress lasts for this session.' : drive ? 'Pick a stop to set up a race.' : 'Choose a stop from the lobby.'}</small>

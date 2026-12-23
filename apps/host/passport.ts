@@ -1,6 +1,7 @@
 import type { Race } from '../../packages/sim'
 import { clock } from '../../packages/sim'
-import { names } from '../../packages/contracts'
+import { driverOf, FIRST_CREW, isLook } from '../../packages/contracts/crew'
+import { drivers } from '../../packages/contracts/drivers'
 import { z } from 'zod'
 
 export const stops = {
@@ -18,9 +19,14 @@ export const destination = (key: string): key is Stop =>
 const record = z.object({
   seat: z.number().int().min(0).max(3),
   ms: z.number().int().min(1).max(1_000_000),
+  /** Who drove, and in what. Older stamps only know the seat. */
+  look: z.number().refine(isLook).optional(),
   boosts: z.number().int().nonnegative().max(10_000),
 })
 type Stamp = z.infer<typeof record>
+/** Seats and drivers were the same thing once. */
+export const lookIn = (stamp: { seat: number; look?: number }) =>
+  stamp.look ?? FIRST_CREW[stamp.seat]
 const key = 'family-kart:road-trip:1'
 export class Passport {
   readonly stamps = new Map<Stop, Stamp>()
@@ -60,6 +66,7 @@ export class Passport {
     const info = {
       seat: first.seat,
       ms: first.finish!,
+      look: race.looks?.[first.seat],
       boosts: finishers.reduce((s, k) => s + (k.drift?.chains ?? 0), 0),
     }
     if (!prev || prev.ms > info.ms) {
@@ -79,7 +86,7 @@ export class Passport {
   line(id: Stop) {
     const record = this.stamps.get(id)
     return record
-      ? names[record.seat] + '  ·  ' + clock(record.ms)
+      ? drivers[driverOf(lookIn(record))].name + '  ·  ' + clock(record.ms)
       : 'Ready to race'
   }
 }

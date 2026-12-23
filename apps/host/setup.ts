@@ -13,6 +13,7 @@ import { postcard } from './postcards'
 import type { Skill } from '../../packages/sim/skill'
 import type { CupHost } from './cup'
 import { gpAllowed } from './gp-flag'
+import { forcedHoliday, holidaySwitch } from './holiday'
 import './setup.css'
 
 export const circuits = {
@@ -94,6 +95,7 @@ export function saveOptions(o: Options, director: boolean) {
     cpu: String(+o.fill),
     steal: String(+o.steal),
     tv: director ? 'director' : 'split',
+    ...forcedHoliday(),
   })
   history.replaceState(null, '', '?' + q)
 }
@@ -256,6 +258,7 @@ export function setup(
  <footer>
  ${keyboard ? rosterButtons(driver) : `<button class="choice" id="director" aria-pressed="${tv}">${viewIcon(tv)}<div><strong>${tv ? 'TV director' : solo ? 'Chase camera' : 'Split-screen TV'}</strong><span>${tv ? 'Phone cameras on' : remote ? 'Remote phone views on' : 'Switch to phone views'}</span></div></button>`}
  ${toggle('music', 'Music', o.music)}
+ ${holidaySwitch()}
  ${studio || battle ? `<a class="studio" ${studioLink}>Track Studio <svg aria-hidden="true" viewBox="0 0 16 16" width=".76em" height=".76em"><path stroke="currentColor" fill="none" stroke-width="2.3" d="M2 14L14 2H4M14 2V12"/></svg></a>` : ''}
  <button class="btn primary" id="apply">${keyboard ? (battle ? 'Start battle' : 'Start solo') : 'Done'}</button></footer></section>`
     el('details').querySelector<HTMLElement>('.setup')!.onkeydown = navigate

@@ -8,6 +8,7 @@ import { RAILS } from '../../rails'
 import { reach } from '../../land'
 import type { Look, Theme } from '../../theme'
 import { cast, fixtures } from './cast'
+import { festive } from './festive'
 import { plant } from './flora'
 import { build, CLEARINGS } from './props'
 import { sky } from './sky'
@@ -191,6 +192,7 @@ export const falls: Theme = {
   },
   plant,
   build,
+  festive,
   fixtures,
   cast,
   water: { foam, behind, front },

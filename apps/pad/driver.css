@@ -1,0 +1,69 @@
+/* The picker covers the whole controller, which may be turned on its side. */
+#driverPicker {
+  --u: calc(0.98 * var(--unit));
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  grid-template-columns: 36fr 64fr;
+  background:
+    repeating-linear-gradient(-58deg, transparent 0 23px, #a8c7fa08 23px 46px),
+    #0f2450;
+  animation: picker-in 0.25s ease-out;
+}
+#driverPicker .picker-stage {
+  padding-left: env(safe-area-inset-left);
+}
+#driverPicker .picker-choices {
+  padding-right: max(
+    calc(12 * var(--u)),
+    env(safe-area-inset-right),
+    env(safe-area-inset-bottom)
+  );
+}
+#identity {
+  position: relative;
+}
+#changeDriver {
+  position: absolute;
+  z-index: 2;
+  inset: -6px auto -6px -6px;
+  width: calc(100% + 12px);
+  min-width: 90px;
+}
+#changeDriver span {
+  position: absolute;
+  left: 0;
+  bottom: calc(-5 * var(--unit));
+  padding: 0.22em 0.5em 0.26em;
+  border-radius: 1em;
+  font: 800 max(11px, calc(13 * var(--unit)))/1 var(--condensed);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #0d1a37;
+  background: var(--yellow);
+  box-shadow: 0 2px 0 #041026;
+}
+body.holiday #controller::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(20 * var(--unit));
+  pointer-events: none;
+  opacity: 0.9;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 40'%3E%3Cpath d='M0 3Q40 24 80 10T160 3' fill='none' stroke='%232f7d58' stroke-width='3'/%3E%3Cg%3E%3Cellipse cx='16' cy='20' rx='5.5' ry='8' fill='%23ff4e44'/%3E%3Cellipse cx='48' cy='26' rx='5.5' ry='8' fill='%23ffd23c'/%3E%3Cellipse cx='82' cy='20' rx='5.5' ry='8' fill='%2331d67b'/%3E%3Cellipse cx='114' cy='14' rx='5.5' ry='8' fill='%233e9aff'/%3E%3Cellipse cx='144' cy='14' rx='5.5' ry='8' fill='%23ff7ac4'/%3E%3C/g%3E%3C/svg%3E")
+    0 0 / auto 100% repeat-x;
+}
+body.holiday:not([data-phase='lobby']) #controller::after {
+  display: none;
+}
+@keyframes picker-in {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #driverPicker {
+    animation: none;
+  }
+}

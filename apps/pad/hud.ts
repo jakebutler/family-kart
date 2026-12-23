@@ -1,5 +1,6 @@
 import { colors, el, symbols, type Status } from '../../packages/contracts'
-import { drivers, portrait } from '../../packages/contracts/drivers'
+import { crew, pilot } from '../../packages/contracts/crew'
+import { portrait } from '../../packages/contracts/faces'
 import { HZ, rank, type Race } from '../../packages/sim'
 import { CHARGE_FULL, CHARGE_MAX, CHARGE_READY } from '../../packages/sim/skill'
 
@@ -13,7 +14,7 @@ const drift = el('drift')
 const signal = el('signal')
 const bar = el('distanceBar')
 const balloons = Array.from(balloonSlot.children)
-let lastSeat = -1
+let lastLook = -1
 let lastEpoch = -1
 let lastPhase: Status['phase'] | undefined
 
@@ -36,7 +37,7 @@ export function raceHud(state: Status, race: Race, length: number) {
     lives(own.balloons)
     // Only the host picks a Bubble target. The screen offers timing help,
     // never an independent guess about who can be hit.
-    const aim = own.aim === null ? null : drivers[own.aim]
+    const aim = own.aim === null ? null : pilot(own.aim)
     const shield = Math.max(own.shield, own.protection)
     const cue =
       state.finished || state.phase !== 'race'
@@ -129,12 +130,13 @@ export function statusHud(state: Status, connected: boolean) {
   const cup = state.mode === 'cup'
   const heat = 'Race ' + (state.heat || 1) + ' of 3'
   const controller = el('controller')
-  const name = state.driver || drivers[seat].name
+  const name = state.driver || pilot(seat).name
   const result = connected && (finished || phase === 'results')
   const spectating = battle && finished && phase === 'race'
-  if (lastSeat !== seat) {
+  const look = crew[seat]
+  if (lastLook !== look) {
     portraitSlot.innerHTML = portrait(seat)
-    lastSeat = seat
+    lastLook = look
   }
   const leavingGrid = lastPhase === 'countdown' && state.phase === 'race'
   if ((!leavingGrid && lastEpoch !== state.epoch) || result || !connected) {
@@ -156,7 +158,7 @@ export function statusHud(state: Status, connected: boolean) {
   const id = el('identity')
   id.setAttribute(
     'aria-label',
-    name + ', Player ' + (seat + 1) + ', ' + drivers[seat].kart,
+    name + ', Player ' + (seat + 1) + ', ' + pilot(seat).kart,
   )
   controller.style.setProperty('--color', colors[seat])
   controller.dataset.mode = state.mode || 'race'
