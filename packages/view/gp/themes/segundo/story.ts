@@ -19,7 +19,11 @@ export function watch(karts: readonly GpKart[], tick: number, lap: number) {
   if (tick < last || lap < 3) began = -1
   last = tick
   if (began >= 0 || lap < 3) return
-  if (karts.some((k) => k.lap > 3 || (k.lap === 3 && k.wrapS > START && k.wrapS < 1290)))
+  if (
+    karts.some(
+      (k) => k.lap > 3 || (k.lap === 3 && k.wrapS > START && k.wrapS < 1290),
+    )
+  )
     began = tick
 }
 

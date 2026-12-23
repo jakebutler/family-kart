@@ -61,7 +61,8 @@ export function gull(far: boolean) {
     b.box('#e5702e', 0, 0.36, -1.95, 0.22, 0.1, 0.7, { x: 0.24 })
     eyes(b, 0.28, 0.76, -1.6, 0.17)
     cap(b, 0, 0.94, -1.35, 0.42)
-    for (const s of [-1, 1]) b.box('#ffa62e', s * 0.24, -0.6, 0.7, 0.12, 0.1, 0.9)
+    for (const s of [-1, 1])
+      b.box('#ffa62e', s * 0.24, -0.6, 0.7, 0.12, 0.1, 0.9)
   })
   body.name = 'body'
   for (const s of [-1, 1]) {
@@ -97,8 +98,30 @@ export function swimmer(far: boolean) {
     // Goggles on an orange strap.
     b.tube(C.orange, 0, 0.18, -1.74, 0.62, 0, 0.18, -1.6, 0.62, n)
     for (const s of [-1, 1]) {
-      b.tube(C.yellow, s * 0.24, 0.32, -2.06, 0.26, s * 0.3, 0.36, -2.3, 0.24, 8)
-      b.tube('#8fe9f0', s * 0.3, 0.36, -2.3, 0.2, s * 0.31, 0.37, -2.33, 0.18, 8)
+      b.tube(
+        C.yellow,
+        s * 0.24,
+        0.32,
+        -2.06,
+        0.26,
+        s * 0.3,
+        0.36,
+        -2.3,
+        0.24,
+        8,
+      )
+      b.tube(
+        '#8fe9f0',
+        s * 0.3,
+        0.36,
+        -2.3,
+        0.2,
+        s * 0.31,
+        0.37,
+        -2.33,
+        0.18,
+        8,
+      )
       if (!far)
         for (let k = 0; k < 3; k++)
           b.box('#fff3dc', s * 0.6, -0.06 - k * 0.1, -2.36, 0.7, 0.03, 0.03, {
@@ -314,8 +337,30 @@ export function octopus(b: Bag, far: boolean) {
     const [c, s] = [Math.cos(a), Math.sin(a)]
     b.sway = 0.14
     b.phase = i / 8
-    b.tube('#e0603f', c * 0.7, 0.9, s * 0.7, 0.42, c * 1.9, 0.2, s * 1.9, 0.32, 6)
-    b.tube('#e0603f', c * 1.9, 0.2, s * 1.9, 0.32, c * 2.9, 0.7, s * 2.9, 0.16, 6)
+    b.tube(
+      '#e0603f',
+      c * 0.7,
+      0.9,
+      s * 0.7,
+      0.42,
+      c * 1.9,
+      0.2,
+      s * 1.9,
+      0.32,
+      6,
+    )
+    b.tube(
+      '#e0603f',
+      c * 1.9,
+      0.2,
+      s * 1.9,
+      0.32,
+      c * 2.9,
+      0.7,
+      s * 2.9,
+      0.16,
+      6,
+    )
     if (i % 2 === 0)
       b.box('#fff3dc', c * 3, 1.1, s * 3, 0.7, 0.44, 0.06, { y: a })
   }
@@ -347,4 +392,3 @@ export function butterfly(parent: T.Object3D, i: number) {
     }).name = s < 0 ? 'l' : 'r'
   return g
 }
-

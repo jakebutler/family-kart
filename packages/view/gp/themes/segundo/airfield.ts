@@ -135,7 +135,16 @@ function lights(stage: Stage) {
       b.box('#f4f1e6', 0, h, 0, 9, 0.3, 0.4)
       b.glow = 1
       for (let i = 0; i < (far ? 3 : 7); i++)
-        b.lump('#fff3c4', (i / (far ? 2 : 6) - 0.5) * 8.4, h + 0.4, 0, 0.36, 0.36, 0.36, i)
+        b.lump(
+          '#fff3c4',
+          (i / (far ? 2 : 6) - 0.5) * 8.4,
+          h + 0.4,
+          0,
+          0.36,
+          0.36,
+          0.36,
+          i,
+        )
       b.glow = 0
     })
   }
@@ -228,16 +237,7 @@ export function shed(b: Bag, far: boolean, base: number) {
     )
     const [cx, cy] = inner[i]
     const [ex, ey] = inner[i + 1]
-    b.box(
-      '#262b34',
-      (cx + ex) / 2,
-      (cy + ey) / 2,
-      0.7,
-      len + 0.2,
-      0.9,
-      0.9,
-      z,
-    )
+    b.box('#262b34', (cx + ex) / 2, (cy + ey) / 2, 0.7, len + 0.2, 0.9, 0.9, z)
     if (far) continue
     b.glow = 1
     b.lump('#fff0b0', cx, cy, 1.4, 0.34, 0.34, 0.3, i)
@@ -267,7 +267,13 @@ export function shed(b: Bag, far: boolean, base: number) {
       const a = (Math.PI * i) / 8
       const at = (r: number, o: number) =>
         [Math.cos(a + o) * r, 3.4 + Math.sin(a + o) * r] as const
-      plate(b, '#ff8b3d', [at(14, -0.07), at(14, 0.07), at(16.6, 0)], -d - 0.2, -d)
+      plate(
+        b,
+        '#ff8b3d',
+        [at(14, -0.07), at(14, 0.07), at(16.6, 0)],
+        -d - 0.2,
+        -d,
+      )
     }
   for (let i = 0; i < 3; i++) {
     const m = far ? 6 : 14
@@ -309,8 +315,12 @@ function sheds(stage: Stage) {
     const x0 = at.x - 21
     const x1 = at.x + 21
     const [lo, hi] = [Math.min(z0, z1), Math.max(z0, z1)]
-    pave(stage, [x0, lo, x1, hi], FIELD + 0.13, 9, (_x, _z, i, j) =>
-      ['#6b727c', '#666d77'][(i + j) % 2],
+    pave(
+      stage,
+      [x0, lo, x1, hi],
+      FIELD + 0.13,
+      9,
+      (_x, _z, i, j) => ['#6b727c', '#666d77'][(i + j) % 2],
     )
     if (side < 0) {
       // Its bank above the town.
@@ -335,7 +345,15 @@ function sheds(stage: Stage) {
         0.5,
       )
   }
-  const word = (text: string, x: number, y: number, z: number, yaw: number, w: number, h: number) =>
+  const word = (
+    text: string,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    w: number,
+    h: number,
+  ) =>
     stage.signs.add(
       text,
       {
@@ -430,7 +448,20 @@ function sides(stage: Stage) {
       ],
       far ? 8 : 16,
     )
-    lathe(b, '#c9d2d9', 0, 7, 0, [[5.7, 2.8], [5.3, 2.7], [2.9, 1.1], [0, 0.4]], far ? 8 : 16)
+    lathe(
+      b,
+      '#c9d2d9',
+      0,
+      7,
+      0,
+      [
+        [5.7, 2.8],
+        [5.3, 2.7],
+        [2.9, 1.1],
+        [0, 0.4],
+      ],
+      far ? 8 : 16,
+    )
     b.tube(C.orange, 0, 7.4, 0, 0.12, 0, 11, 0, 0.12, 4)
     b.glow = 1
     b.lump('#ff4636', 0, 11.2, 0, 0.4, 0.4, 0.4, 1)
@@ -512,7 +543,8 @@ export function crew(b: Bag, far: boolean, seed: number) {
     b.box('#e2b48a', 0, 1.74, 0, 0.4, 0.42, 0.4)
     b.box('#ff8b3d', 0, 1.98, 0, 0.5, 0.16, 0.5)
     // Ear defenders.
-    for (const s of [-1, 1]) b.box('#e5382f', s * 0.24, 1.74, 0, 0.12, 0.26, 0.26)
+    for (const s of [-1, 1])
+      b.box('#e5382f', s * 0.24, 1.74, 0, 0.12, 0.26, 0.26)
   }
   for (const s of [-1, 1]) {
     b.box('#ffd21f', s * 0.5, 1.7, 0, 0.16, 0.8, 0.16, { z: -s * 0.7 })
@@ -533,12 +565,30 @@ function fireTruck(b: Bag, far: boolean) {
   b.glow = 0
   for (const z of far ? [-2.4, 2.4] : [-3, -1.2, 2.6])
     for (const x of [-1.3, 1.3])
-      b.tube('#20262f', x - 0.25, 0.7, z, 0.7, x + 0.25, 0.7, z, 0.7, far ? 6 : 9)
+      b.tube(
+        '#20262f',
+        x - 0.25,
+        0.7,
+        z,
+        0.7,
+        x + 0.25,
+        0.7,
+        z,
+        0.7,
+        far ? 6 : 9,
+      )
 }
 
 /** Planes at rest, each in a place that somebody drives past. */
 function guests(stage: Stage) {
-  const put = (x: number, z: number, turn: number, n: number, y = FIELD, scale = 1) => {
+  const put = (
+    x: number,
+    z: number,
+    turn: number,
+    n: number,
+    y = FIELD,
+    scale = 1,
+  ) => {
     stage.stand(
       { ...anywhere(stage, x, y, z), yaw: (turn * Math.PI) / 180 },
       (b, far) => parked(b, far, FLEET[n]),
@@ -571,8 +621,10 @@ function masts(stage: Stage) {
       b.tube('#dfe5ea', 0, -0.3, 0, 0.36, 0, 17, 0, 0.18, far ? 4 : 7)
       b.box('#5b6675', 0, 17, 0, 4.6, 0.5, 0.8)
       b.glow = 1
-      for (const s of [-1.6, 0, 1.6]) b.box('#fff6d8', s, 16.7, 0.5, 1.2, 0.8, 0.3)
-      for (const s of [-1.6, 0, 1.6]) b.box('#fff6d8', s, 16.7, -0.5, 1.2, 0.8, 0.3)
+      for (const s of [-1.6, 0, 1.6])
+        b.box('#fff6d8', s, 16.7, 0.5, 1.2, 0.8, 0.3)
+      for (const s of [-1.6, 0, 1.6])
+        b.box('#fff6d8', s, 16.7, -0.5, 1.2, 0.8, 0.3)
       b.glow = 0
     })
   }

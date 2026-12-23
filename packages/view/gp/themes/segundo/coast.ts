@@ -91,9 +91,8 @@ function oldStreets(stage: Stage) {
         if (near < 9) continue
         const at = onBed(stage, x, z)
         if ((m + n) % 3 === 2) {
-          stage.stand(
-            { ...at, yaw: yaw + (side * Math.PI) / 2 },
-            (bag, far) => streetLamp(bag, far, '#5b6675', 6.4, 1.8),
+          stage.stand({ ...at, yaw: yaw + (side * Math.PI) / 2 }, (bag, far) =>
+            streetLamp(bag, far, '#5b6675', 6.4, 1.8),
           )
           stage.lamp(at, '#ffc27a', 17, 1.1, 5.6)
           const house = onBed(
@@ -123,7 +122,8 @@ function oldStreets(stage: Stage) {
         b.box(i % 2 ? C.orange : '#ffffff', -3.5 + i, 1.3, 0, 1, 0.6, 0.16)
       for (const x1 of [-3, 3]) b.box('#5b6675', x1, 0.6, 0, 0.16, 1.4, 0.7)
       b.glow = 1
-      for (const x1 of [-3.4, 3.4]) b.lump('#ff8a1f', x1, 1.9, 0, 0.26, 0.3, 0.26, 1)
+      for (const x1 of [-3.4, 3.4])
+        b.lump('#ff8a1f', x1, 1.9, 0, 0.26, 0.3, 0.26, 1)
       b.glow = 0
     })
 }
@@ -159,9 +159,14 @@ function towels(stage: Stage) {
     const z = -29 + (4 - j) * unit
     const q = onBed(stage, x, z)
     const slope = Math.atan2(bed(x + 0.9, z) - bed(x - 0.9, z), 1.8)
-    const c = ['#e5382f', '#2f7fd0', '#ffc42e', '#1fa7a0', '#ff6fa0', '#ff7a2f'][
-      n % 6
-    ]
+    const c = [
+      '#e5382f',
+      '#2f7fd0',
+      '#ffc42e',
+      '#1fa7a0',
+      '#ff6fa0',
+      '#ff7a2f',
+    ][n % 6]
     stage.plot.both(q.s, (b) => {
       b.place(q.x, q.y + 0.28, q.z, 0)
       b.box(c, 0, 0, 0, unit * 0.94, 0.12, unit * 0.9, { z: slope })
@@ -177,10 +182,19 @@ function sandFence(b: Bag, far: boolean, long: number, seed: number) {
   b.kind = KIND.wood
   for (let i = 0; i <= n; i++) {
     const x = (i / n - 0.5) * long
-    b.box('#b98f5e', x, 0.6, 0, far ? 0.3 : 0.16, 1.4 + hash(seed + i) * 0.4, 0.06, {
-      z: (hash(seed + i * 3) - 0.5) * 0.24,
-      x: 0.12,
-    })
+    b.box(
+      '#b98f5e',
+      x,
+      0.6,
+      0,
+      far ? 0.3 : 0.16,
+      1.4 + hash(seed + i) * 0.4,
+      0.06,
+      {
+        z: (hash(seed + i * 3) - 0.5) * 0.24,
+        x: 0.12,
+      },
+    )
   }
   b.box('#a07a4c', 0, 0.9, 0, long, 0.07, 0.05)
   b.kind = KIND.plain
@@ -225,7 +239,7 @@ export function icePlant(b: Bag, far: boolean, seed: number, size = 1) {
     )
     if (!far)
       b.cone(
-        ['#ff5fae', '#ff8fd0', '#ffd23f'][(i + seed) % 3 | 0],
+        ['#ff5fae', '#ff8fd0', '#ffd23f'][((i + seed) % 3) | 0],
         Math.cos(a + 0.4) * r,
         0.5,
         Math.sin(a + 0.4) * r,
@@ -440,12 +454,7 @@ function party(stage: Stage, x: number, z: number, seed: number) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + 0.4
       const r = 2.5
-      b.place(
-        at.x + Math.sin(a) * r,
-        at.y,
-        at.z + Math.cos(a) * r,
-        Math.PI - a,
-      )
+      b.place(at.x + Math.sin(a) * r, at.y, at.z + Math.cos(a) * r, Math.PI - a)
       b.kind = KIND.wood
       if (i % 2) b.tube('#8a6240', -0.8, 0.24, 0, 0.26, 0.8, 0.24, 0, 0.26, 6)
       b.kind = KIND.plain
@@ -456,12 +465,15 @@ function party(stage: Stage, x: number, z: number, seed: number) {
 }
 
 function volleyball(b: Bag, far: boolean) {
-  for (const x of [-4.4, 4.4]) b.tube('#e5382f', x, -0.2, 0, 0.12, x, 2.9, 0, 0.12, 5)
+  for (const x of [-4.4, 4.4])
+    b.tube('#e5382f', x, -0.2, 0, 0.12, x, 2.9, 0, 0.12, 5)
   b.box('#ffffff', 0, 2.8, 0, 8.8, 0.12, 0.05)
   b.box('#ffffff', 0, 2, 0, 8.8, 0.06, 0.05)
   if (!far) {
-    for (let i = 0; i < 18; i++) b.box('#ffffff', -4.2 + i * 0.5, 2.4, 0, 0.03, 0.8, 0.03)
-    for (let i = 1; i < 3; i++) b.box('#ffffff', 0, 2 + i * 0.26, 0, 8.8, 0.03, 0.03)
+    for (let i = 0; i < 18; i++)
+      b.box('#ffffff', -4.2 + i * 0.5, 2.4, 0, 0.03, 0.8, 0.03)
+    for (let i = 1; i < 3; i++)
+      b.box('#ffffff', 0, 2 + i * 0.26, 0, 8.8, 0.03, 0.03)
   }
   for (const [x, z] of [
     [-2, 2.4],
@@ -489,8 +501,36 @@ function sandCastle(b: Bag, far: boolean) {
     [-2.5, 1.7, 2.8],
     [2.5, 1.7, 2.8],
   ])
-    lathe(b, c, x, 0, z, [[0.9, 0], [0.76, h], [0.95, h + 0.1], [0.95, h + 0.5], [0.02, h + 1.6]], n)
-  lathe(b, '#ecd6a4', 0, 1, 0, [[0.9, 0], [0.6, 3.6], [1.5, 4.4], [1.6, 5.2], [0.4, 5.7]], n)
+    lathe(
+      b,
+      c,
+      x,
+      0,
+      z,
+      [
+        [0.9, 0],
+        [0.76, h],
+        [0.95, h + 0.1],
+        [0.95, h + 0.5],
+        [0.02, h + 1.6],
+      ],
+      n,
+    )
+  lathe(
+    b,
+    '#ecd6a4',
+    0,
+    1,
+    0,
+    [
+      [0.9, 0],
+      [0.6, 3.6],
+      [1.5, 4.4],
+      [1.6, 5.2],
+      [0.4, 5.7],
+    ],
+    n,
+  )
   b.kind = KIND.plain
   b.box('#5b4632', 0, 0.8, 1.74, 1, 1.4, 0.06)
   b.tube('#e8edf2', 0, 5.6, 0, 0.05, 0, 7.4, 0, 0.04, 4)
@@ -504,13 +544,21 @@ function sunbathers(stage: Stage) {
   const spots: [number, number, number][] = []
   for (let i = 0; i < 26; i++)
     spots.push([1026 + i * 4.3, 17 + hash(i * 3.7) * 10, i])
-  for (let i = 0; i < 9; i++) spots.push([762 + i * 3.6, -20 - hash(i * 2.7) * 9, i + 40])
+  for (let i = 0; i < 9; i++)
+    spots.push([762 + i * 3.6, -20 - hash(i * 2.7) * 9, i + 40])
   for (const [s, lat, i] of spots) {
     const q = stage.site(s, lat)
     const at = onBed(stage, q.x, q.z, hash(i) * 6)
     if (at.y < 0.35 || stage.land.nearest(at.x, at.z).d < 3.4) continue
     if (s > 1080 && s < 1100 && lat < 24) continue
-    const hue = ['#e5382f', '#ffc42e', '#1fa7a0', '#ff6fa0', '#2f7fd0', '#ff7a2f'][i % 6]
+    const hue = [
+      '#e5382f',
+      '#ffc42e',
+      '#1fa7a0',
+      '#ff6fa0',
+      '#2f7fd0',
+      '#ff7a2f',
+    ][i % 6]
     stage.stand(at, (b, far) => {
       if (i % 3) umbrella(b, far, hue)
       b.box(hue, 1.6, 0.06, 0.6, 1, 0.1, 2.2)
@@ -559,16 +607,26 @@ function camper(b: Bag, far: boolean, color: string, seed: number) {
   )
   b.rework(from, (v) => v.set(v.y, 1.75 + v.z * 1.02, v.x))
   b.kind = KIND.plain
-  for (const z of [-1.1, 1.1]) b.tube(C.ink, -0.3, 0.46, z, 0.46, 0.5, 0.46, z, 0.46, 8)
+  for (const z of [-1.1, 1.1])
+    b.tube(C.ink, -0.3, 0.46, z, 0.46, 0.5, 0.46, z, 0.46, 8)
   b.glow = 0.7
   b.box('#ffd98a', -1.6, 2.1, 1.28, 1.1, 0.7, 0.1)
   b.box('#ffd98a', 1.7, 2.1, 1.28, 0.9, 0.7, 0.1)
   b.glow = 0
   b.box(color, 0.2, 1.6, 1.3, 0.9, 2, 0.08)
   for (let i = 0; i < 6; i++)
-    b.box(i % 2 ? color : '#ffffff', -2.1 + i * 0.84, 2.95, 2.4, 0.84, 0.08, 2.4, {
-      x: 0.2,
-    })
+    b.box(
+      i % 2 ? color : '#ffffff',
+      -2.1 + i * 0.84,
+      2.95,
+      2.4,
+      0.84,
+      0.08,
+      2.4,
+      {
+        x: 0.2,
+      },
+    )
   for (const x of [-2.4, 2.4]) b.box('#e8edf2', x, 1.3, 3.5, 0.08, 2.8, 0.08)
   if (far) return
   fan(b, -0.8, 0, 2.6, seed, far)
@@ -578,7 +636,13 @@ function camper(b: Bag, far: boolean, color: string, seed: number) {
 }
 
 /** Narrow houses of glass and stucco that all want to see the sea. */
-function beachHouse(b: Bag, far: boolean, wall: string, trim: string, seed: number) {
+function beachHouse(
+  b: Bag,
+  far: boolean,
+  wall: string,
+  trim: string,
+  seed: number,
+) {
   const w = 7.4
   b.kind = KIND.stucco
   b.box(wall, 0, 4.4, -4, w, 10.4, 9)
@@ -603,8 +667,10 @@ function beachHouse(b: Bag, far: boolean, wall: string, trim: string, seed: numb
     b.kind = KIND.plain
     if (f && !far) {
       b.box(trim, 0, y + 0.8, 2, w, 0.08, 0.08)
-      for (let i = 0; i < 9; i++) b.box(trim, -3.6 + i * 0.9, y + 0.4, 2, 0.06, 0.9, 0.06)
-      if ((seed + f) % 3 === 1) fan(b, (seed % 3) - 1, y - 0.1, 1.3, seed * 3 + f, far)
+      for (let i = 0; i < 9; i++)
+        b.box(trim, -3.6 + i * 0.9, y + 0.4, 2, 0.06, 0.9, 0.06)
+      if ((seed + f) % 3 === 1)
+        fan(b, (seed % 3) - 1, y - 0.1, 1.3, seed * 3 + f, far)
     }
   }
 }
@@ -614,7 +680,21 @@ function cyclist(b: Bag, far: boolean, color: string) {
   const n = far ? 6 : 10
   for (const z of [-0.8, 0.8]) {
     const from = b.pos.length
-    lathe(b, '#20262f', 0, -0.07, 0, [[0.44, 0], [0.5, 0.07], [0.44, 0.14], [0.36, 0.07], [0.44, 0]], n)
+    lathe(
+      b,
+      '#20262f',
+      0,
+      -0.07,
+      0,
+      [
+        [0.44, 0],
+        [0.5, 0.07],
+        [0.44, 0.14],
+        [0.36, 0.07],
+        [0.44, 0],
+      ],
+      n,
+    )
     b.rework(from, (v) => v.set(v.y, v.x + 0.5, v.z + z))
   }
   b.tube(color, 0, 0.5, 0.8, 0.05, 0, 1.1, 0.2, 0.05, 4)
@@ -635,7 +715,8 @@ function strand(stage: Stage) {
       [-90, 65],
     ],
     4.4,
-    (k, l) => (l === 0 && k % 3 === 0 ? '#ffe08a' : k % 2 ? '#cfc9bb' : '#d8d2c4'),
+    (k, l) =>
+      l === 0 && k % 3 === 0 ? '#ffe08a' : k % 2 ? '#cfc9bb' : '#d8d2c4',
   )
   const house: [number, number, string, string][] = [
     [-150, 49, '#f7f4ec', '#1fa7a0'],
@@ -648,7 +729,9 @@ function strand(stage: Stage) {
   house.forEach(([x, z, wall, trim], i) => {
     const at = onBed(stage, x, z + 4)
     // The front looks south, over the road.
-    stage.stand({ ...at, yaw: Math.PI }, (b, far) => beachHouse(b, far, wall, trim, i + 2))
+    stage.stand({ ...at, yaw: Math.PI }, (b, far) =>
+      beachHouse(b, far, wall, trim, i + 2),
+    )
     stage.land.cast(x, z, 6, 6, 0.3)
     stage.lamps.add(x, at.y + 4, z + 9, '#ffd9a0', 11, 0.9)
   })
@@ -658,7 +741,9 @@ function strand(stage: Stage) {
     [-137, '#1fa7a0'],
     [-104, '#ff6fa0'],
   ] as const)
-    stage.stand(onBed(stage, x, 64, Math.PI / 2), (b, far) => cyclist(b, far, color))
+    stage.stand(onBed(stage, x, 64, Math.PI / 2), (b, far) =>
+      cyclist(b, far, color),
+    )
   const vans: [number, number, string][] = [
     [-212, 47, '#e5382f'],
     [-203, 45, '#1fa7a0'],
@@ -696,13 +781,17 @@ function strand(stage: Stage) {
     [-96, 68],
     [-198, 66],
   ])
-    stage.stand(onBed(stage, x, z), (b, far) => palm(b, far, 8 + hash(x) * 5, -x | 0))
+    stage.stand(onBed(stage, x, z), (b, far) =>
+      palm(b, far, 8 + hash(x) * 5, -x | 0),
+    )
 }
 
 function beach(stage: Stage) {
   sunbathers(stage)
   const tower = stage.site(1092, 19.5)
-  stage.stand({ ...onBed(stage, tower.x, tower.z), yaw: 0 }, (b, far) => guardTower(b, far))
+  stage.stand({ ...onBed(stage, tower.x, tower.z), yaw: 0 }, (b, far) =>
+    guardTower(b, far),
+  )
   stage.lamp(tower, '#ffe2a0', 12, 1, 5)
   const two = onBed(stage, -262, -64, 2.4)
   stage.stand(two, (b, far) => guardTower(b, far))
@@ -734,22 +823,49 @@ function beach(stage: Stage) {
     [1072, 15.6, 4],
   ])
     crowd(stage, s, lat, n)
-  stage.notice(1030, -14.6, 'WELCOME ASHORE. WIPE YOUR FEET.', 7.4, 1.7, {
-    slim: true, back: '#fff3dc',
-    edge: C.teal,
-    ink: C.deep,
-  }, 3.4)
-  stage.notice(1070, 14.6, 'NO LIFEGUARD ON DUTY. HE IS RACING.', 7, 1.6, {
-    slim: true, back: '#ffc42e',
-    edge: C.ink,
-    ink: C.ink,
-  }, 3.2)
-  stage.notice(1096, -14.8, 'FIRE PITS: MARSHMALLOWS FIRST', 6.6, 1.5, {
-    slim: true, back: '#5b2433',
-    edge: '#ff9a4a',
-    ink: '#ffd98a',
-    lit: true,
-  }, 3.2)
+  stage.notice(
+    1030,
+    -14.6,
+    'WELCOME ASHORE. WIPE YOUR FEET.',
+    7.4,
+    1.7,
+    {
+      slim: true,
+      back: '#fff3dc',
+      edge: C.teal,
+      ink: C.deep,
+    },
+    3.4,
+  )
+  stage.notice(
+    1070,
+    14.6,
+    'NO LIFEGUARD ON DUTY. HE IS RACING.',
+    7,
+    1.6,
+    {
+      slim: true,
+      back: '#ffc42e',
+      edge: C.ink,
+      ink: C.ink,
+    },
+    3.2,
+  )
+  stage.notice(
+    1096,
+    -14.8,
+    'FIRE PITS: MARSHMALLOWS FIRST',
+    6.6,
+    1.5,
+    {
+      slim: true,
+      back: '#5b2433',
+      edge: '#ff9a4a',
+      ink: '#ffd98a',
+      lit: true,
+    },
+    3.2,
+  )
 }
 
 // ---- At sea -----------------------------------------------------------------
@@ -770,19 +886,31 @@ function pier(stage: Stage) {
       b.kind = KIND.wood
       b.box('#a9764a', 0, y, 0, 8, 0.4, 9)
       b.box('#8f6038', 0, y - 0.5, 0, 6.4, 0.5, 0.6)
-      for (const px of [-2.8, 2.8]) b.tube('#7a5232', px, -9.6, 0, 0.42, px, y, 0, 0.36, far ? 5 : 7)
+      for (const px of [-2.8, 2.8])
+        b.tube('#7a5232', px, -9.6, 0, 0.42, px, y, 0, 0.36, far ? 5 : 7)
       if (!far) b.box('#7a5232', 0, 2.6, 0, 7.6, 0.3, 0.3, { z: 0.9 })
       for (const px of [-3.8, 3.8]) {
         b.box('#fffaf0', px, y + 1.1, 0, 0.14, 0.14, 9)
         b.box('#fffaf0', px, y + 0.65, 0, 0.1, 0.1, 9)
-        for (const pz of far ? [0] : [-3, 0, 3]) b.box('#fffaf0', px, y + 0.6, pz, 0.14, 1.2, 0.14)
+        for (const pz of far ? [0] : [-3, 0, 3])
+          b.box('#fffaf0', px, y + 0.6, pz, 0.14, 1.2, 0.14)
       }
       b.kind = KIND.plain
       if ((d / 9) % 2 < 1) {
         // The pair of round lamps that this pier is known for.
         b.tube('#5b6675', -3.4, y, 0, 0.1, -3.4, y + 3.6, 0, 0.08, 5)
         b.glow = 1
-        ball(b, '#ffdf9a', -3.4, y + 3.9, 0, 0.42, 0.42, far ? 5 : 8, far ? 4 : 6)
+        ball(
+          b,
+          '#ffdf9a',
+          -3.4,
+          y + 3.9,
+          0,
+          0.42,
+          0.42,
+          far ? 5 : 8,
+          far ? 4 : 6,
+        )
         b.glow = 0
       } else if (!far) {
         b.place(x, 0, z, yaw + (d % 4 < 2 ? 1.4 : -1.7))
@@ -797,22 +925,99 @@ function pier(stage: Stage) {
     const n = far ? 8 : 12
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2
-      b.tube('#7a5232', Math.cos(a) * 9, -9.8, Math.sin(a) * 9, 0.5, Math.cos(a) * 9, y, Math.sin(a) * 9, 0.44, 5)
+      b.tube(
+        '#7a5232',
+        Math.cos(a) * 9,
+        -9.8,
+        Math.sin(a) * 9,
+        0.5,
+        Math.cos(a) * 9,
+        y,
+        Math.sin(a) * 9,
+        0.44,
+        5,
+      )
     }
-    lathe(b, '#a9764a', 0, y - 0.6, 0, [[12, 0], [12, 0.8], [0.1, 0.84]], n)
-    lathe(b, '#fffaf0', 0, y, 0, [[7.4, 0], [7.4, 4.2]], n)
+    lathe(
+      b,
+      '#a9764a',
+      0,
+      y - 0.6,
+      0,
+      [
+        [12, 0],
+        [12, 0.8],
+        [0.1, 0.84],
+      ],
+      n,
+    )
+    lathe(
+      b,
+      '#fffaf0',
+      0,
+      y,
+      0,
+      [
+        [7.4, 0],
+        [7.4, 4.2],
+      ],
+      n,
+    )
     b.kind = KIND.glass
     for (let i = 0; i < n; i++) {
       const a = ((i + 0.5) / n) * Math.PI * 2
       b.phase = hash(i)
-      b.box('#ffd98a', Math.cos(a) * 7.2, y + 2.3, Math.sin(a) * 7.2, 0.3, 2, 2.4, { y: -a })
+      b.box(
+        '#ffd98a',
+        Math.cos(a) * 7.2,
+        y + 2.3,
+        Math.sin(a) * 7.2,
+        0.3,
+        2,
+        2.4,
+        { y: -a },
+      )
     }
     b.phase = 0
     b.kind = KIND.tile
-    lathe(b, (_, k) => (k % 2 ? '#d9551f' : '#c8492f'), 0, y + 4, 0, [[8.6, 0], [3, 3.2], [3, 4.2]], n)
+    lathe(
+      b,
+      (_, k) => (k % 2 ? '#d9551f' : '#c8492f'),
+      0,
+      y + 4,
+      0,
+      [
+        [8.6, 0],
+        [3, 3.2],
+        [3, 4.2],
+      ],
+      n,
+    )
     b.kind = KIND.plain
-    lathe(b, '#fffaf0', 0, y + 8, 0, [[2.8, 0], [2.8, 1.6]], n)
-    lathe(b, '#d9551f', 0, y + 9.6, 0, [[3.4, 0], [0.1, 2.6]], n)
+    lathe(
+      b,
+      '#fffaf0',
+      0,
+      y + 8,
+      0,
+      [
+        [2.8, 0],
+        [2.8, 1.6],
+      ],
+      n,
+    )
+    lathe(
+      b,
+      '#d9551f',
+      0,
+      y + 9.6,
+      0,
+      [
+        [3.4, 0],
+        [0.1, 2.6],
+      ],
+      n,
+    )
     b.tube('#e8edf2', 0, y + 12, 0, 0.1, 0, y + 16, 0, 0.06, 4)
     b.glow = 1
     b.lump('#ff4636', 0, y + 16.2, 0, 0.4, 0.4, 0.4, 1)
@@ -843,11 +1048,8 @@ function tanker(b: Bag, far: boolean) {
     [40, 4.8, 3.4, 3],
   ]
   b.kind = KIND.gloss
-  hull(
-    b,
-    rings,
-    far ? 10 : 18,
-    (_, a) => (Math.sin(a) > 0.3 ? null : Math.sin(a) > -0.16 ? '#20406b' : '#c8492f'),
+  hull(b, rings, far ? 10 : 18, (_, a) =>
+    Math.sin(a) > 0.3 ? null : Math.sin(a) > -0.16 ? '#20406b' : '#c8492f',
   )
   // Straight sides above the waterline.
   const deck = 6.4
@@ -884,7 +1086,8 @@ function tanker(b: Bag, far: boolean) {
   b.box('#fffaf0', 0, 16.4, 25.6, 15, 2, 6)
   b.kind = KIND.glass
   b.box('#ffd98a', 0, 16.6, 22.5, 14, 1.2, 0.2)
-  for (let f = 0; f < 3; f++) b.box('#ffd98a', 0, 9 + f * 2.4, 22.4, 10, 0.9, 0.2)
+  for (let f = 0; f < 3; f++)
+    b.box('#ffd98a', 0, 9 + f * 2.4, 22.4, 10, 0.9, 0.2)
   b.kind = KIND.plain
   b.tube(C.orange, 0, 15, 31, 1.8, 0, 22, 31.6, 1.6, far ? 6 : 10)
   b.tube(C.ink, 0, 22, 31.6, 1.7, 0, 23, 31.7, 1.7, far ? 6 : 10)
@@ -898,16 +1101,50 @@ function tanker(b: Bag, far: boolean) {
       b.tube('#d9a05f', 2, deck + 0.5, z, 0.3, 2, deck + 0.5, z + 3.4, 0.3, 5)
     }
   b.glow = 1
-  for (let i = 0; i < 8; i++) b.lump('#ffe2a0', 0, deck + 7.6 - Math.abs(i - 3.5) * 0.2, -26 + i * 6.4, 0.4, 0.4, 0.4, i)
+  for (let i = 0; i < 8; i++)
+    b.lump(
+      '#ffe2a0',
+      0,
+      deck + 7.6 - Math.abs(i - 3.5) * 0.2,
+      -26 + i * 6.4,
+      0.4,
+      0.4,
+      0.4,
+      i,
+    )
   b.glow = 0
 }
 function buoy(b: Bag, far: boolean, color: string) {
   const n = far ? 6 : 10
   b.sway = 0.04
-  lathe(b, color, 0, -0.7, 0, [[0.4, 0], [1.5, 0.5], [1.5, 1.1], [0.9, 1.5]], n)
+  lathe(
+    b,
+    color,
+    0,
+    -0.7,
+    0,
+    [
+      [0.4, 0],
+      [1.5, 0.5],
+      [1.5, 1.1],
+      [0.9, 1.5],
+    ],
+    n,
+  )
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.7
-    b.tube(color, Math.cos(a) * 0.9, 0.7, Math.sin(a) * 0.9, 0.09, Math.cos(a) * 0.3, 3.6, Math.sin(a) * 0.3, 0.07, 4)
+    b.tube(
+      color,
+      Math.cos(a) * 0.9,
+      0.7,
+      Math.sin(a) * 0.9,
+      0.09,
+      Math.cos(a) * 0.3,
+      3.6,
+      Math.sin(a) * 0.3,
+      0.07,
+      4,
+    )
   }
   b.box('#fffaf0', 0, 2.2, 0, 1.2, 0.8, 1.2)
   b.glow = 1
@@ -923,7 +1160,13 @@ function offshore(stage: Stage) {
   stage.lamps.add(ship.x, 14, ship.z, '#ffe2a0', 40, 1.4)
   stage.signs.add(
     'SALAD OIL ONLY',
-    { slim: true, back: '#24508f', edge: '#24508f', ink: '#ffffff', bare: true },
+    {
+      slim: true,
+      back: '#24508f',
+      edge: '#24508f',
+      ink: '#ffffff',
+      bare: true,
+    },
     ship.x + 7.5,
     4.2,
     ship.z + 0.8,
@@ -943,7 +1186,11 @@ function offshore(stage: Stage) {
     [-96, 178, '#ff7a2f', 1.4],
   ]
   for (const [x, z, sail, yaw] of sails)
-    stage.stand(anywhere(stage, x, 0, z, yaw), (b, far) => boat(b, far, '#fffaf0', sail, sail), 2)
+    stage.stand(
+      anywhere(stage, x, 0, z, yaw),
+      (b, far) => boat(b, far, '#fffaf0', sail, sail),
+      2,
+    )
   for (const [s, lat, c] of [
     [818, 21, '#e5382f'],
     [846, -24, '#23b06b'],
@@ -960,7 +1207,8 @@ function offshore(stage: Stage) {
   // The gate to the sea, for those who dive under the last rings.
   const gate = across(stage, 806, -20.6)
   stage.stand({ ...gate, y: 0 }, (b) => {
-    for (const x of [-5.4, 5.4]) b.tube('#7a5232', x, -8, 0, 0.5, x, 8.4, 0, 0.42, 6)
+    for (const x of [-5.4, 5.4])
+      b.tube('#7a5232', x, -8, 0, 0.5, x, 8.4, 0, 0.42, 6)
   })
   stage.signs.add(
     'PACIFIC OCEAN. PLEASE HOLD YOUR BREATH.',
@@ -1013,7 +1261,9 @@ export function seaLion(b: Bag, x: number, y: number, z: number, turn: number) {
     b.box('#14181f', s * 0.36, 2.02, -1.66, 0.08, 0.12, 0.12)
   }
   const [c, s] = [Math.cos(turn), Math.sin(turn)]
-  b.rework(from, (v) => v.set(x + v.x * c - v.z * s, y + v.y, z + v.x * s + v.z * c))
+  b.rework(from, (v) =>
+    v.set(x + v.x * c - v.z * s, y + v.y, z + v.x * s + v.z * c),
+  )
 }
 
 export function coast(stage: Stage) {
@@ -1024,16 +1274,34 @@ export function coast(stage: Stage) {
   beach(stage)
   offshore(stage)
   // A sign for pilots and one for everybody else.
-  stage.notice(700, 19.4, 'BLUE BUTTERFLIES HAVE PRIORITY', 9, 2.2, {
-    slim: true, back: '#ffc42e',
-    edge: '#2f5fd0',
-    ink: '#1f3f9f',
-  }, 5)
-  stage.notice(744, -19.6, 'CAPTAIN GIL: I ALSO DO PARKING', 8, 1.9, {
-    slim: true, back: '#fff3dc',
-    edge: '#e5382f',
-    ink: '#24406b',
-  }, 4.4)
+  stage.notice(
+    700,
+    19.4,
+    'BLUE BUTTERFLIES HAVE PRIORITY',
+    9,
+    2.2,
+    {
+      slim: true,
+      back: '#ffc42e',
+      edge: '#2f5fd0',
+      ink: '#1f3f9f',
+    },
+    5,
+  )
+  stage.notice(
+    744,
+    -19.6,
+    'CAPTAIN GIL: I ALSO DO PARKING',
+    8,
+    1.9,
+    {
+      slim: true,
+      back: '#fff3dc',
+      edge: '#e5382f',
+      ink: '#24406b',
+    },
+    4.4,
+  )
   const look = onBed(stage, -236, -74, 0.6)
   stage.stand(look, (b, far) => car(b, far, '#6fd0c4', 'van'))
 }

@@ -54,11 +54,7 @@ export function inland(x: number, z: number) {
     const [bx, bz] = COAST[i + 1]
     const dx = bx - ax
     const dz = bz - az
-    const u = clamp(
-      ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz),
-      0,
-      1,
-    )
+    const u = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
     const ex = x - ax - dx * u
     const ez = z - az - dz * u
     const d = Math.hypot(ex, ez)
@@ -493,7 +489,14 @@ export function rail(
 
 export const spans: Theme['spans'] = [
   // The boarding ramp, from the apron round to the tail of the jumbo.
-  { s0: 300, s1: SEGUNDO.tail, v0: 300, v1: SEGUNDO.tail, body: 'none', aloft: true },
+  {
+    s0: 300,
+    s1: SEGUNDO.tail,
+    v0: 300,
+    v1: SEGUNDO.tail,
+    body: 'none',
+    aloft: true,
+  },
   // The aisle and the slide out of the nose.
   { s0: SEGUNDO.tail, s1: runway, body: 'none', aloft: true },
 ]

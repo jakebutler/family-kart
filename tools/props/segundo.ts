@@ -24,7 +24,8 @@ const still =
         v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)
         b.vert(v.x, v.y, v.z, c.fromBufferAttribute(col, i))
       }
-      for (let i = 0; i < g.index!.count; i++) b.idx.push(base + g.index!.getX(i))
+      for (let i = 0; i < g.index!.count; i++)
+        b.idx.push(base + g.index!.getX(i))
     })
   }
 

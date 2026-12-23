@@ -225,13 +225,7 @@ export function hull(
       if (!color) continue
       const c = ink(color)
       const at = (a: number, rx: number, ry: number, y: number, z: number) =>
-        b.vert(
-          x + Math.cos(a) * rx,
-          y + Math.sin(a) * ry,
-          z,
-          c,
-          shade(a),
-        )
+        b.vert(x + Math.cos(a) * rx, y + Math.sin(a) * ry, z, c, shade(a))
       const p0 = at(a0, ax, ay, ya, z0)
       const p1 = at(a1, ax, ay, ya, z0)
       const q0 = at(a0, bx, by, yb, z1)

@@ -9,14 +9,42 @@ import { luggage } from './terminal'
 
 const TYRE = '#262b34'
 
-function wheel(b: Bag, far: boolean, x: number, y: number, z: number, r: number, w = 0.3) {
+function wheel(
+  b: Bag,
+  far: boolean,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  w = 0.3,
+) {
   const s = Math.sign(x) || 1
   b.tube(TYRE, x - w / 2, y, z, r, x + w / 2, y, z, r, far ? 7 : 12)
-  if (!far) b.tube('#dfe6ea', x + s * w * 0.4, y, z, r * 0.55, x + s * w * 0.6, y, z, r * 0.4, 8)
+  if (!far)
+    b.tube(
+      '#dfe6ea',
+      x + s * w * 0.4,
+      y,
+      z,
+      r * 0.55,
+      x + s * w * 0.6,
+      y,
+      z,
+      r * 0.4,
+      8,
+    )
 }
 
 /** Whoever drives here has a hat and somewhere to be. */
-function driver(b: Bag, far: boolean, x: number, y: number, z: number, top: string, hat: string) {
+function driver(
+  b: Bag,
+  far: boolean,
+  x: number,
+  y: number,
+  z: number,
+  top: string,
+  hat: string,
+) {
   b.box(top, x, y + 0.45, z, 0.72, 0.9, 0.5)
   b.box('#e2b48a', x, y + 1.2, z, 0.52, 0.56, 0.5)
   b.box(hat, x, y + 1.56, z, 0.62, 0.2, 0.62)
@@ -39,9 +67,11 @@ export function train(far: boolean) {
     b.box(TYRE, 0, 0.52, -1.42, 2, 0.24, 0.3)
     b.box('#20262f', 0, 1.7, 0.86, 1.2, 0.9, 0.2)
     b.glow = 1
-    for (const s of [-1, 1]) b.box('#fff3b8', s * 0.6, 1.24, -1.38, 0.4, 0.26, 0.1)
+    for (const s of [-1, 1])
+      b.box('#fff3b8', s * 0.6, 1.24, -1.38, 0.4, 0.26, 0.1)
     b.glow = 0
-    for (const s of [-1, 1]) b.box('#dfe6ea', s * 0.86, 2.1, 0.96, 0.1, 1.8, 0.1)
+    for (const s of [-1, 1])
+      b.box('#dfe6ea', s * 0.86, 2.1, 0.96, 0.1, 1.8, 0.1)
     b.box('#ffffff', 0, 3.06, 0.3, 2, 0.14, 1.9)
     driver(b, far, 0, 1.2, 0.36, C.teal, C.yellow)
     for (const s of [-1, 1]) {
@@ -89,7 +119,8 @@ export function coffeeTruck(far: boolean) {
     b.box('#9fe0ea', 0, 2.1, -3.44, 1.9, 0.8, 0.08)
     b.box('#ffffff', 0, 1.1, -3.5, 2.34, 0.4, 0.16)
     b.glow = 1
-    for (const s of [-1, 1]) b.box('#fff3b8', s * 0.8, 1.4, -3.5, 0.4, 0.3, 0.12)
+    for (const s of [-1, 1])
+      b.box('#fff3b8', s * 0.8, 1.4, -3.5, 0.4, 0.3, 0.12)
     b.glow = 0
     hull(
       b,
@@ -158,13 +189,25 @@ export function trolley(far: boolean) {
         b.tube(c, x, 2.3, z, 0.05, x, 2.5, z, 0.05, 5)
       })
       for (let i = 0; i < 4; i++)
-        b.tube('#ffffff', 0.66, 1.92 + i * 0.13, 0.3, 0.1, 0.66, 2.06 + i * 0.13, 0.3, 0.13, 6)
+        b.tube(
+          '#ffffff',
+          0.66,
+          1.92 + i * 0.13,
+          0.3,
+          0.1,
+          0.66,
+          2.06 + i * 0.13,
+          0.3,
+          0.13,
+          6,
+        )
     }
     for (const x of [-0.6, 0.6])
       for (const z of [-0.34, 0.34]) wheel(b, true, x, 0.14, z, 0.14, 0.12)
   }).name = 'cart'
   joint(root, 0, 0, 1, (b) => {
-    for (const s of [-1, 1]) b.box('#e2b48a', s * 0.18, 0.36, 0, 0.18, 0.72, 0.2)
+    for (const s of [-1, 1])
+      b.box('#e2b48a', s * 0.18, 0.36, 0, 0.18, 0.72, 0.2)
     b.box('#1fa7a0', 0, 1, 0, 0.72, 0.8, 0.44)
     b.box('#1fa7a0', 0, 1.7, 0, 0.66, 0.8, 0.42)
     b.box(C.orange, 0, 2.06, -0.1, 0.5, 0.18, 0.5)
@@ -197,7 +240,17 @@ export function runaway(far: boolean) {
     b.box('#e5382f', 0.5, -0.7, 0.71, 0.6, 0.4, 0.06, { z: 0.1 })
     b.box('#7a55c4', 1.4, 0.2, 0.1, 0.8, 0.3, 0.3, { z: -0.4 })
     for (const s of [-1, 1]) {
-      ball(b, '#ffffff', s * 0.5, 0.45, -0.7, 0.42, 0.42, far ? 6 : 10, far ? 4 : 6)
+      ball(
+        b,
+        '#ffffff',
+        s * 0.5,
+        0.45,
+        -0.7,
+        0.42,
+        0.42,
+        far ? 6 : 10,
+        far ? 4 : 6,
+      )
       ball(b, '#14181f', s * 0.5, 0.5, -1, 0.2, 0.2, far ? 5 : 8, 4)
     }
     b.box('#5b2433', 0, -0.4, -0.68, 1.2, 0.2, 0.1)
@@ -238,7 +291,15 @@ export function planeTyre(far: boolean) {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2
       for (const s of [-1, 1])
-        b.box('#5b6675', s * 0.54, Math.cos(a) * 0.34, Math.sin(a) * 0.34, 0.06, 0.16, 0.16)
+        b.box(
+          '#5b6675',
+          s * 0.54,
+          Math.cos(a) * 0.34,
+          Math.sin(a) * 0.34,
+          0.06,
+          0.16,
+          0.16,
+        )
     }
   }).name = 'wheel'
   return root
@@ -285,13 +346,17 @@ export function beachBall(far: boolean) {
     const from = b.pos.length
     lathe(
       b,
-      (j, k) => (j === 0 || j === m - 1 ? '#fffaf0' : cs[Math.floor((k / n) * 6) % 6]),
+      (j, k) =>
+        j === 0 || j === m - 1 ? '#fffaf0' : cs[Math.floor((k / n) * 6) % 6],
       0,
       0,
       0,
       Array.from({ length: m + 1 }, (_, j) => {
         const a = (j / m) * Math.PI
-        return [Math.max(0.005, Math.sin(a) * 1.8), -Math.cos(a) * 1.8] as [number, number]
+        return [Math.max(0.005, Math.sin(a) * 1.8), -Math.cos(a) * 1.8] as [
+          number,
+          number,
+        ]
       }),
       n,
     )
@@ -327,10 +392,19 @@ export function stamp(far: boolean) {
     // The hand that holds it: three steel fingers and a long arm.
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2
-      b.box('#aeb9c4', Math.cos(a) * 0.7, 2.6, Math.sin(a) * 0.7, 0.24, 1.3, 0.24, {
-        y: -a,
-        z: 0.24,
-      })
+      b.box(
+        '#aeb9c4',
+        Math.cos(a) * 0.7,
+        2.6,
+        Math.sin(a) * 0.7,
+        0.24,
+        1.3,
+        0.24,
+        {
+          y: -a,
+          z: 0.24,
+        },
+      )
     }
     b.tube('#5b6675', 0, 3.1, 0, 0.8, 0, 3.7, 0, 0.8, n)
     b.tube('#ffc42e', 0, 3.7, 0, 0.34, 0, 14, 0, 0.34, far ? 6 : 10)
@@ -357,14 +431,19 @@ const FONT: Record<string, string> = {
   P: '111101111100100',
   R: '110101110101101',
   S: '111100111001111',
-  T: '111010010010010',
   V: '101101101101010',
   Y: '101101010010010',
   '&': '010100010101011',
 }
 
 /** Letters of little blocks, for things that move and cannot have a sign. */
-export function blockText(b: Bag, text: string, color: string, size: number, z: number) {
+export function blockText(
+  b: Bag,
+  text: string,
+  color: string,
+  size: number,
+  z: number,
+) {
   const wide = text.length * 4 - 1
   ;[...text].forEach((ch, n) => {
     const bits = FONT[ch]
@@ -474,7 +553,20 @@ export function rocket(far: boolean) {
     b.glow = 0.7
     ball(b, '#8fe9f0', 0, 21, -2.2, 1.1, 1.1, far ? 7 : 12, far ? 5 : 7)
     b.glow = 0
-    lathe(b, C.yellow, 0, 35.2, 0, [[0.5, 0], [0.9, 0.6], [0.5, 1.4], [0.01, 1.7]], 8)
+    lathe(
+      b,
+      C.yellow,
+      0,
+      35.2,
+      0,
+      [
+        [0.5, 0],
+        [0.9, 0.6],
+        [0.5, 1.4],
+        [0.01, 1.7],
+      ],
+      8,
+    )
   }).name = 'body'
   return root
 }
@@ -505,7 +597,8 @@ export function cases(far: boolean, count: number) {
         b.box('#e5382f', 0, 0.75, 0, 1.5, 1.5, 1.5)
         b.box('#fff3dc', 0, 0.76, 0, 1.54, 1.52, 0.3)
         b.box('#fff3dc', 0, 0.76, 0, 0.3, 1.52, 1.54)
-        for (const s of [-1, 1]) b.box('#fff3dc', s * 0.3, 1.7, 0, 0.6, 0.36, 0.2, { z: s * 0.5 })
+        for (const s of [-1, 1])
+          b.box('#fff3dc', s * 0.3, 1.7, 0, 0.6, 0.36, 0.2, { z: s * 0.5 })
       } else luggage(b, far, i * 5 + 2, 1.05)
     }).name = `c${i}`
   return root

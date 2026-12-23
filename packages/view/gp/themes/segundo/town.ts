@@ -124,7 +124,18 @@ const cup = (b: Bag, far: boolean, h: number) => {
 }
 const cone = (b: Bag, far: boolean, h: number) => {
   const n = far ? 7 : 12
-  lathe(b, '#e0a860', 0, h, -1.6, [[0.1, 0], [1.3, 3]], n)
+  lathe(
+    b,
+    '#e0a860',
+    0,
+    h,
+    -1.6,
+    [
+      [0.1, 0],
+      [1.3, 3],
+    ],
+    n,
+  )
   for (let i = 0; i < 4; i++)
     lathe(
       b,
@@ -200,7 +211,19 @@ const donut = (b: Bag, far: boolean, h: number) => {
 }
 const letterbox = (b: Bag, far: boolean, h: number) => {
   b.box('#2f7fd0', 0, h + 1, -1.4, 2.2, 2, 1.8)
-  lathe(b, '#2f7fd0', 0, h + 2, -1.4, [[1.2, 0], [1, 0.6], [0.02, 0.9]], far ? 6 : 10)
+  lathe(
+    b,
+    '#2f7fd0',
+    0,
+    h + 2,
+    -1.4,
+    [
+      [1.2, 0],
+      [1, 0.6],
+      [0.02, 0.9],
+    ],
+    far ? 6 : 10,
+  )
   b.box('#ffffff', 0, h + 1.4, -0.46, 1.4, 0.3, 0.1)
   for (const s of [-1, 1])
     plate(
@@ -346,7 +369,18 @@ function shops(stage: Stage) {
     // Pipes of the organ on the roof.
     for (let i = 0; i < 9; i++) {
       const h = 2 + Math.abs(i - 4) * -0.36 + 1.6
-      b.tube('#d9b04a', -3.6 + i * 0.9, 7, -2, 0.34, -3.6 + i * 0.9, 7 + h, -2, 0.34, 7)
+      b.tube(
+        '#d9b04a',
+        -3.6 + i * 0.9,
+        7,
+        -2,
+        0.34,
+        -3.6 + i * 0.9,
+        7 + h,
+        -2,
+        0.34,
+        7,
+      )
     }
   })
 }
@@ -393,8 +427,7 @@ function lounge(b: Bag, far: boolean) {
   b.box('#f7f3e8', 0, 4.4, 1.6, 21, 0.4, 4.2, { z: 0.03 })
   b.box('#ff8b3d', -9.6, 4.14, 1.6, 2, 0.46, 4.3, { z: 0.03 })
   b.box('#ff8b3d', 9.6, 4.72, 1.6, 2, 0.46, 4.3, { z: 0.03 })
-  for (const x of [-8, -3, 3, 8])
-    b.box('#fffaf0', x, 2.4, 3.3, 0.26, 3.8, 0.26)
+  for (const x of [-8, -3, 3, 8]) b.box('#fffaf0', x, 2.4, 3.3, 0.26, 3.8, 0.26)
   for (const x of [-5.6, 5.6]) {
     b.box('#fffaf0', x, 1.5, 3.4, 4.6, 0.14, 0.14)
     if (!far)
@@ -439,8 +472,22 @@ function layover(stage: Stage) {
   const at = stage.site(65, -LINE - 1.6, stage.sample(65).y)
   stage.stand(at, lounge)
   stage.land.cast(at.x, at.z, 11, 5, 0.4)
-  stage.lamp(stage.site(65, -LINE + 2, stage.sample(65).y), '#ff8fc0', 13, 1.7, 5)
-  stage.letter(at, 'LAYOVER LOUNGE', 7.2, 0.9, 12, 2.4, neon('#2a1746', '#ff9ecb'))
+  stage.lamp(
+    stage.site(65, -LINE + 2, stage.sample(65).y),
+    '#ff8fc0',
+    13,
+    1.7,
+    5,
+  )
+  stage.letter(
+    at,
+    'LAYOVER LOUNGE',
+    7.2,
+    0.9,
+    12,
+    2.4,
+    neon('#2a1746', '#ff9ecb'),
+  )
   stage.letter(at, 'STEVE & MARY', 5.2, 3.9, 7, 1, {
     back: '#fff3dc',
     edge: '#d9551f',
@@ -482,7 +529,19 @@ export function island(stage: Stage) {
   )
   stage.stand(across(stage, 64.5, 0, 0.6), (b, far) => {
     b.tube('#dfe5ea', 0, 0, 0, 0.7, 0, 4.4, 0.4, 0.3, far ? 6 : 10)
-    lathe(b, C.teal, 0, 0, 0, [[1.4, 0], [1.2, 0.5], [0.8, 0.8]], far ? 6 : 10)
+    lathe(
+      b,
+      C.teal,
+      0,
+      0,
+      0,
+      [
+        [1.4, 0],
+        [1.2, 0.5],
+        [0.8, 0.8],
+      ],
+      far ? 6 : 10,
+    )
     // A stubby racer with a propeller, nose up toward the airport.
     const from = b.pos.length
     lathe(
@@ -551,9 +610,27 @@ function saucer(b: Bag, far: boolean) {
         Math.sin(turn) * r,
       ] as const
     })
-    pipe(b, '#fffaf0', pts, (u) => 1.7 - Math.sin(u * Math.PI) * 0.8, far ? 4 : 6)
+    pipe(
+      b,
+      '#fffaf0',
+      pts,
+      (u) => 1.7 - Math.sin(u * Math.PI) * 0.8,
+      far ? 4 : 6,
+    )
   }
-  lathe(b, '#e9e4d6', 0, -0.4, 0, [[3.4, 0], [2.4, 3], [2.4, 11]], n)
+  lathe(
+    b,
+    '#e9e4d6',
+    0,
+    -0.4,
+    0,
+    [
+      [3.4, 0],
+      [2.4, 3],
+      [2.4, 11],
+    ],
+    n,
+  )
   lathe(
     b,
     (j) => ['#dfe5ea', C.orange, '#fffaf0', '#fffaf0', '#dfe5ea'][j],
@@ -569,7 +646,18 @@ function saucer(b: Bag, far: boolean) {
     n,
   )
   b.glow = 0.6
-  lathe(b, '#ffe0a0', 0, 13.2, 0, [[9.4, 0], [8.4, 2.2]], n)
+  lathe(
+    b,
+    '#ffe0a0',
+    0,
+    13.2,
+    0,
+    [
+      [9.4, 0],
+      [8.4, 2.2],
+    ],
+    n,
+  )
   b.glow = 0
   lathe(
     b,
@@ -645,7 +733,14 @@ function waterTower(b: Bag, far: boolean) {
 
 /** Streets of bungalows with palms, cars and lawns, as far as the haze. */
 function homes(stage: Stage) {
-  const walls = ['#f0dcb4', '#bfe0d8', '#ffd0b8', '#e8e3f4', '#ffe9a8', '#cfe3b8']
+  const walls = [
+    '#f0dcb4',
+    '#bfe0d8',
+    '#ffd0b8',
+    '#e8e3f4',
+    '#ffe9a8',
+    '#cfe3b8',
+  ]
   const tiles = ['#a24b36', '#5f6f86', '#c8693f', '#7a5a4a']
   const looks: CarLook[] = ['fifties', 'van', 'beetle', 'pickup', 'sedan']
   const lot = (x: number, z: number, turn: number, seed: number) => {
@@ -727,7 +822,9 @@ function kerbside(stage: Stage) {
     [1256, 14.4, 10],
   ]) {
     const at = stage.site(s, lat)
-    stage.stand(at, (b, far) => palm(b, far, tall, Math.round(Math.abs(s + lat))))
+    stage.stand(at, (b, far) =>
+      palm(b, far, tall, Math.round(Math.abs(s + lat))),
+    )
     stage.land.cast(at.x, at.z, 2.6, 8, 0.3)
   }
   for (const [s, side] of [
@@ -807,7 +904,11 @@ function kerbside(stage: Stage) {
   // Flags across the street, high enough for a jumping kart.
   for (const s of [22, 46])
     stage.stand(across(stage, s, 0), (b) =>
-      bunting(b, [-13.4, 8.4, 0], [13.4, 8.4, 0], { n: 22, size: 0.8, sag: 0.9 }),
+      bunting(b, [-13.4, 8.4, 0], [13.4, 8.4, 0], {
+        n: 22,
+        size: 0.8,
+        sag: 0.9,
+      }),
     )
 }
 
@@ -918,7 +1019,11 @@ function bridge(stage: Stage) {
     const g = stage.land.height(end.x, end.z)
     // The shed's mouth is on +z, toward the bridge.
     stage.stand(
-      { ...end, yaw: p.yaw + (side * Math.PI) / 2, s: side < 0 ? 1264 : S - 30 },
+      {
+        ...end,
+        yaw: p.yaw + (side * Math.PI) / 2,
+        s: side < 0 ? 1264 : S - 30,
+      },
       (b, dim) => shed(b, dim, Math.max(4, TAXI.y - g + 5)),
       0.86,
     )
@@ -942,8 +1047,26 @@ function refinery(stage: Stage) {
       for (let k = 1; k < 5; k++) {
         b.box(C.orange, x, (h * k) / 5, z, r * 2.6, 0.3, r * 2.6)
         b.glow = 1
-        b.lump('#ffe9a8', x - r * 1.2, (h * k) / 5 + 0.6, z - r, 0.42, 0.42, 0.42, k)
-        b.lump('#ffe9a8', x + r * 1.2, (h * k) / 5 + 0.6, z + r, 0.42, 0.42, 0.42, k)
+        b.lump(
+          '#ffe9a8',
+          x - r * 1.2,
+          (h * k) / 5 + 0.6,
+          z - r,
+          0.42,
+          0.42,
+          0.42,
+          k,
+        )
+        b.lump(
+          '#ffe9a8',
+          x + r * 1.2,
+          (h * k) / 5 + 0.6,
+          z + r,
+          0.42,
+          0.42,
+          0.42,
+          k,
+        )
         b.glow = 0
       }
     }

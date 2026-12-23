@@ -344,11 +344,7 @@ function arrivals(phone: boolean) {
       root.position.set(270 - 560 * u, 47 - 9 * u, -88)
       root.rotation.order = 'YXZ'
       root.rotation.y = Math.PI / 2
-      part(root, 'body').rotation.set(
-        0.1,
-        0,
-        Math.sin(f.t * 1.3) * 0.05,
-      )
+      part(root, 'body').rotation.set(0.1, 0, Math.sin(f.t * 1.3) * 0.05)
       fly(root, f.t, 3, 1)
       a.at.copy(root.position)
     },
@@ -492,8 +488,7 @@ function fishes(stage: Stage, phone: boolean) {
         const v = Math.hypot(dx, dz)
         if (v > 1e-4) {
           o.rotation.order = 'YXZ'
-          o.rotation.y =
-            -Math.atan2(dx, -dz) + Math.sin(f.t * 12 + i) * 0.24
+          o.rotation.y = -Math.atan2(dx, -dz) + Math.sin(f.t * 12 + i) * 0.24
           o.rotation.x = Math.atan2(dy, v)
         }
         o.position.set(p.x, y, p.z)
@@ -569,7 +564,15 @@ function digits(b: Parameters<typeof blockText>[0], n: string) {
   const bits = DIGITS[n]
   for (let i = 0; i < 15; i++)
     if (bits[i] === '1')
-      b.box(C.orange, ((i % 3) - 1) * 2, (2 - Math.floor(i / 3)) * 2, 0, 2, 2, 0.5)
+      b.box(
+        C.orange,
+        ((i % 3) - 1) * 2,
+        (2 - Math.floor(i / 3)) * 2,
+        0,
+        2,
+        2,
+        0.5,
+      )
 }
 
 export function cast(stage: Stage, phone: boolean): Cast {
@@ -584,11 +587,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     fishes(stage, phone),
   ]
   const finale = launch(phone)
-  const idle: Actor[] = [
-    ...jets.actors,
-    ...solo.map((o) => o.a),
-    ...finale.all,
-  ]
+  const idle: Actor[] = [...jets.actors, ...solo.map((o) => o.a), ...finale.all]
   const base = castRoles(stage.track, phone, roles, {
     actors: idle,
     play(f) {

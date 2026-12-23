@@ -14,12 +14,20 @@ const PINE = ['#1f7a45', '#23884d', '#1a6b3c']
 
 /** A red hat with a white brim. The tip falls to one side. */
 export function hat(b: Bag, x: number, y: number, z: number, r: number) {
-  lathe(b, '#fffaf0', x, y, z, [
-    [r * 0.8, 0],
-    [r * 1.14, r * 0.12],
-    [r * 1.14, r * 0.44],
-    [r * 0.8, r * 0.56],
-  ], 10)
+  lathe(
+    b,
+    '#fffaf0',
+    x,
+    y,
+    z,
+    [
+      [r * 0.8, 0],
+      [r * 1.14, r * 0.12],
+      [r * 1.14, r * 0.44],
+      [r * 0.8, r * 0.56],
+    ],
+    10,
+  )
   pipe(
     b,
     '#e5382f',
@@ -32,7 +40,16 @@ export function hat(b: Bag, x: number, y: number, z: number, r: number) {
     (u: number) => r * (0.94 - u * 0.8),
     8,
   )
-  b.lump('#ffffff', x + r * 1.34, y + r * 1.56, z, r * 0.36, r * 0.36, r * 0.36, 2)
+  b.lump(
+    '#ffffff',
+    x + r * 1.34,
+    y + r * 1.56,
+    z,
+    r * 0.36,
+    r * 0.36,
+    r * 0.36,
+    2,
+  )
 }
 
 /** Bulbs of five colours along a line. */
@@ -51,27 +68,68 @@ function bulbs(
   b.glow = 0
 }
 
-function wreath(b: Bag, x: number, y: number, z: number, r: number, far: boolean) {
+function wreath(
+  b: Bag,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  far: boolean,
+) {
   const n = far ? 8 : 16
   b.kind = KIND.leaf
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2
-    b.lump(PINE[i % 3], x + Math.cos(a) * r, y + Math.sin(a) * r, z, r * 0.3, r * 0.3, r * 0.24, i)
+    b.lump(
+      PINE[i % 3],
+      x + Math.cos(a) * r,
+      y + Math.sin(a) * r,
+      z,
+      r * 0.3,
+      r * 0.3,
+      r * 0.24,
+      i,
+    )
   }
   b.kind = KIND.plain
   for (const s of [-1, 1])
-    b.box('#e5382f', x + s * r * 0.3, y - r * 0.9, z + r * 0.26, r * 0.62, r * 0.36, r * 0.14, { z: s * 0.4 })
+    b.box(
+      '#e5382f',
+      x + s * r * 0.3,
+      y - r * 0.9,
+      z + r * 0.26,
+      r * 0.62,
+      r * 0.36,
+      r * 0.14,
+      { z: s * 0.4 },
+    )
   b.box('#b8231f', x, y - r * 0.9, z + r * 0.3, r * 0.22, r * 0.3, r * 0.16)
   if (far) return
   b.glow = 1
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2 + 0.2
-    b.lump(BULBS[i % 5], x + Math.cos(a) * r, y + Math.sin(a) * r, z + r * 0.25, r * 0.1, r * 0.1, r * 0.1, i)
+    b.lump(
+      BULBS[i % 5],
+      x + Math.cos(a) * r,
+      y + Math.sin(a) * r,
+      z + r * 0.25,
+      r * 0.1,
+      r * 0.1,
+      r * 0.1,
+      i,
+    )
   }
   b.glow = 0
 }
 
-function gift(b: Bag, x: number, z: number, y: number, s: number, seed: number) {
+function gift(
+  b: Bag,
+  x: number,
+  z: number,
+  y: number,
+  s: number,
+  seed: number,
+) {
   const [paper, bow] = [
     ['#e5382f', '#ffd24a'],
     ['#2fae5e', '#fffaf0'],
@@ -92,12 +150,20 @@ function tree(b: Bag, far: boolean) {
   b.kind = KIND.leaf
   for (let i = 0; i < 6; i++) {
     const r = 6.2 - i * 0.96
-    lathe(b, (j) => PINE[(i + j) % 3], 0, 2 + i * 2.5, 0, [
-      [r * 0.7, 0.3],
-      [r, 0],
-      [r * 0.3, 3.3],
-      [0.02, 3.9],
-    ], n)
+    lathe(
+      b,
+      (j) => PINE[(i + j) % 3],
+      0,
+      2 + i * 2.5,
+      0,
+      [
+        [r * 0.7, 0.3],
+        [r, 0],
+        [r * 0.3, 3.3],
+        [0.02, 3.9],
+      ],
+      n,
+    )
   }
   b.kind = KIND.plain
   b.glow = 1
@@ -108,7 +174,16 @@ function tree(b: Bag, far: boolean) {
     const layer = Math.min(5, Math.floor(u * 6))
     const v = u * 6 - layer
     const r = (6.2 - layer * 0.96) * (1 - v * 0.62)
-    b.box(BULBS[i % 5], Math.cos(a) * r, 2.1 + layer * 2.5 + v * 2.5, Math.sin(a) * r, 0.36, 0.36, 0.36, { y: a })
+    b.box(
+      BULBS[i % 5],
+      Math.cos(a) * r,
+      2.1 + layer * 2.5 + v * 2.5,
+      Math.sin(a) * r,
+      0.36,
+      0.36,
+      0.36,
+      { y: a },
+    )
   }
   for (let i = 0; i < 3; i++)
     b.box('#ffb52e', 0, 18.6, 0, 0.5, 4.6, 0.3, { z: (i * Math.PI) / 3 })
@@ -134,8 +209,30 @@ function boardTree(b: Bag, far: boolean) {
       const tone = ['#2fae5e', '#38c2a0', '#7fcf5a'][(i + k) % 3]
       const m = (y0 + y1) / 2
       const rm = (r0 + r1) / 2 + 0.16
-      b.tube(tone, c * r0, y0, s * r0, 0.1, c * rm, m, s * rm, 0.52, far ? 4 : 6)
-      b.tube(tone, c * rm, m, s * rm, 0.52, c * r1, y1, s * r1, 0.08, far ? 4 : 6)
+      b.tube(
+        tone,
+        c * r0,
+        y0,
+        s * r0,
+        0.1,
+        c * rm,
+        m,
+        s * rm,
+        0.52,
+        far ? 4 : 6,
+      )
+      b.tube(
+        tone,
+        c * rm,
+        m,
+        s * rm,
+        0.52,
+        c * r1,
+        y1,
+        s * r1,
+        0.08,
+        far ? 4 : 6,
+      )
     }
   }
   b.glow = 1
@@ -165,8 +262,18 @@ function sandman(b: Bag, far: boolean) {
 /** Lines of light on the roof of a hangar: a sleigh and four who pull it. */
 function neon(b: Bag, far: boolean) {
   b.glow = 1
-  const line = (c: string, list: readonly (readonly [number, number])[], r = 0.24) =>
-    pipe(b, c, list.map(([x, y]) => [x, y, 0] as const), r, far ? 3 : 5)
+  const line = (
+    c: string,
+    list: readonly (readonly [number, number])[],
+    r = 0.24,
+  ) =>
+    pipe(
+      b,
+      c,
+      list.map(([x, y]) => [x, y, 0] as const),
+      r,
+      far ? 3 : 5,
+    )
   for (let i = 0; i < 4; i++) {
     const x = i * 8.4 + 9
     const y = 4 + i * 1.2
@@ -183,30 +290,113 @@ function neon(b: Bag, far: boolean) {
       [x - 1.9, y - 1.1],
       [x - 2.4, y - 0.4],
     ])
-    line('#ffcf7a', [[x - 1.8, y - 1], [x - 3.6, y - 2.6], [x - 5, y - 2.4]])
-    line('#ffcf7a', [[x - 1.3, y - 1], [x - 2.4, y - 3.2], [x - 3.6, y - 3.8]])
-    line('#ffcf7a', [[x + 1.8, y - 0.8], [x + 3.7, y - 1.6], [x + 3.8, y - 3]])
-    line('#ffcf7a', [[x + 1.5, y - 0.9], [x + 2.9, y - 2.6], [x + 4.3, y - 2.9]])
-    line('#ffe9b8', [[x + 2.6, y + 2.6], [x + 2, y + 4], [x + 2.9, y + 5]], 0.16)
-    line('#ffe9b8', [[x + 2.2, y + 3.5], [x + 1.2, y + 4.4]], 0.16)
-    b.lump(nose ? '#ff2f2f' : '#ffcf7a', x + 4.4, y + 2.2, 0, nose ? 0.6 : 0.3, nose ? 0.6 : 0.3, 0.3, i)
-    line('#ff5a4a', [[x + 1.4, y - 0.2], [x + 5.8, y + 0.9]], 0.12)
+    line('#ffcf7a', [
+      [x - 1.8, y - 1],
+      [x - 3.6, y - 2.6],
+      [x - 5, y - 2.4],
+    ])
+    line('#ffcf7a', [
+      [x - 1.3, y - 1],
+      [x - 2.4, y - 3.2],
+      [x - 3.6, y - 3.8],
+    ])
+    line('#ffcf7a', [
+      [x + 1.8, y - 0.8],
+      [x + 3.7, y - 1.6],
+      [x + 3.8, y - 3],
+    ])
+    line('#ffcf7a', [
+      [x + 1.5, y - 0.9],
+      [x + 2.9, y - 2.6],
+      [x + 4.3, y - 2.9],
+    ])
+    line(
+      '#ffe9b8',
+      [
+        [x + 2.6, y + 2.6],
+        [x + 2, y + 4],
+        [x + 2.9, y + 5],
+      ],
+      0.16,
+    )
+    line(
+      '#ffe9b8',
+      [
+        [x + 2.2, y + 3.5],
+        [x + 1.2, y + 4.4],
+      ],
+      0.16,
+    )
+    b.lump(
+      nose ? '#ff2f2f' : '#ffcf7a',
+      x + 4.4,
+      y + 2.2,
+      0,
+      nose ? 0.6 : 0.3,
+      nose ? 0.6 : 0.3,
+      0.3,
+      i,
+    )
+    line(
+      '#ff5a4a',
+      [
+        [x + 1.4, y - 0.2],
+        [x + 5.8, y + 0.9],
+      ],
+      0.12,
+    )
   }
-  line('#ff4636', [
-    [-6, 4.6],
-    [-5.4, 1.6],
-    [2.4, 1.8],
-    [3.8, 4.2],
-    [2.2, 3.4],
-    [-1, 3.2],
-    [-2.6, 5.4],
-    [-6, 4.6],
-  ], 0.3)
-  line('#ffe14a', [[-6.6, 0.4], [3.4, 0.6], [4.8, 1.8]], 0.22)
+  line(
+    '#ff4636',
+    [
+      [-6, 4.6],
+      [-5.4, 1.6],
+      [2.4, 1.8],
+      [3.8, 4.2],
+      [2.2, 3.4],
+      [-1, 3.2],
+      [-2.6, 5.4],
+      [-6, 4.6],
+    ],
+    0.3,
+  )
+  line(
+    '#ffe14a',
+    [
+      [-6.6, 0.4],
+      [3.4, 0.6],
+      [4.8, 1.8],
+    ],
+    0.22,
+  )
   // The driver, waving at the runway.
-  line('#fffaf0', [[-1.8, 5], [-1.6, 7], [0.4, 7], [0.2, 4.4]], 0.26)
-  line('#ff4636', [[-1.5, 7.3], [-0.6, 9.2], [0.4, 7.3]], 0.26)
-  line('#fffaf0', [[0.3, 6.2], [1.9, 7.8]], 0.2)
+  line(
+    '#fffaf0',
+    [
+      [-1.8, 5],
+      [-1.6, 7],
+      [0.4, 7],
+      [0.2, 4.4],
+    ],
+    0.26,
+  )
+  line(
+    '#ff4636',
+    [
+      [-1.5, 7.3],
+      [-0.6, 9.2],
+      [0.4, 7.3],
+    ],
+    0.26,
+  )
+  line(
+    '#fffaf0',
+    [
+      [0.3, 6.2],
+      [1.9, 7.8],
+    ],
+    0.2,
+  )
   b.glow = 0
   if (!far)
     for (let x = -5; x < 40; x += 5)
@@ -222,7 +412,18 @@ export function festive(stage: Stage) {
     const wide = 14.6
     stage.stand(at, (b, far) => {
       for (const side of [-1, 1]) {
-        b.tube('#5b6675', side * wide, -0.3, 0, 0.16, side * wide, 9.4, 0, 0.12, 5)
+        b.tube(
+          '#5b6675',
+          side * wide,
+          -0.3,
+          0,
+          0.16,
+          side * wide,
+          9.4,
+          0,
+          0.12,
+          5,
+        )
         if (!far) hat(b, side * wide, 9.4, 0, 0.42)
       }
       const line = hang([-wide, 9.2, 0], [wide, 9.2, 0], 1.7, far ? 8 : 22)
@@ -230,11 +431,27 @@ export function festive(stage: Stage) {
       bulbs(b, line, far ? 0.5 : 0.36, i)
       b.glow = 0.3
       if (i % 2) {
-        lathe(b, '#ffb52e', 0, 5.2, 0, [[1, 0], [0.8, 0.3], [0.6, 1.2], [0.3, 1.7], [0.02, 1.8]], far ? 6 : 10)
+        lathe(
+          b,
+          '#ffb52e',
+          0,
+          5.2,
+          0,
+          [
+            [1, 0],
+            [0.8, 0.3],
+            [0.6, 1.2],
+            [0.3, 1.7],
+            [0.02, 1.8],
+          ],
+          far ? 6 : 10,
+        )
         b.lump('#ffe9a8', 0, 5.1, 0, 0.24, 0.24, 0.24, 1)
       } else
         for (let k = 0; k < 4; k++)
-          b.box('#ffd24a', 0, 6, 0, 0.3, k % 2 ? 1.6 : 2.3, 0.24, { z: (k * Math.PI) / 4 })
+          b.box('#ffd24a', 0, 6, 0, 0.3, k % 2 ? 1.6 : 2.3, 0.24, {
+            z: (k * Math.PI) / 4,
+          })
       b.glow = 0
     })
     if (i % 2) stage.lamp(at, '#ffcf7a', 13, 1.1, 6)
@@ -262,7 +479,17 @@ export function festive(stage: Stage) {
         const drop = 1.2 + hash(i + x) * 1.2
         b.box('#d9cfbb', x, top - drop / 2, 0, 0.05, drop, 0.05)
         b.glow = 0.45
-        ball(b, BULBS[(i + (x > 0 ? 2 : 0)) % 5], x, top - drop - 0.5, 0, 0.62, 0.62, far ? 5 : 9, far ? 3 : 6)
+        ball(
+          b,
+          BULBS[(i + (x > 0 ? 2 : 0)) % 5],
+          x,
+          top - drop - 0.5,
+          0,
+          0.62,
+          0.62,
+          far ? 5 : 9,
+          far ? 3 : 6,
+        )
         b.glow = 0
       }
     })
@@ -294,16 +521,30 @@ export function festive(stage: Stage) {
   const pile = sandy(1056, -12)
   stage.stand(pile, (b) => {
     for (let i = 0; i < 6; i++)
-      gift(b, (hash(i) - 0.5) * 5, (hash(i * 3) - 0.5) * 3, 0, 0.8 + hash(i * 7) * 0.7, i)
+      gift(
+        b,
+        (hash(i) - 0.5) * 5,
+        (hash(i * 3) - 0.5) * 3,
+        0,
+        0.8 + hash(i * 7) * 0.7,
+        i,
+      )
   })
   // A garland all along the rail of the bluff.
   for (let s = 1122; s < 1176; s += 9)
     for (const lat of [-1, 1]) {
       const q = track.samples[Math.round(s / 2)]
-      const out = lat * ((lat < 0 ? q.leftW + q.leftShoulder : q.rightW + q.rightShoulder) + 1)
+      const out =
+        lat *
+        ((lat < 0 ? q.leftW + q.leftShoulder : q.rightW + q.rightShoulder) + 1)
       stage.stand(across(stage, s, out), (b, far) => {
         b.tube('#fffaf0', 0, -0.4, 0, 0.12, 0, 4.4, 0, 0.1, 4)
-        const line = hang([0, 4.3, 0], [0, 4.3 + (between(stage, s + 9).y - q.y), -9], 0.8, far ? 3 : 7)
+        const line = hang(
+          [0, 4.3, 0],
+          [0, 4.3 + (between(stage, s + 9).y - q.y), -9],
+          0.8,
+          far ? 3 : 7,
+        )
         bulbs(b, line, 0.3, s | 0)
       })
     }

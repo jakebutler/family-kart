@@ -242,8 +242,7 @@ function hood(stage: Stage) {
     5,
     (s) => at(s, 0),
     (i) => ({
-      color:
-        i < 1 || i > 10 ? C.orange : i < 2 || i > 9 ? C.teal : C.white,
+      color: i < 1 || i > 10 ? C.orange : i < 2 || i > 9 ? C.teal : C.white,
     }),
     { along: line },
   )
@@ -405,10 +404,32 @@ function limbs(stage: Stage) {
             )
           }
         b.cone('#e8edf0', 0, 0, 0, 0, 0, 3)
-        lathe(b, '#eef2f5', x, up - 0.6, q(at) - 4.6, [[0.6, 0], [0.6, 1.2]], 6)
+        lathe(
+          b,
+          '#eef2f5',
+          x,
+          up - 0.6,
+          q(at) - 4.6,
+          [
+            [0.6, 0],
+            [0.6, 1.2],
+          ],
+          6,
+        )
         b.box('#dfe5ea', x, up + 3, q(at) + 1.4, 0.5, 2.2, 6)
         b.glow = 0.7
-        b.tube('#ff9a4a', x, up, q(at) + 5.38, 1.3, x, up, q(at) + 5.42, 1.3, 10)
+        b.tube(
+          '#ff9a4a',
+          x,
+          up,
+          q(at) + 5.38,
+          1.3,
+          x,
+          up,
+          q(at) + 5.42,
+          1.3,
+          10,
+        )
         b.glow = 0
       }
       // Wheels as tall as a kart.
@@ -702,7 +723,15 @@ function galley(stage: Stage) {
     if (far) return
     b.glow = 1
     for (let i = 0; i < 5; i++)
-      b.box(i % 2 ? '#fff3b8' : C.yellow, 0, 0.6 + i * 0.95, 0.28, 1.1, 0.4, 0.1)
+      b.box(
+        i % 2 ? '#fff3b8' : C.yellow,
+        0,
+        0.6 + i * 0.95,
+        0.28,
+        1.1,
+        0.4,
+        0.1,
+      )
     b.glow = 0
   })
 }
@@ -811,7 +840,15 @@ export function passenger(
   b.box(TOPS[Math.floor(hash(seed * 11) * 6)], x, y + 0.95, z, 0.7, 0.9, 0.46)
   b.box(skin, x, y + 1.7, z, 0.5, 0.56, 0.48)
   if (!far) {
-    b.box(HAIR[Math.floor(hash(seed * 13) * 6)], x, y + 2, z - 0.05, 0.56, 0.2, 0.56)
+    b.box(
+      HAIR[Math.floor(hash(seed * 13) * 6)],
+      x,
+      y + 2,
+      z - 0.05,
+      0.56,
+      0.2,
+      0.56,
+    )
     for (const e of [-1, 1]) {
       b.box('#1d2333', x + e * 0.12, y + 1.74, z + 0.25, 0.07, 0.1, 0.03)
       b.box(skin, x + e * 0.46, y + 1.9, z, 0.16, 0.8, 0.16, { z: -e * 0.4 })
@@ -974,7 +1011,10 @@ export function jumbo(stage: Stage) {
         let t = y + 3.4
         let i = 0
         const len = (k: number) =>
-          Math.hypot(ledge[k + 1][0] - ledge[k][0], ledge[k + 1][1] - ledge[k][1])
+          Math.hypot(
+            ledge[k + 1][0] - ledge[k][0],
+            ledge[k + 1][1] - ledge[k][1],
+          )
         while (i < ledge.length - 2 && t > len(i)) t -= len(i++)
         const u = t / len(i)
         const lat = ledge[i][0] + (ledge[i + 1][0] - ledge[i][0]) * u

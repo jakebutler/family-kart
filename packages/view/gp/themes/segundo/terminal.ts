@@ -59,7 +59,9 @@ export function luggage(b: Bag, far: boolean, kind: number, size = 1) {
     for (const x of [-0.6, 0.6])
       b.box('#6e3b24', x * s, 0.62 * s, 0, 0.18 * s, 1.24 * s, 0.72 * s)
     b.box('#6e3b24', 0, 1.32 * s, 0, 0.6 * s, 0.14 * s, 0.14 * s)
-    b.box(c, -0.1 * s, 0.7 * s, 0.35 * s, 0.4 * s, 0.4 * s, 0.05 * s, { z: 0.3 })
+    b.box(c, -0.1 * s, 0.7 * s, 0.35 * s, 0.4 * s, 0.4 * s, 0.05 * s, {
+      z: 0.3,
+    })
     b.box('#ffd24a', 0.26 * s, 0.4 * s, 0.35 * s, 0.34 * s, 0.24 * s, 0.05 * s)
   } else if (look === 2) {
     // A surfboard in no bag at all.
@@ -244,7 +246,18 @@ function machinery(stage: Stage) {
         far ? 7 : 12,
       )
       b.tube('#20262f', 3.1, y - 3.42, 0, 0.95, 3.1, y - 3.44, 0, 0.95, 10)
-      lathe(b, '#fff3dc', 3.1, y - 3.6, 0, [[1.2, 0], [1.3, 0.3]], far ? 7 : 12)
+      lathe(
+        b,
+        '#fff3dc',
+        3.1,
+        y - 3.6,
+        0,
+        [
+          [1.2, 0],
+          [1.3, 0.3],
+        ],
+        far ? 7 : 12,
+      )
       if (!far)
         for (const i of [0, 1])
           luggageAt(b, 3.1, y - 5.6 - i * 0.1, 0, i + Math.round(s))
@@ -284,37 +297,37 @@ function balcony(stage: Stage) {
         ])
       },
       (i, k) => ({
-        color:
-          (side < 0 ? i === 1 : i === 1) ? C.orange : k % 2 ? '#d9cdb6' : '#e2d7c1',
+        color: (side < 0 ? i === 1 : i === 1)
+          ? C.orange
+          : k % 2
+            ? '#d9cdb6'
+            : '#e2d7c1',
       }),
     )
     for (let s = 124; s < 156; s += 4) {
       const p = between(stage, s)
       const w = reach(p, side)
       const at = across(stage, s, side * (w - 1.3), y0 - p.y)
-      stage.stand(
-        { ...at, yaw: at.yaw + (side * Math.PI) / 2 },
-        (b, far) => {
-          b.box('#a7dfe2', 0, 0.5, 1.6, 3.9, 0.9, 0.06)
-          b.box(C.cream, 0, 1, 1.6, 4, 0.14, 0.2)
-          for (const x of [-1.2, 0, 1.2])
-            if (hash(s * 3 + x + side) > 0.2)
-              passenger(b, far, x, 0, 0.4, s * 2 + x + side * 7)
-          if (!far && hash(s + side * 3) > 0.5) {
-            // Balloons.
-            const c = ['#e5382f', '#ffc42e', '#2f7fd0'][Math.floor(s) % 3]
-            b.sway = 0.2
-            for (const [dx, dy] of [
-              [0, 3.1],
-              [0.5, 3.6],
-              [-0.4, 3.7],
-            ])
-              ball(b, c, dx, dy, 0.2, 0.42, 0.5, 8, 5)
-            b.tube('#ffffff', 0, 1.8, 0.2, 0.03, 0, 3, 0.2, 0.03, 3)
-            b.sway = 0
-          }
-        },
-      )
+      stage.stand({ ...at, yaw: at.yaw + (side * Math.PI) / 2 }, (b, far) => {
+        b.box('#a7dfe2', 0, 0.5, 1.6, 3.9, 0.9, 0.06)
+        b.box(C.cream, 0, 1, 1.6, 4, 0.14, 0.2)
+        for (const x of [-1.2, 0, 1.2])
+          if (hash(s * 3 + x + side) > 0.2)
+            passenger(b, far, x, 0, 0.4, s * 2 + x + side * 7)
+        if (!far && hash(s + side * 3) > 0.5) {
+          // Balloons.
+          const c = ['#e5382f', '#ffc42e', '#2f7fd0'][Math.floor(s) % 3]
+          b.sway = 0.2
+          for (const [dx, dy] of [
+            [0, 3.1],
+            [0.5, 3.6],
+            [-0.4, 3.7],
+          ])
+            ball(b, c, dx, dy, 0.2, 0.42, 0.5, 8, 5)
+          b.tube('#ffffff', 0, 1.8, 0.2, 0.03, 0, 3, 0.2, 0.03, 3)
+          b.sway = 0
+        }
+      })
     }
   }
 }
@@ -360,7 +373,14 @@ export function carousel(stage: Stage) {
       lathe(
         b,
         (j, k) =>
-          [k % 2 ? C.yellow : '#262b34', '#dfe6ea', k % 2 ? '#4a5462' : '#3f4855', C.teal, C.orange, C.yellow][j],
+          [
+            k % 2 ? C.yellow : '#262b34',
+            '#dfe6ea',
+            k % 2 ? '#4a5462' : '#3f4855',
+            C.teal,
+            C.orange,
+            C.yellow,
+          ][j],
         0,
         0,
         0,
@@ -510,8 +530,7 @@ function xray(ctx: CanvasRenderingContext2D, w: number, h: number) {
     ctx.arc(cx + 2 + s * 15, h * 0.23, 9, 0, Math.PI * 2)
     ctx.fill()
   }
-  for (let i = 0; i < 5; i++)
-    ctx.fillRect(cx - 18 + i * 9, h * 0.32, 4, 11)
+  for (let i = 0; i < 5; i++) ctx.fillRect(cx - 18 + i * 9, h * 0.32, 4, 11)
   // Spine, ribs, arms and legs.
   line(8, cx - 8, h * 0.38, cx - 20, h * 0.68)
   for (let i = 0; i < 4; i++)
@@ -571,7 +590,15 @@ function hallSigns(stage: Stage) {
   }
   hung(132, 4.6, 14.2, 'BAGGAGE CLAIM', 8, 2)
   hung(146, -5.6, 13.6, 'LOST LUGGAGE', 6.6, 1.6)
-  hung(146, -5.6, 11.9, 'SO ARE WE', 6.6, 1.6, lit('#262b34', '#ffc42e', '#ffc42e'))
+  hung(
+    146,
+    -5.6,
+    11.9,
+    'SO ARE WE',
+    6.6,
+    1.6,
+    lit('#262b34', '#ffc42e', '#ffc42e'),
+  )
   hung(166, 8.6, 15, 'THIS WAY IS QUICKER?', 7, 1.6)
   const board = lit('#141a24', '#141a24', '#ffb52e')
   for (const [s, text] of [
@@ -588,7 +615,15 @@ function hallSigns(stage: Stage) {
   })
   hung(226, 7.4, 14.6, 'SMILE FOR THE X-RAY', 6.4, 1.5)
   // The way out.
-  hung(254, 0, 15.6, 'GATE 7', 9, 2.4, lit('#d9551f', '#ffd98a', '#ffffff', false))
+  hung(
+    254,
+    0,
+    15.6,
+    'GATE 7',
+    9,
+    2.4,
+    lit('#d9551f', '#ffd98a', '#ffffff', false),
+  )
 }
 
 // ---- Outside --------------------------------------------------------------
@@ -782,10 +817,25 @@ function shell(stage: Stage) {
         b.box(C.teal, 0, 0.6, 0.1, w, 1.4, 0.4)
         if (far) return
         for (let i = 0; i <= 6; i++)
-          b.box('#ffffff', (i / 6 - 0.5) * (w - 1), tall * 0.62, 0.2, 0.22, 4.6, 0.4)
+          b.box(
+            '#ffffff',
+            (i / 6 - 0.5) * (w - 1),
+            tall * 0.62,
+            0.2,
+            0.22,
+            4.6,
+            0.4,
+          )
         for (let i = 0; i < 6; i++)
           if (hash(z + i) > 0.35)
-            passenger(b, true, (i / 6 - 0.42) * (w - 1), tall * 0.62 - 2, 0, z + i)
+            passenger(
+              b,
+              true,
+              (i / 6 - 0.42) * (w - 1),
+              tall * 0.62 - 2,
+              0,
+              z + i,
+            )
         // Roller doors where the carts go in.
         b.box('#8d99a5', w * 0.22, 2.6, 0.14, 5, 4, 0.3)
         for (let i = 0; i < 5; i++)
@@ -798,7 +848,15 @@ function shell(stage: Stage) {
     (b) => {
       for (const x of [-1, 1])
         for (let i = 0; i < 6; i++)
-          b.box(i % 2 ? C.yellow : '#262b34', x * 11, 1 + i * 2, 0.1, 1.6, 2, 1.6)
+          b.box(
+            i % 2 ? C.yellow : '#262b34',
+            x * 11,
+            1 + i * 2,
+            0.1,
+            1.6,
+            2,
+            1.6,
+          )
       b.box('#262b34', 0, tall - 0.4, 0, 23.6, 2.4, 2.4)
     },
   )
@@ -851,7 +909,9 @@ function boarding(stage: Stage) {
         [-w, 0.02],
       ] as Corner[]
     },
-    (i) => ({ color: i === 0 || i === 4 ? C.orange : i === 2 ? '#c9cfd2' : '#dde2e3' }),
+    (i) => ({
+      color: i === 0 || i === 4 ? C.orange : i === 2 ? '#c9cfd2' : '#dde2e3',
+    }),
   )
   for (let s = 316; s < tail - 4; s += 11) {
     const p = between(stage, s)
@@ -885,7 +945,16 @@ function boarding(stage: Stage) {
       if (far) return
       b.glow = 1
       for (let k = 1; k < n; k++)
-        b.lump('#fff0b0', pts[k][0] * 0.96, pts[k][1] * 0.95, 0.2, 0.2, 0.2, 0.2, k)
+        b.lump(
+          '#fff0b0',
+          pts[k][0] * 0.96,
+          pts[k][1] * 0.95,
+          0.2,
+          0.2,
+          0.2,
+          0.2,
+          k,
+        )
       b.glow = 0
     })
   }
@@ -969,7 +1038,18 @@ export function tower(b: Bag, far: boolean) {
     n,
   )
   b.glow = 0.55
-  lathe(b, '#a8e6ee', 0, h - 6.6, 0, [[7.2, 0], [8.8, 3.4]], n)
+  lathe(
+    b,
+    '#a8e6ee',
+    0,
+    h - 6.6,
+    0,
+    [
+      [7.2, 0],
+      [8.8, 3.4],
+    ],
+    n,
+  )
   b.glow = 0
   if (!far)
     for (let i = 0; i < 12; i++) {
@@ -1029,7 +1109,8 @@ export function terminal(stage: Stage) {
   stage.lamp(across(stage, 236, 6), '#5dff9a', 7, 1.6, 3)
   apron(stage)
   boarding(stage)
-  for (const x of [-9, 9]) stage.lamp(across(stage, 100, x), '#ffb347', 14, 1.6, 7)
+  for (const x of [-9, 9])
+    stage.lamp(across(stage, 100, x), '#ffb347', 14, 1.6, 7)
   stage.lamp(across(stage, 96, 0), '#ffd98a', 16, 1.2, 9)
   for (let x = -46; x < 72; x += 18)
     if (Math.abs(x + 8) > 14)
