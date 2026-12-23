@@ -135,11 +135,11 @@ export class SunShadow {
     return this.slant.set(dir.x * k, LEAST, dir.z * k)
   }
 
-  /** Draws the large map again if the sun has moved. */
+  /** Draws the large map again if the sun has moved. True if it was drawn. */
   refresh(gl: T.WebGLRenderer, sun: T.Vector3) {
     const dir = this.lean(sun)
     if (!this.open) this.lookDown(gl)
-    if (this.drawnCount && this.drawn.dot(dir) > Math.cos(0.005)) return
+    if (this.drawnCount && this.drawn.dot(dir) > Math.cos(0.005)) return false
     this.drawn.copy(dir)
     this.drawnCount++
     this.face(this.cam, dir)
@@ -160,6 +160,7 @@ export class SunShadow {
         }
     this.place(this.cam, lit.uSunMat, fit)
     this.draw(gl, this.far, this.scene, this.cam)
+    return true
   }
 
   /** Draws what moves near `at` for the pane that comes next. */

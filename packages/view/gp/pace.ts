@@ -1,0 +1,148 @@
+import { Governor, ladderOf, Ledger, type Rung, sharpest } from './governor'
+import type { GpQuality } from './quality'
+
+/** What a frame is about to be. */
+export type FrameKind = {
+  panes: number
+  /** CSS pixels of the canvas, and how many real ones the screen has in each. */
+  w: number
+  h: number
+  ratio: number
+  /** The tier that the course is built in. */
+  built: GpQuality
+  /** Is there time to build the course again before anyone drives? */
+  idle: boolean
+  /** Do the karts move? */
+  racing: boolean
+}
+
+/** Widest canvas on a phone, and its pixels for each CSS pixel. */
+const PHONE_WIDE = 780
+const PHONE_SHARP = 0.94
+/** Milliseconds between the frames of a phone's own view. */
+const PHONE_BEAT = 100 / 3
+
+const tiers = ['high', 'medium', 'low']
+
+function shelf() {
+  try {
+    return localStorage
+  } catch {
+    return null
+  }
+}
+
+/** Runs the governor in the browser: its clock, its memory and its start. */
+export class Pace {
+  private ladder: readonly Rung[]
+  private ledger = new Ledger(shelf())
+  private governor!: Governor
+  private panes = 0
+  private mega = 0
+  private sharp = 1
+  private last = 0
+  private held = false
+  private listening = 0
+  /** Must this governor make do with a tier that it would not choose? */
+  private guest = false
+  /** True until this many panes have been measured or raced. */
+  unknown = false
+
+  constructor(
+    private phone: boolean,
+    asked?: string | null,
+  ) {
+    const pinned = tiers.includes(asked ?? '') ? (asked as GpQuality) : null
+    this.ladder = ladderOf(phone, pinned)
+  }
+
+  /** The tier to begin with, before anything is drawn. */
+  get first(): GpQuality {
+    const { ladder } = this
+    return ladder[this.ledger.latest(ladder) ?? 0].tier
+  }
+
+  get rung() {
+    return this.governor.rung
+  }
+
+  /** Canvas pixels for each CSS pixel. */
+  get scale() {
+    return this.sharp * this.rung.scale
+  }
+
+  /** Call it before each frame, and then see `rung` and `scale`. */
+  plan(f: FrameKind, now = performance.now()) {
+    const { ladder, phone } = this
+    const sharp = phone
+      ? Math.min(PHONE_SHARP, PHONE_WIDE / f.w)
+      : sharpest(f.w, f.h, f.ratio, f.panes)
+    const mega = (sharp * sharp * f.w * f.h) / 1e6
+    this.sharp = sharp
+    const other =
+      f.panes !== this.panes || Math.abs(mega - this.mega) > mega * 0.2
+    if (other || (f.idle && this.guest)) {
+      this.panes = f.panes
+      this.mega = mega
+      const memo = this.ledger.read(ladder, f.panes, mega)
+      this.unknown = !memo && !phone
+      // A phone starts one step down and may climb.
+      this.governor = new Governor(ladder, memo ?? { level: phone ? 1 : 0 })
+      if (phone) this.governor.listen(Array(9).fill(PHONE_BEAT))
+      const wanted = this.rung.tier
+      if (!memo || !f.idle) this.governor.stay(f.built)
+      this.guest = this.rung.tier !== wanted
+      this.last = 0
+    } else if (f.idle && this.governor.settle()) this.save()
+    if (f.idle && !phone) this.listen()
+    if (!f.racing) {
+      this.last = 0
+      this.held = false
+      return
+    }
+    this.listening = 0
+    if (this.last && this.governor.frame(now - this.last, this.held))
+      this.save()
+    this.last = now
+    this.held = false
+  }
+
+  /** A frame was left out: the graphics chip is still at work on the last. */
+  hold() {
+    this.held = true
+  }
+
+  /** `ms` is how long a whole frame took that nobody waited for. */
+  measured(ms: number) {
+    this.unknown = false
+    const old = this.rung
+    this.governor.guess(ms)
+    this.save()
+    return this.rung !== old
+  }
+
+  private save() {
+    this.ledger.write(this.ladder, this.panes, this.mega, this.governor.memo)
+  }
+
+  /** Counts idle frames, to learn how often this screen shows a new one. */
+  private listen() {
+    const { governor } = this
+    const run = (this.listening = performance.now())
+    const gaps: number[] = []
+    let last = 0
+    let skip = 6
+    const tick = (now: number) => {
+      if (this.listening !== run || document.hidden) return
+      if (last && skip-- <= 0) gaps.push(now - last)
+      last = now
+      if (gaps.length < 40) requestAnimationFrame(tick)
+      else governor.listen(gaps)
+    }
+    requestAnimationFrame(tick)
+  }
+
+  stop() {
+    this.listening = 0
+  }
+}

@@ -19,12 +19,13 @@ import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
 import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart } from './karts'
-import { look } from './light'
+import type { Trim } from './governor'
+import { lit, look } from './light'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
 import { plotCourse, plotFestive } from './plot'
 import { blankFinishing, Finish } from './post'
-import { capsOf, type GpQuality } from './quality'
+import { capsOf, type GpQuality, type PaneFilm, paneFilm } from './quality'
 import { SunShadow } from './shadow'
 import { Shells } from './shells'
 import { nearestSample, sightBin } from './sight'
@@ -93,6 +94,12 @@ export class GpWorld {
   private shadows: SunShadow | null = null
   private finish: Finish | null = null
   private film = blankFinishing()
+  /** How much of the film's work is left out to keep the game smooth. */
+  trim: Trim = 0
+  /** What each pane gets of it in this frame. */
+  private share: PaneFilm | null = null
+  /** Frames since the shadows of the scenery were last drawn. */
+  private still = 99
   private subject = new T.Vector3()
 
   constructor(track: GpTrack, opts: GpWorldOpts = {}) {
@@ -101,7 +108,6 @@ export class GpWorld {
     this.reduced = !!opts.reducedMotion
     const { phone, film } = this.caps
     look.fine = !!film
-    look.taps = film?.taps ?? 4
     // Everything is placed in world space, so three need not walk the scene.
     this.scene.matrixWorldAutoUpdate = false
     this.scene.fog = this.fog
@@ -174,7 +180,8 @@ export class GpWorld {
     this.applyViewFog(on)
   }
 
-  update(race: Race, frameMs: number) {
+  /** `panes` is how many cameras will be served, if that is known. */
+  update(race: Race, frameMs: number, panes = 0) {
     const gp = race.gp
     if (!gp) return
     const fresh = !this.race || race.tick < this.race.tick
@@ -188,11 +195,13 @@ export class GpWorld {
 
     if (this.served) this.panes = this.served
     this.served = 0
-    const panes =
+    const many =
+      panes ||
       this.panes ||
       race.karts.filter((k) => !race.views || race.views.includes(k.seat))
         .length
-    this.split = panes > 2 && !this.caps.phone
+    this.split = many > 2 && !this.caps.phone
+    this.plan()
     this.decals.begin()
     this.shells.begin()
     for (const k of gp.karts) {
@@ -227,6 +236,16 @@ export class GpWorld {
     this.decals.end()
     this.shells.end()
     this.grass?.update(this.mix.hemiSky, this.day.skyPower, gp.karts)
+  }
+
+  /** Decides what each pane gets of the film's work. */
+  private plan() {
+    const { film } = this.caps
+    this.still++
+    if (!film) return
+    this.share = paneFilm(film, this.split, this.trim)
+    lit.uSoft.value = this.share.soft ? 1 : 0
+    if (!this.share.moving) lit.uNear.value = 0
   }
 
   /** A soft shadow straight below, on the road or on the river. */
@@ -266,7 +285,7 @@ export class GpWorld {
       // The sun draws the true shadow. This one is for contact, and for where
       // a kart in the air will land.
       Math.max(0.28, 0.72 - high * 0.03) *
-        (this.shadows ? Math.min(1, 0.55 + high * 0.2) : 1),
+        (this.share?.moving ? Math.min(1, 0.55 + high * 0.2) : 1),
     )
   }
 
@@ -336,7 +355,7 @@ export class GpWorld {
     const whole = this.split ? detail : Infinity
     this.scenery.view(cam, horizon, whole, bin, pane)
     if (this.grass && !this.under)
-      this.grass.view(cam, this.frustum, pane, this.split ? 0.6 : 1)
+      this.grass.view(cam, this.frustum, pane, this.share?.grass)
     else if (this.grass) this.grass.mesh.visible = false
     this.festive?.view(cam, horizon, detail, -1, pane)
     this.water.view(cam, far, this.under ? 1 : 0, bin)
@@ -367,21 +386,85 @@ export class GpWorld {
       return
     }
     this.finish ??= new Finish(film.samples, film.bloom)
-    if (this.shadows) {
-      this.shadows.refresh(gl, this.mix.dir)
-      // What moves is most worth a shadow a little ahead of the lens.
-      cam.getWorldDirection(this.subject)
-      this.subject.y *= 0.5
-      this.subject.normalize().multiplyScalar(17).add(cam.position)
-      this.shadows.follow(gl, this.scene, this.mix.dir, this.subject)
-    }
+    this.shade(gl, cam)
     this.finish.begin(gl, w, h)
     gl.render(this.scene, cam)
     const { film: f, under } = this
     this.day.grade(f, under)
     f.wobble = under && !this.reduced ? 0.0022 : 0
     f.time = this.time
-    this.finish.end(gl, left, bottom, w, h, f)
+    this.finish.end(gl, left, bottom, w, h, f, this.share?.bloom)
+  }
+
+  /** Brings the shadows up to date for the pane that comes next. */
+  private shade(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+    if (!this.shadows) return
+    // While the sun moves from one lap to the next, a few times a second will
+    // do for all the shadows of the scenery.
+    if (
+      this.still > (this.split || this.trim ? 7 : 4) &&
+      this.shadows.refresh(gl, this.mix.dir)
+    )
+      this.still = 0
+    if (this.share?.moving === false) return
+    // What moves is most worth a shadow a little ahead of the lens.
+    cam.getWorldDirection(this.subject)
+    this.subject.y *= 0.5
+    this.subject.normalize().multiplyScalar(17).add(cam.position)
+    this.shadows.follow(gl, this.scene, this.mix.dir, this.subject)
+  }
+
+  /**
+   * Makes every shader, buffer and texture that a race may ask for, so that
+   * none of them holds up a frame later. Call it while nobody drives, after
+   * `update` and before the panes are drawn. Later calls cost next to nothing.
+   */
+  warm(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+    const { scene } = this
+    const { film } = this.caps
+    const fine = film && Finish.supported(gl)
+    const undo: (() => void)[] = []
+    // Everything shows, even what no driver has met yet.
+    scene.traverse((o) => {
+      const { visible, frustumCulled } = o
+      o.visible = true
+      o.frustumCulled = false
+      undo.push(() => Object.assign(o, { visible, frustumCulled }))
+      if (!(o instanceof T.Mesh)) return
+      const geo = o.geometry as T.InstancedBufferGeometry
+      if (o instanceof T.InstancedMesh && !o.count) {
+        o.count = 1
+        undo.push(() => (o.count = 0))
+      }
+      if (geo.isInstancedBufferGeometry && !geo.instanceCount) {
+        geo.instanceCount = 1
+        undo.push(() => (geo.instanceCount = 0))
+      }
+      if (Array.isArray(o.material) && !geo.groups.length) {
+        geo.addGroup(0, 3, 0)
+        undo.push(() => geo.clearGroups())
+      }
+    })
+    const old = gl.getRenderTarget()
+    // A few pixels are enough for the driver to make up its mind.
+    const size = 16
+    if (fine) {
+      this.finish ??= new Finish(film.samples, film.bloom)
+      this.finish.begin(gl, size, size)
+    } else {
+      gl.setScissor(0, 0, size, size)
+      gl.setViewport(0, 0, size, size)
+    }
+    // All shaders at once: drivers build them side by side.
+    gl.compile(scene, cam)
+    if (fine) {
+      this.shade(gl, cam)
+      this.finish!.begin(gl, size, size)
+    }
+    gl.render(scene, cam)
+    if (fine) this.finish!.end(gl, 0, 0, size, size, this.film)
+    gl.setRenderTarget(old)
+    for (const f of undo) f()
   }
 
   camera(
@@ -453,6 +536,7 @@ export class GpWorld {
   private weather(lap: number, dt: number) {
     const { mix } = this
     if (!mix.step(lap, dt || 1, !dt)) return
+    if (!dt) this.still = 99
     this.haze.set(this.deep.color).lerp(mix.fog, 0.12)
     this.day.refresh()
     this.water.tint(mix.sun)
@@ -473,3 +557,4 @@ export class GpWorld {
 
 export type { GpQuality }
 export { capsOf }
+export { Pace } from './pace'

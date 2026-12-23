@@ -188,6 +188,13 @@ canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
   fail()
 })
+let revived = 0
+canvas.addEventListener('webglcontextrestored', () => {
+  // A phone that keeps losing it is out of memory, so do not insist.
+  if (!failed || revived++ > 2) return
+  failed = false
+  schedule()
+})
 
 async function open() {
   const request = version
@@ -252,7 +259,9 @@ function render(now: number) {
       schedule()
       return
     }
-    track.scale = Math.min(quality, 780 / Math.max(width, 1))
+    // A Grand Prix finds its own size.
+    track.scale =
+      status.engine === 'gp' ? 0 : Math.min(quality, 780 / Math.max(width, 1))
     if (!track.draw(race, status.seat, true)) {
       schedule()
       return

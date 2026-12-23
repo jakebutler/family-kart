@@ -264,7 +264,7 @@ async function applySettings(next: Options, tv: boolean) {
     lobby()
     if (changed) {
       const view = await import('../../packages/view')
-      const scale = track?.scale ?? 1
+      const scale = track?.scale ?? 0
       track?.dispose()
       if (wantGp) {
         await enterGp()
@@ -569,9 +569,9 @@ btn('stats').onclick = () => {
     `<h2>Test metrics</h2><p>Four phones · Split-screen Snow Circuit · ${r.races} completed</p>
  <p>Active time <b>${r.activeSeconds} s / 180 s</b><br>Frame p95 <b>${r.p95ms} ms</b> · Worst <b>${r.maxMs} ms</b><br>Connection drops <b>${r.drops}</b></p>
  <p>Film thumb and screen for touch latency. Frame timing measures the laptop only.</p>
- <label>3D resolution <select id="scale"><option value="1">100%</option><option value=".85">85%</option><option value=".7">70%</option></select></label><p><button class="btn primary" id="save">Save test log</button></p>`
+ <label>3D resolution <select id="scale"><option value="0">Automatic${track?.picture ?? ''}</option><option value="1">100%</option><option value=".85">85%</option><option value=".7">70%</option></select></label><p><button class="btn primary" id="save">Save test log</button></p>`
   const sel = el<HTMLSelectElement>('scale')
-  sel.value = String(track?.scale ?? 1)
+  sel.value = String(track?.scale ?? 0)
   sel.onchange = () => {
     if (track) track.scale = Number(sel.value)
   }
@@ -1870,6 +1870,8 @@ window.addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause('Window hidden')
 })
+// The view repairs itself. Nobody should drive blind until then.
+addEventListener('webglcontextlost', () => pause('Picture interrupted'), true)
 async function boot() {
   try {
     if (settings.key === 'falls' && gpAllowed() && settings.mode !== 'battle') {
