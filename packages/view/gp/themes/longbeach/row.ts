@@ -259,7 +259,16 @@ function julia(stage: Stage) {
       const [x, y, z] = off(p, -8.5)
       b.place(x, y, z, p.yaw)
       b.kind = MAT.gloss
-      b.box('#fff4dc', 0, 2.6, 0, 1.5, 5.2, 0.6)
+      const tone = some(['#ff7a9f', '#2fc4bd', '#ffd66b'], s / 4)
+      b.box(tone, 0, 2.6, 0, 1.1, 5.2, 0.6)
+      b.box('#fff4dc', 0, 0.5, 0, 1.5, 1, 0.8)
+      b.box('#fff4dc', 0, 4.8, 0, 1.6, 0.7, 0.8)
+      if (!far) {
+        b.box('#fff4dc', 0.56, 2.7, 0, 0.06, 2.6, 0.2)
+        b.glow = 0.7
+        b.box('#ff4fa0', 0.62, 4.8, 0, 0.1, 0.3, 0.5)
+        b.glow = 0
+      }
       b.kind = MAT.plain
       if (!far) {
         // Racks fill the space between the pillars.
@@ -455,7 +464,7 @@ function behind(stage: Stage) {
     [60, 30, 15, 12, PASTEL.sky],
     [-2, -30, 14, 12, PASTEL.rose],
     [18, -31, 15, 16, PASTEL.peach],
-    [82, -29, 12, 11, PASTEL.sky],
+    [70, -31, 12, 9, PASTEL.sky],
   ]
   for (const [i, [s, lat, w, h, c]] of tall.entries()) {
     const at = front(stage, s, Math.sign(lat), Math.abs(lat))
@@ -472,7 +481,18 @@ function behind(stage: Stage) {
           b.phase = hash(i * 9 + f * 3 + k)
           const x = -w / 2 + ((k + 0.5) * w) / n
           b.box('#ffcf80', x, f * 3 + 2, 4.52, far ? w * 0.8 : 1.4, 1.6, 0.12)
-          if (!far) b.box('#ffcf80', x, f * 3 + 2, -4.52, 1.4, 1.6, 0.12)
+          b.box('#ffcf80', x, f * 3 + 2, -4.52, far ? w * 0.8 : 1.4, 1.6, 0.12)
+          if (k > 2 || far) continue
+          for (const side of [-1, 1])
+            b.box(
+              '#ffcf80',
+              side * (w / 2 + 0.02),
+              f * 3 + 2,
+              (k - 1) * 2.8,
+              0.12,
+              1.6,
+              1.4,
+            )
         }
       b.phase = 0
       b.kind = MAT.wood

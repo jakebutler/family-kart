@@ -13,6 +13,7 @@ import { row } from './row'
 import { ship } from './ship'
 import { sky } from './sky'
 import { wave } from './wave'
+import { strand, town } from './west'
 
 export const longbeach: Theme = {
   key: 'longbeach',
@@ -39,6 +40,8 @@ export const longbeach: Theme = {
     wave(stage)
     harbor(stage)
     beach(stage)
+    town(stage)
+    strand(stage)
     stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63')
   },
   festive,

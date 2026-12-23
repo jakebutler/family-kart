@@ -435,12 +435,13 @@ export function cast(stage: Stage, phone: boolean) {
       part(o, `ring${k}`).rotation.y = f.t * (k % 2 ? 0.7 : -0.9)
   })
 
-  // The bay below the flight.
+  // A paddling pool below the flight.
   const under = stage.onRoad(1012, -6)
-  const big = add(whale, 10, V(under.x, -0.4, under.z), 0.5)
+  const tub = stage.land.height(under.x, under.z) + 1.7
+  const big = add(whale, 10, V(under.x, tub, under.z), 0.5)
   live(big, (o, f) => {
     o.rotation.y = -under.yaw + 0.5
-    o.position.y = -0.5 + sin(f.t * 0.8) * 0.35
+    o.position.y = tub + sin(f.t * 0.8) * 0.3
     part(o, 'body').rotation.x = sin(f.t * 0.8 + 1) * 0.05
     part(o, 'tail').rotation.x = sin(f.t * 1.6) * 0.3
   })

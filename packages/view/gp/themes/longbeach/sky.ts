@@ -12,7 +12,7 @@ export const sky: Theme['sky'] = {
       sun: '#fff3d6',
       hemiSky: '#e8f7ff',
       hemiGround: '#d9c39a',
-      at: [150, 52],
+      at: [212, 50],
       cloud: '#ffffff',
       cover: 0.4,
       rain: 0,

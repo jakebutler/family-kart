@@ -2,7 +2,7 @@ import { type Bag, hash, hash2, ink } from '../../mesh'
 import { fan } from '../../kit'
 import { ball, hang, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { bunting } from '../../town'
+import { bunting, stringLights } from '../../town'
 import {
   bar,
   BUTTER,
@@ -18,7 +18,8 @@ import {
 
 const HULL = '#26304d'
 const BOOT = '#c93a34'
-const FUNNEL = '#ee4a35'
+const FUNNEL = '#ff5238'
+const BRASS = '#f0bd4c'
 const TEAK = '#cda06e'
 
 /** The road runs straight along the ship: station minus metres east. */
@@ -216,22 +217,83 @@ function portholes(stage: Stage) {
     }
 }
 
+/**
+ * Draws something flat that faces +z on a wall at x, y, z which faces `turn`
+ * quarter turns to the right of that: 1 is +x, 2 is -z, 3 is -x.
+ */
+function onWall(
+  b: Bag,
+  turn: number,
+  x: number,
+  y: number,
+  z: number,
+  draw: () => void,
+) {
+  const from = b.pos.length
+  draw()
+  const [c, s] = [
+    Math.cos((turn * Math.PI) / 2),
+    Math.sin((turn * Math.PI) / 2),
+  ]
+  b.rework(from, (v) =>
+    v.set(x + v.x * c + v.z * s, y + v.y, z - v.x * s + v.z * c),
+  )
+}
+
+/** A round window in a brass rim. */
+function porthole(b: Bag, r: number) {
+  b.kind = MAT.gloss
+  b.tube(BRASS, 0, 0, -0.04, r * 1.34, 0, 0, 0.08, r * 1.24, 10)
+  b.kind = MAT.glass
+  b.phase = hash(b.pos.length)
+  b.tube('#ffdc92', 0, 0, 0.02, r, 0, 0, 0.12, r, 10)
+  b.phase = 0
+  b.kind = MAT.gloss
+}
+
+/** A life ring in coral and white. */
+function ring(b: Bag) {
+  b.kind = MAT.plain
+  for (let k = 0; k < 8; k++) {
+    const at = (a: number) =>
+      [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.1] as const
+    const [p, q] = [at((k / 8) * Math.PI * 2), at(((k + 1) / 8) * Math.PI * 2)]
+    bar(b, k % 2 ? CORAL : '#ffffff', p, q, 0.17, 5)
+  }
+  b.kind = MAT.gloss
+}
+
+/** A door of varnished wood with a brass handle. */
+function hatch(b: Bag) {
+  b.kind = MAT.wood
+  b.box('#a5683a', 0, 1.2, 0.05, 1.3, 2.4, 0.14)
+  b.kind = MAT.gloss
+  b.box(BRASS, 0.44, 1.15, 0.16, 0.14, 0.3, 0.12)
+  for (const x of [-0.72, 0.72]) b.box(WHITE, x, 1.25, 0.06, 0.16, 2.6, 0.2)
+  b.box(WHITE, 0, 2.52, 0.06, 1.6, 0.18, 0.2)
+}
+
 export function funnel(b: Bag, far: boolean) {
   const n = far ? 8 : 14
   // The house that karts drive round.
   b.kind = MAT.gloss
   b.box(WHITE, 0, 1.6, 0, 4, 3.4, 8)
+  b.box(TURQ, 0, 2.9, 0, 4.06, 0.34, 8.06)
   b.box(TEAK, 0, 3.4, 0, 4.5, 0.24, 8.6)
   if (!far) {
-    b.kind = MAT.glass
-    for (const x of [-2.02, 2.02])
-      for (const z of [-2.6, 0, 2.6]) {
-        b.phase = hash(x + z)
-        b.box('#ffdc92', x, 1.9, z, 0.08, 1.1, 1.3)
-      }
-    b.phase = 0
-    b.box('#ffdc92', 0, 1.9, 4.02, 2, 1.1, 0.08)
-    b.kind = MAT.gloss
+    for (const [turn, x] of [
+      [1, 2],
+      [3, -2],
+    ] as const) {
+      for (const z of [-2.7, 2.7])
+        onWall(b, turn, x, 1.9, z, () => porthole(b, 0.42))
+      onWall(b, turn, x, 0.06, 0.7, () => hatch(b))
+      onWall(b, turn, x, 1.8, -0.9, () => ring(b))
+    }
+    // What a driver sees first: two round eyes and a ring.
+    for (const x of [-1.2, 1.2])
+      onWall(b, 0, x, 1.95, 4, () => porthole(b, 0.4))
+    onWall(b, 0, 0, 1.75, 4, () => ring(b))
     for (let i = 0; i < 6; i++)
       b.box(
         i % 2 ? CREAM : CORAL,
@@ -365,6 +427,24 @@ function gate(b: Bag, far: boolean) {
       b.box('#ffdc92', x, 8.9, z, (w / n) * 0.7, 1.1, 0.08)
   }
   b.phase = 0
+  // Bulbs run round the opening that everybody drives through.
+  b.glow = 1
+  for (let i = 0; i < (far ? 9 : 26); i++) {
+    const x = l + ((i + 0.5) * w) / (far ? 9 : 26)
+    b.box(i % 2 ? '#ffb43a' : '#ff5a7a', x, 6.75, 3.2, 0.26, 0.26, 0.26)
+  }
+  for (const x of [l, r])
+    for (let i = 0; i < (far ? 3 : 8); i++)
+      b.box(
+        '#ffb43a',
+        x,
+        0.9 + (i * 5.6) / (far ? 3 : 8),
+        3.1,
+        0.26,
+        0.26,
+        0.26,
+      )
+  b.glow = 0
   b.kind = MAT.gloss
   if (far) return
   // Rails and vents on the roof.
@@ -414,8 +494,8 @@ export function ship(stage: Stage) {
     13.7 + 7.7,
     -NORTH - 2.6,
     Math.PI / 2,
-    9,
-    1.5,
+    12.6,
+    2.1,
     false,
   )
   // Her name on the stern, and on both sides of the bow.
@@ -542,6 +622,22 @@ function mast(stage: Stage) {
       size: 0.9,
     })
     pipe(far, CREAM, hang(line[i], line[i + 1], 1.6, 3), 0.1, 3)
+    // At night she is drawn in bulbs from end to end.
+    const up = (p: readonly number[]): [number, number, number] => [
+      p[0],
+      p[1] + 1.1,
+      p[2],
+    ]
+    for (const [b, n, size] of [
+      [near, 22, 0.24],
+      [far, 9, 0.42],
+    ] as const)
+      stringLights(b, up(line[i]), up(line[i + 1]), {
+        sag: 1.4,
+        n,
+        colors: ['#ffe3a0', '#fff1cf'],
+        size,
+      })
   }
 }
 
@@ -557,10 +653,14 @@ function sunDeck(stage: Stage) {
         b.box(CORAL, -9.1, 17, -x - 2, 0.24, 0.5, 4)
         if (far) return
         b.tube(WHITE, -9.1, 13.7, -x, 0.14, -9.1, 17, -x, 0.14, 6)
-        b.kind = MAT.glass
-        b.phase = hash(x)
-        b.box('#ffdc92', -15.42, 15.5, -x - 2, 0.06, 1.3, 2.2)
-        b.phase = 0
+        b.box(TURQ, -15.44, 14, -x - 2, 0.06, 0.7, 4)
+        const k = ((x - 50) / 4) % 4
+        const z = -x - 2
+        if (k === 1) onWall(b, 1, -15.45, 13.62, z, () => hatch(b))
+        else
+          for (const d of k === 3 ? [-1.3, 1.3] : [-1, 1])
+            onWall(b, 1, -15.45, 15.6, z + d, () => porthole(b, 0.42))
+        if (k === 3) onWall(b, 1, -15.45, 15.3, z, () => ring(b))
       }),
     )
   }

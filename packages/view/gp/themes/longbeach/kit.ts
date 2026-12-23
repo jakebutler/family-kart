@@ -17,7 +17,7 @@ export const WHITE = '#fbf7ee'
 
 export const MAT = KIND
 
-type P3 = readonly [number, number, number]
+export type P3 = readonly [number, number, number]
 
 /** Metres east of the start line, and north of it. */
 export type Place = {

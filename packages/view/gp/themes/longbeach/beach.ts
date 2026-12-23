@@ -192,7 +192,7 @@ function castle(b: Bag, far: boolean) {
 }
 
 /** Somebody on a towel. */
-function sunbather(b: Bag, far: boolean, seed: number) {
+export function sunbather(b: Bag, far: boolean, seed: number) {
   b.box(
     some([CORAL, TURQ, BUTTER, PINK, '#8a6fd0'], seed),
     0,
@@ -331,6 +331,8 @@ export function beach(stage: Stage) {
     )
     stage.lamp(at, '#ffcf8a', 14, 1.4, 6)
   }
+  const tub = stage.onRoad(1012, -6)
+  stage.stand({ ...tub, y: land.height(tub.x, tub.z) - 0.2 }, pool)
   const keep = stage.site(1074, -29)
   stage.stand(keep, castle, 1.25)
   stage.lamp(keep, '#ffb36b', 20, 1.6, 7)
@@ -468,4 +470,29 @@ export function beach(stage: Stage) {
     7,
     1.3,
   )
+}
+
+/** An inflatable pool on the sand, for a whale who came for the day. */
+export function pool(b: Bag, far: boolean) {
+  const n = far ? 12 : 24
+  for (const [j, y] of [0.7, 1.9].entries()) {
+    const tube = far ? 4 : 7
+    const at = (k: number, i: number): [number, number] => {
+      const a = (i / tube) * Math.PI * 2
+      return [9.4 + Math.cos(a) * 0.86, y + Math.sin(a) * 0.72]
+    }
+    lathe(
+      b,
+      (_, k) => ((k >> 1) % 2 ? WHITE : [CORAL, TURQ][(j + (k >> 2)) % 2]),
+      0,
+      0,
+      0,
+      // From the inside over the top and back again below.
+      Array.from({ length: tube + 1 }, (_, i) => at(0, i)),
+      n,
+    )
+  }
+  b.kind = MAT.gloss
+  b.tube('#36cfe0', 0, 0, 0, 9, 0, 1.75, 0, 9, n)
+  b.kind = MAT.plain
 }

@@ -490,9 +490,9 @@ function paddock(stage: Stage) {
       sag: 1.2,
       n: 24,
       colors: [PINK, BUTTER, CYAN],
-      size: 0.28,
+      size: 0.17,
     })
-    stringLights(far, l, r, { sag: 1.2, n: 6, colors: [BUTTER], size: 0.4 })
+    stringLights(far, l, r, { sag: 1.2, n: 8, colors: [BUTTER], size: 0.3 })
     if (i === 2)
       bunting(near, off(p, -16, 6.8), off(p, 16, 6.8), { n: 20, size: 0.7 })
     stage.plot.both(s, (b) => {

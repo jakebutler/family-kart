@@ -3,12 +3,14 @@ import type { SignLook } from '../../signs'
 import { type Bag, hash, ink } from '../../mesh'
 import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { broadleaf, bungalow, palm, stall, umbrella } from '../../town'
+import { palm, stall, stringLights, umbrella } from '../../town'
 import { bentsOf, roomIn } from './coaster'
 import { BOWL } from './ground'
 import {
   BUTTER,
+  CHROME,
   CORAL,
+  CYAN,
   CREAM,
   lookNeon,
   MAT,
@@ -140,6 +142,8 @@ export function park(stage: Stage) {
   }
   gate(stage)
   words(stage)
+  lookout(stage)
+  glow(stage)
 
   // Things to do between the street and the bowl.
   const tents: [number, number, number, [string, string]][] = [
@@ -515,7 +519,7 @@ function crowds(stage: Stage) {
   }
 }
 
-/** Palms, trees and little houses toward the town. */
+/** Palms round the park. */
 function greens(stage: Stage) {
   const palms: [number, number][] = [
     [-20, 18],
@@ -547,34 +551,6 @@ function greens(stage: Stage) {
     stage.stand(at, (b, far) => palm(b, far, 9 + hash(i * 3) * 6, i * 1.7, 1.1))
     stage.land.cast(at.x, at.z, 2.6, 6, 0.3)
   }
-  const walls = [
-    '#ffd3b8',
-    '#bfe8d9',
-    '#ffe9ae',
-    '#bfe3f0',
-    '#ffc2c7',
-    '#f3e2c8',
-  ]
-  const roofs = ['#c8583f', '#b5503c', '#5d7f8f', '#d0694a']
-  let i = 0
-  for (let n = -4; n < 230; n += 21)
-    for (let x = -166; x > -262; x -= 24) {
-      i++
-      if (hash(i * 5.1) < 0.22) {
-        const at = spot(stage, x + hash(i) * 6, n + hash(i * 2) * 6)
-        stage.stand(at, (b, far) => broadleaf(b, far, 7 + hash(i) * 3, i))
-        continue
-      }
-      const at = spot(stage, x + hash(i) * 5, n + hash(i * 3) * 4, { face: 90 })
-      const o = {
-        wall: some(walls, i),
-        roof: some(roofs, i * 3),
-        door: some([TURQ, CORAL, NAVY], i),
-        seed: i,
-      }
-      stage.stand(at, (b, far) => bungalow(b, far, o), 1.15)
-      stage.land.cast(at.x, at.z, 6, 2, 0.3)
-    }
 }
 
 /** The middle of the bowl: a lane for giants. */
@@ -625,6 +601,113 @@ function bowl(stage: Stage) {
       for (const x of [-0.8, 0.8]) fan(b, x, 0, 0.6, k * 5 + x, far)
     })
   }
+}
+
+/** Pools of coloured light on the coaster and on the hops, for the night. */
+function glow(stage: Stage) {
+  const tint = ['#ff9a5a', '#ff5fae', '#ffd27a', '#48dcf5']
+  const pool = (s: number, i: number, r: number, power: number) => {
+    const p = stage.sample(s)
+    const [x, y, z] = off(p, i % 2 ? 4 : -4)
+    stage.lamp({ x, y, z }, tint[i % 4], r, power, 5)
+  }
+  for (let s = 166, i = 0; s < 366; s += 21, i++) pool(s, i, 14, 1.1)
+  for (let s = 526, i = 0; s < 616; s += 15, i++) pool(s, i, 12, 1.2)
+  // Under the big drop, where the road is darkest: strings of bulbs.
+  for (const [i, s] of [532, 541, 550].entries()) {
+    const p = stage.sample(s)
+    const [l, r] = [p.leftW + 2, p.rightW + 2]
+    const [near, far] = stage.plot.at(s)
+    const colors = [
+      [PINK, BUTTER],
+      [CYAN, WHITE],
+      [PINK, CYAN],
+    ][i]
+    stringLights(near, off(p, -l, 5.4), off(p, r, 5.4), {
+      sag: 0.9,
+      n: 18,
+      colors,
+      size: 0.2,
+    })
+    stringLights(far, off(p, -l, 5.4), off(p, r, 5.4), {
+      sag: 0.9,
+      n: 6,
+      colors,
+      size: 0.3,
+    })
+  }
+}
+
+/** Balconies outside the top of the hill, and the camera that waits for you. */
+function lookout(stage: Stage) {
+  for (const [i, s] of [178, 196, 214].entries()) {
+    const p = stage.sample(s)
+    const [x, y, z] = off(p, p.rightW + p.rightShoulder + 3.4)
+    const c = [CORAL, TURQ, BUTTER][i]
+    stage.plot.at(s).forEach((b, far) => {
+      b.place(x, y, z, p.yaw + Math.PI / 2)
+      b.kind = MAT.wood
+      b.box('#dfba7c', 0, 0.5, 0, 8, 0.4, 4)
+      b.box(WHITE, 0, -1.4, -1, 0.7, 3.6, 0.7, { x: 0.5 })
+      for (const k of [-3.4, 3.4]) {
+        b.box(WHITE, k, -1, -1.2, 0.4, 3, 0.4)
+        b.box(WHITE, k, 2.8, -1.7, 0.2, 4.4, 0.2)
+        b.box(WHITE, k, 2.8, 1.5, 0.2, 4.4, 0.2)
+      }
+      b.kind = MAT.plain
+      const n = far ? 1 : 8
+      for (let k = 0; k < n; k++)
+        b.box(
+          n === 1 || k % 2 ? c : WHITE,
+          n === 1 ? 0 : -3.5 + k,
+          5.1,
+          0,
+          8 / n,
+          0.16,
+          4.6,
+          { x: 0.12 },
+        )
+      for (let k = 0; k < 6; k++)
+        fan(b, -2.8 + k * 1.1, 0.7, k % 2 ? 0.9 : -0.3, s + k * 4.3, !!far)
+      b.home()
+    })
+    stage.lamp({ x, y, z }, '#ffcf8a', 12, 1.1, 5)
+  }
+  const p = stage.sample(238)
+  const [x, y, z] = off(p, p.rightW + p.rightShoulder + 3)
+  stage.plot.at(238).forEach((b, far) => {
+    b.place(x, y, z, p.yaw + 0.5)
+    for (const [k, w] of [
+      [-1.5, 1],
+      [1.5, 1],
+      [0, -1.8],
+    ])
+      b.tube(NAVY, k, -2, w, 0.16, 0, 3, 0, 0.2, 5)
+    b.kind = MAT.gloss
+    b.box('#3a4460', 0, 4.2, 0, 3.8, 2.6, 1.8)
+    b.box(CORAL, 0, 5.7, 0, 3.8, 0.4, 1.8)
+    b.box('#3a4460', 0, 6.2, 0, 1.4, 0.7, 1.4)
+    const n = far ? 8 : 14
+    b.tube(CHROME, 0, 4.1, 0.8, 1.05, 0, 4.1, 2, 1.15, n)
+    b.tube(NAVY, 0, 4.1, 1.6, 0.85, 0, 4.1, 2.06, 0.85, n)
+    b.kind = MAT.glass
+    b.tube('#8fd8ff', 0, 4.1, 1.6, 0.5, 0, 4.1, 2.12, 0.5, n)
+    b.kind = MAT.plain
+    b.glow = 0.9
+    b.box('#fff6d8', -1.3, 5.1, 0.95, 0.9, 0.5, 0.1)
+    b.glow = 0
+    b.home()
+  })
+  stage.signs.add(
+    'SAY CARROTS',
+    { back: '#fff4dc', edge: '#ff8a3c', ink: '#22304f' },
+    x,
+    y + 8.1,
+    z,
+    p.yaw + 0.2,
+    7.4,
+    1.8,
+  )
 }
 
 /** Seats, flags and a score board above the outer edge of the bowl. */

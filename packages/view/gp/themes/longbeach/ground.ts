@@ -12,7 +12,7 @@ import { BUTTER, CORAL, CREAM, LAGOON, MAT, NAVY, TURQ, WHITE } from './kit'
 export const LAWN = ['#7fb856', '#8cc25e', '#74ad50', '#98ca68']
 export const BEACH = ['#f0dba6', '#ead29a', '#f4e2b4', '#e6cb90']
 export const PAVING = ['#d8cfc4', '#cfc5ba', '#e0d8cc']
-export const BED = ['#cdbb87', '#c2ae7a', '#d8c896', '#b7a878']
+export const BED = ['#f2dfae', '#e9d49f', '#f8e9c0', '#dfca94']
 export const REEF = ['#6d7f86', '#7c6f86', '#5f7a80', '#86767a']
 export const PLANK = ['#c9a27a', '#bd9469', '#d4b088']
 
@@ -173,10 +173,10 @@ export function look(track: GpTrack): (p: GpSample) => Look {
     kind: MAT.plain,
     paint: (p, u, lane) => {
       const streak = hash(p.i * 0.37 + lane * 7.7)
-      if (Math.abs(u) > 0.62) return streak > 0.45 ? '#c9f7f2' : '#7fe3de'
+      if (Math.abs(u) > 0.62) return streak > 0.45 ? '#e6fffb' : '#aef5ee'
       return streak > 0.86
-        ? '#9fece6'
-        : ['#2bb9c1', '#24adb8', '#33c4c8'][p.i % 3]
+        ? '#c6fbf5'
+        : ['#5fe0dd', '#54d6d6', '#6ce8e2'][p.i % 3]
     },
     kerb: () => null,
     line: null,

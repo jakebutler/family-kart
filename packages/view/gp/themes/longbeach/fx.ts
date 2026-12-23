@@ -19,7 +19,7 @@ const SMOKE = {
   fall: -1.4,
   drag: 0.4,
 }
-const FOAM = { ...SPRAY, size: 0.34, life: 1 }
+const FOAM = { ...SPRAY, size: 0.2, life: 0.9, alpha: 0.75 }
 const BIG = { ...BUBBLE, size: 0.24, life: 1.6 }
 
 /** The sea shines at night where somebody touches it. */
@@ -30,6 +30,8 @@ const SHINE = {
   drag: 1.6,
 }
 const SPARKLE = { ...GLINT, color: '#a8fbff', size: 0.3, life: 0.9, fall: 0 }
+
+const FLASH = { ...GLINT, color: '#ffffff', size: 3.4, life: 0.22, fall: 0 }
 
 /** Metres east of the three funnels, and how high they end. */
 const FUNNELS = [61, 83, 105]
@@ -119,6 +121,11 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
               r(0.6),
             )
       }
+      // Her horn salutes whoever leaps off the bow.
+      if (near(karts, 733, 762))
+        for (const x of FUNNELS)
+          if (chance(26 * less, dt))
+            motes.add(STEAM, x + 3.4, TOP - 5.6, -93.4, 1.5, 6 + r(), r(0.8))
       if (last && near(karts, 640, 800) && chance(40 * less, dt)) {
         const side = Math.random() < 0.5 ? -1 : 1
         const u = Math.random()
@@ -205,12 +212,16 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
         if (beat < 1.8 && chance(80 * less, dt))
           motes.add(
             FOAM,
-            ...off(q, -6 + r(0.4), 2.4 - q.y),
+            ...off(q, -6 + r(0.4), 5.4 - q.y),
             r(1.6),
             13 + r(2),
             r(1.6),
           )
       }
+      // The camera on the hill goes off for everybody.
+      for (const k of karts)
+        if (k.wrapS > 219 && k.wrapS < 224 && chance(20, dt))
+          motes.add(FLASH, ...off(at(238), 11.6, 5.2), 0, 0, 0)
       // Sparks below a train on the drop, and dust in the bowl.
       if (near(karts, 266, 312))
         for (const k of karts)

@@ -148,7 +148,7 @@ export function wave(stage: Stage) {
           face(s1, k + 1),
           face(s1, k),
           hue(k),
-          0.06 + light * 0.4,
+          (0.16 + light * 0.42) * (0.3 + 0.7 * g),
           k,
         )
       }
@@ -168,11 +168,7 @@ export function wave(stage: Stage) {
           back(s0, k),
           back(s1, k + 1),
           back(s1, k),
-          k < 1
-            ? ['#e9fffb', PALE, 0.3]
-            : hash(j * 3.1 + k) > 0.8
-              ? ['#d8f8f4', MID, 0.3]
-              : [MID, DEEP, (k - 2) / 5],
+          k < 1 ? ['#e9fffb', PALE, 0.3] : [PALE, DEEP, k / 7],
           0,
           30 + k,
         )
@@ -325,13 +321,11 @@ function mouth(b: Bag, p: GpSample) {
       ),
     ),
     (j, i) =>
-      j === 0 || j === 3
-        ? ['#f2fffc', PALE, hash2(i, j) * 0.6]
-        : [
-            MID,
-            hash2(i * 1.3, j) > 0.7 ? '#d8f8f4' : DEEP,
-            0.4 + hash2(i, j) * 0.4,
-          ],
+      j === 0
+        ? ['#f2fffc', PALE, hash2(i, j) * 0.3]
+        : j === 3
+          ? ['#f2fffc', PALE, hash2(i, j) * 0.6]
+          : [PALE, DEEP, j * 0.34 + hash2(i, j) * 0.12],
   )
 }
 
@@ -394,21 +388,57 @@ function foam(stage: Stage) {
   }
   for (let s = W0 + 26, i = 0; s < W1; s += 1.25, i++)
     claw(s, grown(s) * (0.7 + hash(i * 3.7) * 0.75), i)
-  for (let s = W0 + 18, i = 0; s < W1; s += 2.2, i++) {
+  // Lumps of many sizes, in heaps: never a string of pearls.
+  for (let s = W0 + 18, i = 0; s < W1; s += 0.9 + hash(i * 1.7) * 1.4, i++) {
     const g = grown(s)
     const [lat, up] = face(s, 11)
-    puff(s, [lat + 0.5, up], 0.7 + g * (0.5 + hash(i) * 0.6), i, i % 2 > 0)
-    if (i % 3 === 0) {
-      const [l2, u2] = back(s, 1)
-      puff(s, [l2, u2], 0.6 + g * 0.7, i + 60)
+    const r = 0.4 + g * hash(i * 2.9) ** 2 * 1.9
+    puff(s, [lat + 0.4, up + r * 0.3], r, i, r < 0.9)
+    if (hash(i * 4.3) > 0.45) {
+      const [l2, u2] = back(s, hash(i) * 1.6 > 1 ? 1 : 0)
+      puff(s, [l2 - hash(i * 6) * 1.4, u2], 0.4 + g * hash(i * 8), i + 60, true)
     }
   }
   // The mouth.
-  for (let k = 0; k <= 22; k++) {
-    const u = (k / 22) * 11
-    const i = Math.min(10, Math.floor(u))
-    const [lat, up] = mix(face(W1, i), face(W1, i + 1), u - i)
-    puff(W1 - 0.2, [lat, up], 0.6 + hash(k * 7) * 0.8, 200 + k)
+  for (let k = 0; k <= 34; k++) {
+    const u = Math.min(11, ((k + (hash(k * 3) - 0.5) * 1.4) / 34) * 11)
+    const i = clamp(Math.floor(u), 0, 10)
+    const [lat, up] = mix(face(W1, i), face(W1, i + 1), Math.max(0, u - i))
+    puff(W1 - 0.2, [lat, up], 0.3 + hash(k * 7) ** 2 * 1.5, 200 + k, k % 3 > 0)
+  }
+  streaks(stage)
+}
+
+/** Threads of foam that run down the back of the wave to the sea. */
+function streaks(stage: Stage) {
+  for (let i = 0; i < 46; i++) {
+    const s = W0 + 12 + hash(i * 2.3) * (W1 - W0 - 14)
+    const p = between(stage, s)
+    const g = grown(s)
+    const k0 = 0.6 + hash(i * 5.1) * 3.4
+    const drift = (hash(i * 7.7) - 0.3) * 5
+    const path = [0, 1, 2, 3, 4].map((j): [number, number, number] => {
+      const k = Math.min(6.99, k0 + j * 0.75)
+      const f = Math.floor(k)
+      const [lat, up] = mix(back(s, f), back(s, f + 1), k - f)
+      const o = lay(p, [lat, up + 0.1])
+      const u = j / 4
+      return [
+        o[0] + Math.sin(p.yaw) * drift * u,
+        o[1],
+        o[2] - Math.cos(p.yaw) * drift * u,
+      ]
+    })
+    stage.plot.at(s).forEach((b, level) => {
+      if (level && i % 3) return
+      pipe(
+        b,
+        i % 4 ? '#e4fbf8' : '#ffffff',
+        path,
+        (u) => 0.08 + Math.sin(Math.PI * u) * (0.16 + 0.3 * hash(i)) * g,
+        3,
+      )
+    })
   }
 }
 
@@ -479,7 +509,7 @@ export function overlay(sheet: Sheet, stage: Stage) {
           lat + 1.2 * Math.sqrt(u),
           up - 0.4 - (up + 1.5) * u * u,
         ])
-        return sheet.vert(x, y, z, u * 60, s * 0.9, FLOW.veil, 1)
+        return sheet.vert(x, y, z, u * 26, s * 0.34, FLOW.veil, 1 - u * 0.5)
       })
     }),
   )
