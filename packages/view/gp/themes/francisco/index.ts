@@ -1,8 +1,7 @@
 import type { Theme } from '../../theme'
 import { block } from './blocks'
-import { build, CLEARINGS } from './build'
+import { build, CLEARINGS, plant } from './build'
 import { cast } from './cast'
-import { plant } from './flora'
 import {
   deck,
   ground,

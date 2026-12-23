@@ -15,7 +15,7 @@ export const COPPER = ['#4fae9b', '#46a190', '#5bbca6']
 export const PATINA = '#2f7f76'
 export const STONE = ['#8f98a8', '#858fa0', '#9aa3b1']
 export const PAVE = ['#d9d3c7', '#d0cabd', '#e1dbcf']
-export const CHERRY = ['#ff9fbe', '#ffb7cd', '#ff8bb0', '#ffc9da']
+export const CHERRY = ['#ff7aa5', '#ff8fb4', '#f96a99', '#ff9dbd']
 /** The painted houses. */
 export const PASTEL = [
   '#fd9c99',
