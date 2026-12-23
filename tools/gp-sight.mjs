@@ -1,17 +1,30 @@
-// Works out what can be seen in the Snoqualmie Grand Prix, so that the game
-// draws nothing else. Needs Playwright's Chromium.
-//   node tools/gp-sight.mjs course   After changing the course's scenery. Takes
-//                                    a few minutes. Writes sights.ts.
+// Works out what can be seen in a Grand Prix, so that the game draws nothing
+// else. Needs Playwright's Chromium.
+//   node tools/gp-sight.mjs falls    After changing that course's scenery. Takes
+//                                    a few minutes. Writes sights/falls.ts.
+//                                    Name several, or `courses` for all six.
 //   node tools/gp-sight.mjs karts    After changing a kart's shape. Writes
 //                                    kart-shown.ts.
-// Both by default. The files are in packages/view/gp.
+// The files are in packages/view/gp.
 import { build } from 'esbuild'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { format, resolveConfig } from 'prettier'
 import { chromium } from 'playwright'
 
-const what = process.argv[2]
+const COURSES = [
+  'falls',
+  'lindsay',
+  'francisco',
+  'longbeach',
+  'segundo',
+  'rosemary',
+]
+const wanted = process.argv
+  .slice(2)
+  .flatMap((what) => (what === 'courses' ? COURSES : what))
+if (!wanted.length) throw Error('Name a course, `courses` or `karts`.')
+const TABLES = 'packages/view/gp/sights'
 /** Pages that work side by side. */
 const PAGES = 3
 const STRETCH = 10
@@ -24,16 +37,20 @@ const bundle = await build({
   format: 'iife',
   write: false,
 })
-const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const chrome = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/opt/pw-browsers/chromium',
+].find(existsSync)
 const browser = await chromium.launch({
-  executablePath:
-    process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined),
+  executablePath: process.env.CHROMIUM_PATH || chrome,
+  args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
 })
 
-async function open() {
+async function open(key) {
   const page = await browser.newPage()
   page.on('pageerror', (e) => console.error(e.message))
   await page.setContent('<!doctype html><body></body>')
+  await page.evaluate((k) => (window.gpCourse = k), key)
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
   return page
 }
@@ -54,10 +71,9 @@ async function share(pages, name, jobs, work) {
   )
 }
 
-async function save(name, type, from, rest) {
-  const file = `packages/view/gp/${name}.ts`
+async function save(file, type, from, rest) {
   const text = `// Made by tools/gp-sight.mjs. Do not edit.
-import type { ${type} } from './${from}'
+import type { ${type} } from '${from}'
 
 ${rest}
 `
@@ -66,13 +82,13 @@ ${rest}
   console.log(`Wrote ${file}`)
 }
 
-async function course(pages) {
+async function course(key, pages) {
   const info = await pages[0].evaluate(() => ({ ...window.gpSight }))
-  console.log(info.triangles, 'triangles')
+  console.log(key, info.triangles, 'triangles')
   const jobs = []
   for (let i = 0; i < info.samples; i += STRETCH)
     jobs.push([i, Math.min(info.samples, i + STRETCH)])
-  await share(pages, 'course', jobs, (page, job) =>
+  await share(pages, key, jobs, (page, job) =>
     page.evaluate(([a, b]) => window.gpSight.survey(a, b), job),
   )
   const all = await Promise.all(
@@ -80,12 +96,30 @@ async function course(pages) {
   )
   const sight = await pages[0].evaluate((a) => window.gpSight.finish(a), all)
   await save(
-    'sights',
+    `${TABLES}/${key}.ts`,
     'CourseSight',
-    'sight',
-    `export const SIGHTS: Record<string, CourseSight | undefined> = {
-      falls: ${JSON.stringify(sight)},
-    }`,
+    '../sight',
+    `export const ${key}: CourseSight = ${JSON.stringify(sight)}`,
+  )
+  await list()
+}
+
+/** Lists the tables there are. */
+async function list() {
+  const keys = readdirSync(TABLES)
+    .map((f) => f.replace('.ts', ''))
+    .filter((f) => f !== 'index')
+  await save(
+    `${TABLES}/index.ts`,
+    'CourseSight',
+    '../sight',
+    `${keys.map((k) => `import { ${k} } from './${k}'`).join('\n')}
+
+/**
+ * What can be seen from where, by course. A course without a table, or one
+ * that changed since, is drawn in full.
+ */
+export const SIGHTS: Record<string, CourseSight | undefined> = { ${keys} }`,
   )
 }
 
@@ -101,18 +135,25 @@ async function karts(pages) {
     )
   })
   await save(
-    'kart-shown',
+    'packages/view/gp/kart-shown.ts',
     'Shown',
-    'shown',
+    './shown',
     `/** By seat, then by detail. */
     export const KART_SHOWN: Shown[][] = ${JSON.stringify(all)}`,
   )
 }
 
 try {
-  const pages = await Promise.all(Array.from({ length: PAGES }, open))
-  if (what !== 'course') await karts(pages)
-  if (what !== 'karts') await course(pages)
+  for (const key of wanted) {
+    const pages = await Promise.all(
+      Array.from({ length: PAGES }, () =>
+        open(key === 'karts' ? 'falls' : key),
+      ),
+    )
+    if (key === 'karts') await karts(pages)
+    else await course(key, pages)
+    for (const page of pages) await page.close()
+  }
 } finally {
   await browser.close()
 }
