@@ -1,4 +1,5 @@
 // Orange trees in rows, olives, oaks, and what flowers beside the road.
+import type * as T from 'three'
 import { reach } from '../../land'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { fern } from '../../plants'
@@ -113,61 +114,57 @@ export function orangeTree(
   }
   // Fruit hangs on the outside of the dome, where the sun is. It shines a
   // little by itself, so that it reads at speed and through the frost.
-  const many = fine === 2 ? 17 : fine ? 9 : 4
-  const size = fine === 2 ? 0.27 : fine ? 0.33 : 0.5
-  for (let i = 0; i < many; i++) {
-    const a = seed * 5 + i * 2.399
-    const h = 0.18 + 0.56 * ((i * 0.618) % 1)
+  const hung = (h: number, a: number) => {
     const w = Math.sqrt(Math.max(0, 1 - ((h - 0.36) / 0.68) ** 2)) * 1.02
     b.sway = 0.02 + h * 0.04
-    b.glow = 0.16
-    const [x, y, z] = [Math.cos(a) * r * w, tall * h, Math.sin(a) * r * w]
-    if (fine) {
-      ball(
-        b,
-        i % 3 ? ORANGE : PEEL,
-        x,
-        y,
-        z,
-        size,
-        undefined,
-        lush ? 6 : 4,
-        lush ? 3 : 2,
-      )
-      continue
-    }
-    // From afar an orange is a small diamond that faces out.
-    const o = ink(ORANGE)
-    const [ux, uz] = [-Math.sin(a) * size, Math.cos(a) * size]
+    return [Math.cos(a) * r * w, tall * h, Math.sin(a) * r * w] as const
+  }
+  // From a little way off, all of it is small diamonds that face out.
+  const diamond = (
+    h: number,
+    a: number,
+    wide: number,
+    high: number,
+    c: T.Color,
+  ) => {
+    const [x, y, z] = hung(h, a)
+    const [ux, uz] = [-Math.sin(a) * wide, Math.cos(a) * wide]
     const [ox, oz] = [x * 1.06, z * 1.06]
     const v = [
-      b.vert(ox - ux, y, oz - uz, o),
-      b.vert(ox, y + size, oz, o),
-      b.vert(ox + ux, y, oz + uz, o),
-      b.vert(ox, y - size, oz, o),
+      b.vert(ox - ux, y, oz - uz, c),
+      b.vert(ox, y + high, oz, c),
+      b.vert(ox + ux, y, oz + uz, c),
+      b.vert(ox, y - high, oz, c),
     ]
     b.tri(v[0], v[1], v[2])
     b.tri(v[0], v[2], v[3])
   }
+  const many = fine === 2 ? (lush ? 17 : 13) : fine ? 10 : 4
+  for (let i = 0; i < many; i++) {
+    const a = seed * 5 + i * 2.399
+    const h = 0.18 + 0.56 * ((i * 0.618) % 1)
+    b.glow = 0.16
+    if (fine === 2) {
+      const [x, y, z] = hung(h, a)
+      const round = lush && i % 2 === 0
+      const c = i % 3 ? ORANGE : PEEL
+      ball(b, c, x, y, z, 0.28, undefined, round ? 6 : 4, round ? 3 : 2)
+    } else {
+      const size = fine ? 0.36 : 0.5
+      diamond(h, a, size, size, ink(i % 3 ? ORANGE : PEEL))
+    }
+  }
   b.glow = 0
   // Here and there one is still in blossom.
   if (fine && hash(seed * 7.7) < 0.22)
-    for (let i = 0; i < (fine === 2 ? 14 : 7); i++) {
-      const a = seed * 3 + i * 2.399
-      const h = 0.3 + 0.6 * (((i + 0.5) * 0.618) % 1)
-      const w = Math.sqrt(Math.max(0, 1 - ((h - 0.36) / 0.68) ** 2)) * 1.02
-      b.lump(
-        WHITE,
-        Math.cos(a) * r * w,
-        tall * h,
-        Math.sin(a) * r * w,
-        0.24,
-        0.14,
-        0.24,
-        i,
-        0,
+    for (let i = 0; i < (fine === 2 ? 16 : 8); i++)
+      diamond(
+        0.3 + 0.6 * (((i + 0.5) * 0.618) % 1),
+        seed * 3 + i * 2.399,
+        0.3,
+        0.2,
+        ink(WHITE),
       )
-    }
   b.sway = 0
 }
 
@@ -274,12 +271,10 @@ function heater(b: Bag, far: boolean) {
     [
       [0.42, 0],
       [0.44, 0.4],
-      [0.16, 0.52],
-      [0.16, 1.16],
-      [0.26, 1.24],
-      [0, 1.26],
+      [0.15, 0.52],
+      [0.24, 1.24],
     ],
-    6,
+    5,
   )
   b.glow = 0.35
   b.box('#ff8a2e', 0, 0.26, 0.36, 0.3, 0.16, 0.2)
@@ -333,15 +328,17 @@ export function plant(stage: Stage) {
         if (flown && s > 640 && hit.d < 3) continue
         const y = land.height(x, z)
         const close = flown ? Math.max(0, hit.d) + 12 : hit.d
-        const level = close < 7 ? 3 : close < 16 ? 2 : close < 44 ? 1 : 0
+        const level = close < 6 ? 3 : close < 14 ? 2 : close < 36 ? 1 : 0
         const fine = Math.max(0, level - (caps.phone ? 1 : 0)) as Detail
         const wild = close > 110
-        if (caps.phone && wild && (i + j) % 2) continue
+        if (caps.phone && close > 60 && (i + j) % 2) continue
         const tall =
           (olive ? 5.2 : 4.6) + hash(seed * 3.3) * 1.1 + (wild ? 0.5 : 0)
         if (close < 60) land.cast(x, z, tall * 0.44, tall * 0.4, 0.4)
         const [near, far] = plot.at(s)
         for (const b of [near, far]) {
+          // Every other one is enough when the whole stretch is far away.
+          if (b === far && !caps.phone && close > 60 && (i + j) % 2) continue
           b.place(x, y, z, hash(seed) * 6)
           if (olive) oliveTree(b, b === far ? 0 : fine, tall, seed)
           else

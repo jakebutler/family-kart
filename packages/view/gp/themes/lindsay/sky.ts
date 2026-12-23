@@ -54,25 +54,44 @@ const laps: LapSky[] = [
 
 const horizon = `
   // The Sierra Nevada stands in the east, the low Coast Range in the west.
-  float east = az - 0.75;
-  float tall = exp(-east * east * 34.0);
-  float base = 0.02 + 0.115 * tall;
-  float ridge = peak(az, 30.0, 3.0);
-  float crest = base + (0.05 + 0.08 * tall) * ridge + 0.022 * peak(az, 84.0, 7.0) + 0.012 * peak(az, 190.0, 2.0);
+  float tall = exp(-(az - 0.75) * (az - 0.75) * 30.0);
+  float crest = -1.0;
+  float fan = 0.0;
+  float own = 0.0;
+  // Every mountain is a pyramid. The highest one at this place is in front.
+  for (int k = 0; k < 2; k++) {
+    float n = k == 0 ? 24.0 : 41.0;
+    float u = az * n;
+    for (int j = -1; j <= 1; j++) {
+      float c = floor(u) + float(j);
+      float h = fract(sin(mod(c, n) * 91.7 + float(k) * 3.0) * 4375.5);
+      float g = fract(sin(mod(c, n) * 47.3 + float(k) * 5.0) * 7213.1);
+      float apex = c + 0.25 + 0.5 * g;
+      float r = apex / n - 0.75;
+      float big = exp(-r * r * 30.0);
+      float top = 0.03 + 0.02 * h + big * (k == 0 ? 0.1 + 0.115 * h : 0.05 + 0.1 * h);
+      float wide = (u - apex) / n;
+      float slope = 1.5 + 2.6 * big + 1.4 * g * big;
+      float y = top - abs(wide) * slope;
+      if (y > crest) {
+        crest = y;
+        fan = wide * slope / max(0.004, top - d.y);
+        own = h;
+      }
+    }
+  }
   if (d.y < crest) {
-    // Every spur has a sunny side and a blue one.
-    float a1 = az + d.y * 0.11 * (ridge - 0.5);
-    float a2 = az - d.y * 0.16 * (ridge - 0.5);
-    float slope = peak(a1 + 0.004, 84.0, 7.0) - peak(a1, 84.0, 7.0) + 0.6 * (peak(a2 + 0.003, 150.0, 2.0) - peak(a2, 150.0, 2.0));
-    float bright = smoothstep(-0.3, 0.3, slope + 0.6 * (peak(az + d.y * 0.3, 70.0, 4.0) - 0.5));
-    float line = 0.075 + 0.045 * peak(az, 60.0, 8.0);
-    float snow = smoothstep(line, line + 0.01, d.y) * step(0.05, tall);
-    vec3 slate = mix(uZenith, vec3(0.42, 0.45, 0.55), 0.45) * mix(0.62, 0.95, bright);
-    vec3 white = mix(mix(vec3(0.5, 0.63, 0.86), uZenith, 0.15), vec3(1.0, 0.97, 0.92), bright);
-    white = mix(white, vec3(0.3, 0.38, 0.72) * (0.7 + 0.7 * bright), uNight);
+    // Ribs run down from the top. One side has the sun, the other is blue.
+    fan += 0.16 * (abs(fract(d.y * 21.0 + own * 7.0) - 0.5) - 0.25);
+    float bright = fan < -0.5 ? 0.72 : fan < 0.06 ? 1.0 : fan < 0.55 ? 0.12 : 0.34;
+    float line = 0.06 + 0.05 * abs(fract(fan * 1.7 + own * 3.0) - 0.5) * 2.0 - 0.012 * bright;
+    float snow = step(line, d.y) * step(0.05, tall);
+    vec3 slate = mix(uZenith, vec3(0.42, 0.45, 0.55), 0.5) * mix(0.66, 0.96, bright);
+    vec3 white = mix(mix(vec3(0.56, 0.68, 0.9), uZenith, 0.12), vec3(1.0, 0.97, 0.92), bright);
+    white = mix(white, vec3(0.34, 0.42, 0.78) * (0.6 + 0.8 * bright), uNight);
     slate = mix(slate, slate * 0.8, uNight);
     col = mix(slate, white, snow);
-    col = mix(uFog, col, smoothstep(-0.03, 0.12, d.y) * mix(0.7, 0.95, tall));
+    col = mix(uFog, col, smoothstep(-0.03, 0.1, d.y) * mix(0.62, 0.93, tall));
   }
   // Foothills in front, golden by day.
   float foot = 0.012 + (0.03 + 0.045 * tall) * peak(az, 17.0, 5.0) + 0.02 * tall;

@@ -119,6 +119,10 @@ function look(): (p: GpSample) => Look {
     line: null,
     shoulder: () => '#a8703f',
   }
+  const ramp: Look = {
+    ...crate,
+    paint: (p, u) => (Math.abs(u) > 0.8 ? ORANGE : TIMBER[p.i % 4]),
+  }
   const channel: Look = {
     kind: KIND.wood,
     paint: (p) => ['#a9713f', '#9a6638', '#b57d49'][p.i % 3],
@@ -159,7 +163,7 @@ function look(): (p: GpSample) => Look {
     if (s >= FLUME && s < SLIDE + 8) return channel
     if (s >= SLIDE && s < 922) return bed
     if (s >= 922 && s < 1040) return grove
-    if (s >= 1166 && s < RAIL) return crate
+    if (s >= 1166 && s < RAIL) return ramp
     if (s >= 1040 && s < 1200) return olive
     return street
   }

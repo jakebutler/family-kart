@@ -1120,7 +1120,7 @@ function tractor(far: boolean) {
         far ? 6 : 10,
       )
       if (!far)
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < (r > 0.9 ? 12 : 0); i++) {
           const a = (i / 12) * TAU
           b.box(
             '#1d2230',
@@ -1177,8 +1177,8 @@ function tractor(far: boolean) {
         -1.4 + Math.floor((i % 8) / 4) * 1.2 + (i > 7 ? 0.6 : 0),
         0.42,
         undefined,
-        7,
-        5,
+        6,
+        4,
       )
     // The board on the back.
     b.box('#ffd24a', 0, 2.7, -1.98, 3, 1.5, 0.12)
@@ -1255,7 +1255,7 @@ function train(far: boolean) {
   const wheels = (b: Bag, zs: number[], r: number) => {
     for (const z of zs)
       for (const x of [-0.95, 0.95])
-        b.tube('#2a3148', x - 0.1, r, z, r, x + 0.1, r, z, r, far ? 6 : 10)
+        b.tube('#2a3148', x - 0.1, r, z, r, x + 0.1, r, z, r, far ? 6 : 8)
   }
   for (let i = 0; i < WAGONS; i++)
     joint(root, 0, 0, 0, (b) => {
@@ -1303,24 +1303,24 @@ function train(far: boolean) {
       b.kind = KIND.plain
       if (far) b.box(ORANGE, 0, 1.75, 0, 1.8, 0.7, 7)
       else
-        for (let k = 0; k < 15; k++)
+        for (let k = 0; k < 10; k++)
           ball(
             b,
             k % 4 ? ORANGE : PEEL,
-            -0.62 + (k % 3) * 0.62,
-            1.8 + (k % 2) * 0.16,
-            -3 + Math.floor(k / 3) * 1.5,
-            0.56,
+            -0.48 + (k % 2) * 0.96,
+            1.8 + (Math.floor(k / 2) % 2) * 0.16,
+            -3 + Math.floor(k / 2) * 1.5,
+            0.72,
             undefined,
             7,
-            5,
+            3,
           )
-      if (!far && i % 3 === 2) {
+      if (!far && i % 4 === 2) {
         const from = b.pos.length
         folk(b, far, { seed: i * 3, pose: 'cheer', size: 0.8 })
         b.rework(from, (v) => v.set(v.x, v.y + 1.7, v.z))
       }
-      wheels(b, far ? [-2.4, 2.4] : [-2.9, -1.9, 1.9, 2.9], 0.38)
+      wheels(b, [-2.4, 2.4], 0.38)
     }).name = `c${i}`
   return root
 }
@@ -1519,6 +1519,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     band: {
       make: band,
       radius: 7,
+      reach: 150,
       play(o, p, f, m) {
         // The band wheels round at either end instead of flipping over.
         m.a = toward(m.a, p.vAlong < 0 ? Math.PI : 0, f.dt * 2.5)
@@ -1547,6 +1548,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     juicer: {
       make: juicer,
       radius: 12,
+      reach: 70,
       always: true,
       play(o, p, f, m) {
         // It falls like a stone and rises on its piston.
@@ -1562,6 +1564,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     brush: {
       make: brush,
       radius: 3,
+      reach: 60,
       always: true,
       play(o, _p, f) {
         part(o, 'arm').position.y = 0.75 + Math.sin(f.t * 9) * 0.03
@@ -1570,18 +1573,26 @@ export function cast(stage: Stage, phone: boolean): Cast {
     loose: {
       make: rolling(0.9, (b, far) => orange(b, far, 0.9)),
       radius: 1.6,
+      reach: 80,
       play: spin,
     },
     orange: {
       make: rolling(1.9, (b, far) => orange(b, far, 2)),
       radius: 3,
+      reach: 170,
       play: spin,
     },
-    tire: { make: rolling(1.3, tire), radius: 2, play: spin },
-    olive: { make: rolling(2.4, greenOlive), radius: 4, play: spin },
+    tire: { make: rolling(1.3, tire), radius: 2, reach: 170, play: spin },
+    olive: {
+      make: rolling(2.4, greenOlive),
+      radius: 4,
+      reach: 190,
+      play: spin,
+    },
     cow: {
       make: cow,
       radius: 3.2,
+      reach: 130,
       always: true,
       play(o, p, f, m) {
         m.a = toward(m.a, p.vLat > 0 ? -Math.PI / 2 : Math.PI / 2, f.dt * 2.2)
@@ -1597,6 +1608,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     plane: {
       make: plane,
       radius: 6,
+      reach: 190,
       play(o, _p, f) {
         o.position.y += Math.sin(f.t * 1.7) * 0.35
         const g = part(o, 'plane')
@@ -1608,6 +1620,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     drifter: {
       make: drifter,
       radius: 7,
+      reach: 230,
       play(o, _p, f) {
         const g = part(o, 'bag')
         g.rotation.z = Math.sin(f.t * 1.1) * 0.09
@@ -1617,6 +1630,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     jay: {
       make: jay,
       radius: 3.4,
+      reach: 110,
       play(o, _p, f) {
         const flap = Math.sin(f.t * 13)
         part(o, 'wingL').rotation.z = -flap * 0.7
@@ -1627,6 +1641,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     gate: {
       make: gate,
       radius: 9,
+      reach: 120,
       always: true,
       play(o, p, f, m) {
         const up = 5.9
@@ -1643,6 +1658,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     turtle: {
       make: turtle,
       radius: 3,
+      reach: 70,
       play(o, _p, f) {
         for (let k = 0; k < 4; k++)
           part(o, `fin${k}`).rotation.set(
@@ -1656,16 +1672,26 @@ export function cast(stage: Stage, phone: boolean): Cast {
     carp: {
       make: carp,
       radius: 3,
+      reach: 70,
       play(o, _p, f) {
         part(o, 'tail').rotation.y = Math.PI / 2 + Math.sin(f.t * 11) * 0.5
         part(o, 'carp').rotation.y = Math.PI + Math.sin(f.t * 11 + 1) * 0.1
       },
     },
-    spray: { make: patch(20, 8, '#8a7350', '#7fb2c4', 4), radius: 11 },
-    ice: { make: patch(15, 5.8, '#eef8ff', '#bfe6ff', 9), radius: 9 },
+    spray: {
+      make: patch(20, 8, '#8a7350', '#7fb2c4', 4),
+      radius: 11,
+      reach: 90,
+    },
+    ice: {
+      make: patch(15, 5.8, '#eef8ff', '#bfe6ff', 9),
+      radius: 9,
+      reach: 90,
+    },
     tractor: {
       make: tractor,
       radius: 6,
+      reach: 130,
       play(o, _p, f, m) {
         const r = [0.95, 0.95, 0.5, 0.5, 0.55, 0.55]
         r.forEach((v, i) => (part(o, `w${i}`).rotation.x = m.far / v))
@@ -1684,8 +1710,9 @@ export function cast(stage: Stage, phone: boolean): Cast {
     z: number,
     yaw: number,
     play: (f: Frame, o: T.Object3D) => boolean | void,
+    reach?: number,
   ) => {
-    const a = actor(make, phone, radius)
+    const a = { ...actor(make, phone, radius), reach }
     a.rig.root.position.set(x, y, z)
     a.rig.root.rotation.y = -yaw
     a.at.set(x, y, z)
@@ -1716,41 +1743,68 @@ export function cast(stage: Stage, phone: boolean): Cast {
     z: house.z + Math.sin(house.yaw) * d + Math.cos(house.yaw) * out,
   })
   const seat = along(-4.1, 2.2)
-  stand(porch, 4, seat.x, house.y + 0.95, seat.z, house.yaw, (f, o) => {
-    part(o, 'swing').rotation.x = Math.sin(f.t * 1.6) * 0.16
-    part(o, 'bill').rotation.z = 0.15 + Math.sin(f.t * 6) * 0.4
-    part(o, 'carolyn').rotation.z = -0.15 + Math.sin(f.t * 6 + 1) * 0.4
-  })
+  stand(
+    porch,
+    4,
+    seat.x,
+    house.y + 0.95,
+    seat.z,
+    house.yaw,
+    (f, o) => {
+      part(o, 'swing').rotation.x = Math.sin(f.t * 1.6) * 0.16
+      part(o, 'bill').rotation.z = 0.15 + Math.sin(f.t * 6) * 0.4
+      part(o, 'carolyn').rotation.z = -0.15 + Math.sin(f.t * 6 + 1) * 0.4
+    },
+    90,
+  )
 
   const hall = stage.onRoad((172 + 256) / 2)
   // The floor climbs a little on its way through.
   const climb = Math.atan2(stage.onRoad(256).y - stage.onRoad(172).y, 84)
-  stand(belts, 50, hall.x, hall.y + 0.03, hall.z, hall.yaw, (f, o) => {
-    o.rotation.set(climb, -hall.yaw, 0, 'YXZ')
-    part(o, 'fast').position.z = -((f.t * 9) % SLAT)
-    part(o, 'slow').position.z = -((f.t * 2.2) % SLAT)
-    part(o, 'rail').position.z = -((f.t * 3.4) % 5.6)
-  })
+  stand(
+    belts,
+    50,
+    hall.x,
+    hall.y + 0.03,
+    hall.z,
+    hall.yaw,
+    (f, o) => {
+      o.rotation.set(climb, -hall.yaw, 0, 'YXZ')
+      part(o, 'fast').position.z = -((f.t * 9) % SLAT)
+      part(o, 'slow').position.z = -((f.t * 2.2) % SLAT)
+      part(o, 'rail').position.z = -((f.t * 3.4) % 5.6)
+    },
+    30,
+  )
 
   const t = railway(stage)
   const span = TRACK.to - TRACK.from + WAGON * 2
   const cycle = Math.max(span, WAGON * WAGONS + 34)
-  stand(train, 62, t.x, t.y + 0.2, t.z, t.yaw + Math.PI / 2, (f, o) => {
-    // It heads west, from the packing shed to the depot, and round again.
-    const head = (f.t * 7.5) % cycle
-    let any = false
-    for (let i = 0; i < WAGONS; i++) {
-      const g = part(o, `c${i}`)
-      const d = (((head - i * WAGON) % cycle) + cycle) % cycle
-      const k = TRACK.to - 2 - d
-      const seen = k > TRACK.from - 2 && k < TRACK.to - 2
-      g.visible = seen
-      any ||= seen
-      // The model's front is +z, which lies to the west of here.
-      g.position.set(0, Math.sin(f.t * 9 + i) * 0.02, -k)
-    }
-    return any
-  })
+  stand(
+    train,
+    62,
+    t.x,
+    t.y + 0.2,
+    t.z,
+    t.yaw + Math.PI / 2,
+    (f, o) => {
+      // It heads west, from the packing shed to the depot, and round again.
+      const head = (f.t * 7.5) % cycle
+      let any = false
+      for (let i = 0; i < WAGONS; i++) {
+        const g = part(o, `c${i}`)
+        const d = (((head - i * WAGON) % cycle) + cycle) % cycle
+        const k = TRACK.to - 2 - d
+        const seen = k > TRACK.from - 2 && k < TRACK.to - 2
+        g.visible = seen
+        any ||= seen
+        // The model's front is +z, which lies to the west of here.
+        g.position.set(0, Math.sin(f.t * 9 + i) * 0.02, -k)
+      }
+      return any
+    },
+    90,
+  )
 
   const w = spot(stage, WHEEL.e, WHEEL.n, WHEEL.face)
   stand(wheel, WHEEL.r + 3, w.x, w.y + WHEEL.r + 3.4, w.z, w.yaw, (f, o) => {
@@ -1790,15 +1844,22 @@ export function cast(stage: Stage, phone: boolean): Cast {
     let r = 0
     for (const [x, , z] of list)
       r = Math.max(r, Math.hypot(x - list[0][0], z - list[0][2]))
-    stand(flames(list), r + 2, ...list[0], 0, (f, o) => {
-      if (f.lap < 3) return false
-      for (let k = 0; k < 4; k++) {
-        const flick =
-          Math.sin(f.t * (7 + k) + k * 2) * 0.12 +
-          Math.sin(f.t * 17 + k * 5) * 0.08
-        part(o, `f${k}`).scale.set(1, 1 + flick * 0.5, 1)
-      }
-    })
+    stand(
+      flames(list),
+      r + 2,
+      ...list[0],
+      0,
+      (f, o) => {
+        if (f.lap < 3) return false
+        for (let k = 0; k < 4; k++) {
+          const flick =
+            Math.sin(f.t * (7 + k) + k * 2) * 0.12 +
+            Math.sin(f.t * 17 + k * 5) * 0.08
+          part(o, `f${k}`).scale.set(1, 1 + flick * 0.5, 1)
+        }
+      },
+      110,
+    )
   })
 
   const poses = castRoles(track, phone, roles, {

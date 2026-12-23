@@ -697,7 +697,7 @@ export const lindsayCourse = buildPlan({
     ],
     glide: [{ s: LIP, vy: 3.4 }],
     // Warm air off the orchard lifts a low flyer back to the high rings.
-    updrafts: [{ s: 604, lateral: 9, radius: 6, lift: 7 }],
+    updrafts: [{ s: 594, lateral: -8, radius: 6, lift: 7 }],
     rings: [
       // High, behind the plane.
       ring(572, 0, 31.4),

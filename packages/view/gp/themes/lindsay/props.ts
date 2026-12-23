@@ -278,7 +278,8 @@ function town(stage: Stage) {
     stage.stand(at, (b, far) => streetLamp(b, far, '#2f5a4a', 5.6, 1.6), 1.1)
     stage.lamp(stage.onRoad(s, lat * 0.8), '#ffb45e', 14, 1.9, 5)
   }
-  for (const s of [1238, 1256, 1274, 18, 34, 48, 84, 98]) {
+  // None of them may hide the name of the town.
+  for (const s of [1238, 1256, 1274, 84, 98]) {
     const l = stage.site(s, -16.4)
     const r = stage.site(s, 16.4)
     const [near] = stage.plot.at(s)
