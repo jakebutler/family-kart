@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { at, ceilingAt } from '../../gp/track'
 import type { GpSample, GpTrack } from '../../gp/types'
-import { reach } from './land'
+import { poolAt, reach } from './land'
 import { lit, litDefines, LIT_PARS } from './light'
 import { clamp, hash } from './mesh'
 import type { Sight } from './sight'
@@ -24,10 +24,6 @@ export const FLOW = {
   /** Fog that lies low. `v` is its layer, from 0 below to 1 on top. */
   mist: 8,
 } as const
-
-/** The stretch of open water at a station, if any. Its surface is at 0. */
-export const poolAt = (track: GpTrack, s: number) =>
-  track.water.find((w) => s > w.s0 && s < w.s1)
 
 const VERTEX = `
 attribute vec4 flow;
