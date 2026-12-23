@@ -89,6 +89,7 @@ export const KART_SHOWN: ShownJoints = {
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7he[7h][7fe[WhhG7he[[7h_7h]KWhhh7fe',
   '477592684': 'hhhhhhhhhhhhhhhhhhhhhhh+',
   '492280530': 'hhhh7',
+  '495163936': 'hhhhhhhhhhhhhhhhhhhhahhhhhhhhhhhhhhhhG',
   '504510348':
     'hfh[h7hhhhhhhhhhhhfe[[d7hhghhhhhhhhhhhg[h7hhhhhhhhhhhhheh[h7hhehdhhhhhhhehXh[hWhhhhhhhhhhh',
   '505017816':
@@ -106,8 +107,6 @@ export const KART_SHOWN: ShownJoints = {
   '530311001': 'hhhhhha[hh[7hhhhhhhhEhh',
   '535667461':
     'hhhhhhhhhhhMhGhhhhhhbhGhhhhhhhhhGah/gh/ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/(D(eYh?hGehYh/hGeh^h/fG(])(/(((a+a7aWahaha7a+((((ahh[ghhhhXhhhhhhGahh[ghhhhXhhhhhhG((@bOFP)(',
-  '536431778':
-    'hhhhhhhhhhhhhhfhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhHhhhhhhhhh(ahhW/gh)',
   '536831473': 'hhhhhhhhhhhhhhhhhhhhh`;;;;dhhhhhhhhhhhhhhhhhhhhhhhhh',
   '546372491': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
   '550456854':
@@ -119,7 +118,6 @@ export const KART_SHOWN: ShownJoints = {
     'hhhhhhhhhhhhhhhhhhhhhfhhhhhhh(Xhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh[h7hhhhfhdhhhhhhhhhhhh7e`hhhhhhhhhKhehhhhhhhhhd7e-e?eGeGeGe/e-e/e/e/e/e-h^hfGhY/e)GX/e)/X-e)GX/e-hYGe/GXhh6XhhhhhhhhhVhh7ahhhhhhhhhhhhhhhhh((((hhhh((((((3(h3J/h+ehhhhhhh((((hhhh((((((3(h3T/h+X+(hhhhhhhhhhhhhhhh7(ehh(eh+XS2(',
   '595931941':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhdhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hh)',
-  '610613350': 'hhhhhhhhhhhhhhhhhhhhhh',
   '623773146': 'hhhhh+',
   '635810376': 'hhhhhhhhhhhh',
   '649714981': 'hhhhhhhhhhhhhhhhhhhhhhhhFgh[h+',
@@ -130,7 +128,6 @@ export const KART_SHOWN: ShownJoints = {
     'hhhhhhhhhfhhhhghhhhhhhhhhhhhhhhhhhhhhhhhh7aghWhghWgH*Dffff)ehhhhhWhh/hhhhhhdhh)We[7f',
   '668777662':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhdhhhhOhhhhhhhhhXhhhhhh+7',
-  '672769263': 'hhhhhhhhhhhhhhhhhhhhhh',
   '680508732': 'hhhhhhhhhhhhhhhhhhhhhhhhhh',
   '685425510':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGhh`hhhhWhhhhWhhhh',
@@ -138,6 +135,7 @@ export const KART_SHOWN: ShownJoints = {
   '700282943':
     'hhhhhhhhhhhhhhhhhhhhhh(hghhhhh)hd/hhh+edhhhhh/eWGehhhhhhhhhhhhGh78fhGPehhfKZhh`7',
   '702364800': 'hhhhhhhhhhhhh+',
+  '711141465': 'hhhhhhhhhhhhhhhhhhhhhh',
   '718469661': 'hhhhhhhhhhhhhhhh7eXC(((,',
   '722865353': 'hhhhhhhhhhhhhhhhhhhhhhhGghhhhhhhhhhhhhhhhhhhhhhhh7hhhhhhhhhhh7',
   '731358984':
@@ -164,8 +162,6 @@ export const KART_SHOWN: ShownJoints = {
   '818220872': 'hhhhhhhhhhhh',
   '825966278':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/(((gh5h5h5h4h(TdVhhhhhh7',
-  '826907829':
-    'hhhhhhhhhhhhhhhhhhhhdhhhhhhhhhhhhhhhhhhhhhhhh/ahhhhhhhh/(ghOAH`C',
   '842630320': 'hhhhhhhh',
   '849794560': 'hhhhhhhhhhhhh+',
   '850742636':
@@ -184,6 +180,7 @@ export const KART_SHOWN: ShownJoints = {
   '946018333': 'hhhhhh7',
   '949431661': 'hhhhhhhhhhhhhhhhhhhhhh(h(h(h(h(/+',
   '950559512': 'hhhhhhhhhhhhhhh',
+  '955583785': 'hhhhhhhhhhhhhhhhhhhhhh',
   '959432184': 'hhhhhhhhhhhhhh7',
   '960540521': 'hhhhhhh+',
   '963929516': '(((Xhhhhhhhhhh7(((ehhhhhhhhhhhhhhh/',
@@ -206,6 +203,8 @@ export const KART_SHOWN: ShownJoints = {
   '1069499391': 'hhhhhh',
   '1089859016': 'hhhhhhhhhhhh',
   '1092574354': 'hhhhhhhhhhhhhhhhhhhhhhhhhhh',
+  '1099306792':
+    'hhhhhhhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
   '1101908802': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/',
   '1103400782':
     'hhhhhhhhhhhhhhhhhhhhhhhh`hhhhhhhhhhhhhhhhhhhhhhhhh^hhhhhhhhhhhhhhhhhhhhhhhhhdhhhhhhhhhhhhhhhhhhhhhhhhh`hhh(eh+Xh7(hh(eh/hh)',
@@ -247,8 +246,6 @@ export const KART_SHOWN: ShownJoints = {
   '1260387994': 'hhhhhhhhhhhhhhhhhhh`OOh7h7h7h5h5h5hH=hhhh7',
   '1276634250': 'hhhhhhhhhhhhhhhhWe[7hhD.',
   '1277974088': 'hhhhhhhhhhhh',
-  '1283346916':
-    'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh[hhh[hhh[hhhhhhhhhhhhhhhhShhhhhehhhhhhhhhh=hhhehhhehhhehhhhhhhhhhhhhhhhShhhhhhhhhhhhhhhGMdhhhhhhGehhhhhhhhhhhhhh7eh+Xh7e',
   '1286027643':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7h7hhhhhhhhhhhhhhhhhhhhhhhh3(Xh*Xh7(7XhXheh7ehh[4hh74[hhhhhhhhhhhhhhGghhhGFghhhGghhhhhhhhhbbhhhhbbhh7[TdeX4h+[V[KWeW4d7Wg[hZThea7h/[V[SheW4d7WeY[hhhhhhGhheh75(((Xhhh7(h*eh(h7eh7hhhhhhhhhhhhhh7hhhehhh`h7hh;+(((ehhh+XW(h7Xh+hh[hhhhhhhhhhhhhh[hh7hhhhhhhhhhhhhhhhhhhhhhhhhh(eh+X+2(',
   '1288914504': 'hhhhhhhhhhhh',
@@ -268,7 +265,6 @@ export const KART_SHOWN: ShownJoints = {
   '1391159628': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhKhhah7ghKhhah7ghKhhah7',
   '1393890563': 'hhhhhhhhhhhhhhhf[WhhhGhedh7',
   '1399956804': 'hhhhhhhhhhhhG',
-  '1400266402': 'hhhhhhhhhhhhhhG',
   '1403162139': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7',
   '1404372097': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+((Xh[e[e`e`e`e[e+HcRhhhhhhh',
   '1428201301':
@@ -305,6 +301,7 @@ export const KART_SHOWN: ShownJoints = {
   '1594805047': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh9bah[h[G[h[7X;hhhh+',
   '1601984634': 'hhhhhhhhhhhhhhhhhhhhhhhhhE/',
   '1611555673': 'hhhhhhhhhhhhhh7(((X7ehhhhhhhhhhhhhh((((h(',
+  '1612219015': 'hhhhhhhhhhhhhhG',
   '1633093598': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/',
   '1637836281': 'hhhhhh+',
   '1645101006':
@@ -323,8 +320,6 @@ export const KART_SHOWN: ShownJoints = {
   '1693291160': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
   '1693564812': 'hhhOhh1ghKXh7ehhGghOah7*hh(',
   '1694026952': 'hhhhhhhhhhhh',
-  '1699842781':
-    'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhghhhhhE`EhhhhWhheh+',
   '1700440990': 'hh',
   '1704942145':
     'Ohhhghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh`hhhhh]hhhhhghhhhhhhhhhhhhhhhhhhhhhggh]7X7X7XW]Wehehehehe7<7((hhhhhhhh[hehhhhhhhhhhGhhhhhhhhh7hKhhhg7hhhhhhhhhhhhhhhhhhhhhhhhGhh[hhhShhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7ehhhWh[hhhhhhhhhhhhhhhhhhhhhhhh`hhehhhghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+h`hhhhhhhhhhhhhhhhhhghhh7eh+XS2(',
@@ -334,12 +329,9 @@ export const KART_SHOWN: ShownJoints = {
   '1710861763': 'hhhhhhg[7hhhhhhhhhhhhhh(ghK',
   '1711953565': 'hhhh7',
   '1716837928': 'hhhhhhhhhhhhghhhhhhhh*',
-  '1717299418': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh3gPgh)',
   '1722491343': 'hhhhhhhhhhhhhh+',
   '1727500447':
     'hhhhhhhhh[hhhhhhhhhhhhhhhhhhhhhh4hh+hh^+7ehShhhhhhh/hhYa-ghhhhGehhbhhhhhhhhhhhghhhhdhdh?7eXhWghhhhhhGeh/K?ahhhhhYhhOhhhhhhhhhhhCdhe`WDU[WXhhhhhhhhhhbGPhhhhhhhhhhhhehhhhhheGehhGe7[ehXhXh4[h+hGhhhhhhhhhh[h+eh+Xh7e',
-  '1730879092':
-    'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhW7efhhhhhhhhhhhhhhhhhh+ghhhOh7[hh[he[4hh+7[h[eh7h7hhhhhhhhhhhhhhHhhhhbh[ehhe7h4[hhX[eh4hhKh[hhhhhhhhWdhhhhhhGe7(hhhhhhhhh+Xh+eh+Xh7e',
   '1732345068': 'hhhhhhhhh+',
   '1736686527':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh=hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh[hhh7ghhhhhhehhhS+',
@@ -354,6 +346,9 @@ export const KART_SHOWN: ShownJoints = {
   '1807266214': 'hhhhhhhhhhhhhhhhhhhhWh[he7hhhhhhhhhhhhhhhhhhh+ehhhhhhhhh+hh(',
   '1815879093':
     'hhhhhhhhh[hhhhhhhhhhhhhhhhhhhhhh4hh+hh^+7ehShhhhhhh/ehhhh/@(W(ehhhhhhh+hhh7ehhhhhhhhhhhhhWhhhhhehgh^+7ehShhhhhhh/ehhhh/@(W(ehhhhhhh+hhe7ehhhhhhhhhhhhhWUh[7hZ<6eW(hhhhhhhhhhhhhhhXh+]hhhhhhhhhhhhhhhh[hhhhhhh)hh+ehhhhYh4[h+h+h[4h7eh[hhhhhhhhhhhhhhhhh7hh7(hh(eR*(',
+  '1820003297': 'hhhhhhhhhhhhhhhhhhhhh/',
+  '1832219467':
+    'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh[hhh[hhh[hhhhhhhhhhhhhhhhShhhhhehhhhhhhhhh=hhhehhhehhhehhhhhhhhhhhhhhhhShhhhhhhhhhhhhhhGMdhhhhhhGehhhhhhhhhhhhhh7eh+Xh7e',
   '1838272935': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh)Abh[h[G[h[7H9ghhh+',
   '1847097479':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+',
@@ -365,6 +360,7 @@ export const KART_SHOWN: ShownJoints = {
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+',
   '1929641856': 'hhhhhhhhhhhhh+',
   '1930668924': 'hhhhhhhhhhhhhhhhhhhhh7ghKhhah7ghKhhah7ghKhh',
+  '1933005091': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh3gPgh)',
   '1937744877':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhQhhhbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh(((*hhhhhh/Xhh/(((*hhhhhh/Xhh/(((Xhhhhhhhhhhhhhhhhhfhh+hh/(?hhhhGhhh[dhhhhhh[dhhhhhh+',
   '1940963074': 'hhhhhhhhhhhhhhh7hhhhhhhghhhhhhhhhhhhhhhhdhhhhhhhhhhhhhhhh',
@@ -387,10 +383,7 @@ export const KART_SHOWN: ShownJoints = {
   '1997155782': 'hhhhhhhhhhhhhhh7',
   '2000458186':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhGehhhhh/hhhhhhGehhhhh/hhhhhhhhhhhhh/hhhhhhYhhhYhhhhhGehhhhhhhhhhhhGehhhhh/hhhhhhGe7',
-  '2002653184': 'hhhhhhhhhhhhhhhhhhhhh/',
   '2004696415': 'hh',
-  '2009412351':
-    'hhhhhhhhhhhhhhhhhhhhahhhhhhhhhhhhhhhhhhhhhhhhhGHhhhhhhhhG(ahGN)g`)',
   '2010431705': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGh7hhhfh4',
   '2011910814': 'hh+X[hh(e(',
   '2031570796': 'hhhhhhhhhhghhhhhhhhhhdhhhh7',
@@ -431,6 +424,8 @@ export const KART_SHOWN: ShownJoints = {
   '2171856965': 'hhhhhha[hh[7hhhhhhhh=`h',
   '2175471464':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhYhhhhhh/hhhhhhYhhhhhhhhhhhhhYhhhhhGehhGehhhhh/hhhhhhhhhhhhh/hhhhhhYhhhhhh/h+',
+  '2187559777':
+    'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhghhhhhE`EhhhhWhheh+',
   '2188595988':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh3hh+hhG3hh+hhGhhghhhhhhhGXhhhhhhhhhhhhh7',
   '2198930766': 'hhhhhh[7hheKGhhhhhhhhh=',
@@ -457,7 +452,6 @@ export const KART_SHOWN: ShownJoints = {
   '2337321649': 'hhhhhhhhhhhhhhhhhhh+',
   '2349146117': 'hhhhhhhPd2*hhXhhhhhhhhhhPd2*hhXhhhhhhMhhhhhhbhh+',
   '2353312120': 'h+',
-  '2363470315': 'hhhhhhhhhhhhhhhhhhhh7',
   '2364809991':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7he[7h][7fe[WhhG7heh[7h_7h][Whhh7fe',
   '2366486514': 'hhhhhhhhhhhhhhhhhhhh7',
@@ -488,13 +482,15 @@ export const KART_SHOWN: ShownJoints = {
     'hhhhhhhhhhhhhhhhhhhhhhehhhhhhhhhhhhhhhhhhhhh`hhhhhhhhhhhhhhhhhhWhhdghhhhhhXhhh[h7',
   '2497581628': 'hhhhhhhhhhhhhh7(((X7ehhhhhhhhhhhhhh((((h(',
   '2498703858': 'hhhhhhhhhhhhhhhhhhhhh7',
+  '2510088260':
+    'hhhhhhhhhhhhhhhhhhhhahhhhhhhhhhhhhhhhhhhhhhhhhGHhhhhhhhhG(ahGN)g`)',
+  '2510921136': 'hhhhhhhbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+',
   '2511481356': 'hhhhhh7',
   '2514881869': 'hhhhhhhhhhhhhh',
   '2526989939':
     'hhhhhhhhhhhhhhhhhWhGah?hhhhhhhhhhhhhhhhh((*(6ahPh+g7ahHh+g7chHg+(2(H((((H`-hGehYh/hGehYh/cC(((((eghhhh7f`hhfhhhhhOhhhhhhhhhhhhhhh7Xdhhhhh7egghhhh+hWhhhhhXhhGhhhhhhbhhhhhhhhhhhhhhh+eghhhhh+WWhhhhhXhdhhhh7ehhhhhhhhhhhhhhhWfhhhhhhhhhhhhhhhh+',
   '2535020763': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7hhhh',
   '2544449916': 'hhhhhhG',
-  '2547428438': 'hhhhhhhbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+',
   '2550866273': 'hhhhhhhhhhhhhh7(((X7ehhhhhhhhhhhhhh((((h(',
   '2553155798': 'hh7ehhhhhhhhhh7',
   '2553585520': 'hhhhhhh+7([4(eXhhhhhhhd`hhhhhhhhhhhhhhhh',
@@ -507,7 +503,6 @@ export const KART_SHOWN: ShownJoints = {
   '2572150101': 'hhhhhhh[hh7hhhhhhhhhhhhhhhh*e+e+e+e+D(',
   '2580734656': 'hhhhhhhhhhhhhhhh7',
   '2588623831': 'hhhhhhhhGYh9fhdPh',
-  '2589629567': 'hhhhhhhhhhhhhhhhhhhhahhhhhhhhhhhhhhhhG',
   '2593957488': 'hhhhhhhhhhhhh+',
   '2594957755': 'hhhhhhhhhhhhhh7(((X7ehhhhhhhhhhhhhh((((h(',
   '2597656973': 'hhhhhhhhhhhhhhh',
@@ -519,6 +514,7 @@ export const KART_SHOWN: ShownJoints = {
   '2606926420': 'hhhhh[h7',
   '2613604483': 'hhh+',
   '2633899740': 'hhhhhhhhhh',
+  '2661885433': 'hhhhhhhhhhhhhhhhhhhh7',
   '2684901870': 'hhhhh7(7hhhhh7(7',
   '2688649788': 'hhhhhhhhhhhhhh7(((X7ehhhhhhhhhhhhhh((((h(',
   '2691258459': 'hhhhhhhhhhhhh',
@@ -553,8 +549,6 @@ export const KART_SHOWN: ShownJoints = {
   '2813837980':
     'hhhhhhhhhh(((ehhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhYWh9fh-^E(<hG9E.(',
   '2816752847': 'hhhhhhhhhhhhhhhhhhhhhhhh',
-  '2821850166':
-    'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhWhhhhhfhhhhhhhhfhhhhh7ehhhhhW?GGG?G/?GGG///////?GGhhYhhhGehhhhhhhhhh7((gh7(X*eXhGg/chhhh7((gh7(X*eXhGg/Z/Hhhhhhhhhh)ah)gh)ah/F',
   '2826505372':
     'hhbhbhhhhhhhhhhhbhhhhhhhhhhhhhhhhhhhhhhhhhhhghhhhhhhhhhWghhhhhhhhhhWhhhhhhhhhhhhhhhhhhhhhh',
   '2830290840': 'hhhhhhhhhhhhhhh',
@@ -579,13 +573,18 @@ export const KART_SHOWN: ShownJoints = {
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+((Xh[e`e`ehe+XVdghhhhhh',
   '2959160535': 'hhhhhhhhhhhhhhhhhhhhhhhhWhhhhhhhhhhhhhhhhhhhhhhhhhWh',
   '2965537076': 'hhhhhhhG6',
+  '2969046869': 'hhhhhhhhhhhhhhhhh[hhhhhhhhGghhhhhhhhGghhhhhhhhhhWbh/',
   '2969403275': 'hhhhhhhhhhhhhhhhhhhh7',
+  '2982947683':
+    'hhhhhhhhhhhhhhhhhhhhfhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
   '2983449268': 'hhhhhhh+',
   '2986335943': 'hhhhhhhhhhhhhhhhhhhhhhhhhhh+',
   '2998252016': 'hhhhh7(7hhhhh7(7',
   '3002601316': 'hhhhhhh+',
   '3007162360':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7he[7h][7fe[WhhG7he[[7h_7h]+Whhh7fX',
+  '3008551997':
+    'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhW7efhhhhhhhhhhhhhhhhhh+ghhhOh7[hh[he[4hh+7[h[eh7h7hhhhhhhhhhhhhhHhhhhbh[ehhe7h4[hhX[eh4hhKh[hhhhhhhhWdhhhhhhGe7(hhhhhhhhh+Xh+eh+Xh7e',
   '3012563198':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/(((gh4h5h4h4h(TdVhhhhhh7',
   '3028178022': 'hhhhhhhhhhhhhh[hG',
@@ -619,6 +618,8 @@ export const KART_SHOWN: ShownJoints = {
   '3212154043': 'hhhhhhhhhhhhhhhhhhhhh`;;;;dhhhhhhhhhhhhhhhhhhhhhhhhh',
   '3213688290': 'hhhhhhhhhhhhhhhhhhh7JJeG[h[G[7[h[G[7@^hhhh+',
   '3215156491': 'hhhhhhha[hh[7hhhhhhhh-^h',
+  '3216456173':
+    'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhWhhhhhfhhhhhhhhfhhhhh7ehhhhhW?GGG?G/?GGG///////?GGhhYhhhGehhhhhhhhhh7((gh7(X*eXhGg/chhhh7((gh7(X*eXhGg/Z/Hhhhhhhhhh)ah)gh)ah/F',
   '3220464832': 'hhhhh+',
   '3234294690': 'hhhhffW+',
   '3246034616': 'hhhhhhhhhhhhhhh',
@@ -639,8 +640,6 @@ export const KART_SHOWN: ShownJoints = {
   '3341411742':
     'hhhhhhhGahGahGbhhhhhhOhhOhhhhhhhhhhbhGahGahhhhhh)8)e-hYGe/hY),(gWhdhc7c+c(6H+gghhhhhhhWhdhgWgKgH6H+aHWhhhhhhhh+',
   '3346244611': 'hhhhhhhhhhhhhhhhhhhh7',
-  '3357591141':
-    'hhhhhhhhhhhhhhhhhhhhfhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
   '3358386413': 'hhhhhhhhhhhhhhhhh7',
   '3360039728': 'hhhhhhhhhhhhh+',
   '3365560891': 'hhhhhhhhhhhhhh7',
@@ -665,7 +664,6 @@ export const KART_SHOWN: ShownJoints = {
   '3467340090': 'hhhhhhh',
   '3471916104': 'hhhhhhhhhhhh',
   '3482097119': 'hhhhhhhhhhhhhh+',
-  '3482422940': 'hhhhhhhhhhhhhhhhhhhhhh',
   '3485637811': 'hhhhhhhhhhhhh+',
   '3485900657': 'hhhhhhhhhhhhhhhhhhhh?-',
   '3494855216': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7',
@@ -678,8 +676,6 @@ export const KART_SHOWN: ShownJoints = {
   '3540574249': 'hhhhhhhhhhhhhhhhhhhOOhh7h5h5hHEhhhh7',
   '3542454464':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhE`EhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhE`Eh7h7',
-  '3555097238':
-    'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh',
   '3556223319': 'hhhhhhhhhhhhhhhhhhhhhh(h(h(h(h(/[7[ehhX4',
   '3570740644': 'hhhhhhhhhhhh',
   '3580343232': 'hhhhhhhhhhhhh+',
@@ -687,7 +683,6 @@ export const KART_SHOWN: ShownJoints = {
   '3583329016': 'hhh[',
   '3608985275': 'hhhhhhgghhgWWhhhhh7',
   '3609003419': 'hhhhhhhhhhh+',
-  '3609420392': 'hhhhhhhhhhhhhhhhh[hhhhhhhhGghhhhhhhhGghhhhhhhhhhhbh/',
   '3612144402': 'hhhh7',
   '3621084160': 'hhhhhhh+',
   '3622538585': 'bhhhhhhhhhhhhhhhhG/)?hh/))hhh',
@@ -705,8 +700,6 @@ export const KART_SHOWN: ShownJoints = {
   '3658814814': 'hhhhhhhhhhdhh``6[ehhX4',
   '3660779823': 'hhhhhhhhh)H7',
   '3661868143': 'hhhhhhh',
-  '3668807484':
-    'hhhhhhhhhhhhhhfhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhHhhhhhhhhh(ahhV/g`)',
   '3669337169': 'hhhhfhhhhhGhhhhhheh(',
   '3672017848': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+',
   '3687100394': 'hhhhhhhhhhh',
@@ -719,15 +712,17 @@ export const KART_SHOWN: ShownJoints = {
   '3726580288':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7hhhhhhhhhhhhhhhhhhhhhhhhhhhhehhhhhhhhhhhhhhhhhhhhhh[hhhhhhhhhhhhhh+hhhhh+fhhhh+hhhhhhhhhhhhhhhhhhhhhhhhh(ehhhh7((ehhhhhhhhW`hhhhhhhhhhhG/-hhhh+fhhhh+ehhhh+hhhhhhhhhhhhhhhhhhhhhhhhh(ehhhh7((ehhhhhhhhW`hhhhhhhhhhhG/-@ehhhhhhhhhh7(Xhhhhhhhhhhhhhhhhhhhhhhhh`Xh7(WR((',
   '3728142591': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGh7hhhhh5',
-  '3728429133': 'hhhhhhhhhhhhhhh+',
+  '3730288498':
+    'hhhhhhhhhhhhhhfhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhHhhhhhhhhh(ahhV/g`)',
   '3732353937': 'hhhhhhhhhhhhhhhhhhhhhhhh',
   '3745565149': 'hh+X[hh(e(',
   '3752188542': 'hhhhhhhhhhhhhhhhhhh+',
-  '3758913648': 'hhhhhhhhhhhhhhh+',
   '3761207616': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/',
   '3771907545': 'hh+X[hh(e(',
   '3785649484': 'hhhhh5`fh[hhWhhhhehhhh',
   '3786698522': 'hhhhhhh',
+  '3792579454':
+    'hhhhhhhhhhhhhhhhhhhhahhhhhhhhhhhhhhhhhhhhhhhhhGHhhhhhhhhG(XhGN)FO)',
   '3793332564': 'hhhhhhhhhhhhhhhhhhhhhhhGghhhhhhhhhhhhhhhhhhhhhhehhhhhhhh+',
   '3794681799':
     'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGhhhhhhhWhhfhWhhhh',
@@ -735,6 +730,7 @@ export const KART_SHOWN: ShownJoints = {
   '3798538280': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhh',
   '3821249037': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh9Abh[h[G[h[7H?hhhh+',
   '3830844260': 'hhhhhhhhhhhhhh7eWe7eWeheh(',
+  '3835475202': 'hhhhhhhhhhhhhhhhhhhhhh',
   '3870554978': 'hhhhhhh[hh7hhhhhhhhhhhhhhhh*e+e+e+e+D(',
   '3897974088': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhh',
   '3902270763': 'hhhhhhhhhhhhhhhhhhhh7',
@@ -749,8 +745,13 @@ export const KART_SHOWN: ShownJoints = {
   '3940935739': 'hhhhhh',
   '3942434444': 'hhhKhh0eh+hhhKhh0eh+',
   '3948949980': 'hhhhhhhhhhhhhhhhhhhh?-',
+  '3949985188':
+    'hhhhhhhhhhhhhhfhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhHhhhhhhhhh(ahhW/gh)',
   '3987449650': 'hhhhhhhhhhhhhhhhhhhhhhhhWghhhhhhhhhhhhhhhhhhhhhhhhWh',
+  '3988096231':
+    'hhhhhhhhhhhhhhhhhhhhdhhhhhhhhhhhhhhhhhhhhhhhh/ahhhhhhhh/(ghOAH`C',
   '3991132752': 'hhhh+',
+  '3998654538': 'hhhhhhhhhhhhhhh+',
   '4001646983': 'hhhhhhhhhhhhhhhhhhhhhhhG9E/',
   '4009314806': 'hhhhhhhHgggcHXh7ehhhhhhhhh7HWWW60eh+hhhhhh/ghhhhhKgh3',
   '4017441224': 'hhhhhhhhhhhh',
@@ -793,10 +794,9 @@ export const KART_SHOWN: ShownJoints = {
   '4247993982': 'hhhKhh0eh+hhhKhh0eh+',
   '4250796597': 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/(((gh4h4h4h4h5h5h(PWchhhhhh7',
   '4258329263': 'hhhhhhhhhhhhhhhhhhhhhhhh',
-  '4261027421':
-    'hhhhhhhhhhhhhhhhhhhhahhhhhhhhhhhhhhhhhhhhhhhhhGHhhhhhhhhG(XhGN)FO)',
   '4274035420': 'hhhhhhhhhhhhhhhhhhhhhhhhhh',
   '4274195530': 'hhhhhhh(gggcHXh/ehhhhhh+cddS+*hhXhhhahhghh/chW',
   '4284158029': 'hhhhhhhhhhhhhhhhhhhhdhhehehe+_fhhhh',
   '4288851853': 'hhhhhhh',
+  '4294117436': 'hhhhhhhhhhhhhhh+',
 }
