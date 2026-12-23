@@ -10,13 +10,32 @@ export const GRASS = ['#5aa244', '#66ae48', '#509a42', '#74b850']
 export const FOREST = ['#2f6a38', '#38763c', '#295f34', '#437f42']
 const MEADOW = ['#8fbf52', '#a2c85a', '#7fb44c', '#b3cc62']
 const ALPINE = ['#7f9a5a', '#8ea566', '#70904f']
-export const ROCK = ['#86827a', '#969086', '#76746f', '#a59d90']
-export const CLIFF = ['#a38f7c', '#b7a189', '#8f7f71', '#c6b094', '#99897c']
-const MOSSY = ['#7d8270', '#8b8d7c', '#6e7564', '#97968a']
+export const ROCK = ['#86827a', '#8f8a81', '#7f7c75', '#97918a']
+/** From dark to light. Panels side by side are never far apart. */
+export const CLIFF = ['#a08d7a', '#ad9984', '#baa58c']
+const MOSSY = ['#7b806e', '#868978', '#919283']
 export const MOSS = ['#5f8f3f', '#6f9f48', '#527f3a', '#7dab50']
-const WET = ['#7d7a70', '#8b8678', '#6d6c66']
+const WET = ['#76736a', '#827e74', '#8a867b']
 /** Low banks by the river are half meadow. */
-const TURF = ['#7f9f4a', '#8fae55', '#6f9442', '#9a9a58']
+const TURF = ['#769a46', '#86a74f', '#92a655']
+
+const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
+/** A tone that drifts through a list, from metre to metre along the road. */
+function drift(tones: readonly string[], x: number, y: number) {
+  const u = clamp(noise2(x, y) * 1.3 - 0.15, 0, 0.999) * (tones.length - 1)
+  const k = Math.floor(u)
+  return blend(tones[k], tones[k + 1], u - k)
+}
+function blend(a: string, b: string, u: number) {
+  const [p, q] = [rgb(a), rgb(b)]
+  return `#${p
+    .map((c, i) =>
+      Math.round(c + (q[i] - c) * u)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
 
 /** Height of the ground just outside the road, where it leaves road level. */
 export const LEFT: Keys = [
@@ -310,7 +329,7 @@ function face(
       p.x - p.nx * (lat + side * out),
       p.z - p.nz * (lat + side * out),
     )
-  const grass = pick(FOREST, n)
+  const grass = drift(FOREST.slice(0, 2), p.s / 14 + side * 9, 4.4)
   const wash = side < 0 ? near(p.s) : 0
   const v = side * 40
   const rib =
@@ -318,14 +337,19 @@ function face(
     f.ribs *
     (1 - 0.6 * wash)
   const tone = (k: number) =>
-    pick(wash > 0.5 ? WET : f.tones, Math.floor(p.s / 7) * 1.7 + k * 5.3 + v)
+    blend(
+      drift(f.tones, p.s / 24 + v, k * 0.7 + 3.1),
+      drift(WET, p.s / 24 + v, k * 0.7 + 3.1),
+      wash,
+    )
+  const moss = (k: number) => drift(MOSS.slice(0, 2), p.s / 9 + v, k * 1.3)
   const out: Rung[] = [[0, foot - 0.2, tone(0), KIND.rock]]
   let o = 0.3
   let base = foot
   if (p.level < 0 && foot < -1) {
     // A wet line and a mossy ledge at the surface hide the seam.
     out.push([o + rib * 0.5, 0.35, '#4a5648', KIND.rock])
-    out.push([o + 0.7 + rib, 0.7, pick(MOSS, n), KIND.leaf])
+    out.push([o + 0.7 + rib, 0.7, moss(0), KIND.leaf])
     o += 0.8
     base = 0.7
   }
@@ -341,12 +365,7 @@ function face(
       tone(1),
       KIND.rock,
     ])
-    out.push([
-      f.shelf + hash(n + 2) * 0.5,
-      foot + 0.95,
-      pick(MOSS, n),
-      KIND.leaf,
-    ])
+    out.push([f.shelf + hash(n + 2) * 0.5, foot + 0.95, moss(1), KIND.leaf])
     o = f.shelf + 0.4
     base = foot + 0.95
   }
@@ -367,7 +386,7 @@ function face(
     out.push([
       o + rib,
       y,
-      soft ? pick(TURF, n + k) : tone(k + 2),
+      soft ? drift(TURF, p.s / 13 + v, k * 0.9) : tone(k + 2),
       soft ? KIND.leaf : KIND.rock,
     ])
     const shelf =
@@ -375,7 +394,7 @@ function face(
       (1 - 0.8 * wash) *
       clamp(noise2(p.s / 10 + v, k * 5.7 + 2) * 2.4 - 0.5, 0.12, 1.3)
     o += shelf
-    out.push([o + rib, y + 0.25, pick(MOSS, n + k), KIND.leaf])
+    out.push([o + rib, y + 0.25, moss(k + 2), KIND.leaf])
     last = y
   })
   o += (bank - last) * f.lean + 0.3 + hash(n + 3) * 0.4

@@ -241,6 +241,7 @@ const beat: Beat = {
   joy: 0,
   woe: 0,
   air: 0,
+  look: 0,
 }
 
 export function play(p: Pup, o: Act) {
