@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { lit, litDefines, LIT_PARS } from './light'
+import { rush, type Run, type Steps } from './steps'
 import { hash, ink, KIND } from './mesh'
 import { clock, ROUND_FOG, type Turf } from './world'
 
@@ -137,13 +138,13 @@ function tuft(blades: number) {
  * on scenery of kind `leaf` that lies flat. Each pane then draws those near it.
  */
 export class Grass {
-  readonly mesh: T.Mesh
-  readonly planted: number
+  mesh!: T.Mesh
+  planted = 0
   private geo: T.InstancedBufferGeometry[] = []
-  private spots: Float32Array
-  private hues: Uint8Array
+  private spots!: Float32Array
+  private hues!: Uint8Array
   private cells: Cell[] = []
-  private mat: T.ShaderMaterial
+  private mat!: T.ShaderMaterial
   private sphere = new T.Sphere(new T.Vector3(), CELL * 1.1)
   private press = [0, 1, 2, 3].map(() => new T.Vector4())
 
@@ -153,7 +154,16 @@ export class Grass {
     turf: Turf,
     /** Most tufts in one pane. */
     readonly most: number,
+    run: Run = rush,
   ) {
+    run(this.raise(solid, track, turf))
+  }
+
+  private *raise(
+    solid: T.BufferGeometry,
+    track: GpTrack,
+    turf: Turf,
+  ): Steps<void> {
     const pos = solid.getAttribute('position').array
     const col = solid.getAttribute('color').array
     const fx = solid.getAttribute('fx').array
@@ -184,7 +194,9 @@ export class Grass {
     const C = new T.Vector3()
     const N = new T.Vector3()
     let seed = 1
+    yield 'verge'
     for (let i = 0; i < end; i += 3) {
+      if (i % 60_000 === 0) yield 'grass'
       const v = list[i]
       if (fx[v * 4] > 0 || Math.round((fx[v * 4 + 2] / 255) * 16) !== KIND.leaf)
         continue
@@ -240,6 +252,7 @@ export class Grass {
         }
       }
     }
+    yield 'grass'
     this.planted = spots.length / 4
     this.spots = new Float32Array(spots.length)
     this.hues = new Uint8Array(hues.length)

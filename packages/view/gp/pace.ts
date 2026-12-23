@@ -36,7 +36,7 @@ function shelf() {
 export class Pace {
   private ladder: readonly Rung[]
   private ledger = new Ledger(shelf())
-  private governor!: Governor
+  private governor: Governor
   private panes = 0
   private mega = 0
   private sharp = 1
@@ -45,8 +45,8 @@ export class Pace {
   private listening = 0
   /** Must this governor make do with a tier that it would not choose? */
   private guest = false
-  /** True until this many panes have been measured or raced. */
-  unknown = false
+  /** Milliseconds for a million pixels at full quality. 0 if not measured. */
+  private toll = 0
 
   constructor(
     private phone: boolean,
@@ -54,12 +54,24 @@ export class Pace {
   ) {
     const pinned = tiers.includes(asked ?? '') ? (asked as GpQuality) : null
     this.ladder = ladderOf(phone, pinned)
+    this.governor = new Governor(this.ladder)
   }
 
-  /** The tier to begin with, before anything is drawn. */
-  get first(): GpQuality {
+  /**
+   * The tier to begin with, before anything is drawn. `chip` is the name of the
+   * graphics chip: without a real one there is no need to try.
+   */
+  first(chip = ''): GpQuality {
     const { ladder } = this
+    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(chip))
+      this.toll = 1000
+    if (this.toll) return ladder[ladder.length - 1].tier
     return ladder[this.ledger.latest(ladder) ?? 0].tier
+  }
+
+  /** Is it still unknown how fast this computer draws? */
+  get curious() {
+    return !this.phone && !this.toll
   }
 
   get rung() {
@@ -85,13 +97,13 @@ export class Pace {
       this.panes = f.panes
       this.mega = mega
       const memo = this.ledger.read(ladder, f.panes, mega)
-      this.unknown = !memo && !phone
       // A phone starts one step down and may climb.
       this.governor = new Governor(ladder, memo ?? { level: phone ? 1 : 0 })
       if (phone) this.governor.listen(Array(9).fill(PHONE_BEAT))
       const wanted = this.rung.tier
       if (!memo || !f.idle) this.governor.stay(f.built)
       this.guest = this.rung.tier !== wanted
+      if (!memo) this.guess()
       this.last = 0
     } else if (f.idle && this.governor.settle()) this.save()
     if (f.idle && !phone) this.listen()
@@ -112,13 +124,16 @@ export class Pace {
     this.held = true
   }
 
-  /** `ms` is how long a whole frame took that nobody waited for. */
+  /** `ms` is how long a whole frame took that was drawn by itself. */
   measured(ms: number) {
-    this.unknown = false
-    const old = this.rung
-    this.governor.guess(ms)
+    this.toll = ms / this.rung.cost / Math.max(0.1, this.mega)
+    if (!this.ledger.read(this.ladder, this.panes, this.mega)) this.guess()
+  }
+
+  private guess() {
+    if (!this.toll || this.phone) return
+    this.governor.guess(this.toll * this.mega * this.rung.cost)
     this.save()
-    return this.rung !== old
   }
 
   private save() {

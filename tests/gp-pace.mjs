@@ -28,7 +28,11 @@ try {
     }),
   ])
   browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || undefined,
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (existsSync('/opt/pw-browsers/chromium')
+        ? '/opt/pw-browsers/chromium'
+        : undefined),
     args: ['--enable-unsafe-swiftshader', '--disable-gpu-compositing'],
   })
 

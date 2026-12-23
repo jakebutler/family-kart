@@ -6,6 +6,7 @@ import { Bag, clamp, geometryOf, hash2, KIND } from './mesh'
 import { relief, RICH_NORMAL, RICH_SHADE, RICH_TINT, RICH_VARS } from './paint'
 import { type CourseSight, readSight, type Sight } from './sight'
 import { readShown } from './shown'
+import { rush, type Run, type Steps } from './steps'
 
 const CHUNK = 40
 
@@ -260,7 +261,7 @@ const ROLLING: readonly number[] = [KIND.leaf, KIND.snow, KIND.sand]
  * Smooth normals and colours for open ground. The last byte says that a corner has one.
  * Corners that stand in one place share theirs, whichever stretch drew them.
  */
-export function calmed(geo: T.BufferGeometry) {
+export function* calmed(geo: T.BufferGeometry): Steps<T.BufferAttribute> {
   const pos = geo.getAttribute('position').array
   const fx = geo.getAttribute('fx').array
   const list = geo.index!.array
@@ -276,6 +277,7 @@ export function calmed(geo: T.BufferGeometry) {
   // Rock keeps its facets, but its colour runs on from one to the next.
   const cliff = (v: number) => fx[v * 4] === 0 && kind(v) === KIND.rock
   for (let i = 0; i < list.length; i += 3) {
+    if (i % 60_000 === 0) yield 'calm ground'
     const rock = cliff(list[i])
     if (!rock && !rolls(list[i])) continue
     a.fromArray(pos, list[i] * 3)
@@ -488,16 +490,16 @@ function cut(
  * those are drawn in full. Elsewhere distant stretches use simpler shapes.
  */
 export class Scenery {
-  readonly mesh: T.Mesh
+  mesh!: T.Mesh
   /** Full-detail scenery in small parts. */
   readonly parts: Part[] = []
   /** Every triangle there is, near shapes first. */
-  readonly source: Uint16Array | Uint32Array
+  source!: Uint16Array | Uint32Array
   readonly chunks: Chunk[] = []
   private seen: Uint16Array[] | null = null
   /** One index per pane, so that no pane waits for another's draw. */
   private panes: T.BufferGeometry[] = []
-  private base: T.BufferGeometry
+  private base!: T.BufferGeometry
   private most = 0
   private fill = 0
   private into!: Uint16Array | Uint32Array
@@ -508,11 +510,21 @@ export class Scenery {
     readonly detail: number,
     phone: boolean,
     sight?: Pick<CourseSight, 'shown'> & Partial<CourseSight>,
+    run: Run = rush,
   ) {
+    run(this.raise(plot, phone, sight))
+  }
+
+  private *raise(
+    plot: Plot,
+    phone: boolean,
+    sight?: Pick<CourseSight, 'shown'> & Partial<CourseSight>,
+  ): Steps<void> {
     const near = phone ? plot.far : plot.near
     const geo = geometryOf(phone ? plot.far : [...plot.near, ...plot.far])
     this.base = geo
-    if (look.fine) geo.setAttribute('calm', calmed(geo))
+    yield 'merge'
+    if (look.fine) geo.setAttribute('calm', yield* calmed(geo))
     this.source = geo.index!.array as Uint16Array | Uint32Array
     const p = geo.getAttribute('position')
     const index = geo.index!
@@ -539,11 +551,17 @@ export class Scenery {
       })
       this.chunks.push({ near: r, far: r, box, ball, spine })
       if (!phone) cut(geo, r[0], r[1], this.parts, shown)
+      yield 'cut'
     }
     this.most = at
     geo.setDrawRange(0, at)
     if (!phone) plot.far.forEach((b, i) => (this.chunks[i].far = range(b)))
     if (!phone && sight?.land) this.seen = readSight(sight.land, this.parts)
+    yield 'sight'
+    clock.uNoise.value ??= grain()
+    yield 'grain'
+    if (look.fine) lit.uRelief.value ??= relief()
+    yield 'relief'
     this.mesh = new T.Mesh(this.pane(0), sceneryMaterial())
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false

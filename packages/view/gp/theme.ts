@@ -112,6 +112,14 @@ export type ThemeFx = {
   ambient?(karts: readonly GpKart[], f: Frame): void
 }
 
+/**
+ * Draws a part of the course. Work that takes long is best given as a list, or
+ * as a generator that yields a name after each section: phones are answered and
+ * buttons react in between.
+ */
+export type Act =
+  ((stage: Stage) => void | Generator<string, void>) | readonly Act[]
+
 /** Everything that makes one course look like a place. */
 export type Theme = {
   key: string
@@ -170,16 +178,16 @@ export type Theme = {
   /** Draws a solid island. Return false for the usual boulder. */
   block?(stage: Stage, b: GpBlock): boolean
   /** Trees and plants. Comes before buildings, so that shadows fall right. */
-  plant(stage: Stage): void
+  plant: Act
   /** Buildings, signs, crowds and jokes. */
-  build(stage: Stage): void
+  build: Act
   /**
    * Christmas decorations, in a mesh of their own: strings of lights, wreaths,
    * a tree. Only drawn when the holiday switch is on.
    */
-  festive?(stage: Stage): void
+  festive?: Act
   /** The parts of hazards that stand still: rails, vents, posts. */
-  fixtures?(stage: Stage): void
+  fixtures?: Act
   /** Everything that moves: hazards, animals, traffic. */
   cast(stage: Stage, phone: boolean): Cast
   water?: {

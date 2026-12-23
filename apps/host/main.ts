@@ -268,7 +268,6 @@ async function applySettings(next: Options, tv: boolean) {
       track?.dispose()
       if (wantGp) {
         await enterGp()
-        await view.prepareGpView()
         setRoute(null, false)
         gpHudCss()
       } else {
@@ -276,7 +275,7 @@ async function applySettings(next: Options, tv: boolean) {
         hideGpTune()
         setRoute(route, next.mode !== 'trial')
       }
-      track = new view.Track(el<HTMLCanvasElement>('track'))
+      track = await view.Track.open(el<HTMLCanvasElement>('track'))
       track.scale = scale
     }
     play('select')
@@ -1935,11 +1934,8 @@ async function boot() {
   event('QR visible')
   fresh('lobby')
   const view = await import('../../packages/view')
-  if (gpSession()) {
-    await view.prepareGpView()
-    gpHudCss()
-  }
-  track = new view.Track(el<HTMLCanvasElement>('track'))
+  if (gpSession()) gpHudCss()
+  track = await view.Track.open(el<HTMLCanvasElement>('track'))
   track.draw(configured(grid))
   loaded = true
   lobby()

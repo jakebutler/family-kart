@@ -30,6 +30,8 @@ let gpView: typeof import('./gp') | undefined
 export async function prepareGpView() {
   gpView ??= await import('./gp')
 }
+/** Counts the views that were opened. Only the newest is still wanted. */
+let newest = 0
 
 const asked = (name: string) => new URLSearchParams(location.search).get(name)
 
@@ -66,6 +68,8 @@ export class Track {
   /** What to show again once a lost graphics context is back. */
   private shown?: Parameters<Track['draw']>
   private gone = false
+  private over = false
+  private job = 0
   private rescue = 0
   private lastDraw = 0
   animateGifts?: (tick: number) => void
@@ -77,6 +81,7 @@ export class Track {
     canvas: HTMLCanvasElement,
     private handset = false,
     quality = asked('quality'),
+    later = false,
   ) {
     this.canvas = canvas
     const gp = gpTrack()
@@ -84,7 +89,7 @@ export class Track {
     if (gp) {
       if (!gpView) throw Error('GP view is not loaded')
       this.pace = new gpView.Pace(handset, quality)
-      this.openGp(this.pace.first)
+      if (!later) this.openGp(this.pace.first(this.chip))
       return
     }
     const scene = this.scene
@@ -187,6 +192,75 @@ export class Track {
       scene.add(kart)
     }
   }
+  /**
+   * Builds the view in slices, so that phones are answered meanwhile, and finds
+   * a quality that suits this computer. Dispose of the old view first. Fails if
+   * another one is opened before it is done.
+   */
+  static async open(canvas: HTMLCanvasElement, handset = false) {
+    const mine = ++newest
+    if (!gpTrack()) return new Track(canvas, handset)
+    await prepareGpView()
+    if (mine !== newest) throw Error('No longer wanted')
+    const track = new Track(canvas, handset, undefined, true)
+    try {
+      await track.prepare(track.pace!.first(track.chip), mine)
+      if (track.pace!.curious) await track.gauge(mine)
+    } catch (e) {
+      track.dispose()
+      throw e
+    }
+    return track
+  }
+  private async prepare(tier: GpQuality, mine: number) {
+    const job = ++this.job
+    const alive = () => mine === newest && job === this.job && !this.over
+    this.gone = true
+    const { stroll, GpWorld } = gpView!
+    this.gpWorld?.dispose()
+    this.gpWorld = undefined
+    const world = await stroll(
+      GpWorld.steps(gpTrack()!, this.options(tier)),
+      alive,
+    )
+    this.settle(world, tier)
+    await world.warmly(this.renderer, this.cameras[0], alive)
+    this.cold = false
+    this.gone = false
+  }
+  /** Draws the grid a few times to see how long that takes. */
+  private async gauge(mine: number) {
+    const { breathe, gridOf } = gpView!
+    const race = gridOf(gpTrack()!)
+    let best = Infinity
+    for (let i = 0, sum = 0; i < 6 && sum < 150; i++) {
+      await breathe()
+      const from = performance.now()
+      this.draw(race)
+      const gl = this.renderer.getContext() as WebGL2RenderingContext
+      let ms = 0
+      do {
+        await breathe()
+        if (mine !== newest || this.over) throw Error('No longer wanted')
+        ms = performance.now() - from
+      } while (
+        this.fence &&
+        ms < 2000 &&
+        gl.clientWaitSync(this.fence, 0, 0) === gl.TIMEOUT_EXPIRED
+      )
+      sum += ms
+      best = Math.min(best, ms)
+    }
+    const pace = this.pace!
+    pace.measured(best)
+    if (pace.rung.tier !== this.tier) await this.prepare(pace.rung.tier, mine)
+  }
+  /** What the browser calls the graphics chip. */
+  private get chip() {
+    const gl = this.renderer.getContext()
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    return String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '')
+  }
   private openGl(canvas: HTMLCanvasElement) {
     const gl = new T.WebGLRenderer({
       canvas,
@@ -206,23 +280,29 @@ export class Track {
     this.canvas.removeEventListener('webglcontextrestored', this.regain)
     this.renderer.dispose()
   }
-  /** Builds the course, or builds it again in another tier. */
-  private openGp(tier: GpQuality) {
-    this.gpWorld?.dispose()
-    this.tier = tier
-    this.cold = true
-    this.gpWorld = new gpView!.GpWorld(gpTrack()!, {
+  private options(quality: GpQuality) {
+    return {
       phone: this.handset,
-      quality: tier,
+      quality,
       reducedMotion:
         typeof matchMedia === 'function' &&
         matchMedia('(prefers-reduced-motion: reduce)').matches,
-    })
-    this.scene = this.gpWorld.scene
+    }
+  }
+  private settle(world: GpWorld, tier: GpQuality) {
+    this.tier = tier
+    this.gpWorld = world
+    this.scene = world.scene
     for (const camera of this.cameras) {
       camera.near = 0.12
-      camera.far = this.gpWorld.horizon
+      camera.far = world.horizon
     }
+  }
+  /** Builds the course at once, or builds it again in another tier. */
+  private openGp(tier: GpQuality) {
+    this.gpWorld?.dispose()
+    this.cold = true
+    this.settle(new gpView!.GpWorld(gpTrack()!, this.options(tier)), tier)
   }
   /** The graphics driver took everything away. It mostly gives it back. */
   private lose = (e: Event) => {
@@ -232,13 +312,18 @@ export class Track {
     clearTimeout(this.rescue)
     this.rescue = window.setTimeout(this.replace, 2500)
   }
-  private regain = () => {
+  private regain = async () => {
     clearTimeout(this.rescue)
-    this.gone = false
     this.arena?.dispose()
     this.arena = undefined
-    // Maps that were drawn once are empty now.
-    if (this.gpWorld) this.openGp(this.tier)
+    // Maps that were drawn once are empty now, so the course is built again.
+    if (this.gpWorld)
+      try {
+        await this.prepare(this.tier, newest)
+      } catch {
+        return
+      }
+    this.gone = false
     if (this.shown) this.draw(...this.shown)
   }
   /** It did not. A new canvas gets a new context. */
@@ -251,19 +336,20 @@ export class Track {
       this.renderer = gl
       this.canvas = canvas
       old.replaceWith(canvas)
-      this.regain()
+      void this.regain()
     } catch {
       this.rescue = window.setTimeout(this.replace, 2500)
     }
   }
   dispose() {
     clearTimeout(this.rescue)
+    this.gone = this.over = true
     this.pace?.stop()
     this.ghost.dispose()
     this.arena?.dispose()
     this.festival?.dispose()
     this.gpWorld?.dispose()
-    if (this.gpWorld) {
+    if (this.pace) {
       this.closeGl()
       return
     }
@@ -328,9 +414,6 @@ export class Track {
     if (!r.karts.length) return
     if (this.gpWorld || r.gp) {
       const drawn = this.drawGp(r, view, w, h, grid)
-      if (grid && !this.scale && this.pace?.unknown)
-        if (this.pace.measured(this.measure(() => this.drawGp(r, view, w, h))))
-          return this.draw(r, view, false, cue)
       this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
       context.flush()
       return drawn
@@ -456,21 +539,6 @@ export class Track {
       this.openGp(pace.rung.tier)
     this.gpWorld!.trim = this.scale ? 0 : pace.rung.trim
     return this.scale || pace.scale
-  }
-  /** Milliseconds that a whole frame takes, down to its last pixel. */
-  private measure(draw: () => void) {
-    const gl = this.renderer.getContext()
-    const pixel = new Uint8Array(4)
-    let best = Infinity
-    for (let i = 0, sum = 0; i < 6 && sum < 150; i++) {
-      const from = performance.now()
-      draw()
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
-      const ms = performance.now() - from
-      sum += ms
-      best = Math.min(best, ms)
-    }
-    return best
   }
   private drawGp(r: Race, view: Shown, w: number, h: number, grid = false) {
     const world = this.gpWorld

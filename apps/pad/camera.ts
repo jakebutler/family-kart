@@ -213,9 +213,12 @@ async function open() {
       gpTrackLocal = gp.compileTrack(gp.fallsCourse)
       gp.setGpTrack(gpTrackLocal)
       applyGpView = gp.applyGpView
-      await view.prepareGpView()
-      if (version !== request) return
-      track = new view.Track(canvas, true)
+      const opened = await view.Track.open(canvas, true)
+      if (version !== request) {
+        opened.dispose()
+        return
+      }
+      track = opened
     } else {
       setRoute(route, status.party)
       track = new view.Track(canvas, true)

@@ -4,6 +4,7 @@ import { type Land, reach, rocky } from './land'
 import { Bag, blendInk, ease, hash, hash2, ink, KIND } from './mesh'
 import type { Stage } from './stage'
 import { RoadSurface } from './surface'
+import type { Steps } from './steps'
 import type { Beam, Look, Rung, Span, Theme } from './theme'
 import type { Plot } from './world'
 
@@ -781,7 +782,7 @@ export function boulder(
 const GRID = 11
 
 /** Rolling ground, sorted into the stretch of road that it lies nearest to. */
-function terrain({ land, plot }: Stage, theme: Theme) {
+function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
   const pad = 150
   const x0 = land.x0 - pad
   const z0 = land.z0 - pad
@@ -797,7 +798,8 @@ function terrain({ land, plot }: Stage, theme: Theme) {
     steep: number
   }
   const nodes: Node[] = []
-  for (let j = 0; j <= nz; j++)
+  for (let j = 0; j <= nz; j++) {
+    yield 'heights'
     for (let i = 0; i <= nx; i++) {
       const wob = i > 0 && j > 0 && i < nx && j < nz ? 3.4 : 0
       const x = x0 + i * GRID + (hash2(i, j) - 0.5) * wob
@@ -821,6 +823,7 @@ function terrain({ land, plot }: Stage, theme: Theme) {
         steep: 0,
       })
     }
+  }
   const tri = (a: Node, b: Node, c: Node) => {
     if (a.cut || b.cut || c.cut) return
     // Hidden entirely below the road.
@@ -864,7 +867,8 @@ function terrain({ land, plot }: Stage, theme: Theme) {
     })
   }
   const row = nx + 1
-  for (let j = 0; j < nz; j++)
+  for (let j = 0; j < nz; j++) {
+    yield 'ground'
     for (let i = 0; i < nx; i++) {
       const a = nodes[j * row + i]
       const b = nodes[j * row + i + 1]
@@ -878,15 +882,19 @@ function terrain({ land, plot }: Stage, theme: Theme) {
         tri(a, d, b)
       }
     }
+  }
 }
 
-export function buildCourse(stage: Stage, theme: Theme) {
+export function* buildCourse(stage: Stage, theme: Theme): Steps<RoadSurface> {
   const surface = new RoadSurface()
-  terrain(stage, theme)
+  yield* terrain(stage, theme)
   road(stage, theme, surface)
   startLine(stage)
+  yield 'road'
   verges(stage, theme)
+  yield 'verges'
   rails(stage, theme)
+  yield 'rails'
   for (const span of theme.spans ?? []) {
     if (span.body === 'timber') trestleLegs(stage, span)
     if (span.body === 'slab') slab(stage, span)
