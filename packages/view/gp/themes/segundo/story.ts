@@ -9,7 +9,7 @@ import { clamp, ease } from '../../mesh'
 export const PAD = { x: 32, y: 3.4, z: 148 } as const
 
 /** Seconds from the start of the count to the moment that it leaves. */
-const COUNT = 5
+const COUNT = 4
 /** The count starts when somebody on the last lap comes up for air. */
 const START = 985
 
@@ -37,7 +37,7 @@ export function flight(tick: number) {
 /** Where it is, `t` seconds after it left. It leans over the course. */
 export function climb(t: number) {
   const u = Math.max(0, t)
-  const up = 2.4 * u * u + 0.18 * u * u * u
+  const up = 3.2 * u * u + 0.24 * u * u * u
   const lean = clamp((u - 2.4) / 6, 0, 1)
   return {
     x: PAD.x + 5 * lean * lean * u,
