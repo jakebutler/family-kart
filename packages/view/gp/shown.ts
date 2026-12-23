@@ -1,7 +1,7 @@
 /**
- * Which triangles of a kart can be seen from outside. The rest are buried in
- * its bodywork. Made by `node tools/gp-sight.mjs karts` whenever a kart's shape
- * changes. Until then `mark` no longer matches and every triangle is drawn.
+ * Which triangles of a shape can be seen from outside. The rest are buried in
+ * it. When the shape has changed, `mark` no longer matches and every triangle
+ * is drawn.
  */
 export type Shown = {
   /** Tells whether the shape is still the same. */
@@ -9,6 +9,13 @@ export type Shown = {
   /** One bit for each triangle, six in a character. */
   bits: string
 }
+
+/**
+ * The same for the joints of every kart, by the mark of each joint's shape, so
+ * that drivers and outfits share what they have in common. Made by
+ * `node tools/gp-sight.mjs karts` whenever one of those shapes changes.
+ */
+export type ShownJoints = Readonly<Record<string, string>>
 
 const FIRST = 40
 const BACKSLASH = 92
@@ -40,11 +47,15 @@ export function readShown(
   points: ArrayLike<number>,
   triangles: number,
 ) {
-  if (!shown || shown.bits.length !== Math.ceil(triangles / 6)) return null
-  if (shown.mark !== markOf(points)) return null
+  if (!shown || shown.mark !== markOf(points)) return null
+  return readBits(shown.bits, triangles)
+}
+
+export function readBits(bits: string | undefined, triangles: number) {
+  if (bits?.length !== Math.ceil(triangles / 6)) return null
   const flags = new Uint8Array(triangles)
   for (let i = 0; i < triangles; i++) {
-    const code = shown.bits.charCodeAt(Math.floor(i / 6))
+    const code = bits.charCodeAt(Math.floor(i / 6))
     const n = code - FIRST - (code > BACKSLASH ? 1 : 0)
     flags[i] = (n >> (i % 6)) & 1
   }

@@ -5,6 +5,8 @@ import type { Race } from './index'
 /** Where a ghost is right now. The view draws it. */
 export type GhostPose = {
   seat: number
+  /** Who drives, and in what. Older runs only know the seat. */
+  look?: number
   x: number
   y: number
   z: number
@@ -150,6 +152,7 @@ export function ghostAt(
 export type GhostRun = {
   hash: string
   seat: number
+  look?: number
   ms: number
   /** Time at each of the four marks of every lap. */
   marks: number[]
@@ -162,6 +165,7 @@ export class RunRecorder {
   readonly marks: number[] = []
   private tape = new GhostTape()
   ms: number | null = null
+  private look?: number
 
   constructor(readonly seat: number) {}
 
@@ -169,6 +173,7 @@ export class RunRecorder {
   update(race: Race) {
     if (this.ms !== null) return -1
     this.clock.update(race)
+    this.look = race.looks?.[this.seat]
     const { ticks } = this.clock
     if (ticks < 0) return -1
     this.tape.record(race, this.seat, ticks)
@@ -191,6 +196,7 @@ export class RunRecorder {
       : {
           hash,
           seat: this.seat,
+          ...(this.look === undefined ? {} : { look: this.look }),
           ms: this.ms,
           marks: [...this.marks],
           tape: this.tape.text(),

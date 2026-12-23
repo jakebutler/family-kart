@@ -1,6 +1,7 @@
 // The prize-giving at the end of a cup: three steps, a trophy and fireworks.
 import * as T from 'three'
-import { drivers } from '../contracts/drivers'
+import { crew, pilot } from '../contracts/crew'
+import { season } from '../contracts/holiday'
 import { buildKart } from './kart'
 
 type Winner = { seat: number; place: number }
@@ -141,7 +142,7 @@ export class Podium {
 
     // Shared places leave a step empty, so go down the table in order.
     table.slice(0, 4).forEach((row, spot) => {
-      const { kart, animate } = buildKart(row.seat)
+      const { kart, animate } = buildKart(crew[row.seat], false, season.on)
       const step = STEPS[spot]
       kart.position.set(step.x, step.high, 0)
       kart.rotation.y = -step.x * 0.035
@@ -153,7 +154,7 @@ export class Podium {
     this.cup.visible = false
     this.cup.scale.setScalar(0.9)
     scene.add(this.cup)
-    const champion = drivers[table[0].seat].color
+    const champion = pilot(table[0].seat).color
     for (const [i, color] of ['#ffffff', champion, champion].entries()) {
       const b = beam(color)
       b.position.set([0, 9, -9][i], 15.5, 4)
@@ -354,7 +355,10 @@ export class Podium {
       const hop =
         since > 1.2 && !this.still ? cheer * cheer * (0.3 - spot * 0.07) : 0
       kart.position.y = high + drop(since / 0.95) * 9 + Math.max(0, hop)
-      animate(t * 60, 0, Math.sin(t * 2.2 + spot) * 0.7, false)
+      animate(t * 60, 0, Math.sin(t * 2.2 + spot) * 0.7, false, {
+        joy: since > 1.2 ? 1 - spot * 0.25 : 0,
+        air: Math.min(1, hop * 4),
+      })
     }
     const shine = t - 3.3
     this.cup.visible = shine > 0

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { lit, litDefines, litKey, LIT_LOOP, LIT_PARS, look } from './light'
 import { Bag, geometryOf } from './mesh'
 import { CASTS } from './shadow'
-import { readShown, type Shown } from './shown'
+import { markOf, readBits, type ShownJoints } from './shown'
 import { clock, ROUND_FOG } from './world'
 
 const white = new T.Color(1, 1, 1)
@@ -34,6 +34,8 @@ open = openAt(vPlace + vec3(0.0, 0.5, 0.0));
 const COAT = `
 #include <aomap_fragment>
 reflectedLight.indirectDiffuse += diffuseColor.rgb * lampAt(vPlace, solid);
+// After dark a little light of their own keeps drivers easy to find.
+reflectedLight.indirectDiffuse += diffuseColor.rgb * uNight * vec3(0.13, 0.12, 0.12);
 #ifdef FINE
 {
   vec3 back = normalize(cameraPosition - vPlace);
@@ -64,8 +66,10 @@ export class Rig {
   constructor(
     readonly root: T.Object3D,
     models: readonly T.Object3D[] = [root],
-    /** For each model, the triangles that can be seen from outside. */
-    outside: readonly (Shown | undefined)[] = [],
+    /** The triangles that can be seen from outside. */
+    outside?: ShownJoints,
+    /** Shades each part by its own normals, instead of in flat facets. */
+    smooth = false,
   ) {
     const nodes = models.map(nodesOf)
     if (nodes.some((list) => list.length !== nodes[0].length))
@@ -78,7 +82,7 @@ export class Rig {
     this.joints = used
     this.material = new T.MeshLambertMaterial({
       vertexColors: true,
-      flatShading: true,
+      flatShading: !smooth,
       side: T.FrontSide,
     })
     const { fine, lamps } = look
@@ -109,10 +113,10 @@ export class Rig {
     const fill = this.skeleton.update.bind(this.skeleton)
     this.skeleton.update = () => {}
     this.fill = fill
-    for (const [i, list] of nodes.entries()) {
+    for (const list of nodes) {
       const ends: number[] = []
-      const geo = bake(list, slot, ends)
-      this.trimmed &&= trim(geo, ends, outside[i])
+      const geo = bake(list, slot, ends, smooth)
+      this.trimmed = trim(geo, ends, outside) && this.trimmed
       this.ends.push(ends)
       const mesh = new T.SkinnedMesh(geo, this.material)
       mesh.bindMode = T.DetachedBindMode
@@ -182,7 +186,12 @@ function nodesOf(root: T.Object3D) {
   return out
 }
 
-function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
+function bake(
+  nodes: T.Object3D[],
+  slot: Map<number, number>,
+  ends: number[],
+  smooth: boolean,
+) {
   let verts = 0
   let count = 0
   const parts: [Part, number][] = []
@@ -191,6 +200,10 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
       if (!isPart(m)) continue
       const mesh = m as Part
       parts.push([mesh, slot.get(i)!])
+      if (smooth && !mesh.geometry.hasAttribute('normal')) {
+        mesh.geometry = mesh.geometry.toNonIndexed()
+        mesh.geometry.computeVertexNormals()
+      }
       const n = mesh.geometry.getAttribute('position').count
       verts += n
       count += mesh.geometry.index ? mesh.geometry.index.count : n
@@ -198,6 +211,8 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
   })
   const pos = new Float32Array(verts * 3)
   const col = new Float32Array(verts * 3)
+  const nor = smooth ? new Float32Array(verts * 3) : null
+  const turn = new T.Matrix3()
   const bone = new Uint8Array(verts * 4)
   const weight = new Uint8Array(verts * 4)
   const idx = new Uint16Array(count)
@@ -211,9 +226,14 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
     const mat = mesh.material
     const flat = mat.color ?? white
     mesh.updateMatrix()
+    turn.getNormalMatrix(mesh.matrix)
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrix)
       v.toArray(pos, (at + i) * 3)
+      if (nor)
+        v.fromBufferAttribute(g.getAttribute('normal'), i)
+          .applyNormalMatrix(turn)
+          .toArray(nor, (at + i) * 3)
       if (c && mat.vertexColors) {
         col[(at + i) * 3] = c.getX(i)
         col[(at + i) * 3 + 1] = c.getY(i)
@@ -239,6 +259,7 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.BufferAttribute(col, 3))
+  if (nor) geo.setAttribute('normal', new T.BufferAttribute(nor, 3))
   geo.setAttribute('skinIndex', new T.BufferAttribute(bone, 4))
   geo.setAttribute('skinWeight', new T.BufferAttribute(weight, 4, true))
   geo.setIndex(new T.BufferAttribute(idx, 1))
@@ -247,22 +268,35 @@ function bake(nodes: T.Object3D[], slot: Map<number, number>, ends: number[]) {
 }
 
 /** Leaves out the triangles that nothing outside can see. */
-function trim(geo: T.BufferGeometry, ends: number[], shown?: Shown) {
+function trim(geo: T.BufferGeometry, ends: number[], shown?: ShownJoints) {
+  if (!shown) return false
   const index = geo.index!.array
-  const flags = readShown(
-    shown,
-    geo.getAttribute('position').array,
-    index.length / 3,
-  )
-  if (!flags) return false
   const kept: number[] = []
-  let joint = 0
-  for (let i = 0; i <= index.length; i += 3) {
-    while (joint < ends.length && ends[joint] === i) ends[joint++] = kept.length
-    if (flags[i / 3]) kept.push(index[i], index[i + 1], index[i + 2])
-  }
+  let whole = true
+  let from = 0
+  ends.forEach((to, joint) => {
+    const bits = shown[markOf(pointsOf(geo, from, to))]
+    const flags = readBits(bits, (to - from) / 3)
+    whole &&= !!flags || from === to
+    for (let i = from; i < to; i += 3)
+      if (!flags || flags[(i - from) / 3])
+        kept.push(index[i], index[i + 1], index[i + 2])
+    from = to
+    ends[joint] = kept.length
+  })
   geo.setIndex(new T.BufferAttribute(Uint16Array.from(kept), 1))
-  return true
+  return whole
+}
+
+/** The corners of a stretch of triangles, one after the other. */
+export function pointsOf(geo: T.BufferGeometry, from: number, to: number) {
+  const index = geo.index!.array
+  const at = geo.getAttribute('position').array
+  const points = new Float32Array((to - from) * 3)
+  for (let i = from; i < to; i++)
+    for (let c = 0; c < 3; c++)
+      points[(i - from) * 3 + c] = at[index[i] * 3 + c]
+  return points
 }
 
 const paint = new T.MeshLambertMaterial({ vertexColors: true })

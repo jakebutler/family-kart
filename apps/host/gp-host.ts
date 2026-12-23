@@ -1,4 +1,5 @@
 import type { Input, Status } from '../../packages/contracts'
+import { buildOf } from '../../packages/contracts/crew'
 import type { Race } from '../../packages/sim'
 import type { Cue } from './effects'
 import { trialTrack } from '../../packages/sim/trial'
@@ -105,6 +106,7 @@ export function configureGp(
     assists: [kid, kid, kid, kid],
     autoGas: autoGas.slice(),
     cornering: skill === 'hard' ? 2 : skill === 'normal' ? 1 : 0,
+    builds: race.looks?.map(buildOf),
   })
 }
 
