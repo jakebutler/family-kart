@@ -39,7 +39,8 @@ export const water: Theme['water'] = {
     for (let s = lip; s < 1140; s += 6) flight.push(stage.sample(s))
     const [x0, x1, z0, z1] = [-430, -96, -400, 84]
     const [nx, nz] = [26, 38]
-    const LAYERS = 6
+    // Phones have no strength to spare for glass over glass.
+    const LAYERS = stage.caps.phone ? 3 : 6
     const thick = Array.from({ length: (nx + 1) * (nz + 1) }, (_, i) => {
       const x = x0 + ((x1 - x0) * (i % (nx + 1))) / nx
       const z = z0 + ((z1 - z0) * Math.floor(i / (nx + 1))) / nz
