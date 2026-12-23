@@ -147,13 +147,18 @@ export function still(b: Bag, far: boolean) {
 }
 
 /** The same with joints: `body`, `head`, `lids`, `ear0`, `ear1`, `paw0`, `paw1`. */
-export function jojo(parent: T.Object3D | null, far: boolean) {
+export function jojo(
+  parent: T.Object3D | null,
+  far: boolean,
+  dress?: (b: Bag, far: boolean) => void,
+) {
   const root = joint(parent, 0, 0, 0)
   root.name = 'jojo'
   joint(root, 0, 0, 0, (b) => body(b, far)).name = 'body'
   const top = joint(root, 0, 2.72, 0.36, (b) => {
     head(b, far)
     eyes(b, far)
+    dress?.(b, far)
   })
   top.name = 'head'
   joint(top, 0, 0, 0, (b) => lids(b, far)).name = 'lids'
@@ -167,6 +172,23 @@ export function jojo(parent: T.Object3D | null, far: boolean) {
     p.rotation.z = side * 0.45
   }
   return root
+}
+
+/** A Santa hat between the ears, at a slant that he has not noticed. */
+export function hat(b: Bag, far: boolean) {
+  const n = far ? 6 : 11
+  const path: [number, number, number, number][] = [
+    [0, 0.6, 0.06, 0.6],
+    [0.06, 0.98, 0, 0.42],
+    [0.3, 1.32, -0.08, 0.25],
+    [0.72, 1.3, -0.1, 0.13],
+  ]
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [p, q] = [path[i], path[i + 1]]
+    b.tube('#e0263a', p[0], p[1], p[2], p[3], q[0], q[1], q[2], q[3], n)
+  }
+  b.tube('#ffffff', 0, 0.5, 0.08, 0.68, 0, 0.72, 0.05, 0.66, n)
+  ball(b, '#ffffff', 0.86, 1.22, -0.1, 0.2, 0.2, far ? 5 : 8, far ? 3 : 5)
 }
 
 /** Breathing, blinking, and once in a while the twitch of an ear. */

@@ -1,8 +1,12 @@
 import type { Theme } from '../../theme'
 import { cast } from './cast'
+import { beach } from './beach'
 import { coaster } from './coaster'
+import { festive } from './festive'
+import { fx } from './fx'
+import { falls, harbor } from './harbor'
 import { PLANK, ground, land, look, rail, spans, tones, verge } from './ground'
-import { foam, front } from './sea'
+import { foam, front, wide } from './sea'
 import { park } from './park'
 import { pike } from './pike'
 import { row } from './row'
@@ -33,13 +37,21 @@ export const longbeach: Theme = {
     pike(stage)
     ship(stage)
     wave(stage)
+    harbor(stage)
+    beach(stage)
     stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63')
   },
+  festive,
   cast,
   water: {
+    wide,
     foam: (s) => foam(s),
-    front,
+    front(sheet, stage) {
+      front(sheet, stage)
+      falls(sheet)
+    },
     fog: { color: '#1590a8', near: 6, far: 78 },
   },
   sky,
+  fx,
 }

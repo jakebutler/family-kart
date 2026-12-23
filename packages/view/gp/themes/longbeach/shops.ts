@@ -1,4 +1,4 @@
-import { type Bag, hash } from '../../mesh'
+import { type Bag, hash, ink } from '../../mesh'
 import { ball, lathe, pipe, plate } from '../../shapes'
 import {
   bar,
@@ -265,7 +265,7 @@ export function diner(b: Bag, far: boolean) {
     const from = b.pos.length
     b.kind = kind
     plate(b, color, outline(3 + out, w / 2 + out), y0, y1)
-    b.rework(from, (v) => v.set(v.x, v.z, v.y + out))
+    b.rework(from, (v) => v.set(-v.x, v.z, v.y + out))
     b.kind = MAT.plain
   }
   band(TURQ, 0, 0.9, 0, MAT.tile)
@@ -653,4 +653,28 @@ export function globes(b: Bag, far: boolean, color = '#1f7f86') {
   for (const x of [-0.9, 0.9])
     ball(b, '#ffd889', x, 4.85, 0, 0.34, 0.34, far ? 5 : 8, far ? 3 : 6)
   b.glow = 0
+}
+
+/** Skin over a row of outlines, each counterclockwise as seen from +z. */
+export function loft(
+  b: Bag,
+  color: string | ((j: number, k: number) => string),
+  rings: readonly (readonly P3[])[],
+  closed = false,
+) {
+  for (let j = 0; j + 1 < rings.length; j++) {
+    const n = rings[j].length
+    for (let k = 0; k < (closed ? n : n - 1); k++) {
+      const c = ink(typeof color === 'string' ? color : color(j, k))
+      const m = (k + 1) % n
+      const v = [
+        rings[j][k],
+        rings[j][m],
+        rings[j + 1][k],
+        rings[j + 1][m],
+      ].map((p) => b.vert(p[0], p[1], p[2], c))
+      b.tri(v[0], v[2], v[1])
+      b.tri(v[1], v[2], v[3])
+    }
+  }
 }

@@ -4,6 +4,7 @@ import { reach } from '../../land'
 import { type Bag, blendInk, clamp, ease, hash, hash2 } from '../../mesh'
 import type { Stage } from '../../stage'
 import { FLOW, type Sheet } from '../../water'
+import { ball, pipe } from '../../shapes'
 import { MAT } from './kit'
 
 /** Where the wave starts to rise. */
@@ -167,8 +168,8 @@ export function wave(stage: Stage) {
           back(s0, k),
           back(s1, k + 1),
           back(s1, k),
-          k < 2
-            ? ['#e9fffb', PALE, k / 2]
+          k < 1
+            ? ['#e9fffb', PALE, 0.3]
             : hash(j * 3.1 + k) > 0.8
               ? ['#d8f8f4', MID, 0.3]
               : [MID, DEEP, (k - 2) / 5],
@@ -345,22 +346,54 @@ function foam(stage: Stage) {
       b.kind = MAT.plain
       b.sway = 0.5
       b.phase = hash(seed)
-      b.glow = 0.2
-      b.lump(
+      b.glow = 0.3
+      ball(
+        b,
         hash(seed * 3) > 0.35 ? '#ffffff' : '#dcfbf7',
         o[0],
         o[1],
         o[2],
         r,
-        r * 0.8,
-        r,
-        seed,
-        0,
+        r * 0.62,
+        level ? 5 : 7,
+        level ? 3 : 4,
       )
       b.sway = b.glow = 0
       b.kind = MAT.plain
     })
   }
+  // Fingers of foam that reach down from the lip, as in the old woodcut.
+  const claw = (s: number, size: number, seed: number) => {
+    const p = at(s)
+    const [lat, up] = face(s, 11)
+    const run = (hash(seed) - 0.5) * 1.6
+    const path = [
+      [0.2, 0.3, 0],
+      [0.95, -0.35, 0.3],
+      [1.15, -1.3, 0.7],
+      [0.6, -2.1, 1],
+    ].map(([l, u, a]): [number, number, number] => {
+      const o = lay(p, [lat + l * size, up + u * size])
+      return [
+        o[0] + Math.sin(p.yaw) * run * a,
+        o[1],
+        o[2] - Math.cos(p.yaw) * run * a,
+      ]
+    })
+    stage.plot.at(s).forEach((b, level) => {
+      b.glow = 0.3
+      pipe(
+        b,
+        hash(seed * 5) > 0.3 ? '#ffffff' : '#c9f7f2',
+        level ? [path[0], path[2], path[3]] : path,
+        (u) => (0.5 - u * 0.42) * size,
+        level ? 3 : 5,
+      )
+      b.glow = 0
+    })
+  }
+  for (let s = W0 + 26, i = 0; s < W1; s += 1.25, i++)
+    claw(s, grown(s) * (0.7 + hash(i * 3.7) * 0.75), i)
   for (let s = W0 + 18, i = 0; s < W1; s += 2.2, i++) {
     const g = grown(s)
     const [lat, up] = face(s, 11)

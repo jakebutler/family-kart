@@ -41,7 +41,7 @@ export function dry(x: number, n: number) {
     box(x, n, -160, 14, -96, 214),
     box(x, n, -20, 36, -60, 77),
     // The beach runs out to a point where the flight comes down.
-    box(x, n, -60, 126 - Math.abs(n + 72) * 0.7, -100, -40) + wave * 0.7,
+    box(x, n, -60, 141 - Math.abs(n + 72) * 0.7, -104, -40) + wave * 0.5,
     // The port, across the harbor.
     box(x, n, -900, 340, 296, 900),
   )

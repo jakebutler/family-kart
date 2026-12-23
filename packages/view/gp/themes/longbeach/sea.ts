@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { SEA0, SEA1 } from '../../../../gp/courses/longbeach'
 import { reach } from '../../land'
+import { clamp } from '../../mesh'
 import type { Stage } from '../../stage'
 import { FLOW, type Sheet } from '../../water'
 import { wild } from './ground'
@@ -11,6 +12,16 @@ const CELL = 30
 /** Squares round the channel, which draws its own surface: x, then south. */
 const HOLE = { x0: 120, x1: 270, z0: -150, z1: 30 }
 
+/**
+ * Metres of the channel's own water past the road's edge. It starts as narrow
+ * as the bow of the ship, so that the white water there has the shape of a
+ * splash and not of a slab.
+ */
+export function wide(s: number) {
+  const u = Math.sin(clamp((s - SEA0 + 6) / 22, 0.02, 1) * (Math.PI / 2))
+  return 1.6 - 15.2 * (1 - u)
+}
+
 /** The edge of the channel's own water, as `buildWater` lays it. */
 function channel({ track }: Stage) {
   const left: T.Vector2[] = []
@@ -20,8 +31,8 @@ function channel({ track }: Stage) {
     const p = track.samples[Math.round(s / 2) % n]
     const at = (lat: number) =>
       new T.Vector2(p.x - p.nx * lat, p.z - p.nz * lat)
-    left.push(at(-reach(p, -1) - 1.6))
-    right.push(at(reach(p, 1) + 1.6))
+    left.push(at(-reach(p, -1) - wide(s)))
+    right.push(at(reach(p, 1) + wide(s)))
   }
   return [...left, ...right.reverse()]
 }

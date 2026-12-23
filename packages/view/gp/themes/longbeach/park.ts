@@ -1,4 +1,5 @@
 import { fan } from '../../kit'
+import type { SignLook } from '../../signs'
 import { type Bag, hash, ink } from '../../mesh'
 import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
@@ -6,9 +7,7 @@ import { broadleaf, bungalow, palm, stall, umbrella } from '../../town'
 import { bentsOf, roomIn } from './coaster'
 import { BOWL } from './ground'
 import {
-  bar,
   BUTTER,
-  CHROME,
   CORAL,
   CREAM,
   lookNeon,
@@ -22,7 +21,6 @@ import {
   TURQ,
   WHITE,
 } from './kit'
-import { carrot } from './jojo'
 import { neon } from './shops'
 import { bulb, lattice, trough } from './timber'
 
@@ -141,6 +139,7 @@ export function park(stage: Stage) {
     }
   }
   gate(stage)
+  words(stage)
 
   // Things to do between the street and the bowl.
   const tents: [number, number, number, [string, string]][] = [
@@ -248,6 +247,106 @@ export function post(stage: Stage, s: number, lat: number, half: number) {
     b.kind = MAT.plain
     b.home()
   })
+}
+
+/** Boards over the lift hill, one word at a time, and flags at the top. */
+function words(stage: Stage) {
+  const { plot, signs } = stage
+  const over = (s: number, text: string, look: SignLook, w: number) => {
+    const p = stage.sample(s)
+    const [l, r] = [
+      p.leftW + p.leftShoulder + 0.9,
+      p.rightW + p.rightShoulder + 0.9,
+    ]
+    const mid = (r - l) / 2
+    const [x, y, z] = off(p, mid, 7.1)
+    signs.add(text, look, x, y, z, p.yaw, w, 2.3)
+    plot.both(p.s, (b) => {
+      b.place(p.x, p.y, p.z, p.yaw)
+      b.kind = MAT.wood
+      for (const k of [-l, r]) b.box(WHITE, k, 3.8, 0, 0.5, 9.4, 0.5)
+      b.box(CORAL, mid, 8.6, 0, l + r + 1, 0.4, 0.7)
+      b.box(CORAL, mid, 5.6, 0, l + r + 1, 0.3, 0.6)
+      b.kind = MAT.plain
+      b.glow = 1
+      for (let k = 0; k <= 8; k++)
+        bulb(
+          b,
+          k % 2 ? '#ffe08a' : '#ff7ac0',
+          -l + (k * (l + r)) / 8,
+          9.05,
+          0,
+          0.24,
+        )
+      b.glow = 0
+      b.home()
+    })
+    stage.lamp({ x: p.x, y: p.y, z: p.z }, '#ffb45a', 11, 1.2, 6)
+  }
+  over(116, 'CLICK', lookNeon('#22304f', TURQ, '#ffe9b0'), 9)
+  over(133, 'CLACK', lookNeon('#22304f', CORAL, '#ffe9b0'), 9)
+  over(150, 'CLICK', lookNeon('#22304f', TURQ, '#ffe9b0'), 9)
+  over(262, 'GULP', lookNeon('#b3263c', BUTTER, '#fff4dc'), 9)
+  signs.add(
+    'LOST AND FOUND: ONE LUNCH',
+    { back: '#fff4dc', edge: RED, ink: '#22304f' },
+    ...sideOf(stage, 344, 12.4, 3),
+    9.4,
+    1.7,
+  )
+  post(stage, 344, 12.4, 3)
+  // Flags all round the top, streaming inland.
+  for (let s = 164, i = 0; s < 252; s += 8, i++) {
+    const p = stage.sample(s)
+    const [x, y, z] = off(p, p.rightW + 1.1)
+    plot.both(s, (b) => {
+      b.box(WHITE, x, y + 2.6, z, 0.16, 6.4, 0.16)
+      b.sway = 0.35
+      b.box(
+        [CORAL, TURQ, BUTTER, '#ff9ec2'][i % 4],
+        x - 1.2,
+        y + 5.2,
+        z,
+        2.4,
+        1.1,
+        0.06,
+      )
+      b.sway = 0
+    })
+  }
+  // The end of the high track is a painted hoarding, not a blank wall.
+  const e = stage.sample(340)
+  const [hx, , hz] = off(e, -12)
+  signs.picture(
+    'thrills',
+    2,
+    thrills,
+    hx + Math.sin(e.yaw) * 0.5,
+    e.y + 3.4,
+    hz - Math.cos(e.yaw) * 0.5,
+    e.yaw + Math.PI,
+    5.6,
+    5.6,
+  )
+}
+
+function thrills(c: CanvasRenderingContext2D, w: number, h: number) {
+  for (let i = 0; i < 12; i++) {
+    c.fillStyle = i % 2 ? '#ff7a63' : '#fff4dc'
+    c.beginPath()
+    c.moveTo(w / 2, h / 2)
+    c.arc(w / 2, h / 2, w, (i * Math.PI) / 6, ((i + 1) * Math.PI) / 6)
+    c.fill()
+  }
+  c.fillStyle = '#22304f'
+  c.beginPath()
+  c.arc(w / 2, h / 2, h * 0.32, 0, 7)
+  c.fill()
+  c.fillStyle = '#ffd66b'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.font = '900 74px "Barlow Condensed", Impact, sans-serif'
+  c.fillText('AGAIN!', w / 2, h / 2, h * 0.56)
 }
 
 /** The way in to the coaster, below the bridge. */
@@ -511,6 +610,7 @@ function bowl(stage: Stage) {
       }
   })
   stage.lamp(at, '#fff0c8', 26, 1.5, 9)
+  rim(stage)
   // Umbrellas and onlookers round the rim.
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * Math.PI * 2 + 0.3
@@ -524,6 +624,143 @@ function bowl(stage: Stage) {
       umbrella(b, far, some([CORAL, TURQ, BUTTER], k))
       for (const x of [-0.8, 0.8]) fan(b, x, 0, 0.6, k * 5 + x, far)
     })
+  }
+}
+
+/** Seats, flags and a score board above the outer edge of the bowl. */
+function rim(stage: Stage) {
+  const { plot, signs, land } = stage
+  for (let s = 372, i = 0; s < 512; s += 7, i++) {
+    const p = stage.sample(s)
+    const lat = -(p.leftW + p.leftShoulder + 2.2)
+    const [x, y, z] = off(p, lat, 0)
+    const low = land.height(x, z)
+    const face = p.yaw - Math.PI / 2
+    const c = [CORAL, TURQ, BUTTER, '#ff9ec2'][i % 4]
+    plot.at(s).forEach((b, far) => {
+      b.place(x, y, z, face)
+      if (s > 392 && s < 500 && i % 4 !== 3) {
+        // Three rows of benches on stilts.
+        b.kind = MAT.wood
+        for (let r = 0; r < 3; r++) {
+          b.box(
+            ['#e9c98f', '#dfba7c', '#d4ab6a'][r],
+            0,
+            0.9 + r * 0.7,
+            -0.6 - r * 1.1,
+            6.8,
+            0.24,
+            1.1,
+          )
+          b.box(WHITE, 0, 0.4 + r * 0.7, -0.1 - r * 1.1, 6.8, 0.8, 0.12)
+        }
+        for (const k of [-3, 3])
+          b.box(WHITE, k, (low - y) / 2 + 0.6, -2.4, 0.4, y - low + 3, 0.4)
+        b.kind = MAT.plain
+        for (let k = 0; k < 12; k++) {
+          const r = k % 3
+          fan(
+            b,
+            -2.9 + ((k * 0.53) % 5.8),
+            1.02 + r * 0.7,
+            -0.7 - r * 1.1,
+            s + k * 3.1,
+            !!far,
+          )
+        }
+        if (i % 4 === 1) {
+          for (const k of [-3.2, 3.2]) b.box(WHITE, k, 3.4, -3.2, 0.2, 5.4, 0.2)
+          const n = far ? 1 : 7
+          for (let k = 0; k < n; k++)
+            b.box(
+              n === 1 || k % 2 ? c : WHITE,
+              n === 1 ? 0 : -3 + k,
+              6,
+              -1.6,
+              7 / n,
+              0.16,
+              4,
+              { x: 0.16 },
+            )
+        }
+      } else {
+        // A pennant on a tall pole.
+        b.box(WHITE, 0, 2.6 + (low - y) / 2, 0, 0.2, y - low + 6, 0.2)
+        b.sway = 0.35
+        b.box(c, 1.3, 5.2, 0, 2.6, 1.2, 0.06)
+        b.box(WHITE, 1.3, 5.2, 0.02, 2.62, 0.3, 0.06)
+        b.sway = 0
+      }
+      b.home()
+    })
+  }
+  // The score of the house, seen from the way in.
+  const p = stage.sample(424)
+  const [x, y, z] = off(p, -(p.leftW + 8))
+  const yaw = stage.sample(372).yaw + 0.25
+  signs.picture('frames', 2, frames, x, y + 9, z, yaw, 17, 8.5, {
+    back: true,
+    lit: true,
+  })
+  plot.both(424, (b) => {
+    b.place(x, y, z, yaw)
+    b.kind = MAT.wood
+    for (const k of [-6, 0, 6]) b.box(WHITE, k, 1, -0.7, 0.5, 14, 0.5)
+    b.kind = MAT.plain
+    neon(
+      b,
+      PINK,
+      [
+        [-8.9, 4.4, 0.1],
+        [-8.9, 13.6, 0.1],
+        [8.9, 13.6, 0.1],
+        [8.9, 4.4, 0.1],
+        [-8.9, 4.4, 0.1],
+      ],
+      0.14,
+    )
+    b.home()
+  })
+  stage.lamp({ x, y, z }, PINK, 18, 1.8, 5)
+  for (const s of [386, 410, 446, 474, 500]) {
+    const q = stage.sample(s)
+    const [lx, ly, lz] = off(q, s % 4 ? 11 : -12)
+    stage.lamp({ x: lx, y: ly, z: lz }, '#ffcf8a', 17, 1.2, 5)
+  }
+}
+
+function frames(c: CanvasRenderingContext2D, w: number, h: number) {
+  c.fillStyle = '#1f7f86'
+  c.fillRect(0, 0, w, h)
+  c.fillStyle = '#ffd66b'
+  c.fillRect(0, 0, w, h * 0.24)
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  const say = (
+    t: string,
+    x: number,
+    y: number,
+    size: number,
+    color: string,
+    wide: number,
+  ) => {
+    c.fillStyle = color
+    c.font = `900 ${size}px "Barlow Condensed", Impact, sans-serif`
+    c.fillText(t, x, y, wide)
+  }
+  say('CYCLONE BOWL', w / 2, h * 0.13, 58, '#7a2030', w * 0.9)
+  for (const [i, [who, score, tone]] of (
+    [
+      ['JULIA', '299', '#ffffff'],
+      ['JOJO', 'ATE THE PINS', '#ffd1e4'],
+      ['YOU', 'UP NEXT', '#ffe27a'],
+    ] as const
+  ).entries()) {
+    const y = h * (0.37 + i * 0.235)
+    c.fillStyle = i % 2 ? '#1a6f76' : '#25929a'
+    c.fillRect(10, y - h * 0.105, w - 20, h * 0.21)
+    say(who, w * 0.2, y, 56, tone, w * 0.32)
+    say(score, w * 0.68, y, 56, tone, w * 0.56)
   }
 }
 
@@ -564,5 +801,3 @@ function round(c: CanvasRenderingContext2D, w: number, h: number) {
   for (const s of [-1, 1]) dot('#2b1d1a', 104 + s * 18, 92, 7, 6)
   dot('#e8787a', 104, 106, 7, 5)
 }
-
-export { bar, carrot, CHROME, PINK }

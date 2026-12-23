@@ -59,7 +59,7 @@ const PASTEL = {
   lilac: '#d9ccf0',
 }
 
-const SHOPS: Entry[] = [
+export const SHOPS: Entry[] = [
   {
     s: 8,
     side: -1,
