@@ -22,21 +22,22 @@ export function strip(
   s0: number,
   s1: number,
   line: (s: number) => number,
-  wide: number,
+  wide: number | ((s: number) => number),
   tone: (s: number) => string,
   up = 0.045,
   kind: number = KIND.rock,
 ) {
+  const half = (s: number) => (typeof wide === 'number' ? wide : wide(s)) / 2
   for (let s = s0; s < s1; s += 2) {
     const t = Math.min(s1, s + 2)
     const c = ink(tone(s))
     stage.plot.both(s, (b) => {
       b.kind = kind
       const v = [
-        onto(stage, s, line(s) - wide / 2, up),
-        onto(stage, s, line(s) + wide / 2, up),
-        onto(stage, t, line(t) - wide / 2, up),
-        onto(stage, t, line(t) + wide / 2, up),
+        onto(stage, s, line(s) - half(s), up),
+        onto(stage, s, line(s) + half(s), up),
+        onto(stage, t, line(t) - half(t), up),
+        onto(stage, t, line(t) + half(t), up),
       ].map((o) => b.vert(...o, c))
       b.quad(v[0], v[1], v[2], v[3])
       b.kind = KIND.plain
@@ -279,30 +280,32 @@ export function bales(stage: Stage, s: number, lat: number) {
   })
 }
 
-/** Wheel marks in a dirt road. */
+/**
+ * Old wheel marks in a dirt road. The road's own surface has ruts on the line
+ * that racers take; these wander, come and go, and are hardly darker.
+ */
 export function tracks(stage: Stage, s0: number, s1: number) {
-  // Two trucks a day for fifty years leave their marks.
   const ruts = [
     (s: number) => -3.4 + Math.sin(s / 27) * 1.1,
     (s: number) => 2.6 + Math.sin(s / 21 + 2) * 1.4,
   ]
-  const fade = (s: number) => hash(Math.floor(s / 2) * 1.7)
-  for (const line of ruts)
-    for (const off of [-0.95, 0.95]) {
-      const lane = (s: number) => line(s) + off
-      strip(stage, s0, s1, lane, 0.62, (s) =>
-        fade(s) < 0.5 ? '#9a6a3a' : '#a47242',
-      )
-      strip(
-        stage,
-        s0,
-        s1,
-        (s) => lane(s) + 0.42,
-        0.2,
-        () => '#e6bf85',
-        0.05,
-      )
+  ruts.forEach((line, k) => {
+    for (let s = s0, i = 0; s < s1; i++) {
+      const long = 12 + hash(i * 3.3 + k) * 22
+      const end = Math.min(s1, s + long)
+      for (const off of [-0.95, 0.95])
+        strip(
+          stage,
+          s,
+          end,
+          (t) => line(t) + off,
+          // Narrow at both ends.
+          (t) => 0.46 * Math.min(1, (t - s) / 5, (end - t) / 5),
+          (t) => (hash(Math.floor(t / 2) * 1.7) < 0.5 ? '#b5824c' : '#bd8a53'),
+        )
+      s = end + 7 + hash(i * 5.1 + k) * 12
     }
+  })
 }
 
 export function litter(stage: Stage) {

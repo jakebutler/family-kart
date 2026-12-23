@@ -576,81 +576,125 @@ function cow(far: boolean) {
   g.name = 'cow'
   const hide = '#fff6e8'
   const spot = '#5a3a2a'
-  joint(g, 0, 1.75, 0, (b) => {
-    latheZ(
-      b,
-      [
-        [0.35, -1.6],
-        [0.95, -1.25],
-        [1.05, 0],
-        [0.95, 0.95],
-        [0.5, 1.4],
-      ],
-      hide,
-      far ? 7 : 11,
-    )
-    if (!far)
-      for (const [x, y, z, r] of [
-        [0.75, 0.35, -0.5, 0.55],
-        [-0.8, 0.2, 0.3, 0.6],
-        [0.5, 0.7, 0.6, 0.45],
-        [-0.55, 0.6, -0.9, 0.42],
-      ])
-        b.lump(spot, x, y, z, r * 0.7, r * 0.7, r, z * 5, 0)
-    b.lump('#ff9fa8', 0, -0.95, -0.7, 0.42, 0.3, 0.42, 3)
+  // Middles of the spots, as the ring and the side of the barrel.
+  const spots = [
+    [3, 2, 1.7],
+    [6, 5, 1.5],
+    [4, 9, 1.8],
+    [8, 12, 1.6],
+    [2, 14, 1.3],
+  ]
+  const barrel: [number, number][] = [
+    [0, -1.5],
+    [0.42, -1.44],
+    [0.74, -1.26],
+    [0.95, -0.94],
+    [1.05, -0.5],
+    [1.1, 0],
+    [1.06, 0.46],
+    [0.94, 0.84],
+    [0.76, 1.14],
+    [0.5, 1.36],
+    [0, 1.46],
+  ]
+  joint(g, 0, 1.72, 0, (b) => {
+    if (far) latheZ(b, [barrel[0], barrel[3], barrel[6], barrel[10]], hide, 7)
+    else {
+      latheZ(
+        b,
+        barrel,
+        (ring, side) =>
+          spots.some(([r, k, wide]) => {
+            const d = Math.abs(side - k)
+            return Math.hypot(ring - r, Math.min(d, 16 - d)) < wide
+          })
+            ? spot
+            : hide,
+        16,
+      )
+      ball(b, '#ff9fa8', 0, -0.92, -0.62, 0.42, 0.32, 10, 6)
+      for (const x of [-0.16, 0.16])
+        b.tube('#f0808c', x, -1.12, -0.62, 0.07, x, -1.34, -0.62, 0.05, 6)
+    }
     pipe(
       b,
-      spot,
+      hide,
       [
-        [0, 0.5, -1.5],
-        [0, 0.6, -1.85],
-        [0.1, -0.3, -2],
+        [0, 0.45, -1.4],
+        [0, 0.5, -1.75],
+        [0.1, -0.3, -1.88],
       ],
       0.07,
-      4,
+      5,
     )
-    b.lump(spot, 0.1, -0.45, -2, 0.16, 0.28, 0.16, 2)
+    ball(b, spot, 0.1, -0.45, -1.88, 0.15, 0.26, far ? 4 : 7, far ? 2 : 5)
   }).name = 'trunk'
-  joint(g, 0, 2.35, 1.35, (b) => {
-    lathe(
-      b,
-      hide,
-      0,
-      -0.25,
-      0.3,
-      [
-        [0.3, -0.3],
-        [0.56, 0],
-        [0.54, 0.5],
-        [0.3, 0.85],
-        [0, 0.9],
-      ],
-      far ? 6 : 9,
-    )
-    b.lump('#ffb6ae', 0, -0.25, 0.75, 0.48, 0.34, 0.36, 4, 0)
-    b.lump(spot, -0.28, 0.32, 0.52, 0.26, 0.28, 0.28, 6)
+  joint(g, 0, 2.3, 1.3, (b) => {
+    // A round head on a short neck, with a broad soft muzzle.
+    b.tube(hide, 0, -0.42, -0.3, 0.62, 0, -0.08, 0.3, 0.46, far ? 6 : 12)
+    ball(b, hide, 0, 0.12, 0.42, 0.55, 0.56, far ? 6 : 14, far ? 4 : 9)
+    const from = b.pos.length
+    ball(b, '#ffb6ae', 0, 0, 0, 0.44, 0.31, far ? 6 : 14, far ? 3 : 8)
+    b.rework(from, (v) => v.set(v.x, v.y - 0.16, v.z * 0.86 + 0.84))
     if (far) return
+    ball(b, spot, 0.2, 0.3, 0.52, 0.42, 0.42, 12, 8)
     for (const s of [-1, 1]) {
-      ball(b, WHITE, s * 0.3, 0.22, 0.72, 0.2, undefined, 8, 5)
-      ball(b, INK, s * 0.27, 0.24, 0.87, 0.1, undefined, 6, 4)
-      b.box(hide, s * 0.72, 0.35, 0.2, 0.5, 0.12, 0.3, { z: s * 0.25 })
-      b.tube('#e9d6a6', s * 0.3, 0.6, 0.2, 0.1, s * 0.52, 0.95, 0.2, 0.03, 5)
-      b.box('#c97a72', s * 0.16, -0.18, 1.1, 0.09, 0.12, 0.05)
+      ball(b, WHITE, s * 0.24, 0.3, 0.86, 0.19, 0.22, 11, 7)
+      ball(b, INK, s * 0.22, 0.31, 1.0, 0.1, 0.12, 9, 6)
+      ball(b, WHITE, s * 0.22 + 0.04, 0.36, 1.08, 0.035, undefined, 5, 3)
+      // Ears that hang a little, and small horns.
+      const ear = b.pos.length
+      ball(b, s < 0 ? hide : spot, 0, 0, 0, 0.36, 0.13, 9, 5)
+      b.rework(ear, (v) =>
+        v.set(
+          s * 0.8 + v.x,
+          0.28 + v.y - (s * v.x + 0.36) * 0.3,
+          0.32 + v.z * 0.5,
+        ),
+      )
+      b.tube(
+        '#e9d6a6',
+        s * 0.26,
+        0.58,
+        0.32,
+        0.1,
+        s * 0.42,
+        0.78,
+        0.32,
+        0.07,
+        7,
+      )
+      b.tube(
+        '#e9d6a6',
+        s * 0.42,
+        0.78,
+        0.32,
+        0.07,
+        s * 0.42,
+        0.98,
+        0.34,
+        0.02,
+        7,
+      )
+      ball(b, '#c97a72', s * 0.16, -0.08, 1.2, 0.055, undefined, 6, 4)
     }
     // What it is thinking about.
-    ball(b, ORANGE, 0, -0.42, 1.12, 0.24, undefined, 8, 5)
-    b.tube(RED, 0, -0.62, 0.15, 0.4, 0, -0.52, 0.12, 0.42, 9, false)
-    ball(b, '#ffd24a', 0, -0.85, 0.5, 0.17, undefined, 7, 4)
+    ball(b, ORANGE, 0, -0.36, 1.16, 0.23, undefined, 12, 8)
+    b.box(LEAF, 0.06, -0.12, 1.2, 0.2, 0.03, 0.1, { z: 0.5 })
+    b.tube(RED, 0, -0.62, 0.05, 0.6, 0, -0.48, 0.0, 0.62, 14, false)
+    ball(b, '#ffd24a', 0, -0.9, 0.52, 0.17, undefined, 9, 6)
   }).name = 'head'
   for (const [k, x, z] of [
-    [0, -0.6, 0.85],
-    [1, 0.6, 0.85],
-    [2, -0.6, -0.9],
-    [3, 0.6, -0.9],
+    [0, -0.56, 0.82],
+    [1, 0.56, 0.82],
+    [2, -0.56, -0.86],
+    [3, 0.56, -0.86],
   ])
     joint(g, x, 1.15, z, (b) => {
-      b.tube(hide, 0, 0.1, 0, 0.24, 0, -0.95, 0, 0.18, 6, false)
-      b.tube(INK, 0, -0.9, 0, 0.2, 0, -1.14, 0, 0.23, 6)
+      const n = far ? 5 : 10
+      if (!far) ball(b, hide, 0, 0.12, 0, 0.36, 0.42, n, 6)
+      b.tube(hide, 0, 0.1, 0, 0.29, 0, -0.9, 0, 0.19, n, false)
+      b.tube(spot, 0, -0.88, 0, 0.21, 0, -1.14, 0, 0.25, n)
     }).name = `leg${k}`
   return root
 }
@@ -1971,6 +2015,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     cow: {
       make: cow,
       radius: 3.2,
+      lens: 4.8,
       reach: 130,
       always: true,
       play(o, p, f, m) {
