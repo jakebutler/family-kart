@@ -1,6 +1,6 @@
 // Everybody who gets in the way. Fronts look along -z, the way they travel.
 import * as T from 'three'
-import { type Bag, hash } from '../../mesh'
+import { type Bag, hash, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import {
@@ -588,6 +588,42 @@ export const football =
     )
     return o
   }
+
+/** Cones to dribble round. They have seen worse. */
+export const cone: Make = (far) => {
+  const o = root()
+  const lean = joint(o, 0, 0, 0, (b) => {
+    const n = far ? 6 : 14
+    b.kind = KIND.gloss
+    b.box('#ff7a1e', 0, 0.14, 0, 2.5, 0.28, 2.5)
+    lathe(
+      b,
+      (j) => (j === 1 || j === 3 ? '#ffffff' : '#ff7a1e'),
+      0,
+      0.28,
+      0,
+      [
+        [1, 0],
+        [0.82, 0.62],
+        [0.64, 1.24],
+        [0.48, 1.8],
+        [0.34, 2.3],
+        [0.16, 2.9],
+        [0, 2.92],
+      ],
+      n,
+    )
+    b.kind = KIND.plain
+    if (far) return
+    for (const s of [-1, 1]) {
+      ball(b, '#ffffff', s * 0.27, 1.85, -0.42, 0.21, 0.26, 8, 5)
+      ball(b, INK, s * 0.25, 1.83, -0.6, 0.1, 0.14, 6, 4)
+    }
+    b.box(INK, 0, 1.42, -0.6, 0.42, 0.09, 0.12)
+  })
+  named(lean, 'lean')
+  return o
+}
 
 /** Six metres of goalkeeper. He has not had lunch. */
 export const keeper: Make = (far) => {

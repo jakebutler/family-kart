@@ -10,6 +10,7 @@ import {
   castRoles,
   part,
   type Role,
+  type Memory,
 } from '../../cast'
 import { balloon } from '../../kit'
 import type { Stage } from '../../stage'
@@ -32,6 +33,22 @@ const legs = (o: T.Object3D, far: number, pace: number, reach: number) => {
   const a = sin(far * pace) * reach
   part(o, 'legL').rotation.x = a
   part(o, 'legR').rotation.x = -a
+}
+/**
+ * How flat somebody lies on the ground, kept in `m.a`: all the way just after a
+ * kart went past within `reach` metres. It is funny, and it keeps them out of
+ * the way of the camera behind that kart.
+ */
+const faint = (p: GpHazardPose, f: Frame, m: Memory, reach: number) => {
+  const passed = live.karts.some((k) => {
+    const on = k.wrapS - p.s
+    return (
+      on > -1.5 &&
+      on < 13 &&
+      Math.hypot(k.x - p.x, k.z - p.z) < Math.hypot(on, reach)
+    )
+  })
+  m.a += ((passed ? 1 : 0) - m.a) * min(1, f.dt * (passed ? 34 : 6))
 }
 /** Things that throw karts pulse, so that children know. */
 const springy = (o: T.Object3D, _p: GpHazardPose, f: Frame) => {
@@ -112,20 +129,26 @@ function roles(): Record<string, Role> {
       },
     },
     trampoline: { make: M.trampoline, radius: 5, always: true, play: springy },
+    cone: {
+      make: M.cone,
+      radius: 3,
+      always: true,
+      play: (o, p, f, m) => {
+        faint(p, f, m, 4.5)
+        // They watch the ball with some concern.
+        const lean = part(o, 'lean')
+        const wide = 1.05 + 0.25 * m.a
+        lean.scale.set(wide, 1.05 - 0.9 * m.a, wide)
+        lean.rotation.z = 0.05 * sin(f.t * 3 + p.s)
+      },
+    },
     keeper: {
       make: M.keeper,
       radius: 8,
       always: true,
       play: (o, p, f, m) => {
-        // Whoever gets past him flattens him with grief. That also keeps him
-        // out of the way of the camera behind that kart.
-        const beaten = live.karts.some(
-          (k) =>
-            k.wrapS > p.s - 1.5 &&
-            k.wrapS < p.s + 13 &&
-            Math.hypot(k.x - p.x, k.z - p.z) < 15,
-        )
-        m.a += ((beaten ? 1 : 0) - m.a) * min(1, f.dt * (beaten ? 34 : 6))
+        // Whoever gets past him flattens him with grief.
+        faint(p, f, m, 9)
         // He throws himself wherever he is going.
         const lean = part(o, 'lean')
         const v = max(-1, min(1, p.vLat / 9))
