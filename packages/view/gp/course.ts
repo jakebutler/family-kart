@@ -805,7 +805,8 @@ function terrain({ land, plot }: Stage, theme: Theme) {
       const hit = land.nearest(x, z, true)
       const p = hit.p
       const y = land.height(x, z)
-      const under = !!spanAt(theme, p.s)
+      const span = spanAt(theme, p.s)
+      const under = !!span
       const foot = p.y - p.ny * hit.side * reach(p, hit.side)
       const step = Math.abs(land.bank(p, hit.side) - foot)
       const sink = under ? 0 : 2.4 * (1 - ease(1, 11, hit.d))
@@ -815,7 +816,8 @@ function terrain({ land, plot }: Stage, theme: Theme) {
         x,
         y: Math.min(y - sink, lid),
         z,
-        d: hit.d,
+        // Where there is no road, nothing hides the ground.
+        d: span?.open ? Math.max(0, hit.d) : hit.d,
         s: p.s,
         cut: !under && step > 1.4 && hit.d < 2.5,
         steep: 0,
