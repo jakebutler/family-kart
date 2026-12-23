@@ -378,11 +378,11 @@ export const everlyn: Make = (far) => {
   named(
     joint(seat, 0.4, 1.9, 0.1, (b) => {
       // A pool noodle is a lance if you hold it right.
-      b.tube('#3fd06a', 0, -0.6, 0, 0.1, 0.2, 1.7, 0.2, 0.1, 6)
+      b.tube('#3fd06a', 0, -0.6, 0, 0.1, 0.7, 0.9, 0.2, 0.1, 6)
     }),
     'noodle',
   )
-  shout(o, 'SPLASH!', '#8d5bd0', 6.9)
+  shout(o, 'SPLASH!', '#8d5bd0', 7.3)
   return o
 }
 /** The deck of a small platform, on which the duck stands. */

@@ -129,7 +129,7 @@ export function bucket(b: Bag, far: boolean) {
   b.box(RED, 4.4, 0.6, -0.1, 2, 2.8, 0.3, { z: -0.18 })
   b.kind = KIND.sand
   b.lump(SAND[0], 4.3, -0.2, 0, 2.6, 1, 2.2, 3, 0, DRY)
-  b.lump(SAND[1], 0.4, 3.9, 0, 2, 1.1, 2, 5, 0, DRY)
+  b.lump(SAND[1], 0.2, 3.9, 0, 1.6, 1.1, 1.6, 5, 0, DRY)
   b.kind = KIND.plain
 }
 

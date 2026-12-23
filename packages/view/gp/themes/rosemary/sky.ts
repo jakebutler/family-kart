@@ -51,8 +51,9 @@ const horizon = `
   hill = max(hill, 0.02 + 0.05 * (0.5 + 0.5 * sin(az * 44.0)) * peak(az, 9.0, 2.0));
   if (d.y < range) {
     float facet = peak(az, 110.0, 4.0);
-    float snow = smoothstep(range - 0.032, range - 0.026, d.y + 0.014 * facet) * step(0.095, range);
-    vec3 rock = mix(uZenith, uHorizon, 0.5) * (0.92 + 0.16 * facet);
+    // Snow on the tops only. Lower down it would be a white stripe in the sky.
+    float snow = smoothstep(0.098, 0.104, d.y + 0.016 * (facet - 0.5));
+    vec3 rock = mix(uZenith, uHorizon, 0.42) * (0.74 + 0.16 * facet);
     col = mix(rock, vec3(0.97, 0.98, 1.0) * mix(1.0, 0.4, uNight), snow * 0.85);
     col = mix(uFog, col, smoothstep(-0.01, 0.07, d.y));
   }

@@ -64,6 +64,7 @@ const marble =
   (b, far) => {
     const n = far ? 6 : 12
     b.kind = KIND.gloss
+    b.glow = 0.18
     ball(
       b,
       (_, i) => (Math.floor((i / n) * 4) % 2 ? '#f4fbff' : CANDY[k % 6]),
@@ -75,6 +76,7 @@ const marble =
       n,
       far ? 4 : 8,
     )
+    b.glow = 0
   }
 
 /** A sneaker as big as a boat, and somebody lives in it. */
@@ -469,6 +471,7 @@ const bouquet =
       )
       const c = CANDY[(k + (i % 2)) % 6]
       const m = far ? 5 : 7
+      b.glow = 0.25
       lathe(
         b,
         (_, j) => (j % 2 ? c : '#fff0f6'),
@@ -483,6 +486,7 @@ const bouquet =
         ],
         m,
       )
+      b.glow = 0
     }
     b.sway = b.phase = 0
   }
@@ -562,8 +566,8 @@ function mosaic(stage: Stage) {
   for (const [k, c] of ['#ff8f7a', '#ffd24a', '#5fe0c4', '#b79cf0'].entries())
     trail(
       stage,
-      856,
-      1006,
+      844,
+      1008,
       (s) => -3.4 + 4.6 * Math.sin(s / 8.5 + (k * Math.PI) / 2),
       0.95,
       c,

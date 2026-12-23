@@ -278,7 +278,7 @@ export function troll(b: Bag, far: boolean) {
     b.cone(SKIN, s * 1.5, 3.9, -0.3, 0.3, 1, 6)
     ball(b, '#ffffff', s * 0.5, 4.4, 0.86, 0.34, undefined, 8, 6)
     ball(b, INK, s * 0.44, 4.4, 1.16, 0.15, undefined, 6, 4)
-    b.box(DARK, s * 0.52, 4.86, 0.92, 0.8, 0.18, 0.3, { z: s * 0.16 })
+    b.box(DARK, s * 0.52, 4.86, 0.92, 0.8, 0.18, 0.3, { z: s * -0.2 })
   }
   b.box('#5a2a2a', 0, 3.16, 0.95, 1.1, 0.2, 0.2)
   b.box('#ffffff', 0.3, 3.32, 1.02, 0.22, 0.26, 0.14)
