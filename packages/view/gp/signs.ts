@@ -13,6 +13,8 @@ export type SignLook = {
   lit?: boolean
   /** No frame. */
   bare?: boolean
+  /** Takes half a slot: for signs at least six times as wide as high. */
+  slim?: boolean
 }
 export type SignStyle =
   'board' | 'neon' | 'check' | 'wood' | 'warn' | 'street' | 'banner' | SignLook
@@ -43,7 +45,7 @@ type Slot = {
   key: string
   paint: Painter
   lit: boolean
-  tall: 1 | 2 | 4
+  tall: number
   col: number
   row: number
 }
@@ -73,11 +75,12 @@ function letters(
   }
   if (!bare) {
     ctx.strokeStyle = edge
-    ctx.lineWidth = 7
-    ctx.strokeRect(7, 7, w - 14, h - 14)
+    const pen = h < 100 ? 4 : 7
+    ctx.lineWidth = pen
+    ctx.strokeRect(pen, pen, w - pen * 2, h - pen * 2)
   }
   ctx.fillStyle = ink
-  let size = 74
+  let size = h < 100 ? 44 : 74
   const font = (n: number) =>
     `900 ${n}px ${family ?? '"Barlow Condensed", Impact, "Arial Narrow", sans-serif'}`
   ctx.font = font(size)
@@ -86,7 +89,7 @@ function letters(
   if (wide > room) ctx.font = font((size *= room / wide))
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(text, w / 2, h / 2 + 4)
+  ctx.fillText(text, w / 2, h / 2 + h / 32)
 }
 
 /** Every sign and picture on the course, in one draw call. */
@@ -99,7 +102,7 @@ export class Signs {
   private at: [slot: Slot, u: number, v: number][] = []
   private idx: number[] = []
 
-  private slot(key: string, tall: 1 | 2 | 4, lit: boolean, paint: Painter) {
+  private slot(key: string, tall: number, lit: boolean, paint: Painter) {
     const old = this.slots.find((s) => s.key === key)
     if (old) return old
     const col = this.used.indexOf(Math.min(...this.used))
@@ -126,7 +129,7 @@ export class Signs {
     const look = lookOf(style)
     const slot = this.slot(
       `${text}|${typeof style === 'string' ? style : JSON.stringify(style)}`,
-      1,
+      look.slim ? 0.5 : 1,
       !!look.lit,
       (ctx, w, h) => letters(ctx, text, style, w, h),
     )

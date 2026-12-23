@@ -30,6 +30,8 @@ export type Look = {
   shoulder: (p: GpSample, side: number) => string
   /** Texture of the shoulder. Leaves, unless the road is wood or under water. */
   shoulderKind?: number
+  /** Light of its own, 0 to 1. About 0.15 for floors that no daylight meets. */
+  glow?: number
 }
 
 /** One step of the ground beside the road, from its edge outward. */
@@ -195,6 +197,8 @@ export type Theme = {
     wide?(s: number, side: number): number
     /** Foam on the surface, 0 to 1. `edge` is metres from the left bank. */
     foam?(s: number, edge: number): number
+    /** Open sea: no weir where it starts and no foam along its sides. */
+    calm?: boolean
     /** Drawn before the surface: what shows through it. */
     behind?(sheet: Sheet, stage: Stage): void
     /** Drawn after the surface. */

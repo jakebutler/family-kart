@@ -351,8 +351,8 @@ export function buildWater(stage: Stage, theme: Theme, sight?: Sight) {
         const u = [0, 0.09, 0.28, 0.5, 0.72, 0.91, 1][i]
         const lat = l + (r - l) * u
         const o = spot(p, lat)
-        const weir = Math.max(0, 1 - (s - w.s0 + 6) / 14)
-        const shore = i === 0 || i === 6 ? 0.55 : 0
+        const weir = own?.calm ? 0 : Math.max(0, 1 - (s - w.s0 + 6) / 14)
+        const shore = !own?.calm && (i === 0 || i === 6) ? 0.55 : 0
         const beach = Math.max(0, (s - w.s1 + 14) / 24)
         const foam = Math.max(own?.foam?.(s, lat - l) ?? 0, weir, shore, beach)
         row.push(sheet.vert(o.x, 0, o.z, s, lat, FLOW.river, foam))
