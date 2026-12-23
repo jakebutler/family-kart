@@ -362,8 +362,10 @@ export function guardTower(b: Bag, far: boolean) {
 
 const RINGSTONE = '#c9beac'
 
-/** Logs and flames in a concrete ring. Big ones stand on the road. */
-/** `many` gives more and slimmer tongues, for a fire that karts pass closely. */
+/**
+ * Logs and flames in a concrete ring. Big ones stand on the road; `many` gives
+ * them more and slimmer tongues, as karts pass them closely.
+ */
 export function fire(b: Bag, far: boolean, r = 1, high = 1.6, many = 1) {
   lathe(
     b,
