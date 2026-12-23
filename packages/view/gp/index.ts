@@ -14,12 +14,16 @@ import {
 } from './chase'
 import { Decals, DECAL } from './decals'
 import { buildFx } from './fx'
+import { Grass } from './grass'
 import { buildHazards } from './hazards'
 import { buildGpKart, type KartView, poseKart } from './karts'
+import { lit, look } from './light'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
 import { plotCourse } from './plot'
+import { Finish, type Finishing } from './post'
 import { capsOf, type GpQuality } from './quality'
+import { SunShadow } from './shadow'
 import { Shells } from './shells'
 import { sightBin } from './sight'
 import { SIGHTS } from './sights'
@@ -27,12 +31,14 @@ import { Signs } from './signs'
 import { buildSky, SkyMix, WATER_FOG } from './sky'
 import type { RoadSurface } from './surface'
 import { buildWater } from './water'
-import { clock, dropGrain, Scenery } from './world'
+import { clock, dropGrain, type Plot, Scenery } from './world'
 
 export type GpWorldOpts = {
   phone?: boolean
   quality?: GpQuality
   reducedMotion?: boolean
+  /** Adds to the course before it is built: seasonal lights, or a trial prop. */
+  dress?: (plot: Plot, track: GpTrack) => void
 }
 
 export class GpWorld {
@@ -70,12 +76,34 @@ export class GpWorld {
   /** Cameras served in the last frame, and so far in this one. */
   private panes = 0
   private served = 0
+  private plot: Plot
+  private grass: Grass | null = null
+  private shadows: SunShadow | null = null
+  private finish: Finish | null = null
+  private film: Finishing = {
+    exposure: 1,
+    bloom: 1,
+    saturation: 1,
+    contrast: 0,
+    lift: new T.Color(0, 0, 0),
+    gain: new T.Color(1, 1, 1),
+    vignette: 0,
+    wobble: 0,
+    time: 0,
+  }
+  private subject = new T.Vector3()
+  /** With true shadows the sun is stronger and the shade deeper. */
+  private sunny = 1
+  private shady = 1
 
   constructor(track: GpTrack, opts: GpWorldOpts = {}) {
     this.track = track
     this.caps = capsOf(!!opts.phone, opts.quality)
     this.reduced = !!opts.reducedMotion
-    const { phone } = this.caps
+    const { phone, film } = this.caps
+    look.fine = !!film
+    look.taps = film?.taps ?? 4
+    if (film) [this.sunny, this.shady] = [1.6, 0.86]
     // Everything is placed in world space, so three need not walk the scene.
     this.scene.matrixWorldAutoUpdate = false
     this.scene.fog = this.fog
@@ -84,6 +112,9 @@ export class GpWorld {
     const signs = new Signs()
     const { land, plot, surface } = plotCourse(track, this.caps, signs)
     this.surface = surface
+    this.plot = plot
+    opts.dress?.(plot, track)
+    plot.lamps.build()
     this.scenery = new Scenery(plot, this.caps.detail, phone, SIGHTS[track.key])
     this.signs = signs.build()
     this.water = buildWater(track, land, SIGHTS[track.key]?.water)
@@ -91,6 +122,16 @@ export class GpWorld {
     this.hazards = buildHazards(track, phone)
     this.pickups = buildPickups(track, phone)
     this.fx = buildFx(track, this.caps)
+    if (film) {
+      const { solid } = this.scenery
+      this.grass = new Grass(solid, track, plot.turf, film.grass)
+      this.scene.add(this.grass.mesh)
+      const floor = new T.Box2()
+      for (const p of track.samples)
+        floor.expandByPoint(new T.Vector2(p.x, p.z))
+      floor.expandByScalar(48)
+      this.shadows = new SunShadow(solid, floor, film.sun, film.near)
+    }
     this.scene.add(
       this.scenery.mesh,
       this.signs,
@@ -104,6 +145,7 @@ export class GpWorld {
     )
     for (let i = 0; i < 4; i++) {
       const k = buildGpKart(i, phone)
+      k.rig.shine.value = 0.8
       this.karts.push(k)
       k.rig.addTo(this.scene)
     }
@@ -175,6 +217,11 @@ export class GpWorld {
     )
     this.decals.end()
     this.shells.end()
+    this.grass?.update(
+      this.mix.hemiSky,
+      this.mix.hemiPower * this.shady,
+      gp.karts,
+    )
   }
 
   /** A soft shadow straight below, on the road or on the river. */
@@ -211,7 +258,10 @@ export class GpWorld {
       1.55 * size,
       pitch,
       bank,
-      Math.max(0.28, 0.72 - high * 0.03),
+      // The sun draws the true shadow. This one is for contact, and for where
+      // a kart in the air will land.
+      Math.max(0.28, 0.72 - high * 0.03) *
+        (this.shadows ? Math.min(1, 0.55 + high * 0.2) : 1),
     )
   }
 
@@ -280,11 +330,57 @@ export class GpWorld {
     // Off the course the list says nothing. A lone view can afford it all.
     const whole = this.split ? detail : Infinity
     this.scenery.view(cam, horizon, whole, bin, pane)
+    if (this.grass && !this.under) this.grass.view(cam, this.frustum, pane)
+    else if (this.grass) this.grass.mesh.visible = false
     this.water.view(cam, far, this.under ? 1 : 0, bin)
     this.hazards.view(cam, this.frustum, far, detail)
     this.pickups.view(cam, far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
+  }
+
+  /**
+   * Draws what `camera`, `finishCamera` or `followSky` just set up into one part
+   * of the canvas, given in pixels from its lower left corner. Call it once for
+   * each pane.
+   */
+  draw(
+    gl: T.WebGLRenderer,
+    cam: T.PerspectiveCamera,
+    left: number,
+    bottom: number,
+    w: number,
+    h: number,
+  ) {
+    const { film } = this.caps
+    if (!film || !Finish.supported(gl)) {
+      gl.setScissor(left, bottom, w, h)
+      gl.setViewport(left, bottom, w, h)
+      gl.render(this.scene, cam)
+      return
+    }
+    this.finish ??= new Finish(film.samples, film.bloom)
+    if (this.shadows) {
+      this.shadows.refresh(gl, this.mix.dir)
+      // What moves is most worth a shadow a little ahead of the lens.
+      cam.getWorldDirection(this.subject)
+      this.subject.y *= 0.5
+      this.subject.normalize().multiplyScalar(17).add(cam.position)
+      this.shadows.follow(gl, this.scene, this.mix.dir, this.subject)
+    }
+    this.finish.begin(gl, w, h)
+    gl.render(this.scene, cam)
+    const { mix, film: f, under } = this
+    f.exposure = mix.exposure
+    f.bloom = mix.bloom * (under ? 1.5 : 1)
+    f.saturation = mix.saturation
+    f.contrast = 0.16
+    f.vignette = 0.2 + 0.12 * mix.night + (under ? 0.12 : 0)
+    f.wobble = under && !this.reduced ? 0.0022 : 0
+    f.time = this.time
+    f.gain.copy(mix.gain)
+    f.lift.copy(mix.lift)
+    this.finish.end(gl, left, bottom, w, h, f)
   }
 
   private nearest(x: number, z: number) {
@@ -354,13 +450,13 @@ export class GpWorld {
       this.fog.near = WATER_FOG.near
       this.fog.far = WATER_FOG.far
       this.hemi.intensity = mix.hemiPower * 0.92
-      this.sun.intensity = mix.sunPower * 0.5
+      this.sun.intensity = mix.sunPower * 0.5 * this.sunny
     } else {
       this.fog.color.copy(mix.fog)
       this.fog.near = mix.near
       this.fog.far = mix.far
-      this.hemi.intensity = mix.hemiPower
-      this.sun.intensity = mix.sunPower
+      this.hemi.intensity = mix.hemiPower * this.shady
+      this.sun.intensity = mix.sunPower * this.sunny
     }
     this.scene.background = this.fog.color
   }
@@ -381,6 +477,16 @@ export class GpWorld {
     this.sun.updateMatrixWorld()
     clock.uRain.value = mix.rain
     clock.uSky.value.copy(mix.horizon)
+    lit.uNight.value = mix.night
+    lit.uSunDir.value.copy(mix.dir)
+    lit.uSunHue.value
+      .copy(mix.sun)
+      .multiplyScalar((mix.sunPower * this.sunny) / Math.PI)
+    lit.uZenith.value.copy(mix.zenith)
+    lit.uEarth.value.copy(mix.hemiGround)
+    lit.uAir.value.copy(mix.fog)
+    // Rain clouds soften every shadow.
+    lit.uCast.value = 1 - 0.62 * mix.rain
     this.water.tint(mix.sun)
     this.sky.refresh()
   }
@@ -388,6 +494,10 @@ export class GpWorld {
   dispose() {
     disposeObject(this.scene)
     this.scenery.dispose()
+    this.grass?.dispose()
+    this.shadows?.dispose()
+    this.finish?.dispose()
+    this.plot.lamps.dispose()
     dropGrain()
   }
 }

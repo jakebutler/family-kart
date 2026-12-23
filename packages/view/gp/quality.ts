@@ -11,6 +11,22 @@ export type GpCaps = {
   /** Metres within which hazards, and scenery without `sights`, are full. */
   detail: number
   particles: number
+  /** Shadows, rich surfaces and the film finish. Absent on phones. */
+  film: Film | null
+}
+
+export type Film = {
+  /** Texels along the map of all static shadows, and of each pane's own. */
+  sun: number
+  near: number
+  /** Texture fetches for each shadow. */
+  taps: 9 | 4
+  /** Samples for smooth edges. */
+  samples: number
+  /** How often bloom halves the picture. */
+  bloom: number
+  /** Tufts of grass in each pane at most. */
+  grass: number
 }
 
 export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
@@ -24,6 +40,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       plants: 0,
       detail: 0,
       particles: 180,
+      film: null,
     }
   if (q === 'medium')
     return {
@@ -34,6 +51,14 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       plants: 0.7,
       detail: 46,
       particles: 320,
+      film: {
+        sun: 2048,
+        near: 512,
+        taps: 4,
+        samples: 2,
+        bloom: 3,
+        grass: 4000,
+      },
     }
   return {
     quality: 'high',
@@ -43,5 +68,13 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
     plants: 1,
     detail: 70,
     particles: 460,
+    film: {
+      sun: 4096,
+      near: 1024,
+      taps: 9,
+      samples: 4,
+      bloom: 4,
+      grass: 12000,
+    },
   }
 }

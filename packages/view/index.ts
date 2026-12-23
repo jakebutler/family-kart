@@ -57,14 +57,15 @@ export class Track {
   animateGifts?: (tick: number) => void
   constructor(canvas: HTMLCanvasElement, handset = false) {
     this.canvas = canvas
+    const gp = gpTrack()
     this.renderer = new T.WebGLRenderer({
       canvas,
-      antialias: !handset,
+      // A Grand Prix smooths its edges before the picture reaches the canvas.
+      antialias: !handset && !gp,
       alpha: false,
       powerPreference: 'high-performance',
     })
     this.renderer.autoClear = false
-    const gp = gpTrack()
     if (gp) {
       if (!GpWorldClass) throw Error('GP view is not loaded')
       this.gpWorld = new GpWorldClass(gp, {
@@ -375,9 +376,7 @@ export class Track {
       cam.updateProjectionMatrix()
       const left = (i % cols) * width,
         bottom = h - (Math.floor(i / cols) + 1) * height
-      gl.setScissor(left, bottom, width, height)
-      gl.setViewport(left, bottom, width, height)
-      gl.render(world.scene, cam)
+      world.draw(gl, cam, left, bottom, width, height)
     })
     return true
   }

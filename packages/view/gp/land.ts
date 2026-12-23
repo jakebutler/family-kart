@@ -1,3 +1,4 @@
+import { look } from './light'
 import { keyed } from '../../gp/track'
 import type { GpSample, GpTrack } from '../../gp/types'
 import { clamp, ease, noise2 } from './mesh'
@@ -185,6 +186,8 @@ export class Land {
 
   /** Adds a round shadow, offset away from the sun by its caster's height. */
   cast(x: number, z: number, radius: number, high: number, dark = 0.4) {
+    // The sun draws them where it can.
+    if (look.fine) return
     const cx = x + high * 0.36
     const cz = z + high * 0.28
     const cell = 8

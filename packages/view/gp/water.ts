@@ -2,6 +2,7 @@ import * as T from 'three'
 import { at, spanOf } from '../../gp/track'
 import type { GpSample, GpTrack } from '../../gp/types'
 import { type Land, reach } from './land'
+import { lit, litDefines, LIT_PARS } from './light'
 import { hash } from './mesh'
 import type { Sight } from './sight'
 import { clock, Pieces, ROUND_FOG } from './world'
@@ -40,6 +41,10 @@ varying vec4 vFlow;
 varying vec3 vPlace;
 #include <common>
 #include <fog_pars_fragment>
+${LIT_PARS}
+#ifdef FINE
+uniform sampler2D uRelief;
+#endif
 float tex(vec2 p) { return texture2D(uNoise, p).g; }
 void main() {
   float kind = floor(vFlow.z + 0.5);
@@ -64,6 +69,40 @@ void main() {
       col = mix(vec3(0.10, 0.56, 0.62), vec3(0.75, 1.0, 0.96), line * 0.85 + foam * 0.4);
       a = 0.62;
     }
+#ifdef FINE
+    else {
+      // Ripples that bend what they mirror, and a bed that shows in the shallows.
+      vec2 run = vec2(uTime * 0.05 * speed, uTime * 0.012);
+      vec2 at = vec2(u, v);
+      vec2 w = texture2D(uRelief, at * 0.045 - run).rg + texture2D(uRelief, at.yx * 0.11 + run.yx * vec2(1.0, -1.7)).rg
+        + 0.7 * texture2D(uRelief, at * 0.29 - run * 3.1).rg - 1.35;
+      float eye = distance(cameraPosition, vPlace);
+      vec3 n = normalize(vec3(w.x * 0.42, 1.0 + eye * 0.012, w.y * 0.42).xyz);
+      float sun = sunAt(vPlace, vec3(0.0, 1.0, 0.0)) * cloudAt(vPlace.xz);
+      float bed = texture2D(uOpen, (vPlace.xz - uOpenBox.xy) * uOpenBox.zw).b;
+      float depth = kind < 0.5 ? max(0.0, vPlace.y - bed) : 0.8;
+      vec3 shoal = vec3(0.13, 0.62, 0.56);
+      vec3 basin = vec3(0.012, 0.19, 0.31);
+      vec3 body = mix(shoal, basin, smoothstep(0.3, 6.5, depth)) * (0.45 + 0.7 * sun);
+      float f = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(view, n)), 5.0);
+      vec3 ray = reflect(-view, n);
+      ray.y = abs(ray.y);
+      vec3 sky = skyAt(ray);
+      // Lace: thin foam that rides on the ripples, thick at the banks.
+      float web = texture2D(uRelief, at * 0.034 - run * 0.7 + w * 0.02).b;
+      float lace = (1.0 - smoothstep(0.02, 0.2, web)) * smoothstep(0.5, 0.68, r + k * 0.5);
+      float wash = sin(uTime * 1.1 + r * 9.0) * 0.16;
+      float shore = kind < 0.5 ? 1.0 - smoothstep(0.25, 1.15 + wash, depth + (r - 0.5) * 0.9) : 0.0;
+      float white = clamp(max(lace * 0.75, max(foam * k, shore * 0.85)), 0.0, 1.0);
+      col = mix(body, sky, min(1.0, f + 0.1));
+      col = mix(col, uSky * 0.35 + (uSunHue * 0.95 * sun + 0.25) * (1.0 - 0.8 * uNight), white);
+      float hot = pow(max(0.0, dot(ray, uSunDir)), 220.0) * 14.0 + pow(max(0.0, dot(ray, uSunDir)), 40.0) * 0.35;
+      col += uSunHue * hot * sun * (1.0 - white);
+      col += lampGleam(vPlace, ray) * (0.25 + f);
+      a = clamp(max(mix(0.34, 0.93, smoothstep(0.1, 4.2, depth)), max(f + 0.12, white)), 0.0, 1.0);
+      if (kind > 0.5) a = max(a, 0.86);
+    }
+#endif
   } else if (kind < 2.5) {
     // Three speeds of falling water, darker where it breaks up.
     float d = -uTime * 0.62;
@@ -102,6 +141,14 @@ void main() {
     a = sin(v * 3.1416) * 0.42 * k * (1.0 - uRain * 0.8);
   }
   if (a < 0.012) discard;
+#ifdef FINE
+  if (kind > 1.5 && kind < 2.5 || kind > 6.5) {
+    float sun = sunAt(vPlace, uSunDir);
+    col *= mix(vec3(0.62, 0.74, 0.88), vec3(1.02) + uSunHue * 0.12, sun);
+  }
+#endif
+  if (kind > 0.5 && !(kind > 5.5 && kind < 6.5)) col *= 1.0 - 0.72 * uNight;
+  col += lampAt(vPlace, vec3(0.0, 1.0, 0.0)) * 0.2;
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -403,8 +450,10 @@ export function buildWater(track: GpTrack, land: Land, sight?: Sight) {
     // Draw both faces in one call; the shader tells them apart.
     forceSinglePass: true,
     fog: true,
+    defines: litDefines(),
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
+      ...lit,
       uUnder: { value: 0 },
       uSunTint: { value: new T.Color('#ffffff') },
       uTime: clock.uTime,

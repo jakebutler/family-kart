@@ -1,7 +1,43 @@
 import * as T from 'three'
 
-/** Surface textures the scenery shader can lay over a vertex colour. */
-export const KIND = { road: 0, leaf: 1, rock: 2, wood: 3, plain: 4 } as const
+/**
+ * Surfaces the scenery shader can lay over a vertex colour. Set `bag.kind` and
+ * every shape that follows gets it. Patterns are laid out in metres in world
+ * space, so no texture coordinates are needed.
+ *
+ * - `road` asphalt: chips, cracks and wear; puddles that mirror when it rains
+ * - `leaf` meadow where it lies flat, leaves where it stands or has `sway`
+ * - `rock` strata and cracks. `wood` grain. `plain` paint with a soft sheen
+ * - `snow` drifts with blue hollows, and sparks near the lens
+ * - `wet` asphalt after rain: mirrors the sky, and lamps at night
+ * - `brick` running bond with mortar. `tile` glazed squares, shiny
+ * - `metal` brushed panels with seams that mirror the sky
+ * - `glass` mirrors the sky by day. At night it glows in its own colour. Give
+ *   each window its own `phase` (0..1): about a quarter of them stay dark
+ * - `sand` ripples and bright grains
+ * - `foam` white water that comes and goes: a strip along a shore
+ * - `stucco` rough plaster for walls
+ * - `gloss` lacquer: cars, ships and aircraft
+ *
+ * `glow` works with every kind, and is three times as strong at night.
+ */
+export const KIND = {
+  road: 0,
+  leaf: 1,
+  rock: 2,
+  wood: 3,
+  plain: 4,
+  snow: 5,
+  wet: 6,
+  brick: 7,
+  tile: 8,
+  metal: 9,
+  glass: 10,
+  sand: 11,
+  foam: 12,
+  stucco: 13,
+  gloss: 14,
+} as const
 
 export function hash(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
@@ -118,7 +154,7 @@ export class Bag {
     this.fx.push(
       this.cheer > 0 ? 0.5 + this.cheer / 2 : this.sway * 0.49,
       this.phase,
-      this.kind / 4,
+      this.kind / 16,
       this.glow > 0 ? 0.5 + this.glow / 2 : this.wet * 0.49,
     )
     return i
