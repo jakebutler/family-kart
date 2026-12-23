@@ -254,6 +254,8 @@ export type Turf = {
   /** Colour that blades fade to: straw, frost or fresh green. */
   tip: string
   flowers: string[]
+  /** Lawns cut so short that no blade shows, such as a soccer field. */
+  bare?(x: number, z: number): boolean
 }
 
 /** Kinds that roll smoothly instead of showing their triangles. */
