@@ -13,6 +13,10 @@ export function reach(p: GpSample, side: number) {
   return side < 0 ? p.leftW + p.leftShoulder : p.rightW + p.rightShoulder
 }
 
+/** The stretch of open water at a station, if any. Its surface is at 0. */
+export const poolAt = (track: GpTrack, s: number) =>
+  track.water.find((w) => s > w.s0 && s < w.s1)
+
 export type Shade = (x: number, z: number) => number
 
 type Mark = { p: GpSample; l: number; r: number; hl: number; hr: number }

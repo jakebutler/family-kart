@@ -592,7 +592,9 @@ export class Scenery {
     const geo = geometryOf(phone ? plot.far : [...plot.near, ...plot.far])
     this.base = geo
     yield 'merge'
-    if (look.fine) geo.setAttribute('calm', yield* calmed(geo))
+    // The simple look only takes the colours, which run into each other.
+    const calm = yield* calmed(geo)
+    if (look.fine) geo.setAttribute('calm', calm)
     this.source = geo.index!.array as Uint16Array | Uint32Array
     const p = geo.getAttribute('position')
     const index = geo.index!

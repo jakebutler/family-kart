@@ -49,7 +49,8 @@ import { patiently, rush, type Run, type Steps, stroll } from './steps'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
-import { buildWater, poolAt } from './water'
+import { poolAt } from './land'
+import { buildWater } from './water'
 import { clock, dropGrain, Scenery } from './world'
 
 export type GpWorldOpts = {
