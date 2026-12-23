@@ -8,7 +8,7 @@ import type {
 } from '../../gp/types'
 import { GP_ITEMS, type GpItemId } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
-import { reach } from './land'
+import { poolAt, reach } from './land'
 import { Particles } from './particles'
 import type { GpCaps } from './quality'
 import { SHELL, type Shells } from './shells'
@@ -33,7 +33,6 @@ import {
   WIND,
 } from './motes'
 import type { Frame, Theme } from './theme'
-import { poolAt } from './water'
 
 const HIT: { [K in GpItemId]?: string } = {
   seeker: '#ff5a3a',

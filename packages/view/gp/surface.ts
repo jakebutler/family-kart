@@ -19,7 +19,7 @@ const STEP = 0.85
 export class RoadSurface {
   private bins = new Map<number, Face[]>()
 
-  add({ pos, idx }: { pos: number[]; idx: number[] }) {
+  add(pos: ArrayLike<number>, idx: ArrayLike<number>) {
     for (let i = 0; i < idx.length; i += 3) {
       const a = idx[i] * 3
       const b = idx[i + 1] * 3

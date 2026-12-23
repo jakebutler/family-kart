@@ -1,9 +1,8 @@
 import * as T from 'three'
 import { ceilingAt, groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack, GpTune } from '../../gp/types'
-import { reach } from './land'
+import { poolAt, reach } from './land'
 import { clamp } from './mesh'
-import { poolAt } from './water'
 
 /** Metres that a race camera sees: past the farthest hill, so none is cut. */
 export const HORIZON = 720
