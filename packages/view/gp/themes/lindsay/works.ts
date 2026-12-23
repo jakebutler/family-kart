@@ -1053,6 +1053,19 @@ export function siphon(stage: Stage, block: GpBlock) {
       b.wet = 0
     })
   }
+  // Lights along its back, for the night.
+  for (let s = s0 + 2; s < s1; s += 4) {
+    const p = sampleAt(track, s)
+    const lat = mid + 0.4
+    const [x, z] = [p.x - p.nx * lat, p.z - p.nz * lat]
+    const c = s % 8 < 4 ? '#7dfff0' : '#ffd257'
+    stage.plot.both(s, (b) => {
+      b.glow = 0.9
+      ball(b, c, x, 5.9, z, 0.24, undefined, 5, 3)
+      b.glow = 0
+    })
+    if ((s - s0) % 12 === 2) stage.lamps.add(x, 7.4, z, '#8ff0e6', 9, 1.1)
+  }
   const at = stage.onRoad(s0, mid)
   stage.stand({ ...at, y: 7.4 }, (b, far) => duck(b, far, true), 1.3)
   stage.signs.add(
@@ -1130,7 +1143,7 @@ export function gates(stage: Stage) {
 }
 
 /** A rubber duck, for scale. */
-function duck(b: Bag, far: boolean, cool = false) {
+export function duck(b: Bag, far: boolean, cool = false) {
   const n = far ? 7 : 12
   lathe(
     b,
@@ -1174,9 +1187,15 @@ function apron(stage: Stage) {
   for (let s = 732; s < 768; s += 6) {
     const [p, q] = [at(s), at(s + 6)]
     stage.plot.both(s, (b) => {
-      b.kind = KIND.leaf
+      // Paved where it meets the canal, so that no lawn floats on the water.
+      const paved = s >= 750
+      b.kind = paved ? KIND.stucco : KIND.leaf
       for (let i = 0; i + 1 < lats.length; i++) {
-        const c = ink(['#7fae48', '#8ab550', '#76a644'][(i + s / 6) % 3])
+        const c = ink(
+          paved
+            ? '#dfe2d0'
+            : ['#7fae48', '#8ab550', '#76a644'][(i + s / 6) % 3],
+        )
         const v = [p[i], p[i + 1], q[i], q[i + 1]].map((o) => b.vert(...o, c))
         b.quad(v[0], v[1], v[2], v[3])
       }
@@ -1205,7 +1224,7 @@ export function canal(stage: Stage) {
     const [b] = stage.plot.at(s)
     b.place(p.x, p.y + 0.12, p.z, p.yaw)
     b.wet = 1
-    b.glow = 0
+    b.glow = 0.55
     const lat = s > 834 && s < 892 ? -0.6 : 0
     for (const e of [-1, 1])
       for (const k of [0, 1.7]) {
@@ -1220,6 +1239,7 @@ export function canal(stage: Stage) {
         else b.quad(v[1], v[0], v[3], v[2])
       }
     b.home()
+    b.glow = 0
     b.wet = 0
   }
   for (let s = 784; s < 900; s += 22)
@@ -1233,6 +1253,45 @@ export function canal(stage: Stage) {
       for (let i = 0; i < 7; i++)
         b.box(ORANGE, 0, -2.4 + i * 0.55, 0, 0.1, 0.08, 0.8)
       b.home()
+    }
+  // Weed along the walls, and small fish that live in it.
+  for (let s = 784, i = 0; s < 902; s += 3, i++)
+    for (const side of [-1, 1]) {
+      if (side > 0 && s > 832 && s < 894) continue
+      const p = stage.sample(s)
+      const [b] = stage.plot.at(s)
+      const lat = side * (reach(p, side) - 0.9 - hash(i * 3 + side) * 1.6)
+      b.place(p.x - p.nx * lat, p.y, p.z - p.nz * lat, i)
+      b.wet = 1
+      b.kind = KIND.leaf
+      b.phase = hash(i)
+      b.sway = 0.3
+      const tall = 1.6 + hash(i * 7) * 2.2
+      for (let k = 0; k < 3; k++)
+        b.cone(
+          ['#2f8f5a', '#57b36a', '#3aa88a'][(i + k) % 3],
+          (hash(i + k * 5) - 0.5) * 1.2,
+          -0.1,
+          (hash(i * 2 + k) - 0.5) * 1.2,
+          0.2,
+          tall * (0.6 + k * 0.2),
+          3,
+          k,
+          1.2,
+        )
+      b.kind = KIND.plain
+      if (i % 2) {
+        const c = ['#ffb52e', '#ff6a4a', '#7dfff0', '#f08aa8'][(i >> 1) % 4]
+        const y = 1.2 + hash(i * 9) * 2.4
+        b.glow = 0.25
+        b.sway = 0.5
+        ball(b, c, 0.3, y, 0, 0.17, 0.24, 5, 3)
+        ball(b, c, 0.3, y, -0.3, 0.05, 0.2, 4, 2)
+        b.glow = 0
+      }
+      b.sway = 0
+      b.home()
+      b.wet = 0
     }
   // A rowing boat that did not make it, and a treasure of lost oranges.
   const wreck = stage.onRoad(806, 5)
@@ -1444,7 +1503,7 @@ export function railroad(stage: Stage) {
 // ---- Islands in the grove -------------------------------------------------
 
 export function row(stage: Stage, b: GpBlock) {
-  median(stage, b, ['#8a6a42', '#7d5f3a', '#94734a'], KIND.rock)
+  median(stage, b, ['#8fae4a', '#a8b356', '#7fa343'], KIND.leaf)
 }
 
 // ---- Landmarks ------------------------------------------------------------

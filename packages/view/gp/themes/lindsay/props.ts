@@ -1,12 +1,13 @@
 // The town, the farms and the jokes beside the road.
 import { balloon } from '../../kit'
 import { reach } from '../../land'
-import { type Bag, hash, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, hoop, lathe, pipe } from '../../shapes'
 import type { SignLook } from '../../signs'
 import type { Site, Stage } from '../../stage'
 import { bench, bunting, car, hayBale, streetLamp, umbrella } from '../../town'
 import { crowd, folk } from './folk'
+import { strip } from './hill'
 import { letters } from './letters'
 import {
   bandstand,
@@ -292,6 +293,19 @@ function town(stage: Stage) {
     })
   }
   stage.over(6, 'CITRUS CROSSING GP', 'check', 7.4, 15, 2.2, '#d8632a')
+  // Right of way for ducks.
+  for (let lat = -8.4; lat < 9; lat += 2.4)
+    strip(
+      stage,
+      1234,
+      1240,
+      () => lat,
+      1.2,
+      () => WHITE,
+      0.05,
+      KIND.plain,
+    )
+  stage.notice(1222, -13.4, 'DUCK XING', 5.4, 1.6, 'warn', 3.4)
   // Names of the streets, as they are in the real town.
   for (const [s, lat, text] of [
     [62, 12.6, 'SWEET BRIER AVE'],
@@ -304,11 +318,11 @@ function town(stage: Stage) {
 
   // Everyone came.
   for (const [s, lat, many] of [
-    [1282, -14.6, 8],
-    [4, 14.6, 9],
-    [14, -14.6, 7],
+    [1282, -14.6, 6],
+    [4, 14.6, 7],
+    [14, -14.6, 5],
     [52, 14.4, 5],
-    [84, -14.6, 7],
+    [84, -14.6, 6],
     [76, 14.6, 5],
     [1232, 14.4, 6],
     [1226, -14.4, 6],
@@ -555,6 +569,73 @@ function flight(stage: Stage) {
   const at = spot(stage, 70, 90, 90)
   stage.stand({ ...at, y: at.y + 0.2 }, heart)
   stage.lamp(at, '#ff8a9a', 15, 1.6, 9)
+  // Children fly kites between the rows.
+  for (const [i, [s, lat, up]] of (
+    [
+      [574, -17, 9],
+      [606, 19, 10],
+      [634, -21, 11],
+      [650, 17, 9],
+    ] as const
+  ).entries()) {
+    const q = stage.site(s, lat)
+    const high = Math.max(q.y + 9, q.p.y + up)
+    const [near] = stage.plot.at(s)
+    stage.stand(q, (b, far) =>
+      folk(b, far, { seed: 41 + i * 3, pose: 'cheer', size: 1.2 }),
+    )
+    const [dx, dz] = [6 + i, i % 2 ? 7 : -7]
+    const at = (u: number) =>
+      [
+        q.x + dx * u,
+        q.y + 2 + (high - q.y - 2) * u ** 1.4,
+        q.z + dz * u,
+      ] as const
+    near.phase = hash(i)
+    for (let k = 0; k < 6; k++) {
+      near.sway = 0.1 * k
+      near.tube(WHITE, ...at(k / 6), 0.035, ...at((k + 1) / 6), 0.035, 3, false)
+    }
+    near.sway = 0.6
+    near.glow = 0.12
+    const [kx, ky, kz] = at(1)
+    const [c, d] = [
+      [ORANGE, '#ffd257'],
+      ['#e77fa6', WHITE],
+      ['#2f86c9', '#ffd257'],
+      ['#46a35b', ORANGE],
+    ][i]
+    // A diamond of four panels that faces the flyers, with a tail of bows.
+    const face = stage.sample(s)
+    near.place(kx, ky, kz, face.yaw, 1.5)
+    const mid = near.vert(0, 0.3, 0.3, ink(c))
+    const rim = [
+      [0, 1.9],
+      [1.25, 0.3],
+      [0, -1.8],
+      [-1.25, 0.3],
+    ].map(([x, y], k) => near.vert(x, y, 0, ink(k % 2 ? c : d)))
+    for (let k = 0; k < 4; k++) {
+      near.tri(mid, rim[(k + 1) % 4], rim[k])
+      near.tri(mid, rim[k], rim[(k + 1) % 4])
+    }
+    for (let k = 0; k < 5; k++)
+      for (const side of [-1, 1])
+        near.box(
+          k % 2 ? c : d,
+          side * 0.24 + Math.sin(k) * 0.4,
+          -2.3 - k * 0.75,
+          0,
+          0.42,
+          0.26,
+          0.05,
+          { z: side * 0.5 },
+        )
+    near.home()
+    near.sway = 0
+    near.phase = 0
+    near.glow = 0
+  }
   // Everybody holds up a score.
   for (const [i, text] of ['10', '10', '9.9'].entries()) {
     const q = stage.onRoad(672 + i * 3.4, -13.6)
@@ -691,15 +772,6 @@ function oliveBend(stage: Stage) {
   stage.lamp(at, '#c8ff7a', 16, 1.7, 8)
   stage.notice(1066, -14.4, 'OLIVE YOU MORE', 7, 1.7, look('#6b7f2a'), 3.6)
   stage.notice(
-    1108,
-    -14.4,
-    'SLOW DOWN? OLIVE NOT.',
-    7.4,
-    1.5,
-    look('#6b7f2a'),
-    3.4,
-  )
-  stage.notice(
     1150,
     14,
     'TRAIN AHEAD: LEAP, DO NOT LOOK',
@@ -741,6 +813,36 @@ function oliveBend(stage: Stage) {
       stage.stand(stage.site(s + i * 1.7, lat - (i % 2) * 0.8), (b, far) =>
         barrel(b, far),
       )
+  // Two machines shake the old olive trees until the harvest comes down.
+  stage.notice(1096, 14.4, 'SHAKE WELL BEFORE SERVING', 8, 1.5, SUN, 3.4)
+  for (const side of [-1, 1]) {
+    const q = stage.site(1112, side * (reach(stage.sample(1112), side) + 6.4))
+    stage.stand(q, (b, far) => {
+      b.kind = KIND.gloss
+      b.box('#ffc531', 0, 1.5, -1.6, 2.4, 1.6, 3.4)
+      b.box('#d8502a', 0, 2.9, -2.2, 2, 1.5, 1.8)
+      b.kind = KIND.glass
+      b.box('#ffd98a', 0, 3, -1.26, 1.6, 1, 0.1)
+      b.kind = KIND.plain
+      for (const s of [-1, 1])
+        for (const z of [-2.6, -0.6])
+          b.tube(
+            INK,
+            s * 1.1,
+            0.7,
+            z,
+            0.75,
+            s * 1.5,
+            0.7,
+            z,
+            0.75,
+            far ? 7 : 12,
+          )
+      b.box('#5d6875', 0, 2.2, 1.4, 0.5, 0.5, 3)
+      for (const s of [-1, 1])
+        b.box('#5d6875', s * 0.9, 2.2, 3.1, 0.4, 0.6, 1.4, { y: s * 0.4 })
+    })
+  }
   crowd(stage, 1098, -14.6, 8)
   crowd(stage, 1118, 14, 5)
 }
@@ -841,15 +943,6 @@ function works(stage: Stage) {
   // The canal's keeper has views about swimming.
   stage.notice(792, -18, 'NO DIVING (EXCEPT KARTS)', 8, 1.6, 'warn', 5.4)
   stage.notice(822, 18.4, 'FRIANT-KERN CANAL', 8, 1.7, STREET, 5.6)
-  stage.notice(
-    906,
-    -18,
-    'FISH HAVE THE RIGHT TO REMAIN SILENT',
-    9,
-    1.4,
-    HAND,
-    4.6,
-  )
   for (const [s, lat] of [
     [800, 19.4],
     [830, -19.4],

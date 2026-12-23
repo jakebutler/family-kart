@@ -70,13 +70,13 @@ export const FIELDS: readonly Field[] = [
   field('olive', 8, [84, -158], [120, 62], 10.5, 9),
   field('olive', 90, [14, -222], [130, 44], 10.5, 9),
   // And then more orchards, as far as anyone can see.
-  field('orange', 90, [146, -60], [200, 70], 8.6, 6.4),
-  field('orange', 0, [186, -200], [128, 230], 8.6, 6.4),
-  field('orange', 90, [40, -300], [420, 100], 8.6, 6.4),
-  field('orange', 0, [-72, 108], [94, 70], 8.6, 6.2),
-  field('orange', 90, [20, 254], [520, 66], 8.6, 6.4),
-  field('orange', 0, [-214, -10], [560, 72], 8.6, 6.4),
-  field('orange', 0, [-140, 160], [110, 66], 8.6, 6.4),
+  field('orange', 90, [146, -60], [200, 70], 10, 7.8),
+  field('orange', 0, [186, -200], [128, 230], 10, 7.8),
+  field('orange', 90, [40, -300], [420, 100], 10, 7.8),
+  field('orange', 0, [-72, 108], [94, 70], 9, 6.8),
+  field('orange', 90, [20, 254], [520, 66], 10, 7.8),
+  field('orange', 0, [-214, -10], [560, 72], 10, 7.8),
+  field('orange', 0, [-140, 160], [110, 66], 10, 7.8),
 ]
 
 /** Is this spot part of a field, and how far into it across the rows? */
@@ -129,6 +129,17 @@ const cache = new WeakMap<GpTrack, Spot[][]>()
 
 /** The heaters again, for effects that come after planting. */
 export const litHeaters = (track: GpTrack) => cache.get(track) ?? []
+
+/** An icicle: where it hangs from, and its length. */
+export type Icy = [x: number, y: number, z: number, long: number]
+const ice = new WeakMap<GpTrack, Icy[][]>()
+
+/** The icicles of the last lap, in the same groups as the heaters. */
+export function frozen(track: GpTrack) {
+  let list = ice.get(track)
+  if (!list) ice.set(track, (list = [[], [], [], []]))
+  return list
+}
 
 /** Where the orchard heaters stand, in groups that lie close together. */
 export function heaters(stage: Stage): Spot[][] {

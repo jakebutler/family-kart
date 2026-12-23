@@ -53,7 +53,7 @@ export function front(sheet: Sheet, stage: Stage) {
           u * 22,
           k * 1.2,
           FLOW.fall,
-          k ? 0.8 : 1.2,
+          k ? 0.34 : 0.12,
         )
       }),
     )

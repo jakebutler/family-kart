@@ -11,16 +11,20 @@ import { cast } from './cast'
 import { festive } from './festive'
 import { plant } from './flora'
 import { CREAM, FLUME, LIP, ORANGE, RAIL, RED, SLIDE, TIMBER } from './place'
+import { bales } from './hill'
 import { fieldAt, hills, litHeaters } from './plan'
 import { build } from './props'
 import { sky } from './sky'
 import { front } from './water'
 import { row } from './works'
 
+/** Watered lawns in town and along the canal. */
 const GRASS = ['#7fae48', '#8ab550', '#76a644', '#93bb58']
-const GOLD = ['#d8b562', '#cfa957', '#e0c071', '#c9a04f']
+/** Dry grass everywhere else, with a little green left at the roadside. */
+const GOLD = ['#dcb65c', '#d2a950', '#e4c26c', '#cda048']
+const VERGE = ['#c9b355', '#b9b050', '#d3b85a', '#a9ab4c']
 const ROCK = ['#c2a27a', '#b5946c', '#cbae88']
-const TILTH = ['#a98a55', '#9d7f4d', '#b29560']
+const TILTH = ['#a57a4a', '#986f42', '#b08552', '#8f683e']
 
 /** Height of the ground just outside the road, where it leaves road level. */
 const land = (near: number): Keys => [
@@ -104,7 +108,7 @@ function look(): (p: GpSample) => Look {
     shoulder: (p, side) =>
       (side < 0 ? p.leftShoulder : p.rightShoulder) > 2
         ? pick(['#e2bd7c', '#d9b371'], p.i)
-        : pick(GRASS, p.i * 3 + side),
+        : pick(VERGE, p.i * 3 + side),
   }
   const crate: Look = {
     kind: KIND.wood,
@@ -152,7 +156,7 @@ function look(): (p: GpSample) => Look {
         ? pick(['#74736f', '#6f6e6a'], p.i * 1.7 + u)
         : pick(['#807e78', '#7b7973'], p.i * 2.3 + u),
     kerb: (p) => (every(p, 4) ? '#7f9a2e' : CREAM),
-    shoulder: (p, side) => pick(GRASS, p.i * 3 + side),
+    shoulder: (p, side) => pick(VERGE, p.i * 3 + side),
     shoulderKind: KIND.leaf,
   }
   return (p) => {
@@ -209,6 +213,20 @@ const GUST: MoteSpec = {
   drag: 0,
   alpha: 0.7,
 }
+const EARTH = {
+  ...puff('#d9a765', 1.1, 1.1, 0.34),
+  grow: 1.6,
+  fall: 0.4,
+  drag: 1.6,
+}
+const CLOD: MoteSpec = {
+  kind: MOTE.chip,
+  color: '#8a5a30',
+  size: 0.16,
+  life: 0.9,
+  fall: 13,
+  drag: 0.3,
+}
 const JUICE: MoteSpec = {
   kind: MOTE.puff,
   color: '#ffa62e',
@@ -223,7 +241,7 @@ const JUICE: MoteSpec = {
 export const lindsay: Theme = {
   key: 'lindsay',
   land: { left: land(0.2), right: land(-0.2), hills },
-  tones: { grass: GRASS, woods: GRASS, rock: ROCK, cliff: ROCK },
+  tones: { grass: VERGE, woods: GOLD, rock: ROCK, cliff: ROCK },
   look,
   verge(p, side, foot, land) {
     const s = p.s
@@ -295,18 +313,12 @@ export const lindsay: Theme = {
       return { color: pick(['#cdb287', '#c7ab7f'], seed), kind: KIND.rock }
     if (e > -34 && e < 40 && n > -66 && n < 122)
       return { color: pick(GRASS, seed), kind: KIND.leaf }
-    const f = fieldAt(e, n, 4)
-    if (f)
-      return {
-        color: pick(
-          f.tree === 'olive' ? TILTH : [...GRASS.slice(0, 2), '#93a852'],
-          seed,
-        ),
-        kind: KIND.leaf,
-      }
-    // Ripe grass on the slopes, green down in the valley.
-    const ripe = y > 9 || e > 250 || (d > 40 && hash(seed) > 0.5)
-    return { color: pick(ripe ? GOLD : GRASS, seed), kind: KIND.leaf }
+    // Bare tilled earth between the rows, golden grass on open ground.
+    if (fieldAt(e, n, 3)) return { color: pick(TILTH, seed), kind: KIND.rock }
+    // The banks of the canal are the only green ones out here.
+    if (d < 14 && e < -40 && y < 3 && n > -90)
+      return { color: pick(GRASS, seed), kind: KIND.leaf }
+    return { color: pick(GOLD, seed), kind: KIND.leaf }
   },
   clearings: [],
   deck: () => ({
@@ -317,6 +329,7 @@ export const lindsay: Theme = {
   block(stage, b) {
     // The siphon and the pier are drawn with the canal.
     if (b.look === 'row') row(stage, b)
+    if (b.look === 'hay') bales(stage, (b.s0 + b.s1) / 2, (b.lat0 + b.lat1) / 2)
     return true
   },
   plant,
@@ -376,6 +389,28 @@ export const lindsay: Theme = {
           }
           return true
         }
+        if (p.look === 'orange' && p.active) {
+          // It thunders down: earth flies wherever it lands.
+          const low = p.y - p.ground < 0.5
+          if (chance((low ? 70 : 8) * rate, f.dt)) {
+            const a = Math.random() * 6.3
+            const r = p.radius * 0.8
+            const [x, z] = [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r]
+            motes.add(
+              EARTH,
+              x,
+              p.ground + 0.3,
+              z,
+              Math.cos(a) * 3,
+              1.6,
+              Math.sin(a) * 3,
+            )
+          }
+          if (low && chance(22 * rate, f.dt))
+            motes.burst(CLOD, 2, p.x, p.ground + 0.4, p.z, 5, 5)
+          return false
+        }
+        if (p.look === 'bigolive' || p.look === 'ducks') return false
         if (p.look === 'juicer') {
           if (p.active && p.u > 0.27 && p.u < 0.42)
             motes.burst(JUICE, 3, p.x, p.y + 0.5, p.z, 6, 4)

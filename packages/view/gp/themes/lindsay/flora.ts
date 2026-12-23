@@ -7,7 +7,8 @@ import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { broadleaf, palm } from '../../town'
 import { LEAF, ORANGE, PEEL, pickOf, WHITE } from './place'
-import { fieldAt, FIELDS, heaters, KEEP } from './plan'
+import { boughs, litter, OLIVES } from './hill'
+import { fieldAt, FIELDS, frozen, heaters, KEEP } from './plan'
 import { railway, TRACK } from './works'
 
 const GREENS = [
@@ -44,7 +45,8 @@ const DOME: Record<
 
 /**
  * The tree of Lindsay: a round, dark, glossy dome heavy with fruit, on a
- * whitewashed trunk. A distant one costs 26 triangles, and `bare` ones 12.
+ * whitewashed trunk. A distant one costs 23 triangles, a `wide` one that is
+ * further away 18, and a `bare` one 12.
  */
 export function orangeTree(
   b: Bag,
@@ -52,12 +54,13 @@ export function orangeTree(
   tall = 4.6,
   seed = 1,
   bare = false,
+  wide = false,
 ) {
   const c = GREENS[Math.floor(hash(seed * 1.7) * 3)].map(ink)
-  const r = tall * (0.43 + hash(seed * 2.3) * 0.06)
+  const r = tall * (0.43 + hash(seed * 2.3) * 0.06) * (wide ? 1.14 : 1)
   const lush = fine > 2
   if (fine > 2) fine = 2
-  const sides = fine === 2 ? 9 : fine ? 7 : bare ? 4 : 5
+  const sides = fine === 2 ? 9 : fine ? 7 : bare || wide ? 4 : 5
   if (fine) {
     b.kind = KIND.wood
     b.tube(
@@ -139,21 +142,44 @@ export function orangeTree(
     b.tri(v[0], v[1], v[2])
     b.tri(v[0], v[2], v[3])
   }
-  const many = fine === 2 ? (lush ? 17 : 13) : fine ? 10 : 4
+  const many = fine === 2 ? (lush ? 12 : 8) : fine ? 8 : wide ? 3 : 4
   for (let i = 0; i < many; i++) {
     const a = seed * 5 + i * 2.399
     const h = 0.18 + 0.56 * ((i * 0.618) % 1)
+    const c = i % 3 ? ORANGE : PEEL
     b.glow = 0.16
-    if (fine === 2) {
-      const [x, y, z] = hung(h, a)
-      const round = lush && i % 2 === 0
-      const c = i % 3 ? ORANGE : PEEL
-      ball(b, c, x, y, z, 0.28, undefined, round ? 6 : 4, round ? 3 : 2)
-    } else {
+    if (fine < 2) {
       const size = fine ? 0.36 : 0.5
-      diamond(h, a, size, size, ink(i % 3 ? ORANGE : PEEL))
+      diamond(h, a, size, size, ink(c))
+      continue
+    }
+    const [x, y, z] = hung(h, a)
+    ball(b, c, x, y, z, 0.29, undefined, lush ? 7 : 6, lush ? 4 : 3)
+    // They grow in twos and threes.
+    if (lush && i % 3 === 0) {
+      const [x2, y2, z2] = hung(h - 0.05, a + 0.24)
+      ball(b, ORANGE, x2, y2, z2, 0.25, undefined, 6, 3)
     }
   }
+  // The ripest have dropped already.
+  if (lush)
+    for (let i = 0; i < 3; i++) {
+      const a = seed * 2 + i * 2.1
+      const d = r * (0.95 + hash(seed + i) * 0.45)
+      b.sway = 0
+      b.glow = 0.08
+      ball(
+        b,
+        i ? ORANGE : PEEL,
+        Math.cos(a) * d,
+        0.16,
+        Math.sin(a) * d,
+        0.24,
+        undefined,
+        6,
+        3,
+      )
+    }
   b.glow = 0
   // Here and there one is still in blossom.
   if (fine && hash(seed * 7.7) < 0.22)
@@ -175,7 +201,7 @@ function eucalyptus(b: Bag, far: boolean, tall: number, seed: number) {
   b.kind = KIND.leaf
   b.phase = hash(seed)
   b.sway = 0.2
-  const n = far ? 2 : 5
+  const n = far ? 2 : 4
   for (let i = 0; i < n; i++) {
     const h = 0.42 + (0.5 * i) / Math.max(1, n - 1)
     const a = seed + i * 2.399
@@ -290,6 +316,13 @@ function onRails(t: ReturnType<typeof railway>, x: number, z: number) {
 
 export function plant(stage: Stage) {
   const { track, land, plot, caps } = stage
+  for (const list of frozen(track)) list.length = 0
+  Object.assign(plot.turf, {
+    tip: '#efd98a',
+    flowers: ['#ffb52e', '#fff3dc', '#ff9a2e'],
+    // Nothing grows between the rows but trees.
+    bare: (x: number, z: number) => !!fieldAt(x, -z, 1),
+  })
   const rails = railway(stage)
   const kept = (e: number, n: number) =>
     onRails(rails, e, -n) ||
@@ -333,8 +366,22 @@ export function plant(stage: Stage) {
         const wild = close > 110
         if (caps.phone && close > 60 && (i + j) % 2) continue
         const tall =
-          (olive ? 5.2 : 4.6) + hash(seed * 3.3) * 1.1 + (wild ? 0.5 : 0)
+          (olive ? 5.2 : 4.6) + hash(seed * 3.3) * 1.1 + (wild ? 1 : 0)
         if (close < 60) land.cast(x, z, tall * 0.44, tall * 0.4, 0.4)
+        // Ice for the last lap, where drivers pass close by.
+        if (level === 3 && !olive && !flown) {
+          const group = s < 520 ? 3 : s < 986 ? 0 : s < 1044 ? 1 : 2
+          for (let i = 0; i < 7; i++) {
+            const a = seed + i * 2.399
+            const h = 0.2 + hash(seed + i) * 0.3
+            frozen(track)[group].push([
+              x + Math.cos(a) * tall * 0.47,
+              y + tall * h,
+              z + Math.sin(a) * tall * 0.47,
+              0.35 + hash(seed * 3 + i) * 0.6,
+            ])
+          }
+        }
         const [near, far] = plot.at(s)
         for (const b of [near, far]) {
           // Every other one is enough when the whole stretch is far away.
@@ -348,12 +395,47 @@ export function plant(stage: Stage) {
               tall,
               seed,
               b === far && close > 20,
+              close > 70,
             )
           b.home()
           b.kind = KIND.plain
         }
       }
   })
+
+  // Black hoses along the rows bring them water, one drop at a time.
+  FIELDS.forEach((f, k) => {
+    const a = (f.along * Math.PI) / 180
+    const rows = Math.max(1, Math.floor(f.wide / f.row) + 1)
+    for (let i = 0; i < rows; i++)
+      for (let u = -f.long / 2; u < f.long / 2; u += 6) {
+        const v = (i - (rows - 1) / 2) * f.row + 1.5
+        const at = (w: number) => {
+          const e = f.e + Math.sin(a) * w + Math.cos(a) * v
+          const n = f.n + Math.cos(a) * w - Math.sin(a) * v
+          return [e, land.height(e, -n) + 0.1, -n] as const
+        }
+        const [p, q] = [at(u), at(Math.min(f.long / 2, u + 6))]
+        const [e, n] = [(p[0] + q[0]) / 2, -(p[2] + q[2]) / 2]
+        if (kept(e, n) || taken(e, n, k)) continue
+        const hit = land.nearest(e, -n)
+        const low = hit.p.s > 544 && hit.p.s < 700
+        if (hit.d < (low ? -30 : 2) || hit.d > (low ? 24 : 26)) continue
+        const [b] = plot.at(hit.p.s)
+        const c = ink('#4a3326')
+        const [ux, uz] = [Math.cos(a) * 0.13, Math.sin(a) * 0.13]
+        const w = [
+          b.vert(p[0] - ux, p[1], p[2] - uz, c),
+          b.vert(p[0] + ux, p[1], p[2] + uz, c),
+          b.vert(q[0] - ux, q[1], q[2] - uz, c),
+          b.vert(q[0] + ux, q[1], q[2] + uz, c),
+        ]
+        b.quad(w[0], w[1], w[2], w[3])
+      }
+  })
+
+  litter(stage)
+  boughs(stage, 1112, OLIVES)
 
   // The trees that split the grove road.
   for (const bl of track.blocks) {
