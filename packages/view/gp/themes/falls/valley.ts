@@ -24,6 +24,7 @@ import {
   WARN_LONG,
   WOOD_LONG,
 } from './parts'
+import { outOfBarn } from './den'
 import { from } from './woodland'
 
 const BARN = '#c8432f'
@@ -428,6 +429,7 @@ export function* valley(stage: Stage): Steps<void> {
         for (let i = 0; i < n - j; i++)
           hayBale(b, far, (i - (n - j) / 2) * 1.7, j * 1.15, 0)
     })
+  outOfBarn(stage)
   yield 'dairy'
 
   stage.notice(1101, -12.6, 'IF HE RUNS, KEEP UP', 7, 1.12, WARN_LONG, 3)

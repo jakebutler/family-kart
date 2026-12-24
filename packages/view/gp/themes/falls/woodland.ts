@@ -31,6 +31,7 @@ import {
   woodpile,
 } from './camp'
 import { BAYS } from './crag'
+import { den } from './den'
 import { POND } from './ground'
 import {
   GOLD,
@@ -270,6 +271,7 @@ export function* woodland(stage: Stage): Steps<void> {
     stage.lamp(from(place, 1, 0, 2.4), '#ffb45a', 11, 1.1, 2.6)
   }
   yield 'caves'
+  yield* den(stage)
   const stall = stage.site(545, reach(stage.sample(545), 1) + 5.4)
   // His stage of planks keeps the smallest bear above the barrier.
   Object.assign(stall, { y: stall.p.y + 1.1 })
@@ -285,6 +287,16 @@ export function* woodland(stage: Stage): Steps<void> {
   stage.stand(lab, research)
   letter(lab, 'BIGFOOT RESEARCH', 4.4, 2.9, 7.2, 1.2, longSign('#24503c'))
   letter(lab, '0 SIGHTINGS. 0!', 3.2, 3.2, 5.6, 0.92, WARN_LONG)
+  // The side that they never look at.
+  letter(
+    { ...lab, yaw: lab.yaw + Math.PI / 2 },
+    'NOTHING ESCAPES US',
+    3.75,
+    3.6,
+    6,
+    0.98,
+    longSign('#24503c'),
+  )
   stage.lamp(from(lab, 0, 0, 4), '#ffcf8a', 14, 1.2, 3)
   stage.stand(spot(stage, 371, 24, -1.2), (b, far) =>
     tent(b, far, '#ffc531', 3),
