@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Model } from './clones'
-import { type Bag, clamp, hash, ink, KIND } from './mesh'
+import { type Bag, clamp, grow, hash, ink, KIND } from './mesh'
 import { ball, lathe, pipe } from './shapes'
 
 /**
@@ -44,7 +44,7 @@ type Leaves = {
 }
 
 /** Share of the twigs at each level, and leaves that each of them loses. */
-const SHARE = [1, 0.52, 0.24, 0.07]
+const SHARE = [1, 0.5, 0.22, 0.045]
 const LESS = [0, 2, 2, 3]
 /** How much longer the leaves are that are left. */
 const GROW = [1, 1.4, 1.75, 2.5]
@@ -130,8 +130,8 @@ function core(
   top: number,
 ) {
   const far = level > 2
-  const sides = [13, 10, 9, 9][level]
-  const rows = [8, 7, 6, 6][level]
+  const sides = [13, 10, 9, 7][level]
+  const rows = [8, 7, 6, 4][level]
   const shrink = far ? 1.02 : level > 1 ? 0.95 : level ? 0.88 : 0.84
   for (const [i, blob] of blobs.entries()) {
     const [x, y, z, rx, ry, rz] = blob
@@ -348,10 +348,10 @@ function hung(
   each: (x: number, y: number, z: number, r: number, k: number) => void,
 ) {
   for (let q = 0, k = 0; q < many * 3 && k < many; q++) {
-    const i = Math.floor(hash(seed + q * 3.7) * blobs.length)
+    const i = q % blobs.length
     const [x, y, z, rx, ry, rz] = blobs[i]
-    const h = 0.72 - 1.35 * hash(seed + q * 1.7)
-    const a = seed + q * 2.399963
+    const h = 0.75 - 1.35 * ((q * 0.618034 + seed * 0.37) % 1)
+    const a = seed + q * 2.399963 + i * 1.3
     const w = Math.sqrt(1 - h * h)
     const px = x + Math.cos(a) * w * rx * 0.99
     const py = y + h * ry * 0.99
@@ -372,8 +372,8 @@ function fruit(
 ) {
   const some = Math.ceil(many * [1, 1, 0.55, 0.3][level])
   const fat = r * [1, 1.1, 1.45, 2][level]
-  const sides = [10, 7, 6, 5][level]
-  const rows = [7, 5, 4, 3][level]
+  const sides = [10, 7, 6, 4][level]
+  const rows = [7, 5, 4, 2][level]
   b.sway = 0.06
   b.slot = 4
   b.kind = level ? KIND.plain : KIND.peel
@@ -444,8 +444,8 @@ function stars(
         )
       const [p, q] = [at(0, 0, 0.8), at(0.7, -0.36, 1)]
       const [s, t] = [at(1.05, 0, 1), at(0.7, 0.36, 1)]
-      b.both(p, q, s)
-      b.both(p, s, t)
+      b.both(p, s, q)
+      b.both(p, t, s)
     }
   })
   b.glow = 0
@@ -503,7 +503,7 @@ const citrus = (bloom: boolean) =>
         b,
         level,
         level > 2 ? scaled([[0, 0.46, 0, 0.45, 0.45, 0.45]], 4.6) : DOME,
-        { long: 0.4, wide: 0.5, fan: 6, dense: 5.6, droop: 0.3, sway: 0.05 },
+        { long: 0.44, wide: 0.5, fan: 6, dense: 4.6, droop: 0.3, sway: 0.05 },
         3,
       )
       fruit(b, level, DOME, 26, 0.17, 7)
@@ -953,71 +953,54 @@ function boughs(
   droop: number,
   seed: number,
 ) {
-  b.kind = KIND.foliage
   const cloak = b.phase
   const high = tall - low
-  if (level > 2) {
-    // From there it is a few ragged skirts.
-    for (let i = 0; i < 4; i++) {
-      const u = i / 4
-      const y = low + high * u * 0.92
-      const w = r(u) * 1.04
-      b.sway = 0.05
-      b.slot = 1.5
-      const top = b.put(
-        0,
-        y + Math.min(tall - y, high * 0.4),
-        0,
-        0,
-        1,
-        0,
+  /** A ragged skirt of needles. Many of them are the dark inside. */
+  const skirt = (u: number, wide: number, shade: number, n: number) => {
+    const y = low + high * u
+    const w = r(u) * wide
+    b.sway = 0.05
+    b.slot = 1.5
+    const top = Math.min(tall - 0.02, y + high * 0.26)
+    const peak = b.put(0, top, 0, 0, 1, 0, 0, WHITE, shade * 1.1)
+    const ring = Array.from({ length: n }, (_, k) => {
+      const a = u * 40 + (k / n) * Math.PI * 2
+      const [cos, sin] = [Math.cos(a), Math.sin(a)]
+      const own = hash(k * 3 + u * 90)
+      const q = w * (k % 2 ? 0.74 : 0.96 + 0.16 * own)
+      b.slot = 1.1 + 0.2 * u + 0.24 * (k % 2 ? 0 : own)
+      return b.put(
+        cos * q,
+        y - w * droop * (k % 2 ? 0.15 : 0.5),
+        sin * q,
+        cos,
+        0.75,
+        sin,
         0,
         WHITE,
-        1.05,
+        shade * (0.7 + 0.24 * u) * (k % 2 ? 0.66 : 1),
       )
-      const ring = Array.from({ length: 7 }, (_, k) => {
-        const a = i * 0.9 + (k / 7) * Math.PI * 2
-        const [cos, sin] = [Math.cos(a), Math.sin(a)]
-        const q = w * (k % 2 ? 0.8 : 1.06)
-        const hang = w * droop * (k % 2 ? 0.2 : 0.5)
-        b.slot = 1.12 + 0.2 * u + 0.1 * (k % 2)
-        return b.put(
-          cos * q,
-          y - hang,
-          sin * q,
-          cos,
-          0.75,
-          sin,
-          0,
-          WHITE,
-          0.74 + 0.2 * u,
-        )
-      })
-      ring.forEach((v, k) => b.both(top, ring[(k + 1) % 7], v))
-    }
-  } else {
-    // The dark inside.
-    b.slot = 1
-    b.sway = 0.03
-    lathe(
-      b,
-      new T.Color(0.13, 0.13, 0.13),
-      0,
-      0,
-      0,
-      [0, 0.3, 0.65, 1].map((u) => [r(u) * 0.5 + 0.02, low + high * u * 0.97]),
-      7,
-    )
-    const some = Math.round(rows * [1, 0.72, 0.42][level])
+    })
+    ring.forEach((v, k) => b.both(peak, ring[(k + 1) % n], v))
+  }
+  b.kind = KIND.leaf
+  if (level > 2)
+    for (let i = 0; i < 7; i++) skirt((i / 7) * 0.95, 1.08, 1.05, 9)
+  else {
+    const n = [11, 9, 7][level]
+    for (let i = 0; i < n; i++)
+      skirt((i / n) * 0.96, level > 1 ? 0.8 : 0.72, 0.5, 9)
+    b.kind = KIND.foliage
+    const some = Math.round(rows * [1, 0.76, 0.5][level])
     for (let i = 0; i < some; i++) {
-      const u = (i / some) ** 0.92
-      const y = low + high * u * 0.96
-      const share = [1, 0.7, 0.62][level] * (0.45 + 0.55 * (1 - u))
-      const n = Math.max(3, Math.round(each * share))
+      const u = (i / some) ** 0.94 * 0.97
+      const y = low + high * u
+      const share = [1, 0.72, 0.66][level] * (0.5 + 0.5 * (1 - u))
+      const n = Math.max(5, Math.round(each * share))
       for (let k = 0; k < n; k++) {
         const v = seed + i * 17 + k * 3
-        const long = r(u) * (0.84 + 0.3 * hash(v * 1.7))
-        const wide = clamp((Math.PI * long * 0.62) / n, 0.16, long * 0.42)
+        const long = Math.max(0.25, r(u) * (0.84 + 0.32 * hash(v * 1.7)))
+        const wide = clamp((Math.PI * long * 0.84) / n, 0.12, long * 0.46)
         b.phase = (cloak + hash(k + i * 0.2)) % 1
         bough(
           b,
@@ -1025,15 +1008,15 @@ function boughs(
           y + (hash(v * 2.3) - 0.5) * 0.2,
           i * 2.1 + ((k + 0.4 * hash(v)) / n) * Math.PI * 2,
           long,
-          wide * [1, 1.15, 1.3][level],
-          droop * (1 - 0.7 * u),
-          0.78 + 0.26 * u,
+          wide * [1, 1.2, 1.4][level],
+          droop * (1 - 0.9 * u),
+          0.8 + 0.26 * u,
         )
       }
     }
     b.slot = 1.9
     b.sway = 0.12
-    b.cone(WHITE, 0, tall * 0.965, 0, 0.12, tall * 0.07, 5, 0, 0.8)
+    b.cone(WHITE, 0, tall * 0.955, 0, 0.14, tall * 0.075, 5, 0, 0.9)
   }
   b.phase = cloak
   b.slot = 0
@@ -1058,7 +1041,7 @@ const fir = tree(
       0.26,
       0.12,
     )
-    boughs(b, level, 10, 0.9, (u) => 2.75 * (1 - u) ** 0.86, 16, 10, 0.3, 3)
+    boughs(b, level, 10, 0.9, (u) => 2.75 * (1 - u) ** 0.86, 23, 13, 0.3, 3)
   },
 )
 
@@ -1104,7 +1087,7 @@ const redwood = tree(
     b.slot = 0
     const r = (u: number) =>
       4.3 * (1 - u * 0.86) * (0.75 + Math.min(0.5, u * 2))
-    boughs(b, level, 26, 10, r, 15, 8, 0.42, 5)
+    boughs(b, level, 26, 10, r, 24, 11, 0.42, 5)
   },
   [30, 80, 190, Infinity],
 )
@@ -1390,7 +1373,7 @@ const palmOf = (fat: boolean) =>
         )
       b.kind = KIND.foliage
       if (!fat && level < 3) skirt(b, level, tall)
-      const n = level > 2 ? 9 : fat ? 26 : 20
+      const n = level > 2 ? 11 : fat ? 28 : 25
       const long = fat ? 4 : 3.3
       for (let i = 0; i < n; i++) {
         // Old leaves hang and young ones stand up in the middle.
@@ -1415,6 +1398,8 @@ const palmOf = (fat: boolean) =>
         b.slot = 4
         b.sway = 0.03
         const each = level ? 3 : 9
+        const { fine } = b
+        b.fine = 0
         for (let i = 0; i < 4 * each; i++) {
           const a = Math.floor(i / each) * 1.7
           const out = 0.62 + 0.14 * hash(i)
@@ -1430,6 +1415,7 @@ const palmOf = (fat: boolean) =>
             4,
           )
         }
+        b.fine = fine
       }
       b.slot = 0
       b.sway = 0
@@ -1481,11 +1467,18 @@ const bamboo = tree(
           )
         }
       } else b.tube(WHITE, ...at(0), 0.1, ...at(1), 0.05, 3, false)
-      for (const u of level > 2 ? [0.8] : [0.58, 0.76, 0.94]) {
+      for (const u of level > 2 ? [0.7] : [0.58, 0.76, 0.94]) {
         const [px, py, pz] = at(u)
         const s = level > 2 ? 1.3 : 0.95 - 0.25 * Math.abs(u - 0.76)
         const [ox, oz] = [hash(i + u) - 0.5, hash(i * 2 + u) - 0.5]
-        blobs.push([px + ox * 0.7, py, pz + oz * 0.7, s, s * 0.72, s])
+        blobs.push([
+          px + ox * 0.7,
+          py,
+          pz + oz * 0.7,
+          s,
+          level > 2 ? h * 0.34 : s * 0.72,
+          s,
+        ])
       }
     }
     b.slot = 0
@@ -1553,6 +1546,8 @@ const BUSHES = [
 ]
 /** The bush for something with this mean radius in metres. */
 export const bushFor = (r: number) => BUSHES.find((c) => r <= c.upTo)!.model
+// Lumps of leaves grow into bushes: see `Bag.lump`.
+grow.bush = bushFor
 
 /** A fern one metre from its heart to its tips. */
 const fern = tree(
@@ -1561,7 +1556,7 @@ const fern = tree(
   ['#2f7a35', '#8fd05e', '#6b4a36', '#ffffff'],
   (b, level) => {
     b.kind = KIND.foliage
-    const n = [11, 8, 6][level]
+    const n = [16, 11, 7][level]
     for (let i = 0; i < n; i++) {
       b.phase = hash(i)
       feather(
@@ -1570,7 +1565,7 @@ const fern = tree(
         0,
         i * 2.399963,
         1.05 * (0.8 + 0.3 * hash(i * 3)),
-        1.15 - (0.55 * i) / n,
+        1.2 - (0.8 * i) / n,
         0.85,
         0.2,
         1 - 0.25 * (i / n),
@@ -1592,7 +1587,7 @@ const bladesOf = (key: string, head: boolean, hues: readonly string[]) =>
     hues,
     (b, level) => {
       b.kind = KIND.foliage
-      const n = [20, 11, 6, 4][level]
+      const n = (head ? [26, 14, 8, 5] : [34, 18, 9, 5])[level]
       const w = 0.017 * [1, 1.5, 2.4, 3.2][level]
       for (let i = 0; i < n; i++) {
         const r = 0.02 + 0.13 * Math.sqrt(i / n)
@@ -1643,9 +1638,9 @@ const bladesOf = (key: string, head: boolean, hues: readonly string[]) =>
         lathe(
           b,
           WHITE,
-          x * 1.6,
+          x * 1.52,
           h * 0.8,
-          z * 1.6,
+          z * 1.52,
           [
             [0.004, 0],
             [0.026, 0.02],

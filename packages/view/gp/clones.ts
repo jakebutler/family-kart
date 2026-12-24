@@ -401,9 +401,9 @@ type Kind = {
 
 /** Finest level, and what `reach` is multiplied by: alone and in split screen. */
 const DETAIL = {
-  high: { first: 0, alone: 1, split: 0.6 },
+  high: { first: 0, alone: 1, split: 0.5 },
   medium: { first: 1, alone: 0.6, split: 0.4 },
-  low: { first: 2, alone: 0.3, split: 0.3 },
+  low: { first: 2, alone: 0.08, split: 0.08 },
 } as const
 
 const sun = new T.Frustum()
