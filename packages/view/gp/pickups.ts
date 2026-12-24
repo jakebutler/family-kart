@@ -195,7 +195,13 @@ const MODEL: Record<GpItemId, () => Bag> = {
     }),
 }
 
-export function buildPickups(track: GpTrack, phone: boolean, holiday = false) {
+export function buildPickups(
+  track: GpTrack,
+  phone: boolean,
+  holiday = false,
+  /** Where item boxes float, if not in rows across the road. */
+  places?: { x: number; y: number; z: number }[],
+) {
   const boxes = holiday
     ? presents()
     : [
@@ -222,12 +228,14 @@ export function buildPickups(track: GpTrack, phone: boolean, holiday = false) {
   root.matrixAutoUpdate = false
   for (const f of flocks) root.add(f.mesh)
 
-  const spots = track.boxes.flatMap((row) =>
-    row.lanes.map((lane) => {
-      const p = at(track, row.s, lane)
-      return { x: p.x, y: row.y ?? p.y + 1.1, z: p.z }
-    }),
-  )
+  const spots =
+    places ??
+    track.boxes.flatMap((row) =>
+      row.lanes.map((lane) => {
+        const p = at(track, row.s, lane)
+        return { x: p.x, y: row.y ?? p.y + 1.1, z: p.z }
+      }),
+    )
   const money = track.coins.map((c) => {
     const p = at(track, c.s, c.lateral)
     return { x: p.x, y: coinHeight(track, c, p.y), z: p.z, yaw: p.yaw }

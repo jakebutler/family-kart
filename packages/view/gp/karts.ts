@@ -166,7 +166,7 @@ export function poseKart(
   tick: number,
   t: number,
   dt: number,
-  surface: RoadSurface,
+  surface: Pick<RoadSurface, 'height'>,
 ) {
   const { kart } = view
   const v = Math.hypot(k.vx, k.vz)
