@@ -681,6 +681,8 @@ export class BattleWorld extends GpWorld {
   ) {
     const { portals, pane } = this
     if (portals && pane && this.caps.film && Finish.supported(gl)) {
+      // The first door of all would show a world without sun or shadows.
+      if (!this.frames && this.shadows) this.shade(gl, cam)
       lit.uNear.value = 0
       const turns = !portals.ready ? 2 : this.panes > 1 ? 24 : 6
       this.beyond = true
