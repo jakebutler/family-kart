@@ -9,7 +9,7 @@ import { vain } from '../cast/selves'
 import { type Actor, actor, part, stageCast } from '../gp/cast'
 import { Clones } from '../gp/clones'
 import { Daylight } from '../gp/daylight'
-import { DECAL } from '../gp/decals'
+import { DECAL, Decals } from '../gp/decals'
 import { type Place, STILL, Surroundings } from '../gp/env'
 import { buildFx } from '../gp/fx'
 import { jojoLoaf, nap } from '../gp/jojo'
@@ -250,6 +250,7 @@ export class ShowWorld extends GpWorld {
     this.pickups = buildPickups(track, phone, false, [])
     this.toys = buildToys(track, undefined, phone)
     pen.fine = 0
+    this.decals = new Decals(60)
     this.shells = new Shells(8)
     this.fx = buildFx(track, this.caps, this.theme, this.decals, this.shells)
     if (film) {

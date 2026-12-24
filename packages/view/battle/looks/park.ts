@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Block } from '../../../battle'
 import { part } from '../../gp/cast'
 import { JOJO_ROPES, jojoBalloon } from '../../gp/jojo'
-import { type Bag, KIND } from '../../gp/mesh'
+import { type Bag, hash, KIND } from '../../gp/mesh'
 import { MOTE } from '../../gp/particles'
 import { joint } from '../../gp/rig'
 import type { Plot } from '../../gp/scenery'
@@ -371,13 +371,60 @@ function jets(site: Site, phone: boolean): Mover[] {
               const d = r * (0.84 - (i % 2 ? 0.44 : 0.56) * u)
               return [Math.cos(a) * d, tall * 4 * u * (1 - u), Math.sin(a) * d]
             })
-            pipe(b, '#e4f7fc', arc, (u) => 0.022 + 0.05 * u * u, far ? 4 : 6)
+            // Water in a thread, which breaks up into drops on its way down.
+            const whole = far ? 6 : 9
+            pipe(
+              b,
+              '#dff5fb',
+              arc.slice(0, whole),
+              (u) => 0.016 + 0.018 * u,
+              far ? 4 : 6,
+            )
+            if (far) continue
+            for (let k = 8.3; k < 12; k += 0.42) {
+              const j = Math.min(11, Math.floor(k))
+              const [p, q] = [arc[j], arc[j + 1]]
+              const at = p.map((v, m) => v + (q[m] - v) * (k - j))
+              const wide = 0.026 + 0.022 * hash(k * 7 + i)
+              ball(b, '#eefaff', at[0], at[1], at[2], wide, wide * 1.7)
+            }
+            const [x, , z] = arc[12]
+            for (let k = 0; k < 5; k++) {
+              const t = k * 1.3 + i
+              const wide = 0.05 + 0.05 * hash(k + i * 5)
+              ball(
+                b,
+                '#f6fdff',
+                x + Math.cos(t) * 0.1,
+                0.02,
+                z + Math.sin(t) * 0.1,
+                wide,
+                wide * 0.7,
+              )
+            }
           }
         })
         joint(root, 0, y1 - 0.1, 0, (b) => {
           b.kind = KIND.foam
-          b.lump('#eefaff', 0, 0.1, 0, 1.25, 0.55, 1.25, 3, far ? 1 : 3)
-          b.lump('#f8feff', 0.1, 0.55, 0, 0.7, 0.6, 0.72, 5, far ? 1 : 3)
+          // Water that wells up, falls over on all sides and froths.
+          const line: P2[] = [
+            [1.35, -0.06],
+            [1.12, 0.05],
+            [0.8, 0.12],
+            [0.48, 0.3],
+            [0.3, 0.62],
+            [0.17, 0.78],
+            [0, 0.82],
+          ]
+          const tint = ['#8fd3e2', '#b5e4ee', '#d3f1f7', '#e6f8fc']
+          lathe(b, (i) => tint[Math.min(3, i)], 0, 0, 0, line, far ? 10 : 28)
+          for (let i = 0; i < (far ? 0 : 74); i++) {
+            const a = i * 2.39996
+            const d = 0.16 + 1.12 * Math.sqrt((i + 0.5) / 74)
+            const wide = 0.05 + 0.1 * hash(i * 3) * (0.5 + 0.5 * d)
+            const y = d > 0.8 ? 0.04 : d > 0.45 ? 0.16 : 0.34 + 0.3 * hash(i)
+            ball(b, '#f6fdff', Math.cos(a) * d, y, Math.sin(a) * d, wide)
+          }
         }).name = 'boil'
         return root
       },
