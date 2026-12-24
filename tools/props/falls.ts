@@ -7,6 +7,9 @@ import type { Frame } from '../../packages/view/gp/theme'
 import type { GpHazardPose } from '../../packages/gp/types'
 import * as beasts from '../../packages/view/gp/themes/falls/bigfoot'
 import * as elks from '../../packages/view/gp/themes/falls/elk'
+import * as small from '../../packages/view/gp/themes/falls/critters'
+import * as steel from '../../packages/view/gp/themes/falls/rolling'
+import * as law from '../../packages/view/gp/themes/falls/ranger'
 import type { Props } from '../gp-props'
 import type * as T from 'three'
 
@@ -42,6 +45,42 @@ const none = { x: 0, z: 0, far: 0, a: 0, b: 0 }
 
 export const PROPS: Props = {
   // What moves.
+  rangerStops: live(law.ranger, (o, f) => law.guard(o, pose({ cue: true }), f)),
+  rangerWaves: live(law.ranger, (o, f) => law.guard(o, pose({}), f)),
+  train: live(steel.railway, (o, f) => {
+    o.children.forEach((e, i) => {
+      e.position.z = i * 8 - 4
+      e.visible = i < 2 || i === 5
+      if (i === 5) e.position.z = 12
+    })
+    steel.chug(o, f.t * 6, f.t)
+  }),
+  logs: live(steel.rollers(3, 0.75, 1.9), (o) =>
+    o.children.forEach((e, i) => e.position.set(0, 0, i * 2.4 - 2.4)),
+  ),
+  gate: live(steel.barrier, (o) =>
+    o.children.forEach((e, i) => e.position.set(i * 4, 0, 0)),
+  ),
+  saw: live(steel.saw, () => {}),
+  drone: live(steel.drone, () => {}),
+  squirrelsWind: live(small.pitchers, (o, f) =>
+    o.children.forEach((e, i) => {
+      e.position.set(i * 2.4 - 2.4, 0, 0)
+      small.pitch(e, pose({ cue: i === 1, active: i === 2 }), f, i)
+    }),
+  ),
+  cones: live(small.cones, (o) =>
+    o.children.forEach((e, i) => e.position.set(i * 1.8 - 1.8, 0, 0)),
+  ),
+  salmon: live(small.school, (o, f) =>
+    o.children.forEach((e, i) => small.swim(e, f, i)),
+  ),
+  eagleRound: live(small.eagle, (o, f) =>
+    small.stoop(o, pose({ cue: true }), f),
+  ),
+  eagleDive: live(small.eagle, (o, f) =>
+    small.stoop(o, pose({ active: true }), f),
+  ),
   elkTrot: live(elks.herd, (o, f, u) =>
     o.children.forEach((e, i) => {
       e.position.set(i * 2.6 - 4, 0, 0)
