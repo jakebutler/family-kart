@@ -26,6 +26,9 @@ function songOf(race: Race, scene?: Scene): Song {
   return borrowed[sum % borrowed.length]
 }
 
+/** Seconds of a race that belong to the main tune. */
+const TUNE = 14
+
 const quiet: Cues = {
   last: false,
   lead: false,
@@ -114,7 +117,8 @@ function follow(race: Race, song: Song, ctx: AudioContext): () => Cues {
     cues.place = stageOf(ctx).ears.find((e) => e.seat === first.seat)?.strip
       .place
     cues.ahead = (seconds) => {
-      if (!kart) return ''
+      // First of all everybody should hear the tune of the course.
+      if (!kart || (kart.lap <= 1 && race.tick < TUNE * HZ)) return ''
       const s = (kart.wrapS + known[best].v * seconds + lap) % lap
       const on = sections.find((x) =>
         x.s0 <= x.s1 ? s >= x.s0 && s < x.s1 : s >= x.s0 || s < x.s1,

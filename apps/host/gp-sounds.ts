@@ -145,7 +145,14 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
     if (kind === 'gravity' || kind === 'ball') return
     return ['rideOut']
   },
-  clank: (e) => ['railOn', { strength: hard(e.a, 30) }],
+  // Above 30 it is the end of a leap onto the cables.
+  clank: (e) =>
+    e.a > 30
+      ? [
+          ['railOn', { strength: 1 }],
+          ['sparks', { delay: 0.04, strength: hard(e.a - 20, 24) }],
+        ]
+      : ['railOn', { strength: hard(e.a, 30) }],
   swap: (e) => ['railHop', { pan: Math.sign(e.a) * 0.5 }],
   bounce: (e) =>
     e.b === 3
