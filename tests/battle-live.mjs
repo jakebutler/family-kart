@@ -92,7 +92,7 @@ async function play(arena) {
     )
 
   await tv.goto(
-    `${url}/host/?mode=battle&arena=${arena}&quality=low&difficulty=easy`,
+    `${url}/host/?mode=battle&arena=${arena}&quality=low&difficulty=normal`,
   )
   await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
   await tv.click('#chooser')
@@ -194,13 +194,22 @@ async function play(arena) {
   await tv.locator('#pane0 .bt-watch.armed').waitFor()
   await shoot(tv, 'watch')
   await shoot(one, 'pad-out')
+  await tv.evaluate(() => familyKart.drive(false))
   await one.locator('#item').tap()
   await tv.waitForFunction(
     () => familyKart.race().battle.drivers[0].prank > 400,
   )
   const before = await state('r.focus[0]')
-  await one.locator('#brake').tap()
+  // A thumb stays down for a moment, and so must this one.
+  const brake = await one.locator('#brake').boundingBox()
+  const down = { x: brake.x + brake.width / 2, y: brake.y + brake.height / 2 }
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [down],
+  })
   await tv.waitForFunction((s) => familyKart.race().focus?.[0] !== s, before)
+  await finger('touchEnd')
+  await tv.evaluate(() => familyKart.drive(true))
   log(arena, 'a peel dropped, and another driver to follow')
 
   await tv.evaluate(() => hit(2, 1))

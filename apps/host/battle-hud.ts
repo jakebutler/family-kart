@@ -143,6 +143,10 @@ export function battleNotes(race: Race) {
         gpSay(seat, 'good', 'You stole a balloon from ' + seatName(a) + '!')
         gpSay(a, 'bad', seatName(seat) + ' stole a balloon!')
       }
+    } else if (e.kind === 'phew') {
+      gpSay(seat, 'good', 'Phew! Your last balloon held!')
+      if (a >= 0 && a !== seat)
+        gpSay(a, 'bad', seatName(seat) + "'s balloon held! Try again!")
     } else if (e.kind === 'revenge')
       gpSay(seat, 'good', 'Revenge on ' + seatName(a) + '!')
     else if (e.kind === 'lastOne')
