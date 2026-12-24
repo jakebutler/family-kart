@@ -649,7 +649,7 @@ export function buildWater(stage: Stage, theme: Theme) {
           return new T.Vector4(c?.x, c?.z, c?.r ?? 1, c?.power ?? 0)
         }),
       },
-      uBasin: { value: new T.Color(theme.water?.basin ?? '#04394f') },
+      uBasin: { value: new T.Color(theme.water?.basin ?? '#07587f') },
     },
   })
   geo.computeVertexNormals()

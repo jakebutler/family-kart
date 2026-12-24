@@ -633,7 +633,7 @@ ${CLONE_FADE}
     vec2 sway = vec2(sin(uTime * 0.5 + q.y * 0.3), cos(uTime * 0.43 + q.x * 0.3)) * 0.02;
     float lace = max(texture(uSkin, vec3(vPlace.xz * 0.09 + sway, ${skinAt('ripple')})).a, texture(uSkin, vec3(vPlace.zx * 0.17 - sway, ${skinAt('ripple')})).a * 0.8);
     float wash = texture2D(uNoise, vPlace.xz * 0.045 - sway).g + 0.1 * sin(uTime * 0.8 + q.x * 0.2 + q.y * 0.13);
-    c = mix(vPaint, vec3(1.0), 0.95 * smoothstep(0.35, 0.8, lace + (wash - 0.5) * 1.5));
+    c = mix(vPaint, vec3(1.0), 0.95 * smoothstep(0.1, 1.0, lace * 0.8 + (wash - 0.5) * 2.2 + 0.12));
   } else if (${IS('stucco')} || ${IS('plaster')}) {
     c *= 0.88 + 0.22 * stain.r;
     if (!level) c *= 1.0 - 0.2 * stain.g * (0.3 + 0.7 * stain.a);
