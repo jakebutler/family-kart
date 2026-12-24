@@ -41,8 +41,29 @@ export type Mood = {
   air?: number
   /** An angle to look at, away from the road: right is more. */
   look?: number
+  /** Thrown back by a boost, or forward by the brakes: 1 to -1. */
+  push?: number
+  /** Just landed. */
+  bump?: number
+  dizzy?: number
+  squint?: number
+  gape?: number
+  /** About to land. */
+  brace?: number
+  /** Shaken about. */
+  rattle?: number
 }
 const CALM: Mood = {}
+/** How fast each of these comes and goes. */
+const QUICK = [
+  ['push', 0.2],
+  ['bump', 0.5],
+  ['dizzy', 0.2],
+  ['squint', 0.12],
+  ['gape', 0.2],
+  ['brace', 0.3],
+  ['rattle', 0.2],
+] as const
 
 /** Takes a kart away for good. */
 export function dropKart(kart: T.Object3D) {
@@ -79,8 +100,11 @@ export function buildKart(
   return { ...model, doll }
 }
 
-/** The parts of a driver in a kart, before a `Doll` makes one mesh of them. */
-export function modelKart(look: number, holiday = false) {
+/**
+ * The parts of a driver in a kart, before a `Doll` makes one mesh of them. In a
+ * race the fire of a boost is made of particles, so it has no flames.
+ */
+export function modelKart(look: number, holiday = false, race = false) {
   const who = driverOf(look)
   const ride = RIDES[who]
   const wear = WARDROBE[who][outfitOf(look)] ?? WARDROBE[who][0]
@@ -167,9 +191,9 @@ export function modelKart(look: number, holiday = false) {
     })
   }
   if (holiday) trimForHolidays(who, ride, figure, tub)
-  const jets = limb(tub, 0, ride.jets[1], ride.jets[2], (c) =>
-    flames(c, ride.jets),
-  )
+  const jets = limb(tub, 0, ride.jets[1], ride.jets[2], (c) => {
+    if (!race) flames(c, ride.jets)
+  })
 
   // What hangs loose follows a moment later. It is stepped by the race's
   // clock, so several cameras in one frame cannot hurry it.
@@ -185,6 +209,13 @@ export function modelKart(look: number, holiday = false) {
     look: 0,
     steps: 0,
     fresh: true,
+    push: 0,
+    bump: 0,
+    dizzy: 0,
+    squint: 0,
+    gape: 0,
+    brace: 0,
+    rattle: 0,
   }
   let last = -1
   function animate(
@@ -209,6 +240,8 @@ export function modelKart(look: number, holiday = false) {
     beat.woe += ((mood.woe ?? 0) - beat.woe) * ease(0.12)
     beat.air += ((mood.air ?? 0) - beat.air) * ease(0.12)
     beat.look += ((mood.look ?? 0) - beat.look) * ease(0.13)
+    for (const [k, per] of QUICK)
+      beat[k]! += ((mood[k] ?? 0) - beat[k]!) * ease(per)
     last = tick
     wheel.rotation.y = -beat.turn * 1.15
     for (const move of figure.moves) move(beat)
