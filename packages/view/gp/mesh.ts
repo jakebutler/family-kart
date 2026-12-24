@@ -69,6 +69,8 @@ const reals = (n: number) => new Nums(new Float32Array(n))
 const wholes = (n: number) => new Nums(new Uint32Array(n))
 const shorts = (n: number) => new Nums(new Int16Array(n))
 
+const spare = new T.Color(0, 0, 0)
+
 /** Faces that meet at less than this many degrees look like one round shape. */
 const CREASE = 48
 /** Rock keeps more of its edges. */
@@ -214,8 +216,12 @@ export class Bag {
     if (this.keep === false) return
     const frame = this.set ? this.frame : null
     const spot = spotOf(model, this.corners, at, frame)
-    if (this.keep) this.stamps.push(spot)
-    else {
+    if (this.keep) {
+      this.stamps.push(spot)
+      // A spare corner that no face uses, so that `pos.length` tells for
+      // `rework` whether something was stamped before or after it.
+      this.vert(at.x ?? 0, at.y ?? 0, at.z ?? 0, spare)
+    } else {
       const { fine } = this
       const level = fine > 0.8 ? 0 : fine > 0.4 ? 1 : fine > 0 ? 2 : 3
       inline(this, spot, level, () => new Bag())
