@@ -596,7 +596,7 @@ export function gpHudCss() {
 .gp-pane.through :is(.gp-item,.gp-alerts){display:none}
 .gp-pane.through .over{top:17%;font-size:1.7em}
 #views:is(.players3,.players4) .gp-pane.through .over{top:14%;font-size:1.2em}
-#game:has(#gpBanner:not([hidden])) .players1 .bt-pane :is(.over,.gp-alerts){visibility:hidden}
+#game:has(#gpBanner:not([hidden],.low)) .players1 .bt-pane :is(.over,.gp-alerts){visibility:hidden}
 body[data-phase='countdown'] #views .gp-pane .place:not(.bt-lives,.trial-rival){visibility:hidden}
 .pane>#gpCoach{top:9%;bottom:auto;max-width:56%;font-size:clamp(13px,2.1vh,27px)}
 .gp-pane .place.up{animation:gp-place-up .5s var(--spring)}

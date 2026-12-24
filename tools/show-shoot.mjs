@@ -467,8 +467,13 @@ const walk = {
       }
     })
     await page.evaluate(() => hit(0, 1))
+    // It is gone again before a slow computer has taken a picture.
+    await page.evaluate(() =>
+      familyKart.say('Blaze IS OUT!', 60000, { low: true }),
+    )
     await wait(500)
     await shot(page, 'battle-out')
+    await page.evaluate(() => familyKart.say('', 0))
     await wait(5000)
     await shot(page, 'battle-following')
     await page.evaluate(() => hit(2, 1))
