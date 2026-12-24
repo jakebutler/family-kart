@@ -605,6 +605,7 @@ export class GpWorld {
     else if (this.grass) this.grass.mesh.visible = false
     this.festive?.view(cam, horizon, reach, room)
     this.water.view(cam, far, this.under ? 1 : 0)
+    this.water.mesh.visible = this.away < 0.95
     this.hazards.view(cam, this.frustum, far, detail)
     this.pickups.view(cam, far)
     this.toys.view(cam, far)
@@ -627,11 +628,15 @@ export class GpWorld {
     this.aim(eye)
     this.clones.view(eye, this.frustum, far, SPARE, true, room)
     this.water.view(eye, far, at.under ? 1 : 0)
+    this.water.mesh.visible = this.away < 0.95
     this.sky.mesh.visible = this.signs.visible = !at.under
     this.sky.disc(false)
     gl.render(this.scene, eye)
     this.sky.disc(true)
   }
+
+  /** How much of a world apart the lens sees: from there no sea shows. */
+  private away = 0
 
   /** Gives the next picture the air of the place that it is taken from. */
   protected breathe(s: number, eye: T.Vector3) {
@@ -643,7 +648,8 @@ export class GpWorld {
       const u = +within(p, s, eye.y, lapLength).toFixed(2)
       return u ? [{ p, u, i }] : []
     })
-    this.sky.eye(eye, near.find(({ p }) => p.apart)?.u ?? 0)
+    this.away = near.find(({ p }) => p.apart)?.u ?? 0
+    this.sky.eye(eye, this.away)
     const key = near.map(({ i, u }) => i + ':' + u).join() + '|' + lap
     if (key === this.hereKey) return
     this.hereKey = key

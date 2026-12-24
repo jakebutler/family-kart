@@ -6,12 +6,16 @@ import type { GpAtPose } from '../../../../gp/track'
 import type { GpKart } from '../../../../gp/types'
 import { floaters, plasma, plume, times } from '../../effects'
 import { ease, hash } from '../../mesh'
-import { puff, STEAM } from '../../motes'
+import { EMBER, FIRE, puff, SMOKE, STEAM } from '../../motes'
 import { buildBank, MOTE, type MoteSpec } from '../../particles'
 import type { Frame, FxKit, Theme } from '../../theme'
+import { fires } from './beach'
+import { wear } from './gear'
 import { flame } from './launch'
 
 const TAU = Math.PI * 2
+/** Height from which the banks of cloud are out of sight. */
+const CLEAR = 300
 const some = (size: number) => (Math.random() - 0.5) * 2 * size
 const place = (): GpAtPose => ({
   x: 0,
@@ -76,7 +80,13 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
     buildBank(heaps(kit, flights[0], 0.34, 0.56, many), '#ffffff', 0.92),
     buildBank(heaps(kit, flights[1], 0.42, 0.64, many), '#ffe9dc', 0.92),
   ]
+  // Whoever is in orbit sees the clouds that the sky paints on the globe.
+  for (const b of banks)
+    b.onBeforeRender = (_gl, _scene, cam) =>
+      b.geometry.setDrawRange(0, cam.position.y < CLEAR ? Infinity : 0)
   let hung = false
+  /** Air shimmers over fire. Up there is none. */
+  const airless: FxKit = { ...kit, heat() {} }
   const vents = [-1, 1].flatMap((side) =>
     [0, 1, 2].map((i) => {
       const p = place()
@@ -112,7 +122,11 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
     for (const side of [-0.62, 0.62]) {
       const v = tail(k, 1.3, side)
       const size = vacuum ? 0.8 : 0.95
-      plume(kit, at, way, u > 0.9 ? 0.4 : 1, dt, { size, vacuum, v })
+      plume(vacuum ? airless : kit, at, way, u > 0.9 ? 0.4 : 1, dt, {
+        size,
+        vacuum,
+        v,
+      })
     }
     kit.flare(at.x, at.y, at.z, vacuum ? '#8ab4ff' : '#ff9a3a', 13, 0.8)
     if (u < 0.33 || u > 0.58) return
@@ -145,6 +159,44 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
         hung = true
       }
       const { dt } = f
+      wear(karts, launch, landing, f.t)
+      // Sparks and smoke from fires that somebody drives past.
+      for (const o of fires) {
+        if (!karts.some((k) => Math.hypot(k.x - o.x, k.z - o.z) < 60)) continue
+        for (let i = times(9 * o.size * rich, dt); i > 0; i--)
+          motes.add(
+            EMBER,
+            o.x + some(o.size),
+            o.y + 1 + o.size,
+            o.z + some(o.size),
+            some(1),
+            3 + Math.random() * 3,
+            some(1),
+            1,
+          )
+        for (let i = times(7 * o.size * rich, dt); i > 0; i--)
+          motes.add(
+            FIRE,
+            o.x + some(o.size * 0.5),
+            o.y + 0.6,
+            o.z + some(o.size * 0.5),
+            some(0.4),
+            2.6 + o.size,
+            some(0.4),
+            o.size,
+          )
+        for (let i = times(2.5 * rich, dt); i > 0; i--)
+          motes.add(
+            SMOKE,
+            o.x,
+            o.y + 2 + o.size * 1.6,
+            o.z,
+            0.8 + some(0.4),
+            1.6,
+            some(0.4),
+            1 + o.size,
+          )
+      }
       // Steam from the clamps while somebody comes.
       if (karts.some((k) => k.wrapS > S.nose + 40 && k.wrapS < S.lip + 40))
         for (const v of vents)
@@ -162,7 +214,11 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
       if (flame.on > 0) {
         const vacuum = flame.stage === 2
         const size = vacuum ? 3.4 : 5.6
-        plume(kit, flame.at, flame.way, flame.on, dt, { size, vacuum, v: 40 })
+        plume(vacuum ? airless : kit, flame.at, flame.way, flame.on, dt, {
+          size,
+          vacuum,
+          v: 40,
+        })
         const { x, y, z } = flame.at
         kit.flare(x, y, z, vacuum ? '#9ac0ff' : '#ffa04a', 40, 1)
         // On the ground it rolls out to all sides.

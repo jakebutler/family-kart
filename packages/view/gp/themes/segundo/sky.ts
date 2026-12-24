@@ -64,16 +64,18 @@ const space = (lap: number): Partial<LapSky> => ({
   cover: 0,
   rain: 0,
   wet: 0,
-  bloom: 1.25,
-  saturation: 1.12,
+  // Nothing hangs between the lens and the stars.
+  dust: 0,
+  bloom: 1.1,
+  saturation: 1.14,
   lift: '#000000',
   ...[
     {
       sun: '#fff2da',
-      sunPower: 3.1,
-      hemiSky: '#5c6fa8',
+      sunPower: 2.35,
+      hemiSky: '#4f64a4',
       hemiGround: '#6fa2e6',
-      hemiPower: 0.95,
+      hemiPower: 0.85,
       night: 0.5,
       gain: '#ffffff',
     },
@@ -119,7 +121,8 @@ const places: NonNullable<Theme['sky']['places']> = [
       hemiSky: '#6f8fd0',
       hemiGround: '#28355c',
       night: 1,
-      bloom: 1.3,
+      bloom: 1.2,
+      dust: 0,
       fog: '#0a1430',
     },
   },
@@ -133,6 +136,7 @@ const places: NonNullable<Theme['sky']['places']> = [
       hemiSky: '#fff0dc',
       hemiGround: '#c8a888',
       lamps: 1,
+      dust: 0.5,
     },
   },
   {
@@ -272,8 +276,22 @@ const orbit = `
       // The sun's path on the water.
       vec3 h = normalize(sunAt - d);
       globe += uSun * pow(max(0.0, dot(n, h)), 180.0) * (1.0 - land_) * 1.6 * day;
+#ifdef FINE
+      // Weather in three sizes: fronts, heaps and curls.
+      vec2 wind = vec2(uTime * 0.00012, 0.0);
+      float fronts = texture2D(uNoise, p * 1.7 + 0.3).r - 0.5;
+      vec2 swirl = p + vec2(w.y, -w.x) * 0.05;
+      float heap = texture(uSkin, vec3(swirl * 2.6 + wind, CLOUD)).r - 0.5
+        + 0.6 * (texture(uSkin, vec3(swirl * 8.0 + wind, CLOUD)).g - 0.45)
+        + 0.24 * (texture(uSkin, vec3(swirl * 26.0, CLOUD)).b - 0.5);
+      float cloud = smoothstep(-0.02, 0.42, fronts * 0.9 + heap * 1.1);
+      float heap2 = texture(uSkin, vec3(swirl * 2.6 + wind - 0.006, CLOUD)).r - 0.5
+        + 0.6 * (texture(uSkin, vec3(swirl * 8.0 + wind - 0.018, CLOUD)).g - 0.45);
+      float shadow = smoothstep(-0.02, 0.42, fronts * 0.9 + heap2 * 1.1);
+#else
       float cloud = smoothstep(0.02, 0.3, texture2D(uNoise, p * 2.6 + 0.3 + uTime * 0.0002).r - 0.5 + 0.5 * (texture2D(uNoise, p * 11.0).g - 0.5));
       float shadow = smoothstep(0.02, 0.3, texture2D(uNoise, p * 2.6 + 0.296 + uTime * 0.0002).r - 0.5 + 0.5 * (texture2D(uNoise, p * 11.0 - 0.01).g - 0.5));
+#endif
       globe = mix(globe * (1.0 - 0.45 * shadow), vec3(0.86, 0.9, 0.97), cloud * 0.92);
       // Dusk creeps over it, away from the sun.
       float lit_ = smoothstep(-0.16, 0.2, dot(n.xz, low.xz) + 0.06) * day;
@@ -303,16 +321,17 @@ const orbit = `
       sky = seen_;
     } else {
       // The thin blue line, and above it a paler one.
-      float over = gap - 1.0;
-      float thin = b < 0.0 ? 1.0 : 0.0;
+      // Measured in radians above the rim of the globe.
+      float over = asin(clamp(d.y, -1.0, 1.0)) + DIP;
+      float thin = 1.0;
       vec3 rim = mix(vec3(0.2, 0.5, 1.0), vec3(1.0, 0.62, 0.34), pow(side_, 7.0) * 0.8);
-      sky += rim * exp(-over * 95.0) * (0.35 + 1.2 * day * side_) * thin;
-      sky += vec3(0.25, 0.75, 0.5) * exp(-pow((over - 0.032) * 130.0, 2.0)) * 0.12 * thin;
+      sky += rim * exp(-over * 34.0) * (0.35 + 1.2 * day * side_) * thin;
+      sky += vec3(0.25, 0.75, 0.5) * exp(-pow((over - 0.075) * 60.0, 2.0)) * 0.05 * thin;
       if (uNight > 0.6) {
-        float ray = texture2D(uNoise, vec2(az * 26.0 + uTime * 0.004, over * 1.5)).g;
-        float veil = exp(-pow((over - 0.03) * 40.0, 2.0)) * smoothstep(0.35, 0.8, ray);
+        float ray = texture2D(uNoise, vec2(az * 26.0 + uTime * 0.004, over * 0.9)).g;
+        float veil = exp(-pow((over - 0.09) * 15.0, 2.0)) * smoothstep(0.35, 0.8, ray);
         float north_ = smoothstep(0.1, 0.9, -d.z * 0.8 + 0.3);
-        sky += mix(vec3(0.12, 1.0, 0.5), vec3(0.7, 0.25, 1.0), smoothstep(0.02, 0.06, over)) * veil * north_ * (uNight - 0.6) * 2.6 * thin;
+        sky += mix(vec3(0.12, 1.0, 0.5), vec3(0.7, 0.25, 1.0), smoothstep(0.05, 0.16, over)) * veil * north_ * (uNight - 0.6) * 2.6 * thin;
       }
       sky += uSun * smoothstep(0.99968, 0.99982, near_) * 16.0 * (0.4 + 0.6 * day);
     }

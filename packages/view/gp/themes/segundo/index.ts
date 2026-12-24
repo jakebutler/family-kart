@@ -1,3 +1,5 @@
+import { SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { KIND } from '../../mesh'
 import type { Theme } from '../../theme'
 import {
   ground,
@@ -10,6 +12,7 @@ import {
   verge,
   LAWN,
 } from './ground'
+import { beach } from './beach'
 import { cast } from './cast'
 import { debris } from './debris'
 import { fx } from './fx'
@@ -36,9 +39,19 @@ export const segundo: Theme = {
   rooms,
   ground,
   clearings: [],
+  // Boards of five colours, or the planks of the boardwalk.
+  deck: (d) =>
+    d.s0 < S.beach
+      ? {
+          tones: ['#ff7a2f', '#ffc42e', '#1fa7a0', '#ff6fa0'],
+          edge: '#fffaf0',
+          kind: KIND.gloss,
+          bare: true,
+        }
+      : { tones: ['#ffc42e', '#262b34'], edge: '#e5382f', bare: true },
   block: () => true,
   plant() {},
-  build: [terminal, jumbo, runway, ...orbit],
+  build: [terminal, jumbo, runway, ...orbit, beach],
   mag,
   toys: { debris },
   cast,

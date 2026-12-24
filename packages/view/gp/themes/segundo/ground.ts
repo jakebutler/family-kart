@@ -139,7 +139,7 @@ const every = (p: GpSample, m: number) => Math.floor(p.s / m) % 2 === 0
 const chevrons = (p: GpSample, u: number) =>
   (p.s + Math.abs(u) * 5) % 8 < 3.6 ? C.yellow : BLACK
 
-const HULL = ['#dfe4ea', '#d6dce3', '#e6eaef']
+const HULL = ['#8f9cb1', '#8391a7', '#9aa7ba', '#7b899f']
 
 export function look(_track: GpTrack): (p: GpSample) => Look {
   const street: Look = {
@@ -260,7 +260,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
   }
   const hull: Look = {
     kind: KIND.metal,
-    worn: 0.25,
+    worn: 0,
     paint: (p, u) =>
       Math.abs(u) > 0.84
         ? every(p, 4)
@@ -269,7 +269,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
         : Math.abs(u) < 0.08
           ? every(p, 4)
             ? '#7fd6ff'
-            : '#c9d1da'
+            : '#5c6a82'
           : pick(HULL, Math.floor(p.i / 2) * 1.7 + Math.round(u * 3)),
     kerb: () => null,
     line: null,
@@ -286,10 +286,12 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
       u > 0.88
         ? '#ffc860'
         : p.i % 4 === 0
-          ? '#aab4c4'
+          ? '#7f8da3'
           : Math.abs(u - 0.2) < 0.08
-            ? '#9fb0c8'
-            : pick(['#e9edf3', '#dfe5ee'], Math.floor(p.i / 4)),
+            ? '#6f86aa'
+            : Math.abs(u + 0.35) < 0.06
+              ? '#ff9a3d'
+              : pick(['#b9c4d3', '#a9b6c8', '#c4cdd9'], Math.floor(p.i / 4)),
   }
   const solar: Look = {
     ...hull,
@@ -311,8 +313,8 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
       u < 0
         ? pick(['#9ccf7a', '#8cc46c', '#a9d888'], Math.floor(p.i / 2) + k * 1.3)
         : (Math.floor(p.i / 2) + k) % 2
-          ? '#dcebf5'
-          : '#bfd9ea',
+          ? '#a9c6dc'
+          : '#8fb2cf',
   }
   const sand: Look = {
     kind: KIND.sand,

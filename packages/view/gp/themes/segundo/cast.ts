@@ -16,13 +16,17 @@ import { joint } from '../../rig'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
+import { jojoLoaf, nap } from '../../jojo'
 import { gull } from './critters'
 import { between, C } from './draw'
+import { gear } from './gear'
 import { rocket } from './launch'
 import { FLEET, jet } from './planes'
 import * as things from './things'
 
 const TAU = Math.PI * 2
+const cleat = new T.Vector3()
+const ahead = new T.Vector3(0, 0, 1)
 
 const rolling =
   (name: string): Role['play'] =>
@@ -149,6 +153,15 @@ const roles: Record<string, Role> = {
       body.rotation.x = 0.16 + Math.sin(w * 0.7) * 0.12
       body.rotation.y = -p.vLat * 0.14 + hit(f, p) * TAU
       body.position.y = 1.5 + Math.sin(w * 0.9) * 0.16
+      // The line runs from his pack to the rail, wherever he drifts.
+      const line = part(o, 'line')
+      const { x, z } = between0(p)
+      const [c, n] = [Math.cos(p.yaw), Math.sin(p.yaw)]
+      cleat.set(x + c * 11.6, p.y + 0.8, z + n * 11.6)
+      line.position.set(0, 2, 0.5)
+      o.worldToLocal(cleat).sub(line.position)
+      line.scale.z = cleat.length()
+      line.quaternion.setFromUnitVectors(ahead, cleat.normalize())
       for (const [s, arm, leg] of [
         [-1, 'armL', 'legL'],
         [1, 'armR', 'legR'],
@@ -275,6 +288,20 @@ const roles: Record<string, Role> = {
       }
     },
   },
+  wave: {
+    make: things.wave(50),
+    radius: 28,
+    reach: 260,
+    play(o, p) {
+      // The model lies along the road, whatever way it pushes.
+      o.rotation.set(0, -p.yaw + Math.atan2(-5, -15), 0)
+      const water = part(o, 'water')
+      const run = p.active ? 1 - ease(0.55, 1, p.u) : 0.3 * p.warn
+      const up = p.active ? 0.3 + 0.7 * ease(0, 0.3, p.u) : 1
+      water.position.x = 6.5 - 10.5 * run * up
+      water.position.y = -0.12 + 0.14 * Math.min(1, run * 4)
+    },
+  },
   ball: { make: things.volley, radius: 3, reach: 200, play: rolling('ball') },
 }
 
@@ -379,6 +406,31 @@ function between0(p: GpHazardPose) {
   return { x: p.x - c * p.lateral, z: p.z - n * p.lateral }
 }
 
+/** Jojo has found out that nothing is as soft as nothing. */
+function sleeper(stage: Stage, phone: boolean): Show {
+  const a = actor(jojoLoaf, phone, 4)
+  const p = between(stage, SEGUNDO.solar + 34)
+  const lat = 7.3
+  const { root } = a.rig
+  a.at.set(p.x - p.nx * lat, p.y + 4.6, p.z - p.nz * lat)
+  a.reach = 90
+  return {
+    a,
+    play(f) {
+      a.live = true
+      root.position.copy(a.at)
+      root.position.y += Math.sin(f.t * 0.5) * 0.25
+      root.rotation.set(
+        Math.sin(f.t * 0.23) * 0.5 + 0.3,
+        f.t * 0.16,
+        2.6 + Math.sin(f.t * 0.31) * 0.4,
+      )
+      root.scale.setScalar(1.35)
+      nap(root, { mood: 'sleep', t: f.t, dt: f.dt })
+    },
+  }
+}
+
 /** Captain Gil also does docking. He has two wands and strong opinions. */
 function gil(stage: Stage, phone: boolean): Show {
   const a = actor(
@@ -437,7 +489,6 @@ function gil(stage: Stage, phone: boolean): Show {
   }
 }
 
-/** Steam pipes let go and arms swing back when somebody goes up. */
 export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   const big = heavy(phone)
   yield 'jet'
@@ -448,8 +499,12 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   yield 'belts'
   shows.push(gil(stage, phone), rocket(stage, phone))
   yield 'gil'
+  shows.push(sleeper(stage, phone))
+  yield 'jojo'
+  const worn = gear(phone)
+  yield 'gear'
   const base = castRoles(stage.track, phone, roles, {
-    actors: [big.a, ...shows.map((o) => o.a)],
+    actors: [big.a, ...shows.map((o) => o.a), ...worn],
     play(f) {
       for (const o of shows) o.play(f)
     },

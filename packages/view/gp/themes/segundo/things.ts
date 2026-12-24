@@ -2,7 +2,7 @@
 // Models stand on y = 0 and look towards -z, which is the way of the road.
 
 import { PLANTS } from '../../foliage'
-import { type Bag, hash, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { person } from '../../people'
 import { joint } from '../../rig'
 import { ball, hoop, lathe, pipe } from '../../shapes'
@@ -800,6 +800,12 @@ export function astronaut(far: boolean) {
   const n = far ? 10 : 22
   const m = far ? 6 : 14
   const suit = '#f2f4f7'
+  // His lifeline. cast.ts leads it to a cleat on the rail.
+  joint(root, 0, 0, 0, (b) => {
+    b.kind = KIND.gloss
+    b.tube(C.yellow, 0, 0, 0, 0.06, 0, 0, 1, 0.06, far ? 5 : 9)
+    b.kind = KIND.plain
+  }).name = 'line'
   const body = joint(root, 0, 1.5, 0, (b) => {
     b.kind = KIND.fabric
     ball(b, suit, 0, 0.1, 0, 0.62, 0.78, n, m)
@@ -1448,4 +1454,72 @@ export function volley(far: boolean) {
     }
   }).name = 'ball'
   return root
+}
+
+/** The edge of a wave that runs up the sand: glass below, froth on its lip. */
+export function wave(long: number) {
+  return (far: boolean) => {
+    const root = joint(null, 0, 0, 0)
+    joint(root, 0, 0, 0, (b) => {
+      const n = far ? 12 : 46
+      const lip = (u: number) =>
+        Math.sin(u * 17) * 0.55 +
+        Math.sin(u * 43 + 1) * 0.3 +
+        Math.sin(u * 7 + 2) * 0.8
+      const row = (i: number) => {
+        const u = i / n
+        const z = (u - 0.5) * long
+        const x = lip(u) * Math.sin(Math.PI * u) + Math.abs(u - 0.5) ** 3 * 30
+        return { x, z }
+      }
+      const tones = ['#c9efe8', '#8edad2', '#4fbcc0', '#2f9fb0']
+      const outs = [0.5, 2.6, 5.4, 9, 13]
+      const ups = [0.1, 0.16, 0.12, 0.05, -0.3]
+      b.kind = KIND.wet
+      for (let i = 0; i < n; i++) {
+        const [p, q] = [row(i), row(i + 1)]
+        for (let k = 0; k < 4; k++) {
+          const c = ink(tones[k])
+          const at = (e: { x: number; z: number }, j: number) =>
+            b.vert(e.x + outs[j], ups[j], e.z, c)
+          b.quad(at(q, k), at(q, k + 1), at(p, k), at(p, k + 1))
+        }
+      }
+      b.kind = KIND.foam
+      for (let i = 0; i <= n; i++) {
+        const { x, z } = row(i)
+        for (let k = 0; k < (far ? 1 : 3); k++) {
+          const h = hash(i * 3.1 + k * 7.7)
+          b.lump(
+            k ? '#f4fdfb' : '#ffffff',
+            x + k * 0.5 + h * 0.5,
+            0.1,
+            z + (h - 0.5) * 1.4,
+            0.62 - k * 0.12,
+            0.34 - k * 0.07 + h * 0.12,
+            0.8,
+            i + k * 50,
+          )
+        }
+      }
+      // Threads of froth behind the lip.
+      if (!far)
+        for (let i = 0; i < 60; i++) {
+          const h = hash(i * 5.3)
+          const e = row(Math.floor(hash(i * 9.1) * n))
+          b.lump(
+            '#eefaf8',
+            e.x + 1.6 + h * 6,
+            0.14,
+            e.z,
+            0.5 + h * 0.4,
+            0.06,
+            0.16,
+            i,
+          )
+        }
+      b.kind = KIND.plain
+    }).name = 'water'
+    return root
+  }
 }

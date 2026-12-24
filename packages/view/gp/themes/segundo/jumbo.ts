@@ -868,6 +868,14 @@ function* gate(stage: Stage) {
       )
       // Legs down to the apron.
       for (const x of [-half + 1.4, half - 1.4]) {
+        // None in the way of those who drive below.
+        const [gx, gz] = [p.x - p.nx * x, p.z - p.nz * x]
+        const low = stage.track.samples.some(
+          (q) =>
+            q.s < SEGUNDO.xray + 40 &&
+            Math.hypot(q.x - gx, q.z - gz) < q.rightW + 3,
+        )
+        if (low) continue
         b.tube('#aab4c1', x, -0.6, 0, 0.4, x, -6.4, 0, 0.5, far ? 6 : 14)
         b.box('#5b6675', x, -6.1, 0, 1.6, 0.3, 1.6)
       }

@@ -10,8 +10,10 @@ import type { Site, Stage } from '../../stage'
 import type { Theme } from '../../theme'
 import { between, C, hull, loft, type Ring } from './draw'
 
-export const HULL = '#eef1f5'
-const QUILT = ['#e3e8ee', '#d8dee6', '#eceff3']
+export const HULL = '#dde3ea'
+/** Plates of the deck: darker than the hull, so that karts stand out. */
+export const DECK = ['#8f9cb1', '#8391a7', '#9aa7ba', '#7b899f']
+const QUILT = ['#c3ccd8', '#b4bfcd', '#cfd6df']
 const FOIL = '#e6b04c'
 const DARK = '#39424f'
 const LIT = '#ffe9b0'
@@ -638,7 +640,7 @@ function* dish(stage: Stage) {
       const p = between(stage, s)
       const u = ease(s0, s0 + 26, s) * (1 - ease(s1 - 26, s1, s))
       const x = p.rightW + 0.4
-      const y = -p.ny * x + (stageRise(s) ?? 0)
+      const y = -p.ny * x
       return [
         [x + 0.2, y - 0.3],
         [x + 2.6 * u + 0.4, y + 2.2 * u],
@@ -768,8 +770,6 @@ function* dish(stage: Stage) {
     stage.lamp(flat(stage, S.gap + 10 + i * 20, -14), '#9fd0ff', 20, 0.9, 6)
 }
 
-const stageRise = (_s: number) => 0
-
 function* sails(stage: Stage) {
   const mid = (S.dish + S.solar) / 2
   const half = (S.solar - S.dish) / 2
@@ -886,7 +886,6 @@ function* houses(stage: Stage) {
           )
           b.kind = KIND.plain
         })
-    void tone
     yield 'vault'
   }
   // The hull below, and the wall of racks between the two.
@@ -1127,16 +1126,16 @@ export const mag: NonNullable<Theme['mag']> = (ride: GpMag): MagLook => {
     kind: KIND.metal,
     cell: 1.45,
     paint: ({ edge, row, col, d, u }) => {
-      if (edge < 0.9) return row % 4 < 2 ? C.orange : '#f7f4ec'
+      if (edge < 0.9) return row % 4 < 2 ? C.orange : '#dfe5ec'
       if (Math.abs(u) < 0.07) return row % 4 < 2 ? '#7fd6ff' : '#dfe6ee'
       // Skylights: whoever lives inside looks up at the traffic.
       const pane =
         Math.floor(d / 6) % 3 === 1 && Math.abs(Math.abs(u) - 0.5) < 0.2
-      if (pane) return row % 3 ? '#ffe3a0' : '#e8c070'
+      if (pane) return row % 3 ? '#ffc766' : '#8a6a3a'
       if (d > long * 0.46 && d < long * 0.54 && Math.abs(u) < 0.6)
         return (row + col) % 2 ? C.yellow : '#2b313b'
-      return QUILT[
-        Math.floor(hash(Math.floor(row / 3) * 3.7 + Math.floor(col / 2)) * 3)
+      return DECK[
+        Math.floor(hash(Math.floor(row / 3) * 3.7 + Math.floor(col / 2)) * 4)
       ]
     },
     glow: ({ u, d, edge, row }) => {
@@ -1144,7 +1143,7 @@ export const mag: NonNullable<Theme['mag']> = (ride: GpMag): MagLook => {
       if (Math.abs(u) < 0.07) return row % 4 < 2 ? 0.8 : 0.05
       const pane =
         Math.floor(d / 6) % 3 === 1 && Math.abs(Math.abs(u) - 0.5) < 0.2
-      return pane && row % 3 ? 0.6 : 0.03
+      return pane && row % 3 ? 0.35 : 0
     },
     back: ({ row }) => (row % 6 < 3 ? '#c3ccd7' : '#b2bcc9'),
     backKind: KIND.metal,

@@ -277,6 +277,10 @@ function attrAt(s: number): Attr {
   return a
 }
 
+/** Two small ramps: surfboards on the beach, planks at the top of the dunes. */
+const SURF = { s0: DOWN1 + 48, s1: DOWN1 + 56, lat0: -12, lat1: -7 }
+const CREST = { s0: S.dunes - 8, s1: S.dunes, lat0: -3.6, lat1: 3.6 }
+
 const RIDES: GpRide[] = [
   {
     kind: 'cannon',
@@ -865,8 +869,8 @@ export const segundoCourse = buildPlan({
       { s: LEAP0 - 8, length: 8, vy: 8 },
       // Surfboards on the left of the beach, and a boardwalk up to the line:
       // both pay those who dare a stunt.
-      { s: DOWN1 + 50, length: 6, vy: 6.2, lat0: -12, lat1: -7 },
-      { s: S.dunes - 6, length: 7, vy: 5.4, lat0: -3.6, lat1: 3.6 },
+      { s: SURF.s0, length: 8, vy: 6.2, lat0: SURF.lat0, lat1: SURF.lat1 },
+      { s: CREST.s0, length: 8, vy: 5.4, lat0: CREST.lat0, lat1: CREST.lat1 },
     ],
     glide: [],
     updrafts: [],
@@ -889,7 +893,24 @@ export const segundoCourse = buildPlan({
     ],
     water: [],
     falls: [],
-    decks: [],
+    decks: [
+      {
+        ...SURF,
+        rise: [
+          [SURF.s0, 0],
+          [SURF.s1, 1.3],
+        ],
+        rail: false,
+      },
+      {
+        ...CREST,
+        rise: [
+          [CREST.s0, 0],
+          [CREST.s1, 1],
+        ],
+        rail: false,
+      },
+    ],
     blocks: BLOCKS,
     currents: [],
     air: [],
