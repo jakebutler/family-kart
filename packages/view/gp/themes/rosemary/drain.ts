@@ -1,15 +1,15 @@
 // The drain: a rusty pipe that a kart can drive all the way round, and the
 // concrete that leads to it.
 import { onMag, type MagLook } from '../../mag'
-import { type Bag, hash, ink, KIND, noise2 } from '../../mesh'
-import { ball, hoop, lathe, pipe } from '../../shapes'
+import { type Bag, ease, hash, ink, KIND, noise2 } from '../../mesh'
+import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { pick } from '../../course'
-import { prop } from './draw'
+import { pick, sampleAt } from '../../course'
+import { face, halo, prop } from './draw'
 import { R } from './layout'
 import { rubberDuck } from './models'
 import { CONCRETE, CREAM, GOLD, RED, ROYAL } from './palette'
-import { lettering } from './room'
+import { words } from './room'
 
 const { sin, cos, PI, abs, max } = Math
 const [S0, S1] = R.pipe
@@ -100,7 +100,6 @@ function gratings(stage: Stage) {
   for (const s of GRATES)
     onWall(stage, s, TOP - 0.01, (b, far) => {
       b.kind = KIND.steel
-      hoop(b, '#4a4f55', 0, 0, 0, 0.1, 0.1, 0.1, 4)
       const c = '#3f444b'
       for (let k = -3; k <= 3; k++) b.box(c, k * 0.92, 0.32, 0, 0.3, 0.42, 6.6)
       for (const z of [-3.2, -1.1, 1.1, 3.2])
@@ -317,18 +316,18 @@ function finds(stage: Stage) {
       )
     })
   // Paint that was wet in 1987.
-  const words: [number, number, string, string][] = [
+  const paint: [number, number, string, string][] = [
     [822, -9.5, 'ECHO!', '#ffd24a'],
     [842, 10, 'ECHO!', '#ffb84a'],
     [880, 10.5, 'MIND THE DUCK', '#7fd6c4'],
     [912, -10.5, 'NEARLY OUT', '#ff9ad0'],
   ]
-  for (const [s, lat, text, tone] of words)
+  for (const [s, lat, text, tone] of paint)
     onWall(stage, s, lat, (b, far) => {
       if (far) return
       b.glow = 0.3
       const from = b.pos.length
-      lettering(b, text, 0, 0, 0, 1.7, tone, 0.05)
+      words(b, text, 0, 0, 0, 1.7, tone, 0.05)
       // They lie along the wall, to be read on the way past.
       const side = lat > 0 ? 1 : -1
       b.rework(from, (v) =>
@@ -411,7 +410,7 @@ function mouth(stage: Stage) {
       b.box(tone(8), x, H + 0.4, 5, 1.6, 0.8, 11)
     }
     b.kind = KIND.metal
-    hoop(b, '#8c4f2d', 0, mid, 0.5, RAD + 0.55, 0.9, 1.9, far ? 16 : 44)
+    halo(b, '#8c4f2d', 0, mid, 0.5, RAD + 0.55, 0.9, 1.9, far ? 16 : 44)
     b.kind = KIND.steel
     // Bars, bent apart by something in a hurry.
     for (const [x, lean] of [
@@ -437,11 +436,11 @@ function mouth(stage: Stage) {
     b.box(GOLD, 0, H - 1.4, 0.3, 15, 2.6, 0.3)
     b.box('#1d2333', 0, H - 1.4, 0.36, 14.5, 2.1, 0.3)
     b.kind = KIND.plain
-    lettering(b, 'NO KARTS IN DRAIN', 0, H - 1.95, 0.56, 1.15, GOLD, 0.08)
+    words(b, 'NO KARTS IN DRAIN', 0, H - 1.95, 0.56, 1.15, GOLD, 0.08)
     if (far) return
     b.glow = 0.1
-    lettering(b, 'WELL...', -12, 5.4, 0.12, 1.5, '#ff7ac4', 0.05)
-    lettering(b, 'OK', 12.4, 6, 0.12, 2.2, '#46b4ff', 0.05)
+    words(b, 'WELL...', -12, 5.4, 0.12, 1.5, '#ff7ac4', 0.05)
+    words(b, 'OK', 12.4, 6, 0.12, 2.2, '#46b4ff', 0.05)
     b.glow = 0
     // Moss in the corners.
     for (let k = 0; k < 14; k++) {
@@ -459,24 +458,210 @@ function mouth(stage: Stage) {
     }
     b.kind = KIND.plain
   })
-  // Out of the other end, under roots.
-  const q = stage.onRoad(S1 + 1)
-  prop(stage, S1 - 4, q.x, q.y, q.z, q.yaw, (b, far) => {
+}
+
+/** Concrete that runs out into the grass, where the fly balls come down. */
+function apron(stage: Stage) {
+  const { land, track } = stage
+  const LAT = [-32, -26, -20, -15, -10, -5, 0, 5, 10, 15, 20, 26, 32]
+  const [A, Z] = [748, 773]
+  const n = 7
+  const at = (i: number, lat: number) => {
+    const s = A + ((Z - A) * i) / n
+    const p = sampleAt(track, s)
+    const [x, z] = [p.x - p.nx * lat, p.z - p.nz * lat]
+    const side = lat < 0 ? -1 : 1
+    const w = side < 0 ? p.leftW + p.leftShoulder : p.rightW + p.rightShoulder
+    const out = abs(lat) - w
+    const end = sampleAt(track, 772)
+    const bank = land.bank(end, side)
+    // Where the wash begins, its sides stand already.
+    const high =
+      out < 0
+        ? end.y - 0.12
+        : end.y - 0.14 + (bank - end.y) * ease(0, 7, out) - ease(12, 22, out)
+    const u = ease(0, 1, i / n)
+    const wild = land.height(x, z) - (out > 12 ? 0.5 : 0.1) - (i ? 0 : 0.5)
+    return [x, wild + (high - wild) * u, z] as const
+  }
+  stage.plot.at(760).forEach((b, level) => {
+    b.home()
+    for (let i = 0; i < n; i += 1)
+      for (let k = 0; k + 1 < LAT.length; k++) {
+        const wide = abs(LAT[k] + LAT[k + 1]) / 2
+        const grass = wide > 13 || i < 2 + hash(k * 3.1) * 2
+        b.kind = grass ? KIND.leaf : KIND.concrete
+        face(
+          b,
+          pick(grass ? ['#8cb457', '#7fae52', '#97bd5c'] : CONCRETE, i + k * 2),
+          at(i, LAT[k]),
+          at(i, LAT[k + 1]),
+          at(i + 1, LAT[k]),
+          at(i + 1, LAT[k + 1]),
+        )
+      }
+    b.kind = KIND.plain
+    void level
+  })
+}
+
+/** What the town sees of the pipe: rings that end in the dark, and eyes. */
+function dark(stage: Stage) {
+  const p = stage.onRoad(S0 - 2)
+  // It stands with the things that vanish as the karts shrink.
+  prop(stage, 1284, p.x, p.y, p.z, p.yaw, (b, far) => {
+    const n = far ? 14 : 36
+    const rings = [
+      [RAD + 0.4, 0.62],
+      [6.2, 0.42],
+      [5, 0.3],
+      [3.8, 0.2],
+      [2.6, 0.12],
+      [0, 0.05],
+    ]
     b.kind = KIND.metal
-    for (let k = 0; k < (far ? 10 : 26); k++) {
-      const a = (k / (far ? 10 : 26)) * PI * 2
-      const r = RAD + 0.3
-      const long = 0.7 + hash(k * 3.7) * 1.8
-      b.box(
-        pick(RUST, k),
-        cos(a) * r,
-        RAD + sin(a) * r,
-        -long * 0.4,
-        far ? 5 : 2,
-        0.3,
-        long,
-        { z: a + PI / 2 },
+    for (let k = 0; k + 1 < rings.length; k++) {
+      const [r, light] = rings[k]
+      const [q, less] = rings[k + 1]
+      const c = ink(k % 2 ? '#8c4f2d' : '#6b4632')
+      for (let i = 0; i < n; i++) {
+        const [a, e] = [(i / n) * PI * 2, ((i + 1) / n) * PI * 2]
+        const z = -k * 0.25
+        const v = [
+          b.vert(cos(a) * r, RAD + sin(a) * r, z, c, light),
+          b.vert(cos(e) * r, RAD + sin(e) * r, z, c, light),
+          b.vert(cos(a) * q, RAD + sin(a) * q, z - 0.25, c, less),
+          b.vert(cos(e) * q, RAD + sin(e) * q, z - 0.25, c, less),
+        ]
+        b.tri(v[0], v[1], v[3])
+        b.tri(v[0], v[3], v[2])
+      }
+    }
+    b.kind = KIND.plain
+    b.glow = 1
+    for (const [x, y, r] of [
+      [-1.6, 8.4, 0.34],
+      [2.2, 6.6, 0.22],
+      [0.6, 9.6, 0.16],
+    ])
+      for (const d of [-1, 1])
+        ball(
+          b,
+          '#ffe27a',
+          x + d * r * 1.5,
+          y,
+          -0.5,
+          r,
+          undefined,
+          far ? 6 : 14,
+          far ? 4 : 9,
+        )
+    b.glow = 0
+  })
+}
+
+/** The dark room between the mouth and the pipe itself. */
+function chamber(stage: Stage) {
+  const R0 = 12.6
+  const [A, Z] = [S0 - 2.6, 828]
+  const parts = 6
+  const n = 22
+  const ring = (s: number, k: number, r = R0) => {
+    const p = sampleAt(stage.track, s)
+    const a = -0.72 + (k / n) * (PI + 1.44)
+    const [x, y] = [cos(a) * r, RAD + sin(a) * r]
+    return [p.x - p.nx * x, p.y + y, p.z - p.nz * x] as const
+  }
+  for (const b of stage.plot.at(812)) {
+    b.home()
+    b.kind = KIND.concrete
+    for (let i = 0; i < parts; i++) {
+      const [s, e] = [i, i + 1].map((k) => A + ((Z - A) * k) / parts)
+      for (let k = 0; k < n; k++)
+        face(
+          b,
+          pick(['#8f8b82', '#9a968c', '#85817a'], i + Math.floor(k / 4)),
+          ring(s, k),
+          ring(s, k + 1),
+          ring(e, k),
+          ring(e, k + 1),
+          0.62 - 0.05 * i,
+        )
+    }
+    // Its far wall, round the pipe.
+    for (let k = 0; k < n; k++)
+      face(
+        b,
+        '#7f7b73',
+        ring(Z, k),
+        ring(Z, k + 1),
+        ring(Z, k, RAD),
+        ring(Z, k + 1, RAD),
+        0.5,
       )
+    b.kind = KIND.plain
+  }
+  for (const [s, lat, up, c] of [
+    [808, -7, 11, '#ffc27a'],
+    [820, 5, 13, '#ff9a5a'],
+  ] as const) {
+    const l = stage.onRoad(s, lat)
+    stage.lamps.add(l.x, l.y + up, l.z, c, 16, 1.2)
+  }
+}
+
+/** Earth on both sides, where the pipe opens and lets the river out. */
+function banks(stage: Stage) {
+  const { track, land } = stage
+  const [A, Z] = [908, 942]
+  const n = 9
+  const mud = ['#7a5c3c', '#6b5034', '#866644', '#745838']
+  const point = (i: number, side: number, k: number) => {
+    const u = i / n
+    const p = sampleAt(track, A + (Z - A) * u)
+    const end = sampleAt(track, Z)
+    const high = land.bank(end, side) - end.y
+    const own = 10.3 + (end.leftW + end.leftShoulder - 10.3) * u ** 3
+    const wob = (noise2(i * 0.9 + k * 7, side * 3 + k) - 0.5) * 1.6
+    const [out, up] = [
+      [0, -1.2],
+      [1.6 + wob, high * 0.24],
+      [3.4 + wob, high * 0.62],
+      [5.6 + wob, high],
+      [11, high + 1.2],
+      [20, high + 0.4],
+    ][k]
+    const lat = side * (own + out)
+    return [p.x - p.nx * lat, p.y + up, p.z - p.nz * lat] as const
+  }
+  for (let i = 0; i < n; i++)
+    stage.plot.at(A + ((Z - A) * i) / n).forEach((b) => {
+      b.home()
+      for (const side of [-1, 1])
+        for (let k = 0; k < 5; k++) {
+          b.kind = k < 3 ? KIND.dirt : KIND.lawn
+          const [a, c] = side > 0 ? [k, k + 1] : [k + 1, k]
+          face(
+            b,
+            k < 3 ? pick(mud, i + k * 3) : k === 3 ? '#5f8a34' : '#547d2e',
+            point(i, side, a),
+            point(i, side, c),
+            point(i + 1, side, a),
+            point(i + 1, side, c),
+          )
+        }
+      b.kind = KIND.plain
+    })
+  // The wall that the pipe comes out of, for whoever looks back.
+  const p = stage.onRoad(A + 2)
+  prop(stage, A + 2, p.x, p.y, p.z, p.yaw, (b) => {
+    b.kind = KIND.dirt
+    const m = 24
+    for (let k = 0; k < m; k++) {
+      const [a, e] = [(k / m) * PI * 2, ((k + 1) / m) * PI * 2]
+      const at = (t: number, r: number) =>
+        [cos(t) * r, RAD + sin(t) * r, 0] as const
+      face(b, pick(mud, k), at(a, RAD), at(e, RAD), at(a, 19), at(e, 19), 0.9)
     }
     b.kind = KIND.plain
   })
@@ -493,7 +678,12 @@ function lost(stage: Stage) {
 
 export function* drain(stage: Stage): Generator<string, void> {
   mouth(stage)
+  apron(stage)
+  dark(stage)
   yield 'mouth of the drain'
+  chamber(stage)
+  banks(stage)
+  yield 'chamber of the drain'
   gratings(stage)
   holes(stage)
   yield 'gratings'

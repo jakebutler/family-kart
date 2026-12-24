@@ -31,8 +31,12 @@ const BESIDE: [s: number, left: number, right: number][] = [
   [640, -0.5, -0.5],
   [766, -0.4, -0.4],
   [780, 5, 5],
-  [800, 9, 9],
-  [940, 14, 13],
+  [804, 9, 9],
+  // The pipe lies free: whoever is in it sees nothing else.
+  [812, -2, -2],
+  [936, -2, -2],
+  [942, 13, 12],
+  [946, 13, 12],
   [958, 9, 8],
   [1000, 8, 9.5],
   [1040, 7, 6],
@@ -42,6 +46,7 @@ const BESIDE: [s: number, left: number, right: number][] = [
   [1216, 0, 0],
   [1330, 0, 0],
   [1356, -7, -7],
+  [1364, -8, -8],
 ]
 
 const keysOf = (k: 1 | 2): Keys => {
@@ -98,11 +103,15 @@ export const land: Theme['land'] = {
       weight += w
     }
     const roll = noise2(x / 46 + 3, z / 46 + 9) * 5
-    return (
+    const high =
       sum / weight +
       roll * ease(0, 60, out) +
       Math.min(58, out * 0.4) * (0.6 + noise2(x / 60 + 1, z / 60) * 0.7)
-    )
+    // Behind the chimney the hill makes way for the shaft.
+    const back = Math.max(0, z - 68, 30 - z)
+    const free = 1 - ease(13, 24, Math.hypot(x, back))
+    const pit = Math.min(high, 8 - (66 - z) * 0.33)
+    return high + (pit - high) * free
   },
 }
 

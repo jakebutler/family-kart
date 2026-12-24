@@ -5,10 +5,10 @@ import { PLANTS } from '../../foliage'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import type { Model } from '../../clones'
 import { person } from '../../people'
-import { ball, hang, hoop, lathe, pipe } from '../../shapes'
+import { ball, hang, lathe, pipe } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { bunting, car, type CarLook, stall } from '../../town'
-import { face, patch, prop, sheet } from './draw'
+import { face, halo, patch, prop, sheet } from './draw'
 import { R } from './layout'
 import { baseball, crooked } from './models'
 import {
@@ -22,7 +22,7 @@ import {
   ROYAL,
   STEEL,
 } from './palette'
-import { lettering, star } from './room'
+import { words, star } from './room'
 import { KIN } from './row'
 
 const { sin, cos, PI, max, min } = Math
@@ -86,7 +86,7 @@ function bay(b: Bag, far: boolean, k: number, home: boolean) {
   b.box('#dfe5ea', 0, 1.27, 0.35, BAY, 0.08, 0.32)
   b.kind = KIND.plain
   const size = min(0.78, ((BAY - 1) / (text.length * 6 - 1)) * 5)
-  lettering(b, text, 0, 0.62 - size / 2, 0.5, size, tone, 0.06)
+  words(b, text, 0, 0.62 - size / 2, 0.5, size, tone, 0.06)
   // Steps of concrete.
   b.kind = KIND.concrete
   b.box('#b9b5aa', 0, 0.75, -0.4, BAY, 2.5, 0.3)
@@ -252,7 +252,7 @@ function floodlight(b: Bag, far: boolean) {
         ball(b, '#fff6da', x, y, z + 0.05, 0.62, 0.62, 12, 6)
         b.glow = 0
         b.kind = KIND.steel
-        hoop(b, '#dfe5ea', x, y, z + 0.1, 0.68, 0.1, 0.4, 14)
+        halo(b, '#dfe5ea', x, y, z + 0.1, 0.68, 0.1, 0.4, 14)
         b.kind = KIND.bulb
       }
     }
@@ -318,7 +318,7 @@ function gate(stage: Stage) {
       b.kind = KIND.bulb
       b.glow = 1
       b.phase = 0.2
-      lettering(
+      words(
         b,
         c,
         x,
@@ -484,8 +484,8 @@ function base(stage: Stage, s: number, n: number) {
       ],
       far ? 6 : 20,
     )
-    lettering(b, String(n), 1.9, y - 0.8, -0.5, 1.6, '#ffffff', 0.12)
-    lettering(b, String(n), -1.9 + 3.8, y - 0.8, -0.5, 1.6, '#ffffff', 0.12)
+    words(b, String(n), 1.9, y - 0.8, -0.5, 1.6, '#ffffff', 0.12)
+    words(b, String(n), -1.9 + 3.8, y - 0.8, -0.5, 1.6, '#ffffff', 0.12)
     b.kind = KIND.plain
     if (!far)
       person(b, n * 17.3, {
@@ -502,7 +502,7 @@ function base(stage: Stage, s: number, n: number) {
 
 /** The outfield wall, with holes for those who have no ticket. */
 function outfield(stage: Stage) {
-  const words = [
+  const jokes = [
     'HIT IT HERE',
     'WIN A HAM',
     'GOPHERS 25',
@@ -518,7 +518,7 @@ function outfield(stage: Stage) {
     const z = (p.z + q.z) / 2
     const long = Math.hypot(q.x - p.x, q.z - p.z) + 0.1
     const yaw = Math.atan2(q.z - p.z, q.x - p.x)
-    const word = words[k % words.length]
+    const word = jokes[k % jokes.length]
     const tone = ['#1d5c46', '#1d5c46', ROYAL, '#1d5c46', RED][k % 5]
     const i = k
     prop(stage, s + 4, x, p.y - 0.3, z, yaw + PI, (b, far) => {
@@ -528,7 +528,7 @@ function outfield(stage: Stage) {
       b.box(GOLD, 0, 4.2, 0, long, 0.34, 0.6)
       b.kind = KIND.plain
       const size = min(1.7, ((long - 1) / (word.length * 6 - 1)) * 5)
-      lettering(b, word, 0, 2.3 - size / 2, 0.24, size, CREAM, 0.08)
+      words(b, word, 0, 2.3 - size / 2, 0.24, size, CREAM, 0.08)
       if (!far)
         // Faces over the top, and an ice cream.
         for (let j = 0; j < 7; j++) {
@@ -849,7 +849,7 @@ function bleachers(stage: Stage) {
       b.kind = KIND.gloss
       b.box(ROYAL, 0, 0.9, 0.9, 10.9, 1.4, 0.24)
       b.kind = KIND.plain
-      lettering(
+      words(
         b,
         ['DUCK!', 'HERE', 'IT', 'COMES', 'AGAIN'][k + 2],
         0,
@@ -954,8 +954,8 @@ function carpark(stage: Stage) {
     for (const x of [-4.4, 4.4]) b.box('#7d5233', x, 2.4, 0, 0.5, 5, 0.5)
     b.box('#fff3dc', 0, 4.4, 0, 10.4, 3.4, 0.3)
     b.kind = KIND.plain
-    lettering(b, 'PARK HERE', 0, 4.7, 0.2, 0.95, RED, 0.08)
-    lettering(b, 'AT YOUR OWN RISK', 0, 3.3, 0.2, 0.62, INK, 0.06)
+    words(b, 'PARK HERE', 0, 4.7, 0.2, 0.95, RED, 0.08)
+    words(b, 'AT YOUR OWN RISK', 0, 3.3, 0.2, 0.62, INK, 0.06)
     void far
   })
   const h = spot(52, -10)

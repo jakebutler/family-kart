@@ -1,5 +1,6 @@
 import { put, sampleAt } from '../../course'
 import { type Bag, ink, KIND } from '../../mesh'
+import { hoop } from '../../shapes'
 import { deckRise } from '../../../../gp/track'
 import type { Draw, Stage } from '../../stage'
 
@@ -23,6 +24,23 @@ export function prop(
     b.kind = KIND.plain
     b.glow = b.sway = b.cheer = b.wet = 0
   })
+}
+
+/** An upright ring that looks at you: its axle runs along z. */
+export function halo(
+  b: Bag,
+  color: string,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  thick: number,
+  wide: number,
+  sides = 12,
+) {
+  const from = b.pos.length
+  hoop(b, color, 0, 0, 0, r, thick, wide, sides)
+  b.rework(from, (v) => v.set(x - v.z, y + v.y, z + v.x))
 }
 
 /** The same, but only seen from near by. */

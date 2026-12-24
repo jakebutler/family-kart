@@ -4,11 +4,11 @@ import { pick, sampleAt } from '../../course'
 import { PLANTS } from '../../foliage'
 import { type Bag, ease, hash, ink, KIND, noise2 } from '../../mesh'
 import { figure, person } from '../../people'
-import { ball, hang, hoop, lathe, pipe, plate } from '../../shapes'
+import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { car, stringLights, umbrella } from '../../town'
 import { FLOW, type Sheet } from '../../water'
-import { face, prop, runner, trinket } from './draw'
+import { face, halo, prop, runner, trinket } from './draw'
 import { R } from './layout'
 import { crooked, glazing } from './models'
 import {
@@ -22,7 +22,7 @@ import {
   STEEL,
   TERRACOTTA,
 } from './palette'
-import { gift, lettering } from './room'
+import { gift, words } from './room'
 import { flamingo, KIN, rosemary, villa } from './row'
 
 const { sin, cos, PI, abs, min, max } = Math
@@ -122,7 +122,7 @@ function pool(stage: Stage) {
     const mark = (text: string, z: number) => {
       for (const q of [-1, 1]) {
         const from = b.pos.length
-        lettering(b, text, 0, -0.3, 0, 0.62, NAVY, 0.03)
+        words(b, text, 0, -0.3, 0, 0.62, NAVY, 0.03)
         b.rework(from, (v) =>
           v.set(q * (half + 0.55) + q * v.y, 0.7 + v.z, z - q * v.x),
         )
@@ -211,11 +211,11 @@ function board(stage: Stage) {
       b.kind = KIND.plain
       if (far) return
       if (lat < 0) {
-        lettering(b, 'NO RUNNING', 0, 3.9, 0.3, 0.52, RED, 0.04)
-        lettering(b, 'KARTS OK', 0, 3, 0.3, 0.52, INK, 0.04)
+        words(b, 'NO RUNNING', 0, 3.9, 0.3, 0.52, RED, 0.04)
+        words(b, 'KARTS OK', 0, 3, 0.3, 0.52, INK, 0.04)
       } else {
-        lettering(b, 'LAST ONE IN', 0, 3.9, 0.3, 0.46, ROYAL, 0.04)
-        lettering(b, 'IS A SPROUT', 0, 3, 0.3, 0.46, '#2f8a3e', 0.04)
+        words(b, 'LAST ONE IN', 0, 3.9, 0.3, 0.46, ROYAL, 0.04)
+        words(b, 'IS A SPROUT', 0, 3, 0.3, 0.46, '#2f8a3e', 0.04)
       }
     })
   }
@@ -237,7 +237,7 @@ function judges(stage: Stage) {
       b.kind = KIND.fabric
       b.box(ROYAL, 0, 0.36, 1.62, 12, 1.1, 0.08)
       b.kind = KIND.plain
-      if (!far) lettering(b, 'CANNONBALL JUDGES', 0, 0.14, 1.7, 0.5, GOLD, 0.04)
+      if (!far) words(b, 'CANNONBALL JUDGES', 0, 0.14, 1.7, 0.5, GOLD, 0.04)
       const cards: [string, string, string][] = [
         ['emerson', '10', '#ffc531'],
         ['eliza', '10', '#ff7fb0'],
@@ -266,7 +266,7 @@ function judges(stage: Stage) {
         b.box('#fffaf0', x, 3.42, 0.42, 2, 1.4, 0.08)
         b.kind = KIND.plain
         if (!far)
-          lettering(
+          words(
             b,
             mark,
             x,
@@ -417,9 +417,9 @@ function patio(stage: Stage) {
       b.box('#5d3c22', 0, 4.4, -0.9, 6.6, 1.5, 0.2)
       b.kind = KIND.plain
       if (far) return
-      lettering(b, "JED'S GRILL", 0, 4.5, -0.76, 0.6, GOLD, 0.05)
-      lettering(b, 'MEDIUM RARE OR', 0, 4.08, -0.76, 0.21, CREAM, 0.03)
-      lettering(b, 'MEDIUM ACCIDENT', 0, 3.78, -0.76, 0.21, CREAM, 0.03)
+      words(b, "JED'S GRILL", 0, 4.5, -0.76, 0.6, GOLD, 0.05)
+      words(b, 'MEDIUM RARE OR', 0, 4.08, -0.76, 0.21, CREAM, 0.03)
+      words(b, 'MEDIUM ACCIDENT', 0, 3.78, -0.76, 0.21, CREAM, 0.03)
     },
     1.35,
   )
@@ -535,7 +535,7 @@ function wing(b: Bag, far: boolean, side: number) {
   glazing(b, far, 4.4, 3.1, 0.1, 4.4, 3.4)
   b.kind = KIND.gloss
   const n = far ? 8 : 26
-  hoop(b, CHALK, 0, yE + 2.6, 0.2, 1.7, 0.4, 0.3, n)
+  halo(b, CHALK, 0, yE + 2.6, 0.2, 1.7, 0.4, 0.3, n)
   b.kind = KIND.glass
   b.phase = 0.4
   const from = b.pos.length
@@ -715,9 +715,9 @@ function chimney(b: Bag, far: boolean) {
   b.kind = KIND.wood
   b.box('#5d3c22', 0, high - 4.4, 0.5, 15.6, 3.3, 0.34)
   b.kind = KIND.plain
-  lettering(b, "SANTA'S WAY IN", 0, high - 4.6, 0.72, 1.12, '#fff3dc', 0.1)
+  words(b, "SANTA'S WAY IN", 0, high - 4.6, 0.72, 1.12, '#fff3dc', 0.1)
   if (!far)
-    lettering(b, 'KARTS: MIND THE SOOT', 0, high - 5.76, 0.72, 0.5, GOLD, 0.06)
+    words(b, 'KARTS: MIND THE SOOT', 0, high - 5.76, 0.72, 0.5, GOLD, 0.06)
   b.kind = KIND.bulb
   const m = far ? 12 : 34
   for (let k = 0; k <= m; k++) {
@@ -808,7 +808,7 @@ function sleigh(b: Bag, far: boolean) {
   b.kind = KIND.cardboard
   b.box('#fff27a', 0, 1.6, 2.86, 0.9, 0.6, 0.04)
   b.kind = KIND.plain
-  lettering(b, 'NO PARKING', 0, 1.62, 2.9, 0.09, RED, 0.01)
+  words(b, 'NO PARKING', 0, 1.62, 2.9, 0.09, RED, 0.01)
 }
 
 /** A deer made of wire and lamps, as every front lawn has one. */
@@ -882,10 +882,10 @@ function house(stage: Stage) {
       b.tube(CHALK, x, 0, 2.6, 0.32, x, 6.6, 2.6, 0.28, far ? 6 : 14)
     b.box('#2f8f83', 0, 2.5, -5.6, 3.2, 5, 0.2)
     b.kind = KIND.leaf
-    hoop(b, '#2a8a4a', 0, 3.4, -5.3, 1, 0.36, 0.36, far ? 8 : 20)
+    halo(b, '#2a8a4a', 0, 3.4, -5.3, 1, 0.36, 0.36, far ? 8 : 20)
     b.kind = KIND.plain
     if (far) return
-    lettering(b, 'USE CHIMNEY', 0, 1.2, -5.42, 0.36, GOLD, 0.04)
+    words(b, 'USE CHIMNEY', 0, 1.2, -5.42, 0.36, GOLD, 0.04)
     crooked(b, false, -9.4, 9.4, 6.3, 2.9, 8, 0.2)
   })
   // Tiles beside the road on the porch roof, with a rail of candy canes.
@@ -1010,7 +1010,7 @@ function shaft(stage: Stage) {
         const roof = roofAt(o.s)
         const u = k / n
         const e = u * PI
-        const x = u === 0 ? half : u === 1 ? -half : cos(e) ** 0.999 * half
+        const x = u === 0 ? half : u === 1 ? -half : cos(e) * half
         const y = u === 0 || u === 1 ? roof - 5.4 : roof - 5.4 + sin(e) * 5.4
         return [o.x + x, o.y + y, o.z] as const
       }

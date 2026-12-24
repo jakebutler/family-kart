@@ -19,7 +19,7 @@ import {
   TOADSTOOL,
 } from './jungle'
 import { CREAM, INK, RED, ROYAL, STEEL, TERRACOTTA } from './palette'
-import { lettering } from './room'
+import { words } from './room'
 
 const { sin, cos, PI, abs, sqrt, min, max } = Math
 
@@ -130,11 +130,10 @@ function can(b: Bag, far: boolean) {
   )
   b.kind = KIND.steel
   b.box('#c4ccd4', -0.42, 5.4, 0, 1, 0.08, 0.56)
-  hoop(b, '#c4ccd4', -0.6, 5.42, 0, 0.3, 0.1, 0.1, 14)
   b.kind = KIND.plain
   if (!far) {
     const at = b.pos.length
-    lettering(b, 'FIZZ', 0, 0, 0, 1.5, CREAM, 0.05)
+    words(b, 'FIZZ', 0, 0, 0, 1.5, CREAM, 0.05)
     // Printed round the can, to be read when it lies.
     b.rework(at, (v) => {
       const e = v.y / 1.5 - 0.5
@@ -424,9 +423,9 @@ function note(b: Bag, far: boolean) {
   b.box('#e8f0f2', 0, 9.6, 0.42, 3, 0.9, 0.06, { z: 0.06 })
   b.kind = KIND.plain
   if (far) return
-  lettering(b, 'JED,', -2.4, 7.9, 0.42, 0.95, INK, 0.05)
-  lettering(b, 'THE LAWN?', 0, 6.3, 0.42, 0.98, INK, 0.05)
-  lettering(b, 'THERESA', 1.2, 4.2, 0.42, 0.62, RED, 0.05)
+  words(b, 'JED,', -2.4, 7.9, 0.42, 0.95, INK, 0.05)
+  words(b, 'THE LAWN?', 0, 6.3, 0.42, 0.98, INK, 0.05)
+  words(b, 'THERESA', 1.2, 4.2, 0.42, 0.62, RED, 0.05)
 }
 
 /** A lost golf ball, a match, a button: the furniture of the undergrowth. */
@@ -536,7 +535,7 @@ function mound(stage: Stage) {
     b.kind = KIND.cardboard
     b.box('#f3dcae', 5.2, 5, 1.6, 5, 2, 0.2, { z: 0.06 })
     b.kind = KIND.plain
-    if (!far) lettering(b, 'NOT IN', 5.2, 4.6, 1.75, 0.8, INK, 0.05)
+    if (!far) words(b, 'NOT IN', 5.2, 4.6, 1.75, 0.8, INK, 0.05)
   })
 }
 

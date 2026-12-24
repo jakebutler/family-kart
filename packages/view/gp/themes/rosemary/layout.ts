@@ -38,9 +38,9 @@ export const ROOMS: readonly Room[] = [
   { s0: 214, s1: 800, sees: TOWN },
   { s0: 800, s1: 914, sees: [[761, 959]] },
   { s0: 914, s1: R.lawn[1], sees: [GARDEN] },
-  { s0: R.lawn[1], s1: 1386, sees: TOWN },
+  { s0: R.lawn[1], s1: 1380, sees: TOWN },
   {
-    s0: 1386,
+    s0: 1380,
     s1: LAP,
     sees: [
       [1361, LAP],

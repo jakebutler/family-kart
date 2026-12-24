@@ -3,11 +3,11 @@
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import type { Model } from '../../clones'
 import { PLANTS } from '../../foliage'
-import { ball, hang, hoop, lathe, pipe, plate } from '../../shapes'
+import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { TABLE_TOP } from '../../../../gp/courses/rosemary'
 import { type Draw } from '../../stage'
-import { face, prop, runner, sheet } from './draw'
+import { face, halo, prop, runner, sheet } from './draw'
 import { R, ROOM, roomSpot } from './layout'
 import { strokes, width } from './letters'
 import { CHALK, CREAM, DARK_WOOD, GOLD, INK, RED, ROYAL, WOOD } from './palette'
@@ -63,6 +63,18 @@ export function lettering(
     ),
   )
 }
+
+/** The same, `high` metres from top to bottom. */
+export const words = (
+  b: Bag,
+  text: string,
+  x: number,
+  y: number,
+  z: number,
+  high: number,
+  color: string,
+  deep = 0.1,
+) => lettering(b, text, x, y, z, high / 5, color, deep)
 
 // ---- The box ----------------------------------------------------------------
 
@@ -1479,7 +1491,7 @@ function wreath(
 ) {
   const n = far ? 0 : 26
   b.kind = KIND.leaf
-  hoop(b, PINE, x, y, z, r, 0.5, 0.5, far ? 10 : 24)
+  halo(b, PINE, x, y, z, r, 0.5, 0.5, far ? 10 : 24)
   b.kind = KIND.plain
   for (let i = 0; i < n; i++) {
     const a = (i / n) * PI * 2

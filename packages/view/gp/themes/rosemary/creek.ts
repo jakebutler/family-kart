@@ -22,7 +22,7 @@ import {
 } from './jungle'
 import { R } from './layout'
 import { INK, RED } from './palette'
-import { lettering } from './room'
+import { words } from './room'
 
 const { sin, cos, PI, abs, max, min } = Math
 const [C0, C1] = [942, 1057]
@@ -575,8 +575,8 @@ function paperBoat(b: Bag, far: boolean) {
   // Print: a headline, columns, a picture of somebody who won.
   for (const s of [-1, 1]) {
     const from = b.pos.length
-    lettering(b, 'THE DAILY GOPHER', 0, 1.62, 0, 0.26, INK, 0.02)
-    lettering(b, 'JED ASLEEP AT WHEEL', 0, 1.24, 0, 0.2, INK, 0.02)
+    words(b, 'THE DAILY GOPHER', 0, 1.62, 0, 0.26, INK, 0.02)
+    words(b, 'JED ASLEEP AT WHEEL', 0, 1.24, 0, 0.2, INK, 0.02)
     for (let k = 0; k < 9; k++)
       b.box(
         '#8a8578',
@@ -701,8 +701,8 @@ function banks(stage: Stage) {
       b.box('#f3dcae', 0, 5.6, 0.3, 8.4, 3.6, 0.3)
       b.kind = KIND.plain
       if (far) return
-      lettering(b, 'MIGHTY RIVER', 0, 6, 0.5, 0.72, '#1f6fae', 0.06)
-      lettering(b, 'DEPTH: 1 INCH', 0, 4.6, 0.5, 0.56, INK, 0.05)
+      words(b, 'MIGHTY RIVER', 0, 6, 0.5, 0.72, '#1f6fae', 0.06)
+      words(b, 'DEPTH: 1 INCH', 0, 4.6, 0.5, 0.56, INK, 0.05)
     },
   )
   const mush = (s: number, lat: number, size: number, hue: string) => {

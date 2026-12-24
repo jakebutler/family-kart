@@ -2,12 +2,12 @@
 // and a street party that got out of hand.
 import { person, type PersonOpts } from '../../people'
 import { type Bag, hash, KIND } from '../../mesh'
-import { ball, hang, hoop, lathe, pipe, plate } from '../../shapes'
+import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import { PLANTS } from '../../foliage'
 import { type Draw, Grove, type Stage } from '../../stage'
 import { bunting, car, type CarLook } from '../../town'
 import { sampleAt, put } from '../../course'
-import { face, patch, prop, sheet } from './draw'
+import { face, halo, patch, prop, sheet } from './draw'
 import { R } from './layout'
 import { lettering, star } from './room'
 import { crooked, glazing, hip } from './models'
@@ -94,28 +94,28 @@ function tunnel(stage: Stage) {
         face(
           b,
           c,
+          at(a, -half, high),
           at(a, -half, -0.4),
-          at(a, -half, high),
+          at(e, -half, high),
           at(e, -half, -0.4),
-          at(e, -half, high),
           0.94,
         )
         face(
           b,
           c,
-          at(a, half, high),
           at(a, half, -0.4),
-          at(e, half, high),
+          at(a, half, high),
           at(e, half, -0.4),
+          at(e, half, high),
           0.94,
         )
         face(
           b,
           c,
-          at(a, -half, high),
           at(a, half, high),
-          at(e, -half, high),
+          at(a, -half, high),
           at(e, half, high),
+          at(e, -half, high),
           0.86,
         )
       }
@@ -149,7 +149,7 @@ function tunnel(stage: Stage) {
     draw: (b: Bag, far: boolean) => void,
   ) => {
     const p = stage.onRoad(s, side * (half - 0.06))
-    prop(stage, s, p.x, p.y + up, p.z, p.yaw - (side * PI) / 2, draw)
+    prop(stage, s, p.x, p.y + up, p.z, p.yaw + (side * PI) / 2, draw)
   }
   const holes: [number, number, number, number][] = [
     [197, -1, 5.6, 0.9],
@@ -391,9 +391,9 @@ function garage(stage: Stage) {
   prop(stage, 232, ring.x, ring.y + RING.up, ring.z, ring.yaw, (b, far) => {
     const n = far ? 20 : 56
     b.kind = KIND.steel
-    hoop(b, '#5b6674', 0, 0, 0, RING.r, 1.1, 2.2, n)
+    halo(b, '#5b6674', 0, 0, 0, RING.r, 1.1, 2.2, n)
     b.kind = KIND.gloss
-    hoop(b, '#ff8a2e', 0, 0, 1.2, RING.r, 0.7, 0.3, n)
+    halo(b, '#ff8a2e', 0, 0, 1.2, RING.r, 0.7, 0.3, n)
     b.kind = KIND.steel
     // Copper wound round it, and lamps between the windings.
     const parts = 16
@@ -450,7 +450,7 @@ function garage(stage: Stage) {
     const c = stage.onRoad(230.5, side * 13.2)
     prop(stage, 232, c.x, c.y, c.z, c.yaw, coil)
     const d = stage.onRoad(237, side * 15)
-    prop(stage, 232, d.x, d.y, d.z, d.yaw - (side * PI) / 2, (b, far) => {
+    prop(stage, 232, d.x, d.y, d.z, d.yaw + (side * PI) / 2, (b, far) => {
       // A bench with everything on it.
       b.kind = KIND.planks
       b.box('#a8703f', 0, 1.1, 1, 6, 0.24, 1.9)

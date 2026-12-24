@@ -2,7 +2,7 @@
 // height of the plant: stamps make them ten to twenty metres tall.
 import type { Model } from '../../stamps'
 import { type Bag, hash, ink, KIND, noise2 } from '../../mesh'
-import { ball, hoop, lathe, pipe } from '../../shapes'
+import { ball, lathe, pipe } from '../../shapes'
 
 const { sin, cos, PI, abs, sqrt, max, min } = Math
 const WHITE = ink('#ffffff').clone()
@@ -832,5 +832,4 @@ export function puddle(b: Bag, r: number) {
     30,
   )
   b.kind = KIND.plain
-  hoop(b, '#6b5034', 0, 0.02, 0, r, 0.1, 0.1, 30)
 }
