@@ -72,7 +72,7 @@ export function mat(b: Bag, far: boolean, r: number, tones: readonly string[]) {
       const y = 0.05
       const at = (q: number, a: number) =>
         b.vert(Math.cos(a) * q, y, Math.sin(a) * q, c, k)
-      b.quad(at(r0, a1), at(r0, a0), at(r1, a1), at(r1, a0))
+      b.quad(at(r0, a0), at(r0, a1), at(r1, a0), at(r1, a1))
     }
   }
 }
