@@ -505,6 +505,10 @@ export type GpKart = {
   stats: GpStats
   cloakTicks?: number
   leapTicks?: number
+  /** Ticks for which a salmon still carries this kart. */
+  carry?: number
+  /** Ticks since this kart turned away from the road, with steering help. */
+  astray?: number
   hopCool?: number
   launched?: number
   ringMask?: number

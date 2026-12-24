@@ -31,6 +31,7 @@ import { resize, smallIndex } from './rides/small'
 import { setGpTrack, gpTrack } from './session'
 import { statsFor } from './stats'
 import { at, groundHeight } from './track'
+import { carry, pickUp, turnBack } from './together'
 import { clampTune, defaultTune } from './tune'
 import type {
   GpClass,
@@ -43,6 +44,7 @@ import type {
 
 const REST: Input = { steer: 0, brake: false, gas: false }
 const seatOrder = [0, 1, 2, 3]
+const KNOCKED = ['spin', 'squash', 'rescue']
 let bound: GpTrack | null = null
 
 export function blankProj(id: number): GpProjectile {
@@ -450,6 +452,7 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
 
   if (gp.flow !== 'race') return
 
+  inputs = carry(race, inputs)
   // Everybody on a mag road goes to its flat copy until the step is over.
   unroll(track, gp, tick)
   const roads = chartsOf(track)?.list ?? [track]
@@ -463,8 +466,11 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     const input = inputs.get(legacy.seat) ?? REST
     const road = chartOf(track, k)
     const hit = projectKart(road, k)
+    turnBack(gp, k, hit)
+    const was = k.mode
     fillDrive(road, gp, k, input, hit, poses[k.flat?.c ?? 0])
     stepKartPhysics(road, gp, k, tick, legacy)
+    if (was !== k.mode && KNOCKED.includes(was)) pickUp(gp, k)
     landTrick(gp, k, tick)
     stepCorner(road, gp, k, ownBrake[k.seat], tick)
     useItem(race, k.seat, !!input.itemHold, !!input.use)

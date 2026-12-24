@@ -21,6 +21,7 @@ import {
   waterLevel,
   wrapPi,
 } from './physics'
+import { FAR_ROLL, isFar, startCarry } from './together'
 import { rideOf } from './rides'
 import { chartOf, handBack, lend, share, twice } from './rides/mag'
 import { cableAt } from './rides/rail'
@@ -199,12 +200,13 @@ function fillWeights(
   seats: number,
   lap: number,
   firstRow: boolean,
+  far: boolean,
 ) {
   const col = tableCol(place, seats)
   let sum = 0
   for (let i = 0; i < ROLL.length; i++) {
     const id = ROLL[i][0]
-    let w = ROLL[i][col + 1] as number
+    let w = far ? (FAR_ROLL[id] ?? 0) : (ROLL[i][col + 1] as number)
     if (firstRow && lap <= 1 && place <= 2 && (id === 'jay' || id === 'star'))
       w = 0
     weights[i] = w
@@ -227,7 +229,13 @@ export function rollGpItem(
   const gp = race.gp as GpState
   const place = racePlace(race, seat)
   const firstRow = boxId >= 0 && boxId < 4
-  const sum = fillWeights(place, gp.karts.length, lap, firstRow)
+  const sum = fillWeights(
+    place,
+    gp.karts.length,
+    lap,
+    firstRow,
+    isFar(race, seat),
+  )
   const channel = GpChannel.itemRoll + boxId * 19 + lap * 131 + pickups * 1009
   const u = gpSample(race.seed, seat, channel) * sum
   let acc = 0
@@ -505,6 +513,7 @@ function fireItem(race: Race, track: GpTrack, k: GpKart, tick: number) {
     dropHeld(k)
     pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf('salmon'))
     pushEvent(gp, tick, 'leap', k.seat, tune.salmonLeapTicks)
+    if (isFar(race, k.seat)) startCarry(k)
     return
   }
   if (item === 'jay') {
