@@ -23,6 +23,8 @@ import { herd, trot } from './elk'
 import { guard, ranger } from './ranger'
 import { barrier, chug, drone, railway, rollers, saw } from './rolling'
 import { alive } from './life'
+import { DOCK, perchOf } from './bridge'
+import { greet, hosts } from './hosts'
 import { ottos } from './pups'
 import { river } from './run'
 
@@ -248,7 +250,16 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     flume: () => actor(rollers(1, flumeDef.c, 2), phone, 5),
     saw: () => actor(saw, phone, 3),
     drone: () => actor(drone, phone, 3),
+    hosts: () => actor(hosts, phone, 4),
   })
+  // Steve and Mary look at those who come up the trestle.
+  const dock = perchOf(stage, DOCK, -1)
+  const pair = roles.hosts.rig.root
+  pair.position.set(dock.x, dock.y + 0.03, dock.z)
+  pair.rotation.y = 2.5 - dock.yaw
+  pair.scale.setScalar(1.55)
+  roles.hosts.at.copy(pair.position)
+  roles.hosts.reach = 120
   const steps = new Map<string, { x: number; z: number; d: number }>()
   const stride = (key: string, x: number, z: number) => {
     let s = steps.get(key)
@@ -331,6 +342,8 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
       for (const a of veils) a.live = true
       // The river rises with the shower on the second lap.
       swell(f.lap === 2 ? 1.14 : 1)
+      roles.hosts.live = true
+      greet(pair, f)
       life.play(f)
       dogs.play(f)
       fish.play(f)

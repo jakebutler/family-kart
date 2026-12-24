@@ -8,7 +8,7 @@ import { reach } from '../../land'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
-import { stringLights, umbrella } from '../../town'
+import { stringLights } from '../../town'
 import {
   CREAM,
   folk,
@@ -338,6 +338,19 @@ function perch(b: Bag, far: boolean) {
   b.kind = KIND.plain
 }
 
+/** Where the dock of Steve and Mary is, before their cabin. */
+export const DOCK = 467
+/** A place at the rail. It looks away from the road, along -z. */
+export function perchOf(stage: Stage, s: number, side: number) {
+  const p = stage.sample(s)
+  const at = stage.onRoad(s, side * (reach(p, side) + 2.4))
+  return {
+    ...at,
+    y: at.y - 0.1,
+    yaw: at.yaw + (side < 0 ? -Math.PI / 2 : Math.PI / 2),
+  }
+}
+
 /** Someone at the rail with a long rod, a float and a bucket. */
 function angler(
   b: Bag,
@@ -362,36 +375,6 @@ function angler(
   b.lump(RED, x + 0.6, -6, -5, 0.24, 0.24, 0.24, 2)
   tub(b, '#7f93a8', x - 0.8, 0, -0.5, 0.34, 0.5)
   b.box('#f0645a', x - 0.8, 0.7, -0.5, 0.1, 0.5, 0.34, { z: 0.3 })
-}
-
-/** A bear with a folding chair. He pays his licence in honey. */
-function bearAngler(b: Bag, x: number, far: boolean) {
-  const fur = '#7a4d30'
-  b.box(fur, x, 1.1, -0.4, 1.3, 1.5, 1)
-  b.lump(fur, x, 2.25, -0.5, 0.62, 0.58, 0.58, 4)
-  b.box('#c9a070', x, 2.12, -1.04, 0.4, 0.32, 0.34)
-  for (const e of [-1, 1]) {
-    b.lump(fur, x + e * 0.45, 2.75, -0.45, 0.2, 0.22, 0.14, 2)
-    b.box(fur, x + e * 0.75, 1.3, -0.8, 0.34, 0.36, 1.1, { x: 0.3 })
-    b.box(fur, x + e * 0.4, 0.25, -0.8, 0.44, 0.5, 0.9)
-  }
-  b.tube('#ffc531', x, 2.7, -0.5, 0.7, x, 2.78, -0.5, 0.66, 9)
-  b.tube('#ffc531', x, 2.78, -0.5, 0.42, x, 3.1, -0.5, 0.34, 8)
-  if (far) return
-  b.box('#1d2333', x, 2.24, -1.22, 0.16, 0.12, 0.06)
-  pipe(
-    b,
-    '#5a3a26',
-    [
-      [x + 0.8, 1.2, -1.2],
-      [x + 1.1, 3, -3],
-      [x + 1.2, 3.7, -5],
-    ],
-    0.07,
-    3,
-  )
-  b.tube('#e8edf2', x + 1.2, 3.7, -5, 0.02, x + 1.2, -6, -5.4, 0.02, 3, false)
-  b.lump(RED, x + 1.2, -6, -5.4, 0.3, 0.3, 0.3, 2)
 }
 
 /** The fish that Steve talks about, at the size that he says. */
@@ -542,15 +525,7 @@ export function* bridge(stage: Stage): Steps<void> {
   yield 'gates and bulbs'
 
   // ---- People
-  const perchAt = (s: number, side: number) => {
-    const p = stage.sample(s)
-    const at = stage.onRoad(s, side * (reach(p, side) + 2.4))
-    return {
-      ...at,
-      y: at.y - 0.1,
-      yaw: at.yaw + (side < 0 ? -Math.PI / 2 : Math.PI / 2),
-    }
-  }
+  const perchAt = (s: number, side: number) => perchOf(stage, s, side)
   let at = perchAt(453, -1)
   stage.stand(at, (b, far) => {
     perch(b, far)
@@ -558,13 +533,15 @@ export function* bridge(stage: Stage): Steps<void> {
     angler(b, 1.6, far, { top: '#2f7fd0', hat: RED, size: 0.8 })
   })
   letter(at, 'NO FISHING', 2.5, -1.2, 3.6, 1, 'warn')
-  at = perchAt(467, -1)
+  // Steve and Mary stand here themselves: see hosts.ts.
+  at = perchAt(DOCK, -1)
   stage.stand(at, (b, far) => {
     perch(b, far)
-    bearAngler(b, -1.2, far)
-    angler(b, 1.9, far, { top: '#8f5bb0', hat: '#ffc531' })
-    if (!far) sub(b, 1.9, 0, 0.3, 0, () => umbrella(b, false, RED, CREAM), 0.9)
+    b.kind = KIND.wood
+    for (const x of [-3.1, 3.1]) b.box(BEAM, x, 1.6, -1.5, 0.2, 3.6, 0.2)
+    b.kind = KIND.plain
   })
+  letter(at, 'STEVE’S DOCK, MARY’S RULES', 3.3, 1.38, 6.6, 0.8, WOOD_LONG)
   at = perchAt(467, 1)
   stage.stand(at, (b, far) => {
     perch(b, far)

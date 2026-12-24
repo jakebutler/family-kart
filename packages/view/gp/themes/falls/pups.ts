@@ -8,7 +8,8 @@ import type { Frame } from '../../theme'
 import { LODGE, TERRACE } from './gorge'
 import { MILL } from './mill'
 import { play, type Pup, pup, toss } from './otto'
-import { CABIN, from } from './woodland'
+import { DOCK, perchOf } from './bridge'
+import { from } from './woodland'
 import { spot } from './parts'
 
 const HALF = Math.PI / 2
@@ -116,11 +117,11 @@ export function* ottos(
   yield 'Otto'
   // On the pavement, where every driver on the grid can see him.
   const run = [ground(-14.4, -9), ground(-14.6, -36)] as const
-  // On Steve and Mary's porch, where the pie is.
+  // With Steve and Mary on their dock, where the pie is.
   const cabin = pup(phone, { half: 0.8, r: 0.08, twig: true }, 1.7, 6, 130)
   yield 'Otto'
-  const porch = spot(stage, CABIN.x, CABIN.z, CABIN.yaw, 4.9)
-  const sill = from(porch, 3.1, 0.5, 8)
+  const dock = perchOf(stage, DOCK, -1)
+  const sill = from(dock, 2.3, 0.04, 0.6)
   // On the terrace of the lodge.
   const lodge = pup(phone, { half: 1.5, r: 0.12, twig: true }, 3, 8, 170)
   yield 'Otto'
@@ -158,7 +159,7 @@ export function* ottos(
         play(cabin, {
           ...sill,
           t,
-          yaw: porch.yaw + Math.PI + 0.35,
+          yaw: dock.yaw - 2,
           sit: 1 - up,
           joy: 0.4 + up * 0.6,
           hop: up * Math.abs(Math.sin((u - 3) * 6.2)) * 1.2,
