@@ -10,6 +10,7 @@ import * as elks from '../../packages/view/gp/themes/falls/elk'
 import * as small from '../../packages/view/gp/themes/falls/critters'
 import * as steel from '../../packages/view/gp/themes/falls/rolling'
 import * as deep from '../../packages/view/gp/themes/falls/run'
+import * as anglers from '../../packages/view/gp/themes/falls/fishers'
 import * as law from '../../packages/view/gp/themes/falls/ranger'
 import type { Props } from '../gp-props'
 import type * as T from 'three'
@@ -46,6 +47,12 @@ const none = { x: 0, z: 0, far: 0, a: 0, b: 0 }
 
 export const PROPS: Props = {
   // What moves.
+  fishers: live(anglers.fishers, (o, f) =>
+    o.children.forEach((e, i) => {
+      e.position.set(i * 2.7 - 2.7, 0, 0)
+      anglers.fish(e, i, f.t + 3.3)
+    }),
+  ),
   postmaster: live(deep.catfish, (o, f) => deep.serve(o, f.t)),
   rangerStops: live(law.ranger, (o, f) => law.guard(o, pose({ cue: true }), f)),
   rangerWaves: live(law.ranger, (o, f) => law.guard(o, pose({}), f)),

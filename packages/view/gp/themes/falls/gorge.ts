@@ -41,6 +41,12 @@ export const LODGE = { x: 342, y: 38.2, z: 145, yaw: 2.84 }
 /** Its terrace, in its own frame: where Otto takes his exercise. */
 export const TERRACE = { x0: -15, x1: 15, y: 0.55, z: 13.4 }
 /** The cable car goes from a tower by the lodge to one on the other rim. */
+/** Where bears sit in the shallows. `turn` is away from facing the drivers. */
+export const PERCHES = [
+  { s: 868, side: 1, turn: 0.5 },
+  { s: 902, side: -1, turn: -0.6 },
+  { s: 872, side: 1, turn: 0.2 },
+] as const
 export const TRAM = {
   p: [322, 53, 128] as const,
   q: [300, 41, 88] as const,
@@ -284,24 +290,6 @@ function pylon(b: Bag, far: boolean, high: number, deep: number) {
       }
     }
   b.kind = KIND.plain
-}
-
-/** A bear who fishes the old way, up to his knees in the shallows. */
-function bear(b: Bag, far: boolean, fur: string) {
-  b.lump(fur, 0, 1.5, 0.2, 1.1, 1, 1.5, 3, far ? 0 : 1)
-  b.lump(fur, 0, 2.3, -1.3, 0.72, 0.68, 0.68, 6)
-  b.box('#c9a070', 0, 2.12, -1.95, 0.5, 0.4, 0.5)
-  for (const x of [-0.6, 0.6]) {
-    for (const z of [-0.7, 1.1]) b.box(fur, x, 0.5, z, 0.54, 1.3, 0.56)
-    b.lump(fur, x * 0.8, 2.9, -1.2, 0.22, 0.24, 0.16, 2)
-    if (!far) b.box('#1d2333', x * 0.44, 2.44, -1.93, 0.13, 0.14, 0.06)
-  }
-  if (far) return
-  b.box('#1d2333', 0, 2.24, -2.22, 0.2, 0.14, 0.06)
-  // Lunch.
-  b.tube('#e8655a', -0.9, 1.9, -2.2, 0.08, 0, 2, -2.3, 0.26, 6)
-  b.tube('#5f8f6a', 0, 2, -2.3, 0.26, 0.8, 1.9, -2.2, 0.06, 6)
-  b.box('#f28a5c', -1.05, 1.9, -2.2, 0.36, 0.46, 0.06)
 }
 
 /** Somebody on a rope, who has been nearly there since spring. */
@@ -620,16 +608,31 @@ export function* gorge(stage: Stage): Steps<void> {
   }
   board(wall(774, -1, 9.4, -0.4), 'NO RUNNING', 6.6, 1.65, 0.95)
   board(wall(832, -1, 9, 0), 'WATERFALL: ALWAYS ON', 8.6, 1.4, 0.95)
-  for (const [s, side, fur, turn] of [
-    [862, 1, '#7a4d30', 0.5],
-    [868, 1, '#5a3a26', -0.4],
-    [902, -1, '#8f5f3a', 0.3],
-  ] as const) {
+  // Flat rocks for the bears: see fishers.ts.
+  for (const { s, side } of PERCHES) {
     const p0 = stage.sample(s)
-    const at = stage.site(s, side * (reach(p0, side) + 0.4), -0.7)
-    stage.stand(at, (b, far) => bear(b, far, fur), 1.35, Math.PI + turn)
-    yield 'gorge walls'
+    const lat = side * (reach(p0, side) - 0.5)
+    const at = stage.onRoad(s, lat)
+    plot.both(s, (b) => {
+      b.kind = KIND.rock
+      b.wet = 1
+      b.lump(
+        '#6f6a5c',
+        at.x,
+        at.y * 0.5 - 0.5,
+        at.z,
+        2.1,
+        -at.y * 0.56,
+        1.9,
+        s,
+        2,
+      )
+      b.lump('#7d776a', at.x + 1.4, at.y + 1, at.z - 1, 1.3, 1.5, 1.3, s + 1, 1)
+      b.wet = 0
+      b.kind = KIND.plain
+    })
   }
+  yield 'gorge walls'
   stage.stand(
     { ...stage.site(884, 13.2, 0.05), yaw: stage.sample(884).yaw + 0.2 },
     (b, far) => canoe(b, far, GOLD),

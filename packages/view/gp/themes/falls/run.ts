@@ -13,6 +13,8 @@ import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
 import { creature, enliven, frame, stir, wave } from './beast'
 import { FALLS } from './falls'
+import { fish, fishers } from './fishers'
+import { PERCHES } from './gorge'
 import { MAIL } from './riverbed'
 
 // ---- The run ----------------------------------------------------------------
@@ -417,6 +419,17 @@ export function* river(stage: Stage, phone: boolean): Steps<River> {
   yield 'salmon run'
   const clerk = actor(catfish, phone, 3)
   yield 'postmaster'
+  const bears = actor(fishers, phone, 14)
+  yield 'bears'
+  PERCHES.forEach(({ s, side, turn }, i) => {
+    const p = stage.sample(s)
+    const at = stage.onRoad(s, side * (reach(p, side) - (i === 2 ? 0.9 : 0.5)))
+    const o = bears.rig.root.children[i]
+    o.position.set(at.x, i === 2 ? 0 : -0.3, at.z)
+    o.rotation.y = Math.PI - at.yaw + turn
+    if (!i) bears.at.copy(o.position)
+  })
+  bears.reach = 110
   const desk = stage.onRoad(MAIL.s - 0.4, MAIL.lat - 2.5)
   clerk.at.set(desk.x, desk.y + 2.3, desk.z)
   const host = clerk.rig.root
@@ -458,9 +471,10 @@ export function* river(stage: Stage, phone: boolean): Steps<River> {
   }
   const from = new T.Vector3()
   return {
-    actors: [run, clerk],
+    actors: [run, clerk, bears],
     play({ t }) {
-      run.live = clerk.live = true
+      run.live = clerk.live = bears.live = true
+      bears.rig.root.children.forEach((o, i) => fish(o, i, t))
       serve(host, t)
       run.rig.root.children.forEach((o, k) => {
         const whole = long + 9
