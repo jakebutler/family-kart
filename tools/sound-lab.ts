@@ -159,6 +159,8 @@ async function record(o: Scene) {
       calls++
     })
   }
+  // The stops along the way have to be known before it begins.
+  await new Promise((done) => setTimeout(done, 400))
   const out = await ctx.startRendering()
   const channels = [out.getChannelData(0), out.getChannelData(1)]
   return {
