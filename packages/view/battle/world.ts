@@ -364,10 +364,12 @@ export class BattleWorld extends GpWorld {
     }
     this.aim(cam)
     const far = clear || cam.far
-    const reach = reachOf(this.caps, this.split)
+    // What one sees through a portal gets no more triangles than a small pane.
+    const less = this.split || this.beyond
+    const reach = reachOf(this.caps, less)
     this.scenery.view(cam, far, reach)
     this.around?.view(cam, far, reach)
-    this.clones.view(cam, this.frustum, far, pane, this.split, 0)
+    this.clones.view(cam, this.frustum, far, pane, less, 0)
     this.grass?.view(cam, this.frustum, pane, this.share?.grass)
     this.hazards.view(cam, this.frustum, far, this.caps.detail)
     this.pickups.view(cam, far)
@@ -603,6 +605,9 @@ export class BattleWorld extends GpWorld {
     }
   }
 
+  /** Is this picture one of those that stand in the portals? */
+  private beyond = false
+
   override draw(
     gl: T.WebGLRenderer,
     cam: T.PerspectiveCamera,
@@ -615,6 +620,7 @@ export class BattleWorld extends GpWorld {
     if (portals && pane && this.caps.film && Finish.supported(gl)) {
       lit.uNear.value = 0
       const turns = this.panes > 1 ? 12 : 5
+      this.beyond = true
       if (this.frames++ % turns === 0)
         portals.snap(gl, (lens, room) => {
           this.set(lens, room)
@@ -625,6 +631,7 @@ export class BattleWorld extends GpWorld {
         sever(lens, clip)
         gl.render(this.scene, lens)
       })
+      this.beyond = false
       this.set(cam, pane.room)
     }
     super.draw(gl, cam, left, bottom, w, h)

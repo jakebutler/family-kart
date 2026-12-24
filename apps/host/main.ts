@@ -1847,7 +1847,9 @@ function hud(k: Race['karts'][number]) {
       k.retired
         ? 'Retired'
         : k.finish !== null
-          ? 'Finished  ' + clock(k.finish)
+          ? 'Finished  ' +
+            clock(k.finish) +
+            (track?.watching(i) ? '\nWatching ' + track.watching(i) : '')
           : '',
     )
     return
