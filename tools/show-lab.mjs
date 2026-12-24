@@ -6,6 +6,7 @@
 //   title lobby choose       a picture from there
 //   join:SEAT:LOOK[:SECONDS] somebody joins, and what it looks like after that
 //                            long: 2.5 s if not given, 0 takes no picture
+//   prize:70/0/80/60         the end of a cup, won by seat 1; then play:3 prize
 //   play:SECONDS             time passes
 //   at:x,y,z,tx,ty,tz,fov    a picture with a lens of your own
 //
@@ -89,7 +90,10 @@ for (const job of args) {
       [Number(a), Number(b), Number(c)],
     )
     if (Number(c)) await snap(`join-${a}`, from)
-  } else if (kind === 'play')
+  } else if (kind === 'prize')
+    // prize:70/0/80/60 with these looks in seats 1 to 4, who came in 1st to 4th
+    await page.evaluate((s) => window.show.prize(s.split('/').map(Number)), a)
+  else if (kind === 'play')
     await page.evaluate((s) => window.show.play(s), Number(a))
   else if (kind === 'at') {
     const v = a.split(',').map(Number)

@@ -1,3 +1,4 @@
+import type * as T from 'three'
 import type { Take } from './flyover'
 import type { Keys } from '../../gp/courses/kit'
 import type { GpDebris, GpMag, GpRail } from '../../gp/rides/types'
@@ -6,6 +7,7 @@ import type {
   GpCrate,
   GpDeck,
   GpGoal,
+  GpGoalState,
   GpHazardPose,
   GpKart,
   GpLoose,
@@ -136,20 +138,31 @@ export type Frame = {
    * list. For a batter who swings, or a packer. Infinity if nobody did.
    */
   boarded?(ride: number): number
+  /** Goals for loose balls: where each keeper stands and whether he dives. */
+  goals?: readonly GpGoalState[]
+  /** Seconds since the last goal in this net, by its number. */
+  scored?(goal: number): number
+  /** Goals of each seat so far, for a scoreboard. */
+  tally?: readonly number[]
 }
 
-/** Shapes of things that karts push, smash or shoot at, in place of plain ones. */
+/** Drawn with a bag, or modelled in clay like the drivers, without joints. */
+export type ToyShape = Bag | T.Object3D | undefined
+/**
+ * Shapes of things that karts push, smash or shoot at, in place of plain ones.
+ * A bag with nothing in it leaves the thing to the theme's own cast.
+ */
 export type ToyShapes = {
   /** Stands on y = 0, 2 `r` wide and `tall` high. */
-  crate?(c: GpCrate): Bag | undefined
+  crate?(c: GpCrate): ToyShape
   /** Radius 1 round the origin. It rolls. */
-  ball?(b: GpLoose): Bag | undefined
+  ball?(b: GpLoose): ToyShape
   /** Open towards +z, which is where balls come from. The road is at y = 0. */
-  goal?(g: GpGoal): Bag | undefined
+  goal?(g: GpGoal): ToyShape
   /** Stands on y = 0 and looks towards +z. */
-  keeper?(g: GpGoal): Bag | undefined
+  keeper?(g: GpGoal): ToyShape
   /** In the way of a flight: `r` metres round the origin. It tumbles. */
-  debris?(d: GpDebris): Bag | undefined
+  debris?(d: GpDebris): ToyShape
 }
 
 export type FxKit = {
@@ -239,7 +252,10 @@ export type Theme = {
   mag?(ride: GpMag, stage: Stage): MagLook | true | undefined
   /** The same for cables to grind along: see `cables.ts`. */
   cables?(ride: GpRail, stage: Stage): CableLook | true | undefined
-  /** Colours and texture of open ground, if not grass and rock. */
+  /**
+   * Colours and texture of open ground, if not grass and rock. With `s` it is
+   * drawn with that station's scenery, not with that of the road next to it.
+   */
   ground?(
     x: number,
     z: number,
@@ -253,7 +269,7 @@ export type Theme = {
       /** Different for every triangle, for picking a colour. */
       seed: number
     },
-  ): { color: string; kind: number } | undefined
+  ): { color: string; kind: number; s?: number } | undefined
   /** Ground that trees keep away from. */
   clearings: readonly Clearing[]
   /** Planks of a raised lane. */
@@ -264,6 +280,8 @@ export type Theme = {
         kind?: number
         /** No posts below it. */
         bare?: boolean
+        /** False: the theme draws a railing of its own. */
+        rail?: false
       }
     | undefined
   /** Draws a solid island. Return false for the usual boulder. */

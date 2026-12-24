@@ -32,6 +32,30 @@ export const SHOTS = {
     soft: 1.6,
     slide: 0,
   },
+  /** The end of a cup: three empty steps, from the rug. */
+  steps: {
+    from: [-6.5, 1.5, 20],
+    to: [0.6, 1.9, 9],
+    fov: 40,
+    focus: 11.5,
+    soft: 0.8,
+  },
+  /** Everybody on a step. The lower quarter is only floor. */
+  prize: {
+    from: [1.4, 4.4, 24.6],
+    to: [1.4, 2.4, 9],
+    fov: 38,
+    focus: 14.5,
+    soft: 0.6,
+  },
+  /** The winner and the cup. */
+  hero: {
+    from: [2.9, 3.7, 17.4],
+    to: [0.35, 3.35, 9.4],
+    fov: 33,
+    focus: 8,
+    soft: 1.1,
+  },
 } as const satisfies Record<string, Shot>
 
 export type ShotName = keyof typeof SHOTS

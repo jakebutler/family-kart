@@ -16,11 +16,11 @@ import {
 import { MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
 import type { Frame, FxKit, ThemeFx } from '../../theme'
+import { BEACON, SEEN } from './bay'
 import { BEAT } from './cast'
 import { TAIKO } from './plaza'
-import { DOORS, opened } from './storeys'
 
-const { spiral, lip: LIP, lap: LAP, bowl } = JAPANTOWN
+const { spiral, lip: LIP, lap: LAP, cables: DOWN } = JAPANTOWN
 const [FOOT, CROWN] = spiral
 
 const PETAL: MoteSpec = {
@@ -75,7 +75,7 @@ type Rocket = {
 
 const middle = (track: GpTrack) => {
   let [x, z, n] = [0, 0, 0]
-  for (let s = FOOT + 100; s < CROWN; s += 2, n++) {
+  for (let s = FOOT + 60; s < FOOT + 284; s += 2, n++) {
     const p = track.samples[s / 2]
     x += p.x
     z += p.z
@@ -138,8 +138,8 @@ export function fx({
       if (!chance((2.8 * few) / Math.min(3, climbing.length), f.dt)) continue
       const s = Math.min(LIP - 6, k.wrapS + 18 + Math.random() * 26)
       const p = sample(s)
-      const e = reach(p, 1) + 0.6
-      const [ox, oz] = [-p.nx, -p.nz]
+      const e = reach(p, -1) + 0.6
+      const [ox, oz] = [p.nx, p.nz]
       rockets.push({
         x: p.x + ox * e,
         y: p.y + 0.6,
@@ -152,22 +152,22 @@ export function fx({
         tone: tone++,
       })
     }
-    // Boats in the bay salute everyone who leaps.
-    const flying = karts.filter((k) => k.mode === 'glide' && k.wrapS > LIP - 10)
+    // Boats in the bay salute everyone on the cables.
+    const flying = karts.filter((k) => k.wrapS > LIP - 10 && k.wrapS < DOWN)
     for (const k of flying) {
-      if (!chance((3.2 * few) / Math.min(3, flying.length), f.dt)) continue
-      const p = sample(Math.min(1150, k.wrapS + 52 + Math.random() * 16))
+      if (!chance((3.4 * few) / Math.min(3, flying.length), f.dt)) continue
+      const p = sample(Math.min(DOWN + 60, k.wrapS + 60 + Math.random() * 40))
       const side = tone % 2 ? 1 : -1
-      const lat = side * (13 + Math.random() * 13)
+      const lat = side * (22 + Math.random() * 40)
       rockets.push({
         x: p.x - p.nx * lat,
-        y: k.y - 16,
+        y: k.y - 14,
         z: p.z - p.nz * lat,
         vx: 0,
-        vy: 30 + rnd(8),
+        vy: 34 + rnd(10),
         vz: 0,
-        fuse: 0.75 + rnd(0.2),
-        size: 1.7,
+        fuse: 0.8 + rnd(0.3),
+        size: 2.4,
         tone: tone++,
       })
     }
@@ -176,9 +176,9 @@ export function fx({
       const a = Math.random() * 7
       const floor = Math.floor(Math.random() * 3)
       const [wide, y] = [
-        [40, 16],
-        [30, 47],
-        [18, 63],
+        [44, 24],
+        [40, 48],
+        [26, 72],
       ][floor]
       rockets.push({
         x: tower.x + Math.cos(a) * wide,
@@ -197,7 +197,7 @@ export function fx({
   return {
     hazard(p: GpHazardPose, f: Frame) {
       const road = sample(p.s)
-      if (p.look === 'paw' || p.look === 'naruto') {
+      if (p.look === 'paw' || p.look === 'catpaw' || p.look === 'naruto') {
         const high = p.y - p.ground
         if (p.cue || (p.active && high > 0.6)) {
           const u = p.cue ? p.warn * 0.4 : Math.min(1, 1 - high / 9)
@@ -265,7 +265,7 @@ export function fx({
         // Paper streamers rain from its whole length on the karts behind.
         for (let i = 0; i < 2; i++)
           if (chance(16 * few, f.dt)) {
-            const at = spot(p.s - p.halfLength + Math.random() * 12, p.lateral)
+            const at = { x: p.x + rnd(9), z: p.z + rnd(9) }
             const spec = f.lap >= 3 ? TRAIL : STREAMER[(i + tone++) % 5]
             motes.add(
               spec,
@@ -280,17 +280,46 @@ export function fx({
           }
         return true
       }
+      if (p.look === 'fuse') {
+        // It spits, and leaves a red glow on the cable.
+        if (p.active && chance(60 * few, f.dt))
+          motes.add(TRAIL, p.x, p.y + 0.6, p.z, rnd(7), 3 + rnd(4), rnd(7), 1.6)
+        return true
+      }
+      if (p.look === 'car' || p.look === 'bus') {
+        // Headlamps feel their way through the fog.
+        if (!p.active) return true
+        const a = p.vAlong < 0 ? road.yaw + Math.PI : road.yaw
+        const [dx, dz] = [Math.sin(a), -Math.cos(a)]
+        const front = p.look === 'bus' ? 3.8 : 2.9
+        for (const e of [-0.8, 0.8])
+          shells.add(
+            SHELL.beam,
+            p.x + dx * front - dz * e,
+            p.y + 1,
+            p.z + dz * front + dx * e,
+            a,
+            1.5,
+            15,
+            0.9,
+            f.lap >= 3 ? '#fff0c0' : '#fff6dc',
+            f.lap === 1 ? 0.34 : 0.5,
+            -Math.PI / 2 - 0.05,
+          )
+        return true
+      }
       if (p.look === 'gust') {
         const on = p.active ? p.power : p.cue ? 0.4 : 0
         if (!on) return true
+        // The foghorn blows wet rags of fog right across the bridge.
         const [bx, bz] = [Math.sin(p.yaw), -Math.cos(p.yaw)]
         for (let i = 0; i < 3; i++)
           if (chance(26 * on * few, f.dt)) {
-            const at = spot(p.s + rnd(p.halfLength * 2), rnd(26))
-            const y = 8 + Math.random() * 28
-            motes.add(WIND, at.x, y, at.z, bx * 26, rnd(1), bz * 26, 3)
+            const at = spot(p.s + rnd(p.halfLength * 2), rnd(24))
+            const y = at.p.y + 0.6 + Math.random() * 5
+            motes.add(WIND, at.x, y, at.z, bx * 24, rnd(1), bz * 24, 2.4)
             if (i === 0)
-              motes.add(MIST, at.x, y, at.z, bx * 15, 0, bz * 15, 1.4)
+              motes.add(MIST, at.x, y, at.z, bx * 14, 0, bz * 14, 1.6)
           }
         return true
       }
@@ -298,6 +327,26 @@ export function fx({
     },
 
     ambient(karts, f) {
+      SEEN.length = 0
+      for (const k of karts) SEEN.push(k.wrapS)
+      // The lighthouse sweeps the bay with two arms of light.
+      if (karts.some((k) => k.wrapS > LIP - 20 && k.wrapS < 1300)) {
+        const dim = f.lap === 1 ? 0.12 : f.lap === 2 ? 0.34 : 0.55
+        for (const e of [0, Math.PI])
+          shells.add(
+            SHELL.beam,
+            BEACON.x,
+            BEACON.y,
+            BEACON.z,
+            f.t * 0.55 + e,
+            9,
+            150,
+            7,
+            '#fff2c4',
+            dim,
+            -Math.PI / 2,
+          )
+      }
       const here = (a: number, b: number) =>
         karts.some((k) => k.wrapS >= a && k.wrapS <= b)
 
@@ -318,9 +367,9 @@ export function fx({
             (1 - u) ** 2 * 0.5,
           )
       // On the drum floor the boards themselves shake.
-      if (here(FOOT - 24, 584))
-        for (const s of [534, 550, 566]) {
-          const d = spot(s, -reach(sample(s), -1) - 1.4)
+      if (here(FOOT - 24, 544))
+        for (const s of [494, 508, 522]) {
+          const d = spot(s, reach(sample(s), 1) + 1.4)
           shells.add(
             SHELL.ring,
             d.x,
@@ -334,21 +383,11 @@ export function fx({
             (1 - u) ** 2 * 0.42,
           )
         }
-      // Paper doors slide away before the first kart gets there.
-      DOORS.forEach((s, i) => {
-        const near = here(s - 21, s + 7)
-        const want = near ? 1 : 0
-        const pace = near ? 5 : 1.7
-        opened[i] += Math.max(
-          -pace * f.dt,
-          Math.min(pace * f.dt, want - opened[i]),
-        )
-      })
       const now = Math.floor(f.t / BEAT)
       if (now !== lastBeat) {
         lastBeat = now
         for (const k of karts) {
-          const storey = k.wrapS > FOOT - 20 && k.wrapS < 578
+          const storey = k.wrapS > FOOT - 20 && k.wrapS < 540
           if (k.wrapS > 80 && k.wrapS < LAP - 40 && !storey) continue
           for (const side of [-1, 1]) {
             const s = k.wrapS + 8 + Math.random() * 22
@@ -362,10 +401,7 @@ export function fx({
         const s = k.wrapS
         // Petals from the cherry trees.
         if (
-          (s < 96 ||
-            (s > 340 && s < 452) ||
-            (s > 1096 && s < 1200) ||
-            s > 1300) &&
+          (s < 100 || (s > 404 && s < 480) || s > 1290) &&
           chance(9 * few, f.dt)
         ) {
           const at = spot(s + 8 + Math.random() * 22, rnd(26))
@@ -379,17 +415,17 @@ export function fx({
             rnd(2),
           )
         }
-        // Fog: thick in the morning, a rag here and there in the evening.
-        const fog = f.lap === 1 ? 1 : f.lap === 2 ? 0.35 : 0.5
-        if (s > LIP && s < 1112 && chance(9 * fog * few, f.dt)) {
-          const at = spot(s + 24 + Math.random() * 30, rnd(40))
+        // Fog: rags of it blow over the bridge, more with every lap.
+        const fog = f.lap === 1 ? 0.6 : 1
+        if (s > DOWN - 30 && s < 1280 && chance(12 * fog * few, f.dt)) {
+          const at = spot(s + 22 + Math.random() * 34, rnd(34))
           motes.add(
             MIST,
             at.x,
-            2 + Math.random() * 9,
+            at.y + 0.5 + Math.random() * 5,
             at.z,
-            rnd(2),
-            0.3,
+            rnd(3) + 2,
+            0.2,
             rnd(2),
             2.4,
           )
@@ -402,21 +438,18 @@ export function fx({
           )
           motes.add(MIST, at.x, at.y + 0.7, at.z, side * -0.8, 0.1, rnd(1), 1.3)
         }
-        // Splashes round the floats of a kart that skims the bay.
-        if (k.mode === 'glide' && k.y < 1.4 && k.y > -0.5 && chance(20, f.dt))
-          motes.burst(SPRAY, 1, k.x, 0.1, k.z, 2, 2.4, k.vx * 0.4, k.vz * 0.4)
       }
 
       // Steam from the kettles and tea bowls.
-      if (here(780, 862) && chance(7 * few, f.dt)) {
-        const s = 806 + Math.floor(Math.random() * 6) * 8
-        const at = spot(s + rnd(1), -reach(sample(s), -1) - 1.2)
+      if (here(716, 780) && chance(7 * few, f.dt)) {
+        const s = 730 + Math.floor(Math.random() * 6) * 8
+        const at = spot(s + rnd(1), reach(sample(s), 1) + 1.2)
         motes.add(WISP, at.x, at.y + 2.6, at.z, rnd(0.5), 1.6, rnd(0.5))
       }
       // Coins glitter in the shrine of the cats.
-      if (here(716, 800) && chance(10 * few, f.dt)) {
-        const s = 728 + Math.random() * 62
-        const at = spot(s, -reach(sample(s), -1) + 0.2)
+      if (here(656, 722) && chance(10 * few, f.dt)) {
+        const s = 666 + Math.random() * 50
+        const at = spot(s, reach(sample(s), 1) - 0.2)
         motes.add(
           TWINKLE,
           at.x,
@@ -429,13 +462,9 @@ export function fx({
         )
       }
 
-      // Steam from the bowl and the stalls.
-      if (here(1200, 1262) && chance(9 * few, f.dt)) {
-        const at = spot((bowl[0] + bowl[1]) / 2 + rnd(6), rnd(6))
-        motes.add(WISP, at.x, at.y + 3.2, at.z, rnd(0.6), 1.8, rnd(0.6), 1.3)
-      }
-      if (here(1190, LAP) && chance(8 * few, f.dt)) {
-        const s = [1229, 1235, 1262, 1268, 1274, 1306, 1318, 1330][
+      // Steam from the stalls.
+      if (here(1262, LAP) && chance(8 * few, f.dt)) {
+        const s = [1282, 1288, 1294, 1306, 1320, 1332, 1344, 1372][
           Math.floor(Math.random() * 8)
         ]
         const side = Math.random() < 0.5 ? -1 : 1

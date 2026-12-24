@@ -97,6 +97,17 @@ export class Showroom {
     this.name = name
   }
 
+  /** The end of a cup. See `ShowWorld.prize`. */
+  prize(...[table, auto]: Parameters<ShowWorld['prize']>) {
+    this.world.prize(table, auto)
+    if (table) this.go('steps', true)
+  }
+
+  /** Lets third, second or first place drop onto its step. */
+  reveal(place: number) {
+    this.world.gala?.reveal(place)
+  }
+
   private now(): Shot {
     const u = ease(Math.min(1, this.flown))
     const { from: a, to: b } = this
@@ -136,6 +147,7 @@ export class Showroom {
     world.fineness = film ? this.fine : 1
     const from = performance.now()
     for (let left = ms; left > 0; left -= 34) world.play(Math.min(34, left))
+    if (world.gala) this.go(world.gala.shot())
     const s = this.now()
     if (!calm()) {
       // A hand that is not quite still.

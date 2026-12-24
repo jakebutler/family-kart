@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PLANTS } from '../packages/view/gp/foliage'
 import { Bag, geometryOf, KIND } from '../packages/view/gp/mesh'
 import { grainOf } from '../packages/view/gp/normals'
 import { lathe } from '../packages/view/gp/shapes'
@@ -101,5 +102,18 @@ describe('normals', () => {
     expect(grainOf(0, 0, 1, 0, 1, 0)).toBe(64)
     expect(grainOf(0, 0, 1, 0, -1, 0)).toBe(64)
     expect(grainOf(0, 1, 0, 1, 0, 0)).toBe(1)
+  })
+
+  it('moves only the stamps that came after the mark', () => {
+    const b = new Bag()
+    b.keep = true
+    b.box('#ffffff', 0, 0, 0, 1, 1, 1)
+    b.stamp(PLANTS.fir, { x: 1 })
+    const from = b.pos.length
+    b.stamp(PLANTS.fir, { x: 2 })
+    b.box('#ffffff', 3, 0, 0, 1, 1, 1)
+    b.stamp(PLANTS.fir, { x: 4 })
+    b.rework(from, (v) => v.setX(v.x + 100))
+    expect(b.stamps.map((s) => s.at.x)).toEqual([1, 102, 104])
   })
 })

@@ -144,8 +144,50 @@ export class Paper {
   }
 }
 
+type Shape = {
+  pos: ArrayLike<number>
+  nor: ArrayLike<number>
+  col: ArrayLike<number>
+  idx: ArrayLike<number>
+}
+
+/** A model with joints as it stands, if a prop gave one back. */
+export function posed(made: unknown, level: number): Shape | null {
+  const { root, meshes } = (made ?? {}) as {
+    root?: T.Object3D
+    meshes?: T.SkinnedMesh[]
+  }
+  if (!root || !meshes?.length) return null
+  root.updateMatrixWorld(true)
+  const mesh = meshes[Math.min(level, meshes.length - 1)]
+  const { bones, boneInverses } = mesh.skeleton
+  const at = bones.map((b, i) =>
+    new T.Matrix4().multiplyMatrices(b.matrixWorld, boneInverses[i]),
+  )
+  const g = mesh.geometry
+  const [from, turn, bone] = ['position', 'normal', 'skinIndex'].map((k) =>
+    g.getAttribute(k),
+  )
+  const hue = g.getAttribute('color') ?? g.getAttribute('tone')
+  const [pos, nor, col]: number[][] = [[], [], []]
+  const v = new T.Vector3()
+  for (let i = 0; i < from.count; i++) {
+    const m = at[bone.getX(i)]
+    v.fromBufferAttribute(from, i)
+      .applyMatrix4(m)
+      .toArray(pos, i * 3)
+    v.fromBufferAttribute(turn, i)
+      .transformDirection(m)
+      .toArray(nor, i * 4)
+    v.fromBufferAttribute(hue, i).toArray(col, i * 3)
+  }
+  const { start, count } = g.drawRange
+  const all = g.index!.array
+  return { pos, nor, col, idx: all.slice(start, Math.min(all.length, count)) }
+}
+
 export function sketchModels(
-  props: Record<string, (b: Bag, far: boolean) => void>,
+  props: Record<string, (b: Bag, far: boolean) => unknown>,
 ) {
   jobs.forEach((job, n) => {
     const [name, turn = 25, level = 0, zoom = 1, pitch = 14] = job
@@ -154,8 +196,9 @@ export function sketchModels(
     if (!props[name]) throw Error(`No model ${name}`)
     const b = new Bag()
     b.fine = [1, 0.6, 0.3, 0][level]
-    props[name](b, level > 2)
-    const { pos, nor, col, idx } = rush(rawSteps([b]))
+    const made = props[name](b, level > 2)
+    const { pos, nor, col, idx } =
+      posed(made, level) ?? (rush(rawSteps([b])) as Shape)
     const box = new T.Box3().setFromArray(pos)
     const ball = box.getBoundingSphere(new T.Sphere())
     const cam = new T.PerspectiveCamera(36, W / H, 0.1, 1e4)

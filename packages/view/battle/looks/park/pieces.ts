@@ -4,7 +4,15 @@ import { bushFor, PLANTS } from '../../../gp/foliage'
 import { person } from '../../../gp/people'
 import { ball, hang, lathe, pipe } from '../../../gp/shapes'
 import { groundAt } from '../../stock'
-import { card, type P2, rect, ring, upright, type V3 } from '../fort/card'
+import {
+  card,
+  lying,
+  type P2,
+  rect,
+  ring,
+  upright,
+  type V3,
+} from '../fort/card'
 
 /** What stands in the park and stops a kart, each drawn from its block. */
 
@@ -440,10 +448,10 @@ export function hedge(b: Bag, far: boolean, blk: Block, seed: number) {
 /** One of the great trees. The trunk is as thick as its block. */
 export function tree(b: Bag, blk: { r: number; style?: number }, seed: number) {
   const kinds = [
-    { model: PLANTS.oak, tall: 1.05 },
-    { model: PLANTS.maple, tall: 1.1 },
-    { model: PLANTS.cherry, tall: 1.2 },
-    { model: PLANTS.oak, tall: 1.2 },
+    { model: PLANTS.oak, tall: 0.92 },
+    { model: PLANTS.birch, tall: 0.86 },
+    { model: PLANTS.cherry, tall: 1.05 },
+    { model: PLANTS.oak, tall: 0.98 },
   ]
   const { model, tall } = kinds[Math.abs(blk.style ?? seed) % kinds.length]
   const k = tall * (0.95 + 0.2 * hash(seed))
@@ -910,30 +918,88 @@ export function ramp(b: Bag, far: boolean, blk: Block, seed: number) {
         )
   }
   if (far) return
-  b.kind = KIND.gloss
+  // Arrows brushed onto the boards: thin paint, with the gaps left bare.
+  b.kind = KIND.wood
   const nrm: V3 = [0, (2 * hz) / long, rise / long]
-  const rows = Math.max(1, Math.floor(long / 2.2))
+  const rows = Math.max(1, Math.floor(long / 2.6))
+  const board = long / n
   for (let i = 0; i < rows; i++) {
-    const d = ((i + 0.3) * long) / rows
-    const o: V3 = [
-      nrm[0] * 0.02,
-      y1 + up[1] * d + nrm[1] * 0.02,
-      hz + up[2] * d + nrm[2] * 0.02,
-    ]
-    card(
-      b,
-      i % 2 ? c : CREAM,
-      { o, u: [1, 0, 0], v: up },
-      [
-        [-1.5, 0],
-        [0, 0.85],
-        [1.5, 0],
-        [1.5, 0.5],
-        [0, 1.4],
-        [-1.5, 0.5],
-      ],
-      { thick: 0.02, folded: true },
-    )
+    const foot = ((i + 0.32) * long) / rows
+    for (let k = Math.floor(foot / board); k * board < foot + 1.15; k++) {
+      // The part of the arrow that lies on this board.
+      const [lo, hi] = [k * board - foot + 0.03, (k + 1) * board - foot - 0.07]
+      for (const s of [-1, 1]) {
+        const x = (d: number, y: number) =>
+          s * Math.max(0, Math.min(1.25, ((d - y) / 0.72) * 1.25))
+        const line: P2[] = [
+          [x(0.72, lo), lo],
+          [x(1.12, lo), lo],
+          [x(1.12, hi), hi],
+          [x(0.72, hi), hi],
+        ]
+        if (Math.abs(line[1][0] - line[0][0]) < 0.03 && hi > 0.72) continue
+        const o: V3 = [
+          0,
+          y1 + up[1] * foot + nrm[1] * 0.012,
+          hz + up[2] * foot + nrm[2] * 0.012,
+        ]
+        card(b, i % 2 ? c : '#f3e3c4', { o, u: [1, 0, 0], v: up }, line, {
+          thick: 0.01,
+          folded: true,
+        })
+      }
+    }
+  }
+  sill(b, blk, seed)
+}
+
+/** Where boards meet the lawn: an iron lip, bare earth and tufts of grass. */
+function sill(b: Bag, { hx, hz, y1 }: Block, seed: number) {
+  b.kind = KIND.steel
+  const lip: P2[] = [
+    [0, 0],
+    [2 * hx, 0],
+    [2 * hx, 0.34],
+    [0, 0.34],
+  ]
+  const lean = 0.14
+  card(
+    b,
+    '#8f9499',
+    {
+      o: [-hx, y1 + 0.015, hz + 0.3],
+      u: [1, 0, 0],
+      v: [0, Math.sin(lean), -Math.cos(lean)],
+    },
+    lip,
+    { thick: 0.03, folded: true },
+  )
+  for (let i = 0; i < 6; i++)
+    ball(b, '#6d7277', -hx + ((i + 0.5) * hx) / 3, y1 + 0.05, hz + 0.14, 0.05)
+  // Wheels have worn the grass away in front of it.
+  b.kind = KIND.dirt
+  const n = 22
+  const bare: P2[] = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2
+    const k = 0.86 + 0.24 * hash(seed * 3 + i)
+    return [Math.cos(a) * (hx + 0.35) * k, Math.sin(a) * 1.25 * k]
+  })
+  card(b, '#8a6a42', lying(0, y1 + 0.022, hz + 0.55), bare, {
+    thick: 0.02,
+    folded: true,
+  })
+  for (let i = 0; i < 46; i++) {
+    const side = i % 3
+    const u = hash(seed * 7 + i)
+    const x = side ? (side === 1 ? -1 : 1) * (hx + 0.1) : (u - 0.5) * 2.2 * hx
+    const z = side ? hz - u * 2 * hz : hz + 1.35 + 0.4 * hash(i * 3)
+    b.stamp(PLANTS.grass, {
+      x: x + (hash(i * 5) - 0.5) * 0.2,
+      z,
+      turn: i * 2.4,
+      size: 0.4 + 0.35 * hash(i * 9),
+      hues: ['#3f7d2c', '#86c24e', '#6fae42', '#6fae42'],
+    })
   }
 }
 

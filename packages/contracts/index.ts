@@ -88,6 +88,8 @@ export type Status = {
     sudden: boolean
     /** Whom somebody without balloons watches on the TV. */
     watching?: string
+    /** Seconds until this one can drop a peel in front of the others. */
+    prank?: number
   }
   heat?: number
   /** How this driver stands in a Grand Prix Cup. */

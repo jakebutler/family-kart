@@ -197,18 +197,18 @@ const LIGHT: Record<Neon, string> = {
 /** Hangs signs over the pavement, square to whoever drives by. */
 export function neons(stage: Stage) {
   for (const [s, side, look, up] of [
-    [108, 1, 'blossom', 6.6],
-    [126, 1, 'bowl', 6.8],
-    [143, 1, 'cat', 6.6],
-    [160, 1, 'cup', 6.8],
-    [186, 1, 'fish', 6.4],
-    [226, -1, 'cup', 7],
-    [262, 1, 'blossom', 7.4],
-    [300, -1, 'cat', 7.4],
-    [326, 1, 'bowl', 7.2],
-    [1262, 1, 'fish', 6.8],
-    [1284, 1, 'blossom', 6.8],
-    [1308, 1, 'cat', 7],
+    [94, 1, 'blossom', 6.6],
+    [112, 1, 'bowl', 6.8],
+    [129, 1, 'cat', 6.6],
+    [146, 1, 'cup', 6.8],
+    [168, 1, 'fish', 6.4],
+    [240, -1, 'cup', 7],
+    [276, 1, 'blossom', 7.4],
+    [312, -1, 'cat', 7.4],
+    [338, 1, 'bowl', 7.2],
+    [1290, -1, 'fish', 6.8],
+    [1316, -1, 'blossom', 6.8],
+    [1346, 1, 'cat', 7],
   ] as const) {
     const p = stage.sample(s)
     const lat = side * (reach(p, side) + 1.7)

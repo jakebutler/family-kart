@@ -1,11 +1,31 @@
+import { SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { KIND } from '../../mesh'
 import type { Theme } from '../../theme'
-import { ground, land, look, rail, SLAB, spans, verge, LAWN } from './ground'
+import {
+  ground,
+  land,
+  look,
+  rail,
+  rooms,
+  SLAB,
+  spans,
+  verge,
+  LAWN,
+} from './ground'
+import { beach } from './beach'
 import { cast } from './cast'
+import { debris } from './debris'
 import { festive } from './festive'
 import { fx } from './fx'
+import { jumbo } from './jumbo'
+import { runway } from './launch'
+import { mag, orbit } from './orbit'
+import { rim } from './rim'
 import { sky } from './sky'
+import { suburb } from './suburb'
+import { terminal } from './terminal'
+import { town } from './town'
 import { water } from './water'
-import { block, build, CLEARINGS, deck } from './places'
 
 export const segundo: Theme = {
   key: 'segundo',
@@ -20,15 +40,28 @@ export const segundo: Theme = {
   verge,
   rail,
   spans,
+  rooms,
   ground,
-  clearings: CLEARINGS,
-  deck,
-  block,
+  clearings: [],
+  // Boards of five colours, or the planks of the boardwalk.
+  deck: (d) =>
+    d.s0 < S.beach
+      ? {
+          tones: ['#ff7a2f', '#ffc42e', '#1fa7a0', '#ff6fa0'],
+          edge: '#fffaf0',
+          kind: KIND.gloss,
+          bare: true,
+        }
+      : { tones: ['#ffc42e', '#262b34'], edge: '#e5382f', bare: true },
+  block: () => true,
   plant() {},
-  build,
+  build: [suburb, town, terminal, jumbo, runway, ...orbit, rim, beach],
+  festive,
+  mag,
+  toys: { debris },
+  xray: [S.hall + 7, S.xray - 2],
   cast,
+  fx,
   water,
   sky,
-  festive,
-  fx,
 }

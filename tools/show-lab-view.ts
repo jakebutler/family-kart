@@ -3,6 +3,7 @@ import * as T from 'three'
 import type { GpQuality } from '../packages/view/gp/quality'
 import { look } from '../packages/view/gp/light'
 import { ShowWorld, type Shot } from '../packages/view/show/world'
+import { setCrew } from '../packages/contracts/crew'
 import { SHOTS, type ShotName } from '../packages/view/show/shots'
 
 const ask = new URLSearchParams(location.search)
@@ -41,6 +42,10 @@ async function begin() {
     show: {
       world,
       spent: [...spent].map(([k, v]) => `${k} ${Math.round(v)}`).join(', '),
+      prize(looks: number[]) {
+        setCrew(looks)
+        world.prize(looks.map((_, seat) => ({ seat, place: seat + 1 })))
+      },
       play(seconds: number) {
         for (let i = 0; i < seconds * 60; i++) world.play(1000 / 60)
       },

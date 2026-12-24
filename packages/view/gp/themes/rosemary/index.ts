@@ -1,24 +1,23 @@
-import { ROSEMARY } from '../../../../gp/courses/rosemary'
-import { KIND } from '../../mesh'
 import type { Theme } from '../../theme'
-import { cast } from './cast'
-import { clay } from './clay'
-import { creek, leg } from './creek'
-import { drain, pier } from './drain'
-import { plant } from './flora'
-import { festive } from './festive'
-import { fx } from './fx'
-import { land, look, rail, verge } from './ground'
-import { house } from './house'
-import { indoors } from './indoors'
-import { kids } from './kids'
-import { CHALK, LAWN, MEADOW, MUD } from './palette'
+import { Bag, KIND } from '../../mesh'
+import { castSteps } from '../../cast'
+import { airborne } from './cast-air'
+import { HOME } from './cast-home'
+import { fixtures, looseBall, PARK } from './cast-park'
+import { TOWN } from './cast-town'
+import { WILD } from './cast-wild'
+import { creek, rapids } from './creek'
+import { drain, drainLook } from './drain'
+import { lawn, pot } from './lawn'
 import { park } from './park'
-import { porches } from './porches'
-import { sandbox } from './sandbox'
-import { sky } from './sky'
-import { hedge, street, TERRACE } from './street'
 import { poolWater, yard } from './yard'
+import { row } from './row'
+import { fx } from './fx'
+import { ground, land, look, rail, verge } from './ground'
+import { LAP, R, ROOMS } from './layout'
+import { LAWN, MEADOW, MUD } from './palette'
+import { room } from './room'
+import { sky } from './sky'
 
 export const rosemary: Theme = {
   key: 'rosemary',
@@ -32,56 +31,60 @@ export const rosemary: Theme = {
   look,
   verge,
   rail,
+  ground,
+  rooms: ROOMS,
   spans: [
-    {
-      s0: ROSEMARY.drain[0],
-      s1: ROSEMARY.drain[1],
-      body: 'none',
-      aloft: true,
-    },
+    { s0: 0, s1: R.garage[1], body: 'none', aloft: true },
+    { s0: R.shot[0] + 4, s1: R.shot[1] - 6, body: 'none', open: true },
+    { s0: R.ramp[0] + 4, s1: R.roof[0], body: 'timber' },
+    { s0: R.roof[0], s1: LAP, body: 'none', aloft: true },
   ],
   clearings: [],
-  deck(d) {
-    if (d.s0 === ROSEMARY.gardens[0])
-      return { ...TERRACE, kind: KIND.leaf, bare: true }
-    if (d.s0 === ROSEMARY.path[0])
-      return { tones: ['#dba568', '#d19a5c', '#e3b176'], edge: '#8a5a36' }
-    return {
-      tones: ['#d98b55', '#cf7f4a'],
-      edge: CHALK,
-      kind: KIND.sand,
-      bare: true,
-    }
-  },
-  block(stage, b) {
-    if (b.look === 'hedge') hedge(stage, b)
-    else if (b.look === 'pier') pier(stage, b)
-    else if (b.look === 'arch') leg(stage, b)
-    else return false
-    return true
-  },
-  plant,
-  build: [
-    house,
-    indoors,
-    street,
-    porches,
-    park,
-    clay,
-    sandbox,
-    drain,
-    creek,
-    yard,
-    kids,
-  ],
-  cast,
-  fx,
-  festive,
+  plant() {},
+  build: [room, row, park, drain, creek, lawn, yard],
+  mag: (ride) => (ride.pipe ? drainLook() : undefined),
+  deck: (d) =>
+    d.s0 === R.branch[0]
+      ? {
+          tones: ['#8d6d50', '#866649', '#947456', '#7f6146'],
+          edge: '#6f543e',
+          kind: KIND.wood,
+          bare: true,
+          rail: false,
+        }
+      : undefined,
+  block: pot,
   water: {
-    wide: (s, side) => (side < 0 && s > 836 && s < 1018 ? 4 : 0.6),
-    foam: (s, edge) => (edge < 2 ? 0.25 : 0),
-    front: poolWater,
-    fog: { color: '#2ba7b4', near: 14, far: 95 },
+    front(sheet, stage) {
+      rapids(sheet, stage)
+      poolWater(sheet)
+    },
   },
+  *cast(stage, phone) {
+    const stands = fixtures(stage, phone)
+    yield 'goals'
+    return yield* castSteps(
+      stage.track,
+      phone,
+      { ...HOME, ...TOWN, ...PARK, ...WILD },
+      {
+        actors: stands.map((v) => v.a),
+        play(f) {
+          for (const { a, play } of stands) {
+            a.live = true
+            play(a.rig.root, f)
+          }
+        },
+      },
+    )
+  },
+  toys: {
+    ball: (d) => looseBall(d.look),
+    debris: airborne,
+    // The goals and their keeper are in the cast: they have joints.
+    goal: () => new Bag(),
+    keeper: () => new Bag(),
+  },
+  fx,
   sky,
 }

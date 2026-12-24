@@ -1,21 +1,21 @@
+import { LANES, PIPE0, PIPE1, SHOP } from '../../../../gp/courses/longbeach'
 import type { Theme } from '../../theme'
-import { beach } from './beach'
+import { bay } from './bay'
+import { block } from './blocks'
 import { cast } from './cast'
-import { coaster } from './coaster'
+import { crate } from './crates'
 import { festive } from './festive'
 import { fx } from './fx'
-import { falls, harbor } from './harbor'
-import { PLANK, ground, land, look, rail, spans, tones, verge } from './ground'
-import { foam, front, wide } from './sea'
-import { park } from './park'
+import { ground, land, look, PLANK, rail, spans, tones, verge } from './ground'
+import { MAT } from './kit'
 import { pike } from './pike'
-import { row } from './row'
-import { ship } from './ship'
+import { sea } from './sea'
+import { shore } from './shore'
 import { sky } from './sky'
-import { structure } from './structure'
-import { wave } from './wave'
-import { strand, town } from './west'
-import { yawn } from './yawn'
+import { coaster, cycloneLook } from './coaster'
+import { ship } from './ship'
+import { street } from './street'
+import { inTheWave, wave } from './wave'
 
 export const longbeach: Theme = {
   key: 'longbeach',
@@ -27,39 +27,48 @@ export const longbeach: Theme = {
   spans,
   ground,
   clearings: [],
+  // Walls of water: out of its bright end one sees the beach and the table.
+  rooms: [{ s0: PIPE0 + 24, s1: PIPE1 - 30, sees: [[PIPE0 - 30, SHOP]] }],
+  block,
+  // The ramp on the table is a cage of wire: see `wires` in pike.ts.
   deck: (d) =>
-    d.s0 < 400
-      ? { tones: ['#ff9fbd', '#ff8bb0'], edge: '#fff4dc', bare: true }
-      : { tones: PLANK, edge: '#fbf7ee' },
-  block: () => true,
+    d.s0 > LANES && d.lat0 < 0
+      ? {
+          tones: ['#bfe9f5', '#aee0f0'],
+          edge: '#eaf1f8',
+          kind: MAT.gloss,
+          bare: true,
+        }
+      : d.s0 > LANES
+        ? {
+            tones: ['#7be04a', '#5fc93a', '#ffd23c'],
+            edge: '#eaf1f8',
+            kind: MAT.gloss,
+            bare: true,
+          }
+        : { tones: PLANK, edge: '#fbf7ee' },
   plant() {},
+  mag: (ride) => (ride.pipe ? true : cycloneLook()),
   build: [
-    row,
     coaster,
-    structure,
-    yawn,
-    park,
-    pike,
     ship,
-    wave,
-    harbor,
-    beach,
-    town,
-    strand,
+    inTheWave,
+    pike,
+    street,
+    bay,
+    shore,
     (stage) => stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63'),
   ],
   festive,
+  toys: { crate },
   cast,
+  fx,
   water: {
-    wide,
     calm: true,
-    foam: (s) => foam(s),
     front(sheet, stage) {
-      front(sheet, stage)
-      falls(sheet)
+      sea(sheet, stage)
+      wave(sheet, stage)
     },
-    fog: { color: '#1590a8', near: 6, far: 78 },
   },
   sky,
-  fx,
 }

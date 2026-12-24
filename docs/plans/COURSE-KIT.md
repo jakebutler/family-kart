@@ -26,6 +26,7 @@ something small, add it in your own folder.
 
 ```bash
 node tools/gp-audit.mjs <key>             # is it fair, legal and driveable?
+node tools/gp-link.mjs <key>              # does every shader compile? After each merge.
 node tools/gp-shoot.mjs <key> map ride    # from above, and as drivers see it
 node tools/gp-shoot.mjs <key> ride:300-520:10 --lap 3
 node tools/gp-shoot.mjs <key> look:320,14,3,5,20,0,2
