@@ -218,6 +218,14 @@ describe('pinball', () => {
     for (const r of runs) expect(r.vf).toBeGreaterThan(8)
   })
 
+  it('flippers without a clock strike whoever touches them', () => {
+    for (const lat of [-7, -5, -4]) {
+      const runs = speeds({ kind: 'flipper', s: 100, lat: -8, side: -1 }, lat)
+      expect(runs.every((r) => r.kinds.includes('flipper'))).toBe(true)
+      for (const r of runs) expect(r.vf).toBeGreaterThan(8)
+    }
+  })
+
   it('bumpers kick karts aside and never back', () => {
     for (const lat of [-1.5, 0, 0.8, 2]) {
       const runs = speeds({ kind: 'bumper', s: 100 }, lat)

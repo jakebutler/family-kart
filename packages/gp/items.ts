@@ -21,7 +21,9 @@ import {
   waterLevel,
   wrapPi,
 } from './physics'
+import { rideOf } from './rides'
 import { chartOf, handBack, lend, share, twice } from './rides/mag'
+import { cableAt } from './rides/rail'
 import { gpTrack } from './session'
 import {
   at,
@@ -248,7 +250,7 @@ function spotsOf(track: GpTrack): Spots {
   for (const row of track.boxes)
     for (const lane of row.lanes) {
       const p = at(track, row.s, lane, pose)
-      box.push(p.x, row.y ?? p.y + BOX_HOVER, p.z)
+      box.push(p.x, boxHeight(track, row, lane, p.y), p.z)
     }
   const coin: number[] = []
   for (const c of track.coins) {
@@ -260,17 +262,28 @@ function spotsOf(track: GpTrack): Spots {
   return spots
 }
 
+/** Boxes float at `y`, or above the road or the cable below them. */
+export function boxHeight(
+  track: GpTrack,
+  row: GpTrack['boxes'][number],
+  lane: number,
+  ground: number,
+) {
+  return row.y ?? ground + (cableAt(track, row.s, lane) ?? 0) + BOX_HOVER
+}
+
 /** Coins float at `y` when it is given, or above whatever lies below them. */
 export function coinHeight(track: GpTrack, coin: GpCoin, ground: number) {
-  if (coin.y === undefined) return ground + 0.85
-  // Over a gap the authored height is measured from the road.
+  if (coin.y === undefined)
+    return ground + (cableAt(track, coin.s, coin.lateral) ?? 0) + 0.85
+  // Over a gap the authored height is measured from the road, but for flyers
+  // and swimmers from the sea.
   return keepsRoad(track, coin.s) ? ground + coin.y : coin.y
 }
 
 function keepsRoad(track: GpTrack, s: number) {
-  for (let i = 0; i < track.air.length; i++)
-    if (s >= track.air[i].s0 && s <= track.air[i].s1) return false
-  return true
+  const over = (r: { s0: number; s1: number }) => s >= r.s0 && s <= r.s1
+  return !track.air.some(over) && !track.water.some(over)
 }
 
 function allocProj(gp: GpState): GpProjectile | null {
@@ -539,6 +552,9 @@ export function useItem(race: Race, seat: number, hold = false, use = false) {
   const holdNow = hold
   k.prevUse = use ? 1 : 0
   k.prevHold = holdNow ? 1 : 0
+  // Out of a cannon everybody keeps what they have for the landing.
+  const from = gpTrack()
+  if (from?.rides && rideOf(from, k)?.kind === 'cannon') return
 
   if (k.rouletteTicks > 0) {
     const elapsed = gp.tune.rouletteTicks - k.rouletteTicks
