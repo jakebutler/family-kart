@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { drivers } from '../packages/contracts/drivers'
+import { Bank } from '../apps/host/sound/bank'
+import { note } from '../apps/host/sound/craft'
+import { fanfare } from '../apps/host/audio'
+import { createRace, type Race } from '../packages/sim'
 import {
   gpNoise,
   gpSounds,
@@ -7,7 +12,7 @@ import {
   soundOf,
   startOf,
 } from '../apps/host/gp-sounds'
-import { loudness, moment, truePeak } from '../apps/host/sound/dsp'
+import { loudness, moment, Tape, truePeak } from '../apps/host/sound/dsp'
 import { motorLoop } from '../apps/host/sound/motors'
 import { recipes, type SoundName, soundNames } from '../apps/host/sound/recipes'
 import { EFFECT, render } from '../apps/host/sound/render'
@@ -20,6 +25,9 @@ import {
 } from '../apps/host/sound/scenery'
 import { Gearbox } from '../apps/host/sound/drive'
 import { COURSES, GP_EVENT_KINDS, RIDE_KINDS } from '../packages/gp'
+
+// Recording takes long. The runner wants to hear from us now and then.
+afterEach(() => new Promise<void>((done) => setTimeout(done)))
 
 const nowhere = {
   aloft: 0.5,
@@ -89,6 +97,77 @@ describe('events', () => {
     gp.events = [{ kind: 'land', seat: 0, a: 0, b: 0 }]
     step()
     expect(heard).toEqual(['landBig', 'land'])
+  })
+})
+
+describe('results', () => {
+  const race = (
+    finish: (number | null)[],
+    cpu: number[],
+    winners?: number[],
+  ) => {
+    const r = createRace([0, 1, 2, 3], 1)
+    r.karts.forEach((k, i) => (k.finish = finish[i]))
+    r.cpu = cpu
+    if (winners) r.battle = { winners } as unknown as Race['battle']
+    return r
+  }
+  it('is a triumph for a winner in the room, and kind to the others', () => {
+    expect(fanfare(race([10, 20, 30, 40], [1, 2, 3]))).toBe('win')
+    expect(fanfare(race([20, 10, 30, 40], [1, 2, 3]))).toBe('bravo')
+    expect(fanfare(race([20, 10, 30, 40], [3]))).toBe('win')
+    expect(fanfare(race([null, null, null, null], [1, 2, 3], [0]))).toBe('win')
+    expect(fanfare(race([1, 2, 3, 4], [1, 2, 3], [2]))).toBe('bravo')
+  })
+})
+
+describe('the show round the races', () => {
+  it('has a voice for every driver', () => {
+    expect(recipes.driver.takes).toBe(drivers.length)
+  })
+  it('lets players come in when they are told to', () => {
+    // Struck and plucked instruments need a tape of their own for that.
+    for (const voice of ['musicbox', 'ukulele', 'clarinet', 'horns'] as const) {
+      const t = new Tape(1, false, 44100, 1)
+      note(t, voice, 72, { at: 0.5, len: 0.3, amp: 0.5 })
+      const sum = (from: number, to: number) =>
+        t.left.subarray(from * 44100, to * 44100).reduce((n, x) => n + x * x, 0)
+      expect(sum(0, 0.48), voice).toBeLessThan(0.001 * sum(0.5, 1))
+    }
+  })
+  it('records what the first touch needs before there is a context', () => {
+    const asked: string[] = []
+    const made: { rate: number }[] = []
+    class Studio {
+      onmessage?: (e: unknown) => void
+      postMessage({ id, rate }: { id: string; rate: number }) {
+        asked.push(id)
+        made.push({ rate })
+        const channels = [new Float32Array(8)]
+        queueMicrotask(() => this.onmessage?.({ data: { id, rate, channels } }))
+      }
+      terminate() {}
+    }
+    class Buffer {
+      copyToChannel() {}
+    }
+    vi.stubGlobal('Worker', Studio)
+    vi.stubGlobal('AudioBuffer', Buffer)
+    const bank = new Bank()
+    bank.want(['clap/hall/0', 'sound/hello/0', 'sound/select/0'])
+    return bank
+      .ready(['sound/hello/0', 'sound/select/0'])
+      .then(() => {
+        // An echo has to wait: it needs the rate of the loudspeakers.
+        expect(asked).toEqual(['sound/hello/0', 'sound/select/0'])
+        bank.open({
+          sampleRate: 32000,
+          createBuffer: () => new Buffer(),
+        } as unknown as BaseAudioContext)
+        return bank.ready(['clap/hall/0'])
+      })
+      .then(() => expect(made.at(-1)!.rate).toBe(32000))
+      .finally(() => vi.unstubAllGlobals())
   })
 })
 
@@ -162,23 +241,32 @@ describe('gears', () => {
 })
 
 describe('levels', () => {
-  it('never clip, and each effect is as loud as it says', () => {
-    for (const name of soundNames) {
-      const { loud, seconds } = recipes[name]
-      expect(loud, name).toBeGreaterThanOrEqual(-20)
-      expect(loud, name).toBeLessThanOrEqual(4)
-      // The long ones take a while to make, and never come near the top.
-      if (seconds > 4.5) continue
-      const { channels, rate } = render(`sound/${name}/0`, 44100)
-      expect(truePeak(channels), name).toBeLessThan(0)
-      const heard = moment(channels, rate)
-      expect(heard, name).toBeLessThan(EFFECT + loud + 1)
-      expect(heard, name).toBeGreaterThan(EFFECT + loud - 6)
-      for (const c of channels)
-        for (const v of c)
-          if (!(Math.abs(v) <= 1)) throw new Error(`${name} is broken`)
-    }
-  }, 90000)
+  // In helpings, as there are many and each has to be made.
+  const some = Array.from(
+    { length: Math.ceil(soundNames.length / 25) },
+    (_, i) => soundNames.slice(i * 25, i * 25 + 25),
+  )
+  it.each(some)(
+    'never clip, and are as loud as they say: %s and more',
+    (...names) => {
+      for (const name of names) {
+        const { loud, seconds } = recipes[name]
+        expect(loud, name).toBeGreaterThanOrEqual(-20)
+        expect(loud, name).toBeLessThanOrEqual(4)
+        // The long ones take a while to make, and never come near the top.
+        if (seconds > 4.5) continue
+        const { channels, rate } = render(`sound/${name}/0`, 44100)
+        expect(truePeak(channels), name).toBeLessThan(0)
+        const heard = moment(channels, rate)
+        expect(heard, name).toBeLessThan(EFFECT + loud + 1)
+        expect(heard, name).toBeGreaterThan(EFFECT + loud - 6)
+        for (const c of channels)
+          for (const v of c)
+            if (!(Math.abs(v) <= 1)) throw new Error(`${name} is broken`)
+      }
+    },
+    90000,
+  )
   it('gives every engine the same weight', () => {
     const all = (
       ['racer', 'buzz', 'rumble', 'growl', 'putt', 'cruise', 'prop'] as const

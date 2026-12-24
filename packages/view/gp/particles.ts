@@ -231,8 +231,8 @@ void main() {
     float body = heap(vAt) - u * 0.7;
     float heat = clamp(body * (1.35 - u), 0.0, 1.2);
     a *= smoothstep(0.02, 0.5, body) * (1.0 - smoothstep(0.8, 1.0, d));
-    vec3 fire = mix(col * vec3(0.9, 0.35, 0.2), col * 1.7, smoothstep(0.1, 0.5, heat));
-    fire = mix(fire, vec3(3.4, 3.0, 2.2), smoothstep(0.45, 1.0, heat));
+    vec3 fire = mix(col * vec3(0.9, 0.35, 0.2), col * 1.6, smoothstep(0.1, 0.55, heat));
+    fire = mix(fire, mix(col, vec3(1.0, 0.82, 0.4), 0.6) * 2.2, smoothstep(0.5, 1.1, heat));
     float soot = smoothstep(0.45, 0.9, u) * (1.0 - smoothstep(0.2, 0.6, heat));
     col = mix(fire * 1.3, vec3(0.09) * (vDim + vLit), soot);
     glow = 0.8 * (1.0 - soot);

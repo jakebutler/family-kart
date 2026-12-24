@@ -240,12 +240,55 @@ float peak(float a, float n, float seed) {
   float h1 = fract(sin(mod(i + 1.0, n) * 91.7 + seed) * 4375.5);
   return mix(h0, h1, f);
 }
+/** Ridges that run downhill and fork. */
+float ribAt(vec2 p) {
+  // Seven of these go round the sky, so each scale must be a seventh.
+  p.x += (texture2D(uNoise, p * vec2(0.428571, 0.3)).g - 0.5) * 0.3;
+  float a = 1.0 - abs(2.0 * texture2D(uNoise, p * vec2(1.0, 0.34)).g - 1.0);
+  float b = 1.0 - abs(2.0 * texture2D(uNoise, p * vec2(2.571428, 1.1) + 0.37).g - 1.0);
+  return a * a * 0.62 + b * b * 0.24 + texture2D(uNoise, p * vec2(6.142857, 4.3) + 0.11).g * 0.2;
+}
+/**
+ * A far mountain or hill in the light of the sun, for horizon code. crest
+ * is how high its outline is here, lean on which side of the summit this
+ * is, from -1 to 1. Snow lies above snow, trees grow below wood: heights
+ * like that of d. rough is 1 for bare rock and 0.3 for rolling hills.
+ * Mix it with uFog afterwards, more the farther away it is.
+ */
+vec3 cragAt(vec3 d, float az, float crest, float lean, vec3 rock, float snow, float wood, float rough) {
+  vec2 p = vec2(az * 7.0, (crest - d.y) * 5.0 + crest);
+  float h = ribAt(p), e = 0.006;
+  vec2 g = vec2(ribAt(p + vec2(e, 0.0)) - h, ribAt(p + vec2(0.0, e * 1.6)) - h) / e;
+  vec3 n = vec3(-g.x * 0.16 * rough + lean * 0.7, 0.62 + g.y * 0.07 * rough, 0.72);
+#ifdef FINE
+  vec4 stone = texture(uSkin, vec3(p * vec2(5.0, 3.4), CRAG));
+  n.xy -= (stone.rg - 0.5) * 1.1 * rough;
+  rock *= 0.55 + 0.6 * stone.b;
+#endif
+  n = normalize(n);
+  float way = (az - 0.5) * 6.2831853;
+  vec3 sun = vec3(dot(uDir.xz, vec2(cos(way), sin(way))), uDir.y, dot(uDir.xz, vec2(-sin(way), cos(way))));
+  float nl = max(0.0, dot(n, sun));
+  float cap = smoothstep(-0.012, 0.018, d.y - snow + (h - 0.45) * 0.07) * smoothstep(0.3, 0.52, n.y + 0.1);
+  float trees = smoothstep(0.012, -0.02, d.y - wood + (h - 0.45) * 0.05);
+  float tuft = texture2D(uNoise, vec2(az * 60.0, d.y * 34.0)).g;
+  vec3 c = mix(rock * (0.72 + 0.5 * h), vec3(0.035, 0.075, 0.035) * (0.5 + 1.3 * tuft), trees * 0.9);
+  c = mix(c, vec3(0.9, 0.94, 1.0), cap);
+  vec3 round_ = mix(uZenith, uHorizon, 0.45) * (0.42 + 0.3 * n.y);
+  return c * (uSun * nl * mix(1.35, 0.5, uNight) + round_ * mix(1.0, 0.8, uNight));
+}
 void main() {
   vec3 d = normalize(vDir);
   float az = atan(d.x, -d.z) / 6.2831853 + 0.5;
   float az0 = az;
   float up = max(0.0, d.y);
+#ifdef FINE
+  // Under a high sun the blue comes far down. A low one lights a wide band.
+  float clear = smoothstep(0.2, 0.6, uDir.y) * (1.0 - uNight);
+  vec3 col = mix(uHorizon, uZenith, pow(smoothstep(0.0, mix(0.75, 0.55, clear), up), mix(0.72, 0.6, clear)));
+#else
   vec3 col = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.75, up), 0.72));
+#endif
   float s = max(0.0, dot(d, uDir));
   col += uSun * (pow(s, 7.0) * 0.22 + pow(s, 60.0) * 0.4);
   if (uNight > 0.0 && d.y > 0.0) {
@@ -329,7 +372,13 @@ export function buildSky(mix: SkyMix, horizon = '') {
     fragmentShader: fragment(horizon),
     side: T.BackSide,
     depthWrite: false,
-    defines: look.fine ? { FINE: '', CLOUD: layerOf('cloud').toFixed(1) } : {},
+    defines: look.fine
+      ? {
+          FINE: '',
+          CLOUD: layerOf('cloud').toFixed(1),
+          CRAG: layerOf('rock').toFixed(1),
+        }
+      : {},
     uniforms: {
       uSkin: lit.uSkin,
       uFrost: lit.uFrost,
