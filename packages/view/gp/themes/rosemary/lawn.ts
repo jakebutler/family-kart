@@ -713,8 +713,8 @@ export function pot(stage: Stage, block: GpBlock): boolean {
 
 /** The hose, on its way to the sprinkler, makes a gate over the path. */
 function gate(stage: Stage) {
-  const p = stage.onRoad(1204)
-  prop(stage, 1204, p.x, p.y, p.z, p.yaw, (b, far) => {
+  const p = stage.onRoad(1212)
+  prop(stage, 1199, p.x, p.y, p.z, p.yaw, (b, far) => {
     b.kind = KIND.rubber
     const path = Array.from(
       { length: far ? 9 : 26 },

@@ -234,63 +234,61 @@ whole course as you cross the beach.
 
 ## Murrieta: Rosemary Row GP (`rosemary`)
 
-_Out of the front door, over the outfield, home along the creek._
+_Small and big: out of the living room, out of the park, home down the chimney._
 
 **Place.** A family street in Murrieta: **Jed, Theresa** and the kids
 **Emerson, Eliza and Everlyn** live here. Stucco houses with tiled roofs, golden
-hills, oaks, vineyards and hot-air balloons, the sports park, the creek behind
-the houses. Jake's words: "Out of the house, to the local sports park and
-obstacles and hazards from the fields: something soccer related, something
-baseball related, going through the little neighborhood creek on the way back
-(can use something like this as a shortcut)."
+hills, the sports park, the creek behind the houses. Jake's words: "Out of the
+house, to the local sports park and obstacles and hazards from the fields:
+something soccer related, something baseball related, going through the little
+neighborhood creek on the way back".
 
-**Rhythm.** Playful and quick, a neighbourhood game that got out of hand.
+**What only this course does.** Karts change their size: toys at home, full
+size in the street and the park, toys again in the drain, the creek and the
+lawn. The world of the little stretches is built some twelve times as large, and
+a zap hides the change. And there are **ball games**: loose balls to push into
+goals, and a bat that hits the karts themselves.
 
-**Colours.** Sage, terracotta, lawn green, sky, chalk white; team colours: gold
-and royal blue. Evening: warm floodlight on dark green.
+**Colours.** Sage, terracotta, lawn green, sky, chalk white; team colours gold
+and royal blue. Indoors: firelight on wood. In the lawn: green light.
 
-**Laps.** 1: Saturday morning, sprinklers and long shadows. 2: golden hour, both
-games in full swing. 3: **Friday night lights**: floodlights, a full stand, the
-marching band, fireworks for the last home run.
+**Laps.** 1: Christmas morning, long shadows. 2: golden afternoon, more balls,
+more trouble. 3: evening: floodlights, street lights, fireflies on the lawn, and
+a mower that somebody at last has started.
 
-**The lap (about 1200 m)**
+**The lap (1442 m)**
 
-1. _The House_ (0–120). The lap runs **through the family's house**: over the
-   patio and in through the glass doors, across the living room (a sofa that
-   bounces, a train set round the rug, the family tree at Christmas), past the
-   kitchen, out of the front door and down the steps. The start line is in the
-   driveway with a garage-door banner. Jed grills; Theresa waves a towel.
-2. _Rosemary Row_ (120–270). Street party: lemonade stand run by Emerson, Eliza
-   and Everlyn, trampolines (`spring`), sprinklers (`zone` or `wind`), a
-   skateboarding dog, scooters. **Split**: the street, or gardens with a fence
-   of rosemary hedges and a trampoline line.
-3. _Soccer Field_ (270–480). Across the pitch in the middle of a match: balls as
-   big as cars (`roll`), a dribbling line of cones, and a **giant goalkeeper**
-   who dives from side to side in the goal you must drive through (`patrol`).
-   Drive in where they are not: net bulges, siren, "GOOOAL!", boost.
-4. _The Diamond_ (480–650). Through the dugout tunnel to home plate. The
-   **pitching machine** fires (`roll`, telegraphed). Round first and second,
-   and then the choice: slide for home, or meet the **giant bat**, which hits
-   you **out of the park** (`spring`): over the outfield fence and the
-   scoreboard, "HOME RUN!", with fireworks.
-5. _Home Run_ (650–800). You are the ball: a high flight over the stands,
-   balloons and vineyards, with rings that follow a fly ball's arc.
-6. _The Creek_ (800–1010). Splash into the little creek, which from a kart is a
-   jungle river: ducks in a row (`patrol`), frogs, reeds as tall as trees,
-   crawdads, a drain pipe with a current. **The creek is the shortcut**: early
-   on you can also leave the path for it, wet and fast, or stay on the bike
-   path above with its bridges and jumps.
-7. _Back Fence_ (1010–1200). Up the bank, through the vineyard rows, over the
-   back fence, a cannonball past the pool, onto the patio.
+1. _The Living Room_ (0-193). A toy car on Christmas morning: round a tree that
+   goes up into the clouds, past sleeping Jed, a wooden train, blocks and gifts
+   as big as houses. **Split**: up a stack of books, over the mugs on the
+   coffee table and down a tray, or under it with the wind-up teeth. A dog snores
+   at the pet door.
+2. _Rosemary Row_ (193-378). Through a tunnel of cardboard boxes to the garage
+   next door: ZAP, full size. Street party with an air dancer dressed as Santa,
+   the bin lorry TRASH TALK, a hose with ideas, a trampoline under the hoop.
+3. _The Big Match_ (378-494). An open pitch of 42 by 110 m in a stadium. Five
+   balls, seven later on; three goals: in the middle an avocado keeps goal, on
+   the left there are coins, on the right the longest boost. Goals are counted on
+   the board, by driver.
+4. _The Diamond_ (494-600). A pitching machine on a bridge, sliders, fly
+   balls, three bases that boost, and a tarpaulin like soap.
+5. _Home Run!_ (600-800). A gopher of eight metres swings his bat and the karts
+   are the balls: over the stand, over the car park, down in the wash.
+6. _The Drain_ (800-940). ZAP, small. A rusty pipe to drive all the way round,
+   with a spider, a captain of rubber and eyes in the holes.
+7. _The Little Creek_ (940-1056). Rapids that carry everybody from bank to bank.
+   **Split**: a fallen branch above, or lily pads below. Ducks have right of way.
+8. _A Bug's Life_ (1056-1214). The lawn that Jed was going to mow: ants with a
+   picnic, a flower pot to go round, a snail, a sprinkler like a monsoon.
+9. _Cannonball!_ (1214-1362). ZAP under the garden hose, off the diving board
+   into the pool before four judges, round the front lawn and up onto the roof.
+10. _Santa's Way In_ (1362-1442). ZAP in the chimney, past the bells, out of the
+    fireplace in a cloud of soot and wrapping paper.
 
-**Creatures and jokes.** Sage the roadrunner, ducks with a crossing guard, a
-squirrel that umpires. "Lemonade 50¢, advice free", "Jed's Grill: medium rare
-or medium accident", "Theresa said no (ask Jed)", "Emerson, Eliza and Everlyn:
-management", a score board where the home team is always ahead by one.
-
-**Wild idea to make real.** On the last lap the whole neighbourhood is in the
-stand: the crowd does the wave as you pass, and the scoreboard shows the race
-leader's name colour and place.
+**Creatures and jokes.** The Gophers against the Avocados. "JED, THE LAWN?
+THERESA". "Mighty River, depth: 1 inch". "No running, karts OK". "The Daily
+Gopher: Jed asleep at wheel". A gopher who is "not in". Santa's boots stick out
+of the other chimney pot, and his sleigh has a ticket.
 
 ---
 

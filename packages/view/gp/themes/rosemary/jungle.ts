@@ -82,63 +82,74 @@ export function dew(b: Bag, x: number, y: number, z: number, r: number) {
   b.slot = slot
 }
 
-const clump = (key: string, n: number, bend: number, seed: number): Model => ({
-  key: `rosemary ${key}`,
-  size: 1,
-  hues: ['#2f6d24', '#a9d84e', '#e8f29a', '#7c5a34'],
-  reach: [2.4, 5.4, 13, Infinity],
+/** Sides are chosen here for each level: the pen need not add any. */
+const plain = (m: Model): Model => ({
+  ...m,
   draw(b, level) {
-    const long = [15, 8, 4, 2][level]
-    const across = [6, 4, 2, 1][level]
-    const count = level > 2 ? Math.ceil(n * 0.6) : n
-    for (let i = 0; i < count; i++) {
-      const h = (k: number) => hash(seed + i * 7.3 + k * 3.1)
-      const turn = i * 2.4 + h(1)
-      const [c, s] = [cos(turn), sin(turn)]
-      const tall = i === 0 ? 1 : 0.55 + 0.42 * h(2)
-      const reach = bend * (0.5 + h(3)) * tall
-      const wide = (0.021 + 0.017 * h(4)) * (level > 2 ? 1.3 : 1)
-      const foot = 0.012 + 0.055 * h(5)
-      const twist = (h(6) - 0.5) * 1.1
-      b.phase = h(7)
-      b.kind = KIND.foliage
-      const at = (u: number): V => {
-        const o = foot + reach * u * u * (0.55 + 0.45 * u)
-        return [c * o, tall * (u - 0.2 * bend * 2.2 * u ** 3), s * o]
-      }
-      strap(
-        b,
-        long,
-        across,
-        at,
-        [
-          -s * cos(twist) + c * sin(twist) * 0.3,
-          0,
-          c * cos(twist) + s * sin(twist) * 0.3,
-        ],
-        [-c * 0.75, 0.5, -s * 0.75],
-        (u) =>
-          wide * min(1, 0.5 + u * 2.4) * sqrt(max(0, 1 - u ** 2.6)) + 0.0008,
-        // Dark at its foot, golden green toward the tip, a pale rib.
-        (u, q) =>
-          across > 3 && abs(q) < 0.1
-            ? 2.55
-            : 1.05 + 0.88 * min(1, u * 1.15 + h(8) * 0.22),
-        (u, q) =>
-          (0.42 + 0.62 * min(1, u * 1.8)) *
-          (across > 4 && abs(abs(q) - 0.5) < 0.2 ? 0.86 : 1),
-        0.42,
-        0.05,
-      )
-      if (level === 0 && h(9) > 0.4) {
-        const [x, y, z] = at(0.5 + 0.3 * h(10))
-        dew(b, x - c * 0.012, y + 0.012, z - s * 0.012, 0.011 + 0.012 * h(11))
-      }
-    }
-    b.phase = 0
-    b.kind = KIND.plain
+    b.crisp = true
+    m.draw(b, level)
+    b.crisp = false
   },
 })
+
+const clump = (key: string, n: number, bend: number, seed: number): Model =>
+  plain({
+    key: `rosemary ${key}`,
+    size: 1,
+    hues: ['#2f6d24', '#a9d84e', '#e8f29a', '#7c5a34'],
+    reach: [2.4, 5.4, 13, Infinity],
+    draw(b, level) {
+      const long = [15, 8, 4, 2][level]
+      const across = [6, 4, 2, 1][level]
+      const count = level > 2 ? Math.ceil(n * 0.6) : n
+      for (let i = 0; i < count; i++) {
+        const h = (k: number) => hash(seed + i * 7.3 + k * 3.1)
+        const turn = i * 2.4 + h(1)
+        const [c, s] = [cos(turn), sin(turn)]
+        const tall = i === 0 ? 1 : 0.55 + 0.42 * h(2)
+        const reach = bend * (0.5 + h(3)) * tall
+        const wide = (0.021 + 0.017 * h(4)) * (level > 2 ? 1.3 : 1)
+        const foot = 0.012 + 0.055 * h(5)
+        const twist = (h(6) - 0.5) * 1.1
+        b.phase = h(7)
+        b.kind = KIND.foliage
+        const at = (u: number): V => {
+          const o = foot + reach * u * u * (0.55 + 0.45 * u)
+          return [c * o, tall * (u - 0.2 * bend * 2.2 * u ** 3), s * o]
+        }
+        strap(
+          b,
+          long,
+          across,
+          at,
+          [
+            -s * cos(twist) + c * sin(twist) * 0.3,
+            0,
+            c * cos(twist) + s * sin(twist) * 0.3,
+          ],
+          [-c * 0.75, 0.5, -s * 0.75],
+          (u) =>
+            wide * min(1, 0.5 + u * 2.4) * sqrt(max(0, 1 - u ** 2.6)) + 0.0008,
+          // Dark at its foot, golden green toward the tip, a pale rib.
+          (u, q) =>
+            across > 3 && abs(q) < 0.1
+              ? 2.55
+              : 1.05 + 0.88 * min(1, u * 1.15 + h(8) * 0.22),
+          (u, q) =>
+            (0.42 + 0.62 * min(1, u * 1.8)) *
+            (across > 4 && abs(abs(q) - 0.5) < 0.2 ? 0.86 : 1),
+          0.42,
+          0.05,
+        )
+        if (level === 0 && h(9) > 0.4) {
+          const [x, y, z] = at(0.5 + 0.3 * h(10))
+          dew(b, x - c * 0.012, y + 0.012, z - s * 0.012, 0.011 + 0.012 * h(11))
+        }
+      }
+      b.phase = 0
+      b.kind = KIND.plain
+    },
+  })
 
 /** Grass, thirty years after somebody promised to mow it. */
 export const BLADES: readonly Model[] = [
@@ -148,7 +159,7 @@ export const BLADES: readonly Model[] = [
 ]
 
 /** Three hearts on a stalk; one in many has four. */
-export const CLOVER: Model = {
+export const CLOVER: Model = plain({
   key: 'rosemary clover',
   size: 1,
   hues: ['#2c7a34', '#5cb848', '#cdf0a0', '#9ccf5e'],
@@ -193,9 +204,9 @@ export const CLOVER: Model = {
             const a = q * (leaves > 3 ? 0.78 : 1)
             const out =
               r *
-              (0.86 +
-                0.2 * sin(min(1, abs(q) * 2.1) * PI * 0.5) -
-                0.5 * max(0, abs(q) - 0.55) ** 1.4)
+              (0.8 +
+                0.24 * sin(min(1, abs(q) * 2) * PI * 0.5) -
+                0.62 * max(0, abs(q) * 2 - 1) ** 1.7)
             const d = 0.02 * r + out * u
             const fold = 0.16 * abs(q) * u - 0.3 * u * u
             const g = t + a
@@ -232,7 +243,7 @@ export const CLOVER: Model = {
       b.kind = KIND.plain
     })
   },
-}
+})
 
 /** A stem that leans a little, for whatever wants a head. */
 function stem(b: Bag, level: number, top: V, r: number) {
@@ -249,7 +260,7 @@ function stem(b: Bag, level: number, top: V, r: number) {
   b.slot = 0
 }
 
-export const DAISY: Model = {
+export const DAISY: Model = plain({
   key: 'rosemary daisy',
   size: 1,
   hues: ['#5a9a3c', '#ffffff', '#ff9ac0', '#ffc92e'],
@@ -324,10 +335,10 @@ export const DAISY: Model = {
     b.slot = 0
     b.kind = KIND.plain
   },
-}
+})
 
 /** A clock of seeds, waiting for somebody fast. */
-export const CLOCK: Model = {
+export const CLOCK: Model = plain({
   key: 'rosemary dandelion clock',
   size: 1,
   hues: ['#7fae4c', '#ffffff', '#c9b48a', '#8a6a44'],
@@ -395,10 +406,10 @@ export const CLOCK: Model = {
     b.slot = b.sway = b.phase = 0
     b.kind = KIND.plain
   },
-}
+})
 
 /** The hat of slot 1, with warts. A unit is its height. */
-export const TOADSTOOL: Model = {
+export const TOADSTOOL: Model = plain({
   key: 'rosemary toadstool',
   size: 1,
   hues: ['#e5382f', '#fff3dc', '#ffffff', '#e9d3ae'],
@@ -432,11 +443,11 @@ export const TOADSTOOL: Model = {
         0.42,
         0,
         [
-          [0.09, 0.08],
+          [0.088, 0.0],
+          [0.18, -0.055],
+          [0.188, -0.042],
           [0.15, 0.04],
-          [0.185, -0.03],
-          [0.18, -0.042],
-          [0.1, 0.05],
+          [0.088, 0.08],
         ],
         n,
       )
@@ -503,64 +514,70 @@ export const TOADSTOOL: Model = {
     }
     b.slot = 0
   },
-}
+})
 
 /** Stones that a creek has been busy with for a thousand years. */
-export const STONE: Model = {
+export const STONE: Model = plain({
   key: 'rosemary river stone',
   size: 1,
   hues: ['#a89f92', '#7fae5a', '#ffffff', '#ffffff'],
   reach: [5, 14, 40, Infinity],
   draw(b, level) {
-    b.kind = KIND.concrete
     const [n, m] = [
-      [26, 16],
-      [14, 9],
-      [8, 6],
+      [30, 18],
+      [16, 10],
+      [9, 6],
       [6, 4],
     ][level]
-    const at = (i: number, j: number) => {
-      const a = (i / n) * PI * 2
-      const e = (j / m - 0.5) * PI
-      const k =
-        1 + 0.16 * (noise2(cos(a) * 1.4 + 3, sin(a) * 1.4 + e) - 0.5) * 2
-      const p: V = [
-        cos(a) * cos(e) * k,
-        sin(e) * 0.62 * k,
-        sin(a) * cos(e) * 0.82 * k,
-      ]
-      // Moss on its top, a dark line where the water was yesterday.
-      const moss = p[1] > 0.4 + 0.2 * (noise2(p[0] * 3, p[2] * 3) - 0.5)
-      b.slot = moss ? 2 : 1
+    const shell = (moss: boolean) => {
       b.kind = moss ? KIND.lawn : KIND.concrete
-      const band = 0.9 + 0.16 * noise2(p[1] * 9 + 4, p[0] * 0.6)
-      return b.put(
-        p[0],
-        p[1],
-        p[2],
-        p[0],
-        p[1] * 2.2,
-        p[2] * 1.3,
-        0,
-        WHITE,
-        moss ? 1 : p[1] < -0.06 ? 0.55 : band,
-      )
+      b.slot = moss ? 2 : 1
+      const fat = moss ? 1.025 : 1
+      const at = (i: number, j: number) => {
+        const a = (i / n) * PI * 2
+        const e = (j / m - 0.5) * PI
+        const k =
+          fat * (1 + 0.32 * (noise2(cos(a) * 1.4 + 3, sin(a) * 1.4 + e) - 0.5))
+        const p: V = [
+          cos(a) * cos(e) * k,
+          sin(e) * 0.62 * k,
+          sin(a) * cos(e) * 0.82 * k,
+        ]
+        const band = 0.9 + 0.16 * noise2(p[1] * 9 + 4, p[0] * 0.6)
+        const v = b.put(
+          p[0],
+          p[1],
+          p[2],
+          p[0],
+          p[1] * 2.2,
+          p[2] * 1.3,
+          0,
+          WHITE,
+          moss ? 0.9 + 0.2 * hash(i * 3 + j) : p[1] < -0.06 ? 0.55 : band,
+        )
+        return { v, on: p[1] > 0.4 + 0.24 * (noise2(p[0] * 3, p[2] * 3) - 0.5) }
+      }
+      let old: ReturnType<typeof at>[] | null = null
+      for (let j = moss ? Math.floor(m * 0.6) : 1; j <= m; j++) {
+        const now = Array.from({ length: n + 1 }, (_, i) => at(i, j))
+        if (old)
+          for (let i = 0; i < n; i++) {
+            const four = [old[i + 1], old[i], now[i + 1], now[i]]
+            if (moss && !four.some((o) => o.on)) continue
+            b.quad(four[0].v, four[1].v, four[2].v, four[3].v)
+          }
+        old = now
+      }
     }
-    let old: number[] | null = null
-    for (let j = 1; j <= m; j++) {
-      const now = Array.from({ length: n + 1 }, (_, i) => at(i, j))
-      if (old)
-        for (let i = 0; i < n; i++)
-          b.quad(old[i + 1], old[i], now[i + 1], now[i])
-      old = now
-    }
+    shell(false)
+    shell(true)
     b.slot = 0
     b.kind = KIND.plain
   },
-}
+})
 
 /** Pebbles in the bed: a handful for each stamp, a unit across. */
-export const PEBBLES: Model = {
+export const PEBBLES: Model = plain({
   key: 'rosemary pebbles',
   size: 1,
   hues: ['#d9a878', '#9fb0b0', '#f1dcb4', '#a8705a'],
@@ -588,7 +605,7 @@ export const PEBBLES: Model = {
     b.slot = 0
     b.kind = KIND.plain
   },
-}
+})
 
 /** A leaf of an oak that let go. A unit long, along +z, curled. */
 export function oakLeaf(b: Bag, level: number, curl = 0.2) {
@@ -649,16 +666,16 @@ export function oakLeaf(b: Bag, level: number, curl = 0.2) {
   b.kind = KIND.plain
 }
 
-export const FALLEN: Model = {
+export const FALLEN: Model = plain({
   key: 'rosemary fallen leaf',
   size: 1,
   hues: ['#c4652a', '#f0a63c', '#ffffff', '#8a5a34'],
   reach: [5, 12, 30, Infinity],
   draw: (b, level) => oakLeaf(b, level),
-}
+})
 
 /** Ferns that are still thinking about it. */
-export const FIDDLE: Model = {
+export const FIDDLE: Model = plain({
   key: 'rosemary fern',
   size: 1,
   hues: ['#4d8a34', '#a6d65a', '#d8f08c', '#7a5a38'],
@@ -722,10 +739,10 @@ export const FIDDLE: Model = {
     b.slot = b.sway = b.phase = 0
     b.kind = KIND.plain
   },
-}
+})
 
 /** Bulrushes: brown velvet on a stick, with leaves like swords. */
-export const RUSH: Model = {
+export const RUSH: Model = plain({
   key: 'rosemary bulrush',
   size: 1,
   hues: ['#3f7a2e', '#b4d868', '#7a4526', '#d8c48a'],
@@ -796,7 +813,7 @@ export const RUSH: Model = {
     b.slot = b.sway = b.phase = 0
     b.kind = KIND.plain
   },
-}
+})
 
 /** A ball of dew on a blade of its own, as tall as a kart. */
 export function puddle(b: Bag, r: number) {

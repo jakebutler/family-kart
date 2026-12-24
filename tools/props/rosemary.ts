@@ -65,7 +65,7 @@ const grown = Object.fromEntries(
     .filter(([, m]) => !!(m as Model).draw)
     .map(([name, m]) => [
       name.toLowerCase(),
-      (b: Bag, far: boolean) => (m as Model).draw(b, far ? 2 : 0),
+      (b: Bag) => b.stamp(m as Model, { size: 1 }),
     ]),
 )
 

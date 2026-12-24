@@ -1,6 +1,7 @@
 import type { Theme } from '../../theme'
 import { Bag, KIND } from '../../mesh'
 import { castSteps } from '../../cast'
+import { airborne } from './cast-air'
 import { HOME } from './cast-home'
 import { fixtures, looseBall, PARK } from './cast-park'
 import { TOWN } from './cast-town'
@@ -11,6 +12,7 @@ import { lawn, pot } from './lawn'
 import { park } from './park'
 import { poolWater, yard } from './yard'
 import { row } from './row'
+import { fx } from './fx'
 import { ground, land, look, rail, verge } from './ground'
 import { LAP, R, ROOMS } from './layout'
 import { LAWN, MEADOW, MUD } from './palette'
@@ -78,9 +80,11 @@ export const rosemary: Theme = {
   },
   toys: {
     ball: (d) => looseBall(d.look),
+    debris: airborne,
     // The goals and their keeper are in the cast: they have joints.
     goal: () => new Bag(),
     keeper: () => new Bag(),
   },
+  fx,
   sky,
 }
