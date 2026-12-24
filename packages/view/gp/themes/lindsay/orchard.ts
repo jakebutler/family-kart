@@ -722,6 +722,8 @@ export function* farmyard(stage: Stage) {
     [972, -21, 5],
     [987, 19, 4.5],
     [988, -17, 4.6],
+    [956, -6.5, 4],
+    [969, -5.5, 3.4],
     [983, 6, 4.6],
     [990, -9, 4.6],
     [992, 1.5, 3.6],
@@ -804,6 +806,34 @@ export function* farmyard(stage: Stage) {
       wide: 0.7,
       up: 0.05,
     })
+  // Straw that fell off a cart, all over the place.
+  for (const [q, x, r] of [
+    [949, -7, 2.2],
+    [959, -14, 2.6],
+    [963, 6, 2],
+    [971, 11, 2.4],
+    [981, 3.4, 1.9],
+    [986, -13, 2.4],
+    [1090, -9, 2],
+    [1097, 2, 2.2],
+  ])
+    blotch(
+      stage,
+      q,
+      x,
+      r,
+      q * 1.3,
+      (_, k) => pickOf(['#d9b45c', '#cda64e', '#e3c06c'], k),
+      { kind: KIND.straw, wide: 0.7, up: 0.042 },
+    )
+  // Lanterns on the lines light the yard at night.
+  for (const [q, x] of [
+    [951, -13],
+    [951, 9],
+    [987, -11],
+    [987, 12],
+  ])
+    stage.lamp(roadSite(stage, q, x), '#ffbe74', 13, 1.3, 6)
   // Hens that own the place, along the fence.
   for (let i = 0; i < 9; i++) {
     const e = i % 2 ? 1 : -1

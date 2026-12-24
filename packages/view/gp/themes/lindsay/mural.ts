@@ -433,7 +433,7 @@ export function* murals(stage: Stage) {
 function arrowsAt(stage: Stage) {
   const list: { s: number; lat: number }[] = []
   for (const [a, z] of PLAIN)
-    for (let s = a + 3; s < z - 2; s += 5)
+    for (let s = a + 3; s < z - 2; s += 6.5)
       for (const e of [-1, 1]) {
         const p = sampleAt(stage.track, s)
         list.push({ s, lat: e * 0.2 * (e < 0 ? p.leftW : p.rightW) })

@@ -64,10 +64,10 @@ const grown = (o: Shape): Model => ({
       level,
       level > 2 ? o.whole : o.blobs,
       {
-        long: o.long ?? 0.29,
+        long: o.long ?? 0.23,
         wide: 0.52,
         fan: 6,
-        dense: o.dense ?? 5.4,
+        dense: o.dense ?? 8,
         droop: 0.32,
         sway: 0.05,
       },
@@ -281,7 +281,7 @@ const young: Model = {
       b,
       level,
       level > 2 ? [blobs[0]] : blobs,
-      { long: 0.19, wide: 0.52, fan: 6, dense: 13, droop: 0.3, sway: 0.05 },
+      { long: 0.13, wide: 0.52, fan: 6, dense: 26, droop: 0.3, sway: 0.05 },
       5,
     )
     oranges(b, level, blobs, 8, 0.1)
