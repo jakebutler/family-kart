@@ -50,7 +50,7 @@ async function open(width, height, phone = false) {
 }
 try {
   const tv = await open(960, 540)
-  await tv.goto(url + '/host/')
+  await tv.goto(url + '/host/?fly=0')
   await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
   const room = url + '/pad/?room=' + (await tv.locator('#code').innerText())
   const start = tv.locator('#start')
@@ -68,13 +68,13 @@ try {
   const second = await open(740, 340, true)
   await second.goto(room)
   await second.locator('.picker-done').waitFor()
-  await tv.locator('#start:disabled').waitFor()
+  await tv.locator('#start:disabled').waitFor({ state: 'attached' })
   assert.doesNotMatch(await start.innerText(), /Start now/)
   await second.locator('.picker-done').tap()
   await counting.waitFor()
   // Ready can be taken back as well.
   await second.locator('#ready[aria-pressed=true]').tap()
-  await tv.locator('#start:disabled').waitFor()
+  await tv.locator('#start:disabled').waitFor({ state: 'attached' })
   await second.locator('#ready[aria-pressed=false]').tap()
   const tapped = Date.now()
   await tv.locator('body[data-phase=countdown]').waitFor({ state: 'attached' })
@@ -89,7 +89,7 @@ try {
 
   // Nobody has a phone at hand: one key, and off you go.
   const alone = await open(960, 540)
-  await alone.goto(url + '/host/')
+  await alone.goto(url + '/host/?fly=0')
   await alone.locator('body[data-phase=lobby] #demo:enabled').waitFor()
   await alone.keyboard.press('Enter')
   await alone.locator('body[data-phase=race]').waitFor({ state: 'attached' })

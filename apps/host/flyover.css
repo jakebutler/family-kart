@@ -1,0 +1,112 @@
+/* What stands over the look round before a race. */
+body.flying #views,
+body.flying #pause,
+body.flying #coach,
+body.flying #clock,
+body.flying #go {
+  visibility: hidden;
+}
+#flyover {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+  font-size: calc(1.6 * var(--s));
+}
+#flyover::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 42%;
+  background: linear-gradient(transparent, rgba(24, 8, 24, 0.62));
+}
+#flyover .where {
+  position: absolute;
+  left: calc(4 * var(--s));
+  bottom: calc(4 * var(--s));
+  max-width: calc(46 * var(--s));
+  padding: calc(1.6 * var(--s)) calc(2.6 * var(--s)) calc(1.3 * var(--s));
+  rotate: -1.4deg;
+}
+#flyover.on .where {
+  animation: swing-in 0.6s 0.1s var(--spring) backwards;
+}
+@keyframes swing-in {
+  from {
+    transform: translate(-120%, 30%) rotate(-16deg);
+  }
+}
+#flyover .where em {
+  display: block;
+  font: 700 calc(1.8 * var(--s)) / 1 var(--type);
+  color: var(--pine);
+}
+#flyover .where strong {
+  display: block;
+  margin: calc(0.4 * var(--s)) 0 calc(0.4 * var(--s));
+  font: 900 calc(5 * var(--s)) / 0.95 var(--type);
+  color: var(--cranberry);
+}
+#flyover .where p {
+  margin: 0;
+  font: 700 calc(2.2 * var(--s)) / 1.15 var(--type);
+}
+#flyover .word {
+  position: absolute;
+  right: calc(5 * var(--s));
+  top: calc(5 * var(--s));
+  transform: rotate(-3deg);
+  font: 900 calc(8 * var(--s)) / 0.95 var(--type);
+  text-align: right;
+  color: var(--gold);
+  -webkit-text-stroke: 0.16em var(--cranberry-deep);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0.06em 0 #4b0716) drop-shadow(0 0.1em 0.14em #0007);
+}
+#flyover .skip {
+  position: absolute;
+  right: calc(4 * var(--s));
+  bottom: calc(4 * var(--s));
+  padding: 0.55em 1.1em 0.4em;
+  font: 700 calc(1.7 * var(--s)) / 1 var(--type);
+  color: var(--cream);
+  background: rgba(43, 23, 51, 0.72);
+  border-radius: var(--cut);
+}
+
+/* A broad ribbon that hides a cut. */
+#sweep {
+  position: fixed;
+  inset: -20% -30%;
+  z-index: 60;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--gold-deep),
+    var(--gold) 3%,
+    var(--cranberry) 5%,
+    #d93a4c 50%,
+    var(--cranberry) 95%,
+    var(--gold) 97%,
+    var(--gold-deep)
+  );
+  animation: sweep 0.64s linear both;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-118%) skewX(-14deg);
+  }
+  40%,
+  52% {
+    transform: translateX(0) skewX(-14deg);
+  }
+  to {
+    transform: translateX(118%) skewX(-14deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #flyover.on .where {
+    animation: none;
+  }
+}

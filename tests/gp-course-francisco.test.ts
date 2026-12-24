@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Input } from '../packages/contracts'
 import { gpBot } from '../packages/gp/ai'
-import { franciscoCourse, JAPANTOWN } from '../packages/gp/courses/francisco'
+import {
+  CABLES,
+  cableHeight,
+  franciscoCourse,
+  JAPANTOWN,
+} from '../packages/gp/courses/francisco'
 import { hazardPoseLap } from '../packages/gp/hazards'
 import { initGp, stepGp } from '../packages/gp/race'
 import { setGpTrack } from '../packages/gp/session'
@@ -11,7 +16,8 @@ import { createRace } from '../packages/sim'
 import { put, REST, startAt } from './gp-drive'
 
 const track = compileTrack(franciscoCourse)
-const { crests, hall, lane, lip, roofs, spiral, water } = JAPANTOWN
+const { crests, lane, leap, lip, roofs, spiral, wire } = JAPANTOWN
+const ON = lip + leap
 
 afterEach(() => setGpTrack(null))
 
@@ -32,6 +38,7 @@ function along(
   const seen: { s: number; y: number; air: number }[] = []
   let ticks = 0
   let most = 0
+  let rode = 0
   while (k.wrapS < s1 && ticks < 60 * 40) {
     const ahead = k.wrapS + 7 + Math.hypot(k.vx, k.vz) * 0.22
     const p = at(track, ahead, line(ahead))
@@ -57,12 +64,13 @@ function along(
     )
     ticks++
     most = Math.max(most, k.airTicks)
+    if (k.mode === 'rail') rode++
     seen.push({ s: k.wrapS, y: k.y, air: k.airTicks })
   }
   expect(k.wrapS).toBeGreaterThanOrEqual(s1)
   expect(race.karts[0].resets).toBe(0)
   const yAt = (s: number) => seen.find((q) => q.s >= s)!.y
-  return { time: ticks / 60, yAt, air: most / 60, k }
+  return { time: ticks / 60, yAt, air: most / 60, rode: rode / 60, k }
 }
 
 /** Neither way may be the only one worth taking. */
@@ -96,46 +104,37 @@ describe('San Francisco, Japantown GP', () => {
     fair(stairs.time, crooked.time, 1.4)
   })
 
-  it('lets a climber choose the hall or the balcony', () => {
-    const [a, b] = hall
-    const inside = along(a - 12, b + 12, (s) =>
-      s > a - 8 && s < b + 3 ? -7.6 : -4,
-    )
-    const outside = along(a - 12, b + 12, (s) =>
-      s > a - 8 && s < b + 3 ? 1.6 : -1,
-    )
-    fair(inside.time, outside.time, 1)
+  it('hangs a cable over the hills for those who fly off the truck', () => {
+    const [on, off] = wire
+    const up = along(on - 40, off, (s) => (s < off - 14 ? -7.4 : -2))
+    const street = along(on - 40, off, () => 2)
+    expect(up.rode).toBeGreaterThan(2)
+    expect(street.rode).toBe(0)
+    fair(up.time, street.time, 2.5)
   })
 
   it('climbs one floor with every turn of the tower', () => {
     const y = (s: number) => track.samples[Math.round(s / 2)].y
-    expect(y(spiral[1]) - y(spiral[0])).toBeGreaterThan(26)
-    for (let s = spiral[0] + 209; s < spiral[1]; s += 6)
+    expect(y(spiral[1]) - y(spiral[0])).toBeGreaterThan(40)
+    for (let s = spiral[0] + 216; s < spiral[1]; s += 6)
       // Room for a kart in the air under the floor above.
-      expect(y(s) - y(s - 209)).toBeGreaterThan(12)
+      expect(y(s) - y(s - 216)).toBeGreaterThan(18)
   })
 
-  it('leaps from the roof over the bridge, high or low', () => {
-    const land = 1156
-    const high = along(
-      spiral[1] - 10,
-      land,
-      () => 0,
-      (s) => (s < 1070 ? 34 : -2),
-    )
-    const low = along(
-      spiral[1] - 10,
-      land,
-      (s) => (s > 1000 && s < 1096 ? -5 : 0),
-      (s) => (s < 1030 ? 27 : s < 1090 ? 14 : -2),
-    )
-    expect(high.yAt(lip + 80)).toBeGreaterThan(low.yAt(lip + 80) + 3)
-    expect(high.air).toBeGreaterThan(2)
-    fair(high.time, low.time, 2)
-    // Both come down in the pond.
-    expect(high.yAt(land)).toBeLessThan(1)
-    expect(low.yAt(land)).toBeLessThan(1)
-    expect(land).toBeGreaterThan(water[0])
+  it('leaps from the roof onto whichever cable the driver steers for', () => {
+    for (const lane of [0, 3]) {
+      const ride = along(lip - 40, ON + 40, () => CABLES[lane])
+      expect(ride.k.mode).toBe('rail')
+      expect(ride.k.y).toBeGreaterThan(cableHeight(ON + 40) - 1)
+      expect(ride.k.y).toBeLessThan(cableHeight(ON + 40) + 2)
+    }
+  })
+
+  it('grinds over the bay and comes down on the road of the bridge', () => {
+    const all = along(lip - 40, 1160, () => 0)
+    expect(all.rode).toBeGreaterThan(7)
+    expect(all.time).toBeLessThan(18)
+    expect(all.k.mode).toBe('ground')
   })
 
   it('brings something new on every lap', () => {
@@ -147,10 +146,12 @@ describe('San Francisco, Japantown GP', () => {
       return out
     }
     const [one, two, three] = [1, 2, 3].map(looks)
-    for (const look of ['sushi', 'paw', 'cablecar', 'dragon', 'koi'])
+    for (const look of ['sushi', 'paw', 'cablecar', 'sumo', 'car', 'dragon'])
       expect(one.has(look)).toBe(true)
-    expect(one.has('daruma')).toBe(false)
-    expect(two.has('daruma')).toBe(true)
+    expect(one.has('naruto')).toBe(false)
+    expect(two.has('naruto')).toBe(true)
+    expect(two.has('fuse')).toBe(false)
+    expect(three.has('fuse')).toBe(true)
     expect(two.has('mikoshi')).toBe(false)
     expect(three.has('mikoshi')).toBe(true)
   })

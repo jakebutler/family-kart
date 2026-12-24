@@ -1,7 +1,5 @@
 import { pilot } from '../../packages/contracts/crew'
-import { portrait } from '../../packages/contracts/faces'
-import { art } from './art'
-import { colors, symbols } from '../../packages/contracts'
+import { colors } from '../../packages/contracts'
 export const icons = {
   setup:
     '<path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
@@ -23,31 +21,27 @@ export function icon(n: keyof typeof icons) {
 }
 export const controls = `
 <div id="lobby">
- <section class="stage">
- ${art()}
- <h1 class="logo" aria-label="Family Kart"><span data-label="FAMILY">FAMILY</span><span data-label="KART">KART</span></h1>
- <button id="trip" disabled><svg viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="3"><path d="m3 11 12-5 12 5 12-5v26l-12 5-12-5-12 5zM15 6v26m12-21v26" fill="#1f5193"/><path d="m8 25 6-7 10 7 9-8" stroke="white"/><circle cx="32" cy="16" r="4" fill="#ff6f56"/></svg><span>Road trip<small id="miles">0 / 6 stamps</small></span></button>
- <div class="join">
-   <div class="tag"><i></i> RACE ROOM</div>
-   <h2>Scan to join</h2>
+ <h1 class="unseen">Family Kart</h1>
+ <aside class="join gift-tag">
+   <h2>Scan to play!</h2>
    <div id="qr" aria-label="Join QR code"></div>
-   <div class="roomline">ROOM CODE <b id="code">····</b></div>
+   <div class="roomline">Code <b id="code">····</b></div>
    <p id="hint">Phone on the same Wi-Fi as this laptop</p>
    <button id="manual">Other ways to join</button>
- </div>
- </section>
- <section class="grid">
- <div class="gridhead"><h2>${icon('group')}Starting grid <span id="count">0 / 4</span></h2><p id="tip">Point your phone’s camera at the code</p></div>
+   <b id="count">0 / 4</b>
+ </aside>
  <div class="seats">${colors
    .map(
      (color, i) => `<div id="seat${i}" class="seat" style="--c:${color}">
- <button class="badge" id="driver${i}" title="Choose a driver" aria-label="Choose the driver of player ${i + 1}">${portrait(i)}</button>
- <div><small>${symbols[i]} P${i + 1} · <span id="seatname${i}">${pilot(i).name.toUpperCase()}</span></small><strong id="seatlabel${i}">Open seat</strong></div>
+ <button class="badge" id="driver${i}" title="Choose a driver" aria-label="Choose the driver of player ${i + 1}"><span class="who" id="seatname${i}">${pilot(i).name}</span><strong id="seatlabel${i}">Scan to join</strong></button>
  <button id="drop${i}" class="drop" hidden aria-label="Remove player ${i + 1}">×</button></div>`,
    )
    .join('')}</div>
- <div class="actions"><button id="chooser" class="btn ghost" aria-label="Choose mode, track and TV view">${icon('setup')}<span id="course">Snow Circuit</span></button><button id="garage" class="btn ghost">Garage</button><button id="single" class="btn ghost">Single player</button><button id="demo" class="btn ghost">${icon('keyboard')}Use keyboard</button>
- <button id="start" class="btn primary" disabled>${icon('play')}Start race</button></div>
+ <section class="shelf">
+  <button id="chooser" class="felt paper" aria-label="Choose mode, track and TV view"><span class="thumb"></span><span class="what"><small id="kind">Next race</small><span id="course">Snow Circuit</span><span id="trick"></span></span></button>
+  <div class="go"><p id="tip">Point your phone’s camera at the code</p>
+  <button id="start" class="felt main" disabled>${icon('play')}Start race</button></div>
+  <div class="extras"><button id="single" class="felt">Single player</button><button id="demo" class="felt">${icon('keyboard')}Use keyboard</button><button id="garage" class="felt">Garage</button><button id="trip" class="felt" disabled><span>Road trip <small id="miles">0 / 6 stamps</small></span></button></div>
  </section>
 </div>
 <section id="game" hidden>
@@ -55,6 +49,7 @@ export const controls = `
  <div id="broadcast" hidden></div><div id="clock"></div>
  <div id="go"></div><div id="coach"></div>
 </section>
+<canvas id="room" aria-hidden="true"></canvas>
 <p id="soundTip" hidden>${icon('mute')}Press any key for sound</p>
 <nav>
  <button id="pause" hidden aria-label="Pause race" title="Pause race">${icon('pause')}</button>

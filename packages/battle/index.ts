@@ -17,6 +17,7 @@ export {
   PAW_BACK,
   PAW_HIT,
   PAW_WARN,
+  prank,
   secondsLeft,
   SLIDE_EVERY,
   SLIDE_TICKS,

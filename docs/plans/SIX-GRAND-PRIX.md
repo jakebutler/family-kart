@@ -68,7 +68,7 @@ names and jokes to go with them. First names only.
 | Snoqualmie | Steve and Mary (aunt and uncle); Otto, a playful little German shepherd |
 | Lindsay | Bill and Carolyn (Mom and Dad) |
 | San Francisco | Jake and Krista |
-| Long Beach | Julia (sister); Jojo, the fat bunny |
+| Long Beach | Julia (sister); Jojo, the fat tabby |
 | El Segundo | Steve and Mary |
 | Murrieta | Jed, Theresa and the kids: Emerson, Eliza and Everlyn (nieces and nephew) |
 

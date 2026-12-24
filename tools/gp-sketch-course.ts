@@ -9,7 +9,9 @@ import { reachOf, Scenery } from '../packages/view/gp/scenery'
 import { Signs } from '../packages/view/gp/signs'
 import type { Model, Spot } from '../packages/view/gp/stamps'
 import { rush } from '../packages/view/gp/steps'
-import { H, jobs, Paper, quality, W } from './gp-sketch'
+import { actor, stageCast } from '../packages/view/gp/cast'
+import type { Frame } from '../packages/view/gp/theme'
+import { H, jobs, Paper, posed, quality, W } from './gp-sketch'
 
 const FOG = 330
 
@@ -24,12 +26,15 @@ export function sketchCourse() {
   const track = compileTrack(COURSES[id])
   const caps = capsOf(quality === 'low', quality as 'high')
   const plan = rush(plotSteps(track, caps, new Signs()))
+  plan.plot.rooms = plan.theme.rooms ?? []
   const scenery = new Scenery(plan.plot, quality === 'low')
   const paint = () => new T.MeshBasicMaterial()
   const clones = new Clones(scenery.stamps, caps, paint) as unknown as Inside
   const shapes = new Map(clones.kinds.map((k) => [k.model, k.shapes]))
   const { first, alone } = DETAIL[caps.quality]
   const count = track.samples.length
+
+  const alive = living(plan)
 
   const place = (s: number, lat: number, up: number) => {
     const p = track.samples[((Math.round(s / 2) % count) + count) % count]
@@ -55,7 +60,9 @@ export function sketchCourse() {
       cam.up.subVectors(place(s, 0, 1), foot).normalize()
     cam.lookAt(place(s + ahead, lat, look))
     const paper = new Paper(cam, 260)
-    const ground = drawScenery(paper, scenery, cam, reachOf(caps, false))
+    const room = scenery.roomAt(s)
+    const ground = drawScenery(paper, scenery, cam, reachOf(caps, false), room)
+    for (const shape of alive) drawShape(paper, shape)
     const frustum = new T.Frustum().setFromProjectionMatrix(
       new T.Matrix4().multiplyMatrices(
         cam.projectionMatrix,
@@ -65,7 +72,8 @@ export function sketchCourse() {
     let stamped = 0
     const zone = new T.Sphere()
     for (const spot of scenery.stamps) {
-      const { model, size, at } = spot
+      const { model, size, at, rooms = 0 } = spot
+      if (room && !(rooms & room)) continue
       const big = Math.max(size.x, size.y, size.z)
       zone.set(at, model.size * big)
       const away = at.distanceTo(cam.position)
@@ -85,13 +93,78 @@ export function sketchCourse() {
   })
 }
 
+type Plan =
+  ReturnType<typeof plotSteps> extends Generator<unknown, infer P, unknown>
+    ? P
+    : never
+type Shape = NonNullable<ReturnType<typeof posed>>
+
+/** Hazards, those who stand by them, and loose balls, as they are just then. */
+function living({ stage, theme }: Plan): Shape[] {
+  const lap = Number(process.env.SKETCH_LAP)
+  if (!lap || !theme.cast) return []
+  const { track } = stage
+  const seconds = Number(process.env.SKETCH_T)
+  const made = theme.cast(stage, false)
+  const cast = 'next' in made ? rush(made) : made
+  const f = {
+    dt: 1 / 60,
+    lap,
+    on: true,
+    struck: () => 0,
+    boarded: () => Infinity,
+    scored: () => Infinity,
+  }
+  const { update } = stageCast(track, cast)
+  for (let k = 40; k >= 0; k--) {
+    const t = seconds - k / 60
+    update({ ...f, t, tick: Math.round(t * 60) } as Frame, 'normal' as never)
+  }
+  const out = cast.actors.filter((a) => a.live).map((a) => posed(a.rig, 0))
+  for (const d of track.balls ?? []) {
+    const shape = theme.toys?.ball?.(d)
+    if (!(shape instanceof T.Object3D) || (d.lap0 ?? 1) > lap) continue
+    const { rig } = actor(() => shape as T.Group, true, 1)
+    const p = track.samples[Math.round(d.s / 2)]
+    rig.root.scale.setScalar(d.r ?? 1)
+    rig.root.position.set(
+      p.x - p.nx * d.lateral,
+      p.y + (d.r ?? 1),
+      p.z - p.nz * d.lateral,
+    )
+    out.push(posed(rig, 0))
+  }
+  return out.filter((v) => v !== null)
+}
+
+function drawShape(paper: Paper, { pos, nor, col, idx }: Shape) {
+  paper.tag = 'something alive'
+  for (let i = 0; i < idx.length; i++) {
+    const v = idx[i]
+    paper.put(
+      i % 3,
+      pos[v * 3],
+      pos[v * 3 + 1],
+      pos[v * 3 + 2],
+      nor[v * 4],
+      nor[v * 4 + 1],
+      nor[v * 4 + 2],
+      col[v * 3],
+      col[v * 3 + 1],
+      col[v * 3 + 2],
+    )
+    if (i % 3 === 2) paper.fill(false)
+  }
+}
+
 function drawScenery(
   paper: Paper,
   scenery: Scenery,
   cam: T.PerspectiveCamera,
   reach: ReturnType<typeof reachOf>,
+  room: number,
 ) {
-  scenery.view(cam, FOG, reach)
+  scenery.view(cam, FOG, reach, room)
   const mesh = scenery.mesh as T.Mesh & {
     _multiDrawCount: number
     _multiDrawStarts: Int32Array

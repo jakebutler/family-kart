@@ -124,6 +124,8 @@ export class Balloons {
   private pos: T.BufferAttribute
   private nor: T.BufferAttribute
   private made = 0
+  private kart = new T.Vector3()
+  private near = false
   private tie = new T.Vector3()
 
   constructor(color: T.ColorRepresentation, phone = false) {
@@ -176,6 +178,13 @@ export class Balloons {
   /** Draws them or leaves them out, for the pane that comes next. */
   show(on: boolean) {
     this.balls.visible = this.strings.visible = on && this.balls.count > 0
+  }
+
+  /** Smaller for the pane of their own driver, whose road they would hide. */
+  own(near: boolean) {
+    if (near === this.near) return
+    this.near = near
+    this.blow()
   }
 
   dispose() {
@@ -291,26 +300,36 @@ export class Balloons {
   }
 
   private draw(o: Carrier) {
-    const { balls, pos, nor } = this
-    p0.set(o.x, o.y, o.z)
+    const { pos, nor } = this
+    this.kart.set(o.x, o.y, o.z)
+    this.list.forEach((b, i) => this.string(i, this.kart, b, this.top(b)))
+    this.blow()
+    pos.needsUpdate = nor.needsUpdate = true
+    this.strings.geometry.setDrawRange(0, this.list.length * ALONG * AROUND * 6)
+    this.show(true)
+  }
+
+  /** Which way the top of a balloon points. */
+  private top(b: One) {
+    return way.copy(b.at).addScaledVector(up, 0.9).normalize()
+  }
+
+  /** Puts the balloons on their strings, as large as they are now. */
+  private blow() {
+    const { balls } = this
     balls.count = this.list.length
     this.list.forEach((b, i) => {
       const u = b.gone < 0 ? 0 : b.gone / 0.16
       // A last gasp: it swells, then there is only a scrap on a string.
       const pop = u < 0.35 ? 1 + u * 0.8 : Math.max(0.02, 1.28 * (1 - u) ** 2)
-      const s = b.size * (b.gone < 0 ? 1 : pop)
+      const s = b.size * (b.gone < 0 ? 1 : pop) * (this.near ? 0.74 : 1)
       const wide = s * (1 + b.jelly * 0.5)
-      way.copy(b.at).addScaledVector(up, 0.9).normalize()
-      turn.setFromUnitVectors(up, way)
-      mid.copy(p0).add(this.tie).add(b.at)
+      turn.setFromUnitVectors(up, this.top(b))
+      mid.copy(this.kart).add(this.tie).add(b.at)
       m4.compose(mid, turn, size3.set(wide, s * (1 - b.jelly * 0.7), wide))
       balls.setMatrixAt(i, m4)
-      this.string(i, p0, b, way)
     })
     balls.instanceMatrix.needsUpdate = true
-    pos.needsUpdate = nor.needsUpdate = true
-    this.strings.geometry.setDrawRange(0, this.list.length * ALONG * AROUND * 6)
-    this.show(true)
   }
 
   /** A string that hangs through a little and swings behind its balloon. */

@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Input } from '../packages/contracts'
 import { gpBot } from '../packages/gp/ai'
-import { lindsayCourse } from '../packages/gp/courses/lindsay'
+import {
+  AISLE,
+  lindsayCourse,
+  RAILWAY,
+  RUN,
+} from '../packages/gp/courses/lindsay'
 import { hazardPoseLap } from '../packages/gp/hazards'
 import { initGp, stepGp } from '../packages/gp/race'
+import { inBall } from '../packages/gp/rides/ball'
 import { setGpTrack } from '../packages/gp/session'
 import { at, compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
@@ -14,37 +20,29 @@ const track = compileTrack(lindsayCourse)
 
 afterEach(() => setGpTrack(null))
 
-/**
- * Drives seat 0 from one station to another along a line of its own. `line`
- * and `high` are the lane and the height to aim for at a station.
- */
+/** Drives seat 0 from one station to another along a line of its own. */
 function along(
   s0: number,
   s1: number,
   line: (s: number) => number,
-  high?: (s: number) => number,
+  start?: number,
 ) {
   setGpTrack(track)
-  const race = startAt(track, 600, { hazards: false })
+  const race = startAt(track, start ?? 600, { hazards: start !== undefined })
   const k = race.gp!.karts[0]
   put(track, k, s0, line(s0), 21)
   const seen: { s: number; y: number }[] = []
   let ticks = 0
-  let deepest = 0
   while (k.wrapS < s1 && ticks < 60 * 40) {
     const ahead = k.wrapS + 9 + Math.hypot(k.vx, k.vz) * 0.25
     const p = at(track, ahead, line(ahead))
     let err = Math.atan2(p.x - k.x, -(p.z - k.z)) - k.yaw
     while (err > Math.PI) err -= Math.PI * 2
     while (err < -Math.PI) err += Math.PI * 2
-    const pitch = high
-      ? Math.max(-1, Math.min(1, (high(k.wrapS + 8) - k.y) / 2.5))
-      : 0
     const input: Input = {
       steer: Math.max(-1, Math.min(1, err * 2.4)),
       gas: true,
       brake: false,
-      pitch,
     }
     stepGp(
       race,
@@ -57,72 +55,96 @@ function along(
     )
     ticks++
     seen.push({ s: k.wrapS, y: k.y })
-    deepest = Math.min(deepest, k.y)
   }
   expect(k.wrapS).toBeGreaterThanOrEqual(s1)
   expect(race.karts[0].resets).toBe(0)
-  const yAt = (s: number) => seen.find((q) => q.s >= s)!.y
-  return { time: ticks / 60, yAt, deepest, k }
+  return { time: ticks / 60, yAt: (s: number) => seen.find((q) => q.s >= s)!.y }
 }
 
 /** Neither way may be the only one worth taking. */
 const fair = (a: number, b: number, most: number) =>
   expect(Math.abs(a - b)).toBeLessThan(most)
 
+/** Straight lines from one place to the next. */
+const via =
+  (...keys: [number, number][]) =>
+  (s: number) => {
+    let i = 0
+    while (i < keys.length - 1 && keys[i + 1][0] < s) i++
+    const [a, x] = keys[i]
+    const [b, y] = keys[Math.min(i + 1, keys.length - 1)]
+    return a === b
+      ? x
+      : x + (y - x) * Math.max(0, Math.min(1, (s - a) / (b - a)))
+  }
+
 describe('Lindsay, Citrus Crossing GP', () => {
-  it('has a road through the packing house and one above it', () => {
-    const floor = along(150, 292, (s) => (s < 262 ? -7.6 : -3))
-    const above = along(150, 292, (s) => (s < 264 ? 7.4 : 2))
-    expect(above.yAt(226)).toBeGreaterThan(floor.yAt(226) + 4)
-    fair(floor.time, above.time, 1.2)
+  it('packs a kart into an orange, and squeezes it out again', () => {
+    setGpTrack(track)
+    const race = startAt(track, 600, { hazards: false })
+    const k = race.gp!.karts[0]
+    put(track, k, RUN.s0 - 12, 0, 20)
+    const seen: string[] = []
+    let rolling = 0
+    for (let i = 0; i < 60 * 40 && k.wrapS < RUN.s1 + 20; i++) {
+      stepGp(
+        race,
+        new Map([
+          [0, gpBot(race, 0, 'normal')],
+          [1, REST],
+          [2, REST],
+          [3, REST],
+        ]),
+      )
+      if (inBall(track, k)) rolling++
+      for (const e of race.gp!.events) if (e.seat === 0) seen.push(e.kind)
+    }
+    expect(seen).toContain('enter')
+    expect(seen).toContain('squeeze')
+    expect(rolling / 60).toBeGreaterThan(12)
+    expect(inBall(track, k)).toBe(false)
+    expect(race.karts[0].resets).toBe(0)
   })
 
-  it('lets a glider fly high to the end, or dive between the trees', () => {
-    const high = along(
-      520,
-      760,
-      () => 0,
-      (s) => (s < 700 ? 27 : 16),
+  it('has a fair choice of belts in the packing house', () => {
+    // With the belts running, the stamps falling and the brush turning.
+    const belt = (lat: number) => {
+      const line = via([194, 0], [222, lat], [310, lat], [338, 0])
+      const starts = [600, 731, 862, 993, 1124, 1255]
+      return (
+        starts.reduce((sum, t) => sum + along(150, 346, line, t).time, 0) /
+        starts.length
+      )
+    }
+    // The best way on each side of the guard: past the brush, past the stamps.
+    fair(belt(-4), belt(5.8), 1)
+  })
+
+  it('has a line through every aisle of the grove', () => {
+    const aisle = (n: number) =>
+      along(
+        806,
+        1116,
+        via(
+          [812, 0],
+          [838, n * AISLE],
+          [946, n * AISLE],
+          [990, n * 9.4 - 5.5],
+          [1080, n * 9.4 + 14.9],
+          [1108, 0],
+        ),
+      )
+    fair(aisle(0).time, aisle(1).time, 1.8)
+  })
+
+  it('throws a kart from the canvas over the railway', () => {
+    const { yAt } = along(1140, 1290, () => 0)
+    expect(yAt((RAILWAY.s0 + RAILWAY.s1) / 2)).toBeGreaterThan(
+      at(track, RAILWAY.s0 - 1, 0).y + 1,
     )
-    const low = along(
-      520,
-      760,
-      () => 0,
-      (s) => (s < 600 ? 18 : s < 660 ? 13 : 11.5),
-    )
-    expect(high.yAt(660)).toBeGreaterThan(low.yAt(660) + 5)
-    fair(high.time, low.time, 1.8)
   })
 
-  it('lets a swimmer pass the gates or dive through the siphon', () => {
-    const gates = along(
-      790,
-      930,
-      (s) => (s < 910 ? -4 : 0),
-      () => -1,
-    )
-    const siphon = along(
-      790,
-      930,
-      (s) => (s > 822 && s < 896 ? 8.8 : 0),
-      (s) => (s > 822 && s < 896 ? -4.8 : -1.5),
-    )
-    expect(siphon.deepest).toBeLessThan(-3.5)
-    fair(gates.time, siphon.time, 1.5)
-  })
-
-  it('has room on both sides of the rows in the grove', () => {
-    const left = along(934, 1044, (s) => (s < 984 ? -5 : -8))
-    const right = along(934, 1044, (s) => (s < 984 ? 5 : 3))
-    fair(left.time, right.time, 0.6)
-  })
-
-  it('jumps over the railway', () => {
-    const { yAt } = along(1140, 1230, () => 0)
-    expect(yAt(1190)).toBeGreaterThan(track.samples[0].y + 3)
-  })
-
-  it('keeps the runaway orange for the last lap', () => {
+  it('changes the grove from lap to lap, and keeps the giant for the last', () => {
     const looks = (lap: number) => {
       const out = new Set<string | undefined>()
       for (let tick = 0; tick < 1800; tick += 30)
@@ -132,43 +154,13 @@ describe('Lindsay, Citrus Crossing GP', () => {
     }
     for (const lap of [1, 2]) {
       expect(looks(lap).has('band')).toBe(true)
+      expect(looks(lap).has('mud')).toBe(true)
       expect(looks(lap).has('tower')).toBe(false)
       expect(looks(lap).has('ice')).toBe(false)
     }
     expect(looks(3).has('band')).toBe(false)
     for (const look of ['tower', 'ice', 'fan', 'olive'])
       expect(looks(3).has(look)).toBe(true)
-  })
-
-  it('bounces a glider off the drifting balloon without stopping it', () => {
-    setGpTrack(track)
-    let met = 0
-    for (let tick = 900; tick < 900 + 14 * 60; tick += 60) {
-      const race = startAt(track, tick)
-      const k = race.gp!.karts[0]
-      const lat = () => {
-        const p = hazardPoseLap(track, race.tick, true, 1, 'rally').find(
-          (p) => p.look === 'drifter',
-        )!
-        const [a, b] = [at(track, 628, 0), at(track, 628, 1)]
-        return p.active
-          ? (p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)
-          : null
-      }
-      const aim = lat()
-      if (aim === null) continue
-      put(track, k, 612, aim, 24)
-      k.y = 24
-      k.mode = 'glide'
-      let touched = false
-      for (let i = 0; i < 150; i++) {
-        stepGp(race, new Map([[0, { ...REST, gas: true }]]))
-        touched ||= race.gp!.events.some((e) => e.kind === 'bump')
-      }
-      if (touched) met++
-      expect(k.wrapS).toBeGreaterThan(660)
-    }
-    expect(met).toBeGreaterThan(2)
   })
 
   it('takes four computer drivers round without a rescue', () => {

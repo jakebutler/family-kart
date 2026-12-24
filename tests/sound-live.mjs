@@ -200,7 +200,7 @@ try {
     return row
   }
 
-  await tv.goto(url + '/host/')
+  await tv.goto(url + '/host/?fly=0')
   await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
   // Somebody has to find the mouse first.
   await wait(3000)

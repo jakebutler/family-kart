@@ -1,5 +1,4 @@
 import { soloRecord, soloResult, levelName } from './solo'
-import { setLobbyScene } from './art'
 import { Passport, stopAt, stops, type Stop } from './passport'
 import { openTrip, stampMessage } from './roadtrip'
 import { Trial } from './trial'
@@ -16,6 +15,10 @@ import {
   type Options,
 } from './setup'
 import { gpOn, gpRename } from './gp-courses'
+import { Front } from './front'
+import { Flight, sweep } from './flyover'
+import { Paper, type Note } from './paper'
+import { arenaNote, luckyPicture, noteOf, stripPicture } from './scenes'
 import { Tally } from './gp-tally'
 import { GrandTrial, staffGhost } from './gp-trial'
 import { TourHost, tourRoute } from './tour'
@@ -24,7 +27,7 @@ import { CupHost } from './cup'
 import { Rival } from '../../packages/sim/rivals'
 import { CUPS } from '../../packages/sim/tour'
 import { portrait } from '../../packages/contracts/faces'
-import { crew as cast } from '../../packages/contracts/crew'
+import { crew as cast, driverOf } from '../../packages/contracts/crew'
 import { season } from '../../packages/contracts/holiday'
 import { casting } from './crew'
 import { paintGrid } from './crew-grid'
@@ -72,6 +75,7 @@ import {
 import { controls, icon } from './ui'
 import type { Track } from '../../packages/view'
 import './style.css'
+import './lobby.css'
 import './cockpit.css'
 import './solo.css'
 import './gp-trial.css'
@@ -116,14 +120,20 @@ import {
   balloonRow,
   battleHud,
   battleHudCss,
+  battleOut,
   battleNotes,
   battleTime,
+  prankIn,
 } from './battle-hud'
 import { BattleShow } from './battle-show'
 import { bindGpTune, hideGpTune, toggleGpTune } from './gp-tune'
 
 el('app').innerHTML = controls
 const btn = (id: string) => el<HTMLButtonElement>(id)
+/** The room under the tree, behind everything but the races. */
+const front = new Front()
+/** What slides over the screen while something is built. */
+const paper = new Paper((name) => play(name as Cue))
 const dialog = el<HTMLDialogElement>('info')
 type Driver = {
   use: number
@@ -134,6 +144,8 @@ type Driver = {
   missing: number
   /** It said that it would be quiet until then. */
   busy?: number
+  /** The brake makes a kart hop while nobody races. */
+  honked?: boolean
   ready: boolean
   input: Input
   connected: boolean
@@ -227,7 +239,10 @@ async function visit(stop: Stop, restart = false) {
   if (!loaded || pending) return
   const key = gpRename(stop) as Key
   const keepDriver = demo
-  if (phase === 'results') reset()
+  if (phase === 'results') {
+    await paper.cover()
+    reset()
+  }
   if (phase !== 'lobby') return
   await applySettings(
     { ...settings, mode: solo() ? 'solo' : 'race', key, steal: false },
@@ -235,29 +250,60 @@ async function visit(stop: Stop, restart = false) {
   )
   if (keepDriver && restart && settings.key === key && !seats.size)
     await begin(true)
+  await paper.tear()
 }
 btn('trip').onclick = () => openTrip(passport, (id) => void visit(id))
+/** What the card in the corner says about the next race. */
+function chosen(): Note & { kind: string } {
+  if (battle())
+    return {
+      kind: 'Balloon battle',
+      ...(settings.arena === 'surprise'
+        ? {
+            place: '',
+            title: 'Surprise arena',
+            trick: 'Nobody knows where you go next',
+            picture: luckyPicture(),
+          }
+        : arenaNote(settings.arena)),
+    }
+  if (grand()) {
+    const { name } = CUPS[tour.rules?.cup ?? settings.cup]
+    const count = tour.count || settings.route.length
+    return {
+      kind: 'Grand Prix Cup',
+      place: '',
+      title: name,
+      trick: tour.active
+        ? `Race ${tour.completed + 1} of ${count} comes next`
+        : `${count} races, one winner`,
+      picture: stripPicture(tour.active ? tour.keys : settings.route),
+    }
+  }
+  return {
+    kind: solo()
+      ? 'Single player'
+      : settings.mode === 'trial'
+        ? 'Time trial'
+        : settings.mode === 'cup'
+          ? 'Three heats'
+          : 'Next race',
+    ...noteOf(settings.key),
+  }
+}
 function modeName() {
-  setLobbyScene(battle() ? 'battle' : settings.key)
   el('miles').textContent = passport.complete
     ? 'Complete!'
     : passport.count + ' / 6 stamps'
-  const tag = solo()
-    ? 'Solo · '
-    : settings.mode === 'trial'
-      ? 'Trial · '
-      : grand()
-        ? CUPS[tour.rules?.cup ?? settings.cup].name
-        : settings.mode === 'cup'
-          ? 'Cup · '
-          : ''
-  el('course').textContent =
-    (battle()
-      ? 'Balloons · ' + gpName()
-      : grand()
-        ? tag
-        : tag + (gpSession() ? gpName() : course?.name || 'Snow Circuit')) +
-    (director ? ' · TV' : '')
+  const { kind, title, trick, picture } = chosen()
+  const card = btn('chooser')
+  if (card.dataset.shows !== picture) {
+    card.dataset.shows = picture
+    card.querySelector('.thumb')!.innerHTML = picture
+  }
+  el('kind').textContent = kind + (director ? ' · TV cameras' : '')
+  el('course').textContent = title
+  el('trick').textContent = trick
   btn('start').innerHTML =
     icon('play') +
     (solo()
@@ -345,29 +391,66 @@ async function openCourse(o: Options) {
   hideGpTune()
   setRoute(roadOf(o.key), o.mode !== 'trial')
 }
-async function applySettings(next: Options, tv: boolean) {
+/** Is the picture of the course older than the settings? */
+let stale = true
+/** Is Christmas in what has been built? */
+let festive = season.on
+/**
+ * Builds the picture of the course. It takes some seconds, so somebody has to
+ * have covered the screen with something nice before.
+ */
+async function buildTrack() {
+  if (track && !stale && track.festive === season.on) return
+  front.rest()
+  // Two worlds cannot be built at once.
+  await front.built
+  const view = await import('../../packages/view')
+  const scale = track?.scale ?? 0
+  track?.dispose()
+  track = undefined
+  track = await view.Track.open(el<HTMLCanvasElement>('track'))
+  track.scale = scale
+  track.draw(configured(grid))
+  stale = false
+}
+/** What the paper says before the race. */
+const invitation = (): Note =>
+  battle()
+    ? arenaNote(battles.arenaFor(settings.arena))
+    : grand() && tour.active
+      ? {
+          ...noteOf(settings.key),
+          place: `Race ${tour.completed + 1} of ${tour.count}`,
+        }
+      : noteOf(settings.key)
+/** Goes back to the room under the tree. */
+async function goHome(first: () => unknown = reset) {
+  await paper.cover()
+  try {
+    await first()
+  } finally {
+    await paper.tear()
+  }
+}
+async function applySettings(next: Options, tv: boolean, build = false) {
   if (!loaded || pending || phase !== 'lobby') return
   const changed =
     worldOf(next) !== worldOf(settings) ||
     next.key === 'studio' ||
-    track?.festive !== season.on
+    festive !== season.on
   try {
     // A studio track that cannot be read must fail before anything is torn down.
     if (next.mode !== 'battle' && !gpOn(next.key)) roadOf(next.key)
     loaded = false
     lobby()
     if (changed) {
-      const view = await import('../../packages/view')
-      const scale = track?.scale ?? 0
-      track?.dispose()
+      stale = true
       await openCourse(next)
-      track = await view.Track.open(el<HTMLCanvasElement>('track'))
-      track.scale = scale
     }
-    play('select')
     settings = next
     director = tv
-    if (changed) track!.draw(configured(grid))
+    festive = season.on
+    if (build) await buildTrack()
     warn('')
     saveOptions(settings, director)
     seats.forEach((d) => (d.ready = false))
@@ -384,6 +467,28 @@ async function applySettings(next: Options, tv: boolean) {
     lobby()
   }
 }
+front.arrived = (seat) => {
+  const pan = (seat - 1.5) / 2
+  play('unwrap', undefined, { pan })
+  play('driver', undefined, { take: driverOf(cast[seat]), delay: 0.85, pan })
+}
+front.swapped = (seat) => {
+  const pan = (seat - 1.5) / 2
+  play('turntable', undefined, { pan })
+  play('driver', undefined, { take: driverOf(cast[seat]), delay: 0.4, pan })
+}
+// Everything that can be pressed makes itself heard.
+document.addEventListener('click', (e) => {
+  const hit = (e.target as Element).closest?.('button,a,input')
+  if (!hit || hit.closest('#game')) return
+  play(
+    hit.id === 'close' || /Back|Close/.test(hit.className + hit.id)
+      ? 'back'
+      : hit.closest('.picks')
+        ? 'choose'
+        : 'move',
+  )
+})
 btn('chooser').onclick = btn('setup').onclick = () => {
   if (!loaded || pending) return
   if (phase !== 'lobby') {
@@ -440,11 +545,12 @@ function showSetup(initial: Options) {
     demoSeat,
     tour,
   )
+  front.go('choose')
   dialog.onclose = () => {
     lobby()
     dialog.onclose = null
     // Someone switched Christmas on or off, but did not press Done.
-    if (track?.festive !== season.on) void applySettings(settings, director)
+    if (festive !== season.on) void applySettings(settings, director)
   }
 }
 async function garage(i: number) {
@@ -709,6 +815,7 @@ function send(i: number) {
     people: [...seats.keys()],
     holiday: season.on,
     course: gpSession() ? gpName() : course?.name || 'Snow Circuit',
+    ...(flight && { fly: true }),
     countdown:
       phase === 'countdown'
         ? race.gp
@@ -784,7 +891,10 @@ function send(i: number) {
                 ? 'Steer • Brake'
                 : 'Steer • Auto gas',
   }
-  if (data.battle && finished) data.battle.watching = track?.watching(i)
+  if (data.battle && finished) {
+    data.battle.watching = track?.watching(i)
+    data.battle.prank = prankIn(race, i)
+  }
   room.send(i + 1, data)
 }
 function broadcast() {
@@ -793,7 +903,7 @@ function broadcast() {
 /** Tells each phone what changed for its own driver. */
 function sendNews() {
   for (const [i] of seats) {
-    const news = gpNews(race, i) + (track?.watching(i) ?? '')
+    const news = gpNews(race, i) + (track?.watching(i) ?? '') + prankIn(race, i)
     if (told.get(i) !== news) send(i)
     told.set(i, news)
   }
@@ -868,13 +978,20 @@ function lobby() {
         ? fixed.join() === [...seats.keys()].sort().join()
         : !multi() || grand() || settings.fill || seats.size >= 2
   el('count').textContent = seats.size + ' / 4'
+  el('lobby').dataset.guests = String(seats.size)
+  front.seat(
+    grid.map((i) => {
+      const d = seats.get(i)
+      return { look: d ? cast[i] : -1, ready: !!d?.ready }
+    }),
+  )
+  if (!dialog.open) front.go(seats.size ? 'lobby' : 'title')
   const everyone =
     seats.size > 0 && [...seats.values()].every((d) => d.connected && d.ready)
   for (let i = 0; i < 4; i++) {
     const d = seats.get(i),
       seat = el('seat' + i)
-    if (!d) seat.style.setProperty('--turn', '0')
-    seat.classList.toggle('occupied', !!d || settings.fill || grand())
+    seat.classList.toggle('occupied', !!d)
     seat.classList.toggle('ready', !!d?.ready)
     el('seatlabel' + i).textContent = d
       ? d.connected
@@ -974,7 +1091,7 @@ function linkLost(i: number) {
   d.missing = performance.now()
   event('lost P' + (i + 1))
   if (phase === 'lobby') {
-    el('seat' + i).style.setProperty('--turn', '0')
+    front.steer(i, 0)
     lobby()
     return
   }
@@ -1039,7 +1156,6 @@ function listen() {
         seats.set(i, d)
         if (phase === 'lobby' && m.look !== undefined) casting.pick(i, m.look)
         event('bound P' + (i + 1))
-        play('join', i)
       }
       send(i)
       if (personal() && freshBinding) sendView(i, true)
@@ -1093,13 +1209,26 @@ function listen() {
     if (gpSession() && race.gp?.autoGas && m.autoGas !== undefined)
       race.gp.autoGas[i] = !!m.autoGas
     if (gpSession() && m.help !== undefined) gpSetHelp(race, i, m.help)
-    if (phase === 'lobby')
-      el('seat' + i).style.setProperty('--turn', String(m.steer))
+    if (flight) {
+      // Everybody is ready. What they press now means: go on.
+      if (m.ready !== d.ready || (m.brake && !d.honked)) flight.land()
+      d.honked = m.brake
+      send(i)
+      return
+    }
+    if (phase === 'lobby') {
+      front.steer(i, m.steer)
+      if (m.brake && !d.honked) front.hop(i)
+      d.honked = m.brake
+    }
     if ((phase === 'lobby' || phase === 'pause') && m.ready !== d.ready) {
       d.ready = m.ready
       send(i)
       if (phase === 'lobby') lobby()
-      if (d.ready) play('ready', i)
+      if (d.ready) {
+        const many = [...seats.values()].filter((d) => d.ready).length
+        play('ready', i, { pitch: [0, 0, 4, 7, 12][many] })
+      }
     }
   })
   room.on('leave', ({ slot }) => linkLost(slot - 1))
@@ -1147,6 +1276,8 @@ function reset(keepShow: unknown = false) {
   el('lobby').hidden = false
   btn('pause').hidden = true
   seats.forEach((d) => (d.ready = false))
+  // Between the races of a cup its card covers the room.
+  if (keepShow !== true) front.wake()
   fresh('lobby')
   sendView()
   lobby()
@@ -1197,6 +1328,10 @@ async function gather(people: number[]) {
     await new Promise((done) => setTimeout(done, 100))
   }
 }
+/** The look round before a race, while it is on. */
+let flight: Flight | null = null
+/** The places that have been on the paper this evening. */
+const seen = new Set<string>()
 async function begin(isDemo: boolean) {
   if (!loaded || pending || (!isDemo && btn('start').disabled)) return
   if (phase === 'lobby') cup = isDemo ? new CupHost(true) : tournament
@@ -1249,7 +1384,16 @@ async function begin(isDemo: boolean) {
     }
     if (!demo) await gather(people)
     warn('')
+    const place = worldOf(settings)
+    await paper.cover(invitation())
+    el('shade').hidden = true
     el('confetti')?.remove()
+    front.rest()
+    await buildTrack()
+    const now = performance.now()
+    seats.forEach((d) => {
+      if (d.connected) d.last = now
+    })
     replay.clear()
     battles.clear()
     lastInput.clear()
@@ -1301,13 +1445,41 @@ async function begin(isDemo: boolean) {
       !gpSession()
     if (!gpSession()) readCourse()
     stage()
+    render()
+    // Whoever sees a place for the first time reads what is special about it.
+    const known = seen.has(place)
+    seen.add(place)
+    const grid = query.get('fly') === '0' ? null : (track?.flies ?? null)
+    if (grid !== null) {
+      // Who has been here this evening only sees who stands on the grid.
+      flight = new Flight(
+        invitation(),
+        (t) => track!.fly(race, t),
+        () => play('hint'),
+        known ? grid : 0,
+      )
+      broadcast()
+    }
+    await paper.tear(known || flight ? 900 : 2600)
+    if (flight) {
+      flight.start()
+      await flight.landed
+      flight = null
+    }
     resuming = false
-    countIn()
+    if (grid === null) countIn()
+    else await sweep(countIn)
   } catch (e) {
     cup.interrupt()
     tour.interrupt()
     demo = previous
     warn(e instanceof Error ? e.message : String(e))
+    if (paper.over) {
+      el('game').hidden = true
+      el('lobby').hidden = false
+      front.wake()
+      void paper.tear()
+    }
   } finally {
     pending = false
     lobby()
@@ -1408,7 +1580,7 @@ function pause(reason: string) {
               'Leave round',
             ))
           )
-            reset()
+            void goHome()
         },
       ],
     ])
@@ -1520,11 +1692,11 @@ async function recordCup() {
   overlay(demo ? 'Practice cup' : 'Family cup', cup.title, cup.html(), [
     [
       cup.finished ? 'Finish cup' : 'Next heat',
-      cup.finished ? endCup : () => (demo ? begin(true) : reset()),
+      cup.finished ? endCup : () => (demo ? begin(true) : goHome()),
     ],
     ...replayAction(),
     ['Export scores', () => cup.export()],
-    ...(cup.finished ? [] : [['Lobby', reset] as [string, () => void]]),
+    ...(cup.finished ? [] : [['Lobby', goHome] as [string, () => void]]),
   ])
   celebrate()
 }
@@ -1558,7 +1730,7 @@ async function recordTour() {
   const go = tour.finished ? podium : nextRace
   await show.results(tour, whoDrove, [
     { label: tour.finished ? 'To the podium' : 'Next race', run: go },
-    { label: 'Lobby', run: reset },
+    { label: 'Lobby', run: () => goHome() },
   ])
   if (tour.finished || seats.size) later('table', go, 9000)
 }
@@ -1569,14 +1741,14 @@ async function nextRace() {
   if (!tour.kept) warn('')
   show.next(tour, [
     { label: 'Start race', run: startNext, id: 'tourGo' },
-    { label: 'Lobby', run: reset },
+    { label: 'Lobby', run: () => goHome() },
   ])
   reset(true)
   crew()
   // Let the card appear before the course takes the processor.
   await new Promise((done) => setTimeout(done, 420))
   if (show.view !== 'next') return
-  await applySettings({ ...settings, key: tour.key! }, director)
+  await applySettings({ ...settings, key: tour.key! }, director, true)
 }
 const startNext = () => {
   splitDemo = false
@@ -1636,10 +1808,12 @@ function podium() {
   ])
 }
 async function endTour(again: boolean) {
-  await tour.end()
-  reset()
-  const route = tourRoute(settings.cup, false)
-  await applySettings({ ...settings, route, key: route[0] }, director)
+  await goHome(async () => {
+    await tour.end()
+    reset()
+    const route = tourRoute(settings.cup, false)
+    await applySettings({ ...settings, route, key: route[0] }, director)
+  })
   if (again) showSetup(settings)
 }
 function results() {
@@ -1757,22 +1931,22 @@ function results() {
             : demo
               ? 'Drive again'
               : 'Race again',
-        a ? rematch : () => (demo ? begin(true) : reset()),
+        a ? rematch : () => (demo ? begin(true) : goHome()),
       ],
       ...visitNext,
       ...(solo()
         ? [
             [
               'Difficulty',
-              () => {
-                reset()
+              async () => {
+                await goHome()
                 showSetup(settings)
               },
             ] as [string, () => void],
           ]
         : []),
       ...replayAction(),
-      ['Lobby', reset],
+      ['Lobby', () => void goHome()],
       ...(!demo && !solo()
         ? [
             [
@@ -1797,10 +1971,12 @@ function results() {
 /** Once more, and on to another arena for those who like surprises. */
 async function rematch() {
   const keyboard = demo
+  await paper.cover()
   battles.next()
   reset()
   if (settings.arena === 'surprise') await applySettings(settings, director)
   if (keyboard) await begin(true)
+  else await paper.tear()
 }
 
 const places = ['1st', '2nd', '3rd', '4th']
@@ -1845,7 +2021,9 @@ function hud(k: Race['karts'][number]) {
       k.retired
         ? 'Retired'
         : k.finish !== null
-          ? 'Finished  ' + clock(k.finish)
+          ? 'Finished  ' +
+            clock(k.finish) +
+            (track?.watching(i) ? '\nWatching ' + track.watching(i) : '')
           : '',
     )
     return
@@ -1972,7 +2150,7 @@ function tick(quiet = false) {
   run?.before(race)
   if (race.battle)
     for (const [seat, input] of lastInput)
-      if (input.use && !battleApi()!.standing(race, seat)) track?.another(seat)
+      if (battleOut(race, seat, input)) track?.another(seat)
   if (race.gp) stepGpHost(race, lastInput)
   else step(race, lastInput, settings.mode === 'cup' ? cup.onSwap : undefined)
   if (race.gp) {
@@ -2005,17 +2183,32 @@ function tick(quiet = false) {
       play('boost', k.seat)
   })
 }
+/** What the family looks at between races. Empty while they drive. */
+const view = () =>
+  paper.over
+    ? 'wrap'
+    : flight
+      ? 'intro'
+      : show.view ||
+        (phase !== 'lobby'
+          ? ''
+          : dialog.open
+            ? 'choose'
+            : seats.size
+              ? 'lobby'
+              : 'title')
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (audio)
     hear(audio, race, {
       phase,
-      view: show.view,
+      view: view(),
       music: settings.music,
       on: sound && document.hasFocus(),
     })
   let elapsed = Math.max(0, now - last)
   last = now
+  if (flight) return flight.frame(elapsed)
   if (phase !== 'race' && phase !== 'countdown') return
   if (phase === 'countdown') {
     if (holdStart()) {
@@ -2290,7 +2483,13 @@ setInterval(() => {
   autoStart()
   if (phase === 'pause') pausedUI()
 }, 40)
+window.addEventListener('pointerdown', () => flight?.land())
 window.addEventListener('keydown', (e) => {
+  if (flight && !e.repeat) {
+    e.preventDefault()
+    flight.land()
+    return
+  }
   if (
     document.documentElement.classList.contains('replaying') ||
     document.querySelector('dialog[open]')
@@ -2413,6 +2612,7 @@ async function resumeTour() {
 }
 async function boot() {
   bootHoliday()
+  void paper.cover(undefined, true)
   await resumeTour()
   try {
     await openCourse(settings)
@@ -2464,11 +2664,10 @@ async function boot() {
   btn('manual').disabled = false
   event('QR visible')
   fresh('lobby')
-  const view = await import('../../packages/view')
-  track = await view.Track.open(el<HTMLCanvasElement>('track'))
-  track.draw(configured(grid))
+  await front.open(season.on, 6000)
   loaded = true
   lobby()
+  void paper.tear(1100)
   unlockSound()
   soundTip()
   bindGpTune(
