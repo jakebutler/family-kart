@@ -172,9 +172,11 @@ export function fx(kit: FxKit): ThemeFx {
         )
       }
     }
-    // Somebody holds a lamp for the star of the show.
+    // Somebody holds a lamp for the star of the show. At night it is a small
+    // one, or her white belly would be a lamp itself.
     const star = surfing.get(track)
-    if (star?.on) flare(star.x, star.y, star.z, '#fff0d2', 9, 1.1)
+    const lamp = [1.1, 0.8, 0.22][Math.max(1, Math.min(f.lap, 3)) - 1]
+    if (star?.on) flare(star.x, star.y, star.z, '#fff0d2', 9, lamp)
     for (const { x, y, z, big } of splashes.splice(0))
       for (let i = 0; i < 26 * less * big; i++)
         motes.add(
