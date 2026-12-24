@@ -44,7 +44,7 @@ const RUN = {
   up: 200,
   dock: 42,
   gap: 66,
-  dish: 83.86,
+  dish: 89.27,
   solar: 44,
   lab: 64,
   hatch: 26,
@@ -68,7 +68,7 @@ const LEGS: readonly Leg[] = [
   { r: 460, deg: -25 }, // up
   { len: RUN.dock },
   { len: RUN.gap }, // from one module to the next
-  { r: 31, deg: -155 }, // round the dish
+  { r: 33, deg: -155 }, // round the dish
   { len: RUN.solar },
   { len: RUN.lab }, // greenhouse or laboratory
   { shape: WHEEL },
