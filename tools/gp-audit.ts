@@ -47,6 +47,12 @@ function print(r: GpRaceReport) {
         .map((f) => `${f.s} m: ${pct(f.left)} left, ${pct(f.right)} right`)
         .join('; ') || 'none',
     ],
+    ...r.rides
+      .filter((o) => o.share)
+      .map((o): [string, string] => [
+        o.look ?? o.kind,
+        `${o.s0} to ${o.s1} m: ${pct(o.share)} of laps, ${o.seconds.toFixed(1)} s, in at ${o.enter.toFixed(0)}, ${o.mean.toFixed(0)} on average, ${o.low.toFixed(0)} m/s when slow`,
+      ]),
     ['coins taken', pct(r.coins.share)],
     [
       'water',

@@ -220,6 +220,25 @@ function meet(
   if (ds > 4 && ds < 7 + v * 0.75) plan.brake = v > 3
 }
 
+/** Heads for the middle of the flipper on its own side of the road. */
+function seekFlipper(
+  race: Race,
+  track: GpTrack,
+  k: GpKart,
+  h: GpHazardPose,
+  skill: GpSkill,
+) {
+  const def = track.hazards[h.id]
+  const ds = aheadOf(track, k, def.s)
+  if (ds > 38 || ds < -2) return
+  if (!onLap(def, (race.gp as GpState).leaderLap || 1)) return
+  if (hitOf(k.seat).lateral * (h.side ?? 1) < 0) return
+  // The same answer for both of a pair, or it would change its mind.
+  const fork = 60 + Math.round(def.s)
+  if (choice(race, k, fork) > (skill === 'easy' ? 0.4 : 0.65)) return
+  plan.lat = (def.lat ?? 0) - (h.side ?? 1) * (def.len ?? 5.5) * 0.6
+}
+
 /** Picks a side with room. False if the road is shut from edge to edge. */
 function steerRound(
   track: GpTrack,
@@ -265,6 +284,10 @@ function dodge(
   const reach = skill === 'easy' ? 18 : 30
   for (let i = 0; i < poses.length; i++) {
     const h = poses[i]
+    if (h.kind === 'flipper') {
+      seekFlipper(race, track, k, h, skill)
+      continue
+    }
     if (!h.active && !h.cue) continue
     const ds = aheadOf(track, k, h.s)
     if (isMob(h.kind)) {

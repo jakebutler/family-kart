@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { lit, litDefines, litKey, LIT_LOOP, LIT_PARS, look } from './light'
-import { Bag, geometryOf } from './mesh'
+import { Bag, geometryOf, KIND, KINDS } from './mesh'
+import { RICH, RIGGED_VERTEX } from './paint'
 import { CASTS } from './shadow'
 import { clock, ROUND_FOG } from './world'
 
@@ -108,11 +109,19 @@ export class Rig {
     const fill = this.skeleton.update.bind(this.skeleton)
     this.skeleton.update = () => {}
     this.fill = fill
+    // Whatever pens drew has a material for each corner, like the scenery.
+    const rich =
+      fine &&
+      nodes[0].some((o) =>
+        o.children.some(
+          (m) => isPart(m) && (m as Part).geometry.hasAttribute('fx'),
+        ),
+      )
     for (const list of nodes) {
       const ends: number[] = []
-      const geo = bake(list, slot, ends, smooth)
+      const geo = bake(list, slot, ends, smooth || rich, rich)
       this.ends.push(ends)
-      const mesh = new T.SkinnedMesh(geo, this.material)
+      const mesh = new T.SkinnedMesh(geo, rich ? richPaint() : this.material)
       mesh.bindMode = T.DetachedBindMode
       mesh.bind(this.skeleton, new T.Matrix4())
       mesh.frustumCulled = false
@@ -162,6 +171,22 @@ export class Rig {
   }
 }
 
+let rich: T.ShaderMaterial | null = null
+let richKey = ''
+/** The surfaces of the scenery, on something that moves. */
+function richPaint() {
+  const key = litKey()
+  if (rich && key === richKey) return rich
+  richKey = key
+  rich = new T.ShaderMaterial({
+    vertexShader: RIGGED_VERTEX,
+    fragmentShader: RICH,
+    defines: { ...litDefines(), RIGGED: '' },
+    uniforms: { ...clock, ...lit },
+  })
+  return rich
+}
+
 type Part = T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>
 
 function shown(o: T.Object3D | null) {
@@ -183,11 +208,15 @@ function nodesOf(root: T.Object3D) {
   return out
 }
 
+/** `fx` of a shape that no pen drew. */
+const PLAIN = [0, 128, Math.round((KIND.gloss / KINDS) * 255), 0]
+
 function bake(
   nodes: T.Object3D[],
   slot: Map<number, number>,
   ends: number[],
   smooth: boolean,
+  rich: boolean,
 ) {
   let verts = 0
   let count = 0
@@ -209,6 +238,9 @@ function bake(
   const pos = new Float32Array(verts * 3)
   const col = new Float32Array(verts * 3)
   const nor = smooth ? new Float32Array(verts * 3) : null
+  // What pens know of each corner: see `fx` and `turned` in mesh.ts.
+  const fx = rich ? new Uint8Array(verts * 4) : null
+  const turned = rich ? new Int8Array(verts * 4) : null
   const turn = new T.Matrix3()
   const bone = new Uint8Array(verts * 4)
   const weight = new Uint8Array(verts * 4)
@@ -236,6 +268,18 @@ function bake(
         col[(at + i) * 3 + 1] = c.getY(i)
         col[(at + i) * 3 + 2] = c.getZ(i)
       } else flat.toArray(col, (at + i) * 3)
+      if (fx && turned) {
+        const f = g.getAttribute('fx')
+        const w = g.getAttribute('turned')
+        const k = (at + i) * 4
+        for (let j = 0; j < 4; j++)
+          fx[k + j] = f ? Math.round(f.getComponent(i, j) * 255) : PLAIN[j]
+        // Down here a corner is on something that moves, not under water.
+        if (fx[k + 3] < 128) fx[k + 3] = 0
+        for (let j = 0; j < 3; j++)
+          turned[k + j] = Math.round(nor![(at + i) * 3 + j] * 127)
+        turned[k + 3] = w ? Math.round(w.getComponent(i, 3) * 127) : 0
+      }
       bone[(at + i) * 4] = b
       weight[(at + i) * 4] = 255
     }
@@ -257,6 +301,10 @@ function bake(
   geo.setAttribute('position', new T.BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.BufferAttribute(col, 3))
   if (nor) geo.setAttribute('normal', new T.BufferAttribute(nor, 3))
+  if (fx && turned) {
+    geo.setAttribute('fx', new T.BufferAttribute(fx, 4, true))
+    geo.setAttribute('turned', new T.BufferAttribute(turned, 4, true))
+  }
   geo.setAttribute('skinIndex', new T.BufferAttribute(bone, 4))
   geo.setAttribute('skinWeight', new T.BufferAttribute(weight, 4, true))
   geo.setIndex(new T.BufferAttribute(idx, 1))
@@ -280,7 +328,8 @@ export function joint(
   if (!draw) return g
   const bag = new Bag()
   draw(bag)
-  for (let i = 0; i < bag.fx.length; i += 4) {
+  // Rich paint glows by itself.
+  for (let i = 0; !look.fine && i < bag.fx.length; i += 4) {
     const glow = (bag.fx.raw[i + 3] - 0.5) * 2
     if (glow <= 0) continue
     for (let c = 0; c < 3; c++) bag.col.raw[(i / 4) * 3 + c] *= 1 + glow * 1.6

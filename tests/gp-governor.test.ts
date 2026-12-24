@@ -60,7 +60,7 @@ describe('the frame rate governor', () => {
 
   it('tries the resolution first, then the finish, then the tier', () => {
     const seen = TV.map((r) => [r.tier, r.trim, r.scale] as const)
-    expect(seen.slice(0, 3).every(([t, k]) => t === 'high' && !k)).toBe(true)
+    expect(seen.slice(0, 4).every(([t, k]) => t === 'high' && !k)).toBe(true)
     const tiers = seen.map((r) => r[0])
     expect(tiers.lastIndexOf('high')).toBeLessThan(tiers.indexOf('medium'))
     for (let i = 1; i < TV.length; i++)
@@ -72,7 +72,7 @@ describe('the frame rate governor', () => {
     const g = new Governor(TV)
     const log = race(g, { gpu: 17.5 }, 900)
     const downs = log.filter((_, i) => i % 2 === 0)
-    expect(log[0][1]).toBe('high 0.85/0')
+    expect(log[0][1]).toBe('high 0.86/0')
     // Fewer and fewer tries at the better picture in a quarter of an hour.
     expect(downs.length).toBeLessThanOrEqual(5)
     const gaps = downs.slice(1).map((d, i) => d[0] - downs[i][0])
@@ -171,6 +171,18 @@ describe('the frame rate governor', () => {
     expect(ladderOf(true, 'high').every((r) => r.tier === 'low')).toBe(true)
   })
 
+  it('never gives up the film on a quick chip', () => {
+    const chip = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified)'
+    const ladder = ladderOf(false, null, chip)
+    const g = new Governor(ladder)
+    race(g, { gpu: 400 }, 60)
+    g.settle()
+    g.guess(1500)
+    expect(g.rung.tier).not.toBe('low')
+    // What it says about a phone changes nothing.
+    expect(ladderOf(true, null, 'Apple GPU')[0].tier).toBe('low')
+  })
+
   it('starts well from one measured frame', () => {
     const at = (ms: number) => {
       const g = new Governor(TV)
@@ -178,10 +190,10 @@ describe('the frame rate governor', () => {
       return names(g)
     }
     expect(at(7)).toBe('high 1/0')
-    expect(at(14)).toBe('high 0.85/0')
-    expect(at(20)).toBe('high 0.7/0')
+    expect(at(14)).toBe('high 0.86/0')
+    expect(at(20)).toBe('high 0.74/0')
     // A busy moment while loading must not cost the whole race its looks.
-    expect(at(60)).toBe('high 0.6/2')
+    expect(at(70)).toBe('high 0.5/2')
     expect(at(1500)).toBe('low 0.6/0')
   })
 })

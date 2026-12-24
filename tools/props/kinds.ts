@@ -37,6 +37,10 @@ export const KIND_PAINTS: Record<keyof typeof KIND, string> = {
   foliage: '#5fa83a',
   straw: '#d9b75c',
   steel: '#b8bec4',
+  flute: '#c39a68',
+  foil: '#d8b04a',
+  tape: '#a87a44',
+  bulb: '#ffcf6a',
 }
 
 /** Every surface, as a slab, a wall and a lump. */

@@ -99,7 +99,8 @@ export const MOB: { [K in GpMobKind]: Mob } = {
   /**
    * A pinball flipper that turns about `s` and `lat` and is `len` long. It
    * draws back, then throws karts on down the road and across it. `side` is
-   * where it is fixed: -1 at the left edge, 1 at the right.
+   * where it is fixed: -1 at the left edge, 1 at the right. Without `every` it
+   * waits drawn back, and strikes as soon as somebody touches it.
    */
   flipper: {
     ...PLAIN,
@@ -466,6 +467,8 @@ function zone(c: MobCycle, def: GpHazardDef, pose: GpHazardPose) {
 /** Angles from straight across: drawn back, and lying along the road. */
 const BACK = -0.5
 const DONE = 1.12
+/** Radians that a flipper turns in a stroke. */
+export const STROKE_TURN = DONE - BACK
 /** Share of its live time that the stroke itself takes. */
 const STROKE = 0.45
 
@@ -474,9 +477,12 @@ function flipper(c: MobCycle, def: GpHazardDef, pose: GpHazardPose) {
   clock(c, def, run)
   const side = def.side === undefined || def.side < 0 ? -1 : 1
   const ease = (u: number) => u * u * (3 - 2 * u)
-  const turn = now.active
-    ? DONE + (BACK - DONE) * (1 - Math.min(1, now.u / STROKE)) ** 1.4
-    : DONE + (BACK - DONE) * ease(now.warn)
+  const waits = def.periodTicks <= 1
+  const turn = waits
+    ? BACK
+    : now.active
+      ? DONE + (BACK - DONE) * (1 - Math.min(1, now.u / STROKE)) ** 1.4
+      : DONE + (BACK - DONE) * ease(now.warn)
   const len = def.len ?? MOB.flipper.len
   put(c.track, def.s, def.lat ?? 0, def.up ?? 0, pose)
   // From its pin to its tip, turning from across the road to along it.
@@ -488,6 +494,8 @@ function flipper(c: MobCycle, def: GpHazardDef, pose: GpHazardPose) {
   pose.yaw = yaw
   pose.halfLength = Math.max(0, len / 2 - pose.radius)
   pose.turn = turn
+  pose.side = side
+  pose.waits = waits
   pose.power = def.power ?? MOB.flipper.power
 }
 

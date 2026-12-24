@@ -60,7 +60,7 @@ await page.goto(`http://lab/?arena=${arena}&quality=${quality}&seed=${seed}`)
 const began = Date.now()
 await page.addScriptTag({ content: bundle.outputFiles[0].text })
 await page.waitForFunction(() => window.battle?.ready, null, {
-  timeout: 120000,
+  timeout: 600000,
 })
 ready = true
 console.log(`${arena} built in ${Date.now() - began} ms`)

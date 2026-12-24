@@ -25,18 +25,18 @@ const rides: GpRide[] = [
     lines: [
       {
         at: [
-          [880, -7.4, 1.5],
-          [920, -7.8, 2.2],
-          [970, -7.8, 1.6],
-          [1010, -6.5, 1.8],
+          [880, -7, 1.5],
+          [920, -10.6, 2.2],
+          [970, -10.6, 1.6],
+          [1010, -6.6, 1.8],
         ],
       },
       {
         at: [
-          [880, 7.4, 1.5],
-          [920, 7.8, 2.2],
-          [970, 7.8, 1.6],
-          [1010, 6.5, 1.8],
+          [880, 7, 1.5],
+          [920, 10.6, 2.2],
+          [970, 10.6, 1.6],
+          [1010, 6.6, 1.8],
         ],
       },
     ],
@@ -45,13 +45,21 @@ const rides: GpRide[] = [
 
 row(6, 140, 8, (i) => (i % 2 ? 2 : -2))
 row(6, 350, 7, (i) => 10 * Math.sin(i))
-row(
-  5,
-  900,
-  12,
-  () => -7.8,
-  () => 3,
-)
+row(5, 900, 12, () => -10.6)
+
+/** Narrow where the road stands on end, or the loop would cut into itself. */
+const WIDTH: Plan['left'] = [
+  [0, 8.5],
+  [80, 8.5],
+  [100, 6],
+  [520, 6],
+  [560, 8.5],
+  [580, 8.5],
+  [596, 6],
+  [730, 6],
+  [760, 8.5],
+  [LAP, 8.5],
+]
 
 const plan: Plan = {
   key: 'lab3',
@@ -64,7 +72,7 @@ const plan: Plan = {
     { r: 90, deg: 40 },
     { r: 90, deg: -40 },
     { len: 90 },
-    { shape: loop({ radius: 13, shift: 15 }) },
+    { shape: loop({ radius: 13, shift: 18.5 }) },
     { len: 40 },
     { r: 42, deg: 90 },
     { len: 220, flex: true },
@@ -82,8 +90,8 @@ const plan: Plan = {
     [LAP, 12],
   ],
   soft: [[0, 9]],
-  left: [[0, 6]],
-  right: [[0, 6]],
+  left: WIDTH,
+  right: WIDTH,
   twist: [
     [100, 0],
     [140, 78],
@@ -93,8 +101,8 @@ const plan: Plan = {
   attr: () => PLAIN,
   fittings: {
     ramps: [
-      { s: 862, length: 8, vy: 8, lat0: -7.4, lat1: -2.5 },
-      { s: 862, length: 8, vy: 8, lat0: 2.5, lat1: 7.4 },
+      { s: 862, length: 8, vy: 8, lat0: -8.6, lat1: -4.4 },
+      { s: 862, length: 8, vy: 8, lat0: 4.4, lat1: 8.6 },
     ],
     glide: [],
     updrafts: [],
