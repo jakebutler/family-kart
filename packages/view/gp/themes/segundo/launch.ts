@@ -471,7 +471,52 @@ function hangar(b: Bag, far: boolean, tone: string) {
   }
   for (const s of [-1, 1])
     b.box('#e4e8ea', s * w, 2.6, -deep / 2, 0.5, 5.4, deep)
-  b.box('#c9d2d9', 0, 8, -deep, w * 2, 16, 0.4)
+  // The back wall: corrugated iron with a sunrise painted on it.
+  const slats = far ? 12 : 48
+  const wide = (w * 2) / slats
+  for (let i = 0; i < slats; i++) {
+    const x = -w + wide * (i + 0.5)
+    const high = 5 + 13 * Math.sqrt(1 - (x / w) ** 2)
+    const z = -deep - (i % 2 ? 0.1 : 0)
+    b.box(i % 2 ? '#c9d2d9' : '#d6dde2', x, high / 2, z, wide, high, 0.3)
+    b.box('#5c6875', x, 0.5, -deep - 0.12, wide, 1, 0.34)
+    // Rays behind a round sun, and a stripe on the ground side of them.
+    const r = Math.abs(x)
+    if (r < 13) {
+      const sun = Math.sqrt(Math.max(0, 49 - x * x))
+      const ray = Math.sqrt(169 - x * x)
+      const at = -deep - (i % 2 ? 0.28 : 0.18)
+      if (sun < ray && Math.floor(Math.atan2(9, x) * 7) % 2 === 0)
+        b.box('#ffd24a', x, 3 + (sun + ray) / 2, at, wide, ray - sun, 0.06)
+      if (sun > 0) b.box(tone, x, 3 + sun / 2, at, wide, sun, 0.08)
+    }
+    b.box(tone, x, 2.4, -deep - 0.24, wide, 0.9, 0.2)
+  }
+  if (!far) {
+    // Doors for people, a row of lit windows, pipes and a box that hums.
+    b.kind = KIND.gloss
+    for (const x of [-18, 18]) {
+      b.box('#39414d', x, 1.2, -deep - 0.36, 1.5, 2.4, 0.14)
+      b.box('#ffc42e', x, 2.7, -deep - 0.5, 1.9, 0.14, 0.5)
+      b.glow = 0.7
+      for (const d of [-3, 0, 3])
+        b.box('#ffe2a8', x + d * 0.9, 5.2, -deep - 0.32, 1.7, 1.2, 0.1)
+      b.glow = 0
+    }
+    b.tube(
+      '#aab4c1',
+      -21.4,
+      0,
+      -deep - 0.5,
+      0.2,
+      -21.4,
+      8,
+      -deep - 0.5,
+      0.2,
+      10,
+    )
+    b.box('#8b96a5', 14.4, 0.9, -deep - 0.9, 1.7, 1.8, 1.2)
+  }
   b.kind = KIND.gloss
   pipe(
     b,

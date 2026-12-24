@@ -1,7 +1,8 @@
 // What goes on by itself: a plane with a banner, an emergency on the last lap,
 // and somebody who is only here at Christmas.
 import * as T from 'three'
-import { SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { CABLES, SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { onLine } from '../../cables'
 import { actor, part } from '../../cast'
 import { ease, hash, KIND } from '../../mesh'
 import { person } from '../../people'
@@ -301,6 +302,95 @@ function wreck(far: boolean) {
   return root
 }
 
+/** Robots that hold a torn cable up: station, and which cable. */
+const HOLD = [
+  [S.gap - 40, 0],
+  [S.gap - 30, 1],
+  [S.gap + 4, 0],
+  [S.gap + 20, 1],
+  [S.gap + 40, 0],
+  [S.dish - 30, 1],
+  [S.dish - 14, 0],
+] as const
+
+/** The two cables of the last lap, in the places of the world. */
+function torn(stage: Stage) {
+  return (far: boolean) => {
+    const root = joint(null, 0, 0, 0)
+    joint(root, 0, 0, 0, (b) => {
+      const step = far ? 5 : 1.5
+      CABLES.lines.forEach((line, n) => {
+        const ends = [
+          [line.at[0][0], line.gaps?.[0][0] ?? CABLES.s1],
+          ...(line.gaps ? [[line.gaps[0][1], CABLES.s1]] : []),
+        ]
+        for (const [s0, s1] of ends) {
+          const count = Math.ceil((s1 - s0) / step)
+          for (let i = 0; i < count; i++) {
+            const [p, q] = [i, i + 1].map((k) =>
+              onLine(stage.track, line, s0 + ((s1 - s0) * k) / count, 0, -0.06),
+            )
+            const band = Math.floor((s0 + i * step) / 3) % 3
+            b.kind = band ? KIND.rubber : KIND.gloss
+            b.glow = band ? 0.12 : 1
+            const tone = band ? [C.orange, '#2f8cff'][n] : '#fff6c8'
+            const r = band ? 0.2 : 0.24
+            b.tube(tone, p.x, p.y, p.z, r, q.x, q.y, q.z, r, far ? 5 : 12)
+          }
+          b.glow = 0
+          // Copper that sticks out where it tore.
+          b.kind = KIND.metal
+          for (const s of [s0, s1]) {
+            const [p, q] = [s, s + (s === s0 ? -0.9 : 0.9)].map((d) =>
+              onLine(stage.track, line, d, 0, -0.06),
+            )
+            for (let k = 0; k < (far ? 2 : 6); k++) {
+              const [u, v] = [
+                Math.cos(k * 1.05) * 0.4,
+                Math.sin(k * 1.05) * 0.4,
+              ]
+              b.tube(
+                '#e08a4a',
+                p.x,
+                p.y,
+                p.z,
+                0.07,
+                q.x + q.rx * u + q.ux * v,
+                q.y + q.ry * u + q.uy * v,
+                q.z + q.rz * u + q.uz * v,
+                0.03,
+                5,
+              )
+            }
+          }
+        }
+      })
+      b.kind = KIND.plain
+    })
+    HOLD.forEach((_, i) => {
+      // A round robot with one eye, a ring to hold on with and two small jets.
+      joint(root, 0, 0, 0, (b) => {
+        const m = far ? 10 : 24
+        b.kind = KIND.gloss
+        hoop(b, C.yellow, 0, 0, 0, 0.46, 0.1, m, far ? 5 : 10)
+        b.tube('#aab4c1', 0, 0.44, 0, 0.12, 0, 0.9, 0, 0.16, 8)
+        ball(b, i % 2 ? '#eef2f6' : C.teal, 0, 1.5, 0, 0.74, 0.7, m, m / 2)
+        b.box('#262b34', 0, 1.56, 0.44, 0.9, 0.46, 0.5)
+        b.glow = 1
+        ball(b, '#8fe9ff', 0, 1.56, 0.68, 0.2, 0.2, 12, 8)
+        for (const s of [-1, 1])
+          b.cone('#8ab4ff', s * 0.95, 0.4, 0, 0.16, -0.9, far ? 5 : 10)
+        b.glow = 0
+        b.kind = KIND.metal
+        for (const s of [-1, 1])
+          b.tube('#8b96a5', s * 0.95, 1, 0, 0.16, s * 0.95, 1.7, 0, 0.24, 10)
+        b.kind = KIND.plain
+      }).name = `hold${i}`
+    })
+    return root
+  }
+}
+
 /** Is the emergency on? */
 export const alarmed = (lap: number) => lap >= 3
 
@@ -313,8 +403,10 @@ export function* emergency(
   const loose = actor(wreck, phone, 260)
   loose.rig.shine.value = 0.4
   yield 'wreck'
+  const cable = actor(torn(stage), phone, 260)
+  yield 'cable'
   const mid = between(stage, S.solar)
-  for (const a of [lamps, loose]) a.at.set(mid.x, mid.y, mid.z)
+  for (const a of [lamps, loose, cable]) a.at.set(mid.x, mid.y, mid.z)
   LAMPS.forEach(([s, side], i) => {
     const p = between(stage, s)
     const lat = side * (p.rightW + 0.9)
@@ -328,7 +420,25 @@ export function* emergency(
     const p = between(stage, o.s)
     return { x: p.x - p.nx * o.lat, y: p.y + o.up, z: p.z - p.nz * o.lat }
   })
+  const held = HOLD.map(([s, n]) => onLine(stage.track, CABLES.lines[n], s))
   return [
+    {
+      a: cable,
+      play(f) {
+        cable.live = alarmed(f.lap)
+        if (!cable.live) return
+        held.forEach((p, i) => {
+          const o = part(cable.rig.root, `hold${i}`)
+          // It looks at whoever comes, and works hard.
+          o.position.set(p.x, p.y + Math.sin(f.t * 9 + i) * 0.03, p.z)
+          o.rotation.set(
+            0,
+            Math.atan2(-p.fx, -p.fz),
+            Math.sin(f.t * 2 + i) * 0.1,
+          )
+        })
+      },
+    },
     {
       a: lamps,
       play(f) {

@@ -1,6 +1,7 @@
 // Fire, steam, clouds and sparks.
 import type * as T from 'three'
-import { SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { CABLES, SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { onLine } from '../../cables'
 import { flightPlace } from '../../../../gp/rides/cannon'
 import type { GpCannon } from '../../../../gp/rides/types'
 import type { GpAtPose } from '../../../../gp/track'
@@ -103,6 +104,10 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
   for (const b of banks)
     b.onBeforeRender = (_gl, _scene, cam) =>
       b.geometry.setDrawRange(0, cam.position.y < CLEAR ? Infinity : 0)
+  /** Where the cables of the last lap are torn. */
+  const torn = CABLES.lines.flatMap((line) =>
+    [CABLES.s0, ...(line.gaps ?? []).flat()].map((s) => onLine(track, line, s)),
+  )
   let hung = false
   /** Air shimmers over fire, but never so much that a face melts. */
   const warm: FxKit = {
@@ -239,6 +244,16 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
             1 + o.size,
           )
       }
+      // The torn ends of the cables spit sparks.
+      if (alarmed(f.lap))
+        for (const e of torn) {
+          if (!karts.some((k) => Math.hypot(k.x - e.x, k.z - e.z) < 90))
+            continue
+          if (Math.sin(f.t * 7 + e.x) < 0.2) continue
+          kit.flare(e.x, e.y, e.z, '#9adfff', 9, 0.9)
+          for (let i = times(40 * rich, dt); i > 0; i--)
+            motes.add(EMBER, e.x, e.y, e.z, some(9), some(9), some(9), 0.8)
+        }
       // Steam from the clamps while somebody comes.
       if (karts.some((k) => k.wrapS > S.nose + 40 && k.wrapS < S.lip + 40))
         for (const v of vents)

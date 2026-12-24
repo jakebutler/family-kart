@@ -1,6 +1,6 @@
 import { type GpHazardPlan, hazards } from '../mobs'
 import { ring } from '../rides/shapes'
-import type { GpRide } from '../rides/types'
+import type { GpRail, GpRide } from '../rides/types'
 import {
   GP_ZONE,
   type GpBlock,
@@ -423,6 +423,45 @@ const RIDES: GpRide[] = [
   },
 ]
 
+/** Two cables that tore loose, and lie across the dish on the last lap. */
+export const CABLES: GpRail = {
+  kind: 'rail',
+  s0: S.gap - 46,
+  s1: S.dish + 8,
+  board: 'air',
+  leap: 5,
+  pace: 1.12,
+  look: 'cable',
+  lines: [
+    {
+      lap0: 3,
+      at: [
+        [S.gap - 46, -5, 4.6],
+        [S.gap - 24, -5, 3.4],
+        [S.gap, -6, 3.2],
+        [S.gap + 26, -7.4, 3.8],
+        [S.dish - 22, -7.4, 3.8],
+        [S.dish - 2, -6, 3],
+        [S.dish + 8, -4.4, 2.6],
+      ],
+    },
+    {
+      lap0: 3,
+      at: [
+        [S.gap - 46, 1.6, 4.4],
+        [S.gap - 26, 0.6, 3.2],
+        [S.gap, -1.6, 3.4],
+        [S.gap + 26, -3.6, 4.2],
+        [S.dish - 22, -3.6, 4.2],
+        [S.dish - 2, -2, 3],
+        [S.dish + 8, 0, 2.6],
+      ],
+      gaps: [[S.gap + 34, S.gap + 48]],
+    },
+  ],
+}
+RIDES.push(CABLES)
+
 const BLOCKS: GpBlock[] = [
   // The back of the carousel, between its long belt and its short one.
   {
@@ -769,11 +808,12 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'spring',
     look: 'blob',
-    cheer: 'Splash!',
-    s: S.solar + 40,
-    lat: 9.4,
+    cheer: 'Jojo says purr!',
+    // A bounce here goes up to where somebody is asleep.
+    s: S.solar + 34,
+    lat: 7.3,
     r: 1.8,
-    power: 6,
+    power: 8,
   },
   // The great wheel. Robots clean its windows.
   {
@@ -794,7 +834,7 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'Loud and clear!',
     ouch: 'No signal!',
     s: S.lab + 106,
-    lat: -4,
+    lat: 4,
     every: 6,
     len: 5,
     r: 0.4,
