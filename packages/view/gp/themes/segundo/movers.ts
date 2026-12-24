@@ -4,7 +4,7 @@ import type { Bag } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, lathe } from '../../shapes'
 import { C, hull } from './draw'
-import { passenger } from './jumbo'
+import { person } from '../../people'
 import { luggage } from './luggage'
 
 const TYRE = '#262b34'
@@ -613,7 +613,7 @@ export function cases(far: boolean, count: number) {
         // He sat down to rest at noon.
         b.box('#5b6675', 0, 0.24, 0.2, 0.7, 0.4, 1.3)
         const from = b.pos.length
-        passenger(b, far, 0, 0, 0, 12)
+        person(b, 12)
         b.rework(from, (v) => v.set(v.x, v.y - 0.16, v.z))
       } else if (i === 8) {
         // A cat with a ticket.

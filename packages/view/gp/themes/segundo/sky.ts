@@ -128,13 +128,23 @@ const places = [
     s0: S.xray + 4,
     s1: S.carousel - 4,
     ease: 8,
-    air: { hemiPower: 1.5, hemiSky: '#fff0dc', hemiGround: '#c8a888', lamps: 1 },
+    air: {
+      hemiPower: 1.5,
+      hemiSky: '#fff0dc',
+      hemiGround: '#c8a888',
+      lamps: 1,
+    },
   },
   {
     s0: S.cabin[0] + 4,
     s1: S.cabin[1],
     ease: 6,
-    air: { hemiPower: 1.45, hemiSky: '#ffe9d0', hemiGround: '#c08a6a', lamps: 1 },
+    air: {
+      hemiPower: 1.45,
+      hemiSky: '#ffe9d0',
+      hemiGround: '#c08a6a',
+      lamps: 1,
+    },
   },
   {
     s0: S.launch[0],
