@@ -307,10 +307,10 @@ function* mats(
           lat + (across ? 0 : side * 0.96 * size),
           (pen, far) =>
             mat(pen, far, s * 1.7 + c * 5 + side, hem, [
-              '#c9cf86',
-              '#bcc478',
-              '#d3d494',
-              '#b3bd70',
+              '#e6e6a6',
+              '#d9de98',
+              '#efeab4',
+              '#d2d88e',
             ]),
           size,
           across ? Math.PI / 2 : 0,

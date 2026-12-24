@@ -39,8 +39,9 @@ export function karl(far: boolean) {
         [-0.5, 0.42, -0.14, 0.6],
         [0.55, 0.4, -0.12, 0.62],
       ]
-      p.as(MAT.fur, 0.35, 0.03, 0.6).sculpt(
-        '#ffffff',
+      // Sunlight passes right through him.
+      p.as(MAT.latex, 0).sculpt(
+        '#fff8ee',
         blend(
           0.16,
           ...puffs.map(([x, y, z, r]) => egg(x, y, z, r, r, r * 0.92)),
