@@ -516,6 +516,8 @@ export type GpKart = {
   lostTicks?: number
   slipHold?: number
   spinLeft?: number
+  /** Ticks of the whole spin, which is one turn. */
+  spinOf?: number
   squashLeft?: number
   prevS?: number
   armed?: number

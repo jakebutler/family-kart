@@ -35,6 +35,10 @@ export type ChaseState = {
   spaceBlend: number
   /** Among things that are far too big. */
   toyBlend: number
+  /** It is on its way through the air to the next cable. */
+  hopping: boolean
+  /** Where the road curls up in front, as in a loop. */
+  loopBlend: number
   /** The lens follows the kart under the surface. */
   diving: boolean
   ready: boolean
@@ -63,6 +67,8 @@ export function blankChase(): ChaseState {
     shotBlend: 0,
     spaceBlend: 0,
     toyBlend: 0,
+    loopBlend: 0,
+    hopping: false,
     diving: false,
     ready: false,
     mag: false,
@@ -202,11 +208,17 @@ export function frameChase(
   state.spaceBlend += ((afloat ? 1 : 0) - state.spaceBlend) * toward(0.5)
   const tiny = smallAt(track, kart.wrapS) ? 1 : 0
   state.toyBlend += (tiny - state.toyBlend) * toward(0.3)
+  // A loop fills the picture with road and with whoever is ahead: step back.
+  const bend = mag ? curl(track, k.wrapS) : 0
+  const loops = clamp((bend - 0.012) * 22, 0, 1)
+  state.loopBlend += (loops - state.loopBlend) * toward(0.35)
   const { ballBlend: ball, shotBlend: shot, spaceBlend: space } = state
+  const loop = state.loopBlend
   const toy = state.toyBlend
 
-  const targetYaw = k.yaw
-  state.yaw += wrapPi(targetYaw - state.yaw) * toward(tune.camYawLag)
+  // A kart spins in front of a quiet lens. It comes out facing as it went in.
+  if (k.mode !== 'spin')
+    state.yaw += wrapPi(k.yaw - state.yaw) * toward(tune.camYawLag)
   // Out of a cannon a kart runs away from the lens, but not far.
   const follow = Math.min(1, dt * (11 + Math.max(0, v - 40) * 0.22))
   state.x += (k.x - state.x) * follow
@@ -215,6 +227,11 @@ export function frameChase(
   const slope = k.mode === 'spin' || k.trickPending ? state.slope : k.pitch
   state.slope += (clamp(slope, -0.6, 0.5) - state.slope) * toward(0.22)
   if (k.groundedTicks === 1) state.dip = tune.camLandDip
+  // A cable gives a little when a kart comes down on it.
+  const hopping = k.mode === 'rail' && (k.rideU ?? 1) < 1
+  if (state.hopping && k.mode === 'rail' && !hopping)
+    state.dip = tune.camLandDip * 0.6
+  state.hopping = hopping
   state.dip *= Math.max(0, 1 - dt * 8)
   if (!reduced && k.mode === 'spin' && (k.spinLeft ?? 0) > 34)
     state.shake = tune.camShakeSec
@@ -226,14 +243,16 @@ export function frameChase(
     (tune.camDistBase + tune.camDistSpeed * u) * wide +
     glide * tune.camGlideDist +
     ball * 3.4 +
+    loop * 1.7 +
     shot * 2.2 +
     space * 2.4
   let height = tune.camHeight + glide * tune.camGlideHeight
+  height += loop * 1.1
   height += ball * 2.4 + shot * 1.1 + space * 0.7 - toy * 0.55
   height += (tune.camWaterHeight - height) * water
   if (mag && calm) height *= 1.3
   // Where the road falls away in front, a higher lens sees more of it.
-  const crest = mag ? clamp(-curl(track, k.wrapS) * 90, 0, 2) : 0
+  const crest = clamp(-bend * 150, 0, 4.2)
   height += crest
   // Climbing and diving tilt the view, more so off the ground.
   const tilt = 0.5 + 0.35 * Math.max(glide, water, shot * 0.8)
@@ -346,6 +365,8 @@ export function frameChase(
   if (!reduced) fov += shot * (6 + 13 * Math.max(0, 1 - flown * 1.4))
   // The walls rush by a little faster.
   if ((mag || k.mode === 'rail') && !calm) fov += 5
+  // Faster than one can drive on the flat: down the far side of a loop.
+  if (mag && !calm) fov += clamp((v / k.stats.speed - 0.95) * 32, 0, 8)
   state.fov += (fov - state.fov) * Math.min(1, dt * 8)
   cam.fov = state.fov
   cam.aspect = aspect
@@ -385,6 +406,7 @@ export function frameGrid(
   state.shotBlend = 0
   state.spaceBlend = 0
   state.toyBlend = 0
+  state.loopBlend = 0
   state.slope = k.pitch
   state.diving = false
   state.ready = true
@@ -413,16 +435,19 @@ export function kartOccludesCam(
   otherX: number,
   otherY: number,
   otherZ: number,
+  /** The way that is up there: a loop turns it round. */
+  up: { x: number; y: number; z: number } = SKY,
 ) {
-  const ox = otherX - camX
-  const oy = otherY + 0.75 - camY
-  const oz = otherZ - camZ
+  const [ux, uy, uz] = [up.x * 0.75, up.y * 0.75, up.z * 0.75]
+  const ox = otherX + ux - camX
+  const oy = otherY + uy - camY
+  const oz = otherZ + uz - camZ
   const dist = Math.hypot(ox, oy, oz)
   // Origin within ~2.8 m, or the kart body (~1.2 m) reaching that sphere.
   if (dist < 2.8) return true
-  const fx = selfX - camX
-  const fy = selfY + 0.75 - camY
-  const fz = selfZ - camZ
+  const fx = selfX + ux - camX
+  const fy = selfY + uy - camY
+  const fz = selfZ + uz - camZ
   const follow = Math.hypot(fx, fy, fz)
   const invO = 1 / Math.max(dist, 1e-4)
   const invF = 1 / Math.max(follow, 1e-4)
