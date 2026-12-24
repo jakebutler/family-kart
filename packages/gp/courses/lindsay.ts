@@ -235,6 +235,8 @@ export const AISLE = 8.6
 /** Where the first tractor crosses. */
 export const TRACTOR = 902
 export const TREES = plantTrees()
+/** The oldest tree of the valley, in the middle of the farmyard. */
+export const FIRST_TREE = { s: 976, lat: 0 }
 
 const BLOCKS: GpBlock[] = [
   { ...GUARD, lat0: 2.9, lat1: 3.9, look: 'guard' },
@@ -243,6 +245,13 @@ const BLOCKS: GpBlock[] = [
   { s0: FORK.s0, s1: FORK.s1, lat0: 3.7, lat1: 4.9, look: 'divider' },
   { ...POND, look: 'pond' },
   { ...PLAZA, lat0: -3.4, lat1: 3.4, look: 'fountain' },
+  {
+    s0: FIRST_TREE.s - 3.4,
+    s1: FIRST_TREE.s + 3.4,
+    lat0: -1.5,
+    lat1: 1.5,
+    look: 'trunk',
+  },
   ...TREES.map(({ s, lat }) => ({
     s0: s - 3,
     s1: s + 3,

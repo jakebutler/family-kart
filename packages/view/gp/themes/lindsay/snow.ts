@@ -6,12 +6,13 @@ import { type Bag, hash, ink, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball } from '../../shapes'
 import type { Site, Stage } from '../../stage'
-import { AISLE, POND, TREES } from './place'
+import { plan, type Rut, RUTS } from './orchard'
+import { TREES } from './place'
 
 /** Stretches that are drawn one by one: from, to. */
 export const SNOWY = [
   [0, 74],
-  [74, 144],
+  [74, 162],
   [836, 902],
   [902, 966],
   [966, 1034],
@@ -21,18 +22,35 @@ export const SNOWY = [
 ] as const
 
 const SNOW = ['#f6f9ff', '#edf3ff', '#fbfdff', '#e6eefc'] as const
-/** Snow that was pressed flat lies in the shade of its own edge. */
-const PRESSED = ['#b9c8e8', '#adbde2', '#c4d1ec'] as const
+/** What wheels leave: grey, wet, with earth in it. */
+const SLUSH = ['#8f93a4', '#a3a7b6', '#7f7f8c', '#8a7f7c', '#b3b8c6'] as const
+/** Marks a strip whose middle is slush and whose edges are snow. */
+const TRACKS: readonly string[] = SNOW.slice()
 
 const wave = (s: number, k: number) =>
   0.5 + 0.3 * Math.sin(s * 0.31 + k * 2.1) + 0.2 * Math.sin(s * 0.83 + k * 5.3)
 
-/** Middle of an alley, through both orchards and the yard between them. */
-function alley(k: number, s: number) {
-  const straight = k * AISLE
-  const slant = (k + 0.5) * 9.4 + ((s - 996) / 14 - 3) * 3.4
-  const u = Math.max(0, Math.min(1, (s - 944) / 46))
-  return straight + (slant - straight) * u * u * (3 - 2 * u)
+/** The wheels of the grove, one by one: in the alleys and over the yard. */
+let known: { track: Stage['track']; list: Rut[] } | undefined
+function wheels(stage: Stage): Rut[] {
+  if (known?.track !== stage.track)
+    known = {
+      track: stage.track,
+      list: [
+        ...plan(stage).lanes.flatMap(({ from, to, l, r, seed, mid, room }) =>
+          r((from + to) / 2) - l((from + to) / 2) < 3
+            ? []
+            : [-1, 1].map((e) => ({
+                from,
+                to,
+                seed: seed + e,
+                at: (s: number) => mid(s) + e * 0.78 * room(s),
+              })),
+        ),
+        ...RUTS,
+      ],
+    }
+  return known.list
 }
 
 /** All the snow of one stretch, in metres from `at`. */
@@ -62,7 +80,8 @@ export const drifts =
           const [p, q] = [sampleAt(stage.track, s), sampleAt(stage.track, t)]
           const [l, m] = [row(s, p), row(t, q)]
           for (let k = 0; k + 1 < l.length; k++) {
-            const c = tones[Math.floor(hash(s + k * 3 + seed) * tones.length)]
+            const some = tones === TRACKS ? (k === 2 ? SLUSH : SNOW) : tones
+            const c = some[Math.floor(hash(s + k * 3 + seed) * some.length)]
             b.quad(
               put(p, ...l[k], c),
               put(p, ...l[k + 1], c),
@@ -74,6 +93,7 @@ export const drifts =
       }
       const field = a > 830 && a < 1150
       const step = far ? 4 : 2
+      const tracks = field ? wheels(stage) : []
       // Against the fences: high here, almost nothing there.
       for (const e of [-1, 1])
         along(
@@ -98,6 +118,45 @@ export const drifts =
           SNOW,
           e,
         )
+      if (a === 74)
+        // On the way to the hall only wheels have cleared the road.
+        for (const [k, [l, r]] of [
+          [-9.6, -5.2],
+          [-4.8, -3.7],
+          [-3.3, 1.5],
+          [1.95, 3],
+          [3.4, 9.6],
+        ].entries())
+          along(
+            96,
+            z,
+            far ? 4 : 1,
+            (s) => {
+              const m = (l + r) / 2 + 0.5 * Math.sin(s * 0.09)
+              const h =
+                ((r - l) / 2) *
+                Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    0.93 + 0.16 * Math.sin(s * 0.27 + k * 2.7),
+                    (s - 96) / 9,
+                    (z - s) / 9,
+                  ),
+                )
+              const rag = (n: number) =>
+                0.07 * Math.sin(s * 1.7 + n * 3 + k) +
+                0.16 * (hash(Math.round(s) + n * 13 + k * 7) - 0.5)
+              return [
+                [m - h + rag(1), 0.02],
+                [m - h * 0.7 + rag(2), 0.055],
+                [m + h * 0.7 + rag(3), 0.055],
+                [m + h + rag(4), 0.02],
+              ]
+            },
+            SNOW,
+            k,
+          )
       if (field) {
         // Blown up round every trunk, more of it on the side of the wind.
         TREES.forEach(({ s, lat }, i) => {
@@ -122,35 +181,43 @@ export const drifts =
             )
           }
         })
-        // Two tractors and a family of karts have been this way.
-        for (const [k, wheel, seed] of [
-          [-2, 0.85, 1],
-          [0, 0.55, 2],
-          [1, 0.55, 3],
-          [2, 0.85, 4],
-        ])
-          for (const e of [-1, 1])
-            along(
-              a,
-              Math.min(z, 1100),
-              far ? 6 : 2,
-              (s) => {
-                const mid =
-                  alley(k, s) + Math.sin(s * 0.11 + seed) * 0.9 + e * wheel
-                const w = wheel > 0.6 ? 0.2 : 0.13
-                return s > POND.s0 - 8 && s < POND.s1 + 8 && mid < POND.lat1 + 2
-                  ? [
-                      [mid, 0],
-                      [mid, 0],
-                    ]
-                  : [
-                      [mid - w, 0.05],
-                      [mid + w, 0.05],
-                    ]
-              },
-              PRESSED,
-              seed,
-            )
+        // Wheels pressed the snow into slush and threw it up on both sides.
+        for (const { from, to, at: way, seed } of tracks) {
+          const [s0, s1] = [Math.max(a, from + 2), Math.min(z, to - 2)]
+          if (s1 - s0 < 3) continue
+          const rag = (s: number, k: number) =>
+            0.07 * Math.sin(s * 1.9 + k * 2.6 + seed) +
+            0.12 * (hash(Math.round(s * 2) + k * 17 + seed) - 0.5)
+          along(
+            s0,
+            s1,
+            far ? 4 : 1,
+            (s) => {
+              const m = way(s)
+              // Here and there wind has filled them again.
+              const open = Math.max(
+                0,
+                Math.min(
+                  1,
+                  0.75 + 1.1 * Math.sin(s * 0.23 + seed * 1.7),
+                  (s - s0) / 3,
+                  (s1 - s) / 3,
+                ),
+              )
+              const w = 0.2 * open
+              return [
+                [m - (w + 0.3) * open + rag(s, 1) * open, 0.03],
+                [m - w - 0.07 * open + rag(s, 2) * open, 0.03 + 0.05 * open],
+                [m - w * 0.8 + rag(s, 3) * 0.4 * open, 0.042],
+                [m + w * 0.8 + rag(s, 4) * 0.4 * open, 0.042],
+                [m + w + 0.07 * open + rag(s, 5) * open, 0.03 + 0.05 * open],
+                [m + (w + 0.3) * open + rag(s, 6) * open, 0.03],
+              ]
+            },
+            TRACKS,
+            seed,
+          )
+        }
       }
       b.kind = KIND.plain
     })

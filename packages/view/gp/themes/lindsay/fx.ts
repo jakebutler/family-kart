@@ -8,11 +8,12 @@ import { MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
 import type { FxKit, ThemeFx } from '../../theme'
 import { pots } from './grove'
-import { FORK, JUICER, RUN } from './place'
+import { FORK, JUICER, PACKER, RUN } from './place'
 import { whistles } from './packer'
 import { inTune, NOTES, noteAt } from './play'
 import { PRESS } from './squeezer'
 import { pressOf, sinceDinner, watch } from './squash'
+import { VENTS } from './throat'
 
 const PETAL: MoteSpec = {
   kind: MOTE.petal,
@@ -131,6 +132,17 @@ export function fx(kit: FxKit): ThemeFx {
   const press = sampleAt(track, PRESS.s)
   const exit = sampleAt(track, JUICER + 6)
   const pipes = whistles(kit)
+  const vents = VENTS.map(([q, lat, up]) => {
+    const p = sampleAt(track, PACKER + q)
+    const e = Math.sign(lat)
+    return {
+      x: p.x - p.nx * lat,
+      y: p.y + up,
+      z: p.z - p.nz * lat,
+      dx: p.nx * e,
+      dz: p.nz * e,
+    }
+  })
   const heaters = pots().map(({ s, lat }) => {
     const p = sampleAt(track, s)
     return { x: p.x - p.nx * lat, y: p.y - p.ny * lat, z: p.z - p.nz * lat }
@@ -285,6 +297,20 @@ export function fx(kit: FxKit): ThemeFx {
         }
         note[i] = n
       })
+      // ---- Inside the Packer steam hisses out of the walls in turn
+      if (karts.some((k) => k.wrapS > PACKER - 26 && k.wrapS < PACKER + 12))
+        vents.forEach((v, i) => {
+          if (Math.sin(f.t * 2.1 + i * 1.7) > 0.45 && chance(26 * rate, f.dt))
+            motes.add(
+              STEAM,
+              v.x,
+              v.y,
+              v.z,
+              v.dx * (2.4 + Math.random() * 1.6) + some(0.4),
+              0.7 + Math.random() * 0.6,
+              v.dz * (2.4 + Math.random() * 1.6) + some(0.4),
+            )
+        })
       // ---- The juicer
       const out = watch(track, karts, f.dt, f.t)
       const p = pressOf(track)

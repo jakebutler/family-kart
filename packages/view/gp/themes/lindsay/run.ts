@@ -9,6 +9,7 @@ import type { Stage } from '../../stage'
 import { folk, moved } from './folk'
 import { crate, slice } from './models'
 import { heap } from './fruit'
+import { murals } from './mural'
 import { inTune, onTable, TABLE, toys, TUNE } from './play'
 import {
   CREAM,
@@ -844,6 +845,7 @@ export function* flume(stage: Stage) {
   trickle(stage)
   yield 'water'
   yield* toys(stage)
+  yield* murals(stage)
   yield* beside(stage)
   // What fell off on the way lies below in heaps.
   for (const [s, lat] of [
