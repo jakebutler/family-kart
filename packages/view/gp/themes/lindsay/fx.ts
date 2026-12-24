@@ -11,7 +11,7 @@ import { JUICER, RUN } from './place'
 import { whistles } from './packer'
 import { inTune, NOTES, noteAt } from './play'
 import { PRESS } from './squeezer'
-import { pressOf, watch } from './squash'
+import { pressOf, sinceDinner, watch } from './squash'
 
 const PETAL: MoteSpec = {
   kind: MOTE.petal,
@@ -165,6 +165,34 @@ export function fx(kit: FxKit): ThemeFx {
             1.4,
           )
         }
+        return true
+      }
+      if (p.look === 'bell') {
+        // Rings of sound, and fruit that jumps for joy.
+        const u = sinceDinner(f.t)
+        if (u < 3 && chance(3, f.dt))
+          shells.add(
+            SHELL.ring,
+            p.x,
+            p.y + 2.2,
+            p.z,
+            p.yaw,
+            7,
+            7,
+            7,
+            '#ffd24a',
+            0.8,
+          )
+        if (u < 2.5 && chance(50 * rate, f.dt))
+          motes.add(
+            { ...TONE, color: Math.random() < 0.5 ? '#ffd24a' : '#ff8a1e' },
+            p.x + some(1),
+            p.y + 2.4,
+            p.z + some(1),
+            some(7),
+            7 + Math.random() * 5,
+            some(7),
+          )
         return true
       }
       if (p.look === 'olive' && p.active && p.y - p.ground < 0.5) {

@@ -583,6 +583,16 @@ const HAZARDS: GpHazardPlan[] = [
     every: 7,
     lap0: 3,
   },
+  // The secret of the grove: a dinner bell at the far end of the yard.
+  {
+    kind: 'bumper',
+    look: 'bell',
+    cheer: 'Dinner bell!',
+    s: 957,
+    lat: 24.2,
+    r: 0.8,
+    power: 7,
+  },
   // Which line is quickest changes with every lap.
   ...(
     [
@@ -759,6 +769,7 @@ export const lindsayCourse = buildPlan({
         ],
         3,
       ),
+      pad(974, 21.6, 2.4),
       pad(1108, -3.5, 2.4),
       pad(1280, 0, 2.4),
     ],

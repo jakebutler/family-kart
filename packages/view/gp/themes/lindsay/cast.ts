@@ -56,7 +56,7 @@ import { patches } from './patches'
 import { ORANGE, RED, WHITE } from './place'
 import { mallet, MALLETS } from './play'
 import { PRESS } from './squeezer'
-import { pressOf } from './squash'
+import { pressOf, sinceDinner } from './squash'
 import { HOUSE_AT, lot, TOWER_AT } from './street'
 import { floorAt, roadSite } from './sweep'
 import { HUB, MACHINE, truck } from './works'
@@ -179,6 +179,12 @@ const roles: Record<string, Role> = {
       const head = part(o, 'head')
       head.rotation.y = Math.sin(f.t * 0.9) * 0.35
       head.rotation.x = Math.sin(f.t * 6) * 0.06
+      // Dinner! They hop on the spot, all of them.
+      const u = sinceDinner(f.t)
+      const glad = u < 6 ? Math.min(1, 6 - u) : 0
+      part(o, 'cow').position.y =
+        Math.abs(Math.sin(f.t * 7 + p.id)) * 0.8 * glad
+      if (glad) head.rotation.x = -0.5 * glad
     },
   },
   tractor: {

@@ -9,6 +9,7 @@ import { folk, moved } from './folk'
 import { crate } from './models'
 import { INK, ORANGE, RED, RUST, WHITE, YOLK } from './place'
 import { halfShell } from './packer'
+import { DINNER, sinceDinner } from './squash'
 import { PRESS } from './squeezer'
 import { duck } from './works'
 
@@ -470,6 +471,47 @@ const boing: Role['play'] = (o, p, f) => {
   cap.rotation.z = Math.sin(f.t * 30) * hit * 0.4
 }
 
+/** A dinner bell on two posts. Whoever rings it calls the whole herd. */
+function bell(far: boolean) {
+  const root = joint(null, 0, 0, 0)
+  joint(root, 0, 0, 0, (b) => {
+    b.kind = KIND.wood
+    for (const e of [-1, 1]) {
+      b.box('#8a5a36', e * 1, 1.5, 0, 0.26, 3, 0.26)
+      b.box('#8a5a36', e * 1, 0.5, 0.4, 0.2, 1.2, 0.2, { x: -0.7 })
+    }
+    b.box('#a8703f', 0, 3, 0, 2.7, 0.3, 0.36)
+    b.kind = KIND.roof
+    b.box(RED, 0, 3.42, 0.42, 3, 0.14, 1.1, { x: 0.6 })
+    b.box(RED, 0, 3.42, -0.42, 3, 0.14, 1.1, { x: -0.6 })
+    b.kind = KIND.plain
+  })
+  joint(root, 0, 2.84, 0, (b) => {
+    b.kind = KIND.chrome
+    lathe(
+      b,
+      '#f0b838',
+      0,
+      -1.35,
+      0,
+      [
+        [0.86, 0],
+        [0.8, 0.1],
+        [0.6, 0.45],
+        [0.5, 0.95],
+        [0.26, 1.24],
+        [0, 1.3],
+      ],
+      far ? 9 : 26,
+    )
+    b.kind = KIND.steel
+    b.tube('#3a4152', 0, -1.2, 0, 0.06, 0, -1.55, 0, 0.06, 6)
+    ball(b, '#3a4152', 0, -1.6, 0, 0.2, undefined, 10, 6)
+    b.kind = KIND.plain
+  }).name = 'bell'
+  return root
+}
+
 /** Those that belong to a hazard. */
 export const machineRoles: Record<string, Role> = {
   stamp: {
@@ -528,6 +570,19 @@ export const machineRoles: Record<string, Role> = {
         Math.sin(f.t * 0.7 + p.id) * 0.5,
         Math.cos(f.t * 2.2 + p.id) * 0.08,
       )
+    },
+  },
+  bell: {
+    make: bell,
+    radius: 3,
+    always: true,
+    reach: 150,
+    play(o, p, f) {
+      if ((f.struck?.(p.id) ?? 0) > 0.9) DINNER.at = f.t
+      const u = sinceDinner(f.t)
+      part(o, 'bell').rotation.x =
+        Math.sin(f.t * 1.3) * 0.05 +
+        (u < 4 ? Math.sin(u * 11) * Math.exp(-u * 0.9) * 0.9 : 0)
     },
   },
   post: { make: post, radius: 4.4, always: true, reach: 170, play: boing },

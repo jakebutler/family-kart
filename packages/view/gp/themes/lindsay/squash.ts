@@ -42,3 +42,8 @@ export function watch(track: GpTrack, karts: readonly GpKart[], dt: number) {
   p.near += (Math.max(0, near) - p.near) * Math.min(1, dt * 10)
   return out
 }
+
+/** When the dinner bell was last rung. A new race starts its clock again. */
+export const DINNER = { at: Infinity }
+export const sinceDinner = (t: number) =>
+  t < DINNER.at ? Infinity : t - DINNER.at

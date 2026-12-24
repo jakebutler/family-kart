@@ -230,6 +230,13 @@ function tunnel(stage: Stage) {
     const n = far ? 20 : 60
     b.kind = KIND.gloss
     b.glow = 0.5
+    const top = ink('#ffd9a0')
+    b.quad(
+      b.vert(-7.4, 7.28, -7.6, top, 0.8),
+      b.vert(7.4, 7.28, -7.6, top, 0.8),
+      b.vert(-7.4, 7.28, 7.6, top, 0.8),
+      b.vert(7.4, 7.28, 7.6, top, 0.8),
+    )
     const hub = b.vert(0, 7.1, 0, ink('#fff1cf'))
     for (let i = 0; i < n; i++) {
       const [a0, a1] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2]
@@ -254,24 +261,63 @@ function tunnel(stage: Stage) {
 /** Curtains of juice at the spout, and the puddle below. */
 function spill(stage: Stage) {
   across(stage, JUICER + 6.5, (b, far) => {
+    for (const e of [-1, 1]) {
+      // It runs over a steel lip and falls as one thick, folded sheet.
+      b.kind = KIND.chrome
+      b.box('#eef4f5', e * 10.5, 9.2, 0.2, 9.2, 0.5, 2.6)
+      b.box('#eef4f5', e * 10.5, 9.5, 1.3, 9.2, 1, 0.3)
+      b.kind = KIND.gloss
+      b.glow = 0.3
+      const [cols, rows] = far ? [8, 3] : [44, 12]
+      const grid = Array.from({ length: rows + 1 }, (_, j) => {
+        const v = j / rows
+        return Array.from({ length: cols + 1 }, (_, i) => {
+          const u = i / cols
+          const fold =
+            Math.sin(u * 31 + e) * 0.3 + Math.sin(u * 73 + e * 2) * 0.12
+          // Fingers of it reach the ground first.
+          const drop = Math.min(1, v * (1 + 0.1 * Math.sin(u * 47)))
+          const out = Math.sin(Math.min(1, v * 2.4) * (Math.PI / 2))
+          const y = 9.6 - 10 * drop ** 1.25
+          const bright = 0.5 + 0.5 * Math.sin(u * 31 + e + 0.9)
+          return b.vert(
+            e * (6.1 + u * 8.6 + v * 0.7 * u),
+            y,
+            0.6 - out * 2.6 - fold * (0.35 + v * 0.65) - v * 0.5,
+            ink(v > 0.93 ? '#ffe9b8' : bright > 0.62 ? '#ffbe52' : JUICE),
+            0.8 + bright * 0.36,
+          )
+        })
+      })
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++) {
+          const q = [
+            grid[j][i],
+            grid[j][i + 1],
+            grid[j + 1][i],
+            grid[j + 1][i + 1],
+          ]
+          if (e > 0) b.quad(q[0], q[1], q[2], q[3])
+          else b.quad(q[1], q[0], q[3], q[2])
+        }
+      if (far) continue
+      // Foam where it lands.
+      b.glow = 0.2
+      for (let i = 0; i < 26; i++)
+        ball(
+          b,
+          i % 3 ? '#fff0c8' : '#ffd98a',
+          e * (6.2 + (i / 25) * 9.2),
+          0.1 + hash(i * 3 + e) * 0.2,
+          -2.6 - hash(i * 7 + e) * 1.5,
+          0.3 + hash(i + e) * 0.42,
+          undefined,
+          8,
+          5,
+        )
+    }
     b.kind = KIND.gloss
     b.glow = 0.3
-    for (const e of [-1, 1])
-      for (let i = 0; i < (far ? 2 : 6); i++) {
-        const x = e * (6.4 + i * 1.3)
-        pipe(
-          b,
-          i % 2 ? '#ffb03c' : JUICE,
-          [
-            [x, 9.4, 1],
-            [x * 1.02, 8.4, -1.4],
-            [x * 1.04, 3, -2.2],
-            [x * 1.06, -0.4, -2.5],
-          ],
-          0.34 + hash(i + e) * 0.24,
-          far ? 4 : 8,
-        )
-      }
     // A pool with a ragged rim on either side.
     for (const e of [-1, 1]) {
       const c = ink('#ffa62e')

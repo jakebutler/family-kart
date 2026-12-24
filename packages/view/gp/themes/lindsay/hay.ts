@@ -312,10 +312,10 @@ export function* hayBounce(stage: Stage) {
   yield* below(stage)
   // Straw scarecrows cheer on the bales, and nobody has noticed the last one.
   for (const [s, lat] of [
-    [1182, -13],
-    [1200, 13],
-    [1222, -13],
-    [1240, 13],
+    [1181, -11.2],
+    [1199.4, 11.2],
+    [1222.6, -11.2],
+    [1238.4, 11.2],
   ]) {
     const at = roadSite(stage, s, lat, 1)
     stage.stand(

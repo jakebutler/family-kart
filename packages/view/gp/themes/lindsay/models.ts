@@ -166,6 +166,131 @@ export function shop(b: Bag, far: boolean, o: Shop = {}) {
       b.box(trim, -w / 2 + 0.3 + i * 0.6, h - 0.32, 0.16, 0.22, 0.24, 0.26)
   }
   awning(b, far, 0, 3.75, 0.1, w - 0.7, o.awn ?? RED)
+  gables(b, far, w, h, d, trim, seed)
+}
+
+/** What the sides and the flat roof of a shop have: nobody sees a bare box. */
+function gables(
+  b: Bag,
+  far: boolean,
+  w: number,
+  h: number,
+  d: number,
+  trim: string,
+  seed: number,
+) {
+  for (const e of [-1, 1]) {
+    const x = (e * w) / 2
+    b.kind = KIND.concrete
+    b.box('#b8a88c', x, 0.35, -d / 2, 0.24, 0.9, d + 0.1)
+    b.kind = KIND.plain
+    b.box(trim, x, h - 0.05, -d / 2, 0.34, 0.3, d + 0.2)
+    // Tall windows, or a picture that was painted there long ago.
+    const art = hash(seed * 1.7 + e) < 0.45
+    if (art) {
+      const [y, z] = [h * 0.52, -d * 0.52]
+      const tone = pickOf(
+        ['#2f7f8a', '#c8502f', '#2f6a4a', '#d9a02e'],
+        seed + e,
+      )
+      b.kind = KIND.stucco
+      b.box(tone, x, y, z, 0.1, h * 0.62, d * 0.72)
+      b.box('#f6e6c2', x + e * 0.03, y - h * 0.24, z, 0.1, h * 0.09, d * 0.72)
+      const r = h * 0.21
+      const at = (a: number, q: number) =>
+        [y + h * 0.05 + Math.sin(a) * q, z + Math.cos(a) * q] as const
+      b.tube(
+        ORANGE,
+        x,
+        y + h * 0.05,
+        z,
+        r,
+        x + e * 0.12,
+        y + h * 0.05,
+        z,
+        r,
+        far ? 9 : 26,
+      )
+      b.tube(
+        CREAM,
+        x,
+        y + h * 0.05,
+        z,
+        r * 0.88,
+        x + e * 0.15,
+        y + h * 0.05,
+        z,
+        r * 0.88,
+        far ? 9 : 26,
+      )
+      if (!far)
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2
+          const c = ink(i % 2 ? '#ffb347' : '#ffa62e')
+          const v = [
+            at(a, r * 0.14),
+            at(a - 0.28, r * 0.78),
+            at(a + 0.28, r * 0.78),
+          ].map(([yy, zz]) => b.vert(x + e * 0.17, yy, zz, c))
+          if (e > 0) b.tri(v[0], v[2], v[1])
+          else b.tri(v[0], v[1], v[2])
+        }
+    } else
+      for (let i = 0; i < 3; i++) {
+        const z = -d * (0.22 + i * 0.28)
+        for (const y of far ? [h - 2] : [2.2, h - 2]) {
+          b.kind = KIND.plain
+          b.box(trim, x, y, z, 0.16, 2, 1.36)
+          b.kind = KIND.glass
+          b.phase = hash(seed + i * 3 + y + e)
+          b.box('#ffd98a', x + e * 0.05, y, z, 0.12, 1.7, 1.06)
+          b.phase = 0
+          b.kind = KIND.plain
+          if (far) continue
+          b.box(trim, x + e * 0.12, y, z, 0.06, 1.7, 0.08)
+          b.box(trim, x + e * 0.12, y + 0.2, z, 0.06, 0.08, 1.06)
+          b.box(trim, x + e * 0.14, y - 1.06, z, 0.3, 0.14, 1.6)
+        }
+      }
+    if (far) continue
+    b.kind = KIND.metal
+    b.tube(
+      '#8a9a92',
+      x + e * 0.16,
+      0.2,
+      -0.5,
+      0.1,
+      x + e * 0.16,
+      h - 0.2,
+      -0.5,
+      0.1,
+      6,
+    )
+    b.kind = KIND.plain
+  }
+  // The roof: a rim, a skylight, a chimney and a fan.
+  b.kind = KIND.brick
+  b.box('#a8604a', -w * 0.28, h + 0.7, -d * 0.7, 1.1, 1.6, 0.9)
+  b.kind = KIND.plain
+  b.box(trim, 0, h + 0.2, -d, w + 0.2, 0.5, 0.4)
+  if (far) return
+  b.kind = KIND.concrete
+  b.box('#6f6a68', 0, h + 0.05, -d / 2 - 0.2, w - 0.4, 0.1, d - 0.6)
+  b.kind = KIND.metal
+  b.box('#b9c4c6', w * 0.24, h + 0.55, -d * 0.55, 1.7, 0.9, 1.5)
+  b.tube(
+    '#dfe7ea',
+    w * 0.24,
+    h + 1,
+    -d * 0.55,
+    0.5,
+    w * 0.24,
+    h + 1.14,
+    -d * 0.55,
+    0.5,
+    12,
+  )
+  b.kind = KIND.plain
 }
 
 /** The Blossom, a small picture palace with a tall upright sign. */
