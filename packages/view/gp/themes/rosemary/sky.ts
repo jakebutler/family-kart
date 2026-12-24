@@ -122,6 +122,11 @@ const horizon = `
     float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5);
     float tint = texture2D(uNoise, g * 0.007).g;
     float fine = 1.0 - smoothstep(220.0, 800.0, t);
+    // At night the valley is a carpet of lamps. Seen from the side a point of
+    // light is as high as it is wide.
+    vec2 along = normalize(vec2(d.x * 0.94 + d.z * 0.34, d.z * 0.94 - d.x * 0.34) + 1e-5);
+    float slope = max(0.03, -d.y), size = 0.9 + t * 0.0016;
+    vec3 lamps = vec3(0.0);
     vec3 land = mix(vec3(0.17, 0.27, 0.06), vec3(0.46, 0.38, 0.15), smoothstep(0.3, 0.7, seed * 0.6 + tint * 0.5));
     if (seed < 0.3) {
       float row = smoothstep(0.35, 0.65, abs(fract(q.y * 12.0) - 0.5) * 2.0);
@@ -138,15 +143,24 @@ const horizon = `
       float roof = step(abs(o.x), 0.27) * step(abs(o.y), 0.24) * step(0.12, own);
       vec3 tile = mix(vec3(0.42, 0.15, 0.07), vec3(0.34, 0.24, 0.17), step(0.7, own));
       land = mix(land, tile * (o.y * uDir.z > 0.0 ? 1.25 : 0.72), roof * mix(0.5, 1.0, fine));
-      land += vec3(1.7, 1.05, 0.4) * uNight * step(0.4, own) * smoothstep(0.1, 0.0, length(o - vec2(0.1, 0.3))) * 2.0;
+      vec2 to = (o - vec2(0.1, 0.12)) * vec2(18.8, 22.0);
+      to = vec2(dot(to, along) * slope, dot(to, vec2(-along.y, along.x))) / size;
+      vec3 hue = own > 0.86 ? vec3(0.3, 1.0, 0.5) : own > 0.74 ? vec3(1.0, 0.25, 0.2) : vec3(1.0, 0.68, 0.3);
+      lamps += hue * step(0.3, own) * exp(-dot(to, to) * 1.6) * 1.5;
     }
     vec2 rim = min(q, 1.0 - q) * vec2(94.0, 66.0);
     float edge = min(rim.x, rim.y);
     land = mix(land, mix(vec3(0.05, 0.11, 0.03), vec3(0.36, 0.3, 0.2), step(edge, 1.6)), smoothstep(4.4, 3.2, edge) * (0.3 + 0.6 * fine));
+    // Lamps along the lanes, one every twenty metres or so.
+    vec2 near = (step(0.5, q) - q) * vec2(94.0, 66.0);
+    vec2 post = rim.x < rim.y ? vec2(near.x, (0.5 - fract(q.y * 3.0)) * 22.0) : vec2((0.5 - fract(q.x * 4.0)) * 23.5, near.y);
+    post = vec2(dot(post, along) * slope, dot(post, vec2(-along.y, along.x))) / size;
+    lamps += vec3(1.0, 0.74, 0.42) * exp(-dot(post, post) * 1.6) * step(0.35, fract(seed * 7.3)) * 1.7;
     // Shadows of clouds, and light as strong as on the real ground.
     land *= 0.72 + 0.62 * texture2D(uNoise, g * 0.0017 + 0.31).g;
     vec3 light = mix(uSun * 1.15 + uZenith * 0.35, uZenith * 1.6 + 0.05, uNight);
     col = mix(land * light, uFog, smoothstep(90.0, 900.0, t) * 0.74);
+    col += lamps * uNight * exp(-t / 1500.0);
   }
   // Toward a low sun the haze glows.
   col += uSun * low * pow(s, 5.0) * exp(-abs(d.y) * 26.0) * 0.16;

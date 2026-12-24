@@ -167,6 +167,7 @@ function tarmac(stage: Stage) {
     [105.5, 13],
   ]) {
     const q = w.at(d, lat)
+    stage.lamps.add(q.x, q.y + 8.4, q.z, '#ffe0a8', 19, 1.8)
     prop(stage, FROM + d, q.x, q.y, q.z, w.yaw, (b, far) => {
       const n = far ? 5 : 12
       b.kind = KIND.concrete
@@ -177,7 +178,7 @@ function tarmac(stage: Stage) {
         b.tube('#2f4a44', 0, 8, 0, 0.07, s * 1.9, 8.5, 0, 0.06, n)
         b.kind = KIND.bulb
         b.glow = 0.8
-        b.box('#fff2cc', s * 2.2, 8.44, 0, 1.1, 0.14, 0.5)
+        b.box('#fff2cc', s * 2.2, 8.5, 0, 1.3, 0.34, 0.7)
         b.glow = 0
         b.kind = KIND.gloss
       }
@@ -333,6 +334,7 @@ function streets(stage: Stage) {
     for (let u = st.from + 8; u < st.to - 4; u += 22) {
       const [d, lat] = st.d !== undefined ? [st.d - 5.6, u] : [u, st.lat! - 5.6]
       const q = w.at(d, lat)
+      stage.lamps.add(q.x, q.y + 6.3, q.z, '#ffd08a', 17, 1.5)
       prop(
         stage,
         FROM + d,
@@ -344,7 +346,11 @@ function streets(stage: Stage) {
           const n = far ? 4 : 10
           b.kind = KIND.gloss
           b.tube('#2c3a4a', 0, 0, 0, 0.12, 0, 6, 0, 0.08, n)
-          ball(b, CREAM, 0, 6.3, 0, 0.42, undefined, n, n >> 1)
+          b.kind = KIND.bulb
+          b.glow = 0.8
+          ball(b, '#fff0c4', 0, 6.3, 0, 0.5, undefined, n, n >> 1)
+          b.glow = 0
+          b.kind = KIND.gloss
           if (far) return
           for (let k = 0; k < 9; k++) {
             const t = k / 8
