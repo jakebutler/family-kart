@@ -545,12 +545,13 @@ ${CLONE_FADE}
       c *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(abs(at.x) - 0.72)) * smoothstep(0.6, 0.0, abs(at.y + 0.3) ) * stain.a;
     }
   } else if (${IS('leaf')} || ${IS('lawn')} || ${IS('hedge')}) {
+    // Meadow: broad drifts of dry and lush, on slopes too.
+    float broad = texture2D(uNoise, vPlace.xz * 0.0085).g;
+    float drift = texture2D(uNoise, vPlace.xz * 0.037 + 0.3).g;
+    if (vFx.x <= 0.0 && !${IS('hedge')}) c = turfed(c, broad, drift);
     if (through < 0.5) {
-      // Meadow: broad drifts of dry and lush. Mown lawns keep their stripes.
-      float broad = texture2D(uNoise, vPlace.xz * 0.0085).g;
-      float drift = texture2D(uNoise, vPlace.xz * 0.037 + 0.3).g;
-      float dry = smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5);
-      if (${IS('leaf')}) c *= mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), dry);
+      // Against the sun a little light comes through the blades.
+      through = 0.22;
       // Tufts, for whoever flies over it: the blades themselves have blurred.
       float tuft = texture2D(uNoise, vPlace.xz * 0.17 + broad).g - 0.5;
       c *= (1.0 + (drift - 0.5) * 0.3) * (1.0 + tuft * mix(0.3, 0.95, across));
@@ -706,7 +707,8 @@ ${CLONE_FADE}
         vec3 at = vec3(vPlace.xz * 0.5, ${skinAt('lawn')});
         vec4 blade = texture(uSkin, at);
         float creep = bank.a * smoothstep(0.0, 0.1, blade.b * 0.34 + stain.a * 0.46 - 0.24 - edge * 0.42);
-        c = mix(c, bank.rgb * texture(uTone, at).rgb * 2.0, creep);
+        vec3 verge = turfed(bank.rgb, texture2D(uNoise, vPlace.xz * 0.0085).g, texture2D(uNoise, vPlace.xz * 0.037 + 0.3).g);
+        c = mix(c, verge * texture(uTone, at).rgb * 2.0, creep);
         rough = mix(rough, 0.75, creep);
       }
     }
