@@ -244,6 +244,8 @@ export const MANTEL_LOOK: ArenaLook = {
       },
     }
   },
+  // The arrows of boost pads are among the sheets.
+  pads: true,
   fx: mantelFx,
   cast(site, phone) {
     const s = shelfOf(site.def)

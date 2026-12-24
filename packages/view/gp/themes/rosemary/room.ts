@@ -1723,43 +1723,139 @@ function gingerbreadHouse(b: Bag, far: boolean) {
   b.kind = KIND.snow
   for (const s of [-1, 1])
     b.box('#fffdf8', s * 1.6, 5.2, 0, 4.6, 0.42, 6, { z: -s * 0.82 })
-  b.kind = KIND.gloss
-  b.box('#6b3a20', 0, 1.3, 2.56, 1.4, 2.2, 0.12)
-  for (const s of [-1, 1]) {
-    b.glow = 0.7
-    b.box('#ffd36b', s * 1.8, 2.2, 2.56, 1, 1, 0.12)
-    b.glow = 0
-    if (far) continue
-    for (let i = 0; i < 6; i++) {
-      const u = i / 5
-      ball(
-        b,
-        PAPER[i % 6],
-        s * (2.95 - u * 2.7),
-        3.7 + u * 2.9,
-        3,
-        0.34,
-        undefined,
-        9,
-        6,
+  const ICING = '#fffdf8'
+  const line = (path: [number, number, number][], r = 0.09) => {
+    if (!far) pipe(b, ICING, path, r, 7)
+  }
+  // The back is as sweet as the front: the road sees that first.
+  for (const f of [1, -1]) {
+    const z = f * 2.56
+    b.kind = KIND.gloss
+    b.box('#6b3a20', 0, 1.3, z, 1.5, 2.3, 0.14)
+    ball(b, GOLD, 0.5, 1.3, z + f * 0.12, 0.1, undefined, 9, 6)
+    line([
+      [-0.86, 0.2, z],
+      [-0.86, 2.2, z],
+      [-0.6, 2.56, z],
+      [0, 2.7, z],
+      [0.6, 2.56, z],
+      [0.86, 2.2, z],
+      [0.86, 0.2, z],
+    ])
+    for (const s of [-1, 1]) {
+      b.glow = 0.7
+      b.box('#ffd36b', s * 1.8, 2, z, 1, 1.1, 0.12)
+      b.glow = 0
+      const [l, r] = [s * 1.8 - 0.56, s * 1.8 + 0.56]
+      line(
+        [
+          [l, 1.4, z],
+          [r, 1.4, z],
+          [r, 2.6, z],
+          [l, 2.6, z],
+          [l, 1.4, z],
+        ],
+        0.08,
       )
-      ball(b, PAPER[(i + 2) % 6], s * 4, 0.5, -3.4 + i * 1.36, 0.42, 0.5, 9, 6)
+      line(
+        [
+          [l, 2, z],
+          [r, 2, z],
+        ],
+        0.045,
+      )
+      line(
+        [
+          [s * 1.8, 1.4, z],
+          [s * 1.8, 2.6, z],
+        ],
+        0.045,
+      )
+      if (far) continue
+      // Gumdrops up the gable, and round the garden.
+      for (let i = 0; i < 6; i++) {
+        const u = i / 5
+        ball(
+          b,
+          PAPER[i % 6],
+          s * (2.95 - u * 2.7),
+          3.7 + u * 2.9,
+          f * 3,
+          0.34,
+          undefined,
+          12,
+          8,
+        )
+      }
+      // Scallops of icing under the slope of the roof.
+      const drip: [number, number, number][] = []
+      for (let i = 0; i <= 30; i++) {
+        const u = i / 30
+        drip.push([
+          s * (2.6 - u * 2.55),
+          3.35 + u * 2.55 - 0.16 * Math.abs(sin(u * PI * 5)),
+          z + f * 0.02,
+        ])
+      }
+      line(drip, 0.11)
+      const x = s * 2.75
+      b.tube(ICING, x, 0.2, z + f * 0.1, 0.22, x, 3.5, z + f * 0.1, 0.22, 12)
+      for (let k = 0; k < 5; k++)
+        b.tube(
+          RED,
+          x,
+          0.4 + k * 0.64,
+          z + f * 0.1,
+          0.235,
+          x,
+          0.7 + k * 0.64,
+          z + f * 0.1,
+          0.235,
+          12,
+          false,
+        )
     }
-    b.tube('#ffffff', s * 2.75, 0.2, 2.65, 0.22, s * 2.75, 3.5, 2.65, 0.22, 7)
-    for (let k = 0; k < 5; k++)
-      b.tube(
-        RED,
-        s * 2.75,
-        0.4 + k * 0.64,
-        2.65,
-        0.24,
-        s * 2.75,
-        0.7 + k * 0.64,
-        2.65,
-        0.24,
-        7,
-        false,
+    // A heart where a clock would be.
+    b.kind = KIND.gloss
+    for (const s of [-1, 1]) ball(b, RED, s * 0.2, 4.5, z, 0.3, 0.3, 14, 9)
+    b.box(RED, 0, 4.32, z, 0.42, 0.42, 0.28, { z: PI / 4 })
+  }
+  for (const s of [-1, 1]) {
+    b.kind = KIND.gloss
+    for (const z of [-1.2, 1.2]) {
+      b.glow = 0.7
+      b.box('#ffd36b', s * 2.72, 2, z, 0.12, 1.1, 1)
+      b.glow = 0
+      line(
+        [
+          [s * 2.76, 1.4, z - 0.56],
+          [s * 2.76, 1.4, z + 0.56],
+          [s * 2.76, 2.6, z + 0.56],
+          [s * 2.76, 2.6, z - 0.56],
+          [s * 2.76, 1.4, z - 0.56],
+        ],
+        0.08,
       )
+    }
+    if (far) continue
+    for (let i = 0; i < 6; i++)
+      ball(b, PAPER[(i + 2) % 6], s * 4, 0.5, -3.4 + i * 1.36, 0.42, 0.5, 12, 8)
+    // Buttons of chocolate for tiles.
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 6; i++) {
+        const u = 0.8 + j * 1.25
+        ball(
+          b,
+          PAPER[(i + j * 2) % 6],
+          s * (3.15 - u * 0.68 - 0.02),
+          3.75 + u * 0.73 + 0.3,
+          -2.4 + i * 0.96,
+          0.2,
+          undefined,
+          9,
+          6,
+        )
+      }
   }
   b.kind = KIND.plain
 }

@@ -47,7 +47,7 @@ type Make = (far: boolean) => T.Group
  */
 function once(
   build: () => T.Group,
-  { weave = 1, furry = false, near = 1 as 0 | 1 } = {},
+  { weave = 1, furry = false, near = 1 as 0 | 1 | 2 } = {},
 ): Make {
   const known = new Map<boolean, T.Group>()
   return (far) => {
@@ -1492,6 +1492,9 @@ function birdOf(o: Plumage) {
   return one
 }
 
+/** Birds pass quickly and far away: they need no more than this. */
+const FLYING = { near: 2 } as const
+
 /** Five of a kind. `extra` dresses some of them. */
 const gang = (
   bird: Plumage,
@@ -1509,7 +1512,7 @@ const gang = (
     // Only now, or all of them would wear it.
     root.children.forEach((one, i) => extra?.(one as T.Group, i))
     return root
-  })
+  }, FLYING)
 
 /** Grumpy pigeons. The one in front stole a sushi. */
 export const pigeons = gang(
