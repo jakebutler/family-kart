@@ -2,7 +2,7 @@ import type { GpBlock, GpDeck } from '../../../../gp/types'
 import type { Stage } from '../../stage'
 import type { Act, Clearing } from '../../theme'
 import { SEGUNDO } from '../../../../gp/courses/segundo'
-import { KIND } from '../../mesh'
+import { KIND, KINDS } from '../../mesh'
 import { between } from './draw'
 import { beachlife } from './beachlife'
 import { airfield } from './airfield'
@@ -52,7 +52,7 @@ function* indoors(stage: Stage, least: number) {
         const now = fx[k + 3]
         if (now > 0.8) continue
         // The shell outside has a shine; glass looks after itself.
-        const kind = Math.round(fx[k + 2] * 16)
+        const kind = Math.round(fx[k + 2] * KINDS)
         if (kind === KIND.gloss || kind === KIND.glass || kind === KIND.room)
           continue
         const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]]
@@ -63,7 +63,7 @@ function* indoors(stage: Stage, least: number) {
           const { p, d } = stage.land.nearest(x, z)
           if (p.s < hall[0] + 2 || p.s > hall[1] - 1 || d > -0.1) continue
         }
-        fx[k + 2] = KIND.room / 16
+        fx[k + 2] = KIND.room / KINDS
         fx[k + 3] = Math.max(now, 0.5 + least / 2)
       }
       yield 'room paint'

@@ -332,6 +332,7 @@ function draw(now: number) {
   // At once: nobody wants to wait here for the weather to blend.
   world.applyLap(previewLap)
   world.trim = trim
+  world.sharp = true
   world.update(race, dt, (shotSel.value || shot) === 'split' ? 4 : 1)
   if (cold) world.warm(renderer, cameras[0])
   cold = false
