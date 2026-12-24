@@ -639,6 +639,8 @@ body[data-phase='countdown'] #views .gp-pane .place:not(.bt-lives,.trial-rival){
 .gp-pane .gp-alerts{position:absolute;left:50%;top:24%;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:.35em;pointer-events:none;white-space:nowrap}
 .gp-pane .gp-alerts b{display:flex;align-items:center;gap:.35em;padding:.42em .8em .3em;font:900 1.1em/1 var(--type)}
 .gp-pane .gp-alerts b[hidden]{display:none}
+.gp-pane .gp-alerts{width:94%}
+.gp-pane .gp-alerts .gp-note{max-width:100%;white-space:normal;text-wrap:balance;text-align:center;line-height:1.1}
 .gp-pane .gp-alerts i:empty{display:none}
 .gp-pane .gp-alerts i svg{width:1.5em;height:1.5em;display:block;margin-top:-.1em}
 .gp-pane .gp-alerts .gp-brake{background:var(--cranberry);font-size:1.6em}

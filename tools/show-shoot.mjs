@@ -267,13 +267,16 @@ const walk = {
         'Clementine popped you! Last balloon!',
         'You stole a balloon from Captain Gil!',
         'Phew! Your last balloon held!',
+        'Clementine popped you! Last balloon!',
       ].map((text) => {
         const note = last.querySelector('.gp-alerts .gp-note')
         note.className = 'gp-note bad'
         note.hidden = false
         note.lastElementChild.textContent = text
-        const [a, b] = [note, last].map((n) => n.getBoundingClientRect())
-        return [Math.round((a.width / b.width) * 100) + ' % of a pane', text]
+        // Not its rectangle: that one grows while the note pops up.
+        const wide = note.offsetWidth / last.clientWidth
+        const rows = Math.round(note.offsetHeight / 30)
+        return [Math.round(wide * 100) + ' % of a pane,', rows + ' high', text]
       })
     })
     for (const line of lines) said(...line)
