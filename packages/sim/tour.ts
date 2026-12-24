@@ -39,6 +39,9 @@ export type Deeds = {
   lead: number
   climb: number
   corners: number
+  goals: number
+  crates: number
+  bumpers: number
 }
 export const noDeeds = (): Deeds => ({
   coins: 0,
@@ -52,6 +55,9 @@ export const noDeeds = (): Deeds => ({
   lead: 0,
   climb: 0,
   corners: 0,
+  goals: 0,
+  crates: 0,
+  bumpers: 0,
 })
 
 export type TourRules = {
@@ -209,6 +215,24 @@ const prizes: Prize[] = [
     of: (d) => d.climb,
     least: 2,
     say: (n) => 'Climbed ' + many(n, 'place') + ' in one race',
+  },
+  {
+    title: 'Golden boot',
+    of: (d) => d.goals,
+    least: 1,
+    say: (n) => 'Scored ' + many(n, 'goal'),
+  },
+  {
+    title: 'Pinball wizard',
+    of: (d) => d.bumpers,
+    least: 6,
+    say: (n) => 'Bounced off ' + many(n, 'bumper'),
+  },
+  {
+    title: 'Crate crusher',
+    of: (d) => d.crates,
+    least: 6,
+    say: (n) => 'Smashed ' + many(n, 'crate'),
   },
   {
     title: 'Sky captain',
