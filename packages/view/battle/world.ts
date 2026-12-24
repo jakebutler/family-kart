@@ -46,7 +46,7 @@ import { groundOf } from './ground'
 import { blankLens, carryLens, frameLens, type LensState } from './lens'
 import { LOOKS } from './looks'
 import { Portals, through } from './portals'
-import { type ArenaFrame, type ArenaLook, Site } from './site'
+import { type ArenaExtras, type ArenaFrame, type ArenaLook, Site } from './site'
 import { stageOf } from './stage'
 import { Bunches } from './bunches'
 import { Mark } from './mark'
@@ -74,6 +74,7 @@ export class BattleWorld extends GpWorld {
   declare protected directors: Director[]
   declare protected around: Scenery | null
   declare protected portals: Portals | null
+  declare protected extras: ArenaExtras | null
   declare protected bunches: Bunches
   declare protected pops: Pops
   declare protected mark: Mark
@@ -116,6 +117,8 @@ export class BattleWorld extends GpWorld {
     this.frames = 0
     this.pane = null
     look.peep = !phone
+    look.gloom = def.sudden.kind === 'dark'
+    for (const g of lit.uGloom.value) g.set(0, 0, 0, 0)
     pen.fine = fineOf(this.caps)
     const signs = new Signs()
     const plot = new Plot(track, undefined, fineOf(this.caps))
@@ -268,6 +271,8 @@ export class BattleWorld extends GpWorld {
       yield* this.sitting(one, i)
       yield 'kart'
     }
+    this.extras = arena.extras?.(site) ?? null
+    if (this.extras) this.scene.add(this.extras.root)
     this.scene.updateMatrixWorld(true)
     this.weather(1, 0)
   }
@@ -295,6 +300,13 @@ export class BattleWorld extends GpWorld {
     const { battle } = race
     if (!battle || !race.gp) return
     placeSliders(this.space, battle.out)
+    this.extras?.update({
+      race,
+      battle,
+      space: this.space,
+      t: this.time,
+      dt: Math.min(0.05, Math.max(0.001, frameMs / 1000)),
+    })
     this.previewLap = battle.sudden >= 0 ? 2 : 1
     super.update(race, frameMs, panes)
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
@@ -568,6 +580,7 @@ export class BattleWorld extends GpWorld {
     lit.uPeep.value.set(here.x, here.y + 0.9, here.z, here.near ? 1.5 : 0)
     this.showKarts(k, cam, chasing && room === this.pane!.room)
     const { served } = this
+    this.extras?.view?.(cam, room)
     this.look(cam)
     this.served = served
   }
@@ -664,12 +677,18 @@ export class BattleWorld extends GpWorld {
     this.pane = null
     const k = this.race?.gp?.karts[0]
     if (k) this.showKarts(k, cam, false)
+    const { x, z } = cam.position
+    const near = roomOf(this.def, x, z)
+    const { x: rx, z: rz, hx } = this.def.rooms[near]
+    this.extras?.view?.(cam, Math.hypot(x - rx, z - rz) < hx ? near : -1)
     this.look(cam, clear)
   }
 
   override dispose() {
     this.around?.dispose()
     this.portals?.dispose()
+    this.extras?.dispose()
+    look.gloom = false
     this.bunches.dispose()
     this.pops.dispose()
     this.mark.dispose()
