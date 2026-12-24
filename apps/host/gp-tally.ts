@@ -22,6 +22,9 @@ export class Tally {
       else if (e.kind === 'ring') own.rings++
       else if (e.kind === 'rescue') own.rescues++
       else if (e.kind === 'corner') own.corners++
+      else if (e.kind === 'goal') own.goals++
+      else if (e.kind === 'smash') own.crates++
+      else if (e.kind === 'bumper' || e.kind === 'flipper') own.bumpers++
       else if (e.kind === 'pad' || e.kind === 'rocket') own.boosts++
       else if (e.kind === 'trickLand') own.boosts++
       else if (e.kind === 'struck') {

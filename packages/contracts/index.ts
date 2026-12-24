@@ -75,8 +75,18 @@ export type Status = {
     ms: number
   }
   countdown?: number
-  balloons?: number
-  battleItem?: 'Bubble' | 'Shield' | 'Ribbon' | null
+  /** A balloon battle, with its items in `gp`. */
+  battle?: {
+    balloons: number
+    place: number
+    /** Drivers who are still in it. */
+    left: number
+    /** Until the last part begins, or until it ends. */
+    seconds: number
+    sudden: boolean
+    /** Whom somebody without balloons watches on the TV. */
+    watching?: string
+  }
   heat?: number
   /** How this driver stands in a Grand Prix Cup. */
   cup?: {
@@ -97,7 +107,7 @@ export type Status = {
   shared?: boolean
   party?: boolean
   held?: 'Dash' | 'Swap' | 'Catch-up' | null
-  engine?: 'road' | 'arena' | 'gp'
+  engine?: 'road' | 'gp'
   courseKey?: string
   gp?: {
     lap: number
