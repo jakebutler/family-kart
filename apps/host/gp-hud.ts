@@ -215,7 +215,25 @@ function showBanner() {
   const live = now >= bannerFrom && now < bannerUntil
   banner.classList.toggle('low', bannerLow)
   banner.hidden = !live
-  if (live) banner.textContent = bannerText
+  if (!live) return
+  const { clientWidth: wide } = el('game')
+  const mark = bannerText + wide
+  if (banner.dataset.mark === mark) return
+  banner.dataset.mark = mark
+  banner.textContent = bannerText
+  // Long names shrink until they fit, with some air on both sides.
+  banner.style.fontSize = ''
+  const room = (wide * 0.88) / banner.offsetWidth
+  if (room < 1)
+    banner.style.fontSize =
+      parseFloat(getComputedStyle(banner).fontSize) * room + 'px'
+}
+
+/** Nobody speaks into the results. */
+export function gpHush() {
+  bannerUntil = coachUntil = 0
+  for (const id of ['gpBanner', 'gpCoach'])
+    document.getElementById(id)?.setAttribute('hidden', '')
 }
 
 function showCoach() {
