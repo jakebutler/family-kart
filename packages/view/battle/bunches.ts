@@ -57,12 +57,13 @@ export class Bunches {
 
   /**
    * Hides the balloons of karts that this lens leaves out. `own` is the seat
-   * that it follows from behind, or -1.
+   * that it follows from behind, or -1. `less` is for a small picture.
    */
-  view(hidden: T.Vector4, own: number) {
+  view(hidden: T.Vector4, own: number, eye: T.Vector3, less: boolean) {
     this.all.forEach((one, seat) => {
       if (!one) return
       one.b.own(seat === own)
+      one.b.from(eye, less)
       one.b.show(hidden.getComponent(seat) < 0.5)
     })
   }

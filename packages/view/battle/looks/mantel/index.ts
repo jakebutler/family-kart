@@ -246,6 +246,9 @@ export const MANTEL_LOOK: ArenaLook = {
       },
     }
   },
+  // The next globe stands behind two panes of glass, and the room behind that.
+  reach: (less) =>
+    less ? { near: 11, far: 24, around: 0 } : { near: 26, far: 60, around: 60 },
   // The arrows of boost pads are among the sheets.
   pads: true,
   fx: mantelFx,
@@ -258,6 +261,9 @@ export const MANTEL_LOOK: ArenaLook = {
     const jack = mover(phone, 40, nutcracker, (o, { t }) => crack(o, t))
     jack.a.rig.root.position.set(s.gaps[2] - 12, s.top, z)
     jack.a.rig.root.rotation.y = Math.PI
+    for (const { a } of [clock, jack]) a.pale = 'none'
+    jack.a.fine = 90
+    clock.a.fine = 90
     return castOf([
       clock,
       jack,

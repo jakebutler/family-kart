@@ -877,6 +877,12 @@ export const SANFRANCISCO: Record<
         step: 0.62,
         kind: KIND.gloss,
         bulbs: LANTERNS,
+        paint: {
+          star: ['#d9a441', '#c0432e', '#f3e8d4'],
+          line: '#c0432e',
+          sky: '#8c2a22',
+          gold: '#ffd46a',
+        },
       })
       at(b, blk, 0)
       const n = far ? 3 : Math.round(blk.hz * 1.1)

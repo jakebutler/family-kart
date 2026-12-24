@@ -176,11 +176,18 @@ export class Rig {
     })
   }
 
-  /** Shows one of the models, or none. Distant ones need cast no shadow. */
-  show(level: number, casts = true) {
+  /**
+   * Shows one of the models, or none. Distant ones need cast no shadow. If the
+   * shadow is `plain`, the last model casts it for all of them.
+   */
+  show(level: number, casts = true, plain = false) {
+    const last = this.meshes.length - 1
     this.meshes.forEach((m, i) => {
-      m.visible = i === level
-      if (casts) m.layers.enable(CASTS)
+      const shade = plain && level >= 0 && i === last
+      m.visible = i === level || shade
+      if (i === level || !plain) m.layers.enable(0)
+      else m.layers.disable(0)
+      if (casts || shade) m.layers.enable(CASTS)
       else m.layers.disable(CASTS)
     })
   }

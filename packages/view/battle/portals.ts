@@ -83,6 +83,7 @@ export class Portals {
   readonly gates: Gate[]
   private live: T.WebGLRenderTarget[] = []
   private lens = new T.PerspectiveCamera()
+  private frame = new T.PerspectiveCamera()
   private snapLens = new T.PerspectiveCamera(
     (Math.atan(TALL) * 360) / Math.PI,
     WIDE / TALL,
@@ -190,7 +191,12 @@ export class Portals {
     w: number,
     h: number,
     panes: number,
-    draw: (cam: T.PerspectiveCamera, room: number, clip: T.Plane) => void,
+    draw: (
+      cam: T.PerspectiveCamera,
+      room: number,
+      clip: T.Plane,
+      frame: T.PerspectiveCamera,
+    ) => void,
   ) {
     const { film } = this.caps
     for (const g of this.gates) {
@@ -229,7 +235,19 @@ export class Portals {
       )
       const old = gl.getRenderTarget()
       gl.setRenderTarget(t)
-      draw(lens, to.room, clip)
+      // The same lens, but no wider than the door.
+      const { frame } = this
+      frame.copy(lens, false)
+      frame.setViewOffset(
+        w,
+        h,
+        box[0],
+        h - box[3],
+        Math.max(1, box[2] - box[0]),
+        Math.max(1, box[3] - box[1]),
+      )
+      frame.updateMatrixWorld(true)
+      draw(lens, to.room, clip, frame)
       gl.setRenderTarget(old)
       return { g, t }
     })

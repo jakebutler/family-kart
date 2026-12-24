@@ -30,6 +30,7 @@ import {
   type V3,
 } from './kit'
 import { bender, onRim, spotFor } from './rim'
+import type { Paint } from './decking'
 import { close, crate, deck, footOf, tiltOf, topOf } from './stuff'
 
 const PI = Math.PI
@@ -464,6 +465,15 @@ export function farmhouse(b: Bag, far: boolean) {
   )
 }
 
+/** The star that farmers paint on their barns, and straw from the loft. */
+const QUILT: Paint = {
+  star: ['#ffb23c', '#c8372c', '#f7ecd6'],
+  line: '#f7ecd6',
+  sky: '#27386e',
+  gold: '#ffd76a',
+  straw: ['#e2c15a', '#d1a93f', '#f0d684'],
+}
+
 /** Everything of Lindsay that karts can touch. */
 export const LINDSAY: Record<
   string,
@@ -554,6 +564,7 @@ export const LINDSAY: Record<
       beam: '#a83a2c',
       step: 0.5,
       bulbs: ['#ffcf5a', '#ff8a2a', '#fff2c8'],
+      paint: QUILT,
     })
     at(b, blk, 0)
     if (blk.y0 <= 0.2 || far) return
@@ -598,6 +609,7 @@ export const LINDSAY: Record<
       beam: '#a9743c',
       step: 0.52,
       skirt: undefined,
+      paint: { ...QUILT, straw: undefined },
     })
     at(b, blk, 0)
     const { hx, hz } = blk

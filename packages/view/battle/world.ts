@@ -55,6 +55,8 @@ import { Spare } from './spare'
 
 /** Ticks from the last pop until the empty kart is taken away. */
 const GONE = 84
+/** The largest room, in metres from its middle, with one map of shadows. */
+const ROOMY = 38
 
 export type BattleOpts = GpWorldOpts & { arena: ArenaDef }
 
@@ -380,20 +382,40 @@ export class BattleWorld extends GpWorld {
       this.fog.far = clear
       lit.uHazeAt.value.setX(this.fog.near).setY(clear)
     }
-    this.aim(cam)
     const far = clear || cam.far
     // What one sees through a portal gets no more triangles than a small pane.
     const less = this.split || this.beyond
     const reach = reachOf(this.caps, less)
-    this.scenery.view(cam, far, reach)
-    this.around?.view(cam, far, reach)
+    const own = this.arenaLook.reach?.(less)
+    if (own && this.caps.quality !== 'low') {
+      reach.near = Math.min(reach.near, own.near)
+      reach.far = Math.min(reach.far, own.far)
+    }
+    if (this.wide) reach.near = Math.min(reach.near, 5)
+    else if (own && this.beyond) reach.near *= 0.6
+    // Through a portal one sees no more than fits into its frame.
+    const by = this.frame ?? cam
+    this.aim(by)
+    this.scenery.view(by, far, reach)
+    this.around?.view(by, far, {
+      near: reach.near,
+      far: Math.min(reach.far, own?.around ?? Infinity),
+    })
     this.clones.view(cam, this.frustum, far, pane, less, 0)
     this.grass?.view(cam, this.frustum, pane, this.share?.grass)
-    this.hazards.view(cam, this.frustum, far, this.caps.detail)
+    this.hazards.view(
+      cam,
+      this.frustum,
+      far,
+      this.caps.detail * (less ? 0.5 : 1),
+      less ? 0.4 : 1,
+    )
     this.pickups.view(cam, far)
     this.bunches.view(
       clock.uHide.value,
       this.pane?.chasing ? this.pane.k.seat : -1,
+      cam.position,
+      less,
     )
     this.mark.view(this.foe(), cam, this.time)
     this.station = this.pane?.room ?? 0
@@ -409,7 +431,7 @@ export class BattleWorld extends GpWorld {
     this.sky.eye(eye.position, 0)
     this.applyViewFog(false)
     this.aim(eye)
-    const plain = { near: 0, far: 30 }
+    const plain = { near: 0, far: 0 }
     this.scenery.view(eye, eye.far, plain)
     this.around?.view(eye, eye.far, plain)
     this.clones.view(eye, this.frustum, eye.far, SPARE, true, 0)
@@ -626,6 +648,25 @@ export class BattleWorld extends GpWorld {
 
   /** Is this picture one of those that stand in the portals? */
   private beyond = false
+  /** Is it a small one, for a door that nobody is close to? */
+  private wide = false
+  /** The part of a lens that a portal leaves open. */
+  private frame: T.PerspectiveCamera | null = null
+  private middle = new T.Vector3()
+
+  /**
+   * A small room fits into one fine map of shadows. Nothing in it that stands
+   * still ever moves, so the map lasts, however the lenses turn.
+   */
+  protected override nearby(
+    gl: T.WebGLRenderer,
+    cam: T.PerspectiveCamera,
+    room = this.pane?.room ?? -1,
+  ) {
+    const o = this.def.rooms[room]
+    if (!o?.r || o.r > ROOMY) return super.nearby(gl, cam)
+    this.shadows!.over(gl, 4 + room, this.middle.set(o.x, o.y, o.z))
+  }
 
   override draw(
     gl: T.WebGLRenderer,
@@ -638,18 +679,32 @@ export class BattleWorld extends GpWorld {
     const { portals, pane } = this
     if (portals && pane && this.caps.film && Finish.supported(gl)) {
       lit.uNear.value = 0
-      const turns = this.panes > 1 ? 12 : 5
+      const turns = this.panes > 1 ? 24 : 6
       this.beyond = true
       if (this.frames++ % turns === 0)
         portals.snap(gl, (lens, room) => {
+          this.wide = true
           this.set(lens, room)
+          this.wide = false
+          if (this.shadows) this.nearby(gl, lens, room)
           gl.render(this.scene, lens)
         })
-      portals.peer(gl, cam, pane.room, w, h, this.panes, (lens, room, clip) => {
-        this.set(lens, room)
-        sever(lens, clip)
-        gl.render(this.scene, lens)
-      })
+      portals.peer(
+        gl,
+        cam,
+        pane.room,
+        w,
+        h,
+        this.panes,
+        (lens, room, clip, frame) => {
+          this.frame = frame
+          this.set(lens, room)
+          this.frame = null
+          if (this.shadows) this.nearby(gl, lens, room)
+          sever(lens, clip)
+          gl.render(this.scene, lens)
+        },
+      )
       this.beyond = false
       this.set(cam, pane.room)
     }

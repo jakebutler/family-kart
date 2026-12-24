@@ -25,6 +25,7 @@ import {
   type V3,
 } from './kit'
 import { bender, onRim, spotFor } from './rim'
+import type { Paint } from './decking'
 import { close, coarse, deck, facing, star, tiltOf, topOf } from './stuff'
 
 const PI = Math.PI
@@ -267,6 +268,13 @@ function hut(
   )
 }
 
+const PIER: Paint = {
+  star: ['#ff7a59', '#d8263c', '#fff6e6'],
+  line: '#fff6e6',
+  sky: '#1f8f98',
+  gold: '#fff2c4',
+}
+
 /** Everything of Long Beach that karts can touch. */
 export const LONGBEACH: Record<
   string,
@@ -279,6 +287,7 @@ export const LONGBEACH: Record<
       step: 0.4,
       skirt: '#b5926a',
       bulbs: CANDY,
+      paint: PIER,
     }),
   pier: (b, far, blk) => {
     deck(b, far, blk, {
@@ -286,6 +295,7 @@ export const LONGBEACH: Record<
       beam: '#8e6d48',
       step: 0.4,
       bulbs: CANDY,
+      paint: PIER,
     })
     at(b, blk, 0)
     if (far) return
