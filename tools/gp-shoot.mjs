@@ -65,7 +65,13 @@ page.on('pageerror', (e) => {
   if (!ready) process.exit(1)
 })
 page.on('console', (m) => {
-  if (m.type() === 'error') console.error('CONSOLE', m.text().slice(0, 600))
+  const text = m.text()
+  // Chromium says how slow reading a picture back is each time.
+  if (
+    m.type() === 'error' ||
+    (/GL_INVALID|WebGL/.test(text) && !/ReadPixels/.test(text))
+  )
+    console.error('CONSOLE', text.slice(0, 4000))
 })
 const ids = 'status readout camera shot lap quality scrub play jump'.split(' ')
 const tags = ids.map((id) =>

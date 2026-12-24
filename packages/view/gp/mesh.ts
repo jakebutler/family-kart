@@ -8,23 +8,36 @@ import { rush, type Steps } from './steps'
 /**
  * Surfaces the scenery shader can lay over a vertex colour. Set `bag.kind` and
  * every shape that follows gets it. Patterns are laid out in metres in world
- * space, so no texture coordinates are needed.
+ * space, so no texture coordinates are needed. Each has relief, roughness and
+ * wear of its own: see `LOOKS` in paint.ts. Phones show the nearest of the
+ * first sixteen.
  *
- * - `road` asphalt: chips, cracks and wear; puddles that mirror when it rains
+ * - `road` asphalt: chips, cracks and wear; puddles that mirror when it rains.
+ *   A pale colour makes it concrete
  * - `leaf` meadow where it lies flat, leaves where it stands or has `sway`
- * - `rock` strata and cracks. `wood` grain. `plain` paint with a soft sheen
+ * - `rock` strata and cracks; packed dirt where it lies flat
+ * - `wood` grain, and boards where it is the road. `plain` paint
  * - `snow` drifts with blue hollows, and sparks near the lens
  * - `wet` asphalt after rain: mirrors the sky, and lamps at night
  * - `brick` running bond with mortar. `tile` glazed squares, shiny
- * - `metal` brushed panels with seams that mirror the sky
- * - `glass` mirrors the sky by day. At night it glows in its own colour. Give
- *   each window its own `phase` (0..1): about a quarter of them stay dark
+ * - `metal` panels with seams and rivets; bare metal if grey, else painted
+ * - `glass` a window: rooms behind it, sky on it. At night it glows in its own
+ *   colour. Give each window its own `phase` (0..1): a quarter stays dark
  * - `sand` ripples and bright grains
  * - `foam` white water that comes and goes: a strip along a shore
- * - `stucco` rough plaster for walls
- * - `gloss` lacquer: cars, ships and aircraft
+ * - `stucco` rough plaster for walls. `plaster` the same, smooth
+ * - `gloss` lacquer under a clear coat: cars, ships and aircraft
  * - `room` the inside of a building. Floors are polished, and its `glow` is
  *   as strong by day as at night, because lamps there never go out
+ * - `concrete` poured, with pores and hairline cracks. `dirt` packed earth
+ * - `bark` ridges that run up a trunk. `planks` boards laid side by side
+ * - `roof` clay tiles in rows that run level. `straw` thatch, baskets, hay
+ * - `hedge` a wall of small leaves. `lawn` mown grass, without tufts
+ * - `foliage` single leaves made of a few triangles: light shines through
+ * - `fabric` woven cloth and canvas. `carpet` loops of wool
+ * - `cardboard` with the ribs of its core. `rubber` dull and black
+ * - `peel` the skin of an orange. `candy` hundreds and thousands
+ * - `chrome` a mirror. `steel` brushed bare metal
  *
  * `glow` works with every kind, and is three times as strong at night.
  */
@@ -45,7 +58,30 @@ export const KIND = {
   stucco: 13,
   gloss: 14,
   room: 15,
+  concrete: 16,
+  bark: 17,
+  planks: 18,
+  roof: 19,
+  hedge: 20,
+  fabric: 21,
+  cardboard: 22,
+  rubber: 23,
+  peel: 24,
+  carpet: 25,
+  candy: 26,
+  dirt: 27,
+  plaster: 28,
+  chrome: 29,
+  lawn: 30,
+  foliage: 31,
+  straw: 32,
+  steel: 33,
 } as const
+
+/** Kinds are kept in one byte of `fx`, as a share of this. */
+export const KINDS = 64
+/** The kind that a byte of `fx` stands for. */
+export const kindOf = (byte: number) => Math.round((byte / 255) * KINDS)
 
 export function hash(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
@@ -157,7 +193,13 @@ const shorts = (n: number) => new Nums(new Int16Array(n))
  * Kinds that roll smoothly where they lie as open ground, instead of showing
  * their triangles.
  */
-export const ROLLING: readonly number[] = [KIND.leaf, KIND.snow, KIND.sand]
+export const ROLLING: readonly number[] = [
+  KIND.leaf,
+  KIND.snow,
+  KIND.sand,
+  KIND.dirt,
+  KIND.lawn,
+]
 
 /** Faces that meet at less than this many degrees look like one round shape. */
 const CREASE = 48
@@ -280,7 +322,10 @@ export class Bag {
     const frame = this.set ? this.frame : null
     const spot = spotOf(model, this.corners, at, frame)
     if (this.keep) this.stamps.push(spot)
-    else inline(this, spot, this.fine > 0.8 ? 0 : this.fine > 0 ? 1 : 2)
+    else {
+      const { fine } = this
+      inline(this, spot, fine > 0.8 ? 0 : fine > 0.4 ? 1 : fine > 0 ? 2 : 3)
+    }
   }
 
   /** Turns what was drawn since `from` within the frame of the last `place`. */
@@ -419,7 +464,7 @@ export class Bag {
     const fx = this.fx.raw
     fx[at] = this.cheer > 0 ? 0.5 + this.cheer / 2 : this.sway * 0.49
     fx[at + 1] = this.phase
-    fx[at + 2] = this.kind / 16
+    fx[at + 2] = this.kind / KINDS
     fx[at + 3] = this.glow > 0 ? 0.5 + this.glow / 2 : this.wet * 0.49
     const n = this.nor.room(4)
     const nor = this.nor.raw
@@ -635,7 +680,10 @@ export function* geometrySteps(
   g.setAttribute('color', new T.BufferAttribute(all.col, 3))
   g.setAttribute('fx', new T.BufferAttribute(all.fx, 4, true))
   // The fourth number is the grain of a flat face, and 0 on a round one.
-  g.setAttribute('normal', new T.BufferAttribute(all.nor, 4, true))
+  // Shaders of three read three of them, so there is a second name for all four.
+  const normal = new T.BufferAttribute(all.nor, 4, true)
+  g.setAttribute('normal', normal)
+  g.setAttribute('turned', normal)
   if (all.lane) g.setAttribute('lane', new T.BufferAttribute(all.lane, 2))
   const small = all.pos.length / 3 <= 65535
   g.setIndex(
@@ -677,7 +725,8 @@ export function disposeObject(root: T.Object3D) {
       const uniforms = (mat as T.ShaderMaterial).uniforms
       if (uniforms)
         for (const u of Object.values(uniforms))
-          if (u.value instanceof T.Texture) items.add(u.value)
+          if (u.value instanceof T.Texture && !u.value.isRenderTargetTexture)
+            items.add(u.value)
     }
   })
   for (const item of items) item.dispose()

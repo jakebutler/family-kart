@@ -21,6 +21,8 @@ export type Film = {
   /** Texels along the map of all static shadows, and of each pane's own. */
   sun: number
   near: number
+  /** The same for each pane's fine map of what stands still. */
+  mid: number
   /** Texture fetches for each shadow. */
   taps: 9 | 4
   /** Samples for smooth edges. */
@@ -29,6 +31,9 @@ export type Film = {
   bloom: number
   /** Tufts of grass in each pane at most. */
   grass: number
+  /** Texels along the edge of each surface, and of what shiny things mirror. */
+  skin: number
+  env: number
 }
 
 /** What one pane gets of the film, which can change from frame to frame. */
@@ -82,10 +87,13 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       film: {
         sun: 2048,
         near: 512,
+        mid: 1024,
         taps: 4,
         samples: 2,
         bloom: 3,
         grass: 4000,
+        skin: 512,
+        env: 64,
       },
     }
   return {
@@ -98,11 +106,14 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
     particles: 460,
     film: {
       sun: 4096,
-      near: 1024,
+      near: 1536,
+      mid: 2048,
       taps: 9,
       samples: 4,
       bloom: 4,
       grass: 9000,
+      skin: 1024,
+      env: 128,
     },
   }
 }

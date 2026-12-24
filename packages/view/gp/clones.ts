@@ -402,6 +402,9 @@ const DETAIL = {
   low: { first: 2, alone: 0.3, split: 0.3 },
 } as const
 
+const sun = new T.Frustum()
+const sunMat = new T.Matrix4()
+
 /** Share of a level's reach over which it fades into the next. */
 const BLEND = 0.12
 
@@ -412,7 +415,7 @@ export class Clones {
   tris = 0
   private all!: T.BufferGeometry
   private kinds: Kind[] = []
-  private shadows: T.InstancedBufferGeometry[] = []
+  private shadows: { all: T.InstancedBufferGeometry; crew: Crew }[] = []
 
   constructor(
     spots: readonly Spot[],
@@ -454,15 +457,6 @@ export class Clones {
       shapes.set(model, own)
     }
     const all = yield* geometrySteps(bags)
-    // The material of the scenery asks for it.
-    all.setAttribute(
-      'calm',
-      new T.BufferAttribute(
-        new Int8Array(all.getAttribute('position').count * 4),
-        4,
-        true,
-      ),
-    )
     this.all = all
     yield 'clones'
     const [solid, faded] = [paint(false), paint(true)]
@@ -489,17 +483,40 @@ export class Clones {
     }
   }
 
-  /** Each model once with all its clones, at a middle level: for shadows. */
+  /**
+   * Each model once with all its clones, at a middle level: for the maps of the
+   * sun. `cull` leaves only those that one camera of the sun sees.
+   */
   casters() {
-    if (!this.shadows.length)
-      for (const { model, list, shapes } of this.kinds) {
-        const level = Math.min(2, model.reach.length - 1)
-        const g = part(this.all, shapes[level])
-        dress(g, new T.InstancedInterleavedBuffer(list, WIDE))
-        g.instanceCount = list.length / WIDE
-        this.shadows.push(g)
+    return this.kinds.map(({ model, list, cells, shapes }) => {
+      const shape = shapes[Math.min(2, model.reach.length - 1)]
+      const all = part(this.all, shape)
+      dress(all, new T.InstancedInterleavedBuffer(list, WIDE))
+      all.instanceCount = list.length / WIDE
+      let crew: Crew | null = null
+      const cull = (cam: T.Camera | null, mesh: T.Mesh) => {
+        if (!cam) {
+          mesh.geometry = all
+          mesh.visible = true
+          return
+        }
+        if (!crew) {
+          crew = new Crew(mesh, this.all, shape)
+          this.shadows.push({ all, crew })
+        }
+        sun.setFromProjectionMatrix(
+          sunMat.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+        )
+        crew.count = 0
+        for (const { ball, from, to } of cells) {
+          if (!sun.intersectsSphere(ball)) continue
+          const at = crew.add(to - from)
+          crew.list.set(list.subarray(from * WIDE, to * WIDE), at)
+        }
+        crew.show(0)
       }
-    return this.shadows
+      return { geo: all as T.BufferGeometry, cull }
+    })
   }
 
   /** Chooses what this camera draws. Call it just before rendering. */
@@ -578,7 +595,10 @@ export class Clones {
   dispose() {
     for (const { whole, fading } of this.kinds)
       for (const c of [...whole, ...fading]) c?.dispose()
-    for (const g of this.shadows) drop(g, this.all)
+    for (const { all, crew } of this.shadows) {
+      drop(all, this.all)
+      crew.dispose()
+    }
     this.all?.dispose()
   }
 }
