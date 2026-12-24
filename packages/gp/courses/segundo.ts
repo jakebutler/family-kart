@@ -549,7 +549,7 @@ const HAZARDS: GpHazardPlan[] = [
     speed: 6,
     r: 1.4,
   }),
-  ...several(3, {
+  ...several(2, {
     kind: 'roll',
     look: 'trunk',
     cheer: 'First class!',
@@ -557,7 +557,7 @@ const HAZARDS: GpHazardPlan[] = [
     s: S.xray + 10,
     s1: S.carousel - 14,
     lanes: [-6.4, -9.2],
-    every: 16,
+    every: 15,
     speed: 9,
     r: 1.4,
   }),

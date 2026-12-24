@@ -21,6 +21,7 @@ import { runway } from './launch'
 import { mag, orbit } from './orbit'
 import { sky } from './sky'
 import { terminal } from './terminal'
+import { town } from './town'
 import { water } from './water'
 
 export const segundo: Theme = {
@@ -51,7 +52,7 @@ export const segundo: Theme = {
       : { tones: ['#ffc42e', '#262b34'], edge: '#e5382f', bare: true },
   block: () => true,
   plant() {},
-  build: [terminal, jumbo, runway, ...orbit, beach],
+  build: [town, terminal, jumbo, runway, ...orbit, beach],
   mag,
   toys: { debris },
   cast,
