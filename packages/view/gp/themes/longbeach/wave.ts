@@ -6,7 +6,7 @@ import { onMag } from '../../mag'
 import { type Bag, clamp, ease, hash, ink, noise2 } from '../../mesh'
 import { ball } from '../../shapes'
 import type { Stage } from '../../stage'
-import { FLOW, type Sheet } from '../../water'
+import { BARREL_PANES, FLOW, type Sheet } from '../../water'
 import { MAT, type P3 } from './kit'
 
 /**
@@ -124,7 +124,7 @@ export function wave(sheet: Sheet, stage: Stage) {
   }
   hull(BACK, 1)
   // The hollow, which is also the road.
-  const ROUND = 56
+  const ROUND = BARREL_PANES
   for (let c = cuts.length - 2; c >= 0; c--) {
     const list = stations(cuts[c], cuts[c + 1], 2.2).reverse()
     const rows = list.map((s) =>

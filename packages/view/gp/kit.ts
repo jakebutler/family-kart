@@ -1,16 +1,6 @@
 import { type Bag, hash, ink, KIND } from './mesh'
+import { person } from './people'
 
-const SKIN = ['#f3d2b0', '#e2b48a', '#c48a62', '#8d5a3c', '#f6e0c8']
-const SHIRT = [
-  '#e5533d',
-  '#2f7fd0',
-  '#ffc531',
-  '#36a657',
-  '#ef7fb2',
-  '#fff3dc',
-  '#ff8a3d',
-  '#7a55c4',
-]
 /** Lamplight behind a window. */
 export const LAMP = '#ffe9a8'
 
@@ -115,52 +105,14 @@ export function stand(b: Bag, far: boolean) {
     )
 }
 
+/** Somebody who cheers. `far` no longer matters: see people.ts. */
 export function fan(
   b: Bag,
   x: number,
   y: number,
   z: number,
   seed: number,
-  far: boolean,
+  _far?: boolean,
 ) {
-  const size = hash(seed * 3) > 0.72 ? 0.74 : 1
-  const shirt = SHIRT[Math.floor(hash(seed) * SHIRT.length)]
-  const skin = SKIN[Math.floor(hash(seed * 5) * SKIN.length)]
-  b.phase = hash(seed * 7)
-  b.cheer = 0.35 + hash(seed * 9) * 0.65
-  if (far) {
-    b.box(shirt, x, y + 0.7 * size, z, 0.5, 1.3 * size, 0.34)
-    b.cheer = 0
-    return
-  }
-  b.box('#33405c', x, y + 0.3 * size, z, 0.34, 0.6 * size, 0.24)
-  b.box(shirt, x, y + 0.8 * size, z, 0.46, 0.56 * size, 0.3)
-  b.box(skin, x, y + 1.24 * size, z, 0.32, 0.32, 0.3)
-  const arms = hash(seed * 11)
-  if (arms > 0.35)
-    for (const s of arms > 0.7 ? [-1, 1] : [1])
-      b.box(skin, x + s * 0.32, y + 1.25 * size, z, 0.12, 0.6 * size, 0.12, {
-        z: -s * 0.4,
-      })
-  if (arms < 0.2)
-    b.box(
-      SHIRT[Math.floor(hash(seed * 13) * 8)],
-      x + 0.3,
-      y + 1.7,
-      z,
-      0.6,
-      0.36,
-      0.04,
-    )
-  else
-    b.box(
-      SHIRT[Math.floor(hash(seed * 17) * 8)],
-      x,
-      y + 1.44 * size,
-      z,
-      0.36,
-      0.12,
-      0.38,
-    )
-  b.cheer = 0
+  person(b, seed, { x, y, z, turn: (hash(seed * 4.1) - 0.5) * 0.7 })
 }
