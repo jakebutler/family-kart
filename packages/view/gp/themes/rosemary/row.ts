@@ -1,16 +1,17 @@
 // Rosemary Row: a cardboard tunnel, the neighbour's garage with its machine,
 // and a street party that got out of hand.
 import { person, type PersonOpts } from '../../people'
-import { type Bag, hash, ink, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND, noise2 } from '../../mesh'
 import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import { PLANTS } from '../../foliage'
 import { type Draw, Grove, type Stage } from '../../stage'
 import { bunting, car, type CarLook } from '../../town'
 import { sampleAt, put } from '../../course'
-import { face, halo, patch, prop, sheet } from './draw'
+import { chalk, face, halo, patch, prop, sheet } from './draw'
 import { R } from './layout'
-import { lettering, star } from './room'
-import { crooked, glazing, hip } from './models'
+import { lettering, star, words } from './room'
+import { BULBS, crooked, glazing, hip } from './models'
+import { penguin, rex, snowman } from './inflated'
 import { CHALK, CREAM, GOLD, INK, PARTY, RED, ROYAL } from './palette'
 
 const { sin, cos, PI, max } = Math
@@ -622,7 +623,7 @@ function house(stage: Stage) {
 
 // ---- The street ----------------------------------------------------------------------
 
-type Paint = { wall: string; door: string; lit?: number; flip?: boolean }
+export type Paint = { wall: string; door: string; lit?: number; flip?: boolean }
 const HOMES: Paint[] = [
   { wall: '#f4dcae', door: '#2f8f83', lit: 1 },
   { wall: '#b9cfa3', door: '#c4552f', flip: true, lit: 4 },
@@ -635,6 +636,7 @@ const HOMES: Paint[] = [
 /** A Californian villa, 24 m wide, with an arch, a balcony and a garage. */
 export function villa(b: Bag, far: boolean, { wall, door, lit, flip }: Paint) {
   const from = b.pos.length
+  const [first, second] = [b.idx.length, b.mid.length]
   const trim = '#fff7e6'
   b.kind = KIND.stucco
   b.box(wall, -4, 3, -1, 14, 7.4, 10)
@@ -720,7 +722,17 @@ export function villa(b: Bag, far: boolean, { wall, door, lit, flip }: Paint) {
     crooked(b, far, -11.6, 3.6, 6.5, 5.1, lit)
     crooked(b, far, 2.6, 13.4, 3.7, 6.9, lit + 2)
   }
-  if (flip) b.rework(from, (v) => v.set(-v.x, v.y, v.z))
+  if (!flip) return
+  b.rework(from, (v) => v.set(-v.x, v.y, v.z))
+  // In a mirror every face shows its back.
+  for (const [list, k0] of [
+    [b.idx, first],
+    [b.mid, second],
+  ] as const)
+    for (let k = k0; k < list.length; k += 3) {
+      const { raw } = list
+      ;[raw[k + 1], raw[k + 2]] = [raw[k + 2], raw[k + 1]]
+    }
 }
 
 /** A little wreath for a door. */
@@ -1368,6 +1380,418 @@ function hoseReel(stage: Stage) {
   )
 }
 
+/** Flowers, letter boxes and whatever the children left on the lawn. */
+function frontage(stage: Stage) {
+  const beds = [
+    ['#ff6fae', '#ffd23c', '#ffffff'],
+    ['#ff8a3c', '#ffe27a', '#ff5a4d'],
+    ['#b48cff', '#ffffff', '#ff9ad0'],
+    ['#ff5a4d', '#ffffff', '#ffd23c'],
+  ]
+  const free = (s: number, side: number) =>
+    !(side > 0 && s > 340 && s < 364) && !(side < 0 && s > 313 && s < 327)
+  // Beds along the fence, a colour for every house.
+  for (let s = 246; s < 374; s += 1.7)
+    for (const side of [-1, 1]) {
+      if (!free(s, side) || Math.floor(s / 7) % 4 === 3) continue
+      const h = hash(s * 3.1 + side)
+      const p = stage.sample(s)
+      const w = side < 0 ? p.leftW : p.rightW
+      const at = stage.site(s, side * (w + 2.5 + h * 0.9))
+      const tones = beds[(Math.floor(s / 21) + (side > 0 ? 2 : 0)) % 4]
+      stage.plot.both(at.s, (b) =>
+        b.stamp(PLANTS.flowers, {
+          x: at.x,
+          y: at.y - 0.05,
+          z: at.z,
+          turn: h * 6.3,
+          size: 1.25 + h * 0.5,
+          hues: ['#4f8f3a', ...tones],
+        }),
+      )
+    }
+  const put = (
+    s: number,
+    lat: number,
+    draw: (b: Bag, far: boolean) => void,
+    scale = 1,
+    turn = 0,
+  ) => stage.stand(stage.site(s, lat), draw, scale, turn)
+  // Letter boxes: one of them has eaten too much.
+  const boxes: [number, number, string][] = [
+    [258, -13.2, '#e8534a'],
+    [288, -13, '#3f9ad0'],
+    [304, 13.4, '#ffc531'],
+    [336, -13.2, '#31b58f'],
+    [368, -13.4, '#8d5be0'],
+  ]
+  boxes.forEach(([s, lat, c], i) =>
+    put(
+      s,
+      lat,
+      (b, far) => {
+        const n = far ? 6 : 16
+        b.kind = KIND.planks
+        b.box('#fff6e6', 0, 0.6, 0, 0.16, 1.4, 0.16)
+        b.kind = KIND.gloss
+        b.box(c, 0, 1.42, 0, 0.5, 0.34, 0.9)
+        b.tube(c, 0, 1.58, -0.45, 0.25, 0, 1.58, 0.45, 0.25, n)
+        b.box(RED, 0.3, 1.8, 0.1, 0.05, 0.5, 0.2)
+        if (far) return
+        b.kind = KIND.plain
+        for (let k = 0; k < 4 + i; k++)
+          b.box(
+            k % 2 ? '#ffffff' : '#ffe9c4',
+            (hash(k + i) - 0.5) * 0.3,
+            1.44 + k * 0.05,
+            0.56 + hash(k) * 0.1,
+            0.34,
+            0.03,
+            0.3,
+            { y: hash(k * 3) - 0.5, x: 0.2 },
+          )
+      },
+      1.5,
+    ),
+  )
+  // Toys from last year, which are of no further interest today.
+  const wheel = (
+    b: Bag,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    far: boolean,
+  ) => {
+    b.kind = KIND.rubber
+    b.tube(INK, x - 0.09, y, z, r, x + 0.09, y, z, r, far ? 8 : 22)
+    b.kind = KIND.gloss
+    b.tube(
+      CREAM,
+      x - 0.11,
+      y,
+      z,
+      r * 0.6,
+      x + 0.11,
+      y,
+      z,
+      r * 0.6,
+      far ? 6 : 16,
+    )
+  }
+  const trike = (b: Bag, far: boolean) => {
+    wheel(b, 0, 0.5, 0.8, 0.5, far)
+    for (const s of [-1, 1]) wheel(b, s * 0.5, 0.3, -0.7, 0.3, far)
+    b.kind = KIND.gloss
+    b.tube(RED, 0, 0.8, 0.7, 0.09, 0, 0.45, -0.7, 0.09, far ? 5 : 12)
+    b.tube(RED, 0, 0.5, 0.8, 0.07, 0, 1.4, 0.55, 0.07, far ? 5 : 12)
+    b.tube(CREAM, -0.5, 1.42, 0.5, 0.06, 0.5, 1.42, 0.5, 0.06, far ? 5 : 10)
+    b.box(ROYAL, 0, 0.86, -0.35, 0.5, 0.14, 0.6)
+    if (far) return
+    // Ribbons on the handles.
+    for (const s of [-1, 1])
+      for (let k = 0; k < 4; k++)
+        b.box(BULBS[k], s * 0.56, 1.2, 0.5 + k * 0.05, 0.03, 0.4, 0.03, {
+          z: s * (0.2 + k * 0.14),
+        })
+  }
+  const wagon = (b: Bag, far: boolean) => {
+    for (const s of [-1, 1])
+      for (const z of [-0.6, 0.6]) wheel(b, s * 0.55, 0.26, z, 0.26, far)
+    b.kind = KIND.gloss
+    b.box(RED, 0, 0.62, 0, 1.1, 0.42, 1.9)
+    b.tube(INK, 0, 0.5, 0.95, 0.04, 0, 1.2, 1.9, 0.04, 6)
+    if (far) return
+    for (let k = 0; k < 7; k++)
+      ball(
+        b,
+        PARTY[k % PARTY.length],
+        (hash(k) - 0.5) * 0.8,
+        0.95 + hash(k * 3) * 0.2,
+        (hash(k * 7) - 0.5) * 1.4,
+        0.24,
+        undefined,
+        14,
+        9,
+      )
+  }
+  const goal = (b: Bag, far: boolean) => {
+    b.kind = KIND.gloss
+    const n = far ? 5 : 10
+    for (const s of [-1, 1]) {
+      b.tube(CREAM, s * 1.5, 0, 0, 0.07, s * 1.5, 1.9, 0, 0.07, n)
+      b.tube(CREAM, s * 1.5, 1.9, 0, 0.05, s * 1.5, 0, -1.2, 0.05, n)
+    }
+    b.tube(CREAM, -1.5, 1.9, 0, 0.07, 1.5, 1.9, 0, 0.07, n)
+    if (far) return
+    for (let k = 0; k <= 10; k++) {
+      const x = -1.5 + k * 0.3
+      b.tube('#dfe8ee', x, 1.9, 0, 0.014, x, 0, -1.2, 0.014, 3)
+    }
+    for (let k = 1; k < 7; k++) {
+      const u = k / 7
+      b.tube(
+        '#dfe8ee',
+        -1.5,
+        1.9 * (1 - u),
+        -1.2 * u,
+        0.014,
+        1.5,
+        1.9 * (1 - u),
+        -1.2 * u,
+        0.014,
+        3,
+      )
+    }
+    ball(b, '#ffffff', 0.7, 0.24, 0.5, 0.24, undefined, 18, 12)
+  }
+  const pinwheel = (c: string, d: string) => (b: Bag, far: boolean) => {
+    b.kind = KIND.plain
+    b.tube(CREAM, 0, 0, 0, 0.05, 0, 1.7, 0, 0.05, far ? 4 : 8)
+    b.kind = KIND.foil
+    for (let k = 0; k < 6; k++) {
+      const [a, e] = [(k / 6) * PI * 2, ((k + 0.8) / 6) * PI * 2]
+      const v = [
+        b.vert(0, 1.7, 0.12, ink(k % 2 ? c : d)),
+        b.vert(cos(a) * 0.62, 1.7 + sin(a) * 0.62, 0.1, ink(k % 2 ? c : d)),
+        b.vert(cos(e) * 0.4, 1.7 + sin(e) * 0.4, 0.28, ink(k % 2 ? c : d)),
+      ]
+      b.sheet(v[0], v[1], v[2])
+    }
+    b.kind = KIND.gloss
+    ball(b, GOLD, 0, 1.7, 0.2, 0.1, undefined, 8, 6)
+  }
+  const cane = (b: Bag, far: boolean) => {
+    b.kind = KIND.gloss
+    const n = far ? 8 : 22
+    for (let k = 0; k < n; k++) {
+      const at = (u: number): [number, number] => {
+        const h = u * 3.4
+        if (h < 2.4) return [0, h]
+        const a = ((h - 2.4) / 1) * PI
+        return [0.4 - cos(a) * 0.4, 2.4 + sin(a) * 0.4]
+      }
+      const [p, q] = [at(k / n), at((k + 1) / n)]
+      b.tube(
+        k % 2 ? RED : '#ffffff',
+        p[0],
+        p[1],
+        0,
+        0.14,
+        q[0],
+        q[1],
+        0,
+        0.14,
+        far ? 6 : 14,
+      )
+    }
+  }
+  const gnome = (tone: string) => (b: Bag, far: boolean) => {
+    const n = far ? 8 : 20
+    b.kind = KIND.gloss
+    ball(b, tone, 0, 0.42, 0, 0.36, 0.42, n, n >> 1)
+    ball(b, '#ffd9b8', 0, 0.94, 0.04, 0.22, undefined, n, n >> 1)
+    ball(b, '#ffffff', 0, 0.78, 0.16, 0.24, 0.26, n, n >> 1)
+    b.cone(RED, 0, 1.0, 0, 0.27, 0.72, n)
+    ball(b, '#ff9a8a', 0, 0.94, 0.28, 0.06, undefined, 8, 5)
+  }
+  put(250, -13.6, trike, 1.5, 0.5)
+  put(266, -14, wagon, 1.4, -0.4)
+  put(279, 13.6, goal, 1.5, 0.2)
+  put(298, -13.4, wagon, 1.4, 0.8)
+  put(330, 13.2, trike, 1.5, -0.7)
+  put(344, -13.6, goal, 1.5, -0.2)
+  for (const [s, lat, c, d] of [
+    [246, 13, RED, CREAM],
+    [262, -13.2, GOLD, ROYAL],
+    [285, 13, '#ff7ac4', CREAM],
+    [310, -13, '#31b58f', GOLD],
+    [340, -13, RED, GOLD],
+    [366, 13.2, ROYAL, CREAM],
+  ] as const)
+    put(s, lat, pinwheel(c, d), 1.5)
+  for (const s of [253, 271, 291, 309, 333, 352, 371])
+    for (const side of [-1, 1])
+      if (free(s, side)) put(s, side * 12.7, cane, 1.25, side)
+  ;[254, 275, 294, 307, 329, 347].forEach((s, i) => {
+    for (let k = 0; k < 2; k++)
+      if (free(s, i % 2 ? 1 : -1))
+        put(
+          s + k * 1.5,
+          (i % 2 ? 1 : -1) * (13.6 + k * 0.7),
+          gnome(PARTY[(i + k) % PARTY.length]),
+          1.4,
+          k - 0.5,
+        )
+  })
+  // Things full of air, tied down with string.
+  put(309, 21, rex, 1.35, 0.35)
+  put(352, -21, snowman, 1.15, -0.3)
+  put(290, 20.6, (b, far) => penguin(b, far, GOLD), 1.1, 0.3)
+  put(292.6, 18.8, (b, far) => penguin(b, far, '#ff8fc0'), 0.62, 0.2)
+}
+
+/**
+ * What a street collects in thirty years: seams of tar, covers that rattle,
+ * grids by the kerb, leaves of the liquidambar, and children with chalk.
+ */
+function asphalt(stage: Stage) {
+  const { track } = stage
+  const [A, Z] = [236, 372]
+  const TAR = '#3d4350'
+  // Seams of tar, which the sun has drawn as wavy as handwriting.
+  const seam = (s0: number, l0: number, s1: number, l1: number, k: number) => {
+    const n = Math.max(6, Math.round(Math.hypot(s1 - s0, l1 - l0) * 1.4))
+    chalk(stage, s0, 0, (b) => {
+      b.kind = KIND.gloss
+      let old: number[] | null = null
+      for (let i = 0; i <= n; i++) {
+        const u = i / n
+        const wob = (noise2(i * 0.35, k * 5) - 0.5) * 2.2
+        const along = Math.abs(s1 - s0) > Math.abs(l1 - l0)
+        const x = l0 + (l1 - l0) * u + (along ? wob : 0)
+        const y = (s1 - s0) * u + (along ? 0 : wob)
+        const w = 0.05 + 0.06 * noise2(i * 0.8, k)
+        const now = [-1, 1].map((e) =>
+          b.vert(x + (along ? e * w : 0), y + (along ? 0 : e * w), 0, ink(TAR)),
+        )
+        if (old) {
+          b.sheet(old[0], old[1], now[1])
+          b.sheet(old[0], now[1], now[0])
+        }
+        old = now
+      }
+    })
+  }
+  for (let k = 0; k < 11; k++) {
+    const s = A + 6 + k * 11.6
+    const h = hash(k * 3.7)
+    if (k % 2) seam(s, -9.5 + h * 3, s + 2 + h * 3, 9 - h * 5, k)
+    else seam(s, -6 + h * 12, s + 15 + h * 6, -6 + h * 12 + 3 * (h - 0.5), k)
+  }
+  // Covers: one for the water and one for whoever lives below.
+  for (const [s, lat, r] of [
+    [252, -4.4, 1.15],
+    [283, 3.6, 1.15],
+    [311, -2.2, 0.8],
+    [344, 4.8, 1.15],
+  ]) {
+    const p = sampleAt(track, s)
+    const at = { x: 0, y: 0, z: 0 }
+    put(p, lat, 0.02, at)
+    prop(stage, s, at.x, at.y, at.z, p.yaw, (b, far) => {
+      const n = far ? 12 : 30
+      b.kind = KIND.steel
+      lathe(
+        b,
+        '#4a4f5a',
+        0,
+        0,
+        0,
+        [
+          [r * 1.14, 0],
+          [r * 1.12, 0.045],
+          [r * 1.02, 0.045],
+          [r * 1.01, 0.02],
+          [0, 0.02],
+        ],
+        n,
+      )
+      if (far) return
+      for (let k = 0; k < 4; k++)
+        for (let i = 0; i < 4 + k * 5; i++) {
+          const a = (i / (4 + k * 5)) * PI * 2
+          const q = r * (0.16 + k * 0.23)
+          b.box('#6a707d', cos(a) * q, 0.03, sin(a) * q, 0.16, 0.03, 0.09, {
+            y: -a,
+          })
+        }
+    })
+  }
+  // Grids by the kerb, where the water of the hose finds the drain.
+  for (const s of [246, 276, 306, 338, 362])
+    for (const side of [-1, 1]) {
+      const p = sampleAt(track, s)
+      const edge = side * ((side < 0 ? p.leftW : p.rightW) - 0.75)
+      patch(stage, s, s + 2.2, edge - 0.5, edge + 0.5, '#2b2f38', {
+        lift: 0.02,
+        far: false,
+      })
+      for (let k = 0; k < 6; k++)
+        patch(
+          stage,
+          s + 0.1 + k * 0.38,
+          s + 0.26 + k * 0.38,
+          edge - 0.5,
+          edge + 0.5,
+          '#7c828e',
+          { lift: 0.05, far: false, kind: KIND.steel },
+        )
+    }
+  // Leaves, red and gold: here autumn comes at Christmas.
+  const LEAVES = ['#c9402a', '#e0772c', '#e8b13a', '#a8322e', '#d2592a']
+  for (let i = 0; i < 260; i++) {
+    const s = A + hash(i * 1.71) * (Z - A)
+    const h = (k: number) => hash(i * 2.3 + k * 5.9)
+    const p = sampleAt(track, s)
+    const side = h(1) < 0.5 ? -1 : 1
+    const lat = side * ((side < 0 ? p.leftW : p.rightW) - 0.2 - h(2) ** 2.4 * 9)
+    chalk(
+      stage,
+      s,
+      lat,
+      (b) => {
+        b.kind = KIND.leaf
+        const c = ink(LEAVES[i % 5])
+        const r = 0.24 + h(3) * 0.2
+        const mid = b.vert(0, 0, 0.6, c)
+        const rim = Array.from({ length: 10 }, (_, k) => {
+          const a = (k / 10) * PI * 2 + PI / 2
+          const q = r * (k % 2 ? 0.42 : 1)
+          return b.vert(cos(a) * q, sin(a) * q, k % 2 ? 0.3 : 2 * h(k), c)
+        })
+        rim.forEach((v, k) => b.sheet(mid, v, rim[(k + 1) % 10]))
+      },
+      h(4) * 6.3,
+    )
+  }
+  // The youngest department of the race control.
+  const write = (
+    s: number,
+    lat: number,
+    text: string,
+    high: number,
+    c: string,
+    turn = 0,
+  ) => chalk(stage, s, lat, (b) => words(b, text, 0, 0, 0, high, c, 0.05), turn)
+  write(271, -4.2, 'KARTS', 1.9, '#ff9ccb', 0.05)
+  write(268.4, -4.2, 'THIS WAY', 1.15, '#fff2a8', 0.05)
+  write(325, 2.8, 'GO JED!', 1.7, '#9adcff', -0.06)
+  write(321, 2.8, 'BRAKES ARE', 1.05, '#ffffff', -0.06)
+  write(319.2, 2.8, 'FOR DADS', 1.05, '#ffffff', -0.06)
+  // A race track for smaller cars, with two bends too many.
+  chalk(stage, 296, 4.6, (b) => {
+    for (const [r, c] of [
+      [1, '#ffffff'],
+      [0.62, '#ffb0d6'],
+    ] as const) {
+      let old: number[] | null = null
+      for (let k = 0; k <= 60; k++) {
+        const a = (k / 60) * PI * 2
+        const q = r * (3 + 0.75 * sin(a * 3) + 0.4 * cos(a * 5))
+        const now = [q - 0.08, q + 0.08].map((e) =>
+          b.vert(cos(a) * e * 0.8, sin(a) * e * 1.25, 0, ink(c)),
+        )
+        if (old) {
+          b.sheet(old[0], old[1], now[1])
+          b.sheet(old[0], now[1], now[0])
+        }
+        old = now
+      }
+    }
+  })
+}
+
 export function* row(stage: Stage): Generator<string, void> {
   tunnel(stage)
   yield 'tunnel'
@@ -1379,6 +1803,10 @@ export function* row(stage: Stage): Generator<string, void> {
   overhead(stage)
   paving(stage)
   yield 'street'
+  asphalt(stage)
+  yield 'asphalt'
+  frontage(stage)
+  yield 'front gardens'
   lemonade(stage)
   basketball(stage)
   hoseReel(stage)
