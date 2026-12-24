@@ -1321,6 +1321,8 @@ export function stepKartPhysics(
     const wet = k.y < surface
     k.vy -= tune.gravity * pull * (wet ? tune.waterGravity * 0.4 : 1) * DT
     if (wet) k.vy *= 0.94
+    if (pull < 1 && !k.flat && k.mode === 'air')
+      hover(k, hit, steer, pull, tune)
     k.y += k.vy * DT
     if (k.flat) magLid(track, k, hit)
     k.airTicks++
@@ -1330,8 +1332,10 @@ export function stepKartPhysics(
     if ((k.mode as string) !== 'glide' && k.y <= gh + 0.08) {
       if (k.y < gh - tune.fallDrop) startRescue(gp, k, tick)
       else if (k.mode === 'air') {
-        if (!airGap(hit) && k.vy <= 0.6 + Math.max(0, slope * speedXZ(k)))
+        if (!airGap(hit) && k.vy <= 0.6 + Math.max(0, slope * speedXZ(k))) {
+          if (pull < 0.9 && k.airTicks > FLOAT) payFloat(gp, k, tick)
           landKart(gp, k, gh, slope, tick)
+        }
       } else {
         k.y = gh
         k.vy = 0
@@ -1410,6 +1414,56 @@ export function stepKartPhysics(
     k.x = k.y = k.z = 0
     startRescue(gp, k, tick)
   }
+}
+
+/** Ticks off the ground from which a leap with little gravity pays. */
+const FLOAT = 45
+
+/**
+ * With little gravity a kart hangs in the air for long, so it can be steered
+ * there: across with the stick, and up or down by leaning back or forward.
+ */
+function hover(
+  k: GpKart,
+  hit: GpHit,
+  steer: number,
+  pull: number,
+  tune: GpTune,
+) {
+  const free = 1 - pull
+  // There is time enough to turn right round by mistake.
+  const err = wrapPi(hit.sample.yaw - k.yaw)
+  if (Math.abs(err) > 0.8)
+    k.yaw = wrapPi(k.yaw + (err - Math.sign(err) * 0.8) * 0.1)
+  const push = steer * 15 * free * DT
+  k.vx += fwdX(k.yaw + Math.PI / 2) * push
+  k.vz += fwdZ(k.yaw + Math.PI / 2) * push
+  // It comes round to where its nose points.
+  const v = speedXZ(k)
+  const turn = Math.min(1, 1.7 * free * DT)
+  k.vx += (fwdX(k.yaw) * v - k.vx) * turn
+  k.vz += (fwdZ(k.yaw) * v - k.vz) * turn
+  const lean = drivePitch[k.seat]
+  const weight = tune.gravity * pull * DT
+  k.vy += lean > 0 ? lean * weight * 0.45 : lean * weight * 1.5
+  // Nobody comes down hard from up there.
+  const most = 26 * pull + 3
+  if (k.vy < -most) k.vy += (-most - k.vy) * 0.12
+}
+
+/** The longer the leap, the longer the boost. */
+function payFloat(gp: GpState, k: GpKart, tick: number) {
+  const sec = k.airTicks / HZ
+  const stunt = k.trickPending ? gp.tune.trickBoostSec : 0.25
+  applyBoost(
+    k,
+    Math.round((stunt + Math.min(1.3, (sec - 0.6) * 0.5)) * HZ),
+    gp.tune.trickBoostMul,
+    BOOST_TRICK,
+  )
+  if (k.trickPending) pushEvent(gp, tick, 'trickLand', k.seat, k.trickKind)
+  k.trickPending = false
+  pushEvent(gp, tick, 'float', k.seat, Math.round(sec * 10))
 }
 
 /** Cross the surface: splash once, and start swimming when below it. */

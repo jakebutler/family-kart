@@ -381,6 +381,7 @@ export class GpWorld {
       const l = this.surface.height(k.x - cos * 0.7, k.z - sin * 0.7, y)
       if (Number.isFinite(f - b)) pitch = Math.atan2(f - b, 2)
       if (Number.isFinite(r - l)) bank = Math.atan2(r - l, 1.4)
+      if (inBall(track, k)) y += 0.08
     } else {
       const i = segmentIndex(track, k.wrapS)
       const hit = project(track, k.x, k.y, k.z, i, track.samples[i].level)
@@ -397,8 +398,8 @@ export class GpWorld {
       y + 0.05,
       k.z,
       k.yaw,
-      (round ? 1.7 : 1.15) * size,
-      (round ? 1.7 : 1.55) * size,
+      (round ? 1.3 : 1.15) * size,
+      (round ? 1.3 : 1.55) * size,
       pitch,
       bank,
       // The sun draws the true shadow. This one is for contact, and for where

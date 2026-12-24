@@ -3,6 +3,7 @@ import { buildOf, driverOf } from '../../contracts/crew'
 import { ROLL_TICKS } from '../../gp/physics'
 import { BALL_R, BALL_SEAT } from '../../gp/rides/ball'
 import { isTrough, riseOf } from '../../gp/rides/trough'
+import { gravityAt } from '../../gp/rides/gravity'
 import { paceOf } from '../../gp/rides/mag'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart, GpSample, GpTrack } from '../../gp/types'
@@ -185,7 +186,9 @@ export function poseKart(
   if (k.mode === 'spin') yaw += (tick % 20) * 0.31
   if (k.trickKind && (k.trickPending || k.mode === 'air')) {
     // The stick picks the stunt: a spin to either side, or a backflip.
-    const u = smooth(Math.min(1, k.airTicks / 26)) * Math.PI * 2
+    // Slowly where there is little gravity and much time.
+    const long = track ? 26 / gravityAt(track, k.wrapS) : 26
+    const u = smooth(Math.min(1, k.airTicks / long)) * Math.PI * 2
     if (k.trickKind === 1) yaw -= u
     else if (k.trickKind === 2) yaw += u
     else pitch += u
