@@ -1,6 +1,11 @@
 import type { Input } from '../contracts'
 import type { Kart, Race } from '../sim'
-import { hazardContact, hazardHit, hazardPoseLap } from './hazards'
+import {
+  hazardContact,
+  hazardCueTicks,
+  hazardHit,
+  hazardPoseLap,
+} from './hazards'
 import { cornerGrip, mustBrake, nextCorner } from './corners'
 import { isMob } from './mobs'
 import { dropRide, rideMeet, stepRide } from './rides'
@@ -67,6 +72,8 @@ export const drivePitch = [0, 0, 0, 0]
 export const driveUse = [false, false, false, false]
 /** The driver, not steering help, is on the brake. */
 export const ownBrake = [false, false, false, false]
+/** A kart that waits for a train stands this far from the middle of it. */
+const RAILS = 4
 const driveHelp = [false, false, false, false]
 const hazardSlow = [1, 1, 1, 1]
 const hazardGrip = [1, 1, 1, 1]
@@ -514,6 +521,37 @@ function easeSteer(
   return Math.max(-1, Math.min(1, steer + pull * free * gp.tune.helpSteer))
 }
 
+/**
+ * How fast steering help lets a kart roll towards a level crossing, so that it
+ * comes to rest in front of the rails and not on them. Whoever still gets over
+ * before the train, or can no longer stop, just drives on.
+ */
+function forTrain(
+  track: GpTrack,
+  gp: GpState,
+  k: GpKart,
+  hit: GpHit,
+  hazards: GpHazardPose[],
+) {
+  if (k.mode !== 'ground' || k.carry || k.starTicks > 60) return Infinity
+  for (let i = 0; i < hazards.length; i++) {
+    const h = hazards[i]
+    if (h.kind !== 'train' || !(h.cue || h.active)) continue
+    const gap = h.s! - hit.s
+    if (gap <= 0 || gap >= 30 || k.y >= h.y + 2) continue
+    const v = speedXZ(k)
+    const room = gap - RAILS
+    if (h.cue) {
+      const def = track.hazards.find((d) => d.id === h.id)!
+      const left = ((1 - h.warn) * hazardCueTicks(def, gp.klass)) / HZ
+      if (left > (gap + RAILS) / Math.max(v, 12) + 0.6) continue
+      if (v > 6 && room < (v * v) / 60) continue
+    }
+    return Math.sqrt(44 * Math.max(0, room))
+  }
+  return Infinity
+}
+
 export function fillDrive(
   track: GpTrack,
   gp: GpState,
@@ -542,16 +580,15 @@ export function fillDrive(
   if (help && k.ride === undefined) {
     const lend = gp.klass === 'picnic' ? easeSteer : helpSteer
     steer = lend(track, gp, k, hit, steer)
-    if (hazards && k.mode === 'ground')
-      for (let i = 0; i < hazards.length; i++) {
-        const h = hazards[i]
-        if (h.kind !== 'train' || !(h.cue || h.active)) continue
-        const gap = h.s! - hit.s
-        if (gap > 0 && gap < 20 && k.y < h.y + 2) {
-          gas = false
-          if (gap < 13) brake = speedXZ(k) > 1.5
-        }
-      }
+    const safe = hazards ? forTrain(track, gp, k, hit, hazards) : Infinity
+    if (safe < Infinity) {
+      const v = k.vx * fwdX(k.yaw) + k.vz * fwdZ(k.yaw)
+      brake = v > safe && v > 0.6
+      gas = gas && v < safe * 0.6
+      if (safe < 1 && Math.abs(v) <= 0.6) k.vx = k.vz = 0
+      // Nobody is lost who waits for a train.
+      k.lostTicks = 0
+    }
     // It also slows for bends that this level makes too tight to take flat.
     if (mustBrake(track, gp, k, 0.86)) {
       gas = false

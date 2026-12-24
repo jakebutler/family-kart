@@ -263,6 +263,7 @@ function fillTrain(c: Cycle, def: GpHazardDef, pose: GpHazardPose) {
   const cueTicks = hazardCueTicks(def, c.klass)
   const activeTicks = 210 + (cars - 3) * 36
   windowOf(phaseTick, period, cueTicks, activeTicks)
+  pose.warn = win.warn
   const park = parkLat(-1, pose.halfLength + 2.4)
   let lat = park
   pose.trainOffset = 0

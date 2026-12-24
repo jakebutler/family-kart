@@ -7,6 +7,7 @@ import * as gp from '../packages/gp'
 import { tailOf } from '../packages/gp/physics'
 import { blowTailwind } from '../packages/gp/together'
 import { createRace } from '../packages/sim'
+import { drive, put, startAt } from './gp-drive'
 
 afterEach(() => gp.setGpTrack(null))
 
@@ -144,6 +145,28 @@ describe('steering help', () => {
   it('gets whoever rolls back along a wall away from it', () => {
     expect(turned(true, true)).toBeLessThan(0.9)
     expect(turned(false, true)).toBeGreaterThan(0.9)
+  })
+
+  it('stops in front of a train, never on the rails, and then drives on', () => {
+    const falls = gp.compileTrack(gp.COURSES.falls)
+    const rails = falls.hazards.find((h) => h.kind === 'train')!
+    // The train comes at the end of its period, 210 ticks long.
+    const comes = rails.periodTicks * 2 - 210
+    for (const early of [30, 60, 90, 120, 240])
+      for (const v of [18, 24, 30]) {
+        const race = startAt(falls, comes - early, {
+          klass: 'picnic',
+          assists: [true, true, true, true],
+        })
+        const k = race.gp!.karts[0]
+        put(falls, k, 30, 0, v)
+        const events = drive(race, 480, { gas: true }, () => {
+          if (Math.abs(k.wrapS - rails.s) < 2.7)
+            expect(Math.hypot(k.vx, k.vz)).toBeGreaterThan(3)
+        })
+        expect(events.map((e) => e.kind)).not.toContain('crash')
+        expect(k.wrapS).toBeGreaterThan(rails.s + 5)
+      }
   })
 })
 
