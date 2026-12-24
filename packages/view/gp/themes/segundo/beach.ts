@@ -1421,27 +1421,83 @@ function target(stage: Stage) {
             return b.vert(q.x, q.y, q.z, ink(color))
           },
         )
-        b.idx.push(v[0], v[2], v[1], v[1], v[2], v[3])
+        b.quad(v[2], v[0], v[3], v[1])
       }
       b.kind = KIND.plain
     })
+  // Beside it two towels as long as a runway, with a fringe at both ends.
+  for (const side of [-1, 1]) {
+    const tones = side < 0 ? ['#1fa7a0', '#fffaf0'] : ['#ff7a2f', '#fffaf0']
+    const wide = Array.from({ length: 8 }, (_, i): [number, number] => [
+      side * 10.2 - 2.1 + i * 0.6,
+      0.05,
+    ])
+    loft(stage, DOWN + 1, DOWN + 23, 1, wide, (i, k) => ({
+      color:
+        k === 0 || k === 21
+          ? tones[1]
+          : k === 2 || k === 19
+            ? '#ffc42e'
+            : tones[i % 2],
+      kind: KIND.fabric,
+      shade: k === 0 || k === 21 ? 0.86 : 1,
+    }))
+  }
   // The line that the last wave left.
   loft(
     stage,
     DOWN + 2,
     S.beach - 2,
-    2,
-    [
-      [6.5, 0.03],
-      [6.9, 0.04],
-    ],
-    (i) => (i % 5 ? { color: '#fffdf4' } : null),
+    1,
+    (s) => {
+      const lat = 12.6 + Math.sin(s * 0.31) * 0.5 + Math.sin(s * 0.83) * 0.22
+      return [
+        [lat, 0.05],
+        [lat + 0.32 + Math.sin(s * 1.7) * 0.12, 0.05],
+      ]
+    },
+    () => ({ color: '#fffdf4', kind: KIND.foam }),
   )
+}
+
+/** Where the road begins, a bank of sand runs down to the shore. */
+function bank(stage: Stage) {
+  const s = S.fall[1] - 8
+  const p = across(stage, s, 0)
+  const { leftW, rightW } = p.p
+  const bed = bedOf(stage)
+  const flat = Math.hypot(p.p.tx, p.p.tz)
+  const [tx, tz] = [p.p.tx / flat, p.p.tz / flat]
+  const [cols, rows] = [14, 6]
+  stage.plot.both(s + 1, (b) => {
+    b.kind = KIND.sand
+    const v: number[] = []
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const u = i / cols
+        const back = (j / rows) * (9 + 2.4 * noise2(i * 0.6, 3))
+        // Wider at the foot, as sand lies.
+        const lat = (u * (leftW + rightW) - leftW) * (1 + back * 0.02)
+        const x = p.x - p.p.nx * lat - tx * back
+        const z = p.z - p.p.nz * lat - tz * back
+        const drop = (j / rows) ** 1.4
+        const y = p.y + 0.01 + (bed(x, z) - 0.25 - p.y) * drop
+        v.push(b.vert(x, y, z, ink('#e2c48c'), 1 - 0.12 * drop))
+      }
+    const row = cols + 1
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const a = j * row + i
+        b.quad(v[a + row], v[a + row + 1], v[a], v[a + 1])
+      }
+    b.kind = KIND.plain
+  })
 }
 
 export function* beach(stage: Stage) {
   fires.length = 0
   target(stage)
+  bank(stage)
   yield 'target'
   yield* strand(stage)
   yield* dunes(stage)
