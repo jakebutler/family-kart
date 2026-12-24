@@ -221,7 +221,8 @@ export function buildFx(
           vx * 0.5,
           vz * 0.5,
         )
-        if (e.a > 6) wave(x, y + 1.6, z, 3.6, 3.4, '#ffd08a', 0.25, SHELL.bubble)
+        if (e.a > 6)
+          wave(x, y + 1.6, z, 3.6, 3.4, '#ffd08a', 0.25, SHELL.bubble)
         break
       case 'smash':
         motes.burst(CHIPS, 14, x, y + 0.9, z, 6, 6, vx * 0.7, vz * 0.7)

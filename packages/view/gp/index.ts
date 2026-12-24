@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { crew } from '../../contracts/crew'
+import { inBall } from '../../gp/rides/ball'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { initGp } from '../../gp/race'
@@ -288,7 +289,7 @@ export class GpWorld {
       if (!view) continue
       view.cheer = cheerOf(race, k.seat)
       view.glance = this.attention.of(k.seat)
-      poseKart(view, k, race.tick, t, dt, this.surface)
+      poseKart(view, k, race.tick, t, dt, this.surface, this.track)
       this.decals.owner = k.seat
       this.shadow(k)
       this.beam(k, view)
@@ -305,7 +306,8 @@ export class GpWorld {
     )
     if (fresh) this.struck.clear()
     for (const e of gp.recent ?? gp.events)
-      if (e.kind === 'flipper' || e.kind === 'bumper') this.struck.set(e.b, e.tick)
+      if (e.kind === 'flipper' || e.kind === 'bumper')
+        this.struck.set(e.b, e.tick)
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,
@@ -388,6 +390,7 @@ export class GpWorld {
       if (k.y > 0 && poolAt(track, hit.s)) y = Math.max(y, 0.04)
     }
     const high = Math.max(0, k.y - y)
+    const round = inBall(track, k)
     const size = 1 + high * 0.05
     this.decals.add(
       DECAL.shadow,
@@ -395,8 +398,8 @@ export class GpWorld {
       y + 0.05,
       k.z,
       k.yaw,
-      1.15 * size,
-      1.55 * size,
+      (round ? 1.7 : 1.15) * size,
+      (round ? 1.7 : 1.55) * size,
       pitch,
       bank,
       // The sun draws the true shadow. This one is for contact, and for where

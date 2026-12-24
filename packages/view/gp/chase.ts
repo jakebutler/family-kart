@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { ceilingAt, groundHeight, project, segmentIndex } from '../../gp/track'
+import { gravityAt } from '../../gp/rides/gravity'
 import type { GpKart, GpTrack, GpTune } from '../../gp/types'
 import { poolAt, reach } from './land'
 import { clamp } from './mesh'
@@ -19,6 +20,10 @@ export type ChaseState = {
   shake: number
   glideBlend: number
   waterBlend: number
+  /** In a ball; in flight out of a cannon; afloat with little gravity. */
+  ballBlend: number
+  shotBlend: number
+  spaceBlend: number
   /** The lens follows the kart under the surface. */
   diving: boolean
   ready: boolean
@@ -36,6 +41,9 @@ export function blankChase(): ChaseState {
     shake: 0,
     glideBlend: 0,
     waterBlend: 0,
+    ballBlend: 0,
+    shotBlend: 0,
+    spaceBlend: 0,
     diving: false,
     ready: false,
   }
@@ -93,12 +101,24 @@ export function frameChase(
     toward(tune.camWaterBlend * 0.4)
   const glide = state.glideBlend
   const water = state.waterBlend
+  const ride = k.ride === undefined ? undefined : track.rides?.[k.ride]
+  const flown = k.rideU ?? 0
+  const shotNow = ride?.kind === 'cannon' && flown > 0 && flown < 0.88
+  state.ballBlend +=
+    ((ride?.kind === 'ball' ? 1 : 0) - state.ballBlend) * toward(0.35)
+  state.shotBlend +=
+    ((shotNow ? 1 : 0) - state.shotBlend) * toward(shotNow ? 0.3 : 0.45)
+  const afloat = k.mode === 'air' && gravityAt(track, k.wrapS) < 0.75
+  state.spaceBlend += ((afloat ? 1 : 0) - state.spaceBlend) * toward(0.5)
+  const { ballBlend: ball, shotBlend: shot, spaceBlend: space } = state
 
   const targetYaw = k.yaw
   state.yaw += wrapPi(targetYaw - state.yaw) * toward(tune.camYawLag)
-  state.x += (k.x - state.x) * Math.min(1, dt * 11)
-  state.y += (k.y - state.y) * Math.min(1, dt * 11)
-  state.z += (k.z - state.z) * Math.min(1, dt * 11)
+  // Out of a cannon a kart runs away from the lens, but not far.
+  const follow = Math.min(1, dt * (11 + Math.max(0, v - 40) * 0.22))
+  state.x += (k.x - state.x) * follow
+  state.y += (k.y - state.y) * follow
+  state.z += (k.z - state.z) * follow
   const slope = k.mode === 'spin' || k.trickPending ? state.slope : k.pitch
   state.slope += (clamp(slope, -0.6, 0.5) - state.slope) * toward(0.22)
   if (k.groundedTicks === 1) state.dip = tune.camLandDip
@@ -109,11 +129,17 @@ export function frameChase(
   const shake = reduced ? 0 : state.shake * 0.9
 
   const dist =
-    tune.camDistBase + tune.camDistSpeed * u + glide * tune.camGlideDist
+    tune.camDistBase +
+    tune.camDistSpeed * u +
+    glide * tune.camGlideDist +
+    ball * 3.4 +
+    shot * 2.2 +
+    space * 2.4
   let height = tune.camHeight + glide * tune.camGlideHeight
+  height += ball * 2.4 + shot * 1.1 + space * 0.7
   height += (tune.camWaterHeight - height) * water
   // Climbing and diving tilt the view, more so off the ground.
-  const tilt = 0.5 + 0.35 * Math.max(glide, water)
+  const tilt = 0.5 + 0.35 * Math.max(glide, water, shot * 0.8)
   const rise = Math.sin(state.slope) * tilt
   const fx = Math.sin(state.yaw)
   const fz = -Math.cos(state.yaw)
@@ -161,9 +187,9 @@ export function frameChase(
   )
   if (!reduced) {
     // Lean with the kart: a little on the road, more in the air.
-    const most = 0.025 + 0.085 * glide + 0.05 * water
+    const most = 0.025 + 0.085 * glide + 0.05 * water + 0.07 * shot
     const lean = clamp(
-      k.yawRate * (0.01 + 0.055 * glide + 0.03 * water),
+      k.yawRate * (0.01 + 0.055 * glide + 0.03 * water + 0.05 * shot),
       -most,
       most,
     )
@@ -173,6 +199,8 @@ export function frameChase(
   if (k.boostTicks > 0) fov += tune.camFovBoost
   if (k.starTicks > 0) fov += tune.camFovStar
   fov += glide * tune.camGlideFov + water * 3.6
+  // The lens opens as the gun goes off and closes on the way down.
+  if (!reduced) fov += shot * (6 + 13 * Math.max(0, 1 - flown * 1.4))
   state.fov += (fov - state.fov) * Math.min(1, dt * 8)
   cam.fov = state.fov
   cam.aspect = aspect
@@ -208,6 +236,9 @@ export function frameGrid(
   state.shake = 0
   state.glideBlend = 0
   state.waterBlend = 0
+  state.ballBlend = 0
+  state.shotBlend = 0
+  state.spaceBlend = 0
   state.slope = k.pitch
   state.diving = false
   state.ready = true

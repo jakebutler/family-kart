@@ -112,7 +112,11 @@ const plainGoal = (g: GpGoal) => {
   post(-half - 0.1, tall, 0, half + 0.1, tall, 0)
   const cord = '#e8eef6'
   const back = -deep
-  for (let x = -half; x <= half + 0.01; x += g.wide / Math.round(g.wide / 0.6)) {
+  for (
+    let x = -half;
+    x <= half + 0.01;
+    x += g.wide / Math.round(g.wide / 0.6)
+  ) {
     post(x, tall, 0, x, tall * 0.94, back * 0.5, 0.022, cord)
     post(x, tall * 0.94, back * 0.5, x, 0, back, 0.022, cord)
   }
@@ -175,7 +179,9 @@ function peel(side: T.Side, color: string) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.86, 0.55), max(seam * 0.85, rim * rim * 0.25));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.48, 0.14), cap * step(0.0, skin.y));
         float body = ${inner ? '0.2' : '0.07'} + pulp * 0.05 + 0.75 * pow(rim, 2.2);
-        diffuseColor.a = clamp(max(body, max(seam * ${inner ? '0.7' : '0.5'}, cap * 0.9)), 0.0, 0.93);`,
+        diffuseColor.a = clamp(max(body, max(seam * ${inner ? '0.7' : '0.5'}, cap * 0.9)), 0.0, 0.93);
+        // One that rolls up to the lens must not fill the picture.
+        diffuseColor.a *= smoothstep(3.0, 7.5, length(vViewPosition));`,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -185,7 +191,7 @@ function peel(side: T.Side, color: string) {
             : `vec3 up = normalize((viewMatrix * vec4(-0.35, 0.8, 0.35, 0.0)).xyz);
         float shine = pow(max(0.0, dot(reflect(-normalize(vViewPosition), normalize(vNormal)), up)), 60.0);
         outgoingLight += vec3(shine);
-        diffuseColor.a = max(diffuseColor.a, shine * 0.95);`
+        diffuseColor.a = max(diffuseColor.a, shine * 0.95 * smoothstep(3.0, 7.5, length(vViewPosition)));`
         }
         #include <opaque_fragment>`,
       )
@@ -287,10 +293,7 @@ export function buildToys(
       const k = key(d)
       let f = found.get(k)
       if (!f)
-        found.set(
-          k,
-          (f = flock(make(d), list.length, radius(d), clear, reach)),
-        )
+        found.set(k, (f = flock(make(d), list.length, radius(d), clear, reach)))
       return f
     })
   }
@@ -501,5 +504,6 @@ export function ballHeart(track: GpTrack, k: GpKart, to = out) {
     p.nz * slope - p.tz * climb,
   ).normalize()
   if (k.mode !== 'ground') to.lerp(UP, 0.5).normalize()
-  return to.multiplyScalar(BALL_R).add(axis.set(k.x, k.y, k.z))
+  to.multiplyScalar(BALL_R)
+  return to.set(to.x + k.x, to.y + k.y, to.z + k.z)
 }

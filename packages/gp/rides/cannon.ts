@@ -103,7 +103,12 @@ function step(ctx: Ctx): boolean {
   const was = flightAt(c, Math.max(0, t - 1 / all))
   k.rideU = u
 
-  k.rideV = (k.rideV ?? 0) + (ctx.steer * AIM - (k.rideV ?? 0)) * 0.11
+  let steer = ctx.steer
+  if (ctx.help) {
+    const next = c.rings?.find((r) => r[0] > u)
+    if (next) steer += toLane(k, next[1]) * (1 - Math.abs(steer)) * 0.6
+  }
+  k.rideV = (k.rideV ?? 0) + (steer * AIM - (k.rideV ?? 0)) * 0.11
   if (flown < 0) k.rideV = 0
   // Up to the lane that it left from at first, then wherever there is road.
   const wide = room(track, c, u)
@@ -114,7 +119,8 @@ function step(ctx: Ctx): boolean {
   }
   k.rideLat = lat
 
-  const s = flightStation(c, u)
+  // The last step lands it just beyond the end.
+  const s = flightStation(c, u) + (t >= 1 ? 0.5 : 0)
   const y = flightHeight(track, c, u, lat)
   at(track, s, lat, spot)
   const ox = k.x
@@ -148,6 +154,12 @@ function step(ctx: Ctx): boolean {
   return true
 }
 
+/** Where to hold the stick for a lane of the flight. */
+function toLane(k: GpKart, lat: number) {
+  const pull = (lat - (k.rideLat ?? 0)) * 0.5 - (k.rideV ?? 0) * 0.12
+  return Math.max(-1, Math.min(1, pull))
+}
+
 /** Each ring on the way makes the boost after the landing longer. */
 function rings(
   gp: GpState,
@@ -175,8 +187,9 @@ function rings(
 function exit({ track, gp, k, ride: c, hit, tick }: Ctx) {
   if (k.mode === 'rescue') return
   const lat = k.rideLat ?? 0
-  at(track, c.s1, lat, spot)
-  hitAt(track, c.s1, lat, hit)
+  const s = Math.max(c.s1, hit.s)
+  at(track, s, lat, spot)
+  hitAt(track, s, lat, hit)
   k.x = spot.x
   k.y = spot.y
   k.z = spot.z
@@ -223,13 +236,11 @@ function meet(
 /** Computer drivers fly through the rings, some of them more surely. */
 function bot(_race: Race, { k, ride }: Ctx, input: Input, skill: string) {
   const u = k.rideU ?? 0
-  const lat = k.rideLat ?? 0
   const next = ride.rings?.find((r) => r[0] > u)
   const spread = skill === 'hard' ? 1 : skill === 'easy' ? 4 : 2.4
   const own = (((k.seat * 5 + k.lap * 3) % 7) / 3 - 1) * spread
   const want = (next ? next[1] : 0) + own
-  const pull = (want - lat) * 0.5 - (k.rideV ?? 0) * 0.12
-  input.steer = Math.max(-1, Math.min(1, pull))
+  input.steer = toLane(k, want)
   input.brake = false
 }
 

@@ -191,6 +191,16 @@ function kick(
   k.z += c.nz * (c.overlap + 0.04)
   const into = k.vx * c.nx + k.vz * c.nz
   const road = onRoad(k)
+  if (k.kickedBy === p.id && tick - k.kickedAt! < 12) {
+    // Still on its way round it.
+    const { sample } = hitOf(k.seat)
+    const by = Math.sign(road.vr) * 0.16
+    k.x -= sample.nx * by
+    k.z -= sample.nz * by
+    return
+  }
+  k.kickedBy = p.id
+  k.kickedAt = tick
   const hard = p.power + Math.max(0, -into) * 0.75
   const was = road.vf
   let vf = was + road.ahead(c.nx, c.nz) * (hard - Math.min(0, into))

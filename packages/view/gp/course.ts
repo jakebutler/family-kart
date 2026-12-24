@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { keyed } from '../../gp/track'
+import { isTrough, riseOf } from '../../gp/rides/trough'
 import type { GpBlock, GpDeck, GpSample, GpTrack } from '../../gp/types'
 import { type Land, reach, rocky } from './land'
 import { lit } from './light'
@@ -24,6 +25,7 @@ const D = { x: 0, y: 0, z: 0 }
 export function put(p: GpSample, lat: number, lift: number, o: V3) {
   o.x = p.x - p.nx * lat
   o.y = p.y - p.ny * lat + lift
+  if (p.lipL || p.lipR) o.y += riseOf(p, lat)
   o.z = p.z - p.nz * lat
   return o
 }
@@ -74,6 +76,15 @@ export function cell(
 }
 
 const LANES = [-1, -0.62, -0.3, 0.3, 0.62, 1]
+/** Into how many strips each lane is cut where the road curves up. */
+const CURVE = [4, 3, 2, 3, 4]
+/** The same from afar, from the middle to the edge. */
+const WHOLE = [[0, 1]]
+const HOLLOW = [
+  [0, 0.5],
+  [0.5, 0.8],
+  [0.8, 1],
+]
 
 /** Paint that is meant to have an edge, against tones of one surface. */
 const NATURAL: readonly number[] = [
@@ -169,6 +180,24 @@ function paints(track: GpTrack, looks: readonly Look[]) {
   }
 }
 
+/** The outer sides of a flume, down to the ground it stands on. */
+function skirts(bag: Bag, a: GpSample, b: GpSample, l: Look) {
+  for (const side of [-1, 1]) {
+    const c = ink(l.shoulder(a, side))
+    const v = [a, b].flatMap((p) => {
+      const lat = side * (reach(p, side) + 0.12)
+      put(p, lat, 0.04, A)
+      const low = Math.min(A.y - 0.3, p.y - p.ny * lat - 0.5)
+      return [
+        bag.vert(A.x, A.y, A.z, c, 0.92),
+        bag.vert(A.x, low, A.z, c, 0.62),
+      ]
+    })
+    if (side < 0) bag.quad(v[1], v[0], v[3], v[2])
+    else bag.quad(v[0], v[1], v[2], v[3])
+  }
+}
+
 function* road(
   { track, land, plot }: Stage,
   theme: Theme,
@@ -195,27 +224,34 @@ function* road(
     near.wet = wet
     near.glow = far.glow = l.glow ?? 0
     const w = (p: GpSample, u: number) => u * (u < 0 ? p.leftW : p.rightW)
+    const hollow = isTrough(a) || isTrough(b)
     for (let k = 0; k + 1 < LANES.length; k++) {
       const u0 = LANES[k]
       const u1 = LANES[k + 1]
       const [c0, c1] = paint.cell(i, k)
-      cell(
-        near,
-        a,
-        b,
-        w(a, u0),
-        w(a, u1),
-        w(b, u0),
-        w(b, u1),
-        0,
-        0,
-        c0,
-        land,
-        1,
-        c1,
-        false,
-      )
+      const cuts = hollow ? CURVE[k] : 1
+      for (let j = 0; j < cuts; j++) {
+        const from = u0 + ((u1 - u0) * j) / cuts
+        const to = u0 + ((u1 - u0) * (j + 1)) / cuts
+        cell(
+          near,
+          a,
+          b,
+          w(a, from),
+          w(a, to),
+          w(b, from),
+          w(b, to),
+          0,
+          0,
+          c0,
+          land,
+          1,
+          c1,
+          false,
+        )
+      }
     }
+    if (hollow) skirts(near, a, b, l)
     const kerbs = [l.kerb(a, -1), l.kerb(a, 1)]
     for (const side of [-1, 1]) {
       const kerb = kerbs[side < 0 ? 0 : 1]
@@ -263,8 +299,41 @@ function* road(
       const lane = side < 0 ? 1 : 3
       const [c0] = paint.cell(i, lane)
       const [, c1] = paint.cell((i + 1) % n, lane)
-      if (side < 0) cell(far, a, c, ea, 0, ec, 0, 0, 0, c0, land, 1, c1, false)
-      else cell(far, a, c, 0, ea, 0, ec, 0, 0, c0, land, 1, c1, false)
+      for (const [u0, u1] of hollow ? HOLLOW : WHOLE)
+        if (side < 0)
+          cell(
+            far,
+            a,
+            c,
+            ea * u1,
+            ea * u0,
+            ec * u1,
+            ec * u0,
+            0,
+            0,
+            c0,
+            land,
+            1,
+            c1,
+            false,
+          )
+        else
+          cell(
+            far,
+            a,
+            c,
+            ea * u0,
+            ea * u1,
+            ec * u0,
+            ec * u1,
+            0,
+            0,
+            c0,
+            land,
+            1,
+            c1,
+            false,
+          )
       const oa = side * reach(a, side)
       const oc = side * reach(c, side)
       const edge = kerbs[0] ?? l.shoulder(a, side)
