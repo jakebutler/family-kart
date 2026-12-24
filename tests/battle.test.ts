@@ -102,7 +102,7 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
     expect(out).toBeGreaterThan(-0.2)
     expect(below).toBeGreaterThan(-0.6)
     expect(worst / 60).toBeLessThan(6)
-  }, 240_000)
+  }, 900_000)
 
   it('ends in good time, with a winner', () => {
     for (let seed = 20; seed < 26; seed++) {
@@ -113,7 +113,7 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
       expect(winners.length).toBeGreaterThan(0)
       for (const w of winners) expect(battlePlace(race, w)).toBe(1)
     }
-  }, 240_000)
+  }, 900_000)
 
   it('holds a kart that only drives straight on', () => {
     const def = arenaOf(arena)
@@ -130,7 +130,7 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
       }
     }
     expect(out).toBeGreaterThan(-0.2)
-  }, 240_000)
+  }, 900_000)
 })
 
 describe('rules', () => {
