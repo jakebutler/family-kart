@@ -4,7 +4,7 @@ import type { Theme } from '../../theme'
 import { SEGUNDO as S } from '../../../../gp/courses/segundo'
 import { clamp, ease } from '../../mesh'
 
-/** Marine haze that burns off, a long gold evening, then a night flight. */
+/** Marine haze that burns off, a violet dusk, then a night flight. */
 const laps: LapSky[] = [
   {
     ...SKIES.noon,
@@ -24,19 +24,22 @@ const laps: LapSky[] = [
   },
   {
     ...SKIES.sunset,
-    zenith: '#4a5fb0',
-    horizon: '#ffca7e',
-    fog: '#f6bd86',
-    near: 70,
-    far: 320,
-    sun: '#ffbe6a',
-    hemiSky: '#ffdfc4',
-    hemiGround: '#a4766a',
+    zenith: '#343c98',
+    horizon: '#ff9d86',
+    fog: '#bd8bb0',
+    near: 100,
+    far: 420,
+    cloud: '#f48fa2',
+    cover: 0.44,
+    sun: '#ff9560',
+    sunPower: 2.1,
+    hemiSky: '#b9aef4',
+    hemiGround: '#8f6a96',
+    hemiPower: 1.7,
     // Straight ahead as karts leave the runway, and low over the sea.
     at: [252, 13],
-    cloud: '#ffb48c',
-    cover: 0.44,
-    night: 0.25,
+    night: 0.62,
+    dust: 0.4,
   },
   {
     ...SKIES.night,
@@ -55,6 +58,23 @@ const laps: LapSky[] = [
     dust: 0.35,
   },
 ]
+
+/** The evening before that dusk. */
+const gold: Partial<LapSky> = {
+  zenith: '#4a5fb0',
+  horizon: '#ffca7e',
+  fog: '#f6bd86',
+  near: 70,
+  far: 320,
+  cloud: '#ffb48c',
+  sun: '#ffbe6a',
+  sunPower: 2.7,
+  hemiSky: '#ffdfc4',
+  hemiGround: '#a4766a',
+  hemiPower: 1.6,
+  night: 0.25,
+  dust: 1,
+}
 
 /** Space is black, the sun is white, and the Earth shines up from below. */
 const space = (lap: number): Partial<LapSky> => ({
@@ -95,7 +115,7 @@ const space = (lap: number): Partial<LapSky> => ({
       sunPower: 1.6,
       hemiSky: '#6a5aa8',
       hemiGround: '#5a7ad0',
-      hemiPower: 0.9,
+      hemiPower: 1.1,
       night: 1,
       gain: '#fff4f0',
     },
@@ -113,7 +133,7 @@ const thick = (y: number) => 1 - ease(6, 19, Math.abs(y - DECK))
 const cloud = (lap: number): Partial<LapSky> => ({
   near: 26,
   far: 70,
-  fog: ['#dfeaf6', '#f6c6ac', '#4a5a9c'][clamp(lap, 1, 3) - 1],
+  fog: ['#dfeaf6', '#efb4b4', '#4a5a9c'][clamp(lap, 1, 3) - 1],
 })
 
 /**
@@ -167,6 +187,15 @@ const places: NonNullable<Theme['sky']['places']> = [
       lamps: 1,
     },
   },
+  // The second lap leaves in a long gold evening. The sun has all but gone by
+  // the time it comes home. It turns to gold little by little after the start,
+  // so that the third lap can go from dusk to night there.
+  {
+    s0: 0,
+    s1: S.fall[0],
+    air: (lap) => (lap === 2 ? gold : {}),
+    share: (s: number) => (s < S.fall[0] ? ease(0, 150, s) : 0),
+  },
   // The higher one flies, the farther one sees.
   {
     s0: S.launch[0],
@@ -194,12 +223,13 @@ const places: NonNullable<Theme['sky']['places']> = [
     air: cloud,
     share: (_s: number, y: number) => thick(y),
   },
-  // From above the cloud no water shows but what the sky paints.
+  // From above the cloud no water shows but what the sky paints. It comes back
+  // once the air is clear enough for it not to look like a wall.
   {
     s0: S.launch[0],
     s1: S.fall[1],
     air: {},
-    share: (_s: number, y: number) => (y > DECK ? 1 : 0),
+    share: (_s: number, y: number) => (y > DECK - 13 ? 1 : 0),
     dry: true,
   },
 ]
@@ -234,18 +264,19 @@ const ground = `
   float hill = head * (0.052 + 0.014 * peak(az, 70.0, 4.0));
   if (d.y < hill)
     col = mix(uFog, mix(uZenith * 0.5 + vec3(0.05, 0.12, 0.05), uHorizon, 0.3), smoothstep(-0.02, 0.05, d.y) * 0.85);
-  // Down town.
+  // Down town. From high up it lies a little below the horizon.
   float mid = abs(mod(deg - 74.0 + 540.0, 360.0) - 180.0);
-  if (mid < 26.0 && d.y < 0.2) {
+  float foot = d.y + min(0.03, uEye.y * 0.0001);
+  if (mid < 26.0 && d.y < 0.2 && foot > -0.004) {
     float lot = floor(deg / 1.15);
     float r = fract(sin(lot * 12.9898) * 43758.5);
     float tall = (0.02 + 0.1 * r * r) * smoothstep(26.0, 6.0, mid) + 0.012;
     float gap = step(0.08 + 0.2 * fract(r * 7.0), fract(deg / 1.15));
-    if (d.y < tall * gap) {
+    if (foot < tall * gap) {
       vec3 wall = mix(uZenith * 0.6 + vec3(0.1, 0.09, 0.1), uHorizon, 0.42 + 0.2 * r);
-      col = mix(uFog, wall, 0.25 + 0.6 * smoothstep(-0.01, 0.07, d.y));
-      vec2 pane = vec2(fract(deg * 5.0), fract(d.y * 170.0));
-      float on = step(0.45, fract(sin(floor(deg * 5.0) * 7.1 + floor(d.y * 170.0) * 31.7) * 4375.5));
+      col = mix(uFog, wall, 0.25 + 0.6 * smoothstep(-0.01, 0.07, foot));
+      vec2 pane = vec2(fract(deg * 5.0), fract(foot * 170.0));
+      float on = step(0.45, fract(sin(floor(deg * 5.0) * 7.1 + floor(foot * 170.0) * 31.7) * 4375.5));
       col += vec3(1.0, 0.76, 0.4) * uNight * on * step(0.3, pane.x) * step(0.4, pane.y) * 1.1;
     }
   }
@@ -328,9 +359,8 @@ const orbit = `
       float fronts = texture2D(uNoise, p * vec2(1.1, 1.9) + 0.3).r - 0.5
         + 0.5 * (texture2D(uNoise, p * vec2(3.1, 4.6) + 0.7).g - 0.5);
       vec2 up_ = low.xz * 0.004;
-      float heap = texture(uSkin, vec3(p * 5.0 + wind, CLOUD)).r - 0.5
-        + 0.5 * (texture(uSkin, vec3(p * 17.0 + wind, CLOUD)).r - 0.5)
-        + 0.07 * (texture(uSkin, vec3(p * 53.0, CLOUD)).g - 0.45);
+      float heap = texture(uSkin, vec3(p * 5.0 + wind, CLOUD), 1.6).r - 0.5
+        + 0.5 * (texture(uSkin, vec3(p * 17.0 + wind, CLOUD), 2.6).r - 0.5);
       float cloud = smoothstep(0.1, 0.5, fronts * 1.25 + heap);
       float heap2 = texture(uSkin, vec3((p + up_) * 5.0 + wind, CLOUD)).r - 0.5
         + 0.5 * (texture(uSkin, vec3((p + up_) * 17.0 + wind, CLOUD)).r - 0.5);
@@ -391,7 +421,8 @@ const orbit = `
     float dark_ = smoothstep(0.15, 0.95, uPlace + 1.1 * over_ * uPlace * (1.0 - uPlace));
     col = mix(col, sky, d.y < 0.0 ? smoothstep(0.1, 0.5, uPlace) : dark_);
     float way_ = smoothstep(0.05, 0.4, uPlace) * smoothstep(1.0, 0.62, uPlace);
-    col += vec3(0.24, 0.1, 0.5) * way_ * exp(-over_ * 2.4) * (0.35 + 0.65 * day);
+    // Below there is the bay, which stays as blue as it was.
+    col += vec3(0.24, 0.1, 0.5) * way_ * exp(-over_ * 2.4) * (0.35 + 0.65 * day) * smoothstep(-0.2, 0.02, d.y);
     // A deck of cloud, which closes as one gets near. Through its holes one
     // sees whatever lies behind it, and in the middle of it nothing but wisps.
     float off_ = uEye.y - ${DECK.toFixed(1)};
@@ -399,7 +430,7 @@ const orbit = `
     if (deep_ < 96.0) {
       float shut = 1.0 - smoothstep(5.0, 30.0, deep_);
       vec3 lit0 = uCloud * (1.06 - 0.12 * uNight);
-      vec3 dim0 = mix(uCloud * 0.6, uHorizon, 0.3);
+      vec3 dim0 = mix(uCloud * 0.56, mix(uZenith, uHorizon, 0.45), 0.4);
       if (off_ * d.y < 0.0) {
         float way0 = min(3000.0, -off_ / d.y);
         vec2 q = uEye.xz + d.xz * way0;
@@ -415,16 +446,18 @@ const orbit = `
         col = mix(col, mix(dim0, lit0, lit1), body0 * max(0.0, 1.0 - gone) * 0.97);
       }
       // Wisps that rush past, and on the last night a flash of light in them.
-      float core = 1.0 - smoothstep(3.0, 13.0, deep_);
+      // It tears open slowly at its lower side.
+      float core = 1.0 - smoothstep(3.0, off_ < 0.0 ? 22.0 : 13.0, deep_);
       if (core > 0.0) {
         float round_ = atan(d.z, d.x) * 0.1592;
-        float rush = texture2D(uNoise, vec2(round_ * 2.0, d.y * 0.22 - off_ * 0.021)).g;
-        float fine0 = texture2D(uNoise, vec2(round_ * 7.0, d.y * 0.4 - off_ * 0.05)).r;
+        float rush = texture2D(uNoise, vec2(round_ * 5.0, d.y * 0.42 - off_ * 0.03)).g;
+        float fine0 = texture2D(uNoise, vec2(round_ * 17.0, d.y * 0.9 - off_ * 0.07)).r;
         vec3 wisp = mix(dim0, lit0 * 1.08, smoothstep(0.25, 0.75, rush * 0.65 + fine0 * 0.35));
         wisp += uSun * pow(max(0.0, dot(d, uDir)), 5.0) * 0.5;
         wisp += vec3(0.75, 0.85, 1.3) * smoothstep(0.7, 1.0, uNight)
           * step(0.55, fract(sin(floor(uTime * 11.0)) * 4375.85)) * smoothstep(0.35, 0.8, rush) * 0.9;
-        col = mix(col, wisp, core);
+        float hole = 1.0 - smoothstep(0.3, 0.7, rush * 0.7 + fine0 * 0.3);
+        col = mix(col, wisp, clamp(core * 1.9 - hole * 0.9, 0.0, 1.0));
       }
     }
   }

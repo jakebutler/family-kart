@@ -59,6 +59,7 @@ const roles: Record<string, Role> = {
   tug: {
     make: things.tug,
     radius: 7,
+    lens: 5.6,
     reach: 170,
     play(o, _p, f) {
       part(o, 'lamp').rotation.y = f.t * 7

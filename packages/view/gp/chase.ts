@@ -229,8 +229,9 @@ export function frameChase(
   if (k.mode !== 'spin')
     state.yaw += wrapPi(k.yaw - state.yaw) * toward(tune.camYawLag)
   // Out of a cannon a kart runs away from the lens, but not far.
-  const hold = shotNow && ride.lens !== undefined ? 0.42 : 0.22
-  const fast = shotNow && ride.lens !== undefined ? Math.hypot(v, k.vy) : v
+  const steep = shotNow && ride.lens !== undefined
+  const hold = steep ? 0.42 : 0.22
+  const fast = steep ? Math.hypot(v, k.vy) : v
   const follow = Math.min(1, dt * (11 + Math.max(0, fast - 40) * hold))
   state.x += (k.x - state.x) * follow
   state.y += (k.y - state.y) * follow
@@ -307,8 +308,11 @@ export function frameChase(
     cx -= p.nx * shift
     cz -= p.nz * shift
     if (shift) project(track, cx, cy, cz, index, p.level, hit)
-    const floor = groundHeight(track, hit, Math.max(cy, state.y + 0.4))
-    cy = Math.max(cy, floor + NEAR)
+    // On a steep flight the road that is not there would lift the lens.
+    if (!steep) {
+      const floor = groundHeight(track, hit, Math.max(cy, state.y + 0.4))
+      cy = Math.max(cy, floor + NEAR)
+    }
     cy = Math.min(cy, ceilingAt(track, hit.s) + 3)
     if (poolAt(track, hit.s)) {
       if (state.diving) cy = Math.min(cy, -DRY)

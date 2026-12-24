@@ -574,9 +574,9 @@ export const spans: Theme['spans'] = [
  * out of it. The road below a flight lags behind it, so these run ahead.
  */
 export const CLOUDS = {
-  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.42,
+  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.39,
   clear: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.527,
-  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.43,
+  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.451,
 } as const
 
 const TOWN_SEEN = [
