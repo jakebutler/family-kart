@@ -26,7 +26,7 @@ export const controls = `
    <h2>Scan to play!</h2>
    <div id="qr" aria-label="Join QR code"></div>
    <div class="roomline">Code <b id="code">····</b></div>
-   <p id="hint">Phone on the same Wi-Fi as this laptop</p>
+   <p id="hint">Phones need the same Wi-Fi</p>
    <button id="manual">Other ways to join</button>
    <b id="count">0 / 4</b>
  </aside>

@@ -698,7 +698,7 @@ function showQR() {
     : config.cloud
       ? 'Private preview • sign-in required'
       : address
-        ? 'Phone on the same Wi-Fi as this laptop'
+        ? 'Phones need the same Wi-Fi'
         : 'No Wi-Fi address detected'
 }
 btn('manual').onclick = () => {
