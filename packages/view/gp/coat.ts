@@ -128,6 +128,17 @@ void main() {
   #include <skinnormal_vertex>
   #include <begin_vertex>
   #include <skinning_vertex>
+#ifdef USE_INSTANCING
+  mat3 own3 = mat3(instanceMatrix);
+  objectNormal = own3 * (objectNormal / vec3(dot(own3[0], own3[0]), dot(own3[1], own3[1]), dot(own3[2], own3[2])));
+  transformed = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+#endif
+#ifdef USE_INSTANCING_COLOR
+  // Copies of one thing in many colours: only what is drawn white takes it.
+  float blank = step(0.985, min(tone.r, min(tone.g, tone.b)));
+  vTone.rgb *= mix(vec3(1.0), instanceColor, blank);
+  vAlt.rgb *= mix(vec3(1.0), instanceColor, step(0.985, min(alt.r, min(alt.g, alt.b))));
+#endif
   vec4 at = modelMatrix * vec4(transformed, 1.0);
   vec3 out3 = normalize(mat3(modelMatrix) * objectNormal);
 #ifdef SHELL
@@ -185,6 +196,7 @@ varying vec3 vViewPosition;
 #include <logdepthbuf_pars_fragment>
 #include <clipping_planes_pars_fragment>
 ${LIT_PARS}
+uniform float uBrakes, uBeams;
 #ifdef GHOST
 uniform float uFade;
 #endif
@@ -483,6 +495,9 @@ void main() {
     base = pic.rgb * vTone.rgb; lacquer = gloss; rough = 0.45;
   } else if (vKind == ${MAT.glow}) {
     own = 1.0;
+    // Brake lamps and head lamps wait for their switch.
+    float on = wear > 0.75 ? uBeams : wear > 0.25 ? uBrakes : 1.0;
+    base *= mix(wear > 0.75 ? 0.62 : 0.3, 1.0, on);
   } else if (vKind == ${MAT.scale}) {
     rough = mix(0.6, 0.3, gloss); wrap = 0.24; f0 = vec3(0.05);
     through = base * 0.12;
@@ -497,11 +512,13 @@ void main() {
     normal = emboss(normal, hx, hy, 0.006 * fine);
 #endif
   } else if (vKind == ${MAT.latex}) {
-    // Light gathers in the skin where it turns away, and glows through.
+    // Seen flat on, the skin is thin and light comes through. At its edge one
+    // looks through more of it, so its colour is deeper there.
     float turn = 1.0 - clamp(dot(sleek, view), 0.0, 1.0);
-    lacquer = gloss * 0.6; rough = 0.35; wrap = 0.5;
-    through = base * 0.5;
-    base = mix(base, base * base * 0.9 + base * 0.25, smoothstep(0.35, 1.0, turn) * 0.7);
+    lacquer = gloss * 0.9; rough = 0.6; wrap = 0.55; glint = 0.12;
+    vec3 deep = base * base * 0.85 + base * 0.12;
+    base = mix(base, deep, smoothstep(0.25, 1.0, turn) * 0.85);
+    through = base * 0.8;
   } else if (vKind == ${MAT.stitch}) {
     rough = 0.8;
     float dash = abs(fract(vMap.y * 8.0) - 0.5);
@@ -657,6 +674,9 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
 export const coatUniforms = (): CoatUniforms & {
   uShine: { value: number }
   uFade: { value: number }
+  /** From 0 to 1: brake lamps, and head lamps. */
+  uBrakes: { value: number }
+  uBeams: { value: number }
 } => ({
   uMud: { value: 0 },
   uWet: { value: 0 },
@@ -666,4 +686,6 @@ export const coatUniforms = (): CoatUniforms & {
   uWeave: { value: 1 },
   uShine: { value: 1 },
   uFade: { value: 1 },
+  uBrakes: { value: 0 },
+  uBeams: { value: 0 },
 })

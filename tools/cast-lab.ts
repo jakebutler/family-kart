@@ -88,6 +88,18 @@ const ACTS: Record<string, [number, number, boolean, Mood]> = {
   fly: [18, 0, false, { air: 1 }],
 }
 
+/** Draws the scene. Coats keep a note in alpha that is no part of a picture. */
+function snap() {
+  renderer.render(scene, cam)
+  const gl = renderer.getContext()
+  gl.colorMask(false, false, false, true)
+  gl.clearColor(0, 0, 0, 1)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  gl.colorMask(true, true, true, true)
+  renderer.resetState()
+  return canvas.toDataURL('image/png')
+}
+
 type Kart = ReturnType<typeof buildGpKart>
 const karts = new Map<number, Kart>()
 const stands = new Map<number, ReturnType<typeof buildKart>>()
@@ -164,8 +176,7 @@ Object.assign(window, {
       cam.aspect = w / h
       cam.updateProjectionMatrix()
       renderer.setSize(w, h, false)
-      renderer.render(scene, cam)
-      return canvas.toDataURL('image/png')
+      return snap()
     },
     tris(name: string) {
       const d = props.get(name)!
@@ -217,8 +228,7 @@ Object.assign(window, {
       cam.aspect = w / h
       cam.updateProjectionMatrix()
       renderer.setSize(w, h, false)
-      renderer.render(scene, cam)
-      return canvas.toDataURL('image/png')
+      return snap()
     },
     /** Triangles and joints of each model, as a race draws them. */
     counts(look: number) {

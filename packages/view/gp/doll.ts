@@ -263,6 +263,27 @@ export function boxOf(o: T.Object3D) {
   return out
 }
 
+/** The shape of a clay model that has no joints, for many copies of it. */
+export function solidOf(o: T.Object3D) {
+  const list = nodesOf(o)
+  const geo = bake(
+    list,
+    bindPose(list),
+    new Map(list.map((_, i) => [i, 0])),
+    [],
+  )
+  geo.deleteAttribute('skinIndex')
+  geo.deleteAttribute('skinWeight')
+  geo.computeBoundingSphere()
+  for (const node of list)
+    for (const part of [...node.children])
+      if (isPart(part)) {
+        part.removeFromParent()
+        part.geometry.dispose()
+      }
+  return geo
+}
+
 /** Side of a cell in the grid that tells how hidden a corner lies. */
 const CELL = 0.055
 
