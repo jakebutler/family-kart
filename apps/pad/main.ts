@@ -6,6 +6,7 @@ import {
   gpItemHint,
   gpItemName,
   gpItemSvg,
+  BATTLE_ROULETTE,
   GP_ROULETTE,
 } from '../../packages/contracts/gp-items'
 import './style.css'
@@ -26,7 +27,8 @@ import {
 import { mountStick } from './stick'
 import { mountControls } from './steering'
 import { cameraMessage, cameraState, closeCamera, onBusy } from './camera'
-import { cupLine, statusHud, racingStatus } from './hud'
+import { battleStatus, cupLine, statusHud, racingStatus } from './hud'
+import { radarMessage, showRadar } from './radar'
 import { driverStatus, favorite, mountDriver } from './driver'
 import { enter, PATIENCE, SLOW } from './enter'
 
@@ -40,19 +42,11 @@ const giftIcons = {
   Dash: 'M5 6l15 14L5 34h10l15-14L15 6ZM23 6l15 14-15 14h7l15-14L30 6Z',
   Swap: 'M5 10h6c10 0 14 20 24 20h8m-7-7 7 7-7 7M5 30h6q4 0 8-5M29 15q3-5 6-5h8m-7-7 7 7-7 7',
   'Catch-up': 'M21 3 9 24h13l-4 13L40 15H27l7-12Z',
-  Bubble:
-    'M33 23a13 13 0 1 1-26 0 13 13 0 1 1 26 0M14 21q1-4 5-5M42 9a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
-  Ribbon:
-    'M24 20C-3 -6 1 31 24 20C51 -6 47 31 24 20Zm-2 2-9 13 5-1 2 3 4-13 5 13 2-3 5 1-10-13',
-  Shield: 'M24 3 9 9v9q0 11 15 19 15-8 15-19V9ZM17 19l5 5 9-10',
 }
 const hints = {
   Dash: 'Tap to boost',
   Swap: 'Tap to steal Dash',
   'Catch-up': 'Tap to boost',
-  Bubble: 'Send forward',
-  Ribbon: 'Drop behind',
-  Shield: 'Protect for 4s',
   Empty: 'Drive through a gift',
 }
 const error = el('error')
@@ -214,11 +208,14 @@ function openSettings(open: boolean) {
 }
 settings.onclick = () => prompt.hidden && openSettings(true)
 button('settingsDone').onclick = () => openSettings(false)
+/** Out of balloons, and following the others on the TV. */
+const watching = () =>
+  !!(status?.mode === 'battle' && status.finished && status.phase === 'race')
 const controlsEnabled = () =>
   !!(
     connected &&
     status &&
-    !status.finished &&
+    (!status.finished || watching()) &&
     status.phase !== 'results' &&
     prompt.hidden &&
     panel.hidden
@@ -307,6 +304,23 @@ document.addEventListener('visibilitychange', () => {
 
 function paintGpPad(state: Status) {
   if (state.engine !== 'gp' || !state.gp) return
+  const out = watching()
+  controller.classList.toggle('watching', out)
+  el('watching').hidden = !out
+  if (state.battle) battleStatus(state)
+  if (out) {
+    const [who, how] = (state.battle?.watching || 'Look at the TV').split(' · ')
+    el('watching').children[1].textContent = who
+    el('watching').children[2].textContent = how ?? ''
+    const face = el('itemFace')
+    if (face.dataset.face !== 'next') {
+      face.dataset.face = 'next'
+      face.textContent = 'NEXT VIEW'
+      el('item').setAttribute('aria-label', 'Watch the next driver')
+      el('item').classList.add('ready')
+    }
+    return
+  }
   const flight = el('gpFlight')
   flight.hidden = !(state.gp.gliding || state.gp.swimming)
   const words = state.gp.swimming ? '↑ Up · ↓ Deeper' : '↑ Climb · ↓ Dive'
@@ -323,9 +337,10 @@ function paintGpPad(state: Status) {
   el('gpCoinN').textContent = String(state.gp.coins)
   el('gpCoins').classList.toggle('max', state.gp.coins >= 10)
   const rolling = state.gp.roulette > 0
+  const reel = state.mode === 'battle' ? BATTLE_ROULETTE : GP_ROULETTE
   const held = !!state.gp.item && !rolling
   const face = rolling
-    ? GP_ROULETTE[Math.floor(performance.now() / 70) % GP_ROULETTE.length]
+    ? reel[Math.floor(performance.now() / 70) % reel.length]
     : state.gp.item
   const itemIcon = el('gpItemIcon')
   const mark = rolling ? 'roll:' + face : face || 'empty'
@@ -393,7 +408,8 @@ function draw() {
     !connected || finished || (phase !== 'lobby' && phase !== 'pause')
   ready.setAttribute('aria-pressed', String(status.ready))
   ready.textContent = status.ready ? '✓ Ready!' : 'Ready'
-  const result = finished || phase === 'results'
+  const out = watching()
+  const result = (finished && !out) || phase === 'results'
   el('status').textContent = !connected
     ? 'Reconnecting…'
     : result
@@ -406,7 +422,7 @@ function draw() {
               ? 'Nearly there'
               : 'Look at the TV'
             : status.mode === 'battle'
-              ? 'Protect balloons'
+              ? 'Pop their balloons!'
               : 'Try the arrows'
           : phase === 'countdown'
             ? status.countdown
@@ -429,11 +445,14 @@ function draw() {
         ? status.ready
           ? 'Tap to undo'
           : 'Auto gas is on'
-        : status.mode === 'battle'
-          ? 'Find a gift'
-          : 'Release on gold'
+        : 'Release on gold'
   for (const key of controls) button(key).disabled = !connected || result
-  showGpPad(gp, gp && phase === 'race' && !finished)
+  showGpPad(gp, gp && phase === 'race' && (!finished || out))
+  showRadar(status, connected && phase === 'race' && !finished)
+  if (!out) {
+    controller.classList.remove('watching')
+    el('watching').hidden = true
+  }
   gift.hidden =
     gp || !connected || !status.party || phase !== 'race' || finished
   controller.classList.toggle('party', !gift.hidden)
@@ -457,7 +476,7 @@ function draw() {
     if (phase === 'race') el('status').textContent = 'Eyes on the TV'
   }
   if (!gift.hidden) {
-    const item = status.battleItem || status.held || 'Empty'
+    const item = status.held || 'Empty'
     if (
       item !== gift.dataset.item &&
       item !== 'Empty' &&
@@ -637,6 +656,7 @@ async function connect(code: string, requested?: number) {
         )
         return
       }
+      if (data.t === 'radar') return radarMessage(data, status)
       if (data.t !== 'status') return cameraMessage(data)
       const state = data as Status
       if (state.seat !== p.slot - 1 || state.seat < 0 || state.seat > 3) return
@@ -660,6 +680,7 @@ async function connect(code: string, requested?: number) {
       }
       // Split-screen sends a lightweight driver readout. Avoid rebuilding the
       // inventory, refreshing live regions and resetting taps eight times/s.
+      const wasOut = !!status?.finished
       const telemetryOnly =
         status &&
         !newEpoch &&
@@ -672,14 +693,14 @@ async function connect(code: string, requested?: number) {
       status = state
       driverStatus(state, connected)
       if (telemetryOnly && state.driving) {
-        racingStatus(state, state.driving)
+        if (!state.battle) racingStatus(state, state.driving)
         if (state.engine === 'gp') paintGpPad(state)
         return
       }
       if (newEpoch) {
         if (state.phase === 'countdown') gpLevelTilt()
         clear()
-      } else if (state.finished) clear()
+      } else if (state.finished && !wasOut) clear()
       draw()
       cameraState(state)
     })

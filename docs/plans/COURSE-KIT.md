@@ -375,10 +375,23 @@ blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
   throws you. The event `launch` comes when it goes off. In a role,
   `f.boarded?.(i)` is the time since somebody last got into ride `i`, in seconds:
   a batter swings so that he hits at `hold`.
-- The stick picks the landing lane within the road's width (`spread`). Rings are
-  `[share of the way, lateral, radius]`; each makes the boost after the landing
-  longer and gives a coin. Keep them between 0.2 and 0.9 of the way, and no more
-  than 5 m of lateral from one to the next.
+- The stick picks the lane within the road's width (`spread`), at up to 15 m/s
+  sideways. **A flight is a race too**, so give everybody something to steer for:
+  - `rings: [[u, lateral, radius, worth], ...]` (radius 3.4 and worth 1 as they
+    come). A ring wins 0.12 s for each point of its worth, a coin, and a longer
+    boost after the landing. Put a small one worth 3 (radius 1.6 to 2, drawn in
+    all colours) 5 to 7 m to the side of a wide one at the same `u`: the brave
+    go for it. Three or four sets between 0.25 and 0.9, 0.15 apart.
+  - `debris: [{ u, lat, r, sway, every, lap0, look, cheer, ouch }]` hangs in the
+    way or sways. Who hits it spins once, loses 0.3 s and a ring. Who misses it by
+    less than 0.8 m is paid as for a ring. Keep it 0.08 away from rings, and
+    leave 4 m free on one side. Draw it with `theme.toys.debris(d)`, or put
+    your own there with `debrisAt(track, ride, i, tick, lap, out)`.
+  - Close behind somebody a kart is sucked along.
+  - Measured over 4.8 s with three sets and three things in the way: 4.5 s for hard
+    drivers, 4.7 normal, 4.9 easy, 5.1 for a phone that is put down (4.7 with
+    steering help). When all four fly, somebody
+    overtakes about every second time.
 - Land on 30 m of straight, clear road. No boxes or hazards in the first 15 m.
 - `flightPlace(track, cannon, u, lateral, out)` in `rides/cannon.ts` gives any
   place of the flight, for scenery to fly past: that is what makes it look fast.
@@ -535,14 +548,15 @@ Renderer: see "Light, surfaces and glow" below.
   Make landmarks 1.3 to 2 times too big: this is a toy world.
 - **Motion everywhere**: flags (`sway`), crowds (`cheer`), traffic, birds, smoke,
   water, spinning signs.
-- Facets are the style. No smooth-shaded blobs, no photos, no noise textures.
+- **Round and crafted, like a good toy.** Shapes are smooth where they are round
+  and have bevels where they are not: see "Making things look good". A facet that
+  shows at 1280 by 720 is a fault. No photos.
 - **Signs**: letters at least 0.8 m high to read at speed. The atlas holds 64
   slots of 512 by 128; `picture` draws murals, clocks, faces and posters with
   canvas code. Nothing smaller than a third of its slot.
-- People have simple cheerful faces, as `fan` in `kit.ts` does.
-- **Budgets** on High: scenery up to 450,000 triangles in the whole course, and
-  180,000 in one view; 14 moving draw calls; `far` versions at a quarter of the
-  near one's triangles or less. Phones get `far` versions and no small plants.
+- People come from `people.ts`: `person` for a crowd, `figure` for a part to play.
+- **Budgets**: see "What it may cost" below. Phones get `far` versions and no
+  small plants.
   Everything still is one mesh; everything that moves is a `Rig` with one call.
 - Themes are downloaded one at a time, when their course opens. Code in the game
   must never import a theme by itself; tools and tests import
@@ -550,6 +564,129 @@ Renderer: see "Light, surfaces and glow" below.
 - `festive(stage)` adds the Christmas layer: strings of lights on buildings and
   palms or lanterns, wreaths, one great tree or local answer to one. It must be
   lovely at night.
+
+## Making things look good
+
+The pen makes shapes round and smooth by itself. What is left to you is form:
+layers, edges, trim, and enough of it near the road. Judge from 1 m for whatever
+stands within 6 m of the road, and from the driver's seat for the rest.
+
+### What the pen does
+
+- **Normals.** Faces that meet at less than `b.crease` degrees are shaded as one
+  round skin: 48 as it comes, 30 for `rock`, 75 for open ground. Set 0 where every
+  facet should show (a cut gem), 180 for a pillow. Set it back to `undefined`.
+- **Sides.** `lathe`, `tube`, `ball`, `cone`, `hoop` and `pipe` get as many sides
+  as their size and distance need. The number you pass is only for afar.
+- **Bevels.** Every `box` and `plate` has rounded edges that fit its size.
+  `b.bevel = 0.09` is a soft one, for bread or cushions; 0 is a knife; `undefined`
+  is as it comes.
+- `b.crisp = true` draws just what you asked for: no more sides and no bevels. For
+  hundreds of tiny parts, such as spokes and buttons.
+- `b.sheet(p, q, r)` is a triangle seen from both sides: cloth, sails, straw.
+  Everything else is culled from behind, so mind the winding: `b.quad(a, b, c, d)`
+  has `a b` along the near edge and `c d` along the far one, left to right.
+- `const from = b.mark(); ...; b.soften(from)` rounds a shape that you made from
+  corners of your own, with new triangles.
+- `lump` with `KIND.leaf` grows a bush with leaves. With other kinds it is a rock,
+  a cushion or a hill.
+
+### What makes a model good
+
+1. **Outline first.** Taper legs, flare feet, overhang roofs and lids. Nothing in
+   the world is a plain box.
+2. **Three sizes of detail.** The mass, its parts (frames, planks, panels), then
+   trim (bolts, seams, handles). With only the first it looks unfinished.
+3. **Things have thickness.** Boards end, cloth hangs in a curve and has a hem,
+   glass sits inside a frame, posts stand on plates.
+4. **Break the repeat.** Turn, stretch and tint neighbours by `hash(seed)`: 5 % in
+   brightness, a few degrees, one plank that is newer.
+5. **A kind for each material.** `KIND.gloss` for paint, `rubber`, `steel`,
+   `fabric`, `planks`, `straw`: the same shape in the right one looks twice as good.
+   `node tools/gp-props.mjs kinds` shows them.
+6. Put a dark gap under and between things. `b.shade` and the last number of
+   `b.vert` darken corners that light would not reach.
+
+### Ready to use
+
+| What                                     | How                                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| Trees, bushes, hedges, flowers, reeds    | `b.stamp(PLANTS.oak, { x, z, size, turn, hues })`                          |
+| A crowd that cheers, standing or seated  | `person(b, seed, { x, y, z, turn, sits, who, shirt })`                     |
+| Somebody with a job                      | `figure(b, { pose, hands, hat, shirt, apron, gloves, top })`               |
+| Cars at the kerb                         | `car(b, far, '#2f7fd0', 'beetle')`: also `sedan van pickup fifties`        |
+| Bench, stall, umbrella, tyres, hay, lamp | `town.ts`                                                                  |
+| Grandstand, hot-air balloon              | `kit.ts`                                                                   |
+| Barriers                                 | `style` of a `Rail`: `jersey board arrows guard pipes picket planks hedge` |
+
+`node tools/gp-props.mjs people|plants|cars|rails|town` shows them on a turntable.
+
+- **`figure`** works in scenery and in models that move. `pose` is `stand wave
+cheer hips hold none`. Or give `hands: [left, right]`, two points in metres in
+  front of a grown-up on y = 0, and draw what they hold there: elbows bend to fit.
+  Hands reach 0.48 m from the shoulders at 0.2, 1.36. `shirt: 'uniform'` brings
+  braid, buttons, epaulettes and a belt. `hat` is one of `cap straw beanie shako
+chef sailor hard`, painted with `hair`; `under` is the hair below it.
+- Do not draw people, trees or cars of boxes yourself. If one is missing, add an
+  outfit or a model there, and every course has it.
+
+### Many of the same: stamps
+
+Whatever stands somewhere more than about ten times should be a `Model`:
+
+```ts
+const crate: Model = {
+  key: 'crate',
+  size: 1.2, // metres from its foot to its furthest point
+  hues: ['#c98d52', '#2f7fd0'], // what slots 1 and 2 stand for
+  reach: [12, 30, 80, Infinity], // metres up to which each level is shown
+  draw(b, level) {
+    b.slot = 1 // painted with the stamp's own first hue; 0 is as given
+    b.box('#ffffff', 0, 0.5, 0, 1, 1, 1)
+  },
+}
+b.stamp(crate, { x: 3, z: 1, turn: 0.4, hues: ['#a9713f'] })
+```
+
+- One copy costs 64 bytes and no time to build, and all of a level are one draw.
+  The same shape drawn into the plot costs its triangles again each time.
+- Levels fade into each other. Aim for 1, 1/4, 1/12 and 1/50 of the triangles, and
+  keep outline and colour the same. The last must still have a leafy or round edge.
+- Stamp in `near` and `far` alike: a stamp picks its own level. Do not ask for
+  `far` around it.
+- `b.limb` marks arms and head, which the crowd shader moves. `b.cheer` hops.
+
+### Near and far
+
+- `far` in `stand(at, (b, far) => ...)` asks for the simple version of a whole
+  model. It is drawn when its 40 m tile is far away, and always on phones. Leave out
+  trim, keep the outline and the main colours, and use an eighth of the triangles.
+- Hazards and everything else in `cast` switch at 70 m on High (nearer in a small
+  pane), and within that always have their finest shape. Spend there: 5,000 to
+  25,000 triangles for something that you nearly hit.
+- **Rooms.** `theme.rooms` lists stretches from which only some of the scenery can be
+  seen: inside a hall, under water, in a canyon. It is the cheapest gain there is.
+
+### What it may cost
+
+| On High                     | One view    | Four views together |
+| --------------------------- | ----------- | ------------------- |
+| Triangles, shadows included | 2.5 million | 5 million           |
+| Draws                       | 500         | 1,500               |
+
+- In the whole course, up to 1.7 million triangles of scenery drawn into the plot,
+  without stamps. That is what building takes time for: each 100,000 take about 0.2 s
+  of work in the build container, which should be less than half of that on a Mac.
+- Medium leaves out the finest level of stamps. Phones start at the third and have
+  half the leaves on far trees; keep them below 250,000 triangles in one view.
+- **No step longer than 50 ms.** `plant`, `build`, `fixtures`, `cast` and the rest may
+  be generators: `yield 'harvest'` after each building or 5,000 triangles. For a cast,
+  `return yield* castSteps(track, phone, roles, idle)` pauses after each model.
+- `node tools/gp-weigh.mjs <key>` gives draws, triangles and memory, and
+  `gp-shoot.mjs <key> start --times 1` what took how long, with the longest steps.
+
+Nothing here touches the race: no track, record or computer driver has to be run
+again after a change to a shape. Look at it on the turntable, then on the course.
 
 ## Light, surfaces and glow
 

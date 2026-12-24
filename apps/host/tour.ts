@@ -52,6 +52,10 @@ const deeds = z.object({
   lead: count,
   climb: count,
   corners: count,
+  // Cups saved before these were counted have none.
+  goals: count.default(0),
+  crates: count.default(0),
+  bumpers: count.default(0),
 })
 const rowSchema = z.object({
   cupId: id,

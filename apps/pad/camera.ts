@@ -6,6 +6,7 @@ import { trialTrack } from '../../packages/sim/trial'
 import { raceHud, resetHud } from './hud'
 import type { Track } from '../../packages/view'
 import type { GpTrack, GpView, GpViewMsg } from '../../packages/gp/types'
+import type { ArenaKey } from '../../packages/battle/types'
 
 type View = { t: 'view'; epoch: number; race: Race | null }
 type Snapshot = { time: number; race: Race }
@@ -18,6 +19,7 @@ function interpolate(samples: Snapshot[], now: number): Race {
   const [a, b] = samples
   if (!b || at <= a.time) return a.race
   const mix = (at - a.time) / (b.time - a.time)
+  if (a.race.battle && blendBattle) return blendBattle(a.race, b.race, mix)
   const lerp = (x: number, y: number) => x + (y - x) * mix
   const result: Race = {
     ...a.race,
@@ -43,37 +45,6 @@ function interpolate(samples: Snapshot[], now: number): Race {
       x: lerp(g.x, h.x),
       turn: lerp(g.turn, h.turn),
     }
-  }
-  // Arena karts steer freely. Follow the shortest rotation over ±π and
-  // leave teleports, pickups, eliminations and hits to the next snapshot.
-  if (a.race.arena && b.race.arena) {
-    const arena = a.race.arena
-    const next = b.race.arena
-    const drivers = { ...arena.drivers }
-    for (const k of a.race.karts) {
-      const start = drivers[k.seat],
-        end = next.drivers[k.seat]
-      if (
-        !end ||
-        !start ||
-        k.resets !== b.race.karts.find((d) => d.seat === k.seat)?.resets
-      )
-        continue
-      const angle = end.yaw - start.yaw
-      drivers[k.seat] = {
-        ...start,
-        x: lerp(start.x, end.x),
-        z: lerp(start.z, end.z),
-        yaw: start.yaw + Math.atan2(Math.sin(angle), Math.cos(angle)) * mix,
-      }
-    }
-    const effects = arena.effects.map((effect) => {
-      const end = next.effects.find((e) => e.id === effect.id)
-      return end
-        ? { ...effect, x: lerp(effect.x, end.x), z: lerp(effect.z, end.z) }
-        : effect
-    })
-    result.arena = { ...arena, drivers, effects }
   }
   if (a.race.gp && b.race.gp) {
     result.gp = {
@@ -128,6 +99,7 @@ function interpolate(samples: Snapshot[], now: number): Race {
   return result
 }
 
+let blendBattle: ((a: Race, b: Race, mix: number) => Race) | undefined
 const canvas = el<HTMLCanvasElement>('chase')
 const controller = el('controller')
 const toggle = el<HTMLButtonElement>('camera')
@@ -248,15 +220,28 @@ async function open() {
     if (status.engine === 'gp') {
       const gp = await import('../../packages/gp')
       if (version !== request) return
-      warn()
-      const course = gp.COURSES[status.courseKey ?? '']
-      // A phone that still runs yesterday's page may not know a new course.
-      if (!course) throw Error('Unknown course')
-      gpTrackLocal = gp.compileTrack(course)
-      // The host leaves the item boxes out of a time trial.
-      if (status.mode === 'trial') gpTrackLocal = trialTrack(gpTrackLocal)
-      gp.setGpTrack(gpTrackLocal)
-      leaveGp = () => gp.setGpTrack(null)
+      const key = status.courseKey ?? ''
+      if (status.mode === 'battle') {
+        const battle = await import('../../packages/battle')
+        if (version !== request) return
+        warn()
+        if (!battle.ARENA_KEYS.includes(key as ArenaKey))
+          throw Error('Unknown arena')
+        gp.setGpTrack(null)
+        battle.setArena(key as ArenaKey)
+        blendBattle = battle.blendBattle
+        leaveGp = () => battle.setArena(null)
+      } else {
+        warn()
+        const course = gp.COURSES[key]
+        // A phone that still runs yesterday's page may not know a new course.
+        if (!course) throw Error('Unknown course')
+        gpTrackLocal = gp.compileTrack(course)
+        // The host leaves the item boxes out of a time trial.
+        if (status.mode === 'trial') gpTrackLocal = trialTrack(gpTrackLocal)
+        gp.setGpTrack(gpTrackLocal)
+        leaveGp = () => gp.setGpTrack(null)
+      }
       applyGpView = gp.applyGpView
       const opened = await view.Track.open(canvas, true)
       if (version !== request) {
@@ -434,7 +419,7 @@ export function cameraMessage(data: object & { t: unknown }) {
     else delayMs = Math.max(35, Math.min(100, delayMs * 0.85 + gap * 0.15))
   }
   // Without the picture this phone knows no places. The host tells it instead.
-  if (status.engine !== 'gp' || race.gp)
+  if (!race.battle && (status.engine !== 'gp' || race.gp))
     raceHud(
       status,
       race,

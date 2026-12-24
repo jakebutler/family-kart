@@ -75,7 +75,7 @@ export class Passport {
   }
   finish(course: string, race: Race) {
     const id = stopOf(course)
-    if (!destination(id) || !race.done || race.arena) return
+    if (!destination(id) || !race.done || race.battle) return
     const finishers = race.karts.filter(
       (k) => !race.cpu?.includes(k.seat) && !k.retired && k.finish !== null,
     )

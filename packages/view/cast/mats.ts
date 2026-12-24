@@ -40,5 +40,10 @@ export const MAT = {
   stitch: 17,
   /** Balloons: thin, tight and full of light. */
   latex: 18,
+  /**
+   * Wrapping paper, printed in its second colour. `wear`: 0 stars and spots,
+   * 0.33 candy stripes, 0.66 snowflakes, 1 fir trees.
+   */
+  paper: 19,
 } as const
 export type Mat = (typeof MAT)[keyof typeof MAT]
