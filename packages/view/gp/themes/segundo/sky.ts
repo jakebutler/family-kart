@@ -95,7 +95,7 @@ const space = (lap: number): Partial<LapSky> => ({
       sunPower: 1.6,
       hemiSky: '#6a5aa8',
       hemiGround: '#5a7ad0',
-      hemiPower: 0.9,
+      hemiPower: 1.1,
       night: 1,
       gain: '#fff4f0',
     },
@@ -235,18 +235,19 @@ const ground = `
   float hill = head * (0.052 + 0.014 * peak(az, 70.0, 4.0));
   if (d.y < hill)
     col = mix(uFog, mix(uZenith * 0.5 + vec3(0.05, 0.12, 0.05), uHorizon, 0.3), smoothstep(-0.02, 0.05, d.y) * 0.85);
-  // Down town.
+  // Down town. From high up it lies a little below the horizon.
   float mid = abs(mod(deg - 74.0 + 540.0, 360.0) - 180.0);
-  if (mid < 26.0 && d.y < 0.2) {
+  float foot = d.y + min(0.03, uEye.y * 0.0001);
+  if (mid < 26.0 && d.y < 0.2 && foot > -0.004) {
     float lot = floor(deg / 1.15);
     float r = fract(sin(lot * 12.9898) * 43758.5);
     float tall = (0.02 + 0.1 * r * r) * smoothstep(26.0, 6.0, mid) + 0.012;
     float gap = step(0.08 + 0.2 * fract(r * 7.0), fract(deg / 1.15));
-    if (d.y < tall * gap) {
+    if (foot < tall * gap) {
       vec3 wall = mix(uZenith * 0.6 + vec3(0.1, 0.09, 0.1), uHorizon, 0.42 + 0.2 * r);
-      col = mix(uFog, wall, 0.25 + 0.6 * smoothstep(-0.01, 0.07, d.y));
-      vec2 pane = vec2(fract(deg * 5.0), fract(d.y * 170.0));
-      float on = step(0.45, fract(sin(floor(deg * 5.0) * 7.1 + floor(d.y * 170.0) * 31.7) * 4375.5));
+      col = mix(uFog, wall, 0.25 + 0.6 * smoothstep(-0.01, 0.07, foot));
+      vec2 pane = vec2(fract(deg * 5.0), fract(foot * 170.0));
+      float on = step(0.45, fract(sin(floor(deg * 5.0) * 7.1 + floor(foot * 170.0) * 31.7) * 4375.5));
       col += vec3(1.0, 0.76, 0.4) * uNight * on * step(0.3, pane.x) * step(0.4, pane.y) * 1.1;
     }
   }
@@ -416,16 +417,18 @@ const orbit = `
         col = mix(col, mix(dim0, lit0, lit1), body0 * max(0.0, 1.0 - gone) * 0.97);
       }
       // Wisps that rush past, and on the last night a flash of light in them.
-      float core = 1.0 - smoothstep(3.0, 13.0, deep_);
+      // It tears open slowly at its lower side.
+      float core = 1.0 - smoothstep(3.0, off_ < 0.0 ? 22.0 : 13.0, deep_);
       if (core > 0.0) {
         float round_ = atan(d.z, d.x) * 0.1592;
-        float rush = texture2D(uNoise, vec2(round_ * 2.0, d.y * 0.22 - off_ * 0.021)).g;
-        float fine0 = texture2D(uNoise, vec2(round_ * 7.0, d.y * 0.4 - off_ * 0.05)).r;
+        float rush = texture2D(uNoise, vec2(round_ * 5.0, d.y * 0.42 - off_ * 0.03)).g;
+        float fine0 = texture2D(uNoise, vec2(round_ * 17.0, d.y * 0.9 - off_ * 0.07)).r;
         vec3 wisp = mix(dim0, lit0 * 1.08, smoothstep(0.25, 0.75, rush * 0.65 + fine0 * 0.35));
         wisp += uSun * pow(max(0.0, dot(d, uDir)), 5.0) * 0.5;
         wisp += vec3(0.75, 0.85, 1.3) * smoothstep(0.7, 1.0, uNight)
           * step(0.55, fract(sin(floor(uTime * 11.0)) * 4375.85)) * smoothstep(0.35, 0.8, rush) * 0.9;
-        col = mix(col, wisp, core);
+        float hole = 1.0 - smoothstep(0.3, 0.7, rush * 0.7 + fine0 * 0.3);
+        col = mix(col, wisp, clamp(core * 1.9 - hole * 0.9, 0.0, 1.0));
       }
     }
   }

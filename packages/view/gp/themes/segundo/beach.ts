@@ -1596,6 +1596,7 @@ export function* beach(stage: Stage) {
   pier(stage)
   yield 'pier'
   offshore(stage)
+  yield 'boats'
   trail(
     stage,
     [
