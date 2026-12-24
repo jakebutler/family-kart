@@ -326,18 +326,18 @@ const cushion = model(1, (root) => {
   })
   const top = named(limb(root, 0, 0.52, 0), 'top')
   limb(top, 0, 0, 0, (c) => {
-    const VELVET = '#c0247a'
+    const VELVET = '#f0439c'
     const dent = (x: number, z: number) => {
       let d = 0
       for (const bx of [-1.25, 0, 1.25])
         for (const bz of [-1.25, 0, 1.25])
-          d += 0.17 * Math.exp(-((x - bx) ** 2 + (z - bz) ** 2) / 0.09)
+          d += 0.2 * Math.exp(-((x - bx) ** 2 + (z - bz) ** 2) / 0.16)
       return d
     }
     c.as(MAT.fur, 0.5, 0.012, 0.6).sculpt(
       (x, y, z) =>
         split(
-          mix(VELVET, '#e4489c', rise(0, 0.5, y)),
+          mix(VELVET, '#ff7dbd', rise(0, 0.5, y)),
           '#ffd35c',
           0.06 -
             abs3(max(abs3(x), abs3(z)) - 2.02) * 1.0 -
@@ -358,7 +358,7 @@ const cushion = model(1, (root) => {
     )
     for (const x of [-1.25, 0, 1.25])
       for (const z of [-1.25, 0, 1.25])
-        c.as(MAT.cloth, 0.6).ball('#ffd35c', x, 0.36, z, 0.12, 0.06, 0.12)
+        c.as(MAT.cloth, 0.6).ball('#ffd35c', x, 0.41, z, 0.14, 0.08, 0.14)
     for (const x of [-1, 1])
       for (const z of [-1, 1])
         for (let k = 0; k < 6; k++) {
@@ -395,8 +395,7 @@ const ornament = model(1.5, (root) => {
     c.as(MAT.paint, 1, 0, 0.6).ball(
       (x, y, z) => {
         const a = Math.atan2(x, z)
-        const zig = Math.abs((((a / (PI * 2)) * 12 + 48) % 1) - 0.5) * 0.24
-        const band = 0.2 - abs3(y + 0.02) - zig * 0.4
+        const band = 0.17 - abs3(y + 0.02 + 0.07 * sin(a * 8))
         return split(RED, '#ffe08a', band * 9)
       },
       0,
@@ -467,17 +466,17 @@ const teeth = model(1.35, (root) => {
     for (let k = -4; k <= 4; k++) {
       const u = k / 4
       const a = u * 1.45
-      const [x, z] = [sin(a) * 0.47, -cos(a) * 0.5 + 0.06 + abs3(u) * 0.14]
+      const [x, z] = [sin(a) * 0.52, -cos(a) * 0.56 + 0.08 + abs3(u) * 0.12]
       const big =
         abs3(k) === 0 || abs3(k) === 1 ? 1.1 : abs3(k) === 2 ? 1.18 : 1
       c.as(MAT.paint, 0.85).soft(
         k === 2 && up > 0 ? '#ffcf4a' : '#fffaf0',
         x,
-        y - 0.21 * up,
+        y - 0.27 * up,
         z,
-        0.15,
-        0.21 * big,
-        0.12,
+        0.17,
+        0.3 * big,
+        0.13,
         0.05,
         { y: -a },
       )
@@ -512,7 +511,7 @@ const teeth = model(1.35, (root) => {
     r: 0.2,
     iris: '#1a1a22',
     lid: '#ff5a6e',
-    skin: (c) => wet(c, 0.8),
+    skin: (c) => paint(c),
     big: 0.36,
     out: 0.06,
   })
@@ -805,7 +804,7 @@ export const HOME: Record<string, Role> = {
         m.a = 0
       } else {
         m.a += f.dt * 9
-        g.rotation.set(-m.a * 0.5, 0.3, 0)
+        g.rotation.set(0.5 * sin(m.a * 0.7), m.a * 0.35, 0.5 * sin(m.a))
       }
       gaze(o, f.t, { shut: 0, y: -0.4, blink: false })
     },
@@ -829,7 +828,7 @@ export const HOME: Record<string, Role> = {
         const g = get(o, `foot${s}`)
         const lift = sin(step * 0.5 + (s > 0 ? 0 : PI))
         g.position.y = 0.32 + max(0, lift) * 0.22
-        g.rotation.x = -max(0, lift) * 0.6
+        g.rotation.x = max(0, lift) * 0.5
       }
       get(o, 'key').rotation.z = f.t * 6
       gaze(o, f.t, {

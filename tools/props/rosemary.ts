@@ -1,10 +1,12 @@
 import type { GpHazardPose } from '../../packages/gp/types'
 import { actor, type Role } from '../../packages/view/gp/cast'
 import type { Frame } from '../../packages/view/gp/theme'
+import { PARK, SHOW } from '../../packages/view/gp/themes/rosemary/cast-park'
 import { HOME } from '../../packages/view/gp/themes/rosemary/cast-home'
+import { TOWN } from '../../packages/view/gp/themes/rosemary/cast-town'
 import type { Props } from '../gp-props'
 
-const ROLES: Record<string, Role> = { ...HOME }
+const ROLES: Record<string, Role> = { ...HOME, ...TOWN, ...PARK }
 
 /** Every hazard on its own, in the middle of what it does. */
 const cast = Object.fromEntries(
@@ -42,4 +44,15 @@ const cast = Object.fromEntries(
   ]),
 )
 
-export const PROPS: Props = cast
+const stands = Object.fromEntries(
+  Object.entries(SHOW).map(([name, { make, play }]) => [
+    name,
+    (_b: unknown, far: boolean) => {
+      const { rig } = actor(make, far, 5)
+      play?.(rig.root, { tick: 60, t: 1.1, dt: 0.016, lap: 1, on: true })
+      return rig
+    },
+  ]),
+)
+
+export const PROPS: Props = { ...cast, ...stands }

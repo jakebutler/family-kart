@@ -13,7 +13,9 @@ import type {
   GpState,
   GpTrack,
 } from '../../gp/types'
+import { coatMaterial, coatUniforms } from './coat'
 import { type Decals, DECAL } from './decals'
+import { solidOf } from './doll'
 import { Flock } from './flock'
 import { Bag, ink } from './mesh'
 import { ring } from './pickups'
@@ -283,7 +285,7 @@ export function buildToys(
   const kinds = <D extends { look?: string }>(
     list: readonly D[],
     key: (d: D) => string,
-    make: (d: D) => Bag,
+    make: (d: D) => Bag | T.Object3D,
     radius: (d: D) => number,
     clear: number,
     reach: number,
@@ -292,8 +294,19 @@ export function buildToys(
     return list.map((d) => {
       const k = key(d)
       let f = found.get(k)
-      if (!f)
-        found.set(k, (f = flock(make(d), list.length, radius(d), clear, reach)))
+      if (!f) {
+        const o = make(d)
+        const clay = o instanceof T.Object3D
+        f = flock(
+          clay ? solidOf(o) : o,
+          list.length,
+          radius(d),
+          clear,
+          reach,
+          clay ? coatMaterial(coatUniforms()) : undefined,
+        )
+        found.set(k, f)
+      }
       return f
     })
   }

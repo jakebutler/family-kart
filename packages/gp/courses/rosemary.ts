@@ -887,8 +887,8 @@ export const rosemaryCourse = buildPlan({
       { s: 408, lateral: 8, r: 1.6, ...PEN },
       { s: 414, lateral: -14, r: 1.3, ...PEN },
       { s: 414, lateral: 14, r: 1.3, ...PEN },
-      { s: 418, lateral: 3, r: 1.3, lap0: 2, ...PEN },
-      { s: 410, lateral: -3.6, r: 2.6, lap0: 3, ...PEN },
+      { s: 418, lateral: 3, r: 1.3, lap0: 2, look: 'holiday', ...PEN },
+      { s: 410, lateral: -3.6, r: 2.6, lap0: 3, look: 'gold', ...PEN },
     ]),
     goals: goalsOf([
       { s: R.goals, lateral: 0, wide: 10, tall: 5, keeper: 'keeper' },
