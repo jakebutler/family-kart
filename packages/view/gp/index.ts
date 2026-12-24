@@ -120,6 +120,8 @@ export class GpWorld {
   protected shells!: Shells
   protected fx!: ReturnType<typeof buildFx>
   protected signs!: T.Group
+  /** Does the course have a place where nothing of the rest is seen? */
+  private worlds = false
   protected karts: KartView[] = []
   protected holiday = false
   protected ghost: GpGhost | null = null
@@ -221,6 +223,7 @@ export class GpWorld {
     const plan = yield* plotSteps(track, this.caps, signs)
     const { plot, stage, theme, surface } = plan
     this.theme = theme
+    this.worlds = !!theme.sky.places?.some((p) => p.apart)
     this.bounds = stage.land
     this.surface = surface
     this.mix = new SkyMix(opts.sky ? [opts.sky] : theme.sky.laps)
@@ -255,11 +258,14 @@ export class GpWorld {
     )
     this.scene.add(this.clones.group)
     this.signs = signs.build(
-      theme.rooms &&
-        ((x, y, z) =>
-          plot.seenFrom(
-            Math.floor(track.samples[nearestSample(track, x, y, z)].s / CHUNK),
-          )),
+      this.worlds
+        ? (x, y, z) =>
+            plot.seenFrom(
+              Math.floor(
+                track.samples[nearestSample(track, x, y, z)].s / CHUNK,
+              ),
+            )
+        : undefined,
     )
     yield 'signs'
     this.water = buildWater(stage, theme)
@@ -704,7 +710,7 @@ export class GpWorld {
       this.frustum,
       far,
       detail,
-      this.theme.sky.places?.some((p) => p.apart) ? span : undefined,
+      this.worlds ? span : undefined,
     )
     this.pickups.view(cam, apart ? Math.min(far, 170) : far)
     this.toys.view(cam, apart ? Math.min(far, 150) : far)
