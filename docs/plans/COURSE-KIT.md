@@ -145,7 +145,7 @@ moved aside by `shift` (metres to the right; below 0 to the left):
 import { corkscrew, loop, ring } from '../rides/shapes'
 legs: [
   { len: 60 },
-  { shape: loop({ radius: 12, shift: 14 }) },
+  { shape: loop({ radius: 12, shift: 16 }) },
   { len: 40 },
   { shape: corkscrew({ length: 100, turns: 1, radius: 6 }) },
   { len: 40 },
@@ -173,8 +173,9 @@ at its start, so `y` must be level from its start to its end.
 
 - `radius` of a loop is that at its top. Karts leave a loop as fast as they came, so end a
   loop on a pad, a ramp or a fast bend, not on a hairpin.
-- `shift` of a loop or ring: at least the whole width of the road and 2 m, or
-  the way out runs into the way in.
+- `shift` of a loop: the whole width of the road, shoulders and all, **and 4 m**
+  (12 m wide: 16). Of a ring: the whole width and 2 m. With less, the way out
+  cuts through the way in. `gp-audit` measures it.
 - 30 m of straight road before each shape (to see it coming) and 25 m after.
   A pad 15 to 25 m before a loop makes it a shout.
 - A ring goes over the top and **down** below its start: it needs that much room
@@ -277,13 +278,21 @@ average, 29 at most, stick forward leans in for more.
 - Start: lines should come to within 1 to 1.5 m of the road, or below the edge
   that karts leap from. `leap` (7) is the speed upwards at the end; land them on
   40 m of straight road.
-- **Cables beside a road** that one may leave alone: `board: 'air'`, a ramp 10 to
-  15 m before the start (vy 8), lines 1.5 to 2.5 m up at the edge of the road.
-  Only those who jump on are caught.
+- **Cables beside a road** that one may leave alone: `board: 'air'`, a ramp (vy 8
+  to 9) whose lip is 4 to 10 m before the start, lines 1.5 to 2.5 m up at the
+  edge of the road. Only those who jump on are caught, within 2.4 m to a side.
+  About four in ten computer drivers take the ramp.
 
 The theme's `cables(ride, stage)` returns a `CableLook` (colours, twin cables,
 posts, your own snag) or draws them and returns `true`; `onLine(track, line, s,
 side, up)` in `packages/view/gp/cables.ts` gives places along one.
+
+### The audit
+
+`gp-audit` knows all of this: roll per metre, bends too tight for the width, room
+over every road whatever way is up, the way from one stretch to the next, cables
+without a way round what is in the way, and pickups where nobody passes. Its
+races tell how fast karts are on each ride and how long.
 
 ### Numbers in the simulation
 

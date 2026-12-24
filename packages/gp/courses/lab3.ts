@@ -25,18 +25,18 @@ const rides: GpRide[] = [
     lines: [
       {
         at: [
-          [880, -7.4, 1.5],
+          [880, -5, 1.5],
           [920, -7.8, 2.2],
           [970, -7.8, 1.6],
-          [1010, -6.5, 1.8],
+          [1010, -4.4, 1.8],
         ],
       },
       {
         at: [
-          [880, 7.4, 1.5],
+          [880, 5, 1.5],
           [920, 7.8, 2.2],
           [970, 7.8, 1.6],
-          [1010, 6.5, 1.8],
+          [1010, 4.4, 1.8],
         ],
       },
     ],
@@ -58,7 +58,7 @@ const plan: Plan = {
     { r: 90, deg: 40 },
     { r: 90, deg: -40 },
     { len: 90 },
-    { shape: loop({ radius: 13, shift: 15 }) },
+    { shape: loop({ radius: 13, shift: 18.5 }) },
     { len: 40 },
     { r: 42, deg: 90 },
     { len: 220, flex: true },
@@ -87,8 +87,8 @@ const plan: Plan = {
   attr: () => PLAIN,
   fittings: {
     ramps: [
-      { s: 862, length: 8, vy: 8, lat0: -7.4, lat1: -2.5 },
-      { s: 862, length: 8, vy: 8, lat0: 2.5, lat1: 7.4 },
+      { s: 862, length: 8, vy: 8, lat0: -6.6, lat1: -2.6 },
+      { s: 862, length: 8, vy: 8, lat0: 2.6, lat1: 6.6 },
     ],
     glide: [],
     updrafts: [],
