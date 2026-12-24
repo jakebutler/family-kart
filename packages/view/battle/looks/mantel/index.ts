@@ -96,10 +96,10 @@ export const MANTEL_LOOK: ArenaLook = {
       fog: '#4a2a22',
       near: 260,
       far: 900,
-      sun: '#ffdcae',
+      sun: '#ffdfb8',
       sunPower: 1.6,
       at: [325, 44],
-      hemiSky: '#b2bcf6',
+      hemiSky: '#9fb2ff',
       hemiGround: '#9a6a54',
       hemiPower: 1.15,
       cloud: '#ffce8a',
@@ -132,6 +132,8 @@ export const MANTEL_LOOK: ArenaLook = {
   *build(site) {
     const { def } = site
     chimneys.length = 0
+    // Shapes for afar say themselves how many sides they have.
+    for (const b of site.plot.far) b.fine = 0
     for (const [i, room] of def.rooms.entries()) {
       const { ground, blocks, dress, lanes } = TOWNS[townOf(room, i)]
       const near = (p: { x: number; z: number }) =>
@@ -201,6 +203,7 @@ export const MANTEL_LOOK: ArenaLook = {
   },
   *around(site, plot) {
     const s = shelfOf(site.def)
+    for (const b of plot.far) b.fine = 0
     yield* buildRoom(site, plot)
     // The clock in the middle, whose face is painted on the sign atlas.
     const x = s.gaps[1]
@@ -246,6 +249,9 @@ export const MANTEL_LOOK: ArenaLook = {
       },
     }
   },
+  // The next globe stands behind two panes of glass, and the room behind that.
+  reach: (less) =>
+    less ? { near: 8, far: 32, around: 0 } : { near: 26, far: 48, around: 45 },
   // The arrows of boost pads are among the sheets.
   pads: true,
   fx: mantelFx,
@@ -258,6 +264,9 @@ export const MANTEL_LOOK: ArenaLook = {
     const jack = mover(phone, 40, nutcracker, (o, { t }) => crack(o, t))
     jack.a.rig.root.position.set(s.gaps[2] - 12, s.top, z)
     jack.a.rig.root.rotation.y = Math.PI
+    for (const { a } of [clock, jack]) a.pale = 'none'
+    jack.a.fine = 90
+    clock.a.fine = 90
     return castOf([
       clock,
       jack,

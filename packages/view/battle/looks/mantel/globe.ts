@@ -22,7 +22,7 @@ import {
   type V3,
 } from './kit'
 import { BASE } from './shelf'
-import { close, coarse, instead } from './stuff'
+import { close, coarse, instead, twice } from './stuff'
 
 const PI = Math.PI
 
@@ -89,146 +89,144 @@ export function townOf(room: Room, i: number) {
 }
 export const standOf = (room: Room, i: number) => STANDS[townOf(room, i)]
 
+/** What the globe stands on: wood from a lathe, enamel, gold. */
+function drawTurned(b: Bag, far: boolean, room: Room, i: number) {
+  const o = standOf(room, i)
+  const r = room.r
+  b.place(room.x, room.y, room.z)
+  b.away = 9
+  const n = far ? 40 : b.fine ? 112 : 56
+  const turned = (
+    line: readonly (readonly [number, number])[],
+    hue: string | ((u: number, v: number) => string),
+    wave?: (a: number, v: number) => number,
+  ) =>
+    as(b, KIND.gloss, () =>
+      skin(
+        b,
+        n,
+        (line.length - 1) * (far ? 1 : b.fine ? 3 : 2),
+        (u, v) => {
+          const f = Math.min(line.length - 1.001, v * (line.length - 1))
+          const k = Math.floor(f)
+          const [p, q] = [line[k], line[k + 1]]
+          const s = far ? f - k : smooth(0, 1, f - k)
+          const d = r + mix(p[0], q[0], f - k) + (wave?.(u * PI * 2, v) ?? 0)
+          const a = -u * PI * 2
+          return [Math.cos(a) * d, mix(p[1], q[1], s), Math.sin(a) * d]
+        },
+        hue,
+      ),
+    )
+  // Foot, waist with carved leaves, enamel band, and the collar.
+  turned(
+    [
+      [7.4, -BASE],
+      [7.7, 1 - BASE],
+      [6.8, 2 - BASE],
+    ],
+    o.dark,
+  )
+  turned(
+    [
+      [6.8, 2 - BASE],
+      [5.2, 3.6 - BASE],
+      [4.2, 6 - BASE],
+      [4.4, 7 - BASE],
+    ],
+    (u, v) =>
+      blend(
+        o.dark,
+        o.wood,
+        0.35 + 0.65 * Math.abs(Math.sin(u * PI * 28)) * (0.5 + 0.5 * v),
+      ),
+    far
+      ? undefined
+      : (a, v) => 0.62 * Math.abs(Math.sin(a * 14)) * Math.sin(v * PI),
+  )
+  turned(
+    [
+      [4.7, 7.4 - BASE],
+      [4.9, 8 - BASE],
+      [4.9, 10 - BASE],
+      [4.7, 10.6 - BASE],
+    ],
+    (u, v) => {
+      // Stars, painted by somebody with a steady hand.
+      const p = ((u * 28) % 1) - 0.5
+      const q = v - 0.5
+      if (Math.abs(p) + Math.abs(q) * 1.3 < 0.26) return o.bead
+      return Math.abs(q) > 0.42 ? GOLD : o.band
+    },
+  )
+  as(b, KIND.gloss, () => {
+    const round = far ? 40 : b.fine ? 96 : 56
+    ring(b, GOLD, 0, 7.2 - BASE, 0, r + 4.8, 0.42, false, round)
+    ring(b, GOLD, 0, 10.9 - BASE, 0, r + 4.8, 0.42, false, round)
+    ring(b, GOLD, 0, -0.35, 0, r + 1.35, 0.42, false, round)
+    ring(b, '#f4d184', 0, -1.35, 0, r + 1.9, 0.26, false, round)
+  })
+  turned(
+    [
+      [4.8, 10.9 - BASE],
+      [4.6, 11.7 - BASE],
+      [2.6, 12.1 - BASE],
+      [1.6, -0.5],
+      [1.2, 0.1],
+      [0.4, 0.1],
+    ],
+    o.wood,
+  )
+  if (!far)
+    as(b, KIND.gloss, () => {
+      const beads = Math.round((r + 5) * 2.4)
+      for (let k = 0; k < beads; k++) {
+        const a = (k / beads) * PI * 2
+        const d = r + 3.4
+        ball(b, GOLD, Math.sin(a) * d, -0.95, Math.cos(a) * d, 0.46, 0.4, 7, 5)
+      }
+    })
+  // Brass plates, one to each side of the shelf.
+  for (const side of [0, PI]) {
+    b.place(room.x, room.y, room.z, side)
+    const z = r + 5.4
+    const bend = (x: number) => z - (x * x) / (2 * z)
+    as(b, KIND.gloss, () => {
+      skin(
+        b,
+        far ? 6 : 24,
+        2,
+        (u, v) => {
+          const x = (u - 0.5) * 24
+          return [x, 6.6 - BASE + v * 4.6, bend(x) + 0.42]
+        },
+        (u) => (Math.abs(u - 0.5) > 0.485 ? '#a8781f' : '#e9b84e'),
+      )
+      for (const e of [-1, 1])
+        for (const h of [0.6, 4])
+          ball(
+            b,
+            '#8a5f1a',
+            e * 11.2,
+            6.6 - BASE + h,
+            bend(11.2) + 0.5,
+            0.36,
+            0.36,
+            8,
+            5,
+          )
+    })
+  }
+}
+
 /** The turned and carved foot of a globe, from the shelf up to the collar. */
 export function drawStand(site: Site, i: number) {
   const room = site.def.rooms[i]
   const o = standOf(room, i)
   const r = room.r
   site.both(i, (b, far) => {
-    b.place(room.x, room.y, room.z)
-    b.away = 9
-    const n = far ? 40 : 112
-    const turned = (
-      line: readonly (readonly [number, number])[],
-      hue: string | ((u: number, v: number) => string),
-      wave?: (a: number, v: number) => number,
-    ) =>
-      as(b, KIND.gloss, () =>
-        skin(
-          b,
-          n,
-          far ? line.length - 1 : (line.length - 1) * 3,
-          (u, v) => {
-            const f = Math.min(line.length - 1.001, v * (line.length - 1))
-            const k = Math.floor(f)
-            const [p, q] = [line[k], line[k + 1]]
-            const s = far ? f - k : smooth(0, 1, f - k)
-            const d = r + mix(p[0], q[0], f - k) + (wave?.(u * PI * 2, v) ?? 0)
-            const a = -u * PI * 2
-            return [Math.cos(a) * d, mix(p[1], q[1], s), Math.sin(a) * d]
-          },
-          hue,
-        ),
-      )
-    // Foot, waist with carved leaves, enamel band, and the collar.
-    turned(
-      [
-        [7.4, -BASE],
-        [7.7, 1 - BASE],
-        [6.8, 2 - BASE],
-      ],
-      o.dark,
-    )
-    turned(
-      [
-        [6.8, 2 - BASE],
-        [5.2, 3.6 - BASE],
-        [4.2, 6 - BASE],
-        [4.4, 7 - BASE],
-      ],
-      (u, v) =>
-        blend(
-          o.dark,
-          o.wood,
-          0.35 + 0.65 * Math.abs(Math.sin(u * PI * 28)) * (0.5 + 0.5 * v),
-        ),
-      far
-        ? undefined
-        : (a, v) => 0.62 * Math.abs(Math.sin(a * 14)) * Math.sin(v * PI),
-    )
-    turned(
-      [
-        [4.7, 7.4 - BASE],
-        [4.9, 8 - BASE],
-        [4.9, 10 - BASE],
-        [4.7, 10.6 - BASE],
-      ],
-      (u, v) => {
-        // Stars, painted by somebody with a steady hand.
-        const p = ((u * 28) % 1) - 0.5
-        const q = v - 0.5
-        if (Math.abs(p) + Math.abs(q) * 1.3 < 0.26) return o.bead
-        return Math.abs(q) > 0.42 ? GOLD : o.band
-      },
-    )
-    as(b, KIND.gloss, () => {
-      const round = far ? 40 : 96
-      ring(b, GOLD, 0, 7.2 - BASE, 0, r + 4.8, 0.42, false, round)
-      ring(b, GOLD, 0, 10.9 - BASE, 0, r + 4.8, 0.42, false, round)
-      ring(b, GOLD, 0, -0.35, 0, r + 1.35, 0.42, false, round)
-      ring(b, '#f4d184', 0, -1.35, 0, r + 1.9, 0.26, false, round)
-    })
-    turned(
-      [
-        [4.8, 10.9 - BASE],
-        [4.6, 11.7 - BASE],
-        [2.6, 12.1 - BASE],
-        [1.6, -0.5],
-        [1.2, 0.1],
-        [0.4, 0.1],
-      ],
-      o.wood,
-    )
-    if (!far)
-      as(b, KIND.gloss, () => {
-        const beads = Math.round((r + 5) * 2.4)
-        for (let k = 0; k < beads; k++) {
-          const a = (k / beads) * PI * 2
-          const d = r + 3.4
-          ball(
-            b,
-            GOLD,
-            Math.sin(a) * d,
-            -0.95,
-            Math.cos(a) * d,
-            0.46,
-            0.4,
-            7,
-            5,
-          )
-        }
-      })
-    // Brass plates, one to each side of the shelf.
-    for (const side of [0, PI]) {
-      b.place(room.x, room.y, room.z, side)
-      const z = r + 5.4
-      const bend = (x: number) => z - (x * x) / (2 * z)
-      as(b, KIND.gloss, () => {
-        skin(
-          b,
-          far ? 6 : 24,
-          2,
-          (u, v) => {
-            const x = (u - 0.5) * 24
-            return [x, 6.6 - BASE + v * 4.6, bend(x) + 0.42]
-          },
-          (u) => (Math.abs(u - 0.5) > 0.485 ? '#a8781f' : '#e9b84e'),
-        )
-        for (const e of [-1, 1])
-          for (const h of [0.6, 4])
-            ball(
-              b,
-              '#8a5f1a',
-              e * 11.2,
-              6.6 - BASE + h,
-              bend(11.2) + 0.5,
-              0.36,
-              0.36,
-              8,
-              5,
-            )
-      })
-    }
+    twice(b, far, () => drawTurned(b, far, room, i))
+    b.away = 0
   })
   for (const side of [0, PI])
     for (let k = 0; k < 5; k++) {
@@ -329,7 +327,7 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
     garland(b, line(0.42, 0, n), 0.62, i * 17, { berries, step })
   if (far) ivy(14, 0.7, false)
   else {
-    close(b, () => coarse(b, 0.55, () => ivy(30, 0.27, true)))
+    close(b, () => coarse(b, 0.45, () => ivy(28, 0.32, true)))
     instead(b, () => ivy(14, 0.6, false))
   }
   const pale = blend(p.color, '#ffffff', 0.35)

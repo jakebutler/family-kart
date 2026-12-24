@@ -247,15 +247,20 @@ export class SunShadow {
    * way the lens points.
    */
   close(gl: T.WebGLRenderer, pane: number, eye: T.Vector3, look: T.Vector3) {
+    const to = this.v.set(look.x, look.y * 0.4, look.z).normalize()
+    this.over(gl, pane, to.multiplyScalar(MID_AHEAD).add(eye))
+  }
+
+  /** The same round a place, for whoever looks at it: each has its own map. */
+  over(gl: T.WebGLRenderer, pane: number, place: T.Vector3) {
     if (!this.midSize || !this.drawnCount) return
+    const to = this.v.copy(place)
     const mid = (this.mids[pane] ??= {
       to: depthTarget(this.midSize),
       mat: new T.Matrix4(),
       at: new T.Vector3(Infinity, 0, 0),
       sun: -1,
     })
-    const to = this.v.set(look.x, look.y * 0.4, look.z).normalize()
-    to.multiplyScalar(MID_AHEAD).add(eye)
     if (mid.sun !== this.drawnCount || mid.at.distanceTo(to) > MID_STEP) {
       mid.sun = this.drawnCount
       mid.at.copy(to)
@@ -455,7 +460,7 @@ export class SunShadow {
   }
 
   dispose() {
-    const mids = this.mids.map((m) => m.to)
+    const mids = this.mids.flatMap((m) => m.to)
     for (const t of [this.far, this.near, this.open, this.ground, ...mids]) {
       t?.depthTexture?.dispose()
       t?.dispose()

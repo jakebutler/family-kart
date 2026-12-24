@@ -877,6 +877,12 @@ export const SANFRANCISCO: Record<
         step: 0.62,
         kind: KIND.gloss,
         bulbs: LANTERNS,
+        paint: {
+          star: ['#d9a441', '#c0432e', '#f3e8d4'],
+          line: '#c0432e',
+          sky: '#8c2a22',
+          gold: '#ffd46a',
+        },
       })
       at(b, blk, 0)
       const n = far ? 3 : Math.round(blk.hz * 1.1)
@@ -1401,6 +1407,6 @@ export function* dressSanFrancisco(site: Site, i: number) {
       })
       for (const s of [-1, 1]) lanternOf(b, far, s * 0.5, 2.66, -0.1, 0.2)
     })
-    site.lamps.add(...bender(site, i, a)(0, 2.7, 0.4), '#ff7436', 7.5, 1.15)
+    site.lamps.add(...bender(site, i, a)(0, 2.7, 0.4), '#ff7436', 6.5, 0.7)
   }
 }
