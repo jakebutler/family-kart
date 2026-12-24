@@ -43,7 +43,7 @@ export function* calmed(geo: T.BufferGeometry): Steps<void> {
   const rolls = (v: number) => fx[v * 4] === 0 && ROLLING.includes(kind(v))
   const cliff = (v: number) => fx[v * 4] === 0 && kind(v) === KIND.rock
   for (let i = 0; i < list.length; i += 3) {
-    if (i % 240_000 === 0) yield 'calm ground'
+    if (i % 90_000 === 0) yield 'calm ground'
     const rock = cliff(list[i])
     if (!rock && !rolls(list[i])) continue
     a.fromArray(pos, list[i] * 3)
@@ -72,6 +72,7 @@ export function* calmed(geo: T.BufferGeometry): Steps<void> {
     }
   }
   for (let v = 0; v < n; v++) {
+    if (v % 300_000 === 299_999) yield 'calm ground'
     if (which[v] < 0) continue
     const share = cliff(v) ? 0.75 : 0.85
     for (let c = 0; c < 3; c++) {
@@ -304,63 +305,86 @@ export function reachOf({ quality }: GpCaps, split: boolean): Reach {
   return split ? { near: 26, far: 120 } : { near: MIDDLE, far: 260 }
 }
 
-/** A stretch of index sorted into tiles. `kinds` is 0, 1 or 2 by version. */
-function tiles(
+/** Stretches of triangles, from the first to before the last. */
+type Spans = readonly (readonly [from: number, to: number])[]
+
+/** Writes some triangles into an index, those of one tile side by side. */
+function* tiles(
   pos: ArrayLike<number>,
   from: Uint32Array,
-  /** First index of each triangle, and its version: near, both or middle. */
-  list: readonly number[],
+  spans: Spans,
+  /** The version of each triangle: 0 near, 1 both or 2 middle. */
   kinds: Uint8Array,
   into: Uint32Array,
   at: number,
-): [Tile[], number] {
-  const cells = new Map<number, number[]>()
-  for (const i of list) {
-    const x = pos[from[i] * 3] + pos[from[i + 1] * 3] + pos[from[i + 2] * 3]
-    const z =
-      pos[from[i] * 3 + 2] + pos[from[i + 1] * 3 + 2] + pos[from[i + 2] * 3 + 2]
-    const key =
-      (Math.floor(x / 3 / TILE) + 512) * 1024 + Math.floor(z / 3 / TILE) + 512
-    const cell = cells.get(key)
-    if (cell) cell.push(i)
-    else cells.set(key, [i])
-  }
-  const out: Tile[] = []
-  for (const cell of cells.values()) {
-    const t = {
-      start: at,
-      shared: at,
-      mid: at,
-      end: at,
-      plain: 0,
-      box: new T.Box3(),
-      ball: new T.Sphere(),
-    }
-    for (let kind = 0; kind < 3; kind++) {
-      if (kind === 1) t.shared = at
-      if (kind === 2) t.mid = at
-      for (const i of cell) {
-        if (kinds[i / 3] !== kind) continue
-        for (let k = 0; k < 3; k++) {
-          const v = from[i + k]
-          into[at++] = v
-          const { min, max } = t.box
-          const [x, y, z] = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]]
-          if (x < min.x) min.x = x
-          if (y < min.y) min.y = y
-          if (z < min.z) min.z = z
-          if (x > max.x) max.x = x
-          if (y > max.y) max.y = y
-          if (z > max.z) max.z = z
+): Steps<[Tile[], number]> {
+  let many = 0
+  for (const [a, b] of spans) many += b - a
+  const home = new Uint16Array(many)
+  const cells = new Map<number, number>()
+  /** Triangles of each version in each tile. */
+  const counts: number[] = []
+  const boxes: T.Box3[] = []
+  let n = 0
+  let work = 0
+  let key = NaN
+  let cell = 0
+  for (const [a, b] of spans)
+    for (let t = a; t < b; t++) {
+      if (++work % 40_000 === 0) yield 'tiles'
+      const [p, q, r] = [
+        from[t * 3] * 3,
+        from[t * 3 + 1] * 3,
+        from[t * 3 + 2] * 3,
+      ]
+      const x = Math.floor((pos[p] + pos[q] + pos[r]) / 3 / TILE)
+      const z = Math.floor((pos[p + 2] + pos[q + 2] + pos[r + 2]) / 3 / TILE)
+      const own = (x + 512) * 1024 + z + 512
+      if (own !== key) {
+        key = own
+        const known = cells.get(key)
+        cell = known ?? cells.size
+        if (known === undefined) {
+          cells.set(key, cell)
+          counts.push(0, 0, 0)
+          boxes.push(new T.Box3())
         }
       }
+      home[n++] = cell
+      counts[cell * 3 + kinds[t]]++
+      const { min, max } = boxes[cell]
+      for (const v of [p, q, r]) {
+        const [x, y, z] = [pos[v], pos[v + 1], pos[v + 2]]
+        if (x < min.x) min.x = x
+        if (y < min.y) min.y = y
+        if (z < min.z) min.z = z
+        if (x > max.x) max.x = x
+        if (y > max.y) max.y = y
+        if (z > max.z) max.z = z
+      }
     }
-    t.end = at
+  const out = boxes.map((box, c): Tile => {
+    const start = at
+    const shared = start + counts[c * 3] * 3
+    const mid = shared + counts[c * 3 + 1] * 3
+    at = mid + counts[c * 3 + 2] * 3
     // Leaves sway and fans jump.
-    t.box.expandByScalar(0.6)
-    t.box.getBoundingSphere(t.ball)
-    out.push(t)
-  }
+    box.expandByScalar(0.6)
+    const ball = box.getBoundingSphere(new T.Sphere())
+    return { start, shared, mid, end: at, plain: 0, box, ball }
+  })
+  const next = out.flatMap((t) => [t.start, t.shared, t.mid])
+  n = 0
+  for (const [a, b] of spans)
+    for (let t = a; t < b; t++) {
+      if (++work % 80_000 === 0) yield 'tiles'
+      const slot = home[n++] * 3 + kinds[t]
+      const put = next[slot]
+      next[slot] = put + 3
+      into[put] = from[t * 3]
+      into[put + 1] = from[t * 3 + 1]
+      into[put + 2] = from[t * 3 + 2]
+    }
   return [out, at]
 }
 
@@ -393,24 +417,19 @@ export class Scenery {
     const far = phone ? [] : plot.far
     // Versions of every triangle, in the order in which they are merged.
     const bags = [...near, ...far]
-    const lists: number[][] = bags.map(() => [])
     let count = 0
-    for (const b of bags) count += b.idx.length / 3 + b.mid.length / 3
+    for (const b of bags) count += (b.idx.length + b.mid.length) / 3
     const kinds = new Uint8Array(count).fill(1)
     let at = 0
-    bags.forEach((b, i) => {
+    const first = bags.map((b): [number, number] => {
       const { raw, length } = b.only
       for (let k = 0; k < length; k += 2)
         kinds.fill(0, at + raw[k] / 3, at + raw[k + 1] / 3)
-      const end = at + b.idx.length / 3
-      for (; at < end; at++) lists[i].push(at * 3)
+      return [at, (at += b.idx.length / 3)]
     })
-    bags.forEach((b, i) => {
-      const end = at + b.mid.length / 3
-      for (; at < end; at++) {
-        kinds[at] = 2
-        lists[i].push(at * 3)
-      }
+    const spans = bags.map((b, i): Spans => {
+      kinds.fill(2, at, at + b.mid.length / 3)
+      return [first[i], [at, (at += b.mid.length / 3)]]
     })
     const geo = yield* geometrySteps(bags, true)
     this.base = geo
@@ -435,7 +454,7 @@ export class Scenery {
     }
     for (let i = 0; i < near.length; i++) {
       let mine: Tile[]
-      ;[mine, put] = tiles(pos, from, lists[i], kinds, into, put)
+      ;[mine, put] = yield* tiles(pos, from, spans[i], kinds, into, put)
       const first = (i * CHUNK) / 2
       const spine = [0, 4, 8, 12, 16, 20].map((k) => {
         const q = samples[(first + k) % samples.length]
@@ -454,7 +473,8 @@ export class Scenery {
     }
     for (let i = 0; i < far.length; i++) {
       const c = this.chunks[i]
-      ;[c.far, put] = tiles(pos, from, lists[near.length + i], kinds, into, put)
+      const span = spans[near.length + i]
+      ;[c.far, put] = yield* tiles(pos, from, span, kinds, into, put)
       c.box.union(box(c.far))
       c.box.getBoundingSphere(c.ball)
     }

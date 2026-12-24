@@ -9,6 +9,10 @@ export const MOTE = {
   chip: 3,
   star: 4,
   rain: 5,
+  leaf: 6,
+  petal: 7,
+  /** Crumbs of earth, wood or stone. */
+  clod: 8,
 } as const
 
 const VERTEX = `
@@ -19,15 +23,21 @@ uniform float uTime;
 varying vec2 vAt;
 varying vec4 vTone;
 varying float vKind;
+varying float vLit;
+varying float vOwn;
 #include <common>
 #include <fog_pars_vertex>
 void main() {
   // spot: centre and size. tone: colour and alpha. pull: velocity and kind.
-  float kind = floor(pull.w + 0.5);
+  // The fraction of the kind tells one from the next.
+  float kind = floor(pull.w + 0.001);
+  float own = fract(pull.w + 0.001);
+  bool rain = kind > 4.5 && kind < 5.5;
+  vLit = 1.0;
   vec3 at = spot.xyz;
   float alpha = tone.a;
   vec4 mvPosition;
-  if (kind > 4.5) {
+  if (rain) {
     // Rain is a box of streaks that travels with the camera.
     vec3 size = vec3(34.0, 18.0, 34.0);
     at += vec3(1.5, -23.0, 0.6) * uTime;
@@ -35,24 +45,38 @@ void main() {
   }
   vec3 eye = (viewMatrix * vec4(at, 1.0)).xyz;
   vec2 q = position.xy;
-  if (kind > 0.5 && kind < 1.5 || kind > 4.5) {
+  if (kind > 0.5 && kind < 1.5 || rain) {
     // A streak lies along its path on the screen.
-    vec3 v = (viewMatrix * vec4(kind > 4.5 ? vec3(1.5, -23.0, 0.6) : pull.xyz, 0.0)).xyz;
+    vec3 v = (viewMatrix * vec4(rain ? vec3(1.5, -23.0, 0.6) : pull.xyz, 0.0)).xyz;
     vec2 d = v.xy + vec2(0.0001, 0.0);
     float len = length(d);
     d /= len;
-    float stretch = kind > 4.5 ? 0.42 : spot.w * (1.0 + min(5.0, len * 0.34));
-    float thin = kind > 4.5 ? 0.02 : spot.w * 0.5;
+    float stretch = rain ? 0.42 : spot.w * (1.0 + min(5.0, len * 0.34));
+    float thin = rain ? 0.02 : spot.w * 0.5;
     eye.xy += d * q.y * stretch + vec2(-d.y, d.x) * q.x * thin;
-  } else if (kind > 2.5 && kind < 3.5) {
-    float a = uTime * 7.0 + spot.x * 9.0 + spot.z;
-    q.x *= cos(a * 1.3);
-    eye.xy += vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a)) * spot.w;
+  } else if (kind > 2.5 && kind < 3.5 || kind > 5.5) {
+    // Flat things tumble through the air, and flash when they catch the light.
+    float a = uTime * (kind > 5.5 && kind < 7.5 ? 1.6 + own * 2.0 : 6.0 + own * 5.0) + own * 90.0;
+    float b = a * 0.61 + own * 37.0;
+    float c = a * 0.37 + own * 71.0;
+    vec3 p = vec3(q.x * (kind < 3.5 ? 0.42 + 0.4 * own : kind < 6.5 ? 0.62 : 0.85), q.y, 0.0);
+    vec3 n = vec3(0.0, 0.0, 1.0);
+    p.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.yz;
+    n.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * n.yz;
+    p.xz = mat2(cos(b), sin(b), -sin(b), cos(b)) * p.xz;
+    n.xz = mat2(cos(b), sin(b), -sin(b), cos(b)) * n.xz;
+    p.xy = mat2(cos(c), sin(c), -sin(c), cos(c)) * p.xy;
+    n.xy = mat2(cos(c), sin(c), -sin(c), cos(c)) * n.xy;
+    // Right before the lens they stay small.
+    eye += p * min(spot.w, 0.016 * length(eye));
+    float up = abs(n.y * 0.8 + n.z * 0.6);
+    vLit = 0.62 + 0.5 * up + (kind < 3.5 ? 0.9 * pow(up, 18.0) : 0.0);
+    vOwn = own;
   } else eye.xy += q * spot.w;
   mvPosition = vec4(eye, 1.0);
   // Never let a cloud fill the lens.
   float d = length(eye);
-  alpha *= kind > 4.5 ? smoothstep(0.8, 3.0, d) : smoothstep(1.2, 3.6, d);
+  alpha *= rain ? smoothstep(0.8, 3.0, d) : smoothstep(1.2, 3.6, d);
   vAt = position.xy;
   vTone = vec4(tone.rgb, alpha);
   vKind = kind;
@@ -66,6 +90,8 @@ uniform float uNight;
 varying vec2 vAt;
 varying vec4 vTone;
 varying float vKind;
+varying float vLit;
+varying float vOwn;
 #include <common>
 #include <fog_pars_fragment>
 void main() {
@@ -87,9 +113,30 @@ void main() {
     float s = max(0.0, 1.0 - abs(vAt.x) * 5.0 - abs(vAt.y)) + max(0.0, 1.0 - abs(vAt.y) * 5.0 - abs(vAt.x));
     a *= min(1.0, s * 2.0);
     col = mix(col, vec3(1.0), min(1.0, s));
-  } else a *= (1.0 - vAt.y * vAt.y) * (1.0 - abs(vAt.x));
+  } else if (vKind < 5.5) a *= (1.0 - vAt.y * vAt.y) * (1.0 - abs(vAt.x));
+  else if (vKind < 6.5) {
+    // A leaf with a stalk and a rib.
+    float u = vAt.y * 0.5 + 0.5;
+    float wide = 0.95 * sqrt(max(0.0, sin(3.1416 * min(1.0, u * 1.12 - 0.12)))) * (1.0 - 0.45 * u);
+    float rib = 1.0 - smoothstep(0.02, 0.09, abs(vAt.x));
+    float side = abs(vAt.x) - wide * (0.92 + 0.08 * sin(vAt.y * 26.0));
+    a *= max(1.0 - smoothstep(-0.05, 0.03, side), step(abs(vAt.x), 0.05));
+    col *= 1.0 - 0.28 * rib - 0.16 * smoothstep(0.6, 1.0, abs(sin((vAt.y - abs(vAt.x)) * 13.0)));
+  } else if (vKind < 7.5) {
+    // A petal, deeper in colour where it grew.
+    float wide = 0.9 * sqrt(max(0.0, 1.0 - vAt.y * vAt.y)) * (0.72 + 0.28 * vAt.y);
+    float notch = 0.16 * (1.0 - smoothstep(0.0, 0.3, abs(vAt.x)));
+    a *= (1.0 - smoothstep(-0.05, 0.03, abs(vAt.x) - wide)) * step(vAt.y, 0.98 - notch);
+    col *= mix(vec3(1.0), vec3(0.94, 0.7, 0.76), 1.0 - smoothstep(-0.9, 0.2, vAt.y));
+  } else {
+    // A crumb of earth or wood.
+    float w = atan(vAt.y, vAt.x);
+    a *= 1.0 - smoothstep(0.62, 0.7, d - 0.14 * sin(w * 3.0 + vOwn * 40.0) - 0.08 * sin(w * 7.0 + vOwn * 90.0));
+    col *= 0.8 + 0.3 * vAt.y;
+  }
   if (a < 0.012) discard;
   // Dust and rain are dark at night. Sparks are not.
+  col *= vLit;
   if (vKind < 0.5 || vKind > 1.5 && vKind < 3.5 || vKind > 4.5) col *= 1.0 - 0.6 * uNight;
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
@@ -224,7 +271,7 @@ export class Particles {
     m.life = m.span = q.life * (0.75 + Math.random() * 0.5)
     m.fall = q.fall ?? 0
     m.drag = q.drag ?? 1.5
-    m.kind = q.kind
+    m.kind = q.kind + Math.random() * 0.98
     m.r = c.r
     m.g = c.g
     m.b = c.b

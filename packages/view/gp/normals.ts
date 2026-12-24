@@ -112,8 +112,10 @@ export function* smoothed(
 
   // Faces that have a corner without a normal.
   const todo: number[] = []
-  for (let i = 0; i < idx.length; i += 3)
+  for (let i = 0; i < idx.length; i += 3) {
+    if (i % 600_000 === 599_997) yield 'normals'
     if (!known(idx[i]) || !known(idx[i + 1]) || !known(idx[i + 2])) todo.push(i)
+  }
   if (!todo.length) return raw
   yield 'normals'
 
@@ -124,7 +126,7 @@ export function* smoothed(
   const spot = new Int32Array(verts).fill(-1)
   const grid = new Grid(Math.min(verts, n * 3))
   for (let f = 0; f < n; f++) {
-    if (f % 30_000 === 29_999) yield 'normals'
+    if (f % 16_000 === 15_999) yield 'normals'
     const i = todo[f]
     const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3]
     const ux = pos[b] - pos[a]
@@ -171,14 +173,19 @@ export function* smoothed(
 
   // The corners at each spot, one list after the other.
   const from = new Uint32Array(grid.size + 1)
-  for (let f = 0; f < n; f++)
+  for (let f = 0; f < n; f++) {
+    if (f % 100_000 === 99_999) yield 'normals'
     for (let k = 0; k < 3; k++) from[spot[idx[todo[f] + k]] + 1]++
+  }
   for (let i = 0; i < grid.size; i++) from[i + 1] += from[i]
   const fill = from.slice()
   const around = new Uint32Array(n * 3)
-  for (let f = 0; f < n; f++)
+  yield 'normals'
+  for (let f = 0; f < n; f++) {
+    if (f % 60_000 === 59_999) yield 'normals'
     for (let k = 0; k < 3; k++)
       around[fill[spot[idx[todo[f] + k]]]++] = f * 3 + k
+  }
   yield 'normals'
 
   // The normals found so far for each corner, as a chain of copies.
@@ -198,14 +205,18 @@ export function* smoothed(
     )
   }
   const fresh = new Uint8Array(verts)
-  for (let v = 0; v < verts; v++) fresh[v] = known(v) ? 0 : 1
   const crease = new Uint8Array(verts)
-  for (let v = 0; v < verts; v++) crease[v] = fresh[v] ? nor[v * 4 + 3] : 0
+  for (let v = 0; v < verts; v++) {
+    if (v % 400_000 === 399_999) yield 'normals'
+    if (known(v)) continue
+    fresh[v] = 1
+    crease[v] = nor[v * 4 + 3]
+  }
   const cos = Float32Array.from({ length: 256 }, (_, d) =>
     d >= 180 ? -2 : Math.cos((d * Math.PI) / 180) - 1e-4,
   )
   for (let f = 0; f < n; f++) {
-    if (f % 20_000 === 19_999) yield 'normals'
+    if (f % 10_000 === 9_999) yield 'normals'
     const i = todo[f]
     const fx = face[f * 3]
     const fy = face[f * 3 + 1]
@@ -285,14 +296,15 @@ export function* smoothed(
   }
   const wide = grow(nor, 4)
   wide.set(moreNor, verts * 4)
-  return {
-    pos: grow(pos, 3),
-    col: grow(raw.col, 3),
-    fx: grow(raw.fx, 4),
-    nor: wide,
-    lane: raw.lane && grow(raw.lane, 2),
-    idx,
-  }
+  yield 'normals'
+  const places = grow(pos, 3)
+  yield 'normals'
+  const col = grow(raw.col, 3)
+  yield 'normals'
+  const fx = grow(raw.fx, 4)
+  yield 'normals'
+  const lane = raw.lane && grow(raw.lane, 2)
+  return { pos: places, col, fx, nor: wide, lane, idx }
 }
 
 /**

@@ -684,7 +684,7 @@ export function* geometrySteps(
     }
     v += b.pos.length / 3
     at += b.idx.length
-    if ((work += b.idx.length) > 150_000) {
+    if ((work += b.idx.length) > 60_000) {
       work = 0
       yield 'merge'
     }
@@ -696,6 +696,10 @@ export function* geometrySteps(
       for (let i = 0; i < b.mid.length; i++) idx[at + i] = list[i] + v
       at += b.mid.length
       v += b.pos.length / 3
+      if ((work += b.mid.length) > 200_000) {
+        work = 0
+        yield 'merge'
+      }
     }
   }
   const all: Raw = yield* smoothed(
