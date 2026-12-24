@@ -837,8 +837,8 @@ function banks(stage: Stage) {
       b.box('#f3dcae', 0, 5.6, 0.3, 8.4, 3.6, 0.3)
       b.kind = KIND.plain
       if (far) return
-      words(b, 'MIGHTY RIVER', 0, 6, 0.5, 0.72, '#1f6fae', 0.06)
-      words(b, 'DEPTH: 1 INCH', 0, 4.6, 0.5, 0.56, INK, 0.05)
+      words(b, 'MIGHTY RIVER', 0, 6, 0.5, 0.56, '#1f6fae', 0.06)
+      words(b, 'DEPTH: 1 INCH', 0, 4.7, 0.5, 0.5, INK, 0.05)
     },
   )
   const mush = (s: number, lat: number, size: number, hue: string) => {

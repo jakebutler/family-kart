@@ -831,8 +831,8 @@ function mouth(stage: Stage) {
       )
     }
     b.kind = KIND.gloss
-    b.box(GOLD, 0, H - 1.4, 0.3, 15, 2.6, 0.3)
-    b.box('#1d2333', 0, H - 1.4, 0.36, 14.5, 2.1, 0.3)
+    b.box(GOLD, 0, H - 1.4, 0.3, 24.6, 2.6, 0.3)
+    b.box('#1d2333', 0, H - 1.4, 0.36, 24.1, 2.1, 0.3)
     b.kind = KIND.plain
     words(b, 'NO KARTS IN DRAIN', 0, H - 1.95, 0.56, 1.15, GOLD, 0.08)
     if (far) return
