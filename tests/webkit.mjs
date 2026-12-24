@@ -49,6 +49,8 @@ const server = spawn(process.execPath, ['dist/server.mjs'], {
 })
 let host, pads
 const failures = []
+// A slow machine may take its time: E2E_PATIENCE=4 waits four times as long.
+const PATIENCE = Number(process.env.E2E_PATIENCE ?? 1)
 const steps = []
 const log = (t) => {
   console.log(t)
@@ -103,7 +105,7 @@ try {
   tv.on('pageerror', (e) => failures.push(e.message))
   await monitor(tv, 'tv')
   // The short circuit still has two arrows and a brake to hold.
-  await tv.goto(url + '/host/?course=snow')
+  await tv.goto(url + '/host/?course=snow&quality=low')
   await tv.locator('#demo:enabled').waitFor()
   await tv.locator('#stats').click()
   await tv.locator('#scale').selectOption({ label: '70%' })
@@ -125,7 +127,7 @@ try {
       deviceScaleFactor: 1,
     })
     p.on('pageerror', (e) => failures.push(e.message))
-    p.setDefaultTimeout(20000)
+    p.setDefaultTimeout(20000 * PATIENCE)
     await knowsDriver(p)
     await monitor(p, 'p' + index)
     if (process.env.DEBUG_PHASE) {
@@ -176,7 +178,7 @@ try {
         (n) => parseInt(n.textContent, 10) > 0,
       ).length === 4,
     null,
-    { timeout: 4000 },
+    { timeout: 4000 * PATIENCE },
   )
   const press = async (p, selector) => {
     const b = await p.locator('#' + selector).boundingBox()
@@ -216,14 +218,14 @@ try {
         .map((n) => n.textContent)
         .join('/') === '◀/BRAKE/▶/◀',
     null,
-    { timeout: 3500 },
+    { timeout: 3500 * PATIENCE },
   )
   await tv.screenshot({ path: out + '/race.png' })
   log('Four independent simultaneous pointer holds mapped to correct displays')
   await phones[1].reload()
   await tv
     .locator('body[data-phase=pause]')
-    .waitFor({ state: 'attached', timeout: 5000 })
+    .waitFor({ state: 'attached', timeout: 5000 * PATIENCE })
   await Promise.all(phones.map((p) => p.mouse.up()))
   const p2 = phones[1]
   await p2.locator('#ready').waitFor()
@@ -240,7 +242,7 @@ try {
   log('WebKit reloaded while braking, returned as P2, neutral on resume')
   await tv
     .locator('body[data-phase=results]')
-    .waitFor({ state: 'attached', timeout: 45000 })
+    .waitFor({ state: 'attached', timeout: 45000 * PATIENCE })
   assert.equal(await tv.locator('#body .line').count(), 4)
   log('Four finishers')
   assert.deepEqual(failures, [])
