@@ -4,14 +4,20 @@ import type { Field } from '../../../cast/clay'
 import { MAT } from '../../../cast/mats'
 import type { Beat, Figure } from '../../../cast/figure'
 import {
+  thriftily,
   type Clay,
   type Hue,
   limb,
   type Rib,
   type Triple,
 } from '../../../cast/clay'
-import { withDetail } from '../../../geometry'
+import { type PartDetail, withDetail } from '../../../geometry'
+import type { Actor } from '../../cast'
+import { Doll, isClay } from '../../doll'
 import { stir } from '../../jojo'
+import { pen, withFine } from '../../mesh'
+import { Rig } from '../../rig'
+import type { Steps } from '../../steps'
 
 export const wave = Math.sin
 export const lerp = (a: number, b: number, u: number) => a + (b - a) * u
@@ -76,6 +82,63 @@ export function creature(far: boolean, make: () => T.Group, weave = 1.4) {
   const root = withDetail(far ? 3 : 1, make)
   root.userData.doll = { weave, furry: 1, pelt: () => withDetail(2, make) }
   return root
+}
+
+type Make = (far: boolean) => T.Group
+/** How round the version for afar is, as a share of the one near by. */
+const AFAR = 0.34
+/** Models that `raise` can put together one piece at a time. */
+const pieces = new WeakMap<Make, { parts: Piece[]; share: number }>()
+export type Piece = (root: T.Group) => void
+
+/** A creature, or a crowd, that is built of pieces. */
+export function crowd(parts: Piece[], share = 1): Make {
+  const make = (far: boolean) =>
+    creature(far, () => {
+      const root = new T.Group()
+      for (const part of parts) thriftily(share, () => part(root))
+      return root
+    })
+  pieces.set(make, { parts, share })
+  return make
+}
+
+/** An actor with a pause after each piece of each of its versions. */
+export function* raise(
+  make: Make,
+  phone: boolean,
+  radius: number,
+  name = 'actor',
+): Steps<Actor> {
+  const kit = pieces.get(make)
+  const model = function* (far: boolean, level: PartDetail) {
+    if (!kit) return make(far)
+    const root = new T.Group()
+    for (const part of kit.parts) {
+      withDetail(level, () => thriftily(kit.share, () => part(root)))
+      yield name
+    }
+    return root
+  }
+  const near = yield* model(phone, phone ? 3 : 1)
+  if (kit) near.userData.doll = { weave: 1.4, furry: 1 }
+  yield name
+  const models = [near]
+  const own = near.userData.doll as { pelt?: T.Group | (() => T.Group) }
+  if (!phone) {
+    // The coat of fur grows on a version in between.
+    if (kit) own.pelt = yield* model(false, 2)
+    else if (own && typeof own.pelt === 'function') own.pelt = own.pelt()
+    yield name
+    models.push(
+      kit ? yield* model(true, 3) : withFine(pen.fine * AFAR, () => make(true)),
+    )
+    yield name
+  }
+  const rig = isClay(near)
+    ? yield* Doll.steps(near, models)
+    : new Rig(near, models)
+  return { rig, at: new T.Vector3(), radius, live: false }
 }
 
 /** Remembers a value and follows it, a little late. */
@@ -144,7 +207,8 @@ function lock(
       ],
       [x + a, y + b - long * 0.1, z + c, 0, 0],
     ],
-    { steps: 3, sides: 4, across },
+    // Hundreds of them: no more corners than these ribs.
+    { straight: true, sides: 4, across },
   )
 }
 

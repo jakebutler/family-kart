@@ -14,7 +14,7 @@ import {
 import { ear } from '../../../cast/figure'
 import { MAT } from '../../../cast/mats'
 import { ease } from '../../mesh'
-import { creature, enliven, frame, stir, wave } from './beast'
+import { crowd, enliven, frame, stir, wave } from './beast'
 
 type Coat = { fur: string; dark: string; muzzle: string }
 const COATS: Coat[] = [
@@ -316,12 +316,7 @@ function bear(root: T.Object3D, nth: number) {
   enliven(spot, f)
 }
 
-export const fishers = (far: boolean) =>
-  creature(far, () => {
-    const root = new T.Group()
-    for (let i = 0; i < 3; i++) bear(root, i)
-    return root
-  })
+export const fishers = crowd([0, 1, 2].map((i) => (root) => bear(root, i)))
 
 /** Seconds from one catch to the next, and when his paw hits the water. */
 export const CATCH = { lap: 6.4, hit: 1.5 }

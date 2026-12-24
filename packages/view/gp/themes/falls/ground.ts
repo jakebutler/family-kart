@@ -7,9 +7,10 @@ import { clamp, ease, KIND, noise2 } from '../../mesh'
 import type { Rung, Theme } from '../../theme'
 import { covered, rockAt, shelves, type Zone } from './crag'
 
-export const GRASS = ['#5aa244', '#66ae48', '#509a42', '#74b850']
+export const GRASS = ['#4a8539', '#578f3f', '#669843', '#769f4a']
 export const FOREST = ['#2f6a38', '#38763c', '#295f34', '#437f42']
-const MEADOW = ['#8fbf52', '#a2c85a', '#7fb44c', '#b3cc62']
+const MEADOW = ['#5f8440', '#6e8f45', '#7f994d', '#949f5c']
+const DRY = ['#7f8456', '#8b8660', '#787a55']
 const ALPINE = ['#7f9a5a', '#8ea566', '#70904f']
 export const ROCK = ['#86827a', '#8f8a81', '#7f7c75', '#97918a']
 /** From dark to light. Panels side by side are never far apart. */
@@ -258,7 +259,11 @@ export const ground: Theme['ground'] = (x, z, near) => {
       color: drift(s < 360 ? MOSSY : CLIFF, s / 24, y / 9),
       kind: KIND.rock,
     }
-  if (steep) return { color: pick(ROCK, seed), kind: KIND.rock }
+  // Below the hills steep ground is dry turf over stone.
+  if (steep)
+    return inside
+      ? { color: drift(DRY, x / 19, z / 19), kind: KIND.rock }
+      : { color: pick(ROCK, seed), kind: KIND.rock }
   if (d < 15) return undefined
   for (const [x0, z0, x1, z1, tones] of FIELDS)
     if (x > x0 && x < x1 && z > z0 && z < z1)
@@ -266,7 +271,11 @@ export const ground: Theme['ground'] = (x, z, near) => {
   if (y > 46) return { color: pick(ALPINE, seed), kind: KIND.leaf }
   const w = wooded(x, z)
   const tones = w > 0.52 ? FOREST : w < 0.4 || inside ? MEADOW : GRASS
-  return { color: pick(tones, seed), kind: KIND.leaf }
+  // Tones run into one another: grass is not a quilt.
+  return {
+    color: drift(tones, x / 23 + 5, z / 23 + 1),
+    kind: KIND.leaf,
+  }
 }
 
 export function zoneOf(p: GpSample, side: number): Zone | 'town' | null {
@@ -279,10 +288,61 @@ export function zoneOf(p: GpSample, side: number): Zone | 'town' | null {
 export const kerbTop = (p: GpSample, side: number) =>
   p.y - p.ny * side * reach(p, side) + 0.16
 
+/** Metres from the road's edge to the footpath beside it, or null. */
+export function pathAt(s: number, side: number) {
+  const here = (side > 0 && s > 350 && s < 412) || (s > 512 && s < 640)
+  if (!here && !(s > 985 && s < 1150)) return null
+  const v = side * 30
+  if (noise2(s / 37 + v, 4.4) < 0.38) return null
+  return 3 + 2.2 * noise2(s / 15 + v, 8.1)
+}
+
+/** Level ground by the road: tones that change slowly, and a trodden path. */
+function lawn(p: GpSample, side: number, foot: number, land: Land): Rung[] {
+  const spot = (o: number) => {
+    const lat = side * (reach(p, side) + o)
+    return [p.x - p.nx * lat, p.z - p.nz * lat] as const
+  }
+  const at = (o: number) => land.height(...spot(o))
+  const wild = p.s > 350 && p.s < 1150
+  const tone = (o: number) => {
+    const [x, z] = spot(o)
+    return drift(wild && o > 3 ? MEADOW : GRASS, x / 23 + 5, z / 23 + 1)
+  }
+  const far = at(7) + 0.12
+  // From the road's edge the ground runs to where the land takes over.
+  const y = (o: number) => {
+    const u = Math.min(1, o / 7)
+    return foot - 0.06 + (far - foot) * u * u * (3 - 2 * u)
+  }
+  const path = pathAt(p.s, side)
+  const w = path ?? 4
+  const wide = path ? 0.42 + 0.14 * noise2(p.s / 5, side * 3) : 0.4
+  const row = (o: number, dip = 0): Rung => [o, y(o) - dip, tone(o), KIND.leaf]
+  const tread: Rung = [
+    w + wide,
+    y(w + wide) - 0.07,
+    path ? '#8d6f4b' : tone(w),
+    path ? KIND.sand : KIND.leaf,
+  ]
+  return [
+    [0, foot - 0.02, tone(0), KIND.leaf],
+    row(1.2),
+    row(w - wide - 0.25),
+    row(w - wide, path ? 0.07 : 0),
+    path ? tread : row(w + wide),
+    row(w + wide + 0.25),
+    [7, far, tone(7), KIND.leaf],
+    [10, at(10) + 0.1, tone(10), KIND.leaf],
+    [14, at(14) - 0.7, tone(14), KIND.leaf],
+  ]
+}
+
 /** Where the rock ends, turf comes down to the road. */
 function slope(p: GpSample, side: number, foot: number, land: Land) {
   const bank = land.bank(p, side)
   const climb = bank - foot
+  if (Math.abs(climb) <= 1.4) return lawn(p, side, foot, land)
   const near = [-12, 0, 12].some((d) => rockAt(p.s + d, side))
   if (climb < 1.4 || climb > 12 || !near) return undefined
   const at = (o: number) => {

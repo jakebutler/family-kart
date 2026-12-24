@@ -1,11 +1,12 @@
 import { spanOf } from '../../../../gp/track'
 import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
-import { type Bag, hash, KIND } from '../../mesh'
+import { PLANTS } from '../../foliage'
+import { type Bag, hash, KIND, noise2 } from '../../mesh'
 import { flower, weed } from '../../plants'
 import { Grove, type Stage } from '../../stage'
 import type { Steps } from '../../steps'
-import { inField, isOpen, ledges, POND, wooded, zoneOf } from './ground'
+import { inField, isOpen, ledges, pathAt, POND, wooded, zoneOf } from './ground'
 import { CLEARINGS } from './props'
 import { FALLS_ALL } from './cascade'
 import {
@@ -27,6 +28,9 @@ const GAP = 6.4
 
 export function* plant(stage: Stage): Steps<void> {
   const { track, land, plot, caps } = stage
+  plot.turf.tip = '#a3b25c'
+  plot.turf.height = 1.2
+  plot.turf.flowers = ['#8d7be0', '#fff8ea', '#ff7a4a', '#ffd23f']
   const grove = new Grove(stage, CLEARINGS)
   const timber = spanOf(track, 'timber')
   const climb = spanOf(track, 'climb')
@@ -194,6 +198,85 @@ export function* plant(stage: Stage): Steps<void> {
   }
 
   yield* undergrowth(stage)
+  yield* meadows(stage)
+}
+
+const TUFT = ['#6d8a42', '#cfcf86', '#7d9849', '#7d9849']
+/** Lupins, daisies, paintbrush and buttercups, each kind in its own drift. */
+const BLOOMS: [petal: string, heart: string][] = [
+  ['#8d7be0', '#e8e0ff'],
+  ['#fff8ea', '#ffc93a'],
+  ['#ff6a45', '#ffd23f'],
+  ['#ffd23f', '#8a4a1e'],
+]
+
+/** Grass in clumps, flowers in drifts and stones in small companies. */
+function* meadows({ track, land, plot, caps }: Stage): Steps<void> {
+  if (!caps.plants) return
+  let seed = 40
+  for (let s = 352, n = 0; s < 1152; s += 2.4, n++) {
+    if (n % 24 === 23) yield 'meadows'
+    if ((s > 412 && s < 512) || (s > 640 && s < 968)) continue
+    const p = track.samples[Math.floor(s / 2)]
+    for (const side of [-1, 1]) {
+      seed += 3.17
+      if (zoneOf(p, side) || hash(seed) > caps.plants) continue
+      if (Math.abs(land.bank(p, side) - p.y + p.ny * side * reach(p, side)) > 6)
+        continue
+      const out = 1.4 + 17 * hash(seed * 1.9) ** 1.5
+      const path = pathAt(p.s, side)
+      const lat = side * (reach(p, side) + out)
+      const x = p.x - p.nx * lat
+      const z = p.z - p.nz * lat
+      if (land.nearest(x, z).d < 1.2 || inField(x, z)) continue
+      const [near] = plot.at(p.s)
+      const put = (dx: number, dz: number, draw: () => void) => {
+        const q = { x: x + dx, z: z + dz }
+        const { d } = land.nearest(q.x, q.z)
+        if (d < 1 || (path && Math.abs(d - path) < 0.9)) return
+        const foot = p.y - p.ny * side * reach(p, side)
+        const u = Math.min(1, d / 7)
+        const high = land.height(q.x, q.z)
+        const y = foot + (high - foot) * u * u * (3 - 2 * u)
+        near.phase = hash(seed + dx * 7)
+        near.place(q.x, y - 0.05, q.z, 0)
+        draw()
+        near.home()
+      }
+      const ring = (many: number, wide: number, draw: (i: number) => void) => {
+        for (let i = 0; i < many; i++) {
+          const a = i * 2.4 + seed
+          const r = wide * Math.sqrt((i + 0.3) / many)
+          put(Math.cos(a) * r, Math.sin(a) * r, () => draw(i))
+        }
+      }
+      const luck = hash(seed * 4.3)
+      const drift = noise2(x / 13 + 3, z / 13)
+      if (drift > 0.56) {
+        const kind = Math.floor(noise2(x / 41, z / 41 + 9) * 3.99)
+        const [petal, heart] = BLOOMS[kind]
+        ring(9, 1.9, (i) =>
+          near.stamp(PLANTS.flowers, {
+            turn: i + seed,
+            size: 0.85 + 0.5 * hash(i + seed),
+            hues: [undefined, undefined, heart, petal],
+          }),
+        )
+      } else if (luck < 0.62)
+        ring(7, 1.1, (i) =>
+          near.stamp(PLANTS.grass, {
+            turn: i * 1.7 + seed,
+            size: (i ? 0.55 : 0.95) + 0.35 * hash(i * 3 + seed),
+            hues: TUFT,
+          }),
+        )
+      else if (luck < 0.78)
+        ring(4, 0.9, (i) => mossRock(near, i ? 0.16 + 0.1 * (i % 2) : 0.42, i))
+      near.kind = KIND.plain
+      near.phase = 0
+    }
+  }
+  yield 'meadows'
 }
 
 /** What only shows up close: ferns, flowers, mushrooms, logs and weeds. */

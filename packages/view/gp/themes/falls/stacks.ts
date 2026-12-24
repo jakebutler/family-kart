@@ -136,7 +136,7 @@ export function stack(stage: Stage, b: GpBlock) {
     bag.wet = 0
     for (let r = 0; r < rows; r++)
       for (let k = 0; k < sides; k++)
-        bag.quad(grid[r][k + 1], grid[r][k], grid[r + 1][k + 1], grid[r + 1][k])
+        bag.quad(grid[r][k], grid[r][k + 1], grid[r + 1][k], grid[r + 1][k + 1])
     // Turf on top, thicker than its rim.
     crown(
       bag,
@@ -188,7 +188,7 @@ function crown(b: Bag, rim: Spot[], top: number, seed: number) {
   )
   for (let r = 0; r + 1 < rings.length; r++)
     for (let k = 0; k + 1 < rim.length; k++)
-      b.quad(rings[r][k + 1], rings[r][k], rings[r + 1][k + 1], rings[r + 1][k])
+      b.quad(rings[r][k], rings[r][k + 1], rings[r + 1][k], rings[r + 1][k + 1])
   b.wet = 0
   b.kind = KIND.plain
 }

@@ -10,6 +10,7 @@ import { gorge } from './gorge'
 import { mill } from './mill'
 import { riverbed } from './riverbed'
 import { street } from './street'
+import { trail } from './trail'
 import { valley } from './valley'
 import { woodland } from './woodland'
 
@@ -106,6 +107,7 @@ export function* build(stage: Stage): Steps<void> {
   stand0(site(346, 17), logPile, 0.9, Math.PI / 2)
 
   yield* riverbed(stage)
+  yield* trail(stage)
   for (const [s, lat, up, k] of [
     [1106, 58, 24, 0],
     [610, -62, 58, 1],

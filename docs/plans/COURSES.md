@@ -281,15 +281,19 @@ a mower that somebody at last has started.
    the left there are coins, on the right the longest boost. Goals are counted on
    the board, by driver.
 4. _The Diamond_ (494-600). A pitching machine on a bridge, sliders, fly
-   balls, three bases that boost, and a tarpaulin like soap.
+   balls, three bases that boost, and a tarpaulin like soap. The whole family is
+   on the line-up board.
 5. _Home Run!_ (600-800). A gopher of eight metres swings his bat and the karts
-   are the balls: over the stand, over the car park, down in the wash.
+   are the balls: over the stand, over the car park and three streets, with the
+   whole valley ahead (a carpet of lamps on lap 3), down in the wash.
 6. _The Drain_ (800-940). ZAP, small. A rusty pipe to drive all the way round,
-   with a spider, a captain of rubber and eyes in the holes.
+   with a spider, a captain of rubber, eyes in the holes, the children's
+   paintings and their Christmas lights.
 7. _The Little Creek_ (940-1056). Rapids that carry everybody from bank to bank.
    **Split**: a fallen branch above, or lily pads below. Ducks have right of way.
 8. _A Bug's Life_ (1056-1214). The lawn that Jed was going to mow: ants with a
-   picnic, a flower pot to go round, a snail, a sprinkler like a monsoon.
+   picnic, footprints as long as a kart, a flower pot to go round, a snail, a
+   sprinkler like a monsoon.
 9. _Cannonball!_ (1214-1362). ZAP under the garden hose, off the diving board
    into the pool before four judges, round the front lawn and up onto the roof.
 10. _Santa's Way In_ (1362-1442). ZAP in the chimney, past the bells, out of the
