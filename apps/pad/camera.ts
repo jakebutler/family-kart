@@ -338,6 +338,17 @@ toggle.onclick = () => {
   } else schedule()
 }
 
+/** Whom this phone's own picture shows once its driver is out. */
+export const watched = () =>
+  (status &&
+    controller.classList.contains('live') &&
+    track?.watching(status.seat)) ||
+  ''
+/** Shows the next driver on this phone's own picture. */
+export const watchNext = () => {
+  if (status) track?.another(status.seat)
+}
+
 /** Everything that decides which world this phone has to build. */
 const worldOf = (s: Status) =>
   s.engine === 'gp'

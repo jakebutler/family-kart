@@ -127,7 +127,19 @@ export function buildPickups(
     const p = at(track, r.s, r.lateral)
     return { ...r, x: p.x, z: p.z, yaw: p.yaw }
   })
-  const pads = track.pads.map((d) => {
+  type Arrows = {
+    x: number
+    y: number
+    z: number
+    yaw: number
+    halfW: number
+    halfL: number
+    pitch: number
+    bank: number
+    /** How the road lies there, on a mag road. */
+    lies?: Leaning
+  }
+  const pads: Arrows[] = track.pads.map((d) => {
     const p = at(track, d.s, d.lateral)
     const q = track.samples[Math.round(d.s / 2) % track.samples.length]
     const tilt = leanAt(track, d.s, d.lateral, 0.07)
@@ -148,6 +160,8 @@ export function buildPickups(
 
   return {
     root,
+    /** More boost pads, where there is no road to count along. */
+    lay: (more: readonly Arrows[]) => void pads.push(...more),
     update(
       t: number,
       state: { cool: number }[],
@@ -214,7 +228,7 @@ export function buildPickups(
         )
       })
       for (const p of pads) {
-        lean('lies' in p ? p.lies : null)
+        lean(p.lies ?? null)
         decals.add(
           DECAL.pad,
           p.x,

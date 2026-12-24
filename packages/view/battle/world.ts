@@ -49,6 +49,9 @@ import { Portals, through } from './portals'
 import { type ArenaFrame, type ArenaLook, Site } from './site'
 import { stageOf } from './stage'
 import { Bunches } from './bunches'
+import { Mark } from './mark'
+import { Pops } from './pops'
+import { Spare } from './spare'
 
 /** Ticks from the last pop until the empty kart is taken away. */
 const GONE = 84
@@ -72,6 +75,9 @@ export class BattleWorld extends GpWorld {
   declare protected around: Scenery | null
   declare protected portals: Portals | null
   declare protected bunches: Bunches
+  declare protected pops: Pops
+  declare protected mark: Mark
+  declare protected spare: Spare
   /** The last tick whose events were seen. */
   declare protected seen: number
   declare protected frames: number
@@ -177,10 +183,24 @@ export class BattleWorld extends GpWorld {
           floorAt(this.space, roomOf(def, b.x, b.z), b.x, b.z, b.y + 0.2) + 1.1,
       })),
     )
+    if (!arena.pads)
+      this.pickups.lay(
+        def.pads.map((p) => ({
+          ...p,
+          y: p.y + 0.07,
+          halfW: p.hw,
+          halfL: p.hl,
+          pitch: 0,
+          bank: 0,
+        })),
+      )
     this.toys = buildToys(track, undefined, phone)
     this.portals = def.portals.length ? new Portals(def, this.caps) : null
     if (this.portals) this.scene.add(this.portals.root)
     this.bunches = new Bunches(phone)
+    this.pops = new Pops()
+    this.mark = new Mark()
+    this.spare = new Spare(def)
     pen.fine = 0
     this.decals = new Decals(260)
     this.shells = new Shells(phone ? 48 : 96)
@@ -236,6 +256,9 @@ export class BattleWorld extends GpWorld {
       this.fx.motes.mesh,
       this.fx.weather.group,
       this.bunches.root,
+      this.pops.root,
+      this.mark.sprite,
+      this.spare.root,
     )
     const { hemi, sun } = this.day
     for (const o of [this.scenery, this.around, this.sky])
@@ -291,7 +314,12 @@ export class BattleWorld extends GpWorld {
           this.def.portals[e.b],
         )
     this.seen = race.tick - 1
-    this.bunches.update(race, this.time, dt)
+    this.pops.update(dt)
+    this.spare.update(race, this.time, dt)
+    for (const b of this.bunches.update(race, this.time, dt)) {
+      this.pops.add(b)
+      this.fx.burst(b.at.x, b.at.y, b.at.z, b.color, b.last)
+    }
   }
 
   protected override shadow(k: GpKart) {
@@ -342,14 +370,20 @@ export class BattleWorld extends GpWorld {
     }
     this.aim(cam)
     const far = clear || cam.far
-    const reach = reachOf(this.caps, this.split)
+    // What one sees through a portal gets no more triangles than a small pane.
+    const less = this.split || this.beyond
+    const reach = reachOf(this.caps, less)
     this.scenery.view(cam, far, reach)
     this.around?.view(cam, far, reach)
-    this.clones.view(cam, this.frustum, far, pane, this.split, 0)
+    this.clones.view(cam, this.frustum, far, pane, less, 0)
     this.grass?.view(cam, this.frustum, pane, this.share?.grass)
     this.hazards.view(cam, this.frustum, far, this.caps.detail)
     this.pickups.view(cam, far)
-    this.bunches.view(clock.uHide.value)
+    this.bunches.view(
+      clock.uHide.value,
+      this.pane?.chasing ? this.pane.k.seat : -1,
+    )
+    this.mark.view(this.foe(), cam, this.time)
     this.station = this.pane?.room ?? 0
     this.env?.use(this.station, pane)
   }
@@ -415,6 +449,16 @@ export class BattleWorld extends GpWorld {
     }
     cam.updateMatrixWorld(true)
     this.follow(k, cam, room)
+  }
+
+  /** Where the one is whom the driver of this pane has to pay back. */
+  private foe() {
+    const { battle, race, pane } = this
+    if (!battle || !pane?.chasing || race!.gp!.flow !== 'race') return null
+    const seat = battle.drivers[pane.k.seat]?.grudge ?? -1
+    if (seat < 0 || !standing(race!, seat)) return null
+    const k = race!.gp!.karts.find((o) => o.seat === seat)
+    return k && this.roomOfSeat(seat) === pane.room ? k : null
   }
 
   private stars(): Star[] {
@@ -567,6 +611,9 @@ export class BattleWorld extends GpWorld {
     }
   }
 
+  /** Is this picture one of those that stand in the portals? */
+  private beyond = false
+
   override draw(
     gl: T.WebGLRenderer,
     cam: T.PerspectiveCamera,
@@ -579,6 +626,7 @@ export class BattleWorld extends GpWorld {
     if (portals && pane && this.caps.film && Finish.supported(gl)) {
       lit.uNear.value = 0
       const turns = this.panes > 1 ? 12 : 5
+      this.beyond = true
       if (this.frames++ % turns === 0)
         portals.snap(gl, (lens, room) => {
           this.set(lens, room)
@@ -589,6 +637,7 @@ export class BattleWorld extends GpWorld {
         sever(lens, clip)
         gl.render(this.scene, lens)
       })
+      this.beyond = false
       this.set(cam, pane.room)
     }
     super.draw(gl, cam, left, bottom, w, h)
@@ -622,6 +671,9 @@ export class BattleWorld extends GpWorld {
     this.around?.dispose()
     this.portals?.dispose()
     this.bunches.dispose()
+    this.pops.dispose()
+    this.mark.dispose()
+    this.spare.dispose()
     look.peep = false
     super.dispose()
   }

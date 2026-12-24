@@ -526,13 +526,21 @@
   left: auto;
   right: 5%;
 }
-#controller.gp.watching :is(#steering, #pedal, #gas) {
-  visibility: hidden;
+#controller.gp.watching :is(#steering, #gas),
+#controller.gp.racing.watching #brake svg {
+  display: none;
 }
-#controller.gp.watching .controls {
-  grid-template-rows: 100% 0;
+#controller.gp.racing.watching #brake {
+  font-size: max(18px, calc(26 * var(--unit)));
 }
 #controller.gp.watching #itemFace {
+  grid-template-rows: 1fr auto;
   font-size: max(18px, calc(28 * var(--unit)));
-  white-space: normal;
+}
+#controller.gp.watching #itemFace svg {
+  height: min(96%, calc(96 * var(--unit)));
+}
+#controller.gp.watching #itemFace b {
+  font-weight: 400;
+  padding-bottom: 0.3em;
 }

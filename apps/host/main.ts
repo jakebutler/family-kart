@@ -116,8 +116,10 @@ import {
   balloonRow,
   battleHud,
   battleHudCss,
+  battleOut,
   battleNotes,
   battleTime,
+  prankIn,
 } from './battle-hud'
 import { BattleShow } from './battle-show'
 import { bindGpTune, hideGpTune, toggleGpTune } from './gp-tune'
@@ -784,7 +786,10 @@ function send(i: number) {
                 ? 'Steer • Brake'
                 : 'Steer • Auto gas',
   }
-  if (data.battle && finished) data.battle.watching = track?.watching(i)
+  if (data.battle && finished) {
+    data.battle.watching = track?.watching(i)
+    data.battle.prank = prankIn(race, i)
+  }
   room.send(i + 1, data)
 }
 function broadcast() {
@@ -793,7 +798,7 @@ function broadcast() {
 /** Tells each phone what changed for its own driver. */
 function sendNews() {
   for (const [i] of seats) {
-    const news = gpNews(race, i) + (track?.watching(i) ?? '')
+    const news = gpNews(race, i) + (track?.watching(i) ?? '') + prankIn(race, i)
     if (told.get(i) !== news) send(i)
     told.set(i, news)
   }
@@ -1845,7 +1850,9 @@ function hud(k: Race['karts'][number]) {
       k.retired
         ? 'Retired'
         : k.finish !== null
-          ? 'Finished  ' + clock(k.finish)
+          ? 'Finished  ' +
+            clock(k.finish) +
+            (track?.watching(i) ? '\nWatching ' + track.watching(i) : '')
           : '',
     )
     return
@@ -1972,7 +1979,7 @@ function tick(quiet = false) {
   run?.before(race)
   if (race.battle)
     for (const [seat, input] of lastInput)
-      if (input.use && !battleApi()!.standing(race, seat)) track?.another(seat)
+      if (battleOut(race, seat, input)) track?.another(seat)
   if (race.gp) stepGpHost(race, lastInput)
   else step(race, lastInput, settings.mode === 'cup' ? cup.onSwap : undefined)
   if (race.gp) {

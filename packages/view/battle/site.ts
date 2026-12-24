@@ -48,6 +48,8 @@ export type ArenaLook = {
   fx?(kit: ArenaFx): ThemeFx
   /** Where shiny things in this room get what they mirror. Else its middle. */
   mirror?(room: Room): Vector3 | undefined
+  /** This look draws its boost pads itself. */
+  pads?: true
   /** Grass on ground of kind `leaf`, 0 for none. */
   grass?: number
 }
