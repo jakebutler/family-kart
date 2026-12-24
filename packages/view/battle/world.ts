@@ -36,6 +36,7 @@ import { buildSky, SkyMix, WATER_FOG } from '../gp/sky'
 import { patiently, type Run, type Steps } from '../gp/steps'
 import type { RoadSurface } from '../gp/surface'
 import type { FxKit, Theme } from '../gp/theme'
+import { buildToys } from '../gp/toys'
 import { groundOf } from './ground'
 import { blankLens, carryLens, frameLens, type LensState } from './lens'
 import { LOOKS } from './looks'
@@ -153,6 +154,7 @@ export class BattleWorld extends GpWorld {
           floorAt(this.space, roomOf(def, b.x, b.z), b.x, b.z, b.y + 0.2) + 1.1,
       })),
     )
+    this.toys = buildToys(track, undefined, phone)
     this.portals = def.portals.length ? new Portals(def, this.caps) : null
     if (this.portals) this.scene.add(this.portals.root)
     this.bunches = new Bunches(phone)
@@ -184,6 +186,7 @@ export class BattleWorld extends GpWorld {
       this.sky.mesh,
       this.hazards.root,
       this.pickups.root,
+      this.toys.root,
       this.decals.mesh,
       this.shells.mesh,
       this.fx.motes.mesh,
@@ -446,6 +449,7 @@ export class BattleWorld extends GpWorld {
   override dispose() {
     this.around?.dispose()
     this.portals?.dispose()
+    this.bunches.dispose()
     look.peep = false
     super.dispose()
   }

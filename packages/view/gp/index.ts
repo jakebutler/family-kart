@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { crew } from '../../contracts/crew'
+import { inBall } from '../../gp/rides/ball'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { initGp } from '../../gp/race'
@@ -48,6 +49,7 @@ import { patiently, rush, type Run, type Steps, stroll } from './steps'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
+import { ballHeart, buildToys } from './toys'
 import { poolAt } from './land'
 import { buildWater } from './water'
 import { fineOf, reachOf, Scenery } from './scenery'
@@ -80,6 +82,9 @@ export class GpWorld {
   protected water!: ReturnType<typeof buildWater>
   protected hazards!: ReturnType<typeof stageCast>
   protected pickups!: ReturnType<typeof buildPickups>
+  protected toys!: ReturnType<typeof buildToys>
+  /** Hazards that somebody ran into, and when. */
+  protected struck = new Map<number, number>()
   protected decals = new Decals(260)
   protected shells = new Shells(48)
   protected fx!: ReturnType<typeof buildFx>
@@ -183,6 +188,7 @@ export class GpWorld {
     this.hazards = stageCast(track, 'actors' in cast ? cast : yield* cast)
     yield 'cast'
     this.pickups = buildPickups(track, phone, this.holiday)
+    this.toys = buildToys(track, theme.toys, phone)
     // Karts choose for themselves.
     pen.fine = 0
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
@@ -208,6 +214,7 @@ export class GpWorld {
       this.sky.mesh,
       this.hazards.root,
       this.pickups.root,
+      this.toys.root,
       this.decals.mesh,
       this.shells.mesh,
       this.fx.motes.mesh,
@@ -281,7 +288,7 @@ export class GpWorld {
       if (!view) continue
       view.cheer = cheerOf(race, k.seat)
       view.glance = this.attention.of(k.seat)
-      poseKart(view, k, race.tick, t, dt, this.surface)
+      poseKart(view, k, race.tick, t, dt, this.surface, this.track)
       this.decals.owner = k.seat
       this.shadow(k)
       this.beam(k, view)
@@ -296,15 +303,30 @@ export class GpWorld {
       this.surface,
       this.caps.phone,
     )
+    if (fresh) this.struck.clear()
+    for (const e of gp.recent ?? gp.events)
+      if (e.kind === 'flipper' || e.kind === 'bumper')
+        this.struck.set(e.b, e.tick)
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,
       lap,
       t,
       dt,
+      struck: (id: number) => {
+        const since = race.tick - (this.struck.get(id) ?? -99)
+        return Math.max(0, 1 - since / 20)
+      },
     }
     const poses = this.hazards.update(frame, gp.klass)
     const loose = gp.projectiles ?? []
+    this.toys.update(
+      gp,
+      t,
+      dt,
+      (k, out) => ballHeart(this.track, k, out),
+      this.decals,
+    )
     this.pickups.update(t, gp.boxes, gp.coins, gp.karts, loose, this.decals)
     this.fx.update(
       gp.karts,
@@ -367,6 +389,7 @@ export class GpWorld {
       if (k.y > 0 && poolAt(track, hit.s)) y = Math.max(y, 0.04)
     }
     const high = Math.max(0, k.y - y)
+    const round = inBall(track, k)
     const size = 1 + high * 0.05
     this.decals.add(
       DECAL.shadow,
@@ -374,8 +397,8 @@ export class GpWorld {
       y + 0.05,
       k.z,
       k.yaw,
-      1.15 * size,
-      1.55 * size,
+      (round ? 1.7 : 1.15) * size,
+      (round ? 1.7 : 1.55) * size,
       pitch,
       bank,
       // The sun draws the true shadow. This one is for contact, and for where
@@ -473,6 +496,7 @@ export class GpWorld {
     this.water.view(cam, far, this.under ? 1 : 0)
     this.hazards.view(cam, this.frustum, far, detail)
     this.pickups.view(cam, far)
+    this.toys.view(cam, far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
   }

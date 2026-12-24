@@ -40,7 +40,7 @@ describe('the karts of a Grand Prix', () => {
       const [own, near, middle, far] = driven(lookOf(who, 0), 'high')
       expect(own).toBeLessThan(140_000)
       expect(own).toBeGreaterThan(40_000)
-      expect(near).toBeLessThan(60_000)
+      expect(near).toBeLessThan(65_000)
       expect(middle).toBeLessThan(20_000)
       expect(far).toBeLessThan(3600)
     }

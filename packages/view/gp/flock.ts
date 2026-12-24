@@ -22,7 +22,9 @@ export class Flock {
     readonly radius: number,
     mat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
   ) {
-    mat.onBeforeCompile = (s) => {
+    const own = mat.onBeforeCompile
+    mat.onBeforeCompile = (s, gl) => {
+      own.call(mat, s, gl)
       s.vertexShader = s.vertexShader.replace(
         '#include <fog_vertex>',
         ROUND_FOG,
@@ -57,6 +59,11 @@ export class Flock {
       new T.Vector3(scale, scale, scale),
     )
     m4.toArray(this.all, this.n++ * 16)
+  }
+
+  /** The same for something that rolls, tumbles or is squashed. */
+  addAs(m: T.Matrix4) {
+    if (this.n < this.max) m.toArray(this.all, this.n++ * 16)
   }
 
   /** `clear` is how near the lens anything may come. */

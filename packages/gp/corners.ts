@@ -8,6 +8,7 @@ import {
   speedXZ,
   wrapPi,
 } from './physics'
+import { bearingsOf, chartsOf } from './rides/mag'
 import type { GpKart, GpState, GpTrack, GpTune } from './types'
 
 /** How much cornering asks of a driver: Family, Standard, Expert. */
@@ -36,6 +37,14 @@ const cache = new WeakMap<GpTrack, GpCorner[]>()
 export function cornersOf(track: GpTrack): GpCorner[] {
   const known = cache.get(track)
   if (known) return known
+  // A loop is no bend: what counts is how far a driver has to steer.
+  const base = chartsOf(track)?.base ?? track
+  if (base !== track) {
+    const all = cornersOf(base)
+    cache.set(track, all)
+    return all
+  }
+  const bearing = bearingsOf(track)
   const out: GpCorner[] = []
   const n = track.samples.length
   const step = track.lapLength / n
@@ -44,7 +53,10 @@ export function cornersOf(track: GpTrack): GpCorner[] {
   for (let i = reach; i < n - reach; i++) {
     const a = track.samples[i - reach]
     const b = track.samples[i + reach]
-    const curve = wrapPi(b.yaw - a.yaw) / (2 * reach * step)
+    const turn = bearing
+      ? bearing[i + reach] - bearing[i - reach]
+      : wrapPi(b.yaw - a.yaw)
+    const curve = turn / (2 * reach * step)
     const dir = curve < 0 ? -1 : 1
     const bends = Math.abs(curve) > 0.02
     if (open && (!bends || open.dir !== dir)) {

@@ -1082,10 +1082,6 @@ Procedural low-poly, `box` + `batch`, Lambert, vertex colours, canvas textures, 
 
 Falls now merges scenery, water, effects and hazards into a few draws per pane. Each kart is one draw. Split screen shows the same detail as a single view. It is cheap because each pane leaves out what cannot be seen:
 
-- `packages/view/gp/sights.ts` lists the parts of the scenery and water that can be seen from each 10 m of road, once for a lens near the road and once for one that flies. A pane draws the listed parts that are in view and face the lens, in full. Past the haze everything has one colour, so there only what stands against the sky is listed. Four panes that look from off the course, and phones, use simpler shapes far from the lens.
-
-Run `node tools/gp-sight.mjs course` after changing the scenery and `node tools/gp-sight.mjs karts` after changing a kart. `tests/gp-sight.test.ts` and `tests/gp-lab.mjs` fail when a list is out of date. Until it is made again, split screen goes back to simpler shapes far away, or draws the karts' buried triangles too.
-
 The table below is the original plan.
 
 Stay inside §1F: 120/280 draws, 90k/180k tris, fog far 160, ≤ 80 mist, one river plane, one waterfall sheet.

@@ -1,5 +1,6 @@
 import type { Race } from '../sim'
 import { grantState } from '../sim/gifts'
+import { chartAt, chartsOf, paceOf } from './rides/mag'
 import { defaultTune } from './tune'
 import {
   GP_EVENT_KINDS,
@@ -181,7 +182,7 @@ function flowOf(i: number): GpFlow {
   return GP_FLOWS[i] ?? 'race'
 }
 
-function applyKart(dst: GpKart, row: GpViewKart) {
+function applyKart(dst: GpKart, row: GpViewKart, track: GpTrack | null) {
   const flags = row[10] | 0
   dst.x = row[0]
   dst.y = row[1]
@@ -211,6 +212,38 @@ function applyKart(dst: GpKart, row: GpViewKart) {
   if (flags & GP_FLAG.squash) dst.mode = 'squash'
   dst.item = itemOf(row[11] | 0)
   dst.coins = row[12] | 0
+  dst.ride = row[14]
+  dst.rideN = row[15]
+  dst.rideU = row[16]
+  dst.rideV = row[17]
+  dst.rideLat = row[18]
+  dst.flat = undefined
+  if (track?.rides) onMag(dst, v, track)
+}
+
+/** A kart on a mag road drives where it points, up and down as well. */
+function onMag(dst: GpKart, v: number, track: GpTrack) {
+  const charts = chartsOf(track)
+  const c = charts ? chartAt(charts, dst.wrapS) : 0
+  if (!c || dst.mode === 'rescue') return
+  const level = Math.cos(dst.pitch)
+  dst.vx = v * Math.sin(dst.yaw) * level
+  dst.vy = v * Math.sin(dst.pitch)
+  dst.vz = v * -Math.cos(dst.yaw) * level
+  // Only that it is there and how fast it goes is known of the flat copy.
+  dst.flat = {
+    c,
+    out: true,
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: v,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+  }
 }
 
 export function compactGpView(race: Race): GpView {
@@ -219,7 +252,7 @@ export function compactGpView(race: Race): GpView {
   const nK = Math.min(4, gp.karts.length)
   for (let i = 0; i < nK; i++) {
     const k = gp.karts[i]
-    karts.push([
+    const row: GpViewKart = [
       q2(k.x),
       q2(k.y),
       q2(k.z),
@@ -227,14 +260,23 @@ export function compactGpView(race: Race): GpView {
       q2(k.pitch),
       q2(k.roll),
       idx(GP_MODES, k.mode),
-      q2(Math.hypot(k.vx, k.vz)),
+      q2(paceOf(k)),
       k.lap | 0,
       q2(k.wrapS),
       flagsOf(k),
       idx(GP_ITEMS, k.item),
       k.coins | 0,
       q2(k.yawRate),
-    ])
+    ]
+    if (k.ride !== undefined)
+      row.push(
+        k.ride,
+        q2(k.rideN ?? 0),
+        q2(k.rideU ?? 0),
+        q2(k.rideV ?? 0),
+        q2(k.rideLat ?? 0),
+      )
+    karts.push(row)
   }
   const proj: GpViewProj[] = []
   for (let i = 0; i < gp.projectiles.length && proj.length < 40; i++) {
@@ -278,6 +320,12 @@ export function compactGpView(race: Race): GpView {
   }
   if (gp.boxes.length > 32) view.boxChunks = boxChunks
   if (gp.coins.length > 32) view.coinChunks = coinChunks
+  if (gp.crates) view.crates = packLive(gp.crates)
+  if (gp.balls)
+    view.balls = gp.balls.map((b) =>
+      b.live ? [q2(b.x), q2(b.y), q2(b.z), b.net] : [],
+    )
+  if (gp.goals) view.goals = gp.goals.map((g) => [q2(g.lat), g.dive, g.n])
   return view
 }
 
@@ -300,7 +348,7 @@ export function applyGpView(
     const prev = src?.karts[i]
     const seat = prev?.seat ?? base.karts[i]?.seat ?? i
     const k = prev ? { ...prev, stats: { ...prev.stats } } : emptyKart(seat)
-    applyKart(k, row)
+    applyKart(k, row, track)
     karts.push(k)
     const old = base.karts[i]
     const s = k.lap > 0 ? (k.lap - 1) * lapLength + k.wrapS : GRID_S
@@ -352,6 +400,23 @@ export function applyGpView(
       id: track?.coins[i]?.id ?? src?.coins[i]?.id ?? i,
       cool: liveAt(coinBits, i) ? 0 : 1,
     })
+  const crates = view.crates && track?.crates
+  const balls = view.balls?.map(([x = 0, y = 0, z = 0, net], i) => {
+    const was = src?.balls?.[i]
+    return {
+      x,
+      y,
+      z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      i: was?.i ?? 0,
+      last: -1,
+      age: 0,
+      net: net ?? 0,
+      live: net !== undefined,
+    }
+  })
   const events: GpEvent[] = []
   for (let i = 0; i < view.events.length && events.length < 16; i++) {
     const e = view.events[i]
@@ -390,6 +455,14 @@ export function applyGpView(
     leaderLap,
     finished: src?.finished ?? 0,
   }
+  if (crates)
+    gp.crates = crates.map(({ id }, i) => ({
+      id,
+      cool: liveAt(view.crates!, i) ? 0 : 1,
+    }))
+  if (balls) gp.balls = balls
+  if (view.goals)
+    gp.goals = view.goals.map(([lat, dive, n]) => ({ lat, dive, n }))
   return {
     ghost: base.ghost,
     arena: base.arena,
