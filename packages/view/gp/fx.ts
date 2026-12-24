@@ -12,6 +12,7 @@ import { type Decals, DECAL } from './decals'
 import { poolAt, reach } from './land'
 import { lean, type Leaning } from './lean'
 import { Particles } from './particles'
+import { pipes } from './pipes'
 import type { GpCaps } from './quality'
 import { SHELL, type Shells } from './shells'
 import { TRAIL, Trails } from './trails'
@@ -559,9 +560,11 @@ export function buildFx(
           ? PARTY[Math.floor(t * 12) % 5]
           : '#ff7a1e'
       for (const e of [-0.32, 0.32]) {
-        const x = k.x - sin * 1.05 * size + cos * e * size
-        const y = k.y + (0.52 - lift) * size
-        const z = k.z + cos * 1.05 * size + sin * e * size
+        // Out of the exhaust, wherever this kart has it.
+        const end = k.flat ? undefined : pipes[k.seat]?.at[e < 0 ? 0 : 1]
+        const x = end?.x ?? k.x - sin * 1.05 * size + cos * e * size
+        const y = end?.y ?? k.y + (0.52 - lift) * size
+        const z = end?.z ?? k.z + cos * 1.05 * size + sin * e * size
         shells.add(
           SHELL.jet,
           x,

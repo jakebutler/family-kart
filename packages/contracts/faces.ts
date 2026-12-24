@@ -72,12 +72,12 @@ const SKETCHES: Record<string, Sketch> = {
     marks: '<circle cx="24" cy="68" r="5" fill="#ff9db0" stroke="none"/>',
   },
   jojo: {
-    fur: '#d9b08c',
-    muzzle: '#fff4e4',
-    wide: 26,
-    ears: '<path d="M32 24Q-4 14 2 62Q8 84 20 74Q26 50 40 32" fill="#c8986f"/>',
+    fur: '#7a4e2e',
+    muzzle: '#fffaf2',
+    wide: 25,
+    ears: '<path d="M12 48 14 12Q18 6 24 12L44 28" fill="#7a4e2e"/><path d="m18 32 1-14 12 12" fill="#ff9aa6" stroke-width="0"/>',
     marks:
-      '<path d="M35 64Q18 52 24 45Q30 40 35 47Q40 40 46 45Q52 52 35 64" fill="#ff5a8e"/>',
+      '<path d="M50 49 44 40M37 39l2 6M17 66l9-2M18 74l8-4" stroke="#2b1a12" fill="none"/><path d="M35 64Q18 52 24 45Q30 40 35 47Q40 40 46 45Q52 52 35 64" fill="#ff5a8e"/>',
   },
   gil: {
     fur: '#ffffff',
