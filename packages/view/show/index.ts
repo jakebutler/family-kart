@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { GpQuality } from '../gp'
 import { lease, type Lease } from '../gp/lease'
+import { drawsSlowly } from '../chip'
 import { Pace } from '../gp/pace'
 import { stroll } from '../gp/steps'
 import { STAND_Y, STANDS } from './set'
@@ -26,6 +27,8 @@ export class Showroom {
   private from: Shot = SHOTS.title
   private to: Shot = SHOTS.title
   private flown = 1
+  /** Moves every picture aside, as a share of its width. */
+  lean = 0
   private name: ShotName = 'title'
   private last = 0
   private free = 0
@@ -53,6 +56,9 @@ export class Showroom {
 
   /** Builds it in slices. Nothing else may be built meanwhile. */
   static async open(canvas: HTMLCanvasElement, holiday: boolean) {
+    // It would take all of its time, and phones wait for an answer.
+    if (drawsSlowly() && !asked('quality'))
+      throw Error('No room without a graphics chip')
     const gl = new T.WebGLRenderer({
       canvas,
       antialias: false,
@@ -118,7 +124,7 @@ export class Showroom {
       fov: mix(a.fov, b.fov),
       focus: mix(a.focus, b.focus),
       soft: mix(a.soft, b.soft),
-      slide: mix(a.slide ?? 0, b.slide ?? 0),
+      slide: mix(a.slide ?? 0, b.slide ?? 0) + this.lean,
     }
   }
 
