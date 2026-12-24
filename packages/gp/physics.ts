@@ -1,4 +1,5 @@
 import type { Input } from '../contracts'
+import type { Kart, Race } from '../sim'
 import { hazardContact, hazardHit, hazardPoseLap } from './hazards'
 import { cornerGrip, mustBrake, nextCorner } from './corners'
 import { isMob } from './mobs'
@@ -68,6 +69,8 @@ export const driveUse = [false, false, false, false]
 export const ownBrake = [false, false, false, false]
 const driveHelp = [false, false, false, false]
 const hazardSlow = [1, 1, 1, 1]
+/** What the wind behind a player who has lost the others adds to top speed. */
+const tailwind = [0, 0, 0, 0]
 const hazardGrip = [1, 1, 1, 1]
 
 function n0(v: number | undefined) {
@@ -125,6 +128,7 @@ export function resetPhysicsScratch(n: number) {
     driveUse[i] = false
     driveHelp[i] = false
     hazardSlow[i] = hazardGrip[i] = 1
+    tailwind[i] = 0
   }
   while (hits.length < n) {
     hits.push(blankHit())
@@ -268,9 +272,45 @@ export function turnRateAt(k: GpKart, v: number, tune: GpTune) {
   return peak + (floor - peak) * t
 }
 
+const TAILWIND: Record<GpState['klass'], number> = {
+  picnic: 0.14,
+  rally: 0.09,
+  gp: 0.04,
+  dash: 0,
+}
+/** Metres behind the next kart at which it begins, and at which it is full. */
+const LEFT = 35
+const LOST = 140
+
+/**
+ * Nobody should drive alone for a whole race. A player far behind the next kart
+ * is a little faster, more so on the Family level, and so is the computer driver
+ * who chases the leading player. Nobody is ever slowed down for it.
+ */
+export function blowTailwind(race: Race, gp: GpState) {
+  const isCpu = (o: Kart) => !!race.cpu?.includes(o.seat)
+  for (const me of race.karts) {
+    let next: Kart | undefined
+    let led = false
+    for (const o of race.karts) {
+      if (o === me || o.retired || o.s <= me.s) continue
+      if (!next || o.s < next.s) next = o
+    }
+    if (next && isCpu(me))
+      led = isCpu(next) || race.karts.some((o) => !isCpu(o) && o.s > next.s)
+    const gap = next && !led ? next.s - me.s : 0
+    tailwind[me.seat] =
+      Math.max(0, Math.min(1, (gap - LEFT) / (LOST - LEFT))) *
+      TAILWIND[gp.klass]
+  }
+}
+
+/** 1 for most, more for somebody far behind. */
+export const tailOf = (k: GpKart) => 1 + (tailwind[k.seat] ?? 0)
+
 export function vmaxOf(k: GpKart, gp: GpState, hit: GpHit) {
   const tune = gp.tune
-  let vmax = k.stats.speed * (1 + k.coins * tune.coinVmaxEach)
+  let vmax = k.stats.speed * tailOf(k) * (1 + k.coins * tune.coinVmaxEach)
   if (k.starTicks > 0) vmax *= tune.starVmax
   else if (k.mode === 'bullet') vmax *= tune.billMul
   else if (k.boostTicks > 0) vmax *= k.boostMul
@@ -339,6 +379,22 @@ export function startSpin(gp: GpState, k: GpKart, ticks: number, tick: number) {
   if (k.coins > 3) k.coins -= 3
   else k.coins = 0
   pushEvent(gp, tick, 'spin', k.seat, ticks)
+}
+
+/** Ticks in which nothing hits the same kart again. */
+const SPARE = 150
+
+/**
+ * Is this the thing that hit a kart just now? Whoever is slow from one knock
+ * must not be mown down again and again before they are out of its way.
+ */
+export function spared(k: GpKart, id: number) {
+  return !!k.spareTicks && k.sparedBy === id
+}
+
+export function spare(k: GpKart, id: number) {
+  k.sparedBy = id
+  k.spareTicks = SPARE
 }
 
 export function startShock(k: GpKart, tune: GpTune) {
@@ -1181,6 +1237,7 @@ export function tickTimers(k: GpKart) {
   k.wideTicks = count(k.wideTicks)
   if (k.stuntTicks) k.stuntTicks--
   k.bubbleTicks = count(k.bubbleTicks)
+  if (k.spareTicks) k.spareTicks--
   if (k.boostTicks > 0 && --k.boostTicks <= 0) {
     k.boostMul = 1
     k.boostSrc = 0
@@ -1817,7 +1874,8 @@ function hazardsOn(
         k.vz -= contact.nz * into
       }
     }
-    if (k.invulnTicks > 0 || k.starTicks > 0) continue
+    if (k.invulnTicks > 0 || k.starTicks > 0 || spared(k, p.id)) continue
+    spare(k, p.id)
     if (popBubble(gp, k, tick)) continue
     pushEvent(gp, tick, 'crash', k.seat, contact.overlap, p.id)
     if (p.kind === 'train' || p.kind === 'bigfoot' || p.kind === 'saw') {
