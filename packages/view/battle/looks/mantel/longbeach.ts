@@ -105,7 +105,7 @@ function board(
   const d = f.d / 2 + 0.16
   site.signs.add(
     text,
-    { back, edge: '#ffd24a', ink, lit: true, slim: true },
+    { back, edge: '#ffd24a', ink, slim: true },
     blk.x - Math.sin(f.yaw) * d,
     y,
     blk.z + Math.cos(f.yaw) * d,

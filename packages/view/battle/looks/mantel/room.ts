@@ -1026,7 +1026,7 @@ function books(site: Site, x: number, y: number, z: number, yaw: number) {
         ink,
         bare: true,
         slim: true,
-        lit: true,
+        lit: false,
         font: 'Georgia, serif',
       },
       x - Math.sin(yaw) * (10.3 - i * 0.7),
