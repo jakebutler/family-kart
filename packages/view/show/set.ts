@@ -646,9 +646,9 @@ export function* drawSet({ plot, signs, colors }: SetOpts) {
     fairy(b, [10.6, 12, 1.6], [21, 13.4, 1], 1.1)
     // One has slipped down onto the floor. It lies clear of the presents that
     // make the podium.
-    fairy(b, [-11.4, 0.5, 10.2], [-6.4, 0.42, 12.7], 0.1, 0.15, 0.95)
-    fairy(b, [-6.4, 0.42, 12.7], [9.4, 0.42, 12.7], 0.1, 0.15, 0.95)
-    fairy(b, [9.4, 0.42, 12.7], [13.4, 0.45, 10.4], 0.1, 0.15, 0.95)
+    fairy(b, [-11.4, 0.5, 10.2], [-6.4, 0.5, 12.7], 0.1, 0.15, 0.95)
+    fairy(b, [-6.4, 0.5, 12.7], [9.4, 0.5, 12.7], 0.1, 0.15, 0.95)
+    fairy(b, [9.4, 0.5, 12.7], [13.4, 0.5, 10.4], 0.1, 0.15, 0.95)
   })
   yield 'lights'
 
