@@ -8,7 +8,7 @@ import { type Draw, Grove, type Stage } from '../../stage'
 import { bunting, car, type CarLook } from '../../town'
 import { sampleAt, put } from '../../course'
 import { chalk, face, halo, patch, prop, sheet } from './draw'
-import { boxArt } from './boxart'
+import { boxArt, boxHalf, onBox } from './boxart'
 import { R } from './layout'
 import { lettering, star, words } from './room'
 import { BULBS, crooked, glazing, hip } from './models'
@@ -76,7 +76,7 @@ const spot = (stage: Stage, s: number, lat: number, up: number): P => {
 
 /** Four boxes with the bottoms cut out. The artists were six, five and three. */
 function tunnel(stage: Stage) {
-  const [half, high] = [7.5, 8.2]
+  const high = 8.2
   const boxes = [
     [R.duct[0], 201, '#c8995f'],
     [201, 209.5, '#bd8b52'],
@@ -92,32 +92,33 @@ function tunnel(stage: Stage) {
           s0 + ((s1 - s0) * i) / n,
           s0 + ((s1 - s0) * (i + 1)) / n,
         ]
-        const at = (s: number, l: number, u: number) => spot(stage, s, l, u)
+        const at = (s: number, side: number, u: number) =>
+          spot(stage, s, side * boxHalf(stage, s), u)
         face(
           b,
           c,
-          at(a, -half, high),
-          at(a, -half, -0.4),
-          at(e, -half, high),
-          at(e, -half, -0.4),
+          at(a, -1, high),
+          at(a, -1, -0.4),
+          at(e, -1, high),
+          at(e, -1, -0.4),
           0.94,
         )
         face(
           b,
           c,
-          at(a, half, -0.4),
-          at(a, half, high),
-          at(e, half, -0.4),
-          at(e, half, high),
+          at(a, 1, -0.4),
+          at(a, 1, high),
+          at(e, 1, -0.4),
+          at(e, 1, high),
           0.94,
         )
         face(
           b,
           c,
-          at(a, half, high),
-          at(a, -half, high),
-          at(e, half, high),
-          at(e, -half, high),
+          at(a, 1, high),
+          at(a, -1, high),
+          at(e, 1, high),
+          at(e, -1, high),
           0.86,
         )
       }
@@ -125,6 +126,7 @@ function tunnel(stage: Stage) {
     }
     // Where two boxes meet, the flaps fold in and tape holds them.
     const p = stage.onRoad(s0 + 0.2)
+    const half = boxHalf(stage, s0 + 0.2)
     prop(stage, s0 + 0.5, p.x, p.y, p.z, p.yaw, (b, far) => {
       b.kind = KIND.cardboard
       for (const s of [-1, 1]) {
@@ -159,6 +161,7 @@ function tunnel(stage: Stage) {
   })
   // The first box is taped to the wall, more or less.
   const mouth = stage.onRoad(R.duct[0] + 0.1)
+  const half = boxHalf(stage, R.duct[0])
   prop(stage, R.duct[0], mouth.x, mouth.y, mouth.z, mouth.yaw, (b, far) => {
     b.kind = KIND.cardboard
     for (const s of [-1, 1]) {
@@ -179,8 +182,8 @@ function tunnel(stage: Stage) {
     up: number,
     draw: (b: Bag, far: boolean) => void,
   ) => {
-    const p = stage.onRoad(s, side * (half - 0.06))
-    prop(stage, s, p.x, p.y + up, p.z, p.yaw + (side * PI) / 2, draw)
+    const p = onBox(stage, s, side, 0.06)
+    prop(stage, s, p.x, p.y + up, p.z, p.yaw, draw)
   }
   const holes: [number, number, number, number][] = [
     [197, -1, 5.6, 0.9],
@@ -202,7 +205,7 @@ function tunnel(stage: Stage) {
     const l = stage.onRoad(s, side * 5)
     stage.lamps.add(l.x, l.y + up, l.z, '#ffdf9a', 9, 0.8)
   })
-  boxArt(stage, half, high)
+  boxArt(stage, high)
 }
 
 // ---- The machine ------------------------------------------------------------------

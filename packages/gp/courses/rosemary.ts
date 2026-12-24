@@ -203,10 +203,11 @@ const ROAD_SOFT: Keys = [
 const WIDE: Keys = [
   [0, 11],
   [138, 11.5],
-  [168, 11.5],
-  [184, 9],
-  [196, 6.8],
-  [222, 6.8],
+  // Children come out of the bend wide: it narrows behind the door, slowly.
+  [174, 11.5],
+  [192, 8.8],
+  [211, 7.1],
+  [222, 7.1],
   [228, 9],
   [248, 10.5],
   [362, 10.5],
@@ -230,10 +231,11 @@ const WIDE: Keys = [
   [1156, 11.5],
   [1202, 11],
   [1258, 11],
-  [1282, 10],
-  [1332, 9.5],
-  [1356, 9],
-  [1370, 7],
+  // Room to turn round again, all the way up to the chimney.
+  [1290, 11],
+  [1332, 10.8],
+  [1352, 10.2],
+  [1373, 7],
   [1408, 7],
   [1418, 10],
   [LAP, 11],
@@ -401,7 +403,8 @@ function coinList() {
   row(3, 1240, 6, () => 7.4)
   row(3, 1240, 6, () => -7.4)
   row(5, 1302, 6, () => -5)
-  row(4, 1424, 5, () => 0)
+  // Out of the fireplace: coins to the left, or the quick way to the line.
+  row(4, 1420, 5, () => -6)
   return coins
 }
 
@@ -728,8 +731,8 @@ const CREEK_LIFE: GpHazardPlan[] = [
     up: 0.4,
     side: 1,
     speed: 16,
-    every: 6.6,
-    warn: 2.4,
+    every: 10,
+    warn: 4.2,
   },
   {
     kind: 'swoop',
@@ -853,13 +856,14 @@ const YARD_LIFE: GpHazardPlan[] = [
     speed: 13,
     every: 6,
   },
-  // Parcels that fell off the sleigh slide down over the gingerbread.
+  // Parcels that fell off the sleigh slide over the snow. Nothing comes down the
+  // ramp itself: children who are hit there turn round and drive off backwards.
   ...[-5, 4.5, 0].map((lat, i) => ({
     kind: 'roll' as const,
     look: `parcel${i}`,
     ouch: 'Delivered!',
-    s: 1352,
-    s1: 1302,
+    s: 1327,
+    s1: 1284,
     lanes: [lat, -lat, i ? lat + 2 : lat - 2],
     speed: 8.5,
     r: 1.1,
@@ -867,19 +871,20 @@ const YARD_LIFE: GpHazardPlan[] = [
     every: 10.8,
     delay: i * 3.6,
   })),
-  // Two of the eight are off duty, and in no mood for traffic.
+  // Two of the eight are off duty behind the fence, and in no mood for anybody
+  // who hugs it. The middle of the road is safe.
   ...[-1, 1].map((side) => ({
     kind: 'flipper' as const,
     look: 'reindeer',
     ouch: 'Reindeered!',
     cheer: 'Reindeered!',
-    s: side < 0 ? 1338 : 1350,
-    lat: side * 9.6,
+    s: side < 0 ? 1294 : 1311,
+    lat: side * 13.4,
     side,
     len: KICK,
     r: 0.8,
     tall: 2.4,
-    power: 30,
+    power: 16,
     every: 3.6,
     delay: side < 0 ? 0 : 1.8,
   })),
@@ -887,8 +892,8 @@ const YARD_LIFE: GpHazardPlan[] = [
     kind: 'roll',
     look: 'beachball',
     ouch: 'Bonk!',
-    s: 1356,
-    s1: 1284,
+    s: 1327,
+    s1: 1272,
     lat: 0,
     wide: 13,
     speed: 9,
@@ -1048,6 +1053,7 @@ export const rosemaryCourse = buildPlan({
       pad(1130, -9),
       pad(1220, 0),
       pad(1334, 0, 2.6),
+      pad(1428, 6, 2.6),
     ],
     water: [],
     falls: [],

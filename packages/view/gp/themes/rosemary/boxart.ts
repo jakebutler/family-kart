@@ -1,4 +1,5 @@
 // The inside of four cardboard boxes, after a rainy week and a new set of pens.
+import { put, sampleAt } from '../../course'
 import { type Bag, hash, KIND } from '../../mesh'
 import { ball } from '../../shapes'
 import type { Draw, Stage } from '../../stage'
@@ -361,11 +362,30 @@ const MURAL: [
   [222.8, 1, 1.4, family, 0.95],
 ]
 
-/** `half` is where the walls stand, `high` where the lid is. */
-export function boxArt(stage: Stage, half: number, high: number) {
+/** The boxes are wider at the door of the room: metres from the middle. */
+export const boxHalf = (stage: Stage, s: number) =>
+  sampleAt(stage.track, s).leftW + 0.72
+
+/** A place on the wall of a box, `off` metres before it, and how it faces. */
+export function onBox(stage: Stage, s: number, side: number, off: number) {
+  const spot = (at: number) => {
+    const o = { x: 0, y: 0, z: 0 }
+    put(sampleAt(stage.track, at), side * (boxHalf(stage, at) - off), 0, o)
+    return o
+  }
+  const [a, z] = [spot(s - 1), spot(s + 1)]
+  const plain = sampleAt(stage.track, s).yaw + (side * PI) / 2
+  const along = Math.atan2(z.z - a.z, z.x - a.x)
+  // Along the wall one way or the other, whichever looks into the box.
+  const yaw = cos(along - plain) > 0 ? along : along + PI
+  return { ...spot(s), yaw }
+}
+
+/** `high` is where the lid is. */
+export function boxArt(stage: Stage, high: number) {
   const wall = (s: number, side: number, up: number, draw: Draw, scale = 1) => {
-    const p = stage.onRoad(s, side * (half - 0.07))
-    prop(stage, s, p.x, p.y + up, p.z, p.yaw + (side * PI) / 2, draw, scale)
+    const p = onBox(stage, s, side, 0.07)
+    prop(stage, s, p.x, p.y + up, p.z, p.yaw, draw, scale)
   }
   for (const [s, side, up, draw, size] of MURAL)
     wall(
