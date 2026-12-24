@@ -60,6 +60,16 @@ const asked = (name: string) => new URLSearchParams(location.search).get(name)
 
 type Shown = number | 'director' | 'finish' | undefined
 
+/** Signs are painted once, so their letters have to be there before. */
+async function signFonts() {
+  const wanted = ['900 40px "Barlow Condensed"', '400 40px "Racing Sans One"']
+  try {
+    const all = Promise.all(wanted.map((f) => document.fonts.load(f)))
+    await Promise.race([all, new Promise((done) => setTimeout(done, 1500))])
+  } catch {
+    // They are painted in whatever the computer has.
+  }
+}
 export class Track {
   canvas: HTMLCanvasElement
   scene = new T.Scene()
@@ -239,6 +249,7 @@ export class Track {
     if (arena()) await prepareBattleView()
     else if (road) await Promise.all([prepareGpView(), loadTheme(road.key)])
     else return new Track(canvas, handset)
+    await signFonts()
     if (mine !== newest) throw Error('No longer wanted')
     const track = new Track(canvas, handset, undefined, true)
     try {

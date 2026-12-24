@@ -347,6 +347,9 @@ body.driving #room {
   background: #fff6e6;
   visibility: hidden;
 }
+#paper.torn {
+  pointer-events: none;
+}
 #paper.torn .edge {
   visibility: visible;
 }

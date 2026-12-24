@@ -1,4 +1,5 @@
 @import '../shared/show.css';
+@import '../shared/signs.css';
 :root {
   font-family: var(--type);
   font-weight: 700;
@@ -188,8 +189,8 @@ body:not([data-phase='lobby']) #soundTip {
 }
 .pane {
   position: relative;
-  border: 2px solid #0f1932;
-  font: 400 max(14px, min(2.6vw, 4vh))/1 var(--font);
+  border: 2px solid #291a2c;
+  font: 900 max(14px, min(2.6vw, 4vh))/1 var(--font);
 }
 .flag,
 .place,
@@ -200,14 +201,13 @@ body:not([data-phase='lobby']) #soundTip {
   position: absolute;
   padding: 0.21em 0.55em;
   border-radius: 0.4em;
-  box-shadow: 0 0.1em 0 #0f1f42;
-  background: #10203eec;
+  box-shadow: 0 0.1em 0 #321d38;
+  background: #301d35ec;
 }
 .flag,
 .place {
   top: 0.5em;
   left: 0.5em;
-  letter-spacing: 0.02em;
   font-weight: 400;
 }
 .flag {
@@ -222,14 +222,14 @@ body:not([data-phase='lobby']) #soundTip {
 .distance {
   bottom: 1em;
   right: 0.75em;
-  font: 800 0.68em var(--type);
+  font: 900 0.68em var(--type);
 }
 .progress {
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
-  background: #10203eaa;
+  background: #301d35aa;
   height: 0.22em;
 }
 .progress div {
@@ -246,7 +246,7 @@ body:not([data-phase='lobby']) #soundTip {
 }
 #clock {
   top: 1.4vh;
-  font: 800 clamp(16px, 2.6vh, 38px) var(--type);
+  font: 900 clamp(16px, 2.6vh, 38px) var(--type);
   font-variant-numeric: tabular-nums;
 }
 .indicator {
@@ -260,9 +260,9 @@ body:not([data-phase='lobby']) #soundTip {
   white-space: nowrap;
 }
 #go {
-  font: 400 21vh/1 var(--font);
+  font: 900 21vh/1 var(--font);
   top: 36%;
-  text-shadow: 0 0.06em #0b1935;
+  text-shadow: 0 0.06em #29172e;
   -webkit-text-stroke: 0.075em var(--ink);
   paint-order: stroke fill;
   color: var(--lemon);
@@ -353,7 +353,6 @@ dialog {
 }
 .large {
   font: 900 calc(6 * var(--s)) / 1 var(--type);
-  letter-spacing: 0.08em;
   color: var(--cranberry);
 }
 select {
@@ -438,8 +437,8 @@ select {
   line-height: 1.1;
   padding: 0.3em 0.55em;
   border-radius: 0.35em;
-  font: 800 0.71em var(--type);
-  box-shadow: 0 0.13em #061633;
+  font: 900 0.71em var(--type);
+  box-shadow: 0 0.13em #27132c;
 }
 #game ~ nav #setup {
   display: none;

@@ -65,7 +65,8 @@ const HEARTH: LapSky = {
   exposure: 1.12,
   bloom: 0.6,
   saturation: 1.1,
-  dust: 0.5,
+  // Beams of light would lay a veil over so small a room.
+  dust: 0.06,
 }
 
 /** The room under the tree, as an arena without walls. */

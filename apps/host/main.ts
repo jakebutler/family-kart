@@ -26,7 +26,7 @@ import { CupHost } from './cup'
 import { Rival } from '../../packages/sim/rivals'
 import { CUPS } from '../../packages/sim/tour'
 import { portrait } from '../../packages/contracts/faces'
-import { crew as cast } from '../../packages/contracts/crew'
+import { crew as cast, driverOf } from '../../packages/contracts/crew'
 import { season } from '../../packages/contracts/holiday'
 import { casting } from './crew'
 import { paintGrid } from './crew-grid'
@@ -442,7 +442,6 @@ async function applySettings(next: Options, tv: boolean, build = false) {
       stale = true
       await openCourse(next)
     }
-    play('select')
     settings = next
     director = tv
     festive = season.on
@@ -463,6 +462,28 @@ async function applySettings(next: Options, tv: boolean, build = false) {
     lobby()
   }
 }
+front.arrived = (seat) => {
+  const pan = (seat - 1.5) / 2
+  play('unwrap', undefined, { pan })
+  play('driver', undefined, { take: driverOf(cast[seat]), delay: 0.85, pan })
+}
+front.swapped = (seat) => {
+  const pan = (seat - 1.5) / 2
+  play('turntable', undefined, { pan })
+  play('driver', undefined, { take: driverOf(cast[seat]), delay: 0.4, pan })
+}
+// Everything that can be pressed makes itself heard.
+document.addEventListener('click', (e) => {
+  const hit = (e.target as Element).closest?.('button,a,input')
+  if (!hit || hit.closest('#game')) return
+  play(
+    hit.id === 'close' || /Back|Close/.test(hit.className + hit.id)
+      ? 'back'
+      : hit.closest('.picks')
+        ? 'choose'
+        : 'move',
+  )
+})
 btn('chooser').onclick = btn('setup').onclick = () => {
   if (!loaded || pending) return
   if (phase !== 'lobby') {
@@ -1126,7 +1147,6 @@ function listen() {
         seats.set(i, d)
         if (phase === 'lobby' && m.look !== undefined) casting.pick(i, m.look)
         event('bound P' + (i + 1))
-        play('join', i)
       }
       send(i)
       if (personal() && freshBinding) sendView(i, true)
@@ -1189,7 +1209,10 @@ function listen() {
       d.ready = m.ready
       send(i)
       if (phase === 'lobby') lobby()
-      if (d.ready) play('ready', i)
+      if (d.ready) {
+        const many = [...seats.values()].filter((d) => d.ready).length
+        play('ready', i, { pitch: [0, 0, 4, 7, 12][many] })
+      }
     }
   })
   room.on('leave', ({ slot }) => linkLost(slot - 1))
@@ -2122,12 +2145,24 @@ function tick(quiet = false) {
       play('boost', k.seat)
   })
 }
+/** What the family looks at between races. Empty while they drive. */
+const view = () =>
+  paper.over
+    ? 'wrap'
+    : show.view ||
+      (phase !== 'lobby'
+        ? ''
+        : dialog.open
+          ? 'choose'
+          : seats.size
+            ? 'lobby'
+            : 'title')
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (audio)
     hear(audio, race, {
       phase,
-      view: show.view,
+      view: view(),
       music: settings.music,
       on: sound && document.hasFocus(),
     })

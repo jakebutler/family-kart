@@ -16,6 +16,9 @@ export class Front {
   private on = false
   /** Somebody has just jumped out of a box. */
   arrived: (seat: number) => void = () => {}
+  /** Somebody has chosen another driver. */
+  swapped: (seat: number) => void = () => {}
+  private looks: number[] = []
 
   async open(holiday: boolean) {
     const { Showroom } = await import('../../packages/view/show')
@@ -53,7 +56,10 @@ export class Front {
     const world = this.room?.world
     if (!world) return
     this.guests.forEach(({ look, ready }, i) => {
+      const before = this.looks[i] ?? -1
+      this.looks[i] = look
       if (world.invite(i, look)) this.arrived(i)
+      else if (before >= 0 && look >= 0 && before !== look) this.swapped(i)
       world.ready(i, ready)
     })
   }
