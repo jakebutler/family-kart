@@ -52,7 +52,7 @@ import { buildSky, type LapSky, SkyMix, WATER_FOG, within } from './sky'
 import { patiently, rush, type Run, type Steps, stroll } from './steps'
 import { notePipes } from './pipes'
 import { courseStage, roams } from './course-stage'
-import { Director, type Star } from './director'
+import { Director, SHOTS, type Star } from './director'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
@@ -77,6 +77,18 @@ export type GpWorldOpts = {
   /** Show the Christmas decorations. */
   holiday?: boolean
 }
+
+const asStar = ({ seat, x, y, z, vx, vy, vz, yaw }: GpKart): Star => ({
+  seat,
+  x,
+  y,
+  z,
+  vx,
+  vy,
+  vz,
+  yaw,
+  room: 0,
+})
 
 export class GpWorld {
   readonly scene = new T.Scene()
@@ -936,74 +948,95 @@ export class GpWorld {
     dt: number,
   ) {
     const race = this.race!
-    const { karts } = race.gp!
     const home = race.karts.find((k) => k.seat === seat)
     this.captions[seat] = ''
-    const own = this.spectators[seat]
     if (!home || home.finish === null || race.karts.length < 2) {
-      if (own) own.since = 0
+      if (this.spectators[seat]) this.spectators[seat].since = 0
       return false
     }
-    const one = (this.spectators[seat] ??= {
+    const me = race.gp!.karts.find((k) => k.seat === seat)!
+    const left = this.racing()
+    const { since } = this.spectator(seat)
+    const cheer = since < 3.4 || !left.length
+    if (cheer && !roams(me)) {
+      this.spectator(seat).since += dt
+      return false
+    }
+    return this.roam(seat, cam, aspect, dt, left, cheer ? me : undefined)
+  }
+
+  private spectator(n: number) {
+    return (this.spectators[n] ??= {
       director: new Director(
         courseStage(this.track, () => this.race!.gp!.karts),
-        seat,
+        n,
       ),
       since: 0,
     })
-    if (!one.since) one.director.reset()
-    one.since += dt
-    const star = (k: GpKart): Star => {
-      const { seat, x, y, z, vx, vy, vz, yaw } = k
-      return { seat, x, y, z, vx, vy, vz, yaw, room: 0 }
-    }
-    const me = karts.find((k) => k.seat === seat)!
-    const left = karts.filter((k) => {
-      const o = race.karts.find((r) => r.seat === k.seat)!
+  }
+
+  /** Those who are still on their way. */
+  private racing() {
+    const { karts, gp } = this.race!
+    return gp!.karts.filter((k) => {
+      const o = karts.find((r) => r.seat === k.seat)!
       return o.finish === null && !o.retired
     })
-    const cheer = one.since < 3.4 || !left.length
-    if (cheer && !roams(me)) return false
-    const followed = left.find((k) => k.seat === one.director.seat)
-    if (!cheer && followed && !roams(followed)) {
+  }
+
+  /** Lets director `n` choose the picture. False if there is nobody to see. */
+  private roam(
+    n: number,
+    cam: T.PerspectiveCamera,
+    aspect: number,
+    dt: number,
+    karts: readonly GpKart[],
+    final?: GpKart,
+  ) {
+    const one = this.spectator(n)
+    const { director } = one
+    if (!one.since) director.reset()
+    one.since += dt
+    const followed = karts.find((k) => k.seat === director.seat)
+    let k = followed
+    let how: string = SHOTS.chase
+    const { reduced, time } = this
+    if (final || !followed || roams(followed)) {
+      const seen = director.frame(cam, {
+        stars: karts.map(asStar),
+        t: time,
+        dt,
+        aspect,
+        taken: this.spectators.flatMap((s, i) =>
+          s?.since && i !== n ? [s.director.seat] : [],
+        ),
+        final: final && asStar(final),
+        reduced,
+      })
+      if (!seen) return false
+      k = this.race!.gp!.karts.find((o) => o.seat === seen.seat)!
+      how = director.caption
+    } else {
       // Where a lens cannot go by itself the usual one takes over.
-      const { tune } = race.gp!
-      const { chase, time, track, reduced } = this
+      const { tune } = this.race!.gp!
+      const state = this.chase[n % 4]
       frameChase(
         cam,
         followed,
         tune,
-        chase[seat],
+        state,
         dt,
         aspect,
         reduced,
         time,
-        track,
+        this.track,
       )
-      this.captions[seat] = names[followed.seat] + ' · Chase'
-      this.streak = 0
-      this.showKarts(followed, cam, true)
-      this.look(cam, 0, followed.wrapS)
-      return true
     }
-    const seen = one.director.frame(cam, {
-      stars: left.map(star),
-      t: this.time,
-      dt,
-      aspect,
-      taken: this.spectators.flatMap((s, i) =>
-        s && s.since && i !== seat ? [s.director.seat] : [],
-      ),
-      final: cheer ? star(me) : undefined,
-      reduced: this.reduced,
-    })
-    if (!seen) return false
-    const k = karts.find((o) => o.seat === seen.seat)!
-    if (!cheer)
-      this.captions[seat] = names[k.seat] + ' · ' + one.director.caption
-    this.streak = this.rushes[seat] = 0
-    this.showKarts(k, cam, false)
-    this.look(cam, 0, k.wrapS)
+    if (!final) this.captions[n] = names[k!.seat] + ' · ' + how
+    this.streak = 0
+    if (n < 4) this.rushes[n] = 0
+    this.showKarts(k!, cam, false)
+    this.look(cam, 0, k!.wrapS)
     return true
   }
 
@@ -1020,21 +1053,20 @@ export class GpWorld {
 
   /** One picture for everybody, for a TV without panes. */
   direct(cam: T.PerspectiveCamera, aspect: number, frameMs: number) {
-    const seat = this.race?.gp?.karts[0]?.seat ?? 0
-    this.camera(seat, cam, aspect, frameMs)
-    this.caption = 'Chase'
+    const gp = this.race?.gp
+    const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
+    if (gp?.flow === 'race' && this.roam(4, cam, aspect, dt, this.racing())) {
+      this.caption = this.captions[4]
+      return
+    }
+    if (this.spectators[4]) this.spectators[4].since = 0
+    this.camera(gp?.karts[0]?.seat ?? 0, cam, aspect, frameMs)
+    this.caption = SHOTS.chase
   }
 
   /** Somebody who only watches would like to see another driver. */
   another(seat: number) {
-    const { race } = this
-    this.spectators[seat]?.director.next(
-      race!
-        .gp!.karts.filter(
-          (k) => race!.karts.find((o) => o.seat === k.seat)!.finish === null,
-        )
-        .map((k) => ({ ...k, room: 0 })),
-    )
+    this.spectators[seat]?.director.next(this.racing().map(asStar))
   }
 
   /** For a camera placed by hand. `clear` is how far it sees, if not usual. */

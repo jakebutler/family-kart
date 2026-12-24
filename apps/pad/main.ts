@@ -26,7 +26,14 @@ import {
 } from './gp-controls'
 import { mountStick } from './stick'
 import { mountControls } from './steering'
-import { cameraMessage, cameraState, closeCamera, onBusy } from './camera'
+import {
+  cameraMessage,
+  cameraState,
+  closeCamera,
+  onBusy,
+  watched,
+  watchNext,
+} from './camera'
 import { battleStatus, cupLine, statusHud, racingStatus } from './hud'
 import { radarMessage, showRadar } from './radar'
 import { driverStatus, favorite, mountDriver } from './driver'
@@ -228,6 +235,7 @@ const wheel = mountControls(
     controller.style.setProperty('--turn', String(steer))
     if (controller.classList.contains('braking') !== brake) {
       controller.classList.toggle('braking', brake)
+      if (brake && watching()) watchNext()
       if (!gift.hidden) showGiftHint()
     }
     send()
@@ -315,7 +323,8 @@ function paintGpPad(state: Status) {
   el('watching').hidden = !out
   if (state.battle) battleStatus(state)
   if (out) {
-    const [who, how] = (state.battle?.watching || 'Look at the TV').split(' · ')
+    const now = watched() || state.battle?.watching || 'Look at the TV'
+    const [who, how] = now.split(' · ')
     el('watching').children[1].textContent = who
     el('watching').children[2].textContent = how ?? ''
     // ITEM drops a peel in front of whoever is on the picture.
