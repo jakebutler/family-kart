@@ -18,12 +18,12 @@ function until(mode: 'glide' | 'swim') {
     cornering: 0,
   })
   const kart = () => race.gp!.karts.find((k) => k.seat === 0)!
-  for (let since = 0; since < 12;) {
-    expect(race.tick).toBeLessThan(HZ * 200)
-    const { steer } = gp.gpBot(race, 0, 'easy')
-    gp.stepGp(race, new Map([[0, { ...REST, steer }]]))
+  let since = 0
+  for (let i = 0; i < HZ * 200 && since < 12; i++) {
+    gp.stepGp(race, new Map([[0, gp.gpBot(race, 0, 'easy')]]))
     since = kart().mode === mode ? since + 1 : 0
   }
+  expect(since).toBe(12)
   return race
 }
 const REST: Input = { steer: 0, brake: false, use: false }
