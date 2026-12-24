@@ -412,6 +412,20 @@ function cloud(pen: Pen, far: boolean, color: string) {
   }
 }
 
+/** A broad arrow of gold leaf with a red edge, `w` metres to either side. */
+function arrow(pen: Pen, w: number) {
+  const vee = (k: number, d: number): P2[] => [
+    [-w - k, -w * 0.42 - d],
+    [0, w * 0.3 - d],
+    [w + k, -w * 0.42 - d],
+    [w + k, -w * 0.42 + 1.5 + d],
+    [0, w * 0.3 + 1.7 + d * 1.2],
+    [-w - k, -w * 0.42 + 1.5 + d],
+  ]
+  pen(RED, vee(0.22, 0.2))
+  pen(GOLD, vee(0, 0), 1)
+}
+
 /** What is painted on the floors of the tower. */
 function* floors(stage: Stage) {
   for (const s of [490, 508, 526]) lay(stage, s, 0, commas, 1.05, s)
@@ -435,7 +449,7 @@ function* floors(stage: Stage) {
   for (const [i, s] of [730, 742, 755, 768].entries())
     lay(stage, s, i % 2 ? 2.6 : -0.4, leaves, 1.05, hash(s) * 2 - 1)
   yield 'leaves'
-  for (const [i, s] of [541, 601, 661, 721, 783, 791, 799].entries())
+  for (const [i, s] of [541, 601, 661, 721, 778].entries())
     lay(
       stage,
       s,
@@ -443,6 +457,14 @@ function* floors(stage: Stage) {
       (pen, far) => cloud(pen, far, i % 3 === 1 ? '#ffd0e2' : '#ffffff'),
       1.1,
     )
+  yield 'clouds'
+  // This way off the roof, faster and faster.
+  for (const [s, w] of [
+    [785, 3.2],
+    [793.5, 3.9],
+    [799.5, 4.6],
+  ])
+    lay(stage, s, 0, (pen) => arrow(pen, w))
 }
 
 /** Broad white bars from kerb to kerb. */

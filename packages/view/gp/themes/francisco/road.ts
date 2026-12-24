@@ -127,12 +127,8 @@ export function look(): (p: GpSample) => Look {
   }))
   const roof: Look = {
     kind: KIND.plain,
-    paint: (p, u, k) => {
-      // Arrows of gold point at the lip.
-      const v = (p.s + Math.abs(u) * 6) % 8
-      if (v < 2.7 && k > 0 && k < 4) return GOLD
-      return p.i % 2 ? COPPER[0] : COPPER[1]
-    },
+    // The arrows on it are an inlay: they need fine edges.
+    paint: (p) => (p.i % 2 ? COPPER[0] : COPPER[1]),
     kerb: (p) => (every(p, 4) ? GOLD : RED),
     line: null,
     shoulder: () => PATINA,

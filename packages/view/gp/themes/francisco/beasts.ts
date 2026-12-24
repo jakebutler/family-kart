@@ -529,8 +529,81 @@ export function kites(count: number) {
           b.box(INK, 0, -0.45, 0, 1.9, 0.5, 0.18)
           b.box(INK, 0, 0, 0, 1.2, 0.5, 0.18)
           b.box('#ffffff', 0, 0.42, 0, 0.62, 0.4, 0.2)
-        } else
-          for (const y of [-0.9, 0, 0.9]) b.box(mark, 0, y, 0, 2, 0.34, 0.18)
+        } else if (i % 5 === 3) {
+          // Mochi, who had himself painted.
+          for (const s of [-1, 1]) {
+            plate(
+              b,
+              '#ffffff',
+              [
+                [s * 0.3, 0.66],
+                [s * 0.96, 1.22],
+                [s * 1.02, 0.36],
+              ],
+              -0.07,
+              0.07,
+            )
+            disc('#2a2030', s * 0.4, 0.1, 0.13)
+            for (const k of [-1, 0, 1])
+              b.box('#2a2030', s * 0.98, -0.2 + k * 0.16, 0, 0.44, 0.04, 0.24, {
+                z: s * k * 0.25,
+              })
+          }
+          disc('#ffffff', 0, 0, 0.92)
+          for (const s of [-1, 1]) {
+            b.tube(
+              '#2a2030',
+              s * 0.4,
+              0.12,
+              -0.12,
+              0.13,
+              s * 0.4,
+              0.12,
+              0.12,
+              0.13,
+              12,
+            )
+            b.tube(
+              '#ff8fb4',
+              s * 0.6,
+              -0.2,
+              -0.11,
+              0.15,
+              s * 0.6,
+              -0.2,
+              0.11,
+              0.15,
+              12,
+            )
+            b.box('#2a2030', s * 0.11, -0.28, 0, 0.24, 0.05, 0.24, {
+              z: -s * 0.5,
+            })
+          }
+          b.tube('#ff5a7a', 0, -0.12, -0.13, 0.09, 0, -0.12, 0.13, 0.09, 10)
+        } else {
+          // A rising sun with rays from edge to edge.
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * Math.PI * 2
+            const long = 0.92 / Math.max(Math.abs(Math.cos(a)), 0.62)
+            b.box(
+              RED,
+              Math.cos(a) * long * 0.62,
+              Math.sin(a) * long * 0.62,
+              0,
+              long * 0.86,
+              0.2,
+              0.16,
+              { z: a },
+            )
+          }
+          disc('#ffcf4a', 0, 0, 0.62)
+          b.tube(RED, 0, 0, -0.1, 0.44, 0, 0, 0.1, 0.44, far ? 8 : 20)
+        }
+        // Spars of bamboo, a little longer than the paper.
+        b.kind = KIND.wood
+        b.tube('#c9a05a', 0, -2.15, 0.12, 0.04, 0, 2.15, 0.12, 0.04, 5)
+        b.tube('#c9a05a', -1.5, 1, 0.12, 0.035, 1.5, 1, 0.12, 0.035, 5)
+        b.kind = KIND.plain
         b.glow = 0
       })
       one.name = `kite${i}`
@@ -539,7 +612,21 @@ export function kites(count: number) {
         on = joint(on, 0, k ? -1.5 : -1.8, 0, (b) => {
           b.glow = 0.2
           for (const s of [-1, 1])
-            b.box(k % 2 ? back : mark, s * 0.36, -0.75, 0, 0.26, 1.5, 0.05)
+            b.box(k % 2 ? back : mark, s * 0.36, -0.75, 0, 0.16, 1.5, 0.05)
+          // A bow at every joint.
+          for (const s of [-1, 1])
+            plate(
+              b,
+              k % 2 ? mark : '#ffcf4a',
+              [
+                [0, -1.4],
+                [s * 0.62, -1.12],
+                [s * 0.7, -1.4],
+                [s * 0.62, -1.68],
+              ],
+              -0.06,
+              0.06,
+            )
           b.glow = 0
         })
         on.name = `tail${k}`
