@@ -4,7 +4,6 @@ import { sideSparks } from './bumps'
 import { districtOf } from './district'
 import { GhostKart } from './ghost'
 import * as T from 'three'
-import { ArenaView } from './arena'
 import { Festival } from './festival2'
 import { gifts } from './gifts'
 import { giftRows } from '../sim'
@@ -26,13 +25,33 @@ import {
 } from './camera'
 
 import { arch, checkpoint } from './arch'
+import { arena } from '../battle/session'
 import { gpTrack } from '../gp/session'
 import type { GpQuality, GpWorld, Pace } from './gp'
 import { loadTheme } from './gp/themes'
+import type { GpWorldOpts } from './gp'
 
 let gpView: typeof import('./gp') | undefined
+let battleView: typeof import('./battle') | undefined
 export async function prepareGpView() {
   gpView ??= await import('./gp')
+}
+export async function prepareBattleView() {
+  await prepareGpView()
+  battleView ??= await import('./battle')
+}
+
+/** Builds what the session shows: a Grand Prix course, or an arena. */
+function place(opts: GpWorldOpts): GpWorld {
+  const def = arena()
+  if (!def) return new gpView!.GpWorld(gpTrack()!, opts)
+  return battleView!.BattleWorld.arena(def, opts)
+}
+/** The same in slices. */
+function placing(opts: GpWorldOpts) {
+  const def = arena()
+  if (!def) return gpView!.GpWorld.steps(gpTrack()!, opts)
+  return battleView!.BattleWorld.paced(def, opts)
 }
 /** Counts the views that were opened. Only the newest is still wanted. */
 let newest = 0
@@ -55,7 +74,6 @@ export class Track {
   wheels: T.Group[] = []
   private sky = skyline()
   private ghost = new GhostKart(this.scene)
-  private arena?: ArenaView
   private festival?: Festival
   private bumps: ReturnType<typeof sideSparks>[] = []
   private poses: ReturnType<typeof buildKart>['animate'][] = []
@@ -91,10 +109,10 @@ export class Track {
     later = false,
   ) {
     this.canvas = canvas
-    const gp = gpTrack()
     this.renderer = this.openGl(canvas)
-    if (gp) {
-      if (!gpView) throw Error('GP view is not loaded')
+    if (gpTrack() || arena()) {
+      if (!gpView || (arena() && !battleView))
+        throw Error('GP view is not loaded')
       this.pace = new gpView.Pace(handset, quality)
       if (!later) this.openGp(this.pace.first(this.chip))
       return
@@ -215,9 +233,10 @@ export class Track {
   static async open(canvas: HTMLCanvasElement, handset = false) {
     const mine = ++newest
     const road = gpTrack()
-    if (!road) return new Track(canvas, handset)
     // Only this course is fetched, and not the other five.
-    await Promise.all([prepareGpView(), loadTheme(road.key)])
+    if (arena()) await prepareBattleView()
+    else if (road) await Promise.all([prepareGpView(), loadTheme(road.key)])
+    else return new Track(canvas, handset)
     if (mine !== newest) throw Error('No longer wanted')
     const track = new Track(canvas, handset, undefined, true)
     try {
@@ -233,13 +252,9 @@ export class Track {
     const job = ++this.job
     const alive = () => mine === newest && job === this.job && !this.over
     this.gone = true
-    const { stroll, GpWorld } = gpView!
     this.gpWorld?.dispose()
     this.gpWorld = undefined
-    const world = await stroll(
-      GpWorld.steps(gpTrack()!, this.options(tier)),
-      alive,
-    )
+    const world = await gpView!.stroll(placing(this.options(tier)), alive)
     this.settle(world, tier)
     await world.warmly(this.renderer, this.cameras[0], alive)
     this.cold = false
@@ -248,7 +263,8 @@ export class Track {
   /** Draws the grid a few times to see how long that takes. */
   private async gauge(mine: number) {
     const { breathe, gridOf } = gpView!
-    const race = gridOf(gpTrack()!)
+    const def = arena()
+    const race = def ? battleView!.battleGrid(def) : gridOf(gpTrack()!)
     let best = Infinity
     for (let i = 0, sum = 0; i < 6 && sum < 150; i++) {
       await breathe()
@@ -282,7 +298,7 @@ export class Track {
     const gl = new T.WebGLRenderer({
       canvas,
       // A Grand Prix smooths its edges before the picture reaches the canvas.
-      antialias: !this.handset && !gpTrack(),
+      antialias: !this.handset && !gpTrack() && !arena(),
       alpha: false,
       powerPreference: 'high-performance',
     })
@@ -320,7 +336,7 @@ export class Track {
   private openGp(tier: GpQuality) {
     this.gpWorld?.dispose()
     this.cold = true
-    this.settle(new gpView!.GpWorld(gpTrack()!, this.options(tier)), tier)
+    this.settle(place(this.options(tier)), tier)
   }
   /** The graphics driver took everything away. It mostly gives it back. */
   private lose = (e: Event) => {
@@ -332,8 +348,6 @@ export class Track {
   }
   private regain = async () => {
     clearTimeout(this.rescue)
-    this.arena?.dispose()
-    this.arena = undefined
     // Maps that were drawn once are empty now, so the course is built again.
     if (this.gpWorld)
       try {
@@ -364,7 +378,6 @@ export class Track {
     this.gone = this.over = true
     this.pace?.stop()
     this.ghost.dispose()
-    this.arena?.dispose()
     this.festival?.dispose()
     this.gpWorld?.dispose()
     if (this.pace) {
@@ -432,14 +445,6 @@ export class Track {
     if (!r.karts.length) return
     if (this.gpWorld || r.gp) {
       const drawn = this.drawGp(r, view, w, h, grid)
-      this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
-      context.flush()
-      return drawn
-    }
-    if (r.arena) {
-      this.arena ??= new ArenaView(gl)
-      const drawn = this.arena.draw(r, view === 'finish' ? 'director' : view)
-      this.caption = this.arena.caption
       this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
       context.flush()
       return drawn
@@ -571,7 +576,6 @@ export class Track {
     if (this.cold || grid) world.warm(this.renderer, this.cameras[0])
     this.cold = false
     const finish = view === 'finish'
-    if (view === 'director') this.caption = 'Chase'
     const cols = subjects.length === 1 ? 1 : 2,
       rows = subjects.length <= 2 ? 1 : 2
     const width = Math.floor(w / cols),
@@ -587,6 +591,7 @@ export class Track {
         bottom = h - (Math.floor(i / cols) + 1) * height
       world.draw(gl, cam, left, bottom, width, height)
     })
+    this.caption = world.caption
     return true
   }
 }

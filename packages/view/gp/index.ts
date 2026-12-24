@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { crew } from '../../contracts/crew'
+import { inBall } from '../../gp/rides/ball'
+import { locate } from '../../gp/rides/mag'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { initGp } from '../../gp/race'
@@ -19,6 +21,7 @@ import { stageCast } from './cast'
 import { Daylight } from './daylight'
 import { spanAt } from './course'
 import { Decals, DECAL } from './decals'
+import { type Place, STILL, Surroundings } from './env'
 import { buildFx } from './fx'
 import { cheerOf } from '../mood'
 import { Attention } from './attention'
@@ -27,6 +30,7 @@ import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart, showKart } from './karts'
 import type { Trim } from './governor'
 import type { Lamps } from './lamps'
+import { lean } from './lean'
 import { lit, look } from './light'
 import { disposeObject, pen } from './mesh'
 import { buildPickups } from './pickups'
@@ -43,15 +47,18 @@ import { AHEAD, CAST_REACH, SunShadow } from './shadow'
 import { Shells } from './shells'
 import { nearestSample } from './sight'
 import { Signs } from './signs'
+import { skinsOf } from './skins'
 import { buildSky, type LapSky, SkyMix, WATER_FOG } from './sky'
 import { patiently, rush, type Run, type Steps, stroll } from './steps'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
+import { ballHeart, buildToys } from './toys'
 import { poolAt } from './land'
 import { buildWater } from './water'
 import { fineOf, reachOf, Scenery } from './scenery'
-import { clock, dropGrain } from './world'
+import { clock, dropGrain, sceneryMaterial, SPARE } from './world'
+import { Clones } from './clones'
 
 export type GpWorldOpts = {
   phone?: boolean
@@ -72,54 +79,68 @@ export class GpWorld {
   theme!: Theme
   /** The corners of the course. */
   bounds!: { x0: number; x1: number; z0: number; z1: number }
-  private caps
+  protected caps
   scenery!: Scenery
-  private festive: Scenery | null = null
-  private surface!: RoadSurface
-  private sky!: ReturnType<typeof buildSky>
-  private water!: ReturnType<typeof buildWater>
-  private hazards!: ReturnType<typeof stageCast>
-  private pickups!: ReturnType<typeof buildPickups>
-  private decals = new Decals(260)
-  private shells = new Shells(48)
-  private fx!: ReturnType<typeof buildFx>
-  private signs!: T.Mesh
-  private karts: KartView[] = []
-  private holiday = false
-  private ghost: GpGhost | null = null
-  private chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
-  private day!: Daylight
-  private fog = new T.Fog('#ffffff', 10, 200)
-  private haze = new T.Color()
-  private deep = WATER_FOG
-  private mix!: SkyMix
-  private frustum = new T.Frustum()
-  private matrix = new T.Matrix4()
+  protected festive: Scenery | null = null
+  protected clones!: Clones
+  protected surface!: RoadSurface
+  protected sky!: ReturnType<typeof buildSky>
+  protected water!: ReturnType<typeof buildWater>
+  protected hazards!: ReturnType<typeof stageCast>
+  protected pickups!: ReturnType<typeof buildPickups>
+  protected toys!: ReturnType<typeof buildToys>
+  /** Hazards that somebody ran into, and when. */
+  protected struck = new Map<number, number>()
+  protected decals = new Decals(260)
+  protected shells = new Shells(48)
+  protected fx!: ReturnType<typeof buildFx>
+  protected signs!: T.Mesh
+  protected karts: KartView[] = []
+  protected holiday = false
+  protected ghost: GpGhost | null = null
+  protected chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
+  protected day!: Daylight
+  protected fog = new T.Fog('#ffffff', 10, 200)
+  protected haze = new T.Color()
+  protected deep = WATER_FOG
+  protected mix!: SkyMix
+  protected frustum = new T.Frustum()
+  protected matrix = new T.Matrix4()
   /** Holds a kart with its wings, or with the eagle above it. */
-  private ball = new T.Sphere(new T.Vector3(), 6)
-  private toward = new T.Vector3()
-  private previewLap = 0
-  private reduced = false
-  private time = 0
-  private race: Race | null = null
-  private under = false
-  private split = false
+  protected ball = new T.Sphere(new T.Vector3(), 6)
+  protected toward = new T.Vector3()
+  protected changing = false
+  protected previewLap = 0
+  protected reduced = false
+  protected time = 0
+  protected race: Race | null = null
+  protected under = false
+  protected split = false
   /** Cameras served in the last frame, and so far in this one. */
-  private panes = 0
-  private attention = new Attention()
-  private served = 0
-  private lamps!: Lamps
-  private grass: Grass | null = null
-  private shadows: SunShadow | null = null
-  private finish: Finish | null = null
-  private film = blankFinishing()
+  protected panes = 0
+  protected attention = new Attention()
+  protected served = 0
+  protected lamps!: Lamps
+  protected grass: Grass | null = null
+  protected shadows: SunShadow | null = null
+  protected env: Surroundings | null = null
+  /** Goes over the last camera's choice once more. */
+  protected again = () => {}
+  /** Draws all that shiny things mirror at once, for pictures. */
+  sharp = false
+  protected finish: Finish | null = null
+  protected film = blankFinishing()
+  /** Whom the pane shows and how, when that is worth saying. */
+  caption = ''
   /** How much of the film's work is left out to keep the game smooth. */
   trim: Trim = 0
   /** What each pane gets of it in this frame. */
-  private share: PaneFilm | null = null
+  protected share: PaneFilm | null = null
   /** Frames since the shadows of the scenery were last drawn. */
-  private still = 99
-  private subject = new T.Vector3()
+  protected still = 99
+  protected subject = new T.Vector3()
+  /** Where on the lap the last camera was. */
+  protected station = 0
 
   constructor(track: GpTrack, opts: GpWorldOpts = {}, run: Run = rush) {
     this.track = track
@@ -128,6 +149,7 @@ export class GpWorld {
     this.holiday = !!opts.holiday
     const { phone, film } = this.caps
     look.fine = !!film
+    look.skin = film?.skin ?? 0
     // Everything is placed in world space, so three need not walk the scene.
     this.scene.matrixWorldAutoUpdate = false
     this.scene.fog = this.fog
@@ -143,7 +165,7 @@ export class GpWorld {
   }
 
   /** Builds everything. */
-  private *raise(
+  protected *raise(
     track: GpTrack,
     opts: GpWorldOpts,
     phone: boolean,
@@ -162,6 +184,7 @@ export class GpWorld {
     this.scene.add(this.day.hemi, this.day.sun)
     this.deep = theme.water?.fog ?? WATER_FOG
     this.lamps = plot.lamps
+    plot.rooms = theme.rooms ?? []
     opts.dress?.(stage)
     // Christmas lights shine on the course too, so they come before the lamps.
     const trim = opts.holiday && (yield* plotFestive(stage, theme))
@@ -171,9 +194,21 @@ export class GpWorld {
     this.scenery = yield* patiently((run) => new Scenery(plot, phone, run))
     yield 'scenery'
     if (trim) {
+      trim.rooms = plot.rooms
       this.festive = yield* patiently((run) => new Scenery(trim, phone, run))
       this.scene.add(this.festive.mesh)
     }
+    const stamps = [...this.scenery.stamps, ...(this.festive?.stamps ?? [])]
+    this.clones = yield* patiently(
+      (run) =>
+        new Clones(
+          stamps,
+          this.caps,
+          (fading) => sceneryMaterial(true, fading ? 'CLONE_FADING' : 'CLONED'),
+          run,
+        ),
+    )
+    this.scene.add(this.clones.group)
     this.signs = signs.build()
     yield 'signs'
     this.water = buildWater(stage, theme)
@@ -183,6 +218,7 @@ export class GpWorld {
     this.hazards = stageCast(track, 'actors' in cast ? cast : yield* cast)
     yield 'cast'
     this.pickups = buildPickups(track, phone, this.holiday)
+    this.toys = buildToys(track, theme.toys, phone)
     // Karts choose for themselves.
     pen.fine = 0
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
@@ -197,8 +233,20 @@ export class GpWorld {
       for (const p of track.samples)
         floor.expandByPoint(new T.Vector2(p.x, p.z))
       floor.expandByScalar(48)
-      this.shadows = new SunShadow(solid, floor, film.sun, film.near)
-      if (this.festive) this.shadows.also(this.festive.solid)
+      this.shadows = new SunShadow(
+        solid,
+        floor,
+        film.sun,
+        film.near,
+        film.mid,
+        this.scenery.cast,
+      )
+      if (this.festive) this.shadows.also(this.festive.solid, this.festive.cast)
+      for (const c of this.clones.casters())
+        this.shadows.also(c.geo, c.cull, true)
+      this.env = new Surroundings(track, film.env, (s, y) =>
+        underwater(track, s, y),
+      )
       yield 'shadows'
     }
     this.scene.add(
@@ -208,10 +256,15 @@ export class GpWorld {
       this.sky.mesh,
       this.hazards.root,
       this.pickups.root,
+      this.toys.root,
       this.decals.mesh,
       this.shells.mesh,
       this.fx.motes.mesh,
     )
+    const { hemi, sun } = this.day
+    for (const o of [this.scenery, this.festive, this.water, this.sky])
+      o?.mesh.layers.enable(STILL)
+    for (const o of [this.signs, hemi, sun]) o.layers.enable(STILL)
     for (const [i, look] of crew.entries()) {
       this.sit(look, i)
       yield 'kart'
@@ -221,10 +274,10 @@ export class GpWorld {
   }
 
   /** Puts these drivers in their karts. Those who stay are left alone. */
-  private seat(looks: readonly number[]) {
+  protected seat(looks: readonly number[]) {
     looks.forEach((look, i) => this.sit(look, i))
   }
-  private sit(look: number, i: number) {
+  protected sit(look: number, i: number) {
     const old = this.karts[i]
     if (old?.look === look) return
     old?.rig.dispose()
@@ -277,7 +330,7 @@ export class GpWorld {
       if (!view) continue
       view.cheer = cheerOf(race, k.seat)
       view.glance = this.attention.of(k.seat)
-      poseKart(view, k, race.tick, t, dt, this.surface)
+      poseKart(view, k, race.tick, t, dt, this.surface, this.track)
       this.decals.owner = k.seat
       this.shadow(k)
       this.beam(k, view)
@@ -292,15 +345,30 @@ export class GpWorld {
       this.surface,
       this.caps.phone,
     )
+    if (fresh) this.struck.clear()
+    for (const e of gp.recent ?? gp.events)
+      if (e.kind === 'flipper' || e.kind === 'bumper')
+        this.struck.set(e.b, e.tick)
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,
       lap,
       t,
       dt,
+      struck: (id: number) => {
+        const since = race.tick - (this.struck.get(id) ?? -99)
+        return Math.max(0, 1 - since / 20)
+      },
     }
     const poses = this.hazards.update(frame, gp.klass)
     const loose = gp.projectiles ?? []
+    this.toys.update(
+      gp,
+      t,
+      dt,
+      (k, out) => ballHeart(this.track, k, out),
+      this.decals,
+    )
     this.pickups.update(t, gp.boxes, gp.coins, gp.karts, loose, this.decals)
     this.fx.update(
       gp.karts,
@@ -319,7 +387,7 @@ export class GpWorld {
   }
 
   /** Decides what each pane gets of the film's work. */
-  private plan() {
+  protected plan() {
     const { film } = this.caps
     this.still++
     if (!film) return
@@ -329,7 +397,16 @@ export class GpWorld {
   }
 
   /** Points a kart's headlights. They only show at night: see `showKarts`. */
-  private beam(k: GpKart, view: KartView) {
+  protected beam(k: GpKart, view: KartView) {
+    if (k.flat) {
+      const { position, quaternion } = view.root
+      const from = this.toward.set(0, 0.62, -1).applyQuaternion(quaternion)
+      const { x, y, z } = from.add(position)
+      lit.uBeam.value[k.seat].set(x, y, z, 0)
+      lit.uBeamTo.value[k.seat].set(0, -0.09, -1).applyQuaternion(quaternion)
+      lit.uBeamTo.value[k.seat].normalize()
+      return
+    }
     const nose = view.root.rotation.x - 0.09
     const x = Math.sin(k.yaw)
     const z = -Math.cos(k.yaw)
@@ -341,8 +418,15 @@ export class GpWorld {
   }
 
   /** A soft shadow straight below, on the road or on the river. */
-  private shadow(k: GpKart) {
+  protected shadow(k: GpKart) {
     const { track } = this
+    if (k.flat && k.mode !== 'rescue') {
+      const { up } = locate(track, k, k.wrapS)
+      lean(k)
+      this.blot(k, k.y - up, Math.max(0, up), 0, 0)
+      lean(null)
+      return
+    }
     let y = this.surface.height(k.x, k.z, k.y)
     let pitch = 0
     let bank = 0
@@ -355,6 +439,7 @@ export class GpWorld {
       const l = this.surface.height(k.x - cos * 0.7, k.z - sin * 0.7, y)
       if (Number.isFinite(f - b)) pitch = Math.atan2(f - b, 2)
       if (Number.isFinite(r - l)) bank = Math.atan2(r - l, 1.4)
+      if (inBall(track, k)) y += 0.08
     } else {
       const i = segmentIndex(track, k.wrapS)
       const hit = project(track, k.x, k.y, k.z, i, track.samples[i].level)
@@ -362,7 +447,17 @@ export class GpWorld {
       y = groundHeight(track, hit, k.y)
       if (k.y > 0 && poolAt(track, hit.s)) y = Math.max(y, 0.04)
     }
-    const high = Math.max(0, k.y - y)
+    this.blot(k, y, Math.max(0, k.y - y), pitch, bank)
+  }
+
+  private blot(
+    k: GpKart,
+    y: number,
+    high: number,
+    pitch: number,
+    bank: number,
+  ) {
+    const round = inBall(this.track, k)
     const size = 1 + high * 0.05
     this.decals.add(
       DECAL.shadow,
@@ -370,8 +465,8 @@ export class GpWorld {
       y + 0.05,
       k.z,
       k.yaw,
-      1.15 * size,
-      1.55 * size,
+      (round ? 1.3 : 1.15) * size,
+      (round ? 1.3 : 1.55) * size,
       pitch,
       bank,
       // The sun draws the true shadow. This one is for contact, and for where
@@ -383,7 +478,7 @@ export class GpWorld {
   }
 
   /** Notes what this camera has in view. */
-  private aim(cam: T.PerspectiveCamera) {
+  protected aim(cam: T.PerspectiveCamera) {
     cam.updateMatrixWorld()
     this.frustum.setFromProjectionMatrix(
       this.matrix.multiplyMatrices(
@@ -394,7 +489,11 @@ export class GpWorld {
   }
 
   /** Karts at full detail near the lens; rivals in the way step aside. */
-  private showKarts(self: GpKart, cam: T.PerspectiveCamera, chasing: boolean) {
+  protected showKarts(
+    self: GpKart,
+    cam: T.PerspectiveCamera,
+    chasing: boolean,
+  ) {
     const gp = this.race!.gp!
     const { x: cx, y: cy, z: cz } = cam.position
     const grid =
@@ -447,7 +546,11 @@ export class GpWorld {
   }
 
   /** Chooses what this camera draws. Call last, just before rendering. */
-  private look(cam: T.PerspectiveCamera, clear = 0, near?: number) {
+  protected look(cam: T.PerspectiveCamera, clear = 0, near?: number) {
+    this.again = () => {
+      this.served--
+      this.look(cam, clear, near)
+    }
     const pane = this.served++ % 4
     const { x, y, z } = cam.position
     const i = nearestSample(this.track, x, y, z, near)
@@ -456,6 +559,7 @@ export class GpWorld {
     if (clear) {
       this.fog.near = clear * 0.8
       this.fog.far = clear
+      lit.uHazeAt.value.setX(this.fog.near).setY(clear)
     }
     this.aim(cam)
     const far = this.fog.far
@@ -463,16 +567,47 @@ export class GpWorld {
     // Haze hides nothing from the sky behind it, so hills stay to the horizon.
     const horizon = this.under || clear ? far : cam.far
     const reach = reachOf(this.caps, this.split)
-    this.scenery.view(cam, horizon, reach)
+    const room = this.scenery.roomAt(this.track.samples[i].s)
+    this.scenery.view(cam, horizon, reach, room)
+    this.clones.view(cam, this.frustum, horizon, pane, this.split, room)
     if (this.grass && !this.under)
       this.grass.view(cam, this.frustum, pane, this.share?.grass)
     else if (this.grass) this.grass.mesh.visible = false
-    this.festive?.view(cam, horizon, reach)
+    this.festive?.view(cam, horizon, reach, room)
     this.water.view(cam, far, this.under ? 1 : 0)
     this.hazards.view(cam, this.frustum, far, detail)
     this.pickups.view(cam, far)
+    this.toys.view(cam, far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
+    this.env?.use(this.track.samples[i].s, pane)
+    this.station = this.track.samples[i].s
+  }
+
+  /** One side of the still world round a place, for shiny things to mirror. */
+  protected shot(gl: T.WebGLRenderer, eye: T.PerspectiveCamera, at: Place) {
+    this.applyViewFog(at.under)
+    const { x, y, z } = at.pos
+    const far = Math.min(this.fog.far, 170)
+    const plain = { near: 0, far: 30 }
+    const room = this.scenery.roomAt(at.s)
+    this.scenery.view(eye, far, plain, room)
+    this.festive?.view(eye, far, plain, room)
+    this.aim(eye)
+    this.clones.view(eye, this.frustum, far, SPARE, true, room)
+    this.water.view(eye, far, at.under ? 1 : 0)
+    this.sky.mesh.visible = this.signs.visible = !at.under
+    gl.render(this.scene, eye)
+  }
+
+  /** Does a little for what shiny things mirror, or all of it if `sharp`. */
+  private mirror(gl: T.WebGLRenderer) {
+    const { env } = this
+    if (!env) return
+    const shot = (eye: T.PerspectiveCamera, at: Place) => this.shot(gl, eye, at)
+    if (this.sharp) env.now(gl, shot, this.station)
+    else if (this.served > 1 || !env.tick(gl, shot)) return
+    this.again()
   }
 
   /**
@@ -496,6 +631,8 @@ export class GpWorld {
       return
     }
     this.finish ??= new Finish(film.samples, film.bloom)
+    this.skin(gl)
+    this.mirror(gl)
     this.shade(gl, cam)
     this.finish.begin(gl, w, h)
     gl.render(this.scene, cam)
@@ -506,8 +643,16 @@ export class GpWorld {
     this.finish.end(gl, left, bottom, w, h, f, this.share?.bloom)
   }
 
+  /** Surfaces of `skins.ts`, in case nobody has asked for them before. */
+  private skin(gl: T.WebGLRenderer) {
+    const skins = skinsOf(gl, look.skin)
+    if (!skins.done) rush(skins.paint(gl))
+    lit.uSkin.value = skins.skin.texture
+    lit.uTone.value = skins.tone.texture
+  }
+
   /** Brings the shadows up to date for the pane that comes next. */
-  private shade(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+  protected shade(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
     if (!this.shadows) return
     // While the sun moves from one lap to the next, a few times a second will
     // do for all the shadows of the scenery.
@@ -516,6 +661,8 @@ export class GpWorld {
       this.shadows.refresh(gl, this.mix.dir)
     )
       this.still = 0
+    cam.getWorldDirection(this.subject)
+    this.shadows.close(gl, (this.served + 3) % 4, cam.position, this.subject)
     if (this.share?.moving === false) return
     // What moves is most worth a shadow a little ahead of the lens.
     cam.getWorldDirection(this.subject)
@@ -543,17 +690,21 @@ export class GpWorld {
     alive: () => boolean,
   ) {
     const film = this.aside(gl)
+    const skins = film && skinsOf(gl, look.skin)
     await Promise.all([
+      skins && skins.ready(gl),
+      film && this.env?.ready(gl),
       gl.compileAsync(this.scene, cam),
       film && this.finish!.ready(gl),
       this.shadows?.ready(gl),
     ])
     if (!alive()) throw Error('No longer wanted')
+    if (skins) await stroll(skins.paint(gl), alive)
     await stroll(this.rehearse(gl, cam), alive)
   }
 
   /** Points the renderer at a few pixels: enough for a driver to get ready. */
-  private aside(gl: T.WebGLRenderer) {
+  protected aside(gl: T.WebGLRenderer) {
     const { film } = this.caps
     gl.setScissor(0, 0, 16, 16)
     gl.setViewport(0, 0, 16, 16)
@@ -564,7 +715,7 @@ export class GpWorld {
   }
 
   /** Draws each thing once, even what no driver has met yet. */
-  private *rehearse(
+  protected *rehearse(
     gl: T.WebGLRenderer,
     cam: T.PerspectiveCamera,
   ): Steps<void> {
@@ -593,6 +744,7 @@ export class GpWorld {
       }
     })
     if (this.aside(gl)) {
+      this.skin(gl)
       yield 'rehearsal'
       this.shadows?.refresh(gl, this.mix.dir)
       yield 'first sun map'
@@ -671,6 +823,8 @@ export class GpWorld {
     }
     this.day.power(this.under)
     this.scene.background = this.fog.color
+    lit.uHaze.value.copy(this.fog.color)
+    lit.uHazeAt.value.setX(this.fog.near).setY(this.fog.far)
   }
 
   applyLap(lap: number) {
@@ -678,9 +832,16 @@ export class GpWorld {
   }
 
   /** Moves the sky toward this lap's weather; at once when `dt` is 0. */
-  private weather(lap: number, dt: number) {
-    const { mix } = this
-    if (!mix.step(lap, dt || 1, !dt)) return
+  protected weather(lap: number, dt: number) {
+    const { mix, env } = this
+    if (!mix.step(lap, dt || 1, !dt)) {
+      // The new sky has settled, so everything mirrors it.
+      if (this.changing && env) env.age++
+      this.changing = false
+      return
+    }
+    this.changing = !!dt
+    if (!dt && env) env.age++
     if (!dt) this.still = 99
     this.haze.set(this.deep.color).lerp(mix.fog, 0.12)
     this.day.refresh()
@@ -692,8 +853,10 @@ export class GpWorld {
     this.ghost?.dispose()
     disposeObject(this.scene)
     this.scenery.dispose()
+    this.clones.dispose()
     this.grass?.dispose()
     this.shadows?.dispose()
+    this.env?.dispose()
     this.finish?.dispose()
     this.lamps.dispose()
     this.festive?.dispose()

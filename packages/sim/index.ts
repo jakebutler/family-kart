@@ -61,6 +61,8 @@ export type Race = {
   gpGhost?: import('./ghost').GhostPose
   arena?: import('./arena').Arena
   gp?: import('../gp/types').GpState
+  /** A balloon battle. Its karts, items and events are in `gp`. */
+  battle?: import('../battle/types').BattleState
   spent?: Record<number, number>
   views?: number[]
   cpu?: number[]
