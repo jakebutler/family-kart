@@ -14,7 +14,8 @@ import { FLOW, type Sheet } from '../../water'
 import { face, halo, prop } from './draw'
 import { earth } from './ground'
 import { R } from './layout'
-import { rubberDuck } from './models'
+import { STONE } from './jungle'
+import { BULBS, rubberDuck } from './models'
 import { CONCRETE, CREAM, GOLD, RED, ROYAL } from './palette'
 import { words } from './room'
 
@@ -101,7 +102,7 @@ export function iron(stage: Stage, ride: GpMag): true {
         let day = 0
         for (const at of GRATES)
           day = max(day, 1 - Math.hypot(s - at, (1 - g) * 16) / 13)
-        bag.glow = max(0.03, day * 0.3)
+        bag.glow = max(0.07, day * 0.34)
         return {
           v: bag.vert(f.x, f.y, f.z, tone, 0.62 + 0.38 * wave),
           lat,
@@ -212,7 +213,7 @@ export function trickle(sheet: Sheet, stage: Stage) {
     const row: number[] = []
     for (let k = 0; k <= 6; k++) {
       const u = (k / 6) * 2 - 1
-      const f = onMag(stage.track, s, mid + u * wide, 0.05 + 0.05 * (1 - u * u))
+      const f = onMag(stage.track, s, mid + u * wide, 0.15 + 0.06 * (1 - u * u))
       const foam =
         0.35 * max(0, abs(u) - 0.55) * 2 +
         0.5 * max(0, noise2(s * 0.4, k * 0.6) - 0.6) * 2
@@ -882,7 +883,7 @@ function apron(stage: Stage) {
     for (let i = 0; i < n; i += 1)
       for (let k = 0; k + 1 < LAT.length; k++) {
         const wide = abs(LAT[k] + LAT[k + 1]) / 2
-        const grass = wide > 13 || i < 2 + hash(k * 3.1) * 2
+        const grass = wide > 13 || i < 2
         b.kind = grass ? KIND.leaf : KIND.concrete
         face(
           b,
@@ -896,6 +897,31 @@ function apron(stage: Stage) {
     b.kind = KIND.plain
     void level
   })
+  // Boulders round its edge, as the county likes it, hide where it was cut.
+  const greys = ['#a8a39a', '#968f85', '#b8ae9c', '#8b8a88']
+  const heap = (i: number, lat: number, size: number, seed: number) => {
+    const j = Math.min(n - 1e-3, Math.max(0, i))
+    const [a, c] = [at(Math.floor(j), lat), at(Math.floor(j) + 1, lat)]
+    const u = j - Math.floor(j)
+    stage.plot.both(760, (b) =>
+      b.stamp(STONE, {
+        x: a[0] + (c[0] - a[0]) * u,
+        y: a[1] + (c[1] - a[1]) * u + size * 0.2,
+        z: a[2] + (c[2] - a[2]) * u,
+        turn: hash(seed) * 6.3,
+        size: [size, size * 0.9, size],
+        hues: [pick(greys, seed), pick(greys, seed)],
+      }),
+    )
+  }
+  for (let k = 0; k < 46; k++) {
+    const h = (m: number) => hash(k * 3.3 + m * 7.1)
+    // Along the front in a bow, and up both sides.
+    const u = (k / 45) * 2 - 1
+    heap(1.7 + 0.5 * abs(u) ** 2 + h(1) * 0.5, u * 14, 0.7 + h(2) * 1.1, k)
+    const side = k % 2 ? 1 : -1
+    heap(2 + (k / 46) * 5, side * (13.6 + h(3) * 2), 0.8 + h(4) * 1.2, k + 50)
+  }
 }
 
 /** What the town sees of the pipe: rings that end in the dark, and eyes. */
@@ -1054,6 +1080,50 @@ function banks(stage: Stage) {
   })
 }
 
+/** Two strings of lights along the walls: the children do not do dark drains. */
+function lights(stage: Stage) {
+  const LEN = 13.5
+  for (const side of [-1, 1])
+    for (let s0 = S0 + 9; s0 + LEN < S1 - 8; s0 += LEN) {
+      // It hangs from flange to flange.
+      const n = 12
+      const spot = (k: number, off: number) => {
+        const u = k / n
+        const s = s0 + LEN * u
+        const f = onMag(
+          stage.track,
+          s,
+          side * (15.6 - 3.4 * 4 * u * (1 - u)),
+          off,
+        )
+        return [f.x, f.y, f.z] as [number, number, number]
+      }
+      stage.plot.at(s0 + 2).forEach((b, level) => {
+        const far = level === 1
+        b.home()
+        b.kind = KIND.gloss
+        const path = Array.from({ length: n + 1 }, (_, k) => spot(k, 0.22))
+        pipe(b, '#1f3b2c', path, 0.07, far ? 3 : 5)
+        b.kind = KIND.bulb
+        for (let k = 0; k < n; k += far ? 2 : 1) {
+          b.glow = 1
+          b.phase = hash(k + s0) * 0.9
+          const [x, y, z] = spot(k + 0.5, 0.42)
+          ball(b, BULBS[k % 5], x, y, z, 0.27, 0.34, far ? 6 : 12, far ? 4 : 8)
+        }
+        b.glow = b.phase = 0
+        b.kind = KIND.plain
+      })
+      for (const [k, c] of [
+        [3, Math.round(s0)],
+        [9, Math.round(s0) + 2],
+      ]) {
+        const [x, y, z] = spot(k, 2)
+        stage.lamps.add(x, y, z, BULBS[(c + (side > 0 ? 1 : 0)) % 5], 11, 1.1)
+      }
+    }
+}
+
 /** Ducks have been getting lost in here for years. */
 function lost(stage: Stage) {
   for (const [s, lat, size] of [
@@ -1076,6 +1146,7 @@ export function* drain(stage: Stage): Generator<string, void> {
   yield 'gratings'
   finds(stage)
   graffiti(stage)
+  lights(stage)
   web(stage)
   lost(stage)
   yield 'drain'

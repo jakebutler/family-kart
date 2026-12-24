@@ -1151,6 +1151,14 @@ function shaft(stage: Stage) {
       }
     b.glow = 0
   })
+  // Its light climbs the walls to meet whoever comes.
+  for (const [s, up, r, k] of [
+    [1396, 1.5, 20, 2.2],
+    [1384, 2, 16, 1.2],
+  ]) {
+    const p = stage.onRoad(s)
+    stage.lamps.add(p.x, p.y + up, p.z, '#ff8a34', r, k)
+  }
   // Bells across the shaft: who drives through them rings Christmas in.
   for (const [s, up] of [
     [1380, 7.6],
