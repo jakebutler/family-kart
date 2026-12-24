@@ -210,6 +210,7 @@ describe('GP core', () => {
       'lastOne',
       'prank',
       'spare',
+      'phew',
     ])
     expect(GP_MODES.slice(8)).toEqual(['swim', 'rail'])
   })
