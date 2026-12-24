@@ -53,7 +53,7 @@ export function radarOf(race: Race): RadarView | null {
 }
 
 /** A flap has stopped swinging after this. */
-const SWING = 90
+const SWING = 240
 
 export function packBattle(st: BattleState, tick: number): BattleView {
   const v: BattleView = {

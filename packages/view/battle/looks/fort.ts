@@ -715,6 +715,9 @@ function litter(site: Site) {
     ]
     site.lamps.add(x, 1.5, z, '#fff0c0', 5.5, 1.3)
   })
+  // Light in the tunnels, so that everybody sees where the way goes on.
+  for (const { look, x, z } of def.blocks)
+    if (look === 'deck') site.lamps.add(x, 1.9, z, '#ffdfae', 8.5, 1.25)
   const [near] = site.bags(0)
   def.blocks.forEach((blk, i) => {
     if (blk.look !== 'stack' || hash(i * 5.3) > 0.5) return
@@ -1155,13 +1158,13 @@ const NIGHT = {
   near: 60,
   far: 420,
   sun: '#a8c0ff',
-  sunPower: 1.05,
-  hemiSky: '#9c8fb4',
-  hemiGround: '#6b4a3a',
-  hemiPower: 1.05,
+  sunPower: 1.15,
+  hemiSky: '#c4b6cc',
+  hemiGround: '#94705a',
+  hemiPower: 1.9,
   cover: 0.15,
-  exposure: 1.2,
-  bloom: 0.9,
+  exposure: 1.3,
+  bloom: 0.8,
   dust: 0.12,
   lift: '#05040c',
 }
@@ -1169,7 +1172,7 @@ const NIGHT = {
 export const FORT_LOOK: ArenaLook = {
   sky: [
     NIGHT,
-    { ...NIGHT, hemiSky: '#b07a86', hemiGround: '#7a3a30', fog: '#3a1c2c' },
+    { ...NIGHT, hemiSky: '#cf9aa4', hemiGround: '#94584a', fog: '#3a1c2c' },
   ],
   build,
   around,

@@ -10,6 +10,7 @@ import {
 import {
   floorAt,
   placeSliders,
+  sight,
   type Space,
   spaceOf,
   STEP,
@@ -83,7 +84,12 @@ export class BattleWorld extends GpWorld {
   declare protected seen: number
   declare protected frames: number
   /** What the pane that comes next follows, from which room, and how. */
-  declare protected pane: { k: GpKart; room: number; chasing: boolean } | null
+  declare protected pane: {
+    k: GpKart
+    room: number
+    chasing: boolean
+    peep: number
+  } | null
 
   constructor(track: GpTrack, opts: BattleOpts, run?: Run) {
     super(track, opts, run)
@@ -567,9 +573,62 @@ export class BattleWorld extends GpWorld {
     room = this.roomOfSeat(k.seat),
     chasing = true,
   ) {
-    this.pane = { k, room, chasing }
+    this.pane = { k, room, chasing, peep: this.peep(k, cam, room) }
     this.set(cam, room)
     this.served++
+  }
+
+  /** How wide the hole round the kart of each pane is by now, and since when. */
+  private peeps: { wide: number; at: number }[] = []
+  /**
+   * What stands between a lens and its kart thins out, but only while
+   * something does: else a wall beside the kart is a whole wall.
+   */
+  private peep(k: GpKart, cam: T.PerspectiveCamera, room: number) {
+    const one = (this.peeps[this.served] ??= { wide: 0, at: this.time })
+    const dt = Math.min(0.1, Math.max(0, this.time - one.at))
+    one.at = this.time
+    const { x, y, z } = cam.position
+    // A cat flap that has swung shut behind the kart is in the way as well.
+    let hidden = this.def.flaps.some((f, i) => {
+      if (f.look !== 'flap') return false
+      if (this.race!.tick - this.battle!.flapTick[i] < 55) return false
+      const [nx, nz] = [Math.sin(f.yaw), -Math.cos(f.yaw)]
+      const a = (x - f.x) * nx + (z - f.z) * nz
+      const b = (k.x - f.x) * nx + (k.z - f.z) * nz
+      if (a * b >= 0 || Math.abs(b) > 9 || Math.abs(a) > 9) return false
+      const u = a / (a - b)
+      const across =
+        (x + (k.x - x) * u - f.x) * -nz + (z + (k.z - z) * u - f.z) * nx
+      return Math.abs(across) < f.w / 2 + 0.5 && y - f.y < f.h + 1
+    })
+    if (room === this.roomOfSeat(k.seat))
+      for (const [side, up] of [
+        [0, 0.5],
+        [0, 1.6],
+        [0.7, 0.9],
+        [-0.7, 0.9],
+      ]) {
+        const px = k.x + Math.cos(k.yaw) * side
+        const pz = k.z + Math.sin(k.yaw) * side
+        const t = sight(
+          this.space,
+          room,
+          px,
+          k.y + up,
+          pz,
+          x,
+          y,
+          z,
+          0.05,
+          false,
+        )
+        hidden ||= t < 0.98
+      }
+    one.wide +=
+      ((hidden ? 1.5 : 0) - one.wide) *
+      (1 - Math.exp(-dt / (hidden ? 0.05 : 0.2)))
+    return one.wide < 0.12 ? 0 : one.wide
   }
 
   /** Gets everything ready for a lens in this room. */
@@ -577,7 +636,12 @@ export class BattleWorld extends GpWorld {
     const { k, chasing } = this.pane!
     this.astride(room)
     const here = this.shownAt(k, room)
-    lit.uPeep.value.set(here.x, here.y + 0.9, here.z, here.near ? 1.5 : 0)
+    lit.uPeep.value.set(
+      here.x,
+      here.y + 0.9,
+      here.z,
+      here.near ? this.pane!.peep : 0,
+    )
     this.showKarts(k, cam, chasing && room === this.pane!.room)
     const { served } = this
     this.extras?.view?.(cam, room)

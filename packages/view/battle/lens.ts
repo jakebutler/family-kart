@@ -53,7 +53,9 @@ function wrapPi(a: number) {
 const NEAR = 0.45
 
 /** How far a lens may rise over its kart when there is a wall at its back. */
-const TILTS = [0, 0.3, 0.56, 0.78]
+const TILTS = [0, 0.3, 0.56, 0.78, -0.17, -0.3]
+/** Under a roof it may only stoop. */
+const STOOPS = [0, -0.17, -0.3]
 
 /** The rim of a room seen from inside: 0 to 1 along a line. */
 export function rimSight(
@@ -236,18 +238,20 @@ export function frameLens(
   } else {
     let best = Infinity
     let tilt = 0
-    for (const more of under || intro > 0.3 ? [0] : TILTS) {
+    for (const more of intro > 0.3 ? [0] : under ? STOOPS : TILTS) {
       const [x, y, z] = place(more)
       const far = Math.min(
         more ? clearTo(space, room, px, py, pz, x, y, z) : free,
         rimSight(def, room, px, pz, x, z),
       )
-      const cost = (1 - far) * arm + more * 1.7
+      const cost = (1 - far) * arm + (more < 0 ? 0.35 - more * 3 : more * 1.7)
       if (cost >= best - 0.05) continue
       best = cost
       tilt = more
     }
-    st.tilt += (tilt - st.tilt) * toward(tilt > st.tilt ? 0.16 : 0.42)
+    st.tilt +=
+      (tilt - st.tilt) *
+      toward(Math.abs(tilt) > Math.abs(st.tilt) ? 0.12 : 0.42)
     ;[cx, cy, cz] = place(st.tilt)
     free = Math.min(
       clearTo(space, room, px, py, pz, cx, cy, cz),
@@ -255,7 +259,7 @@ export function frameLens(
     )
   }
   // Quickly in, slowly out: a post that flits by hardly shows.
-  const want = Math.max(0.5, free * 0.97)
+  const want = Math.max(0.42, free * 0.97)
   st.room += (want - st.room) * toward(want < st.room ? 0.055 : 0.4)
   const part = st.room
   const lift = (1 - part) * (under ? 0.25 : 0.7)
