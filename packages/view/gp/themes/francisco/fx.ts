@@ -23,6 +23,7 @@ import { BEAT } from './cast'
 import { banks, sea, tufts } from './fog'
 import { beacon, gleam } from './gleam'
 import { LIDS } from './inlay'
+import { GUST } from './karl'
 import { TAIKO } from './plaza'
 import { LAMPS } from './tramway'
 
@@ -346,6 +347,7 @@ export function fx({
       }
       if (p.look === 'gust') {
         const on = p.active ? p.power : p.cue ? 0.4 : 0
+        GUST.power = Math.max(GUST.power, Math.min(1, on))
         if (!on) return true
         // The foghorn blows wet rags of fog right across the bridge.
         const [bx, bz] = [Math.sin(p.yaw), -Math.cos(p.yaw)]

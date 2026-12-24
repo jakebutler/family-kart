@@ -22,7 +22,7 @@ import {
   WHITE,
   YOLK,
 } from './place'
-import { disc, paint } from './play'
+import { disc, paint, paint as lay } from './play'
 import { SHINE, still } from './still'
 import { across, floorAt, roadSite, skinAt, sweep } from './sweep'
 
@@ -48,12 +48,12 @@ const star = (r: number, turn = 0) =>
     return [Math.cos(a) * q, Math.sin(a) * q] as const
   }).reverse()
 const ARROW = [
-  [0, 1.25],
-  [1.35, 0],
-  [1.35, -0.85],
+  [0, 1.5],
+  [1.15, 0.05],
+  [1.15, -1.05],
   [0, 0.4],
-  [-1.35, -0.85],
-  [-1.35, 0],
+  [-1.15, -1.05],
+  [-1.15, 0.05],
 ] as const
 
 /** A ribbon on the wall. `mid` and `half` count in shares of its width. */
@@ -65,7 +65,7 @@ function ribbon(
   tones: readonly string[],
   o: { up?: number; worn?: number; kind?: number; seed?: number } = {},
 ) {
-  const { up = 0.045, worn = 0.06, kind = KIND.gloss, seed = 1 } = o
+  const { up = 0.045, worn = 0.05, kind = KIND.plain, seed = 1 } = o
   sweep(
     stage,
     a,
@@ -83,7 +83,7 @@ function ribbon(
     },
     (s, k) =>
       // Where many have been the wood shows through.
-      hash(s * 1.7 + k * 5.1 + seed) < worn
+      (k !== 1 || worn > 0.2) && hash(s * 1.7 + k * 5.1 + seed) < worn
         ? null
         : tones[
             Math.floor(hash(Math.floor(s / 3) + k * 2.3 + seed) * tones.length)
@@ -96,8 +96,15 @@ function ribbon(
 function face(stage: Stage, s: number, u: number, r: number, cool: boolean) {
   const p = sampleAt(stage.track, s)
   const lat = u * (u < 0 ? p.leftW : p.rightW)
-  disc(stage, s, lat, [0.02, r * 0.5, r * 0.9, r], 44, (i, k) =>
-    i === 2 ? '#fff6df' : (i + (k >> 2)) % 2 ? '#ff9a24' : '#ff9320',
+  disc(
+    stage,
+    s,
+    lat,
+    [0.02, r * 0.5, r * 0.9, r],
+    44,
+    (i, k) =>
+      i === 2 ? '#fff6df' : (i + (k >> 2)) % 2 ? '#ff9a24' : '#ff8d14',
+    KIND.plain,
   )
   const put = (
     x: number,
@@ -105,7 +112,7 @@ function face(stage: Stage, s: number, u: number, r: number, cool: boolean) {
     shape: readonly (readonly [number, number])[],
     c: string,
     up: number,
-  ) => paint(stage, s + on * r, lat + x * r, shape, c, up)
+  ) => paint(stage, s + on * r, lat + x * r, shape, c, up, 0.08, KIND.plain)
   for (const e of [-1, 1]) {
     if (cool) put(e * 0.36, 0.2, round(r * 0.3, r * 0.21), INK, 0.075)
     else put(e * 0.32, 0.22, round(r * 0.13, r * 0.2), INK, 0.075)
@@ -155,6 +162,9 @@ function sticker(stage: Stage, s: number, u: number, i: number) {
   const p = sampleAt(stage.track, s)
   const lat = u * (u < 0 ? p.leftW : p.rightW)
   const c = ['#2f86c9', RED, '#3c9a63', '#7a55b8'][i % 4]
+  const paint = (
+    ...[stage, s, lat, shape, color, up]: Parameters<typeof lay>
+  ) => lay(stage, s, lat, shape, color, up, 0.08, KIND.plain)
   paint(stage, s, lat, round(1.5, 1.05, 30), CREAM, 0.05)
   paint(stage, s, lat, round(1.32, 0.88, 30), c, 0.065)
   if (i % 3 === 0) {
@@ -295,7 +305,7 @@ export function* murals(stage: Stage) {
               : part === LAST
                 ? '#e24a34'
                 : '#ff8a22',
-        { step: 1, long: 4, kind: KIND.gloss },
+        { step: 1, long: 4, kind: KIND.plain },
       )
     yield 'stripes'
     // A road for giants, in cream and red, that ends where it gets sticky.
@@ -353,6 +363,7 @@ export function* murals(stage: Stage) {
       [YOLK, CREAM, '#ffb02e'][i % 3],
       0.07,
       0.15,
+      KIND.plain,
     )
   yield 'stars'
   for (const [i, [s, u]] of (
@@ -397,7 +408,7 @@ export function* murals(stage: Stage) {
       INK,
       0.075,
     )
-    paint(stage, s, lat, ARROW, '#a85f16', 0.095, 0.1)
+    paint(stage, s, lat, ARROW, '#ffa726', 0.095, 0.3, KIND.plain)
   }
   for (const part of PLAIN)
     for (let s = part[0] + 1; s < part[1]; s += 2)
@@ -433,7 +444,7 @@ export function* murals(stage: Stage) {
 function arrowsAt(stage: Stage) {
   const list: { s: number; lat: number }[] = []
   for (const [a, z] of PLAIN)
-    for (let s = a + 3; s < z - 2; s += 5)
+    for (let s = a + 3; s < z - 2; s += 6.5)
       for (const e of [-1, 1]) {
         const p = sampleAt(stage.track, s)
         list.push({ s, lat: e * 0.2 * (e < 0 ? p.leftW : p.rightW) })
@@ -511,7 +522,7 @@ varying float vRun;
 void main() {
   // One wave in 26 m, 40 m each second.
   float w = fract(vRun / 26.0 - uTime * 1.55);
-  float on = pow(w, 5.0) + 0.06;
+  float on = pow(w, 2.6) * 1.5 + 0.14;
   vec3 c = vec3(1.0, 0.56, 0.12);
   float a;
   if (vAt.z > 0.5) {
@@ -521,12 +532,12 @@ void main() {
   } else {
     // The same arrow as below it, in shares of 2.4 m.
     vec2 p = vAt.xy * 2.4;
-    float x = abs(p.x) / 1.35;
-    float d = max(p.y - (1.25 - 1.25 * x), (0.4 - 1.25 * x) - p.y);
-    d = max(d, abs(p.x) - 1.35);
+    float x = abs(p.x) / 1.15;
+    float d = max(p.y - (1.5 - 1.45 * x), (0.4 - 1.45 * x) - p.y);
+    d = max(d, abs(p.x) - 1.15);
     a = smoothstep(0.1, -0.12, d) * 1.1 + 0.34 * exp(-max(d, 0.0) * 2.6) * (1.0 - smoothstep(0.7, 1.0, max(abs(vAt.x), abs(vAt.y))));
   }
-  gl_FragColor = vec4(c * a * on * mix(1.15, 0.9, uNight), 0.0);
+  gl_FragColor = vec4(c * a * on * mix(1.5, 0.95, uNight), 0.0);
 }`,
         uniforms: { uTime: clock.uTime, uNight: clock.uNight },
         ...SHINE,

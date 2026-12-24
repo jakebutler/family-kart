@@ -78,6 +78,7 @@ export function gleam(track: GpTrack) {
       vertexShader: `
 attribute vec2 at;
 uniform vec3 uSky;
+uniform float uTime;
 uniform sampler2D uNoise;
 varying vec2 vAt;
 varying vec3 vRay, vN;

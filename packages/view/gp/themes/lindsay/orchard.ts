@@ -37,33 +37,38 @@ const inTunnel = (s: number, lat: number) =>
 /** Which end of its island a smudge pot has: the rest is for other things. */
 export const potEnd = (i: number) => (hash(i * 3.7) > 0.5 ? 1 : -1)
 
-export function orchard(stage: Stage) {
-  TREES.forEach(({ s, lat }, i) => {
-    const lean = inTunnel(s, lat)
-    const side =
-      s < 945
-        ? -Math.sign(lat)
-        : lat - ((s - 996) / 14 - 3) * 3.4 > 4.7
-          ? -1
-          : 1
-    const k = hash(i * 5.9)
-    const model = lean
-      ? GROWN.leaning
-      : k < 0.42
-        ? GROWN.old
-        : k < 0.68
-          ? GROWN.bloom
-          : GROWN.round
-    const size = 0.96 + hash(i * 3.3) * 0.16
+/** What grows at a place of `TREES`: its shape, how large, and where it looks. */
+export function treeAt(i: number) {
+  const { s, lat } = TREES[i]
+  const lean = inTunnel(s, lat)
+  const over = s < 945 ? lat > 0 : lat - ((s - 996) / 14 - 3) * 3.4 > 4.7
+  const k = hash(i * 5.9)
+  const shape = lean
+    ? 'leaning'
+    : k < 0.42
+      ? 'old'
+      : k < 0.68
+        ? 'bloom'
+        : 'round'
+  return {
+    shape,
+    size: 0.96 + hash(i * 3.3) * 0.16,
+    turn: lean
+      ? (over ? Math.PI : 0) + (hash(i * 7.1) - 0.5) * 0.4
+      : hash(i * 7.1) * TAU,
+  } as const
+}
+
+export function* orchard(stage: Stage) {
+  for (const [i, { s, lat }] of TREES.entries()) {
+    const { shape, size, turn } = treeAt(i)
     across(
       stage,
       s,
       (b, far) => {
-        b.stamp(model, {
-          size: [size, size * (lean ? 1 : 0.97 + hash(i * 2.3) * 0.12), size],
-          turn: lean
-            ? (side > 0 ? 0 : Math.PI) + (hash(i * 7.1) - 0.5) * 0.4
-            : hash(i * 7.1) * TAU,
+        b.stamp(GROWN[shape], {
+          size: [size, size * (0.97 + hash(i * 2.3) * 0.1), size],
+          turn,
           hues: GREENS[i % 3],
         })
         if (!far) island(b, i)
@@ -72,7 +77,8 @@ export function orchard(stage: Stage) {
     )
     const at = roadSite(stage, s, lat)
     stage.land.cast(at.x, at.z, 3.6, 5, 0.3)
-  })
+    if (i % 12 === 11) yield 'orchard'
+  }
 }
 
 const bee = (b: Bag, x: number, y: number, z: number) => {
@@ -722,6 +728,8 @@ export function* farmyard(stage: Stage) {
     [972, -21, 5],
     [987, 19, 4.5],
     [988, -17, 4.6],
+    [956, -6.5, 4],
+    [969, -5.5, 3.4],
     [983, 6, 4.6],
     [990, -9, 4.6],
     [992, 1.5, 3.6],
@@ -789,6 +797,19 @@ export function* farmyard(stage: Stage) {
       { step: 1, long: 8, kind: KIND.dirt },
     )
   yield 'ruts'
+  // What the First Tree lets fall lies all round her.
+  for (let k = 0; k < 16; k++) {
+    const a = k * 2.399963
+    const r = 3 + 6.4 * Math.sqrt((k + 0.5) / 16)
+    stage.close(
+      roadSite(stage, s + Math.sin(a) * r, lat + Math.cos(a) * r, 0.04),
+      (b) =>
+        b.stamp(k % 4 === 3 ? PLANTS.flowers : LITTER, {
+          turn: a,
+          size: k % 4 === 3 ? 0.75 : 1.5,
+        }),
+    )
+  }
   for (const [q, x, r] of [
     [947, 6, 1.7],
     [960, -3.5, 2.2],
@@ -804,6 +825,34 @@ export function* farmyard(stage: Stage) {
       wide: 0.7,
       up: 0.05,
     })
+  // Straw that fell off a cart, all over the place.
+  for (const [q, x, r] of [
+    [949, -7, 2.2],
+    [959, -14, 2.6],
+    [963, 6, 2],
+    [971, 11, 2.4],
+    [981, 3.4, 1.9],
+    [986, -13, 2.4],
+    [1090, -9, 2],
+    [1097, 2, 2.2],
+  ])
+    blotch(
+      stage,
+      q,
+      x,
+      r,
+      q * 1.3,
+      (_, k) => pickOf(['#d9b45c', '#cda64e', '#e3c06c'], k),
+      { kind: KIND.straw, wide: 0.7, up: 0.042 },
+    )
+  // Lanterns on the lines light the yard at night.
+  for (const [q, x] of [
+    [951, -13],
+    [951, 9],
+    [987, -11],
+    [987, 12],
+  ])
+    stage.lamp(roadSite(stage, q, x), '#ffbe74', 13, 1.3, 6)
   // Hens that own the place, along the fence.
   for (let i = 0; i < 9; i++) {
     const e = i % 2 ? 1 : -1

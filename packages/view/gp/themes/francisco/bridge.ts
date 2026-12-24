@@ -31,7 +31,7 @@ const LEG = 12.8
 const ASHORE = 1268
 
 /** One leg: slimmer towards the top in steps, with flutes that catch light. */
-function leg(b: Bag, far: boolean, x: number) {
+export function leg(b: Bag, far: boolean, x: number) {
   b.kind = KIND.concrete
   // A pier shaped like a boat, against the current.
   b.box(CONCRETE[0], x, -4, 0, 9.5, 16, 13)
@@ -99,7 +99,7 @@ function leg(b: Bag, far: boolean, x: number) {
  * Beams between the legs. The top one is the gate that everybody flies through.
  * The cables lie on the one at `top`.
  */
-function struts(b: Bag, far: boolean, top: number) {
+export function struts(b: Bag, far: boolean, top: number) {
   const inner = LEG - 1.6
   b.kind = KIND.steel
   b.glow = 0.1

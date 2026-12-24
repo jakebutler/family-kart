@@ -275,19 +275,11 @@ const DECKS: GpDeck[] = [
       [BOW - 3, 3.4],
     ],
   },
-  {
-    s0: WIRE,
-    s1: WIRE + 74,
-    lat0: -13,
-    lat1: -8,
-    rail: true,
-    rise: above(RAMP),
-  },
   // The orbit: a banked lane along the right wall of the table.
   {
     s0: WIRE + 4,
     s1: WIRE + 64,
-    lat0: 8.2,
+    lat0: 8.6,
     lat1: 13,
     rail: true,
     rise: [
@@ -297,6 +289,16 @@ const DECKS: GpDeck[] = [
       [WIRE + 52, 1.6],
       [WIRE + 64, 0],
     ],
+  },
+  // The ramp of wire comes last: a computer driver who likes both lanes takes
+  // the last one, and this one is the harder to reach.
+  {
+    s0: WIRE,
+    s1: WIRE + 74,
+    lat0: -13,
+    lat1: -8,
+    rail: true,
+    rise: above(RAMP),
   },
 ]
 
@@ -324,6 +326,15 @@ const BLOCKS: GpBlock[] = [
 
 /** Bumpers, slingshots and flippers stand at these stations. */
 export const BUMP = LANES + 46
+/** Metres past the first bumper, and to the right. */
+export const POPS: readonly (readonly [d: number, lat: number])[] = [
+  [0, 0],
+  [13, -3.9],
+  [13, 3.9],
+  [27, 0],
+  [40, -3.9],
+  [40, 3.9],
+]
 export const FLIP1 = LANES + 126
 export const FLIP2 = DRAIN - 38
 
@@ -367,7 +378,8 @@ function coinList() {
   for (const lat of [-3.2, 3.2, 9.6]) row(2, LANES + 3, 5, () => lat)
   // The lane at the edge is far round, so it has more, and leads to the ramp.
   row(6, LANES - 8, 3.5, () => -9.8)
-  row(10, WIRE + 8, 5, () => -10.5)
+  row(10, WIRE + 8, 5, () => -11.4)
+  row(10, WIRE + 8, 5, () => -9.4)
   row(4, BUMP + 6, 11, () => 11)
   row(4, FLIP1 + 34, 6, () => 0)
   row(6, DRAIN + 8, 8, () => -5)
@@ -535,22 +547,15 @@ const HAZARDS = hazards([
     lap0: 3,
   },
   // The table.
-  ...(
-    [
-      [0, 0],
-      [13, -4.4],
-      [13, 4.4],
-      [28, 0],
-    ] as const
-  ).map(([d, lat], i) => ({
+  ...POPS.map(([d, lat], i) => ({
     kind: 'bumper' as const,
     look: 'bumper',
     s: BUMP + d,
     lat,
-    r: 1.7,
-    tall: 2.4,
+    r: 2,
+    tall: 2.9,
     power: 8,
-    ouch: ['100 points!', '500 points!', 'Ding ding!', '1000 points!'][i],
+    ouch: ['100 points!', '500 points!', 'Ding ding!', '1000 points!'][i % 4],
   })),
   ...[-1, 1].map((side) => ({
     kind: 'bumper' as const,
@@ -608,7 +613,7 @@ const HAZARDS = hazards([
     every: 18,
     delay: i * 6,
     speed: 14,
-    r: 1.9,
+    r: 2.4,
     lat: [-3, 4, 0][i],
     wide: 8,
     weave: 4,
@@ -695,7 +700,8 @@ export const longbeachCourse = buildPlan({
       pad(PLUNGER, 0, 2.2),
       pad(PLUNGER, 4, 2.2),
       pad(LANES + 16, -9.8, 2),
-      pad(WIRE + 30, -10.5, 2),
+      pad(WIRE + 28, -10.5, 2),
+      pad(WIRE + 58, -10.5, 2.4),
       pad(BUMP + 34, 11, 2),
       pad(DRAIN + 72, -3, 2.6),
       pad(SHOP + 10, -12.4, 2),

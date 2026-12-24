@@ -67,6 +67,9 @@ export function wave(sheet: Sheet, stage: Stage) {
       const white = Math.max(land, seam)
       return put(at(s, turn, 0), s, turn * Math.PI, FLOW.barrel, white)
     })
+  // What lies outside of the closed part comes first of all, or it would be
+  // painted over the wall that you are in.
+  const ends = shell(sheet, stage)
   let first = ring(OUT)
   for (let c = cuts.length - 2; c >= 0; c--) {
     const list = stations(cuts[c], cuts[c + 1], 2.2)
@@ -76,7 +79,7 @@ export function wave(sheet: Sheet, stage: Stage) {
     first = rows[rows.length - 1]
     lay(rows, true)
   }
-  shell(sheet, stage)
+  ends()
   apron(sheet, stage)
 }
 
@@ -94,7 +97,10 @@ const slices = () => [
   ...stations(OPEN, FALL, 1.3),
 ]
 
-/** All of it that you see from outside, and its two slanted mouths. */
+/**
+ * All of it that you see from outside. Returns what draws its two slanted
+ * mouths, which stand before the hollow for whoever looks in or out.
+ */
 function shell(sheet: Sheet, stage: Stage) {
   const { track } = stage
   const put = (list: readonly Spot[], s: number, kind: number) =>
@@ -135,22 +141,30 @@ function shell(sheet: Sheet, stage: Stage) {
     const more = all[all.indexOf(list[list.length - 1]) + 1]
     return more ? [...list, more] : list
   }
-  floor(sheet, stage, PIPE1, OPEN)
-  lay(cut(OPEN - 1, FALL))
+  // Where the lip lands, all is white.
+  const foot = (s0: number, s1: number) => {
+    const list = stations(s0, s1 + 0.2, 1.3)
+    for (let i = list.length - 1; i > 0; i -= 24)
+      farFirst(
+        sheet,
+        list
+          .slice(Math.max(0, i - 24), i + 1)
+          .map((s) => put(roller(track, s), s, FLOW.swell)),
+        true,
+      )
+  }
+  const [A, B] = [SHUT + 1.3 * 4, SHUT + 1.3 * 144]
   const cuts = stations(SHUT + 1, OPEN - 1, 34)
   for (let c = cuts.length - 2; c >= 0; c--) lay(between(cuts[c], cuts[c + 1]))
-  // Where the lip lands, all is white.
-  const foot = stations(SHUT - 20, OPEN + 14, 1.3)
-  for (let i = foot.length - 1; i > 0; i -= 24)
-    farFirst(
-      sheet,
-      foot
-        .slice(Math.max(0, i - 24), i + 1)
-        .map((s) => put(roller(track, s), s, FLOW.swell)),
-      true,
-    )
-  floor(sheet, stage, PIPE0, SHUT)
-  lay(between(RISE, SHUT))
+  foot(A, B)
+  return () => {
+    floor(sheet, stage, PIPE1, OPEN)
+    lay(cut(OPEN - 1, FALL))
+    foot(B, OPEN + 14)
+    foot(SHUT - 20, A)
+    floor(sheet, stage, PIPE0, SHUT)
+    lay(between(RISE, SHUT))
+  }
 }
 
 /**
@@ -471,7 +485,7 @@ function kelp(stage: Stage, b: Bag, s: number, lat: number, seed: number) {
           0.16,
           0.24 + Math.abs(f.fz) * 0.7,
           i + seed,
-          1,
+          0,
         )
       old = p
     }
