@@ -2,6 +2,7 @@ import { LANES, PIPE0, PIPE1, SHOP } from '../../../../gp/courses/longbeach'
 import type { Theme } from '../../theme'
 import { bay } from './bay'
 import { block } from './blocks'
+import { foredeck } from './bow'
 import { cast } from './cast'
 import { corner } from './corner'
 import { crate } from './crates'
@@ -53,6 +54,7 @@ export const longbeach: Theme = {
   build: [
     coaster,
     ship,
+    foredeck,
     inTheWave,
     pike,
     street,

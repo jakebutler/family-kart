@@ -728,14 +728,17 @@ function lights(stage: Stage, phone: boolean): Steps<Mover>[] {
   const word = (far: boolean) => {
     const root = joint(null, 0, 0, 0, (b) => {
       for (const [i, c] of 'PIKE'.split('').entries()) {
+        // The channel that the tube of light lies in shines a little always.
         b.home()
-        put(b, c, '#6c6796', i, 0.17, far)
+        b.glow = 0.3
+        put(b, c, '#fff1d6', i, 0.4, far, 0.55)
+        b.glow = 0
       }
     })
     'PIKE'.split('').forEach((c, i) => {
       joint(root, 0, 0, 0, (b) => {
         b.glow = 1
-        put(b, c, tones[i], i, 0.2, far)
+        put(b, c, tones[i], i, 0.25, far, 0.92)
         b.glow = 0
       }).name = c
     })
@@ -748,22 +751,22 @@ function lights(stage: Stage, phone: boolean): Steps<Mover>[] {
     i: number,
     thick: number,
     far: boolean,
+    z: number,
   ) => {
     const from = b.pos.length
     b.kind = KIND.plain
-    letterTube(b, c, tone, 2.3, thick, far ? 5 : 12, 0.75)
-    b.rework(from, (at) => at.set(at.x + (i - 1.5) * 6.4, at.y + 8.35, at.z))
+    letterTube(b, c, tone, 3.05, thick, far ? 5 : 12, z)
+    b.rework(from, (at) => at.set(at.x + (i - 1.5) * 6.2, at.y + 8.1, at.z))
   }
   const bridge = mover(phone, 18, word, (o, f) => {
     o.position.set(q.x, q.y, q.z)
     o.rotation.set(0, -q.yaw, 0)
-    // One more letter with every beat, then all of them, three times.
-    const u = floor(f.t * 2.4) % 11
+    // They burn. Now and then one after the other goes out for a beat, and
+    // then all of them blink twice.
+    const u = floor(f.t * 3) % 24
     'PIKE'
       .split('')
-      .forEach((c, i) =>
-        lit(part(o, c), u < 5 ? i < u : u % 2 === 0 || (u === 5 && i < 4)),
-      )
+      .forEach((c, i) => lit(part(o, c), u !== i && u !== 5 && u !== 7))
   })
   // The lamps stand in the world's own axes, in three sets that take turns.
   const mid =

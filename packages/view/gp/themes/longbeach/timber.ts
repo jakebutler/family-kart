@@ -4,6 +4,7 @@ import { beam } from '../../course'
 import { reach } from '../../land'
 import { type Bag, hash, ink } from '../../mesh'
 import type { Stage } from '../../stage'
+import { globe } from './bulbs'
 import { bar, CORAL, MAT, WHITE } from './kit'
 
 /** One post line across a track: where it stands and how high it reaches. */
@@ -229,15 +230,19 @@ export function bulbs(
       for (const bag of i % 2 ? [b] : [b, far]) {
         const [x, y, z] = [p.x - p.nx * lat, p.y - p.ny * lat, p.z - p.nz * lat]
         if (bag === b) bag.box(WHITE, x, y + up - 0.5, z, 0.1, 0.9, 0.1)
+        if (bag === b) {
+          globe(bag, [x, y + up, z], 0.36, colors[i % colors.length])
+          continue
+        }
         bag.glow = 1
-        bulb(bag, colors[i % colors.length], x, y + up, z, 0.17)
+        bulb(bag, colors[i % colors.length], x, y + up, z, 0.2)
         bag.glow = 0
       }
     }
   }
 }
 
-/** A light bulb of eight triangles. */
+/** A light bulb of eight triangles, for far away. */
 export function bulb(
   b: Bag,
   color: string,
