@@ -17,6 +17,11 @@ export type {
   GpHazardDef,
   GpHazardFields,
   GpHazardFx,
+  GpCrate,
+  GpGoal,
+  GpGoalState,
+  GpLoose,
+  GpLooseState,
   GpMobKind,
   GpIntroShot,
   GpPin,
@@ -98,6 +103,16 @@ export {
 } from './track'
 export { hazards, isMob, MOB, type GpHazardPlan } from './mobs'
 export { STUNT } from './strikes'
+export { crateRow, crates, crateSpots, CRATE_R } from './crates'
+export {
+  ballLane,
+  goalsOf,
+  KEEPER_R,
+  keeperS,
+  looseBalls,
+  looseR,
+} from './loose'
+export { isTrough, riseOf, slopeOf } from './rides/trough'
 export { setGpTrack, gpTrack } from './session'
 export { fallsCourse } from './courses/falls'
 export { COURSES, isGpCourse } from './courses'

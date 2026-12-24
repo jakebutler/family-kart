@@ -5,6 +5,7 @@ import { falls } from './themes/falls'
 import { francisco } from './themes/francisco'
 import { lindsay } from './themes/lindsay'
 import { longbeach } from './themes/longbeach'
+import { plain } from './themes/plain'
 import { rosemary } from './themes/rosemary'
 import { segundo } from './themes/segundo'
 
@@ -13,4 +14,6 @@ import { segundo } from './themes/segundo'
  * `import '../packages/view/gp/all'`. The game itself must never import this.
  */
 keepThemes({ falls, francisco, lindsay, longbeach, rosemary, segundo })
+// Where new ways to move are tried out: see courses/labs.ts.
+keepThemes({ lab1: plain('lab1') })
 keepSights(ALL_SIGHTS)

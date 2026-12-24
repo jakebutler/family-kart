@@ -50,6 +50,13 @@ export type GpSample = {
   zones: number
   level: number
   line: number
+  /**
+   * In a trough: metres that the left and right edge stand above the road's
+   * plane, and half the width of its flat floor.
+   */
+  lipL?: number
+  lipR?: number
+  flat?: number
   /** Mag road: radius of its round cross-section, negative on the outside. */
   pipe?: number
   /** Mag road: `n` and `t` say which way is up, not the horizon. */
@@ -139,6 +146,61 @@ export type GpAirspace = {
   s1: number
   ceil: [number, number][]
 }
+/** A light box that bursts when a kart runs into it. */
+export type GpCrate = {
+  id: number
+  s: number
+  lateral: number
+  /** Half its width. */
+  r?: number
+  tall?: number
+  /** Holds a coin. */
+  coin?: boolean
+  /** Ticks until a new one stands there. */
+  back?: number
+  look?: string
+  lap0?: number
+  lap1?: number
+}
+/** A ball that karts push, bump and shoot. See loose.ts. */
+export type GpLoose = {
+  id: number
+  s: number
+  lateral: number
+  /** Radius, 1.1 as it comes. */
+  r?: number
+  /** 1 as it comes. Heavier ones fly less far. */
+  mass?: number
+  /** How high a shot lifts it. 1 as it comes, 0 keeps it on the ground. */
+  loft?: number
+  /** Ends of the stretch that it never leaves. */
+  s0?: number
+  s1?: number
+  look?: string
+  lap0?: number
+  lap1?: number
+}
+/** A line that balls roll over for a goal. */
+export type GpGoal = {
+  id: number
+  s: number
+  lateral: number
+  /** Metres between the posts, and up to the bar. */
+  wide: number
+  tall?: number
+  /** 1 for balls that travel along the lap, -1 for the other way. */
+  dir?: 1 | -1
+  /** Which balls count, by their number. All of them if left out. */
+  balls?: number[]
+  /** Somebody who tries to stop them, and how fast, in metres per second. */
+  keeper?: string
+  pace?: number
+  /** Seconds of boost for the scorer. */
+  boost?: number
+  look?: string
+  lap0?: number
+  lap1?: number
+}
 /** Named stretches. Drivers, cameras and scenery read these, not stations. */
 export type GpSection = { key: string; name: string; s0: number; s1: number }
 export type GpCheckpoint = { s: number; kind: 'arm' | 'split' | 'lap' }
@@ -146,7 +208,15 @@ export type GpRespawn = { s: number; lateral: number; yaw: number }
 
 /** What touching a hazard does. All but `spin` keep a kart rolling. */
 export type GpHazardFx =
-  'none' | 'spin' | 'bump' | 'slow' | 'launch' | 'push' | 'snatch'
+  | 'none'
+  | 'spin'
+  | 'bump'
+  | 'slow'
+  | 'launch'
+  | 'push'
+  | 'snatch'
+  | 'flip'
+  | 'kick'
 
 /** Hazards that any course can use. They read the named fields. */
 export type GpMobKind =
@@ -161,6 +231,8 @@ export type GpMobKind =
   | 'swoop'
   | 'swim'
   | 'zone'
+  | 'flipper'
+  | 'bumper'
 
 /**
  * Named fields of a hazard. Distances are metres, times are seconds, speeds
@@ -307,6 +379,9 @@ export type GpCourse = {
   introShots: GpIntroShot[]
   /** Stretches with another way to move. See rides/types.ts. */
   rides?: GpRide[]
+  crates?: GpCrate[]
+  balls?: GpLoose[]
+  goals?: GpGoal[]
 }
 
 export type GpTrack = {
@@ -334,6 +409,9 @@ export type GpTrack = {
   sections: GpSection[]
   introShots: GpIntroShot[]
   rides?: GpRide[]
+  crates?: GpCrate[]
+  balls?: GpLoose[]
+  goals?: GpGoal[]
   hash: string
 }
 
@@ -462,6 +540,8 @@ export type GpKart = {
   rideU?: number
   rideLat?: number
   rideV?: number
+  /** Its radius for all that it meets, where a ride makes it bigger. */
+  girth?: number
 }
 
 export type GpStats = {
@@ -497,6 +577,34 @@ export type GpProjectile = {
   bounce: number
   target: number
   live: boolean
+}
+
+/** One loose ball in a race. `y` is its middle. */
+export type GpLooseState = {
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  /** Nearest road sample. */
+  i: number
+  /** Seat that touched it last, or -1. */
+  last: number
+  /** Ticks since that touch. */
+  age: number
+  /** Counts down while it hangs in the net. */
+  net: number
+  /** Whether it is there on this lap. */
+  live: boolean
+}
+export type GpGoalState = {
+  /** Where its keeper stands. */
+  lat: number
+  /** 1 while the keeper dives, below 0 while it gets up again. */
+  dive: number
+  /** Goals so far. */
+  n: number
 }
 
 export type GpEventKind =
@@ -555,6 +663,18 @@ export type GpEventKind =
   | 'exit'
   | 'clank'
   | 'swap'
+  | 'squeeze'
+  | 'bounce'
+  | 'smash'
+  | 'launch'
+  | 'float'
+  | 'flipper'
+  | 'bumper'
+  | 'kick'
+  | 'thud'
+  | 'save'
+  | 'goal'
+  | 'post'
 
 export type GpEvent = {
   tick: number
@@ -738,6 +858,9 @@ export type GpState = {
   nextProjId: number
   boxes: GpBoxState[]
   coins: GpCoinState[]
+  crates?: GpCoinState[]
+  balls?: GpLooseState[]
+  goals?: GpGoalState[]
   /** This step only. */
   events: GpEvent[]
   /** The last few steps, for a renderer that draws less often. Not hashed. */
@@ -822,6 +945,11 @@ export type GpView = {
   boxChunks?: number[]
   coins: number
   coinChunks?: number[]
+  crates?: number[]
+  /** Loose balls: where each is, or an empty row while it is not there. */
+  balls?: ([x: number, y: number, z: number, net: number] | [])[]
+  /** Keepers of goals: where they stand, whether they dive, goals so far. */
+  goals?: [lat: number, dive: number, n: number][]
   events: [kind: number, seat: number, a: number, b?: number, age?: number][]
 }
 
@@ -975,6 +1103,18 @@ export const GP_EVENT_KINDS = [
   'exit',
   'clank',
   'swap',
+  'squeeze',
+  'bounce',
+  'smash',
+  'launch',
+  'float',
+  'flipper',
+  'bumper',
+  'kick',
+  'thud',
+  'save',
+  'goal',
+  'post',
 ] as const
 export const GP_FLOWS = [
   'flyover',

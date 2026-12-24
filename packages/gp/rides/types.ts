@@ -1,3 +1,8 @@
+import type { GpGravity } from './gravity'
+import type { GpTrough } from './trough'
+
+export type { GpGravity, GpTrough }
+
 /**
  * New ways to move. A course lists the stretches where they apply in `rides`.
  * A course without any replays exactly as it always did.
@@ -74,21 +79,62 @@ export type GpRail = {
   look?: string
 }
 
-/** Less weight, or more. 1 is normal. It may lie over any other ride. */
-export type GpGravity = {
-  kind: 'gravity'
+/**
+ * A kart packed inside a big see-through ball. It rolls: slopes pull it,
+ * steering leans it, and it bounces off walls, posts and other balls.
+ */
+export type GpBall = {
+  kind: 'ball'
   s0: number
   s1: number
-  /** Share of the usual gravity. */
-  g: number
+  /** Share of its usual rolling speed, 1 as it comes. */
+  pace?: number
+  /** Seconds of boost when it is squeezed out. 1.3 as it comes. */
+  boost?: number
+  /** What it looks like: `orange`, `glass`. */
+  look?: string
 }
 
-export type GpRide = GpMag | GpRail | GpGravity
+/**
+ * Throws karts through the air from `s0` to `s1` in a fixed time. Nobody can
+ * miss, but everybody chooses a lane to land on.
+ */
+export type GpCannon = {
+  kind: 'cannon'
+  s0: number
+  s1: number
+  /** Time in the air. */
+  seconds: number
+  /** Metres that the middle of its arc stands above a straight line. */
+  up: number
+  /** Seconds that a kart waits in it before it goes off. */
+  hold?: number
+  /** `hit` leaves fast and slows down, `rocket` starts slowly. */
+  pace?: 'hit' | 'rocket'
+  /** Tumbles over and over, flies nose first, or sits as on a road. */
+  style?: 'tumble' | 'nose' | 'sit'
+  /** Metres either side of the middle that karts may choose. The road's width. */
+  spread?: number
+  /** Rings to fly through: share of the way, metres to the right, radius. */
+  rings?: readonly (readonly [u: number, lateral: number, r?: number])[]
+  /** Seconds of boost after the landing, without rings. 0.9 as it comes. */
+  boost?: number
+  look?: string
+}
+
+export type GpRide = GpMag | GpRail | GpGravity | GpTrough | GpBall | GpCannon
 
 export type GpRideKind = GpRide['kind']
 
 /** Only ever add to the end: events and phones count by these. */
-export const RIDE_KINDS = ['mag', 'rail', 'gravity'] as const
+export const RIDE_KINDS = [
+  'mag',
+  'rail',
+  'gravity',
+  'trough',
+  'ball',
+  'cannon',
+] as const
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never
 true as Same<GpRideKind, (typeof RIDE_KINDS)[number]>

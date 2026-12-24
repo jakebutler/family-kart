@@ -297,6 +297,16 @@ export function hashGp(race: Race) {
   for (let i = 0; i < gp.boxes.length; i++) push(gp.boxes[i].cool)
   for (let i = 0; i < gp.coins.length; i++) push(gp.coins[i].cool)
   push(gp.nextProjId)
+  for (const c of gp.crates ?? []) push(c.cool)
+  for (const b of gp.balls ?? []) {
+    for (const v of [b.x, b.y, b.z, b.vx, b.vy, b.vz]) push(qM(v))
+    for (const v of [b.i, b.last, b.age, b.net, bit(b.live)]) push(v)
+  }
+  for (const g of gp.goals ?? []) {
+    push(qM(g.lat))
+    push(g.dive)
+    push(g.n)
+  }
   for (let seat = 0; seat <= maxSeat; seat++)
     for (let i = 0; i < gp.karts.length; i++)
       if (gp.karts[i].seat === seat) feedKartExtra(gp.karts[i])

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { createRace, type Race } from '../packages/sim'
 import { compileTrack } from '../packages/gp/track'
 import { COURSES } from '../packages/gp/courses'
+import { LABS } from '../packages/gp/courses/labs'
 import { setGpTrack } from '../packages/gp/session'
 import { initGp, stepGp } from '../packages/gp/race'
 import { gpScriptedDrive } from '../packages/gp/testing'
@@ -47,7 +48,7 @@ const params = new URLSearchParams(location.search)
 const course = params.get('course') || 'falls'
 const { shots: OWN = [], staged: STAGED = {} } = SHOT_LISTS[course] ?? {}
 const SHOTS = [...USUAL, ...OWN]
-const track = compileTrack(COURSES[course])
+const track = compileTrack({ ...COURSES, ...LABS }[course])
 setGpTrack(track)
 const pose: GpAtPose = {
   x: 0,

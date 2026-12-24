@@ -4,6 +4,8 @@ import type { Race } from '../../sim'
 import { pushEvent } from '../physics'
 import { stationGap } from '../track'
 import type { GpHit, GpKart, GpState, GpTrack } from '../types'
+import { BALL } from './ball'
+import { CANNON } from './cannon'
 import { RAIL } from './rail'
 import { RIDE_KINDS, type GpRide, type GpRideKind, type RideOf } from './types'
 
@@ -63,7 +65,8 @@ let table: Rules | null = null
  * Rides that take over a kart. The others only change a stretch of road. The
  * table is made at first use, since these files know each other.
  */
-export const rules = (): Rules => (table ??= { rail: RAIL })
+export const rules = (): Rules =>
+  (table ??= { rail: RAIL, ball: BALL, cannon: CANNON })
 
 const ruleOf = (r: GpRide) =>
   rules()[r.kind] as RideRule<GpRideKind> | undefined
@@ -91,7 +94,7 @@ function context(
 function leave(ctx: RideCtx) {
   const { gp, k, ride, i, tick } = ctx
   ruleOf(ride)?.exit?.(ctx)
-  k.ride = k.rideTicks = undefined
+  k.ride = k.rideTicks = k.girth = undefined
   k.rideN = k.rideU = k.rideLat = k.rideV = undefined
   pushEvent(gp, tick, 'exit', k.seat, kindIndex(ride), i)
 }
@@ -138,7 +141,7 @@ export function stepRide(
 
 /** Takes a kart off its ride at once: it was hit, or is being rescued. */
 export function dropRide(k: GpKart) {
-  k.ride = k.rideTicks = undefined
+  k.ride = k.rideTicks = k.girth = undefined
   k.rideN = k.rideU = k.rideLat = k.rideV = undefined
 }
 
