@@ -152,6 +152,14 @@ void main() {
   }
   c *= mix(1.0, 0.75, uDark);
   a = clamp(a, 0.0, 1.0);
+  // A lens that has backed out through the glass still follows somebody
+  // inside: no reflection may lie over them.
+  if (!within) {
+    float off = length(cameraPosition - uGlobe.xyz) / uGlobe.w;
+    float clear = mix(0.2, 1.0, smoothstep(1.05, 1.5, off));
+    c *= clear;
+    a *= clear;
+  }
   // Over what is behind it, already multiplied.
   gl_FragColor = vec4(shown(c), a);
 }`
