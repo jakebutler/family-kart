@@ -6,6 +6,7 @@ import { type Bag, hash, ink, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball } from '../../shapes'
 import type { Site, Stage } from '../../stage'
+import { coarser } from './fruit'
 import { plan, type Rut, RUTS } from './orchard'
 import { TREES } from './place'
 
@@ -168,16 +169,22 @@ export const drifts =
             [-0.5, 0.75, 0.62, 0.17],
           ]) {
             const k = 0.85 + hash(i * 3.1 + r) * 0.35
-            ball(
+            // Half of each lies below the ground, and it is low: few faces do.
+            coarser(
               b,
-              SNOW[i % 4],
-              p.x - p.nx * lat - at.x + dx,
-              p.y - p.ny * lat - at.y + 0.03,
-              p.z - p.nz * lat - at.z + dz,
-              r * k,
-              h * k,
-              far ? 7 : 16,
-              far ? 3 : 7,
+              () =>
+                ball(
+                  b,
+                  SNOW[i % 4],
+                  p.x - p.nx * lat - at.x + dx,
+                  p.y - p.ny * lat - at.y + 0.03,
+                  p.z - p.nz * lat - at.z + dz,
+                  r * k,
+                  h * k,
+                  far ? 7 : 18,
+                  far ? 3 : 6,
+                ),
+              0,
             )
           }
         })
