@@ -5,6 +5,7 @@ import { ball, pipe } from './shapes'
 /** Lamplight behind a window. */
 export const LAMP = '#ffe9a8'
 
+const TRIM = '#fff3dc'
 export function windows(
   b: Bag,
   x0: number,
@@ -17,10 +18,19 @@ export function windows(
 ) {
   for (let i = 0; i < n; i++) {
     const x = n === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (n - 1)
-    b.box('#fff3dc', x, y, z, w + 0.36, h + 0.36, 0.12)
+    const { kind } = b
+    b.kind = KIND.gloss
+    for (const s of [-1, 1])
+      b.box(TRIM, x + s * (w / 2 + 0.09), y, z + 0.03, 0.18, h + 0.02, 0.2)
+    b.box(TRIM, x, y + h / 2 + 0.1, z + 0.04, w + 0.44, 0.2, 0.24)
+    b.box(TRIM, x, y - h / 2 - 0.08, z + 0.07, w + 0.5, 0.15, 0.32)
+    b.box(TRIM, x, y, z + 0.08, 0.06, h, 0.08)
+    b.box(TRIM, x, y + h * 0.12, z + 0.08, w, 0.06, 0.08)
+    b.kind = KIND.glass
     b.glow = 0.55
-    b.box(LAMP, x, y, z + 0.05, w, h, 0.1)
+    b.box(LAMP, x, y, z + 0.02, w, h, 0.1)
     b.glow = 0
+    b.kind = kind
   }
 }
 
