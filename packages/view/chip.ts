@@ -3,7 +3,7 @@ export const slowChip = (chip: string) =>
   /swiftshader|llvmpipe|softpipe|software|basic render/i.test(chip)
 
 let slow: boolean | undefined
-/** The same for this computer. Without any 3D the answer is yes as well. */
+/** The same for this computer or phone. Without any 3D the answer is yes as well. */
 export function drawsSlowly() {
   if (slow !== undefined) return slow
   slow = true
@@ -15,3 +15,10 @@ export function drawsSlowly() {
   gl.getExtension('WEBGL_lose_context')?.loseContext()
   return slow
 }
+
+/**
+ * May a page draw drivers in 3D for the menus? Not where the processor would
+ * have to do it: the page would not answer meanwhile. `?quality=` insists.
+ */
+export const picturesCheap = () =>
+  !drawsSlowly() || new URLSearchParams(location.search).has('quality')
