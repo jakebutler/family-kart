@@ -10,6 +10,7 @@ import {
   verge,
   LAWN,
 } from './ground'
+import { mag, orbit } from './orbit'
 import { sky } from './sky'
 import { water } from './water'
 
@@ -31,7 +32,8 @@ export const segundo: Theme = {
   clearings: [],
   block: () => true,
   plant() {},
-  build() {},
+  build: [...orbit],
+  mag,
   cast: () => ({ actors: [], pose() {} }),
   water,
   sky,
