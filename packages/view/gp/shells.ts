@@ -206,7 +206,13 @@ void main() {
     float rim = smoothstep(0.8, 0.93, v) * (1.0 - smoothstep(0.95, 1.0, v));
     float ember = smoothstep(0.72, 0.9, v + (arm - 0.5) * 0.5) * (1.0 - smoothstep(0.96, 1.0, v));
     float deep = 1.0 - v;
-    vec3 far = mix(col * 0.12, vec3(1.0), smoothstep(0.74, 0.8, tex(vec2(u * 7.0, v * 3.0))) * 0.7);
+    // Round stars, which are drawn in slowly.
+    vec2 disc = v * vec2(cos(u * 6.2831853), sin(u * 6.2831853)) * 13.0;
+    vec2 cell = floor(disc);
+    float die = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+    float star = 1.0 - smoothstep(0.0, 0.05 + 0.15 * fract(die * 7.0), length(disc - cell - 0.5 - 0.5 * (vec2(fract(die * 13.0), fract(die * 29.0)) - 0.5)));
+    star *= step(0.62, die) * (0.6 + 0.4 * sin(uTime * 3.0 + die * 90.0));
+    vec3 far = col * 0.12 + vec3(1.6) * star;
     col = mix(far, col * 1.5, smoothstep(0.42, 0.7, arm + v * 0.18)) + vec3(1.0, 0.95, 0.9) * pow(deep, 5.0) * 1.6;
     col = mix(col, vTone.rgb * 2.4 + 0.8 * rim, max(rim, ember * 0.85));
     a = min(1.0, (0.86 + rim) * (1.0 - smoothstep(0.97, 1.0, v))) * vTone.a;

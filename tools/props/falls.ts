@@ -49,6 +49,12 @@ const none = { x: 0, z: 0, far: 0, a: 0, b: 0 }
 
 export const PROPS: Props = {
   // What moves.
+  runner: live(beasts.runner, (o, f, u) =>
+    beasts.sprint(o, f, { far: 26 + u * 40, warn: 1, air: 0, hurt: 0 }),
+  ),
+  leaper: live(beasts.runner, (o, f, u) =>
+    beasts.sprint(o, f, { far: 26 + u * 40, warn: 1, air: 5, hurt: 0 }),
+  ),
   hosts: live(home.hosts, (o, f) => home.greet(o, f)),
   barrel: live(cask.barrel, (o, f) => cask.dare(o.children[0], f.t, 0.5, 0)),
   fishers: live(anglers.fishers, (o, f) =>

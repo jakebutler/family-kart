@@ -6,6 +6,7 @@ export {
   AISLE,
   CANVAS,
   FORK,
+  FORKLIFT,
   GAP,
   GROVE,
   GUARD,
@@ -19,6 +20,7 @@ export {
   STAMPS,
   TRACTOR,
   TREES,
+  FIRST_TREE,
 } from '../../../../gp/courses/lindsay'
 
 export const INK = '#2a2430'

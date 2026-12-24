@@ -17,6 +17,10 @@ export type Actor = {
   live: boolean
   /** Metres beyond which it is left out. Otherwise the fog decides. */
   reach?: number
+  /** Its shadow falls where nobody sees it, or is that of its plain model. */
+  pale?: 'none' | 'plain'
+  /** Metres from its middle within which it is drawn in full. Else as all. */
+  fine?: number
   /** Left out when its middle is this close to the lens, which it would fill. */
   lens?: number
 }
@@ -151,6 +155,26 @@ export function* castSteps(
 }
 
 /** Runs a course's cast: poses it once a frame, then shows it to each camera. */
+const ahead = new T.Vector3()
+const off = new T.Vector3()
+
+/**
+ * Whether something big stands between the lens and the kart it follows, some
+ * seven metres ahead. It would fill the picture, so this view goes without it.
+ * What is very big, such as a dragon along the road, is never left out.
+ */
+export function inTheWay(
+  a: { at: T.Vector3; radius: number },
+  lens: T.Vector3,
+  facing: T.Vector3,
+) {
+  if (a.radius > 4.5) return false
+  const depth = off.subVectors(a.at, lens).dot(facing)
+  if (depth < -a.radius || depth > 6) return false
+  const aside = Math.sqrt(Math.max(0, off.lengthSq() - depth * depth))
+  return a.radius > 0.35 * depth && aside < a.radius * 0.8
+}
+
 export function stageCast(track: GpTrack, cast: Cast) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
@@ -180,7 +204,12 @@ export function stageCast(track: GpTrack, cast: Cast) {
       frustum: T.Frustum,
       fogFar: number,
       detail: number,
+      /** Less than 1 in a small picture, where `fine` ends sooner. */
+      share = 1,
+      /** Heights between which things are seen. */
+      [low, high]: readonly number[] = [-Infinity, Infinity],
     ) {
+      cam.getWorldDirection(ahead)
       for (const a of cast.actors) {
         const d = a.at.distanceTo(cam.position) - a.radius
         ball.center.copy(a.at)
@@ -188,13 +217,18 @@ export function stageCast(track: GpTrack, cast: Cast) {
         const far = Math.min(fogFar, a.reach ?? fogFar)
         const show =
           a.live &&
+          a.at.y > low &&
+          a.at.y < high &&
           d < far &&
-          d + a.radius > (a.lens ?? 0) &&
+          (a.lens === undefined
+            ? !inTheWay(a, cam.position, ahead)
+            : d + a.radius > a.lens) &&
           frustum.intersectsSphere(ball)
-        a.rig.show(
-          !show ? -1 : d < detail || a.rig.meshes.length < 2 ? 0 : 1,
-          d < CAST_REACH,
-        )
+        const full = a.fine ? d + a.radius < a.fine * share : d < detail
+        const level = !show ? -1 : full || a.rig.meshes.length < 2 ? 0 : 1
+        const casts = d < CAST_REACH && !a.pale
+        if (a.rig instanceof Rig) a.rig.show(level, casts, a.pale === 'plain')
+        else a.rig.show(level, casts)
       }
     },
   }

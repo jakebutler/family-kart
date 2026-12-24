@@ -1,6 +1,7 @@
 import type { GpBlock } from '../../../../gp/types'
 import { beam } from '../../course'
 import { ease } from '../../mesh'
+import { shrub } from '../../plants'
 import { ball, hoop } from '../../shapes'
 import type { Stage } from '../../stage'
 import { CREAM, MAT, off, PINK, TURQ } from './kit'
@@ -10,6 +11,7 @@ import { between } from './street'
 export function block(stage: Stage, b: GpBlock): boolean {
   if (b.look === 'chain') chain(stage, b)
   else if (b.look === 'lane') lane(stage, b)
+  else if (b.look === 'island') island(stage, b)
   // The stacks belong to the ship, and the racks to Julia's house.
   else if (b.look !== 'shop' && b.look !== 'funnel') return false
   return true
@@ -69,7 +71,11 @@ function chain(stage: Stage, { s0, s1 }: GpBlock) {
       }
     })
   }
-  // A buffer with stripes at its foot, for those who cannot decide.
+  buffer(stage, s0)
+}
+
+/** It has stripes, and stands in front for those who cannot decide. */
+function buffer(stage: Stage, s0: number) {
   const p = between(stage, s0)
   const [x, y, z] = off(p, 0)
   stage.plot.both(s0, (b) => {
@@ -135,4 +141,53 @@ function lane(stage: Stage, { s0, s1, lat0, lat1 }: GpBlock) {
       b.home()
     })
   }
+}
+
+const BLOOMS: readonly (readonly [string, string])[] = [
+  ['#e24a86', '#ffb0d0'],
+  ['#2f6b34', '#7dbb4c'],
+  ['#e8a01e', '#ffe27a'],
+  ['#2f6b34', '#8fce58'],
+]
+
+/** The middle of Retro Row: a bed of flowers with a kerb, and lamps in it. */
+function island(stage: Stage, { s0, s1 }: GpBlock) {
+  const step = 1
+  // Round at both ends.
+  const wide = (s: number) =>
+    Math.sqrt(ease(0, 1.8, s - s0 + 0.3) * ease(0, 1.8, s1 - s + 0.3))
+  for (let s = s0; s < s1; s += step) {
+    const [p, q] = [between(stage, s), between(stage, s + step)]
+    const w = wide(s + step / 2)
+    stage.plot.at(s).forEach((b) => {
+      b.kind = MAT.gloss
+      const red = Math.round(s - s0) % 2 === 0
+      beam(b, p, q, 0, 0, 0, 0.34, 1.4 * w, red ? '#e2304f' : CREAM)
+      b.kind = MAT.plain
+      beam(b, p, q, 0, 0, 0.34, 0.4, 1.1 * w, '#5b3a2b')
+    })
+  }
+  for (let s = s0 + 1.6, i = 0; s < s1 - 1; s += 1.3, i++) {
+    const [x, y, z] = off(between(stage, s), 0)
+    const p = between(stage, s)
+    if (i % 5 === 2) {
+      stage.plot.both(s, (b) => {
+        b.place(x, y, z, p.yaw)
+        b.kind = MAT.chrome
+        b.tube('#eef4fa', 0, 0.3, 0, 0.05, 0, 1.75, 0, 0.05, 10)
+        b.kind = MAT.plain
+        b.glow = 1
+        ball(b, i % 2 ? PINK : TURQ, 0, 1.95, 0, 0.26, 0.26, 16, 10)
+        b.glow = 0
+        b.home()
+      })
+      continue
+    }
+    stage.plot.at(s).forEach((b) => {
+      b.place(x, y + 0.34, z, p.yaw)
+      shrub(b, 0.62, 0.6, i, BLOOMS[i % 4])
+      b.home()
+    })
+  }
+  buffer(stage, s0)
 }

@@ -4,6 +4,7 @@ import {
   FLIP1,
   FLIP2,
   LANES,
+  POPS,
   PLUNGER,
   RAMP,
 } from '../../../../gp/courses/longbeach'
@@ -14,6 +15,7 @@ import { type Bag, hash, ink } from '../../mesh'
 import { person } from '../../people'
 import { ball, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
+import { clone } from './clones'
 import { bunting, stringLights } from '../../town'
 import { backglass } from './art'
 import { Paint } from './floor'
@@ -31,6 +33,7 @@ import {
   WHITE,
 } from './kit'
 import { strokes } from './strokes'
+import { overhead } from './wireform'
 
 /**
  * The Pike: an old amusement pier whose main street is a pinball table, two
@@ -180,12 +183,7 @@ function* burst(stage: Stage) {
       0.6,
       false,
     )
-    for (const [d, lat] of [
-      [0, 0],
-      [13, -4.4],
-      [13, 4.4],
-      [28, 0],
-    ]) {
+    for (const [d, lat] of POPS) {
       const at = BUMP - LANES + d
       a.layer = 3
       a.disc('#d92c6b', at, lat, 3.6)
@@ -1138,7 +1136,12 @@ function* wheelStand(stage: Stage) {
 }
 
 /** A booth with a striped roof. The front looks to +z. */
-export function booth(b: Bag, far: boolean, seed: number) {
+export const booth = (b: Bag, _far: boolean, seed: number) =>
+  clone(b, `booth ${seed % 5}`, 3.4, (bag, level) =>
+    stall(bag, level > 1, seed % 5),
+  )
+
+function stall(b: Bag, far: boolean, seed: number) {
   const c = some([CORAL, TURQ, '#e2304f', '#8a5fd6', '#2f7fd0'], seed)
   b.kind = MAT.gloss
   b.box('#fff4dc', 0, 1.7, -1.4, 5, 3.4, 0.2)
@@ -1252,6 +1255,7 @@ export function* pike(stage: Stage) {
   yield* shooter(stage)
   yield 'shooter'
   yield* wires(stage)
+  yield* overhead(stage)
   yield* plastics(stage)
   yield 'plastics'
   yield* pier(stage)

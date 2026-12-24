@@ -1118,6 +1118,172 @@ export const rides = {
     },
   },
 
+  // Bigfoot in a hurry: large, barefoot and in a very good mood.
+  bigStep: {
+    seconds: 0.5,
+    loud: 1,
+    takes: 4,
+    gap: 0.06,
+    make: (t, i) => {
+      thump(t, { hz: 58 + 5 * i, amp: 1, fall: 0.05 })
+      // A bare sole slaps the road, and a little snow and gravel jumps.
+      t.noise({ len: 0.09, hz: 520 + 60 * i, q: 0.9, amp: 0.7, decay: 0.022 })
+      t.tone({ at: 0.01, len: 0.12, hz: [210, 120], amp: 0.3, decay: 0.04 })
+      t.noise({ at: 0.05, len: 0.16, hz: 2300, amp: 0.16, decay: 0.04 })
+    },
+  },
+  bigfoot: {
+    seconds: 1.4,
+    loud: 1,
+    stereo: true,
+    takes: 3,
+    gap: 4,
+    bus: 'voices',
+    make: (t, i) => {
+      // Hoo, hoo, hup! Up at the end, as when one meets a friend.
+      const k = [1, 1.1, 0.94][i]
+      for (const [at, len, from, to, say, amp] of [
+        [0, 0.2, 150, 178, 'uo', 0.7],
+        [0.26, 0.2, 162, 196, 'uo', 0.8],
+        [0.54, 0.42, 190, 285, 'oa', 1],
+      ] as const)
+        t.voice({
+          at,
+          len,
+          hz: line([0, from * k], [len * 0.6, to * k], [len, to * k * 0.86]),
+          say,
+          head: 0.86,
+          rough: 0.18,
+          breath: 0.2,
+          amp,
+          attack: 0.03,
+          release: 0.1,
+        })
+      for (const at of [1.0, 1.12])
+        t.voice({
+          at,
+          len: 0.09,
+          hz: [210 * k, 165 * k],
+          say: 'o',
+          head: 0.9,
+          breath: 0.45,
+          amp: 0.4,
+        })
+      t.room(0.12, 1.2)
+    },
+  },
+  // The town's tree under his arm, with everything still on it.
+  treeBells: {
+    seconds: 2.6,
+    loud: -4,
+    loop: true,
+    stereo: true,
+    make: (t) => {
+      const { roll } = t
+      // It swings with his steps, two in just over half a second.
+      for (let at = 0; at < 2.5; at += 0.275)
+        for (let n = 0; n < 5; n++)
+          t.ring({
+            at: at + 0.09 * roll(),
+            hz: roll.of(2100, 4300),
+            modes: struck.tin,
+            amp: 0.7 * roll.of(0.3, 1),
+            len: 0.25,
+            pan: roll.side() * 0.6,
+          })
+      for (let i = 0; i < 9; i++)
+        t.ring({
+          at: 2.4 * ((i + roll()) / 9),
+          hz: 440 * semitones(79 + scale(i % 5) - 69),
+          modes: struck.glock,
+          amp: 0.22,
+          len: 0.5,
+          pan: roll.side() * 0.5,
+        })
+      t.noise({
+        hz: 3600,
+        q: 0.7,
+        amp: (s) => 0.035 * (0.5 + 0.5 * sin(TAU * 3.64 * s)),
+      })
+      t.endless(0.4)
+    },
+  },
+  // Gas jets on both sides of the ramp. Whoomp.
+  gasFlames: {
+    seconds: 2.1,
+    loud: -1,
+    stereo: true,
+    takes: 2,
+    gap: 1,
+    make: (t) => {
+      for (const [at, pan] of [
+        [0, -0.6],
+        [0.13, 0.6],
+      ]) {
+        thump(t, { at, hz: 54, amp: 0.8, fall: 0.1, pan: pan * 0.5 })
+        t.noise({
+          at,
+          len: 1.8,
+          hz: line([0, 300], [0.12, 1100], [1.8, 420]),
+          q: 0.6,
+          amp: (s) => (1 - s / 1.8) * (0.8 + 0.2 * sin(TAU * 17 * s)),
+          attack: 0.05,
+          release: 0.4,
+          pan,
+        })
+      }
+      t.drive(1.3)
+    },
+  },
+  // A ball of juice that floated there until just now.
+  juicePop: {
+    seconds: 0.55,
+    loud: -4,
+    stereo: true,
+    takes: 3,
+    gap: 0.08,
+    make: (t, i) => {
+      t.tone({ hz: [240 + 40 * i, 900], amp: 0.8, len: 0.09, decay: 0.04 })
+      t.noise({ len: 0.2, hz: [1500, 3200], amp: 0.7, decay: 0.04 })
+      bubbles(t, { at: 0.03, len: 0.35, n: 9, hz: [420, 1500], amp: 0.55 })
+    },
+  },
+  // Someone in red crosses below the clouds, from left to right.
+  sleigh: {
+    seconds: 3.4,
+    loud: 0,
+    stereo: true,
+    gap: 3,
+    duck: 0.7,
+    make: (t) => {
+      const way = (s: number) => Math.min(1, s / 3)
+      for (let n = 0; n < 21; n++) {
+        const at = n * 0.145
+        const near = sin(Math.PI * Math.min(1, 0.12 + 0.8 * way(at)))
+        solo(t, 'sleigh', 0, {
+          at,
+          amp: (n % 2 ? 1.6 : 2.6) * near,
+          len: 0.4,
+          pan: way(at) * 1.6 - 0.8,
+        })
+      }
+      // Ho, ho, ho.
+      for (const n of [0, 1, 2])
+        t.voice({
+          at: 0.95 + n * 0.36,
+          len: 0.27,
+          hz: [146 - 9 * n, 118 - 8 * n],
+          say: 'oo',
+          head: 0.85,
+          breath: 0.35,
+          amp: 0.2,
+          attack: 0.03,
+          release: 0.09,
+          pan: n * 0.25 - 0.25,
+        })
+      t.room(0.25, 2)
+    },
+  },
   // The barrel of the wave.
   barrel: {
     seconds: 4,

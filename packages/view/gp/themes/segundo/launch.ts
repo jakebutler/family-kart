@@ -829,13 +829,6 @@ function under(stage: Stage) {
       )
     b.kind = KIND.concrete
     b.box('#8d9394', 0, -1.9 - drop / 2, 0.8, 21, drop, 1)
-    b.kind = KIND.steel
-    // Clamps as large as karts, swung open.
-    for (const s of [-1, 1]) {
-      b.tube('#aab4c1', s * 11.4, -1, 0.4, 0.7, s * 12.8, 2.4, 0.4, 0.5, 14)
-      b.box(C.yellow, s * 12.6, 3, 0.4, 1.8, 1.4, 1.6, { z: s * 0.5 })
-      b.box('#262b34', s * 11.8, 3.4, 0.4, 0.7, 0.9, 1.2, { z: s * 0.5 })
-    }
     b.kind = KIND.plain
   })
 }

@@ -121,6 +121,8 @@ export class GpWorld {
   protected shells!: Shells
   protected fx!: ReturnType<typeof buildFx>
   protected signs!: T.Group
+  /** Does the course have a place where nothing of the rest is seen? */
+  private worlds = false
   protected karts: KartView[] = []
   protected holiday = false
   protected ghost: GpGhost | null = null
@@ -226,6 +228,7 @@ export class GpWorld {
     const plan = yield* plotSteps(track, this.caps, signs)
     const { plot, stage, theme, surface } = plan
     this.theme = theme
+    this.worlds = !!theme.sky.places?.some((p) => p.apart)
     this.bounds = stage.land
     this.surface = surface
     this.mix = new SkyMix(opts.sky ? [opts.sky] : theme.sky.laps)
@@ -260,11 +263,14 @@ export class GpWorld {
     )
     this.scene.add(this.clones.group)
     this.signs = signs.build(
-      theme.rooms &&
-        ((x, y, z) =>
-          plot.seenFrom(
-            Math.floor(track.samples[nearestSample(track, x, y, z)].s / CHUNK),
-          )),
+      this.worlds
+        ? (x, y, z) =>
+            plot.seenFrom(
+              Math.floor(
+                track.samples[nearestSample(track, x, y, z)].s / CHUNK,
+              ),
+            )
+        : undefined,
     )
     yield 'signs'
     this.water = buildWater(stage, theme)
@@ -701,10 +707,19 @@ export class GpWorld {
     this.festive?.view(cam, horizon, reach, room)
     this.water.view(cam, far, this.under ? 1 : 0)
     this.water.mesh.visible = this.away < 0.95 && !this.dry
-    this.hazards.view(cam, this.frustum, far, detail)
-    // What lies in another world would show as specks far below.
-    this.pickups.view(cam, this.away > 0.05 ? Math.min(far, 170) : far)
-    this.toys.view(cam, far)
+    // What moves about in another world would show as specks far off.
+    const apart = this.away > 0.05
+    const span = apart ? [y - 130, Infinity] : [-Infinity, y + 110]
+    this.hazards.view(
+      cam,
+      this.frustum,
+      far,
+      detail,
+      1,
+      this.worlds ? span : undefined,
+    )
+    this.pickups.view(cam, apart ? Math.min(far, 170) : far)
+    this.toys.view(cam, apart ? Math.min(far, 150) : far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
     this.readable(room)
@@ -760,8 +775,23 @@ export class GpWorld {
     if (key === this.hereKey) return
     this.hereKey = key
     this.here.like(this.mix)
-    for (const { p, u } of near)
-      this.here.toward(typeof p.air === 'function' ? p.air(lap) : p.air, u)
+    const { last, part } = this.mix
+    for (const { p, u } of near) {
+      if (typeof p.air !== 'function') {
+        this.here.toward(p.air, u)
+        continue
+      }
+      const air = p.air(lap)
+      if (part >= 1) {
+        this.here.toward(air, u)
+        continue
+      }
+      // A new lap changes a place as slowly as it does the sky, for those who
+      // are still far behind whoever began it.
+      const empty = !Object.keys(air).length
+      this.here.toward(p.air(last), empty ? u * (1 - part) : u)
+      this.here.toward(air, u * part)
+    }
     this.day.refresh()
     this.sky.refresh()
   }
@@ -867,6 +897,12 @@ export class GpWorld {
     lit.uTone.value = skins.tone.texture
   }
 
+  /** The fine shadows of what stands still round this lens. */
+  protected nearby(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+    cam.getWorldDirection(this.subject)
+    this.shadows!.close(gl, (this.served + 3) % 4, cam.position, this.subject)
+  }
+
   /** Brings the shadows up to date for the pane that comes next. */
   protected shade(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
     if (!this.shadows) return
@@ -877,8 +913,7 @@ export class GpWorld {
       this.shadows.refresh(gl, this.mix.dir)
     )
       this.still = 0
-    cam.getWorldDirection(this.subject)
-    this.shadows.close(gl, (this.served + 3) % 4, cam.position, this.subject)
+    this.nearby(gl, cam)
     if (this.share?.moving === false) return
     // What moves is most worth a shadow a little ahead of the lens.
     cam.getWorldDirection(this.subject)

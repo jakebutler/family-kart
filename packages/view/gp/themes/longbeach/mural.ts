@@ -297,6 +297,38 @@ function wear(stage: Stage, s0: number, s1: number, seed: number) {
   }
 }
 
+/** It has rained: here and there water still stands and shows the sky. */
+function pools(stage: Stage, s0: number, s1: number, seed: number) {
+  for (let s = s0, i = seed; s < s1; s += 5 + hash(i * 1.7) * 7, i++) {
+    const p = stage.sample(s)
+    const lat = (hash(i * 4.3) * 2 - 1) * (p.rightW - 2.4)
+    const size = 0.9 + hash(i * 2.9) ** 2 * 2.1
+    // Not on what somebody has painted.
+    const art = [23, 34, SHOP - 22, SHOP + 42]
+    if (art.some((x) => Math.abs(s - x) < size * 1.9 + 3.4)) continue
+    for (const [a, far] of at(stage, s, MAT.wet)) {
+      const n = far ? 12 : 40
+      const edge = (grow: number) =>
+        Array.from({ length: n }, (_, k): Dot => {
+          const u = (k / n) * Math.PI * 2
+          const [c, q] = [Math.cos(u), Math.sin(u)]
+          const r =
+            size * (0.55 + 0.9 * noise2(c * 1.3 + i * 5, q * 1.3)) + grow
+          return [c * r * 1.7, lat + q * r]
+        })
+      a.layer = 0
+      if (!far) {
+        // Damp round its edge, and mirrored within.
+        a.kind = MAT.road
+        a.poly('#565e6e', edge(0.22))
+        a.kind = MAT.wet
+      }
+      a.layer = 1
+      a.poly('#4b5567', edge(0))
+    }
+  }
+}
+
 /** Two black stripes that end where somebody met the fence. */
 function rubber(
   stage: Stage,
@@ -324,12 +356,15 @@ export function* murals(stage: Stage) {
   crossing(stage, SHOP + 42, true)
   crossing(stage, 34)
   yield 'crossings'
+  pools(stage, 2, 70, 5)
+  pools(stage, DRAIN + 62, DRAIN + 164, 60)
+  yield 'pools'
   cycles(stage, SHOP + 48, SHOP + 82, 1)
   cycles(stage, 10, 32, 1)
   cycles(stage, 40, 80, 1)
   cycles(stage, 40, 80, -1)
   yield 'bicycles'
-  wear(stage, 8, 82, 3)
+  wear(stage, 8, 68, 3)
   wear(stage, DRAIN + 8, DRAIN + 162, 40)
   for (const [s, lat, to, long] of [
     [DRAIN + 52, 2, 9.5, 17],

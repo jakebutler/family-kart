@@ -93,6 +93,10 @@ export class Scenery {
         const q = samples[(first + k) % samples.length]
         return new T.Vector3(q.x, q.y, q.z)
       })
+      // In an arena the next stretch is another room.
+      const end = samples[(first + 19) % samples.length]
+      if (Math.hypot(spine[5].x - end.x, spine[5].z - end.z) > 9)
+        spine[5].set(end.x, end.y, end.z)
       const all = box(mine)
       this.chunks.push({
         near: mine,

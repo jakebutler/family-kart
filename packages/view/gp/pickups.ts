@@ -1,7 +1,14 @@
 import * as T from 'three'
 import { boxHeight, coinHeight } from '../../gp/items'
 import { locate, place } from '../../gp/rides/mag'
-import { at, blankFrame, eulerOf, type GpFrame, onLap } from '../../gp/track'
+import {
+  at,
+  blankFrame,
+  deckRise,
+  eulerOf,
+  type GpFrame,
+  onLap,
+} from '../../gp/track'
 import {
   GP_ITEMS,
   type GpItemId,
@@ -28,6 +35,9 @@ import { look } from './light'
 import { Scraps } from './scraps'
 import { CASTS } from './shadow'
 import { nearestSample } from './sight'
+
+/** Metres from the road to the back of a salmon that carries a kart. */
+export const PERCH = 1.2
 
 /** Where something hangs over a mag road, or undefined on any other. */
 function leanAt(track: GpTrack, s: number, lat: number, up: number) {
@@ -147,13 +157,15 @@ export function buildPickups(
     const q = track.samples[Math.round(d.s / 2) % track.samples.length]
     const tilt = leanAt(track, d.s, d.lateral, 0.07)
     if (tilt) return { ...d, ...tilt, pitch: 0, bank: 0, lies: tilt }
+    // On a raised lane it climbs with the boards.
+    const [low, high] = [-1, 1].map((o) => deckRise(track, d.s + o, d.lateral))
     return {
       ...d,
       x: p.x,
       y: p.y + 0.07,
       z: p.z,
       yaw: p.yaw,
-      pitch: p.pitch,
+      pitch: p.pitch + Math.atan((high - low) / 2),
       bank: Math.atan(-q.ny / Math.hypot(q.nx, q.nz)),
     }
   })
@@ -277,6 +289,21 @@ export function buildPickups(
           0,
           0,
           0.52,
+        )
+      }
+      // The salmon that brings somebody back to the others swims under the kart.
+      for (const k of karts) {
+        if (!k.carry || k.ride !== undefined || k.mode === 'rescue') continue
+        lean(k.flat ? k : null)
+        const beat = Math.sin(t * 13 + k.seat)
+        loose.salmon.add(
+          k.x + Math.cos(k.yaw) * beat * 0.08,
+          k.y + PERCH * 0.42,
+          k.z + Math.sin(k.yaw) * beat * 0.08,
+          k.yaw + beat * 0.13,
+          k.flat ? 0 : k.pitch,
+          beat * 0.09,
+          4,
         )
       }
       lean(null)

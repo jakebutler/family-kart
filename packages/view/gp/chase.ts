@@ -189,6 +189,9 @@ export function frameChase(
   }
   const toward = (seconds: number) =>
     reduced ? 1 : 1 - Math.exp(-dt / Math.max(0.02, seconds))
+  // The lens stands far off during a cannon shot. Even without motion effects
+  // it has to come back in steps, or the picture jumps by metres at the end.
+  const ease = (seconds: number) => 1 - Math.exp(-dt / seconds)
   state.glideBlend +=
     ((k.mode === 'glide' ? 1 : 0) - state.glideBlend) *
     toward(tune.camGlideBlend * 0.6)
@@ -206,10 +209,10 @@ export function frameChase(
   state.ballBlend +=
     ((ride?.kind === 'ball' ? 1 : 0) - state.ballBlend) * toward(0.35)
   state.shotBlend +=
-    ((shotNow ? 1 : 0) - state.shotBlend) * toward(shotNow ? 0.3 : 0.45)
+    ((shotNow ? 1 : 0) - state.shotBlend) * ease(shotNow ? 0.3 : 0.45)
   const lift =
     shotNow && ride.lens ? ride.lens * clamp((flown - 0.34) * 5, 0, 1) : 0
-  state.lens += (lift - state.lens) * toward(0.5)
+  state.lens += (lift - state.lens) * ease(0.5)
   const afloat = k.mode === 'air' && gravityAt(track, k.wrapS) < 0.75
   state.spaceBlend += ((afloat ? 1 : 0) - state.spaceBlend) * toward(0.5)
   const tiny = smallAt(track, kart.wrapS) ? 1 : 0
@@ -226,8 +229,9 @@ export function frameChase(
   if (k.mode !== 'spin')
     state.yaw += wrapPi(k.yaw - state.yaw) * toward(tune.camYawLag)
   // Out of a cannon a kart runs away from the lens, but not far.
-  const hold = shotNow && ride.lens !== undefined ? 0.42 : 0.22
-  const fast = shotNow && ride.lens !== undefined ? Math.hypot(v, k.vy) : v
+  const steep = shotNow && ride.lens !== undefined
+  const hold = steep ? 0.42 : 0.22
+  const fast = steep ? Math.hypot(v, k.vy) : v
   const follow = Math.min(1, dt * (11 + Math.max(0, fast - 40) * hold))
   state.x += (k.x - state.x) * follow
   state.y += (k.y - state.y) * follow
@@ -304,8 +308,11 @@ export function frameChase(
     cx -= p.nx * shift
     cz -= p.nz * shift
     if (shift) project(track, cx, cy, cz, index, p.level, hit)
-    const floor = groundHeight(track, hit, Math.max(cy, state.y + 0.4))
-    cy = Math.max(cy, floor + NEAR)
+    // On a steep flight the road that is not there would lift the lens.
+    if (!steep) {
+      const floor = groundHeight(track, hit, Math.max(cy, state.y + 0.4))
+      cy = Math.max(cy, floor + NEAR)
+    }
     cy = Math.min(cy, ceilingAt(track, hit.s) + 3)
     if (poolAt(track, hit.s)) {
       if (state.diving) cy = Math.min(cy, -DRY)

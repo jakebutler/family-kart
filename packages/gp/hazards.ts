@@ -471,7 +471,7 @@ function fillWhirl(c: Cycle, def: GpHazardDef, pose: GpHazardPose) {
   flag(pose, !c.picnic)
 }
 
-/** `a` metres either side of the slot's middle, `b` blade radius. */
+/** `a` metres either side of `c`, the slot's middle. `b` blade radius. */
 function fillSaw(c: Cycle, def: GpHazardDef, pose: GpHazardPose) {
   const period = c.picnic ? def.periodTicks * 2 : def.periodTicks
   const phaseTick = wrapTick(c.tick, period)
@@ -479,7 +479,7 @@ function fillSaw(c: Cycle, def: GpHazardDef, pose: GpHazardPose) {
   pose.radius = def.b
   const reach = def.a * (c.picnic ? 0.6 : 1)
   const turn = pose.phase * Math.PI * 2
-  place(c.track, def.s, Math.sin(turn) * reach, pose)
+  place(c.track, def.s, def.c + Math.sin(turn) * reach, pose)
   pose.vLat = (Math.cos(turn) * reach * Math.PI * 2 * HAZARD_HZ) / period
   pose.cue = false
   pose.active = true

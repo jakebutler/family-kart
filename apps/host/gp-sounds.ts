@@ -241,6 +241,8 @@ export const gpSounds: Partial<Record<GpEventKind, Rule>> = {
     ['lastBalloon', { strength: 1 }],
     ['knockedOut', { delay: 0.3 }],
     ['aww', { seat: undefined, delay: 0.35, strength: 0.6 }],
+    // It is gone in a puff: see `GONE` in the view.
+    ['snatch', { seat: undefined, delay: 1.3, strength: 0.8, pitch: -3 }],
   ],
   steal: 'snatch',
   revenge: () => ['bells', { strength: 0.8, delay: 0.12 }],
@@ -283,7 +285,21 @@ export const gpSounds: Partial<Record<GpEventKind, Rule>> = {
       : e.a === 1
         ? undefined
         : ['landBig', { seat: undefined, at: s.room(e.b), strength: 0.7 }],
-  sudden: () => ['finalLap', { seat: undefined, strength: 1 }],
+  sudden: () => [
+    ['finalLap', { seat: undefined, strength: 1 }],
+    ['gong', { seat: undefined, delay: 0.5, strength: 0.7 }],
+  ],
+  // Faster and higher for as long as somebody stays outside.
+  dread: (e) => {
+    const late = Math.min(3, Math.max(0, e.a))
+    const pitch = 3 * late
+    const hits: Hit[] = [
+      ['lastBalloon', { strength: 0.35 + 0.2 * late, pitch }],
+    ]
+    if (late > 0)
+      hits.push(['lastBalloon', { delay: 0.45, strength: 0.4, pitch }])
+    return hits
+  },
   dark: (e, s) =>
     e.a === 0
       ? ['gong', { seat: undefined, strength: 0.5 }]

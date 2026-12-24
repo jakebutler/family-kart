@@ -159,7 +159,15 @@ export const greetingOf = (
 }
 /** Sounds that only one course needs, so that nobody else waits for them. */
 export const local: Record<string, readonly SoundName[]> = {
-  falls: ['geyser', 'saw', 'roar', 'trainPass'],
+  falls: [
+    'geyser',
+    'saw',
+    'roar',
+    'trainPass',
+    'bigStep',
+    'bigfoot',
+    'treeBells',
+  ],
   lindsay: [
     'packer',
     'roll',
@@ -217,6 +225,10 @@ export const local: Record<string, readonly SoundName[]> = {
     'reentry',
     'boom',
     'shutter',
+    'gasFlames',
+    'cheer',
+    'sleigh',
+    'juicePop',
   ],
   rosemary: [
     'shrink',

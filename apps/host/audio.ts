@@ -22,6 +22,7 @@ import {
   stageOf,
 } from './sound/play'
 import type { Id } from './sound/render'
+import type { Juice } from './sound/sights'
 import { everywhere } from './sound/scenery'
 
 // The door between the game and its sounds. The desk, the recordings and the
@@ -211,10 +212,23 @@ export function engineSound(ctx: AudioContext, race: Race, enabled: boolean) {
   contacts?.((name, o) => stage.play(name, o))
 }
 
+let juices: readonly Juice[] | undefined
+/** Only the pictures of El Segundo know where the juice is. */
+function pour(key?: string) {
+  if (key !== 'segundo' || juices) return
+  juices = []
+  void import('../../packages/view/gp/themes/segundo/larder').then(
+    (larder) => (juices = larder.juices),
+    () => {},
+  )
+}
+
 const sources = (race: Race) => {
   const course = () => (race.battle ? null : gpApi()?.gpTrack())
+  pour(course()?.key)
   return {
     track: course,
+    juices: () => juices,
     ground: () => (race.battle ? gpArena() : null),
     floats: (room: number) => !!battleApi()?.floating(race.battle!, room),
     // Up a loop a kart hardly moves over the map, but its wheels do turn.

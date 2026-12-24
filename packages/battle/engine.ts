@@ -67,6 +67,12 @@ export const MERCY = Math.round(2.4 * HZ)
 /** When the last part begins, and when it is over whatever happens. */
 export const SUDDEN_AT = 90 * HZ
 export const LIMIT = 150 * HZ
+/** On Family the last part begins earlier: small children want another go. */
+const SUDDEN_EASY = 68 * HZ
+/** How long the ring takes to close. */
+const CLOSING = 28 * HZ
+const suddenAt = (st: BattleState) =>
+  st.level === 'easy' ? SUDDEN_EASY : SUDDEN_AT
 /** Walls: every so often, after a warning, and how long they take. */
 export const SLIDE_EVERY = 25 * HZ
 export const SLIDE_WARN = Math.round(2.6 * HZ)
@@ -269,7 +275,7 @@ export function battleClock(race: Race) {
 /** Seconds until the last part begins, or until the end once it has. */
 export function secondsLeft(race: Race) {
   const st = race.battle!
-  const to = st.sudden >= 0 ? LIMIT : SUDDEN_AT
+  const to = st.sudden >= 0 ? LIMIT : suddenAt(st)
   return Math.max(0, Math.ceil((to - Math.max(0, st.clock)) / HZ))
 }
 
@@ -742,24 +748,53 @@ function stepShake(s: Space, race: Race) {
   }
 }
 
+/**
+ * Which way to safety, for whoever is outside the ring or in a globe that goes
+ * dark. `gone` is false while there is still time to leave.
+ */
+export function refuge(race: Race, seat: number) {
+  const st = race.battle!
+  const { def } = spaceOf(arenaOf(st.arena))
+  const k = race.gp!.karts.find((o) => o.seat === seat)
+  if (!k || st.sudden < 0 || !standing(race, seat)) return null
+  const { sudden } = def
+  if (sudden.kind === 'close') {
+    const [x, z] = [sudden.x - k.x, sudden.z - k.z]
+    return Math.hypot(x, z) > st.ring ? { x, z, gone: true } : null
+  }
+  const { room } = st.drivers[seat]
+  if (!st.dark[room]) return null
+  let best = null
+  let least = Infinity
+  for (const p of def.portals) {
+    if (p.room !== room || st.dark[def.portals[p.to].room]) continue
+    const [x, z] = [p.x - k.x, p.z - k.z]
+    const far = Math.hypot(x, z)
+    if (far >= least) continue
+    least = far
+    best = { x, z, gone: st.dark[room] >= DARK_WARN }
+  }
+  return best
+}
+
 /** The last part: less and less light, and nobody wants to be outside it. */
 function stepSudden(s: Space, race: Race) {
   const st = race.battle!
   const gp = race.gp!
   const { sudden } = s.def
   if (st.sudden < 0) {
-    if (st.clock < SUDDEN_AT) return
+    if (st.clock < suddenAt(st)) return
     st.sudden = st.clock
     pushEvent(gp, race.tick, 'sudden', -1)
   }
   const t = st.clock - st.sudden
   if (sudden.kind === 'close') {
-    const u = Math.min(1, t / (34 * HZ))
+    const u = Math.min(1, t / CLOSING)
     st.ring = sudden.from + (sudden.to - sudden.from) * u
   } else {
     const left = st.dark.filter((d) => !d).length
     // One globe after the other, first the ones that nobody is in.
-    const due = Math.floor(t / (11 * HZ)) + 1
+    const due = Math.floor(t / ((st.level === 'easy' ? 8 : 11) * HZ)) + 1
     if (left > 1 && st.dark.length - left < due) {
       let best = -1
       let least = Infinity
@@ -789,8 +824,12 @@ function stepSudden(s: Space, race: Race) {
       sudden.kind === 'close'
         ? Math.hypot(k.x - sudden.x, k.z - sudden.z) > st.ring
         : st.dark[d.room] >= DARK_WARN
-    if (out) d.dread++
-    else d.dread = Math.max(0, d.dread - 3)
+    if (out) {
+      // Every second outside is told, and the last one costs a balloon.
+      if (d.dread % HZ === 0)
+        pushEvent(gp, race.tick, 'dread', k.seat, d.dread / HZ)
+      d.dread++
+    } else d.dread = Math.max(0, d.dread - 3)
     if (d.dread >= DREAD) {
       d.dread = 0
       k.invulnTicks = 0

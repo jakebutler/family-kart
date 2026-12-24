@@ -1683,6 +1683,33 @@ export function bigTree(b: Bag, far: boolean, tall: number) {
       wide * (1 - u) ** 0.9 * (0.9 + 0.1 * Math.sin(a * 9 + u * 60)) * out
     return [Math.cos(a) * r, tall * (0.1 + 0.86 * u), Math.sin(a) * r]
   }
+  // From afar there are fewer needles, so skirts of green keep it dense.
+  for (let i = 0; far && i < 12; i++) {
+    const u = i / 12
+    const r = wide * (1 - u) ** 0.9
+    const y = tall * (0.1 + 0.86 * u)
+    const teeth = Math.round(8 + 14 * (1 - u))
+    skin(
+      b,
+      teeth * 2,
+      2,
+      (p, v) => {
+        const a = p * PI * 2 + i
+        const tip = Math.round(p * teeth * 2) % 2 ? 1 : 0.8
+        const d = r * mix(0.98 * tip, 0.12, v)
+        const h = mix(tip === 1 ? -3.4 : 0, tall * 0.115, v)
+        return [Math.sin(a) * d, y + h, Math.cos(a) * d]
+      },
+      (p, v) =>
+        v > 0
+          ? greens[v > 0.6 ? 0 : 1]
+          : Math.round(p * teeth * 2) % 2
+            ? (Math.round(p * teeth) + i) % 3
+              ? greens[3]
+              : '#cfe0e6'
+            : greens[2],
+    )
+  }
   for (let i = 0; i < tiers; i++) {
     const u = i / tiers
     const r = wide * (1 - u) ** 0.9

@@ -136,6 +136,14 @@ export class SkyMix {
 
   constructor(readonly laps: readonly LapSky[]) {}
 
+  /** The lap that the sky comes from, and how far it has gone from there. */
+  get last() {
+    return this.from + 1
+  }
+  get part() {
+    return this.u * this.u * (3 - 2 * this.u)
+  }
+
   /** Returns true while the sky is still changing. */
   step(lap: number, dt: number, instant: boolean) {
     const to = Math.max(0, Math.min(this.laps.length - 1, lap - 1))
@@ -287,7 +295,7 @@ vec3 fireworkAt(vec2 p, float t, float seed) {
     vec2 die = fract(sin(vec2(mod(cell, many) + f * 57.0 + seed * 3.1) * vec2(12.9898, 78.233)) * 43758.5453);
     float a = (cell + 0.3 + 0.4 * die.x - f * 0.37 - seed) / many * 6.28318;
     vec2 way = vec2(cos(a), sin(a));
-    float far = size * share * (0.7 + 0.42 * fract(die.x * 7.0 + die.y));
+    float far = size * share * (0.56 + 0.56 * sqrt(fract(die.x * 7.0 + die.y)));
     vec2 head = way * far * out_, tail = way * far * before + vec2(0.0, sink - sank);
     vec2 line = head - tail;
     float on = clamp(dot(q - tail, line) / max(dot(line, line), 1e-7), 0.0, 1.0);
@@ -296,10 +304,13 @@ vec3 fireworkAt(vec2 p, float t, float seed) {
     float dies = 0.55 + 0.45 * die.y;
     float flicker = mix(1.0, step(0.35, fract(die.x * 17.0 + uTime * (7.0 + 5.0 * die.y))), smoothstep(0.3, 0.6, t));
     float burns = (1.0 - smoothstep(dies * 0.7, dies, t)) * flicker;
-    float streak = exp(-dot(off, off) / (wide * wide)) * on * on;
+    // A tail is a string of sparks, thinner the older they are.
+    float thin = wide * (0.4 + 0.6 * on);
+    float beads = 0.45 + 0.75 * smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(on * (30.0 + 26.0 * die.x) + die.y * 40.0 + uTime * 9.0));
+    float streak = exp(-dot(off, off) / (thin * thin)) * on * on * on * mix(1.0, beads, smoothstep(0.02, 0.16, t));
     vec2 to = q - head;
-    float star = exp(-dot(to, to) / (wide * wide * 2.4));
-    sum += burns * (hue * streak * 2.1 + mix(hue, vec3(1.0), 0.35) * star * 3.0);
+    float star = exp(-dot(to, to) / (wide * wide * 1.3));
+    sum += burns * (hue * streak * 2.1 + mix(hue, vec3(1.0), 0.35) * star * mix(1.2, 2.6, smoothstep(0.05, 0.4, t)));
   }
   // What is left glitters down.
   vec2 g = (p + vec2(0.0, sink * 1.25)) * 210.0, c = floor(g);

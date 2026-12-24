@@ -50,19 +50,23 @@ turning, and the orange of the water tower on the loose.
    stamps. A forklift, sorters who wave, crates that ride overhead.
 3. _The Packer_ (340-354). A machine with eyes, a moustache and a tongue for a
    road. It looks at whoever comes, opens wide, and WHUMP: each kart comes out
-   inside a see-through orange with a sticker on it.
+   inside a see-through orange with a sticker on it. Inside there are teeth,
+   rollers, brushes, pumps and gauges, and workers who look out of hatches.
 4. _The Orange Run_ (354-775). A marble run on a trestle, twice across the
    avenue: a wooden bank that is a **xylophone**, crates to smash, a **pinball
    table** with tractor tyres for bumpers, and three chutes: gold road (long and
-   fast), the water tank with bathing ducks, or short and knobbly. A painted
-   half-pipe, then a leap over the county road with a truck passing below.
+   fast), the water tank with bathing ducks, or short and knobbly. A half-pipe
+   with ribbons, stars, stickers and arrows whose light runs ahead, children
+   along its rail, then a leap over the county road with a truck passing below.
 5. _The Juicer_ (775-812). Two spinning reamers hug every orange, the press
    comes down above, and karts shoot out between curtains of juice. A glass as
    tall as a church stands beside it, with straw and umbrella.
 6. _Thousand Tree Grove_ (812-1166). Fifty metres wide and no road: white trunks
-   in rows, mown alleys, mud, sprinklers, ice, cousins of Clementine, a learner
-   on a tractor, wind machines. The quickest alley changes with every lap.
-   Halfway lies a yard with a barn; past it the rows run at a slant round a pond
+   in rows, old trees that lean until their branches meet over an alley, others
+   round or on a stake, ruts with weeds between them, furrows with water, crates,
+   hives, pickers on ladders, mud, sprinklers, ice, cousins of Clementine, a
+   learner on a tractor, wind machines. The quickest alley changes with every
+   lap. Halfway lies a yard with a barn and the First Tree of the valley; past it the rows run at a slant round a pond
    and below the World's Largest Olive.
 7. _Hay Bounce_ (1166-1278). Terraces of bales with canvas stretched between
    them, and a last leap over the railway with a train below.
@@ -93,8 +97,8 @@ Victorian "painted ladies", steep streets, cable cars, Golden Gate Bridge, fog.
 **Jake and Krista** live here, behind the red door on Post Street, with a
 rooftop. As in a dream, the tower stands where the bridge begins.
 
-**Colours.** Vermilion, ink blue, plum and cherry-blossom pink, brass, fog grey.
-Night: lantern gold against indigo, neon in the alleys.
+**Colours.** Vermilion, ink blue, plum and cherry-blossom pink, brass, fog like
+honey. Night: lantern gold against indigo, neon in the alleys.
 
 **Laps.** 1: late gold of the afternoon, cotton fog under the bridge. 2: sunset
 straight ahead on the cables, more traffic in the fog. 3: **lantern night**,
@@ -109,18 +113,23 @@ falls into place above the others.
    where awnings bounce. Sushi as big as sofas crosses below; a lucky cat ten
    metres tall slaps her paw down at the end.
 3. _The Hills_ (226–404). Three crests with **huge air**. Cable cars climb and
-   come down, robots deliver dinner, a rice cake got loose. A truck parked on
-   the left is the ramp to the **cable over the street**, the skilful line.
+   come down on rails in brick setts, robots deliver dinner, a rice cake got
+   loose. At the corner stands a round bay tower. A truck parked on the left is
+   the ramp to the **cable over the street**, the skilful line.
 4. _Crooked Lane_ (410–476). **Split**: brick hairpins between hydrangeas, or
    the straight stairs, which shake.
 5. _The Climb_ (480–805). Two and a half turns round the tower, five floors:
    drums, paper doors to crash through, sumo cats, Mochi's cousins, tea at speed.
+   Each floor has its inlay: thunder, stars, straw mats, a cat of gold in red
+   lacquer.
 6. _The Leap_ (805–843) and _the Golden Grind_ (843–1121). Off the roof, through
    the first tower and **onto one of four cables**: broken stretches, workmen's
    lamps, two painters who had not expected anybody. Below: traffic, a freighter,
    junks, sea lions.
-7. _Fog Bridge_ (1121–1276). The road deck. Headlamps come out of the white, a
-   brass horn blows gusts, hangers divide the lanes; buses give a slipstream.
+7. _Fog Bridge_ (1121–1276). The road deck, with a second one for the trams.
+   Headlamps come out of the gold, a brass horn blows gusts, buses give a
+   slipstream. **Karl the fog** looks over the rail in person, and sea lions
+   have taken a buoy.
 8. _Night Market_ (1276–1392). Stalls with their goods on the roof, a belt of
    maki that carries karts, a dragon of paper, home.
 
@@ -128,6 +137,10 @@ falls into place above the others.
 sea lions ("They started it"). "Jake's Garage: we fix what Jake broke", "Krista's
 Karaoke: sorry, neighbours", "Mochi Dick", "Ramen-tic dinners for two", "No
 elevator. Just gas.", "Fog ahead. Also behind.", "Carp pool only", "Toll: 1 fish".
+
+**Bringing the field together.** Barrels of rice wine, parcels and six walls of
+paper doors stand right across the road. They slow whoever breaks them and leave
+a hole for everybody behind.
 
 **Take care.** The strip on the bed of the truck (`CREST1 - 8`, left) throws
 karts up to the cable. The audit says that nobody uses it: it is not counted,
@@ -165,29 +178,36 @@ ship and more balls on the table.
    its marquee, a chrome diner called The Fat Cat, lowriders that hop.
 2. _Click Clack Hill_ (81–191). The lift hill of the Cyclone Racer. **Split**:
    the train's track with its chain, which pulls, or the painters' planks, which
-   have the money. The bay opens on the left.
+   have the money. The bay opens on the left, and an airship in the shape of
+   Jojo ("Wide load") drifts over the crest.
 3. _Jojo's Yawn_ (191–244). Over the top, and straight down through her mouth.
 4. _Loop the Lunch_ (244–339), _Cyclone Bowl_ (343–459) and _The Hairdo Ruiner_
    (459–619). A full loop, a banked bowl that is a bowling alley, and a
    corkscrew over the street where the lap began. A train full of people who
    scream runs on the track beside you.
-5. _The Queen Mary_ (619–731). Shuffleboard, a seal in a sailor's hat and three
-   red stacks. **Split**: the promenade, or up to the sun deck. Then full speed
-   off the bow.
+5. _The Queen Mary_ (619–731). Shuffleboard, with ghosts on the court on lap 3,
+   and three red stacks. **Split**: the promenade, or after the coins up to the
+   sun deck. Then full speed off the bow.
 6. _The Big One_ (731–1000). Straight into the barrel of a wave as high as a
-   house. You may drive up its wall and over its roof; dolphins leap across,
-   kelp and fish stand in the glass, and Jojo surfs beside you, unimpressed.
-7. _The Pike Pinball_ (1000–1288). The plunger shoots you up and round to a
-   table two hundred metres long: lanes that spell P, I, K and E, bumpers,
-   slingshots, flippers, drop targets, two ramps, and a score that counts.
+   house, under a lip that falls as a curtain. You may drive up its wall and
+   over its roof, where strings of coins lead to a boost; dolphins leap across,
+   fish fly along the wall, kelp stands in the glass, and Jojo surfs backward
+   beside you, unimpressed.
+7. _The Pike Pinball_ (1000–1288). The plunger shoots you up and round, past a
+   seal in a sailor's hat who polishes, to a table two hundred metres long: lanes that spell P, I, K and E under whirling
+   plates, six bumpers on each of which a cat sleeps until somebody runs into
+   her, slingshots, flippers, targets, two raised lanes behind gates of bulbs, a
+   rail with steel balls overhead, lamps that run ahead of the leader, and a
+   score that counts. On lap 3 three large balls join in.
 8. _Neon Lane_ (1288–1454). Roller skaters, a gull with other people's chips,
    and Julia's Second Chances. **Split**: the street, or straight through her
-   shop between the racks.
+   shop between the racks. Then an island with flowers in the middle of the
+   street: money on its left, speed on its right.
 
 **Creatures and jokes.** Jojo asleep in a hat box on Julia's roof ("It fits."),
 "Jojo for mayor: longer naps", "Lost: one sock" and, a few doors on, "Found: one
 sock", "Cat on duty. Asleep.", "Please do not drive on deck", a cat of sand that
-children have nearly finished, an octopus in the aquarium's window that has seen
+children have nearly finished, "Jojo sat here" as large as a house, an octopus in the aquarium's window that has seen
 it all.
 
 ---
@@ -206,8 +226,9 @@ and a road round the outside of a wheel (`mag`).
 **Colours.** Sky white, jet-age orange, teal, airfield yellow and black, dune
 sand. In orbit black, white hulls, gold foil and the blue rim of the Earth.
 
-**Laps.** 1: noon, and the day side of the Earth. 2: a long gold evening below,
-dusk above, more in the way of both flights. 3: **night flight**: city lights
+**Laps.** 1: noon, and the day side of the Earth. 2: a long gold evening on the
+way up, a violet dusk on the way home, more in the way of both flights. 3:
+**night flight**: city lights
 and northern lights below the station, which has an emergency: gravity comes
 and goes, sirens turn, a module has come loose.
 
@@ -269,12 +290,13 @@ a mower that somebody at last has started.
 **The lap (1442 m)**
 
 1. _The Living Room_ (0-193). A toy car on Christmas morning: round a tree that
-   goes up into the clouds, past sleeping Jed, a wooden train, blocks and gifts
-   as big as houses. **Split**: up a stack of books, over the mugs on the
+   goes up into the clouds and over a play mat with a town printed on it, past
+   sleeping Jed, a wooden train, a rabbit slipper and a marble run. Something
+   grey lives under the sofa, and it has a long arm. **Split**: up a stack of books, over the mugs on the
    coffee table and down a tray, or under it with the wind-up teeth. A dog snores
    at the pet door.
-2. _Rosemary Row_ (193-378). Through a tunnel of cardboard boxes to the garage
-   next door: ZAP, full size. Street party with an air dancer dressed as Santa,
+2. _Rosemary Row_ (193-378). Through a tunnel of cardboard boxes, drawn on from
+   top to bottom, to the garage next door: ZAP, full size. Street party with an air dancer dressed as Santa,
    the bin lorry TRASH TALK, a hose with ideas, a trampoline under the hoop.
 3. _The Big Match_ (378-494). An open pitch of 42 by 110 m in a stadium. Five
    balls, seven later on; three goals: in the middle an avocado keeps goal, on
@@ -295,9 +317,12 @@ a mower that somebody at last has started.
    picnic, footprints as long as a kart, a flower pot to go round, a snail, a
    sprinkler like a monsoon.
 9. _Cannonball!_ (1214-1362). ZAP under the garden hose, off the diving board
-   into the pool before four judges, round the front lawn and up onto the roof.
-10. _Santa's Way In_ (1362-1442). ZAP in the chimney, past the bells, out of the
-    fireplace in a cloud of soot and wrapping paper.
+   into the pool before four judges, round a front drive that a machine has
+   snowed in, below arches of candy cane, between sliding parcels and two
+   reindeer who kick at anybody that hugs the fence. The ramp of gingerbread
+   above it is wide and free of traps: small children turn round there.
+10. _Santa's Way In_ (1362-1442). ZAP in the chimney, past the bells, six
+    stockings and a mouse who would like some quiet, out of the fireplace in a cloud of soot and wrapping paper.
 
 **Creatures and jokes.** The Gophers against the Avocados. "JED, THE LAWN?
 THERESA". "Mighty River, depth: 1 inch". "No running, karts OK". "The Daily

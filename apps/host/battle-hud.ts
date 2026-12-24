@@ -2,9 +2,11 @@ import {
   battlePlace,
   battleOrder,
   CAUSES,
+  DREAD,
   prank,
   Radar,
   radarOf,
+  refuge,
   secondsLeft,
   standing,
   START_BALLOONS,
@@ -183,6 +185,42 @@ export function battleNotes(race: Race) {
 const radars = new WeakMap<HTMLCanvasElement, Radar>()
 let painted = -1
 
+/** When each seat left the light, for a TV that is not told how long ago. */
+const strayed: number[] = []
+
+/** An arrow at the rim of the pane that leads out of the dark, and a count. */
+function wayBack(race: Race, seat: number, box: HTMLElement) {
+  const way = race.gp!.flow === 'race' ? refuge(race, seat) : null
+  box.hidden = !way
+  if (!way) {
+    delete strayed[seat]
+    return
+  }
+  const k = gpKart(race, seat)!
+  const turn = Math.atan2(way.x, -way.z) - k.yaw
+  const [arrow, words] = box.children as unknown as [SVGElement, HTMLElement]
+  arrow.style.left = 50 + Math.sin(turn) * 40 + '%'
+  arrow.style.top = 50 - Math.cos(turn) * 33 + '%'
+  arrow.style.transform = `translate(-50%,-50%) rotate(${turn}rad)`
+  box.classList.toggle('gone', way.gone)
+  const text = way.gone
+    ? race.battle!.arena === 'mantel'
+      ? 'Too dark! Follow the arrow!'
+      : 'Back into the ring!'
+    : 'The light goes out! Leave!'
+  if (words.children[0].textContent !== text)
+    words.children[0].textContent = text
+  if (!way.gone) delete strayed[seat]
+  else strayed[seat] ??= race.tick
+  const for_ =
+    race.battle!.drivers[seat].dread || race.tick - (strayed[seat] ?? race.tick)
+  const left = way.gone
+    ? String(Math.max(1, Math.ceil((DREAD - for_) / 60)))
+    : ''
+  if (words.children[1].textContent !== left)
+    words.children[1].textContent = left
+}
+
 /** Everything on one pane of a battle. */
 export function battleHud(
   race: Race,
@@ -204,7 +242,7 @@ export function battleHud(
     box = document.createElement('div')
     box.className = 'bt'
     box.innerHTML =
-      '<canvas class="bt-radar" width="264" height="264"></canvas><b class="bt-watch" hidden><i></i><span></span><em></em><small></small></b><div class="bt-feed"></div>'
+      '<canvas class="bt-radar" width="264" height="264"></canvas><b class="bt-watch" hidden><i></i><span></span><em></em><small></small></b><div class="bt-feed"></div><div class="bt-away" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5l25 28H43v25H21V33H7z" fill="#ffe14a" stroke="#4a0716" stroke-width="5" stroke-linejoin="round"/></svg><b><span></span><i></i></b></div>'
     pane.append(box)
     for (const s of ['.charge', '.prize', '.progress', '.distance'])
       pane.querySelector<HTMLElement>(s)?.setAttribute('hidden', '')
@@ -226,11 +264,13 @@ export function battleHud(
       lives.classList.add('hit')
     }
   }
-  const [canvas, watch, list] = box.children as unknown as [
+  const [canvas, watch, list, away] = box.children as unknown as [
     HTMLCanvasElement,
     HTMLElement,
     HTMLElement,
+    HTMLElement,
   ]
+  wayBack(race, seat, away)
   const slot = pane.querySelector<HTMLElement>('.gp-item')
   const over = race.gp!.flow === 'finish'
   if (slot) slot.hidden = !inPlay || over
@@ -322,17 +362,25 @@ export function battleHudCss() {
 .bt-pane .bt-watch small:empty{display:none}
 .bt-pane .bt-watch.armed small{color:#ffe14a}
 .bt-pane .bt-watch kbd{font:inherit;padding:.05em .4em;border:1px solid #ffffff90;border-radius:.3em;margin-left:.35em}
-.bt-pane .bt-feed{position:absolute;left:.55em;bottom:.6em;z-index:2;display:grid;gap:.2em;justify-items:start;font:800 .74em/1 Barlow,sans-serif}
+.bt-pane .bt-feed{position:absolute;left:.55em;bottom:.6em;z-index:2;display:grid;gap:.2em;justify-items:start;font:800 .74em/1 var(--type)}
 .bt-pane .bt-watch:not([hidden])+.bt-feed{bottom:4.6em}
 .bt-pane .bt-feed p{margin:0;display:flex;align-items:center;gap:.4em;padding:.24em .6em;background:#0a1e42d0;border-radius:.5em;animation:bt-line .22s ease-out}
 .bt-pane .bt-feed i{width:1.5em;height:1.5em;display:block}
 .bt-pane .bt-feed i svg{width:100%;height:100%;display:block}
+.bt-pane .bt-away{position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 2.4em .5em #ff9a2a90}
+.bt-pane .bt-away[hidden]{display:none}
+.bt-pane .bt-away.gone{animation:bt-dread .6s ease-in-out infinite alternate}
+.bt-pane .bt-away svg{position:absolute;width:3.9em;height:3.9em;filter:drop-shadow(0 .15em .2em #000a)}
+.bt-pane .bt-away>b{position:absolute;left:50%;top:21%;transform:translateX(-50%);display:flex;align-items:center;gap:.45em;white-space:nowrap;padding:.28em .7em;border-radius:.45em;background:#c4122fe8;border:2px solid #fff;font:800 1.15em/1.1 var(--type)}
+.bt-pane .bt-away>b i{font-style:normal;font-size:1.5em;color:#ffe14a}
+.bt-pane .bt-away>b i:empty{display:none}
+@keyframes bt-dread{from{box-shadow:inset 0 0 2.4em .4em #ff1f3ab0}to{box-shadow:inset 0 0 4.6em 1.3em #ff1f3ae0}}
 .bt-pane .bt-feed em{font-style:normal;color:#fff;background:#d5213c;border-radius:.3em;padding:.12em .36em}
 @keyframes bt-line{0%{transform:translateX(-1.5em);opacity:0}100%{transform:none;opacity:1}}
 .bt-pane .over{top:16%}
 .bt-line{display:flex;align-items:center;gap:.6em}
 @keyframes bt-hit{0%{transform:scale(1.5);background:#c4122f}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.bt-pane .bt-lives.hit,.bt-pane .bt-feed p{animation:none}}
+@media (prefers-reduced-motion:reduce){.bt-pane .bt-lives.hit,.bt-pane .bt-feed p,.bt-pane .bt-away.gone{animation:none}}
 `
   document.head.append(style)
 }

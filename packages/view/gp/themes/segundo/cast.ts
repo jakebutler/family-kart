@@ -59,6 +59,7 @@ const roles: Record<string, Role> = {
   tug: {
     make: things.tug,
     radius: 7,
+    lens: 5.6,
     reach: 170,
     play(o, _p, f) {
       part(o, 'lamp').rotation.y = f.t * 7
@@ -535,11 +536,12 @@ function between0(p: GpHazardPose) {
 
 /** Jojo has found out that nothing is as soft as nothing. */
 function sleeper(stage: Stage, phone: boolean): Show {
-  const a = actor(jojoLoaf, phone, 4)
+  // To the right of where the blob throws one up, not in the way of the lens.
+  const a = actor(jojoLoaf, phone, 2.2)
   const p = between(stage, SEGUNDO.solar + 34)
-  const lat = 7.3
+  const lat = 9.4
   const { root } = a.rig
-  a.at.set(p.x - p.nx * lat, p.y + 4.6, p.z - p.nz * lat)
+  a.at.set(p.x - p.nx * lat, p.y + 5.2, p.z - p.nz * lat)
   a.reach = 90
   return {
     a,
@@ -614,7 +616,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   yield 'rocket'
   shows.push(sleeper(stage, phone))
   yield 'sleeper'
-  shows.push(...drifters(stage, phone), arms(stage, phone))
+  shows.push(...(yield* drifters(stage, phone)), arms(stage, phone))
   yield 'jojo'
   shows.push(banner(phone))
   yield 'banner'

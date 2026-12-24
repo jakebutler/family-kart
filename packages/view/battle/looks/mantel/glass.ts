@@ -152,6 +152,14 @@ void main() {
   }
   c *= mix(1.0, 0.75, uDark);
   a = clamp(a, 0.0, 1.0);
+  // A lens that has backed out through the glass still follows somebody
+  // inside: no reflection may lie over them.
+  if (!within) {
+    float off = length(cameraPosition - uGlobe.xyz) / uGlobe.w;
+    float clear = mix(0.2, 1.0, smoothstep(1.05, 1.5, off));
+    c *= clear;
+    a *= clear;
+  }
   // Over what is behind it, already multiplied.
   gl_FragColor = vec4(shown(c), a);
 }`
@@ -322,16 +330,19 @@ export function buildGlass(site: Site): ArenaExtras {
   const globes = def.rooms.map((room, i) => {
     const d = domeOf(room)
     const cos = (room.y - d.y) / d.r
-    const geo = new T.SphereGeometry(
-      d.r,
-      phone ? 40 : 88,
-      phone ? 20 : 44,
-      0,
-      Math.PI * 2,
-      0,
-      Math.acos(cos),
-    )
-    geo.translate(d.x, d.y, d.z)
+    const bowl = (n: number) =>
+      new T.SphereGeometry(
+        d.r,
+        n * 2,
+        n,
+        0,
+        Math.PI * 2,
+        0,
+        Math.acos(cos),
+      ).translate(d.x, d.y, d.z)
+    const geo = bowl(phone ? 20 : 44)
+    const plain = bowl(20)
+    trash.push(plain)
     const shared = {
       uGlobe: { value: new T.Vector4(d.x, d.y, d.z, d.r) },
       uFoot: { value: room.y },
@@ -351,7 +362,16 @@ export function buildGlass(site: Site): ArenaExtras {
       5,
       true,
     )
-    return { room, shared, dome, flakes, dark: 0, fall: 0.55, spin: 0.02 }
+    return {
+      room,
+      shared,
+      dome,
+      bowls: [geo, plain],
+      flakes,
+      dark: 0,
+      fall: 0.55,
+      spin: 0.02,
+    }
   })
 
   // The fire below: its light in the air, on the ceiling, and its sparks.
@@ -459,6 +479,7 @@ export function buildGlass(site: Site): ArenaExtras {
       // From inside one globe the flakes of the others are too small to see.
       globes.forEach((g, i) => {
         g.flakes.visible = room < 0 || room === i || g.shared.uStir.value > 0.2
+        g.dome.geometry = g.bowls[+(room >= 0 && room !== i)]
       })
     },
     dispose() {

@@ -4,12 +4,30 @@ import { shrub } from '../../plants'
 import { ball, pipe } from '../../shapes'
 import { MOSS } from './ground'
 
-/** The shade between the leaves, and those in the sun. */
+/**
+ * The shade between the leaves, and those in the sun. Firs by the road are
+ * warm, and every row behind them is a little bluer.
+ */
 const FIRS = [
-  ['#17503c', '#5fae6e'],
-  ['#164f46', '#58b28a'],
-  ['#2b5a2d', '#8dbb5a'],
-  ['#1c4635', '#68a56a'],
+  ['#1b4f34', '#7fb45c'],
+  ['#1a5242', '#66b07c'],
+  ['#2e5a29', '#a3c45a'],
+  ['#254d2c', '#86b060'],
+]
+const ROWS = [
+  [
+    ['#123f41', '#3c8a80'],
+    ['#15463f', '#4b9377'],
+    ['#1a4a3a', '#5a9a68'],
+    ['#113b42', '#377d80'],
+  ],
+  [
+    ['#17503c', '#5fae6e'],
+    ['#164f46', '#53a985'],
+    ['#255531', '#7bb35f'],
+    ['#1c4635', '#5f9f6b'],
+  ],
+  FIRS,
 ]
 const FALL = [
   ['#b5431f', '#ffa24a'],
@@ -22,20 +40,20 @@ const SHRUBS = [
   ['#8a3d2b', '#e8854f'],
 ]
 
-/** A fir. `fine` 2 is for the roadside, 1 for the woods, 0 for far hills. */
+/** A fir. Row 2 is the roadside, 1 the woods, and 0 the far hills. */
 export function spruce(
   b: Bag,
   tall: number,
   wide: number,
   tone: number,
-  _fine: 0 | 1 | 2,
+  row: 0 | 1 | 2,
   seed: number,
 ) {
   const r = wide / 2.6
   b.stamp(PLANTS.fir, {
     turn: seed,
     size: [r, tall / 10, r],
-    hues: FIRS[tone % FIRS.length],
+    hues: ROWS[row][tone % 4],
   })
 }
 
@@ -200,7 +218,7 @@ export function nurseLog(b: Bag, len: number, r: number, seed: number) {
       y: r * 1.6,
       turn: seed + i,
       size: [0.21, tall / 10, 0.21],
-      hues: FIRS[2 % FIRS.length],
+      hues: FIRS[2],
     })
   }
   toadstools(b, h * 0.3, r * 0.5, r * 1.02, 4, seed, true)

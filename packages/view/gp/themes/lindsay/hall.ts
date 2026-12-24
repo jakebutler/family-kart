@@ -11,6 +11,7 @@ import { fruit, heap } from './fruit'
 import { packer } from './packer'
 import {
   CREAM,
+  FORKLIFT,
   GREEN,
   INK,
   MINT,
@@ -625,6 +626,7 @@ function exit(stage: Stage) {
       b.kind = flip > 0 ? KIND.room : KIND.planks
       b.glow = flip > 0 ? 0.3 : 0
       const c = ink(tone)
+      const pulp = [ink('#ffa43a').clone(), ink('#ff9726').clone()]
       for (let i = 0; i < n; i++) {
         const [a0, a1] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2]
         const v = [
@@ -632,7 +634,10 @@ function exit(stage: Stage) {
           outer(a0),
           [Math.cos(a1) * r, y0 + Math.sin(a1) * r],
           outer(a1),
-        ].map(([x, y]) => b.vert(x, Math.max(y, -7), z, c))
+        ].map(([x, y]) =>
+          // From inside it is a slice, cut through its middle.
+          b.vert(x, Math.max(y, -7), z, flip > 0 && i % 3 ? pulp[i % 2] : c),
+        )
         if (flip > 0) b.quad(v[0], v[1], v[2], v[3])
         else b.quad(v[1], v[0], v[3], v[2])
       }
@@ -681,6 +686,26 @@ export function* packingHouse(stage: Stage) {
     (_, k) => (k === 1 ? WHITE : GREEN),
     { step: 4, long: 8, kind: KIND.planks },
   )
+  // The lane of the forklift: yellow and black, with a white edge.
+  const lane = FORKLIFT.wide + 3.6
+  const from = FORKLIFT.lat - lane / 2
+  for (const [a, z, up] of [
+    [FORKLIFT.s - 2.7, FORKLIFT.s - 2.35, 0.03],
+    [FORKLIFT.s - 2.2, FORKLIFT.s + 2.2, 0.03],
+    [FORKLIFT.s + 2.35, FORKLIFT.s + 2.7, 0.03],
+  ])
+    sweep(
+      stage,
+      a,
+      z,
+      (s) =>
+        Array.from({ length: 13 }, (_, k) => {
+          const slant = z - a > 1 ? (s - FORKLIFT.s) * 0.24 : 0
+          return [from + (k / 12) * lane + slant, up] as const
+        }),
+      (_, k) => (z - a < 1 ? WHITE : k % 2 ? '#2c2f38' : YOLK),
+      { step: 1.1, long: 4.4, kind: KIND.tile, glow: 0.12 },
+    )
   across(stage, s0, front)
   stage.letter(roadSite(stage, s0), "BILL'S PACKING HOUSE", 11, 0.75, 21, 3, {
     back: '#2f7f5e',

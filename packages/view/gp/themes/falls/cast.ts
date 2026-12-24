@@ -7,7 +7,7 @@ import { KIND } from '../../mesh'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import { raise, Trail } from './beast'
-import { bigfoot, stalk } from './bigfoot'
+import { bigfoot, runner, sprint, stalk } from './bigfoot'
 import { falling, swell } from './cascade'
 import {
   cones,
@@ -34,7 +34,7 @@ const CAR = 8
 // ---- Fixed parts ----------------------------------------------------------
 
 /** Rails, vents, the squirrels' rope and the flume's trough. */
-export function fixtures({ track, plot }: Stage) {
+export function* fixtures({ track, plot }: Stage): Steps<void> {
   const rail = track.hazards.find((h) => h.kind === 'train')!
   const p = track.samples[rail.s / 2]
   plot.at(rail.s).forEach((b, level) => {
@@ -58,7 +58,9 @@ export function fixtures({ track, plot }: Stage) {
         b.box('#fff3dc', (l + r) / 2, 0.03, z, r - l - 1, 0.03, 0.4)
     b.home()
   })
+  yield 'rails'
   for (const h of track.hazards) {
+    yield 'fixtures'
     const q = track.samples[Math.round(h.s / 2) % track.samples.length]
     const l = -reach(q, -1)
     const r = reach(q, 1)
@@ -197,11 +199,11 @@ export function fixtures({ track, plot }: Stage) {
     if (h.kind === 'saw')
       plot.both(h.s, (b) => {
         b.place(q.x, q.y, q.z, q.yaw)
-        b.box('#1d2333', 0, 0.03, 0, h.a * 2 + 1.2, 0.05, 0.5)
+        b.box('#1d2333', h.c, 0.03, 0, h.a * 2 + 1.2, 0.05, 0.5)
         for (let i = 0; i < 7; i++)
           b.box(
             '#ffc531',
-            (i - 3) * ((h.a * 2) / 6),
+            h.c + (i - 3) * ((h.a * 2) / 6),
             0.035,
             0.7,
             0.8,
@@ -243,6 +245,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     squirrels: [pitchers, 16],
     elk: [herd, 14],
     bigfoot: [bigfoot, 5],
+    runner: [runner, 8],
     eagle: [eagle, 5],
     salmonA: [school, 5],
     salmonB: [school, 5],
@@ -251,6 +254,8 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     drone: [drone, 3],
     hosts: [hosts, 4],
   })
+  // A driver whom he overtakes looks through him, not at his fur.
+  roles.runner.lens = 5.2
   // Steve and Mary look at those who come up the trestle.
   const dock = perchOf(stage, DOCK, -1)
   const pair = roles.hosts.rig.root
@@ -282,6 +287,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     post.rotation.y = -q.yaw
   }
   roles.gate.at.copy(part(roles.gate.rig.root, 'post0').position)
+  const late = { id: -1, x: 0, z: 0, yaw: 0, hurt: 0 }
   const hands = [0, 0, 0]
   const throws = track.hazards.filter((h) => h.kind === 'pinecone')
   throws.forEach((h, i) => {
@@ -425,6 +431,53 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
           // Towards the drivers, whatever else he does.
           o.rotation.y = -p.yaw + foot.yaw.to(foot.turn, dt, 6)
           stalk(o, p, f, { far: stride('foot', p.x, p.z) }, foot.ring)
+          break
+        }
+        case 'escort': {
+          // Home with the town's tree, faster than he looks.
+          const a = roles.runner
+          // He runs for two hazards by turns. Whoever is on the road comes first.
+          if (late.id === p.id && !seen) {
+            late.id = -1
+            a.live = false
+          }
+          if (!seen || (p.cue && late.id >= 0 && late.id !== p.id)) break
+          if (late.id !== p.id) {
+            late.x = p.x
+            late.z = p.z
+          }
+          late.id = p.id
+          a.live = true
+          const o = a.rig.root
+          const [dx, dz] = [p.x - late.x, p.z - late.z]
+          const step = Math.hypot(dx, dz)
+          if (step > 0.02 && step < 4) {
+            const turn = Math.atan2(dx, -dz) - late.yaw
+            late.yaw +=
+              Math.atan2(Math.sin(turn), Math.cos(turn)) *
+              (1 - Math.exp(-dt * 9))
+          } else if (p.cue) late.yaw = p.yaw + HALF * 0.7
+          late.x = p.x
+          late.z = p.z
+          // Beside the road he runs on the grass, whatever the road does.
+          const q = stage.sample(p.s)
+          const off = Math.min(
+            1,
+            Math.max(0, Math.abs(p.lateral) - reach(q, p.lateral)) / 3,
+          )
+          const grass = stage.land.height(p.x, p.z)
+          const air = p.y - p.ground
+          a.at.set(p.x, p.y + 3, p.z)
+          o.position.set(p.x, p.ground + (grass - p.ground) * off + air, p.z)
+          o.rotation.y = -late.yaw
+          o.scale.setScalar(1.12)
+          late.hurt = Math.max(f.struck?.(p.id) ?? 0, late.hurt - dt / 1.2)
+          sprint(o, f, {
+            far: p.active ? p.turn : 0,
+            warn: p.cue ? p.warn : 1,
+            air,
+            hurt: late.hurt,
+          })
           break
         }
         case 'stomp':

@@ -89,6 +89,8 @@ export type Status = {
     /** Until the last part begins, or until it ends. */
     seconds: number
     sudden: boolean
+    /** Outside the ring, or in the dark. */
+    lost?: boolean
     /** Whom somebody without balloons watches on the TV. */
     watching?: string
     /** Seconds until this one can drop a peel in front of the others. */

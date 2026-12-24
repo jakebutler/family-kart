@@ -567,7 +567,7 @@ export function buildFx(
         k.vz * 0.3,
         0.6 + Math.random() * 0.9,
       )
-    if (k.boostTicks > 0 || k.starTicks > 0) {
+    if ((k.boostTicks > 0 && !k.carry) || k.starTicks > 0) {
       const lift = Math.sin(k.pitch)
       const size = k.boostTicks > 0 ? 1 : 0.6
       const color = k.inWater
@@ -722,6 +722,60 @@ export function buildFx(
         )
       }
     }
+    if (k.carry && k.ride === undefined) {
+      // The salmon swims through a river of its own, wherever the road is.
+      for (const e of [-1, 1]) {
+        trails.draw(
+          `run${k.seat}${e}`,
+          TRAIL.foam,
+          k.x + cos * e * 0.8 + sin * 1.2,
+          k.y + 0.08,
+          k.z + sin * e * 0.8 - cos * 1.2,
+          0.5,
+          '#d9f6ff',
+          0.85,
+        )
+        if (chance(caps.phone ? 14 : 34, dt))
+          motes.add(
+            SPRAY,
+            k.x + cos * e * 0.9 + sin * 1.6,
+            k.y + 0.2,
+            k.z + sin * e * 0.9 - cos * 1.6,
+            k.vx * 0.55 + cos * e * 3.4,
+            2.4 + Math.random() * 2.6,
+            k.vz * 0.55 + sin * e * 3.4,
+          )
+      }
+      if (chance(16, dt))
+        motes.add(
+          FROTH,
+          k.x - sin * 2 + cos * side * 0.6,
+          k.y + 0.2,
+          k.z + cos * 2 + sin * side * 0.6,
+          k.vx * 0.3,
+          1.6,
+          k.vz * 0.3,
+        )
+    }
+    // The wind that keeps everybody together: past the kart from behind for
+    // whoever is far back, and into the face of whoever is far ahead.
+    const wind = k.wind ?? 0
+    if (down && Math.abs(wind) > 0.02 && v > 8)
+      if (chance(Math.min(1, Math.abs(wind) / 0.1) * 26, dt)) {
+        const from = wind > 0 ? -3 : 7
+        const pace = wind > 0 ? 1.5 : 0.2
+        const wide = 1.1 + Math.random() * 1.3
+        motes.add(
+          WIND,
+          k.x + sin * from + cos * side * wide,
+          k.y + 0.4 + Math.random() * 1.5,
+          k.z - cos * from + sin * side * wide,
+          k.vx * pace,
+          0,
+          k.vz * pace,
+          1.5,
+        )
+      }
     if (k.slipTicks > 20 && chance(30, dt))
       motes.add(
         WIND,
@@ -1002,8 +1056,28 @@ export function buildFx(
     wave(x, y - 1.4, z, 7, 1, color, 0.6)
   }
 
+  /** Somebody is taken away: a cloud, a few stars and streamers. */
+  const poof = (x: number, y: number, z: number, color: string) => {
+    motes.burst(
+      { ...SMOKE, color: '#ffffff', size: 0.75 },
+      26,
+      x,
+      y + 0.9,
+      z,
+      4,
+      2,
+    )
+    motes.burst({ ...SMOKE, color, size: 0.5 }, 12, x, y + 0.7, z, 5, 2.4)
+    for (let i = 0; i < 5; i++) {
+      motes.burst(STAR[i], 3, x, y + 1.2, z, 6, 6)
+      motes.burst(STREAMER[i], 4, x, y + 1, z, 5, 7)
+    }
+    wave(x, y + 0.2, z, 5, 1, color, 0.5)
+  }
+
   return {
     burst,
+    poof,
     motes,
     weather,
     trails,

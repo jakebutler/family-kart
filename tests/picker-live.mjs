@@ -53,16 +53,17 @@ try {
 
   // The TV builds a course and hears nothing for a long while.
   const patient = await phone(undefined, 'waits')
-  const nap = tv.evaluate(() => {
-    const until = performance.now() + 20000
+  const long = 20 * Number(process.env.E2E_PATIENCE ?? 1)
+  const nap = tv.evaluate((seconds) => {
+    const until = performance.now() + seconds * 1000
     while (performance.now() < until);
-  })
+  }, long)
   await patient.fill('#room', code)
   await patient.press('#room', 'Enter')
   await patient.locator('#join', { hasText: 'Waiting for the TV' }).waitFor()
   await nap
   await complete(patient)
-  console.log('The picker opened after the TV had been busy for 20 s')
+  console.log(`The picker opened after the TV had been busy for ${long} s`)
   await patient.close()
 
   // No 3D at all.

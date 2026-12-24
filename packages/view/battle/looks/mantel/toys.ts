@@ -208,9 +208,10 @@ function onRails(
   at: (f: ArenaFrame) => number,
 ): Mover {
   const r = room.r + rails.out
+  const long = Math.max(...gaps)
   return mover(
     phone,
-    room.r + 6,
+    long / 2 + 9,
     (far) => {
       const root = new T.Group()
       gaps.forEach((_, k) => {
@@ -220,12 +221,15 @@ function onRails(
       return root
     },
     (o, f) => {
-      o.position.set(room.x, room.y, room.z)
       const head = at(f)
+      // It is where its middle is, for whoever asks whether one can see it.
+      const mid = onCircle(r, head - long / 2 / r, 0)
+      o.position.set(room.x + mid[0], room.y, room.z + mid[2])
       gaps.forEach((gap, k) => {
         const a = head - gap / r
         const g = o.children[k]
-        g.position.set(...onCircle(r, a, rails.y(a)))
+        const [x, y, z] = onCircle(r, a, rails.y(a))
+        g.position.set(x - mid[0], y, z - mid[2])
         // It runs clockwise and tilts with the slope of the rails.
         const rise = (rails.y(a + 0.02) - rails.y(a - 0.02)) / (0.04 * r)
         g.rotation.set(Math.atan(rise), -(a + PI / 2), 0, 'YXZ')
@@ -1080,7 +1084,7 @@ function cat(site: Site, phone: boolean): Mover {
   plan.push({ t: (z - x) / speed, x0: x, x1: z, stop: false })
   const long = plan.reduce((n, l) => n + l.t, 0)
   const one: Mover = {
-    a: actor(jojoWalk, phone, HUGE * 1.6),
+    a: actor((far) => jojoWalk(far, 2), phone, HUGE * 1.6),
     play(o, { t }) {
       const all = (t + long * 0.12) % (2 * (long + spin))
       const home = all >= long + spin
@@ -1182,15 +1186,25 @@ export function toysOf(
   phone: boolean,
   townAt: (i: number) => string,
 ) {
-  const list: Mover[] = [cat(site, phone), ...net(site, phone)]
+  // Their shadows would fall behind the globes or among the roofs of the rim.
+  const pale = (m: Mover, fine: number, shade: 'none' | 'plain' = 'none') => {
+    m.a.pale = shade
+    m.a.fine = fine
+    return m
+  }
+  const list: Mover[] = [pale(cat(site, phone), 64), ...net(site, phone)]
   site.def.rooms.forEach((room, i) => {
     const town = townAt(i)
-    if (town === 'snoqualmie') list.push(trains(site, phone, room))
+    if (town === 'snoqualmie') list.push(pale(trains(site, phone, room), 34))
     if (town === 'lindsay')
-      list.push(biplane(phone, room), pump(site, phone, i))
+      list.push(pale(biplane(phone, room), 58, 'plain'), pump(site, phone, i))
     if (town === 'longbeach')
-      list.push(coasters(phone, room), wheel(site, phone, i))
-    if (town === 'sanfrancisco') list.push(dragon(phone, room))
+      list.push(
+        pale(coasters(phone, room), 34),
+        pale(wheel(site, phone, i), 36),
+      )
+    if (town === 'sanfrancisco')
+      list.push(pale(dragon(phone, room), 58, 'plain'))
   })
   return list
 }

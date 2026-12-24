@@ -12,6 +12,7 @@ import { R, ROOM, roomSpot } from './layout'
 import { strokes, width } from './letters'
 import { CHALK, CREAM, DARK_WOOD, GOLD, INK, RED, ROYAL, WOOD } from './palette'
 import { drawing, portrait, telly } from './pictures'
+import { toybox } from './playmat'
 
 const { x0: X0, x1: X1, z0: Z0, z1: Z1, y: F } = ROOM
 const H = ROOM.top - F
@@ -2187,6 +2188,7 @@ function edges(stage: Stage) {
   }
   // Dominoes round the outside of the tree, one push from disaster.
   row(40, 111, 2.4, -1, (b, far, n) => {
+    const from = b.pos.length
     b.kind = KIND.gloss
     b.box(n % 2 ? '#1d2333' : '#fffaf0', 0, 1.5, 0, 1.5, 3, 0.5)
     if (!far) {
@@ -2207,6 +2209,9 @@ function edges(stage: Stage) {
             8,
           )
     }
+    // Where the cat reaches through, three of them have had their push.
+    if (n > 29 && n < 33)
+      b.rework(from, (v) => v.set(v.x, 0.26 - v.z, v.y - 1.5))
     b.kind = KIND.plain
   })
   // Beads on a string round the tree.
@@ -2348,8 +2353,9 @@ export function* room(stage: Stage): Generator<string, void> {
   rug(stage)
   // A crossing, for ducks with somewhere to be.
   for (let i = 0; i < 9; i++)
-    patch_(stage, 97.6, 102.4, -11.4 + i * 2.5, -10.1 + i * 2.5, '#f4f1e6', {
-      kind: KIND.plain,
+    patch_(stage, 97.6, 102.4, -11.4 + i * 2.5, -10.1 + i * 2.5, '#fffdf4', {
+      kind: KIND.carpet,
+      lift: 0.05,
     })
   yield 'floor'
   const north: Hole = [8 - X0, 38 - X0, 13.4, 25.4]
@@ -2371,25 +2377,41 @@ export function* room(stage: Stage): Generator<string, void> {
   gifts(stage)
   wrapping(stage)
   yield 'gifts'
-  inRoom(stage, 23, Z0 + 6.4, 0, (b, far) => {
-    couch(b, far, 34, '#c25a3c', '#d06a4a')
-    cushion(b, GOLD, -11, 8, 0, 5, 0.2)
-    cushion(b, '#2f7f8a', 11.4, 8, 0, 5, -0.2)
-    cushion(b, CREAM, 7, 7.8, 0.6, 4.4, 0.3)
-    b.kind = KIND.carpet
-    // A blanket that somebody knitted for a giant.
-    for (let i = 0; i < (far ? 4 : 10); i++) {
-      const c = [CREAM, '#2f7f52', FELT][i % 3]
-      const w = far ? 2.2 : 0.88
-      const x = -3.6 + i * w
-      b.box(c, x, 12.2, -4.2, w, 0.5, 3)
-      b.box(c, x, 9.4, -1.2, w, 5.6, 0.5, { x: -0.16 })
-      b.box(c, x, 6.1, 1.6, w, 0.44, 7.6)
-      b.box(c, x, 3.9, 5.9, w, 4.6, 0.44)
-    }
-    b.kind = KIND.plain
-  })
-  inRoom(stage, 35, Z0 + 7.4, -0.2, teddy, 1.2, 5.9)
+  inRoom(
+    stage,
+    23,
+    Z0 + 6.4,
+    0,
+    (b, far) => {
+      couch(b, far, 34, '#c25a3c', '#d06a4a')
+      // It stands on tall legs, and below it is where things go to be forgotten.
+      b.kind = KIND.wood
+      for (const x of [-15.6, 15.6])
+        for (const z of [-4.4, 4.2])
+          b.tube(DARK_WOOD, x, -2.6, z, 0.5, x, 0.1, z, 0.62, far ? 5 : 12)
+      b.kind = KIND.fabric
+      b.box('#1a1418', 0, -0.6, -4.8, 33, 4, 0.3)
+      b.kind = KIND.plain
+      cushion(b, GOLD, -11, 8, 0, 5, 0.2)
+      cushion(b, '#2f7f8a', 11.4, 8, 0, 5, -0.2)
+      cushion(b, CREAM, 7, 7.8, 0.6, 4.4, 0.3)
+      b.kind = KIND.carpet
+      // A blanket that somebody knitted for a giant.
+      for (let i = 0; i < (far ? 4 : 10); i++) {
+        const c = [CREAM, '#2f7f52', FELT][i % 3]
+        const w = far ? 2.2 : 0.88
+        const x = -3.6 + i * w
+        b.box(c, x, 12.2, -4.2, w, 0.5, 3)
+        b.box(c, x, 9.4, -1.2, w, 5.6, 0.5, { x: -0.16 })
+        b.box(c, x, 6.1, 1.6, w, 0.44, 7.6)
+        b.box(c, x, 3.9, 5.9, w, 4.6, 0.44)
+      }
+      b.kind = KIND.plain
+    },
+    1,
+    2.6,
+  )
+  inRoom(stage, 35, Z0 + 7.4, -0.2, teddy, 1.2, 8.5)
   inRoom(stage, -14.6, -82, 0, lamp)
   inRoom(stage, 65, -78, 0.75, jed)
   inRoom(stage, 74, -86, 0, (b, far) => lamp(b, far, '#ffb98a'))
@@ -2432,6 +2454,7 @@ export function* room(stage: Stage): Generator<string, void> {
   rails(stage)
   edges(stage)
   yield 'toys'
+  yield* toybox(stage)
   inRoom(stage, 42.6, 18, PI - 0.7, robot)
   inRoom(stage, 17.4, 24, PI - 0.4, dollhouse)
   inRoom(stage, 72.4, 9, PI / 2 + 0.3, teddy, 1.5)
@@ -2457,4 +2480,25 @@ export function* room(stage: Stage): Generator<string, void> {
   light(56, 16, -46, 30, 1)
   light(56, 14, 14, 30, 1)
   light(24, 16, 14, 30, 0.9)
+  // Every bulb of the tree falls on the mat in its own colour.
+  const HUES = [
+    '#ffd9a0',
+    '#ffb0a0',
+    '#ffe6b0',
+    '#bfe6ff',
+    '#ffd9a0',
+    '#c8ffc0',
+  ]
+  for (let s = 28, k = 0; s < 124; s += 9, k++)
+    for (const side of [-1, 1]) {
+      const at = stage.onRoad(s, side * 6.5)
+      stage.lamps.add(
+        at.x,
+        F + 12,
+        at.z,
+        HUES[(k + (side > 0 ? 3 : 0)) % 6],
+        15,
+        1.15,
+      )
+    }
 }

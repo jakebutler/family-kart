@@ -2,9 +2,9 @@
 import type * as T from 'three'
 import {
   type Actor,
-  actor,
   type Cast,
-  castRoles,
+  actorSteps,
+  castSteps,
   part,
   type Role,
 } from '../../cast'
@@ -12,7 +12,8 @@ import { sampleAt } from '../../course'
 import { type Bag, hash, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball } from '../../shapes'
-import type { Site, Stage } from '../../stage'
+import type { Steps } from '../../steps'
+import type { Stage } from '../../stage'
 import type { Frame } from '../../theme'
 import {
   band,
@@ -52,7 +53,8 @@ import {
   rollers,
 } from './machines'
 import { TOWER } from './models'
-import { chew, LIPS, packerRig } from './packer'
+import { chew, grip, jaw, LIPS, packerRig } from './packer'
+import { run, works } from './throat'
 import { patches } from './patches'
 import { ORANGE, RED, WHITE } from './place'
 import { mallet, MALLETS } from './play'
@@ -61,6 +63,7 @@ import { drifts, frames, SNOWY } from './snow'
 import { pressOf, sinceDinner } from './squash'
 import { HOUSE_AT, lot, TOWER_AT } from './street'
 import { floorAt, roadSite } from './sweep'
+import { chase } from './mural'
 import { tankWater } from './waters'
 import { HUB, MACHINE, truck } from './works'
 
@@ -287,17 +290,17 @@ function line(stage: Stage, s0: number, s1: number, lat: number, up: number) {
   }
 }
 
-export function cast(stage: Stage, phone: boolean): Cast {
+export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   const { track, land } = stage
   const mine: { a: Actor; play(f: Frame, o: T.Object3D): boolean | void }[] = []
-  const stand = (
+  const stand = function* (
     make: (far: boolean) => T.Group,
     radius: number,
     at: { x: number; y: number; z: number; yaw: number },
     play: (f: Frame, o: T.Object3D) => boolean | void,
     reach?: number,
-  ) => {
-    const a = { ...actor(make, phone, radius), reach }
+  ): Steps<void> {
+    const a = { ...(yield* actorSteps(make, phone, radius)), reach }
     a.rig.root.position.set(at.x, at.y, at.z)
     a.rig.root.rotation.y = -at.yaw
     a.at.set(at.x, at.y, at.z)
@@ -311,7 +314,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
   const fast = line(stage, e0, e1, 7.3, 0.06)
   const slow = line(stage, e0, e1, -7.3, 0.06)
   const long = e1 - e0
-  stand(
+  yield* stand(
     arrows,
     70,
     hall,
@@ -325,7 +328,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     70,
   )
   const hooks = line(stage, 206, 326, -11.5, 4.7)
-  stand(
+  yield* stand(
     chain,
     70,
     hall,
@@ -339,7 +342,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     },
     60,
   )
-  stand(
+  yield* stand(
     rollers,
     24,
     { ...well, yaw: 0 },
@@ -358,7 +361,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     },
     90,
   )
-  stand(
+  yield* stand(
     packerRig,
     15,
     roadSite(stage, LIPS),
@@ -368,12 +371,37 @@ export function cast(stage: Stage, phone: boolean): Cast {
     },
     130,
   )
+  // Its halves, one by one, so that a lens can do without them.
+  for (const e of [-1, 1])
+    yield* stand(
+      jaw(e),
+      3,
+      roadSite(stage, LIPS),
+      (f, o) => {
+        const { bite } = pressOf(track)
+        const [x, y] = grip(o, e, bite, f.t)
+        const p = roadSite(stage, LIPS + bite.deep, x, y)
+        o.position.set(p.x, p.y, p.z)
+        o.rotation.y = -p.yaw
+      },
+      110,
+    )
+
+  yield* stand(
+    works,
+    14,
+    roadSite(stage, LIPS),
+    (f, o) => {
+      run(o, f.t, f.boarded?.(0) ?? Infinity, pressOf(track).hungry)
+    },
+    110,
+  )
 
   // ---- The xylophone
-  MALLETS.forEach(({ s, side, color }, i) => {
+  for (const [i, { s, side, color }] of MALLETS.entries()) {
     const p = sampleAt(track, s)
     const lat = side * ((side < 0 ? p.leftW : p.rightW) + 0.5)
-    stand(
+    yield* stand(
       mallet(color),
       6,
       roadSite(stage, s, lat, floorAt(p, lat) + 0.6),
@@ -389,11 +417,11 @@ export function cast(stage: Stage, phone: boolean): Cast {
       },
       150,
     )
-  })
+  }
 
   // ---- The juicer
   const press = roadSite(stage, PRESS.s, 0, PRESS.up)
-  stand(reamer, 24, press, (f, o) => {
+  yield* stand(reamer, 24, press, (f, o) => {
     part(o, 'reamer').rotation.y = f.t * 2.4
     // It hangs high, comes down on whoever rolls in, and bounces back up.
     const { near, since } = pressOf(track)
@@ -410,7 +438,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     )
   })
 
-  stand(
+  yield* stand(
     huggers,
     12,
     roadSite(stage, PRESS.s),
@@ -429,7 +457,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
   // The glass fills up kart by kart, and the last ones make it run over.
   let level = 0.4
   let over = 0
-  stand(
+  yield* stand(
     brew,
     14,
     stage.site(GLASS.s, GLASS.lat),
@@ -448,7 +476,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
 
   // ---- The town
   const top = lot(stage, TOWER_AT.s, TOWER_AT.lat)
-  stand(
+  yield* stand(
     crown,
     8,
     { ...top, y: top.y + TOWER.high + TOWER.r * 0.86 },
@@ -463,7 +491,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
   )
   const house = lot(stage, HOUSE_AT.s, HOUSE_AT.lat)
   const [d, out] = [-4.1, 2.2]
-  stand(
+  yield* stand(
     porch,
     4,
     {
@@ -485,7 +513,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
   const from = TRACK.from + 14
   const span = TRACK.to - from + WAGON * 2
   const cycle = Math.max(span, WAGON * WAGONS + 60)
-  stand(
+  yield* stand(
     train,
     150,
     { x: t.x, y: t.y + 0.2, z: t.z, yaw: Math.PI / 2 },
@@ -512,7 +540,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     [-1.9, -1, 15, 0.45],
   ] as const) {
     const total = z1 - z0
-    stand(
+    yield* stand(
       lorry,
       6,
       { x: x + lane, y: 0, z: 0, yaw: 0 },
@@ -537,7 +565,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
 
   // ---- The grove
   const middle = roadSite(stage, 968)
-  stand(geese, 20, { ...middle, y: 26, yaw: 0 }, (f, o) => {
+  yield* stand(geese, 20, { ...middle, y: 26, yaw: 0 }, (f, o) => {
     const a = f.t * 0.2
     o.position.set(
       middle.x + Math.cos(a) * 40,
@@ -554,7 +582,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
   const base = MACHINES.map(([s, lat]) => stage.site(s, lat))
   const mill = roadSite(stage, PUMP.s, PUMP.lat, 0.3)
   const speed = { a: 0 }
-  stand(blades, 170, { ...middle, y: 0, yaw: 0 }, (f, o) => {
+  yield* stand(blades, 170, { ...middle, y: 0, yaw: 0 }, (f, o) => {
     speed.a += f.dt * (f.lap >= 3 ? 11 : 1.2)
     base.forEach((m, i) => {
       const head = part(o, `head${i}`)
@@ -574,11 +602,21 @@ export function cast(stage: Stage, phone: boolean): Cast {
     heaters.filter((q) => q.s < 965),
     heaters.filter((q) => q.s >= 965),
   ].map(fires)
+  yield 'fires'
   const water = tankWater(track)
+  yield 'tank'
+  const lights = chase(stage)
+  yield 'chase'
 
   for (const [a, b] of SNOWY) {
     const at = { ...roadSite(stage, (a + b) / 2), yaw: 0 }
-    stand(drifts(stage, a, b, at), (b - a) / 2 + 8, at, (f) => f.lap >= 3, 170)
+    yield* stand(
+      drifts(stage, a, b, at),
+      (b - a) / 2 + 8,
+      at,
+      (f) => f.lap >= 3,
+      170,
+    )
   }
 
   // Golden arrows lie in frames of old sleepers, in earth that karts laid bare.
@@ -589,14 +627,18 @@ export function cast(stage: Stage, phone: boolean): Cast {
     const at = { ...roadSite(stage, mid), yaw: 0 }
     const here = (f: Frame) =>
       f.lap >= lap && f.lap <= (list[0].lap1 ?? Infinity)
-    stand(frames(stage, list, at), 150, at, here, 190)
+    yield* stand(frames(stage, list, at), 150, at, here, 190)
   }
 
   const ground = patches(stage, phone)
-  return castRoles(track, phone, roles, {
-    actors: [...mine, ...ground].map((m) => m.a).concat(water, flames),
+  yield 'ground'
+  return yield* castSteps(track, phone, roles, {
+    actors: [...mine, ...ground]
+      .map((m) => m.a)
+      .concat(water, flames, ...lights),
     play(f) {
       water.live = true
+      for (const l of lights) l.live = true
       for (const a of flames) a.live = f.lap >= 3
       for (const m of ground) m.a.live = m.play(f)
       for (const m of mine) {

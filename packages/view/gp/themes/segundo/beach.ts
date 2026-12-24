@@ -337,13 +337,14 @@ function surfRamp(stage: Stage) {
   const { s0, s1, lat0, lat1, rise } = stage.track.decks[0]
   const lat = (lat0 + lat1) / 2
   const high = rise.at(-1)![1]
+  const half = (lat1 - lat0) / 2
   stage.stand(across(stage, s1, lat), (b, far) => {
     b.kind = KIND.sand
     // Sand banked up under it.
     for (let i = 0; i < 5; i++)
       b.lump(
         '#dcc186',
-        (i / 4 - 0.5) * 5.4,
+        (i / 4 - 0.5) * (half * 2 + 0.4),
         high * 0.2,
         0.8,
         1.2,
@@ -351,7 +352,8 @@ function surfRamp(stage: Stage) {
         1.1,
         i,
       )
-    for (const x of [-2.7, 2.7]) b.lump('#e3ca90', x, 0, 3.4, 0.9, 0.7, 4, 3)
+    for (const o of [-1, 1])
+      b.lump('#e3ca90', o * (half + 0.5), 0, 3.4, 0.9, 0.7, 4, 3)
     b.kind = KIND.gloss
     // Noses of the boards stick out over the end.
     for (let i = 0; i < 5; i++) {
@@ -366,7 +368,7 @@ function surfRamp(stage: Stage) {
         ],
         far ? 6 : 14,
         (_, a) => (Math.abs(Math.cos(a)) < 0.26 ? '#fffaf0' : hue(i)),
-        (i - 2) * 1,
+        (i - 2) * half * 0.4,
       )
       b.rework(from, (v) => v.setY(v.y + high - 0.06))
     }
@@ -1596,6 +1598,7 @@ export function* beach(stage: Stage) {
   pier(stage)
   yield 'pier'
   offshore(stage)
+  yield 'boats'
   trail(
     stage,
     [

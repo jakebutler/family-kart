@@ -7,7 +7,7 @@ const MOODS = ['sleep', 'stir', 'awake'] as const
 /** A battle as a phone needs it that draws its own picture. */
 export type BattleView = {
   /** Index of the arena, clock, sudden, ring, slide, pattern. */
-  n: [number, number, number, number, number, number]
+  n: [number, number, number, number, number, number, number?]
   /** Balloons, pops, tick when out, has left, room, grudge. For each seat. */
   d: [number, number, number, number, number, number][]
   /** Sliding walls that are not where they began: index and how far. */
@@ -52,8 +52,9 @@ export function radarOf(race: Race): RadarView | null {
   }
 }
 
+const LEVELS = ['easy', 'normal', 'hard'] as const
 /** A flap has stopped swinging after this. */
-const SWING = 90
+const SWING = 240
 
 export function packBattle(st: BattleState, tick: number): BattleView {
   const v: BattleView = {
@@ -64,6 +65,7 @@ export function packBattle(st: BattleState, tick: number): BattleView {
       Math.round(st.ring * 100) / 100,
       st.slide,
       st.pattern,
+      LEVELS.indexOf(st.level),
     ],
     d: st.drivers.map((d) => [
       d.balloons,
@@ -122,7 +124,7 @@ export function openBattle(
   tick: number,
   slides: number[] = [],
 ): BattleState {
-  const [arena, clock, sudden, ring, slide, pattern] = v.n
+  const [arena, clock, sudden, ring, slide, pattern, level] = v.n
   const out: Record<number, number> = {}
   for (const i of slides) out[i] = 0
   for (const [i, u] of v.o ?? []) out[i] = u
@@ -167,7 +169,7 @@ export function openBattle(
     ring,
     winners: v.w ?? [],
     hits: [],
-    level: 'normal',
+    level: LEVELS[level ?? 1] ?? 'normal',
   }
 }
 

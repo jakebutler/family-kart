@@ -300,7 +300,7 @@ export class Signs {
     for (let i = 0; i < this.idx.length; i += 6) {
       const k = this.idx[i] * 3
       const bits =
-        seenFrom?.(this.pos[k], this.pos[k + 1], this.pos[k + 2]) ?? 0
+        seenFrom?.(this.pos[k], this.pos[k + 1], this.pos[k + 2]) ?? -1
       let list = parts.get(bits)
       if (!list) parts.set(bits, (list = []))
       for (let j = 0; j < 6; j++) list.push(this.idx[i + j])

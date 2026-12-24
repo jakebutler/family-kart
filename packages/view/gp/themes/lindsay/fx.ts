@@ -8,11 +8,12 @@ import { MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
 import type { FxKit, ThemeFx } from '../../theme'
 import { pots } from './grove'
-import { FORK, JUICER, RUN } from './place'
+import { FORK, JUICER, PACKER, RUN } from './place'
 import { whistles } from './packer'
 import { inTune, NOTES, noteAt } from './play'
 import { PRESS } from './squeezer'
 import { pressOf, sinceDinner, watch } from './squash'
+import { VENTS } from './throat'
 
 const PETAL: MoteSpec = {
   kind: MOTE.petal,
@@ -22,6 +23,17 @@ const PETAL: MoteSpec = {
   fall: 0.55,
   drag: 0.9,
 }
+/** Dry leaves that sail down between the rows. */
+const FALLING = ['#8fae3a', '#d9a23a', '#6f9a35', '#c97b2e'].map(
+  (color): MoteSpec => ({
+    kind: MOTE.leaf,
+    color,
+    size: 0.1,
+    life: 5,
+    fall: 0.6,
+    drag: 0.9,
+  }),
+)
 const LEAVES = ['#5fae3e', '#86c94f', '#3f8a35'].map((color): MoteSpec => ({
   kind: MOTE.chip,
   color,
@@ -131,6 +143,17 @@ export function fx(kit: FxKit): ThemeFx {
   const press = sampleAt(track, PRESS.s)
   const exit = sampleAt(track, JUICER + 6)
   const pipes = whistles(kit)
+  const vents = VENTS.map(([q, lat, up]) => {
+    const p = sampleAt(track, PACKER + q)
+    const e = Math.sign(lat)
+    return {
+      x: p.x - p.nx * lat,
+      y: p.y + up,
+      z: p.z - p.nz * lat,
+      dx: p.nx * e,
+      dz: p.nz * e,
+    }
+  })
   const heaters = pots().map(({ s, lat }) => {
     const p = sampleAt(track, s)
     return { x: p.x - p.nx * lat, y: p.y - p.ny * lat, z: p.z - p.nz * lat }
@@ -285,6 +308,20 @@ export function fx(kit: FxKit): ThemeFx {
         }
         note[i] = n
       })
+      // ---- Inside the Packer steam hisses out of the walls in turn
+      if (karts.some((k) => k.wrapS > PACKER - 26 && k.wrapS < PACKER + 12))
+        vents.forEach((v, i) => {
+          if (Math.sin(f.t * 2.1 + i * 1.7) > 0.45 && chance(26 * rate, f.dt))
+            motes.add(
+              STEAM,
+              v.x,
+              v.y,
+              v.z,
+              v.dx * (2.4 + Math.random() * 1.6) + some(0.4),
+              0.7 + Math.random() * 0.6,
+              v.dz * (2.4 + Math.random() * 1.6) + some(0.4),
+            )
+        })
       // ---- The juicer
       const out = watch(track, karts, f.dt, f.t)
       const p = pressOf(track)
@@ -345,6 +382,16 @@ export function fx(kit: FxKit): ThemeFx {
             )
           continue
         }
+        if (field && chance(9 * rate, f.dt))
+          motes.add(
+            FALLING[Math.floor(Math.random() * 4)],
+            x,
+            k.y + 2.6 + Math.random() * 3.4,
+            z,
+            0.7 + some(0.8),
+            -0.2,
+            some(0.9),
+          )
         if (f.lap === 1 && chance((field ? 16 : 9) * rate, f.dt))
           motes.add(
             PETAL,

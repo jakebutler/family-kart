@@ -37,6 +37,8 @@ export const PACKER = 342
 export const RUN = { s0: 348, s1: 786 }
 /** Three chutes side by side. */
 export const FORK = { s0: 566, s1: 632 }
+/** Where the forklift goes to and fro, just inside the packing house. */
+export const FORKLIFT = { s: 176, lat: -4.4, wide: 7.6 }
 /** The guard between the express belt and the others. */
 export const GUARD = { s0: 226, s1: 304 }
 /** Its stamps, station and lateral: by turns right and left, so one can pass. */
@@ -235,6 +237,8 @@ export const AISLE = 8.6
 /** Where the first tractor crosses. */
 export const TRACTOR = 902
 export const TREES = plantTrees()
+/** The oldest tree of the valley, in the middle of the farmyard. */
+export const FIRST_TREE = { s: 976, lat: 0 }
 
 const BLOCKS: GpBlock[] = [
   { ...GUARD, lat0: 2.9, lat1: 3.9, look: 'guard' },
@@ -243,6 +247,13 @@ const BLOCKS: GpBlock[] = [
   { s0: FORK.s0, s1: FORK.s1, lat0: 3.7, lat1: 4.9, look: 'divider' },
   { ...POND, look: 'pond' },
   { ...PLAZA, lat0: -3.4, lat1: 3.4, look: 'fountain' },
+  {
+    s0: FIRST_TREE.s - 3.4,
+    s1: FIRST_TREE.s + 3.4,
+    lat0: -1.5,
+    lat1: 1.5,
+    look: 'trunk',
+  },
   ...TREES.map(({ s, lat }) => ({
     s0: s - 3,
     s1: s + 3,
@@ -435,8 +446,11 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'forklift',
     cheer: 'Beep beep!',
     ouch: 'Mind the forks!',
-    s: 176,
-    wide: 13,
+    // It keeps to a painted lane. The inside of the bend is always free, and
+    // an arrow on the floor shows the way there.
+    s: FORKLIFT.s,
+    lat: FORKLIFT.lat,
+    wide: FORKLIFT.wide,
     r: 1.3,
     len: 3.4,
     every: 9,
@@ -740,7 +754,7 @@ export const lindsayCourse = buildPlan({
     updrafts: [],
     rings: [],
     pads: [
-      pad(168, -5, 2.2),
+      pad(168, 5.6, 2.2),
       pad(572, -9.6, 3),
       pad(588, -10.6, 3),
       pad(604, -10.6, 3),
