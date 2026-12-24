@@ -503,8 +503,10 @@ export class Drive {
     const def = this.from.ground?.()
     if (!battle || !def) return
     if (def.cat && battle.cat.mood === 'sleep') {
-      stage.hold('snore', { at: def.cat, strength: 1.2 })
-      stage.hold('purr', { at: def.cat, strength: 0.8 })
+      // A few snores, then a while of only purring.
+      if (this.last % 21 < 9)
+        stage.hold('snore', { at: def.cat, strength: 1.1 })
+      else stage.hold('purr', { at: def.cat, strength: 0.9 })
     }
     if (battle.slide >= 0) stage.hold('wallSlide', { strength: 0.6 })
     for (const { seat, x, z, yaw } of stage.ears) {

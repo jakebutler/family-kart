@@ -173,6 +173,8 @@ export class Stage {
     // over would be four times as loud.
     const since = start - (this.recent.get(name) ?? -9)
     if (Math.abs(since) < 0.07) gain *= 0.6
+    gain *= this.familiar(name, now)
+    if (this.mixer.solemn && !recipe.duck) gain *= 0.6
     const weight = gain * 10 ** (recipe.loud / 20) * (recipe.duck ? 3 : 1)
     if (this.voices.size >= VOICES && !this.yield(weight)) return
     this.recent.set(key, start)
@@ -205,6 +207,17 @@ export class Stage {
         1 - (1 - recipe.duck) * strength,
         Math.min(1.8, recipe.seconds * 0.4),
       )
+  }
+
+  private heard = new Map<SoundName, { n: number; at: number }>()
+  /** The tenth coin in a row needs to say less than the first. */
+  private familiar(name: SoundName, now: number) {
+    const had = this.heard.get(name) ?? { n: 0, at: now }
+    const n = had.n * Math.exp((had.at - now) / 12)
+    had.n = n + 1
+    had.at = now
+    this.heard.set(name, had)
+    return Math.max(0.55, 1 - 0.07 * n)
   }
 
   /** Too much at once: the least of all goes, if it is less than this. */
@@ -250,7 +263,7 @@ export class Stage {
       gain.gain.value = 0
       const pan = ctx.createStereoPanner()
       pan.pan.value = Math.min(1, Math.max(-1, spot.pan))
-      const out = spot.strip.effects
+      const out = spot.strip.loops
       source.connect(gain).connect(pan).connect(out)
       // Two of the same must not run in step.
       source.start(now, Math.random() * buffer.duration)
@@ -279,9 +292,9 @@ export class Stage {
       loop.side = spot.pan
       loop.pan.pan.setTargetAtTime(spot.pan, now, 0.06)
     }
-    if (spot.strip.effects !== loop.out) {
+    if (spot.strip.loops !== loop.out) {
       loop.pan.disconnect()
-      loop.out = spot.strip.effects
+      loop.out = spot.strip.loops
       loop.pan.connect(loop.out)
     }
   }

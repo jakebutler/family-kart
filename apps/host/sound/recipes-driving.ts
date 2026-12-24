@@ -635,11 +635,12 @@ export const driving = {
   },
   trickLand: {
     seconds: 1.1,
-    loud: 0,
+    loud: -1,
     stereo: true,
     tuned: true,
+    takes: 3,
     duck: 0.8,
-    make: (t) => {
+    make: (t, i) => {
       thump(t, { hz: 62, amp: 1, fall: 0.1 })
       whoosh(t, {
         at: 0.02,
@@ -650,7 +651,8 @@ export const driving = {
         peak: 0.12,
         pan: [-0.4, 0.4],
       })
-      glitter(t, { at: 0.03, len: 0.28, n: 6, from: 79, rise: 6, amp: 0.5 })
+      const from = [79, 76, 72][i]
+      glitter(t, { at: 0.03, len: 0.28, n: 6, from, rise: 6, amp: 0.5 })
       t.noise({ hz: [260, 140], pass: 'low', len: 0.8, amp: 0.9, decay: 0.2 })
       t.drive(1.4)
     },
@@ -660,9 +662,15 @@ export const driving = {
     loud: -1,
     stereo: true,
     tuned: true,
+    takes: 3,
     duck: 0.7,
-    make: (t) => {
-      for (const [i, m] of [67, 72, 76, 79, 84].entries()) {
+    make: (t, take) => {
+      const tune = [
+        [67, 72, 76, 79, 84],
+        [72, 76, 79, 76, 84],
+        [79, 76, 72, 79, 84],
+      ][take]
+      for (const [i, m] of tune.entries()) {
         solo(t, 'marimba', m, { at: i * 0.055, amp: 0.6, pan: i * 0.3 - 0.6 })
         solo(t, 'glock', m + 12, {
           at: i * 0.055,
@@ -697,6 +705,7 @@ export const driving = {
     seconds: 0.95,
     loud: -3,
     stereo: true,
+    takes: 2,
     make: (t) => {
       whoosh(t, {
         len: 0.9,
@@ -811,6 +820,7 @@ export const driving = {
     seconds: 1,
     loud: -4,
     tuned: true,
+    takes: 3,
     stereo: true,
     duck: 0.8,
     make: (t) => {
