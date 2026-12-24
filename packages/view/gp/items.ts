@@ -853,6 +853,61 @@ export const hoopShape = (fine: boolean, treat = false) =>
   pair(treat ? 'treat' : 'hoop', fine, (c) => hoop(c, treat))
 export const parcelShapes = (fine: boolean) =>
   WRAPS.map((w, i) => pair(`parcel${i}`, fine, (c) => parcel(c, w)))
+/** Torn paper that still wants to be round, and a curl of ribbon. */
+export const scrapShapes = (fine: boolean): [paper: Pair, curl: Pair][] =>
+  WRAPS.map(([main, print, how, ribbon], i) => [
+    pair(`torn${i}`, fine, (c) =>
+      c.as(MAT.paper, 0.6, 0, how).loft(
+        (_u, _a) => split(main, print, -1),
+        Array.from({ length: 6 }, (_, k) =>
+          Array.from({ length: 7 }, (_, j): Triple => {
+            const a = (k / 5 - 0.5) * 1.9
+            const torn = 0.035 * wave(k * 7.3 + j * 5.1 + i)
+            const edge = j === 0 || j === 6 || k === 0 || k === 5 ? torn : 0
+            return [
+              (j / 6 - 0.5) * 0.52 + edge,
+              0.24 * (1 - Math.cos(a)) + edge,
+              0.24 * wave(a) + edge,
+            ]
+          }),
+        ),
+      ),
+    ),
+    pair(`curl${i}`, fine, (c) =>
+      c.as(MAT.cloth, 0.9).skin(
+        ribbon,
+        Array.from({ length: 26 }, (_, k): Rib => {
+          const a = (k / 25) * TAU * 2.4
+          return [
+            k * 0.02 - 0.25,
+            0.09 * Math.cos(a),
+            0.09 * wave(a),
+            0.05,
+            0.006,
+          ]
+        }),
+        { across: [1, 0, 0], steps: 30, sides: 6, straight: true },
+      ),
+    ),
+  ])
+/** A splinter of the glass box. */
+export const shardShape = (fine: boolean) =>
+  pair('shard', fine, (c) =>
+    c.as(MAT.glass, 1).crisp.lathe(
+      '#ffffff',
+      0,
+      0,
+      0,
+      [
+        [0, -0.05],
+        [0.2, -0.035],
+        [0.22, 0.03],
+        [0, 0.05],
+      ],
+      { y: 0.4 },
+      5,
+    ),
+  )
 /** A crate of planks, nailed at its corners. */
 export const crateShape = (fine: boolean, r: number, tall: number) =>
   pair(`crate${r}/${tall}`, fine, (c) => {
