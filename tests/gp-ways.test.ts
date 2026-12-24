@@ -192,8 +192,9 @@ describe('a cannon', () => {
       let far = k.wrapS
       const events = drive(race, 420, { gas: true, steer }, () => {
         if (k.wrapS > SHOT.s1 + 5) return
-        // It climbs, and its place on the lap only ever grows.
-        expect(k.wrapS).toBeGreaterThanOrEqual(far - 0.05)
+        // It climbs, and its place on the lap only ever grows, but for the
+        // few centimetres by which the barrel pulls it to the middle.
+        expect(k.wrapS).toBeGreaterThanOrEqual(far - 0.1)
         far = k.wrapS
       })
       expect(kinds(events)).toContain('launch')

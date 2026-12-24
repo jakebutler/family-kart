@@ -910,6 +910,9 @@ export function applyWalls(
   let vLat = k.vx * rx + k.vz * rz
   const closing = side < 0 ? -vLat : vLat
   const speed = speedXZ(k)
+  // Along a wall a kart lines up with the way it is going. With steering help
+  // that is always onward: lined up backwards, a child would never turn round.
+  const helped = !!gp.assists?.[k.seat]
   if (closing > 0.2) {
     const impact = Math.min(1, closing / Math.max(6, speed))
     vLat =
@@ -920,12 +923,12 @@ export function applyWalls(
     if (closing < 4) loss *= 0.28
     loss *= 1 - 0.04 * (k.stats.mass - 1)
     if (gp.wallSoft?.[k.seat]) loss *= tune.wallSoftMul
-    if (gp.assists?.[k.seat]) loss *= HELP_WALL
+    if (helped) loss *= HELP_WALL
     vAlong *= 1 - loss
     vAlong *= tune.wallSlideKeep + (1 - tune.wallSlideKeep) * (1 - impact)
     k.vx = tx * vAlong + rx * vLat
     k.vz = tz * vAlong + rz * vLat
-    const want = vAlong >= -0.4 ? sm.yaw : wrapPi(sm.yaw + Math.PI)
+    const want = helped || vAlong >= -0.4 ? sm.yaw : wrapPi(sm.yaw + Math.PI)
     k.yaw = wrapPi(
       k.yaw + wrapPi(want - k.yaw) * tune.wallAlign * (0.4 + 0.6 * impact),
     )
@@ -940,7 +943,7 @@ export function applyWalls(
     k.vz = tz * vAlong + rz * vLat
   }
   if (speedXZ(k) < 2.4 && driveGas[k.seat] && k.mode !== 'spin') {
-    const dir = vAlong >= -0.2 ? 1 : -1
+    const dir = helped || vAlong >= -0.2 ? 1 : -1
     const slide = Math.max(Math.abs(vAlong), 5.8)
     k.vx = tx * dir * slide
     k.vz = tz * dir * slide
@@ -1115,7 +1118,7 @@ function stepFlight(
   const power = Math.max(0.3, Math.min(1.15, (v - 9) / (cruise * 0.92 - 9)))
   let want = (-2.1 * tune.glideSink) / quality
   if (driveHelp[k.seat]) want *= 0.8
-  const pace = cruise * (k.boostTicks > 0 ? k.boostMul : 1)
+  const pace = cruise * tailOf(k) * (k.boostTicks > 0 ? k.boostMul : 1)
   // Speed won in a dive bleeds off slowly, so it can be carried to the next ring.
   let next = v + (pace - v) * (v > pace ? 0.38 : 0.8) * DT
   if (pitch > 0) {
