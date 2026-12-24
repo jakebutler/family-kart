@@ -65,7 +65,8 @@ export function heap(
       for (let j = -d; j <= d + 0.01; j += step) {
         const out = Math.hypot(i / (w + 0.01), j / (d + 0.01))
         // Only the skin of the heap shows.
-        if (out > 1.02 || out < k - step * 1.6 / Math.max(wide, deep)) continue
+        if (out > 1.02 || out < k - (step * 1.6) / Math.max(wide, deep))
+          continue
         seed += 1.7
         fruit(
           b,

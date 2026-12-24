@@ -97,7 +97,17 @@ function frames(stage: Stage) {
         for (const x of [-2.8, 2.8])
           for (const z of [-2.8, 2.8]) {
             b.glow = 0.9
-            ball(b, i % 2 ? '#ff7a2a' : YOLK, lat + x, 0.55, z, 0.24, undefined, 8, 5)
+            ball(
+              b,
+              i % 2 ? '#ff7a2a' : YOLK,
+              lat + x,
+              0.55,
+              z,
+              0.24,
+              undefined,
+              8,
+              5,
+            )
             b.glow = 0
           }
       }
@@ -130,7 +140,17 @@ function lips(stage: Stage) {
       b.box(INK, x, 4, 0.1, 2.1, 0.6, 0.24)
       b.glow = 1
       for (const e of [-1, 1])
-        ball(b, '#ff3b2a', x + e * 0.66, 4, 0.28, 0.36, undefined, far ? 5 : 10, far ? 3 : 6)
+        ball(
+          b,
+          '#ff3b2a',
+          x + e * 0.66,
+          4,
+          0.28,
+          0.36,
+          undefined,
+          far ? 5 : 10,
+          far ? 3 : 6,
+        )
       b.glow = 0
     }
   })
@@ -206,7 +226,11 @@ function* below(stage: Stage) {
     for (let z = z0; z < z1; z += 6) {
       const rows = [z, z + 6].map((q) => {
         const top =
-          Math.max(land.height(mid - 3, q), land.height(mid + 3, q), land.height(mid, q)) + up
+          Math.max(
+            land.height(mid - 3, q),
+            land.height(mid + 3, q),
+            land.height(mid, q),
+          ) + up
         return lats.map((l) => [mid + l, top, q] as const)
       })
       const s = land.nearest(mid, z).p.s
@@ -214,9 +238,12 @@ function* below(stage: Stage) {
         b.kind = kind
         for (let k = 0; k + 1 < lats.length; k++) {
           const c = tone(k, Math.floor(z / 6))
-          const v = [rows[1][k], rows[1][k + 1], rows[0][k], rows[0][k + 1]].map(
-            (o) => b.vert(...o, tint(c)),
-          )
+          const v = [
+            rows[1][k],
+            rows[1][k + 1],
+            rows[0][k],
+            rows[0][k + 1],
+          ].map((o) => b.vert(...o, tint(c)))
           b.quad(v[0], v[1], v[2], v[3])
         }
         b.kind = KIND.plain
@@ -227,11 +254,7 @@ function* below(stage: Stage) {
     x,
     [-4.6, -3.8, -0.12, 0.12, 3.8, 4.6],
     (k, i) =>
-      k === 0 || k === 4
-        ? '#d8c08a'
-        : k === 2 && i % 2
-          ? '#ffd257'
-          : '#6a6e78',
+      k === 0 || k === 4 ? '#d8c08a' : k === 2 && i % 2 ? '#ffd257' : '#6a6e78',
     KIND.road,
     0.22,
   )
@@ -293,15 +316,19 @@ export function* hayBounce(stage: Stage) {
     [1240, 13],
   ]) {
     const at = roadSite(stage, s, lat, 1)
-    stage.stand({ ...at, yaw: at.yaw - Math.sign(lat) * 1.2 }, (b, far) => {
-      folk(b, far, {
-        seed: s,
-        skin: '#e6c35c',
-        hat: ['#8a5a36', RUST, GREEN, ORANGE][s % 4],
-        pose: 'cheer',
-        hop: 0.2,
-      })
-    }, 1.5)
+    stage.stand(
+      { ...at, yaw: at.yaw - Math.sign(lat) * 1.2 },
+      (b, far) => {
+        folk(b, far, {
+          seed: s,
+          skin: '#e6c35c',
+          hat: ['#8a5a36', RUST, GREEN, ORANGE][s % 4],
+          pose: 'cheer',
+          hop: 0.2,
+        })
+      },
+      1.5,
+    )
   }
   stage.letter(roadSite(stage, 1166), 'HAY BOUNCE', 7.2, 0.4, 13, 2.4, {
     back: '#c8502f',
@@ -313,13 +340,35 @@ export function* hayBounce(stage: Stage) {
     b.kind = KIND.straw
     for (const e of [-1, 1])
       for (let y = 0; y < 5; y++)
-        b.box(pickOf(STRAW, y + e), e * (11.6 - y * 0.1), 0.6 + y * 1.3, 0, 2.6, 1.26, 2.4)
+        b.box(
+          pickOf(STRAW, y + e),
+          e * (11.6 - y * 0.1),
+          0.6 + y * 1.3,
+          0,
+          2.6,
+          1.26,
+          2.4,
+        )
     b.kind = KIND.wood
     b.box('#8a5a36', 0, 8.6, 0, 24, 0.5, 0.6)
     b.box('#8a5a36', 0, 5.8, 0, 22, 0.4, 0.4)
     b.kind = KIND.plain
   })
   stage.notice(1152, -13, 'NO NAPPING ON THE HAY', 7.4, 1.6, 'warn', 3.6)
-  stage.stand(stage.site(1160, 19), (b, far) => car(b, far, RED, 'pickup'), 1.2, 0.6)
-  sweep(stage, 1174, 1244, () => [[-0.3, 0.04], [0.3, 0.04]], (s) => (Math.floor(s / 2) % 3 ? null : CREAM))
+  stage.stand(
+    stage.site(1160, 19),
+    (b, far) => car(b, far, RED, 'pickup'),
+    1.2,
+    0.6,
+  )
+  sweep(
+    stage,
+    1174,
+    1244,
+    () => [
+      [-0.3, 0.04],
+      [0.3, 0.04],
+    ],
+    (s) => (Math.floor(s / 2) % 3 ? null : CREAM),
+  )
 }

@@ -1,0 +1,292 @@
+// Dust, juice, steam, frost and blossom.
+import type { GpKart } from '../../../../gp/types'
+import { inBall } from '../../../../gp/rides/ball'
+import { sampleAt } from '../../course'
+import { fountain } from '../../effects'
+import { puff, STEAM } from '../../motes'
+import { MOTE, type MoteSpec } from '../../particles'
+import { SHELL } from '../../shells'
+import type { FxKit, ThemeFx } from '../../theme'
+import { JUICER, RUN } from './place'
+import { PRESS } from './squeezer'
+import { pressOf, watch } from './squash'
+
+const PETAL: MoteSpec = {
+  kind: MOTE.chip,
+  color: '#fff4f0',
+  size: 0.09,
+  life: 5,
+  fall: 0.55,
+  drag: 0.9,
+}
+const LEAVES = ['#5fae3e', '#86c94f', '#3f8a35'].map((color): MoteSpec => ({
+  kind: MOTE.chip,
+  color,
+  size: 0.2,
+  life: 1.8,
+  fall: 4,
+  drag: 1.8,
+}))
+const STICKERS = ['#ffffff', '#e5382f', '#2f86c9'].map((color): MoteSpec => ({
+  kind: MOTE.chip,
+  color,
+  size: 0.16,
+  life: 1.4,
+  fall: 6,
+  drag: 1.4,
+}))
+const DUST_LIGHT = {
+  ...puff('#ffdf9e', 1.7, 3.2, 0.13),
+  grow: 1.4,
+  fall: -0.1,
+  drag: 0.8,
+}
+const BREATH = { ...puff('#eaf4ff', 0.13, 0.7, 0.3), grow: 0.7, fall: -0.4 }
+const SMUDGE = {
+  ...puff('#8a7f96', 0.7, 3, 0.2),
+  grow: 1.8,
+  fall: -1.1,
+  drag: 0.7,
+}
+const DROPS: MoteSpec = {
+  kind: MOTE.drop,
+  color: '#e8fbff',
+  size: 0.13,
+  life: 1,
+  fall: 9,
+  drag: 0.4,
+  alpha: 0.9,
+}
+const GUST: MoteSpec = {
+  kind: MOTE.spark,
+  color: '#e6f4ff',
+  size: 0.1,
+  life: 0.7,
+  fall: 0,
+  drag: 0,
+  alpha: 0.7,
+}
+const EARTH = {
+  ...puff('#d9a765', 1.1, 1.1, 0.34),
+  grow: 1.6,
+  fall: 0.4,
+  drag: 1.6,
+}
+const JUICE: MoteSpec = {
+  kind: MOTE.drop,
+  color: '#ffa62e',
+  size: 0.2,
+  life: 1.2,
+  fall: 14,
+  drag: 0.3,
+  alpha: 0.95,
+}
+const PULP: MoteSpec = {
+  kind: MOTE.chip,
+  color: '#ffb23a',
+  size: 0.24,
+  life: 1.4,
+  fall: 11,
+  drag: 0.5,
+}
+const THUD: MoteSpec = { ...puff('#f0dcb4', 0.7, 0.8, 0.5), grow: 2.2 }
+
+/** Zones that are drawn elsewhere: by the road, a machine or a patch. */
+const DRAWN = new Set(['express', 'slow', 'puddle', 'ice', 'mud'])
+
+export function fx(kit: FxKit): ThemeFx {
+  const { track, caps, motes, shells, chance } = kit
+  const rate = caps.phone ? 0.4 : 1
+  const some = (k = 1) => (Math.random() - 0.5) * 2 * k
+  const press = sampleAt(track, PRESS.s)
+  const exit = sampleAt(track, JUICER + 6)
+  const machine = sampleAt(track, RUN.s0)
+  const was: boolean[] = []
+
+  /** WHUMP: steam, leaves and stickers as the halves shut round a kart. */
+  const packed = (k: GpKart) => {
+    motes.burst(THUD, 14 * rate, k.x, k.y + 0.6, k.z, 9, 2)
+    for (const m of LEAVES) motes.burst(m, 5 * rate, k.x, k.y + 3.4, k.z, 6, 6)
+    for (const m of STICKERS) motes.burst(m, 4 * rate, k.x, k.y + 3, k.z, 8, 6)
+    shells.add(SHELL.ring, k.x, k.y + 0.4, k.z, 0, 4, 4, 4, '#ffd98a', 0.8)
+    // Steam shoots out of the pipes on both sides.
+    for (const e of [-1, 1])
+      for (let i = 0; i < 8 * rate; i++)
+        motes.add(
+          STEAM,
+          machine.x - machine.nx * e * 8,
+          machine.y + 5 + Math.random() * 2,
+          machine.z - machine.nz * e * 8,
+          -machine.nx * e * -3 + some(1.5),
+          5 + Math.random() * 4,
+          -machine.nz * e * -3 + some(1.5),
+          0.9,
+        )
+  }
+
+  return {
+    hazard(p, f) {
+      if (p.look === 'spray') {
+        for (let i = 0; i < 3; i++)
+          if (p.active && chance(46 * rate, f.dt)) {
+            const a = f.t * 2.2 + (i * Math.PI * 2) / 3
+            const v = 2.4 + Math.random() * 4
+            motes.add(
+              DROPS,
+              p.x + Math.cos(a) * 0.5,
+              p.y + 1.6,
+              p.z + Math.sin(a) * 0.5,
+              Math.cos(a) * v,
+              4.8,
+              Math.sin(a) * v,
+            )
+          }
+        return true
+      }
+      if (p.look === 'fan') {
+        // Wind that can be seen: streaks and leaves across the field.
+        const q = sampleAt(track, p.s + some(p.halfLength))
+        const way = Math.sign(p.vLat) || 1
+        const many = p.active ? 110 : p.cue ? 20 : 0
+        if (many && chance(many * rate, f.dt)) {
+          const lat = way * -(4 + Math.random() * 22)
+          const leaf = Math.random() < 0.25
+          motes.add(
+            leaf ? LEAVES[0] : GUST,
+            q.x - q.nx * lat,
+            q.y + 0.4 + Math.random() * 3,
+            q.z - q.nz * lat,
+            -q.nx * way * 19,
+            leaf ? 2 : 0,
+            -q.nz * way * 19,
+            1.4,
+          )
+        }
+        return true
+      }
+      if (p.look === 'olive' && p.active && p.y - p.ground < 0.5) {
+        if (chance(40 * rate, f.dt))
+          motes.add(
+            EARTH,
+            p.x + some(1),
+            p.ground + 0.3,
+            p.z + some(1),
+            some(3),
+            1.6,
+            some(3),
+          )
+        return false
+      }
+      if (p.look === 'stamp' && p.active && p.y - p.ground < 0.3) {
+        // A cloud of ink where it lands.
+        if (chance(60 * rate, f.dt))
+          motes.add(
+            THUD,
+            p.x + some(2),
+            p.ground + 0.2,
+            p.z + some(2),
+            some(5),
+            1,
+            some(5),
+          )
+        return false
+      }
+      return DRAWN.has(p.look ?? '')
+    },
+    ambient(karts, f) {
+      karts.forEach((k, i) => {
+        const now = inBall(track, k)
+        if (now && !was[i] && Math.abs(k.wrapS - RUN.s0) < 16) packed(k)
+        was[i] = now
+      })
+      // ---- The juicer
+      const out = watch(track, karts, f.dt)
+      const p = pressOf(track)
+      for (const k of out) {
+        motes.burst(JUICE, 34 * rate, k.x, k.y + 1.2, k.z, 9, 7)
+        motes.burst(PULP, 12 * rate, k.x, k.y + 1.2, k.z, 7, 7)
+        shells.add(SHELL.ring, k.x, k.y + 0.5, k.z, 0, 5, 5, 5, '#ffb23a', 0.9)
+      }
+      const near = karts.some((k) => Math.abs(k.wrapS - JUICER) < 170)
+      if (near) {
+        const pour = p.since < 1.1 ? 1 : 0.28
+        fountain(
+          kit,
+          { x: press.x, y: press.y + PRESS.up + 5, z: press.z },
+          { color: '#ff9a2a', tall: 5 + pour * 6, wide: 3.2, power: pour },
+          f.dt,
+        )
+        if (p.since < 0.9)
+          for (const e of [-1, 1])
+            fountain(
+              kit,
+              {
+                x: exit.x - exit.nx * e * 6.5,
+                y: exit.y + 0.4,
+                z: exit.z - exit.nz * e * 6.5,
+              },
+              { color: '#ffb23a', tall: 6.5, wide: 1.2, power: 1 },
+              f.dt,
+            )
+      }
+      for (const k of karts) {
+        const x = k.x + k.vx * 0.9 + some(13)
+        const z = k.z + k.vz * 0.9 + some(13)
+        const inside = k.wrapS > 160 && k.wrapS < RUN.s0
+        const field = k.wrapS > 830 && k.wrapS < 1110
+        if (inside) {
+          // Dust in the light of the windows.
+          if (chance(5 * rate, f.dt))
+            motes.add(
+              DUST_LIGHT,
+              x,
+              k.y + 1 + Math.random() * 3,
+              z,
+              0.4,
+              0,
+              0.3,
+            )
+          continue
+        }
+        if (f.lap === 1 && chance((field ? 16 : 9) * rate, f.dt))
+          motes.add(
+            PETAL,
+            x,
+            k.y + 2 + Math.random() * 5,
+            z,
+            1.4 + some(0.5),
+            -0.3,
+            0.8 + some(0.5),
+          )
+        if (f.lap === 2 && chance(5 * rate, f.dt))
+          motes.add(
+            DUST_LIGHT,
+            x,
+            k.y + 0.6 + Math.random() * 3,
+            z,
+            1.2,
+            0.1,
+            0.5,
+          )
+        if (f.lap < 3) continue
+        if (
+          !inBall(track, k) &&
+          Math.sin(f.t * 3.4 + k.seat) > 0.55 &&
+          chance(16 * rate, f.dt)
+        )
+          motes.add(
+            BREATH,
+            k.x + Math.sin(k.yaw) * 0.5,
+            k.y + 1.15,
+            k.z - Math.cos(k.yaw) * 0.5,
+            k.vx * 0.75,
+            0.5,
+            k.vz * 0.75,
+          )
+        // Smoke of the heaters lies over the rows.
+        if (field && chance(9 * rate, f.dt))
+          motes.add(SMUDGE, x, k.y + 1.4, z, 0.6, 0.5, 0.3)
+      }
+    },
+  }
+}

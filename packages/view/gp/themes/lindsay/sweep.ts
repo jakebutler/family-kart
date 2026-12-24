@@ -83,12 +83,7 @@ export function across(
 ) {
   const p = sampleAt(stage.track, s)
   stage.plot.at(s).forEach((b, level) => {
-    b.place(
-      p.x - p.nx * lat,
-      p.y - p.ny * lat,
-      p.z - p.nz * lat,
-      p.yaw,
-    )
+    b.place(p.x - p.nx * lat, p.y - p.ny * lat, p.z - p.nz * lat, p.yaw)
     draw(b, level === 1, p)
     b.home()
     b.kind = KIND.plain

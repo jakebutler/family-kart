@@ -181,13 +181,21 @@ function bay(b: Bag, far: boolean, n: number, open: boolean) {
     })
   }
   b.box('#b97c44', 0, eave, 0, half * 2, 0.5, 0.36)
-  if (open)
-    b.box(GREEN, -half, 0.6, 0, 0.3, 1.2, 0.3)
+  if (open) b.box(GREEN, -half, 0.6, 0, 0.3, 1.2, 0.3)
   if (far) return
   for (const s of [-1, 1]) {
-    b.box('#a8703f', s * (half / 2 + 1), eave + 1.5, 0, half - 1.6, 0.32, 0.26, {
-      z: -s * Math.atan2(ridge - 1.4 - eave, half - 3.2),
-    })
+    b.box(
+      '#a8703f',
+      s * (half / 2 + 1),
+      eave + 1.5,
+      0,
+      half - 1.6,
+      0.32,
+      0.26,
+      {
+        z: -s * Math.atan2(ridge - 1.4 - eave, half - 3.2),
+      },
+    )
     for (const [x, h] of [
       [4.4, 2.6],
       [8.6, 1.5],
@@ -242,8 +250,7 @@ function front(b: Bag, far: boolean) {
     0.3,
     CREAM,
   )
-  for (const s of [-1, 1])
-    b.box('#c24c2b', s * (w - 1), 2.5, 0, 2, 11.2, 0.6)
+  for (const s of [-1, 1]) b.box('#c24c2b', s * (w - 1), 2.5, 0, 2, 11.2, 0.6)
   b.kind = KIND.plain
   b.box(CREAM, 0, 8, 0.35, w * 2 + 0.6, 0.5, 0.5)
   if (far) return
@@ -616,12 +623,30 @@ function packer(stage: Stage) {
       // Stripes round the mouth.
       b.kind = KIND.plain
       for (let i = 0; i < 8; i++)
-        b.box(i % 2 ? INK : YOLK, e * 6.1, 0.45 + i * 0.88, 4.56, 0.6, 0.88, 0.14)
+        b.box(
+          i % 2 ? INK : YOLK,
+          e * 6.1,
+          0.45 + i * 0.88,
+          4.56,
+          0.6,
+          0.88,
+          0.14,
+        )
     }
     b.glow = 1
     for (let i = 0; i < 24; i++) {
       const x = -8.6 + i * 0.748
-      ball(b, i % 2 ? '#ffd24a' : '#ff5a2a', x, 7.75, 4.72, 0.17, undefined, 6, 4)
+      ball(
+        b,
+        i % 2 ? '#ffd24a' : '#ff5a2a',
+        x,
+        7.75,
+        4.72,
+        0.17,
+        undefined,
+        6,
+        4,
+      )
     }
     b.glow = 0
   })

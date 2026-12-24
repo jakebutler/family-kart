@@ -99,7 +99,19 @@ function orchard(stage: Stage) {
       s,
       (b, far) => {
         b.kind = KIND.plain
-        b.tube('#fffdf4', 0, -0.2, 0, 0.42, 0.04, 2.5, 0, 0.27, far ? 5 : 10, false)
+        b.tube(
+          '#fffdf4',
+          0,
+          -0.2,
+          0,
+          0.42,
+          0.04,
+          2.5,
+          0,
+          0.27,
+          far ? 5 : 10,
+          false,
+        )
         b.kind = KIND.bark
         b.tube('#7a5a3e', 0.04, 2.2, 0, 0.28, 0.1, 3.4, 0.1, 0.2, 6, false)
         b.kind = KIND.plain
@@ -127,7 +139,9 @@ export function pots(): { s: number; lat: number }[] {
   const out: { s: number; lat: number }[] = []
   for (let s = 850; s < 1090; s += 7)
     for (const lat of rowsAt(s)) {
-      if (TREES.some((t) => Math.abs(t.s - s) < 2.4 && Math.abs(t.lat - lat) < 2))
+      if (
+        TREES.some((t) => Math.abs(t.s - s) < 2.4 && Math.abs(t.lat - lat) < 2)
+      )
         continue
       if (hash(s * 3 + lat) < 0.12) continue
       out.push({ s, lat })
@@ -185,7 +199,8 @@ function pond(stage: Stage) {
       [edge(s) + 1, 1],
       [edge(s) + 1.1, -0.1],
     ],
-    (s, k) => (k === 1 ? pickOf(['#f2ead8', '#e8dfcb', '#faf3e4'], s) : '#cfc4ad'),
+    (s, k) =>
+      k === 1 ? pickOf(['#f2ead8', '#e8dfcb', '#faf3e4'], s) : '#cfc4ad',
     { step: 2, long: 4, kind: KIND.concrete },
   )
   for (const s of [s0, s1])
@@ -327,7 +342,8 @@ function* yard(stage: Stage) {
           b.kind = KIND.wood
           b.box(TIMBER[i % 4], 0, 0.9, 0, 2.8, 1.8, 2.2)
           b.kind = KIND.plain
-          for (const y of [0.4, 1.4]) b.box('#8a5a36', 0, y, 0, 2.92, 0.16, 2.32)
+          for (const y of [0.4, 1.4])
+            b.box('#8a5a36', 0, y, 0, 2.92, 0.16, 2.32)
           if (!far) heap(b, 0, 0, 1.15, 0.9, 0.6, 0.27, s + i, 1.7)
           else b.box(ORANGE, 0, 1.9, 0, 2.4, 0.6, 1.8)
         },
@@ -480,7 +496,10 @@ export function* country(stage: Stage) {
       // They thin out toward the horizon, where the haze is.
       if (hit > 70 && (Math.round(z / 6.6) + i) % 2) continue
       if (hit > 130 && i % 2) continue
-      if (hash(x * 3 + z) > (hit < 70 ? 0.97 : 0.9) * Math.max(0.55, caps.trees))
+      if (
+        hash(x * 3 + z) >
+        (hit < 70 ? 0.97 : 0.9) * Math.max(0.55, caps.trees)
+      )
         continue
       if (plant(x, z, i, 1.05)) n++
       if (n % 70 === 69) yield 'orchards'

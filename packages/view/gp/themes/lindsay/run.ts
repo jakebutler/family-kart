@@ -119,7 +119,17 @@ function* outside(stage: Stage) {
       across(stage, s, (b, far) => {
         b.box(GREEN, x + side * 0.4, y + 1.4, 0, 0.18, 3.6, 0.18)
         b.glow = 1
-        ball(b, '#ffb03c', x + side * 0.4, y + 3.4, 0, 0.3, undefined, far ? 5 : 9, far ? 3 : 6)
+        ball(
+          b,
+          '#ffb03c',
+          x + side * 0.4,
+          y + 3.4,
+          0,
+          0.3,
+          undefined,
+          far ? 5 : 9,
+          far ? 3 : 6,
+        )
         b.glow = 0
       })
       stage.lamp(roadSite(stage, s, x * 0.8, y), '#ffb03c', 13, 1.5, 3)
@@ -164,7 +174,19 @@ function* trestle(stage: Stage) {
         const low = feet[i]
         if (low === null || low > tops[i] - 1 || (far && (i === 1 || i === 2)))
           return
-        b.tube(tones[i % 2], at(i, low), low, 0, 0.4, lats[i], tops[i], 0, 0.3, 6, false)
+        b.tube(
+          tones[i % 2],
+          at(i, low),
+          low,
+          0,
+          0.4,
+          lats[i],
+          tops[i],
+          0,
+          0.3,
+          6,
+          false,
+        )
       })
       const [l, r] = [feet[0], feet[3]]
       if (l === null || r === null) return
@@ -177,7 +199,19 @@ function* trestle(stage: Stage) {
           [0, 3],
           [3, 0],
         ])
-          b.tube('#b07a45', at(i, y), y, 0.2, 0.17, at(k, down), down, 0.2, 0.17, 4, false)
+          b.tube(
+            '#b07a45',
+            at(i, y),
+            y,
+            0.2,
+            0.17,
+            at(k, down),
+            down,
+            0.2,
+            0.17,
+            4,
+            false,
+          )
       }
       b.kind = KIND.plain
     })
@@ -316,7 +350,16 @@ function* tank(stage: Stage) {
     back: string,
     ink = WHITE,
   ) =>
-    stage.letter(face, text, up, 1, w, h, { back, edge: WHITE, ink, lit: true }, lat)
+    stage.letter(
+      face,
+      text,
+      up,
+      1,
+      w,
+      h,
+      { back, edge: WHITE, ink, lit: true },
+      lat,
+    )
   at('GOLD ROAD', -8.6, 6.9, 6.6, 1.7, '#e08a00')
   at('SPLASH', 0, 8.4, 5.6, 1.7, '#1f8f9a')
   at('SHORT & KNOBBLY', 8.8, 6.9, 7, 1.7, '#c8321f')
@@ -399,7 +442,15 @@ function gap(stage: Stage) {
         b.box(CREAM, x, y + 2.6, 0, 0.2, 6, 0.2)
         b.kind = KIND.fabric
         b.sway = 0.7
-        b.box(s < GAP.s1 ? RED : GREEN, x + side * 1.3, y + 4.7, 0, 2.6, 1.5, 0.06)
+        b.box(
+          s < GAP.s1 ? RED : GREEN,
+          x + side * 1.3,
+          y + 4.7,
+          0,
+          2.6,
+          1.5,
+          0.06,
+        )
         b.sway = 0
         b.kind = KIND.plain
       })
@@ -457,7 +508,15 @@ function* beside(stage: Stage) {
     across(stage, s, (b) => {
       b.kind = KIND.wood
       b.box('#8a5a36', x + side * 0.2, y + 0.9, 0, 0.3, 4.6, 0.3)
-      b.box('#8a5a36', x + (side * w) / 2 - side * 0.8, y + 2.7, 0, w + 0.4, h + 0.4, 0.2)
+      b.box(
+        '#8a5a36',
+        x + (side * w) / 2 - side * 0.8,
+        y + 2.7,
+        0,
+        w + 0.4,
+        h + 0.4,
+        0.2,
+      )
       b.kind = KIND.plain
     })
   }
@@ -488,7 +547,15 @@ function* beside(stage: Stage) {
       b.box(TIMBER[0], x, y, 0, 2.6, 0.22, long)
       b.box('#8a5a36', x, y - 0.6, 0, 0.4, 1, long * 0.8)
       for (const e of [-1, 1])
-        b.box('#8a5a36', x + side * 1.2, y + 0.6, (e * long) / 2, 0.16, 1.3, 0.16)
+        b.box(
+          '#8a5a36',
+          x + side * 1.2,
+          y + 0.6,
+          (e * long) / 2,
+          0.16,
+          1.3,
+          0.16,
+        )
       b.box(WHITE, x + side * 1.2, y + 1.15, 0, 0.12, 0.14, long)
       b.kind = KIND.plain
       for (let i = 0; i < many; i++) {
@@ -500,7 +567,11 @@ function* beside(stage: Stage) {
           hat: i % 3 ? undefined : ORANGE,
         })
         b.rework(from, (v) =>
-          v.set(x - side * v.z, v.y + y + 0.1, (i - (many - 1) / 2) * 1.3 + side * v.x),
+          v.set(
+            x - side * v.z,
+            v.y + y + 0.1,
+            (i - (many - 1) / 2) * 1.3 + side * v.x,
+          ),
         )
       }
     })
@@ -528,8 +599,7 @@ function* beside(stage: Stage) {
       for (const side of [-1, 1]) {
         const x = side * ((side < 0 ? q.leftW : q.rightW) + 0.5)
         const y = floorAt(q, x)
-        const top =
-          Math.max(floorAt(q, -q.leftW), floorAt(q, q.rightW)) + 3.7
+        const top = Math.max(floorAt(q, -q.leftW), floorAt(q, q.rightW)) + 3.7
         b.box('#8a5a36', x, (y + top) / 2 - 0.5, 0, 0.2, top - y + 1, 0.2)
       }
     })
@@ -568,7 +638,9 @@ function trickle(stage: Stage) {
     FORK.s0 + 3,
     FORK.s1 - 2,
     (_, p) =>
-      [-3.6, -1.2, 1.2, 3.6].map((lat) => [lat, floorAt(p, lat) + 0.06] as const),
+      [-3.6, -1.2, 1.2, 3.6].map(
+        (lat) => [lat, floorAt(p, lat) + 0.06] as const,
+      ),
     (s, k) => pickOf(['#4fc2c8', '#5fd0d2', '#46b4be', '#7fe2de'], s + k * 5),
     { step: 2, long: 8, kind: KIND.gloss, glow: 0.12 },
   )
@@ -596,4 +668,3 @@ export function* flume(stage: Stage) {
     })
   }
 }
-

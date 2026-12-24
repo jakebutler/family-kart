@@ -35,7 +35,18 @@ function press(stage: Stage) {
       b.box(CREAM, e * 10.6, 8.5, 0, 7.5, 0.6, 15.6)
       b.box(GREEN, e * 10.6, -1.4, 0, 7.4, 2.2, 15.4)
       for (const z of [-7.5, 7.5])
-        b.tube(MINT, e * 14.1, -2.4, z, 1.1, e * 14.1, 8.6, z, 1.1, far ? 6 : 14)
+        b.tube(
+          MINT,
+          e * 14.1,
+          -2.4,
+          z,
+          1.1,
+          e * 14.1,
+          8.6,
+          z,
+          1.1,
+          far ? 6 : 14,
+        )
     }
     b.box(MINT, 0, 8.1, 0, 15, 1.6, 15)
     // The bowl, ribbed like the real thing.
@@ -142,7 +153,8 @@ function press(stage: Stage) {
     )
     b.box(INK, 28, -1, -5.4, 2.6, 2, 2)
     b.kind = KIND.chrome
-    for (const z of [-0.5, 0.5]) b.box('#e8eef0', 30, -0.8, -5.4 + z, 1.6, 0.2, 0.3)
+    for (const z of [-0.5, 0.5])
+      b.box('#e8eef0', 30, -0.8, -5.4 + z, 1.6, 0.2, 0.3)
     b.kind = KIND.plain
   })
   const back = roadSite(stage, s)
@@ -156,20 +168,37 @@ function press(stage: Stage) {
     [-10.6, 'PULSE'],
     [10.6, 'HUG'],
   ] as const)
-    stage.letter(back, text, 3.1, 7.62, 3.6, 0.9, {
-      back: '#fff3dc',
-      edge: '#2f7f5e',
-      ink: '#2f7f5e',
-    }, lat)
+    stage.letter(
+      back,
+      text,
+      3.1,
+      7.62,
+      3.6,
+      0.9,
+      {
+        back: '#fff3dc',
+        edge: '#2f7f5e',
+        ink: '#2f7f5e',
+      },
+      lat,
+    )
   stage.lamp(back, '#ffb03c', 24, 2, 13)
   // What everybody sees who looks back, and the drivers of the street too.
   const out = roadSite(stage, s)
-  stage.letter({ ...out, yaw: out.yaw + Math.PI }, 'FRESH KARTS DAILY', 8.15, 7.62, 12, 1.7, {
-    back: '#d8632a',
-    edge: '#ffe9a8',
-    ink: '#fff8e8',
-    lit: true,
-  })
+  stage.letter(
+    { ...out, yaw: out.yaw + Math.PI },
+    'FRESH KARTS DAILY',
+    8.15,
+    7.62,
+    12,
+    1.7,
+    {
+      back: '#d8632a',
+      edge: '#ffe9a8',
+      ink: '#fff8e8',
+      lit: true,
+    },
+  )
 }
 
 /** Curtains of juice at the spout, and the puddle below. */
@@ -201,7 +230,12 @@ function spill(stage: Stage) {
       const rim = Array.from({ length: n }, (_, k) => {
         const a = (k / n) * Math.PI * 2
         const q = 1 + 0.24 * Math.sin(a * 3 + e) + 0.12 * Math.sin(a * 5)
-        return b.vert(e * 11 + Math.cos(a) * 5 * q, 0.05, -4 + Math.sin(a) * 6 * q, c)
+        return b.vert(
+          e * 11 + Math.cos(a) * 5 * q,
+          0.05,
+          -4 + Math.sin(a) * 6 * q,
+          c,
+        )
       })
       for (let k = 0; k < n; k++) b.tri(hub, rim[(k + 1) % n], rim[k])
     }
@@ -310,7 +344,10 @@ function glass(stage: Stage) {
       [1.6, 2.2, 0.9],
       [2.6, -1.4, 0.5],
     ])
-      b.box('#e4fbff', x, tall * 0.74 + 0.7, z, 1.9, 1.9, 1.9, { x: t, z: t * 0.7 })
+      b.box('#e4fbff', x, tall * 0.74 + 0.7, z, 1.9, 1.9, 1.9, {
+        x: t,
+        z: t * 0.7,
+      })
     b.kind = KIND.plain
   })
   stage.lamp(at, '#ffa53c', 22, 1.8, 8)
