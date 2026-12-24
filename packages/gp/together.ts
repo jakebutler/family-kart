@@ -38,6 +38,13 @@ const TAILWIND: Record<GpClass, number> = {
   gp: 0,
   dash: 0,
 }
+/** In the back of whoever is behind the leader, where several people race. */
+const LEE: Record<GpClass, number> = {
+  picnic: 0.18,
+  rally: 0.12,
+  gp: 0,
+  dash: 0,
+}
 const HEADWIND: Record<GpClass, number> = {
   picnic: 0.06,
   rally: 0.04,
@@ -68,11 +75,21 @@ function gapAhead(race: Race, me: Kart) {
 }
 
 /**
+ * Metres to the leader. Two children far behind keep each other company, but
+ * wind and salmon are there to bring them back to those in front.
+ */
+const gapToFront = (race: Race, me: Kart) =>
+  race.karts.reduce(
+    (far, o) => (o.retired ? far : Math.max(far, o.s - me.s)),
+    0,
+  )
+
+/**
  * A player far behind the next kart is a little faster, and so is the computer
- * driver who chases the leading player. Where several people race, those far
- * behind their middle have the wind in the back too, and those far ahead of it
- * in the face. Computer drivers never feel that, and whoever plays alone keeps
- * their full speed.
+ * driver who chases the leading player. Where several people race, all of them
+ * behind the leader have the wind in the back, and whoever is far ahead of their
+ * middle has it in the face. Computer drivers never feel that, and whoever plays
+ * alone keeps their full speed.
  */
 export function blowTailwind(race: Race, gp: GpState) {
   const people = race.karts.filter((o) => !isCpu(race, o.seat) && !o.retired)
@@ -86,23 +103,13 @@ export function blowTailwind(race: Race, gp: GpState) {
     }
     let wind = share(gap, 35, 140) * TAILWIND[gp.klass]
     if (people.length > 1 && people.includes(me)) {
-      const lead = me.s - mid
-      wind = Math.max(wind, share(-lead, 30, 200) * TAILWIND[gp.klass])
-      wind -= share(lead, 30, 200) * HEADWIND[gp.klass]
+      const back = share(gapToFront(race, me), 15, 110) * LEE[gp.klass]
+      wind = Math.max(wind, back)
+      wind -= share(me.s - mid, 30, 200) * HEADWIND[gp.klass]
     }
     kartIn(gp, me.seat).wind = wind
   }
 }
-
-/**
- * Metres to the leader. Two children far behind keep each other company, but
- * the salmon is there to bring them back to those in front.
- */
-const gapToFront = (race: Race, me: Kart) =>
-  race.karts.reduce(
-    (far, o) => (o.retired ? far : Math.max(far, o.s - me.s)),
-    0,
-  )
 
 /** Has this player lost the others? Computer drivers never have. */
 export function isFar(race: Race, seat: number) {
