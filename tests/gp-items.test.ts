@@ -360,6 +360,19 @@ describe('GP items', () => {
     const seen = new Set<string>()
     for (let seat = 0; seat < 4; seat++)
       for (let i = 0; i < 300; i++) seen.add(rollGpItem(race, seat, 8, 2, i))
-    expect([...seen].sort()).toEqual([...GP_ITEMS].sort())
+    // The bouncer belongs to battles alone, wherever somebody drives.
+    const ordinary = GP_ITEMS.filter((item) => item !== 'bouncer')
+    expect([...seen].sort()).toEqual([...ordinary].sort())
+  })
+  it('never rolls a bouncer in a race, first or last, near or far', () => {
+    const race = boot([0, 1, 2, 3], {}, 11)
+    go(race)
+    for (const gap of [2, 15, 60, 150]) {
+      for (let seat = 0; seat < 4; seat++)
+        place(race, seat, 500 - seat * gap, 0, 0)
+      for (let seat = 0; seat < 4; seat++)
+        for (let i = 0; i < 400; i++)
+          expect(rollGpItem(race, seat, 8, 2, i)).not.toBe('bouncer')
+    }
   })
 })

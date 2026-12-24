@@ -363,7 +363,8 @@ export function stall(
       const w = [at(u0, 1.7, 1.9, 0.9), at(u1, 1.7, 1.9, 0.9)]
       b.tri(w[0], v[0], v[1])
       b.tri(w[0], v[1], w[1])
-      b.idx.push(w[0], v[1], v[0], w[0], w[1], v[1], v[0], v[1], v[2])
+      b.idx.push(w[0], v[1], v[0], w[0], w[1], v[1])
+      b.tri(v[0], v[1], v[2])
     }
   }
   b.kind = KIND.wood

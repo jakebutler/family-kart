@@ -12,9 +12,9 @@ import { PRESS } from './squeezer'
 import { pressOf, watch } from './squash'
 
 const PETAL: MoteSpec = {
-  kind: MOTE.chip,
+  kind: MOTE.petal,
   color: '#fff4f0',
-  size: 0.09,
+  size: 0.06,
   life: 5,
   fall: 0.55,
   drag: 0.9,
