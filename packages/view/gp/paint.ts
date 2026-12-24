@@ -893,7 +893,7 @@ ${CLONE_FADE}
   else polish = max(polish, 0.7 * sealed);
   if (polish > 0.05 && facing.y > 0.5) share = 1.0 + polish * (0.06 + 0.94 * pow(1.0 - nv, 5.0));
 #ifdef PEEP
-  sum = mix(sum, sum * 1.6 + vec3(0.3, 0.27, 0.22), peepRim * 0.75);
+  sum += (sum * 0.5 + vec3(0.09, 0.08, 0.065)) * peepRim * peepRim;
 #endif
   gl_FragColor = vec4(airOver(gloomy(sum, vPlace), vPlace), share);
   #include <colorspace_fragment>
