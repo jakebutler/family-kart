@@ -283,23 +283,26 @@ const HEAPS = [0, 1, 2, 3].map((seed): Model => ({
   draw(b, level) {
     b.kind = MAT.foam
     b.slot = 1
+    // White water glows with all the light inside it.
+    b.glow = 0.34
     const [n, fine] = [
-      [7, 1],
-      [6, 1],
-      [4, 0],
-      [1, 1],
+      [26, 2],
+      [16, 1],
+      [8, 0],
+      [3, 0],
     ][level]
     b.crisp = level > 0
-    b.lump('#ffffff', 0, 0, 0, 0.86, 0.8, 0.86, seed, fine)
-    // Bubbles on bubbles, or it would be a snowball.
-    for (let i = 1; i < n; i++) {
-      const a = i * 2.4 + seed
-      const up = 0.1 + hash(i + seed * 7) * 0.6
-      const out = 0.62 - up * 0.3
-      const k = 0.3 + hash(i * 3 + seed) * 0.22
+    // Low and ragged: bubbles on bubbles, or it would be a boulder.
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996 + seed * 1.3
+      const out = Math.sqrt((i + 0.4) / n) * 0.95
+      const k = (1.2 - out) * 0.42 + hash(i * 3 + seed) * 0.13
+      const wide = level > 1 ? k * 1.6 : k
+      const y = (1 - out * out) * 0.5 * (0.5 + hash(i + seed * 7) * 0.7)
       const [x, z] = [Math.cos(a) * out, Math.sin(a) * out]
-      b.lump('#ffffff', x, up, z, k, k * 0.9, k, i + seed, Math.min(fine, 1))
+      b.lump('#ffffff', x, y, z, wide, wide * 0.8, wide, i + seed, fine)
     }
+    b.glow = 0
     b.crisp = false
     b.kind = MAT.plain
   },
@@ -329,26 +332,26 @@ function* froth(stage: Stage) {
     return [f.x, f.y, f.z]
   }
   // Outside, the foot of the falling water boils.
-  for (let s = PIPE0 + 6, i = 0; s < PIPE1 - 4; s += 1.7, i++) {
+  for (let s = PIPE0 + 6, i = 0; s < PIPE1 - 4; s += 0.8, i++) {
     const p = stage.sample(s)
     const h = Math.hypot(p.nx, p.nz) || 1
     const foot = on(s, -0.28, -2.9)
     const out = hash(i * 1.7) ** 1.6 * 9
-    const r = (2.1 - out * 0.14) * (0.6 + hash(i * 5) * 0.7)
+    const r = (1.7 - out * 0.13) * (0.45 + hash(i * 5) * 0.75)
     const y = Math.max(-0.2, 1.1 - out * 0.3)
     heap(s, [foot[0] + (p.nx / h) * out, y, foot[2] + (p.nz / h) * out], r, i)
   }
   yield 'boil'
   // Its crest is torn, which shows against the sky from everywhere.
-  for (let s = PIPE0 + 12, i = 0; s < PIPE1 - 14; s += 2.3, i++) {
+  for (let s = PIPE0 + 12, i = 0; s < PIPE1 - 14; s += 1.3, i++) {
     const turn = 0.98 + (hash(i * 3) - 0.5) * 0.14
-    const r = 0.5 + hash(i * 7) ** 2 * 1.5
+    const r = 0.4 + hash(i * 7) ** 2 * 1.2
     const side = turn > 1 ? turn - 2 : turn
     heap(s, on(s, side, -3.5 - r * 0.15), r, i + 200)
   }
   yield 'crest'
   // The mouth, and where it runs out over the sand.
-  for (let i = 0; i < 74; i++) {
+  for (let i = 0; i < 150; i++) {
     const end = i % 2
     const s = end ? PIPE1 - 1 - hash(i) * 9 : PIPE0 + hash(i) * 5
     const turn = (hash(i * 3.1) * 2 - 1) * 0.95
@@ -356,8 +359,8 @@ function* froth(stage: Stage) {
     if (Math.abs(turn) < 0.36) continue
     heap(
       s,
-      on(s, turn, -0.9 - hash(i * 9) * 1.6),
-      0.7 + hash(i * 5) * 1.3,
+      on(s, turn, -0.4 - hash(i * 9) * 1.4),
+      0.35 + hash(i * 5) * 0.75,
       i + 400,
     )
   }

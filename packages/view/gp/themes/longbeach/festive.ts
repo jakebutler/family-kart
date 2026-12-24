@@ -8,46 +8,26 @@ import {
   SHOP,
   TOP,
 } from '../../../../gp/courses/longbeach'
-import {
-  candyCane,
-  greatTree,
-  lights as strand,
-  present,
-  SNOW,
-  snowman,
-  wreath,
-} from '../../festive'
+import { candyCane, greatTree, present, SNOW, snowman } from '../../festive'
 import { reach } from '../../land'
 import { onMag } from '../../mag'
 import { type Bag, hash } from '../../mesh'
 import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { ISLES } from './bay'
+import { BULBS, light, lights, wreath } from './bulbs'
 import { CORAL, MAT, off, type P3, spot } from './kit'
 import { ROOF } from './places'
 import { stationOf } from './street'
 
 /** Christmas in Long Beach: warm sand, lit palms and trees that float. */
 
-/** Strings with bulbs too small and too many to have rounded edges. */
-const lights = (
-  b: Bag,
-  ...rest: Parameters<typeof strand> extends [Bag, ...infer R] ? R : never
-) => {
-  const { crisp } = b
-  b.crisp = true
-  strand(b, ...rest)
-  b.crisp = crisp
-}
-
-const BULBS = ['#ff4438', '#ffd23c', '#31d67b', '#4aa3ff', '#ff7ac4']
-
 /** A tree of nothing but lights, that floats on the bay every December. */
 function floater(b: Bag, far: boolean, tall: number, seed: number) {
   b.kind = MAT.planks
   b.box('#d9b27c', 0, 0.2, 0, tall * 0.5, 0.5, tall * 0.5)
   b.kind = MAT.plain
-  const n = far ? 6 : 12
+  const n = 12
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2
     const foot: P3 = [Math.cos(a) * tall * 0.3, 0.8, Math.sin(a) * tall * 0.3]
@@ -61,7 +41,7 @@ function floater(b: Bag, far: boolean, tall: number, seed: number) {
 
 /** A slim tree in a pot, clipped to a cone and wound with bulbs. */
 function wound(b: Bag, far: boolean, tall: number, seed: number) {
-  const n = far ? 7 : 26
+  const n = 30
   b.kind = MAT.gloss
   lathe(
     b,
@@ -86,27 +66,13 @@ function wound(b: Bag, far: boolean, tall: number, seed: number) {
     b.cone('#2c7a45', 0, y, 0, 0.62 * (1 - u) + 0.12, h, far ? 6 : 16)
   }
   b.kind = MAT.plain
-  b.glow = 1
-  b.crisp = true
   for (let i = 0; i < n; i++) {
     const u = i / n
     const a = i * 0.9
-    const out = 0.66 * (1 - u) + 0.1
-    const [x, z] = [Math.cos(a) * out, Math.sin(a) * out]
-    ball(
-      b,
-      seed % 2 ? '#ffd889' : BULBS[i % 5],
-      x,
-      0.7 + u * tall,
-      z,
-      0.08,
-      0.08,
-      7,
-      5,
-    )
+    const out = 0.7 * (1 - u) + 0.1
+    const p: P3 = [Math.cos(a) * out, 0.78 + u * tall, Math.sin(a) * out]
+    light(b, p, 0.17, seed % 2 ? '#ffd889' : BULBS[i % 5])
   }
-  b.crisp = false
-  b.glow = 0
 }
 
 export function* festive(stage: Stage) {
@@ -122,13 +88,13 @@ export function* festive(stage: Stage) {
       stage.stand(at, (b, far) => {
         lights(b, [-6, 4.6, 0.9], [6, 4.6, 0.9], far, 0.25, 0.6, 0.13)
         lights(b, [-6, 7.5, 0.4], [6, 7.5, 0.4], far, 0.5, 0.7, 0.15)
-        wreath(b, 0, 6.7, 0.5, 0.75, far)
+        wreath(b, 0, 6.7, 0.5, 0.75)
         b.box(SNOW, 0, 7.66, 0.2, 12.4, 0.1, 0.5)
       })
     }
   yield 'Christmas 2'
   // Garlands over the street with a wreath in the middle of each.
-  for (const n of [-70, -46, -14, 12, 36, 60]) {
+  for (const n of [-70, -46, -20, 24, 44, 64]) {
     const p = stage.sample(stationOf(n))
     const l = n < -34 ? -8.3 : -(reach(p, -1) + 1.2)
     const r = reach(p, 1) + 1.2
@@ -142,7 +108,7 @@ export function* festive(stage: Stage) {
         }
       lights(b, [l, 8.4, 0], [mid, 7.8, 0], far, 0.8, 0.6, 0.17)
       lights(b, [mid, 7.8, 0], [r, 8.4, 0], far, 0.8, 0.6, 0.17)
-      wreath(b, mid, 7.5, 0, 1.1, far)
+      wreath(b, mid, 7.5, 0, 1.1)
     })
     stage.lamp(p, '#ffcf8a', 12, 0.8, 7)
   }
@@ -231,47 +197,23 @@ export function* festive(stage: Stage) {
       const f = onMag(stage.track, d, lat, -0.6)
       return [f.x, f.y, f.z]
     }
-    const [near, far] = stage.plot.at(s)
+    const [near] = stage.plot.at(s)
     for (const side of [-1, 1])
-      for (const k of [0, 4]) {
-        lights(
-          near,
-          at(s + k, side),
-          at(s + k + 4, side),
-          false,
-          0.1,
-          0.9,
-          0.14,
-        )
-        if (!k) lights(far, at(s, side), at(s + 8, side), true, 0.1, 2, 0.24)
-      }
+      for (const k of [0, 4])
+        lights(near, at(s + k, side), at(s + k + 4, side), false, 0.1, 1, 0.15)
   }
   for (const [i, d] of [52, 72, 92].entries()) {
     const q = stage.sample(BAIL + d)
-    stage.plot.at(BAIL + d).forEach((b, far) => {
-      b.glow = 1
-      const n = far ? 8 : 26
-      for (let k = 0; k < 4; k++)
-        for (let j = 0; j < n; j++) {
-          const a = (j / n) * Math.PI * 2
-          const y = 16.5 + k * 2.6
-          const [x, z] = [Math.cos(a) * 3, Math.sin(a) * 3]
-          // The stacks lean toward the stern.
-          const lean = (y - 13.7) * 0.12
-          ball(
-            b,
-            BULBS[(j + k + i) % 5],
-            q.x + x + lean,
-            y,
-            q.z + 0.4 + z,
-            0.13,
-            0.13,
-            6,
-            4,
-          )
-        }
-      b.glow = 0
-    })
+    const [near] = stage.plot.at(BAIL + d)
+    for (let k = 0; k < 4; k++)
+      for (let j = 0; j < 26; j++) {
+        const a = (j / 26) * Math.PI * 2
+        const y = 16.5 + k * 2.6
+        // The stacks lean toward the stern.
+        const x = q.x + Math.cos(a) * 3 + (y - 13.7) * 0.12
+        const p: P3 = [x, y, q.z + 0.4 + Math.sin(a) * 3]
+        light(near, p, 0.3, BULBS[(j + k + i) % 5])
+      }
   }
   yield 'Christmas 7'
   // Trees that float in the harbor, one on each island, one on the table's end.
