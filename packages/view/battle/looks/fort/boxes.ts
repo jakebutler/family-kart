@@ -801,6 +801,34 @@ export function ramp(
   }
 }
 
+/** Half a bump: a tray of eggs turned over, under a sheet of card. */
+export function hump(
+  b: Bag,
+  far: boolean,
+  blk: Block,
+  seed: number,
+  corner: Corner,
+) {
+  ramp(b, far, blk, seed, corner)
+  if (far) return
+  const { hx, hz, y1, y2 = y1 } = blk
+  b.kind = KIND.plaster
+  const n = Math.round(hz / 0.55)
+  for (const s of [-1, 1])
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n
+      const h = y1 + (y2 - y1) * u - 0.12
+      if (h < 0.2) continue
+      const cup: P2[] = [
+        [0.5, 0],
+        [0.42, h * 0.5],
+        [0.24, h * 0.92],
+        [0, h],
+      ]
+      lathe(b, '#8f9aa6', s * (hx + 0.02), 0, hz - u * 2 * hz, cup, 16)
+    }
+}
+
 /** A solid part of the upper floor: large boxes pushed together. */
 export function stack(
   b: Bag,

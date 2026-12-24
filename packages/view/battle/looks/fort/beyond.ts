@@ -208,7 +208,18 @@ export function fireplace(b: Bag, far: boolean, r: Room) {
   ]) {
     b.kind = KIND.bark
     const [dx, dy, dz] = [5.6 * k, a * 2, a * 2]
-    b.tube('#4a2e1c', x - dx, y - dy, z - dz, 1.15, x + dx, y + dy, z + dz, 1, 12)
+    b.tube(
+      '#4a2e1c',
+      x - dx,
+      y - dy,
+      z - dz,
+      1.15,
+      x + dx,
+      y + dy,
+      z + dz,
+      1,
+      12,
+    )
   }
   b.kind = KIND.plain
   b.glow = 0.9
@@ -252,15 +263,27 @@ export function fireplace(b: Bag, far: boolean, r: Room) {
   b.kind = KIND.steel
   const iron = '#2b2a2c'
   for (let i = -4; i < 5; i++)
-    b.tube(iron, i * 1.5, 0.9, 7.6, 0.16, i * 1.5, 4 + 0.6 * Math.cos(i * 0.5), 7.6, 0.16, 6)
+    b.tube(
+      iron,
+      i * 1.5,
+      0.9,
+      7.6,
+      0.16,
+      i * 1.5,
+      4 + 0.6 * Math.cos(i * 0.5),
+      7.6,
+      0.16,
+      6,
+    )
   b.tube(iron, -6.6, 3.2, 7.6, 0.18, 6.6, 3.2, 7.6, 0.18, 6)
   WOOL.forEach((c, i) => stocking(b, c, -10.5 + i * 4.2, h + 4.1, deep + 3))
   // A garland with lights in it, and candles.
   b.kind = KIND.hedge
-  const green = Array.from(
-    { length: 24 },
-    (_, i): V3 => [-19.4 + i * 1.69, h + 6 + 0.35 * Math.sin(i * 1.9), deep + 2.5],
-  )
+  const green = Array.from({ length: 24 }, (_, i): V3 => [
+    -19.4 + i * 1.69,
+    h + 6 + 0.35 * Math.sin(i * 1.9),
+    deep + 2.5,
+  ])
   pipe(b, '#1f5a35', green, 0.75, 9)
   b.kind = BULB
   b.glow = 0.9
@@ -343,7 +366,18 @@ export function tree(b: Bag, far: boolean, stand: Stand, tall: number) {
   stand()
   const wide = tall * 0.3
   b.kind = KIND.bark
-  b.tube('#5a3a24', 0, -0.2, 0, tall * 0.028, 0, tall * 0.9, 0, tall * 0.006, 12)
+  b.tube(
+    '#5a3a24',
+    0,
+    -0.2,
+    0,
+    tall * 0.028,
+    0,
+    tall * 0.9,
+    0,
+    tall * 0.006,
+    12,
+  )
   // A skirt on the floor, red with a pale rim.
   b.kind = KIND.fabric
   lathe(
@@ -381,7 +415,14 @@ export function tree(b: Bag, far: boolean, stand: Stand, tall: number) {
     return [Math.cos(a) * r, y, Math.sin(a) * r]
   }
   const many = far ? 60 : 230
-  const tones = ['#ffd890', '#ff5a48', '#5ab8ff', '#7cf09a', '#ffd890', '#ff9ad0']
+  const tones = [
+    '#ffd890',
+    '#ff5a48',
+    '#5ab8ff',
+    '#7cf09a',
+    '#ffd890',
+    '#ff9ad0',
+  ]
   b.kind = BULB
   b.glow = 0.95
   for (let i = 0; i < many; i++) {
@@ -400,7 +441,18 @@ export function tree(b: Bag, far: boolean, stand: Stand, tall: number) {
     b.kind = i % 4 ? KIND.gloss : FOIL
     ball(b, glass[i % 5], x, y - k * 1.1, z, k)
     b.kind = KIND.steel
-    b.tube('#d9b45a', x, y - k * 0.2, z, k * 0.22, x, y + k * 0.15, z, k * 0.2, 8)
+    b.tube(
+      '#d9b45a',
+      x,
+      y - k * 0.2,
+      z,
+      k * 0.22,
+      x,
+      y + k * 0.15,
+      z,
+      k * 0.2,
+      8,
+    )
   }
   // A garland of foil and the star.
   b.kind = FOIL
@@ -462,10 +514,7 @@ function bough(
 /** A flat bunch of needles from p to q, highest along its rib. */
 function needle(b: Bag, color: string, p: V3, q: V3, wide: number) {
   const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1
-  const [sx, sz] = [
-    (-(q[2] - p[2]) / l) * wide,
-    ((q[0] - p[0]) / l) * wide,
-  ]
+  const [sx, sz] = [(-(q[2] - p[2]) / l) * wide, ((q[0] - p[0]) / l) * wide]
   const [mx, my, mz] = [0, 1, 2].map((i) => (p[i] + q[i]) / 2)
   const c = ink(color)
   const a = b.vert(...p, c, 0.7)
@@ -490,8 +539,7 @@ export function pane(b: Bag, far: boolean, r: Room) {
     b.box(white, 0, y + h / 2 + k * (h / 2 + 0.7), 0.6, w + 4, 2.2, 2)
   }
   b.box(white, 0, y - 1.2, 2.2, w + 7, 1, 5.4)
-  for (const x of [-w / 6, w / 6])
-    b.box(white, x, y + h / 2, -0.2, 0.8, h, 0.8)
+  for (const x of [-w / 6, w / 6]) b.box(white, x, y + h / 2, -0.2, 0.8, h, 0.8)
   for (const k of [0.33, 0.66]) b.box(white, 0, y + h * k, -0.2, w, 0.8, 0.8)
   if (far) return
   b.kind = KIND.snow
@@ -886,9 +934,27 @@ export function canopy(
     b.kind = KIND.wood
     b.box('#e3c48c', x * 0.99, h + 0.3, z * 0.99, 0.3, 1.5, 0.4, { z: 0.3 })
     b.kind = KIND.fabric
-    pipe(b, '#efe6d2', [[x, h + 0.6, z], [x * 2.1, ceiling, z * 2.1]], 0.09, 5)
+    pipe(
+      b,
+      '#efe6d2',
+      [
+        [x, h + 0.6, z],
+        [x * 2.1, ceiling, z * 2.1],
+      ],
+      0.09,
+      5,
+    )
   }
-  pipe(b, '#efe6d2', [[0, top - 0.3, 0], [0, ceiling, 0]], 0.09, 5)
+  pipe(
+    b,
+    '#efe6d2',
+    [
+      [0, top - 0.3, 0],
+      [0, ceiling, 0],
+    ],
+    0.09,
+    5,
+  )
 }
 
 /** Strings of lights from wall to wall under the ceiling. */

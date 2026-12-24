@@ -129,6 +129,8 @@ export class Signs {
   /** For each corner: its slot, then its place there. */
   private at: [slot: Slot, u: number, v: number][] = []
   private idx: number[] = []
+  /** Some pictures have holes. */
+  private clear = false
 
   private slot(key: string, tall: number, lit: boolean, paint: Painter) {
     const old = this.slots.find((s) => s.key === key)
@@ -183,8 +185,11 @@ export class Signs {
       back = false,
       lit = false,
       part = [0, 1] as readonly [from: number, to: number],
+      /** What is behind it shows where nothing is painted. */
+      clear = false,
     } = {},
   ) {
+    this.clear ||= clear
     this.place(this.slot(key, tall, lit, draw), x, y, z, yaw, w, h, back, part)
   }
 
@@ -250,6 +255,10 @@ export class Signs {
       }
     })
     const mat = new T.MeshBasicMaterial({ map, color: '#e8e8e8' })
+    if (this.clear) {
+      mat.transparent = true
+      mat.alphaTest = 0.03
+    }
     Object.assign(mat, { defines: litDefines() })
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, clock, light)

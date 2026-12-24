@@ -934,17 +934,10 @@ export function stick(
   size = 1,
 ) {
   const p = PAPERS[key]
-  signs.picture(
-    'fort-' + key,
-    p.tall,
-    p.paint,
-    x,
-    y,
-    z,
-    yaw,
-    p.wide * size,
-    p.high * size,
-  )
+  const [w, h] = [p.wide * size, p.high * size]
+  signs.picture('fort-' + key, p.tall, p.paint, x, y, z, yaw, w, h, {
+    clear: true,
+  })
 }
 export const LABEL_COUNT = LABELS.length
 export const WORD_COUNT = SCRAWLS.length
