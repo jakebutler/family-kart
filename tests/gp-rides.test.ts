@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Input } from '../packages/contracts'
 import {
+  applyGpView,
+  compactGpView,
   compileTrack,
   defaultTune,
   gpBot,
+  hashGp,
   initGp,
   stepGp,
   type GpCourse,
@@ -12,9 +15,10 @@ import {
 } from '../packages/gp'
 import { buildPlan, PLAIN } from '../packages/gp/courses/kit'
 import { LABS } from '../packages/gp/courses/labs'
-import { place } from '../packages/gp/rides/mag'
-import type { GpRail } from '../packages/gp/rides/types'
-import { createRace } from '../packages/sim'
+import { chartsOf, locate, paceOf, place } from '../packages/gp/rides/mag'
+import { mixTurn } from '../packages/gp/rides/turn'
+import type { GpMag, GpRail } from '../packages/gp/rides/types'
+import { createRace, type Race } from '../packages/sim'
 
 type Drive = (k: GpKart, tick: number) => Partial<Input> | null
 
@@ -304,5 +308,186 @@ describe('nobody hangs or falls', () => {
           expect(kinds.has('rescue'), where).toBe(false)
         }
       }
+  })
+})
+
+/** Four karts in a race on a lab, after so many ticks of computer driving. */
+function pack(course: GpCourse, ticks: number, each?: (race: Race) => void) {
+  const race = createRace([0, 1, 2, 3], 9)
+  race.cpu = [0, 1, 2, 3]
+  initGp(race, compileTrack(course), {
+    klass: 'rally',
+    laps: 3,
+    hazards: true,
+    tune: defaultTune(),
+    liveTune: false,
+    assists: [false, false, false, false],
+    autoGas: [false, false, false, false],
+  })
+  const inputs = new Map<number, Input>()
+  for (let t = 0; t < ticks; t++) {
+    for (let seat = 0; seat < 4; seat++)
+      inputs.set(seat, gpBot(race, seat, 'normal'))
+    stepGp(race, inputs)
+    each?.(race)
+  }
+  return race
+}
+
+describe('mag roads', () => {
+  const lab1 = LABS.lab1
+  const loop = lab1.rides!.find((r) => (r as GpMag).look === 'loop')!
+  const pipe = lab1.rides!.find((r) => (r as GpMag).look === 'pipe')!
+
+  it('hold a kart to the road, upside down too', () => {
+    let low = Infinity
+    let over = 0
+    ride(lab1, loop.s0 - 20, () => null, {
+      look(k) {
+        if (!k.flat) return k.wrapS > loop.s1
+        const p = locate(compileTrack(lab1), k, k.wrapS)
+        expect(Math.abs(p.up)).toBeLessThan(0.4)
+        low = Math.min(low, paceOf(k))
+        // The way that is up for the kart: down at the top of the loop.
+        if (Math.cos(k.roll) * Math.cos(k.pitch) < -0.9) over++
+      },
+    })
+    expect(low).toBeGreaterThan(15)
+    expect(over).toBeGreaterThan(30)
+  })
+
+  it('leave a kart as fast as it was, facing the road', () => {
+    for (const r of lab1.rides!.filter((r) => r.kind === 'mag')) {
+      const { k, track } = ride(lab1, r.s0 - 16, () => null, {
+        ticks: 2000,
+        look: (k) => k.wrapS > r.s1 + 4,
+      })
+      expect(k.flat).toBeUndefined()
+      expect(Math.hypot(k.vx, k.vz)).toBeGreaterThan(19)
+      const { yaw } = track.samples[Math.round(k.wrapS / 2)]
+      expect(Math.cos(k.yaw - yaw)).toBeGreaterThan(0.9)
+      expect(Math.abs(k.roll)).toBeLessThan(0.2)
+    }
+  })
+
+  it('move everybody without a jump, on phones as in the race', () => {
+    // A phone has a race of its own that it fills from what it is sent.
+    let phone = pack(lab1, 0)
+    const track = compileTrack(lab1)
+    const last: { x: number; y: number; z: number }[] = []
+    let mags = 0
+    pack(lab1, 60 * 60, (race) => {
+      if (race.tick % 3) return
+      phone = applyGpView(phone, compactGpView(race), track)
+      race.gp!.karts.forEach((k, i) => {
+        const far = phone.gp!.karts[i]
+        const off = Math.hypot(k.x - far.x, k.y - far.y, k.z - far.z)
+        expect(off, `at ${k.wrapS}`).toBeLessThan(0.1)
+        // At the ends a phone may change over a step earlier or later.
+        const end = track.rides!.some(
+          (r) =>
+            Math.min(Math.abs(k.wrapS - r.s0), Math.abs(k.wrapS - r.s1)) < 1,
+        )
+        if (!end) expect(!!far.flat, `at ${k.wrapS} ${k.mode}`).toBe(!!k.flat)
+        const up = (q: GpKart) => Math.cos(q.roll) * Math.cos(q.pitch)
+        expect(Math.abs(up(k) - up(far)), `at ${k.wrapS}`).toBeLessThan(0.08)
+        if (k.flat) mags++
+        const was = last[i]
+        const step = was ? Math.hypot(k.x - was.x, k.y - was.y, k.z - was.z) : 0
+        if (k.mode !== 'rescue' && race.gp!.flow === 'race')
+          expect(step, `at ${k.wrapS}`).toBeLessThan(2.4)
+        last[i] = { x: k.x, y: k.y, z: k.z }
+      })
+    })
+    expect(mags).toBeGreaterThan(300)
+  })
+
+  it('replay the same', () => {
+    for (const key of ['lab1', 'lab3']) {
+      const a = hashGp(pack(LABS[key], 2400))
+      expect(hashGp(pack(LABS[key], 2400))).toBe(a)
+    }
+  })
+
+  it.each([
+    ['round the loop', loop, 0.25, 0],
+    ['over the top of the pipe', pipe, 0.4, 21],
+  ] as const)('carry a seeker %s', (_, r, share, lateral) => {
+    const track = compileTrack(lab1)
+    const from = Math.round(r.s0 + (r.s1 - r.s0) * share)
+    const race = createRace([0, 1], 5)
+    initGp(race, track, {
+      klass: 'rally',
+      laps: 3,
+      hazards: true,
+      tune: defaultTune(),
+      liveTune: false,
+      assists: [false, false, false, false],
+      autoGas: [false, false, false, false],
+    })
+    const gp = race.gp!
+    const inputs = new Map<number, Input>()
+    while (gp.flow === 'countdown') stepGp(race, inputs)
+    gp.karts.slice(0, 2).forEach((k, i) => {
+      // The one ahead is on the other side of the pipe's top. Between ticks
+      // a kart on a mag road is where it is on the flat copy.
+      const s = from + i * 24
+      const lat = i ? -lateral : lateral
+      const charts = chartsOf(track)!
+      const c = charts.index.indexOf(track.rides!.indexOf(r)) + 1
+      const p = charts.list[c].samples[Math.round(s / 2)]
+      const at = {
+        x: p.x - p.nx * lat,
+        y: p.y,
+        z: p.z - p.nz * lat,
+        yaw: p.yaw,
+      }
+      const still = { vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0 }
+      Object.assign(k, place(track, s, lat), still)
+      k.flat = { c, out: true, ...at, ...still }
+      k.wrapS = s
+      k.projI = Math.round(s / 2)
+      k.lap = k.armed = 1
+      race.karts.find((o) => o.seat === k.seat)!.s = k.wrapS
+    })
+    gp.karts[0].item = 'seeker'
+    gp.karts[0].rouletteTicks = 0
+    let struck = false
+    for (let t = 0; t < 240 && !struck; t++) {
+      for (const seat of [0, 1])
+        inputs.set(seat, {
+          steer: 0,
+          gas: true,
+          brake: false,
+          use: seat === 0 && t === 2,
+        } as Input)
+      stepGp(race, inputs)
+      for (const p of gp.projectiles)
+        if (p.live) {
+          const spot = locate(track, p, track.samples[Math.max(0, p.i ?? 0)].s)
+          expect(Math.abs(spot.up), `at ${spot.s}`).toBeLessThan(2)
+        }
+      struck = gp.events.some((e) => e.kind === 'struck' && e.seat === 1)
+    }
+    expect(struck).toBe(true)
+  })
+
+  it('mix two ways of lying by the shortest turn', () => {
+    const near = (
+      a: { yaw: number; pitch: number; roll: number },
+      b: typeof a,
+    ) => {
+      for (const key of ['yaw', 'pitch', 'roll'] as const)
+        expect(Math.cos(a[key] - b[key]), key).toBeGreaterThan(0.9999)
+    }
+    const a = { yaw: 0.4, pitch: 0.2, roll: -0.3 }
+    const b = { yaw: 0.8, pitch: 0.1, roll: -0.1 }
+    near(mixTurn(a, b, 0), a)
+    near(mixTurn(a, b, 1), b)
+    // Past straight up the compass turns round, and the kart does not.
+    const up = { yaw: 0, pitch: 1.5, roll: 0 }
+    const past = { yaw: Math.PI, pitch: 1.5, roll: Math.PI }
+    const mid = mixTurn(up, past, 0.5)
+    expect(mid.pitch).toBeGreaterThan(1.5)
   })
 })
