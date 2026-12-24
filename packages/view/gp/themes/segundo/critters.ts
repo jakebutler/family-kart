@@ -4,7 +4,7 @@ import type { Bag } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, lathe } from '../../shapes'
 import { C, hull, type Ring } from './draw'
-import { luggage } from './terminal'
+import { luggage } from './luggage'
 
 const EYE = '#14181f'
 

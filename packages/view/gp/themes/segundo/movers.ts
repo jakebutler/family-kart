@@ -5,7 +5,7 @@ import { joint } from '../../rig'
 import { ball, lathe } from '../../shapes'
 import { C, hull } from './draw'
 import { passenger } from './jumbo'
-import { luggage } from './terminal'
+import { luggage } from './luggage'
 
 const TYRE = '#262b34'
 
