@@ -118,6 +118,7 @@ async function flight(
   page,
   name,
   at = [0.5, 1.4, 2.4, 3.3, 4.3, 5.2, 6.2, 7.6],
+  skip = false,
 ) {
   await page.locator('#flyover.on').waitFor()
   // Three stretches of 1.9 seconds, and then the drivers on the grid.
@@ -126,6 +127,8 @@ async function flight(
     await drawn(page)
     await shot(page, `${name}-flight-${n}`)
   }
+  // In the middle of a trick, as a child would.
+  if (skip) return page.keyboard.press('ArrowUp')
   await page.evaluate(() => window.familyKart.hold(null))
 }
 /** A few pictures later, however slow this computer is. */
@@ -387,9 +390,9 @@ const walk = {
     for (const key of others) {
       const page = await tv('mode=solo&course=' + key)
       await page.click('#start')
-      await flight(page, key, [0.95, 2.85, 4.75])
+      await flight(page, key, [0.95, 2.85, 4.75], true)
       await phase(page, 'countdown')
-      await wait(300)
+      await wait(900)
       await shot(page, key + '-countdown')
       await page.close()
     }

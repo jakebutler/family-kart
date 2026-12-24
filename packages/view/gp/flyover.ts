@@ -208,6 +208,8 @@ export class Flyover {
     }
     cam.position.copy(this.pos)
     cam.lookAt(this.at)
+    // Whoever has enough of it in the middle of a loop starts upright.
+    cam.up.set(0, 1, 0)
     cam.near = 0.1
     cam.far = HORIZON
   }
