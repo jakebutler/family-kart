@@ -114,12 +114,14 @@ const api = {
         (e) => e.kind === kind && (who < 0 || e.seat === who),
       )
       if (!e) continue
+      // The race uses its events again.
+      const what = { ...e }
       for (let k = 0; k < more; k++) {
         step()
         world.update(race, 16.7, seats.length)
         seats.forEach((s, n) => world.camera(s, cams[n], 16 / 9, 16.7))
       }
-      return e
+      return what
     }
   },
   race,

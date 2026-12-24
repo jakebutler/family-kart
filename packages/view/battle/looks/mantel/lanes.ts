@@ -218,10 +218,10 @@ export const flake = (a: number, r: number) => {
 /** Half an orange. */
 export const slice = (a: number, r: number) => {
   if (r > 0.95) return '#e8741a'
-  if (r > 0.84 || r < 0.12) return '#fff3d6'
-  return smooth(0.5, 0.44, Math.abs(wave(a, 9) - 0.5)) < 0.5
-    ? '#fff3d6'
-    : '#ff9a26'
+  if (r > 0.84 || r < 0.15) return '#fff3d6'
+  // Eight segments, and between them skin that is as thick all the way out.
+  const side = Math.abs(wave(a + 0.05, 8) - 0.5) * 2
+  return (1 - side) * r > 0.16 ? '#ff8f1f' : '#fff3d6'
 }
 /** A starfish on the sand, in a ring of sea. */
 export const star = (a: number, r: number) => {

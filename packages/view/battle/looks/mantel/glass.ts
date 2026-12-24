@@ -125,6 +125,15 @@ void main() {
     c = mix(c, white, thick);
     a = mix(a, 1.0, thick);
   }
+  // Shaken: powder flies round inside in long veils.
+  if (uStir > 0.01) {
+    float round = atan(n.x, n.z) * 0.32 + uSpin * 0.16;
+    float powder = texture2D(uNoise, vec2(round, rise * 0.017 - round * 0.6)).g * 0.65
+      + texture2D(uNoise, vec2(round * 2.7, rise * 0.05 + uTime * 0.05)).g * 0.35;
+    float veils = uStir * smoothstep(0.42, 0.85, powder) * 0.5 * smoothstep(0.0, 2.0, rise);
+    c = mix(c, vec3(0.86, 0.91, 1.0), veils);
+    a = mix(a, 1.0, veils);
+  }
   c *= mix(1.0, 0.75, uDark);
   a = clamp(a, 0.0, 1.0);
   // Over what is behind it, already multiplied.
@@ -156,7 +165,7 @@ void main() {
   vKind = gold;
   vTurn = uTime * (1.0 + 3.0 * fract(seed.w * 3.3)) + wave;
   // In still air only some of them fly.
-  float on = smoothstep(0.0, 0.12, 0.34 + uStir * 0.9 - fract(seed.w * 23.0));
+  float on = smoothstep(0.0, 0.12, 0.15 + uStir * 1.05 - fract(seed.w * 23.0));
   float size = (0.05 + 0.07 * fract(seed.w * 5.1)) * (1.0 + uStir * 0.8);
   float px = uHigh * size / max(0.1, -v.z);
   vA = on * smoothstep(0.35, 1.6, -v.z) * min(1.0, px / 1.4) * (1.0 - smoothstep(0.93, 1.0, y / tall)) * mix(1.0, 0.45, uDark);
@@ -320,7 +329,7 @@ export function buildGlass(site: Site): ArenaExtras {
     }
     const dome = add(geo, PLACE, GLASS, shared, 4)
     const flakes = add(
-      dots(phone ? 380 : 1500, i + 1),
+      dots(phone ? 800 : 3600, i + 1),
       FLAKE_VERTEX,
       FLAKE,
       shared,
