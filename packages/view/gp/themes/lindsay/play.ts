@@ -42,11 +42,11 @@ function xylophone(stage: Stage) {
     const s = TUNE.s0 + i * TUNE.step
     const wide = 0.94 - (i / many) * 0.3
     const long = TUNE.step - 0.42
-    const line = (up: number) => (_: number, p: GpSample) =>
+    const line = (up: number) => (_: number, p: GpSample, far: boolean) =>
       [-wide, ...BENDS.filter((u) => Math.abs(u) < wide - 0.02), wide].map(
         (u) => {
           const lat = u * (u < 0 ? p.leftW : p.rightW)
-          return [lat, skinAt(p, lat) + up] as const
+          return [lat, skinAt(p, lat, far) + up] as const
         },
       )
     const c = NOTES[i % NOTES.length]
@@ -94,24 +94,25 @@ export function paint(
   glow = 0,
   kind: number = KIND.gloss,
 ) {
-  const at = (b: Bag, side: number, on: number) => {
+  const at = (b: Bag, side: number, on: number, far: boolean) => {
     const p = sampleAt(stage.track, s + on)
     const x = lat + side
     return b.vert(
       p.x - p.nx * x,
-      p.y - p.ny * x + skinAt(p, x) + up,
+      p.y - p.ny * x + skinAt(p, x, far) + up,
       p.z - p.nz * x,
       c,
     )
   }
   const c = ink(color)
-  for (const b of stage.plot.at(s)) {
+  for (const [level, b] of stage.plot.at(s).entries()) {
+    const far = level === 1
     b.kind = kind
     b.glow = glow
-    const mid = at(b, 0, 0)
+    const mid = at(b, 0, 0, far)
     for (let i = 0; i < shape.length; i++) {
       const [q, r] = [shape[i], shape[(i + 1) % shape.length]]
-      b.tri(mid, at(b, r[0], r[1]), at(b, q[0], q[1]))
+      b.tri(mid, at(b, r[0], r[1], far), at(b, q[0], q[1], far))
     }
     b.glow = 0
     b.kind = KIND.plain
@@ -213,7 +214,7 @@ export function disc(
           const p = sampleAt(stage.track, s + Math.sin(a) * r)
           return b.vert(
             p.x - p.nx * x,
-            p.y - p.ny * x + skinAt(p, x) + 0.05,
+            p.y - p.ny * x + skinAt(p, x, b === away) + 0.05,
             p.z - p.nz * x,
             c,
           )

@@ -103,7 +103,7 @@ const seedOf = (s: number) => (s < 400 ? 70 : 20)
 
 /** Which rock stands beside the road here. */
 export function rockAt(s: number, side: number): Zone | null {
-  if (s >= 180 && s < 350) return 'timber'
+  if (s >= 180 && s < 374) return 'timber'
   if (side < 0 && s >= 528 && s < 650) return 'climb'
   if (s >= 650 && s < 972) return 'gorge'
   return null
@@ -433,9 +433,12 @@ function stone(c: Column, y: number) {
   return c0
 }
 
-/** Is the usual ground left out here, because this rock covers it? */
+/**
+ * Is the usual ground left out here, because this rock covers it? They overlap
+ * by a few metres where the rock ends, or there is a hole in the hill.
+ */
 export const covered = (track: GpTrack, land: Land, s: number, side: number) =>
-  [s - 4, s, s + 4].every((q) => column(track, land, q, side))
+  [s - 8, s - 4, s, s + 4, s + 8].every((q) => column(track, land, q, side))
 
 /** The moss, grass or soil that lies on the face at a height. */
 function growth(c: Column, y: number) {
