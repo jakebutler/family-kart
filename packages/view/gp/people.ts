@@ -129,7 +129,7 @@ function hair(b: Bag, level: number, cut: Cut) {
       const c = Math.cos(a)
       const low =
         side +
-        (front - side) * ramp(0.45, 0.8, c) +
+        (front - side) * ramp(cut === 'long' ? 0.2 : 0.45, 0.8, c) +
         (back - side) * ramp(0.1, 0.7, -c) +
         (level ? 0 : (hash(k * 7) - 0.5) * 0.022)
       const u = j / steps
@@ -484,8 +484,8 @@ function body(b: Bag, level: number, o: Outfit) {
     ])
   else
     loft(b, n, [
-      [0.77, 0.12, 0.09, 0, 0.8],
-      [0.82, 0.168 * wide, 0.112 * wide, -0.004, 0.94],
+      [0.77, 0.12, 0.05, -0.01, 0.9],
+      [0.83, 0.168 * wide, 0.108 * wide, -0.004, 0.96],
       [0.94, 0.162 * wide, 0.112 * wide, 0, 1],
     ])
   if (o.legs !== 'skirt' && !level) {
@@ -710,6 +710,16 @@ function arms(b: Bag, level: number, o: Outfit) {
   b.limb = LIMB.none
 }
 
+/** Heads are larger than life: faces read better at sixty kilometres an hour. */
+function large(b: Bag, from: number) {
+  const pos = b.pos.raw
+  for (let i = from * 3; i < b.corners * 3; i += 3) {
+    pos[i] *= 1.17
+    pos[i + 1] = 1.45 + (pos[i + 1] - 1.45) * 1.17
+    pos[i + 2] *= 1.17
+  }
+}
+
 /** From afar: a bright shirt, a head and two arms. */
 function speck(b: Bag, o: Outfit) {
   const low = o.sits ? 0.4 : 0
@@ -731,6 +741,7 @@ function speck(b: Bag, o: Outfit) {
     [1.44, 0.07, 0.06, 0, 1.05],
   ])
   b.limb = LIMB.head
+  const head = b.corners
   b.slot = 1
   loft(b, 5, [
     [1.46, 0.07, 0.07, 0.01, 0.9],
@@ -743,6 +754,7 @@ function speck(b: Bag, o: Outfit) {
     [1.64, brim, brim, -0.025, 0.9],
     [1.79, 0.1, 0.1, -0.01, 1.05],
   ])
+  large(b, head)
   for (const s of [-1, 1]) {
     b.limb = s > 0 ? LIMB.right : LIMB.left
     b.slot = 1
@@ -771,12 +783,11 @@ const somebody = (key: string, o: Outfit): Model => ({
     b.crease = 75
     if (level > 2) speck(b, o)
     else {
-      b.kind = KIND.fabric
       legs(b, level, o)
       body(b, level, o)
       arms(b, level, o)
-      b.kind = KIND.plain
       b.limb = LIMB.head
+      const from = b.corners
       b.slot = 1
       const n = [18, 10, 6][level]
       loft(b, n, level > 1 ? HEAD.filter((_, i) => i % 2) : HEAD)
@@ -803,6 +814,7 @@ const somebody = (key: string, o: Outfit): Model => ({
         b.slot = 2
         hair(b, level, o.cut ?? 'short')
       }
+      large(b, from)
       b.limb = LIMB.none
     }
     b.crease = undefined
