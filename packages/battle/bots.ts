@@ -16,7 +16,7 @@ import {
   type Nav,
 } from './nav'
 import { arenaOf } from './session'
-import { sight, spaceOf, type Space } from './space'
+import { rimGap, sight, spaceOf, type Space } from './space'
 import type { BattleState } from './types'
 
 export type BattleSkill = 'easy' | 'normal' | 'hard'
@@ -417,19 +417,13 @@ function swerve(s: Space, race: Race, k: GpKart, skill: BattleSkill) {
     if (Math.hypot(mx, mz) > wide) return
     if (gpSample(race.seed, k.seat, key) > dodge) return
     const right = mx * Math.cos(k.yaw) + mz * Math.sin(k.yaw)
-    const free = (way: number) =>
-      sight(
-        s,
-        room,
-        k.x,
-        k.y + 0.7,
-        k.z,
-        k.x + Math.cos(k.yaw) * way * 3.6 + fwdX(k.yaw) * 2,
-        k.y + 0.7,
-        k.z + Math.sin(k.yaw) * way * 3.6 + fwdZ(k.yaw) * 2,
-        0.5,
-        false,
-      )
+    const free = (way: number) => {
+      const tx = k.x + Math.cos(k.yaw) * way * 3.6 + fwdX(k.yaw) * 2
+      const tz = k.z + Math.sin(k.yaw) * way * 3.6 + fwdZ(k.yaw) * 2
+      if (rimGap(s.def.rooms[room], tx, tz) < 0.8) return 0
+      const y = k.y + 0.7
+      return sight(s, room, k.x, y, k.z, tx, y, tz, 0.5, false)
+    }
     let way = right > 0 ? -1 : 1
     if (free(way) < 0.9 && free(-way) >= 0.9) way = -way
     soon = t
@@ -500,7 +494,10 @@ function decide(
   const open = () => {
     const [x, z] = [k.x + fwdX(k.yaw) * 14, k.z + fwdZ(k.yaw) * 14]
     const y = k.y + 0.7
-    return sight(s, me.room, k.x, y, k.z, x, y, z, 0.5, false) >= 1
+    return (
+      rimGap(s.def.rooms[me.room], x, z) > 0.5 &&
+      sight(s, me.room, k.x, y, k.z, x, y, z, 0.5, false) >= 1
+    )
   }
   let answer: 0 | 1 | 2 = 0
   for (const o of race.gp!.karts) {

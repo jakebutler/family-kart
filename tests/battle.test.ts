@@ -4,9 +4,11 @@ import {
   arenaOf,
   battleBot,
   battlePlace,
+  ENCORE,
   hashBattle,
   initBattle,
   leaveBattle,
+  prank,
   START_BALLOONS,
   stepBattle,
   type ArenaKey,
@@ -56,8 +58,8 @@ function pair(arena: ArenaKey = 'park') {
   const race = go(start(arena, 1, [0, 1]))
   const a = kart(race, 0)
   const b = kart(race, 1)
-  Object.assign(a, { x: -8, y: 0, z: -14, yaw: Math.PI / 2, vx: 0, vz: 0 })
-  Object.assign(b, { x: -2, y: 0, z: -14, yaw: Math.PI / 2, vx: 0, vz: 0 })
+  Object.assign(a, { x: 0, y: 0, z: -21, yaw: Math.PI / 2, vx: 0, vz: 0 })
+  Object.assign(b, { x: 5, y: 0, z: -21, yaw: Math.PI / 2, vx: 0, vz: 0 })
   return { race, a, b, drivers: race.battle!.drivers }
 }
 
@@ -180,11 +182,55 @@ describe('rules', () => {
     expect(drivers[1].balloons).toBe(START_BALLOONS - 1)
   })
 
+  it('gives a balloon back to whoever pops one with the last', () => {
+    const { race, a, b, drivers } = pair()
+    drivers[0].balloons = 1
+    drivers[0].grudge = 1
+    a.item = 'horn'
+    Object.assign(a, { x: b.x - 3 })
+    const kinds: string[] = []
+    const input = { steer: 0, brake: false, use: true }
+    for (let t = 0; t < 3; t++) {
+      stepBattle(race, new Map([[0, input]]))
+      kinds.push(...race.gp!.events.map((e) => e.kind))
+    }
+    expect(drivers[0].balloons).toBe(2)
+    expect(drivers[1].balloons).toBe(START_BALLOONS - 1)
+    expect(kinds).toContain('revenge')
+    expect(drivers[0].grudge).toBe(-1)
+    expect(drivers[1].grudge).toBe(0)
+  })
+
+  it('lets those who are out drop a peel that costs no balloon', () => {
+    const race = go(start('park', 1, [0, 1, 2]))
+    const { drivers } = race.battle!
+    const b = kart(race, 1)
+    Object.assign(b, { x: 0, y: 0, z: -21, yaw: Math.PI / 2, vx: 8, vz: 0 })
+    Object.assign(kart(race, 2), { x: 0, z: 20 })
+    expect(prank(race, 0, 1)).toBe(false)
+    drivers[0].balloons = 0
+    drivers[0].out = race.tick
+    race.karts[0].retired = true
+    expect(prank(race, 0, 1)).toBe(true)
+    expect(prank(race, 0, 1)).toBe(false)
+    let slipped = false
+    const gas = new Map([[1, { steer: 0, brake: false, gas: true }]])
+    for (let t = 0; t < 120; t++) {
+      stepBattle(race, gas)
+      slipped ||= b.mode === 'spin'
+    }
+    expect(slipped).toBe(true)
+    expect(drivers[1].balloons).toBe(START_BALLOONS)
+  })
+
   it('ends when all but one have gone', () => {
     const race = go(start('fort', 1, [0, 1, 2]))
     leaveBattle(race, 1)
     expect(race.done).toBe(false)
     leaveBattle(race, 0)
+    // The last pop is seen in slow motion before it is over.
+    expect(race.gp!.flow).toBe('finish')
+    for (let t = 0; t <= ENCORE; t++) stepBattle(race, new Map())
     expect(race.done).toBe(true)
     expect(race.battle!.winners).toEqual([2])
   })
@@ -241,7 +287,7 @@ describe('portals', () => {
       const v = 11
       Object.assign(k, {
         x: p.x + Math.sin(p.yaw) * 2.5,
-        y: 0,
+        y: p.y,
         z: p.z - Math.cos(p.yaw) * 2.5,
         yaw,
         vx: Math.sin(yaw) * v,
