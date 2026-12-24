@@ -203,6 +203,18 @@ export function poseKart(
   }
   // Rolled up a wall or thrown: it leans as the engine says.
   if (k.mode === 'air' && !mag) roll = k.roll
+  if (ride?.kind === 'cannon') {
+    const u = k.rideU ?? 0
+    const free = Math.sin(Math.PI * Math.min(1, Math.max(0, u)))
+    pitch += ((ride.tilt ?? 0) * Math.PI * Math.min(1, free * 3)) / 180
+    if (ride.style === 'sit') pitch *= 0.35
+    const by = (ride.shake ?? 0) * Math.min(1, free * 3)
+    if (by) {
+      view.root.position.x += Math.sin(t * 71) * by
+      view.root.position.y += Math.sin(t * 83 + 1) * by
+      roll += Math.sin(t * 59) * by * 0.6
+    }
+  }
   if (ride?.kind === 'cannon' && (ride.style ?? 'tumble') === 'tumble') {
     // Head over heels, and on its wheels again in time to land.
     const u = Math.min(1, (k.rideU ?? 0) * 1.12)

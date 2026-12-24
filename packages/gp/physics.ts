@@ -1238,7 +1238,7 @@ export function stepKartPhysics(
     }
     if (stepRide(track, gp, k, hit, tick, drive)) return
   }
-  const pull = track.rides ? gravityAt(track, hit.s) : 1
+  const pull = track.rides ? gravityAt(track, hit.s, tick, gp.leaderLap) : 1
   const steer = shapeSteer(k, rawSteer, tune)
   raceKart.turn += (steer - raceKart.turn) * 0.28
 
@@ -1349,7 +1349,16 @@ export function stepKartPhysics(
     k.groundedTicks++
     k.airTicks = 0
     k.hopTicks = 0
-    if (arc > gh + 0.03 && (drop > 0.4 || (!k.inWater && speedXZ(k) > 9))) {
+    if (pull < 0.1 && k.groundedTicks > 20) {
+      // Gravity just failed: everybody floats up.
+      k.mode = 'air'
+      k.vy = slope * speedXZ(k) + 1.7
+      k.y += k.vy * DT
+      k.groundedTicks = 0
+    } else if (
+      arc > gh + 0.03 &&
+      (drop > 0.4 || (!k.inWater && speedXZ(k) > 9))
+    ) {
       k.mode = 'air'
       k.y = Math.max(gh, k.y + k.vy * DT)
       k.groundedTicks = 0

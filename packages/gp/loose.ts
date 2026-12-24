@@ -184,7 +184,7 @@ function roll(
   const z0 = b.z
   project(track, x0, b.y, z0, b.i, 0, hit)
   const before = hit.s
-  const g = gp.tune.gravity * gravityAt(track, hit.s)
+  const g = gp.tune.gravity * gravityAt(track, hit.s, tick, gp.leaderLap)
   let ground = groundHeight(track, hit, b.y - r) + r
   const rests = b.y <= ground + 0.05 && b.vy <= 0.5
   if (rests) {

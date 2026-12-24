@@ -108,7 +108,7 @@ function step(ctx: Ctx): boolean {
   k.skid = false
   if (k.rideN) k.rideN--
   read(k, hit)
-  const g = tune.gravity * gravityAt(track, hit.s)
+  const g = tune.gravity * gravityAt(track, hit.s, tick, gp.leaderLap)
   let steer = ctx.steer
   if (ctx.help) {
     // A hand on the ball for small children: whoever steers has the say.

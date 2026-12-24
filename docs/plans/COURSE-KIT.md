@@ -182,7 +182,13 @@ blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
 - The flight follows the road's plan and the straight line between the heights
   of both ends, plus an arc of `up` metres. So it may climb 300 m: lay the pins
   up there. It may bend, gently.
-- `pace: 'hit'` starts at full speed (a bat), `'rocket'` starts slowly.
+- `climb` shapes a flight between two heights: `'ease'` leaves and arrives level,
+  `'road'` stays as far above the pins as `up` says, and `[[0.3, 0.6], [0.7, 0.95]]`
+  goes through points (share of the way, share of the height). On the way down
+  use one of them, or it ends in a dive.
+- `pace: 'hit'` starts at full speed (a bat), `'rocket'` starts slowly, `'fall'`
+  gathers speed and brakes over the last quarter. `tilt: 25` holds the nose up,
+  belly to the wind, and `shake: 0.05` rattles the kart.
   `style`: `tumble` head over heels, `nose` first, or `sit`.
 - 50 to 90 m/s and 2.5 to 4.5 s feel great; the camera opens up by itself.
   `hold` is the wait in the barrel: 0.3 to 0.6 s, for the wind-up of whatever
@@ -214,6 +220,9 @@ blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
   gives 2 s and 55 m. Without a ramp any crest lets go of the kart, which is
   fine. Put 100 m between ramps, and nothing on the ground right after them.
   Coins and rings up there want `y`.
+- `flicker: { every: 14, run: 1.2, lap0: 3 }` lets gravity fail now and then, for
+  everybody at once, after a warning. Karts lift off gently. `flickerOf(ride,
+tick, lap)` is 1 while it lasts and counts up before: use it for lamps.
 - Karts fly further than anywhere else, so keep walls on the road, or bends
   above radius 60.
 
