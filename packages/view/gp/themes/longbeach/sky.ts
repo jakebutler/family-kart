@@ -1,3 +1,4 @@
+import { PIPE0, PIPE1 } from '../../../../gp/courses/longbeach'
 import type { Theme } from '../../theme'
 
 /**
@@ -63,6 +64,20 @@ export const sky: Theme['sky'] = {
       bloom: 1.35,
       saturation: 1.12,
       lift: '#05041c',
+    },
+  ],
+  // Inside the wave the air itself is full of light: what is far is bright.
+  places: [
+    {
+      s0: PIPE0 + 6,
+      s1: PIPE1 - 2,
+      ease: 16,
+      air: (lap) =>
+        [
+          { fog: '#b9f3e6', near: 34, far: 300, bloom: 1.15 },
+          { fog: '#ffd9a0', near: 30, far: 270, bloom: 1.4 },
+          { fog: '#2f7fc8', near: 40, far: 330, bloom: 1.6 },
+        ][Math.min(3, Math.max(1, lap)) - 1],
     },
   ],
   horizon: `

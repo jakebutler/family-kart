@@ -1,13 +1,14 @@
-import { PIPE0, PIPE1 } from '../../../../gp/courses/longbeach'
+import { BARREL, PIPE0, PIPE1 } from '../../../../gp/courses/longbeach'
 import { sampleAt } from '../../../../gp/track'
 import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
 import { onMag } from '../../mag'
 import { type Bag, clamp, ease, hash, ink, noise2 } from '../../mesh'
-import { ball } from '../../shapes'
+import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { BARREL_PANES, FLOW, type Sheet } from '../../water'
 import { MAT, type P3 } from './kit'
+import { strokes } from './strokes'
 
 /**
  * The Big One: a wave as high as a house that breaks round the road. All of it
@@ -213,7 +214,62 @@ export function* inTheWave(stage: Stage) {
       }
   }
   yield 'kelp'
+  secret(stage)
   yield* froth(stage)
+}
+
+/**
+ * The secret of the course: on the roof of the wave, where only those come who
+ * drive upside down, somebody has kept a place for a nap.
+ */
+function secret(stage: Stage) {
+  const { track } = stage
+  const s0 = PIPE0 + 128
+  const roof = Math.PI * BARREL
+  const [near] = stage.plot.at(s0 + 8)
+  near.kind = MAT.foam
+  near.glow = 0.25
+  const text = (words: string, d: number, high: number, wide: number) => {
+    for (const line of strokes(words))
+      pipe(
+        near,
+        '#ffffff',
+        line.map(([x, y]): P3 => {
+          const f = onMag(track, s0 + d + y * high, roof + x * wide, 0.06)
+          return [f.x, f.y, f.z]
+        }),
+        0.13,
+        7,
+      )
+  }
+  text('RESERVED', 0, 3.4, 2)
+  text('FOR JOJO', 5, 3.4, 2)
+  near.glow = 0
+  // Her basket, with a cushion. It is not empty for long.
+  const f = onMag(track, s0 + 14, roof, 0)
+  const from = near.pos.length
+  near.kind = MAT.straw
+  const rim: [number, number][] = [
+    [0, 0.06],
+    [1.3, 0.06],
+    [1.62, 0.3],
+    [1.72, 0.66],
+    [1.56, 0.8],
+    [1.44, 0.62],
+    [1.3, 0.36],
+  ]
+  lathe(near, (j) => (j % 2 ? '#b9843f' : '#d9a85e'), 0, 0, 0, rim, 36)
+  near.kind = MAT.fabric
+  near.lump('#ff5f86', 0, 0.42, 0, 1.3, 0.24, 1.3, 4, 3)
+  near.kind = MAT.plain
+  near.rework(from, (v) => {
+    const [x, y, z] = [v.x, v.y, -v.z]
+    v.set(
+      f.x + f.rx * x + f.ux * y + f.fx * z,
+      f.y + f.ry * x + f.uy * y + f.fy * z,
+      f.z + f.rz * x + f.uz * y + f.fz * z,
+    )
+  })
 }
 
 const FOAM = ['#f4fbfd', '#e3f3f8', '#ffffff', '#d3eaf2']
