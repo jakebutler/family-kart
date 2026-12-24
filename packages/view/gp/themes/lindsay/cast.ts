@@ -56,7 +56,7 @@ import { patches } from './patches'
 import { ORANGE, RED, WHITE } from './place'
 import { mallet, MALLETS } from './play'
 import { brew, GLASS, pour, PRESS } from './squeezer'
-import { drifts, SNOWY } from './snow'
+import { drifts, frames, SNOWY } from './snow'
 import { pressOf, sinceDinner } from './squash'
 import { HOUSE_AT, lot, TOWER_AT } from './street'
 import { floorAt, roadSite } from './sweep'
@@ -669,6 +669,17 @@ export function cast(stage: Stage, phone: boolean): Cast {
   for (const [a, b] of SNOWY) {
     const at = { ...roadSite(stage, (a + b) / 2), yaw: 0 }
     stand(drifts(stage, a, b, at), (b - a) / 2 + 8, at, (f) => f.lap >= 3, 170)
+  }
+
+  // Golden arrows lie in frames of old sleepers, in earth that karts laid bare.
+  for (const lap of [1, 2, 3]) {
+    const list = track.pads.filter((d) => d.lap0 === lap)
+    if (!list.length) continue
+    const mid = (list[0].s + list[list.length - 1].s) / 2
+    const at = { ...roadSite(stage, mid), yaw: 0 }
+    const here = (f: Frame) =>
+      f.lap >= lap && f.lap <= (list[0].lap1 ?? Infinity)
+    stand(frames(stage, list, at), 150, at, here, 190)
   }
 
   const ground = patches(stage, phone)

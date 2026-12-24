@@ -1,6 +1,6 @@
 // The night of the frost: drifts against fences and trunks, and the tracks of
 // those who were here before.
-import type { GpSample } from '../../../../gp/types'
+import type { GpBoostPad, GpSample } from '../../../../gp/types'
 import { sampleAt } from '../../course'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { joint } from '../../rig'
@@ -152,6 +152,51 @@ export const drifts =
               seed,
             )
       }
+      b.kind = KIND.plain
+    })
+    return root
+  }
+
+/** Two sleepers for each arrow, with bolts, and worn earth round it. */
+export const frames =
+  (stage: Stage, pads: readonly GpBoostPad[], at: Site) => (far: boolean) => {
+    const root = joint(null, 0, 0, 0)
+    joint(root, 0, 0, 0, (b: Bag) => {
+      pads.forEach((d, i) => {
+        const p = sampleAt(stage.track, d.s)
+        b.place(
+          p.x - p.nx * d.lateral - at.x,
+          p.y - p.ny * d.lateral - at.y,
+          p.z - p.nz * d.lateral - at.z,
+          p.yaw,
+        )
+        // It is ragged, and longer where they arrive and leave.
+        const n = far ? 12 : 30
+        const [w, l] = [d.halfW + 0.75, d.halfL + 1.7]
+        b.kind = KIND.dirt
+        const mid = b.vert(0, 0.055, 0, ink('#8a5c36'))
+        const rim = Array.from({ length: n }, (_, k) => {
+          const a = (k / n) * Math.PI * 2
+          const r = 0.86 + 0.24 * hash(k * 2.7 + i * 11)
+          return b.vert(
+            Math.cos(a) * w * r,
+            0.042,
+            Math.sin(a) * l * r,
+            ink('#9c6b41'),
+          )
+        })
+        rim.forEach((v, k) => b.tri(mid, rim[(k + 1) % n], v))
+        for (const e of [-1, 1]) {
+          const x = e * (d.halfW + 0.24)
+          b.kind = KIND.wood
+          b.box('#5b4030', x, 0.07, 0, 0.26, 0.2, d.halfL * 2 + 0.5)
+          if (far) continue
+          b.kind = KIND.steel
+          for (const z of [-1, 0, 1])
+            ball(b, '#aeb6ba', x, 0.17, z * d.halfL * 0.9, 0.06, 0.04, 7, 4)
+        }
+      })
+      b.home()
       b.kind = KIND.plain
     })
     return root

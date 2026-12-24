@@ -114,7 +114,14 @@ function* field(stage: Stage) {
           const k = Math.sqrt(Math.max(0, 1 - (1 - near) ** 2))
           return [0, 0.26, 0.5, 0.74, 1].map((u) => {
             const v = 0.5 + (u - 0.5) * k
-            return [clip(s, l + (r - l) * v), 0.035] as const
+            // Grass creeps over the edge in tongues.
+            const side = u === 0 ? -1 : u === 1 ? 1 : 0
+            const creep =
+              side *
+              (0.16 +
+                0.17 * Math.sin(s * 1.9 + side * 2 + row(s)) +
+                0.16 * hash(Math.round(s) + side * 31 + row(a)))
+            return [clip(s, l + (r - l) * v + creep), 0.035] as const
           })
         },
         (s, i) =>
@@ -122,7 +129,7 @@ function* field(stage: Stage) {
             (i < 2 ? 0 : 2) +
               (hash(Math.floor(s / 6) + k * 9 + i) > 0.6 ? 1 : 0)
           ],
-        { step: 2, long: 6, kind: KIND.lawn },
+        { step: 1, long: 6, kind: KIND.lawn },
       )
       sweep(
         stage,
