@@ -122,8 +122,11 @@ async function play(arena) {
 
   async function begin() {
     for (const p of phones)
-      // It beats like a heart, and so never stands still.
-      await p.locator('body[data-ready=false] #ready').tap({ force: true })
+      // It beats like a heart, and so never stands still. A tap on the page
+      // after a battle would still belong to that battle.
+      await p
+        .locator('body[data-phase=lobby][data-ready=false] #ready')
+        .tap({ force: true })
     await tv.locator('#start:enabled').click()
     await phase(tv, 'countdown')
     await phase(tv, 'race')
