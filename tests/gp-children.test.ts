@@ -4,10 +4,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Input } from '../packages/contracts'
 import * as gp from '../packages/gp'
+import { LABS } from '../packages/gp/courses/labs'
 import { createRace, HZ } from '../packages/sim'
 
 type Mind = { hold: number; steer: number; seen: number[] }
 type Child = (want: number, mind: Mind, luck: () => number) => number
+
+// The labs hold every new way to move, so nobody may get stuck there either.
+const COURSES = { ...gp.COURSES, ...LABS }
 
 const children: Record<string, Child> = {
   // Sees it a third of a second late, and mixes up left and right at times.
@@ -38,7 +42,7 @@ const dice = (seed: number) => () =>
 function drive(key: string, help: boolean, limit: number) {
   const race = createRace([0, 1, 2, 3], 7)
   race.cpu = [3]
-  gp.initGp(race, gp.compileTrack(gp.COURSES[key]), {
+  gp.initGp(race, gp.compileTrack(COURSES[key]), {
     klass: help ? 'picnic' : 'rally',
     laps: 3,
     hazards: true,
@@ -83,7 +87,7 @@ function drive(key: string, help: boolean, limit: number) {
   return { race, kids }
 }
 
-describe.each(Object.keys(gp.COURSES))('small children on %s', (key) => {
+describe.each(Object.keys(COURSES))('small children on %s', (key) => {
   it('finish on the Family level', () => {
     const { race, kids } = drive(key, true, 400)
     for (const kid of kids) {

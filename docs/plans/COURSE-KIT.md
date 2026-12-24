@@ -123,6 +123,313 @@ Measured on Standard rally with a middle kart. Picnic is 10% slower.
 - Rows of `blocks` need gaps of 3 m, and 4 m to feel good. Computer drivers pick
   a side of any block longer than 16 m with 3.4 m free on both sides.
 
+## New ways to move
+
+A course lists them in `fittings.rides` (types in `packages/gp/rides/types.ts`),
+apart from loops, rings and corkscrews, which are legs of the road and list
+themselves. `courses/lab1.ts` and `lab3.ts` have every kind of mag road and
+cable at work, `lab2.ts` the balls, troughs, cannons and low gravity. Drive one
+with `gp-lab`, like any course.
+
+### Roads that hold on: `mag`
+
+On a mag road karts stick to the road whatever way it points. Everything works
+as on any other road (steering, slides, boosts, jumps, bumps, items, hazards,
+coins), because the engine drives them on a flat copy of it. Nobody can fall off,
+stop, or turn round: slower than 12 m/s a gentle push helps.
+
+**Legs of the road.** They return the road to level ground, facing the same way,
+moved aside by `shift` (metres to the right; below 0 to the left):
+
+```ts
+import { corkscrew, loop, ring } from '../rides/shapes'
+legs: [
+  { len: 60 },
+  { shape: loop({ radius: 12, shift: 14 }) },
+  { len: 40 },
+  { shape: corkscrew({ length: 100, turns: 1, radius: 6 }) },
+  { len: 40 },
+  { shape: ring({ radius: 30, shift: -18 }) },
+]
+```
+
+Leave the heights in `y` alone there: the shape adds its own on top of the height
+at its start, so `y` must be level from its start to its end.
+
+| Shape                              | Road  | Time at 22 m/s | Slowest | Height        |
+| ---------------------------------- | ----- | -------------- | ------- | ------------- |
+| `loop` radius 8                    | 73 m  | 3.2 s          | 19.8    | 17 m          |
+| `loop` radius 10                   | 91 m  | 4.0 s          | 19.4    | 22 m          |
+| `loop` radius 12 (a good one)      | 109 m | 4.8 s          | 19.1    | 26 m          |
+| `loop` radius 15                   | 136 m | 6.0 s          | 18.7    | 33 m          |
+| `loop` radius 20                   | 180 m | 8.1 s          | 18.3    | 44 m          |
+| `corkscrew` 80 m, radius 0         | 80 m  | 3.5 s          | 21      | rolls on axis |
+| `corkscrew` 90 m, radius 6         | 99 m  | 4.5 s          | 21      | 12 m          |
+| `corkscrew` 110 m, radius 7        | 120 m | 5.4 s          | 21      | 14 m          |
+| `corkscrew` 180 m, 2 turns, rad. 6 | 199 m | 9.0 s          | 20      | 12 m          |
+| `ring` radius 25                   | 185 m | 8.4 s          | 18.1    | 51 m down     |
+| `ring` radius 35                   | 259 m | 11.8 s         | 18      | 71 m down     |
+| `ring` radius 42                   | 311 m | 14.2 s         | 18      | 85 m down     |
+
+- `radius` of a loop is that at its top. Karts leave a loop as fast as they came, so end a
+  loop on a pad, a ramp or a fast bend, not on a hairpin.
+- `shift` of a loop or ring: at least the whole width of the road and 2 m, or
+  the way out runs into the way in.
+- 30 m of straight road before each shape (to see it coming) and 25 m after.
+  A pad 15 to 25 m before a loop makes it a shout.
+- A ring goes over the top and **down** below its start: it needs that much room
+  beneath, or sky.
+- A corkscrew takes at least 80 m for a turn. Turns are whole numbers. Positive
+  goes up the right side first.
+- Width 11 to 13 m in all (`left` and `right` 5.5 to 6.5). Wider roads cut into
+  themselves at the top of a small loop: keep half the width below two thirds of
+  the radius.
+
+**Pipes** are entries in `rides`, laid over ordinary legs (which may bend and
+climb as they like):
+
+```ts
+{ kind: 'mag', s0: 640, s1: 860, pipe: 7.5 }            // all the way round
+{ kind: 'mag', s0: 320, s1: 500, pipe: 9, open: 170 }   // open at the top
+{ kind: 'mag', s0: 320, s1: 500, pipe: 8, out: true }   // on its outside
+```
+
+- Radius 6.5 to 9. Below 6 four karts have no room and the lens hits the wall.
+  Above 10 nobody bothers to go over the top.
+- 150 to 250 m long (7 to 11 s). `ease` (24 m) at each end is where the flat road
+  curls up; it counts as part of the stretch. Keep `left` and `right` between
+  5.5 and 8 at the ends, and equal.
+- Laterals are metres along the wall: the floor is 0, the ceiling is `Math.PI *
+pipe` (23.6 for radius 7.5). Coins that wind round: `row(n, s, 4, (i) => i *
+2.5)`; boxes in a hoop: `lanes: [-18, -12, -6, 0, 6, 12, 18]`.
+- Bends push karts up the outer wall, which is the fun of it. Radius 70 to 120
+  is good. `guide` 0 to 1 (0.45) steers for the driver.
+- `out: true` is untried in a race; ask me before you build on it.
+
+**Wall rides**: roll the road with `Plan.twist` (stations and degrees, positive
+lifts the left side) and lay a mag ride over it.
+
+```ts
+twist: [[100, 0], [140, 78], [220, 78], [260, 0]],
+rides: [{ kind: 'mag', s0: 100, s1: 260, guide: 1 }]
+```
+
+Take 40 m to roll 80 degrees. Raise `y` there by the half width, so that the low
+edge does not cut into the ground. Works in bends and on straights.
+
+**Rules on mag roads**
+
+- Heights of coins, boxes, rings and of anything else in `fittings` are metres
+  **above the road there**, along the road's own up. Everywhere else on the course
+  they are heights in the world.
+- Pads, boxes, hazards, `ramps` and items work. Low hazards that a child can go
+  round: one at a time, 40 m apart, never in the first or last 20 m. No glider,
+  no water, no `decks`, `blocks`, forks or `updrafts` there.
+- The road around needs `open` and `aloft` in `theme.spans` only where it hangs
+  in the air **before or after** the mag stretch. Land under the stretch itself
+  stays below its lowest point by itself.
+- One mag stretch must not touch the next: 20 m of ordinary road between them.
+- Do not start the lap or put a checkpoint of kind `arm` or `lap` on one.
+
+**How it looks.** Without a word from you it is drawn as a toy track. The theme
+says otherwise with `mag(ride, stage)`: return a `MagLook` (paint per cell, glow,
+the back, `rim` along the edges, `ribs` around it), or draw it yourself and
+return `true`. `onMag(track, s, lateral, up)` (`packages/view/gp/mag.ts`) gives a
+place on it with its three axes, for lamps, arches and signs.
+
+### Cables: `rail`
+
+```ts
+{
+  kind: 'rail', s0: 900, s1: 1140,
+  lines: [
+    { at: [[900, -6, 1], [960, -6, 5], [1140, -6, 1.5]], gaps: [[1010, 1020]] },
+    { at: [[900, -2, 1], [1140, -2, 1.5]] },
+    { at: [[900, 2, 1], [1140, 2, 1.5]] },
+    { at: [[900, 6, 1], [960, 6, 5], [1140, 6, 1.5]] },
+  ],
+  snags: [{ s: 985, line: 1 }],
+}
+```
+
+Points on a line are `[station, metres right, metres above the road]`, joined by a
+smooth curve. Karts snap to the nearest line, steer to hop to the next (0.35 s;
+holding on goes further), and leave the end with a jump and a boost. 26 m/s on
+average, 29 at most, stick forward leans in for more.
+
+- Lines 3.5 to 4.5 m apart. Below 3 karts overlap, above 5.5 a hop looks odd.
+- Three to five lines, 150 to 260 m (6 to 10 s).
+- Gaps of 6 to 14 m, snags 1 to 2 m; **the next line must be free** 10 m before to
+  10 m after. At least 25 m between two things to dodge on the same line. Nobody
+  falls: whoever misses a gap hops over it and loses a little speed.
+- Coins: `y` in the world is the road's height there + the line's `up` + 1.
+  Rows of 5 or 6 on one line, the next row on the neighbour: that teaches hopping.
+- The road (its `y`) still runs underneath as the base of the heights. If nobody
+  should see it, give the theme a span with `body: 'none', open: true, aloft: true`
+  and the course `wall: 'none'` there.
+- Start: lines should come to within 1 to 1.5 m of the road, or below the edge
+  that karts leap from. `leap` (7) is the speed upwards at the end; land them on
+  40 m of straight road.
+- **Cables beside a road** that one may leave alone: `board: 'air'`, a ramp 10 to
+  15 m before the start (vy 8), lines 1.5 to 2.5 m up at the edge of the road.
+  Only those who jump on are caught.
+
+The theme's `cables(ride, stage)` returns a `CableLook` (colours, twin cables,
+posts, your own snag) or draws them and returns `true`; `onLine(track, line, s,
+side, up)` in `packages/view/gp/cables.ts` gives places along one.
+
+### Numbers in the simulation
+
+`k.flat` is set for a kart on a mag road and `k.ride` is the index of the ride it
+is on. Speed over the ground is `paceOf(k)` from `packages/gp`, never
+`Math.hypot(k.vx, k.vz)`: going up a loop that is nearly 0. Events: `enter` and
+`exit` (a: index in RIDE_KINDS), `clank` (snaps to a line), `swap` (hops).
+
+`packages/gp/courses/lab2.ts` has all of what follows on one lap. Several rides may
+overlap: a `trough` or `gravity` changes the road, while `ball`, `cannon` and `rail`
+take over the kart.
+
+### In a ball: `ball` and `trough`
+
+```ts
+rides: [
+  { kind: 'ball', s0: 96, s1: 470 },
+  // How far each edge stands up, as a number or as [station, metres].
+  { kind: 'trough', s0: 104, s1: 246, left: [[104, 2.6], [150, 6]], right: 3 },
+  { kind: 'trough', s0: 306, s1: 466, left: 5.5, right: 5.5, flat: 1 },
+],
+crates: crates([...crateRow(178, 1, 4)]), // station, lateral, how many
+hazards: hazards([{ kind: 'bumper', look: 'post', s: 150, lat: -2.5, r: 0.9, power: 7 }]),
+blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
+```
+
+- The kart is packed at `s0` and squeezed out at `s1` with `boost` seconds of
+  boost. A ball is 3.8 m across. It rolls by itself, faster downhill; the stick
+  leans it, it swings, climbs walls and bounces.
+- **Slope** 8 to 14% on average, up to 55% in a short drop. 370 m that fall 47 m
+  take 14 s, about 26 m/s, up to 36. Below 3% it is dull.
+- **Width** 8 m to each side in a trough, 11 or 12 where posts or chutes stand.
+  A chute needs 6 m between its walls, 7 to feel good. Three or four balls side
+  by side is where the fun is, so do not go far beyond 24 m.
+- **Trough**: an edge of 2.5 m is a gutter, 5 to 6.5 m on 8 m of width is a
+  half-pipe. Raise the outside of a bend more than the inside. Balls and karts
+  that reach the lip fast fly up over it, turn, and come back down: leave 8 m of
+  air above. No bank needed: set `flat` in the plan over the whole run. Shoulders
+  0, walls on. It also works for karts without a ball.
+- **Bends** of radius 38 to 55 feel best. S-bends swing the balls up one wall and
+  then the other. 40 to 60 m from one bend to the next.
+- **Crates** burst, give a coin at times and come back after 12 s. They never
+  stop anybody. A ramp works: put it _before_ the road falls away.
+- Posts are `bumper` hazards. Leave 4 m beside each for a ball to pass.
+- The road is drawn from the walls down by itself, in the paint of your `look`.
+  Rails stand on the lip. Verges start from the flat edge, so give a flume a
+  `span` or a low verge.
+- Your own skin of the ball: colour only for now (`look` is passed on).
+
+### Thrown: `cannon`
+
+```ts
+{ kind: 'cannon', s0: 520, s1: 720, seconds: 3.4, up: 26, hold: 0.45,
+  style: 'tumble', pace: 'hit', rings: [[0.35, -3], [0.55, 2], [0.75, 0]] }
+```
+
+- From `s0` to `s1` in `seconds`, whatever anybody does. The road between them is
+  not driven on: mark it `GP_ZONE.fall` with `wall: 'none'`, and give the theme a
+  span `{ s0: s0 + 4, s1: s1 - 6, open: true }` so that it is not drawn. Its
+  stations still count for ranking, so its length along the lap must be about
+  the length of the flight over the ground.
+- The flight follows the road's plan and the straight line between the heights
+  of both ends, plus an arc of `up` metres. So it may climb 300 m: lay the pins
+  up there. It may bend, gently.
+- `pace: 'hit'` starts at full speed (a bat), `'rocket'` starts slowly.
+  `style`: `tumble` head over heels, `nose` first, or `sit`.
+- 50 to 90 m/s and 2.5 to 4.5 s feel great; the camera opens up by itself.
+  `hold` is the wait in the barrel: 0.3 to 0.6 s, for the wind-up of whatever
+  throws you. The event `launch` comes when it goes off.
+- The stick picks the landing lane within the road's width (`spread`). Rings are
+  `[share of the way, lateral, radius]`; each makes the boost after the landing
+  longer and gives a coin. Keep them between 0.2 and 0.9 of the way, and no more
+  than 5 m of lateral from one to the next.
+- Land on 30 m of straight, clear road. No boxes or hazards in the first 15 m.
+- `flightPlace(track, cannon, u, lateral, out)` in `rides/cannon.ts` gives any
+  place of the flight, for scenery to fly past: that is what makes it look fast.
+
+### Little gravity: `gravity`
+
+```ts
+{ kind: 'gravity', s0: 745, s1: 965, g: 0.3 }
+```
+
+- `g` is the share of the usual weight: 0.3 for a space station, 0.16 for the
+  moon. It fades in and out over 10 m, and works on `mag` roads too, also on
+  the outside of a ring.
+- In the air the stick moves the kart across, leaning back holds it up and
+  leaning forward brings it down. It always lands softly. Flips turn slowly.
+- Any leap over 0.75 s pays a boost that grows with the time, up to 2 s, and
+  sends `float`.
+- A ramp with `vy: 11` at 0.3 gives 3 s and 85 m of flight, 7 m high. `vy: 8`
+  gives 2 s and 55 m. Without a ramp any crest lets go of the kart, which is
+  fine. Put 100 m between ramps, and nothing on the ground right after them.
+  Coins and rings up there want `y`.
+- Karts fly further than anywhere else, so keep walls on the road, or bends
+  above radius 60.
+
+### Loose balls and goals
+
+```ts
+balls: looseBalls([{ s: 1052, lateral: -6, s0: 1014, s1: 1130 }]), // and more
+goals: goalsOf([{ s: 1098, lateral: -7, wide: 8, keeper: 'keeper' }]),
+```
+
+- Real balls: they roll, hop, bounce off walls, posts and each other. A kart
+  shoots one by driving into it. A shot bends towards the goal that it nearly
+  hits, more so with steering help. Whoever touched it last scores: three coins,
+  1.6 s of boost, event `goal`.
+- `s0` and `s1` are its pen, which it never leaves. It comes back after a goal,
+  or some seconds after it was forgotten. Nobody can get stuck on one.
+- A ball is 2.2 m across (`r: 1.1`), and looks giant at 1.6. `loft: 0` keeps it on
+  the ground, `mass` makes it lazier.
+- **Pitch**: 26 to 34 m wide and 100 to 140 m long, straight. Balls 25 m in, goals
+  35 to 55 m beyond the first balls, 8 m wide, with 6 m of free road beside or
+  between them for those who do not care. Three balls for one pass of four karts
+  give one goal every three passes; put out five or six, and more on lap 3
+  (`lap0: 3`).
+- `keeper` is the name of who stands there. It stops about half of the shots.
+  `pace` (2.3 m/s) makes it better or worse.
+- `theme.toys` takes your own shapes for `ball`, `goal`, `keeper` and `crate`.
+
+### Pinball: `flipper` and `bumper`
+
+They are hazards, so write them with `hazards()`:
+
+```ts
+{ kind: 'bumper', s: 1212, lat: 0 },
+{ kind: 'bumper', s: 1266, lat: 0, wide: 9, every: 4 }, // to and fro
+{ kind: 'flipper', s: 1236, lat: -10.5, side: -1, every: 1.5 },
+{ kind: 'flipper', s: 1236, lat: 10.5, side: 1, every: 1.5 },
+```
+
+- A **bumper** kicks a kart aside at 9 m/s (`power`) and a little onward, never
+  back. `r: 1.3`. Groups of three in a triangle, 12 m from row to row and 7 m
+  apart, keep karts bouncing. 5 m between two for a clean line through.
+- A **flipper** turns about its pin at `lat`, `side` -1 at the left edge and 1 at
+  the right, `len` 5.5 m. It strikes every `every` seconds, or when somebody
+  leans on it, and throws karts forward and across at 32 m/s. A resting flipper
+  only shoves them aside. Two of them with 9 m between their tips make a gate
+  that is worth aiming for. Keep 60 m clear beyond it.
+- Events `flipper` and `bumper` carry the hazard's id. In a role, `f.struck?.(p.id)`
+  goes from 1 to 0 after every hit: use it for flashes. `flipperRole(len, colors)`
+  and `bumperRole(r, colors)` in `packages/view/gp/pinball.ts` are plain ones.
+- They work in a trough and on a `mag` road.
+
+### Toy size
+
+`fittings.small: [{ s0, s1 }]` says where karts are the size of toys. Nothing
+changes in how they drive: the theme builds a bigger world there. At each end
+they get a zap (`shrink`, `grow`), and in between the camera sits lower and looks
+up. Hide the seam behind a door, a pipe or a flash, and build the world 8 to 12
+times as big. `smallAt(track, s)` tells the scenery.
+
 ## Hazards
 
 `packages/gp/types.ts` lists the kinds under `GpMobKind`, and `mobs.ts` says
@@ -149,6 +456,8 @@ hazards: hazards([
 | `wind`    | Carries karts by `across` and `along` m/s between `s` and `s1` | none         |
 | `zone`    | A patch from `s` to `s1` that changes `grip` and `pace`        | none         |
 | `spring`  | Throws karts up                                                | launch       |
+| `flipper` | A pinball flipper that throws karts on: see above              | throw        |
+| `bumper`  | Round and springy: kicks karts aside                           | kick         |
 
 - `fx` changes the effect of any of them. An `escort` with `fx: 'none'` is
   something to ride inside, such as a wave.

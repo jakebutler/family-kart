@@ -272,7 +272,7 @@ export function compactGpView(race: Race): GpView {
       row.push(
         k.ride,
         q2(k.rideN ?? 0),
-        q2(k.rideU ?? 0),
+        Math.round((k.rideU ?? 0) * 1000) / 1000,
         q2(k.rideV ?? 0),
         q2(k.rideLat ?? 0),
       )
