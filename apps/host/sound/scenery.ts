@@ -147,6 +147,8 @@ const arrivals: [course: string, words: RegExp, name: SoundName][] = [
   ['segundo', /bags|baggage/, 'announce'],
   ['segundo', /station/, 'radioBeep'],
   ['rosemary', /match|soccer|diamond/, 'cheer'],
+  ['rosemary', /chimney/, 'sleighBells'],
+  ['rosemary', /creek/, 'quack'],
 ]
 export const greetingOf = (
   course: string,
