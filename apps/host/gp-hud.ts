@@ -28,7 +28,7 @@ const TEACH_SWIM = 'kart:gpTaughtSwim'
 const TEACH_START = 'kart:gpTaughtStart'
 /** What the coach says when one of these first runs ahead of a driver. */
 const FRIENDS: Record<string, string> = {
-  runner: 'Catch up with Bigfoot! The lights behind him make you faster',
+  runner: 'Catch up with Bigfoot! His stars make you faster',
 }
 
 let bannerUntil = 0
