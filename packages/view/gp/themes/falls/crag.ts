@@ -391,28 +391,37 @@ function drift(list: readonly string[], u: number, out: T.Color) {
   return out.copy(ink(list[i])).lerp(ink(list[i + 1]), x - i)
 }
 
-const DARK = ink('#4a4540')
+export const DARK = ink('#4a4540')
 const OCHRE = ink('#b98f5c')
 const PALE = ink('#c9beab')
-const ALGA = ink('#5f6b46')
+export const ALGA = ink('#5f6b46')
 const SOIL = ink('#6d5138')
 
-/** Colour of the rock at a place on the face. */
-function stone(c: Column, y: number) {
-  const { s, side } = c
-  const v = side * 40
-  // Beds of rock, each with a tone of its own.
+/** Rock lies in beds, each with a tone of its own, with rust and seeps. */
+export function beds(
+  s: number,
+  y: number,
+  v: number,
+  tones: readonly string[] = GREY,
+) {
   const bed = y * 0.21 - s * 0.012 + noise2(s / 19 + v, y / 23) * 2.4
   const k = Math.floor(bed)
   const u = ease(0.35, 0.65, bed - k)
   const tone = dice(k, 1, 7) * (1 - u) + dice(k + 1, 1, 7) * u
-  drift(kindAt(s).tones, tone, c0)
+  drift(tones, tone, c0)
   const patch = noise2(s / 7 + v, y / 5 + 40)
   c0.lerp(OCHRE, 0.45 * ease(0.62, 0.9, patch))
   c0.lerp(PALE, 0.4 * ease(0.66, 0.92, noise2(s / 2.6 + v, y / 3.4 + 11)))
   // Dark where water seeps down.
   const seep = noise2(s / 1.7 + v, y / 26 + 5)
-  c0.lerp(DARK, 0.6 * ease(0.6, 0.86, seep))
+  return c0.lerp(DARK, 0.6 * ease(0.6, 0.86, seep))
+}
+
+/** Colour of the rock at a place on the face. */
+function stone(c: Column, y: number) {
+  const { s, side } = c
+  const v = side * 40
+  beds(s, y, v, kindAt(s).tones)
   const wet = spray(s, side, 26)
   c0.lerp(DARK, 0.72 * wet)
   if (c.foot < -1.5) c0.lerp(ALGA, 0.55 * ease(2.2, 0.2, y))
@@ -544,7 +553,6 @@ function strip(
     const t = c.points[j + 1]
     const { what } = q
     const wide = Math.max(q.o - p.o, t.o - r.o)
-    if (what === SHELF && wide < 0.02) continue
     const sunk = p.y < -0.4 && a.foot < -1.5
     let kind: number = KIND.rock
     if (what === TURF) kind = KIND.leaf
@@ -555,11 +563,9 @@ function strip(
       // Grass and moss hold where the bank is not too steep.
       const rise = Math.min(q.y - p.y, t.y - r.y)
       const run = Math.max(q.o - p.o, t.o - r.o)
-      const ragged = noise2(a.s / 1.9, p.y / 1.3 + a.side * 9)
-      if (
-        run / Math.max(rise, 0.05) >
-        0.95 - a.soft * 0.4 + ragged * 0.5 - 0.25
-      )
+      // In large patches, or it looks like a quilt.
+      const patch = noise2(a.s / 7, p.y / 5 + a.side * 9)
+      if (run / Math.max(rise, 0.05) > 0.95 - a.soft * 0.75 + patch * 0.5)
         kind = KIND.leaf
     }
     const va = corner(b, a, j, kind)

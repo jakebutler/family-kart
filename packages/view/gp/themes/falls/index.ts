@@ -21,6 +21,7 @@ import {
 } from './ground'
 import { build, CLEARINGS } from './props'
 import { sky } from './sky'
+import { stack } from './stacks'
 import { behind, foam, front, wide } from './water'
 
 const RED = '#e5382f'
@@ -128,7 +129,10 @@ export const falls: Theme = {
   spans: [{ s0: 416, s1: 520, v0: 420, v1: 506, body: 'timber' }],
   clearings: CLEARINGS,
   block(stage, b) {
-    if (b.look !== 'cedar') return false
+    if (b.look !== 'cedar') {
+      stack(stage, b)
+      return true
+    }
     median(stage, b, FOREST)
     return true
   },
