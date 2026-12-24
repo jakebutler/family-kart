@@ -107,6 +107,8 @@ type Brain = {
   x: number
   z: number
   check: number
+  /** Reverses until then. */
+  back: number
   roam: number
   use: boolean
 }
@@ -130,6 +132,7 @@ function brainOf(st: BattleState, seat: number, nav: Nav) {
     x: 0,
     z: 0,
     check: 0,
+    back: 0,
     roam: 0,
     use: false,
   })
@@ -615,8 +618,12 @@ export function battleBot(race: Race, seat: number, skill: BattleSkill): Input {
     plan(s, race, k, b, skill, nav)
   }
   if (tick >= b.check) {
-    // Going nowhere: think of something else.
-    if (Math.hypot(k.x - b.x, k.z - b.z) < 2) b.roam = -1
+    // Going nowhere: back out, and think of something else.
+    if (Math.hypot(k.x - b.x, k.z - b.z) < 2 && b.check > 0) {
+      b.roam = -1
+      b.next = 0
+      if (k.mode === 'ground') b.back = tick + 38
+    }
     b.x = k.x
     b.z = k.z
     b.check = tick + 90
@@ -665,6 +672,14 @@ export function battleBot(race: Race, seat: number, skill: BattleSkill): Input {
   // The circle that leads there, and how fast a kart gets round it.
   const round = close / (2 * Math.sin(Math.min(Math.PI / 2, bend)) + 0.01)
   const slow = bend > 1.3 && v > Math.max(LOW, TURN * round)
+  if (tick < b.back)
+    return {
+      steer: -steer,
+      brake: true,
+      gas: false,
+      use: false,
+      autoGas: false,
+    }
   const use = decide(s, race, k, b, skill)
   // The button has to come up before it can be pressed again.
   const press = use > 0 && !b.use

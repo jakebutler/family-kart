@@ -831,7 +831,7 @@ function draw(b: Bag, s: Shape, level: number) {
   }
 }
 
-const REACH = [13, 32, 85, Infinity]
+const REACH = [15, 44, 110, Infinity]
 
 const model = (key: string, s: Shape): Model => ({
   key,

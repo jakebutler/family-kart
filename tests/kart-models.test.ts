@@ -22,7 +22,7 @@ describe('the karts of a Grand Prix', () => {
       createElement: () => ({ getContext: () => pen }),
     })
     build = (await import('../packages/view/gp/karts')).buildGpKart
-  })
+  }, 60_000)
 
   const looks = drivers.flatMap((d, i) => d.outfits.map((_, o) => lookOf(i, o)))
 
@@ -35,16 +35,19 @@ describe('the karts of a Grand Prix', () => {
     return rig.meshes.map((m) => m.geometry.drawRange.count / 3)
   }
 
-  it('draws the driver before the lens finely, and the rest for less', () => {
-    for (let who = 0; who < drivers.length; who++) {
+  // One by one: at full detail each takes a while on a busy machine.
+  it.each(drivers.map((d, who) => [d.name, who] as const))(
+    'draws %s finely before the lens, and for less further away',
+    (_, who) => {
       const [own, near, middle, far] = driven(lookOf(who, 0), 'high')
       expect(own).toBeLessThan(130_000)
       expect(own).toBeGreaterThan(40_000)
       expect(near).toBeLessThan(72_000)
       expect(middle).toBeLessThan(30_000)
       expect(far).toBeLessThan(4600)
-    }
-  }, 60_000)
+    },
+    60_000,
+  )
 
   it('keeps every outfit light enough for a phone', () => {
     for (const look of looks) {
