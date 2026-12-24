@@ -156,8 +156,10 @@ describe('GP core', () => {
       'jay',
       'star',
       'salmon',
+      // Only a battle gives this one.
+      'bouncer',
     ])
-    expect(GP_PROJ_KINDS).toEqual(['seeker', 'jay', 'peel'])
+    expect(GP_PROJ_KINDS).toEqual(['seeker', 'jay', 'peel', 'bouncer'])
     const cloak = GP_EVENT_KINDS.indexOf('cloakOn')
     expect(GP_EVENT_KINDS.indexOf('bark')).toBe(cloak + 6)
     expect(GP_EVENT_KINDS.indexOf('crash')).toBe(cloak + 7)
@@ -172,10 +174,35 @@ describe('GP core', () => {
       'wide',
       'struck',
       'stunt',
+      'balloon',
+      'out',
+      'steal',
+      'portal',
+      'flap',
+      'slide',
+      'paw',
+      'jojo',
+      'shake',
+      'sudden',
+      'dark',
+      'ricochet',
+      'spring',
       'enter',
       'exit',
       'clank',
       'swap',
+      'squeeze',
+      'bounce',
+      'smash',
+      'launch',
+      'float',
+      'flipper',
+      'bumper',
+      'kick',
+      'thud',
+      'save',
+      'goal',
+      'post',
     ])
     expect(GP_MODES.slice(8)).toEqual(['swim', 'rail'])
   })
