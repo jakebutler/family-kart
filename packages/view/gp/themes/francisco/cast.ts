@@ -38,6 +38,7 @@ import {
 } from '../../../../gp/courses/francisco'
 import { cableCar } from './tram'
 import { bayLife } from './bay'
+import { laySea } from './fog'
 import {
   gulls,
   pigeons,
@@ -655,6 +656,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
       },
     })
   }
+  yield* laySea(stage)
   idle.push(...bayLife(stage, phone))
 
   const all = yield* castSteps(track, phone, roles, {

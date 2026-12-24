@@ -63,8 +63,30 @@ const MOORED: P2[] = [
   [1088, 40],
 ]
 
+/** Sheets that `laySea` has already worked out, for each course that is built. */
+const laid = new WeakMap<object, Map<string, Sheet>>()
+
+/** Lays the sea a few rows at a time, so that nothing jolts while it loads. */
+export function* laySea(stage: Stage) {
+  const done = new Map<string, Sheet>()
+  laid.set(stage.track, done)
+  for (const coarse of [1, 2])
+    for (let k = 0; k < SHEETS; k++) {
+      const rows: Sheet['rows'] = []
+      for (const row of seaRows(stage, k, coarse))
+        if (rows.push(row) % (16 * coarse) === 0) yield 'fog'
+      done.set(`${k}/${coarse}`, { rows })
+      yield 'fog'
+    }
+}
+
 /** The sea of fog round the bridge. Between its islands one sees the bay. */
-export function sea(stage: Stage, k: number, coarse = 1): Sheet {
+export const sea = (stage: Stage, k: number, coarse = 1): Sheet =>
+  laid.get(stage.track)?.get(`${k}/${coarse}`) ?? {
+    rows: [...seaRows(stage, k, coarse)],
+  }
+
+function* seaRows(stage: Stage, k: number, coarse: number) {
   const [S0, S1] = [842, 1134]
   const lats: number[] = [0]
   while (lats[lats.length - 1] < 205)
@@ -79,33 +101,29 @@ export function sea(stage: Stage, k: number, coarse = 1): Sheet {
     ...lats,
   ]
   const step = 2 * coarse
-  const rows: Sheet['rows'] = []
   for (let s = S0; s <= S1; s += step)
-    rows.push(
-      across.map((lat) => {
-        const at = onBridge(stage, s, lat, 0)
-        const wide = Math.abs(lat)
-        // More of it far out, less where one looks straight down.
-        let much =
-          noise2(s / 41 + k * 7, lat / 41 + 7 - k * 3) * 0.7 +
-          noise2(s / 17 - k, lat / 17) * 0.3 -
-          0.5 +
-          0.17 * ease(20, 120, wide)
-        much *= 4.2
-        const rim = Math.min(s - S0, S1 - s, 205 - wide)
-        much = Math.min(much, rim / 14)
-        much = Math.min(much, (Math.abs(s - 958) - 15 - wide * 0.05) / 9)
-        for (const [ms, ml] of MOORED)
-          much = Math.min(much, (Math.hypot(s - ms, lat - ml) - 15) / 8)
-        much = Math.min(much, (shore(at.x, at.z) - 3) / 9)
-        const big = 6.5 + ease(16, 130, wide) * 7
-        const { y, high } = heap(at.x, at.z, much, big, k * 13.7)
-        // The deck and its cars look out of it.
-        const low = DECK - 9 + ease(9, 26, wide) * 8
-        return { x: at.x, z: at.z, y: Math.min(y, low - (1 - high) * 3), high }
-      }),
-    )
-  return { rows }
+    yield across.map((lat) => {
+      const at = onBridge(stage, s, lat, 0)
+      const wide = Math.abs(lat)
+      // More of it far out, less where one looks straight down.
+      let much =
+        noise2(s / 41 + k * 7, lat / 41 + 7 - k * 3) * 0.7 +
+        noise2(s / 17 - k, lat / 17) * 0.3 -
+        0.5 +
+        0.17 * ease(20, 120, wide)
+      much *= 4.2
+      const rim = Math.min(s - S0, S1 - s, 205 - wide)
+      much = Math.min(much, rim / 14)
+      much = Math.min(much, (Math.abs(s - 958) - 15 - wide * 0.05) / 9)
+      for (const [ms, ml] of MOORED)
+        much = Math.min(much, (Math.hypot(s - ms, lat - ml) - 15) / 8)
+      much = Math.min(much, (shore(at.x, at.z) - 3) / 9)
+      const big = 6.5 + ease(16, 130, wide) * 7
+      const { y, high } = heap(at.x, at.z, much, big, k * 13.7)
+      // The deck and its cars look out of it.
+      const low = DECK - 9 + ease(9, 26, wide) * 8
+      return { x: at.x, z: at.z, y: Math.min(y, low - (1 - high) * 3), high }
+    })
 }
 
 /** Where the road runs through the fog, a bank leans on each rail. */
