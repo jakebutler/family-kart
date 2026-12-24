@@ -93,6 +93,15 @@ function interpolate(samples: Snapshot[], now: number): Race {
           yaw: k.yaw + Math.atan2(Math.sin(yaw), Math.cos(yaw)) * mix,
           pitch: lerp(k.pitch, next.pitch),
           roll: lerp(k.roll, next.roll),
+          // Not across the line.
+          wrapS:
+            Math.abs(next.wrapS - k.wrapS) < 60
+              ? lerp(k.wrapS, next.wrapS)
+              : k.wrapS,
+          ...(k.ride !== undefined &&
+            k.ride === next.ride && {
+              rideU: lerp(k.rideU ?? 0, next.rideU ?? 0),
+            }),
           ...((k.flat || next.flat) && mixTurn(k, next, mix)),
         }
       }),

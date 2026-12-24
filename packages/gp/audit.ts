@@ -1,11 +1,13 @@
 import { createRace } from '../sim'
 import type { Input } from '../contracts'
 import { gpBot, type GpSkill } from './ai'
+import { checkToys, rollsDown } from './audit-toys'
 import { cornersOf } from './corners'
 import { hazardCueTicks, hazardPoseLap } from './hazards'
 import { isMob } from './mobs'
 import { turnRateAt } from './physics'
 import { initGp, stepGp } from './race'
+import { gravityAt } from './rides/gravity'
 import { gpTrack, setGpTrack } from './session'
 import { statsFor } from './stats'
 import {
@@ -152,7 +154,10 @@ function checkRoad(track: GpTrack, say: Report) {
   for (let i = 0; i < n; i++) {
     const p = samples[i]
     const grade = Math.abs(p.ty) / Math.hypot(p.tx, p.tz)
-    const drop = (p.zones & GP_ZONE.fall) !== 0
+    const drop =
+      (p.zones & GP_ZONE.fall) !== 0 ||
+      // A ball likes it steep.
+      (rollsDown(track, p.s) && p.ty < 0 && grade < 0.8)
     worst = drop ? worst : Math.max(worst, grade)
     wall.push(!drop && grade > GP_LIMITS.grade)
     steep.push(!drop && grade > GP_LIMITS.steep && grade <= GP_LIMITS.grade)
@@ -359,8 +364,8 @@ function checkJumps(track: GpTrack, above: Float64Array, say: Report) {
       let over = Infinity
       for (; d < 160; d += v / HZ) {
         y += vy / HZ
-        vy -= G / HZ
         const s = (lip + d) % lap
+        vy -= (G * gravityAt(track, s)) / HZ
         const road = roadAt(track, s, lat)
         over = Math.min(over, above[segmentIndex(track, s)] - (y - road))
         if (y <= road && d > 1) break
@@ -605,6 +610,7 @@ export function auditCourse(course: GpCourse): GpFinding[] {
   checkWater(track, say)
   checkSolids(track, say)
   checkHazards(track, say)
+  checkToys(track, say)
   return out.sort((a, b) => a.level.localeCompare(b.level) || a.s - b.s)
 }
 
@@ -671,6 +677,16 @@ const NEWS: ReadonlySet<GpEventKind> = new Set<GpEventKind>([
   'clear',
   'slipFire',
   'wide',
+  'enter',
+  'squeeze',
+  'bounce',
+  'smash',
+  'launch',
+  'float',
+  'flipper',
+  'bumper',
+  'kick',
+  'goal',
 ])
 
 const BIN = 10
