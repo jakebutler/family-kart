@@ -106,7 +106,12 @@ export function show(props: Props) {
     shadows.follow(gl, scene, mix.dir, mid)
     finish.begin(gl, innerWidth, innerHeight)
     gl.render(scene, camera)
-    finish.end(gl, 0, 0, innerWidth, innerHeight, film)
+    finish.end(gl, camera, 0, 0, innerWidth, innerHeight, film, {
+      bloom: 4,
+      shade: true,
+      air: false,
+      mirror: true,
+    })
     return {
       tris: b.idx.length / 3,
       size: size.toArray().map((v) => +v.toFixed(1)),

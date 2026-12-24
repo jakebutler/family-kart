@@ -180,6 +180,8 @@ function step(ctx: Ctx): boolean {
   k.mode = 'air'
   k.airTicks++
   k.groundedTicks = 0
+  // Nothing can hit it up there.
+  k.invulnTicks = Math.max(k.invulnTicks, 2)
   k.skid = false
   hitAt(track, s, lat, hit)
   k.wrapS = hit.s

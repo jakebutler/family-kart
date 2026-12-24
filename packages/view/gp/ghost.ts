@@ -18,7 +18,6 @@ export class GpGhost {
     polygonOffsetFactor: 1.5,
     polygonOffsetUnits: 2,
   })
-  private fade = { value: 1 }
   private solid: T.SkinnedMesh
   private tag: T.Sprite
   private label = ''
@@ -29,26 +28,8 @@ export class GpGhost {
     phone: boolean,
   ) {
     this.look = look
-    this.view = buildGpKart(look, phone, season.on)
+    this.view = buildGpKart(look, phone ? 'low' : 'medium', season.on, true)
     const { rig } = this.view
-    const mat = rig.material
-    mat.transparent = true
-    mat.depthWrite = false
-    const before = mat.onBeforeCompile
-    mat.onBeforeCompile = (s, renderer) => {
-      before.call(mat, s, renderer)
-      s.uniforms.uFade = this.fade
-      s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', 'uniform float uFade;\n#include <common>')
-        .replace(
-          '#include <opaque_fragment>',
-          `float edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 1.6);
-outgoingLight = mix(outgoingLight * 1.1, vec3(0.62, 0.92, 1.0), 0.42 + 0.5 * edge);
-diffuseColor.a = uFade * (0.34 + 0.6 * edge);
-#include <opaque_fragment>`,
-        )
-    }
-    mat.customProgramCacheKey = () => 'gp-ghost'
     // Only the nearest surface shows, not the seat through the door.
     const shape = rig.meshes[0]
     this.solid = new T.SkinnedMesh(shape.geometry, this.depth)
@@ -102,11 +83,12 @@ diffuseColor.a = uFade * (0.34 + 0.6 * edge);
     }
     // Fade away beside the driver, and behind them in front of the lens,
     // where a big ghost would hide the road.
-    this.fade.value = Math.max(
+    const fade = Math.max(
       0,
       Math.min(1, (away - 1.4) / 3, away > 30 ? 1 : (ahead + 2.6) / 3),
     )
-    const on = !!pose && this.fade.value > 0
+    this.view.rig.look.uFade.value = fade
+    const on = !!pose && fade > 0
     this.view.rig.show(on ? 0 : -1)
     this.solid.visible = this.tag.visible = on
     if (!pose) return
@@ -144,7 +126,7 @@ diffuseColor.a = uFade * (0.34 + 0.6 * edge);
     this.tag.scale.set(1.5, 0.5, 1)
     this.tag.updateMatrix()
     this.tag.updateMatrixWorld(true)
-    this.tag.material.opacity = this.fade.value * 0.92
+    this.tag.material.opacity = fade * 0.92
   }
 
   private write(text: string) {
@@ -168,12 +150,7 @@ diffuseColor.a = uFade * (0.34 + 0.6 * edge);
   }
 
   dispose() {
-    for (const m of this.view.rig.meshes) {
-      m.removeFromParent()
-      m.geometry.dispose()
-      m.skeleton.dispose()
-    }
-    this.view.rig.material.dispose()
+    this.view.rig.dispose()
     this.solid.removeFromParent()
     this.depth.dispose()
     this.tag.removeFromParent()
