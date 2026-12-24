@@ -5,11 +5,12 @@ import { lit, litDefines, litKey, LIT_LOOP, LIT_PARS, look } from './light'
 import {
   Bag,
   clamp,
-  geometryOf,
+  geometrySteps,
   hash2,
   KIND,
   LANE_ACROSS,
   LANE_ALONG,
+  ROLLING,
 } from './mesh'
 import { relief, RICH_NORMAL, RICH_SHADE, RICH_TINT, RICH_VARS } from './paint'
 import { type CourseSight, readSight, type Sight } from './sight'
@@ -87,6 +88,7 @@ attribute vec4 fx;
 attribute vec2 lane;
 uniform float uTime;
 varying vec3 vPlace;
+varying vec3 vFacing;
 varying vec4 vFx;
 varying vec2 vLane;
 #ifdef FINE
@@ -97,6 +99,7 @@ varying vec4 vCalm;
 
 const MOVE = `
 vec3 transformed = position;
+vFacing = normal;
 vFx = fx;
 vLane = lane / vec2(${LANE_ACROSS}.0, ${LANE_ALONG}.0);
 if (fx.x > 0.5) {
@@ -137,6 +140,7 @@ uniform float uRain;
 uniform vec3 uSky;
 uniform sampler2D uNoise;
 varying vec3 vPlace;
+varying vec3 vFacing;
 varying vec4 vFx;
 float roadness = 0.0;
 #ifndef FINE
@@ -150,7 +154,7 @@ ${WAY_PARS}`
 const TINT = `
 #include <color_fragment>
 {
-  facing = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
+  facing = normalize(vFacing);
   vec3 side = abs(facing);
   vec2 q = side.y > 0.55 ? vPlace.xz : side.x > side.z ? vPlace.zy : vPlace.xy;
   float kind = floor(vFx.z * 16.0 + 0.5);
@@ -250,7 +254,6 @@ export function sceneryMaterial(both = false) {
   if (fine) lit.uRelief.value ??= rush(relief())
   const mat = new T.MeshLambertMaterial({
     vertexColors: true,
-    flatShading: true,
     side: both ? T.DoubleSide : T.FrontSide,
   })
   Object.assign(mat, { defines: litDefines() })
@@ -306,9 +309,6 @@ export type Turf = {
   /** Lawns cut so short that no blade shows, such as a soccer field. */
   bare?(x: number, z: number): boolean
 }
-
-/** Kinds that roll smoothly instead of showing their triangles. */
-const ROLLING: readonly number[] = [KIND.leaf, KIND.snow, KIND.sand]
 
 /**
  * Smooth normals and colours for open ground. The last byte says that a corner has one.
@@ -590,7 +590,9 @@ export class Scenery {
     sight?: Pick<CourseSight, 'shown'> & Partial<CourseSight>,
   ): Steps<void> {
     const near = phone ? plot.far : plot.near
-    const geo = geometryOf(phone ? plot.far : [...plot.near, ...plot.far])
+    const geo = yield* geometrySteps(
+      phone ? plot.far : [...plot.near, ...plot.far],
+    )
     this.base = geo
     yield 'merge'
     // The simple look only takes the colours, which run into each other.

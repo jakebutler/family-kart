@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { type Raw, smoothed } from './normals'
+import { rush, type Steps } from './steps'
 
 /**
  * Surfaces the scenery shader can lay over a vertex colour. Set `bag.kind` and
@@ -110,7 +112,7 @@ const unframe = new T.Matrix4()
  * A growing list of plain numbers. A course needs millions of them, and lists
  * of the usual sort keep the browser busy tidying up.
  */
-export class Nums<A extends Float32Array | Uint32Array> {
+export class Nums<A extends Float32Array | Uint32Array | Int16Array> {
   length = 0
   constructor(private list: A) {}
 
@@ -148,12 +150,28 @@ export class Nums<A extends Float32Array | Uint32Array> {
 }
 const reals = (n: number) => new Nums(new Float32Array(n))
 const wholes = (n: number) => new Nums(new Uint32Array(n))
+const shorts = (n: number) => new Nums(new Int16Array(n))
+
+/**
+ * Kinds that roll smoothly where they lie as open ground, instead of showing
+ * their triangles.
+ */
+export const ROLLING: readonly number[] = [KIND.leaf, KIND.snow, KIND.sand]
+
+/** Faces that meet at less than this many degrees look like one round shape. */
+const CREASE = 48
+/** Rock keeps more of its edges. */
+const CRAG = 30
+/** Open ground hardly has any. No pen should ask for exactly this. */
+const ROLL = 75
 
 export class Bag {
   pos = reals(96)
   col = reals(96)
   fx = reals(128)
   idx = wholes(96)
+  /** Four for each corner: see `Raw` in normals.ts. */
+  nor = shorts(128)
   /** Road only: a corner's number, metres right of the middle and its code. */
   lane = reals(6)
   kind: number = KIND.plain
@@ -170,6 +188,11 @@ export class Bag {
   shade = 1
   /** How dark the foot of a box is: 1 is no darker. */
   foot = 0.8
+  /**
+   * Faces that meet at less than this many degrees are shaded as one round
+   * shape. 0 makes every facet show, 180 none. Unset it is 48, and 30 for rock.
+   */
+  crease: number | undefined = undefined
   private frame = new T.Matrix4()
   private set = false
 
@@ -194,6 +217,7 @@ export class Bag {
     this.col = reals(96)
     this.fx = reals(128)
     this.idx = wholes(96)
+    this.nor = shorts(128)
     this.lane = reals(6)
   }
 
@@ -232,6 +256,16 @@ export class Bag {
     fx[at + 1] = this.phase
     fx[at + 2] = this.kind / 16
     fx[at + 3] = this.glow > 0 ? 0.5 + this.glow / 2 : this.wet * 0.49
+    const n = this.nor.room(4)
+    const nor = this.nor.raw
+    nor[n] = nor[n + 1] = nor[n + 2] = 0
+    nor[n + 3] =
+      this.crease ??
+      (this.kind === KIND.rock
+        ? CRAG
+        : !this.sway && !this.cheer && ROLLING.includes(this.kind)
+          ? ROLL
+          : CREASE)
     return i
   }
 
@@ -431,7 +465,8 @@ const BOX = [
 export const LANE_ACROSS = 256
 export const LANE_ALONG = 10
 
-export function geometryOf(bags: readonly Bag[]) {
+/** One mesh of all bags, with a normal at every corner. */
+export function* geometrySteps(bags: readonly Bag[]): Steps<T.BufferGeometry> {
   let verts = 0
   let count = 0
   for (const b of bags) {
@@ -441,16 +476,19 @@ export function geometryOf(bags: readonly Bag[]) {
   const pos = new Float32Array(verts * 3)
   const col = new Float32Array(verts * 3)
   const fx = new Uint8Array(verts * 4)
-  const idx = verts > 65535 ? new Uint32Array(count) : new Uint16Array(count)
+  const nor = new Int16Array(verts * 4)
+  const idx = new Uint32Array(count)
   // Whole numbers save half the memory: 4 mm across, 10 cm along.
   const lane = bags.some((b) => b.lane.length)
     ? new Int16Array(verts * 2)
     : null
   let v = 0
   let at = 0
+  let work = 0
   for (const b of bags) {
     pos.set(b.pos.all, v * 3)
     col.set(b.col.all, v * 3)
+    nor.set(b.nor.all, v * 4)
     const from = b.fx.raw
     for (let i = 0; i < b.fx.length; i++)
       fx[v * 4 + i] = Math.round(clamp(from[i], 0, 1) * 255)
@@ -464,15 +502,31 @@ export function geometryOf(bags: readonly Bag[]) {
     }
     v += b.pos.length / 3
     at += b.idx.length
+    if ((work += b.idx.length) > 150_000) {
+      work = 0
+      yield 'merge'
+    }
   }
+  const all: Raw = yield* smoothed(
+    { pos, col, fx, nor, lane, idx },
+    (v) => nor[v * 4 + 3] === ROLL,
+  )
   const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.BufferAttribute(pos, 3))
-  g.setAttribute('color', new T.BufferAttribute(col, 3))
-  g.setAttribute('fx', new T.BufferAttribute(fx, 4, true))
-  if (lane) g.setAttribute('lane', new T.BufferAttribute(lane, 2))
-  g.setIndex(new T.BufferAttribute(idx, 1))
+  g.setAttribute('position', new T.BufferAttribute(all.pos, 3))
+  g.setAttribute('color', new T.BufferAttribute(all.col, 3))
+  g.setAttribute('fx', new T.BufferAttribute(all.fx, 4, true))
+  // The fourth number is the grain of a flat face, and 0 on a round one.
+  g.setAttribute('normal', new T.BufferAttribute(all.nor, 4, true))
+  if (all.lane) g.setAttribute('lane', new T.BufferAttribute(all.lane, 2))
+  const small = all.pos.length / 3 <= 65535
+  g.setIndex(
+    new T.BufferAttribute(small ? new Uint16Array(all.idx) : all.idx, 1),
+  )
   return g
 }
+
+/** The same, all at once. */
+export const geometryOf = (bags: readonly Bag[]) => rush(geometrySteps(bags))
 
 export function canvasTex(
   w: number,
