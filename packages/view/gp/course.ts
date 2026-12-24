@@ -10,6 +10,7 @@ import { buildMags } from './mag'
 import {
   Bag,
   blendInk,
+  dimmed,
   ease,
   hash,
   hash2,
@@ -986,56 +987,100 @@ export function boulder(
   put(p, mid, 0, A)
   const base = A.y - 0.6
   const top = b.top ?? base + 20
-  const rings = Math.max(2, Math.round((top - base) / 4.5))
-  const sides = 9
   const cos = Math.cos(p.yaw)
   const sin = Math.sin(p.yaw)
+  // Beds of stone on one another, each cut by planes of its own.
+  const beds = Math.max(2, Math.round((top - base) / 3.6))
+  // No two are as thick as each other.
+  const joints = Array.from({ length: beds + 1 }, (_, j) =>
+    j % beds ? (j + 0.62 * (hash(b.s0 + j * 9.1) - 0.5)) / beds : j / beds,
+  )
+  const planes = 9
+  const side = (bed: number, k: number) => {
+    const a = ((k + 0.7 * (hash(b.s0 + k * 5.3) - 0.5)) / planes) * Math.PI * 2
+    const own = hash(b.s0 + k * 3.1 + bed * 7.7)
+    const wide = 0.81 + 0.1 * hash(b.s0 + bed * 4.7)
+    // A squared circle: closer to the box that karts collide with.
+    const sq = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))
+    return { a, h: (1 + (sq - 1) * 0.55) * (wide + 0.15 * own), own }
+  }
+  const walls = Array.from({ length: beds }, (_, j) =>
+    Array.from({ length: planes }, (_, k) => side(j, k)),
+  )
   plot.both(p.s, (bag) => {
+    const near = bag.fine > 0 && !bag.crisp
+    const sides = near ? 44 : 9
+    // Rows close together at each ledge, and a few between.
+    const rows = near
+      ? Array.from({ length: beds }, (_, j) =>
+          [0.02, 0.1, 0.3, 0.55, 0.8, 0.93, 0.985].map((v) => [j, v]),
+        ).flat()
+      : Array.from({ length: beds }, (_, j) => [j, 0])
+    rows.push([beds - 1, 1])
     bag.kind = KIND.rock
-    const grid: V3[][] = []
-    for (let r = 0; r <= rings; r++) {
-      const u = r / rings
+    const crease = bag.crease
+    if (near) bag.crease = 70
+    const tops: number[] = []
+    let old: number[] | null = null
+    rows.forEach(([j, v], r) => {
+      const u = joints[j] + (joints[j + 1] - joints[j]) * v
       const y = base + (top - base) * u
       const slim = 1.05 - 0.3 * u * u
-      grid.push(
-        Array.from({ length: sides }, (_, k) => {
-          const a = (k / sides) * Math.PI * 2
-          const j = 0.88 + 0.2 * hash(b.s0 + k * 3.1 + r * 7.7)
-          // A squared circle: closer to the box that karts collide with.
-          const sq = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))
-          const m = (1 + (sq - 1) * 0.6) * slim * j
-          const lat = Math.cos(a) * half * m
-          const along = Math.sin(a) * long * m
-          return {
-            x: A.x + cos * lat + sin * along,
-            y,
-            z: A.z + sin * lat - cos * along,
-          }
-        }),
-      )
-    }
-    for (let r = 0; r < rings; r++)
-      for (let k = 0; k < sides; k++) {
-        const m = (k + 1) % sides
-        const q = [grid[r][k], grid[r][m], grid[r + 1][k], grid[r + 1][m]]
-        const c = blendInk(
-          pick(tones, b.s0 + r * 3 + k),
-          '#5d6b52',
-          q[2].y < 1.5 ? 0.6 : 0,
+      // Each bed bulges a little and is worn at its foot and its head.
+      const worn = near
+        ? 1 - 0.07 * Math.max(0, Math.abs(v - 0.5) * 2 - 0.55) ** 2 * 5
+        : 1
+      bag.wet = y < 0 ? 1 : 0
+      const tone = ink(pick(tones, b.s0 + j * 3))
+      const row = Array.from({ length: sides + (near ? 1 : 0) }, (_, i) => {
+        const a = ((i % sides) / sides) * Math.PI * 2
+        let [least, next, own] = [9, 9, 0]
+        for (const w of walls[j]) {
+          const c = Math.cos(a - w.a)
+          if (c < 0.3) continue
+          const far = w.h / c
+          if (far < least) [next, least, own] = [least, far, w.own]
+          else if (far < next) next = far
+        }
+        const edge = Math.max(0, 1 - (next - least) / 0.09)
+        const m =
+          (least - edge * edge * 0.03) *
+          slim *
+          worn *
+          (near ? 1 + 0.05 * (hash2(i * 3 + r, j * 7 + b.s0) - 0.5) : 1)
+        const lat = Math.cos(a) * half * m
+        const along = Math.sin(a) * long * m
+        const light =
+          0.9 +
+          0.14 * own +
+          0.12 * edge +
+          (v > 0.9 ? 0.1 : v < 0.08 ? -0.16 : 0)
+        return bag.vert(
+          A.x + cos * lat + sin * along,
+          y,
+          A.z + sin * lat - cos * along,
+          y < 1.5 ? dimmed(tone, 0.8) : tone,
+          light,
         )
-        bag.wet = q[0].y < 0 ? 1 : 0
-        const v = q.map((o) =>
-          bag.vert(o.x, o.y, o.z, c, 0.9 + 0.2 * hash(k + r)),
-        )
-        bag.quad(v[0], v[1], v[2], v[3])
-      }
-    bag.wet = top < 0 ? 1 : 0
+      })
+      if (old)
+        for (let i = 0; i < sides; i++) {
+          const m = near ? i + 1 : (i + 1) % sides
+          bag.quad(old[i], old[m], row[i], row[m])
+        }
+      old = row
+      if (v === 1) tops.push(...row)
+    })
+    bag.crease = crease
     bag.kind = KIND.leaf
     const cap = ink(top < 0 ? '#5f8a5a' : '#5aa843')
-    const ring = grid[rings]
+    const at = (i: number) => [0, 1, 2].map((k) => bag.pos.all[tops[i] * 3 + k])
     const hub = bag.vert(A.x, top + 0.5, A.z, cap, 1.05)
-    const rim = ring.map((o) => bag.vert(o.x, o.y, o.z, cap, 0.92))
-    for (let k = 0; k < sides; k++) bag.tri(hub, rim[k], rim[(k + 1) % sides])
+    const rim = Array.from({ length: sides }, (_, i) => {
+      const [x, y, z] = at(i)
+      return bag.vert(x, y, z, cap, 0.92)
+    })
+    for (let i = 0; i < sides; i++) bag.tri(hub, rim[i], rim[(i + 1) % sides])
     bag.wet = 0
     bag.kind = KIND.plain
   })
