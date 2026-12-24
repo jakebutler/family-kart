@@ -9,6 +9,7 @@ import { folk, type Folk } from './folk'
 import { letters } from './letters'
 import { TOWER } from './models'
 import { CREAM, INK, LEAF, ORANGE, PEEL, RED, WHITE } from './place'
+import { coarser } from './fruit'
 import { duck } from './works'
 
 export const TAU = Math.PI * 2
@@ -1021,18 +1022,20 @@ export function train(far: boolean) {
       b.kind = KIND.plain
       if (far) b.box(ORANGE, 0, 1.75, 0, 1.8, 0.7, 7)
       else
-        for (let k = 0; k < 10; k++)
-          ball(
-            b,
-            k % 4 ? ORANGE : PEEL,
-            -0.48 + (k % 2) * 0.96,
-            1.8 + (Math.floor(k / 2) % 2) * 0.16,
-            -3 + Math.floor(k / 2) * 1.5,
-            0.72,
-            undefined,
-            7,
-            3,
-          )
+        coarser(b, () => {
+          for (let k = 0; k < 10; k++)
+            ball(
+              b,
+              k % 4 ? ORANGE : PEEL,
+              -0.48 + (k % 2) * 0.96,
+              1.8 + (Math.floor(k / 2) % 2) * 0.16,
+              -3 + Math.floor(k / 2) * 1.5,
+              0.72,
+              undefined,
+              7,
+              3,
+            )
+        })
       if (!far && i % 4 === 2)
         folk(b, far, { y: 1.7, seed: i * 3, pose: 'cheer', size: 0.8 })
       wheels(b, [-2.4, 2.4], 0.38)

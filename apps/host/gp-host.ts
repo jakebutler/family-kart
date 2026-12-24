@@ -296,6 +296,7 @@ export function fillGpStatus(
       left: race.karts.filter((o) => battles!.standing(race, o.seat)).length,
       seconds: battles!.secondsLeft(race),
       sudden: st.sudden >= 0,
+      lost: !!battles!.refuge(race, seat)?.gone,
     },
     engine: 'gp',
     courseKey: gpKey(),

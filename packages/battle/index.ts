@@ -8,6 +8,7 @@ export {
   battlePlace,
   battleTune,
   DREAD,
+  refuge,
   ENCORE,
   hashBattle,
   initBattle,

@@ -499,6 +499,10 @@
 #remaining.sudden {
   color: #ff8b7d;
 }
+#remaining.lost {
+  color: #fff;
+  background: #d5213c;
+}
 #watching {
   position: absolute;
   z-index: 3;

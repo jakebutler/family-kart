@@ -3,7 +3,7 @@ import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, lathe, pipe, plate } from '../../shapes'
 import { CARS } from '../../cars'
 import { moved } from './folk'
-import { heap } from './fruit'
+import { coarser, heap } from './fruit'
 import { wagonWheel } from './models'
 import { CREAM, INK, ORANGE, PEEL, RED, WHITE } from './place'
 
@@ -492,5 +492,5 @@ export function truck(b: Bag, far: boolean) {
     for (const z of [-5.2, -2.9]) ball(b, ORANGE, 0, 1.8, z, 1.3, 1.2, 7, 4)
     return
   }
-  heap(b, 0, -4, 1.3, 2.6, 1.7, 0.36, 7, 1.3)
+  coarser(b, () => heap(b, 0, -4, 1.3, 2.6, 1.7, 0.36, 7, 1.3))
 }

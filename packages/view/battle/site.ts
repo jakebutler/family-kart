@@ -9,6 +9,7 @@ import type { Signs } from '../gp/signs'
 import type { LapSky } from '../gp/sky'
 import type { FxKit, ThemeFx } from '../gp/theme'
 import type { Plot } from '../gp/scenery'
+import type { Reach } from '../gp/tiles'
 import { inRoom } from './ground'
 
 /** What each frame brings to the things that move in an arena. */
@@ -60,6 +61,12 @@ export type ArenaLook = {
   fx?(kit: ArenaFx): ThemeFx
   /** Where shiny things in this room get what they mirror. Else its middle. */
   mirror?(room: Room): T.Vector3 | undefined
+  /**
+   * Metres from a lens at which shapes grow plainer here, if that is sooner
+   * than elsewhere. `less` is for a small pane or a view through a portal, and
+   * `around` says from where on the world outside is drawn in simple shapes.
+   */
+  reach?(less: boolean): Reach & { around: number }
   /** This look draws its boost pads itself. */
   pads?: true
   /** Grass on ground of kind `leaf`, 0 for none. */

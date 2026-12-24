@@ -2,11 +2,13 @@
 // takes to build one, and what it keeps in graphics memory.
 //   node tools/gp-weigh.mjs lindsay falls        or `courses` for all six
 //   --tier high,medium,low   --laps 1,3   --step 100   --holiday 1
+//   dry    counts without drawing anything, and so waits for no turn
 // Counts are exact. Times are of this computer, and memory leaves out what a
 // graphics driver adds.
 import { build } from 'esbuild'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright'
+import { blind } from './blind.mjs'
 import { scales } from './scales.mjs'
 import { takeTurn } from './turn.mjs'
 
@@ -20,10 +22,13 @@ const laps = option('laps', '1,3').split(',').map(Number)
 const step = Number(option('step', '100'))
 const holiday = option('holiday', '1')
 const ALL = 'falls lindsay francisco longbeach segundo rosemary'.split(' ')
-const courses = args.flatMap((a) => (a === 'courses' ? ALL : a))
+const dry = args.includes('dry')
+const courses = args
+  .filter((a) => a !== 'dry')
+  .flatMap((a) => (a === 'courses' ? ALL : a))
 if (!courses.length) throw Error('Name a course, or `courses`.')
 
-await takeTurn()
+if (!dry) await takeTurn()
 const bundle = await build({
   entryPoints: ['tools/gp-lab.ts'],
   bundle: true,
@@ -53,6 +58,7 @@ for (const course of courses)
       viewport: { width: 320, height: 180 },
     })
     page.on('pageerror', (e) => console.error('PAGE ERROR', e.message))
+    if (dry) await page.addInitScript(blind)
     await page.addInitScript(scales)
     await page.route('http://lab/**', (r) =>
       r.fulfill({ contentType: 'text/html', body: html }),

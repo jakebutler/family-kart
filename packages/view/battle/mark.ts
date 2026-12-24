@@ -65,6 +65,8 @@ export class Mark {
     // Above the balloons.
     sprite.position.y += 3.25 + size * 0.6 + 0.12 * Math.sin(t * 5)
     sprite.scale.set(size * 0.8 * beat, size * beat, 1)
+    // The scene does not place anything by itself: see `GpWorld`.
+    sprite.updateMatrixWorld()
   }
 
   dispose() {

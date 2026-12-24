@@ -129,7 +129,10 @@ export class Balloons {
   private near = false
   private tie = new T.Vector3()
 
-  constructor(color: T.ColorRepresentation, phone = false) {
+  constructor(
+    color: T.ColorRepresentation,
+    private phone = false,
+  ) {
     this.balls = new T.InstancedMesh(shapeOf(phone ? 3 : 0), this.mat, MOST + 3)
     this.balls.instanceMatrix.setUsage(T.DynamicDrawUsage)
     const main = new T.Color(color)
@@ -189,6 +192,13 @@ export class Balloons {
     if (near === this.near) return
     this.near = near
     this.blow()
+  }
+
+  /** As round as they need to be, seen from here; `less` in a small picture. */
+  from(eye: T.Vector3, less: boolean) {
+    if (this.phone) return
+    const d = eye.distanceTo(this.kart) * (less ? 1.7 : 1)
+    this.balls.geometry = shapeOf(d < 16 ? 0 : d < 42 ? 2 : 3)
   }
 
   dispose() {

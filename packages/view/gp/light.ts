@@ -152,8 +152,8 @@ void peep(vec3 p, float up) {
   float soft = fwidth(deep);
   if (up > 0.6 && p.y < uPeep.y - 0.4) return;
   float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588 * floor(fract(uTime * 7.3) * 64.0), vec2(0.06711056, 0.00583715))));
-  if (deep > (speck - 0.5) * 2.0 * soft) discard;
-  peepRim = smoothstep(-3.5 * soft, -1.2 * soft, deep);
+  if (deep > (speck - 0.5) * soft) discard;
+  peepRim = smoothstep(-5.0 * soft, 0.0, deep);
 }
 #endif`
 

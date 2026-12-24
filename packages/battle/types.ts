@@ -261,6 +261,7 @@ export type BattleDriver = {
  * - shake: seat -1. a: 0 rattle, 1 floats, 2 comes down. b: room
  * - sudden: seat -1, the last part begins
  * - dark: seat -1. a: 0 warning, 1 dark. b: room
+ * - dread: `seat` is outside the ring or in the dark. a: for how many seconds
  * - ricochet: a bouncer hit a wall. seat: its owner. a: its id, b: bounces
  * - spring: `seat` was thrown up. a: index of the spring, or -1 for the cat
  */

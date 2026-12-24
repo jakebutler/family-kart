@@ -822,6 +822,8 @@ stage.lamps.add(x, y, z, '#ff9a3c', 9, 2) // anywhere
   shield of somebody else is only a thin rim.
 - Clouds of dust, blasts and rings fade out before they reach the lens. Never let
   something thin and wide hang there: it lies over the whole picture.
+- Whatever has `sway` ends in a clean edge within some 2.8 m of the lens. Give it
+  to leaves, flags and garlands beside the road, never to posts.
 - Never dissolve a thing in a grid of dots. Fade it like `veiled` in `coat.ts`,
   its depth first and its colours once, or cut a clean hole like `peep`.
 

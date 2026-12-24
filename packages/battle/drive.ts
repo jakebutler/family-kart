@@ -219,6 +219,8 @@ function holdOff(
 
 /** Ticks without getting anywhere before a kart is helped round. */
 const SWING = 26
+/** Half the width that a way out needs. */
+const WIDE = 1.03
 /** And before it is lifted out of there. */
 const HOPELESS = 210
 
@@ -271,6 +273,10 @@ function freeUp(s: Space, k: GpKart, d: BattleDriver) {
         1 + Math.min(0, rimGap(room, ex, ez)) / 7,
       )
     }
+    // A gap that lets light through, but no kart, is no way out.
+    for (const far of [1.1, 2.2])
+      if (touching(s, d.room, k.x + fx * far, k.z + fz * far, k.y, WIDE))
+        free = Math.min(free, far / 14)
     free -= i * 0.012
     if (free > best) {
       best = free
