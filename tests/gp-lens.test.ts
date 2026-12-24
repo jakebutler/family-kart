@@ -28,7 +28,7 @@ function largestStep(reduced: boolean, at: number) {
   })
   const step = () =>
     gp.stepGp(race, new Map([[0, gp.gpBot(race, 0, 'normal')]]))
-  while (race.tick < 400 && race.phase !== 'racing') step()
+  while (race.tick < 400) step()
   const k = race.gp!.karts[0]
   const s = ride.s0 - 60
   const p = track.samples[Math.round(s / 2)]
