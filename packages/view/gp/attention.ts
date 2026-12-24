@@ -1,3 +1,4 @@
+import { paceOf } from '../../gp/rides/mag'
 import type { GpKart } from '../../gp/types'
 
 /** As far as a neck goes, in radians. */
@@ -39,7 +40,7 @@ export class Attention {
     if (!mind) this.minds.set(k.seat, (mind = { rival: -1, until: 0, rest: 0 }))
     const fx = Math.sin(k.yaw)
     const fz = -Math.cos(k.yaw)
-    const slow = Math.hypot(k.vx, k.vz) < 5
+    const slow = paceOf(k) < 5
     const busy = slow || (k.mode !== 'ground' && k.mode !== 'swim')
     let look = 0
     for (const o of karts) {

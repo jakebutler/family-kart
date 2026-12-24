@@ -318,11 +318,17 @@ export function popBubble(gp: GpState, k: GpKart, tick: number) {
   return true
 }
 
+/**
+ * How far a spinning kart turns in a tick. However long it takes, it is one
+ * whole turn: everybody comes out of it facing the way that they went in.
+ */
+export const spinTurn = (k: GpKart) => (Math.PI * 2) / (k.spinOf || HZ)
+
 export function startSpin(gp: GpState, k: GpKart, ticks: number, tick: number) {
   if (k.invulnTicks > 0 || k.starTicks > 0) return
   if (popBubble(gp, k, tick)) return
   k.mode = 'spin'
-  k.spinLeft = ticks
+  k.spinLeft = k.spinOf = ticks
   k.trickPending = false
   const v = speedXZ(k)
   const fx = fwdX(k.yaw)
@@ -1203,7 +1209,7 @@ export function stepKartPhysics(
   bendTrack = track
   if (k.mode === 'spin') {
     k.spinLeft = n0(k.spinLeft) - 1
-    k.yaw = wrapPi(k.yaw + 9 * DT)
+    k.yaw = wrapPi(k.yaw + spinTurn(k))
     k.vx *= 0.96
     k.vz *= 0.96
     if (n0(k.spinLeft) <= 0) k.mode = k.inWater ? 'swim' : 'air'
