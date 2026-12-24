@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { crew } from '../../contracts/crew'
+import { locate } from '../../gp/rides/mag'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { initGp } from '../../gp/race'
@@ -27,6 +28,7 @@ import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart } from './karts'
 import type { Trim } from './governor'
 import type { Lamps } from './lamps'
+import { lean } from './lean'
 import { lit, look } from './light'
 import { disposeObject } from './mesh'
 import { buildPickups } from './pickups'
@@ -305,7 +307,8 @@ export class GpWorld {
     )
     if (fresh) this.struck.clear()
     for (const e of gp.recent ?? gp.events)
-      if (e.kind === 'flipper' || e.kind === 'bumper') this.struck.set(e.b, e.tick)
+      if (e.kind === 'flipper' || e.kind === 'bumper')
+        this.struck.set(e.b, e.tick)
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,
@@ -355,6 +358,15 @@ export class GpWorld {
 
   /** Points a kart's headlights. They only show at night: see `showKarts`. */
   private beam(k: GpKart, view: KartView) {
+    if (k.flat) {
+      const { position, quaternion } = view.root
+      const from = this.toward.set(0, 0.62, -1).applyQuaternion(quaternion)
+      const { x, y, z } = from.add(position)
+      lit.uBeam.value[k.seat].set(x, y, z, 0)
+      lit.uBeamTo.value[k.seat].set(0, -0.09, -1).applyQuaternion(quaternion)
+      lit.uBeamTo.value[k.seat].normalize()
+      return
+    }
     const nose = view.root.rotation.x - 0.09
     const x = Math.sin(k.yaw)
     const z = -Math.cos(k.yaw)
@@ -368,6 +380,13 @@ export class GpWorld {
   /** A soft shadow straight below, on the road or on the river. */
   private shadow(k: GpKart) {
     const { track } = this
+    if (k.flat && k.mode !== 'rescue') {
+      const { up } = locate(track, k, k.wrapS)
+      lean(k)
+      this.blot(k, k.y - up, Math.max(0, up), 0, 0)
+      lean(null)
+      return
+    }
     let y = this.surface.height(k.x, k.z, k.y)
     let pitch = 0
     let bank = 0
@@ -387,7 +406,16 @@ export class GpWorld {
       y = groundHeight(track, hit, k.y)
       if (k.y > 0 && poolAt(track, hit.s)) y = Math.max(y, 0.04)
     }
-    const high = Math.max(0, k.y - y)
+    this.blot(k, y, Math.max(0, k.y - y), pitch, bank)
+  }
+
+  private blot(
+    k: GpKart,
+    y: number,
+    high: number,
+    pitch: number,
+    bank: number,
+  ) {
     const size = 1 + high * 0.05
     this.decals.add(
       DECAL.shadow,

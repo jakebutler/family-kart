@@ -171,6 +171,8 @@ export function sightBin(
   z: number,
 ) {
   const p = track.samples[i]
+  // In a loop the lens may look anywhere.
+  if (p.mag) return -1
   const lateral = -((x - p.x) * p.nx + (z - p.z) * p.nz)
   if (lateral < -reach(p, -1) || lateral > reach(p, 1)) return -1
   const [low, middle, high] = sightSpan(track, i, lateral)

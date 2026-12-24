@@ -1,3 +1,4 @@
+import { paceOf } from '../../gp/rides/mag'
 import { ceilingAt } from '../../gp/track'
 import type {
   GpEvent,
@@ -9,6 +10,7 @@ import type {
 import { GP_ITEMS, type GpItemId } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { poolAt, reach } from './land'
+import { lean, type Leaning } from './lean'
 import { Particles } from './particles'
 import type { GpCaps } from './quality'
 import { SHELL, type Shells } from './shells'
@@ -52,8 +54,9 @@ type Wave = {
   tall: number
   color: string
   kind: number
+  tilt: Leaning | null
 }
-type Skid = { x: number; y: number; z: number; yaw: number; life: number }
+type Skid = Leaning & { life: number; tilt: boolean }
 
 const chance = (rate: number, dt: number) => Math.random() < rate * dt
 
@@ -70,7 +73,9 @@ export function buildFx(
   const maxSkids = caps.phone ? 24 : 72
   let skidAt = 0
   let lastTick = -1
-  const old = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, swim: false }))
+  const old = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0, swim: false }))
+  /** How the road lies under what is being drawn, if it is not level. */
+  let tilt: Leaning | null = null
   const own = theme.fx?.({ track, caps, motes, decals, shells, chance })
 
   const wave = (
@@ -83,8 +88,32 @@ export function buildFx(
     span = 0.5,
     kind: number = SHELL.ring,
   ) => {
-    waves.push({ x, y, z, life: span, span, wide, tall, color, kind })
+    waves.push({ x, y, z, life: span, span, wide, tall, color, kind, tilt })
     if (waves.length > 14) waves.shift()
+  }
+
+  /**
+   * On a mag road the effects of a kart are made as if it drove on level ground,
+   * and turned with it afterwards.
+   */
+  const upright = (k: GpKart): GpKart => {
+    if (!k.flat) {
+      tilt = null
+      lean(null)
+      return k
+    }
+    const { x, y, z, yaw, pitch, roll } = k
+    tilt = { x, y, z, yaw, pitch, roll }
+    lean(tilt)
+    const v = paceOf(k)
+    return {
+      ...k,
+      vx: Math.sin(yaw) * v,
+      vy: 0,
+      vz: -Math.cos(yaw) * v,
+      pitch: 0,
+      roll: 0,
+    }
   }
 
   function onEvent(e: GpEvent, k: GpKart) {
@@ -181,6 +210,28 @@ export function buildFx(
         motes.burst(FEATHER, 10, x, y + 1.6, z, 3, 2.6, vx * 0.6, vz * 0.6)
         motes.burst(GLINT, 3, x, y + 1.2, z, 2, 3)
         break
+      case 'clank':
+        motes.burst(SPARKS[2], 14, x, y + 0.2, z, 5, 3.5, vx * 0.7, vz * 0.7)
+        wave(x, y + 0.2, z, 2.6, 0.7, '#fff1b0', 0.28)
+        break
+      case 'swap':
+        for (let i = 0; i < 6; i++)
+          motes.add(
+            { ...WIND, life: 0.4, size: 0.1 },
+            x + (Math.random() - 0.5) * 1.4,
+            y + 0.3 + Math.random(),
+            z + (Math.random() - 0.5) * 1.4,
+            vx * 0.5,
+            0.4,
+            vz * 0.5,
+          )
+        break
+      case 'enter':
+        // Cables, balls and cannons have sparks of their own.
+        if (e.a) break
+        motes.burst(GLINT, 6, x, y + 0.5, z, 3, 3, vx * 0.8, vz * 0.8)
+        wave(x, y + 0.3, z, 3.6, 1, '#8ff2ff', 0.35)
+        break
       case 'clear':
         motes.burst(STAR[3], 6, x, y + 0.4, z, 2, 2.4, vx * 0.7, vz * 0.7)
         break
@@ -221,7 +272,8 @@ export function buildFx(
           vx * 0.5,
           vz * 0.5,
         )
-        if (e.a > 6) wave(x, y + 1.6, z, 3.6, 3.4, '#ffd08a', 0.25, SHELL.bubble)
+        if (e.a > 6)
+          wave(x, y + 1.6, z, 3.6, 3.4, '#ffd08a', 0.25, SHELL.bubble)
         break
       case 'smash':
         motes.burst(CHIPS, 14, x, y + 0.9, z, 6, 6, vx * 0.7, vz * 0.7)
@@ -296,10 +348,14 @@ export function buildFx(
     if (k.skid) {
       if (chance(30, dt))
         motes.add(SMOKE, bx, by, bz, k.vx * 0.2, 0.6, k.vz * 0.2)
-      if (Math.hypot(k.x - last.x, k.z - last.z) > 0.62 && v > 8) {
+      const far = Math.hypot(k.x - last.x, k.y - last.y, k.z - last.z)
+      if (far > 0.62 && v > 8) {
         last.x = k.x
+        last.y = k.y
         last.z = k.z
-        skids[skidAt] = { x: k.x, y: k.y, z: k.z, yaw: k.yaw, life: 2.6 }
+        const { x, y, z, yaw } = k
+        const { pitch = 0, roll = 0 } = tilt ?? {}
+        skids[skidAt] = { x, y, z, yaw, pitch, roll, tilt: !!tilt, life: 2.6 }
         skidAt = (skidAt + 1) % maxSkids
       }
     }
@@ -320,6 +376,19 @@ export function buildFx(
         k.vx * 0.4,
         k.vz * 0.4,
       )
+    if (k.mode === 'rail' && (k.rideU ?? 1) > 0.9) {
+      // Grinding: two tails of sparks from under the belly.
+      if (chance(caps.phone ? 40 : 90, dt))
+        motes.add(
+          SPARKS[Math.random() < 0.7 ? 2 : 1],
+          k.x - sin * 0.5 + cos * side * 0.16,
+          k.y + 0.16,
+          k.z + cos * 0.5 + sin * side * 0.16,
+          k.vx * 0.45 + cos * side * (1.5 + Math.random() * 2.5),
+          1.2 + Math.random() * 2.6,
+          k.vz * 0.45 + sin * side * (1.5 + Math.random() * 2.5),
+        )
+    }
     // Skimming or wading throws up spray.
     const inRiver = !!poolAt(track, k.wrapS)
     if (inRiver && Math.abs(k.y + 0.4) < 0.9 && v > 6 && chance(30, dt))
@@ -665,15 +734,20 @@ export function buildFx(
       for (const e of events) {
         if (e.tick <= lastTick) continue
         const k = karts.find((o) => o.seat === e.seat)
-        if (k) onEvent(e, k)
+        if (k) onEvent(e, upright(k))
       }
       lastTick = Math.max(lastTick, now)
       for (const k of karts) {
         shells.owner = k.seat
-        onKart(k, dt, t)
+        onKart(upright(k), dt, t)
       }
       shells.owner = -1
-      for (const p of poses) onHazard(p, dt, karts, frame)
+      tilt = null
+      for (const p of poses) {
+        lean(p.roll === undefined ? null : { pitch: 0, ...p, roll: p.roll })
+        onHazard(p, dt, karts, frame)
+      }
+      lean(null)
       for (const p of projectiles) {
         if (!p.live) continue
         if (p.kind === 'jay' && chance(40, dt))
@@ -709,6 +783,7 @@ export function buildFx(
         }
         const u = 1 - w.life / w.span
         const r = w.wide * (0.25 + 0.75 * Math.sqrt(u))
+        lean(w.tilt)
         shells.add(
           w.kind,
           w.x,
@@ -725,6 +800,7 @@ export function buildFx(
       for (const s of skids) {
         if (s.life <= 0) continue
         s.life -= dt
+        lean(s.tilt ? s : null)
         const cos = Math.cos(s.yaw)
         const sin = Math.sin(s.yaw)
         for (const e of [-0.72, 0.72])
@@ -741,6 +817,7 @@ export function buildFx(
             Math.min(0.55, s.life * 0.4),
           )
       }
+      lean(null)
       motes.update(dt, rain)
     },
   }

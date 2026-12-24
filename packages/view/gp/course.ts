@@ -3,6 +3,7 @@ import { keyed } from '../../gp/track'
 import type { GpBlock, GpDeck, GpSample, GpTrack } from '../../gp/types'
 import { type Land, reach, rocky } from './land'
 import { lit } from './light'
+import { buildCables } from './cables'
 import { buildMags } from './mag'
 import { Bag, blendInk, ease, hash, hash2, ink, KIND } from './mesh'
 import type { Stage } from './stage'
@@ -1021,6 +1022,7 @@ export function* buildCourse(stage: Stage, theme: Theme): Steps<RoadSurface> {
   yield* terrain(stage, theme)
   yield* road(stage, theme, surface)
   yield* buildMags(stage, theme)
+  yield* buildCables(stage, theme)
   startLine(stage)
   yield 'road'
   yield* verges(stage, theme)

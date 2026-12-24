@@ -262,6 +262,12 @@ export function poseKart(
       view.root.position.y = Math.max(k.y, mean + twist + 0.025 * scale)
     }
   }
+  if (k.mode === 'rail') {
+    // It balances, and leans into a hop.
+    const u = Math.min(1, k.rideU ?? 1)
+    roll = 0.03 * Math.sin(t * 7 + k.seat)
+    if (u < 1) roll += Math.sign(k.rideLat ?? 0) * 0.42 * Math.sin(u * Math.PI)
+  }
   view.root.rotation.set(pitch, -yaw, roll, 'YXZ')
   if (mag) {
     view.root.quaternion.premultiply(basis.setFromEuler(stand))

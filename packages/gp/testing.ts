@@ -1,5 +1,6 @@
 import type { Input } from '../contracts'
 import type { Race } from '../sim'
+import { locate } from './rides/mag'
 import { gpTrack } from './session'
 import { at, clearLane } from './track'
 import type { GpKart } from './types'
@@ -23,6 +24,17 @@ export function gpScriptedDrive(race: Race, seat: number): Input {
   const track = gpTrack()
   const k = kartOf(race, seat)
   if (!track || !k) return { steer: 0, brake: false, gas: true }
+  if (k.flat) {
+    // On a mag road north is anywhere: keep to the middle of the road.
+    const { lat, turn } = locate(track, k, k.wrapS)
+    const steer = -(turn + Math.atan2(lat, 12)) * 1.85
+    return {
+      steer: Math.max(-1, Math.min(1, steer)),
+      brake: false,
+      gas: true,
+      pitch: 0,
+    }
+  }
   const v = Math.hypot(k.vx, k.vz)
   const n = track.samples.length
   const i = Math.floor((k.wrapS / track.lapLength) * n) % n
