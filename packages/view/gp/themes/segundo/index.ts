@@ -14,6 +14,7 @@ import {
 } from './ground'
 import { bay } from './bay'
 import { beach } from './beach'
+import { channel } from './channel'
 import { cast } from './cast'
 import { debris } from './debris'
 import { festive } from './festive'
@@ -69,6 +70,7 @@ export const segundo: Theme = {
     ribs,
     beach,
     bay,
+    channel,
   ],
   festive,
   mag,

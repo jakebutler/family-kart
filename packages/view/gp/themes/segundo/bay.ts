@@ -33,7 +33,7 @@ function patch(b: Bag, color: string, r: number, seed: number, n: number) {
 }
 
 /** Two lines of foam that spread behind a boat which sails towards +z. */
-function wake(b: Bag, far: boolean, long: number, wide: number) {
+export function wake(b: Bag, far: boolean, long: number, wide: number) {
   b.kind = KIND.foam
   const n = far ? 5 : 16
   for (const s of [-1, 1])
@@ -45,8 +45,8 @@ function wake(b: Bag, far: boolean, long: number, wide: number) {
         return b.vert(x, 0.07, -u * long, ink('#f4fdfb'))
       }
       const v = [at(i, 0), at(i, 1), at(i + 1, 0), at(i + 1, 1)]
-      if (s > 0) b.quad(v[2], v[3], v[0], v[1])
-      else b.quad(v[3], v[2], v[1], v[0])
+      if (s > 0) b.quad(v[0], v[1], v[2], v[3])
+      else b.quad(v[1], v[0], v[3], v[2])
     }
   b.kind = KIND.plain
 }

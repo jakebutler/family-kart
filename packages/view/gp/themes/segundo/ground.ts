@@ -120,10 +120,11 @@ export const land: Theme['land'] = { left: LEFT, right: RIGHT, hills }
 
 export const ground: NonNullable<Theme['ground']> = (x, z, near) => {
   const own = soil(x, z, near)
-  // What lies far below the station belongs to the town.
-  return near.s > CLOUDS.up && near.s < CLOUDS.down
-    ? { ...own, s: near.s < S.lab ? S.runway - 20 : S.down + 20 }
-    : own
+  // What lies far below the station belongs to the town. A corner of the same
+  // triangle may be nearer to the station, so the others say where they are.
+  const { s } = near
+  const above = s > CLOUDS.up && s < CLOUDS.down
+  return { ...own, s: !above ? s : s < S.lab ? S.runway - 20 : S.down + 20 }
 }
 
 type Near = Parameters<NonNullable<Theme['ground']>>[2]
