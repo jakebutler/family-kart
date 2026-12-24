@@ -3,6 +3,7 @@ import type { Bag } from '../../mesh'
 import { person } from '../../people'
 import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
+import { clone } from './clones'
 import { Paint } from './floor'
 import { BUTTER, CORAL, CREAM, MAT, PINK, some, TURQ, WHITE } from './kit'
 
@@ -235,8 +236,8 @@ export function* tea(stage: Stage) {
   yield 'courts'
   for (const [i, d] of [36, 44, 60, 66, 79, 85].entries()) {
     const at = stage.onRoad(BAIL + d, 12.5)
-    stage.stand({ ...at, y: 13.7, yaw: at.yaw + Math.PI / 2 }, (b, far) =>
-      table(b, far, i),
+    stage.stand({ ...at, y: 13.7, yaw: at.yaw + Math.PI / 2 }, (b) =>
+      clone(b, `tea table ${i}`, 1, (bag, level) => table(bag, level > 2, i)),
     )
   }
   yield 'tables'

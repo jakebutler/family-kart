@@ -3,17 +3,22 @@ import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { hash, ink, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
 import { sampleAt } from '../../course'
+import { inlaid } from './floors'
 import { CHERRY, CREAM, DUSK, GOLD, INK, PAPER, RED } from './palette'
 
 /** Metres above the road. Shadows lie a little higher. */
 const LIFT = 0.022
 
-type P2 = readonly [x: number, y: number]
+export type P2 = readonly [x: number, y: number]
 /** Draws flat shapes on the road round one spot: x to the right, y ahead. */
-type Pen = (color: string, outline: readonly P2[], layer?: number) => void
+export type Pen = (
+  color: string,
+  outline: readonly P2[],
+  layer?: number,
+) => void
 
 /** A place on the road for a picture made of stones. */
-function lay(
+export function lay(
   stage: Stage,
   s: number,
   lat: number,
@@ -21,15 +26,18 @@ function lay(
   size = 1,
   turn = 0,
   up = 0,
+  kind: number = KIND.road,
+  glow = 0,
 ) {
   const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
   stage.plot.at(s).forEach((b, level) => {
-    b.kind = KIND.road
+    b.kind = kind
+    b.glow = glow
     const pen: Pen = (color, outline, layer = 0) => {
       const pts = outline.map(([x, y]) => new T.Vector2(x, y))
       if (T.ShapeUtils.area(pts) < 0) pts.reverse()
       const c = ink(color)
-      const v = pts.map(({ x, y }) => {
+      const put = (x: number, y: number) => {
         const u = lat + (x * cos + y * sin) * size
         const p = sampleAt(stage.track, s + (y * cos - x * sin) * size)
         return b.vert(
@@ -38,22 +46,70 @@ function lay(
           p.z - p.nz * u,
           c,
         )
-      })
-      for (const [i, j, k] of T.ShapeUtils.triangulateShape(pts, []))
-        b.tri(v[i], v[j], v[k])
+      }
+      const v = pts.map((p) => put(p.x, p.y))
+      // Long edges are halved, or they would cut through the crown of the road.
+      const most = (level === 1 ? 4.2 : 1.7) / size
+      const halves = new Map<number, number>()
+      const half = (i: number, j: number) => {
+        const [p, q] = [pts[i], pts[j]]
+        if (p.distanceTo(q) < most) return -1
+        const key = Math.min(i, j) * 4096 + Math.max(i, j)
+        let m = halves.get(key)
+        if (m === undefined) {
+          m = pts.push(new T.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2)) - 1
+          v.push(put(pts[m].x, pts[m].y))
+          halves.set(key, m)
+        }
+        return m
+      }
+      const fill = (i: number, j: number, k: number, deep = 0): void => {
+        const [a, d, e] =
+          deep > 3 ? [-1, -1, -1] : [half(i, j), half(j, k), half(k, i)]
+        if (a < 0 && d < 0 && e < 0) return b.tri(v[i], v[j], v[k])
+        // Turn it so that the first edge is one of those that are cut.
+        if (a < 0) return fill(j, k, i, deep)
+        if (d >= 0 && e >= 0) {
+          fill(i, a, e, deep + 1)
+          fill(a, j, d, deep + 1)
+          fill(e, d, k, deep + 1)
+          return fill(a, d, e, deep + 1)
+        }
+        if (d >= 0) {
+          fill(a, j, d, deep + 1)
+          fill(i, a, d, deep + 1)
+          return fill(i, d, k, deep + 1)
+        }
+        if (e >= 0) {
+          fill(i, a, e, deep + 1)
+          fill(a, j, e, deep + 1)
+          return fill(j, k, e, deep + 1)
+        }
+        fill(i, a, k, deep + 1)
+        fill(a, j, k, deep + 1)
+      }
+      for (const [i, j, k] of T.ShapeUtils.triangulateShape([...pts], []))
+        fill(i, j, k)
     }
     draw(pen, level === 1)
     b.kind = KIND.plain
+    b.glow = 0
   })
 }
 
-const disc = (x: number, y: number, r: number, n = 20, ry = r): P2[] =>
+export const disc = (x: number, y: number, r: number, n = 20, ry = r): P2[] =>
   Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2
     return [x + Math.cos(a) * r, y + Math.sin(a) * ry]
   })
 /** Part of a ring, as a band. */
-const arc = (r0: number, r1: number, a0: number, a1: number, n = 8): P2[] => {
+export const arc = (
+  r0: number,
+  r1: number,
+  a0: number,
+  a1: number,
+  n = 8,
+): P2[] => {
   const edge = (r: number, i: number): P2 => {
     const a = a0 + ((a1 - a0) * i) / n
     return [Math.cos(a) * r, Math.sin(a) * r]
@@ -63,7 +119,7 @@ const arc = (r0: number, r1: number, a0: number, a1: number, n = 8): P2[] => {
     ...Array.from({ length: n + 1 }, (_, i) => edge(r0, n - i)),
   ]
 }
-const shift = (pts: readonly P2[], x: number, y: number, a = 0): P2[] =>
+export const shift = (pts: readonly P2[], x: number, y: number, a = 0): P2[] =>
   pts.map(([u, v]) => [
     x + u * Math.cos(a) - v * Math.sin(a),
     y + u * Math.sin(a) + v * Math.cos(a),
@@ -351,14 +407,28 @@ function print(pen: Pen, far: boolean, color = '#fffaf0') {
     pen(color, disc(x, y, 0.56, far ? 6 : 10, 0.72))
 }
 
-/** An old gold coin, longer than wide. */
+/** An old gold coin, longer than wide, with the paw of the house on it. */
 function koban(pen: Pen, far: boolean) {
-  const n = far ? 8 : 18
-  pen('#b8701a', disc(0, 0, 1.5, n, 2.5))
-  pen(GOLD, disc(0, 0, 1.36, n, 2.34), 1)
+  const n = far ? 8 : 26
+  pen('#a8661a', disc(0, 0, 1.5, n, 2.5))
+  pen('#ffd652', disc(0, 0, 1.38, n, 2.36), 1)
   if (far) return
-  for (const y of [-1.4, -0.7, 0, 0.7, 1.4])
-    pen('#e09a2a', shift(disc(0, 0, 0.9, 8, 0.1), 0, y), 2)
+  for (const q of [0, 1, 2, 3])
+    pen(
+      '#c98a22',
+      arc(1.12, 1.2, (q * Math.PI) / 2, ((q + 1) * Math.PI) / 2, 7).map(
+        ([x, y]) => [x, y * 1.78],
+      ),
+      2,
+    )
+  pen('#b8701a', disc(0, -0.35, 0.55, 14, 0.55), 2)
+  for (const [x, y] of [
+    [-0.62, 0.3],
+    [-0.23, 0.72],
+    [0.23, 0.72],
+    [0.62, 0.3],
+  ])
+    pen('#b8701a', disc(x, y, 0.2, 9, 0.3), 2)
 }
 
 /** Three leaves of tea on one stalk. */
@@ -394,7 +464,7 @@ function leaves(pen: Pen, far: boolean) {
 }
 
 /** A curly cloud. */
-function cloud(pen: Pen, far: boolean, color: string) {
+export function cloud(pen: Pen, far: boolean, color: string) {
   const n = far ? 7 : 16
   for (const [x, y, r] of [
     [-2.4, 0, 1.1],
@@ -435,20 +505,33 @@ function* floors(stage: Stage) {
     lay(stage, s, i % 2 ? 1.6 : -1.6, fan, 1, i % 2 ? 0.3 : -0.3)
   yield 'fans'
   for (const [i, s] of [610, 616, 648, 654].entries())
-    lay(stage, s, i % 2 ? 3 : -2, print, 0.95, i % 2 ? 0.2 : -0.2)
+    lay(stage, s, i % 2 ? 3 : 1, print, 0.8, i % 2 ? 0.2 : -0.2)
   yield 'paws'
-  for (const [i, s] of [668, 676, 686, 694, 703, 712].entries())
+  for (const [i, s] of [666, 685, 688, 692, 695, 713].entries())
     lay(
       stage,
       s,
-      [3.4, -2.6, 0.6, 3.6, -3.4, 2.6][i],
+      [2, -2.4, 0.4, 2.8, -2, 0.6][i],
       i % 3 === 2 ? (pen, far) => print(pen, far) : koban,
       1,
       hash(s) * 1.6 - 0.8,
+      0,
+      KIND.gloss,
+      0.16,
     )
   yield 'gold'
   for (const [i, s] of [730, 742, 755, 768].entries())
-    lay(stage, s, i % 2 ? 2.6 : -0.4, leaves, 1.05, hash(s) * 2 - 1)
+    lay(
+      stage,
+      s,
+      i % 2 ? 2.2 : -0.6,
+      leaves,
+      0.8,
+      hash(s) * 2 - 1,
+      0.02,
+      KIND.gloss,
+      0.12,
+    )
   yield 'leaves'
   for (const [i, s] of [541, 601, 661, 721, 778].entries())
     lay(
@@ -646,6 +729,7 @@ export const LIDS = [
 
 /** Everything that lies flat on the ground of the town. */
 export function* inlays(stage: Stage) {
+  yield* inlaid(stage)
   yield* floors(stage)
   // A path of flowers leads to the pictures, down the middle of the plaza.
   lay(stage, 34, 0, crane, 1.18)

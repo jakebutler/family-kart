@@ -6,10 +6,12 @@ import { type Bag, hash, ink } from '../../mesh'
 import { person } from '../../people'
 import { ball, lathe, pipe, plate } from '../../shapes'
 import type { Site, Stage } from '../../stage'
+import type { Stamp } from '../../stamps'
 import { palm, stringLights } from '../../town'
 import { tabby } from './art'
 import { CARS, lowrider } from './cars'
-import { board, dummy, facade, type Front, panel, sash, wall } from './front'
+import { clone } from './clones'
+import { board, dummy, facade, type Front, panel, wall, window } from './front'
 import {
   BUTTER,
   CORAL,
@@ -840,9 +842,7 @@ function julia(stage: Stage) {
       const rags = some([CORAL, TURQ, BUTTER, '#8a6fd0'], s)
       if (far) b.box(rags, 0, 1.3, -2, 0.6, 1.4, 3)
       else {
-        const from = b.pos.length
-        rack(b, 3, s)
-        b.rework(from, (v) => v.set(v.z, v.y, v.x - 2))
+        rack(b, 3, s, { z: -2, turn: Math.PI / 2 })
       }
       const [wx, wy, wz] = off(p, BACK + 0.95)
       b.place(wx, wy, wz, p.yaw)
@@ -850,20 +850,22 @@ function julia(stage: Stage) {
       else if (nth % 2)
         // Dummies look at whoever drives by.
         for (const k of [-0.9, 0.9]) {
-          const from = b.pos.length
-          dummy(b, s + k * 3, 0, 0, 0, 1.15)
-          b.rework(from, (v) => v.set(v.z, v.y, -v.x - 2 + k))
+          const kind = Math.floor(hash(s + k * 3) * 6)
+          clone(
+            b,
+            `shop dummy ${kind}`,
+            1.2,
+            (bag) => dummy(bag, kind * 5 + 2, 0, 0, 0, 1.15),
+            { z: -2 + k, turn: Math.PI / 2 },
+          )
         }
       else {
-        const from = b.pos.length
-        rack(b, 3.2, s + 9)
-        b.rework(from, (v) => v.set(v.z, v.y, v.x - 2))
+        rack(b, 3.2, s + 9, { z: -2, turn: Math.PI / 2 })
       }
       // Windows upstairs, over the street.
       const [ux, uy, uz] = off(p, -8.28)
       b.place(ux, uy + top + 2.4, uz, p.yaw + Math.PI / 2)
-      if (!far && nth % 2 === 0 && nth)
-        sash(b, false, 2, 0, 1.5, 2, '#fff4dc', s)
+      if (!far && nth % 2 === 0 && nth) window(b, 2, 0, 1.5, 2, '#fff4dc', s)
       b.home()
     })
     if (nth % 2 === 0) {
@@ -990,7 +992,18 @@ function hatBox(stage: Stage) {
 }
 
 /** Clothes on hangers along x. */
-function rack(b: Bag, long: number, seed: number) {
+const rack = (b: Bag, long: number, seed: number, at: Stamp = {}) => {
+  const kind = Math.floor(hash(seed * 1.7) * 6)
+  clone(
+    b,
+    `rack ${long} ${kind}`,
+    long * 0.7,
+    (bag) => rail(bag, long, kind * 7),
+    at,
+  )
+}
+
+function rail(b: Bag, long: number, seed: number) {
   const steel = '#dfe7ef'
   b.kind = MAT.chrome
   for (const x of [-long / 2, long / 2]) {
@@ -1199,13 +1212,26 @@ function* pavement(stage: Stage) {
   ]) {
     const at = spot(stage, x, n, { y: KERB, face, s: stationOf(n) })
     stage.stand(at, (b, far) =>
-      pour(b, () => lowrider(...CARS[tone]), far, { turn: Math.PI }),
+      clone(
+        b,
+        `lowrider ${tone}`,
+        3,
+        (bag, level) =>
+          pour(bag, () => lowrider(...CARS[tone]), level > 0, {
+            turn: Math.PI,
+          }),
+        {},
+        [16, 60, 160, Infinity],
+      ),
     )
     yield 'cars'
   }
 }
 
-export function bench(b: Bag, c: string) {
+export const bench = (b: Bag, c: string) =>
+  clone(b, `bench ${c}`, 1.2, (bag) => seat(bag, c))
+
+function seat(b: Bag, c: string) {
   b.kind = MAT.wood
   for (let i = 0; i < 4; i++)
     b.box(c, 0, 0.5, -0.16 + i * 0.15, 1.9, 0.05, 0.12)
@@ -1360,7 +1386,7 @@ export function house(
         const y = 2.6 + f * 3.2
         if (!far && !turn) {
           const g = b.pos.length
-          sash(b, false, x, y, 1.3, 1.8, trim, seed * 31 + f * 7 + k)
+          window(b, x, y, 1.3, 1.8, trim, seed * 31 + f * 7 + k)
           b.rework(g, (v) => v.set(v.x, v.y, v.z + 0.24))
           continue
         }

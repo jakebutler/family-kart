@@ -195,6 +195,10 @@ void main() {
   // A bulb of a garland right at the lens would fill the picture: cut it away.
   if (abs(fx.z * ${KINDS}.0 - ${KIND.bulb}.0) < 0.5 && gl_Position.w < 2.8 && projectionMatrix[3][3] < 0.5)
     gl_Position.z = -1.5 * gl_Position.w;
+  // Leaves, flags and blades right at the lens would be great flat shards. The
+  // near plane bends round it for them, so they end in a clean edge.
+  if (fx.x > 0.0 && fx.x < 0.5 && gl_Position.w > 0.0 && projectionMatrix[3][3] < 0.5)
+    gl_Position.z = min(gl_Position.z, (3.0 * distance(transformed, cameraPosition) - 9.4) * gl_Position.w);
 }`
 
 /**
@@ -893,7 +897,7 @@ ${CLONE_FADE}
   else polish = max(polish, 0.7 * sealed);
   if (polish > 0.05 && facing.y > 0.5) share = 1.0 + polish * (0.06 + 0.94 * pow(1.0 - nv, 5.0));
 #ifdef PEEP
-  sum = mix(sum, sum * 1.6 + vec3(0.3, 0.27, 0.22), peepRim * 0.75);
+  sum += (sum * 0.5 + vec3(0.09, 0.08, 0.065)) * peepRim * peepRim;
 #endif
   gl_FragColor = vec4(airOver(gloomy(sum, vPlace), vPlace), share);
   #include <colorspace_fragment>

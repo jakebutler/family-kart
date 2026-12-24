@@ -136,6 +136,9 @@ void main() {
   // The way to the sun on the screen, to shade round things.
   vSun = vec4((viewMatrix * vec4(uSunDir, 0.0)).xyz, rise / max(size, 0.05) + 0.25);
   if (rise > 8.9) vSun.w = 9.0;
+  // How high each point is over the floor: a cloud thins out toward it, or the
+  // ground would cut it off in a straight line.
+  float high = rise > 8.9 ? 9.0 : (rise + dot(viewMatrix[1].xy, q * size)) / max(size, 0.05);
   vAt = position.xy;
   vLook = vec4(kind, die, u, shine);
   vec3 lamp = lampAt(at, up);
@@ -148,9 +151,14 @@ void main() {
   vDim = vec3(0.68) * (1.0 - 0.6 * uNight) + lamp * 0.5;
 #endif
   vHaze = airOver(vec3(0.0), at);
-  vClear = vec4(airOver(vec3(1.0), at) - vHaze, 0.0);
+  vClear = vec4(airOver(vec3(1.0), at) - vHaze, big ? high : 9.0);
   vTone = vec4(hue.rgb, alpha);
   gl_Position = alpha < 0.008 ? AWAY : projectionMatrix * vec4(eye, 1.0);
+  if (big && alpha > 0.008) {
+    // It is round, not a card: what stands within it does not cut it either.
+    vec4 fore = projectionMatrix * vec4(eye * (1.0 - min(0.5, size * (rise > 8.9 ? 0.7 : 0.25) / max(d, 0.1))), 1.0);
+    gl_Position.z = fore.z / fore.w * gl_Position.w;
+  }
 }`
 
 const FRAGMENT = `
@@ -258,6 +266,7 @@ void main() {
     col = mix(col, vec3(1.0, 0.95, 0.85), s * s) * 2.6;
     glow = 0.95;
   }
+  a *= smoothstep(0.0, 0.55, vClear.w);
   if (a < 0.006) discard;
   col = col * vClear.rgb + vHaze * (1.0 - glow);
   gl_FragColor = vec4(col, a);

@@ -2,6 +2,7 @@ import { BAIL } from '../../../../gp/courses/longbeach'
 import { type Bag, hash, ink } from '../../mesh'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
+import { clone } from './clones'
 import { boat, palm } from '../../town'
 import {
   bar,
@@ -25,7 +26,27 @@ import { letterTube } from './pike'
 const BOXES = [CORAL, TURQ, BUTTER, '#4f7fd0', '#ff9ec2', '#6fbf73', '#8a6fd0']
 
 /** A container with ribs, along z. */
-function crate(
+const crate = (
+  b: Bag,
+  _far: boolean,
+  c: string,
+  x: number,
+  y: number,
+  z: number,
+) =>
+  clone(
+    b,
+    `crate ${c}`,
+    6,
+    (bag, level) => freight(bag, level > 1, c, 0, 0, 0),
+    {
+      x,
+      y,
+      z,
+    },
+  )
+
+function freight(
   b: Bag,
   far: boolean,
   c: string,

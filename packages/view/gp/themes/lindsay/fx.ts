@@ -23,6 +23,17 @@ const PETAL: MoteSpec = {
   fall: 0.55,
   drag: 0.9,
 }
+/** Dry leaves that sail down between the rows. */
+const FALLING = ['#8fae3a', '#d9a23a', '#6f9a35', '#c97b2e'].map(
+  (color): MoteSpec => ({
+    kind: MOTE.leaf,
+    color,
+    size: 0.1,
+    life: 5,
+    fall: 0.6,
+    drag: 0.9,
+  }),
+)
 const LEAVES = ['#5fae3e', '#86c94f', '#3f8a35'].map((color): MoteSpec => ({
   kind: MOTE.chip,
   color,
@@ -371,6 +382,16 @@ export function fx(kit: FxKit): ThemeFx {
             )
           continue
         }
+        if (field && chance(9 * rate, f.dt))
+          motes.add(
+            FALLING[Math.floor(Math.random() * 4)],
+            x,
+            k.y + 2.6 + Math.random() * 3.4,
+            z,
+            0.7 + some(0.8),
+            -0.2,
+            some(0.9),
+          )
         if (f.lap === 1 && chance((field ? 16 : 9) * rate, f.dt))
           motes.add(
             PETAL,
