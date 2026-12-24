@@ -413,9 +413,21 @@ function* middle(stage: Stage) {
       )
       b.glow = 0
     }
-    // What is on the drum behind the five: more of it, up to the roof.
-    for (let i = 0; i < (far ? 20 : 74); i++) {
-      const u = i / (far ? 20 : 74)
+    // On the very top somebody has left a clock and a flag: base camp.
+    b.kind = KIND.steel
+    b.tube('#aab4c1', 0, 18, 0, 0.12, 0, 24.4, 0, 0.1, 8)
+    b.kind = KIND.fabric
+    b.sway = 0.5
+    b.box(C.orange, 1.3, 23.6, 0, 2.5, 1.5, 0.06)
+    b.sway = 0
+    b.kind = KIND.plain
+  })
+  yield 'island'
+  // What is on the drum behind the five: more of it, up to the roof.
+  const pile = (b: Bag, far: boolean, part: number) => {
+    const count = far ? 20 : 74
+    for (let i = part; i < count; i += 4) {
+      const u = i / count
       const a = i * 2.399
       const r = (7.4 + MORE) * (1 - u) ** 0.8
       const from = b.pos.length
@@ -431,16 +443,12 @@ function* middle(stage: Stage) {
         v.set(x + vx * cs + v.z * sn, y + vy, z - vx * sn + v.z * cs)
       })
     }
-    // On the very top somebody has left a clock and a flag: base camp.
-    b.kind = KIND.steel
-    b.tube('#aab4c1', 0, 18, 0, 0.12, 0, 24.4, 0, 0.1, 8)
-    b.kind = KIND.fabric
-    b.sway = 0.5
-    b.box(C.orange, 1.3, 23.6, 0, 2.5, 1.5, 0.06)
-    b.sway = 0
     b.kind = KIND.plain
-  })
-  yield 'heap'
+  }
+  for (let part = 0; part < 4; part++) {
+    stage.stand({ ...c, yaw: 0 }, (b, far) => pile(b, far, part))
+    yield 'heap'
+  }
   for (let k = 0; k < 5; k++) {
     // Their fronts look outward, to whoever drives round them.
     const a = Math.PI * 1.02 + (k / 5) * TAU

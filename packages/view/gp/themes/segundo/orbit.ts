@@ -1316,7 +1316,10 @@ function* hatch(stage: Stage) {
   const half = (S.hatch - S.wheel) / 2
   stage.stand(flat(stage, mid), (b, far) => {
     tank(b, far, { z0: -half - 1, z1: half + 2, r: 9.4, y: -10, open: true })
-    for (const s of [-1, 1]) {
+  })
+  yield 'tank of the hatch'
+  for (const s of [-1, 1]) {
+    stage.stand(flat(stage, mid), (b, far) => {
       // Racks of heat shields, one for every kart.
       const long = half * 1.6
       b.kind = KIND.gloss
@@ -1408,8 +1411,9 @@ function* hatch(stage: Stage) {
         8,
       )
       b.glow = 0
-    }
-  })
+    })
+    yield 'rack of shields'
+  }
   stage.stand(flat(stage, S.hatch - 1), (b, far) =>
     gate(b, far, 10.4, 2.6, '#e5382f'),
   )
