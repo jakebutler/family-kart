@@ -1,4 +1,5 @@
 import type { Keys } from '../../gp/courses/kit'
+import type { GpMag } from '../../gp/rides/types'
 import type {
   GpBlock,
   GpDeck,
@@ -10,6 +11,7 @@ import type {
 import type { Cast } from './cast'
 import type { Decals } from './decals'
 import type { Land } from './land'
+import type { MagLook } from './mag'
 import type { Particles } from './particles'
 import type { GpCaps } from './quality'
 import type { Shells } from './shells'
@@ -155,6 +157,11 @@ export type Theme = {
   /** What stops karts at the edge. `bend`: this is the outside of a corner. */
   rail(p: GpSample, side: number, n: number, bend: boolean): Rail | null
   spans?: readonly Span[]
+  /**
+   * How a loop, corkscrew, pipe or ring is painted: see `mag.ts`. Return true
+   * when the theme has drawn it all by itself, or undefined for the usual one.
+   */
+  mag?(ride: GpMag, stage: Stage): MagLook | true | undefined
   /** Colours and texture of open ground, if not grass and rock. */
   ground?(
     x: number,
