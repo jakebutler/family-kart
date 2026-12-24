@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { CLONE_FADE } from './clones'
-import { CALMED, LIT_PARS } from './light'
+import { CALMED, LIT_PARS, PEEP_PARS } from './light'
 import { hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG } from './mesh'
 import { SKIN_PARS, skinAt, type SkinName } from './skins'
 import type { Steps } from './steps'
@@ -198,6 +198,7 @@ varying vec3 vPaint;
 #include <common>
 ${LIT_PARS}
 ${CALMED}
+${PEEP_PARS}
 ${WAY_PARS}
 ${SKIN_PARS}
 ${TABLES}
@@ -285,6 +286,9 @@ varying float vFade;
 #endif
 void main() {
 ${CLONE_FADE}
+#ifdef PEEP
+  peep(vPlace, normalize(vFacing.xyz).y);
+#endif
   float kind = floor(vFx.z * ${KINDS}.0 + 0.5);
   int id = int(kind);
   vec3 view = cameraPosition - vPlace;

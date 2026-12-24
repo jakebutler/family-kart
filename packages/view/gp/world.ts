@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { CLONE_FADE, CLONE_PARS } from './clones'
-import { lit, litDefines, litKey, LIT_PARS, look } from './light'
+import { lit, litDefines, litKey, LIT_PARS, look, PEEP_PARS } from './light'
 import { clamp, hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG } from './mesh'
 import { relief, RICH, RICH_VERTEX } from './paint'
 import { rush, type Steps } from './steps'
@@ -156,7 +156,8 @@ vec3 glowing = vec3(0.0);
 vec3 facing = vec3(0.0, 1.0, 0.0);
 #include <common>
 ${LIT_PARS}
-${WAY_PARS}`
+${WAY_PARS}
+${PEEP_PARS}`
 
 /** What phones show for the newer kinds, from 16 on. */
 const PLAINER = [
@@ -257,6 +258,12 @@ if (uRain * roadness > 0.0) {
 }
 #include <opaque_fragment>`
 
+const PEEP = `
+#include <clipping_planes_fragment>
+#ifdef PEEP
+peep(vPlace, normalize(vFacing).y);
+#endif`
+
 /**
  * One material for all scenery. Vertex data says what it looks like. The fine
  * one does all of its own light: see paint.ts and light.ts.
@@ -294,6 +301,7 @@ export function sceneryMaterial(
       .replace('#include <fog_vertex>', ROUND_FOG)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', FRAGMENT)
+      .replace('#include <clipping_planes_fragment>', PEEP)
       .replace('#include <color_fragment>', CLONE_FADE + TINT)
       .replace('#include <emissivemap_fragment>', LIGHT)
       .replace('#include <aomap_fragment>', DIM)

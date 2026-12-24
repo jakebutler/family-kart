@@ -513,7 +513,19 @@ export function twice(track: GpTrack, k: GpKart, hit: GpHit, look: () => void) {
   slip(k, hit, -by)
 }
 
-let lent: { o: Body; c: number; by: number } | null = null
+/** Somebody who was taken to another copy for a moment, and how they were. */
+type Lent = {
+  o: Body
+  by: number
+  flat?: GpFlat
+  at: number[]
+  then: number[]
+  yaw: number
+  turned: number
+  from: GpFrame
+  to: GpFrame
+}
+let lent: Lent | null = null
 const beside: GpHit = { ...found, sample: blankSample() }
 
 function stationOf(charts: Charts, o: Body) {
@@ -537,8 +549,22 @@ export function lend(a: Body, b: Body) {
     const { lapLength } = open.base
     const gap = Math.abs(stationOf(open, a) - s)
     if (Math.min(gap, lapLength - gap) > APRON - 10) return
-    lent = { o: b, c: cb, by: 0 }
+    const at = [b.x, b.y, b.z]
+    const { yaw } = b
+    const flat = b.flat && { ...b.flat }
     carry(open, b, ca)
+    lent = {
+      o: b,
+      by: 0,
+      flat,
+      at,
+      then: [b.x, b.y, b.z],
+      yaw,
+      turned: b.yaw,
+      // The way between the two copies where it stood.
+      from: { ...frameA },
+      to: { ...frameB },
+    }
     return
   }
   const round = roundOf(open.base, s, b)
@@ -549,14 +575,45 @@ export function lend(a: Body, b: Body) {
   if (Math.abs(la - lb) < round / 2) return
   const by = la > lb ? round : -round
   slip(b, beside, by)
-  lent = { o: b, c: cb, by }
+  lent = { ...IDLE, o: b, by }
+}
+const IDLE = {
+  at: [],
+  then: [],
+  yaw: 0,
+  turned: 0,
+  from: blankFrame(),
+  to: blankFrame(),
 }
 
 export function handBack() {
   if (!lent) return
-  const { o, c, by } = lent
+  const { o, by, at, then, from: f, to: g } = lent
   if (by) slip(o, beside, -by)
-  else carry(open!, o, c)
+  else {
+    // Only what has changed goes back. To look its place up again could find
+    // another one: the copies of a loop's two halves lie across each other.
+    const back = (x: number, y: number, z: number) => {
+      const a = x * g.fx + y * g.fy + z * g.fz
+      const b = x * g.rx + y * g.ry + z * g.rz
+      const c = x * g.ux + y * g.uy + z * g.uz
+      return [
+        f.fx * a + f.rx * b + f.ux * c,
+        f.fy * a + f.ry * b + f.uy * c,
+        f.fz * a + f.rz * b + f.uz * c,
+      ]
+    }
+    const [dx, dy, dz] = back(o.x - then[0], o.y - then[1], o.z - then[2])
+    const [vx, vy, vz] = back(o.vx, o.vy, o.vz)
+    o.x = at[0] + dx
+    o.y = at[1] + dy
+    o.z = at[2] + dz
+    o.vx = vx
+    o.vy = vy
+    o.vz = vz
+    o.yaw = wrapPi(lent.yaw + wrapPi(o.yaw - lent.turned))
+    o.flat = lent.flat
+  }
   lent = null
 }
 

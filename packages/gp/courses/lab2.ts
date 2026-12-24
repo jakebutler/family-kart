@@ -19,7 +19,7 @@ export const TABLE = { s0: 1170, s1: 1330 }
 const { coins, row } = coinRows()
 row(5, 30, 6, () => -2)
 row(8, 130, 5, (i) => Math.sin(i / 2) * 5)
-row(6, 250, 5, (i) => 6 - i * 2)
+row(6, 250, 5, () => 0)
 row(6, 420, 5, (i) => Math.sin(i / 1.6) * 6)
 row(6, 780, 6, () => 3)
 row(6, 880, 6, () => -3)
@@ -188,9 +188,9 @@ export const lab2Course = buildPlan({
       { s: 1098, lateral: 7, wide: 8, keeper: 'keeper' },
     ]),
     ramps: [
-      { s: 396, length: 6, vy: 6 },
-      { s: 800, length: 7, vy: 8 },
-      { s: 880, length: 7, vy: 8 },
+      { s: 388, length: 7, vy: 7 },
+      { s: 790, length: 7, vy: 11 },
+      { s: 880, length: 7, vy: 9 },
     ],
     glide: [],
     updrafts: [],

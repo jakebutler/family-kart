@@ -364,7 +364,7 @@ export class Drive {
     const on = track?.rides?.find(
       (r): r is RideOf<'mag'> => r.kind === 'mag' && s >= r.s0 && s <= r.s1,
     )
-    return on ? (on.look ?? (on.pipe ? 'pipe' : 'loop')) : ''
+    return on?.kind === 'mag' ? (on.look ?? (on.pipe ? 'pipe' : 'loop')) : ''
   }
 
   /** All that one driver hears besides the engine. */
