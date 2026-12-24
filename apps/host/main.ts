@@ -399,6 +399,8 @@ let festive = season.on
 async function buildTrack() {
   if (track && !stale && track.festive === season.on) return
   front.rest()
+  // Two worlds cannot be built at once.
+  await front.built
   const view = await import('../../packages/view')
   const scale = track?.scale ?? 0
   track?.dispose()
@@ -2617,7 +2619,7 @@ async function boot() {
   btn('manual').disabled = false
   event('QR visible')
   fresh('lobby')
-  await front.open(season.on)
+  await front.open(season.on, 6000)
   loaded = true
   lobby()
   void paper.tear(1100)

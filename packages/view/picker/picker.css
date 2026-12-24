@@ -235,7 +235,9 @@
   height: calc(54 * var(--u));
 }
 .picker-outfits b {
-  font: 900 calc(15 * var(--u)) / 1.02 var(--type);
+  min-width: 0;
+  font: 900 calc(13 * var(--u)) / 1.05 var(--type);
+  overflow-wrap: anywhere;
 }
 .picker-outfits button:nth-last-child(3):first-child .picker-face,
 .picker-outfits button:nth-last-child(3):first-child ~ button .picker-face {

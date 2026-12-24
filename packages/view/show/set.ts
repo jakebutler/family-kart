@@ -28,7 +28,7 @@ export const STAND_Y = 0.52
 export const STAND_R = 1.86
 
 /** Where Jojo lies. */
-export const NEST = { x: 8.6, y: 1.25, z: -2.6 }
+export const NEST = { x: 7.7, y: 1.25, z: -2.6 }
 
 const FONT = "'Grandstander', 'Trebuchet MS', sans-serif"
 

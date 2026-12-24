@@ -17,7 +17,7 @@ export const SHOTS = {
   /** Everybody chooses: the lens comes down to the karts. */
   lobby: {
     from: [0, 4.3, 22],
-    to: [0, 2.6, 0],
+    to: [0, 2.15, 0],
     fov: 41,
     focus: 17.5,
     soft: 0.55,

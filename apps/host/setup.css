@@ -16,6 +16,11 @@
 #info:has(.setup)::backdrop {
   background: rgba(32, 12, 34, 0.66);
 }
+/* What hangs in the room steps aside while a family chooses. */
+body:has(#info[open] .setup) #lobby > * {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -46,7 +51,7 @@
   flex: none;
 }
 .setup > header {
-  padding-right: calc(5 * var(--s));
+  padding-right: calc(6.4 * var(--s));
 }
 
 /* Rows of patches. The chosen one is sewn on in red. */

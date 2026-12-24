@@ -134,7 +134,12 @@ const walk = {
     }
     await shot(page, 'join-4')
     await shot(pads[0], 'join-phone-ready')
-    for (const p of pads.slice(1)) await p.locator('#ready').tap()
+    for (const p of pads) {
+      const picker = p.locator('.picker-done')
+      if (await picker.isVisible()) await picker.tap()
+      if ((await p.locator('#ready').getAttribute('aria-pressed')) !== 'true')
+        await p.locator('#ready').tap()
+    }
     await wait(1500)
     await shot(page, 'join-all-ready')
     await phase(page, 'countdown')

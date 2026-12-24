@@ -14,13 +14,26 @@ export class Front {
   private guests: Guest[] = []
   private want: ShotName = 'title'
   private on = false
+  private resting = false
   /** Somebody has just jumped out of a box. */
   arrived: (seat: number) => void = () => {}
   /** Somebody has chosen another driver. */
   swapped: (seat: number) => void = () => {}
   private looks: number[] = []
 
-  async open(holiday: boolean) {
+  /** Resolves once the room is built, or will never be. */
+  built: Promise<void> = Promise.resolve()
+
+  /** Builds it. A slow computer shows the code to scan before this is done. */
+  open(holiday: boolean, patience: number) {
+    this.built = this.build(holiday)
+    return Promise.race([
+      this.built,
+      new Promise<void>((done) => setTimeout(done, patience)),
+    ])
+  }
+
+  private async build(holiday: boolean) {
     const { Showroom } = await import('../../packages/view/show')
     try {
       // The letters on the books are painted once.
@@ -37,8 +50,9 @@ export class Front {
     }
     this.room.go(this.want, true)
     this.tell()
-    this.on = true
-    requestAnimationFrame(this.frame)
+    this.on = false
+    if (this.resting) this.room.rest()
+    else this.wake()
   }
 
   get ready() {
@@ -49,7 +63,9 @@ export class Front {
     if (!this.on) return
     requestAnimationFrame(this.frame)
     if (document.hidden) return
-    if (this.room?.frame(now)) this.place()
+    if (!this.room?.frame(now)) return
+    this.place()
+    el('room').classList.add('lit')
   }
 
   private tell() {
@@ -98,11 +114,13 @@ export class Front {
 
   /** A race needs the graphics chip for itself. */
   rest() {
+    this.resting = true
     this.on = false
     this.room?.rest()
   }
 
   wake() {
+    this.resting = false
     if (this.on || !this.room) return
     this.on = true
     this.room.wake()

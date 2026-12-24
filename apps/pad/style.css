@@ -581,6 +581,9 @@ header .brand {
     0 0.45em 0.8em rgba(20, 4, 20, 0.45);
   animation: call 1.5s ease-in-out infinite;
 }
+#ready {
+  white-space: nowrap;
+}
 #ready::after {
   border-color: rgba(90, 40, 0, 0.45);
 }
