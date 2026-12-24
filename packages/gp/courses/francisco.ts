@@ -872,7 +872,7 @@ const DOORS = [486, 548, 572, 594, 661, 723].flatMap((s) =>
 const WALLS = [
   // Barrels of rice wine, stacked where the plaza ends, as at every shrine.
   [76, 0, 11, 'barrel'],
-  [78.4, 0, 12, 'barrel'],
+  [78.4, 0, 11, 'barrel'],
   // Parcels that nobody was at home for.
   [183, 0, 9, 'parcel'],
   [185.4, 0, 10, 'parcel'],
