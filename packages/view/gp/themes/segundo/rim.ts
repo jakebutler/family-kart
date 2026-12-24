@@ -41,23 +41,20 @@ function deck(b: Bag, far: boolean, tone: string) {
 }
 
 /** Half a hoop over the deck, for what is under glass. */
-const rib = (b: Bag, far: boolean, r: number, turn: number) =>
-  pipe(
-    b,
-    '#f7f4ec',
-    Array.from({ length: far ? 6 : 13 }, (_, i, all) => {
-      const a = (Math.PI * i) / (all.length - 1)
-      const x = Math.cos(a) * r
-      return [x * Math.cos(turn), Math.sin(a) * r, x * Math.sin(turn)] as const
-    }),
-    0.07,
-    far ? 4 : 8,
-  )
+function rib(b: Bag, far: boolean, r: number, turn: number) {
+  const n = far ? 5 : 12
+  const arc = Array.from({ length: n + 1 }, (_, i) => {
+    const a = (Math.PI * i) / n
+    const x = Math.cos(a) * r
+    return [x * Math.cos(turn), Math.sin(a) * r, x * Math.sin(turn)] as const
+  })
+  pipe(b, '#f7f4ec', arc, 0.07, far ? 4 : 8)
+}
 
 /** A garden under a glass bell: one palm, flowers, and somebody who waters. */
 const garden: Pen = (b, far, i) => {
   deck(b, far, C.teal)
-  b.kind = KIND.earth
+  b.kind = KIND.dirt
   lathe(
     b,
     (r) => (r < 2 ? '#f7f4ec' : '#6b4a34'),
