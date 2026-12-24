@@ -165,12 +165,19 @@ function look(): (p: GpSample) => Look {
     shoulder: () => '#8a7a62',
     shoulderKind: KIND.concrete,
   }
-  const mouth: Look = {
+  // It is a tongue, and it runs all the way in.
+  const tongue: Look = {
     ...hall,
-    kind: KIND.planks,
-    // Arrows run into the machine.
+    kind: KIND.fabric,
+    glow: 0.2,
+    worn: 0,
     paint: (p, u) =>
-      (p.s + Math.abs(u) * 5) % 6 < 2 && p.s < 342 ? ORANGE : '#f0d9ae',
+      Math.abs(u) < 0.3
+        ? '#f0708a'
+        : Math.abs(u) > 0.62
+          ? pick(['#ff9fb0', '#ff97a9'], p.i)
+          : pick(['#ff8a9f', '#ff839a'], p.i),
+    kerb: () => '#ffb3bf',
   }
   const staves: Look = {
     kind: KIND.planks,
@@ -245,7 +252,7 @@ function look(): (p: GpSample) => Look {
   }
   return ({ s }) => {
     if (s >= SHED.s0 - 4 && s < 328) return hall
-    if (s >= 328 && s < RUN.s0 + 6) return mouth
+    if (s >= 328 && s < RUN.s0 + 6) return tongue
     if (s >= RUN.s0 && s < 772) return isPoured(s) ? poured : staves
     if (s >= 772 && s < 820) return sticky
     if (s >= 820 && s < 1172) return dirt

@@ -15,7 +15,7 @@ import {
   WHITE,
   YOLK,
 } from './place'
-import { across, roadSite } from './sweep'
+import { across, roadSite, sweep } from './sweep'
 
 /** Its middle, and the height of the bowl's floor above the road there. */
 export const PRESS = { s: JUICER - 1, up: 9.6, r: 11.5 }
@@ -202,6 +202,55 @@ function press(stage: Stage) {
   )
 }
 
+/** Between the legs: padded walls, and the lit underside of the bowl. */
+function tunnel(stage: Stage) {
+  const { s } = PRESS
+  for (const e of [-1, 1])
+    sweep(
+      stage,
+      s - 7.4,
+      s + 7.4,
+      () => {
+        const up: [number, number][] = [
+          [e * 7, -1],
+          [e * 7, 1.6],
+          [e * 6.9, 4.2],
+          [e * 6.6, 7.2],
+        ]
+        return e > 0 ? up : up.reverse()
+      },
+      (q, k) => {
+        const row = e > 0 ? k : 2 - k
+        return (Math.floor(q / 2) + row) % 2 ? '#ffb648' : '#fff1cf'
+      },
+      { step: 2, long: 4, kind: KIND.rubber, glow: 0.2 },
+    )
+  across(stage, s, (b, far) => {
+    // A slice of orange as wide as the road, that glows from within.
+    const n = far ? 20 : 60
+    b.kind = KIND.gloss
+    b.glow = 0.5
+    const hub = b.vert(0, 7.1, 0, ink('#fff1cf'))
+    for (let i = 0; i < n; i++) {
+      const [a0, a1] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2]
+      const pith = i % (n / 10) === 0
+      const at = (a: number, r: number, c: string) =>
+        b.vert(Math.cos(a) * r, 7.1, Math.sin(a) * r, ink(c))
+      const c = pith ? '#fff1cf' : i % 3 ? '#ffa62e' : '#ffb648'
+      b.tri(hub, at(a0, 6, c), at(a1, 6, c))
+      b.quad(
+        at(a0, 6, '#fff1cf'),
+        at(a0, 6.5, '#fff1cf'),
+        at(a1, 6, '#fff1cf'),
+        at(a1, 6.5, '#fff1cf'),
+      )
+    }
+    b.glow = 0
+    b.kind = KIND.plain
+  })
+  stage.lamp(roadSite(stage, s), '#ffb648', 12, 2, 5.5)
+}
+
 /** Curtains of juice at the spout, and the puddle below. */
 function spill(stage: Stage) {
   across(stage, JUICER + 6.5, (b, far) => {
@@ -365,6 +414,7 @@ function glass(stage: Stage) {
 
 export function squeezer(stage: Stage) {
   press(stage)
+  tunnel(stage)
   spill(stage)
   glass(stage)
   // Hoops that lead the eye in.

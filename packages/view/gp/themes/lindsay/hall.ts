@@ -8,13 +8,13 @@ import type { Stage } from '../../stage'
 import { crate, slice } from './models'
 import { folk } from './folk'
 import { fruit, heap } from './fruit'
+import { packer } from './packer'
 import {
   CREAM,
   GREEN,
   INK,
   MINT,
   ORANGE,
-  PACKER,
   PEEL,
   pickOf,
   RED,
@@ -548,116 +548,8 @@ function well(stage: Stage) {
   })
 }
 
-/** The machine at the end. Its moving parts are with the cast. */
-function packer(stage: Stage) {
-  const s = PACKER
-  across(stage, s, (b, far) => {
-    b.kind = KIND.gloss
-    // Two towers and a boiler lying across them.
-    for (const e of [-1, 1]) {
-      b.box(MINT, e * 9.2, 3.4, 0, 6, 7.4, 9)
-      b.box(CREAM, e * 9.2, 7.2, 0, 6.4, 0.5, 9.4)
-      b.box(GREEN, e * 9.2, 0.4, 0, 6.3, 1, 9.3)
-    }
-    b.kind = KIND.gloss
-    b.tube(ORANGE, -10.4, 9.6, 0, 2.6, 10.4, 9.6, 0, 2.6, far ? 10 : 26)
-    b.kind = KIND.chrome
-    for (const x of [-10.2, -5.2, 0, 5.2, 10.2])
-      hoop(b, '#f2f6f7', x, 9.6, 0, 2.7, 0.2, 0.5, far ? 10 : 26)
-    if (far) return
-    b.kind = KIND.gloss
-    for (const e of [-1, 1]) {
-      ball(b, ORANGE, e * 10.4, 9.6, 0, 2.6, undefined, 20, 10)
-      // Hoppers on top, full of peel.
-      lathe(
-        b,
-        YOLK,
-        e * 6.4,
-        11.8,
-        0,
-        [
-          [0.8, 0],
-          [2.3, 2.2],
-          [2.4, 2.3],
-          [2.1, 2.3],
-        ],
-        14,
-      )
-      b.kind = KIND.plain
-      heap(b, e * 6.4, 0, 1.8, 1.8, 0.8, 0.36, e + 4, 13.8)
-      b.kind = KIND.gloss
-      // Gauges, pipes and rivets.
-      for (const [x, y, r] of [
-        [e * 7.4, 5.6, 0.7],
-        [e * 9.4, 5.2, 0.5],
-        [e * 10.9, 5.8, 0.6],
-      ]) {
-        b.tube(INK, x, y, 4.5, r, x, y, 4.75, r, 16)
-        b.glow = 0.5
-        b.tube(WHITE, x, y, 4.7, r * 0.82, x, y, 4.8, r * 0.82, 16)
-        b.glow = 0
-        b.box(RED, x + r * 0.2, y + r * 0.2, 4.84, r * 0.9, 0.09, 0.05, {
-          z: 0.8,
-        })
-      }
-      b.kind = KIND.chrome
-      pipe(
-        b,
-        '#dfe7ea',
-        [
-          [e * 11.6, 7.4, 3],
-          [e * 12.8, 8.4, 3],
-          [e * 12.8, 12, 3],
-          [e * 11, 13, 3],
-          [e * 10, 11.6, 1],
-        ],
-        0.34,
-        10,
-      )
-      b.kind = KIND.plain
-      for (let i = 0; i < 9; i++)
-        for (const y of [0.95, 6.9]) {
-          b.kind = KIND.chrome
-          ball(b, '#e8eef0', e * (6.6 + i * 0.66), y, 4.55, 0.1, 0.1, 6, 3)
-        }
-      // Stripes round the mouth.
-      b.kind = KIND.plain
-      for (let i = 0; i < 8; i++)
-        b.box(
-          i % 2 ? INK : YOLK,
-          e * 6.1,
-          0.45 + i * 0.88,
-          4.56,
-          0.6,
-          0.88,
-          0.14,
-        )
-    }
-    b.glow = 1
-    for (let i = 0; i < 24; i++) {
-      const x = -8.6 + i * 0.748
-      ball(
-        b,
-        i % 2 ? '#ffd24a' : '#ff5a2a',
-        x,
-        7.75,
-        4.72,
-        0.17,
-        undefined,
-        6,
-        4,
-      )
-    }
-    b.glow = 0
-  })
-  const face = roadSite(stage, s)
-  stage.letter(face, 'THE PACKER', 9.9, 2.78, 11.6, 2.5, {
-    back: '#c8321f',
-    edge: '#ffe9a8',
-    ink: '#fff8e8',
-    lit: true,
-  })
-  stage.lamp(roadSite(stage, s - 8), '#ffb03c', 15, 2, 6)
+/** The end wall, and the round door in it. */
+function exit(stage: Stage) {
   // Out through the end wall: a round door with a slice of sky in it.
   across(stage, s1, (b, far) => {
     const n = far ? 14 : 30
@@ -756,5 +648,6 @@ export function* packingHouse(stage: Stage) {
   signs(stage)
   well(stage)
   yield 'well'
-  packer(stage)
+  yield* packer(stage)
+  exit(stage)
 }

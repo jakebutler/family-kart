@@ -43,17 +43,17 @@ import {
   ARROWS,
   arrows,
   chain,
-  clap,
   HOOKS,
+  huggers,
   machineRoles,
-  packer,
   reamer,
   ROLLERS,
   rollers,
 } from './machines'
 import { TOWER } from './models'
+import { chew, LIPS, packerRig } from './packer'
 import { patches } from './patches'
-import { ORANGE, RED, RUN, WHITE } from './place'
+import { ORANGE, RED, WHITE } from './place'
 import { PRESS } from './squeezer'
 import { pressOf } from './squash'
 import { HOUSE_AT, lot, TOWER_AT } from './street'
@@ -366,22 +366,14 @@ export function cast(stage: Stage, phone: boolean): Cast {
     90,
   )
   stand(
-    packer,
-    14,
-    roadSite(stage, RUN.s0),
+    packerRig,
+    15,
+    roadSite(stage, LIPS),
     (f, o) => {
-      const t = f.boarded?.(0) ?? Infinity
-      const open = clap(t)
-      const pump = Math.sin(f.t * 3.4) * 0.25
-      part(o, 'left').position.x = -0.1 - open * (4.9 + pump)
-      part(o, 'right').position.x = 0.1 + open * (4.9 - pump)
-      const jolt = t < 0.5 ? Math.sin(t * 60) * (0.5 - t) * 0.3 : 0
-      part(o, 'left').position.y = part(o, 'right').position.y = 1.9 + jolt
-      part(o, 'cog0').rotation.z = f.t * 1.6
-      part(o, 'cog1').rotation.z = -f.t * 1.6
-      part(o, 'drum').rotation.x = f.t * 2.2
+      const p = pressOf(track)
+      chew(o, f.boarded?.(0) ?? Infinity, f.t, p.hungry)
     },
-    120,
+    130,
   )
 
   // ---- The juicer
@@ -402,6 +394,22 @@ export function cast(stage: Stage, phone: boolean): Cast {
       Math.cos(f.t * 5) * 0.05 * down,
     )
   })
+
+  stand(
+    huggers,
+    12,
+    roadSite(stage, PRESS.s),
+    (f, o) => {
+      const { near, since } = pressOf(track)
+      const tight = Math.max(near * 1.1, since < 0.35 ? 1 : 0)
+      for (const e of [-1, 1]) {
+        const g = part(o, e < 0 ? 'left' : 'right')
+        g.position.x = e * (6.3 - Math.min(1, tight) * 1.9)
+        g.rotation.y = e * f.t * (5 + tight * 9)
+      }
+    },
+    150,
+  )
 
   // ---- The town
   const top = lot(stage, TOWER_AT.s, TOWER_AT.lat)

@@ -8,131 +8,12 @@ import { orange, TAU } from './actors'
 import { folk } from './folk'
 import { crate } from './models'
 import { INK, ORANGE, RED, RUST, WHITE, YOLK } from './place'
+import { halfShell } from './packer'
 import { PRESS } from './squeezer'
 import { duck } from './works'
 
 const PITH = '#fff1cf'
 const FLESH = ['#ffa62e', '#ff962a']
-
-/** Half an orange, hollow, open toward +y. Its rim is at y = 0. */
-function halfShell(b: Bag, far: boolean, r: number) {
-  const n = far ? 12 : 32
-  const m = far ? 5 : 9
-  const out = Array.from({ length: m + 1 }, (_, i) => {
-    const a = (i / m) * (Math.PI / 2)
-    return [Math.sin(a) * r, -Math.cos(a) * r] as const
-  })
-  b.kind = KIND.peel
-  lathe(b, (_, k) => (k % 7 ? ORANGE : '#fb7d14'), 0, 0, 0, out, n)
-  b.kind = KIND.plain
-  lathe(
-    b,
-    (_, k) => (k % 3 ? PITH : '#ffe3a8'),
-    0,
-    0,
-    0,
-    [
-      [r, 0],
-      [r * 0.86, 0],
-      ...[...out].reverse().map(([x, y]) => [x * 0.86, y * 0.86] as const),
-    ],
-    n,
-  )
-}
-
-/**
- * Two halves of an orange that clap together round every kart, the arms that
- * drive them, cogs, and the drum that puts the sticker on.
- */
-export function packer(far: boolean) {
-  const root = joint(null, 0, 0, 0)
-  for (const e of [-1, 1]) {
-    const g = joint(root, e * 5, 2, 0, (b) => {
-      const from = b.pos.length
-      halfShell(b, far, 2.5)
-      b.rework(from, (v) => v.set(-e * v.y, v.x, v.z))
-      b.kind = KIND.chrome
-      b.tube('#eef4f5', e * 2.3, 0, 0, 0.5, e * 9, 0, 0, 0.5, far ? 6 : 14)
-      b.kind = KIND.gloss
-      b.tube(RED, e * 2.2, 0, 0, 1.1, e * 3, 0, 0, 0.9, far ? 6 : 14)
-      b.tube(RED, e * 5.6, 0, 0, 0.9, e * 9, 0, 0, 0.9, far ? 6 : 14)
-      b.kind = KIND.plain
-    })
-    g.name = e < 0 ? 'left' : 'right'
-    joint(root, e * 9.3, 2.7, 10.7, (b) => {
-      b.kind = KIND.steel
-      b.tube('#e8a02e', 0, 0, -0.2, 1.5, 0, 0, 0.2, 1.5, far ? 8 : 20)
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * TAU
-        b.box(
-          '#e8a02e',
-          Math.cos(a) * 1.62,
-          Math.sin(a) * 1.62,
-          0,
-          0.46,
-          0.4,
-          0.4,
-          { z: a },
-        )
-      }
-      b.kind = KIND.gloss
-      b.tube(RED, 0, 0, 0.2, 0.5, 0, 0, 0.42, 0.4, 10)
-      if (!far)
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * TAU
-          b.tube(
-            INK,
-            Math.cos(a),
-            Math.sin(a),
-            0.2,
-            0.26,
-            Math.cos(a),
-            Math.sin(a),
-            0.24,
-            0.26,
-            10,
-          )
-        }
-      b.kind = KIND.plain
-    }).name = e < 0 ? 'cog0' : 'cog1'
-  }
-  // The drum carries stickers, and turns as fast as karts come.
-  joint(root, 0, 6.4, 10.2, (b) => {
-    b.kind = KIND.gloss
-    b.tube('#2f86c9', -2.6, 0, 0, 0.95, 2.6, 0, 0, 0.95, far ? 8 : 20)
-    b.kind = KIND.plain
-    for (let k = 0; k < 6; k++)
-      for (let i = 0; i < 5; i++) {
-        const a = (k / 6) * TAU
-        const x = -2 + i
-        const [c, s] = [Math.cos(a), Math.sin(a)]
-        b.tube(WHITE, x, c * 0.9, s * 0.9, 0.36, x, c * 1, s * 1, 0.36, 12)
-        b.tube(
-          RED,
-          x,
-          c * 0.95,
-          s * 0.95,
-          0.24,
-          x,
-          c * 1.03,
-          s * 1.03,
-          0.24,
-          10,
-        )
-      }
-  }).name = 'drum'
-  return root
-}
-
-/** How far the halves are apart, `t` seconds after somebody got in. */
-export function clap(t: number) {
-  if (t < 0.16) return 0
-  if (t < 0.9) {
-    const u = (t - 0.16) / 0.74
-    return u * u * (3 - 2 * u)
-  }
-  return 1
-}
 
 /** The reamer, ribbed and pointed, and the half that is pressed on it. */
 export function reamer(far: boolean) {
@@ -216,6 +97,54 @@ export function reamer(far: boolean) {
     b.tube('#eef4f5', 0, r * 1.1, 0, 1.1, 0, r * 2.1, 0, 1.1, n)
     b.kind = KIND.plain
   }).name = 'half'
+  return root
+}
+
+/** Two reamers that stand beside the road and hug every orange. */
+export function huggers(far: boolean) {
+  const root = joint(null, 0, 0, 0)
+  for (const e of [-1, 1])
+    joint(root, e * 6, -0.3, 0, (b) => {
+      const n = far ? 20 : 60
+      const rows = far ? 4 : 10
+      b.kind = KIND.gloss
+      lathe(
+        b,
+        RED,
+        0,
+        0,
+        0,
+        [
+          [2.7, -0.6],
+          [2.7, 0.3],
+          [2.3, 0.5],
+        ],
+        n,
+      )
+      const grid: number[][] = []
+      for (let i = 0; i <= rows; i++) {
+        const u = i / rows
+        const w = 2.3 * Math.pow(1 - u * 0.96, 0.5)
+        grid.push(
+          Array.from({ length: n + 1 }, (_, k) => {
+            const a = (k / n) * TAU
+            const rib = Math.cos(a * 10)
+            const q = w * (1 + 0.12 * rib)
+            return b.vert(
+              Math.cos(a + u * 0.8) * q,
+              0.4 + u * 6.2,
+              Math.sin(a + u * 0.8) * q,
+              ink(rib > 0.2 ? '#fff6e2' : '#ffc46a'),
+              rib > 0.2 ? 1.02 : 0.88,
+            )
+          }),
+        )
+      }
+      for (let i = 0; i < rows; i++)
+        for (let k = 0; k < n; k++)
+          b.quad(grid[i][k + 1], grid[i][k], grid[i + 1][k + 1], grid[i + 1][k])
+      b.kind = KIND.plain
+    }).name = e < 0 ? 'left' : 'right'
   return root
 }
 

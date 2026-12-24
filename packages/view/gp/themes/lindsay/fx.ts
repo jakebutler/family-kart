@@ -8,6 +8,7 @@ import { MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
 import type { FxKit, ThemeFx } from '../../theme'
 import { JUICER, RUN } from './place'
+import { whistles } from './packer'
 import { PRESS } from './squeezer'
 import { pressOf, watch } from './squash'
 
@@ -100,7 +101,7 @@ export function fx(kit: FxKit): ThemeFx {
   const some = (k = 1) => (Math.random() - 0.5) * 2 * k
   const press = sampleAt(track, PRESS.s)
   const exit = sampleAt(track, JUICER + 6)
-  const machine = sampleAt(track, RUN.s0)
+  const pipes = whistles(kit)
   const was: boolean[] = []
 
   /** WHUMP: steam, leaves and stickers as the halves shut round a kart. */
@@ -109,19 +110,10 @@ export function fx(kit: FxKit): ThemeFx {
     for (const m of LEAVES) motes.burst(m, 5 * rate, k.x, k.y + 3.4, k.z, 6, 6)
     for (const m of STICKERS) motes.burst(m, 4 * rate, k.x, k.y + 3, k.z, 8, 6)
     shells.add(SHELL.ring, k.x, k.y + 0.4, k.z, 0, 4, 4, 4, '#ffd98a', 0.8)
-    // Steam shoots out of the pipes on both sides.
-    for (const e of [-1, 1])
+    // Steam shoots out of the whistles on both sides.
+    for (const { x, y, z } of pipes)
       for (let i = 0; i < 8 * rate; i++)
-        motes.add(
-          STEAM,
-          machine.x - machine.nx * e * 8,
-          machine.y + 5 + Math.random() * 2,
-          machine.z - machine.nz * e * 8,
-          -machine.nx * e * -3 + some(1.5),
-          5 + Math.random() * 4,
-          -machine.nz * e * -3 + some(1.5),
-          0.9,
-        )
+        motes.add(STEAM, x, y, z, some(1.2), 5 + Math.random() * 4, some(1.2))
   }
 
   return {
