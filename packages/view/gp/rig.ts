@@ -194,13 +194,25 @@ function richPaint() {
   const key = litKey()
   if (rich && key === richKey) return rich
   richKey = key
-  rich = new T.ShaderMaterial({
+  return (rich = movingPaint())
+}
+
+const movingPaint = () =>
+  new T.ShaderMaterial({
     vertexShader: RIGGED_VERTEX,
     fragmentShader: RICH,
     defines: { ...litDefines(), RIGGED: '' },
     uniforms: { ...clock, ...lit },
   })
-  return rich
+
+/** For a flock of things that pens drew: every surface, or a plain one. */
+export function flockPaint(): T.Material {
+  if (look.fine) return movingPaint()
+  const mat = new T.MeshLambertMaterial({
+    vertexColors: true,
+    flatShading: true,
+  })
+  return litBySun(mat, { value: 0.3 }, 'gp-toy')
 }
 
 type Part = T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>

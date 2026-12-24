@@ -5,19 +5,14 @@ import { debrisAt, type DebrisPose, flightPlace } from '../../gp/rides/cannon'
 import { BALL_R, DENT, inBall } from '../../gp/rides/ball'
 import { slopeOf } from '../../gp/rides/trough'
 import { at, type GpAtPose } from '../../gp/track'
-import type {
-  GpCrate,
-  GpGoal,
-  GpKart,
-  GpLoose,
-  GpState,
-  GpTrack,
-} from '../../gp/types'
+import type { GpGoal, GpKart, GpLoose, GpState, GpTrack } from '../../gp/types'
+import { coatMaterial, coatUniforms } from './coat'
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
-import { Bag } from './mesh'
-import { ring } from './pickups'
-import { litBySun } from './rig'
+import { crateShape, hoopShape, type Pair } from './items'
+import { look } from './light'
+import { Bag, KIND } from './mesh'
+import { flockPaint, litBySun } from './rig'
 import { CASTS } from './shadow'
 import type { ToyShapes } from './theme'
 
@@ -25,22 +20,6 @@ import type { ToyShapes } from './theme'
  * Things that karts push, smash and shoot at, and the see-through ball that
  * they ride in. A theme may bring its own shapes; these are plain ones.
  */
-
-const plainCrate = (c: GpCrate) => {
-  const b = new Bag()
-  const r = c.r ?? CRATE_R
-  const tall = c.tall ?? 1.7
-  b.box('#c98f4e', 0, tall / 2, 0, r * 1.86, tall * 0.94, r * 1.86)
-  for (const y of [0.09, tall - 0.09])
-    for (const side of [-1, 1]) {
-      b.box('#8f5f2e', 0, y, side * r * 0.95, r * 2, 0.18, 0.12)
-      b.box('#8f5f2e', side * r * 0.95, y, 0, 0.12, 0.18, r * 2)
-    }
-  for (const x of [-1, 1])
-    for (const z of [-1, 1])
-      b.box('#8f5f2e', x * r * 0.92, tall / 2, z * r * 0.92, 0.18, tall, 0.18)
-  return b
-}
 
 /**
  * A football: twelve black fives and twenty white sixes, with a groove between
@@ -93,6 +72,7 @@ const plainGoal = (g: GpGoal) => {
   const half = g.wide / 2
   const tall = g.tall ?? 3
   const deep = 2.2
+  b.kind = KIND.gloss
   const post = (
     x0: number,
     y0: number,
@@ -106,6 +86,7 @@ const plainGoal = (g: GpGoal) => {
   post(-half, 0, 0, -half, tall, 0)
   post(half, 0, 0, half, tall, 0)
   post(-half - 0.11, tall, 0, half + 0.11, tall, 0)
+  b.kind = KIND.fabric
   const cord = '#e8eef6'
   const back = -deep
   for (
@@ -127,6 +108,7 @@ const plainGoal = (g: GpGoal) => {
 
 const plainRock = (r: number) => {
   const b = new Bag()
+  b.kind = KIND.rock
   b.lump('#8d8378', 0, 0, 0, r, r * 0.92, r, 5, 2, '#b3a899')
   return b
 }
@@ -266,29 +248,21 @@ export function buildToys(
 ) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
+  const coat = coatMaterial(coatUniforms())
   const flocks: { f: Flock; clear: number; reach: number }[] = []
   const flock = (
-    shape: Bag | T.BufferGeometry,
+    shape: Bag | T.BufferGeometry | Pair,
     n: number,
     radius: number,
     clear: number,
     reach: number,
     mat?: T.MeshLambertMaterial,
   ) => {
-    const f = new Flock(
-      shape,
-      n,
-      radius,
-      mat ??
-        litBySun(
-          new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-          { value: 0.3 },
-          'gp-toy',
-        ),
-    )
-    if (!mat?.transparent) f.mesh.layers.enable(CASTS)
+    const skin = mat ?? (Array.isArray(shape) ? coat : flockPaint())
+    const f = new Flock(shape, n, radius, skin)
+    if (!mat?.transparent) for (const m of f.meshes) m.layers.enable(CASTS)
     flocks.push({ f, clear, reach })
-    root.add(f.mesh)
+    root.add(...f.meshes)
     return f
   }
 
@@ -296,7 +270,7 @@ export function buildToys(
   const kinds = <D extends { look?: string }>(
     list: readonly D[],
     key: (d: D) => string,
-    make: (d: D) => Bag | T.BufferGeometry,
+    make: (d: D) => Bag | T.BufferGeometry | Pair,
     radius: (d: D) => number,
     clear: number,
     reach: number,
@@ -325,7 +299,9 @@ export function buildToys(
   const crateOf = kinds(
     crates,
     (c) => `${c.look}/${c.r}/${c.tall}`,
-    (c) => shapes?.crate?.(c) ?? plainCrate(c),
+    (c) =>
+      shapes?.crate?.(c) ??
+      crateShape(look.fine, c.r ?? CRATE_R, c.tall ?? 1.7),
     (c) => (c.r ?? CRATE_R) * 2,
     1.6,
     phone ? 90 : 170,
@@ -371,25 +347,14 @@ export function buildToys(
         })
       : [],
   )
-  const gold = new T.MeshLambertMaterial({
-    vertexColors: true,
-    flatShading: true,
-    emissive: '#7a5312',
-  })
   const rings = hoops.length
-    ? flock(ring(), hoops.length, 4, 1, 400, gold)
+    ? flock(hoopShape(look.fine), hoops.length, 4, 1, 400)
     : null
   // One that is worth more has all the colours, and turns fast.
   const treats = hoops.some((h) => h.worth > 1)
-    ? flock(
-        ring(['#ff4fa0', '#ffd23a', '#4fe08a', '#45b8ff', '#b070ff'], 0.13),
-        hoops.length,
-        4,
-        1,
-        600,
-        gold.clone(),
-      )
+    ? flock(hoopShape(look.fine, true), hoops.length, 4, 1, 600)
     : null
+  for (const f of [rings, treats]) if (f) f.swap = 40
 
   const drift = (track.rides ?? []).flatMap((ride) =>
     ride.kind === 'cannon'

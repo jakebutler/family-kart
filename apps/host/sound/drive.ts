@@ -1,14 +1,15 @@
+import type { ArenaDef } from '../../../packages/battle/types'
 import type { RideOf } from '../../../packages/gp/rides/types'
 import type { GpKart, GpTrack } from '../../../packages/gp/types'
 import type { Race } from '../../../packages/sim'
 import { driverOf } from '../../../packages/contracts/crew'
 import { drivers } from '../../../packages/contracts/drivers'
-import { startOf } from '../gp-sounds'
+import { early, humOf, startOf, voicesOf } from '../gp-sounds'
 import { COAST, type Motor, SPEEDS } from './motors'
 import { type Ear, soundIds, type Stage } from './play'
 import type { SoundName } from './recipes'
 import type { Id } from './render'
-import { airOf, airsOf, everywhere, local, strays } from './scenery'
+import { airOf, airsOf, everywhere, greetingOf, local, strays } from './scenery'
 import type { Place } from './spaces'
 
 // Everything that sounds for as long as a kart drives: its engine, its tyres,
@@ -200,8 +201,8 @@ class Engine {
 type Riding = GpKart & {
   ride?: number
   rideU?: number
-  mini?: number | boolean
-  scale?: number
+  /** Which stretch it is the size of a toy in. */
+  small?: number
 }
 type Course = GpTrack & {
   rides?: {
@@ -210,14 +211,25 @@ type Course = GpTrack & {
     s0: number
     s1: number
     pipe?: number
+    pace?: string | number
   }[]
 }
 export type Sources = {
   track: () => Course | null | undefined
+  /** The arena of a battle. */
+  ground?: () => ArenaDef | null
+  /** Is everything afloat in this room just now? */
+  floats?: (room: number) => boolean
   /** Speed along the road, for karts that drive upside down. */
   pace?: (k: GpKart) => number
   /** Where every hazard is now. */
-  poses?: () => { id: number; x: number; z: number; active: boolean }[]
+  poses?: () => {
+    id: number
+    x: number
+    z: number
+    active: boolean
+    warn: number
+  }[]
 }
 
 const floors: Record<string, SoundName> = {
@@ -241,13 +253,16 @@ export class Drive {
   private stray = 6
   private slow = 0
   private lively = new Map<number, boolean>()
-  private rings = [false, false, false, false]
+  private humming = new Map<SoundName, { x: number; z: number }>()
+  private tramp = 0
+  /** The section where each driver was a moment ago. */
+  private here: (GpTrack['sections'][number] | undefined)[] = []
 
   constructor(stage: Stage, race: Race, from: Sources) {
     this.stage = stage
     this.race = race
     this.from = from
-    prepare(stage, race, from.track())
+    stage.bank.want(raceIds(race, from.track()))
     this.last = stage.ctx.currentTime
     stage.where = (seat) => race.gp?.karts.find((k) => k.seat === seat)
   }
@@ -262,7 +277,7 @@ export class Drive {
     stage.listen(race)
     const track = race.gp ? this.from.track() : null
     // The more engines there are, the less each may say.
-    const share = 0.62 / max(1, ears.length) ** 0.55
+    const share = 0.58 / max(1, ears.length) ** 0.35
     this.beds.clear()
     for (const k of race.karts) {
       const g = race.gp?.karts.find((g) => g.seat === k.seat)
@@ -325,7 +340,7 @@ export class Drive {
       if (mode === 'spin' || mode === 'rescue') volume *= 0.5
       if (ride === 'ball') volume *= 0.35
       if (ride === 'cannon') volume *= 0.25
-      const small = (g as Riding)?.mini ? 1.35 : 1
+      const small = (g as Riding | undefined)?.small === undefined ? 1 : 1.35
       this.engine(k.seat)?.set(
         box.revs,
         box.load,
@@ -346,7 +361,11 @@ export class Drive {
     }
     for (const [bed, n] of this.beds)
       stage.hold(bed, { strength: n / max(1, ears.length) })
-    if (track) this.life(track, dt)
+    if (race.gp?.flow === 'race') {
+      this.stroll(dt)
+      if (track) this.wake(track, dt)
+      else this.arena()
+    }
     stage.sweep()
   }
 
@@ -378,17 +397,30 @@ export class Drive {
     const pace = min(1.4, speed / TOP)
     const n = stage.ears.length
     // Four of everything is a lot of noise. It goes down a little for each.
-    const calm = 1 / n ** 0.4
+    const calm = 1 / n ** 0.3
     const section = track?.sections.find((s) =>
       s.s0 <= s.s1
         ? g.wrapS >= s.s0 && g.wrapS < s.s1
         : g.wrapS >= s.s0 || g.wrapS < s.s1,
     )
-    const air = airOf(track?.key ?? '', section)
+    if (section && section !== this.here[seat]) {
+      // The first who arrives is greeted, for whoever comes soon after as well.
+      const hello = this.here[seat] && greetingOf(track!.key, section)
+      this.here[seat] = section
+      if (
+        hello &&
+        !stage.ears.some((e) => e !== ear && this.here[e.seat] === section)
+      )
+        stage.play(hello, { strength: 0.45 })
+    }
+    const air = airOf(track?.key ?? this.race.battle?.arena ?? '', section)
     const swim = mode === 'swim'
+    // From a roof onto cables.
+    const leaps = mode === 'air' && ride === 'rail'
     let place: Place = air.place
     if (swim) place = 'under'
     else if (ride === 'ball') place = 'ball'
+    else if (leaps) place = 'sky'
     else if (/pipe|drain/.test(look)) place = 'pipe'
     else if (/barrel|wave/.test(look)) place = 'wave'
     stage.move(place, seat)
@@ -400,7 +432,7 @@ export class Drive {
 
     if (swim) hold('under', 0.9)
     else {
-      const flying = mode === 'glide' || ride === 'cannon'
+      const flying = mode === 'glide' || ride === 'cannon' || leaps
       hold(
         'wind',
         flying ? 0.55 + 0.5 * pace : 0.42 * max(0, pace - 0.35) ** 1.4,
@@ -426,8 +458,9 @@ export class Drive {
       hold('roll', min(1, 0.25 + pace * 0.8), 10 * pace - 8)
     if (/barrel|wave/.test(look)) hold('barrel', 0.9)
     else if (
-      /loop|corkscrew/.test(look) ||
-      /drop|lift|bowl|hops/.test(section?.key ?? '')
+      /loop|screw|coaster/.test(look) ||
+      (air.bed === 'bedPier' &&
+        /lift|jojo|drop|loop|bowl|screw/.test(section?.key ?? ''))
     ) {
       hold('coaster', 0.3 + 0.6 * pace, 6 * pace - 5)
       if (look) hold('loopRush', 0.8, 5 * pace - 4)
@@ -436,41 +469,91 @@ export class Drive {
     if (section && /re-?entry/i.test(section.key + section.name))
       hold('reentry', 0.9)
     if (place === 'space') hold('breath', 0.8)
+    // Three pips, and a long one when the rocket has you.
+    for (const r of track?.rides ?? [])
+      if (r.kind === 'cannon' && r.pace === 'rocket') {
+        const left = (r.s0 - g.wrapS) / max(6, speed)
+        if (left > 1.1 && left < 1.5) stage.play('launchCount', { seat })
+      }
     if (g.boostTicks > 0) hold('burn', min(0.8, 0.25 + g.boostTicks / 60))
     if (g.starTicks > 0) hold('shine', min(1, g.starTicks / 40))
     if (g.rouletteTicks > 0) hold('roulette', 0.8)
   }
 
-  /** Strays, and hazards that wake up near a driver. */
-  private life(track: Course, dt: number) {
+  /** Now and then somebody far away. */
+  private stroll(dt: number) {
     const { stage, race } = this
-    if (race.gp!.flow !== 'race' || !stage.ears.length) return
     this.stray -= dt
-    if (this.stray < 0) {
-      this.stray = 7 + 11 * Math.random()
-      const list = strays[track.key]
-      if (list)
-        stage.play(list[Math.floor(Math.random() * list.length)], {
-          pan: Math.random() * 1.8 - 0.9,
-          strength: 0.12,
-        })
+    if (this.stray > 0 || !stage.ears.length) return
+    this.stray = 7 + 11 * Math.random()
+    const list = strays[this.from.track()?.key ?? race.battle?.arena ?? '']
+    if (list)
+      stage.play(list[Math.floor(Math.random() * list.length)], {
+        pan: Math.random() * 1.8 - 0.9,
+        strength: 0.12,
+      })
+  }
+
+  /** What goes on for a while in an arena. */
+  private arena() {
+    const { stage, race } = this
+    const { battle } = race
+    const def = this.from.ground?.()
+    if (!battle || !def) return
+    if (def.cat && battle.cat.mood === 'sleep') {
+      stage.hold('snore', { at: def.cat, strength: 1.2 })
+      stage.hold('purr', { at: def.cat, strength: 0.8 })
     }
+    if (battle.slide >= 0) stage.hold('wallSlide', { strength: 0.6 })
+    for (const { seat, x, z, yaw } of stage.ears) {
+      const { room } = battle.drivers[seat]
+      if (this.from.floats?.(room))
+        stage.hold('floating', { seat, strength: 0.7 })
+      let near = 16
+      let pan = 0
+      for (const p of def.portals) {
+        const d = hypot(p.x - x, p.z - z)
+        if (d > near || p.room !== room) continue
+        near = d
+        pan = ((p.x - x) * Math.cos(yaw) + (p.z - z) * sin(yaw)) / (d + 3)
+      }
+      if (near < 16)
+        stage.hold('portalHum', { seat, pan, strength: 0.7 * (1 - near / 16) })
+    }
+  }
+
+  /** Hazards that wake up near a driver. */
+  private wake(track: Course, dt: number) {
+    const { stage, race } = this
+    for (const [name, at] of this.humming) stage.hold(name, { at, strength: 1 })
     this.slow -= dt
     if (this.slow > 0 || !this.from.poses) return
     this.slow = 0.12
     const poses = this.from.poses()
+    const now = stage.ctx.currentTime
+    this.humming.clear()
     for (const h of track.hazards) {
-      const name = startOf(h.look ?? h.kind)
-      if (!name) continue
+      const look = h.look ?? h.kind
+      const name = startOf(look, track.key)
+      const hum = humOf(look)
+      if (!name && !hum) continue
       const close = race.gp!.karts.some((k) => {
         if (!stage.ears.some((e) => e.seat === k.seat)) return false
         const d = abs(k.wrapS - h.s)
         return min(d, track.lapLength - d) < 70
       })
       const pose = close ? poses.find((p) => p.id === h.id) : undefined
-      const on = !!pose?.active
-      if (on && !this.lively.get(h.id))
+      const on = !!pose && (pose.active || (early.test(look) && pose.warn > 0))
+      if (name && on && !this.lively.get(h.id))
         stage.play(name, { at: pose, strength: 0.7 })
+      if (hum && pose?.active) {
+        const [sound, every] = hum
+        if (!every) this.humming.set(sound, pose)
+        else if (now > this.tramp) {
+          this.tramp = now + every
+          stage.play(sound, { at: pose, strength: 0.7 })
+        }
+      }
       this.lively.set(h.id, on)
     }
   }
@@ -492,26 +575,24 @@ export class Drive {
   }
 }
 
-/** Has everything recorded that this race can need, the first things first. */
-export function prepare(
-  stage: Stage,
-  race: Race,
-  track: Course | null | undefined,
-) {
-  const key = track?.key ?? ''
+/** Every recording that this race can need, the first things first. */
+export const raceIds = (race: Race, track: Course | null | undefined): Id[] => [
+  ...motorIds(race),
+  ...placeIds(track?.key ?? race.battle?.arena ?? '', track),
+]
+/** What a course or an arena needs, whoever drives there. */
+export function placeIds(key: string, track?: Course | null): Id[] {
   const { sounds, places } = airsOf(key, track?.sections ?? [])
-  const rides = track?.rides ?? []
   const own = [...(local[key] ?? []), ...(strays[key] ?? [])]
-  const alive = (track?.hazards ?? [])
-    .map((h) => startOf(h.look ?? h.kind))
-    .filter((n) => n) as SoundName[]
-  stage.bank.want([
-    ...motorIds(race),
+  const alive = (track?.hazards ?? []).flatMap((h) =>
+    voicesOf(h.look ?? h.kind, key),
+  )
+  return [
     ...places.map((p): Id => `clap/${p}/0`),
-    ...(rides.length
-      ? (['clap/pipe/0', 'clap/ball/0', 'clap/wave/0'] as Id[])
+    ...(track?.rides?.length
+      ? (['pipe', 'ball', 'wave', 'sky'].map((p) => `clap/${p}/0`) as Id[])
       : []),
     'clap/under/0',
     ...soundIds([...new Set([...everywhere, ...sounds, ...own, ...alive])]),
-  ])
+  ]
 }

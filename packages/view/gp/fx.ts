@@ -12,6 +12,7 @@ import { type Decals, DECAL } from './decals'
 import { poolAt, reach } from './land'
 import { lean, type Leaning } from './lean'
 import { Particles } from './particles'
+import { pipes } from './pipes'
 import type { GpCaps } from './quality'
 import { SHELL, type Shells } from './shells'
 import { TRAIL, Trails } from './trails'
@@ -559,9 +560,11 @@ export function buildFx(
           ? PARTY[Math.floor(t * 12) % 5]
           : '#ff7a1e'
       for (const e of [-0.32, 0.32]) {
-        const x = k.x - sin * 1.05 * size + cos * e * size
-        const y = k.y + (0.52 - lift) * size
-        const z = k.z + cos * 1.05 * size + sin * e * size
+        // Out of the exhaust, wherever this kart has it.
+        const end = k.flat ? undefined : pipes[k.seat]?.at[e < 0 ? 0 : 1]
+        const x = end?.x ?? k.x - sin * 1.05 * size + cos * e * size
+        const y = end?.y ?? k.y + (0.52 - lift) * size
+        const z = end?.z ?? k.z + cos * 1.05 * size + sin * e * size
         shells.add(
           SHELL.jet,
           x,
@@ -681,6 +684,28 @@ export function buildFx(
         k.vz * 0.15,
         1.2,
       )
+    const ride = k.ride === undefined ? undefined : track.rides?.[k.ride]
+    if (ride?.kind === 'cannon' || ride?.kind === 'ball') {
+      // Lines of air that a flyer, or a fast ball, shoots through.
+      const fast = Math.hypot(k.vx, k.vy, k.vz)
+      const most = ride.kind === 'ball' ? 26 : caps.phone ? 60 : 130
+      if (fast > 24 && chance(most, dt)) {
+        const a = Math.random() * Math.PI * 2
+        const wide = 2.4 + Math.random() * (ride.kind === 'ball' ? 2 : 5)
+        const far = 10 + Math.random() * 22
+        const [fx, fy, fz] = [k.vx / fast, k.vy / fast, k.vz / fast]
+        motes.add(
+          WIND,
+          k.x + fx * far + cos * Math.cos(a) * wide,
+          k.y + 0.8 + fy * far + Math.max(-0.6, Math.sin(a)) * wide,
+          k.z + fz * far + sin * Math.cos(a) * wide,
+          -k.vx * 0.35,
+          -k.vy * 0.35,
+          -k.vz * 0.35,
+          1.5,
+        )
+      }
+    }
     if (k.slipTicks > 20 && chance(30, dt))
       motes.add(
         WIND,
