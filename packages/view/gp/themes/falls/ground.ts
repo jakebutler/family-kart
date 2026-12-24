@@ -365,6 +365,19 @@ function slope(p: GpSample, side: number, foot: number, land: Land) {
   ] satisfies Rung[]
 }
 
+/** Height of the turf `out` metres beside the road, or null where there is rock. */
+export function turfAt(p: GpSample, side: number, out: number, land: Land) {
+  if (covered(land.track, land, p.s, side)) return null
+  const rungs = slope(p, side, p.y - p.ny * side * reach(p, side), land)
+  if (!rungs) return null
+  const i = Math.max(
+    1,
+    rungs.findIndex((r) => r[0] >= out),
+  )
+  const [a, b] = [rungs[i - 1], rungs[i]]
+  return a[1] + ((b[1] - a[1]) * (out - a[0])) / (b[0] - a[0])
+}
+
 /** The ground beside the road, or undefined for the usual grass or rock. */
 export const verge = (
   p: GpSample,

@@ -119,13 +119,15 @@ function fire(
 }
 
 describe('GP items', () => {
-  it('allocates 32 box pickups and 64 coins', () => {
+  it('allocates 36 box pickups and 81 coins', () => {
     const race = boot([0, 1, 2, 3])
-    expect(race.gp!.boxes).toHaveLength(32)
-    expect(race.gp!.coins).toHaveLength(64)
-    expect(track.boxes).toHaveLength(8)
+    expect(race.gp!.boxes).toHaveLength(36)
+    expect(race.gp!.coins).toHaveLength(81)
+    expect(track.boxes).toHaveLength(9)
+    // The first 32 in one number, and the other four in a second.
     const view = compactGpView(race)
     expect(view.boxes >>> 0).toBe(0xffffffff)
+    expect(view.boxChunks!.map((v) => v >>> 0)).toEqual([0xffffffff, 0xf])
   })
 
   it('grants an item on drive-through, cools 150 ticks, then respawns', () => {
