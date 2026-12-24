@@ -216,7 +216,7 @@ export class Track {
       this.looks[i] = look
       const old = this.drivers[i]
       if (old) dropKart(old)
-      const { kart, body, wheels, animate } = buildKart(look, false, season.on)
+      const { kart, body, wheels, animate } = buildKart(look, season.on)
       this.poses[i] = animate
       this.bumps[i] = sideSparks(kart)
       this.drivers[i] = kart
@@ -562,8 +562,11 @@ export class Track {
     })
     if (grid && !this.scale && pace.rung.tier !== this.tier)
       this.openGp(pace.rung.tier)
-    this.gpWorld!.trim = this.scale ? 0 : pace.rung.trim
-    return this.scale || pace.scale
+    const world = this.gpWorld!
+    world.trim = this.scale ? 0 : pace.rung.trim
+    // A film has pixels of its own, and is made to fit the canvas afterwards.
+    world.fineness = this.scale || !world.filmed ? 1 : pace.rung.scale
+    return this.scale || (world.filmed ? pace.full : pace.scale)
   }
   private drawGp(r: Race, view: Shown, w: number, h: number, grid = false) {
     const world = this.gpWorld
