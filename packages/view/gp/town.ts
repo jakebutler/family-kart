@@ -1,6 +1,6 @@
 // Things that several courses share. Each stands on y = 0 and faces +z.
 import { fan } from './kit'
-import { PLANTS } from './foliage'
+import { bushFor, PLANTS } from './foliage'
 import { type Bag, dimmed, hash, ink, KIND } from './mesh'
 import { ball, hang, lathe, pipe, plate, roof } from './shapes'
 import type { Stage } from './stage'
@@ -487,6 +487,50 @@ export function stall(
   b.kind = KIND.plain
 }
 
+/** A window on a wall that looks along +z, with its sill, bars and shutters. */
+export function sash(
+  b: Bag,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  { trim = '#fffaf0', shutter = '', panes = 2, light = '#ffe9a8' } = {},
+) {
+  b.kind = KIND.gloss
+  // The casing round it, deeper than the glass.
+  for (const s of [-1, 1])
+    b.box(trim, x + s * (w / 2 + 0.07), y, z + 0.05, 0.14, h + 0.02, 0.14)
+  b.box(trim, x, y + h / 2 + 0.09, z + 0.06, w + 0.36, 0.18, 0.18)
+  b.box(trim, x, y - h / 2 - 0.07, z + 0.09, w + 0.42, 0.13, 0.26)
+  for (let i = 1; i < panes; i++)
+    b.box(trim, x - w / 2 + (w * i) / panes, y, z + 0.05, 0.055, h, 0.07)
+  b.box(trim, x, y + h * 0.12, z + 0.05, w, 0.055, 0.07)
+  if (shutter) {
+    const wide = Math.min(0.5, w * 0.3)
+    for (const s of [-1, 1]) {
+      const at = x + s * (w / 2 + 0.18 + wide / 2)
+      b.box(shutter, at, y, z + 0.05, wide, h + 0.1, 0.06)
+      for (let k = 0; k < 7; k++)
+        b.box(
+          shutter,
+          at,
+          y - h * 0.42 + (h * 0.84 * k) / 6,
+          z + 0.09,
+          wide - 0.12,
+          (h * 0.84) / 9,
+          0.05,
+          { x: 0.5 },
+        )
+    }
+  }
+  b.kind = KIND.glass
+  b.glow = 0.5
+  b.box(light, x, y, z, w, h, 0.05)
+  b.glow = 0
+  b.kind = KIND.plain
+}
+
 /** A small Californian bungalow, 10 m wide, with a porch and a gable. */
 export function bungalow(
   b: Bag,
@@ -499,49 +543,129 @@ export function bungalow(
     seed = 1,
   } = {},
 ) {
+  const { bevel } = b
+  b.kind = KIND.stucco
   b.box(wall, 0, 1.6, -1, 10, 3.2, 7)
   const from = b.pos.length
+  b.kind = KIND.roof
   roof(b, tiles, 3.2, 7, 10, 1.9, wall)
   // The ridge runs along the street; a smaller gable covers the porch.
   b.rework(from, (v) => v.set(v.z, v.y, -v.x - 1))
   const porch = b.pos.length
   roof(b, tiles, 2.7, 4.6, 2.4, 1.5, wall)
   b.rework(porch, (v) => v.set(v.x - 2.6, v.y, v.z + 3.2))
+  b.kind = KIND.brick
+  b.box('#a8604a', 3.3, 4.9, -2.2, 0.9, 2.2, 0.75)
+  b.kind = KIND.plain
   if (far) {
     b.glow = 0.5
     b.box('#ffe9a8', 2.6, 1.7, 2.55, 2.2, 1.1, 0.08)
     b.glow = 0
     return
   }
-  for (const x of [-4.6, -0.6]) b.box(trim, x, 1.3, 4.2, 0.3, 2.7, 0.3)
-  b.box('#c9b79a', -2.6, 0.1, 3.4, 4.6, 0.24, 2.2)
-  b.box(door, -2.6, 1.25, 2.56, 1.1, 2.3, 0.1)
-  b.box(trim, -2.6, 1.3, 2.53, 1.4, 2.6, 0.08)
-  for (const [x, w] of [
-    [2.6, 2.4],
-    [-4.2, 0.9],
-  ]) {
-    b.box(trim, x, 1.8, 2.54, w + 0.3, 1.5, 0.1)
-    b.glow = 0.5
-    b.box('#ffe9a8', x, 1.8, 2.6, w, 1.2, 0.06)
-    b.glow = 0
-    b.box(trim, x, 1.8, 2.65, 0.08, 1.2, 0.05)
+  b.box('#e8ddc8', 3.3, 6.02, -2.2, 1.08, 0.14, 0.92)
+  b.tube('#b5583c', 3.3, 6, -2.2, 0.2, 3.3, 6.45, -2.2, 0.17, 10)
+  // Round tiles close the ridges, and a gutter runs along the eave.
+  const ridge = dimmed(tiles, 0.9)
+  for (let i = 0; i < 18; i++) {
+    const x = -5.4 + i * 0.6
+    b.tube(ridge, x, 5.3, -1, 0.17, x + 0.64, 5.33, -1, 0.14, 8)
   }
-  // Flowers below the window.
-  b.kind = KIND.leaf
+  for (let i = 0; i < 5; i++) {
+    const z = 1.6 + i * 0.6
+    b.tube(ridge, -2.6, 4.43, z + 0.64, 0.17, -2.6, 4.46, z, 0.14, 8)
+  }
+  b.kind = KIND.gloss
+  b.tube(trim, 0.35, 2.9, 3.12, 0.09, 5.5, 2.9, 3.12, 0.09, 8)
+  pipe(
+    b,
+    trim,
+    [
+      [4.85, 2.85, 3.1],
+      [4.85, 2.6, 2.85],
+      [4.85, 2.4, 2.62],
+      [4.85, 0.25, 2.62],
+      [4.85, 0.1, 2.85],
+    ],
+    0.055,
+    8,
+  )
+  // The porch: a floor with a step, brick piers and posts that taper.
+  b.kind = KIND.concrete
+  b.box('#c9b79a', -2.6, 0.1, 3.4, 4.8, 0.26, 2.3)
+  b.box('#bdab8e', -2.6, 0.02, 4.75, 1.9, 0.16, 0.5)
+  b.box('#b5a88f', 2.65, 0.14, 2.56, 5, 0.34, 0.14)
+  for (const x of [-4.6, -0.6]) {
+    b.kind = KIND.brick
+    b.box('#a8604a', x, 0.62, 4.2, 0.56, 0.84, 0.56)
+    b.kind = KIND.gloss
+    b.box(trim, x, 1.09, 4.2, 0.66, 0.1, 0.66)
+    const post = b.pos.length
+    b.box(trim, 0, 0.72, 0, 0.4, 1.42, 0.4)
+    b.rework(post, (v) => {
+      const k = 1 - 0.32 * (v.y / 1.42)
+      v.set(x + v.x * k, 1.13 + v.y, 4.2 + v.z * k)
+    })
+    b.box(trim, x, 2.56, 4.2, 0.42, 0.1, 0.42)
+  }
+  b.box(trim, -2.6, 2.72, 4.2, 4.7, 0.24, 0.3)
+  // A vent in the gable.
+  for (let k = 0; k < 4; k++)
+    b.box(trim, -2.6, 3.12 + k * 0.13, 4.44, 0.8 - k * 0.16, 0.06, 0.08, {
+      x: 0.5,
+    })
+  // The door with its panels, a knob, a lamp and a mat.
+  b.kind = KIND.gloss
+  b.box(trim, -2.6, 1.4, 2.54, 1.46, 2.56, 0.1)
+  b.box(door, -2.6, 1.36, 2.6, 1.14, 2.26, 0.1)
+  b.bevel = 0.03
+  for (const [x, y, h] of [
+    [-0.26, 0.78, 0.78],
+    [0.26, 0.78, 0.78],
+    [-0.26, 1.62, 0.6],
+    [0.26, 1.62, 0.6],
+  ])
+    b.box(dimmed(door, 1.12), -2.6 + x, y, 2.65, 0.4, h, 0.06)
+  b.bevel = bevel
+  b.kind = KIND.chrome
+  ball(b, '#e8b84a', -2.16, 1.25, 2.74, 0.055, undefined, 8, 6)
+  b.kind = KIND.fabric
+  b.box('#8a6a45', -2.6, 0.25, 3.2, 1, 0.04, 0.6)
+  b.kind = KIND.glass
+  b.glow = 0.5
+  b.box('#ffe9a8', -2.6, 2.2, 2.64, 0.86, 0.3, 0.06)
+  b.glow = 0
+  b.kind = KIND.gloss
+  b.box('#33353f', -1.55, 1.98, 2.6, 0.12, 0.2, 0.14)
+  b.kind = KIND.plain
+  b.glow = 0.8
+  ball(b, '#fff0bd', -1.55, 1.86, 2.72, 0.1, 0.13, 10, 7)
+  b.glow = 0
+  sash(b, 2.6, 1.8, 2.52, 2.4, 1.25, { trim, shutter: door, panes: 3 })
+  sash(b, -4.25, 1.75, 2.52, 0.7, 1.15, { trim })
+  // Bushes and flowers below the window.
+  for (let i = 0; i < 4; i++)
+    b.stamp(bushFor(0.45), {
+      x: 1.1 + i * 1.05,
+      y: 0.32,
+      z: 3.05 + 0.12 * (hash(seed + i) - 0.5),
+      turn: seed + i * 2.1,
+      size: 0.5 + 0.12 * hash(seed * 3 + i),
+      hues: ['#2f6b34', tone(['#7dbb4c', '#8fbf5a'], seed + i)],
+    })
   for (let i = 0; i < 6; i++)
-    b.lump(
-      tone(['#4f9a3c', '#5aa843'], seed + i),
-      1.2 + i * 0.6,
-      0.3,
-      3,
-      0.42,
-      0.4,
-      0.4,
-      seed + i,
-      0,
-      tone(['#ff6f91', '#ffd23f', '#fff', '#b78cff'], seed * 3 + i),
-    )
+    b.stamp(PLANTS.flowers, {
+      x: 0.9 + i * 0.68,
+      z: 3.65 + 0.2 * hash(seed + i * 3),
+      turn: seed + i,
+      size: 0.9,
+      hues: [
+        undefined,
+        undefined,
+        '#ffd23f',
+        tone(['#ff6f91', '#ffd23f', '#ffffff', '#b78cff'], seed * 3 + i),
+      ],
+    })
   b.kind = KIND.plain
 }
 

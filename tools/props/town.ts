@@ -31,6 +31,8 @@ export const PROPS: Record<string, (b: Bag, far: boolean) => void> = {
     b.lump('#a0937f', 2.4, 0.4, 0.5, 0.9, 0.7, 0.8, 9, far ? 0 : 1)
     b.lump('#a0937f', -2, 0.2, 1, 0.5, 0.4, 0.5, 14, far ? 0 : 1)
   },
+  yard: (b, far) =>
+    bungalow(b, far, { wall: '#9fd0c8', roof: '#6d7f8c', door: '#e0603f' }),
   crag: (b, far) => {
     b.kind = KIND.rock
     b.lump('#8d8474', 0, 4, 0, 5, 4.6, 5, 11, far ? 0 : 1, '#6f9f48')
