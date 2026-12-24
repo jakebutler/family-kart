@@ -61,6 +61,25 @@ const LEAF: MoteSpec[] = ['#e8a02c', '#d9562b', '#f0c440'].map((color) => ({
 }))
 /** Brown water that wheels throw up. */
 const SPLASH: MoteSpec = { ...SPRAY, color: '#d8c9ae', size: 0.3, life: 0.7 }
+/** Everyone with a camera wants a picture. None of them will be sharp. */
+const FLASH: MoteSpec = {
+  kind: MOTE.star,
+  color: '#ffffff',
+  size: 1.5,
+  life: 0.16,
+  grow: -4,
+  fall: 0,
+  drag: 0,
+}
+const NEEDLES: MoteSpec = {
+  kind: MOTE.leaf,
+  color: '#3a8452',
+  size: 0.09,
+  life: 1.6,
+  fall: 2.4,
+  drag: 1.4,
+}
+const STRAW: MoteSpec = { ...DUST, color: '#f0cf7a', size: 0.16, life: 1.1 }
 const RIPPLE: MoteSpec = { ...SPRAY, size: 0.3, life: 0.9, fall: 0.4 }
 
 /** Places that smoke all day: how thick, and what comes out. */
@@ -182,6 +201,62 @@ export const fx: Theme['fx'] = ({ track, caps, motes, chance }) => {
   const between = (s: number, a: number, b: number) =>
     s >= a && s <= b ? true : a < 0 && s >= a + n * 2
   return {
+    hazard(p, f) {
+      if (p.kind !== 'escort') return false
+      // Bigfoot runs home with the tree.
+      const [tx, tz] = [Math.sin(p.yaw), -Math.cos(p.yaw)]
+      if (p.cue && chance(26 * thin, f.dt))
+        motes.add(
+          STRAW,
+          p.x + any(2),
+          0.6 + p.y,
+          p.z + any(2),
+          any(5),
+          4,
+          any(5),
+          1,
+        )
+      if (!p.active) return true
+      const low = p.y - p.ground < 0.4
+      if (low && chance(34 * thin, f.dt))
+        motes.add(
+          puff('#cbbfa8', 0.7, 0.8, 0.5),
+          p.x + any(1.4),
+          p.y + 0.2,
+          p.z + any(1.4),
+          -tx * 3 + any(2),
+          1.4,
+          -tz * 3 + any(2),
+          1,
+        )
+      if (chance(30 * thin, f.dt))
+        motes.add(
+          NEEDLES,
+          p.x - tx * (2 + Math.random() * 4) + any(1.4),
+          p.y + 4 + any(1),
+          p.z - tz * (2 + Math.random() * 4) + any(1.4),
+          any(2),
+          0.4,
+          any(2),
+          1,
+        )
+      if (p.s > 1105 && chance(16 * thin, f.dt)) {
+        const q = sample(p.s + 6 + Math.random() * 26)
+        const side = Math.random() < 0.5 ? -1 : 1
+        const lat = side * (reach(q, side) + 2 + Math.random() * 5)
+        motes.add(
+          FLASH,
+          q.x - q.nx * lat,
+          q.y + 1.4 + Math.random() * 1.4,
+          q.z - q.nz * lat,
+          0,
+          0,
+          0,
+          1,
+        )
+      }
+      return true
+    },
     ambient(karts, f) {
       const at = (a: number, b: number) =>
         karts.some((k) => between(k.wrapS, a, b))

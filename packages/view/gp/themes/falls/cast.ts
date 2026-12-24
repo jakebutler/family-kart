@@ -7,7 +7,7 @@ import { KIND } from '../../mesh'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import { raise, Trail } from './beast'
-import { bigfoot, stalk } from './bigfoot'
+import { bigfoot, runner, sprint, stalk } from './bigfoot'
 import { falling, swell } from './cascade'
 import {
   cones,
@@ -243,6 +243,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     squirrels: [pitchers, 16],
     elk: [herd, 14],
     bigfoot: [bigfoot, 5],
+    runner: [runner, 8],
     eagle: [eagle, 5],
     salmonA: [school, 5],
     salmonB: [school, 5],
@@ -282,6 +283,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     post.rotation.y = -q.yaw
   }
   roles.gate.at.copy(part(roles.gate.rig.root, 'post0').position)
+  const late = { x: 0, z: 0, yaw: 0, hurt: 0 }
   const hands = [0, 0, 0]
   const throws = track.hazards.filter((h) => h.kind === 'pinecone')
   throws.forEach((h, i) => {
@@ -425,6 +427,47 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
           // Towards the drivers, whatever else he does.
           o.rotation.y = -p.yaw + foot.yaw.to(foot.turn, dt, 6)
           stalk(o, p, f, { far: stride('foot', p.x, p.z) }, foot.ring)
+          break
+        }
+        case 'escort': {
+          // Home with the town's tree, faster than he looks.
+          const a = roles.runner
+          a.live = seen
+          if (!seen) {
+            late.x = p.x
+            late.z = p.z
+            break
+          }
+          const o = a.rig.root
+          const [dx, dz] = [p.x - late.x, p.z - late.z]
+          const step = Math.hypot(dx, dz)
+          if (step > 0.02 && step < 4) {
+            const turn = Math.atan2(dx, -dz) - late.yaw
+            late.yaw +=
+              Math.atan2(Math.sin(turn), Math.cos(turn)) *
+              (1 - Math.exp(-dt * 9))
+          } else if (p.cue) late.yaw = p.yaw + HALF * 0.7
+          late.x = p.x
+          late.z = p.z
+          // Beside the road he runs on the grass, whatever the road does.
+          const q = stage.sample(p.s)
+          const off = Math.min(
+            1,
+            Math.max(0, Math.abs(p.lateral) - reach(q, p.lateral)) / 3,
+          )
+          const grass = stage.land.height(p.x, p.z)
+          const air = p.y - p.ground
+          a.at.set(p.x, p.y + 3, p.z)
+          o.position.set(p.x, p.ground + (grass - p.ground) * off + air, p.z)
+          o.rotation.y = -late.yaw
+          o.scale.setScalar(1.12)
+          late.hurt = Math.max(f.struck?.(p.id) ?? 0, late.hurt - dt / 1.2)
+          sprint(o, f, {
+            far: p.active ? p.turn : 0,
+            warn: p.cue ? p.warn : 1,
+            air,
+            hurt: late.hurt,
+          })
           break
         }
         case 'stomp':

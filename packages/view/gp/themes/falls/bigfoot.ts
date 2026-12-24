@@ -28,11 +28,12 @@ import {
 import { MAT } from '../../../cast/mats'
 import type { Frame } from '../../theme'
 import {
-  creature,
+  crowd,
   enliven,
   frame,
   glide,
   lerp,
+  type Piece,
   shag,
   sleeve,
   stir,
@@ -485,132 +486,326 @@ type Parts = {
   bird: T.Object3D
 }
 
-export const bigfoot = (far: boolean) =>
-  creature(
-    far,
-    () => {
-      const root = new T.Group()
-      const f = frame(root, [0, HIP, 0], [1.86, -0.34])
-      torso(f)
-      face(f)
-      lodger(f)
-      const arms = [1, -1].map((s) => {
-        const line: Triple[] = [
-          [0, 0, 0],
-          [0.3 * s, -1.02, 0.06],
-          [0.24 * s, -1.98, -0.16],
+type Kit = Pick<Parts, 'f' | 'arms' | 'legs'>
+const kitOf = (root: T.Object3D) => root.userData.kit as Kit
+
+/** He is built bone by bone, with a pause after each. */
+const BODY: Piece[] = [
+  (root) => {
+    const f = frame(root, [0, HIP, 0], [1.86, -0.34])
+    root.userData.kit = { f, arms: [], legs: [] } satisfies Kit
+    torso(f)
+  },
+  (root) => face(kitOf(root).f),
+  (root) => lodger(kitOf(root).f),
+  ...[1, -1].flatMap((s): Piece[] => [
+    (root) => {
+      const { f, arms } = kitOf(root)
+      const line: Triple[] = [
+        [0, 0, 0],
+        [0.3 * s, -1.02, 0.06],
+        [0.24 * s, -1.98, -0.16],
+      ]
+      const bones = chain(f.torso, [0.98 * s, 1.52, 0], line, (c) => {
+        const ribs: Rib[] = [
+          [-0.2 * s, 0.14, 0, 0.3],
+          [0, 0.02, 0, 0.42],
+          [0.16 * s, -0.5, 0.04, 0.36],
+          [0.3 * s, -1.02, 0.06, 0.28],
+          [0.29 * s, -1.4, -0.03, 0.31],
+          [0.24 * s, -1.98, -0.16, 0.2],
+          [0.24 * s, -2.06, -0.17, 0],
         ]
-        const bones = chain(f.torso, [0.98 * s, 1.52, 0], line, (c) => {
+        pelt(c, 0.1).skin((_u, _a, x, y, z) => hide(x, y, z, y + 3.3), ribs, {
+          steps: 13,
+          sides: 14,
+        })
+        sleeve(c, (x, y, z) => hide(x, y, z, y + 3.1), ribs.slice(1, 6), {
+          n: 120,
+          long: 0.42,
+          wide: 0.062,
+          lift: 0.3,
+          // Longest behind and outside, as an orangutan's is.
+          where: (x, _y, z) => 0.6 + 0.5 * rise(-0.1, 0.3, z + x * s * 0.5),
+        })
+      }) as Limb
+      const palm = limb(bones[1], -0.06 * s, -0.96, -0.22, (c) => hand(c, s))
+      const twig = limb(palm, 0, -0.42, 0, (c) =>
+        hiding(c.at(0, 0, 0, {}, 1.35), s),
+      )
+      twig.name = s > 0 ? 'twigR' : 'twigL'
+      arms.push({ s, bones, hand: palm, twig })
+    },
+    (root) => {
+      const { f, legs } = kitOf(root)
+      const bones = chain(
+        f.root,
+        [0.42 * s, 0, 0],
+        [
+          [0, 0, 0],
+          [0.05 * s, -0.78, -0.1],
+          [0.02 * s, -1.5, 0.06],
+        ],
+        (c) => {
           const ribs: Rib[] = [
-            [-0.2 * s, 0.14, 0, 0.3],
-            [0, 0.02, 0, 0.42],
-            [0.16 * s, -0.5, 0.04, 0.36],
-            [0.3 * s, -1.02, 0.06, 0.28],
-            [0.29 * s, -1.4, -0.03, 0.31],
-            [0.24 * s, -1.98, -0.16, 0.2],
-            [0.24 * s, -2.06, -0.17, 0],
+            [0, 0.24, 0.04, 0.3],
+            [0, 0, 0, 0.46],
+            [0.04 * s, -0.45, -0.05, 0.4],
+            [0.05 * s, -0.8, -0.1, 0.32],
+            [0.04 * s, -1.1, 0, 0.33],
+            [0.02 * s, -1.46, 0.06, 0.25],
+            [0.02 * s, -1.52, 0.06, 0],
           ]
-          pelt(c, 0.1).skin((_u, _a, x, y, z) => hide(x, y, z, y + 3.3), ribs, {
-            steps: 13,
+          const tone = (x: number, y: number, z: number) =>
+            hide(x, y, z, y + 1.4)
+          pelt(c, 0.1).skin((_u, _a, x, y, z) => tone(x, y, z), ribs, {
+            steps: 12,
             sides: 14,
           })
-          sleeve(c, (x, y, z) => hide(x, y, z, y + 3.1), ribs.slice(1, 6), {
-            n: 120,
-            long: 0.42,
+          sleeve(c, tone, ribs.slice(1, 6), {
+            n: 90,
+            long: 0.36,
             wide: 0.062,
-            lift: 0.3,
-            // Longest behind and outside, as an orangutan's is.
-            where: (x, _y, z) => 0.6 + 0.5 * rise(-0.1, 0.3, z + x * s * 0.5),
+            lift: 0.24,
           })
-        }) as Limb
-        const palm = limb(bones[1], -0.06 * s, -0.96, -0.22, (c) => hand(c, s))
-        const twig = limb(palm, 0, -0.42, 0, (c) =>
-          hiding(c.at(0, 0, 0, {}, 1.35), s),
-        )
-        twig.name = s > 0 ? 'twigR' : 'twigL'
-        return { s, bones, hand: palm, twig }
-      })
-      const legs = [1, -1].map((s) => {
-        const bones = chain(
-          f.root,
-          [0.42 * s, 0, 0],
+        },
+      ) as Limb
+      const sole = limb(bones[1], -0.03 * s, -0.72, 0.14, (c) => foot(c, s))
+      legs.push({ s, bones, foot: sole })
+    },
+  ]),
+  (root) => {
+    const { f, arms, legs } = kitOf(root)
+    const medal = limb(f.torso, 0, 1.46, -0.6, (c) => {
+      // The ribbon goes round his neck. The medal is real gold.
+      for (const s of [1, -1])
+        c.as(MAT.cloth, 0.5).skin(
+          '#d8342c',
           [
-            [0, 0, 0],
-            [0.05 * s, -0.78, -0.1],
-            [0.02 * s, -1.5, 0.06],
+            [0.42 * s, 0.4, 0.28, 0.05, 0.012],
+            [0.24 * s, 0.1, -0.06, 0.05, 0.012],
+            [0.02 * s, -0.42, -0.16, 0.045, 0.012],
           ],
-          (c) => {
-            const ribs: Rib[] = [
-              [0, 0.24, 0.04, 0.3],
-              [0, 0, 0, 0.46],
-              [0.04 * s, -0.45, -0.05, 0.4],
-              [0.05 * s, -0.8, -0.1, 0.32],
-              [0.04 * s, -1.1, 0, 0.33],
-              [0.02 * s, -1.46, 0.06, 0.25],
-              [0.02 * s, -1.52, 0.06, 0],
-            ]
-            const tone = (x: number, y: number, z: number) =>
-              hide(x, y, z, y + 1.4)
-            pelt(c, 0.1).skin((_u, _a, x, y, z) => tone(x, y, z), ribs, {
-              steps: 12,
-              sides: 14,
-            })
-            sleeve(c, tone, ribs.slice(1, 6), {
-              n: 90,
-              long: 0.36,
-              wide: 0.062,
-              lift: 0.24,
-            })
-          },
-        ) as Limb
-        const sole = limb(bones[1], -0.03 * s, -0.72, 0.14, (c) => foot(c, s))
-        return { s, bones, foot: sole }
+          { steps: 7, sides: 6 },
+        )
+      const p = c.at(0, -0.6, -0.17, { x: 0.16 })
+      p.as(MAT.metal, 0.9).disc('#ffc83a', 0, 0, 0, 0.23, 0.06, 'z')
+      p.as(MAT.metal, 0.85).hoop('#e09a1e', 0, 0, -0.03, 0.2, 0.024, {
+        x: Math.PI / 2,
       })
-      const medal = limb(f.torso, 0, 1.46, -0.6, (c) => {
-        // The ribbon goes round his neck. The medal is real gold.
-        for (const s of [1, -1])
-          c.as(MAT.cloth, 0.5).skin(
-            '#d8342c',
-            [
-              [0.42 * s, 0.4, 0.28, 0.05, 0.012],
-              [0.24 * s, 0.1, -0.06, 0.05, 0.012],
-              [0.02 * s, -0.42, -0.16, 0.045, 0.012],
-            ],
-            { steps: 7, sides: 6 },
-          )
-        const p = c.at(0, -0.6, -0.17, { x: 0.16 })
-        p.as(MAT.metal, 0.9).disc('#ffc83a', 0, 0, 0, 0.23, 0.06, 'z')
-        p.as(MAT.metal, 0.85).hoop('#e09a1e', 0, 0, -0.03, 0.2, 0.024, {
-          x: Math.PI / 2,
-        })
-        // A footprint, of course.
+      // A footprint, of course.
+      p.as(MAT.metal, 0.6).ball('#a86a12', 0, -0.03, -0.035, 0.06, 0.09, 0.016)
+      for (let i = 0; i < 4; i++)
         p.as(MAT.metal, 0.6).ball(
           '#a86a12',
-          0,
-          -0.03,
+          -0.05 + i * 0.034,
+          0.09 - i * 0.008,
           -0.035,
-          0.06,
-          0.09,
           0.016,
+          0.022,
+          0.012,
         )
-        for (let i = 0; i < 4; i++)
-          p.as(MAT.metal, 0.6).ball(
-            '#a86a12',
-            -0.05 + i * 0.034,
-            0.09 - i * 0.008,
-            -0.035,
-            0.016,
-            0.022,
-            0.012,
-          )
-      })
-      const bird = root.getObjectByName('bird')!
-      root.userData.parts = { f, arms, legs, medal, bird } satisfies Parts
-      enliven(root, f)
-      return root
+    })
+    const bird = root.getObjectByName('bird')!
+    root.userData.parts = { f, arms, legs, medal, bird } satisfies Parts
+    enliven(root, f)
+  },
+]
+
+export const bigfoot = crowd(BODY, 1, 2.2)
+
+// ---- The run home ----------------------------------------------------------------
+
+const NEEDLE = ['#1f5a3a', '#2b7048', '#3a8452']
+const BULBS = ['#ffd24a', '#ff5a4d', '#6fd0ff', '#ffffff', '#8fe37a']
+
+/** The town's Christmas tree, along the z axis: butt in front, tip behind. */
+function fir(c: Clay) {
+  const [z0, z1] = [-1.2, 5.6]
+  c.as(MAT.wood, 0.3).rod('#6d4329', [0, 0, z0], [0, 0, 1], 0.17, 0.15)
+  c.as(MAT.wood, 0.3).disc('#e2b680', 0, 0, z0 - 0.01, 0.168, 0.02, 'z')
+  c.as(MAT.wood, 0.3).disc('#b98350', 0, 0, z0 - 0.025, 0.08, 0.02, 'z')
+  // Tiers of boughs that the run bends back.
+  const tiers = 8
+  for (let i = 0; i < tiers; i++) {
+    const u = i / tiers
+    const from = 0.15 + u * (z1 - 0.5)
+    const r = 1.02 * (1 - u) ** 0.85 + 0.14
+    const ribs: Rib[] = [
+      // Hollow below, as boughs are.
+      [0, 0, from + 0.3, r * 0.2],
+      [0, 0, from - 0.02, r * 0.92],
+      [0, 0, from + 0.12, r],
+      [0, 0, from + 0.75, r * 0.52],
+      [0, 0, from + 1.25, r * 0.16],
+    ]
+    c.as(MAT.cloth, 0.5).skin(NEEDLE[i % 3], ribs, {
+      straight: true,
+      sides: 16,
+      across: [1, 0, 0],
+    })
+    const many = Math.round(20 - 8 * u)
+    for (let k = 0; k < many; k++) {
+      const a = (k / many) * Math.PI * 2 + i
+      const long = 0.42 + 0.22 * Math.abs(wave(k * 5.1 + i))
+      const [x, y] = [Math.cos(a), Math.sin(a)]
+      c.as(MAT.cloth, 0.5).skin(
+        NEEDLE[(k + i) % 3],
+        [
+          [x * r * 0.62, y * r * 0.62, from + 0.5, 0.2 * r + 0.04, 0.05],
+          [x * r * 0.98, y * r * 0.98, from + 0.12, 0.16 * r + 0.04, 0.04],
+          [x * (r + long * 0.5), y * (r + long * 0.5), from - 0.02, 0.05, 0.02],
+          [x * (r + long * 0.8), y * (r + long * 0.8), from + 0.12, 0, 0],
+        ],
+        { straight: true, sides: 4, across: [-y, x, 0] },
+      )
+    }
+  }
+}
+
+/** Lights and a star, which nobody took off before he left with it. */
+function trimmings(c: Clay) {
+  for (let i = 0; i < 34; i++) {
+    const u = (i + 0.5) / 34
+    const r = 1.1 * (1 - u) ** 0.85 + 0.18
+    const a = i * 1.35
+    c.as(MAT.glow, 0.85).ball(
+      BULBS[i % 5],
+      Math.cos(a) * r,
+      Math.sin(a) * r,
+      0.25 + u * 5.1,
+      0.1,
+    )
+  }
+  const p = c.at(0, 0, 6.1, { x: Math.PI / 2 }, 1.25)
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2
+    p.as(MAT.glow, 0.9).skin(
+      '#ffd24a',
+      [
+        [0, 0, 0, 0.2, 0.12],
+        [Math.sin(a) * 0.26, 0, Math.cos(a) * 0.26, 0.11, 0.07],
+        [Math.sin(a) * 0.52, 0, Math.cos(a) * 0.52, 0, 0],
+      ],
+      { straight: true, sides: 4, across: [Math.cos(a), 0, -Math.sin(a)] },
+    )
+  }
+}
+
+/** The same fellow, late, with a tree on his shoulder. */
+export const runner = crowd(
+  [
+    ...BODY,
+    (root) => {
+      const { f } = kitOf(root)
+      const load = limb(f.torso, 1.08, 2.14, 0, fir)
+      root.userData.load = load
+      limb(load, 0, 0, 0, trimmings)
     },
-    2.2,
+  ],
+  0.9,
+  2.2,
+)
+
+/** Metres of road for a left and a right step together. */
+const BOUND = 11
+
+/**
+ * Runs for it, `far` metres into his run. `warn` is 0 to 1 while he gets ready,
+ * and `air` is how high he leaps.
+ */
+export function sprint(
+  o: T.Object3D,
+  f: Frame,
+  m: { far: number; warn: number; air: number; hurt: number },
+) {
+  const { f: fig, arms, legs, medal, bird } = o.userData.parts as Parts
+  const load = o.userData.load as T.Object3D
+  const trails = (o.userData.trails ??= {
+    go: new Trail(),
+    jump: new Trail(),
+    look: new Trail(),
+    tail: new Trail(),
+  }) as Record<'go' | 'jump' | 'look' | 'tail', Trail>
+  const { t, dt } = f
+  const go = trails.go.to(m.warn < 1 && m.far <= 0 ? 0 : 1, dt, 10)
+  const jump = trails.jump.to(+(m.air > 0.4), dt, 12)
+  const run = go * (1 - jump)
+  const a = (m.far / BOUND) * Math.PI * 2
+  // Now and then he looks back over his shoulder, as in the famous film.
+  const back = trails.look.to(
+    +(go > 0.5 && (m.far % 58) / 58 > 0.42 && (m.far % 58) / 58 < 0.78),
+    dt,
+    7,
   )
+  const pant = (1 - go) * Math.abs(wave(t * 9)) * 0.08
+  legs.forEach(({ s, bones, foot }, i) => {
+    const b = a + (s > 0 ? 0 : Math.PI)
+    const thigh =
+      run * (0.3 + 0.98 * wave(b)) +
+      jump * (s > 0 ? 1.15 : -0.55) +
+      (1 - go) * 0.45
+    const knee =
+      -run * (0.3 + 1.35 * Math.max(0, wave(b + 2))) -
+      jump * (s > 0 ? 1.2 : 0.8) -
+      (1 - go) * 0.85
+    bones[0].rotation.set(thigh, 0, s * 0.05)
+    bones[1].rotation.set(knee, 0, 0)
+    foot.rotation.x =
+      -(thigh + knee) * (0.75 - 0.5 * jump) - run * 0.35 * wave(b + 2.4)
+    void i
+  })
+  arms.forEach(({ s, bones, hand, twig }) => {
+    twig.visible = false
+    if (s > 0) {
+      // This one holds the tree.
+      bones[0].rotation.set(1.18, 0, 0.12)
+      bones[1].rotation.set(1.55, 0, 0)
+      hand.rotation.set(0.5, 0, 0)
+      return
+    }
+    const b = a + (s > 0 ? Math.PI : 0)
+    bones[0].rotation.set(
+      run * (0.1 - 1.05 * wave(b + Math.PI)) + jump * 2.6 + (1 - go) * 0.3,
+      0,
+      s * (0.12 + jump * 0.5 + m.hurt * 0.8),
+    )
+    bones[1].rotation.set(run * 1.35 + jump * 0.3 + (1 - go) * 0.7, 0, 0)
+    hand.rotation.set(-0.2, 0, 0)
+  })
+  const hop = Math.abs(wave(a + 0.9)) * 0.42 * run
+  fig.root.position.y = HIP - 0.12 * run + hop - (1 - go) * 0.22 + pant
+  const lean = 0.3 * run + 0.1 * jump + (1 - go) * 0.2
+  fig.torso.rotation.set(
+    -lean,
+    0.2 * wave(a) * run - back * 0.5,
+    0.06 * wave(a) * run,
+  )
+  fig.head.rotation.set(
+    lean * 0.9,
+    -0.2 * wave(a) * run - back * 1.05,
+    m.hurt * 0.3 * wave(t * 16),
+  )
+  // The tree stays level, more or less, and its tip whips after each step.
+  const whip = trails.tail.to(hop - 0.2 - m.air * 0.05, dt, 9)
+  load.rotation.set(
+    // Up and to the side, so that his friends behind him see where he goes.
+    lean - 0.2 - whip * 0.32,
+    back * 0.5 + 0.3 + 0.05 * wave(a),
+    0.3 * wave(a * 0.5) * run,
+  )
+  load.position.y = 2.12 + hop * 0.08
+  medal.rotation.z = 0.5 * wave(a) * run
+  medal.rotation.x = hop
+  bird.position.y = 0.14 + hop * 0.35
+  bird.rotation.y = wave(t * 1.3) * 0.8
+  stir(o, t, {
+    gape: 0.35 + 0.35 * jump + m.hurt * 0.4,
+    joy: 0.75,
+    woe: m.hurt,
+    look: 0,
+  })
+}
 
 type Mind = {
   still: Trail
