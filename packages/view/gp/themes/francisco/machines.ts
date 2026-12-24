@@ -200,7 +200,8 @@ export function bus(far: boolean) {
       // Passengers lean out of the windows: this is their stop.
       for (let i = 0; i < 5; i++)
         for (const s of [-1, 1])
-          if (hash(i * 3 + s) > 0.3)
+          if (hash(i * 3 + s) > 0.3) {
+            const from = b.pos.length
             person(
               b,
               s * 1.14,
@@ -211,6 +212,11 @@ export function bus(far: boolean) {
               1,
               (s * Math.PI) / 2,
             )
+            // Whatever is below the sill stays indoors.
+            b.rework(from, (v) => {
+              if (v.y < 1.76) v.x = s * Math.min(1.1, Math.abs(v.x))
+            })
+          }
     }
     for (const z of [-2.3, 2.3])
       for (const s of [-1, 1]) {

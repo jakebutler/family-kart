@@ -427,7 +427,7 @@ export const sights: Act = [
     stage.stand({ ...horn, yaw: horn.yaw + Math.PI / 2 - 0.5 }, foghorn)
     stage.lamp(horn, '#ff7a4a', 12, 1.2, 5)
     stage.notice(
-      1160,
+      1186,
       11.2,
       'HORN: SORRY ABOUT LAST NIGHT',
       6.4,
