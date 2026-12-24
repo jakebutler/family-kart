@@ -78,20 +78,23 @@ export function bumper() {
       [1.94, 0.34],
       [1.7, 0.42],
     ])
-    // A star of twelve points on top.
-    paint(c.crisp).dome(
-      (x, _y, z) => {
-        const a = ((Math.atan2(z, x) / TAU) * 12 + 12) % 1
-        const r = Math.hypot(x, z)
-        return r > 1 - Math.abs(a - 0.5) * 0.9 || r < 0.42 ? red : CREAM
-      },
-      0,
-      0.4,
-      0,
-      1.72,
-      0.34,
-      1.72,
-    )
+    paint(c).dome(red, 0, 0.4, 0, 1.72, 0.34, 1.72)
+    // Twelve rays on top.
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU
+      const [u, v] = [Math.cos(a), Math.sin(a)]
+      paint(c, 0).skin(
+        CREAM,
+        [0.8, 1.05, 1.3, 1.5, 1.64].map((r, k) => [
+          u * r,
+          0.405 + 0.34 * Math.sqrt(Math.max(0, 1 - (r / 1.72) ** 2)),
+          v * r,
+          [0.2, 0.17, 0.12, 0.06, 0.008][k],
+          0.022,
+        ]),
+        { across: [-v, 0, u], sides: 8 },
+      )
+    }
     paint(c).lathe('#20204a', 0, 0.68, 0, [
       [0.98, 0],
       [0.98, 0.08],

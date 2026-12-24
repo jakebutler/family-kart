@@ -104,7 +104,7 @@ export function lowrider(tone = '#b3128f', roof = '#fff4e2') {
               x + 0.004,
               y + Math.sin(u * 7 + y * 9) * 0.03,
               z,
-              w * (1 - u) + 0.004,
+              w * Math.min(1, u * 5) * (1 - u) + 0.004,
               0.012,
             ]
           }),
@@ -127,7 +127,7 @@ export function lowrider(tone = '#b3128f', roof = '#fff4e2') {
       chrome(p).soft('#f0f5fa', 0.985, 0.7, 0.42, 0.03, 0.025, 0.16, 0.01)
       // Arches.
       for (const z of [-1.42, 1.36]) {
-        p.as(MAT.rubber, 0).disc('#0d0a14', 0.9, 0.4, z, 0.41, 0.17, 'x', 0.02)
+        p.as(MAT.rubber, 0).disc('#0d0a14', 0.72, 0.4, z, 0.42, 0.3, 'x', 0.02)
         chrome(p).hoop(
           '#f0f5fa',
           0.972,
@@ -212,15 +212,21 @@ export function lowrider(tone = '#b3128f', roof = '#fff4e2') {
     )
     c.both((p) => {
       chrome(p).rod('#f0f5fa', [0.71, 0.82, -0.8], [0.63, 1.24, -0.34], 0.022)
-      lacquer(p, 0.2).skin(
-        roof,
-        [
-          [0.63, 1.27, 0.72, 0.1, 0.03],
-          [0.69, 0.98, 1.1, 0.16, 0.03],
-          [0.72, 0.82, 1.42, 0.2, 0.02],
-        ],
-        { across: [0, 0, 1] },
-      )
+      // The roof comes down behind the doors.
+      for (const k of [0, 0.5, 1])
+        line(
+          lacquer(p, 0.2),
+          (u) =>
+            onHull(
+              house,
+              alongTo(house, 1.02 + k * 0.2 - u * (0.3 + k * 0.12)),
+              0.02 + u * 0.62,
+              0.004,
+            ),
+          0.066,
+          roof,
+          12,
+        )
     })
     // Light under its sills.
     lamp(c, 1).soft('#ff4fd0', 0, 0.3, 0, 1.6, 0.03, 3.6, 0.01)
@@ -429,12 +435,12 @@ export function mattress() {
       for (const z of [-1, -0.33, 0.33, 1])
         chrome(c).skin(
           '#e2eaf2',
-          Array.from({ length: 25 }, (_, i): Rib => {
-            const a = (i / 24) * TAU * 3
-            const r = 0.17 + Math.abs(i / 24 - 0.5) * 0.12
-            return [x + Math.cos(a) * r, i / 24, z + Math.sin(a) * r, 0.026]
+          Array.from({ length: 49 }, (_, i): Rib => {
+            const a = (i / 48) * TAU * 4
+            const r = 0.18 + Math.abs(i / 48 - 0.5) * 0.14
+            return [x + Math.cos(a) * r, i / 48, z + Math.sin(a) * r, 0.032]
           }),
-          { sides: 5, steps: 24 },
+          { sides: 6, steps: 48 },
         )
   }).name = 'coils'
   limb(root, 0, 0.75, 0, (c) => {
@@ -447,11 +453,11 @@ export function mattress() {
         p.ball(
           i % 2 ? '#fff4ea' : '#ff8fae',
           (i - 2.5) * w,
-          0.33,
+          0.29,
           (k - 2) * d,
-          w * 0.62,
-          0.16,
-          d * 0.62,
+          w * 0.72,
+          0.15,
+          d * 0.72,
         )
     for (let i = 1; i < 6; i++)
       for (let k = 1; k < 5; k++)
@@ -481,7 +487,7 @@ export function bowling() {
         const swirl =
           Math.sin(x * 5 + Math.sin(y * 6 + z * 3) * 1.7) *
           Math.cos(z * 4.4 - Math.sin(x * 5) * 1.3)
-        const vein = Math.abs(swirl) < 0.09 ? 0.8 : 0
+        const vein = Math.max(0, 1 - Math.abs(swirl) / 0.2) ** 1.6 * 0.85
         const base = mix('#1d1470', '#c4288a', 0.5 + swirl * 0.5)
         return mix(base, '#ffe9f6', vein)
       },

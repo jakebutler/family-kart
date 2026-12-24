@@ -1,6 +1,6 @@
 import type { Theme } from '../../theme'
-import { ground, land, look, rail, spans, tones, verge } from './ground'
-import { PLANK } from './ground'
+import { cast } from './cast'
+import { ground, land, look, PLANK, rail, spans, tones, verge } from './ground'
 import { pike } from './pike'
 import { sea } from './sea'
 import { sky } from './sky'
@@ -28,7 +28,7 @@ export const longbeach: Theme = {
     pike,
     (stage) => stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63'),
   ],
-  cast: () => ({ actors: [], pose() {} }),
+  cast,
   water: {
     calm: true,
     front(sheet, stage) {

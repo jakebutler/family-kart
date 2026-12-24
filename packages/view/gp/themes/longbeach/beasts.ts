@@ -108,8 +108,8 @@ export function seal() {
   const root = limb(null, 0, 0, 0)
   const body = limb(root, 0, 0, 0)
   body.name = 'body'
-  const COAT = '#59637a'
-  const PALE = '#aab4c6'
+  const COAT = '#8391ad'
+  const PALE = '#d5dcea'
   const shape = blend(
     0.3,
     egg(0, 0.46, 0.22, 0.52, 0.46, 0.78),
@@ -121,10 +121,10 @@ export function seal() {
     const spot =
       Math.sin(x * 13 + 2) * Math.sin(y * 11) * Math.sin(z * 12 + 1) > 0.42
     const belly = z < -0.2 && Math.abs(x) < 0.3
-    return belly ? PALE : spot ? '#3f475a' : COAT
+    return belly ? PALE : spot ? '#5f6b86' : COAT
   }
   limb(body, 0, 0, 0, (c) => {
-    c.as(MAT.fur, 0.85, 0.006, 1).sculpt(coat, shape, [0, 0.52, 0.1], 2.2)
+    wet(c).sculpt(coat, shape, [0, 0.52, 0.1], 2.2)
     c.both((p) =>
       wet(p).skin(
         COAT,
@@ -161,7 +161,7 @@ export function seal() {
     )
   })
   const head = limb(body, 0, 1.28, -0.38, (c) => {
-    c.as(MAT.fur, 0.85, 0.006, 1).sculpt(
+    wet(c).sculpt(
       () => COAT,
       blend(
         0.16,
@@ -246,14 +246,24 @@ export function jelly() {
   const root = limb(null, 0, 0, 0)
   const bell = limb(root, 0, 0.9, 0, (c) => {
     const p = c.as(MAT.latex, 0.9)
-    p.lathe(['#ff6fb8', '#ff8cc8', '#ffa9da', '#ffd0ec', '#fff0fa'], 0, 0, 0, [
-      [1.5, -0.1],
+    p.lathe('#ff6fb8', 0, 0, 0, [
+      [1.3, -0.14],
+      [1.7, -0.06],
       [1.82, 0],
-      [1.76, 0.3],
-      [1.42, 0.68],
-      [0.8, 0.94],
-      [0, 1.02],
     ])
+    // Pale on top, with rays down to the rim.
+    p.dome(
+      (x, y, z) => {
+        const ray = Math.cos(Math.atan2(z, x) * 16) * 0.12
+        return mix('#ff7cc0', '#fff2fb', Math.min(1, Math.max(0, y + ray)))
+      },
+      0,
+      0,
+      0,
+      1.82,
+      1.04,
+      1.82,
+    )
     // Four rings of light inside, as moon jellies have.
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * TAU + 0.78
@@ -317,7 +327,13 @@ export function ghosts() {
     const lady = s > 0
     const g = limb(pair, s * 0.62, 0.35, 0, (c) => {
       const p = c.as(MAT.glow, 0.42)
-      const pale = lady ? '#dff4ff' : '#cfe6ff'
+      // Blue where a body would be in shade.
+      const pale = (x: number, y: number, z: number) =>
+        mix(
+          lady ? '#a4c6ea' : '#8fb2e2',
+          '#3a56a4',
+          Math.min(0.8, Math.max(0, 0.42 - y * 0.5 + z * 0.35 + x * 0.12)),
+        )
       p.ball(pale, 0, 1.62, 0, 0.3, 0.33, 0.3)
       p.skin(pale, [
         [0, 1.42, 0, 0.16],
@@ -384,8 +400,20 @@ export function ghosts() {
         rings.push(ring)
       }
       const p = c.as(MAT.glow, 0.36)
-      p.loft((_x, y) => mix('#dff4ff', '#7fb2ff', Math.min(1, -y)), rings, true)
-      p.loft('#6f9cf0', rings)
+      p.loft(
+        (x, y, z) =>
+          mix(
+            '#7fa4dc',
+            '#2c4490',
+            Math.min(
+              1,
+              Math.max(0, -y * 0.8 + 0.2 * Math.sin(Math.atan2(z, x) * 7 + s)),
+            ),
+          ),
+        rings,
+        true,
+      )
+      p.loft('#22356e', rings)
     }).name = lady ? 'hem1' : 'hem0'
   }
   return root

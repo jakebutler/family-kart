@@ -999,7 +999,6 @@ function* backbox(stage: Stage) {
     const top = y - floor
     // The front looks to +z.
     b.box('#31246f', 0, (top + h + 1.6) / 2, -3.6, w + 3.2, top + h + 1.6, 6.8)
-    b.box('#e2304f', 0, top - 4.9, 0, w + 2.4, 0.5, 0.9)
     // Side cheeks with a wave cut into their edge.
     for (const side of [-1, 1]) {
       const from = b.pos.length
@@ -1020,13 +1019,13 @@ function* backbox(stage: Stage) {
     for (const up of [top - 0.35, top + h + 0.35])
       b.box('#e8eff6', 0, up, 0.1, w + 3, 0.7, 0.8)
     // The coin door.
-    b.box('#c9d3dc', 0, 2.6, 0.1, 9, 4.6, 0.4)
+    b.box('#c9d3dc', 0, 2.05, 0.1, 9, 3.6, 0.4)
     b.kind = MAT.gloss
-    b.box('#20204a', 0, 2.6, 0.24, 8.2, 3.9, 0.3)
+    b.box('#20204a', 0, 2.05, 0.24, 8.2, 3, 0.3)
     b.kind = MAT.chrome
     for (const side of [-1, 1]) {
-      b.box('#e6edf5', side * 1.7, 3, 0.4, 1.7, 2.2, 0.3)
-      b.box('#15131f', side * 1.7, 3.3, 0.56, 0.22, 1.2, 0.1)
+      b.box('#e6edf5', side * 1.7, 2.2, 0.4, 1.7, 2.2, 0.3)
+      b.box('#15131f', side * 1.7, 2.5, 0.56, 0.22, 1.2, 0.1)
     }
     b.kind = MAT.plain
     // Cloth of the loudspeakers.
@@ -1068,11 +1067,11 @@ function* backbox(stage: Stage) {
     'NO TOKENS. NO TILTING. NO NAPS, JOJO.',
     { back: '#20204a', edge: '#20204a', ink: '#ffe27a', lit: true, slim: true },
     x - 0.5,
-    floor + 5.5,
+    floor + 4.2,
     -n,
     yaw,
     16,
-    1.1,
+    0.72,
     false,
   )
   for (const side of [-1, 1])
