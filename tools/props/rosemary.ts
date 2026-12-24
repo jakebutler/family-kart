@@ -1,112 +1,45 @@
-import * as T from 'three'
-import type { Bag } from '../../packages/view/gp/mesh'
-import * as K from '../../packages/view/gp/themes/rosemary/kids'
-import * as M from '../../packages/view/gp/themes/rosemary/mascots'
-import * as L from '../../packages/view/gp/themes/rosemary/onlookers'
-import {
-  lily,
-  reeds,
-  troll,
-} from '../../packages/view/gp/themes/rosemary/creek'
-import { cypress } from '../../packages/view/gp/themes/rosemary/flora'
-import { FAMILY, person } from '../../packages/view/gp/themes/rosemary/people'
-import {
-  bucket,
-  mitt,
-  sandcastle,
-  truck,
-} from '../../packages/view/gp/themes/rosemary/sandbox'
-import {
-  bush,
-  HOMES,
-  villa,
-} from '../../packages/view/gp/themes/rosemary/street'
-import {
-  pumpkin,
-  rubberDuck,
-} from '../../packages/view/gp/themes/rosemary/yard'
+import type { GpHazardPose } from '../../packages/gp/types'
+import { actor, type Role } from '../../packages/view/gp/cast'
+import type { Frame } from '../../packages/view/gp/theme'
+import { HOME } from '../../packages/view/gp/themes/rosemary/cast-home'
 import type { Props } from '../gp-props'
 
-/** Shows a jointed model at rest. */
-const still = (make: (far: boolean) => T.Group) => (b: Bag, far: boolean) => {
-  const o = make(far)
-  o.updateMatrixWorld(true)
-  const v = new T.Vector3()
-  o.traverse((m) => {
-    if (!(m instanceof T.Mesh)) return
-    const p = m.geometry.getAttribute('position')
-    const c = m.geometry.getAttribute('color')
-    const from = b.pos.length / 3
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)
-      b.vert(v.x, v.y, v.z, new T.Color(c.getX(i), c.getY(i), c.getZ(i)))
-    }
-    for (let i = 0; i < m.geometry.index.count; i += 3)
-      b.tri(
-        from + m.geometry.index.getX(i),
-        from + m.geometry.index.getX(i + 1),
-        from + m.geometry.index.getX(i + 2),
-      )
-  })
-}
+const ROLES: Record<string, Role> = { ...HOME }
 
+/** Every hazard on its own, in the middle of what it does. */
 const cast = Object.fromEntries(
-  (
-    [
-      'ornament',
-      'train',
-      'vacuum',
-      'sofa',
-      'sprinkler',
-      'dog',
-      'binRun',
-      'trampoline',
-      'keeper',
-      'pitch',
-      'sauces',
-      'bigBat',
-      'stray',
-      'bats',
-      'gull',
-      'ducks',
-      'turtle',
-      'crawdad',
-      'frog',
-      'plank',
-      'scarecrow',
-      'gourd',
-      'sage',
-      'beachball',
-      'slider',
-    ] as const
-  ).map((k) => [k, still(M[k])]),
-) as Props
-const others = {
-  emerson: still(K.emerson),
-  eliza: still(K.eliza),
-  everlyn: still(K.everlyn),
-  squirrel: still(L.squirrel),
-  band: still(L.band),
-  shoal: still(L.shoal),
-  koi: still(L.koi),
-  mower: still(L.mower),
-}
+  Object.entries(ROLES).map(([name, role]) => [
+    name,
+    (_b: unknown, far: boolean) => {
+      const { rig } = actor(role.make, far, role.radius)
+      const p = {
+        id: 0,
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        ground: 0,
+        active: true,
+        cue: false,
+        u: 0.4,
+        warn: 1,
+        phase: 0.4,
+        turn: 0.6,
+        vLat: 0,
+        vAlong: 0,
+        lateral: 0,
+        s: 0,
+        height: 2,
+        power: 1,
+      } as unknown as GpHazardPose
+      const m = { x: 0, z: 0, far: 1.3, a: 0, b: 0 }
+      const f: Frame = { tick: 60, t: 1.1, dt: 0.016, lap: 1, on: true }
+      for (let i = 0; i < 60; i++)
+        role.play?.(rig.root, p, { ...f, t: 0.1 + i / 60 }, m)
+      rig.root.position.set(0, 0, 0)
+      return rig
+    },
+  ]),
+)
 
-export const PROPS: Props = {
-  bucket,
-  mitt,
-  sandcastle,
-  troll,
-  truck,
-  ...cast,
-  ...others,
-  villa: (b, far) => villa(b, far, HOMES[0]),
-  bush: (b, far) => bush(b, far, 3),
-  cypress: (b, far) => cypress(b, far, 12, 3),
-  reeds: (b, far) => reeds(b, far, 9, 4),
-  lily: (b, far) => lily(b, far, 2, 5),
-  pumpkin: (b, far) => pumpkin(b, far, 2),
-  duck: (b, far) => rubberDuck(b, far),
-  family: (b, far) =>
-    Object.values(FAMILY).forEach((o, i) => person(b, far, o, (i - 2) * 1.3)),
-}
+export const PROPS: Props = cast
