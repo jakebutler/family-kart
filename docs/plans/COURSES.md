@@ -50,19 +50,23 @@ turning, and the orange of the water tower on the loose.
    stamps. A forklift, sorters who wave, crates that ride overhead.
 3. _The Packer_ (340-354). A machine with eyes, a moustache and a tongue for a
    road. It looks at whoever comes, opens wide, and WHUMP: each kart comes out
-   inside a see-through orange with a sticker on it.
+   inside a see-through orange with a sticker on it. Inside there are teeth,
+   rollers, brushes, pumps and gauges, and workers who look out of hatches.
 4. _The Orange Run_ (354-775). A marble run on a trestle, twice across the
    avenue: a wooden bank that is a **xylophone**, crates to smash, a **pinball
    table** with tractor tyres for bumpers, and three chutes: gold road (long and
-   fast), the water tank with bathing ducks, or short and knobbly. A painted
-   half-pipe, then a leap over the county road with a truck passing below.
+   fast), the water tank with bathing ducks, or short and knobbly. A half-pipe
+   with ribbons, stars, stickers and arrows whose light runs ahead, children
+   along its rail, then a leap over the county road with a truck passing below.
 5. _The Juicer_ (775-812). Two spinning reamers hug every orange, the press
    comes down above, and karts shoot out between curtains of juice. A glass as
    tall as a church stands beside it, with straw and umbrella.
 6. _Thousand Tree Grove_ (812-1166). Fifty metres wide and no road: white trunks
-   in rows, mown alleys, mud, sprinklers, ice, cousins of Clementine, a learner
-   on a tractor, wind machines. The quickest alley changes with every lap.
-   Halfway lies a yard with a barn; past it the rows run at a slant round a pond
+   in rows, old trees that lean until their branches meet over an alley, others
+   round or on a stake, ruts with weeds between them, furrows with water, crates,
+   hives, pickers on ladders, mud, sprinklers, ice, cousins of Clementine, a
+   learner on a tractor, wind machines. The quickest alley changes with every
+   lap. Halfway lies a yard with a barn and the First Tree of the valley; past it the rows run at a slant round a pond
    and below the World's Largest Olive.
 7. _Hay Bounce_ (1166-1278). Terraces of bales with canvas stretched between
    them, and a last leap over the railway with a train below.
