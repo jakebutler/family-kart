@@ -38,6 +38,34 @@ const book = (b: Bag) =>
     }
   })
 
+/** A white beard in curls, and a moustache: only one man has that. */
+function whiskers(b: Bag, far: boolean) {
+  if (far) return ball(b, '#ffffff', 0, 1.46, 0.08, 0.13, 0.12, 8, 5)
+  for (const [n, y, z, wide, r] of [
+    [7, 1.5, 0.085, 0.125, 0.045],
+    [6, 1.45, 0.1, 0.105, 0.048],
+    [5, 1.395, 0.105, 0.08, 0.046],
+    [3, 1.345, 0.105, 0.045, 0.04],
+  ])
+    for (let k = 0; k < n; k++) {
+      const u = (k / (n - 1)) * 2 - 1
+      ball(b, '#ffffff', u * wide, y, z - 0.055 * u * u, r, r, 9, 6)
+    }
+  for (const s of [-1, 1])
+    for (let k = 0; k < 3; k++)
+      ball(
+        b,
+        '#ffffff',
+        s * (0.022 + k * 0.027),
+        1.545 - k * k * 0.004,
+        0.142 - k * 0.012,
+        0.024 - k * 0.004,
+        0.018,
+        8,
+        5,
+      )
+}
+
 /** Carol singers round a lantern on a pole. */
 export function carols(b: Bag, far: boolean) {
   const hands: Figure['hands'] = [
@@ -186,7 +214,6 @@ export function surfer(b: Bag, far: boolean) {
       turn: -0.1,
       size: 1.08,
       hat: 'beanie',
-      beard: true,
       belly: 1.42,
       seed: 2,
       top: red,
@@ -221,7 +248,10 @@ export function surfer(b: Bag, far: boolean) {
           },
         ),
       )
-      as(b, KIND.snow, () => ball(b, '#ffffff', 0, 1.98, -0.02, 0.075))
+      as(b, KIND.snow, () => {
+        ball(b, '#ffffff', 0, 1.98, -0.02, 0.075)
+        whiskers(b, far)
+      })
     },
   )
   one(b, far, {
