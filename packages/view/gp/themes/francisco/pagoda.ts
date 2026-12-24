@@ -7,6 +7,7 @@ import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
 import type { Act } from '../../theme'
 import { finial, lantern, type Rib, round, strip, tower } from './draw'
+import { wave } from './market'
 import {
   COPPER,
   CREAM,
@@ -800,6 +801,30 @@ function door(stage: Stage) {
   )
 }
 
+/** A framed picture on the bare wall beside the gate, lit from below. */
+function mural(stage: Stage) {
+  const c = tower(stage)
+  const from = stage.sample(462)
+  const a = Math.atan2(from.x - c.x, from.z - c.z)
+  const out = CORE + 0.95
+  const y = stage.sample(FOOT + 4).y + 8.4
+  const at = { x: c.x + Math.sin(a) * out, z: c.z + Math.cos(a) * out }
+  const yaw = Math.atan2(-Math.sin(a), Math.cos(a))
+  stage.stand({ ...at, y, yaw, s: FOOT, p: stage.sample(FOOT) }, (b, far) => {
+    b.kind = KIND.gloss
+    b.box('#3a2430', 0, 0, -0.3, 13.6, 9.4, 0.5)
+    if (far) return
+    for (const v of [-4.55, 4.55]) b.box(GOLD, 0, v, 0, 13.6, 0.3, 0.3)
+    for (const u of [-6.65, 6.65]) b.box(GOLD, u, 0, 0, 0.3, 9.4, 0.3)
+    b.kind = KIND.plain
+    for (const u of [-4.4, 0, 4.4])
+      lantern(b, far, u, 6.2, 0.6, 0.62, LANTERN[0], 1.2)
+  })
+  stage.signs.picture('festival wave', 2, wave, at.x, y, at.z, yaw, 13, 8.8, {
+    lit: true,
+  })
+}
+
 /** Its shadow falls over the streets beside it. */
 function shadow(stage: Stage) {
   const c = tower(stage)
@@ -813,6 +838,7 @@ export const pagoda: Act = [
   crown,
   runway,
   door,
+  mural,
   events,
   shadow,
 ]

@@ -8,7 +8,7 @@ import { lantern, origami } from './draw'
 import { drum, person } from './festival'
 import { STALLS, yatai } from './stalls'
 import { cherry } from './flora'
-import { kawara, noren } from './houses'
+import { kawara, noren, timbers } from './houses'
 import { JAPANESE, KANJI, NEON } from './letters'
 import { CREAM, DEEP, DUSK, GOLD, INK, LANTERN, PAPER, RED } from './palette'
 
@@ -30,6 +30,7 @@ function ramenShop(b: Bag, far: boolean) {
     noren(b, 3.6, 3.4, 4.5, 4.4, RED, 5, 1.5)
     for (const x of [-7, 1, 6.8]) b.box(RED, x, 2, 4.3, 0.4, 4, 0.4)
     b.box(DUSK, -3, 0.6, 4.4, 7.4, 1, 0.8)
+    timbers(b, 7.5, 0, 7.6, 5)
   }
   kawara(b, far, '#8f3a34', 7.6, 15, 8, 2.6, 1.3, CREAM)
   // The bowl on the roof, with hearts of steam.
