@@ -278,6 +278,12 @@ export function compactGpView(race: Race): GpView {
   }
   if (gp.boxes.length > 32) view.boxChunks = boxChunks
   if (gp.coins.length > 32) view.coinChunks = coinChunks
+  if (gp.crates) view.crates = packLive(gp.crates)
+  if (gp.balls)
+    view.balls = gp.balls.map((b) =>
+      b.live ? [q2(b.x), q2(b.y), q2(b.z), b.net] : [],
+    )
+  if (gp.goals) view.goals = gp.goals.map((g) => [q2(g.lat), g.dive, g.n])
   return view
 }
 
@@ -352,6 +358,23 @@ export function applyGpView(
       id: track?.coins[i]?.id ?? src?.coins[i]?.id ?? i,
       cool: liveAt(coinBits, i) ? 0 : 1,
     })
+  const crates = view.crates && track?.crates
+  const balls = view.balls?.map(([x = 0, y = 0, z = 0, net], i) => {
+    const was = src?.balls?.[i]
+    return {
+      x,
+      y,
+      z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      i: was?.i ?? 0,
+      last: -1,
+      age: 0,
+      net: net ?? 0,
+      live: net !== undefined,
+    }
+  })
   const events: GpEvent[] = []
   for (let i = 0; i < view.events.length && events.length < 16; i++) {
     const e = view.events[i]
@@ -390,6 +413,14 @@ export function applyGpView(
     leaderLap,
     finished: src?.finished ?? 0,
   }
+  if (crates)
+    gp.crates = crates.map(({ id }, i) => ({
+      id,
+      cool: liveAt(view.crates!, i) ? 0 : 1,
+    }))
+  if (balls) gp.balls = balls
+  if (view.goals)
+    gp.goals = view.goals.map(([lat, dive, n]) => ({ lat, dive, n }))
   return {
     ghost: base.ghost,
     arena: base.arena,

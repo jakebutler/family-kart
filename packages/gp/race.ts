@@ -2,8 +2,10 @@ import type { Input } from '../contracts'
 import { LENGTH, raceMs, type Kart, type Race } from '../sim'
 import { applyRocketGo, landTrick, sampleRocket } from './boosts'
 import { stepCorner } from './corners'
+import { initCrates, stepCrates } from './crates'
 import { hashTune } from './hash'
 import { stepItems, stepProjectiles, useItem } from './items'
+import { initLoose, stepLoose } from './loose'
 import {
   applyPads,
   applyWalls,
@@ -381,6 +383,8 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
     seatClass: init.seatClass?.slice(),
     school: init.school,
     jayTick: -9999,
+    ...initCrates(track),
+    ...initLoose(track),
   }
   race.gp = gp
   race.hazards = init.hazards
@@ -461,6 +465,8 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
   }
   resolveContacts(gp, tick, parked)
   resolveHazards(track, poses, gp, tick, parked)
+  stepCrates(track, gp, tick, parked)
+  stepLoose(track, gp, tick, parked)
   resolveSlipstream(gp, tick)
   stepItems(race, inputs, track)
 

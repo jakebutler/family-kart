@@ -1,4 +1,5 @@
 import { hashStr } from './hash'
+import { cutTroughs, riseOf } from './rides/trough'
 import { GP_ZONE } from './types'
 import type {
   GpCourse,
@@ -263,6 +264,11 @@ function blend(track: GpTrack, i: number, u: number, d: number, out: GpSample) {
   out.leftShoulder = lerp(a.leftShoulder, b.leftShoulder, u)
   out.rightShoulder = lerp(a.rightShoulder, b.rightShoulder, u)
   out.line = lerp(a.line, b.line, u)
+  if (a.lipL !== undefined || b.lipL !== undefined) {
+    out.lipL = lerp(a.lipL ?? 0, b.lipL ?? 0, u)
+    out.lipR = lerp(a.lipR ?? 0, b.lipR ?? 0, u)
+    out.flat = lerp(a.flat ?? b.flat ?? 0, b.flat ?? a.flat ?? 0, u)
+  } else if (out.lipL !== undefined) out.lipL = out.lipR = 0
   const hold = u < 0.5 ? a : b
   out.surface = hold.surface
   out.wallL = hold.wallL
@@ -514,6 +520,23 @@ function hashHazard(h: GpHazardDef) {
   }
 }
 
+/** Everything in a value: numbers, words and lists, with the names of fields. */
+function hashAll(v: unknown) {
+  if (typeof v === 'number') hashPush(qM(v))
+  else if (typeof v === 'string') hashPush(hashStr(v))
+  else if (typeof v === 'boolean') hashPush(v ? 1 : 0)
+  else if (Array.isArray(v)) {
+    hashPush(v.length)
+    for (const x of v) hashAll(x)
+  } else if (v && typeof v === 'object')
+    for (const key of Object.keys(v).sort()) {
+      const x = (v as Record<string, unknown>)[key]
+      if (x === undefined) continue
+      hashPush(hashStr(key))
+      hashAll(x)
+    }
+}
+
 function hashTrack(track: GpTrack) {
   hashReset()
   hashPush(hashStr(track.key))
@@ -546,6 +569,10 @@ function hashTrack(track: GpTrack) {
     hashPush(p.zones)
     hashPush(p.level)
     hashPush(qM(p.line))
+    if (p.lipL === undefined) continue
+    hashPush(qM(p.lipL))
+    hashPush(qM(p.lipR ?? 0))
+    hashPush(qM(p.flat ?? 0))
   }
   for (const r of track.ramps) {
     hashPush(qM(r.s))
@@ -640,6 +667,10 @@ function hashTrack(track: GpTrack) {
     hashPush(qM(s.lookY))
     hashPush(qM(s.lookZ))
   }
+  if (track.rides?.length) hashAll(track.rides)
+  if (track.crates?.length) hashAll(track.crates)
+  if (track.balls?.length) hashAll(track.balls)
+  if (track.goals?.length) hashAll(track.goals)
   return hashDigest()
 }
 
@@ -761,6 +792,7 @@ export function compileTrack(course: GpCourse): GpTrack {
     frame(tx, ty, tz, samples[i].bank, samples[i])
   }
   repairLevels(samples)
+  cutTroughs(samples, course.rides)
   const track: GpTrack = {
     key: course.key,
     name: course.name,
@@ -787,6 +819,10 @@ export function compileTrack(course: GpCourse): GpTrack {
     introShots: course.introShots,
     hash: '',
   }
+  if (course.rides?.length) track.rides = course.rides
+  if (course.crates?.length) track.crates = course.crates
+  if (course.balls?.length) track.balls = course.balls
+  if (course.goals?.length) track.goals = course.goals
   track.hash = hashTrack(track)
   return track
 }
@@ -797,7 +833,10 @@ function writeAt(track: GpTrack, out: GpAtPose, lateral: number) {
   const rz = -scratchSample.nz
   out.x = scratchSample.x + rx * lateral
   out.y =
-    scratchSample.y + ry * lateral + deckRise(track, scratchSample.s, lateral)
+    scratchSample.y +
+    ry * lateral +
+    deckRise(track, scratchSample.s, lateral) +
+    riseOf(scratchSample, lateral)
   out.z = scratchSample.z + rz * lateral
   out.tx = scratchSample.tx
   out.ty = scratchSample.ty
@@ -951,7 +990,7 @@ function writeHit(track: GpTrack, x: number, y: number, z: number, out: GpHit) {
 }
 
 function roadY(track: GpTrack, sm: GpSample, lateral: number, y: number) {
-  const road = sm.y - lateral * sm.ny
+  const road = sm.y - lateral * sm.ny + riseOf(sm, lateral)
   const rise = deckRise(track, sm.s, lateral)
   return rise > 0 && y >= road + rise - DECK_REACH ? road + rise : road
 }

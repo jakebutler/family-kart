@@ -2,8 +2,9 @@ import type { Input } from '../contracts'
 import { hazardContact, hazardHit, hazardPoseLap } from './hazards'
 import { cornerGrip, mustBrake, nextCorner } from './corners'
 import { isMob } from './mobs'
+import { isTrough, slopeOf } from './rides/trough'
 import { KART_SCALE } from './stats'
-import { blow, overZone, sameStretch, strike } from './strikes'
+import { blow, flip, overZone, sameStretch, strike } from './strikes'
 import {
   at,
   ceilingAt,
@@ -212,6 +213,14 @@ export function airGap(hit: GpHit) {
 export function onRoadSurface(hit: GpHit) {
   const sm = hit.sample
   return hit.lateral >= -sm.leftW && hit.lateral <= sm.rightW
+}
+
+/** Does something solid stand at this edge? */
+export function wallAt(hit: GpHit, side: -1 | 1) {
+  const wall = wallOf(hit, side)
+  if (wall === 'rail' || wall === 'cliff') return true
+  const open = (hit.sample.zones & GP_ZONE.fall) !== 0 || airGap(hit)
+  return wall !== 'fall' && !open
 }
 
 function wallOf(hit: GpHit, side: -1 | 1): GpWall {
@@ -631,6 +640,70 @@ function slideOff(
   else if (into > 1.4) pushEvent(gp, tick, 'scrape', k.seat, into)
 }
 
+/** Share of the pull on a sloping side that the tires do not hold. */
+const SLIP = 0.6
+
+/** In a trough the sides pull a kart down and turn its nose downhill. */
+function slideDown(k: GpKart, hit: GpHit, g: number) {
+  const slope = slopeOf(hit.sample, hit.lateral)
+  if (!slope) return
+  const pull = (-g * SLIP * slope) / (1 + slope * slope)
+  const rx = -hit.sample.nx
+  const rz = -hit.sample.nz
+  k.vx += rx * pull * DT
+  k.vz += rz * pull * DT
+  const face = Math.cos(k.yaw - hit.sample.yaw)
+  k.yaw = wrapPi(k.yaw + ((pull * face) / Math.max(9, speedXZ(k))) * 0.55 * DT)
+}
+
+/** How far a kart leans because its road curves up beside it. */
+function lie(k: GpKart, hit: GpHit) {
+  const slope = slopeOf(hit.sample, hit.lateral)
+  const turned = k.yaw - hit.sample.yaw
+  k.pitch += Math.atan(slope * Math.sin(turned)) * 0.22
+  return Math.atan(slope * Math.cos(turned))
+}
+
+/** Metres that the ground rises in a second below a kart. */
+function climbOf(k: GpKart, hit: GpHit) {
+  const sm = hit.sample
+  const along = sm.ty * speedXZ(k)
+  if (!isTrough(sm)) return along
+  return along - slopeOf(sm, hit.lateral) * (k.vx * sm.nx + k.vz * sm.nz)
+}
+
+/**
+ * Up over the lip of a half-pipe: a kart that comes at it fast takes off,
+ * turns round in the air and comes back down the same wall.
+ */
+function leapLip(
+  gp: GpState,
+  k: GpKart,
+  hit: GpHit,
+  side: -1 | 1,
+  tick: number,
+) {
+  if (k.mode !== 'ground' || !isTrough(hit.sample)) return false
+  const steep = Math.abs(slopeOf(hit.sample, hit.lateral))
+  const sm = hit.sample
+  const out = -(k.vx * sm.nx + k.vz * sm.nz) * side
+  if (steep < 0.7 || out < 4) return false
+  const along = k.vx * sm.tx + k.vz * sm.tz
+  k.vy = Math.min(12, out * steep * 0.85 + 2)
+  k.y += k.vy * DT
+  k.mode = 'air'
+  k.airTicks = 0
+  k.groundedTicks = 0
+  k.launched = LIP
+  k.vx = sm.tx * along + sm.nx * side * 2.2
+  k.vz = sm.tz * along + sm.nz * side * 2.2
+  pushEvent(gp, tick, 'hop', k.seat, k.vy)
+  startTrick(gp, k, tick)
+  return true
+}
+/** Value of `launched` for a leap over the lip of a trough. */
+const LIP = 4
+
 const NOSE = 5
 
 /** Road splitters, rock spires and the sides of raised lanes. */
@@ -726,6 +799,8 @@ export function applyWalls(
   const bound = side < 0 ? leftB + r : rightB - r
   const push = bound - hit.lateral
   moveAcross(k, hit, push)
+  if (leapLip(gp, k, hit, side, tick)) return
+  if (k.mode === 'ground' && isTrough(sm)) k.y = groundHeight(track, hit, k.y)
   const tx = sm.tx
   const tz = sm.tz
   const rx = -sm.nx
@@ -787,7 +862,7 @@ export function waterLevel(track: GpTrack, s: number) {
   return -Infinity
 }
 
-function tryLaunch(
+export function tryLaunch(
   track: GpTrack,
   gp: GpState,
   k: GpKart,
@@ -1034,7 +1109,7 @@ function tune3(gp: GpState) {
   return gp.tune.currentPush
 }
 
-function landKart(
+export function landKart(
   gp: GpState,
   k: GpKart,
   ground: number,
@@ -1145,6 +1220,14 @@ export function stepKartPhysics(
     k.vz += fwdZ(k.yaw) * 4 * DT
   }
   if (grounded || k.mode === 'glide' || k.mode === 'swim') applyGrip(k, gp, hit)
+  if (isTrough(hit.sample)) {
+    if (grounded) slideDown(k, hit, tune.gravity)
+    else if (k.launched === LIP) {
+      // Turn to land pointing down the wall and on along the road.
+      const inward = hit.lateral < 0 ? 0.3 : -0.3
+      k.yaw = wrapPi(k.yaw + wrapPi(hit.sample.yaw + inward - k.yaw) * 0.07)
+    }
+  }
 
   k.x += k.vx * DT
   k.z += k.vz * DT
@@ -1229,7 +1312,7 @@ export function stepKartPhysics(
       k.groundedTicks = 0
     } else {
       k.y = gh
-      k.vy = slope * speedXZ(k)
+      k.vy = climbOf(k, hit)
     }
     tryLaunch(track, gp, k, hit, tick)
     if (k.mode === 'ground' && k.inWater) {
@@ -1255,7 +1338,9 @@ export function stepKartPhysics(
   if (k.mode === 'ground') {
     k.pitchSmooth = 0
     k.pitch += (hit.sample.pitch - k.pitch) * 0.22
-    k.roll += (hit.sample.bank + k.yawRate * 0.1 - k.roll) * 0.18
+    let bank = hit.sample.bank
+    if (isTrough(hit.sample)) bank -= lie(k, hit)
+    k.roll += (bank + k.yawRate * 0.1 - k.roll) * 0.18
   } else if (k.mode === 'air') {
     k.pitch += (Math.max(-0.4, Math.min(0.3, k.vy * 0.03)) - k.pitch) * 0.08
     k.roll *= 0.95
@@ -1518,6 +1603,10 @@ export function resolveHazards(
     const r = kartRadius(k, tune)
     for (let h = 0; h < poseBuf.length; h++) {
       const p = poseBuf[h]
+      if (p.kind === 'flipper') {
+        flip(track, gp, k, p, tick)
+        continue
+      }
       if (!p.active) continue
       if (isMob(p.kind)) {
         strike(track, gp, k, p, tick)

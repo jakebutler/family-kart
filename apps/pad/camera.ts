@@ -95,6 +95,24 @@ function interpolate(samples: Snapshot[], now: number): Race {
         }
       }),
     }
+    const balls = b.race.gp.balls
+    if (balls)
+      result.gp.balls = a.race.gp.balls?.map((from, i) => {
+        const to = balls[i]
+        // One that was thrown back in is not dragged across the pitch.
+        if (
+          !to?.live ||
+          !from.live ||
+          Math.hypot(to.x - from.x, to.z - from.z) > 9
+        )
+          return from
+        return {
+          ...from,
+          x: lerp(from.x, to.x),
+          y: lerp(from.y, to.y),
+          z: lerp(from.z, to.z),
+        }
+      })
   }
   return result
 }
