@@ -191,9 +191,9 @@ function sandcat(b: Bag, far: boolean) {
     bar(b, WHITE, [x - 0.34, 0.6, z], [x + 0.34, 0.6, z], 0.03, 6)
   }
   b.kind = MAT.plain
-  person(b, 71, { x: -3.5, z: 1, turn: 1.2, who: 'kid' })
-  person(b, 74, { x: 1.4, z: 2.6, turn: 3, who: 'kid' })
-  person(b, 78, { x: 3.2, z: -0.6, turn: -1.6, who: 'kid' })
+  person(b, 71, { x: -3.5, z: 1, turn: 1.2, who: 'curls', size: 0.68 })
+  person(b, 74, { x: 1.4, z: 2.6, turn: 3, who: 'lad', size: 0.62 })
+  person(b, 78, { x: 3.2, z: -0.6, turn: -1.6, who: 'bob', size: 0.72 })
 }
 
 /** A net, two teams, and a ball that never comes down. */
@@ -473,7 +473,7 @@ function carousel(b: Bag, far: boolean) {
           z: 0,
           turn: Math.PI / 2,
           sits: true,
-          who: 'kid',
+          who: i % 2 ? 'curls' : 'lad',
         })
     }
     const turn = -a - Math.PI / 2
