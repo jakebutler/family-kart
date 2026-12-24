@@ -7,6 +7,7 @@ import {
   PIPE0,
   PIPE1,
   PLUNGER,
+  TOP,
 } from '../../../../gp/courses/longbeach'
 import { blankFrame, type GpFrame, sampleAt } from '../../../../gp/track'
 import type {
@@ -35,6 +36,7 @@ import { ball, hoop } from '../../shapes'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
+import { airship } from './airship'
 import { dolphin, flyingFish, ghosts, jelly, seal, thief } from './beasts'
 import { bowling, carriage, CARS, disc, lowrider, mattress } from './cars'
 import { alongTwin, twinAt, twinOf, YAWN, YAWN_SIZE } from './coaster'
@@ -671,18 +673,18 @@ function companion(track: GpTrack, phone: boolean): Steps<Mover>[] {
     for (const e of karts.get(track) ?? [])
       if (e.wrapS > PIPE0 - 40 && e.wrapS < PIPE1 && (!k || e.seat < k.seat))
         k = e
-    const go = k ? max(home, min(last, k.wrapS + 11)) : home
+    const go = k ? max(home, min(last, k.wrapS + 9.5)) : home
     // As fast as the kart, and faster while she catches up.
     const v = go > home && go < last && k ? Math.hypot(k.vx, k.vz) : 0
     if (Math.abs(go - s) > 90) s = go
     s += (v + (go - s) * 1.8) * f.dt
     // On the wall to the right of whoever comes, wherever that is.
-    const want = (k ? around(track, k) : 0) + 7.4 + sin(f.t * 0.55) * 1.4
+    const want = (k ? around(track, k) : 0) + 9.6 + sin(f.t * 0.55) * 1.6
     const drift = turned(want - lat) * min(1, f.dt * 2.6)
     lat = turned(lat + drift)
     bank += (max(-1, min(1, drift / max(f.dt, 0.001) / 4)) - bank) * 0.06
     stand(o, onMag(track, s, lat, 0.12 + sin(f.t * 2.3) * 0.08))
-    o.scale.setScalar(2.35)
+    o.scale.setScalar(2.6)
     Object.assign(here, onMag(track, s, lat, 3.4), { on: !!k })
     // The board goes forward. She does not: somebody might be watching.
     part(o, 'body').parent!.rotation.y = 2.62 + sin(f.t * 0.7) * 0.22
@@ -1168,6 +1170,32 @@ function spinners(track: GpTrack, phone: boolean): Steps<Mover> {
 }
 const near = {} as GpSample
 
+/** The airship hangs in the sky where the lift hill points. */
+function ship(track: GpTrack, phone: boolean): Steps<Mover> {
+  const p = track.samples[Math.floor(TOP / 2)]
+  const h = Math.hypot(p.tx, p.tz) || 1
+  const [fx, fz] = [p.tx / h, p.tz / h]
+  return mover(phone, 24, airship, (o, f) => {
+    const a = f.t * 0.045
+    // To and fro across what a driver sees on the way up.
+    const across = sin(a) * 24 + 42
+    const ahead = 80 + cos(a) * 20
+    o.position.set(
+      p.x + fx * ahead - fz * across,
+      p.y + 21 + sin(f.t * 0.4) * 0.9,
+      p.z + fz * ahead + fx * across,
+    )
+    // Her nose goes first, all the way round.
+    const [va, vb] = [cos(a) * 24, -sin(a) * 20]
+    const dx = fx * vb - fz * va
+    const dz = fz * vb + fx * va
+    o.rotation.set(sin(f.t * 0.5) * 0.02, Math.atan2(-dx, -dz), 0)
+    part(o, 'tail').rotation.set(0, 0, sin(f.t * 1.1) * 0.22)
+    part(o, 'p0').rotation.z = f.t * 9
+    part(o, 'p1').rotation.z = -f.t * 9
+  })
+}
+
 /** The plunger's coil round the way in: it is drawn back, and let go. */
 function shot(track: GpTrack, phone: boolean): Steps<Mover> {
   return mover(
@@ -1276,6 +1304,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     ...companion(track, phone),
     mask(track),
     ...lights(stage, phone),
+    ship(track, phone),
     shot(track, phone),
     counter(phone),
     wheel(phone),

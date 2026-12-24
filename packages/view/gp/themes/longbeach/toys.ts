@@ -216,7 +216,7 @@ export function bumper() {
     if (s > 0) paint(c, 0).dome('#a3203c', 0, 0.26, 0.6, 0.24, 0.08, 0.2)
   })
   limb(root, 0, 1.2, 0, (c) => {
-    light(c, 1).lathe(hot('#fff3b8', 2.2), 0, 0, 0, [
+    light(c, 0.9).lathe(hot('#ffd98a', 1.15), 0, 0, 0, [
       [1.14, -0.7],
       [1.3, -0.3],
       [1.3, 0.2],
