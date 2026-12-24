@@ -396,7 +396,8 @@ const HAZARDS: Omit<GpHazardDef, 'id'>[] = [
     ouch: 'Big foot. Small kart.',
     s: 1084,
     s1: LAP + 38,
-    periodTicks: 780,
+    // Hardly home before he is off again: nobody misses him.
+    periodTicks: 660,
     a: 0,
     b: 0,
     c: 0,
