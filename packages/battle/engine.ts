@@ -67,10 +67,13 @@ export const MERCY = Math.round(2.4 * HZ)
 /** When the last part begins, and when it is over whatever happens. */
 export const SUDDEN_AT = 90 * HZ
 export const LIMIT = 150 * HZ
+/** Children lose interest sooner, and hit each other less often at the end. */
+const LIMIT_EASY = 120 * HZ
 /** On Family the last part begins earlier: small children want another go. */
 const SUDDEN_EASY = 68 * HZ
 /** How long the ring takes to close. */
 const CLOSING = 28 * HZ
+const limitOf = (st: BattleState) => (st.level === 'easy' ? LIMIT_EASY : LIMIT)
 const suddenAt = (st: BattleState) =>
   st.level === 'easy' ? SUDDEN_EASY : SUDDEN_AT
 /** Walls: every so often, after a warning, and how long they take. */
@@ -275,7 +278,7 @@ export function battleClock(race: Race) {
 /** Seconds until the last part begins, or until the end once it has. */
 export function secondsLeft(race: Race) {
   const st = race.battle!
-  const to = st.sudden >= 0 ? LIMIT : suddenAt(st)
+  const to = st.sudden >= 0 ? limitOf(st) : suddenAt(st)
   return Math.max(0, Math.ceil((to - Math.max(0, st.clock)) / HZ))
 }
 
@@ -948,7 +951,7 @@ export function stepBattle(race: Race, inputs: ReadonlyMap<number, Input>) {
     legacy.turn = Math.max(-1, Math.min(1, legacy.turn))
   }
   race.tick++
-  settleScore(race, st.clock >= LIMIT)
+  settleScore(race, st.clock >= limitOf(st))
 }
 
 export function hashBattle(race: Race) {

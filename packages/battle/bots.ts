@@ -42,7 +42,7 @@ const SKILL = {
     /** How often it uses an item with nobody there to hit. */
     waste: 0.6,
     /** How often it lets a person get away. */
-    kind: 0.55,
+    kind: 0.75,
     /** Does it cut others off, and how much it likes company at a box. */
     cuts: false,
     company: 1,

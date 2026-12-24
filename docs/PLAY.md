@@ -83,7 +83,7 @@ After each race the TV shows the points and the new standings, then the next cou
 - **Difficulty Family** is gentle: nobody goes out in the first 40 seconds, your own shells only make you slip, and whoever has not popped anything yet finds better items.
 - A **red target** hangs over whoever popped you last, and that driver always shows on your radar until you have paid it back.
 - **Out of balloons?** Your picture follows the others from changing cameras. Tap **ITEM** (X) to drop a peel in front of the driver you watch. It makes them slip, but costs no balloon. Tap **BRAKE** (the down arrow) for the next driver.
-- After a minute and a half a ring of light closes in, or one globe after the other goes dark. On **Family** it starts after 68 seconds. Whoever is outside sees an arrow that leads back and loses a balloon after three seconds. When two and a half minutes are over, most balloons win.
+- After a minute and a half a ring of light closes in, or one globe after the other goes dark. On **Family** it starts after 68 seconds. Whoever is outside sees an arrow that leads back and loses a balloon after three seconds. When two and a half minutes are over, or two on **Family**, most balloons win.
 
 | Arena           | Look for                                                                                                                                                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
