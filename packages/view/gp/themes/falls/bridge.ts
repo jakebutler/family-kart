@@ -538,10 +538,10 @@ export function* bridge(stage: Stage): Steps<void> {
   stage.stand(at, (b, far) => {
     perch(b, far)
     b.kind = KIND.wood
-    for (const x of [-3.1, 3.1]) b.box(BEAM, x, 1.6, -1.5, 0.2, 3.6, 0.2)
+    for (const x of [-3.1, 3.1]) b.box(BEAM, x, 2.6, -1.5, 0.2, 5.6, 0.2)
     b.kind = KIND.plain
   })
-  letter(at, 'STEVE’S DOCK, MARY’S RULES', 3.3, 1.38, 6.6, 0.8, WOOD_LONG)
+  letter(at, 'STEVE’S DOCK, MARY’S RULES', 5, 1.38, 6.6, 0.8, WOOD_LONG)
   at = perchAt(467, 1)
   stage.stand(at, (b, far) => {
     perch(b, far)

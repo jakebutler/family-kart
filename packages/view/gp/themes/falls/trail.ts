@@ -2,6 +2,7 @@
 // cross the kerb, and on the bridges boards that somebody has replaced. All of
 // it is thinner than a finger, so karts run over it as if it were not there.
 import type * as T from 'three'
+import { keyed } from '../../../../gp/track'
 import { reach } from '../../land'
 import { PLANTS } from '../../foliage'
 import { type Bag, clamp, hash, ink, KIND, noise2 } from '../../mesh'
@@ -16,13 +17,13 @@ export const DECK = ['#c98d52', '#b97c44', '#d49a5e']
 
 const MUD = ink('#5f3f28')
 const POOL = ink('#64503e')
-const PALE = ink('#e0b27c')
 
 /** Where the dirt is, and where the boards are. */
 const DIRT = [184, 366] as const
 const BOARDS = [370, 519] as const
 
 export function* trail(stage: Stage): Steps<void> {
+  yield* underside(stage)
   const { track, plot, caps } = stage
   if (caps.phone) return
   const { samples } = track
@@ -224,8 +225,6 @@ export function* trail(stage: Stage): Steps<void> {
 
   // ---- Boards
   const deck = (s: number) => DECK[Math.floor(s / 2) % 3]
-  ruts(BOARDS[0], BOARDS[1], deck, PALE, 0.4, KIND.wood)
-  yield 'wear'
   const FRESH = ['#e2b67c', '#9a6a42', '#8b7a66', '#dca765', '#a9805a']
   for (
     let i = 0, s = BOARDS[0] + 1;
@@ -298,4 +297,70 @@ export function* trail(stage: Stage): Steps<void> {
     b.kind = KIND.plain
   }
   yield 'moss'
+}
+
+/** What swimmers and hikers see of a raised lane: joists, and boards on them. */
+function* underside({ track, plot }: Stage): Steps<void> {
+  const { samples } = track
+  const n = samples.length
+  const TIMBER = ['#8a5c38', '#7b5030', '#96663f']
+  for (const d of track.decks) {
+    const at = (s: number, lat: number, down: number) => {
+      const i = Math.floor(s / 2)
+      const k = s / 2 - i
+      const p = samples[i % n]
+      const q = samples[(i + 1) % n]
+      const mix = (a: number, b: number) => a + (b - a) * k
+      return [
+        mix(p.x, q.x) - mix(p.nx, q.nx) * lat,
+        mix(p.y, q.y) + keyed(d.rise, s) - down,
+        mix(p.z, q.z) - mix(p.nz, q.nz) * lat,
+      ] as const
+    }
+    for (let s = d.s0; s < d.s1; s += 2) {
+      const to = Math.min(d.s1, s + 2)
+      if (Math.max(keyed(d.rise, s), keyed(d.rise, to)) < 0.35) continue
+      plot.at(s).forEach((b, far) => {
+        b.kind = KIND.wood
+        const steps = far ? 1 : 5
+        for (let i = 0; i < steps; i++) {
+          const [a, z] = [i, i + 1].map((k) => s + ((to - s) * k) / steps)
+          const c = ink(TIMBER[Math.floor(hash(s * 3.1 + i) * 3)])
+          const v = [
+            at(a, d.lat1, 0.09),
+            at(a, d.lat0, 0.09),
+            at(z, d.lat1, 0.09),
+            at(z, d.lat0, 0.09),
+          ].map((q) => b.vert(...q, c, 0.62))
+          b.quad(v[0], v[1], v[2], v[3])
+        }
+        if (far) return
+        // A joist across, and three beams along that carry it.
+        b.tube(
+          '#6f4729',
+          ...at(s + 1, d.lat0 + 0.1, 0.24),
+          0.11,
+          ...at(s + 1, d.lat1 - 0.1, 0.24),
+          0.11,
+          4,
+          false,
+        )
+        for (const u of [0.18, 0.5, 0.82]) {
+          const lat = d.lat0 + (d.lat1 - d.lat0) * u
+          b.tube(
+            '#623d23',
+            ...at(s, lat, 0.42),
+            0.13,
+            ...at(to, lat, 0.42),
+            0.13,
+            4,
+            false,
+          )
+        }
+      })
+    }
+    for (const b of plot.near) b.kind = KIND.plain
+    for (const b of plot.far) b.kind = KIND.plain
+    yield 'underside'
+  }
 }
