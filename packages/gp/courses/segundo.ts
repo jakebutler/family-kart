@@ -159,6 +159,9 @@ const SECTIONS: GpSection[] = [
   { key: 'beach', name: 'Beach Fires', s0: DOWN1, s1: LAP },
 ]
 
+/** The road at the top of the dunes. */
+const HOME = 11
+
 const between = (a: number, b: number, u: number) => a + (b - a) * u
 
 /** Re-entry leaves level, falls like a stone and comes in level. */
@@ -198,7 +201,7 @@ const ROAD_Y: Keys = [
   ]),
   [S.down + 40, SAND - 0.4],
   [S.beach, SAND + 0.6],
-  [S.dunes, 11],
+  [S.dunes, HOME],
   [LAP, 13],
 ]
 
@@ -283,7 +286,7 @@ function attrAt(s: number): Attr {
 }
 
 /** Two small ramps: surfboards on the beach, planks at the top of the dunes. */
-const SURF = { s0: DOWN1 + 48, s1: DOWN1 + 56, lat0: -12, lat1: -7 }
+const SURF = { s0: DOWN1 + 48, s1: DOWN1 + 56, lat0: -10.4, lat1: -4.6 }
 const CREST = { s0: S.dunes - 8, s1: S.dunes, lat0: -3.6, lat1: 3.6 }
 
 const RIDES: GpRide[] = [
@@ -511,7 +514,8 @@ function coinList() {
   // The quick belt has coins, the short one is quick.
   row(4, S.xray + 26, 9, () => -7.8)
   row(7, S.xray + 40, 8, () => 7.6)
-  row(5, SEGUNDO.cabin[0] + 14, 11, (i) => (i % 2 ? -5.4 : -7.8))
+  // Past the trolleys, and between them for those who dare.
+  row(5, SEGUNDO.cabin[0] + 14, 11, (i) => [-5, -4.4, -7.6, -4.4, -5.4][i])
   row(4, SEGUNDO.cabin[0] + 32, 6, () => 6)
   row(5, S.nose + 70, 7, () => 0)
   row(4, S.nose + 70, 7, () => 11)
@@ -532,16 +536,29 @@ function coinList() {
   // Along both walkways.
   row(4, S.lab + 122, 7, () => -4.4)
   row(4, S.lab + 162, 7, () => 4.4)
+  // Out of the wheel: coins on the left, a push on the right.
+  row(5, S.wheel - 12, 7, () => -4.6)
   row(5, DOWN1 + 22, 6, () => 10)
-  row(4, DOWN1 + 24, 6, () => -9.4)
+  // From the middle over to the surfboards, up, and through the air.
+  row(4, DOWN1 + 24, 7, (i) => [-3, -5, -6.8, -7.5][i])
   row(
     3,
     DOWN1 + 60,
     5,
-    () => -9.4,
+    () => -7.5,
     (i) => SAND + [2.6, 3.6, 4][i],
   )
+  // Up the boardwalk in the same way. Behind it there are coins on the right,
+  // and a push on the left.
   row(5, S.beach + 22, 7, (i) => 4 - i)
+  row(
+    3,
+    S.dunes + 4,
+    5,
+    () => 0,
+    (i) => HOME + [2.4, 3, 2.8][i],
+  )
+  row(4, S.dunes + 12, 6, () => 6)
   return coins
 }
 
@@ -644,9 +661,10 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'trolley',
     cheer: 'No thanks!',
     ouch: 'Chicken or pasta?',
+    // Both keep to the windows, so that the side by the seats is always free.
     s: SEGUNDO.cabin[0] + 24,
-    lat: -6.6,
-    wide: 2.4,
+    lat: -8.3,
+    wide: 1.4,
     every: 5.6,
     len: 1.6,
     r: 0.8,
@@ -657,8 +675,8 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'No thanks!',
     ouch: 'Chicken or pasta?',
     s: SEGUNDO.cabin[0] + 52,
-    lat: -7.4,
-    wide: 2.4,
+    lat: -8.1,
+    wide: 1.8,
     every: 5.6,
     delay: 2.8,
     len: 1.6,
@@ -823,9 +841,10 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'cleaner',
     cheer: 'Squeaky clean!',
     ouch: 'Streaky!',
+    // One side of the wheel is always free: here the right, where the coins are.
     s: S.lab + 56,
-    lat: 0,
-    wide: 10,
+    lat: -3.2,
+    wide: 6,
     every: 7.6,
     r: 1.2,
     tall: 1.8,
@@ -848,8 +867,8 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'Squeaky clean!',
     ouch: 'Streaky!',
     s: S.lab + 152,
-    lat: 0,
-    wide: 10,
+    lat: -3.2,
+    wide: 6,
     every: 7.6,
     delay: 3.8,
     r: 1.2,
@@ -922,7 +941,8 @@ const HAZARDS: GpHazardPlan[] = [
     ouch: 'Spiked!',
     s: S.dunes,
     s1: S.down + 46,
-    wide: 8,
+    // The middle of the road stays free.
+    lanes: [-5.6, 5.6],
     every: 18,
     speed: 8,
     r: 1.6,
@@ -957,21 +977,28 @@ export const segundoCourse = buildPlan({
       pad(S.xray - 12, 0, 2.2),
       // A push for those who meet the suitcases on the short belt.
       pad(S.xray + 96, 7.6, 2.2),
-      pad(SEGUNDO.cabin[1] - 8, 0, 2.6),
+      // One at the end of each aisle.
+      pad(SEGUNDO.cabin[1] - 8, -5.6, 2.2),
+      pad(SEGUNDO.cabin[1] - 8, 5.6, 2.2),
       pad(S.nose + 34, 0, 3),
+      pad(S.nose + 74, 0, 3),
       pad(S.runway - 24, 0, 3),
       pad(S.gap + 24, 3, 2.4),
       pad(S.dish + 6, 0, 2.6),
       // The greenhouse is full of fruit, and quick for those who miss it.
       pad(S.solar + 12, -6.2, 2.2),
       pad(S.lab + 30, 0, 2.4),
+      pad(S.lab + 68, 0, 2.4),
       pad(S.lab + 176, -4.4, 2.2),
+      // On the last lap a module drifts right past it.
+      pad(S.wheel + 4, 3.8, 2.4),
       // Three places to come down on the sand, and one that is best.
       pad(DOWN1 + 18, 0, 3),
       pad(S.beach + 22, 5, 2),
-      // For those who stay on the ground.
-      pad(S.dunes + 12, -7, 1.6),
-      pad(S.dunes + 12, 7, 1.6),
+      // On top of the surfboards and of the boardwalk.
+      pad(SURF.s1 - 3, -7.5, 2.4),
+      pad(CREST.s1 - 3, 0, 2.6),
+      pad(S.dunes + 16, -6, 2),
     ],
     water: [],
     falls: [],
