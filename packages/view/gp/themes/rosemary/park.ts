@@ -9,6 +9,7 @@ import { person } from '../../people'
 import { ball, hang, lathe, pipe } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { bunting, car, type CarLook, stall } from '../../town'
+import { ballpark } from './ballpark'
 import { face, halo, patch, prop, sheet } from './draw'
 import { R } from './layout'
 import { baseball, crooked } from './models'
@@ -208,7 +209,7 @@ function bay(b: Bag, far: boolean, k: number, home: boolean) {
 }
 
 /** Four masts with a wall of lamps each. */
-function floodlight(b: Bag, far: boolean) {
+export function floodlight(b: Bag, far: boolean) {
   b.kind = KIND.steel
   const H = 34
   for (const [x, z] of [
@@ -412,7 +413,7 @@ function* stadium(stage: Stage) {
 }
 
 /** A flag that a breeze has got hold of. Its pole stands at `x`. */
-function flag(
+export function flag(
   b: Bag,
   color: string,
   x: number,
@@ -597,7 +598,7 @@ function outfield(stage: Stage) {
     const word = jokes[k % jokes.length]
     const tone = ['#1d5c46', '#1d5c46', ROYAL, '#1d5c46', RED][k % 5]
     const i = k
-    prop(stage, s + 4, x, p.y - 0.3, z, yaw + PI, (b, far) => {
+    prop(stage, s + 4, x, p.y - 0.3, z, yaw, (b, far) => {
       b.kind = KIND.planks
       b.box(tone, 0, 2, 0, long, 4.2, 0.4)
       b.kind = KIND.gloss
@@ -1082,6 +1083,8 @@ export function* park(stage: Stage): Generator<string, void> {
   outfield(stage)
   yield 'outfield'
   infield(stage)
+  yield 'infield'
+  yield* ballpark(stage)
   tarp(stage)
   gantries(stage)
   yield 'diamond'
