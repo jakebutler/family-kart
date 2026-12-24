@@ -239,10 +239,10 @@ export const drifts =
               // Low and soft, with a long slope to the outside.
               return [
                 [m - (w + 0.62) * open + rag(s, 1) * 2 * open, 0.028],
-                [m - w - 0.16 * open + rag(s, 2) * open, 0.03 + 0.035 * open],
+                [m - w - 0.16 * open + rag(s, 2) * open, 0.03 + 0.012 * open],
                 [m - w * 0.8 + rag(s, 3) * 0.4 * open, 0.042],
                 [m + w * 0.8 + rag(s, 4) * 0.4 * open, 0.042],
-                [m + w + 0.16 * open + rag(s, 5) * open, 0.03 + 0.035 * open],
+                [m + w + 0.16 * open + rag(s, 5) * open, 0.03 + 0.012 * open],
                 [m + (w + 0.62) * open + rag(s, 6) * 2 * open, 0.028],
               ]
             },

@@ -283,7 +283,7 @@ function* house(stage: Stage) {
 }
 
 /** The plaza that everybody comes home to: a fountain cut from an orange. */
-function plaza(stage: Stage) {
+function* plaza(stage: Stage) {
   const s = (PLAZA.s0 + PLAZA.s1) / 2
   const long = PLAZA.s1 - PLAZA.s0
   const end = long / 2 - 3.3
@@ -556,7 +556,8 @@ function arch(stage: Stage) {
   )
 }
 
-function people(stage: Stage) {
+function* people(stage: Stage) {
+  yield 'fountain'
   for (const [s, lat, many, rows] of [
     [1348, -14.8, 7, 1],
     [1362, 14.8, 8, 2],
@@ -570,8 +571,10 @@ function people(stage: Stage) {
     [1300, -16.4, 8, 1],
     [1332, 16.8, 8, 1],
     [1284, 14.6, 6, 1],
-  ])
+  ]) {
     crowd(stage, s, lat, many, 1.15, rows)
+    yield 'crowd'
+  }
 }
 
 /** What waits outside the packing house: a full truck, and a family lunch. */
@@ -640,14 +643,14 @@ export function* street(stage: Stage) {
   yield 'chalk'
   yield* house(stage)
   yield 'stand'
-  plaza(stage)
+  yield* plaza(stage)
   yield 'plaza'
   waterTower(stage)
   yield 'tower'
   yield* furniture(stage)
   arch(stage)
   yield 'arch'
-  people(stage)
+  yield* people(stage)
   yield 'crowds'
   outskirts(stage)
   yield 'outskirts'

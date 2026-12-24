@@ -6,6 +6,7 @@ import { ball, hang, hoop, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { stringLights } from '../../town'
 import { TOWER } from './models'
+import { treeAt } from './orchard'
 import { GAP, GROVE, INK, ORANGE, RED, RUN, SHED, TREES, WHITE } from './place'
 import { GLASS } from './squeezer'
 import { HOUSE_AT, lot, TOWER_AT } from './street'
@@ -22,6 +23,7 @@ const bulb = (b: Bag, c: string, x: number, y: number, z: number, r = 0.16) => {
 }
 
 /** A star with five points, facing +z and -z. */
+const TAU = Math.PI * 2
 function star(b: Bag, x: number, y: number, z: number, r: number) {
   b.glow = 0.9
   for (let i = 0; i < 5; i++) {
@@ -412,8 +414,9 @@ export function* festive(stage: Stage) {
     }
     for (const x of [-11.6, 11.6]) wreath(b, x, 5.4, 0.9, 1.2)
   })
+  yield 'hall lights'
   // Garlands between the trusses inside.
-  for (let s = SHED.s0 + 8, i = 0; s < SHED.s1 - 16; s += 16, i++)
+  for (let s = SHED.s0 + 8, i = 0; s < SHED.s1 - 16; s += 16, i++) {
     across(stage, s, (b, far) => {
       stringLights(b, [-12.6, 8, 0], [12.6, 8, 0], {
         n: far ? 7 : 22,
@@ -423,6 +426,8 @@ export function* festive(stage: Stage) {
       })
       if (!far) wreath(b, 0, 7.4, 0, 0.8)
     })
+    if (i % 4 === 3) yield 'hall lights'
+  }
   yield 'hall lights'
   // Both rims of the flume, all the way down.
   for (let s = RUN.s0 + 20, i = 0; s < RUN.s1 - 8; s += 3, i++) {
@@ -465,33 +470,60 @@ export function* festive(stage: Stage) {
   const at = roadSite(stage, 930, -22, 17)
   stage.stand(at, sleigh, 1.25, Math.PI + 0.12)
   // The trees of the grove are dressed up too, one row more than the next.
-  TREES.forEach(({ s, lat }, i) => {
-    if (i % 2) return
+  for (const [i, { s, lat }] of TREES.entries()) {
+    if (i % 2) continue
+    const { shape, size, turn } = treeAt(i)
+    // Middle, half height and radius of each kind of crown.
+    const [mid, tall, wide] =
+      shape === 'round' ? [4.9, 2.3, 2.75] : [5.5, 2.7, 4.15]
     across(
       stage,
       s,
       (b, far) => {
-        const many = far ? 7 : 26
+        const tone = (k: number) => (i % 4 ? WARM[k % 2] : MIXED[k % 5])
+        if (shape === 'leaning') {
+          // Three strings hang below its long arm, right over the alley.
+          const [c, q] = [Math.cos(turn) * size, Math.sin(turn) * size]
+          const n = far ? 4 : 13
+          for (const [m, z0] of [-1.7, 0, 1.7].entries())
+            for (let k = 0; k < n; k++) {
+              const u = (k + 0.5) / n
+              const x = -2 + u * 7.4
+              const y = 4.1 + 2.1 * u ** 0.8 - 0.3 * Math.sin(u * 9.4) ** 2
+              const z = z0 + Math.sin(u * 5 + m) * 0.3
+              bulb(
+                b,
+                tone(k + m),
+                x * c + z * q,
+                y * size,
+                z * c - x * q,
+                far ? 0.24 : 0.13,
+              )
+            }
+          return
+        }
+        const many = far ? 9 : 38
         for (let k = 0; k < many; k++) {
           const u = (k + 0.5) / many
-          const a = u * Math.PI * 7
-          const w =
-            2.62 * Math.sqrt(Math.max(0, 1 - ((u * 0.96 - 0.3) / 0.72) ** 2))
+          const a = u * TAU * 4
+          const h = -0.5 + u * 1.38
+          const w = wide * Math.sqrt(Math.max(0, 1 - h * h)) * size
           bulb(
             b,
-            i % 4 ? WARM[k % 2] : MIXED[k % 5],
+            tone(k),
             Math.cos(a) * w,
-            1.7 + u * 4.4,
+            (mid + h * tall) * size,
             Math.sin(a) * w,
             far ? 0.24 : 0.14,
           )
         }
-        star(b, 0, 6.7, 0, 0.7)
+        star(b, 0, (mid + tall) * size + 0.75, 0, 0.7)
       },
       lat,
     )
     if (i % 4 === 0) stage.lamp(roadSite(stage, s, lat), '#ffcf5a', 7, 0.7, 3)
-  })
+    if (i % 12 === 10) yield 'grove lights'
+  }
   yield 'grove lights'
   // Candy canes along the grove, and over the hay.
   const canes: [number, number][] = []
