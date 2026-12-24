@@ -54,7 +54,7 @@ const SKILL = {
     dodge: 0.45,
     see: 9,
     shield: 0.4,
-    shy: 1,
+    shy: 0,
     sneak: 1.5,
     waste: 0.15,
     kind: 0.15,
@@ -203,6 +203,39 @@ const inDanger = (s: Space, st: BattleState, nav: Nav, i: number) => {
     : st.dark[nav.room[i]] > 0
 }
 
+/**
+ * Where to cut somebody off: a place on the road ahead of it that this driver
+ * reaches at about the same time, from round a corner if there is one. -1 if
+ * it is better simply followed.
+ */
+function ambush(
+  s: Space,
+  nav: Nav,
+  dist: ArrayLike<number>,
+  o: GpKart,
+  room: number,
+) {
+  const v = speedXZ(o)
+  if (v < 5) return -1
+  const [fx, fz] = [o.vx / v, o.vz / v]
+  const y = o.y + 0.9
+  let best = -1
+  let least = 7
+  for (let i = 0; i < nav.n; i++) {
+    if (nav.room[i] !== room || Math.abs(nav.y[i] - o.y) > 1.6) continue
+    const [dx, dz] = [nav.x[i] - o.x, nav.z[i] - o.z]
+    const d = Math.hypot(dx, dz)
+    if (d < 5 || d > 20 || dx * fx + dz * fz < 0.6 * d) continue
+    const cost = Math.abs(dist[i] - d) + d * 0.15
+    if (cost >= least) continue
+    if (sight(s, room, o.x, y, o.z, nav.x[i], y, nav.z[i], 0.4, false) < 1)
+      continue
+    least = cost
+    best = i
+  }
+  return best
+}
+
 function plan(
   s: Space,
   race: Race,
@@ -266,12 +299,14 @@ function plan(
     s.def.boxes.forEach((p, i) => {
       const n = near(nav, p.x, p.y, p.z, roomOf(s, p.x, p.z), st.pattern)
       if (n < 0 || gp.boxes[i].cool > dist[n] * 5) return
-      // Leave it to somebody who is nearer.
-      let taken = 0
+      // Rather one near somebody else: that is where something happens.
+      let lively = 0
       for (const o of gp.karts)
-        if (o !== k && !o.item && standing(race, o.seat))
-          if (Math.hypot(o.x - p.x, o.z - p.z) < 5) taken = 12
-      offer(n, 52 - dist[n] - taken)
+        if (o !== k && standing(race, o.seat)) {
+          const far = Math.hypot(o.x - p.x, o.z - p.z)
+          if (far > 5) lively = Math.max(lively, 13 - far * 0.45)
+        }
+      offer(n, 44 - dist[n] + lively)
     })
   // Everybody is after the spare balloon.
   if (st.spare.at >= 0) {
@@ -306,7 +341,9 @@ function plan(
     value -= soft
     if (o.starTicks > 40) value -= 90
     if (b.foe === o.seat) value += 6
-    offer(n, value, o.seat)
+    const cut =
+      dist[n] > 9 && (armed || hot) ? ambush(s, nav, dist, o, d.room) : -1
+    offer(cut < 0 ? n : cut, value, o.seat)
     // With the last balloon and nothing in hand, make off.
     const scary =
       o.starTicks > 40 ||
@@ -335,8 +372,22 @@ function plan(
       dist[b.roam] < 5 ||
       dist[b.roam] === Infinity ||
       rnd(3) < 0.1
-    )
+    ) {
       b.roam = Math.floor(rnd(5) * nav.n)
+      // One of a few corners: the one with somebody near it.
+      let least = Infinity
+      for (let t = 0; t < 8; t++) {
+        const i = Math.floor(rnd(60 + t) * nav.n)
+        for (const o of gp.karts) {
+          if (o === k || !standing(race, o.seat)) continue
+          if (st.drivers[o.seat].room !== nav.room[i]) continue
+          const far = Math.hypot(nav.x[i] - o.x, nav.z[i] - o.z)
+          if (dist[i] === Infinity || far >= least) continue
+          least = far
+          b.roam = i
+        }
+      }
+    }
     offer(b.roam, 12)
   }
   b.goal = goal

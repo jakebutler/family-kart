@@ -50,16 +50,7 @@ import {
   wall,
   wallLook,
 } from './fort/boxes'
-import {
-  card,
-  FOIL,
-  type P2,
-  rect,
-  ring,
-  tape,
-  upright,
-  type V3,
-} from './fort/card'
+import { card, type P2, rect, ring, tape, upright, type V3 } from './fort/card'
 import {
   BITS,
   carton,
@@ -347,7 +338,7 @@ function tunnel(b: Bag, def: ArenaDef, blk: Block, seed: number) {
   const along = ew ? 'z' : 'x'
   const [half, long] = along === 'z' ? [blk.hx, blk.hz] : [blk.hz, blk.hx]
   b.place(blk.x, 0, blk.z, along === 'z' ? 0 : Math.PI / 2)
-  const tone = ['#b9a4f0', '#f0c46a', '#8fd6c8', '#f0a0b8'][seed % 4]
+  const tone = ['#dccdff', '#ffe2a0', '#bdf3e8', '#ffcbd8'][seed % 4]
   const top = blk.y0 - 0.05
   const r = 1.1
   // Half a hoop: up one side, round the corner and to the middle.
@@ -362,7 +353,8 @@ function tunnel(b: Bag, def: ArenaDef, blk: Block, seed: number) {
       [0, top],
     ].map(([x, y]) => [x * s, y, k] as const)
   const steps = Math.round((2 * long) / 0.42)
-  b.kind = FOIL
+  // Sheets that let the light of the bulbs through: a tunnel is never dark.
+  b.kind = KIND.fabric
   for (const s of [-1, 1]) {
     let old: number[] = []
     for (let i = 0; i <= steps; i++) {
@@ -394,6 +386,17 @@ function tunnel(b: Bag, def: ArenaDef, blk: Block, seed: number) {
       full.map(([x, y, z]) => [x * 0.985, y, z] as const),
       0.075,
       8,
+    )
+  }
+  for (const s of [-1, 1]) {
+    const [x, y] = [s * (half - 0.75), top - 0.42]
+    bulbs(
+      b,
+      false,
+      [x, y, -long + 0.2],
+      [x, y, long - 0.2],
+      ['#ffd98a', '#fff4d8', '#ffb35a'],
+      seed + s,
     )
   }
 }

@@ -57,6 +57,30 @@ const TILTS = [0, 0.3, 0.56, 0.78, -0.17, -0.3]
 /** Under a roof it may only stoop. */
 const STOOPS = [0, -0.17, -0.3]
 
+/** Is there a cat flap between two places? Then the lens goes through too. */
+function flapBetween(
+  space: Space,
+  room: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+) {
+  for (const i of space.flapsIn[room]) {
+    const f = space.def.flaps[i]
+    if (f.look !== 'flap') continue
+    const [nx, nz] = [Math.sin(f.yaw), -Math.cos(f.yaw)]
+    const a = (ax - f.x) * nx + (az - f.z) * nz
+    const b = (bx - f.x) * nx + (bz - f.z) * nz
+    if (a * b >= 0) continue
+    const u = a / (a - b)
+    const across =
+      (ax + (bx - ax) * u - f.x) * -nz + (az + (bz - az) * u - f.z) * nx
+    if (Math.abs(across) < f.w / 2 - 0.2) return true
+  }
+  return false
+}
+
 /** The rim of a room seen from inside: 0 to 1 along a line. */
 export function rimSight(
   def: ArenaDef,
@@ -211,6 +235,7 @@ export function frameLens(
     ] as const
   }
   let [cx, cy, cz] = place(0)
+  const stoop = under || flapBetween(space, room, px, pz, cx, cz)
   let free = clearTo(space, room, px, py, pz, cx, cy, cz)
   const door = doorway(def, room, px, py, pz, cx, cy, cz)
   if (door && free >= door.t) {
@@ -238,7 +263,7 @@ export function frameLens(
   } else {
     let best = Infinity
     let tilt = 0
-    for (const more of intro > 0.3 ? [0] : under ? STOOPS : TILTS) {
+    for (const more of intro > 0.3 ? [0] : stoop ? STOOPS : TILTS) {
       const [x, y, z] = place(more)
       const far = Math.min(
         more ? clearTo(space, room, px, py, pz, x, y, z) : free,
@@ -283,8 +308,13 @@ export function frameLens(
     cy + Math.cos(t * 36) * shake,
     cz,
   )
+  // The steeper it looks down, the nearer to the kart, so that the kart stays
+  // well inside the picture.
   const look =
-    5.5 * (0.45 + 0.55 * part) * (1 - 0.8 * intro) * (1 - 0.3 * st.tilt)
+    5.5 *
+    (0.45 + 0.55 * part) *
+    (1 - 0.8 * intro) *
+    (1 - 0.72 * Math.max(0, st.tilt))
   cam.up.set(0, 1, 0)
   cam.lookAt(
     st.x + Math.sin(st.yaw + st.peek * 1.6) * look,

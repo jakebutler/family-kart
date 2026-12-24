@@ -46,6 +46,7 @@ export class Pops {
   private maps = [
     sticker('POP!', '#ffcf1f', '#3a1552'),
     sticker('OUT!', '#ff4a5e', '#2a0f45'),
+    sticker('BYE!', '#37b6ff', '#10265c'),
   ]
   private list = Array.from({ length: MOST }, () => {
     const mat = new T.SpriteMaterial({
@@ -69,6 +70,16 @@ export class Pops {
     one.sprite.visible = true
     one.age = 0
     one.last = b.last
+  }
+
+  /** The farewell of a kart that is taken away. */
+  bye(x: number, y: number, z: number) {
+    const one = this.list[this.next++ % MOST]
+    one.sprite.position.set(x, y, z)
+    one.sprite.material.map = this.maps[2]
+    one.sprite.visible = true
+    one.age = 0
+    one.last = true
   }
 
   update(dt: number) {

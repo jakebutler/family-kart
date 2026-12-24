@@ -52,7 +52,9 @@ import { stageOf } from './stage'
 import { Bunches } from './bunches'
 import { Mark } from './mark'
 import { Pops } from './pops'
+import { Ring } from './ring'
 import { Spare } from './spare'
+import { colorOf } from './colors'
 
 /** Ticks from the last pop until the empty kart is taken away. */
 const GONE = 84
@@ -80,6 +82,7 @@ export class BattleWorld extends GpWorld {
   declare protected pops: Pops
   declare protected mark: Mark
   declare protected spare: Spare
+  declare protected ring: Ring
   /** The last tick whose events were seen. */
   declare protected seen: number
   declare protected frames: number
@@ -210,6 +213,7 @@ export class BattleWorld extends GpWorld {
     this.pops = new Pops()
     this.mark = new Mark()
     this.spare = new Spare(def)
+    this.ring = new Ring(def)
     pen.fine = 0
     this.decals = new Decals(260)
     this.shells = new Shells(phone ? 48 : 96)
@@ -268,6 +272,7 @@ export class BattleWorld extends GpWorld {
       this.pops.root,
       this.mark.sprite,
       this.spare.root,
+      this.ring.mesh,
     )
     const { hemi, sun } = this.day
     for (const o of [this.scenery, this.around, this.sky])
@@ -334,6 +339,19 @@ export class BattleWorld extends GpWorld {
     this.seen = race.tick - 1
     this.pops.update(dt)
     this.spare.update(race, this.time, dt)
+    this.ring.update(race, this.time, dt)
+    // Whoever is out waves, and goes up in a puff.
+    for (const d of battle.drivers) {
+      const age = d.out < 0 ? -1 : race.tick - d.out
+      const was = this.parted[d.seat] ?? -1
+      this.parted[d.seat] = age
+      if (was < 0 || was > GONE - 6 || age <= GONE - 6 || age > GONE + 60)
+        continue
+      const k = race.gp.karts.find((o) => o.seat === d.seat)
+      if (!k) continue
+      this.fx.poof(k.x, k.y, k.z, colorOf((race.looks ?? crew)[d.seat]))
+      this.pops.bye(k.x, k.y + 2.1, k.z)
+    }
     for (const b of this.bunches.update(race, this.time, dt)) {
       this.pops.add(b)
       this.fx.burst(b.at.x, b.at.y, b.at.z, b.color, b.last)
@@ -578,6 +596,8 @@ export class BattleWorld extends GpWorld {
     this.served++
   }
 
+  /** Ticks since each seat went out, as of the last frame. */
+  private parted: number[] = []
   /** How wide the hole round the kart of each pane is by now, and since when. */
   private peeps: { wide: number; at: number }[] = []
   /**
@@ -757,6 +777,7 @@ export class BattleWorld extends GpWorld {
     this.pops.dispose()
     this.mark.dispose()
     this.spare.dispose()
+    this.ring.dispose()
     look.peep = false
     super.dispose()
   }

@@ -206,7 +206,7 @@ export function layFort(PLAN: string[]): ArenaDef {
     key: 'fort',
     name: 'Jojo’s Box Fort',
     tag: 'A maze with a very big cat in it',
-    pace: 0.58,
+    pace: 0.63,
     rooms: [
       room({
         id: 'fort',
@@ -227,6 +227,8 @@ export function layFort(PLAN: string[]): ArenaDef {
       { x: 36, z: -27, y: 0 },
       { x: -18, z: -27, y: 0 },
       { x: -45, z: -19, y: 0 },
+      { x: 27, z: -18, y: 0 },
+      { x: 0, z: -27, y: 0 },
     ]),
     spawns: [
       { x: -45.6, z: -24, y: 0, yaw: Math.PI },
