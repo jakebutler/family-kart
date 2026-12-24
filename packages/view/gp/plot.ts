@@ -7,7 +7,7 @@ import { Stage } from './stage'
 import { rush, type Steps } from './steps'
 import type { Act, Theme } from './theme'
 import { themeOf } from './themes'
-import { fineOf, Plot } from './scenery'
+import { fineOf, Plot } from './tiles'
 
 /** Phones draw simple shapes only, so the others need not pile up. */
 const thin = ({ caps, plot }: Stage) => caps.phone && plot.empty(false)

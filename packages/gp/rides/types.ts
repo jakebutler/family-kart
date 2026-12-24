@@ -140,11 +140,43 @@ export type GpCannon = {
   shake?: number
   /** Metres either side of the middle that karts may choose. The road's width. */
   spread?: number
-  /** Rings to fly through: share of the way, metres to the right, radius. */
-  rings?: readonly (readonly [u: number, lateral: number, r?: number])[]
+  /**
+   * Rings to fly through: share of the way, metres to the right, radius (3.4)
+   * and worth (1). Each is a surge on and a longer boost after the landing, so
+   * put a small one that is worth 3 far out beside a wide one in the middle.
+   */
+  rings?: readonly (readonly [
+    u: number,
+    lateral: number,
+    r?: number,
+    worth?: number,
+  ])[]
+  /** Things that hang or sway in the way. */
+  debris?: readonly GpDebris[]
   /** Seconds of boost after the landing, without rings. 0.9 as it comes. */
   boost?: number
   look?: string
+}
+
+/**
+ * Something to fly round. Who hits it spins, falls back and loses a ring; who
+ * just misses it is paid as for a ring.
+ */
+export type GpDebris = {
+  /** Share of the way, metres to the right, radius. */
+  u: number
+  lat: number
+  r: number
+  /** Metres that it sways to each side, once in `every` seconds (3). */
+  sway?: number
+  every?: number
+  delay?: number
+  lap0?: number
+  lap1?: number
+  look: string
+  /** What a driver reads after a near miss, and after a hit. */
+  cheer?: string
+  ouch?: string
 }
 
 export type GpRide = GpMag | GpRail | GpGravity | GpTrough | GpBall | GpCannon

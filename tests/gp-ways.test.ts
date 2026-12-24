@@ -213,6 +213,42 @@ describe('a cannon', () => {
     expect(on / 60).toBeLessThan(seconds + hold + 0.4)
   })
 
+  it('is won by rings and lost by flying into things', () => {
+    const fly = (more: Partial<GpRide>) => {
+      const t = compileTrack({
+        ...lab2Course,
+        rides: lab2Course.rides!.map((r) =>
+          r.kind === 'cannon'
+            ? ({ ...r, rings: [], debris: [], ...more } as GpRide)
+            : r,
+        ),
+      })
+      const race = startAt(t)
+      const k = race.gp!.karts[0]
+      put(t, k, SHOT.s0 - 4, 0, 20)
+      let on = 0
+      const events = drive(race, 420, { gas: true }, () => {
+        if (k.ride !== undefined) on++
+      })
+      return { on, events }
+    }
+    const plain = fly({}).on
+    const ring = fly({ rings: [[0.4, 0, 3, 3]] } as Partial<GpRide>)
+    expect(plain - ring.on).toBeGreaterThan(15)
+    expect(plain - ring.on).toBeLessThan(25)
+    const rock = { u: 0.4, r: 1.2, look: 'rock' }
+    const hit = fly({ debris: [{ ...rock, lat: 0 }] } as Partial<GpRide>)
+    expect(hit.on - plain).toBeGreaterThan(12)
+    expect(hit.events.find((e) => e.kind === 'debris')?.b).toBe(0)
+    const near = fly({ debris: [{ ...rock, lat: 2.6 }] } as Partial<GpRide>)
+    expect(near.on).toBeLessThan(plain)
+    expect(near.events.find((e) => e.kind === 'debris')?.b).toBe(-1)
+    const far = fly({ debris: [{ ...rock, lat: 5 }] } as Partial<GpRide>)
+    expect(far.on).toBe(plain)
+    const later = { ...rock, lat: 0, lap0: 2 }
+    expect(fly({ debris: [later] } as Partial<GpRide>).on).toBe(plain)
+  })
+
   it('leaves and arrives level where the course wants that', () => {
     const line = { ...shot, up: 0 } as Parameters<typeof flightHeight>[1]
     const ease = { ...line, climb: 'ease' as const }

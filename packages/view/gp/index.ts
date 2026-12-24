@@ -50,13 +50,15 @@ import { Signs } from './signs'
 import { skinsOf } from './skins'
 import { buildSky, type LapSky, SkyMix, WATER_FOG, within } from './sky'
 import { patiently, rush, type Run, type Steps, stroll } from './steps'
+import { notePipes } from './pipes'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
 import { ballHeart, buildToys } from './toys'
 import { poolAt } from './land'
 import { buildWater } from './water'
-import { fineOf, reachOf, Scenery } from './scenery'
+import { Scenery } from './scenery'
+import { fineOf, reachOf } from './tiles'
 import { clock, dropGrain, sceneryMaterial, SPARE } from './world'
 import { Clones } from './clones'
 
@@ -354,6 +356,7 @@ export class GpWorld {
       view.cheer = cheerOf(race, k.seat)
       view.glance = this.attention.of(k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface, this.track)
+      notePipes(k.seat, view)
       this.decals.owner = k.seat
       this.shadow(k)
       this.beam(k, view)
