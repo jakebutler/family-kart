@@ -15,7 +15,7 @@ const TYRE = '#262b34'
 const EYE = '#14181f'
 
 /** Large friendly eyes that look towards -z. */
-function eyes(
+export function eyes(
   b: Bag,
   x: number,
   y: number,
@@ -60,7 +60,7 @@ function eyes(
   }
 }
 
-function smile(
+export function smile(
   b: Bag,
   y: number,
   z: number,

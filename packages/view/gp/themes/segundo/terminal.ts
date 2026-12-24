@@ -1,14 +1,16 @@
 // Baggage Claim: an X-ray machine to drive through, and a round hall with two
 // belts that climb about a tower of very large suitcases.
 import { SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { at } from '../../../../gp/track'
 import { type Bag, ease, hash, ink as tint, KIND } from '../../mesh'
 import { person } from '../../people'
 import { ball, hoop, lathe, pipe } from '../../shapes'
 import type { Site, Stage } from '../../stage'
-import { between, C, type Corner, loft } from './draw'
+import { across, between, C, type Corner, loft } from './draw'
 import { FIELD } from './ground'
 import { luggage } from './luggage'
 import { FLEET, parked } from './planes'
+import { guard, halfway, IN, OUT, screens } from './scanner'
 import { otto, sticker } from './things'
 
 const TAU = Math.PI * 2
@@ -153,9 +155,9 @@ function scan(n: number) {
 }
 
 function* xray(stage: Stage) {
-  const s0 = S.hall + 3
-  const s1 = S.xray - 1
-  const half = (s: number) => between(stage, s).rightW + 1
+  const s0 = IN
+  const s1 = OUT
+  const half = (s: number) => halfway(stage, s)
   const top = 5.1
   const inside = (s: number): Corner[] => {
     const w = half(s)
@@ -178,7 +180,7 @@ function* xray(stage: Stage) {
     1,
     inside,
     (i, k) => {
-      const lit = k % 4 === 3
+      const lit = k % 6 === 1
       if (lit) return { color: '#35c8ff', glow: 1 }
       return {
         color: i === 0 || i === 12 ? '#0d1626' : '#0a111e',
@@ -209,9 +211,12 @@ function* xray(stage: Stage) {
     kind: KIND.gloss,
   }))
   // Every second ring lights the road below it.
-  for (let s = s0 + 3.5; s < s1; s += 8)
-    stage.lamp(between(stage, s), '#22c8ff', 11, 3.4, 3.6)
+  for (let s = s0 + 1.5; s < s1; s += 6)
+    stage.lamp(between(stage, s), '#22c8ff', 9, 2.6, 3.6)
   yield 'tunnel'
+  yield* screens(stage)
+  guard(stage)
+  yield 'guard'
   for (const [s, front] of [
     [s0, true],
     [s1, false],
@@ -408,9 +413,21 @@ function* middle(stage: Stage) {
       )
       b.glow = 0
     }
-    // What is on the drum behind the five: more of it, up to the roof.
-    for (let i = 0; i < (far ? 20 : 74); i++) {
-      const u = i / (far ? 20 : 74)
+    // On the very top somebody has left a clock and a flag: base camp.
+    b.kind = KIND.steel
+    b.tube('#aab4c1', 0, 18, 0, 0.12, 0, 24.4, 0, 0.1, 8)
+    b.kind = KIND.fabric
+    b.sway = 0.5
+    b.box(C.orange, 1.3, 23.6, 0, 2.5, 1.5, 0.06)
+    b.sway = 0
+    b.kind = KIND.plain
+  })
+  yield 'island'
+  // What is on the drum behind the five: more of it, up to the roof.
+  const pile = (b: Bag, far: boolean, part: number) => {
+    const count = far ? 20 : 74
+    for (let i = part; i < count; i += 4) {
+      const u = i / count
       const a = i * 2.399
       const r = (7.4 + MORE) * (1 - u) ** 0.8
       const from = b.pos.length
@@ -426,16 +443,12 @@ function* middle(stage: Stage) {
         v.set(x + vx * cs + v.z * sn, y + vy, z - vx * sn + v.z * cs)
       })
     }
-    // On the very top somebody has left a clock and a flag: base camp.
-    b.kind = KIND.steel
-    b.tube('#aab4c1', 0, 18, 0, 0.12, 0, 24.4, 0, 0.1, 8)
-    b.kind = KIND.fabric
-    b.sway = 0.5
-    b.box(C.orange, 1.3, 23.6, 0, 2.5, 1.5, 0.06)
-    b.sway = 0
     b.kind = KIND.plain
-  })
-  yield 'heap'
+  }
+  for (let part = 0; part < 4; part++) {
+    stage.stand({ ...c, yaw: 0 }, (b, far) => pile(b, far, part))
+    yield 'heap'
+  }
   for (let k = 0; k < 5; k++) {
     // Their fronts look outward, to whoever drives round them.
     const a = Math.PI * 1.02 + (k / 5) * TAU
@@ -644,6 +657,136 @@ function* sides(stage: Stage) {
   })
   yield 'shops'
 }
+
+/**
+ * Balconies along the outer belt, as high as the belt itself, full of people
+ * who have come to fetch somebody and are not sure whom.
+ */
+function* balconies(stage: Stage) {
+  const wide = 8.4
+  let i = 0
+  for (let s = S.xray + 24; s < S.carousel - 12; s += 9.6, i++) {
+    const p = between(stage, s)
+    const lat = -(p.leftW + 3.1)
+    const y = at(stage.track, s, -p.leftW).y + 0.1
+    const site = { ...across(stage, s, lat), y }
+    const tone = [C.teal, C.orange, '#7a55c4', C.blue][i % 4]
+    const n = i
+    stage.stand(
+      site,
+      (b, far) => {
+        const drop = y - FLOOR
+        b.kind = KIND.gloss
+        for (const x of [-wide / 2 + 0.5, wide / 2 - 0.5])
+          b.tube(
+            '#f7f4ec',
+            x,
+            -drop,
+            -0.6,
+            0.34,
+            x,
+            -0.3,
+            0,
+            0.24,
+            far ? 5 : 12,
+          )
+        b.box('#f7f4ec', 0, -0.2, 0, wide, 0.4, 3.6)
+        b.box(tone, 0, -0.2, 1.84, wide + 0.06, 0.5, 0.12)
+        b.kind = KIND.carpet
+        b.box('#8d3040', 0, 0.03, 0, wide - 0.2, 0.06, 3.4)
+        // A step for the short ones at the back.
+        b.box('#6b2638', 0, 0.26, -1.1, wide - 0.2, 0.5, 1.2)
+        b.kind = KIND.steel
+        b.tube(
+          '#dfe5ec',
+          -wide / 2,
+          0.98,
+          1.7,
+          0.06,
+          wide / 2,
+          0.98,
+          1.7,
+          0.06,
+          8,
+        )
+        for (let k = 0; k <= 6; k++) {
+          const x = (k / 6 - 0.5) * wide
+          b.tube('#dfe5ec', x, 0, 1.7, 0.04, x, 0.98, 1.7, 0.04, 6)
+        }
+        // Bunting along the rail.
+        b.kind = KIND.fabric
+        if (!far)
+          for (let k = 0; k < 12; k++) {
+            const x = (k / 11 - 0.5) * (wide - 0.6)
+            b.phase = k * 0.4
+            b.sway = 0.2
+            b.tri(
+              b.vert(x - 0.24, 0.92, 1.78, tint(FLAGS[(k + n) % 5])),
+              b.vert(x, 0.42, 1.78, tint(FLAGS[(k + n) % 5])),
+              b.vert(x + 0.24, 0.92, 1.78, tint(FLAGS[(k + n) % 5])),
+            )
+            b.sway = 0
+          }
+        b.kind = KIND.plain
+        const from = b.pos.length
+        luggage(b, far, n * 5 + 1, 0.55)
+        b.rework(from, (v) => v.set(v.x + 3.3, v.y + 0.06, v.z + 0.7))
+        for (let k = 0; k < 6; k++)
+          person(b, n * 31 + k * 7, {
+            x: -3.4 + k * 1.1 + (hash(n + k * 3) - 0.5) * 0.4,
+            z: 0.6 + (hash(n * 2 + k) - 0.5) * 0.5,
+            y: 0.06,
+            turn: (hash(k + n * 5) - 0.5) * 0.7,
+          })
+        for (let k = 0; k < 6; k++)
+          person(b, n * 17 + k * 5 + 3, {
+            x: -3.5 + k * 1.35,
+            z: -1.05,
+            y: 0.51,
+            turn: (hash(k * 3 + n) - 0.5) * 0.6,
+          })
+        if (far) return
+        // Balloons for whoever it is.
+        b.kind = KIND.gloss
+        for (let k = 0; k < 4; k++) {
+          const x = -3.6 + k * 0.42 + n * 0.1
+          const h = 3.1 + hash(k + n * 3) * 0.9
+          b.sway = 0.5
+          b.phase = k * 0.7 + n
+          b.tube(
+            '#ffffff',
+            -3 + n * 0.1,
+            1.3,
+            0.7,
+            0.012,
+            x,
+            h - 0.4,
+            0.7,
+            0.012,
+            3,
+          )
+          ball(
+            b,
+            FLAGS[(k + n) % 5],
+            x,
+            h,
+            0.7 + (k % 2) * 0.4,
+            0.36,
+            0.44,
+            16,
+            12,
+          )
+          b.sway = 0
+        }
+        b.kind = KIND.plain
+      },
+      1,
+      -Math.PI / 2,
+    )
+    if (i % 4 === 3) yield 'balconies'
+  }
+}
+const FLAGS = ['#ff7a2f', '#ffc42e', '#1fa7a0', '#ff6fa0', '#2f7fd0']
 
 /** Which plane stands at each gate, and at which angle from the hall. */
 const GATES = [
@@ -1020,6 +1163,7 @@ export function* terminal(stage: Stage) {
   yield* middle(stage)
   yield* divider(stage)
   yield* sides(stage)
+  yield* balconies(stage)
   yield* gates(stage)
   yield* roof(stage)
   yield* boards(stage)

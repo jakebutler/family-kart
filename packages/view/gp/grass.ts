@@ -68,8 +68,8 @@ void main() {
     q = (uNearMat * vec4(spot.xyz + vec3(0.0, 0.2, 0.0), 1.0)).xyz;
     if (inside(q)) sun *= texture(uNearMap, q);
   }
-  sun = mix(1.0, sun, uCast) * (1.0 - 0.42 * smoothstep(0.5, 0.72,
-    textureLod(uNoise, spot.xz * 0.0021 + vec2(uTime * 0.0016, uTime * 0.0007), 2.0).g) * uCast);
+  sun = mix(1.0, sun, uCast) * (1.0 - 0.52 * smoothstep(0.5, 0.68,
+    textureLod(uNoise, spot.xz * 0.0034 + vec2(uTime * 0.004, uTime * 0.0017), 2.0).g) * uCast);
   if (uOpenOn > 0.5) {
     vec2 h = textureLod(uOpen, (spot.xz - uOpenBox.xy) * uOpenBox.zw, 0.0).rg - spot.y;
     float near = max(0.0, h.x - 0.12);
@@ -83,10 +83,9 @@ void main() {
   // The same drifts of dry and lush as the ground below.
   float broad = textureLod(uNoise, spot.xz * 0.0085, 0.0).g;
   float drift = textureLod(uNoise, spot.xz * 0.037 + 0.3, 0.0).g;
-  vec3 dry = mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5));
-  vec3 base = (bloom > 0.5 ? vec3(0.03, 0.2, 0.03) : hue.rgb * dry) * 0.86;
+  vec3 base = (bloom > 0.5 ? vec3(0.03, 0.2, 0.03) : turfed(hue.rgb, broad, drift)) * 0.86;
   vec3 tip = bloom > 0.5 && up > 0.5 ? hue.rgb * 1.3
-    : mix(base * (1.35 + 0.5 * fract(dice * 9.7)), uTip, bloom > 0.5 ? 0.1 : 0.16 + 0.16 * fract(dice * 23.0));
+    : mix(base * (1.3 + 0.45 * fract(dice * 9.7)), uTip, bloom > 0.5 ? 0.1 : 0.1 + 0.12 * fract(dice * 23.0));
   if (uFrost > 0.0) {
     float patchy = textureLod(uNoise, spot.xz * 0.023 + 0.2, 0.0).g * 0.6 + dice * 0.35;
     float white = frostOn(1.0, patchy);
