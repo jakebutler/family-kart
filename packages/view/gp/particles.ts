@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leanPlace, leanWay } from './lean'
 import { lit, litDefines, LIT_PARS, look } from './light'
 import { clock } from './world'
 
@@ -378,8 +379,10 @@ export class Particles {
     this.until = Math.max(this.until, now + life)
     const c = colorOf(q.color)
     const [from, way, body, hue, mark] = this.lists
-    from.setXYZW(i, x, y, z, now)
-    way.setXYZW(i, vx, vy, vz, life)
+    const at = leanPlace(x, y, z)
+    from.setXYZW(i, at.x, at.y, at.z, now)
+    const v = leanWay(vx, vy, vz)
+    way.setXYZW(i, v.x, v.y, v.z, life)
     // Drops are small, however much water there is.
     const size = q.kind === MOTE.drop ? Math.min(0.14, q.size) : q.size
     body.setXYZW(i, size * scale, q.grow ?? 0, q.fall ?? 0, q.drag ?? 1.5)

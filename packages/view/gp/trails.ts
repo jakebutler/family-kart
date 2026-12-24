@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leanPlace, leanWay } from './lean'
 import { lit, litDefines, LIT_PARS } from './light'
 import { glowing } from './particles'
 import { clock } from './world'
@@ -22,6 +23,7 @@ attribute vec4 a;
 attribute vec4 b;
 attribute vec4 hue;
 attribute vec4 more;
+attribute vec3 rise;
 uniform float uNow, uTime;
 uniform vec3 uSky;
 uniform sampler2D uNoise;
@@ -33,7 +35,7 @@ varying vec4 vPlace;
 ${LIT_PARS}
 void main() {
   // a, b: both ends and when each was made. hue: colour and strength.
-  // more: kind, half width, metres so far, metres of this piece.
+  // more: kind, half width, metres so far, metres of this piece. rise: up.
   float kind = more.x;
   float back = position.y;
   vec3 at = mix(a.xyz, b.xyz, back);
@@ -42,7 +44,7 @@ void main() {
   if (uNow - a.w >= span) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 along = normalize(b.xyz - a.xyz + vec3(0.0, 0.0, 1e-4));
   vec3 to = cameraPosition - at;
-  vec3 up = kind > 1.5 && kind < 2.5 ? normalize(to) : vec3(0.0, 1.0, 0.0);
+  vec3 up = kind > 1.5 && kind < 2.5 ? normalize(to) : rise;
   vec3 side = normalize(cross(along, up));
   float wide = more.y;
   if (kind > 2.5) wide *= 1.0 + 3.4 * sqrt(clamp(u, 0.0, 1.0));
@@ -113,6 +115,7 @@ export class Trails {
   readonly mesh: T.Mesh
   private geo = new T.InstancedBufferGeometry()
   private lists: T.InstancedBufferAttribute[]
+  private rise: T.InstancedBufferAttribute
   private now = { value: 0 }
   private last = new Map<string, Last>()
   private head = 0
@@ -133,6 +136,9 @@ export class Trails {
       this.geo.setAttribute(name, list)
       return list
     })
+    this.rise = new T.InstancedBufferAttribute(new Float32Array(max * 3), 3)
+    this.rise.setUsage(T.DynamicDrawUsage)
+    this.geo.setAttribute('rise', this.rise)
     this.geo.instanceCount = 0
     const mat = new T.ShaderMaterial({
       vertexShader: VERTEX,
@@ -171,6 +177,7 @@ export class Trails {
     alpha: number,
   ) {
     const now = this.now.value
+    ;({ x, y, z } = leanPlace(x, y, z))
     const old = this.last.get(name)
     if (!old || now - old.now > 0.25) {
       this.last.set(name, { x, y, z, now, far: Math.random() * 9 })
@@ -193,6 +200,8 @@ export class Trails {
     b.setXYZW(i, old.x, old.y, old.z, old.now)
     hue.setXYZW(i, c.r, c.g, c.b, alpha)
     more.setXYZW(i, kind, wide, old.far + long, -long)
+    const up = leanWay(0, 1, 0)
+    this.rise.setXYZ(i, up.x, up.y, up.z)
     Object.assign(old, { x, y, z, now, far: old.far + long })
   }
 
@@ -210,12 +219,13 @@ export class Trails {
   update(dt: number) {
     const { head, sent, top, max } = this
     if (head !== sent)
-      for (const a of this.lists) {
+      for (const a of [...this.lists, this.rise]) {
+        const k = a.itemSize
         a.clearUpdateRanges()
-        if (head > sent) a.addUpdateRange(sent * 4, (head - sent) * 4)
+        if (head > sent) a.addUpdateRange(sent * k, (head - sent) * k)
         else {
-          a.addUpdateRange(sent * 4, (max - sent) * 4)
-          a.addUpdateRange(0, head * 4)
+          a.addUpdateRange(sent * k, (max - sent) * k)
+          a.addUpdateRange(0, head * k)
         }
         a.needsUpdate = true
       }

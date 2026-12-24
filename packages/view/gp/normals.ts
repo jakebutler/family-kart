@@ -60,7 +60,8 @@ export function grainOf(
   return 1 + Math.round((126 * a) / Math.PI)
 }
 
-class Grid {
+/** Numbers places from 0, each different one once. */
+export class Grid {
   private slots: Int32Array
   private mask: number
   private keys: Int32Array

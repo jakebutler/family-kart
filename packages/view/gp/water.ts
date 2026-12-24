@@ -5,7 +5,6 @@ import { poolAt, reach } from './land'
 import { lit, litDefines, LIT_PARS, SEEN } from './light'
 import { SKIN_PARS, skinAt } from './skins'
 import { clamp, hash } from './mesh'
-import type { Sight } from './sight'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
 import { clock, Pieces, ROUND_FOG } from './world'
@@ -355,7 +354,7 @@ const spot = (p: GpSample, lat: number) => ({
   z: p.z - p.nz * lat,
 })
 
-export function buildWater(stage: Stage, theme: Theme, sight?: Sight) {
+export function buildWater(stage: Stage, theme: Theme) {
   const { track } = stage
   const own = theme.water
   const sheet = new Sheet()
@@ -511,14 +510,14 @@ export function buildWater(stage: Stage, theme: Theme, sight?: Sight) {
       uBasin: { value: new T.Color(theme.water?.basin ?? '#04394f') },
     },
   })
-  const pieces = new Pieces(geo, mat, sheet.marks, sight)
+  const pieces = new Pieces(geo, mat, sheet.marks)
   pieces.mesh.renderOrder = 1
   return {
     pieces,
     mesh: pieces.mesh,
-    view(cam: T.PerspectiveCamera, fogFar: number, under: number, bin: number) {
+    view(cam: T.PerspectiveCamera, fogFar: number, under: number) {
       mat.uniforms.uUnder.value = under
-      pieces.view(cam, fogFar, bin)
+      pieces.view(cam, fogFar)
     },
     tint(sun: T.Color) {
       mat.uniforms.uSunTint.value.copy(sun)

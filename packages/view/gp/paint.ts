@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { CALMED, LIT_PARS } from './light'
+import { CLONE_FADE } from './clones'
+import { CALMED, LIT_PARS, PEEP_PARS } from './light'
 import { hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG } from './mesh'
 import { SKIN_PARS, skinAt, type SkinName } from './skins'
 import type { Steps } from './steps'
@@ -164,7 +165,7 @@ export function* relief(): Steps<T.DataTexture> {
 }
 
 /** `motion` moves `transformed`, reads `vFx`, and sets `vPlace`. */
-export const RICH_VERTEX = (motion: string) => `
+export const RICH_VERTEX = (motion: string, head = '') => `
 attribute vec4 fx;
 attribute vec4 turned;
 attribute vec3 color;
@@ -175,6 +176,7 @@ varying vec4 vFacing;
 varying vec4 vFx;
 varying vec3 vPaint;
 varying vec2 vLane;
+${head}
 void main() {
   vec3 transformed = position;
   vFacing = turned;
@@ -246,6 +248,7 @@ varying mat3 vTurn;
 #include <common>
 ${LIT_PARS}
 ${CALMED}
+${PEEP_PARS}
 ${WAY_PARS}
 ${SKIN_PARS}
 ${TABLES}
@@ -328,14 +331,26 @@ vec3 roomAt(vec2 q, vec3 view, vec3 t, vec3 b, vec3 n, float die, vec3 hue, out 
 export const RICH = `
 ${HEAD}
 ${ROOM}
+#ifdef CLONED
+varying float vFade;
+#endif
 void main() {
+${CLONE_FADE}
+#ifdef PEEP
+  peep(vPlace, normalize(vFacing.xyz).y);
+#endif
   float kind = floor(vFx.z * ${KINDS}.0 + 0.5);
   int id = int(kind);
   vec3 view = cameraPosition - vPlace;
   float eye = length(view);
   view /= eye;
   vec3 facing = normalize(vFacing.xyz);
+#ifdef CLONED
+  // Leaves take the light of the crown they are part of, on both sides.
+  if (!gl_FrontFacing && !${IS('foliage')}) facing = -facing;
+#else
   if (!gl_FrontFacing) facing = -facing;
+#endif
   float grainy = floor(vFacing.w * 127.0 + 0.5);
 #ifdef RIGGED
   // Patterns lie on it as it was built.

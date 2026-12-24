@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { LEAN, leanPlace, leanTurn } from './lean'
 import { lit, litDefines, LIT_PARS, look } from './light'
 import { glowing } from './particles'
 import { clock, tagged, UNTAG } from './world'
@@ -23,7 +24,7 @@ const VERTEX = `
 attribute vec4 spot;
 attribute vec4 size;
 attribute vec4 tone;
-attribute float lean;
+attribute vec4 lean;
 uniform float uTime;
 uniform vec3 uSky;
 uniform vec4 uHide;
@@ -38,6 +39,7 @@ varying vec3 vHaze;
 varying vec3 vClear;
 #include <common>
 ${LIT_PARS}
+${LEAN}
 void main() {
   // spot: centre and yaw. size: x, y, z and kind. tone: colour and strength.${UNTAG('size.w')}
   float a = position.x * 6.2831853;
@@ -88,16 +90,8 @@ void main() {
   vKind = kind;
   p *= size.xyz;
   float s = sin(spot.w), c = cos(spot.w);
-  p = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
-  n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
-  if (lean != 0.0) {
-    // Nose up or down, about the axis across.
-    vec3 k = vec3(c, 0.0, s);
-    float q = sin(lean), w = cos(lean);
-    p = p * w + cross(k, p) * q + k * dot(k, p) * (1.0 - w);
-    n = n * w + cross(k, n) * q + k * dot(k, n) * (1.0 - w);
-  }
-  p += spot.xyz;
+  p = leant(lean, vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c)) + spot.xyz;
+  n = leant(lean, vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c));
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
   vRay = p - cameraPosition;
@@ -208,6 +202,10 @@ void main() {
   gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - glow));
 }`
 
+const turned = new T.Quaternion()
+const tipped = new T.Quaternion()
+const across = new T.Vector3()
+
 /** See-through shapes with moving light, all in one draw. */
 export class Shells {
   readonly mesh: T.Mesh
@@ -243,12 +241,11 @@ export class Shells {
     this.spot = make()
     this.size = make()
     this.tone = make()
-    this.lean = new T.InstancedBufferAttribute(new Float32Array(max), 1)
-    this.lean.setUsage(T.DynamicDrawUsage)
-    this.geo.setAttribute('lean', this.lean)
+    this.lean = make()
     this.geo.setAttribute('spot', this.spot)
     this.geo.setAttribute('size', this.size)
     this.geo.setAttribute('tone', this.tone)
+    this.geo.setAttribute('lean', this.lean)
     const mat = new T.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -286,15 +283,21 @@ export class Shells {
     sz: number,
     color: string,
     alpha = 1,
-    /** Radians that the shape tips forward. */
-    lean = 0,
+    /** Radians that it is tipped nose up. */
+    tip = 0,
   ) {
     if (this.n >= this.max || alpha <= 0) return
     const c = this.color.set(color)
-    this.spot.setXYZW(this.n, x, y, z, yaw)
+    const at = leanPlace(x, y, z)
+    this.spot.setXYZW(this.n, at.x, at.y, at.z, yaw)
+    const q = turned.copy(leanTurn())
+    if (tip) {
+      across.set(Math.cos(yaw), 0, Math.sin(yaw))
+      q.multiply(tipped.setFromAxisAngle(across, tip))
+    }
+    this.lean.setXYZW(this.n, q.x, q.y, q.z, q.w)
     this.size.setXYZW(this.n, sx, sy, sz, tagged(kind, this.owner))
     this.tone.setXYZW(this.n, c.r, c.g, c.b, alpha)
-    this.lean.setX(this.n, lean)
     this.n++
   }
 

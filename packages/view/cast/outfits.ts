@@ -318,7 +318,7 @@ export const WARDROBE: Wear[][] = [
       arms: { sleeve: '#d8a067' },
       shirt: () => '#d8a067',
       dress(f) {
-        shades(f, 0.215, 0.05, -0.44, '#ff4f8b', '#5b2140', 0.165)
+        shades(f, 0.205, 0.0, -0.475, '#ff4f8b', '#4a1230', 0.165)
       },
     },
     {
@@ -326,7 +326,7 @@ export const WARDROBE: Wear[][] = [
       shirt: () => '#d8a067',
       dress(f) {
         straw(f, '#35c9c4', (c) => blossom(c, 0.3, 0.13, -0.3, 0.13))
-        shades(f, 0.215, 0.05, -0.44, '#35c9c4', '#1d3f55', 0.165)
+        shades(f, 0.205, 0.0, -0.475, '#35c9c4', '#0f2f45', 0.165)
         lei(f, ['#ff5fa2', '#ffffff', '#ffb52e'], 1.05)
       },
     },

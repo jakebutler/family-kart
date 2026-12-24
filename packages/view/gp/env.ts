@@ -111,9 +111,16 @@ export class Surroundings {
     track: GpTrack,
     readonly size: number,
     underwater: (s: number, y: number) => boolean,
+    /** Places of its own instead, for an arena: ask for them by their number. */
+    spots?: readonly T.Vector3[],
   ) {
-    this.lap = track.lapLength
-    const n = Math.max(3, Math.min(MOST, Math.round(this.lap / EVERY)))
+    this.lap = spots ? spots.length : track.lapLength
+    spots?.forEach((pos, s) =>
+      this.places.push({ s, pos, under: false, to: null, age: 0 }),
+    )
+    const n = spots
+      ? 0
+      : Math.max(3, Math.min(MOST, Math.round(this.lap / EVERY)))
     for (let i = 0; i < n; i++) {
       const s = (i / n) * this.lap
       const p = at(track, s, 0)

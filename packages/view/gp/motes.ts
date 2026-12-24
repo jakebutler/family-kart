@@ -151,4 +151,10 @@ export const FLASH: MoteSpec = {
   life: 0.16,
   alpha: 0.7,
 }
+export const JUICE: MoteSpec = {
+  ...SPRAY,
+  color: '#ffb23a',
+  size: 0.12,
+  alpha: 0.95,
+}
 export const NIBBLE: MoteSpec = { ...SPARKS[2], size: 0.09, life: 0.2 }

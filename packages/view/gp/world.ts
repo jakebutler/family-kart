@@ -1,26 +1,12 @@
 import * as T from 'three'
-import type { GpTrack } from '../../gp/types'
-import { Lamps } from './lamps'
-import { lit, litDefines, litKey, LIT_PARS, look } from './light'
-import {
-  Bag,
-  clamp,
-  geometrySteps,
-  hash2,
-  KIND,
-  kindOf,
-  KINDS,
-  LANE_ACROSS,
-  LANE_ALONG,
-  ROLLING,
-} from './mesh'
+import { CLONE_FADE, CLONE_PARS } from './clones'
+import { lit, litDefines, litKey, LIT_PARS, look, PEEP_PARS } from './light'
+import { clamp, hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG } from './mesh'
 import { relief, RICH, RICH_VERTEX } from './paint'
-import { type CourseSight, readSight, type Sight } from './sight'
-import { readShown } from './shown'
-import { rush, type Run, type Steps } from './steps'
+import { rush, type Steps } from './steps'
 import { WAY_PARS } from './way'
 
-const CHUNK = 40
+export { calmed, Pieces, Plot, Scenery, type Turf } from './scenery'
 
 /** Lists of what to draw: one for each pane, then these. */
 export const SPARE = 4
@@ -109,13 +95,30 @@ varying vec3 vPlace;
 varying vec3 vFacing;
 varying vec4 vFx;
 varying vec2 vLane;
+#ifdef CLONED
+varying float vFade;
+${CLONE_PARS}
+#endif
 #include <common>`
+
+/** Puts a clone in its place, once everything has been read. */
+const CLONING = (paint: string, facing: string) => `
+#ifdef CLONED
+transformed = cloneAt(position);
+${facing} = cloneTurn(normal.xyz);
+${paint} *= cloneHue();
+vFade = grow.w;
+vFx.x = 0.0;
+vFx.y = fract(fx.y + spot.w);
+vLane = vec2(0.0);
+#endif`
 
 const MOVE = `
 vec3 transformed = position;
 vFacing = normal;
 vFx = fx;
 vLane = lane / vec2(${LANE_ACROSS}.0, ${LANE_ALONG}.0);
+${CLONING('vColor', 'vFacing')}
 ${MOTION}`
 
 // Fog by true distance, so that far stretches can be dropped without a pop.
@@ -145,12 +148,16 @@ uniform sampler2D uNoise;
 varying vec3 vPlace;
 varying vec3 vFacing;
 varying vec4 vFx;
+#ifdef CLONED
+varying float vFade;
+#endif
 float roadness = 0.0;
 vec3 glowing = vec3(0.0);
 vec3 facing = vec3(0.0, 1.0, 0.0);
 #include <common>
 ${LIT_PARS}
-${WAY_PARS}`
+${WAY_PARS}
+${PEEP_PARS}`
 
 /** What phones show for the newer kinds, from 16 on. */
 const PLAINER = [
@@ -251,39 +258,56 @@ if (uRain * roadness > 0.0) {
 }
 #include <opaque_fragment>`
 
+const PEEP = `
+#include <clipping_planes_fragment>
+#ifdef PEEP
+peep(vPlace, normalize(vFacing).y);
+#endif`
+
 /**
  * One material for all scenery. Vertex data says what it looks like. The fine
  * one does all of its own light: see paint.ts and light.ts.
  */
-export function sceneryMaterial(both = false): T.Material {
+export function sceneryMaterial(
+  both = false,
+  /** For `Clones`, and for those that change from one level to the next. */
+  clones: 'CLONED' | 'CLONE_FADING' | null = null,
+): T.Material {
   clock.uNoise.value ??= rush(grain())
   const side = both ? T.DoubleSide : T.FrontSide
+  const defines: Record<string, unknown> = { ...litDefines() }
+  if (clones) defines.CLONED = defines[clones] = 1
   if (look.fine) {
     lit.uRelief.value ??= rush(relief())
     return new T.ShaderMaterial({
-      vertexShader: RICH_VERTEX(MOTION),
+      vertexShader: RICH_VERTEX(
+        CLONING('vPaint', 'vFacing.xyz') + MOTION,
+        `#ifdef CLONED\nvarying float vFade;\n${CLONE_PARS}\n#endif`,
+      ),
       fragmentShader: RICH,
-      defines: litDefines(),
+      defines,
       uniforms: { ...clock, ...lit },
       side,
     })
   }
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side })
-  Object.assign(mat, { defines: litDefines() })
+  Object.assign(mat, { defines })
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, clock, lit)
-    shader.vertexShader = shader.vertexShader
+    // Scenery is drawn in stretches, not in batches: see scenery.ts.
+    shader.vertexShader = `#undef USE_BATCHING\n${shader.vertexShader}`
       .replace('#include <common>', VERTEX)
       .replace('#include <begin_vertex>', MOVE)
       .replace('#include <fog_vertex>', ROUND_FOG)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', FRAGMENT)
-      .replace('#include <color_fragment>', TINT)
+      .replace('#include <clipping_planes_fragment>', PEEP)
+      .replace('#include <color_fragment>', CLONE_FADE + TINT)
       .replace('#include <emissivemap_fragment>', LIGHT)
       .replace('#include <aomap_fragment>', DIM)
       .replace('#include <opaque_fragment>', GLOSS)
   }
-  mat.customProgramCacheKey = () => 'gp-scenery' + litKey()
+  mat.customProgramCacheKey = () => 'gp-scenery' + litKey() + clones
   return mat
 }
 
@@ -296,524 +320,10 @@ export function dropGrain() {
   lit.uWay.value = null
 }
 
-type Chunk = {
-  /** First index of its full shapes, and the one after the last. */
-  near: [number, number]
-  far: [number, number]
-  box: T.Box3
-  ball: T.Sphere
-  /** Points along its road. */
-  spine: T.Vector3[]
-}
-
-export type Turf = {
-  /** 1 is a lush meadow, 0 is none. */
-  density: number
-  height: number
-  /** Colour that blades fade to: straw, frost or fresh green. */
-  tip: string
-  flowers: string[]
-  /** Lawns cut so short that no blade shows, such as a soccer field. */
-  bare?(x: number, z: number): boolean
-}
-
-/**
- * Lets the colours of open ground run into each other. Corners that stand in
- * one place share theirs, whichever stretch drew them.
- */
-export function* calmed(geo: T.BufferGeometry): Steps<void> {
-  const pos = geo.getAttribute('position').array
-  const fx = geo.getAttribute('fx').array
-  const list = geo.index!.array
-  const n = pos.length / 3
-  const col = geo.getAttribute('color').array
-  const spots = new Map<string, number>()
-  const which = new Int32Array(n).fill(-1)
-  const sums: number[] = []
-  const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
-  const kind = (v: number) => kindOf(fx[v * 4 + 2])
-  const rolls = (v: number) => fx[v * 4] === 0 && ROLLING.includes(kind(v))
-  const cliff = (v: number) => fx[v * 4] === 0 && kind(v) === KIND.rock
-  for (let i = 0; i < list.length; i += 3) {
-    if (i % 60_000 === 0) yield 'calm ground'
-    const rock = cliff(list[i])
-    if (!rock && !rolls(list[i])) continue
-    a.fromArray(pos, list[i] * 3)
-    b.fromArray(pos, list[i + 1] * 3).sub(a)
-    c.fromArray(pos, list[i + 2] * 3).sub(a)
-    const face = b.cross(c)
-    // Banks and hills roll. A lump or a cut face does not.
-    if (rock ? face.y > 0.85 * face.length() : face.y < 0.42 * face.length())
-      continue
-    if (face.lengthSq() < 0.09) continue
-    for (let k = 0; k < 3; k++) {
-      const v = list[i + k]
-      const key = `${rock ? 'r' : 'g'}${Math.round(pos[v * 3] * 20)},${Math.round(pos[v * 3 + 1] * 10)},${Math.round(pos[v * 3 + 2] * 20)}`
-      let at = spots.get(key)
-      if (at === undefined) {
-        spots.set(key, (at = sums.length))
-        sums.push(0, 0, 0, 0)
-      }
-      which[v] = at
-      const size = Math.sqrt(face.length())
-      for (let c = 0; c < 3; c++) sums[at + c] += col[v * 3 + c] * size
-      sums[at + 3] += size
-    }
-  }
-  for (let v = 0; v < n; v++) {
-    if (which[v] < 0) continue
-    const share = cliff(v) ? 0.75 : 0.85
-    for (let c = 0; c < 3; c++) {
-      const even = sums[which[v] + c] / sums[which[v] + 3]
-      col[v * 3 + c] += (even - col[v * 3 + c]) * share
-    }
-  }
-}
-
-/** Scenery in the making: one near and one far bag for every 40 m of course. */
-export class Plot {
-  readonly near: Bag[]
-  readonly far: Bag[]
-  /** Grass and flowers that stand on the meadows near the road. */
-  readonly turf: Turf = {
-    density: 1,
-    height: 1,
-    tip: '#b4dc58',
-    flowers: ['#ffffff', '#ffe25a', '#ff9ecb'],
-  }
-  private n: number
-
-  constructor(
-    readonly track: GpTrack,
-    /** Lights for the night. See `Lamps.add`. */
-    readonly lamps = new Lamps(),
-  ) {
-    this.n = Math.ceil(track.lapLength / CHUNK)
-    this.near = Array.from({ length: this.n }, () => new Bag())
-    this.far = Array.from({ length: this.n }, () => new Bag())
-  }
-
-  private index(s: number) {
-    const lap = this.n * CHUNK
-    return Math.floor((((s % lap) + lap) % lap) / CHUNK) % this.n
-  }
-
-  /** The bags of the stretch that holds station `s`: near, then far. */
-  at(s: number): [Bag, Bag] {
-    const i = this.index(s)
-    return [this.near[i], this.far[i]]
-  }
-
-  /**
-   * Forgets the shapes once they are on their way to the graphics chip: they
-   * take a hundred megabytes. `far` false keeps the simple ones.
-   */
-  empty(far = true) {
-    for (const b of this.near) b.empty()
-    if (far) for (const b of this.far) b.empty()
-  }
-
-  /** Draws the same shape into both. */
-  both(s: number, draw: (b: Bag) => void) {
-    for (const b of this.at(s)) draw(b)
-  }
-}
-
-const frustum = new T.Frustum()
-const matrix = new T.Matrix4()
-
-/** Neighbouring triangles that face one way, drawn or left out together. */
-export type Part = {
-  start: number
-  end: number
-  ball: T.Sphere
-  box: T.Box3
-  /** Mean direction it faces, and the sine of the widest angle from that. */
-  face: T.Vector3
-  spread: number
-}
-
-/** Most triangles in a part, and the most metres it may span. */
-const PART_TRIS = 24
-const PART_SPAN = 20
-/** Metres between the lines that sort triangles by place. */
-const TILE = 14
-
-/** Up, down or one of four sides. */
-function facing(x: number, y: number, z: number) {
-  const steep = Math.hypot(x, y, z) * 0.75
-  if (y > steep) return 0
-  if (y < -steep) return 1
-  return Math.abs(x) > Math.abs(z) ? (x > 0 ? 2 : 3) : z > 0 ? 4 : 5
-}
-
-/**
- * Sorts a stretch of index by size, place and facing, then cuts it up. When
- * `shown` is given, triangles that it leaves out go last and to no part.
- * Returns where those start.
- */
-function cut(
-  geo: T.BufferGeometry,
-  from: number,
-  to: number,
-  out: Part[],
-  shown: Uint8Array | null,
-) {
-  const pos = geo.getAttribute('position').array
-  const list = geo.index!.array
-  const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
-  const box = new T.Box3()
-  const size = new T.Vector3()
-  const read = (i: number) => {
-    a.fromArray(pos, list[i] * 3)
-    b.fromArray(pos, list[i + 1] * 3)
-    c.fromArray(pos, list[i + 2] * 3)
-  }
-  const tile = (u: number) => Math.floor(u / 3 / TILE) + 32
-  const keys: [key: number, i: number][] = []
-  for (let i = from; i < to; i += 3) {
-    read(i)
-    box.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c)
-    box.getSize(size)
-    let key = Math.max(size.x, size.y, size.z) > TILE ? 1 : 0
-    key = key * 128 + tile(a.x + b.x + c.x)
-    key = key * 128 + tile(a.z + b.z + c.z)
-    key = key * 128 + tile(a.y + b.y + c.y)
-    const n = c.sub(a).cross(b.sub(a)).negate()
-    keys.push([key * 8 + facing(n.x, n.y, n.z), i])
-  }
-  keys.sort((p, q) => p[0] - q[0] || p[1] - q[1])
-  if (shown) {
-    const kept = keys.filter((_, n) => shown[from / 3 + n])
-    const rest = keys.filter((_, n) => !shown[from / 3 + n])
-    keys.splice(0, keys.length, ...kept, ...rest)
-    to = from + kept.length * 3
-  }
-  const copy = list.slice(from, from + keys.length * 3)
-  keys.forEach(([, i], n) => {
-    for (let k = 0; k < 3; k++) list[from + n * 3 + k] = copy[i - from + k]
-  })
-
-  let start = from
-  const grown = new T.Box3()
-  const normal = (i: number, out: T.Vector3) => {
-    read(i)
-    return out.crossVectors(b.sub(a), c.sub(a)).normalize()
-  }
-  const close = (end: number) => {
-    // Leaves sway and fans jump.
-    const room = box.clone().expandByScalar(0.6)
-    const face = new T.Vector3()
-    const n = new T.Vector3()
-    for (let i = start; i < end; i += 3) face.add(normal(i, n))
-    face.normalize()
-    let least = 1
-    for (let i = start; i < end; i += 3)
-      if (normal(i, n).lengthSq() > 0.5) least = Math.min(least, n.dot(face))
-    out.push({
-      start,
-      end,
-      ball: room.getBoundingSphere(new T.Sphere()),
-      box: room,
-      face,
-      // Leaves turn a little in the wind.
-      spread: least > 0.1 ? Math.min(1, Math.sqrt(1 - least * least) + 0.1) : 2,
-    })
-    start = end
-    box.makeEmpty()
-  }
-  box.makeEmpty()
-  for (let i = from; i < to; i += 3) {
-    read(i)
-    grown.copy(box).expandByPoint(a).expandByPoint(b).expandByPoint(c)
-    if (
-      i > start &&
-      (i - start >= PART_TRIS * 3 ||
-        keys[(i - from) / 3][0] % 8 !== keys[(start - from) / 3][0] % 8 ||
-        grown.getSize(size).length() > PART_SPAN)
-    ) {
-      close(i)
-      read(i)
-    }
-    box.expandByPoint(a).expandByPoint(b).expandByPoint(c)
-  }
-  if (to > start) close(to)
-  return to
-}
-
-/**
- * All static scenery in one mesh. For each camera it gathers what to draw into
- * one call. On the course, `sight` says which parts can be seen from where, and
- * those are drawn in full. Elsewhere distant stretches use simpler shapes.
- */
-export class Scenery {
-  mesh!: T.Mesh
-  /** Full-detail scenery in small parts. */
-  readonly parts: Part[] = []
-  /** Triangles that no driver can see, but that still cast shadows. */
-  private unseen: Pick<Part, 'start' | 'end' | 'ball'>[] = []
-  /** Every triangle there is, near shapes first. */
-  source!: Uint16Array | Uint32Array
-  readonly chunks: Chunk[] = []
-  private seen: Uint16Array[] | null = null
-  /** One index per pane, so that no pane waits for another's draw. */
-  private panes: T.BufferGeometry[] = []
-  private base!: T.BufferGeometry
-  private most = 0
-  private fill = 0
-  private into!: Uint16Array | Uint32Array
-
-  constructor(
-    plot: Plot,
-    /** Metres within which a stretch is drawn in full. */
-    readonly detail: number,
-    phone: boolean,
-    sight?: Pick<CourseSight, 'shown'> & Partial<CourseSight>,
-    run: Run = rush,
-  ) {
-    run(this.raise(plot, phone, sight))
-  }
-
-  private *raise(
-    plot: Plot,
-    phone: boolean,
-    sight?: Pick<CourseSight, 'shown'> & Partial<CourseSight>,
-  ): Steps<void> {
-    const near = phone ? plot.far : plot.near
-    const geo = yield* geometrySteps(
-      phone ? plot.far : [...plot.near, ...plot.far],
-    )
-    this.base = geo
-    yield 'merge'
-    yield* calmed(geo)
-    this.source = geo.index!.array as Uint16Array | Uint32Array
-    const p = geo.getAttribute('position')
-    const index = geo.index!
-    let at = 0
-    const range = (b: Bag): [number, number] => {
-      const r: [number, number] = [at, at + b.idx.length]
-      at += b.idx.length
-      return r
-    }
-    const v = new T.Vector3()
-    const count = near.reduce((n, b) => n + b.idx.length / 3, 0)
-    const shown = readShown(sight?.shown, [count], count)
-    for (const b of near) {
-      const r = range(b)
-      const box = new T.Box3()
-      for (let i = r[0]; i < r[1]; i++)
-        box.expandByPoint(v.fromBufferAttribute(p, index.getX(i)))
-      const ball = box.getBoundingSphere(new T.Sphere())
-      const { samples } = plot.track
-      const first = (this.chunks.length * CHUNK) / 2
-      const spine = [0, 4, 8, 12, 16, 20].map((i) => {
-        const q = samples[(first + i) % samples.length]
-        return new T.Vector3(q.x, q.y, q.z)
-      })
-      this.chunks.push({ near: r, far: r, box, ball, spine })
-      if (!phone) {
-        const start = cut(geo, r[0], r[1], this.parts, shown)
-        if (start < r[1]) this.unseen.push({ start, end: r[1], ball })
-      }
-      yield 'cut'
-    }
-    this.most = at
-    geo.setDrawRange(0, at)
-    if (!phone) plot.far.forEach((b, i) => (this.chunks[i].far = range(b)))
-    plot.empty()
-    // A phone is short of memory, and builds all again if the chip forgets.
-    if (phone)
-      for (const a of Object.values(geo.attributes))
-        (a as T.BufferAttribute).onUpload(function (this: T.BufferAttribute) {
-          this.array = new Float32Array(0)
-        })
-    // Three would measure every point again, once for each pane.
-    const all = new T.Box3()
-    for (const c of this.chunks) all.union(c.box)
-    geo.boundingSphere = all.getBoundingSphere(new T.Sphere())
-    if (!phone && sight?.land) this.seen = readSight(sight.land, this.parts)
-    yield 'sight'
-    clock.uNoise.value ??= yield* grain()
-    yield 'grain'
-    if (look.fine) lit.uRelief.value ??= yield* relief()
-    yield 'relief'
-    this.mesh = new T.Mesh(this.pane(0), sceneryMaterial())
-    this.mesh.frustumCulled = false
-    this.mesh.matrixAutoUpdate = false
-  }
-
-  /** All of it at full detail, for shadows and for whatever grows on it. */
-  get solid() {
-    return this.base
-  }
-
-  /** Is there a list of what can be seen that fits this scenery? */
-  get sighted() {
-    return !!this.seen
-  }
-
-  private pane(i: number) {
-    const old = this.panes[i]
-    if (old) return old
-    const geo = new T.BufferGeometry()
-    for (const [name, a] of Object.entries(this.base.attributes))
-      geo.setAttribute(name, a)
-    const Kind = this.source instanceof Uint32Array ? Uint32Array : Uint16Array
-    const index = new T.BufferAttribute(new Kind(this.most), 1)
-    index.setUsage(T.DynamicDrawUsage)
-    geo.setIndex(index)
-    geo.boundingSphere = this.base.boundingSphere
-    return (this.panes[i] = geo)
-  }
-
-  private add(start: number, end: number) {
-    const { source, into } = this
-    let k = this.fill
-    for (let i = start; i < end; i++) into[k++] = source[i]
-    this.fill = k
-  }
-
-  /**
-   * Chooses what this camera draws. `bin` is its place in the list of what can
-   * be seen, or -1 where that list does not reach. Returns the triangle count.
-   */
-  view(
-    cam: T.PerspectiveCamera,
-    fogFar: number,
-    detail = this.detail,
-    bin = -1,
-    pane = 0,
-  ) {
-    frustum.setFromProjectionMatrix(
-      matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
-    )
-    const geo = this.pane(pane)
-    const index = geo.index!
-    this.into = index.array as Uint16Array | Uint32Array
-    this.fill = 0
-    const list = bin < 0 ? undefined : this.seen?.[bin]
-    if (list) {
-      const { x, y, z } = cam.position
-      for (let i = 0; i < list.length; i++) {
-        const { start, end, ball, box, face, spread } = this.parts[list[i]]
-        const c = ball.center
-        const dx = c.x - x
-        const dy = c.y - y
-        const dz = c.z - z
-        const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
-        if (d > fogFar + ball.radius) continue
-        // Every triangle in it faces the other way.
-        const away = dx * face.x + dy * face.y + dz * face.z
-        if (away > d * spread + ball.radius) continue
-        if (frustum.intersectsSphere(ball) && frustum.intersectsBox(box))
-          this.add(start, end)
-      }
-    } else
-      for (const c of this.chunks) {
-        if (c.box.distanceToPoint(cam.position) > fogFar) continue
-        if (!frustum.intersectsSphere(c.ball) || !frustum.intersectsBox(c.box))
-          continue
-        let road = Infinity
-        for (const q of c.spine)
-          road = Math.min(road, q.distanceTo(cam.position))
-        const [start, end] = road < detail ? c.near : c.far
-        this.add(start, end)
-      }
-    this.sent(geo)
-    this.mesh.geometry = geo
-    return this.fill / 3
-  }
-
-  /**
-   * Gives `mesh` the shapes that a camera of the sun sees, or all of them if
-   * there is no camera.
-   */
-  readonly cast = (cam: T.Camera | null, mesh: T.Mesh) => {
-    if (!cam || !this.parts.length) {
-      mesh.geometry = this.base
-      return
-    }
-    frustum.setFromProjectionMatrix(
-      matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
-    )
-    const geo = this.pane(SUN)
-    this.into = geo.index!.array as Uint16Array | Uint32Array
-    this.fill = 0
-    for (const list of [this.parts, this.unseen])
-      for (const { start, end, ball } of list)
-        if (frustum.intersectsSphere(ball)) this.add(start, end)
-    this.sent(geo)
-    mesh.geometry = geo
-  }
-
-  private sent(geo: T.BufferGeometry) {
-    const index = geo.index!
-    index.clearUpdateRanges()
-    index.addUpdateRange(0, this.fill)
-    index.needsUpdate = true
-    geo.setDrawRange(0, this.fill)
-  }
-
-  dispose() {
-    for (const g of this.panes) g.dispose()
-    this.base.dispose()
-  }
-}
-
-/** A merged mesh whose parts are each shown only when they are in view. */
-export class Pieces {
-  readonly mesh: T.Mesh
-  readonly parts: { start: number; end: number; ball: T.Sphere }[] = []
-  private seen: Uint16Array[] | null = null
-
-  /** `marks` holds the first index of each part, then the end of the last. */
-  constructor(
-    geo: T.BufferGeometry,
-    mat: T.Material,
-    marks: readonly number[],
-    sight?: Sight,
-  ) {
-    const p = geo.getAttribute('position')
-    const index = geo.index!
-    const v = new T.Vector3()
-    for (let k = 0; k + 1 < marks.length; k++) {
-      const box = new T.Box3()
-      for (let i = marks[k]; i < marks[k + 1]; i++)
-        box.expandByPoint(v.fromBufferAttribute(p, index.getX(i)))
-      this.parts.push({
-        start: marks[k],
-        end: marks[k + 1],
-        ball: box.getBoundingSphere(new T.Sphere()),
-      })
-    }
-    if (sight) this.seen = readSight(sight, this.parts)
-    this.mesh = new T.Mesh(geo, [mat])
-    this.mesh.frustumCulled = false
-    this.mesh.matrixAutoUpdate = false
-  }
-
-  /** Is there a list of what can be seen that fits these parts? */
-  get sighted() {
-    return !!this.seen
-  }
-
-  /** `bin` is the camera's place in the list of what can be seen, or -1. */
-  view(cam: T.PerspectiveCamera, fogFar: number, bin = -1) {
-    frustum.setFromProjectionMatrix(
-      matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
-    )
-    const geo = this.mesh.geometry
-    const list = bin < 0 ? undefined : this.seen?.[bin]
-    geo.clearGroups()
-    this.parts.forEach((p, i) => {
-      if (list && !list.includes(i)) return
-      if (p.ball.distanceToPoint(cam.position) > fogFar) return
-      if (!frustum.intersectsSphere(p.ball)) return
-      const last = geo.groups[geo.groups.length - 1]
-      if (last && last.start + last.count === p.start)
-        last.count = p.end - last.start
-      else geo.addGroup(p.start, p.end - p.start, 0)
-    })
-    this.mesh.visible = geo.groups.length > 0
-  }
+/** Paints what every surface needs, bit by bit, before the first material. */
+export function* prepare(): Steps<void> {
+  clock.uNoise.value ??= yield* grain()
+  yield 'grain'
+  if (look.fine) lit.uRelief.value ??= yield* relief()
+  yield 'relief'
 }

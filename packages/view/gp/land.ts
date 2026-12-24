@@ -44,7 +44,9 @@ export class Land {
     let z1 = -Infinity
     this.marks = []
     for (let i = 0; i < track.samples.length; i += 2) {
-      const p = track.samples[i]
+      const p = track.samples[i].mag
+        ? this.below(track.samples, i)
+        : track.samples[i]
       x0 = Math.min(x0, p.x)
       x1 = Math.max(x1, p.x)
       z0 = Math.min(z0, p.z)
@@ -70,12 +72,53 @@ export class Land {
     this.z1 = z1
   }
 
+  /**
+   * A mag road may stand on its head. The ground takes notice of what is lowest
+   * of it round here: this is a level road there.
+   */
+  private below(samples: readonly GpSample[], i: number): GpSample {
+    const p = samples[i]
+    const long = Math.hypot(p.tx, p.tz)
+    const back = samples[(i - 6 + samples.length) % samples.length]
+    // Where it climbs straight up, go by the way it came.
+    const [tx, tz] = long > 0.3 ? [p.tx, p.tz] : [p.x - back.x, p.z - back.z]
+    const k = 1 / (Math.hypot(tx, tz) || 1)
+    let y = Infinity
+    let wide = 0
+    for (let j = -60; j <= 60; j++) {
+      const q = samples[(i + j + samples.length) % samples.length]
+      if (!q.mag || Math.hypot(q.x - p.x, q.z - p.z) > 9) continue
+      const edge = q.pipe ? 0 : Math.max(reach(q, -1), reach(q, 1))
+      y = Math.min(y, q.y - Math.abs(q.ny) * edge)
+      if (q.pipe && q.pipe < 0) y = Math.min(y, q.y + 2 * q.pipe)
+    }
+    for (const side of [-1, 1])
+      wide = Math.max(
+        wide,
+        p.pipe ? Math.min(Math.abs(p.pipe), reach(p, side)) : reach(p, side),
+      )
+    return {
+      ...p,
+      y,
+      tx: tx * k,
+      ty: 0,
+      tz: tz * k,
+      nx: tz * k,
+      ny: 0,
+      nz: -tx * k,
+      leftW: wide,
+      rightW: wide,
+      leftShoulder: 0,
+      rightShoulder: 0,
+    }
+  }
+
   /** Ground level beside the road. */
   bank(p: GpSample, side: number) {
     const { left, right } = this.theme.land
     const keys = side < 0 ? left : right
     if (!keys.length || p.s < keys[0][0] || p.s > keys[keys.length - 1][0])
-      return p.y - p.ny * side * reach(p, side) - 0.35
+      return p.y - p.ny * side * reach(p, side) - (p.mag ? 0.9 : 0.35)
     return keyed(keys, p.s)
   }
 

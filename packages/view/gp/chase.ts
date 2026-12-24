@@ -1,6 +1,15 @@
 import * as T from 'three'
-import { ceilingAt, groundHeight, project, segmentIndex } from '../../gp/track'
-import type { GpKart, GpTrack, GpTune } from '../../gp/types'
+import { gravityAt } from '../../gp/rides/gravity'
+import { chartsOf, locate, paceOf, place } from '../../gp/rides/mag'
+import {
+  blankFrame,
+  ceilingAt,
+  groundHeight,
+  project,
+  sampleAt,
+  segmentIndex,
+} from '../../gp/track'
+import type { GpKart, GpSample, GpTrack, GpTune } from '../../gp/types'
 import { poolAt, reach } from './land'
 import { clamp } from './mesh'
 
@@ -19,9 +28,20 @@ export type ChaseState = {
   shake: number
   glideBlend: number
   waterBlend: number
+  /** In a ball; in flight out of a cannon; afloat with little gravity. */
+  ballBlend: number
+  shotBlend: number
+  spaceBlend: number
   /** The lens follows the kart under the surface. */
   diving: boolean
   ready: boolean
+  /** On a mag road all places above are along, across and above it. */
+  mag: boolean
+  /** What is left of the step from one way of looking to another, 1 to 0. */
+  blend: number
+  from: T.Vector3
+  turn: T.Quaternion
+  up: T.Vector3
 }
 
 export function blankChase(): ChaseState {
@@ -36,8 +56,16 @@ export function blankChase(): ChaseState {
     shake: 0,
     glideBlend: 0,
     waterBlend: 0,
+    ballBlend: 0,
+    shotBlend: 0,
+    spaceBlend: 0,
     diving: false,
     ready: false,
+    mag: false,
+    blend: 0,
+    from: new T.Vector3(),
+    turn: new T.Quaternion(),
+    up: new T.Vector3(0, 1, 0),
   }
 }
 
@@ -56,9 +84,66 @@ export function underwater(track: GpTrack, s: number, y: number) {
   return y < 0 && !!poolAt(track, s)
 }
 
+const spotA = { s: 0, lat: 0, up: 0, turn: 0, nose: 0 }
+const spotB = { s: 0, lat: 0, up: 0, turn: 0, nose: 0 }
+const frameA = blankFrame()
+const frameB = blankFrame()
+const lensUp = new T.Vector3()
+const SKY = new T.Vector3(0, 1, 0)
+const facing = new T.Quaternion()
+
+/** How the road bends up under a kart, over a few metres. */
+function curl(track: GpTrack, s: number) {
+  const charts = chartsOf(track)
+  if (!charts) return 0
+  const { up } = charts
+  const i = segmentIndex(track, s)
+  let sum = 0
+  for (let k = -3; k <= 3; k++) sum += up[(i + k + up.length) % up.length]
+  return sum / 7
+}
+
+/**
+ * On a mag road the camera works on the road laid out straight: x is to the
+ * right, y above the road and -z the way along it. This gives the kart there.
+ */
+function unbent(k: GpKart, track: GpTrack, state: ChaseState): GpKart {
+  const p = locate(track, k, k.wrapS, spotA)
+  const round = sampleAt(track, p.s, edge)
+  if (round.pipe && !round.leftShoulder && state.mag) {
+    // Over the top of a pipe the kart comes out on the other side.
+    const all = round.leftW + round.rightW
+    while (p.lat - state.x > all / 2) state.x += all
+    while (state.x - p.lat > all / 2) state.x -= all
+  }
+  return { ...k, x: p.lat, y: p.up, z: -p.s, yaw: p.turn, pitch: p.nose }
+}
+const edge = {} as GpSample
+
+/** Takes what the camera remembers over to the other way of looking. */
+function crossOver(state: ChaseState, track: GpTrack, s: number, mag: boolean) {
+  if (mag) {
+    const p = locate(track, { ...state, pitch: state.slope }, s, spotB)
+    state.x = p.lat
+    state.y = p.up
+    state.z = -p.s
+    state.yaw = p.turn
+    state.slope = p.nose
+  } else {
+    const f = place(track, -state.z, state.x, state.y, frameA)
+    const x = f.fx * Math.cos(state.yaw) + f.rx * Math.sin(state.yaw)
+    const z = f.fz * Math.cos(state.yaw) + f.rz * Math.sin(state.yaw)
+    state.x = f.x
+    state.y = f.y
+    state.z = f.z
+    state.yaw = Math.atan2(x, -z)
+  }
+  state.mag = mag
+}
+
 export function frameChase(
   cam: T.PerspectiveCamera,
-  k: GpKart,
+  kart: GpKart,
   tune: GpTune,
   state: ChaseState,
   dt: number,
@@ -67,7 +152,16 @@ export function frameChase(
   t: number,
   track: GpTrack,
 ) {
-  const v = Math.hypot(k.vx, k.vz)
+  const calm = reduced || tune.calmCamera > 0.5
+  const mag = !!kart.flat && kart.mode !== 'rescue'
+  if (state.ready && mag !== state.mag) {
+    crossOver(state, track, kart.wrapS, mag)
+    state.blend = 1
+    state.from.copy(cam.position)
+    state.turn.copy(cam.quaternion)
+  } else if (!state.ready) state.mag = mag
+  const k = mag ? unbent(kart, track, state) : kart
+  const v = paceOf(kart)
   const u = Math.min(1, v / Math.max(8, k.stats.speed))
   // A rescue or a new race moves the kart too far to follow.
   const jump = Math.hypot(k.x - state.x, k.z - state.z) > 24
@@ -93,12 +187,24 @@ export function frameChase(
     toward(tune.camWaterBlend * 0.4)
   const glide = state.glideBlend
   const water = state.waterBlend
+  const ride = k.ride === undefined ? undefined : track.rides?.[k.ride]
+  const flown = k.rideU ?? 0
+  const shotNow = ride?.kind === 'cannon' && flown > 0 && flown < 0.88
+  state.ballBlend +=
+    ((ride?.kind === 'ball' ? 1 : 0) - state.ballBlend) * toward(0.35)
+  state.shotBlend +=
+    ((shotNow ? 1 : 0) - state.shotBlend) * toward(shotNow ? 0.3 : 0.45)
+  const afloat = k.mode === 'air' && gravityAt(track, k.wrapS) < 0.75
+  state.spaceBlend += ((afloat ? 1 : 0) - state.spaceBlend) * toward(0.5)
+  const { ballBlend: ball, shotBlend: shot, spaceBlend: space } = state
 
   const targetYaw = k.yaw
   state.yaw += wrapPi(targetYaw - state.yaw) * toward(tune.camYawLag)
-  state.x += (k.x - state.x) * Math.min(1, dt * 11)
-  state.y += (k.y - state.y) * Math.min(1, dt * 11)
-  state.z += (k.z - state.z) * Math.min(1, dt * 11)
+  // Out of a cannon a kart runs away from the lens, but not far.
+  const follow = Math.min(1, dt * (11 + Math.max(0, v - 40) * 0.22))
+  state.x += (k.x - state.x) * follow
+  state.y += (k.y - state.y) * follow
+  state.z += (k.z - state.z) * follow
   const slope = k.mode === 'spin' || k.trickPending ? state.slope : k.pitch
   state.slope += (clamp(slope, -0.6, 0.5) - state.slope) * toward(0.22)
   if (k.groundedTicks === 1) state.dip = tune.camLandDip
@@ -108,12 +214,22 @@ export function frameChase(
   state.shake = Math.max(0, state.shake - dt)
   const shake = reduced ? 0 : state.shake * 0.9
 
+  const wide = mag && calm ? 1.45 : 1
   const dist =
-    tune.camDistBase + tune.camDistSpeed * u + glide * tune.camGlideDist
+    (tune.camDistBase + tune.camDistSpeed * u) * wide +
+    glide * tune.camGlideDist +
+    ball * 3.4 +
+    shot * 2.2 +
+    space * 2.4
   let height = tune.camHeight + glide * tune.camGlideHeight
+  height += ball * 2.4 + shot * 1.1 + space * 0.7
   height += (tune.camWaterHeight - height) * water
+  if (mag && calm) height *= 1.3
+  // Where the road falls away in front, a higher lens sees more of it.
+  const crest = mag ? clamp(-curl(track, k.wrapS) * 90, 0, 2) : 0
+  height += crest
   // Climbing and diving tilt the view, more so off the ground.
-  const tilt = 0.5 + 0.35 * Math.max(glide, water)
+  const tilt = 0.5 + 0.35 * Math.max(glide, water, shot * 0.8)
   const rise = Math.sin(state.slope) * tilt
   const fx = Math.sin(state.yaw)
   const fz = -Math.cos(state.yaw)
@@ -127,7 +243,13 @@ export function frameChase(
 
   // Stay between the walls, out of the rocks, above the ground, and on the
   // kart's side of the water.
-  if (k.mode !== 'rescue') {
+  if (mag) {
+    const p = sampleAt(track, -cz, edge)
+    const open = !p.pipe || !!p.leftShoulder
+    if (open) cx = clamp(cx, NEAR - reach(p, -1), reach(p, 1) - NEAR)
+    const lid = p.pipe && p.pipe > 0 ? p.pipe * 0.9 : Infinity
+    cy = clamp(cy, NEAR, lid)
+  } else if (k.mode !== 'rescue') {
     const index = segmentIndex(track, k.wrapS)
     const hit = project(track, cx, cy, cz, index, track.samples[index].level)
     const p = hit.sample
@@ -152,18 +274,55 @@ export function frameChase(
       else cy = Math.max(cy, DRY)
     }
   }
-  cam.position.set(cx, cy, cz)
   const look = tune.camLookAhead
-  cam.lookAt(
-    state.x + fx * look,
-    state.y + 1.1 - water * 0.2 + rise * look * 1.15,
-    state.z + fz * look,
-  )
+  let lx = state.x + fx * look
+  let ly = state.y + 1.1 - water * 0.2 + rise * look * 1.15
+  let lz = state.z + fz * look
+  cam.up.copy(SKY)
+  if (mag) {
+    // The road rises in front of a kart in a loop: look down to it, so that the
+    // kart stays where the eye expects it.
+    ly -= curl(track, -k.z) * look * (look + dist) * 0.3
+    if (calm) {
+      // Half the way round a pipe is enough to see it all.
+      const p = sampleAt(track, -k.z, edge)
+      if (p.pipe) cx -= state.x * 0.35
+    }
+    const a = place(track, -cz, cx, cy, frameA)
+    const b = place(track, -lz, lx, ly, frameB)
+    cx = a.x
+    cy = a.y
+    cz = a.z
+    lx = b.x
+    ly = b.y
+    lz = b.z
+    lensUp.set(a.ux + b.ux, a.uy + b.uy, a.uz + b.uz).normalize()
+    if (state.blend === 1) state.up.copy(SKY)
+    state.up.lerp(lensUp, calm ? 1 - Math.exp(-dt * 5) : 1 - Math.exp(-dt * 16))
+    cam.up.copy(state.up).normalize()
+  }
+  cam.position.set(cx, cy, cz)
+  cam.lookAt(lx, ly, lz)
+  cam.up.copy(SKY)
+  if (state.blend > 0) {
+    // Slide from one way of looking into the other.
+    state.blend = Math.max(0, state.blend - dt / 0.4)
+    const b = state.blend * state.blend * (3 - 2 * state.blend)
+    facing.copy(cam.quaternion)
+    if (state.blend + dt / 0.4 >= 1) {
+      state.from.sub(cam.position)
+      state.turn.premultiply(facing.clone().invert())
+    }
+    cam.position.addScaledVector(state.from, b)
+    cam.quaternion
+      .copy(facing)
+      .multiply(new T.Quaternion().slerp(state.turn, b))
+  }
   if (!reduced) {
     // Lean with the kart: a little on the road, more in the air.
-    const most = 0.025 + 0.085 * glide + 0.05 * water
+    const most = 0.025 + 0.085 * glide + 0.05 * water + 0.07 * shot
     const lean = clamp(
-      k.yawRate * (0.01 + 0.055 * glide + 0.03 * water),
+      k.yawRate * (0.01 + 0.055 * glide + 0.03 * water + 0.05 * shot),
       -most,
       most,
     )
@@ -173,6 +332,10 @@ export function frameChase(
   if (k.boostTicks > 0) fov += tune.camFovBoost
   if (k.starTicks > 0) fov += tune.camFovStar
   fov += glide * tune.camGlideFov + water * 3.6
+  // The lens opens as the gun goes off and closes on the way down.
+  if (!reduced) fov += shot * (6 + 13 * Math.max(0, 1 - flown * 1.4))
+  // The walls rush by a little faster.
+  if ((mag || k.mode === 'rail') && !calm) fov += 5
   state.fov += (fov - state.fov) * Math.min(1, dt * 8)
   cam.fov = state.fov
   cam.aspect = aspect
@@ -208,9 +371,14 @@ export function frameGrid(
   state.shake = 0
   state.glideBlend = 0
   state.waterBlend = 0
+  state.ballBlend = 0
+  state.shotBlend = 0
+  state.spaceBlend = 0
   state.slope = k.pitch
   state.diving = false
   state.ready = true
+  state.mag = false
+  state.blend = 0
   cam.position.set(
     k.x - fx * dist + rx * side,
     k.y + height,
