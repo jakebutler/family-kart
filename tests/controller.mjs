@@ -34,6 +34,24 @@ try {
       WEBKIT_DISABLE_DMABUF_RENDERER: '1',
     },
   })
+  /** A battle as the host tells it, with its items in `gp`. */
+  const battle = (balloons, more = {}) => ({
+    balloons,
+    place: 1,
+    left: balloons ? 4 : 3,
+    seconds: 75,
+    sudden: false,
+    lost: false,
+    ...more,
+  })
+  const holding = (item) => ({
+    lap: 1,
+    laps: 3,
+    coins: 0,
+    item,
+    roulette: 0,
+    wrongWay: false,
+  })
   const state = {
     t: 'status',
     phase: 'lobby',
@@ -42,7 +60,9 @@ try {
     gen: 'a'.repeat(32),
     epoch: 1,
     party: true,
-    balloons: 3,
+    engine: 'gp',
+    battle: battle(3),
+    gp: holding(null),
     ready: false,
     finished: false,
     text: 'Try steering',
@@ -79,43 +99,81 @@ try {
   await p.locator('#ready').tap({ force: true })
   await p.locator('body[data-ready=true]').waitFor()
   next({ phase: 'race', epoch: 2 })
-  await p.locator('#gift').waitFor()
-  for (const [i, item] of ['Bubble', 'Shield', 'Ribbon'].entries()) {
-    next({ battleItem: item, balloons: 3 - i })
-    await p.locator('#gift[data-item=' + item + ']').waitFor()
+  await p.locator('#item').waitFor()
+  assert(await p.locator('#gift').isHidden())
+  const thrown = async (count) => {
+    for (let n = 0; n < 50 && last.use !== count; n++) await wait(20)
+    assert.equal(last.use, count)
+  }
+  for (const [i, item] of ['peel', 'bouncer', 'bubble'].entries()) {
+    next({ gp: holding(item), battle: battle(3 - i) })
+    await p.locator('#itemFace[data-face=' + item + ']').waitFor()
+    await p.locator('#item.ready').waitFor()
     assert.equal(await p.locator('#balloons i:not(.gone)').count(), 3 - i)
     await shot(item)
-    await p.locator('#gift').tap()
-    for (let n = 0; n < 15 && last.use !== i + 1; n++) await wait(20)
-    assert.equal(last.use, i + 1)
+    await p.locator('#item').tap({ force: true })
+    await thrown(i + 1)
   }
-  next({ balloons: 0, finished: true, result: 'Out of balloons' })
-  await p.locator('#outcome').waitFor()
-  assert(await p.locator('#gift').isHidden())
+  next({ gp: holding(null), battle: battle(1, { lost: true }) })
+  await p.locator('#remaining.lost', { hasText: 'GET BACK IN' }).waitFor()
+  await shot('outside')
+  // Out of balloons: a peel for the others, and somebody else to look at.
+  const gone = { finished: true, text: 'Out of balloons' }
+  const seen = (watching, prank) => battle(0, { watching, prank })
+  next({ ...gone, battle: seen('Bruno · Sky cam', 2) })
+  await p.locator('#watching', { hasText: 'Bruno' }).waitFor()
+  assert.equal(await p.locator('#balloons i:not(.gone)').count(), 0)
+  assert.match(await p.locator('#itemFace').textContent(), /IN 2/)
+  assert.equal(await p.locator('#item.ready').count(), 0)
+  next({ battle: seen('Bruno · Sky cam', 0) })
+  await p.locator('#item.ready', { hasText: 'DROP IT!' }).waitFor()
+  await p.locator('#item').tap({ force: true })
+  await thrown(4)
+  assert.match(await p.locator('#brake').textContent(), /Next driver/i)
+  next({ battle: seen('Otto · Low side', 8) })
+  await p.locator('#watching', { hasText: 'Otto' }).waitFor()
+  await shot('watching')
+  next({ phase: 'results', epoch: 3, result: 'Out of balloons' })
+  await p.locator('#result').waitFor()
+  assert(await p.locator('#item').isHidden())
   await p.setViewportSize({ width: 390, height: 664 })
   next({
     phase: 'lobby',
     mode: 'cup',
     heat: 2,
-    party: false,
+    engine: 'road',
+    battle: undefined,
+    gp: undefined,
     finished: false,
     ready: false,
-    epoch: 3,
+    result: undefined,
+    epoch: 4,
   })
   await p.locator('#ready').waitFor()
   assert.match(await p.locator('#event').textContent(), /Race 2 of 3/)
   assert.equal(last.steer, 0)
   await shot('cup')
-  next({ phase: 'race', epoch: 4 })
+  next({ phase: 'race', epoch: 5 })
   await p.locator('body[data-phase=race]').waitFor()
+  // The circuits of the first edition have presents on the road.
+  await p.locator('#gift').waitFor()
+  for (const [i, held] of ['Dash', 'Swap', 'Catch-up'].entries()) {
+    next({ held })
+    await p.locator('#gift[data-item=' + held + ']').waitFor()
+    // It springs up as it changes, and a slow machine takes long to see that
+    // it stands still again. The count shows that the tap has reached it.
+    await p.locator('#gift').tap({ force: true })
+    await thrown(5 + i)
+  }
+  await shot('gift')
   const result = '2nd · 0:23.422 · 5 cup points'
-  next({ phase: 'results', epoch: 5, finished: true, result })
+  next({ phase: 'results', epoch: 6, held: null, finished: true, result })
   await p.locator('#result').waitFor()
   assert.equal(await p.locator('#result').textContent(), result)
   await shot('result')
   next({
     phase: 'lobby',
-    epoch: 6,
+    epoch: 7,
     mode: 'race',
     finished: false,
     result: undefined,
@@ -152,7 +210,7 @@ try {
   console.log(
     'WebKit ' +
       wrapper.version() +
-      ' passed portraits, balloon inventory, item presses, elimination, cup, remote results, Garage seating and reload',
+      ' passed portraits, balloons, battle items, the call back into the ring, watching, presents, cup, remote results, Garage seating and reload',
   )
 } finally {
   room?.close()
