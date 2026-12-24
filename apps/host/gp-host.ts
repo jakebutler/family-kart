@@ -4,14 +4,13 @@ import { raceMs, rank, type Race } from '../../packages/sim'
 import type { Cue } from './audio'
 import { gpNoise } from './gp-sounds'
 import type { Cue as Where } from './sound/play'
-import { trialTrack } from '../../packages/sim/trial'
+import { CLASS, CORNERING, trialTrack } from '../../packages/sim/trial'
 import { gpCourses, gpOn, isGpKey } from './gp-courses'
 import type { ArenaKey } from '../../packages/battle/types'
 
 type GpApi = typeof import('../../packages/gp')
 type BattleApi = typeof import('../../packages/battle')
 type GpTune = import('../../packages/gp/types').GpTune
-type GpClass = import('../../packages/gp/types').GpClass
 type GpTrack = import('../../packages/gp/types').GpTrack
 type Skill = 'easy' | 'normal' | 'hard'
 
@@ -20,7 +19,6 @@ let battles: BattleApi | undefined
 let session = false
 let pendingTune: GpTune | undefined
 let liveTune = false
-let klass: GpClass = 'rally'
 
 export function gpSession() {
   return session
@@ -95,14 +93,6 @@ export function gpHash() {
   return api?.gpTrack()?.hash ?? ''
 }
 
-export function setGpClass(next: GpClass) {
-  klass = next
-}
-
-export function gpClass() {
-  return klass
-}
-
 export function setPendingTune(tune: GpTune | undefined, live = false) {
   pendingTune = tune
   liveTune = live
@@ -124,6 +114,7 @@ export function configureGp(
 ) {
   if (!api || !session) return
   const track = api.gpTrack()
+  const klass = CLASS[skill]
   const kid = klass === 'picnic'
   const arena = gpArena()
   if (arena) {
@@ -147,7 +138,7 @@ export function configureGp(
     liveTune,
     assists: [kid, kid, kid, kid],
     autoGas: autoGas.slice(),
-    cornering: skill === 'hard' ? 2 : skill === 'normal' ? 1 : 0,
+    cornering: CORNERING[skill],
     builds: race.looks?.map(buildOf),
   })
 }
@@ -168,7 +159,7 @@ try {
   keyHelp = localStorage.getItem(HELP) === '1'
 } catch {}
 
-/** Steering help for one driver. The picnic class always has it. */
+/** Steering help for one driver. On the Family level everybody has it. */
 export function gpSetHelp(race: Race, seat: number, on: boolean) {
   const { gp } = race
   if (!gp) return
