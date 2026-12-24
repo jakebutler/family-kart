@@ -28,11 +28,13 @@ attribute vec4 lean;
 uniform float uTime;
 uniform vec3 uSky;
 uniform vec4 uHide;
+uniform float uMine;
 uniform sampler2D uNoise;
 varying vec2 vUv;
 varying vec4 vTone;
 varying float vKind;
 varying float vEdge;
+varying float vOther;
 varying vec3 vRay;
 varying vec3 vNormal_;
 varying vec3 vHaze;
@@ -98,7 +100,13 @@ void main() {
   gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
   vRay = p - cameraPosition;
   // What a kart behind sets off must not fill the lens.
-  if (kind < 6.0) vTone.a *= smoothstep(0.9, 4.2, length(vRay));
+  vOther = who > 0.5 && who != uMine ? 1.0 : 0.0;
+  float off = length(vRay);
+  if (kind < 6.0) vTone.a *= smoothstep(0.9, 4.2, off);
+  else if (kind > 6.5) vTone.a *= mix(1.0, smoothstep(1.8, 5.0, off), vOther);
+  // From within a bubble there is nothing to see of it.
+  if (kind < 0.5) vTone.a *= smoothstep(1.1, 1.9, distance(cameraPosition, spot.xyz) / max(size.x, size.z));
+  vTone.a *= left;
   vNormal_ = normalize(n);
   vEdge = 1.0 - abs(dot(vNormal_, normalize(vRay)));
   vHaze = airOver(vec3(0.0), p);
@@ -113,6 +121,7 @@ varying vec2 vUv;
 varying vec4 vTone;
 varying float vKind;
 varying float vEdge;
+varying float vOther;
 varying vec3 vRay;
 varying vec3 vNormal_;
 varying vec3 vHaze;
@@ -141,6 +150,8 @@ void main() {
 #endif
     col = mix(col, film * 0.9 + 0.2, 0.4) * (0.6 + vEdge) + seen * (0.2 + 0.8 * vEdge * vEdge) * 0.7 + spot;
     a = min(1.0, a + spot * 0.5);
+    // Of others there is a thin rim, or they would hide the race.
+    a *= mix(1.0, smoothstep(0.55, 0.95, vEdge) * 0.7, vOther);
     glow = 0.45;
   } else if (vKind < 1.5) {
     float n = tex(vec2(u * 2.0, v * 0.35 - uTime * 0.12)) * 0.65 + tex(vec2(u * 5.0, v * 0.9 - uTime * 0.31)) * 0.35;
@@ -277,6 +288,7 @@ export class Shells {
         uSky: clock.uSky,
         uNoise: clock.uNoise,
         uHide: clock.uHide,
+        uMine: clock.uMine,
       },
     })
     this.mesh = new T.Mesh(this.geo, mat)

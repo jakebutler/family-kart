@@ -192,7 +192,7 @@ void main() {
   vec2 q = position.xy;
   eye.xy += q * size;
   // It thins out before the lens is in it.
-  float alpha = grow.z * uPower * pow(sin(3.1416 * life), 0.8) * smoothstep(size * 0.35, size * 1.3, near);
+  float alpha = grow.z * uPower * pow(sin(3.1416 * life), 0.8) * smoothstep(size * 0.9, size * 2.2, near);
   vec3 p = at;
   vec3 face = vec3(0.0, 1.0, 0.0);
   ${LIGHT}

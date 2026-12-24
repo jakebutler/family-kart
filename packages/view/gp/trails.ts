@@ -52,6 +52,8 @@ void main() {
   at += side * position.x * wide;
   vAt = vec4(position.x, more.z + more.w * back, clamp(u, 0.0, 1.0), kind);
   vHue = hue;
+  // A ribbon of light right at the lens would be a wall of light.
+  if (kind > 1.5) vHue.a *= smoothstep(1.0, 3.6, length(to));
   vPlace = vec4(at, wide);
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
   // Lift it toward the eye so that it never fights the road.
