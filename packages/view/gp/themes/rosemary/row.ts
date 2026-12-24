@@ -1,15 +1,15 @@
 // Rosemary Row: a cardboard tunnel, the neighbour's garage with its machine,
 // and a street party that got out of hand.
 import { person, type PersonOpts } from '../../people'
-import { type Bag, hash, ink, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND, noise2 } from '../../mesh'
 import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import { PLANTS } from '../../foliage'
 import { type Draw, Grove, type Stage } from '../../stage'
 import { bunting, car, type CarLook } from '../../town'
 import { sampleAt, put } from '../../course'
-import { face, halo, patch, prop, sheet } from './draw'
+import { chalk, face, halo, patch, prop, sheet } from './draw'
 import { R } from './layout'
-import { lettering, star } from './room'
+import { lettering, star, words } from './room'
 import { BULBS, crooked, glazing, hip } from './models'
 import { penguin, rex, snowman } from './inflated'
 import { CHALK, CREAM, GOLD, INK, PARTY, RED, ROYAL } from './palette'
@@ -1631,6 +1631,167 @@ function frontage(stage: Stage) {
   put(292.6, 18.8, (b, far) => penguin(b, far, '#ff8fc0'), 0.62, 0.2)
 }
 
+/**
+ * What a street collects in thirty years: seams of tar, covers that rattle,
+ * grids by the kerb, leaves of the liquidambar, and children with chalk.
+ */
+function asphalt(stage: Stage) {
+  const { track } = stage
+  const [A, Z] = [236, 372]
+  const TAR = '#3d4350'
+  // Seams of tar, which the sun has drawn as wavy as handwriting.
+  const seam = (s0: number, l0: number, s1: number, l1: number, k: number) => {
+    const n = Math.max(6, Math.round(Math.hypot(s1 - s0, l1 - l0) * 1.4))
+    chalk(stage, s0, 0, (b) => {
+      b.kind = KIND.gloss
+      let old: number[] | null = null
+      for (let i = 0; i <= n; i++) {
+        const u = i / n
+        const wob = (noise2(i * 0.35, k * 5) - 0.5) * 2.2
+        const along = Math.abs(s1 - s0) > Math.abs(l1 - l0)
+        const x = l0 + (l1 - l0) * u + (along ? wob : 0)
+        const y = (s1 - s0) * u + (along ? 0 : wob)
+        const w = 0.05 + 0.06 * noise2(i * 0.8, k)
+        const now = [-1, 1].map((e) =>
+          b.vert(x + (along ? e * w : 0), y + (along ? 0 : e * w), 0, ink(TAR)),
+        )
+        if (old) {
+          b.sheet(old[0], old[1], now[1])
+          b.sheet(old[0], now[1], now[0])
+        }
+        old = now
+      }
+    })
+  }
+  for (let k = 0; k < 11; k++) {
+    const s = A + 6 + k * 11.6
+    const h = hash(k * 3.7)
+    if (k % 2) seam(s, -9.5 + h * 3, s + 2 + h * 3, 9 - h * 5, k)
+    else seam(s, -6 + h * 12, s + 15 + h * 6, -6 + h * 12 + 3 * (h - 0.5), k)
+  }
+  // Covers: one for the water and one for whoever lives below.
+  for (const [s, lat, r] of [
+    [252, -4.4, 1.15],
+    [283, 3.6, 1.15],
+    [311, -2.2, 0.8],
+    [344, 4.8, 1.15],
+  ]) {
+    const p = sampleAt(track, s)
+    const at = { x: 0, y: 0, z: 0 }
+    put(p, lat, 0.02, at)
+    prop(stage, s, at.x, at.y, at.z, p.yaw, (b, far) => {
+      const n = far ? 12 : 30
+      b.kind = KIND.steel
+      lathe(
+        b,
+        '#4a4f5a',
+        0,
+        0,
+        0,
+        [
+          [r * 1.14, 0],
+          [r * 1.12, 0.045],
+          [r * 1.02, 0.045],
+          [r * 1.01, 0.02],
+          [0, 0.02],
+        ],
+        n,
+      )
+      if (far) return
+      for (let k = 0; k < 4; k++)
+        for (let i = 0; i < 4 + k * 5; i++) {
+          const a = (i / (4 + k * 5)) * PI * 2
+          const q = r * (0.16 + k * 0.23)
+          b.box('#6a707d', cos(a) * q, 0.03, sin(a) * q, 0.16, 0.03, 0.09, {
+            y: -a,
+          })
+        }
+    })
+  }
+  // Grids by the kerb, where the water of the hose finds the drain.
+  for (const s of [246, 276, 306, 338, 362])
+    for (const side of [-1, 1]) {
+      const p = sampleAt(track, s)
+      const edge = side * ((side < 0 ? p.leftW : p.rightW) - 0.75)
+      patch(stage, s, s + 2.2, edge - 0.5, edge + 0.5, '#2b2f38', {
+        lift: 0.02,
+        far: false,
+      })
+      for (let k = 0; k < 6; k++)
+        patch(
+          stage,
+          s + 0.1 + k * 0.38,
+          s + 0.26 + k * 0.38,
+          edge - 0.5,
+          edge + 0.5,
+          '#7c828e',
+          { lift: 0.05, far: false, kind: KIND.steel },
+        )
+    }
+  // Leaves, red and gold: here autumn comes at Christmas.
+  const LEAVES = ['#c9402a', '#e0772c', '#e8b13a', '#a8322e', '#d2592a']
+  for (let i = 0; i < 260; i++) {
+    const s = A + hash(i * 1.71) * (Z - A)
+    const h = (k: number) => hash(i * 2.3 + k * 5.9)
+    const p = sampleAt(track, s)
+    const side = h(1) < 0.5 ? -1 : 1
+    const lat = side * ((side < 0 ? p.leftW : p.rightW) - 0.2 - h(2) ** 2.4 * 9)
+    chalk(
+      stage,
+      s,
+      lat,
+      (b) => {
+        b.kind = KIND.leaf
+        const c = ink(LEAVES[i % 5])
+        const r = 0.24 + h(3) * 0.2
+        const mid = b.vert(0, 0, 0.6, c)
+        const rim = Array.from({ length: 10 }, (_, k) => {
+          const a = (k / 10) * PI * 2 + PI / 2
+          const q = r * (k % 2 ? 0.42 : 1)
+          return b.vert(cos(a) * q, sin(a) * q, k % 2 ? 0.3 : 2 * h(k), c)
+        })
+        rim.forEach((v, k) => b.sheet(mid, v, rim[(k + 1) % 10]))
+      },
+      h(4) * 6.3,
+    )
+  }
+  // The youngest department of the race control.
+  const write = (
+    s: number,
+    lat: number,
+    text: string,
+    high: number,
+    c: string,
+    turn = 0,
+  ) => chalk(stage, s, lat, (b) => words(b, text, 0, 0, 0, high, c, 0.05), turn)
+  write(271, -4.2, 'KARTS', 1.9, '#ff9ccb', 0.05)
+  write(268.4, -4.2, 'THIS WAY', 1.15, '#fff2a8', 0.05)
+  write(325, 2.8, 'GO JED!', 1.7, '#9adcff', -0.06)
+  write(321, 2.8, 'BRAKES ARE', 1.05, '#ffffff', -0.06)
+  write(319.2, 2.8, 'FOR DADS', 1.05, '#ffffff', -0.06)
+  // A race track for smaller cars, with two bends too many.
+  chalk(stage, 296, 4.6, (b) => {
+    for (const [r, c] of [
+      [1, '#ffffff'],
+      [0.62, '#ffb0d6'],
+    ] as const) {
+      let old: number[] | null = null
+      for (let k = 0; k <= 60; k++) {
+        const a = (k / 60) * PI * 2
+        const q = r * (3 + 0.75 * sin(a * 3) + 0.4 * cos(a * 5))
+        const now = [q - 0.08, q + 0.08].map((e) =>
+          b.vert(cos(a) * e * 0.8, sin(a) * e * 1.25, 0, ink(c)),
+        )
+        if (old) {
+          b.sheet(old[0], old[1], now[1])
+          b.sheet(old[0], now[1], now[0])
+        }
+        old = now
+      }
+    }
+  })
+}
+
 export function* row(stage: Stage): Generator<string, void> {
   tunnel(stage)
   yield 'tunnel'
@@ -1642,6 +1803,8 @@ export function* row(stage: Stage): Generator<string, void> {
   overhead(stage)
   paving(stage)
   yield 'street'
+  asphalt(stage)
+  yield 'asphalt'
   frontage(stage)
   yield 'front gardens'
   lemonade(stage)
