@@ -173,6 +173,10 @@ body.party #shade .panel {
 #seat3 {
   --x: 0.84;
 }
+:root:has(#room:not(.lit)) .seat {
+  --y: 0.52;
+  width: calc(14 * var(--s));
+}
 /* Before the first one is here, the presents speak for themselves. */
 #lobby[data-guests='0'] .seat {
   opacity: 0;
