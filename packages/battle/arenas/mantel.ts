@@ -63,6 +63,8 @@ const rooms: Room[] = [
   b.ramp('path', x + 12, -7.5, 5, 8, deg(-90), 0, DECK)
   for (const s of [-1, 1])
     b.box('rock', x + s * 6.4, -7.5, 3.2, 5, DECK, { drive: true })
+  // No nook between a path and the glass in which to get lost.
+  for (const s of [-1, 1]) b.disc('rock', x + s * 13.6, -12.6, 2.6, 2.4)
   b.box('ledge', x, -7.5, 9.6, 5, DECK, { y0: UNDER, drive: true })
   b.flap(x, -4.9, 0, 9.6, UNDER, 'veil')
   b.patch({ x, z: -1.4, r: 4.6, look: 'pool', surface: 'dirt' })
@@ -85,7 +87,7 @@ const rooms: Room[] = [
     hx: 2.4,
     hz: 5.6,
     look: 'belt',
-    flow: [0, -6],
+    flow: [0, -3.6],
   })
   for (const [tx, tz] of [
     [-10.5, -8.5],
@@ -124,11 +126,19 @@ const rooms: Room[] = [
     for (const q of [-1, 1])
       b.disc('pillar', x + s * 2.7, q * 2.7, 0.42, 7.4, { style: s + q * 2 })
   b.box('pagoda', x, 0, 7.6, 7.6, 11, { y0: 7.4 })
-  b.box('house', x - 12.6, 7.4, 3.4, 5.6, 3.6, { yaw: deg(32), style: 0 })
-  b.box('house', x + 12.8, 6.8, 3.4, 5.6, 3.8, { yaw: deg(-30), style: 1 })
-  b.box('house', x - 11.4, -9.2, 3.4, 5.6, 3.5, { yaw: deg(-42), style: 2 })
-  b.box('tram', x + 11.4, -9.6, 2.2, 5, 2.4, { yaw: deg(48) })
-  b.pad(x, 14.2, 0, 0)
+  // Rows of painted houses with their backs to the glass.
+  ;[84, 101, 118, 202, 220, 322, 339, 356].forEach((a, style) =>
+    b.box(
+      'house',
+      x + Math.sin(deg(a)) * 17.7,
+      -Math.cos(deg(a)) * 17.7,
+      3.4,
+      4.6,
+      3.4 + (style % 3) * 0.3,
+      { yaw: deg(a + 90), style },
+    ),
+  )
+  b.pad(x - 1, 15.4, 0, 0)
 }
 
 const WIDE = 5.2
@@ -150,14 +160,17 @@ function portals(
     const d = r.r - 1.35
     const x = r.x + Math.sin(yaw) * d
     const z = r.z - Math.cos(yaw) * d
+    // The posts reach back to the glass, so that nobody is caught behind.
+    const back = d + 0.55
     for (const s of [-1, 1])
-      b.disc(
+      b.box(
         'gate',
-        x + Math.cos(yaw) * s * (WIDE / 2 + 0.3),
-        z + Math.sin(yaw) * s * (WIDE / 2 + 0.3),
-        0.32,
+        r.x + Math.sin(yaw) * back + Math.cos(yaw) * s * (WIDE / 2 + 0.3),
+        r.z - Math.cos(yaw) * back + Math.sin(yaw) * s * (WIDE / 2 + 0.3),
+        0.6,
+        1.5,
         4,
-        { clear: true },
+        { yaw, clear: true, style: n },
       )
     b.portals.push({
       id: color + i,
@@ -194,16 +207,16 @@ const boxes: Spot[] = [
   [2, -3, 6.2, DECK],
   [2, 13.5, -3, 0],
   [3, 0, 0, 4.4],
-  [3, 0, -16.4, 0],
-  [3, -16, 0, 0],
-  [3, 7, 14.6, 0],
+  [3, 0, -13.4, 0],
+  [3, -13.6, 4, 0],
+  [3, 10, 10.6, 0],
 ].map(([i, x, z, y]) => ({ x: at(i) + x, z, y }))
 
 const spawns: Spawn[] = [
   { x: at(0), z: 13.5, y: 0, yaw: 0 },
   { x: at(1) - 8, z: 11, y: 0, yaw: 0.3 },
   { x: at(2) - 5, z: -3.5, y: 0, yaw: Math.PI },
-  { x: at(3) + 3, z: 17.4, y: 0, yaw: -Math.PI / 2 },
+  { x: at(3) + 7, z: 12.4, y: 0, yaw: -Math.PI / 2 },
 ]
 
 export const MANTEL = finish(b, {

@@ -16,7 +16,7 @@ for (const s of [-1, 1]) {
   b.ramp('ramp', s * -4, s * 15.5, 6.4, 7, s * half, 0, 1.9, { kick: 7.5 })
   b.box('hedge', s * 27.5, s * 5.5, 1.7, 9, 1.5)
   b.box('hedge', s * -12, s * 9.5, 8, 1.7, 1.5)
-  b.box('bench', s * 8.5, s * -19.5, 4.4, 1.7, 1.2)
+  b.box('bench', s * 21, s * -22.95, 4.4, 1.7, 1.2)
   b.pad(s * 32, s * -3, s > 0 ? Math.PI : 0)
   b.pad(s * -12, s * 20, s * half)
 }

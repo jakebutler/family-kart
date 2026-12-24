@@ -21,6 +21,7 @@ import {
 } from '../gp/physics'
 import type { GpHit, GpKart, GpState, GpSurface } from '../gp/types'
 import type { Kart } from '../sim'
+import { navOf } from './nav'
 import {
   floorAt,
   groundAt,
@@ -217,6 +218,24 @@ function holdOff(
 
 /** Ticks without getting anywhere before a kart is helped round. */
 const SWING = 26
+/** And before it is lifted out of there. */
+const HOPELESS = 210
+
+/** The nearest place with room on all sides becomes the one to go back to. */
+function nearOpen(s: Space, k: GpKart, d: BattleDriver) {
+  const nav = navOf(s.def)
+  let gap = Infinity
+  for (let i = 0; i < nav.n; i++) {
+    if (nav.room[i] !== d.room || nav.tight[i] || nav.shut[i]) continue
+    const far =
+      Math.hypot(nav.x[i] - k.x, nav.z[i] - k.z) + Math.abs(nav.y[i] - k.y) * 3
+    if (far >= gap) continue
+    gap = far
+    d.safeX = nav.x[i]
+    d.safeY = nav.y[i]
+    d.safeZ = nav.z[i]
+  }
+}
 
 /** Swings a kart towards open ground that gets nowhere by itself. */
 function freeUp(s: Space, k: GpKart, d: BattleDriver) {
@@ -227,19 +246,31 @@ function freeUp(s: Space, k: GpKart, d: BattleDriver) {
     d.stuck = 0
     return
   }
-  if (k.mode === 'ground' && driveGas[k.seat]) d.stuck++
+  if (driveGas[k.seat] && (k.mode === 'ground' || k.airTicks > 90)) d.stuck++
   if (d.stuck <= SWING) return
   // The way that is free the furthest, rather one that it nearly faces.
   let best = -1
   let yaw = k.yaw
+  const room = s.def.rooms[d.room]
+  const y = k.y + 0.7
   for (let i = 0; i < 16; i++) {
     const a = k.yaw + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 8
-    const y = k.y + 0.7
-    const x = k.x + fwdX(a) * 8
-    const z = k.z + fwdZ(a) * 8
-    const rim = Math.min(0, rimGap(s.def.rooms[d.room], x, z)) / 8
-    const free =
-      sight(s, d.room, k.x, y, k.z, x, y, z, 0.8, false) + rim - i * 0.012
+    const fx = fwdX(a)
+    const fz = fwdZ(a)
+    let free = 1
+    for (let side = -1; side <= 1; side++) {
+      // As wide as the kart, which stands right beside the wall.
+      const x = k.x - fz * side * 0.75
+      const z = k.z + fx * side * 0.75
+      const ex = x + fx * 7
+      const ez = z + fz * 7
+      free = Math.min(
+        free,
+        sight(s, d.room, x, y, z, ex, y, ez, 0, false),
+        1 + Math.min(0, rimGap(room, ex, ez)) / 7,
+      )
+    }
+    free -= i * 0.012
     if (free > best) {
       best = free
       yaw = a
@@ -529,7 +560,9 @@ export function stepKart(
     !Number.isFinite(k.x + k.y + k.z + k.vx + k.vy + k.vz + k.yaw) ||
     k.y < def.rooms[d.room].y - 6 ||
     rimGap(def.rooms[d.room], k.x, k.z) < -1.5
-  if (lost || (squeezed && ++d.stuck > 40)) putBack(gp, k, d, legacy, tick)
+  if (!lost && d.stuck > HOPELESS) nearOpen(s, k, d)
+  if (lost || d.stuck > HOPELESS || (squeezed && ++d.stuck > 40))
+    putBack(gp, k, d, legacy, tick)
   else if (
     k.mode === 'ground' &&
     !squeezed &&
