@@ -237,6 +237,55 @@ export const driving = {
       applause(t, { at: 0.2, len: 3.9, n: 22, amp: 0.5 })
     },
   },
+  // Somebody else won. Well driven all the same.
+  bravo: {
+    gap: 4,
+    seconds: 3.6,
+    loud: 0,
+    tuned: true,
+    stereo: true,
+    duck: 0.3,
+    bus: 'voices',
+    make: (t) => {
+      const tune: [number, number, number][] = [
+        [67, 0, 0.18],
+        [69, 0.2, 0.18],
+        [71, 0.4, 0.18],
+        [72, 0.6, 0.5],
+        [76, 1.2, 0.18],
+        [74, 1.4, 0.36],
+        [72, 1.8, 1.4],
+      ]
+      for (const [m, at, len] of tune) {
+        note(t, 'clarinet', m, { at, len, amp: 0.42, pan: -0.15 })
+        note(t, 'horns', m - 12, { at, len, amp: 0.26, pan: 0.2 })
+        solo(t, 'glock', m + 12, { at, len: 0.8, amp: 0.16, pan: 0.3 })
+      }
+      for (const [notes, at] of [
+        [[53, 60, 65, 69], 0.6],
+        [[55, 62, 65, 71], 1.2],
+        [[48, 60, 64, 67], 1.8],
+      ] as [number[], number][])
+        notes.forEach((m, i) =>
+          note(t, 'ukulele', m + 12, {
+            at: at + i * 0.018,
+            len: 1.1,
+            amp: 0.2,
+            pan: 0.35 - i * 0.2,
+          }),
+        )
+      applause(t, { at: 0.5, len: 3, n: 14, amp: 0.45 })
+      people(t, {
+        at: 0.55,
+        len: 1.6,
+        n: 12,
+        tune: line([0, 0.95], [0.4, 1.2], [1.6, 0.9]),
+        say: 'ea',
+        amp: 0.22,
+        late: 0.4,
+      })
+    },
+  },
 
   // The road.
   hop: {

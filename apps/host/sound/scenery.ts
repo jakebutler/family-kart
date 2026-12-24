@@ -321,6 +321,7 @@ export const everywhere: readonly SoundName[] = [
   'finalLap',
   'finish',
   'win',
+  'bravo',
   'cheer',
   'rescue',
   'fall',

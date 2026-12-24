@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { fanfare } from '../apps/host/audio'
+import { createRace, type Race } from '../packages/sim'
 import {
   gpNoise,
   gpSounds,
@@ -89,6 +91,27 @@ describe('events', () => {
     gp.events = [{ kind: 'land', seat: 0, a: 0, b: 0 }]
     step()
     expect(heard).toEqual(['landBig', 'land'])
+  })
+})
+
+describe('results', () => {
+  const race = (
+    finish: (number | null)[],
+    cpu: number[],
+    winners?: number[],
+  ) => {
+    const r = createRace([0, 1, 2, 3], 1)
+    r.karts.forEach((k, i) => (k.finish = finish[i]))
+    r.cpu = cpu
+    if (winners) r.battle = { winners } as unknown as Race['battle']
+    return r
+  }
+  it('is a triumph for a winner in the room, and kind to the others', () => {
+    expect(fanfare(race([10, 20, 30, 40], [1, 2, 3]))).toBe('win')
+    expect(fanfare(race([20, 10, 30, 40], [1, 2, 3]))).toBe('bravo')
+    expect(fanfare(race([20, 10, 30, 40], [3]))).toBe('win')
+    expect(fanfare(race([null, null, null, null], [1, 2, 3], [0]))).toBe('win')
+    expect(fanfare(race([1, 2, 3, 4], [1, 2, 3], [2]))).toBe('bravo')
   })
 })
 

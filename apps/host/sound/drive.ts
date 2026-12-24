@@ -417,10 +417,12 @@ export class Drive {
     const swim = mode === 'swim'
     // From a roof onto cables.
     const leaps = mode === 'air' && ride === 'rail'
+    // The last balloon of a battle goes in slow motion.
+    const slow = !!this.race.battle && this.race.gp?.flow === 'finish'
     let place: Place = air.place
     if (swim) place = 'under'
     else if (ride === 'ball') place = 'ball'
-    else if (leaps) place = 'sky'
+    else if (leaps || slow) place = 'sky'
     else if (/pipe|drain/.test(look)) place = 'pipe'
     else if (/barrel|wave/.test(look)) place = 'wave'
     stage.move(place, seat)

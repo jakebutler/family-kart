@@ -1,5 +1,5 @@
 import type { GpKart } from '../../packages/gp/types'
-import type { Race } from '../../packages/sim'
+import { rank, type Race } from '../../packages/sim'
 import { battleApi, gpApi, gpArena, gpKey } from './gp-host'
 import type { Phase } from '../../packages/contracts'
 import { music, notesBetween, notesFor, notesOn, stopMusic } from './music'
@@ -42,6 +42,16 @@ export function cue(ctx: AudioContext, name: Cue, seat = -1, more?: Where) {
       : (name as SoundName),
     { seat: seat < 0 ? undefined : seat, ...more },
   )
+}
+
+/** What the results begin with: a triumph, or a kind word. */
+export function fanfare(race: Race): SoundName {
+  const first = (k: Race['karts'][number]) =>
+    race.battle ? race.battle.winners.includes(k.seat) : rank(race, k) === 1
+  const won = race.karts.some(
+    (k) => !k.retired && !race.cpu?.includes(k.seat) && first(k),
+  )
+  return won ? 'win' : 'bravo'
 }
 
 /** Starts to record as soon as somebody has touched the page. */

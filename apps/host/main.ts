@@ -33,6 +33,7 @@ import { names } from '../../packages/contracts'
 import { showAwards, celebrate } from './awards'
 import {
   cue,
+  fanfare,
   hear,
   setAudible,
   silence,
@@ -1643,7 +1644,7 @@ function results() {
   if (phase === 'results') return
   fresh('results')
   if (qualifies && race.karts.every((k) => k.finish !== null)) stats.races++
-  play('win')
+  play(fanfare(race))
   const stop = stopAt(settings.key)
   const mark = passport.finish(settings.key, race)
   const trip = mark && stop ? stampMessage(stop, passport, mark) : ''

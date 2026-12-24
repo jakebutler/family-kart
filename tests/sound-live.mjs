@@ -1,13 +1,17 @@
 // Listens to the built game: is there sound soon after the first tap, in every
 // phase, and silence when there should be? Nothing may reach full scale.
+//
+//   node tests/sound-live.mjs [falls|fort|...] [webkit]
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { takeTurn } from '../tools/turn.mjs'
 
+const [place = 'falls', engine] = process.argv.slice(2)
+const battle = ['park', 'fort', 'mantel'].includes(place)
 const port = Number(process.env.E2E_PORT ?? 3263)
 const url = 'http://127.0.0.1:' + port
 assert(existsSync('dist/server.mjs'), 'Run npm run build first')
@@ -26,10 +30,13 @@ const server = spawn(process.execPath, ['dist/server.mjs'], {
 let browser
 try {
   await once(server.stdout, 'data')
-  browser = await chromium.launch({
-    executablePath,
-    args: ['--enable-unsafe-swiftshader', '--disable-gpu-compositing'],
-  })
+  browser =
+    engine === 'webkit'
+      ? await webkit.launch()
+      : await chromium.launch({
+          executablePath,
+          args: ['--enable-unsafe-swiftshader', '--disable-gpu-compositing'],
+        })
   const tv = await browser.newPage({ viewport: { width: 640, height: 360 } })
   tv.setDefaultTimeout(60000)
   const errors = []
@@ -62,10 +69,12 @@ try {
     window.addEventListener('pointerdown', () => {
       meter.tapped ??= performance.now()
     })
-    new PerformanceObserver((list) => {
-      for (const e of list.getEntries())
-        meter.slow = Math.max(meter.slow, e.duration)
-    }).observe({ type: 'longtask' })
+    try {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries())
+          meter.slow = Math.max(meter.slow, e.duration)
+      }).observe({ type: 'longtask' })
+    } catch {}
   })
   const heard = async (name, seconds) => {
     await tv.evaluate(() => Object.assign(meter, { peak: 0, sum: 0, n: 0 }))
@@ -79,12 +88,14 @@ try {
   await tv.goto(url + '/host/')
   await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
   await tv.click('#single')
-  await tv.locator('#falls').waitFor()
+  if (battle) await tv.click('#battle')
+  const card = tv.locator(battle ? `[data-arena=${place}]` : '#' + place)
+  await card.waitFor()
   await tv.waitForFunction(() => meter.started, null, { timeout: 30000 })
   const first = await tv.evaluate(() => meter.started - meter.tapped)
   console.log('first sound after', Math.round(first), 'ms')
   const menu = await heard('menu', 6)
-  await tv.click('#falls')
+  await card.click()
   await tv.click('#apply')
   await tv.locator('body[data-phase=countdown] #game').waitFor()
   await heard('countdown', 2)
