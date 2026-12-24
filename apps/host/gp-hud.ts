@@ -550,6 +550,7 @@ export function gpHudCss() {
 #views .gp-pane .place[data-rank='1']:not(.bt-lives,.trial-rival){color:var(--gold)}
 .gp-pane.through :is(.gp-item,.gp-alerts){display:none}
 .gp-pane.through .over{top:17%;font-size:1.7em}
+#game:has(#gpBanner:not([hidden])) .players1 .bt-pane :is(.over,.gp-alerts){visibility:hidden}
 .gp-pane .place.up{animation:gp-place-up .5s var(--spring)}
 .gp-pane .place.down{animation:gp-place-down .4s ease-out}
 .gp-pane .distance{display:none}

@@ -431,7 +431,13 @@ function draw() {
   }
   el('welcome').hidden = true
   document.body.dataset.phase = phase
-  document.body.dataset.ready = String(status.ready)
+  // What a finger said counts at once. A TV that builds a course answers late,
+  // and whoever taps again meanwhile would take it back.
+  const on =
+    connected && (status.phase === 'lobby' || status.phase === 'pause')
+      ? desiredReady
+      : status.ready
+  document.body.dataset.ready = String(on)
   document.body.dataset.connected = String(connected)
   statusHud(status, connected)
   settings.hidden =
@@ -439,8 +445,8 @@ function draw() {
   if (settings.hidden) openSettings(false)
   ready.hidden =
     !connected || finished || (phase !== 'lobby' && phase !== 'pause')
-  ready.setAttribute('aria-pressed', String(status.ready))
-  ready.textContent = status.ready ? '✓ Ready!' : 'Ready'
+  ready.setAttribute('aria-pressed', String(on))
+  ready.textContent = on ? '✓ Ready!' : 'Ready'
   if (status.fly) ready.textContent = 'Start!'
   const out = watching()
   const result = (finished && !out) || phase === 'results'
@@ -451,7 +457,7 @@ function draw() {
       : phase === 'pause'
         ? 'Race paused'
         : phase === 'lobby'
-          ? status.ready
+          ? on
             ? status.remote
               ? 'Nearly there'
               : 'Look at the TV'
@@ -476,7 +482,7 @@ function draw() {
     : result
       ? 'Waiting for host'
       : !ready.hidden
-        ? status.ready
+        ? on
           ? 'Tap to undo'
           : 'Auto gas is on'
         : 'Release on gold'
@@ -492,21 +498,20 @@ function draw() {
   controller.classList.toggle('party', !gift.hidden)
   // Without the TV there is no Ready to tap, and no word about it.
   if (gp && connected) {
-    if (phase === 'lobby' && !status.ready)
-      el('status').textContent = 'Tap Ready to race'
+    if (phase === 'lobby' && !on) el('status').textContent = 'Tap Ready to race'
     el('auto').hidden = true
     el('mode').textContent = gpAutoGas() ? 'Auto gas' : 'Hold GAS'
     el('extra').textContent = gpAutoGas()
       ? 'Auto gas is on. You just steer.'
       : 'Hold GAS to drive'
-    if (phase === 'lobby' && status.ready)
+    if (phase === 'lobby' && on)
       el('extra').textContent = status.fly
         ? 'Tap to skip the tour'
         : 'It starts when everyone is ready'
     // Between two races of a cup: where to next, and how it stands.
     const table = phase === 'lobby' ? cupLine(status) : ''
     if (table) {
-      if (!status.ready) el('status').textContent = 'Next: ' + status.course
+      if (!on) el('status').textContent = 'Next: ' + status.course
       el('extra').textContent = table
     }
     if (status.gp) paintGpPad(status)
@@ -560,6 +565,7 @@ ready.addEventListener('click', () => {
   if (!connected || ready.hidden || !prompt.hidden) return
   desiredReady = !desiredReady
   send()
+  draw()
 })
 el('onward').addEventListener('click', () => {
   if (!connected || !status?.next) return
