@@ -158,33 +158,35 @@ export function lantern(
   )
   for (let side = 0; side < 3; side++) {
     const turn = side * 2.0944 + Math.PI / 2
+    const spot = (sx: number, sy: number) => {
+      const u = 0.5 + sy * 0.3
+      const a = turn - sx * 0.62
+      const q = wide(u) + 0.02
+      const [nx, nz] = [Math.cos(a), Math.sin(a)]
+      const [px, py, pz] = [x + nx * q, y - h * 2 + u * h * 2, z + nz * q]
+      return b.put(px, py, pz, nx, 0, nz, 0, tone)
+    }
     for (const line of word)
       for (let i = 0; i + 1 < line.length; i++) {
         const [[ax, ay, aw], [cx, cy, cw]] = [line[i], line[i + 1]]
         const l = Math.hypot(cx - ax, cy - ay) || 1
         const [px, py] = [-(cy - ay) / l, (cx - ax) / l]
-        const spot = (sx: number, sy: number) => {
-          const u = 0.5 + sy * 0.3
-          const a = turn - sx * 0.62
-          const q = wide(u) + 0.012
-          const [nx, nz] = [Math.cos(a), Math.sin(a)]
-          return b.put(
-            x + nx * q,
-            y - h * 2 + u * h * 2,
-            z + nz * q,
-            nx,
-            0,
-            nz,
-            0,
-            tone,
-          )
+        // In pieces, because the paper bulges.
+        const pair = (u: number) => {
+          const [mx, my] = [ax + (cx - ax) * u, ay + (cy - ay) * u]
+          const w = aw + (cw - aw) * u
+          return [
+            spot(mx + px * w, my + py * w),
+            spot(mx - px * w, my - py * w),
+          ] as const
         }
-        b.quad(
-          spot(ax + px * aw, ay + py * aw),
-          spot(ax - px * aw, ay - py * aw),
-          spot(cx + px * cw, cy + py * cw),
-          spot(cx - px * cw, cy - py * cw),
-        )
+        const many = Math.ceil(l / 0.4)
+        let [p, q] = pair(0)
+        for (let k = 1; k <= many; k++) {
+          const [r, t] = pair(k / many)
+          b.quad(p, q, r, t)
+          ;[p, q] = [r, t]
+        }
       }
   }
   b.box('#3a2430', x, y - 0.06, z, r * 0.9, 0.16, r * 0.9)

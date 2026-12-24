@@ -128,12 +128,27 @@ export const traffic =
         (['sedan', 'beetle', 'van', 'fifties', 'pickup'] as const)[n % 5],
       )
       b.rework(from, (v) => v.set(-v.x * 1.18, v.y * 1.18, -v.z * 1.18))
+      // Every make has a nose of its own: the lamps sit where it ends.
+      const { raw } = b.pos
+      let nose = 0
+      for (let i = from; i < b.pos.length; i += 3) {
+        if (Math.abs(raw[i + 1] - 0.88) > 0.3) continue
+        if (Math.abs(Math.abs(raw[i]) - 0.76) > 0.34) continue
+        nose = Math.min(nose, raw[i + 2])
+      }
       b.glow = 1
       for (const s of [-1, 1])
-        ball(b, '#fff6d8', s * 0.72, 0.86, -2.42, 0.22, 0.22, far ? 6 : 12, 6)
-      b.glow = 0.8
-      for (const s of [-1, 1])
-        b.box('#ff3a2a', s * 0.8, 0.9, 2.5, 0.3, 0.16, 0.1)
+        ball(
+          b,
+          '#fff6d8',
+          s * 0.72,
+          0.86,
+          nose + 0.1,
+          0.2,
+          0.2,
+          far ? 6 : 12,
+          6,
+        )
       b.glow = 0
     })
     return root

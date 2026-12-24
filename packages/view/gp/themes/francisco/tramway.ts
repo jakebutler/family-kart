@@ -33,7 +33,8 @@ function onDeck(stage: Stage, s: number, out: number) {
   const mix = (a: number, b: number) => a + (b - a) * u
   return {
     x: mix(p.x, q.x) - mix(p.nx, q.nx) * lat,
-    y: mix(p.y, q.y),
+    // The road leans in its bends, and this deck with it.
+    y: mix(p.y, q.y) - mix(p.ny, q.ny) * lat,
     z: mix(p.z, q.z) - mix(p.nz, q.nz) * lat,
     yaw:
       p.yaw + Math.atan2(Math.sin(q.yaw - p.yaw), Math.cos(q.yaw - p.yaw)) * u,
