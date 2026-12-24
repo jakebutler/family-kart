@@ -545,7 +545,8 @@ function think(
     const d = track.decks[i]
     if (stage(d)) continue
     const ds = aheadOf(track, k, d.s0)
-    if (ds > early || k.wrapS > d.s1 - 6) continue
+    if (aheadOf(track, k, doorTo(track, d)) > early || k.wrapS > d.s1 - 6)
+      continue
     const mid = (d.lat0 + d.lat1) / 2
     const up = ds < 0 && hit.lateral > d.lat0 && hit.lateral < d.lat1
     const bold = skill === 'easy' ? 0.3 : 0.5
@@ -747,6 +748,16 @@ function graze(race: Race, track: GpTrack, k: GpKart, skill: GpSkill) {
   const leg = Math.floor(k.wrapS / 60)
   const want = (choice(race, k, 400 + leg) - 0.5) * 2 * room
   return self + Math.max(-9, Math.min(9, want - self))
+}
+
+/** Where the way to a raised lane begins: at the splitter just before it. */
+function doorTo(track: GpTrack, d: GpDeck) {
+  let s = d.s0
+  for (let i = 0; i < track.blocks.length; i++) {
+    const b = track.blocks[i]
+    if (b.s1 < d.s0 && b.s1 > d.s0 - 30) s = Math.min(s, b.s0)
+  }
+  return s
 }
 
 /** Which way round a long splitter, or null where there is none ahead. */
