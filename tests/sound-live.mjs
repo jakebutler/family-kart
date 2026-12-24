@@ -52,7 +52,16 @@ const open = () =>
 /** In the page: a tape that runs along between the desk and the loudspeaker. */
 function listen() {
   const connect = AudioNode.prototype.connect
-  const tape = { left: [], right: [], rate: 0, slow: 0, robbed: 0, frames: [] }
+  const tape = {
+    left: [],
+    right: [],
+    rate: 0,
+    slow: 0,
+    robbed: 0,
+    frames: [],
+    stood: [],
+    scripts: [],
+  }
   window.tape = tape
   const code = `registerProcessor('tape', class extends AudioWorkletProcessor {
     constructor() { super(); this.a = new Float32Array(4096)
@@ -117,6 +126,17 @@ function listen() {
   let last = 0
   const frame = (now) => {
     if (last) tape.frames.push(now - last)
+    // What happened just before the picture stood still?
+    const race = window.familyKart?.race()
+    if (race?.gp && last && now - last > 1000)
+      tape.stood.push({
+        for: Math.round(now - last),
+        tick: race.tick,
+        before: tape.recent,
+      })
+    tape.recent = race?.gp?.events
+      ?.slice(-12)
+      .map((e) => [e.kind, e.seat, e.tick, e.a, e.b].join(' '))
     last = now
     requestAnimationFrame(frame)
   }
@@ -126,6 +146,19 @@ function listen() {
       for (const e of list.getEntries())
         tape.slow = Math.max(tape.slow, e.duration)
     }).observe({ type: 'longtask' })
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries())
+        if (e.duration > 1000)
+          tape.scripts.push({
+            at: Math.round(e.startTime),
+            for: Math.round(e.duration),
+            drawn: Math.round(e.startTime + e.duration - e.renderStart),
+            by: e.scripts.map(
+              (x) =>
+                `${x.invoker} ${x.sourceFunctionName} ${Math.round(x.duration)} ms`,
+            ),
+          })
+    }).observe({ type: 'long-animation-frame' })
   } catch {}
 }
 
@@ -274,6 +307,12 @@ try {
   await wait(500)
   rows.on = await heard('on', 4)
   console.log('longest task', await tv.evaluate(() => tape.slow), 'ms')
+  const { stood, scripts } = await tv.evaluate(() => ({
+    stood: tape.stood,
+    scripts: tape.scripts,
+  }))
+  for (const s of stood) console.log('stood still', JSON.stringify(s))
+  for (const s of scripts) console.log('long frame', JSON.stringify(s))
   for (const [name, m] of Object.entries(rows)) {
     assert(m.rms > -45, name + ': there should be sound')
     assert(m.peak < -0.5, name + ': too loud')
