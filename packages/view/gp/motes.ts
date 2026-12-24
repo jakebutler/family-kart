@@ -125,4 +125,10 @@ export const CHIPS: MoteSpec = {
   life: 0.8,
 }
 export const FIRE: MoteSpec = { ...puff('#ff9a3d', 0.6, 0.45, 0.95), grow: 2.6 }
+export const JUICE: MoteSpec = {
+  ...SPRAY,
+  color: '#ffb23a',
+  size: 0.15,
+  alpha: 0.95,
+}
 export const NIBBLE: MoteSpec = { ...SPARKS[2], size: 0.09, life: 0.2 }

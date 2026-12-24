@@ -2,6 +2,17 @@ import type { Input } from '../contracts'
 import { hazardContact, hazardHit, hazardPoseLap } from './hazards'
 import { cornerGrip, mustBrake, nextCorner } from './corners'
 import { isMob } from './mobs'
+import { dropRide, rideMeet, stepRide } from './rides'
+import { gravityAt } from './rides/gravity'
+import {
+  goRound,
+  handBack,
+  lend,
+  magLid,
+  magPull,
+  roundOf,
+  twice,
+} from './rides/mag'
 import { isTrough, slopeOf } from './rides/trough'
 import { KART_SCALE } from './stats'
 import { blow, flip, overZone, sameStretch, strike } from './strikes'
@@ -182,8 +193,7 @@ export function cancelBoost(k: GpKart) {
 }
 
 export function kartRadius(k: GpKart, tune: GpTune) {
-  void k
-  return tune.kartRadius
+  return k.girth ?? tune.kartRadius
 }
 
 export function hintLevel(k: GpKart) {
@@ -337,6 +347,7 @@ export function startShock(k: GpKart, tune: GpTune) {
 
 export function startRescue(gp: GpState, k: GpKart, tick: number) {
   if (k.mode === 'rescue') return
+  if (k.ride !== undefined) dropRide(k)
   k.mode = 'rescue'
   k.trickPending = false
   const fast = gp.rescueFast?.[k.seat] ? gp.tune.rescueFastMul : 1
@@ -371,7 +382,8 @@ export function tickRescue(
   k.x = rx + (dest.x - rx) * ease
   k.z = rz + (dest.z - rz) * ease
   k.y = ry + (dest.y - ry) * ease + 6 * lift * (1 - drop)
-  k.yaw = k.lastSafeYaw
+  // The flat copy of a mag road points another way than the road itself.
+  k.yaw = track.rides ? dest.yaw : k.lastSafeYaw
   k.vx = k.vy = k.vz = 0
   k.rescueAge = age + 1
   k.rescueTicks--
@@ -448,7 +460,7 @@ export function fillDrive(
     gas = gas || auto || !!input?.gas || k.mode === 'glide'
     brake = false
   }
-  if (help) {
+  if (help && k.ride === undefined) {
     steer = helpSteer(track, gp, k, hit, steer)
     if (hazards && k.mode === 'ground')
       for (let i = 0; i < hazards.length; i++) {
@@ -480,6 +492,7 @@ function applyEngine(
   hit: GpHit,
   gas: boolean,
   brake: boolean,
+  pull: number,
 ) {
   const tune = gp.tune
   const fx = fwdX(k.yaw)
@@ -502,7 +515,7 @@ function applyEngine(
     if (vf < vmax) vf += a * DT
   }
   const grade = hit.sample.ty * (fx * hit.sample.tx + fz * hit.sample.tz)
-  vf += -0.35 * grade * tune.gravity * DT
+  vf += -0.35 * grade * tune.gravity * pull * DT
   if (!gas && !brake && vf > 0) vf *= 1 - tune.dragRoad
   else if (vf > 0) vf *= 1 - tune.dragRoad
   if (k.boostTicks <= 0 && vf > vmax)
@@ -783,6 +796,11 @@ export function applyWalls(
     }
   }
   if (k.mode !== 'glide') applySolids(track, gp, k, hit, r, tick)
+  // A closed pipe has no edges, only a far side.
+  if (k.flat && goRound(track, k, hit)) {
+    if (countPin) k.wallPin = 0
+    return
+  }
   let side: -1 | 0 | 1 = 0
   if (hit.lateral - r < leftB) side = -1
   else if (hit.lateral + r > rightB) side = 1
@@ -906,7 +924,7 @@ export function tryLaunch(
 }
 
 /** Rings float in the air and under the water. A chain of them pays more. */
-function takeRings(
+export function takeRings(
   track: GpTrack,
   gp: GpState,
   k: GpKart,
@@ -1209,12 +1227,24 @@ export function stepKartPhysics(
   const rawSteer = controllable ? driveSteer[k.seat] : 0
   const gas = controllable && driveGas[k.seat]
   const brake = controllable && driveBrake[k.seat]
+  if (track.rides) {
+    const drive = {
+      steer: rawSteer,
+      gas,
+      brake,
+      pitch: drivePitch[k.seat],
+      help: driveHelp[k.seat],
+      car: raceKart,
+    }
+    if (stepRide(track, gp, k, hit, tick, drive)) return
+  }
+  const pull = track.rides ? gravityAt(track, hit.s) : 1
   const steer = shapeSteer(k, rawSteer, tune)
   raceKart.turn += (steer - raceKart.turn) * 0.28
 
   const grounded = k.mode === 'ground'
   if (free) applySteer(k, gp, steer, grounded, hit)
-  if (grounded || k.mode === 'swim') applyEngine(k, gp, hit, gas, brake)
+  if (grounded || k.mode === 'swim') applyEngine(k, gp, hit, gas, brake, pull)
   else if (k.mode === 'air' && gas && speedXZ(k) < vmaxOf(k, gp, hit)) {
     k.vx += fwdX(k.yaw) * 4 * DT
     k.vz += fwdZ(k.yaw) * 4 * DT
@@ -1229,9 +1259,17 @@ export function stepKartPhysics(
     }
   }
 
+  if (k.flat) magPull(track, gp, k, hit)
+
   k.x += k.vx * DT
   k.z += k.vz * DT
   hit = projectKart(track, k)
+  if (k.flat) {
+    goRound(track, k, hit)
+    // Rings can hang over a mag road, whose jumps are flights of their own.
+    if (k.mode === 'air' || k.mode === 'ground')
+      takeRings(track, gp, k, hit, tick)
+  }
   const surface = waterLevel(track, hit.s)
   const slope = hit.sample.ty
 
@@ -1281,9 +1319,10 @@ export function stepKartPhysics(
     }
   } else if (k.mode === 'air' || k.mode === 'spin' || k.mode === 'squash') {
     const wet = k.y < surface
-    k.vy -= tune.gravity * (wet ? tune.waterGravity * 0.4 : 1) * DT
+    k.vy -= tune.gravity * pull * (wet ? tune.waterGravity * 0.4 : 1) * DT
     if (wet) k.vy *= 0.94
     k.y += k.vy * DT
+    if (k.flat) magLid(track, k, hit)
     k.airTicks++
     if (k.hopTicks > 0) k.hopTicks++
     if (k.mode === 'air') tryLaunch(track, gp, k, hit, tick)
@@ -1301,7 +1340,7 @@ export function stepKartPhysics(
   } else {
     // Leave the ground where it drops away faster than the kart would fall.
     const gh = groundHeight(track, hit, k.y)
-    const arc = k.y + k.vy * DT - tune.gravity * DT * DT
+    const arc = k.y + k.vy * DT - tune.gravity * pull * DT * DT
     const drop = k.y - gh
     k.groundedTicks++
     k.airTicks = 0
@@ -1420,8 +1459,12 @@ export function beginHop(gp: GpState, k: GpKart, tick: number) {
 
 const BUMP_CLOSING = 1.5
 
-export function resolveContacts(gp: GpState, tick: number, parked?: boolean[]) {
-  const tune = gp.tune
+export function resolveContacts(
+  gp: GpState,
+  tick: number,
+  parked?: boolean[],
+  track: GpTrack | null = null,
+) {
   const karts = gp.karts
   for (let i = 0; i < karts.length; i++) {
     const a = karts[i]
@@ -1429,52 +1472,82 @@ export function resolveContacts(gp: GpState, tick: number, parked?: boolean[]) {
     for (let j = i + 1; j < karts.length; j++) {
       const b = karts[j]
       if (b.mode === 'rescue' || parked?.[b.seat]) continue
-      const dx = b.x - a.x
-      const dy = b.y - a.y
-      const dz = b.z - a.z
-      if (dy > 1.7 || dy < -1.7) continue
-      const dist = Math.hypot(dx, dz) || 1e-6
-      const ra = kartRadius(a, tune)
-      const rb = kartRadius(b, tune)
-      if (dist >= ra + rb) continue
-      const nx = dx / dist
-      const nz = dz / dist
-      const overlap = ra + rb - dist
-      const ma = a.stats.mass
-      const mb = b.stats.mass
-      const inv = 1 / (ma + mb)
-      a.x -= nx * overlap * (mb * inv)
-      a.z -= nz * overlap * (mb * inv)
-      b.x += nx * overlap * (ma * inv)
-      b.z += nz * overlap * (ma * inv)
-      const rvx = b.vx - a.vx
-      const rvz = b.vz - a.vz
-      const closing = rvx * nx + rvz * nz
-      if (closing < 0) {
-        const impulse = (-1.15 * closing) / (1 / ma + 1 / mb)
-        a.vx -= (impulse / ma) * nx
-        a.vz -= (impulse / ma) * nz
-        b.vx += (impulse / mb) * nx
-        b.vz += (impulse / mb) * nz
-        // A resting contact has zero impact energy. Never charge a fixed loss every tick.
-        const loss = Math.min(0.14, -closing * 0.018)
-        // Dissipate energy without discarding the lateral collision impulse.
-        const keepA = 1 - loss * mb * inv * 1.2
-        const keepB = 1 - loss * ma * inv * 1.2
-        a.vx *= keepA
-        a.vz *= keepA
-        b.vx *= keepB
-        b.vz *= keepB
-      }
-      if (a.starTicks > 0 || a.mode === 'bullet')
-        startSpin(gp, b, spinTicksFor(gp), tick)
-      if (b.starTicks > 0 || b.mode === 'bullet')
-        startSpin(gp, a, spinTicksFor(gp), tick)
-      // Resting side-by-side overlap re-resolves every tick; only a real
-      // impact may play the bump cue.
-      if (closing < -BUMP_CLOSING) pushEvent(gp, tick, 'bump', a.seat, b.seat)
+      if (a.flat || b.flat) {
+        lend(a, b)
+        touch(gp, a, b, tick, track)
+        handBack()
+      } else touch(gp, a, b, tick, track)
     }
   }
+}
+
+function touch(
+  gp: GpState,
+  a: GpKart,
+  b: GpKart,
+  tick: number,
+  track: GpTrack | null,
+) {
+  const tune = gp.tune
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const dz = b.z - a.z
+  if (dy > 1.7 || dy < -1.7) return
+  const dist = Math.hypot(dx, dz) || 1e-6
+  const ra = kartRadius(a, tune)
+  const rb = kartRadius(b, tune)
+  if (dist >= ra + rb) return
+  if (rideMeet(track, gp, a, b, tick)) return
+  const nx = dx / dist
+  const nz = dz / dist
+  const overlap = ra + rb - dist
+  const ma = a.stats.mass
+  const mb = b.stats.mass
+  const inv = 1 / (ma + mb)
+  a.x -= nx * overlap * (mb * inv)
+  a.z -= nz * overlap * (mb * inv)
+  b.x += nx * overlap * (ma * inv)
+  b.z += nz * overlap * (ma * inv)
+  const rvx = b.vx - a.vx
+  const rvz = b.vz - a.vz
+  const closing = rvx * nx + rvz * nz
+  if (closing < 0) {
+    const impulse = (-1.15 * closing) / (1 / ma + 1 / mb)
+    a.vx -= (impulse / ma) * nx
+    a.vz -= (impulse / ma) * nz
+    b.vx += (impulse / mb) * nx
+    b.vz += (impulse / mb) * nz
+    // A resting contact has zero impact energy. Never charge a fixed loss every tick.
+    const loss = Math.min(0.14, -closing * 0.018)
+    // Dissipate energy without discarding the lateral collision impulse.
+    const keepA = 1 - loss * mb * inv * 1.2
+    const keepB = 1 - loss * ma * inv * 1.2
+    a.vx *= keepA
+    a.vz *= keepA
+    b.vx *= keepB
+    b.vz *= keepB
+  }
+  if (a.starTicks > 0 || a.mode === 'bullet')
+    startSpin(gp, b, spinTicksFor(gp), tick)
+  if (b.starTicks > 0 || b.mode === 'bullet')
+    startSpin(gp, a, spinTicksFor(gp), tick)
+  // Resting side-by-side overlap re-resolves every tick; only a real
+  // impact may play the bump cue.
+  if (closing < -BUMP_CLOSING) pushEvent(gp, tick, 'bump', a.seat, b.seat)
+}
+
+/** Is `k` close behind `o`, and heading the same way? */
+function inWake(gp: GpState, k: GpKart, o: GpKart, fx: number, fz: number) {
+  const dx = o.x - k.x
+  const dz = o.z - k.z
+  const dist = Math.hypot(dx, dz)
+  if (dist < 4.5 || dist > 13) return false
+  if (otherFloor(gp, k.wrapS, k.y, o.wrapS, o.y, dist)) return false
+  const ahead = dx * fx + dz * fz
+  if (ahead < 4.5) return false
+  const lat = Math.abs(dx * rightX(k.yaw) + dz * rightZ(k.yaw))
+  if (lat > 2.2) return false
+  return Math.abs(wrapPi(o.yaw - k.yaw)) <= (18 * Math.PI) / 180
 }
 
 export function resolveSlipstream(gp: GpState, tick: number) {
@@ -1489,19 +1562,10 @@ export function resolveSlipstream(gp: GpState, tick: number) {
     for (let j = 0; j < karts.length; j++) {
       if (i === j) continue
       const o = karts[j]
-      const dx = o.x - k.x
-      const dz = o.z - k.z
-      const dist = Math.hypot(dx, dz)
-      if (dist < 4.5 || dist > 13) continue
-      if (otherFloor(gp, k.wrapS, k.y, o.wrapS, o.y, dist)) continue
-      const ahead = dx * fx + dz * fz
-      if (ahead < 4.5) continue
-      const lat = Math.abs(dx * rightX(k.yaw) + dz * rightZ(k.yaw))
-      if (lat > 2.2) continue
-      const dyaw = Math.abs(wrapPi(o.yaw - k.yaw))
-      if (dyaw > (18 * Math.PI) / 180) continue
-      inCone = true
-      break
+      if (k.flat || o.flat) lend(k, o)
+      inCone = inWake(gp, k, o, fx, fz)
+      handBack()
+      if (inCone) break
     }
     if (inCone) {
       k.slipTicks++
@@ -1552,9 +1616,20 @@ function stir(p: GpHazardPose, k: GpKart) {
   k.vz += ((dz + dx * 1.5) / d) * pull
 }
 
-export function poseHazards(track: GpTrack, gp: GpState, tick: number) {
-  hazardSlow.fill(1)
-  hazardGrip.fill(1)
+/**
+ * Poses the hazards and lets those that cover ground act on karts. A course
+ * with mag roads asks once for each flat copy, `chart`, and the karts on it.
+ */
+export function poseHazards(
+  track: GpTrack,
+  gp: GpState,
+  tick: number,
+  chart = 0,
+) {
+  if (!chart) {
+    hazardSlow.fill(1)
+    hazardGrip.fill(1)
+  }
   const on = gp.hazards !== false && gp.school !== true
   const poseBuf = hazardPoseLap(track, tick, on, gp.leaderLap || 1, gp.klass)
   if (!on) return poseBuf
@@ -1571,7 +1646,7 @@ export function poseHazards(track: GpTrack, gp: GpState, tick: number) {
       continue
     for (let i = 0; i < gp.karts.length; i++) {
       const k = gp.karts[i]
-      if (k.mode === 'rescue') continue
+      if (k.mode === 'rescue' || (k.flat?.c ?? 0) !== chart) continue
       if (p.kind === 'wind') blow(track, k, p)
       else if (p.kind === 'zone') {
         if (!overZone(track, k, p)) continue
@@ -1594,88 +1669,100 @@ export function resolveHazards(
   gp: GpState,
   tick: number,
   parked: boolean[],
+  chart = 0,
 ) {
   if (gp.hazards === false || gp.school) return
-  const tune = gp.tune
   for (let i = 0; i < gp.karts.length; i++) {
     const k = gp.karts[i]
     if (k.mode === 'rescue' || parked?.[k.seat]) continue
-    const r = kartRadius(k, tune)
-    for (let h = 0; h < poseBuf.length; h++) {
-      const p = poseBuf[h]
-      if (p.kind === 'flipper') {
-        flip(track, gp, k, p, tick)
+    if ((k.flat?.c ?? 0) !== chart) continue
+    twice(track, k, hitOf(k.seat), () => hazardsOn(track, poseBuf, gp, k, tick))
+  }
+}
+
+function hazardsOn(
+  track: GpTrack,
+  poseBuf: GpHazardPose[],
+  gp: GpState,
+  k: GpKart,
+  tick: number,
+) {
+  const tune = gp.tune
+  const r = kartRadius(k, tune)
+  for (let h = 0; h < poseBuf.length; h++) {
+    const p = poseBuf[h]
+    if (p.kind === 'flipper') {
+      flip(track, gp, k, p, tick)
+      continue
+    }
+    if (!p.active) continue
+    if (isMob(p.kind)) {
+      strike(track, gp, k, p, tick)
+      continue
+    }
+    if (p.kind === 'curtain' || p.kind === 'drone' || p.kind === 'geyser')
+      continue
+    if (k.y > p.y + p.height || k.y < p.y - 2.2) continue
+    if (!sameStretch(track, k, p)) continue
+    if (p.kind === 'stomp') {
+      const d = Math.hypot(k.x - p.x, k.z - p.z)
+      if (Math.abs(d - p.radius) > 1.2) continue
+      if (k.mode !== 'ground') {
+        clearHop(gp, k, tick)
         continue
-      }
-      if (!p.active) continue
-      if (isMob(p.kind)) {
-        strike(track, gp, k, p, tick)
-        continue
-      }
-      if (p.kind === 'curtain' || p.kind === 'drone' || p.kind === 'geyser')
-        continue
-      if (k.y > p.y + p.height || k.y < p.y - 2.2) continue
-      if (!sameStretch(track, k, p)) continue
-      if (p.kind === 'stomp') {
-        const d = Math.hypot(k.x - p.x, k.z - p.z)
-        if (Math.abs(d - p.radius) > 1.2) continue
-        if (k.mode !== 'ground') {
-          clearHop(gp, k, tick)
-          continue
-        }
-        if (k.invulnTicks > 0 || k.starTicks > 0) continue
-        if (popBubble(gp, k, tick)) continue
-        // Nobody can jump the wave, so it only rocks a kart outwards.
-        k.vx += ((k.x - p.x) / Math.max(1, d)) * 2.4
-        k.vz += ((k.z - p.z) / Math.max(1, d)) * 2.4
-        k.yawRate *= 0.5
-        pushEvent(gp, tick, 'bump', k.seat, k.seat)
-        k.invulnTicks = Math.max(k.invulnTicks, 50)
-        continue
-      }
-      if (p.kind === 'whirl') {
-        const d = Math.hypot(k.x - p.x, k.z - p.z)
-        if (d < 1.7 && k.inWater) startSpin(gp, k, 40, tick)
-        continue
-      }
-      const contact = hazardContact(p, k.x, k.z, r)
-      if (!contact.hit) continue
-      if (p.hop && k.mode === 'air') {
-        if (k.invulnTicks <= 0) clearHop(gp, k, tick)
-        continue
-      }
-      if (p.kind === 'eagle') {
-        if (k.mode === 'ground' || n0(k.rollTicks) > 0) continue
-        if (k.invulnTicks > 0 || k.starTicks > 0) continue
-        if (popBubble(gp, k, tick)) continue
-        k.coins = Math.max(0, k.coins - 2)
-        k.vy -= 4
-        k.invulnTicks = Math.max(k.invulnTicks, 70)
-        pushEvent(gp, tick, 'snatch', k.seat, k.coins, p.id)
-        continue
-      }
-      if (SOLID_HAZARD[p.kind]) {
-        k.x += contact.nx * (contact.overlap + 0.04)
-        k.z += contact.nz * (contact.overlap + 0.04)
-        const into = k.vx * contact.nx + k.vz * contact.nz
-        if (into < 0) {
-          k.vx -= contact.nx * into
-          k.vz -= contact.nz * into
-        }
       }
       if (k.invulnTicks > 0 || k.starTicks > 0) continue
       if (popBubble(gp, k, tick)) continue
-      pushEvent(gp, tick, 'crash', k.seat, contact.overlap, p.id)
-      if (p.kind === 'train' || p.kind === 'bigfoot' || p.kind === 'saw') {
-        startSpin(gp, k, spinTicksFor(gp), tick)
-        k.vx += contact.nx * tune.hazardKnock
-        k.vz += contact.nz * tune.hazardKnock
-      } else {
-        startShock(k, tune)
-        k.vx += contact.nx * tune.hazardKnock * 0.35
-        k.vz += contact.nz * tune.hazardKnock * 0.35
-        k.invulnTicks = Math.max(k.invulnTicks, 42)
+      // Nobody can jump the wave, so it only rocks a kart outwards.
+      k.vx += ((k.x - p.x) / Math.max(1, d)) * 2.4
+      k.vz += ((k.z - p.z) / Math.max(1, d)) * 2.4
+      k.yawRate *= 0.5
+      pushEvent(gp, tick, 'bump', k.seat, k.seat)
+      k.invulnTicks = Math.max(k.invulnTicks, 50)
+      continue
+    }
+    if (p.kind === 'whirl') {
+      const d = Math.hypot(k.x - p.x, k.z - p.z)
+      if (d < 1.7 && k.inWater) startSpin(gp, k, 40, tick)
+      continue
+    }
+    const contact = hazardContact(p, k.x, k.z, r)
+    if (!contact.hit) continue
+    if (p.hop && k.mode === 'air') {
+      if (k.invulnTicks <= 0) clearHop(gp, k, tick)
+      continue
+    }
+    if (p.kind === 'eagle') {
+      if (k.mode === 'ground' || n0(k.rollTicks) > 0) continue
+      if (k.invulnTicks > 0 || k.starTicks > 0) continue
+      if (popBubble(gp, k, tick)) continue
+      k.coins = Math.max(0, k.coins - 2)
+      k.vy -= 4
+      k.invulnTicks = Math.max(k.invulnTicks, 70)
+      pushEvent(gp, tick, 'snatch', k.seat, k.coins, p.id)
+      continue
+    }
+    if (SOLID_HAZARD[p.kind]) {
+      k.x += contact.nx * (contact.overlap + 0.04)
+      k.z += contact.nz * (contact.overlap + 0.04)
+      const into = k.vx * contact.nx + k.vz * contact.nz
+      if (into < 0) {
+        k.vx -= contact.nx * into
+        k.vz -= contact.nz * into
       }
+    }
+    if (k.invulnTicks > 0 || k.starTicks > 0) continue
+    if (popBubble(gp, k, tick)) continue
+    pushEvent(gp, tick, 'crash', k.seat, contact.overlap, p.id)
+    if (p.kind === 'train' || p.kind === 'bigfoot' || p.kind === 'saw') {
+      startSpin(gp, k, spinTicksFor(gp), tick)
+      k.vx += contact.nx * tune.hazardKnock
+      k.vz += contact.nz * tune.hazardKnock
+    } else {
+      startShock(k, tune)
+      k.vx += contact.nx * tune.hazardKnock * 0.35
+      k.vz += contact.nz * tune.hazardKnock * 0.35
+      k.invulnTicks = Math.max(k.invulnTicks, 42)
     }
   }
 }

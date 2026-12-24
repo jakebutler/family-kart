@@ -112,7 +112,6 @@ export {
   looseBalls,
   looseR,
 } from './loose'
-export { gravityAt } from './rides/gravity'
 export { isTrough, riseOf, slopeOf } from './rides/trough'
 export { setGpTrack, gpTrack } from './session'
 export { fallsCourse } from './courses/falls'
@@ -152,3 +151,17 @@ export {
 } from './items'
 export { gpBot, type GpSkill } from './ai'
 export { gpRest, gpScriptedDrive } from './testing'
+export {
+  RIDE_KINDS,
+  type GpFlat,
+  type GpLine,
+  type GpMag,
+  type GpRail,
+  type GpRide,
+  type GpRideKind,
+  type GpSnag,
+} from './rides/types'
+export { rideOf } from './rides'
+export { gravityAt } from './rides/gravity'
+export { chartsOf, magOf, place } from './rides/mag'
+export { lineAt } from './rides/rail'

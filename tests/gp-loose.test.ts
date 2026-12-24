@@ -146,7 +146,8 @@ describe('loose balls', () => {
       race.gp!.karts.forEach((k, i) => put(track, k, 70 - i * 5, i * 2 - 3, 20))
       const inputs = new Map<number, Input>()
       for (let t = 0; t < 900; t++) {
-        for (const k of race.gp!.karts) inputs.set(k.seat, gpBot(race, k.seat))
+        for (const k of race.gp!.karts)
+          inputs.set(k.seat, gpBot(race, k.seat, 'normal'))
         stepGp(race, inputs)
       }
       return hashGp(race)

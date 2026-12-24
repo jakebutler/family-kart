@@ -1,3 +1,4 @@
+import type { GpFlat } from './rides/types'
 import type { Race } from '../sim'
 import type {
   GpClass,
@@ -35,6 +36,7 @@ const MODES: readonly GpMode[] = [
   'bullet',
   'leap',
   'swim',
+  'rail',
 ]
 const SURFACES: readonly GpSurface[] = [
   'road',
@@ -218,6 +220,21 @@ function feedKartExtra(k: GpKart) {
   push(opt(k.wideTicks))
   push(bit(!!k.skid))
   if (k.stuntTicks) push(k.stuntTicks)
+  if (k.flat) feedFlat(k.flat)
+  if (k.ride === undefined) return
+  push(k.ride)
+  push(opt(k.rideTicks))
+  push(qM(opt(k.rideN)))
+  push(qM(opt(k.rideU)))
+  push(qM(opt(k.rideLat)))
+  push(qM(opt(k.rideV)))
+}
+
+function feedFlat(f: GpFlat) {
+  push(f.c)
+  push(bit(f.out))
+  for (const v of [f.x, f.y, f.z, f.vx, f.vy, f.vz]) push(qM(v))
+  for (const v of [f.yaw, f.pitch, f.roll]) push(qA(v))
 }
 
 function feedProj(p: GpProjectile) {
@@ -235,6 +252,7 @@ function feedProj(p: GpProjectile) {
   push(p.bounce)
   push(p.target)
   push(bit(p.live))
+  if (p.flat) feedFlat(p.flat)
 }
 
 export function hashTune(tune: GpTune) {

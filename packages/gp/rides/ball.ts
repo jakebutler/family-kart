@@ -328,17 +328,13 @@ function exit({ gp, k, tick, ride, hit }: Ctx) {
   write(k)
   k.rideN = 0
   k.yaw = wrapPi(k.yaw + wrapPi(hit.sample.yaw - k.yaw) * 0.6)
-  applyBoost(
-    k,
-    Math.round((ride.boost ?? 1.3) * HZ),
-    1.3,
-    BOOST_STUNT,
-  )
+  applyBoost(k, Math.round((ride.boost ?? 1.3) * HZ), 1.3, BOOST_STUNT)
   pushEvent(gp, tick, 'squeeze', k.seat, speedXZ(k))
 }
 
 function enter({ k }: Ctx) {
   k.rideN = DENT
+  k.girth = BALL_R
   k.wideTicks = 0
 }
 
@@ -415,5 +411,4 @@ export const BALL: RideRule<'ball'> = {
   exit,
   bot,
   meet,
-  walls: ({ track, gp, k, hit, tick }) => ballWalls(track, gp, k, hit, tick),
 }

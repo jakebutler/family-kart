@@ -240,5 +240,4 @@ export const CANNON: RideRule<'cannon'> = {
   exit,
   bot,
   meet,
-  walls() {},
 }

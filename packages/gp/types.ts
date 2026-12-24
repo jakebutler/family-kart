@@ -57,6 +57,10 @@ export type GpSample = {
   lipL?: number
   lipR?: number
   flat?: number
+  /** Mag road: radius of its round cross-section, negative on the outside. */
+  pipe?: number
+  /** Mag road: `n` and `t` say which way is up, not the horizon. */
+  mag?: boolean
 }
 
 /** `lat0`..`lat1` limit the launch to one lane. */
@@ -345,6 +349,8 @@ export type GpPin = {
   zones: number
   level: number
   line?: number
+  /** Mag road: which way is up, away from its surface. */
+  up?: readonly [x: number, y: number, z: number]
 }
 
 export type GpCourse = {
@@ -429,6 +435,7 @@ export type GpMode =
   | 'bullet'
   | 'leap'
   | 'swim'
+  | 'rail'
 export type GpItemId =
   'peel' | 'seeker' | 'mushroom' | 'bubble' | 'horn' | 'jay' | 'star' | 'salmon'
 export type GpClass = 'picnic' | 'rally' | 'gp' | 'dash'
@@ -533,6 +540,8 @@ export type GpKart = {
   rideU?: number
   rideLat?: number
   rideV?: number
+  /** Its radius for all that it meets, where a ride makes it bigger. */
+  girth?: number
 }
 
 export type GpStats = {
@@ -560,6 +569,10 @@ export type GpProjectile = {
   yaw: number
   /** Last road sample, so that each step searches only nearby road. */
   i?: number
+  /** Its place on the flat copy of a mag road. Only there. */
+  flat?: GpFlat
+  /** Hangs on a cable, instead of falling to the road. */
+  hang?: boolean
   age: number
   bounce: number
   target: number
@@ -646,6 +659,10 @@ export type GpEventKind =
   | 'wide'
   | 'struck'
   | 'stunt'
+  | 'enter'
+  | 'exit'
+  | 'clank'
+  | 'swap'
   | 'squeeze'
   | 'bounce'
   | 'smash'
@@ -996,6 +1013,9 @@ export type GpHazardPose = {
   ground: number
   /** Metres around the body in which a kart gets a boost. */
   draft: number
+  /** On a mag road: how it leans, with `yaw`, in the order YXZ. */
+  pitch?: number
+  roll?: number
 }
 
 export const GP_MODES = [
@@ -1008,6 +1028,7 @@ export const GP_MODES = [
   'bullet',
   'leap',
   'swim',
+  'rail',
 ] as const
 export const GP_ITEMS = [
   'peel',
@@ -1072,6 +1093,10 @@ export const GP_EVENT_KINDS = [
   'wide',
   'struck',
   'stunt',
+  'enter',
+  'exit',
+  'clank',
+  'swap',
   'squeeze',
   'bounce',
   'smash',

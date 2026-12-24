@@ -172,8 +172,12 @@ describe('GP core', () => {
       'wide',
       'struck',
       'stunt',
+      'enter',
+      'exit',
+      'clank',
+      'swap',
     ])
-    expect(GP_MODES[GP_MODES.length - 1]).toBe('swim')
+    expect(GP_MODES.slice(8)).toEqual(['swim', 'rail'])
   })
   it('lands item and corner tune keys and keeps hashTune stable', () => {
     expect(TUNE_SPEC.salmonLeapTicks.default).toBe(69)
