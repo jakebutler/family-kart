@@ -444,7 +444,7 @@ export function tree(b: Bag, blk: { r: number; style?: number }, seed: number) {
     { model: PLANTS.cherry, tall: 1.2 },
     { model: PLANTS.oak, tall: 1.2 },
   ]
-  const { model, tall } = kinds[(blk.style ?? seed) % kinds.length]
+  const { model, tall } = kinds[Math.abs(blk.style ?? seed) % kinds.length]
   const k = tall * (0.95 + 0.2 * hash(seed))
   b.stamp(model, { turn: seed * 2.1, size: k })
 }
