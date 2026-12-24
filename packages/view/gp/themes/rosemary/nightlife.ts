@@ -257,7 +257,7 @@ export function* nightlife(stage: Stage): Generator<string, void> {
   }
   for (let s = 946; s < R.creek[1]; s += 9) {
     const on = stage.onRoad(s, 4 * Math.sin(s * 0.6))
-    stage.lamps.add(on.x, on.y + 8, on.z, '#cfe0ff', 13, 0.9)
+    stage.lamps.add(on.x, on.y + 8, on.z, '#b4ccff', 13, 0.45)
   }
   yield 'lanterns'
   const cluster = (s: number, side: number, k: number, size: number) => {

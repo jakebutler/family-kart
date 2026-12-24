@@ -13,7 +13,7 @@ import { clock, Pieces, ROUND_FOG } from './world'
 export const FLOW = {
   /** Calm, deep water that a kart can dive into. */
   river: 0,
-  /** Shallow and quick. */
+  /** Shallow and quick. Foam below 0 thins it out, down to nothing at -1. */
   creek: 1,
   fall: 2,
   current: 3,
@@ -76,6 +76,8 @@ float tex(vec2 p) { return texture2D(uNoise, p).g; }
 void main() {
   float kind = floor(vFlow.z + 0.5);
   float u = vFlow.x, v = vFlow.y, k = vFlow.w;
+  float left_ = clamp(1.0 + k, 0.0, 1.0);
+  k = max(k, 0.0);
   vec3 col = vec3(1.0);
   float a = 0.0;
   if (kind < 1.5) {
@@ -355,6 +357,7 @@ void main() {
     col = mix(vec3(1.0), hue, 0.75);
     a = sin(v * 3.1416) * 0.42 * k * (1.0 - uRain * 0.8);
   }
+  if (kind > 0.5 && kind < 1.5) a *= left_ * left_ * (3.0 - 2.0 * left_);
   if (a < 0.012) discard;
 #ifdef FINE
   if (kind > 1.5 && kind < 2.5 || kind > 6.5 && kind < 8.5) {

@@ -136,17 +136,17 @@ export function iron(stage: Stage, ride: GpMag): true {
       bag.kind = KIND.bulb
       bag.glow = 1
       const c = ink('#d8f0fa')
-      const v = [
-        [-3.4, 0.84],
-        [-3.4, -0.84],
-        [3.4, 0.84],
-        [3.4, -0.84],
-      ].map(([ds, u]) => {
-        const f = onMag(track, at + ds, u * PI * RAD, -0.6)
-        return bag.vert(f.x, f.y, f.z, c)
-      })
-      bag.sheet(v[0], v[1], v[2])
-      bag.sheet(v[1], v[3], v[2])
+      // Bent like the pipe: a flat pane would hang down into it.
+      const rib = (u: number) =>
+        [-3.4, 3.4].map((ds) => {
+          const f = onMag(track, at + ds, u * PI * RAD, -0.6)
+          return bag.vert(f.x, f.y, f.z, c)
+        })
+      const v = Array.from({ length: 7 }, (_, k) => rib(0.84 + (0.32 * k) / 6))
+      for (let k = 0; k < 6; k++) {
+        bag.sheet(v[k][0], v[k + 1][0], v[k][1])
+        bag.sheet(v[k + 1][0], v[k + 1][1], v[k][1])
+      }
       bag.glow = 0
     }
     // Flanges, where one length was bolted to the next.
@@ -234,7 +234,15 @@ export function trickle(sheet: Sheet, stage: Stage) {
         0.8 * ease(0.72, 1, abs(u)) * (0.4 + 0.6 * noise2(s * 0.7, u * 2 + 8)) +
         0.4 * max(0, noise2(s * 0.4, k * 0.6) - 0.6) * 2
       row.push(
-        sheet.vert(f.x, f.y, f.z, s, u * wide, FLOW.creek, Math.min(1, foam)),
+        sheet.vert(
+          f.x,
+          f.y,
+          f.z,
+          s,
+          u * wide,
+          FLOW.creek,
+          abs(u) === 1 ? -1 : Math.min(1, foam) - ease(S1 - 4, S1 + 1, s) * 1.6,
+        ),
       )
     }
     rows.push(row)
@@ -261,7 +269,8 @@ export function trickle(sheet: Sheet, stage: Stage) {
         const u = (k / 6) * 2 - 1
         put(p, mid + u * wide, 0.02 + 0.07 * (1 - u ** 4), o)
         const foam = 0.7 * max(0, abs(u) - 0.55) + 0.3 * noise2(s * 0.4, k)
-        return sheet.vert(o.x, o.y, o.z, s, u * wide, FLOW.creek, foam)
+        const thin = abs(u) === 1 ? 1.6 : 1.4 * (1 - ease(772, 783, s))
+        return sheet.vert(o.x, o.y, o.z, s, u * wide, FLOW.creek, foam - thin)
       }),
     )
   }

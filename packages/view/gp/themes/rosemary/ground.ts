@@ -257,13 +257,7 @@ export function look(): (p: GpSample) => Look {
     ...drive,
     worn: 0.6,
     kind: KIND.concrete,
-    // Dark where the water runs, green beside it, dry at the sides.
-    paint: (p, u) =>
-      Math.abs(u) < 0.2 && p.s > 780
-        ? pick(['#9a9f94', '#a2a69c'], p.i)
-        : Math.abs(u) < 0.42 && p.s > 774
-          ? pick(['#a3a58c', '#b0ae9c', '#999f84'], p.i * 1.3 + u)
-          : pick(CONCRETE, Math.floor(p.i / 4) * 1.7),
+    paint: (p) => pick(CONCRETE, Math.floor(p.i / 4) * 1.7),
     kerb: () => null,
     shoulder: () => '#b5b1a6',
     shoulderKind: KIND.concrete,

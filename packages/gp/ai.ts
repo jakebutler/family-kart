@@ -746,7 +746,7 @@ function splitter(race: Race, track: GpTrack, k: GpKart) {
     const b = track.blocks[i]
     if (b.s1 - b.s0 < 16 || k.y > (b.top ?? Infinity)) continue
     const ds = aheadOf(track, k, b.s0)
-    if (ds > 34 || ds < b.s0 - b.s1 + 6) continue
+    if (ds > 34 || ds < b.s0 - b.s1 + 12) continue
     // A raised lane beside it is a fork of its own.
     let own = true
     for (let j = 0; j < track.decks.length; j++) {
