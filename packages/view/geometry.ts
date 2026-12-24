@@ -8,9 +8,12 @@ const paint = new T.MeshLambertMaterial({
 })
 const palette = new Map<string, T.MeshLambertMaterial>()
 
-// How finely karts are modelled: 0 is the full garage model, 1 suits a quarter
-// of a TV, 2 a rival down the road. Only Grand Prix asks for 1 and 2.
-export type PartDetail = 0 | 1 | 2
+/**
+ * How finely karts and drivers are modelled. 0 is for the driver right before
+ * the lens and for the picker, 1 for the next one along, 2 for a kart further
+ * up the road, 3 for a phone and 4 for a rival in the distance.
+ */
+export type PartDetail = 0 | 1 | 2 | 3 | 4
 let detail: PartDetail = 0
 export const partDetail = () => detail
 export function withDetail<R>(level: PartDetail, build: () => R) {
@@ -22,7 +25,7 @@ export function withDetail<R>(level: PartDetail, build: () => R) {
     detail = before
   }
 }
-const SMALLEST = [0, 0.05, 0.155]
+const SMALLEST = [0, 0, 0, 0.05, 0.155]
 
 export function box(
   g: T.Object3D,
