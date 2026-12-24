@@ -1,25 +1,31 @@
-import { spanOf } from '../../../../gp/track'
-import type { GpSample, GpTrack } from '../../../../gp/types'
-import { BOW, LIP, SEA0, SEA1 } from '../../../../gp/courses/longbeach'
-import type { Keys } from '../../../../gp/courses/kit'
+import {
+  BAIL,
+  BOW,
+  DRAIN,
+  LANES,
+  LIFT,
+  PIPE0,
+  PIPE1,
+  PLUNGER,
+  RIDE,
+  SHOP,
+  TOP,
+} from '../../../../gp/courses/longbeach'
+import type { GpSample } from '../../../../gp/types'
 import { pick } from '../../course'
 import { type Land, reach } from '../../land'
-import { ease, hash, noise2 } from '../../mesh'
-import { RAILS } from '../../rails'
+import { ease, noise2 } from '../../mesh'
 import type { Look, Rail, Rung, Span, Theme } from '../../theme'
 import { BUTTER, CORAL, CREAM, MAT, TURQ, WHITE } from './kit'
 
-export const LAWN = ['#7fb856', '#8cc25e', '#74ad50', '#98ca68']
-export const BEACH = ['#e0c792', '#d8bd86', '#e6d09f', '#d1b47c']
-export const PAVING = ['#d8cfc4', '#cfc5ba', '#e0d8cc']
-export const BED = ['#f2dfae', '#e9d49f', '#f8e9c0', '#dfca94']
+export const LAWN = ['#6da54a', '#78ae50', '#639a44', '#82b659']
+export const BEACH = ['#e3c890', '#dcbf86', '#e9d09c', '#d5b67b']
+export const PAVING = ['#cdc3b6', '#c5bbae', '#d5ccc0']
+export const BED = ['#d9c695', '#cfbb88', '#e0cfa2', '#c6b17e']
 export const REEF = ['#6d7f86', '#7c6f86', '#5f7a80', '#86767a']
-export const PLANK = ['#b0804f', '#a47445', '#bc8c5a']
+export const PLANK = ['#a77a4c', '#9b6f43', '#b28557']
 
-/** The Cyclone Bowl: its middle, east and north of the start. */
-export const BOWL = { x: -96, n: 61 }
-
-/** Metres inside a box on the map; negative outside. */
+/** Signed distance to the inside of a box: positive within. */
 const box = (
   x: number,
   n: number,
@@ -33,170 +39,102 @@ const box = (
   return -(dx > 0 && dn > 0 ? Math.hypot(dx, dn) : Math.max(dx, dn))
 }
 
+/** The town ends at a quay in the west, and at the beach in the south. */
+export const QUAY = -56
+/** The beach runs along the south, under the pier. */
+export const SHORE = -92
+
+const wavy = (x: number, n: number) => noise2(x / 26, n / 26) * 9 - 4.5
+
 /** Metres to the shore, positive on dry land. */
 export function dry(x: number, n: number) {
-  const wave = noise2(x / 26, n / 26) * 7 - 3.5
   return Math.max(
-    box(x, n, -900, -140, -96, 900) + wave,
-    box(x, n, -160, 14, -96, 214),
-    box(x, n, -20, 36, -60, 77),
-    // The beach runs out to a point where the flight comes down.
-    box(x, n, -60, 141 - Math.abs(n + 72) * 0.7, -104, -40) + wave * 0.5,
-    // The port, across the harbor.
-    box(x, n, -900, 340, 296, 900),
+    box(x, n, QUAY, 1200, SHORE, 1200),
+    sand(x, n),
+    // The port lies behind the ship.
+    box(x, n, -330, -84, 178, 330),
   )
 }
 
-/** Is this shore a beach, and not a quay? */
-const sandy = (x: number, n: number) => n < -14 && (n < -40 || x > 34)
+/** The same for the beach alone. */
+const sand = (x: number, n: number) =>
+  Math.max(
+    box(x, n, -322, 1200, -214, SHORE + 10) + wavy(x, n) * 0.7,
+    // It reaches out to where the wave runs dry.
+    30 - Math.hypot(x + 290, n + 92),
+  )
+
+const sandy = (x: number, n: number) => n < SHORE + 14
 
 export function wild(x: number, z: number) {
   const n = -z
   const d = dry(x, n)
   const bumps = noise2(x / 19 + 5, n / 19) * 0.7
   if (sandy(x, n)) {
-    if (d < 0) return Math.max(-11, d * 0.16 - 0.25)
-    return Math.min(3, d * 0.075) + bumps * Math.min(1, d / 20)
+    if (d < 0) return Math.max(-11, d * 0.17 - 0.2)
+    return Math.min(3, d * 0.085) + bumps * Math.min(1, d / 20)
   }
-  if (d < 5) return -10.5 + 13.6 * ease(-5, 5, d)
-  const inland = Math.max(0, -150 - x)
-  const flat = 3.1 + Math.min(9, inland * 0.05) + bumps * ease(120, 200, -x)
-  // The ground dips under the bowl.
-  const r = Math.hypot(x - BOWL.x, n - BOWL.n)
-  return flat - 4.2 * (1 - ease(24, 47, r))
+  if (d < 1.5) return -10.5 + 13.5 * ease(-1.5, 1.5, d)
+  // Low hills behind the town.
+  const inland = Math.max(0, x - 190, n - 340)
+  return 3 + Math.min(26, inland * 0.12) + bumps * ease(150, 220, x)
 }
-
-/** Height of the ground beside the road where it is not the road's own. */
-const RIGHT: Keys = [
-  [70, 3.5],
-  [78, 2.6],
-  [84, -7],
-  [100, -9],
-  [104, -9],
-]
 
 export const land: Theme['land'] = {
   left: [],
-  right: RIGHT,
+  right: [],
   hills: (x, z) => wild(x, z),
 }
 
 export const spans: Span[] = [
-  { s0: 100, s1: 524, body: 'none', aloft: true },
-  { s0: 570, s1: BOW, body: 'none', aloft: true },
-  { s0: BOW, s1: 784, body: 'none', aloft: true, open: true },
-  { s0: 897, s1: LIP + 0.5, body: 'none', aloft: true },
-  { s0: LIP + 0.5, s1: 1033, body: 'none', aloft: true, open: true },
+  { s0: LIFT + 5, s1: TOP, body: 'none', aloft: true },
+  { s0: TOP, s1: RIDE.fall, body: 'none', aloft: true },
+  { s0: RIDE.bowl + 18, s1: BAIL, body: 'none', aloft: true },
+  { s0: BAIL, s1: BOW, body: 'none', aloft: true },
+  { s0: BOW, s1: PIPE0, body: 'none', aloft: true, open: true },
+  { s0: PIPE0, s1: PIPE1 - 14, body: 'none', aloft: true },
+  { s0: PLUNGER + 6, s1: DRAIN - 4, body: 'none', aloft: true },
 ]
 
-type V = (p: GpSample, u: number, lane: number) => string
+const every = (p: GpSample, m: number) => Math.floor(p.s / m) % 2 === 0
 
-export function look(track: GpTrack): (p: GpSample) => Look {
-  const every = (p: GpSample, m: number) => Math.floor(p.s / m) % 2 === 0
-  const candy = (p: GpSample) => (every(p, 4) ? CORAL : CREAM)
+export const look: Theme['look'] = () => {
   const street: Look = {
     kind: MAT.wet,
     paint: (p, u) => {
       // A rainbow to cross on, as on Broadway.
       const lane = Math.min(4, Math.floor((u + 1) * 2.5))
-      if (p.s >= 24 && p.s < 30)
-        return ['#ff6b6b', '#ffa94d', '#ffe066', '#4fd1a5', '#5aa9f0'][lane]
+      if (p.s >= 20 && p.s < 26)
+        return ['#f2605c', '#f79a45', '#f5d458', '#45bf95', '#4d93dd'][lane]
       return Math.abs(u) < 0.62
-        ? pick(['#53607a', '#4f5b74', '#586580'], p.i * 1.7 + u)
-        : pick(['#5f6c86', '#5b6781'], p.i * 2.3 + u)
+        ? pick(['#4b5567', '#475162', '#4f596c'], p.i * 1.7 + u)
+        : pick(['#535e72', '#4f596d'], p.i * 2.3 + u)
     },
-    kerb: (p) => (every(p, 6) ? TURQ : CREAM),
+    kerb: (p) => (every(p, 6) ? '#d9d2c6' : '#c9c1b4'),
     line: BUTTER,
     shoulder: (p) => pick(PAVING, p.i),
-    shoulderKind: MAT.plain,
+    shoulderKind: MAT.concrete,
   }
-  const planks: V = (p, u) => {
-    const rail = Math.abs(Math.abs(u) - 0.46) < 0.17
-    if (rail) return ['#86492a', '#7b4226'][p.i % 2]
-    return ['#d2ac7a', '#c7a06e', '#dbb787'][p.i % 3]
-  }
-  const coaster: Look = {
+  // The lift: the train's planks on the left, the painters' on the right.
+  const lift: Look = {
     kind: MAT.wood,
-    paint: planks,
-    kerb: (p) => (every(p, 4) ? CORAL : WHITE),
-    line: null,
-    shoulder: () => WHITE,
-  }
-  // Jojo's tongue. Watch the groove.
-  const tongue: Look = {
-    kind: MAT.gloss,
     paint: (p, u) =>
-      Math.abs(u) < 0.09
-        ? '#c94f6c'
-        : Math.abs(u) > 0.62
-          ? '#e8718a'
-          : ['#f58ba0', '#ef8198'][(p.i >> 1) % 2],
-    kerb: () => '#ffffff',
+      u < -0.05
+        ? ['#a86b3f', '#9f6439', '#b07345'][p.i % 3]
+        : ['#d9bd92', '#cfb186', '#e0c69d'][p.i % 3],
+    kerb: () => null,
     line: null,
-    shoulder: () => '#e8718a',
-    glow: 0.14,
-  }
-  const bowl: Look = {
-    ...coaster,
-    // A bowling alley: pale maple, a gutter, and arrows to aim by.
-    paint: (p, u, lane) => {
-      const v = p.s % 24
-      if (v < 2 && Math.abs(u) < 0.3) return CORAL
-      if (v >= 2 && v < 4 && lane === 2) return '#ffe0a3'
-      return [
-        ['#b17e4c', '#ba8854'],
-        ['#c79a66', '#be905d'],
-        ['#d3a874', '#ca9e6a'],
-        ['#be905d', '#c79a66'],
-        ['#a97648', '#b38052'],
-      ][lane][p.i % 2]
-    },
-    kerb: (p) => (every(p, 6) ? TURQ : WHITE),
-    shoulder: () => '#8c5a3a',
-  }
-  const hops: Look = {
-    ...coaster,
-    paint: (p, u) => {
-      const v = (p.s + Math.abs(u) * 4) % 12
-      if (v < 2.2) return '#ff8fb4'
-      return ['#dcb47c', '#d0a66d'][p.i % 2]
-    },
-    kerb: (p) => (every(p, 4) ? '#ff9ec2' : WHITE),
+    shoulder: () => '#8c5a36',
+    worn: 0.5,
   }
   const deck: Look = {
-    kind: MAT.wood,
-    paint: (p, u, lane) => {
-      // The shuffleboard court.
-      if (p.s >= 684 && p.s < 694)
-        return (p.i + lane) % 2 ? '#3aa6a0' : '#2f938f'
-      return pick(['#c08d57', '#b5824e', '#c99763'], lane * 3.7 + (p.i >> 2))
-    },
-    kerb: () => WHITE,
-    line: null,
-    shoulder: () => '#b9875a',
-  }
-  const sea: Look = {
-    kind: MAT.sand,
-    paint: (p, u) => pick(BED, p.i * 1.9 + Math.round(u * 6)),
+    kind: MAT.planks,
+    paint: (p, _u, lane) =>
+      pick(['#c4925c', '#ba8853', '#cd9d68'], lane * 3.7 + (p.i >> 2)),
     kerb: () => null,
     line: null,
-    shoulder: (p, side) => pick(BED, p.i + side),
-    shoulderKind: MAT.sand,
-  }
-  const wave: Look = {
-    // Long bands and no patches: the foam that streams over it does the rest.
-    kind: MAT.plain,
-    worn: 0,
-    flow: true,
-    paint: (_p, u) =>
-      ['#2cc4c9', '#35cdd0', '#3ed4d5'][
-        Math.min(2, Math.floor(Math.abs(u) * 3))
-      ],
-    kerb: () => null,
-    line: null,
-    shoulder: () => '#c9fbf4',
-    shoulderKind: MAT.plain,
-    glow: 0.12,
+    shoulder: () => '#a87a4c',
+    worn: 0.3,
   }
   const beach: Look = {
     kind: MAT.sand,
@@ -204,200 +142,181 @@ export function look(track: GpTrack): (p: GpSample) => Look {
       Math.abs(Math.abs(u) - 0.3) < 0.1
         ? pick(['#c3a26a', '#c9a973'], p.i)
         : pick(['#d6b67e', '#dcbe88', '#cfaf76'], p.i * 1.3 + u * 5),
-    kerb: (p) => (every(p, 8) ? '#ffffff' : TURQ),
+    kerb: () => null,
     line: null,
     shoulder: (p, side) => pick(BEACH, p.i * 3 + side),
     shoulderKind: MAT.sand,
   }
-  const boardwalk: Look = {
-    kind: MAT.wood,
-    paint: (p) => PLANK[p.i % 3],
-    kerb: candy,
-    line: null,
-    shoulder: () => '#a97f58',
-  }
-  const pinball: Look = {
+  /** The shooter lane: chrome and chevrons, up and round to the table. */
+  const shooter: Look = {
     kind: MAT.gloss,
-    // Lacquer: its blues melt into each other.
-    flow: true,
-    paint: (p, u, lane) => {
-      const v = (p.s - 1128 + Math.abs(u) * 6) % 20
-      if (v < 3 && lane !== 0 && lane !== 4) return '#4467d4'
-      if (lane === 0 || lane === 4) return every(p, 4) ? '#5a3fa8' : '#4e3796'
-      return ['#2f4fb0', '#2a479f'][Math.floor(p.s / 4) % 2]
+    paint: (p, u) => {
+      const v = (p.s + Math.abs(u) * 7) % 12
+      if (v < 4) return BUTTER
+      return Math.abs(u) > 0.62 ? '#c22f55' : '#e2446a'
     },
-    kerb: (p) => (every(p, 4) ? CORAL : BUTTER),
+    kerb: (p) => (every(p, 4) ? CREAM : '#39d0d8'),
     line: null,
-    shoulder: () => '#e7ecf4',
-    shoulderKind: MAT.metal,
+    shoulder: () => '#c9d3dc',
+    shoulderKind: MAT.steel,
+    worn: 0,
   }
-  const at = (key: string) => spanOf(track, key)
-  const lift = at('lift')
-  const hop = at('hops')
-  const ship = at('ship')
+  /** Lacquer over a night sky: its blues melt into each other. */
+  const table: Look = {
+    kind: MAT.gloss,
+    flow: true,
+    worn: 0,
+    paint: (p, u) => {
+      const far = (p.s - LANES) / (DRAIN - LANES)
+      const edge = Math.abs(u) > 0.62
+      if (far < 0.34) return edge ? '#2b2f86' : '#3a45a8'
+      if (far < 0.68) return edge ? '#2a5ea6' : '#2f7cc0'
+      return edge ? '#7a2f8e' : '#a13d97'
+    },
+    kerb: () => null,
+    line: null,
+    shoulder: () => '#dfe6ee',
+    shoulderKind: MAT.steel,
+  }
+  const home: Look = {
+    ...street,
+    kerb: (p) => (every(p, 6) ? '#d9d2c6' : '#c9c1b4'),
+  }
   return (p) => {
-    const s = p.s
-    if (s < lift.s0) return street
-    if (s >= 300 && s < 320) return tongue
-    if (s < at('bowl').s0) return coaster
-    if (s < hop.s0) return bowl
-    if (s < ship.s0) return hops
-    if (s < SEA0) return deck
-    if (s < SEA1 - 6) return sea
-    // No road is drawn from the lip to the sand. This keeps the sand off it.
-    if (s < 1033) return wave
-    if (s < 1118) return beach
-    if (s < 1128) return boardwalk
-    if (s < 1196) return pinball
-    return street
+    const { s } = p
+    if (s < LIFT) return street
+    if (s < RIDE.end) return lift
+    if (s < BOW + 2) return deck
+    if (s < PLUNGER - 4) return beach
+    if (s < LANES - 4) return shooter
+    if (s < DRAIN) return table
+    return home
   }
 }
 
 /** The ground beside the road, where it is not lawn. */
-export function verge(
+export const verge: Theme['verge'] = (
   p: GpSample,
   side: number,
   foot: number,
   ground: Land,
-): Rung[] | null | undefined {
-  const s = p.s
+): Rung[] | null | undefined => {
+  const { s } = p
   const at = (out: number) => {
     const lat = side * (reach(p, side) + out)
     return ground.height(p.x - p.nx * lat, p.z - p.nz * lat)
   }
   const n = p.i * 4 + side
-  if (s < 104 || s >= 1118) {
+  if (s < LIFT + 6 || s >= DRAIN - 4) {
     const paving = (k: number) => pick(PAVING, n * 1.7 + k)
-    if (side > 0 && s > 74 && s < 104)
+    // A drive-through needs a floor and no kerb.
+    if (side < 0 && s > SHOP - 14 && s < SHOP + 40)
       return [
-        [0, foot, CREAM, MAT.plain],
-        [0.3, foot + 0.14, CREAM, MAT.plain],
-        [5, foot + 0.14, PLANK[p.i % 3], MAT.wood],
+        [0, foot, paving(0), MAT.concrete],
+        [9, foot + 0.05, paving(2), MAT.concrete],
+        [14, at(14) - 0.5, paving(3), MAT.concrete],
       ]
     return [
-      [0, foot, CREAM, MAT.plain],
-      [0.3, foot + 0.16, CREAM, MAT.plain],
-      [4, foot + 0.16, paving(1), MAT.plain],
-      [11, foot + 0.1, paving(2), MAT.plain],
-      [16, at(16) - 0.5, paving(3), MAT.plain],
+      [0, foot, '#e6e0d6', MAT.concrete],
+      [0.3, foot + 0.15, '#e6e0d6', MAT.concrete],
+      [5, foot + 0.17, paving(1), MAT.concrete],
+      [11, foot + 0.1, paving(2), MAT.concrete],
+      [16, at(16) - 0.5, paving(3), MAT.concrete],
     ]
   }
-  if (s >= SEA0 && s < SEA1) {
-    // Open sea bed that rises to a low reef, then falls away into the blue.
-    const lump = noise2(p.s / 7, side * 9) * 3.4
-    const stone = pick(REEF, n)
-    const top = Math.min(foot + 0.6 + lump, -0.8)
-    return [
-      [0, foot - 0.1, pick(BED, n), MAT.sand],
-      [2.4, foot + 0.2, pick(BED, n + 1), MAT.sand],
-      [4.6 + hash(n) * 1.4, top, stone, MAT.rock],
-      [8 + hash(n + 5) * 2, top - 0.4, pick(REEF, n + 2), MAT.rock],
-      [13, foot - 1.4, pick(BED, n + 3), MAT.sand],
-      [22, Math.min(foot - 2.4, at(22)), pick(BED, n + 4), MAT.sand],
-    ]
-  }
-  if (s >= 1033 && s < 1118)
+  if (s >= PIPE1 - 14 && s < PLUNGER + 8)
     return [
       [0, foot, pick(BEACH, n), MAT.sand],
-      [3, foot + 0.25, pick(BEACH, n + 1), MAT.sand],
+      [3, foot + 0.2, pick(BEACH, n + 1), MAT.sand],
       [8, at(8) + 0.12, pick(BEACH, n + 2), MAT.sand],
       [15, at(15) - 0.6, pick(BEACH, n + 3), MAT.sand],
     ]
   return undefined
 }
 
-const glossy = (color: string, cap: string): Rail => ({
-  kind: MAT.gloss,
+const kerbstone: Rail = {
+  kind: MAT.steel,
   beams: [
-    { y0: 0.16, y1: 0.78, thick: 0.2, color },
-    { y0: 0.78, y1: 0.92, thick: 0.34, color: cap },
+    { y0: 0.62, y1: 0.72, thick: 0.1, color: '#dfe7ee' },
+    { y0: 0.34, y1: 0.42, thick: 0.08, color: '#dfe7ee' },
   ],
-  far: [{ y0: 0.16, y1: 0.92, thick: 0.24, color }],
-})
-const STREET = [
-  glossy(TURQ, CREAM),
-  glossy(CORAL, CREAM),
-  glossy(BUTTER, WHITE),
-]
+  post: { color: TURQ, wide: 0.16, high: 1, y: 0.4 },
+  far: [{ y0: 0.34, y1: 0.72, thick: 0.1, color: '#cfe0e6' }],
+}
 /** The lattice hand rail of the coaster. */
 const picket: Rail = {
   kind: MAT.wood,
   beams: [
-    { y0: 1, y1: 1.16, thick: 0.22, color: CORAL },
-    { y0: 0.42, y1: 0.54, thick: 0.1, color: WHITE },
+    { y0: 1.02, y1: 1.14, thick: 0.2, color: CORAL },
+    { y0: 0.66, y1: 0.74, thick: 0.08, color: WHITE },
+    { y0: 0.34, y1: 0.42, thick: 0.08, color: WHITE },
   ],
-  post: { color: WHITE, wide: 0.2, high: 1.3, y: 0.5 },
-  far: [{ y0: 0.5, y1: 1.16, thick: 0.14, color: CORAL }],
-}
-/** Carrots, side by side. */
-const carrots: Rail = {
-  kind: MAT.wood,
-  beams: [
-    { y0: 0.86, y1: 1, thick: 0.18, color: '#6fbf5a' },
-    { y0: 0.4, y1: 0.5, thick: 0.1, color: WHITE },
-  ],
-  post: { color: '#ff8a3c', wide: 0.42, high: 1.05, y: 0.5 },
-  far: [{ y0: 0.4, y1: 1, thick: 0.16, color: '#ff8a3c' }],
+  post: { color: WHITE, wide: 0.16, high: 1.3, y: 0.5 },
+  far: [{ y0: 0.5, y1: 1.14, thick: 0.14, color: CORAL }],
 }
 const ship: Rail = {
   beams: [
-    { y0: 1.02, y1: 1.16, thick: 0.2, color: '#a86a3c' },
-    { y0: 0.7, y1: 0.76, thick: 0.06, color: WHITE },
-    { y0: 0.38, y1: 0.44, thick: 0.06, color: WHITE },
+    { y0: 1.04, y1: 1.15, thick: 0.18, color: '#8d5228' },
+    { y0: 0.76, y1: 0.8, thick: 0.05, color: WHITE },
+    { y0: 0.5, y1: 0.54, thick: 0.05, color: WHITE },
+    { y0: 0.24, y1: 0.28, thick: 0.05, color: WHITE },
   ],
-  post: { color: WHITE, wide: 0.12, high: 1.2, y: 0.5 },
-  far: [{ y0: 0.66, y1: 1.16, thick: 0.1, color: '#d9b48e' }],
+  post: { color: WHITE, wide: 0.1, high: 1.2, y: 0.5 },
+  far: [{ y0: 0.66, y1: 1.15, thick: 0.1, color: '#d9b48e' }],
+}
+/** Chrome rails that hold a pinball on its way up. */
+const chrome: Rail = {
+  kind: MAT.chrome,
+  beams: [
+    { y0: 0.86, y1: 1.06, thick: 0.2, color: '#eef4fa' },
+    { y0: 0.36, y1: 0.5, thick: 0.14, color: '#eef4fa' },
+  ],
+  post: { color: '#dfe7ef', wide: 0.16, high: 1.2, y: 0.4, out: 0.16 },
+  far: [{ y0: 0.4, y1: 1.06, thick: 0.18, color: '#dfe7ef' }],
 }
 /** The red rubber round a pinball table. */
 const rubber: Rail = {
-  kind: MAT.gloss,
+  kind: MAT.rubber,
   beams: [
-    { y0: 0, y1: 0.5, thick: 0.34, color: '#eef2f7' },
-    { y0: 0.5, y1: 0.92, thick: 0.5, color: '#ff3f6e' },
+    { y0: 0, y1: 0.42, thick: 0.4, color: '#e9eef5' },
+    { y0: 0.42, y1: 0.98, thick: 0.56, color: '#e8294f' },
   ],
-  far: [{ y0: 0.1, y1: 0.92, thick: 0.4, color: '#ff3f6e' }],
+  far: [{ y0: 0.1, y1: 0.98, thick: 0.5, color: '#e8294f' }],
 }
-const posts: Rail = {
+const rope: Rail = {
   kind: MAT.wood,
-  beams: [{ y0: 0.55, y1: 0.68, thick: 0.12, color: '#f6ead0' }],
-  post: { color: '#b98a5e', wide: 0.26, high: 1.2, y: 0.4 },
-  far: [{ y0: 0.5, y1: 0.7, thick: 0.14, color: '#e6cfa4' }],
+  beams: [{ y0: 0.62, y1: 0.72, thick: 0.1, color: '#f0e2c4' }],
+  post: { color: '#a5774c', wide: 0.26, high: 1.2, y: 0.4 },
+  far: [{ y0: 0.5, y1: 0.72, thick: 0.14, color: '#e6cfa4' }],
 }
 
-export function rail(p: GpSample, side: number, i: number, bend: boolean) {
-  const s = p.s
-  if (s < 98 || s >= 1196) {
-    // Shoppers need a gap in front of the drive-through.
-    if (side < 0 && s > 33 && s < 72) return null
-    return STREET[Math.floor(i / 6) % 3]
-  }
-  if (s < 524) {
-    // The high track has open edges.
-    if (side < 0 && s >= 240 && s < 342) return null
-    return bend ? RAILS.arrows(i) : picket
-  }
-  if (s < 630) return carrots
+export const rail: Theme['rail'] = (p, side) => {
+  const { s } = p
+  if (s < LIFT) return kerbstone
+  if (s < RIDE.end) return picket
+  if (s < BAIL + 22) return ship
+  // The bow is open: that is the way off.
   if (s < BOW) return ship
-  if (s < 1035) return null
-  if (s < 1118) return posts
-  return rubber
+  if (s < PIPE1) return null
+  if (s < PLUNGER + 4) return rope
+  if (s < LANES - 14) return chrome
+  if (s < DRAIN) return rubber
+  if (side < 0 && s > SHOP - 14 && s < SHOP + 40) return null
+  return kerbstone
 }
 
 /** Colours of open ground. */
 export const ground: Theme['ground'] = (x, z, near) => {
   const n = -z
   const { y, seed, steep } = near
+  if (sandy(x, n))
+    return { color: pick(y < 0.3 ? BED : BEACH, seed), kind: MAT.sand }
   if (y < 0.5) return { color: pick(BED, seed), kind: MAT.sand }
-  if (sandy(x, n) || (n < 16 && x < -16))
-    return { color: pick(BEACH, seed), kind: MAT.sand }
-  if (n > 280 || (x > 9 && n > 60))
-    return { color: pick(['#b9b4ae', '#aca79f'], seed), kind: MAT.plain }
-  if (x > -26 && x < 40 && n < 84)
-    return { color: pick(PAVING, seed), kind: MAT.plain }
-  if (Math.hypot(x - BOWL.x, n - BOWL.n) < 40)
-    return { color: pick(BEACH, seed), kind: MAT.sand }
+  if (x < QUAY + 3 || (n > 178 && x < -80))
+    return { color: pick(['#b9b4ae', '#aca79f'], seed), kind: MAT.concrete }
+  if (x < 62 && n < 90) return { color: pick(PAVING, seed), kind: MAT.concrete }
   if (steep) return { color: pick(REEF, seed), kind: MAT.rock }
-  return { color: pick(LAWN, seed), kind: MAT.leaf }
+  return { color: pick(LAWN, seed), kind: MAT.lawn }
 }
 
 export const tones: Theme['tones'] = {
