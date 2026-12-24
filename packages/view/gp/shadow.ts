@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { CLONE_PARS } from './clones'
 import { lit } from './light'
 
 /** Things on this layer cast moving shadows. */
@@ -12,6 +13,13 @@ export const AHEAD = 17
 /** Metres from the lens beyond which nothing can reach the moving shadows. */
 export const CAST_REACH =
   AHEAD + Math.hypot(NEAR_SPAN / 2, NEAR_SPAN / 2, NEAR_DEPTH / 2)
+/**
+ * Each pane also has a fine map of what stands still round its lens: this many
+ * metres wide, centred on a place ahead, and drawn anew once that has moved.
+ */
+const MID_SPAN = 84
+const MID_AHEAD = 25
+const MID_STEP = 7
 /** Sine of the lowest angle that shadows fall at: 25 degrees. */
 const LEAST = 0.42
 
@@ -37,16 +45,40 @@ function depthTarget(size: number) {
 
 const FLAT = `void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`
 
+/** The same for clones, which stand still in the map. */
+const CLONED = `uniform float uTime;
+attribute vec4 fx;
+attribute vec2 lane;
+${CLONE_PARS}
+void main() { gl_Position = projectionMatrix * viewMatrix * vec4(cloneAt(position), 1.0); }`
+
+type Mid = {
+  to: T.WebGLRenderTarget
+  mat: T.Matrix4
+  at: T.Vector3
+  /** Which sun it was drawn for. */
+  sun: number
+}
+
+/** Scenery that a camera of the sun may leave out in part. */
+export type Caster = {
+  mesh: T.Mesh
+  /** Chooses what this camera sees, and all of it when there is none. */
+  cull?: (cam: T.Camera | null) => void
+}
+
 /**
  * Sun shadows. One large map holds all static scenery and is drawn again only
- * when the sun has moved. A small one follows the driver of each pane and holds
- * the karts and hazards there. A third map, drawn once, looks straight down and
+ * when the sun has moved. Each pane has a finer one of what stands still round
+ * its lens. A small one follows the driver of each pane and holds the karts and
+ * hazards there. A last map, drawn once, looks straight down and
  * tells how open the sky is above each spot and how deep the water.
  */
 export class SunShadow {
   private far: T.WebGLRenderTarget
   private near: T.WebGLRenderTarget
   private open: T.WebGLRenderTarget | null = null
+  private ground: T.WebGLRenderTarget | null = null
   private cam = new T.OrthographicCamera()
   private nearCam = new T.OrthographicCamera()
   private scene = new T.Scene()
@@ -60,6 +92,10 @@ export class SunShadow {
     polygonOffsetFactor: 1.6,
     polygonOffsetUnits: 3,
   })
+  private clones = Object.assign(this.paint.clone(), {
+    vertexShader: CLONED,
+    uniforms: { uTime: { value: 0 } },
+  })
   private skin = new T.MeshBasicMaterial({
     colorWrite: false,
     side: T.DoubleSide,
@@ -70,6 +106,11 @@ export class SunShadow {
   })
   private box = new T.Box3()
   private drawn = new T.Vector3()
+  /** How deep the course lies as the sun sees it. */
+  private depth: [number, number] = [-500, 500]
+  private mids: Mid[] = []
+  private midCam = new T.OrthographicCamera()
+  private casters: Caster[] = []
   private turn = new T.Quaternion()
   private v = new T.Vector3()
   private slant = new T.Vector3()
@@ -85,6 +126,8 @@ export class SunShadow {
     private floor: T.Box2,
     size: number,
     nearSize: number,
+    readonly midSize = 0,
+    cull?: (cam: T.Camera | null, mesh: T.Mesh) => void,
   ) {
     this.far = depthTarget(size)
     this.near = depthTarget(nearSize)
@@ -92,6 +135,8 @@ export class SunShadow {
     this.solid.frustumCulled = false
     this.scene.add(this.solid)
     this.scene.matrixWorldAutoUpdate = false
+    const { solid } = this
+    this.casters.push({ mesh: solid, cull: cull && ((c) => cull(c, solid)) })
     const p = geo.getAttribute('position').array
     const list = geo.index!.array
     const end = Math.min(list.length, geo.drawRange.count)
@@ -108,13 +153,21 @@ export class SunShadow {
     this.nearCam.layers.set(CASTS)
     lit.uSunMap.value = this.far.depthTexture
     lit.uNearMap.value = this.near.depthTexture
+    // There has to be one, even where it is never used.
+    lit.uMidMap.value = this.far.depthTexture
   }
 
   /** Something else that stands still and casts a shadow. */
-  also(geo: T.BufferGeometry) {
-    const mesh = new T.Mesh(geo, this.paint)
+  also(
+    geo: T.BufferGeometry,
+    cull?: (cam: T.Camera | null, mesh: T.Mesh) => void,
+    /** Made of clones: see clones.ts. */
+    cloned = false,
+  ) {
+    const mesh = new T.Mesh(geo, cloned ? this.clones : this.paint)
     mesh.frustumCulled = false
     this.scene.add(mesh)
+    this.casters.push({ mesh, cull: cull && ((c) => cull(c, mesh)) })
   }
 
   /** Points a camera from the sun and says how the scene lies in its view. */
@@ -124,11 +177,7 @@ export class SunShadow {
     cam.quaternion.copy(this.turn)
   }
 
-  private place(
-    cam: T.OrthographicCamera,
-    uniform: { value: T.Matrix4 },
-    b: T.Box3,
-  ) {
+  private place(cam: T.OrthographicCamera, out: T.Matrix4, b: T.Box3) {
     cam.position.set(0, 0, 0)
     cam.left = b.min.x
     cam.right = b.max.x
@@ -138,7 +187,7 @@ export class SunShadow {
     cam.far = -b.min.z
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld(true)
-    uniform.value
+    out
       .copy(toUnit)
       .multiply(cam.projectionMatrix)
       .multiply(cam.matrixWorldInverse)
@@ -186,9 +235,50 @@ export class SunShadow {
           fit.max.z = Math.max(fit.max.z, d)
           fit.min.z = Math.min(fit.min.z, d)
         }
-    this.place(this.cam, lit.uSunMat, fit)
+    this.depth = [fit.min.z, fit.max.z]
+    this.place(this.cam, lit.uSunMat.value, fit)
+    for (const c of this.casters) c.cull?.(null)
     this.draw(gl, this.far, this.scene, this.cam)
     return true
+  }
+
+  /**
+   * The fine map of still things for the pane that comes next. `look` is the
+   * way the lens points.
+   */
+  close(gl: T.WebGLRenderer, pane: number, eye: T.Vector3, look: T.Vector3) {
+    if (!this.midSize || !this.drawnCount) return
+    const mid = (this.mids[pane] ??= {
+      to: depthTarget(this.midSize),
+      mat: new T.Matrix4(),
+      at: new T.Vector3(Infinity, 0, 0),
+      sun: -1,
+    })
+    const to = this.v.set(look.x, look.y * 0.4, look.z).normalize()
+    to.multiplyScalar(MID_AHEAD).add(eye)
+    if (mid.sun !== this.drawnCount || mid.at.distanceTo(to) > MID_STEP) {
+      mid.sun = this.drawnCount
+      mid.at.copy(to)
+      this.face(this.midCam, this.drawn)
+      const c = to.applyQuaternion(this.turn.clone().invert())
+      const step = MID_SPAN / this.midSize
+      c.x = Math.round(c.x / step) * step
+      c.y = Math.round(c.y / step) * step
+      const h = MID_SPAN / 2
+      this.place(
+        this.midCam,
+        mid.mat,
+        new T.Box3(
+          new T.Vector3(c.x - h, c.y - h, this.depth[0]),
+          new T.Vector3(c.x + h, c.y + h, this.depth[1]),
+        ),
+      )
+      for (const c of this.casters) c.cull?.(this.midCam)
+      this.draw(gl, mid.to, this.scene, this.midCam)
+    }
+    lit.uMidMap.value = mid.to.depthTexture
+    lit.uMidMat.value.copy(mid.mat)
+    lit.uMid.value = 1
   }
 
   /** Draws what moves near `at` for the pane that comes next. */
@@ -203,7 +293,7 @@ export class SunShadow {
     const d = NEAR_DEPTH / 2
     this.place(
       this.nearCam,
-      lit.uNearMat,
+      lit.uNearMat.value,
       new T.Box3(
         new T.Vector3(c.x - h, c.y - h, c.z - d),
         new T.Vector3(c.x + h, c.y + h, c.z + d),
@@ -260,19 +350,20 @@ export class SunShadow {
         magFilter: T.LinearFilter,
       })
     const heights = new T.ShaderMaterial({
-      vertexShader: `varying float vY;
+      vertexShader: `attribute vec3 color;
+        varying vec4 vHue;
         void main() {
-          vY = position.y;
+          vHue = vec4(color, position.y);
           gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
         }`,
-      fragmentShader:
-        'varying float vY; void main() { gl_FragColor = vec4(vY, 0.0, 0.0, 1.0); }',
+      fragmentShader: 'varying vec4 vHue; void main() { gl_FragColor = vHue; }',
       side: T.DoubleSide,
     })
     const old = gl.getRenderTarget()
     const hue = gl.getClearColor(new T.Color())
     const alpha = gl.getClearAlpha()
     gl.setClearColor(0x000000, 1)
+    for (const c of this.casters) c.cull?.(null)
     // Only the course itself shades corners and holds water.
     for (const m of this.scene.children) m.visible = m === this.solid
     this.solid.material = heights
@@ -299,8 +390,19 @@ export class SunShadow {
         'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `varying vec2 vAt;
         uniform sampler2D uTop, uBed;
-        uniform float uSpan;
+        uniform float uSpan, uHues;
         void main() {
+          if (uHues > 0.5) {
+            // Colours near and wide, and the height that they lie at.
+            vec4 hue = vec4(0.0);
+            for (int i = 0; i < 24; i++) {
+              float a = float(i) * 2.39996;
+              vec2 d = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 24.0) / uSpan;
+              hue += texture2D(uTop, vec2(1.0 - vAt.x, vAt.y) + d * 2.4);
+            }
+            gl_FragColor = hue / 24.0;
+            return;
+          }
           vec3 sum = vec3(0.0);
           for (int i = 0; i < 24; i++) {
             float a = float(i) * 2.39996;
@@ -308,9 +410,9 @@ export class SunShadow {
             // The camera looks down with x running to the left.
             vec2 d = vec2(cos(a), sin(a)) * r / uSpan;
             vec2 at = vec2(1.0 - vAt.x, vAt.y);
-            sum.r += texture2D(uTop, at + d * 1.7).r;
-            sum.g += texture2D(uTop, at + d * 7.0).r;
-            sum.b += texture2D(uBed, at + d * 0.7).r;
+            sum.r += texture2D(uTop, at + d * 1.7).a;
+            sum.g += texture2D(uTop, at + d * 7.0).a;
+            sum.b += texture2D(uBed, at + d * 0.7).a;
           }
           gl_FragColor = vec4(sum / 24.0, 1.0);
         }`,
@@ -318,6 +420,7 @@ export class SunShadow {
         uTop: { value: maps[0].texture },
         uBed: { value: maps[1].texture },
         uSpan: { value: span },
+        uHues: { value: 0 },
       },
       depthTest: false,
       depthWrite: false,
@@ -328,6 +431,14 @@ export class SunShadow {
     flat.add(quad)
     gl.setRenderTarget(open)
     gl.render(flat, cam)
+    const ground = (this.ground = new T.WebGLRenderTarget(1024, 1024, {
+      type: T.HalfFloatType,
+      depthBuffer: false,
+    }))
+    blur.uniforms.uHues.value = 1
+    gl.setRenderTarget(ground)
+    gl.render(flat, cam)
+    lit.uGround.value = ground.texture
     gl.setRenderTarget(old)
     gl.setClearColor(hue, alpha)
     for (const m of maps) m.dispose()
@@ -340,13 +451,17 @@ export class SunShadow {
   }
 
   dispose() {
-    for (const t of [this.far, this.near, this.open]) {
+    const mids = this.mids.map((m) => m.to)
+    for (const t of [this.far, this.near, this.open, this.ground, ...mids]) {
       t?.depthTexture?.dispose()
       t?.dispose()
     }
     this.paint.dispose()
+    this.clones.dispose()
     this.skin.dispose()
     lit.uSunMap.value = lit.uNearMap.value = lit.uOpen.value = null
-    lit.uNear.value = lit.uOpenOn.value = 0
+    lit.uGround.value = null
+    lit.uMidMap.value = null
+    lit.uNear.value = lit.uMid.value = lit.uOpenOn.value = 0
   }
 }
