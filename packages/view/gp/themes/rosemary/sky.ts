@@ -86,6 +86,10 @@ const drain = (lap: number): Partial<LapSky> => ({
 const indoorsAt = (s: number) =>
   s > 1000 ? ease(1372, 1396, s) : 1 - ease(R.duct[0] + 12, R.duct[1] + 4, s)
 
+/** Broad folds that run down a far slope, lit from one side. */
+const RIB = (n: string, m: string, deep: string) =>
+  `(0.6 + 0.25 * sin(6.2831853 * (az * ${n} + 0.55 * sin(az * 6.2831853 * ${m}) + ${deep})) + 0.15 * sin(6.2831853 * (az * ${n} * 3.0 + 0.4 * sin(az * 6.2831853 * ${m} * 2.0) - (${deep}) * 1.7)))`
+
 const horizon = `
   float dusk = 1.0 - uNight;
   float low = clamp(1.0 - uDir.y * 1.6, 0.0, 1.0) * dusk;
@@ -99,24 +103,30 @@ const horizon = `
     float mount = exp(-side * side) * (0.135 + 0.03 * peak(az, 97.0, 2.0)) + 0.02 * peak(az, 41.0, 6.0);
     if (d.y < mount) {
       vec3 rock = mix(vec3(0.3, 0.28, 0.32), uZenith, 0.3);
-      vec3 hue = cragAt(d, az, mount, clamp(side, -1.0, 1.0) * 0.8, rock, 0.082, 0.035, 1.0);
+      float deep = mount - d.y;
+      float l = ${RIB('38.0', '11.0', 'deep * 5.0')};
+      float cap = smoothstep(-0.03, 0.012, d.y - 0.088 + (l - 0.6) * 0.09);
+      vec3 hue = mix(rock, vec3(0.92, 0.95, 1.0), cap) * (0.35 + 0.95 * l) * (uSun * mix(1.0, 0.35, uNight) + uZenith * 0.5);
+      hue *= 1.0 - 0.22 * clamp(side, -1.0, 1.0);
       col = mix(uFog, hue, 0.24 + 0.5 * smoothstep(0.0, 0.13, d.y));
     }
     if (d.y < range) {
-      vec3 hue = cragAt(d, az, range, 0.0, vec3(0.17, 0.2, 0.13), 9.0, 0.06, 0.8);
+      vec3 hue = vec3(0.2, 0.23, 0.14) * (0.3 + 1.1 * ${RIB('47.0', '9.0', '(range - d.y) * 7.0')}) * (uSun * mix(1.0, 0.35, uNight) + uZenith * 0.5);
       col = mix(uFog, mix(hue, uZenith * 0.5, 0.2), 0.3 + 0.42 * smoothstep(0.0, 0.09, d.y));
     }
     // Golden hills in front, with oaks in their folds.
     float hill = 0.008 + 0.034 * peak(az, 19.0, 8.0) + 0.012 * peak(az, 57.0, 4.0);
     if (d.y < hill) {
-      vec3 hue = cragAt(d, az, hill, 0.0, vec3(0.56, 0.44, 0.19), 9.0, 0.011, 0.35);
+      vec3 hue = vec3(0.6, 0.47, 0.2) * (0.5 + 0.8 * ${RIB('61.0', '13.0', '(hill - d.y) * 9.0')}) * (uSun * mix(1.0, 0.35, uNight) + uZenith * 0.5);
+      float oak = texture2D(uNoise, vec2(az * 26.0, d.y * 15.0)).g;
+      hue = mix(hue, vec3(0.1, 0.15, 0.05) * (uSun * mix(1.0, 0.35, uNight) + uZenith * 0.5), 0.7 * smoothstep(0.58, 0.68, oak + (0.5 - ${RIB('61.0', '13.0', '(hill - d.y) * 9.0')}) * 0.3));
       col = mix(uFog, hue, 0.42 + 0.3 * smoothstep(0.0, 0.05, d.y));
     }
   } else {
     // The valley goes on behind the last tree: vines, groves and other streets.
     float t = max(uEye.y - 7.0, 5.0) / -d.y;
     vec2 g = uEye.xz + d.xz * t;
-    vec2 w = g + (texture2D(uNoise, g * 0.0009).rg - 0.5) * 90.0;
+    vec2 w = g + 16.0 * vec2(sin(g.y * 0.0061 + 1.0) + 0.5 * sin(g.y * 0.017), sin(g.x * 0.0053) + 0.5 * sin(g.x * 0.019 + 2.0));
     vec2 f = vec2(w.x * 0.94 + w.y * 0.34, w.y * 0.94 - w.x * 0.34) / vec2(94.0, 66.0);
     vec2 cell = floor(f), q = fract(f);
     float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5);
