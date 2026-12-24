@@ -151,6 +151,8 @@ export function otto(
   z: number,
   size = 1,
 ) {
+  // A lone corner, so that whoever was stamped just before stays in place.
+  b.vert(x, y, z, ink(C.red))
   const from = b.pos.length
   const n = far ? 8 : 18
   b.kind = KIND.fabric
