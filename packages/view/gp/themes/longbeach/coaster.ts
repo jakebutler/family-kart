@@ -553,7 +553,7 @@ function rimLamps(stage: Stage, s0: number, s1: number, gap: number) {
 
 /** The lift: a chain in its trough, a walkway and lamps. */
 function lift(stage: Stage) {
-  const { track, plot } = stage
+  const { plot } = stage
   for (let s = LIFT + 6; s < TOP - 1; s += 2) {
     const p = stage.sample(s)
     const q = stage.sample(s + 2)

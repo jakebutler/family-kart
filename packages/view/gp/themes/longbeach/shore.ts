@@ -216,7 +216,6 @@ function volley(b: Bag, far: boolean) {
       x: (i % 2) * 4 - 2,
       z: i < 2 ? 2.4 : -2.4,
       turn: i < 2 ? Math.PI : 0,
-      warm: true,
     })
 }
 
