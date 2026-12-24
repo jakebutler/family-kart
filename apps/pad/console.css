@@ -15,9 +15,8 @@
   text-align: center;
   display: grid;
   gap: 2px;
-  font: 400 max(18px, calc(26 * var(--unit)))/1.03 var(--display);
+  font: 900 max(18px, calc(26 * var(--unit)))/1.03 var(--display);
   color: white;
-  letter-spacing: -0.02em;
 }
 #venue #event {
   position: static;
@@ -27,10 +26,8 @@
   font-weight: 400;
 }
 #event:not([hidden]) + #trackName {
-  font: 800 max(13px, calc(16 * var(--unit)))/1 var(--condensed);
-  color: #d5e5ff;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 900 max(13px, calc(16 * var(--unit)))/1 var(--condensed);
+  color: #fbedcf;
 }
 #venue > * {
   text-overflow: ellipsis;
@@ -75,10 +72,8 @@
   gap: max(3px, calc(5 * var(--unit)));
   align-content: end;
   justify-items: center;
-  color: #daebff;
-  font: 800 max(13px, calc(17 * var(--unit)))/1 var(--condensed);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  color: #fcefd4;
+  font: 900 max(13px, calc(17 * var(--unit)))/1 var(--condensed);
   touch-action: none;
   position: relative;
   top: calc(8 * var(--unit));
@@ -90,13 +85,13 @@
   border-radius: 8px;
   background: linear-gradient(
     to right,
-    #91b3f4 0 1%,
-    #31528a 1% 46%,
-    #98c5fb 46% 54%,
-    #31528a 54% 99%,
-    #91b3f4 99%
+    #d0b5d0 0 1%,
+    #684571 1% 46%,
+    #f6d795 46% 54%,
+    #684571 54% 99%,
+    #d0b5d0 99%
   );
-  box-shadow: 0 1px 2px #050d1f;
+  box-shadow: 0 1px 2px #1a0e1d;
 }
 #rail i {
   position: absolute;
@@ -108,7 +103,7 @@
   border-radius: 100%;
   background: var(--yellow);
   border: 1.5px solid #fff3b3;
-  box-shadow: 0 0 0 2px #071125;
+  box-shadow: 0 0 0 2px #1f1122;
 }
 #brake {
   flex-direction: column;
@@ -121,17 +116,10 @@
   position: static;
 }
 #brake span {
-  font: 400 max(20px, calc(31 * var(--unit)))/1 var(--display);
-  text-transform: uppercase;
-  text-shadow: 0 0.1em #9c1539;
+  font: 900 max(20px, calc(31 * var(--unit)))/1 var(--display);
 }
 #pedalHint {
   font-size: max(13px, calc(17 * var(--unit)));
-  letter-spacing: 0.08em;
-}
-#pedalHint::before,
-#pedalHint::after {
-  width: 10%;
 }
 .braking #pedalHint {
   color: #ffa198;
@@ -144,9 +132,9 @@
   box-shadow: 0 0 0 2px #b81738;
 }
 body[data-phase='countdown'] #status {
-  font: 400 max(26px, calc(42 * var(--unit)))/1 var(--display);
+  font: 900 max(26px, calc(42 * var(--unit)))/1 var(--display);
   color: #fff;
-  text-shadow: 0 0.07em #091f45;
+  text-shadow: 0 0.07em #321939;
 }
 body[data-phase='countdown'] #auto svg {
   display: none;
@@ -164,9 +152,8 @@ body[data-phase='countdown'] #auto svg {
   transform: translate(-50%, -50%);
   gap: calc(6 * var(--unit));
   flex-direction: column;
-  font: 400 max(17px, calc(25 * var(--unit)))/1 var(--display);
-  text-transform: uppercase;
-  color: #b6e7ff;
+  font: 900 max(17px, calc(25 * var(--unit)))/1 var(--display);
+  color: #f9e3b3;
   pointer-events: none;
 }
 #controller:not(.live) #drift i {
@@ -175,10 +162,10 @@ body[data-phase='countdown'] #auto svg {
   height: max(7px, calc(11 * var(--unit)));
   background: linear-gradient(
     to right,
-    #47bdff var(--charge),
-    #020d26 var(--charge)
+    #b78fb7 var(--charge),
+    #1e0d22 var(--charge)
   );
-  box-shadow: 0 0 0 2px #071b3a;
+  box-shadow: 0 0 0 2px #2b1531;
 }
 #controller:not(.live) #drift[data-armed='true'] {
   color: var(--yellow);
@@ -187,7 +174,7 @@ body[data-phase='countdown'] #auto svg {
   background: linear-gradient(
     to right,
     var(--yellow) var(--charge),
-    #020d26 var(--charge)
+    #1e0d22 var(--charge)
   );
   box-shadow: 0 0 10px #fcb72aaa;
 }
@@ -219,7 +206,7 @@ body[data-phase='countdown'] #auto svg {
 }
 .live #giftHint {
   display: block;
-  font: 800 max(12px, calc(14 * var(--unit)))/1 var(--condensed);
+  font: 900 max(12px, calc(14 * var(--unit)))/1 var(--condensed);
   text-transform: none;
   white-space: nowrap;
   text-shadow: none;
@@ -241,16 +228,16 @@ body[data-phase='countdown'] #auto svg {
 }
 .live #brake,
 .live .key {
-  text-shadow: 0 1px #142c55;
+  text-shadow: 0 1px #3f2546;
 }
 .live .key.held {
   transform: translateY(3px);
 }
 #controller.live::before {
-  background: linear-gradient(#071332e6, #07133260 54%, transparent);
+  background: linear-gradient(#26142be6, #26142b60 54%, transparent);
 }
 .live #leave {
-  background: #061937a1;
+  background: #29142ea1;
   border-radius: 1.5em;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -267,7 +254,7 @@ body[data-phase='countdown'] #auto svg {
   right: 0;
   height: max(4px, calc(5 * var(--unit)));
   pointer-events: none;
-  background: #081632;
+  background: #27142b;
 }
 #distanceBar i {
   display: block;
@@ -289,13 +276,11 @@ body[data-phase='countdown'] #auto svg {
   bottom: calc(100% + 8px);
   white-space: nowrap;
   padding: 0.28em 0.6em;
-  background: #091934e0;
+  background: #28152de0;
   color: #75ffdd;
   border: 1.5px solid currentColor;
   border-radius: 0.6em;
-  font: 800 max(15px, calc(19 * var(--unit)))/1 var(--condensed);
-  text-transform: uppercase;
-  letter-spacing: 0.035em;
+  font: 900 max(15px, calc(19 * var(--unit)))/1 var(--condensed);
   pointer-events: none;
 }
 .live.party #signal[data-kind='aim'] {

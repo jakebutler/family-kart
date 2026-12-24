@@ -1,7 +1,7 @@
 /* In the race */
 .pane .place.trial-rival {
   font-size: 0.62em;
-  color: #bdf1ff;
+  color: #f9e5ba;
 }
 .pane .trial-split {
   position: absolute;
@@ -11,7 +11,7 @@
   z-index: 3;
   padding: 0.2em 0.6em 0.16em;
   border-radius: 0.4em;
-  font: 400 1.75em/1.1 var(--font);
+  font: 900 1.75em/1.1 var(--font);
   font-variant-numeric: tabular-nums;
   color: #fff;
   background: #c02a45f0;
@@ -47,13 +47,13 @@
   --metal: #ffc928;
 }
 .medal.silver {
-  --metal: #c9d6e8;
+  --metal: #f9e2b0;
 }
 .medal.bronze {
   --metal: #dd8a4b;
 }
 .medal.none {
-  --metal: #35507f;
+  --metal: #63466a;
 }
 .trial-card {
   display: grid;
@@ -82,15 +82,15 @@
 }
 .trial-time strong {
   display: block;
-  font: 400 2.7em/1 var(--font);
+  font: 900 2.7em/1 var(--font);
   font-variant-numeric: tabular-nums;
 }
 .trial-time span {
-  color: #cfe2ff;
+  color: #fbebca;
 }
 .trial-laps li {
-  background: #0b1c40;
-  border: 2px solid #35507f;
+  background: #301a36;
+  border: 2px solid #63466a;
   border-radius: 1vh;
   padding: 0.8vh 1vh;
 }
@@ -99,7 +99,7 @@
 }
 .trial-laps span {
   display: block;
-  color: #a9c4ef;
+  color: #f7d999;
   font-size: 0.82em;
 }
 .trial-laps b,
@@ -118,7 +118,7 @@
   color: #ffe98a;
 }
 .trial-card p {
-  color: #cfe2ff;
+  color: #fbebca;
 }
 
 /* Fun awards on the score screen of a single race */
@@ -138,7 +138,7 @@
   text-align: left;
   padding: 0.45em 0.7em;
   border-radius: 1vh;
-  background: linear-gradient(90deg, #22427f, #162a55);
+  background: linear-gradient(90deg, #5d3866, #402646);
   border-left: 0.4em solid var(--c);
 }
 #shade .fun svg {
@@ -149,10 +149,10 @@
 #shade .fun b {
   display: block;
   color: #ffe98a;
-  font: 400 1.2em/1.1 var(--font);
+  font: 900 1.2em/1.1 var(--font);
 }
 #shade .fun span {
-  color: #d8e7ff;
+  color: #fbeed2;
 }
 
 /* On the card of a course */
@@ -166,10 +166,8 @@
   gap: 0.4em;
   padding: 0.22em 0.65em 0.22em 0.3em;
   border-radius: 2em;
-  background: #071336d9;
+  background: #29142ed9;
   color: #fff;
-  font:
-    700 1.05em / 1.2 Barlow,
-    sans-serif;
+  font: 700 1.05em / 1.2 var(--type);
   font-variant-numeric: tabular-nums;
 }

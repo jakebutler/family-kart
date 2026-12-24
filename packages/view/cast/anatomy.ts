@@ -393,7 +393,7 @@ function elbowFor(
 /** Two arms whose hands hold the wheel and turn it, or wave. */
 type HandCue = Exclude<Cue, 'lean' | 'sulk' | 'awe'>
 const HAND_CUES = CUES.slice(0, CUES.indexOf('lean')) as HandCue[]
-const BOTH = new Set<Cue>(['cover', 'thump', 'float', 'whee'])
+const BOTH = new Set<Cue>(['cover', 'thump', 'float', 'whee', 'clap'])
 
 export function arms(f: Figure, a: ArmSpec) {
   const wheel = f.wheel
@@ -540,6 +540,12 @@ export function arms(f: Figure, a: ArmSpec) {
         s * (0.8 + 0.1 * wave(t * 5 + s)),
         high + 0.92 + 0.06 * wave(t * 12 + s),
         -0.14,
+      ),
+    clap: (s, t) =>
+      v3.set(
+        s * (0.07 + 0.24 * Math.abs(wave(t * 10))),
+        high + 0.16 + 0.04 * wave(t * 3.1),
+        -0.52,
       ),
   }
   f.late.push((b) => {

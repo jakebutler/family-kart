@@ -87,3 +87,15 @@ test('the winner is glad, and nobody else is as glad', () => {
   }
   expect(first).toBeGreaterThan(second)
 })
+
+test('upside down in a loop everybody shows what they think of it', () => {
+  const { acting, gp, run } = stage()
+  gp.karts[0].flat = {} as GpKart['flat']
+  gp.karts[0].pitch = 0
+  gp.karts[0].roll = 0
+  run(5)
+  expect(acting.of(0).cue.whee).toBeUndefined()
+  gp.karts[0].pitch = Math.PI * 0.9
+  run(5)
+  expect(acting.of(0).cue.whee).toBe(1)
+})

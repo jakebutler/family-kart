@@ -14,7 +14,10 @@ import { type PartDetail, withDetail } from './geometry'
 import { Doll } from './gp/doll'
 import { rush } from './gp/steps'
 
-const shadowTx = (() => {
+let shadowTx: T.MeshBasicMaterial | undefined
+/** Painted when the first kart needs it, so that tools without a page can load this. */
+function shadowSkin() {
+  if (shadowTx) return shadowTx
   const el = document.createElement('canvas')
   el.width = el.height = 128
   const ctx = el.getContext('2d')!,
@@ -26,12 +29,13 @@ const shadowTx = (() => {
   ctx.fillRect(0, 0, 128, 128)
   const texture = new T.CanvasTexture(el)
   texture.colorSpace = T.SRGBColorSpace
-  return new T.MeshBasicMaterial({
+  shadowTx = new T.MeshBasicMaterial({
     map: texture,
     transparent: true,
     depthWrite: false,
   })
-})()
+  return shadowTx
+}
 
 /** How a driver feels about it: each runs from 0 to 1. */
 export type Mood = {
@@ -119,7 +123,7 @@ export function* kartSteps(look: number, holiday = false, race = false) {
   const ride = RIDES[who]
   const wear = WARDROBE[who][outfitOf(look)] ?? WARDROBE[who][0]
   const kart = new T.Group()
-  const shadow = new T.Mesh(new T.PlaneGeometry(2.935, 3.145), shadowTx)
+  const shadow = new T.Mesh(new T.PlaneGeometry(2.935, 3.145), shadowSkin())
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.065
   kart.add(shadow)

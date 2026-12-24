@@ -62,7 +62,7 @@ export const STAT_BARS: readonly KartBars[] = [
     exit: 3,
     offroad: 5,
     glide: 2,
-    trim: 1.035,
+    trim: 1.044,
   },
   {
     seat: 3,

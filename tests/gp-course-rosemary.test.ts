@@ -62,49 +62,98 @@ const yAt = (seen: { s: number; y: number }[], s: number) =>
   seen.find((q) => q.s >= s)!.y
 
 describe('Murrieta, Rosemary Row GP', () => {
-  it('bats every kart in the lane out of the park, slow or quick', () => {
-    for (const speed of [6, 14, 21, 27])
-      for (const lat of [-10.5, -7.6, -4.4]) {
-        const { seen } = along(598, 850, (s) => (s < 640 ? lat : -4), {
-          speed,
-          hazards: true,
-        })
-        // Up over the drain, on the wing, and down on the sand or in the creek.
-        expect(yAt(seen, 676)).toBeGreaterThan(16)
-        expect(seen.some((q) => q.mode === 'glide')).toBe(true)
+  it('jumps the mugs on the coffee table, or runs below it', () => {
+    const over = along(100, 176, (s) => (s < 168 ? -6 : 0))
+    expect(yAt(over.seen, 145)).toBeGreaterThan(9.4)
+    const under = along(100, 176, () => 5)
+    expect(yAt(under.seen, 145)).toBeLessThan(5)
+    expect(Math.abs(over.time - under.time)).toBeLessThan(1)
+  })
+
+  it('hits everybody out of the park, slow or quick', () => {
+    for (const speed of [6, 14, 24])
+      for (const lat of [-6, 0, 6]) {
+        const { seen } = along(588, 800, () => lat, { speed })
+        const plate = at(track, ROSEMARY.plate, 0).y
+        expect(yAt(seen, 690)).toBeGreaterThan(plate + 20)
+        expect(yAt(seen, 790)).toBeLessThan(12)
       }
   })
 
-  it('sends a kart that slides home through the drain, in about the time', () => {
-    const fly = along(596, 836, (s) => (s < 640 ? -7.6 : -2), { hazards: true })
-    const slide = along(596, 836, (s) => (s < 740 ? 5 : 0))
-    expect(yAt(slide.seen, 700)).toBeLessThan(7)
-    expect(slide.seen.every((q) => q.mode !== 'glide' || q.s > 756)).toBe(true)
-    expect(Math.abs(fly.time - slide.time)).toBeLessThan(2.2)
+  it('lets a kart drive right over the ceiling of the drain', () => {
+    setGpTrack(track)
+    const race = startAt(track, 600, { hazards: false })
+    const k = race.gp!.karts[0]
+    put(track, k, 812, 0, 24)
+    let top = 0
+    for (let t = 0; t < 60 * 7 && k.wrapS < 930; t++) {
+      const input = { steer: 0.5, gas: true, brake: false }
+      stepGp(
+        race,
+        new Map([0, 1, 2, 3].map((i) => [i, i ? REST : input] as const)),
+      )
+      top = Math.max(top, k.y - at(track, k.wrapS, 0).y)
+    }
+    expect(k.wrapS).toBeGreaterThanOrEqual(930)
+    expect(top).toBeGreaterThan(10)
   })
 
-  it('pays about the same for the street and for the gardens', () => {
-    const street = along(146, 262, (s) => (s < 236 ? -2 : 0))
-    const gardens = along(146, 262, (s) => (s < 226 ? 15 : 3))
-    expect(Math.abs(street.time - gardens.time)).toBeLessThan(1)
-  })
-
-  it('pays about the same for the creek and for the bike path', () => {
-    const swim = along(822, 1030, (s) => (s < 1006 ? -3.4 : 0), {
-      high: () => -3,
+  it('pays about the same for the branch and for the rapids', () => {
+    const branch = along(948, 1050, (s) => (s < 1028 ? -8 : 0), {
+      hazards: true,
     })
-    const path = along(822, 1030, (s) => (s < 1014 ? 10.4 : 4))
-    expect(swim.seen.some((q) => q.wet)).toBe(true)
-    expect(path.seen.some((q) => q.wet)).toBe(false)
-    expect(Math.abs(swim.time - path.time)).toBeLessThan(1.4)
+    const rapids = along(948, 1050, () => 4)
+    expect(yAt(branch.seen, 1000)).toBeGreaterThan(yAt(rapids.seen, 1000) + 2.4)
+    expect(Math.abs(branch.time - rapids.time)).toBeLessThan(1.6)
   })
 
-  it('jumps the back fence, steep as the far side is, without a hard stop', () => {
-    const { seen } = along(1080, 1190, () => 0)
-    const road = at(track, 1126, 0).y
-    expect(yAt(seen, 1126)).toBeGreaterThan(road + 0.8)
-    // Down again before the living room.
-    expect(yAt(seen, 1186)).toBeLessThan(at(track, 1186, 0).y + 0.5)
+  it('goes round the flower pot on either side', () => {
+    for (const lat of [-9, 7]) along(1112, 1156, () => lat)
+  })
+
+  it('makes a cannonball, and comes home down the chimney', () => {
+    const high = along(1216, 1300, () => 0)
+    const low = along(1216, 1300, () => 7)
+    expect(yAt(high.seen, 1240)).toBeGreaterThan(yAt(low.seen, 1240) + 0.8)
+    along(1330, 1424, () => 0)
+  })
+
+  it('makes the karts small twice and big twice in a lap', () => {
+    const small = rosemaryCourse.small ?? []
+    expect(small.map((z) => [z.s0, z.s1])).toEqual([
+      [...ROSEMARY.drain],
+      [...ROSEMARY.toys],
+    ])
+  })
+
+  it('scores a goal when a ball is pushed into the middle net', () => {
+    setGpTrack(track)
+    const race = startAt(track, 600, { hazards: false })
+    const ball = race.gp!.balls![0]
+    const near = at(track, 440, 0)
+    const net = at(track, 452, 0)
+    const far = Math.hypot(net.x - near.x, net.z - near.z)
+    let told = false
+    // The keeper stands on one side or the other: try both corners.
+    for (const lat of [-3.6, 3.6, 0]) {
+      const aim = at(track, 452, lat)
+      Object.assign(ball, {
+        x: near.x,
+        y: near.y + 2,
+        z: near.z,
+        i: near.i,
+        vy: 0,
+        net: 0,
+        last: 0,
+      })
+      ball.vx = ((aim.x - near.x) / far) * 30
+      ball.vz = ((aim.z - near.z) / far) * 30
+      for (let t = 0; t < 90 && !told; t++) {
+        stepGp(race, new Map([0, 1, 2, 3].map((i) => [i, REST])))
+        told = race.gp!.goals![0].n > 0
+      }
+    }
+    expect(told).toBe(true)
   })
 
   it('brings new trouble on every lap', () => {
@@ -115,17 +164,22 @@ describe('Murrieta, Rosemary Row GP', () => {
           if (p.active || p.cue) out.add(p.look)
       return out
     }
-    expect(looks(1).has('sprinkler')).toBe(true)
-    expect(looks(1).has('train')).toBe(false)
-    for (const look of ['train', 'ornament', 'bats', 'slider', 'pumpkin'])
+    for (const look of [
+      'ornament',
+      'bin',
+      'popfly',
+      'dragonfly',
+      'beachball',
+    ]) {
+      expect(looks(1).has(look)).toBe(false)
       expect(looks(2).has(look)).toBe(true)
-    expect(looks(3).has('sprinkler')).toBe(false)
+    }
+    expect(looks(2).has('mower')).toBe(false)
+    expect(looks(3).has('mower')).toBe(true)
   })
 
   it('names nobody by more than a first name', () => {
-    const words = JSON.stringify(rosemaryCourse)
-    expect(words).not.toMatch(/school|ranch|@/i)
-    expect(ROSEMARY.bat).toBeGreaterThan(ROSEMARY.box[0])
+    expect(JSON.stringify(rosemaryCourse)).not.toMatch(/school|ranch|@/i)
   })
 
   it('takes four computer drivers round without a rescue', () => {

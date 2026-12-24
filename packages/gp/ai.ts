@@ -626,6 +626,8 @@ function think(
     gas = true
     brake = false
   }
+  // One of them keeps the last player company.
+  if (skill !== 'hard' && v > STROLL && isCompany(race, seat)) gas = false
   // Weaker drivers lift now and then, so a new player can keep up.
   const lift = gpSample(
     race.seed,
@@ -792,6 +794,27 @@ function crossingShut(race: Race, track: GpTrack, d: GpDeck, reach: number) {
     if (closes(poses[i].kind) && poses[i].s > d.s0 && poses[i].s < d.s1)
       return poses[i].cue || poses[i].active
   return false
+}
+
+/** How fast a computer driver goes that waits for somebody, in m/s. */
+const STROLL = 17
+/** How near it lets them come, in metres. */
+const COMPANY = 28
+
+/**
+ * Is this the computer driver that should wait for the last player? It is the
+ * next kart ahead of them, so they always have somebody to chase and overtake.
+ */
+function isCompany(race: Race, seat: number) {
+  if (!race.cpu?.length) return false
+  const isCpu = (o: number) => race.cpu!.includes(o)
+  const left = race.karts.filter((o) => o.finish === null && !o.retired)
+  let last = Infinity
+  for (const o of left) if (!isCpu(o.seat)) last = Math.min(last, o.s)
+  const me = left.find((o) => o.seat === seat)
+  if (!me || last === Infinity || last <= 0) return false
+  if (me.s - last < COMPANY) return false
+  return !left.some((o) => o.seat !== seat && o.s > last && o.s < me.s)
 }
 
 function humanGap(race: Race, seat: number) {

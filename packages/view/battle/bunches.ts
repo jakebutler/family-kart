@@ -2,8 +2,11 @@ import * as T from 'three'
 import { START_BALLOONS } from '../../battle'
 import { crew } from '../../contracts/crew'
 import type { Race } from '../../sim'
-import { Balloons } from './balloons'
+import { Balloons } from '../gp/balloons'
 import { colorOf } from './colors'
+
+/** Where a balloon burst, what colour it had, and whether it was the last. */
+export type Burst = { at: T.Vector3; color: string; last: boolean }
 
 /** Everybody's balloons. */
 export class Bunches {
@@ -24,15 +27,17 @@ export class Bunches {
     return b
   }
 
-  update(race: Race, t: number, dt: number) {
+  /** Moves them, and says where one has just burst. */
+  update(race: Race, t: number, dt: number): Burst[] {
     const { battle, gp } = race
-    if (!battle || !gp) return
+    const burst: Burst[] = []
+    if (!battle || !gp) return burst
     const looks = race.looks ?? crew
     for (const k of gp.karts) {
       const d = battle.drivers[k.seat]
       const { x, y, z, vx, vy, vz, yaw } = k
       const count = gp.flow === 'countdown' ? START_BALLOONS : d.balloons
-      this.of(k.seat, looks[k.seat]).update({
+      const popped = this.of(k.seat, looks[k.seat]).update({
         x,
         y,
         z,
@@ -44,14 +49,22 @@ export class Bunches {
         dt,
         count,
       })
+      const color = colorOf(looks[k.seat])
+      for (const at of popped) burst.push({ at, color, last: !count })
     }
+    return burst
   }
 
-  /** Hides the balloons of karts that this lens leaves out. */
-  view(hidden: T.Vector4) {
-    this.all.forEach((one, seat) =>
-      one?.b.show(hidden.getComponent(seat) < 0.5),
-    )
+  /**
+   * Hides the balloons of karts that this lens leaves out. `own` is the seat
+   * that it follows from behind, or -1.
+   */
+  view(hidden: T.Vector4, own: number) {
+    this.all.forEach((one, seat) => {
+      if (!one) return
+      one.b.own(seat === own)
+      one.b.show(hidden.getComponent(seat) < 0.5)
+    })
   }
 
   dispose() {

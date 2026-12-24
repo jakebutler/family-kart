@@ -221,6 +221,10 @@ export type BattleDriver = {
   portalCool: number
   /** Who was hit last by this one, or hit it last. */
   lastFoe: number
+  /** Who has popped a balloon of this one and not been paid back yet, or -1. */
+  grudge: number
+  /** Without balloons: ticks until the next peel can be dropped. */
+  prank: number
   safeX: number
   safeY: number
   safeZ: number
@@ -243,7 +247,11 @@ export type BattleDriver = {
  * Events in `race.gp.events`, besides those of a Grand Prix:
  * - balloon: `seat` lost one. a: who popped it or -1, b: index in CAUSES
  * - out: `seat` lost its last. a: who did it or -1, b: how many are left
- * - steal: `seat` took a balloon. a: from whom
+ * - steal: `seat` took a balloon. a: from whom, b: 1 with its last one
+ * - lastOne: `seat` has one left. a: who popped the other or -1
+ * - revenge: `seat` paid somebody back. a: whom
+ * - spare: a: 0 a spare balloon hangs over box b, 1 `seat` got it, 2 it is gone
+ * - prank: `seat`, who is out, dropped a peel. a: in front of whom
  * - portal: `seat` went through. a: index of the portal in, b: portal out
  * - flap: `seat` went through a cat flap. a: index of the flap
  * - slide: walls. seat -1. a: 0 warning, 1 they move, 2 they stop
@@ -283,6 +291,11 @@ export type BattleState = {
   }
   /** The globe that is shaken, or -1, and ticks since the rattle began. */
   shake: { room: number; t: number; next: number }
+  /**
+   * The spare balloon that everybody wants: over which item box it hangs, or
+   * -1, and on what time of the clock the next one comes.
+   */
+  spare: { at: number; next: number }
   /** Tick on the clock when the last part began, or -1. */
   sudden: number
   /** For each room: 0 is light, above it is ticks since it began to go. */
@@ -297,5 +310,7 @@ export type BattleState = {
 }
 
 export const START_BALLOONS = 3
+/** Seconds between the peels of somebody who is out. */
+export const PRANK_EVERY = 9
 /** The most that anybody can hold, with stolen ones. */
 export const MOST_BALLOONS = 5
