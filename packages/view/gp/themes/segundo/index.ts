@@ -21,7 +21,7 @@ import { fx } from './fx'
 import { jumbo } from './jumbo'
 import { runway } from './launch'
 import { mag, orbit } from './orbit'
-import { plating } from './plating'
+import { plating, ribs } from './plating'
 import { rim } from './rim'
 import { sky } from './sky'
 import { suburb } from './suburb'
@@ -66,6 +66,7 @@ export const segundo: Theme = {
     ...orbit,
     rim,
     plating,
+    ribs,
     beach,
     bay,
   ],

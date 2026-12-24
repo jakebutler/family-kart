@@ -1,11 +1,12 @@
 // What a station is made of underfoot: seams with rivets, hatches, grilles,
 // lamps, scuffs, and windows from which those inside wave at the traffic.
 import { SEGUNDO as S, WALKWAYS } from '../../../../gp/courses/segundo'
+import { at as land } from '../../../../gp/track'
 import { onMag } from '../../mag'
-import { type Bag, hash, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { C } from './draw'
+import { between, C } from './draw'
 
 type Pen = (b: Bag, far: boolean, n: number) => void
 
@@ -232,6 +233,113 @@ const lamps: Pen = (b, far, n) => {
       { y: (hash(i + n) - 0.5) * 0.9 },
     )
   }
+}
+
+type V = readonly [number, number, number]
+
+/** The road as it lies at a place, also where it curls up into a bowl. */
+function onRoad(stage: Stage, s: number, lat: number) {
+  const spot = (d: number, l: number) => land(stage.track, s + d, l)
+  const p = spot(0, lat)
+  const to = (d: number, l: number): V => {
+    const [a, b] = [spot(-d, lat - l), spot(d, lat + l)]
+    const v = [b.x - a.x, b.y - a.y, b.z - a.z] as const
+    const n = Math.hypot(...v)
+    return [v[0] / n, v[1] / n, v[2] / n]
+  }
+  const [f, r] = [to(0.6, 0), to(0, 0.6)]
+  const up: V = [
+    r[1] * f[2] - r[2] * f[1],
+    r[2] * f[0] - r[0] * f[2],
+    r[0] * f[1] - r[1] * f[0],
+  ]
+  const k = up[1] < 0 ? -1 : 1
+  return {
+    at: [p.x, p.y, p.z] as V,
+    up: [up[0] * k, up[1] * k, up[2] * k] as V,
+    ahead: f,
+  }
+}
+
+/** A rib across the road that follows its curve, with bolts on both sides. */
+function rib(stage: Stage, s: number, tone: string, half: number) {
+  const { leftW, rightW } = between(stage, s)
+  const [l0, l1] = [0.35 - leftW, rightW - 0.35]
+  stage.plot.at(s).forEach((b, level) => {
+    const n = level ? 8 : 22
+    b.kind = KIND.steel
+    const c = ink(tone)
+    const line = [-half - 0.04, -half, half, half + 0.04].map((d, j) =>
+      Array.from({ length: n + 1 }, (_, i) => {
+        const p = land(stage.track, s + d, l0 + ((l1 - l0) * i) / n)
+        return b.vert(p.x, p.y + (j % 3 ? 0.055 : 0), p.z, c)
+      }),
+    )
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < n; i++)
+        b.quad(line[j][i], line[j][i + 1], line[j + 1][i], line[j + 1][i + 1])
+    b.kind = KIND.plain
+  })
+  const many = Math.floor((l1 - l0) / 0.95)
+  for (let i = 0; i <= many; i++) {
+    const f = onRoad(stage, s, l0 + 0.15 + ((l1 - l0 - 0.3) * i) / many)
+    stage.plot.at(s).forEach((b, level) => {
+      // Every fourth bolt is a lamp.
+      const lamp = i % 4 === 2
+      if (level && !lamp) return
+      b.lodge(f.at, f.up, f.ahead)
+      if (lamp) {
+        b.kind = KIND.plain
+        b.glow = 1
+        ball(b, '#ffd27a', 0, 0.05, 0, 0.13, 0.06, level ? 6 : 12, 4)
+        b.glow = 0
+      } else {
+        b.kind = KIND.steel
+        disc(b, '#7b8797', 0, 0, 0.09, 0.075, 7)
+      }
+      b.home()
+      b.kind = KIND.plain
+    })
+  }
+}
+
+/** Ribs, hatches and lamps on the roads of the station that are not the wheel. */
+export function* ribs(stage: Stage) {
+  const put = (s: number, lat: number, draw: Pen, n: number) => {
+    const f = onRoad(stage, s, lat)
+    stage.plot.at(s).forEach((b, level) => {
+      b.lodge(f.at, f.up, f.ahead)
+      draw(b, level === 1, n)
+      b.home()
+      b.kind = KIND.plain
+    })
+  }
+  // The dish: a rib between any two petals, and little doors for the cleaner.
+  let n = 0
+  for (let s = S.gap; s < S.dish + 4; s += 8, n++) {
+    rib(stage, s, '#aab7cc', 0.16)
+    const { leftW } = between(stage, s)
+    put(s + 4, 1.4 - leftW, n % 2 ? grille : hatch, n)
+    if (n % 4 === 3) yield 'ribs of the dish'
+  }
+  // The dock, the module after the leap, and the hall with the shields.
+  for (const [a, e] of [
+    [S.up + 8, S.leap[0] - 10],
+    [S.leap[1] + 8, S.gap - 8],
+    [S.wheel + 3, S.hatch - 3],
+  ])
+    for (let s = a; s < e; s += 5, n++) {
+      rib(stage, s, STEEL, 0.2)
+      const side = n % 2 ? 1 : -1
+      if (s + 2.5 < e) {
+        put(s + 2.5, side * 4.6, n % 3 ? skylight : hatch, n)
+        put(s + 2.5, -side * 4.2, grille, n)
+      }
+    }
+  yield 'ribs of the docks'
+  // Frames round the solar panels.
+  for (let s = S.dish + 12; s < S.solar - 2; s += 8) rib(stage, s, STEEL, 0.14)
+  yield 'frames of the panels'
 }
 
 /** Everything that lies on the road round the wheel, module by module. */
