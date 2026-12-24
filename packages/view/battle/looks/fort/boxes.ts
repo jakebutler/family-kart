@@ -623,7 +623,7 @@ export function bulbs(
   to: V3,
   tones: readonly string[],
   seed: number,
-  { gap = 0.78, size = 1, hooks = 2.4 } = {},
+  { gap = 0.78, size = 1, hooks = 2.4, sag: deep = 0 } = {},
 ) {
   const long = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])
   const arcs = Math.max(1, Math.round(long / hooks))
@@ -639,7 +639,7 @@ export function bulbs(
   for (let i = 0; i < arcs; i++) {
     const p = lerp(i / arcs)
     const q = lerp((i + 1) / arcs)
-    const sag = 0.16 + 0.12 * hash(seed + i)
+    const sag = deep || 0.16 + 0.12 * hash(seed + i)
     const line = hang(p, q, sag, 6)
     wire.push(...(i ? line.slice(1) : line))
     const marks = hang(p, q, sag, each)

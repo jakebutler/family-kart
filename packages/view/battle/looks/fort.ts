@@ -79,6 +79,7 @@ import {
 import { LANDMARKS } from './fort/landmarks'
 import { LABEL_COUNT, PAPERS, stick, WORD_COUNT } from './fort/paper'
 import { mat, PATTERNS, rug } from './fort/rugs'
+import { pennants } from './park/beyond'
 
 /** Is there something solid at this place, `y` metres up? */
 function solidAt(def: ArenaDef, x: number, z: number, y = 1, but?: Block) {
@@ -171,6 +172,7 @@ function* build(site: Site): Generator<string, void> {
   yield 'boxes'
   yield* dress(site, still)
   yield* rim(site)
+  yield* festoons(site)
   // Over the open doorways of the cat's room.
   for (const { holeX: x, holeZ: z } of def.swats) {
     if (Math.hypot(x, z) < 2 * def.cat!.r) continue
@@ -550,6 +552,106 @@ function* rim(site: Site): Generator<string, void> {
     }
     yield 'rim'
   }
+}
+
+/**
+ * Lights and small flags high across the aisles, from pencils that stand on
+ * the corners of the walls to the big boxes all round.
+ */
+function* festoons(site: Site): Generator<string, void> {
+  const { def, lamps } = site
+  const [room] = def.rooms
+  const cell = 9
+  type Mast = { x: number; z: number; y: number }
+  const masts: Mast[] = []
+  for (let x = cell - room.hx; x < room.hx - 1; x += cell)
+    for (let z = cell - room.hz; z < room.hz - 1; z += cell) {
+      if (Math.hypot(x, z) < 16) continue
+      const on = def.blocks.find(
+        (b) =>
+          ['wall', 'stack', 'deck', 'post'].includes(b.look) &&
+          solidAt({ ...def, blocks: [b] }, x + 0.05, z + 0.05, b.y1 - 0.2),
+      )
+      if (on) masts.push({ x, z, y: on.y1 })
+    }
+  const tip = (m: Mast): V3 => [m.x, m.y + 1.5, m.z]
+  for (const [i, m] of masts.entries()) {
+    const c = cornerAt(m.x, m.z)
+    site.both(0, (b, far) => pencil(b, far, m, i))
+    const across: V3[] = []
+    // To the wall outside, if this one is next to it.
+    if (Math.abs(m.x) > room.hx - cell - 1)
+      across.push([Math.sign(m.x) * (room.hx - 0.1), 4.5, m.z])
+    if (Math.abs(m.z) > room.hz - cell - 1)
+      across.push([m.x, 4.5, Math.sign(m.z) * (room.hz - 0.1)])
+    for (const o of masts.slice(i + 1)) {
+      const d = Math.hypot(o.x - m.x, o.z - m.z)
+      if (d > cell + 0.5) continue
+      if (!solidAt(def, (m.x + o.x) / 2, (m.z + o.z) / 2, 2))
+        across.push(tip(o))
+    }
+    across.forEach((to, k) => {
+      const q = i * 7 + k
+      const mid = [(m.x + to[0]) / 2, (m.z + to[2]) / 2]
+      if (hash(q * 1.7) > 0.6) {
+        const [near] = site.bags(0)
+        near.home()
+        pennants(near, tip(m), to, q, { sag: 0.7, gap: 0.7, size: 0.6 })
+        return
+      }
+      site.both(0, (b, far) => {
+        b.home()
+        bulbs(b, far, tip(m), to, c.bulbs, q, {
+          hooks: 20,
+          gap: 0.85,
+          sag: 0.8,
+          size: 1.1,
+        })
+      })
+      lamps.add(mid[0], 3.6, mid[1], c.lamp, 8, 0.5)
+    })
+    if (i % 3 === 2) yield 'festoon ' + i
+  }
+}
+
+/** One that stands on its end, two metres long. */
+function pencil(
+  b: Bag,
+  far: boolean,
+  { x, y, z }: { x: number; y: number; z: number },
+  seed: number,
+) {
+  const c = ['#f2b21c', '#d8352a', '#2f7ad6', '#2f9e58'][seed % 4]
+  b.place(x, y - 0.1, z, seed)
+  const n = far ? 5 : 6
+  b.kind = KIND.gloss
+  lathe(
+    b,
+    c,
+    0,
+    0,
+    0,
+    [
+      [0.13, 0],
+      [0.13, 1.36],
+    ],
+    n,
+  )
+  b.kind = KIND.wood
+  lathe(
+    b,
+    (i) => (i ? c : '#ecc894'),
+    0,
+    1.36,
+    0,
+    [
+      [0.13, 0],
+      [0.045, 0.24],
+      [0, 0.36],
+    ],
+    n,
+  )
+  b.home()
 }
 
 /** Small things at the foot of the walls, and large ones on top of them. */
