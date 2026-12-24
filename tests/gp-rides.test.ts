@@ -10,6 +10,7 @@ import {
   type GpEvent,
   type GpKart,
 } from '../packages/gp'
+import { buildPlan, PLAIN } from '../packages/gp/courses/kit'
 import { LABS } from '../packages/gp/courses/labs'
 import { place } from '../packages/gp/rides/mag'
 import type { GpRail } from '../packages/gp/rides/types'
@@ -91,7 +92,91 @@ const straight = (lat: number, extra = {}) => ({
   ...extra,
 })
 
+/** Cables over a road that drops and climbs by as much as 60%. */
+const steep = buildPlan({
+  key: 'steep',
+  name: 'Steep',
+  lap: 1200,
+  legs: [
+    { len: 330 },
+    { r: 45, deg: 90 },
+    { len: 100, flex: true },
+    { r: 45, deg: 90 },
+    { len: 200, flex: true },
+    { r: 45, deg: 90 },
+    { len: 100 },
+    { r: 45, deg: 90 },
+    { len: 20 },
+  ],
+  y: [
+    [0, 60],
+    [100, 60],
+    [180, 22],
+    [220, 22],
+    [300, 60],
+    [1200, 60],
+  ],
+  soft: [[0, 9]],
+  left: [[0, 6]],
+  right: [[0, 6]],
+  attr: () => PLAIN,
+  fittings: {
+    ramps: [],
+    glide: [],
+    updrafts: [],
+    rings: [],
+    water: [],
+    falls: [],
+    decks: [],
+    blocks: [],
+    currents: [],
+    air: [],
+    pads: [],
+    boxes: [],
+    coins: [],
+    hazards: [],
+    checkpoints: [
+      { s: 0, kind: 'arm' },
+      { s: 300, kind: 'split' },
+      { s: 600, kind: 'split' },
+      { s: 900, kind: 'split' },
+      { s: 0, kind: 'lap' },
+    ],
+    sections: [{ key: 'home', name: 'Home', s0: 0, s1: 1200 }],
+    rides: [
+      {
+        kind: 'rail',
+        s0: 80,
+        s1: 320,
+        lines: [
+          {
+            at: [
+              [80, 0, 1],
+              [320, 0, 1],
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  tour: [],
+})
+
 describe('cables', () => {
+  it('keeps its speed on steep road, and gains a little downhill', () => {
+    const at: Record<number, number> = {}
+    ride(steep, 70, () => ({}), {
+      look(k) {
+        at[Math.round(k.wrapS / 10) * 10] = Math.hypot(k.vx, k.vz)
+        return k.wrapS > 310
+      },
+    })
+    expect(at[160]).toBeGreaterThan(at[90] + 1)
+    expect(at[160]).toBeLessThan(at[90] + 8)
+    expect(at[280]).toBeGreaterThan(18)
+    expect(at[280]).toBeLessThan(at[160])
+  })
+
   it('opens a line and clears a lamp with the laps', () => {
     const course = cables(() => ({
       lines: [straight(-2), straight(2, { lap0: 3 })],

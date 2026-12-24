@@ -258,7 +258,9 @@ function refuge(
 function ride(ctx: Ctx): boolean {
   const { track, gp, k, ride, hit, tick, help, car } = ctx
   const spun = k.mode === 'spin' || k.mode === 'squash'
-  let v = Math.max(0, k.vx * hit.sample.tx + k.vz * hit.sample.tz)
+  const here = hit.sample
+  const level = Math.hypot(here.tx, here.tz) || 1
+  let v = Math.max(0, (k.vx * here.tx + k.vz * here.tz) / level)
   // Pace: the cable carries a kart along, faster downhill and leaning forward.
   const line = ride.lines[n0(k.rideN)]
   const lap = gp.leaderLap
@@ -364,8 +366,10 @@ function ride(ctx: Ctx): boolean {
   k.x = x
   k.y = y
   k.z = z
-  k.vx = p.tx * v
-  k.vz = p.tz * v
+  // On a steep road too the whole speed is in these two, as everywhere else.
+  const flat = Math.hypot(p.tx, p.tz) || 1
+  k.vx = (p.tx / flat) * v
+  k.vz = (p.tz / flat) * v
   k.projI = to.i
   k.wrapS = to.s
   k.hitLevel = to.level
