@@ -31,12 +31,12 @@ uniform vec4 uHide;
 uniform float uMine;
 uniform sampler2D uNoise;
 varying vec2 vUv;
-varying vec4 vTone;
+centroid varying vec4 vTone;
 varying float vKind;
-varying float vEdge;
+centroid varying float vEdge;
 varying float vOther;
 varying vec3 vRay;
-varying vec3 vNormal_;
+centroid varying vec3 vNormal_;
 varying vec3 vHaze;
 varying vec3 vClear;
 #include <common>
@@ -121,12 +121,12 @@ uniform float uTime;
 uniform vec3 uSky;
 uniform sampler2D uNoise;
 varying vec2 vUv;
-varying vec4 vTone;
+centroid varying vec4 vTone;
 varying float vKind;
-varying float vEdge;
+centroid varying float vEdge;
 varying float vOther;
 varying vec3 vRay;
-varying vec3 vNormal_;
+centroid varying vec3 vNormal_;
 varying vec3 vHaze;
 varying vec3 vClear;
 #include <common>
@@ -142,14 +142,16 @@ void main() {
     vec3 film = 0.5 + 0.5 * cos(6.2831853 * (vec3(0.0, 0.33, 0.67) + skin * 1.8 + vEdge * 1.4));
     a = (0.08 + 0.8 * vEdge * vEdge * vEdge) * vTone.a;
     vec3 ray = normalize(vRay);
-    vec3 n = dot(ray, vNormal_) > 0.0 ? -vNormal_ : vNormal_;
+    // Of length 1, or the glint below grows past all numbers at the rim.
+    vec3 n = normalize(vNormal_);
+    if (dot(ray, n) > 0.0) n = -n;
 #ifdef FINE
     vec3 seen = envAt(reflect(ray, n), 0.05);
     vec3 h = normalize(uSunDir - ray);
-    float spot = pow(max(0.0, dot(n, h)), 700.0) * 30.0 * (1.0 - uNight);
+    float spot = pow(clamp(dot(n, h), 0.0, 1.0), 700.0) * 30.0 * (1.0 - uNight);
 #else
     vec3 seen = skyAt(reflect(ray, n));
-    float spot = pow(max(0.0, dot(n, normalize(uSunDir - ray))), 90.0);
+    float spot = pow(clamp(dot(n, normalize(uSunDir - ray)), 0.0, 1.0), 90.0);
 #endif
     col = mix(col, film * 0.9 + 0.2, 0.4) * (0.6 + vEdge) + seen * (0.2 + 0.8 * vEdge * vEdge) * 0.7 + spot;
     a = min(1.0, a + spot * 0.5);

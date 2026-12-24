@@ -148,7 +148,8 @@ await rehearse(
     await tv.getByRole('button', { name: 'Finish cup', exact: true }).click()
     await tv
       .locator('body[data-phase=lobby] #start', { hasText: 'Heat 1 of 3' })
-      .waitFor()
+      // Hidden until somebody on a phone is ready.
+      .waitFor({ state: 'attached' })
     await tv.reload()
     await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
     assert(await tv.locator('#shade').isHidden())
