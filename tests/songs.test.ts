@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   calm,
   chordAt,
@@ -17,6 +17,9 @@ import { isDrum, patches } from '../apps/host/sound/instruments'
 import { loudness, truePeak } from '../apps/host/sound/dsp'
 import { COURSES } from '../packages/gp'
 import { mixdown, notesOf } from '../tools/mixdown'
+
+// Songs take long to play. The runner wants to hear from us now and then.
+afterEach(() => new Promise<void>((done) => setTimeout(done)))
 
 const wild = {
   lead: true,

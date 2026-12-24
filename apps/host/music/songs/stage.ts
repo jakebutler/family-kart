@@ -26,6 +26,53 @@ const sleighs = [
   p('sleigh', 0.55, 'x.o.x.o.x.o.x.o.', { pan: -0.4 }),
   p('celesta', 0.24, '8...7...6...7...', { pan: 0.45, hold: 5 }),
 ]
+const hush = [
+  p('harp', 0.34, '0.1.2.3.4.3.2.1.', { hold: 6, pan: -0.35 }),
+  p('strings', 0.17, 'x...............', { hold: 15.5 }),
+]
+/** Nobody is here yet. The tree is lit, the fire is on, and a cat is asleep. */
+export const title: Song = {
+  name: 'Under the Tree',
+  bpm: 84,
+  width: 16,
+  key: 5,
+  swing: 0.06,
+  gain: 1.1,
+  form: 'ABCB',
+  sections: {
+    A: {
+      lead: l('musicbox', 0.95, 12),
+      double: l('celesta', 0.35, 0, 0.25),
+      parts: [p('musicbox', 0.32, '1...3...2...4...', { hold: 5, pan: -0.3 })],
+      bars: family,
+    },
+    B: on(hush, {
+      lead: l('flute', 0.62),
+      harmony: l('clarinet', 0.42, 0, -0.35),
+      answer: l('musicbox', 0.6, 12, 0.35),
+      bars: family,
+    }),
+    C: on(hush, {
+      lead: l('celesta', 0.8, 0),
+      double: l('ooh', 0.4, 0, -0.2),
+      parts: [p('upright', 0.6, '0.......f.......', { hold: 7 })],
+      bars: [
+        ['Am', 'a...8...6...8...'],
+        ['F', '8.....6.4.......'],
+        ['C', '5...8...a...9...'],
+        ['G', '7.....9.5.......'],
+        ['Am', 'a...8...6...8...'],
+        ['F', 'b.....a.8.......'],
+        ['Dm7', '9...8...6...9...'],
+        ['G7', '9...b...9...7...'],
+      ],
+    }),
+  },
+  layers: {
+    noel: [p('sleigh', 0.32, 'x.......x.o.....', { pan: -0.4 })],
+  },
+}
+
 export const menu: Song = {
   name: 'Family Kart',
   bpm: 108,
@@ -88,7 +135,14 @@ export const menu: Song = {
       ],
     }),
   },
-  layers: { noel: sleighs },
+  layers: {
+    noel: sleighs,
+    // Somebody is choosing: a little more pep.
+    hot: [
+      p('conga', 0.42, '1..2..3.4..2.3.4', { pan: -0.3 }),
+      p('mute', 0.26, '5.6.7.6.5.6.8.7.', { pan: 0.4, hold: 1.1 }),
+    ],
+  },
 }
 
 const easy = [

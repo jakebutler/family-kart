@@ -169,6 +169,8 @@ export type Song = {
   form: string
   /** Played once, before the form. */
   intro?: string
+  /** The form is played once, and that is all. */
+  once?: true
   /**
    * Stretches of the course with a tune of their own, known by words in their
    * names. The sections in `play` go round for as long as the stretch lasts.

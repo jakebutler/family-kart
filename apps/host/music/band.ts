@@ -42,7 +42,7 @@ const wetness = (v: Voice) => dry[v] ?? (isDrum(v) ? 0.13 : 0.26)
 /** Seconds that a note fades for after its end. */
 const TAIL = 0.09
 /** This many recordings and a song can begin. */
-const FIRST = 24
+export const FIRST = 24
 
 const asked = new WeakMap<Song, Id[]>()
 /** Every recording that a song can need, in the order of its first notes. */
@@ -101,6 +101,8 @@ export class Band {
   private playing = false
   private since: number
   private over = false
+  /** Bars of a song that is played once and are still to come. */
+  private left = Infinity
 
   constructor(stage: Stage, song: Song, wait = 0) {
     this.stage = stage
@@ -110,6 +112,11 @@ export class Band {
     this.slice = sliceOf(song)
     this.key = song.key
     this.since = ctx.currentTime + wait
+    if (song.once)
+      this.left = [...song.form].reduce(
+        (n, name) => n + song.sections[name].bars.length,
+        0,
+      )
     this.out = ctx.createGain()
     this.out.connect(stage.mixer.music)
     this.hall = ctx.createGain()
@@ -171,7 +178,10 @@ export class Band {
       for (let n = 0; n < lost; n++) this.step(cues)
     }
     while (this.next < now + reach) {
-      if (this.i === 0) this.turn(cues)
+      if (this.i === 0) {
+        if (this.left-- <= 0) return
+        this.turn(cues)
+      }
       const late = this.i % 2 ? this.slice * song.swing : 0
       perform(
         song,

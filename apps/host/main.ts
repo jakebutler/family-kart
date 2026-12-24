@@ -34,6 +34,7 @@ import { showAwards, celebrate } from './awards'
 import {
   cue,
   fanfare,
+  openStudio,
   hear,
   setAudible,
   silence,
@@ -538,6 +539,7 @@ function unlockSound() {
 function soundTip() {
   el('soundTip').hidden = !sound || !audio || audio.state === 'running'
 }
+if (sound) window.setTimeout(openStudio, 600)
 document.addEventListener('pointerdown', unlockSound)
 document.addEventListener('keydown', unlockSound)
 btn('manual').disabled = btn('chooser').disabled = true
