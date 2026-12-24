@@ -66,7 +66,7 @@ export function show(props: Props) {
     lawn.kind = KIND.leaf
     lawn.box('#6fae4c', 0, -0.52, 0, 400, 1, 400)
     const geo = geometryOf(ground ? [lawn, b] : [b])
-    geo.setAttribute('calm', rush(calmed(geo)))
+    rush(calmed(geo))
     geo.setDrawRange(0, geo.index!.count)
     mesh = new T.Mesh(geo, material)
     mesh.frustumCulled = false
