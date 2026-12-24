@@ -18,7 +18,7 @@ import {
 import { ear } from '../../../cast/figure'
 import { MAT } from '../../../cast/mats'
 import type { Frame } from '../../theme'
-import { creature, enliven, frame, glide, stir, Trail, wave } from './beast'
+import { crowd, enliven, frame, glide, stir, Trail, wave } from './beast'
 
 const TAN = '#b98c5a'
 const SAND = '#d3ab74'
@@ -393,12 +393,7 @@ function one(root: T.Object3D, { size, horns, lights, young }: Sort) {
   return spot
 }
 
-export const herd = (far: boolean) =>
-  creature(far, () => {
-    const root = new T.Group()
-    for (const sort of HERD) one(root, sort)
-    return root
-  })
+export const herd = crowd(HERD.map((sort) => (root) => one(root, sort)))
 
 /** Trots, paws the ground, tosses its head. `far` is metres on the way. */
 export function trot(
