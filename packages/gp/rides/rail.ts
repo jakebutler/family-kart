@@ -209,11 +209,14 @@ function ride(ctx: Ctx): boolean {
   const s = hit.s
   const free = n0(k.rideU) >= 1 && !k.hopCool && !spun && k.rocket !== 1
   const land = s + v * HOP
+  // Hops start from where the kart is: it may be over a gap.
+  const lat0 = hit.lateral
+  const up0 = k.y - (hit.sample.y - hit.lateral * hit.sample.ny)
   if (free && Math.abs(ctx.steer) > ASK) {
     const side = Math.sign(ctx.steer)
     const to = nextLine(ride, n0(k.rideN), side, land)
     if (to >= 0) {
-      hopTo(ctx, to, s, now.lat, now.up)
+      hopTo(ctx, to, s, lat0, up0)
       pushEvent(gp, tick, 'swap', k.seat, side, to)
     }
   } else if (free) {
@@ -223,7 +226,7 @@ function ride(ctx: Ctx): boolean {
     const to = d < Infinity ? refuge(ride, n0(k.rideN), s, 30) : -1
     if (to >= 0) {
       const side = lineAt(ride.lines[to], s, B).lat > now.lat ? 1 : -1
-      hopTo(ctx, to, s, now.lat, now.up)
+      hopTo(ctx, to, s, lat0, up0)
       pushEvent(gp, tick, 'swap', k.seat, side, to)
     }
   }
@@ -254,7 +257,8 @@ function ride(ctx: Ctx): boolean {
   let up = l.up
   if (is) {
     const u = (next - is[0]) / (is[1] - is[0])
-    up += 4 * u * (1 - u) * Math.min(2.4, 0.5 + (is[1] - is[0]) * 0.13)
+    const e = Math.min(1, n0(k.rideU))
+    up += 4 * u * (1 - u) * Math.min(2.4, 0.5 + (is[1] - is[0]) * 0.13) * e * e
   }
   const u0 = n0(k.rideU)
   if (u0 < 1) {

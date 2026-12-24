@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { buildOf, driverOf } from '../../contracts/crew'
 import { ROLL_TICKS } from '../../gp/physics'
+import { paceOf } from '../../gp/rides/mag'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
@@ -160,6 +161,9 @@ export function buildGpKart(
 const wheelCenter = new T.Vector3()
 const smooth = (u: number) => u * u * (3 - 2 * u)
 
+const stand = new T.Euler()
+const basis = new T.Quaternion()
+
 export function poseKart(
   view: KartView,
   k: GpKart,
@@ -169,7 +173,7 @@ export function poseKart(
   surface: RoadSurface,
 ) {
   const { kart } = view
-  const v = Math.hypot(k.vx, k.vz)
+  const v = paceOf(k)
   if (!view.primed || tick < view.lastTick) {
     view.lastX = k.x
     view.lastZ = k.z
@@ -182,18 +186,19 @@ export function poseKart(
   const swimming = k.mode === 'swim'
   view.glide += ((flying ? 1 : 0) - view.glide) * Math.min(1, dt / 0.14)
   view.swim += ((k.inWater ? 1 : 0) - view.swim) * Math.min(1, dt / 0.12)
+  const mag = !!k.flat && k.mode !== 'rescue'
   const dx = k.x - view.lastX
   const dz = k.z - view.lastZ
-  const dist = Math.hypot(dx, dz)
+  const dist = Math.hypot(dx, dz, mag ? k.y - view.lastY : 0)
   const fx = Math.sin(k.yaw)
   const fz = -Math.cos(k.yaw)
   const ticks = Math.max(1, tick - view.lastTick)
   const scale = kart.kart.scale.x
   if (dist < 1.5 * ticks && k.mode !== 'rescue')
-    view.travel += (dx * fx + dz * fz) / scale
+    view.travel += (mag ? dist : dx * fx + dz * fz) / scale
   const yawRate = k.yawRate
   const accel = ((v - view.lastV) * 60) / ticks
-  const drop = view.lastY - k.y
+  const drop = mag ? 0 : view.lastY - k.y
   view.lastX = k.x
   view.lastZ = k.z
   view.lastY = k.y
@@ -204,6 +209,11 @@ export function poseKart(
   let pitch = k.pitch
   let roll = 0
   let grounded = false
+  if (mag) {
+    // The road says how it lies. Everything else turns within that.
+    stand.set(k.pitch, -k.yaw, k.roll, 'YXZ')
+    yaw = pitch = 0
+  }
   if (k.mode === 'spin') yaw += (tick % 20) * 0.31
   if (k.trickKind && (k.trickPending || k.mode === 'air')) {
     // The stick picks the stunt: a spin to either side, or a backflip.
@@ -223,7 +233,7 @@ export function poseKart(
   }
   // Keep the axle plane on the road. Suspension and driver movement are
   // local to the body so that neither steering nor braking buries a tire.
-  if (k.mode !== 'rescue' && !flying) {
+  if (k.mode !== 'rescue' && !flying && !mag) {
     const left = kart.spins[0].parent!.position
     const halfWidth = Math.abs(left.x) * scale
     const halfLength = Math.abs(left.z) * scale
@@ -253,6 +263,11 @@ export function poseKart(
     }
   }
   view.root.rotation.set(pitch, -yaw, roll, 'YXZ')
+  if (mag) {
+    view.root.quaternion.premultiply(basis.setFromEuler(stand))
+    wheelCenter.set(0, 0.03, 0).applyQuaternion(basis)
+    view.root.position.set(k.x, k.y, k.z).add(wheelCenter)
+  }
   if (grounded) {
     // Pitch and bank shift each wheel's centre slightly. Check the actual
     // rotated positions as well, especially on the lip of a curb.
