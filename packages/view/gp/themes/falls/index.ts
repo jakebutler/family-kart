@@ -20,6 +20,7 @@ import {
   verge,
 } from './ground'
 import { isle } from './isle'
+import { DECK, earth } from './trail'
 import { build, CLEARINGS } from './props'
 import { sky } from './sky'
 import { stack } from './stacks'
@@ -42,16 +43,13 @@ function look(track: GpTrack): (p: GpSample) => Look {
     line: '#ffe9b0',
     shoulder: (p, side) =>
       (side < 0 ? p.leftShoulder : p.rightShoulder) > 2
-        ? pick(['#a7d25a', '#98c64f'], p.i)
+        ? pick(['#7f9c4c', '#7a984a'], p.i)
         : pick(GRASS, p.i * 3 + side),
   }
   const dirt: Look = {
     kind: KIND.rock,
-    // Dry in the sun, and dark where it stays damp. Wheels draw the ruts.
-    paint: (p) =>
-      ['#a9764a', '#a27047', '#9a6942', '#92623d'][
-        Math.floor(noise2(p.s / 26, 3.3) * 3.99)
-      ],
+    // Ruts and puddles lie on it: see trail.ts.
+    paint: (p) => earth(p.s),
     kerb: (p) => (Math.abs(p.bank) > 0.05 ? stripes(p) : null),
     line: null,
     shoulder: (p, side) =>
@@ -61,7 +59,7 @@ function look(track: GpTrack): (p: GpSample) => Look {
   }
   const planks: Look = {
     kind: KIND.wood,
-    paint: (p) => ['#c98d52', '#b97c44', '#d49a5e'][p.i % 3],
+    paint: (p) => DECK[p.i % 3],
     kerb: () => '#8f5a33',
     line: null,
     shoulder: () => '#8f5a33',

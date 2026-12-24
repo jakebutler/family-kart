@@ -108,16 +108,21 @@ const horizon = `
       if (d.y > h) continue;
       float deep = (m.y - d.y) / m.y;
       vec3 hue = cragAt(d, az, h, clamp(dx / (m.z * (deep + 0.2)), -1.0, 1.0),
-        vec3(0.2, 0.2, 0.21), m.w, m.w * 0.62, 1.0);
-      // Gullies fan out from the summit: snow lies in them, rock stands between.
-      vec2 q = vec2(dx / (deep + 0.3), deep);
-      float g1 = texture2D(uNoise, vec2(q.x * 1.9 + seed, q.y * 0.35)).g;
-      float g2 = texture2D(uNoise, vec2(q.x * 5.3 - seed, q.y * 0.9 + 0.4)).g;
-      float g3 = texture2D(uNoise, vec2(az * 23.0, d.y * 11.0)).g;
-      float rib = 0.44 * g1 + 0.34 * g2 + 0.22 * g3;
-      float bare = smoothstep(0.5, 0.58, rib + 0.05 * deep) * smoothstep(-0.02, 0.03, d.y - m.w);
-      hue *= 0.84 + 0.42 * g2 * g3 + 0.12 * (g1 - 0.5);
-      hue = mix(hue, hue * vec3(0.4, 0.42, 0.5), bare * (k == 4 ? 0.62 : 0.86));
+        vec3(0.2, 0.2, 0.21), m.w, m.w * 0.62, 0.34);
+      // Broad fields of snow. A few ribs of rock run down between them.
+      vec2 q = vec2(dx / (deep + 0.35), deep);
+      float g1 = texture2D(uNoise, vec2(q.x * 0.85 + seed, q.y * 0.3)).g;
+      float g2 = texture2D(uNoise, vec2(q.x * 2.6 - seed, q.y * 0.8 + 0.4)).g;
+      float g3 = texture2D(uNoise, vec2(az * 19.0, d.y * 9.0)).g;
+      float high = smoothstep(-0.02, 0.03, d.y - m.w);
+      float rib = 0.52 * g1 + 0.33 * g2 + 0.15 * g3;
+      float bare = smoothstep(0.545, 0.6, rib + 0.07 * deep) * high;
+      hue = mix(hue, hue * vec3(0.38, 0.4, 0.47), bare * (k == 4 ? 0.4 : 0.8));
+      // The side that turns from the sun is blue.
+      float from = dot(uDir.xz, vec2(cos(way), sin(way)));
+      float turned = smoothstep(-0.12, 0.2,
+        -sign(from) * dx / (m.z * (deep + 0.3)) + (g1 - 0.5) * 1.5 + (g2 - 0.5) * 0.5);
+      hue *= mix(vec3(1.04, 1.02, 1.0), vec3(0.6, 0.72, 0.95), turned * high * 0.85);
       col = mix(uFog, hue, smoothstep(0.02, 0.24, d.y) * 0.82 + 0.1);
     }
     // Wooded foothills.
