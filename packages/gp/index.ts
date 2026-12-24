@@ -162,6 +162,6 @@ export {
   type GpSnag,
 } from './rides/types'
 export { rideOf } from './rides'
-export { flickerOf, gravityAt } from './rides/gravity'
+export { gravityAt } from './rides/gravity'
 export { chartsOf, magOf, paceOf, place } from './rides/mag'
 export { lineAt } from './rides/rail'

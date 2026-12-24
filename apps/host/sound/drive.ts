@@ -1,6 +1,7 @@
 import type { ArenaDef } from '../../../packages/battle/types'
 import type { RideOf } from '../../../packages/gp/rides/types'
 import type { GpKart, GpTrack } from '../../../packages/gp/types'
+import { flickerOf, type GpGravity } from '../../../packages/gp/rides/gravity'
 import type { Race } from '../../../packages/sim'
 import { driverOf } from '../../../packages/contracts/crew'
 import { drivers } from '../../../packages/contracts/drivers'
@@ -530,6 +531,7 @@ export class Drive {
   private wake(track: Course, dt: number) {
     const { stage, race } = this
     for (const [name, at] of this.humming) stage.hold(name, { at, strength: 1 })
+    this.alarm(track)
     this.slow -= dt
     if (this.slow > 0 || !this.from.poses) return
     this.slow = 0.12
@@ -560,6 +562,25 @@ export class Drive {
       }
       this.lively.set(h.id, on)
     }
+  }
+
+  private alarmed = false
+  /** The station warns before its gravity fails. */
+  private alarm(track: Course) {
+    const { tick, gp } = this.race
+    let soon = false
+    for (const r of track.rides ?? [])
+      if (r.kind === 'gravity' && 'flicker' in r) {
+        const u = flickerOf(r as GpGravity, tick, gp!.leaderLap)
+        soon ||= u > 0 && u < 1
+        if (!soon || this.alarmed) continue
+        for (const { seat } of this.stage.ears) {
+          const k = gp!.karts.find((k) => k.seat === seat)
+          if (k && k.wrapS > r.s0 - 30 && k.wrapS < r.s1)
+            this.stage.play('siren', { seat, strength: 0.5 })
+        }
+      }
+    this.alarmed = soon
   }
 
   private engine(seat: number) {

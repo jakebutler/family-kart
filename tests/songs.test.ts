@@ -11,8 +11,9 @@ import {
   type Song,
   songBars,
 } from '../apps/host/music/score'
-import { allSongs, songs } from '../apps/host/music/songs'
-import { songIds } from '../apps/host/music/band'
+import { allSongs, flourishes, songs } from '../apps/host/music/songs'
+import { Band, songIds } from '../apps/host/music/band'
+import type { Stage } from '../apps/host/sound/play'
 import { isDrum, patches } from '../apps/host/sound/instruments'
 import { loudness, truePeak } from '../apps/host/sound/dsp'
 import { COURSES } from '../packages/gp'
@@ -34,6 +35,40 @@ describe('songs', () => {
     for (const key of [...Object.keys(COURSES), 'park', 'fort', 'mantel'])
       if (key !== 'studio') expect(songs, key).toHaveProperty(key)
     expect(new Set(allSongs.map((s) => s.name)).size).toBe(allSongs.length)
+  })
+
+  it('plays the opening of a course once, and then lets it ring', () => {
+    let now = 0
+    const starts: number[] = []
+    const node = () => {
+      const param = new Proxy({}, { get: () => () => param, set: () => true })
+      const n: Record<string, unknown> = {
+        connect: (to: unknown) => to,
+        disconnect() {},
+        start: () => starts.push(now),
+        stop() {},
+        gain: param,
+        pan: param,
+        playbackRate: param,
+      }
+      return n
+    }
+    const ctx = {
+      get currentTime() {
+        return now
+      },
+      createGain: node,
+      createStereoPanner: node,
+      createConvolver: node,
+      createBufferSource: node,
+    }
+    const bank = { want() {}, has: () => true, get: () => ({}) }
+    const stage = { ctx, bank, mixer: { music: node() }, key: 0 }
+    const band = new Band(stage as unknown as Stage, flourishes.falls)
+    const cues = { ...calm, ahead: () => '' }
+    for (; now < 20; now += 0.1) band.update(cues, 1.6)
+    expect(starts.length).toBeGreaterThan(20)
+    expect(starts.at(-1)).toBeLessThan(6)
   })
 
   it('reads the names of chords', () => {

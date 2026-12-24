@@ -39,6 +39,7 @@ export const title: Song = {
   swing: 0.06,
   gain: 1.1,
   form: 'ABCB',
+  soft: true,
   sections: {
     A: {
       lead: l('musicbox', 0.95, 12),

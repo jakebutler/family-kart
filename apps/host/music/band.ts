@@ -140,7 +140,7 @@ export class Band {
   update(cues: Cues, reach = 0.24) {
     const { stage, song } = this
     const now = stage.ctx.currentTime
-    if (this.over) return
+    if (this.over || this.left < 0) return
     if (!this.playing) {
       if (!this.ready) return
       this.playing = true

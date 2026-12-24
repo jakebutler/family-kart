@@ -94,7 +94,7 @@ export function flourishOf(key: string, song: Song): Song {
     ...(song.beats && { beats: song.beats }),
     key: song.key,
     swing: song.swing,
-    gain: song.gain,
+    gain: 1.1,
     form: 'YZ',
     once: true,
     sections,

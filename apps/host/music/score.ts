@@ -171,6 +171,8 @@ export type Song = {
   intro?: string
   /** The form is played once, and that is all. */
   once?: true
+  /** New sections come without a cymbal. */
+  soft?: true
   /**
    * Stretches of the course with a tune of their own, known by words in their
    * names. The sections in `play` go round for as long as the stretch lasts.
@@ -407,7 +409,8 @@ export function perform(
   for (const [name, parts] of Object.entries(song.layers ?? {}))
     if (mood[name as Layer]) for (const p of parts) one(p)
   if (mood.place) for (const p of song.places?.[mood.place] ?? []) one(p)
-  if (fresh && i === 0 && !song.beats) play('crash', at, gain * 0.6, 0, 9, 0.15)
+  if (fresh && i === 0 && !song.beats && !song.soft)
+    play('crash', at, gain * 0.6, 0, 9, 0.15)
 
   const sing = (line: string | undefined, leads: (Lead | undefined)[]) => {
     const note = line && pitches[line[i]]
