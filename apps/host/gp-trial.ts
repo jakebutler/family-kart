@@ -9,6 +9,7 @@ import {
 } from '../../packages/sim/ghost'
 import type { Skill } from '../../packages/sim/skill'
 import {
+  CLASS,
   dealTrial,
   medalFor,
   MEDALS,
@@ -34,12 +35,15 @@ const saveSchema = z.object({
 type Save = z.infer<typeof saveSchema>
 type Store = Pick<Storage, 'getItem' | 'setItem'> | null
 
-const place = (key: string, skill: Skill) =>
+/** Until every level had its own class, all of them were raced as 'rally'. */
+const older = (key: string, skill: Skill) =>
   'family-kart:grand-prix-trial:1:' + key + ':' + skill
+const place = (key: string, skill: Skill) =>
+  older(key, skill) + (CLASS[skill] === 'rally' ? '' : ':' + CLASS[skill])
 
-function forget(store: Store, key: string, skill: Skill) {
+function forget(store: Store, id: string) {
   try {
-    store?.setItem(place(key, skill), 'null')
+    store?.setItem(id, 'null')
   } catch {
     /* Then the next run replaces it. */
   }
@@ -67,8 +71,8 @@ let asked = 0
 const staff = new Map<string, Promise<GhostRun | null>>()
 
 /** The run to beat before anyone has a record. The computer drives it once. */
-export function staffGhost(key: string, skill: Skill, klass: string) {
-  const id = [key, skill, klass].join()
+export function staffGhost(key: string, skill: Skill) {
+  const id = [key, skill].join()
   let run = staff.get(id)
   if (run) return run
   run = new Promise<GhostRun | null>((resolve) => {
@@ -86,7 +90,7 @@ export function staffGhost(key: string, skill: Skill, klass: string) {
     const fail = () => done(null)
     own.addEventListener('message', hear)
     own.addEventListener('error', fail)
-    own.postMessage({ id: n, key, skill, klass })
+    own.postMessage({ id: n, key, skill })
   }).catch(() => null)
   staff.set(id, run)
   // Try again next time if the worker could not do it.
@@ -129,7 +133,10 @@ export class GrandTrial {
     this.records = trialRecords(store, key, skill, hash)
     // The road has changed. Old times and the old ghost do not fit it.
     if (!this.records && trialRecords(store, key, skill))
-      forget(store, key, skill)
+      forget(store, place(key, skill))
+    // Neither do those of another class, and a tape is long.
+    const old = older(key, skill)
+    if (old !== place(key, skill) && store?.getItem(old)) forget(store, old)
     const own = this.records?.run ?? null
     this.tape = own && readTape(own.tape)
     this.ghost = this.tape ? own : staff

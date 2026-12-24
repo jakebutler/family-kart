@@ -13,6 +13,7 @@ import {
   tapeLength,
 } from '../packages/sim/ghost'
 import {
+  CLASS,
   CORNERING,
   medalFor,
   medalTimes,
@@ -35,12 +36,12 @@ function solo(seat = 2, road = track) {
   const race = createRace([seat], 1)
   race.difficulty = 'easy'
   gp.initGp(race, road, {
-    klass: 'rally',
+    klass: CLASS.easy,
     laps: 3,
     hazards: true,
     tune: gp.defaultTune(),
     liveTune: false,
-    assists: [false, false, false, false],
+    assists: [true, true, true, true],
     autoGas: [false, false, false, false],
     cornering: CORNERING.easy,
   })
@@ -161,6 +162,24 @@ describe('Grand Prix time trial', () => {
     expect(trialRecords(store, 'falls', 'easy', 'new road')).toBeNull()
     const moved = new GrandTrial(store, 'falls', 'easy', 'new road', 2, staff)
     expect(moved.rival).toContain('Staff ghost')
+  })
+
+  it('leaves alone what was driven when every level had the same class', () => {
+    const store = box()
+    const at = 'family-kart:grand-prix-trial:1:falls:'
+    drive(new GrandTrial(store, 'falls', 'easy', track.hash, 2, staff), solo())
+    const save = store.data.get(at + 'easy:picnic')!
+    expect(save).toContain(track.hash)
+    // The same records, as they were kept before.
+    store.data.clear()
+    for (const skill of ['easy', 'normal', 'hard'] as const)
+      store.data.set(at + skill, save)
+    expect(trialRecords(store, 'falls', 'easy')).toBeNull()
+    expect(trialRecords(store, 'falls', 'hard')).toBeNull()
+    expect(trialRecords(store, 'falls', 'normal')?.run).toBeTruthy()
+    const next = new GrandTrial(store, 'falls', 'easy', track.hash, 2, staff)
+    expect(next.rival).toContain('Staff ghost')
+    expect(store.data.get(at + 'easy')).toBe('null')
   })
 
   it('has no item boxes, but a mushroom for every lap', () => {

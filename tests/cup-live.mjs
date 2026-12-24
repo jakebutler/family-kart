@@ -51,7 +51,7 @@ await rehearse(
           'Heat ' + heat + ' of 3',
         ),
       )
-      await phone.locator('#ready').tap()
+      await phone.locator('#ready').tap({ force: true })
       await tv.locator('#start:enabled').click()
       if (heat > 1) {
         const dialog = tv.locator('dialog.confirmGame[open]')

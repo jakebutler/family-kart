@@ -31,7 +31,7 @@ try {
   const code = (await tv.locator('#code').textContent()).trim()
 
   /** A phone that nobody has played on. */
-  async function phone(spoil) {
+  async function phone(spoil, more = '') {
     const context = await browser.newContext({
       viewport: { width: 667, height: 375 },
       hasTouch: true,
@@ -41,7 +41,7 @@ try {
     page.setDefaultTimeout(30000)
     page.on('pageerror', (e) => errors.push(e.message))
     await spoil?.(page)
-    await page.goto(base + '/pad/?room=' + code)
+    await page.goto(base + '/pad/?room=' + code + more)
     return page
   }
   /** Ten names and ten faces, and a big one on the stand. */
@@ -83,8 +83,9 @@ try {
   await flat.close()
 
   // The code for the photos never comes.
-  const slow = await phone((page) =>
-    page.route(/\/assets\/studio-.*\.js/, () => {}),
+  const slow = await phone(
+    (page) => page.route(/\/assets\/studio-.*\.js/, () => {}),
+    '&quality=low',
   )
   await complete(slow)
   await slow.tap('[data-driver="7"]')
@@ -96,7 +97,8 @@ try {
   await slow.close()
 
   // And on a good day, the kart turns on its stand.
-  const good = await phone()
+  // Here the processor draws it. A phone like that would not get any.
+  const good = await phone(undefined, '&quality=low')
   await complete(good)
   await good.locator('.stand-flat').waitFor({ state: 'hidden' })
   await good.locator('.picker-faces svg.portrait image').first().waitFor()

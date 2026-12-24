@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { blackBox } from './black-box.mjs'
 
 const port = Number(process.env.E2E_PORT ?? 3247)
 assert(port > 1023 && port <= 65535)
@@ -25,6 +26,7 @@ const executablePath =
 await mkdir(out, { recursive: true })
 assert(existsSync('dist/server.mjs'), 'Run npm run build first')
 const errors = []
+let opened = 0
 const server = spawn(process.execPath, ['dist/server.mjs'], {
   env: { ...process.env, PORT: String(port), KART_PREVIEW: '0' },
   stdio: ['ignore', 'pipe', 'inherit'],
@@ -43,6 +45,7 @@ const browser = await chromium.launch({
     '--disable-background-timer-throttling',
   ],
 })
+const box = await blackBox(browser, out + '/black-box.txt')
 async function open(width, height, phone = false) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -52,6 +55,7 @@ async function open(width, height, phone = false) {
   const page = await context.newPage()
   // E2E_PATIENCE=6 waits six times as long, for a computer with much to do.
   page.setDefaultTimeout(60000 * Number(process.env.E2E_PATIENCE ?? 1))
+  box.watch(page, (phone ? 'phone ' : 'tv ') + ++opened)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   return page
@@ -221,6 +225,7 @@ try {
   assert.deepEqual(errors, [])
   console.log('Grand Prix modes rehearsal passed. Screenshots in ' + out)
 } finally {
+  box.done()
   await browser.close()
   server.kill()
 }

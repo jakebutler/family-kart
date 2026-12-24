@@ -90,7 +90,6 @@ import {
   enterGp,
   fillGpStatus,
   gpNews,
-  gpClass,
   gpCountShown,
   gpCpu,
   gpGoLabel,
@@ -389,7 +388,7 @@ async function openCourse(o: Options) {
   if (await enterGp(o.key, o.mode === 'trial')) {
     setRoute(null, false)
     gpHudCss()
-    if (o.mode === 'trial') void staffGhost(o.key, o.skill, gpClass())
+    if (o.mode === 'trial') void staffGhost(o.key, o.skill)
     return
   }
   leaveGp()
@@ -1468,7 +1467,7 @@ async function begin(isDemo: boolean) {
         settings.skill,
         gpHash(),
         all[0],
-        await staffGhost(settings.key, settings.skill, gpClass()),
+        await staffGhost(settings.key, settings.skill),
         !gpPendingTune(),
       )
       run.before(race)
@@ -2670,9 +2669,11 @@ window.addEventListener('keydown', (e) => {
     e.code === 'KeyH'
   )
     gpCoach(
-      gpToggleKeyHelp()
-        ? 'Steering help is on. It keeps you near the middle of the road'
-        : 'Steering help is off',
+      settings.skill === 'easy'
+        ? 'On the Family level steering help is always on'
+        : gpToggleKeyHelp()
+          ? 'Steering help is on. It keeps you near the middle of the road'
+          : 'Steering help is off',
       2600,
     )
   if (!e.repeat && e.key.toLowerCase() === 'v' && loaded) changeView()
