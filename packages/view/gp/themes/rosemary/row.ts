@@ -8,6 +8,7 @@ import { type Draw, Grove, type Stage } from '../../stage'
 import { bunting, car, type CarLook } from '../../town'
 import { sampleAt, put } from '../../course'
 import { chalk, face, halo, patch, prop, sheet } from './draw'
+import { boxArt } from './boxart'
 import { R } from './layout'
 import { lettering, star, words } from './room'
 import { BULBS, crooked, glazing, hip } from './models'
@@ -126,10 +127,24 @@ function tunnel(stage: Stage) {
     const p = stage.onRoad(s0 + 0.2)
     prop(stage, s0 + 0.5, p.x, p.y, p.z, p.yaw, (b, far) => {
       b.kind = KIND.cardboard
-      for (const s of [-1, 1])
-        b.box(c, s * (half - 0.3), high / 2, 0, 1.5, high + 0.6, 0.18, {
+      for (const s of [-1, 1]) {
+        b.box(c, s * (half - 0.2), high / 2, 0, 1.1, high + 0.6, 0.18, {
           y: s * 0.5,
         })
+        // Stripes on the edge of every flap: here one bumps one's mirrors.
+        if (!far)
+          for (let i = 0; i < 9; i++)
+            b.box(
+              i % 2 ? '#ffffff' : [RED, ROYAL, '#2fae5e', '#8d5be0'][k],
+              s * (half - 0.2) + sin(s * 0.5) * 0.1,
+              0.5 + i * 0.92,
+              cos(0.5) * 0.1,
+              1.1,
+              0.92,
+              0.03,
+              { y: s * 0.5 },
+            )
+      }
       b.box(c, 0, high - 0.4, 0, half * 2, 1.4, 0.18, { x: 0.4 })
       if (far) return
       b.kind = KIND.tape
@@ -187,77 +202,7 @@ function tunnel(stage: Stage) {
     const l = stage.onRoad(s, side * 5)
     stage.lamps.add(l.x, l.y + up, l.z, '#ffdf9a', 9, 0.8)
   })
-  // Drawn in poster paint, signed by the artists.
-  const paint = (
-    s: number,
-    side: number,
-    up: number,
-    text: string,
-    size: number,
-    c: string,
-  ) =>
-    wall(s, side, up, (b, far) => {
-      if (far) return
-      b.kind = KIND.fabric
-      lettering(b, text, 0, 0, 0.02, size, c, 0.05)
-      b.kind = KIND.plain
-    })
-  paint(198.6, -1, 1.5, 'KARTS', 0.3, RED)
-  paint(204.6, 1, 1.4, 'ELIZA', 0.32, '#e0559a')
-  paint(209, -1, 1.6, 'THIS WAY', 0.2, ROYAL)
-  paint(215, 1, 1.5, 'EMERSON', 0.24, '#2f8f5e')
-  paint(221.6, -1, 1.5, 'GET BIG!', 0.22, '#8d5be0')
-  for (const [s, side, k] of [
-    [201.8, 1, 0],
-    [212.4, -1, 1],
-    [219, 1, 2],
-  ] as const)
-    wall(s, side, 2.4, (b, far) => (far ? undefined : scribble(b, k)))
-}
-
-/** A sun, a kart and a cat, as they are. */
-function scribble(b: Bag, k: number) {
-  b.kind = KIND.fabric
-  if (k === 0) {
-    b.tube(GOLD, 0, 0.6, 0, 0.8, 0, 0.6, 0.05, 0.8, 16)
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * PI * 2
-      b.box(
-        '#ff9a2e',
-        cos(a) * 1.4,
-        0.6 + sin(a) * 1.4,
-        0.03,
-        0.7,
-        0.16,
-        0.05,
-        { z: a },
-      )
-    }
-  } else if (k === 1) {
-    b.box(RED, 0, 0, 0.03, 2.8, 0.7, 0.05)
-    b.box(RED, -0.3, 0.6, 0.03, 1.2, 0.7, 0.05)
-    for (const x of [-0.9, 0.9])
-      b.tube(INK, x, -0.4, 0.02, 0.42, x, -0.4, 0.08, 0.42, 12)
-    b.tube('#f4d0b2', -0.3, 1.3, 0.02, 0.4, -0.3, 1.3, 0.07, 0.4, 12)
-  } else {
-    b.tube('#ff8a2e', 0, 0.4, 0, 0.9, 0, 0.4, 0.05, 0.9, 14)
-    for (const s of [-1, 1]) {
-      plate(
-        b,
-        '#ff8a2e',
-        [
-          [s * 0.8, 0.8],
-          [s * 0.85, 1.8],
-          [s * 0.2, 1.2],
-        ],
-        0,
-        0.05,
-      )
-      b.tube(INK, s * 0.34, 0.6, 0.03, 0.12, s * 0.34, 0.6, 0.08, 0.12, 8)
-      for (const y of [0.1, 0.3]) b.box(INK, s * 1.1, y, 0.05, 0.9, 0.06, 0.05)
-    }
-  }
-  b.kind = KIND.plain
+  boxArt(stage, half, high)
 }
 
 // ---- The machine ------------------------------------------------------------------

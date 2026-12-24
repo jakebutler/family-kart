@@ -1,5 +1,6 @@
 // Cannonball! The back yard with its pool, the house, and the way in that is
 // meant for one person a year.
+import { Color } from 'three'
 import { pick, put, sampleAt } from '../../course'
 import { PLANTS } from '../../foliage'
 import { type Bag, ease, hash, ink, KIND, noise2 } from '../../mesh'
@@ -1181,8 +1182,9 @@ function shaft(stage: Stage) {
       }
       b.kind = big ? KIND.plaster : KIND.brick
       b.home()
-      const mortar = big ? '#c4a88e' : '#a85240'
+      const mortar = big ? '#8d7566' : '#a85240'
       const dark = 1 - 0.35 * ease(S0, zap, s)
+      // A hundred winters of soot hang under the arch.
       for (let k = 0; k < n; k++)
         face(
           b,
@@ -1191,7 +1193,7 @@ function shaft(stage: Stage) {
           ring(q, k + 1),
           ring(p, k),
           ring(q, k),
-          dark * 0.9,
+          dark * (big ? 0.62 : 0.9),
         )
       // A collar of brick behind the arch, or one looks past it into the sky.
       if (s === S0)
@@ -1249,6 +1251,36 @@ function shaft(stage: Stage) {
           b.kind = KIND.plain
         })
       }
+  // And the arch over them, course by course, each blacker toward the top.
+  const count = 17
+  for (let row = 0; row < 9; row++)
+    for (let k = 0; k < count; k++) {
+      const s = zap + 0.6 + (row + (k % 2) * 0.5) * 1.72
+      if (s > S1 - 0.6) continue
+      const p = sampleAt(stage.track, s)
+      const e = ((k + 0.5) / count) * PI
+      const h = hash(row * 5.3 + k * 2.9)
+      const y = p.y + roofAt(s) - 5.4 + sin(e) * 5.36
+      const soot = 0.32 + 0.5 * (1 - sin(e)) + 0.2 * h
+      const c = new Color(tone(row * 3 + k * 7)).multiplyScalar(min(1, soot))
+      stage.plot.at(min(s, 1399)).forEach((b, level) => {
+        b.home()
+        b.kind = KIND.concrete
+        b.bevel = level ? 0 : 0.12
+        b.box(
+          c,
+          p.x + cos(e) * (7.44 - (h > 0.88 ? 0.34 : 0.04)),
+          y,
+          p.z,
+          0.5,
+          1.1,
+          1.6,
+          { z: Math.atan2(sin(e) / 5.4, cos(e) / 7.5) },
+        )
+        b.bevel = undefined
+        b.kind = KIND.plain
+      })
+    }
   // Soot in the corners, a web, and the rungs for the sweep.
   for (let k = 0; k < 9; k++) {
     const s = 1377 + k * 2.7
@@ -1317,8 +1349,8 @@ function shaft(stage: Stage) {
   })
   // Its light climbs the walls to meet whoever comes.
   for (const [s, up, r, k] of [
-    [1396, 1.5, 20, 2.2],
-    [1384, 2, 16, 1.2],
+    [1396, 1.5, 16, 1.15],
+    [1384, 2, 12, 0.6],
   ]) {
     const p = stage.onRoad(s)
     stage.lamps.add(p.x, p.y + up, p.z, '#ff8a34', r, k)
@@ -1362,7 +1394,7 @@ function shaft(stage: Stage) {
       for (const x of [-7, 7]) b.box(RED, x, 1.5, 0.2, 1, 1, 0.4, { z: 0.7 })
       b.kind = KIND.plain
     })
-    stage.lamps.add(p.x, p.y + up - 1, p.z, '#ffc46a', 14, 1.6)
+    stage.lamps.add(p.x, p.y + up - 1, p.z, '#ffc46a', 9, 0.8)
   }
 }
 

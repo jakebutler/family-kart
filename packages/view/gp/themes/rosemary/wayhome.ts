@@ -347,6 +347,144 @@ function ginger(stage: Stage) {
     }
 }
 
+/** Who hangs where in the chimney: names, wool and cuffs. */
+const SOCKS: [string, string, string][] = [
+  ['JED', '#e5243a', '#fffdf6'],
+  ['THERESA', '#2f9f5b', '#fffdf6'],
+  ['EMERSON', '#2f68dc', '#ffd23c'],
+  ['ELIZA', '#ff6fa8', '#fffdf6'],
+  ['EVERLYN', '#8d5be0', '#ffe27a'],
+  ['THE DOG', '#c98f55', '#fff3dc'],
+]
+
+/** A stocking with a name on its cuff and more in it than it can hold. */
+function stocking(
+  b: Bag,
+  far: boolean,
+  name: string,
+  wool: string,
+  cuff: string,
+  k: number,
+) {
+  const n = far ? 7 : 18
+  b.kind = KIND.carpet
+  const path: [number, number, number, number][] = [
+    [0, 0, 0, 0.78],
+    [0, -1, 0, 0.74],
+    [0, -2, 0.02, 0.7],
+    [0.05, -2.8, 0.05, 0.78],
+    [0.6, -3.3, 0.08, 0.72],
+    [1.3, -3.4, 0.08, 0.6],
+  ]
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [x, y, z, r] = path[i]
+    const [u, v, w, q] = path[i + 1]
+    b.tube(i % 2 ? cuff : wool, x, y, z, r, u, v, w, q, n, false)
+  }
+  ball(b, cuff, 1.36, -3.4, 0.08, 0.6, 0.56, n, far ? 4 : 9)
+  ball(b, wool, 0.1, -2.95, 0.05, 0.76, 0.7, n, far ? 4 : 9)
+  b.kind = KIND.snow
+  b.tube(cuff, 0, -0.3, 0, 0.94, 0, 0.5, 0, 0.94, n)
+  // What sticks out: a cane, a bear's ear, and a carrot for whoever pulls.
+  b.kind = KIND.gloss
+  b.tube(RED, -0.3, 0.3, 0, 0.12, -0.42, 1.5, 0, 0.12, far ? 5 : 9)
+  b.tube('#fffdf6', -0.42, 1.5, 0, 0.12, -0.05, 1.78, 0, 0.12, far ? 5 : 9)
+  if (k % 2) ball(b, '#b97c44', 0.34, 0.72, 0, 0.4, 0.4, n, far ? 4 : 9)
+  else b.tube('#ff8a2f', 0.3, 0.2, 0, 0.3, 0.42, 1.3, 0.05, 0.05, far ? 5 : 12)
+  b.kind = KIND.steel
+  b.tube('#6a707d', 0, 0.4, -0.7, 0.07, 0, 1.2, -1.2, 0.07, 6)
+  b.kind = KIND.plain
+  if (!far)
+    words(b, name, 0, -0.06, 0.96, name.length > 6 ? 0.24 : 0.32, INK, 0.05)
+}
+
+/** On a ledge, in a nightcap: not a creature was stirring, except this one. */
+function mouse(b: Bag, far: boolean) {
+  const n = far ? 8 : 22
+  b.kind = KIND.planks
+  b.box('#8a5a34', 0, -0.2, -0.2, 4.6, 0.3, 2)
+  for (const x of [-1.6, 1.6])
+    b.tube('#5d3c22', x, -0.3, 0.4, 0.14, x, -1.6, -1, 0.14, 6)
+  b.kind = KIND.carpet
+  ball(b, '#a7a3ad', 0, 0.86, 0, 0.78, 0.9, n, n >> 1)
+  ball(b, '#efe6e2', 0, 0.8, 0.26, 0.58, 0.68, n, n >> 1)
+  ball(b, '#a7a3ad', 0, 1.86, 0.14, 0.62, 0.56, n, n >> 1)
+  b.tube('#a7a3ad', 0, 1.78, 0.5, 0.36, 0, 1.7, 0.98, 0.14, n)
+  for (const s of [-1, 1]) {
+    ball(b, '#a7a3ad', s * 0.56, 2.26, 0, 0.42, 0.42, n, n >> 1)
+    ball(b, '#ffb3c2', s * 0.56, 2.26, 0.1, 0.32, 0.34, n, n >> 1)
+    b.tube(
+      '#a7a3ad',
+      s * 0.6,
+      1.1,
+      0.2,
+      0.17,
+      s * 0.66,
+      0.86,
+      0.86,
+      0.13,
+      far ? 5 : 10,
+    )
+    ball(b, '#ffb3c2', s * 0.3, 0.06, 0.66, 0.24, 0.14, n, 6)
+  }
+  b.kind = KIND.gloss
+  for (const s of [-1, 1]) {
+    ball(b, '#ffffff', s * 0.24, 2.02, 0.56, 0.17, 0.2, n, 8)
+    ball(b, INK, s * 0.23, 2.02, 0.68, 0.1, 0.13, n, 8)
+  }
+  ball(b, '#ff7f9c', 0, 1.74, 1.04, 0.13, 0.11, n, 7)
+  // The cap, with a bobble that has slipped over one ear.
+  b.kind = KIND.fabric
+  for (let i = 0; i < 5; i++) {
+    const at = (u: number) =>
+      [u * u * 1.15, 2.3 + sin(u * 2.2) * 0.86, 0.02] as const
+    const [p, q] = [at(i / 5), at((i + 1) / 5)]
+    b.tube(
+      i % 2 ? '#fffdf6' : ROYAL,
+      ...p,
+      0.58 - i * 0.1,
+      ...q,
+      0.48 - i * 0.1,
+      n,
+      false,
+    )
+  }
+  b.kind = KIND.snow
+  ball(b, '#ffffff', 1.2, 2.98, 0.02, 0.22, undefined, n, 8)
+  // A candle in one paw, and a finger on the lips with the other.
+  b.kind = KIND.gloss
+  b.tube('#fff3dc', 0.72, 0.72, 1.0, 0.15, 0.72, 1.7, 1.0, 0.14, far ? 6 : 12)
+  b.kind = KIND.plain
+  b.glow = 1
+  ball(b, '#ffe08a', 0.72, 1.98, 1, 0.13, 0.27, far ? 5 : 10, 7)
+  b.glow = 0
+  b.kind = KIND.wood
+  b.tube('#8a5a34', -1.5, -0.1, 0.4, 0.07, -1.5, 1.6, 0.4, 0.07, 6)
+  b.box('#c98f55', -1.5, 1.7, 0.44, 1.5, 0.76, 0.1, { z: 0.08 })
+  b.kind = KIND.plain
+  if (!far) words(b, 'SHHH', -1.5, 1.52, 0.52, 0.4, INK, 0.04)
+}
+
+function flue(stage: Stage) {
+  SOCKS.forEach(([name, wool, cuff], i) => {
+    const side = i % 2 ? 1 : -1
+    const s = 1384.6 + Math.floor(i / 2) * 4.6 + (i % 2) * 1.9
+    const p = stage.onRoad(s, side * 6.1)
+    prop(
+      stage,
+      Math.min(s, 1399),
+      p.x,
+      p.y + 6.1,
+      p.z,
+      side * PI * 0.3,
+      (b, far) => stocking(b, far, name, wool, cuff, i),
+    )
+  })
+  const p = stage.onRoad(1382.2, 6.1)
+  prop(stage, 1382, p.x, p.y + 3.5, p.z, PI * 0.26, mouse)
+  stage.lamps.add(p.x - 1, p.y + 5, p.z + 1, '#ffd890', 7, 1)
+}
+
 export function* wayHome(stage: Stage): Generator<string, void> {
   snow(stage)
   yield 'snow'
@@ -447,5 +585,7 @@ export function* wayHome(stage: Stage): Generator<string, void> {
   yield 'firs'
   ginger(stage)
   yield 'gingerbread'
+  flue(stage)
+  yield 'stockings'
   void [noise2, max, pipe, GINGER]
 }
