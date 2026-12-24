@@ -682,7 +682,7 @@ export class BattleWorld extends GpWorld {
     const { portals, pane } = this
     if (portals && pane && this.caps.film && Finish.supported(gl)) {
       lit.uNear.value = 0
-      const turns = this.panes > 1 ? 24 : 6
+      const turns = !portals.ready ? 2 : this.panes > 1 ? 24 : 6
       this.beyond = true
       if (this.frames++ % turns === 0)
         portals.snap(gl, (lens, room) => {

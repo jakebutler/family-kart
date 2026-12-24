@@ -48,7 +48,7 @@ const TOWNS: Record<string, Town> = {
     dress: [dressGround('snoqualmie'), dressSnoqualmie, drawRailway],
   },
   lindsay: {
-    ground: ['#fffaf0', '#dfe6b6', '#a98a5a', '#f0e4cc'],
+    ground: ['#fdfbf6', '#d9e3ea', '#a98a5a', '#ece6da'],
     lanes: {
       stones: ['#c46a45', '#b3573a', '#d6845a', '#a34a34'],
       picture: slice,
@@ -150,7 +150,8 @@ export const MANTEL_LOOK: ArenaLook = {
           const m = noise2(Math.atan2(p, q) * d * 0.13 + i, d * 1.25)
           const f = smooth(0.4, 0.66, n * 0.62 + m * 0.4)
           // Deep snow by the glass, and round water a darker shore.
-          const c = blend(ground[0], ground[1], f)
+          // Not too loud: karts have to stand out from it, in a small pane too.
+          const c = blend(ground[0], ground[1], f * 0.55)
           const shore = Math.min(
             9,
             ...wet.map((p) => Math.hypot(p.x - x, p.z - z) - (p.r || p.hx)),
@@ -177,7 +178,9 @@ export const MANTEL_LOOK: ArenaLook = {
       if (stops.length > 2)
         ruts(site, i, [...stops, ...stops.slice(0, 2)], ground[3])
       yield `${room.id} snow`
-      drawLanes(site, i, lanes)
+      // A dusting of snow, or of sand, takes the edge off the stones.
+      const stones = lanes.stones.map((c) => blend(c, ground[0], 0.24))
+      drawLanes(site, i, { ...lanes, stones })
       yield 'lanes'
       for (const [blk, , r] of site.still()) {
         if (r !== i || blk.look === 'gate') continue

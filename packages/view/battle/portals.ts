@@ -299,6 +299,11 @@ export class Portals {
     ]
   }
 
+  /** Does every door have a wide picture by now? */
+  get ready() {
+    return this.turn >= this.gates.length
+  }
+
   /** Takes the next wide picture, or all of them. */
   snap(
     gl: T.WebGLRenderer,

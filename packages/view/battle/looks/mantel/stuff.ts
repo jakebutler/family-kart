@@ -2,7 +2,7 @@ import type { Block, Room, Spring } from '../../../../battle'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import { at, groundAt } from '../../stock'
-import { adorn, type Paint, planks } from './decking'
+import { adorn, edging, type Paint, planks } from './decking'
 import {
   as,
   ball,
@@ -257,6 +257,8 @@ export type DeckLook = {
   bulbs?: readonly string[]
   /** Stars, snow and straw on it, and a painted sky below. */
   paint?: Paint
+  /** Only the line along both sides, in two colours by turns. */
+  edge?: readonly [string, string]
 }
 
 /** Boards across two beams, level or as a ramp. Nothing sticks up on it. */
@@ -348,6 +350,7 @@ export function deck(b: Bag, far: boolean, blk: Block, look: DeckLook) {
     if (skirt && blk.y0 <= 0.2) sides(b, far, blk, skirt, seed)
   })
   if (paint) adorn(b, far, blk, paint)
+  else if (look.edge) edging(b, far, blk, look.edge)
   if (snow && !far) {
     for (const s of [-1, 1]) curb(b, blk, s, long, seed)
     if (blk.y0 > 0.2)

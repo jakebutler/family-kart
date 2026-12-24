@@ -151,6 +151,34 @@ function patch(
   )
 }
 
+/** A line in two colours by turns: beyond it one falls. */
+export function edging(
+  b: Bag,
+  far: boolean,
+  blk: Block,
+  hues: readonly [string, string],
+) {
+  const { hx, hz } = blk
+  const long = Math.hypot(2 * hz, (blk.y2 ?? blk.y1) - blk.y1)
+  const at = (x: number, z: number): V3 => [x, topOf(blk, z) + 0.012, z]
+  const m = far ? 1 : Math.max(2, Math.round(long / 1.1))
+  as(b, KIND.wood, () => {
+    for (const s of [-1, 1])
+      for (let i = 0; i < m; i++) {
+        const [z0, z1] = [mix(hz, -hz, i / m), mix(hz, -hz, (i + 1) / m)]
+        const x = s * (hx - 0.43)
+        quad(
+          b,
+          tone(hues[i % 2], jit(i + s) * 0.05),
+          at(x - 0.11, z0),
+          at(x + 0.11, z0),
+          at(x + 0.11, z1),
+          at(x - 0.11, z1),
+        )
+      }
+  })
+}
+
 /** Dresses the upper side, and the lower one if anybody can look up at it. */
 export function adorn(b: Bag, far: boolean, blk: Block, paint: Paint) {
   const { hx, hz } = blk
@@ -161,24 +189,10 @@ export function adorn(b: Bag, far: boolean, blk: Block, paint: Paint) {
     (x: number, z: number): V3 => [x, topOf(blk, z) + up, z]
   const paintOn = on(0.012)
   const size = Math.min(hx, hz)
+  edging(b, far, blk, [paint.line, paint.star[1]])
   // Old paint shows the grain of the boards it is on.
   as(b, KIND.wood, () => {
     const [light, dark, back] = paint.star
-    const m = far ? 1 : Math.max(2, Math.round(long / 1.4))
-    for (const s of [-1, 1])
-      for (let i = 0; i < m; i++) {
-        const [z0, z1] = [mix(hz, -hz, i / m), mix(hz, -hz, (i + 1) / m)]
-        const [x0, x1] = [s * (hx - 0.5), s * (hx - 0.32)]
-        const [a, c] = s > 0 ? [x0, x1] : [x1, x0]
-        quad(
-          b,
-          tone(paint.line, jit(i + s) * 0.05),
-          paintOn(a, z0),
-          paintOn(c, z0),
-          paintOn(c, z1),
-          paintOn(a, z1),
-        )
-      }
     const many = Math.max(1, Math.round(hz / (size * 1.5)))
     const r = Math.min(size * 0.62, 3.1)
     const n = far ? 24 : 48
