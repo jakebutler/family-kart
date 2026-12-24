@@ -405,7 +405,10 @@ export function sprig(
       0.85,
     )
     const tip = b.vert(x + t[0] * l, y + t[1] * l, z + t[2] * l, k, 1.2)
-    b.idx.push(foot, p, tip, foot, tip, q, foot, tip, p, foot, q, tip)
+    b.tri(foot, p, tip)
+    b.tri(foot, tip, q)
+    b.tri(foot, tip, p)
+    b.tri(foot, q, tip)
   }
 }
 
