@@ -17,6 +17,7 @@ import {
 import { gpOn, gpRename } from './gp-courses'
 import { Front } from './front'
 import { Flight, sweep } from './flyover'
+import { Highlights } from './highlights'
 import { Paper, type Note } from './paper'
 import { arenaNote, luckyPicture, noteOf, stripPicture } from './scenes'
 import { Tally } from './gp-tally'
@@ -909,7 +910,8 @@ function send(i: number) {
  * has to get up from the sofa.
  */
 function onward() {
-  if (phase !== 'results') return null
+  if (phase !== 'results' || document.body.classList.contains('recap'))
+    return null
   return show.open
     ? document.querySelector<HTMLButtonElement>('#tour .tour-actions .primary')
     : el('shade').hidden
@@ -962,7 +964,10 @@ function cupStatus(seat: number): Status['cup'] {
   }
 }
 function fresh(p: Phase) {
-  if (p !== 'results') endParty()
+  if (p !== 'results') {
+    endParty()
+    moments.skip()
+  }
   phase = p
   epoch++
   onGrid = false
@@ -1252,7 +1257,10 @@ function listen() {
       // The phones turn the page as well.
       const pressed = m.ready !== d.ready
       d.ready = m.ready
-      if (pressed) onward()?.click()
+      if (pressed) {
+        if (document.body.classList.contains('recap')) moments.skip()
+        else onward()?.click()
+      }
       return
     }
     if (flight) {
@@ -1442,6 +1450,7 @@ async function begin(isDemo: boolean) {
       if (d.connected) d.last = now
     })
     replay.clear()
+    moments.clear()
     battles.clear()
     lastInput.clear()
     notified.clear()
@@ -1496,7 +1505,7 @@ async function begin(isDemo: boolean) {
     // Whoever sees a place for the first time reads what is special about it.
     const known = seen.has(place)
     seen.add(place)
-    const grid = query.get('fly') === '0' ? null : (track?.flies ?? null)
+    const grid = looks ? (track?.flies ?? null) : null
     if (grid !== null) {
       // Who has been here this evening only sees who stands on the grid.
       flight = new Flight(
@@ -1775,6 +1784,8 @@ async function recordTour() {
         (s.earned === 1 ? ' point' : ' points'),
     )
   broadcast()
+  await recap()
+  if (phase !== 'results') return
   const go = tour.finished ? podium : nextRace
   await show.results(tour, whoDrove, [
     {
@@ -1889,11 +1900,24 @@ async function endTour(again: boolean) {
   })
   if (again) showSetup(settings)
 }
+/** The best moment of the race once more, before anybody looks at a table. */
+const moments = new Highlights()
+/** Without the look round before a race and the one back after it, for tests. */
+const looks = query.get('fly') !== '0'
+async function recap() {
+  moments.finish()
+  if (!looks || !moments.ready || !track) return
+  document.body.classList.add('recap')
+  await sweep(() => (el('go').textContent = ''))
+  if (phase === 'results') await moments.play(track)
+  document.body.classList.remove('recap')
+}
 /** Ends the party in the room under the tree, if there is one. */
 let endParty = () => {}
 /** After every race the drivers meet on the steps, beside the table. */
 async function party(order: number[]) {
-  await new Promise((done) => setTimeout(done, 1500))
+  if (moments.ready) await recap()
+  else await new Promise((done) => setTimeout(done, 1500))
   if (phase !== 'results' || show.open || !front.ready) return
   await sweep(() => {
     if (phase !== 'results') return
@@ -2266,6 +2290,7 @@ function tick(quiet = false) {
   }
   trial?.update(race)
   replay.capture(race)
+  if (looks) moments.watch(race, (seat) => !rivals.has(seat))
   keyboardUse = false
   lastInput.forEach((input) => {
     if (input.use) input.use = false
