@@ -221,6 +221,15 @@ sheet.paw = {
   },
 }
 
+/** Shirt numbers with a keyline. */
+for (const [i, n] of ['3', '7'].entries())
+  sheet['shirt' + n] = {
+    at: [i * 2, 6],
+    size: [2, 2],
+    draw: (c, w, h) =>
+      text(c, n, w / 2, h * 0.54, h * 0.98, '#ffffff', undefined, w * 0.9),
+  }
+
 export type StickerName = string
 
 /** Where a sticker lies on the sheet: left, bottom, right, top. */
