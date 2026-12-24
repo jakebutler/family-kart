@@ -20,6 +20,8 @@ const phones = Number(option('phones') ?? 0)
 const out = option('out')
 const battle = ['park', 'fort', 'mantel'].includes(place)
 const port = Number(process.env.E2E_PORT ?? 3263)
+// E2E_PATIENCE=4 waits four times as long, for a computer with much to do.
+const patience = Number(process.env.E2E_PATIENCE ?? 1)
 const url = 'http://127.0.0.1:' + port
 assert(existsSync('dist/server.mjs'), 'Run npm run build first')
 await takeTurn()
@@ -39,13 +41,27 @@ const open = () =>
     ? webkit.launch()
     : chromium.launch({
         executablePath,
-        args: ['--enable-unsafe-swiftshader', '--disable-gpu-compositing'],
+        args: [
+          '--enable-unsafe-swiftshader',
+          '--disable-gpu-compositing',
+          '--disable-renderer-backgrounding',
+          '--disable-background-timer-throttling',
+        ],
       })
 
 /** In the page: a tape that runs along between the desk and the loudspeaker. */
 function listen() {
   const connect = AudioNode.prototype.connect
-  const tape = { left: [], right: [], rate: 0, slow: 0, robbed: 0, frames: [] }
+  const tape = {
+    left: [],
+    right: [],
+    rate: 0,
+    slow: 0,
+    robbed: 0,
+    frames: [],
+    stood: [],
+    scripts: [],
+  }
   window.tape = tape
   const code = `registerProcessor('tape', class extends AudioWorkletProcessor {
     constructor() { super(); this.a = new Float32Array(4096)
@@ -84,17 +100,43 @@ function listen() {
     if (!when.length) tape.robbed++
     return stop.apply(this, when)
   }
+  // As in a browser at home: nothing sounds before the first tap. A browser
+  // without a window does not ask for one.
+  window.AudioContext = class extends AudioContext {
+    constructor(...o) {
+      super(...o)
+      if (!tape.tapped) void super.suspend()
+    }
+    resume() {
+      return tape.tapped ? super.resume() : new Promise(() => {})
+    }
+  }
+  // When the finger came down, and when the game had dealt with it.
+  const tapped = (e) => (tape.tapped ??= e.timeStamp)
+  window.addEventListener('pointerdown', tapped, true)
   window.addEventListener('pointerdown', () => {
-    tape.tapped ??= performance.now()
+    tape.dealt ??= performance.now()
   })
   const start = AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start = function (...o) {
-    tape.first ??= performance.now()
+    const late = Math.max(0, (o[0] ?? 0) - this.context.currentTime)
+    tape.first ??= performance.now() + late * 1000
     return start.apply(this, o)
   }
   let last = 0
   const frame = (now) => {
     if (last) tape.frames.push(now - last)
+    // What happened just before the picture stood still?
+    const race = window.familyKart?.race()
+    if (race?.gp && last && now - last > 1000)
+      tape.stood.push({
+        for: Math.round(now - last),
+        tick: race.tick,
+        before: tape.recent,
+      })
+    tape.recent = race?.gp?.events
+      ?.slice(-12)
+      .map((e) => [e.kind, e.seat, e.tick, e.a, e.b].join(' '))
     last = now
     requestAnimationFrame(frame)
   }
@@ -104,11 +146,25 @@ function listen() {
       for (const e of list.getEntries())
         tape.slow = Math.max(tape.slow, e.duration)
     }).observe({ type: 'longtask' })
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries())
+        if (e.duration > 1000)
+          tape.scripts.push({
+            at: Math.round(e.startTime),
+            for: Math.round(e.duration),
+            drawn: Math.round(e.startTime + e.duration - e.renderStart),
+            by: e.scripts.map(
+              (x) =>
+                `${x.invoker} ${x.sourceFunctionName} ${Math.round(x.duration)} ms`,
+            ),
+          })
+    }).observe({ type: 'long-animation-frame' })
   } catch {}
 }
 
 const db = (v) => Math.round(200 * Math.log10(v + 1e-9)) / 10
 let browser
+const pads = []
 try {
   await once(server.stdout, 'data')
   browser = await open()
@@ -117,7 +173,7 @@ try {
     bypassCSP: true,
   })
   const tv = await context.newPage()
-  tv.setDefaultTimeout(90000)
+  tv.setDefaultTimeout(60000 * patience)
   const errors = []
   tv.on('pageerror', (error) => errors.push(error.message))
   await tv.addInitScript(listen)
@@ -200,21 +256,21 @@ try {
     return row
   }
 
-  await tv.goto(url + '/host/?fly=0')
+  const want = battle ? `&mode=battle&arena=${place}` : `&course=${place}`
+  await tv.goto(url + '/host/?fly=0' + (phones ? want : ''))
   await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
   // Somebody has to find the mouse first.
   await wait(3000)
   await tv.click(phones ? '#chooser' : '#single')
   await tv.locator('#race').waitFor()
   await tv.waitForFunction(() => tape.first)
-  const first = await tv.evaluate(() => tape.first - tape.tapped)
-  console.log('first sound after', Math.round(first), 'ms')
+  const [first, dealt] = await tv.evaluate(() =>
+    [tape.first, tape.dealt].map((t) => Math.round(t - tape.tapped)),
+  )
+  console.log('first sound after', first, 'ms; the tap took', dealt, 'ms')
   const rows = { menu: await heard('menu', 8) }
-  if (battle) await tv.click('#battle')
-  else if (phones) await tv.click('#race')
-  await tv.locator(battle ? `[data-arena=${place}]` : '#' + place).click()
-  await tv.click('#apply')
   if (phones) {
+    await tv.keyboard.press('Escape')
     const code = await tv.locator('#code').innerText()
     for (let i = 0; i < phones; i++) {
       // Each with a memory of its own, as they are different phones.
@@ -223,14 +279,25 @@ try {
         isMobile: !args.includes('webkit'),
         hasTouch: true,
       })
-      phone.setDefaultTimeout(90000)
+      phone.setDefaultTimeout(60000 * patience)
       await knowsDriver(phone)
       await phone.goto(url + '/pad/?room=' + code)
-      await phone.locator('#ready').tap({ force: true })
+      await phone.locator('body[data-phase=lobby] #ready').waitFor()
+      pads.push(phone)
     }
-    await tv.locator('#start:enabled').click()
+    for (const phone of pads) await phone.tap('#ready', { force: true })
+    // It starts by itself as well, when all are ready.
+    const start = tv.locator('#start:enabled', { hasText: 'Start now' })
+    await start.click({ timeout: 9000 }).catch(() => {})
+  } else {
+    if (battle) await tv.click('#battle')
+    await tv.locator(battle ? `[data-arena=${place}]` : '#' + place).click()
+    await tv.click('#apply')
   }
-  await tv.locator('body[data-phase=countdown] #game').waitFor()
+  // Where frames take long, the countdown can be over before one sees it.
+  await tv
+    .locator('body:is([data-phase=countdown], [data-phase=race]) #game')
+    .waitFor()
   await heard('countdown', 2)
   await tv.locator('body[data-phase=race] #game').waitFor()
   await tv.keyboard.down('ArrowUp')
@@ -243,14 +310,27 @@ try {
   await wait(500)
   rows.on = await heard('on', 4)
   console.log('longest task', await tv.evaluate(() => tape.slow), 'ms')
+  const { stood, scripts } = await tv.evaluate(() => ({
+    stood: tape.stood,
+    scripts: tape.scripts,
+  }))
+  for (const s of stood) console.log('stood still', JSON.stringify(s))
+  for (const s of scripts) console.log('long frame', JSON.stringify(s))
   for (const [name, m] of Object.entries(rows)) {
     assert(m.rms > -45, name + ': there should be sound')
     assert(m.peak < -0.5, name + ': too loud')
     assert.equal(m.clicks, 0, name + ': clicks')
   }
   assert(off.rms < -60, 'there should be silence')
-  assert(first < 1000, 'the first touch should be answered sooner')
+  assert(first < 1000 * patience, 'the first touch should be answered sooner')
   assert.deepEqual(errors, [])
+} catch (error) {
+  // What was on the television when it went wrong?
+  for (const [i, page] of (browser?.contexts()[0]?.pages() ?? []).entries()) {
+    console.log(await page.evaluate(() => ({ ...document.body.dataset })))
+    if (out) await page.screenshot({ path: `${out}/failed-${i}.png` })
+  }
+  throw error
 } finally {
   await browser?.close()
   server.kill()

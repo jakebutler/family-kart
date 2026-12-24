@@ -167,13 +167,13 @@ export class Stage {
     const strength = Math.min(1, Math.max(0, o.strength ?? 0.8))
     let gain = spot.gain * (0.3 + 0.7 * strength) * 1.12
     // Whoever knocks against the same wall time after time is heard less.
-    if (again < 0.5 && !recipe.tuned) gain *= 0.4 + 1.2 * again
+    if (again < 0.5 && !recipe.tuned && !recipe.steps) gain *= 0.4 + 1.2 * again
     if (gain < 0.05) return
     // Four karts often do the same thing together. The same wave four times
     // over would be four times as loud.
     const since = start - (this.recent.get(name) ?? -9)
     if (Math.abs(since) < 0.07) gain *= 0.6
-    gain *= this.familiar(name, now)
+    if (!recipe.steps) gain *= this.familiar(name, now)
     if (this.mixer.solemn && !recipe.duck) gain *= 0.6
     const weight = gain * 10 ** (recipe.loud / 20) * (recipe.duck ? 3 : 1)
     if (this.voices.size >= VOICES && !this.yield(weight)) return

@@ -62,6 +62,15 @@ export class Sights {
       this.stage.hold('treeBells', { at, strength: 1 })
   }
 
+  private lately = new Map<string, number>()
+  /** There is one sleigh for all who fall together, and one crowd. */
+  private rested(name: string, seconds: number) {
+    const now = this.stage.ctx.currentTime
+    if (now - (this.lately.get(name) ?? -99) < seconds) return false
+    this.lately.set(name, now)
+    return true
+  }
+
   private segundo() {
     const { stage, race, up, down } = this
     for (const { seat } of stage.ears) {
@@ -79,10 +88,12 @@ export class Sights {
       // Fire on both sides, and everybody who came to count down.
       if (spot === 'lip') {
         stage.play('gasFlames', { seat, strength: 0.9 })
-        stage.play('cheer', { seat, strength: 0.6, delay: 0.5 })
+        if (this.rested('cheer', 3))
+          stage.play('cheer', { seat, strength: 0.6, delay: 0.5 })
       }
       // Below the clouds somebody else is on the way as well.
-      if (spot === 'cloud') stage.play('sleigh', { seat, strength: 1 })
+      if (spot === 'cloud' && this.rested('sleigh', 4))
+        stage.play('sleigh', { seat, strength: 1 })
     }
     for (const [i, j] of (this.juices() ?? []).entries()) {
       if (this.hits[i] !== undefined && j.hit > this.hits[i])

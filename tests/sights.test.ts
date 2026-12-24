@@ -31,7 +31,7 @@ function drive(key: string, juices?: () => Juice[]) {
     juices,
   )
   const names = (name: string) => heard.filter((h) => h.name === name)
-  return { track, heard, names, ctx, k, sights }
+  return { track, names, ctx, k, stage, race, sights }
 }
 
 describe('El Segundo', () => {
@@ -41,7 +41,7 @@ describe('El Segundo', () => {
     for (const from of [up.s0 - 90, up.s0 - 90]) {
       for (let s = 0; s < 120; s += 2) {
         k.wrapS = from + s
-        ctx.currentTime += 0.05
+        ctx.currentTime += 0.1
         sights.update()
       }
     }
@@ -51,6 +51,20 @@ describe('El Segundo', () => {
     const down = (track.rides ?? []).filter((r) => r.kind === 'cannon')[1]
     for (let u = 0; u < 1; u += 0.01) {
       k.wrapS = down.s0 + u * (down.s1 - down.s0)
+      sights.update()
+    }
+    expect(names('sleigh')).toHaveLength(1)
+  })
+  it('sends one sleigh for all who fall together', () => {
+    const { track, names, k, stage, race, sights, ctx } = drive('segundo')
+    const down = (track.rides ?? []).filter((r) => r.kind === 'cannon')[1]
+    const other = { ...k, seat: 1 }
+    stage.ears.push(other)
+    race.gp.karts.push(other as unknown as GpKart)
+    for (let u = 0; u < 1; u += 0.01) {
+      k.wrapS = down.s0 + u * (down.s1 - down.s0)
+      other.wrapS = k.wrapS - 20
+      ctx.currentTime += 0.05
       sights.update()
     }
     expect(names('sleigh')).toHaveLength(1)
