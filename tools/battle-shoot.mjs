@@ -7,7 +7,7 @@
 //   node tools/battle-shoot.mjs fort cam:0,12,20,0,0,0,60    any camera: place,
 //                                                    then where it looks, fov
 //
-//   node tools/battle-shoot.mjs park play:6 weigh    what that picture costs
+//   node tools/battle-shoot.mjs park dry play:6 weigh    what it costs to draw
 //
 //   --seats 0,1,2,3   one pane for each   --size 1920x1080   --out DIR
 //   --quality high|medium|low   --seed 1   --skin 1024 (as fine as the game)
@@ -28,7 +28,7 @@ const seed = option('seed', '1')
 const skin = option('skin', '512')
 const seats = option('seats', '0').split(',').map(Number)
 const name = option('name', '')
-const [arena, ...jobs] = args
+const [arena, ...jobs] = args.filter((a) => a !== 'dry')
 if (!arena || !jobs.length) throw Error('Give an arena and what to shoot.')
 mkdirSync(out, { recursive: true })
 const bundle = await build({
@@ -37,7 +37,9 @@ const bundle = await build({
   format: 'iife',
   write: false,
 })
-await takeTurn()
+// Counting needs no picture, and without one it is quick and needs no turn.
+const dry = args.includes('dry')
+if (!dry) await takeTurn()
 const chrome = '/opt/pw-browsers/chromium'
 const browser = await chromium.launch({
   executablePath:
@@ -53,6 +55,13 @@ page.on('pageerror', (e) => {
 page.on('console', (m) => {
   if (m.type() === 'error') console.error('CONSOLE', m.text().slice(0, 900))
 })
+if (dry)
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype
+    for (const name of Object.getOwnPropertyNames(gl))
+      if (/^(draw(Elements|Arrays|Range)|readPixels)/.test(name))
+        gl[name] = () => {}
+  })
 await page.route('http://lab/**', (r) =>
   r.fulfill({
     contentType: 'text/html',
@@ -71,6 +80,7 @@ ready = true
 console.log(`${arena} built in ${Date.now() - began} ms`)
 
 const snap = async (label, by, clear) => {
+  if (dry) return
   const stats = await page.evaluate(
     ([seats, by, clear]) => window.battle.draw(seats, by, clear),
     [by ? [0] : seats, by, clear],
