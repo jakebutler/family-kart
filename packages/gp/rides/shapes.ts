@@ -16,6 +16,8 @@ export type ShapePin = {
 export type Shape = {
   length: number
   pins: ShapePin[]
+  /** Degrees by which the road has turned when it ends. Right is positive. */
+  turn?: number
   ride: Omit<GpMag, 'kind' | 's0' | 's1'>
 }
 

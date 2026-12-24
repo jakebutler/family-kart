@@ -935,7 +935,33 @@ export function buildFx(
     }
   }
 
+  /** A balloon bursts: scraps of its skin, a ring of air and a few stars. */
+  const burst = (
+    x: number,
+    y: number,
+    z: number,
+    color: string,
+    last: boolean,
+  ) => {
+    motes.burst({ ...PAPER[0], color, size: 0.13 }, 16, x, y, z, 6, 4)
+    motes.burst(
+      { ...FEATHER, color, size: 0.15, life: 1.6 },
+      last ? 22 : 9,
+      x,
+      y,
+      z,
+      4,
+      4,
+    )
+    for (let i = 0; i < 5; i++) motes.burst(STAR[i], 2, x, y, z, 6, 4)
+    wave(x, y, z, 2.6, 2.6, color, 0.22, SHELL.bubble)
+    if (!last) return
+    for (let i = 0; i < 5; i++) motes.burst(STREAMER[i], 9, x, y, z, 5, 7)
+    wave(x, y - 1.4, z, 7, 1, color, 0.6)
+  }
+
   return {
+    burst,
     motes,
     weather,
     trails,

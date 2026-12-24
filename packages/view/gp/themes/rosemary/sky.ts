@@ -1,48 +1,88 @@
 import { SKIES } from '../../skies'
 import type { LapSky } from '../../sky'
 import type { Theme } from '../../theme'
+import { ease } from '../../mesh'
+import { R } from './layout'
 
-/** Saturday morning, then golden hour, then Friday night lights. */
+/** Christmas morning, a golden afternoon, and an evening full of lamps. */
 const laps: LapSky[] = [
   {
     ...SKIES.noon,
     zenith: '#3a97e0',
-    horizon: '#d8f0ee',
-    fog: '#c6e4e4',
+    horizon: '#e4f1ea',
+    fog: '#cfe4e0',
     near: 80,
-    far: 280,
+    far: 300,
     // Low enough for the long shadows of a morning.
-    at: [128, 33],
+    at: [112, 31],
     hemiGround: '#a3a878',
     sunPower: 2.7,
   },
   {
     ...SKIES.sunset,
-    zenith: '#4a78c4',
-    horizon: '#ffd08c',
-    fog: '#f2c894',
-    near: 70,
-    far: 260,
-    sun: '#ffc673',
-    hemiSky: '#ffe3c4',
+    zenith: '#4a86d0',
+    horizon: '#ffe0a6',
+    fog: '#f4d6a4',
+    near: 80,
+    far: 290,
+    sun: '#ffd28a',
+    hemiSky: '#ffe9cc',
     hemiGround: '#a08a5c',
-    at: [262, 19],
-    cloud: '#ffd2a0',
+    at: [246, 27],
+    cloud: '#ffe0b4',
     exposure: 1.04,
   },
   {
     ...SKIES.night,
-    zenith: '#0f1a52',
-    horizon: '#5a56a8',
-    fog: '#3a4288',
+    zenith: '#141f5c',
+    horizon: '#8a5aa0',
+    fog: '#4a4488',
     near: 60,
-    far: 260,
+    far: 280,
     hemiSky: '#8494e0',
     hemiGround: '#4c4a78',
     hemiPower: 1.15,
     at: [300, 36],
   },
 ]
+
+/** Lamps, a fire and dust in the light: indoors it is always Christmas. */
+const indoors = (lap: number): Partial<LapSky> => ({
+  fog: ['#f7e2b8', '#f6d49c', '#6a4a52'][lap - 1],
+  near: 40,
+  far: 190,
+  hemiSky: ['#fff0d2', '#ffe3b8', '#c79a86'][lap - 1],
+  hemiGround: ['#c99a66', '#c08a54', '#6e4a3c'][lap - 1],
+  hemiPower: [3.4, 3.2, 1.7][lap - 1],
+  lamps: 1,
+  dust: 5,
+  rain: 0,
+  bloom: 1.2,
+  saturation: 1.14,
+})
+/** Green light under the grass, and a haze that makes it large. */
+const jungle = (lap: number): Partial<LapSky> => ({
+  fog: ['#cfe6a8', '#f0d890', '#2c4a5c'][lap - 1],
+  near: 18,
+  far: 120,
+  dust: 3,
+  saturation: 1.16,
+})
+const drain = (lap: number): Partial<LapSky> => ({
+  fog: ['#54705c', '#6e6a48', '#22363c'][lap - 1],
+  near: 14,
+  far: 110,
+  hemiSky: '#a8c4b4',
+  hemiGround: '#6e5a40',
+  hemiPower: [2.1, 2.1, 1.3][lap - 1],
+  lamps: 1,
+  dust: 5,
+  rain: 0,
+})
+
+/** From the bottom of the chimney to the neighbour's garage. */
+const indoorsAt = (s: number) =>
+  s > 1000 ? ease(1372, 1396, s) : 1 - ease(R.duct[0] + 12, R.duct[1] + 4, s)
 
 const horizon = `
   // Golden hills with rows of vines, and one far, dark ridge.
@@ -69,4 +109,12 @@ const horizon = `
   }
 `
 
-export const sky: Theme['sky'] = { laps, horizon }
+export const sky: Theme['sky'] = {
+  laps,
+  horizon,
+  places: [
+    { s0: 0, s1: R.duct[1], ease: 10, air: indoors, share: indoorsAt },
+    { s0: R.pipe[0], s1: R.pipe[1], ease: 14, air: drain },
+    { s0: R.pipe[1], s1: R.lawn[1], ease: 14, air: jungle },
+  ],
+}

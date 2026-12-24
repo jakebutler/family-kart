@@ -1,6 +1,6 @@
 import type { GpSample } from '../../../../gp/types'
 import { JAPANTOWN } from '../../../../gp/courses/francisco'
-import { type Bag, hash, ink, KIND } from '../../mesh'
+import { type Bag, dimmed, hash, ink, KIND } from '../../mesh'
 import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { GOLD, LANTERN, PAPER } from './palette'
@@ -60,7 +60,22 @@ export function lantern(
   b.glow = 0.4
   if (far) b.box(color, x, y - h, z, r * 1.5, h * 1.8, r * 1.5)
   else {
-    ball(b, color, x, y - h, z, r, h, 8, 4)
+    // Paper on hoops of bamboo.
+    const n = 9
+    const shade = `#${dimmed(color, 0.86).getHexString()}`
+    lathe(
+      b,
+      (j) => (j % 2 ? shade : color),
+      x,
+      y - h * 2,
+      z,
+      Array.from({ length: n * 2 + 1 }, (_, i) => {
+        const u = i / (n * 2)
+        const w = Math.sqrt(Math.max(0.12, 1 - (2 * u - 1) ** 2 * 0.86))
+        return [r * w * (i % 2 ? 1 : 0.95), u * h * 2] as const
+      }),
+      12,
+    )
     b.glow = 0
     b.box('#3a2430', x, y - 0.06, z, r * 0.9, 0.16, r * 0.9)
     b.box('#3a2430', x, y - h * 2 + 0.02, z, r * 0.8, 0.14, r * 0.8)
@@ -69,23 +84,21 @@ export function lantern(
   b.glow = 0
 }
 
-/** Where the great tower stands: the middle of its spiral road. */
+/** Where the great tower stands: the middle of one whole turn of its road. */
 export function tower(stage: Stage) {
-  const [s0, s1] = JAPANTOWN.spiral
   let x = 0
   let z = 0
   let n = 0
-  // Whole turns only, so that no side weighs more.
-  for (let s = s0 + 100; s < s1; s += 2) {
+  for (let s = TURN0; s < TURN0 + TURN; s += 2, n++) {
     const p = stage.sample(s)
-    const r = 33.2
-    // The road curves to the left, so its middle lies on that side.
-    x += p.x + (p.nx / Math.hypot(p.nx, p.nz)) * r
-    z += p.z + (p.nz / Math.hypot(p.nx, p.nz)) * r
-    n++
+    x += p.x
+    z += p.z
   }
   return { x: x / n, z: z / n }
 }
+/** Metres of road in one turn of the tower, and where a whole one begins. */
+export const TURN = 224
+const TURN0 = JAPANTOWN.spiral[0] + 72
 
 /** One of a list, always the same for one number. */
 export const one = <T>(list: readonly T[], n: number): T =>
@@ -156,5 +169,31 @@ export function origami(
     tri(color, [s * 0.1, 0.42, 0.5], [0, 1.6, 1.16], [0, 0.5, 0.9])
     tri(color, [0, 1.6, 1.16], [s * 0.08, 1.42, 1.02], [0, 1.2, 1.62])
     tri(color, [s * 0.1, 0.42, -0.5], [0, 0.55, -0.85], [0, 1.5, -1.5])
+  }
+}
+
+export type P3 = readonly [number, number, number]
+/**
+ * A skin over rings of points. Each ring runs clockwise for somebody who looks
+ * back from the last one.
+ */
+export function loft(
+  b: Bag,
+  color: (ring: number, k: number) => string,
+  rings: P3[][],
+) {
+  for (let r = 0; r + 1 < rings.length; r++) {
+    const n = rings[r].length
+    for (let k = 0; k < n; k++) {
+      const m = (k + 1) % n
+      const c = ink(color(r, k))
+      const at = (p: P3) => b.vert(p[0], p[1], p[2], c)
+      b.quad(
+        at(rings[r][m]),
+        at(rings[r][k]),
+        at(rings[r + 1][m]),
+        at(rings[r + 1][k]),
+      )
+    }
   }
 }

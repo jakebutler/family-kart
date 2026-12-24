@@ -274,6 +274,7 @@ export class Doll implements Puppet {
     this.skeleton.dispose()
     this.material.dispose()
     this.hide?.dispose()
+    for (const m of this.bare) (m.material as T.Material).dispose()
   }
 }
 

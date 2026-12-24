@@ -166,7 +166,7 @@ export function honored(look: number, spot: number, t: number): Mood {
   const roll = dice(n, look + 3)
   const cue = roll < 0.4 ? self.wins : roll < 0.7 ? 'pump' : 'wave'
   // Second and third look up at the first, and are nearly as glad.
-  const up = spot && roll > 0.8 ? (spot === 1 ? 1.1 : -1.1) : 0
+  const up = spot && roll > 0.8 ? (spot === 1 ? -1.1 : 1.1) : 0
   if (roll > 0.82 - spot * 0.1) return { joy: spot ? 0.4 : 1, look: up }
   const hand = dice(n, look) < 0.5 ? -1 : 1
   return { joy: 0.7 - spot * 0.2, cue: { [cue]: 1 }, hand, look: up }

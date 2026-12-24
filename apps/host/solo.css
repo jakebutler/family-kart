@@ -1,48 +1,51 @@
-#single {
-  background: linear-gradient(180deg, #2986ed, #195bb7);
-  border-color: #65befe;
-}
-.roster,
-.solo-driver {
+/* Faces to choose from, for whoever plays on the keyboard. */
+.roster {
   display: flex;
   align-items: center;
-  gap: 0.26em;
+  gap: calc(0.55 * var(--s));
 }
-.roster .portrait {
-  width: 2.2em;
-  height: 2.2em;
+.solo-driver {
+  padding: calc(0.2 * var(--s));
+  background: var(--cream);
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  box-shadow: 0 calc(0.22 * var(--s)) 0 rgba(30, 10, 24, 0.4);
+  transition: transform 0.2s var(--spring);
+}
+.solo-driver .portrait {
+  display: block;
+  width: calc(3.7 * var(--s));
+  height: calc(3.7 * var(--s));
+}
+.solo-driver:hover {
+  transform: translateY(-6%);
+}
+.solo-driver[aria-pressed='true'] {
+  background: var(--gold);
+  box-shadow:
+    0 0 0 calc(0.24 * var(--s)) var(--gold),
+    0 calc(0.5 * var(--s)) 0 var(--gold-deep);
+  transform: scale(1.16);
 }
 .solo-outfit {
   display: flex;
   align-items: center;
-  gap: 0.4em;
-  padding: 0.5em 0.7em;
-  color: #fff;
-  font-weight: 800;
-  background: #1f3f78;
-  border: 2px solid #6f94cd;
-  border-radius: 0.7em;
+  gap: 0.5em;
+  margin-left: calc(0.5 * var(--s));
+  padding: 0.55em 0.9em 0.45em;
+  font-size: calc(1.25 * var(--s));
+  color: var(--ink);
+  background: var(--cream);
+  border-radius: var(--cut);
+  box-shadow: 0 calc(0.22 * var(--s)) 0 rgba(30, 10, 24, 0.4);
 }
 .solo-outfit svg {
-  width: 1.4em;
-  height: 1.4em;
-}
-.solo-driver {
-  font-weight: 800;
-  background: #13294e;
-  padding: 0.12em 0.2em;
-  border-radius: 0.7em;
-  border: 2px solid #5573a3;
-}
-.solo-driver[aria-pressed='true'] {
-  border-color: #fff2a7;
-  background: #ffdb38;
-  color: #071a3e;
+  width: 1.8em;
+  height: 1.8em;
+  color: var(--cranberry);
 }
 .solo-outfit small {
   display: block;
-  font-size: 0.78em;
-  color: #ffdb38;
+  font: 900 1em/1.1 var(--type);
 }
 .solo-outfit span {
   text-align: left;
@@ -50,71 +53,27 @@
   white-space: nowrap;
 }
 .setup .picture .solo-badge {
-  position: absolute;
-  top: 0.36em;
-  left: 0.45em;
-  background: #ffdc39;
-  color: #774000;
-  width: 1.86em;
-  height: 1.86em;
   display: grid;
   place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  padding-top: 0.1em;
+  font: 900 calc(2 * var(--s)) / 1 var(--type);
+  color: #774000;
+  background: #ffcf3a;
   border-radius: 50%;
-  box-shadow: 0 2px 1px #453035b0;
-  border: 2px solid #fff3cd;
+  box-shadow:
+    inset 0 0 0 0.14em rgba(255, 255, 255, 0.6),
+    0 0.14em 0 rgba(30, 10, 24, 0.4);
 }
 .setup .picture .solo-badge.Silver {
-  color: #354769;
-  background: #c7dcf9;
+  color: #44506a;
+  background: #d3deec;
 }
 .setup .picture .solo-badge.Bronze {
   color: #6a2e13;
   background: #e29354;
 }
 .solo-award strong {
-  color: var(--lemon);
-}
-@media (max-width: 1080px) {
-  .actions {
-    gap: 1vw;
-  }
-  .actions .btn {
-    padding-inline: 1em;
-  }
-}
-@media (max-width: 900px) {
-  .actions .btn {
-    font-size: clamp(13px, 1.9vw, 17px);
-    padding-inline: 0.9em;
-  }
-  .actions .primary {
-    font-size: clamp(17px, 2.35vw, 23px);
-  }
-}
-@media (max-width: 710px) {
-  .actions {
-    flex-wrap: wrap;
-    row-gap: 9px;
-  }
-  .roster {
-    gap: 0.2em;
-  }
-  .setup .roster .solo-driver {
-    padding: 0.19em;
-  }
-  .roster .portrait {
-    width: 2em;
-    height: 2em;
-  }
-}
-@media (max-height: 580px) and (min-aspect-ratio: 4/5) {
-  body[data-phase='lobby'] nav {
-    top: 1.45vh;
-    right: 1.2vw;
-  }
-  body[data-phase='lobby'] nav button {
-    width: clamp(24px, 5.9vh, 34px);
-    font-size: 14px;
-    padding: 0;
-  }
+  color: var(--cranberry);
 }

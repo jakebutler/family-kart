@@ -1,1154 +1,1093 @@
-// The sports park: a soccer field, a baseball diamond, and everybody that the
-// family knows in the stands.
-import { ROSEMARY } from '../../../../gp/courses/rosemary'
-import { sampleAt } from '../../course'
-import { type Bag, hash, ink, KIND } from '../../mesh'
-import { ball, lathe, plate } from '../../shapes'
-import type { Stage } from '../../stage'
-import { arc, face, INFIELD, patch, PITCH, prop, ribbon } from './draw'
-import { CHALK, CREAM, GOLD, INK, NAVY, PARTY, RED, ROYAL } from './palette'
-import { supporter } from './people'
-import { board } from './pictures'
-import { ADVERTS, tag } from './tags'
+// The sports park: a stadium round the big match, the diamond, and what a home
+// run flies over on its way to the drain.
+import { colors } from '../../../../contracts'
+import { PLANTS } from '../../foliage'
+import { put, sampleAt } from '../../course'
+import { type Bag, ease, hash, ink, KIND } from '../../mesh'
+import type { Model } from '../../clones'
+import { person } from '../../people'
+import { ball, hang, lathe, pipe } from '../../shapes'
+import { Grove, type Stage } from '../../stage'
+import { bunting, car, type CarLook, stall } from '../../town'
+import { face, halo, patch, prop, sheet } from './draw'
+import { R } from './layout'
+import { baseball, crooked } from './models'
+import {
+  CHALK,
+  CREAM,
+  GOLD,
+  INK,
+  NAVY,
+  PARTY,
+  RED,
+  ROYAL,
+  STEEL,
+  TURF,
+} from './palette'
+import { words, star } from './room'
+import { KIN } from './row'
 
-const R = ROSEMARY
+const { sin, cos, PI, max, min } = Math
 
-// ---- Stands -----------------------------------------------------------
+// ----------------------------------------------------------------- the stands
 
-const SEAT = 1.9
-const STEP = { deep: 1.9, high: 1.15 }
-
-/** Rows of benches that rise away from +z, and the people on them. */
-function bleacher(
-  b: Bag,
-  far: boolean,
-  wide: number,
-  rows: number,
-  seed: number,
-  roofed = true,
-  full = 0.86,
-) {
-  const n = Math.floor(wide / SEAT)
-  b.kind = KIND.metal
-  for (let r = 0; r < rows; r++) {
-    const y = r * STEP.high
-    const z = -r * STEP.deep
-    b.box('#aeb9c4', 0, y - 0.6, z - 0.3, wide, 1.5, STEP.deep)
-    b.box(r % 2 ? GOLD : ROYAL, 0, y + 0.75, z - 0.55, wide, 0.18, 0.8)
-  }
-  b.kind = KIND.plain
-  const top = rows * STEP.high
-  const back = -rows * STEP.deep
-  b.box(ROYAL, 0, top - 1, back - 0.2, wide + 0.6, top + 5, 0.4)
-  // Its back is seen too: stripes in the colours of the team.
-  for (let i = 0; i < 3; i++)
-    b.box(
-      [GOLD, CREAM, GOLD][i],
-      0,
-      top * 0.35 + i * 1.5,
-      back - 0.44,
-      wide + 0.6,
-      0.7,
-      0.1,
-    )
-  if (!far)
-    for (let i = 0; i < 4; i++)
-      b.box(
-        CREAM,
-        (i - 1.5) * (wide / 4),
-        top + 0.6,
-        back - 0.46,
-        wide / 7,
-        1.6,
-        0.12,
-      )
-  b.box(GOLD, 0, 0.6, 1, wide + 0.6, 1.5, 0.24)
-  b.box(ROYAL, 0, 0.6, 1.14, wide, 0.4, 0.1)
-  for (const s of [-1, 1])
-    b.box(
-      ROYAL,
-      (s * (wide + 0.4)) / 2,
-      top / 2 - 0.6,
-      back / 2,
-      0.3,
-      top + 0.8,
-      -back + 1.8,
-    )
-  for (let r = 0; r < rows; r++)
-    for (let i = 0; i < n; i++) {
-      const k = seed + r * 37 + i * 3.7
-      if (hash(k) > full || (far && (i + r) % 2)) continue
-      b.cheer = 0.25 + hash(k * 3) * 0.5
-      supporter(
-        b,
-        far,
-        (i - (n - 1) / 2) * SEAT + (hash(k * 5) - 0.5) * 0.4,
-        r * STEP.high + 0.35,
-        -r * STEP.deep,
-        k,
-        far ? 1.7 : 1.45,
-      )
-      b.cheer = 0
-    }
-  b.phase = 0
-  if (!roofed) return
-  // A striped awning on six posts.
-  const high = top + 5.4
-  const strips = far ? 2 : Math.round(wide / 3)
-  for (let i = 0; i < strips; i++)
-    b.box(
-      i % 2 ? CREAM : GOLD,
-      -wide / 2 + (wide * (i + 0.5)) / strips,
-      high - 0.4,
-      back / 2 + 0.4,
-      wide / strips,
-      0.24,
-      -back + 3.4,
-      { x: 0.09 },
-    )
-  for (const x of [-wide / 2, 0, wide / 2])
-    for (const z of [1.2, back])
-      b.tube(
-        CHALK,
-        x,
-        0,
-        z,
-        0.2,
-        x,
-        high - (z > 0 ? 0.2 : 1),
-        z,
-        0.16,
-        far ? 4 : 6,
-      )
-}
-
-/** A bleacher beside the road that looks at it. */
-function seats(
-  stage: Stage,
-  s: number,
-  lat: number,
-  wide: number,
-  rows: number,
-  { roofed = true, full = 0.86, y = undefined as number | undefined } = {},
-) {
-  const at = stage.site(s, lat, y)
-  stage.stand(at, (b, far) => bleacher(b, far, wide, rows, s, roofed, full))
-}
-
-/** A tower of floodlights. It lights a patch of the park at night. */
-function floodlight(
-  stage: Stage,
-  s: number,
-  x: number,
-  z: number,
-  aim: readonly [number, number],
-  high = 25,
-) {
-  const y = stage.land.height(x, z)
-  const yaw = Math.atan2(-(aim[0] - x), aim[1] - z)
-  prop(stage, s, x, y, z, yaw, (b, far) => {
-    b.kind = KIND.metal
-    b.tube('#d5dce2', 0, -1, 0, 0.6, 0, high, 0, 0.36, far ? 5 : 8)
-    b.box('#98a4b0', 0, high, 0.3, 9.4, 5, 0.5, { x: 0.2 })
-    b.kind = KIND.plain
-    b.glow = 1
-    const [cols, rows] = far ? [2, 1] : [5, 3]
-    for (let i = 0; i < cols; i++)
-      for (let k = 0; k < rows; k++) {
-        const u = ((i + 0.5) / cols - 0.5) * 9
-        const v = ((k + 0.5) / rows - 0.5) * 4.6
-        b.box('#ffdf9a', u, high + v, 0.72 - v * 0.2, 8 / cols, 4 / rows, 0.3, {
-          x: 0.2,
-        })
-      }
-    b.glow = 0
-  })
-}
-
-// ---- Soccer -----------------------------------------------------------
-
-/** Along the pitch: the world's x of a station, and its middle line. */
-const pitchX = (s: number) => 161.1 + (s - 266)
-const PITCH_Z = -139.5
-
-function lines(stage: Stage) {
-  const line = (s0: number, s1: number, a: number, b: number) =>
-    patch(stage, s0, s1, a, b, CHALK, { step: 8 })
-  const w = 0.34
-  line(306 - w, 306 + w, -13.8, 13.8)
-  const box = (from: number, to: number, half: number, front: number) => {
-    line(from, to, -half - w, -half + w)
-    line(from, to, half - w, half + w)
-    line(front - w, front + w, -half - w, half + w)
-  }
-  box(253, 275, 11, 275)
-  box(253, 261, 6, 261)
-  box(334, 362, 11, 334)
-  box(348, 362, 6.4, 348)
-  line(361.6, 362.4, -13.8, 13.8)
-  line(252.6, 253.4, -13.8, 13.8)
-  const y = PITCH + 0.03
-  const draw = (s: number, path: ReturnType<typeof arc>) => {
-    const [near, far] = stage.plot.at(s)
-    for (const b of [near, far]) ribbon(b, CHALK, path, 0.55)
-  }
-  const x = pitchX(306)
-  // Drawn counter-clockwise, so that it faces up.
-  draw(306, arc(x, y, PITCH_Z, 8.4, 0, -360, 28))
-  draw(330, arc(pitchX(341), y, PITCH_Z, 9.4, 230, 130, 10))
-  draw(278, arc(pitchX(268), y, PITCH_Z, 9.4, 50, -50, 10))
-  for (const s of [306, 341, 268])
-    patch(stage, s - 0.6, s + 0.6, -0.6, 0.6, CHALK, { step: 2 })
-}
-
-/** A goal that you drive through. The net has given up. */
-function goal(stage: Stage) {
-  const p = stage.onRoad(R.goal)
-  prop(stage, R.goal, p.x, p.y, p.z, p.yaw, (b, far) => {
-    // Local: x to the right, +z back toward the drivers.
-    const [w, h, d] = [13.6, 9, 9]
+/** A shell seat of the size of a grown-up. Its front is +z. */
+const SEAT: Model = {
+  key: 'rosemary-seat',
+  size: 0.8,
+  hues: ['#ffc531', '#c4ccd4'],
+  reach: [10, 34, 90, Infinity],
+  draw(b, level) {
     b.kind = KIND.gloss
-    const n = far ? 5 : 9
-    for (const s of [-1, 1]) {
-      b.tube('#ffffff', s * w, -0.3, 0, 0.42, s * w, h, 0, 0.42, n)
-      b.tube('#ffffff', s * w, h, 0, 0.24, s * w, 0, -d, 0.2, n)
-      b.tube('#ffffff', s * w, 0.1, 0, 0.2, s * w, 0.1, -d, 0.2, n)
+    b.slot = 1
+    if (level > 1) {
+      b.box('#ffffff', 0, 0.44, 0, 0.5, 0.07, 0.46)
+      if (level < 3) b.box('#ffffff', 0, 0.76, -0.22, 0.5, 0.5, 0.06)
+      b.slot = 0
+      return
     }
-    b.tube('#ffffff', -w - 0.3, h, 0, 0.42, w + 0.3, h, 0, 0.42, n)
+    b.bevel = 0.05
+    b.box('#ffffff', 0, 0.42, 0.02, 0.52, 0.1, 0.48)
+    b.box('#ffffff', 0, 0.76, -0.24, 0.52, 0.56, 0.08, { x: -0.12 })
+    b.bevel = 0
+    b.slot = 2
+    b.kind = KIND.steel
+    b.box('#ffffff', 0, 0.2, -0.1, 0.1, 0.42, 0.2)
+    b.slot = 0
     b.kind = KIND.plain
-    if (far) return
-    // Sides, a sloping roof, and two rags where the back was.
-    const net = (a: [number, number, number], c: [number, number, number]) =>
-      b.tube('#eef4f8', ...a, 0.05, ...c, 0.05, 3, false)
-    b.sway = 0.04
-    for (const s of [-1, 1]) {
-      for (let k = 1; k < 7; k++) {
-        const z = (-d * k) / 7
-        net([s * w, 0, z], [s * w, h * (1 - k / 7), z])
-        net([s * w, (h * k) / 7, 0], [s * w, (h * k) / 7, -d * (1 - k / 7)])
-      }
-      for (let i = 0; i < 5; i++) {
-        const x = s * (w - i * 1.3)
-        const low = i < 3 ? 1.4 + i * 1.6 : 5.2
-        const z = (y: number) => -d * (1 - y / h)
-        net([x, h, 0], [x, low, z(low)])
-        if (i < 4)
-          for (let k = 0; k < 5; k++) {
-            const y = h - 0.9 - k * 1.5
-            if (y > low) net([x, y, z(y)], [x - s * 1.3, y, z(y)])
-          }
-      }
-    }
-    b.sway = 0
-  })
-  prop(stage, R.goal, p.x, p.y, p.z, p.yaw, (b) => {
-    for (const x of [-6, 6]) b.box(NAVY, x, 9.8, 0, 0.4, 1.6, 0.4)
-    b.box(NAVY, 0, 12, -0.2, 17.4, 4.2, 0.5)
-    b.glow = 1
-    for (const x of [-9.6, 9.6]) ball(b, RED, x, 11, 0, 0.8, 1, 9, 5)
-    b.glow = 0
-    for (const x of [-9.6, 9.6]) b.box(NAVY, x, 9.8, 0, 1.4, 0.8, 1.4)
-  })
-  stage.signs.add(
-    'GOOOOAL!',
-    { back: '#1d2b57', edge: '#ffc531', ink: '#ffc531', lit: true },
-    p.x,
-    p.y + 12,
-    p.z,
-    p.yaw,
-    16.6,
-    3.7,
-    false,
-  )
+  },
 }
 
-/** A flag that flaps, on a pole. */
-function flag(b: Bag, far: boolean, high: number, c: string, d: string) {
-  b.tube(CHALK, 0, -0.5, 0, 0.14, 0, high, 0, 0.09, far ? 3 : 6)
-  ball(b, GOLD, 0, high + 0.1, 0, 0.22, undefined, 5, 3)
-  const n = far ? 1 : 4
-  for (let i = 0; i < n; i++) {
-    const at = (u: number, v: number) => {
-      b.sway = 0.02 + u * 0.12
-      return b.vert(
-        0.1 + u * 3.6,
-        high - 0.2 - v * 2.1,
-        0,
-        ink(v < 0.5 ? c : d),
-      )
-    }
-    const [u0, u1] = [i / n, (i + 1) / n]
-    for (const [v0, v1] of [
-      [0, 0.49],
-      [0.51, 1],
-    ]) {
-      const v = [at(u0, v0), at(u1, v0), at(u0, v1), at(u1, v1)]
-      b.idx.push(v[0], v[2], v[3], v[0], v[3], v[1])
-      b.idx.push(v[0], v[3], v[2], v[0], v[1], v[3])
-    }
-  }
-  b.sway = 0
-}
+/** What the boards round the pitch have to say. */
+const BOARDS: [string, string, string][] = [
+  ['EAT YOUR SPROUTS', '#2fae5e', CREAM],
+  ['GO GOPHERS!', ROYAL, GOLD],
+  ['JED IS ASLEEP', '#fffaf0', RED],
+  ['HONK HONK', GOLD, INK],
+  ['LOST: ONE SOCK', '#8d5be0', CREAM],
+  ['MORE PIE', RED, CREAM],
+  ['WAS IT IN? YES', '#1f8bd6', CREAM],
+  ['RIPE AT LAST', '#4c8a34', '#e4ec9d'],
+  ['BUY A BIGGER VAN', '#ff7a3d', CREAM],
+  ['ASK THERESA', '#25b5b0', CREAM],
+  ['NAPS: 9 TO 5', '#22336e', GOLD],
+]
 
-function* soccer(stage: Stage): Generator<string, void> {
-  lines(stage)
-  goal(stage)
-  yield 'goal'
-  seats(stage, 272, -21, 30, 7)
-  yield 'seats'
-  seats(stage, 306, -21, 30, 7)
-  yield 'seats'
-  seats(stage, 278, 21, 26, 4, { roofed: false, full: 0.7 })
-  yield 'seats'
-  seats(stage, 310, 21, 26, 4, { roofed: false, full: 0.7 })
-  yield 'seats'
-  for (const s of [254, 290, 326])
-    for (const lat of [-17, 17])
-      stage.stand(
-        stage.site(s, lat),
-        (b, far) => flag(b, far, 9, s % 4 ? GOLD : ROYAL, s % 4 ? ROYAL : GOLD),
-        1.2,
-      )
-  // A ball for those who did not see the sign.
-  stage.stand(stage.site(249, -21), (b, far) => {
-    b.box(ROYAL, 0, 0.8, 0, 4.4, 2.6, 4.4)
-    b.box(GOLD, 0, 2.2, 0, 5, 0.4, 5)
-    soccerBall(b, far, 0, 6.4, 0, 4.2)
-  })
-  stage.notice(252, 17.4, 'NO DRIBBLING IN THE BALL PIT', 7, 1.7, 'wood', 3.4)
-  stage.notice(326, 18.4, 'GOALIE HAS NOT HAD LUNCH', 7, 1.7, 'warn', 3.6)
-  for (let s = 256; s < 372; s += 22) {
-    const p = stage.onRoad(s)
-    stage.lamps.add(p.x, p.y + 13, p.z, '#ffe6bd', 30, 1.5)
-  }
-}
+const ROWS = 9
+const BAY = 10.9
 
-/** Black pentagons on white, seen as spots from a kart. */
-export function soccerBall(
-  b: Bag,
-  far: boolean,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-) {
+/** One bay of a stand. It looks along +z, and climbs away behind. */
+function bay(b: Bag, far: boolean, k: number, home: boolean) {
+  const seats = home ? [GOLD, ROYAL] : ['#4c8a34', '#e4ec9d']
+  // Boards at the edge of the pitch.
+  const [text, back, tone] =
+    BOARDS[((k % BOARDS.length) + BOARDS.length) % BOARDS.length]
   b.kind = KIND.gloss
-  ball(b, '#ffffff', x, y, z, r, undefined, far ? 8 : 16, far ? 5 : 10)
-  const phi = (1 + Math.sqrt(5)) / 2
-  const k = r / Math.hypot(1, phi)
-  for (const [p, q] of [
-    [1, phi],
-    [-1, phi],
-    [1, -phi],
-    [-1, -phi],
-  ])
-    for (const [i, j, m] of [
-      [0, p, q],
-      [p, q, 0],
-      [q, 0, p],
-    ]) {
-      const from = b.pos.length
-      const rim = Array.from({ length: 5 }, (_, n) => {
-        const a = (n / 5) * Math.PI * 2
-        return [Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34] as const
-      })
-      const c = ink(INK)
-      // Laid out flat, then turned to face outward.
-      const [ux, uy, uz] = [(i * k) / r, (j * k) / r, (m * k) / r]
-      const side = Math.abs(uy) > 0.9 ? [1, 0, 0] : [0, 1, 0]
-      const tx = side[1] * uz - side[2] * uy
-      const ty = side[2] * ux - side[0] * uz
-      const tz = side[0] * uy - side[1] * ux
-      const len = Math.hypot(tx, ty, tz)
-      const [ax, ay, az] = [tx / len, ty / len, tz / len]
-      const [bx, by, bz] = [
-        uy * az - uz * ay,
-        uz * ax - ux * az,
-        ux * ay - uy * ax,
-      ]
-      const lift = r * 1.0
-      const hub = b.vert(x + ux * lift, y + uy * lift, z + uz * lift, c)
-      const v = rim.map(([u, w]) => {
-        const g = r * 0.955
-        return b.vert(
-          x + ux * g + ax * u + bx * w,
-          y + uy * g + ay * u + by * w,
-          z + uz * g + az * u + bz * w,
-          c,
-        )
-      })
-      v.forEach((o, n) => b.tri(hub, o, v[(n + 1) % 5]))
-      void from
-    }
+  b.box(back, 0, 0.62, 0.35, BAY - 0.1, 1.24, 0.24)
+  b.kind = KIND.steel
+  b.box('#dfe5ea', 0, 1.27, 0.35, BAY, 0.08, 0.32)
   b.kind = KIND.plain
-}
-
-// ---- Dugout -----------------------------------------------------------
-
-/** The passage under the first-base stand. */
-function dugout(stage: Stage) {
-  const [s0, s1] = R.tunnel
-  const roof = 6.6
-  for (let s = s0; s < s1; s += 2) {
-    const p = sampleAt(stage.track, s)
-    const q = sampleAt(stage.track, Math.min(s1, s + 2))
-    for (const [level, b] of stage.plot.at(s).entries()) {
-      const at = (o: typeof p, lat: number, h: number) =>
-        [o.x - o.nx * lat, o.y + h, o.z - o.nz * lat] as const
-      const w = 9.2
-      const strip = Math.round(s / 2) % 2
-      // The ceiling, from below.
-      face(
-        b,
-        strip ? '#e9edf2' : '#d6dde6',
-        at(p, w, roof),
-        at(p, -w, roof),
-        at(q, w, roof),
-        at(q, -w, roof),
-        0.9,
-      )
-      // The deck on top of it, where people stand.
-      face(
-        b,
-        '#c3ccd6',
-        at(p, -w - 1, roof + 0.7),
-        at(p, w + 1, roof + 0.7),
-        at(q, -w - 1, roof + 0.7),
-        at(q, w + 1, roof + 0.7),
-      )
-      if (level === 0 && Math.round(s / 2) % 3 === 0) {
-        const m = at(p, 0, roof - 0.2)
-        b.glow = 0.9
-        b.box('#ffd98a', m[0], m[1], m[2], 4.6, 0.24, 0.7, { y: -p.yaw })
-        b.glow = 0
-      }
-    }
+  const size = min(0.78, ((BAY - 1) / (text.length * 6 - 1)) * 5)
+  words(b, text, 0, 0.62 - size / 2, 0.5, size, tone, 0.06)
+  // Steps of concrete.
+  b.kind = KIND.concrete
+  b.box('#b9b5aa', 0, 0.75, -0.4, BAY, 2.5, 0.3)
+  for (let r = 0; r < ROWS; r++) {
+    const y = 1.3 + r * 0.86
+    const z = -1.3 - r * 1.5
+    b.box(r % 2 ? '#c9c6bd' : '#bfbcb4', 0, y - 1.4, z, BAY, 2.8, 1.5)
   }
-  for (const [s, turn] of [
-    [s0, 0],
-    [s1, Math.PI],
-  ]) {
-    const p = stage.onRoad(s)
-    prop(stage, s ? s : 0, p.x, p.y, p.z, p.yaw + turn, (b) => {
-      const w = 9.9
-      b.kind = KIND.stucco
-      plate(
-        b,
-        ROYAL,
-        [
-          [-19, -1],
-          [-w, -1],
-          [-w, roof - 1.4],
-          [-w + 1.6, roof],
-          [w - 1.6, roof],
-          [w, roof - 1.4],
-          [w, -1],
-          [19, -1],
-          [19, roof + 2.6],
-          [-19, roof + 2.6],
-        ],
-        -0.4,
-        0.4,
-      )
-      b.kind = KIND.plain
-      b.box(GOLD, 0, roof + 2.7, 0, 38.6, 0.5, 1.2)
-      for (const x of [-w, w]) b.box(GOLD, x, 2.4, 0.2, 0.5, 6, 1)
-    })
-  }
-  const front = stage.onRoad(s0)
-  const sin = Math.sin(front.yaw)
-  const cos = Math.cos(front.yaw)
-  stage.signs.add(
-    'HOME TEAM DUGOUT. DUCK!',
-    { back: '#ffc531', edge: '#1d2b57', ink: '#1d2b57' },
-    front.x - sin * 0.5,
-    front.y + roof + 1.3,
-    front.z + cos * 0.5,
-    front.yaw,
-    13,
-    2,
-    false,
-  )
-  // Benches, bats, helmets and a bucket of gum along the walls.
-  for (let s = s0 + 2, i = 0; s < s1 - 1; s += 3.4, i++)
-    for (const side of [-1, 1]) {
-      const at = stage.onRoad(s, side * 8.9)
-      stage.close(
-        { ...at, yaw: at.p.yaw + (side < 0 ? -Math.PI / 2 : Math.PI / 2) },
-        (b) => {
-          b.box(i % 2 ? ROYAL : GOLD, 0, 3, -0.1, 2.9, 3.4, 0.4)
-          b.box(NAVY, 0, 3, 0.12, 2.5, 3, 0.06)
-          if (i % 2) {
-            ball(b, ROYAL, 0, 3.4, 0.4, 0.62, 0.5, 9, 6)
-            b.box(ROYAL, 0, 3.3, 1, 0.9, 0.1, 0.5)
-            ball(b, '#ffffff', 0, 1.9, 0.3, 0.34, undefined, 8, 5)
-          } else
-            for (const x of [-0.6, 0.2, 0.9])
-              b.tube('#e0b070', x, 1.6, 0.3, 0.1, x + 0.1, 4.3, 0.2, 0.24, 7)
-        },
-      )
-    }
-  // Heads and hands over the parapet.
-  for (let s = s0 + 1, i = 0; s < s1; s += 1.7, i++)
-    for (const [lat, up] of [
-      [-6, 0],
-      [-3.6, 0.9],
-      [-1.2, 1.8],
-    ]) {
-      const at = stage.onRoad(s, lat)
-      const [near, far] = stage.plot.at(s)
-      for (const b of [near, far]) {
-        b.place(at.x, at.y + roof + 0.7 + up, at.z, at.p.yaw - Math.PI / 2)
-        b.cheer = 0.3 + hash(i * 3 + lat) * 0.4
-        if (b === near || i % 2)
-          supporter(b, b === far, 0, 0, 0, i * 7 + lat, 1.5)
-        b.cheer = 0
-        b.phase = 0
-        b.home()
-      }
-    }
-  for (const s of [s0 + 5, s1 - 5]) {
-    const p = stage.onRoad(s)
-    stage.lamps.add(p.x, p.y + 5.6, p.z, '#ffd9a0', 11, 1.6)
-  }
-}
-
-// ---- Baseball ---------------------------------------------------------
-
-function pillow(b: Bag, far: boolean) {
   b.kind = KIND.plain
-  lathe(
-    b,
-    '#ffffff',
-    0,
-    0,
-    0,
-    [
-      [2.7, 0],
-      [3.2, 0.5],
-      [3.2, 1.2],
-      [2.6, 1.7],
-      [0, 1.95],
-    ],
-    4,
-    Math.PI / 4,
-  )
-  if (far) return
-  b.box(ROYAL, 0, 0.8, 0, 4.7, 0.3, 4.7)
-}
-
-/** Three barrels over the road that lob balls at whoever comes. */
-function machine(stage: Stage) {
-  const p = stage.onRoad(R.machine)
-  prop(stage, R.machine, p.x, p.y, p.z, p.yaw, (b, far) => {
-    const n = far ? 6 : 12
-    for (const s of [-1, 1]) {
-      b.kind = KIND.metal
-      for (const z of [-2.6, 2.6])
-        b.tube(
-          ROYAL,
-          s * 12.6,
-          -0.5,
-          z * 1.5,
-          0.5,
-          s * 10.6,
-          8,
-          z,
-          0.4,
-          far ? 4 : 7,
-        )
-      b.box(GOLD, s * 11.8, 3.6, 0, 0.5, 0.6, 6.6)
-      b.kind = KIND.gloss
-      // The wheels that throw.
-      b.tube(
-        '#2b3550',
-        s * 9.6 - 0.8,
-        10.4,
-        1.6,
-        2.5,
-        s * 9.6 + 0.8,
-        10.4,
-        1.6,
-        2.5,
-        n + 4,
-      )
-      b.tube(RED, s * 9.6 - 1, 10.4, 1.6, 1.3, s * 9.6 + 1, 10.4, 1.6, 1.3, n)
+  const n = 13
+  for (let r = 0; r < ROWS; r++) {
+    const y = 1.3 + r * 0.86
+    const z = -1.35 - r * 1.5
+    for (let i = 0; i < n; i++) {
+      // The steps run up the middle of every other bay.
+      if (k % 2 === 0 && Math.abs(i - 6) < 1) continue
+      const x = (i - (n - 1) / 2) * 0.82
+      const seed = k * 131 + r * 17 + i * 3.1 + (home ? 0 : 900)
+      // The seats spell a stripe.
+      b.stamp(SEAT, { x, y, z, hues: [seats[(i + r + k) % 5 < 2 ? 1 : 0]] })
+      if (hash(seed) > 0.62) continue
+      const up = hash(seed * 1.7) > 0.72
+      const fan = hash(seed * 2.3)
+      person(b, seed, {
+        x: x + (hash(seed * 4.1) - 0.5) * 0.12,
+        y: up ? y : y + 0.47,
+        z: up ? z + 0.35 : z + 0.05,
+        sits: !up,
+        warm: hash(seed * 7.7) > 0.6,
+        shirt: fan < 0.5 ? seats[fan < 0.26 ? 0 : 1] : undefined,
+      })
     }
+  }
+  if (k % 2 === 0) {
     b.kind = KIND.gloss
-    b.box(ROYAL, 0, 9.4, -0.4, 24, 3.4, 5.6)
-    b.box(GOLD, 0, 11.2, -0.4, 24.6, 0.4, 6.2)
-    // Its mouth points at the drivers.
-    for (const x of [-5, 0, 5]) {
-      b.tube(GOLD, x, 9.2, 1.6, 1.7, x, 7.2, 5.2, 1.75, n, false)
-      b.tube(NAVY, x, 9.2, 1.6, 1.4, x, 7.5, 4.7, 1.5, n)
-      if (!far) b.tube(RED, x, 7.55, 4.6, 1.95, x, 7.2, 5.2, 1.95, n, false)
-    }
-    b.kind = KIND.plain
-    // A hopper full of balls.
-    lathe(
-      b,
-      CREAM,
-      0,
-      11.4,
-      -0.6,
-      [
-        [1.6, 0],
-        [4.4, 3],
-        [4.6, 3.4],
-      ],
-      n,
+    for (let r = 0; r < ROWS; r++)
+      b.box('#ffd24a', 0, 1.32 + r * 0.86, -0.62 - r * 1.5, 1.6, 0.05, 0.12)
+  }
+  // The roof hangs from masts behind the last row.
+  const back2 = -ROWS * 1.5 - 1.2
+  b.kind = KIND.steel
+  const mast = 15.4
+  for (const x of [-BAY / 2, BAY / 2]) {
+    b.tube(CHALK, x, 0, back2, 0.28, x, mast + 2.6, back2, 0.2, far ? 5 : 12)
+    b.tube(
+      CHALK,
+      x,
+      mast - 2.2,
+      back2,
+      0.13,
+      x,
+      mast + 0.4,
+      0.4,
+      0.1,
+      far ? 3 : 8,
     )
-    for (let i = 0; i < (far ? 5 : 17); i++) {
-      const a = i * 2.4
-      const r = Math.sqrt(i / 17) * 3.7
-      baseball(
+    b.tube(
+      CHALK,
+      x,
+      mast + 2.4,
+      back2,
+      0.07,
+      x,
+      mast + 0.5,
+      -3,
+      0.07,
+      far ? 3 : 6,
+    )
+    if (!far)
+      for (let i = 1; i < 6; i++) {
+        const u = i / 6
+        const z = back2 + (0.4 - back2) * u
+        b.tube(
+          CHALK,
+          x,
+          mast - 2.2 + 2.6 * u,
+          z,
+          0.05,
+          x,
+          mast + 0.9 - u * 0.3,
+          z + 1.2,
+          0.05,
+          5,
+        )
+      }
+  }
+  b.kind = KIND.metal
+  const lip = [mast + 0.55, 1.2] as const
+  for (let i = 0; i < 4; i++) {
+    const x0 = -BAY / 2 + (i * BAY) / 4
+    const tone = (i + k * 4) % 2 ? CHALK : home ? ROYAL : '#4c8a34'
+    const x1 = x0 + BAY / 4
+    const high = mast + 1.7
+    face(
+      b,
+      tone,
+      [x0, lip[0], lip[1]],
+      [x1, lip[0], lip[1]],
+      [x0, high, back2 - 1.2],
+      [x1, high, back2 - 1.2],
+    )
+    face(
+      b,
+      tone,
+      [x1, lip[0] - 0.08, lip[1]],
+      [x0, lip[0] - 0.08, lip[1]],
+      [x1, high - 0.08, back2 - 1.2],
+      [x0, high - 0.08, back2 - 1.2],
+      0.82,
+    )
+  }
+  b.box(home ? GOLD : '#e4ec9d', 0, lip[0] - 0.1, lip[1], BAY, 0.5, 0.16)
+  crooked(b, far, -BAY / 2, BAY / 2, lip[0] - 0.5, lip[1] + 0.05, k, 0.16)
+  b.kind = KIND.plain
+  b.glow = 0
+}
+
+/** Four masts with a wall of lamps each. */
+function floodlight(b: Bag, far: boolean) {
+  b.kind = KIND.steel
+  const H = 34
+  for (const [x, z] of [
+    [-1.3, -1],
+    [1.3, -1],
+    [0, 1.3],
+  ])
+    b.tube(STEEL, x, -2, z, 0.3, x * 0.5, H, z * 0.5, 0.18, far ? 4 : 10)
+  if (!far)
+    for (let k = 0; k < 11; k++) {
+      const [u, v] = [k / 11, (k + 1) / 11]
+      const at = (x: number, z: number, t: number) =>
+        [x * (1 - t * 0.5), H * t, z * (1 - t * 0.5)] as const
+      for (const [p, q] of [
+        [
+          [-1.3, -1],
+          [1.3, -1],
+        ],
+        [
+          [1.3, -1],
+          [0, 1.3],
+        ],
+        [
+          [0, 1.3],
+          [-1.3, -1],
+        ],
+      ]) {
+        const [x0, y0, z0] = at(p[0], p[1], u)
+        const [x1, y1, z1] = at(q[0], q[1], v)
+        b.tube(STEEL, x0, y0, z0, 0.07, x1, y1, z1, 0.07, 4)
+      }
+    }
+  b.box('#39414f', 0, H + 2.4, 0, 11, 6.6, 0.5, { x: 0.32 })
+  b.kind = KIND.bulb
+  for (let i = 0; i < 6; i++)
+    for (let j = 0; j < 4; j++) {
+      const x = -4.4 + i * 1.76
+      const v = -2.4 + j * 1.6
+      b.phase = hash(i * 3 + j) * 0.4
+      b.glow = 1
+      const [y, z] = [H + 2.4 + v * cos(0.32), v * sin(0.32) + 0.4]
+      if (far) b.box('#fff6da', x, y, z, 1.4, 1.2, 0.2, { x: 0.32 })
+      else {
+        ball(b, '#fff6da', x, y, z + 0.05, 0.62, 0.62, 12, 6)
+        b.glow = 0
+        b.kind = KIND.steel
+        halo(b, '#dfe5ea', x, y, z + 0.1, 0.68, 0.1, 0.4, 14)
+        b.kind = KIND.bulb
+      }
+    }
+  b.glow = 0
+  b.kind = KIND.plain
+}
+
+/** The way in, under a football the size of a house. */
+function gate(stage: Stage) {
+  const p = stage.onRoad(379)
+  prop(stage, 379, p.x, p.y, p.z, p.yaw, (b, far) => {
+    b.kind = KIND.gloss
+    for (const s of [-1, 1]) {
+      lathe(
         b,
-        far,
-        Math.cos(a) * r,
-        14.9 + (1 - r / 4) * 1.2,
-        Math.sin(a) * r - 0.6,
-        1,
-      )
-    }
-    b.glow = 0.9
-    for (const x of [-7.6, -2.5, 2.5, 7.6])
-      ball(b, x < 0 ? '#ff4a2e' : '#4ad06a', x, 9.6, 2.5, 0.5, undefined, 8, 5)
-    b.glow = 0
-  })
-  stage.signs.add(
-    'PITCHING MACHINE. SETTING: GRANDPA',
-    { back: '#1d2b57', edge: '#ffc531', ink: '#ffffff' },
-    p.x - Math.sin(p.yaw) * 3.2,
-    p.y + 12.9,
-    p.z + Math.cos(p.yaw) * 3.2,
-    p.yaw,
-    15,
-    2.4,
-    false,
-  )
-}
-
-export function baseball(
-  b: Bag,
-  far: boolean,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-) {
-  ball(b, '#fffaf0', x, y, z, r, undefined, far ? 6 : 11, far ? 4 : 7)
-  if (far) return
-  // Two seams of red stitches.
-  for (const s of [-1, 1])
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 6 - 0.5) * 2.3
-      const u = Math.cos(a) * 0.76
-      const v = Math.sin(a)
-      const w =
-        Math.sqrt(Math.max(0, 1 - u * u * 0.6 - v * v * 0.8)) * 0.62 + 0.3
-      const len = Math.hypot(u * 0.72, v, w)
-      const k = (r * 1.01) / len
-      b.box(
-        RED,
-        x + s * u * 0.72 * k,
-        y + v * k,
-        z + w * k,
-        r * 0.26,
-        r * 0.09,
-        r * 0.09,
-        { z: s * a },
-      )
-      b.box(
-        RED,
-        x + s * u * 0.72 * k,
-        y + v * k,
-        z - w * k,
-        r * 0.26,
-        r * 0.09,
-        r * 0.09,
-        { z: s * a },
-      )
-    }
-}
-
-/** Where the live part of the scoreboard hangs. The cast fills it in. */
-export const BOARD = { x: 300, y: INFIELD + 6, z: -291, wide: 34, high: 17 }
-
-function scoreboard(stage: Stage) {
-  const { x, y, z, wide, high } = BOARD
-  prop(stage, 500, x, y, z, 0, (b, far) => {
-    b.kind = KIND.metal
-    for (const k of [-0.38, 0, 0.38])
-      b.tube(
-        '#7f8c9a',
-        k * wide,
-        -9,
+        (_r, k) => (k % 4 < 2 ? ROYAL : GOLD),
+        s * 15.2,
         -1,
-        0.7,
-        k * wide,
-        2,
-        -1,
-        0.7,
-        far ? 4 : 8,
+        0,
+        [
+          [1.5, 0],
+          [1.5, 1.4],
+          [1.05, 1.8],
+          [0.95, 11],
+          [1.4, 11.4],
+          [1.4, 12.2],
+          [0, 12.6],
+        ],
+        far ? 8 : 24,
       )
-    b.kind = KIND.plain
-    b.foot = 1
-    b.box(NAVY, 0, high / 2, -0.8, wide, high, 1.4)
-    b.box(GOLD, 0, high + 0.3, -0.6, wide + 1.2, 0.8, 2)
-    b.box(GOLD, 0, -0.2, -0.6, wide + 1.2, 0.8, 2)
-    b.foot = 0.8
-    // A clock on top. It is always nearly dinner time.
-    const n = far ? 8 : 20
-    b.tube(GOLD, 0, high + 3.4, -1.2, 3, 0, high + 3.4, 0, 3, n)
-    b.tube(CHALK, 0, high + 3.4, 0, 2.6, 0, high + 3.4, 0.1, 2.6, n)
-    b.box(INK, 0, high + 4.2, 0.2, 0.28, 1.7, 0.1)
-    b.box(INK, -0.6, high + 3.1, 0.2, 0.28, 1.5, 0.1, { z: 1.1 })
-    b.glow = 1
-    const lamps = far ? 9 : 25
-    for (let i = 0; i < lamps; i++)
       ball(
         b,
-        i % 2 ? '#ffb84a' : '#ff5a3a',
-        -wide / 2 + (wide * i) / (lamps - 1),
-        high + 0.8,
-        0.4,
-        far ? 0.5 : 0.3,
+        GOLD,
+        s * 15.2,
+        12.6,
+        0,
+        0.9,
         undefined,
-        6,
-        4,
+        far ? 6 : 16,
+        far ? 4 : 10,
       )
-    b.glow = 0
-  })
-  stage.signs.picture(
-    'scoreboard',
-    4,
-    board,
-    x,
-    y + high / 2,
-    z + 0.05,
-    0,
-    wide - 0.6,
-    high - 0.6,
-    { lit: true },
-  )
-}
-
-/** The wall behind the outfield, let to firms that do not exist. */
-function outfield(stage: Stage) {
-  const spots: [s: number, lat: number][] = [
-    [503, 13.4],
-    [511, 14.2],
-    [519, 14.6],
-    [527, 14.6],
-    [535, 14.2],
-    [543, 13.6],
-    [612, 13.4],
-    [622, 13.8],
-  ]
-  spots.forEach(([s, lat], i) => {
-    const at = stage.site(s, lat, INFIELD - 0.4)
-    stage.stand(at, (b) => {
-      b.kind = KIND.wood
-      b.box('#2f7a4f', 0, 2.6, -0.4, 9.6, 6, 0.5)
-      b.box(GOLD, 0, 5.7, -0.4, 9.8, 0.3, 0.8)
-      for (const x of [-4.4, 4.4]) b.box('#7d5233', x, 2.4, -0.9, 0.4, 6, 0.6)
-      b.kind = KIND.plain
+    }
+    const arch = Array.from({ length: 13 }, (_, k) => {
+      const u = k / 12
+      return [-15 + u * 30, 9.4 + sin(u * PI) * 3.4, 0] as const
     })
-    tag(stage, at, ADVERTS[i % ADVERTS.length], 3.5, -0.1, 8.8, 3.4)
+    b.kind = KIND.steel
+    pipe(b, CHALK, arch, 0.34, far ? 5 : 12)
+    pipe(
+      b,
+      CHALK,
+      arch.map(([x, y]) => [x, y - 1.9, 0] as const),
+      0.34,
+      far ? 5 : 12,
+    )
+    b.kind = KIND.plain
+    // Letters stand on the lower pipe.
+    ;[...'THEBIGMATCH'].forEach((c, i) => {
+      const gap = i > 2 ? 0.9 : 0
+      const gap2 = i > 5 ? 0.9 : 0
+      const x = -11.6 + i * 2.14 + gap + gap2
+      const u = (x + 15) / 30
+      b.kind = KIND.bulb
+      b.glow = 1
+      b.phase = 0.2
+      words(
+        b,
+        c,
+        x,
+        8.1 + sin(u * PI) * 3.4,
+        0.3,
+        1.5,
+        i % 2 ? '#fff0a8' : '#ffffff',
+        0.3,
+      )
+      b.glow = 0
+    })
+    b.kind = KIND.plain
   })
 }
 
-function* diamond(stage: Stage): Generator<string, void> {
-  for (const [s, lat, name] of [
-    [R.first, -13.4, 'FIRST BASE'],
-    [R.second, -13.8, 'SECOND BASE'],
-    [R.third, -13.4, 'THIRD BASE'],
-  ] as const) {
-    const at = stage.site(s, lat)
-    stage.stand(at, pillow, 1.25)
-    tag(stage, { ...at, yaw: at.p.yaw }, name, 5.2, 0, 7, 2.2)
-    stage.stand({ ...at, yaw: at.p.yaw }, (b) => {
-      for (const x of [-2.6, 2.6]) b.box(CHALK, x, 3, -0.3, 0.3, 4, 0.3)
-      b.box(ROYAL, 0, 5.2, -0.2, 7.6, 2.4, 0.2)
+/** A wooden team bench with a roof, and those who wait for their turn. */
+function dugout(b: Bag, far: boolean, home: boolean) {
+  b.kind = KIND.gloss
+  b.box(home ? ROYAL : '#4c8a34', 0, 1.3, -1.2, 9, 2.8, 0.2)
+  for (const x of [-4.5, 4.5])
+    b.box(home ? GOLD : '#e4ec9d', x, 1.3, -0.1, 0.24, 2.8, 2.4)
+  b.box(home ? GOLD : '#e4ec9d', 0, 2.8, 0, 9.4, 0.2, 2.9, { x: 0.08 })
+  b.kind = KIND.planks
+  b.box('#b97c44', 0, 0.62, -0.6, 8.4, 0.16, 0.8)
+  b.kind = KIND.plain
+  if (far) return
+  for (let i = 0; i < 7; i++)
+    person(b, i * 7.3 + (home ? 0 : 50), {
+      x: -3.6 + i * 1.2,
+      y: 0.72,
+      z: -0.6,
+      sits: true,
+      size: 1.1,
+      shirt: home ? GOLD : '#4c8a34',
+      who: i % 2 ? 'runner' : 'tail',
+    })
+}
+
+function* stadium(stage: Stage) {
+  const bays = 9
+  for (let k = 0; k < bays; k++) {
+    const s = 390 + (k + 0.5) * BAY
+    for (const side of [-1, 1]) {
+      const at = stage.onRoad(s, side * 22.8)
+      const yaw = at.yaw + (side < 0 ? -PI / 2 : PI / 2)
+      prop(stage, s, at.x, at.y, at.z, yaw, (b, far) =>
+        bay(b, far, k * 2 + (side > 0 ? 1 : 4), side < 0),
+      )
+      yield 'stand'
+    }
+  }
+  gate(stage)
+  for (const [s, lat] of [
+    [386, -46],
+    [386, 46],
+    [492, -47],
+    [474, 47],
+  ]) {
+    const at = stage.onRoad(s, lat)
+    // Every wall of lamps looks at the middle of the pitch.
+    const mid = stage.onRoad(436)
+    const yaw = Math.atan2(-(mid.x - at.x), mid.z - at.z)
+    prop(stage, s, at.x, at.y + 3, at.z, yaw, floodlight)
+  }
+  // Corner flags, and benches for those who are not on.
+  for (const s of [389, 489])
+    for (const side of [-1, 1]) {
+      const at = stage.onRoad(s, side * 20.4)
+      prop(stage, s, at.x, at.y, at.z, at.yaw, (b) => {
+        b.kind = KIND.gloss
+        b.tube(CHALK, 0, 0, 0, 0.07, 0, 2.6, 0, 0.05, 8)
+        ball(b, GOLD, 0, 2.66, 0, 0.09, undefined, 10, 7)
+        flag(b, side < 0 ? GOLD : '#4c8a34', 0.05, 2.55, 1.3, 0.86)
+        b.kind = KIND.plain
+      })
+    }
+  // Paint on the grass, a hair above it.
+  const line = { lift: 0.035, kind: KIND.plain }
+  const W = 20.2
+  patch(stage, 389, 389.5, -W, W, CHALK, line)
+  patch(stage, 437, 437.5, -W, W, CHALK, line)
+  patch(stage, 489, 489.5, -W, W, CHALK, line)
+  patch(stage, 389, 489, -W - 0.4, -W, CHALK, line)
+  patch(stage, 389, 489, W, W + 0.4, CHALK, line)
+  patch(stage, 470, 470.45, -11, 11, CHALK, line)
+  for (const x of [-11, 11])
+    patch(stage, 470, 489, x - 0.2, x + 0.2, CHALK, line)
+}
+
+/** A flag that a breeze has got hold of. Its pole stands at `x`. */
+function flag(
+  b: Bag,
+  color: string,
+  x: number,
+  top: number,
+  long: number,
+  high: number,
+) {
+  const [m, n] = [14, 5]
+  const c = ink(color)
+  b.kind = KIND.fabric
+  const rows = Array.from({ length: n + 1 }, (_, j) =>
+    Array.from({ length: m + 1 }, (_, i) => {
+      const [u, v] = [i / m, j / n]
+      const wave = sin(u * 7.5 + v * 1.2) * 0.13 * long * u ** 0.7
+      b.sway = 0.09 * u
+      b.phase = 0.2 + u * 0.3
+      return b.vert(
+        x + u * long * 0.94,
+        top - v * high - u * u * 0.16 * high,
+        wave,
+        c,
+        0.9 + 0.14 * cos(u * 7.5 + v * 1.2),
+      )
+    }),
+  )
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < m; i++) {
+      const [p, q, r, t] = [
+        rows[j][i],
+        rows[j][i + 1],
+        rows[j + 1][i],
+        rows[j + 1][i + 1],
+      ]
+      b.sheet(p, q, t)
+      b.sheet(p, t, r)
+    }
+  b.sway = b.phase = 0
+}
+
+/** The middle circle, with the team's G in it. */
+function circle(stage: Stage) {
+  const at = stage.onRoad(437.2)
+  prop(stage, 437, at.x, at.y + 0.045, at.z, at.yaw, (b, far) => {
+    const n = far ? 48 : 180
+    const c = ink(CHALK)
+    let old: number[] | null = null
+    for (let k = 0; k <= n; k++) {
+      const a = (k / n) * PI * 2
+      const now = [7.7, 8.1].map((r) => b.vert(sin(a) * r, 0, cos(a) * r, c))
+      if (old) {
+        b.tri(old[0], old[1], now[1])
+        b.tri(old[0], now[1], now[0])
+      }
+      old = now
+    }
+  })
+}
+
+// ---------------------------------------------------------------- the diamond
+
+/** Grass of the outfield, mown in stripes, and the chalk between the bases. */
+function mown(stage: Stage) {
+  const { track } = stage
+  const wide = (s: number) => {
+    const p = sampleAt(track, s)
+    return p.leftW + 0.2
+  }
+  const edge = (s: number) =>
+    -8.4 + 3 * ease(500, 520, s) - 4 * ease(548, 568, s)
+  const [A, Z] = [498, 566]
+  for (let s = A; s < Z; s += 2) {
+    const [p, q] = [sampleAt(track, s), sampleAt(track, s + 2)]
+    const tone = TURF[Math.floor((s - A) / 6) % 2]
+    const o = { x: 0, y: 0, z: 0 }
+    for (const b of stage.plot.at(s)) {
+      const at = (r: typeof p, lat: number) => {
+        put(r, lat, 0.03, o)
+        return b.vert(o.x, o.y, o.z, ink(tone))
+      }
+      const [e, f] = [edge(s), edge(s + 2)]
+      if (-wide(s) > e || -wide(s + 2) > f) continue
+      b.kind = KIND.lawn
+      b.quad(at(p, -wide(s)), at(p, e), at(q, -wide(s + 2)), at(q, f))
+      b.kind = KIND.plain
+    }
+  }
+  for (let s = 500; s < 588; s += 2) patch(stage, s, s + 2, 5.9, 6.15, CHALK)
+  // Slides, stops and one long argument, all still to be read in the dirt.
+  for (let k = 0; k < 11; k++) {
+    const s = 504 + hash(k * 3.1) * 66
+    const lat = -3 + hash(k * 5.7) * 8
+    const long = 2.4 + hash(k * 7.9) * 5
+    for (const d of [0, 0.7])
+      patch(stage, s, s + long, lat + d, lat + d + 0.24, '#b7643f', {
+        kind: KIND.sand,
+        far: false,
+        lift: 0.02,
+      })
+  }
+}
+
+/** Something white at the edge of each base, a lamp on it, and a coach. */
+function base(stage: Stage, s: number, n: number) {
+  const at = stage.onRoad(s, 11.6)
+  prop(stage, s, at.x, at.y, at.z, at.yaw, (b, far) => {
+    b.kind = KIND.fabric
+    b.bevel = 0.22
+    b.box('#fffaf0', 0, 0.42, 0, 3.4, 0.84, 3.4, { y: PI / 4 })
+    b.bevel = 0
+    b.kind = KIND.bulb
+    b.glow = 1
+    for (let k = 0; k < (far ? 4 : 16); k++) {
+      const a = (k / (far ? 4 : 16)) * PI * 2 + PI / 4
+      const r = 2.4 / (Math.abs(cos(a - 0)) + Math.abs(sin(a - 0)))
+      b.phase = 0.5 + ((k % 4) / 4) * 0.48
+      ball(
+        b,
+        k % 2 ? '#ffd24a' : '#ff5a4d',
+        cos(a) * r,
+        0.86,
+        sin(a) * r,
+        0.17,
+        undefined,
+        far ? 4 : 8,
+        far ? 3 : 5,
+      )
+    }
+    b.glow = 0
+    b.kind = KIND.steel
+    b.tube('#dfe5ea', 1.9, 0, -1.9, 0.14, 1.9, 5, -1.9, 0.1, far ? 4 : 10)
+    b.kind = KIND.gloss
+    const y = 6.2
+    lathe(
+      b,
+      RED,
+      1.9,
+      y - 1.4,
+      -1.9,
+      [
+        [0, 0],
+        [0.9, 0.3],
+        [1.4, 1.4],
+        [0.9, 2.5],
+        [0, 2.8],
+      ],
+      far ? 6 : 20,
+    )
+    words(b, String(n), 1.9, y - 0.8, -0.5, 1.6, '#ffffff', 0.12)
+    words(b, String(n), -1.9 + 3.8, y - 0.8, -0.5, 1.6, '#ffffff', 0.12)
+    b.kind = KIND.plain
+    if (!far)
+      person(b, n * 17.3, {
+        x: -1.6,
+        z: -2.6,
+        size: 1.15,
+        who: 'dad',
+        shirt: GOLD,
+        hair: ROYAL,
+        turn: 0.4,
+      })
+  })
+}
+
+/** The outfield wall, with holes for those who have no ticket. */
+function outfield(stage: Stage) {
+  const jokes = [
+    'HIT IT HERE',
+    'WIN A HAM',
+    'GOPHERS 25',
+    'PIE',
+    'OH DEER',
+    'NO REFUNDS',
+    'HI THERESA',
+  ]
+  let k = 0
+  for (let s = 503; s < 590; s += 8.2, k++) {
+    const [p, q] = [stage.onRoad(s, -17.2), stage.onRoad(s + 8.2, -17.2)]
+    const x = (p.x + q.x) / 2
+    const z = (p.z + q.z) / 2
+    const long = Math.hypot(q.x - p.x, q.z - p.z) + 0.1
+    const yaw = Math.atan2(q.z - p.z, q.x - p.x)
+    const word = jokes[k % jokes.length]
+    const tone = ['#1d5c46', '#1d5c46', ROYAL, '#1d5c46', RED][k % 5]
+    const i = k
+    prop(stage, s + 4, x, p.y - 0.3, z, yaw + PI, (b, far) => {
+      b.kind = KIND.planks
+      b.box(tone, 0, 2, 0, long, 4.2, 0.4)
+      b.kind = KIND.gloss
+      b.box(GOLD, 0, 4.2, 0, long, 0.34, 0.6)
+      b.kind = KIND.plain
+      const size = min(1.7, ((long - 1) / (word.length * 6 - 1)) * 5)
+      words(b, word, 0, 2.3 - size / 2, 0.24, size, CREAM, 0.08)
+      if (!far)
+        // Faces over the top, and an ice cream.
+        for (let j = 0; j < 7; j++) {
+          const seed = i * 13 + j * 3.7
+          if (hash(seed) > 0.7) continue
+          person(b, seed, {
+            x: -long / 2 + 0.7 + j * 1.16,
+            y: 2.9 + hash(seed * 3) * 0.3,
+            z: -0.7,
+            size: 1.1,
+          })
+        }
     })
   }
-  // The mound, and grass cut in circles round it.
-  const [mx, mz] = [272, -214]
-  prop(stage, 470, mx, INFIELD - 0.35, mz, 0, (b, far) => {
-    b.kind = KIND.sand
+}
+
+/** The infield: grass stripes, the mound, and a very small dog who has the ball. */
+function infield(stage: Stage) {
+  const mid = stage.site(546, 38, stage.onRoad(546).y)
+  prop(stage, 546, mid.x, mid.y, mid.z, mid.p.yaw, (b, far) => {
+    b.kind = KIND.dirt
     lathe(
       b,
       '#c8703f',
       0,
-      0,
+      -0.4,
       0,
       [
-        [7, 0],
-        [4, 0.9],
-        [0, 1.2],
+        [6.6, 0],
+        [5, 0.55],
+        [2, 0.95],
+        [0, 1],
       ],
-      far ? 8 : 18,
+      far ? 12 : 36,
     )
-    b.kind = KIND.plain
-    b.box('#ffffff', 0, 1.3, 0, 2.6, 0.2, 0.7)
-  })
-  machine(stage)
-  scoreboard(stage)
-  yield 'scoreboard'
-  seats(stage, 452, 17.6, 30, 7)
-  yield 'seats'
-  seats(stage, 484, 17.6, 24, 7)
-  yield 'seats'
-  seats(stage, 560, 17.4, 30, 6)
-  yield 'seats'
-  seats(stage, 594, 17.4, 26, 6)
-  yield 'seats'
-  outfield(stage)
-  yield 'outfield'
-  // Foul poles and flags along the wall.
-  for (const [s, lat] of [
-    [432, 14],
-    [610, 15],
-  ])
-    stage.stand(stage.site(s, lat), (b, far) =>
-      b.tube(GOLD, 0, -1, 0, 0.34, 0, 24, 0, 0.3, far ? 4 : 8),
-    )
-  for (const s of [492, 536, 544, 552])
-    stage.stand(
-      stage.site(s, 17),
-      (b, far) => flag(b, far, 11, PARTY[((s / 6) % 5) | 0], CHALK),
-      1.2,
-    )
-  stage.notice(604, 14.6, 'HIT A HOME RUN. WIN A NAP.', 8.4, 2, 'banner', 7.4)
-  stage.notice(
-    500,
-    -14,
-    'CUT THE CORNER? THE UMPIRE IS A SQUIRREL',
-    8,
-    1.8,
-    'wood',
-    4,
-  )
-  // Two ways home.
-  const p = stage.onRoad(590)
-  prop(stage, 590, p.x, p.y, p.z, p.yaw, (b, far) => {
-    for (const x of [-14.4, 11.6])
-      b.tube(CHALK, x, -0.6, 0, 0.4, x, 12, 0, 0.34, far ? 4 : 8)
-    b.box(NAVY, -1.4, 11.4, 0, 26.6, 0.6, 0.6)
-    b.box(NAVY, -1.4, 7.7, -0.2, 26.4, 0.4, 0.5)
-    for (const [x, c, d] of [
-      [-7.6, GOLD, -1],
-      [5.2, '#e8703a', 1],
-    ] as const) {
-      b.glow = 0.5
-      plate(
-        b,
-        c,
-        [
-          [x - 1.4, 7.4],
-          [x + 1.4, 7.4],
-          [x + d * 0.4, 5.6],
-        ],
-        -0.2,
-        0.2,
-      )
-      b.glow = 0
-    }
-  })
-  const at = (
-    text: string,
-    lat: number,
-    w: number,
-    back: string,
-    ink: string,
-  ) => {
-    const q = stage.onRoad(590, lat)
-    stage.signs.add(
-      text,
-      { back, edge: '#ffffff', ink, lit: true },
-      q.x,
-      q.y + 9.6,
-      q.z,
-      q.yaw,
-      w,
-      3,
-    )
-  }
-  at('HOME RUN!', -7.6, 12, '#ffc531', '#1d2b57')
-  at('OR SLIDE', 5.2, 10.6, '#c8552a', '#ffffff')
-  for (let s = 430; s < 600; s += 24) {
-    const q = stage.onRoad(s)
-    stage.lamps.add(q.x, q.y + 13, q.z, '#ffe6bd', 30, 1.45)
-  }
-  stage.lamps.add(mx, INFIELD + 13, mz, '#ffe6bd', 34, 1.2)
-}
-
-/** An arrow over the whole road, open at the back. */
-function chevron(
-  stage: Stage,
-  s: number,
-  lat: number,
-  half: number,
-  color: string,
-  deck = 0,
-) {
-  const at = (o: number, l: number) => {
-    const p = sampleAt(stage.track, s + o)
-    const m = lat + l
-    return [
-      p.x - p.nx * m,
-      (deck || p.y - p.ny * m) + 0.05,
-      p.z - p.nz * m,
-    ] as const
-  }
-  for (const b of stage.plot.at(s))
-    for (const m of [-1, 1]) {
-      const [a, c] = m < 0 ? [half, 0] : [0, half]
-      // From the tip in the middle, back to each side.
-      const f = (l: number) => (half - l) * 0.62
-      face(
-        b,
-        color,
-        at(f(a), m * a),
-        at(f(c), m * c),
-        at(f(a) + 2.2, m * a),
-        at(f(c) + 2.2, m * c),
-      )
-    }
-}
-
-/** Home plate, and the machine that sends karts to the next county. */
-function batter(stage: Stage) {
-  for (const s of [608, 618, 628, 638]) chevron(stage, s, 4.4, 3.4, CHALK)
-  for (const s of [602, 611, 620])
-    chevron(stage, s, -7.6, 4, GOLD, INFIELD + 0.1)
-  const p = stage.onRoad(R.bat, -7.6)
-  const y = INFIELD + 0.14
-  // The deck hangs on steel, so that the slide below stays open.
-  for (let s = 612; s < 642; s += 6) {
-    const a = stage.onRoad(s, -13.3)
-    const c = stage.onRoad(s + 6, -13.3)
-    const e = stage.onRoad(s, -1.9)
-    const f = stage.onRoad(s + 6, -1.9)
-    for (const b of stage.plot.at(s)) {
-      b.kind = KIND.metal
-      for (const [u, v] of [
-        [a, c],
-        [e, f],
-      ])
-        b.tube(
-          ROYAL,
-          u.x,
-          INFIELD - 0.8,
-          u.z,
-          0.34,
-          v.x,
-          INFIELD - 0.8,
-          v.z,
-          0.34,
-          5,
-          false,
-        )
-      b.tube(
-        ROYAL,
-        a.x,
-        INFIELD - 0.8,
-        a.z,
-        0.26,
-        e.x,
-        INFIELD - 0.8,
-        e.z,
-        0.26,
-        5,
-        false,
-      )
-      b.tube(
-        ROYAL,
-        a.x,
-        INFIELD - 0.8,
-        a.z,
-        0.2,
-        f.x,
-        INFIELD - 0.8,
-        f.z,
-        0.2,
-        4,
-        false,
-      )
-      b.tube(
-        GOLD,
-        a.x,
-        a.y - 0.3,
-        a.z,
-        0.4,
-        a.x,
-        INFIELD - 0.8,
-        a.z,
-        0.4,
-        6,
-        false,
-      )
-      b.kind = KIND.plain
-    }
-  }
-  prop(stage, R.bat, p.x, y, p.z, p.yaw, (b) => {
-    const c = ink(CHALK)
-    const v = [
-      [-2.6, 1.6],
-      [2.6, 1.6],
-      [2.6, -1],
-      [0, -3.2],
-      [-2.6, -1],
-    ].map(([x, z]) => b.vert(x, 0.03, z, c))
-    b.tri(v[0], v[1], v[2])
-    b.tri(v[0], v[2], v[3])
-    b.tri(v[0], v[3], v[4])
-  })
-  for (const [a, c] of [
-    [-13, -11.6],
-    [-3.6, -2.2],
-  ])
-    for (const b of stage.plot.at(626)) {
-      const at = (s: number, l: number) => {
-        const o = stage.onRoad(s, l)
-        return [o.x, y, o.z] as const
-      }
-      face(b, CHALK, at(622, a), at(622, c), at(642, a), at(642, c))
-    }
-  // The post that the bat turns on.
-  const h = stage.onRoad(R.bat, -17)
-  prop(stage, R.bat, h.x, INFIELD - 1, h.z, h.yaw, (b, far) => {
-    const n = far ? 6 : 14
     b.kind = KIND.gloss
+    b.box('#ffffff', 0, 0.66, 0, 2, 0.1, 0.4)
+    b.kind = KIND.plain
+    person(b, 77, {
+      y: 0.55,
+      size: 1.5,
+      who: 'runner',
+      shirt: '#4c8a34',
+      hair: RED,
+      turn: 2,
+    })
+    if (far) return
+    // The catcher's box of balls that did not make it.
+    b.kind = KIND.steel
     lathe(
       b,
-      (j) => (j % 2 ? GOLD : ROYAL),
-      0,
-      0,
-      0,
+      '#c4ccd4',
+      3.4,
+      0.2,
+      1,
       [
-        [3, 0],
-        [2.7, 1.4],
-        [2, 1.7],
-        [1.8, 3.2],
-        [1.3, 3.4],
-        [1.3, 9],
-        [0, 9.3],
+        [0.8, 0],
+        [1, 1.2],
       ],
-      n,
+      14,
     )
-    b.kind = KIND.plain
-    b.box(NAVY, 0, 13.6, 0, 9.4, 3.8, 0.5)
-    b.tube(NAVY, 0, 9, 0, 0.4, 0, 12.4, 0, 0.4, 6)
-    b.glow = 1
-    for (let i = 0; i < (far ? 5 : 11); i++)
-      for (const u of [11.6, 15.6])
-        ball(
-          b,
-          i % 2 ? '#ffb84a' : '#ff5a3a',
-          -4.7 + (9.4 * i) / (far ? 4 : 10),
-          u,
-          0.3,
-          0.24,
-          undefined,
-          5,
-          3,
-        )
-    b.glow = 0
+    for (let k = 0; k < 7; k++)
+      baseball(
+        b,
+        false,
+        3.4 + sin(k * 2.2) * 0.42,
+        1.3 + (k % 2) * 0.2,
+        1 + cos(k * 2.2) * 0.42,
+        0.34,
+      )
   })
-  stage.signs.add(
-    'THE BIG BAT',
-    { back: '#22336e', edge: '#ffc531', ink: '#ffc531', lit: true, bare: true },
-    h.x - Math.sin(h.yaw) * 0.3,
-    INFIELD + 12.6,
-    h.z + Math.cos(h.yaw) * 0.3,
-    h.yaw,
-    8.8,
-    3,
-    false,
-  )
+  // Umpires hold their hands up for lack of a better idea.
+  for (const [s, lat, seed] of [
+    [528, 21, 5],
+    [552, 22, 11],
+    [576, 20, 23],
+  ] as const) {
+    const at = stage.site(s, lat)
+    stage.stand(at, (b) =>
+      person(b, seed, {
+        size: 1.5,
+        who: 'dad',
+        shirt: '#39414f',
+        hair: '#1d2333',
+        pants: '#8a93a3',
+      }),
+    )
+  }
 }
 
-/** Where home runs come down. */
-function runway(stage: Stage) {
-  for (let i = 0; i < 7; i++)
-    patch(stage, 800, 808, -9.6 + i * 2.9, -8 + i * 2.9, CHALK)
-  for (const s of [814, 821]) patch(stage, s, s + 4, -0.6, 0.6, CHALK)
-  for (let s = 774; s < 826; s += 10)
-    for (const side of [-1, 1]) {
-      const at = stage.onRoad(s, side * (side < 0 ? 12.6 : 13.6))
-      stage.close(at, (b) => {
-        b.box(INK, 0, 0.3, 0, 0.8, 0.8, 0.8)
-        b.glow = 1
-        ball(
-          b,
-          s % 20 < 10 ? '#4fd0ff' : '#ffb03a',
-          0,
-          0.9,
-          0,
-          0.34,
-          undefined,
-          7,
-          4,
+/** A tarpaulin, half rolled out, with the ground crew under it. */
+function tarp(stage: Stage) {
+  const [s0, s1] = [574, 588]
+  const n = 7
+  const steps = Array.from(
+    { length: n + 1 },
+    (_, i) => s0 + ((s1 - s0) * i) / n,
+  )
+  stage.plot.at(581).forEach((b, level) => {
+    b.home()
+    b.kind = KIND.wet
+    const cols = level ? 6 : 26
+    let old: number[] | null = null
+    for (const s of steps) {
+      const p = stage.onRoad(s)
+      const now: number[] = []
+      for (let k = 0; k <= cols; k++) {
+        const u = k / cols
+        const lat = -10.4 + u * 20.8
+        const q = stage.onRoad(s, lat)
+        const crease = 0.05 + 0.05 * hash(k * 3.1 + s) + 0.04 * sin(k * 1.9 + s)
+        const c = ink(
+          (Math.floor(u * 8) + 1) % 4 === 0
+            ? '#ffffff'
+            : k % 3
+              ? '#2f7fd8'
+              : '#2a74ca',
         )
-        b.glow = 0
-      })
+        now.push(
+          b.vert(q.x, p.y + crease, q.z, c, 0.94 + 0.06 * sin(k * 2.4 + s)),
+        )
+      }
+      if (old)
+        for (let k = 0; k < cols; k++) {
+          b.tri(old[k], old[k + 1], now[k + 1])
+          b.tri(old[k], now[k + 1], now[k])
+        }
+      old = now
     }
-  const at = stage.site(790, 19)
-  stage.stand(
-    at,
-    (b, far) => {
-      // A windsock.
-      b.tube(CHALK, 0, -1, 0, 0.2, 0, 9, 0, 0.14, far ? 4 : 7)
-      b.sway = 0.08
-      for (let i = 0; i < 5; i++)
-        b.tube(
-          i % 2 ? CHALK : '#ff7a2e',
-          i * 1.1,
-          8.7 - i * i * 0.05,
+    b.kind = KIND.plain
+  })
+  for (const side of [-1, 1]) {
+    const at = stage.onRoad(581, side * 11.6)
+    prop(
+      stage,
+      581,
+      at.x,
+      at.y,
+      at.z,
+      at.yaw + (side < 0 ? -PI / 2 : PI / 2),
+      (b, far) => {
+        b.kind = KIND.fabric
+        b.tube('#2a74ca', -8, 0.9, 0, 0.95, 8, 0.9, 0, 0.95, far ? 7 : 20)
+        b.kind = KIND.gloss
+        for (const x of [-8.1, 8.1])
+          b.tube(GOLD, x - 0.2, 0.9, 0, 0.4, x + 0.2, 0.9, 0, 0.4, 12)
+        b.kind = KIND.plain
+        if (far) return
+        for (let k = 0; k < 5; k++)
+          person(b, k * 5.7 + side, {
+            x: -5 + k * 2.5,
+            z: -1.7,
+            size: 1.15,
+            who: 'dad',
+            shirt: '#2f9a5a',
+            hair: GOLD,
+          })
+      },
+    )
+  }
+}
+
+/** Posts of the pitching machine's bridge, and of the boards over the road. */
+function gantries(stage: Stage) {
+  const bridge = (
+    s: number,
+    out: number,
+    high: number,
+    tone: string,
+    deep = 0.9,
+  ) => {
+    const p = stage.onRoad(s)
+    prop(stage, s, p.x, p.y, p.z, p.yaw, (b, far) => {
+      b.kind = KIND.steel
+      for (const x of [-out, out]) {
+        for (const z of [-deep, deep])
+          b.tube(tone, x, -1, z, 0.34, x, high, z, 0.26, far ? 5 : 12)
+        b.kind = KIND.rubber
+        b.box(GOLD, x, 1, 0, 1.6, 2.4, deep * 2 + 1)
+        b.box(INK, x, 1.1, 0, 1.64, 0.5, deep * 2 + 1.04)
+        b.kind = KIND.steel
+      }
+      for (const z of [-deep, deep])
+        for (const y of [high - 0.9, high])
+          b.tube(tone, -out, y, z, 0.17, out, y, z, 0.17, far ? 4 : 10)
+      if (!far) {
+        const n = Math.round(out)
+        for (let k = 0; k < n; k++) {
+          const x = -out + (k / n) * out * 2
+          const w = (out * 2) / n
+          for (const z of [-deep, deep])
+            b.tube(
+              tone,
+              x,
+              high - (k % 2 ? 0 : 0.9),
+              z,
+              0.08,
+              x + w,
+              high - (k % 2 ? 0.9 : 0),
+              z,
+              0.08,
+              5,
+            )
+        }
+      }
+      b.kind = KIND.plain
+    })
+  }
+  bridge(R.machine + 3, 15.6, 8.4, '#2f7bff')
+  bridge(496.5, 15, 8.6, CHALK, 0.5)
+}
+
+/** A net behind home plate, open where the ball goes out. */
+function backstop(stage: Stage) {
+  for (const side of [-1, 1]) {
+    const at = stage.onRoad(597, side * 22)
+    prop(
+      stage,
+      597,
+      at.x,
+      at.y,
+      at.z,
+      at.yaw + (side < 0 ? -PI / 2 : PI / 2),
+      (b, far) => {
+        // Stands on either side of the plate, everybody on their feet.
+        b.kind = KIND.planks
+        for (let r = 0; r < 6; r++) {
+          b.box(
+            r % 2 ? '#c98f52' : '#d9a466',
+            0,
+            0.4 + r * 0.8,
+            -1.2 - r * 1.4,
+            26,
+            0.2,
+            1.3,
+          )
+          b.kind = KIND.steel
+          b.box(STEEL, 0, 0.1 + r * 0.8, -1.8 - r * 1.4, 26, 0.5, 0.12)
+          b.kind = KIND.planks
+        }
+        b.kind = KIND.plain
+        for (let r = 0; r < 6; r++)
+          for (let i = 0; i < 22; i++) {
+            const seed = r * 41 + i * 2.7 + side * 7
+            if (hash(seed) > 0.7) continue
+            person(b, seed, {
+              x: -12.4 + i * 1.18,
+              y: 0.5 + r * 0.8,
+              z: -1.2 - r * 1.4,
+              warm: hash(seed * 5) > 0.6,
+              shirt: hash(seed * 9) > 0.5 ? GOLD : undefined,
+            })
+          }
+        if (!far) bunting(b, [-13, 5.6, -0.4], [13, 5.6, -0.4])
+        b.kind = KIND.steel
+        for (const x of [-13, -6.5, 0, 6.5, 13])
+          b.tube(STEEL, x, -1, -0.4, 0.14, x, 5.8, -0.4, 0.1, 8)
+        b.kind = KIND.plain
+      },
+    )
+  }
+  // Home plate, and lines of chalk that lead to it.
+  const p = stage.onRoad(R.plate)
+  prop(stage, R.plate, p.x, p.y + 0.05, p.z, p.yaw, (b) => {
+    b.kind = KIND.gloss
+    b.box('#ffffff', 0, 0.02, 1.4, 3.6, 0.1, 2.4)
+    const c = ink('#ffffff')
+    const v = [
+      b.vert(-1.8, 0.07, 0.2, c),
+      b.vert(1.8, 0.07, 0.2, c),
+      b.vert(0, 0.07, -1.7, c),
+    ]
+    b.tri(v[0], v[1], v[2])
+    b.kind = KIND.plain
+  })
+  for (const x of [-4.4, 4.4]) {
+    patch(stage, R.plate - 6, R.plate + 3, x - 0.18, x + 0.18, CHALK, {
+      lift: 0.04,
+    })
+    patch(
+      stage,
+      R.plate - 6,
+      R.plate + 3,
+      x * 1.9 - 0.18,
+      x * 1.9 + 0.18,
+      CHALK,
+      { lift: 0.04 },
+    )
+  }
+}
+
+// ------------------------------------------------------ under the home run
+
+/** The far stand, which ducks, and the board that says it out loud. */
+function bleachers(stage: Stage) {
+  const p = stage.onRoad(604)
+  // The road is in the air here: the ground is told where to stand.
+  const along = (d: number, lat = 0) => ({
+    x: p.x + sin(p.yaw) * d + cos(p.yaw) * lat,
+    z: p.z - cos(p.yaw) * d + sin(p.yaw) * lat,
+  })
+  const at = along(16)
+  for (const k of [-2, -1, 0, 1, 2]) {
+    const q = along(16, k * 10.9)
+    void at
+    prop(stage, 618, q.x, p.y - 0.4, q.z, p.yaw, (b, far) => {
+      b.kind = KIND.concrete
+      for (let r = 0; r < 7; r++)
+        b.box(
+          r % 2 ? '#c9c6bd' : '#bfbcb4',
           0,
-          0.8 - i * 0.1,
-          i * 1.1 + 1.1,
-          8.65 - (i + 1) ** 2 * 0.05,
-          0,
-          0.7 - i * 0.1,
-          far ? 5 : 9,
-          false,
+          0.4 + r * 0.78,
+          -r * 1.5,
+          10.9,
+          1.6,
+          1.5,
         )
-      b.sway = 0
-    },
-    1.2,
-  )
-  stage.notice(
-    794,
-    -15.6,
-    'HOME RUN ARRIVALS',
-    8,
-    2,
-    { back: '#22336e', edge: '#ffffff', ink: '#ffc531', lit: true },
-    4,
-  )
+      b.kind = KIND.gloss
+      b.box(ROYAL, 0, 0.9, 0.9, 10.9, 1.4, 0.24)
+      b.kind = KIND.plain
+      words(
+        b,
+        ['DUCK!', 'HERE', 'IT', 'COMES', 'AGAIN'][k + 2],
+        0,
+        0.42,
+        1.06,
+        0.92,
+        GOLD,
+        0.08,
+      )
+      for (let r = 0; r < 7; r++)
+        for (let i = 0; i < 12; i++) {
+          const seed = k * 97 + r * 19 + i * 3.3
+          if (hash(seed) > 0.74) continue
+          person(b, seed, {
+            x: -5 + i * 0.9,
+            y: 1.2 + r * 0.78,
+            z: -r * 1.5,
+            shirt: hash(seed * 3) > 0.5 ? GOLD : undefined,
+          })
+        }
+      void far
+    })
+  }
+  const legs = along(46, -26)
+  prop(stage, 646, legs.x, p.y - 2, legs.z, p.yaw, (b, far) => {
+    b.kind = KIND.steel
+    for (const x of [-11, 0, 11]) {
+      b.tube(STEEL, x, -4, 0, 0.6, x, 14, 0, 0.5, far ? 5 : 12)
+      b.tube(STEEL, x, -4, -7, 0.4, x, 14, -0.6, 0.3, far ? 4 : 8)
+    }
+    b.kind = KIND.plain
+  })
+}
+
+const PAINTS = [
+  '#e8534a',
+  '#3f9ad0',
+  '#ffc531',
+  '#31b58f',
+  '#f4efe6',
+  '#8d5be0',
+  '#ff7a3d',
+  '#5a6478',
+]
+
+/** Everybody parked under the flight path, although there was a sign. */
+function carpark(stage: Stage) {
+  const p = stage.onRoad(604)
+  const spot = (d: number, lat: number) => {
+    const x = p.x + sin(p.yaw) * d + cos(p.yaw) * lat
+    const z = p.z - cos(p.yaw) * d + sin(p.yaw) * lat
+    return { x, z, y: stage.land.height(x, z) }
+  }
+  for (let row = 0; row < 5; row++)
+    for (let i = 0; i < 11; i++) {
+      const seed = row * 31 + i * 7
+      const d = 56 + row * 11
+      const lat = -33 + i * 6.4
+      if (hash(seed) > 0.86) continue
+      const q = spot(d, lat)
+      prop(
+        stage,
+        604 + d,
+        q.x,
+        q.y + 0.05,
+        q.z,
+        p.yaw + (row % 2 ? 0 : PI) + (hash(seed * 3) - 0.5) * 0.08,
+        (b, far) => {
+          b.kind = KIND.gloss
+          car(
+            b,
+            far,
+            PAINTS[Math.floor(hash(seed * 5) * PAINTS.length)],
+            (['sedan', 'van', 'pickup', 'beetle', 'fifties'] as CarLook[])[
+              Math.floor(hash(seed * 11) * 5)
+            ],
+          )
+          // One of them has a ball for a roof light.
+          if (row === 2 && i === 5) {
+            baseball(b, far, 0, 1.5, 0.2, 0.75)
+            if (!far) {
+              b.kind = KIND.bulb
+              b.phase = 0.7
+              for (const x of [-0.6, 0.6])
+                ball(b, '#ff9a1f', x, 0.75, 2.05, 0.16, undefined, 8, 5)
+            }
+          }
+          if (row === 1 && i === 4 && !far) {
+            // The tailgate: a grill, and somebody who said it would be fine.
+            person(b, 3, { ...KIN.theresa, x: 2.2, z: 1.4, turn: 1 })
+            person(b, 9, { ...KIN.emerson, x: 2.9, z: 0.2, turn: 0.6 })
+          }
+          b.kind = KIND.plain
+        },
+        1.45,
+      )
+    }
+  // The sign that nobody read, and a stall that sells hard hats.
+  const q = spot(50, 14)
+  prop(stage, 654, q.x, q.y, q.z, p.yaw, (b, far) => {
+    b.kind = KIND.planks
+    for (const x of [-4.4, 4.4]) b.box('#7d5233', x, 2.4, 0, 0.5, 5, 0.5)
+    b.box('#fff3dc', 0, 4.4, 0, 10.4, 3.4, 0.3)
+    b.kind = KIND.plain
+    words(b, 'PARK HERE', 0, 4.7, 0.2, 0.95, RED, 0.08)
+    words(b, 'AT YOUR OWN RISK', 0, 3.3, 0.2, 0.62, INK, 0.06)
+    void far
+  })
+  const h = spot(52, -10)
+  prop(stage, 656, h.x, h.y, h.z, p.yaw, (b, far) => stall(b, far, RED), 1.5)
+}
+
+/** Trees round the park, and hills of dry grass behind them. */
+function trees(stage: Stage) {
+  const grove = new Grove(stage, [])
+  const kinds = [PLANTS.gum, PLANTS.oak, PLANTS.palm, PLANTS.pine, PLANTS.olive]
+  for (let s = 386; s < 796; s += 5)
+    for (const side of [-1, 1]) {
+      if (s > 494 && s < 600 && side > 0) continue
+      const seed = s * 3.1 + side
+      const out =
+        s < 500
+          ? 47 + hash(seed) * 26
+          : s < 600
+            ? 30 + hash(seed) * 34
+            : 36 + hash(seed) * 44
+      const at = stage.site(s, side * out)
+      if (!grove.free(at.x, at.z, 7)) continue
+      grove.take(at.x, at.z)
+      const list = kinds[Math.floor(hash(seed * 7) * kinds.length)]
+      const tree = Array.isArray(list)
+        ? list[Math.floor(hash(seed * 9) * list.length)]
+        : list
+      stage.plot.both(at.s, (b) =>
+        b.stamp(tree, {
+          x: at.x,
+          y: at.y - 0.2,
+          z: at.z,
+          turn: seed,
+          size: 0.9 + hash(seed * 5) * 0.5,
+        }),
+      )
+    }
 }
 
 export function* park(stage: Stage): Generator<string, void> {
-  batter(stage)
-  yield 'batter'
-  runway(stage)
-  yield 'runway'
-  yield* soccer(stage)
-  yield 'soccer'
-  dugout(stage)
-  yield 'dugout'
-  yield* diamond(stage)
+  yield* stadium(stage)
+  circle(stage)
+  mown(stage)
+  yield 'stadium'
+  ;[R.first, R.second, R.third].forEach((s, i) => base(stage, s, i + 1))
+  outfield(stage)
+  yield 'outfield'
+  infield(stage)
+  tarp(stage)
+  gantries(stage)
   yield 'diamond'
-  const pitch = [200, PITCH_Z] as const
-  const field = [272, -214] as const
-  floodlight(stage, 260, 146, -168, pitch)
-  floodlight(stage, 324, 219, -166, pitch)
-  floodlight(stage, 262, 148, -110, pitch, 22)
-  floodlight(stage, 322, 214, -108, pitch, 22)
-  floodlight(stage, 440, 330, -178, field)
-  floodlight(stage, 500, 330, -262, field)
-  floodlight(stage, 556, 216, -262, field)
-  floodlight(stage, 404, 304, -128, field)
+  backstop(stage)
+  yield 'plate'
+  bleachers(stage)
+  yield 'bleachers'
+  carpark(stage)
+  trees(stage)
+  yield 'park trees'
+  void [colors, NAVY, PARTY, star, sheet, hang, max]
 }

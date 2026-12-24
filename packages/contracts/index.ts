@@ -67,6 +67,8 @@ export type Status = {
   /** Christmas decorations are on. */
   holiday?: boolean
   course?: string
+  /** The TV shows the course before the race. Any button goes on. */
+  fly?: boolean
   driving?: {
     charge: number
     burst: number
@@ -86,6 +88,8 @@ export type Status = {
     sudden: boolean
     /** Whom somebody without balloons watches on the TV. */
     watching?: string
+    /** Seconds until this one can drop a peel in front of the others. */
+    prank?: number
   }
   heat?: number
   /** How this driver stands in a Grand Prix Cup. */
