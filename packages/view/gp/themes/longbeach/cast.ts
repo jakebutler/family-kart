@@ -400,7 +400,7 @@ const mopper: Role = {
   radius: 2.4,
   always: true,
   reach: 170,
-  lens: 5,
+  lens: 6.6,
   make: clay(seal),
   play(o, p, f) {
     const hit = f.struck?.(p.id) ?? 0
@@ -418,7 +418,7 @@ const mopper: Role = {
 
 const waltz: Role = {
   radius: 3.4,
-  lens: 5.6,
+  lens: 6.8,
   make: clay(ghosts),
   play(o, p, f) {
     const pair = part(o, 'pair')
@@ -436,7 +436,7 @@ const waltz: Role = {
 /** It leaps out of the wall of water and lands in it again. */
 const leaper: Role = {
   radius: 5,
-  lens: 6.6,
+  lens: 7,
   make: clay(dolphin),
   play(o, _p, f, m) {
     // Its nose follows the bow of its leap: `a` keeps its height, `b` the tilt.
