@@ -28,6 +28,7 @@ try {
   tv.setDefaultTimeout(90000)
   await tv.goto(base + '/host/?fly=0')
   await tv.locator('#garage:enabled').waitFor()
+  await tv.locator('#code', { hasText: /^\s*[A-Z]{4}\s*$/ }).waitFor()
   const code = (await tv.locator('#code').textContent()).trim()
 
   /** A phone that nobody has played on. */
@@ -53,7 +54,8 @@ try {
 
   // The TV builds a course and hears nothing for a long while.
   const patient = await phone(undefined, 'waits')
-  const long = 20 * Number(process.env.E2E_PATIENCE ?? 1)
+  // A phone gives up after a minute.
+  const long = Math.min(40, 20 * Number(process.env.E2E_PATIENCE ?? 1))
   const nap = tv.evaluate((seconds) => {
     const until = performance.now() + seconds * 1000
     while (performance.now() < until);

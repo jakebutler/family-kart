@@ -47,7 +47,7 @@ try {
   for (const key of keys) {
     const errors = []
     const tv = await browser.newPage({ viewport: { width: 640, height: 360 } })
-    tv.setDefaultTimeout(40_000)
+    tv.setDefaultTimeout(40_000 * Number(process.env.E2E_PATIENCE ?? 1))
     tv.on('pageerror', (error) => errors.push(error.message))
     tv.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text())
@@ -57,12 +57,20 @@ try {
     await tv.click('#single')
     await tv.click('#' + key)
     await tv.click('#apply')
-    await tv.locator('body[data-phase=race] #game').waitFor()
+    const asked = Date.now()
+    await tv
+      .locator('body[data-phase=race] #game')
+      .waitFor()
+      .catch(async (error) => {
+        await tv.screenshot({ path: `${out}/${key}-failed.png` })
+        throw error
+      })
+    const took = Math.round((Date.now() - asked) / 1000)
     await tv.waitForTimeout(1500)
     await tv.screenshot({ path: `${out}/${key}.png` })
     assert.deepEqual(errors, [], key)
     await tv.close()
-    console.log(key + ' opens and starts')
+    console.log(`${key} opens and starts, ${took} s after it was chosen`)
   }
 } finally {
   await browser.close()

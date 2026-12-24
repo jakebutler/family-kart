@@ -123,6 +123,8 @@ async function point(page, id, i) {
   assert(box && box.width >= 56 && box.height >= 56, id + ' target too small')
   return { id: i + 1, x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
+// A slow machine draws the TV once a second or so.
+const PATIENCE = Number(process.env.E2E_PATIENCE ?? 1)
 async function touch(page, ...ids) {
   const session = await page.context().newCDPSession(page)
   const pts = await Promise.all(ids.map((id, i) => point(page, id, i)))
@@ -150,7 +152,7 @@ async function indicators(tv, expected) {
       return JSON.stringify(list) === JSON.stringify(exp)
     },
     expected,
-    { polling: 50, timeout: 4000 },
+    { polling: 50, timeout: 4000 * PATIENCE },
   )
 }
 async function dismissFifth(page, pattern) {
@@ -387,7 +389,7 @@ async function run() {
       return d.length === 4 && d[1] - d[3] >= 160
     },
     null,
-    { timeout: 35000, polling: 100 },
+    { timeout: 35000 * PATIENCE, polling: 100 },
   )
   const distances = await tv.locator('.pane .distance').allInnerTexts()
   const panels = await tv.locator('.pane').evaluateAll((els) =>
@@ -467,7 +469,7 @@ try {
       }
       await page.screenshot({
         path: out + '/' + name + '-failure.png',
-        timeout: 4000,
+        timeout: 4000 * PATIENCE,
       })
       console.error(
         name,
