@@ -219,7 +219,7 @@ function attrAt(s: number): Attr {
   const a: Attr = { ...PLAIN }
   if (s < LIFT || s >= DRAIN) {
     if (s > SHOP - 44 && s < SHOP + 4) a.line = -4
-    else if (s > SHOP && s < SHOP + 50) a.line = 3
+    else if (s > SHOP && s < SHOP + 50) a.line = 6
     return a
   }
   // The road holds what it had at its last pin, so zones begin a little early.
@@ -282,17 +282,18 @@ const DECKS: GpDeck[] = [
       [BOW - 3, 3.4],
     ],
   },
-  // The orbit: a banked lane along the right wall of the table.
+  // The orbit: a banked lane along the right wall of the table. It begins so far
+  // behind the lanes that nobody lines up for it in the bend before them.
   {
-    s0: WIRE + 4,
+    s0: WIRE + 9,
     s1: WIRE + 64,
     lat0: 8.6,
     lat1: 13,
     rail: true,
     rise: [
-      [WIRE + 4, 0],
-      [WIRE + 7, 0.2],
-      [WIRE + 15, 1.6],
+      [WIRE + 9, 0],
+      [WIRE + 12, 0.2],
+      [WIRE + 20, 1.6],
       [WIRE + 52, 1.6],
       [WIRE + 64, 0],
     ],
