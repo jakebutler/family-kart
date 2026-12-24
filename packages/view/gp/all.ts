@@ -17,5 +17,5 @@ keepThemes({ falls, francisco, lindsay, longbeach, rosemary, segundo })
 // Where new ways to move are tried out: see courses/labs.ts.
 const lab1 = plain('lab1')
 lab1.spans = [{ s0: 1542, s1: 1752, body: 'none', open: true, aloft: true }]
-keepThemes({ lab1 })
+keepThemes({ lab1, lab3: plain('lab3') })
 keepSights(ALL_SIGHTS)

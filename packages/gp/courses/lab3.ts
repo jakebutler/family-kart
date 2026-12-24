@@ -1,0 +1,131 @@
+// More of mag roads and rails: a wall ride, half a pipe, a loop with things in
+// it, cables beside a road that one may leave alone. For the lab only.
+import { loop } from '../rides/shapes'
+import type { GpRide } from '../rides/types'
+import { hazards } from '../mobs'
+import { buildPlan, coinRows, pad, PLAIN, type Plan } from './kit'
+
+const LAP = 1560
+const { coins, row } = coinRows()
+
+/** The road rolls over by 78 degrees in a bend to the right. */
+const WALL = { s0: 100, s1: 260 }
+const HALF = { s0: 320, s1: 500 }
+/** Beside the road, for those who jump on from a ramp. */
+const SIDE = { s0: 880, s1: 1010 }
+
+const rides: GpRide[] = [
+  { kind: 'mag', ...WALL, guide: 1, look: 'wall' },
+  { kind: 'mag', ...HALF, pipe: 9, open: 170, look: 'half' },
+  {
+    kind: 'rail',
+    ...SIDE,
+    board: 'air',
+    leap: 5,
+    lines: [
+      {
+        at: [
+          [880, -7.4, 1.5],
+          [920, -7.8, 2.2],
+          [970, -7.8, 1.6],
+          [1010, -6.5, 1.8],
+        ],
+      },
+      {
+        at: [
+          [880, 7.4, 1.5],
+          [920, 7.8, 2.2],
+          [970, 7.8, 1.6],
+          [1010, 6.5, 1.8],
+        ],
+      },
+    ],
+  },
+]
+
+row(6, 140, 8, (i) => (i % 2 ? 2 : -2))
+row(6, 350, 7, (i) => 10 * Math.sin(i))
+row(
+  5,
+  900,
+  12,
+  () => -7.8,
+  () => 3,
+)
+
+const plan: Plan = {
+  key: 'lab3',
+  name: 'Lab 3',
+  lap: LAP,
+  legs: [
+    { len: 130 },
+    { r: 70, deg: 90 },
+    { len: 90, flex: true },
+    { r: 90, deg: 40 },
+    { r: 90, deg: -40 },
+    { len: 90 },
+    { shape: loop({ radius: 13, shift: 15 }) },
+    { len: 40 },
+    { r: 42, deg: 90 },
+    { len: 220, flex: true },
+    { r: 45, deg: 90 },
+    { len: 380 },
+    { r: 45, deg: 90 },
+    { len: 20 },
+  ],
+  y: [
+    [0, 12],
+    [100, 12],
+    [130, 19],
+    [230, 19],
+    [260, 12],
+    [LAP, 12],
+  ],
+  soft: [[0, 9]],
+  left: [[0, 6]],
+  right: [[0, 6]],
+  twist: [
+    [100, 0],
+    [140, 78],
+    [220, 78],
+    [260, 0],
+  ],
+  attr: () => PLAIN,
+  fittings: {
+    ramps: [
+      { s0: 862, s1: 870, vy: 8, lat0: -7.4, lat1: -2.5 },
+      { s0: 862, s1: 870, vy: 8, lat0: 2.5, lat1: 7.4 },
+    ],
+    glide: [],
+    updrafts: [],
+    rings: [],
+    pads: [pad(84, 0), pad(560, 0)],
+    water: [],
+    falls: [],
+    boxes: [
+      { id: 0, s: 60, lanes: [-4, -1.3, 1.3, 4] },
+      { id: 1, s: 400, lanes: [-9, -3, 3, 9] },
+      { id: 2, s: 650, lanes: [-3, 0, 3] },
+    ],
+    coins,
+    checkpoints: [
+      { s: 0, kind: 'arm' },
+      { s: 390, kind: 'split' },
+      { s: 780, kind: 'split' },
+      { s: 1170, kind: 'split' },
+      { s: 0, kind: 'lap' },
+    ],
+    hazards: hazards([
+      { kind: 'patrol', look: 'cone', s: 660, wide: 6, every: 5 },
+      { kind: 'patrol', look: 'cone', s: 450, wide: 16, every: 6 },
+    ]),
+    decks: [],
+    blocks: [],
+    currents: [],
+    air: [],
+    sections: [{ key: 'home', name: 'Home', s0: 0, s1: LAP }],
+    rides,
+  },
+  tour: [{ s: 0, back: 20, side: 6, up: 8 }],
+}
+export const lab3Course = buildPlan(plan)
