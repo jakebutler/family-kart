@@ -6,18 +6,20 @@ import type { GpHazardPose } from '../../../../gp/types'
 import {
   type Actor,
   actor,
+  actorSteps,
   type Cast,
   castRoles,
   part,
   type Role,
 } from '../../cast'
+import { withDetail } from '../../../geometry'
+import { modelKart } from '../../../kart'
 import { ease, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
 import { jojoLoaf, nap } from '../../jojo'
-import { gull } from './critters'
 import { between, C } from './draw'
 import { gear } from './gear'
 import { rocket } from './launch'
@@ -433,60 +435,44 @@ function sleeper(stage: Stage, phone: boolean): Show {
   }
 }
 
-/** Captain Gil also does docking. He has two wands and strong opinions. */
-function gil(stage: Stage, phone: boolean): Show {
-  const a = actor(
-    (far) => {
-      const root = joint(null, 0, 0, 0)
-      const inner = gull(far)
-      inner.name = 'gull'
-      root.add(inner)
-      joint(root, 0, 0, 0, (b) => {
-        b.kind = KIND.gloss
-        // A crate marked 'fish' to stand on.
-        b.box(C.teal, 0, 0.6, 0, 2, 1.2, 1.6)
-        b.box('#ffffff', 0, 0.7, -0.82, 1.4, 0.5, 0.05)
-        b.kind = KIND.plain
-      })
-      for (const s of [-1, 1])
-        joint(root, s * 1.5, 2.4, -0.3, (b) => {
-          b.kind = KIND.gloss
-          b.tube('#20262f', 0, -0.2, 0, 0.1, 0, 0.2, 0, 0.1, 10)
-          b.glow = 1
-          b.tube('#ff7a2f', 0, 0.2, 0, 0.13, 0, 1.5, 0, 0.11, 12)
-          b.glow = 0
-          b.kind = KIND.plain
-        }).name = s < 0 ? 'wandL' : 'wandR'
-      return root
-    },
-    phone,
-    5,
-  )
-  const s = SEGUNDO.launch[1] + 20
-  const p = between(stage, s)
-  const lat = 9.4
-  a.rig.root.position.set(p.x - p.nx * lat, p.y, p.z - p.nz * lat)
-  a.rig.root.rotation.y = -p.yaw + Math.PI - 0.5
-  a.at.copy(a.rig.root.position)
-  a.reach = 160
+/** Captain Gil, dressed for it, in his paper plane. He also does docking. */
+const GIL = 81
+function* gil(stage: Stage, phone: boolean): Steps<Show> {
+  let model: ReturnType<typeof modelKart> | undefined
+  const make = (far: boolean) => {
+    const m = withDetail(far ? 3 : 1, () => modelKart(GIL, false, true))
+    model ??= m
+    const root = new T.Group()
+    root.add(m.kart)
+    return root
+  }
+  const a = yield* actorSteps(make, phone, 5, 'gil')
+  const p = between(stage, SEGUNDO.launch[1] + 22)
+  a.reach = 170
+  const { root } = a.rig
+  root.scale.setScalar(2.1)
+  let tick = 0
   return {
     a,
     play(f) {
       a.live = true
-      const bird = part(a.rig.root, 'gull')
-      bird.position.y = 1.5 + Math.sin(f.t * 1.1) * 0.1
-      bird.rotation.x = 0.5
-      const beat = Math.sin(f.t * 3.2)
-      for (const [s2, arm, tip, wand] of [
-        [-1, 'armL', 'tipL', 'wandL'],
-        [1, 'armR', 'tipR', 'wandR'],
-      ] as const) {
-        part(bird, arm).rotation.z = s2 * (0.5 + beat * 0.35)
-        part(bird, tip).rotation.z = s2 * (0.3 + beat * 0.3)
-        const w = part(a.rig.root, wand)
-        w.rotation.z = -s2 * (0.5 + beat * 0.5)
-        w.position.y = 2.5 + beat * 0.5
-      }
+      tick += f.dt * 60
+      // To and fro beside the lane, as if he were parking for the first time.
+      const w = f.t * 0.7
+      const lat = 11.6 + Math.sin(w) * 1.4
+      const up = 1.5 + Math.sin(f.t * 1.1) * 0.35
+      root.position.set(p.x - p.nx * lat, p.y + up, p.z - p.nz * lat)
+      root.rotation.set(
+        Math.sin(f.t * 0.9) * 0.06,
+        -p.yaw + Math.PI + 0.6 + Math.sin(w * 0.8) * 0.2,
+        Math.cos(w) * 0.2,
+        'YXZ',
+      )
+      a.at.copy(root.position)
+      model?.animate(Math.round(tick), 9, Math.cos(w) * 0.4, false, {
+        joy: 0.5 + 0.5 * Math.sin(f.t * 0.6),
+        look: Math.sin(f.t * 0.43),
+      })
     },
   }
 }
@@ -499,8 +485,8 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     belt(stage, phone, 7.9, 4, '#ff7a2f'),
   ]
   yield 'belts'
-  shows.push(gil(stage, phone), rocket(stage, phone))
-  yield 'gil'
+  shows.push(yield* gil(stage, phone), rocket(stage, phone))
+  yield 'rocket'
   shows.push(sleeper(stage, phone))
   yield 'jojo'
   shows.push(banner(phone))

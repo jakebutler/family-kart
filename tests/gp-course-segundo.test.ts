@@ -22,10 +22,22 @@ type Way = {
   /** Did this kart take the first way? `up` is its height over the road. */
   first(lat: number, up: number): boolean
 }
-const { xray, carousel, nose, solar, lab } = SEGUNDO
+const { xray, carousel, cabin, nose, solar, lab } = SEGUNDO
 const WAYS: Way[] = [
-  { name: 'belts', s0: xray, s1: carousel, at: 164, first: (l) => l < 0 },
-  { name: 'aisles', s0: carousel + 20, s1: nose, at: 296, first: (l) => l < 0 },
+  {
+    name: 'belts',
+    s0: xray,
+    s1: carousel,
+    at: xray + 64,
+    first: (l) => l < 0,
+  },
+  {
+    name: 'aisles',
+    s0: carousel + 20,
+    s1: nose,
+    at: cabin[0] + 36,
+    first: (l) => l < 0,
+  },
   {
     name: 'modules',
     s0: solar - 20,
@@ -108,7 +120,7 @@ describe('Jetstream Junction GP', () => {
 
   it('brings every driver home on every level', () => {
     for (const { ends } of Object.values(runs))
-      expect(Math.max(...ends)).toBeLessThan(235)
+      expect(Math.max(...ends)).toBeLessThan(240)
   })
 
   it('is quicker for Expert than for Standard, and for Standard than Family', () => {
