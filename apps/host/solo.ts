@@ -96,7 +96,7 @@ export function soloRecord(id: string, skill: Skill, race: Race) {
   const player = people[0]
   if (
     !race.done ||
-    race.arena ||
+    race.battle ||
     people.length !== 1 ||
     race.karts.length !== 4 ||
     player.retired ||

@@ -56,7 +56,8 @@ import type { Theme } from './theme'
 import { ballHeart, buildToys } from './toys'
 import { poolAt } from './land'
 import { buildWater } from './water'
-import { fineOf, reachOf, Scenery } from './scenery'
+import { Scenery } from './scenery'
+import { fineOf, reachOf } from './tiles'
 import { clock, dropGrain, sceneryMaterial, SPARE } from './world'
 import { Clones } from './clones'
 
@@ -148,6 +149,8 @@ export class GpWorld {
   protected film = blankFinishing()
   /** Whom the pane shows and how, when that is worth saying. */
   caption = ''
+  /** The same for the pane of each seat, once its driver only watches. */
+  captions: string[] = []
   /** How much of the film's work is left out to keep the game smooth. */
   trim: Trim = 0
   /** What each pane gets of it in this frame. */
@@ -659,8 +662,10 @@ export class GpWorld {
     const { env } = this
     if (!env) return
     const shot = (eye: T.PerspectiveCamera, at: Place) => this.shot(gl, eye, at)
-    if (this.sharp) env.now(gl, shot, this.station)
-    else if (this.served > 1 || !env.tick(gl, shot)) return
+    if (this.sharp) {
+      this.shadows?.refresh(gl, this.mix.dir)
+      env.now(gl, shot, this.station)
+    } else if (this.served > 1 || !env.tick(gl, shot)) return
     this.again()
   }
 
@@ -908,6 +913,16 @@ export class GpWorld {
     this.showKarts(k, cam, true)
     this.look(cam, 0, k.wrapS)
   }
+
+  /** One picture for everybody, for a TV without panes. */
+  direct(cam: T.PerspectiveCamera, aspect: number, frameMs: number) {
+    const seat = this.race?.gp?.karts[0]?.seat ?? 0
+    this.camera(seat, cam, aspect, frameMs)
+    this.caption = 'Chase'
+  }
+
+  /** Somebody who only watches would like to see another driver. */
+  another(_seat: number) {}
 
   /** For a camera placed by hand. `clear` is how far it sees, if not usual. */
   followSky(cam: T.PerspectiveCamera, clear = 0) {

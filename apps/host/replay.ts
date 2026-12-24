@@ -1,6 +1,7 @@
 import { colors } from '../../packages/contracts'
 import { pilot } from '../../packages/contracts/crew'
 import { portrait } from '../../packages/contracts/faces'
+import { blendBattle, copyBattle, secondsLeft } from '../../packages/battle'
 import { clock, HZ, LENGTH, ordered, type Race } from '../../packages/sim'
 import type { Track } from '../../packages/view'
 import './replay.css'
@@ -13,10 +14,11 @@ const playMs = 6450,
   holdMs = 1100
 
 function between(a: Race, b: Race, t: number): Race {
+  if (a.battle) return blendBattle(a, b, t)
   if (t <= 0 || a.tick === b.tick) return a
   if (t >= 1) return b
   const mix = (u: number, v: number) => u + (v - u) * t
-  const out: Race = {
+  return {
     ...a,
     tick: mix(a.tick, b.tick),
     karts: a.karts.map((k, i) => {
@@ -31,28 +33,6 @@ function between(a: Race, b: Race, t: number): Race {
       }
     }),
   }
-  if (a.arena && b.arena) {
-    const drivers = { ...a.arena.drivers }
-    for (const [i, k] of a.karts.entries()) {
-      if (k.resets !== b.karts[i].resets) continue
-      const u = drivers[k.seat],
-        v = b.arena.drivers[k.seat]
-      drivers[k.seat] = {
-        ...u,
-        x: mix(u.x, v.x),
-        z: mix(u.z, v.z),
-        yaw:
-          u.yaw +
-          Math.atan2(Math.sin(v.yaw - u.yaw), Math.cos(v.yaw - u.yaw)) * t,
-      }
-    }
-    const effects = a.arena.effects.map((e) => {
-      const next = b.arena!.effects.find((n) => n.id === e.id)
-      return next ? { ...e, x: mix(e.x, next.x), z: mix(e.z, next.z) } : e
-    })
-    out.arena = { ...a.arena, drivers, effects }
-  }
-  return out
 }
 
 function overlay() {
@@ -77,7 +57,6 @@ export class Replay {
   private clip: Race[] = []
   private result?: Race
   private end?: () => void
-  private eliminated = 0
   get ready() {
     return !!this.result && this.clip.length >= 2
   }
@@ -87,31 +66,27 @@ export class Replay {
     this.cursor = 0
     this.clip = []
     this.result = undefined
-    this.eliminated = 0
   }
   capture(r: Race) {
-    if (r.gp) return
+    if (r.gp && !r.battle) return
     if (this.result || !r.karts.length) return
-    if (r.done) this.result = structuredClone(r)
+    const { battle } = r
+    const copy = battle ? copyBattle : structuredClone<Race>
+    if (r.done) this.result = copy(r)
     // The lap continues after the winner crosses. Keep that moment intact.
-    if (!r.arena && this.clip.length) return
-    const finish = !r.arena && r.karts.some((k) => k.finish !== null)
-    const out = r.arena
-      ? r.karts.filter((k) => !r.arena!.drivers[k.seat].balloons).length
-      : 0
-    const knockout = out > this.eliminated
-    this.eliminated = out
-    if (!finish && !knockout && !r.done && r.tick % 2) return
-    const frame = this.result ?? structuredClone(r)
+    if (!battle && this.clip.length) return
+    const finish = !battle && r.karts.some((k) => k.finish !== null)
+    if (!finish && !r.done && r.tick % 2) return
+    const frame = this.result ?? copy(r)
     this.ring[this.cursor] = frame
     this.cursor = (this.cursor + 1) % capacity
-    if (finish || knockout || (r.arena && r.done && !this.clip.length)) {
+    if (finish || (battle && r.done)) {
       this.clip = this.ring
         .slice(this.cursor)
         .concat(this.ring.slice(0, this.cursor))
         .filter((s) => s.tick >= r.tick - span)
     }
-    if (r.done && r.arena && !r.arena.winners.length) this.clip = []
+    if (r.done && battle && !battle.winners.length) this.clip = []
   }
   play(track: Track) {
     if (!this.ready || this.end) return
@@ -119,10 +94,10 @@ export class Replay {
       first = frames[0],
       last = frames.at(-1)!,
       result = this.result!
-    const arena = last.arena
+    const arena = last.battle
     const leader = ordered(last)[0]
     const winners = arena
-      ? result.arena!.winners
+      ? result.battle!.winners
       : last.karts.filter((k) => k.finish === leader.finish).map((k) => k.seat)
     const subject = arena ? winners[0] : leader.seat
     const tie = winners.length > 1
@@ -208,11 +183,7 @@ export class Replay {
         })
         meter.style.transform = 'scaleX(' + progress + ')'
         if (arena) {
-          const left = Math.max(
-            0,
-            Math.ceil((state.deadline - (state.tick * 1000) / HZ) / 1000),
-          )
-          time.textContent = left + 's left'
+          time.textContent = secondsLeft(state) + 's left'
         } else {
           const focus = state.karts.find((k) => k.seat === subject)!
           time.textContent = clock(Math.min(raceTime, (tick * 1000) / HZ))
@@ -229,7 +200,7 @@ export class Replay {
           if (arena)
             time.textContent = tie
               ? 'Draw'
-              : result.arena!.drivers[subject].balloons + ' / 3 left'
+              : result.battle!.drivers[subject].balloons + ' left'
           headline.textContent = tie
             ? 'Shared victory'
             : pilot(subject).name + ' wins!'
