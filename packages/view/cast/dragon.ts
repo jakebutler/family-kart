@@ -13,6 +13,7 @@ import {
   type Tint,
   type Triple,
 } from './clay'
+import { partDetail } from '../geometry'
 import { arc, figure } from './figure'
 import { MAT } from './mats'
 import { dressArms, trunk } from './wear'
@@ -55,6 +56,10 @@ function hideOf(x: number, y: number, z: number): Tint {
   )
 }
 
+/** How finely skin between two bones is drawn, along them and across. */
+const folds = () => (partDetail() > 2 ? [0.03, 1] : [0.03, 0.3, 0.6, 0.85, 1])
+const across = () => [14, 10, 6, 4, 2][partDetail()]
+
 /** Fins of skin between three bones, for ears. */
 function fin(f: ReturnType<typeof figure>, s: number) {
   const bones: Triple[] = [
@@ -89,9 +94,9 @@ function fin(f: ReturnType<typeof figure>, s: number) {
       for (const side of [0.007, -0.007])
         web(c).loft(
           (px) => mix('#3ddc8d', LIME, rise(0.05, 0.4, px)),
-          [0.04, 0.35, 0.7, 0.94].map((u) =>
-            Array.from({ length: 9 }, (_, k): Triple => {
-              const [a, b, d] = at(u, k / 8)
+          folds().map((u) =>
+            Array.from({ length: across() + 1 }, (_, k): Triple => {
+              const [a, b, d] = at(u * 0.94, k / across())
               return [a, b, d + side]
             }),
           ),
@@ -288,8 +293,9 @@ export const dragon: Animal = (seat, wear) => {
         { steps: 20, sides: 16 },
       )
       // Plates along the top.
-      for (let i = 0; i < 9; i++) {
-        const u = 0.08 + i * 0.095
+      const n = partDetail() > 2 ? 5 : 9
+      for (let i = 0; i < n; i++) {
+        const u = 0.08 + (i * 0.76) / (n - 1)
         const [x, y, z] = place(line, u)
         const [p, q, r] = place(line, u + 0.03)
         const thick = 0.17 - u * 0.12
@@ -463,9 +469,9 @@ function wing(f: ReturnType<typeof figure>, s: number) {
               '#e2fb7a',
               rise(0.1, 0.8, Math.hypot(x - 0.2, y - 0.3)),
             ),
-          [0.02, 0.3, 0.6, 0.85, 1].map((u) =>
-            Array.from({ length: 13 }, (_, k): Triple => {
-              const v = k / 12
+          folds().map((u) =>
+            Array.from({ length: across() + 1 }, (_, k): Triple => {
+              const v = k / across()
               const sag = 1 - 0.2 * wave(v * Math.PI) * u
               return [0, 1, 2].map((j) => {
                 const end = a[j] + (b[j] - a[j]) * v
