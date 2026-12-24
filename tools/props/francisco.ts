@@ -69,6 +69,10 @@ export const PROPS: Props = {
   whisk: still(whisk),
   bus: still(bus),
   car: still(traffic(3)),
+  sedan: still(traffic(0)),
+  beetle: still(traffic(1)),
+  van: still(traffic(2)),
+  pickup: still(traffic(4)),
   freighter: still(freighter),
   junk: still(junks(1)),
   painters: still(painters(2), (o) => {

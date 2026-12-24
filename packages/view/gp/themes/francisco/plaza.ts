@@ -27,9 +27,9 @@ import {
 const LAP = JAPANTOWN.lap
 /** Stations of the drum stages, and the side that each is on. */
 export const TAIKO: readonly (readonly [s: number, lat: number])[] = [
-  [24, -17.5],
-  [46, -17.5],
-  [34, 17.5],
+  [34, -16.6],
+  [54, -17.5],
+  [22, 16.6],
 ]
 
 /** Neon tubes, music notes and a microphone as tall as a house. */
@@ -391,7 +391,9 @@ export function plaza(stage: Stage) {
     crowd(stage, s - 7, lat + Math.sign(lat) * 1, 4)
   }
   crowd(stage, 62, -14, 9)
-  crowd(stage, 10, 14.4, 7)
+  crowd(stage, 6, 13.6, 9)
+  crowd(stage, 36, 14, 8)
+  crowd(stage, 24, -18.4, 8)
   crowd(stage, 68, 14.4, 8)
   crowd(stage, LAP - 14, 14, 7)
 
