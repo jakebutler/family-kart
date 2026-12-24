@@ -1,5 +1,13 @@
 import * as T from 'three'
-import { lit, litDefines, litKey, LIT_LOOP, LIT_PARS, look } from './light'
+import {
+  lit,
+  litDefines,
+  litKey,
+  LIT_LOOP,
+  LIT_PARS,
+  look,
+  PEEP_PARS,
+} from './light'
 import { clamp, hash2, LANE_ACROSS, LANE_ALONG } from './mesh'
 import { relief, RICH_NORMAL, RICH_SHADE, RICH_TINT, RICH_VARS } from './paint'
 import { rush, type Steps } from './steps'
@@ -136,7 +144,8 @@ vec3 glowing = vec3(0.0);
 vec3 facing = vec3(0.0, 1.0, 0.0);
 #include <common>
 ${LIT_PARS}
-${WAY_PARS}`
+${WAY_PARS}
+${PEEP_PARS}`
 
 const TINT = `
 #include <color_fragment>
@@ -234,6 +243,12 @@ if (uRain * roadness > 0.0) {
 }
 #include <opaque_fragment>`
 
+const PEEP = `
+#include <clipping_planes_fragment>
+#ifdef PEEP
+peep(vPlace, normalize(vFacing).y);
+#endif`
+
 /** One lambert material for all scenery. Vertex data says what it looks like. */
 export function sceneryMaterial(both = false) {
   clock.uNoise.value ??= rush(grain())
@@ -253,6 +268,7 @@ export function sceneryMaterial(both = false) {
       .replace('#include <fog_vertex>', ROUND_FOG)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', fine ? FRAGMENT + RICH_VARS : FRAGMENT)
+      .replace('#include <clipping_planes_fragment>', PEEP)
       .replace('#include <color_fragment>', fine ? RICH_TINT : TINT)
       .replace('#include <emissivemap_fragment>', LIGHT)
     shader.fragmentShader = fine

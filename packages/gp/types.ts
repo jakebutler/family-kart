@@ -443,7 +443,16 @@ export type GpMode =
   | 'swim'
   | 'rail'
 export type GpItemId =
-  'peel' | 'seeker' | 'mushroom' | 'bubble' | 'horn' | 'jay' | 'star' | 'salmon'
+  | 'peel'
+  | 'seeker'
+  | 'mushroom'
+  | 'bubble'
+  | 'horn'
+  | 'jay'
+  | 'star'
+  | 'salmon'
+  // Only in balloon battles: rolls on and bounces off walls.
+  | 'bouncer'
 export type GpClass = 'picnic' | 'rally' | 'gp' | 'dash'
 export type GpFlow = 'flyover' | 'sting' | 'countdown' | 'race' | 'finish'
 
@@ -569,7 +578,7 @@ export type GpStats = {
 
 export type GpProjectile = {
   id: number
-  kind: 'seeker' | 'jay' | 'peel'
+  kind: 'seeker' | 'jay' | 'peel' | 'bouncer'
   owner: number
   x: number
   y: number
@@ -670,6 +679,20 @@ export type GpEventKind =
   | 'wide'
   | 'struck'
   | 'stunt'
+  // Balloon battles. packages/battle/types.ts says what `a` and `b` are.
+  | 'balloon'
+  | 'out'
+  | 'steal'
+  | 'portal'
+  | 'flap'
+  | 'slide'
+  | 'paw'
+  | 'jojo'
+  | 'shake'
+  | 'sudden'
+  | 'dark'
+  | 'ricochet'
+  | 'spring'
   | 'enter'
   | 'exit'
   | 'clank'
@@ -1058,8 +1081,9 @@ export const GP_ITEMS = [
   'jay',
   'star',
   'salmon',
+  'bouncer',
 ] as const
-export const GP_PROJ_KINDS = ['seeker', 'jay', 'peel'] as const
+export const GP_PROJ_KINDS = ['seeker', 'jay', 'peel', 'bouncer'] as const
 export const GP_EVENT_KINDS = [
   'hop',
   'land',
@@ -1112,6 +1136,19 @@ export const GP_EVENT_KINDS = [
   'wide',
   'struck',
   'stunt',
+  'balloon',
+  'out',
+  'steal',
+  'portal',
+  'flap',
+  'slide',
+  'paw',
+  'jojo',
+  'shake',
+  'sudden',
+  'dark',
+  'ricochet',
+  'spring',
   'enter',
   'exit',
   'clank',

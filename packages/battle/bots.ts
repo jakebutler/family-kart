@@ -1,0 +1,487 @@
+import type { Input } from '../contracts'
+import { gpSample } from '../gp/hash'
+import { BOOST_MUSHROOM, fwdX, fwdZ, HZ, speedXZ, wrapPi } from '../gp/physics'
+import type { GpKart, GpProjectile } from '../gp/types'
+import type { Race } from '../sim'
+import { DARK_WARN } from './drive'
+import { PAW_HIT, PAW_WARN, standing } from './engine'
+import { HELD, HORN } from './items'
+import {
+  flood,
+  navOf,
+  near,
+  newFlood,
+  pathTo,
+  type Flood,
+  type Nav,
+} from './nav'
+import { arenaOf } from './session'
+import { sight, spaceOf, type Space } from './space'
+import type { BattleState } from './types'
+
+export type BattleSkill = 'easy' | 'normal' | 'hard'
+
+/** How good they are. Nobody cheats: all differ only in these. */
+const SKILL = {
+  easy: { pace: 0.8, think: 34, wait: 130, aim: 0.24, spare: 13, eager: 0.45 },
+  normal: { pace: 0.93, think: 24, wait: 60, aim: 0.13, spare: 6, eager: 0.8 },
+  hard: { pace: 1, think: 16, wait: 20, aim: 0.06, spare: 0, eager: 1.1 },
+}
+
+type Brain = {
+  flood: Flood
+  extra: Float32Array
+  path: number[]
+  /** Seat that it is after, or -1. */
+  foe: number
+  /** Next time to think again. */
+  next: number
+  /** When it got what it holds now, and what that was. */
+  since: number
+  held: string | null
+  trips: number
+  swat: number
+  /** Where it was a while ago, to notice that it gets nowhere. */
+  x: number
+  z: number
+  check: number
+  roam: number
+  use: boolean
+}
+
+const brains = new WeakMap<BattleState, Brain[]>()
+
+function brainOf(st: BattleState, seat: number, nav: Nav) {
+  let list = brains.get(st)
+  if (!list) brains.set(st, (list = []))
+  return (list[seat] ??= {
+    flood: newFlood(nav),
+    extra: new Float32Array(nav.n),
+    path: [],
+    foe: -1,
+    next: 0,
+    since: 0,
+    held: null,
+    trips: 0,
+    swat: -1,
+    x: 0,
+    z: 0,
+    check: 0,
+    roam: 0,
+    use: false,
+  })
+}
+
+/** Everywhere that a clever driver keeps away from, and by how much. */
+function dangers(
+  s: Space,
+  race: Race,
+  me: GpKart,
+  nav: Nav,
+  out: Float32Array,
+) {
+  const st = race.battle!
+  const gp = race.gp!
+  out.fill(0)
+  const mark = (
+    x: number,
+    z: number,
+    room: number,
+    r: number,
+    cost: number,
+  ) => {
+    for (let i = 0; i < nav.n; i++) {
+      const dx = nav.x[i] - x
+      const dz = nav.z[i] - z
+      if (nav.room[i] === room && dx * dx + dz * dz < r * r) out[i] += cost
+    }
+  }
+  for (const p of gp.projectiles)
+    if (p.live && p.kind === 'peel') mark(p.x, p.z, p.i ?? 0, 2.6, 9)
+  for (const o of gp.karts)
+    if (o !== me && o.starTicks > 30 && standing(race, o.seat))
+      mark(o.x, o.z, st.drivers[o.seat].room, 9, 12)
+  const { cat } = st
+  if (cat.swat >= 0 && cat.t < PAW_WARN + PAW_HIT) {
+    const w = s.def.swats[cat.swat]
+    mark(w.x, w.z, 0, w.r + 1.4, 14)
+  }
+  if (st.sudden < 0) return
+  const { sudden } = s.def
+  for (let i = 0; i < nav.n; i++)
+    if (
+      sudden.kind === 'close'
+        ? Math.hypot(nav.x[i] - sudden.x, nav.z[i] - sudden.z) > st.ring - 3
+        : st.dark[nav.room[i]] > 0
+    )
+      out[i] += 14
+}
+
+const inDanger = (s: Space, st: BattleState, nav: Nav, i: number) => {
+  if (st.sudden < 0) return false
+  const { sudden } = s.def
+  return sudden.kind === 'close'
+    ? Math.hypot(nav.x[i] - sudden.x, nav.z[i] - sudden.z) > st.ring - 3
+    : st.dark[nav.room[i]] > 0
+}
+
+function plan(
+  s: Space,
+  race: Race,
+  k: GpKart,
+  b: Brain,
+  skill: BattleSkill,
+  nav: Nav,
+) {
+  const st = race.battle!
+  const gp = race.gp!
+  const me = st.drivers[k.seat]
+  const tick = race.tick
+  const { spare, eager } = SKILL[skill]
+  const rnd = (n: number) => gpSample(race.seed, k.seat, tick * 13 + n)
+  const start = near(nav, k.x, k.y, k.z, me.room, st.pattern)
+  dangers(s, race, k, nav, b.extra)
+  flood(nav, b.flood, start, st.pattern, b.extra, (i) => {
+    const to = s.def.portals[s.def.portals[i].to].room
+    return st.dark[to] >= DARK_WARN - 90
+  })
+  const { dist } = b.flood
+  let goal = -1
+  let best = -1e9
+  const offer = (i: number, value: number, foe = -1) => {
+    if (i < 0 || dist[i] === Infinity) return
+    const v = value - (inDanger(s, st, nav, i) ? 80 : 0)
+    if (v <= best) return
+    best = v
+    goal = i
+    b.foe = foe
+  }
+  const armed = !!k.item && k.rouletteTicks <= 0
+  const hot = k.starTicks > 40 || k.boostSrc === BOOST_MUSHROOM
+  if (!k.item)
+    s.def.boxes.forEach((p, i) => {
+      const n = near(nav, p.x, p.y, p.z, roomOf(s, p.x, p.z), st.pattern)
+      if (n < 0 || gp.boxes[i].cool > dist[n] * 5) return
+      // Leave it to somebody who is nearer.
+      let taken = 0
+      for (const o of gp.karts)
+        if (o !== k && !o.item && standing(race, o.seat))
+          if (Math.hypot(o.x - p.x, o.z - p.z) < 5) taken = 12
+      offer(n, 52 - dist[n] - taken)
+    })
+  for (const o of gp.karts) {
+    if (o === k || !standing(race, o.seat)) continue
+    const d = st.drivers[o.seat]
+    const n = near(
+      nav,
+      o.x + o.vx * 0.5,
+      o.y,
+      o.z + o.vz * 0.5,
+      d.room,
+      st.pattern,
+    )
+    if (n < 0) continue
+    // Give whoever has just been hit a break, and spread the trouble.
+    const last = st.hits.reduce(
+      (t, h) => (h.seat === o.seat ? h.tick : t),
+      -9999,
+    )
+    const human = !race.cpu?.includes(o.seat)
+    if (human && tick - last < spare * HZ) continue
+    let value = (hot ? 74 : armed ? 46 * eager : 8) - dist[n] * 0.8
+    value += (3 - Math.min(3, d.balloons)) * 3
+    if (me.lastFoe === o.seat) value += 5 * eager
+    if (o.invulnTicks > 40) value -= 14
+    if (o.starTicks > 40) value -= 90
+    if (b.foe === o.seat) value += 6
+    offer(n, value, o.seat)
+    // With the last balloon and nothing in hand, make off.
+    const scary =
+      o.starTicks > 40 ||
+      (me.balloons === 1 && !k.item && !!o.item && skill !== 'easy')
+    if (scary && dist[n] < 26 && !hot) {
+      let far = -1
+      let most = -1e9
+      for (let t = 0; t < 14; t++) {
+        const i = Math.floor(rnd(40 + t) * nav.n)
+        if (dist[i] === Infinity || dist[i] > 60) continue
+        const gap =
+          Math.hypot(nav.x[i] - o.x, nav.z[i] - o.z) +
+          (nav.room[i] === d.room ? 0 : 45)
+        if (gap - dist[i] * 0.4 > most) {
+          most = gap - dist[i] * 0.4
+          far = i
+        }
+      }
+      offer(far, 60)
+    }
+  }
+  if (best < 12) {
+    // Nothing better to do: go and see what is round some corner.
+    if (
+      b.roam < 0 ||
+      dist[b.roam] < 5 ||
+      dist[b.roam] === Infinity ||
+      rnd(3) < 0.1
+    )
+      b.roam = Math.floor(rnd(5) * nav.n)
+    offer(b.roam, 12)
+  }
+  pathTo(b.flood, goal, b.path)
+}
+
+const roomOf = (s: Space, x: number, z: number) => {
+  const { rooms } = s.def
+  if (rooms.length === 1) return 0
+  let best = 0
+  for (let i = 1; i < rooms.length; i++)
+    if (
+      Math.hypot(rooms[i].x - x, rooms[i].z - z) <
+      Math.hypot(rooms[best].x - x, rooms[best].z - z)
+    )
+      best = i
+  return best
+}
+
+const aim = { x: 0, z: 0 }
+
+/** The furthest point of the way ahead that it can simply drive to. */
+function lookAhead(s: Space, race: Race, k: GpKart, b: Brain, nav: Nav) {
+  const st = race.battle!
+  const room = st.drivers[k.seat].room
+  const { path } = b
+  // Drop what lies behind.
+  let from = 0
+  let gap = Infinity
+  for (let i = 0; i < Math.min(8, path.length); i++) {
+    if (nav.room[path[i]] !== room) break
+    const d =
+      Math.hypot(nav.x[path[i]] - k.x, nav.z[path[i]] - k.z) +
+      Math.abs(nav.y[path[i]] - k.y) * 2
+    if (d < gap) {
+      gap = d
+      from = i
+    }
+  }
+  if (from > 0) path.splice(0, from)
+  if (!path.length) return false
+  aim.x = nav.x[path[0]]
+  aim.z = nav.z[path[0]]
+  for (let i = 0; i < Math.min(12, path.length); i++) {
+    const j = path[i]
+    const via = b.flood.via[j]
+    if (via >= 0) {
+      // Right through the middle of the portal, and beyond.
+      const p = s.def.portals[via]
+      const off = (k.x - p.x) * Math.sin(p.yaw) - (k.z - p.z) * Math.cos(p.yaw)
+      const deep = off > 5 ? -0.5 : 3
+      aim.x = p.x - Math.sin(p.yaw) * deep
+      aim.z = p.z + Math.cos(p.yaw) * deep
+      return true
+    }
+    if (nav.room[j] !== room) break
+    if (i > 1 && nav.y[j] < k.y - 1.2) {
+      aim.x = nav.x[j]
+      aim.z = nav.z[j]
+      break
+    }
+    const y = Math.max(k.y, nav.y[j]) + 0.62
+    if (
+      i > 1 &&
+      sight(s, room, k.x, y, k.z, nav.x[j], y, nav.z[j], 1.05, false) < 1
+    )
+      break
+    aim.x = nav.x[j]
+    aim.z = nav.z[j]
+  }
+  return true
+}
+
+/** A shell on its way to this kart, and how far off it is. */
+function incoming(race: Race, k: GpKart) {
+  let gap = Infinity
+  for (const p of race.gp!.projectiles as GpProjectile[]) {
+    if (!p.live || p.kind === 'peel' || p.bounce === HELD) continue
+    if (p.owner === k.seat && p.age < 40) continue
+    if (p.i !== race.battle!.drivers[k.seat].room) continue
+    const dx = k.x - p.x
+    const dz = k.z - p.z
+    const d = Math.hypot(dx, dz)
+    if (d > 16 || (p.vx * dx + p.vz * dz) / (d || 1) < 8) continue
+    gap = Math.min(gap, d)
+  }
+  return gap
+}
+
+/** Should it use what it holds now? 0 no, 1 yes, 2 yes, behind it. */
+function decide(
+  s: Space,
+  race: Race,
+  k: GpKart,
+  b: Brain,
+  skill: BattleSkill,
+): 0 | 1 | 2 {
+  const st = race.battle!
+  const tick = race.tick
+  const { wait, aim: slack, spare } = SKILL[skill]
+  const { item } = k
+  if (!item || k.rouletteTicks > 0) return 0
+  if (b.held !== item) {
+    b.held = item
+    b.since = tick
+  }
+  const ready = tick - b.since
+  const shell = incoming(race, k)
+  if (skill !== 'easy' && shell < 9)
+    if (item === 'horn' || item === 'bubble') return 1
+  if (ready < wait * (0.6 + 0.8 * gpSample(race.seed, k.seat, b.since)))
+    return 0
+  const me = st.drivers[k.seat]
+  // A steady error for each item: sometimes off, never twice the same.
+  const off = (gpSample(race.seed, k.seat, b.since + 5) - 0.5) * 2 * slack
+  let answer: 0 | 1 | 2 = 0
+  for (const o of race.gp!.karts) {
+    const d = st.drivers[o.seat]
+    if (o === k || !standing(race, o.seat) || o.starTicks > 0) continue
+    const human = !race.cpu?.includes(o.seat)
+    const last = st.hits.reduce(
+      (t, h) => (h.seat === o.seat ? h.tick : t),
+      -9999,
+    )
+    if (human && tick - last < spare * HZ) continue
+    const dx = o.x - k.x
+    const dz = o.z - k.z
+    const far = Math.hypot(dx, dz)
+    if (d.room !== me.room || Math.abs(o.y - k.y) > 1.5) {
+      if (item === 'seeker' && ready > 200 && b.foe === o.seat) answer = 1
+      continue
+    }
+    const seen =
+      far < 34 &&
+      sight(s, me.room, k.x, k.y + 0.8, k.z, o.x, o.y + 0.8, o.z, 0, true) >= 1
+    if (item === 'horn') {
+      if (seen && far < HORN - 1 && o.invulnTicks < 10) return 1
+      continue
+    }
+    if (item === 'star') {
+      if (far < 22) return 1
+      continue
+    }
+    if (!seen || o.invulnTicks > 45) {
+      if (item === 'seeker' && ready > 130 && far < 30) answer = 1
+      continue
+    }
+    // Aim at where it will be.
+    const t = far / 19
+    const want = Math.atan2(dx + o.vx * t, -(dz + o.vz * t))
+    const err = Math.abs(wrapPi(want - k.yaw + off))
+    if (item === 'peel') {
+      const behind = Math.abs(wrapPi(want - k.yaw)) > 2.5
+      if (behind && far < 15) return 1
+    } else if (item === 'mushroom') {
+      if (far > 3 && far < 12 && err < 0.2 + 0.6 / far) return 1
+    } else if (item === 'seeker') {
+      if (far < 30 && err < 1) return 1
+    } else if (item === 'bouncer') {
+      if (err < slack + 1.2 / far) return 1
+      if (Math.abs(wrapPi(want - k.yaw + Math.PI + off)) < 0.12 && far < 14)
+        return 2
+    }
+  }
+  if (answer) return answer
+  if (item === 'bubble') return me.balloons === 1 || ready > 200 ? 1 : 0
+  if (item === 'peel') return ready > 420 ? 1 : 0
+  if (item === 'star') return ready > 500 ? 1 : 0
+  // A bank shot round the corner that somebody is behind.
+  if (item === 'bouncer' && skill !== 'easy' && b.foe >= 0)
+    return ready > 260 && gpSample(race.seed, k.seat, tick) < 0.02 ? 1 : 0
+  return 0
+}
+
+/** Drives a kart that nobody holds a phone for. */
+export function battleBot(race: Race, seat: number, skill: BattleSkill): Input {
+  const st = race.battle
+  const gp = race.gp
+  const k = gp?.karts.find((o) => o.seat === seat)
+  if (!st || !gp || !k || !standing(race, seat))
+    return { steer: 0, brake: false }
+  if (gp.flow === 'countdown') {
+    // Off the line at the right moment, more or less.
+    const at = { easy: 95, normal: 66, hard: 62 }[skill]
+    const late = Math.round(gpSample(race.seed, seat, 3) * 14)
+    return { steer: 0, brake: false, gas: gp.countdownTick >= at + late }
+  }
+  const s = spaceOf(arenaOf(st.arena))
+  const nav = navOf(s.def)
+  const b = brainOf(st, seat, nav)
+  const me = st.drivers[seat]
+  const tick = race.tick
+  const { pace, think } = SKILL[skill]
+  const news =
+    b.trips !== me.trips || (b.swat !== st.cat.swat && skill !== 'easy')
+  if (tick >= b.next || news || !b.path.length) {
+    b.trips = me.trips
+    b.swat = st.cat.swat
+    b.next = tick + think + ((tick + seat * 5) % 4)
+    plan(s, race, k, b, skill, nav)
+  }
+  if (tick >= b.check) {
+    // Going nowhere: think of something else.
+    if (Math.hypot(k.x - b.x, k.z - b.z) < 2) b.roam = -1
+    b.x = k.x
+    b.z = k.z
+    b.check = tick + 90
+  }
+
+  const v = speedXZ(k)
+  const some = lookAhead(s, race, k, b, nav)
+  let tx = some ? aim.x : k.x + fwdX(k.yaw) * 5
+  let tz = some ? aim.z : k.z + fwdZ(k.yaw) * 5
+  const foe = b.foe >= 0 ? gp.karts.find((o) => o.seat === b.foe) : undefined
+  if (foe && standing(race, foe.seat)) {
+    const d = st.drivers[foe.seat]
+    const far = Math.hypot(foe.x - k.x, foe.z - k.z)
+    if (
+      d.room === me.room &&
+      far < 20 &&
+      Math.abs(foe.y - k.y) < 1.2 &&
+      sight(
+        s,
+        me.room,
+        k.x,
+        k.y + 0.7,
+        k.z,
+        foe.x,
+        foe.y + 0.7,
+        foe.z,
+        0.8,
+        false,
+      ) >= 1
+    ) {
+      const t = Math.min(0.7, far / 22)
+      tx = foe.x + foe.vx * t
+      tz = foe.z + foe.vz * t
+    }
+  }
+  const want = Math.atan2(tx - k.x, -(tz - k.z))
+  // Those who are less good wander a little.
+  const sway =
+    (1 - pace) * 0.55 * Math.sin(tick * 0.045 + seat * 2.1 + race.seed)
+  const err = wrapPi(want - k.yaw + sway)
+  const steer = Math.max(-1, Math.min(1, err * 2.3))
+  const bend = Math.abs(err)
+  const close = Math.hypot(tx - k.x, tz - k.z)
+  const top = k.stats.speed * pace
+  const slow = bend > 1.15 && v > 6.5 && close < 14
+  const use = decide(s, race, k, b, skill)
+  // The button has to come up before it can be pressed again.
+  const press = use > 0 && !b.use
+  b.use = press
+  return {
+    steer,
+    brake: slow || (use === 2 && press),
+    gas: !slow && (v < top || k.boostTicks > 0),
+    use: press,
+    autoGas: false,
+  }
+}

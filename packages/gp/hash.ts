@@ -55,6 +55,7 @@ const ITEMS: readonly GpItemId[] = [
   'jay',
   'star',
   'salmon',
+  'bouncer',
 ]
 const FLOWS: readonly GpFlow[] = [
   'flyover',
@@ -63,7 +64,12 @@ const FLOWS: readonly GpFlow[] = [
   'race',
   'finish',
 ]
-const PROJ: readonly GpProjectile['kind'][] = ['seeker', 'jay', 'peel']
+const PROJ: readonly GpProjectile['kind'][] = [
+  'seeker',
+  'jay',
+  'peel',
+  'bouncer',
+]
 const CLASSES: readonly GpClass[] = ['picnic', 'rally', 'gp', 'dash']
 
 let buf = new Int32Array(512)
