@@ -10,6 +10,11 @@ import {
   standOf,
   wall,
 } from '../../packages/view/battle/looks/fort/boxes'
+import {
+  carton,
+  pawHole,
+  TOPS,
+} from '../../packages/view/battle/looks/fort/clutter'
 import { CORNERS } from '../../packages/view/battle/looks/fort/corners'
 import { LANDMARKS } from '../../packages/view/battle/looks/fort/landmarks'
 import type { Block } from '../../packages/battle'
@@ -48,6 +53,19 @@ const marks = Object.fromEntries(
 export const PROPS: Record<string, (b: Bag, far: boolean) => void> = {
   ...walls,
   ...marks,
+  ...Object.fromEntries(
+    [0, 1, 2, 3].map((i) => [
+      'carton' + i,
+      (b: Bag, far: boolean) => carton(b, far, 5, 2, 3.4, i, CORNERS[i]),
+    ]),
+  ),
+  ...Object.fromEntries(
+    TOPS.map((draw, i) => [
+      'top' + i,
+      (b: Bag, far: boolean) => draw(b, far, i + 1, CORNERS[i % 4]),
+    ]),
+  ),
+  hole: (b, far) => pawHole(b, far, 1.25, 3),
   crate: (b, far) => crate(b, far, 4, 2.4, 3, { seed: 3 }),
   open: (b, far) => crate(b, far, 4, 2.4, 3, { seed: 4, open: true }),
   gift: (b, far) => gift(b, far, 5, 2.6, 3, 3, CORNERS[1]),

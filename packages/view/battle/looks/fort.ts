@@ -14,6 +14,7 @@ import { SKIES } from '../../gp/skies'
 import type { ArenaLook, Site } from '../site'
 import { castOf, flaps, type Mover, mover, warned } from '../stock'
 import { joint } from '../../gp/rig'
+import { air, alarmOf } from './fort/air'
 import {
   boards,
   canopy,
@@ -164,11 +165,10 @@ function* build(site: Site): Generator<string, void> {
           else wall(b, far, stand, w, blk.y1, l, seed, c)
       }
     })
-    if (++n % 8 === 0) yield 'box ' + n
+    if (++n % 2 === 0) yield 'box ' + n
   }
   yield 'boxes'
-  dress(site, still)
-  yield 'dress'
+  yield* dress(site, still)
   yield* rim(site)
   for (const s of def.swats) {
     // The hole is where the way from the kart to her meets something solid.
@@ -394,7 +394,10 @@ function tunnel(b: Bag, def: ArenaDef, blk: Block, seed: number) {
 }
 
 /** Lights, papers and chains on everything that stands in a corridor. */
-function dress(site: Site, still: readonly [Block, number, number][]) {
+function* dress(
+  site: Site,
+  still: readonly [Block, number, number][],
+): Generator<string, void> {
   const { def, lamps, signs } = site
   let paper = 0
   const pictures = ['racer', 'plan', 'family', 'queen', 'sleigh']
@@ -407,7 +410,8 @@ function dress(site: Site, still: readonly [Block, number, number][]) {
   ]
   // Every fifth of them, over and over, so that kinds are well mixed.
   const next = () => keys[(paper++ * 7) % keys.length]
-  for (const [blk, i] of still) {
+  for (const [n, [blk, i]] of still.entries()) {
+    if (n % 3 === 2) yield 'dress ' + n
     if (!['wall', 'diag', 'stack', 'carton'].includes(blk.look)) continue
     if (slope(blk)) continue
     const c = cornerAt(blk.x, blk.z)
@@ -543,8 +547,9 @@ function* rim(site: Site): Generator<string, void> {
       if (Math.abs(sx) < room.hx - 1 || Math.abs(sz) < room.hz - 1)
         stick(signs, keys[seed % keys.length], sx, 1.65, sz, yaw, 1.05)
       x += w
+      if (seed % 2) yield 'rim ' + seed
     }
-    yield 'rim ' + side
+    yield 'rim'
   }
 }
 
@@ -644,15 +649,18 @@ function* around(site: Site, plot: Plot): Generator<string, void> {
   both((b, far) => supper(b, far, against(b, r, 'north', -34, 14)))
   yield 'sofa'
   both((b, far) => pictures(b, far, signs, r))
+  yield 'pictures'
   both((b, far) => swags(b, far, r))
+  yield 'swags'
   both((b, far) => canopy(b, far, 15, 11, 19, r.high))
   yield 'canopy'
-  for (const c of CORNERS)
+  for (const c of CORNERS) {
     both((b, far) => {
       const [x, z] = [c.sx * (room.hx + 12), c.sz * (room.hz + 11)]
       LANDMARKS[c.key](b, far, standOf(b, { x, z, yaw: Math.atan2(x, -z) }), c)
     })
-  yield 'landmarks'
+    yield c.key
+  }
   const heaps: [number, number][] = [
     [r.X * 0.52 - 14, -r.Z + 30],
     [r.X * 0.52 + 15, -r.Z + 32],
@@ -855,6 +863,7 @@ function sliders(site: Site, phone: boolean): Mover[] {
           0,
         )
         const alarm = warn > 0 || goes
+        Object.assign(alarmOf(site), { warn, goes })
         const flash = alarm && Math.sin(t * 17) > -0.35
         part(o, 'on').visible = flash
         part(o, 'off').visible = !flash
@@ -998,6 +1007,7 @@ export const FORT_LOOK: ArenaLook = {
   ],
   build,
   around,
+  fx: air,
   cast(site, phone) {
     const { cat } = site.def
     let hit = 0

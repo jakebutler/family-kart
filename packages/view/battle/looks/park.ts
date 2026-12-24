@@ -95,7 +95,7 @@ function* build(site: Site): Generator<string, void> {
       draw(b, far, blk, (blk.style ?? i) + 1)
       b.kind = KIND.plain
     })
-    if (++n % 4 === 0) yield 'piece ' + n
+    if (++n % 2 === 0) yield 'piece ' + n
   }
   site.both(0, (b, far) => wall(b, far, room))
   yield 'wall'
