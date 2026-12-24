@@ -273,7 +273,15 @@ export class GpWorld {
       const { solid } = this.scenery
       yield 'effects'
       this.grass = yield* patiently(
-        (run) => new Grass(solid, track, plot.turf, film.grass, run),
+        (run) =>
+          new Grass(
+            solid,
+            track,
+            plot.turf,
+            film.grass,
+            run,
+            this.scenery.wards,
+          ),
       )
       this.scene.add(this.grass.mesh)
       const floor = new T.Box2()
@@ -450,7 +458,15 @@ export class GpWorld {
       (k, out) => ballHeart(this.track, k, out),
       this.decals,
     )
-    this.pickups.update(t, gp.boxes, gp.coins, gp.karts, loose, this.decals)
+    this.pickups.update(
+      t,
+      gp.boxes,
+      gp.coins,
+      gp.karts,
+      loose,
+      this.decals,
+      lap,
+    )
     this.fx.update(
       gp.karts,
       loose,
@@ -669,7 +685,7 @@ export class GpWorld {
     this.scenery.view(cam, horizon, reach, room)
     this.clones.view(cam, this.frustum, horizon, pane, this.split, room)
     if (this.grass && !this.under)
-      this.grass.view(cam, this.frustum, pane, this.share?.grass)
+      this.grass.view(cam, this.frustum, pane, this.share?.grass, room)
     else if (this.grass) this.grass.mesh.visible = false
     this.festive?.view(cam, horizon, reach, room)
     this.water.view(cam, far, this.under ? 1 : 0)

@@ -30,7 +30,7 @@ import { portrait } from '../../packages/contracts/faces'
 import { crew as cast, driverOf } from '../../packages/contracts/crew'
 import { season } from '../../packages/contracts/holiday'
 import { casting } from './crew'
-import { paintGrid } from './crew-grid'
+import { paintGrid, photos } from './crew-grid'
 import { bootHoliday } from './holiday'
 import { names } from '../../packages/contracts'
 import { showAwards, celebrate } from './awards'
@@ -177,7 +177,7 @@ let settings = options(query),
 let trial: Trial | undefined
 /** The Grand Prix Cup and the show between its races. */
 const tour = new TourHost()
-const show = new TourShow((name) => play(name))
+const show = new TourShow((name, how) => play(name, undefined, how))
 /** Which arena comes next, and the slow motion at the end of a battle. */
 const battles = new BattleShow()
 /** Counts for the awards of the current Grand Prix race. */
@@ -927,6 +927,7 @@ function cupStatus(seat: number): Status['cup'] {
   }
 }
 function fresh(p: Phase) {
+  if (p !== 'results') endParty()
   phase = p
   epoch++
   onGrid = false
@@ -1388,6 +1389,7 @@ async function begin(isDemo: boolean) {
     await paper.cover(invitation())
     el('shade').hidden = true
     el('confetti')?.remove()
+    endParty()
     front.rest()
     await buildTrack()
     const now = performance.now()
@@ -1792,7 +1794,7 @@ function crew() {
   if (open && everyone && phones.length) later('next', startNext, 1400)
   else clearTimeout(showTimer)
 }
-function podium() {
+async function podium() {
   clearTimeout(showTimer)
   for (const s of tour.table)
     resultBySeat.set(
@@ -1802,10 +1804,27 @@ function podium() {
       ],
     )
   broadcast()
-  void show.podium(tour, whoDrove, tour.awards, [
-    { label: 'Finish', run: () => void endTour(false) },
-    { label: 'Another cup', run: () => void endTour(true) },
-  ])
+  // The cup is handed over at home, under the tree.
+  await paper.cover({
+    place: tour.name,
+    title: 'And the cup goes to…',
+    trick: 'Everybody gets a prize',
+    picture: stripPicture(tour.keys),
+  })
+  const gala = front.gala(
+    tour.table.map(({ seat, place }) => ({ seat, place })),
+  )
+  void show.podium(
+    tour,
+    whoDrove,
+    tour.awards,
+    [
+      { label: 'Another cup', run: () => void endTour(true) },
+      { label: 'Finish', run: () => void endTour(false) },
+    ],
+    gala,
+    paper.tear(1700),
+  )
 }
 async function endTour(again: boolean) {
   await goHome(async () => {
@@ -1815,6 +1834,26 @@ async function endTour(again: boolean) {
     await applySettings({ ...settings, route, key: route[0] }, director)
   })
   if (again) showSetup(settings)
+}
+/** Ends the party in the room under the tree, if there is one. */
+let endParty = () => {}
+/** After every race the drivers meet on the steps, beside the table. */
+async function party(order: number[]) {
+  await new Promise((done) => setTimeout(done, 1500))
+  if (phase !== 'results' || show.open || !front.ready) return
+  await sweep(() => {
+    if (phase !== 'results') return
+    const gala = front.gala(
+      order.map((seat, i) => ({ seat, place: i + 1 })),
+      { alone: true, lean: -0.19 },
+    )
+    document.body.classList.add('party')
+    endParty = () => {
+      endParty = () => {}
+      document.body.classList.remove('party')
+      gala?.end()
+    }
+  })
 }
 function results() {
   if (phase === 'results') return
@@ -1966,6 +2005,7 @@ function results() {
   }
   if (trip) btn('tripReview').onclick = () => openTrip(passport)
   if (winners.length) celebrate()
+  if (!lapRecord) void party(list.map((k) => k.seat))
 }
 
 /** Once more, and on to another arena for those who like surprises. */
@@ -2161,9 +2201,9 @@ function tick(quiet = false) {
     if (race.battle) battleNotes(race)
     else gpNotes(race)
     if (race.gp.events.some((e) => e.kind === 'finalLap'))
-      gpBanner('FINAL LAP', 1600)
+      gpBanner('Final lap!', 1900)
     else if (race.gp.events.some((e) => e.kind === 'lap'))
-      gpBanner('LAP ' + (race.gp.leaderLap || 2), 1200)
+      gpBanner('Lap ' + (race.gp.leaderLap || 2), 1300)
   }
   trial?.update(race)
   replay.capture(race)
@@ -2668,6 +2708,7 @@ async function boot() {
   loaded = true
   lobby()
   void paper.tear(1100)
+  void front.built.then(() => setTimeout(photos, 2500))
   unlockSound()
   soundTip()
   bindGpTune(
@@ -2687,7 +2728,7 @@ async function boot() {
     /** The computer takes the wheel, or gives it back. */
     drive: (on: boolean) => (autopilot = on),
   }
-  if (tour.finished && grand()) podium()
+  if (tour.finished && grand()) void podium()
   requestAnimationFrame(frame)
 }
 boot().catch((err) => {

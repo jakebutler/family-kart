@@ -190,6 +190,8 @@ const TINT = `
       + dot(texture2D(uNoise, q * 0.31), pick) * 0.35;
     diffuseColor.rgb *= 1.0 + (g - 0.5) * dot(depth, pick);
     roadness = pick.x * step(0.55, side.y);
+    if (pick.y > 0.5 && vFx.x <= 0.0)
+      diffuseColor.rgb = turfed(diffuseColor.rgb, texture2D(uNoise, vPlace.xz * 0.0085).g, texture2D(uNoise, vPlace.xz * 0.037 + 0.3).g);
   }
   if (vLane.y > 4.0 && side.y > 0.55) {
     float s = mod(vLane.y - 8.0, 1600.0);

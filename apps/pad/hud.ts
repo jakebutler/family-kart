@@ -88,7 +88,7 @@ export function racingStatus(
       : places[data.position - 1]
   // Laps say more than a percentage when there are laps to count.
   const label = state.gp
-    ? 'LAP ' + state.gp.lap + '/' + state.gp.laps
+    ? 'Lap ' + state.gp.lap + '/' + state.gp.laps
     : (state.mode === 'cup' ? 'R' + (state.heat || 1) + ' · ' : '') +
       data.percent +
       '%'
@@ -141,7 +141,7 @@ export function statusHud(state: Status, connected: boolean) {
   if (connected && !result && phase === 'race' && state.driving && !battle)
     racingStatus(state, state.driving)
   if (state.engine === 'gp' && state.gp && connected && !result && !battle) {
-    const label = 'LAP ' + state.gp.lap + '/' + state.gp.laps
+    const label = 'Lap ' + state.gp.lap + '/' + state.gp.laps
     if (progress.textContent !== label) progress.textContent = label
     standing.hidden = false
     el('identity').classList.add('with-standing')

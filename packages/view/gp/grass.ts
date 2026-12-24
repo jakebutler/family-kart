@@ -11,6 +11,8 @@ const CELL = 10
 /** Tufts for each square metre beside the road. */
 const THICK = 6
 const MOST = 190000
+/** Keys of cells stay below this; the rooms that see one come above. */
+const WARD = 2 ** 26
 
 /** What part of the tufts still stands at this distance. */
 const SHARE = (far: string) =>
@@ -66,8 +68,8 @@ void main() {
     q = (uNearMat * vec4(spot.xyz + vec3(0.0, 0.2, 0.0), 1.0)).xyz;
     if (inside(q)) sun *= texture(uNearMap, q);
   }
-  sun = mix(1.0, sun, uCast) * (1.0 - 0.42 * smoothstep(0.5, 0.72,
-    textureLod(uNoise, spot.xz * 0.0021 + vec2(uTime * 0.0016, uTime * 0.0007), 2.0).g) * uCast);
+  sun = mix(1.0, sun, uCast) * (1.0 - 0.52 * smoothstep(0.5, 0.68,
+    textureLod(uNoise, spot.xz * 0.0034 + vec2(uTime * 0.004, uTime * 0.0017), 2.0).g) * uCast);
   if (uOpenOn > 0.5) {
     vec2 h = textureLod(uOpen, (spot.xz - uOpenBox.xy) * uOpenBox.zw, 0.0).rg - spot.y;
     float near = max(0.0, h.x - 0.12);
@@ -81,10 +83,9 @@ void main() {
   // The same drifts of dry and lush as the ground below.
   float broad = textureLod(uNoise, spot.xz * 0.0085, 0.0).g;
   float drift = textureLod(uNoise, spot.xz * 0.037 + 0.3, 0.0).g;
-  vec3 dry = mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5));
-  vec3 base = (bloom > 0.5 ? vec3(0.03, 0.2, 0.03) : hue.rgb * dry) * 0.86;
+  vec3 base = (bloom > 0.5 ? vec3(0.03, 0.2, 0.03) : turfed(hue.rgb, broad, drift)) * 0.86;
   vec3 tip = bloom > 0.5 && up > 0.5 ? hue.rgb * 1.3
-    : mix(base * (1.35 + 0.5 * fract(dice * 9.7)), uTip, bloom > 0.5 ? 0.1 : 0.16 + 0.16 * fract(dice * 23.0));
+    : mix(base * (1.3 + 0.45 * fract(dice * 9.7)), uTip, bloom > 0.5 ? 0.1 : 0.1 + 0.12 * fract(dice * 23.0));
   if (uFrost > 0.0) {
     float patchy = textureLod(uNoise, spot.xz * 0.023 + 0.2, 0.0).g * 0.6 + dice * 0.35;
     float white = frostOn(1.0, patchy);
@@ -112,7 +113,15 @@ void main() {
   #include <colorspace_fragment>
 }`
 
-type Cell = { from: number; to: number; x: number; y: number; z: number }
+type Cell = {
+  from: number
+  to: number
+  x: number
+  y: number
+  z: number
+  /** The bits of the rooms that see it. */
+  rooms: number
+}
 
 /** Blades in a tuft, each one a thin triangle with a bend. */
 function tuft(blades: number) {
@@ -151,14 +160,17 @@ export class Grass {
     /** Most tufts in one pane. */
     readonly most: number,
     run: Run = rush,
+    /** See `Scenery.wards`. */
+    wards: readonly [number, number][] = [],
   ) {
-    run(this.raise(solid, track, turf))
+    run(this.raise(solid, track, turf, wards))
   }
 
   private *raise(
     solid: T.BufferGeometry,
     track: GpTrack,
     turf: Turf,
+    wards: readonly [number, number][],
   ): Steps<void> {
     const pos = solid.getAttribute('position').array
     const col = solid.getAttribute('color').array
@@ -190,9 +202,11 @@ export class Grass {
     const C = new T.Vector3()
     const N = new T.Vector3()
     let seed = 1
+    let ward = 0
     yield 'verge'
     for (let i = 0; i < end; i += 3) {
       if (i % 60_000 === 0) yield 'grass'
+      while (ward < wards.length - 1 && i >= wards[ward][0]) ward++
       const v = list[i]
       if (fx[v * 4] > 0 || kindOf(fx[v * 4 + 2]) !== KIND.leaf) continue
       A.fromArray(pos, v * 3)
@@ -216,7 +230,9 @@ export class Grass {
         const z = A.z + B.z * u + C.z * w
         const d = beside.get(key(x, z)) ?? 99
         if (hash(s * 5.3) > 1.15 - d / 26 || turf.bare?.(x, z)) continue
-        const cell = key((x / CELL) * 4, (z / CELL) * 4)
+        const cell =
+          key((x / CELL) * 4, (z / CELL) * 4) +
+          (wards.length ? wards[ward][1] : 0) * WARD
         let home = homes.get(cell)
         if (!home) homes.set(cell, (home = []))
         home.push(spots.length / 4)
@@ -252,7 +268,7 @@ export class Grass {
     this.spots = new Float32Array(spots.length)
     this.hues = new Uint8Array(hues.length)
     let n = 0
-    for (const home of homes.values()) {
+    for (const [cell, home] of homes) {
       const from = n
       // Shuffled, so that the first few are spread over the whole cell.
       for (let i = home.length - 1; i > 0; i--) {
@@ -272,7 +288,8 @@ export class Grass {
         n++
       }
       const k = home.length
-      this.cells.push({ from, to: n, x: x / k, y: y / k, z: z / k })
+      const rooms = Math.floor(cell / WARD)
+      this.cells.push({ from, to: n, x: x / k, y: y / k, z: z / k, rooms })
     }
     this.mat = new T.ShaderMaterial({
       vertexShader: VERTEX,
@@ -327,7 +344,13 @@ export class Grass {
   }
 
   /** `share` thins the grass out where panes are small. */
-  view(cam: T.PerspectiveCamera, frustum: T.Frustum, pane: number, share = 1) {
+  view(
+    cam: T.PerspectiveCamera,
+    frustum: T.Frustum,
+    pane: number,
+    share = 1,
+    room = 0,
+  ) {
     if (!this.planted) return 0
     const geo = this.pane(pane)
     const spot = geo.getAttribute('spot') as T.InstancedBufferAttribute
@@ -335,6 +358,7 @@ export class Grass {
     const { x, y, z } = cam.position
     const near: [number, Cell][] = []
     for (const c of this.cells) {
+      if (room && !(c.rooms & room)) continue
       const d = Math.hypot(c.x - x, c.y - y, c.z - z)
       if (d > REACH + CELL * 0.6) continue
       this.sphere.center.set(c.x, c.y, c.z)

@@ -16,7 +16,7 @@ export const SHOALS = 4
 
 /** One bank: heaps of cotton, the largest in the middle. */
 function heap(b: Bag, far: boolean, p: Puff) {
-  const n = far ? 4 : 9
+  const n = far ? 4 : 7
   for (let i = 0; i < n; i++) {
     const a = i * 2.4 + p.seed
     const out = i ? 0.35 + 0.5 * Math.sqrt(i / n) : 0
@@ -29,8 +29,8 @@ function heap(b: Bag, far: boolean, p: Puff) {
       p.z + Math.sin(a) * out * p.r,
       r,
       r * 0.66,
-      far ? 9 : 16,
-      far ? 5 : 9,
+      far ? 10 : 24,
+      far ? 5 : 11,
     )
   }
 }
@@ -83,6 +83,8 @@ export const cotton = (puffs: readonly Puff[]) =>
     for (let i = 0; i < SHOALS; i++)
       joint(root, 0, 0, 0, (b) => {
         b.kind = KIND.plain
+        // Soft things need few triangles, and there are heaps of them.
+        if (b.fine) b.fine = far ? 0.012 : 0.04
         b.glow = 0.1
         puffs.forEach((p, k) => {
           if (k % SHOALS === i) heap(b, far, p)

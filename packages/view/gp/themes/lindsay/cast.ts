@@ -11,7 +11,7 @@ import {
 import { sampleAt } from '../../course'
 import { type Bag, hash, KIND } from '../../mesh'
 import { joint } from '../../rig'
-import { ball } from '../../shapes'
+import { ball, lathe } from '../../shapes'
 import type { Site, Stage } from '../../stage'
 import type { Frame } from '../../theme'
 import {
@@ -55,10 +55,12 @@ import { chew, LIPS, packerRig } from './packer'
 import { patches } from './patches'
 import { ORANGE, RED, WHITE } from './place'
 import { mallet, MALLETS } from './play'
-import { PRESS } from './squeezer'
+import { brew, GLASS, pour, PRESS } from './squeezer'
+import { drifts, frames, SNOWY } from './snow'
 import { pressOf, sinceDinner } from './squash'
 import { HOUSE_AT, lot, TOWER_AT } from './street'
 import { floorAt, roadSite } from './sweep'
+import { tankWater } from './waters'
 import { HUB, MACHINE, truck } from './works'
 
 /** Smoothly turns `from` toward an angle. */
@@ -247,6 +249,50 @@ function blades(far: boolean) {
   return root
 }
 
+const HEAT = ['#fff3c4', '#ffdf73', '#ffbe35', '#ff9620', '#ff6d14', '#f04c10']
+
+/** One lick of flame: round below, drawn out and bent at the tip. */
+function tongue(
+  b: Bag,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  tall: number,
+  seed: number,
+  n: number,
+  lean = 0,
+) {
+  const from = b.pos.length
+  lathe(
+    b,
+    (ring) => HEAT[ring] ?? HEAT[5],
+    0,
+    0,
+    0,
+    [
+      [r * 0.55, -0.08],
+      [r * 0.95, tall * 0.12],
+      [r, tall * 0.28],
+      [r * 0.78, tall * 0.48],
+      [r * 0.46, tall * 0.68],
+      [r * 0.2, tall * 0.86],
+      [0, tall],
+    ],
+    n,
+  )
+  const way = seed * 2.4
+  b.rework(from, (v) => {
+    const u = Math.max(0, v.y / tall)
+    const bend = Math.sin(u * 4 + seed) * 0.13 * u
+    v.set(
+      x + v.x + lean * u + Math.cos(way) * bend,
+      y + v.y,
+      z + v.z + Math.sin(way) * bend,
+    )
+  })
+}
+
 /** Fire in every smudge pot. Only the frost night lights them. */
 const flames = (list: readonly Site[], at: Site) => () => {
   const root = joint(null, 0, 0, 0)
@@ -255,9 +301,20 @@ const flames = (list: readonly Site[], at: Site) => () => {
       b.glow = 0.95
       list.forEach((q, i) => {
         if (i % 4 !== k) return
-        const [x, y, z] = [q.x - at.x, q.y - at.y + 1.25, q.z - at.z]
-        b.cone('#ff7a1a', x, y, z, 0.34, 1.15, 5, i, 1)
-        b.cone('#ffc23a', x, y, z, 0.2, 0.7, 5, i + 1, 1)
+        const [x, y, z] = [q.x - at.x, q.y - at.y + 1.5, q.z - at.z]
+        tongue(b, x, y, z, 0.27, 1.25, i, 10)
+        for (const e of [-1, 1])
+          tongue(
+            b,
+            x + e * 0.13,
+            y,
+            z + (hash(i + e) - 0.5) * 0.2,
+            0.16,
+            0.62 + hash(i * 3 + e) * 0.25,
+            i + e * 3,
+            7,
+            e * 0.2,
+          )
       })
       b.glow = 0
     }).name = `f${k}`
@@ -440,6 +497,26 @@ export function cast(stage: Stage, phone: boolean): Cast {
     150,
   )
 
+  // The glass fills up kart by kart, and the last ones make it run over.
+  let level = 0.4
+  let over = 0
+  stand(
+    brew,
+    14,
+    stage.site(GLASS.s, GLASS.lat),
+    (f, o) => {
+      const { count, was } = pressOf(track)
+      const rounds = count / Math.max(1, was.length)
+      const drunk = Math.max(rounds, f.lap - 1) / 3
+      const want = Math.min(1, 0.4 + drunk * 0.62)
+      if (want < level - 0.1) level = want
+      level += (want - level) * Math.min(1, f.dt * 1.4)
+      over = want < 1 ? 0 : Math.min(1, over + f.dt * 0.12)
+      pour(o, level, over, f.t)
+    },
+    320,
+  )
+
   // ---- The town
   const top = lot(stage, TOWER_AT.s, TOWER_AT.lat)
   stand(
@@ -589,9 +666,25 @@ export function cast(stage: Stage, phone: boolean): Cast {
     )
   }
 
+  for (const [a, b] of SNOWY) {
+    const at = { ...roadSite(stage, (a + b) / 2), yaw: 0 }
+    stand(drifts(stage, a, b, at), (b - a) / 2 + 8, at, (f) => f.lap >= 3, 170)
+  }
+
+  // Golden arrows lie in frames of old sleepers, in earth that karts laid bare.
+  for (const lap of [1, 2, 3]) {
+    const list = track.pads.filter((d) => d.lap0 === lap)
+    if (!list.length) continue
+    const mid = (list[0].s + list[list.length - 1].s) / 2
+    const at = { ...roadSite(stage, mid), yaw: 0 }
+    const here = (f: Frame) =>
+      f.lap >= lap && f.lap <= (list[0].lap1 ?? Infinity)
+    stand(frames(stage, list, at), 150, at, here, 190)
+  }
+
   const ground = patches(stage, phone)
   return castRoles(track, phone, roles, {
-    actors: [...mine, ...ground].map((m) => m.a),
+    actors: [...mine, ...ground].map((m) => m.a).concat(tankWater(track)),
     play(f) {
       for (const m of ground) m.a.live = m.play(f)
       for (const m of mine) {

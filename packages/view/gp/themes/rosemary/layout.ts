@@ -30,7 +30,8 @@ const HOUSE = [
   [1401, LAP],
   [0, 199],
 ] as const
-const GARDEN = [921, 1239] as const
+// From the creek one looks back into the pipe.
+const GARDEN = [881, 1239] as const
 
 export const ROOMS: readonly Room[] = [
   { s0: 0, s1: 146, sees: HOUSE },

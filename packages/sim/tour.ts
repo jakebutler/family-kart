@@ -42,6 +42,13 @@ export type Deeds = {
   goals: number
   crates: number
   bumpers: number
+  /** Knocks against karts, walls and whatever stands in the way. */
+  bonks: number
+  /** Ticks on a cable or a rail. */
+  rails: number
+  /** Ticks as small as a toy. */
+  tiny: number
+  honks: number
 }
 export const noDeeds = (): Deeds => ({
   coins: 0,
@@ -58,6 +65,10 @@ export const noDeeds = (): Deeds => ({
   goals: 0,
   crates: 0,
   bumpers: 0,
+  bonks: 0,
+  rails: 0,
+  tiny: 0,
+  honks: 0,
 })
 
 export type TourRules = {
@@ -211,16 +222,16 @@ type Prize = {
 }
 const prizes: Prize[] = [
   {
-    title: 'Comeback kid',
+    title: 'The great comeback',
     of: (d) => d.climb,
     least: 2,
-    say: (n) => 'Climbed ' + many(n, 'place') + ' in one race',
+    say: (n) => 'Overtook ' + many(n, 'driver') + ' and never looked back',
   },
   {
     title: 'Golden boot',
     of: (d) => d.goals,
     least: 1,
-    say: (n) => 'Scored ' + many(n, 'goal'),
+    say: (n) => 'Scored ' + many(n, 'goal') + ' with a kart',
   },
   {
     title: 'Pinball wizard',
@@ -229,70 +240,94 @@ const prizes: Prize[] = [
     say: (n) => 'Bounced off ' + many(n, 'bumper'),
   },
   {
-    title: 'Crate crusher',
+    title: 'Tidy your room!',
     of: (d) => d.crates,
     least: 6,
     say: (n) => 'Smashed ' + many(n, 'crate'),
   },
   {
-    title: 'Sky captain',
-    of: (d) => d.air,
-    least: 240,
-    say: (n) => seconds(n) + ' in the air',
+    title: 'Tightrope walker',
+    of: (d) => d.rails,
+    least: 180,
+    say: (n) => seconds(n) + ' on a cable, no net',
   },
   {
-    title: 'Coin collector',
+    title: 'Allergic to roads',
+    of: (d) => d.air,
+    least: 240,
+    say: (n) => seconds(n) + ' up in the air',
+  },
+  {
+    title: 'Pocket money',
     of: (d) => d.coins,
     least: 10,
     say: (n) => 'Picked up ' + many(n, 'coin'),
   },
   {
-    title: 'Deep diver',
+    title: 'Part-time fish',
     of: (d) => d.swim,
     least: 240,
     say: (n) => seconds(n) + ' in the water',
   },
   {
-    title: 'Sharpshooter',
+    title: 'Not sorry at all',
     of: (d) => d.hits,
     least: 2,
-    say: (n) => 'Landed ' + many(n, 'hit'),
+    say: (n) => 'Hit somebody ' + many(n, 'time'),
   },
   {
-    title: 'Ring leader',
+    title: 'Lord of the rings',
     of: (d) => d.rings,
     least: 4,
     say: (n) => 'Flew through ' + many(n, 'ring'),
   },
   {
-    title: 'Corner artist',
+    title: 'Honk if you love Christmas',
+    of: (d) => d.honks,
+    least: 2,
+    say: (n) => many(n, 'honk') + '. The neighbours know',
+  },
+  {
+    title: 'Small but mighty',
+    of: (d) => d.tiny,
+    least: 300,
+    say: (n) => seconds(n) + ' as big as a mouse',
+  },
+  {
+    title: 'Smooth as gravy',
     of: (d) => d.corners,
     least: 3,
     say: (n) => many(n, 'clean corner'),
   },
   {
-    title: 'Front runner',
+    title: 'Catch me if you can',
     of: (d) => d.lead,
     least: 1200,
-    say: (n) => 'Led for ' + seconds(n),
+    say: (n) => 'In front for ' + seconds(n),
   },
   {
-    title: 'Need for speed',
+    title: 'Too much hot cocoa',
     of: (d) => d.boosts,
     least: 6,
     say: (n) => many(n, 'boost'),
   },
   {
-    title: 'Good sport',
+    title: 'Bonk champion',
+    of: (d) => d.bonks,
+    least: 12,
+    say: (n) => many(n, 'bonk') + ', and still in one piece',
+  },
+  {
+    title: 'Everybody’s target',
     of: (d) => d.knocks,
     least: 2,
-    say: (n) => 'Bounced back from ' + many(n, 'knock'),
+    say: (n) => 'Got up again after ' + many(n, 'knock'),
   },
   {
     title: 'Eagle’s best friend',
     of: (d) => d.rescues,
     least: 2,
-    say: (n) => many(n, 'ride') + ' back to the road',
+    say: (n) => many(n, 'flight') + ' back to the road',
   },
 ]
 
@@ -310,7 +345,7 @@ export function tourAwards(
       for (const key of Object.keys(sum) as (keyof Deeds)[])
         if (key === 'climb')
           sum.climb = Math.max(sum.climb, race.deeds[seat].climb)
-        else sum[key] += race.deeds[seat][key]
+        else sum[key] += race.deeds[seat][key] ?? 0
     return sum
   })
   const people = new Set(races.flatMap((r) => r.humans))
@@ -336,8 +371,8 @@ export function tourAwards(
       if (!given.has(seat))
         given.set(seat, {
           seat,
-          title: 'Happy camper',
-          detail: 'Raced every course with a smile',
+          title: 'Best smile',
+          detail: 'Smiled at every single tree',
         })
   }
   return all.map((seat) => given.get(seat)!)

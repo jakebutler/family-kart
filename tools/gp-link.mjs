@@ -5,6 +5,7 @@
 //   node tools/gp-link.mjs                  A small course, on every quality.
 //   node tools/gp-link.mjs falls            One with its own sky and water.
 //   node tools/gp-link.mjs falls medium     The same on one quality only.
+//   node tools/gp-link.mjs mantel           An arena for balloon battles.
 //   --holiday 1                             With the Christmas decorations.
 import { existsSync } from 'node:fs'
 import { build } from 'esbuild'

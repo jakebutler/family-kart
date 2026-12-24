@@ -1,6 +1,6 @@
 // Cannonball! The back yard with its pool, the house, and the way in that is
 // meant for one person a year.
-import { pick, sampleAt } from '../../course'
+import { pick, put, sampleAt } from '../../course'
 import { PLANTS } from '../../foliage'
 import { type Bag, ease, hash, ink, KIND, noise2 } from '../../mesh'
 import { figure, person } from '../../people'
@@ -8,7 +8,7 @@ import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { car, stringLights, umbrella } from '../../town'
 import { FLOW, type Sheet } from '../../water'
-import { face, halo, prop, runner, trinket } from './draw'
+import { chalk, face, halo, patch, prop, runner, trinket } from './draw'
 import { R } from './layout'
 import { crooked, glazing } from './models'
 import {
@@ -23,6 +23,7 @@ import {
   TERRACOTTA,
 } from './palette'
 import { gift, words } from './room'
+import { penguin, snowman } from './inflated'
 import { flamingo, KIN, rosemary, villa } from './row'
 
 const { sin, cos, PI, abs, min, max } = Math
@@ -463,37 +464,52 @@ function wing(b: Bag, far: boolean, side: number) {
   const g = [v(-w / 2, yE, 0), v(w / 2, yE, 0), v(0, yE + top - 0.6, 0)]
   b.tri(g[0], g[1], g[2])
   b.kind = KIND.roof
-  const rows = far ? 2 : 9
+  // Barrel tiles in rows, each row lying on the one below it.
+  const rows = far ? 2 : 11
+  const cols = far ? 1 : 46
+  const bend = far ? [0, 0] : [0, 0.17, 0.23, 0.17, 0]
+  const [z0, z1] = [1.2, -31]
+  const dz = (z1 - z0) / cols
   for (const s of [-1, 1])
     for (let r = 0; r < rows; r++) {
-      const [u0, u1] = [r / rows, (r + 1) / rows]
-      const line = (u: number, z: number, up = 0) =>
+      const line = (u: number, z: number, up: number) =>
         [
-          s * (w / 2 + 1.3) * (1 - u),
+          s * (w / 2 + 1.3) * (1 - u) + s * up * 0.5,
           yE - 1.1 + (top + 0.9) * u + up,
           z,
         ] as const
-      const c = pick(['#c4552f', '#cf6238', '#b84c2a'], r * 1.7 + side)
-      const lo = 0.24
-      const [z0, z1] = [1.2, -31]
-      if (s < 0)
-        face(
-          b,
-          c,
-          line(u0, z0, lo),
-          line(u0, z1, lo),
-          line(u1, z0),
-          line(u1, z1),
+      const [u0, u1] = [r / rows, (r + 1) / rows]
+      for (let k = 0; k < cols; k++) {
+        const c = pick(
+          ['#c4552f', '#cf6238', '#b84c2a', '#d4704a', '#a8452a', '#c95f3c'],
+          Math.floor(hash(r * 31 + k * 7 + side) * 60),
         )
-      else
-        face(
-          b,
-          c,
-          line(u0, z1, lo),
-          line(u0, z0, lo),
-          line(u1, z1),
-          line(u1, z0),
-        )
+        for (let j = 0; j + 1 < bend.length; j++) {
+          const at = (i: number) => z0 + dz * (k + i / (bend.length - 1))
+          const [za, zb] = s > 0 ? [at(j), at(j + 1)] : [at(j + 1), at(j)]
+          const [la, lb] =
+            s > 0 ? [bend[j], bend[j + 1]] : [bend[j + 1], bend[j]]
+          const lo = 0.2
+          face(
+            b,
+            c,
+            line(u0, za, lo + la),
+            line(u0, zb, lo + lb),
+            line(u1 + 0.004, za, la),
+            line(u1 + 0.004, zb, lb),
+          )
+          // The end of the tile, which casts a dark line.
+          face(
+            b,
+            '#7d3320',
+            line(u0, za, -0.06),
+            line(u0, zb, -0.06),
+            line(u0, za, lo + la),
+            line(u0, zb, lo + lb),
+            0.7,
+          )
+        }
+      }
     }
   b.kind = KIND.gloss
   // Barge boards with a row of lamps.
@@ -972,8 +988,8 @@ function front(stage: Stage) {
   ])
     put(1310, x, z, x, (b, far) => rosemary(b, far, 5, x), s)
   for (const [x, z] of [
-    [-45, 95],
-    [-42.6, 97],
+    [-43.4, 89.6],
+    [-41, 91.6],
   ])
     put(1290, x, z, 2, (b, far) => flamingo(b, far), 1.3)
   // Presents that did not fit under the tree.
@@ -1028,6 +1044,21 @@ function shaft(stage: Stage) {
           ring(q, k),
           dark * 0.9,
         )
+      // A collar of brick behind the arch, or one looks past it into the sky.
+      if (s === S0)
+        for (let k = 0; k < n; k++) {
+          const wide = (j: number) => {
+            const [x, y, z] = ring(p, j)
+            const mid = p.y + roofAt(p.s) - 5.4
+            return [
+              p.x + (x - p.x) * 1.3,
+              mid + (y - mid) * 1.6,
+              z - 0.02,
+            ] as const
+          }
+          face(b, mortar, ring(p, k), ring(p, k + 1), wide(k), wide(k + 1), 0.8)
+          face(b, mortar, ring(p, k + 1), ring(p, k), wide(k + 1), wide(k), 0.8)
+        }
       for (const x of [-1, 1]) {
         const [a0, a1] = [
           [p.x + x * half, p.y - 1.5, p.z],
@@ -1135,6 +1166,14 @@ function shaft(stage: Stage) {
       }
     b.glow = 0
   })
+  // Its light climbs the walls to meet whoever comes.
+  for (const [s, up, r, k] of [
+    [1396, 1.5, 20, 2.2],
+    [1384, 2, 16, 1.2],
+  ]) {
+    const p = stage.onRoad(s)
+    stage.lamps.add(p.x, p.y + up, p.z, '#ff8a34', r, k)
+  }
   // Bells across the shaft: who drives through them rings Christmas in.
   for (const [s, up] of [
     [1380, 7.6],
@@ -1305,6 +1344,213 @@ function lid(stage: Stage) {
   }
 }
 
+/** The drive: slabs of concrete, and an afternoon with a bucket of chalk. */
+function drive(stage: Stage) {
+  const [A, Z] = [1264, 1330]
+  for (let s = A; s < Z; s += 6)
+    patch(stage, s, s + 0.14, -10, 10, '#9d9a92', { lift: 0.02 })
+  patch(stage, A, Z, -0.07, 0.07, '#9d9a92', { lift: 0.02 })
+  // Oil, from a car that Jed is going to fix.
+  for (const [s, lat, r] of [
+    [1273, 5.2, 1.5],
+    [1275.2, 4.1, 0.6],
+    [1318, -5, 1.2],
+  ])
+    chalk(stage, s, lat, (b) => {
+      const n = 22
+      const mid = b.vert(0, 0, 0, ink('#7d7a75'))
+      const rim = Array.from({ length: n }, (_, k) => {
+        const a = (k / n) * PI * 2
+        const q = r * (0.8 + 0.3 * noise2(cos(a) * 1.4 + s, sin(a) * 1.4))
+        return b.vert(cos(a) * q, sin(a) * q, 0, ink('#b0ada5'))
+      })
+      rim.forEach((v, k) => b.tri(mid, v, rim[(k + 1) % n]))
+    })
+  const write = (
+    s: number,
+    lat: number,
+    text: string,
+    size: number,
+    color: string,
+    turn = 0,
+  ) =>
+    chalk(
+      stage,
+      s,
+      lat,
+      (b) => words(b, text, 0, 0, 0, size, color, 0.05),
+      turn,
+    )
+  const [pink, blue, lemon, mint] = ['#ff8fc0', '#74b8ff', '#ffe27a', '#8fdca0']
+  write(1269, -4.6, 'EVERLYN', 2.2, pink, 0.06)
+  write(1272.4, -4.4, 'WAS HERE', 1.6, '#ffffff', 0.04)
+  write(1277, 4.6, 'ELIZA TOO', 1.8, blue, -0.05)
+  write(1289, -3, 'SANTA', 3, lemon, 0.03)
+  write(1293.4, -3, 'THIS WAY', 2.2, '#ffffff', 0.03)
+  write(1309, 4.4, 'EMERSON', 2, mint, -0.08)
+  write(1312.4, 4.6, 'NO. 1', 1.8, '#ffffff', -0.05)
+  // Arrows, hearts, a sun and a snowman.
+  const stroke = (b: Bag, c: string, path: [number, number][], w = 0.2) => {
+    for (let i = 0; i + 1 < path.length; i++) {
+      const [[x, y], [q, r]] = [path[i], path[i + 1]]
+      const long = Math.hypot(q - x, r - y) || 1
+      const [dx, dy] = [((q - x) / long) * w, ((r - y) / long) * w]
+      const v = [
+        [x - dy - dx, y + dx - dy],
+        [x + dy - dx, y - dx - dy],
+        [q - dy + dx, r + dx + dy],
+        [q + dy + dx, r - dx + dy],
+      ].map(([a, e]) => b.vert(a, e, 0, ink(c)))
+      b.sheet(v[0], v[1], v[3])
+      b.sheet(v[0], v[3], v[2])
+    }
+  }
+  const round = (x: number, y: number, r: number, n = 26) =>
+    Array.from({ length: n + 1 }, (_, k): [number, number] => {
+      const a = (k / n) * PI * 2
+      return [x + cos(a) * r, y + sin(a) * r]
+    })
+  for (const [s, lat] of [
+    [1297.6, -3.4],
+    [1301.6, -3.6],
+  ])
+    chalk(stage, s, lat, (b) =>
+      stroke(
+        b,
+        lemon,
+        [
+          [-1.6, 0],
+          [0, 1.8],
+          [1.6, 0],
+        ],
+        0.26,
+      ),
+    )
+  chalk(stage, 1284.6, 5, (b) => {
+    stroke(b, '#ffffff', round(0, 0, 1.5))
+    stroke(b, '#ffffff', round(0, 2.5, 1.05))
+    stroke(b, '#ffffff', round(0, 4.2, 0.72))
+    stroke(b, '#ff9a3c', [
+      [0, 4.2],
+      [0.9, 4.1],
+    ])
+    for (const x of [-0.26, 0.26]) stroke(b, INK, round(x, 4.4, 0.07, 6), 0.06)
+    stroke(b, pink, [
+      [-0.9, 3.4],
+      [0.9, 3.4],
+      [1.2, 2.6],
+    ])
+  })
+  for (const [s, lat, c] of [
+    [1268.4, 6.4, lemon],
+    [1305, 7.4, lemon],
+  ] as const)
+    chalk(stage, s, lat, (b) => {
+      stroke(b, c, round(0, 0, 1))
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * PI * 2
+        stroke(
+          b,
+          '#ffb05a',
+          [
+            [cos(a) * 1.4, sin(a) * 1.4],
+            [cos(a) * 2.1, sin(a) * 2.1],
+          ],
+          0.12,
+        )
+      }
+    })
+  for (const [s, lat, c, r] of [
+    [1280.4, -6.6, pink, 1],
+    [1315, -1.8, '#ff6b7a', 1.3],
+    [1321, 5.8, pink, 0.9],
+  ] as const)
+    chalk(stage, s, lat, (b) =>
+      stroke(
+        b,
+        c,
+        Array.from({ length: 27 }, (_, k): [number, number] => {
+          const a = (k / 26) * PI * 2
+          return [
+            r * sin(a) ** 3,
+            r *
+              (0.8 * cos(a) -
+                0.32 * cos(2 * a) -
+                0.12 * cos(3 * a) -
+                0.05 * cos(4 * a)),
+          ]
+        }),
+        0.15,
+      ),
+    )
+}
+
+/** The neighbours across the drive. One of them has given up. */
+function neighbours(stage: Stage) {
+  const round = (
+    turn: number,
+    r: number,
+    yaw: number,
+    draw: (b: Bag, far: boolean) => void,
+    scale = 1,
+  ) => {
+    const a = turn * PI
+    const [x, z] = [-32 + cos(a) * r, 74 + sin(a) * r]
+    const s = 1262 + (1 - turn) * 100
+    prop(
+      stage,
+      s,
+      x,
+      stage.land.height(x, z) - 0.08,
+      z,
+      Math.atan2(cos(a), -sin(a)) + yaw,
+      draw,
+      scale,
+    )
+  }
+  round(
+    0.66,
+    66,
+    -0.25,
+    (b, far) => villa(b, far, { wall: '#d9c6a2', door: '#7a4a2c', lit: 0 }),
+    1.2,
+  )
+  round(
+    0.42,
+    70,
+    -0.1,
+    (b, far) =>
+      villa(b, far, { wall: '#c9d6c2', door: TERRACOTTA, lit: 3, flip: true }),
+    1.2,
+  )
+  // Jed has nine thousand lights. The man across the road has five letters.
+  round(0.6, 47.5, -0.5, (b, far) => {
+    b.kind = KIND.wood
+    for (const x of [-4.4, 4.4]) b.box('#7a5638', x, 1.6, -0.2, 0.3, 4, 0.3)
+    b.kind = KIND.plain
+    b.box('#20283c', 0, 3.6, -0.1, 10.4, 3.2, 0.24)
+    b.kind = KIND.bulb
+    b.glow = 1
+    words(b, 'DITTO', 0, 3, 0.08, 1.9, GOLD, 0.16)
+    if (!far)
+      for (const [x, y] of [
+        [-4.6, 4.5],
+        [-4.6, 3.9],
+        [-4.6, 3.3],
+      ])
+        ball(b, '#ff5a4d', x, y - 0.5, 0.12, 0.14, 0.14, 8, 5)
+    b.tube('#ff5a4d', -0.6, 2.45, 0.1, 0.1, -4, 2.45, 0.1, 0.1, 6)
+    for (const d of [-1, 1])
+      b.tube('#ff5a4d', -4, 2.45, 0.1, 0.1, -3.4, 2.45 + d * 0.34, 0.1, 0.1, 6)
+    b.glow = 0
+    b.kind = KIND.plain
+  })
+  round(0.48, 48, -0.55, snowman, 1.05)
+  round(0.79, 47, -0.5, (b, far) => penguin(b, far, GOLD), 1.2)
+  round(0.76, 49.4, -0.5, (b, far) => penguin(b, far, '#3aa35c'), 0.86)
+  round(0.82, 49.6, -0.4, (b, far) => penguin(b, far, '#ff8fc0'), 0.7)
+}
+
 export function* yard(stage: Stage): Generator<string, void> {
   pool(stage)
   board(stage)
@@ -1316,6 +1562,9 @@ export function* yard(stage: Stage): Generator<string, void> {
   yield 'house'
   front(stage)
   yield 'front lawn'
+  drive(stage)
+  neighbours(stage)
+  yield 'neighbours'
   shaft(stage)
   yield 'chimney'
   lid(stage)

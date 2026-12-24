@@ -8,14 +8,17 @@ import { figure } from '../../people'
 import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { FLOW, type Sheet } from '../../water'
+import { reach } from '../../land'
+import { PLANTS } from '../../foliage'
 import { prop } from './draw'
+import { earthAt } from './ground'
 import {
+  BED,
   BLADES,
   CLOVER,
   DAISY,
   FALLEN,
   FIDDLE,
-  PEBBLES,
   RUSH,
   STONE,
   TOADSTOOL,
@@ -32,8 +35,12 @@ const a = { x: 0, y: 0, z: 0 }
 
 /** White water: under the weir, along the banks, and wherever it is steep. */
 const froth = (s: number, lat: number, w: number) => {
+  // In strands, so that one still sees the stones below.
+  const strand = 0.35 + 0.9 * noise2(lat * 0.9, s * 0.12 + 30)
   const weir =
-    max(0, 1 - abs(s - 973.5) / 5) * 0.95 + max(0, 1 - abs(s - 968) / 2.4) * 0.5
+    strand *
+    (max(0, 1 - abs(s - 973.5) / 5) * 0.62 +
+      max(0, 1 - abs(s - 968) / 2.4) * 0.34)
   const shore = max(0, 1 - (w - abs(lat)) / 2.2) * 0.5
   const wild = 0.42 * max(0, noise2(s * 0.13, lat * 0.24 + 4) - 0.46) * 2.4
   return min(1, weir + shore + wild + max(0, (s - 1048) / 10) * 0.6)
@@ -76,7 +83,136 @@ export function rapids(sheet: Sheet, stage: Stage) {
 }
 
 /** A place on the bank, on the ground, as many metres from the middle. */
-const bank = (stage: Stage, s: number, lat: number) => stage.site(s, lat)
+const bank = (stage: Stage, s: number, lat: number) => {
+  const at = stage.site(s, lat)
+  const { p } = at
+  const side = lat < 0 ? -1 : 1
+  const out = abs(lat) - reach(p, side)
+  if (p.s < C0 || p.s > 1062 || out < 0 || out > 17) return at
+  const foot = p.y - p.ny * side * reach(p, side) - 0.3
+  return { ...at, y: earthAt(p.i, side, foot, stage.land.bank(p, side), out) }
+}
+
+/** What holds the bank together: roots, stones that stick out, and moss. */
+function roots(stage: Stage) {
+  const skin = (s: number, side: number, out: number) => {
+    const p = stage.sample(s)
+    const at = bank(stage, s, side * (reach(p, side) + out))
+    return at
+  }
+  const barks = ['#7a5636', '#8a6440', '#684628', '#94704a']
+  let n = 0
+  for (let s = 943; s < 1060; s += 3.1)
+    for (const side of [-1, 1]) {
+      const i = n++
+      const h = (k: number) => hash(i * 5.7 + k * 3.1)
+      if (h(0) < 0.18) continue
+      const p = stage.sample(s)
+      const high = stage.land.bank(p, side) - p.y
+      if (high < 3) continue
+      // Down from the turf, over the edge, along the layers and in again.
+      const thick = 0.2 + h(1) * 0.42
+      const drift = (h(2) - 0.5) * 6
+      const reachTo = 0.35 + h(3) * 0.6
+      const limb = (
+        from: number,
+        to: number,
+        r: number,
+        lean: number,
+        wob: number,
+      ) => {
+        const path: [number, number, number][] = []
+        const m = 9
+        for (let k = 0; k <= m; k++) {
+          const u = from + ((to - from) * k) / m
+          const out = 4.4 * (1 - u) + 0.1
+          const q = skin(
+            s + drift * u + lean * (u - from) + sin(k * 1.7 + i) * wob,
+            side,
+            out,
+          )
+          const w = stage.sample(s)
+          // A hand's breadth in front of the wall.
+          const off = (0.2 + 0.5 * sin(u * PI)) * side
+          path.push([q.x + w.nx * off, q.y + 0.16, q.z + w.nz * off])
+        }
+        const c = barks[i % 4]
+        stage.plot.at(s).forEach((b, level) => {
+          b.kind = KIND.bark
+          pipe(b, c, path, (u) => r * (1 - 0.85 * u) + 0.03, level ? 4 : 11)
+          b.kind = KIND.plain
+        })
+      }
+      limb(0, reachTo, thick, 0, 0.3)
+      if (h(4) > 0.35) limb(reachTo * 0.3, reachTo, thick * 0.55, 3, 0.4)
+      if (h(5) > 0.45)
+        limb(reachTo * 0.45, min(1, reachTo + 0.2), 0.16, -4, 0.5)
+      // Hair of the finest roots under the edge.
+      stage.plot
+        .at(s)
+        .slice(0, 1)
+        .forEach((b) => {
+          b.kind = KIND.straw
+          for (let k = 0; k < 9; k++) {
+            const t = s + (h(k + 9) - 0.5) * 3.4
+            const q = skin(t, side, 3.6)
+            const w = stage.sample(t)
+            const long = 0.8 + h(k + 20) * 1.9
+            const [x, z] = [q.x + w.nx * side * 0.5, q.z + w.nz * side * 0.5]
+            b.sway = 0.06
+            b.tube(
+              pick(['#b98f5c', '#8a6440', '#a57a4a'], k),
+              x,
+              q.y + 0.2,
+              z,
+              0.045,
+              x + (h(k + 30) - 0.5) * 0.7,
+              q.y - long,
+              z + (h(k + 40) - 0.5) * 0.7,
+              0.012,
+              4,
+              false,
+            )
+            b.sway = 0
+          }
+          b.kind = KIND.plain
+        })
+    }
+  // Stones set in the clay, in two broken rows, and a pebble bed.
+  const tones = ['#a89f92', '#8f9aa0', '#c9b392', '#9a8f86', '#b9826a']
+  for (let s = 942; s < 1062; s += 1.05)
+    for (const side of [-1, 1]) {
+      const h = hash(s * 7.7 + side)
+      const out = h < 0.5 ? 1.2 + h * 0.8 : 2.4 + (h - 0.5) * 1.4
+      const p = stage.sample(s)
+      if (stage.land.bank(p, side) - p.y < 2.5) continue
+      const q = skin(s, side, out)
+      const size = 0.24 + 0.62 * hash(s * 3.3 + side * 5) ** 2
+      stage.plot.both(s, (b) =>
+        b.stamp(STONE, {
+          x: q.x,
+          y: q.y + size * 0.2,
+          z: q.z,
+          turn: h * 6.3,
+          size: [size, size * 0.7, size * 0.8],
+          hues: [pick(tones, s * 3)],
+        }),
+      )
+      // Ferns and moss live where it stays damp.
+      if (h > 0.86 || h < 0.1) {
+        const f = skin(s, side, 2.9)
+        stage.plot.both(s, (b) =>
+          b.stamp(PLANTS.fern, {
+            x: f.x,
+            y: f.y - 0.1,
+            z: f.z,
+            turn: h * 9,
+            size: 1.5 + h,
+          }),
+        )
+      }
+    }
+}
 
 /** Puts tall things along both sides of the way. */
 export function thicket(
@@ -181,7 +317,7 @@ function stones(stage: Stage) {
       const y = a.y + 0.02
       const [x, z] = [a.x, a.z]
       stage.plot.both(s, (b) =>
-        b.stamp(PEBBLES, {
+        b.stamp(BED, {
           x,
           y,
           z,
@@ -775,6 +911,8 @@ function banks(stage: Stage) {
 export function* creek(stage: Stage): Generator<string, void> {
   stones(stage)
   yield 'stones'
+  roots(stage)
+  yield 'roots'
   log(stage)
   yield 'log'
   lilies(stage)

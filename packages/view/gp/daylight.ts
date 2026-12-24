@@ -86,7 +86,7 @@ export class Daylight {
   /** What the air does with the sun, above water. */
   breeze(f: Finish) {
     const { mix } = this
-    const sun = mix.dust * (1 - 0.85 * mix.rain) * (1 - 0.35 * mix.night)
+    const sun = mix.dust * (1 - 0.85 * mix.rain) * (1 - 0.8 * mix.night)
     // Clean air, as in a room with a hundred lamps, does not glow round them.
     const glow = 0.02 * mix.night * Math.min(1, mix.dust)
     f.breeze((0.005 + 0.007 * this.low) * sun, 90, 0.03, glow)
@@ -97,10 +97,11 @@ export class Daylight {
     const { mix } = this
     f.exposure = mix.exposure * (under ? 1.16 : 1.04)
     f.bloom = mix.bloom * (under ? 1.5 : 1)
-    f.saturation = mix.saturation * 1.08
-    f.contrast = 0.1
+    f.saturation = mix.saturation * (1.08 - 0.13 * mix.night)
+    // A night has real blacks, or it is only a blue day.
+    f.contrast = 0.1 + 0.3 * mix.night
     f.vignette = 0.12 + 0.16 * mix.night + (under ? 0.12 : 0)
     f.gain.copy(mix.gain)
-    f.lift.copy(mix.lift)
+    f.lift.copy(mix.lift).multiplyScalar(1 - 0.7 * mix.night)
   }
 }
