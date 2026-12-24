@@ -18,7 +18,7 @@ import { line, semitones, type Tape, TAU } from './dsp'
 import { struck } from './instruments'
 import type { Recipe } from './recipes'
 
-const { sin, cos, exp, max } = Math
+const { sin, cos, exp, floor, max, min } = Math
 
 /** Wheels on steel track, with a joint every so often. */
 const rail = (t: Tape, joints: number, hum: number, amp: number) => {
@@ -1356,6 +1356,84 @@ export const rides = {
       }),
   },
   // Wide awake, and she wants everyone to know.
+  yawn: {
+    seconds: 2.8,
+    loud: -2,
+    stereo: true,
+    bus: 'voices',
+    gap: 3,
+    make: (t) => {
+      // A fat cat opens her mouth, and it goes on and on.
+      const hz = line([0, 210], [0.5, 330], [1.3, 290], [2.4, 120])
+      for (const [k, pan, amp] of [
+        [1, -0.15, 1],
+        [0.503, 0.2, 0.6],
+      ])
+        t.voice({
+          len: 2.4,
+          hz: (s) => hz(s) * k,
+          say: 'eaaou',
+          when: [0, 0.18, 0.55, 0.8, 1],
+          head: 0.92 * k ** 0.2,
+          amp,
+          breath: 0.45,
+          rough: 0.18,
+          attack: 0.25,
+          release: 0.5,
+          pan,
+        })
+      t.noise({
+        at: 0.1,
+        len: 2.3,
+        hz: line([0, 900], [0.8, 1900], [2.3, 500]),
+        q: 1.4,
+        amp: (s) => 0.4 * sin(min(1, s / 2.3) * Math.PI),
+      })
+      // Lips and a small tongue at the end of it.
+      for (const at of [2.45, 2.6]) bubble(t, at, 700, 0.35, 0.1)
+      t.room(0.15, 0.8, 0.6)
+    },
+  },
+  announce: {
+    seconds: 4.4,
+    loud: -8,
+    stereo: true,
+    rate: 32000,
+    bus: 'voices',
+    gap: 8,
+    takes: 2,
+    make: (t, i) => {
+      // Bing, bong, and somebody says something about gate 25.
+      const { roll } = t
+      for (const [n, m] of [
+        [79, 76, 72],
+        [72, 76, 79],
+      ][i].entries())
+        solo(t, 'vibes', m, { at: 0.02 + n * 0.32, amp: 0.7, len: 0.9 })
+      const say = t.fresh(t.seconds, false)
+      let at = 1.35
+      for (let n = 0; n < 13; n++) {
+        const len = roll.of(0.09, 0.19)
+        const fall = n / 13
+        say.voice({
+          at,
+          len,
+          hz: roll.of(195, 235) * (1.08 - 0.22 * fall),
+          say: 'aeiou'[floor(roll() * 5)] + 'aeiou'[floor(roll() * 5)],
+          head: 1.16,
+          amp: 0.9,
+          attack: 0.015,
+          release: 0.03,
+        })
+        if (roll() < 0.5)
+          say.noise({ at, len: 0.05, hz: 4200, q: 1, amp: 0.3, decay: 0.02 })
+        at += len + (n % 5 === 4 ? 0.16 : 0.025)
+      }
+      say.filter('high', 420, 0.8).filter('low', 3000, 0.8)
+      t.add(say)
+      t.room(0.45, 2.2, 0.5)
+    },
+  },
   sneeze: {
     seconds: 3.4,
     loud: 1,

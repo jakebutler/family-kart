@@ -128,13 +128,32 @@ export const strays: Record<string, readonly SoundName[]> = {
   lindsay: ['moo', 'bark', 'trainHorn', 'moo'],
   francisco: ['cableBell', 'honk', 'gull', 'cableBell', 'shipHorn'],
   longbeach: ['gull', 'shipHorn', 'screams', 'gull'],
-  segundo: ['jetPass', 'gull', 'jetPass'],
+  segundo: ['jetPass', 'gull', 'announce', 'jetPass'],
   rosemary: ['bark', 'refWhistle', 'cheer', 'laugh'],
   park: ['laugh', 'bark', 'quack', 'boing', 'laugh'],
   fort: ['bark', 'toot'],
   mantel: ['sleighBells', 'laugh'],
 }
 
+/** What greets the first driver who gets somewhere. */
+const arrivals: [course: string, words: RegExp, name: SoundName][] = [
+  ['falls', /trestle/, 'trainHorn'],
+  ['francisco', /pagoda/, 'gong'],
+  ['francisco', /market/, 'drum'],
+  ['longbeach', /jojo|yawn/, 'yawn'],
+  ['longbeach', /queen|ship/, 'shipHorn'],
+  ['longbeach', /pike|pinball/, 'bells'],
+  ['segundo', /bags|baggage/, 'announce'],
+  ['segundo', /station/, 'radioBeep'],
+  ['rosemary', /match|soccer|diamond/, 'cheer'],
+]
+export const greetingOf = (
+  course: string,
+  { key, name }: { key: string; name: string },
+) => {
+  const at = `${key} ${name}`.toLowerCase()
+  return arrivals.find(([c, words]) => c === course && words.test(at))?.[2]
+}
 /** Sounds that only one course needs, so that nobody else waits for them. */
 export const local: Record<string, readonly SoundName[]> = {
   falls: ['geyser', 'saw', 'roar', 'trainPass'],
@@ -234,6 +253,8 @@ export const local: Record<string, readonly SoundName[]> = {
   ],
   mantel: ['portal', 'portalHum', 'shake', 'floating', 'sleighBells'],
 }
+for (const [course, , name] of arrivals)
+  local[course] = [...new Set([...local[course], name])]
 /** Every battle has balloons. */
 const party: readonly SoundName[] = [
   'balloon',

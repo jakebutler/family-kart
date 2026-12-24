@@ -10,7 +10,7 @@ import { COAST, type Motor, SPEEDS } from './motors'
 import { type Ear, soundIds, type Stage } from './play'
 import type { SoundName } from './recipes'
 import type { Id } from './render'
-import { airOf, airsOf, everywhere, local, strays } from './scenery'
+import { airOf, airsOf, everywhere, greetingOf, local, strays } from './scenery'
 import type { Place } from './spaces'
 
 // Everything that sounds for as long as a kart drives: its engine, its tyres,
@@ -251,7 +251,8 @@ export class Drive {
   private stray = 6
   private slow = 0
   private lively = new Map<number, boolean>()
-  private rings = [false, false, false, false]
+  /** The section where each driver was a moment ago. */
+  private here: (GpTrack['sections'][number] | undefined)[] = []
 
   constructor(stage: Stage, race: Race, from: Sources) {
     this.stage = stage
@@ -273,7 +274,7 @@ export class Drive {
     stage.listen(race)
     const track = race.gp ? this.from.track() : null
     // The more engines there are, the less each may say.
-    const share = 0.52 / max(1, ears.length) ** 0.55
+    const share = 0.58 / max(1, ears.length) ** 0.35
     this.beds.clear()
     for (const k of race.karts) {
       const g = race.gp?.karts.find((g) => g.seat === k.seat)
@@ -396,12 +397,22 @@ export class Drive {
     const pace = min(1.4, speed / TOP)
     const n = stage.ears.length
     // Four of everything is a lot of noise. It goes down a little for each.
-    const calm = 1 / n ** 0.15
+    const calm = 1 / n ** 0.3
     const section = track?.sections.find((s) =>
       s.s0 <= s.s1
         ? g.wrapS >= s.s0 && g.wrapS < s.s1
         : g.wrapS >= s.s0 || g.wrapS < s.s1,
     )
+    if (section && section !== this.here[seat]) {
+      // The first who arrives is greeted, for whoever comes soon after as well.
+      const hello = this.here[seat] && greetingOf(track!.key, section)
+      this.here[seat] = section
+      if (
+        hello &&
+        !stage.ears.some((e) => e !== ear && this.here[e.seat] === section)
+      )
+        stage.play(hello, { strength: 0.45 })
+    }
     const air = airOf(track?.key ?? this.race.battle?.arena ?? '', section)
     const swim = mode === 'swim'
     let place: Place = air.place
