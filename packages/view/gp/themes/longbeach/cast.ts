@@ -27,6 +27,7 @@ import {
   part,
   type Role,
 } from '../../cast'
+import { Doll } from '../../doll'
 import { jojoLoaf, jojoMouth, jojoReach, jojoSurf, nap, stir } from '../../jojo'
 import { onMag } from '../../mag'
 import { type Bag, KIND } from '../../mesh'
@@ -678,6 +679,7 @@ function companion(track: GpTrack, phone: boolean): Steps<Mover>[] {
   let bank = 0
   const here = { x: 0, y: 0, z: 0, on: false }
   surfing.set(track, here)
+  let coat: Doll['look'] | undefined
   const it = mover(
     phone,
     8,
@@ -693,7 +695,12 @@ function companion(track: GpTrack, phone: boolean): Steps<Mover>[] {
       if (Math.abs(go - s) > 90) s = go
       s += (v + (go - s) * 1.8) * f.dt
       // On the wall to the right of whoever comes, wherever that is.
-      const want = (k ? around(track, k) : 0) + 9.6 + sin(f.t * 0.55) * 1.6
+      // At night she keeps out of the headlights, and her fur is dark with water:
+      // a dry white belly would shine like a lamp.
+      const late = f.lap >= 3
+      if (coat) coat.uWet.value = late ? 1 : 0
+      const beside = (late ? 11.4 : 9.6) + sin(f.t * 0.55) * 1.6
+      const want = (k ? around(track, k) : 0) + beside
       const drift = turned(want - lat) * min(1, f.dt * 2.6)
       lat = turned(lat + drift)
       bank += (max(-1, min(1, drift / max(f.dt, 0.001) / 4)) - bank) * 0.06
@@ -711,7 +718,12 @@ function companion(track: GpTrack, phone: boolean): Steps<Mover>[] {
     undefined,
     6.4,
   )
-  return [it, ...leaps(track, phone), shoal(track, phone)]
+  const dressed = function* (): Steps<Mover> {
+    const she = yield* it
+    if (she.rig instanceof Doll) coat = she.rig.look
+    return she
+  }
+  return [dressed(), ...leaps(track, phone), shoal(track, phone)]
 }
 
 /** Metres round the hollow of the wave, by the shorter way. */
