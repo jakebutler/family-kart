@@ -567,7 +567,7 @@ window.gpLab = {
     )
     const ms = Math.round(performance.now() - from)
     const slow = longest.toSorted((a, b) => b.ms - a.ms).slice(0, 4)
-    const scenery = spare.scenery.source.length / 3
+    const scenery = spare.scenery.total
     spare.dispose()
     return { ms, slow, scenery }
   },

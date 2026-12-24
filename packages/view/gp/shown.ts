@@ -13,7 +13,7 @@ export type Shown = {
 /**
  * The same for the joints of every kart, by the mark of each joint's shape, so
  * that drivers and outfits share what they have in common. Made by
- * `node tools/gp-sight.mjs karts` whenever one of those shapes changes.
+ * `node tools/gp-sight.mjs` whenever one of those shapes changes.
  */
 export type ShownJoints = Readonly<Record<string, string>>
 

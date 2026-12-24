@@ -28,7 +28,7 @@ import {
 import { arch, checkpoint } from './arch'
 import { gpTrack } from '../gp/session'
 import type { GpQuality, GpWorld, Pace } from './gp'
-import { loadLook } from './gp/looks'
+import { loadTheme } from './gp/themes'
 
 let gpView: typeof import('./gp') | undefined
 export async function prepareGpView() {
@@ -217,7 +217,7 @@ export class Track {
     const road = gpTrack()
     if (!road) return new Track(canvas, handset)
     // Only this course is fetched, and not the other five.
-    await Promise.all([prepareGpView(), loadLook(road.key)])
+    await Promise.all([prepareGpView(), loadTheme(road.key)])
     if (mine !== newest) throw Error('No longer wanted')
     const track = new Track(canvas, handset, undefined, true)
     try {

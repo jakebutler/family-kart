@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { hazardPoseLap } from '../../gp/hazards'
 import type { GpClass, GpHazardPose, GpTrack } from '../../gp/types'
+import { withFine } from './mesh'
 import { Rig } from './rig'
 import { CAST_REACH } from './shadow'
 import type { Frame } from './theme'
@@ -33,7 +34,9 @@ export function actor(
   radius: number,
 ): Actor {
   const near = make(phone)
-  const rig = phone ? new Rig(near) : new Rig(near, [near, make(true)])
+  const rig = phone
+    ? new Rig(near)
+    : new Rig(near, [near, withFine(0, () => make(true))])
   return { rig, at: new T.Vector3(), radius, live: false }
 }
 
