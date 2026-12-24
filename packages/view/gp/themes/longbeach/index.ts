@@ -1,4 +1,4 @@
-import { LANES } from '../../../../gp/courses/longbeach'
+import { LANES, PIPE0, PIPE1, SHOP } from '../../../../gp/courses/longbeach'
 import type { Theme } from '../../theme'
 import { bay } from './bay'
 import { block } from './blocks'
@@ -27,6 +27,8 @@ export const longbeach: Theme = {
   spans,
   ground,
   clearings: [],
+  // Walls of water: out of its bright end one sees the beach and the table.
+  rooms: [{ s0: PIPE0 + 24, s1: PIPE1 - 30, sees: [[PIPE0 - 30, SHOP]] }],
   block,
   // The ramp on the table is a cage of wire: see `wires` in pike.ts.
   deck: (d) =>
