@@ -163,7 +163,7 @@ describe('Retro Row GP', () => {
     const y = (s: number) => at(track, s, 0).y
     // Up the hill, over the top, and down in the length of a breath.
     expect(y(TOP) - y(LIFT)).toBeGreaterThan(22)
-    expect(y(RIDE.over) - y(RIDE.out)).toBeGreaterThan(20)
+    expect(y(RIDE.over) - y(RIDE.flat)).toBeGreaterThan(25)
     const up = (s: number) => place(track, s, 0).uy
     const least = (s0: number, s1: number) => {
       let low = 1
