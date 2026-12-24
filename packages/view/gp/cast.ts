@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { hazardPoseLap } from '../../gp/hazards'
+import { worldPoses } from '../../gp/rides/mag'
 import type { GpClass, GpHazardPose, GpTrack } from '../../gp/types'
+import { Doll, isClay } from './doll'
 import { withFine } from './mesh'
 import { Rig } from './rig'
 import { CAST_REACH } from './shadow'
@@ -8,7 +9,7 @@ import type { Frame } from './theme'
 
 /** A model that moves, in one draw call. */
 export type Actor = {
-  rig: Rig
+  rig: Rig | Doll
   /** Where it is, for leaving it out of view. */
   at: T.Vector3
   radius: number
@@ -34,9 +35,9 @@ export function actor(
   radius: number,
 ): Actor {
   const near = make(phone)
-  const rig = phone
-    ? new Rig(near)
-    : new Rig(near, [near, withFine(0, () => make(true))])
+  const models = phone ? [near] : [near, withFine(0, () => make(true))]
+  // Clay has a shader of its own, for fur and lacquer.
+  const rig = isClay(near) ? new Doll(near, models) : new Rig(near, models)
   return { rig, at: new T.Vector3(), radius, live: false }
 }
 
@@ -45,7 +46,11 @@ export const part = (o: T.Object3D, name: string) => o.getObjectByName(name)!
 /** Puts a model where its hazard is, facing the way of the road. */
 export function put(o: T.Object3D, p: GpHazardPose, turn = 0) {
   o.position.set(p.x, p.y, p.z)
-  o.rotation.set(0, -p.yaw + turn, 0)
+  // On a loop or in a pipe it stands on the road, whatever way that points.
+  if (p.roll !== undefined) {
+    o.rotation.set(p.pitch ?? 0, -p.yaw, p.roll, 'YXZ')
+    o.rotateY(turn)
+  } else o.rotation.set(0, -p.yaw + turn, 0)
 }
 
 export type Role = {
@@ -129,7 +134,7 @@ export function stageCast(track: GpTrack, cast: Cast) {
     root,
     /** Returns the poses, so that effects need not ask again. */
     update(f: Frame, klass: GpClass) {
-      const poses = hazardPoseLap(track, f.tick, f.on, f.lap, klass)
+      const poses = worldPoses(track, f.tick, f.on, f.lap, klass)
       for (const a of cast.actors) a.live = false
       cast.idle?.(f)
       count.clear()

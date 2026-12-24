@@ -106,7 +106,14 @@ export function oval(
   h = w,
   d = w,
 ) {
-  const m = part(g, c, balls[partDetail()][w > 0.29 ? 0 : 1], x, y, z)
+  const m = part(
+    g,
+    c,
+    balls[Math.max(0, partDetail() - 2)][w > 0.29 ? 0 : 1],
+    x,
+    y,
+    z,
+  )
   m.scale.set(w, h, d)
   return m
 }
@@ -121,7 +128,7 @@ export function soft(
   d: number,
   r = 0.06,
 ) {
-  const level = partDetail()
+  const level = Math.max(0, partDetail() - 2)
   const geo = !level
     ? new RoundedBoxGeometry(w, h, d, 1, r)
     : level === 1
@@ -140,7 +147,9 @@ export function disc(
   n = 12,
   axle = false,
 ) {
-  const sides = [n, Math.max(6, Math.ceil(n * 0.62)), 6][partDetail()]
+  const sides = [n, Math.max(6, Math.ceil(n * 0.62)), 6][
+    Math.max(0, partDetail() - 2)
+  ]
   const m = part(g, c, new T.CylinderGeometry(r, r, len, sides), x, y, z)
   if (axle) m.rotation.z = Math.PI / 2
   else m.rotation.x = Math.PI / 2

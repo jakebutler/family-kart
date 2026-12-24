@@ -7,7 +7,7 @@ import { type Beat, type Figure, tail } from '../../../cast/figure'
 import { bandana } from '../../../cast/wear'
 import { type PartDetail, withDetail } from '../../../geometry'
 import type { Actor } from '../../cast'
-import { Rig } from '../../rig'
+import { Doll } from '../../doll'
 
 const wave = Math.sin
 const HIP = 0.86
@@ -145,6 +145,7 @@ function model(stick: Stick): Model {
     chest,
     crown: 0.4,
     moves: [],
+    late: [],
   }
   ottoHead(f)
   // On a dog the corner of the cloth hangs on the chest.
@@ -193,14 +194,12 @@ export function pup(
   radius: number,
   reach = 110,
 ): Pup {
-  const levels: PartDetail[] = phone ? [2] : [1, 2]
+  const levels: PartDetail[] = phone ? [4] : [2, 4]
   const models = levels.map((d) => withDetail(d, () => model(stick)))
   const [m] = models
-  const rig = new Rig(
+  const rig = new Doll(
     m.root,
     models.map((o) => o.root),
-    undefined,
-    true,
   )
   const actor = { rig, at: new T.Vector3(), radius, live: false, reach }
   m.dog.scale.setScalar(size)
@@ -233,6 +232,8 @@ export type Act = {
 }
 
 const beat: Beat = {
+  steps: 0,
+  fresh: false,
   t: 0,
   pace: 0,
   turn: 0,

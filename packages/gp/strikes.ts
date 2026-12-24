@@ -1,4 +1,4 @@
-import { hazardContact } from './hazards'
+import { hazardContact, type GpHazardContact } from './hazards'
 import {
   applyBoost,
   BOOST_STUNT,
@@ -16,7 +16,7 @@ import {
   startSpin,
   startTrick,
 } from './physics'
-import { stationGap } from './track'
+import { onLap, stationGap } from './track'
 import type { GpHazardPose, GpKart, GpState, GpTrack } from './types'
 
 /** What the first number of a `stunt` event says. The second is the hazard. */
@@ -110,6 +110,117 @@ function shoveAside(k: GpKart, p: GpHazardPose, deep: number) {
   return way
 }
 
+/** Speeds along the road and to its right. */
+function onRoad(k: GpKart) {
+  const sm = hitOf(k.seat).sample
+  const f = Math.hypot(sm.tx, sm.tz) || 1
+  const r = Math.hypot(sm.nx, sm.nz) || 1
+  const fx = sm.tx / f
+  const fz = sm.tz / f
+  const rx = -sm.nx / r
+  const rz = -sm.nz / r
+  return {
+    vf: k.vx * fx + k.vz * fz,
+    vr: k.vx * rx + k.vz * rz,
+    /** To the right, of something that points along (x, z). */
+    right: (x: number, z: number) => x * rx + z * rz,
+    ahead: (x: number, z: number) => x * fx + z * fz,
+    go(vf: number, vr: number) {
+      k.vx = fx * vf + rx * vr
+      k.vz = fz * vf + rz * vr
+    },
+  }
+}
+
+const reachOf: GpHazardContact = { hit: false, nx: 0, nz: 1, overlap: 0 }
+
+/**
+ * A flipper throws a kart on down the road and over to the other side, also one
+ * that runs into it while it draws back. While it rests it lies along the road
+ * and leads karts past its tip.
+ */
+export function flip(
+  track: GpTrack,
+  gp: GpState,
+  k: GpKart,
+  p: GpHazardPose,
+  tick: number,
+) {
+  if (!onLap(track.hazards[p.id], gp.leaderLap || 1)) return
+  if (!sameStretch(track, k, p)) return
+  if (k.y > p.y + p.height || k.y < p.y - 2) return
+  const active = p.active
+  const live = active || p.warn > 0.35
+  p.active = true
+  const c = hazardContact(p, k.x, k.z, kartRadius(k, gp.tune), reachOf)
+  p.active = active
+  if (!c.hit) return
+  const road = onRoad(k)
+  const over = (track.hazards[p.id].side ?? -1) < 0 ? 1 : -1
+  if (!live) {
+    const { sample } = hitOf(k.seat)
+    const by = Math.min(0.34, c.overlap + 0.02) * over
+    k.x -= sample.nx * by
+    k.z -= sample.nz * by
+    road.go(road.vf * 0.998, over * Math.max(4, road.vr * over))
+    return
+  }
+  if (k.mode === 'air' && k.vy > 0) return
+  const hard = p.power
+  road.go(Math.max(road.vf, hard), road.vr * 0.25 + over * hard * 0.2)
+  k.vy = Math.max(k.vy, 0) + 5.6
+  k.y += k.vy * DT
+  k.mode = 'air'
+  k.airTicks = 0
+  k.groundedTicks = 0
+  k.launched = 1
+  startTrick(gp, k, tick)
+  applyBoost(k, Math.round(0.8 * HZ), 1.3, BOOST_STUNT)
+  pushEvent(gp, tick, 'flipper', k.seat, hard, p.id)
+}
+
+/** A bumper kicks a kart off, but always on along the road. */
+function kick(
+  gp: GpState,
+  k: GpKart,
+  p: GpHazardPose,
+  c: GpHazardContact,
+  tick: number,
+) {
+  k.x += c.nx * (c.overlap + 0.04)
+  k.z += c.nz * (c.overlap + 0.04)
+  const into = k.vx * c.nx + k.vz * c.nz
+  const road = onRoad(k)
+  if (k.kickedBy === p.id && tick - k.kickedAt! < 12) {
+    // Still on its way round it.
+    const { sample } = hitOf(k.seat)
+    const by = Math.sign(road.vr) * 0.16
+    k.x -= sample.nx * by
+    k.z -= sample.nz * by
+    return
+  }
+  k.kickedBy = p.id
+  k.kickedAt = tick
+  const hard = p.power + Math.max(0, -into) * 0.75
+  const was = road.vf
+  let vf = was + road.ahead(c.nx, c.nz) * (hard - Math.min(0, into))
+  let vr = road.vr + road.right(c.nx, c.nz) * (hard - Math.min(0, into))
+  // Never back, and never to a stop: what is lost forward goes sideways.
+  const least = Math.max(9, was * 0.62)
+  if (vf < least) {
+    const { lateral, sample } = hitOf(k.seat)
+    let way = road.right(c.nx, c.nz)
+    if (Math.abs(way) < 0.25)
+      way = lateral > (sample.rightW - sample.leftW) / 2 ? -1 : 1
+    vr = Math.sign(way) * Math.max(Math.abs(vr), hard)
+    vf = least
+  }
+  const most = 17
+  road.go(vf, Math.max(-most, Math.min(most, vr)))
+  applyBoost(k, 26, 1.14, BOOST_STUNT)
+  pushEvent(gp, tick, 'bumper', k.seat, hard, p.id)
+}
+
 /** Everything that the kinds in mobs.ts can do to one kart. */
 export function strike(
   track: GpTrack,
@@ -118,7 +229,7 @@ export function strike(
   p: GpHazardPose,
   tick: number,
 ) {
-  if (p.kind === 'wind' || p.kind === 'zone') return
+  if (p.kind === 'wind' || p.kind === 'zone' || p.kind === 'flipper') return
   if (!sameStretch(track, k, p)) return
   const r = kartRadius(k, gp.tune)
   if (p.draft > 0 && k.y < p.y + p.height + 4 && k.y > p.y - 9) {
@@ -151,6 +262,10 @@ export function strike(
     return
   }
 
+  if (p.fx === 'kick') {
+    kick(gp, k, p, contact, tick)
+    return
+  }
   if (p.fx === 'launch') {
     if (k.mode !== 'ground' && k.mode !== 'swim') return
     if (p.kind === 'spring' && k.mode !== 'ground') return

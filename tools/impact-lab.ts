@@ -179,7 +179,7 @@ function play(restart = false) {
   if (restart || frame === total || position === 0) seek(0)
   if (audio && frame === 0) {
     const item = frames[0].arena!.drivers[0].held
-    if (item) cue(audio, item, 0, true)
+    if (item) cue(audio, item, 0)
   }
   previous = performance.now()
   if (!playing) raf = requestAnimationFrame(loop)
@@ -205,7 +205,7 @@ function loop(now: number) {
       Object.assign(live, frames[i])
       engineSound(audio, live, true)
       if (i === contact && live.arena!.contacts[0]?.kind === 'pop')
-        cue(audio, 'pop', 1, true)
+        cue(audio, 'pop', 1)
     }
   }
   if (Math.floor(position) !== frame) render(Math.floor(position))

@@ -1,7 +1,8 @@
 import type * as T from 'three'
 import { partDetail } from '../geometry'
-import { type Clay, limb } from './clay'
+import { type Clay, limb, mix, type Rib, rise, type Triple } from './clay'
 import { dark, type Figure, onSkull, streamer } from './figure'
+import { MAT } from './mats'
 
 /** What an outfit changes on an animal. */
 export type Wear = {
@@ -275,7 +276,7 @@ export function campaign(f: Figure) {
 /** A twisted festival headband, knotted at the back. */
 export function hachimaki(f: Figure, a = '#ffffff', b = '#e23b3b') {
   hat(f, (c) => {
-    const n = [8, 5, 1][partDetail()]
+    const n = [12, 10, 8, 5, 1][partDetail()]
     for (let i = 0; i < n * 2; i++) {
       const arc = (Math.PI * 2) / (n * 2)
       c.at(0, 0.2, 0.0, { x: 0.18, y: i * arc }, [1.03, 1, 1]).hoop(
@@ -602,7 +603,7 @@ export function lei(f: Figure, tones: string[], r = 1.12) {
   )
 }
 
-/** Big sunglasses, round or heart shaped. */
+/** Big heart shaped sunglasses: a thick round frame and domed glass. */
 export function shades(
   f: Figure,
   x: number,
@@ -612,55 +613,73 @@ export function shades(
   glass: string,
   r: number,
 ) {
+  const heart = (a: number, k: number): [number, number] => [
+    (k * Math.sin(a) ** 3) / 1.03,
+    (k *
+      (13 * Math.cos(a) -
+        5 * Math.cos(2 * a) -
+        2 * Math.cos(3 * a) -
+        Math.cos(4 * a) +
+        2.5)) /
+      16.5,
+  ]
+  const out = 0.36
   hat(f, (c) => {
-    c.both((p) => {
-      const q = p.at(x, y, z, { y: -0.26 })
-      const heart = (tone: string, k: number, dz: number, thick: number) => {
-        const pts: number[] = []
-        for (let i = 0; i < 18; i++) {
-          const a = (i / 18) * Math.PI * 2
-          pts.push(
-            (k * 16 * Math.sin(a) ** 3) / 16.5,
-            (k *
-              (13 * Math.cos(a) -
-                5 * Math.cos(2 * a) -
-                2 * Math.cos(3 * a) -
-                Math.cos(4 * a) +
-                2.5)) /
-              16.5,
-          )
-        }
-        q.plate(tone, 0, 0, dz, pts, thick)
-      }
-      heart(frame, r, 0, 0.06)
-      heart(glass, r * 0.76, -0.022, 0.05)
-      q.soft(
-        '#ffffff',
-        -r * 0.34,
-        r * 0.36,
-        -0.05,
-        r * 0.34,
-        r * 0.13,
-        0.01,
-        0.01,
-        { z: 0.6 },
-      )
-      p.rod(
+    const rim = c.as(MAT.paint, 1)
+    for (const s of [1, -1]) {
+      const at = (p: Clay) => p.at(x * s, y, z, { y: -s * out, x: 0.05 })
+      const n = 40
+      at(rim).skin(
         frame,
-        [x + r * 0.8, y + 0.02, z + 0.05],
-        [0.5, y + 0.03, 0.02],
-        0.022,
-        0.018,
-        4,
+        Array.from({ length: n + 1 }, (_, i): Rib => {
+          const [u, v] = heart((i / n) * Math.PI * 2, r)
+          return [u, v, 0, r * 0.13, r * 0.17]
+        }),
+        { across: [0, 0, 1], steps: 60, sides: 9 },
       )
-    })
-    c.rod(
+      // Glass in rings from the middle out, bowed like a bonbon.
+      at(c.as(MAT.glass, 1)).loft(
+        (_x, v) => mix(glass, frame, rise(0.2 * r, -1.1 * r, v) * 0.55),
+        [0.02, 0.35, 0.65, 0.86, 1].map((k) =>
+          Array.from({ length: 33 }, (_, i): Triple => {
+            const [u, v] = heart((i / 32) * Math.PI * 2, r * k)
+            return [u, v, -0.2 * r * Math.sqrt(1 - k * k * 0.92)]
+          }),
+        ),
+        true,
+      )
+      // The arms run back over the ears.
+      const side = [
+        x * s + Math.cos(out) * r * 0.9 * s,
+        y + 0.03,
+        z + Math.sin(out) * r * 0.9,
+      ] as const
+      rim.skin(
+        frame,
+        [
+          [side[0], side[1], side[2], 0.017, 0.03],
+          [s * 0.47, y + 0.05, z * 0.5, 0.015, 0.026],
+          [s * 0.5, y + 0.05, 0.02, 0.014, 0.022],
+          [s * 0.47, y - 0.02, 0.16, 0.012, 0.016],
+        ],
+        { steps: 9, sides: 8, across: [1, 0, 0] },
+      )
+      c.as(MAT.metal, 1).ball(
+        '#ffe9a8',
+        side[0],
+        side[1],
+        side[2] - 0.02,
+        0.014,
+      )
+    }
+    rim.skin(
       frame,
-      [-x + r * 0.5, y + r * 0.35, z - 0.03],
-      [x - r * 0.5, y + r * 0.35, z - 0.03],
-      0.022,
-      0.022,
-      5,
+      [
+        [-x + r * 0.72, y + r * 0.3, z - 0.05, 0.016],
+        [0, y + r * 0.42, z - 0.075, 0.018],
+        [x - r * 0.72, y + r * 0.3, z - 0.05, 0.016],
+      ],
+      { steps: 8, across: [0, 1, 0] },
     )
   })
 }

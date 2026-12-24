@@ -1,5 +1,7 @@
 import { hashStr } from './hash'
+import { cutTroughs, riseOf } from './rides/trough'
 import { GP_ZONE } from './types'
+import type { GpMag } from './rides/types'
 import type {
   GpCourse,
   GpHazardDef,
@@ -26,6 +28,8 @@ export type GpAtPose = {
   rightW: number
   i: number
   level: number
+  /** On a mag road: how a thing there leans, with `yaw`, in the order YXZ. */
+  roll?: number
 }
 
 export type GpCorridor = {
@@ -263,12 +267,29 @@ function blend(track: GpTrack, i: number, u: number, d: number, out: GpSample) {
   out.leftShoulder = lerp(a.leftShoulder, b.leftShoulder, u)
   out.rightShoulder = lerp(a.rightShoulder, b.rightShoulder, u)
   out.line = lerp(a.line, b.line, u)
+  if (a.lipL !== undefined || b.lipL !== undefined) {
+    out.lipL = lerp(a.lipL ?? 0, b.lipL ?? 0, u)
+    out.lipR = lerp(a.lipR ?? 0, b.lipR ?? 0, u)
+    out.flat = lerp(a.flat ?? b.flat ?? 0, b.flat ?? a.flat ?? 0, u)
+  } else if (out.lipL !== undefined) out.lipL = out.lipR = 0
   const hold = u < 0.5 ? a : b
   out.surface = hold.surface
   out.wallL = hold.wallL
   out.wallR = hold.wallR
   out.zones = hold.zones
   out.level = hold.level
+  out.mag = hold.mag
+  if (a.pipe || b.pipe) {
+    // A flat road curls up into a pipe, so its curve is what blends.
+    const curl = lerp(a.pipe ? 1 / a.pipe : 0, b.pipe ? 1 / b.pipe : 0, u)
+    out.pipe = curl ? 1 / curl : undefined
+  } else out.pipe = undefined
+}
+
+/** Writes the road at any station into `out`. */
+export function sampleAt(track: GpTrack, s: number, out: GpSample) {
+  mixSample(track, s, out)
+  return out
 }
 
 /** Height of a raised lane above the road, or 0 beside it. */
@@ -514,6 +535,23 @@ function hashHazard(h: GpHazardDef) {
   }
 }
 
+/** Everything in a value: numbers, words and lists, with the names of fields. */
+function hashAll(v: unknown) {
+  if (typeof v === 'number') hashPush(qM(v))
+  else if (typeof v === 'string') hashPush(hashStr(v))
+  else if (typeof v === 'boolean') hashPush(v ? 1 : 0)
+  else if (Array.isArray(v)) {
+    hashPush(v.length)
+    for (const x of v) hashAll(x)
+  } else if (v && typeof v === 'object')
+    for (const key of Object.keys(v).sort()) {
+      const x = (v as Record<string, unknown>)[key]
+      if (x === undefined) continue
+      hashPush(hashStr(key))
+      hashAll(x)
+    }
+}
+
 function hashTrack(track: GpTrack) {
   hashReset()
   hashPush(hashStr(track.key))
@@ -546,6 +584,10 @@ function hashTrack(track: GpTrack) {
     hashPush(p.zones)
     hashPush(p.level)
     hashPush(qM(p.line))
+    if (p.lipL === undefined) continue
+    hashPush(qM(p.lipL))
+    hashPush(qM(p.lipR ?? 0))
+    hashPush(qM(p.flat ?? 0))
   }
   for (const r of track.ramps) {
     hashPush(qM(r.s))
@@ -640,6 +682,10 @@ function hashTrack(track: GpTrack) {
     hashPush(qM(s.lookY))
     hashPush(qM(s.lookZ))
   }
+  if (track.rides?.length) hashAll(track.rides)
+  if (track.crates?.length) hashAll(track.crates)
+  if (track.balls?.length) hashAll(track.balls)
+  if (track.goals?.length) hashAll(track.goals)
   return hashDigest()
 }
 
@@ -651,6 +697,76 @@ function repairLevels(samples: GpSample[]) {
     const c = samples[(i + 1) % n]
     if (b.level === 0 && a.level === 1 && c.level === 1) b.level = 1
     if (b.level === 0 && a.level === -1 && c.level === -1) b.level = -1
+  }
+}
+
+const UP = [0, 1, 0] as const
+
+/** Which way is up between two pins. Ordinary road has the sky above it. */
+function mixUp(a: GpPin, b: GpPin, u: number): Vec {
+  const p = a.up ?? UP
+  const q = b.up ?? UP
+  return {
+    x: lerp(p[0], q[0], u),
+    y: lerp(p[1], q[1], u),
+    z: lerp(p[2], q[2], u),
+  }
+}
+
+const smooth = (u: number) => {
+  const v = Math.max(0, Math.min(1, u))
+  return v * v * (3 - 2 * v)
+}
+
+/** Bends a flat road round into a pipe, and back at the end. */
+function curl(r: GpMag, p: GpSample) {
+  const ease = Math.min(r.ease ?? 24, (r.s1 - r.s0) / 3)
+  const near = Math.min(p.s - r.s0, r.s1 - p.s) / ease
+  const bend = smooth(near)
+  if (bend > 0) p.pipe = (r.out ? -r.pipe! : r.pipe!) / bend
+  const whole = Math.PI * r.pipe!
+  const half = whole - ((r.open ?? 0) * Math.PI * r.pipe!) / 360
+  // The edges climb once there is a wall to climb.
+  const grown = smooth((near - 0.35) / 0.65)
+  p.leftW += (half - p.leftW) * grown
+  p.rightW += (half - p.rightW) * grown
+  if (grown < 1 || half < whole) return
+  // They meet on the far side: there is no edge any more.
+  p.leftW = p.rightW = whole
+  p.leftShoulder = p.rightShoulder = 0
+}
+
+/** Turns the road of each mag stretch to face the way that its pins say. */
+function raiseMags(
+  course: GpCourse,
+  samples: GpSample[],
+  ups: readonly (Vec | null)[],
+) {
+  const n = samples.length
+  for (const r of course.rides!) {
+    if (r.kind !== 'mag') continue
+    for (let i = Math.round(r.s0 / SPACING); i * SPACING <= r.s1; i++) {
+      const p = samples[i % n]
+      const u = ups[i % n]
+      p.mag = true
+      if (r.pipe) curl(r, p)
+      if (!u) continue
+      // Right is forward times up. `n` points left.
+      let rx = p.ty * u.z - p.tz * u.y
+      let ry = p.tz * u.x - p.tx * u.z
+      let rz = p.tx * u.y - p.ty * u.x
+      const d = Math.hypot(rx, ry, rz)
+      if (d < 0.2) throw Error('The up of a mag road runs along the road.')
+      rx /= d
+      ry /= d
+      rz /= d
+      p.nx = -rx
+      p.ny = -ry
+      p.nz = -rz
+      // Of up, only its height is asked for: forward times left.
+      const uy = p.tz * p.nx - p.tx * p.nz
+      p.bank = Math.atan2(p.ny, uy)
+    }
   }
 }
 
@@ -703,6 +819,7 @@ export function compileTrack(course: GpCourse): GpTrack {
   const lapLength = authored
   const spacing = measured / n
   const samples: GpSample[] = new Array(n)
+  const ups: (Vec | null)[] = []
   let cursor = 0
   for (let i = 0; i < n; i++) {
     const target = i * spacing
@@ -720,6 +837,7 @@ export function compileTrack(course: GpCourse): GpTrack {
     const a = pinAt(pins, span)
     const b = pinAt(pins, span + 1)
     const held = holdPin(pins, span, pu)
+    ups[i] = a.up || b.up ? mixUp(a, b, pu) : null
     samples[i] = {
       i,
       s: i * SPACING,
@@ -760,7 +878,9 @@ export function compileTrack(course: GpCourse): GpTrack {
     tz /= tl
     frame(tx, ty, tz, samples[i].bank, samples[i])
   }
+  if (course.rides) raiseMags(course, samples, ups)
   repairLevels(samples)
+  cutTroughs(samples, course.rides)
   const track: GpTrack = {
     key: course.key,
     name: course.name,
@@ -787,6 +907,10 @@ export function compileTrack(course: GpCourse): GpTrack {
     introShots: course.introShots,
     hash: '',
   }
+  if (course.rides?.length) track.rides = course.rides
+  if (course.crates?.length) track.crates = course.crates
+  if (course.balls?.length) track.balls = course.balls
+  if (course.goals?.length) track.goals = course.goals
   track.hash = hashTrack(track)
   return track
 }
@@ -797,7 +921,10 @@ function writeAt(track: GpTrack, out: GpAtPose, lateral: number) {
   const rz = -scratchSample.nz
   out.x = scratchSample.x + rx * lateral
   out.y =
-    scratchSample.y + ry * lateral + deckRise(track, scratchSample.s, lateral)
+    scratchSample.y +
+    ry * lateral +
+    deckRise(track, scratchSample.s, lateral) +
+    riseOf(scratchSample, lateral)
   out.z = scratchSample.z + rz * lateral
   out.tx = scratchSample.tx
   out.ty = scratchSample.ty
@@ -809,6 +936,122 @@ function writeAt(track: GpTrack, out: GpAtPose, lateral: number) {
   out.rightW = scratchSample.rightW
   out.i = scratchSample.i
   out.level = scratchSample.level
+  if (scratchSample.mag) lean(scratchSample, out, lateral)
+  else if (out.roll) out.roll = 0
+  return out
+}
+
+/** Bends a place on a mag road round its pipe, and says how things lie there. */
+function lean(p: GpSample, out: GpAtPose, lateral: number) {
+  const f = frameOf(p, lateral, 0, leaning)
+  out.x = f.x
+  out.y = f.y
+  out.z = f.z
+  eulerOf(f, out)
+}
+
+/** A place on a road, and which way is forward, right and up there. */
+export type GpFrame = {
+  x: number
+  y: number
+  z: number
+  fx: number
+  fy: number
+  fz: number
+  rx: number
+  ry: number
+  rz: number
+  ux: number
+  uy: number
+  uz: number
+}
+
+export const blankFrame = (): GpFrame => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  fx: 0,
+  fy: 0,
+  fz: -1,
+  rx: 1,
+  ry: 0,
+  rz: 0,
+  ux: 0,
+  uy: 1,
+  uz: 0,
+})
+
+const leaning = blankFrame()
+
+/** The frame of a road at a lateral and a height above its surface. */
+export function frameOf(
+  p: GpSample,
+  lateral: number,
+  height: number,
+  out: GpFrame,
+) {
+  let rx = -p.nx
+  let ry = -p.ny
+  let rz = -p.nz
+  // Up is forward times left.
+  let ux = p.ty * p.nz - p.tz * p.ny
+  let uy = p.tz * p.nx - p.tx * p.nz
+  let uz = p.tx * p.ny - p.ty * p.nx
+  out.fx = p.tx
+  out.fy = p.ty
+  out.fz = p.tz
+  out.x = p.x
+  out.y = p.y
+  out.z = p.z
+  let across = lateral
+  let above = height
+  if (p.pipe) {
+    // Inside, the walls rise on both sides. Outside, they fall away.
+    const a = lateral / p.pipe
+    const cos = Math.cos(a)
+    const sin = Math.sin(a)
+    across = (p.pipe - height) * sin
+    above = p.pipe - (p.pipe - height) * cos
+    out.x += rx * across + ux * above
+    out.y += ry * across + uy * above
+    out.z += rz * across + uz * above
+    const qx = rx * cos + ux * sin
+    const qy = ry * cos + uy * sin
+    const qz = rz * cos + uz * sin
+    ux = ux * cos - rx * sin
+    uy = uy * cos - ry * sin
+    uz = uz * cos - rz * sin
+    rx = qx
+    ry = qy
+    rz = qz
+  } else {
+    out.x += rx * across + ux * above
+    out.y += ry * across + uy * above
+    out.z += rz * across + uz * above
+  }
+  out.rx = rx
+  out.ry = ry
+  out.rz = rz
+  out.ux = ux
+  out.uy = uy
+  out.uz = uz
+  return out
+}
+
+/** The angles, applied in the order YXZ, that turn a thing to face this way. */
+export function eulerOf<
+  O extends { yaw: number; pitch: number; roll?: number },
+>(f: GpFrame, out: O): O {
+  const up = Math.max(-1, Math.min(1, f.fy))
+  out.pitch = Math.asin(up)
+  if (Math.abs(up) < 0.99999) {
+    out.yaw = Math.atan2(f.fx, -f.fz)
+    out.roll = Math.atan2(f.ry, f.uy)
+  } else {
+    // Straight up or down, turning and leaning are the same thing.
+    out.yaw = Math.atan2(f.rz, f.rx)
+    out.roll = 0
+  }
   return out
 }
 
@@ -951,7 +1194,7 @@ function writeHit(track: GpTrack, x: number, y: number, z: number, out: GpHit) {
 }
 
 function roadY(track: GpTrack, sm: GpSample, lateral: number, y: number) {
-  const road = sm.y - lateral * sm.ny
+  const road = sm.y - lateral * sm.ny + riseOf(sm, lateral)
   const rise = deckRise(track, sm.s, lateral)
   return rise > 0 && y >= road + rise - DECK_REACH ? road + rise : road
 }
@@ -977,6 +1220,23 @@ export function project(
     if (found.i < 0) scanAll(track, x, y, z, hintLevel, false)
   }
   return writeHit(track, x, y, z, out)
+}
+
+/** Fills a hit from a place on the lap, without looking for the nearest road. */
+export function hitAt(
+  track: GpTrack,
+  s: number,
+  lateral: number,
+  out: GpHit = scratchHit,
+): GpHit {
+  const sm = sampleAt(track, s, out.sample)
+  out.i = sm.i
+  out.s = sm.s
+  out.lateral = lateral
+  out.level = sm.level
+  out.y = roadY(track, sm, lateral, Infinity)
+  out.dist = 0
+  return out
 }
 
 /** Ground under a hit whose lateral may have been moved since projection. */

@@ -2,7 +2,10 @@ import type { Input } from '../contracts'
 import type { Race } from '../sim'
 import { gpSample, GpChannel } from './hash'
 import { hazardPoseLap } from './hazards'
+import { ballLane } from './loose'
 import { isMob } from './mobs'
+import { rideAim, rideBot } from './rides'
+import { chartOf, handBack, lend, roll, roundOf, unroll } from './rides/mag'
 import { gpTrack } from './session'
 import { mustBrake } from './corners'
 import { hitOf } from './physics'
@@ -115,10 +118,13 @@ function nearestOpponent(race: Race, self: GpKart, direction: 1 | -1) {
     if (other.seat === self.seat || other.mode === 'rescue') continue
     const driver = race.karts[i]
     if (driver.finish !== null || driver.retired) continue
+    lend(self, other)
     const dx = other.x - self.x
     const dz = other.z - self.z
+    const { y } = other
+    handBack()
     const d = Math.hypot(dx, dz)
-    if (otherFloor(gp, self.wrapS, self.y, other.wrapS, other.y, d)) continue
+    if (otherFloor(gp, self.wrapS, self.y, other.wrapS, y, d)) continue
     if ((dx * fx + dz * fz) * direction > 0.4) best = Math.min(best, d)
   }
   return best
@@ -457,6 +463,21 @@ function itemThink(
 export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
   const gp = race.gp
   const track = gpTrack()
+  if (!gp || !track?.rides) return think(race, seat, skill, track)
+  // It steers on the flat copy of a mag road, like everybody else.
+  unroll(track, gp)
+  const input = think(race, seat, skill, chartOf(track, kartOf(gp, seat)))
+  roll(track, gp)
+  return input
+}
+
+function think(
+  race: Race,
+  seat: number,
+  skill: GpSkill,
+  track: GpTrack | null,
+): Input {
+  const gp = race.gp
   const rest: Input = {
     steer: 0,
     brake: false,
@@ -508,6 +529,11 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
   }
   const fork = splitter(race, track, k)
   if (fork !== null) lat = fork
+  const round = roundOf(track, s, k)
+  if (round) lat = roam(race, track, k, round, skill)
+  lat = rideAim(race, track, k, hit, skill) ?? lat
+  if (gp.balls && choice(race, k, 70) < (skill === 'easy' ? 0.45 : 0.8))
+    lat = ballLane(track, gp, k, hit.lateral) ?? lat
   dodge(race, track, k, skill, lat, v)
   lat = clearLane(track, s - 4, s + 12, plan.lat, hit.lateral, k.y, 2.5)
 
@@ -540,8 +566,10 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
 
   corridor(track, s, corr)
   const pad = 1.3
-  if (lat < corr.left + pad) lat = corr.left + pad
-  if (lat > corr.right - pad) lat = corr.right - pad
+  if (!round) {
+    if (lat < corr.left + pad) lat = corr.left + pad
+    if (lat > corr.right - pad) lat = corr.right - pad
+  }
 
   const noise =
     (gpSample(race.seed, seat, GpChannel.cpuLine + ((race.tick / 8) | 0)) -
@@ -589,6 +617,11 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
   if (brake) gas = false
 
   const items = itemThink(race, k, skill, curv, placeOf(race, seat))
+  if (k.ride !== undefined) {
+    const input = { steer, brake, gas, pitch, use: false, itemHold: false }
+    rideBot(race, track, k, hit, input, skill)
+    return { ...input, use: items.use, itemHold: items.hold }
+  }
 
   if (k.mode === 'spin' || k.mode === 'squash' || k.mode === 'rescue') {
     gas = true
@@ -603,6 +636,45 @@ export function gpBot(race: Race, seat: number, skill: GpSkill): Input {
     itemHold: items.hold,
     pitch,
   }
+}
+
+/**
+ * In a closed pipe there is no best line. Each driver roams about its walls and
+ * up over the top, towards whatever lies there for the taking.
+ */
+function roam(
+  race: Race,
+  track: GpTrack,
+  k: GpKart,
+  round: number,
+  skill: GpSkill,
+) {
+  const self = hitOf(k.seat).lateral
+  // A pickup close to where it is already comes first.
+  let best = skill === 'easy' ? 5 : 9
+  let lat: number | null = null
+  const gp = race.gp as GpState
+  const near = (s: number, at: number) => {
+    const ds = s - k.wrapS
+    if (ds < 8 || ds > 42) return
+    let off = at - self
+    if (Math.abs(off) > round / 2) off -= Math.sign(off) * round
+    const cost = Math.abs(off) + ds * 0.08
+    if (cost >= best || Math.abs(off) > ds * 0.45) return
+    best = cost
+    lat = self + off
+  }
+  for (let c = 0; c < track.coins.length; c++)
+    if (!gp.coins[c].cool) near(track.coins[c].s, track.coins[c].lateral)
+  if (!k.item)
+    for (const row of track.boxes)
+      for (const lane of row.lanes) near(row.s, lane)
+  if (lat !== null) return lat
+  const leg = Math.floor(k.wrapS / 55)
+  const want = (choice(race, k, 300 + leg) - 0.5) * round * 0.92
+  let off = want - self
+  if (Math.abs(off) > round / 2) off -= Math.sign(off) * round
+  return self + Math.max(-11, Math.min(11, off))
 }
 
 /** Which way round a long splitter, or null where there is none ahead. */

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leanPlace, leanWay } from './lean'
 import { clock, ROUND_FOG } from './world'
 
 export const MOTE = {
@@ -210,12 +211,14 @@ export class Particles {
     const m = this.spare.pop()
     if (!m) return
     const c = this.color.set(q.color)
-    m.x = x
-    m.y = y
-    m.z = z
-    m.vx = vx
-    m.vy = vy
-    m.vz = vz
+    const at = leanPlace(x, y, z)
+    m.x = at.x
+    m.y = at.y
+    m.z = at.z
+    const way = leanWay(vx, vy, vz)
+    m.vx = way.x
+    m.vy = way.y
+    m.vz = way.z
     m.size = q.size * scale
     m.grow = q.grow ?? 0
     m.life = m.span = q.life * (0.75 + Math.random() * 0.5)

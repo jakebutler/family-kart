@@ -1,3 +1,5 @@
+import type { Shape } from '../rides/shapes'
+import type { GpRide } from '../rides/types'
 import { at, compileTrack, keyed } from '../track'
 import {
   GP_ZONE,
@@ -25,6 +27,11 @@ export type Leg = {
   deg?: number
   /** Exactly two straights flex, so that the lap closes on the start line. */
   flex?: true
+  /**
+   * Road that leaves the ground, from rides/shapes.ts. It is laid at its own
+   * size, on top of the height that the plan gives there. Its ride adds itself.
+   */
+  shape?: Shape
 }
 
 /** What the road is like at one station. */
@@ -84,6 +91,11 @@ export type Plan = {
   flat?(s: number): boolean
   /** Replaces the automatic lean. In radians; positive drops the right side. */
   bank?(s: number, auto: number): number
+  /**
+   * Degrees by which the road rolls over, right side down, on top of its lean.
+   * For wall rides: 80 in a bend to the right. Lay a `mag` ride over it.
+   */
+  twist?: Keys
   fittings: Fittings
   tour: readonly TourShot[]
   /** Metres between places to come back after a fall. */
@@ -102,7 +114,18 @@ export function heightAt(plan: Pick<Plan, 'lap' | 'y' | 'soft'>, s: number) {
   return sum / 7
 }
 
-type Mark = { x: number; z: number; turn: number }
+type Mark = {
+  x: number
+  z: number
+  turn: number
+  /** On a shape: height over the plan, way up, and metres since the last mark. */
+  y?: number
+  up?: [number, number, number]
+  step?: number
+  /** Which shape begins or ends here. */
+  begin?: Shape
+  end?: Shape
+}
 
 /** Lays the legs end to end and closes the loop by flexing two straights. */
 function layOut(plan: Plan, scale: number): Mark[] {
@@ -112,6 +135,12 @@ function layOut(plan: Plan, scale: number): Mark[] {
   let z = 0
   const flex: { len: number; yaw: number }[] = []
   for (const leg of LEGS) {
+    if (leg.shape) {
+      const end = leg.shape.pins[leg.shape.pins.length - 1]
+      x += Math.sin(yaw) * end.z + Math.cos(yaw) * end.x
+      z += Math.sin(yaw) * end.x - Math.cos(yaw) * end.z
+      continue
+    }
     if (leg.len !== undefined) {
       if (leg.flex) flex.push({ len: leg.len * scale, yaw })
       x += Math.sin(yaw) * leg.len * scale
@@ -144,6 +173,23 @@ function layOut(plan: Plan, scale: number): Mark[] {
   let next = 0
   x = z = yaw = 0
   for (const leg of LEGS) {
+    if (leg.shape) {
+      const sin = Math.sin(yaw)
+      const cos = Math.cos(yaw)
+      const [x0, z0] = [x, z]
+      marks[marks.length - 1].begin = leg.shape
+      let d = 0
+      for (const p of leg.shape.pins.slice(1)) {
+        x = x0 + sin * p.z + cos * p.x
+        z = z0 + sin * p.x - cos * p.z
+        const [a, b, c] = p.up
+        const up: Mark['up'] = [cos * a + sin * c, b, sin * a - cos * c]
+        marks.push({ x, z, turn: 0, y: p.y, up, step: p.d - d })
+        d = p.d
+      }
+      marks[marks.length - 1].end = leg.shape
+      continue
+    }
     const turn = (leg.deg ?? 0) * DEG
     const len = leg.flex
       ? flex[next++].len
@@ -168,7 +214,7 @@ function layOut(plan: Plan, scale: number): Mark[] {
 function pinsFrom(
   plan: Plan,
   marks: Mark[],
-): { pins: GpPin[]; length: number } {
+): { pins: GpPin[]; length: number; rides: GpRide[] } {
   const n = marks.length
   const LAP = plan.lap
   const most = (plan.lean ?? 9) * DEG
@@ -177,7 +223,8 @@ function pinsFrom(
   for (let i = 1; i < n; i++)
     s[i] =
       s[i - 1] +
-      Math.hypot(marks[i].x - marks[i - 1].x, marks[i].z - marks[i - 1].z)
+      (marks[i].step ??
+        Math.hypot(marks[i].x - marks[i - 1].x, marks[i].z - marks[i - 1].z))
   // Height depends on station and station on climbed distance: settle both.
   let length = 0
   for (let pass = 0; pass < 24; pass++) {
@@ -186,11 +233,13 @@ function pinsFrom(
     const first = y0
     for (let i = 1; i < n; i++) {
       const y = yAt(Math.min(LAP, s[i]))
-      run += Math.hypot(
-        marks[i].x - marks[i - 1].x,
-        y - y0,
-        marks[i].z - marks[i - 1].z,
-      )
+      run +=
+        marks[i].step ??
+        Math.hypot(
+          marks[i].x - marks[i - 1].x,
+          y - y0,
+          marks[i].z - marks[i - 1].z,
+        )
       s[i] = run
       y0 = y
     }
@@ -202,29 +251,52 @@ function pinsFrom(
     // Bank with the corner: tight bends lean about 9 degrees.
     let lean = 0
     for (let k = -1; k <= 1; k++) lean += marks[(i + k + n) % n].turn / 3
-    const flat = a.zones & (GP_ZONE.glide | GP_ZONE.water | GP_ZONE.ramp)
+    const flat =
+      m.up || a.zones & (GP_ZONE.glide | GP_ZONE.water | GP_ZONE.ramp)
     const auto =
       flat || plan.flat?.(d)
         ? 0
         : Math.sign(lean) * Math.min(most, Math.abs(lean) * 4.6)
+    const bank = plan.bank ? plan.bank(d, auto) : auto
+    const twist = plan.twist ? keyed(plan.twist, d) * DEG : 0
     return {
       x: m.x,
-      y: yAt(d),
+      y: yAt(d) + (m.y ?? 0),
       z: m.z,
       leftW: keyed(plan.left, d),
       rightW: keyed(plan.right, d),
       leftShoulder: a.leftShoulder,
       rightShoulder: a.rightShoulder,
-      bank: plan.bank ? plan.bank(d, auto) : auto,
+      bank,
       surface: a.surface,
       wallL: a.wallL ?? a.wall,
       wallR: a.wallR ?? a.wall,
       zones: a.zones,
       level: a.level,
       line: a.line,
+      up: m.up ?? (twist ? rolled(marks, i, bank + twist) : undefined),
     }
   })
-  return { pins, length }
+  const rides: GpRide[] = []
+  marks.forEach((m, i) => {
+    if (!m.begin) return
+    const j = marks.findIndex((q, j) => j > i && q.end)
+    // Rides begin and end on samples, which are two metres apart.
+    const s0 = Math.ceil(s[i] / 2) * 2
+    const s1 = Math.floor(s[j] / 2) * 2
+    rides.push({ kind: 'mag', s0, s1, ...m.begin.ride })
+  })
+  return { pins, length, rides }
+}
+
+/** Up over a road that is rolled about itself, right side down. */
+function rolled(marks: Mark[], i: number, roll: number): Mark['up'] {
+  const n = marks.length
+  const a = marks[(i - 1 + n) % n]
+  const b = marks[(i + 1) % n]
+  const d = Math.hypot(b.x - a.x, b.z - a.z)
+  const right = [-(b.z - a.z) / d, (b.x - a.x) / d]
+  return [right[0] * Math.sin(roll), Math.cos(roll), right[1] * Math.sin(roll)]
 }
 
 function respawnsFor(plan: Plan, course: GpCourse): GpRespawn[] {
@@ -258,9 +330,11 @@ function tourFor(plan: Plan, course: GpCourse): GpIntroShot[] {
 export function buildPlan(plan: Plan): GpCourse {
   let scale = 1
   let pins: GpPin[] = []
+  let own: GpRide[] = []
   for (let i = 0; i < 24; i++) {
     const laid = pinsFrom(plan, layOut(plan, scale))
     pins = laid.pins
+    own = laid.rides
     if (Math.abs(laid.length - plan.lap) < 0.02) break
     scale *= plan.lap / laid.length
   }
@@ -274,6 +348,8 @@ export function buildPlan(plan: Plan): GpCourse {
     respawns: [],
     introShots: [],
   }
+  const rides = [...own, ...(plan.fittings.rides ?? [])]
+  if (rides.length) course.rides = rides.sort((a, b) => a.s0 - b.s0)
   course.respawns = respawnsFor(plan, course)
   course.introShots = tourFor(plan, course)
   return course

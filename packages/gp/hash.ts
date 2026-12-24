@@ -1,3 +1,4 @@
+import type { GpFlat } from './rides/types'
 import type { Race } from '../sim'
 import type {
   GpClass,
@@ -35,6 +36,7 @@ const MODES: readonly GpMode[] = [
   'bullet',
   'leap',
   'swim',
+  'rail',
 ]
 const SURFACES: readonly GpSurface[] = [
   'road',
@@ -218,6 +220,22 @@ function feedKartExtra(k: GpKart) {
   push(opt(k.wideTicks))
   push(bit(!!k.skid))
   if (k.stuntTicks) push(k.stuntTicks)
+  if (k.kickedAt) push(k.kickedAt * 64 + opt(k.kickedBy))
+  if (k.flat) feedFlat(k.flat)
+  if (k.ride === undefined) return
+  push(k.ride)
+  push(opt(k.rideTicks))
+  push(qM(opt(k.rideN)))
+  push(qM(opt(k.rideU)))
+  push(qM(opt(k.rideLat)))
+  push(qM(opt(k.rideV)))
+}
+
+function feedFlat(f: GpFlat) {
+  push(f.c)
+  push(bit(f.out))
+  for (const v of [f.x, f.y, f.z, f.vx, f.vy, f.vz]) push(qM(v))
+  for (const v of [f.yaw, f.pitch, f.roll]) push(qA(v))
 }
 
 function feedProj(p: GpProjectile) {
@@ -235,6 +253,7 @@ function feedProj(p: GpProjectile) {
   push(p.bounce)
   push(p.target)
   push(bit(p.live))
+  if (p.flat) feedFlat(p.flat)
 }
 
 export function hashTune(tune: GpTune) {
@@ -279,6 +298,16 @@ export function hashGp(race: Race) {
   for (let i = 0; i < gp.boxes.length; i++) push(gp.boxes[i].cool)
   for (let i = 0; i < gp.coins.length; i++) push(gp.coins[i].cool)
   push(gp.nextProjId)
+  for (const c of gp.crates ?? []) push(c.cool)
+  for (const b of gp.balls ?? []) {
+    for (const v of [b.x, b.y, b.z, b.vx, b.vy, b.vz]) push(qM(v))
+    for (const v of [b.i, b.last, b.age, b.net, bit(b.live)]) push(v)
+  }
+  for (const g of gp.goals ?? []) {
+    push(qM(g.lat))
+    push(g.dive)
+    push(g.n)
+  }
   for (let seat = 0; seat <= maxSeat; seat++)
     for (let i = 0; i < gp.karts.length; i++)
       if (gp.karts[i].seat === seat) feedKartExtra(gp.karts[i])

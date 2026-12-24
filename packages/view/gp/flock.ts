@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leaning, leanPlace, leanTurn } from './lean'
 import { type Bag, geometryOf } from './mesh'
 import { ROUND_FOG } from './world'
 
@@ -22,7 +23,9 @@ export class Flock {
     readonly radius: number,
     mat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
   ) {
-    mat.onBeforeCompile = (s) => {
+    const own = mat.onBeforeCompile
+    mat.onBeforeCompile = (s, gl) => {
+      own.call(mat, s, gl)
       s.vertexShader = s.vertexShader.replace(
         '#include <fog_vertex>',
         ROUND_FOG,
@@ -51,12 +54,15 @@ export class Flock {
     scale = 1,
   ) {
     if (this.n >= this.max || scale <= 0) return
-    m4.compose(
-      s3.set(x, y, z),
-      q4.setFromEuler(e3.set(pitch, -yaw, roll, 'YXZ')),
-      new T.Vector3(scale, scale, scale),
-    )
+    q4.setFromEuler(e3.set(pitch, -yaw, roll, 'YXZ'))
+    if (leaning()) q4.premultiply(leanTurn())
+    m4.compose(leanPlace(x, y, z), q4, s3.setScalar(scale))
     m4.toArray(this.all, this.n++ * 16)
+  }
+
+  /** The same for something that rolls, tumbles or is squashed. */
+  addAs(m: T.Matrix4) {
+    if (this.n < this.max) m.toArray(this.all, this.n++ * 16)
   }
 
   /** `clear` is how near the lens anything may come. */
