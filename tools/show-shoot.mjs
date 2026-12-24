@@ -140,7 +140,7 @@ const drawn = (page) =>
 /** Whether the table fits on the screen. */
 async function fits(page, name) {
   const over = await page.evaluate(() => {
-    const p = document.querySelector('#shade .panel')
+    const p = document.querySelector('dialog[open], #shade .panel')
     return p ? p.scrollHeight - p.clientHeight : 0
   })
   said(name, over > 1 ? `PANEL IS ${over}px TOO TALL` : 'panel fits')
@@ -266,6 +266,7 @@ const walk = {
     await page.click('#garage')
     await wait(6000)
     await shot(page, 'garage')
+    await fits(page, 'garage')
     await page.close()
   },
   async race() {

@@ -44,10 +44,10 @@ export const SHOTS = {
     focus: 11.5,
     soft: 0.8,
   },
-  /** Everybody on a step. The lower quarter is only floor. */
+  /** Everybody on a step. The lower third is only floor, for the prizes. */
   prize: {
     from: [1.4, 4.4, 24.6],
-    to: [1.4, 2.4, 9],
+    to: [1.4, 1.7, 9],
     fov: 38,
     focus: 14.5,
     soft: 0.6,
