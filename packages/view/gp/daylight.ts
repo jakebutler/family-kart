@@ -95,9 +95,9 @@ export class Daylight {
     const { mix } = this
     f.exposure = mix.exposure * (under ? 1.16 : 1.04)
     f.bloom = mix.bloom * (under ? 1.5 : 1)
-    f.saturation = mix.saturation
+    f.saturation = mix.saturation * 1.08
     f.contrast = 0.1
-    f.vignette = 0.2 + 0.12 * mix.night + (under ? 0.12 : 0)
+    f.vignette = 0.12 + 0.16 * mix.night + (under ? 0.12 : 0)
     f.gain.copy(mix.gain)
     f.lift.copy(mix.lift)
   }
