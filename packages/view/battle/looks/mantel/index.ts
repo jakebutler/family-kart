@@ -36,22 +36,22 @@ type Town = {
 }
 const TOWNS: Record<string, Town> = {
   snoqualmie: {
-    ground: ['#f3f7ff', '#d3e1f6', '#7f93b4', '#bccfec'],
+    ground: ['#fafcff', '#cfe1fb', '#7f93b4', '#b4c9ec'],
     blocks: SNOQUALMIE,
     dress: [dressSnoqualmie, drawRailway],
   },
   lindsay: {
-    ground: ['#f3f3e6', '#cfd9a8', '#a98a5a', '#c9b88c'],
+    ground: ['#fffaf0', '#dfe6b6', '#a98a5a', '#d2b986'],
     blocks: LINDSAY,
     dress: [dressLindsay, drawPump],
   },
   longbeach: {
-    ground: ['#f8ead0', '#efcf98', '#b98d5c', '#dfb981'],
+    ground: ['#fff3d6', '#f9d18c', '#b98d5c', '#e0b274'],
     blocks: LONGBEACH,
     dress: [dressLongBeach, drawCoaster, drawWheel],
   },
   sanfrancisco: {
-    ground: ['#eeecf6', '#c9c6dc', '#6f6a86', '#b3aecb'],
+    ground: ['#f8f5ff', '#cbc9ee', '#6f6a86', '#aeaad2'],
     blocks: SANFRANCISCO,
     dress: [dressSanFrancisco],
   },
@@ -76,16 +76,16 @@ export const MANTEL_LOOK: ArenaLook = {
       near: 260,
       far: 900,
       sun: '#ffdcae',
-      sunPower: 1.9,
+      sunPower: 2.4,
       at: [325, 44],
-      hemiSky: '#aeb4e6',
-      hemiGround: '#8a5a48',
-      hemiPower: 0.95,
+      hemiSky: '#b2bcf6',
+      hemiGround: '#9a6a54',
+      hemiPower: 1.15,
       cloud: '#ffce8a',
       cover: 0,
       night: 0.72,
       exposure: 1.06,
-      bloom: 1.15,
+      bloom: 1.05,
       saturation: 1.12,
       lift: '#0a0410',
     },
@@ -121,8 +121,11 @@ export const MANTEL_LOOK: ArenaLook = {
         0.7,
         (x, z, gap) => {
           const n = noise2(x * 0.16 + i * 9, z * 0.16)
-          const m = noise2(x * 0.9, z * 0.9 + i)
-          const f = smooth(0.42, 0.62, n * 0.72 + m * 0.3)
+          // Strokes of a broad brush that went round and round.
+          const [p, q] = [x - room.x, z - room.z]
+          const d = Math.hypot(p, q)
+          const m = noise2(Math.atan2(p, q) * d * 0.13 + i, d * 1.25)
+          const f = smooth(0.4, 0.66, n * 0.62 + m * 0.4)
           // Deep snow by the glass, and round water a darker shore.
           const c = blend(ground[0], ground[1], f)
           const shore = Math.min(

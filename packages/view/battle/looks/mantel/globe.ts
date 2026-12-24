@@ -140,11 +140,11 @@ export function drawStand(site: Site, i: number) {
         blend(
           o.dark,
           o.wood,
-          0.35 + 0.65 * Math.abs(Math.sin(u * PI * 64)) * (0.5 + 0.5 * v),
+          0.35 + 0.65 * Math.abs(Math.sin(u * PI * 28)) * (0.5 + 0.5 * v),
         ),
       far
         ? undefined
-        : (a, v) => 0.34 * Math.abs(Math.sin(a * 32)) * Math.sin(v * PI),
+        : (a, v) => 0.62 * Math.abs(Math.sin(a * 14)) * Math.sin(v * PI),
     )
     turned(
       [
@@ -155,7 +155,7 @@ export function drawStand(site: Site, i: number) {
       ],
       (u, v) => {
         // Stars, painted by somebody with a steady hand.
-        const p = ((u * 48) % 1) - 0.5
+        const p = ((u * 28) % 1) - 0.5
         const q = v - 0.5
         if (Math.abs(p) + Math.abs(q) * 1.3 < 0.26) return o.bead
         return Math.abs(q) > 0.42 ? GOLD : o.band

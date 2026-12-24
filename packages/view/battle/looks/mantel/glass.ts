@@ -78,7 +78,7 @@ void main() {
 #else
   vec3 back = skyAt(normalize(hit));
 #endif
-  back = min(back, vec3(3.0));
+  back = min(back, vec3(1.5));
   // Two curved panes of window light that lie on every glass ball, and a
   // softer one of the fire, where the eye expects them.
   vec3 eyeward = normalize(cameraPosition - uGlobe.xyz);
@@ -113,7 +113,7 @@ void main() {
   // Frost: ferns that climb from the collar, all over once it is dark.
   float turn = atan(n.x, n.z) * uGlobe.w;
   float patchy = texture2D(uNoise, vec2(turn * 0.021, rise * 0.03)).g;
-  float line = mix(0.6 + 3.6 * patchy, uGlobe.w * 2.2, uDark * uDark * (0.4 + 0.6 * patchy));
+  float line = mix(0.35 + 1.9 * patchy, uGlobe.w * 2.2, uDark * uDark * (0.4 + 0.6 * patchy));
   float cover = 1.0 - smoothstep(line * 0.35, line, rise);
   if (cover > 0.0) {
     float ice = fern(vec2(turn, rise) * 0.42);
@@ -121,7 +121,7 @@ void main() {
     float glitter = step(0.985, die(floor(vec2(turn, rise) * 13.0))) * (0.5 + 0.5 * sin(uTime * 3.0 + turn * 9.0));
     vec3 white = mix(vec3(0.62, 0.76, 1.0), vec3(0.9, 0.96, 1.0), ice) * mix(0.75, 0.32, uDark);
     white += glitter * 0.8;
-    float thick = grown * mix(0.62, 0.8, uDark);
+    float thick = grown * mix(0.5, 0.8, uDark);
     c = mix(c, white, thick);
     a = mix(a, 1.0, thick);
   }
