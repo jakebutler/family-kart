@@ -4,6 +4,7 @@ import { person } from '../../people'
 import { shrub } from '../../plants'
 import { ball, hoop, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
+import { clone } from './clones'
 import { broadleaf, bungalow, palm, stringLights, umbrella } from '../../town'
 import { tabby } from './art'
 import { board } from './front'
@@ -586,12 +587,15 @@ function* town(stage: Stage) {
       if (clear(stage, x, n) < 12) continue
       const at = spot(stage, x, n, { face: row % 2 ? 90 : 270, s: 1400 })
       const seed = row * 17 + i
-      stage.stand(at, (b, far) =>
-        bungalow(b, far, {
-          wall: some(walls, seed),
-          roof: some(tiles, seed * 3),
-          seed,
-        }),
+      const kind = seed % 7
+      stage.stand(at, (b) =>
+        clone(b, `bungalow ${kind}`, 7, (bag, level) =>
+          bungalow(bag, level > 1, {
+            wall: some(walls, kind),
+            roof: some(tiles, kind * 3),
+            seed: kind,
+          }),
+        ),
       )
       const side = row % 2 ? 1 : -1
       const tree = spot(stage, x + side * 8.5, n + 7.5, { face: 0, s: 1400 })
