@@ -239,7 +239,7 @@ const WIDE: Keys = [
 ]
 
 /** Height of the road, for decks that leave it. */
-const yAt = (s: number) => heightAt({ lap: LAP, y: ROAD_Y, soft: ROAD_SOFT }, s)
+export const yAt = (s: number) => heightAt({ lap: LAP, y: ROAD_Y, soft: ROAD_SOFT }, s)
 
 const within = (s: number, [a, b]: readonly number[]) => s >= a && s <= b
 
@@ -335,8 +335,8 @@ const BLOCKS: GpBlock[] = [
   {
     s0: R.pot[0],
     s1: R.pot[1],
-    lat0: -5,
-    lat1: -0.8,
+    lat0: -3.8,
+    lat1: 0.4,
     top: 30,
     look: 'pot',
   },

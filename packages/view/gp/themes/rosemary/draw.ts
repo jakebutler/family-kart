@@ -1,21 +1,9 @@
 import { put, sampleAt } from '../../course'
 import { type Bag, ink, KIND } from '../../mesh'
+import { deckRise } from '../../../../gp/track'
 import type { Draw, Stage } from '../../stage'
 
-/** Height of the living-room floor, of the pitch and of the infield. */
-export const FLOOR = 8
-export const PITCH = 12
-export const INFIELD = 15.4
-
 const a = { x: 0, y: 0, z: 0 }
-
-/** The stretch of scenery that holds a place in the house or the yard. */
-export const stationAt = (z: number) => (z <= 0 ? -z : 1260 - z)
-
-/** Draws in the house's own frame: x to the east, y above the floor. */
-export function room(stage: Stage, z: number, draw: Draw) {
-  prop(stage, stationAt(z), 0, FLOOR, 0, 0, draw)
-}
 
 /** Stands something at a point of the world. Its front is local +z. */
 export function prop(
@@ -196,4 +184,63 @@ export function face(
   const c = ink(color)
   const v = [p, q, r, t].map((o) => b.vert(o[0], o[1], o[2], c, shade))
   b.quad(v[0], v[1], v[2], v[3])
+}
+
+type V = readonly [number, number, number]
+
+/** A flat sheet from `p` along `u` and `v`. Only the side toward `n` shows. */
+export function sheet(b: Bag, color: string, p: V, u: V, v: V, n: V, shade = 1) {
+  const cx = u[1] * v[2] - u[2] * v[1]
+  const cy = u[2] * v[0] - u[0] * v[2]
+  const cz = u[0] * v[1] - u[1] * v[0]
+  const turn = cx * n[0] + cy * n[1] + cz * n[2] < 0
+  const q: V = turn ? [p[0] + u[0], p[1] + u[1], p[2] + u[2]] : p
+  const w: V = turn ? [-u[0], -u[1], -u[2]] : u
+  const c = ink(color)
+  const at = (i: number, j: number) =>
+    b.vert(
+      q[0] + w[0] * i + v[0] * j,
+      q[1] + w[1] * i + v[1] * j,
+      q[2] + w[2] * i + v[2] * j,
+      c,
+      shade,
+    )
+  b.quad(at(0, 0), at(1, 0), at(0, 1), at(1, 1))
+}
+
+/** A strip that lies on a raised lane, with sides that reach down `deep`. */
+export function runner(
+  stage: Stage,
+  s0: number,
+  s1: number,
+  lat0: number,
+  lat1: number,
+  paint: (s: number) => string,
+  { lift = 0.06, kind = KIND.plain as number, step = 2, deep = 0, side = '' } = {},
+) {
+  const n = Math.max(1, Math.round((s1 - s0) / step))
+  const mid = (lat0 + lat1) / 2
+  const at = (s: number, lat: number, down = 0) => {
+    const p = sampleAt(stage.track, s)
+    put(p, lat, lift - down + deckRise(stage.track, s, mid), a)
+    return [a.x, a.y, a.z] as const
+  }
+  for (let i = 0; i < n; i++) {
+    const [u, v] = [i, i + 1].map((k) => s0 + ((s1 - s0) * k) / n)
+    for (const b of stage.plot.at(u)) {
+      b.kind = kind
+      const c = ink(paint(u))
+      const quad = (list: V[], hue = c, shade = 1) => {
+        const w = list.map((o) => b.vert(o[0], o[1], o[2], hue, shade))
+        b.quad(w[0], w[1], w[2], w[3])
+      }
+      quad([at(u, lat0), at(u, lat1), at(v, lat0), at(v, lat1)])
+      if (deep) {
+        const e = ink(side || paint(u))
+        quad([at(u, lat1), at(u, lat1, deep), at(v, lat1), at(v, lat1, deep)], e, 0.8)
+        quad([at(u, lat0, deep), at(u, lat0), at(v, lat0, deep), at(v, lat0)], e, 0.8)
+      }
+      b.kind = KIND.plain
+    }
+  }
 }
