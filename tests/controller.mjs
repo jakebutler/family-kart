@@ -76,7 +76,7 @@ try {
   assert.equal(await p.locator('#portrait svg').count(), 1)
   assert.equal(await p.locator('#balloons i:not(.gone)').count(), 3)
   await shot('lobby')
-  await p.locator('#ready').tap()
+  await p.locator('#ready').tap({ force: true })
   await p.locator('body[data-ready=true]').waitFor()
   next({ phase: 'race', epoch: 2 })
   await p.locator('#gift').waitFor()

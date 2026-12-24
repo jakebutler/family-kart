@@ -1,6 +1,7 @@
 import { driverOf, lookOf, outfitOf } from '../../contracts/crew'
 import { BUILDS, drivers } from '../../contracts/drivers'
 import { face } from '../../contracts/faces'
+import { picturesCheap } from '../chip'
 import './picker.css'
 
 export type PickerOptions = {
@@ -130,6 +131,7 @@ export function mountPicker(root: HTMLElement, options: PickerOptions) {
   // Everything above works without 3D. The photos and the turning kart come
   // later, after the first picture is on the screen, or not at all.
   async function dress() {
+    if (!picturesCheap()) return
     const { takePhotos, turntable } = await import('../cast/studio')
     if (gone) return
     photos = takePhotos

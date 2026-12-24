@@ -21,7 +21,7 @@ ${LEAN}
 void main() {
   vAt = position.xy;
 ${UNTAG('look.x')}
-  vLook = vec3(kind, look.yz);
+  vLook = vec3(kind, look.y * left, look.z);
   // spot: centre and yaw. turn: half width, half length, nose-up pitch and right-up bank.
   vec3 f = vec3(sin(spot.w) * cos(turn.z), sin(turn.z), -cos(spot.w) * cos(turn.z));
   vec3 r = vec3(cos(spot.w), tan(turn.w), sin(spot.w));

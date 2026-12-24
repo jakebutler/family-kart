@@ -63,6 +63,8 @@ type Wave = {
   color: string
   kind: number
   tilt: Leaning | null
+  /** The seat whose kart set it off, or -1. */
+  by: number
 }
 /** Air that shimmers this frame: place, metres round it, and how much. */
 export type Heat = { x: number; y: number; z: number; size: number; k: number }
@@ -137,6 +139,8 @@ export function buildFx(
   }
   const own = theme.fx?.(fxKit)
 
+  /** Whose event is being shown. */
+  let maker = -1
   const wave = (
     x: number,
     y: number,
@@ -147,7 +151,19 @@ export function buildFx(
     span = 0.5,
     kind: number = SHELL.ring,
   ) => {
-    waves.push({ x, y, z, life: span, span, wide, tall, color, kind, tilt })
+    waves.push({
+      x,
+      y,
+      z,
+      life: span,
+      span,
+      wide,
+      tall,
+      color,
+      kind,
+      tilt,
+      by: maker,
+    })
     if (waves.length > 14) waves.shift()
   }
 
@@ -1019,8 +1035,10 @@ export function buildFx(
       for (const e of events) {
         if (e.tick <= lastTick) continue
         const k = karts.find((o) => o.seat === e.seat)
+        maker = e.seat ?? -1
         if (k) onEvent(e, upright(k))
       }
+      maker = -1
       lastTick = Math.max(lastTick, now)
       for (const k of karts) {
         shells.owner = k.seat
@@ -1069,6 +1087,7 @@ export function buildFx(
         const u = 1 - w.life / w.span
         const r = w.wide * (0.25 + 0.75 * Math.sqrt(u))
         lean(w.tilt)
+        shells.owner = w.by
         shells.add(
           w.kind,
           w.x,
@@ -1082,6 +1101,7 @@ export function buildFx(
           1 - u,
         )
       }
+      shells.owner = -1
       lean(null)
       for (let i = flashes.length - 1; i >= 0; i--) {
         const f = flashes[i]

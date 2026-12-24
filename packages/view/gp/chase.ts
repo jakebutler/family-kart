@@ -226,7 +226,9 @@ export function frameChase(
   if (k.mode !== 'spin')
     state.yaw += wrapPi(k.yaw - state.yaw) * toward(tune.camYawLag)
   // Out of a cannon a kart runs away from the lens, but not far.
-  const follow = Math.min(1, dt * (11 + Math.max(0, v - 40) * 0.22))
+  const hold = shotNow && ride.lens !== undefined ? 0.42 : 0.22
+  const fast = shotNow && ride.lens !== undefined ? Math.hypot(v, k.vy) : v
+  const follow = Math.min(1, dt * (11 + Math.max(0, fast - 40) * hold))
   state.x += (k.x - state.x) * follow
   state.y += (k.y - state.y) * follow
   state.z += (k.z - state.z) * follow
@@ -462,14 +464,18 @@ export function coverOf(cam: T.PerspectiveCamera, body: T.Object3D) {
 }
 
 /**
- * How much of a rival to draw. One that hides more than an eighth of the
- * picture thins out, and one right at the lens is not there at all.
+ * Is a rival drawn? One that hides more than a tenth of the picture is not. It
+ * has to get a good deal smaller to come back, so that it never flickers.
  */
-export const thinned = (cover: number) =>
-  Math.min(
-    1 - 0.8 * T.MathUtils.smoothstep(cover, 0.09, 0.14),
-    1 - T.MathUtils.smoothstep(cover, 0.18, 0.26),
-  )
+export const shownAt = (cover: number, was: boolean) =>
+  cover < (was ? 0.105 : 0.08)
+
+/** Seconds that a rival takes to leave the picture, or to come back. */
+const LEAVES = 0.2
+
+/** How much of it is there after so many seconds: never half for long. */
+export const leaving = (left: number, stays: boolean, dt: number) =>
+  T.MathUtils.clamp(left + (stays ? dt : -dt) / LEAVES, 0, 1)
 
 export function kartOccludesCam(
   camX: number,

@@ -3,6 +3,7 @@ import {
   saveHoliday,
   season,
 } from '../../packages/contracts/holiday'
+import { hangFaces } from '../shared/faces'
 
 let store: Storage | null = null
 try {
@@ -11,6 +12,7 @@ try {
 
 function dress() {
   document.body.classList.toggle('holiday', season.on)
+  hangFaces()
 }
 
 /** Turns the season on or off when somebody uses the switch. */
@@ -19,7 +21,6 @@ function flip(e: Event) {
   if (!(box instanceof HTMLInputElement) || box.id !== 'holidayOn') return
   season.on = box.checked
   saveHoliday(season.on, store)
-  void import('../../packages/view/cast/studio').then((s) => s.redress())
   dress()
 }
 

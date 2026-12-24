@@ -2,7 +2,7 @@ import * as T from 'three'
 import { limb } from '../cast/clay'
 import { MAT } from '../cast/mats'
 import { withDetail } from '../geometry'
-import { coatMaterial, coatUniforms } from './coat'
+import { coatMaterial, coatUniforms, veiled } from './coat'
 import { solidOf } from './doll'
 import { CASTS } from './shadow'
 
@@ -118,6 +118,7 @@ export class Balloons {
   readonly strings: T.Mesh
   private look = coatUniforms()
   private mat = coatMaterial(this.look)
+  private veil = veiled(this.mat, this.look, {})
   private list: One[] = []
   private last = new T.Vector3()
   private started = false
@@ -175,9 +176,12 @@ export class Balloons {
     return this
   }
 
-  /** Draws them or leaves them out, for the pane that comes next. */
-  show(on: boolean) {
-    this.balls.visible = this.strings.visible = on && this.balls.count > 0
+  /** Draws them for the pane that comes next. `left` is 0 if they are gone. */
+  show(left: number) {
+    const on = left > 0.03 && this.balls.count > 0
+    this.balls.visible = this.strings.visible = on
+    this.look.uFade.value = left
+    this.veil.set(left < 0.99)
   }
 
   /** Smaller for the pane of their own driver, whose road they would hide. */
@@ -192,6 +196,7 @@ export class Balloons {
     this.balls.dispose()
     this.strings.geometry.dispose()
     this.mat.dispose()
+    this.veil.dispose()
   }
 
   /** Moves them, once a frame. Returns the places where one has just popped. */
@@ -306,7 +311,7 @@ export class Balloons {
     this.blow()
     pos.needsUpdate = nor.needsUpdate = true
     this.strings.geometry.setDrawRange(0, this.list.length * ALONG * AROUND * 6)
-    this.show(true)
+    this.show(1)
   }
 
   /** Which way the top of a balloon points. */

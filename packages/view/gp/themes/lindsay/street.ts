@@ -471,6 +471,19 @@ function* furniture(stage: Stage) {
     )
     stage.lamp(roadSite(stage, q, side * 9), '#ffb45e', 14, 1.9, 5)
   }
+  // The last bend before the hall has lamps of its own.
+  for (const [q, lat] of [
+    [134, 11.6],
+    [141, -11.4],
+    [150, 11.8],
+  ]) {
+    stage.stand(
+      lot(stage, q, lat),
+      (b, far) => streetLamp(b, far, '#2f5a4a', 5.6, 1.6),
+      1.1,
+    )
+    stage.lamp(roadSite(stage, q, lat * 0.62), '#ffb45e', 17, 2.4, 6)
+  }
   for (const s of [1288, 1346, 1358, 52, 66, 80, 94, 108]) {
     const l = lot(stage, s, -16.4)
     const r = lot(stage, s, 16.4)

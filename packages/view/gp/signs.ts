@@ -244,7 +244,11 @@ export class Signs {
     }
   }
 
-  build() {
+  /**
+   * `seenFrom` tells for a place the bits of the rooms that see it. What shares
+   * them makes one mesh. The layers of the group count for all of them.
+   */
+  build(seenFrom?: (x: number, y: number, z: number) => number) {
     let rows = 4
     while (rows < Math.max(...this.used)) rows *= 2
     const cols = this.used[1] ? COLS : 1
@@ -258,7 +262,6 @@ export class Signs {
     g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g.setAttribute('lit', new T.Float32BufferAttribute(lit, 1))
-    g.setIndex(this.idx)
     const map = canvasTex(cols * WIDE, rows * HIGH, (ctx) => {
       for (const { col, row, tall, paint } of this.slots) {
         ctx.save()
@@ -293,9 +296,28 @@ export class Signs {
           .replace('#include <fog_fragment>', '')
     }
     mat.customProgramCacheKey = () => 'gp-signs' + litKey()
-    const mesh = new T.Mesh(g, mat)
-    mesh.frustumCulled = false
-    mesh.matrixAutoUpdate = false
-    return mesh
+    const parts = new Map<number, number[]>()
+    for (let i = 0; i < this.idx.length; i += 6) {
+      const k = this.idx[i] * 3
+      const bits =
+        seenFrom?.(this.pos[k], this.pos[k + 1], this.pos[k + 2]) ?? 0
+      let list = parts.get(bits)
+      if (!list) parts.set(bits, (list = []))
+      for (let j = 0; j < 6; j++) list.push(this.idx[i + j])
+    }
+    const group = new T.Group()
+    for (const [rooms, idx] of parts) {
+      const own = new T.BufferGeometry()
+      for (const [name, a] of Object.entries(g.attributes))
+        own.setAttribute(name, a)
+      own.setIndex(idx)
+      const mesh = new T.Mesh(own, mat)
+      mesh.frustumCulled = false
+      mesh.matrixAutoUpdate = false
+      mesh.userData.rooms = rooms
+      mesh.layers = group.layers
+      group.add(mesh)
+    }
+    return group
   }
 }
