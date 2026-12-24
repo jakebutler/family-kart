@@ -66,7 +66,7 @@ export function* plant(stage: Stage): Steps<void> {
       b.place(x, y, z, hash(seed) * 6, 1)
       if (golden) birch(b, tall, f, seed)
       else if (red) maple(b, tall, tone, f, seed)
-      else spruce(b, tall, wide, tone, f, seed)
+      else spruce(b, tall, wide, tone, fine, seed)
       b.home()
     }
     const [near, far] = plot.at(s)
