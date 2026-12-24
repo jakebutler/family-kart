@@ -414,8 +414,12 @@ let festive = season.on
 async function buildTrack() {
   if (track && !stale && track.festive === season.on) return
   front.rest()
-  // Two worlds cannot be built at once.
-  await front.built
+  // Two worlds cannot be built at once. The room gives up when it has to rest,
+  // so this is soon. Whatever may go wrong there, the race begins.
+  await Promise.race([
+    front.built,
+    new Promise((done) => setTimeout(done, 4000)),
+  ])
   const view = await import('../../packages/view')
   const scale = track?.scale ?? 0
   track?.dispose()

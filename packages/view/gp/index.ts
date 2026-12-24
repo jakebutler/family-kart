@@ -1,3 +1,4 @@
+import { compiled } from './compile'
 import * as T from 'three'
 import { crew, names } from '../../contracts/crew'
 import { inBall } from '../../gp/rides/ball'
@@ -945,7 +946,7 @@ export class GpWorld {
     await Promise.all([
       skins && skins.ready(gl),
       film && this.env?.ready(gl),
-      gl.compileAsync(this.scene, cam),
+      compiled(gl, this.scene, cam),
       film && this.finish!.ready(gl),
       this.shadows?.ready(gl),
     ])

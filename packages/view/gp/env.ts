@@ -1,3 +1,4 @@
+import { compiled } from './compile'
 import * as T from 'three'
 import { at } from '../../gp/track'
 import type { GpTrack } from '../../gp/types'
@@ -166,7 +167,7 @@ export class Surroundings {
 
   async ready(gl: T.WebGLRenderer) {
     gl.setRenderTarget(this.target())
-    const wait = gl.compileAsync(this.scene, this.flat)
+    const wait = compiled(gl, this.scene, this.flat)
     gl.setRenderTarget(null)
     await wait
   }
