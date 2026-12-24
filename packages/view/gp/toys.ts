@@ -15,7 +15,7 @@ import type {
 } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
-import { Bag } from './mesh'
+import { Bag, KIND } from './mesh'
 import { ring } from './pickups'
 import { flockPaint, litBySun } from './rig'
 import { CASTS } from './shadow'
@@ -30,7 +30,9 @@ const plainCrate = (c: GpCrate) => {
   const b = new Bag()
   const r = c.r ?? CRATE_R
   const tall = c.tall ?? 1.7
+  b.kind = KIND.planks
   b.box('#c98f4e', 0, tall / 2, 0, r * 1.86, tall * 0.94, r * 1.86)
+  b.kind = KIND.wood
   for (const y of [0.09, tall - 0.09])
     for (const side of [-1, 1]) {
       b.box('#8f5f2e', 0, y, side * r * 0.95, r * 2, 0.18, 0.12)
@@ -93,6 +95,7 @@ const plainGoal = (g: GpGoal) => {
   const half = g.wide / 2
   const tall = g.tall ?? 3
   const deep = 2.2
+  b.kind = KIND.gloss
   const post = (
     x0: number,
     y0: number,
@@ -106,6 +109,7 @@ const plainGoal = (g: GpGoal) => {
   post(-half, 0, 0, -half, tall, 0)
   post(half, 0, 0, half, tall, 0)
   post(-half - 0.11, tall, 0, half + 0.11, tall, 0)
+  b.kind = KIND.fabric
   const cord = '#e8eef6'
   const back = -deep
   for (
@@ -127,6 +131,7 @@ const plainGoal = (g: GpGoal) => {
 
 const plainRock = (r: number) => {
   const b = new Bag()
+  b.kind = KIND.rock
   b.lump('#8d8378', 0, 0, 0, r, r * 0.92, r, 5, 2, '#b3a899')
   return b
 }
