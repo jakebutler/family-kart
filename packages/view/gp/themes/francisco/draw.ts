@@ -3,7 +3,7 @@ import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { type Bag, dimmed, hash, ink, KIND } from '../../mesh'
 import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { GOLD, LANTERN, PAPER } from './palette'
+import { DEEP, DUSK, GOLD, LANTERN, PAPER } from './palette'
 
 /**
  * One corner of a strip along the road: metres right of the middle, metres
@@ -46,6 +46,62 @@ export function strip(
 }
 
 /** A paper lantern that hangs from y, with a glow of its own. */
+type Stroke = readonly (readonly [x: number, y: number, half: number])[]
+/** Mountain, great and middle: three words that a child can brush. */
+const WORDS: readonly (readonly Stroke[])[] = [
+  [
+    [
+      [0, 0.95, 0.12],
+      [0, -0.7, 0.1],
+    ],
+    [
+      [-0.72, 0.3, 0.12],
+      [-0.7, -0.72, 0.09],
+      [0.7, -0.72, 0.09],
+    ],
+    [
+      [0.72, 0.36, 0.12],
+      [0.7, -0.8, 0.1],
+    ],
+  ],
+  [
+    [
+      [-0.8, 0.3, 0.08],
+      [0.8, 0.38, 0.12],
+    ],
+    [
+      [0.02, 0.98, 0.12],
+      [-0.06, 0.2, 0.11],
+      [-0.36, -0.45, 0.09],
+      [-0.84, -0.92, 0.03],
+    ],
+    [
+      [0, 0.3, 0.06],
+      [0.32, -0.4, 0.1],
+      [0.86, -0.9, 0.14],
+    ],
+  ],
+  [
+    [
+      [0, 1, 0.12],
+      [0, -1, 0.07],
+    ],
+    [
+      [-0.72, 0.5, 0.11],
+      [-0.66, -0.3, 0.09],
+    ],
+    [
+      [-0.74, 0.46, 0.08],
+      [0.7, 0.5, 0.1],
+      [0.62, -0.3, 0.09],
+    ],
+    [
+      [-0.66, -0.22, 0.07],
+      [0.62, -0.2, 0.09],
+    ],
+  ],
+]
+
 export function lantern(
   b: Bag,
   far: boolean,
@@ -57,31 +113,83 @@ export function lantern(
   tall = 1.25,
 ) {
   const h = r * tall
-  b.glow = 0.4
-  if (far) b.box(color, x, y - h, z, r * 1.5, h * 1.8, r * 1.5)
-  else {
-    // Paper on hoops of bamboo.
-    const n = 9
-    const shade = `#${dimmed(color, 0.86).getHexString()}`
-    lathe(
-      b,
-      (j) => (j % 2 ? shade : color),
-      x,
-      y - h * 2,
-      z,
-      Array.from({ length: n * 2 + 1 }, (_, i) => {
-        const u = i / (n * 2)
-        const w = Math.sqrt(Math.max(0.12, 1 - (2 * u - 1) ** 2 * 0.86))
-        return [r * w * (i % 2 ? 1 : 0.95), u * h * 2] as const
-      }),
-      12,
-    )
+  if (far) {
+    b.glow = 0.22
+    b.box(color, x, y - h, z, r * 1.5, h * 1.8, r * 1.5)
     b.glow = 0
-    b.box('#3a2430', x, y - 0.06, z, r * 0.9, 0.16, r * 0.9)
-    b.box('#3a2430', x, y - h * 2 + 0.02, z, r * 0.8, 0.14, r * 0.8)
-    b.box(GOLD, x, y - h * 2 - 0.3, z, 0.07, 0.5, 0.07)
+    return
+  }
+  // Paper on hoops of bamboo.
+  const n = 9
+  const shade = `#${dimmed(color, 0.72).getHexString()}`
+  const wide = (u: number) =>
+    r * Math.sqrt(Math.max(0.12, 1 - (2 * u - 1) ** 2 * 0.86))
+  const from = b.pos.length / 3
+  b.glow = 0.2
+  lathe(
+    b,
+    (j) => (j % 2 ? shade : color),
+    x,
+    y - h * 2,
+    z,
+    Array.from({ length: n * 2 + 1 }, (_, i) => {
+      const u = i / (n * 2)
+      return [wide(u) * (i % 2 ? 1 : 0.95), u * h * 2] as const
+    }),
+    12,
+  )
+  // The flame stands in the middle: the ends of the paper stay dim.
+  const [pos, fx] = [b.pos.raw, b.fx.raw]
+  const top = b.pos.length / 3
+  let [ground, tip] = [Infinity, -Infinity]
+  for (let i = from; i < top; i++) {
+    ground = Math.min(ground, pos[i * 3 + 1])
+    tip = Math.max(tip, pos[i * 3 + 1])
+  }
+  for (let i = from; i < top; i++) {
+    const u = (pos[i * 3 + 1] - ground) / (tip - ground || 1)
+    fx[i * 4 + 3] = 0.5 + 0.03 + 0.09 * Math.max(0, 1 - (2 * u - 1) ** 2)
   }
   b.glow = 0
+  // A word on it, brushed on three sides.
+  const word = WORDS[Math.floor(hash(x * 1.7 + z * 2.3 + y) * WORDS.length)]
+  const tone = ink(
+    color === LANTERN[1] ? DEEP : color === LANTERN[0] ? PAPER : DUSK,
+  )
+  for (let side = 0; side < 3; side++) {
+    const turn = side * 2.0944 + Math.PI / 2
+    for (const line of word)
+      for (let i = 0; i + 1 < line.length; i++) {
+        const [[ax, ay, aw], [cx, cy, cw]] = [line[i], line[i + 1]]
+        const l = Math.hypot(cx - ax, cy - ay) || 1
+        const [px, py] = [-(cy - ay) / l, (cx - ax) / l]
+        const spot = (sx: number, sy: number) => {
+          const u = 0.5 + sy * 0.3
+          const a = turn - sx * 0.62
+          const q = wide(u) + 0.012
+          const [nx, nz] = [Math.cos(a), Math.sin(a)]
+          return b.put(
+            x + nx * q,
+            y - h * 2 + u * h * 2,
+            z + nz * q,
+            nx,
+            0,
+            nz,
+            0,
+            tone,
+          )
+        }
+        b.quad(
+          spot(ax + px * aw, ay + py * aw),
+          spot(ax - px * aw, ay - py * aw),
+          spot(cx + px * cw, cy + py * cw),
+          spot(cx - px * cw, cy - py * cw),
+        )
+      }
+  }
+  b.box('#3a2430', x, y - 0.06, z, r * 0.9, 0.16, r * 0.9)
+  b.box('#3a2430', x, y - h * 2 + 0.02, z, r * 0.8, 0.14, r * 0.8)
+  b.box(GOLD, x, y - h * 2 - 0.3, z, 0.07, 0.5, 0.07)
 }
 
 /** Where the great tower stands: the middle of one whole turn of its road. */
