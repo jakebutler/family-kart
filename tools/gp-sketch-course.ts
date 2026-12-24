@@ -26,6 +26,7 @@ export function sketchCourse() {
   const track = compileTrack(COURSES[id])
   const caps = capsOf(quality === 'low', quality as 'high')
   const plan = rush(plotSteps(track, caps, new Signs()))
+  plan.plot.rooms = plan.theme.rooms ?? []
   const scenery = new Scenery(plan.plot, quality === 'low')
   const paint = () => new T.MeshBasicMaterial()
   const clones = new Clones(scenery.stamps, caps, paint) as unknown as Inside

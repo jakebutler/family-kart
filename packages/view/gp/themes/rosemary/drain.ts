@@ -331,7 +331,7 @@ function finds(stage: Stage) {
       // They lie along the wall, to be read on the way past.
       const side = lat > 0 ? 1 : -1
       b.rework(from, (v) =>
-        v.set(-side * (v.y - 0.8), 0.12 + v.z * 0.2, -side * v.x),
+        v.set(side * (v.y - 0.8), 0.12 + v.z * 0.2, side * v.x),
       )
       b.glow = 0
     })

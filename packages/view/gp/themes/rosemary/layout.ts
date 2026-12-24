@@ -33,7 +33,16 @@ const HOUSE = [
 const GARDEN = [921, 1239] as const
 
 export const ROOMS: readonly Room[] = [
-  { s0: 0, s1: 190, sees: HOUSE },
+  { s0: 0, s1: 146, sees: HOUSE },
+  // Through the pet door one looks down the cardboard tunnel.
+  {
+    s0: 146,
+    s1: 190,
+    sees: [
+      [1401, LAP],
+      [0, 239],
+    ],
+  },
   { s0: 190, s1: 214, sees: [[161, 399]] },
   { s0: 214, s1: 800, sees: TOWN },
   { s0: 800, s1: 914, sees: [[761, 959]] },
