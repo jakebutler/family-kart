@@ -121,11 +121,33 @@ export function look(): (p: GpSample) => Look {
   const tape: Look = {
     worn: 0.25,
     kind: KIND.rubber,
-    paint: (p) => pick(['#4a4e5e', '#474b5a', '#4d5162'], Math.floor(p.i / 6)),
+    paint: (p, u) => {
+      // A crossing for trains, and one for ducks with somewhere to be.
+      if ((p.s > 13 && p.s < 17) || (p.s > 98 && p.s < 103))
+        return odd((u + 1) * 5) ? '#f4f1e6' : '#4a4e5e'
+      return pick(['#565c70', '#525869', '#5a6075'], Math.floor(p.i / 6))
+    },
     kerb: () => '#f4f1e6',
     line: '#ffffff',
     shoulder: () => '#4a4e5e',
     shoulderKind: KIND.rubber,
+  }
+  // The hearth rug, which has known three generations of cars.
+  const rug: Look = {
+    ...plain('#b3202f'),
+    kind: KIND.carpet,
+    worn: 0.2,
+    paint: (p, u, lane) => {
+      const a = Math.abs(u)
+      if (a > 0.86) return odd(p.i) ? '#1f6f45' : '#2a8455'
+      if (a > 0.76) return '#fff0cf'
+      const k = Math.abs(((p.i + 400) % 8) - 4) - Math.abs(lane)
+      if (Math.abs(k % 4) === 0) return '#ffd98a'
+      if (Math.abs(k % 4) === 2) return '#8f1524'
+      return odd(p.i + lane) ? '#c22a3a' : '#b8212f'
+    },
+    shoulder: (p) => (odd(p.i) ? '#ffd98a' : '#fff0cf'),
+    shoulderKind: KIND.carpet,
   }
   const hearth: Look = {
     ...plain('#9a8f86'),
@@ -268,6 +290,7 @@ export function look(): (p: GpSample) => Look {
     shoulderKind: KIND.brick,
   }
   return ({ s }) => {
+    if (s < 33) return rug
     if (s < R.room[1]) return tape
     if (s < R.garage[0] - 2) return box
     if (s < R.garage[1]) return garage
@@ -283,7 +306,7 @@ export function look(): (p: GpSample) => Look {
     if (s < R.roof[0]) return planks
     if (s < R.chimney[0]) return roof
     if (s < R.chimney[1] - 2) return soot
-    return s < 1430 ? hearth : tape
+    return s < 1426 ? hearth : rug
   }
 }
 

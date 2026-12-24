@@ -1,6 +1,12 @@
-import { KIND } from '../../mesh'
 import type { Theme } from '../../theme'
+import { Bag } from '../../mesh'
 import { castRoles } from '../../cast'
+import { HOME } from './cast-home'
+import { fixtures, looseBall, PARK } from './cast-park'
+import { TOWN } from './cast-town'
+import { WILD } from './cast-wild'
+import { park } from './park'
+import { row } from './row'
 import { ground, land, look, rail, verge } from './ground'
 import { LAP, R, ROOMS } from './layout'
 import { LAWN, MEADOW, MUD } from './palette'
@@ -29,7 +35,29 @@ export const rosemary: Theme = {
   ],
   clearings: [],
   plant() {},
-  build: [room],
-  cast: (stage, phone) => castRoles(stage.track, phone, {}),
+  build: [room, row, park],
+  cast(stage, phone) {
+    const stands = fixtures(stage, phone)
+    return castRoles(
+      stage.track,
+      phone,
+      { ...HOME, ...TOWN, ...PARK, ...WILD },
+      {
+        actors: stands.map((v) => v.a),
+        play(f) {
+          for (const { a, play } of stands) {
+            a.live = true
+            play(a.rig.root, f)
+          }
+        },
+      },
+    )
+  },
+  toys: {
+    ball: (d) => looseBall(d.look),
+    // The goals and their keeper are in the cast: they have joints.
+    goal: () => new Bag(),
+    keeper: () => new Bag(),
+  },
   sky,
 }
