@@ -34,7 +34,7 @@ export function* plotSteps(
   theme: Theme = themeOf(track.key),
 ) {
   const land = new Land(track, theme)
-  const plot = new Plot(track, undefined, fineOf(caps))
+  const plot = new Plot(track, undefined, fineOf(caps), caps.phone)
   const stage = new Stage(track, land, plot, signs, caps)
   // Trees and buildings first: their shadows are painted on the ground.
   yield 'land'
@@ -56,7 +56,7 @@ export function* plotFestive(
   theme: Theme,
 ): Steps<Plot | null> {
   if (!theme.festive) return null
-  const plot = new Plot(track, lamps, fineOf(caps))
+  const plot = new Plot(track, lamps, fineOf(caps), caps.phone)
   yield* act(
     'Christmas',
     theme.festive,
