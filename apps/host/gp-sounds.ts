@@ -20,6 +20,8 @@ type Hit = readonly [name: SoundName, cue?: Cue]
 /** What a sound may want to know about the kart. */
 export type Scene = {
   kart?: GpKart
+  /** What the kart rode on a moment ago. */
+  rode?: string
   /** Seconds that the kart was in the air until now. */
   aloft: number
   /** Which model a hazard of the course has. */
@@ -40,6 +42,7 @@ type Ride = {
   look?: string
   pace?: string | number
   style?: string
+  fly?: number
 }
 type Rule = SoundName | ((e: Happening, s: Scene) => Hit | Hit[] | undefined)
 
@@ -64,12 +67,14 @@ const hard = (speed: number, most: number) =>
 const RIDES = ['mag', 'rail', 'gravity', 'trough', 'ball', 'cannon']
 
 export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
-  hop: (e) =>
-    e.a > 8
-      ? ['boing', { strength: hard(e.a, 14) }]
-      : e.a === 4
-        ? ['railHop']
-        : ['hop'],
+  hop: (e, s) =>
+    e.a > 6 && s.rode === 'rail'
+      ? ['vault', { strength: hard(e.a, 12) }]
+      : e.a > 8
+        ? ['boing', { strength: hard(e.a, 14) }]
+        : e.a === 4
+          ? ['railHop']
+          : ['hop'],
   // On a bumpy road the wheels leave the ground all the time: no matter.
   land: (_, s) =>
     s.aloft < 0.13
@@ -136,11 +141,11 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
   enter: (e, s) => {
     const kind = RIDES[e.a]
     const look = s.ride(e.b)?.look ?? ''
-    if (kind === 'rail') return ['railOn']
+    // A leap onto cables: the clank comes at the end of it.
+    if (kind === 'rail') return s.ride(e.b)?.fly ? ['vault'] : ['railOn']
     if (kind === 'ball') return ['packer', { strength: 1 }]
-    if (kind === 'gravity') return
-    if (kind === 'cannon')
-      return s.ride(e.b)?.pace === 'rocket' ? ['launchCount'] : undefined
+    // The countdown to a launch begins before: see drive.ts.
+    if (kind === 'gravity' || kind === 'cannon') return
     if (/loop|corkscrew/.test(look))
       return [['rideIn'], ['screams', { delay: 0.35, strength: 0.8 }]]
     return ['rideIn']
@@ -287,33 +292,43 @@ export const silent: ReadonlySet<string> = new Set([
 
 /** What a thing on the course answers when somebody runs into it. */
 const answers: [look: RegExp, name: SoundName][] = [
-  [/orange|ornament|olive|pumpkin|mochi|daruma/, 'ballBump'],
+  [/jojo|catpaw|^paw$/, 'swat'],
+  [/orange|ornament|olive|pumpkin|mochi|daruma|loose|baby|tower/, 'ballBump'],
+  [/sushi|naruto|fruit|snail|ladybird/, 'ballBump'],
   [/^ball|ball$|soccer|popfly|bowling/, 'kick'],
   [/^bat$/, 'batCrack'],
-  [/keeper|paw|pillow|sofa|bed/, 'save'],
-  [/bumper|pinball|disc/, 'bumper'],
+  [/keeper|paw|pillow|cushion|sofa|bed|duffel/, 'save'],
+  [/bumper|pinball|disc|cleaner|blob/, 'bumper'],
   [/flipper/, 'flipper'],
+  [/sling|awning|canvas|tyre|spider|windup|tubeman|flamingo/, 'boing'],
+  [/hoop|post|aerial|lamp/, 'goalPost'],
   [/cow/, 'moo'],
   [/dog|otto/, 'bark'],
   [/duck/, 'quack'],
   [/frog|tongue/, 'frog'],
   [/gull|pelican|pigeon|jay/, 'gull'],
-  [/spray|sprinkler|geyser|koi|carp|jelly|whale|seal|octopus/, 'splashSmall'],
+  [/spray|sprinkler|geyser|koi|carp|jelly|whale|seal/, 'splashSmall'],
+  [/octopus|dolphin|surfer|droplet|hose|painter|lilypad/, 'splashSmall'],
   [/stamp/, 'stamp'],
   [/taiko|mikoshi/, 'drum'],
-  [/^(cat)?paw$/, 'swat'],
   [/fuse/, 'firework'],
   [/robot/, 'radioBeep'],
   [/bonfire|blast/, 'burnout'],
-  [/crate|box|locker|suitcase|hay|bin|can|cone/, 'crate'],
+  [/sumo|meteor/, 'landBig'],
+  [/crate|box|locker|suitcase|trunk|hay|bin|can|cone|garbage/, 'crate'],
   [/train|trolley|cablecar|truck|tractor|plane|lowrider|loader/, 'wall'],
+  [/forklift|tug|belt|module|panel|car|bus/, 'wall'],
 ]
 /** What a thing says besides, when it is alive. */
 const cries: [look: RegExp, name: SoundName][] = [
-  [/bird|gull|pelican/, 'gull'],
+  [/bird$|gull|pelican/, 'gull'],
   [/jay/, 'jay'],
+  [/jojo|catpaw/, 'meow'],
   [/dog|otto/, 'bark'],
-  [/dragon/, 'roar'],
+  [/dragon(?!fly)/, 'roar'],
+  [/astronaut|lost/, 'radioBeep'],
+  [/mascot|skater|surfer|band/, 'laugh'],
+  [/^train$/, 'toot'],
 ]
 function thing(look: string, strength: number): Hit {
   return [answers.find(([re]) => re.test(look))?.[1] ?? 'thud', { strength }]
@@ -331,13 +346,15 @@ export const starts: [look: RegExp, name: SoundName][] = [
   [/plane|jet|heavy/, 'jetPass'],
   [/sneeze/, 'sneeze'],
   [/astronaut|lost/, 'radioBeep'],
-  [/taiko/, 'drum'],
+  [/taiko|mikoshi/, 'drum'],
+  [/catpaw/, 'mrrp'],
+  [/fuse/, 'firework'],
   [/stamp/, 'stamp'],
   [/gull|pelican|pigeon/, 'gull'],
   [/dragon(?!fly)|lion/, 'roar'],
   [/cow/, 'moo'],
   [/duck/, 'quack'],
-  [/frog/, 'frog'],
+  [/frog|tongue/, 'frog'],
   [/dog|otto/, 'bark'],
   [/orange|loose|pumpkin|bowling|daruma|ornament|tire/, 'thud'],
   [/baseball|popfly/, 'pitcher'],
@@ -357,6 +374,25 @@ export const startOf = (look: string, course = '') =>
     ? 'shipHorn'
     : starts.find(([re]) => re.test(look))?.[1]
 
+/** What hums, snores or tramps for as long as somebody is near. */
+const hums: [look: RegExp, name: SoundName, every?: number][] = [
+  [/snore/, 'snore'],
+  [/mower/, 'saw'],
+  [/sprinkler|hose/, 'sprinkler'],
+  [/ants/, 'antStep', 0.36],
+]
+export const humOf = (look: string) =>
+  hums.find(([re]) => re.test(look))?.slice(1) as
+    [name: SoundName, every?: number] | undefined
+/** Everything that can be heard of one thing on a course. */
+export const voicesOf = (look: string, course: string): SoundName[] =>
+  [
+    startOf(look, course),
+    humOf(look)?.[0],
+    thing(look, 1)[0],
+    ...cry(look).map(([name]) => name),
+  ].filter((n) => n !== undefined)
+
 /** What to play for one event. */
 export function soundOf(e: Happening, s: Scene): Hit[] {
   const rule = gpSounds[e.kind]
@@ -370,6 +406,7 @@ export function soundOf(e: Happening, s: Scene): Hit[] {
 
 /** How long each kart has been off the ground, in steps. */
 const air = [0, 0, 0, 0]
+const rides: (string | undefined)[] = []
 type Player = (name: SoundName, cue?: Cue) => void
 type Course = {
   hazards: { id: number; kind: string; look?: string }[]
@@ -411,10 +448,12 @@ export function gpNoise(
   for (const e of gp.events) {
     scene.kart = gp.karts.find((k) => k.seat === e.seat)
     scene.aloft = (air[e.seat] ?? 0) / 60
+    scene.rode = rides[e.seat]
     for (const [name, cue] of soundOf(e, scene)) play(name, cue)
   }
   for (const k of gp.karts) {
     if (k.mode === 'air' || k.mode === 'glide') air[k.seat]++
     else air[k.seat] = 0
+    rides[k.seat] = course?.rides?.[(k as { ride?: number }).ride ?? -1]?.kind
   }
 }

@@ -4,21 +4,21 @@ import { l, on, p, sparkle } from './kit'
 // San Francisco. Koto over a funk bass, and a taiko that answers the kick.
 // The tune stays on five notes, the way festival songs do.
 const street = [
-  p('kick', 0.9, 'x.....x...x.....'),
+  p('kick', 0.8, 'x.....x...x.....'),
   p('snare', 0.62, '....x.......x..o'),
-  p('taiko', 0.62, 'x..o..x.x..o....x..o..x.x.o.x.x.', { pan: -0.3 }),
+  p('taiko', 0.4, 'x..o..x.x..o....x..o..x.x.o.x.x.', { pan: -0.3 }),
   p('shime', 0.5, '..o.o.x...o.o.xx', { pan: 0.4 }),
   p('hat', 0.85, 'o.x.o.x.o.x.o.xo', { pan: 0.25 }),
   p('kane', 0.55, 'x...o.o.x...o.o.', { pan: 0.55 }),
-  p('bass', 0.85, '0..0..u.0..f.uw.', { hold: 2 }),
+  p('bass', 0.66, '0..0..u.0..f.uw.', { hold: 2 }),
   p('clav', 0.2, '..x...o...x..o..', { hold: 1.2 }),
 ]
 const bridge = [
-  p('kick', 0.95, 'x...x...x...x...'),
+  p('kick', 0.82, 'x...x...x...x...'),
   p('snare', 0.66, '....x.......x...'),
-  p('taiko', 0.7, 'x..x..x.x..x..xx', { pan: -0.3 }),
+  p('taiko', 0.42, 'x..x..x.x..x..xx', { pan: -0.3 }),
   p('ride', 0.95, 'x.o.x.o.x.o.x.o.', { pan: 0.35 }),
-  p('bass', 0.85, '0.0.0.0.0.0.0.w.', { hold: 1.8 }),
+  p('bass', 0.66, '0.0.0.0.0.0.0.w.', { hold: 1.8 }),
   p('power', 0.3, '0.......0.....0.', { hold: 7, shift: 12, pan: -0.45 }),
   p('power', 0.26, 'f.......f.....f.', { hold: 7, shift: 12, pan: 0.45 }),
   p('spiccato', 0.3, '1234123412341234', { shift: 12, pan: 0.3 }),
@@ -31,7 +31,7 @@ export const francisco: Song = {
   width: 16,
   key: 0,
   swing: 0.1,
-  gain: 0.85,
+  gain: 0.97,
   intro: 'I',
   form: 'ABAC',
   stretches: [
@@ -39,7 +39,7 @@ export const francisco: Song = {
     { words: /golden|grind|leap/, play: 'GH' },
   ],
   fill: [
-    p('taiko', 0.75, 'x.x.x.xxx.x.xxXX', { pan: -0.15 }),
+    p('taiko', 0.52, 'x.x.x.xxx.x.xxXX', { pan: -0.15 }),
     p('shime', 0.55, 'o.o.o.o.xoxoxxxx', { pan: 0.4 }),
     p('kick', 0.85, 'x.......x...x...'),
   ],
@@ -94,7 +94,7 @@ export const francisco: Song = {
       answer: l('koto', 0.55, 0, -0.35),
       grace: true,
       parts: [
-        p('taiko', 0.75, 'x..x..x.x.o.x...', { pan: -0.25 }),
+        p('taiko', 0.52, 'x..x..x.x.o.x...', { pan: -0.25 }),
         p('shime', 0.5, 'o.oox.oxo.oox.xx', { pan: 0.4 }),
         p('kane', 0.5, 'x.....x.....x...', { pan: 0.55 }),
         p('bass', 0.8, '0.......0..u..w.', { hold: 5 }),
@@ -141,10 +141,10 @@ export const francisco: Song = {
       lead: l('shamisen', 1.25),
       double: l('spiccato', 0.42, 12, 0.3),
       parts: [
-        p('taiko', 0.75, 'x..x..x.x.x.x...x..x..x.x.xxx.xx', { pan: -0.2 }),
+        p('taiko', 0.52, 'x..x..x.x.x.x...x..x..x.x.xxx.xx', { pan: -0.2 }),
         p('shime', 0.55, 'x.oox.oox.oox.oo', { pan: 0.4 }),
         p('kane', 0.6, 'x...x...x...x...', { pan: 0.55 }),
-        p('bass', 0.85, '0..0..0.0..0..w.', { hold: 2 }),
+        p('bass', 0.66, '0..0..0.0..0..w.', { hold: 2 }),
         p('strings', 0.17, 'x...............', { hold: 15.5 }),
       ],
       bars: [

@@ -4,7 +4,7 @@ import type { GpKart, GpTrack } from '../../../packages/gp/types'
 import type { Race } from '../../../packages/sim'
 import { driverOf } from '../../../packages/contracts/crew'
 import { drivers } from '../../../packages/contracts/drivers'
-import { early, startOf } from '../gp-sounds'
+import { early, humOf, startOf, voicesOf } from '../gp-sounds'
 import { afloat } from './ground'
 import { COAST, type Motor, SPEEDS } from './motors'
 import { type Ear, soundIds, type Stage } from './play'
@@ -212,6 +212,7 @@ type Course = GpTrack & {
     s0: number
     s1: number
     pipe?: number
+    pace?: string | number
   }[]
 }
 export type Sources = {
@@ -251,6 +252,8 @@ export class Drive {
   private stray = 6
   private slow = 0
   private lively = new Map<number, boolean>()
+  private humming = new Map<SoundName, { x: number; z: number }>()
+  private tramp = 0
   /** The section where each driver was a moment ago. */
   private here: (GpTrack['sections'][number] | undefined)[] = []
 
@@ -469,6 +472,12 @@ export class Drive {
     if (section && /re-?entry/i.test(section.key + section.name))
       hold('reentry', 0.9)
     if (place === 'space') hold('breath', 0.8)
+    // Three pips, and a long one when the rocket has you.
+    for (const r of track?.rides ?? [])
+      if (r.kind === 'cannon' && r.pace === 'rocket') {
+        const left = (r.s0 - g.wrapS) / max(6, speed)
+        if (left > 1.1 && left < 1.5) stage.play('launchCount', { seat })
+      }
     if (g.boostTicks > 0) hold('burn', min(0.8, 0.25 + g.boostTicks / 60))
     if (g.starTicks > 0) hold('shine', min(1, g.starTicks / 40))
     if (g.rouletteTicks > 0) hold('roulette', 0.8)
@@ -518,24 +527,35 @@ export class Drive {
   /** Hazards that wake up near a driver. */
   private wake(track: Course, dt: number) {
     const { stage, race } = this
+    for (const [name, at] of this.humming) stage.hold(name, { at, strength: 1 })
     this.slow -= dt
     if (this.slow > 0 || !this.from.poses) return
     this.slow = 0.12
     const poses = this.from.poses()
+    const now = stage.ctx.currentTime
+    this.humming.clear()
     for (const h of track.hazards) {
-      const name = startOf(h.look ?? h.kind, track.key)
-      if (!name) continue
+      const look = h.look ?? h.kind
+      const name = startOf(look, track.key)
+      const hum = humOf(look)
+      if (!name && !hum) continue
       const close = race.gp!.karts.some((k) => {
         if (!stage.ears.some((e) => e.seat === k.seat)) return false
         const d = abs(k.wrapS - h.s)
         return min(d, track.lapLength - d) < 70
       })
       const pose = close ? poses.find((p) => p.id === h.id) : undefined
-      const on =
-        !!pose &&
-        (pose.active || (early.test(h.look ?? h.kind) && pose.warn > 0))
-      if (on && !this.lively.get(h.id))
+      const on = !!pose && (pose.active || (early.test(look) && pose.warn > 0))
+      if (name && on && !this.lively.get(h.id))
         stage.play(name, { at: pose, strength: 0.7 })
+      if (hum && pose?.active) {
+        const [sound, every] = hum
+        if (!every) this.humming.set(sound, pose)
+        else if (now > this.tramp) {
+          this.tramp = now + every
+          stage.play(sound, { at: pose, strength: 0.7 })
+        }
+      }
       this.lively.set(h.id, on)
     }
   }
@@ -566,9 +586,9 @@ export const raceIds = (race: Race, track: Course | null | undefined): Id[] => [
 export function placeIds(key: string, track?: Course | null): Id[] {
   const { sounds, places } = airsOf(key, track?.sections ?? [])
   const own = [...(local[key] ?? []), ...(strays[key] ?? [])]
-  const alive = (track?.hazards ?? [])
-    .map((h) => startOf(h.look ?? h.kind, key))
-    .filter((n) => n) as SoundName[]
+  const alive = (track?.hazards ?? []).flatMap((h) =>
+    voicesOf(h.look ?? h.kind, key),
+  )
   return [
     ...places.map((p): Id => `clap/${p}/0`),
     ...(track?.rides?.length

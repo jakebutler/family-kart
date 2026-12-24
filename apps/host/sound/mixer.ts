@@ -103,6 +103,11 @@ export class Mixer {
 
   private strip(): Strip {
     const { ctx } = this
+    const gain = (value: number) => {
+      const node = ctx.createGain()
+      node.gain.value = value
+      return node
+    }
     const effects = ctx.createGain()
     const motor = ctx.createGain()
     const muffle = ctx.createBiquadFilter()
@@ -110,7 +115,8 @@ export class Mixer {
     muffle.Q.value = 0
     effects.connect(muffle)
     motor.connect(muffle)
-    muffle.connect(this.world)
+    const air = gain(1)
+    muffle.connect(air).connect(this.world)
     const sends = new Map<Place, GainNode>()
     const send = (place: Place) => {
       let node = sends.get(place)
@@ -136,6 +142,7 @@ export class Mixer {
           now,
           0.08,
         )
+        air.gain.setTargetAtTime(roomOf(place).air ?? 1, now, 0.1)
         strip.place = place
       },
     }

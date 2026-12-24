@@ -58,7 +58,8 @@ describe('events', () => {
     expect(enter('mag', { look: 'pipe' })).toEqual(['rideIn'])
     expect(enter('rail')).toEqual(['railOn'])
     expect(enter('ball')).toEqual(['packer'])
-    expect(enter('cannon', { pace: 'rocket' })).toEqual(['launchCount'])
+    expect(enter('cannon', { pace: 'rocket' })).toEqual([])
+    expect(enter('rail', { fly: 60 })).toEqual(['vault'])
     expect(enter('gravity')).toEqual([])
   })
   it('rings each coin a step higher than the one before', () => {

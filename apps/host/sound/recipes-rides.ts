@@ -492,6 +492,25 @@ export const rides = {
       t.drive(1.3).room(0.25, 1.4, 0.55)
     },
   },
+  // Off the edge and up, with nothing below.
+  vault: {
+    seconds: 1.2,
+    loud: -4,
+    stereo: true,
+    gap: 0.3,
+    make: (t) => {
+      whoosh(t, {
+        len: 1.1,
+        from: 260,
+        to: 2900,
+        amp: 1,
+        peak: 0.3,
+        pan: [-0.5, 0.5],
+      })
+      thump(t, { hz: 74, amp: 0.4, fall: 0.06 })
+      t.noise({ len: 1, hz: [700, 4200], q: 2.2, amp: 0.3, attack: 0.2 })
+    },
+  },
   // Straight through a paper door.
   paper: {
     seconds: 0.9,

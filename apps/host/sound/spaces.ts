@@ -10,6 +10,8 @@ type Room = {
   soft: number
   /** How much echo there is next to the sound itself. */
   wet: number
+  /** Part of every sound that arrives at all. */
+  air?: number
   /** Nothing above this frequency gets through, and the same for the music. */
   muffle?: number
   music?: number
@@ -36,7 +38,7 @@ export const rooms = {
     music: 5000,
   },
   // A leap from a roof. The band holds its breath as well.
-  sky: { tail: 0.8, walls: 40, soft: 0.8, wet: 0.06, music: 700 },
+  sky: { tail: 0.8, walls: 40, soft: 0.8, wet: 0.06, air: 0.75, music: 700 },
   // Inside an orange.
   ball: {
     tail: 0.28,
@@ -60,6 +62,7 @@ export const rooms = {
     walls: 5,
     soft: 0.8,
     wet: 0.3,
+    air: 0.6,
     muffle: 1500,
     music: 3600,
   },

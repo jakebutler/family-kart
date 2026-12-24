@@ -72,7 +72,7 @@ const stretches: [course: RegExp, words: RegExp, air: Air][] = [
   ],
   [/./, /pagoda|roof/, { place: 'street', bed: 'bedCity', floor: 'onWood' }],
   [/./, /market/, { place: 'street', bed: 'bedMarket' }],
-  [/./, /beach|sand|dockweiler/, { place: 'open', bed: 'bedSea' }],
+  [/./, /beach|\bsand|dockweiler/, { place: 'open', bed: 'bedSea' }],
   [/./, /runway|flight|approach/, { place: 'open', bed: 'bedAirport' }],
   [
     /./,
@@ -173,6 +173,7 @@ export const local: Record<string, readonly SoundName[]> = {
   ],
   francisco: [
     'paper',
+    'vault',
     'railOn',
     'grind',
     'railHop',
