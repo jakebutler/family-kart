@@ -5,6 +5,7 @@ import { at, blankFrame, eulerOf, type GpFrame } from '../../gp/track'
 import type { GpItemId, GpKart, GpProjectile, GpTrack } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
+import { look } from './light'
 import { lean, type Leaning } from './lean'
 import { magAt } from './mag'
 import { Bag, canvasTex, geometryOf } from './mesh'
@@ -62,7 +63,13 @@ const coin = () =>
   })
 
 export function ring(hues = ['#ffc527', '#fff6cf'], thick = 0.085) {
-  const g = new T.TorusGeometry(1, thick, 6, 30)
+  // Enough pieces that one round the whole picture is round.
+  const g = new T.TorusGeometry(
+    1,
+    thick,
+    look.fine ? 12 : 6,
+    look.fine ? 90 : 30,
+  )
   const p = g.getAttribute('position')
   const col = new Float32Array(p.count * 3)
   const inks = hues.map((c) => new T.Color(c).multiplyScalar(1.5))

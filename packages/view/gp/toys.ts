@@ -368,7 +368,6 @@ export function buildToys(
   )
   const gold = new T.MeshLambertMaterial({
     vertexColors: true,
-    flatShading: true,
     emissive: '#7a5312',
   })
   const rings = hoops.length
