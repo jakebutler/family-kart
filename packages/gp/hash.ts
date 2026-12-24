@@ -221,6 +221,7 @@ function feedKartExtra(k: GpKart) {
   push(bit(!!k.skid))
   if (k.stuntTicks) push(k.stuntTicks)
   if (k.kickedAt) push(k.kickedAt * 64 + opt(k.kickedBy))
+  if (k.small !== undefined) push(k.small + 1)
   if (k.flat) feedFlat(k.flat)
   if (k.ride === undefined) return
   push(k.ride)

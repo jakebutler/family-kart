@@ -186,7 +186,9 @@ blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
   `style`: `tumble` head over heels, `nose` first, or `sit`.
 - 50 to 90 m/s and 2.5 to 4.5 s feel great; the camera opens up by itself.
   `hold` is the wait in the barrel: 0.3 to 0.6 s, for the wind-up of whatever
-  throws you. The event `launch` comes when it goes off.
+  throws you. The event `launch` comes when it goes off. In a role,
+  `f.boarded?.(i)` is the time since somebody last got into ride `i`, in seconds:
+  a batter swings so that he hits at `hold`.
 - The stick picks the landing lane within the road's width (`spread`). Rings are
   `[share of the way, lateral, radius]`; each makes the boost after the landing
   longer and gives a coin. Keep them between 0.2 and 0.9 of the way, and no more
@@ -223,9 +225,9 @@ goals: goalsOf([{ s: 1098, lateral: -7, wide: 8, keeper: 'keeper' }]),
 ```
 
 - Real balls: they roll, hop, bounce off walls, posts and each other. A kart
-  shoots one by driving into it. A shot bends towards the goal that it nearly
-  hits, more so with steering help. Whoever touched it last scores: three coins,
-  1.6 s of boost, event `goal`.
+  shoots one by driving into it. Karts drive through goals and keepers. A shot bends towards the goal that it nearly
+  hits, more so with steering help. Whoever touched it last scores: three coins
+  (`coins`), 1.6 s of boost (`boost`), event `goal`.
 - `s0` and `s1` are its pen, which it never leaves. It comes back after a goal,
   or some seconds after it was forgotten. Nobody can get stuck on one.
 - A ball is 2.2 m across (`r: 1.1`), and looks giant at 1.6. `loft: 0` keeps it on
@@ -268,7 +270,7 @@ They are hazards, so write them with `hazards()`:
 `fittings.small: [{ s0, s1 }]` says where karts are the size of toys. Nothing
 changes in how they drive: the theme builds a bigger world there. At each end
 they get a zap (`shrink`, `grow`), and in between the camera sits lower and looks
-up. Hide the seam behind a door, a pipe or a flash, and build the world 8 to 12
+up. A stretch with `s1 < s0` runs over the start line. Hide the seam behind a door, a pipe or a flash, and build the world 8 to 12
 times as big. `smallAt(track, s)` tells the scenery.
 
 ## Hazards

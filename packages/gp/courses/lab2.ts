@@ -169,6 +169,7 @@ export const lab2Course = buildPlan({
       },
       { kind: 'gravity', ...ORBIT, g: 0.3 },
     ],
+    small: [{ s0: 1385, s1: 60 }],
     crates: crates([
       ...crateRow(178, 1, 4),
       ...crateRow(342, -2, 3),

@@ -87,6 +87,7 @@ export class GpWorld {
   private toys!: ReturnType<typeof buildToys>
   /** Hazards that somebody ran into, and when. */
   private struck = new Map<number, number>()
+  private boarded = new Map<number, number>()
   private decals = new Decals(260)
   private shells = new Shells(48)
   private fx!: ReturnType<typeof buildFx>
@@ -305,16 +306,22 @@ export class GpWorld {
       this.surface,
       this.caps.phone,
     )
-    if (fresh) this.struck.clear()
+    if (fresh) {
+      this.struck.clear()
+      this.boarded.clear()
+    }
     for (const e of gp.recent ?? gp.events)
       if (e.kind === 'flipper' || e.kind === 'bumper')
         this.struck.set(e.b, e.tick)
+      else if (e.kind === 'enter') this.boarded.set(e.b, e.tick)
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,
       lap,
       t,
       dt,
+      boarded: (ride: number) =>
+        (race.tick - (this.boarded.get(ride) ?? -Infinity)) / 60,
       struck: (id: number) => {
         const since = race.tick - (this.struck.get(id) ?? -99)
         return Math.max(0, 1 - since / 20)

@@ -259,6 +259,11 @@ export function buildFx(
         motes.burst(JUICE, 22, x, y + 1.4, z, 6, 6, vx * 0.6, vz * 0.6)
         wave(x, y + 1.2, z, 5, 4, '#ffb04a', 0.4, SHELL.bubble)
         break
+      case 'shrink':
+      case 'grow':
+        motes.burst(SPARKS[1], 24, x, y + 1, z, 7, 6, vx * 0.7, vz * 0.7)
+        wave(x, y + 1, z, 5, 6, '#7fe8ff', 0.35, SHELL.bubble)
+        break
       case 'bounce':
         if (e.a < 3) break
         motes.burst(

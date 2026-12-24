@@ -365,7 +365,7 @@ function goalLine(
     pushEvent(gp, tick, 'goal', by, i, id)
     for (const k of gp.karts) {
       if (k.seat !== by) continue
-      k.coins = Math.min(10, k.coins + 3)
+      k.coins = Math.min(10, k.coins + (g.coins ?? 3))
       applyBoost(k, Math.round((g.boost ?? 1.6) * HZ), 1.3, BOOST_STUNT)
     }
     return
