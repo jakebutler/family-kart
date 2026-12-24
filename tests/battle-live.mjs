@@ -245,6 +245,16 @@ try {
   for (const arena of arenas) await play(arena)
   assert.deepEqual(errors, [])
   console.log('Battle rehearsal passed')
+} catch (e) {
+  const pages = browser.contexts().flatMap((c) => c.pages())
+  for (const [i, page] of pages.entries()) {
+    const at = await page
+      .evaluate(() => JSON.stringify(document.body.dataset))
+      .catch(() => 'no answer')
+    log('page', i, at)
+    await page.screenshot({ path: `${out}/failed-${i}.png` }).catch(() => {})
+  }
+  throw e
 } finally {
   box.done()
   await browser.close()
