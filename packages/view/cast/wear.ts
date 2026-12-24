@@ -436,7 +436,7 @@ function visor(
   })
   c.as(MAT.glass, 1, 0, 0.12).loft(
     (_x, y) => mix(glass, '#ffffff', rise(-h, h, y) * 0.25),
-    [0.01, 0.3, 0.6, 0.82, 0.98].map((k) =>
+    [0.001, 0.3, 0.6, 0.82, 0.98].map((k) =>
       Array.from({ length: 41 }, (_, i) =>
         at((i / 40) * TAU, k, 0.012 + 0.02 * (1 - k * k)),
       ),

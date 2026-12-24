@@ -431,6 +431,8 @@ void main() {
   if (vKind != ${MAT.paint} && vKind != ${MAT.metal} && vKind != ${MAT.eye} && fine > 0.0) {
     vec3 rx = dFdx(vRest), ry = dFdy(vRest);
     vec2 ux = dFdx(vMap), uy = dFdy(vMap);
+    // Where a pattern runs together, such as at the tip of a nose, it fades.
+    if (vKind == ${MAT.scale}) fine *= 1.0 - smoothstep(15.0, 26.0, length(vec2(length(ux), length(uy))) / px * 0.7);
     high = reliefAt(vRest, vMap);
     hx = reliefAt(vRest + rx, vMap + ux) - high;
     hy = reliefAt(vRest + ry, vMap + uy) - high;
@@ -461,16 +463,18 @@ void main() {
 
   if (vKind == ${MAT.fur}) {
     rough = 0.82; wrap = 0.36; fuzz = 0.75; f0 = vec3(0.03); glint = 0.2;
+    // White hair lets light through, so its roots are not dark.
+    float pale = smoothstep(0.3, 0.8, min(base.r, min(base.g, base.b)));
 #ifdef RICH
-    base *= mix(1.0, 0.7 + 0.6 * high, fine);
+    base *= mix(1.0, mix(0.7, 0.86, pale) + mix(0.6, 0.28, pale) * high, fine);
     normal = emboss(normal, hx, hy, 0.012 / uWeave * fine);
 #endif
     // Hair is never one colour.
     float drift = texture(uGrain, vRest * 0.9 * uWeave).a;
     base *= 0.86 + 0.28 * drift;
 #ifdef SHELL
-    base *= 0.62 + 0.62 * vLayer;
-    base *= mix(0.86 + 0.28 * luck.z, 1.0, haze);
+    base *= mix(0.62, 0.84, pale) + mix(0.62, 0.24, pale) * vLayer;
+    base *= mix(0.86 + 0.28 * luck.z, 1.0, max(haze, pale * 0.7));
 #endif
   } else if (vKind == ${MAT.cloth}) {
     rough = 0.86; wrap = 0.24; fuzz = 0.5; glint = 0.12;
@@ -526,8 +530,15 @@ void main() {
     base = mix(base, vec3(0.2, 0.17, 0.14), 0.16 * smoothstep(0.35, 0.8, texture(uGrain, vRest * 1.4).a));
   } else if (vKind == ${MAT.glass}) {
     lacquer = 1.0; rough = 0.3; f0 = vec3(0.05);
-    own = wear;
-    base *= 0.7;
+    // Coated like good goggles: deep in the middle, another colour at the rim,
+    // and a window or two that slide over it.
+    float turn = 1.0 - clamp(dot(sleek, view), 0.0, 1.0);
+    base = mix(base * 0.42, base.brg * 0.5 + base * 0.7, smoothstep(0.05, 0.75, turn));
+    base *= 0.75 + 0.7 * smoothstep(-0.2, 0.6, sleek.y);
+    float slide = sleek.x * 0.8 - sleek.y * 0.45;
+    float pane = smoothstep(0.05, 0.075, slide) * smoothstep(0.24, 0.215, slide) + 0.6 * smoothstep(0.28, 0.3, slide) * smoothstep(0.37, 0.35, slide);
+    base += vec3(0.3, 0.34, 0.4) * pane;
+    own = max(wear, pane * 0.5);
   } else if (vKind == ${MAT.skin}) {
     rough = mix(0.7, 0.18, gloss); wrap = 0.4; f0 = vec3(0.045);
     through = base * vec3(0.5, 0.16, 0.12);

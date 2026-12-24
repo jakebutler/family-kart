@@ -4,6 +4,7 @@ import { season } from '../../contracts/holiday'
 import type { PartDetail } from '../geometry'
 import { boxOf } from '../gp/doll'
 import { buildKart, dropKart, type Mood } from '../kart'
+import { vain } from './selves'
 
 type Model = ReturnType<typeof buildKart>
 
@@ -196,14 +197,17 @@ export function turntable(
   let frame = 0
   let last = performance.now()
   let glad = last + 900
+  /** When this look came on the stand. */
+  let since = last
+  // Pictures a second: plenty, and kinder to a phone.
+  const beat = handset() ? 30 : 12
   let drag: { id: number; x: number } | undefined
   let hold = 0
   let seen = -1
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw)
     const calm = still()
-    // Thirty pictures a second are plenty, and kinder to a phone.
-    if (now - last < 30 || (calm && !drag && seen === look)) return
+    if (now - last < beat || (calm && !drag && seen === look)) return
     if (!drag && now > hold && !calm) yaw += (now - last) * 0.0007
     last = now
     seen = look
@@ -213,8 +217,12 @@ export function turntable(
       live(false)
       return
     }
-    const joy = now < glad && !calm ? 1 : 0
-    stage.stand(canvas, look, yaw, calm ? 0 : now * 0.06, { joy }, 5)
+    const mood = calm
+      ? {}
+      : now < glad
+        ? { joy: 1 }
+        : vain(look, (now - since) / 1000)
+    stage.stand(canvas, look, yaw, calm ? 0 : now * 0.06, mood, 5)
     live(!stage.lost)
   }
   // A phone held upright shows the page turned on its side.
@@ -245,7 +253,8 @@ export function turntable(
       look = next
       yaw = 0.55
       hold = performance.now() + 900
-      glad = performance.now() + 1100
+      since = performance.now()
+      glad = since + 1100
     },
     stop() {
       cancelAnimationFrame(frame)

@@ -1,6 +1,7 @@
 import type { ArenaDef } from '../../../packages/battle/types'
 import type { RideOf } from '../../../packages/gp/rides/types'
 import type { GpKart, GpTrack } from '../../../packages/gp/types'
+import { flickerOf, type GpGravity } from '../../../packages/gp/rides/gravity'
 import type { Race } from '../../../packages/sim'
 import { driverOf } from '../../../packages/contracts/crew'
 import { drivers } from '../../../packages/contracts/drivers'
@@ -417,10 +418,12 @@ export class Drive {
     const swim = mode === 'swim'
     // From a roof onto cables.
     const leaps = mode === 'air' && ride === 'rail'
+    // The last balloon of a battle goes in slow motion.
+    const slow = !!this.race.battle && this.race.gp?.flow === 'finish'
     let place: Place = air.place
     if (swim) place = 'under'
     else if (ride === 'ball') place = 'ball'
-    else if (leaps) place = 'sky'
+    else if (leaps || slow) place = 'sky'
     else if (/pipe|drain/.test(look)) place = 'pipe'
     else if (/barrel|wave/.test(look)) place = 'wave'
     stage.move(place, seat)
@@ -501,8 +504,10 @@ export class Drive {
     const def = this.from.ground?.()
     if (!battle || !def) return
     if (def.cat && battle.cat.mood === 'sleep') {
-      stage.hold('snore', { at: def.cat, strength: 1.2 })
-      stage.hold('purr', { at: def.cat, strength: 0.8 })
+      // A few snores, then a while of only purring.
+      if (this.last % 21 < 9)
+        stage.hold('snore', { at: def.cat, strength: 1.1 })
+      else stage.hold('purr', { at: def.cat, strength: 0.9 })
     }
     if (battle.slide >= 0) stage.hold('wallSlide', { strength: 0.6 })
     for (const { seat, x, z, yaw } of stage.ears) {
@@ -526,6 +531,7 @@ export class Drive {
   private wake(track: Course, dt: number) {
     const { stage, race } = this
     for (const [name, at] of this.humming) stage.hold(name, { at, strength: 1 })
+    this.alarm(track)
     this.slow -= dt
     if (this.slow > 0 || !this.from.poses) return
     this.slow = 0.12
@@ -556,6 +562,25 @@ export class Drive {
       }
       this.lively.set(h.id, on)
     }
+  }
+
+  private alarmed = false
+  /** The station warns before its gravity fails. */
+  private alarm(track: Course) {
+    const { tick, gp } = this.race
+    let soon = false
+    for (const r of track.rides ?? [])
+      if (r.kind === 'gravity' && 'flicker' in r) {
+        const u = flickerOf(r as GpGravity, tick, gp!.leaderLap)
+        soon ||= u > 0 && u < 1
+        if (!soon || this.alarmed) continue
+        for (const { seat } of this.stage.ears) {
+          const k = gp!.karts.find((k) => k.seat === seat)
+          if (k && k.wrapS > r.s0 - 30 && k.wrapS < r.s1)
+            this.stage.play('siren', { seat, strength: 0.5 })
+        }
+      }
+    this.alarmed = soon
   }
 
   private engine(seat: number) {
