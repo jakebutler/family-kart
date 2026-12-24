@@ -496,7 +496,7 @@ function sails(stage: Stage) {
     [-330, 20, 2.4, 300, '#fff8ec'],
     [-346, 76, 2, 40, '#2fc4bd'],
     [-350, -78, 2.2, 90, '#ff9ec2'],
-    [-250, 140, 1.8, 260, '#fff8ec'],
+    [-222, 40, 1.8, 260, '#fff8ec'],
     [-70, 26, 1.1, 90],
     [-70, 14, 1.1, 90],
     [-70, 2, 1.2, 90],
@@ -532,7 +532,7 @@ function sails(stage: Stage) {
 /** Bells that float, to show ships the way round the wave. */
 function buoys(stage: Stage) {
   for (const [i, [x, n]] of [
-    [-196, 130],
+    [-150, 62],
     [-306, 70],
     [-318, 10],
     [-176, 70],

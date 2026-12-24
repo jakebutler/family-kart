@@ -181,7 +181,7 @@ const walk = {
     await wait(1500)
     await shot(page, 'four-race-later')
     await finish(page)
-    await wait(2500)
+    await wait(16000)
     await shot(page, 'four-results')
     await shot(pads[0], 'four-phone-results')
     for (const p of pads) await p.close()
@@ -225,8 +225,13 @@ const walk = {
     await wait(1200)
     await shot(page, 'race-57')
     await finish(page)
-    await wait(3000)
-    await shot(page, 'race-results')
+    await wait(900)
+    await shot(page, 'race-results-0')
+    // The drivers come to the steps one by one, beside the table.
+    await wait(7000)
+    await shot(page, 'race-results-1')
+    await wait(9000)
+    await shot(page, 'race-results-2')
     await page.close()
   },
   async cup() {

@@ -10,12 +10,11 @@ import {
   mold,
   rise,
   split,
-  thriftily,
   type Triple,
 } from '../../../cast/clay'
 import { MAT } from '../../../cast/mats'
 import { partDetail } from '../../../geometry'
-import { creature, lerp, shag, wave } from './beast'
+import { creature, crowd, lerp, shag, wave } from './beast'
 
 const { PI } = Math
 /** Lies along the road, or across it. */
@@ -148,14 +147,12 @@ function trunk(c: Clay, r: number, half: number, seed: number) {
   )
 }
 
-export const rollers =
-  (count: number, r: number, half: number) => (far: boolean) =>
-    creature(far, () => {
-      const root = new T.Group()
-      for (let i = 0; i < count; i++)
-        limb(limb(root, 0, 0, 0), 0, r, 0, (c) => trunk(c, r, half, i * 1.9))
-      return root
-    })
+export const rollers = (count: number, r: number, half: number) =>
+  crowd(
+    Array.from({ length: count }, (_, i) => (root) => {
+      limb(limb(root, 0, 0, 0), 0, r, 0, (c) => trunk(c, r, half, i * 1.9))
+    }),
+  )
 
 // ---- Train ---------------------------------------------------------------------
 
@@ -957,15 +954,10 @@ function coach(root: T.Object3D, nth: number) {
   return car
 }
 
-export const railway = (far: boolean) =>
-  creature(far, () =>
-    thriftily(0.72, () => {
-      const root = new T.Group()
-      engine(root)
-      for (let i = 0; i < 5; i++) coach(root, i)
-      return root
-    }),
-  )
+export const railway = crowd(
+  [engine, ...[0, 1, 2, 3, 4].map((i) => (root: T.Group) => coach(root, i))],
+  0.72,
+)
 
 /** Turns the wheels for so many metres, and lets everyone wave. */
 export function chug(root: T.Object3D, far: number, t: number) {

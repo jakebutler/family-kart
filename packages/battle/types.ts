@@ -251,6 +251,7 @@ export type BattleDriver = {
  * - lastOne: `seat` has one left. a: who popped the other or -1
  * - revenge: `seat` paid somebody back. a: whom
  * - spare: a: 0 a spare balloon hangs over box b, 1 `seat` got it, 2 it is gone
+ * - phew: `seat` keeps the last balloon, because it is still early. a: who hit
  * - prank: `seat`, who is out, dropped a peel. a: in front of whom
  * - portal: `seat` went through. a: index of the portal in, b: portal out
  * - flap: `seat` went through a cat flap. a: index of the flap

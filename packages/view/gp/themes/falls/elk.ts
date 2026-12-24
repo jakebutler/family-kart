@@ -18,7 +18,7 @@ import {
 import { ear } from '../../../cast/figure'
 import { MAT } from '../../../cast/mats'
 import type { Frame } from '../../theme'
-import { creature, enliven, frame, glide, stir, Trail, wave } from './beast'
+import { crowd, enliven, frame, glide, stir, Trail, wave } from './beast'
 
 const TAN = '#b98c5a'
 const SAND = '#d3ab74'
@@ -62,7 +62,7 @@ function antler(c: Clay, s: number, big: number) {
       z * k,
       i < 5 ? 0.052 - i * 0.006 : 0.004,
     ]),
-    { steps: 18, sides: 10 },
+    { steps: 14, sides: 7 },
   )
   const tine = (from: Triple, by: Triple, long: number) =>
     p.skin(
@@ -73,7 +73,7 @@ function antler(c: Clay, s: number, big: number) {
         (from[2] + by[2] * u * long) * k,
         u < 1 ? 0.036 * (1 - u * 0.62) : 0.003,
       ]),
-      { steps: 8, sides: 8 },
+      { steps: 5, sides: 6 },
     )
   tine([0.05, 0.05, 0.01], [0.1, 0.34, -1], 0.4)
   tine([0.14, 0.15, 0.07], [0.2, 0.42, -1], 0.42)
@@ -152,7 +152,7 @@ function one(root: T.Object3D, { size, horns, lights, young }: Sort) {
       ),
       [0, 0, -0.05],
       1.5,
-      { fine: 1.2, pole: [0, 1, 0], front: 1 },
+      { fine: 0.94, pole: [0, 1, 0], front: 1 },
     )
     if (young) return
     // A shaggy chest.
@@ -256,7 +256,7 @@ function one(root: T.Object3D, { size, horns, lights, young }: Sort) {
       ),
       [0, -0.04, -0.2],
       0.9,
-      { fine: 1.5 },
+      { fine: 1.17 },
     )
     snout(c, '#241a1c', 0, -0.075, -0.625, 0.072, 0.9)
     throat(c, -0.185, -0.42, 0.055, 0.1)
@@ -393,12 +393,7 @@ function one(root: T.Object3D, { size, horns, lights, young }: Sort) {
   return spot
 }
 
-export const herd = (far: boolean) =>
-  creature(far, () => {
-    const root = new T.Group()
-    for (const sort of HERD) one(root, sort)
-    return root
-  })
+export const herd = crowd(HERD.map((sort) => (root) => one(root, sort)))
 
 /** Trots, paws the ground, tosses its head. `far` is metres on the way. */
 export function trot(

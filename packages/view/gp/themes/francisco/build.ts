@@ -9,6 +9,7 @@ import { neons } from './neon'
 import { pagoda } from './pagoda'
 import { plantPlaza, plaza } from './plaza'
 import { sights } from './sights'
+import { tramway } from './tramway'
 
 export const CLEARINGS: Clearing[] = []
 
@@ -24,6 +25,7 @@ export const build: Act = [
   bridge,
   bay,
   sights,
+  tramway,
   market,
   neons,
 ]

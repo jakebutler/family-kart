@@ -296,6 +296,7 @@ const RIDES: GpRide[] = [
     hold: 0.5,
     pace: 'rocket',
     style: 'nose',
+    lens: 2.8,
     look: 'rocket',
     // A wide ring for everybody, and a small one for the brave.
     rings: [

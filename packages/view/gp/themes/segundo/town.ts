@@ -867,6 +867,20 @@ function* homes(stage: Stage) {
       stage.stand(tree, (b, far) => palm(b, far, 7 + hash(seed) * 5, seed))
     else
       stage.stand(tree, (b, far) => broadleaf(b, far, 5 + hash(seed) * 2, seed))
+    // A pool behind, for most, and somebody's flamingo in it.
+    if (hash(seed * 11) > 0.35)
+      stage.stand(
+        {
+          ...anywhere(
+            stage,
+            x + Math.sin(turn) * 9.4,
+            null,
+            z - Math.cos(turn) * 9.4,
+          ),
+          yaw: turn,
+        },
+        (b, far) => pool(b, far, seed),
+      )
     if (hash(seed * 7) < 0.4) return
     const bay = anywhere(
       stage,
@@ -883,8 +897,8 @@ function* homes(stage: Stage) {
   }
   let seed = 1
   for (const [a, e, zs] of [
-    [36, 130, [-26, 4, 34]],
-    [-110, -36, [-22, 6, 34]],
+    [36, 130, [-26, 6, 36]],
+    [-110, -36, [-26, 6, 36]],
   ] as const)
     for (const z of zs) {
       for (let x = a; x <= e; x += 17) {
@@ -892,10 +906,110 @@ function* homes(stage: Stage) {
         // The saucer needs its lawn.
         if (Math.hypot(x - 78, z + 24) < 27) continue
         if (stage.land.nearest(x, z).d < 18) continue
-        lot(x, z, seed % 2 ? 0 : Math.PI, seed)
+        lot(x, z, z < 0 ? 0 : Math.PI, seed)
       }
       yield 'street of homes'
     }
+  // The streets that they stand on, with a kerb and a dashed line.
+  for (const [a, e, zs] of [
+    [26, 146, [-10, 21]],
+    [-122, -30, [-10, 21]],
+  ] as const)
+    for (const z of zs) {
+      lane(stage, a, e, z)
+      yield 'lane'
+    }
+}
+
+/** A street of its own, laid over the lawns wherever nothing else is. */
+function lane(stage: Stage, x0: number, x1: number, z: number) {
+  const step = 4
+  const open = (x: number) =>
+    inland(x, z) > 42 &&
+    stage.land.height(x, z) > 9 &&
+    stage.land.nearest(x, z).d > 17 &&
+    Math.hypot(x - 78, z + 24) > 25
+  for (let x = x0, i = 0; x < x1; x += step, i++) {
+    if (!open(x) || !open(x + step)) continue
+    const at = anywhere(stage, x, null, z)
+    stage.plot.both(at.s, (b) => {
+      const strip = (
+        color: string,
+        kind: number,
+        from: number,
+        to: number,
+        up: number,
+        a = x,
+        e = x + step,
+      ) => {
+        b.kind = kind
+        const c = inkOf(color)
+        const v = (px: number, pz: number) =>
+          b.vert(px, stage.land.height(px, pz) + up, pz, c)
+        b.quad(v(a, to), v(e, to), v(a, from), v(e, from))
+      }
+      strip('#d8d2c4', KIND.concrete, z - 4.4, z - 3, 0.2)
+      strip(i % 2 ? '#626a75' : '#5d6470', KIND.road, z - 3, z, 0.16)
+      strip(i % 2 ? '#5d6470' : '#626a75', KIND.road, z, z + 3, 0.16)
+      strip('#d8d2c4', KIND.concrete, z + 3, z + 4.4, 0.2)
+      if (i % 2)
+        strip('#ffe08a', KIND.road, z - 0.1, z + 0.1, 0.2, x + 0.8, x + 3.2)
+      b.kind = KIND.plain
+    })
+  }
+}
+
+/** Blue water in the shape of a bean, with whoever floats on it. */
+function pool(b: Bag, far: boolean, seed: number) {
+  const n = far ? 12 : 28
+  const rim = (k: number, r: number) => {
+    const a = (k / n) * Math.PI * 2
+    const w = r * (1 - 0.26 * Math.exp(-((a - Math.PI / 2) ** 2) * 2.4))
+    return [Math.cos(a) * w * 1.35, Math.sin(a) * w * 0.86] as const
+  }
+  for (const [r0, r1, up, color, kind] of [
+    [0, 2.7, 0.2, '#36c3dd', KIND.gloss],
+    [2.7, 3.3, 0.3, '#fffaf0', KIND.concrete],
+    [3.3, 4.3, 0.22, '#e9c9a4', KIND.tile],
+  ] as const) {
+    b.kind = kind
+    b.glow = r0 ? 0 : 0.25
+    const c = inkOf(color)
+    const v = (k: number, r: number) => {
+      const [x, z] = rim(k, r)
+      return b.vert(x, up, z, c)
+    }
+    for (let k = 0; k < n; k++)
+      b.quad(v(k + 1, r0), v(k + 1, r1), v(k, r0), v(k, r1))
+  }
+  b.glow = 0
+  if (far) return
+  b.kind = KIND.gloss
+  // A ring, a lounger, a board to jump from.
+  const tone = ['#ff6fa0', '#ffc42e', '#ff7a2f', '#7a55c4'][seed % 4]
+  const ring = Array.from({ length: 15 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2
+    return [0.8 + Math.cos(a) * 0.5, 0.3, Math.sin(a) * 0.5 - 0.4] as const
+  })
+  pipe(b, tone, ring, 0.18, 8)
+  pipe(
+    b,
+    tone,
+    [
+      [1.2, 0.35, -0.4],
+      [1.5, 0.8, -0.4],
+      [1.3, 1.1, -0.4],
+      [1.55, 1.05, -0.4],
+    ],
+    0.09,
+    6,
+  )
+  b.box('#fffaf0', -4.6, 0.62, 0, 2.6, 0.1, 0.7)
+  b.box('#8b96a5', -5.6, 0.32, 0, 0.3, 0.6, 0.6)
+  b.kind = KIND.fabric
+  b.box(tone, 1.6, 0.52, 4.1, 0.8, 0.12, 1.9)
+  b.box(tone, 1.6, 0.86, 5.1, 0.8, 0.12, 0.9, { x: 0.9 })
+  b.kind = KIND.plain
 }
 
 /** A restaurant that landed here in 1961 and liked it. */

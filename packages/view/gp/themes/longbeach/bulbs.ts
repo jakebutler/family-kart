@@ -41,6 +41,31 @@ const bulb: Model = {
   },
 }
 
+const lamp: Model = {
+  key: 'round lamp',
+  size: 1,
+  hues: ['#ffcf6a'],
+  reach: [20, 60, 320],
+  draw(b, level) {
+    b.crisp = true
+    b.slot = 1
+    b.glow = 1
+    const [sides, rows] = [
+      [16, 10],
+      [9, 6],
+      [5, 3],
+    ][level]
+    ball(b, '#ffffff', 0, 0, 0, 0.5, 0.5, sides, rows)
+    b.slot = 0
+    b.glow = 0
+    b.crisp = false
+  },
+}
+
+/** A round lamp of `size` metres. Along the coaster there are hundreds. */
+export const globe = (b: Bag, p: P3, size: number, color: string) =>
+  b.stamp(lamp, { x: p[0], y: p[1], z: p[2], size, hues: [color] })
+
 export const light = (b: Bag, p: P3, size: number, color: string) =>
   b.stamp(bulb, { x: p[0], y: p[1], z: p[2], size, hues: [color] })
 

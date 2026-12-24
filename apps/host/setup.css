@@ -51,7 +51,7 @@ body:has(#info[open] .setup) #lobby > * {
   flex: none;
 }
 .setup > header {
-  padding-right: calc(6.4 * var(--s));
+  padding-right: calc(8.6 * var(--s));
 }
 
 /* Rows of patches. The chosen one is sewn on in red. */
@@ -104,7 +104,8 @@ body:has(#info[open] .setup) #lobby > * {
 }
 .setup .tabs[aria-label='Mode'] button {
   flex: 1 1 auto;
-  font-size: calc(1.9 * var(--s));
+  padding-inline: 0.7em;
+  font-size: calc(1.86 * var(--s));
 }
 .setup .tabs[aria-label='Mode'] button[aria-pressed='true'] {
   transform: rotate(-1.2deg) scale(1.03);
@@ -126,6 +127,12 @@ body:has(#info[open] .setup) #lobby > * {
   line-height: 1.15;
   color: var(--cream);
   text-shadow: 0 0.08em 0.3em rgba(0, 0, 0, 0.6);
+}
+/* What the chosen level means, for a child and for a grown-up. */
+.setup #brief b {
+  display: block;
+  margin-top: 0.15em;
+  color: var(--gold);
 }
 
 /* ---- Postcards --------------------------------------------------------- */

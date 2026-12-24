@@ -9,7 +9,7 @@ import type { GpSample, GpTrack } from '../../../../gp/types'
 import { reach } from '../../land'
 import { type MagLook, onMag } from '../../mag'
 import { type Bag, clamp, ease } from '../../mesh'
-import { lathe } from '../../shapes'
+import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
 import {
   bar,
@@ -26,6 +26,7 @@ import {
   WHITE,
 } from './kit'
 import { bands } from './ribbon'
+import { globe } from './bulbs'
 import { type Bent, bulb, lattice, type Room, trough } from './timber'
 
 /**
@@ -543,8 +544,12 @@ function rimLamps(stage: Stage, s0: number, s1: number, gap: number) {
       const c = onMag(track, s, lat, 1.5)
       bar(near, WHITE, [a.x, a.y, a.z], [c.x, c.y, c.z], 0.06, 4)
       for (const bag of i % 2 ? [near] : [near, far]) {
+        if (bag === near) {
+          globe(bag, [c.x, c.y, c.z], 0.36, colors[i % 4])
+          continue
+        }
         bag.glow = 1
-        bulb(bag, colors[i % 4], c.x, c.y, c.z, bag === near ? 0.17 : 0.24)
+        bulb(bag, colors[i % 4], c.x, c.y, c.z, 0.24)
         bag.glow = 0
       }
     }
@@ -619,13 +624,16 @@ function names(stage: Stage) {
     const n = far ? 12 : 26
     for (let i = 0; i <= n; i++)
       for (const y of [11.1, 6.2])
-        bulb(
+        ball(
           b,
           i % 2 ? '#fff0b8' : '#ffb347',
           -w + (i / n) * w * 2,
           y,
           0.3,
-          0.16,
+          0.17,
+          0.17,
+          far ? 4 : 10,
+          far ? 2 : 6,
         )
     b.glow = 0
     // Flags on top.
@@ -663,13 +671,16 @@ function marquee(stage: Stage) {
     const n = far ? 10 : 24
     for (let i = 0; i <= n; i++)
       for (const y of [0, 4.6])
-        bulb(
+        ball(
           b,
           i % 2 ? '#ffe08a' : '#ff9ad0',
           -10.4 + (i / n) * 20.8,
           y,
           0.55,
-          0.15,
+          0.16,
+          0.16,
+          far ? 4 : 10,
+          far ? 2 : 6,
         )
     b.glow = 0
     if (far) return

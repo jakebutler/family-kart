@@ -18,7 +18,10 @@ import { ease, noise2 } from '../../mesh'
 import type { Look, Rail, Rung, Span, Theme } from '../../theme'
 import { BUTTER, CORAL, CREAM, MAT, TURQ, WHITE } from './kit'
 
-export const LAWN = ['#6da54a', '#78ae50', '#639a44', '#82b659']
+export const LAWN = ['#6b9a48', '#749f4c', '#629144', '#7ba450']
+/** Where the sprinkler does not reach, and where the trees keep it wet. */
+const PARCHED = ['#94a052', '#a0a45a', '#8a9a4c', '#aaa862']
+const LUSH = ['#558a40', '#5c9144', '#4f833d']
 export const BEACH = ['#e3c890', '#dcbf86', '#e9d09c', '#d5b67b']
 export const PAVING = ['#cdc3b6', '#c5bbae', '#d5ccc0']
 export const BED = ['#d9c695', '#cfbb88', '#e0cfa2', '#c6b17e']
@@ -318,7 +321,9 @@ export const ground: Theme['ground'] = (x, z, near) => {
     return { color: pick(['#b9b4ae', '#aca79f'], seed), kind: MAT.concrete }
   if (x < 62 && n < 90) return { color: pick(PAVING, seed), kind: MAT.concrete }
   if (steep) return { color: pick(REEF, seed), kind: MAT.rock }
-  return { color: pick(LAWN, seed), kind: MAT.lawn }
+  const wet = noise2(x / 24 + 3, n / 24) * 0.7 + noise2(x / 9, n / 9 + 7) * 0.3
+  const lawn = wet > 0.6 ? PARCHED : wet < 0.36 ? LUSH : LAWN
+  return { color: pick(lawn, seed), kind: MAT.lawn }
 }
 
 export const tones: Theme['tones'] = {

@@ -108,7 +108,9 @@ describe('Jetstream Junction GP', () => {
     runs.easy = race('easy', 0, [1, 2, 3])
     runs.normal = race('normal', 1, [1, 2, 3, 4])
     runs.hard = race('hard', 2, [1, 2, 3])
-  }, 240_000)
+    // Ten whole races: a minute or two on a quiet machine. The limit is for one
+    // that is busy with other things, and only there to end a race that hangs.
+  }, 1_200_000)
 
   it('has a road without errors', () => {
     // The audit measures the outside of the wheel like a level road.

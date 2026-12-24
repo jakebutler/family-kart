@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { HintKind } from '../gp/hints'
 import type { GpItemId } from '../gp/types'
 export const symbols = ['●', '▲', '■', '★']
 export const colors = ['#ff4e44', '#2986ff', '#ffba17', '#15c99a']
@@ -69,6 +70,8 @@ export type Status = {
   course?: string
   /** The TV shows the course before the race. Any button goes on. */
   fly?: boolean
+  /** What the button on the phone says that moves the results along. */
+  next?: string
   driving?: {
     charge: number
     burst: number
@@ -128,6 +131,10 @@ export type Status = {
     assist?: number
     layout?: 0 | 1 | 2 | 3
   }
+  /** A new way to move, the first time that it comes up. */
+  hint?: { kind: HintKind; words: string }
+  /** The item has to wait, as in the air of a cannon. */
+  locked?: boolean
   phase: Phase
   seat: number
   ready: boolean

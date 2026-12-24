@@ -246,6 +246,7 @@ export const gpSounds: Partial<Record<GpEventKind, Rule>> = {
   revenge: () => ['bells', { strength: 0.8, delay: 0.12 }],
   lastOne: () => ['lastBalloon', { strength: 0.6 }],
   prank: () => ['snatch', { strength: 0.5 }],
+  phew: () => ['bells', { strength: 0.4 }],
   spare: (e) =>
     e.a === 0
       ? ['bells', { seat: undefined, strength: 1 }]

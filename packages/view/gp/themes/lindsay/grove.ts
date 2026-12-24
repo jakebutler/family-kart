@@ -712,7 +712,7 @@ export function* grove(stage: Stage) {
   yield 'orchard'
   for (const { s, lat } of pots()) {
     stage.close(roadSite(stage, s, lat), (b) => b.stamp(POT, { turn: s }))
-    stage.lamp(roadSite(stage, s, lat), '#ff8a2e', 8.5, 1.5, 1.6)
+    stage.lamp(roadSite(stage, s, lat), '#ff8a2e', 6.4, 1.6, 1.6)
   }
   yield 'pots'
   pond(stage)

@@ -743,7 +743,7 @@ export function stall(
           ? upright((i - 1) * w * 0.28, h * 0.52, l / 2 - 0.08)
           : upright((i - 1) * w * 0.28, h * 0.52, -l / 2 + 0.08, Math.PI),
         ring(0, 0, 0.26, 0.26, 10, 0.45),
-        { thick: 0.03, folded: true },
+        { thick: 0.03, flat: true },
       )
     b.tube(
       '#3a2c20',
@@ -889,7 +889,7 @@ export function ramp(b: Bag, far: boolean, blk: Block, seed: number) {
         const o: V3 = [x, 0, z]
         const f = { o, u: [0, 0, -s] as V3, v: [0, 1, 0] as V3 }
         const tone = i % 2 ? c : GOLD
-        card(b, tone, f, line, { thick: 0.03, folded: true })
+        card(b, tone, f, line, { thick: 0.03, flat: true })
       }
     }
     // A painted rail lies along the edge, flush with the boards.
@@ -925,7 +925,7 @@ export function ramp(b: Bag, far: boolean, blk: Block, seed: number) {
             ? upright(hx - 0.6 - i * 1.1, h * 0.5, -hz - 0.02, Math.PI)
             : upright(-hx + 0.6 + i * 1.1, h * 0.5, hz + 0.02),
           ring(0, 0, 0.3, 0.3, 10, 0.45),
-          { thick: 0.03, folded: true },
+          { thick: 0.03, flat: true },
         )
   }
   if (far) return
@@ -956,7 +956,7 @@ export function ramp(b: Bag, far: boolean, blk: Block, seed: number) {
         ]
         card(b, i % 2 ? c : '#f3e3c4', { o, u: [1, 0, 0], v: up }, line, {
           thick: 0.01,
-          folded: true,
+          flat: true,
         })
       }
     }

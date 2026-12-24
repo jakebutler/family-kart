@@ -194,10 +194,65 @@ function hut(
     style ? '#ff8a4a' : '#26b5c4',
   ])
   snowPad(b, 0, h, 0, w * 0.53, d * 0.54, 0.3, w, 6)
-  for (const s of [-1, 1])
-    pane(b, far, s * w * 0.28, h * 0.55, -d / 2 - 0.02, 0.8, 0.8, style + s, {
-      sill: false,
-    })
+  // At the back: the sea in paint, with the sun going down behind it.
+  as(b, KIND.gloss, () => {
+    const [cw, ch] = [w * 0.86, h * 0.62]
+    skin(
+      b,
+      far ? 12 : 60,
+      far ? 8 : 30,
+      (u, v) => [(0.5 - u) * cw, h * 0.56 + (v - 0.5) * ch, -d / 2 - 0.035],
+      (u, v) => {
+        const [x, y] = [(u - 0.5) * cw, (v - 0.36) * ch]
+        const wave = 0.05 * Math.sin(x * 5) + 0.02 * Math.sin(x * 13)
+        if (y < wave) {
+          const band = Math.floor((wave - y) / 0.14)
+          const foam = (wave - y) % 0.14 < 0.03
+          return foam ? '#f4fbff' : ['#29b6c6', '#1b93b4', '#14719c'][band % 3]
+        }
+        const o = Math.hypot(x - (style ? 0.7 : -0.6), y - 0.12)
+        if (o < 0.42) return '#fff1b0'
+        const ray = Math.sin(
+          Math.atan2(y - 0.12, x - (style ? 0.7 : -0.6)) * 14,
+        )
+        return ray > 0 ? '#ff9a5c' : '#ffc06a'
+      },
+      { cells: true },
+    )
+    for (const s of [-1, 1]) {
+      b.box(
+        '#fffaf0',
+        s * (cw / 2),
+        h * 0.56,
+        -d / 2 - 0.04,
+        0.1,
+        ch + 0.1,
+        0.07,
+      )
+      b.box('#fffaf0', 0, h * 0.56 + (s * ch) / 2, -d / 2 - 0.04, cw, 0.1, 0.07)
+    }
+    if (!far)
+      // Two boards lean there, and a ring for whoever falls off the pier.
+      for (const [x, hue] of [
+        [w * 0.33, '#ff5fa8'],
+        [w * 0.22, '#ffd24a'],
+      ] as const)
+        b.lump(hue, x, 1.02, -d / 2 - 0.2, 0.24, 1.02, 0.05, 0, 3)
+    ring(b, '#fffaf0', -w * 0.3, h * 0.42, -d / 2 - 0.1, 0.3, 0.09, true, 24)
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * PI * 2 + 0.6
+      b.box(
+        '#e23a3f',
+        -w * 0.3 + Math.cos(a) * 0.3,
+        h * 0.42 + Math.sin(a) * 0.3,
+        -d / 2 - 0.1,
+        0.2,
+        0.12,
+        0.2,
+        { z: a },
+      )
+    }
+  })
   string(
     b,
     sagged(

@@ -7,8 +7,9 @@ import type { Shot } from './world'
 export const SHOTS = {
   /** Nobody is here yet: the name of the game, the cat and four presents. */
   title: {
-    from: [0, 4.8, 23.5],
-    to: [0, 4.45, 0],
+    // High enough to read both words over the bows.
+    from: [0, 6.3, 23.4],
+    to: [0, 4, 0],
     fov: 38,
     focus: 24,
     soft: 0.4,

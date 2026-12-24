@@ -4,14 +4,14 @@ import * as T from 'three'
 import { blend, brows, egg, jaw, orbs, pill, twin } from '../../../cast/anatomy'
 import { chain, limb, mix, mold, type Rib, rise } from '../../../cast/clay'
 import { MAT } from '../../../cast/mats'
-import { type Actor, actor } from '../../cast'
+import type { Actor } from '../../cast'
 import { reach } from '../../land'
 import { type Bag, ease, hash, ink, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
-import { creature, enliven, frame, stir, wave } from './beast'
+import { creature, enliven, frame, raise, stir, wave } from './beast'
 import { FALLS } from './falls'
 import { fish, fishers } from './fishers'
 import { PERCHES } from './gorge'
@@ -413,13 +413,13 @@ export type River = { actors: Actor[]; play(f: Frame): void }
 
 export function* river(stage: Stage, phone: boolean): Steps<River> {
   const mid = stage.onRoad(876)
-  const run = actor(salmon, phone, 70)
+  const run = yield* raise(salmon, phone, 70)
   run.at.set(mid.x, mid.y + 4, mid.z)
   run.reach = 130
   yield 'salmon run'
-  const clerk = actor(catfish, phone, 3)
+  const clerk = yield* raise(catfish, phone, 3)
   yield 'postmaster'
-  const bears = actor(fishers, phone, 14)
+  const bears = yield* raise(fishers, phone, 14)
   yield 'bears'
   PERCHES.forEach(({ s, side, turn }, i) => {
     const p = stage.sample(s)

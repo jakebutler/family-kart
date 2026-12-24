@@ -177,7 +177,7 @@ export function statusHud(state: Status, connected: boolean) {
   el('trackName').hidden = !course
   el('venue').hidden = !(title || course)
   el('brand').hidden = !el('venue').hidden
-  el('battle').hidden = !battle || phase === 'results'
+  el('battle').hidden = !state.battle || phase === 'results'
   if (battle) battleStatus(state)
   el('outcome').hidden = !result
   el('controls').hidden = result
@@ -219,5 +219,10 @@ export function statusHud(state: Status, connected: boolean) {
             ? 'Next race starts with the host'
             : 'Waiting for the host'
         : 'Waiting for other drivers'
+    // Whoever is quickest turns the page for everybody.
+    const go = el('onward')
+    go.hidden = !state.next
+    el('resultHint').hidden = !!state.next
+    if (state.next) go.textContent = state.next
   }
 }

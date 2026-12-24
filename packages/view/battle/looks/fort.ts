@@ -888,7 +888,7 @@ function moving(b: Bag, blk: Block, far: boolean) {
     ]) {
       card(b, '#f6f1e6', f, rect(w - 0.04, tall, 0.02, y), {
         thick: 0.02,
-        folded: true,
+        flat: true,
       })
       for (let x = 0.1; x < w - step; x += step)
         card(
@@ -901,7 +901,7 @@ function moving(b: Bag, blk: Block, far: boolean) {
             [x + step / 2 + 0.3, y + tall],
             [x + 0.3, y + tall],
           ],
-          { thick: 0.02, folded: true },
+          { thick: 0.02, flat: true },
         )
     }
     if (far) continue
@@ -922,7 +922,7 @@ function moving(b: Bag, blk: Block, far: boolean) {
           [x + k * 0.35, y - 0.24],
           [x + k * 0.35, y - 0.62],
         ],
-        { thick: 0.02, folded: true },
+        { thick: 0.02, flat: true },
       )
     }
     const [x, y] = [w / 2, h * 0.5]
@@ -932,7 +932,7 @@ function moving(b: Bag, blk: Block, far: boolean) {
         c,
         { ...f, o: [f.o[0], f.o[1], f.o[2] + s * 0.004] },
         ring(x + dx, y + dy, r, ry, 18),
-        { thick: 0.02, folded: true },
+        { thick: 0.02, flat: true },
       )
     spot(0, 0, 0.72, '#ffd21f')
     b.kind = KIND.plain

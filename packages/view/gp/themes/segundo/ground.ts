@@ -18,12 +18,13 @@ const TOWN = 12.7
 export const SAND = ['#ecd9ab', '#e6d09c', '#f0dfb6', '#e2ca94']
 const WETSAND = ['#cdb282', '#c4a878', '#d2b98c']
 const SCRUB = ['#a9b56a', '#98a85c', '#b7bd78', '#8d9f58']
+const MEADOW = ['#a3ad58', '#94a24f', '#b3b464', '#89984a']
 /** From bare sand to scrub. */
 const THIN = ['#ead6a6', '#ddcf9a', '#cfc88e', '#c0bf82', '#b2b977', '#a5b06b']
 export const LAWN = ['#7fb04f', '#72a548', '#8bba58', '#6b9c44']
 const DRY = ['#b9b56c', '#adab62', '#c2bb77', '#a3a65c']
 export const SLAB = ['#b9bdbd', '#b3b8b9', '#bfc3c2']
-const BED = ['#8fb7a4', '#86ae9c', '#98bfa9']
+export const BED = ['#8fb7a4', '#86ae9c', '#98bfa9']
 const BLUFF = ['#d6b27a', '#c9a36b', '#dfbd87']
 
 /** The waterline. Land lies to the left of its course. */
@@ -119,10 +120,11 @@ export const land: Theme['land'] = { left: LEFT, right: RIGHT, hills }
 
 export const ground: NonNullable<Theme['ground']> = (x, z, near) => {
   const own = soil(x, z, near)
-  // What lies far below the station belongs to the town.
-  return near.s > CLOUDS.up && near.s < CLOUDS.down
-    ? { ...own, s: near.s < S.lab ? S.runway - 20 : S.down + 20 }
-    : own
+  // What lies far below the station belongs to the town. A corner of the same
+  // triangle may be nearer to the station, so the others say where they are.
+  const { s } = near
+  const above = s > CLOUDS.up && s < CLOUDS.down
+  return { ...own, s: !above ? s : s < S.lab ? S.runway - 20 : S.down + 20 }
 }
 
 type Near = Parameters<NonNullable<Theme['ground']>>[2]
@@ -139,7 +141,13 @@ const soil = (x: number, z: number, near: Near) => {
     if (l > 40) return { color: pick(DRY, seed), kind: KIND.lawn }
   }
   if (near.steep) return { color: pick(BLUFF, seed), kind: KIND.rock }
-  if (x > -96 && l > 44) return { color: pick(LAWN, seed), kind: KIND.lawn }
+  if (x > -96 && l > 44) {
+    // Mown in stripes, with clover and dry patches where nobody waters.
+    const dry = noise2(x / 19 + 3, z / 19)
+    if (dry > 0.6) return { color: pick(MEADOW, seed), kind: KIND.lawn }
+    const row = Math.floor((x * 0.8 + z * 0.6) / 9) % 2
+    return { color: row ? '#5f9142' : '#84b04e', kind: KIND.lawn }
+  }
   if (l < 44 && noise2(x / 9, z / 9) < 0.78)
     return { color: pick(SAND, seed), kind: KIND.sand }
   // Scrub thins out into the sand; a hard edge would show the triangles.
@@ -189,8 +197,17 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
     glow: 0,
     worn: 0.5,
     kind: KIND.rubber,
-    paint: (p, u) =>
-      Math.abs(u) > 0.86 ? '#6d7886' : every(p, 2) ? '#2f353f' : '#383f4a',
+    // A belt of slats, with arrows that say where bags are to go.
+    paint: (p, u, k) =>
+      k === 0 || k === 4
+        ? every(p, 2)
+          ? '#7d8a99'
+          : '#5b6675'
+        : (p.s + Math.abs(u) * 6) % 8 < 2
+          ? '#1fb4dc'
+          : every(p, 2)
+            ? '#1f252e'
+            : '#3a4350',
     shoulder: (p) => (every(p, 4) ? C.yellow : BLACK),
   }
   const claim: Look = {
@@ -524,7 +541,8 @@ export const spans: Theme['spans'] = [
 /** Stations at which one is deepest in the clouds, on the way up and down. */
 export const CLOUDS = {
   up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.335,
-  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.43,
+  // The lens looks down from some way above the kart, so it gets there later.
+  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.475,
 } as const
 
 /** Nobody sees the town from the station, nor the station from the town. */

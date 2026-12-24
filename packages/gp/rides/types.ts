@@ -136,6 +136,8 @@ export type GpCannon = {
   style?: 'tumble' | 'nose' | 'sit'
   /** Degrees that the nose stands up: 25 shows the belly to the wind. */
   tilt?: number
+  /** Metres that the lens rises after a third of the way, to look down. */
+  lens?: number
   /** Metres that the flight shakes a kart. 0.05 is a rattle. */
   shake?: number
   /** Metres either side of the middle that karts may choose. The road's width. */

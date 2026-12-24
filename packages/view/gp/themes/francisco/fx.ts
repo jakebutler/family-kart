@@ -1,3 +1,4 @@
+import type { Object3D } from 'three'
 import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import type { GpHazardPose, GpKart, GpTrack } from '../../../../gp/types'
 import { DECAL } from '../../decals'
@@ -13,12 +14,15 @@ import {
   STREAMER,
   WIND,
 } from '../../motes'
-import { MOTE, type MoteSpec } from '../../particles'
+import { buildBank, MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
+import type { Stage } from '../../stage'
 import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { BEACON, SEEN } from './bay'
 import { BEAT } from './cast'
+import { banks, sea, tufts } from './fog'
 import { TAIKO } from './plaza'
+import { LAMPS } from './tramway'
 
 const { spiral, lip: LIP, lap: LAP, cables: DOWN } = JAPANTOWN
 const [FOOT, CROWN] = spiral
@@ -104,6 +108,25 @@ export function fx({
   const rockets: Rocket[] = []
   const tower = middle(track)
   const drums = TAIKO.map(([s, lat]) => spot(s, lat))
+  // Rags of cloud on the sea of fog, for whoever has the power to draw them.
+  const fogs: Object3D[] = []
+  if (!caps.phone) {
+    const stage = { track, sample } as unknown as Stage
+    const rich = caps.particles > 500 ? 1 : 0.45
+    const many = (n: number) => Math.round(n * rich)
+    fogs.push(
+      buildBank(
+        [
+          ...tufts(sea(stage, 0, 2), many(90), 9),
+          ...tufts(sea(stage, 1, 2), many(90), 9),
+          ...tufts(banks(stage, -1, 2), many(34), 4.4),
+          ...tufts(banks(stage, 1, 2), many(34), 4.4),
+        ],
+        '#ffffff',
+        0.8,
+      ),
+    )
+  }
   let lastBeat = -1
   let tone = 0
 
@@ -327,6 +350,8 @@ export function fx({
     },
 
     ambient(karts, f) {
+      const air = motes.mesh.parent
+      if (air) for (const o of fogs.splice(0)) air.add(o)
       SEEN.length = 0
       for (const k of karts) SEEN.push(k.wrapS)
       // The lighthouse sweeps the bay with two arms of light.
@@ -396,6 +421,27 @@ export function fx({
           }
         }
       }
+
+      // Headlamps on the second deck feel their way through the fog as well.
+      if (here(1090, 1262))
+        for (const l of LAMPS) {
+          if (!l.on) continue
+          const [dx, dz] = [Math.sin(l.yaw), -Math.cos(l.yaw)]
+          for (const e of [-0.8, 0.8])
+            shells.add(
+              SHELL.beam,
+              l.x + dx * 2.9 - dz * e,
+              l.y + 1,
+              l.z + dz * 2.9 + dx * e,
+              l.yaw,
+              1.5,
+              13,
+              0.9,
+              '#fff0c8',
+              f.lap === 1 ? 0.26 : 0.42,
+              -Math.PI / 2 - 0.05,
+            )
+        }
 
       for (const k of karts) {
         const s = k.wrapS

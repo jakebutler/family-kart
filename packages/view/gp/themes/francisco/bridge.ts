@@ -366,6 +366,9 @@ function lamps(stage: Stage) {
   }
 }
 
+/** How steeply the cables run: metres up for every metre ahead. */
+const slope = (s: number) => (cableHeight(s + 2) - cableHeight(s - 2)) / 4
+
 /** Ropes that carry the deck, and what holds the four cables together. */
 function* ropes(stage: Stage) {
   for (let s = TOWERS[0] - 24; s < DOWN - 8; s += 8) {
@@ -380,7 +383,9 @@ function* ropes(stage: Stage) {
       if (far && n % 2) return
       b.kind = KIND.steel
       b.glow = 0.05
-      b.box(DARK, 0, y - 0.95, 0, 12.4, 0.34, 0.4)
+      // One rod in two ties all four, low enough that no lens looks at it.
+      if (n % 2 === 0 && slope(s) > -0.3)
+        b.box(DARK, 0, y - 1.5, 0, 12.3, 0.16, 0.18)
       for (const side of [-1, 1])
         for (const z of far ? [0] : [-0.22, 0.22])
           b.tube(
@@ -395,11 +400,12 @@ function* ropes(stage: Stage) {
             0.075,
             far ? 3 : 6,
           )
-      if (!far)
+      // Where the cables plunge, the lens is as low as the clamps: none there.
+      if (!far && !before && slope(s) > -0.3)
         for (const x of CABLES) {
           // Clamps, bolted round each cable.
-          b.box(SHADE, x, y - 0.42, 0, 1.02, 1, 0.7)
-          b.box(DARK, x, y - 0.84, 0, 0.5, 0.4, 0.5)
+          b.tube(SHADE, x, y - 0.36, -0.26, 0.43, x, y - 0.36, 0.26, 0.43, 14)
+          if (n % 2 === 0) b.box(DARK, x, y - 1.12, 0, 0.12, 0.72, 0.14)
         }
       b.glow = 0
       b.kind = KIND.plain

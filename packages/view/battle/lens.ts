@@ -130,8 +130,9 @@ export function carryLens(st: LensState, from: Portal, to: Portal) {
 
 /**
  * The chase view in tight places. It keeps behind its kart. With a wall at its
- * back it rises and looks down, before it comes any closer. It ducks under what is overhead, and leans to the
- * inside of a corner to look round it. Right after a portal the lens is still
+ * back it rises and looks down, before it comes any closer. It ducks under
+ * what is overhead, and leans to the inside of a corner to look round it. Right
+ * after a portal the lens is still
  * on the near side of it. It is then set up as if the wall were not there, and
  * the index of that portal is returned, or else -1.
  */
@@ -185,8 +186,10 @@ export function frameLens(
   const roof = roofAt(space, room, k.x, k.z, k.y) - k.y
   const under = roof < 3.6
   st.low += ((under ? 1 : 0) - st.low) * toward(0.12)
-  const dist = 4.7 + 0.9 * u + 5 * intro
-  const high = 2.5 + 0.2 * u + 4.5 * intro
+  // Panes that stand side by side are narrow, and a big kart fills them.
+  const away = 1 + Math.max(0, Math.min(0.35, (1.2 - aspect) * 0.8))
+  const dist = (4.9 + 0.9 * u) * away + 5 * intro
+  const high = (2.5 + 0.2 * u) * (0.4 + 0.6 * away) + 4.5 * intro
   const height = high + (Math.min(high, roof - 0.5) - high) * st.low
   const rise = Math.sin(st.slope) * 0.6
   const px = k.x

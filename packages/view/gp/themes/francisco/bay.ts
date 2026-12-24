@@ -19,9 +19,10 @@ import type { Act, Frame } from '../../theme'
 import { ISLAND, onBridge } from './coast'
 import { loft, type P3 } from './draw'
 import { puppet } from './festival'
-import { banks, cotton, drift, wisps } from './fog'
+import { banks, cotton, drift, sea } from './fog'
 import { traffic } from './machines'
 import { CREAM, DUSK, GOLD, INK, ORANGE, PAPER, RED } from './palette'
+import { tramLife } from './tramway'
 
 /**
  * Everything that lives under and around the bridge, and that nobody runs into:
@@ -613,16 +614,28 @@ export function bayLife(stage: Stage, phone: boolean): Life[] {
     },
   })
 
-  // Karl the fog: banks in the bay, and a few that climb over the rail.
-  for (const [puffs, s, wide] of [
-    [banks(stage), 980, 6],
-    [wisps(stage), 1195, 1.2],
+  // Karl the fog: a sea of him round the bridge, and banks along the road.
+  for (const [make, s, wide] of [
+    [(k: number) => [sea(stage, 0, k), sea(stage, 1, k)], 980, 5],
+    [(k: number) => [banks(stage, -1, k), banks(stage, 1, k)], 1195, 0.8],
   ] as const) {
-    const fog = actor(cotton(puffs), phone, 260)
+    const fog = actor(cotton(make), phone, 260)
     const at = stage.sample(s)
     fog.at.set(at.x, 6, at.z)
-    out.push({ a: fog, play: (f) => drift(fog.rig.root, f.t, wide) })
+    let up = 0
+    out.push({
+      a: fog,
+      play(f) {
+        // It rises from lap to lap.
+        const high =
+          wide > 1 ? [-1.6, 0, 1.2][Math.min(2, Math.max(0, f.lap - 1))] : 0
+        up += (high - up) * Math.min(1, f.dt * 0.4)
+        drift(fog.rig.root, f.t, wide, up)
+      },
+    })
   }
+
+  out.push(tramLife(stage, phone))
 
   // A freighter passes under mid-span. She has right of way, and knows it.
   const ship = actor(freighter, phone, 46)
