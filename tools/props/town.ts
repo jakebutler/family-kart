@@ -3,6 +3,7 @@ import type { Bag } from '../../packages/view/gp/mesh'
 import { balloon, stand } from '../../packages/view/gp/kit'
 import {
   bench,
+  boat,
   bungalow,
   bunting,
   hayBale,
@@ -17,6 +18,8 @@ import {
 export const PROPS: Record<string, (b: Bag, far: boolean) => void> = {
   lamp: (b, far) => streetLamp(b, far),
   bench: (b) => bench(b),
+  boat: (b, far) => boat(b, far, '#fffaf0', '#2f7fd0', '#ffd9a0'),
+  skiff: (b, far) => boat(b, far, '#e5533d', '#fff3dc'),
   bungalow: (b, far) => bungalow(b, far),
   hay: (b, far) => hayBale(b, far),
   stall: (b, far) => stall(b, far, '#e5533d', '#fff8ec', '#ff9a2e'),
