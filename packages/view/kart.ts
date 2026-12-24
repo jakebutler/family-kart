@@ -12,6 +12,7 @@ import { caliper, coil, wishbone } from './cast/parts'
 import { flames, helm, RIDES } from './cast/rides'
 import { type PartDetail, withDetail } from './geometry'
 import { Doll } from './gp/doll'
+import { rush } from './gp/steps'
 
 const shadowTx = (() => {
   const el = document.createElement('canvas')
@@ -108,7 +109,12 @@ export function buildKart(
  * The parts of a driver in a kart, before a `Doll` makes one mesh of them. In a
  * race the fire of a boost is made of particles, so it has no flames.
  */
-export function modelKart(look: number, holiday = false, race = false) {
+export const modelKart = (look: number, holiday = false, race = false) =>
+  rush(kartSteps(look, holiday, race))
+export type KartModel =
+  ReturnType<typeof kartSteps> extends Generator<string, infer M> ? M : never
+
+export function* kartSteps(look: number, holiday = false, race = false) {
   const who = driverOf(look)
   const ride = RIDES[who]
   const wear = WARDROBE[who][outfitOf(look)] ?? WARDROBE[who][0]
@@ -138,6 +144,7 @@ export function modelKart(look: number, holiday = false, race = false) {
       if (z < 0) pivots.push(pivot)
       spins.push(spin)
       radii.push(r)
+      yield 'wheel'
     }
 
   // Arms and springs between the wheels and the body.
@@ -169,11 +176,14 @@ export function modelKart(look: number, holiday = false, race = false) {
   const tub = limb(body, 0, 0, 0, (c) => {
     ride.body(c)
   })
+  yield 'body'
   const wheel = helm(tub, aside, ride.wheel)
   const seat = limb(tub, aside, 0, 0)
   seat.userData.wheel = wheel
   const figure = ANIMALS[who](seat, wear)
+  yield 'driver'
   wear.dress?.(figure)
+  yield 'clothes'
   tub.rotation.z = tip
   ride.parts?.(tub, figure.moves)
   if (ride.motor) {

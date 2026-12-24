@@ -26,7 +26,7 @@ import { buildFx } from './fx'
 import { Acting } from './acting'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
-import { buildGpKart, type KartView, poseKart, showKart } from './karts'
+import { gpKartSteps, type KartView, poseKart, showKart } from './karts'
 import type { Trim } from './governor'
 import type { Lamps } from './lamps'
 import { lean } from './lean'
@@ -289,7 +289,7 @@ export class GpWorld {
       o?.mesh.layers.enable(STILL)
     for (const o of [this.signs, hemi, sun]) o.layers.enable(STILL)
     for (const [i, look] of crew.entries()) {
-      this.sit(look, i)
+      yield* this.sitting(look, i)
       yield 'kart'
     }
     this.scene.updateMatrixWorld(true)
@@ -301,10 +301,13 @@ export class GpWorld {
     looks.forEach((look, i) => this.sit(look, i))
   }
   protected sit(look: number, i: number) {
+    rush(this.sitting(look, i))
+  }
+  protected *sitting(look: number, i: number): Steps<void> {
     const old = this.karts[i]
     if (old?.look === look) return
     old?.rig.dispose()
-    const k = buildGpKart(look, this.caps.quality, this.holiday)
+    const k = yield* gpKartSteps(look, this.caps.quality, this.holiday)
     this.karts[i] = k
     k.rig.addTo(this.scene)
   }
