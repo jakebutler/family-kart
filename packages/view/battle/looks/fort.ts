@@ -40,6 +40,7 @@ import {
   bulbs,
   crate,
   deck,
+  doodle,
   hump,
   kraft,
   post,
@@ -161,6 +162,9 @@ function* build(site: Site): Generator<string, void> {
           return lintel(b, far, blk, seed, c)
         case 'jamb':
           crate(b, far, w, blk.y1 - 0.02, l, { seed, tape: 0 })
+          if (!far)
+            for (const s of [-1, 1])
+              doodle(b, w, blk.y1, (s * l) / 2, c, i * 2.3 + s * 1.7)
           return
         default:
           if (slope(blk)) ramp(b, far, blk, seed, c)

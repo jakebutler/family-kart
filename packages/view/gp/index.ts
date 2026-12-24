@@ -458,7 +458,15 @@ export class GpWorld {
       (k, out) => ballHeart(this.track, k, out),
       this.decals,
     )
-    this.pickups.update(t, gp.boxes, gp.coins, gp.karts, loose, this.decals)
+    this.pickups.update(
+      t,
+      gp.boxes,
+      gp.coins,
+      gp.karts,
+      loose,
+      this.decals,
+      lap,
+    )
     this.fx.update(
       gp.karts,
       loose,
