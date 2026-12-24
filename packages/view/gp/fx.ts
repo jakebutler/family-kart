@@ -567,7 +567,7 @@ export function buildFx(
         k.vz * 0.3,
         0.6 + Math.random() * 0.9,
       )
-    if (k.boostTicks > 0 || k.starTicks > 0) {
+    if ((k.boostTicks > 0 && !k.carry) || k.starTicks > 0) {
       const lift = Math.sin(k.pitch)
       const size = k.boostTicks > 0 ? 1 : 0.6
       const color = k.inWater

@@ -37,7 +37,7 @@ import { CASTS } from './shadow'
 import { nearestSample } from './sight'
 
 /** Metres from the road to the back of a salmon that carries a kart. */
-export const PERCH = 0.95
+export const PERCH = 1.2
 
 /** Where something hangs over a mag road, or undefined on any other. */
 function leanAt(track: GpTrack, s: number, lat: number, up: number) {
@@ -303,7 +303,7 @@ export function buildPickups(
           k.yaw + beat * 0.13,
           k.flat ? 0 : k.pitch,
           beat * 0.09,
-          3.1,
+          4,
         )
       }
       lean(null)
