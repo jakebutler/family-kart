@@ -618,6 +618,52 @@ function pagoda(b: Bag, far: boolean, blk: Block) {
     }
     y += h * 1.06
   }
+  // From the hill one looks up into it: rafters with gilded ends, a painted
+  // ceiling and one great lantern.
+  as(b, KIND.gloss, () => {
+    const [wide, wall] = [r * 1.2, r * 0.6]
+    const y0 = blk.y0
+    skin(
+      b,
+      far ? 16 : 48,
+      far ? 3 : 8,
+      (p, v) => {
+        const a = p * PI * 2
+        const q = Math.max(0.001, wall * (1 - v))
+        return [Math.cos(a) * q, y0 + 0.02 + 0.22 * v, Math.sin(a) * q]
+      },
+      (p, v) => {
+        if (v < 0.13 || (v > 0.4 && v < 0.5)) return GOLD
+        const leaf = Math.abs(((p * 12) % 1) - 0.5) * 2
+        if (v < 0.4) return leaf > 0.55 ? '#f6eddc' : '#1f6f78'
+        return leaf > v ? '#e8b04a' : '#a3242b'
+      },
+      { cells: true },
+    )
+    const m = far ? 12 : 28
+    for (let i = 0; i < m; i++) {
+      const a = (i / m) * PI * 2
+      const [c, n] = [Math.cos(a), Math.sin(a)]
+      const mid = (wide + wall) / 2
+      b.box('#8c2a22', c * mid, y0 + 0.6, n * mid, wide - wall, 0.16, 0.12, {
+        y: -a,
+      })
+      if (!far)
+        b.box(
+          GOLD,
+          c * wide * 0.985,
+          y0 + 0.62,
+          n * wide * 0.985,
+          0.08,
+          0.2,
+          0.16,
+          {
+            y: -a,
+          },
+        )
+    }
+  })
+  lanternOf(b, far, 0, blk.y0 + 0.1, 0, 0.62, '#ff5a2e')
   as(b, KIND.gloss, () => {
     b.tube(GOLD, 0, y - 0.5, 0, 0.16, 0, y + 3, 0, 0.03, 10)
     for (let i = 0; i < 8; i++)
@@ -886,7 +932,6 @@ export const SANFRANCISCO: Record<
           )
         }
     })
-    lanternOf(b, far, 0, y1 - 0.4, 0, 0.001)
   },
   pagoda: (b, far, blk) => pagoda(b, far, blk),
   house: (b, far, blk, room) => {
