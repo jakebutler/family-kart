@@ -1,57 +1,22 @@
 import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
-import { ball, hang, lathe, pipe, plate } from '../../shapes'
+import { ball, hang, lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { stringLights } from '../../town'
 import { TOWERS, TOP } from './bridge'
 import { onBridge } from './coast'
 import { tower } from './draw'
+import { BULBS, bulb, swag, wreath } from './fir'
 import { NEON } from './letters'
 import { CAT } from './mall'
 import { GOLD, LANTERN, PAPER, RED } from './palette'
 import { DOORS, GATES } from './storeys'
 
-const BULBS = ['#ff4a3a', '#ffc83a', '#4fe08a', '#4ab8ff', '#ff7ad0']
-const FIR = '#2f7f4a'
 const {
   lap: LAP,
   spiral: [FOOT, CROWN],
 } = JAPANTOWN
-
-/** A ring of fir with berries and a bow. It faces +z. */
-function wreath(
-  b: Bag,
-  far: boolean,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-) {
-  const n = far ? 6 : 12
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2
-    const [px, py] = [x + Math.cos(a) * r, y + Math.sin(a) * r]
-    b.lump(i % 2 ? FIR : '#3f9a5a', px, py, z, r * 0.36, r * 0.36, r * 0.3, i)
-    if (far || i % 3) continue
-    b.glow = 0.9
-    b.box(BULBS[i % 5], px, py, z + r * 0.3, r * 0.2, r * 0.2, r * 0.1)
-    b.glow = 0
-  }
-  for (const s of [-1, 1])
-    b.box(
-      RED,
-      x + s * r * 0.3,
-      y - r * 0.95,
-      z + r * 0.24,
-      r * 0.5,
-      r * 0.3,
-      r * 0.16,
-      {
-        z: s * 0.4,
-      },
-    )
-}
 
 /** A great tree made of paper lanterns, with a golden star. */
 function lanternTree(b: Bag, far: boolean) {
@@ -79,7 +44,7 @@ function lanternTree(b: Bag, far: boolean) {
     const y = 3 + u * 14
     b.kind = KIND.leaf
     b.cone(
-      i % 2 ? FIR : '#38904f',
+      i % 2 ? '#2f7f4a' : '#38904f',
       0,
       y - 1,
       0,
@@ -182,24 +147,14 @@ export function* festive(stage: Stage) {
   const gate = stage.onRoad(0)
   const half = reach(gate.p, 1) + 2.2
   stage.stand(gate, (b, far) => {
-    for (const z of [-0.8, 0.8]) {
-      const path = hang([-half, 11, z], [half, 11, z], 1.5, far ? 5 : 14)
-      pipe(b, FIR, path, 0.34, far ? 3 : 5)
-      b.glow = 1
-      path.forEach(([x, y], i) =>
-        b.box(
-          BULBS[i % 5],
-          x,
-          y - 0.1,
-          z + Math.sign(z) * 0.4,
-          0.34,
-          0.34,
-          0.26,
-        ),
+    for (const z of [-0.8, 0.8])
+      swag(
+        b,
+        hang([-half, 11, z], [half, 11, z], 1.5, far ? 9 : 18),
+        0.42,
+        0.36,
       )
-      b.glow = 0
-    }
-    for (const x of [-half + 0.2, half - 0.2]) wreath(b, far, x, 6.4, 1.1, 1.3)
+    for (const x of [-half + 0.2, half - 0.2]) wreath(b, x, 6.4, 1.1, 1.3)
   })
 
   // The great cat dresses up.
@@ -237,7 +192,7 @@ export function* festive(stage: Stage) {
       )
       if (s % 16 < 8) {
         const w = stage.site(s, side * (reach(q0, side) + out), q0.y)
-        stage.close(w, (b) => wreath(b, false, 0, 4.4, 0.1, 0.8))
+        stage.close(w, (b) => wreath(b, 0, 4.4, 0.1, 0.8))
       }
     }
   }
@@ -251,39 +206,22 @@ export function* festive(stage: Stage) {
     yield 'lights'
     const q = stage.sample(s)
     const lat = -reach(q, -1) - 0.9
-    stage.plot.at(q.s).forEach((b, level) => {
-      if (level && s % 2) return
-      b.glow = 1
-      const size = level ? 0.55 : 0.32
-      b.box(
+    for (const b of stage.plot.at(q.s))
+      bulb(
+        b,
+        [q.x - q.nx * lat, q.y + 1.9, q.z - q.nz * lat],
+        0.36,
         BULBS[Math.floor(s / 3) % 5],
-        q.x - q.nx * lat,
-        q.y + 1.75,
-        q.z - q.nz * lat,
-        size,
-        size,
-        size,
-        { x: 0.6, y: s },
       )
-      b.glow = 0
-    })
   }
   // Garlands on every gate and door frame of the climb.
   const garland = (s: number, half: number, high: number, mid = 0.6) =>
-    stage.stand(stage.onRoad(s, mid), (b, far) => {
-      const path = hang(
-        [-half, high, 0.7],
-        [half, high, 0.7],
-        0.9,
-        far ? 4 : 12,
-      )
-      pipe(b, FIR, path, 0.26, far ? 3 : 5)
-      b.glow = 1
-      path.forEach(([x, y], i) =>
-        b.box(BULBS[(i + s) % 5], x, y - 0.06, 0.98, 0.3, 0.3, 0.2),
-      )
-      b.glow = 0
-      wreath(b, far, 0, high - 1.6, 0.8, 0.8)
+    stage.stand(stage.onRoad(s, mid), (b) => {
+      const top = high + 0.25
+      swag(b, hang([-half, top, 0.8], [0, top, 0.8], 0.8, 7), 0.28)
+      swag(b, hang([0, top, 0.8], [half, top, 0.8], 0.8, 7), 0.28)
+      // Flat on the beam, well above everybody's heads.
+      wreath(b, 0, top + 0.1, 1, 0.8)
     })
   for (const s of DOORS) {
     garland(s, 7.2, 6.2, 0)
@@ -298,7 +236,7 @@ export function* festive(stage: Stage) {
     yield 'wreaths'
     const q = stage.sample(s)
     stage.close(stage.site(s, reach(q, 1), q.y), (b) =>
-      wreath(b, false, 0.1, 6.6, 0.3, 1),
+      wreath(b, 0.1, 6.6, 0.3, 1),
     )
   }
   const c = tower(stage)
@@ -311,15 +249,25 @@ export function* festive(stage: Stage) {
     },
   )
 
-  // A wreath as wide as a house hangs high on either side of each tower.
+  // A wreath on the top beam of each tower, on both of its faces, between two
+  // garlands: high above everybody who lands under it.
   yield 'star'
   for (const s of TOWERS)
-    for (const side of [-1, 1])
-      stage.stand(onBridge(stage, s + side * 3.4, 0, TOP - 9), (b, far) => {
-        const from = b.pos.length
-        wreath(b, far, 0, 0, 0, 3.6)
-        if (side > 0) b.rework(from, (v) => v.set(-v.x, v.y, -v.z))
+    for (const side of [-1, 1]) {
+      const at = onBridge(stage, s - side * 1.95, 0, TOP - 3.4)
+      stage.stand({ ...at, yaw: at.yaw + (side < 0 ? Math.PI : 0) }, (b) => {
+        wreath(b, 0, 0.6, 0.1, 2.3)
+        for (const k of [-1, 1]) {
+          swag(
+            b,
+            hang([k * 1.9, 1.7, 0], [k * 10.6, 1.9, 0], 1.5, 9),
+            0.46,
+            0.42,
+          )
+          wreath(b, k * 10.8, 1.1, 0.2, 0.9)
+        }
       })
+    }
   // Presents under the lantern wall and round the tree.
   for (let i = 0; i < 9; i++) {
     yield 'market'

@@ -7,6 +7,12 @@ import {
 } from '../../packages/view/gp/themes/francisco/bay'
 import * as beasts from '../../packages/view/gp/themes/francisco/beasts'
 import {
+  bow,
+  bulb,
+  swag,
+  wreath,
+} from '../../packages/view/gp/themes/francisco/fir'
+import {
   bamboo,
   cherry,
   hydrangea,
@@ -100,6 +106,18 @@ export const PROPS: Props = {
   horn: foghorn,
   carp: (b, far) => streamer(b, far, [0, 0, 0], 5, '#e2472d'),
   toro: (b, far) => toro(b, far),
+  wreath: (b) => wreath(b, 0, 1.6, 0, 1),
+  bow: (b, far) => bow(b, 0, 1.2, 0, 1, far ? 1 : 0),
+  garland: (b) => {
+    swag(b, [
+      [-2, 2, 0],
+      [-1, 1.5, 0],
+      [0, 1.3, 0],
+      [1, 1.5, 0],
+      [2, 2, 0],
+    ])
+    bulb(b, [0, 0.5, 0], 0.4, '#ffc83a')
+  },
   gable: (b, far) => victorian(b, far, 1, { top: 0 }),
   cornice: (b, far) => victorian(b, far, 2, { top: 1 }),
   turret: (b, far) => victorian(b, far, 3, { top: 2 }),
