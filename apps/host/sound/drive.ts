@@ -544,18 +544,20 @@ export class Drive {
 }
 
 /** Every recording that this race can need, the first things first. */
-export function raceIds(race: Race, track: Course | null | undefined): Id[] {
-  const key = track?.key ?? race.battle?.arena ?? ''
+export const raceIds = (race: Race, track: Course | null | undefined): Id[] => [
+  ...motorIds(race),
+  ...placeIds(track?.key ?? race.battle?.arena ?? '', track),
+]
+/** What a course or an arena needs, whoever drives there. */
+export function placeIds(key: string, track?: Course | null): Id[] {
   const { sounds, places } = airsOf(key, track?.sections ?? [])
-  const rides = track?.rides ?? []
   const own = [...(local[key] ?? []), ...(strays[key] ?? [])]
   const alive = (track?.hazards ?? [])
     .map((h) => startOf(h.look ?? h.kind))
     .filter((n) => n) as SoundName[]
   return [
-    ...motorIds(race),
     ...places.map((p): Id => `clap/${p}/0`),
-    ...(rides.length
+    ...(track?.rides?.length
       ? (['clap/pipe/0', 'clap/ball/0', 'clap/wave/0'] as Id[])
       : []),
     'clap/under/0',

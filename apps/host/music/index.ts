@@ -169,5 +169,8 @@ export function music(
 
 /** What the band needs for a race, so that it can rehearse beforehand. */
 export const notesFor = (race: Race) => songIds(songOf(race))
+export const notesOn = (key: string) =>
+  key in songs ? songIds(songs[key as keyof typeof songs]) : []
+/** What it needs for the screens before and after. */
 export const notesBetween = () =>
-  (['cup', 'podium'] as const).flatMap((s) => songIds(songOf(null!, s)))
+  (['menu', 'cup', 'podium'] as const).flatMap((s) => songIds(songOf(null!, s)))

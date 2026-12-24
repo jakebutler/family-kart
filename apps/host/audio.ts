@@ -2,9 +2,9 @@ import type { GpKart } from '../../packages/gp/types'
 import type { Race } from '../../packages/sim'
 import { gpApi } from './gp-host'
 import type { Phase } from '../../packages/contracts'
-import { music, notesBetween, notesFor, stopMusic } from './music'
+import { music, notesBetween, notesFor, notesOn, stopMusic } from './music'
 import { contactNoise } from './sound/contacts'
-import { Drive, raceIds } from './sound/drive'
+import { Drive, placeIds, raceIds } from './sound/drive'
 import { groundOf } from './sound/ground'
 import {
   type Cue as Where,
@@ -13,6 +13,7 @@ import {
   soundIds,
   stageOf,
 } from './sound/play'
+import type { Id } from './sound/render'
 import { everywhere } from './sound/scenery'
 
 // The door between the game and its sounds. The desk, the recordings and the
@@ -73,7 +74,10 @@ export function hear(
   const { phase, view } = o
   const live = o.on && !document.hidden && ctx.state === 'running'
   const racing = phase === 'race' || phase === 'countdown'
-  if (racing && !view && live) rehearse(ctx, race)
+  if (live) {
+    if (racing && !view) rehearse(ctx, race)
+    else if (!racing) foresee(ctx)
+  }
   const won = race.arena || race.battle
   const scene =
     view === 'podium' || (phase === 'results' && won)
@@ -96,19 +100,44 @@ export function hear(
 }
 
 let rehearsed: Race | undefined
+let foreseen = ''
 /** Records what this race needs, and forgets what the last one did. */
 function rehearse(ctx: AudioContext, race: Race) {
   if (rehearsed === race) return
   rehearsed = race
-  const { bank } = stageOf(ctx)
   const notes = notesFor(race)
-  const sounds = raceIds(race, race.battle ? null : gpApi()?.gpTrack())
-  const later = notesBetween()
-  const all = new Set([...notes, ...sounds, ...later, 'clap/concert/0'])
-  bank.keep((id) => all.has(id))
+  const track = race.battle ? null : gpApi()?.gpTrack()
+  const sounds = raceIds(race, track)
+  foreseen = track?.key ?? ''
   // The opening of the song first, then what can happen in the first seconds.
-  bank.want(notes.slice(0, 30), true)
-  bank.want([...sounds.slice(0, 40), ...notes, ...sounds, ...later])
+  prepare(ctx, notes.slice(0, 30), [
+    ...sounds.slice(0, 40),
+    ...notes,
+    ...sounds,
+  ])
+}
+
+/** While the drivers choose their karts, records what the course will need. */
+function foresee(ctx: AudioContext) {
+  const track = gpApi()?.gpTrack()
+  // What is asked for already goes first.
+  if (!track || foreseen === track.key || stageOf(ctx).bank.wanted.length)
+    return
+  foreseen = track.key
+  prepare(ctx, [], [...notesOn(track.key), ...placeIds(track.key, track)])
+}
+
+function prepare(ctx: AudioContext, first: Id[], rest: Id[]) {
+  const { bank } = stageOf(ctx)
+  const always = [
+    ...soundIds(everywhere),
+    ...notesBetween(),
+    'clap/concert/0' as const,
+  ]
+  const all = new Set<Id>([...first, ...rest, ...always])
+  bank.keep((id) => all.has(id))
+  bank.want(first, true)
+  bank.want([...rest, ...always])
 }
 
 let drive: Drive | undefined

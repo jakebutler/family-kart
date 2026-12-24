@@ -41,6 +41,8 @@ const dry: Partial<Record<Voice, number>> = {
 const wetness = (v: Voice) => dry[v] ?? (isDrum(v) ? 0.13 : 0.26)
 /** Seconds that a note fades for after its end. */
 const TAIL = 0.09
+/** This many recordings and a song can begin. */
+const FIRST = 24
 
 const asked = new WeakMap<Song, Id[]>()
 /** Every recording that a song can need, in the order of its first notes. */
@@ -112,14 +114,16 @@ export class Band {
     this.out.connect(stage.mixer.music)
     this.hall = ctx.createGain()
     this.hall.gain.value = 1.5
+    // The first bars before anything else, the rest when there is time.
     stage.bank.want(['clap/concert/0', ...songIds(song)])
+    stage.bank.want(songIds(song).slice(0, FIRST), true)
   }
 
   /** Are the first bars there? After a while it starts with what there is. */
   private get ready() {
     const { stage, song } = this
     const waited = stage.ctx.currentTime - this.since
-    const first = songIds(song).slice(0, 24)
+    const first = songIds(song).slice(0, FIRST)
     return (
       waited >= 0 && (waited > 6 || first.every((id) => stage.bank.has(id)))
     )
