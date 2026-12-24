@@ -43,6 +43,14 @@ export function flightAt(c: Pick<Cannon, 'pace'>, t: number) {
     const u = t * t * (3 - 2 * t)
     return u * 0.7 + t * 0.3
   }
+  if (c.pace === 'fall') {
+    // Speed grows for three quarters of the time, then a parachute opens.
+    const quick = Math.min(t, 0.75)
+    const slow = Math.max(0, t - 0.75)
+    const far =
+      0.55 * quick + 0.65 * quick * quick + 1.525 * slow - 2.05 * slow * slow
+    return far / 1.03125
+  }
   // Hit hard, then slower against the air.
   return t * (1.34 - 0.34 * t)
 }
@@ -53,9 +61,37 @@ export function flightStation(c: Cannon, u: number) {
 }
 
 export function flightHeight(track: GpTrack, c: Cannon, u: number, lat = 0) {
+  const arc = 4 * (c.up ?? 20) * u * (1 - u)
+  if (c.climb === 'road')
+    return at(track, flightStation(c, u), lat, spot).y + arc
   const y0 = at(track, c.s0, lat, spot).y
   const y1 = at(track, c.s1, lat, spot).y
-  return y0 + (y1 - y0) * u + 4 * (c.up ?? 20) * u * (1 - u)
+  return y0 + (y1 - y0) * climbAt(c.climb, u) + arc
+}
+
+/** Share of the height at a share of the way. */
+function climbAt(climb: Cannon['climb'], u: number) {
+  if (!climb || climb === 'line' || climb === 'road') return u
+  if (climb === 'ease') return u * u * (3 - 2 * u)
+  // A smooth curve through the points, level at both ends.
+  const p = [[0, 0], ...climb.filter((q) => q[0] > 0 && q[0] < 1), [1, 1]]
+  let i = 0
+  while (i < p.length - 2 && u > p[i + 1][0]) i++
+  const [a, b] = [p[i], p[i + 1]]
+  const lean = (k: number) =>
+    k <= 0 || k >= p.length - 1
+      ? 0
+      : (p[k + 1][1] - p[k - 1][1]) / (p[k + 1][0] - p[k - 1][0])
+  const w = b[0] - a[0]
+  const t = (u - a[0]) / w
+  const t2 = t * t
+  const t3 = t2 * t
+  return (
+    a[1] * (2 * t3 - 3 * t2 + 1) +
+    lean(i) * w * (t3 - 2 * t2 + t) +
+    b[1] * (3 * t2 - 2 * t3) +
+    lean(i + 1) * w * (t3 - t2)
+  )
 }
 
 /** World place on a flight, for scenery, rings and cameras. */
@@ -144,6 +180,8 @@ function step(ctx: Ctx): boolean {
   k.mode = 'air'
   k.airTicks++
   k.groundedTicks = 0
+  // Nothing can hit it up there.
+  k.invulnTicks = Math.max(k.invulnTicks, 2)
   k.skid = false
   hitAt(track, s, lat, hit)
   k.wrapS = hit.s

@@ -169,6 +169,7 @@ export const lab2Course = buildPlan({
       },
       { kind: 'gravity', ...ORBIT, g: 0.3 },
     ],
+    small: [{ s0: 1385, s1: 60 }],
     crates: crates([
       ...crateRow(178, 1, 4),
       ...crateRow(342, -2, 3),
@@ -217,8 +218,8 @@ export const lab2Course = buildPlan({
       { kind: 'bumper', s: 1200, lat: -3.5 },
       { kind: 'bumper', s: 1200, lat: 3.5 },
       { kind: 'bumper', s: 1212, lat: 0 },
-      { kind: 'flipper', s: 1236, lat: -10.5, side: -1, every: 1.5 },
-      { kind: 'flipper', s: 1236, lat: 10.5, side: 1, every: 1.5 },
+      { kind: 'flipper', s: 1236, lat: -10.5, side: -1 },
+      { kind: 'flipper', s: 1236, lat: 10.5, side: 1 },
       { kind: 'bumper', s: 1266, lat: 0, wide: 9, every: 4 },
       { kind: 'bumper', s: 1282, lat: -5 },
       { kind: 'bumper', s: 1282, lat: 5 },

@@ -12,7 +12,12 @@ export type GpCaps = {
   plants: number
   /** Metres within which hazards, and scenery without `sights`, are full. */
   detail: number
+  /** Loose bits in the air at once, and how many to throw for each asked for. */
   particles: number
+  more: number
+  /** Drops of rain round the lens, and pieces of the trails behind karts. */
+  drops: number
+  trails: number
   /** Shadows, rich surfaces and the film finish. Absent on phones. */
   film: Film | null
 }
@@ -31,6 +36,8 @@ export type Film = {
   bloom: number
   /** Tufts of grass in each pane at most. */
   grass: number
+  /** Finer steps for contact shade and beams, and wet ground that mirrors. */
+  rich: boolean
   /** Texels along the edge of each surface, and of what shiny things mirror. */
   skin: number
   env: number
@@ -43,6 +50,10 @@ export type PaneFilm = {
   /** Do karts and hazards cast shadows that move? */
   moving: boolean
   bloom: number
+  /** Contact shade, beams in the air, and wet ground that mirrors. */
+  shade: boolean
+  air: boolean
+  mirror: boolean
   /** Share of the grass that grows here. */
   grass: number
 }
@@ -58,6 +69,9 @@ export function paneFilm(film: Film, split: boolean, trim: Trim): PaneFilm {
     soft: film.taps === 9 && !split && !trim,
     moving: trim < 2,
     bloom: Math.max(2, film.bloom - small - trim),
+    shade: trim < 2,
+    air: !trim,
+    mirror: film.rich && !trim,
     grass: [1, 0.55, 0.3][trim] * (split ? 0.5 : 1),
   }
 }
@@ -72,7 +86,10 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       woods: 170,
       plants: 0,
       detail: 0,
-      particles: 180,
+      particles: 420,
+      more: 1,
+      drops: 260,
+      trails: 160,
       film: null,
     }
   if (q === 'medium')
@@ -83,7 +100,10 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       woods: 240,
       plants: 0.7,
       detail: 46,
-      particles: 320,
+      particles: 6000,
+      more: 2,
+      drops: 1600,
+      trails: 1400,
       film: {
         sun: 2048,
         near: 512,
@@ -92,6 +112,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
         samples: 2,
         bloom: 3,
         grass: 4000,
+        rich: false,
         skin: 512,
         env: 64,
       },
@@ -103,7 +124,10 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
     woods: 330,
     plants: 1,
     detail: 70,
-    particles: 460,
+    particles: 16000,
+    more: 4,
+    drops: 5000,
+    trails: 4000,
     film: {
       sun: 4096,
       near: 1536,
@@ -112,6 +136,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       samples: 4,
       bloom: 4,
       grass: 9000,
+      rich: true,
       skin: 1024,
       env: 128,
     },

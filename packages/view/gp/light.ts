@@ -62,6 +62,10 @@ export const lit = {
   /** Headlights of the four karts: place and power, then direction. */
   uBeam: { value: [0, 1, 2, 3].map(() => new T.Vector4()) },
   uBeamTo: { value: [0, 1, 2, 3].map(() => new T.Vector3()) },
+  /** Fires and flashes near the lens: place and reach, colour, how many. */
+  uFlare: { value: [0, 1, 2, 3].map(() => new T.Vector4()) },
+  uFlareHue: { value: [0, 1, 2, 3].map(() => new T.Color()) },
+  uFlares: { value: 0 },
   /** The road by station: see `way.ts`. */
   uWay: { value: null as T.Texture | null },
   /** Small bumps: slope in x and y, cells, speckle. */
@@ -85,7 +89,17 @@ export const lit = {
   uEnvB: { value: null as T.Texture | null },
   /** Share of the second, and 0 while there is none at all. */
   uEnvMix: { value: 0 },
+  /** Light from above against how bright the painted sky is. */
+  uEnvGain: { value: 1 },
   uEnvOn: { value: 0 },
+  /**
+   * The last picture of this pane at half size, how far things were in it, and
+   * from where it was taken. For water: see `SEEN`.
+   */
+  uPast: { value: null as T.Texture | null },
+  uPastDeep: { value: null as T.Texture | null },
+  uPastMat: { value: new T.Matrix4() },
+  uPastOn: { value: 0 },
   /** Haze: its colour, where it starts and ends, and the glow of the sun. */
   uHaze: { value: new T.Color() },
   uHazeAt: { value: new T.Vector4(60, 225, 0, 0) },
@@ -181,6 +195,21 @@ vec3 beamAt(vec3 p, vec3 n) {
   }
   return vec3(1.0, 0.86, 0.62) * sum * uNight;
 }
+uniform vec4 uFlare[4];
+uniform vec3 uFlareHue[4];
+uniform int uFlares;
+/** What fires, flashes and flames of karts throw on a point. */
+vec3 flareAt(vec3 p, vec3 n) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    if (i >= uFlares) break;
+    vec3 to = uFlare[i].xyz - p;
+    float d2 = dot(to, to), reach = uFlare[i].w;
+    float k = max(0.0, 1.0 - d2 / (reach * reach));
+    if (k > 0.0) sum += uFlareHue[i] * k * k * (0.35 + 0.65 * max(0.0, dot(n, to) / sqrt(d2 + 0.01)));
+  }
+  return sum;
+}
 #ifdef LAMPS
 uniform sampler2D uLampHue, uLampAim;
 uniform vec4 uLampBox;
@@ -188,8 +217,9 @@ uniform vec4 uLampBox;
 vec3 lampFrom(vec3 p, vec3 n, out vec3 to, out vec3 hot) {
   to = vec3(0.0, 1.0, 0.0);
   hot = vec3(0.0);
-  if (uLamps < 0.01) return vec3(0.0);
-  vec3 beam = uNight < 0.01 ? vec3(0.0) : beamAt(p, n);
+  vec3 beam = uFlares > 0 ? flareAt(p, n) : vec3(0.0);
+  if (uLamps < 0.01) return beam;
+  if (uNight > 0.01) beam += beamAt(p, n);
   vec2 q = (p.xz - uLampBox.xy) * uLampBox.zw;
   vec3 hue = texture2D(uLampHue, q).rgb;
   if (hue.r + hue.g + hue.b < 0.004) return beam;
@@ -220,9 +250,12 @@ vec3 lampGleam(vec3 p, vec3 ray) {
 vec3 lampFrom(vec3 p, vec3 n, out vec3 to, out vec3 hot) {
   to = vec3(0.0, 1.0, 0.0);
   hot = vec3(0.0);
-  return uNight < 0.01 ? vec3(0.0) : beamAt(p, n);
+  return (uNight < 0.01 ? vec3(0.0) : beamAt(p, n)) + (uFlares > 0 ? flareAt(p, n) : vec3(0.0));
 }
-vec3 lampAt(vec3 p, vec3 n) { return uNight < 0.01 ? vec3(0.0) : beamAt(p, n); }
+vec3 lampAt(vec3 p, vec3 n) {
+  vec3 to, hot;
+  return lampFrom(p, n, to, hot);
+}
 vec3 lampGleam(vec3 p, vec3 ray) { return vec3(0.0); }
 #endif
 /** The sky in this direction. */
@@ -323,7 +356,7 @@ float openAt(vec3 p) {
 }
 uniform vec3 uAbove, uBelow, uAside;
 uniform samplerCube uEnvA, uEnvB;
-uniform float uEnvMix, uEnvOn;
+uniform float uEnvMix, uEnvOn, uEnvGain;
 /** What a white, matt surface gives back under this open sky. */
 vec3 ambientAt(vec3 n) {
   float up = 0.5 + 0.5 * n.y;
@@ -355,7 +388,8 @@ vec3 envAt(vec3 d, float rough) {
 vec3 roundAt(vec3 n) {
   if (uEnvOn < 0.5) return ambientAt(n);
   vec3 a = textureLod(uEnvA, n, 5.0).rgb;
-  return uEnvMix > 0.0 ? mix(a, textureLod(uEnvB, n, 5.0).rgb, uEnvMix) : a;
+  if (uEnvMix > 0.0) a = mix(a, textureLod(uEnvB, n, 5.0).rgb, uEnvMix);
+  return a * uEnvGain;
 }
 /** The highlight of a light in this direction, for irradiance PI. */
 vec3 glint(vec3 f0, float rough, vec3 n, vec3 view, vec3 to) {
@@ -418,3 +452,42 @@ float calmed(float rough, vec3 n) {
   return sqrt(sqrt(min(1.0, a * a + min(0.5 * (dot(x, x) + dot(y, y)), 0.2))));
 }
 `
+
+/** Mirrors for see-through things, which come too late for those of post.ts. */
+export const SEEN = `
+uniform sampler2D uPast;
+uniform highp sampler2D uPastDeep;
+uniform mat4 uPastMat;
+uniform float uPastOn;
+/** What the last picture shows along this ray, and how sure that is. */
+vec4 seenAt(vec3 p, vec3 ray, float noise) {
+  if (uPastOn < 0.5) return vec4(0.0);
+  float t = (0.25 + distance(p, cameraPosition) * 0.012) * (1.0 + 0.5 * noise);
+  float last = 0.0, hit = -1.0;
+  vec4 q;
+  vec2 at;
+  for (int i = 0; i < 18; i++) {
+    q = uPastMat * vec4(p + ray * t, 1.0);
+    if (q.w < 0.3) break;
+    at = q.xy / q.w * 0.5 + 0.5;
+    if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) break;
+    float behind = q.w - textureLod(uPastDeep, at, 0.0).r;
+    if (behind > 0.0 && behind < 0.5 + (t - last) * 1.4) { hit = t; break; }
+    last = t;
+    t *= 1.38;
+  }
+  if (hit < 0.0) return vec4(0.0);
+  float a = last, b = hit;
+  for (int i = 0; i < 5; i++) {
+    float m = (a + b) * 0.5;
+    q = uPastMat * vec4(p + ray * m, 1.0);
+    if (q.w > textureLod(uPastDeep, q.xy / q.w * 0.5 + 0.5, 0.0).r) b = m;
+    else a = m;
+  }
+  q = uPastMat * vec4(p + ray * b, 1.0);
+  at = q.xy / q.w * 0.5 + 0.5;
+  vec2 rim = smoothstep(vec2(0.0), vec2(0.1), 0.5 - abs(at - 0.5));
+  vec3 c = max(textureLod(uPast, at, 0.0).rgb, 0.0);
+  c = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThan(c, vec3(0.04045))));
+  return vec4(min(c, vec3(8.0)), rim.x * rim.y);
+}`

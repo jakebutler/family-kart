@@ -72,13 +72,7 @@ for (const [line, s] of [
   [3, 1636],
   [1, 1726],
 ] as const)
-  row(
-    5,
-    s,
-    6,
-    () => [-5, 1.6, -1.6, 5][line],
-    () => 3,
-  )
+  row(5, s, 6, () => [-5, 1.6, -1.6, 5][line])
 
 const plan: Plan = {
   key: 'lab1',
@@ -86,7 +80,7 @@ const plan: Plan = {
   lap: LAP,
   legs: [
     { len: 130 },
-    { shape: loop({ radius: 12, shift: 14 }) },
+    { shape: loop({ radius: 12, shift: 19 }) },
     { len: 60, flex: true },
     { r: 42, deg: 90 },
     { len: 50 },
@@ -97,7 +91,7 @@ const plan: Plan = {
     { r: 70, deg: 55 },
     { r: 70, deg: -55 },
     { len: 40 },
-    { shape: ring({ radius: 42, shift: 14 }) },
+    { shape: ring({ radius: 42, shift: 17 }) },
     { len: 40 },
     { r: 42, deg: 90 },
     { len: 260 },
