@@ -11,7 +11,7 @@ import {
 import {
   candyCane,
   greatTree,
-  lights,
+  lights as strand,
   present,
   SNOW,
   snowman,
@@ -28,6 +28,17 @@ import { ROOF } from './places'
 import { stationOf } from './street'
 
 /** Christmas in Long Beach: warm sand, lit palms and trees that float. */
+
+/** Strings with bulbs too small and too many to have rounded edges. */
+const lights = (
+  b: Bag,
+  ...rest: Parameters<typeof strand> extends [Bag, ...infer R] ? R : never
+) => {
+  const { crisp } = b
+  b.crisp = true
+  strand(b, ...rest)
+  b.crisp = crisp
+}
 
 const BULBS = ['#ff4438', '#ffd23c', '#31d67b', '#4aa3ff', '#ff7ac4']
 

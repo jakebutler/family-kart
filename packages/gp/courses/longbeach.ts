@@ -192,8 +192,8 @@ const LEFT_W: Keys = [
   ...REST_W,
   [SHOP - 26, 10],
   [SHOP - 6, 15],
-  [SHOP + 32, 15],
-  [SHOP + 52, 9.5],
+  [SHOP + 33, 15],
+  [SHOP + 62, 9.5],
   [LAP, 9.5],
 ]
 
@@ -202,7 +202,10 @@ const RIGHT_W: Keys = [
   [BAIL + 22, 11],
   [BOW, 11],
   ...REST_W,
-  [SHOP - 20, 9.5],
+  // Room on the outside of the bend for those who find it late.
+  [DRAIN + 22, 13.5],
+  [DRAIN + 62, 13.5],
+  [SHOP - 6, 9.5],
   [LAP, 9.5],
 ]
 
@@ -329,11 +332,14 @@ function boxes(): GpBoxRow[] {
     { id: 0, s: 68, lanes: [-6, -2, 2, 6] },
     { id: 1, s: TOP + 14, lanes: [-5, -1.7, 1.7, 5] },
     { id: 2, s: RIDE.run + 6, lanes: [-5, -1.7, 1.7, 5] },
-    { id: 3, s: BAIL + 34, lanes: [-6, -2.6, 4, 7.4] },
+    { id: 9, s: RIDE.screw + 52, lanes: [-4.5, -1.5, 1.5, 4.5] },
+    // Below, for those who leave the sun deck to others.
+    { id: 3, s: BAIL + 76, lanes: [-5.6, 4.6, 7.6] },
     { id: 4, s: PIPE0 + 64, lanes: [-20, -13, -6.5, 0, 6.5, 13, 20] },
     { id: 5, s: LANES - 30, lanes: [-6, -2, 2, 6] },
     { id: 6, s: FLIP1 + 18, lanes: [-8, -4, 0, 4, 8] },
-    { id: 7, s: DRAIN + 56, lanes: [-6, -2, 2, 6] },
+    { id: 7, s: DRAIN + 50, lanes: [-6, -2, 2, 6] },
+    { id: 8, s: SHOP + 20, lanes: [-13.4, -11] },
   ]
 }
 
@@ -347,7 +353,10 @@ function coinList() {
   // High on the wall of the bowl, or low across its floor.
   row(6, RIDE.bowl + 28, 11, () => -7)
   row(4, RIDE.bowl + 50, 9, () => 6)
-  row(6, RIDE.screw + 10, 14, (i) => (i % 2 ? 2 : -2))
+  // Round the screw on one side or the other, and across for the boxes.
+  row(7, RIDE.screw + 8, 6, () => -4.2)
+  row(7, RIDE.screw + 8, 6, () => 4.2)
+  row(6, RIDE.screw + 62, 6, (i) => 4.2 - i * 1.6)
   row(4, SUN + 16, 13, () => -12)
   row(4, SUN + 12, 15, () => 6.8)
   // Three strings that wind round the barrel, one after the other.
@@ -355,12 +364,14 @@ function coinList() {
   row(11, PIPE0 + 102, 5, (i) => -3 - i * 2.3)
   row(7, PIPE0 + 176, 5, (i) => 14 - i * 2.3)
   row(4, PLUNGER + 18, 7, (i) => 5 - i)
-  for (const lat of [-9.6, -3.2, 3.2, 9.6]) row(2, LANES + 3, 5, () => lat)
-  row(5, WIRE + 12, 11, () => -10.5)
+  for (const lat of [-3.2, 3.2, 9.6]) row(2, LANES + 3, 5, () => lat)
+  // The lane at the edge is far round, so it has more, and leads to the ramp.
+  row(6, LANES - 8, 3.5, () => -9.8)
+  row(10, WIRE + 8, 5, () => -10.5)
   row(4, BUMP + 6, 11, () => 11)
   row(4, FLIP1 + 34, 6, () => 0)
-  row(4, DRAIN + 8, 9, () => 6)
-  row(4, SHOP + 3, 7, () => -12.3)
+  row(6, DRAIN + 8, 8, () => -5)
+  row(9, SHOP - 14, 4.5, (i) => Math.max(-12.3, -8 - i * 1.3))
   row(3, LAP - 28, 7, () => 0)
   return coins
 }
@@ -608,9 +619,9 @@ const HAZARDS = hazards([
   {
     kind: 'patrol',
     look: 'skater',
-    s: DRAIN + 42,
-    lat: 0,
-    wide: 13,
+    s: DRAIN + 78,
+    lat: 3.6,
+    wide: 8,
     every: 6,
     r: 0.8,
     fx: 'push',
@@ -666,8 +677,9 @@ export const longbeachCourse = buildPlan({
       pad(RIDE.bowl + 78, -7, 2.4),
       pad(RIDE.screw - 6, 0, 3),
       pad(BAIL + 4, 0, 3),
-      pad(BAIL + 58, -12, 2.4),
+      pad(BAIL + 36, 5.6, 2.4),
       pad(BAIL + 66, 7, 2.4),
+      pad(RIDE.screw + 84, -4, 2.4),
       { ...pad(BOW - 16, -12, 2.2), lap0: 3 },
       { ...pad(BOW - 14, -5), lap0: 3 },
       { ...pad(BOW - 14, 7), lap0: 3 },
@@ -679,8 +691,10 @@ export const longbeachCourse = buildPlan({
       pad(PLUNGER, -4, 2.2),
       pad(PLUNGER, 0, 2.2),
       pad(PLUNGER, 4, 2.2),
+      pad(LANES + 16, -9.8, 2),
+      pad(WIRE + 30, -10.5, 2),
       pad(BUMP + 34, 11, 2),
-      pad(DRAIN + 26, 0, 2.6),
+      pad(DRAIN + 72, -3, 2.6),
       pad(SHOP + 10, -12.4, 2),
     ],
     water: [],

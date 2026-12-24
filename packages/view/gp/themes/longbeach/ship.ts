@@ -11,11 +11,13 @@ import {
   CREAM,
   MAT,
   NAVY,
+  type P3,
   RED,
   some,
   TURQ,
   WHITE,
 } from './kit'
+import { Paint } from './floor'
 import { tea } from './tea'
 
 const HULL = '#2c3a64'
@@ -531,6 +533,52 @@ function gate(b: Bag, far: boolean) {
   }
 }
 
+/** The way up to the sun deck: arrows on the planks and an arch of bulbs. */
+function wayUp(stage: Stage) {
+  const s0 = BAIL + 33
+  const p = stage.sample(s0)
+  stage.plot.at(s0).forEach((b, far) => {
+    const a = new Paint(stage, b, BAIL)
+    a.kind = MAT.road
+    for (const [i, d] of [15, 20, 25, 30].entries()) {
+      const lat = -5.6 - i * 2.1
+      a.layer = 1
+      a.arrow('#20304f', d - 0.25, lat, 3.7, 3.5)
+      a.layer = 2
+      a.arrow('#ffd23c', d, lat, 3, 2.9)
+    }
+    b.place(p.x, p.y, p.z, p.yaw)
+    b.kind = MAT.gloss
+    const rim: P3[] = []
+    for (let k = 0; k <= 20; k++) {
+      const u = (k / 20) * Math.PI
+      rim.push([-12 - Math.cos(u) * 3.6, 3.4 + Math.sin(u) * 2.5, 0])
+    }
+    const post = (x: number): P3 => [x, -0.2, 0]
+    pipe(b, '#e2413a', [post(-15.6), ...rim, post(-8.4)], 0.24, far ? 6 : 16)
+    b.glow = 1
+    b.crisp = true
+    for (const [k, q] of rim.entries())
+      if (k % (far ? 2 : 1) === 0)
+        ball(b, '#ffe9a8', q[0], q[1], 0.32, 0.15, 0.15, 10, 7)
+    b.crisp = false
+    b.glow = 0
+    b.kind = MAT.plain
+    b.home()
+  })
+  stage.signs.add(
+    'SUN DECK',
+    { back: '#20304f', edge: '#ffd66b', ink: '#fff4dc', lit: true },
+    p.x + p.nx * 12 - p.tx * 0.1,
+    p.y + 4.9,
+    p.z + p.nz * 12 - p.tz * 0.1,
+    p.yaw,
+    5.4,
+    1.2,
+  )
+  stage.lamps.add(p.x + p.nx * 12, p.y + 5, p.z + p.nz * 12, '#ffd27a', 12, 1)
+}
+
 export function* ship(stage: Stage) {
   hull(stage)
   yield 'hull'
@@ -599,6 +647,7 @@ export function* ship(stage: Stage) {
       3.3,
       false,
     )
+  wayUp(stage)
   yield 'funnels'
   // Lifeboats hang along both sides.
   for (const side of [-1, 1])
