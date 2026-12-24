@@ -619,9 +619,8 @@ function ride(
     k.yaw = wrapPi(k.yaw + a)
     return
   }
-  if (b) return
   for (const p of s.def.patches)
-    if (p.flow && k.y < p.y + 1 && within(p, k.x, k.z)) {
+    if (p.flow && Math.abs(k.y - p.y) < 1 && within(p, k.x, k.z)) {
       k.x += p.flow[0] * DT
       k.z += p.flow[1] * DT
     }
