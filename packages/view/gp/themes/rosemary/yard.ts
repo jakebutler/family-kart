@@ -1110,6 +1110,31 @@ function shaft(stage: Stage) {
         b.kind = KIND.plain
       })
     }
+  // From the roof one sees only that somebody left the fire on.
+  const end = stage.onRoad(1398.5)
+  prop(stage, 1284, end.x, end.y, end.z, 0, (b, far) => {
+    const n = far ? 10 : 24
+    const tones = ['#ffd98a', '#ff9a3c', '#c2481f', '#5a2014', '#2a1712']
+    const radii = [0, 2.6, 4.6, 6.8, 9.6]
+    b.glow = 0.9
+    for (let k = 0; k < 4; k++)
+      for (let i = 0; i < n; i++) {
+        const at = (j: number, r: number, c: string) => {
+          const a = (j / n) * PI * 2
+          return b.vert(cos(a) * r, 1.2 + sin(a) * r * 0.9, 0, ink(c))
+        }
+        const [a, c] = [tones[k], tones[k + 1]]
+        const v = [
+          at(i, radii[k], a),
+          at(i + 1, radii[k], a),
+          at(i, radii[k + 1], c),
+          at(i + 1, radii[k + 1], c),
+        ]
+        b.tri(v[0], v[2], v[3])
+        if (k) b.tri(v[0], v[3], v[1])
+      }
+    b.glow = 0
+  })
   // Bells across the shaft: who drives through them rings Christmas in.
   for (const [s, up] of [
     [1380, 7.6],

@@ -1,5 +1,6 @@
 import { goalsOf, looseBalls } from '../loose'
 import { type GpHazardPlan, hazards } from '../mobs'
+import { keyed } from '../track'
 import {
   GP_ZONE,
   type GpBlock,
@@ -238,6 +239,31 @@ const WIDE: Keys = [
   [LAP, 11],
 ]
 
+/** More room on the outside of the two bends that small drivers met first. */
+const wider = (more: [number, number][]): Keys => {
+  const by = (s: number) => keyed(more, s)
+  const at = [...WIDE.map(([s]) => s), ...more.map(([s]) => s)]
+  return [...new Set(at)]
+    .sort((a, b) => a - b)
+    .map((s) => [s, keyed(WIDE, s) + by(s)])
+}
+const LEFT = wider([
+  [36, 0],
+  [52, 2.2],
+  [96, 2.2],
+  [112, 0],
+  [1098, 0],
+  [1118, 2.4],
+  [1148, 2.4],
+  [1160, 0],
+])
+const RIGHT = wider([
+  [1098, 0],
+  [1118, 1.6],
+  [1148, 1.6],
+  [1160, 0],
+])
+
 /** Height of the road, for decks that leave it. */
 export const yAt = (s: number) =>
   heightAt({ lap: LAP, y: ROAD_Y, soft: ROAD_SOFT }, s)
@@ -346,6 +372,7 @@ const BLOCKS: GpBlock[] = [
 function boxes(): GpBoxRow[] {
   return [
     { id: 0, s: 50, lanes: [-7, -2.4, 2.4, 7] },
+    { id: 9, s: 136, lanes: [3.6, 8] },
     { id: 1, s: 206, lanes: [-4.6, 0, 4.6] },
     { id: 2, s: 352, lanes: [-6, -2, 2, 6] },
     { id: 3, s: 490, lanes: [-9, -3, 3, 9] },
@@ -668,8 +695,8 @@ const CREEK_LIFE: GpHazardPlan[] = [
     up: 0.4,
     side: 1,
     speed: 16,
-    every: 5.5,
-    warn: 1.6,
+    every: 6,
+    warn: 2.4,
   },
   {
     kind: 'swoop',
@@ -732,7 +759,8 @@ const LAWN_LIFE: GpHazardPlan[] = [
     lanes: [-5, 4, 0, -8, 8],
     r: 1.7,
     up: 26,
-    every: 3.4,
+    every: 3.8,
+    warn: 1.9,
     run: 1.3,
     fx: 'slow',
   },
@@ -837,8 +865,8 @@ export const rosemaryCourse = buildPlan({
   legs: LEGS,
   y: ROAD_Y,
   soft: ROAD_SOFT,
-  left: WIDE,
-  right: WIDE,
+  left: LEFT,
+  right: RIGHT,
   attr: attrAt,
   flat: (s) =>
     s < 240 ||
@@ -948,11 +976,13 @@ export const rosemaryCourse = buildPlan({
     updrafts: [],
     rings: [],
     pads: [
+      pad(152, 6),
       pad(186, 0),
       pad(R.first, 8),
       pad(R.second, 8),
       pad(R.third, 7),
       pad(1106, -7),
+      pad(1130, -9),
       pad(1220, 0),
       pad(1334, 0, 2.6),
     ],
