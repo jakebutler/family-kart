@@ -358,6 +358,49 @@ const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'lap' },
 ]
 
+/** Out of the barn, home with everybody else, and over the depot's roof. */
+const RUNNER: Omit<GpHazardDef, 'id'> = {
+  kind: 'escort',
+  look: 'runner',
+  cheer: 'Ran with Bigfoot!',
+  ouch: 'Big foot. Small kart.',
+  s: 1084,
+  s1: LAP + 38,
+  periodTicks: 1170,
+  a: 0,
+  b: 0,
+  c: 0,
+  speed: 20,
+  warn: 2,
+  r: 1.3,
+  len: 3,
+  tall: 4.4,
+  draft: 5,
+  sway: [
+    [1084, -15.8],
+    [1090, -11.8],
+    [1097, -6],
+    [1108, -3.4],
+    [1132, -2.8],
+    [1162, -4],
+    [1190, -5.6],
+    [LAP + 6, -9.4],
+    [LAP + 16, -18],
+    [LAP + 28, -31],
+    [LAP + 38, -42],
+  ],
+  path: [
+    [1084, 0],
+    [1088, 0],
+    [1092, 2.4],
+    [1096, 0],
+    [LAP + 3, 0],
+    [LAP + 13, 9],
+    [LAP + 22, 13],
+    [LAP + 38, 2],
+  ],
+}
+
 // `a`, `b` and `c` are read per kind in hazards.ts.
 const HAZARDS: Omit<GpHazardDef, 'id'>[] = [
   { kind: 'train', s: 66, periodTicks: 2400, a: 3, b: 4, c: 8 },
@@ -388,49 +431,9 @@ const HAZARDS: Omit<GpHazardDef, 'id'>[] = [
   // It guards the inside. Eight metres on the left are always free.
   { kind: 'saw', s: 1048, periodTicks: 600, a: 2.2, b: 1.4, c: 3.8 },
   { kind: 'drone', s: 0, periodTicks: 1, a: 8, b: 0, c: 0 },
-  // Out of the barn, home with everybody else, and over the depot's roof.
-  {
-    kind: 'escort',
-    look: 'runner',
-    cheer: 'Ran with Bigfoot!',
-    ouch: 'Big foot. Small kart.',
-    s: 1084,
-    s1: LAP + 38,
-    // Hardly home before he is off again: nobody misses him.
-    periodTicks: 660,
-    a: 0,
-    b: 0,
-    c: 0,
-    speed: 22,
-    warn: 1.6,
-    r: 1.3,
-    len: 3,
-    tall: 4.4,
-    draft: 5,
-    sway: [
-      [1084, -15.8],
-      [1090, -11.8],
-      [1097, -6],
-      [1108, -3.4],
-      [1132, -2.8],
-      [1162, -4],
-      [1190, -5.6],
-      [LAP + 6, -9.4],
-      [LAP + 16, -18],
-      [LAP + 28, -31],
-      [LAP + 38, -42],
-    ],
-    path: [
-      [1084, 0],
-      [1088, 0],
-      [1092, 2.4],
-      [1096, 0],
-      [LAP + 3, 0],
-      [LAP + 13, 9],
-      [LAP + 22, 13],
-      [LAP + 38, 2],
-    ],
-  },
+  { ...RUNNER },
+  // Hardly home before he is off again, so that nobody misses him.
+  { ...RUNNER, delay: 9.75 },
 ]
 
 export const fallsCourse = buildPlan({

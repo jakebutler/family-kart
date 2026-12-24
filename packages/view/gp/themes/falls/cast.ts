@@ -287,7 +287,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     post.rotation.y = -q.yaw
   }
   roles.gate.at.copy(part(roles.gate.rig.root, 'post0').position)
-  const late = { x: 0, z: 0, yaw: 0, hurt: 0 }
+  const late = { id: -1, x: 0, z: 0, yaw: 0, hurt: 0 }
   const hands = [0, 0, 0]
   const throws = track.hazards.filter((h) => h.kind === 'pinecone')
   throws.forEach((h, i) => {
@@ -436,12 +436,18 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
         case 'escort': {
           // Home with the town's tree, faster than he looks.
           const a = roles.runner
-          a.live = seen
-          if (!seen) {
+          // He runs for two hazards by turns. Whoever is on the road comes first.
+          if (late.id === p.id && !seen) {
+            late.id = -1
+            a.live = false
+          }
+          if (!seen || (p.cue && late.id >= 0 && late.id !== p.id)) break
+          if (late.id !== p.id) {
             late.x = p.x
             late.z = p.z
-            break
           }
+          late.id = p.id
+          a.live = true
           const o = a.rig.root
           const [dx, dz] = [p.x - late.x, p.z - late.z]
           const step = Math.hypot(dx, dz)

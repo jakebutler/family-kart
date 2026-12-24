@@ -249,22 +249,23 @@ export function gpTeachOnce(key: string, text: string, ms = 5200) {
 function teachFriend(race: Race, k: GpKart) {
   const { gp } = race
   const track = gpTrack()
-  const def = track?.hazards.find((h) => h.look && FRIENDS[h.look])
-  const key = `kart:gpTaught:${def?.look}`
-  if (!gp || !track || !def || stored(key)) return
-  const p = gpApi()
-    ?.hazardPoseLap(
+  const look = track?.hazards.find((h) => h.look && FRIENDS[h.look])?.look
+  const key = `kart:gpTaught:${look}`
+  if (!gp || !track || !look || stored(key)) return
+  const lap = track.lapLength
+  const poses =
+    gpApi()?.hazardPoseLap(
       track,
       race.tick,
       gp.hazards !== false,
       gp.leaderLap,
       gp.klass,
-    )
-    .find((q) => q.id === def.id)
-  if (!p?.active) return
-  const lap = track.lapLength
-  const ahead = (p.s - k.wrapS + lap) % lap
-  if (ahead > 3 && ahead < 60) gpTeachOnce(key, FRIENDS[def.look!], 4600)
+    ) ?? []
+  for (const p of poses) {
+    if (p.look !== look || !p.active) continue
+    const ahead = (p.s - k.wrapS + lap) % lap
+    if (ahead > 3 && ahead < 60) gpTeachOnce(key, FRIENDS[look], 4600)
+  }
 }
 
 /** Whoever works the gas can fly off the line. Told until it has worked. */
