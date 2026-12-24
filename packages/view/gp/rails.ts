@@ -11,6 +11,7 @@ const hash = (n: number) => {
 }
 
 const board = (color: string): Rail => ({
+  style: 'board',
   beams: [
     { y0: 0.12, y1: 0.8, thick: 0.18, color },
     { y0: 0.8, y1: 0.9, thick: 0.28, color: '#fff8e8' },
@@ -19,6 +20,8 @@ const board = (color: string): Rail => ({
 })
 const boards = PARTY.map(board)
 const arrows = [CREAM, RED].map((color): Rail => ({
+  style: 'arrows',
+  trim: RED,
   beams: [
     { y0: 0.1, y1: 1.05, thick: 0.22, color },
     { y0: 1.05, y1: 1.18, thick: 0.3, color: '#2a3350' },
@@ -28,6 +31,7 @@ const arrows = [CREAM, RED].map((color): Rail => ({
 
 /** A smooth concrete barrier, or a painted wall. */
 const block = (color: string, cap: string, high = 0.95): Rail => ({
+  style: 'jersey',
   beams: [
     { y0: 0, y1: high * 0.4, thick: 0.62, color },
     { y0: high * 0.4, y1: high, thick: 0.34, color },
@@ -64,6 +68,7 @@ export const RAILS = {
   party: (i: number) => boards[Math.floor(hash(i * 1.37) * 5) % 5],
   /** Galvanised crash barrier. */
   metal: {
+    style: 'guard',
     beams: [
       { y0: 0.42, y1: 0.76, thick: 0.12, color: '#c4ccd4' },
       { y0: 0.54, y1: 0.64, thick: 0.18, color: '#8f9aa6' },
@@ -73,6 +78,7 @@ export const RAILS = {
   } as Rail,
   /** Painted tube rail of a ship, pier or promenade. */
   tube: (color: string, post = color): Rail => ({
+    style: 'pipes',
     beams: [
       { y0: 1, y1: 1.1, thick: 0.1, color },
       { y0: 0.66, y1: 0.73, thick: 0.07, color },
@@ -82,6 +88,7 @@ export const RAILS = {
     far: [{ y0: 0.6, y1: 1.1, thick: 0.08, color }],
   }),
   picket: (color = '#fffaf0'): Rail => ({
+    style: 'picket',
     kind: KIND.wood,
     beams: [
       { y0: 0.08, y1: 0.92, thick: 0.06, color },
@@ -91,6 +98,7 @@ export const RAILS = {
     far: [{ y0: 0.08, y1: 0.92, thick: 0.08, color }],
   }),
   hedge: (color = '#3f8a3c', top = '#57a84a'): Rail => ({
+    style: 'hedge',
     kind: KIND.leaf,
     beams: [
       { y0: -0.1, y1: 0.95, thick: 0.9, color },

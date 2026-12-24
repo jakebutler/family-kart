@@ -385,6 +385,11 @@ export class Bag {
     this.idx.push(a, b, c)
   }
 
+  /** A triangle that is seen from both sides, such as cloth. */
+  sheet(a: number, b: number, c: number) {
+    this.idx.push(a, b, c, a, c, b)
+  }
+
   /** A triangle for the near version, which `rest` replaces farther off. */
   readonly near = (a: number, b: number, c: number) => {
     const at = this.idx.length

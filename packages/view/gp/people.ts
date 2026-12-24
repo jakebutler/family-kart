@@ -195,8 +195,8 @@ function face(b: Bag, level: number, glasses: boolean) {
   ) => {
     const at = (px: number, py: number) => {
       const [rx, rz] = skull(py)
-      const q = clamp(1 - (Math.abs(px) / rx) ** 2.3, 0, 1) ** (1 / 2.3)
-      return b.vert(px, py, q * rz + up, c)
+      const q = clamp(1 - (Math.abs(px) / rx) ** 2.5, 0, 1) ** 0.4
+      return b.vert(px, py, q * rz + up + 0.003, c)
     }
     const mid = at(x, y)
     const ring = Array.from({ length: n }, (_, k) => {
@@ -226,8 +226,8 @@ function face(b: Bag, level: number, glasses: boolean) {
     const top = 1.562 + 0.01 * u * u
     const py = top - v * 0.036 * (1 - u * u)
     const [rx, rz] = skull(py)
-    const q = clamp(1 - (Math.abs(px) / rx) ** 2.3, 0, 1) ** (1 / 2.3)
-    return b.vert(px, py, q * rz + up, c)
+    const q = clamp(1 - (Math.abs(px) / rx) ** 2.5, 0, 1) ** 0.4
+    return b.vert(px, py, q * rz + up + 0.003, c)
   }
   const many = level ? 2 : 6
   for (let i = 0; i < many; i++) {
@@ -537,42 +537,49 @@ function body(b: Bag, level: number, o: Outfit) {
         ],
       ),
     )
+  /** How far the shirt stands out in front, `x` from its middle. */
+  const front = (x: number, y: number) => {
+    let i = 0
+    while (i + 2 < shape.length && y > shape[i + 1][0]) i++
+    const [p, q] = [shape[i], shape[i + 1]]
+    const u = clamp((y - p[0]) / (q[0] - p[0]), 0, 1)
+    const mix = (k: 1 | 2 | 3) => (p[k] ?? 0) + ((q[k] ?? 0) - (p[k] ?? 0)) * u
+    return (
+      mix(3) + mix(2) * clamp(1 - (Math.abs(x) / mix(1)) ** 2.5, 0, 1) ** 0.4
+    )
+  }
   if (shirt === 'badge' && level < 2) {
     // A big white disc with a star on the chest.
     b.slot = 0
-    const disc = (r: number, c = WHITE, up = 0.004, points = 0) => {
+    const disc = (r: number, c = WHITE, up = 0.008, points = 0) => {
       const m = 14
-      const at = (x: number, y: number) => {
-        const q = clamp(1 - (Math.abs(x) / 0.185) ** 2.5, 0, 1) ** 0.4
-        return b.vert(x, y, q * 0.121 + 0.005 + up, c)
-      }
-      const mid = at(0, 1.21)
+      const at = (x: number, y: number) => b.vert(x, y, front(x, y) + up, c)
+      const mid = at(0, 1.2)
       const ring = Array.from({ length: m }, (_, k) => {
         const a = (k / m) * Math.PI * 2
         const d = points && k % 2 ? r * 0.55 : r
-        return at(Math.sin(a) * d, 1.21 + Math.cos(a) * d)
+        return at(Math.sin(a) * d, 1.2 + Math.cos(a) * d)
       })
       ring.forEach((v, k) => b.tri(mid, ring[(k + 1) % m], v))
     }
-    disc(0.068)
-    disc(0.05, ink('#ffb21e'), 0.007, 1)
+    disc(0.075)
+    disc(0.056, ink('#ffb21e'), 0.013, 1)
   }
   if (shirt === 'vest' && level < 2) {
-    // Open in front, over a white shirt.
+    // Open in front, over a white shirt with buttons.
     b.slot = 0
-    coloured(b, ink('#fbf6ea'), () =>
-      loft(
-        b,
-        n,
-        [
-          [0.93, 0.055, 0.1, 0.03 + (belly - 1) * 0.1],
-          [1.1, 0.055, 0.1, 0.03 + (belly - 1) * 0.12],
-          [1.3, 0.05, 0.1, 0.028],
-          [1.4, 0.05, 0.08, 0.012],
-        ],
-        0,
-      ),
-    )
+    const pale = ink('#fbf6ea')
+    const row = (y: number) => {
+      const w = 0.03 + 0.035 * clamp((y - 1.1) / 0.3, 0, 1)
+      return [-w, 0, w].map((x) => b.vert(x, y, front(x, y) + 0.009, pale))
+    }
+    const rows = [0.92, 1, 1.08, 1.16, 1.24, 1.32, 1.4].map(row)
+    for (let k = 0; k + 1 < rows.length; k++)
+      for (const j of [0, 1])
+        b.quad(rows[k][j], rows[k][j + 1], rows[k + 1][j], rows[k + 1][j + 1])
+    if (!level)
+      for (const y of [1, 1.12, 1.24])
+        ball(b, DARK, 0, y, front(0, y) + 0.01, 0.008, undefined, 6, 4)
   }
   // The neck, and a collar.
   b.slot = 1

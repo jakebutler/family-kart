@@ -1549,6 +1549,95 @@ export const bushFor = (r: number) => BUSHES.find((c) => r <= c.upTo)!.model
 // Lumps of leaves grow into bushes: see `Bag.lump`.
 grow.bush = bushFor
 
+/** A clipped hedge: 1.4 m of it along z, 1.05 m high and 0.9 m thick. */
+const hedge = tree(
+  'hedge',
+  1.2,
+  ['#3f8a3c', '#57a84a', '#6b4a36', '#ffffff'],
+  (b, level) => {
+    const [w, h, l] = [0.4, 1, 0.71]
+    const sway = 0.02
+    // The dark inside, with a rounded top.
+    b.kind = KIND.leaf
+    const cut = [
+      [-w, 0, 0.42],
+      [-w, h - 0.16, 0.8],
+      [-w + 0.05, h - 0.05, 0.95],
+      [-w + 0.16, h, 1.05],
+      [w - 0.16, h, 1.05],
+      [w - 0.05, h - 0.05, 0.95],
+      [w, h - 0.16, 0.8],
+      [w, 0, 0.42],
+    ] as const
+    const inner = level > 2 ? 1.08 : 0.94
+    const rows = [-l, l].map((z) =>
+      cut.map(([x, y, shade]) => {
+        b.slot = level > 2 ? 1 + shade * 0.7 : 1
+        return b.vert(
+          x * inner,
+          y * inner,
+          z,
+          WHITE,
+          shade * (level > 2 ? 1 : 0.62),
+        )
+      }),
+    )
+    for (let k = 0; k + 1 < cut.length; k++)
+      b.quad(rows[0][k], rows[0][k + 1], rows[1][k], rows[1][k + 1])
+    for (const [row, turn] of [
+      [rows[0], 1],
+      [rows[1], 0],
+    ] as const)
+      for (let k = 1; k + 1 < cut.length; k++)
+        if (turn) b.tri(row[0], row[k + 1], row[k])
+        else b.tri(row[0], row[k], row[k + 1])
+    b.kind = KIND.foliage
+    b.sway = sway
+    const n = [300, 130, 44, 0][level]
+    const long = [0.15, 0.21, 0.36, 0][level]
+    // Leaves lie on it like shingles, clipped at one height.
+    for (let i = 0; i < n; i++) {
+      const [p, q, r] = [hash(i * 1.31), hash(i * 2.17), hash(i * 3.71)]
+      const round = i % 8
+      const z = (((i * 0.618034) % 1) * 2 - 1) * l
+      if (round < 3) {
+        // The top.
+        u0.set((p * 2 - 1) * 0.25, 1, (q - 0.5) * 0.3)
+        p0.set((p * 2 - 1) * (w - 0.03), h - 0.05 * Math.abs(p * 2 - 1), z)
+      } else {
+        const side = round % 2 ? 1 : -1
+        const y = 0.02 + q * (h - 0.08)
+        u0.set(side, 0.25 + 0.6 * Math.max(0, y - 0.8), 0)
+        p0.set(side * (w - 0.02), y, z)
+      }
+      u0.normalize()
+      const a = r * Math.PI * 2
+      d0.set(
+        Math.cos(a) * (1 - Math.abs(u0.x)),
+        0.35 + 0.5 * Math.sin(a),
+        Math.sin(a * 1.3),
+      )
+      d0.addScaledVector(u0, 0.55 - d0.dot(u0)).normalize()
+      p0.addScaledVector(d0, -long * 0.3)
+      b.slot = 1.1 + 0.85 * clamp(p0.y * 0.75 + (p - 0.5) * 0.5, 0, 1)
+      leaf(
+        b,
+        p0,
+        d0,
+        u0,
+        u0,
+        long * (0.8 + 0.4 * q),
+        0.62,
+        0.62 + 0.42 * clamp(p0.y, 0, 1) + (r - 0.5) * 0.16,
+      )
+    }
+    b.slot = 0
+    b.sway = 0
+    b.kind = KIND.plain
+  },
+  [10, 26, 70, 220],
+)
+
 /** A fern one metre from its heart to its tips. */
 const fern = tree(
   'fern',
@@ -1790,6 +1879,7 @@ export const PLANTS = {
   palm: palmOf(false),
   date: palmOf(true),
   bamboo,
+  hedge,
   fern,
   flowers,
   weed,
