@@ -219,5 +219,10 @@ export function statusHud(state: Status, connected: boolean) {
             ? 'Next race starts with the host'
             : 'Waiting for the host'
         : 'Waiting for other drivers'
+    // Whoever is quickest turns the page for everybody.
+    const go = el('onward')
+    go.hidden = !state.next
+    el('resultHint').hidden = !!state.next
+    if (state.next) go.textContent = state.next
   }
 }

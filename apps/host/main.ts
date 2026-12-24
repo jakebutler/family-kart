@@ -860,6 +860,7 @@ function send(i: number) {
           )
         : undefined,
     result: resultBySeat.get(i),
+    next: onward()?.dataset.pad,
     held: k?.gift.held ?? null,
     gen: d.gen,
     epoch,
@@ -896,6 +897,25 @@ function send(i: number) {
     data.battle.prank = prankIn(race, i)
   }
   room.send(i + 1, data)
+}
+/**
+ * The one obvious button after a race. Every phone has it too, so that nobody
+ * has to get up from the sofa.
+ */
+function onward() {
+  if (phase !== 'results') return null
+  return show.open
+    ? document.querySelector<HTMLButtonElement>('#tour .tour-actions .primary')
+    : el('shade').hidden
+      ? null
+      : document.querySelector<HTMLButtonElement>('#options .primary')
+}
+let toldNext: string | undefined
+function tellNext() {
+  const next = onward()?.dataset.pad
+  if (next === toldNext) return
+  toldNext = next
+  broadcast()
 }
 function broadcast() {
   seats.forEach((_, i) => send(i))
@@ -1210,6 +1230,13 @@ function listen() {
     if (gpSession() && race.gp?.autoGas && m.autoGas !== undefined)
       race.gp.autoGas[i] = !!m.autoGas
     if (gpSession() && m.help !== undefined) gpSetHelp(race, i, m.help)
+    if (phase === 'results') {
+      // The phones turn the page as well.
+      const pressed = m.ready !== d.ready
+      d.ready = m.ready
+      if (pressed) onward()?.click()
+      return
+    }
     if (flight) {
       // Everybody is ready. What they press now means: go on.
       if (m.ready !== d.ready || (m.brake && !d.honked)) flight.land()
@@ -1533,7 +1560,7 @@ function overlay(
   eyebrow: string,
   title: string,
   body: string,
-  items: [string, () => void][],
+  items: [string, () => void, (string | undefined)?][],
 ) {
   el('shade').hidden = false
   btn('pause').hidden = true
@@ -1541,10 +1568,11 @@ function overlay(
   el('title').textContent = title
   el('body').innerHTML = body
   el('options').replaceChildren()
-  for (const [i, [label, fn]] of items.entries()) {
+  for (const [i, [label, fn, pad]] of items.entries()) {
     const b = document.createElement('button')
     b.className = 'btn ' + (i === 0 ? 'primary' : 'ghost')
     b.textContent = label
+    if (pad) b.dataset.pad = pad
     b.onclick = fn
     el('options').append(b)
   }
@@ -1731,7 +1759,11 @@ async function recordTour() {
   broadcast()
   const go = tour.finished ? podium : nextRace
   await show.results(tour, whoDrove, [
-    { label: tour.finished ? 'To the podium' : 'Next race', run: go },
+    {
+      label: tour.finished ? 'To the podium' : 'Next race',
+      run: go,
+      pad: tour.finished ? 'To the podium!' : 'Next race!',
+    },
     { label: 'Lobby', run: () => goHome() },
   ])
   if (tour.finished || seats.size) later('table', go, 9000)
@@ -1819,7 +1851,11 @@ async function podium() {
     whoDrove,
     tour.awards,
     [
-      { label: 'Another cup', run: () => void endTour(true) },
+      {
+        label: 'Another cup',
+        run: () => void endTour(true),
+        pad: 'Another cup!',
+      },
       { label: 'Finish', run: () => void endTour(false) },
     ],
     gala,
@@ -1864,9 +1900,16 @@ function results() {
   const mark = passport.finish(settings.key, race)
   const trip = mark && stop ? stampMessage(stop, passport, mark) : ''
   const next = passport.next(settings.key)
-  const visitNext: [string, () => void][] =
+  // After one race there is another place to see. That is the big button.
+  const visitNext: [string, () => void, string][] =
     (settings.mode === 'race' || solo()) && settings.key !== 'studio'
-      ? [['Next · ' + stops[next], () => void visit(next, true)]]
+      ? [
+          [
+            'Next: ' + titleOf(gpRename(next) as Key),
+            () => void visit(next, true),
+            'Next race!',
+          ],
+        ]
       : []
   if (grand()) {
     void recordTour()
@@ -1962,6 +2005,7 @@ function results() {
               : showAwards(race, tally)) +
           trip,
     [
+      ...visitNext,
       [
         outcomeOfTrial
           ? 'Try again'
@@ -1971,8 +2015,8 @@ function results() {
               ? 'Drive again'
               : 'Race again',
         a ? rematch : () => (demo ? begin(true) : goHome()),
+        outcomeOfTrial ? 'Try again' : a ? 'Rematch!' : 'Race again',
       ],
-      ...visitNext,
       ...(solo()
         ? [
             [
@@ -1999,10 +2043,7 @@ function results() {
         : []),
     ],
   )
-  if (visitNext.length) {
-    const nextButton = el('options').children[1]
-    nextButton.id = 'tripNext'
-  }
+  if (visitNext.length) el('options').children[0].id = 'tripNext'
   if (trip) btn('tripReview').onclick = () => openTrip(passport)
   if (winners.length) celebrate()
   if (!lapRecord) void party(list.map((k) => k.seat))
@@ -2521,6 +2562,7 @@ function checkPads() {
 setInterval(() => {
   checkPads()
   autoStart()
+  tellNext()
   if (phase === 'pause') pausedUI()
 }, 40)
 window.addEventListener('pointerdown', () => flight?.land())

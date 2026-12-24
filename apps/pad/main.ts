@@ -551,6 +551,12 @@ ready.addEventListener('click', () => {
   desiredReady = !desiredReady
   send()
 })
+el('onward').addEventListener('click', () => {
+  if (!connected || !status?.next) return
+  navigator.vibrate?.(18)
+  desiredReady = !desiredReady
+  send()
+})
 function disconnected() {
   connected = false
   void keepAwake()

@@ -21,7 +21,13 @@ export type Waiting = {
   /** Null for a computer driver, else what this phone still has to do. */
   phone: 'ready' | 'waiting' | 'away' | null
 }
-type Action = { label: string; run: () => void; id?: string }
+type Action = {
+  label: string
+  run: () => void
+  id?: string
+  /** What the same button says on the phones. */
+  pad?: string
+}
 
 export class TourShow {
   private root: HTMLElement | null = null
@@ -102,6 +108,7 @@ export class TourShow {
         b.className = 'btn ' + (i ? 'ghost' : 'primary')
         b.textContent = a.label
         if (a.id) b.id = a.id
+        if (a.pad) b.dataset.pad = a.pad
         b.onclick = a.run
         return b
       }),

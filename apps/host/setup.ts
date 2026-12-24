@@ -259,9 +259,10 @@ function navigate(e: KeyboardEvent) {
   nodes[(i + (back ? -1 : 1) + nodes.length) % nodes.length].focus()
 }
 const gpBrief = {
-  easy: 'Family: just steer!',
-  normal: 'Standard: brake into tight bends and boost out of them.',
-  hard: 'Expert: brake well, for the rivals are quick.',
+  easy: 'Family: just steer! For little ones, and for grown-ups who never play.',
+  normal:
+    'Standard: you brake for the bends yourself. For everyone after a race or two.',
+  hard: 'Expert: quick rivals and no help. For whoever always wins.',
 }
 const levels = { easy: 'Family', normal: 'Standard', hard: 'Expert' }
 const row = (label: string, items: Record<string, string>, selected: string) =>

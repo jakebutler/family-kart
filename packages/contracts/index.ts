@@ -69,6 +69,8 @@ export type Status = {
   course?: string
   /** The TV shows the course before the race. Any button goes on. */
   fly?: boolean
+  /** What the button on the phone says that moves the results along. */
+  next?: string
   driving?: {
     charge: number
     burst: number
