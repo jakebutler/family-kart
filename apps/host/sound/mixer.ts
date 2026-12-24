@@ -187,7 +187,7 @@ export class Mixer {
   share(drivers: number) {
     for (const { effects } of this.strips)
       effects.gain.setTargetAtTime(
-        1 / Math.max(1, drivers) ** 0.34,
+        1 / Math.max(1, drivers) ** 0.45,
         this.ctx.currentTime,
         0.05,
       )

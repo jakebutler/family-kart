@@ -208,6 +208,7 @@ export const local: Record<string, readonly SoundName[]> = {
     'cannon',
     'rocket',
     'launchCount',
+    'siren',
     'breath',
     'radioBeep',
     'float',
