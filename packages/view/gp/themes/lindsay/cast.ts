@@ -12,7 +12,7 @@ import { sampleAt } from '../../course'
 import { type Bag, hash, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball } from '../../shapes'
-import type { Site, Stage } from '../../stage'
+import type { Stage } from '../../stage'
 import type { Frame } from '../../theme'
 import {
   band,
@@ -53,6 +53,7 @@ import {
 } from './machines'
 import { TOWER } from './models'
 import { chew, LIPS, packerRig } from './packer'
+import { run, works } from './throat'
 import { patches } from './patches'
 import { ORANGE, RED, WHITE } from './place'
 import { mallet, MALLETS } from './play'
@@ -367,6 +368,16 @@ export function cast(stage: Stage, phone: boolean): Cast {
       chew(o, f.boarded?.(0) ?? Infinity, f.t, p.hungry)
     },
     130,
+  )
+
+  stand(
+    works,
+    14,
+    roadSite(stage, LIPS),
+    (f, o) => {
+      run(o, f.t, f.boarded?.(0) ?? Infinity, pressOf(track).hungry)
+    },
+    110,
   )
 
   // ---- The xylophone

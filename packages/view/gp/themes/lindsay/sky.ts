@@ -76,7 +76,7 @@ const horizon = `
       float apex = c + 0.25 + 0.5 * g;
       float r = fract(apex / n - 0.86 + 0.5) - 0.5;
       float big = exp(-r * r * 17.0);
-      float top = 0.03 + 0.02 * h + big * (k == 0 ? 0.1 + 0.115 * h : 0.05 + 0.1 * h);
+      float top = 0.03 + 0.02 * h + big * (k == 0 ? 0.125 + 0.13 * h : 0.05 + 0.1 * h);
       float wide = (u - apex) / n;
       float slope = 1.5 + 2.6 * big + 1.4 * g * big;
       float y = top - abs(wide) * slope + 0.12 * top * (texture2D(uNoise, vec2(az * 11.0, 0.3 * float(k))).g - 0.5);
