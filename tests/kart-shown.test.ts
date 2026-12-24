@@ -37,7 +37,7 @@ describe('the karts of a Grand Prix', () => {
   }
 
   // If one of these fails after a change of shape, run:
-  // node tools/gp-sight.mjs karts
+  // node tools/gp-sight.mjs
   it('leaves out what cannot be seen, in every outfit', () => {
     const stale = looks.filter((look) => !trimmed(look, false))
     expect(stale).toEqual([])

@@ -7,6 +7,7 @@
 //   --out DIR       where to put the sheets (shots/)
 //   --sky night     light it as at noon, sunset, night or frost (skies.ts)
 //   --turn 0,35,90,180   the sides to see: 0 looks at the front (+z)
+//   --size 340x260       pixels of each picture
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { build } from 'esbuild'
@@ -21,6 +22,7 @@ const option = (name, usual) => {
 const out = option('out', 'shots')
 const turns = option('turn', '25,90,205').split(',').map(Number)
 const sky = option('sky', 'noon')
+const [width, height] = option('size', '340x260').split('x').map(Number)
 const [set, only] = args
 if (!set) throw Error('Give a file of tools/props.')
 mkdirSync(out, { recursive: true })
@@ -43,7 +45,7 @@ const browser = await chromium.launch({
     process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined),
   args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
 })
-const page = await browser.newPage({ viewport: { width: 340, height: 260 } })
+const page = await browser.newPage({ viewport: { width, height } })
 page.on('pageerror', (e) => console.error('PAGE ERROR', e.message))
 page.on('console', (m) => {
   if (m.type() === 'error') console.error('CONSOLE', m.text().slice(0, 600))

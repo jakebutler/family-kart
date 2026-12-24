@@ -7,7 +7,7 @@ import { Stage } from './stage'
 import { rush, type Steps } from './steps'
 import type { Act, Theme } from './theme'
 import { themeOf } from './themes'
-import { Plot } from './world'
+import { fineOf, Plot } from './scenery'
 
 /** Phones draw simple shapes only, so the others need not pile up. */
 const thin = ({ caps, plot }: Stage) => caps.phone && plot.empty(false)
@@ -34,7 +34,7 @@ export function* plotSteps(
   theme: Theme = themeOf(track.key),
 ) {
   const land = new Land(track, theme)
-  const plot = new Plot(track)
+  const plot = new Plot(track, undefined, fineOf(caps))
   const stage = new Stage(track, land, plot, signs, caps)
   // Trees and buildings first: their shadows are painted on the ground.
   yield 'land'
@@ -50,13 +50,13 @@ export function plotCourse(...args: Parameters<typeof plotSteps>) {
   return rush(plotSteps(...args))
 }
 
-/** Christmas decorations, apart from the scenery that `sights` knows. */
+/** Christmas decorations, in a mesh of their own. */
 export function* plotFestive(
   { track, land, lamps, signs, caps }: Stage,
   theme: Theme,
 ): Steps<Plot | null> {
   if (!theme.festive) return null
-  const plot = new Plot(track, lamps)
+  const plot = new Plot(track, lamps, fineOf(caps))
   yield* act(
     'Christmas',
     theme.festive,

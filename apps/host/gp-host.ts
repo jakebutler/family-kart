@@ -1,7 +1,9 @@
 import type { Input, Status } from '../../packages/contracts'
 import { buildOf } from '../../packages/contracts/crew'
 import { raceMs, rank, type Race } from '../../packages/sim'
-import type { Cue } from './effects'
+import type { Cue } from './audio'
+import { gpNoise } from './gp-sounds'
+import type { Cue as Where } from './sound/play'
 import { trialTrack } from '../../packages/sim/trial'
 import { gpCourses, gpOn, isGpKey } from './gp-courses'
 
@@ -219,63 +221,14 @@ export function gpCountShown(race: Race) {
   return 3
 }
 
-const CUE: Record<string, Cue> = {
-  hop: 'charge',
-  land: 'bump',
-  corner: 'corner',
-  stunt: 'stunt',
-  wide: 'skid',
-  ring: 'ring',
-  trick: 'boost',
-  trickLand: 'boost',
-  pad: 'boost',
-  rocket: 'boost',
-  burnout: 'gravel',
-  wall: 'bump',
-  scrape: 'scrape',
-  bump: 'body',
-  coin: 'pickup',
-  box: 'pickup',
-  rouletteStop: 'pickup',
-  explode: 'pop',
-  horn: 'honk',
-  struck: 'clash',
-  starOn: 'boost',
-  jay: 'jet',
-  rescue: 'gravel',
-  lap: 'go',
-  finalLap: 'go',
-  spin: 'pop',
-  squash: 'bump',
-  snatch: 'Swap',
-  leap: 'splash',
-  waterIn: 'splash',
-  waterOut: 'splash',
-  glideOn: 'boost',
-  finish: 'finish',
-  crash: 'bump',
-}
-
-/** Each item has a voice of its own, in the order of GP_ITEMS. */
-const FIRE: (Cue | undefined)[] = [
-  'Ribbon',
-  'launch',
-  'Dash',
-  'Shield',
-  undefined,
-  'launch',
-  'Catch-up',
-  undefined,
-]
-
-export function drainGp(race: Race, play: (name: Cue, seat?: number) => void) {
-  const events = race.gp?.events
-  if (!events) return
-  for (let i = 0; i < events.length; i++) {
-    const e = events[i]
-    const cue = e.kind === 'itemFire' ? FIRE[e.a] : CUE[e.kind]
-    if (cue) play(cue, e.seat)
-  }
+/** Plays what happened in this step of the race. */
+export function drainGp(
+  race: Race,
+  play: (name: Cue, seat?: number, more?: Where) => void,
+) {
+  gpNoise(race, api?.gpTrack() ?? null, (name, cue) =>
+    play(name, cue?.seat, cue),
+  )
 }
 
 export function gpProgress(race: Race, seat: number) {

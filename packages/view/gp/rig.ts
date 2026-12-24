@@ -69,7 +69,7 @@ export class Rig {
     /** The triangles that can be seen from outside. */
     outside?: ShownJoints,
     /** Shades each part by its own normals, instead of in flat facets. */
-    smooth = false,
+    smooth = true,
   ) {
     const nodes = models.map(nodesOf)
     if (nodes.some((list) => list.length !== nodes[0].length))
@@ -218,7 +218,7 @@ function bake(
   const turn = new T.Matrix3()
   const bone = new Uint8Array(verts * 4)
   const weight = new Uint8Array(verts * 4)
-  const idx = new Uint16Array(count)
+  const idx = verts > 65535 ? new Uint32Array(count) : new Uint16Array(count)
   const v = new T.Vector3()
   let at = 0
   let end = 0
@@ -287,7 +287,14 @@ function trim(geo: T.BufferGeometry, ends: number[], shown?: ShownJoints) {
     from = to
     ends[joint] = kept.length
   })
-  geo.setIndex(new T.BufferAttribute(Uint16Array.from(kept), 1))
+  geo.setIndex(
+    new T.BufferAttribute(
+      index instanceof Uint32Array
+        ? Uint32Array.from(kept)
+        : Uint16Array.from(kept),
+      1,
+    ),
+  )
   return whole
 }
 
