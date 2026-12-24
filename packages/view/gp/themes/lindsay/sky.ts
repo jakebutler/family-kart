@@ -6,14 +6,15 @@ import type { Theme } from '../../theme'
 const laps: LapSky[] = [
   {
     ...SKIES.noon,
-    zenith: '#2f86d6',
-    horizon: '#ffdfae',
-    fog: '#ecdfc0',
-    near: 120,
-    far: 400,
+    zenith: '#2478d2',
+    horizon: '#e2e6e0',
+    fog: '#d5e0e4',
+    near: 190,
+    far: 640,
     sun: '#ffe6b0',
     hemiSky: '#e2f0ff',
     hemiGround: '#b5a468',
+    dust: 0.5,
     at: [132, 38],
     cloud: '#fffdf4',
     cover: 0.32,
@@ -22,14 +23,15 @@ const laps: LapSky[] = [
   },
   {
     ...SKIES.sunset,
-    zenith: '#4f74bd',
-    horizon: '#ffc878',
-    fog: '#f6c286',
-    near: 80,
-    far: 290,
-    sun: '#ffc070',
-    hemiSky: '#ffe2c8',
+    zenith: '#3a63b8',
+    horizon: '#ffc79a',
+    fog: '#d9b4a8',
+    near: 130,
+    far: 470,
+    sun: '#ffc788',
+    hemiSky: '#cfdcf6',
     hemiGround: '#a5835a',
+    dust: 0.7,
     at: [250, 17],
     cloud: '#ffd8a6',
     cover: 0.36,
@@ -84,15 +86,15 @@ const horizon = `
     }
   }
   if (d.y < crest) {
-    vec3 granite = mix(vec3(0.3, 0.29, 0.3), uZenith, 0.15);
-    col = cragAt(d, az, crest, clamp(fan, -1.0, 1.0), granite, 0.075 + 0.02 * own + (1.0 - tall) * 0.3, 0.045, 1.0);
-    col = mix(uFog, col, smoothstep(-0.03, 0.1, d.y) * mix(0.62, 0.93, tall));
+    vec3 granite = mix(vec3(0.27, 0.28, 0.32), uZenith, 0.2);
+    col = cragAt(d, az, crest, clamp(fan, -1.0, 1.0), granite, 0.062 + 0.02 * own + (1.0 - tall) * 0.3, 0.045, 1.0);
+    col = mix(uFog, col, smoothstep(-0.03, 0.045, d.y) * mix(0.72, 0.98, tall));
   }
   // Foothills in front, golden by day.
   float foot = 0.012 + (0.03 + 0.045 * tall) * peak(az, 17.0, 5.0) + 0.02 * tall;
   if (d.y < foot) {
     vec3 hill = cragAt(d, az, foot, 0.0, vec3(0.6, 0.47, 0.24), 9.0, 0.02, 0.3);
-    col = mix(uFog, hill, smoothstep(-0.01, 0.07, d.y) * 0.6);
+    col = mix(uFog, hill, smoothstep(-0.02, 0.045, d.y) * 0.82);
   }
 `
 
@@ -131,9 +133,9 @@ const places: Place[] = [
     ease: 40,
     air: (lap) =>
       lap === 1
-        ? { fog: '#f6e8cc', near: 34, far: 230, dust: 2 }
+        ? { fog: '#dfe2da', near: 130, far: 560, dust: 1.1 }
         : lap === 2
-          ? { dust: 1.6 }
+          ? { dust: 1 }
           : { fog: '#161f5a', near: 60, far: 280, dust: 0.45 },
   },
 ]

@@ -19,6 +19,7 @@ export {
   STAMPS,
   TRACTOR,
   TREES,
+  FIRST_TREE,
 } from '../../../../gp/courses/lindsay'
 
 export const INK = '#2a2430'
