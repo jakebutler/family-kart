@@ -368,9 +368,9 @@ function coinList() {
   row(4, 22, 5, () => 0)
   row(5, S.hall + 6, 5, () => 0)
   // The quick belt has coins, the short one is quick.
-  row(7, S.xray + 26, 9, () => -7.8)
-  row(4, S.xray + 80, 7, () => 7.4)
-  row(5, SEGUNDO.cabin[0] + 14, 11, (i) => (i % 2 ? -4 : -7.6))
+  row(4, S.xray + 26, 9, () => -7.8)
+  row(7, S.xray + 40, 8, () => 7.6)
+  row(5, SEGUNDO.cabin[0] + 14, 11, (i) => (i % 2 ? -5.4 : -7.8))
   row(4, SEGUNDO.cabin[0] + 32, 6, () => 6)
   row(5, S.nose + 70, 7, () => 0)
   row(4, S.nose + 70, 7, () => 11)
@@ -488,7 +488,7 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'No thanks!',
     ouch: 'Chicken or pasta?',
     s: SEGUNDO.cabin[0] + 24,
-    lat: -7.2,
+    lat: -6.6,
     wide: 2.4,
     every: 5.6,
     len: 1.6,
@@ -500,7 +500,7 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'No thanks!',
     ouch: 'Chicken or pasta?',
     s: SEGUNDO.cabin[0] + 52,
-    lat: -4.1,
+    lat: -7.4,
     wide: 2.4,
     every: 5.6,
     delay: 2.8,
@@ -590,7 +590,7 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'Solar powered!',
     ouch: 'Sun block!',
     s: S.dish + 18,
-    lat: -5,
+    lat: -5.8,
     every: 5.5,
     len: 7.4,
     r: 0.4,
@@ -603,7 +603,7 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'Solar powered!',
     ouch: 'Sun block!',
     s: S.dish + 34,
-    lat: 5,
+    lat: 5.8,
     every: 5.5,
     len: 7.4,
     r: 0.4,

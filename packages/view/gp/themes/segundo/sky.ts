@@ -107,7 +107,7 @@ export const aloft = (y: number) => {
   return u * u * (3 - 2 * u)
 }
 
-const places = [
+const places: NonNullable<Theme['sky']['places']> = [
   // No daylight reaches the X-ray machine.
   {
     s0: S.hall + 6,
@@ -322,13 +322,8 @@ const orbit = `
   }
 `
 
-// Until the sky knows of places apart, it goes by the height of the lens.
-const shim = `
-  float uPlace = smoothstep(${LOW}.0, ${HIGH}.0, cameraPosition.y);
-`
-
 export const sky: Theme['sky'] = {
   laps,
-  horizon: shim + ground + orbit,
-  ...{ places },
+  horizon: ground + orbit,
+  places,
 }
