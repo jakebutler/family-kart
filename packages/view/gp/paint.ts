@@ -195,6 +195,10 @@ void main() {
   // A bulb of a garland right at the lens would fill the picture: cut it away.
   if (abs(fx.z * ${KINDS}.0 - ${KIND.bulb}.0) < 0.5 && gl_Position.w < 2.8 && projectionMatrix[3][3] < 0.5)
     gl_Position.z = -1.5 * gl_Position.w;
+  // Leaves, flags and blades right at the lens would be great flat shards. The
+  // near plane bends round it for them, so they end in a clean edge.
+  if (fx.x > 0.0 && fx.x < 0.5 && gl_Position.w > 0.0 && projectionMatrix[3][3] < 0.5)
+    gl_Position.z = min(gl_Position.z, (3.0 * distance(transformed, cameraPosition) - 9.4) * gl_Position.w);
 }`
 
 /**
