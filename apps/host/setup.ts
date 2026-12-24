@@ -27,6 +27,8 @@ import {
 } from './gp-courses'
 import { trialBadge } from './gp-trial'
 import { cupCards, gpCards } from './gp-picker'
+import { arenaCards } from './arena-art'
+import { ARENA_KEYS, type ArenaKey } from '../../packages/battle/types'
 import './setup.css'
 import './gp-picker.css'
 
@@ -96,6 +98,8 @@ export type Options = {
   /** Which Grand Prix Cup, and its courses in the order of the races. */
   cup: CupId
   route: GpKey[]
+  /** Where balloon battles are, or a different place each time. */
+  arena: ArenaKey | 'surprise'
 }
 
 /** A saved route, if it still has every course of its cup exactly once. */
@@ -114,6 +118,7 @@ export function options(q: URLSearchParams): Options {
   const mode = q.get('mode')
   const skill = q.get('difficulty')
   const id = q.get('cup')
+  const place = q.get('arena') as ArenaKey
   const cup = isCup(id) ? id : 'country'
   const route = readRoute(cup, q.get('route'))
   const key = (
@@ -143,6 +148,7 @@ export function options(q: URLSearchParams): Options {
     steal: q.get('steal') === '1' && key !== 'snow',
     cup,
     route,
+    arena: ARENA_KEYS.includes(place) ? place : 'surprise',
   }
 }
 export function saveOptions(o: Options, director: boolean) {
@@ -156,6 +162,7 @@ export function saveOptions(o: Options, director: boolean) {
     cpu: String(+o.fill),
     steal: String(+o.steal),
     tv: director ? 'director' : 'split',
+    ...(o.mode === 'battle' ? { arena: o.arena } : {}),
     ...forcedHoliday(),
     ...(o.mode === 'cup' && !off
       ? { cup: o.cup, route: o.route.join('-') }
@@ -179,7 +186,7 @@ const brief = {
   trial:
     'One driver. Beat your best lap and race its ghost. No items or computer rivals.',
   battle:
-    'Last driver with balloons wins. At two minutes, the driver with the most balloons wins.',
+    'Three balloons each. Pop the others with what you find in the ? boxes. The last one with a balloon wins.',
 }
 const grandBrief = {
   race: 'Three laps, four karts, and items in every box.',
@@ -202,12 +209,6 @@ const shuffle =
   '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M3 6h3c5 0 6 12 11 12h4m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>'
 const viewIcon = (director: boolean) =>
   `<svg aria-hidden="true" viewBox="0 0 30 26" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"><rect x="2" y="3" width="26" height="17" rx="2"/><path d="M10 24h10${director ? 'M13 8l6 3.5-6 3.5Z' : 'M2 11.5h26M15 3v17'}"/></svg>`
-const battleGuide = `<section class="balloon-guide">
- ${postcard('battle')}
- <div><h3>Balloon Park</h3><p>Start with three balloons. Collect gifts to get an item.</p>
- <ul><li><b>Bubble</b> Aim at a rival and fire.</li><li><b>Ribbon</b> Leave a trap behind you.</li><li><b>Shield</b> Block an incoming hit.</li></ul>
- </div></section>`
-
 function courseCard(
   id: string,
   selected: Key,
@@ -323,7 +324,7 @@ export function setup(
         : courseCard(id, o.key, title, hint ?? about, solo ? o.skill : null)
     }
     const selections = battle
-      ? ''
+      ? arenaCards(o.arena)
       : grand
         ? cupCards(o.cup, o.route)
         : gp
@@ -356,9 +357,9 @@ export function setup(
       .join('')
     el('details').innerHTML = `<section class="setup">
  <header><h2>Race setup</h2>${row('Mode', gp ? { ...modes, cup: 'Grand Prix Cup' } : modes, o.mode)}</header>
- <p id="brief">${!battle && (grand || gpOn(o.key)) ? grandBrief[o.mode as keyof typeof grandBrief] + ' ' + gpBrief[o.skill] : solo ? soloGuide(o.skill, phoneCount()) : brief[o.mode]}</p>
+ <p id="brief">${battle ? brief.battle : grand || gpOn(o.key) ? grandBrief[o.mode as keyof typeof grandBrief] + ' ' + gpBrief[o.skill] : solo ? soloGuide(o.skill, phoneCount()) : brief[o.mode]}</p>
  <fieldset ${locked ? 'disabled' : ''} aria-label="Race options">
- ${battle ? battleGuide : `<div class="picks${grand ? ' cups' : gp ? ' grands' : ''}" role="group" aria-label="${grand ? 'Cup' : 'Course'}">${selections}</div>`}
+ <div class="picks${battle ? ' arenas' : grand ? ' cups' : gp ? ' grands' : ''}" role="group" aria-label="${battle ? 'Arena' : grand ? 'Cup' : 'Course'}">${selections}</div>
  <div class="tuning">
  ${row('Skill', levels, o.skill)}
  ${toggles ? `<div class="switches">${toggles}</div>` : ''}
@@ -434,6 +435,15 @@ export function setup(
         (b) =>
           (b.onclick = () => {
             o.key = b.dataset.course as Key
+            draw()
+          }),
+      )
+    el('details')
+      .querySelectorAll<HTMLButtonElement>('[data-arena]')
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            o.arena = b.dataset.arena as Options['arena']
             draw()
           }),
       )

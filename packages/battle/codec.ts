@@ -1,4 +1,5 @@
 import type { Race } from '../sim'
+import type { RadarView } from './radar'
 import { ARENA_KEYS, type BattleDriver, type BattleState } from './types'
 
 const MOODS = ['sleep', 'stir', 'awake'] as const
@@ -20,6 +21,31 @@ export type BattleView = {
   /** Rooms that go dark. */
   k?: number[]
   w?: number[]
+}
+
+/** What a radar shows of a battle. */
+export function radarOf(race: Race): RadarView | null {
+  const st = race.battle
+  if (!st || !race.gp) return null
+  const tenth = (n: number) => Math.round(n * 10) / 10
+  return {
+    arena: st.arena,
+    tick: race.tick,
+    karts: race.gp.karts.map((k) => {
+      const d = st.drivers[k.seat]
+      return [
+        k.seat,
+        tenth(k.x),
+        tenth(k.z),
+        Math.round(k.yaw * 100) / 100,
+        d.balloons,
+        d.room,
+      ]
+    }),
+    slides: Object.fromEntries(Object.entries(st.out).filter(([, u]) => u)),
+    ring: st.sudden >= 0 ? tenth(st.ring) : 0,
+    dark: st.dark.flatMap((n, i) => (n > 0 ? [i] : [])),
+  }
 }
 
 /** A flap has stopped swinging after this. */
@@ -132,6 +158,36 @@ export function openBattle(
     winners: v.w ?? [],
     hits: [],
     level: 'normal',
+  }
+}
+
+/** A battle as it is now, to be shown later. Nothing that moves is shared. */
+export function copyBattle(race: Race): Race {
+  const { gp, battle: st } = race
+  if (!gp || !st) return race
+  return {
+    ...race,
+    karts: race.karts.map((k) => ({ ...k })),
+    gp: {
+      ...gp,
+      karts: gp.karts.map((k) => ({ ...k })),
+      projectiles: gp.projectiles.map((p) => ({ ...p })),
+      boxes: gp.boxes.map((b) => ({ ...b })),
+      events: gp.events.slice(),
+      recent: gp.recent?.slice(),
+    },
+    battle: {
+      ...st,
+      drivers: st.drivers.map((d) => ({ ...d })),
+      out: { ...st.out },
+      flapTick: st.flapTick.slice(),
+      flapDir: st.flapDir.slice(),
+      cat: { ...st.cat },
+      shake: { ...st.shake },
+      dark: st.dark.slice(),
+      winners: st.winners.slice(),
+      hits: st.hits.slice(),
+    },
   }
 }
 

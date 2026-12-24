@@ -3,7 +3,6 @@
 // Set HEATS=5 on the node command for a quick smoke test.
 import { createRace, setRoute, step } from '../packages/sim'
 import { Rival } from '../packages/sim/rivals'
-import { initArena, stepArena, arenaBot } from '../packages/sim/arena'
 import { compileProject } from '../packages/routes'
 import { rosemary } from '../packages/routes/rosemary'
 import { lindsay } from '../packages/routes/lindsay'
@@ -28,43 +27,6 @@ const share = (wins: number[]) => wins.map((n) => round((100 * n) / heats))
 function credit(winners: number[], wins: number[]) {
   if (!winners.length) throw Error('No winner')
   for (const seat of winners) wins[seat] += 1 / winners.length
-}
-for (const skill of skills) {
-  const wins = grid.map(() => 0)
-  let ticks = 0,
-    pops = 0,
-    ties = 0,
-    endedOnTime = 0,
-    resets = 0
-  for (let seed = 1; seed <= heats; seed++) {
-    const r = initArena(createRace(grid, seed)),
-      input = new Map<number, Input>()
-    while (!r.done && r.tick < 7200) {
-      for (const k of r.karts) input.set(k.seat, arenaBot(r, k, skill))
-      stepArena(r, input)
-    }
-    credit(r.arena.winners, wins)
-    ticks += r.tick
-    ties += Number(r.arena.winners.length > 1)
-    endedOnTime += Number(r.tick === 7200)
-    for (const k of r.karts) {
-      resets += k.resets
-      pops += 3 - r.arena.drivers[k.seat].balloons
-    }
-  }
-  console.log(
-    JSON.stringify({
-      mode: 'battle',
-      skill,
-      heats,
-      winPercent: share(wins),
-      meanSeconds: round(ticks / (60 * heats)),
-      meanPops: round(pops / heats),
-      ties,
-      endedOnTime,
-      resets,
-    }),
-  )
 }
 for (const route of routes) {
   setRoute(route, !!route)

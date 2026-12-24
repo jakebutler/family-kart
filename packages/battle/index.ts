@@ -28,4 +28,5 @@ export {
 } from './engine'
 export { DARK_WARN, FLOATS, floating, portalTurn, RATTLE } from './drive'
 export { battleBot } from './bots'
-export { blendBattle } from './codec'
+export { blendBattle, copyBattle, radarOf } from './codec'
+export { Radar, type RadarView } from './radar'

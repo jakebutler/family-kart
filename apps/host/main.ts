@@ -23,14 +23,6 @@ import { TourShow, type Waiting } from './tour-show'
 import { CupHost } from './cup'
 import { Rival } from '../../packages/sim/rivals'
 import { CUPS } from '../../packages/sim/tour'
-import {
-  arenaOrder,
-  arenaBot,
-  arenaWinners,
-  stepArena,
-  retireArena,
-  initArena,
-} from '../../packages/sim/arena'
 import { portrait } from '../../packages/contracts/faces'
 import { crew as cast } from '../../packages/contracts/crew'
 import { season } from '../../packages/contracts/holiday'
@@ -85,8 +77,10 @@ import './gp-trial.css'
 import { guide, readCourse } from './copilot'
 import { gpAllowed } from './gp-flag'
 import {
+  battleApi,
   configureGp,
   drainGp,
+  enterArena,
   enterGp,
   fillGpStatus,
   gpNews,
@@ -116,6 +110,15 @@ import {
   gpHudReset,
   gpNotes,
 } from './gp-hud'
+import {
+  balloonColors,
+  balloonRow,
+  battleHud,
+  battleHudCss,
+  battleNotes,
+  battleTime,
+} from './battle-hud'
+import { BattleShow } from './battle-show'
 import { bindGpTune, hideGpTune, toggleGpTune } from './gp-tune'
 
 el('app').innerHTML = controls
@@ -162,6 +165,8 @@ let trial: Trial | undefined
 /** The Grand Prix Cup and the show between its races. */
 const tour = new TourHost()
 const show = new TourShow((name) => play(name))
+/** Which arena comes next, and the slow motion at the end of a battle. */
+const battles = new BattleShow()
 /** Counts for the awards of the current Grand Prix race. */
 let tally = new Tally()
 /** The current Grand Prix time trial, if there is one. */
@@ -208,7 +213,6 @@ function configured(all: number[], seed = 1): Race {
   r.difficulty = settings.skill
   r.hazards = settings.hazards
   r.looks = [...cast]
-  if (battle()) return initArena(r)
   if (gpSession())
     configureGp(r, settings.hazards || grandTrial(), undefined, settings.skill)
   return r
@@ -248,7 +252,7 @@ function modeName() {
           : ''
   el('course').textContent =
     (battle()
-      ? 'Balloon battle'
+      ? 'Balloons · ' + gpName()
       : grand()
         ? tag
         : tag + (gpSession() ? gpName() : course?.name || 'Snow Circuit')) +
@@ -300,7 +304,7 @@ function render(busy = false) {
   el('broadcast').hidden = !director
   el('views').hidden = director
   el('game').classList.toggle('directing', director)
-  const drawn = track!.draw(race, director ? 'director' : undefined, busy)
+  const drawn = battles.draw(race, track!, director, busy, acc)
   if (director) broadcastHUD(race, track!.caption)
   return drawn
 }
@@ -318,10 +322,19 @@ function changeView() {
 }
 /** What has to be built for these settings. */
 const worldOf = (o: Options) =>
-  o.mode === 'battle' ? 'battle' : [o.key, o.mode === 'trial'].join()
+  o.mode === 'battle'
+    ? 'battle ' + battles.arenaFor(o.arena)
+    : [o.key, o.mode === 'trial'].join()
 /** Puts the road for these settings under the wheels, in either engine. */
 async function openCourse(o: Options) {
-  if (o.mode !== 'battle' && (await enterGp(o.key, o.mode === 'trial'))) {
+  if (o.mode === 'battle') {
+    await enterArena(battles.arenaFor(o.arena))
+    setRoute(null, false)
+    gpHudCss()
+    battleHudCss()
+    return
+  }
+  if (await enterGp(o.key, o.mode === 'trial')) {
     setRoute(null, false)
     gpHudCss()
     if (o.mode === 'trial') void staffGhost(o.key, o.skill, gpClass())
@@ -329,7 +342,7 @@ async function openCourse(o: Options) {
   }
   leaveGp()
   hideGpTune()
-  setRoute(o.mode === 'battle' ? null : roadOf(o.key), o.mode !== 'trial')
+  setRoute(roadOf(o.key), o.mode !== 'trial')
 }
 async function applySettings(next: Options, tv: boolean) {
   if (!loaded || pending || phase !== 'lobby') return
@@ -693,11 +706,7 @@ function send(i: number) {
     looks: [...cast],
     people: [...seats.keys()],
     holiday: season.on,
-    course: battle()
-      ? 'Balloon Park'
-      : gpSession()
-        ? gpName()
-        : course?.name || 'Snow Circuit',
+    course: gpSession() ? gpName() : course?.name || 'Snow Circuit',
     countdown:
       phase === 'countdown'
         ? race.gp
@@ -726,14 +735,12 @@ function send(i: number) {
         : undefined,
     remote: config.remote,
     shared: director,
-    party: battle() || !!giftRows.length || gpSession(),
-    engine: battle() ? 'arena' : gpSession() ? 'gp' : 'road',
-    courseKey: settings.key,
+    party: !!giftRows.length || gpSession(),
+    engine: gpSession() ? 'gp' : 'road',
+    courseKey: battle() ? battles.arenaFor(settings.arena) : settings.key,
     ...(gpSession() && race.gp
       ? fillGpStatus(race, i, k ? rank(race, k) : 1)
       : {}),
-    balloons: race.arena?.drivers[i]?.balloons ?? (battle() ? 3 : undefined),
-    battleItem: race.arena?.drivers[i]?.held ?? null,
     cup: grand() ? cupStatus(i) : undefined,
     heat:
       settings.mode === 'cup' && !grand()
@@ -754,7 +761,7 @@ function send(i: number) {
     text: finished
       ? k?.retired
         ? battle()
-          ? 'Spectating'
+          ? 'Out of balloons'
           : 'Retired'
         : 'Finished!'
       : phase === 'lobby'
@@ -775,10 +782,19 @@ function send(i: number) {
                 ? 'Steer • Brake'
                 : 'Steer • Auto gas',
   }
+  if (data.battle && finished) data.battle.watching = track?.watching(i)
   room.send(i + 1, data)
 }
 function broadcast() {
   seats.forEach((_, i) => send(i))
+}
+/** Tells each phone what changed for its own driver. */
+function sendNews() {
+  for (const [i] of seats) {
+    const news = gpNews(race, i) + (track?.watching(i) ?? '')
+    if (told.get(i) !== news) send(i)
+    told.set(i, news)
+  }
 }
 /** What a phone shows about the cup it is racing in. */
 function cupStatus(seat: number): Status['cup'] {
@@ -1233,6 +1249,7 @@ async function begin(isDemo: boolean) {
     warn('')
     el('confetti')?.remove()
     replay.clear()
+    battles.clear()
     lastInput.clear()
     notified.clear()
     resultBySeat.clear()
@@ -1317,17 +1334,18 @@ function countIn() {
   if (gpSession()) {
     el('coach').innerHTML = demo
       ? player +
+        (battle() ? '<span>Pop their balloons!</span>' : '') +
         '<span><kbd>↑</kbd> Gas</span><span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span><span><kbd>H</kbd> Steering help</span><span><kbd>T</kbd> Tune</span>'
-      : 'Steer with the stick · Tap BRAKE for tight bends · Tap ITEM to use'
+      : battle()
+        ? 'Pop the balloons of the others · Tap ITEM to use what you find'
+        : 'Steer with the stick · Tap BRAKE for tight bends · Tap ITEM to use'
   } else {
     el('coach').innerHTML = demo
       ? player +
         '<span><kbd>← →</kbd> Steer</span><span><kbd>Space</kbd> Brake</span>' +
-        (giftRows.length || battle() ? '<span><kbd>X</kbd> Item</span>' : '') +
+        (giftRows.length ? '<span><kbd>X</kbd> Item</span>' : '') +
         (!trial && !director ? '<span><kbd>S</kbd> Views</span>' : '')
-      : battle()
-        ? 'Collect a gift, then tap it to play'
-        : 'Auto gas · Steer into a bend and let go on gold'
+      : 'Auto gas · Steer into a bend and let go on gold'
   }
   el('go').textContent = ''
   fresh('countdown')
@@ -1399,12 +1417,11 @@ function pause(reason: string) {
     b.onclick = () => {
       for (const k of race.karts)
         if (active(k) && !rivals.has(k.seat) && !seats.get(k.seat)?.connected) {
-          if (race.arena) retireArena(race, k.seat)
+          if (race.battle) battleApi()!.leaveBattle(race, k.seat)
           else k.retired = true
         }
-      if (race.arena && race.karts.filter(active).length <= 1) {
-        stepArena(race, new Map())
-        replay.capture(race)
+      if (race.gp && race.battle && race.gp.flow === 'finish') {
+        race.done = true
         results()
         return
       }
@@ -1645,10 +1662,10 @@ function results() {
     void recordCup()
     return
   }
-  const a = race.arena
-  const list = a ? arenaOrder(race) : ordered(race)
+  const a = race.battle
+  const list = a ? battleApi()!.battleOrder(race) : ordered(race)
   const winners = a
-    ? arenaWinners(race)
+    ? a.winners
     : list
         .filter((k) => k.finish !== null && k.finish === list[0].finish)
         .map((k) => k.seat)
@@ -1669,9 +1686,9 @@ function results() {
       const i = k.seat,
         d = a?.drivers[i]
       const detail = d
-        ? d.withdrawn
-          ? 'Retired'
-          : d.balloons + ' left'
+        ? d.gone
+          ? 'Left'
+          : d.pops + (d.pops === 1 ? ' pop' : ' pops')
         : k.finish === null
           ? 'DNF'
           : clock(k.finish)
@@ -1681,9 +1698,11 @@ function results() {
           ? title
           : winners.includes(i)
             ? 'You won!'
-            : a || k.finish === null
-              ? title
-              : places[list.indexOf(k)] + ' place') +
+            : a
+              ? places[battleApi()!.battlePlace(race, i) - 1] + ' place'
+              : k.finish === null
+                ? title
+                : places[list.indexOf(k)] + ' place') +
           ' · ' +
           (outcomeOfTrial?.detail ?? detail),
       )
@@ -1696,6 +1715,8 @@ function results() {
         ' · ' +
         names[i] +
         '</b><span>' +
+        (d?.balloons ? balloonRow(d.balloons, balloonColors(race)[i]) : '') +
+        ' ' +
         detail +
         '</span></div>'
       )
@@ -1712,7 +1733,7 @@ function results() {
         : demo
           ? 'Keyboard rehearsal'
           : a
-            ? 'Balloon battle'
+            ? gpName()
             : 'Finish line',
     title,
     outcomeOfTrial
@@ -1729,12 +1750,12 @@ function results() {
       [
         outcomeOfTrial
           ? 'Try again'
-          : demo
-            ? 'Drive again'
-            : a
-              ? 'Battle again'
+          : a
+            ? 'Rematch!'
+            : demo
+              ? 'Drive again'
               : 'Race again',
-        () => (demo ? begin(true) : reset()),
+        a ? rematch : () => (demo ? begin(true) : reset()),
       ],
       ...visitNext,
       ...(solo()
@@ -1771,6 +1792,15 @@ function results() {
   if (winners.length) celebrate()
 }
 
+/** Once more, and on to another arena for those who like surprises. */
+async function rematch() {
+  const keyboard = demo
+  battles.next()
+  reset()
+  if (settings.arena === 'surprise') await applySettings(settings, director)
+  if (keyboard) await begin(true)
+}
+
 const places = ['1st', '2nd', '3rd', '4th']
 /** The time to beat, and how far ahead of it this driver is. */
 function trialHud(run: GrandTrial, pane: HTMLElement) {
@@ -1797,29 +1827,12 @@ function hud(k: Race['karts'][number]) {
     const node = pane.querySelector(s)!
     if (node.textContent !== t) node.textContent = t
   }
-  const driver = race.arena?.drivers[i]
-  if (driver) {
-    set(
-      '.place',
-      driver.withdrawn ? 'Out' : '♥ '.repeat(driver.balloons).trim() || 'Out',
-    )
-    set(
-      '.distance',
-      driver.shield
-        ? 'Shield'
-        : driver.protection
-          ? 'Protected'
-          : driver.aim !== null
-            ? 'Aim · ' + names[driver.aim]
-            : active(k)
-              ? 'Find a gift'
-              : 'Watching',
-    )
-    set('.prize', driver.held ? driver.held + (demo ? ' · X' : '') : '')
-    pane.querySelector<HTMLElement>('.prize')!.style.backgroundColor = '#5b38a8'
-    pane.querySelector<HTMLElement>('.progress')!.hidden = true
-    set('.over', k.retired ? 'Spectating' : '')
-    pane.querySelector('.over')!.classList.toggle('out', k.retired)
+  if (race.battle) {
+    const watching = track?.watching(i) ?? ''
+    battleHud(race, i, pane, !rivals.has(i), !demo, watching)
+    const d = race.battle.drivers[i]
+    const fresh = d.out >= 0 && race.tick - d.out < 150 && !race.done
+    set('.over', race.gp!.flow === 'race' && fresh ? 'Out of balloons!' : '')
     return
   }
   if (race.gp) {
@@ -1897,9 +1910,7 @@ function hud(k: Race['karts'][number]) {
   set(
     '.over',
     k.retired
-      ? battle()
-        ? 'Spectating'
-        : 'Retired'
+      ? 'Retired'
       : k.finish !== null
         ? 'Finished  ' + clock(k.finish)
         : '',
@@ -1939,24 +1950,17 @@ let autopilot = false
 let homeAt = 0
 /** One step of the race. A quiet step makes no sound and shows no notes. */
 function tick(quiet = false) {
-  const before = race.karts.map((k) => {
-    const d = race.arena?.drivers[k.seat]
-    return {
-      held: d?.held ?? k.gift.held,
-      lives: d?.balloons,
-      bursts: k.drift?.chains ?? 0,
-    }
-  })
+  battles.before(race)
+  const before = race.karts.map((k) => ({
+    held: k.gift.held,
+    bursts: k.drift?.chains ?? 0,
+  }))
   for (const k of race.karts) {
     const ai = rivals.get(k.seat)
     if (ai)
       lastInput.set(
         k.seat,
-        race.gp
-          ? gpCpu(race, k.seat, settings.skill)
-          : race.arena
-            ? arenaBot(race, k, settings.skill)
-            : ai.input(race, k),
+        race.gp ? gpCpu(race, k.seat, settings.skill) : ai.input(race, k),
       )
   }
   if (autopilot)
@@ -1964,15 +1968,18 @@ function tick(quiet = false) {
       if (!rivals.has(k.seat))
         lastInput.set(k.seat, gpCpu(race, k.seat, 'hard'))
   run?.before(race)
+  if (race.battle)
+    for (const [seat, input] of lastInput)
+      if (input.use && !battleApi()!.standing(race, seat)) track?.another(seat)
   if (race.gp) stepGpHost(race, lastInput)
-  else if (race.arena) stepArena(race, lastInput)
   else step(race, lastInput, settings.mode === 'cup' ? cup.onSwap : undefined)
   if (race.gp) {
-    tally.update(race)
+    if (!race.battle) tally.update(race)
     run?.update(race, performance.now())
     if (quiet) return
     drainGp(race, play)
-    gpNotes(race)
+    if (race.battle) battleNotes(race)
+    else gpNotes(race)
     if (race.gp.events.some((e) => e.kind === 'finalLap'))
       gpBanner('FINAL LAP', 1600)
     else if (race.gp.events.some((e) => e.kind === 'lap'))
@@ -1985,13 +1992,11 @@ function tick(quiet = false) {
     if (input.use) input.use = false
   })
   race.karts.forEach((k, index) => {
-    const d = race.arena?.drivers[k.seat],
-      prev = before[index]
-    const held = d?.held ?? k.gift.held
-    if (prev.held !== held || prev.lives !== d?.balloons) {
+    const prev = before[index]
+    const { held } = k.gift
+    if (prev.held !== held) {
       if (!demo) send(k.seat)
-      if (prev.lives !== d?.balloons) play('pop', k.seat)
-      else if (!rivals.has(k.seat))
+      if (!rivals.has(k.seat))
         play(held ? 'pickup' : (prev.held ?? 'pickup'), k.seat)
     }
     if ((k.drift?.chains ?? 0) > prev.bursts && !rivals.has(k.seat))
@@ -2121,7 +2126,7 @@ function frame(now: number) {
             : (seats.get(k.seat)?.input ?? neutral()),
         )
     }
-    acc += (elapsed * HZ) / 1000
+    acc += ((elapsed * HZ) / 1000) * battles.pace(race, homeAt, now)
     if (!demo) checkPads()
     if (phase !== 'race') {
       if (frameTime) stats.frames.push(frameTime)
@@ -2146,7 +2151,8 @@ function frame(now: number) {
           event('Finish P' + (k.seat + 1))
         }
     // Nobody wants to watch the computer finish. Once every person is home and
-    // has seen it, the rest of the race runs at once.
+    // has seen it, the rest of the race runs at once. A battle is fun to watch,
+    // and only goes a little faster after a while.
     if (
       race.gp &&
       !race.done &&
@@ -2154,7 +2160,7 @@ function frame(now: number) {
     ) {
       homeAt ||= now
       const until = performance.now() + 9
-      if (now - homeAt > 2600)
+      if (!race.battle && now - homeAt > 2600)
         while (!race.done && performance.now() < until) tick(true)
     }
     if (race.done) results()
@@ -2162,26 +2168,31 @@ function frame(now: number) {
   const seconds = (race.deadline - raceMs(race)) / 1000
   el('clock').textContent =
     phase === 'countdown'
-      ? battle()
-        ? 'Balloon Park'
-        : gpSession()
-          ? gpName()
-          : course?.name || 'Snow Circuit'
+      ? gpSession()
+        ? gpName()
+        : course?.name || 'Snow Circuit'
       : run
         ? clock(run.ms).slice(0, -1)
-        : race.arena || seconds <= 45
-          ? Math.max(0, Math.ceil(seconds)) + ' s left'
-          : clock(raceMs(race)).slice(0, -1)
+        : race.battle
+          ? battleTime(race)
+          : seconds <= 45
+            ? Math.max(0, Math.ceil(seconds)) + ' s left'
+            : clock(raceMs(race)).slice(0, -1)
   race.karts.forEach(hud)
   if (race.views?.length === 3)
-    el('standings').innerHTML = (race.arena ? arenaOrder(race) : ordered(race))
+    el('standings').innerHTML = (
+      race.battle ? battleApi()!.battleOrder(race) : ordered(race)
+    )
       .map(
         (k, i) =>
           '<b style="color:' +
           colors[k.seat] +
           '">' +
-          (race.arena
-            ? race.arena.drivers[k.seat].balloons + ' ♥'
+          (race.battle
+            ? balloonRow(
+                race.battle.drivers[k.seat].balloons,
+                balloonColors(race)[k.seat],
+              ) || 'Out'
             : places[rank(race, k) - 1]) +
           ' · ' +
           (rivals.has(k.seat) ? 'CPU ' : 'P' + (k.seat + 1) + ' ') +
@@ -2204,21 +2215,20 @@ function frame(now: number) {
     lastSent = now
     sendView()
     // The picture alone says nothing about coins, items and laps.
-    if (race.gp && phase === 'race')
-      for (const [i] of seats) {
-        const news = gpNews(race, i)
-        if (told.get(i) !== news) send(i)
-        told.set(i, news)
-      }
+    if (race.gp && phase === 'race') sendNews()
   } else if (
     !demo &&
     !personal() &&
-    !battle() &&
     phase === 'race' &&
     now - lastSent >= 125
   ) {
     lastSent = now
-    broadcast()
+    if (!race.battle) broadcast()
+    else {
+      const v = battleApi()!.radarOf(race)
+      room.broadcast({ t: 'radar', epoch, v })
+      sendNews()
+    }
   }
 }
 window.addEventListener('resize', () => {

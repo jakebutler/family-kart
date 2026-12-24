@@ -539,8 +539,10 @@ export class Track {
               : !r.views || r.views.includes(k.seat),
           )
   }
+  /** How fast time runs, for what flies and swings: 1, or less. */
+  tempo = 1
   /** What the pane of somebody who is out shows, and how. */
-  watching(seat: number) {
+  watching(seat: number): string {
     return this.gpWorld?.captions[seat] ?? ''
   }
   /** Somebody who is out wants to see another driver. */
@@ -583,7 +585,7 @@ export class Track {
     const dt = this.lastDraw ? Math.min(50, now - this.lastDraw) : 16
     this.lastDraw = now
     const subjects = this.subjects(r, view)
-    world.update(r, dt, subjects.length)
+    world.update(r, dt * this.tempo, subjects.length)
     if (this.cold || grid) world.warm(this.renderer, this.cameras[0])
     this.cold = false
     const finish = view === 'finish'

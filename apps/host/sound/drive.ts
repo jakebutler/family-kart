@@ -249,8 +249,7 @@ export class Drive {
     this.from = from
     prepare(stage, race, from.track())
     this.last = stage.ctx.currentTime
-    stage.where = (seat) =>
-      race.gp?.karts.find((k) => k.seat === seat)
+    stage.where = (seat) => race.gp?.karts.find((k) => k.seat === seat)
   }
 
   update() {
@@ -270,9 +269,7 @@ export class Drive {
       const ear = ears.find((e) => e.seat === k.seat)
       const x = g?.x ?? k.x
       const z = g?.z ?? -k.s
-      const speed = g
-        ? (this.from.pace?.(g) ?? hypot(g.vx, g.vz))
-        : k.v * 1.38
+      const speed = g ? (this.from.pace?.(g) ?? hypot(g.vx, g.vz)) : k.v * 1.38
       if (k.retired || (race.done && !ear)) {
         this.engine(k.seat)?.set(0.1, 0, 0, 0, 1, stage.mixer.nobody.motor)
         continue
