@@ -41,10 +41,16 @@ export const longest: { name: string; ms: number }[] = []
 /** All milliseconds since the page was opened, by the name of the step. */
 export const spent = new Map<string, number>()
 
+/**
+ * Whether somebody still wants it. If anything else may be drawn during the
+ * breaths, `leave` and `enter` put the work away and take it up again.
+ */
+export type Alive = (() => boolean) & { leave?(): void; enter?(): void }
+
 /** Does it bit by bit. Throws once `alive` says that nobody wants it any more. */
 export async function stroll<T>(
   work: Steps<T>,
-  alive: () => boolean = () => true,
+  alive: Alive = () => true,
 ): Promise<T> {
   longest.length = 0
   let from = performance.now()
@@ -56,8 +62,10 @@ export async function stroll<T>(
     spent.set(step.value, (spent.get(step.value) ?? 0) + now - last)
     if (now - last > SLICE) longest.push({ name: step.value, ms: now - last })
     if (now - from > SLICE) {
+      alive.leave?.()
       await breathe()
       if (!alive()) throw Error('No longer wanted')
+      alive.enter?.()
       from = performance.now()
     }
     last = performance.now()

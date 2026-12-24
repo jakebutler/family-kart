@@ -29,6 +29,8 @@ export class Front {
   private resting = false
   /** Somebody drove off before it was built, so it is not there yet. */
   private dropped = false
+  /** Since when somebody waits for the graphics chip. 0 if nobody does. */
+  private hurried = 0
   private holiday = false
   /** Somebody has just jumped out of a box. */
   arrived: (seat: number) => void = () => {}
@@ -59,21 +61,24 @@ export class Front {
       // They look plainer then.
     }
     try {
-      // A race does not wait for a room that nobody will look at.
+      // A race does not wait for a room that nobody looks at, unless there is
+      // little left to do.
       this.room = await Showroom.open(
         el<HTMLCanvasElement>('room'),
         holiday,
-        () => !this.resting,
+        (half) =>
+          !this.hurried || (half && performance.now() - this.hurried < 3500),
       )
     } catch (e) {
-      this.dropped = this.resting
+      this.dropped = this.hurried > 0
       if (this.dropped) return
       // Nothing can be driven then either. The menus say so when it matters.
       console.warn(e)
       return
     }
     this.room.go(this.want, true)
-    this.tell()
+    // Whoever is here has long been here if this is after a race.
+    this.tell(this.resting)
     this.on = false
     if (this.resting) this.room.rest()
     else this.wake()
@@ -92,14 +97,16 @@ export class Front {
     el('room').classList.add('lit')
   }
 
-  private tell() {
+  private tell(quietly = false) {
     const world = this.room?.world
     if (!world) return
     this.guests.forEach(({ look, ready }, i) => {
       const before = this.looks[i] ?? -1
       this.looks[i] = look
-      if (world.invite(i, look)) this.arrived(i)
-      else if (before >= 0 && look >= 0 && before !== look) this.swapped(i)
+      const came = world.invite(i, look)
+      if (came) {
+        if (!quietly) this.arrived(i)
+      } else if (before >= 0 && look >= 0 && before !== look) this.swapped(i)
       world.ready(i, ready)
     })
   }
@@ -166,12 +173,23 @@ export class Front {
   rest() {
     this.resting = true
     this.on = false
-    this.room?.rest()
+    if (this.room) this.room.rest()
+    else this.hurried ||= performance.now()
+  }
+
+  /**
+   * The race is over. If the room had to make way for it, it is built now, in
+   * the breaths of the picture. Resolves when it is there or will never be.
+   */
+  mend() {
+    this.hurried = 0
+    if (this.dropped) void this.open(this.holiday, 0)
+    return this.built
   }
 
   wake() {
     this.resting = false
-    if (this.dropped) void this.open(this.holiday, 0)
+    void this.mend()
     if (this.on || !this.room) return
     this.on = true
     this.room.wake()

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { lit, look } from './light'
+import type { Alive } from './steps'
 import { clock } from './world'
 
 /**
@@ -37,6 +38,18 @@ function note(slot: { value: unknown }): () => void {
 }
 
 let holder: Lease | null = null
+
+/**
+ * For a world that is built in the breaths of another one that is still drawn:
+ * each finds everything as it left it.
+ */
+export function beside(alive: () => boolean): Alive {
+  let mine: Lease | undefined
+  return Object.assign(() => alive(), {
+    leave: () => void (mine = lease()),
+    enter: () => mine?.claim(),
+  })
+}
 
 /** Call this once a world is complete, before anything else is built. */
 export function lease(): Lease {

@@ -1885,6 +1885,10 @@ async function podium() {
     trick: 'Everybody gets a prize',
     picture: stripPicture(tour.keys),
   })
+  await Promise.race([
+    front.mend(),
+    new Promise((done) => setTimeout(done, 6000)),
+  ])
   const gala = front.gala(
     tour.table.map(({ seat, place }) => ({ seat, place })),
   )
@@ -1929,11 +1933,15 @@ async function recap() {
 let endParty = () => {}
 /** After every race the drivers meet on the steps, beside the table. */
 async function party(order: number[]) {
+  const mine = race
   if (moments.ready) await recap()
   else await new Promise((done) => setTimeout(done, 1500))
-  if (phase !== 'results' || show.open || !front.ready) return
+  // It may still be under construction, and somebody may drive on meanwhile.
+  await front.mend()
+  const over = () => race !== mine || phase !== 'results' || show.open
+  if (over() || !front.ready) return
   await sweep(() => {
-    if (phase !== 'results') return
+    if (over()) return
     const gala = front.gala(
       order.map((seat, i) => ({ seat, place: i + 1 })),
       { alone: true, lean: -0.19 },
@@ -1949,6 +1957,7 @@ async function party(order: number[]) {
 function results() {
   if (phase === 'results') return
   fresh('results')
+  void front.mend()
   if (qualifies && race.karts.every((k) => k.finish !== null)) stats.races++
   play(fanfare(race))
   const stop = stopAt(settings.key)
