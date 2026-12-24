@@ -871,16 +871,17 @@ const DOORS = [486, 548, 572, 594, 661, 723].flatMap((s) =>
  */
 const WALLS = [
   // Barrels of rice wine, stacked where the plaza ends, as at every shrine.
-  [76, 0, 11, 'barrel'],
-  [78.4, 0, 12, 'barrel'],
+  // The road is wider on the left there.
+  [76, -0.5, 10, 'barrel'],
+  [78.4, -0.6, 9, 'barrel'],
   // Parcels that nobody was at home for.
   [183, 0, 9, 'parcel'],
   [185.4, 0, 10, 'parcel'],
-  [306, 0, 10, 'parcel'],
-  [308.4, 0, 11, 'parcel'],
+  [306, -0.5, 10, 'parcel'],
+  [308.4, -0.5, 11, 'parcel'],
   // Barrels again, before the market.
   [1262, 0, 10, 'barrel'],
-  [1264.4, 0, 11, 'barrel'],
+  [1264.4, 0, 9, 'barrel'],
 ].flatMap(([s, lat, n, look]) =>
   crateRow(s as number, lat as number, n as number, {
     look: look as string,
