@@ -31,7 +31,7 @@ const LEG = 12.8
 const ASHORE = 1268
 
 /** One leg: slimmer towards the top in steps, with flutes that catch light. */
-function leg(b: Bag, far: boolean, x: number) {
+export function leg(b: Bag, far: boolean, x: number) {
   b.kind = KIND.concrete
   // A pier shaped like a boat, against the current.
   b.box(CONCRETE[0], x, -4, 0, 9.5, 16, 13)
@@ -95,15 +95,18 @@ function leg(b: Bag, far: boolean, x: number) {
   b.glow = 0
 }
 
-/** Beams between the legs. The top one is the gate that everybody flies through. */
-function struts(b: Bag, far: boolean) {
+/**
+ * Beams between the legs. The top one is the gate that everybody flies through.
+ * The cables lie on the one at `top`.
+ */
+export function struts(b: Bag, far: boolean, top: number) {
   const inner = LEG - 1.6
   b.kind = KIND.steel
   b.glow = 0.1
   for (const [y, h, d] of [
     [DECK - 3.6, 3.2, 4],
     [DECK + 13, 3.4, 3.4],
-    [SADDLE - 7.6, 3, 3.2],
+    [top - 7.6, 3, 3.2],
     [TOP - 3.4, 4.4, 3],
   ]) {
     b.box(ORANGE, 0, y, 0, inner * 2, h, d)
@@ -132,19 +135,19 @@ function struts(b: Bag, far: boolean) {
         )
   }
   // The saddles that carry the cables.
-  b.box(ORANGE, 0, SADDLE - 2.4, 0, inner * 2, 1.7, 4.4)
+  b.box(ORANGE, 0, top - 2.4, 0, inner * 2, 1.7, 4.4)
   for (const x of CABLES) {
-    b.box(DARK, x, SADDLE - 1.2, 0, 1.7, 0.9, 5.2)
+    b.box(DARK, x, top - 1.2, 0, 1.7, 0.9, 5.2)
     if (!far)
       for (const s of [-1, 1])
         b.tube(
           SHADE,
           x - 0.95,
-          SADDLE - 0.95,
+          top - 0.95,
           s * 1.6,
           0.2,
           x + 0.95,
-          SADDLE - 0.95,
+          top - 0.95,
           s * 1.6,
           0.2,
           8,
@@ -488,7 +491,9 @@ function* masts(stage: Stage) {
       for (const x of [-LEG, LEG]) leg(b, far, x)
     })
     yield 'legs'
-    stage.stand(onBridge(stage, s, 0, 0), struts)
+    stage.stand(onBridge(stage, s, 0, 0), (b, far) =>
+      struts(b, far, cableHeight(s)),
+    )
     for (const y of [DECK + 4, 40, 58])
       for (const side of [-1, 1])
         stage.lamp(onBridge(stage, s, side * 9, 0), '#ff8a4a', 22, 1.4, y)

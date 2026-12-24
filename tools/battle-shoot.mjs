@@ -7,11 +7,14 @@
 //   node tools/battle-shoot.mjs fort cam:0,12,20,0,0,0,60    any camera: place,
 //                                                    then where it looks, fov
 //
+//   node tools/battle-shoot.mjs park dry play:6 weigh    what it costs to draw
+//
 //   --seats 0,1,2,3   one pane for each   --size 1920x1080   --out DIR
 //   --quality high|medium|low   --seed 1   --skin 1024 (as fine as the game)
 import { existsSync, mkdirSync } from 'node:fs'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
+import { blind } from './blind.mjs'
 import { takeTurn } from './turn.mjs'
 
 const args = process.argv.slice(2)
@@ -26,7 +29,7 @@ const seed = option('seed', '1')
 const skin = option('skin', '512')
 const seats = option('seats', '0').split(',').map(Number)
 const name = option('name', '')
-const [arena, ...jobs] = args
+const [arena, ...jobs] = args.filter((a) => a !== 'dry')
 if (!arena || !jobs.length) throw Error('Give an arena and what to shoot.')
 mkdirSync(out, { recursive: true })
 const bundle = await build({
@@ -35,7 +38,9 @@ const bundle = await build({
   format: 'iife',
   write: false,
 })
-await takeTurn()
+// Counting needs no picture, and without one it is quick and needs no turn.
+const dry = args.includes('dry')
+if (!dry) await takeTurn()
 const chrome = '/opt/pw-browsers/chromium'
 const browser = await chromium.launch({
   executablePath:
@@ -51,6 +56,7 @@ page.on('pageerror', (e) => {
 page.on('console', (m) => {
   if (m.type() === 'error') console.error('CONSOLE', m.text().slice(0, 900))
 })
+if (dry) await page.addInitScript(blind)
 await page.route('http://lab/**', (r) =>
   r.fulfill({
     contentType: 'text/html',
@@ -69,6 +75,7 @@ ready = true
 console.log(`${arena} built in ${Date.now() - began} ms`)
 
 const snap = async (label, by, clear) => {
+  if (dry) return
   const stats = await page.evaluate(
     ([seats, by, clear]) => window.battle.draw(seats, by, clear),
     [by ? [0] : seats, by, clear],
@@ -87,7 +94,28 @@ for (const job of jobs) {
       )
       await snap(`play-${String(s).padStart(3, '0')}`)
     }
-  else if (kind === 'jump')
+  else if (kind === 'weigh') {
+    const { all, sums } = await page.evaluate((seats) => {
+      // Settled first: at the start of a view everything is drawn once.
+      window.battle.weigh(seats, 12)
+      return window.battle.weigh(seats)
+    }, seats)
+    const k = (n) => `${Math.round(n / 1000)}k`
+    const mean = all.reduce((p, q) => p + q) / all.length
+    console.log(`\nmean ${k(mean)}, worst ${k(Math.max(...all))}`)
+    console.log(`  ${all.map(k).join(' ')}`)
+    for (const [to, by] of Object.entries(sums)) {
+      const rows = Object.entries(by).sort((p, q) => q[1][0] - p[1][0])
+      const sum = rows.reduce((n, r) => n + r[1][0], 0)
+      if (sum < 2000) continue
+      console.log(`  ${to}: ${k(sum)}`)
+      for (const [what, [n, calls]] of rows.slice(0, 14))
+        if (n > 1500)
+          console.log(
+            `    ${k(n).padStart(6)} ${calls.toFixed(1).padStart(5)}  ${what}`,
+          )
+    }
+  } else if (kind === 'jump')
     await page.evaluate((s) => window.battle.jump(s), Number(a))
   else if (kind === 'until')
     for (const more of b.split(',').map(Number)) {

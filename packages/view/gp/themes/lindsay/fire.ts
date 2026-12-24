@@ -6,7 +6,7 @@ import { clock } from '../../world'
 import { SHINE, still } from './still'
 
 /** Metres that a card is wide and tall. */
-const CARD = [1.5, 2.7]
+const CARD = [1.9, 2.8]
 
 const VERTEX = `
 attribute vec4 from;
@@ -48,22 +48,22 @@ void main() {
   float tall = 0.72 + 0.28 * soft(vec2(t * 1.3, vSeed * 17.0));
   float u = y / tall;
   // Narrow in the pipe, widest a hand above it, and drawn out to a tip.
-  float wide = 0.5 * pow(max(0.0, 1.0 - u), 0.8) * (0.32 + 0.68 * smoothstep(0.0, 0.24, u)) + 0.015;
+  float wide = 0.56 * pow(max(0.0, 1.0 - u), 0.72) * (0.3 + 0.7 * smoothstep(0.0, 0.24, u)) + 0.015;
   float rough = soft(vec2(x * 4.5 + vSeed * 13.0, y * 5.5 - t * 3.4)) * 0.65 + soft(vec2(x * 9.0, y * 11.0 - t * 5.2)) * 0.35;
   float body = 1.0 - abs(x) / wide;
   float heat = body * 1.25 - (rough - 0.32) * (0.35 + 1.5 * u) - u * 0.22;
   heat = clamp(heat, 0.0, 1.0);
   // Red at the rim, then orange and gold, and cream in the heart.
   vec3 c = mix(vec3(0.75, 0.05, 0.01), vec3(1.0, 0.27, 0.02), smoothstep(0.02, 0.26, heat));
-  c = mix(c, vec3(1.0, 0.62, 0.1), smoothstep(0.24, 0.55, heat));
-  c = mix(c, vec3(1.0, 0.9, 0.55), smoothstep(0.55, 0.95, heat));
+  c = mix(c, vec3(1.0, 0.5, 0.05), smoothstep(0.26, 0.62, heat));
+  c = mix(c, vec3(1.0, 0.76, 0.26), smoothstep(0.66, 1.0, heat));
   // The gas burns blue where it leaves the pipe.
   c = mix(c, vec3(0.18, 0.3, 1.0), 0.55 * (1.0 - smoothstep(0.0, 0.07, y)));
   float a = smoothstep(0.0, 0.16, heat) * smoothstep(0.0, 0.02, y);
   // A glow round it all, so that the edge is never hard.
   float halo = exp(-dot(vec2(vAt.x * 2.0, (y - 0.24) * 3.2), vec2(vAt.x * 2.0, (y - 0.24) * 3.2)) * 1.5) * (1.0 - smoothstep(0.55, 1.0, abs(vAt.x)));
   halo *= smoothstep(0.0, 0.08, y) * (1.0 - smoothstep(0.75, 1.0, y));
-  vec3 light = c * a * (0.75 + 1.05 * heat) + vec3(1.0, 0.36, 0.08) * halo * 0.16;
+  vec3 light = c * a * (0.72 + 0.42 * heat) + vec3(1.0, 0.36, 0.08) * halo * 0.2;
   if (max(light.r, a) < 0.004) discard;
   gl_FragColor = vec4(light * vThin, a * 0.72 * vThin);
   #include <colorspace_fragment>

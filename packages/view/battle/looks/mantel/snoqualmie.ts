@@ -748,6 +748,6 @@ export function* dressSnoqualmie(site: Site, i: number) {
       b.rework(from, (v) => v.set(v.x, v.y + 0.3, v.z - 0.05))
     })
     const p = bender(site, i, a)(0, 2.9, 0.4)
-    site.lamps.add(...p, '#ffb45c', 7, 1.1)
+    site.lamps.add(...p, '#ffa552', 6.5, 0.66)
   }
 }

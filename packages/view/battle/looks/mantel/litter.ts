@@ -1,8 +1,9 @@
-import { type Bag, hash, ink, KIND } from '../../../gp/mesh'
+import { type Bag, hash, ink, KIND, noise2 } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import { groundAt } from '../../stock'
 import { as, ball, jit, lathe, mix, pipe, skin, smooth, tone } from './kit'
 import { free, onRim, spotFor } from './rim'
+import { close } from './stuff'
 
 /**
  * What lies about in the snow and the sand of the towns, for a kart that goes
@@ -299,24 +300,29 @@ export function twigs(b: Bag, seed: number) {
 /** Ridges that the wind has combed into the sand. */
 export function combed(b: Bag, seed: number) {
   as(b, KIND.snow, () => {
-    for (let k = 0; k < 9; k++) {
-      const wide = 2.1 * Math.sin(((k + 0.7) / 9.6) * PI) * (1 + 0.2 * jit(k))
-      const z = (k - 4) * 0.36
+    // Alike in height and hue to the sand, so that only low light shows them.
+    for (let k = 0; k < 13; k++) {
+      const wide =
+        2.7 * Math.sin(((k + 1) / 14) * PI) ** 0.6 * (1 + 0.24 * jit(k))
+      const z = (k - 6) * 0.27
+      const off = jit(k * 3 + seed) * 0.5
       skin(
         b,
-        14,
-        3,
+        18,
+        2,
         (u, v) => {
-          const fade = Math.sin(u * PI) ** 0.6
+          const x = (u - 0.5) * 2 * wide + off
+          const fade = Math.sin(u * PI) ** 0.5
           return [
-            (u - 0.5) * 2 * wide,
-            0.004 + 0.022 * Math.sin(v * PI) * fade,
+            x,
+            0.003 + 0.013 * Math.sin(v * PI) * fade,
             z -
-              (v - 0.5) * 0.24 * fade +
-              0.11 * Math.sin(u * 5 + k * 0.7 + seed),
+              (v - 0.5) * 0.17 * fade +
+              0.24 * noise2(x * 0.8 + seed, k * 0.16) +
+              0.07 * noise2(x * 2.6, k * 0.5 + seed),
           ]
         },
-        (_, v) => (v > 0.5 ? '#f3d9ac' : '#dcb47b'),
+        (_, v) => (v > 0.4 ? '#ead0a2' : '#dfbf8c'),
       )
     }
   })
@@ -390,20 +396,26 @@ const kinds = {
         }),
       )
       if (far) return
-      spots(site, i, 16, 1.1, 61).forEach((p, k) =>
-        drape(b, site, i, p, () => {
-          if (k % 3 === 0)
-            return starfish(b, k % 2 ? '#ff7a4a' : '#ff9ab0', 0.34)
-          for (let q = 0; q < 3; q++) {
-            const from = b.pos.length
-            shell(b, ['#ffe3d6', '#ffb7a6', '#d9c3ff'][(k + q) % 3], 0.17)
-            const [x, z] = [jit(k * 3 + q) * 0.6, jit(k * 5 + q) * 0.6]
-            b.rework(from, (v) => v.set(v.x + x, v.y, v.z + z))
-          }
-        }),
-      )
-      spots(site, i, 16, 2, 91).forEach((p, k) =>
-        drape(b, site, i, [p[0], p[1], 0.5 + jit(k) * 0.2], () => combed(b, k)),
+      const shells = () =>
+        spots(site, i, 16, 1.1, 61).forEach((p, k) =>
+          drape(b, site, i, p, () => {
+            if (k % 3 === 0)
+              return starfish(b, k % 2 ? '#ff7a4a' : '#ff9ab0', 0.34)
+            for (let q = 0; q < 3; q++) {
+              const from = b.pos.length
+              shell(b, ['#ffe3d6', '#ffb7a6', '#d9c3ff'][(k + q) % 3], 0.17)
+              const [x, z] = [jit(k * 3 + q) * 0.6, jit(k * 5 + q) * 0.6]
+              b.rework(from, (v) => v.set(v.x + x, v.y, v.z + z))
+            }
+          }),
+        )
+      close(b, shells)
+      close(b, () =>
+        spots(site, i, 11, 2, 91).forEach((p, k) =>
+          drape(b, site, i, [p[0], p[1], 0.5 + jit(k) * 0.2], () =>
+            combed(b, k),
+          ),
+        ),
       )
     })
   },

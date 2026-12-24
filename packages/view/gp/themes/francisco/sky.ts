@@ -109,10 +109,12 @@ const horizon = `
   if (d.y < twin) {
     vec3 hill = mix(uZenith * 0.5 + vec3(0.07, 0.11, 0.05), uHorizon, 0.35);
     vec2 lot = vec2(az * 420.0, d.y * 150.0);
+    // Too small to tell apart, windows and roofs become an even tone.
+    float near1 = 1.0 - smoothstep(0.12, 0.4, max(fwidth(d.y) * 150.0, fwidth(d.y) * 67.0));
     float roof = fract(sin(dot(floor(lot), vec2(41.3, 289.1))) * 4375.5);
     float slope = step(0.45, roof) * step(0.15, fract(lot.x)) * step(0.3, fract(lot.y));
     vec3 paint = 0.72 + 0.22 * cos(6.28318 * (roof * 3.0 + vec3(0.0, 0.33, 0.67)));
-    hill = mix(hill, paint * mix(uHorizon, vec3(1.0), 0.4), slope * 0.55 * (1.0 - night));
+    hill = mix(hill, paint * mix(uHorizon, vec3(1.0), 0.4), mix(0.38, slope, near1) * 0.55 * (1.0 - night));
     hill += vec3(1.0, 0.72, 0.32) * step(0.72, roof) * step(0.4, fract(lot.x)) * step(0.45, fract(lot.y)) * night * 0.8;
     col = mix(uFog, hill, smoothstep(-0.03, 0.09, d.y));
   }
@@ -125,7 +127,9 @@ const horizon = `
   if (d.y < max(block, slim) && d.y > -0.05) {
     vec3 wall = mix(uZenith * 0.62 + 0.1, uHorizon, 0.4 + 0.25 * tall);
     vec2 pane = vec2(az * 1140.0, d.y * 130.0);
+    float near2 = 1.0 - smoothstep(0.12, 0.4, max(fwidth(d.y) * 130.0, fwidth(d.y) * 181.0));
     float lamp = step(0.55, fract(sin(dot(floor(pane), vec2(12.9, 78.2))) * 43758.5)) * step(0.35, fract(pane.x)) * step(0.4, fract(pane.y));
+    lamp = mix(0.18, lamp, near2);
     wall += vec3(1.0, 0.75, 0.38) * lamp * night * 0.9;
     wall *= 1.0 - 0.12 * lamp * (1.0 - night);
     col = mix(uFog, wall, smoothstep(-0.03, 0.08, d.y));
@@ -137,18 +141,26 @@ const horizon = `
   col = mix(col, wool, inFog * 0.92);
 `
 
-/** What the fog on the bridge looks like: milk, then peaches, then ink. */
+/** What the fog on the bridge looks like: honey, then peaches, then ink. */
 const WOOL: Partial<LapSky>[] = [
   {
-    zenith: '#d3dfe6',
-    horizon: '#f4f1e6',
-    fog: '#e8ebe6',
-    near: 5,
-    far: 92,
-    sunPower: 1.5,
-    hemiPower: 2,
-    cover: 1,
-    cloud: '#f6f6f0',
+    // The sun stands behind it: gold low down, and blue where it is thin.
+    zenith: '#7fb4ec',
+    horizon: '#ffe6b4',
+    fog: '#ffdca4',
+    near: 18,
+    far: 190,
+    sun: '#ffd590',
+    hemiSky: '#fff1da',
+    hemiGround: '#d0a58a',
+    sunPower: 3,
+    hemiPower: 1.9,
+    cover: 0.35,
+    cloud: '#fff4de',
+    dust: 1.7,
+    // Everything drips, and mirrors the lamps.
+    wet: 0.6,
+    lamps: 1,
   },
   {
     zenith: '#c98aa0',

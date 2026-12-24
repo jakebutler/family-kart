@@ -21,6 +21,9 @@ import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { BEACON, SEEN } from './bay'
 import { BEAT } from './cast'
 import { banks, sea, tufts } from './fog'
+import { beacon, gleam } from './gleam'
+import { LIDS } from './inlay'
+import { GUST } from './karl'
 import { TAIKO } from './plaza'
 import { LAMPS } from './tramway'
 
@@ -37,6 +40,14 @@ const PETAL: MoteSpec = {
 const LOW: MoteSpec = { ...MIST, alpha: 0.16, life: 3 }
 /** Steam thin enough to see the soup through it. */
 const WISP: MoteSpec = { ...STEAM, alpha: 0.28, size: 0.6, grow: 0.9 }
+/** It rises from a cover in the street, and the wind takes it. */
+const VENT: MoteSpec = {
+  ...STEAM,
+  alpha: 0.34,
+  size: 0.5,
+  grow: 1.1,
+  life: 2.4,
+}
 const FLOUR = puff('#fff8ee', 0.6, 0.7, 0.7)
 const DUST = puff('#e8dcc8', 0.42, 0.6, 0.55)
 const TRAIL: MoteSpec = { ...SPARKS[2], size: 0.24, life: 0.5, fall: 3 }
@@ -127,6 +138,9 @@ export function fx({
       ),
     )
   }
+  const arms = [beacon(), beacon()]
+  const sheen = gleam(track)
+  fogs.push(...arms.map((a) => a.mesh), sheen)
   let lastBeat = -1
   let tone = 0
 
@@ -333,6 +347,7 @@ export function fx({
       }
       if (p.look === 'gust') {
         const on = p.active ? p.power : p.cue ? 0.4 : 0
+        GUST.power = Math.max(GUST.power, Math.min(1, on))
         if (!on) return true
         // The foghorn blows wet rags of fog right across the bridge.
         const [bx, bz] = [Math.sin(p.yaw), -Math.cos(p.yaw)]
@@ -355,23 +370,18 @@ export function fx({
       SEEN.length = 0
       for (const k of karts) SEEN.push(k.wrapS)
       // The lighthouse sweeps the bay with two arms of light.
-      if (karts.some((k) => k.wrapS > LIP - 20 && k.wrapS < 1300)) {
-        const dim = f.lap === 1 ? 0.12 : f.lap === 2 ? 0.34 : 0.55
-        for (const e of [0, Math.PI])
-          shells.add(
-            SHELL.beam,
-            BEACON.x,
-            BEACON.y,
-            BEACON.z,
-            f.t * 0.55 + e,
-            9,
-            150,
-            7,
-            '#fff2c4',
-            dim,
-            -Math.PI / 2,
-          )
-      }
+      const seen = karts.some((k) => k.wrapS > LIP - 60 && k.wrapS < 1300)
+      const force = seen ? [0.1, 0.3, 0.5][Math.min(3, f.lap) - 1] : 0
+      arms.forEach((arm, i) =>
+        arm.turn(
+          BEACON.x,
+          BEACON.y,
+          BEACON.z,
+          -f.t * 0.55 + i * Math.PI,
+          force,
+        ),
+      )
+      sheen.visible = f.lap >= 3 && seen
       const here = (a: number, b: number) =>
         karts.some((k) => k.wrapS >= a && k.wrapS <= b)
 
@@ -486,6 +496,16 @@ export function fx({
         }
       }
 
+      // Steam from under the streets.
+      if (here(150, 410))
+        for (const k of karts) {
+          if (!chance(9 * few, f.dt)) continue
+          const near = LIDS.filter(([s]) => s > k.wrapS - 6 && s < k.wrapS + 80)
+          if (!near.length) continue
+          const [s, lat] = near[Math.floor(Math.random() * near.length)]
+          const at = spot(s + rnd(0.8), lat + rnd(0.8))
+          motes.add(VENT, at.x, at.y + 0.3, at.z, rnd(0.6) + 0.5, 2, rnd(0.6))
+        }
       // Steam from the kettles and tea bowls.
       if (here(716, 780) && chance(7 * few, f.dt)) {
         const s = 730 + Math.floor(Math.random() * 6) * 8

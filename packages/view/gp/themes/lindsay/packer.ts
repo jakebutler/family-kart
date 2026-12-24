@@ -22,10 +22,10 @@ import {
   WHITE,
   YOLK,
 } from './place'
-import { across, type Cut, roadSite, sweep } from './sweep'
+import { across, roadSite } from './sweep'
+import { throat, WIDE } from './throat'
 
 const PITH = '#fff1cf'
-const PINK = '#ff8fa3'
 
 /** Where its lips are, and where the halves of the orange meet behind them. */
 export const LIPS = PACKER
@@ -62,7 +62,7 @@ export function halfShell(b: Bag, far: boolean, r: number) {
 const mouth = (a: number, q = 1) => {
   const [c, s] = [Math.cos(a), Math.sin(a)]
   const k = q / Math.pow(Math.abs(c) ** 3 + Math.abs(s) ** 3, 1 / 3)
-  return [c * 6 * k, 3.1 + s * 4.1 * k] as const
+  return [c * 7.9 * k, 3.1 + s * 4.35 * k] as const
 }
 
 /** The face, as wide as the hall and up to its roof. */
@@ -132,11 +132,11 @@ export function* packer(stage: Stage) {
         far ? 6 : 16,
       )
       // Rosy cheeks, with a gauge that shows how hungry it is.
-      b.tube('#ff9c8a', e * 8.5, 5.4, 0.3, 1.25, e * 8.5, 5.4, 0.62, 1.2, n)
+      b.tube('#ff9c8a', e * 10.2, 4.9, 0.3, 1.1, e * 10.2, 4.9, 0.62, 1.05, n)
       if (far) continue
-      b.tube(INK, e * 11.6, 3.3, 0.2, 0.95, e * 11.6, 3.3, 0.6, 0.95, 26)
+      b.tube(INK, e * 11.6, 2.7, 0.2, 0.95, e * 11.6, 2.7, 0.6, 0.95, 26)
       b.glow = 0.5
-      b.tube(WHITE, e * 11.6, 3.3, 0.5, 0.78, e * 11.6, 3.3, 0.66, 0.78, 26)
+      b.tube(WHITE, e * 11.6, 2.7, 0.5, 0.78, e * 11.6, 2.7, 0.66, 0.78, 26)
       b.glow = 0
       b.kind = KIND.plain
       for (let i = 0; i < 7; i++) {
@@ -144,7 +144,7 @@ export function* packer(stage: Stage) {
         b.box(
           i > 4 ? RED : INK,
           e * 11.6 + Math.cos(a) * 0.6,
-          3.3 + Math.sin(a) * 0.6,
+          2.7 + Math.sin(a) * 0.6,
           0.68,
           0.16,
           0.05,
@@ -172,15 +172,15 @@ export function* packer(stage: Stage) {
         )
       // Rivets along the rim.
       for (let i = 0; i < 9; i++)
-        ball(b, '#e8eef0', e * (6.2 + i * 0.8), 0.5, 0.42, 0.11, 0.11, 8, 4)
+        ball(b, '#e8eef0', e * (8.9 + i * 0.5), 0.5, 0.42, 0.11, 0.11, 8, 4)
       b.kind = KIND.rubber
       for (let i = 0; i < 8; i++)
         b.box(
           i % 2 ? INK : YOLK,
-          e * (6.4 + i * 0.94),
+          e * (8.9 + i * 0.6),
           0.02,
           0.62,
-          0.94,
+          0.6,
           0.6,
           0.3,
           { y: 0 },
@@ -210,72 +210,25 @@ export function* packer(stage: Stage) {
     lit: true,
   })
   yield 'face'
-  // Behind the lips: a room with quilted walls, where it happens.
-  const wide = 9.4
-  const quilt = (a: number, k: number) =>
-    (Math.floor(a) + k) % 2 ? '#ff9fb0' : '#ffb3bf'
-  sweep(
-    stage,
-    s + 0.2,
-    SHED.s1 - 0.2,
-    () => {
-      const cut: [number, number][] = [
-        [wide, -0.2],
-        [wide, 2],
-        [wide, 4.2],
-        [wide, 6.4],
-        [wide - 0.8, 8],
-        [wide - 2.6, 8.9],
-        [3, 9.3],
-        [0, 9.4],
-      ]
-      return [
-        ...cut,
-        ...cut
-          .slice(0, -1)
-          .reverse()
-          .map(([x, y]) => [-x, y] as const),
-      ] as Cut
-    },
-    (q, k) => quilt(q / 2, k),
-    { step: 2, long: 4, kind: KIND.fabric, glow: 0.3 },
-  )
-  for (const e of [-1, 1])
-    sweep(
-      stage,
-      s + 0.2,
-      SHED.s1,
-      () =>
-        e < 0
-          ? [
-              [-wide, 0],
-              [-5.4, 0.04],
-            ]
-          : [
-              [5.4, 0.04],
-              [wide, 0],
-            ],
-      () => '#e8647c',
-      { step: 2, long: 4, kind: KIND.fabric, glow: 0.2 },
-    )
+  yield* throat(stage)
   across(stage, s + DEEP, (b, far) => {
     // Cylinders that the arms run in.
     for (const e of [-1, 1]) {
       b.kind = KIND.gloss
       b.tube(
         RED,
-        e * wide,
+        e * WIDE,
         2,
         0,
         1.25,
-        e * (wide - 1),
+        e * (WIDE - 1),
         2,
         0,
         1.15,
         far ? 8 : 24,
       )
       b.kind = KIND.chrome
-      hoop(b, '#eef4f5', e * (wide - 1), 2, 0, 1.2, 0.2, 0.3, far ? 8 : 24)
+      hoop(b, '#eef4f5', e * (WIDE - 1), 2, 0, 1.2, 0.2, 0.3, far ? 8 : 24)
       if (far) continue
       b.kind = KIND.steel
       for (let i = 0; i < 8; i++) {
@@ -283,7 +236,7 @@ export function* packer(stage: Stage) {
         ball(
           b,
           '#e8eef0',
-          e * (wide - 0.08),
+          e * (WIDE - 0.08),
           2 + Math.cos(a) * 1.6,
           Math.sin(a) * 1.6,
           0.13,
@@ -334,7 +287,7 @@ export function packerRig(far: boolean) {
       b.kind = KIND.plain
     }).name = side
     // One metre of chrome, stretched as far as the half has gone.
-    joint(root, e * 9.2, 2, -DEEP, (b) => {
+    joint(root, e * (WIDE - 0.2), 2, -DEEP, (b) => {
       b.kind = KIND.chrome
       b.tube('#eef4f5', 0, 0, 0, 0.5, -e, 0, 0, 0.5, n)
       b.kind = KIND.plain
@@ -504,12 +457,12 @@ export function chew(
   const pump = Math.sin(t0 * 3.4) * 0.12 * open
   for (const e of [-1, 1]) {
     const side = e < 0 ? 'left' : 'right'
-    const x = 0.05 + open * (6.1 + pump)
+    const x = 0.05 + open * (7.3 + pump)
     const half = part(o, side)
     half.position.set(e * x, 2.05 + jolt, run)
     const arm = part(o, side + 'arm')
-    arm.scale.x = Math.max(0.05, 9.2 - x - 2.7)
-    arm.position.set(e * 9.2, 2.05 + jolt, run)
+    arm.scale.x = Math.max(0.05, WIDE - 0.2 - x - 2.7)
+    arm.position.set(e * (WIDE - 0.2), 2.05 + jolt, run)
     const i = e < 0 ? 0 : 1
     const bite = t < 0.55 ? 1 : t < 0.8 ? 1 - (t - 0.55) / 0.25 : 0
     const blink = Math.sin(t0 * 0.9) > 0.985 ? 1 : 0
@@ -528,9 +481,9 @@ export function chew(
     part(o, `cog${i}`).rotation.z = -e * t0 * 1.6
   }
   const munch = t < 1.4 ? Math.sin(t * 16) * (1.4 - t) * 0.16 : 0
-  part(o, 'brush').position.y = 7.5 + munch + Math.sin(t0 * 1.7) * 0.03
+  part(o, 'brush').position.y = 7.75 + munch + Math.sin(t0 * 1.7) * 0.03
   part(o, 'brush').rotation.z = munch * 0.4
-  part(o, 'teeth').position.y = 7.15 + munch * 0.6
+  part(o, 'teeth').position.y = 7.4 + munch * 0.6
   part(o, 'drum').rotation.x = t0 * 2.2
 }
 
