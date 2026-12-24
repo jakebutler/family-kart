@@ -1,6 +1,14 @@
 import type * as T from 'three'
 import type { GpItemId } from '../../gp/types'
-import { type Clay, limb, mix, type Rib, rise, split } from '../cast/clay'
+import {
+  type Clay,
+  limb,
+  mix,
+  type Rib,
+  rise,
+  split,
+  type Triple,
+} from '../cast/clay'
 import { MAT } from '../cast/mats'
 import { bolt, chrome, paint, rubber, steel, sticker } from '../cast/parts'
 import { type PartDetail, partDetail, withDetail } from '../geometry'
