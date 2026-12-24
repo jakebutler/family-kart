@@ -35,6 +35,9 @@ export const FLOW = {
 /** Flat panes round the hollow of a wave: draw it with this many. */
 export const BARREL_PANES = 56
 
+/** Most places of `churn` on one course. */
+const CHURNS = 8
+
 const VERTEX = `
 attribute vec4 flow;
 varying vec4 vFlow;
@@ -63,6 +66,7 @@ varying vec3 vNormal;
 ${LIT_PARS}
 #ifdef FINE
 uniform vec3 uShoal, uBasin;
+uniform vec4 uChurn[CHURNS];
 ${SKIN_PARS}
 ${SEEN}
 /** Slope in red and green, height in blue, and a net of light in alpha. */
@@ -75,6 +79,20 @@ void main() {
   vec3 col = vec3(1.0);
   float a = 0.0;
   if (kind < 1.5) {
+#ifdef FINE
+    // Boiling water where something falls in, and rings that run out from it.
+    vec2 heave = vec2(0.0);
+    for (int i = 0; i < CHURNS; i++) {
+      vec4 one = uChurn[i];
+      if (one.w <= 0.0) break;
+      vec2 to = vPlace.xz - one.xy;
+      float far = length(to) / one.z;
+      if (far > 2.6) continue;
+      float torn = tex(to * 0.07 - uTime * 0.05) - 0.5;
+      k = max(k, one.w * (1.0 - smoothstep(0.25, 1.0, far + torn * 0.7)));
+      heave += to / (length(to) + 0.1) * cos(far * one.z * 2.1 - uTime * 5.0) * one.w * smoothstep(0.3, 0.9, far) * smoothstep(2.6, 1.0, far) * 0.55;
+    }
+#endif
     float speed = kind < 0.5 ? 1.0 : 2.4;
     vec2 p = vec2(u * 0.028 - uTime * 0.03 * speed, v * 0.05);
     float r = tex(p) * 0.55 + tex(p * 2.3 + vec2(uTime * -0.021, 0.013 * uTime)) * 0.45;
@@ -106,6 +124,7 @@ void main() {
       float fine = 1.0 / (1.0 + eye * 0.05), mid = 1.0 / (1.0 + eye * 0.012);
       vec2 w = (w1 + w1 - 1.0) * 0.5 + (w2 + w2 - 1.0).yx * 0.62 * mid + (r3.rg + r3.rg - 1.0) * 0.5 * fine;
       if (kind > 0.5) w *= 1.7;
+      w -= heave;
       float up = gl_FrontFacing ? 1.0 : -1.0;
       vec3 n = normalize(vec3(-w.x * 0.2, 1.0, -w.y * 0.2)) * up;
       float sun = sunAt(vPlace, vec3(0.0, 1.0, 0.0)) * cloudAt(vPlace.xz);
@@ -613,7 +632,7 @@ export function buildWater(stage: Stage, theme: Theme) {
     // Draw both faces in one call; the shader tells them apart.
     forceSinglePass: true,
     fog: true,
-    defines: litDefines(),
+    defines: { ...litDefines(), CHURNS },
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
       ...lit,
@@ -624,6 +643,12 @@ export function buildWater(stage: Stage, theme: Theme) {
       uSky: clock.uSky,
       uNoise: clock.uNoise,
       uShoal: { value: new T.Color(theme.water?.shoal ?? '#3fb8a8') },
+      uChurn: {
+        value: Array.from({ length: CHURNS }, (_, i) => {
+          const c = theme.water?.churn?.(stage)[i]
+          return new T.Vector4(c?.x, c?.z, c?.r ?? 1, c?.power ?? 0)
+        }),
+      },
       uBasin: { value: new T.Color(theme.water?.basin ?? '#04394f') },
     },
   })

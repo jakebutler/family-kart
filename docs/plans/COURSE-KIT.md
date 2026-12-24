@@ -751,7 +751,8 @@ latex or paper. `roundBox(half, radius)` is a box that catches light on its edge
 depth over whatever bed is below, clears toward the shore and foams there),
 `creek` (shallow and quick), `fall`, `veil`, `mist`, and for a breaking wave
 `barrel` (its hollow, seen from inside) and `swell` (its back). Colours: `water: { shoal, basin }` in the theme, for
-shallow and for deep. Karts leave wakes by themselves.
+shallow and for deep. Karts leave wakes by themselves. `water.churn` names up to 8 places where
+something falls in: the water boils white there and rings run out.
 
 ### Effects
 

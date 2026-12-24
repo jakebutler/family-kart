@@ -10,6 +10,7 @@ import {
   Bag,
   blendInk,
   ease,
+  FENCE,
   hash,
   hash2,
   ink,
@@ -559,26 +560,41 @@ export function beam(
   color: string,
   /** From afar only the two upright faces show. */
   distant = false,
+  /** A barrier: karts leave their marks on it. See `fence` in paint.ts. */
+  barrier = false,
 ) {
   const c = ink(color)
   const h = thick / 2
+  // Upper edges are cut off a little, and catch the light.
+  const cut = !distant && bag.fine ? Math.min(0.035, h / 2, (y1 - y0) / 3) : 0
+  const ring: [number, number][] = [
+    [-h, y0],
+    [h, y0],
+    [h, y1 - cut],
+  ]
+  if (cut) ring.push([h - cut, y1], [cut - h, y1])
+  ring.push([-h, y1 - cut])
+  const n = ring.length
   const v: number[] = []
-  for (const [s, lat] of [
-    [p, latP],
-    [q, latQ],
+  for (const [s, lat, along] of [
+    [p, latP, p.s],
+    [q, latQ, p.s + Math.max(0, q.s > p.s ? q.s - p.s : 4)],
   ] as const)
-    for (const [o, y] of [
-      [-h, y0],
-      [h, y0],
-      [h, y1],
-      [-h, y1],
-    ] as const) {
+    for (const [o, y] of ring) {
       put(s, lat + o, y, A)
-      v.push(bag.vert(A.x, A.y, A.z, c, y === y0 && y1 - y0 > 0.5 ? 0.85 : 1))
+      const i = bag.vert(
+        A.x,
+        A.y,
+        A.z,
+        c,
+        y === y0 && y1 - y0 > 0.5 && !barrier ? 0.85 : 1,
+      )
+      if (barrier) bag.lane.push(i, y, FENCE - along)
+      v.push(i)
     }
-  for (let k = distant ? 1 : 0; k < 4; k += distant ? 2 : 1) {
-    const m = (k + 1) % 4
-    bag.idx.push(v[k], v[k + 4], v[m + 4], v[k], v[m + 4], v[m])
+  for (let k = distant ? 1 : 0; k < n; k += distant ? 2 : 1) {
+    const m = (k + 1) % n
+    bag.idx.push(v[k], v[k + n], v[m + n], v[k], v[m + n], v[m])
   }
 }
 
@@ -601,7 +617,19 @@ function rails({ track, plot, land }: Stage, theme: Theme) {
       const lp = side * (reach(p, side) + 0.25)
       const lq = side * (reach(q, side) + 0.25)
       const draw = (bag: Bag, b: Beam) =>
-        beam(bag, p, q, lp, lq, b.y0, b.y1, b.thick, b.color, bag === far)
+        beam(
+          bag,
+          p,
+          q,
+          lp,
+          lq,
+          b.y0,
+          b.y1,
+          b.thick,
+          b.color,
+          bag === far,
+          bag === near,
+        )
       near.kind = far.kind = r.kind ?? KIND.plain
       for (const b of r.beams) draw(near, b)
       if (r.post) {

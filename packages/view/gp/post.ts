@@ -17,6 +17,8 @@ export type Finishing = {
   wobble: number
   /** Hot air: place on the pane, its radius there, and how much it bends. */
   heat: T.Vector4[]
+  /** Metres from the lens to each. What stands before it stays as it is. */
+  hot: number[]
   time: number
   /** 0..1: the edges of the picture streak past, for boosts. */
   rush: number
@@ -39,6 +41,7 @@ export const blankFinishing = (): Finishing => ({
   vignette: 0,
   wobble: 0,
   heat: [],
+  hot: [],
   time: 0,
   rush: 0,
   focus: 0,
@@ -394,6 +397,7 @@ uniform vec2 uStep, uRange;
 uniform float uExposure, uBloom, uSaturation, uContrast, uVignette, uWobble, uTime;
 uniform float uRush, uFocus, uSoft, uSharp;
 uniform vec4 uHeat[4];
+uniform float uHot[4];
 uniform vec3 uLift, uGain, uOn;
 ${DECODE}
 /**
@@ -459,15 +463,18 @@ vec3 developed(vec2 at) {
 }
 void main() {
   vec2 at = vAt;
-  // Hot air bends what is behind it.
+  // Hot air bends what is behind it, and nothing that stands before it.
+  float deep = uHeat[0].w > 0.0 ? deepAt(vAt) : 0.0;
   for (int i = 0; i < 4; i++) {
     if (uHeat[i].w <= 0.0) break;
+    if (deep < uHot[i]) continue;
     vec2 to = (vAt - uHeat[i].xy) * vec2(uStep.y / uStep.x, 1.0) / uHeat[i].z;
-    float k = max(0.0, 1.0 - dot(to, to)) * uHeat[i].w;
+    float k = max(0.0, 1.0 - dot(to, to)) * uHeat[i].w * smoothstep(uHot[i], uHot[i] + 4.0, deep);
     if (k > 0.0) {
       vec2 q = vAt * vec2(uStep.y / uStep.x, 1.0) / uHeat[i].z * 5.0;
-      at += k * 0.045 * uHeat[i].z * vec2(sin(q.y * 3.1 + uTime * 17.0 + sin(q.x * 2.0 + uTime * 9.0) * 1.6),
+      vec2 bent = at + k * 0.022 * uHeat[i].z * vec2(sin(q.y * 3.1 + uTime * 17.0 + sin(q.x * 2.0 + uTime * 9.0) * 1.6),
         cos(q.x * 2.7 - uTime * 13.0 + sin(q.y * 2.3 - uTime * 11.0) * 1.4));
+      if (deepAt(bent) > uHot[i]) at = bent;
     }
   }
   if (uWobble > 0.0)
@@ -713,6 +720,7 @@ export class Finish {
       uVignette: 0,
       uWobble: 0,
       uHeat: [0, 1, 2, 3].map(() => new T.Vector4()),
+      uHot: [0, 0, 0, 0],
       uTime: 0,
       uRush: 0,
       uFocus: 1,
@@ -888,6 +896,7 @@ export class Finish {
     u.uHeat.value.forEach((h: T.Vector4, i: number) =>
       f.heat[i] ? h.copy(f.heat[i]) : h.set(0, 0, 1, 0),
     )
+    f.heat.forEach((_, i) => (u.uHot.value[i] = f.hot[i] ?? 0))
     u.uTime.value = f.time
     u.uRush.value = f.rush
     u.uFocus.value = Math.max(0.5, f.focus)

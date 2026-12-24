@@ -389,6 +389,8 @@ ${CLONE_FADE}
   float s = vLane.y - (laid ? 1608.0 : 8.0);
   float lat = vLane.x;
   vec2 wide = fwidth(vLane) + 1e-4;
+  // Beside it: metres along a barrier and above the road.
+  bool fence = vLane.y < -4.0 && !level;
   vec4 way = vec4(0.0);
   // Metres from the best line, how much wheels wear this spot, and to the edge.
   float off = 0.0, worn = 0.0, hard = 0.0, edge = 9.0;
@@ -410,6 +412,12 @@ ${CLONE_FADE}
     worn = hard * exp(-off * off * 0.12);
     if (!laid) edge = min(way.x + lat, way.y - lat);
     if (kind < 0.5 || kind > 2.5 && kind < 10.5 || ${IS('concrete')} || ${IS('planks')}) marks = hard * rubberOn(s, lat, way, wide);
+  } else if (fence) {
+    // Runs round bends with the barrier.
+    t = normalize(vec3(lying.z, 0.0, -lying.x));
+    b = cross(lying, t);
+    float along = dot(t, dFdx(vPlace)) * dFdx(vLane.y) + dot(t, dFdy(vPlace)) * dFdy(vLane.y);
+    q = vec2(along < 0.0 ? -vLane.y : vLane.y, vLane.x);
   } else if (grainy > 0.5) {
     // A flat face has its own frame, whatever way it turns.
     t = side.y > 0.99 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(lying.z, 0.0, -lying.x));
@@ -427,7 +435,7 @@ ${CLONE_FADE}
   // Each kind may choose another surface for what it lies on.
   if (kind < 0.5 || ${IS('wet')}) {
     if (dot(c, vec3(0.3, 0.59, 0.11)) > 0.26) layer = ${skinAt('concrete')};
-    if (paved && layer < 0.5) size = 0.8;
+    if (paved && layer < 0.5) size = 1.3;
   } else if (${IS('leaf')}) {
     if (vFx.x > 0.0 || !level) { layer = ${skinAt('hedge')}; through = 1.0; }
   } else if (${IS('rock')}) {
@@ -496,6 +504,7 @@ ${CLONE_FADE}
         c *= (0.93 + 0.14 * slab) * (1.0 - 0.2 * soft * (0.4 + stain.a)) * (1.0 - 0.62 * joint);
         relief *= 1.0 - joint;
       } else {
+        c *= 0.84;
         vec2 tar = tarOn(s, lat, way, wide, stain.r);
         c *= 1.0 - 0.45 * tar.x;
         c = mix(c, c * 0.5, tar.y);
@@ -518,6 +527,16 @@ ${CLONE_FADE}
         rough = mix(rough, 0.045, puddle);
         push += (texture(uSkin, vec3(q * 0.21 + uTime * 0.06, ${skinAt('ripple')})).rg - 0.5) * 0.12 * puddle * uRain;
       }
+    } else if (${IS('concrete')} && !curved && !fence && side.y < 0.5) {
+      // Cast between boards, in panels, with the holes of the bolts.
+      vec2 size2 = vec2(2.4, 1.25), cell = floor(q / size2), at = q - (cell + 0.5) * size2;
+      vec2 w = fwidth(q) + 1e-4;
+      float joint = max(seam(q.x, 2.4, 0.007, w.x), seam(q.y, 1.25, 0.007, w.y));
+      float soft = max(seam(q.x, 2.4, 0.05, 0.12 + w.x), seam(q.y, 1.25, 0.05, 0.12 + w.y));
+      float hole = smoothstep(0.034, 0.022, length(abs(at) - vec2(0.72, 0.34))) * (1.0 - smoothstep(0.01, 0.04, max(w.x, w.y)));
+      c *= (0.9 + 0.2 * hash11(cell.x * 7.0 + cell.y * 31.0)) * (1.0 - 0.16 * soft) * (1.0 - 0.6 * max(joint, hole));
+      // Rust and rain below each of them.
+      c *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(abs(at.x) - 0.72)) * smoothstep(0.6, 0.0, abs(at.y + 0.3) ) * stain.a;
     }
   } else if (${IS('leaf')} || ${IS('lawn')} || ${IS('hedge')}) {
     if (through < 0.5) {
@@ -665,6 +684,26 @@ ${CLONE_FADE}
       rough = mix(rough, 0.92, on);
     }
 #ifndef RIGGED
+  } else if (fence) {
+    // Pieces of four metres that differ a little, and meet in a gap.
+    float at = -vLane.y - 8.0, up = vLane.x;
+    bool woody = ${IS('wood')} || ${IS('planks')};
+    float paint = woody ? 0.45 : ${IS('leaf')} || ${IS('hedge')} || ${IS('foliage')} ? 0.0 : 1.0;
+    float gap = seam(at, 4.0, 0.016, wide.y), lip = seam(at, 4.0, 0.05, 0.04 + wide.y);
+    c *= mix(1.0, 0.86 + 0.24 * hash11(floor(at / 4.0)), paint);
+    c *= 1.0 + paint * (0.12 * lip - 0.8 * gap);
+    // Rubber where karts have scraped along, some of it down to the metal.
+    float run = texture2D(uNoise, vec2(at * 0.019, up * 0.9)).g * 0.62 + texture2D(uNoise, vec2(at * 0.0083 + 0.3, 0.2)).g * 0.5;
+    float band = smoothstep(0.02, 0.14, up) * (1.0 - smoothstep(0.42, 0.86, up)) * paint;
+    float rub = smoothstep(0.52, 0.7, run) * band;
+    c = mix(c, vec3(0.03, 0.03, 0.034), rub * 0.62);
+    rough = mix(rough, 0.6, rub);
+    float line = smoothstep(0.66, 0.74, texture2D(uNoise, vec2(at * 0.037, up * 5.3 + 0.4)).g) * smoothstep(0.4, 0.6, run) * band;
+    c = mix(c, vec3(0.5, 0.49, 0.47), line * 0.5 * close);
+    // Splashes and dust at its foot.
+    float foot = 1.0 - smoothstep(0.0, 0.4, up + (stain.a - 0.5) * 0.4);
+    c = mix(c, vec3(0.17, 0.135, 0.09), foot * 0.72 * max(paint, 0.4));
+    rough = mix(rough, 0.95, foot * 0.7);
   } else if (side.y < 0.6 && uOpenOn > 0.5 && vFx.x <= 0.0 && eye < 90.0) {
     // Walls are dirty at the foot, where rain splashes.
     float foot = vPlace.y - texture2D(uOpen, (vPlace.xz + facing.xz * 1.9 - uOpenBox.xy) * uOpenBox.zw).r;
