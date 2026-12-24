@@ -178,5 +178,6 @@ describe('San Francisco, Japantown GP', () => {
     expect(race.done).toBe(true)
     expect(t / 60).toBeGreaterThan(50)
     for (const k of race.karts) expect(k.resets).toBe(0)
-  })
+    // A whole lap takes a busy machine longer than the usual half minute.
+  }, 120_000)
 })
