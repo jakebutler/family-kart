@@ -480,7 +480,7 @@ const HAZARDS: GpHazardPlan[] = [
   })),
   { kind: 'swoop', look: 'pigeons', s: 64, every: 11, wide: 26 },
   // Sushi rides out of one kitchen and into the other.
-  ...[0, 4].map((delay) => ({
+  ...[0, 4.8].map((delay) => ({
     kind: 'cross' as const,
     look: 'sushi',
     s: 106,
@@ -489,7 +489,7 @@ const HAZARDS: GpHazardPlan[] = [
     len: 3.4,
     r: 1.2,
     tall: 1.2,
-    every: 8,
+    every: 9.6,
     delay,
   })),
   ...[1, 5.5].map((delay) => ({
@@ -517,7 +517,7 @@ const HAZARDS: GpHazardPlan[] = [
     ouch: 'High five!',
   },
   // Cable cars climb the hills on the right and come down the middle.
-  ...[0, 10].map((delay) => ({
+  ...[0, 13].map((delay) => ({
     kind: 'escort' as const,
     look: 'cablecar',
     fx: 'bump' as const,
@@ -529,7 +529,7 @@ const HAZARDS: GpHazardPlan[] = [
     r: 1.4,
     tall: 3.7,
     draft: 2.6,
-    every: 21,
+    every: 26,
     delay,
     ouch: 'Ding ding!',
   })),
@@ -545,16 +545,16 @@ const HAZARDS: GpHazardPlan[] = [
     r: 1.4,
     tall: 3.7,
     draft: 0,
-    every: 21,
-    delay: 5,
+    every: 26,
+    delay: 6,
     ouch: 'Ding ding!',
   },
   // Robots with somebody's dinner use the crossings, as they should.
   ...[
     [291, 1, 0],
-    [291, -1, 4.4],
-    [347, -1, 2],
-    [347, 1, 6.4],
+    [291, -1, 6.4],
+    [347, -1, 3],
+    [347, 1, 9.4],
   ].map(([s, side, delay]) => ({
     kind: 'cross' as const,
     look: 'robot',
@@ -565,7 +565,7 @@ const HAZARDS: GpHazardPlan[] = [
     len: 1.9,
     r: 0.95,
     tall: 1.7,
-    every: 9.5,
+    every: 12.8,
     ouch: 'Delivery delayed!',
   })),
   // The great white rice cake got away.
@@ -594,15 +594,15 @@ const HAZARDS: GpHazardPlan[] = [
   },
   // First floor: drums. Drive over them, or round them.
   ...[
-    [498, -3.6],
-    [512, 3.4],
-    [526, -3.2],
+    [498, 3.8],
+    [512, -1.6],
+    [526, 3.6],
   ].map(([s, lat]) => ({
     kind: 'spring' as const,
     look: 'taiko',
     s,
     lat,
-    power: 9,
+    power: 6.5,
     r: 2,
     cheer: 'Boom!',
   })),
@@ -649,7 +649,7 @@ const HAZARDS: GpHazardPlan[] = [
     every: 4.4,
     ouch: 'Well stirred!',
   },
-  ...[0, 5].map((delay) => ({
+  ...[0, 6].map((delay) => ({
     kind: 'roll' as const,
     look: 'daruma',
     s: 779,
@@ -659,7 +659,7 @@ const HAZARDS: GpHazardPlan[] = [
     speed: 7,
     r: 1.2,
     weave: 0.8,
-    every: 10,
+    every: 12,
     delay,
   })),
   { kind: 'swoop', look: 'gulls', s: 925, up: 3.4, every: 8, wide: 34 },
@@ -667,8 +667,8 @@ const HAZARDS: GpHazardPlan[] = [
   // Last lap: somebody lit the fuses of the fireworks.
   ...[
     [0, 0],
-    [3, 4.5],
-    [1, 7],
+    [3, 6.4],
+    [1, 12.8],
   ].map(([i, delay]) => ({
     kind: 'escort' as const,
     look: 'fuse',
@@ -682,17 +682,17 @@ const HAZARDS: GpHazardPlan[] = [
     r: 0.7,
     tall: 1.5,
     draft: 0,
-    every: 16.5,
+    every: 20,
     delay,
     lap0: 3,
     ouch: 'Hot feet!',
   })),
   // Those who come the other way have not seen any of this in the fog.
   ...[
-    [-6.8, 0, 12],
-    [-6.8, 8, 12],
-    [-2.7, 4, 14],
-    [-2.7, 11, 14],
+    [-6.9, 0, 12],
+    [-6.9, 9, 12],
+    [-3, 4.5, 13],
+    [-3, 13.5, 13],
   ].map(([lat, delay, speed]) => ({
     kind: 'escort' as const,
     look: 'car',
@@ -705,11 +705,11 @@ const HAZARDS: GpHazardPlan[] = [
     r: 1.15,
     tall: 1.7,
     draft: 0,
-    every: 15,
+    every: 18,
     delay,
     ouch: 'Honk!',
   })),
-  ...[0, 7.5].map((delay) => ({
+  ...[0, 8].map((delay) => ({
     kind: 'escort' as const,
     look: 'bus',
     fx: 'bump' as const,
@@ -721,7 +721,7 @@ const HAZARDS: GpHazardPlan[] = [
     r: 1.35,
     tall: 3.2,
     draft: 2.6,
-    every: 15,
+    every: 16,
     delay,
     ouch: 'Exact change only!',
   })),

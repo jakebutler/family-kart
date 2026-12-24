@@ -180,7 +180,7 @@ function* climb(stage: Stage) {
   for (let i = FOOT / 2 - 2; i * 2 < LIP; i += 2) {
     if (i % 20 === 0) yield 'climb'
     const p = samples[i]
-    const q = samples[Math.min(i + 2, LIP / 2)]
+    const q = samples[Math.min(i + 2, Math.floor(LIP / 2))]
     const [near, far] = plot.at(p.s)
     const k = Math.floor(i / 2)
     const both = (one: (s: GpSample) => Rib[]) => {
