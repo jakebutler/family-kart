@@ -1,5 +1,5 @@
 import type { Block } from '../../../../battle'
-import { PLANTS } from '../../../gp/foliage'
+import { COLD } from './frost'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
 import { person } from '../../../gp/people'
 import { hoop } from '../../../gp/shapes'
@@ -38,8 +38,11 @@ const CREAM = '#fff3dc'
 
 /** An orange with its dimples, a stem and a leaf; frost on top. */
 export function giantOrange(b: Bag, far: boolean, y: number, r: number) {
-  as(b, KIND.peel, () =>
-    ball(b, '#ff8a16', 0, y, 0, r, r * 0.95, far ? 14 : 44, far ? 9 : 26),
+  // It is a lamp as well, like a sweet with a light behind it.
+  lit(b, 0.34, () =>
+    as(b, KIND.peel, () =>
+      ball(b, '#ff8a16', 0, y, 0, r, r * 0.95, far ? 14 : 44, far ? 9 : 26),
+    ),
   )
   b.kind = KIND.leaf
   b.tube(
@@ -360,7 +363,7 @@ export function drawGrove(site: Site, i: number, a: number) {
       const size = 0.42 - row * 0.07
       const y = t * hill(x) - 0.1
       const z = -0.3 - 1.5 * t * t
-      b.stamp(PLANTS.orange, { x, y, z, size, turn: k * 1.9 })
+      b.stamp(COLD.orange, { x, y, z, size, turn: k * 1.9 })
       snowPad(b, x, y + 4.2 * size, z, size * 1.3, size * 1.2, 0.14, k, 2)
     }
     // The farmhouse with a porch, and smoke from its chimney.
@@ -455,29 +458,9 @@ export const LINDSAY: Record<
     const tall = Math.max(4, blk.y1)
     const seed = blk.x * 1.7 + blk.z
     const k = tall / 4.6
-    b.stamp(PLANTS.orange, {
+    b.stamp(COLD.orange, {
       size: [k * 0.92, k, k * 0.92],
       turn: hash(seed) * 6,
-    })
-    // Rime on the crown, and what fell of it round the trunk.
-    as(b, KIND.snow, () => {
-      const n = far ? 5 : 15
-      for (let i = 0; i < n; i++) {
-        const a = i * 2.4 + seed
-        const e = Math.sqrt((i + 0.4) / n) * 1.12
-        const w = (0.36 + 0.2 * hash(i * 3 + seed)) * k
-        b.lump(
-          i % 3 ? '#f6f9ff' : '#e8f0fc',
-          Math.cos(a) * Math.sin(e) * 1.72 * k,
-          (2.52 + 1.72 * Math.cos(e)) * k,
-          Math.sin(a) * Math.sin(e) * 1.72 * k,
-          w,
-          w * 0.42,
-          w * 0.9,
-          i + seed,
-          far ? 0 : 1,
-        )
-      }
     })
     snowPad(b, 0, -0.04, 0, 1.2, 1.2, 0.2, seed, 2)
     if (far) return

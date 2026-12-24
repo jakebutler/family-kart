@@ -57,3 +57,11 @@ export function domeOf(room: Room) {
   const up = room.r * 0.4
   return { x: room.x, z: room.z, y: room.y + up, r: Math.hypot(rim, up), rim }
 }
+
+/** The opening of the fireplace under the shelf. */
+export const hearthOf = (s: Shelf) => ({
+  mid: s.middle,
+  wide: 150,
+  high: 46,
+  z: s.front + 34,
+})

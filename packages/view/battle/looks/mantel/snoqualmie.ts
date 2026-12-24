@@ -26,8 +26,18 @@ import {
   tone,
   type V3,
 } from './kit'
+import { COLD } from './frost'
 import { bearing, bender, onRim, spotFor } from './rim'
-import { close, crag, deck, facing, snowman, star, topOf } from './stuff'
+import {
+  close,
+  coarse,
+  crag,
+  deck,
+  facing,
+  snowman,
+  star,
+  topOf,
+} from './stuff'
 
 const PI = Math.PI
 const STONE = ['#565c6b', '#6b7180', '#474d5b', '#7d8290']
@@ -488,6 +498,18 @@ export function fallsAt(site: Site, i: number) {
 
 const TIMBER = '#7b5538'
 /** Everything of Snoqualmie that karts can touch. */
+/** Coloured bulbs that wind up a fir, on a wire. */
+function fairy(b: Bag, far: boolean, tall: number, seed: number) {
+  if (far) return
+  const line = Array.from({ length: 33 }, (_, i): V3 => {
+    const u = i / 32
+    const a = u * 23 + seed
+    const r = 0.27 * tall * 1.5 * 0.68 * (1 - u * 0.96) ** 0.86 + 0.06
+    return [Math.cos(a) * r, tall * (0.16 + 0.78 * u), Math.sin(a) * r]
+  })
+  coarse(b, 0.5, () => string(b, line, 0.46, 0.1))
+}
+
 export const SNOQUALMIE: Record<
   string,
   (b: Bag, far: boolean, blk: Block, room: Room) => void
@@ -559,16 +581,12 @@ export const SNOQUALMIE: Record<
   fir: (b, far, blk) => {
     at(b, blk, 0)
     const seed = blk.x * 1.3 + blk.z
-    pine(
-      b,
-      far,
-      Math.max(4.6, blk.y1),
-      1.9,
-      seed,
-      0.75,
-      undefined,
-      hash(seed) > 0.4,
-    )
+    const tall = Math.max(4.6, blk.y1)
+    b.stamp(COLD.fir, {
+      size: [0.068 * tall * 1.5, tall / 10, 0.068 * tall * 1.5],
+      turn: hash(seed) * 6,
+    })
+    if (hash(seed) > 0.4) fairy(b, far, tall, seed)
     if (!far) snowPad(b, 0, -0.04, 0, 1.3, 1.3, 0.22, seed, 2)
     if (hash(seed) > 0.4) star(b, Math.max(4.6, blk.y1) + 0.1, 0.34)
   },

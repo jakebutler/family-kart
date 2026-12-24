@@ -613,6 +613,24 @@ export function bathe(
   }
 }
 
+/** Paints light and shade into whatever was drawn since `from`. */
+export function shade(
+  b: Bag,
+  from: number,
+  light: (x: number, y: number, z: number) => V3,
+) {
+  const { raw: pos } = b.pos
+  const { raw: fx } = b.fx
+  const { raw: col } = b.col
+  for (let i = from; i < b.corners; i++) {
+    if (fx[i * 4 + 3] > 0) continue
+    const [r, g, c] = light(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])
+    col[i * 3] *= r
+    col[i * 3 + 1] *= g
+    col[i * 3 + 2] *= c
+  }
+}
+
 /** A pane with light behind it, in a frame. Looks towards +z. */
 export function pane(
   b: Bag,
@@ -858,11 +876,11 @@ export function pine(
         const m = far ? 1 : 3
         let last: number[] | null = null
         for (let j = 0; j <= m; j++) {
-          const s = 0.3 + (0.72 * j) / m
-          const f = j === m ? 0.12 : 0.62
+          const s = 0.4 + (0.6 * j) / m
+          const f = j === m ? 0.08 : j ? 0.42 : 0.2
           const row = [
             put(s, -f, -w * 0.14, BLUE, 1),
-            put(s, 0, w * (j === m ? 0.1 : 0.34), SNOW, 1.04),
+            put(s, 0, w * (j === m ? 0.1 : 0.3), SNOW, 1.04),
             put(s, f, -w * 0.14, BLUE, 1),
           ]
           if (last) {

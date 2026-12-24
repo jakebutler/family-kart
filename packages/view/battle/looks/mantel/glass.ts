@@ -5,7 +5,7 @@ import { lit, LIT_PARS, litDefines } from '../../../gp/light'
 import { clock } from '../../../gp/world'
 import type { ArenaExtras, Site } from '../../site'
 import { standOf } from './globe'
-import { domeOf, shelfOf } from './shelf'
+import { domeOf, hearthOf, shelfOf } from './shelf'
 
 /** Glass, snow in the air and the light of the fire. */
 
@@ -195,13 +195,24 @@ void main() {
     float x = vFrom.x * 0.011;
     float warp = texture2D(uNoise, vec2(x * 0.7, q.y * 0.22 - uTime * 0.05)).g - 0.5;
     float lick = texture2D(uNoise, vec2(x + warp * 0.2, q.y * 0.32 - uTime * 0.11)).g;
-    float high = pow(1.0 - q.y, 2.4);
+    float high = pow(1.0 - q.y, 2.4) * smoothstep(0.0, 0.16, q.y);
     c = mix(vec3(1.0, 0.26, 0.04), vec3(1.0, 0.62, 0.2), high * lick * 1.6)
-      * high * (0.25 + 1.1 * smoothstep(0.25, 0.8, lick)) * (0.55 + 0.7 * slow) * 0.55;
+      * high * (0.25 + 1.1 * smoothstep(0.25, 0.8, lick)) * (0.55 + 0.7 * slow) * 0.3;
+  } else if (uKind > 1.5) {
+    // Flames on the logs: tongues that rise, tear off and go out.
+    vec2 p = vec2((q.x - 0.5) * 3.0, q.y);
+    float sway = (texture2D(uNoise, vec2(p.x * 0.3, p.y * 0.4 - uTime * 0.23)).g - 0.5) * p.y;
+    float tongue = texture2D(uNoise, vec2((p.x + sway) * 0.42, p.y * 0.2 - uTime * 0.31)).g;
+    float fine = texture2D(uNoise, vec2((p.x + sway) * 1.1, p.y * 0.5 - uTime * 0.62)).g;
+    float body = tongue * 0.75 + fine * 0.35 - p.y * 0.72 - 0.16 * p.x * p.x;
+    float fire = smoothstep(0.06, 0.34, body);
+    float core = smoothstep(0.28, 0.6, body);
+    c = mix(vec3(1.0, 0.2, 0.02), vec3(1.0, 0.66, 0.2), fire) * fire * 1.2 + vec3(1.0, 0.9, 0.6) * core * 0.8;
+    c *= smoothstep(1.0, 0.7, q.y) * smoothstep(0.0, 0.04, q.y) * (0.75 + 0.35 * slow);
   } else {
     float d = length((q - vec2(0.5, 0.0)) * vec2(1.0, 0.8));
     float wave = texture2D(uNoise, q * vec2(1.7, 0.8) + vec2(uTime * 0.02, -uTime * 0.05)).g;
-    c = vec3(1.0, 0.5, 0.18) * smoothstep(0.9, 0.0, d) * (0.4 + 0.9 * wave) * (0.4 + 0.9 * slow) * 0.42;
+    c = vec3(1.0, 0.5, 0.18) * smoothstep(0.9, 0.0, d) * (0.4 + 0.9 * wave) * (0.4 + 0.9 * slow) * 0.3;
   }
   gl_FragColor = vec4(shown(c * ends), 0.0);
 }`
@@ -332,6 +343,23 @@ export function buildGlass(site: Site): ArenaExtras {
   )
   air.position.set(middle, shelf.top + 24, shelf.front - 5)
   air.updateMatrix()
+  const hearth = hearthOf(shelf)
+  for (const [k, back] of [12, 22].entries()) {
+    const size = new T.Vector3(hearth.wide * 0.62, hearth.high * 0.95, 0)
+    const flames = add(
+      new T.PlaneGeometry(size.x, size.y),
+      PLACE,
+      FIRE,
+      { uKind: { value: 2 }, uBox: { value: size } },
+      2,
+    )
+    flames.position.set(
+      hearth.mid + k * 6,
+      shelf.floor + 4 + size.y / 2,
+      hearth.z + back,
+    )
+    flames.updateMatrix()
+  }
   const over = new T.PlaneGeometry(wide * 1.3, shelf.back - shelf.far)
   const ceiling = add(
     over,

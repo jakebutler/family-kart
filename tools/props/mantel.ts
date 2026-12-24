@@ -1,5 +1,5 @@
 // The Mantelpiece's models: `node tools/gp-props.mjs mantel cabin,falls`.
-import type { Block } from '../../packages/battle'
+import type { Block, Room } from '../../packages/battle'
 import type { Site } from '../../packages/view/battle/site'
 import { bigTree } from '../../packages/view/battle/looks/mantel/room'
 import {
@@ -21,6 +21,8 @@ import {
   farmhouse,
   LINDSAY,
 } from '../../packages/view/battle/looks/mantel/lindsay'
+import { LONGBEACH } from '../../packages/view/battle/looks/mantel/longbeach'
+import { SANFRANCISCO } from '../../packages/view/battle/looks/mantel/sanfrancisco'
 import { lantern, pine } from '../../packages/view/battle/looks/mantel/kit'
 import { drawWreath } from '../../packages/view/battle/looks/mantel/globe'
 import { snowman } from '../../packages/view/battle/looks/mantel/stuff'
@@ -42,6 +44,7 @@ const block = (o: Partial<Block>): Block => ({
   drive: true,
   ...o,
 })
+const HOME = { id: '', x: 0, z: 28, y: 0, r: 28 } as unknown as Room
 /** A globe of its own around one bag, 28 m wide, seen from its middle. */
 const globe = (b: Bag) =>
   ({
@@ -55,14 +58,14 @@ const globe = (b: Bag) =>
   }) as unknown as Site
 
 const all = (
-  set: Record<string, (b: Bag, far: boolean, blk: Block) => void>,
+  set: Record<string, (b: Bag, far: boolean, blk: Block, room: Room) => void>,
   sizes: Record<string, Partial<Block>>,
 ): Record<string, Prop> =>
   Object.fromEntries(
     Object.entries(set).map(([key, draw]) => [
       key,
       (b: Bag, far: boolean) => {
-        draw(b, far, block(sizes[key] ?? {}))
+        draw(b, far, block(sizes[key] ?? {}), HOME)
         b.home()
       },
     ]),
@@ -96,7 +99,7 @@ export const PROPS: Record<string, Prop> = {
     ledge: { hx: 5, hz: 2.5, y0: 2.6 },
     boulder: { r: 1.5, y1: 1.5 },
     log: { hx: 2, hz: 0.5, y1: 0.9 },
-    fir: { r: 0.8, y1: 5 },
+    fir: { r: 0.8, y1: 6 },
     cabin: { hx: 2.2, hz: 2, y1: 3.6 },
     trestle: { hx: 2, hz: 6, y0: 2.6 },
     trestleleg: { r: 0.4, y1: 2.6 },
@@ -110,7 +113,26 @@ export const PROPS: Record<string, Prop> = {
     truck: { hx: 1.1, hz: 2.4, y1: 1.8 },
     conveyor: { hx: 1.6, hz: 5, y0: 2.6 },
     towerring: { r: 4, y0: 2.7 },
-    tower: { r: 1.9, y1: 5 },
+    tower: { r: 1.9, y1: 9.5 },
+  }),
+  ...all(LONGBEACH, {
+    pier: { hx: 3, hz: 7, y0: 2.8 },
+    pile: { r: 0.3, y1: 2.8 },
+    booth: { hx: 1.7, hz: 1.7 },
+    hut: { hx: 2.5, hz: 1.6, y1: 2.9 },
+    palm: { r: 0.6, y1: 6 },
+    planks: { hx: 3, hz: 5, y1: 0, y2: 3.2 } as never,
+    track: { hx: 2.7, hz: 5.5, y0: 2.8 },
+  }),
+  ...all(SANFRANCISCO, {
+    street: { hx: 3, hz: 5, y1: 0, y2: 3.2 } as never,
+    bridge: { hx: 3, hz: 10, y0: 2.8 },
+    bridgetower: { r: 0.6, y1: 11 },
+    steps: { hx: 2.5, hz: 4.5, y0: 2.8 },
+    pillar: { r: 0.5, y1: 8.2 },
+    pagoda: { hx: 4.2, hz: 4.2, y0: 0, y1: 4.2 },
+    house: { hx: 2.2, hz: 2.7, y1: 4 },
+    cablecar: { hx: 1.4, hz: 3.3, y1: 2.8 },
   }),
 }
 void nutcracker
