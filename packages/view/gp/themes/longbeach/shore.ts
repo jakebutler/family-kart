@@ -23,6 +23,7 @@ import {
   WHITE,
 } from './kit'
 import { house } from './street'
+import { uptown } from './uptown'
 
 /** What lies on dry land: a beach, a park under the coaster, and the town. */
 
@@ -654,4 +655,5 @@ export function* shore(stage: Stage) {
   yield* beach(stage)
   yield* park(stage)
   yield* town(stage)
+  yield* uptown(stage)
 }
