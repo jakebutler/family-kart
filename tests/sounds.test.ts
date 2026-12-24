@@ -241,23 +241,32 @@ describe('gears', () => {
 })
 
 describe('levels', () => {
-  it('never clip, and each effect is as loud as it says', () => {
-    for (const name of soundNames) {
-      const { loud, seconds } = recipes[name]
-      expect(loud, name).toBeGreaterThanOrEqual(-20)
-      expect(loud, name).toBeLessThanOrEqual(4)
-      // The long ones take a while to make, and never come near the top.
-      if (seconds > 4.5) continue
-      const { channels, rate } = render(`sound/${name}/0`, 44100)
-      expect(truePeak(channels), name).toBeLessThan(0)
-      const heard = moment(channels, rate)
-      expect(heard, name).toBeLessThan(EFFECT + loud + 1)
-      expect(heard, name).toBeGreaterThan(EFFECT + loud - 6)
-      for (const c of channels)
-        for (const v of c)
-          if (!(Math.abs(v) <= 1)) throw new Error(`${name} is broken`)
-    }
-  }, 90000)
+  // In helpings, as there are many and each has to be made.
+  const some = Array.from(
+    { length: Math.ceil(soundNames.length / 25) },
+    (_, i) => soundNames.slice(i * 25, i * 25 + 25),
+  )
+  it.each(some)(
+    'never clip, and are as loud as they say: %s and more',
+    (...names) => {
+      for (const name of names) {
+        const { loud, seconds } = recipes[name]
+        expect(loud, name).toBeGreaterThanOrEqual(-20)
+        expect(loud, name).toBeLessThanOrEqual(4)
+        // The long ones take a while to make, and never come near the top.
+        if (seconds > 4.5) continue
+        const { channels, rate } = render(`sound/${name}/0`, 44100)
+        expect(truePeak(channels), name).toBeLessThan(0)
+        const heard = moment(channels, rate)
+        expect(heard, name).toBeLessThan(EFFECT + loud + 1)
+        expect(heard, name).toBeGreaterThan(EFFECT + loud - 6)
+        for (const c of channels)
+          for (const v of c)
+            if (!(Math.abs(v) <= 1)) throw new Error(`${name} is broken`)
+      }
+    },
+    90000,
+  )
   it('gives every engine the same weight', () => {
     const all = (
       ['racer', 'buzz', 'rumble', 'growl', 'putt', 'cruise', 'prop'] as const
