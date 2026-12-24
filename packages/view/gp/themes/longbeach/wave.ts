@@ -51,7 +51,9 @@ export function wave(sheet: Sheet, stage: Stage) {
   }
   // Farthest first, because water hides nothing by itself. Inside you look
   // ahead, so that is from its end back to its beginning.
-  const cuts = stations(SHUT, OPEN, 31)
+  // It goes on a little at both ends, under the lip.
+  const [IN, OUT] = [SHUT - 1.8, OPEN + 1.8]
+  const cuts = stations(IN, OUT, 31)
   // The hollow, which is also the road.
   const ROUND = BARREL_PANES
   const ring = (s: number) =>
@@ -65,7 +67,7 @@ export function wave(sheet: Sheet, stage: Stage) {
       const white = Math.max(land, seam)
       return put(at(s, turn, 0), s, turn * Math.PI, FLOW.barrel, white)
     })
-  let first = ring(OPEN)
+  let first = ring(OUT)
   for (let c = cuts.length - 2; c >= 0; c--) {
     const list = stations(cuts[c], cuts[c + 1], 2.2)
       .reverse()
@@ -138,7 +140,7 @@ function shell(sheet: Sheet, stage: Stage) {
   const cuts = stations(SHUT + 1, OPEN - 1, 34)
   for (let c = cuts.length - 2; c >= 0; c--) lay(between(cuts[c], cuts[c + 1]))
   // Where the lip lands, all is white.
-  const foot = stations(SHUT - 20, PIPE1, 1.3)
+  const foot = stations(SHUT - 20, OPEN + 14, 1.3)
   for (let i = foot.length - 1; i > 0; i -= 24)
     farFirst(
       sheet,
@@ -381,10 +383,10 @@ function* froth(stage: Stage) {
     return [f.x, f.y, f.z]
   }
   // Outside, the foot of the falling water boils.
-  for (let s = SHUT - 14, i = 0; s < PIPE1 - 4; s += 0.9, i++) {
+  for (let s = SHUT - 14, i = 0; s < OPEN + 7; s += 0.9, i++) {
     const list = roller(track, s)
     const u = hash(i * 1.7)
-    const { p } = list[Math.floor(u * (list.length - 2))]
+    const { p } = list[2 + Math.floor(u * (list.length - 4))]
     heap(s, p, (0.95 - u * 0.4) * (0.4 + hash(i * 5) * 0.75), i)
   }
   yield 'boil'

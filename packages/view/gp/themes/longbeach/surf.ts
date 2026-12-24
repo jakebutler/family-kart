@@ -222,11 +222,13 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
     const long = (0.55 + 0.4 * noise2(s * 0.45, 11)) * over
     // It ends where it meets the road, which comes up to it by the pipe.
     const NW = 9
+    // Toward the place where the lip has landed there is less and less of it.
+    const wet = 1 - ease(-9, -1, s - SHUT) * (1 - ease(1, 9, s - OPEN))
     for (let i = 0; i <= NW; i++) {
       const time = (i / NW) * long
       const u = tu + Math.cos(end) * fast * time
       const y = ty + Math.sin(end) * fast * time - 6 * time * time
-      rain.push(spot([u, Math.max(y, 0.2)], 0.95 - 0.78 * (i / NW), i))
+      rain.push(spot([u, Math.max(y, 0.2)], (0.95 - 0.78 * (i / NW)) * wet, i))
     }
   }
   return { face, roof, back, rain }
@@ -240,8 +242,13 @@ export const LIP = 8
  * boils on the side of the harbor. Runs from the lip out into the sea.
  */
 export function roller(track: GpTrack, s: number): Spot[] {
-  const { x, z, rx, rz } = base(track, s)
-  const up = ease(SHUT - 20, SHUT - 2, s) * (1 - ease(OPEN + 4, PIPE1, s))
+  const { p, x, z, rx, rz } = base(track, s)
+  const up = ease(SHUT - 20, SHUT - 2, s) * (1 - ease(OPEN + 1, OPEN + 13, s))
+  /** It stays under the hollow, which is a road. */
+  const lid = (far: number) =>
+    p.pipe && Math.abs(far) < p.pipe
+      ? p.y + p.pipe - Math.sqrt(p.pipe ** 2 - far ** 2) - 0.45
+      : 99
   const N = 11
   return Array.from({ length: N + 1 }, (_, i): Spot => {
     const u = i / N
@@ -253,10 +260,15 @@ export function roller(track: GpTrack, s: number): Spot[] {
     return {
       p: [
         x + rx * far,
-        u > 0.98 ? -0.6 : Math.max(-0.4, y - 0.35),
+        u > 0.98
+          ? -1.8
+          : Math.min(lid(far), Math.max(-0.4, y - 0.35)) -
+            1.4 * (1 - ease(0, 0.4, up)),
         z + rz * far,
       ],
-      k: clamp(1.05 - 0.55 * ease(0.6, 1, u) * (0.5 + lump), 0, 1),
+      k:
+        clamp(1.05 - 0.55 * ease(0.6, 1, u) * (0.5 + lump), 0, 1) *
+        ease(0, 0.45, up),
       v: -u * 14,
     }
   })
