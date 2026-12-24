@@ -28,12 +28,26 @@ const SKILL = {
   hard: { pace: 1, think: 16, wait: 20, aim: 0.06, spare: 0, eager: 1.1 },
 }
 
+/** Metres a second for each metre of the circle that a kart drives round. */
+const TURN = 1.9
+/** Slow enough for the tightest corner. */
+const LOW = 8
+/** How far ahead it aims, in metres and in seconds. */
+const REACH = 3.5
+const REACH_V = 0.4
+/** What it costs to turn round, for each place behind the kart. */
+const BACK = 8
+/** What a goal gains by being the one that it is after already. */
+const STEADY = 7
+
 type Brain = {
   flood: Flood
   extra: Float32Array
   path: number[]
   /** Seat that it is after, or -1. */
   foe: number
+  /** Place that it is on its way to, or -1. */
+  goal: number
   /** Next time to think again. */
   next: number
   /** When it got what it holds now, and what that was. */
@@ -59,6 +73,7 @@ function brainOf(st: BattleState, seat: number, nav: Nav) {
     extra: new Float32Array(nav.n),
     path: [],
     foe: -1,
+    goal: -1,
     next: 0,
     since: 0,
     held: null,
@@ -141,6 +156,13 @@ function plan(
   const rnd = (n: number) => gpSample(race.seed, k.seat, tick * 13 + n)
   const start = near(nav, k.x, k.y, k.z, me.room, st.pattern)
   dangers(s, race, k, nav, b.extra)
+  // To turn round costs time and speed: rather go on and round a corner.
+  const [hx, hz] = [fwdX(k.yaw), fwdZ(k.yaw)]
+  for (let i = 0; i < nav.n; i++) {
+    const [dx, dz] = [nav.x[i] - k.x, nav.z[i] - k.z]
+    const d = Math.hypot(dx, dz)
+    if (d > 1 && d < 7 && dx * hx + dz * hz < -0.25 * d) b.extra[i] += BACK
+  }
   flood(nav, b.flood, start, st.pattern, b.extra, (i) => {
     const to = s.def.portals[s.def.portals[i].to].room
     return st.dark[to] >= DARK_WARN - 90
@@ -150,7 +172,12 @@ function plan(
   let best = -1e9
   const offer = (i: number, value: number, foe = -1) => {
     if (i < 0 || dist[i] === Infinity) return
-    const v = value - (inDanger(s, st, nav, i) ? 80 : 0)
+    // Rather finish what it has begun than change its mind all the time.
+    const same =
+      b.goal >= 0 &&
+      nav.room[b.goal] === nav.room[i] &&
+      Math.hypot(nav.x[b.goal] - nav.x[i], nav.z[b.goal] - nav.z[i]) < 6
+    const v = value - (inDanger(s, st, nav, i) ? 80 : 0) + (same ? STEADY : 0)
     if (v <= best) return
     best = v
     goal = i
@@ -227,6 +254,7 @@ function plan(
       b.roam = Math.floor(rnd(5) * nav.n)
     offer(b.roam, 12)
   }
+  b.goal = goal
   pathTo(b.flood, goal, b.path)
 }
 
@@ -267,6 +295,7 @@ function lookAhead(s: Space, race: Race, k: GpKart, b: Brain, nav: Nav) {
   if (!path.length) return false
   aim.x = nav.x[path[0]]
   aim.z = nav.z[path[0]]
+  const reach = REACH + REACH_V * speedXZ(k)
   for (let i = 0; i < Math.min(12, path.length); i++) {
     const j = path[i]
     const via = b.flood.via[j]
@@ -286,9 +315,12 @@ function lookAhead(s: Space, race: Race, k: GpKart, b: Brain, nav: Nav) {
       break
     }
     const y = Math.max(k.y, nav.y[j]) + 0.62
+    const far = Math.hypot(nav.x[j] - k.x, nav.z[j] - k.z)
+    // Not too far, or it cuts the corner and has to turn all at once.
+    if (i > 1 && far > reach) break
     if (
       i > 1 &&
-      sight(s, room, k.x, y, k.z, nav.x[j], y, nav.z[j], 1.05, false) < 1
+      sight(s, room, k.x, y, k.z, nav.x[j], y, nav.z[j], 1.15, false) < 1
     )
       break
     aim.x = nav.x[j]
@@ -472,7 +504,9 @@ export function battleBot(race: Race, seat: number, skill: BattleSkill): Input {
   const bend = Math.abs(err)
   const close = Math.hypot(tx - k.x, tz - k.z)
   const top = k.stats.speed * pace
-  const slow = bend > 1.15 && v > 6.5 && close < 14
+  // The circle that leads there, and how fast a kart gets round it.
+  const round = close / (2 * Math.sin(Math.min(Math.PI / 2, bend)) + 0.01)
+  const slow = bend > 1.3 && v > Math.max(LOW, TURN * round)
   const use = decide(s, race, k, b, skill)
   // The button has to come up before it can be pressed again.
   const press = use > 0 && !b.use

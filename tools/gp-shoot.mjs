@@ -109,7 +109,7 @@ await page.route('http://lab/**', (r) =>
   r.fulfill({ contentType: 'text/html', body: html }),
 )
 await page.goto(
-  `http://lab/?course=${course}&shot=chase&pause=1&lap=${lap}&quality=${quality}&holiday=${holiday}&sky=${sky}&trial=${trial}&trim=${trim}&looks=${looks}`,
+  `http://lab/?course=${course}&shot=chase&pause=1&lap=${lap}&quality=${quality}&holiday=${holiday}&sky=${sky}&trial=${trial}&trim=${trim}&looks=${looks}&still=1`,
 )
 const began = Date.now()
 await page.addScriptTag({ content: bundle.outputFiles[0].text })
@@ -123,13 +123,8 @@ if (times)
   ))
     console.log(`${String(Math.round(ms)).padStart(7)}  ${name}`)
 
-const settle = async () => {
-  // Three frames: one to pose, one to draw, one to be sure.
-  const n = await page.evaluate(() => window.gpLab.stats().frames)
-  await page.waitForFunction((k) => window.gpLab.stats().frames >= k + 3, n, {
-    timeout: 300000,
-  })
-}
+// Two frames: one to pose and catch up, one to look at.
+const settle = () => page.evaluate(() => window.gpLab.draw(2))
 const snap = async (name) => {
   await settle()
   const file = `${out}/${course}-${name}.png`
