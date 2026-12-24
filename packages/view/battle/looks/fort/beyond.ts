@@ -110,8 +110,13 @@ export function shell(b: Bag, far: boolean, r: Room) {
     b.box(PANEL, 0, r.high - 1.2, 0.8, 2 * wide, 2.4, 2)
   }
   b.home()
+  // The ceiling shows only from below, so that a map can be drawn from above.
   b.kind = KIND.plaster
-  b.box('#d8cdb8', 0, r.high + 0.5, 0, 2 * r.X, 1, 2 * r.Z)
+  const c = ink('#d8cdb8')
+  const [p, q] = [-1, 1].map((s) =>
+    [-1, 1].map((k) => b.vert(s * r.X, r.high, k * r.Z, c)),
+  )
+  b.quad(p[0], q[0], p[1], q[1])
   b.kind = KIND.wood
   for (let x = -r.X + 14; x < r.X; x += 24)
     b.box('#6b4526', x, r.high - 1.2, 0, 3, 3.4, 2 * r.Z)

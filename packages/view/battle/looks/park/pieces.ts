@@ -84,7 +84,7 @@ export function bandfloor(b: Bag, far: boolean, blk: Block) {
 }
 
 /** A pillar of cast iron, painted, with a flower basket. */
-export function pillar(b: Bag, far: boolean, blk: Block, seed: number) {
+export function pillar(b: Bag, far: boolean, blk: Block) {
   const { r, y0, y1 } = blk
   const h = y1
   b.kind = KIND.gloss
@@ -130,7 +130,6 @@ export function pillar(b: Bag, far: boolean, blk: Block, seed: number) {
     })
     pipe(b, TEAL, curl, 0.045, 6)
   }
-  void seed
 }
 
 /** A striped roof like a crown, with bulbs along its rim. */
@@ -456,7 +455,7 @@ export function tree(b: Bag, blk: { r: number; style?: number }, seed: number) {
 }
 
 /** A table with benches and a cloth of checks, laid for six. */
-export function picnic(b: Bag, far: boolean, blk: Block, seed: number) {
+export function picnic(b: Bag, far: boolean, blk: Block) {
   const { hx, hz, y1 } = blk
   const long = hx >= hz
   const [w, l] = long ? [2 * hx, 2 * hz] : [2 * hz, 2 * hx]
@@ -626,11 +625,15 @@ export function picnic(b: Bag, far: boolean, blk: Block, seed: number) {
       14,
     )
   }
-  void seed
 }
 
 /** A cart with an awning. Whoever keeps it has more balloons than hands. */
-export function stall(b: Bag, far: boolean, blk: Block, seed: number) {
+export function stall(
+  b: Bag,
+  far: boolean,
+  blk: Pick<Block, 'hx' | 'hz'>,
+  seed: number,
+) {
   const [w, l] = [2 * blk.hx, 2 * blk.hz]
   const c = [RED, SKY, PINK, TEAL][seed % 4]
   const h = 1.15

@@ -423,9 +423,9 @@ function filling(b: Bag, w: number, h: number, l: number, seed: number) {
       x,
       h - 0.85 - 0.2 * hash(seed + i),
       (hash(seed + i * 3) - 0.5) * 0.3,
-      0.62,
       0.5,
-      l * 0.42,
+      0.4,
+      l * 0.3,
       seed + i,
       0,
     )

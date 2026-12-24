@@ -1,208 +1,440 @@
 import * as T from 'three'
 import type { Block } from '../../../battle'
-import { type Bag, hash, KIND } from '../../gp/mesh'
+import { jojoBalloon } from '../../gp/jojo'
+import { type Bag, KIND } from '../../gp/mesh'
+import { MOTE } from '../../gp/particles'
 import { joint } from '../../gp/rig'
-import { ball, hoop, lathe } from '../../gp/shapes'
+import type { Plot } from '../../gp/scenery'
+import { ball, lathe, pipe } from '../../gp/shapes'
 import { SKIES } from '../../gp/skies'
-import type { ArenaLook } from '../site'
-import { at, castOf, drums, solid, spinners, tree, wedge } from '../stock'
+import type { ArenaLook, Site } from '../site'
+import {
+  castOf,
+  drums,
+  groundAt,
+  type Mover,
+  mover,
+  spinners,
+  whole,
+} from '../stock'
+import { standOf } from './fort/boxes'
+import type { P2, V3 } from './fort/card'
+import {
+  airship,
+  cabin,
+  CABINS,
+  fair,
+  flags,
+  kite,
+  land,
+  legs,
+  sideX,
+  sideZ,
+  terrace,
+  terraces,
+  wall,
+  WHEEL,
+  wheel,
+  woods,
+} from './park/beyond'
+import { mown, path, plaza, round } from './park/ground'
+import {
+  bandfloor,
+  bandroof,
+  bed,
+  bench,
+  bridge,
+  CREAM,
+  fountain,
+  GOLD,
+  hedge,
+  picnic,
+  pillar,
+  PINK,
+  ramp,
+  RED,
+  SKY,
+  stall,
+  TEAL,
+  tree,
+} from './park/pieces'
 
-const RED = '#e8433a'
-const CREAM = '#fff3dc'
-const TEAL = '#1fa7a0'
-const GOLD = '#ffc83c'
+const PAVING = '#d6b487'
+const VIOLET = '#8a55d0'
 
-/** A round roof with stripes, horses on poles and a floor that turns. */
-const carousel = (blk: Block) => (far: boolean) => {
-  const root = new T.Group()
-  joint(root, 0, 0, 0, (b) => {
-    const n = far ? 12 : 24
-    b.kind = KIND.gloss
-    lathe(
-      b,
-      (_, i) => (i % 2 ? RED : CREAM),
-      0,
-      0,
-      0,
-      [
-        [blk.r, -0.1],
-        [blk.r, blk.y1 - 0.06],
-        [blk.r - 0.1, blk.y1],
-      ],
-      n,
-    )
-    b.kind = KIND.wood
-    lathe(
-      b,
-      (_, i) => (i % 2 ? '#e9c98f' : '#d9b173'),
-      0,
-      0,
-      0,
-      [
-        [blk.r - 0.1, blk.y1],
-        [1.4, blk.y1],
-      ],
-      n,
-    )
-    b.kind = KIND.gloss
+function* build(site: Site): Generator<string, void> {
+  const { def } = site
+  const [room] = def.rooms
+  site.floor(0, 1.5, mown, KIND.lawn, 1.2)
+  yield 'lawn'
+  // Everything is laid out round the block in the middle.
+  const mid = def.blocks.find((b) => ['bandstand', 'carousel'].includes(b.look))
+  const { r, x, z } = mid ?? { r: 6, x: 0, z: 0 }
+  site.both(0, (b, far) => {
+    b.home()
+    path(b, far, room, round(room, 5.2), 5.6, PAVING)
+    // Ways from the square to all four sides.
+    const [ex, ez] = [room.hx - 6.2, room.hz - 6.2]
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const from: P2 = [x + dx * (r + 3), z + dz * (r + 3)]
+      path(b, far, room, [from, [dx * ex, dz * ez]], 5, PAVING)
+    }
+    plaza(b, far, room, x, z, Math.max(0, r - 0.4), r + 5.2)
   })
-  return root
+  yield 'paths'
+  let n = 0
+  for (const [blk, i, where] of [...site.still()]) {
+    const y = blk.y0 > 0 ? 0 : groundAt(room, blk.x, blk.z)
+    site.both(where, (b, far) => {
+      standOf(b, blk)(0, 0, 0, blk.y2 === undefined ? y : 0)
+      draw(b, far, blk, (blk.style ?? i) + 1)
+      b.kind = KIND.plain
+    })
+    if (++n % 4 === 0) yield 'piece ' + n
+  }
+  site.both(0, (b, far) => wall(b, far, room))
+  yield 'wall'
+  site.both(0, (b, far) => flags(b, far, room))
+  yield 'flags'
 }
 
-function hedge(b: Bag, blk: Block, far: boolean) {
-  at(b, blk, 0)
-  b.kind = KIND.leaf
-  b.box('#2f7a36', 0, blk.y1 / 2, 0, 2 * blk.hx, blk.y1, 2 * blk.hz)
-  if (far) return
-  const n = Math.round(blk.hx * blk.hz * 6)
-  for (let i = 0; i < n; i++) {
-    const s = i * 7.3 + (blk.x + 90) * 3
-    const x = (hash(s) * 2 - 1) * blk.hx
-    const z = (hash(s + 1) * 2 - 1) * blk.hz
-    b.lump('#3a8c3f', x, blk.y1 - 0.05, z, 0.5, 0.34, 0.5, s, 1, '#6fbf4e')
+function draw(b: Bag, far: boolean, blk: Block, seed: number) {
+  const { hx, hz, y1 } = blk
+  switch (blk.look) {
+    case 'bandstand':
+      return bandfloor(b, far, blk)
+    case 'pillar':
+      return pillar(b, far, blk)
+    case 'bandroof':
+      return bandroof(b, far, blk)
+    case 'fountain':
+      return fountain(b, far, blk)
+    case 'bed':
+      return bed(b, far, blk, seed)
+    case 'tree':
+      return tree(b, blk, seed)
+    case 'picnic':
+      return picnic(b, far, blk)
+    case 'stall':
+      return stall(b, far, blk, seed)
+    case 'hedge':
+      return hedge(b, far, blk, seed)
+    case 'bench':
+      return bench(b, far, 2 * hx, 2 * hz, y1)
+    case 'bridge':
+      if (blk.y2 === undefined) return bridge(b, far, blk)
+      return ramp(b, far, blk, seed)
+    case 'pole':
+      return pole(b, blk)
   }
+  if (blk.y2 !== undefined) return ramp(b, far, blk, seed)
+  b.kind = KIND.wood
+  b.box('#b5793f', 0, y1 / 2, 0, 2 * hx, y1, 2 * hz)
+}
+
+/** The middle of a carousel, as long as there is one. */
+function pole(b: Bag, { r }: Block) {
+  b.kind = KIND.gloss
+  const line: P2[] = [
+    [r, 0],
+    [r, 1.2],
+    [r * 0.86, 1.4],
+    [r * 0.86, 4.6],
+    [r, 4.8],
+    [r, 6],
+    [0, 6.2],
+  ]
+  lathe(b, (i) => (i % 2 ? CREAM : RED), 0, 0, 0, line, 16)
+}
+
+function* around(site: Site, plot: Plot): Generator<string, void> {
+  const [room] = site.def.rooms
+  const both = (draw: (b: Bag, far: boolean) => void) =>
+    [plot.near[0], plot.far[0]].forEach((b, i) => {
+      draw(b, i === 1)
+      b.home()
+    })
+  both((b, far) => land(b, far, room))
+  yield 'land'
+  for (const [i, s] of terraces(room).entries()) {
+    both((b, far) => terrace(b, far, s, i + 1))
+    yield 'terrace'
+  }
+  both((b, far) => fair(b, far, room))
+  yield 'fair'
+  both((b) => woods(b, room))
+  yield 'woods'
+  both((b) => {
+    const [x, z] = [sideX(WHEEL.x, room), sideZ(WHEEL.z, room)]
+    b.place(x, 0.4, z, Math.atan2(x, -z))
+    legs(b, WHEEL.y, WHEEL.r)
+  })
+}
+
+/** The big wheel, with cabins that stay upright. */
+function bigWheel(site: Site, phone: boolean): Mover {
+  const [room] = site.def.rooms
+  const { y, r } = WHEEL
+  const [x, z] = [sideX(WHEEL.x, room), sideZ(WHEEL.z, room)]
+  return mover(
+    phone,
+    r + 4,
+    (far) => {
+      const root = new T.Group()
+      const spin = joint(root, 0, y, 0, (b) => wheel(b, far, r))
+      spin.name = 'spin'
+      for (let i = 0; i < CABINS; i++) {
+        const a = (i / CABINS) * Math.PI * 2
+        const c = [RED, GOLD, SKY, PINK, TEAL][i % 5]
+        joint(spin, Math.cos(a) * r, Math.sin(a) * r, 0, (b) =>
+          cabin(b, c),
+        ).name = 'cabin'
+      }
+      return root
+    },
+    (o, { t }) => {
+      o.position.set(x, 0.4, z)
+      o.rotation.y = -Math.atan2(x, -z)
+      const a = t * 0.09
+      for (const spin of o.children) {
+        if (spin.name !== 'spin') continue
+        spin.rotation.z = a
+        for (const c of spin.children)
+          if (c.name === 'cabin')
+            c.rotation.z = -a + 0.05 * Math.sin(t * 1.1 + c.position.x)
+      }
+    },
+  )
+}
+
+type Ship = [x: number, y: number, z: number, size: number, tones: string[]]
+const SHIPS: Ship[] = [
+  [-0.75, 26, -62, 1.25, [RED, CREAM, GOLD, CREAM]],
+  [0.1, 44, -96, 1.5, [SKY, CREAM, TEAL, CREAM]],
+  [74, 34, 0.3, 1.4, [GOLD, '#ff8a2a', RED, PINK]],
+  [-84, 40, -0.5, 1.5, [VIOLET, PINK, CREAM, GOLD]],
+  [-0.4, 32, 78, 1.3, [TEAL, GOLD, CREAM, RED]],
+  [0.8, 48, 92, 1.5, [PINK, CREAM, SKY, CREAM]],
+]
+
+/** Balloons that drift over the trees. */
+function ships(site: Site, phone: boolean): Mover[] {
+  const [room] = site.def.rooms
+  return SHIPS.map(([x, y, z, size, tones], i) =>
+    mover(
+      phone,
+      16 * size,
+      whole((b, far) => airship(b, far, tones, i)),
+      (o, { t }) => {
+        o.position.set(
+          sideX(x, room) + 5 * Math.sin(t * 0.05 + i),
+          y + 1.6 * Math.sin(t * 0.21 + i * 2),
+          sideZ(z, room) + 4 * Math.cos(t * 0.04 + i),
+        )
+        o.rotation.set(
+          0.02 * Math.sin(t * 0.4 + i),
+          t * 0.03 + i,
+          0.02 * Math.cos(t * 0.33 + i),
+        )
+        o.scale.setScalar(size)
+      },
+    ),
+  )
+}
+
+type Kite = [x: number, y: number, z: number, tones: string[]]
+const KITES: Kite[] = [
+  [-18, 17, -0.6, [RED, GOLD, GOLD, RED]],
+  [16, 20, -0.7, [SKY, CREAM, CREAM, SKY]],
+  [0.5, 19, 20, [PINK, VIOLET, VIOLET, PINK]],
+  [-0.5, 23, -22, [TEAL, GOLD, GOLD, TEAL]],
+  [-20, 21, 0.7, [GOLD, RED, SKY, TEAL]],
+]
+
+/** Kites, each with a tail of bows. */
+function kites(site: Site, phone: boolean): Mover[] {
+  const [room] = site.def.rooms
+  return KITES.map(([x, y, z, tones], i) =>
+    mover(
+      phone,
+      7,
+      () => {
+        const root = joint(null, 0, 0, 0, (b) => kite(b, tones))
+        let at: T.Object3D = root
+        for (let k = 0; k < 9; k++) {
+          at = joint(at, 0, k ? -0.62 : -1.35, 0, (b) => {
+            b.kind = KIND.fabric
+            b.tube('#fbf3e0', 0, 0, 0, 0.016, 0, -0.62, 0, 0.016, 4)
+            for (const s of [-1, 1])
+              b.tube(tones[k % 4], 0, -0.3, 0, 0.03, s * 0.28, -0.3, 0, 0.14, 7)
+          })
+          at.name = 'tail'
+        }
+        return root
+      },
+      (o, { t }) => {
+        const p = i * 1.7
+        o.position.set(
+          sideX(x, room) + 2.4 * Math.sin(t * 0.5 + p),
+          y + 1.5 * Math.sin(t * 0.83 + p),
+          sideZ(z, room) + 1.4 * Math.cos(t * 0.6 + p),
+        )
+        o.rotation.set(-0.45, 0.7 + p, 0.3 * Math.sin(t * 1.1 + p))
+        o.scale.setScalar(1.7)
+        let k = 0
+        o.traverse((c) => {
+          if (c.name !== 'tail') return
+          k++
+          c.rotation.z = 0.22 * Math.sin(t * 3.4 - k * 0.7 + p)
+          c.rotation.x = 0.1 + 0.1 * Math.sin(t * 2.3 - k * 0.6)
+        })
+      },
+    ),
+  )
+}
+
+/** Water that rises from the middle of the fountain and falls in arcs. */
+function jets(site: Site, phone: boolean): Mover[] {
+  return site.def.blocks.flatMap((blk) => {
+    if (blk.look !== 'fountain') return []
+    const rings = [
+      { tall: 1.7, n: 12, out: blk.r * 0.62 },
+      { tall: 2.7, n: 6, out: blk.r * 0.3 },
+    ]
+    return mover(
+      phone,
+      blk.r + 3,
+      (far) => {
+        const root = new T.Group()
+        for (const { tall, n, out } of rings)
+          joint(root, 0, Math.max(blk.y1, 0.7) - 0.2, 0, (b) => {
+            b.kind = KIND.foam
+            const many = far ? n / 2 : n
+            for (let i = 0; i < many; i++) {
+              const a = (i / many) * Math.PI * 2
+              const arc = Array.from({ length: 11 }, (_, k): V3 => {
+                const u = k / 10
+                const d = 0.18 + out * u
+                return [
+                  Math.cos(a) * d,
+                  tall * 4 * u * (1 - u),
+                  Math.sin(a) * d,
+                ]
+              })
+              pipe(b, '#dff6fb', arc, (u) => 0.05 + 0.1 * u, 7)
+            }
+          })
+        return root
+      },
+      (o, { t }) => {
+        o.position.set(blk.x, 0, blk.z)
+        o.rotation.y = t * 0.12
+        o.children.forEach((c, i) => {
+          const k = 0.09 * Math.sin(t * 2.1 + i * 2) + 0.03 * Math.sin(t * 13)
+          c.scale.set(1, 0.92 + k, 1)
+        })
+      },
+    )
+  })
+}
+
+/** A round floor that turns, for a layout with a carousel. */
+const carousel = (blk: Block) => (far: boolean) =>
+  joint(null, 0, 0, 0, (b) => bandfloor(b, far, blk))
+
+/** A drum with a skin that everything bounces off. */
+function drum(b: Bag, blk: Block, far: boolean) {
+  const { r, y1 } = blk
+  b.kind = KIND.gloss
+  const line: P2[] = [
+    [r * 0.98, 0],
+    [r, 0.1],
+    [r, 0.34],
+    [r * 0.95, 0.4],
+    [r * 0.95, y1 - 0.42],
+    [r, y1 - 0.36],
+    [r, y1 - 0.1],
+    [r * 0.93, y1],
+    [0, y1 + 0.05],
+  ]
+  const tones = [GOLD, GOLD, GOLD, RED, GOLD, GOLD, GOLD, CREAM]
+  lathe(b, (i) => tones[i] ?? CREAM, 0, 0, 0, line, far ? 14 : 36)
+  if (far) return
+  // Ropes from hoop to hoop.
+  const rope = Array.from({ length: 29 }, (_, i): V3 => {
+    const a = (i / 28) * Math.PI * 2
+    const q = r * 0.99
+    return [Math.cos(a) * q, i % 2 ? y1 - 0.4 : 0.4, Math.sin(a) * q]
+  })
+  b.kind = KIND.fabric
+  pipe(b, CREAM, rope, 0.06, 6)
+  b.kind = KIND.gloss
+  ball(b, RED, 0, y1 + 0.04, 0, 0.5, 0.1)
+}
+
+const SPLASH = {
+  kind: MOTE.puff,
+  color: '#eefbff',
+  size: 0.22,
+  life: 0.5,
+  grow: 0.5,
+  fall: 3,
+  alpha: 0.5,
 }
 
 export const PARK_LOOK: ArenaLook = {
   sky: [
-    { ...SKIES.noon, near: 90, far: 330 },
-    { ...SKIES.sunset, near: 70, far: 300 },
+    {
+      ...SKIES.noon,
+      at: [214, 44],
+      near: 120,
+      far: 430,
+      cover: 0.36,
+      fog: '#c4e2ea',
+    },
+    { ...SKIES.sunset, near: 90, far: 400 },
   ],
-  build(site) {
-    const [room] = site.def.rooms
-    site.floor(
-      0,
-      2,
-      (x, z, gap) =>
-        gap < 2.5
-          ? '#e9d9b0'
-          : Math.hypot(x, z) < 9
-            ? '#ffd27a'
-            : (Math.round(x / 4) + Math.round(z / 4)) % 2
-              ? '#5fb8d8'
-              : '#6cc4e2',
-      KIND.plain,
-      1.5,
-    )
-    for (const [blk, , r] of site.still())
-      site.both(r, (b, far) => {
-        if (blk.look === 'pole') {
-          at(b, blk, 0)
-          b.kind = KIND.gloss
-          lathe(
-            b,
-            (ring) => (ring % 2 ? CREAM : RED),
-            0,
-            0,
-            0,
-            [
-              [blk.r, 0],
-              [blk.r, 1.2],
-              [blk.r * 0.86, 1.4],
-              [blk.r * 0.86, 4.6],
-              [blk.r, 4.8],
-              [blk.r, 6],
-              [0, 6.2],
-            ],
-            16,
-          )
-        } else if (blk.look === 'hedge') hedge(b, blk, far)
-        else if (blk.look === 'ramp') {
-          b.kind = KIND.wood
-          wedge(b, blk, GOLD, '#f0b64a')
-        } else {
-          b.kind = KIND.wood
-          solid(b, blk, '#b5793f')
-        }
-        b.kind = KIND.plain
-      })
-    // The rim: a low wall of stripes with a rounded cap.
-    const { hx, hz, corner: c } = room
-    const path: [number, number][] = []
-    for (const [sx, sz, from] of [
-      [1, -1, 0],
-      [1, 1, 1],
-      [-1, 1, 2],
-      [-1, -1, 3],
-    ])
-      for (let i = 0; i <= 8; i++) {
-        const a = ((from + i / 8) * Math.PI) / 2
-        path.push([
-          sx * (hx - c) + Math.sin(a) * c,
-          sz * (hz - c) - Math.cos(a) * c,
-        ])
-      }
-    path.push(path[0])
-    site.both(0, (b) => {
-      let k = 0
-      for (let i = 0; i + 1 < path.length; i++) {
-        const [x0, z0] = path[i]
-        const [x1, z1] = path[i + 1]
-        const long = Math.hypot(x1 - x0, z1 - z0)
-        const n = Math.max(1, Math.round(long / 2))
-        const yaw = Math.atan2(x1 - x0, -(z1 - z0))
-        for (let j = 0; j < n; j++) {
-          const u = (j + 0.5) / n
-          b.place(x0 + (x1 - x0) * u, 0, z0 + (z1 - z0) * u, yaw)
-          b.kind = KIND.gloss
-          b.box(k++ % 2 ? RED : CREAM, 0.45, 0.4, 0, 0.9, 1.2, long / n + 0.02)
-        }
-      }
-    })
-    const [near, distant] = site.bags(0)
-    for (const [b, far] of [
-      [near, false],
-      [distant, true],
-    ] as const)
-      for (let i = 0; i < 46; i++) {
-        const a = (i / 46) * Math.PI * 2
-        const x = Math.cos(a) * (hx + 7 + hash(i) * 14)
-        const z = Math.sin(a) * (hz + 6 + hash(i * 3) * 12)
-        b.place(x, 0, z, hash(i) * 6)
-        tree(
-          b,
-          far,
-          5 + hash(i * 7) * 4,
-          2.4 + hash(i * 5),
-          '#3f9a44',
-          '#8fd35c',
-          i,
-        )
-        b.home()
-      }
-    site.both(0, (b) => {
-      b.kind = KIND.leaf
-      b.home()
-      b.box('#58ad48', 0, -0.35, 0, 190, 0.3, 170)
-      b.kind = KIND.plain
-    })
-  },
+  grass: 0.5,
+  build,
+  around,
   cast(site, phone) {
+    const [room] = site.def.rooms
     return castOf([
       ...spinners(site, phone, carousel),
-      ...drums(site, phone, (b, blk) => {
-        b.kind = KIND.gloss
-        lathe(
-          b,
-          (ring) => [TEAL, CREAM, TEAL, CREAM, GOLD][ring] ?? GOLD,
-          0,
-          0,
-          0,
-          [
-            [blk.r * 0.86, 0],
-            [blk.r, 0.5],
-            [blk.r, 1.1],
-            [blk.r, 1.6],
-            [blk.r * 0.8, blk.y1 - 0.2],
-            [0, blk.y1],
-          ],
-          20,
+      ...jets(site, phone),
+      ...drums(site, phone, drum),
+      bigWheel(site, phone),
+      ...ships(site, phone),
+      ...kites(site, phone),
+      // One of the balloons is a cat that everybody knows.
+      mover(phone, 14, jojoBalloon, (o, { t }) => {
+        o.position.set(
+          sideX(-0.15, room) + 6 * Math.sin(t * 0.07),
+          22 + 1.4 * Math.sin(t * 0.3),
+          sideZ(-34, room),
         )
-        b.place(0, 0.8, 0, 0, 1, Math.PI / 2)
-        hoop(b, '#ffffff', 0, 0, 0, blk.r + 0.06, 0.12, 0.3, 24)
-        b.home()
-        ball(b, RED, 0, blk.y1 + 0.2, 0, 0.5)
+        o.rotation.y = Math.PI + 0.35 * Math.sin(t * 0.11)
+        o.scale.setScalar(3)
       }),
     ])
+  },
+  fx: ({ site, motes, chance }) => {
+    const wells = site.def.blocks.filter((b) => b.look === 'fountain')
+    return {
+      ambient(_, { dt }) {
+        for (const w of wells) {
+          if (!chance(60, dt)) continue
+          const a = Math.random() * Math.PI * 2
+          const d = w.r * (0.5 + 0.3 * Math.random())
+          const [x, z] = [w.x + Math.cos(a) * d, w.z + Math.sin(a) * d]
+          motes.add(SPLASH, x, w.y1 + 0.1, z, 0, 1.2, 0)
+        }
+      },
+    }
   },
 }
