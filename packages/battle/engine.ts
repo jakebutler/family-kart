@@ -64,8 +64,8 @@ import {
 /** How long nothing can touch a driver who has just lost a balloon. */
 export const MERCY = Math.round(2.4 * HZ)
 /** When the last part begins, and when it is over whatever happens. */
-export const SUDDEN_AT = 105 * HZ
-export const LIMIT = 165 * HZ
+export const SUDDEN_AT = 90 * HZ
+export const LIMIT = 150 * HZ
 /** Walls: every so often, after a warning, and how long they take. */
 export const SLIDE_EVERY = 25 * HZ
 export const SLIDE_WARN = Math.round(2.6 * HZ)

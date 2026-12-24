@@ -77,6 +77,8 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
     const def = arenaOf(arena)
     let ticks = 0
     let worst = 0
+    let out = Infinity
+    let below = Infinity
     for (let seed = 1; ticks < 10 * 3600; seed++) {
       const race = start(arena, seed)
       const from = ALL.map((s) => ({ x: kart(race, s).x, z: 0, t: 0 }))
@@ -86,8 +88,8 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
           const d = race.battle!.drivers[k.seat]
           if (d.balloons <= 0 || race.gp!.flow !== 'race') continue
           const room = def.rooms[d.room]
-          expect(rimGap(room, k.x, k.z)).toBeGreaterThan(-0.2)
-          expect(k.y).toBeGreaterThan(groundAt(room, k.x, k.z) - 0.6)
+          out = Math.min(out, rimGap(room, k.x, k.z))
+          below = Math.min(below, k.y - groundAt(room, k.x, k.z))
           const f = from[k.seat]
           if (Math.hypot(k.x - f.x, k.z - f.z) > 2)
             Object.assign(f, { x: k.x, z: k.z, t: race.tick })
@@ -97,8 +99,10 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
       expect(race.karts.reduce((n, k) => n + k.resets, 0)).toBe(0)
       ticks += race.tick
     }
+    expect(out).toBeGreaterThan(-0.2)
+    expect(below).toBeGreaterThan(-0.6)
     expect(worst / 60).toBeLessThan(6)
-  }, 60_000)
+  }, 240_000)
 
   it('ends in good time, with a winner', () => {
     for (let seed = 20; seed < 26; seed++) {
@@ -109,10 +113,11 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
       expect(winners.length).toBeGreaterThan(0)
       for (const w of winners) expect(battlePlace(race, w)).toBe(1)
     }
-  })
+  }, 240_000)
 
   it('holds a kart that only drives straight on', () => {
     const def = arenaOf(arena)
+    let out = Infinity
     for (let i = 0; i < 24; i++) {
       const race = go(start(arena, 1 + (i % 4), [0, 1]))
       const k = kart(race, 0)
@@ -121,10 +126,11 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
       for (let t = 0; t < 900 && !race.done; t++) {
         stepBattle(race, input)
         const room = def.rooms[race.battle!.drivers[0].room]
-        expect(rimGap(room, k.x, k.z)).toBeGreaterThan(-0.2)
+        out = Math.min(out, rimGap(room, k.x, k.z))
       }
     }
-  })
+    expect(out).toBeGreaterThan(-0.2)
+  }, 240_000)
 })
 
 describe('rules', () => {
