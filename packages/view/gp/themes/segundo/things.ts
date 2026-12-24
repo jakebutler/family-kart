@@ -271,17 +271,8 @@ export function tug(far: boolean) {
   return root
 }
 
-const TOWNS = [
-  'SNOQUALMIE',
-  'LINDSAY',
-  'SAN FRANCISCO',
-  'LONG BEACH',
-  'MURRIETA',
-]
-export const STICKERS = TOWNS
-
 /** Little pictures of the family's towns: a peak, an orange, a bridge, a cat, a hill. */
-function sticker(
+export function sticker(
   b: Bag,
   k: number,
   x: number,

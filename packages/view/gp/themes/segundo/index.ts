@@ -12,8 +12,10 @@ import {
 } from './ground'
 import { cast } from './cast'
 import { debris } from './debris'
+import { jumbo } from './jumbo'
 import { mag, orbit } from './orbit'
 import { sky } from './sky'
+import { terminal } from './terminal'
 import { water } from './water'
 
 export const segundo: Theme = {
@@ -34,7 +36,7 @@ export const segundo: Theme = {
   clearings: [],
   block: () => true,
   plant() {},
-  build: [...orbit],
+  build: [terminal, jumbo, ...orbit],
   mag,
   toys: { debris },
   cast,
