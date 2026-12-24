@@ -353,8 +353,8 @@ dialog label {
   background: var(--cranberry) center / 22vh;
 }
 .standings .slate {
-  width: min(78%, 72vh);
-  padding: 1.7vh 2.6vh 1.9vh;
+  width: min(76%, 66vh);
+  padding: 1.5vh 3vh 1.5vh;
   color: var(--ink);
   background: var(--cream);
   border-radius: 2.4vh;
@@ -364,12 +364,12 @@ dialog label {
 .standings strong {
   display: block;
   color: var(--cranberry);
-  font: 900 3.6vh/1.2 var(--type);
+  font: 900 3.8vh/1.15 var(--type);
   text-align: center;
 }
 .standings ol {
   position: relative;
-  height: 30vh;
+  height: 33vh;
   margin: 0.6vh 0 0;
   padding: 0;
   list-style: none;
@@ -379,22 +379,20 @@ dialog label {
   inset: calc(var(--i, 0) * 25%) 0 auto;
   display: flex;
   align-items: center;
-  gap: 1.4vh;
+  gap: 1.8vh;
   height: 25%;
-  font: 900 3vh/1 var(--type);
+  font: 900 3.9vh/1 var(--type);
+  border-top: 0.2vh dashed #2b173326;
   transition: top 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
-.standings li + li {
-  border-top: 0.2vh dashed #2b173326;
-}
 .standings b {
-  width: 6.4vh;
-  font-size: 3.7vh;
+  width: 9vh;
+  font-size: 4.6vh;
 }
 .standings i {
   flex: none;
-  width: 6vh;
-  height: 6vh;
+  width: 7vh;
+  height: 7vh;
   overflow: hidden;
   background: var(--c);
   border-radius: 50%;
@@ -410,7 +408,7 @@ dialog label {
   display: block;
   margin-top: 0.4vh;
   color: #2b1733b3;
-  font-size: 1.8vh;
+  font-size: 2.1vh;
 }
 .standings em {
   color: var(--cranberry);

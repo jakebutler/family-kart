@@ -74,8 +74,11 @@ export function reel(track: GpTrack, most = 3): Take[] {
     const word = LOOKS[('look' in r && r.look) || ''] ?? WORDS[r.kind]
     if (r.kind === 'cannon')
       add(r.s0, r.s1, word, {
-        s0: r.s0 - 8,
-        s1: r.s0 + Math.min(72, (r.s1 - r.s0) * 0.45),
+        // A rocket is worth a look before it goes. High up there is only sky.
+        s0: r.s0 - (r.look === 'rocket' ? 44 : 8),
+        s1:
+          r.s0 +
+          (r.look === 'rocket' ? 30 : Math.min(72, (r.s1 - r.s0) * 0.45)),
         up: 3.4,
         side: 2.4,
         air: r,
