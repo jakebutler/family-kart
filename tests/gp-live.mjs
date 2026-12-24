@@ -8,6 +8,9 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { chromium, webkit } from 'playwright'
 import { knowsDriver } from './known-driver.mjs'
 
+// A slow machine may take several times as long.
+const PATIENCE = Number(process.env.E2E_PATIENCE ?? 1)
+
 const port = Number(process.env.E2E_PORT ?? 3241)
 assert(port > 1023 && port <= 65535)
 const url = 'http://127.0.0.1:' + port
@@ -48,7 +51,7 @@ try {
   })
   browsers.push(browser)
   const tv = await browser.newPage({ viewport: { width: 960, height: 540 } })
-  tv.setDefaultTimeout(20000)
+  tv.setDefaultTimeout(20000 * PATIENCE)
   tv.on('pageerror', (error) => errors.push(error.message))
   tv.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text())
@@ -62,7 +65,9 @@ try {
   await tv.locator('body[data-phase=countdown] #game').waitFor()
   await wait(700)
   await tv.screenshot({ path: out + '/countdown.png' })
-  await tv.locator('body[data-phase=race] #game').waitFor({ timeout: 12000 })
+  await tv
+    .locator('body[data-phase=race] #game')
+    .waitFor({ timeout: 12000 * PATIENCE })
   await wait(800)
   const before = await tv.evaluate(() => {
     const race = window.familyKart.race()
@@ -216,7 +221,9 @@ try {
   await phone.screenshot({ path: out + '/pad-lobby.png' })
   await phone.locator('#ready').tap({ force: true })
   await tv.locator('#start:enabled').click()
-  await tv.locator('body[data-phase=race] #game').waitFor({ timeout: 12000 })
+  await tv
+    .locator('body[data-phase=race] #game')
+    .waitFor({ timeout: 12000 * PATIENCE })
   await phone.locator('#item').waitFor()
   assert(await phone.locator('#gas').isHidden(), 'auto gas is the default')
   await phone.screenshot({ path: out + '/pad-race.png' })

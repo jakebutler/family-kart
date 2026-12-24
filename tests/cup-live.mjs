@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { rehearse } from './phone.mjs'
 
+// A slow machine may take several times as long.
+const PATIENCE = Number(process.env.E2E_PATIENCE ?? 1)
+
 process.env.E2E_PORT ??= '3251'
 await rehearse(
   'cup-live',
@@ -71,7 +74,7 @@ await rehearse(
           .locator(
             'body[data-phase=results] #body table, body[data-phase=pause] #why',
           )
-          .waitFor({ timeout: 70000 })
+          .waitFor({ timeout: 70000 * PATIENCE })
         if ((await tv.locator('#why').count()) === 0) break
         console.warn(
           'Pause in heat',

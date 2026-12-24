@@ -24,6 +24,8 @@ export type Recipe = {
   duck?: number
   /** Seconds before the same sound may start again. */
   gap?: number
+  /** Footsteps: the tenth in a row counts as much as the first. */
+  steps?: boolean
   make: (t: Tape, take: number) => void
 }
 
