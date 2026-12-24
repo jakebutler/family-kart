@@ -1,215 +1,246 @@
-import type { Spot, Swat } from '../types'
+import type { ArenaDef, Swat } from '../types'
 import { Builder, finish, room } from './build'
 
 /**
- * Jojo's Box Fort: a maze of cardboard, 9 cells by 7 of 10 m each, drawn
+ * Jojo's Box Fort: a maze of cardboard, 11 cells by 7 of 9 m each, drawn
  * below. It looks the same turned round by 180 degrees, so that every corner
- * is as good a start as the next.
+ * is as good a start as the next. No aisle runs straight for more than two
+ * cells without something in the way, so that everybody meets round corners.
  *
  * Cells: `#` a box to drive on, `=` a corridor with a deck above it, `^v<>` a
- * ramp up that way, `J` the cat's room, `.` a corridor.
+ * ramp up that way, `J` the cat's room, `.` a corridor, `~` and `!` a corridor
+ * from side to side or up and down with a hump in it, `/` and `\` two corners
+ * back to back with a wall between them, `z` and `s` the same with a flap in
+ * that wall.
  * Edges: `-` and `|` are walls, `f` a cat flap. A pair of letters is one wall
  * that slides: it begins at the small letter and goes to the capital.
  */
 const PLAN = [
-  '+ + + + + + + + + +',
-  ' . . .f. .a. . . . ',
-  '+c+C+ + + + + + + +',
-  ' . # = # =A= # < . ',
-  '+ + + + + +f+ +-+ +',
-  ' .|^|.|J J Jf.b.f. ',
-  '+f+ + + + + + + + +',
-  ' . .B. J J J .B. . ',
-  '+ + + + + + + + +f+',
-  ' .f.b.fJ J J|.|v|. ',
-  '+ +-+ +f+ + + + + +',
-  ' . > # =A= # = # . ',
-  '+ + + + + + + +C+c+',
-  ' . . . .a. .f. . . ',
-  '+ + + + + + + + + +',
+  '+ + + + + + + + + + + +',
+  ' . . ~ . ~ . .f.B.f. . ',
+  '+ +-+-+ + + + + + + + +',
+  ' . . > = # = # =b.|v|. ',
+  '+a+A+-+f+ +f+ + + + + +',
+  ' . = ~ .CJ J Jc. s = . ',
+  '+ + +-+-+ + + +-+ + + +',
+  ' ! # . . J J J . . # ! ',
+  '+ + + +-+ + + +-+-+ + +',
+  ' . = s .cJ J JC. ~ = . ',
+  '+ + + + + +f+ +f+-+A+a+',
+  ' .|^|.b= # = # = < . . ',
+  '+ + + + + + + + +-+-+ +',
+  ' . .f.B.f. . ~ . ~ . . ',
+  '+ + + + + + + + + + + +',
 ]
-const SIZE = 10
-const DECK = 3.4
+const SIZE = 9
+export const DECK = 3.4
 const WALL = 2.95
 const THICK = 1.1
+const HUMP = 1.45
 /** Patterns in which each pair of sliding walls is out, of four. */
 const OUT: Record<string, number[]> = { a: [1, 2], b: [2, 3], c: [0, 1] }
-
-const b = new Builder()
-const cellX = (c: number) => (c - 4) * SIZE
-const cellZ = (r: number) => (r - 3) * SIZE
-const cellAt = (c: number, r: number) => PLAN[2 * r + 1]?.[2 * c + 1] ?? ' '
-const open = (cell: string) => '.J='.includes(cell)
-
-for (let r = 0; r < 7; r++)
-  for (let c = 0; c < 9; c++) {
-    const cell = cellAt(c, r)
-    const x = cellX(c)
-    const z = cellZ(r)
-    const style = r * 9 + c
-    if (cell === '#')
-      b.box('stack', x, z, SIZE, SIZE, DECK, { drive: true, style })
-    else if (cell === '=')
-      b.box('deck', x, z, SIZE, SIZE, DECK, { y0: 2.98, drive: true, style })
-    else if ('^v<>'.includes(cell)) {
-      const yaw = { '^': 0, '>': Math.PI / 2, v: Math.PI, '<': -Math.PI / 2 }[
-        cell as '^'
-      ]
-      b.ramp('ramp', x, z, SIZE - THICK, SIZE, yaw, 0, DECK, { style })
-    }
-  }
+const deg45 = Math.PI / 4
+const CAT = 5.6
+/** Loose boxes: across the four corners, and in the way of a long look. */
+const COVER = [
+  { x: -47.4, z: -29.4, w: 5, l: 2.4, h: 2.2, yaw: -deg45, style: 0 },
+  { x: 47.4, z: -29.4, w: 5, l: 2.4, h: 1.8, yaw: deg45, style: 2 },
+  { x: -25.6, z: 2.4, w: 2.8, l: 2.8, h: 1.6, yaw: 0.3, style: 4 },
+  { x: 9.6, z: -10.4, w: 3, l: 2.4, h: 1.7, yaw: 0.5, style: 6 },
+]
 
 /** Every edge: its letter, its middle, and whether it runs along x. */
 type Edge = { mark: string; x: number; z: number; flat: boolean }
-const edges: Edge[] = []
-for (let line = 0; line < PLAN.length; line++)
-  for (let i = 0; i < PLAN[line].length; i++) {
-    const flat = line % 2 === 0
-    if (flat === (i % 2 === 0)) continue
-    const mark = PLAN[line][i]
-    if (mark === ' ' || mark === '+') continue
-    edges.push({
-      mark,
-      x: ((i - 1) / 2 - 4) * SIZE,
-      z: ((line - 1) / 2 - 3) * SIZE,
-      flat,
-    })
-  }
 
-const turn = (e: Edge) => (e.flat ? 0 : Math.PI / 2)
-const gone = new Set<Edge>()
-edges.forEach((e, style) => {
-  if (gone.has(e)) return
-  if (e.mark === '-' || e.mark === '|')
-    b.box('wall', e.x, e.z, SIZE + THICK, THICK, WALL, { yaw: turn(e), style })
-  else if (e.mark === 'f') {
-    b.flap(e.x, e.z, turn(e), 4.4, 2.5)
+/** Things for one half of the fort, and the same turned round for the other. */
+const twice = <P extends { x: number; z: number }>(list: P[]) =>
+  list.flatMap((p) => [p, { ...p, x: -p.x || 0, z: -p.z || 0 }])
+
+const SWATS: Swat[] = [
+  { x: -19, z: 0, r: 3.7, holeX: -13.5, holeZ: 0 },
+  { x: -9.5, z: 4, r: 4.2, holeX: -4, holeZ: 0 },
+  { x: 0, z: -18.6, r: 3.6, holeX: 0, holeZ: -13.5 },
+].flatMap((s) => [
+  s,
+  {
+    x: -s.x || 0,
+    z: -s.z || 0,
+    r: s.r,
+    holeX: -s.holeX || 0,
+    holeZ: -s.holeZ || 0,
+  },
+])
+
+export function layFort(PLAN: string[]): ArenaDef {
+  const rows = (PLAN.length - 1) / 2
+  const cols = (Math.max(...PLAN.map((l) => l.length)) - 1) / 2
+  const b = new Builder()
+  const cellX = (c: number) => (c - (cols - 1) / 2) * SIZE
+  const cellZ = (r: number) => (r - (rows - 1) / 2) * SIZE
+  const cellAt = (c: number, r: number) => PLAN[2 * r + 1]?.[2 * c + 1] ?? ' '
+  const solid = (cell: string) => '#^v<> '.includes(cell)
+
+  /** A wall with a flap in the middle of it. */
+  const door = (x: number, z: number, yaw: number, l: number, n: number) => {
+    b.flap(x, z, yaw, 4.4, 2.5)
     // Cardboard on both sides of the hole, and a strip above it.
-    const w = (SIZE + THICK - 4.4) / 2
+    const w = (l - 4.4) / 2
     for (const s of [-1, 1]) {
       const d = s * (2.2 + w / 2)
-      b.box(
-        'jamb',
-        e.x + (e.flat ? d : 0),
-        e.z + (e.flat ? 0 : d),
-        w,
-        THICK,
-        WALL,
-        { yaw: turn(e), style },
-      )
+      const [jx, jz] = [x + Math.cos(yaw) * d, z + Math.sin(yaw) * d]
+      b.box('jamb', jx, jz, w, THICK, WALL, { yaw, style: n })
     }
-    b.box('lintel', e.x, e.z, 4.4, THICK, WALL, {
-      y0: 2.5,
-      yaw: turn(e),
-      style,
-    })
-  } else if (e.mark >= 'a') {
-    // Its other place is the nearest capital that is in line with it.
-    const far = (o: Edge) => Math.hypot(o.x - e.x, o.z - e.z)
-    const to = edges
-      .filter((o) => o.mark === e.mark.toUpperCase() && o.flat === e.flat)
-      .sort((p, q) => far(p) - far(q))[0]
-    gone.add(to)
-    b.box('slider', e.x, e.z, SIZE + THICK - 0.1, THICK * 0.8, WALL - 0.1, {
-      id: 'slider-' + e.mark + (e.x > 0 ? 2 : 1),
-      yaw: turn(e),
-      style,
-      slide: { dx: to.x - e.x, dz: to.z - e.z, on: OUT[e.mark] },
-    })
+    b.box('lintel', x, z, 4.4, THICK, WALL, { y0: 2.5, yaw, style: n })
   }
-})
-// A post where walls meet or end keeps corners whole.
-const posts = new Set<string>()
-for (const e of edges)
-  if ('-|f'.includes(e.mark))
-    for (const s of [-1, 1])
-      posts.add([e.x + (e.flat ? s * 5 : 0), e.z + (e.flat ? 0 : s * 5)].join())
-for (const p of posts) {
-  const [x, z] = p.split(',').map(Number)
-  if (Math.abs(x) > 44 || Math.abs(z) > 34) continue
-  const beside = [0, 1].flatMap((i) =>
-    [0, 1].map((j) => cellAt((x - 5) / SIZE + 4 + i, (z - 5) / SIZE + 3 + j)),
-  )
-  if (beside.every(open)) b.disc('post', x, z, 0.85, WALL + 0.02)
+
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const cell = cellAt(c, r)
+      const x = cellX(c)
+      const z = cellZ(r)
+      const style = r * cols + c
+      if (cell === '#')
+        b.box('stack', x, z, SIZE, SIZE, DECK, { drive: true, style })
+      else if (cell === '=')
+        b.box('deck', x, z, SIZE, SIZE, DECK, { y0: 2.98, drive: true, style })
+      else if ('^v<>'.includes(cell)) {
+        const yaw = [0, Math.PI / 2, Math.PI, -Math.PI / 2][
+          '^>v<'.indexOf(cell)
+        ]
+        b.ramp('ramp', x, z, SIZE - THICK, SIZE, yaw, 0, DECK, { style })
+      } else if ('~!'.includes(cell))
+        for (const s of [1, -1]) {
+          const flat = cell === '~'
+          const d = (-s * SIZE) / 4
+          b.ramp(
+            'hump',
+            x + (flat ? d : 0),
+            z + (flat ? 0 : -d),
+            SIZE - THICK,
+            SIZE / 2,
+            flat ? (s * Math.PI) / 2 : s > 0 ? 0 : Math.PI,
+            0,
+            HUMP,
+            { style },
+          )
+        }
+      else if ('/\\zs'.includes(cell)) {
+        const yaw = '/z'.includes(cell) ? -deg45 : deg45
+        const l = SIZE * Math.SQRT2
+        if ('zs'.includes(cell)) door(x, z, yaw, l, style)
+        else b.box('diag', x, z, l, THICK, WALL, { yaw, style })
+      }
+    }
+
+  const edges: Edge[] = []
+  for (let line = 0; line < PLAN.length; line++)
+    for (let i = 0; i < PLAN[line].length; i++) {
+      const flat = line % 2 === 0
+      if (flat === (i % 2 === 0)) continue
+      const mark = PLAN[line][i]
+      if (mark === ' ' || mark === '+') continue
+      edges.push({
+        mark,
+        x: cellX((i - 1) / 2),
+        z: cellZ((line - 1) / 2),
+        flat,
+      })
+    }
+
+  const turn = (e: Edge) => (e.flat ? 0 : Math.PI / 2)
+  const gone = new Set<Edge>()
+  edges.forEach((e, style) => {
+    if (gone.has(e)) return
+    const yaw = turn(e)
+    if (e.mark === '-' || e.mark === '|')
+      b.box('wall', e.x, e.z, SIZE + THICK, THICK, WALL, { yaw, style })
+    else if (e.mark === 'f') door(e.x, e.z, yaw, SIZE + THICK, style)
+    else if (e.mark >= 'a') {
+      // Its other place is the nearest capital that is in line with it.
+      const far = (o: Edge) => Math.hypot(o.x - e.x, o.z - e.z)
+      const to = edges
+        .filter((o) => o.mark === e.mark.toUpperCase() && o.flat === e.flat)
+        .sort((p, q) => far(p) - far(q))[0]
+      gone.add(to)
+      b.box('slider', e.x, e.z, SIZE + THICK - 0.1, THICK * 0.8, WALL - 0.1, {
+        id: 'slider-' + e.mark + (e.x > 0 || (!e.x && e.z > 0) ? 2 : 1),
+        yaw,
+        style,
+        slide: { dx: to.x - e.x, dz: to.z - e.z, on: OUT[e.mark] },
+      })
+    }
+  })
+  // A post where walls meet or end keeps corners whole.
+  const posts = new Set<string>()
+  const half = SIZE / 2
+  const post = (x: number, z: number) =>
+    posts.add([Math.round(x * 10) / 10, Math.round(z * 10) / 10].join())
+  for (const e of edges)
+    if ('-|f'.includes(e.mark))
+      for (const s of [-1, 1])
+        post(e.x + (e.flat ? s * half : 0), e.z + (e.flat ? 0 : s * half))
+  const hx = (cols * SIZE) / 2
+  const hz = (rows * SIZE) / 2
+  for (const p of posts) {
+    const [x, z] = p.split(',').map(Number)
+    if (Math.abs(x) > hx - 1 || Math.abs(z) > hz - 1) continue
+    const c = Math.floor((x + hx) / SIZE + 0.01) - 1
+    const r = Math.floor((z + hz) / SIZE + 0.01) - 1
+    const beside = [0, 1].flatMap((i) =>
+      [0, 1].map((j) => cellAt(c + i, r + j)),
+    )
+    if (!beside.some(solid)) b.disc('post', x, z, 0.85, WALL + 0.02)
+  }
+  for (const c of COVER) {
+    const { x, z, w, l, h: y1, yaw, style } = c
+    b.box('carton', x, z, w, l, y1, { yaw, style })
+    b.box('carton', -x, -z, w, l, y1, { yaw, style: style + 1 })
+  }
+  for (const s of [1, -1]) {
+    // Up on the deck a pad flings a kart over the edge, onto the cat.
+    b.pad(s * -1.6, s * -18, s > 0 ? Math.PI : 0, DECK)
+    b.pad(s * -45, s * 11.6, s > 0 ? 0 : Math.PI)
+  }
+  b.disc('cat', 0, 0, CAT, 2.5, { springy: 9.5, drive: false })
+  return finish(b, {
+    key: 'fort',
+    name: 'Jojo’s Box Fort',
+    tag: 'A maze with a very big cat in it',
+    pace: 0.58,
+    rooms: [
+      room({
+        id: 'fort',
+        name: 'Box Fort',
+        hx,
+        hz,
+        corner: 1.5,
+        ceil: 16,
+        look: 'fort',
+      }),
+    ],
+    boxes: twice([
+      { x: -9.4, z: -9.4, y: 0 },
+      { x: 2, z: -18, y: DECK },
+      { x: -36, z: 0, y: DECK },
+      { x: -36, z: -9, y: 0 },
+      { x: -18, z: 0, y: 0 },
+      { x: 36, z: -27, y: 0 },
+      { x: -18, z: -27, y: 0 },
+      { x: -45, z: -19, y: 0 },
+    ]),
+    spawns: [
+      { x: -45.6, z: -24, y: 0, yaw: Math.PI },
+      { x: 45.6, z: 24, y: 0, yaw: 0 },
+      { x: 42, z: -27.6, y: 0, yaw: -Math.PI / 2 },
+      { x: -42, z: 27.6, y: 0, yaw: Math.PI / 2 },
+    ],
+    springs: [],
+    swats: SWATS,
+    cat: { x: 0, z: 0, r: CAT },
+    patterns: 4,
+    shakes: false,
+    sudden: { kind: 'close', x: 0, z: 0, from: 62, to: 15.5 },
+  })
 }
 
-// Loose boxes that break up the long outer corridors, mirrored like the rest.
-const cover: [x: number, z: number, w: number, l: number, h: number][] = [
-  [-24, -33, 5, 3.4, 1.9],
-  [14, -27.4, 4.6, 3.6, 2.3],
-  [27, -33, 5.4, 3.2, 1.6],
-  [-43, -13.5, 3, 5, 2.2],
-  [-37.2, 6, 3, 4.4, 1.7],
-  [-13.2, -13, 3.2, 3.2, 1.5],
-  [12.6, -7.6, 3, 4.2, 1.8],
-]
-cover.forEach(([x, z, w, l, h], i) => {
-  for (const s of [1, -1])
-    b.box('carton', s * x, s * z, w, l, h, { style: i * 2 + (s > 0 ? 0 : 1) })
-})
-
-// Up on the deck a pad flings a kart over the edge, onto the cat.
-b.pad(-1.6, -21, Math.PI, DECK)
-b.pad(1.6, 21, 0, DECK)
-b.pad(-40, 21, 0)
-b.pad(40, -21, Math.PI)
-b.pad(-16, 0.5, -Math.PI / 2)
-b.pad(16, -0.5, Math.PI / 2)
-
-const CAT = 5.6
-b.disc('cat', 0, 0, CAT, 2.5, { springy: 9.5, drive: false })
-
-const mirrored = (list: Spot[]) =>
-  list.flatMap((p) => [p, { x: -p.x || 0, z: -p.z || 0, y: p.y }])
-const swats: Swat[] = [
-  { x: -20, z: -10, r: 3.6, holeX: -15, holeZ: -10 },
-  { x: -10.5, z: 3, r: 4.2, holeX: -4, holeZ: 0 },
-  { x: 1, z: -20, r: 3.8, holeX: 1, holeZ: -14.5 },
-]
-
-export const FORT = finish(b, {
-  key: 'fort',
-  name: 'Jojo’s Box Fort',
-  tag: 'A maze with a very big cat in it',
-  pace: 0.58,
-  rooms: [
-    room({
-      id: 'fort',
-      name: 'Box Fort',
-      hx: 45,
-      hz: 35,
-      corner: 1.5,
-      ceil: 16,
-      look: 'fort',
-    }),
-  ],
-  boxes: mirrored([
-    { x: -40, z: -30, y: 0 },
-    { x: 5, z: -30, y: 0 },
-    { x: -20, z: -20, y: 0 },
-    { x: 11, z: -20, y: 0 },
-    { x: 0, z: -11, y: 0 },
-    { x: 11, z: 11, y: 0 },
-    { x: -40, z: 1, y: 0 },
-    { x: -30, z: 0, y: 0 },
-    { x: -21, z: 9, y: 0 },
-    { x: -8, z: -21, y: DECK },
-    { x: 20, z: -20, y: DECK },
-    { x: 41, z: -11, y: 0 },
-  ]),
-  spawns: [
-    { x: -41, z: -27, y: 0, yaw: Math.PI },
-    { x: 41, z: 27, y: 0, yaw: 0 },
-    { x: 41, z: -31, y: 0, yaw: -Math.PI / 2 },
-    { x: -41, z: 31, y: 0, yaw: Math.PI / 2 },
-  ],
-  springs: [],
-  swats: swats.flatMap((s) => [
-    s,
-    { x: -s.x, z: -s.z, r: s.r, holeX: -s.holeX, holeZ: -s.holeZ },
-  ]),
-  cat: { x: 0, z: 0, r: CAT },
-  patterns: 4,
-  shakes: false,
-  sudden: { kind: 'close', x: 0, z: 0, from: 58, to: 15.5 },
-})
+export const FORT = layFort(PLAN)
