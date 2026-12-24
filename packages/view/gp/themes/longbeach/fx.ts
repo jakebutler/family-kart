@@ -26,6 +26,7 @@ import { MOTE } from '../../particles'
 import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { YAWN } from './coaster'
 import { off, type P3 } from './kit'
+import { karts as watched } from './watch'
 
 const SMOKE = {
   ...puff('#5c6270', 1.5, 4.2, 0.5),
@@ -266,6 +267,7 @@ export function fx(kit: FxKit): ThemeFx {
     },
     ambient(karts, f) {
       const { dt } = f
+      watched.set(track, karts)
       const last = f.lap >= 3
       if (last) party(karts, f.t)
       sea(karts, f)

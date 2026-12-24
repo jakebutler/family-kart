@@ -25,6 +25,7 @@ import {
   TURQ,
   WHITE,
 } from './kit'
+import { bands } from './ribbon'
 import { type Bent, bulb, lattice, type Room, trough } from './timber'
 
 /**
@@ -53,24 +54,15 @@ export function cycloneLook(): MagLook {
       const rail = Math.abs(Math.abs(u) - 0.5) < 0.075
       if (tongue(s)) return Math.abs(u) < 0.1 ? '#cf5a72' : '#ee7f90'
       if (s >= RIDE.bowl + 8 && s < RIDE.run - 8) {
-        // A bowling alley: pale maple, a gutter, and arrows to aim by.
+        // A bowling alley: pale maple and a gutter. ribbon.ts has the arrows.
         if (Math.abs(u) > 0.9) return '#6d4730'
-        const v = row % 14
-        const k = Math.abs(Math.round(u * 6))
-        if (v === k && k < 5 && k % 2 === 0) return '#c8452f'
         return ['#d6a670', '#cf9d66', '#ddb17c'][(col * 7 + (row >> 2)) % 3]
       }
-      if (s >= RIDE.run + 14 && s < RIDE.end - 4) {
-        // A barber's pole, for the hair's sake.
-        const v = (row + col) % 12
-        if (v < 3) return '#e2413a'
-        if (v >= 6 && v < 9) return '#2f6fc4'
-        return '#fbf3e4'
-      }
+      // A barber's pole, for the hair's sake. ribbon.ts has the stripes.
+      if (s >= RIDE.run + 14 && s < RIDE.end - 4)
+        return ['#fbf3e4', '#f6ecda'][(row + col) % 2]
       if (rail) return '#7d8893'
       if (s >= RIDE.loop - 2 && s < RIDE.gap) {
-        if (Math.abs(u) < 0.36 && (row + Math.abs(col - 6)) % 6 < 2)
-          return BUTTER
         return ['#b06d3e', '#a76437', '#ba7748'][p.i % 3]
       }
       if (Math.abs(u) > 0.86) return CORAL
@@ -820,6 +812,7 @@ export function* coaster(stage: Stage) {
   screwFrame(stage)
   yield 'frames'
   lift(stage)
+  yield* bands(stage)
   rimLamps(stage, TOP + 2, BAIL - 2, 3)
   names(stage)
   marquee(stage)

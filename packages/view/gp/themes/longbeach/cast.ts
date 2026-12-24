@@ -7,7 +7,12 @@ import {
   PLUNGER,
 } from '../../../../gp/courses/longbeach'
 import { blankFrame, type GpFrame, sampleAt } from '../../../../gp/track'
-import type { GpHazardPose, GpSample, GpTrack } from '../../../../gp/types'
+import type {
+  GpHazardPose,
+  GpKart,
+  GpSample,
+  GpTrack,
+} from '../../../../gp/types'
 import { limb } from '../../../cast/clay'
 import { MAT } from '../../../cast/mats'
 import { withDetail } from '../../../geometry'
@@ -23,7 +28,7 @@ import { jojoLoaf, jojoMouth, jojoReach, jojoSurf, nap, stir } from '../../jojo'
 import { onMag } from '../../mag'
 import { type Bag, KIND } from '../../mesh'
 import { swingFlipper } from '../../pinball'
-import { joint } from '../../rig'
+import { joint, type Rig } from '../../rig'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
@@ -44,6 +49,8 @@ import {
   sling,
   target,
 } from './toys'
+import { karts } from './watch'
+import { veil } from './wave'
 
 const TAU = Math.PI * 2
 const { sin, cos, min, max, floor } = Math
@@ -413,22 +420,6 @@ const wobble: Role = {
   },
 }
 
-/** She rides along on a board, and has seen better waves. */
-const surfer: Role = {
-  radius: 6,
-  make: jojoSurf,
-  play(o, p, f, m) {
-    const by = max(-1, min(1, (p.lateral - m.a) * 9))
-    m.a = p.lateral
-    m.b += (by - m.b) * 0.08
-    o.scale.setScalar(1.75)
-    o.rotateZ(-m.b * 0.35 + sin(f.t * 1.7) * 0.05)
-    o.rotateX(sin(f.t * 1.3) * 0.05 + 0.05)
-    o.position.y += 0.1 + sin(f.t * 2.3) * 0.08
-    stir(o, f.t, { turn: m.b, look: sin(f.t * 0.6) * 0.9, bump: 0.3 })
-  },
-}
-
 const snatch: Role = {
   radius: 3,
   make: clay(thief),
@@ -522,7 +513,6 @@ export const roles: Record<string, Role> = {
   ghosts: waltz,
   dolphin: leaper,
   jelly: wobble,
-  jojo: surfer,
   bumper: bumpers,
   sling: slings,
   flipper: flips(6.4, '#ee2f5b'),
@@ -603,6 +593,66 @@ function yawn(track: GpTrack, phone: boolean): Mover[] {
 }
 
 /** On boards, high on the wall of the wave or outside on its face. */
+/**
+ * Jojo rides the wave beside whoever plays, on a board, and has seen better
+ * waves. She waits near its mouth, goes along a little ahead, and stays behind
+ * where it runs out.
+ */
+function companion(track: GpTrack, phone: boolean): Mover[] {
+  const [home, last] = [PIPE0 + 44, PIPE1 - 30]
+  let s = home
+  let lat = 12
+  let bank = 0
+  const it = mover(phone, 7, jojoSurf, (o, f) => {
+    let k: GpKart | undefined
+    for (const e of karts.get(track) ?? [])
+      if (e.wrapS > PIPE0 - 40 && e.wrapS < PIPE1 && (!k || e.seat < k.seat))
+        k = e
+    const go = k ? max(home, min(last, k.wrapS + 12)) : home
+    // As fast as the kart, and faster while she catches up.
+    const v = go > home && go < last && k ? Math.hypot(k.vx, k.vz) : 0
+    if (Math.abs(go - s) > 90) s = go
+    s += (v + (go - s) * 1.8) * f.dt
+    const want = 11.5 + sin(f.t * 0.55) * 3.5
+    const drift = (want - lat) * min(1, f.dt * 2)
+    lat += drift
+    bank += (max(-1, min(1, drift / max(f.dt, 0.001) / 4)) - bank) * 0.06
+    stand(o, onMag(track, s, lat, 0.12 + sin(f.t * 2.3) * 0.08))
+    o.scale.setScalar(1.9)
+    o.rotateY(0.12)
+    o.rotateZ(-bank * 0.35 + sin(f.t * 1.7) * 0.05)
+    o.rotateX(sin(f.t * 1.3) * 0.05 + 0.05)
+    // Now and then she looks across at you, and away again.
+    stir(o, f.t, { turn: bank, look: sin(f.t * 0.6) * 0.9 - 0.3, bump: 0.3 })
+  })
+  return [it]
+}
+
+/** Hides the outside of the wave from those inside: see `veil`. */
+function mask(track: GpTrack): Mover[] {
+  const m = track.samples[floor((PIPE0 + PIPE1) / 4)]
+  const mid: [number, number, number] = [m.x, m.y, m.z]
+  const it = mover(
+    true,
+    170,
+    () => joint(null, 0, 0, 0, (b) => veil(track, b, mid)),
+    (o) => void o.position.set(...mid),
+  )
+  const rig = it.rig as Rig
+  for (const mesh of rig.meshes) {
+    mesh.material = new T.MeshBasicMaterial({
+      colorWrite: false,
+      // After all that is solid, and before the water.
+      transparent: true,
+    }) as unknown as typeof mesh.material
+    mesh.renderOrder = 0.5
+  }
+  // It is no thing, so it throws no shadow.
+  const show = rig.show.bind(rig)
+  rig.show = (level) => show(level, false)
+  return [it]
+}
+
 function surfers(track: GpTrack, phone: boolean): Mover[] {
   return SURFERS.map((look, i) => {
     const body = (): T.Object3D => {
@@ -850,6 +900,8 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     () => train(track, phone),
     () => yawn(track, phone),
     () => surfers(track, phone),
+    () => companion(track, phone),
+    () => mask(track),
     () => lights(stage, phone),
     () => [shot(track, phone), counter(phone)],
     () => [wheel(phone)],

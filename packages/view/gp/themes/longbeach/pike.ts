@@ -865,8 +865,8 @@ function* plastics(stage: Stage) {
       stage.stand(stage.onRoad(s, side * 13.5), (b, far) => {
         b.kind = MAT.chrome
         b.tube('#dfe7ef', 0, 0, 0, 0.16, 0, 2.7, 0, 0.16, far ? 5 : 10)
-        b.kind = MAT.glass
-        b.glow = 0.4
+        b.kind = MAT.gloss
+        b.glow = 0.62
         const c = [PINK, CYAN, LEMON, LIME][Math.round(d / 13) % 4]
         plate(
           b,

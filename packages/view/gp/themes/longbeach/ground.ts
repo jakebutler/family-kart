@@ -125,6 +125,7 @@ export const look: Theme['look'] = () => {
     kerb: () => null,
     line: null,
     shoulder: () => '#8c5a36',
+    shoulderKind: MAT.wood,
     worn: 0.5,
   }
   const deck: Look = {
@@ -134,6 +135,8 @@ export const look: Theme['look'] = () => {
     kerb: () => null,
     line: null,
     shoulder: () => '#a87a4c',
+    // Leaves would grow grass.
+    shoulderKind: MAT.planks,
     worn: 0.3,
   }
   const beach: Look = {
@@ -147,13 +150,12 @@ export const look: Theme['look'] = () => {
     shoulder: (p, side) => pick(BEACH, p.i * 3 + side),
     shoulderKind: MAT.sand,
   }
-  /** The shooter lane: chrome and chevrons, up and round to the table. */
+  /** The shooter lane: chrome and lacquer. ribbon.ts paints its arrows. */
   const shooter: Look = {
     kind: MAT.gloss,
     paint: (p, u) => {
-      const v = (p.s + Math.abs(u) * 7) % 12
-      if (v < 4) return BUTTER
-      return Math.abs(u) > 0.62 ? '#c22f55' : '#e2446a'
+      if (Math.abs(u) > 0.62) return '#b32a50'
+      return pick(['#dc3f66', '#d63a61', '#e2446a'], p.i * 1.3)
     },
     kerb: (p) => (every(p, 4) ? CREAM : '#39d0d8'),
     line: null,
