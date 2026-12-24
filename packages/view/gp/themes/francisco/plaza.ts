@@ -6,7 +6,7 @@ import type { Painter } from '../../signs'
 import type { Stage } from '../../stage'
 import { bench, crowd } from '../../town'
 import { lantern } from './draw'
-import { drum, mochiCat, platform, torii } from './festival'
+import { drum, platform, torii } from './festival'
 import { cherry } from './flora'
 import { kawara, noren, pane, shop } from './houses'
 import { JAPANESE, KANJI, NEON, wallLetters } from './letters'
@@ -458,8 +458,6 @@ export function plaza(stage: Stage) {
     (b, far) => {
       b.box(RED, 0, 0.6, 0, 6, 1.4, 5.4)
       b.box(GOLD, 0, 1.24, 0, 6.2, 0.18, 5.6)
-      b.place(cat.x, cat.y + 1.3, cat.z, cat.yaw)
-      mochiCat(b, far, 2)
     },
     1,
     0,

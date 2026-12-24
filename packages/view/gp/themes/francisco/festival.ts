@@ -1,5 +1,8 @@
+import type * as T from 'three'
 import { hash, type Bag, KIND } from '../../mesh'
-import { ball, lathe, plate } from '../../shapes'
+import { figure } from '../../people'
+import { joint } from '../../rig'
+import { ball, lathe, pipe, plate } from '../../shapes'
 import type { Site, Stage } from '../../stage'
 import { lantern } from './draw'
 import { noren } from './houses'
@@ -213,8 +216,11 @@ export function yatai(b: Bag, far: boolean, n: number) {
   person(b, 0.4, 0, -0.3, n * 7 + 3, cloth)
 }
 
-const SKIN = ['#f3d2b0', '#e2b48a', '#c48a62', '#8d5a3c', '#f6e0c8']
-/** Someone in a festival coat, 1.7 m tall, facing +z. */
+const HAPPI = ['#26386a', '#e2472d', '#2f7f76', '#6d3b6b', '#f0a83a']
+/**
+ * Someone in a festival coat, 1.78 m tall, facing +z. With `arms` they cheer,
+ * or carry something on their shoulders.
+ */
 export function person(
   b: Bag,
   x: number,
@@ -223,24 +229,75 @@ export function person(
   seed: number,
   coat?: string,
   arms = 0,
+  turn = 0,
 ) {
-  const c =
-    coat ??
-    ['#26386a', '#e2472d', '#2f7f76', '#6d3b6b'][Math.floor(hash(seed) * 4)]
-  const skin = SKIN[Math.floor(hash(seed * 5) * SKIN.length)]
-  b.box('#f3ead8', x, y + 0.35, z, 0.36, 0.7, 0.26)
-  b.box(c, x, y + 0.98, z, 0.56, 0.72, 0.34)
-  // The coat's collar and belt.
-  b.box(PAPER, x, y + 1.02, z + 0.18, 0.14, 0.62, 0.04)
-  b.box(DUSK, x, y + 0.82, z + 0.18, 0.58, 0.1, 0.04)
-  b.box(skin, x, y + 1.52, z, 0.36, 0.36, 0.34)
-  b.box('#2a2030', x, y + 1.74, z - 0.03, 0.38, 0.14, 0.38)
-  b.box(hash(seed * 3) > 0.5 ? RED : PAPER, x, y + 1.64, z, 0.4, 0.09, 0.38)
+  const pick = <V>(list: readonly V[], k: number) =>
+    list[Math.floor(hash(seed * k) * list.length) % list.length]
+  figure(b, {
+    x,
+    y,
+    z,
+    turn,
+    seed: seed + 1,
+    cut: pick(['short', 'bun', 'bob', 'tail', 'long'] as const, 2.9),
+    legs: pick(['long', 'shorts', 'skirt'] as const, 4.1),
+    shirt: 'vest',
+    sleeves: 'long',
+    glasses: hash(seed * 9.1) > 0.8,
+    belly: 0.96 + hash(seed * 6.7) * 0.3,
+    top: coat ?? pick(HAPPI, 1.7),
+    pose: arms ? 'cheer' : pick(['stand', 'hips', 'hold'] as const, 3.3),
+  })
+}
+
+/**
+ * Somebody whose arms move. They face -z, and their arms hang from joints
+ * called `arm0` (-x) and `arm1`. `hold` draws what a hand holds, 0.5 below.
+ */
+export function puppet(
+  parent: T.Object3D,
+  far: boolean,
+  o: Omit<Parameters<typeof figure>[1] & object, 'pose' | 'turn'> & {
+    skin: string
+    top: string
+  },
+  hold?: (b: Bag, side: number) => void,
+) {
+  const size = o.size ?? 1
+  joint(parent, 0, 0, 0, (b) =>
+    figure(b, { ...o, pose: 'none', turn: Math.PI }),
+  ).name = 'body'
   for (const s of [-1, 1]) {
-    b.box('#2a2030', x + s * 0.09, y + 1.52, z + 0.18, 0.05, 0.07, 0.02)
-    if (arms)
-      b.box(c, x + s * 0.38, y + 1.5, z, 0.16, 0.62, 0.18, { z: -s * 0.35 })
-    else b.box(c, x + s * 0.36, y + 0.95, z + 0.12, 0.16, 0.6, 0.2, { x: -0.5 })
+    const arm = joint(parent, s * 0.205 * size, 1.36 * size, 0, (b) => {
+      b.kind = KIND.fabric
+      pipe(
+        b,
+        o.top,
+        [
+          [-s * 0.03, 0.03, 0],
+          [s * 0.02, -0.05, 0],
+          [s * 0.035, -0.2, 0],
+        ],
+        (u) => 0.068 + u * 0.008,
+        far ? 5 : 12,
+      )
+      b.kind = KIND.plain
+      pipe(
+        b,
+        o.skin,
+        [
+          [s * 0.03, -0.16, 0],
+          [s * 0.035, -0.3, 0],
+          [s * 0.02, -0.47, -0.03],
+        ],
+        (u) => 0.046 - u * 0.012,
+        far ? 5 : 10,
+      )
+      ball(b, o.skin, s * 0.02, -0.51, -0.04, 0.052, 0.058, 10, 7)
+      hold?.(b, s)
+    })
+    arm.scale.setScalar(size)
+    arm.name = `arm${s < 0 ? 0 : 1}`
   }
 }
 

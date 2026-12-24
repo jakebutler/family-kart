@@ -1,5 +1,10 @@
 import * as T from 'three'
 import type { Bag } from '../../packages/view/gp/mesh'
+import {
+  freighter,
+  junks,
+  painters,
+} from '../../packages/view/gp/themes/francisco/bay'
 import * as beasts from '../../packages/view/gp/themes/francisco/beasts'
 import {
   bamboo,
@@ -10,12 +15,19 @@ import {
 import { shop, victorian } from '../../packages/view/gp/themes/francisco/houses'
 import {
   drum,
-  mochiCat,
+  person,
   platform,
   toro,
   torii,
   yatai,
 } from '../../packages/view/gp/themes/francisco/festival'
+import {
+  bus,
+  robot,
+  traffic,
+  whisk,
+} from '../../packages/view/gp/themes/francisco/machines'
+import { cableCar } from '../../packages/view/gp/themes/francisco/tram'
 import type { Props } from '../gp-props'
 
 /** Stands a jointed model on the turntable, with one of its joints hidden. */
@@ -44,44 +56,31 @@ const still =
         b.tri(n + index.getX(i), n + index.getX(i + 1), n + index.getX(i + 2))
     })
   }
-const only = (keep: string, rest: string[]) => (root: T.Group) => {
-  for (const name of rest)
-    root.getObjectByName(name)!.scale.setScalar(name === keep ? 1 : 0)
-}
-const KINDS = ['kind0', 'kind1', 'kind2']
 
+/** What is made of clay has a turntable of its own: tools/cast-shoot.mjs. */
 export const PROPS: Props = {
-  sushi0: still(beasts.sushi, only('kind0', KINDS)),
-  sushi1: still(beasts.sushi, only('kind1', KINDS)),
-  cablecar: still(beasts.cableCar),
-  mochi: still(beasts.riceCake, (o) => {
-    o.getObjectByName('ball')!.position.y = 2
-    o.getObjectByName('orange')!.position.y = 3.7
+  cablecar: still(cableCar),
+  robot: still(robot),
+  whisk: still(whisk),
+  bus: still(bus),
+  car: still(traffic(3)),
+  freighter: still(freighter),
+  junk: still(junks(1)),
+  painters: still(painters(2), (o) => {
+    o.getObjectByName('painter1')!.position.x = 1.6
   }),
-  daruma: still(beasts.daruma, (o) => {
-    o.getObjectByName('ball')!.position.y = 1.2
-  }),
+  guests: (b) => {
+    for (let i = 0; i < 6; i++)
+      person(b, (i % 3) * 1.1, 0, -(i > 2 ? 1.4 : 0), i, undefined, i % 2)
+  },
   pigeons: still(beasts.pigeons),
   gulls: still(beasts.gulls),
-  koi: still(beasts.koi),
-  naruto: still(beasts.fishCake, (o) => {
-    o.getObjectByName('disc')!.position.y = 1.5
-    o.getObjectByName('disc')!.rotation.y = 1.2
-  }),
   mikoshi: still(beasts.shrine),
   bounce: still(beasts.bounceDrum),
   awning: still(beasts.awning),
-  dragon: still(beasts.dragon, (o) => {
-    for (let i = 0; i < beasts.LINKS; i++) {
-      const link = o.getObjectByName(`link${i}`)!
-      link.position.set(Math.sin(i * 0.6) * 1.2, 1.4, i * beasts.LINK - 10)
-      link.children[1].scale.setScalar(0)
-    }
-  }),
   drummer: still(beasts.drummers([{ x: 0, y: 0, z: 0, yaw: 0, k: 1 }])),
   crane: still(beasts.cranes(1)),
   torii: (b, far) => torii(b, far, 12, 15),
-  cat: (b, far) => mochiCat(b, far, 3),
   drum: (b, far) => drum(b, far, 0, 2, 0, 1.4),
   platform: (b, far) => platform(b, far),
   yatai0: (b, far) => yatai(b, far, 0),

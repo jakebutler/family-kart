@@ -4,7 +4,7 @@ import { type Bag, hash, KIND } from '../../mesh'
 import { ball, hang, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { lantern } from './draw'
-import { mochiCat, torii } from './festival'
+import { torii } from './festival'
 import { shop, SHOPS } from './houses'
 import { KANJI, NEON, tall } from './letters'
 import { wave } from './market'
@@ -175,8 +175,6 @@ export function mall(stage: Stage) {
     b.box(GOLD, 0, 1.1, 0.4, CAT.size * 2.86, 0.24, CAT.size * 2.76)
     for (const x of [-1, 1])
       ball(b, GOLD, x * CAT.size * 1.36, 1.2, CAT.size * 1.66, 0.5, 0.5, 6, 4)
-    b.place(at.x, at.y + 1.1, at.z, at.yaw + CAT.turn)
-    mochiCat(b, far, CAT.size, false)
   })
   stage.lamp({ ...at, x: at.x + 5 }, '#ffd9a0', 17, 1.6, 7)
   stage.notice(184, -11.4, 'MOCHI SAYS HI', 4.4, 1.2, 'warn', 3.2)

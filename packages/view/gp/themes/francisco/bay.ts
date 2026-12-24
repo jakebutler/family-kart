@@ -13,10 +13,11 @@ import { onLine } from '../../cables'
 import { type Actor, actor, part } from '../../cast'
 import { type Bag, ease, hash, ink, KIND } from '../../mesh'
 import { joint } from '../../rig'
-import { ball, hoop, lathe, pipe, plate } from '../../shapes'
+import { ball, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import type { Act, Frame } from '../../theme'
 import { ISLAND, onBridge } from './coast'
+import { puppet } from './festival'
 import { traffic } from './machines'
 import { CREAM, DUSK, GOLD, INK, ORANGE, PAPER, RED } from './palette'
 
@@ -34,10 +35,10 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v))
 export const SEEN: number[] = []
 
 type Life = { a: Actor; play(f: Frame): boolean | void }
-type P3 = readonly [number, number, number]
+export type P3 = readonly [number, number, number]
 
 /** A skin over rings of points, which run round the shape clockwise. */
-function loft(
+export function loft(
   b: Bag,
   color: (ring: number, k: number) => string,
   rings: P3[][],
@@ -247,121 +248,51 @@ export const painters = (count: number) => (far: boolean) => {
   for (let i = 0; i < count; i++) {
     const one = joint(root, 0, 0, 0)
     one.name = `painter${i}`
-    const skin = ['#d99a6c', '#8a5636'][i % 2]
-    const body = joint(one, 0, 0, 0, (b) => {
-      b.kind = KIND.fabric
-      for (const s of [-1, 1]) {
-        lathe(
-          b,
-          '#f4f1e8',
-          s * 0.17,
-          0.1,
-          0,
-          [
-            [0.12, 0],
-            [0.14, 0.4],
-            [0.17, 0.86],
-          ],
-          n,
-        )
-        b.kind = KIND.rubber
-        ball(b, '#4a3a34', s * 0.18, 0.09, -0.07, 0.13, 0.1, n, 6)
-        b.kind = KIND.fabric
-      }
-      lathe(
-        b,
-        (j) => (j < 3 ? '#f4f1e8' : i ? '#4fa3d8' : '#e8b23a'),
-        0,
-        0.86,
-        0,
-        [
-          [0.3, 0],
-          [0.34, 0.2],
-          [0.33, 0.42],
-          [0.31, 0.5],
-          [0.27, 0.68],
-          [0.1, 0.76],
-        ],
-        n,
-      )
-      // The bib of the overalls, and paint all over it.
-      b.box('#f4f1e8', 0, 1.36, -0.27, 0.36, 0.34, 0.1)
-      for (let k = 0; k < 5; k++)
-        ball(
-          b,
-          ORANGE,
-          (hash(k + i * 9) - 0.5) * 0.4,
-          0.9 + hash(k * 3) * 0.6,
-          -0.31,
-          0.05,
-          0.04,
+    puppet(
+      one,
+      far,
+      {
+        skin: ['#d99a6c', '#8a5636'][i % 2],
+        top: i ? '#4fa3d8' : '#e8b23a',
+        pants: '#f4f1e8',
+        seed: i + 4,
+        hat: 'hard',
+        hair: '#fff4dc',
+        shirt: 'vest',
+        legs: 'long',
+        beard: i === 0,
+        belly: i ? 1 : 1.3,
+      },
+      (b, side) => {
+        if (side < 0) return
+        // A brush, loaded with international orange.
+        b.kind = KIND.wood
+        b.tube(
+          '#c98d52',
+          0.02,
+          -0.5,
+          -0.04,
+          0.018,
+          0.02,
+          -0.56,
+          -0.34,
+          0.018,
           7,
-          4,
         )
-      b.kind = KIND.plain
-    })
-    body.name = `body${i}`
-    joint(body, 0, 1.62, 0, (b) => {
-      ball(b, skin, 0, 0.24, 0, 0.27, 0.29, n, far ? 6 : 12)
-      ball(b, skin, 0, 0.2, -0.28, 0.06, 0.06, 8, 5)
-      for (const s of [-1, 1]) {
-        ball(b, PAPER, s * 0.105, 0.3, -0.225, 0.075, 0.085, 10, 7)
-        ball(b, '#2a2030', s * 0.105, 0.3, -0.29, 0.035, 0.04, 8, 5)
-      }
-      // A round mouth: oh!
-      ball(b, '#7a2f30', 0, 0.09, -0.24, 0.07, 0.08, 9, 6)
-      // A cap folded from newspaper.
-      b.kind = KIND.fabric
-      plate(
-        b,
-        '#f1ead6',
-        [
-          [-0.36, 0.4],
-          [0.36, 0.4],
-          [0, 0.84],
-        ],
-        -0.12,
-        0.12,
-      )
-      b.box('#d8cfb8', 0, 0.42, 0, 0.74, 0.1, 0.42)
-      b.kind = KIND.plain
-    }).name = `head${i}`
-    for (const s of [-1, 1])
-      joint(body, s * 0.3, 1.5, 0, (b) => {
-        b.kind = KIND.fabric
-        pipe(
-          b,
-          i ? '#4fa3d8' : '#e8b23a',
-          [
-            [0, 0, 0],
-            [s * 0.08, -0.16, -0.04],
-            [s * 0.1, -0.3, -0.1],
-          ],
-          0.1,
-          far ? 5 : 10,
-        )
+        b.kind = KIND.gloss
+        b.box(ORANGE, 0.02, -0.57, -0.42, 0.16, 0.06, 0.18)
         b.kind = KIND.plain
-        pipe(
-          b,
-          skin,
-          [
-            [s * 0.1, -0.28, -0.08],
-            [s * 0.08, -0.44, -0.2],
-            [s * 0.05, -0.54, -0.34],
-          ],
-          0.065,
-          far ? 5 : 9,
-        )
-        ball(b, skin, s * 0.05, -0.56, -0.38, 0.09, 0.09, 9, 6)
-        if (s > 0) {
-          // A brush, loaded with international orange.
-          b.kind = KIND.wood
-          b.tube('#c98d52', 0.05, -0.56, -0.36, 0.03, 0.05, -0.5, -0.8, 0.03, 6)
-          b.kind = KIND.gloss
-          b.box(ORANGE, 0.05, -0.49, -0.92, 0.22, 0.07, 0.24)
-          b.kind = KIND.plain
-        }
-      }).name = `arm${i}${s < 0 ? 'l' : 'r'}`
+      },
+    )
+    // Their pot, which has seen better days.
+    joint(one, 0.5, 0, 0.1, (b) => {
+      b.kind = KIND.metal
+      b.tube('#cfd4da', 0, 0, 0, 0.14, 0, 0.3, 0, 0.16, n)
+      b.kind = KIND.gloss
+      b.tube(ORANGE, 0, 0.29, 0, 0.15, 0, 0.305, 0, 0.15, n)
+      b.box(ORANGE, 0.1, 0.2, -0.12, 0.06, 0.24, 0.04)
+      b.kind = KIND.plain
+    }).name = 'pot'
   }
   return root
 }
@@ -423,8 +354,8 @@ function golden(stage: Stage) {
   return { make, line }
 }
 
-const FUR = '#7a5238'
-const WET = '#5b3a28'
+const FUR = '#a8764c'
+const WET = '#7a5138'
 
 /** A sea lion, 2.4 m of opinion, nose up. It faces -z. */
 function lion(c: Clay, tone: string, k: number) {
@@ -438,7 +369,8 @@ function lion(c: Clay, tone: string, k: number) {
     egg(0, 1.58, -0.84, 0.13, 0.11, 0.16),
   )
   p.as(MAT.fur, 0.75, 0.012, 1).sculpt(
-    (_x, y, z) => split(tone, '#c79a6c', (0.3 - y - z * 0.4) * 3),
+    (_x, y, z) =>
+      split(tone, '#e6c194', Math.max(0.3 - y - z * 0.4, -0.8 - z) * 3),
     body,
     [0, 0.85, -0.12],
     1.9,
@@ -461,7 +393,8 @@ function lion(c: Clay, tone: string, k: number) {
       ],
       { across: [1, 0, -0.5], steps: 7 },
     )
-    q.as(MAT.glass, 0.9).ball('#1a1216', 0.13, 1.7, -0.79, 0.045)
+    q.as(MAT.skin, 0.95).ball('#1a1216', 0.135, 1.7, -0.79, 0.07)
+    q.as(MAT.plain, 0.9).ball('#ffffff', 0.13, 1.735, -0.85, 0.02)
     q.as(MAT.skin, 0.5).ball(tone, 0.24, 1.63, -0.5, 0.03, 0.06, 0.03)
     for (let i = 0; i < 3; i++)
       q.as(MAT.plain, 0.4).rod(
@@ -477,12 +410,12 @@ function lion(c: Clay, tone: string, k: number) {
 }
 
 type Berth = { x: number; y: number; z: number; yaw: number; k: number }
-const herd = (berths: readonly Berth[]) => (far: boolean) => {
+export const herd = (berths: readonly Berth[]) => (far: boolean) => {
   const make = () => {
     const root = limb(null, 0, 0, 0)
     berths.forEach((p, i) => {
       const one = limb(root, p.x, p.y, p.z, (c) =>
-        lion(c, i % 3 ? FUR : '#94694a', p.k),
+        lion(c, i % 3 ? FUR : '#c08f5e', p.k),
       )
       one.name = `lion${i}`
       one.rotation.y = -p.yaw
@@ -572,7 +505,7 @@ function lighthouse(stage: Stage) {
     )
     if (!far)
       for (const h of [0.5, 1])
-        hoop(b, PAPER, 0, H - 1.3 + h, 0, 2.86, 0.05, 0.05, 28)
+        b.tube(PAPER, 0, H - 1.3 + h, 0, 2.86, 0, H - 1.22 + h, 0, 2.86, 28)
     b.kind = KIND.plain
     b.glow = 1
     lathe(
@@ -787,14 +720,14 @@ export function bayLife(stage: Stage, phone: boolean): Life[] {
           o.rotation.set(0, -yaw + Math.PI * u, 0)
           for (const side of ['l', 'r']) {
             const q = side === 'l' ? -1 : 1
-            part(o, `arm${i}${side}`).rotation.set(
+            part(o, side === 'l' ? 'arm0' : 'arm1').rotation.set(
               (side === 'r' ? 1.1 + wave(f.t * 3.4 + i) * 0.5 : 0.3) * (1 - u) +
                 (2.7 + wave(f.t * 23 + q) * 0.35) * u,
               0,
               q * 0.5 * u,
             )
           }
-          part(o, `head${i}`).rotation.set(
+          part(o, 'body').rotation.set(
             0.12 * (1 - u) - 0.1 * u,
             wave(f.t * 0.8 + i) * 0.4 * (1 - u) + wave(f.t * 19) * 0.12 * u,
             0,

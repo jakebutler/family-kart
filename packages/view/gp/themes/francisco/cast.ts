@@ -4,37 +4,29 @@ import type { Frame } from '../../theme'
 import {
   type Actor,
   actor,
+  actorSteps,
   type Cast,
-  castRoles,
+  castSteps,
   part,
   type Memory,
   type Role,
 } from '../../cast'
+import { stir } from '../../jojo'
 import { reach } from '../../land'
 import { hash } from '../../mesh'
 import type { Stage } from '../../stage'
+import type { Steps } from '../../steps'
 import {
   awning,
   beat,
   bounceDrum,
-  cableCar,
   cranes,
-  daruma,
-  dragon,
   drummers,
-  fishCake,
   gulls,
   kites,
-  koi,
-  LINK,
-  LINKS,
-  paw,
   pigeons,
-  riceCake,
   shrine,
   skyLanterns,
-  sushi,
-  wrestlers,
 } from './beasts'
 import { tower } from './draw'
 import { CAT } from './mall'
@@ -46,7 +38,22 @@ import {
   cableHeight,
   JAPANTOWN,
 } from '../../../../gp/courses/francisco'
+import { cableCar } from './tram'
 import { bayLife } from './bay'
+import {
+  daruma,
+  dragon,
+  fishCake,
+  glowKoi,
+  LINK,
+  LINKS,
+  luckyCat,
+  paw,
+  riceCake,
+  SHOULDER,
+  sushis,
+  wrestlers,
+} from './moulds'
 import { onBridge } from './coast'
 import { BELT, belt, bus, fuse, robot, traffic, whisk } from './machines'
 
@@ -131,7 +138,7 @@ function drive(o: T.Object3D, p: GpHazardPose, f: Frame) {
   o.position.y += Math.abs(Math.sin(f.t * 8 + p.id * 2)) * 0.03
 }
 
-export function cast(stage: Stage, phone: boolean): Cast {
+export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   const { track } = stage
   /** How steep the road is under something that drives along it. */
   const pitchOf = (p: GpHazardPose) => {
@@ -149,7 +156,12 @@ export function cast(stage: Stage, phone: boolean): Cast {
     const at = stage.site(c.s, c.lat, stage.sample(c.s).y)
     const body = { ...at, yaw: at.yaw }
     seats4.set(def.id, {
-      shoulder: from(body, c.r * 0.62, c.r * 1.5, c.r * 0.25),
+      shoulder: from(
+        body,
+        c.r * SHOULDER.x,
+        c.r * SHOULDER.y,
+        c.r * SHOULDER.z,
+      ),
       wave: from(body, c.r * 1.2, c.r * 2.4, c.r * 0.7),
       k: 0.75,
     })
@@ -161,16 +173,23 @@ export function cast(stage: Stage, phone: boolean): Cast {
   const cat = stage.site(CAT.s, CAT.lat, stage.sample(CAT.s).y + 1.1)
   const body = { ...cat, yaw: cat.yaw + CAT.turn }
   const r = CAT.size
-  const shoulder = from(body, r * 0.62, r * 1.36, r * 0.25)
+  const shoulder = from(body, r * SHOULDER.x, r * SHOULDER.y, r * SHOULDER.z)
   const wave = from(body, r * 1.35, r * 2.5, r * 0.7)
+
+  /** Hazards of one look take turns with these models. */
+  const turns = (list: readonly ((far: boolean) => T.Group)[]) => {
+    let nth = -1
+    return (far: boolean) => {
+      if (!far || phone) nth++
+      return list[nth % list.length](far)
+    }
+  }
 
   const roles: Record<string, Role> = {
     sushi: {
-      make: sushi,
+      make: turns(sushis),
       radius: 3,
       play(o, p, f) {
-        for (let i = 0; i < 3; i++)
-          part(o, `kind${i}`).scale.setScalar(p.id % 3 === i ? 1 : 0)
         // It pops out of the hatch and into the next one.
         const k = p.active ? clamp(Math.min(p.u, 1 - p.u) * 9) : 0.001
         o.scale.setScalar(k)
@@ -318,7 +337,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
       },
     },
     koi: {
-      make: koi,
+      make: turns(glowKoi),
       radius: 6,
       play(o, p, f) {
         const wag = Math.sin(f.t * 4.2 + p.id)
@@ -398,7 +417,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
             'YXZ',
           )
           link.scale.setScalar(0.8 * come + 0.001)
-          link.children[0].scale.setScalar(lit ? 0.001 : 1)
+          // On the last night its hoops are lit.
           link.children[1].scale.setScalar(lit ? 1 : 0.001)
         }
       },
@@ -581,9 +600,30 @@ export function cast(stage: Stage, phone: boolean): Cast {
     },
   })
 
+  // Mochi's cousins. A hazard does the waving for those that slap the road.
+  const plaza = stage.site(4, -22, stage.sample(4).y + 1.3)
+  for (const [at, girth, waves] of [
+    [{ ...cat, yaw: cat.yaw + CAT.turn }, CAT.size, false],
+    [plaza, 2, true],
+    ...LUCKY.map(
+      (c) => [stage.site(c.s, c.lat, stage.sample(c.s).y), c.r, false] as const,
+    ),
+  ] as const) {
+    const a = yield* actorSteps(luckyCat(girth, waves), phone, girth * 4)
+    a.at.set(at.x, at.y + girth * 1.8, at.z)
+    a.rig.root.position.set(at.x, at.y, at.z)
+    a.rig.root.rotation.y = -at.yaw
+    idle.push({
+      a,
+      play(f) {
+        stir(a.rig.root, f.t + at.x, { look: Math.sin(f.t * 0.6 + at.z) * 0.4 })
+      },
+    })
+  }
+
   idle.push(...bayLife(stage, phone))
 
-  const all = castRoles(track, phone, roles, {
+  const all = yield* castSteps(track, phone, roles, {
     actors: idle.map((i) => i.a),
     play(f) {
       for (const i of idle) i.a.live = i.play(f) !== false
