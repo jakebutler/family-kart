@@ -6,7 +6,7 @@ import { relief, RICH, RICH_VERTEX } from './paint'
 import { rush, type Steps } from './steps'
 import { WAY_PARS } from './way'
 
-export { calmed, Pieces, Plot, Scenery, type Turf } from './scenery'
+export { calmed, Pieces, Plot, type Turf } from './tiles'
 
 /** Lists of what to draw: one for each pane, then these. */
 export const SPARE = 4
