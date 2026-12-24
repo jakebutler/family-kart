@@ -697,8 +697,7 @@ async function connect(code: string, requested?: number) {
         if (status?.gen !== state.gen) seq = 0
         // Who said "Let's go!" while the line was down still means it.
         desiredReady =
-          state.ready ||
-          (state.phase === 'lobby' && Date.now() - eager < 20000)
+          state.ready || (state.phase === 'lobby' && Date.now() - eager < 20000)
         remember(key + ':slot', String(p.slot))
         remember(key + ':token', token)
         history.replaceState(
