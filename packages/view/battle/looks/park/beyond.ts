@@ -74,8 +74,8 @@ export function wall(b: Bag, far: boolean, room: Room) {
   })
 }
 
-/** Lamp posts round the wall with flags from one to the next. */
-export function flags(b: Bag, far: boolean, room: Room) {
+/** Lamp posts round the wall with flags from one to the next, a third a turn. */
+export function flags(b: Bag, far: boolean, room: Room, turn: number) {
   const line = steps(round(room, -1.55), 7.4)
   const top = 4.4
   const post: P2[] = [
@@ -87,7 +87,7 @@ export function flags(b: Bag, far: boolean, room: Room) {
     [0.16, top + 0.2],
   ]
   line.forEach(({ x, z }, i) => {
-    if (i + 1 === line.length) return
+    if (i % 3 !== turn || i + 1 === line.length) return
     b.place(x, 0, z, 0)
     b.kind = KIND.gloss
     lathe(b, '#23504a', 0, 0, 0, post, far ? 6 : 12)
@@ -598,8 +598,10 @@ export function fair(b: Bag, far: boolean, room: Room) {
       bunch(b, 4.6, 1.2, 0.2, k, 11)
     }
   b.home()
-  if (far) return
-  // Families on the path behind.
+}
+
+/** Families on the path behind the terraces. */
+export function families(b: Bag, room: Room) {
   steps(round(room, -13.5, room.corner + 6), 4.3).forEach((p, i) => {
     if (hash(i * 2.7) > 0.7) return
     const back = hash(i) > 0.5 ? Math.PI : 0

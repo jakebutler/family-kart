@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Block } from '../../../battle'
-import { jojoBalloon } from '../../gp/jojo'
+import { JOJO_ROPES, jojoBalloon } from '../../gp/jojo'
 import { type Bag, KIND } from '../../gp/mesh'
 import { MOTE } from '../../gp/particles'
 import { joint } from '../../gp/rig'
@@ -24,6 +24,7 @@ import {
   cabin,
   CABINS,
   fair,
+  families,
   flags,
   kite,
   land,
@@ -62,14 +63,20 @@ import {
 const PAVING = '#d6b487'
 const VIOLET = '#8a55d0'
 
+/** The block in the middle, round which everything is laid out. */
+const heart = ({ def }: Site) =>
+  def.blocks.find((b) => ['bandstand', 'carousel'].includes(b.look)) ?? {
+    r: 6,
+    x: 0,
+    z: 0,
+  }
+
 function* build(site: Site): Generator<string, void> {
   const { def } = site
   const [room] = def.rooms
   site.floor(0, 1.5, mown, KIND.lawn, 1.2)
   yield 'lawn'
-  // Everything is laid out round the block in the middle.
-  const mid = def.blocks.find((b) => ['bandstand', 'carousel'].includes(b.look))
-  const { r, x, z } = mid ?? { r: 6, x: 0, z: 0 }
+  const { r, x, z } = heart(site)
   site.both(0, (b, far) => {
     b.home()
     path(b, far, room, round(room, 5.2), 5.6, PAVING)
@@ -99,8 +106,10 @@ function* build(site: Site): Generator<string, void> {
   }
   site.both(0, (b, far) => wall(b, far, room))
   yield 'wall'
-  site.both(0, (b, far) => flags(b, far, room))
-  yield 'flags'
+  for (const turn of [0, 1, 2]) {
+    site.both(0, (b, far) => flags(b, far, room, turn))
+    yield 'flags'
+  }
 }
 
 function draw(b: Bag, far: boolean, blk: Block, seed: number) {
@@ -167,6 +176,8 @@ function* around(site: Site, plot: Plot): Generator<string, void> {
   }
   both((b, far) => fair(b, far, room))
   yield 'fair'
+  both((b, far) => far || families(b, room))
+  yield 'families'
   both((b) => woods(b, room))
   yield 'woods'
   both((b) => {
@@ -298,6 +309,39 @@ function kites(site: Site, phone: boolean): Mover[] {
   )
 }
 
+const PUFF = 3.6
+/** A parade balloon of a cat that everybody knows, tied to the bandstand. */
+function parade(site: Site, phone: boolean): Mover {
+  const { blocks } = site.def
+  const mid = heart(site)
+  const roof = blocks.find((b) => b.look === 'bandroof')
+  const top = (roof?.y1 ?? 5) + (roof ? 3 : 1.4)
+  const up = 3.6
+  return mover(
+    phone,
+    9,
+    (far) => {
+      const root = new T.Group()
+      root.add(jojoBalloon(far))
+      joint(root, 0, 0, 0, (b) => {
+        b.kind = KIND.fabric
+        for (const p of JOJO_ROPES)
+          pipe(b, '#fff3dc', [p, [0, -up / PUFF, 0]], 0.012, 5)
+      })
+      return root
+    },
+    (o, { t }) => {
+      o.position.set(mid.x, top + up + 0.16 * Math.sin(t * 0.7), mid.z)
+      o.rotation.set(
+        0.05 * Math.sin(t * 0.6),
+        t * 0.12,
+        0.04 * Math.sin(t * 0.9),
+      )
+      o.scale.setScalar(PUFF)
+    },
+  )
+}
+
 /** Water that rises from the middle of the fountain and falls in arcs. */
 function jets(site: Site, phone: boolean): Mover[] {
   return site.def.blocks.flatMap((blk) => {
@@ -403,7 +447,6 @@ export const PARK_LOOK: ArenaLook = {
   build,
   around,
   cast(site, phone) {
-    const [room] = site.def.rooms
     return castOf([
       ...spinners(site, phone, carousel),
       ...jets(site, phone),
@@ -411,16 +454,7 @@ export const PARK_LOOK: ArenaLook = {
       bigWheel(site, phone),
       ...ships(site, phone),
       ...kites(site, phone),
-      // One of the balloons is a cat that everybody knows.
-      mover(phone, 14, jojoBalloon, (o, { t }) => {
-        o.position.set(
-          sideX(-0.15, room) + 6 * Math.sin(t * 0.07),
-          22 + 1.4 * Math.sin(t * 0.3),
-          sideZ(-34, room),
-        )
-        o.rotation.y = Math.PI + 0.35 * Math.sin(t * 0.11)
-        o.scale.setScalar(3)
-      }),
+      parade(site, phone),
     ])
   },
   fx: ({ site, motes, chance }) => {
