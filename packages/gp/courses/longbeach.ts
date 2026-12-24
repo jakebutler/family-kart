@@ -688,6 +688,9 @@ export const longbeachCourse = buildPlan({
       pad(PIPE0 + 134, -15, 2.4),
       pad(PIPE0 + 168, 12, 2.4),
       pad(PIPE0 + 210, 0, 3),
+      // Up by the lip, for whoever drove round with the coins.
+      pad(PIPE0 + 80, 25.4, 2.4),
+      pad(PIPE0 + 156, -25.4, 2.4),
       pad(PLUNGER, -4, 2.2),
       pad(PLUNGER, 0, 2.2),
       pad(PLUNGER, 4, 2.2),
