@@ -467,7 +467,7 @@ export function tickRescue(
 
 const helpPose: GpAtPose = { ...safePose }
 
-/** Steering help: hold the lane, but let a firm push on the stick win. */
+/** Steering help by choice: hold the lane, but let a firm push win. */
 function helpSteer(
   track: GpTrack,
   gp: GpState,
@@ -492,6 +492,53 @@ function helpSteer(
   const want = Math.atan2(helpPose.x - k.x, -(helpPose.z - k.z))
   const pull = Math.max(-1, Math.min(1, wrapPi(want - k.yaw) * 2.1))
   const free = 1 - 0.72 * Math.min(1, Math.abs(steer))
+  return Math.max(-1, Math.min(1, steer + pull * free * gp.tune.helpSteer))
+}
+
+/**
+ * Steering help on the Family level, where nobody asked for it: it keeps to the
+ * way that the driver leans to, and pulls against a firm push only where that
+ * would leave the road.
+ */
+function easeSteer(
+  track: GpTrack,
+  gp: GpState,
+  k: GpKart,
+  hit: GpHit,
+  steer: number,
+) {
+  const v = speedXZ(k)
+  const s = hit.s + 7 + v * 0.42
+  const sm = hit.sample
+  const left = Math.min(-1, 2.4 - sm.leftW)
+  const right = Math.max(1, sm.rightW - 2.4)
+  let lane = hit.lateral * 0.85 + steer * 4
+  lane = Math.max(left, Math.min(right, lane))
+  // Up on a raised lane, or on the way up, it stays there.
+  for (let i = 0; i < track.decks.length; i++) {
+    const d = track.decks[i]
+    if (hit.s < d.s0 || s > d.s1) continue
+    if (hit.lateral < d.lat0 || hit.lateral > d.lat1) continue
+    const edge = Math.min(1.4, (d.lat1 - d.lat0) / 2)
+    lane = Math.max(d.lat0 + edge, Math.min(d.lat1 - edge, lane))
+  }
+  const side = hit.lateral + steer * 3
+  lane = clearLane(track, s - 2, s + 14, lane, side, k.y, 3)
+  at(track, s, lane, helpPose)
+  const want = Math.atan2(helpPose.x - k.x, -(helpPose.z - k.z))
+  const pull = Math.max(-1, Math.min(1, wrapPi(want - k.yaw) * 2.1))
+  const firm = Math.min(1, Math.abs(steer))
+  let free = 1 - 0.72 * firm
+  if (pull * steer < 0) {
+    // A child holds the stick over until the kart faces the wall. Nobody who
+    // only wants another lane turns that far away from the road.
+    const off = wrapPi(k.yaw - sm.yaw) * Math.sign(steer)
+    const lost = Math.max(0, Math.min(1, (off - 0.2) / 0.25))
+    const drift = k.vx * rightX(sm.yaw) + k.vz * rightZ(sm.yaw)
+    const soon = hit.lateral + drift * 0.6
+    if (soon > left && soon < right)
+      free *= Math.max(lost, Math.max(0, 1 - firm * 1.7))
+  }
   return Math.max(-1, Math.min(1, steer + pull * free * gp.tune.helpSteer))
 }
 
@@ -521,7 +568,8 @@ export function fillDrive(
     brake = false
   }
   if (help && k.ride === undefined) {
-    steer = helpSteer(track, gp, k, hit, steer)
+    const lend = gp.klass === 'picnic' ? easeSteer : helpSteer
+    steer = lend(track, gp, k, hit, steer)
     if (hazards && k.mode === 'ground')
       for (let i = 0; i < hazards.length; i++) {
         const h = hazards[i]

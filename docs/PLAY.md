@@ -2,17 +2,17 @@
 
 ## Single player
 
-Choose **Single player**, one of the six Grand Prix courses and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**, or press Enter. Hold ↑ or W for gas, steer with ← and → or A and D, and brake with ↓ or Space. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done** and tap **Ready** on the phone. The race starts by itself.
+Choose **Single player**, one of the six Grand Prix courses and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**, or press Enter. Steer with ← and → or A and D, and brake with ↓ or Space. In **Family** the kart drives on by itself. In the other levels hold ↑ or W for gas. Whoever presses it just as the lights show 2 gets a flying start. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done** and tap **Ready** on the phone. The race starts by itself.
 
 **Surprise me** picks a course for you. **Snow Circuit** is a one-lap warm-up from the first version of the game, and **Track Studio** builds a circuit of your own. On those two the kart accelerates by itself.
 
-**Family** is about steering: every bend can be taken flat out. **Standard** and **Expert** also need the brakes. When **BRAKE!** shows before a tight bend, slow down on the way in and stay off the walls to earn a boost on the way out. Arrive too fast and the kart slides wide. Expert asks for it in more bends and at lower speeds. Computer drivers follow the same rules.
+**Family** is about steering: every bend can be taken flat out, the karts are a little slower, hazards warn for longer, and a light hand on the wheel keeps everyone on the road. **Standard** and **Expert** also need the brakes. When **BRAKE!** shows before a tight bend, slow down on the way in and stay off the walls to earn a boost on the way out. Arrive too fast and the kart slides wide. Expert has the fastest karts, and asks for it in more bends and at lower speeds. Computer drivers follow the same rules.
 
 In the air and under water, release ↑ and press it again to climb. ↓ dives, and R also climbs. Release both to follow the normal descent. Steering banks the glider. Diving builds speed that you can carry back up into a climb. Ramps and leaps out of the river pay a short boost on landing. Rings give a burst of speed, and the next one pulses. A row of them pays more. Warm updrafts lift you and underwater currents carry you along. Stay high to land on the upper stage by the mill, or dive early and swim the riverbed.
 
-Press **H** for steering help. It guides the kart round corners and away from edges, and you can still steer over it.
+Press **H** for steering help. On Family it is always on. It guides the kart round corners and away from edges, and you can still steer over it.
 
-On a phone, slide the GP thumbstick left or right to steer. **ITEM** and **BRAKE** are under your other thumb. While gliding or swimming, push up to climb or down to dive. A diagonal move combines both. Lift your thumb to center the stick. The kart accelerates by itself. Tap **Settings** in the lobby, or while the race is paused, for four switches. **Auto gas** off gives you a **GAS** pedal beside ITEM. **Steering help** keeps a younger driver on the road. **Swap sides** puts the stick on the right. **Tilt to steer** appears where the browser allows it. Every phone has its own settings, so they change nothing for anyone else. Swiping back by accident keeps you in the race. Use **Leave** in the lobby to go.
+On a phone, slide the GP thumbstick left or right to steer. **ITEM** and **BRAKE** are under your other thumb. While gliding or swimming, push up to climb or down to dive. A diagonal move combines both. Lift your thumb to center the stick. The kart accelerates by itself. Tap **Settings** in the lobby, or while the race is paused, for four switches. **Auto gas** off gives you a **GAS** pedal beside ITEM. **Steering help** keeps a younger driver on the road, and is always on at Family. **Swap sides** puts the stick on the right. **Tilt to steer** appears where the browser allows it. Every phone has its own settings, so they change nothing for anyone else. Swiping back by accident keeps you in the race. Use **Leave** in the lobby to go.
 
 Press **X** to use the item shown under your driver name, or tap **ITEM** on a phone. The gold counter holds up to 10 coins. Each coin adds 0.35% to top speed and 2.5% to acceleration at the default settings.
 
@@ -95,15 +95,31 @@ After a Grand Prix race, too, the pane of whoever has finished follows those who
 
 ## The family tour
 
-| Course                | Place         | Look for                                                     |
-| --------------------- | ------------- | ------------------------------------------------------------ |
-| Snoqualmie Falls GP   | Snoqualmie    | Rapids, a leap off the falls and a long glide                |
-| Citrus Crossing GP    | Lindsay       | Falling oranges, a leap over the grove and a frosty last lap |
-| Japantown GP          | San Francisco | A climb up the pagoda and a glide past the Golden Gate       |
-| Retro Row GP          | Long Beach    | A wooden coaster, the Queen Mary and one very big wave       |
-| Jetstream Junction GP | El Segundo    | A jumbo jet to drive through and a take-off                  |
-| Rosemary Row GP       | Murrieta      | A giant goalkeeper, a home run and a dive in the creek       |
-| Snow Circuit          | Practice      | A snowy stadium and a very short rematch                     |
+Every course has one thing that no other course has.
+
+| Course                | Place         | Only here                                                                                                                                                               |
+| --------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Snoqualmie Falls GP   | Snoqualmie    | **Fly and swim.** A leap off the falls, a long glide through the gorge, and a dive to the riverbed                                                                      |
+| Citrus Crossing GP    | Lindsay       | **Roll.** The packing machine puts every kart into a giant orange for a marble run with a pinball table and a juicer. Then pick your own way between a thousand trees   |
+| Japantown GP          | San Francisco | **Climb and grind.** Three hills with huge air, five floors of the pagoda, then off the roof and down the cables of the Golden Gate                                     |
+| Retro Row GP          | Long Beach    | **Upside down, and pinball.** A wooden coaster through Jojo’s yawn, a loop, the Queen Mary, the inside of one very big wave, and a street that is a pinball table       |
+| Jetstream Junction GP | El Segundo    | **Space.** Through a jumbo jet, off the runway by rocket, round a space station in low gravity, and back through the clouds to the beach                                |
+| Rosemary Row GP       | Murrieta      | **Big and small.** A toy in the living room, full size at the ball park, a home run with you as the ball, tiny again in the creek and the lawn, and home by the chimney |
+| Snow Circuit          | Practice      | A snowy stadium and a very short rematch                                                                                                                                |
+
+The road changes with every lap. On the third it is evening, and something new is loose.
+
+### Unusual roads
+
+The screen and the phone show the new ones once, on the first lap. Steering is all you need.
+
+- **In an orange** you roll. Steer early, climb the walls of the pipe and swing down again for speed. Knock the others out of the way.
+- **On a cable** hold the stick to a side to hop to the next cable. Hop away from lamps and gaps. Landing on a cable that is taken throws its owner off.
+- **In a rocket** pick a ring and miss what comes the other way.
+- **In low gravity** every jump goes far. Line up before the edge.
+- **On the pinball table** bumpers and flippers throw you forward, and what you hit scores.
+- **On the soccer field** push a ball into a goal for a boost. The middle goal has a goalkeeper.
+- **In the tube of the wave** and in the drain you may drive up the walls and over the top.
 
 Each course has its own music, which speeds up on the last lap. If the Grand Prix engine ever gives trouble, add `?gp=0` to the address on the Mac to play the first seven circuits and the 3-heat cup instead.
 

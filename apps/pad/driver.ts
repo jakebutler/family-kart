@@ -3,7 +3,9 @@
 import { el, type Status } from '../../packages/contracts'
 import { crew, driverOf, isLook, setCrew } from '../../packages/contracts/crew'
 import { season } from '../../packages/contracts/holiday'
+import { picturesCheap } from '../../packages/view/chip'
 import { mountPicker } from '../../packages/view/picker'
+import { hangFaces } from '../shared/faces'
 import './driver.css'
 
 const KEY = 'kart:look'
@@ -77,6 +79,9 @@ function close() {
   picker = undefined
   panel.hidden = true
   if (status) save(crew[status.seat])
+  // The other faces are not on show any more. Photos of them would only cost
+  // the time that steering needs.
+  void portraits()
 }
 
 /** `send` puts a wish on its way to the host. */
@@ -90,14 +95,8 @@ export function mountDriver(send: (look: number) => void, ready: () => void) {
 export function driverStatus(state: Status, connected: boolean) {
   status = state
   if (state.looks) setCrew(state.looks)
-  if (season.on !== !!state.holiday) {
-    season.on = !!state.holiday
-    // The first status names the season before there is any photo.
-    if (greeted)
-      studio()
-        .then((s) => s.redress())
-        .catch(() => {})
-  }
+  season.on = !!state.holiday
+  hangFaces()
   document.body.classList.toggle('holiday', season.on)
   const free = connected && state.phase === 'lobby' && !!state.looks
   change.hidden = !free
@@ -125,10 +124,12 @@ export function driverStatus(state: Status, connected: boolean) {
 }
 
 const studio = () => import('../../packages/view/cast/studio')
+/** A photo of this phone's own driver, and of nobody else. */
 async function portraits() {
+  if (!picturesCheap()) return
   try {
-    const { takePhotos } = await studio()
-    takePhotos([crew[status?.seat ?? 0]])
+    const { onlyPhotos } = await studio()
+    if (!picker) onlyPhotos([crew[status?.seat ?? 0]])
   } catch {
     /* The drawing stays. */
   }

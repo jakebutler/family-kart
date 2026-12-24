@@ -90,7 +90,6 @@ import {
   enterGp,
   fillGpStatus,
   gpNews,
-  gpClass,
   gpCountShown,
   gpCpu,
   gpGoLabel,
@@ -232,9 +231,16 @@ function configured(all: number[], seed = 1): Race {
   r.hazards = settings.hazards
   r.looks = [...cast]
   if (gpSession())
-    configureGp(r, settings.hazards || grandTrial(), undefined, settings.skill)
+    configureGp(
+      r,
+      settings.hazards || grandTrial(),
+      colors.map((_, i) => justSteer() && i === demoSeat),
+      settings.skill,
+    )
   return r
 }
+/** In Family the kart drives on by itself on the keyboard too, as on phones. */
+const justSteer = () => demo && settings.skill === 'easy' && !grandTrial()
 let store: Storage | null = null
 try {
   store = localStorage
@@ -389,7 +395,7 @@ async function openCourse(o: Options) {
   if (await enterGp(o.key, o.mode === 'trial')) {
     setRoute(null, false)
     gpHudCss()
-    if (o.mode === 'trial') void staffGhost(o.key, o.skill, gpClass())
+    if (o.mode === 'trial') void staffGhost(o.key, o.skill)
     return
   }
   leaveGp()
@@ -1468,7 +1474,7 @@ async function begin(isDemo: boolean) {
         settings.skill,
         gpHash(),
         all[0],
-        await staffGhost(settings.key, settings.skill, gpClass()),
+        await staffGhost(settings.key, settings.skill),
         !gpPendingTune(),
       )
       run.before(race)
@@ -1565,7 +1571,10 @@ function countIn() {
     el('coach').innerHTML = demo
       ? player +
         (battle() ? '<span>Pop their balloons!</span>' : '') +
-        '<span><kbd>↑</kbd> Gas</span><span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span><span><kbd>H</kbd> Steering help</span><span><kbd>T</kbd> Tune</span>'
+        (justSteer()
+          ? '<span><kbd>←</kbd> <kbd>→</kbd> Steer</span>'
+          : '<span><kbd>↑</kbd> Gas</span>') +
+        '<span><kbd>↓</kbd> Brake</span><span><kbd>X</kbd> Item</span><span><kbd>H</kbd> Steering help</span><span><kbd>T</kbd> Tune</span>'
       : battle()
         ? 'Pop the balloons of the others · Tap ITEM to use what you find'
         : 'Steer with the stick · Tap BRAKE for tight bends · Tap ITEM to use'
@@ -2670,9 +2679,11 @@ window.addEventListener('keydown', (e) => {
     e.code === 'KeyH'
   )
     gpCoach(
-      gpToggleKeyHelp()
-        ? 'Steering help is on. It keeps you near the middle of the road'
-        : 'Steering help is off',
+      settings.skill === 'easy'
+        ? 'On the Family level steering help is always on'
+        : gpToggleKeyHelp()
+          ? 'Steering help is on. It keeps you near the middle of the road'
+          : 'Steering help is off',
       2600,
     )
   if (!e.repeat && e.key.toLowerCase() === 'v' && loaded) changeView()

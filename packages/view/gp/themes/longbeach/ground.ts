@@ -95,7 +95,7 @@ export const spans: Span[] = [
   { s0: RIDE.bowl + 18, s1: BAIL, body: 'none', aloft: true },
   { s0: BAIL, s1: BOW, body: 'none', aloft: true },
   { s0: BOW, s1: PIPE0, body: 'none', aloft: true, open: true },
-  { s0: PIPE0, s1: PIPE1 - 14, body: 'none', aloft: true },
+  { s0: PIPE0, s1: PIPE1 - 3, body: 'none', aloft: true },
   { s0: PLUNGER + 6, s1: DRAIN - 4, body: 'none', aloft: true },
 ]
 
@@ -229,7 +229,7 @@ export const verge: Theme['verge'] = (
       [16, at(16) - 0.5, paving(3), MAT.concrete],
     ]
   }
-  if (s >= PIPE1 - 14 && s < PLUNGER + 8)
+  if (s >= PIPE1 - 3 && s < PLUNGER + 8)
     return [
       [0, foot, pick(BEACH, n), MAT.sand],
       [3, foot + 0.2, pick(BEACH, n + 1), MAT.sand],

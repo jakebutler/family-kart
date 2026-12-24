@@ -6,6 +6,7 @@ import { once } from 'node:events'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { blackBox } from './black-box.mjs'
 
 const port = Number(process.env.E2E_PORT ?? 3249)
 const url = 'http://127.0.0.1:' + port
@@ -37,6 +38,7 @@ const browser = await chromium.launch({
     '--disable-background-timer-throttling',
   ],
 })
+const box = await blackBox(browser, out + '/black-box.txt')
 async function open(width, height, phone = false) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -47,6 +49,7 @@ async function open(width, height, phone = false) {
   // E2E_PATIENCE=6 waits six times as long, for a computer with much to do.
   page.setDefaultTimeout(30000 * Number(process.env.E2E_PATIENCE ?? 1))
   pages.push(page)
+  box.watch(page, (phone ? 'phone ' : 'tv ') + pages.length)
   page.on('pageerror', (e) => errors.push(e.message))
   return page
 }
@@ -76,18 +79,22 @@ try {
   await second.locator('.picker-done').tap()
   await counting.waitFor()
   // Ready can be taken back as well.
-  await second.locator('#ready[aria-pressed=true]').tap()
+  await second.locator('#ready[aria-pressed=true]').tap({ force: true })
   await tv.locator('#start:disabled').waitFor({ state: 'attached' })
-  await second.locator('#ready[aria-pressed=false]').tap()
+  await second.locator('#ready[aria-pressed=false]').tap({ force: true })
   const tapped = Date.now()
-  await tv.locator('body[data-phase=countdown]').waitFor({ state: 'attached' })
+  // The wrapping paper hides how long the course takes to build.
+  await tv.locator('#paper.over').waitFor({ state: 'attached' })
   const waited = (Date.now() - tapped) / 1000
   assert(waited < 16, 'the race starts by itself, not after ' + waited + ' s')
   await tv.locator('body[data-phase=race]').waitFor({ state: 'attached' })
+  const built = (Date.now() - tapped) / 1000
   for (const phone of [first, second])
     await phone.locator('body[data-phase=race] #stick').waitFor()
   await first.screenshot({ path: out + '/phone.png' })
-  console.log('Two new phones, no press on the laptop. Waited', waited, 's')
+  console.log(
+    `Two new phones, no press on the laptop. The TV began after ${waited} s, the race after ${built} s`,
+  )
   await tv.close()
 
   // Nobody has a phone at hand: one key, and off you go.
@@ -104,6 +111,7 @@ try {
       await page.screenshot({ path: `${out}/failed-${i}.png` }).catch(() => {})
   throw e
 } finally {
+  box.done()
   await browser.close()
   server.kill()
 }

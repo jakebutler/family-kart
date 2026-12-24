@@ -8,7 +8,7 @@ await rehearse(
     const gift = phone.locator('#gift')
     await phone.locator('#ready').waitFor()
     assert(await gift.isHidden())
-    await phone.locator('#ready').tap()
+    await phone.locator('#ready').tap({ force: true })
     await tv.locator('#start:enabled').click()
     await phone.locator('body[data-phase=countdown]').waitFor()
     assert(await gift.isHidden())

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { coatMaterial, coatUniforms } from './coat'
+import { coatMaterial, coatUniforms, veiled } from './coat'
 import { look } from './light'
 import { CASTS } from './shadow'
 import { rush, type Steps } from './steps'
@@ -35,6 +35,8 @@ export interface Puppet {
   pose(): void
   show(level: number, casts?: boolean, fur?: number): void
   addTo(scene: T.Object3D): unknown
+  /** How much of it there is, from 0 to 1. */
+  fade(left: number): void
 }
 
 type Part = T.Mesh<T.BufferGeometry>
@@ -138,6 +140,7 @@ export class Doll implements Puppet {
     this.look.uWeave.value = weave
     this.joints = used
     this.material = coatMaterial(this.look, { studio, ghost, scan })
+    if (!ghost) this.veil = veiled(this.material, this.look, { studio, scan })
     if (furry)
       this.hide = coatMaterial(this.look, { studio, shell: true, scan })
     const back = used.map((o) => binds[0][nodes[0].indexOf(o)].clone().invert())
@@ -248,6 +251,16 @@ export class Doll implements Puppet {
       m.visible = level >= 0 && this.look.uScan.value > 0
   }
 
+  private veil: ReturnType<typeof veiled> | null = null
+  fade(left: number) {
+    this.look.uFade.value = left
+    const half = left < 0.99
+    if (half === this.material.transparent) return
+    this.veil?.set(half)
+    // Through half a kart one sees the water behind it.
+    for (const m of this.meshes) m.renderOrder = half ? 1.8 : 0
+  }
+
   /** Stands in or near the rays of an X-ray tunnel. See `scans`. */
   scan(on: boolean) {
     this.look.uScan.value = +on
@@ -273,6 +286,7 @@ export class Doll implements Puppet {
     }
     this.skeleton.dispose()
     this.material.dispose()
+    this.veil?.dispose()
     this.hide?.dispose()
     for (const m of this.bare) (m.material as T.Material).dispose()
   }
