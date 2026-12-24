@@ -1,6 +1,6 @@
 import type * as T from 'three'
 import type { Keys } from '../../gp/courses/kit'
-import type { GpMag, GpRail } from '../../gp/rides/types'
+import type { GpDebris, GpMag, GpRail } from '../../gp/rides/types'
 import type {
   GpBlock,
   GpCrate,
@@ -21,7 +21,7 @@ import type { MagLook } from './mag'
 import type { Bag } from './mesh'
 import type { Particles } from './particles'
 import type { GpCaps } from './quality'
-import type { Room } from './scenery'
+import type { Room } from './tiles'
 import type { Shells } from './shells'
 import type { Trails } from './trails'
 import type { LapSky, Place } from './sky'
@@ -57,6 +57,21 @@ export type Beam = { y0: number; y1: number; thick: number; color: string }
 /** A fence, wall or barrier. Each piece runs for four metres. */
 export type Rail = {
   kind?: number
+  /**
+   * How it is built where one can see it from close by. Unset, its beams are
+   * planks if they are of wood, and bars with rounded edges if not.
+   */
+  style?:
+    | 'jersey'
+    | 'board'
+    | 'arrows'
+    | 'guard'
+    | 'pipes'
+    | 'picket'
+    | 'planks'
+    | 'hedge'
+  /** A second colour, for arrows. */
+  trim?: string
   beams: Beam[]
   /** The same from afar: one or two beams. */
   far: Beam[]
@@ -145,6 +160,8 @@ export type ToyShapes = {
   goal?(g: GpGoal): ToyShape
   /** Stands on y = 0 and looks towards +z. */
   keeper?(g: GpGoal): ToyShape
+  /** In the way of a flight: `r` metres round the origin. It tumbles. */
+  debris?(d: GpDebris): ToyShape
 }
 
 export type FxKit = {

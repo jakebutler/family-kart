@@ -555,6 +555,9 @@ export type GpKart = {
   rideU?: number
   rideLat?: number
   rideV?: number
+  /** In a cannon: ticks flown, and those it has yet to win or lose. */
+  rideT?: number
+  rideOwe?: number
   /** Its radius for all that it meets, where a ride makes it bigger. */
   girth?: number
   /** The last bumper that it hit, and when. */
@@ -711,6 +714,7 @@ export type GpEventKind =
   | 'post'
   | 'shrink'
   | 'grow'
+  | 'debris'
 
 export type GpEvent = {
   tick: number
@@ -986,6 +990,8 @@ export type GpView = {
   balls?: ([x: number, y: number, z: number, net: number] | [])[]
   /** Keepers of goals: where they stand, whether they dive, goals so far. */
   goals?: [lat: number, dive: number, n: number][]
+  /** The rest of a balloon battle. */
+  battle?: import('../battle/codec').BattleView
   events: [kind: number, seat: number, a: number, b?: number, age?: number][]
 }
 
@@ -1171,6 +1177,7 @@ export const GP_EVENT_KINDS = [
   'post',
   'shrink',
   'grow',
+  'debris',
 ] as const
 export const GP_FLOWS = [
   'flyover',

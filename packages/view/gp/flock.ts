@@ -21,7 +21,10 @@ export class Flock {
     shape: Bag | T.BufferGeometry,
     readonly max: number,
     readonly radius: number,
-    mat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+    mat: T.Material = new T.MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: true,
+    }),
   ) {
     const own = mat.onBeforeCompile
     mat.onBeforeCompile = (s, gl) => {
