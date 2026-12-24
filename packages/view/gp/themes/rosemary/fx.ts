@@ -32,8 +32,8 @@ const SOOT = {
 }
 const DUSTY: MoteSpec = {
   kind: MOTE.ember,
-  color: '#ffe2a0',
-  size: 0.045,
+  color: '#ffeec8',
+  size: 0.06,
   life: 6,
   fall: 0.02,
   drag: 0.2,
@@ -41,7 +41,7 @@ const DUSTY: MoteSpec = {
 const FLY: MoteSpec = {
   kind: MOTE.ember,
   color: '#d8ff6a',
-  size: 0.14,
+  size: 0.17,
   life: 5,
   fall: 0,
   drag: 0.4,
@@ -433,7 +433,7 @@ export function fx(kit: FxKit): ThemeFx {
         const s = some.wrapS
         // Dust that turns in the light of a living room.
         if (s < R.petdoor || s > R.chimney[1])
-          for (let i = times(26 * less, f.dt); i > 0; i--)
+          for (let i = times(44 * less, f.dt); i > 0; i--)
             motes.add(
               DUSTY,
               some.x + sin(some.yaw) * 14 + r(16),
@@ -450,7 +450,7 @@ export function fx(kit: FxKit): ThemeFx {
             some.z - cos(some.yaw) * 18 + r(18),
           ]
           if (f.lap > 2) {
-            for (let i = times(16 * less, f.dt); i > 0; i--)
+            for (let i = times(34 * less, f.dt); i > 0; i--)
               motes.add(
                 FLY,
                 x,
@@ -493,6 +493,42 @@ export function fx(kit: FxKit): ThemeFx {
         for (let j = times(9 * less, f.dt); j > 0; j--)
           motes.add(DROP, p.x + r(2.6), p.y + 13.6, p.z + r(2.6), 0, -1, 0)
       })
+      // Sparks climb the chimney, and the fire below throws its light about.
+      if (near(1392, 60, 20)) {
+        const p = at(1385 + random() * 14)
+        for (let i = times(26 * less, f.dt); i > 0; i--)
+          motes.add(
+            EMBER,
+            p.x + r(6),
+            p.y + 0.4 + random() * 3,
+            p.z,
+            r(1.6),
+            3 + random() * 4,
+            r(1.4),
+          )
+        const q = at(1396)
+        flare(
+          q.x + 1.6 * sin(f.t * 5.1),
+          q.y + 2.2 + 0.7 * sin(f.t * 8.3),
+          q.z,
+          '#ff9340',
+          22,
+          0.9 + 0.35 * sin(f.t * 13) * sin(f.t * 7.7) + 0.2 * sin(f.t * 23),
+        )
+      }
+      // It snows over the drive for as long as the machine is paid for.
+      if (near(1296, 60, 50))
+        for (const k of karts)
+          for (let i = times(26 * less, f.dt); i > 0; i--)
+            motes.add(
+              SNOW,
+              k.x + sin(k.yaw) * 12 + r(14),
+              k.y + 5 + random() * 6,
+              k.z - cos(k.yaw) * 12 + r(14),
+              r(0.8),
+              -0.6,
+              r(0.8),
+            )
       // The hearth burns to the left and right of the way out.
       if (near(R.chimney[1], 50, 60))
         for (const side of [-1, 1]) {

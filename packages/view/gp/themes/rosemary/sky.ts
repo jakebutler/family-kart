@@ -43,32 +43,40 @@ const laps: LapSky[] = [
     far: 520,
     hemiSky: '#8494e0',
     hemiGround: '#4c4a78',
-    hemiPower: 1.15,
+    // A big moon over the valley: one drives by it, not by guess.
+    sun: '#b9ceff',
+    sunPower: 1.75,
+    hemiPower: 1.6,
     at: [300, 36],
   },
 ]
 
 /** Lamps, a fire and dust in the light: indoors it is always Christmas. */
 const indoors = (lap: number): Partial<LapSky> => ({
-  fog: ['#f7e2b8', '#f6d49c', '#6a4a52'][lap - 1],
-  near: 40,
-  far: 190,
-  hemiSky: ['#fff0d2', '#ffe3b8', '#c79a86'][lap - 1],
-  hemiGround: ['#c99a66', '#c08a54', '#6e4a3c'][lap - 1],
-  hemiPower: [3.4, 3.2, 1.7][lap - 1],
+  // Clear air: the far wall keeps its colours, and motes do the rest.
+  fog: ['#f1dcb4', '#f2cf98', '#7a5450'][lap - 1],
+  near: 85,
+  far: 460,
+  hemiSky: ['#fff0d2', '#ffe3b8', '#ffc79a'][lap - 1],
+  hemiGround: ['#c99a66', '#c08a54', '#9a6a4c'][lap - 1],
+  hemiPower: [3.4, 3.2, 2.5][lap - 1],
   lamps: 1,
-  dust: 5,
+  dust: 2.4,
   rain: 0,
   bloom: 1.2,
   saturation: 1.14,
 })
 /** Green light under the grass, and a haze that makes it large. */
 const jungle = (lap: number): Partial<LapSky> => ({
-  fog: ['#bcdc8c', '#e8c878', '#2c4a5c'][lap - 1],
+  fog: ['#bcdc8c', '#e8c878', '#2f5268'][lap - 1],
   near: 22,
   far: 135,
   dust: 3,
   saturation: 1.16,
+  // By night the garden has a thousand small lamps, and the moon.
+  ...(lap > 2
+    ? { hemiSky: '#9fc4ff', hemiGround: '#7a8a62', hemiPower: 2.5 }
+    : {}),
 })
 const drain = (lap: number): Partial<LapSky> => ({
   fog: ['#54705c', '#6e6a48', '#22363c'][lap - 1],

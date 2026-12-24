@@ -44,21 +44,26 @@ const TONES = {
 
 /** Rust that ran down for forty years, and a green line where the water was. */
 function wallTone(s: number, lat: number, g: number, out: Color) {
-  const side = lat < 0 ? 31 : 0
-  const broad = noise2(s * 0.09 + side, lat * 0.35)
-  const fine = noise2(s * 0.8, lat * 0.9 + side)
+  // It runs on over the floor without a seam, and meets itself at the top.
+  const half = 0.5 * ease(0.78, 1, g)
+  const stain2 = (a: number, k: number, o = 0) => {
+    const n = noise2(a, lat * k + o)
+    return half ? n + (noise2(a, -lat * k + o) - n) * half : n
+  }
+  const broad = stain2(s * 0.09, 0.35)
+  const fine = stain2(s * 0.8, 0.9)
   out.copy(TONES.dark).lerp(TONES.rust, 0.25 + broad * 0.75)
   out.lerp(TONES.fire, ease(0.55, 0.9, fine) * 0.55)
   // Bare zinc that nothing has eaten yet, in islands.
-  out.lerp(TONES.tin, ease(0.66, 0.74, noise2(s * 0.16 + 9, lat * 0.3)) * 0.8)
+  out.lerp(TONES.tin, ease(0.66, 0.74, stain2(s * 0.16 + 9, 0.3)) * 0.8)
   // Streaks from the top toward the floor: narrow along, long around.
-  const run = noise2(s * 1.5 + side * 3, lat * 0.13)
+  const run = stain2(s * 1.5, 0.13)
   out.lerp(TONES.dark, ease(0.6, 0.8, run) * 0.7)
-  const drip = noise2(s * 1.1 + 50 + side, lat * 0.1 + 7)
+  const drip = stain2(s * 1.1 + 50, 0.1, 7)
   out.lerp(TONES.lime, ease(0.72, 0.86, drip) * 0.6 * ease(0.2, 0.5, g))
   // Under the line it is wet: mud, iron worn bare in the middle, and somebody's
   // garden in tufts along the edge.
-  const line = FLOOR + 0.05 * sin(s * 0.3 + side) + 0.05 * (fine - 0.5)
+  const line = FLOOR + 0.05 * sin(s * 0.3) + 0.05 * (fine - 0.5)
   const wet = 1 - ease(line - 0.03, line + 0.015, g)
   const silt = noise2(s * 0.42, lat * 0.6 + 20)
   out.lerp(TONES.mud, wet * (0.45 + 0.5 * silt))
@@ -66,7 +71,7 @@ function wallTone(s: number, lat: number, g: number, out: Color) {
     TONES.tin,
     wet * ease(0.6, 0.75, noise2(s * 0.3 + 70, lat * 0.9)) * 0.4,
   )
-  const tuft = noise2(s * 0.55 + side, lat * 1.1 + 40) + (g / line - 0.8) * 0.55
+  const tuft = noise2(s * 0.55, lat * 1.1 + 40) + (g / line - 0.8) * 0.55
   out.lerp(TONES.slime, wet * ease(0.5, 0.68, tuft) * 0.8)
   const edge = Math.max(0, 1 - abs(g - line) / 0.022)
   return out.lerp(TONES.algae, edge * 0.8)
@@ -131,17 +136,17 @@ export function iron(stage: Stage, ride: GpMag): true {
       bag.kind = KIND.bulb
       bag.glow = 1
       const c = ink('#d8f0fa')
-      const v = [
-        [-3.4, 0.84],
-        [-3.4, -0.84],
-        [3.4, 0.84],
-        [3.4, -0.84],
-      ].map(([ds, u]) => {
-        const f = onMag(track, at + ds, u * PI * RAD, -0.6)
-        return bag.vert(f.x, f.y, f.z, c)
-      })
-      bag.sheet(v[0], v[1], v[2])
-      bag.sheet(v[1], v[3], v[2])
+      // Bent like the pipe: a flat pane would hang down into it.
+      const rib = (u: number) =>
+        [-3.4, 3.4].map((ds) => {
+          const f = onMag(track, at + ds, u * PI * RAD, -0.6)
+          return bag.vert(f.x, f.y, f.z, c)
+        })
+      const v = Array.from({ length: 7 }, (_, k) => rib(0.84 + (0.32 * k) / 6))
+      for (let k = 0; k < 6; k++) {
+        bag.sheet(v[k][0], v[k + 1][0], v[k][1])
+        bag.sheet(v[k + 1][0], v[k + 1][1], v[k][1])
+      }
       bag.glow = 0
     }
     // Flanges, where one length was bolted to the next.
@@ -207,22 +212,37 @@ export function iron(stage: Stage, ride: GpMag): true {
 /** What is left of the storm runs along the bottom. */
 export function trickle(sheet: Sheet, stage: Stage) {
   let rows: number[][] = []
-  for (let s = S0 - 1; s <= S1; s += 1.2) {
+  // Broad bends and soft edges, lying on the iron and not above it.
+  for (let s = S0 - 1; s <= S1; s += 0.8) {
     const mid = 0.7 * sin(s * 0.21) + 0.45 * sin(s * 0.53)
-    const wide =
-      1.3 +
-      0.5 * sin(s * 0.33 + 1) +
-      0.7 * noise2(s * 0.9, 3) +
-      ease(S1 - 20, S1, s) * 2.4
     const row: number[] = []
-    for (let k = 0; k <= 6; k++) {
-      const u = (k / 6) * 2 - 1
-      const f = onMag(stage.track, s, mid + u * wide, 0.15 + 0.06 * (1 - u * u))
+    for (let k = 0; k <= 8; k++) {
+      const u = (k / 8) * 2 - 1
+      const wide =
+        1.5 +
+        0.35 * sin(s * 0.33 + 1) +
+        0.7 * noise2(s * 0.24, u < 0 ? 3 : 11) +
+        0.12 * noise2(s * 1.1, u < 0 ? 30 : 50) +
+        ease(S1 - 26, S1, s) * 2.4
+      const f = onMag(
+        stage.track,
+        s,
+        mid + u * wide,
+        0.03 + 0.17 * (1 - u ** 4),
+      )
       const foam =
-        0.35 * max(0, abs(u) - 0.55) * 2 +
-        0.5 * max(0, noise2(s * 0.4, k * 0.6) - 0.6) * 2
+        0.8 * ease(0.72, 1, abs(u)) * (0.4 + 0.6 * noise2(s * 0.7, u * 2 + 8)) +
+        0.4 * max(0, noise2(s * 0.4, k * 0.6) - 0.6) * 2
       row.push(
-        sheet.vert(f.x, f.y, f.z, s, u * wide, FLOW.creek, Math.min(1, foam)),
+        sheet.vert(
+          f.x,
+          f.y,
+          f.z,
+          s,
+          u * wide,
+          FLOW.creek,
+          abs(u) === 1 ? -1 : Math.min(1, foam) - ease(S1 - 4, S1 + 1, s) * 1.6,
+        ),
       )
     }
     rows.push(row)
@@ -237,16 +257,20 @@ export function trickle(sheet: Sheet, stage: Stage) {
   // The same water on its way in, from the car park to the mouth.
   const o = { x: 0, y: 0, z: 0 }
   const wash: number[][] = []
-  for (let s = 772; s <= S0; s += 1.5) {
+  for (let s = 772; s <= S0; s += 1) {
     const p = sampleAt(stage.track, Math.min(s, S0 - 0.5))
     const mid = 0.7 * sin(s * 0.21) + 0.45 * sin(s * 0.53)
-    const wide = 0.9 + 0.4 * sin(s * 0.33 + 1) + 0.7 * noise2(s * 0.9, 3)
+    // It wells up from a crack, and is a brook by the time it reaches the iron.
+    const wide =
+      (1 + 0.4 * sin(s * 0.33 + 1) + 0.8 * noise2(s * 0.24, 3)) *
+      ease(772, 786, s) ** 0.6
     wash.push(
       Array.from({ length: 7 }, (_, k) => {
         const u = (k / 6) * 2 - 1
-        put(p, mid + u * wide, 0.07 + 0.04 * (1 - u * u), o)
+        put(p, mid + u * wide, 0.02 + 0.07 * (1 - u ** 4), o)
         const foam = 0.7 * max(0, abs(u) - 0.55) + 0.3 * noise2(s * 0.4, k)
-        return sheet.vert(o.x, o.y, o.z, s, u * wide, FLOW.creek, foam)
+        const thin = abs(u) === 1 ? 1.6 : 1.4 * (1 - ease(772, 783, s))
+        return sheet.vert(o.x, o.y, o.z, s, u * wide, FLOW.creek, foam - thin)
       }),
     )
   }
@@ -923,9 +947,9 @@ function mouth(stage: Stage) {
 /** Concrete that runs out into the grass, where the fly balls come down. */
 function apron(stage: Stage) {
   const { land, track } = stage
-  const LAT = [-32, -26, -20, -15, -10, -5, 0, 5, 10, 15, 20, 26, 32]
+  const LAT = Array.from({ length: 41 }, (_, k) => (k - 20) * 1.6)
   const [A, Z] = [748, 773]
-  const n = 7
+  const n = 18
   const at = (i: number, lat: number) => {
     const s = A + ((Z - A) * i) / n
     const p = sampleAt(track, s)
@@ -942,18 +966,24 @@ function apron(stage: Stage) {
         : end.y - 0.14 + (bank - end.y) * ease(0, 7, out) - ease(12, 22, out)
     const u = ease(0, 1, i / n)
     const wild = land.height(x, z) - (out > 12 ? 0.5 : 0.1) - (i ? 0 : 0.5)
-    return [x, wild + (high - wild) * u, z] as const
+    // Never below the meadow, or grass would grow out of the slab.
+    const ground = land.height(x, z)
+    const slab = u > 0.24 && out > 0 && out < 13 ? ground + 0.16 : -1e9
+    return [x, max(slab, wild + (high - wild) * u), z] as const
   }
   stage.plot.at(760).forEach((b, level) => {
     b.home()
     for (let i = 0; i < n; i += 1)
       for (let k = 0; k + 1 < LAT.length; k++) {
         const wide = abs(LAT[k] + LAT[k + 1]) / 2
-        const grass = wide > 13 || i < 2
+        const grass = wide > 13 || i < n * 0.28
         b.kind = grass ? KIND.leaf : KIND.concrete
         face(
           b,
-          pick(grass ? ['#8cb457', '#7fae52', '#97bd5c'] : CONCRETE, i + k * 2),
+          pick(
+            grass ? ['#8cb457', '#7fae52', '#97bd5c'] : CONCRETE,
+            Math.floor(i / 5) * 3 + Math.floor(k / 6) * 2,
+          ),
           at(i, LAT[k]),
           at(i, LAT[k + 1]),
           at(i + 1, LAT[k]),
@@ -984,9 +1014,19 @@ function apron(stage: Stage) {
     const h = (m: number) => hash(k * 3.3 + m * 7.1)
     // Along the front in a bow, and up both sides.
     const u = (k / 45) * 2 - 1
-    heap(1.7 + 0.5 * abs(u) ** 2 + h(1) * 0.5, u * 14, 0.7 + h(2) * 1.1, k)
+    heap(
+      n * (0.243 + 0.07 * abs(u) ** 2 + h(1) * 0.07),
+      u * 14,
+      0.7 + h(2) * 1.1,
+      k,
+    )
     const side = k % 2 ? 1 : -1
-    heap(2 + (k / 46) * 5, side * (13.6 + h(3) * 2), 0.8 + h(4) * 1.2, k + 50)
+    heap(
+      n * (0.286 + (k / 46) * 0.714),
+      side * (13.6 + h(3) * 2),
+      0.8 + h(4) * 1.2,
+      k + 50,
+    )
   }
 }
 
