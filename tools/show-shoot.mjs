@@ -2,6 +2,7 @@
 // from the title to the end of a cup. Run npm run build first.
 //
 //   node tools/show-shoot.mjs --out DIR lobby join setup garage race cup battle
+//     flights trial
 //
 //   --size 1920x1080   --quality low|medium|high   --query 'holiday=0&…'
 //   --phones 4         --scale 1 (canvas pixels for each CSS pixel)
@@ -31,7 +32,17 @@ const place = option('course', 'falls')
 const flat = option('flat', '') === '1'
 const walks = args.length
   ? args
-  : ['lobby', 'join', 'setup', 'garage', 'race', 'cup', 'battle']
+  : [
+      'lobby',
+      'join',
+      'setup',
+      'garage',
+      'race',
+      'cup',
+      'battle',
+      'flights',
+      'trial',
+    ]
 mkdirSync(out, { recursive: true })
 if (!flat) await takeTurn()
 if (!existsSync(`${dist}/server.mjs`)) throw Error('Run npm run build first')
@@ -103,10 +114,14 @@ async function pad(code, w = 844, h = 390, look) {
 }
 
 /** The look round before a race, held still for a picture of every stretch. */
-async function flight(page, name) {
+async function flight(
+  page,
+  name,
+  at = [0.5, 1.4, 2.4, 3.3, 4.3, 5.2, 6.2, 7.6],
+) {
   await page.locator('#flyover.on').waitFor()
   // Three stretches of 1.9 seconds, and then the drivers on the grid.
-  for (const [n, t] of [0.5, 1.4, 2.4, 3.3, 4.3, 5.2, 6.2, 7.6].entries()) {
+  for (const [n, t] of at.entries()) {
     await page.evaluate((t) => window.familyKart.hold(t), t)
     await drawn(page)
     await shot(page, `${name}-flight-${n}`)
@@ -143,6 +158,20 @@ async function party(page) {
   await wait(9000)
 }
 
+/** Until the first driver is through, or out, while the others go on. */
+async function through(page) {
+  for (let i = 0; i < 60; i++) {
+    const done = await page.evaluate(() => {
+      const r = window.familyKart.race()
+      const out = r.battle?.drivers[r.karts[0].seat]?.out
+      return r.karts[0].finish !== null || (out !== undefined && out >= 0)
+    })
+    if (done) return
+    await finish(page, 4)
+  }
+  said('NOBODY GOT THROUGH')
+}
+
 /** The best moment once more, in slow motion. */
 async function recap(page, name) {
   const on = page.locator('body.recap')
@@ -177,13 +206,14 @@ const walk = {
         code,
         i === 2 ? 390 : 844,
         i === 2 ? 844 : 390,
-        i ? looks[i] : undefined,
+        i % 2 ? looks[i] : undefined,
       )
       pads.push(p)
       await wait(3500)
       await shot(p, `join-phone-${i}`)
-      if (!i) await p.locator('.picker-done').tap()
+      if (i % 2 === 0) await p.locator('.picker-done').tap()
       await wait(700)
+      if (i === 2) await shot(p, 'join-phone-tall-waiting')
       if (i === 1) await shot(page, 'join-2')
     }
     await shot(page, 'join-4')
@@ -215,6 +245,7 @@ const walk = {
     await shot(page, 'four-results')
     await fits(page, 'four-results')
     await shot(pads[0], 'four-phone-results')
+    await shot(pads[2], 'four-phone-results-tall')
     for (const p of pads) await p.close()
     await page.close()
   },
@@ -255,6 +286,17 @@ const walk = {
     await finish(page, 45)
     await wait(1200)
     await shot(page, 'race-57')
+    await page.click('#pause')
+    await wait(900)
+    await shot(page, 'race-pause')
+    await fits(page, 'race-pause')
+    await page.locator('#options .btn').first().click()
+    await phase(page, 'race')
+    await through(page)
+    await wait(600)
+    await shot(page, 'race-finish')
+    await wait(3000)
+    await shot(page, 'race-following')
     await finish(page)
     await recap(page, 'race')
     await party(page)
@@ -298,9 +340,45 @@ const walk = {
     await finish(page, 10)
     await wait(1200)
     await shot(page, 'battle-10')
+    await through(page)
+    await wait(1500)
+    await shot(page, 'battle-out')
+    await wait(4000)
+    await shot(page, 'battle-following')
     await finish(page)
-    await wait(2500)
+    await wait(1500)
+    await shot(page, 'battle-winner')
+    await recap(page, 'battle')
+    await party(page)
     await shot(page, 'battle-results')
+    await fits(page, 'battle-results')
+    await page.close()
+  },
+  /** The look round every other course, and the 3 right after it. */
+  async flights() {
+    const others = ['lindsay', 'francisco', 'longbeach', 'segundo', 'rosemary']
+    for (const key of others) {
+      const page = await tv('mode=solo&course=' + key)
+      await page.click('#start')
+      await flight(page, key, [0.95, 2.85, 4.75])
+      await phase(page, 'countdown')
+      await wait(300)
+      await shot(page, key + '-countdown')
+      await page.close()
+    }
+  },
+  async trial() {
+    const page = await tv('mode=trial&fly=0&course=' + place)
+    await page.click('#start')
+    await phase(page, 'race')
+    await finish(page, 20)
+    await wait(1200)
+    await shot(page, 'trial-20')
+    await finish(page)
+    await phase(page, 'results')
+    await wait(5000)
+    await shot(page, 'trial-results')
+    await fits(page, 'trial-results')
     await page.close()
   },
 }

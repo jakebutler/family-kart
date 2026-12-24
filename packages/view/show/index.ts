@@ -120,7 +120,8 @@ export class Showroom {
     return {
       from: three(a.from, b.from),
       to: three(a.to, b.to),
-      fov: mix(a.fov, b.fov),
+      // Beside a table there is only half the width for all three steps.
+      fov: mix(a.fov, b.fov) * (1 + Math.abs(this.lean) * 2),
       focus: mix(a.focus, b.focus),
       soft: mix(a.soft, b.soft),
       slide: mix(a.slide ?? 0, b.slide ?? 0) + this.lean,
