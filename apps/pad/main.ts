@@ -637,6 +637,8 @@ function joinError(code: string, requested?: number) {
     return 'Too many tries. Wait a minute and try again.'
   return 'Unable to connect. Check Wi-Fi and try again.'
 }
+/** How often we have come back to a seat that was taken. */
+let knocks = 0
 async function connect(code: string, requested?: number) {
   if (pending || pad) return
   if (!/^[A-Z]{4}$/.test(code)) {
@@ -707,6 +709,7 @@ async function connect(code: string, requested?: number) {
         !connected || status?.epoch !== state.epoch || status?.gen !== state.gen
       connected = true
       pending = false
+      knocks = 0
       if (newEpoch) {
         void keepAwake()
         if (status?.gen !== state.gen) seq = 0
@@ -750,7 +753,18 @@ async function connect(code: string, requested?: number) {
       cameraState(state)
     })
     p.on('error', (e) => {
-      if (p === pad) exit(joinError(e.code, requested))
+      if (p !== pad) return
+      // While we were away, somebody new knocked at our door by mistake. The
+      // TV sends them on to a seat of their own, and ours is free again.
+      if (e.code === 'slot-taken' && status && knocks++ < 6) {
+        disconnected()
+        pad = undefined
+        pending = false
+        p.leave()
+        setTimeout(() => void connect(code), 900)
+        return
+      }
+      exit(joinError(e.code, requested))
     })
     p.on('status', (s) => {
       if (p !== pad) return
