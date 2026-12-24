@@ -5,7 +5,7 @@ import { ball, hang, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { lantern } from './draw'
 import { torii } from './festival'
-import { shop, SHOPS } from './houses'
+import { shop, SHOPS, timbers } from './houses'
 import { KANJI, NEON, tall } from './letters'
 import { wave } from './market'
 import { CREAM, DEEP, DUSK, GOLD, INK, LANTERN, PAPER, RED } from './palette'
@@ -48,6 +48,7 @@ function under(b: Bag, far: boolean, n: number) {
     b.box('#6b3d2a', x, 1.9, 4.14, 0.3, 3.7, 0.3)
   b.box('#6b3d2a', 0, 0.45, 4.3, 7, 0.8, 0.6)
   goods.forEach((c, i) => b.box(c, -2.6 + i * 2.6, 1.15, 4.4, 1.5, 0.7, 0.5))
+  timbers(b, 4.15, 0, 4, n)
 }
 
 export function mall(stage: Stage) {
@@ -127,7 +128,7 @@ export function mall(stage: Stage) {
     )
   }
   wall(84.6, reach(stage.sample(89), 1) + 6, 3.6, 7.2, 4.6)
-  wall(101, -(reach(stage.sample(105), -1) + 5.2), EAVES + 3.4, 7.2, 4.4)
+  wall(100.6, -(reach(stage.sample(105), -1) + 5.2), EAVES + 3.4, 7.2, 4.4)
   // Lanterns from house to house, above the highest jump.
   for (let s = 92, i = 0; s < 176; s += 9, i++) {
     const p = stage.sample(s)

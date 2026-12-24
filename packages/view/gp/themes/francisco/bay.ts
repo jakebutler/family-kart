@@ -19,6 +19,7 @@ import type { Act, Frame } from '../../theme'
 import { ISLAND, onBridge } from './coast'
 import { loft, type P3 } from './draw'
 import { puppet } from './festival'
+import { banks, cotton, drift, wisps } from './fog'
 import { traffic } from './machines'
 import { CREAM, DUSK, GOLD, INK, ORANGE, PAPER, RED } from './palette'
 
@@ -611,6 +612,17 @@ export function bayLife(stage: Stage, phone: boolean): Life[] {
       }
     },
   })
+
+  // Karl the fog: banks in the bay, and a few that climb over the rail.
+  for (const [puffs, s, wide] of [
+    [banks(stage), 980, 6],
+    [wisps(stage), 1195, 1.2],
+  ] as const) {
+    const fog = actor(cotton(puffs), phone, 260)
+    const at = stage.sample(s)
+    fog.at.set(at.x, 6, at.z)
+    out.push({ a: fog, play: (f) => drift(fog.rig.root, f.t, wide) })
+  }
 
   // A freighter passes under mid-span. She has right of way, and knows it.
   const ship = actor(freighter, phone, 46)

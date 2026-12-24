@@ -247,6 +247,18 @@ function bigStage(stage: Stage) {
     6.6,
     { lit: true },
   )
+  // The bay sees its back, so that has a picture too.
+  stage.signs.picture(
+    'festival wave',
+    2,
+    wave,
+    at.x + Math.sin(at.yaw) * 4.3,
+    p.y + 6.1,
+    at.z - Math.cos(at.yaw) * 4.3,
+    at.yaw + Math.PI,
+    19.4,
+    8,
+  )
   stage.lamp(at, '#ffb04a', 24, 2, 7)
 }
 

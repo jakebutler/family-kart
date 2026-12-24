@@ -501,6 +501,14 @@ const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'lap' },
 ]
 
+/** Beyond the hangers of the bridge some drivers change to the inner lane. */
+const CHANGE: [number, number][] = [
+  [1128, -2.8],
+  [1172, -2.8],
+  [1206, -7.4],
+  [1276, -7.4],
+]
+
 const HAZARDS: GpHazardPlan[] = [
   // Two great drums lie in the plaza. They throw whoever drives over them.
   ...[-7.6, 7.6].map((lat) => ({
@@ -696,18 +704,19 @@ const HAZARDS: GpHazardPlan[] = [
     every: 4.4,
     ouch: 'Well stirred!',
   },
-  ...[0, 6].map((delay) => ({
+  // One at a time, and a second one when everybody knows the first.
+  ...[{ delay: 0 }, { delay: 7, lap0: 3 }].map((more) => ({
     kind: 'roll' as const,
     look: 'daruma',
     s: 779,
     s1: 728,
     lat: -1.5,
-    wide: 7,
+    wide: 5,
     speed: 7,
     r: 1.2,
-    weave: 0.8,
-    every: 12,
-    delay,
+    weave: 0.5,
+    every: 14,
+    ...more,
   })),
   { kind: 'swoop', look: 'gulls', s: 925, up: 3.4, every: 8, wide: 34 },
   { kind: 'swoop', look: 'gulls', s: 1015, up: 3.4, every: 9, wide: 34 },
@@ -734,27 +743,27 @@ const HAZARDS: GpHazardPlan[] = [
     lap0: 3,
     ouch: 'Hot feet!',
   })),
-  // Those who come the other way have not seen any of this in the fog.
+  // Those who come the other way have not seen any of this in the fog. They
+  // keep to one lane at a time, so that the one beside it is always free.
   ...[
-    [-6.9, 0, 12],
-    [-6.9, 9, 12],
-    [-3, 4.5, 13],
-    [-3, 13.5, 13],
-  ].map(([lat, delay, speed]) => ({
+    { delay: 0 },
+    { delay: 9, sway: CHANGE },
+    { delay: 4.5, sway: CHANGE, lap0: 2 },
+  ].map((more) => ({
     kind: 'escort' as const,
     look: 'car',
     fx: 'bump' as const,
     s: 1276,
     s1: 1128,
-    lat,
-    speed,
+    lat: -7.4,
+    speed: 12,
     len: 4.6,
     r: 1.15,
     tall: 1.7,
     draft: 0,
     every: 18,
-    delay,
     ouch: 'Honk!',
+    ...more,
   })),
   ...[0, 8].map((delay) => ({
     kind: 'escort' as const,
@@ -860,6 +869,8 @@ export const franciscoCourse = buildPlan({
     crates: crates(DOORS),
     ramps: [
       { s: CREST1 - 8, length: 8, vy: 10.5, lat0: -4.4, lat1: 20 },
+      // On the bed of the truck: this throws karts up to the cable. The audit
+      // does not count it, because they are 1.6 m above the road.
       { s: CREST1 - 8, length: 8, vy: 9, lat0: -20, lat1: -4.4 },
       { s: CREST2 - 8, length: 8, vy: 12.5 },
       { s: CREST3 - 8, length: 8, vy: 13 },
@@ -873,7 +884,8 @@ export const franciscoCourse = buildPlan({
       pad(74, 2.5),
       pad(130, -7),
       pad(166, 3.4),
-      pad(236, 2),
+      // Everybody sees now that the truck is a way up.
+      pad(238, -7.4),
       pad(346, 4),
       pad(422, 6),
       pad(492, 1),

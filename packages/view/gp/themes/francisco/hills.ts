@@ -347,8 +347,8 @@ export function* hills(stage: Stage) {
   for (const s of CROSSINGS) crossStreet(stage, s)
   yield 'cross streets'
   yield* backdrop(stage, taken)
-  // Right over the street, where everybody looks who climbs it.
-  const ship = { ...stage.onRoad(330, 14), y: stage.sample(330).y + 27 }
+  // Beside the street, where everybody looks who climbs it, and clear of the tower.
+  const ship = { ...stage.onRoad(334, -27), y: stage.sample(330).y + 25 }
   stage.stand(ship, airship)
   stage.signs.add(
     'FOG DELAY: 1 MINUTE OR 1 SUMMER',
