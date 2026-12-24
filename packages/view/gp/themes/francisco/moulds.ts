@@ -21,6 +21,7 @@ import {
   type Tint,
   type Triple,
 } from '../../../cast/clay'
+import { feather } from '../../../cast/gull'
 import { MAT } from '../../../cast/mats'
 import { mochi } from '../../../cast/mochi'
 import { cotton, land } from '../../../cast/wear'
@@ -1325,3 +1326,237 @@ export function luckyCat(girth: number, arm: boolean, robe: Hue = RED): Make {
     return root
   }
 }
+
+/** Where the birds of a gang fly, the leader first. */
+const GANG: readonly Triple[] = [
+  [0, 0, -1.6],
+  [-1.7, 0.5, 0],
+  [1.7, 0.3, 0.2],
+  [-0.8, -0.3, 1.8],
+  [1.3, 0.8, 2.2],
+]
+
+type Plumage = {
+  back: Hue
+  belly: Hue
+  /** From the neck up. */
+  head: Hue
+  quill: Hue
+  tip: Hue
+  beak: Hue
+  /** Span of one wing, and length of its longest feathers. */
+  span: number
+  long: number
+  /** Beak: length and height. */
+  bill: readonly [number, number]
+  /** How round they are. */
+  fat: number
+  cross?: boolean
+}
+
+function birdOf(o: Plumage) {
+  const one = new T.Group()
+  const neck = 0.24 + o.fat * 0.08
+  const form = blend(
+    0.16,
+    egg(0, 0, 0.12, 0.31 * o.fat, 0.29 * o.fat, 0.78),
+    pill([0, 0.08, -0.45], [0, neck, -0.78], 0.24, 0.2),
+    egg(0, neck + 0.1, -0.86, 0.27, 0.26, 0.29),
+  )
+  mold(one, (c) => {
+    c.as(MAT.fur, 0.3, 0.75).sculpt(
+      (_x, y, z) =>
+        mix(
+          mix(o.belly, o.back, rise(-0.06, 0.12, y)),
+          o.head,
+          rise(-0.42, -0.62, z),
+        ),
+      form,
+      [0, 0.08, -0.05],
+      1.15,
+      { fine: 0.7 },
+    )
+    // A fan for a tail.
+    for (let i = 0; i < 7; i++) {
+      const u = i / 3 - 1
+      feather(
+        c.at(u * 0.09, 0.05 + 0.012 * (i % 2), 0.72, { y: u * 0.42 }),
+        (k) => split(o.quill, o.tip, (k - 0.78) * 12),
+        0.62 - 0.08 * u * u,
+        0.1,
+        0.03,
+        0.7,
+      )
+    }
+    const [long, high] = o.bill
+    c.as(MAT.skin, 0.6).skin(
+      (u) => mix(o.beak, '#ffd98a', rise(0.3, 0, u) * 0.4),
+      [
+        [0, neck + 0.08, -1.04, high * 1.15, high],
+        [0, neck + 0.07, -1.1 - long * 0.5, high * 0.8, high * 0.8],
+        [0, neck + 0.02, -1.1 - long * 0.92, high * 0.4, high * 0.5],
+        [0, neck - 0.03, -1.1 - long, 0, 0],
+      ],
+      { steps: 10, sides: 12 },
+    )
+    c.both((p) => {
+      const at = onto(form)(0.145, neck + 0.17, 0.005)
+      p.as(MAT.skin, 0.9).ball(
+        o.cross ? '#ffb32e' : SNOW,
+        ...at,
+        0.085,
+        0.09,
+        0.05,
+      )
+      p.as(MAT.skin, 1).ball(
+        BLACK,
+        at[0] - 0.012,
+        at[1],
+        at[2] - 0.034,
+        0.048,
+        0.052,
+        0.03,
+      )
+      p.as(MAT.glow, 0.4).ball(
+        SNOW,
+        at[0] + 0.008,
+        at[1] + 0.022,
+        at[2] - 0.06,
+        0.014,
+      )
+      if (o.cross)
+        p.as(MAT.fur, 0.2, 0.8)
+          .at(at[0], at[1] + 0.09, at[2] - 0.03, { z: 0.5 })
+          .ball(o.quill, 0, 0, 0, 0.14, 0.036, 0.06)
+      // Feet, tucked up.
+      p.as(MAT.skin, 0.5).ball(
+        o.beak,
+        0.12,
+        -0.27 * o.fat,
+        0.36,
+        0.05,
+        0.035,
+        0.16,
+      )
+    })
+  })
+  for (const s of [-1, 1]) {
+    const wing = limb(one, s * 0.2 * o.fat, 0.16, -0.06)
+    wing.name = s < 0 ? 'wingL' : 'wingR'
+    mold(wing, (pen) => {
+      const c = s > 0 ? pen : pen.at(0, 0, 0, {}, [-1, 1, 1])
+      const at = (u: number): Triple => [
+        o.span * u,
+        0.16 * wave(u * 2.7) - 0.1 * u * u,
+        -0.12 * wave(u * 3.1) + 0.24 * u * u,
+      ]
+      c.as(MAT.fur, 0.3, 0.8).skin(
+        (u) => mix(o.back, o.quill, u),
+        [0, 0.25, 0.5, 0.75, 0.96].map((u): Rib => [
+          ...at(u),
+          0.13 - 0.09 * u,
+          0.075 - 0.05 * u,
+        ]),
+        { steps: 14, across: [0, 0, 1] },
+      )
+      // Long quills, then two rows that cover their roots.
+      for (const [row, n, long, wide, up] of [
+        [0, 13, 1, 0.105, -0.02],
+        [1, 11, 0.56, 0.1, 0.016],
+        [2, 9, 0.32, 0.09, 0.046],
+      ])
+        for (let i = 0; i < n; i++) {
+          const u = (i + 0.5) / n
+          const [x, y, z] = at(u)
+          feather(
+            c.at(x, y + up, z, {
+              x: 0.06 - row * 0.04,
+              y: 0.04 + u * u * 1.15,
+              z: -0.05,
+            }),
+            (k) =>
+              row === 0
+                ? u > 0.7
+                  ? split(o.tip, SNOW, (k - 0.93) * 20)
+                  : split(o.quill, SNOW, (k - 0.84) * 12)
+                : row === 1
+                  ? split(o.back, o.quill, (k - 0.7) * 8)
+                  : mix(o.back, o.belly, 0.25 * k),
+            o.long * long * (row ? 1 : 0.8 + 0.4 * u),
+            wide * (o.span / 1.7),
+            -0.04,
+          )
+        }
+    })
+  }
+  return one
+}
+
+/** Five of a kind. `extra` dresses some of them. */
+const gang = (
+  bird: Plumage,
+  size: Triple,
+  extra?: (one: T.Group, i: number) => void,
+) =>
+  once(() => {
+    const root = new T.Group()
+    const first = birdOf(bird)
+    GANG.forEach(([x, y, z], i) => {
+      const one = i ? first.clone(true) : first
+      one.position.set(x * size[0], y * size[1], z * size[2])
+      root.add(one)
+    })
+    // Only now, or all of them would wear it.
+    root.children.forEach((one, i) => extra?.(one as T.Group, i))
+    return root
+  })
+
+/** Grumpy pigeons. The one in front stole a sushi. */
+export const pigeons = gang(
+  {
+    back: '#93a0ba',
+    belly: '#c2cbdc',
+    head: '#3f8f83',
+    quill: '#5b6786',
+    tip: '#39425e',
+    beak: '#ff9d2e',
+    span: 1.25,
+    long: 0.72,
+    bill: [0.17, 0.05],
+    fat: 1.28,
+    cross: true,
+  },
+  [1, 1, 1],
+  (one, i) => {
+    if (i === 0)
+      mold(limb(one, 0, 0.32, -1.36), (c) => {
+        c.as(MAT.cloth, 0.2, 0.2).soft(SNOW, 0, 0, 0, 0.62, 0.22, 0.34, 0.1)
+        c.as(MAT.skin, 0.7).soft('#ff7d45', 0, 0.15, 0, 0.72, 0.13, 0.38, 0.06)
+        for (const u of [-0.2, 0, 0.2])
+          c.as(MAT.skin, 0.6)
+            .at(u, 0.19, 0, { y: 0.5 })
+            .soft('#ffd0b0', 0, 0, 0, 0.05, 0.06, 0.4, 0.02)
+      })
+    if (i === 2)
+      mold(limb(one, 0, 0.5, -0.86), (c) =>
+        c.as(MAT.cloth, 0.3).hoop(RED, 0, 0, 0, 0.262, 0.05, { x: 0.12 }),
+      )
+  },
+)
+
+/** Gulls that think that the bridge is theirs. */
+export const gulls = gang(
+  {
+    back: '#b7c3d6',
+    belly: SNOW,
+    head: SNOW,
+    quill: '#8f9fb8',
+    tip: '#20263a',
+    beak: '#ffa51f',
+    span: 1.95,
+    long: 0.74,
+    bill: [0.34, 0.062],
+    fat: 1,
+  },
+  [1.7, 1.6, 1.5],
+)

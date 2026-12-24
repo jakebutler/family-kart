@@ -78,8 +78,6 @@ export const PROPS: Props = {
     for (let i = 0; i < 6; i++)
       person(b, (i % 3) * 1.1, 0, -(i > 2 ? 1.4 : 0), i, undefined, i % 2)
   },
-  pigeons: still(beasts.pigeons),
-  gulls: still(beasts.gulls),
   mikoshi: still(beasts.shrine),
   bounce: still(beasts.bounceDrum),
   awning: still(beasts.awning),

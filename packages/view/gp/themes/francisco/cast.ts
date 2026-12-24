@@ -22,9 +22,7 @@ import {
   bounceDrum,
   cranes,
   drummers,
-  gulls,
   kites,
-  pigeons,
   shrine,
   skyLanterns,
 } from './beasts'
@@ -41,6 +39,8 @@ import {
 import { cableCar } from './tram'
 import { bayLife } from './bay'
 import {
+  gulls,
+  pigeons,
   daruma,
   dragon,
   fishCake,
