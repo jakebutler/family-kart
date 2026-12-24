@@ -7,7 +7,10 @@ import { type Bag, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
+import { Trail } from './beast'
+import { bigfoot, stalk } from './bigfoot'
 import { falling, swell } from './cascade'
+import { herd, trot } from './elk'
 import { alive } from './life'
 import { ottos } from './pups'
 
@@ -272,130 +275,6 @@ function squirrels(far: boolean) {
     joint(one, 0, 0.3, -0.3, (b) => {
       b.lump('#a5522c', 0, 0.42, -0.14, 0.24, 0.62, 0.22, 3, 0, '#d9834e')
     }).name = 'tail'
-  }
-  return root
-}
-
-function elk(far: boolean) {
-  const root = joint(null, 0, 0, 0)
-  for (let i = 0; i < 4; i++) {
-    const one = joint(root, 0, 0, 0)
-    const bull = i % 2 === 0
-    joint(one, 0, 0, 0, (b) => {
-      b.box('#a8713f', 0, 1.62, 0.1, 0.92, 0.96, 1.9)
-      b.box('#8a5a34', 0, 1.7, -0.8, 0.84, 1.06, 0.6)
-      b.box('#f0dcb4', 0, 1.74, 1.02, 0.7, 0.66, 0.2)
-      if (!far) b.box('#6e4428', 0, 2.12, 0, 0.5, 0.12, 1.6)
-    }).name = 'body'
-    joint(one, 0, 2.02, -0.96, (b) => {
-      b.box('#6e4428', 0, 0.34, -0.16, 0.5, 1.04, 0.56, { x: -0.5 })
-      b.box('#a8713f', 0, 0.92, -0.56, 0.42, 0.44, 0.76)
-      b.box('#f0dcb4', 0, 0.84, -0.98, 0.32, 0.3, 0.22)
-      if (!far)
-        for (const s of [-1, 1]) {
-          b.box('#1d2333', s * 0.22, 1.02, -0.68, 0.04, 0.12, 0.12)
-          b.box('#8a5a34', s * 0.32, 1.18, -0.3, 0.32, 0.14, 0.2, {
-            z: s * 0.4,
-          })
-        }
-      if (bull)
-        for (const s of [-1, 1]) {
-          b.tube(
-            '#ead6aa',
-            s * 0.14,
-            1.1,
-            -0.42,
-            0.07,
-            s * 0.62,
-            1.76,
-            -0.1,
-            0.06,
-            4,
-          )
-          b.tube(
-            '#ead6aa',
-            s * 0.62,
-            1.76,
-            -0.1,
-            0.06,
-            s * 0.5,
-            2.5,
-            0.12,
-            0.02,
-            4,
-          )
-          b.tube(
-            '#ead6aa',
-            s * 0.42,
-            1.5,
-            -0.24,
-            0.05,
-            s * 0.34,
-            1.86,
-            -0.7,
-            0.02,
-            3,
-          )
-          if (!far)
-            b.tube(
-              '#ead6aa',
-              s * 0.62,
-              1.8,
-              -0.08,
-              0.05,
-              s * 0.96,
-              2.24,
-              -0.24,
-              0.02,
-              3,
-            )
-        }
-    }).name = 'head'
-    for (const [k, x, z] of [
-      [0, -0.3, -0.76],
-      [1, 0.3, -0.76],
-      [2, -0.3, 0.82],
-      [3, 0.3, 0.82],
-    ])
-      joint(one, x, 1.3, z, (b) => {
-        b.box('#6e4428', 0, -0.36, 0, 0.26, 0.76, 0.28)
-        b.box('#5a3820', 0, -0.92, 0, 0.17, 0.5, 0.18)
-        b.box('#2a2430', 0, -1.22, -0.02, 0.21, 0.18, 0.24)
-      }).name = `leg${k}`
-  }
-  return root
-}
-
-function bigfoot(far: boolean) {
-  const root = joint(null, 0, 0, 0)
-  const fur = '#8a5636'
-  const dark = '#6b3f28'
-  joint(root, 0, 1.5, 0, (b) => {
-    b.lump(fur, 0, 1.1, 0, 1.02, 1.3, 0.8, 3, far ? 0 : 1, '#a56a42')
-    b.lump('#c9956a', 0, 0.96, -0.5, 0.64, 0.86, 0.38, 6)
-  }).name = 'body'
-  joint(root, 0, 3.6, -0.1, (b) => {
-    b.lump(fur, 0, 0.42, 0, 0.66, 0.72, 0.6, 9, far ? 0 : 1, '#a56a42')
-    b.lump('#e2b48a', 0, 0.34, -0.36, 0.44, 0.42, 0.32, 2)
-    for (const s of [-1, 1]) {
-      b.box('#ffffff', s * 0.18, 0.5, -0.66, 0.2, 0.2, 0.06)
-      b.box('#1d2333', s * 0.17, 0.48, -0.7, 0.1, 0.12, 0.06)
-    }
-    b.box(dark, 0, 0.68, -0.64, 0.66, 0.12, 0.12)
-    b.box('#5a2a24', 0, 0.12, -0.68, 0.34, 0.13, 0.06)
-  }).name = 'head'
-  for (const s of [-1, 1]) {
-    joint(root, s * 0.98, 3.1, 0, (b) => {
-      b.tube(fur, 0, 0.1, 0, 0.36, s * 0.2, -1.3, 0, 0.28, far ? 5 : 7)
-      b.lump('#c9956a', s * 0.22, -1.56, 0, 0.32, 0.36, 0.32, 5)
-    }).name = s < 0 ? 'armL' : 'armR'
-    joint(root, s * 0.46, 1.6, 0, (b) => {
-      b.tube(dark, 0, 0.1, 0, 0.42, 0, -1.3, 0, 0.32, far ? 5 : 7)
-      b.box('#c9956a', 0, -1.44, -0.26, 0.62, 0.3, 1.12)
-      if (!far)
-        for (let i = 0; i < 4; i++)
-          b.box('#e2b48a', -0.22 + i * 0.15, -1.44, -0.86, 0.12, 0.22, 0.14)
-    }).name = s < 0 ? 'legL' : 'legR'
   }
   return root
 }
@@ -723,7 +602,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     logs: () => actor(logs(3, logDef.c, 1.9), phone, 16),
     pinecones: () => actor(pinecones, phone, 18),
     squirrels: () => actor(squirrels, phone, 16),
-    elk: () => actor(elk, phone, 14),
+    elk: () => actor(herd, phone, 14),
     bigfoot: () => actor(bigfoot, phone, 5),
     eagle: () => actor(eagle, phone, 5),
     salmonA: () => actor(salmon, phone, 5),
@@ -742,6 +621,8 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     s.z = z
     return s.d
   }
+  const foot = { ring: -1, lateral: 0, turn: Math.PI, yaw: new Trail() }
+  foot.yaw.v = Math.PI
   // The gates and the squirrels stay where they are.
   const crossing = track.hazards.find((h) => h.kind === 'train')!
   for (let g = 0; g < 2; g++) {
@@ -764,15 +645,6 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   })
   roles.squirrels.at.copy(roles.squirrels.rig.root.children[1].position)
   roles.pinecones.at.copy(roles.squirrels.at)
-
-  function gallop(o: T.Object3D, gait: number, power: number) {
-    part(o, 'body').position.y = Math.abs(Math.sin(gait)) * 0.14 * power
-    const head = part(o, 'head')
-    head.rotation.x = Math.sin(gait * 2) * 0.1 * power
-    for (let k = 0; k < 4; k++)
-      part(o, `leg${k}`).rotation.x =
-        Math.sin(gait + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.7 * power
-  }
 
   function onTrain(p: GpHazardPose, tick: number, t: number) {
     const a = roles.train
@@ -819,7 +691,8 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
       life.play(f)
       dogs.play(f)
     },
-    pose(p, nth, { tick, t, on }) {
+    pose(p, nth, f) {
+      const { tick, t, dt, on } = f
       const seen = p.active || p.cue
       switch (p.kind) {
         case 'train':
@@ -877,35 +750,31 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
           const o = roles.elk.rig.root.children[nth]
           o.visible = seen
           put(o, p)
-          const d = stride(`elk${nth}`, p.x, p.z)
-          gallop(o, d * 1.5 + nth + 1, p.active ? 1 : 0)
-          // It paws the ground before it runs.
-          if (p.cue) part(o, 'leg1').rotation.x = Math.sin(t * 9) * 0.5
-          o.position.y += p.active ? Math.abs(Math.sin(d * 1.5)) * 0.12 : 0
+          trot(o, p, f, nth, stride(`elk${nth}`, p.x, p.z))
           if (seen) roles.elk.live = true
           if (nth === 0) roles.elk.at.set(p.x, p.y, p.z)
           break
         }
         case 'bigfoot': {
+          // Between his walks he hides beside the road, behind two twigs.
           const a = roles.bigfoot
-          a.live = seen
+          a.live = on
           const o = a.rig.root
           a.at.set(p.x, p.y, p.z)
           put(o, p)
-          const d = stride('foot', p.x, p.z)
-          const walk = Math.sin(d * 1.7)
-          // He stops in the middle of the road to stamp.
-          const still = p.active && Math.abs(p.lateral - 3) < 0.01
-          const stamp = still ? Math.max(0, Math.sin(t * 7.6)) : 0
-          o.rotation.y = -p.yaw + (still ? Math.PI : -HALF)
-          part(o, 'legL').rotation.x = still ? 0 : walk * 0.6
-          part(o, 'legR').rotation.x = still ? stamp * 0.9 : -walk * 0.6
-          part(o, 'armL').rotation.x = still ? 2.7 : -walk * 0.6
-          part(o, 'armR').rotation.x = still ? 2.7 : walk * 0.6
-          part(o, 'head').rotation.y = p.cue ? Math.sin(t * 6) * 0.4 : 0
-          o.position.y += stamp * 0.3
+          const way = p.lateral - foot.lateral
+          foot.lateral = p.lateral
+          if (Math.abs(way) > 1e-4 && Math.abs(way) < 1)
+            foot.turn = Math.PI + (way < 0 ? -1 : 1) * HALF * 0.86
+          else if (!p.active || p.lateral < 3.1) foot.turn = Math.PI
+          // Towards the drivers, whatever else he does.
+          o.rotation.y = -p.yaw + foot.yaw.to(foot.turn, dt, 6)
+          stalk(o, p, f, { far: stride('foot', p.x, p.z) }, foot.ring)
           break
         }
+        case 'stomp':
+          foot.ring = p.active ? (p.radius - 1) / 11 : -1
+          break
         case 'eagle': {
           const a = roles.eagle
           a.live = on

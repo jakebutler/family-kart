@@ -20,12 +20,12 @@ import {
   limb,
   mix,
   mold,
+  type Rib,
   rise,
   split,
   type Triple,
 } from '../../../cast/clay'
 import { MAT } from '../../../cast/mats'
-import type { Memory } from '../../cast'
 import type { Frame } from '../../theme'
 import {
   creature,
@@ -33,6 +33,8 @@ import {
   frame,
   glide,
   lerp,
+  shag,
+  sleeve,
   stir,
   Trail,
   wave,
@@ -55,6 +57,14 @@ function hide(x: number, y: number, z: number, h: number): Hue {
   )
   return mix(c, DARK, rise(0.1, 0.7, z) * 0.35)
 }
+
+const form = blend(
+  0.45,
+  egg(0, 0.12, 0.06, 0.74, 0.55, 0.6),
+  egg(0, 0.82, -0.06, 0.86, 0.86, 0.72),
+  twin(egg(0.66, 1.5, 0.02, 0.56, 0.48, 0.5)),
+  egg(0, 1.62, 0.26, 0.7, 0.5, 0.46),
+)
 
 function torso(f: { root: T.Object3D; torso: T.Object3D }) {
   flesh(
@@ -81,51 +91,36 @@ function torso(f: { root: T.Object3D; torso: T.Object3D }) {
               )
             : hide(x, y, z, y + HIP)
         },
-        blend(
-          0.45,
-          egg(0, 0.12, 0.06, 0.74, 0.55, 0.6),
-          egg(0, 0.82, -0.06, 0.86, 0.86, 0.72),
-          twin(egg(0.66, 1.5, 0.02, 0.56, 0.48, 0.5)),
-          egg(0, 1.62, 0.26, 0.7, 0.5, 0.46),
-        ),
+        form,
         [0, 0.85, 0],
         2.1,
         { fine: 1.25, pole: [0, 1, 0], front: 1 },
       )
-      // Shaggy locks at the hem, across the chest and over the shoulders.
-      mane(
+      shag(
         c,
-        (x, y, z) => hide(x, y, z, y + HIP),
-        [
-          {
-            n: 16,
-            long: 0.62,
-            wide: 0.15,
-            at: (u) => {
-              const a = u * Math.PI * 2
-              return [Math.sin(a) * 0.68, -0.12, Math.cos(a) * 0.52 + 0.05]
-            },
-            way: (u) => {
-              const a = u * Math.PI * 2
-              return [Math.sin(a) * 0.4, -1.4, Math.cos(a) * 0.4]
-            },
+        (x, y, z) => hide(x, y, z, y + HIP + 0.1),
+        form,
+        [0, 0.8, 0],
+        2.1,
+        {
+          n: 210,
+          long: 0.5,
+          wide: 0.075,
+          lift: 0.26,
+          // Long at the shoulders and the hem, short on his chest and belly.
+          where: (x, y, z) => {
+            // His head sits here.
+            if (z < 0.2 && y > 1.5 && Math.abs(x) < 0.42) return 0
+            if (y > 1.55) return 0.8
+            const chest =
+              z < -0.3 ? 1 - Math.hypot(x / 0.62, (y - 0.85) / 0.8) : -1
+            return chest > 0
+              ? 0
+              : 0.62 +
+                  0.5 * rise(0.5, -0.35, y) +
+                  0.35 * rise(0.45, 0.9, Math.abs(x)) * rise(0.9, 1.4, y)
           },
-          {
-            n: 7,
-            long: 0.5,
-            wide: 0.13,
-            at: (u) => [(u - 0.5) * 0.9, 1.36 - Math.abs(u - 0.5) * 0.2, -0.62],
-            way: (u) => [(u - 0.5) * 0.7, -1, -0.45],
-          },
-          {
-            n: 9,
-            long: 0.55,
-            wide: 0.15,
-            at: (u) => [(u - 0.5) * 1.9, 1.78 - Math.abs(u - 0.5) * 0.35, 0.42],
-            way: (u) => [(u - 0.5) * 1.4, -0.9, 0.75],
-          },
-        ],
-        0.07,
+        },
       )
     },
   )
@@ -161,6 +156,12 @@ function hand(c: Clay, s: number) {
     )
 }
 
+const ankle = blend(
+  0.09,
+  egg(0, 0.02, 0.2, 0.25, 0.22, 0.3),
+  egg(0, 0, -0.32, 0.33, 0.19, 0.42),
+)
+
 /** The foot that he is known for. */
 function foot(c: Clay, s: number) {
   c.as(MAT.skin, 0.25, 0, 0.3).sculpt(
@@ -195,68 +196,64 @@ function foot(c: Clay, s: number) {
       0.03,
       0.05,
     )
-  mane(
-    c,
-    FUR,
-    [
-      {
-        n: 9,
-        long: 0.42,
-        wide: 0.13,
-        at: (u) => [(u - 0.5) * 0.5, 0.2, -0.14 + Math.abs(u - 0.5) * 0.4],
-        way: (u) => [(u - 0.5) * 0.9, -0.3, -1],
-      },
-    ],
-    0.06,
-  )
+  shag(c, FUR, ankle, [0, 0.12, 0.05], 0.6, {
+    n: 46,
+    long: 0.3,
+    wide: 0.045,
+    fall: [0, -0.5, -1],
+    lift: 0.2,
+    where: (_x, y, z) => (y > 0.06 && z > -0.36 ? 1 : 0),
+  })
 }
+
+/** How bare his face is: above 0 round the eyes, the nose and the mouth. */
+const bare = (x: number, y: number, z: number) =>
+  Math.min(1 - Math.hypot(x / 0.37, (y - 0.36) / 0.36), (-0.2 - z) * 4)
+const skull = dig(
+  0.1,
+  blend(
+    0.16,
+    egg(0, 0.45, 0.02, 0.56, 0.58, 0.54),
+    // The crest that no other ape has.
+    egg(0, 0.9, 0.12, 0.3, 0.36, 0.36),
+    twin(egg(0.26, 0.28, -0.24, 0.25, 0.26, 0.27)),
+    egg(0, 0.18, -0.42, 0.32, 0.23, 0.22),
+    pill([-0.3, 0.62, -0.42], [0.3, 0.62, -0.42], 0.1),
+  ),
+  twin(egg(0.2, 0.5, -0.6, 0.12, 0.11, 0.14)),
+)
 
 function face(f: ReturnType<typeof frame>) {
   mold(f.head, (c) => {
     pelt(c, 0.09).sculpt(
       (x, y, z) => {
-        const a = Math.abs(x)
-        // Bare skin round the eyes, the nose and the mouth.
-        const bare = Math.min(
-          1 - Math.hypot(a / 0.37, (y - 0.36) / 0.36),
-          (-0.2 - z) * 4,
-        )
-        const nap = 1 - 0.95 * rise(-0.18, 0.12, bare)
-        return split(hide(x, y, z, y + 3.4), SKIN, bare * 7, undefined, nap)
+        const b = bare(x, y, z)
+        const nap = 1 - 0.95 * rise(-0.18, 0.12, b)
+        return split(hide(x, y, z, y + 3.4), SKIN, b * 7, undefined, nap)
       },
-      dig(
-        0.1,
-        blend(
-          0.16,
-          egg(0, 0.45, 0.02, 0.56, 0.6, 0.54),
-          // The crest that no other ape has.
-          egg(0, 0.95, 0.14, 0.27, 0.42, 0.34),
-          twin(egg(0.26, 0.28, -0.24, 0.25, 0.26, 0.27)),
-          egg(0, 0.18, -0.42, 0.32, 0.23, 0.22),
-          pill([-0.3, 0.62, -0.42], [0.3, 0.62, -0.42], 0.1),
-        ),
-        twin(egg(0.2, 0.5, -0.6, 0.12, 0.11, 0.14)),
-      ),
+      skull,
       [0, 0.42, 0],
       1.5,
       { fine: 1.5 },
     )
     // A broad flat nose.
-    c.as(MAT.skin, 0.5, 0, 0.5).sculpt(
-      '#6d4334',
-      dig(
-        0.03,
-        blend(
-          0.06,
-          egg(0, 0.02, 0, 0.1, 0.09, 0.09),
-          twin(egg(0.1, -0.03, 0.02, 0.075, 0.062, 0.075)),
+    c.at(0, 0.3, -0.61)
+      .as(MAT.skin, 0.5, 0, 0.5)
+      .sculpt(
+        '#6d4334',
+        dig(
+          0.03,
+          blend(
+            0.06,
+            egg(0, 0.02, 0, 0.1, 0.09, 0.09),
+            twin(egg(0.1, -0.03, 0.02, 0.075, 0.062, 0.075)),
+          ),
+          twin(egg(0.08, -0.07, -0.08, 0.04, 0.03, 0.05)),
         ),
-        twin(egg(0.08, -0.07, -0.08, 0.04, 0.03, 0.05)),
-      ),
-      [0, 0, 0.02],
-      0.34,
-      { fine: 1.5 },
-    )
+        [0, 0, 0.02],
+        0.34,
+        { fine: 1.5 },
+      )
     throat(c, 0.03, -0.44, 0.24, 0.2)
     // Upper teeth, with a gap.
     for (const x of [-0.13, -0.055, 0.055, 0.13])
@@ -270,35 +267,24 @@ function face(f: ReturnType<typeof frame>) {
         0.04,
         0.016,
       )
-    mane(
-      c,
-      (x, y, z) => hide(x, y, z, y + 3.4),
-      [
-        // The crest, then the cheeks.
-        {
-          n: 8,
-          long: 0.42,
-          wide: 0.14,
-          at: (u) => [(u - 0.5) * 0.22, 1.24 - u * 0.12, -0.1 + u * 0.4],
-          way: (u) => [(u % 0.4) - 0.2, 1, 0.5 + u],
-        },
-        {
-          n: 9,
-          long: 0.5,
-          wide: 0.14,
-          at: (u) => [0.42, 0.72 - u * 0.72, -0.14 + u * 0.05],
-          way: (u) => [1, -0.5 - u, -0.1],
-        },
-        {
-          n: 9,
-          long: 0.5,
-          wide: 0.14,
-          at: (u) => [-0.42, 0.72 - u * 0.72, -0.14 + u * 0.05],
-          way: (u) => [-1, -0.5 - u, -0.1],
-        },
-      ],
-      0.05,
-    )
+    const tone = (x: number, y: number, z: number) => hide(x, y, z, y + 3.4)
+    // Whiskers down his cheeks, and hair that he slept on.
+    shag(c, tone, skull, [0, 0.42, 0], 1.4, {
+      n: 150,
+      long: 0.36,
+      wide: 0.05,
+      lift: 0.4,
+      where: (x, y, z) =>
+        bare(x, y, z) > -0.3 || y > 0.72 || y < -0.05 || z > 0.4 ? 0 : 1,
+    })
+    shag(c, tone, skull, [0, 0.42, 0], 1.4, {
+      n: 150,
+      long: 0.34,
+      wide: 0.045,
+      fall: [0.15, 0.35, 1],
+      lift: 0.5,
+      where: (x, y, z) => (y > 0.68 && bare(x, y, z) < -0.35 ? 1 : 0),
+    })
   })
   const chin = jaw(
     f,
@@ -335,22 +321,22 @@ function face(f: ReturnType<typeof frame>) {
         )
       c.as(MAT.skin, 0.75).ball('#d9707c', 0, 0.0, -0.2, 0.16, 0.05, 0.2)
       // A beard to be proud of.
+      const beard = (_x: number, y: number) =>
+        mix(SUN, FUR, rise(-0.2, -0.6, y))
       mane(
         c,
-        (_x, y) => mix(SUN, FUR, rise(-0.2, -0.6, y)),
-        [
-          {
-            n: 9,
-            long: 0.55,
-            wide: 0.13,
-            at: (u) => [
-              (u - 0.5) * 0.5,
-              -0.17,
-              -0.34 + Math.abs(u - 0.5) * 0.4,
-            ],
-            way: (u) => [(u - 0.5) * 0.8, -1, -0.45],
-          },
-        ],
+        beard,
+        [0, 1].map((k) => ({
+          n: 10 - k,
+          long: 0.42 + k * 0.16,
+          wide: 0.062,
+          at: (u: number): Triple => [
+            (u - 0.5) * (0.56 - k * 0.1),
+            -0.14 - k * 0.05,
+            -0.36 + k * 0.08 + Math.abs(u - 0.5) * 0.44,
+          ],
+          way: (u: number): Triple => [(u - 0.5) * 0.7, -1, -0.5 + k * 0.25],
+        })),
         0.05,
       )
     },
@@ -390,7 +376,7 @@ function face(f: ReturnType<typeof frame>) {
 
 /** A nest on his head, and somebody who would rather have stayed in bed. */
 function lodger(f: ReturnType<typeof frame>) {
-  const nest = limb(f.head, 0.05, 1.42, 0.06, (c) => {
+  const nest = limb(f.head, 0.05, 1.27, 0.06, (c) => {
     const p = c.as(MAT.straw, 0.2)
     for (let i = 0; i < 4; i++)
       p.hoop(
@@ -515,43 +501,32 @@ export const bigfoot = (far: boolean) =>
           [0.24 * s, -1.98, -0.16],
         ]
         const bones = chain(f.torso, [0.98 * s, 1.52, 0], line, (c) => {
-          pelt(c, 0.1).skin(
-            (_u, _a, x, y, z) => hide(x, y, z, y + 3.3),
-            [
-              [-0.2 * s, 0.14, 0, 0.3],
-              [0, 0.02, 0, 0.42],
-              [0.16 * s, -0.5, 0.04, 0.36],
-              [0.3 * s, -1.02, 0.06, 0.28],
-              [0.29 * s, -1.4, -0.03, 0.31],
-              [0.24 * s, -1.98, -0.16, 0.2],
-              [0.24 * s, -2.06, -0.17, 0],
-            ],
-            { steps: 16, sides: 18 },
-          )
-          mane(
-            c,
-            (x, y, z) => hide(x, y, z, y + 3),
-            [
-              {
-                n: 6,
-                long: 0.5,
-                wide: 0.13,
-                at: (u) => [(0.12 + u * 0.18) * s, -0.35 - u * 0.75, 0.24],
-                way: () => [0.15 * s, -1, 0.5],
-              },
-              {
-                n: 6,
-                long: 0.46,
-                wide: 0.12,
-                at: (u) => [(0.42 - u * 0.05) * s, -1.15 - u * 0.62, 0.0],
-                way: () => [0.6 * s, -1, 0.3],
-              },
-            ],
-            0.05,
-          )
+          const ribs: Rib[] = [
+            [-0.2 * s, 0.14, 0, 0.3],
+            [0, 0.02, 0, 0.42],
+            [0.16 * s, -0.5, 0.04, 0.36],
+            [0.3 * s, -1.02, 0.06, 0.28],
+            [0.29 * s, -1.4, -0.03, 0.31],
+            [0.24 * s, -1.98, -0.16, 0.2],
+            [0.24 * s, -2.06, -0.17, 0],
+          ]
+          pelt(c, 0.1).skin((_u, _a, x, y, z) => hide(x, y, z, y + 3.3), ribs, {
+            steps: 16,
+            sides: 18,
+          })
+          sleeve(c, (x, y, z) => hide(x, y, z, y + 3.1), ribs.slice(1, 6), {
+            n: 120,
+            long: 0.42,
+            wide: 0.062,
+            lift: 0.3,
+            // Longest behind and outside, as an orangutan's is.
+            where: (x, _y, z) => 0.6 + 0.5 * rise(-0.1, 0.3, z + x * s * 0.5),
+          })
         }) as Limb
         const palm = limb(bones[1], -0.06 * s, -0.96, -0.22, (c) => hand(c, s))
-        const twig = limb(palm, 0, -0.42, 0, (c) => hiding(c, s))
+        const twig = limb(palm, 0, -0.42, 0, (c) =>
+          hiding(c.at(0, 0, 0, {}, 1.35), s),
+        )
         twig.name = s > 0 ? 'twigR' : 'twigL'
         return { s, bones, hand: palm, twig }
       })
@@ -564,20 +539,29 @@ export const bigfoot = (far: boolean) =>
             [0.05 * s, -0.78, -0.1],
             [0.02 * s, -1.5, 0.06],
           ],
-          (c) =>
-            pelt(c, 0.1).skin(
-              (_u, _a, x, y, z) => hide(x, y, z, y + 1.4),
-              [
-                [0, 0.24, 0.04, 0.3],
-                [0, 0, 0, 0.46],
-                [0.04 * s, -0.45, -0.05, 0.4],
-                [0.05 * s, -0.8, -0.1, 0.32],
-                [0.04 * s, -1.1, 0, 0.33],
-                [0.02 * s, -1.46, 0.06, 0.25],
-                [0.02 * s, -1.52, 0.06, 0],
-              ],
-              { steps: 14, sides: 18 },
-            ),
+          (c) => {
+            const ribs: Rib[] = [
+              [0, 0.24, 0.04, 0.3],
+              [0, 0, 0, 0.46],
+              [0.04 * s, -0.45, -0.05, 0.4],
+              [0.05 * s, -0.8, -0.1, 0.32],
+              [0.04 * s, -1.1, 0, 0.33],
+              [0.02 * s, -1.46, 0.06, 0.25],
+              [0.02 * s, -1.52, 0.06, 0],
+            ]
+            const tone = (x: number, y: number, z: number) =>
+              hide(x, y, z, y + 1.4)
+            pelt(c, 0.1).skin((_u, _a, x, y, z) => tone(x, y, z), ribs, {
+              steps: 14,
+              sides: 18,
+            })
+            sleeve(c, tone, ribs.slice(1, 6), {
+              n: 90,
+              long: 0.36,
+              wide: 0.062,
+              lift: 0.24,
+            })
+          },
         ) as Limb
         const sole = limb(bones[1], -0.03 * s, -0.72, 0.14, (c) => foot(c, s))
         return { s, bones, foot: sole }
@@ -639,6 +623,10 @@ type Mind = {
   sway: Trail
 }
 
+const upright = new T.Quaternion()
+const tilted = new T.Quaternion()
+const lean3 = new T.Euler()
+
 /**
  * Moves him. `ring` is how far the ring from his last stamp has run, 0 to 1,
  * or -1 if he does not stamp.
@@ -647,7 +635,7 @@ export function stalk(
   o: T.Object3D,
   p: GpHazardPose,
   f: Frame,
-  m: Memory,
+  m: { far: number },
   ring: number,
 ) {
   const { f: fig, arms, legs, medal, bird } = o.userData.parts as Parts
@@ -745,14 +733,14 @@ export function stalk(
     twig.visible = hidden > 0.35
     const open = peek * 0.5
     bones[0].rotation.set(
-      rot.arms[i] + hidden * 1.36 + warn * 1.1 + rustle,
-      -s * hidden * (0.55 - open),
-      s * (rot.out[i] + 0.06 + hidden * 0.05 + warn * 0.3) + hurt * s * 0.9,
+      rot.arms[i] + hidden * 0.95 + warn * 1.1 + rustle,
+      0,
+      s * (rot.out[i] + 0.06 + warn * 0.3 + hurt * 0.9 + hidden * (open - 0.1)),
     )
     bones[1].rotation.set(
-      rot.elbows[i] + hidden * 0.95 + warn * (0.8 + 0.25 * wind),
+      rot.elbows[i] + hidden * 1.5 + warn * (0.8 + 0.25 * wind),
+      -s * hidden * 0.5,
       0,
-      -s * hidden * 0.25,
     )
     hand.rotation.set(
       -0.15 - hidden * 0.6 + 0.2 * wave(t * 2 + i),
@@ -786,4 +774,17 @@ export function stalk(
   medal.rotation.z =
     mind.swing.to(-roll * 2 - twist, dt, 5) + 0.05 * wave(t * 3)
   medal.rotation.x = Math.max(0, up) * 1.4
+  // The twigs stay upright, however he holds them.
+  if (hidden > 0.35) {
+    o.updateWorldMatrix(true, false)
+    o.getWorldQuaternion(upright)
+    for (const { s, hand, twig } of arms) {
+      hand.updateWorldMatrix(true, false)
+      tilted.setFromEuler(
+        lean3.set(0.1, 0, s * (0.05 - peek * 0.35) + rustle * 3),
+      )
+      hand.getWorldQuaternion(twig.quaternion).invert()
+      twig.quaternion.multiply(upright).multiply(tilted)
+    }
+  }
 }

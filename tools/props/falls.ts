@@ -6,6 +6,7 @@ import { actor } from '../../packages/view/gp/cast'
 import type { Frame } from '../../packages/view/gp/theme'
 import type { GpHazardPose } from '../../packages/gp/types'
 import * as beasts from '../../packages/view/gp/themes/falls/bigfoot'
+import * as elks from '../../packages/view/gp/themes/falls/elk'
 import type { Props } from '../gp-props'
 import type * as T from 'three'
 
@@ -41,6 +42,18 @@ const none = { x: 0, z: 0, far: 0, a: 0, b: 0 }
 
 export const PROPS: Props = {
   // What moves.
+  elkTrot: live(elks.herd, (o, f, u) =>
+    o.children.forEach((e, i) => {
+      e.position.set(i * 2.6 - 4, 0, 0)
+      elks.trot(e, pose({ active: true }), f, i, u * 11)
+    }),
+  ),
+  elkWait: live(elks.herd, (o, f) =>
+    o.children.forEach((e, i) => {
+      e.position.set(i * 2.6 - 4, 0, 0)
+      elks.trot(e, pose({ cue: true }), f, i, 0)
+    }),
+  ),
   bigfootHides: live(beasts.bigfoot, (o, f) =>
     beasts.stalk(o, pose({}), f, none, -1),
   ),
