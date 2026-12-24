@@ -193,7 +193,7 @@ Object.assign(window, {
         let k = stands.get(look)
         if (!k) {
           k = withDetail(level as PartDetail, () =>
-            buildKart(look % 1000, false, look >= 1000),
+            buildKart(look % 1000, look >= 1000, 0),
           )
           scene.add(k.kart)
           stands.set(look, k)

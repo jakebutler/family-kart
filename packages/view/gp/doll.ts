@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { coatMaterial, coatUniforms, type CoatUniforms } from './coat'
+import { coatMaterial, coatUniforms } from './coat'
 import { look } from './light'
 import { CASTS } from './shadow'
 
@@ -11,6 +11,8 @@ export type DollOpts = {
   caster?: T.Object3D
   /** Stands in a scene of its own, as a child of its root. */
   studio?: boolean
+  /** An outline to look through. */
+  ghost?: boolean
   /**
    * Draws fur in layers on the first so many models. Hair needs fewer corners
    * than what it grows on, so each takes the shape of the model after it, or
@@ -68,7 +70,7 @@ export class Doll implements Puppet {
   /** The fur of each model, if it has any. */
   readonly fur: (T.SkinnedMesh | null)[] = []
   readonly material: T.MeshLambertMaterial
-  readonly look: CoatUniforms & { uShine: { value: number } } = coatUniforms()
+  readonly look = coatUniforms()
   readonly shine = this.look.uShine
   private hide: T.MeshLambertMaterial | null = null
   private caster: T.SkinnedMesh | null = null
@@ -84,7 +86,7 @@ export class Doll implements Puppet {
     models: readonly T.Object3D[] = [root],
     opts: DollOpts = {},
   ) {
-    const { caster, studio = false } = opts
+    const { caster, studio = false, ghost = false } = opts
     // A model may bring its own wishes.
     const own = (root.userData.doll ?? {}) as DollOpts
     const { furry = look.fine ? (own.furry ?? 0) : 0 } = opts
@@ -106,7 +108,7 @@ export class Doll implements Puppet {
     )
     const slot = new Map(used.map((o, i) => [nodes[0].indexOf(o), i]))
     this.joints = used
-    this.material = coatMaterial(this.look, { studio })
+    this.material = coatMaterial(this.look, { studio, ghost })
     if (furry) this.hide = coatMaterial(this.look, { studio, shell: true })
     const binds = nodes.map((list) => bindPose(list))
     const back = used.map((o) => binds[0][nodes[0].indexOf(o)].clone().invert())

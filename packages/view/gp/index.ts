@@ -24,7 +24,7 @@ import { cheerOf } from '../mood'
 import { Attention } from './attention'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
-import { buildGpKart, type KartView, poseKart } from './karts'
+import { buildGpKart, type KartView, poseKart, showKart } from './karts'
 import type { Trim } from './governor'
 import type { Lamps } from './lamps'
 import { lit, look } from './light'
@@ -227,12 +227,8 @@ export class GpWorld {
   private sit(look: number, i: number) {
     const old = this.karts[i]
     if (old?.look === look) return
-    for (const mesh of old?.rig.meshes ?? []) {
-      mesh.removeFromParent()
-      disposeObject(mesh)
-    }
-    const k = buildGpKart(look, this.caps.phone, this.holiday)
-    k.rig.shine.value = 0.8
+    old?.rig.dispose()
+    const k = buildGpKart(look, this.caps.quality, this.holiday)
     this.karts[i] = k
     k.rig.addTo(this.scene)
   }
@@ -435,12 +431,18 @@ export class GpWorld {
       this.ball.center.set(k.x, k.y + 1, k.z)
       if (!this.frustum.intersectsSphere(this.ball)) continue
       // A smaller pane shows the same detail from nearer by.
-      const [full, fair] = this.split ? [9, 20] : [15, 30]
-      view.rig.show(
-        k.seat === self.seat || d < full ? 0 : d < fair ? 1 : 2,
-        // Three metres for its size.
-        d < CAST_REACH + 3,
-      )
+      const own = k.seat === self.seat
+      const [full, near, fair] = this.split ? [0, 6, 15] : [7, 11, 28]
+      const fine =
+        d < full || (own && !this.split)
+          ? 0
+          : d < near || own
+            ? 1
+            : d < fair
+              ? 2
+              : 4
+      // Three metres for its size.
+      showKart(view, fine, d < CAST_REACH + 3, this.split)
     }
   }
 
