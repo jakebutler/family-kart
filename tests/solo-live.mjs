@@ -1,5 +1,8 @@
 import { rehearse } from './phone.mjs'
 import assert from 'node:assert/strict'
+
+// A slow machine may take several times as long.
+const PATIENCE = Number(process.env.E2E_PATIENCE ?? 1)
 await rehearse('solo-live', '', async ({ tv, phone, out }) => {
   await phone.locator('#ready').waitFor()
   await tv.click('#single')
@@ -15,7 +18,7 @@ await rehearse('solo-live', '', async ({ tv, phone, out }) => {
   await tv.screenshot({ path: out + '/race.png' })
   await tv
     .locator('body[data-phase=results] #title')
-    .waitFor({ timeout: 80000 })
+    .waitFor({ timeout: 80000 * PATIENCE })
   assert.equal(await tv.locator('.line', { hasText: 'CPU' }).count(), 3)
   assert.equal(await tv.locator('.line', { hasText: 'Player' }).count(), 1)
   assert.equal(await tv.locator('.solo-award').count(), 1)

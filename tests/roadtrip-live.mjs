@@ -6,6 +6,9 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+
+// A slow machine may take several times as long.
+const PATIENCE = Number(process.env.E2E_PATIENCE ?? 1)
 const out = 'test-results/roadtrip'
 await mkdir(out, { recursive: true })
 const port = Number(process.env.E2E_PORT || 3386)
@@ -38,6 +41,7 @@ const b = await chromium.launch({
     : [],
 })
 const page = await b.newPage({ viewport: { width: 960, height: 540 } })
+page.setDefaultTimeout(30000 * PATIENCE)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 const grab = async (name) => {
