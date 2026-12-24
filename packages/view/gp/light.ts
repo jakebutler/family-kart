@@ -237,9 +237,11 @@ vec3 beamAt(vec3 p, vec3 n) {
     float d = length(to);
     if (d > 32.0 || uBeam[i].w <= 0.0) continue;
     to /= max(d, 0.01);
-    float cone = smoothstep(0.82, 0.97, dot(to, uBeamTo[i]));
-    sum += uBeam[i].w * cone * (0.6 + 0.4 * max(0.0, -dot(n, to)))
-      * (1.0 - smoothstep(12.0, 32.0, d)) / (1.0 + d * 0.05);
+    float ahead = dot(to, uBeamTo[i]), faces = 0.6 + 0.4 * max(0.0, -dot(n, to));
+    float cone = smoothstep(0.8, 0.97, ahead);
+    // Beside the beam its light is soft and wide, and some falls round the kart.
+    float spill = 0.34 * smoothstep(0.1, 0.92, ahead) / (1.0 + d * 0.1) + 0.12 / (1.0 + d * d * 0.09);
+    sum += uBeam[i].w * faces * (cone / (1.0 + d * 0.05) + spill) * (1.0 - smoothstep(12.0, 32.0, d));
   }
   return vec3(1.0, 0.86, 0.62) * sum * uNight;
 }

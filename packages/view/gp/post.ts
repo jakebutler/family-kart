@@ -530,7 +530,11 @@ void main() {
   float light = exp2(texture2D(uEye, vec2(0.5)).r);
   c *= uExposure * clamp(pow(0.24 / max(light, 0.001), 0.5), 0.78, mix(1.75, 1.2, uNight));
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = max(mix(vec3(grey), c, uSaturation), 0.0);
+  // By night an eye makes out what lies at its feet, also where no lamp stands.
+  // What is bright stays as it is, and the distance keeps its blacks.
+  float feet = uNight > 0.01 ? uNight * (1.0 - smoothstep(9.0, 46.0, deepAt(at))) : 0.0;
+  c *= 1.0 + 1.5 * feet * (1.0 - smoothstep(0.0, 0.2, grey)) * (1.0 - 0.6 * smoothstep(0.06, 0.24, light));
+  c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSaturation), 0.0);
   // Half by the brightest channel, which keeps hues; half by each, which lets
   // fire and lamps burn out to white.
   float top = max(c.r, max(c.g, c.b));
@@ -538,7 +542,8 @@ void main() {
   vec2 q = (vAt - 0.5) * vec2(1.0, 0.92);
   c *= 1.0 - uVignette * smoothstep(0.16, 0.62, dot(q, q) * 1.5);
   c = mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThan(c, vec3(0.0031308))));
-  c = max(c - 0.035 * uNight, 0.0) / (1.0 - 0.035 * uNight);
+  float black = 0.035 * uNight * (1.0 - 0.6 * feet);
+  c = max(c - black, 0.0) / (1.0 - black);
   c = mix(c, c * c * (3.0 - 2.0 * c), uContrast);
   c = c * uGain + uLift * (1.0 - c);
   // Break up bands in the sky.
