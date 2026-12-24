@@ -1836,7 +1836,8 @@ function hazardsOn(
     }
     if (!p.active) continue
     if (isMob(p.kind)) {
-      strike(track, gp, k, p, tick)
+      // A salmon swims past whatever stands in the way.
+      if (!k.carry) strike(track, gp, k, p, tick)
       continue
     }
     if (p.kind === 'curtain' || p.kind === 'drone' || p.kind === 'geyser')

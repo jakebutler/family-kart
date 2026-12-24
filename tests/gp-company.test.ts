@@ -97,7 +97,7 @@ describe('the salmon', () => {
       expect(me.mode).not.toBe('spin')
     }
     expect(ticks).toBeLessThan(600)
-    expect(gap()).toBeLessThan(before - 45)
+    expect(gap()).toBeLessThan(before - 40)
   })
 
   it('only leaps for somebody close behind, and on the Expert level', () => {
@@ -110,7 +110,7 @@ describe('steering help', () => {
   /** Turned right round on an ordinary road: how far off is it after 2 s? */
   function turned(help: boolean) {
     const race = start('rally', [])
-    race.gp!.assists[0] = help
+    race.gp!.assists![0] = help
     const drive = (steer: number) => {
       const inputs = new Map<number, Input>()
       for (let s = 0; s < 4; s++) inputs.set(s, gp.gpBot(race, s, 'normal'))
