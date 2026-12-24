@@ -1,9 +1,7 @@
-import type { Block } from '../../../battle'
-import { type Bag, hash, KIND } from '../../gp/mesh'
-import { hoop, lathe, pipe } from '../../gp/shapes'
-import { SKIES } from '../../gp/skies'
-import type { ArenaLook } from '../site'
-import { at, castOf, solid, tree, wedge } from '../stock'
+import type { Block } from '../../../../battle'
+import { type Bag, hash, KIND } from '../../../gp/mesh'
+import { pipe } from '../../../gp/shapes'
+import { at, solid, tree, wedge } from '../../stock'
 
 const HOUSES = [
   '#f3b6c0',
@@ -30,7 +28,7 @@ const TINT: Record<string, [kind: number, color: string]> = {
   pagoda: [KIND.gloss, '#3a8f6a'],
 }
 
-function draw(b: Bag, blk: Block, far: boolean) {
+export function draw(b: Bag, blk: Block, far: boolean) {
   const seed = blk.x * 1.3 + blk.z
   switch (blk.look) {
     case 'fir':
@@ -118,97 +116,3 @@ function draw(b: Bag, blk: Block, far: boolean) {
   b.kind = KIND.plain
 }
 
-export const MANTEL_LOOK: ArenaLook = {
-  sky: [
-    {
-      ...SKIES.sunset,
-      near: 120,
-      far: 420,
-      cover: 0,
-      zenith: '#5a2f2a',
-      horizon: '#ffb46a',
-      at: [190, 40],
-      sun: '#ffe0b0',
-      hemiSky: '#ffe9d6',
-      hemiGround: '#a07a70',
-    },
-    { ...SKIES.night, near: 100, far: 380, cover: 0 },
-  ],
-  build(site) {
-    site.def.rooms.forEach((room, i) => {
-      const road = [
-        ['#e4ecf4', '#d8e3ee'],
-        ['#e6d7a8', '#dccb98'],
-        ['#f0dcab', '#e8d29d'],
-        ['#cfd3da', '#c4c9d1'],
-      ][i]
-      site.floor(
-        i,
-        1.6,
-        (x, z, gap) =>
-          gap < 1.6 ? SNOW : road[(Math.floor(x) + Math.floor(z)) & 1],
-        i === 2 ? KIND.sand : i === 3 ? KIND.road : KIND.snow,
-        0.3,
-      )
-      site.both(i, (b) => {
-        // The foot of the globe, and the shelf that it stands on.
-        b.place(room.x, 0, room.z)
-        b.kind = KIND.wood
-        lathe(
-          b,
-          '#7a3f24',
-          0,
-          0,
-          0,
-          [
-            [room.r + 3.4, -6],
-            [room.r + 3.2, -4.6],
-            [room.r + 1.6, -3.4],
-            [room.r + 1.9, -1],
-            [room.r + 1.1, 0.5],
-            [room.r + 0.3, 0.6],
-          ],
-          40,
-        )
-      })
-    })
-    for (const [blk, , r] of site.still())
-      site.both(r, (b, far) => draw(b, blk, far))
-    site.def.portals.forEach((p) =>
-      site.both(p.room, (b) => {
-        b.place(p.x, p.y, p.z, p.yaw)
-        b.kind = KIND.gloss
-        b.glow = 0.35
-        const r = p.w / 2
-        const line: [number, number, number][] = []
-        line.push([-r - 0.16, 0, 0])
-        for (let k = 0; k <= 16; k++) {
-          const a = Math.PI - (k / 16) * Math.PI
-          line.push([
-            Math.cos(a) * (r + 0.16),
-            p.h - r + Math.sin(a) * (r + 0.16),
-            0,
-          ])
-        }
-        line.push([r + 0.16, 0, 0])
-        pipe(b, p.color, line, 0.24, 10)
-        b.glow = 0
-        b.kind = KIND.plain
-      }),
-    )
-    void hoop
-  },
-  around(site, plot) {
-    for (const b of [plot.near[0], plot.far[0]]) {
-      b.kind = KIND.wood
-      b.box('#8a5a35', 0, -7, 0, 300, 2, 66)
-      b.kind = KIND.brick
-      b.box('#8c4a3c', 0, 30, 60, 300, 110, 4)
-      b.kind = KIND.plain
-    }
-    void site
-  },
-  cast() {
-    return castOf([])
-  },
-}
