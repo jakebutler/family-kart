@@ -185,23 +185,24 @@ ship and more balls on the table.
    (459–619). A full loop, a banked bowl that is a bowling alley, and a
    corkscrew over the street where the lap began. A train full of people who
    scream runs on the track beside you.
-5. _The Queen Mary_ (619–731). Shuffleboard, a seal in a sailor's hat and three
-   red stacks. **Split**: the promenade, or up to the sun deck. Then full speed
-   off the bow.
+5. _The Queen Mary_ (619–731). Shuffleboard, with ghosts on the court on lap 3,
+   and three red stacks. **Split**: the promenade, or after the coins up to the
+   sun deck. Then full speed off the bow.
 6. _The Big One_ (731–1000). Straight into the barrel of a wave as high as a
    house, under a lip that falls as a curtain. You may drive up its wall and
    over its roof, where strings of coins lead to a boost; dolphins leap across,
    fish fly along the wall, kelp stands in the glass, and Jojo surfs backward
    beside you, unimpressed.
-7. _The Pike Pinball_ (1000–1288). The plunger shoots you up and round to a
-   table two hundred metres long: lanes that spell P, I, K and E under whirling
+7. _The Pike Pinball_ (1000–1288). The plunger shoots you up and round, past a
+   seal in a sailor's hat who polishes, to a table two hundred metres long: lanes that spell P, I, K and E under whirling
    plates, six bumpers on each of which a cat sleeps until somebody runs into
    her, slingshots, flippers, targets, two raised lanes behind gates of bulbs, a
    rail with steel balls overhead, lamps that run ahead of the leader, and a
    score that counts. On lap 3 three large balls join in.
 8. _Neon Lane_ (1288–1454). Roller skaters, a gull with other people's chips,
    and Julia's Second Chances. **Split**: the street, or straight through her
-   shop between the racks.
+   shop between the racks. Then an island with flowers in the middle of the
+   street: money on its left, speed on its right.
 
 **Creatures and jokes.** Jojo asleep in a hat box on Julia's roof ("It fits."),
 "Jojo for mayor: longer naps", "Lost: one sock" and, a few doors on, "Found: one
