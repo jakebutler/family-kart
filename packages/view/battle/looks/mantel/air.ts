@@ -1,7 +1,7 @@
 import type { BattleState } from '../../../../battle'
 import { times } from '../../../gp/effects'
 import { hash } from '../../../gp/mesh'
-import { puff, SPRAY, STEAM } from '../../../gp/motes'
+import { puff, SPRAY } from '../../../gp/motes'
 import { MOTE, type MoteSpec } from '../../../gp/particles'
 import type { ThemeFx } from '../../../gp/theme'
 import type { ArenaFx } from '../../site'
@@ -21,6 +21,12 @@ const CHUFF: MoteSpec = {
   grow: 2.1,
   fall: -0.5,
   drag: 1.4,
+}
+const STEAM: MoteSpec = {
+  ...puff('#f4f8ff', 0.4, 1.5, 0.3),
+  grow: 1.5,
+  fall: -0.6,
+  drag: 1,
 }
 const MIST: MoteSpec = {
   ...puff('#eef7ff', 0.8, 2.4, 0.26),
@@ -180,7 +186,7 @@ export function mantelFx(kit: ArenaFx): ThemeFx {
             some(0.6 + roar * 1.4),
             0.9 + Math.random(),
           )
-        for (let n = times((5 + 26 * roar) * less, dt); n > 0; n--)
+        for (let n = times((3.4 + 26 * roar) * less, dt); n > 0; n--)
           motes.add(
             STEAM,
             p.x + some(p.r * 0.5),

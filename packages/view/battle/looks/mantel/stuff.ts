@@ -19,6 +19,7 @@ import {
   SNOW,
   tone,
   smooth,
+  type V3,
 } from './kit'
 
 const PI = Math.PI
@@ -118,26 +119,28 @@ export type CragLook = {
 }
 
 /**
- * A cliff that somebody carved in beds: `u` metres along it and `y` up. Each
- * bed bulges, has faces of its own, and carries snow on its shoulder.
+ * A cliff that somebody carved in beds, at a place of it in metres. Each bed
+ * bulges, has faces of its own, and carries snow on its shoulder.
  */
-export function strata(u: number, y: number, seed: number, high = 0.62) {
-  const q =
-    y / high + 1.5 * noise2(u * 0.22 + seed, 4) + 0.3 * noise2(u * 1.3, seed)
+export function strata([x, y, z]: V3, seed: number, high = 0.62) {
+  /** Alike all the way round, so that a rock has no seam. */
+  const at = (f: number, p: number) =>
+    noise2(x * f + p * 1.7 + seed, z * f + p * 3.1)
+  const q = y / high + 1.5 * at(0.22, 4) + 0.3 * at(1.3, 1)
   const k = Math.floor(q)
   const f = q - k
-  const face = noise2(u * 0.9 + k * 7.3, k * 3.1 + seed)
+  const face = at(0.9, k * 4.3)
   const out =
     0.42 * (face - 0.5) +
     0.2 * smooth(0, 0.16, f) -
     0.24 * smooth(0.66, 1, f) +
-    0.08 * noise2(u * 3.1, y * 3.7)
-  const thick = smooth(0.3, 0.5, noise2(u * 0.5 + k * 3.7, seed + 9))
+    0.08 * at(3.1, y * 2.2)
+  const thick = smooth(0.3, 0.5, at(0.5, k * 2.9 + 9))
   const snow = thick * smooth(0.66, 0.8, f)
   const rock = blend(
     CLIFF[(((k % 5) + 5) * 3 + Math.floor(face * 6)) % 5],
     '#343a55',
-    0.65 * smooth(0.16, 0, f) + 0.25 * noise2(u * 2.3, y * 0.8 + seed),
+    0.65 * smooth(0.16, 0, f) + 0.25 * at(2.3, y * 0.4),
   )
   return { out, hue: blend(rock, k % 2 ? '#ffffff' : '#e6eefc', snow) }
 }
@@ -164,9 +167,6 @@ export function crag(b: Bag, far: boolean, blk: Block, look: CragLook) {
   const nv = far
     ? 3
     : cut(b, beds ? (high / beds) * 7 : Math.min(26, 5 + high * 6), 4)
-  const round = blk.r
-    ? 2 * Math.PI * blk.r
-    : 4 * (blk.hx + blk.hz) * (1 - 0.2 * soft)
   as(b, kind, () =>
     skin(
       b,
@@ -178,7 +178,7 @@ export function crag(b: Bag, far: boolean, blk: Block, look: CragLook) {
         const l = Math.hypot(x, z) || 1
         const [cx, cz] = [x / l, z / l]
         if (beds) {
-          const out = far ? 0 : strata(u * round, y, seed, beds).out
+          const out = far ? 0 : strata([x, y, z], seed, beds).out
           const o = out * (v > 0.98 ? 0.2 : 1) * Math.min(1, wide / 2)
           return [x + cx * o, y, z + cz * o]
         }
@@ -191,8 +191,9 @@ export function crag(b: Bag, far: boolean, blk: Block, look: CragLook) {
       },
       typeof side === 'number'
         ? (u, v) => {
-            const y = mix(foot, topOf(blk, rimOf(blk, u, soft)[1]) - 0.14, v)
-            return strata(u * round, y, seed, side).hue
+            const [x, z] = rimOf(blk, u, soft)
+            const y = mix(foot, topOf(blk, z) - 0.14, v)
+            return strata([x, y, z], seed, side).hue
           }
         : side,
     ),

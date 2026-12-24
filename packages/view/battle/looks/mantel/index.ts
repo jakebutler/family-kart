@@ -76,7 +76,7 @@ export const MANTEL_LOOK: ArenaLook = {
       near: 260,
       far: 900,
       sun: '#ffdcae',
-      sunPower: 2.4,
+      sunPower: 2.05,
       at: [325, 44],
       hemiSky: '#b2bcf6',
       hemiGround: '#9a6a54',

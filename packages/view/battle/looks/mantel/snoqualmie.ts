@@ -371,11 +371,15 @@ export function drawFalls(site: Site, i: number, a: number) {
         (u, v) => {
           const x = (u - 0.5) * 28
           const y = v * top(x) - 0.2
-          return [x, y, -Math.max(-0.1, out(x, y) + strata(x, y, 3, 0.95).out)]
+          return [
+            x,
+            y,
+            -Math.max(-0.1, out(x, y) + strata([x, y, 0], 3, 0.95).out),
+          ]
         },
         (u, v) => {
           const x = (u - 0.5) * 28
-          return strata(x, v * top(x) - 0.2, 3, 0.95).hue
+          return strata([x, v * top(x) - 0.2, 0], 3, 0.95).hue
         },
       ),
     )

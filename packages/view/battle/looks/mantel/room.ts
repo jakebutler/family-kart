@@ -86,8 +86,8 @@ function duskOf(s: Shelf) {
   return (x: number, y: number, z: number): V3 => {
     // Along the mantel all the candles and small bulbs are close by.
     const shelf = Math.max(
-      0.9 * smooth(s.front - 60, -10, z) * smooth(62, 22, y),
-      0.35 * smooth(s.front - 40, 20, z),
+      0.6 * smooth(s.front - 60, -10, z) * smooth(58, 14, y),
+      0.22 * smooth(s.front - 40, 20, z),
     )
     const out: [number, number, number] = [
       0.2 + shelf,

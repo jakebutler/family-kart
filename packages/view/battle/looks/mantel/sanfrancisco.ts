@@ -1,5 +1,5 @@
 import type { Block, Room } from '../../../../battle'
-import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
+import { type Bag, hash, ink, KIND, noise2 } from '../../../gp/mesh'
 import { fiddler } from './folk'
 import {} from '../../../gp/shapes'
 import type { Site } from '../../site'
@@ -151,6 +151,13 @@ export function lady(
   b.fine = fine * 0.4
   as(b, KIND.gloss, () => {
     b.box(trim, 0, h - 0.05, f + 0.02, w, 0.12, 0.12)
+    const c = ink(wall)
+    const z = f - 0.2
+    b.tri(
+      b.vert(-w / 2, h, z, c),
+      b.vert(w / 2, h, z, c),
+      b.vert(0, h + rise, z, c, 0.9),
+    )
     b.box(trim, 0, foot + tall, f, w, 0.09, 0.08)
     for (const s of [-1, 1])
       b.box(trim, s * (w / 2 - 0.05), (h + foot) / 2, f, 0.12, h - foot, 0.1)
