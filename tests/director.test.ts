@@ -20,7 +20,11 @@ const star = (seat: number, x: number): Star => ({
 })
 
 /** All shots of so many seconds. */
-function shots(seconds: number, faces: boolean) {
+function shots(
+  seconds: number,
+  faces: boolean,
+  look?: (cam: T.PerspectiveCamera) => void,
+) {
   const director = new Director(stage)
   const cam = new T.PerspectiveCamera()
   const seen = new Set<Shot>()
@@ -34,6 +38,7 @@ function shots(seconds: number, faces: boolean) {
       faces,
     })
     seen.add(director.shot)
+    look?.(cam)
   }
   return seen
 }
@@ -45,6 +50,14 @@ describe('the director', () => {
   })
 
   it('shows faces in the best moment', () => {
-    for (const shot of shots(60, true)) expect(['low', 'orbit']).toContain(shot)
+    let behind = 0
+    let all = 0
+    const seen = shots(60, true, (cam) => {
+      all++
+      // Both look towards minus z.
+      if (cam.position.z > 0.5) behind++
+    })
+    for (const shot of seen) expect(['low', 'orbit']).toContain(shot)
+    expect(behind / all).toBeLessThan(0.1)
   })
 })

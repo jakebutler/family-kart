@@ -225,7 +225,8 @@ export class Director {
         o.z + right[1] * s * 5,
       )
     this.side = free(1) >= free(-1) ? 1 : -1
-    this.angle = o.yaw + this.side * 2.2
+    // Faces are seen from ahead: it swings from one cheek to the other.
+    this.angle = o.yaw + this.side * (c.faces ? -0.9 : 2.2)
     if (this.shot === 'final') this.angle = this.open(o, c)
   }
 
