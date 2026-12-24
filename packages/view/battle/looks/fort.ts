@@ -698,6 +698,16 @@ function litter(site: Site) {
       )
       top(b, far, i + 1, c)
     })
+    if (top !== TOPS[0]) return
+    // The torch lights a patch of the floor.
+    const [cos, sin] = [Math.cos(blk.yaw), Math.sin(blk.yaw)]
+    const u = (hash(i) - 0.5) * blk.hx
+    const way = blk.yaw + hash(i * 3) * 6
+    const [x, z] = [
+      blk.x + cos * u + Math.cos(way) * 5,
+      blk.z + sin * u + Math.sin(way) * 5,
+    ]
+    site.lamps.add(x, 1.5, z, '#fff0c0', 5.5, 1.3)
   })
   const [near] = site.bags(0)
   def.blocks.forEach((blk, i) => {
