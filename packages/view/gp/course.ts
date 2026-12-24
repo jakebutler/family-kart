@@ -233,7 +233,7 @@ function* road(
     if (i % 64 === 63) yield 'road'
     const a = track.samples[i]
     const b = track.samples[(i + 1) % n]
-    if (a.mag || spanAt(theme, a.s)?.open) continue
+    if ((a.mag && b.mag) || spanAt(theme, a.s)?.open) continue
     const [near, far] = plot.at(a.s)
     const l = looks[i]
     const wet = track.water.some((w) => a.s >= w.s0 - 2 && a.s < w.s1) ? 1 : 0
@@ -513,6 +513,12 @@ function roomFor(track: GpTrack, i: number, side: number) {
 export const spanAt = (theme: Theme, s: number): Span | undefined =>
   theme.spans?.find((b) => s >= b.s0 && s < b.s1)
 
+/** Is a sample within a mag road? At its two ends the usual road goes on. */
+const inMag = ({ samples }: GpTrack, i: number) =>
+  !!samples[i].mag &&
+  !!samples[(i + 1) % samples.length].mag &&
+  !!samples[(i + samples.length - 1) % samples.length].mag
+
 function* verges({ track, land, plot }: Stage, theme: Theme): Steps<void> {
   const n = track.samples.length
   const skip = (s: number) =>
@@ -526,7 +532,7 @@ function* verges({ track, land, plot }: Stage, theme: Theme): Steps<void> {
       for (let i = 0; i < n; i += step) {
         const p = track.samples[i]
         rungs.push(
-          p.mag || skip(p.s)
+          inMag(track, i) || skip(p.s)
             ? null
             : beside(p, side, land, theme, roomFor(track, i, side)),
         )
@@ -619,11 +625,22 @@ export function beam(
 /** Fences, boards and walls along every edge that is not a rock face. */
 function* rails({ track, plot, land }: Stage, theme: Theme): Steps<void> {
   const n = track.samples.length
+<<<<<<< HEAD
+  for (let i = 0; i < n; i += 2) {
+    const p = track.samples[i]
+    const q = track.samples[(i + 2) % n]
+    const [near, far] = plot.at(p.s)
+    const span = spanAt(theme, p.s)
+    if (inMag(track, i) || span?.open) continue
+    const bridge = !!span
+    for (const side of [-1, 1]) {
+=======
   for (const side of [-1, 1]) {
     const all: (Rail | null)[] = []
     for (let i = 0; i < n; i += 2) {
       const p = track.samples[i]
       const span = spanAt(theme, p.s)
+>>>>>>> claude/hopeful-bardeen-87v7t3
       const foot = p.y - p.ny * side * reach(p, side)
       const bend = Math.abs(p.bank) > 0.06 && p.bank * side < 0
       all.push(
