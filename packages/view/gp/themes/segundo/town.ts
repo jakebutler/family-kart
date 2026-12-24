@@ -620,7 +620,7 @@ function* shops(stage: Stage) {
       1.5,
       3.4,
     )
-    if (n % 2) yield 'shop'
+    yield 'shop'
   }
 }
 

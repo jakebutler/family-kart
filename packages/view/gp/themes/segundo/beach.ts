@@ -812,6 +812,7 @@ function torch(b: Bag, far: boolean, i: number) {
 
 function* strand(stage: Stage) {
   bonfire(stage)
+  yield 'fire'
   surfRamp(stage)
   yield 'bonfire'
   for (let s = DOWN - 6, i = 0; s < S.beach + 2; s += 9, i++)
@@ -833,9 +834,10 @@ function* strand(stage: Stage) {
     [S.beach + 34, -17, 6],
     [S.beach + 50, 20, 7],
     [DOWN + 24, 18.8, 8],
-  ])
+  ]) {
     party(stage, s, lat, i)
-  yield 'parties'
+    yield 'parties'
+  }
   const tower = beside(stage, DOWN + 42, 18.8)
   stage.stand(tower, guardTower, 1.15, 0.5)
   stage.lamp(tower, '#ffe2a0', 14, 1.2, 6)

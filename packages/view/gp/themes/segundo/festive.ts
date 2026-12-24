@@ -540,7 +540,7 @@ function* street(stage: Stage) {
       b.kind = KIND.plain
       if (i % 3 === 0 && !far) snowman(b, far)
     })
-    if (i % 2) yield 'dressed shop'
+    yield 'dressed shop'
   }
   for (const s of [20, 40, S.dunes + 25]) {
     stage.stand(across(stage, s, 0), (b, far) => {
@@ -582,8 +582,8 @@ function* street(stage: Stage) {
       }
     })
     stage.lamp(across(stage, s, 0), '#ffd08a', 15, 1.1, 6)
+    yield 'garlands'
   }
-  yield 'garlands'
   const square = { ...anywhere(stage, -31, null, 22), s: S.lap - 8 }
   stage.stand(square, (b, far) => tree(b, far, 17, 'plane'))
   stage.lamp(square, '#ffd9a0', 24, 1.5, 7)
@@ -712,8 +712,8 @@ function* rails(stage: Stage) {
         })
       }
     })
+    yield 'wreaths on the wheel'
   }
-  yield 'wreaths on the wheel'
 }
 
 /** Station Mary: a tree that nobody could decide which way up to put. */
