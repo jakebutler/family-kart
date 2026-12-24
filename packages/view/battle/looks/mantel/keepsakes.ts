@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
+import { type Bag, hash, ink, KIND, noise2 } from '../../../gp/mesh'
 import { joint } from '../../../gp/rig'
+import { plate } from '../../../gp/shapes'
 import type { ArenaFrame } from '../../site'
 import {
   as,
@@ -314,20 +315,52 @@ export function drawCocoa(b: Bag, far: boolean) {
         const r = 8.6 + 0.5 * Math.sin(v * PI) - (v < 0.06 ? 1 : 0)
         return [Math.cos(a) * r, v * 19, Math.sin(a) * r]
       },
-      (u, v) => {
-        // A red mug with a white forest and falling snow.
-        const p = (u * 14) % 1
-        const t = 0.2 + 0.42 * hash(Math.floor(u * 14) + 3)
-        const tree =
-          v > 0.12 &&
-          v < t &&
-          Math.abs(p - 0.5) < 0.42 * (1 - (v - 0.12) / (t - 0.12))
-        const flake =
-          v > 0.66 && hash(Math.floor(u * 44) * 7 + Math.floor(v * 20)) > 0.86
-        return tree || flake || v < 0.12 || v > 0.95 ? '#fff8ec' : '#bf2430'
-      },
-      { cells: true },
+      (_, v) => (v < 0.08 ? '#8f1720' : v < 0.5 ? '#bf2430' : '#cf2f38'),
     )
+    // A white forest is painted on it, and big flakes over that.
+    const on = (a: number, y: number): V3 => {
+      const r = 8.66 + 0.5 * Math.sin((y / 19) * PI)
+      return [Math.cos(a) * r, y, Math.sin(a) * r]
+    }
+    const paint = ink('#fff8ec')
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * PI * 2
+      const high = 4.6 + 4.6 * hash(k + 3)
+      const wide = 0.125 + 0.03 * hash(k * 3)
+      const tiers = far ? 1 : 4
+      for (let q = 0; q < tiers; q++) {
+        const y = 2.4 + (high * q) / tiers
+        const w = wide * (1 - (q / tiers) * 0.72)
+        const top = b.vert(...on(a, y + (high / tiers) * 1.45), paint)
+        const l = b.vert(...on(a - w, y), paint)
+        const m = b.vert(...on(a, y + 0.24), paint)
+        const r = b.vert(...on(a + w, y), paint)
+        b.tri(top, l, m)
+        b.tri(top, m, r)
+        b.tri(top, m, l)
+        b.tri(top, r, m)
+      }
+    }
+    if (!far)
+      for (let k = 0; k < 26; k++) {
+        const a = (k * 2.4) % (PI * 2)
+        const y = 11.6 + 5.4 * hash(k * 5)
+        const size = 0.42 + 0.4 * hash(k * 7)
+        for (let q = 0; q < 6; q++) {
+          const e = (q / 6) * PI * 2 + k
+          const [c, n] = [Math.cos(e), Math.sin(e)]
+          const at = (r: number, t: number) =>
+            b.vert(...on(a + (c * r - n * t) / 9, y + (n * r + c * t)), paint)
+          const f = [
+            at(0, 0),
+            at(size * 0.55, 0.11),
+            at(size, 0),
+            at(size * 0.55, -0.11),
+          ]
+          b.quad(f[0], f[1], f[3], f[2])
+          b.quad(f[1], f[0], f[2], f[3])
+        }
+      }
     ring(b, '#fff8ec', 0, 19, 0, 8.4, 0.62, false, 34)
     pipe(
       b,
@@ -575,7 +608,6 @@ function lathe2(b: Bag, c: string, x: number, y: number, z: number, r: number) {
   )
 }
 
-import { plate } from '../../../gp/shapes'
 const plateOf = (
   b: Bag,
   c: string,

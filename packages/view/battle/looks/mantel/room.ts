@@ -1562,35 +1562,94 @@ function floorLamp(b: Bag, high: number) {
 }
 
 /** A wing chair with a blanket over its back. Its seat looks towards +z. */
-function armchair(b: Bag, far: boolean) {
-  b.kind = KIND.stucco
-  const red = '#7d2431'
+export function armchair(b: Bag, far: boolean) {
+  b.kind = KIND.fabric
+  const [red, deep] = ['#94303c', '#5f1822']
+  // Deep buttons in a diamond pattern pull the velvet in.
+  const pull = (x: number, y: number) => {
+    const [p, q] = [x / 12 + y / 14, x / 12 - y / 14]
+    return Math.min(1, 1.5 * Math.abs(Math.sin(p * PI) * Math.sin(q * PI)))
+  }
+  const crest = (x: number) => 12 * Math.cos((x / 40) * PI * 0.5) ** 1.4
   skin(
     b,
-    far ? 14 : 40,
-    far ? 8 : 20,
+    far ? 14 : 72,
+    far ? 8 : 40,
     (u, v) => {
       const t = u * PI * 2
-      const p = Math.sin(v * PI) ** 0.25
-      const c = Math.cos(t)
-      const s = Math.sin(t)
+      const p = Math.sin(mix(0.04, 0.96, v) * PI) ** 0.2
+      const [c, s] = [Math.cos(t), Math.sin(t)]
+      const x = Math.sign(c) * Math.abs(c) ** 0.6 * 37 * p
+      const y = mix(20, 108, v) + crest(x) * v ** 2
+      const out = s > 0 ? 5 * (pull(x, y) - 0.5) * s ** 0.5 : 0
       return [
-        Math.sign(c) * Math.abs(c) ** 0.6 * 36 * p,
-        mix(20, 112, v),
-        -28 - (v - 0.5) * 12 + Math.sign(s) * Math.abs(s) ** 0.6 * 9 * p,
+        x,
+        y,
+        -28 - (v - 0.5) * 14 + Math.sign(s) * Math.abs(s) ** 0.6 * 10 * p + out,
       ]
     },
-    (u, v) =>
-      Math.floor(u * 40) % 5 === 0 || Math.floor(v * 20) % 4 === 0
-        ? '#8d2f3b'
-        : red,
+    (u, v) => {
+      const c = Math.cos(u * PI * 2)
+      const x = Math.sign(c) * Math.abs(c) ** 0.6 * 37
+      return blend(deep, red, pull(x, mix(20, 108, v) + crest(x) * v ** 2))
+    },
     { flip: true },
   )
   for (const s of [-1, 1]) {
-    b.lump(red, s * 38, 82, -16, 7, 30, 18, 3, 2)
-    b.lump(red, s * 36, 46, 2, 10, 12, 34, 4, 2)
+    // Wings at the head, and arms that roll outwards.
+    b.lump(red, s * 38, 84, -14, 7, 30, 19, 3, far ? 2 : 4)
+    b.lump(red, s * 37, 44, 4, 8, 14, 33, 4, far ? 2 : 4)
+    b.tube(red, s * 39, 57, -26, 8.5, s * 39, 57, 34, 8.5, far ? 9 : 26)
+    b.lump(tone(red, 0.08), s * 39, 57, 34, 8.4, 8.4, 3, 0, far ? 2 : 4)
+    as(b, KIND.gloss, () => {
+      b.tube('#e2a93c', s * 39, 57, 35, 2.4, s * 39, 57, 37.6, 1.6, 14)
+      lathe(
+        b,
+        '#5a3018',
+        s * 34,
+        0,
+        30,
+        [
+          [3, 0],
+          [2.2, 6],
+          [5, 13],
+          [4, 18],
+        ],
+        far ? 8 : 18,
+      )
+    })
   }
-  b.lump('#8d2f3b', 0, 34, 0, 32, 16, 34, 6, 2)
+  // A thick cushion with piping round it, and a skirt with a fringe.
+  b.box(deep, 0, 25, 4, 74, 18, 62)
+  b.lump(tone(red, 0.06), 0, 41, 4, 33, 11, 34, 0, far ? 2 : 4)
+  pipe(
+    b,
+    '#e2a93c',
+    Array.from({ length: 33 }, (_, k) => {
+      const t = (k / 32) * PI * 2
+      const [c, n] = [Math.cos(t), Math.sin(t)]
+      return [
+        Math.sign(c) * Math.abs(c) ** 0.5 * 32,
+        42,
+        4 + Math.sign(n) * Math.abs(n) ** 0.5 * 33,
+      ] as const
+    }),
+    0.9,
+    6,
+  )
+  if (!far) {
+    for (let k = 0; k < 44; k++)
+      b.box('#e2a93c', (k / 43 - 0.5) * 73, 13, 35.4, 1, 7 + 2 * hash(k), 0.8)
+    as(b, KIND.gloss, () => {
+      for (let j = 0; j < 7; j++)
+        for (let k = -3; k <= 3; k++) {
+          const [x, y] = [(k + (j % 2) / 2) * 12, 49 + j * 7]
+          if (Math.abs(x) > 32) continue
+          const v = (y - 20) / 88
+          b.lump('#e2a93c', x, y, -28 - (v - 0.5) * 14 + 8.4, 1.3, 1.3, 1, 0, 2)
+        }
+    })
+  }
   // Grandmother's blanket.
   const wool = ['#d9a441', '#2f7a5a', '#f1e6cc', '#c2542e', '#3a6ea0']
   skin(

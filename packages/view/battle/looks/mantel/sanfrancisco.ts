@@ -551,7 +551,16 @@ function pagoda(b: Bag, far: boolean, blk: Block) {
             Math.sin(a) * q,
           ]
         },
-        '#b83028',
+        // Rafters, and a gilded edge.
+        (p, v) =>
+          v < 0.5
+            ? Math.floor(p * n) % 2
+              ? '#d8463a'
+              : '#8f241f'
+            : Math.floor(p * n) % 4
+              ? '#2f8a78'
+              : GOLD,
+        { cells: true },
       )
     })
     // Paper windows, lit all the way round.

@@ -2,6 +2,8 @@ import { type Bag, hash, ink, KIND, noise2 } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import { groundAt } from '../../stock'
 import { as, jit, smooth, tone } from './kit'
+import { bed } from './litter'
+import { free } from './rim'
 
 /**
  * Lanes that peep out of the snow: from every door to a square in the middle
@@ -11,48 +13,13 @@ export type Lanes = {
   stones: readonly string[]
   /** Boards across the lane instead of stones. */
   boards?: boolean
+  /** Hairpins where it is steep, with flowers in every bend. */
+  crooked?: boolean
   /** The picture: a colour by its bearing and by how far out, 0 to 1. */
   picture(a: number, r: number): string
 }
 const PI = Math.PI
 const SQUARE = 3.4
-
-/** Metres to the nearest thing on the ground, or to water. */
-function free(site: Site, i: number, x: number, z: number) {
-  const { def } = site
-  const room = def.rooms[i]
-  let d = room.r - Math.hypot(x - room.x, z - room.z)
-  for (const b of def.blocks) {
-    if (b.y0 > 0.6 || b.look === 'gate') continue
-    const [p, q] = [x - b.x, z - b.z]
-    if (Math.hypot(p, q) > 24) continue
-    const [c, s] = [Math.cos(b.yaw), Math.sin(b.yaw)]
-    const [u, v] = [p * c + q * s, -p * s + q * c]
-    d = Math.min(
-      d,
-      b.r
-        ? Math.hypot(u, v) - b.r
-        : Math.hypot(
-            Math.max(0, Math.abs(u) - b.hx),
-            Math.max(0, Math.abs(v) - b.hz),
-          ),
-    )
-  }
-  for (const p of def.patches)
-    if (!(p.y && p.y > 0.6))
-      d = Math.min(
-        d,
-        Math.hypot(x - p.x, z - p.z) - (p.r || Math.max(p.hx, p.hz)) - 0.3,
-      )
-  for (const p of def.springs)
-    if (p.y < 0.6) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r - 0.5)
-  for (const m of room.mounds)
-    if (m.h < 0) {
-      const o = Math.hypot((x - m.x) / m.rx, (z - m.z) / m.rz)
-      d = Math.min(d, (o - 1) * Math.min(m.rx, m.rz))
-    }
-  return d
-}
 
 /** The spot nearest to the middle where the square has room. */
 function squareOf(site: Site, i: number) {
@@ -65,6 +32,57 @@ function squareOf(site: Site, i: number) {
     if (d > best.d + 0.05) best = { x: p, z: q, d, far }
   }
   return best
+}
+
+/** Sends a way to and fro across the slope, wherever there is one. */
+function hairpins(
+  at: (u: number) => [number, number],
+  long: number,
+  high: (x: number, z: number) => number,
+) {
+  const n = 240
+  const line: [number, number][] = []
+  const bends: [number, number][] = []
+  let turn = 0
+  let was = 0
+  for (let k = 0; k <= n; k++) {
+    const [x, z] = at(k / n)
+    const [p, q] = at(Math.min(1, (k + 1) / n))
+    const l = Math.hypot(p - x, q - z) || 1
+    const [dx, dz] = [(p - x) / l, (q - z) / l]
+    const slope = Math.abs(high(x + dx, z + dz) - high(x - dx, z - dz)) / 2
+    const steep = smooth(0.07, 0.2, slope)
+    turn += ((long / n) * (2 * PI)) / 6
+    const side = Math.sin(turn)
+    const out = 2.3 * steep * side
+    line.push([x - dz * out, z + dx * out])
+    // The bed is on the inside of the bend, where the street turns round it.
+    if (steep > 0.6 && Math.sign(Math.cos(turn)) !== was && k) {
+      const o = -side * 1.5
+      bends.push([x - dz * o, z + dx * o])
+    }
+    was = Math.sign(Math.cos(turn))
+  }
+  const far = [0]
+  for (let k = 1; k <= n; k++)
+    far.push(
+      far[k - 1] +
+        Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]),
+    )
+  const all = far[n]
+  return {
+    long: all,
+    bends,
+    at(u: number): [number, number] {
+      let k = 1
+      while (k < n && far[k] < u * all) k++
+      const t = (u * all - far[k - 1]) / (far[k] - far[k - 1] || 1)
+      return [
+        line[k - 1][0] + (line[k][0] - line[k - 1][0]) * t,
+        line[k - 1][1] + (line[k][1] - line[k - 1][1]) * t,
+      ]
+    },
+  }
 }
 
 export function drawLanes(site: Site, i: number, look: Lanes) {
@@ -107,11 +125,18 @@ export function drawLanes(site: Site, i: number, look: Lanes) {
           (1 - u) ** 2 * p.x + 2 * u * (1 - u) * ax + u * u * mid.x,
           (1 - u) ** 2 * p.z + 2 * u * (1 - u) * az + u * u * mid.z,
         ]
-        const n = Math.round((long * 1.08) / step)
+        const way = look.crooked
+          ? hairpins(at, long, (x, z) => groundAt(room, x, z))
+          : { at, long: long * 1.08, bends: [] }
+        const n = Math.round(way.long / step)
+        for (const [q, [x, z]] of way.bends.entries())
+          if (Math.hypot(x - mid.x, z - mid.z) > SQUARE + 1)
+            if (free(site, i, x, z) > 0.9)
+              bed(b, far, x, groundAt(room, x, z), z, q)
         for (let j = 1; j < n; j++) {
-          const [x, z] = at(j / n)
+          const [x, z] = way.at(j / n)
           if (Math.hypot(x - mid.x, z - mid.z) < SQUARE + 0.1) break
-          const [x1, z1] = at((j + 0.5) / n)
+          const [x1, z1] = way.at((j + 0.5) / n)
           const l = Math.hypot(x1 - x, z1 - z) || 1
           const [dx, dz] = [(x1 - x) / l, (z1 - z) / l]
           const turn = Math.atan2(dz, dx)

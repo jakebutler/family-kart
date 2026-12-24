@@ -1,7 +1,15 @@
 // The Mantelpiece's models: `node tools/gp-props.mjs mantel cabin,falls`.
 import type { Block, Room } from '../../packages/battle'
 import type { Site } from '../../packages/view/battle/site'
-import { bigTree } from '../../packages/view/battle/looks/mantel/room'
+import { armchair, bigTree } from '../../packages/view/battle/looks/mantel/room'
+import {
+  castle,
+  combed,
+  shell,
+  starfish,
+  towel,
+  twigs,
+} from '../../packages/view/battle/looks/mantel/litter'
 import {
   drawBooks,
   drawCandles,
@@ -80,6 +88,13 @@ const all = (
 
 export const PROPS: Record<string, Prop> = {
   tree: (b, far) => bigTree(b, far, 20),
+  armchair,
+  castle,
+  towel: (b) => towel(b, 0),
+  starfish: (b) => starfish(b, '#ff7a4a', 0.34),
+  shell: (b) => shell(b, '#ffb7a6', 0.17),
+  twigs: (b) => twigs(b, 3),
+  combed: (b) => combed(b, 3),
   books: drawBooks,
   frame: (b, far) => drawFrame(b, far, 27, 34),
   candles: (b, far) => drawCandles(b, far, 1),
