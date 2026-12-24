@@ -459,7 +459,7 @@ export class Track {
     this.caption = ''
     if (!r.karts.length) return
     if (this.gpWorld || r.gp) {
-      const drawn = this.drawGp(r, view, w, h, grid)
+      const drawn = this.drawGp(r, view, w, h, grid, cue)
       this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
       context.flush()
       return drawn
@@ -610,7 +610,14 @@ export class Track {
     world.fineness = this.scale || !world.filmed ? 1 : pace.rung.scale
     return this.scale || (world.filmed ? pace.full : pace.scale)
   }
-  private drawGp(r: Race, view: Shown, w: number, h: number, grid = false) {
+  private drawGp(
+    r: Race,
+    view: Shown,
+    w: number,
+    h: number,
+    grid = false,
+    cue?: FinishCue,
+  ) {
     const world = this.gpWorld
     if (!world || !r.gp) return false
     this.rent?.claim()
@@ -631,8 +638,10 @@ export class Track {
       const cam = this.cameras[i]
       if (finish) world.finishCamera(cam, width / height, dt)
       else if (view === 'fly') world.fly(cam, this.flown)
-      else if (view === 'director') world.direct(cam, width / height, dt)
-      else world.camera(k.seat, cam, width / height, dt)
+      else if (view === 'director') {
+        world.hero = cue?.seat ?? -1
+        world.direct(cam, width / height, dt)
+      } else world.camera(k.seat, cam, width / height, dt)
       cam.aspect = width / height
       cam.updateProjectionMatrix()
       const left = (i % cols) * width,

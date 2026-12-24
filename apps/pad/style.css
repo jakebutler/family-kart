@@ -563,7 +563,8 @@ header .brand {
   font: 900 max(15px, calc(23 * var(--unit)))/1.05 var(--type);
   color: #fdf7ea;
 }
-#ready {
+#ready,
+#onward {
   width: 92%;
   min-height: max(60px, calc(78 * var(--unit)));
   font-size: max(24px, calc(40 * var(--unit)));
@@ -581,15 +582,25 @@ header .brand {
     0 0.45em 0.8em rgba(20, 4, 20, 0.45);
   animation: call 1.5s ease-in-out infinite;
 }
-#ready {
+#ready,
+#onward {
   white-space: nowrap;
 }
-#ready::after {
+#onward {
+  width: min(92%, 11em);
+  font-size: max(24px, calc(38 * var(--unit)));
+}
+#ready::after,
+#onward::after {
   border-color: rgba(90, 40, 0, 0.45);
 }
+/* Only its glow moves, so that a thumb never misses it. */
 @keyframes call {
   50% {
-    scale: 1.045;
+    box-shadow:
+      0 0.2em 0 var(--gold-deep),
+      0 0 0 0.24em rgba(255, 191, 46, 0.45),
+      0 0 1.1em 0.3em rgba(255, 191, 46, 0.6);
   }
 }
 #ready[aria-pressed='true'] {

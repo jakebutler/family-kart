@@ -13,6 +13,7 @@ import './style.css'
 import './camera.css'
 import './console.css'
 import './gp.css'
+import { sticker } from '../shared/stickers'
 import {
   clearGpPad,
   gpAutoGas,
@@ -345,6 +346,14 @@ function paintGpPad(state: Status) {
     }
     return
   }
+  const way = el('newWay')
+  const { hint } = state
+  if (way.dataset.kind !== (hint?.kind ?? '')) {
+    way.dataset.kind = hint?.kind ?? ''
+    way.innerHTML = hint ? sticker(hint.kind, hint.words) : ''
+    if (hint) navigator.vibrate?.([25, 40, 25])
+  }
+  el('item').classList.toggle('locked', !!state.locked)
   const flight = el('gpFlight')
   flight.hidden = !(state.gp.gliding || state.gp.swimming)
   const words = state.gp.swimming ? '↑ Up · ↓ Deeper' : '↑ Climb · ↓ Dive'
@@ -552,6 +561,12 @@ ready.addEventListener('click', () => {
   desiredReady = !desiredReady
   send()
 })
+el('onward').addEventListener('click', () => {
+  if (!connected || !status?.next) return
+  navigator.vibrate?.(18)
+  desiredReady = !desiredReady
+  send()
+})
 function disconnected() {
   connected = false
   void keepAwake()
@@ -623,6 +638,8 @@ function joinError(code: string, requested?: number) {
     return 'Too many tries. Wait a minute and try again.'
   return 'Unable to connect. Check Wi-Fi and try again.'
 }
+/** How often we have come back to a seat that was taken. */
+let knocks = 0
 async function connect(code: string, requested?: number) {
   if (pending || pad) return
   if (!/^[A-Z]{4}$/.test(code)) {
@@ -693,6 +710,7 @@ async function connect(code: string, requested?: number) {
         !connected || status?.epoch !== state.epoch || status?.gen !== state.gen
       connected = true
       pending = false
+      knocks = 0
       if (newEpoch) {
         void keepAwake()
         if (status?.gen !== state.gen) seq = 0
@@ -736,7 +754,18 @@ async function connect(code: string, requested?: number) {
       cameraState(state)
     })
     p.on('error', (e) => {
-      if (p === pad) exit(joinError(e.code, requested))
+      if (p !== pad) return
+      // While we were away, somebody new knocked at our door by mistake. The
+      // TV sends them on to a seat of their own, and ours is free again.
+      if (e.code === 'slot-taken' && status && knocks++ < 6) {
+        disconnected()
+        pad = undefined
+        pending = false
+        p.leave()
+        setTimeout(() => void connect(code), 900)
+        return
+      }
+      exit(joinError(e.code, requested))
     })
     p.on('status', (s) => {
       if (p !== pad) return

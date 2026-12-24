@@ -138,13 +138,21 @@
     opacity: 0;
   }
 }
+/* A draught now and then. In between it hangs still. */
 @keyframes sway {
   0%,
+  46%,
   100% {
-    rotate: -1.4deg;
+    rotate: -1deg;
   }
-  50% {
-    rotate: 1.4deg;
+  9% {
+    rotate: 1.5deg;
+  }
+  21% {
+    rotate: -2.4deg;
+  }
+  33% {
+    rotate: -0.2deg;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -50,7 +50,8 @@ async function open(width, height, phone = false) {
     hasTouch: phone,
   })
   const page = await context.newPage()
-  page.setDefaultTimeout(60000)
+  // E2E_PATIENCE=6 waits six times as long, for a computer with much to do.
+  page.setDefaultTimeout(60000 * Number(process.env.E2E_PATIENCE ?? 1))
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   return page

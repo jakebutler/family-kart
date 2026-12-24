@@ -1114,7 +1114,10 @@ export class GpWorld {
   direct(cam: T.PerspectiveCamera, aspect: number, frameMs: number) {
     const gp = this.race?.gp
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
-    if (gp?.flow === 'race' && this.roam(4, cam, aspect, dt, this.racing())) {
+    // A highlight is about one of them.
+    const star = gp?.karts.find((k) => k.seat === this.hero)
+    const cast = star ? [star] : this.racing()
+    if ((star || gp?.flow === 'race') && this.roam(4, cam, aspect, dt, cast)) {
       this.caption = this.captions[4]
       return
     }
@@ -1123,6 +1126,8 @@ export class GpWorld {
     this.caption = SHOTS.chase
   }
 
+  /** The only one that the picture for everybody follows, or -1. */
+  hero = -1
   private flyover?: Flyover
   /** The look round before the race. */
   get flight() {
