@@ -32,6 +32,7 @@ import {
 import { bearing, bender, onRim, spotFor } from './rim'
 import {
   close,
+  coarse,
   crag,
   deck,
   facing,
@@ -568,6 +569,15 @@ function pagoda(b: Bag, far: boolean, blk: Block) {
 
 /** A paper lantern that hangs from y, with a tassel. */
 export function lanternOf(
+  b: Bag,
+  far: boolean,
+  ...at: [x: number, y: number, z: number, r: number, hue?: string]
+) {
+  coarse(b, r9(at[3]), () => paperLantern(b, far, ...at))
+}
+/** Small ones need fewer sides. */
+const r9 = (r: number) => (r > 0.24 ? 0.6 : 0.45)
+function paperLantern(
   b: Bag,
   far: boolean,
   x: number,

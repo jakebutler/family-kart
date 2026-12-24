@@ -352,51 +352,17 @@ export function drawGrove(site: Site, i: number, a: number) {
       ),
     )
     // Orange trees by the dozen, the size of a hat.
-    const n = far ? 26 : 74
+    const n = far ? 22 : 40
     for (let k = 0; k < n; k++) {
-      const x =
-        (((k * 7.31) % 1) + jit(k) * 0.01 - 0.5) * 0 +
-        ((k + 0.5) / n - 0.5) * (W - 3)
+      const x = ((k + 0.5) / n - 0.5) * (W - 3)
       const row = k % 3
       if (x > 3.4 && x < 11.4) continue
-      const t = 0.32 + row * 0.27
-      const y = t * hill(x)
-      const r = 0.52 - row * 0.09
-      const z = -0.15 - 1.5 * t * t
-      b.kind = KIND.leaf
-      b.lump(
-        k % 2 ? '#2c6b34' : '#357a3a',
-        x,
-        y + r * 1.25,
-        z,
-        r,
-        r * 0.95,
-        r * 0.8,
-        k,
-        far ? 0 : 1,
-        '#6fa552',
-      )
-      b.tube('#5d4330', x, y, z, 0.06, x, y + r, z, 0.05, 5)
-      if (far) continue
-      as(b, KIND.gloss, () => {
-        for (let q = 0; q < 7; q++) {
-          const e = q * 2.4 + k
-          const h = jit(q + k) * 0.7
-          const w = Math.sqrt(1 - h * h)
-          ball(
-            b,
-            '#ff8f1f',
-            x + Math.cos(e) * w * r,
-            y + r * (1.25 + h * 0.9),
-            z + Math.abs(Math.sin(e)) * w * r * 0.82,
-            0.07,
-            0.07,
-            6,
-            4,
-          )
-        }
-      })
-      snowPad(b, x, y + r * 2.02, z, r * 0.6, r * 0.5, 0.12, k, 2)
+      const t = 0.3 + row * 0.27
+      const size = 0.42 - row * 0.07
+      const y = t * hill(x) - 0.1
+      const z = -0.3 - 1.5 * t * t
+      b.stamp(PLANTS.orange, { x, y, z, size, turn: k * 1.9 })
+      snowPad(b, x, y + 4.2 * size, z, size * 1.3, size * 1.2, 0.14, k, 2)
     }
     // The farmhouse with a porch, and smoke from its chimney.
     const from = b.pos.length
@@ -495,22 +461,25 @@ export const LINDSAY: Record<
       turn: hash(seed) * 6,
     })
     // Rime on the crown, and what fell of it round the trunk.
-    for (let i = 0; i < (far ? 4 : 11); i++) {
-      const a = i * 2.4 + seed
-      const e = Math.sqrt((i + 0.4) / 11) * 0.98
-      const y = 2.75 + 1.9 * Math.cos(e)
-      snowPad(
-        b,
-        Math.cos(a) * Math.sin(e) * 1.95 * k,
-        y * k - 0.02,
-        Math.sin(a) * Math.sin(e) * 1.95 * k,
-        0.5 * k,
-        0.46 * k,
-        0.2,
-        i + seed,
-        2,
-      )
-    }
+    as(b, KIND.snow, () => {
+      const n = far ? 5 : 15
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + seed
+        const e = Math.sqrt((i + 0.4) / n) * 1.12
+        const w = (0.36 + 0.2 * hash(i * 3 + seed)) * k
+        b.lump(
+          i % 3 ? '#f6f9ff' : '#e8f0fc',
+          Math.cos(a) * Math.sin(e) * 1.72 * k,
+          (2.52 + 1.72 * Math.cos(e)) * k,
+          Math.sin(a) * Math.sin(e) * 1.72 * k,
+          w,
+          w * 0.42,
+          w * 0.9,
+          i + seed,
+          far ? 0 : 1,
+        )
+      }
+    })
     snowPad(b, 0, -0.04, 0, 1.2, 1.2, 0.2, seed, 2)
     if (far) return
     close(b, () =>
@@ -803,6 +772,27 @@ export const LINDSAY: Record<
           )
         }
       })
+  },
+  towerleg: (b, far, blk) => {
+    at(b, blk, 0)
+    const { r, y1 } = blk
+    as(b, KIND.gloss, () => {
+      // Turned like a stick of candy.
+      skin(
+        b,
+        far ? 8 : 18,
+        far ? 6 : 24,
+        (u, v) => {
+          const a = -u * PI * 2
+          return [Math.cos(a) * r, -0.1 + v * (y1 + 0.1), Math.sin(a) * r]
+        },
+        (u, v) => (Math.floor((u + v * 1.6) * 6) % 2 ? '#d8302c' : '#fffaf0'),
+        { cells: true },
+      )
+      ring(b, GOLD, 0, 0.08, 0, r + 0.03, 0.07, false, 16)
+      ring(b, GOLD, 0, y1 - 0.08, 0, r + 0.03, 0.07, false, 16)
+    })
+    snowPad(b, 0, -0.04, 0, r + 0.5, r + 0.5, 0.24, blk.x, 2)
   },
   tower,
 }

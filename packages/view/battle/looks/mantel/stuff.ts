@@ -1,11 +1,13 @@
-import type { Block, Room } from '../../../../battle'
+import type { Block, Room, Spring } from '../../../../battle'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
-import { at } from '../../stock'
+import type { Site } from '../../site'
+import { at, groundAt } from '../../stock'
 import {
   as,
   ball,
   blend,
   cut,
+  GOLD,
   icicles,
   jit,
   lathe,
@@ -37,6 +39,14 @@ export function close(b: Bag, draw: () => void) {
   const k = only.room(2)
   only.raw[k] = from
   only.raw[k + 1] = b.idx.length
+}
+
+/** Draws many small round things with fewer sides. */
+export function coarse(b: Bag, by: number, draw: () => void) {
+  const { fine } = b
+  b.fine = fine * by
+  draw()
+  b.fine = fine
 }
 
 /** What stands in for them farther off. */
@@ -119,10 +129,10 @@ export function crag(b: Bag, far: boolean, blk: Block, look: CragLook) {
   } = look
   at(b, blk, 0)
   const wide = blk.r || (blk.hx + blk.hz) / 2
-  const nu = far ? 20 : cut(b, Math.min(110, 30 + wide * 11), 20)
+  const nu = far ? 24 : cut(b, Math.min(150, 40 + wide * 16), 24)
   const foot = footOf(blk)
   const high = Math.max(blk.y1, blk.y2 ?? 0) - foot
-  const nv = far ? 2 : cut(b, Math.min(12, 3 + high * 2), 2)
+  const nv = far ? 3 : cut(b, Math.min(26, 5 + high * 6), 4)
   as(b, kind, () =>
     skin(
       b,
@@ -466,9 +476,9 @@ export function crate(
       }
   })
   if (!full || far) return
-  close(b, () =>
+  const heap = () =>
     as(b, KIND.peel, () => {
-      const r = 0.13
+      const r = Math.max(0.13, Math.min(0.22, Math.min(w, d) / 13))
       const nx = Math.max(1, Math.floor(w / (r * 2.05)))
       const nz = Math.max(1, Math.floor(d / (r * 2.05)))
       for (let i = 0; i < nx; i++)
@@ -478,10 +488,10 @@ export function crate(
             ((k + 0.5) / nz - 0.5) * d * 0.9,
           )
           const c = blend('#ff8a1c', '#ffae3a', hash(seed + i * 5 + k))
-          ball(b, c, ax, y + h + 0.03 * jit(i + k * 3), az, r, r, 9, 6)
+          ball(b, c, ax, y + h + r * 0.24 * jit(i + k * 3), az, r, r, 9, 6)
         }
-    }),
-  )
+    })
+  close(b, () => coarse(b, 0.42, heap))
   instead(b, () =>
     b.box('#ff9a28', x, y + h + 0.04, z, w * 0.9, 0.12, d * 0.9, turn),
   )
@@ -521,6 +531,145 @@ export function star(
       const a = (i / 5) * PI * 2 + PI / 2
       const [u, h] = [x + Math.cos(a) * r, y + r + Math.sin(a) * r]
       b.tube(color, x, y + r, z, r * 0.34, u, h, z, 0.01, 5)
+    }
+  })
+}
+
+/** Two ruts that wheels have pressed into the snow, `wide` metres apart. */
+export function ruts(
+  site: Site,
+  i: number,
+  path: readonly [x: number, z: number][],
+  color: string,
+  wide = 1.5,
+) {
+  const room = site.def.rooms[i]
+  // A smooth line through all of the points.
+  const line: [number, number][] = []
+  for (let k = 0; k + 1 < path.length; k++) {
+    const p = [k - 1, k, k + 1, k + 2].map(
+      (q) => path[Math.max(0, Math.min(path.length - 1, q))],
+    )
+    for (let j = 0; j < 9; j++) {
+      const u = j / 9
+      const at = (n: 0 | 1) =>
+        0.5 *
+        (2 * p[1][n] +
+          (p[2][n] - p[0][n]) * u +
+          (2 * p[0][n] - 5 * p[1][n] + 4 * p[2][n] - p[3][n]) * u * u +
+          (3 * p[1][n] - p[0][n] - 3 * p[2][n] + p[3][n]) * u ** 3)
+      line.push([at(0), at(1)])
+    }
+  }
+  site.both(i, (b, far) => {
+    if (far) return
+    for (const s of [-1, 1])
+      as(b, KIND.snow, () =>
+        skin(
+          b,
+          line.length - 1,
+          2,
+          (u, v) => {
+            const k = Math.round(u * (line.length - 1))
+            const [x, z] = line[k]
+            const [p, q] = [
+              line[Math.max(0, k - 1)],
+              line[Math.min(line.length - 1, k + 1)],
+            ]
+            const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+            const out = (s * wide) / 2 + (v - 0.5) * 0.3
+            const px = room.x + x - ((q[1] - p[1]) / l) * out
+            const pz = room.z + z + ((q[0] - p[0]) / l) * out
+            return [px, groundAt(room, px, pz) + 0.014, pz]
+          },
+          color,
+          { flip: true },
+        ),
+      )
+  })
+}
+
+/** What throws karts up: stones round a hot spring, or a net on a ring. */
+export function drawSpring(b: Bag, far: boolean, p: Spring) {
+  b.place(p.x, p.y, p.z)
+  if (p.look === 'geyser') {
+    const n = far ? 9 : 17
+    as(b, KIND.gloss, () => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * PI * 2
+        const r = 0.2 + 0.12 * hash(i * 3)
+        b.lump(
+          ['#8f95a6', '#b9bfcc', '#767c90'][i % 3],
+          Math.sin(a) * p.r * 1.02,
+          0.05,
+          Math.cos(a) * p.r * 1.02,
+          r * 1.3,
+          r * 0.62,
+          r,
+          i,
+          far ? 0 : 1,
+        )
+      }
+      // The ring that minerals left: white, gold and turquoise.
+      for (const [r, y, c] of [
+        [1, 0.05, '#e9e2cc'],
+        [0.86, 0.045, '#ffc65c'],
+        [0.74, 0.05, '#5fd3cf'],
+        [0.56, 0.055, '#1f8fc4'],
+        [0.3, 0.06, '#0d3f7a'],
+      ] as const)
+        lathe(
+          b,
+          c,
+          0,
+          0,
+          0,
+          [
+            [p.r * r, y - 0.06],
+            [p.r * r, y],
+            [0, y],
+          ],
+          far ? 12 : 40,
+        )
+    })
+    return
+  }
+  as(b, KIND.gloss, () => {
+    ring(b, '#fffaf2', 0, 0.34, 0, p.r, 0.12, false, far ? 18 : 48)
+    ring(b, GOLD, 0, 0.42, 0, p.r, 0.05, false, far ? 18 : 48)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * PI * 2
+      const [x, z] = [Math.sin(a) * p.r, Math.cos(a) * p.r]
+      b.tube(
+        i % 2 ? '#ff5fa8' : '#36c9c6',
+        x,
+        -0.05,
+        z,
+        0.1,
+        x,
+        0.36,
+        z,
+        0.08,
+        8,
+      )
+    }
+  })
+  lit(b, 1, () => {
+    const n = far ? 10 : 28
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * PI * 2
+      const c = i % 2 ? '#ffd24a' : '#ff5fa8'
+      ball(
+        b,
+        c,
+        Math.sin(a) * (p.r + 0.12),
+        0.34,
+        Math.cos(a) * (p.r + 0.12),
+        0.07,
+        0.07,
+        7,
+        5,
+      )
     }
   })
 }

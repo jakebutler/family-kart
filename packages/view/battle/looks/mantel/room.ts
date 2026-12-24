@@ -96,10 +96,13 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
     yaw: number,
     draw: (b: Bag, far: boolean) => void,
     more = 0,
+    away = Math.max(14, Math.abs(z) - s.r),
   ) => {
     bagsAt(plot, s, x).forEach((b, i) => {
       const from = b.corners
       b.place(x, y, z, yaw)
+      // Nobody ever comes closer to it than the glass.
+      b.away = away
       draw(b, i === 1)
       bathe(b, from, (p, q, r) => glow(p, q, r) + more)
       b.home()
@@ -486,6 +489,7 @@ type Put = (
   yaw: number,
   draw: (b: Bag, far: boolean) => void,
   more?: number,
+  away?: number,
 ) => void
 
 function cone(

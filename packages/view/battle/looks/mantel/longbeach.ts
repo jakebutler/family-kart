@@ -29,7 +29,16 @@ import {
   type V3,
 } from './kit'
 import { bender, onRim, spotFor } from './rim'
-import { close, deck, facing, instead, star, tiltOf, topOf } from './stuff'
+import {
+  close,
+  coarse,
+  deck,
+  facing,
+  instead,
+  star,
+  tiltOf,
+  topOf,
+} from './stuff'
 
 const PI = Math.PI
 const PINK = '#ff7fb6'
@@ -286,8 +295,10 @@ export const LONGBEACH: Record<
     if (far) return
     // Rope, starfish and what the tide left.
     as(b, KIND.gloss, () => {
-      for (let i = 0; i < 3; i++)
-        ring(b, '#e9d9b0', 0, 1.25 + i * 0.085, 0, r * 1.05, 0.05, false, 16)
+      coarse(b, 0.5, () => {
+        for (let i = 0; i < 3; i++)
+          ring(b, '#e9d9b0', 0, 1.25 + i * 0.085, 0, r * 1.05, 0.05, false, 12)
+      })
       const a = blk.x * 3 + blk.z
       for (let q = 0; q < 5; q++) {
         const e = (q / 5) * PI * 2
@@ -498,19 +509,21 @@ export const LONGBEACH: Record<
     const k = (blk.y1 + 1.2) / 11
     b.stamp(PLANTS.palm, { size: k, turn: hash(seed) * 6 })
     // Wound with lights from the sand to the crown.
-    const n = far ? 26 : 90
+    const n = far ? 26 : 72
     const line = Array.from({ length: n + 1 }, (_, i): V3 => {
       const u = i / n
       const a = u * PI * 2 * 11
       const r = mix(0.42, 0.26, u) * k * 1.12 + 0.06
       return [Math.cos(a) * r, 0.2 + u * 9.2 * k, Math.sin(a) * r]
     })
-    string(
-      b,
-      line,
-      far ? 0.6 : 0.27,
-      0.085,
-      hash(seed) > 0.5 ? ['#ff5fa8', '#ffd24a'] : ['#36d6d0', '#ffffff'],
+    coarse(b, 0.5, () =>
+      string(
+        b,
+        line,
+        far ? 0.6 : 0.3,
+        0.09,
+        hash(seed) > 0.5 ? ['#ff5fa8', '#ffd24a'] : ['#36d6d0', '#ffffff'],
+      ),
     )
     snowPad(b, 0, -0.05, 0, 1, 1, 0.24, seed, 2)
     if (!far) close(b, () => bow(b, '#e8325a', 0, 1.6, 0.44 * k + 0.2, 0.34))

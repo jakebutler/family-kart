@@ -40,11 +40,18 @@ const LOGS = '#8a5a36'
 
 /** Grey rock in beds, with snow on whatever sticks out. */
 const cliffHue = (seed: number) => (u: number, v: number) => {
-  const n = noise2(u * 26 + seed, v * 7)
-  const bed = Math.floor(v * 6 + n * 1.4)
-  return n > 0.66 && v > 0.1
-    ? '#e6eefc'
-    : blend(STONE[(bed + 40) % 4], STONE[1], noise2(u * 9, v * 9 + seed))
+  // Beds of stone, and snow that stays on whatever sticks out.
+  const n = noise2(u * 24 + seed, v * 6)
+  const bed = v * 5 + noise2(u * 7 + seed, v * 2) * 2.4
+  const k = Math.floor(bed)
+  const line = smooth(0.12, 0, Math.abs((bed % 1) - 0.5) - 0.36)
+  const rock = blend(
+    STONE[(k + 40) % 4],
+    blend(STONE[1], '#3a3c52', 0.5 * line),
+    0.35 + 0.5 * noise2(u * 15, v * 9 + seed),
+  )
+  const snow = smooth(0.62, 0.8, n + 0.12 * Math.sin(bed * PI * 2))
+  return blend(rock, '#eaf1fd', snow * smooth(0.02, 0.16, v))
 }
 
 /** Log cabin: `w` along x, `d` along z, its door towards +z. */

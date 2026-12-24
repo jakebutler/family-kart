@@ -22,7 +22,7 @@ import {
   type V3,
 } from './kit'
 import { BASE } from './shelf'
-import { close, instead } from './stuff'
+import { close, coarse, instead } from './stuff'
 
 const PI = Math.PI
 
@@ -96,7 +96,8 @@ export function drawStand(site: Site, i: number) {
   const r = room.r
   site.both(i, (b, far) => {
     b.place(room.x, room.y, room.z)
-    const n = far ? 40 : 128
+    b.away = 9
+    const n = far ? 40 : 112
     const turned = (
       line: readonly (readonly [number, number])[],
       hue: string | ((u: number, v: number) => string),
@@ -106,7 +107,7 @@ export function drawStand(site: Site, i: number) {
         skin(
           b,
           n,
-          far ? line.length - 1 : (line.length - 1) * 4,
+          far ? line.length - 1 : (line.length - 1) * 3,
           (u, v) => {
             const f = Math.min(line.length - 1.001, v * (line.length - 1))
             const k = Math.floor(f)
@@ -180,7 +181,7 @@ export function drawStand(site: Site, i: number) {
     )
     if (!far)
       as(b, KIND.gloss, () => {
-        const beads = Math.round((r + 5) * 3.2)
+        const beads = Math.round((r + 5) * 2.4)
         for (let k = 0; k < beads; k++) {
           const a = (k / beads) * PI * 2
           const d = r + 3.4
@@ -190,8 +191,8 @@ export function drawStand(site: Site, i: number) {
             Math.sin(a) * d,
             -0.95,
             Math.cos(a) * d,
-            0.36,
-            0.36,
+            0.46,
+            0.4,
             7,
             5,
           )
@@ -328,10 +329,12 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
     garland(b, line(0.42, 0, n), 0.62, i * 17, { berries, step })
   if (far) ivy(14, 0.7, false)
   else {
-    close(b, () => ivy(30, 0.24, true))
+    close(b, () => coarse(b, 0.55, () => ivy(30, 0.27, true)))
     instead(b, () => ivy(14, 0.6, false))
   }
   const pale = blend(p.color, '#ffffff', 0.35)
+  const { fine } = b
+  b.fine = fine * 0.6
   const bulbs = far ? 13 : 27
   for (let k = 0; k < bulbs; k++) {
     const [x, y] = at((k + 0.5) / bulbs, 0.42 + 0.16 * Math.sin(k * 2.4))
@@ -387,6 +390,7 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
       ),
     )
   })
+  b.fine = fine
   for (const s of far ? [1] : [-1, 1]) {
     b.place(p.x, p.y, p.z, s > 0 ? p.yaw : p.yaw + PI)
     bow(b, tone(p.color, -0.18), 0, spring + r + 0.5, 0.5, 0.75)

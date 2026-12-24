@@ -19,7 +19,6 @@ import {
   skin,
   smooth,
   snowPad,
-  string,
   tone,
   type V3,
 } from './kit'
@@ -1195,4 +1194,3 @@ export function toysOf(
   })
   return list
 }
-void string
