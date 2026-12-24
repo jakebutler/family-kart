@@ -187,10 +187,10 @@ describe('Grand Prix Cup', () => {
       },
     ])
     expect(awards.map((a) => a.title)).toEqual([
-      'Sky captain',
-      'Happy camper',
-      'Coin collector',
-      'Sharpshooter',
+      'Allergic to roads',
+      'Best smile',
+      'Pocket money',
+      'Not sorry at all',
     ])
     expect(awards[2].detail).toBe('Picked up 80 coins')
   })

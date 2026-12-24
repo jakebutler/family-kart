@@ -1,6 +1,7 @@
 import { crew, pilot } from '../../packages/contracts/crew'
 import { drivers } from '../../packages/contracts/drivers'
 import { lookOf } from '../../packages/contracts/crew'
+import { drawsSlowly } from '../../packages/view/chip'
 
 let painted = ''
 
@@ -12,12 +13,18 @@ export function paintGrid() {
     const name = document.getElementById('seatname' + i)
     if (name) name.textContent = pilot(i).name
   })
-  void photos()
+  if (open) void photos()
   return true
 }
 
-/** Photos for the grid first, then for the menus. */
-async function photos() {
+let open = false
+/**
+ * Photos of the grid first, then those for the menus. Call it once nobody
+ * waits for the page any more. Until then faces are drawn.
+ */
+export async function photos() {
+  open = true
+  if (drawsSlowly()) return
   const { takePhotos } = await import('../../packages/view/cast/studio')
   takePhotos([...crew, ...drivers.map((_, i) => lookOf(i))])
 }
