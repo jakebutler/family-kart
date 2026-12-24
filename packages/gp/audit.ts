@@ -755,6 +755,9 @@ const NEWS: ReadonlySet<GpEventKind> = new Set<GpEventKind>([
   'bumper',
   'kick',
   'goal',
+  'debris',
+  'shrink',
+  'grow',
 ])
 
 const BIN = 10
