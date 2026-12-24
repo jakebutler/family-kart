@@ -1,55 +1,26 @@
+import { PLANTS } from '../../foliage'
 import { type Bag, hash, ink, KIND } from '../../mesh'
-import { pipe } from '../../shapes'
+import { shrub } from '../../plants'
+import { ball, pipe } from '../../shapes'
 import { MOSS } from './ground'
 
-/** Dark at the foot, light at the tip. */
+/** The shade between the leaves, and those in the sun. */
 const FIRS = [
-  ['#1f5a44', '#2a7350', '#3f9460'],
-  ['#1d5e52', '#26785f', '#3a9a72'],
-  ['#356336', '#457c3e', '#69a04c'],
-  ['#234f3e', '#2f6a4a', '#4c8a56'],
+  ['#17503c', '#5fae6e'],
+  ['#164f46', '#58b28a'],
+  ['#2b5a2d', '#8dbb5a'],
+  ['#1c4635', '#68a56a'],
 ]
 const FALL = [
-  ['#c9502a', '#ee7d33', '#ffa24a'],
-  ['#d18f22', '#f2b832', '#ffd75a'],
-  ['#b23a2c', '#db5236', '#f58550'],
+  ['#b5431f', '#ffa24a'],
+  ['#c07f18', '#ffdc62'],
+  ['#9f2f22', '#fb8a55'],
 ]
-const BIRCH = ['#e2a92c', '#f7cd48', '#ffe27a']
-
-/** One skirt of branches: long tips that hang, short ones between them. */
-function skirt(
-  b: Bag,
-  low: string,
-  high: string,
-  y: number,
-  r: number,
-  h: number,
-  points: number,
-  turn: number,
-  droop: number,
-) {
-  const [dark, light] = [ink(low), ink(high)]
-  const sway = b.sway
-  const top = b.vert(0, y + h, 0, light, 1.05)
-  const ring: number[] = []
-  for (let i = 0; i < points * 2; i++) {
-    const a = turn + (i / (points * 2)) * Math.PI * 2
-    const tip = i % 2 === 0
-    const out = r * (tip ? 0.92 + 0.16 * hash(turn + i) : 0.6)
-    b.sway = sway * (tip ? 1.2 : 0.6)
-    ring.push(
-      b.vert(
-        Math.cos(a) * out,
-        y - (tip ? droop : -droop * 0.4),
-        Math.sin(a) * out,
-        tip ? light : dark,
-        tip ? 0.92 : 0.55,
-      ),
-    )
-  }
-  b.sway = sway
-  ring.forEach((v, i) => b.tri(top, ring[(i + 1) % ring.length], v))
-}
+const SHRUBS = [
+  ['#2f6b34', '#83c257'],
+  ['#3f7a30', '#a0d163'],
+  ['#8a3d2b', '#e8854f'],
+]
 
 /** A fir. `fine` 2 is for the roadside, 1 for the woods, 0 for far hills. */
 export function spruce(
@@ -57,93 +28,15 @@ export function spruce(
   tall: number,
   wide: number,
   tone: number,
-  fine: 0 | 1 | 2,
+  _fine: 0 | 1 | 2,
   seed: number,
 ) {
-  const c = FIRS[tone % FIRS.length]
-  if (fine) {
-    b.kind = KIND.wood
-    b.tube(
-      '#6b4a36',
-      0,
-      -1,
-      0,
-      tall * 0.026,
-      0,
-      tall * 0.3,
-      0,
-      tall * 0.02,
-      fine > 1 ? 6 : 4,
-      false,
-    )
-  }
-  b.kind = KIND.leaf
-  const tiers = [2, 3, 5][fine]
-  const points = [4, 4, 6][fine]
-  for (let i = 0; i < tiers; i++) {
-    const u = i / tiers
-    b.sway = 0.05 + u * 0.16
-    const h = tall * ([0.56, 0.44, 0.33][fine] - u * 0.1)
-    const y = tall * (0.16 + u * 0.8)
-    skirt(
-      b,
-      c[u < 0.55 ? 0 : 1],
-      c[u < 0.3 ? 1 : 2],
-      Math.min(y, tall - h),
-      wide * (1 - u * 0.8) * (0.93 + 0.14 * hash(seed + i)),
-      h,
-      points,
-      seed * 3 + i * 1.1,
-      tall * 0.022,
-    )
-  }
-  b.sway = 0
-  b.kind = KIND.plain
-}
-
-/** A trunk with ribs and roots, mossy on one side. Gives back its width. */
-function trunk(
-  b: Bag,
-  tall: number,
-  r: number,
-  far: boolean,
-  seed: number,
-  tones: readonly [string, string],
-) {
-  const sides = far ? 6 : 12
-  const rows = far
-    ? [
-        [-1.2, 1.6],
-        [tall * 0.8, 0.5],
-      ]
-    : [
-        [-1.2, 1.75],
-        [0.5, 1.36],
-        [2.4, 1.05],
-        [tall * 0.32, 0.88],
-        [tall * 0.8, 0.44],
-      ]
-  b.kind = KIND.wood
-  const [bark, rib] = tones.map((t) => ink(t))
-  const moss = ink(MOSS[Math.floor(hash(seed) * 4)])
-  const grid = rows.map(([y, w], j) =>
-    Array.from({ length: sides + 1 }, (_, i) => {
-      const k = i % sides
-      const a = (k / sides) * Math.PI * 2 + seed
-      const out = k % 2 ? 0.86 : 1.06
-      const green = !far && j < 3 && (k + Math.floor(seed)) % sides < 4
-      return b.vert(
-        Math.cos(a) * r * w * out,
-        y,
-        Math.sin(a) * r * w * out,
-        green ? moss : k % 2 ? bark : rib,
-        (j ? 1 : 0.6) * (k % 2 ? 0.78 : 1.06),
-      )
-    }),
-  )
-  for (let j = 0; j + 1 < grid.length; j++)
-    for (let i = 0; i < sides; i++)
-      b.quad(grid[j][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j + 1][i])
+  const r = wide / 2.6
+  b.stamp(PLANTS.fir, {
+    turn: seed,
+    size: [r, tall / 10, r],
+    hues: FIRS[tone % FIRS.length],
+  })
 }
 
 /** An old giant: bare below, with drooping branches high up. */
@@ -154,47 +47,31 @@ export function giant(
   far: boolean,
   seed: number,
 ) {
-  trunk(b, tall, r, far, seed, ['#7c4a34', '#ab6b49'])
-  if (!far) {
-    b.kind = KIND.wood
-    // Dead stubs, and one mossy limb.
-    for (let i = 0; i < 6; i++) {
-      const a = seed * 5 + i * 2.4
-      const y = 5 + i * tall * 0.045
-      const len = 0.9 + hash(seed + i) * 1.6
-      b.tube(
-        i % 3 ? '#8d6a52' : '#6d8a48',
-        Math.cos(a) * r * 0.8,
-        y,
-        Math.sin(a) * r * 0.8,
-        0.13,
-        Math.cos(a) * (r + len),
-        y + 0.5 - hash(i) * 0.7,
-        Math.sin(a) * (r + len),
-        0.05,
-        4,
-      )
-    }
-  }
-  b.kind = KIND.leaf
-  const c = FIRS[seed % 2 > 1 ? 0 : 1]
-  const tiers = far ? 3 : 6
-  for (let i = 0; i < tiers; i++) {
-    const u = i / tiers
-    b.sway = 0.06 + u * 0.08
-    skirt(
-      b,
-      c[u < 0.5 ? 0 : 1],
-      c[u < 0.4 ? 1 : 2],
-      tall * (0.4 + u * 0.52),
-      r * (4.7 - u * 3.1) * (0.9 + 0.2 * hash(seed + i)),
-      tall * (far ? 0.24 : 0.17),
-      far ? 4 : 7,
-      seed + i * 0.9,
-      tall * 0.03,
+  b.stamp(PLANTS.redwood, {
+    turn: seed,
+    size: [r, tall / 26, r],
+    hues: [...FIRS[Math.floor(seed) % 2], '#a2603f'],
+  })
+  if (far) return
+  b.kind = KIND.bark
+  // Dead stubs, and one mossy limb.
+  for (let i = 0; i < 6; i++) {
+    const a = seed * 5 + i * 2.4
+    const y = 5 + i * tall * 0.045
+    const len = 0.9 + hash(seed + i) * 1.6
+    b.tube(
+      i % 3 ? '#8d6a52' : '#6d8a48',
+      Math.cos(a) * r * 0.8,
+      y,
+      Math.sin(a) * r * 0.8,
+      0.13,
+      Math.cos(a) * (r + len),
+      y + 0.5 - hash(i) * 0.7,
+      Math.sin(a) * (r + len),
+      0.05,
+      4,
     )
   }
-  b.sway = 0
   b.kind = KIND.plain
 }
 
@@ -203,122 +80,21 @@ export function maple(
   b: Bag,
   tall: number,
   tone: number,
-  fine: 0 | 1 | 2,
+  _fine: 0 | 1 | 2,
   seed: number,
 ) {
-  const c = FALL[tone % FALL.length]
-  const r = tall * 0.3
-  b.kind = KIND.wood
-  b.tube(
-    '#6f5140',
-    0,
-    -1,
-    0,
-    tall * 0.045,
-    0,
-    tall * 0.5,
-    0,
-    tall * 0.026,
-    [3, 4, 6][fine],
-    false,
-  )
-  if (fine > 1)
-    for (let i = 0; i < 3; i++) {
-      const a = seed + i * 2.1
-      b.tube(
-        '#6f5140',
-        0,
-        tall * (0.26 + i * 0.05),
-        0,
-        tall * 0.022,
-        Math.cos(a) * r * 0.75,
-        tall * 0.62,
-        Math.sin(a) * r * 0.75,
-        tall * 0.012,
-        4,
-        false,
-      )
-    }
-  b.kind = KIND.leaf
-  b.sway = 0.11
-  const lobes = [1, 3, 7][fine]
-  for (let i = 0; i < lobes; i++) {
-    const a = seed + i * 2.399
-    const off = i ? r * (0.6 + 0.3 * hash(seed + i * 7)) : 0
-    const size = i ? 0.55 + 0.16 * hash(seed + i * 3) : fine ? 0.85 : 1.15
-    b.lump(
-      c[i % 2 ? 1 : 0],
-      Math.cos(a) * off,
-      tall * (0.68 + (i ? 0.26 * (hash(seed + i) - 0.45) : 0.02)),
-      Math.sin(a) * off,
-      r * size,
-      r * size * 0.82,
-      r * size,
-      seed + i * 5,
-      0,
-      c[i % 3 ? 2 : 1],
-    )
-  }
-  b.sway = 0
-  b.kind = KIND.plain
+  const k = tall / 8
+  b.stamp(PLANTS.maple, {
+    turn: seed,
+    size: [k * 1.08, k, k * 1.08],
+    hues: FALL[tone % FALL.length],
+  })
 }
 
 /** White stems with small golden leaves. */
-export function birch(b: Bag, tall: number, fine: 0 | 1 | 2, seed: number) {
-  const stems = fine > 1 ? 3 : 1
-  for (let k = 0; k < stems; k++) {
-    const a = seed + k * 2.2
-    const lean = stems > 1 ? tall * 0.13 : 0
-    const h = tall * (1 - k * 0.14)
-    const [x, z] = [Math.cos(a) * lean, Math.sin(a) * lean]
-    b.kind = KIND.plain
-    b.tube(
-      '#ece6da',
-      x * 0.15,
-      -0.8,
-      z * 0.15,
-      // From afar a thin trunk is lost, and the crown would float.
-      fine > 1 ? 0.17 : 0.32,
-      x,
-      h * 0.86,
-      z,
-      fine > 1 ? 0.07 : 0.2,
-      [3, 4, 6][fine],
-      false,
-    )
-    if (fine > 1)
-      for (let i = 0; i < 4; i++) {
-        const u = 0.14 + i * 0.12
-        b.box(
-          '#4a4440',
-          x * (0.15 + 0.85 * u),
-          h * 0.86 * u,
-          z * (0.15 + 0.85 * u),
-          0.33,
-          0.07,
-          0.33,
-          { y: i },
-        )
-      }
-    b.kind = KIND.leaf
-    b.sway = 0.14
-    const lobes = fine > 1 ? 3 : 2
-    for (let i = 0; i < lobes; i++)
-      b.lump(
-        BIRCH[i % 2],
-        x + (hash(seed + i + k) - 0.5) * 0.8,
-        h * (0.56 + i * (fine > 1 ? 0.18 : 0.26)),
-        z + (hash(seed * 2 + i) - 0.5) * 0.8,
-        tall * (0.17 - i * 0.025),
-        tall * 0.15,
-        tall * (0.17 - i * 0.025),
-        seed + i,
-        0,
-        BIRCH[2],
-      )
-    b.sway = 0
-  }
-  b.kind = KIND.plain
+export function birch(b: Bag, tall: number, _fine: 0 | 1 | 2, seed: number) {
+  const k = tall / 9
+  b.stamp(PLANTS.birch, { turn: seed, size: [k * 1.15, k, k * 1.15] })
 }
 
 /** A stump of an old cut, with springboard notches and moss on top. */
@@ -526,75 +302,29 @@ export function mossRock(
 }
 
 /** Long fronds that arch from one root. */
-export function swordFern(b: Bag, size: number, seed: number, n = 7) {
-  b.kind = KIND.leaf
-  for (let i = 0; i < n; i++) {
-    const a = seed + (i / n) * Math.PI * 2
-    const [cx, sx] = [Math.cos(a), Math.sin(a)]
-    const c = ink(i % 2 ? '#57a743' : '#3f8c3a')
-    const w = size * 0.17
-    const len = size * (0.9 + 0.3 * hash(seed + i))
-    b.sway = 0
-    const root = b.vert(0, 0, 0, c, 0.45)
-    b.sway = 0.1
-    const l = b.vert(
-      cx * len * 0.55 - sx * w,
-      size * 0.62,
-      sx * len * 0.55 + cx * w,
-      c,
-      0.85,
-    )
-    const r = b.vert(
-      cx * len * 0.55 + sx * w,
-      size * 0.62,
-      sx * len * 0.55 - cx * w,
-      c,
-      0.85,
-    )
-    const tip = b.vert(cx * len * 1.15, size * 0.38, sx * len * 1.15, c, 1.2)
-    b.idx.push(root, l, r, root, r, l, l, tip, r, l, r, tip)
-  }
-  b.sway = 0
-  b.kind = KIND.plain
+export function swordFern(b: Bag, size: number, seed: number) {
+  b.stamp(PLANTS.fern, { turn: seed, size: size * 1.2 })
 }
 
 /** Round leaves, with berries now and then. */
 export function bush(b: Bag, size: number, seed: number, berry?: string) {
-  b.kind = KIND.leaf
-  b.sway = 0.07
-  const c = [
-    ['#3f7d3c', '#6aa84a'],
-    ['#4f8a3a', '#86bb52'],
-    ['#9a4a35', '#cf6d42'],
-  ][Math.floor(hash(seed * 3) * 3)]
-  for (let i = 0; i < 3; i++) {
-    const a = seed + i * 2.2
-    b.lump(
-      c[0],
-      Math.cos(a) * size * 0.45,
-      size * (0.4 + 0.12 * i),
-      Math.sin(a) * size * 0.45,
-      size * 0.62,
-      size * 0.52,
-      size * 0.62,
-      seed + i,
-      0,
-      c[1],
-    )
-  }
-  b.sway = 0
-  b.kind = KIND.plain
+  const [shade, sun] = SHRUBS[Math.floor(hash(seed * 3) * 3)]
+  shrub(b, size * 2.1, size * 1.15, seed, [shade, sun])
   if (berry)
-    for (let i = 0; i < 6; i++) {
-      const a = seed + i * 1.1
-      b.box(
+    for (let i = 0; i < 14; i++) {
+      const a = seed + i * 2.4
+      const up = 0.1 + 0.7 * hash(i + seed)
+      const out = size * 1.06 * Math.sqrt(1 - up * up)
+      ball(
+        b,
         berry,
-        Math.cos(a) * size * 0.85,
-        size * (0.45 + 0.3 * hash(i + seed)),
-        Math.sin(a) * size * 0.85,
-        0.12,
-        0.12,
-        0.12,
+        Math.cos(a) * out,
+        size * (0.48 + 0.62 * up),
+        Math.sin(a) * out,
+        0.055,
+        undefined,
+        5,
+        3,
       )
     }
 }
