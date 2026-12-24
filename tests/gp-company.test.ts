@@ -107,8 +107,11 @@ describe('the salmon', () => {
 })
 
 describe('steering help', () => {
-  /** Turned right round on an ordinary road: how far off is it after 2 s? */
-  function turned(help: boolean) {
+  /**
+   * Turned right round on an ordinary road, or with the nose against the wall
+   * and rolling back: how far off is it a little later?
+   */
+  function turned(help: boolean, wall = false) {
     const race = start('rally', [])
     race.gp!.assists![0] = help
     const drive = (steer: number) => {
@@ -119,17 +122,28 @@ describe('steering help', () => {
     }
     while (race.tick < 402) drive(0)
     const me = race.gp!.karts[0]
-    const road = () => track.samples[Math.round(me.wrapS / 2)].yaw
-    me.yaw = road() + 2.6
-    me.vx = me.vz = 0
-    for (let i = 0; i < 75; i++) drive(1)
-    const off = me.yaw - road()
+    const road = () => track.samples[Math.round(me.wrapS / 2)]
+    const at = road()
+    me.yaw = at.yaw + (wall ? -1.6 : 2.6)
+    me.vx = wall ? -3 * at.tx : 0
+    me.vz = wall ? -3 * at.tz : 0
+    if (wall) {
+      me.x = at.x + (at.leftW - 1) * at.nx
+      me.z = at.z + (at.leftW - 1) * at.nz
+    }
+    for (let i = 0; i < 75; i++) drive(wall ? -1 : 1)
+    const off = me.yaw - road().yaw
     return Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
   }
 
   it('turns back whoever faces the wrong way, and nobody without it', () => {
     expect(turned(true)).toBeLessThan(0.9)
     expect(turned(false)).toBeGreaterThan(0.9)
+  })
+
+  it('gets whoever rolls back along a wall away from it', () => {
+    expect(turned(true, true)).toBeLessThan(0.9)
+    expect(turned(false, true)).toBeGreaterThan(0.9)
   })
 })
 
