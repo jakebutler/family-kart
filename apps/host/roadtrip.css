@@ -140,7 +140,8 @@
   gap: 0.63em;
   margin: calc(0.9 * var(--s)) auto calc(0.4 * var(--s));
   padding: 0.5em 0.9em 0.42em;
-  font: 900 calc(1.5 * var(--s)) / 1.1 var(--type);
+  font: 900 calc(1.45 * var(--s)) / 1.1 var(--type);
+  white-space: nowrap;
   color: var(--cream);
   background: var(--pine);
   border-radius: var(--cut);

@@ -16,7 +16,7 @@ body.driving #room {
   visibility: hidden;
 }
 /* After a race the drivers meet there, beside the table. */
-:root:not(.replaying) body.party #room {
+:root:not(.replaying) body.party #game ~ #room {
   visibility: visible;
 }
 :root:not(.replaying) body.party #game > * {
@@ -29,6 +29,14 @@ body.party #shade {
 }
 body.party #shade .panel {
   width: calc(43 * var(--s));
+  padding-inline: calc(2.6 * var(--s));
+}
+/* One row under the big button. */
+body.party #options {
+  gap: calc(0.8 * var(--s));
+}
+body.party #options .btn.ghost {
+  font-size: calc(1.45 * var(--s));
 }
 #lobby {
   position: fixed;
