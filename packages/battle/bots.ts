@@ -37,6 +37,8 @@ const SKILL = {
     shield: 0,
     /** What it costs to pass close to others with empty hands. */
     shy: 0,
+    /** What it costs to come where the one that it hunts would see it. */
+    sneak: 0,
     /** How often it uses an item with nobody there to hit. */
     waste: 0.6,
     /** How often it lets a person get away. */
@@ -53,6 +55,7 @@ const SKILL = {
     see: 9,
     shield: 0.4,
     shy: 1,
+    sneak: 1.5,
     waste: 0.15,
     kind: 0.15,
   },
@@ -67,6 +70,7 @@ const SKILL = {
     see: 14,
     shield: 1,
     shy: 2.5,
+    sneak: 2.5,
     waste: 0,
     kind: 0,
   },
@@ -208,10 +212,24 @@ function plan(
   const gp = race.gp!
   const me = st.drivers[k.seat]
   const tick = race.tick
-  const { spare, eager, shy, kind } = SKILL[skill]
+  const { spare, eager, shy, kind, sneak } = SKILL[skill]
   const rnd = (n: number) => gpSample(race.seed, k.seat, tick * 13 + n)
   const start = near(nav, k.x, k.y, k.z, me.room, st.pattern)
   dangers(s, race, k, nav, b.extra, shy)
+  // Hunts round the corners rather than down the open, to turn up all at once.
+  const prey = gp.karts.find((o) => o.seat === b.foe)
+  if (sneak && k.item && prey && standing(race, prey.seat)) {
+    const { room } = st.drivers[prey.seat]
+    const y = prey.y + 0.9
+    for (let i = 0; i < nav.n; i++) {
+      if (nav.room[i] !== room) continue
+      const [x, z] = [nav.x[i], nav.z[i]]
+      const far = Math.hypot(x - prey.x, z - prey.z)
+      if (far < 8 || far > 24) continue
+      if (sight(s, room, prey.x, y, prey.z, x, nav.y[i] + 0.9, z, 0, true) >= 1)
+        b.extra[i] += sneak
+    }
+  }
   // To turn round costs time and speed: rather go on and round a corner.
   const [hx, hz] = [fwdX(k.yaw), fwdZ(k.yaw)]
   for (let i = 0; i < nav.n; i++) {

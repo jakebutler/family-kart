@@ -504,7 +504,11 @@ export function stepShells(s: Space, race: Race, pop: Pop) {
         }
       }
       burst(gp, p, tick)
-      if (p.target === PRANK && p.kind === 'peel') {
+      // On Family one's own shell only makes one slip, too.
+      const mild =
+        (p.target === PRANK && p.kind === 'peel') ||
+        (o.seat === p.owner && st.level === 'easy')
+      if (mild) {
         if (o.starTicks > 0 || popBubble(gp, o, tick)) break
         startSpin(gp, o, spinTicksFor(gp), tick)
         o.invulnTicks = Math.max(o.invulnTicks, 1.5 * HZ)

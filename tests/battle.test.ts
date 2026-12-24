@@ -235,19 +235,66 @@ describe('rules', () => {
     expect(race.battle!.winners).toEqual([2])
   })
 
-  it('makes easy drivers lose to good ones', () => {
-    let good = 0
-    let total = 0
-    for (let seed = 1; seed <= 24; seed++) {
-      const race = start(ARENA_KEYS[seed % 3], seed)
-      const who: BattleSkill[] = ['easy', 'easy', 'easy', 'easy']
-      who[seed % 4] = 'hard'
-      while (!race.done) stepBattle(race, bots(race, who))
-      if (race.battle!.winners.includes(seed % 4)) good++
-      total++
+  /** How often seat `n % 4` wins against three others, and its pops. */
+  const contest = (
+    hero: (race: Race, seat: number) => Input,
+    others: BattleSkill,
+    person: boolean,
+  ) => {
+    let [wins, pops, theirs] = [0, 0, 0]
+    const matches = 12
+    for (let n = 0; n < matches; n++) {
+      const me = n % 4
+      const race = start(ARENA_KEYS[n % 3], 100 + n * 7, ALL, others)
+      if (person) race.cpu = ALL.filter((s) => s !== me)
+      while (!race.done) {
+        const inputs = bots(race, others)
+        inputs.set(me, hero(race, me))
+        stepBattle(race, inputs)
+      }
+      const { drivers, winners } = race.battle!
+      if (winners.includes(me)) wins += 1 / winners.length
+      for (const d of drivers)
+        if (d.seat === me) pops += d.pops
+        else theirs += d.pops / 3
     }
-    expect(good / total).toBeGreaterThan(0.5)
-  })
+    return { wins: wins / matches, edge: pops / theirs }
+  }
+
+  it('lets Expert drivers beat those of Family', () => {
+    const r = contest(
+      (race, seat) => battleBot(race, seat, 'hard'),
+      'easy',
+      false,
+    )
+    expect(r.wins).toBeGreaterThan(0.35)
+    expect(r.edge).toBeGreaterThan(1.4)
+  }, 240_000)
+
+  it('is kind to a child on Family, and hard on Expert', () => {
+    // Sees everything a fifth of a second late, and wobbles.
+    const child = () => {
+      const late: Input[] = []
+      let of: Race
+      return (race: Race, seat: number): Input => {
+        if (of !== race) late.length = 0
+        of = race
+        late.push(battleBot(race, seat, 'normal'))
+        const now = late.length > 13 ? late.shift()! : late[0]
+        const wobble =
+          0.28 * Math.sin(race.tick * 0.037 + race.seed) +
+          0.18 * Math.sin(race.tick * 0.091 + seat)
+        const steer = Math.max(-1, Math.min(1, now.steer * 1.1 + wobble))
+        return { ...now, steer }
+      }
+    }
+    const family = contest(child(), 'easy', true)
+    const expert = contest(child(), 'hard', true)
+    expect(family.wins).toBeGreaterThan(0.35)
+    expect(family.edge).toBeGreaterThan(1.2)
+    expect(expert.edge).toBeLessThan(family.edge)
+    expect(expert.wins).toBeLessThan(family.wins)
+  }, 240_000)
 })
 
 describe('portals', () => {

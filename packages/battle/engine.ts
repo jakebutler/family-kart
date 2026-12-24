@@ -540,7 +540,8 @@ function stepCat(s: Space, race: Race) {
         const ax = w.x - w.holeX
         const az = w.z - w.holeZ
         const far = Math.hypot(ax, az) || 1
-        const costs = st.level === 'hard' || st.sudden >= 0
+        const costs =
+          st.level === 'hard' || (st.sudden >= 0 && st.level !== 'easy')
         if (costs) pop(race, k.seat, -1, 'paw')
         k.vx = (ax / far) * 9 + (dx / w.r) * 5
         k.vz = (az / far) * 9 + (dz / w.r) * 5
