@@ -307,7 +307,7 @@ const goal = (g: GpGoal) =>
   })
 
 function playGoal(o: T.Object3D, f: Frame, i: number) {
-  const since = f.scored?.(i) ?? Infinity
+  const since = min(99, f.scored?.(i) ?? 99)
   const u = clamp(1 - since / 1.6)
   const net = get(o, 'net')
   net.rotation.x =
@@ -449,7 +449,7 @@ export function swing(b: number) {
 }
 
 function playBatter(o: T.Object3D, f: Frame, m: { a: number }) {
-  const b = f.boarded?.(0) ?? Infinity
+  const b = min(99, f.boarded?.(0) ?? 99)
   const to = swing(b)
   m.a = b < 1.95 ? toward(m.a, to, 40 * max(f.dt, 0.004)) : to
   const body = get(o, 'body')
@@ -661,7 +661,7 @@ const homer = model(1, (root) => {
 })
 
 function playHomer(o: T.Object3D, f: Frame) {
-  const b = f.boarded?.(0) ?? Infinity
+  const b = min(99, f.boarded?.(0) ?? 99)
   for (let k = 0; k < 8; k++) {
     const g = get(o, `l${k}`)
     const on = b > 0.5 && b < 5.4

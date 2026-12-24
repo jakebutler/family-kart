@@ -372,7 +372,7 @@ const BLOCKS: GpBlock[] = [
 function boxes(): GpBoxRow[] {
   return [
     { id: 0, s: 50, lanes: [-7, -2.4, 2.4, 7] },
-    { id: 9, s: 136, lanes: [3.6, 8] },
+    { id: 9, s: 136, lanes: [2.6, 6, 9.4] },
     { id: 1, s: 206, lanes: [-4.6, 0, 4.6] },
     { id: 2, s: 352, lanes: [-6, -2, 2, 6] },
     { id: 3, s: 490, lanes: [-9, -3, 3, 9] },
@@ -695,7 +695,7 @@ const CREEK_LIFE: GpHazardPlan[] = [
     up: 0.4,
     side: 1,
     speed: 16,
-    every: 6,
+    every: 6.6,
     warn: 2.4,
   },
   {
@@ -759,7 +759,7 @@ const LAWN_LIFE: GpHazardPlan[] = [
     lanes: [-5, 4, 0, -8, 8],
     r: 1.7,
     up: 26,
-    every: 3.8,
+    every: 4.3,
     warn: 1.9,
     run: 1.3,
     fx: 'slow',
