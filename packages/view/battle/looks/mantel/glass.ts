@@ -38,7 +38,7 @@ vec3 shown(vec3 c) {
 const GLASS = `
 ${HEAD}
 uniform vec4 uGlobe;
-uniform float uFoot, uDark, uShake;
+uniform float uFoot, uDark, uStir, uSpin;
 uniform vec3 uTint;
 float die(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 /** Needles of ice that branch, by where they grow. */
@@ -320,7 +320,6 @@ export function buildGlass(site: Site): ArenaExtras {
       uGlobe: { value: new T.Vector4(d.x, d.y, d.z, d.r) },
       uFoot: { value: room.y },
       uDark: { value: 0 },
-      uShake: { value: 0 },
       uFall: { value: hash(i) * 40 },
       uSpin: { value: 0 },
       uStir: { value: 0 },
