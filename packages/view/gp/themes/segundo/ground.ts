@@ -189,8 +189,17 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
     glow: 0,
     worn: 0.5,
     kind: KIND.rubber,
-    paint: (p, u) =>
-      Math.abs(u) > 0.86 ? '#6d7886' : every(p, 2) ? '#2f353f' : '#383f4a',
+    // A belt of slats, with arrows that say where bags are to go.
+    paint: (p, u, k) =>
+      k === 0 || k === 4
+        ? every(p, 2)
+          ? '#7d8a99'
+          : '#5b6675'
+        : (p.s + Math.abs(u) * 6) % 8 < 2
+          ? '#1fb4dc'
+          : every(p, 2)
+            ? '#1f252e'
+            : '#3a4350',
     shoulder: (p) => (every(p, 4) ? C.yellow : BLACK),
   }
   const claim: Look = {

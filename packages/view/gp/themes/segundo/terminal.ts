@@ -9,6 +9,7 @@ import { between, C, type Corner, loft } from './draw'
 import { FIELD } from './ground'
 import { luggage } from './luggage'
 import { FLEET, parked } from './planes'
+import { guard, halfway, IN, OUT, screens } from './scanner'
 import { otto, sticker } from './things'
 
 const TAU = Math.PI * 2
@@ -153,9 +154,9 @@ function scan(n: number) {
 }
 
 function* xray(stage: Stage) {
-  const s0 = S.hall + 3
-  const s1 = S.xray - 1
-  const half = (s: number) => between(stage, s).rightW + 1
+  const s0 = IN
+  const s1 = OUT
+  const half = (s: number) => halfway(stage, s)
   const top = 5.1
   const inside = (s: number): Corner[] => {
     const w = half(s)
@@ -178,7 +179,7 @@ function* xray(stage: Stage) {
     1,
     inside,
     (i, k) => {
-      const lit = k % 4 === 3
+      const lit = k % 6 === 1
       if (lit) return { color: '#35c8ff', glow: 1 }
       return {
         color: i === 0 || i === 12 ? '#0d1626' : '#0a111e',
@@ -209,9 +210,12 @@ function* xray(stage: Stage) {
     kind: KIND.gloss,
   }))
   // Every second ring lights the road below it.
-  for (let s = s0 + 3.5; s < s1; s += 8)
-    stage.lamp(between(stage, s), '#22c8ff', 11, 3.4, 3.6)
+  for (let s = s0 + 1.5; s < s1; s += 6)
+    stage.lamp(between(stage, s), '#22c8ff', 9, 2.6, 3.6)
   yield 'tunnel'
+  yield* screens(stage)
+  guard(stage)
+  yield 'guard'
   for (const [s, front] of [
     [s0, true],
     [s1, false],
