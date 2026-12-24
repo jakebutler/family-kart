@@ -686,6 +686,7 @@ function hashTrack(track: GpTrack) {
   if (track.crates?.length) hashAll(track.crates)
   if (track.balls?.length) hashAll(track.balls)
   if (track.goals?.length) hashAll(track.goals)
+  if (track.small?.length) hashAll(track.small)
   return hashDigest()
 }
 
@@ -911,6 +912,7 @@ export function compileTrack(course: GpCourse): GpTrack {
   if (course.crates?.length) track.crates = course.crates
   if (course.balls?.length) track.balls = course.balls
   if (course.goals?.length) track.goals = course.goals
+  if (course.small?.length) track.small = course.small
   track.hash = hashTrack(track)
   return track
 }

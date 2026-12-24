@@ -2,7 +2,8 @@ import * as T from 'three'
 import { at, ceilingAt } from '../../gp/track'
 import type { GpSample, GpTrack } from '../../gp/types'
 import { poolAt, reach } from './land'
-import { lit, litDefines, LIT_PARS } from './light'
+import { lit, litDefines, LIT_PARS, SEEN } from './light'
+import { SKIN_PARS, skinAt } from './skins'
 import { clamp, hash } from './mesh'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
@@ -48,7 +49,11 @@ varying vec3 vPlace;
 #include <fog_pars_fragment>
 ${LIT_PARS}
 #ifdef FINE
-uniform sampler2D uRelief;
+uniform vec3 uShoal, uBasin;
+${SKIN_PARS}
+${SEEN}
+/** Slope in red and green, height in blue, and a net of light in alpha. */
+vec4 ripple(vec2 p) { return texture(uSkin, vec3(p, ${skinAt('ripple')})); }
 #endif
 float tex(vec2 p) { return texture2D(uNoise, p).g; }
 void main() {
@@ -78,51 +83,77 @@ void main() {
       a = 0.62;
     }
 #ifdef FINE
-    else {
-      // Ripples that bend what they mirror, and a bed that shows in the shallows.
-      vec2 run = vec2(uTime * 0.05 * speed, uTime * 0.012);
+    {
+      // Slopes of the water: slow swell, ripples across it, and a fine chop.
       vec2 at = vec2(u, v);
-      vec2 w = texture2D(uRelief, at * 0.045 - run).rg + texture2D(uRelief, at.yx * 0.11 + run.yx * vec2(1.0, -1.7)).rg
-        + 0.7 * texture2D(uRelief, at * 0.29 - run * 3.1).rg - 1.35;
+      vec2 run = vec2(uTime * 0.42 * speed, uTime * 0.09);
       float eye = distance(cameraPosition, vPlace);
-      // Far ripples are too small to see, and would flash.
-      w /= 1.0 + eye * 0.03;
-      vec3 n = normalize(vec3(w.x * 0.26, 1.0, w.y * 0.26));
+      vec2 w1 = ripple(at * 0.045 - run * 0.05).rg, w2 = ripple(at.yx * 0.13 + run.yx * vec2(0.1, -0.13)).rg;
+      vec4 r3 = ripple(at * 0.37 - run * vec2(0.31, -0.2));
+      float fine = 1.0 / (1.0 + eye * 0.05), mid = 1.0 / (1.0 + eye * 0.012);
+      vec2 w = (w1 + w1 - 1.0) * 0.5 + (w2 + w2 - 1.0).yx * 0.62 * mid + (r3.rg + r3.rg - 1.0) * 0.5 * fine;
+      if (kind > 0.5) w *= 1.7;
+      float up = gl_FrontFacing ? 1.0 : -1.0;
+      vec3 n = normalize(vec3(-w.x * 0.2, 1.0, -w.y * 0.2)) * up;
       float sun = sunAt(vPlace, vec3(0.0, 1.0, 0.0)) * cloudAt(vPlace.xz);
-      // Nobody measured the bed far from the course. The sea is deep there.
-      vec2 spot = (vPlace.xz - uOpenBox.xy) * uOpenBox.zw;
-      vec2 known = step(abs(spot - 0.5), vec2(0.495));
-      float bed = mix(-20.0, texture2D(uOpen, spot).b, known.x * known.y);
-      float depth = kind < 0.5 ? max(0.0, vPlace.y - bed) : 0.8;
-      vec3 shoal = vec3(0.13, 0.62, 0.56);
-      vec3 basin = vec3(0.012, 0.19, 0.31);
-      vec3 body = mix(shoal, basin, smoothstep(0.3, 6.5, depth)) * (0.45 + 0.7 * sun);
-      body *= 0.88 + 0.24 * tex(at * 0.011 - run * 0.3);
-      float f = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(view, n)), 5.0);
-      vec3 ray = reflect(-view, n);
-      ray.y = abs(ray.y);
-      vec3 sky = skyAt(ray);
-      // White only where water meets something: banks, rocks, weirs and wakes.
-      float bank = kind < 0.5 ? 1.0 - smoothstep(0.3, 2.4, depth) : 0.35;
-      float web = texture2D(uRelief, at * 0.034 - run * 0.7 + w * 0.02).b;
-      float lace = (1.0 - smoothstep(0.02, 0.2, web)) * smoothstep(0.6, 0.85, r * 0.6 + max(k, bank) * 0.75);
-      float wash = sin(uTime * 1.1 + r * 9.0) * 0.16;
-      float shore = kind < 0.5 ? 1.0 - smoothstep(0.25, 1.15 + wash, depth + (r - 0.5) * 0.9) : 0.0;
-      float white = clamp(max(lace * 0.75, max(foam * k, shore * 0.85)), 0.0, 1.0);
-      col = mix(body, sky, min(1.0, f + 0.08));
-      col = mix(col, uSky * 0.35 + (uSunHue * 0.95 * sun + 0.25) * (1.0 - 0.8 * uNight), white);
-      // The path of the sun: a soft sheen, with small sparks that come and go.
-      vec3 half_ = normalize(view + uSunDir);
-      vec2 tilt = half_.xz / max(half_.y, 0.05) - w * 0.2;
-      float sheen = exp(-dot(tilt, tilt) * 11.0);
-      float spark = texture2D(uNoise, at * vec2(0.24, 0.13) + run * 1.9, 1.0).r
-        * texture2D(uNoise, at.yx * vec2(0.09, 0.19) - run * 1.3, 1.0).r;
-      float soft = 0.03 + fwidth(spark);
-      spark = smoothstep(0.45 - soft, 0.45 + soft, spark) / (1.0 + eye * 0.03);
-      col += uSunHue * sun * (1.0 - white) * sheen * (0.16 + 0.9 * spark * sheen);
-      col += lampGleam(vPlace, ray) * (0.25 + f);
-      a = clamp(max(mix(0.34, 0.93, smoothstep(0.1, 4.2, depth)), max(f + 0.12 + 0.3 * sheen * sun, white)), 0.0, 1.0);
-      if (kind > 0.5) a = max(a, 0.86);
+      vec3 sunIn = uSunHue * sun * max(uSunDir.y, 0.12);
+      vec3 round_ = ambientAt(vec3(0.0, 1.0, 0.0));
+      if (up < 0.0) {
+        // Seen from below: a round window to the sky, and round it a mirror of
+        // the deep. Every ripple bends the edge between them.
+        vec3 ray = -view;
+        float window = smoothstep(0.6, 0.76, dot(ray, -n));
+        vec3 out_ = normalize(vec3(ray.x * 1.33, max(0.08, ray.y), ray.z * 1.33));
+        vec3 above = skyAt(out_) * 0.85 + uSunHue * pow(max(0.0, dot(out_, uSunDir)), 90.0) * 5.0 * sun;
+        vec3 below = vec3(0.02, 0.2, 0.25) * (round_ + sunIn) * 1.6;
+        float web = min(ripple(at * 0.11 - run * 0.1).a, ripple(at.yx * 0.16 + run * 0.08).a);
+        col = mix(below, above, window) + (sunIn + round_ * 0.3) * web * vec3(0.5, 0.9, 0.85) * 0.7;
+        col = mix(col, (round_ + sunIn) * 0.8, foam * k * 0.7);
+        a = 0.8;
+      } else {
+        // Nobody measured the bed far from the course. The sea is deep there.
+        vec2 spot = (vPlace.xz - uOpenBox.xy) * uOpenBox.zw;
+        vec2 known = step(abs(spot - 0.5), vec2(0.495));
+        float bed = mix(-20.0, texture2D(uOpen, spot).b, known.x * known.y);
+        float depth = kind < 0.5 ? max(0.0, vPlace.y - bed) : 0.7;
+        // How much of the bed is left after the way that light goes down here.
+        float path = depth / max(0.25, dot(view, n)) * 0.8;
+        vec3 left = exp(-path * vec3(0.62, 0.17, 0.15) * (kind < 0.5 ? 1.0 : 1.5));
+        vec3 body = mix(uShoal, uBasin, smoothstep(0.4, 6.0, depth));
+        body *= (round_ * 1.1 + sunIn * 1.25) * (0.9 + 0.2 * tex(at * 0.011 - run * 0.03));
+        // Light that comes through the crest of a ripple toward the eye.
+        body += uShoal * uSunHue * sun * pow(max(0.0, dot(-view, uSunDir)), 3.0) * max(0.0, w.x * 0.5 + 0.35) * 0.5;
+        float nv = max(0.02, dot(view, n));
+        float f = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+        // Far off, slopes too small to see still scatter what is mirrored.
+        f = mix(f, f * 0.72, smoothstep(30.0, 160.0, eye));
+        float rough = 0.05 + 0.13 * (1.0 - fine);
+        vec3 ray = reflect(-view, n);
+        ray.y = abs(ray.y) + 0.01;
+        vec3 sky = envAt(ray, rough);
+        if (eye < 140.0) {
+          vec4 seen = seenAt(vPlace, normalize(ray), fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))));
+          sky = mix(sky, seen.rgb, seen.a * (1.0 - smoothstep(100.0, 140.0, eye)));
+        }
+        // White only where water meets something: banks, rocks, weirs and wakes.
+        float bank = kind < 0.5 ? 1.0 - smoothstep(0.2, 1.9, depth) : 0.3;
+        float lace = ripple(at * 0.21 - run * 0.09 + w * 0.02).a * 0.65 + ripple(at.yx * 0.47 + run * 0.07).a * 0.5;
+        float roll = 0.5 + 0.5 * sin(depth * 5.2 + uTime * 1.3 + r * 7.0);
+        float wash = kind < 0.5 ? (1.0 - smoothstep(0.1, 1.5, depth)) * (0.45 + 0.55 * roll) : 0.0;
+        float thick = max(foam * k * 1.25, max(wash, bank * 0.35));
+        float white = smoothstep(1.0 - thick, 1.35 - thick, lace * 0.75 + r * 0.55) * smoothstep(0.02, 0.2, thick);
+        white = clamp(white + smoothstep(0.75, 1.1, foam * k * r * 1.6), 0.0, 1.0);
+        vec3 glitter = glintAt(vec3(0.02), 0.085 + 0.14 * (1.0 - fine), n, view) * sun;
+        glitter += lampGleam(vPlace, ray) * (0.3 + f);
+        vec3 lamp = lampAt(vPlace, vec3(0.0, 1.0, 0.0));
+        float clear = (1.0 - f) * (1.0 - white) * dot(left, vec3(0.3, 0.4, 0.3));
+        a = clamp(1.0 - clear, 0.0, 1.0);
+        vec3 froth = vec3(0.92, 0.96, 0.98) * (round_ * 1.1 + sunIn * 1.05 + lamp);
+        col = body * (1.0 - left) * (1.0 - f) + sky * f;
+        col = mix(col, froth, white) + glitter * (1.0 - white * 0.9) + lamp * uShoal * 0.5;
+        // Blending takes the whole share of the water again.
+        col /= max(a, 0.05);
+      }
     }
 #endif
   } else if (kind < 2.5) {
@@ -191,11 +222,20 @@ void main() {
     col *= mix(vec3(0.62, 0.74, 0.88), vec3(1.02) + uSunHue * 0.12, sun);
   }
 #endif
+#ifdef FINE
+  if (kind > 1.5) {
+    if (!(kind > 5.5 && kind < 6.5)) col *= 1.0 - 0.72 * uNight;
+    col += lampAt(vPlace, vec3(0.0, 1.0, 0.0)) * 0.2;
+  }
+  gl_FragColor = vec4(airOver(col, vPlace), a);
+  #include <colorspace_fragment>
+#else
   if (kind > 0.5 && !(kind > 5.5 && kind < 6.5)) col *= 1.0 - 0.72 * uNight;
   col += lampAt(vPlace, vec3(0.0, 1.0, 0.0)) * 0.2;
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
   #include <fog_fragment>
+#endif
 }`
 
 /** Collects moving water for one draw call. */
@@ -466,6 +506,8 @@ export function buildWater(stage: Stage, theme: Theme) {
       uRain: clock.uRain,
       uSky: clock.uSky,
       uNoise: clock.uNoise,
+      uShoal: { value: new T.Color(theme.water?.shoal ?? '#3fb8a8') },
+      uBasin: { value: new T.Color(theme.water?.basin ?? '#04394f') },
     },
   })
   const pieces = new Pieces(geo, mat, sheet.marks)

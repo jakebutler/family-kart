@@ -44,8 +44,8 @@ export const SKINS = {
     steep: 0.35,
     glsl: `
       float cloud = fbm(uv, 4, 5, 1), fine = fbm(uv, 90, 2, 2);
-      vec4 pit = cells(uv, 74, 3), pit2 = cells(uv + 0.4, 170, 7);
-      float hole = step(pit.z, 0.13) * smoothstep(0.34, 0.12, pit.x);
+      vec4 pit = cells(uv, 120, 3), pit2 = cells(uv + 0.4, 240, 7);
+      float hole = step(pit.z, 0.09) * smoothstep(0.34, 0.12, pit.x);
       hole = max(hole, step(pit2.z, 0.1) * smoothstep(0.36, 0.12, pit2.x) * 0.7);
       float broom = noise(uv * vec2(6.0, 380.0), ivec2(6, 380), 4);
       float crack = line_(uv, 3, 0.0035, 9) * smoothstep(0.5, 0.62, fbm(uv, 3, 2, 12));
@@ -303,8 +303,42 @@ export const SKINS = {
       c *= 1.0 - 0.22 * fleck + 0.16 * fleck2 + 0.1 * crease;
       r = 0.82 + 0.1 * fine;`,
   },
+  /** The cut edge of a board: waves between two liners, 12 cm for each. */
+  flute: {
+    tile: 0.48,
+    steep: 1.2,
+    glsl: `
+      vec2 b = uv * vec2(12.0, 4.0);
+      float v = fract(b.y);
+      float fibre = fbm(uv, 60, 3, 2);
+      float wave = 0.5 + 0.3 * sin(b.x * 6.2831853 + 0.6 * sin(b.x * 12.566));
+      float slope = 0.3 * 6.2831853 * abs(cos(b.x * 6.2831853)) / 4.0 * 12.0 / 10.0;
+      float sheet = 1.0 - smoothstep(0.05, 0.075, abs(v - wave) / sqrt(1.0 + slope * slope));
+      float liner = 1.0 - smoothstep(0.075, 0.1, min(v, 1.0 - v));
+      float on = max(sheet, liner);
+      h = 0.012 * on + 0.0008 * fibre;
+      c = mix(vec3(0.16, 0.12, 0.09), vec3(1.08), on) * (0.86 + 0.28 * fibre);
+      r = 0.9;`,
+  },
+  /** Metal wrap that somebody has crushed and smoothed again. */
+  foil: {
+    tile: 0.7,
+    steep: 0.9,
+    glsl: `
+      float sum = 0.0, gain = 0.5;
+      for (int k = 0; k < 4; k++) {
+        vec4 g = cells(warp(uv, 7, 0.02, k), 5 << k, 3 + k);
+        // Every facet is a flat of its own that leans its own way.
+        vec2 lean = vec2(g.z, g.w) - 0.5;
+        sum += (dot(lean, fract(uv * float(5 << k)) - 0.5) * 1.1 + 0.5 * (g.y - g.x)) * gain;
+        gain *= 0.55;
+      }
+      h = 0.022 * sum;
+      c = vec3(0.92 + 0.16 * sum);
+      r = 0.16 + 0.1 * fbm(uv, 30, 2, 9);`,
+  },
   hedge: {
-    tile: 1.2,
+    tile: 1.7,
     steep: 1.4,
     glsl: `
       c = vec3(0.12, 0.17, 0.12);
