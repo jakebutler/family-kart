@@ -424,9 +424,12 @@ They are hazards, so write them with `hazards()`:
   back. `r: 1.3`. Groups of three in a triangle, 12 m from row to row and 7 m
   apart, keep karts bouncing. 5 m between two for a clean line through.
 - A **flipper** turns about its pin at `lat`, `side` -1 at the left edge and 1 at
-  the right, `len` 5.5 m. It strikes every `every` seconds, or when somebody
-  leans on it, and throws karts forward and across at 32 m/s. A resting flipper
-  only shoves them aside. Two of them with 9 m between their tips make a gate
+  the right, `len` 5.5 m. It strikes every `every` seconds and throws karts
+  forward and across at 32 m/s. At rest it only shoves them aside. **Leave out
+  `every`**, and it waits drawn back and strikes whoever touches it, which small
+  children like best. Call `swingFlipper(o, p, f, len)` in `play` if you bring
+  your own shape for that. Computer drivers aim for flippers about two times
+  out of three. Two of them with 9 m between their tips make a gate
   that is worth aiming for. Keep 60 m clear beyond it.
 - Events `flipper` and `bumper` carry the hazard's id. In a role, `f.struck?.(p.id)`
   goes from 1 to 0 after every hit: use it for flashes. `flipperRole(len, colors)`

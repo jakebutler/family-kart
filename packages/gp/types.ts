@@ -1049,6 +1049,10 @@ export type GpHazardPose = {
   warn: number
   /** Radians that it has rolled or turned. */
   turn: number
+  /** Where a flipper is fixed: -1 at the left edge, 1 at the right. */
+  side?: number
+  /** Does it strike when touched, not by the clock? */
+  waits?: boolean
   /** Speed along the course in metres per second. */
   vAlong: number
   /** Height of the road below it, for shadows and ground markers. */
