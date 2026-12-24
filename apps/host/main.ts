@@ -34,9 +34,8 @@ import { bootHoliday } from './holiday'
 import { names } from '../../packages/contracts'
 import { showAwards, celebrate } from './awards'
 import {
-  engineSound,
   cue,
-  music,
+  hear,
   setAudible,
   silence,
   warmAudio,
@@ -2123,22 +2122,12 @@ function tick(quiet = false) {
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (audio)
-    music(
-      audio,
-      race,
-      settings.music &&
-        sound &&
-        (phase === 'race' || !!show.view) &&
-        document.hasFocus() &&
-        !document.hidden,
-      show.view ? (show.view === 'podium' ? 'podium' : 'cup') : undefined,
-    )
-  if (audio)
-    engineSound(
-      audio,
-      race,
-      sound && phase === 'race' && document.hasFocus() && !document.hidden,
-    )
+    hear(audio, race, {
+      phase,
+      view: show.view,
+      music: settings.music,
+      on: sound && document.hasFocus(),
+    })
   let elapsed = Math.max(0, now - last)
   last = now
   if (phase !== 'race' && phase !== 'countdown') return

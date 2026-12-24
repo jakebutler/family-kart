@@ -268,8 +268,11 @@ export function drainGp(
   race: Race,
   play: (name: Cue, seat?: number, more?: Where) => void,
 ) {
-  gpNoise(race, api?.gpTrack() ?? null, (name, cue) =>
-    play(name, cue?.seat, cue),
+  gpNoise(
+    race,
+    race.battle ? null : (api?.gpTrack() ?? null),
+    (name, cue) => play(name, cue?.seat, cue),
+    race.battle && gpArena(),
   )
 }
 

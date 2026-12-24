@@ -40,6 +40,10 @@ export type Beat = {
   squint?: number
   /** Opens the mouth. */
   gape?: number
+  /** Ducks, just before a landing. */
+  brace?: number
+  /** Shaken: on a rough road, in a spin, upside down. */
+  rattle?: number
 }
 export type Move = (b: Beat) => void
 
@@ -100,13 +104,22 @@ export function figure(parent: T.Object3D, b: Build = {}): Figure {
   const head = limb(torso, 0, neckY, neckZ)
   const skull = { y: 0.4, z: 0, ...SKULL, ...b.skull }
   const wheel = parent.userData.wheel as T.Object3D | undefined
+  const [sway, hop] = [new Swing(0.09, 0.15), new Swing(0.1, 0.16)]
   const moves: Move[] = [
-    ({ t, pace, turn, boost, joy, woe, air, look }) => {
+    (b) => {
+      const { t, pace, turn, boost, joy, woe, air, look } = b
+      const { push = 0, bump = 0, brace = 0, rattle = 0 } = b
+      // Thrown back when it shoots off, forward by the brakes, and down when
+      // it lands. All of it comes a moment late and swings once.
+      const back = sway.step(push, b)
+      const down = hop.step(bump, b) * 0.055 + brace * 0.045
       const bounce = Math.abs(wave(t * 9)) * joy
       const hum = 0.006 * wave(t * 3.4) + 0.012 * pace * wave(t * 11)
-      root.position.y = hips[1] + hum + bounce * 0.07 + air * 0.05 - woe * 0.05
+      root.position.y =
+        hips[1] + hum + bounce * 0.07 + air * 0.05 - woe * 0.05 - down
       root.rotation.z = -turn * 0.15 * (1 - woe) + joy * 0.06 * wave(t * 4.5)
-      root.rotation.x = woe * -0.14 + boost * 0.07 + air * 0.05
+      root.rotation.x =
+        woe * -0.14 + boost * 0.05 + air * 0.05 + back * 0.13 - brace * 0.16
       // The head looks into a turn, or at a rival. Parked, it looks around.
       const calm = 1 - Math.min(1, pace * 6)
       const glance =
@@ -115,9 +128,19 @@ export function figure(parent: T.Object3D, b: Build = {}): Figure {
       head.rotation.y =
         -bend - look + calm * glance * 0.45 + woe * 0.12 * wave(t * 5)
       head.rotation.z =
-        -turn * 0.1 + 0.02 * wave(t * 2.3) + joy * 0.12 * wave(t * 4.5 + 1)
+        -turn * 0.1 +
+        0.02 * wave(t * 2.3) +
+        joy * 0.12 * wave(t * 4.5 + 1) +
+        rattle * 0.1 * wave(t * 23) * wave(t * 5.3)
       head.rotation.x =
-        joy * 0.2 + boost * 0.1 - woe * 0.42 + 0.02 * wave(t * 3.1) - air * 0.06
+        joy * 0.2 +
+        boost * 0.06 -
+        woe * 0.42 +
+        0.02 * wave(t * 3.1) -
+        air * 0.06 +
+        back * 0.16 -
+        down * 1.6 +
+        rattle * 0.07 * wave(t * 19 + 1)
     },
   ]
   const [w, d] = b.chest ?? [0.37, 0.31]

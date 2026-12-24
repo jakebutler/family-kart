@@ -235,8 +235,9 @@ edge does not cut into the ground. Works in bends and on straights.
 
 **How it looks.** Without a word from you it is drawn as a toy track. The theme
 says otherwise with `mag(ride, stage)`: return a `MagLook` (paint per cell, glow,
-the back, `rim` along the edges, `ribs` around it), or draw it yourself and
-return `true`. `onMag(track, s, lateral, up)` (`packages/view/gp/mag.ts`) gives a
+the back, `rim` along the open edges, `ribs` around it), or draw it yourself and
+return `true`. The two mouths of a closed pipe are open edges: a `rim` gives them
+a clean lip. `onMag(track, s, lateral, up)` (`packages/view/gp/mag.ts`) gives a
 place on it with its three axes, for lamps, arches and signs.
 
 ### Cables: `rail`
@@ -278,6 +279,10 @@ average, 29 at most, stick forward leans in for more.
 - Start: lines should come to within 1 to 1.5 m of the road, or below the edge
   that karts leap from. `leap` (7) is the speed upwards at the end; land them on
   40 m of straight road.
+- Karts bump each other here too. Whoever hops onto a taken cable throws its owner
+  on to the next one, or takes a little speed where there is no next one. Whoever
+  runs into a slower kart sends it over. Then both have peace for 0.7 s.
+  Slipstreams work along a cable.
 - **Cables beside a road** that one may leave alone: `board: 'air'`, a ramp (vy 8
   to 9) whose lip is 4 to 10 m before the start, lines 1.5 to 2.5 m up at the
   edge of the road. Only those who jump on are caught, within 2.4 m to a side.
@@ -370,10 +375,23 @@ blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
   throws you. The event `launch` comes when it goes off. In a role,
   `f.boarded?.(i)` is the time since somebody last got into ride `i`, in seconds:
   a batter swings so that he hits at `hold`.
-- The stick picks the landing lane within the road's width (`spread`). Rings are
-  `[share of the way, lateral, radius]`; each makes the boost after the landing
-  longer and gives a coin. Keep them between 0.2 and 0.9 of the way, and no more
-  than 5 m of lateral from one to the next.
+- The stick picks the lane within the road's width (`spread`), at up to 15 m/s
+  sideways. **A flight is a race too**, so give everybody something to steer for:
+  - `rings: [[u, lateral, radius, worth], ...]` (radius 3.4 and worth 1 as they
+    come). A ring wins 0.12 s for each point of its worth, a coin, and a longer
+    boost after the landing. Put a small one worth 3 (radius 1.6 to 2, drawn in
+    all colours) 5 to 7 m to the side of a wide one at the same `u`: the brave
+    go for it. Three or four sets between 0.25 and 0.9, 0.15 apart.
+  - `debris: [{ u, lat, r, sway, every, lap0, look, cheer, ouch }]` hangs in the
+    way or sways. Who hits it spins once, loses 0.3 s and a ring. Who misses it by
+    less than 0.8 m is paid as for a ring. Keep it 0.08 away from rings, and
+    leave 4 m free on one side. Draw it with `theme.toys.debris(d)`, or put
+    your own there with `debrisAt(track, ride, i, tick, lap, out)`.
+  - Close behind somebody a kart is sucked along.
+  - Measured over 4.8 s with three sets and three things in the way: 4.5 s for hard
+    drivers, 4.7 normal, 4.9 easy, 5.1 for a phone that is put down (4.7 with
+    steering help). When all four fly, somebody
+    overtakes about every second time.
 - Land on 30 m of straight, clear road. No boxes or hazards in the first 15 m.
 - `flightPlace(track, cannon, u, lateral, out)` in `rides/cannon.ts` gives any
   place of the flight, for scenery to fly past: that is what makes it look fast.

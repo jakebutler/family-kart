@@ -93,6 +93,7 @@ export class Stage {
         ear.strip = this.mixer.strips[n % 4]
         n++
       }
+    if (ears.length !== Math.min(n, 4)) this.mixer.share(n)
     ears.length = Math.min(n, 4)
     for (const [i, ear] of ears.entries()) {
       ear.pan = ears.length === 1 ? 0 : i % 2 ? 0.55 : -0.55
@@ -153,11 +154,14 @@ export class Stage {
     const now = ctx.currentTime
     const start = now + 0.004 + (o.delay ?? 0)
     const key = name + (o.seat ?? '')
-    if (start - (this.recent.get(key) ?? -9) < (recipe.gap ?? 0.05)) return
+    const again = start - (this.recent.get(key) ?? -9)
+    if (again < (recipe.gap ?? 0.05)) return
     const place = o.seat === undefined ? undefined : this.where(o.seat)
     const spot = this.find(o, o.at?.x ?? place?.x, o.at?.z ?? place?.z)
     const strength = Math.min(1, Math.max(0, o.strength ?? 0.8))
     let gain = spot.gain * (0.3 + 0.7 * strength) * 1.12
+    // Whoever knocks against the same wall time after time is heard less.
+    if (again < 0.5 && !recipe.tuned) gain *= 0.4 + 1.2 * again
     if (gain < 0.05) return
     // Four karts often do the same thing together. The same wave four times
     // over would be four times as loud.
@@ -313,8 +317,8 @@ export { soundNames }
 
 let stage: Stage | undefined
 /** The desk of this context. Made on first use. */
-export function stageOf(ctx: AudioContext) {
-  if (stage?.ctx !== ctx) stage = new Stage(ctx)
+export function stageOf(ctx: AudioContext, studio = true) {
+  if (stage?.ctx !== ctx) stage = new Stage(ctx, studio)
   return stage
 }
 

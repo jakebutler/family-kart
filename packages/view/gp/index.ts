@@ -50,6 +50,7 @@ import { Signs } from './signs'
 import { skinsOf } from './skins'
 import { buildSky, type LapSky, SkyMix, WATER_FOG, within } from './sky'
 import { patiently, rush, type Run, type Steps, stroll } from './steps'
+import { notePipes } from './pipes'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
@@ -355,6 +356,7 @@ export class GpWorld {
       view.cheer = cheerOf(race, k.seat)
       view.glance = this.attention.of(k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface, this.track)
+      notePipes(k.seat, view)
       this.decals.owner = k.seat
       this.shadow(k)
       this.beam(k, view)
@@ -541,12 +543,26 @@ export class GpWorld {
       const beam = lit.uBeam.value[k.seat]
       beam.w = 0
       if (k.seat !== self.seat) {
+        const up = this.chase[self.seat]?.mag
+          ? this.chase[self.seat].up
+          : undefined
         const behind = grid && (k.x - self.x) * -fx + (k.z - self.z) * -fz > 1
         if (d > this.fog.far) continue
         if (
           chasing &&
           (behind ||
-            kartOccludesCam(cx, cy, cz, self.x, self.y, self.z, k.x, k.y, k.z))
+            kartOccludesCam(
+              cx,
+              cy,
+              cz,
+              self.x,
+              self.y,
+              self.z,
+              k.x,
+              k.y,
+              k.z,
+              up,
+            ))
         )
           continue
       }

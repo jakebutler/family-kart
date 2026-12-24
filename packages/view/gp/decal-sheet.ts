@@ -143,11 +143,9 @@ sheet.tyre = {
   size: [8, 0.5],
   // Raised letters round a sidewall.
   draw: (c, w, h) => {
-    c.fillStyle = '#ffffff'
-    c.fillRect(0, 0, w, h)
     for (let i = 0; i < 2; i++) {
-      text(c, 'CHOMP', w * (0.15 + i * 0.5), h * 0.54, h * 0.82, '#17181c')
-      text(c, 'GRAND PRIX', w * (0.36 + i * 0.5), h * 0.54, h * 0.56, '#17181c')
+      text(c, 'CHOMP', w * (0.15 + i * 0.5), h * 0.54, h * 0.98, '#f6f1e2')
+      text(c, 'GRAND PRIX', w * (0.36 + i * 0.5), h * 0.54, h * 0.62, '#ffc53a')
     }
   },
 }
@@ -218,6 +216,22 @@ sheet.paw = {
       c.ellipse(w * x, h * y, w * 0.095, h * 0.13, 0, 0, 7)
     }
     c.fill()
+  },
+}
+
+/** What every box asks. White, with room round it. */
+sheet.ask = {
+  at: [4, 6],
+  size: [2, 2],
+  draw: (c, w, h) => {
+    c.font = `900 ${h * 0.92}px "Arial Rounded MT Bold", Arial, sans-serif`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.strokeStyle = c.fillStyle = '#ffffff'
+    c.lineWidth = w * 0.035
+    c.strokeText('?', w / 2, h * 0.55)
+    c.fillText('?', w / 2, h * 0.55)
   },
 }
 

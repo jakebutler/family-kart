@@ -226,6 +226,7 @@ function feedKartExtra(k: GpKart) {
   push(opt(k.wideTicks))
   push(bit(!!k.skid))
   if (k.stuntTicks) push(k.stuntTicks)
+  if (k.mode === 'spin') push(opt(k.spinOf))
   if (k.kickedAt) push(k.kickedAt * 64 + opt(k.kickedBy))
   if (k.small !== undefined) push(k.small + 1)
   if (k.flat) feedFlat(k.flat)
@@ -236,6 +237,10 @@ function feedKartExtra(k: GpKart) {
   push(qM(opt(k.rideU)))
   push(qM(opt(k.rideLat)))
   push(qM(opt(k.rideV)))
+  if (k.rideT !== undefined) {
+    push(qM(k.rideT))
+    push(qM(opt(k.rideOwe)))
+  }
 }
 
 function feedFlat(f: GpFlat) {

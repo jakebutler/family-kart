@@ -516,6 +516,8 @@ export type GpKart = {
   lostTicks?: number
   slipHold?: number
   spinLeft?: number
+  /** Ticks of the whole spin, which is one turn. */
+  spinOf?: number
   squashLeft?: number
   prevS?: number
   armed?: number
@@ -555,6 +557,9 @@ export type GpKart = {
   rideU?: number
   rideLat?: number
   rideV?: number
+  /** In a cannon: ticks flown, and those it has yet to win or lose. */
+  rideT?: number
+  rideOwe?: number
   /** Its radius for all that it meets, where a ride makes it bigger. */
   girth?: number
   /** The last bumper that it hit, and when. */
@@ -711,6 +716,7 @@ export type GpEventKind =
   | 'post'
   | 'shrink'
   | 'grow'
+  | 'debris'
 
 export type GpEvent = {
   tick: number
@@ -1173,6 +1179,7 @@ export const GP_EVENT_KINDS = [
   'post',
   'shrink',
   'grow',
+  'debris',
 ] as const
 export const GP_FLOWS = [
   'flyover',
