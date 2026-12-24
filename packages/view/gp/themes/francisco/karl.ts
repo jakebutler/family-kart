@@ -19,6 +19,18 @@ import { INK, PAPER, RED } from './palette'
 /** How hard he blows: the effects write down what the foghorn does. */
 export const GUST = { power: 0 }
 
+/** Straight ahead of whoever comes off the cables, where the road turns away. */
+function perch(stage: Stage) {
+  const from = stage.sample(1146)
+  const [fx, fz] = [Math.sin(from.yaw), -Math.cos(from.yaw)]
+  const on = (far: number) => ({
+    x: from.x + fx * far + from.nx * 3,
+    y: stage.sample(1190).y - 2.5,
+    z: from.z + fz * far + from.nz * 3,
+  })
+  return { home: on(66), before: on(44), facing: Math.atan2(fx, fz) }
+}
+
 /** Karl himself, about 4 m wide before he is scaled. He faces -z. */
 export function karl(far: boolean) {
   const make = () => {
@@ -184,6 +196,11 @@ export function buoy(far: boolean) {
 
 /** Towers of the other bridge, which one only ever sees from the waist up. */
 export const looming: Act = [
+  // At night the lamps of the bridge shine into Karl's face.
+  function (stage: Stage) {
+    const { before } = perch(stage)
+    stage.lamp(before, '#ffc98a', 46, 2.4, 12)
+  },
   function* (stage: Stage) {
     for (const [s, lat, turn] of [
       [1204, 104, 0.5],
@@ -209,16 +226,8 @@ export function fogLife(stage: Stage, phone: boolean) {
     return stage.site(s, reach(p, 1) + out, p.y)
   }
 
-  // Straight ahead of whoever comes off the cables, where the road turns away.
   const him = actor(karl, phone, 120)
-  const from = stage.sample(1146)
-  const [fx, fz] = [Math.sin(from.yaw), -Math.cos(from.yaw)]
-  const home = {
-    x: from.x + fx * 66 - from.nx * -3,
-    y: stage.sample(1190).y - 2.5,
-    z: from.z + fz * 66 - from.nz * -3,
-  }
-  const facing = Math.atan2(fx, fz)
+  const { home, facing } = perch(stage)
   him.at.set(home.x, home.y + 9, home.z)
   let cheeks = 0
   out.push({
