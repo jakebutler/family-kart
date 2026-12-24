@@ -197,6 +197,7 @@ function press(stage: Stage) {
       edge: '#ffe9a8',
       ink: '#fff8e8',
       lit: true,
+      slim: true,
     },
   )
 }

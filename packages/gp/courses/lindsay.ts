@@ -500,6 +500,20 @@ const HAZARDS: GpHazardPlan[] = [
     wide: 7,
     pace: 0.78,
   },
+  // Whoever takes the short cut through it meets those who live there.
+  ...[
+    [585, -2.3],
+    [602, 2.4],
+    [619, -2.2],
+  ].map(([s, lat]): GpHazardPlan => ({
+    kind: 'bumper',
+    look: 'duck',
+    cheer: 'Quack!',
+    s,
+    lat,
+    r: 0.8,
+    power: 6,
+  })),
   // The grove.
   {
     kind: 'cross',

@@ -9,6 +9,7 @@ import { folk } from './folk'
 import { crate } from './models'
 import { INK, ORANGE, RED, RUST, WHITE, YOLK } from './place'
 import { PRESS } from './squeezer'
+import { duck } from './works'
 
 const PITH = '#fff1cf'
 const FLESH = ['#ffa62e', '#ff962a']
@@ -491,6 +492,38 @@ function post(far: boolean) {
   return root
 }
 
+/** A bath duck in a swimming ring. It is much too big for any bath. */
+function bather(far: boolean) {
+  const root = joint(null, 0, 0, 0)
+  joint(root, 0, 0, 0, (b) => {
+    const n = far ? 12 : 30
+    b.kind = KIND.gloss
+    for (let i = 0; i < n; i++) {
+      const [a, e] = [(i / n) * TAU, ((i + 1.05) / n) * TAU]
+      b.tube(
+        Math.floor((i / n) * 10) % 2 ? RED : WHITE,
+        Math.cos(a) * 0.86,
+        0.5,
+        Math.sin(a) * 0.86,
+        0.36,
+        Math.cos(e) * 0.86,
+        0.5,
+        Math.sin(e) * 0.86,
+        0.36,
+        far ? 5 : 12,
+        false,
+      )
+    }
+    b.kind = KIND.plain
+    const top = b.pos.length
+    duck(b, far, true)
+    // The bath ducks of the works face +z, as this one must.
+    b.rework(top, (v) => v.set(v.x * 0.72, v.y * 0.72 + 0.4, v.z * 0.72))
+  }).name = 'ring'
+  joint(root, 0, 0, 0).name = 'cap'
+  return root
+}
+
 const boing: Role['play'] = (o, p, f) => {
   const hit = f.struck?.(p.id) ?? 0
   const w = 1 + Math.sin(hit * Math.PI) * 0.32
@@ -545,5 +578,21 @@ export const machineRoles: Record<string, Role> = {
     },
   },
   tyre: { make: tyres, radius: 3, always: true, reach: 170, play: boing },
+  duck: {
+    make: bather,
+    radius: 3,
+    always: true,
+    reach: 120,
+    play(o, p, f, m) {
+      boing(o, p, f, m)
+      const g = part(o, 'ring')
+      g.position.y = Math.sin(f.t * 2.6 + p.id) * 0.12
+      g.rotation.set(
+        Math.sin(f.t * 1.9 + p.id) * 0.08,
+        Math.sin(f.t * 0.7 + p.id) * 0.5,
+        Math.cos(f.t * 2.2 + p.id) * 0.08,
+      )
+    },
+  },
   post: { make: post, radius: 4.4, always: true, reach: 170, play: boing },
 }

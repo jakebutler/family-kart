@@ -279,6 +279,7 @@ function* yard(stage: Stage) {
     edge: '#c8412c',
     ink: '#c8412c',
     lit: true,
+    slim: true,
   })
   stage.lamp(barn, '#ffb868', 24, 1.7, 7)
   stage.stand(stage.site(984, 40), (b, far) => {
@@ -426,6 +427,7 @@ function entry(stage: Stage) {
     edge: '#d8632a',
     ink: '#d8632a',
     lit: true,
+    slim: true,
   })
   across(stage, s, (b, far, p) => {
     b.kind = KIND.wood

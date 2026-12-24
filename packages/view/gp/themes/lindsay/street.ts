@@ -34,8 +34,8 @@ const look = (back: string, ink = '#fffaf0', edge = '#ffd98a'): SignLook => ({
 })
 const TEAL = look('#1f6f73')
 const BARN = look('#a8382a')
-const STREET = look('#17663f', '#ffffff', '#ffffff')
-const SUN = look('#ffc531', '#7a2f1a', '#d8502a')
+const STREET = { ...look('#17663f', '#ffffff', '#ffffff'), slim: true }
+const SUN = { ...look('#ffc531', '#7a2f1a', '#d8502a'), slim: true }
 
 /** The tower stands where the last lap begins to roll. */
 export const TOWER_AT = { s: 1286, lat: -24 }
@@ -59,7 +59,7 @@ function store(
   const h = o.h ?? 8.4
   const w = o.w ?? 11
   stage.stand(here, (b, far) => shop(b, far, { ...o, w, h }))
-  stage.letter(here, name, 4.72, 0.3, w * 0.84, 1.2, style)
+  stage.letter(here, name, 4.72, 0.3, w * 0.84, 1.2, { ...style, slim: true })
   // Light falls out of the windows on a cold night.
   const out = 2.6
   stage.lamps.add(
@@ -91,6 +91,7 @@ function* shops(stage: Stage) {
     edge: '#e5382f',
     ink: '#8a1f1a',
     lit: true,
+    slim: true,
   })
   stage.lamp(show, '#ffb03c', 13, 1.7, 6)
   store(stage, 6, -1, 'WELL READ BOOKS', look('#6a3f7a'), {
@@ -471,7 +472,7 @@ function arch(stage: Stage) {
     0.9,
     15.6,
     2.4,
-    { ...label, back: '#2f7f5e' },
+    { ...label, back: '#2f7f5e', slim: true },
   )
 }
 
@@ -525,7 +526,7 @@ export function* street(stage: Stage) {
     [1296, 15.4, 'HONOLULU ST'],
     [1136, -13.6, 'AVENUE 232'],
   ] as const)
-    stage.notice(s, lat, text, 5.4, 1.2, STREET, 4)
+    stage.notice(s, lat, text, 6, 1, STREET, 4)
   // Two walls that were painted long ago.
   const wall = lot(stage, 48.2, -17.4)
   stage.signs.picture(
