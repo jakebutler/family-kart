@@ -100,6 +100,10 @@ const api = {
     }
   },
   draw,
+  /** Puts the clock on, for what happens late: the battle may end before. */
+  jump(to: number) {
+    race.battle!.clock = Math.max(race.battle!.clock, to * 60)
+  },
   /** Plays until something happens, then so many ticks more. */
   until(kind: string, more: number, seats: number[], who = -1) {
     for (let i = 0; i < 60 * 160 && !race.done; i++) {
