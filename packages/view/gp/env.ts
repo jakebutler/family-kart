@@ -198,9 +198,11 @@ export class Surroundings {
       gl.clear()
       const on = lit.uEnvOn.value
       // A mirror in a mirror shows the open sky.
-      lit.uEnvOn.value = 0
+      const past = lit.uPastOn.value
+      lit.uEnvOn.value = lit.uPastOn.value = 0
       shot(eye, place)
       lit.uEnvOn.value = on
+      lit.uPastOn.value = past
     } else {
       const to = this.target()
       const level = step - 6
@@ -220,9 +222,10 @@ export class Surroundings {
     gl.setRenderTarget(old)
     if (++job.step < this.steps) return
     this.job = null
+    // The old cube of this place is the next one to draw on.
+    const done = this.target()
     this.spare = place.to
-    place.to = this.target()
-    this.spare = this.spare === place.to ? null : this.spare
+    place.to = done
     place.age = this.age
   }
 

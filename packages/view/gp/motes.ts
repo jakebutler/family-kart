@@ -44,14 +44,19 @@ export const SPARKS = TIER.map((color): MoteSpec => ({
   drag: 0.5,
 }))
 export const SPRAY: MoteSpec = {
-  kind: MOTE.puff,
+  kind: MOTE.drop,
   color: '#effcff',
-  size: 0.2,
-  life: 0.7,
-  grow: 0.35,
+  size: 0.1,
+  life: 0.8,
   fall: 11,
-  drag: 0.6,
-  alpha: 0.9,
+  drag: 0.5,
+  alpha: 0.85,
+}
+/** Fine water that hangs behind the drops. */
+export const FROTH: MoteSpec = {
+  ...puff('#f4fcff', 0.32, 0.6, 0.42),
+  grow: 1.5,
+  fall: 5,
 }
 export const MIST: MoteSpec = {
   ...puff('#eaf7fb', 2.2, 2.2, 0.32),
@@ -124,5 +129,26 @@ export const CHIPS: MoteSpec = {
   size: 0.1,
   life: 0.8,
 }
-export const FIRE: MoteSpec = { ...puff('#ff9a3d', 0.6, 0.45, 0.95), grow: 2.6 }
+export const FIRE: MoteSpec = {
+  ...puff('#ff8a2d', 0.55, 0.55, 0.95),
+  kind: MOTE.flame,
+  grow: 2.4,
+  fall: -2,
+}
+export const EMBER: MoteSpec = {
+  kind: MOTE.ember,
+  color: '#ff8a3a',
+  size: 0.05,
+  life: 1.2,
+  fall: 1.2,
+  drag: 1.4,
+}
+/** Light that fills the air for a moment. */
+export const FLASH: MoteSpec = {
+  kind: MOTE.glow,
+  color: '#ffd49a',
+  size: 1.4,
+  life: 0.16,
+  alpha: 0.7,
+}
 export const NIBBLE: MoteSpec = { ...SPARKS[2], size: 0.09, life: 0.2 }

@@ -155,7 +155,7 @@ ${WAY_PARS}`
 /** What phones show for the newer kinds, from 16 on. */
 const PLAINER = [
   'road rock wood brick leaf plain plain plain plain plain plain rock stucco',
-  'gloss leaf leaf wood metal',
+  'gloss leaf leaf wood metal wood metal gloss plain',
 ]
   .join(' ')
   .split(' ')

@@ -35,6 +35,10 @@ import { rush, type Steps } from './steps'
  * - `cardboard` with the ribs of its core. `rubber` dull and black
  * - `peel` the skin of an orange. `candy` hundreds and thousands
  * - `chrome` a mirror. `steel` brushed bare metal
+ * - `flute` the cut edge of cardboard: waves between two liners, 12 cm for
+ *   each board, along the longer side. `phase` shifts them
+ * - `foil` crinkled metal wrap. `tape` clear parcel tape, glossy
+ * - `bulb` glowing glass that breathes (`phase` below 0.5) or blinks
  *
  * `glow` works with every kind, and is three times as strong at night.
  */
@@ -73,6 +77,10 @@ export const KIND = {
   foliage: 31,
   straw: 32,
   steel: 33,
+  flute: 34,
+  foil: 35,
+  tape: 36,
+  bulb: 37,
 } as const
 
 /** Kinds are kept in one byte of `fx`, as a share of this. */

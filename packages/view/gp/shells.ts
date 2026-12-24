@@ -1,35 +1,54 @@
 import * as T from 'three'
-import { clock, ROUND_FOG, tagged, UNTAG } from './world'
+import { lit, litDefines, LIT_PARS, look } from './light'
+import { glowing } from './particles'
+import { clock, tagged, UNTAG } from './world'
 
 export const SHELL = {
   bubble: 0,
   funnel: 1,
   column: 2,
+  /** The flame of an exhaust. */
   jet: 3,
   ring: 4,
   beam: 5,
+  /** A window to somewhere else, `sx` by `sy`, that a kart drives through. */
+  portal: 6,
+  /** Exhaust of a rocket: long and thin, with knots of light in it. */
+  plume: 7,
+  /** Air that burns in front of whatever falls from the sky. */
+  plasma: 8,
 } as const
 
 const VERTEX = `
 attribute vec4 spot;
 attribute vec4 size;
 attribute vec4 tone;
+attribute float lean;
 uniform float uTime;
+uniform vec3 uSky;
 uniform vec4 uHide;
+uniform sampler2D uNoise;
 varying vec2 vUv;
 varying vec4 vTone;
 varying float vKind;
 varying float vEdge;
+varying vec3 vRay;
+varying vec3 vNormal_;
+varying vec3 vHaze;
+varying vec3 vClear;
 #include <common>
-#include <fog_pars_vertex>
+${LIT_PARS}
 void main() {
   // spot: centre and yaw. size: x, y, z and kind. tone: colour and strength.${UNTAG('size.w')}
   float a = position.x * 6.2831853;
   float v = position.y;
   vec3 p;
+  // Points out of the shape, for how much of its skin the eye looks along.
+  vec3 n = vec3(cos(a), 0.0, sin(a));
   if (kind < 0.5) {
     float b = v * 3.1415927;
     p = vec3(sin(b) * cos(a), cos(b), sin(b) * sin(a));
+    n = p;
     p *= 1.0 + 0.03 * sin(uTime * 5.0 + a * 2.0 + b * 3.0);
   } else if (kind < 1.5) {
     float r = 0.12 + 0.88 * v * v;
@@ -39,12 +58,28 @@ void main() {
     float r = 0.72 + 0.28 * v + 0.07 * sin(v * 9.0 - uTime * 7.0);
     p = vec3(cos(a) * r, v, sin(a) * r);
   } else if (kind < 3.5) {
-    float r = (1.0 - v) * (0.75 + 0.9 * v) * (0.9 + 0.1 * sin(uTime * 40.0 + v * 9.0));
-    p = vec3(cos(a) * r, sin(a) * r, v * (0.88 + 0.12 * sin(uTime * 31.0 + spot.x)));
+    float r = pow(1.0 - v, 0.6) * (0.72 + 1.5 * v) * (0.94 + 0.06 * sin(uTime * 47.0 + v * 9.0));
+    p = vec3(cos(a) * r, sin(a) * r, v * (0.9 + 0.1 * sin(uTime * 31.0 + spot.x)));
+    n = vec3(cos(a), sin(a), 0.3);
   } else if (kind < 4.5) {
     float r = 0.8 + 0.2 * v;
     p = vec3(cos(a) * r, sin(v * 3.1415927), sin(a) * r);
-  } else p = vec3(cos(a) * (0.4 + 0.6 * v), v, sin(a) * (0.4 + 0.6 * v));
+  } else if (kind < 5.5) p = vec3(cos(a) * (0.4 + 0.6 * v), v, sin(a) * (0.4 + 0.6 * v));
+  else if (kind < 6.5) {
+    // The rim stands out a little, and the middle is drawn in.
+    p = vec3(cos(a) * v, sin(a) * v, 0.0);
+    p.z = 0.12 * sin(v * 3.1415927 * 1.5) + 0.02 * sin(a * 3.0 + uTime * 3.0) * v;
+    n = vec3(0.0, 0.0, 1.0);
+  } else if (kind < 7.5) {
+    float r = mix(0.5, 1.0, smoothstep(0.0, 0.22, v)) * (1.0 + 0.5 * v) * pow(1.0 - v, 0.35);
+    p = vec3(cos(a) * r, sin(a) * r, v);
+    n = vec3(cos(a), sin(a), 0.1);
+  } else {
+    // A cap that sweeps back into a tail.
+    float r = sqrt(min(1.0, v * 2.6)) * (1.0 - 0.45 * smoothstep(0.35, 1.0, v));
+    p = vec3(cos(a) * r, sin(a) * r, v * v * 1.0 + v * 0.16 - 0.1);
+    n = normalize(vec3(cos(a) * v, sin(a) * v, -0.5 + v));
+  }
   vUv = vec2(position.x, v);
   vTone = tone;
   // Tall columns thin out before the lens passes through them.
@@ -53,58 +88,125 @@ void main() {
   vKind = kind;
   p *= size.xyz;
   float s = sin(spot.w), c = cos(spot.w);
-  p = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) + spot.xyz;
+  p = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+  n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
+  if (lean != 0.0) {
+    // Nose up or down, about the axis across.
+    vec3 k = vec3(c, 0.0, s);
+    float q = sin(lean), w = cos(lean);
+    p = p * w + cross(k, p) * q + k * dot(k, p) * (1.0 - w);
+    n = n * w + cross(k, n) * q + k * dot(k, n) * (1.0 - w);
+  }
+  p += spot.xyz;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
-  vEdge = 0.0;
-  if (kind < 0.5) {
-    vec3 n = normalize((viewMatrix * vec4(p - spot.xyz, 0.0)).xyz);
-    vEdge = 1.0 - abs(dot(n, normalize(-mvPosition.xyz)));
-  }
-  ${ROUND_FOG}
+  vRay = p - cameraPosition;
+  vNormal_ = normalize(n);
+  vEdge = 1.0 - abs(dot(vNormal_, normalize(vRay)));
+  vHaze = airOver(vec3(0.0), p);
+  vClear = airOver(vec3(1.0), p) - vHaze;
 }`
 
 const FRAGMENT = `
 uniform float uTime;
+uniform vec3 uSky;
 uniform sampler2D uNoise;
 varying vec2 vUv;
 varying vec4 vTone;
 varying float vKind;
 varying float vEdge;
+varying vec3 vRay;
+varying vec3 vNormal_;
+varying vec3 vHaze;
+varying vec3 vClear;
 #include <common>
-#include <fog_pars_fragment>
+${LIT_PARS}
+float tex(vec2 p) { return texture2D(uNoise, p).g; }
 void main() {
   vec3 col = vTone.rgb;
-  float a = 0.0;
+  float a = 0.0, glow = 0.0;
   float u = vUv.x, v = vUv.y;
   if (vKind < 0.5) {
-    a = (0.1 + 0.75 * vEdge * vEdge) * vTone.a;
-    col = mix(col, vec3(1.0), smoothstep(0.75, 1.0, vEdge));
+    // A soap film: bands of colour that wander, and the place mirrored in it.
+    float skin = tex(vUv * vec2(2.0, 1.0) * 0.4 + uTime * vec2(0.02, 0.05));
+    vec3 film = 0.5 + 0.5 * cos(6.2831853 * (vec3(0.0, 0.33, 0.67) + skin * 1.8 + vEdge * 1.4));
+    a = (0.08 + 0.8 * vEdge * vEdge * vEdge) * vTone.a;
+    vec3 ray = normalize(vRay);
+    vec3 n = dot(ray, vNormal_) > 0.0 ? -vNormal_ : vNormal_;
+#ifdef FINE
+    vec3 seen = envAt(reflect(ray, n), 0.05);
+    vec3 h = normalize(uSunDir - ray);
+    float spot = pow(max(0.0, dot(n, h)), 700.0) * 30.0 * (1.0 - uNight);
+#else
+    vec3 seen = skyAt(reflect(ray, n));
+    float spot = pow(max(0.0, dot(n, normalize(uSunDir - ray))), 90.0);
+#endif
+    col = mix(col, film * 0.9 + 0.2, 0.4) * (0.6 + vEdge) + seen * (0.2 + 0.8 * vEdge * vEdge) * 0.7 + spot;
+    a = min(1.0, a + spot * 0.5);
+    glow = 0.45;
   } else if (vKind < 1.5) {
-    float n = texture2D(uNoise, vec2(u * 2.0, v * 0.35 - uTime * 0.12)).g;
-    float line = smoothstep(0.48, 0.62, n);
+    float n = tex(vec2(u * 2.0, v * 0.35 - uTime * 0.12)) * 0.65 + tex(vec2(u * 5.0, v * 0.9 - uTime * 0.31)) * 0.35;
+    float line = smoothstep(0.46, 0.62, n);
     col = mix(col, vec3(1.0), line);
-    a = (0.18 + 0.6 * line) * smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.86, 1.0, v)) * vTone.a;
+    a = (0.16 + 0.62 * line) * smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.86, 1.0, v)) * vTone.a;
   } else if (vKind < 2.5) {
-    float n = texture2D(uNoise, vec2(u * 2.0, v * 0.6 - uTime * 0.7)).g;
-    float line = smoothstep(0.46, 0.64, n);
+    float n = tex(vec2(u * 2.0, v * 0.6 - uTime * 0.7)) * 0.6 + tex(vec2(u * 6.0, v * 1.4 - uTime * 1.1)) * 0.4;
+    float line = smoothstep(0.44, 0.62, n);
     col = mix(col, vec3(1.0), line * 0.8);
-    a = (0.1 + 0.55 * line) * (1.0 - smoothstep(0.7, 1.0, v)) * vTone.a;
+    a = (0.1 + 0.62 * line) * (1.0 - smoothstep(0.7, 1.0, v)) * vTone.a;
   } else if (vKind < 3.5) {
-    col = mix(vec3(1.0, 0.98, 0.8), col, smoothstep(0.0, 0.55, v));
-    a = (1.0 - v * 0.8) * vTone.a;
+    // Fire torn into tongues, blue and thin at the root, white in the middle.
+    float n = tex(vec2(u * 2.0, v * 0.42 - uTime * 1.9)) * 0.6 + tex(vec2(u * 5.0 + 0.3, v * 0.9 - uTime * 3.1)) * 0.4;
+    float core = 1.0 - vEdge;
+    float body = core * (1.25 - v) + (n - 0.5) * (0.5 + 1.5 * v);
+    a = smoothstep(0.12, 0.62, body) * vTone.a;
+    float heat = smoothstep(0.35, 0.95, body);
+    col = mix(col * 1.6, vec3(3.2, 2.9, 2.3), heat * heat);
+    col = mix(col, vec3(0.5, 0.9, 3.0), (1.0 - smoothstep(0.0, 0.16, v)) * 0.55);
+    glow = 0.9;
   } else if (vKind < 4.5) {
-    a = sin(v * 3.1415927) * vTone.a;
-    col = mix(col, vec3(1.0), 0.4 * v);
-  } else a = (1.0 - v) * 0.6 * vTone.a;
-  if (a < 0.012) discard;
-  gl_FragColor = vec4(col, a);
+    float n = tex(vec2(u * 3.0, v * 0.3 + uTime * 0.3));
+    a = sin(v * 3.1415927) * vTone.a * (0.65 + 0.7 * smoothstep(0.35, 0.65, n));
+    col = mix(col, vec3(1.0), 0.4 * v) * 1.5;
+    glow = 0.6;
+  } else if (vKind < 5.5) {
+    float n = tex(vec2(u * 2.0 + uTime * 0.02, 0.3));
+    a = (1.0 - v) * (0.35 + 0.5 * n) * (1.0 - vEdge * 0.6) * vTone.a;
+    glow = 0.8;
+  } else if (vKind < 6.5) {
+    // Spirals fall into the middle, where another sky waits.
+    float turn = u + v * 0.9 - uTime * 0.12;
+    float arm = tex(vec2(turn * 2.0, v * 0.5 + uTime * 0.23)) * 0.6 + tex(vec2(turn * 5.0, v * 1.1 + uTime * 0.41)) * 0.4;
+    float rim = smoothstep(0.8, 0.93, v) * (1.0 - smoothstep(0.95, 1.0, v));
+    float ember = smoothstep(0.72, 0.9, v + (arm - 0.5) * 0.5) * (1.0 - smoothstep(0.96, 1.0, v));
+    float deep = 1.0 - v;
+    vec3 far = mix(col * 0.12, vec3(1.0), smoothstep(0.74, 0.8, tex(vec2(u * 7.0, v * 3.0))) * 0.7);
+    col = mix(far, col * 1.5, smoothstep(0.42, 0.7, arm + v * 0.18)) + vec3(1.0, 0.95, 0.9) * pow(deep, 5.0) * 1.6;
+    col = mix(col, vTone.rgb * 2.4 + 0.8 * rim, max(rim, ember * 0.85));
+    a = min(1.0, (0.86 + rim) * (1.0 - smoothstep(0.97, 1.0, v))) * vTone.a;
+    glow = 0.25 + 0.6 * max(rim, ember);
+  } else if (vKind < 7.5) {
+    float n = tex(vec2(u * 2.0, v * 0.9 - uTime * 2.6));
+    float core = 1.0 - vEdge;
+    // Knots of light where the shocks in the jet cross.
+    float knot = pow(0.5 + 0.5 * cos(v * 44.0), 5.0) * (1.0 - smoothstep(0.1, 0.62, v)) * core;
+    float body = core * core * (1.0 - v) + (n - 0.5) * 0.5 * v;
+    a = clamp(smoothstep(0.02, 0.6, body) + knot * 0.6, 0.0, 1.0) * vTone.a;
+    col = mix(vec3(0.35, 0.6, 2.6), col * 1.7, smoothstep(0.02, 0.3, v));
+    col = mix(col, vec3(3.6, 3.3, 3.0), clamp(core * core * (1.0 - v * 1.4) + knot, 0.0, 1.0));
+    glow = 0.95;
+  } else {
+    float n = tex(vec2(u * 3.0, v * 0.8 - uTime * 2.2)) * 0.6 + tex(vec2(u * 9.0, v * 1.7 - uTime * 3.7)) * 0.4;
+    float streak = smoothstep(0.3, 0.7, n + (0.35 - v) * 0.6);
+    a = streak * (1.0 - smoothstep(0.3, 1.0, v)) * (0.35 + 0.65 * vEdge) * vTone.a;
+    col = mix(vec3(3.4, 2.6, 2.2), col * 1.9, smoothstep(0.02, 0.4, v));
+    glow = 0.95;
+  }
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(col * vClear + vHaze * (1.0 - glow), a);
   #include <colorspace_fragment>
-  #include <fog_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - glow));
 }`
-
-const AROUND = 14
-const ALONG = 5
 
 /** See-through shapes with moving light, all in one draw. */
 export class Shells {
@@ -115,10 +217,12 @@ export class Shells {
   private spot: T.InstancedBufferAttribute
   private size: T.InstancedBufferAttribute
   private tone: T.InstancedBufferAttribute
+  private lean: T.InstancedBufferAttribute
   private n = 0
   private color = new T.Color()
 
   constructor(readonly max: number) {
+    const [AROUND, ALONG] = look.fine ? [32, 14] : [14, 5]
     const pos: number[] = []
     const idx: number[] = []
     for (let j = 0; j <= ALONG; j++)
@@ -139,20 +243,23 @@ export class Shells {
     this.spot = make()
     this.size = make()
     this.tone = make()
+    this.lean = new T.InstancedBufferAttribute(new Float32Array(max), 1)
+    this.lean.setUsage(T.DynamicDrawUsage)
+    this.geo.setAttribute('lean', this.lean)
     this.geo.setAttribute('spot', this.spot)
     this.geo.setAttribute('size', this.size)
     this.geo.setAttribute('tone', this.tone)
     const mat = new T.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      transparent: true,
-      depthWrite: false,
+      ...glowing(),
       side: T.DoubleSide,
       forceSinglePass: true,
-      fog: true,
+      defines: litDefines(),
       uniforms: {
-        ...T.UniformsUtils.clone(T.UniformsLib.fog),
+        ...lit,
         uTime: clock.uTime,
+        uSky: clock.uSky,
         uNoise: clock.uNoise,
         uHide: clock.uHide,
       },
@@ -179,21 +286,24 @@ export class Shells {
     sz: number,
     color: string,
     alpha = 1,
+    /** Radians that the shape tips forward. */
+    lean = 0,
   ) {
     if (this.n >= this.max || alpha <= 0) return
     const c = this.color.set(color)
     this.spot.setXYZW(this.n, x, y, z, yaw)
     this.size.setXYZW(this.n, sx, sy, sz, tagged(kind, this.owner))
     this.tone.setXYZW(this.n, c.r, c.g, c.b, alpha)
+    this.lean.setX(this.n, lean)
     this.n++
   }
 
   end() {
     this.geo.instanceCount = this.n
     this.mesh.visible = this.n > 0
-    for (const a of [this.spot, this.size, this.tone]) {
+    for (const a of [this.spot, this.size, this.tone, this.lean]) {
       a.clearUpdateRanges()
-      a.addUpdateRange(0, this.n * 4)
+      a.addUpdateRange(0, this.n * a.itemSize)
       a.needsUpdate = true
     }
   }

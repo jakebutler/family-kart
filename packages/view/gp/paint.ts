@@ -62,6 +62,10 @@ export const LOOKS: Record<keyof typeof KIND, Look> = {
   foliage: { skin: 'paint', relief: 0, tint: 0 },
   straw: { skin: 'thatch', grain: true },
   steel: { skin: 'brushed', metal: 1, grain: true },
+  flute: { skin: 'flute', grain: true },
+  foil: { skin: 'foil', metal: 1 },
+  tape: { skin: 'foil', relief: 0.12, rough: 0.6, coat: 1, tint: 0.4 },
+  bulb: { skin: 'paint', relief: 0, rough: 0.3, tint: 0, coat: 0.6 },
 }
 
 const f3 = (v: number) => v.toFixed(3)
@@ -181,6 +185,40 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(transformed, 1.0);
 }`
 
+/**
+ * The same for a model with joints. The pattern lies on it as it was built, and
+ * the light falls on it where it is.
+ */
+export const RIGGED_VERTEX = `
+#include <skinning_pars_vertex>
+attribute vec4 fx;
+attribute vec4 turned;
+attribute vec3 color;
+varying vec3 vPlace;
+varying vec4 vFacing;
+varying vec4 vFx;
+varying vec3 vPaint;
+varying vec2 vLane;
+varying vec3 vRest;
+varying vec3 vLying;
+varying mat3 vTurn;
+void main() {
+  mat4 bone = getBoneMatrix(skinIndex.x);
+  vec4 at = bone * vec4(position, 1.0);
+  vTurn = mat3(bone);
+  // Hidden joints have shrunk to nothing.
+  float size = length(vTurn[0]);
+  if (size > 0.0) vTurn = mat3(vTurn[0] / size, vTurn[1] / max(length(vTurn[1]), 1e-6), vTurn[2] / max(length(vTurn[2]), 1e-6));
+  vRest = position;
+  vLying = turned.xyz;
+  vFacing = vec4(vTurn * turned.xyz, turned.w);
+  vFx = fx;
+  vPaint = color;
+  vLane = vec2(0.0);
+  vPlace = at.xyz;
+  gl_Position = projectionMatrix * viewMatrix * at;
+}`
+
 const IS = (k: keyof typeof KIND) =>
   `(kind > ${KIND[k] - 0.5} && kind < ${KIND[k] + 0.5})`
 
@@ -193,6 +231,18 @@ varying vec3 vPlace;
 varying vec4 vFacing;
 varying vec4 vFx;
 varying vec3 vPaint;
+#ifdef RIGGED
+varying vec3 vRest;
+varying vec3 vLying;
+varying mat3 vTurn;
+#define REST vRest
+#define TURNED(v) (vTurn * (v))
+#define BACK(v) ((v) * vTurn)
+#else
+#define REST vPlace
+#define TURNED(v) (v)
+#define BACK(v) (v)
+#endif
 #include <common>
 ${LIT_PARS}
 ${CALMED}
@@ -287,7 +337,13 @@ void main() {
   vec3 facing = normalize(vFacing.xyz);
   if (!gl_FrontFacing) facing = -facing;
   float grainy = floor(vFacing.w * 127.0 + 0.5);
-  vec3 side = abs(facing);
+#ifdef RIGGED
+  // Patterns lie on it as it was built.
+  vec3 lying = normalize(vLying) * (gl_FrontFacing ? 1.0 : -1.0);
+#else
+  vec3 lying = facing;
+#endif
+  vec3 side = abs(lying);
   bool level = side.y > 0.55;
   vec3 c = vPaint;
   float close = 1.0 - smoothstep(14.0, 60.0, eye);
@@ -314,7 +370,7 @@ void main() {
 
   // Which way the pattern lies: t along it, b across, q metres of both.
   vec3 t = vec3(1.0, 0.0, 0.0), b = vec3(0.0, 0.0, 1.0);
-  vec2 q = vPlace.xz;
+  vec2 q = REST.xz;
   bool curved = false;
   if (paved) {
     way = wayAt(s, 0.0);
@@ -330,15 +386,16 @@ void main() {
     if (kind < 0.5 || kind > 2.5 && kind < 10.5 || ${IS('concrete')} || ${IS('planks')}) marks = hard * rubberOn(s, lat, way, wide);
   } else if (grainy > 0.5) {
     // A flat face has its own frame, whatever way it turns.
-    t = side.y > 0.99 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(facing.z, 0.0, -facing.x));
-    b = cross(facing, t);
+    t = side.y > 0.99 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(lying.z, 0.0, -lying.x));
+    b = cross(lying, t);
     if (sheen.w > 0.5) {
       float a = (grainy - 1.0) * 0.0249332;
       vec3 g = t * cos(a) + b * sin(a);
-      b = cross(facing, g);
+      b = cross(lying, g);
       t = g;
     }
-    q = vec2(dot(vPlace, t), dot(vPlace, b));
+    q = vec2(dot(REST, t), dot(REST, b));
+    if (${IS('flute')}) q += vFx.y * vec2(0.48, 0.12);
   } else curved = side.y < 0.8;
 
   // Each kind may choose another surface for what it lies on.
@@ -361,13 +418,13 @@ void main() {
   if (curved) {
     // Two of three planes of the world, joined where the shape turns.
     vec3 w = pow(side, vec3(6.0));
-    vec3 dx = dFdx(vPlace), dy = dFdy(vPlace);
+    vec3 dx = dFdx(REST), dy = dFdy(REST);
     float sum = w.x + w.z + w.y * step(0.02, w.y);
     w /= sum;
     vec3 up = vec3(0.0, 1.0, 0.0);
-    if (w.x > 0.04) layAt(layer, vPlace.zy, dx.zy, dy.zy, vec3(0.0, 0.0, 1.0), up, size, w.x);
-    if (w.z > 0.04) layAt(layer, vPlace.xy, dx.xy, dy.xy, vec3(1.0, 0.0, 0.0), up, size, w.z);
-    if (w.y > 0.04) layAt(layer, vPlace.xz, dx.xz, dy.xz, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), size, w.y);
+    if (w.x > 0.04) layAt(layer, REST.zy, dx.zy, dy.zy, vec3(0.0, 0.0, 1.0), up, size, w.x);
+    if (w.z > 0.04) layAt(layer, REST.xy, dx.xy, dy.xy, vec3(1.0, 0.0, 0.0), up, size, w.z);
+    if (w.y > 0.04) layAt(layer, REST.xz, dx.xz, dy.xz, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), size, w.y);
     float got = w.x * step(0.04, w.x) + w.z * step(0.04, w.z) + w.y * step(0.04, w.y);
     skin /= got;
     tone /= got;
@@ -376,7 +433,7 @@ void main() {
   } else lay(layer, q, t, b, size, 1.0);
 
   // Broad stains: blotches, streaks, moss and dust.
-  vec4 stain = texture(uSkin, vec3(vPlace.xz * 0.0434 + vPlace.y * 0.017, ${skinAt('stain')}));
+  vec4 stain = texture(uSkin, vec3(REST.xz * 0.0434 + REST.y * 0.017, ${skinAt('stain')}));
   vec3 dyed = mix(tone.rgb / max(1.0 - 0.5 * tone.a, 0.5), c * tone.rgb * 2.0, tone.a);
   c = mix(c, dyed, tint);
   rough = skin.a * sheen.x;
@@ -489,7 +546,7 @@ void main() {
     float curtain;
     float on = fract(vFx.y * 7.31 + 0.61);
     vec3 hue = vPaint / max(max(vPaint.r, max(vPaint.g, vPaint.b)), 0.05);
-    vec3 room = eye < 90.0 && !curved ? roomAt(q, view, t, b, facing, vFx.y, mix(vec3(1.0), hue, 0.8), curtain) : hue * 0.6;
+    vec3 room = eye < 90.0 && !curved ? roomAt(q, BACK(view), t, b, lying, vFx.y, mix(vec3(1.0), hue, 0.8), curtain) : hue * 0.6;
     glowing = room * vPaint * uNight * (on > 0.28 ? 1.0 + 0.7 * on : 0.05);
     c = mix(room * 0.1, vec3(0.02, 0.05, 0.07), 0.35) + vPaint * 0.02;
     rough = 0.05;
@@ -518,6 +575,12 @@ void main() {
     through = 0.35;
     coat = 0.35;
   } else if (${IS('candy')}) sparkle = 0.5;
+  else if (${IS('bulb')}) {
+    // Glass that breathes at its own pace, or blinks.
+    float beat = uTime * (0.7 + 1.1 * fract(vFx.y * 5.7)) + vFx.y * 40.0;
+    float up = vFx.y < 0.5 ? 0.66 + 0.34 * sin(beat) : mix(0.12, 1.0, smoothstep(-0.2, 0.2, sin(beat * 2.4)));
+    glowing = c * up * (0.9 + 1.6 * uNight);
+  }
 
   if (paved) {
     // Loose ground keeps the ruts of two lanes of karts.
@@ -558,6 +621,7 @@ void main() {
       c = mix(c, dirt.rgb * (0.75 + 0.5 * streak), on);
       rough = mix(rough, 0.92, on);
     }
+#ifndef RIGGED
   } else if (side.y < 0.6 && uOpenOn > 0.5 && vFx.x <= 0.0 && eye < 90.0) {
     // Walls are dirty at the foot, where rain splashes.
     float foot = vPlace.y - texture2D(uOpen, (vPlace.xz + facing.xz * 1.9 - uOpenBox.xy) * uOpenBox.zw).r;
@@ -565,6 +629,7 @@ void main() {
     grime *= ${IS('gloss')} || ${IS('glass')} || ${IS('chrome')} ? 0.12 : 0.5;
     c = mix(c, c * vec3(0.55, 0.47, 0.38), grime);
     rough = mix(rough, 0.95, grime * 0.6);
+#endif
   }
 
   if (uFrost > 0.0 && !${IS('glass')} && vFx.w <= 0.5) {
@@ -608,7 +673,7 @@ void main() {
 
   // Light. Far off, small bumps are gone.
   float seat = relief * (1.0 - 0.75 * smoothstep(50.0, 140.0, eye));
-  vec3 n = normalize(facing - tilt * seat - (t * push.x + b * push.y) * 0.55);
+  vec3 n = normalize(facing - TURNED(tilt * seat + (t * push.x + b * push.y) * 0.55));
   if (dot(n, view) < 0.02) n = normalize(n + view * (0.02 - dot(n, view)));
   rough = calmed(clamp(rough, 0.04, 1.0), n);
   float sunlit = sunAt(vPlace, facing) * cloudAt(vPlace.xz);
@@ -627,11 +692,14 @@ void main() {
   float nl = max(0.0, dot(n, uSunDir));
   vec3 direct = body * uSunHue * nl * sunlit * mix(1.0, ao, 0.3);
   direct += glintAt(f0, rough, n, view) * sunlit * mix(1.0, deep, 0.7);
-  // What stands round the lens lights things near it from every side.
+  // What stands round the lens lights things near it from every side. It
+  // knows of roofs and walls by itself.
   float here = 1.0 - smoothstep(16.0, 80.0, eye);
-  vec3 around = here > 0.0 ? mix(ambientAt(n), roundAt(n), 0.75 * here) : ambientAt(n);
-  vec3 ambient = body * (around * ao * mix(vec3(0.84, 0.94, 1.1), vec3(1.03, 1.01, 0.98), sunlit)
-    + bounceAt(vPlace, n, sunlit) * deep);
+  float nook = mix(1.0, deep, clamp(relief, 0.0, 1.0));
+  vec3 around = ambientAt(n) * open;
+  if (here > 0.0) around = mix(around, roundAt(n) * mix(open, 1.0, 0.7), 0.7 * here);
+  vec3 ambient = body * nook * (around * mix(vec3(0.84, 0.94, 1.1), vec3(1.03, 1.01, 0.98), sunlit)
+    + bounceAt(vPlace, n, sunlit));
   float nv = clamp(dot(n, view), 0.0, 1.0);
   float shade = clamp(pow(nv + ao, exp2(-8.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
   vec3 gleam = mirrorAt(f0, rough, n, view);
