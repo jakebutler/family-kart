@@ -271,27 +271,50 @@ export function* packer(stage: Stage) {
   yield 'throat'
 }
 
-/** Everything of it that moves. It stands where its lips are. */
+/** Half an orange on an arm of chrome. It stands in its own middle. */
+export const jaw = (e: number) => (far: boolean) => {
+  const root = joint(null, 0, 0, 0)
+  const n = far ? 12 : 30
+  joint(root, 0, 0, 0, (b) => {
+    const from = b.pos.length
+    halfShell(b, far, 2.9)
+    // The mouth of each half looks at the other one.
+    b.rework(from, (v) => v.set(-e * v.y, e * v.x, v.z))
+    b.kind = KIND.gloss
+    b.tube(RED, e * 2.6, 0, 0, 1.2, e * 3.4, 0, 0, 0.9, n)
+    b.kind = KIND.plain
+  }).name = 'half'
+  // One metre of chrome, stretched as far as the half has gone.
+  joint(root, 0, 0, 0, (b) => {
+    b.kind = KIND.chrome
+    b.tube('#eef4f5', 0, 0, 0, 0.5, -e, 0, 0, 0.5, n)
+    b.kind = KIND.plain
+  }).name = 'arm'
+  return root
+}
+
+/** Puts a half where the bite has it. Returns its x beside the road. */
+export function grip(
+  o: Parameters<NonNullable<Role['play']>>[0],
+  e: number,
+  { open, lat, since }: { open: number; lat: number; since: number },
+  t0: number,
+) {
+  const pump = Math.sin(t0 * 3.4) * 0.12 * open
+  const x = lat * (1 - open) + e * (0.05 + open * (7.3 + pump))
+  const wall = e * (WIDE - 0.2)
+  const arm = part(o, 'arm')
+  arm.position.x = wall - x
+  arm.scale.x = Math.max(0.05, Math.abs(wall - x) - 2.7)
+  const jolt = since < 0.5 ? Math.sin(since * 60) * (0.5 - since) * 0.3 : 0
+  return [x, 2.05 + jolt] as const
+}
+
+/** All else of it that moves. It stands where its lips are. */
 export function packerRig(far: boolean) {
   const root = joint(null, 0, 0, 0)
   const n = far ? 12 : 30
   for (const e of [-1, 1]) {
-    const side = e < 0 ? 'left' : 'right'
-    joint(root, e * 6, 2, -DEEP, (b) => {
-      const from = b.pos.length
-      halfShell(b, far, 2.9)
-      // The mouth of each half looks at the other one.
-      b.rework(from, (v) => v.set(-e * v.y, e * v.x, v.z))
-      b.kind = KIND.gloss
-      b.tube(RED, e * 2.6, 0, 0, 1.2, e * 3.4, 0, 0, 0.9, n)
-      b.kind = KIND.plain
-    }).name = side
-    // One metre of chrome, stretched as far as the half has gone.
-    joint(root, e * (WIDE - 0.2), 2, -DEEP, (b) => {
-      b.kind = KIND.chrome
-      b.tube('#eef4f5', 0, 0, 0, 0.5, -e, 0, 0, 0.5, n)
-      b.kind = KIND.plain
-    }).name = side + 'arm'
     // Ears: cogs that turn faster the hungrier it is.
     joint(root, e * 11.4, 6.7, 0.5, (b) => {
       b.kind = KIND.gloss
@@ -431,16 +454,6 @@ export function packerRig(far: boolean) {
   return root
 }
 
-/** How far the halves are apart, `t` seconds after somebody got in. */
-export function clap(t: number) {
-  if (t < 0.2) return 0
-  if (t < 0.95) {
-    const u = (t - 0.2) / 0.75
-    return u * u * (3 - 2 * u)
-  }
-  return 1
-}
-
 /** `t` seconds after the last bite. `t0` is the clock, `hungry` 0..1. */
 export function chew(
   o: Parameters<NonNullable<Role['play']>>[0],
@@ -448,21 +461,7 @@ export function chew(
   t0: number,
   hungry: number,
 ) {
-  const open = clap(t)
-  // The halves run along with the kart while they are shut.
-  const run =
-    -DEEP -
-    Math.min(t, 0.24) * 17 * (1 - Math.min(1, Math.max(0, t - 0.24) / 0.6))
-  const jolt = t < 0.5 ? Math.sin(t * 60) * (0.5 - t) * 0.4 : 0
-  const pump = Math.sin(t0 * 3.4) * 0.12 * open
   for (const e of [-1, 1]) {
-    const side = e < 0 ? 'left' : 'right'
-    const x = 0.05 + open * (7.3 + pump)
-    const half = part(o, side)
-    half.position.set(e * x, 2.05 + jolt, run)
-    const arm = part(o, side + 'arm')
-    arm.scale.x = Math.max(0.05, WIDE - 0.2 - x - 2.7)
-    arm.position.set(e * (WIDE - 0.2), 2.05 + jolt, run)
     const i = e < 0 ? 0 : 1
     const bite = t < 0.55 ? 1 : t < 0.8 ? 1 - (t - 0.55) / 0.25 : 0
     const blink = Math.sin(t0 * 0.9) > 0.985 ? 1 : 0

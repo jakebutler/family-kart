@@ -53,7 +53,7 @@ import {
   rollers,
 } from './machines'
 import { TOWER } from './models'
-import { chew, LIPS, packerRig } from './packer'
+import { chew, grip, jaw, LIPS, packerRig } from './packer'
 import { run, works } from './throat'
 import { patches } from './patches'
 import { ORANGE, RED, WHITE } from './place'
@@ -371,6 +371,21 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     },
     130,
   )
+  // Its halves, one by one, so that a lens can do without them.
+  for (const e of [-1, 1])
+    yield* stand(
+      jaw(e),
+      3,
+      roadSite(stage, LIPS),
+      (f, o) => {
+        const { bite } = pressOf(track)
+        const [x, y] = grip(o, e, bite, f.t)
+        const p = roadSite(stage, LIPS + bite.deep, x, y)
+        o.position.set(p.x, p.y, p.z)
+        o.rotation.y = -p.yaw
+      },
+      110,
+    )
 
   yield* stand(
     works,
