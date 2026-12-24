@@ -890,12 +890,28 @@ latex or paper.
 
 ### Water
 
-`Sheet` in `water.ts` takes these kinds: `river` (calm and deep: it finds its own
-depth over whatever bed is below, clears toward the shore and foams there),
-`creek` (shallow and quick), `fall`, `veil`, `mist`, and for a breaking wave
-`barrel` (its hollow, seen from inside) and `swell` (its back). Colours: `water: { shoal, basin }` in the theme, for
-shallow and for deep. Karts leave wakes by themselves. `water.churn` names up to 8 places where
-something falls in: the water boils white there and rings run out.
+`theme.fill(sheet, stage)` lays water with `sheet.vert(x, y, z, u, v, FLOW.kind, foam)`,
+joins rows with `sheet.grid(rows)` and ends each piece with `sheet.cut()`.
+`sheet.flat(x0, z0, x1, z1, y)` is a whole pond. `u` and `v` are metres, and water
+runs toward growing `u`. `foam` is 0 to 1.
+
+| Kind           | For                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `river`        | Anything deeper than a wheel: sea, river, pool. Draw the ground below it: it finds its own depth, clears toward the shore, foams there and mirrors what stands beside it. |
+| `creek`        | Shallow and quick, over stones, down a slope of any kind.                                                                                                                 |
+| `fall`, `veil` | Falling water, thick or torn thin: `u` metres down, `v` across. `sheet.drop(...)` makes one.                                                                              |
+| `current`      | A see-through skin of water that races over a road or a wall.                                                                                                             |
+| `barrel`       | The hollow of a breaking wave from inside: `u` metres along, `v` the angle round it. Use `BARREL_PANES` flat panes, or it shows corners.                                  |
+| `swell`        | The back of that wave: `v` metres round it.                                                                                                                               |
+| `mist`         | Fog that lies low.                                                                                                                                                        |
+
+- One sheet per place: two that lie on each other look like glass on glass.
+- A `river` that ends in the open needs ground above it at its edge, or its rim shows.
+- Colours: `water: { shoal, basin }` in the theme, for shallow and for deep.
+- `water.churn(stage)` names up to 8 places `{ x, z, r, power }` where something falls
+  in: the water boils white there and rings run out.
+- Karts leave wakes, spray and drops on the lens by themselves. Nets of light on
+  the bed need `b.wet = 1` on the ground below.
 
 ### Effects
 
