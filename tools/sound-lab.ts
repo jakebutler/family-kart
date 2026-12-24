@@ -13,7 +13,7 @@ import { createRace, type Race } from '../packages/sim'
 import { gpNoise } from '../apps/host/gp-sounds'
 import { Band, songIds } from '../apps/host/music/band'
 import { calm, type Mood, type Song } from '../apps/host/music/score'
-import { scenes, songs } from '../apps/host/music/songs'
+import { flourishes, scenes, songs } from '../apps/host/music/songs'
 import { music, notesFor } from '../apps/host/music'
 import { loadGp } from '../apps/host/gp-host'
 import { loudness, moment, truePeak } from '../apps/host/sound/dsp'
@@ -36,6 +36,8 @@ type Scene = {
   without?: string[]
   /** A song on its own, with what happens in it. */
   song?: string
+  /** The opening of that course instead. */
+  intro?: boolean
   mood?: Partial<Mood>
   /** Seconds between which a stretch goes by, and its tune. */
   stretch?: [from: number, to: number, play: string]
@@ -85,7 +87,10 @@ async function record(o: Scene) {
       stage.sweep()
     })
   } else if (o.song) {
-    const song = { ...songs, ...scenes }[o.song] as Song
+    const { song: name, intro } = o
+    const song = intro
+      ? flourishes[name]
+      : ({ ...songs, ...scenes }[name] as Song)
     await stage.bank.ready(['clap/concert/0', ...songIds(song)])
     const band = new Band(stage, song)
     clock(ctx, 30, (t) => {

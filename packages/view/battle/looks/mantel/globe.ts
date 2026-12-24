@@ -260,7 +260,7 @@ export function drawStand(site: Site, i: number) {
         side - a,
         4.25,
         3.7,
-        { lit: true, part: [k / 5, (k + 1) / 5] },
+        { part: [k / 5, (k + 1) / 5] },
       )
     }
 }

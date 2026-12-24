@@ -21,7 +21,7 @@ import { createRace, type Race } from '../../sim'
 import { stageCast } from '../gp/cast'
 import { Director, type Star } from '../gp/director'
 import { Daylight } from '../gp/daylight'
-import { DECAL } from '../gp/decals'
+import { DECAL, Decals } from '../gp/decals'
 import { buildFx } from '../gp/fx'
 import { Grass } from '../gp/grass'
 import { GpWorld, type GpWorldOpts } from '../gp'
@@ -185,6 +185,7 @@ export class BattleWorld extends GpWorld {
     if (this.portals) this.scene.add(this.portals.root)
     this.bunches = new Bunches(phone)
     pen.fine = 0
+    this.decals = new Decals(260)
     this.shells = new Shells(phone ? 48 : 96)
     this.fx = buildFx(track, this.caps, this.theme, this.decals, this.shells)
     if (film) {
@@ -244,7 +245,7 @@ export class BattleWorld extends GpWorld {
       o?.mesh.layers.enable(STILL)
     for (const o of [this.signs, hemi, sun]) o.layers.enable(STILL)
     for (const [i, one] of crew.entries()) {
-      this.sit(one, i)
+      yield* this.sitting(one, i)
       yield 'kart'
     }
     this.extras = arena.extras?.(site) ?? null

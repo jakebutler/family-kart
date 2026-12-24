@@ -1,7 +1,7 @@
 import type { Race } from '../../../packages/sim'
 import { Bank } from './bank'
 import { Mixer, type Strip } from './mixer'
-import { recipes, type SoundName, soundNames } from './recipes'
+import { type Recipe, recipes, type SoundName, soundNames } from './recipes'
 import type { Id } from './render'
 import { type Place, roomOf } from './spaces'
 
@@ -22,6 +22,8 @@ export type Cue = {
   pitch?: number
   /** Seconds from now. */
   delay?: number
+  /** Which take, if it matters: for `driver` the number of the driver. */
+  take?: number
 }
 
 /** Somebody who listens: a driver with a part of the screen. */
@@ -62,13 +64,14 @@ export class Stage {
   /** Semitones that the music is above C: tuned sounds follow it. */
   key = 0
   private loops = new Map<string, Loop>()
-  private voices = new Set<AudioBufferSourceNode>()
+  /** How much each sound that plays now matters. */
+  private voices = new Map<AudioBufferSourceNode, number>()
   private recent = new Map<string, number>()
   private takes = new Map<SoundName, number>()
 
-  constructor(ctx: AudioContext, studio = true) {
+  constructor(ctx: AudioContext, bank: Bank) {
     this.ctx = ctx
-    this.bank = new Bank(ctx, studio)
+    this.bank = bank
     this.mixer = new Mixer(ctx, this.bank)
   }
 
@@ -143,11 +146,14 @@ export class Stage {
     undefined
 
   play(name: SoundName, o: Cue = {}) {
-    const recipe = recipes[name]
+    const recipe = recipes[name] as Recipe | undefined
+    // The show may ask for something that nobody has recorded.
+    if (!recipe) return
     if (recipe.loop) return this.hold(name, o)
     const { ctx, bank } = this
-    if (ctx.state === 'closed' || this.voices.size >= VOICES) return
-    const take = this.takes.get(name) ?? 0
+    if (ctx.state === 'closed') return
+    const all = recipe.takes ?? 1
+    const take = (o.take ?? this.takes.get(name) ?? 0) % all
     const id: Id = `sound/${name}/${take}`
     const buffer = bank.get(id)
     if (!buffer) return
@@ -167,9 +173,13 @@ export class Stage {
     // over would be four times as loud.
     const since = start - (this.recent.get(name) ?? -9)
     if (Math.abs(since) < 0.07) gain *= 0.6
+    gain *= this.familiar(name, now)
+    if (this.mixer.solemn && !recipe.duck) gain *= 0.6
+    const weight = gain * 10 ** (recipe.loud / 20) * (recipe.duck ? 3 : 1)
+    if (this.voices.size >= VOICES && !this.yield(weight)) return
     this.recent.set(key, start)
     this.recent.set(name, start)
-    this.takes.set(name, (take + 1) % (recipe.takes ?? 1))
+    this.takes.set(name, (take + 1) % all)
 
     const source = ctx.createBufferSource()
     source.buffer = buffer
@@ -186,7 +196,7 @@ export class Stage {
     pan.pan.value = Math.min(1, Math.max(-1, spot.pan))
     source.connect(level).connect(pan)
     pan.connect(recipe.bus === 'menu' ? this.mixer.menu : spot.strip.effects)
-    this.voices.add(source)
+    this.voices.set(source, weight)
     source.onended = () => {
       this.voices.delete(source)
       pan.disconnect()
@@ -197,6 +207,32 @@ export class Stage {
         1 - (1 - recipe.duck) * strength,
         Math.min(1.8, recipe.seconds * 0.4),
       )
+  }
+
+  private heard = new Map<SoundName, { n: number; at: number }>()
+  /** The tenth coin in a row needs to say less than the first. */
+  private familiar(name: SoundName, now: number) {
+    const had = this.heard.get(name) ?? { n: 0, at: now }
+    const n = had.n * Math.exp((had.at - now) / 12)
+    had.n = n + 1
+    had.at = now
+    this.heard.set(name, had)
+    return Math.max(0.55, 1 - 0.07 * n)
+  }
+
+  /** Too much at once: the least of all goes, if it is less than this. */
+  private yield(weight: number) {
+    let least: AudioBufferSourceNode | undefined
+    let low = weight
+    for (const [voice, w] of this.voices)
+      if (w < low) {
+        low = w
+        least = voice
+      }
+    if (!least) return false
+    this.voices.delete(least)
+    least.stop()
+    return true
   }
 
   /**
@@ -227,7 +263,7 @@ export class Stage {
       gain.gain.value = 0
       const pan = ctx.createStereoPanner()
       pan.pan.value = Math.min(1, Math.max(-1, spot.pan))
-      const out = spot.strip.effects
+      const out = spot.strip.loops
       source.connect(gain).connect(pan).connect(out)
       // Two of the same must not run in step.
       source.start(now, Math.random() * buffer.duration)
@@ -256,9 +292,9 @@ export class Stage {
       loop.side = spot.pan
       loop.pan.pan.setTargetAtTime(spot.pan, now, 0.06)
     }
-    if (spot.strip.effects !== loop.out) {
+    if (spot.strip.loops !== loop.out) {
       loop.pan.disconnect()
-      loop.out = spot.strip.effects
+      loop.out = spot.strip.loops
       loop.pan.connect(loop.out)
     }
   }
@@ -298,7 +334,7 @@ export class Stage {
     for (const loop of this.loops.values())
       loop.gain.gain.setTargetAtTime(0, now, 0.005)
     this.loops.clear()
-    for (const voice of this.voices) voice.stop(now + 0.02)
+    for (const voice of this.voices.keys()) voice.stop(now + 0.02)
   }
   get busy() {
     return { loops: this.loops.size, voices: this.voices.size }
@@ -316,10 +352,24 @@ export const soundIds = (names: readonly SoundName[]): Id[] =>
 export { soundNames }
 
 let stage: Stage | undefined
+let early: Bank | undefined
 /** The desk of this context. Made on first use. */
 export function stageOf(ctx: AudioContext, studio = true) {
-  if (stage?.ctx !== ctx) stage = new Stage(ctx, studio)
+  if (stage?.ctx !== ctx) {
+    early?.open(ctx)
+    stage = new Stage(ctx, early ?? new Bank(ctx, studio))
+    early = undefined
+  }
   return stage
+}
+/**
+ * Records these before anybody has touched the page, when there may be no
+ * sound yet, so that the first touch is answered at once.
+ */
+export function recordEarly(ids: readonly Id[]) {
+  if (stage || typeof Worker === 'undefined' || !window.AudioContext) return
+  early ??= new Bank()
+  early.want(ids)
 }
 
 /**

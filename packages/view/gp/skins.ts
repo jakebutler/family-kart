@@ -50,7 +50,7 @@ export const SKINS = {
       float broom = noise(uv * vec2(6.0, 380.0), ivec2(6, 380), 4);
       float crack = line_(uv, 3, 0.0035, 9) * smoothstep(0.5, 0.62, fbm(uv, 3, 2, 12));
       h = 0.0009 * fine + 0.0005 * broom - 0.004 * hole - 0.004 * crack;
-      c = vec3(0.86 + 0.28 * cloud) * (0.95 + 0.1 * fine);
+      c = vec3(0.72 + 0.56 * cloud) * (0.94 + 0.12 * fine);
       c *= mix(vec3(1.0), vec3(1.05, 1.0, 0.93), smoothstep(0.4, 0.7, fbm(uv, 3, 3, 6)));
       c *= 1.0 - 0.5 * hole - 0.55 * crack;
       r = 0.72 + 0.16 * fine + 0.1 * hole;`,
@@ -146,15 +146,19 @@ export const SKINS = {
     tile: 2,
     steep: 0.09,
     glsl: `
-      float peel = fbm(uv, 80, 3, 1), wide = fbm(uv, 5, 4, 2);
+      float peel = fbm(uv, 80, 3, 1), wide = fbm(uv, 5, 5, 2);
       float brush = noise(uv * vec2(260.0, 5.0), ivec2(260, 5), 3);
+      float strokes = noise(uv * vec2(34.0, 2.0), ivec2(34, 2), 9);
       vec4 speck = cells(uv, 60, 4);
       float dot_ = step(speck.z, 0.035) * smoothstep(0.2, 0.06, speck.x);
       float scratch = scratches(uv, 9, 0.0012, 5);
-      h = 0.00055 * peel + 0.00016 * brush - 0.0002 * scratch;
-      c = vec3(0.965 + 0.07 * wide) * (0.985 + 0.03 * peel);
-      c *= 1.0 - 0.2 * dot_ - 0.05 * scratch;
-      r = 0.4 + 0.18 * wide + 0.06 * peel + 0.16 * scratch;`,
+      // Here and there it has flaked off down to the first coat.
+      vec4 flake = cells(warp(uv, 26, 0.012, 7), 17, 8);
+      float chip = step(flake.z, 0.07) * smoothstep(0.3, 0.24, flake.x) * step(0.5, fbm(uv, 3, 2, 12));
+      h = 0.00055 * peel + 0.0002 * brush + 0.0008 * wide - 0.0002 * scratch - 0.0005 * chip;
+      c = vec3(0.86 + 0.28 * wide) * (0.97 + 0.06 * strokes) * (0.98 + 0.04 * peel);
+      c *= 1.0 - 0.25 * dot_ - 0.08 * scratch - 0.22 * chip;
+      r = 0.36 + 0.3 * wide + 0.06 * peel + 0.16 * scratch + 0.3 * chip;`,
   },
   brick: {
     tile: 2,
@@ -189,8 +193,8 @@ export const SKINS = {
       float knock = smoothstep(0.55, 0.25, lump.x) * step(0.45, lump.z);
       float crack = line_(uv, 2, 0.0022, 6) * smoothstep(0.55, 0.66, fbm(uv, 3, 2, 7));
       h = 0.004 * swirl + 0.0016 * knock + 0.0011 * grit - 0.003 * crack;
-      c = vec3(0.92 + 0.14 * swirl) * (0.96 + 0.08 * grit) * (1.0 + 0.03 * knock);
-      c *= 1.0 - 0.35 * crack;
+      c = vec3(0.82 + 0.34 * swirl) * (0.95 + 0.1 * grit) * (1.0 + 0.05 * knock);
+      c *= 1.0 - 0.45 * crack;
       r = 0.84 + 0.12 * grit;`,
   },
   rock: {

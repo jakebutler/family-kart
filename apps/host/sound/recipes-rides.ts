@@ -1188,14 +1188,15 @@ export const rides = {
   // Snow globes and what connects them.
   portal: {
     seconds: 1.6,
-    loud: 0,
+    loud: -2,
     stereo: true,
+    takes: 2,
     duck: 0.6,
     gap: 0.12,
-    make: (t) => {
+    make: (t, take) => {
       // In at one ear and out at the other, with the pitch turned inside out.
       t.tone({
-        hz: line([0, 180], [0.45, 1400], [0.55, 90], [1.3, 420]),
+        hz: line([0, 180], [0.45, 1250 - 250 * take], [0.55, 90], [1.3, 420]),
         wave: 'triangle',
         fm: [1.5, 2],
         amp: 0.4,
@@ -1203,9 +1204,9 @@ export const rides = {
         pan: (s) => (s < 0.5 ? -s * 1.8 : 0.9 - (s - 0.5)),
       })
       t.noise({
-        hz: line([0, 300], [0.48, 6000], [0.58, 500], [1.4, 1800]),
+        hz: line([0, 300], [0.48, 3000], [0.58, 500], [1.4, 1400]),
         q: 2.2,
-        amp: line([0, 0.1], [0.48, 1.3], [0.62, 0.9], [1.5, 0]),
+        amp: line([0, 0.1], [0.48, 1], [0.62, 0.9], [1.5, 0]),
         pan: (s) => (s < 0.5 ? -0.8 : 0.8),
       })
       t.tone({

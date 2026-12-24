@@ -218,7 +218,7 @@ export const MANTEL_LOOK: ArenaLook = {
       Math.PI,
       CLOCK.r * 2,
       CLOCK.r * 2,
-      { lit: true },
+      {},
     )
   },
   extras(site) {

@@ -3,9 +3,13 @@ import { type Id, type Recording, render } from './render'
 /** How many recordings the studio may have in hand. */
 const AHEAD = 2
 
+/** Echoes must have exactly the rate of the audio context they are used in. */
+const fussy = (id: Id) => id.startsWith('clap/')
+
 /**
  * Keeps the recordings of one audio context. Ask for one with `get`: if it is
  * not there yet, it is made next. Everything else is made in quiet moments.
+ * It can begin before there is a context, which has to wait for a touch.
  */
 export class Bank {
   private shelf = new Map<Id, AudioBuffer>()
@@ -14,8 +18,8 @@ export class Bank {
   private waiting: { ids: Set<Id>; done: () => void }[] = []
   private studio: Worker | undefined
   private closed = false
-  private ctx: BaseAudioContext
-  constructor(ctx: BaseAudioContext, studio = true) {
+  private ctx: BaseAudioContext | undefined
+  constructor(ctx?: BaseAudioContext, studio = true) {
     this.ctx = ctx
     if (studio)
       try {
@@ -34,6 +38,12 @@ export class Bank {
           this.next()
         }
       } catch {}
+  }
+
+  /** From now on it records for this context. */
+  open(ctx: BaseAudioContext) {
+    this.ctx = ctx
+    this.next()
   }
 
   get(id: Id) {
@@ -91,11 +101,10 @@ export class Bank {
   private store(id: Id, { channels, rate }: Recording) {
     this.busy.delete(id)
     if (this.closed) return
-    const buffer = this.ctx.createBuffer(
-      channels.length,
-      channels[0].length,
-      rate,
-    )
+    const [numberOfChannels, { length }] = [channels.length, channels[0]]
+    const buffer = this.ctx
+      ? this.ctx.createBuffer(numberOfChannels, length, rate)
+      : new AudioBuffer({ numberOfChannels, length, sampleRate: rate })
     channels.forEach((c, i) =>
       buffer.copyToChannel(c as Float32Array<ArrayBuffer>, i),
     )
@@ -103,23 +112,31 @@ export class Bank {
     for (const w of this.waiting) if (w.ids.delete(id) && !w.ids.size) w.done()
     this.waiting = this.waiting.filter((w) => w.ids.size)
   }
+  /** The next one that can be made now. */
+  private take() {
+    const i = this.ctx ? 0 : this.queue.findIndex((id) => !fussy(id))
+    return i < 0 ? undefined : this.queue.splice(i, 1)[0]
+  }
   private timer = false
   private next() {
     if (this.closed) return
+    const rate = this.ctx?.sampleRate ?? 48000
     if (this.studio) {
-      while (this.busy.size < AHEAD && this.queue.length) {
-        const id = this.queue.shift()!
+      while (this.busy.size < AHEAD) {
+        const id = this.take()
+        if (!id) return
         this.busy.add(id)
-        this.studio.postMessage({ id, rate: this.ctx.sampleRate })
+        this.studio.postMessage({ id, rate })
       }
       return
     }
-    if (this.timer || !this.queue.length) return
+    // Without a studio nothing is made until somebody wants to hear it.
+    if (this.timer || !this.queue.length || !this.ctx) return
     this.timer = true
     setTimeout(() => {
       this.timer = false
-      const id = this.queue.shift()
-      if (id) this.store(id, render(id, this.ctx.sampleRate))
+      const id = this.take()
+      if (id) this.store(id, render(id, rate))
       this.next()
     }, 8)
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { canvasTex } from './mesh'
-import { lit as light, litDefines, litKey, LIT_PARS } from './light'
+import { lit as light, litDefines, litKey, LIT_PARS, look } from './light'
 import { clock, ROUND_FOG } from './world'
 
 /** Colours of a sign made for one course. */
@@ -115,10 +115,25 @@ ${LIT_PARS}`
 /** Painted boards grow dim at night, unless a lamp or a kart shines on them. */
 const DUSK = `
 #include <map_fragment>
+#ifdef FINE
+{
+  vec3 face = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
+  float open = openAt(vPlace);
+  vec3 falls = ambientAt(face) * open + lampAt(vPlace, face)
+    + uSunHue * max(0.0, dot(face, uSunDir)) * sunAt(vPlace, face) * cloudAt(vPlace.xz);
+  // A lacquered board, or a tube that glows by itself.
+  vec3 view = normalize(cameraPosition - vPlace);
+  float f = 0.04 + 0.5 * pow(1.0 - abs(dot(view, face)), 5.0);
+  diffuseColor.rgb = vLit > 0.5
+    ? diffuseColor.rgb * (1.1 + 1.5 * uNight)
+    : diffuseColor.rgb * falls + envAt(reflect(-view, face), 0.4) * f * open;
+}
+#else
 if (uNight > 0.0 && vLit < 0.5) {
   vec3 face = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
   diffuseColor.rgb *= mix(vec3(1.0), min(vec3(1.0), vec3(0.4, 0.43, 0.52) + 0.75 * lampAt(vPlace, face)), uNight);
 }
+#endif
 diffuseColor.rgb = gloomy(diffuseColor.rgb, vPlace);`
 
 /** Every sign and picture on the course, in one draw call. */
@@ -130,6 +145,8 @@ export class Signs {
   /** For each corner: its slot, then its place there. */
   private at: [slot: Slot, u: number, v: number][] = []
   private idx: number[] = []
+  /** Some pictures have holes. */
+  private clear = false
 
   private slot(key: string, tall: number, lit: boolean, paint: Painter) {
     const old = this.slots.find((s) => s.key === key)
@@ -184,8 +201,11 @@ export class Signs {
       back = false,
       lit = false,
       part = [0, 1] as readonly [from: number, to: number],
+      /** What is behind it shows where nothing is painted. */
+      clear = false,
     } = {},
   ) {
+    this.clear ||= clear
     this.place(this.slot(key, tall, lit, draw), x, y, z, yaw, w, h, back, part)
   }
 
@@ -251,6 +271,10 @@ export class Signs {
       }
     })
     const mat = new T.MeshBasicMaterial({ map, color: '#e8e8e8' })
+    if (this.clear) {
+      mat.transparent = true
+      mat.alphaTest = 0.03
+    }
     Object.assign(mat, { defines: litDefines() })
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, clock, light)
@@ -260,6 +284,13 @@ export class Signs {
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', FRAGMENT)
         .replace('#include <map_fragment>', DUSK)
+      if (look.fine)
+        s.fragmentShader = s.fragmentShader
+          .replace(
+            '#include <opaque_fragment>',
+            '#include <opaque_fragment>\ngl_FragColor.rgb = airOver(gl_FragColor.rgb, vPlace);',
+          )
+          .replace('#include <fog_fragment>', '')
     }
     mat.customProgramCacheKey = () => 'gp-signs' + litKey()
     const mesh = new T.Mesh(g, mat)

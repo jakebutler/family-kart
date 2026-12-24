@@ -558,7 +558,7 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
         PI - lean,
         (wide / 5) * 1.12,
         2.5 * h,
-        { lit: true, part: [k / 5, (k + 1) / 5] },
+        { part: [k / 5, (k + 1) / 5] },
       )
     }
     yield 'stocking'
@@ -1004,7 +1004,7 @@ function photo(
     yaw,
     w * 0.72,
     h * 0.78,
-    { lit: true },
+    {},
   )
 }
 
@@ -1285,7 +1285,7 @@ function* walls(site: Site, s: Shelf, put: Put): Generator<string, void> {
     -PI / 2,
     50,
     35,
-    { lit: true },
+    {},
   )
   put(s.right - 9, 0, -70, PI / 2, (b, far) => bookcase(b, far, s))
   yield 'bookcase'
