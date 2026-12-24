@@ -109,10 +109,10 @@ const places: Place[] = [
     air: (lap) =>
       lap < 3
         ? {
-            fog: '#f7d9a6',
-            near: 46,
-            far: 330,
-            dust: 2.1,
+            fog: '#efdfc0',
+            near: 80,
+            far: 520,
+            dust: 1.7,
             lamps: 0.45,
             hemiSky: '#fff0d8',
             hemiGround: '#d8a878',
