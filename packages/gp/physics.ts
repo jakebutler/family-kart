@@ -69,8 +69,6 @@ export const driveUse = [false, false, false, false]
 export const ownBrake = [false, false, false, false]
 const driveHelp = [false, false, false, false]
 const hazardSlow = [1, 1, 1, 1]
-/** What the wind behind a player who has lost the others adds to top speed. */
-const tailwind = [0, 0, 0, 0]
 const hazardGrip = [1, 1, 1, 1]
 
 function n0(v: number | undefined) {
@@ -128,7 +126,6 @@ export function resetPhysicsScratch(n: number) {
     driveUse[i] = false
     driveHelp[i] = false
     hazardSlow[i] = hazardGrip[i] = 1
-    tailwind[i] = 0
   }
   while (hits.length < n) {
     hits.push(blankHit())
@@ -272,59 +269,8 @@ export function turnRateAt(k: GpKart, v: number, tune: GpTune) {
   return peak + (floor - peak) * t
 }
 
-export const TAILWIND: Record<GpState['klass'], number> = {
-  picnic: 0.14,
-  rally: 0.09,
-  gp: 0.04,
-  dash: 0,
-}
-export const HEADWIND: Record<GpState['klass'], number> = {
-  picnic: 0.06,
-  rally: 0.04,
-  gp: 0,
-  dash: 0,
-}
-export const SPAN = { from: 30, to: 200 }
-/** Metres behind the next kart at which it begins, and at which it is full. */
-const LEFT = 35
-const LOST = 140
-
-/**
- * Nobody should drive alone for a whole race. A player far behind the next kart
- * is a little faster, more so on the Family level, and so is the computer driver
- * who chases the leading player. Nobody is ever slowed down for it.
- */
-export function blowTailwind(race: Race, gp: GpState) {
-  const isCpu = (o: Kart) => !!race.cpu?.includes(o.seat)
-  for (const me of race.karts) {
-    let next: Kart | undefined
-    let led = false
-    for (const o of race.karts) {
-      if (o === me || o.retired || o.s <= me.s) continue
-      if (!next || o.s < next.s) next = o
-    }
-    if (next && isCpu(me))
-      led = isCpu(next) || race.karts.some((o) => !isCpu(o) && o.s > next.s)
-    const gap = next && !led ? next.s - me.s : 0
-    tailwind[me.seat] =
-      Math.max(0, Math.min(1, (gap - LEFT) / (LOST - LEFT))) *
-      TAILWIND[gp.klass]
-  }
-  const all = race.karts.filter((o) => !isCpu(o) && !o.retired)
-  if (all.length < 2) return
-  let mid = 0
-  for (const o of all) mid += o.s / all.length
-  for (const o of all) {
-    const by = o.s - mid
-    const far = (Math.abs(by) - SPAN.from) / (SPAN.to - SPAN.from)
-    const f = Math.max(0, Math.min(1, far))
-    if (by > 0) tailwind[o.seat] -= f * HEADWIND[gp.klass]
-    else tailwind[o.seat] = Math.max(tailwind[o.seat], f * TAILWIND[gp.klass])
-  }
-}
-
-/** 1 for most, more for somebody far behind. */
-export const tailOf = (k: GpKart) => 1 + (tailwind[k.seat] ?? 0)
+/** 1 for most, more for somebody far behind: see together.ts. */
+export const tailOf = (k: GpKart) => 1 + (k.wind ?? 0)
 
 export function vmaxOf(k: GpKart, gp: GpState, hit: GpHit) {
   const tune = gp.tune
@@ -891,6 +837,9 @@ function applySolids(
   }
 }
 
+/** With steering help, a wall costs only this part of the speed. */
+const HELP_WALL = 0.35
+
 export function applyWalls(
   track: GpTrack,
   gp: GpState,
@@ -963,7 +912,7 @@ export function applyWalls(
     if (closing < 4) loss *= 0.28
     loss *= 1 - 0.04 * (k.stats.mass - 1)
     if (gp.wallSoft?.[k.seat]) loss *= tune.wallSoftMul
-    if (gp.assists?.[k.seat]) loss *= SOFT.wall
+    if (gp.assists?.[k.seat]) loss *= HELP_WALL
     vAlong *= 1 - loss
     vAlong *= tune.wallSlideKeep + (1 - tune.wallSlideKeep) * (1 - impact)
     k.vx = tx * vAlong + rx * vLat
@@ -994,8 +943,6 @@ export function applyWalls(
   if (speedXZ(k) < 1) k.wallPin = n0(k.wallPin) + 1
   else k.wallPin = 0
 }
-
-export const SOFT = { wall: 0.35 }
 
 /** Metres of a floating kart that sit below the surface. */
 const DRAFT = 0.5

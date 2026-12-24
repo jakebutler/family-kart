@@ -1,9 +1,11 @@
-// The last child on the couch: far behind there is a little wind in the back,
-// and one of the computer drivers waits to be overtaken.
+// Grown-ups and children in one race: a wind that keeps them together, a salmon
+// that carries whoever has lost the others, a hand that turns back whoever faces
+// a wall, and a computer driver who waits to be overtaken.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Input } from '../packages/contracts'
 import * as gp from '../packages/gp'
-import { blowTailwind, tailOf } from '../packages/gp/physics'
+import { tailOf } from '../packages/gp/physics'
+import { blowTailwind } from '../packages/gp/together'
 import { createRace } from '../packages/sim'
 
 afterEach(() => gp.setGpTrack(null))
@@ -34,11 +36,12 @@ function wind(klass: gp.GpClass, cpu: number[], far: number[]) {
   return race.gp!.karts.map((k) => Number((tailOf(k) - 1).toFixed(3)))
 }
 
-describe('a tailwind for whoever has lost the others', () => {
-  it('blows harder the further behind they are, and hardest for Family', () => {
-    expect(wind('picnic', [], [100, 500, 520, 540])).toEqual([0.14, 0, 0, 0])
-    expect(wind('rally', [], [100, 500, 520, 540])).toEqual([0.09, 0, 0, 0])
-    expect(wind('dash', [], [100, 500, 520, 540])).toEqual([0, 0, 0, 0])
+describe('a wind that keeps everybody together', () => {
+  it('blows harder the further apart they are, and hardest for Family', () => {
+    const far = [100, 500, 520, 540]
+    expect(wind('picnic', [], far)).toEqual([0.14, -0.019, -0.026, -0.034])
+    expect(wind('rally', [], far)).toEqual([0.09, -0.013, -0.018, -0.022])
+    expect(wind('gp', [], far)).toEqual([0, 0, 0, 0])
     expect(wind('picnic', [], [430, 500, 520, 540])[0]).toBeCloseTo(0.047, 2)
     expect(wind('picnic', [], [480, 500, 520, 540])).toEqual([0, 0, 0, 0])
   })
@@ -46,8 +49,87 @@ describe('a tailwind for whoever has lost the others', () => {
   it('helps a computer driver only to chase the leading player', () => {
     expect(wind('picnic', [2, 3], [600, 580, 400, 200])).toEqual([0, 0, 0, 0])
     expect(wind('picnic', [2, 3], [600, 100, 400, 90])).toEqual([
-      0, 0.14, 0.14, 0,
+      -0.06, 0.14, 0.14, 0,
     ])
+  })
+
+  it('never blows into the face of somebody who plays alone', () => {
+    expect(wind('picnic', [1, 2, 3], [900, 580, 400, 200])[0]).toBe(0)
+    expect(wind('rally', [1, 2, 3], [900, 580, 400, 200])[0]).toBe(0)
+  })
+})
+
+describe('the salmon', () => {
+  /** Seat 0 stands still until the others are gone, then uses a salmon. */
+  function left(klass: gp.GpClass, wait: number) {
+    const race = start(klass, [])
+    const state = race.gp!
+    const drive = (hands: Partial<Input>) => {
+      const inputs = new Map<number, Input>()
+      for (let s = 1; s < 4; s++) inputs.set(s, gp.gpBot(race, s, 'normal'))
+      inputs.set(0, { steer: 0, brake: false, ...hands })
+      gp.stepGp(race, inputs)
+    }
+    while (state.flow !== 'race') drive({})
+    for (let i = 0; i < 4 * 60; i++) drive({})
+    for (let i = 0; i < wait; i++) drive({ brake: true })
+    const me = state.karts[0]
+    me.item = 'salmon'
+    me.rouletteTicks = 0
+    drive({ use: true })
+    const gap = () => {
+      const s = (seat: number) => race.karts.find((k) => k.seat === seat)!.s
+      return Math.min(s(1), s(2), s(3)) - s(0)
+    }
+    return { me, drive, gap }
+  }
+
+  it('carries whoever is far behind up to the others, by itself', () => {
+    const { me, drive, gap } = left('picnic', 300)
+    expect(me.carry).toBeGreaterThan(0)
+    const before = gap()
+    expect(before).toBeGreaterThan(60)
+    // The stick hard over the whole time: it does not listen.
+    let ticks = 0
+    while (me.carry && ticks++ < 700) {
+      drive({ steer: 1 })
+      expect(me.mode).not.toBe('rescue')
+      expect(me.mode).not.toBe('spin')
+    }
+    expect(ticks).toBeLessThan(600)
+    expect(gap()).toBeLessThan(before - 45)
+  })
+
+  it('only leaps for somebody close behind, and on the Expert level', () => {
+    expect(left('picnic', 0).me.carry).toBeUndefined()
+    expect(left('gp', 300).me.carry).toBeUndefined()
+  })
+})
+
+describe('steering help', () => {
+  /** Turned right round on an ordinary road: how far off is it after 2 s? */
+  function turned(help: boolean) {
+    const race = start('rally', [])
+    race.gp!.assists[0] = help
+    const drive = (steer: number) => {
+      const inputs = new Map<number, Input>()
+      for (let s = 0; s < 4; s++) inputs.set(s, gp.gpBot(race, s, 'normal'))
+      if (race.tick > 400) inputs.set(0, { steer, brake: false, gas: true })
+      gp.stepGp(race, inputs)
+    }
+    while (race.tick < 402) drive(0)
+    const me = race.gp!.karts[0]
+    const road = () => track.samples[Math.round(me.wrapS / 2)].yaw
+    me.yaw = road() + 2.6
+    me.vx = me.vz = 0
+    for (let i = 0; i < 75; i++) drive(1)
+    const off = me.yaw - road()
+    return Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
+  }
+
+  it('turns back whoever faces the wrong way, and nobody without it', () => {
+    expect(turned(true)).toBeLessThan(0.9)
+    expect(turned(false)).toBeGreaterThan(0.9)
   })
 })
 

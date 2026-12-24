@@ -505,6 +505,8 @@ export type GpKart = {
   stats: GpStats
   cloakTicks?: number
   leapTicks?: number
+  /** What the wind adds to top speed: see together.ts. */
+  wind?: number
   /** Ticks for which a salmon still carries this kart. */
   carry?: number
   /** Ticks since this kart turned away from the road, with steering help. */

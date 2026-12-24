@@ -9,7 +9,6 @@ import { initLoose, stepLoose } from './loose'
 import {
   applyPads,
   applyWalls,
-  blowTailwind,
   fillDrive,
   GRID_S,
   HZ,
@@ -31,7 +30,7 @@ import { resize, smallIndex } from './rides/small'
 import { setGpTrack, gpTrack } from './session'
 import { statsFor } from './stats'
 import { at, groundHeight } from './track'
-import { carry, pickUp, turnBack } from './together'
+import { blowTailwind, carry, pickUp, turnBack } from './together'
 import { clampTune, defaultTune } from './tune'
 import type {
   GpClass,

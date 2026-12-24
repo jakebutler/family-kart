@@ -23,7 +23,7 @@ Press **X** to use the item shown under your driver name, or tap **ITEM** on a p
 | Seeker   | Chases the kart ahead. Hold ITEM to drag it as a shield |
 | Bubble   | Blocks one hit                                          |
 | Horn     | Blasts everyone near you and clears incoming seekers    |
-| Salmon   | Leap ahead                                              |
+| Salmon   | Leap ahead; far behind, it carries you to the others    |
 | Jay      | Dives at first place                                    |
 | Star     | Invincible and fast                                     |
 

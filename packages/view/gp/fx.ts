@@ -722,6 +722,60 @@ export function buildFx(
         )
       }
     }
+    if (k.carry && k.ride === undefined) {
+      // The salmon swims through a river of its own, wherever the road is.
+      for (const e of [-1, 1]) {
+        trails.draw(
+          `run${k.seat}${e}`,
+          TRAIL.foam,
+          k.x + cos * e * 0.8 + sin * 1.2,
+          k.y + 0.08,
+          k.z + sin * e * 0.8 - cos * 1.2,
+          0.5,
+          '#d9f6ff',
+          0.85,
+        )
+        if (chance(caps.phone ? 14 : 34, dt))
+          motes.add(
+            SPRAY,
+            k.x + cos * e * 0.9 + sin * 1.6,
+            k.y + 0.2,
+            k.z + sin * e * 0.9 - cos * 1.6,
+            k.vx * 0.55 + cos * e * 3.4,
+            2.4 + Math.random() * 2.6,
+            k.vz * 0.55 + sin * e * 3.4,
+          )
+      }
+      if (chance(16, dt))
+        motes.add(
+          FROTH,
+          k.x - sin * 2 + cos * side * 0.6,
+          k.y + 0.2,
+          k.z + cos * 2 + sin * side * 0.6,
+          k.vx * 0.3,
+          1.6,
+          k.vz * 0.3,
+        )
+    }
+    // The wind that keeps everybody together: past the kart from behind for
+    // whoever is far back, and into the face of whoever is far ahead.
+    const wind = k.wind ?? 0
+    if (down && Math.abs(wind) > 0.02 && v > 8)
+      if (chance(Math.min(1, Math.abs(wind) / 0.1) * 26, dt)) {
+        const from = wind > 0 ? -3 : 7
+        const pace = wind > 0 ? 1.5 : 0.2
+        const wide = 1.1 + Math.random() * 1.3
+        motes.add(
+          WIND,
+          k.x + sin * from + cos * side * wide,
+          k.y + 0.4 + Math.random() * 1.5,
+          k.z - cos * from + sin * side * wide,
+          k.vx * pace,
+          0,
+          k.vz * pace,
+          1.5,
+        )
+      }
     if (k.slipTicks > 20 && chance(30, dt))
       motes.add(
         WIND,

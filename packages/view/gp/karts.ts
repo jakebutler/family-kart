@@ -18,6 +18,7 @@ import { glider, GLIDER_Y, screw } from '../cast/gliders'
 import type { Part } from './acting'
 import { Doll } from './doll'
 import { lit } from './light'
+import { PERCH } from './pickups'
 import type { GpQuality } from './quality'
 import { rush, type Steps } from './steps'
 import type { RoadSurface } from './surface'
@@ -91,6 +92,8 @@ export type KartView = Model & {
   squash: number
   /** Fades from 1 or -1 after a zap to another size. */
   pop: number
+  /** How high it sits on the back of a salmon, 0 to 1. */
+  perch: number
   toy: boolean
   primed: boolean
   glide: number
@@ -173,6 +176,7 @@ export function* gpKartSteps(
     spunFrom: 0,
     squash: 0,
     pop: 0,
+    perch: 0,
     toy: false,
     primed: false,
     glide: 0,
@@ -425,6 +429,9 @@ export function poseKart(
     }
   }
   const { body } = kart
+  const rides = k.carry && k.ride === undefined ? 1 : 0
+  view.perch += (rides - view.perch) * (1 - Math.exp(-ticks / 7))
+  if (view.perch > 0.01) view.root.translateY(view.perch * PERCH)
   const lean = Math.max(-0.045, Math.min(0.045, yawRate * 0.019))
   const bob = Math.sin(t * 14) * Math.min(0.035, v * 0.0018)
   const hop = k.mode === 'air' || k.hopTicks > 0 ? 0.12 : 0
