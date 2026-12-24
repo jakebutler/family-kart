@@ -57,7 +57,8 @@ open.depthTexture.compareFunction = T.LessEqualCompare
 renderer.setRenderTarget(open)
 renderer.clear()
 renderer.setRenderTarget(null)
-lit.uSunMap.value = lit.uNearMap.value = open.depthTexture
+lit.uSunMap.value = open.depthTexture
+lit.uNearMap.value = lit.uMidMap.value = open.depthTexture
 lit.uCast.value = 0
 
 const VIEWS: Record<string, [number, number, number, number, number]> = {
