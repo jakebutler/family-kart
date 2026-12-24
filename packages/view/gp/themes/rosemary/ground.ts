@@ -203,7 +203,10 @@ export function look(): (p: GpSample) => Look {
       const wild = hash(p.i * 1.7 + u * 13)
       if (p.s > 966 && p.s < 976) return wild < 0.6 ? '#e9fbfb' : '#a5e0e2'
       if (Math.abs(u) > 0.8) return pick(['#5f9b86', '#69a58c'], p.i)
-      return pick(['#2f97a6', '#3aa5b1', '#2a8b9d', '#45b1ba'], p.i * 0.7 + u * 3)
+      return pick(
+        ['#2f97a6', '#3aa5b1', '#2a8b9d', '#45b1ba'],
+        p.i * 0.7 + u * 3,
+      )
     },
     shoulder: (p) => pick(['#8a7a58', '#7f7050'], p.i),
     shoulderKind: KIND.dirt,
@@ -330,7 +333,8 @@ export const verge: Theme['verge'] = (p, side, foot, land) => {
     // Mud, roots and pebbles as high as houses.
     const mud = (k: number) =>
       pick(['#7a5c3c', '#6b5034', '#866644', '#745838'], p.i + k * 3)
-    const swell = (k: number) => (noise2(p.i / 5 + k * 7, side * 3 + k) - 0.5) * 2
+    const swell = (k: number) =>
+      (noise2(p.i / 5 + k * 7, side * 3 + k) - 0.5) * 2
     return [
       [0, foot - 0.2, mud(0), KIND.dirt],
       [1.6 + swell(1), foot + (bank - foot) * 0.24, mud(1), KIND.dirt],

@@ -19,9 +19,7 @@ export const ROOM = {
 
 export const roomAt = (s: number) => s >= R.room[0] || s < R.room[1]
 export const smallAt = (s: number) =>
-  s >= R.toys[0] ||
-  s < R.toys[1] ||
-  (s >= R.drain[0] && s < R.drain[1])
+  s >= R.toys[0] || s < R.toys[1] || (s >= R.drain[0] && s < R.drain[1])
 
 const TOWN = [
   [201, 799],
@@ -40,5 +38,12 @@ export const ROOMS: readonly Room[] = [
   { s0: 800, s1: 914, sees: [[761, 959]] },
   { s0: 914, s1: R.lawn[1], sees: [GARDEN] },
   { s0: R.lawn[1], s1: 1386, sees: TOWN },
-  { s0: 1386, s1: LAP, sees: [[1361, LAP], [0, 199]] },
+  {
+    s0: 1386,
+    s1: LAP,
+    sees: [
+      [1361, LAP],
+      [0, 199],
+    ],
+  },
 ]

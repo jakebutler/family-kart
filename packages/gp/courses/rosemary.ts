@@ -239,7 +239,8 @@ const WIDE: Keys = [
 ]
 
 /** Height of the road, for decks that leave it. */
-export const yAt = (s: number) => heightAt({ lap: LAP, y: ROAD_Y, soft: ROAD_SOFT }, s)
+export const yAt = (s: number) =>
+  heightAt({ lap: LAP, y: ROAD_Y, soft: ROAD_SOFT }, s)
 
 const within = (s: number, [a, b]: readonly number[]) => s >= a && s <= b
 
@@ -360,13 +361,7 @@ function coinList() {
   const { coins, row } = coinRows()
   row(4, 62, 7, () => 4)
   row(4, 128, 6, () => 6.4)
-  row(
-    3,
-    124,
-    5,
-    () => -6,
-    () => FLOOR + TABLE_TOP + 0.8,
-  )
+  row(3, 124, 5, () => -6)
   row(4, 252, 6, () => 6)
   row(4, 330, 6, (i) => 2 + i * 1.6)
   row(4, 384, 6, (i) => (i % 2 ? 6 : -6))

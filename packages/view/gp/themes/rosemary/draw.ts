@@ -189,7 +189,15 @@ export function face(
 type V = readonly [number, number, number]
 
 /** A flat sheet from `p` along `u` and `v`. Only the side toward `n` shows. */
-export function sheet(b: Bag, color: string, p: V, u: V, v: V, n: V, shade = 1) {
+export function sheet(
+  b: Bag,
+  color: string,
+  p: V,
+  u: V,
+  v: V,
+  n: V,
+  shade = 1,
+) {
   const cx = u[1] * v[2] - u[2] * v[1]
   const cy = u[2] * v[0] - u[0] * v[2]
   const cz = u[0] * v[1] - u[1] * v[0]
@@ -216,7 +224,13 @@ export function runner(
   lat0: number,
   lat1: number,
   paint: (s: number) => string,
-  { lift = 0.06, kind = KIND.plain as number, step = 2, deep = 0, side = '' } = {},
+  {
+    lift = 0.06,
+    kind = KIND.plain as number,
+    step = 2,
+    deep = 0,
+    side = '',
+  } = {},
 ) {
   const n = Math.max(1, Math.round((s1 - s0) / step))
   const mid = (lat0 + lat1) / 2
@@ -237,8 +251,16 @@ export function runner(
       quad([at(u, lat0), at(u, lat1), at(v, lat0), at(v, lat1)])
       if (deep) {
         const e = ink(side || paint(u))
-        quad([at(u, lat1), at(u, lat1, deep), at(v, lat1), at(v, lat1, deep)], e, 0.8)
-        quad([at(u, lat0, deep), at(u, lat0), at(v, lat0, deep), at(v, lat0)], e, 0.8)
+        quad(
+          [at(u, lat1), at(u, lat1, deep), at(v, lat1), at(v, lat1, deep)],
+          e,
+          0.8,
+        )
+        quad(
+          [at(u, lat0, deep), at(u, lat0), at(v, lat0, deep), at(v, lat0)],
+          e,
+          0.8,
+        )
       }
       b.kind = KIND.plain
     }
