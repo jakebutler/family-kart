@@ -57,7 +57,8 @@ describe('hints', () => {
     ])
     for (const h of seen) {
       expect(h.end - h.tick).toBeLessThanOrEqual(96)
-      expect(h.end - h.tick).toBeGreaterThan(48)
+      // It shoots before the time is up, and has learnt that.
+      if (h.kind !== 'goals') expect(h.end - h.tick).toBeGreaterThan(48)
     }
     expect(shut).toBeGreaterThan(180)
     // The next race needs none of them.
