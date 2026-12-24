@@ -243,8 +243,9 @@ edge does not cut into the ground. Works in bends and on straights.
 
 **How it looks.** Without a word from you it is drawn as a toy track. The theme
 says otherwise with `mag(ride, stage)`: return a `MagLook` (paint per cell, glow,
-the back, `rim` along the edges, `ribs` around it), or draw it yourself and
-return `true`. `onMag(track, s, lateral, up)` (`packages/view/gp/mag.ts`) gives a
+the back, `rim` along the open edges, `ribs` around it), or draw it yourself and
+return `true`. The two mouths of a closed pipe are open edges: a `rim` gives them
+a clean lip. `onMag(track, s, lateral, up)` (`packages/view/gp/mag.ts`) gives a
 place on it with its three axes, for lamps, arches and signs.
 
 ### Cables: `rail`
@@ -286,6 +287,10 @@ average, 29 at most, stick forward leans in for more.
 - Start: lines should come to within 1 to 1.5 m of the road, or below the edge
   that karts leap from. `leap` (7) is the speed upwards at the end; land them on
   40 m of straight road.
+- Karts bump each other here too. Whoever hops onto a taken cable throws its owner
+  on to the next one, or takes a little speed where there is no next one. Whoever
+  runs into a slower kart sends it over. Then both have peace for 0.7 s.
+  Slipstreams work along a cable.
 - **Cables beside a road** that one may leave alone: `board: 'air'`, a ramp (vy 8
   to 9) whose lip is 4 to 10 m before the start, lines 1.5 to 2.5 m up at the
   edge of the road. Only those who jump on are caught, within 2.4 m to a side.
