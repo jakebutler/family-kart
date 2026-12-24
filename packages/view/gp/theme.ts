@@ -55,6 +55,21 @@ export type Beam = { y0: number; y1: number; thick: number; color: string }
 /** A fence, wall or barrier. Each piece runs for four metres. */
 export type Rail = {
   kind?: number
+  /**
+   * How it is built where one can see it from close by. Unset, its beams are
+   * planks if they are of wood, and bars with rounded edges if not.
+   */
+  style?:
+    | 'jersey'
+    | 'board'
+    | 'arrows'
+    | 'guard'
+    | 'pipes'
+    | 'picket'
+    | 'planks'
+    | 'hedge'
+  /** A second colour, for arrows. */
+  trim?: string
   beams: Beam[]
   /** The same from afar: one or two beams. */
   far: Beam[]

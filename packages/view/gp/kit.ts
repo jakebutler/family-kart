@@ -1,5 +1,6 @@
 import { type Bag, hash, ink, KIND } from './mesh'
 import { person } from './people'
+import { ball, pipe } from './shapes'
 
 /** Lamplight behind a window. */
 export const LAMP = '#ffe9a8'
@@ -42,67 +43,127 @@ export function balloon(b: Bag, far: boolean, n: number) {
     ['#e5382f', '#ffc531'],
     ['#2f7fd0', '#fff3dc'],
   ][n % 2]
-  const sides = far ? 8 : 12
-  const rings = [
-    [0.7, 0],
-    [3.2, 3.2],
-    [4.6, 6.6],
-    [4.2, 9.6],
-    [2.4, 11.6],
-    [0, 12.3],
-  ]
-  for (let r = 0; r + 1 < rings.length; r++)
-    for (let k = 0; k < sides; k++) {
-      const a0 = (k / sides) * Math.PI * 2
-      const a1 = ((k + 1) / sides) * Math.PI * 2
-      const [r0, y0] = rings[r]
-      const [r1, y1] = rings[r + 1]
-      b.phase = n * 0.4
-      b.sway = 0.5
-      const g = ink(tones[k % 2])
-      const v = [
-        b.vert(Math.cos(a0) * r0, y0, Math.sin(a0) * r0, g),
-        b.vert(Math.cos(a1) * r0, y0, Math.sin(a1) * r0, g),
-        b.vert(Math.cos(a0) * r1, y1, Math.sin(a0) * r1, g),
-        b.vert(Math.cos(a1) * r1, y1, Math.sin(a1) * r1, g),
-      ]
-      b.quad(v[1], v[0], v[3], v[2])
+  const gores = far ? 8 : 12
+  const cuts = far ? 1 : 4
+  const rows = far ? 6 : 16
+  b.phase = n * 0.4
+  b.sway = 0.5
+  b.kind = KIND.fabric
+  // Cloth that swells between its seams.
+  const at = (j: number, k: number) => {
+    const u = j / rows
+    const t = u * Math.PI * 0.86 + 0.14 * Math.PI
+    const a = (k / (gores * cuts)) * Math.PI * 2
+    const w = Math.abs(Math.sin(((k / cuts) % 1) * Math.PI))
+    const pear = u < 0.45 ? 0.82 + 0.18 * (u / 0.45) : 1
+    const r = 4.65 * Math.sin(t) ** 0.92 * pear * (1 + 0.045 * w)
+    return [
+      Math.cos(a) * r,
+      6.9 - 6.3 * Math.cos(t) * (u < 0.5 ? 1.17 : 0.88),
+      Math.sin(a) * r,
+    ] as const
+  }
+  for (let g = 0; g < gores; g++)
+    for (let j = 0; j < rows; j++) {
+      const band = !far && (j === 8 || j === 9)
+      const c = ink(band ? tones[(g + 1) % 2] : tones[g % 2])
+      const row = (r: number) =>
+        Array.from({ length: cuts + 1 }, (_, k) => {
+          const [x, y, z] = at(r, g * cuts + k)
+          return b.vert(x, y, z, c, 0.86 + 0.2 * (r / rows))
+        })
+      const [p, q] = [row(j), row(j + 1)]
+      for (let k = 0; k < cuts; k++) b.quad(p[k + 1], p[k], q[k + 1], q[k])
     }
-  b.box('#a9713f', 0, -2.4, 0, 1.7, 1.3, 1.7)
-  for (const x of [-0.7, 0.7]) b.box('#6e4630', x, -1, 0, 0.07, 2, 0.07)
+  b.kind = KIND.straw
+  if (far) {
+    b.box('#a9713f', 0, -2.4, 0, 1.7, 1.3, 1.7)
+    b.kind = KIND.plain
+    b.sway = 0
+    return
+  }
+  const { bevel } = b
+  b.bevel = 0.16
+  b.box('#a9713f', 0, -2.4, 0, 1.6, 1.2, 1.6)
+  b.bevel = bevel
+  b.kind = KIND.fabric
+  const [w, y] = [0.8, -1.78]
+  pipe(
+    b,
+    '#6e4630',
+    [
+      [-w, y, -w],
+      [w, y, -w],
+      [w, y, w],
+      [-w, y, w],
+      [-w, y, -w],
+    ],
+    0.075,
+    7,
+  )
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      const [px, py, pz] = [x * 1.32, 1.35, z * 1.32]
+      b.tube('#5a4030', x * w, y, z * w, 0.025, px, py, pz, 0.02, 5)
+      // Bags of sand over the side.
+      ball(b, '#e0cfa4', x * 0.45, -2.35, z * 0.86, 0.16, 0.22, 9, 6)
+    }
+  b.kind = KIND.steel
+  b.tube('#8f98a2', 0, -0.9, 0, 0.16, 0, -0.55, 0, 0.22, 10)
+  b.glow = 1
+  ball(b, '#ffb347', 0, -0.2, 0, 0.17, 0.42, 9, 7)
+  b.glow = 0
+  b.kind = KIND.plain
   b.sway = 0
 }
 
 export function stand(b: Bag, far: boolean) {
-  b.kind = KIND.wood
-  for (let row = 0; row < 4; row++)
-    b.box(
-      row % 2 ? '#2f7fd0' : '#4a94dc',
-      0,
-      0.4 + row * 0.5,
-      -row * 0.95,
-      13,
-      0.24,
-      0.98,
-    )
-  b.box('#7d5233', 0, 0.6, -2, 13.2, 1.6, 5)
-  b.kind = KIND.plain
-  for (const x of [-6.2, 6.2]) {
-    b.box('#fff3dc', x, 2.6, -3.6, 0.26, 5.6, 0.26)
-    b.box('#fff3dc', x, 2, 1, 0.2, 4.4, 0.2)
+  b.kind = KIND.planks
+  for (let row = 0; row < 4; row++) {
+    const [y, z] = [0.4 + row * 0.5, -row * 0.95]
+    const c = row % 2 ? '#2f7fd0' : '#4a94dc'
+    if (far) {
+      b.box(c, 0, y, z, 13, 0.24, 0.98)
+      continue
+    }
+    // A bench of three boards, and the deck where feet rest.
+    for (let k = 0; k < 3; k++)
+      b.box(c, 0, y + 0.08, z - 0.3 + k * 0.155, 13, 0.05, 0.14)
+    b.box('#a9764a', 0, y - 0.24, z + 0.2, 13, 0.06, 0.62)
+    for (let k = 0; k < 6; k++)
+      b.box('#5f6875', -6 + k * 2.4, y - 0.1, z - 0.15, 0.07, 0.34, 0.4)
   }
+  b.box('#7d5233', 0, 0.5, -2.1, 13, 1.2, 4.6)
+  b.kind = KIND.gloss
+  for (const x of [-6.2, 6.2]) {
+    b.tube('#fff3dc', x, 0, -3.6, 0.13, x, 5.4, -3.6, 0.11, 8)
+    b.tube('#fff3dc', x, 0, 1, 0.11, x, 4.2, 1, 0.1, 8)
+  }
+  // An awning that hangs between its rails, with a fringe.
+  b.kind = KIND.fabric
   const n = far ? 1 : 9
-  for (let i = 0; i < n; i++)
-    b.box(
-      i % 2 ? '#fff8ec' : '#e5382f',
-      n === 1 ? 0 : -6 + i * 1.5,
-      4.8,
-      -1.4,
-      13.4 / n,
-      0.16,
-      6,
-      { x: 0.16 },
-    )
+  const cuts = far ? 1 : 8
+  for (let i = 0; i < n; i++) {
+    const c = ink(i % 2 ? '#fff8ec' : '#e5382f')
+    const [x0, x1] = [-6.75 + (13.5 * i) / n, -6.75 + (13.5 * (i + 1)) / n]
+    const row = (u: number, drop = 0, dim = 1) => {
+      const z = 1.6 - 6 * u
+      const y = 4.3 + 1.1 * u - 0.28 * Math.sin(u * Math.PI) - drop
+      return [b.vert(x0, y, z, c, dim), b.vert(x1, y, z, c, dim)]
+    }
+    for (let k = 0; k < cuts; k++) {
+      const [p, q] = [row(k / cuts), row((k + 1) / cuts)]
+      b.sheet(p[0], p[1], q[1])
+      b.sheet(p[0], q[1], q[0])
+    }
+    if (far) continue
+    const [p, q] = [row(0, 0, 0.95), row(0, 0.34, 0.85)]
+    const tip = b.vert((x0 + x1) / 2, 3.72, 1.6, c, 0.8)
+    b.sheet(p[0], p[1], q[1])
+    b.sheet(p[0], q[1], q[0])
+    b.sheet(q[0], q[1], tip)
+  }
+  b.kind = KIND.plain
 }
 
 /** Somebody who cheers. `far` no longer matters: see people.ts. */

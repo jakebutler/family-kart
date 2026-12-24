@@ -472,9 +472,16 @@ function coinList() {
   row(4, S.solar + 16, 10, (i) => (i % 2 ? 9 : 5))
   row(12, S.lab + 24, 7, (i) => Math.sin(i * 0.55) * 5)
   row(8, S.lab + 142, 7, (i) => Math.sin(i * 0.6 + 1) * 5)
-  row(5, DOWN1 + 24, 6, () => 9)
-  row(5, DOWN1 + 24, 6, () => -9)
-  row(5, S.beach + 24, 7, (i) => 3 - i)
+  row(5, DOWN1 + 22, 6, () => 10)
+  row(4, DOWN1 + 24, 6, () => -9.4)
+  row(
+    3,
+    DOWN1 + 60,
+    5,
+    () => -9.4,
+    (i) => SAND + [2.6, 3.6, 4][i],
+  )
+  row(5, S.beach + 22, 7, (i) => 4 - i)
   return coins
 }
 
@@ -790,7 +797,30 @@ const HAZARDS: GpHazardPlan[] = [
     tall: 3,
     lap0: 3,
   },
-  // The beach. Surfers have the right of way.
+  // The beach. Wet sand is hard and quick, until the next wave comes in.
+  {
+    kind: 'zone',
+    look: 'wet',
+    s: DOWN1 + 4,
+    s1: S.beach,
+    lat: 10.4,
+    wide: 7.6,
+    pace: 1.12,
+  },
+  {
+    kind: 'wind',
+    look: 'wave',
+    s: DOWN1 + 4,
+    s1: S.beach,
+    lat: 10,
+    wide: 9,
+    every: 6.4,
+    run: 1.8,
+    warn: 1.6,
+    across: -5,
+    along: -15,
+  },
+  // Surfers have the right of way.
   {
     kind: 'cross',
     look: 'surfers',
@@ -831,7 +861,13 @@ export const segundoCourse = buildPlan({
   flat: (s) => s > UP1 - 8 && s < DOWN0 + 8,
   fittings: {
     rides: RIDES,
-    ramps: [{ s: LEAP0 - 8, length: 8, vy: 8 }],
+    ramps: [
+      { s: LEAP0 - 8, length: 8, vy: 8 },
+      // Surfboards on the left of the beach, and a boardwalk up to the line:
+      // both pay those who dare a stunt.
+      { s: DOWN1 + 50, length: 6, vy: 6.2, lat0: -12, lat1: -7 },
+      { s: S.dunes - 6, length: 7, vy: 5.4, lat0: -3.6, lat1: 3.6 },
+    ],
     glide: [],
     updrafts: [],
     rings: [],
@@ -847,6 +883,9 @@ export const segundoCourse = buildPlan({
       // Three places to come down on the sand, and one that is best.
       pad(DOWN1 + 18, 0, 3),
       pad(S.beach + 22, 5, 2),
+      // For those who stay on the ground.
+      pad(S.dunes + 12, -7, 1.6),
+      pad(S.dunes + 12, 7, 1.6),
     ],
     water: [],
     falls: [],
