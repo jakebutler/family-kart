@@ -22,6 +22,7 @@ import {
   wrapPi,
 } from './physics'
 import { chartOf, handBack, lend, share, twice } from './rides/mag'
+import { cableAt } from './rides/rail'
 import { gpTrack } from './session'
 import {
   at,
@@ -248,7 +249,7 @@ function spotsOf(track: GpTrack): Spots {
   for (const row of track.boxes)
     for (const lane of row.lanes) {
       const p = at(track, row.s, lane, pose)
-      box.push(p.x, row.y ?? p.y + BOX_HOVER, p.z)
+      box.push(p.x, boxHeight(track, row, lane, p.y), p.z)
     }
   const coin: number[] = []
   for (const c of track.coins) {
@@ -260,9 +261,20 @@ function spotsOf(track: GpTrack): Spots {
   return spots
 }
 
+/** Boxes float at `y`, or above the road or the cable below them. */
+export function boxHeight(
+  track: GpTrack,
+  row: GpTrack['boxes'][number],
+  lane: number,
+  ground: number,
+) {
+  return row.y ?? ground + (cableAt(track, row.s, lane) ?? 0) + BOX_HOVER
+}
+
 /** Coins float at `y` when it is given, or above whatever lies below them. */
 export function coinHeight(track: GpTrack, coin: GpCoin, ground: number) {
-  if (coin.y === undefined) return ground + 0.85
+  if (coin.y === undefined)
+    return ground + (cableAt(track, coin.s, coin.lateral) ?? 0) + 0.85
   // Over a gap the authored height is measured from the road.
   return keepsRoad(track, coin.s) ? ground + coin.y : coin.y
 }

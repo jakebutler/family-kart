@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { coinHeight } from '../../gp/items'
+import { boxHeight, coinHeight } from '../../gp/items'
 import { locate, place } from '../../gp/rides/mag'
 import { at, blankFrame, eulerOf, type GpFrame } from '../../gp/track'
 import type { GpItemId, GpKart, GpProjectile, GpTrack } from '../../gp/types'
@@ -244,7 +244,7 @@ export function buildPickups(track: GpTrack, phone: boolean, holiday = false) {
       const tilt = leanAt(track, row.s, lane, row.y ?? 1.1)
       if (tilt) return tilt
       const p = at(track, row.s, lane)
-      return { x: p.x, y: row.y ?? p.y + 1.1, z: p.z }
+      return { x: p.x, y: boxHeight(track, row, lane, p.y), z: p.z }
     }),
   )
   const money = track.coins.map((c) => {

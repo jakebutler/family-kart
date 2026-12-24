@@ -49,6 +49,9 @@ export type GpLine = {
   at: readonly (readonly [s: number, lateral: number, up: number])[]
   /** Pieces that are missing, from station to station. A hop carries over. */
   gaps?: readonly (readonly [s0: number, s1: number])[]
+  /** Only there on these laps of the leader, the first and the last of them. */
+  lap0?: number
+  lap1?: number
 }
 
 /** Something on a line that asks for a hop. */
@@ -58,6 +61,9 @@ export type GpSnag = {
   /** Metres that it takes up along the line. 1.2 as it comes. */
   len?: number
   look?: string
+  /** Only there on these laps of the leader. */
+  lap0?: number
+  lap1?: number
 }
 
 /** Karts grind along parallel cables. Steering hops to the next one. */
@@ -74,6 +80,11 @@ export type GpRail = {
   board?: 'all' | 'air'
   /** Speed upwards at the end, in m/s. 7 as it comes, 0 to roll off. */
   leap?: number
+  /**
+   * The first metres are a leap through the air onto the cables. Karts follow
+   * their line's `at` there too, spin as off a ramp, and land with a boost.
+   */
+  fly?: number
   /** Grinding speed against that on the road. 1.06 as it comes. */
   pace?: number
   look?: string

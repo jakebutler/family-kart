@@ -72,13 +72,7 @@ for (const [line, s] of [
   [3, 1636],
   [1, 1726],
 ] as const)
-  row(
-    5,
-    s,
-    6,
-    () => [-5, 1.6, -1.6, 5][line],
-    () => 3,
-  )
+  row(5, s, 6, () => [-5, 1.6, -1.6, 5][line])
 
 const plan: Plan = {
   key: 'lab1',
