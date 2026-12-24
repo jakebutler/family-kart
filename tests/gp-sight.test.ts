@@ -5,7 +5,6 @@ import { compileTrack } from '../packages/gp/track'
 import { Bag, withFine } from '../packages/view/gp/mesh'
 import { capsOf } from '../packages/view/gp/quality'
 import { fineOf, Plot, reachOf, Scenery } from '../packages/view/gp/scenery'
-import { readShown, writeShown } from '../packages/view/gp/shown'
 
 const track = compileTrack(fallsCourse)
 
@@ -101,18 +100,5 @@ describe('shapes', () => {
           }
       }
     })
-  })
-})
-
-describe('what can be seen of a kart', () => {
-  it('survives being written down', () => {
-    const points = Float32Array.from({ length: 90 }, (_, i) => Math.sin(i))
-    const flags = Uint8Array.from({ length: 100 }, (_, i) => +(i % 5 < 3))
-    const shown = writeShown(flags, points)
-    expect(readShown(shown, points, 100)).toEqual(flags)
-    points[40] += 0.01
-    expect(readShown(shown, points, 100)).toBeNull()
-    expect(readShown(shown, points, 300)).toBeNull()
-    expect(readShown(undefined, points, 100)).toBeNull()
   })
 })

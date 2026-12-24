@@ -1,0 +1,534 @@
+import * as T from 'three'
+import { coatMaterial, coatUniforms, type CoatUniforms } from './coat'
+import { look } from './light'
+import { CASTS } from './shadow'
+
+/** Longest fur there is, in metres. Corners hold a share of it. */
+export const PELT = 0.12
+
+export type DollOpts = {
+  /** A simpler model that throws the shadow. */
+  caster?: T.Object3D
+  /** Stands in a scene of its own, as a child of its root. */
+  studio?: boolean
+  /**
+   * Draws fur in layers on the first so many models. Hair needs fewer corners
+   * than what it grows on, so each takes the shape of the model after it, or
+   * that of `pelt`.
+   */
+  furry?: number
+  pelt?: T.Object3D | (() => T.Object3D)
+  /** How fine the grain of fur and cloth is: more for a giant. */
+  weave?: number
+}
+
+/** What stage hands need of a model that is drawn in one call. */
+export interface Puppet {
+  readonly root: T.Object3D
+  readonly meshes: T.SkinnedMesh[]
+  readonly shine: { value: number }
+  pose(): void
+  show(level: number, casts?: boolean, fur?: number): void
+  addTo(scene: T.Object3D): unknown
+}
+
+type Part = T.Mesh<T.BufferGeometry>
+
+/** Was this modelled in clay? Then it needs a doll and not a `Rig`. */
+export function isClay(o: T.Object3D) {
+  let found = false
+  o.traverse((c) => {
+    if (c instanceof T.Mesh && c.geometry.hasAttribute('surf')) found = true
+  })
+  return found
+}
+
+const isPart = (o: T.Object3D): o is Part =>
+  o instanceof T.Mesh && o.geometry.hasAttribute('surf')
+
+function nodesOf(root: T.Object3D) {
+  const out: T.Object3D[] = []
+  root.traverse((o) => {
+    if (!(o instanceof T.Mesh)) out.push(o)
+  })
+  return out
+}
+
+function shown(o: T.Object3D | null) {
+  for (; o; o = o.parent) if (!o.visible) return false
+  return true
+}
+
+/**
+ * Draws a jointed clay model in one call, and its fur in another. The model's
+ * groups stay behind as a skeleton: animate them as usual, then call `pose`.
+ */
+export class Doll implements Puppet {
+  readonly meshes: T.SkinnedMesh[] = []
+  /** The fur of each model, if it has any. */
+  readonly fur: (T.SkinnedMesh | null)[] = []
+  readonly material: T.MeshLambertMaterial
+  readonly look: CoatUniforms & { uShine: { value: number } } = coatUniforms()
+  readonly shine = this.look.uShine
+  private hide: T.MeshLambertMaterial | null = null
+  private caster: T.SkinnedMesh | null = null
+  private skeleton: T.Skeleton
+  private joints: T.Object3D[] = []
+  /** Where each joint's triangles end in each model's index. */
+  private ends: number[][] = []
+  private fill: () => void
+
+  /** `models` share one hierarchy and differ only in how finely it is built. */
+  constructor(
+    readonly root: T.Object3D,
+    models: readonly T.Object3D[] = [root],
+    opts: DollOpts = {},
+  ) {
+    const { caster, studio = false } = opts
+    // A model may bring its own wishes.
+    const own = (root.userData.doll ?? {}) as DollOpts
+    const { furry = look.fine ? (own.furry ?? 0) : 0 } = opts
+    const { weave = own.weave ?? 1 } = opts
+    const skinned = furry ? (opts.pelt ?? own.pelt) : undefined
+    const pelt = typeof skinned === 'function' ? skinned() : skinned
+    const all = [...models]
+    if (caster) all.push(caster)
+    if (pelt) all.push(pelt)
+    const nodes = all.map(nodesOf)
+    if (nodes.some((list) => list.length !== nodes[0].length))
+      throw Error('Models of one doll need the same joints.')
+    this.look.uPelt.value = PELT
+    this.look.uWeave.value = weave
+    const used = nodes[0].filter((_, i) =>
+      nodes.some(
+        (list) => list[i].userData.bone || list[i].children.some(isPart),
+      ),
+    )
+    const slot = new Map(used.map((o, i) => [nodes[0].indexOf(o), i]))
+    this.joints = used
+    this.material = coatMaterial(this.look, { studio })
+    if (furry) this.hide = coatMaterial(this.look, { studio, shell: true })
+    const binds = nodes.map((list) => bindPose(list))
+    const back = used.map((o) => binds[0][nodes[0].indexOf(o)].clone().invert())
+    this.skeleton = new T.Skeleton(used as unknown as T.Bone[], back)
+    this.skeleton.computeBoneTexture()
+    const fill = this.skeleton.update.bind(this.skeleton)
+    this.fill = fill
+    // `pose` fills the bones once a frame. Do not repeat it for each pane. In a
+    // scene of its own the doll does it whenever it is drawn.
+    this.skeleton.update = studio ? () => this.pose(false) : () => {}
+    const made = nodes.map((list, i) => {
+      const ends: number[] = []
+      return { geo: bake(list, binds[i], slot, ends), ends }
+    })
+    models.forEach((_, i) => {
+      const mesh = this.skin(made[i].geo, this.material, studio)
+      this.ends.push(made[i].ends)
+      if (!caster) mesh.layers.enable(CASTS)
+      this.meshes.push(mesh)
+      const thin =
+        made[pelt ? all.length - 1 : Math.min(i + 1, models.length - 1)]
+      const hair = i < furry ? hairOf(thin.geo, thin.ends) : null
+      this.fur.push(hair && this.skin(hair, this.hide!, studio))
+    })
+    if (caster) {
+      const { geo, ends } = made[models.length]
+      this.caster = this.skin(geo, this.material, studio)
+      this.caster.layers.set(CASTS)
+      this.ends.push(ends)
+    }
+    nodes.forEach((list, i) => {
+      if (!i) noteBoxes(list)
+      for (const node of list)
+        for (const part of [...node.children])
+          if (isPart(part)) {
+            part.removeFromParent()
+            part.geometry.dispose()
+          }
+    })
+  }
+
+  private skin(geo: T.BufferGeometry, mat: T.Material, studio: boolean) {
+    const mesh = new T.SkinnedMesh(geo, mat)
+    mesh.bindMode = studio ? T.AttachedBindMode : T.DetachedBindMode
+    mesh.bind(this.skeleton, new T.Matrix4())
+    mesh.frustumCulled = false
+    mesh.matrixAutoUpdate = false
+    mesh.visible = false
+    return mesh
+  }
+
+  /** Copies the skeleton to the GPU's bones. Hidden groups shrink to nothing. */
+  pose(fresh = true) {
+    if (fresh) this.root.updateMatrixWorld(true)
+    let last = 0
+    this.joints.forEach((j, i) => {
+      if (shown(j)) last = i
+      else j.matrixWorld.makeScale(0, 0, 0)
+    })
+    this.fill()
+    // Hidden joints at the end of the list, such as a folded glider, are left
+    // out of the draw.
+    this.meshes.forEach((m, i) => {
+      m.geometry.setDrawRange(0, this.ends[i][last])
+    })
+    this.caster?.geometry.setDrawRange(0, this.ends.at(-1)![last])
+  }
+
+  /**
+   * Shows one of the models, or none. Distant ones need cast no shadow. `fur`
+   * is how many layers of hair to draw, if this model has them.
+   */
+  show(level: number, casts = true, fur = 12) {
+    this.meshes.forEach((m, i) => {
+      m.visible = i === level
+      if (!this.caster && casts) m.layers.enable(CASTS)
+      else m.layers.disable(CASTS)
+    })
+    this.fur.forEach((m, i) => {
+      if (!m) return
+      m.visible = i === level && fur > 0
+      if (!m.visible) return
+      this.look.uLayers.value = fur
+      ;(m.geometry as T.InstancedBufferGeometry).instanceCount = fur
+    })
+    if (this.caster) this.caster.visible = casts && level >= 0
+  }
+
+  addTo(scene: T.Object3D) {
+    for (const m of this.all) scene.add(m)
+    return this
+  }
+
+  /** Everything that is drawn. */
+  get all() {
+    const hair = this.fur.filter((m) => m !== null)
+    return [...this.meshes, ...hair, ...(this.caster ? [this.caster] : [])]
+  }
+
+  dispose() {
+    for (const m of this.all) {
+      m.removeFromParent()
+      m.geometry.dispose()
+    }
+    this.skeleton.dispose()
+    this.material.dispose()
+    this.hide?.dispose()
+  }
+}
+
+/**
+ * Where each group stands when its bones are bound. Those that bend a shape
+ * return to how they were when it was drawn.
+ */
+function bindPose(list: T.Object3D[]) {
+  const out: T.Matrix4[] = []
+  const at = new Map<T.Object3D, T.Matrix4>()
+  for (const o of list) {
+    const rest = o.userData.rest as T.Matrix4 | undefined
+    if (!rest) o.updateMatrix()
+    const m = new T.Matrix4()
+    const up = o.parent && at.get(o.parent)
+    // The first is the root: the model lies as if it stood at nought.
+    if (up) m.multiplyMatrices(up, rest ?? o.matrix)
+    at.set(o, m)
+    out.push(m)
+  }
+  return out
+}
+
+/** Notes the room that each joint's own shape takes up, for cameras. */
+function noteBoxes(list: T.Object3D[]) {
+  for (const o of list) {
+    const box = new T.Box3()
+    for (const m of o.children)
+      if (isPart(m)) {
+        m.geometry.computeBoundingBox()
+        box.union(m.geometry.boundingBox!)
+      }
+    if (!box.isEmpty()) o.userData.box = box
+  }
+}
+
+/** The box around a part of a doll and all that hangs on it. */
+export function boxOf(o: T.Object3D) {
+  const out = new T.Box3()
+  const one = new T.Box3()
+  o.traverse((c) => {
+    if (c.userData.box && shown(c))
+      out.union(one.copy(c.userData.box).applyMatrix4(c.matrixWorld))
+  })
+  return out
+}
+
+/** Side of a cell in the grid that tells how hidden a corner lies. */
+const CELL = 0.055
+
+function bake(
+  nodes: T.Object3D[],
+  binds: T.Matrix4[],
+  slot: Map<number, number>,
+  ends: number[],
+) {
+  let verts = 0
+  let count = 0
+  const parts: { m: Part; bone: number; at: T.Matrix4; free: boolean }[] = []
+  nodes.forEach((node, i) => {
+    let free = false
+    for (let o: T.Object3D | null = node; o; o = o.parent)
+      if (o.userData.loose) free = true
+    for (const m of node.children) {
+      if (!isPart(m)) continue
+      parts.push({ m, bone: slot.get(i)!, at: binds[i], free })
+      verts += m.geometry.getAttribute('position').count
+      count += m.geometry.index!.count
+    }
+  })
+  const pos = new Float32Array(verts * 3)
+  const nor = new Int16Array(verts * 4)
+  const tone = new Uint8Array(verts * 4)
+  const alt = new Uint8Array(verts * 4)
+  const surf = new Uint8Array(verts * 4)
+  const map = new Float32Array(verts * 2)
+  const bone = new Uint8Array(verts * 4)
+  const weight = new Uint8Array(verts * 4)
+  const idx = verts > 65535 ? new Uint32Array(count) : new Uint16Array(count)
+  const flat = new Float32Array(verts * 3)
+  const solid = new Uint8Array(verts)
+  const slots = new Map(nodes.map((o, i) => [o, slot.get(i) ?? 0]))
+  const m4 = new T.Matrix4()
+  const turn = new T.Matrix3()
+  const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)))
+  const root = (v: number) => byte(Math.sqrt(Math.max(0, v)))
+  let at = 0
+  let end = 0
+  for (const { m: mesh, bone: b, at: place, free } of parts) {
+    const g = mesh.geometry
+    mesh.updateMatrix()
+    m4.multiplyMatrices(place, mesh.matrix)
+    turn.getNormalMatrix(m4)
+    const e = m4.elements
+    const n = turn.elements
+    const p = g.getAttribute('position').array
+    const q = g.getAttribute('normal').array
+    const c = g.getAttribute('color').array
+    const d = g.getAttribute('alt').array
+    const s = g.getAttribute('surf').array
+    const u = g.getAttribute('uv').array
+    const own = g.getAttribute('skinIndex')?.array
+    const share = g.getAttribute('skinWeight')?.array
+    const links = own
+      ? (mesh.userData.joints as T.Object3D[]).map((o) => slots.get(o)!)
+      : []
+    const size = g.getAttribute('position').count
+    for (let i = 0; i < size; i++) {
+      const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]]
+      const k = at + i
+      pos[k * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]
+      pos[k * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]
+      pos[k * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]
+      const [r, t, v] = [q[i * 3], q[i * 3 + 1], q[i * 3 + 2]]
+      const nx = n[0] * r + n[3] * t + n[6] * v
+      const ny = n[1] * r + n[4] * t + n[7] * v
+      const nz = n[2] * r + n[5] * t + n[8] * v
+      const len = Math.hypot(nx, ny, nz) || 1
+      flat[k * 3] = nx / len
+      flat[k * 3 + 1] = ny / len
+      flat[k * 3 + 2] = nz / len
+      nor[k * 4] = (nx / len) * 32767
+      nor[k * 4 + 1] = (ny / len) * 32767
+      nor[k * 4 + 2] = (nz / len) * 32767
+      for (let o = 0; o < 3; o++) {
+        tone[k * 4 + o] = root(c[i * 4 + o])
+        alt[k * 4 + o] = root(d[i * 3 + o])
+      }
+      tone[k * 4 + 3] = byte(c[i * 4 + 3])
+      alt[k * 4 + 3] = 255
+      surf[k * 4] = s[i * 4]
+      surf[k * 4 + 1] = byte(s[i * 4 + 1])
+      surf[k * 4 + 2] = byte(s[i * 4 + 2] / PELT)
+      surf[k * 4 + 3] = byte(s[i * 4 + 3])
+      map[k * 2] = u[i * 2]
+      map[k * 2 + 1] = u[i * 2 + 1]
+      solid[k] = free ? 0 : 1
+      if (!own) {
+        bone[k * 4] = b
+        weight[k * 4] = 255
+      } else {
+        let left = 255
+        for (let o = 0; o < 4; o++) {
+          const w = o < 3 ? byte(share![i * 4 + o]) : 0
+          bone[k * 4 + o] = links[own[i * 4 + o]] ?? 0
+          weight[k * 4 + o] = w
+          left -= w
+        }
+        weight[k * 4] += left
+      }
+    }
+    const list = g.index!.array
+    const flip = m4.determinant() < 0
+    for (let i = 0; i < list.length; i += 3) {
+      idx[end++] = at + list[i]
+      idx[end++] = at + list[i + (flip ? 2 : 1)]
+      idx[end++] = at + list[i + (flip ? 1 : 2)]
+    }
+    at += size
+    ends[b] = end
+  }
+  for (let i = 0; i < slot.size; i++) ends[i] ??= ends[i - 1] ?? 0
+  // A joint without a shape of its own ends where the one before it does.
+  for (let i = 1; i < slot.size; i++) ends[i] = Math.max(ends[i], ends[i - 1])
+  shade(pos, flat, solid, idx, alt)
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3))
+  geo.setAttribute('normal', new T.BufferAttribute(nor, 4, true))
+  geo.setAttribute('tone', new T.BufferAttribute(tone, 4, true))
+  geo.setAttribute('alt', new T.BufferAttribute(alt, 4, true))
+  geo.setAttribute('surf', new T.BufferAttribute(surf, 4, true))
+  geo.setAttribute('uv', new T.BufferAttribute(map, 2))
+  geo.setAttribute('skinIndex', new T.BufferAttribute(bone, 4))
+  geo.setAttribute('skinWeight', new T.BufferAttribute(weight, 4, true))
+  geo.setIndex(new T.BufferAttribute(idx, 1))
+  geo.boundingSphere = new T.Sphere(new T.Vector3(), Infinity)
+  return geo
+}
+
+/**
+ * Darkens corners that lie in folds, under rims and between parts. It counts
+ * how much stands in front of each one, in a coarse grid of the whole model.
+ */
+function shade(
+  pos: Float32Array,
+  nor: Float32Array,
+  solid: Uint8Array,
+  idx: Uint16Array | Uint32Array,
+  alt: Uint8Array,
+) {
+  const count = pos.length / 3
+  const min = [Infinity, Infinity, Infinity]
+  const max = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < count; i++) {
+    if (!solid[i]) continue
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k], pos[i * 3 + k])
+      max[k] = Math.max(max[k], pos[i * 3 + k])
+    }
+  }
+  if (min[0] === Infinity) return
+  const span = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2])
+  const cell = Math.max(CELL, span / 72)
+  const pad = 5
+  const [w, h, d] = [0, 1, 2].map(
+    (k) => Math.ceil((max[k] - min[k]) / cell) + pad * 2,
+  )
+  const start = min.map((v) => v - pad * cell)
+  let full = new Float32Array(w * h * d)
+  const mark = (x: number, y: number, z: number) => {
+    const i = Math.floor((x - start[0]) / cell)
+    const j = Math.floor((y - start[1]) / cell)
+    const k = Math.floor((z - start[2]) / cell)
+    full[i + (j + k * h) * w] = 1
+  }
+  for (let t = 0; t < idx.length; t += 3) {
+    const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3]
+    if (!solid[idx[t]]) continue
+    // Points across the triangle, no further apart than a cell.
+    const long = Math.max(
+      Math.hypot(
+        pos[a] - pos[b],
+        pos[a + 1] - pos[b + 1],
+        pos[a + 2] - pos[b + 2],
+      ),
+      Math.hypot(
+        pos[a] - pos[c],
+        pos[a + 1] - pos[c + 1],
+        pos[a + 2] - pos[c + 2],
+      ),
+      Math.hypot(
+        pos[c] - pos[b],
+        pos[c + 1] - pos[b + 1],
+        pos[c + 2] - pos[b + 2],
+      ),
+    )
+    const n = Math.min(24, Math.ceil(long / cell / 0.9))
+    if (n < 2) {
+      mark(
+        (pos[a] + pos[b] + pos[c]) / 3,
+        (pos[a + 1] + pos[b + 1] + pos[c + 1]) / 3,
+        (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3,
+      )
+      continue
+    }
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; i + j <= n; j++) {
+        const [u, v] = [i / n, j / n]
+        const o = 1 - u - v
+        mark(
+          pos[a] * o + pos[b] * u + pos[c] * v,
+          pos[a + 1] * o + pos[b + 1] * u + pos[c + 1] * v,
+          pos[a + 2] * o + pos[b + 2] * u + pos[c + 2] * v,
+        )
+      }
+  }
+  // Blur it, so that shade is soft and has no steps.
+  for (const step of [1, w, w * h]) {
+    const out = new Float32Array(full.length)
+    for (let i = step; i < full.length - step; i++)
+      out[i] = full[i] * 0.5 + (full[i - step] + full[i + step]) * 0.25
+    full = out
+  }
+  const read = (x: number, y: number, z: number) => {
+    const fx = (x - start[0]) / cell - 0.5
+    const fy = (y - start[1]) / cell - 0.5
+    const fz = (z - start[2]) / cell - 0.5
+    const i = Math.floor(fx)
+    const j = Math.floor(fy)
+    const k = Math.floor(fz)
+    if (i < 0 || j < 0 || k < 0 || i > w - 2 || j > h - 2 || k > d - 2) return 0
+    const [u, v, o] = [fx - i, fy - j, fz - k]
+    const at = i + (j + k * h) * w
+    const row = (b: number) => full[b] + (full[b + 1] - full[b]) * u
+    const near = row(at) + (row(at + w) - row(at)) * v
+    const far = at + w * h
+    return near + (row(far) + (row(far + w) - row(far)) * v - near) * o
+  }
+  for (let i = 0; i < count; i++) {
+    if (!solid[i]) continue
+    const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]
+    const [a, b, c] = [nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]]
+    let sum = 0
+    // On an open flat face this far out there is nothing in the way.
+    for (const [far, power] of [
+      [2.2, 1],
+      [3.6, 0.85],
+      [5.4, 0.6],
+    ]) {
+      const r = far * cell
+      sum += read(x + a * r, y + b * r, z + c * r) * power
+    }
+    alt[i * 4 + 3] = Math.round(255 * Math.max(0.3, 1 - sum * 0.62))
+  }
+}
+
+/** The same shape, but only where it has fur, to be drawn layer on layer. */
+function hairOf(geo: T.BufferGeometry, ends: number[]) {
+  const surf = geo.getAttribute('surf').array
+  const idx = geo.index!.array
+  const kept: number[] = []
+  const last = ends.at(-1) ?? idx.length
+  for (let i = 0; i < last; i += 3)
+    if (
+      surf[idx[i] * 4 + 2] ||
+      surf[idx[i + 1] * 4 + 2] ||
+      surf[idx[i + 2] * 4 + 2]
+    )
+      kept.push(idx[i], idx[i + 1], idx[i + 2])
+  if (!kept.length) return null
+  const out = new T.InstancedBufferGeometry()
+  for (const [name, a] of Object.entries(geo.attributes))
+    out.setAttribute(name, a)
+  out.setIndex(kept)
+  out.instanceCount = 12
+  out.boundingSphere = new T.Sphere(new T.Vector3(), Infinity)
+  return out
+}

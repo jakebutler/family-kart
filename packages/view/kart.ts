@@ -7,6 +7,8 @@ import type { Beat } from './cast/figure'
 import { trimForHolidays } from './cast/festive'
 import { WARDROBE } from './cast/outfits'
 import { flames, helm, RIDES } from './cast/rides'
+import { partDetail, withDetail } from './geometry'
+import { Doll } from './gp/doll'
 
 const shadowTx = (() => {
   const el = document.createElement('canvas')
@@ -45,11 +47,32 @@ export function dropKart(kart: T.Object3D) {
   kart.removeFromParent()
   kart.traverse((node) => {
     if (node instanceof T.Mesh) node.geometry.dispose()
+    if (node instanceof T.SkinnedMesh) node.skeleton.dispose()
   })
 }
 
-/** A driver in a kart. `look` says who, and in which outfit. */
-export function buildKart(look: number, rolling = false, holiday = false) {
+/**
+ * A driver in a kart, ready to stand in any scene that has lamps. `look` says
+ * who, and in which outfit.
+ */
+export function buildKart(look: number, _rolling = false, holiday = false) {
+  const level = partDetail()
+  const model = modelKart(look, holiday)
+  const doll = new Doll(model.kart, [model.kart], {
+    studio: true,
+    furry: level < 2 ? 1 : 0,
+    pelt:
+      level < 2
+        ? withDetail(level ? 2 : 1, () => modelKart(look, holiday).kart)
+        : undefined,
+  })
+  for (const m of doll.all) model.kart.add(m)
+  doll.show(0, true, level ? 8 : 14)
+  return { ...model, doll }
+}
+
+/** The parts of a driver in a kart, before a `Doll` makes one mesh of them. */
+export function modelKart(look: number, holiday = false) {
   const who = driverOf(look)
   const ride = RIDES[who]
   const wear = WARDROBE[who][outfitOf(look)] ?? WARDROBE[who][0]
@@ -81,12 +104,13 @@ export function buildKart(look: number, rolling = false, holiday = false) {
   const [aside, tip] = ride.sag ?? [0, 0]
   const tub = limb(body, 0, 0, 0, (c) => {
     ride.body(c)
-    helm(c.at(aside, 0, 0), ride.wheel)
   })
-  tub.rotation.z = tip
+  const wheel = helm(tub, aside, ride.wheel)
   const seat = limb(tub, aside, 0, 0)
+  seat.userData.wheel = wheel
   const figure = ANIMALS[who](seat, wear)
   wear.dress?.(figure)
+  tub.rotation.z = tip
   ride.parts?.(tub, figure.moves)
   if (holiday) trimForHolidays(who, ride, figure, tub)
   const jets = limb(tub, 0, ride.jets[1], ride.jets[2], (c) =>
@@ -105,6 +129,8 @@ export function buildKart(look: number, rolling = false, holiday = false) {
     woe: 0,
     air: 0,
     look: 0,
+    steps: 0,
+    fresh: true,
   }
   let last = -1
   function animate(
@@ -119,6 +145,8 @@ export function buildKart(look: number, rolling = false, holiday = false) {
     const ease = (per: number) => (fresh ? 1 : 1 - Math.exp(-steps * per))
     const side = Math.max(-1, Math.min(1, turn * 2.4))
     beat.t = tick / HZ
+    beat.steps = fresh ? 0 : steps
+    beat.fresh = fresh
     beat.pace = Math.min(1, Math.abs(speed) / 17)
     beat.turn += (side - beat.turn) * ease(0.25)
     beat.lag += (side - beat.lag) * ease(0.055)
@@ -128,7 +156,9 @@ export function buildKart(look: number, rolling = false, holiday = false) {
     beat.air += ((mood.air ?? 0) - beat.air) * ease(0.12)
     beat.look += ((mood.look ?? 0) - beat.look) * ease(0.13)
     last = tick
+    wheel.rotation.y = -beat.turn * 1.15
     for (const move of figure.moves) move(beat)
+    for (const move of figure.late) move(beat)
     jets.visible = boost
     jets.scale.z = 0.86 + 0.12 * Math.sin(24 * beat.t)
   }

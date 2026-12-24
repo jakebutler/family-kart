@@ -2,6 +2,7 @@ import * as T from 'three'
 import { partDetail } from '../geometry'
 import { type Clay, limb, type Rib } from './clay'
 import type { Move } from './figure'
+import { MAT } from './mats'
 import { blossom, leaf } from './wear'
 
 /** A kart's bodywork and wheels. Its nose points to -z. */
@@ -58,7 +59,7 @@ function tyre(
     { z: -Math.PI / 2 },
     sides,
   )
-  if (partDetail()) return
+  if (partDetail() > 2) return
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2
     c.at(0, Math.sin(a) * r, Math.cos(a) * r, { x: Math.PI / 2 - a }).tile(
@@ -286,7 +287,7 @@ const rock: Ride = {
   wheels: { x: 0.74, front: 0.38, rear: 0.42, width: 0.42 },
   tire(c, r, w) {
     tyre(c, r * 0.95, w, r * 0.52, RUBBER, 13)
-    const n = [7, 5, 0][partDetail()]
+    const n = [11, 9, 7, 5, 0][partDetail()]
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
       const q = c.at(0, Math.sin(a) * r * 0.95, Math.cos(a) * r * 0.95, {
@@ -485,7 +486,7 @@ const log: Ride = {
       20,
     )
     // The white seam wanders round the ball.
-    const n = [26, 16, 10][partDetail()]
+    const n = [34, 30, 26, 16, 10][partDetail()]
     const ribs: Rib[] = []
     for (let i = 0; i <= n; i++) {
       const a = (i / n) * Math.PI * 2
@@ -707,7 +708,7 @@ const cable: Ride = {
       { z: -Math.PI / 2 },
       16,
     )
-    const n = [9, 6, 0][partDetail()]
+    const n = [12, 10, 9, 6, 0][partDetail()]
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
       c.ball(
@@ -1265,20 +1266,61 @@ export const RIDES: Ride[] = [
   cooler,
 ]
 
-/** The steering wheel, the same for all but its colour. */
-export function helm(c: Clay, ring = '#20253a') {
-  c.at(0, 0.955, -0.44, { x: 1.05 }).hoop(ring, 0, 0, 0, 0.22, 0.034)
-  c.rod('#59637d', [0, 0.95, -0.45], [0, 0.72, -0.66], 0.04, 0.04, 6)
-  c.at(0, 0.955, -0.44, { x: 1.05 }).soft(
-    '#59637d',
-    0,
-    0,
-    0,
-    0.4,
-    0.03,
-    0.06,
-    0.01,
-  )
+/** Half the width of a steering wheel. */
+const HELM = 0.225
+/**
+ * A steering wheel on its column. What it returns turns about its own y axis,
+ * which points at the driver; -z is its top.
+ */
+export function helm(tub: T.Object3D, aside: number, ring = '#20253a') {
+  const tilt = 1.05
+  const column = limb(tub, aside, 0.955, -0.44, (c) => {
+    c.as(MAT.metal, 0.35).rod(
+      '#77819a',
+      [0, -0.02, -0.03],
+      [0, -0.25, -0.24],
+      0.032,
+      0.036,
+    )
+    c.as(MAT.rubber, 0.2).ball('#1b1e29', 0, -0.13, -0.13, 0.065, 0.06, 0.065)
+  })
+  const mount = limb(column, 0, 0, 0)
+  mount.rotation.x = tilt
+  const wheel = limb(mount, 0, 0, 0, (c) => {
+    const grip = c.as(MAT.leather, 0.35)
+    grip.hoop(ring, 0, 0, 0, HELM, 0.032)
+    // Where the hands go it is bound with thicker leather, stitched inside.
+    for (const s of [1, -1])
+      for (const k of [0, 1])
+        grip.hoop(
+          k ? '#c23a2e' : ring,
+          0,
+          0,
+          0,
+          HELM,
+          k ? 0.0345 : 0.037,
+          { y: s * 1.62 - 0.5 + (s < 0 ? 0 : 0) - (k ? 0.02 : 0) + Math.PI },
+          k ? 0.05 : 1,
+        )
+    const metal = c.as(MAT.metal, 0.75)
+    for (const a of [Math.PI, Math.PI / 2, -Math.PI / 2])
+      metal
+        .at(0, -0.012, 0, { y: a })
+        .soft('#aeb8c8', 0, 0, -HELM * 0.52, 0.055, 0.016, HELM * 0.95, 0.006)
+    c.as(MAT.rubber, 0.4).lathe('#1b1e29', 0, -0.025, 0, [
+      [0.062, 0],
+      [0.066, 0.02],
+      [0.055, 0.04],
+      [0, 0.046],
+    ])
+    c.as(MAT.paint, 0.9, 0, 0.5).lathe('#ffc93a', 0, 0.012, 0, [
+      [0.034, 0],
+      [0.032, 0.012],
+      [0, 0.017],
+    ])
+  })
+  wheel.userData.r = HELM
+  return wheel
 }
 
 /** Flames from the exhausts. */

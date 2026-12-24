@@ -154,13 +154,6 @@ try {
     frames.stats.tris,
   )
 
-  // If this fails, run node tools/gp-sight.mjs.
-  assert.ok(
-    await page.evaluate(() =>
-      window.gpLab.world().karts.every((k) => k.rig.trimmed),
-    ),
-  )
-
   await page.evaluate(() => {
     window.gpLab.setShot('split')
     window.gpLab.pause()
