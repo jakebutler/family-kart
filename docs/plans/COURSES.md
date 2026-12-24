@@ -316,8 +316,9 @@ a mower that somebody at last has started.
    sprinkler like a monsoon.
 9. _Cannonball!_ (1214-1362). ZAP under the garden hose, off the diving board
    into the pool before four judges, round a front drive that a machine has
-   snowed in, below arches of candy cane, and up a ramp of gingerbread while the
-   parcels come sliding down and two reindeer kick.
+   snowed in, below arches of candy cane, between sliding parcels and two
+   reindeer who kick at anybody that hugs the fence. The ramp of gingerbread
+   above it is wide and free of traps: small children turn round there.
 10. _Santa's Way In_ (1362-1442). ZAP in the chimney, past the bells, six
     stockings and a mouse who would like some quiet, out of the fireplace in a cloud of soot and wrapping paper.
 
