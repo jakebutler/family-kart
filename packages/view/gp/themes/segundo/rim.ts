@@ -5,8 +5,9 @@ import { PLANTS } from '../../foliage'
 import { onMag } from '../../mag'
 import { type Bag, hash, KIND } from '../../mesh'
 import { person } from '../../people'
-import { ball, hoop, lathe, pipe } from '../../shapes'
+import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
+import { umbrella } from '../../town'
 import { C } from './draw'
 import { tank } from './orbit'
 
@@ -51,6 +52,24 @@ function rib(b: Bag, far: boolean, r: number, turn: number) {
   pipe(b, '#f7f4ec', arc, 0.07, far ? 4 : 8)
 }
 
+/** A level ring. */
+function band(
+  b: Bag,
+  far: boolean,
+  color: string,
+  y: number,
+  r: number,
+  wide: number,
+  z = 0,
+) {
+  const n = far ? 10 : 28
+  const round = Array.from({ length: n + 1 }, (_, i) => {
+    const a = (Math.PI * 2 * i) / n
+    return [Math.cos(a) * r, y, z + Math.sin(a) * r] as const
+  })
+  pipe(b, color, round, wide, far ? 4 : 8)
+}
+
 /** A garden under a glass bell: one palm, flowers, and somebody who waters. */
 const garden: Pen = (b, far, i) => {
   deck(b, far, C.teal)
@@ -81,7 +100,7 @@ const garden: Pen = (b, far, i) => {
     })
   b.kind = KIND.gloss
   for (let k = 0; k < 4; k++) rib(b, far, 2.6, (k / 4) * Math.PI)
-  hoop(b, C.teal, 0, 1.7, 0, 1.98, 0.08, far ? 14 : 36, 6)
+  band(b, far, C.teal, 1.7, 2, 0.08)
   ball(b, C.orange, 0, 2.7, 0, 0.3, 0.2, 14, 8)
   b.kind = KIND.plain
 }
@@ -89,51 +108,28 @@ const garden: Pen = (b, far, i) => {
 /** A neighbour in a deck chair, with a fish bowl on for the air. */
 const sunny: Pen = (b, far, i) => {
   deck(b, far, C.orange)
+  // The chair: a seat, a back that leans and somewhere for the feet.
   b.kind = KIND.fabric
-  // The chair: striped cloth between two frames.
-  for (let k = 0; k < 6; k++)
-    b.box(
-      k % 2 ? '#ffffff' : C.teal,
-      -0.5 + k * 0.2,
-      0.75,
-      0.6,
-      0.2,
-      0.08,
-      1.7,
-      {
-        x: 0.5,
-      },
-    )
+  for (let k = 0; k < 6; k++) {
+    const tone = k % 2 ? '#ffffff' : C.teal
+    const x = -0.5 + k * 0.2
+    b.box(tone, x, 0.6, -0.55, 0.2, 0.08, 1.5)
+    b.box(tone, x, 1.12, 0.5, 0.2, 0.08, 1.3, { x: -0.95 })
+  }
   b.kind = KIND.wood
-  for (const s of [-0.62, 0.62]) {
-    b.tube('#a5673a', s, 0, -0.3, 0.05, s, 1.5, 1.2, 0.05, 6)
-    b.tube('#a5673a', s, 0, 1.1, 0.05, s, 0.9, -0.2, 0.05, 6)
+  for (const s of [-0.66, 0.66]) {
+    b.box('#a5673a', s, 0.6, -0.5, 0.09, 0.09, 1.7)
+    b.box('#a5673a', s, 1.12, 0.5, 0.09, 0.09, 1.4, { x: -0.95 })
+    for (const z of [-1.2, 0.2]) b.box('#a5673a', s, 0.3, z, 0.09, 0.6, 0.09)
   }
   b.kind = KIND.plain
-  person(b, 31 + i * 7, { x: 0, y: 0.35, z: 0.1, who: 'sunny' })
+  person(b, 31 + i * 7, { z: -0.1, y: 0.64, turn: Math.PI, sits: true })
   b.kind = KIND.gloss
-  // The bowl is only its rims: glass has nothing else to show.
-  hoop(b, '#dff4ff', 0, 1.72, 0.1, 0.42, 0.045, far ? 10 : 26, 6)
-  hoop(b, '#dff4ff', 0, 2.42, 0.1, 0.24, 0.03, far ? 10 : 22, 6)
+  // Of the bowl on the head only the rims show.
+  band(b, far, '#dff4ff', 1.32, 0.42, 0.045, -0.1)
+  band(b, far, '#dff4ff', 2, 0.24, 0.03, -0.1)
   // Shade, although there is nothing overhead.
-  b.tube('#f7f4ec', 1.7, 0, 0.8, 0.06, 1.7, 3.2, 0.8, 0.06, 8)
-  b.kind = KIND.fabric
-  const m = far ? 6 : 12
-  for (let k = 0; k < m; k++) {
-    const [p, q] = [k, k + 1].map((o) => (o / m) * Math.PI * 2)
-    b.tube(
-      k % 2 ? '#ffffff' : C.red,
-      1.7,
-      3.35,
-      0.8,
-      0.05,
-      1.7 + (Math.cos(p) + Math.cos(q)) * 0.82,
-      2.75,
-      0.8 + (Math.sin(p) + Math.sin(q)) * 0.82,
-      0.42,
-      4,
-    )
-  }
+  umbrella(b, far, C.red, '#fff8ec', 1.7, 0.6, 3.4)
   b.kind = KIND.gloss
   b.box('#33b7ff', -1.5, 0.3, 1.2, 0.8, 0.6, 0.6)
   b.box('#ffffff', -1.5, 0.64, 1.2, 0.86, 0.12, 0.66)
@@ -269,15 +265,16 @@ const ears: Pen = (b, far, i) => {
   person(b, 83 + i, { x: -1.6, z: 0.6, turn: -1, who: 'lad' })
 }
 
-const HOMES = [garden, sunny, washing, caravan, ears]
+export const HOMES = { garden, sunny, washing, caravan, ears }
 
 export function* rim(stage: Stage) {
   const n = 15
+  const homes = Object.values(HOMES)
   const long = S.wheel - S.lab - 34
   for (let i = 0; i < n; i++) {
     const s = S.lab + 17 + (long * (i + 0.5)) / n
     const side = i % 2 ? 1 : -1
-    const f = onMag(stage.track, s, side * 12.4, -0.2)
+    const f = onMag(stage.track, s, side * 12.4, 0.5)
     stage.plot.at(s).forEach((b, level) => {
       // Its front looks at the road, on whichever side of it.
       b.lodge(
@@ -286,7 +283,7 @@ export function* rim(stage: Stage) {
         [f.fx, f.fy, f.fz],
         side < 0 ? Math.PI : 0,
       )
-      HOMES[(i * 2) % HOMES.length](b, level === 1, i)
+      homes[(i * 2) % homes.length](b, level === 1, i)
       b.home()
     })
     yield 'neighbour'

@@ -1,13 +1,15 @@
 // The Grand Prix Cup between the races: the table after each one, the course
 // to come, and the podium at the end. It covers the whole TV.
 import { colors, names } from '../../packages/contracts'
+import { crew, driverOf } from '../../packages/contracts/crew'
 import { portrait } from '../../packages/contracts/faces'
 import { clock } from '../../packages/sim'
 import type { TourAward, TourStanding } from '../../packages/sim/tour'
 import { confetti } from './awards'
-import type { Cue } from './audio'
-import { scene } from './gp-art'
-import { gpCourses, type GpKey } from './gp-courses'
+import type { Cue, Where } from './audio'
+import type { Gala } from './front'
+import { coursePicture } from './scenes'
+import { gpCourses, plainName, type GpKey } from './gp-courses'
 import type { TourHost } from './tour'
 import './tour-show.css'
 
@@ -26,7 +28,7 @@ export class TourShow {
   private skip: (() => void) | null = null
   private closers: (() => void)[] = []
 
-  constructor(private play: (cue: Cue) => void) {}
+  constructor(private play: (cue: Cue, how?: Where) => void) {}
 
   get open() {
     return !!this.root
@@ -168,7 +170,7 @@ export class TourShow {
       return
     }
     this.hurry(root)
-    title.textContent = gpCourses[race.key as GpKey].name
+    title.textContent = plainName(race.key as GpKey)
     put(byRace, (s) => s.finish ?? 4)
     totals(0)
     this.play('win')
@@ -206,15 +208,15 @@ export class TourShow {
   /** The next course on a big card, and everyone who still has to be ready. */
   next(tour: TourHost, actions: Action[]) {
     const key = tour.key!
-    const { name, place, tease, color } = gpCourses[key]
+    const { place, tease, color } = gpCourses[key]
     const root = this.stage('next')
     const final = tour.completed === tour.count - 1
     root.style.setProperty('--tint', color)
     root.classList.remove('hurried')
     root.innerHTML = `${backdrop(key)}
- <div class="tour-card">${scene(key)}</div>
+ <div class="tour-card">${coursePicture(key)}</div>
  <div class="tour-copy"><p class="tour-over">${final ? 'The last race' : tour.completed ? 'Next race' : 'First race'} · ${tour.name}</p>
- <h1>${name}</h1><p class="tour-place-name">${place}</p><p class="tour-tease">${tease}</p>
+ <h1>${plainName(key)}</h1><p class="tour-place-name">${place}</p><p class="tour-tease">${tease}</p>
  ${progress(tour)}</div>
  <ol class="tour-crew"></ol>
  <p class="tour-hint" role="status">Getting the course ready…</p>
@@ -250,20 +252,42 @@ export class TourShow {
     }
   }
 
-  /** The winners on the steps, with an award for everyone. */
+  /** Rolls the drum for a while. Each frame, as it grows by itself. */
+  private async drum(ms: number) {
+    const until = performance.now() + ms
+    let on = true
+    const roll = () => {
+      if (!on || performance.now() > until) return
+      this.play('suspense')
+      requestAnimationFrame(roll)
+    }
+    roll()
+    const stay = await this.pause(ms)
+    on = false
+    return stay
+  }
+
+  /**
+   * The winners on the steps: third, second and first, with a drum roll, and
+   * then a prize for everyone. `gala` is the room under the tree, if there is
+   * one, and `curtain` resolves when the screen can be seen.
+   */
   async podium(
     tour: TourHost,
     who: (seat: number) => string,
     awards: TourAward[],
     actions: Action[],
+    gala: Gala | null = null,
+    curtain: Promise<unknown> = Promise.resolve(),
   ) {
     const table = tour.table
     const best = table.filter((s) => s.place === 1)
     const root = this.stage('podium')
     root.classList.remove('hurried', 'totals', 'moved')
+    root.classList.toggle('room', !!gala)
     root.style.setProperty('--tint', colors[best[0].seat])
     root.innerHTML = `<canvas class="tour-stage" aria-hidden="true"></canvas>
- <header><p class="tour-over">${tour.name}</p><h1>${best.length > 1 ? best.map((s) => names[s.seat]).join(' and ') + ' share the cup!' : names[best[0].seat] + ' wins the cup!'}</h1></header>
+ <header><p class="tour-over">${tour.name}</p><h1></h1></header>
  <ol class="tour-podium">${table
    .map(
      (s) =>
@@ -273,12 +297,73 @@ export class TourShow {
  <ul class="tour-awards">${table
    .map((s) => awards.find((a) => a.seat === s.seat)!)
    .map(
-     (a, i) =>
-       `<li style="--c:${colors[a.seat]};--i:${i}">${portrait(a.seat)}<div><em>${names[a.seat]}</em><strong>${a.title}</strong><span>${a.detail}</span></div></li>`,
+     (a) =>
+       `<li style="--c:${colors[a.seat]}">${portrait(a.seat)}<div><em>${names[a.seat]}</em><strong>${a.title}</strong><span>${a.detail}</span></div></li>`,
    )
    .join('')}</ul>
  <div class="tour-actions"></div>`
+    const title = root.querySelector('h1')!
+    const say = (words: string) => {
+      title.textContent = words
+      if (!calm())
+        title.animate(
+          [
+            { transform: 'scale(.4) rotate(-5deg)', opacity: 0 },
+            { transform: 'scale(1.1)', opacity: 1, offset: 0.6 },
+            { transform: 'none' },
+          ],
+          { duration: 380, easing: 'ease-out' },
+        )
+    }
+    const won =
+      best.length > 1
+        ? best.map((s) => names[s.seat]).join(' and ') + ' share the cup!'
+        : names[best[0].seat] + ' wins the cup!'
+    const crown = () => {
+      say(won)
+      title.classList.add('won')
+      this.play('cheer')
+      this.closers.push(confetti(root, 150, true))
+    }
+    if (gala) this.closers.push(gala.end)
+    await curtain
+    if (this.root !== root) return
     this.hurry(root)
+    if (gala) {
+      const [drum, look] = calm() ? [300, 900] : [1000, 1700]
+      for (const place of [3, 2, 1]) {
+        const s = table[place - 1]
+        if (place === 1) say('And the winner is…')
+        if (!(await this.drum(place === 1 ? drum * 1.8 : drum))) return
+        gala.reveal(place)
+        this.play('reveal', { strength: [1, 0.7, 0.4][place - 1] })
+        this.play('driver', { take: driverOf(crew[s.seat]), delay: 0.85 })
+        if (place > 1)
+          say(`${ordinal[s.place - 1]}: ${names[s.seat]}, ${s.total} points`)
+        else crown()
+        if (!(await this.pause(place === 1 ? look * 2.2 : look))) return
+      }
+    } else {
+      crown()
+      await this.steps(root, table)
+      if (this.root !== root) return
+      if (!(await this.pause(5200))) return
+    }
+    // The last one gets the first prize. Nobody goes home without one.
+    const tags = [...root.querySelectorAll('.tour-awards li')]
+    say('A prize for everyone')
+    for (let i = tags.length - 1; i >= 0; i--) {
+      tags[i].classList.add('given')
+      this.play('prize')
+      gala?.cheer(table[i].seat)
+      if (!(await this.pause(1500))) return
+    }
+    say(won)
+    this.actions(root, actions)
+  }
+
+  /** The steps on a stage of their own, where the room could not be built. */
+  private async steps(root: HTMLElement, table: TourStanding[]) {
     try {
       const { Podium } = await import('../../packages/view/podium')
       if (this.root !== root || root.dataset.view !== 'podium') return
@@ -292,19 +377,11 @@ export class TourShow {
       // Without 3D the flat podium carries the moment.
       root.classList.add('flat')
     }
-    root.classList.add('playing')
-    this.play('cheer')
-    this.closers.push(confetti(root, 150, true))
-    if (!(await this.pause(5200))) return
-    root.classList.add('awarding')
-    this.play('ready')
-    if (!(await this.pause(1600))) return
-    this.actions(root, actions)
   }
 }
 
 const backdrop = (key: GpKey) =>
-  `<div class="tour-back" aria-hidden="true">${scene(key)}</div>`
+  `<div class="tour-back" aria-hidden="true">${coursePicture(key)}</div>`
 
 /** A row of course pictures: done, next and to come. */
 function progress(tour: TourHost, raced = false) {
@@ -316,7 +393,7 @@ function progress(tour: TourHost, raced = false) {
           : i === tour.completed - (raced ? 1 : 0)
             ? 'now'
             : ''
-      return `<li class="${state}" style="--tint:${gpCourses[key].color}">${scene(key)}<b>${i + 1}</b></li>`
+      return `<li class="${state}" style="--tint:${gpCourses[key].color}">${coursePicture(key)}<b>${i + 1}</b></li>`
     })
     .join('')}</ol>`
 }

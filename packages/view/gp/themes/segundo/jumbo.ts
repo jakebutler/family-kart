@@ -953,10 +953,10 @@ function* gate(stage: Stage) {
     stage.stand(
       { x: p.x - p.nx * lat, y: p.y, z: p.z - p.nz * lat, yaw: p.yaw, s, p },
       (b, far) => {
-        person(b, i * 5 + 2, { turn: -side * 1.1 })
         const from = b.pos.length
         luggage(b, far, i * 3, 0.5)
         b.rework(from, (v) => v.set(v.x + 0.6, v.y, v.z + 0.4))
+        person(b, i * 5 + 2, { turn: -side * 1.1 })
       },
     )
   }
