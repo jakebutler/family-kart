@@ -27,7 +27,7 @@ import {
 import { arch, checkpoint } from './arch'
 import { arena } from '../battle/session'
 import { gpTrack } from '../gp/session'
-import type { GpQuality, GpWorld, Pace } from './gp'
+import type { GpQuality, GpWorld, Lease, Pace } from './gp'
 import { loadTheme } from './gp/themes'
 import type { GpWorldOpts } from './gp'
 
@@ -60,6 +60,16 @@ const asked = (name: string) => new URLSearchParams(location.search).get(name)
 
 type Shown = number | 'director' | 'finish' | undefined
 
+/** Signs are painted once, so their letters have to be there before. */
+async function signFonts() {
+  const wanted = ['900 40px "Barlow Condensed"', '400 40px "Racing Sans One"']
+  try {
+    const all = Promise.all(wanted.map((f) => document.fonts.load(f)))
+    await Promise.race([all, new Promise((done) => setTimeout(done, 1500))])
+  } catch {
+    // They are painted in whatever the computer has.
+  }
+}
 export class Track {
   canvas: HTMLCanvasElement
   scene = new T.Scene()
@@ -86,6 +96,8 @@ export class Track {
   private setStart?: (show: boolean) => void
   private fence: WebGLSync | null = null
   private gpWorld?: GpWorld
+  /** What this course needs of the uniforms that all worlds share. */
+  private rent?: Lease
   private pace?: Pace
   private tier: GpQuality = 'high'
   /** What to show again once a lost graphics context is back. */
@@ -237,6 +249,7 @@ export class Track {
     if (arena()) await prepareBattleView()
     else if (road) await Promise.all([prepareGpView(), loadTheme(road.key)])
     else return new Track(canvas, handset)
+    await signFonts()
     if (mine !== newest) throw Error('No longer wanted')
     const track = new Track(canvas, handset, undefined, true)
     try {
@@ -256,6 +269,7 @@ export class Track {
     this.gpWorld = undefined
     const world = await gpView!.stroll(placing(this.options(tier)), alive)
     this.settle(world, tier)
+    this.rent = gpView!.lease()
     await world.warmly(this.renderer, this.cameras[0], alive)
     this.cold = false
     this.gone = false
@@ -337,6 +351,7 @@ export class Track {
     this.gpWorld?.dispose()
     this.cold = true
     this.settle(place(this.options(tier)), tier)
+    this.rent = gpView!.lease()
   }
   /** The graphics driver took everything away. It mostly gives it back. */
   private lose = (e: Event) => {
@@ -581,6 +596,7 @@ export class Track {
   private drawGp(r: Race, view: Shown, w: number, h: number, grid = false) {
     const world = this.gpWorld
     if (!world || !r.gp) return false
+    this.rent?.claim()
     const now = performance.now()
     const dt = this.lastDraw ? Math.min(50, now - this.lastDraw) : 16
     this.lastDraw = now

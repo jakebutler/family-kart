@@ -76,11 +76,11 @@ await rehearse('setup-live', '', async ({ tv, phone, out }) => {
   const code = await tv.locator('#code').textContent()
   for (const [choice, name] of [
     ['lindsay', 'Citrus Crossing'],
-    ['francisco', 'Japantown Dash'],
+    ['francisco', 'Japantown'],
     ['segundo', 'Jetstream Junction'],
-    ['snoqualmie', 'Evergreen Rally'],
+    ['falls', 'Snoqualmie Falls'],
     ['longbeach', 'Retro Row'],
-    ['hood', 'Rosemary Run'],
+    ['rosemary', 'Rosemary Row'],
     ['snow', 'Snow Circuit'],
   ]) {
     await phone.locator('#ready').tap()
