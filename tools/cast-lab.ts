@@ -11,6 +11,7 @@ import { coatMaterial, coatUniforms, scans } from '../packages/view/gp/coat'
 import { Flock } from '../packages/view/gp/flock'
 import * as items from '../packages/view/gp/items'
 import * as giants from '../packages/view/gp/jojo'
+import * as prize from '../packages/view/show/prize'
 import { type buildGpKart, gpKartSteps } from '../packages/view/gp/karts'
 import { rush } from '../packages/view/gp/steps'
 import { lit, look as looks } from '../packages/view/gp/light'
@@ -131,6 +132,15 @@ const shelf: { f: Flock; size: number; tris: number[] }[] = []
 const props = new Map<string, Doll>()
 type Make = (far: boolean) => T.Group
 
+/** Everything that can be asked for by name. */
+const MODELS = {
+  ...giants,
+  trophy: prize.trophy,
+  step1: prize.prizeStep(0),
+  step2: prize.prizeStep(1),
+  step3: prize.prizeStep(2),
+}
+
 Object.assign(window, {
   castLab: {
     /** One of the models of `gp/jojo.ts`, seen from `turn` degrees. */
@@ -146,7 +156,7 @@ Object.assign(window, {
     ) {
       for (const other of karts.values()) other.rig.show(-1)
       for (const other of props.values()) other.show(-1)
-      const make = (giants as unknown as Record<string, Make>)[name]
+      const make = (MODELS as unknown as Record<string, Make>)[name]
       let d = props.get(name)
       if (!d) {
         const near = make(false)
@@ -155,7 +165,7 @@ Object.assign(window, {
         props.set(name, d)
       }
       for (let i = 0; i <= 20; i++)
-        giants.stir(d.root, at / 60 - (20 - i) / 60, mood)
+        if (name in giants) giants.stir(d.root, at / 60 - (20 - i) / 60, mood)
       if (mood.swat !== undefined) giants.swat(d.root, mood.swat)
       if (mood.grab !== undefined)
         giants.grab(d.root, mood.grab, at / 60, mood.warn)
