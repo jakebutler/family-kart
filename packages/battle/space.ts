@@ -391,11 +391,13 @@ function cross(
     if (t0 >= t1) return 2
   }
   if (b.y2 !== undefined) {
-    // Over a ramp, look at the middle of the stretch that lies above it.
-    const t = (t0 + t1) / 2
-    const x = ax + (bx - ax) * t
-    const z = az + (bz - az) * t
-    if (ay + dy * t > topAt(b, x, z)) return 2
+    // Both the ramp and the line are straight, so only the ends matter.
+    const over = (t: number) =>
+      ay + dy * t - topAt(b, ax + (bx - ax) * t, az + (bz - az) * t)
+    const u = over(t0)
+    const v = over(t1)
+    if (u >= 0 && v >= 0) return 2
+    if (u > 0) return t0 + ((t1 - t0) * u) / (u - v)
   }
   return t0
 }
