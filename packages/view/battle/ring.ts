@@ -54,7 +54,7 @@ export class Ring {
           float foot = exp(-max(up, 0.0) * 2.2);
           float edge = exp(-abs(up - 1.2) * 14.0);
           vec3 c = mix(vec3(1.5, 0.05, 0.22), vec3(1.8, 0.5, 0.06), veil * bars * climb);
-          float a = veil * (0.42 + 0.34 * bars * climb);
+          float a = veil * (0.3 + 0.3 * bars * climb);
           c = mix(c, mix(vec3(1.0, 0.1, 0.16), vec3(1.0, 0.93, 0.8), tape), band);
           a = mix(a, 0.85, band);
           c += vec3(1.0, 0.6, 0.25) * (foot * 0.5 + edge * 1.2);
