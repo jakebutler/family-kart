@@ -365,6 +365,7 @@ const BLOCKS: GpBlock[] = [
     lat0: -3.8,
     lat1: 0.4,
     top: 30,
+    hold: true,
     look: 'pot',
   },
 ]

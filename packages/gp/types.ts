@@ -130,6 +130,11 @@ export type GpBlock = {
   lat0: number
   lat1: number
   top?: number
+  /**
+   * CPU drivers keep to the side they chose while they pass it. Without this
+   * they turn back to the line of the road as soon as they are beside it.
+   */
+  hold?: boolean
   /** Which model the course's view draws. */
   look: string
 }
