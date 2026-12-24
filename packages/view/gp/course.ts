@@ -633,7 +633,7 @@ function* rails({ track, plot, land }: Stage, theme: Theme): Steps<void> {
       )
     }
     for (const [k, r] of all.entries()) {
-      if (k % 40 === 39) yield 'rails'
+      if (k % 10 === 9) yield 'rails'
       if (!r) continue
       const i = k * 2
       const p = track.samples[i]

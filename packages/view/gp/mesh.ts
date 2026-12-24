@@ -274,6 +274,8 @@ export class Bag {
   fine = pen.fine
   /** Draws shapes exactly as asked: no more sides, and no bevels. */
   crisp = false
+  /** Draws for a phone: half as many leaves on the trees at the horizon. */
+  lite = false
   /** Metres of bevel on every edge. Unset it fits the shape. 0 is a knife. */
   bevel: number | undefined = undefined
   /** Metres to where a lens can come. Set by `place` on a course. */

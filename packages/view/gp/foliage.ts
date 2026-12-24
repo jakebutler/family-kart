@@ -130,8 +130,9 @@ function core(
   top: number,
 ) {
   const far = level > 2
-  const sides = [13, 10, 9, 7][level]
-  const rows = [8, 7, 6, 4][level]
+  const lite = b.lite && level > 2
+  const sides = lite ? 6 : [13, 10, 9, 7][level]
+  const rows = lite ? 3 : [8, 7, 6, 4][level]
   const shrink = far ? 1.02 : level > 1 ? 0.95 : level ? 0.88 : 0.84
   for (const [i, blob] of blobs.entries()) {
     const [x, y, z, rx, ry, rz] = blob
@@ -232,7 +233,8 @@ function crown(
   b.kind = KIND.foliage
   // Twigs, the same ones at every level, only fewer.
   const fan = Math.max(2, o.fan - LESS[level])
-  const grow = GROW[level]
+  const lite = b.lite && level > 2
+  const grow = GROW[level] * (lite ? 1.3 : 1)
   const long = o.long * grow
   // Long ones start deeper, so that the crown keeps its size.
   const sink = -o.long * (0.3 + 0.3 * (grow - 1))
@@ -245,7 +247,7 @@ function crown(
     const p = 1.6
     const mean = ((rx * ry) ** p + (rx * rz) ** p + (ry * rz) ** p) / 3
     const many = Math.ceil(4 * Math.PI * mean ** (1 / p) * o.dense)
-    const some = Math.ceil(many * SHARE[level])
+    const some = Math.ceil(many * SHARE[level] * (lite ? 0.4 : 1))
     for (let q = 0; q < some; q++) {
       const v = seed * 13.7 + i * 71.3 + q
       const h = 1 - (2 * (q + 0.5)) / some
