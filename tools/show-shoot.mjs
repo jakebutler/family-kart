@@ -66,7 +66,7 @@ async function open(w, h, phone = false) {
     deviceScaleFactor: phone ? 2 : 1,
   })
   const page = await context.newPage()
-  page.setDefaultTimeout(240000)
+  page.setDefaultTimeout(600000)
   page.on('pageerror', (e) => said('PAGE ERROR', e.message))
   page.on('console', (m) => {
     if (m.type() === 'error') said('CONSOLE', m.text().slice(0, 300))
