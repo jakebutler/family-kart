@@ -12,6 +12,7 @@ import {
   onSkull,
   tail,
 } from './figure'
+import { jojo } from './jojo'
 import type { Wear } from './wear'
 
 /** Builds one driver in the seat, dressed. */
@@ -835,101 +836,6 @@ export const cat: Animal = (seat, wear) => {
   return f
 }
 
-// Jojo: mostly rabbit, entirely comfortable.
-export const loaf: Animal = (seat, wear) => {
-  const fur = '#d8a067'
-  const cream = '#fff0d8'
-  const f = figure(seat, {
-    ...wear.arms,
-    hand: wear.arms.hand ?? cream,
-    hips: [0, 0.62, 0.04],
-    neck: [0.7, -0.12],
-    skull: { y: 0.24, w: 0.45, h: 0.37, d: 0.41 },
-    shoulder: [0.5, 0.42, -0.42],
-    reach: 0.16,
-    arm: 0.1,
-    chest: [0.8, 0.66],
-    collar: 0.4,
-  })
-  const tum = limb(f.torso, 0, 0, 0, (c) => {
-    c.ball(
-      (x, y, z) =>
-        mix(
-          fur,
-          cream,
-          rise(0.1, -0.35, z + y * 0.5) * rise(0.95, 0.6, Math.abs(x)),
-        ),
-      0,
-      0.35,
-      0.06,
-      0.77,
-      0.56,
-      0.64,
-      undefined,
-      1.2,
-    )
-    // Two chins and a cushion on either side.
-    c.ball(cream, 0, 0.64, -0.3, 0.36, 0.2, 0.26)
-    c.both((p) => {
-      p.ball(fur, 0.5, 0.08, 0.16, 0.36, 0.3, 0.42)
-      p.ball(cream, 0.36, -0.02, -0.6, 0.17, 0.12, 0.2)
-    })
-  })
-  f.moves.push(({ t, pace, turn, lag, joy, air }) => {
-    // He arrives everywhere a moment after the kart does.
-    const jelly =
-      0.012 * wave(t * 5) +
-      0.022 * pace * wave(t * 15) +
-      joy * 0.05 * wave(t * 18)
-    tum.scale.set(1 + jelly, 1 - jelly * 1.3 + air * 0.05, 1 + jelly)
-    tum.rotation.z = (turn - lag) * -0.22
-    tum.position.x = (turn - lag) * -0.08
-  })
-  face(f, (c) => {
-    c.ball(
-      (_x, y, z) => mix(cream, fur, rise(-0.5, 0.1, y + z * 0.8)),
-      0,
-      0.24,
-      0,
-      0.45,
-      0.37,
-      0.41,
-    )
-    c.both((p) => {
-      p.ball(cream, 0.17, 0.12, -0.28, 0.21, 0.16, 0.17)
-      p.ball('#ffb9a8', 0.33, 0.17, -0.27, 0.07, 0.04, 0.04, { y: -0.6 })
-    })
-    c.ball('#e8788a', 0, 0.21, -0.43, 0.05, 0.036, 0.035)
-    c.soft('#ffffff', 0, 0.06, -0.425, 0.08, 0.06, 0.03, 0.012)
-    smile(c, 0.125, -0.445, 0.05)
-    whiskers(c, 0.24, 0.16, -0.4, 0.2)
-  })
-  for (const s of [1, -1])
-    ear(f, s, {
-      at: [0.2, 0.5, 0.06],
-      tall: 0.92,
-      wide: 0.19,
-      lean: s > 0 ? [0.62, 0.05, 0.1] : [0.74, 0.02, 0.1],
-      back: (_x, u) => mix(fur, '#b87a45', u),
-      inner: '#ffb9a8',
-      round: 1,
-      thick: 0.07,
-      loose: 0.9,
-      flop: s > 0 ? [0.1, 1.5] : [0.15, 1.9],
-    })
-  const puff = limb(f.root, 0, -0.02, 0.66, (c) => {
-    c.ball('#ffffff', 0, 0, 0.06, 0.23, 0.22, 0.2)
-    c.ball('#fff6e6', 0.1, 0.1, 0.14, 0.13)
-    c.ball('#ffffff', -0.12, 0.05, 0.14, 0.13)
-    c.ball('#fff6e6', 0.02, -0.1, 0.16, 0.13)
-  })
-  f.moves.push(({ t, joy, turn, lag }) => {
-    puff.rotation.y = (turn - lag) * 0.4 + 0.25 * joy * wave(t * 20)
-    puff.scale.setScalar(1 + 0.03 * wave(t * 3) + joy * 0.1)
-  })
-  return f
-}
-
 // Gil: folded grey wings with black tips, and a beak for hot chips.
 export const gull: Animal = (seat, wear) => {
   const white = '#fdfdfb'
@@ -1203,7 +1109,7 @@ export const ANIMALS: Animal[] = [
   dog,
   cow,
   cat,
-  loaf,
+  jojo,
   gull,
   runner,
 ]

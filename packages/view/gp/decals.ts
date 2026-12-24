@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { LEAN, leanPlace, leanTurn } from './lean'
 import { clock, ROUND_FOG, tagged, UNTAG } from './world'
 
 export const DECAL = { shadow: 0, skid: 1, pad: 2, target: 3 } as const
@@ -7,11 +8,13 @@ const VERTEX = `
 attribute vec4 spot;
 attribute vec4 turn;
 attribute vec3 look;
+attribute vec4 lean;
 uniform vec4 uHide;
 varying vec2 vAt;
 varying vec3 vLook;
 #include <common>
 #include <fog_pars_vertex>
+${LEAN}
 void main() {
   vAt = position.xy;
 ${UNTAG('look.x')}
@@ -19,7 +22,7 @@ ${UNTAG('look.x')}
   // spot: centre and yaw. turn: half width, half length, nose-up pitch and right-up bank.
   vec3 f = vec3(sin(spot.w) * cos(turn.z), sin(turn.z), -cos(spot.w) * cos(turn.z));
   vec3 r = vec3(cos(spot.w), tan(turn.w), sin(spot.w));
-  vec3 p = spot.xyz + r * position.x * turn.x + f * position.y * turn.y;
+  vec3 p = spot.xyz + leant(lean, r * position.x * turn.x + f * position.y * turn.y);
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   // Lift it toward the eye so that it never fights the road.
@@ -80,6 +83,7 @@ export class Decals {
   private spot: T.InstancedBufferAttribute
   private turn: T.InstancedBufferAttribute
   private look: T.InstancedBufferAttribute
+  private lean: T.InstancedBufferAttribute
   private geo = new T.InstancedBufferGeometry()
   private n = 0
 
@@ -100,9 +104,11 @@ export class Decals {
     this.spot = make(4)
     this.turn = make(4)
     this.look = make(3)
+    this.lean = make(4)
     this.geo.setAttribute('spot', this.spot)
     this.geo.setAttribute('turn', this.turn)
     this.geo.setAttribute('look', this.look)
+    this.geo.setAttribute('lean', this.lean)
     const mat = new T.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -141,7 +147,10 @@ export class Decals {
     u = 0,
   ) {
     if (this.n >= this.max) return
-    this.spot.setXYZW(this.n, x, y, z, yaw)
+    const at = leanPlace(x, y, z)
+    this.spot.setXYZW(this.n, at.x, at.y, at.z, yaw)
+    const q = leanTurn()
+    this.lean.setXYZW(this.n, q.x, q.y, q.z, q.w)
     this.turn.setXYZW(this.n, halfW, halfL, pitch, bank)
     this.look.setXYZ(this.n, tagged(kind, this.owner), alpha, u)
     this.n++
@@ -150,7 +159,7 @@ export class Decals {
   end() {
     this.geo.instanceCount = this.n
     this.mesh.visible = this.n > 0
-    for (const a of [this.spot, this.turn, this.look]) {
+    for (const a of [this.spot, this.turn, this.look, this.lean]) {
       a.clearUpdateRanges()
       a.addUpdateRange(0, this.n * a.itemSize)
       a.needsUpdate = true

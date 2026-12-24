@@ -42,6 +42,8 @@ const ONE: { [K in GpMobKind]: GpHazardPlan } = {
   swoop: { kind: 'swoop', look: 'gull', s: 100, every: 7 },
   swim: { kind: 'swim', look: 'seal', s: 100, every: 7 },
   zone: { kind: 'zone', look: 'juice', s: 90, s1: 110, grip: 0.4, pace: 0.7 },
+  flipper: { kind: 'flipper', look: 'flipper', s: 100, every: 4, lat: -8 },
+  bumper: { kind: 'bumper', look: 'bumper', s: 100, every: 3 },
 }
 const KINDS = Object.keys(MOB) as GpMobKind[]
 

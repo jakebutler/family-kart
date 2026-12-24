@@ -96,6 +96,23 @@ export const MOB: { [K in GpMobKind]: Mob } = {
   },
   /** A patch between `s` and `s1` that changes `grip` and `pace`. */
   zone: { ...PLAIN, fx: 'none', tall: 1, wide: 5 },
+  /**
+   * A pinball flipper that turns about `s` and `lat` and is `len` long. It
+   * draws back, then throws karts on down the road and across it. `side` is
+   * where it is fixed: -1 at the left edge, 1 at the right.
+   */
+  flipper: {
+    ...PLAIN,
+    fx: 'flip',
+    power: 32,
+    warn: 0.6,
+    run: 0.42,
+    r: 0.45,
+    len: 5.5,
+    tall: 1.5,
+  },
+  /** Something round and springy that kicks karts away. It may patrol. */
+  bumper: { ...PLAIN, fx: 'kick', power: 9, r: 1.3, tall: 1.8, wide: 0 },
 }
 
 export function isMob(kind: GpHazardDef['kind']): kind is GpMobKind {
@@ -446,6 +463,50 @@ function zone(c: MobCycle, def: GpHazardDef, pose: GpHazardPose) {
   pose.radius = ((def.wide ?? MOB.zone.wide) / 2) * Math.max(0.2, grown)
 }
 
+/** Angles from straight across: drawn back, and lying along the road. */
+const BACK = -0.5
+const DONE = 1.12
+/** Share of its live time that the stroke itself takes. */
+const STROKE = 0.45
+
+function flipper(c: MobCycle, def: GpHazardDef, pose: GpHazardPose) {
+  const run = Math.max(12, Math.round((def.run ?? MOB.flipper.run) * HZ))
+  clock(c, def, run)
+  const side = def.side === undefined || def.side < 0 ? -1 : 1
+  const ease = (u: number) => u * u * (3 - 2 * u)
+  const turn = now.active
+    ? DONE + (BACK - DONE) * (1 - Math.min(1, now.u / STROKE)) ** 1.4
+    : DONE + (BACK - DONE) * ease(now.warn)
+  const len = def.len ?? MOB.flipper.len
+  put(c.track, def.s, def.lat ?? 0, def.up ?? 0, pose)
+  // From its pin to its tip, turning from across the road to along it.
+  const yaw = pose.yaw + side * -1 * (Math.PI / 2 - turn)
+  pose.x += (Math.sin(yaw) * len) / 2
+  pose.z -= (Math.cos(yaw) * len) / 2
+  pose.s += (Math.sin(turn) * len) / 2
+  pose.lateral -= (side * Math.cos(turn) * len) / 2
+  pose.yaw = yaw
+  pose.halfLength = Math.max(0, len / 2 - pose.radius)
+  pose.turn = turn
+  pose.power = def.power ?? MOB.flipper.power
+}
+
+function bumper(c: MobCycle, def: GpHazardDef, pose: GpHazardPose) {
+  const wide = def.wide ?? 0
+  const turn = wide ? phaseOf(c, def, 1.4) * TURN : 0
+  if (!wide) clock(c, def, Math.round((def.run ?? 4) * HZ))
+  put(
+    c.track,
+    def.s,
+    (def.lat ?? 0) + (wide / 2) * Math.sin(turn),
+    def.up ?? 0,
+    pose,
+  )
+  if (wide && def.periodTicks > 1)
+    pose.vLat = ((wide / 2) * Math.cos(turn) * TURN * HZ) / def.periodTicks
+  pose.halfLength = 0
+}
+
 const FILL: { [K in GpMobKind]: Fill } = {
   cross,
   roll,
@@ -458,6 +519,8 @@ const FILL: { [K in GpMobKind]: Fill } = {
   swoop,
   swim,
   zone,
+  flipper,
+  bumper,
 }
 
 /** Sets what stays the same from tick to tick. */

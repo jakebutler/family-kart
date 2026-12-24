@@ -1,4 +1,8 @@
 import * as T from 'three'
+import * as form from './forms'
+import { grainOf, GRAIN, type Raw, smoothed, UNIT } from './normals'
+import { soften } from './soften'
+import { rush, type Steps } from './steps'
 
 /**
  * Surfaces the scenery shader can lay over a vertex colour. Set `bag.kind` and
@@ -94,11 +98,9 @@ const e3 = new T.Euler()
 const q4 = new T.Quaternion()
 const p3 = new T.Vector3()
 const s3 = new T.Vector3()
-const m4 = new T.Matrix4()
-const n4 = new T.Matrix4()
 const v3 = new T.Vector3()
-const axis = new T.Vector3()
-const up = new T.Vector3(0, 1, 0)
+const w3 = new T.Vector3()
+const n3 = new T.Matrix3()
 
 /**
  * Collects triangles for one merged mesh. Shapes are given in the frame set by
@@ -110,7 +112,7 @@ const unframe = new T.Matrix4()
  * A growing list of plain numbers. A course needs millions of them, and lists
  * of the usual sort keep the browser busy tidying up.
  */
-export class Nums<A extends Float32Array | Uint32Array> {
+export class Nums<A extends Float32Array | Uint32Array | Int16Array> {
   length = 0
   constructor(private list: A) {}
 
@@ -148,12 +150,42 @@ export class Nums<A extends Float32Array | Uint32Array> {
 }
 const reals = (n: number) => new Nums(new Float32Array(n))
 const wholes = (n: number) => new Nums(new Uint32Array(n))
+const shorts = (n: number) => new Nums(new Int16Array(n))
+
+/**
+ * Kinds that roll smoothly where they lie as open ground, instead of showing
+ * their triangles.
+ */
+export const ROLLING: readonly number[] = [KIND.leaf, KIND.snow, KIND.sand]
+
+/** Faces that meet at less than this many degrees look like one round shape. */
+const CREASE = 48
+/** Rock keeps more of its edges. */
+const CRAG = 30
+/** Open ground hardly has any. No pen should ask for exactly this. */
+const ROLL = 75
+
+/** What new bags start with. Models that move set it: see `withFine`. */
+export const pen = { fine: 0 }
+
+/** Everything that `make` draws in new bags is this fine. */
+export function withFine<R>(fine: number, make: () => R): R {
+  const old = pen.fine
+  pen.fine = fine
+  try {
+    return make()
+  } finally {
+    pen.fine = old
+  }
+}
 
 export class Bag {
   pos = reals(96)
   col = reals(96)
   fx = reals(128)
   idx = wholes(96)
+  /** Four for each corner: see `Raw` in normals.ts. */
+  nor = shorts(128)
   /** Road only: a corner's number, metres right of the middle and its code. */
   lane = reals(6)
   kind: number = KIND.plain
@@ -170,6 +202,30 @@ export class Bag {
   shade = 1
   /** How dark the foot of a box is: 1 is no darker. */
   foot = 0.8
+  /**
+   * Faces that meet at less than this many degrees are shaded as one round
+   * shape. 0 makes every facet show, 180 none. Unset it is 48, and 30 for rock.
+   */
+  crease: number | undefined = undefined
+  /**
+   * How finely shapes are drawn: 1 as the eye can see on a large screen, less
+   * for a lighter picture, 0 with just the sides that were asked for.
+   */
+  fine = pen.fine
+  /** Draws shapes exactly as asked: no more sides, and no bevels. */
+  crisp = false
+  /** Metres of bevel on every edge. Unset it fits the shape. 0 is a knife. */
+  bevel: number | undefined = undefined
+  /** Metres to where a lens can come. Set by `place` on a course. */
+  away = 0
+  /** How much `place` scales. */
+  size = 1
+  /** Tells how far a place is from the nearest road. */
+  reach: ((x: number, z: number) => number) | null = null
+  /** Stretches of `idx` that only the near version has, from and to. */
+  only = wholes(16)
+  /** Triangles that only the middle version has. */
+  mid = wholes(96)
   private frame = new T.Matrix4()
   private set = false
 
@@ -180,11 +236,15 @@ export class Bag {
       s3.setScalar(scale),
     )
     this.set = true
+    this.size = scale
+    this.away = this.reach?.(x, z) ?? 0
     return this
   }
 
   home() {
     this.set = false
+    this.size = 1
+    this.away = 0
     return this
   }
 
@@ -194,7 +254,10 @@ export class Bag {
     this.col = reals(96)
     this.fx = reals(128)
     this.idx = wholes(96)
+    this.nor = shorts(128)
     this.lane = reals(6)
+    this.only = wholes(16)
+    this.mid = wholes(96)
   }
 
   /** Turns what was drawn since `from` within the frame of the last `place`. */
@@ -206,6 +269,12 @@ export class Bag {
       turn(v3)
       if (this.set) v3.applyMatrix4(this.frame)
       v3.toArray(this.pos.raw, i)
+      // Its normal is found anew from the faces around it.
+      const n = (i / 3) * 4
+      const { raw } = this.nor
+      if (!raw[n] && !raw[n + 1] && !raw[n + 2]) continue
+      raw[n] = raw[n + 1] = raw[n + 2] = 0
+      raw[n + 3] = this.crease ?? CREASE
     }
   }
 
@@ -213,18 +282,107 @@ export class Bag {
     return this.idx.length / 3
   }
 
-  vert(x: number, y: number, z: number, c: T.Color, shade = 1) {
-    const i = this.pos.length / 3
+  /** How many corners there are, which is the number of the next one. */
+  get corners() {
+    return this.pos.length / 3
+  }
+
+  /** A triangle that every version has. */
+  readonly both = (a: number, b: number, c: number) => {
+    this.idx.push(a, b, c)
+  }
+
+  /** A triangle for the near version, which `rest` replaces farther off. */
+  readonly near = (a: number, b: number, c: number) => {
+    const at = this.idx.length
+    this.idx.push(a, b, c)
+    const { raw, length } = this.only
+    if (length && raw[length - 1] === at) raw[length - 1] = at + 3
+    else {
+      const k = this.only.room(2)
+      this.only.raw[k] = at
+      this.only.raw[k + 1] = at + 3
+    }
+  }
+
+  /** A triangle for the middle version alone. */
+  readonly rest = (a: number, b: number, c: number) => {
+    this.mid.push(a, b, c)
+  }
+
+  /** Grain of a face with this normal that runs along `g`: see normals.ts. */
+  grain(
+    nx: number,
+    ny: number,
+    nz: number,
+    gx: number,
+    gy: number,
+    gz: number,
+  ) {
+    if (!this.set) return grainOf(nx, ny, nz, gx, gy, gz)
+    const m = this.frame.elements
+    const k = 1 / this.size
+    return grainOf(
+      (m[0] * nx + m[4] * ny + m[8] * nz) * k,
+      (m[1] * nx + m[5] * ny + m[9] * nz) * k,
+      (m[2] * nx + m[6] * ny + m[10] * nz) * k,
+      m[0] * gx + m[4] * gy + m[8] * gz,
+      m[1] * gx + m[5] * gy + m[9] * gz,
+      m[2] * gx + m[6] * gy + m[10] * gz,
+    )
+  }
+
+  /** A corner whose normal is known. It need not be of length 1. */
+  put(
+    x: number,
+    y: number,
+    z: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    grain: number,
+    c: T.Color,
+    shade = 1,
+  ) {
+    const i = this.vert(x, y, z, c, shade)
     if (this.set) {
       const m = this.frame.elements
-      this.pos.push(
-        m[0] * x + m[4] * y + m[8] * z + m[12],
-        m[1] * x + m[5] * y + m[9] * z + m[13],
-        m[2] * x + m[6] * y + m[10] * z + m[14],
-      )
-    } else this.pos.push(x, y, z)
+      const ax = m[0] * nx + m[4] * ny + m[8] * nz
+      const ay = m[1] * nx + m[5] * ny + m[9] * nz
+      nz = m[2] * nx + m[6] * ny + m[10] * nz
+      nx = ax
+      ny = ay
+    }
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz)
+    if (l < 1e-9) return i
+    const { raw } = this.nor
+    const at = i * 4
+    raw[at] = Math.round((nx / l) * UNIT)
+    raw[at + 1] = Math.round((ny / l) * UNIT)
+    raw[at + 2] = Math.round((nz / l) * UNIT)
+    raw[at + 3] = grain * GRAIN
+    return i
+  }
+
+  vert(x: number, y: number, z: number, c: T.Color, shade = 1) {
+    const p = this.pos.room(3)
+    const pos = this.pos.raw
+    if (this.set) {
+      const m = this.frame.elements
+      pos[p] = m[0] * x + m[4] * y + m[8] * z + m[12]
+      pos[p + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
+      pos[p + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
+    } else {
+      pos[p] = x
+      pos[p + 1] = y
+      pos[p + 2] = z
+    }
     const k = shade * this.shade
-    this.col.push(c.r * k, c.g * k, c.b * k)
+    this.col.room(3)
+    const col = this.col.raw
+    col[p] = c.r * k
+    col[p + 1] = c.g * k
+    col[p + 2] = c.b * k
     // Two effects share a byte: the halves of the range tell them apart.
     const at = this.fx.room(4)
     const fx = this.fx.raw
@@ -232,7 +390,17 @@ export class Bag {
     fx[at + 1] = this.phase
     fx[at + 2] = this.kind / 16
     fx[at + 3] = this.glow > 0 ? 0.5 + this.glow / 2 : this.wet * 0.49
-    return i
+    const n = this.nor.room(4)
+    const nor = this.nor.raw
+    nor[n] = nor[n + 1] = nor[n + 2] = 0
+    nor[n + 3] =
+      this.crease ??
+      (this.kind === KIND.rock
+        ? CRAG
+        : !this.sway && !this.cheer && ROLLING.includes(this.kind)
+          ? ROLL
+          : CREASE)
+    return p / 3
   }
 
   tri(a: number, b: number, c: number) {
@@ -250,28 +418,47 @@ export class Bag {
     this.idx.push(a, b, d, a, d, c)
   }
 
+  /**
+   * Any geometry of three's. Balls, cylinders and rings are made again with as
+   * many sides as can be seen. Other shapes have their gentle bends rounded.
+   */
   geo(g: T.BufferGeometry, color: string | T.Color, m?: T.Matrix4) {
     const c = ink(color)
-    const p = g.getAttribute('position')
-    const base = this.pos.length / 3
+    const round = this.fine && !this.crisp ? form.finer(this, g, m) : null
+    const from = this.mark()
+    const base = this.corners
+    const flip = m ? m.determinant() < 0 : false
+    const shape = round ?? g
+    const p = shape.getAttribute('position')
+    const n = shape.getAttribute('normal')
+    const own = this.crease
+    this.crease ??= 62
+    if (round && m) n3.getNormalMatrix(m)
     for (let i = 0; i < p.count; i++) {
       v3.fromBufferAttribute(p, i)
       if (m) v3.applyMatrix4(m)
-      this.vert(v3.x, v3.y, v3.z, c)
+      if (round) {
+        w3.fromBufferAttribute(n, i)
+        if (m) w3.applyMatrix3(n3)
+        this.put(v3.x, v3.y, v3.z, w3.x, w3.y, w3.z, 0, c)
+      } else this.vert(v3.x, v3.y, v3.z, c)
     }
-    const flip = m ? m.determinant() < 0 : false
-    const n = g.index ? g.index.count : p.count
-    for (let i = 0; i < n; i += 3) {
-      const a = base + (g.index ? g.index.getX(i) : i)
-      const b = base + (g.index ? g.index.getX(i + 1) : i + 1)
-      const d = base + (g.index ? g.index.getX(i + 2) : i + 2)
+    this.crease = own
+    const { index } = shape
+    const count = index ? index.count : p.count
+    for (let i = 0; i < count; i += 3) {
+      const a = base + (index ? index.getX(i) : i)
+      const b = base + (index ? index.getX(i + 1) : i + 1)
+      const d = base + (index ? index.getX(i + 2) : i + 2)
       if (flip) this.idx.push(a, d, b)
       else this.idx.push(a, b, d)
     }
     g.dispose()
+    if (round) round.dispose()
+    else this.soften(from)
   }
 
-  /** Centred on x, y and z. */
+  /** Centred on x, y and z. Its edges are bevelled where that can be seen. */
   box(
     color: string | T.Color,
     x: number,
@@ -282,32 +469,10 @@ export class Bag {
     d: number,
     turn?: { x?: number; y?: number; z?: number },
   ) {
-    const c = ink(color)
-    if (turn)
-      m4.compose(
-        p3.set(x, y, z),
-        q4.setFromEuler(e3.set(turn.x ?? 0, turn.y ?? 0, turn.z ?? 0, 'XYZ')),
-        s3.set(1, 1, 1),
-      )
-    const base = this.pos.length / 3
-    const low = h > 0.8 ? this.foot : 1
-    for (let i = 0; i < 8; i++) {
-      const px = (i & 1 ? 0.5 : -0.5) * w
-      const py = (i & 2 ? 0.5 : -0.5) * h
-      const pz = (i & 4 ? 0.5 : -0.5) * d
-      if (turn) axis.set(px, py, pz).applyMatrix4(m4)
-      else axis.set(px + x, py + y, pz + z)
-      this.vert(axis.x, axis.y, axis.z, c, i & 2 ? 1 : low)
-    }
-    // Nobody sees under something that stands on the ground.
-    const faces = h > 1.2 ? 5 : 6
-    for (let i = 0; i < faces; i++) {
-      const [a, b, e, f] = BOX[i]
-      this.idx.push(base + a, base + b, base + e, base + a, base + e, base + f)
-    }
+    form.box(this, color, x, y, z, w, h, d, turn)
   }
 
-  /** A tapered post between two points. */
+  /** A tapered post between two points. `sides` counts only from afar. */
   tube(
     color: string | T.Color,
     x0: number,
@@ -321,33 +486,10 @@ export class Bag {
     sides = 5,
     cap = true,
   ) {
-    const c = ink(color)
-    axis.set(x1 - x0, y1 - y0, z1 - z0)
-    const len = axis.length() || 1
-    q4.setFromUnitVectors(up, axis.divideScalar(len))
-    n4.compose(p3.set(x0, y0, z0), q4, s3.set(1, 1, 1))
-    const base = this.pos.length / 3
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * Math.PI * 2
-      const dx = Math.cos(a)
-      const dz = Math.sin(a)
-      axis.set(dx * r0, 0, dz * r0).applyMatrix4(n4)
-      this.vert(axis.x, axis.y, axis.z, c, 0.86)
-      axis.set(dx * r1, len, dz * r1).applyMatrix4(n4)
-      this.vert(axis.x, axis.y, axis.z, c)
-    }
-    for (let i = 0; i < sides; i++) {
-      const a = base + i * 2
-      const b = base + ((i + 1) % sides) * 2
-      if (r1 > 0) this.idx.push(a, a + 1, b + 1, a, b + 1, b)
-      else this.idx.push(a, a + 1, b)
-    }
-    if (cap && r1 > 0)
-      for (let i = 1; i < sides - 1; i++)
-        this.idx.push(base + 1, base + (i + 1) * 2 + 1, base + i * 2 + 1)
+    form.tube(this, color, x0, y0, z0, r0, x1, y1, z1, r1, sides, cap)
   }
 
-  /** An upright cone whose foot is darker than its tip. */
+  /** An upright cone whose foot is darker than its tip. 3 or 4 `sides` stay. */
   cone(
     color: string | T.Color,
     x: number,
@@ -359,21 +501,10 @@ export class Bag {
     turn = 0,
     low = 0.62,
   ) {
-    const c = ink(color)
-    const base = this.pos.length / 3
-    const sway = this.sway
-    this.vert(x, y + h, z, c, 1.12)
-    this.sway = sway * 0.55
-    for (let i = 0; i < sides; i++) {
-      const a = turn + (i / sides) * Math.PI * 2
-      this.vert(x + Math.cos(a) * r, y, z + Math.sin(a) * r, c, low)
-    }
-    this.sway = sway
-    for (let i = 0; i < sides; i++)
-      this.idx.push(base, base + 1 + ((i + 1) % sides), base + 1 + i)
+    form.cone(this, color, x, y, z, r, h, sides, turn, low)
   }
 
-  /** A rough lump: rocks, bushes and leaf crowns. */
+  /** A rough lump: rocks, cushions, bushes and leaf crowns. */
   lump(
     color: string | T.Color,
     x: number,
@@ -386,71 +517,56 @@ export class Bag {
     detail = 0,
     top?: string,
   ) {
-    const g = new T.IcosahedronGeometry(1, detail)
-    const p = g.getAttribute('position')
-    const c = ink(color)
-    const cap = top ? ink(top) : c
-    const base = this.pos.length / 3
-    for (let i = 0; i < p.count; i += 3) {
-      // One colour for each facet keeps the edges crisp.
-      let high = 0
-      for (let k = 0; k < 3; k++) high += p.getY(i + k) / 3
-      const tone = high > 0.45 ? cap : c
-      const shade = 0.78 + 0.3 * clamp(high * 0.5 + 0.5, 0, 1)
-      for (let k = 0; k < 3; k++) {
-        const vx = p.getX(i + k)
-        const vy = p.getY(i + k)
-        const vz = p.getZ(i + k)
-        const bump =
-          0.82 +
-          0.36 * hash2(Math.round(vx * 50) + seed, Math.round(vz * 50 + vy * 9))
-        this.vert(
-          x + vx * rx * bump,
-          y + vy * ry * bump,
-          z + vz * rz * bump,
-          tone,
-          shade,
-        )
-      }
-      this.idx.push(base + i, base + i + 1, base + i + 2)
-    }
-    g.dispose()
+    form.lump(this, color, x, y, z, rx, ry, rz, seed, detail, top)
+  }
+
+  /** Where the pen is now, for `soften`. */
+  mark() {
+    return this.idx.length
+  }
+
+  /**
+   * Rounds what was drawn since `from` with triangles of its own: faces that
+   * meet at less than the crease become one curved skin. `cuts` is how often
+   * each edge is divided, by the size of the thing if not given.
+   */
+  soften(from: number, cuts?: number) {
+    if (this.fine && !this.crisp) soften(this, from, cuts)
   }
 }
-
-const BOX = [
-  [0, 4, 6, 2],
-  [5, 1, 3, 7],
-  [1, 0, 2, 3],
-  [4, 5, 7, 6],
-  [2, 6, 7, 3],
-  [0, 1, 5, 4],
-] as const
 
 /** Steps in a metre of the `lane` attribute. */
 export const LANE_ACROSS = 256
 export const LANE_ALONG = 10
 
-export function geometryOf(bags: readonly Bag[]) {
+/** One mesh of all bags, with a normal at every corner. */
+export function* geometrySteps(
+  bags: readonly Bag[],
+  /** Adds the triangles of all middle versions after all others. */
+  middle = false,
+): Steps<T.BufferGeometry> {
   let verts = 0
   let count = 0
   for (const b of bags) {
     verts += b.pos.length / 3
-    count += b.idx.length
+    count += b.idx.length + (middle ? b.mid.length : 0)
   }
   const pos = new Float32Array(verts * 3)
   const col = new Float32Array(verts * 3)
   const fx = new Uint8Array(verts * 4)
-  const idx = verts > 65535 ? new Uint32Array(count) : new Uint16Array(count)
+  const nor = new Int16Array(verts * 4)
+  const idx = new Uint32Array(count)
   // Whole numbers save half the memory: 4 mm across, 10 cm along.
   const lane = bags.some((b) => b.lane.length)
     ? new Int16Array(verts * 2)
     : null
   let v = 0
   let at = 0
+  let work = 0
   for (const b of bags) {
     pos.set(b.pos.all, v * 3)
     col.set(b.col.all, v * 3)
+    nor.set(b.nor.all, v * 4)
     const from = b.fx.raw
     for (let i = 0; i < b.fx.length; i++)
       fx[v * 4 + i] = Math.round(clamp(from[i], 0, 1) * 255)
@@ -464,15 +580,40 @@ export function geometryOf(bags: readonly Bag[]) {
     }
     v += b.pos.length / 3
     at += b.idx.length
+    if ((work += b.idx.length) > 150_000) {
+      work = 0
+      yield 'merge'
+    }
   }
+  if (middle) {
+    v = 0
+    for (const b of bags) {
+      const list = b.mid.raw
+      for (let i = 0; i < b.mid.length; i++) idx[at + i] = list[i] + v
+      at += b.mid.length
+      v += b.pos.length / 3
+    }
+  }
+  const all: Raw = yield* smoothed(
+    { pos, col, fx, nor, lane, idx },
+    (v) => nor[v * 4 + 3] === ROLL,
+  )
   const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.BufferAttribute(pos, 3))
-  g.setAttribute('color', new T.BufferAttribute(col, 3))
-  g.setAttribute('fx', new T.BufferAttribute(fx, 4, true))
-  if (lane) g.setAttribute('lane', new T.BufferAttribute(lane, 2))
-  g.setIndex(new T.BufferAttribute(idx, 1))
+  g.setAttribute('position', new T.BufferAttribute(all.pos, 3))
+  g.setAttribute('color', new T.BufferAttribute(all.col, 3))
+  g.setAttribute('fx', new T.BufferAttribute(all.fx, 4, true))
+  // The fourth number is the grain of a flat face, and 0 on a round one.
+  g.setAttribute('normal', new T.BufferAttribute(all.nor, 4, true))
+  if (all.lane) g.setAttribute('lane', new T.BufferAttribute(all.lane, 2))
+  const small = all.pos.length / 3 <= 65535
+  g.setIndex(
+    new T.BufferAttribute(small ? new Uint16Array(all.idx) : all.idx, 1),
+  )
   return g
 }
+
+/** The same, all at once. */
+export const geometryOf = (bags: readonly Bag[]) => rush(geometrySteps(bags))
 
 export function canvasTex(
   w: number,

@@ -234,3 +234,57 @@ with the ones still in it, from changing angles.
 - Judge your own pictures at 1920x1080, as if you had to find ten faults. Fix
   them. Do it again. Three rounds at the least. Then say honestly what mark out
   of ten you give it, and why it is not higher.
+
+---
+
+## 6. For whoever builds a course
+
+You own `packages/gp/courses/<key>.ts`, `packages/view/gp/themes/<key>/`,
+`tools/shots/<key>.ts`, `tools/props/<key>.ts`, `tests/gp-course-<key>.test.ts`
+and your part of `COURSES.md`. Shared files belong to others: ask, or add what
+you need in your own folder.
+
+**Do not patch the old course. Lay a new road for the beats in section 1**, then
+take over what was good in the old scenery and remake it. If a stretch would
+fit any other course, it is not good enough.
+
+Order of work, with a commit after each step:
+
+1. **Read** `COURSE-KIT.md` (with "New ways to move" and "Making things look
+   good" as they arrive), `packages/gp/courses/lab1.ts` and `lab2.ts` (every new
+   way to move, at work), and your course as it is.
+2. **Road** (first hour). Plan, map, audit, and thousands of simulated metres
+   with computer drivers on all three levels and with simulated children. Numbers
+   to hit: three laps in 2:40 to 3:20 for a good Standard driver, somebody passes
+   somebody every 8 to 10 seconds, no dull stretch longer than 6 seconds, both
+   ways of a split win about equally often, nobody stuck, ever.
+3. **Block in** the big moments and drive the lap with the real camera. Would a
+   ten-year-old shout? If a moment is not clear within one second at speed, make
+   it bigger, slower to come, or simpler.
+4. **Models.** Hazards first: they come closest, and Jake named them. Each has
+   working parts, a warning you can read, a face or a joke, and three times the
+   detail you think it needs.
+5. **Place**: ground, trees, buildings, crowds, distance. Real leaves, shaped
+   people, bevelled edges, worn surfaces, no flat walls. Fill the frame: near
+   things, middle things, far things.
+6. **Laps.** Lap 2 changes the light or the weather and what the hazards do. Lap
+   3 opens or breaks something that changes the way you drive.
+7. **Christmas**, family names, jokes, one secret, signs worth reading.
+8. **Review** at 1920x1080, all laps, one view and four views. Write down the ten
+   worst things, fix them, and do it again: at least three full rounds. Compare
+   with the best console kart racer you know, not with last week's version.
+
+Ground rules:
+
+- Everything in section 1's third column is out. No glider and no swimming
+  outside Snoqualmie.
+- Three or more real choices of line per lap, each good for somebody.
+- Pictures cost minutes here, and two jobs at a time is all the machine takes.
+  Judge roads with `gp-audit`, `map` and simulations. Use `--size 960x540` for
+  most rides, 1920x1080 for reviews, the turntable for models.
+- Sections have names; music and sounds follow them. Tell `sound` your section
+  keys once they are fixed.
+- Merge `claude/hopeful-bardeen-87v7t3` into your branch at every step: shapes,
+  materials, karts and engine keep improving under you.
+- Tell the main session when the road is done (with the map picture and the
+  numbers), when the first full look is done, and at the end.

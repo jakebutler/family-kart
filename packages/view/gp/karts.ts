@@ -1,84 +1,25 @@
 import * as T from 'three'
 import { buildOf, driverOf } from '../../contracts/crew'
 import { ROLL_TICKS } from '../../gp/physics'
+import { BALL_R, BALL_SEAT } from '../../gp/rides/ball'
+import { isTrough, riseOf } from '../../gp/rides/trough'
+import { gravityAt } from '../../gp/rides/gravity'
+import { paceOf } from '../../gp/rides/mag'
 import { KART_SCALE } from '../../gp/stats'
-import type { GpKart } from '../../gp/types'
+import type { GpKart, GpSample, GpTrack } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
-import { buildKart, type Mood } from '../kart'
+import { modelKart, type Mood } from '../kart'
+import { eagle as eagleCarry } from '../cast/eagle'
+import { loose } from '../cast/clay'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
-import { KART_SHOWN } from './kart-shown'
-import { ink } from './mesh'
-import { joint, Rig } from './rig'
-import type { ShownJoints } from './shown'
+import { Doll } from './doll'
+import type { GpQuality } from './quality'
 import type { RoadSurface } from './surface'
-
-/** The bald eagle that lifts a lost kart back to the road. */
-function eagleCarry() {
-  const g = joint(null, 0, 3.1, 0, (b) => {
-    b.tube('#4a3426', 0, 0.02, 0.75, 0.16, 0, 0.06, 0.1, 0.38, 6)
-    b.tube('#5a4030', 0, 0.06, 0.1, 0.38, 0, 0.2, -0.62, 0.24, 6)
-    b.tube('#fff8ea', 0, 0.2, -0.6, 0.25, 0, 0.32, -1.02, 0.2, 6)
-    b.tube('#ffb51f', 0, 0.3, -1, 0.12, 0, 0.18, -1.38, 0.02, 4)
-    b.box('#1d2333', -0.17, 0.36, -0.94, 0.06, 0.09, 0.1)
-    b.box('#1d2333', 0.17, 0.36, -0.94, 0.06, 0.09, 0.1)
-    b.box('#fff8ea', 0, 0.02, 1.02, 0.62, 0.07, 0.62)
-    for (const side of [-1, 1]) {
-      b.tube('#ffb51f', side * 0.2, -0.2, 0, 0.07, side * 0.3, -0.6, 0, 0.05, 4)
-      b.tube(
-        '#f3e2b8',
-        side * 0.3,
-        -0.55,
-        0,
-        0.035,
-        side * 0.55,
-        -2.3,
-        -0.35,
-        0.035,
-        3,
-      )
-      b.tube(
-        '#f3e2b8',
-        side * 0.3,
-        -0.55,
-        0,
-        0.035,
-        side * 0.55,
-        -2.3,
-        0.6,
-        0.035,
-        3,
-      )
-    }
-  })
-  const flaps = [-1, 1].map((side) =>
-    joint(g, side * 0.25, 0.15, -0.1, (b) => {
-      const inner: [number, number, number, number][] = [
-        [0, 0, -0.4, 0.45],
-        [1, 0.06, -0.52, 0.42],
-        [1.9, 0.02, -0.3, 0.5],
-        [2.5, -0.06, 0.1, 0.62],
-      ]
-      for (let k = 0; k < 3; k++) {
-        const c = ink(k === 2 ? '#33231a' : '#5a4030')
-        const [p, q] = [inner[k], inner[k + 1]]
-        const v = [
-          b.vert(side * p[0], p[1], p[3], c, 0.85),
-          b.vert(side * q[0], q[1], q[3], c, 0.85),
-          b.vert(side * p[0], p[1], p[2], c, 1.1),
-          b.vert(side * q[0], q[1], q[2], c, 1.1),
-        ]
-        b.quad(v[0], v[1], v[2], v[3])
-        b.quad(v[1], v[0], v[3], v[2])
-      }
-    }),
-  )
-  g.visible = false
-  return { eagle: g, flaps }
-}
+import { ballHeart } from './toys'
 
 type Model = {
   root: T.Group
-  kart: ReturnType<typeof buildKart>
+  kart: ReturnType<typeof modelKart>
   glider: T.Group
   prop: T.Group
   eagle: T.Group
@@ -88,14 +29,14 @@ type Model = {
 function model(look: number, detail: PartDetail, holiday: boolean): Model {
   return withDetail(detail, () => {
     const who = driverOf(look)
-    const kart = buildKart(look, true, holiday)
+    const kart = modelKart(look, holiday)
     const root = new T.Group()
     root.add(kart.kart)
     kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
     const wing = glider(who)
     const blades = screw(who)
     const { eagle, flaps } = eagleCarry()
-    kart.kart.add(wing, blades, eagle)
+    kart.kart.add(loose(wing), blades, loose(eagle))
     return { root, kart, glider: wing, prop: blades, eagle, flaps }
   })
 }
@@ -109,7 +50,7 @@ export type KartView = Model & {
   sore: number
   /** An angle to look at, for a glance at a rival. */
   glance: number
-  rig: Rig
+  rig: Doll
   travel: number
   lastX: number
   lastZ: number
@@ -122,15 +63,24 @@ export type KartView = Model & {
   swim: number
 }
 
-/** Models of one kart: full, split-screen and distant. */
+/** The models that each quality is built with, finest first. */
+const LEVELS: Record<GpQuality, readonly PartDetail[]> = {
+  high: [0, 1, 2, 4],
+  medium: [2, 3, 4],
+  low: [3, 3, 4],
+}
+
+/** Models of one kart, from the finest to the one for the far distance. */
 export function buildGpKart(
   look: number,
-  phone: boolean,
+  quality: boolean | GpQuality,
   holiday = false,
-  shown: ShownJoints | undefined = KART_SHOWN,
 ): KartView {
-  const levels: PartDetail[] = phone ? [1, 1, 2] : [0, 1, 2]
-  const models = levels.map((d) => model(look, d, holiday))
+  const grade = typeof quality === 'string' ? quality : quality ? 'low' : 'high'
+  const levels = LEVELS[grade]
+  // The same model twice needs building once.
+  const models = [...new Set(levels)].map((d) => model(look, d, holiday))
+  const fine = grade === 'high'
   return {
     ...models[0],
     look,
@@ -138,11 +88,13 @@ export function buildGpKart(
     cheer: 0,
     sore: 0,
     glance: 0,
-    rig: new Rig(
+    rig: new Doll(
       models[0].root,
       models.map((m) => m.root),
-      shown,
-      true,
+      {
+        caster: fine ? model(look, 3, holiday).root : undefined,
+        furry: fine ? 2 : 0,
+      },
     ),
     travel: 0,
     lastX: 0,
@@ -158,7 +110,26 @@ export function buildGpKart(
 }
 
 const wheelCenter = new T.Vector3()
+const hang = new T.Vector3()
+
+function flumeAt(track: GpTrack, k: GpKart) {
+  const n = track.samples.length
+  const p = track.samples[Math.floor((k.wrapS / track.lapLength) * n) % n]
+  return isTrough(p) ? p : undefined
+}
+
+/** Height of the curved road at a place near this station. */
+function flumeFloor(p: GpSample, x: number, z: number) {
+  const dx = x - p.x
+  const dz = z - p.z
+  const lat = -(dx * p.nx + dz * p.nz)
+  const along = dx * p.tx + dz * p.tz
+  return p.y - lat * p.ny + riseOf(p, lat) + along * p.ty
+}
 const smooth = (u: number) => u * u * (3 - 2 * u)
+
+const stand = new T.Euler()
+const basis = new T.Quaternion()
 
 export function poseKart(
   view: KartView,
@@ -167,9 +138,11 @@ export function poseKart(
   t: number,
   dt: number,
   surface: RoadSurface,
+  track?: GpTrack,
 ) {
   const { kart } = view
-  const v = Math.hypot(k.vx, k.vz)
+  const ride = k.ride === undefined ? undefined : track?.rides?.[k.ride]
+  const v = paceOf(k)
   if (!view.primed || tick < view.lastTick) {
     view.lastX = k.x
     view.lastZ = k.z
@@ -182,18 +155,19 @@ export function poseKart(
   const swimming = k.mode === 'swim'
   view.glide += ((flying ? 1 : 0) - view.glide) * Math.min(1, dt / 0.14)
   view.swim += ((k.inWater ? 1 : 0) - view.swim) * Math.min(1, dt / 0.12)
+  const mag = !!k.flat && k.mode !== 'rescue'
   const dx = k.x - view.lastX
   const dz = k.z - view.lastZ
-  const dist = Math.hypot(dx, dz)
+  const dist = Math.hypot(dx, dz, mag ? k.y - view.lastY : 0)
   const fx = Math.sin(k.yaw)
   const fz = -Math.cos(k.yaw)
   const ticks = Math.max(1, tick - view.lastTick)
   const scale = kart.kart.scale.x
   if (dist < 1.5 * ticks && k.mode !== 'rescue')
-    view.travel += (dx * fx + dz * fz) / scale
+    view.travel += (mag ? dist : dx * fx + dz * fz) / scale
   const yawRate = k.yawRate
   const accel = ((v - view.lastV) * 60) / ticks
-  const drop = view.lastY - k.y
+  const drop = mag ? 0 : view.lastY - k.y
   view.lastX = k.x
   view.lastZ = k.z
   view.lastY = k.y
@@ -204,13 +178,28 @@ export function poseKart(
   let pitch = k.pitch
   let roll = 0
   let grounded = false
+  if (mag) {
+    // The road says how it lies. Everything else turns within that.
+    stand.set(k.pitch, -k.yaw, k.roll, 'YXZ')
+    yaw = pitch = 0
+  }
   if (k.mode === 'spin') yaw += (tick % 20) * 0.31
   if (k.trickKind && (k.trickPending || k.mode === 'air')) {
     // The stick picks the stunt: a spin to either side, or a backflip.
-    const u = smooth(Math.min(1, k.airTicks / 26)) * Math.PI * 2
+    // Slowly where there is little gravity and much time.
+    const long = track ? 26 / gravityAt(track, k.wrapS) : 26
+    const u = smooth(Math.min(1, k.airTicks / long)) * Math.PI * 2
     if (k.trickKind === 1) yaw -= u
     else if (k.trickKind === 2) yaw += u
     else pitch += u
+  }
+  // Rolled up a wall or thrown: it leans as the engine says.
+  if (k.mode === 'air' && !mag) roll = k.roll
+  if (ride?.kind === 'cannon' && (ride.style ?? 'tumble') === 'tumble') {
+    // Head over heels, and on its wheels again in time to land.
+    const u = Math.min(1, (k.rideU ?? 0) * 1.12)
+    pitch = pitch * (1 - u) + u * u * k.pitch
+    pitch -= smooth(u) * Math.PI * 2 * Math.max(1, Math.round(ride.seconds / 2))
   }
   if (flying || swimming) {
     // Bank into every turn; the sim's pitch already points along the climb.
@@ -223,7 +212,7 @@ export function poseKart(
   }
   // Keep the axle plane on the road. Suspension and driver movement are
   // local to the body so that neither steering nor braking buries a tire.
-  if (k.mode !== 'rescue' && !flying) {
+  if (k.mode !== 'rescue' && !flying && !mag && ride?.kind !== 'cannon') {
     const left = kart.spins[0].parent!.position
     const halfWidth = Math.abs(left.x) * scale
     const halfLength = Math.abs(left.z) * scale
@@ -233,10 +222,14 @@ export function poseKart(
     const wz = halfWidth * sin
     const lx = halfLength * sin
     const lz = -halfLength * cos
-    let fl = surface.height(k.x - wx + lx, k.z - wz + lz, k.y)
-    let fr = surface.height(k.x + wx + lx, k.z + wz + lz, k.y)
-    let rl = surface.height(k.x - wx - lx, k.z - wz - lz, k.y)
-    let rr = surface.height(k.x + wx - lx, k.z + wz - lz, k.y)
+    // The walls of a flume are too steep to look their triangles up.
+    const flume = track && flumeAt(track, k)
+    const floor = (x: number, z: number) =>
+      flume ? flumeFloor(flume, x, z) : surface.height(x, z, k.y)
+    let fl = floor(k.x - wx + lx, k.z - wz + lz)
+    let fr = floor(k.x + wx + lx, k.z + wz + lz)
+    let rl = floor(k.x - wx - lx, k.z - wz - lz)
+    let rr = floor(k.x + wx - lx, k.z + wz - lz)
     // At an abrupt change in road width one tire may overhang the mesh.
     // Continue the plane of the three remaining contacts in that case.
     if (!Number.isFinite(fl)) fl = fr + rl - rr
@@ -252,8 +245,25 @@ export function poseKart(
       view.root.position.y = Math.max(k.y, mean + twist + 0.025 * scale)
     }
   }
+  if (k.mode === 'rail') {
+    // It balances, and leans into a hop.
+    const u = Math.min(1, k.rideU ?? 1)
+    roll = 0.03 * Math.sin(t * 7 + k.seat)
+    if (u < 1) roll += Math.sign(k.rideLat ?? 0) * 0.42 * Math.sin(u * Math.PI)
+  }
   view.root.rotation.set(pitch, -yaw, roll, 'YXZ')
-  if (grounded) {
+  if (mag) {
+    view.root.quaternion.premultiply(basis.setFromEuler(stand))
+    wheelCenter.set(0, 0.03, 0).applyQuaternion(basis)
+    view.root.position.set(k.x, k.y, k.z).add(wheelCenter)
+  }
+  if (track && ride?.kind === 'ball' && k.mode !== 'rescue') {
+    // It sits upright in the lower half of its ball, which turns round it.
+    view.root.rotation.set(k.pitch * 0.6, -yaw, k.roll, 'YXZ')
+    ballHeart(track, k, view.root.position)
+    hang.set(0, BALL_SEAT - BALL_R, 0).applyEuler(view.root.rotation)
+    view.root.position.add(hang)
+  } else if (grounded && !(track && flumeAt(track, k))) {
     // Pitch and bank shift each wheel's centre slightly. Check the actual
     // rotated positions as well, especially on the lip of a curb.
     for (let i = 0; i < kart.spins.length; i++) {

@@ -17,6 +17,11 @@ export type {
   GpHazardDef,
   GpHazardFields,
   GpHazardFx,
+  GpCrate,
+  GpGoal,
+  GpGoalState,
+  GpLoose,
+  GpLooseState,
   GpMobKind,
   GpIntroShot,
   GpPin,
@@ -98,6 +103,16 @@ export {
 } from './track'
 export { hazards, isMob, MOB, type GpHazardPlan } from './mobs'
 export { STUNT } from './strikes'
+export { crateRow, crates, crateSpots, CRATE_R } from './crates'
+export {
+  ballLane,
+  goalsOf,
+  KEEPER_R,
+  keeperS,
+  looseBalls,
+  looseR,
+} from './loose'
+export { isTrough, riseOf, slopeOf } from './rides/trough'
 export { setGpTrack, gpTrack } from './session'
 export { fallsCourse } from './courses/falls'
 export { COURSES, isGpCourse } from './courses'
@@ -136,3 +151,17 @@ export {
 } from './items'
 export { gpBot, type GpSkill } from './ai'
 export { gpRest, gpScriptedDrive } from './testing'
+export {
+  RIDE_KINDS,
+  type GpFlat,
+  type GpLine,
+  type GpMag,
+  type GpRail,
+  type GpRide,
+  type GpRideKind,
+  type GpSnag,
+} from './rides/types'
+export { rideOf } from './rides'
+export { gravityAt } from './rides/gravity'
+export { chartsOf, magOf, paceOf, place } from './rides/mag'
+export { lineAt } from './rides/rail'
