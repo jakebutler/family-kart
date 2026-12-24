@@ -117,8 +117,11 @@ export class Balloons {
   readonly balls: T.InstancedMesh
   readonly strings: T.Mesh
   private look = coatUniforms()
-  private mat = coatMaterial(this.look)
-  private veil = veiled(this.mat, this.look, {})
+  // One each. With a shared one three would look for the shader anew at every
+  // switch from many balls to a plain mesh, and build another one in the middle
+  // of a battle as soon as the balloons are half there.
+  private mats = [coatMaterial(this.look), coatMaterial(this.look)] as const
+  private veils = this.mats.map((mat) => veiled(mat, this.look, {}))
   private list: One[] = []
   private last = new T.Vector3()
   private started = false
@@ -133,7 +136,11 @@ export class Balloons {
     color: T.ColorRepresentation,
     private phone = false,
   ) {
-    this.balls = new T.InstancedMesh(shapeOf(phone ? 3 : 0), this.mat, MOST + 3)
+    this.balls = new T.InstancedMesh(
+      shapeOf(phone ? 3 : 0),
+      this.mats[0],
+      MOST + 3,
+    )
     this.balls.instanceMatrix.setUsage(T.DynamicDrawUsage)
     const main = new T.Color(color)
     const c = new T.Color()
@@ -165,7 +172,7 @@ export class Balloons {
           idx.push(a, b, b + AROUND, a, b + AROUND, a + AROUND)
         }
     geo.setIndex(idx)
-    this.strings = new T.Mesh(geo, this.mat)
+    this.strings = new T.Mesh(geo, this.mats[1])
     for (const m of [this.balls, this.strings]) {
       m.frustumCulled = false
       m.matrixAutoUpdate = false
@@ -184,7 +191,7 @@ export class Balloons {
     const on = left > 0.03 && this.balls.count > 0
     this.balls.visible = this.strings.visible = on
     this.look.uFade.value = left
-    this.veil.set(left < 0.99)
+    for (const veil of this.veils) veil.set(left < 0.99)
   }
 
   /** Smaller for the pane of their own driver, whose road they would hide. */
@@ -205,8 +212,7 @@ export class Balloons {
     for (const m of [this.balls, this.strings]) m.removeFromParent()
     this.balls.dispose()
     this.strings.geometry.dispose()
-    this.mat.dispose()
-    this.veil.dispose()
+    for (const it of [...this.mats, ...this.veils]) it.dispose()
   }
 
   /** Moves them, once a frame. Returns the places where one has just popped. */

@@ -894,6 +894,11 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
   const key = `coat${studio ? '-studio' : litKey()}${rich ? '-rich' : ''}${shell ? '-shell' : ''}${ghost ? '-ghost' : ''}${crystal ? '-crystal' : ''}${soap ? '-soap' : ''}${scan ? '-scan' + scan : ''}`
   mat.customProgramCacheKey = () => key
   if (mask) mat.colorWrite = false
+  // Three gives a solid thing with usual blending a shader of its own. Without
+  // blending a coat looks the same, and keeps its shader when it fades: a new
+  // one in the middle of a race would hold up the picture. See veiled().
+  if (!mat.transparent && mat.blending === T.NormalBlending)
+    mat.blending = T.NoBlending
   // While it is half there. The film keeps the share of ambient light in its
   // alpha, and that stays as it is.
   mat.blendSrc = T.SrcAlphaFactor
@@ -922,7 +927,7 @@ export function veiled(
   return {
     set(half: boolean) {
       mat.transparent = half
-      mat.blending = half ? T.CustomBlending : T.NormalBlending
+      mat.blending = half ? T.CustomBlending : T.NoBlending
     },
     dispose: () => mask?.dispose(),
   }
