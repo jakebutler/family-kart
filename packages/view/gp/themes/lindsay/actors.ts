@@ -532,14 +532,10 @@ export function band(far: boolean) {
         shirt: '#d8382e',
         pants: '#fff6e4',
         hat: '#d8382e',
-        brim: 0.3,
+        uniform: true,
         pose: o.play === 'baton' ? 'wave' : 'hold',
       })
-      // A tall hat with a plume, braid and belt.
-      b.box(gold, 0, 1.0, 0.24, 0.36, 0.08, 0.06)
-      b.cone(WHITE, 0, 1.95, 0.05, 0.13, 0.42, 5)
       if (far) return
-      for (const y of [1.12, 1.24]) b.box(gold, 0, y, 0.25, 0.26, 0.04, 0.04)
       if (o.play === 'baton')
         b.tube(gold, 0.5, 1.6, 0.06, 0.03, 0.5, 2.7, 0.06, 0.03, 5)
       if (o.play === 'tuba') {
