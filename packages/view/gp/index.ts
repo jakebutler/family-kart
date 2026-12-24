@@ -697,7 +697,8 @@ export class GpWorld {
     this.water.view(cam, far, this.under ? 1 : 0)
     this.water.mesh.visible = this.away < 0.95 && !this.dry
     this.hazards.view(cam, this.frustum, far, detail)
-    this.pickups.view(cam, far)
+    // What lies in another world would show as specks far below.
+    this.pickups.view(cam, this.away > 0.05 ? Math.min(far, 170) : far)
     this.toys.view(cam, far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under

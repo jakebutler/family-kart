@@ -25,6 +25,7 @@ import { between, C } from './draw'
 import { swimmers } from './bay'
 import { gear } from './gear'
 import { drifters } from './larder'
+import { arms } from './liftoff'
 import { rocket } from './launch'
 import { FLEET, jet } from './planes'
 import { dressed } from './festive'
@@ -613,7 +614,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   yield 'rocket'
   shows.push(sleeper(stage, phone))
   yield 'sleeper'
-  shows.push(...drifters(stage, phone))
+  shows.push(...drifters(stage, phone), arms(stage, phone))
   yield 'jojo'
   shows.push(banner(phone))
   yield 'banner'

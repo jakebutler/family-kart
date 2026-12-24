@@ -8,7 +8,7 @@ import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import type { Show } from './cast'
 import { between } from './draw'
-import { astronaut } from './things'
+import { astronaut, globule } from './things'
 
 const TAU = Math.PI * 2
 
@@ -296,7 +296,7 @@ function larder(far: boolean) {
   JUICES.forEach(([, , , color, r], i) => {
     joint(root, 0, 0, 0, (b) => {
       b.kind = KIND.gloss
-      b.lump(color, 0, 0, 0, r, r * 0.92, r, i + 2, far ? 1 : 3)
+      globule(b, color, r, i + 2, far)
       for (let k = 0; k < 5; k++) {
         const a = k * 2.4 + i
         const size = 0.1 + 0.08 * hash(k + i * 3)

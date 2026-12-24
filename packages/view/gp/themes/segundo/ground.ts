@@ -316,9 +316,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
         ? every(p, 4)
           ? C.red
           : C.white
-        : chevrons(p, u) === BLACK
-          ? pick(['#5b6470', '#545d69'], p.i)
-          : C.yellow,
+        : pick(['#4a525e', '#434b57', '#505966'], p.i * 1.3 + u),
     kerb: (p) => (every(p, 4) ? C.red : C.white),
     shoulder: () => '#3c434e',
     shoulderKind: KIND.steel,
@@ -578,7 +576,7 @@ export const spans: Theme['spans'] = [
 export const CLOUDS = {
   up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.42,
   clear: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.527,
-  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.462,
+  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.43,
 } as const
 
 const TOWN_SEEN = [

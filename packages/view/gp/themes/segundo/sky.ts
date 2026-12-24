@@ -107,7 +107,7 @@ export const DECK = 195
 /** How much of orbit a lens at this height sees: the blue turns to black. */
 export const aloft = (y: number) => ease(DECK - 9, DECK + 67, y)
 /** How deep in cloud it is. There one world is taken away for the other. */
-const thick = (y: number) => 1 - ease(7, 26, Math.abs(y - DECK))
+const thick = (y: number) => 1 - ease(6, 19, Math.abs(y - DECK))
 
 /** In the cloud nothing shows but whoever flies beside. */
 const cloud = (lap: number): Partial<LapSky> => ({
@@ -397,7 +397,7 @@ const orbit = `
     float off_ = uEye.y - ${DECK.toFixed(1)};
     float deep_ = abs(off_);
     if (deep_ < 96.0) {
-      float shut = 1.0 - smoothstep(6.0, 40.0, deep_);
+      float shut = 1.0 - smoothstep(5.0, 30.0, deep_);
       vec3 lit0 = uCloud * (1.06 - 0.12 * uNight);
       vec3 dim0 = mix(uCloud * 0.6, uHorizon, 0.3);
       if (off_ * d.y < 0.0) {
@@ -415,7 +415,7 @@ const orbit = `
         col = mix(col, mix(dim0, lit0, lit1), body0 * max(0.0, 1.0 - gone) * 0.97);
       }
       // Wisps that rush past, and on the last night a flash of light in them.
-      float core = 1.0 - smoothstep(3.0, 17.0, deep_);
+      float core = 1.0 - smoothstep(3.0, 13.0, deep_);
       if (core > 0.0) {
         float round_ = atan(d.z, d.x) * 0.1592;
         float rush = texture2D(uNoise, vec2(round_ * 2.0, d.y * 0.22 - off_ * 0.021)).g;

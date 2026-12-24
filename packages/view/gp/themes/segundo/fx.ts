@@ -16,7 +16,9 @@ import { fires } from './beach'
 import { wear } from './gear'
 import { juices } from './larder'
 import { flame } from './launch'
+import { crowdedLip, pillars } from './liftoff'
 import { jets } from './rescue'
+import { DECK } from './sky'
 import { alarmed } from './story'
 
 const TAU = Math.PI * 2
@@ -51,7 +53,8 @@ function heaps(kit: FxKit, ride: GpCannon, u0: number, u1: number, n: number) {
     const side = (i % 2 ? 1 : -1) * (18 + size * 1.5 + hash(i * 1.9) * 44)
     flightPlace(kit.track, ride, u, side, p)
     return { x: p.x, y: p.y + 4 - hash(i * 7.31) * 30, z: p.z, size }
-  })
+    // In the deck itself they would show as flat discs.
+  }).filter((o) => Math.abs(o.y - DECK) > 24 + o.size)
 }
 
 /** Three flames inside each other: colour, half width and height. */
@@ -211,7 +214,11 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
       const { dt } = f
       wear(karts, launch, landing, f.t)
       // Sparks and smoke from fires that somebody drives past.
-      for (const o of fires) {
+      const late = karts.some(
+        (k) => k.wrapS > S.lip - 62 && k.wrapS < S.lip + 26,
+      )
+      crowdedLip.near = late ? 1 : 0
+      for (const o of late ? [...fires, ...pillars] : fires) {
         const near = karts.some((k) => Math.hypot(k.x - o.x, k.z - o.z) < 95)
         if (!near) continue
         for (const [i, [color, wide, high]] of BLAZE.entries()) {
