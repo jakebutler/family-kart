@@ -1242,6 +1242,8 @@ export function dressSanFrancisco(site: Site, i: number) {
         18,
       )
       site.both(i, (b, far) => {
+        // High up, where no lens ever comes close.
+        b.away = 5
         pipe(b, '#3a1c22', line, 0.025, 4)
         const long = Math.hypot(q[0] - top.x, q[2] - top.z)
         const n = Math.round(long / (far ? 3.4 : 1.7))

@@ -293,7 +293,7 @@ export class TourShow {
       root.classList.add('flat')
     }
     root.classList.add('playing')
-    this.play('win')
+    this.play('cheer')
     this.closers.push(confetti(root, 150, true))
     if (!(await this.pause(5200))) return
     root.classList.add('awarding')

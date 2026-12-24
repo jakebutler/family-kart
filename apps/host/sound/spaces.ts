@@ -10,6 +10,8 @@ type Room = {
   soft: number
   /** How much echo there is next to the sound itself. */
   wet: number
+  /** Part of every sound that arrives at all. */
+  air?: number
   /** Nothing above this frequency gets through, and the same for the music. */
   muffle?: number
   music?: number
@@ -35,6 +37,8 @@ export const rooms = {
     muffle: 7500,
     music: 5000,
   },
+  // A leap from a roof. The band holds its breath as well.
+  sky: { tail: 0.8, walls: 40, soft: 0.8, wet: 0.06, air: 0.75, music: 700 },
   // Inside an orange.
   ball: {
     tail: 0.28,
@@ -58,10 +62,13 @@ export const rooms = {
     walls: 5,
     soft: 0.8,
     wet: 0.3,
+    air: 0.6,
     muffle: 1500,
     music: 3600,
   },
   globe: { tail: 0.9, walls: 2.2, soft: 0.05, wet: 0.38 },
+  // Where the band plays. No driver ever gets there.
+  concert: { tail: 1.5, walls: 9, soft: 0.5, wet: 0.25 },
 } satisfies Record<string, Room>
 export type Place = keyof typeof rooms
 export const places = Object.keys(rooms) as Place[]
