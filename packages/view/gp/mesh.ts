@@ -168,6 +168,27 @@ export class Bag {
     return this
   }
 
+  /**
+   * The same on a wall or a ceiling: +y points along `up`, and +z at whoever
+   * comes along `ahead`, as at a yaw of 0.
+   */
+  lodge(
+    at: readonly [number, number, number],
+    up: readonly [number, number, number],
+    ahead: readonly [number, number, number],
+    turn = 0,
+  ) {
+    const y = p3.set(...up).normalize()
+    const z = v3.set(...ahead).negate()
+    const x = s3.crossVectors(y, z).normalize()
+    this.frame.makeBasis(x, y, z.crossVectors(x, y))
+    this.frame.multiply(unframe.makeRotationY(turn)).setPosition(...at)
+    this.set = true
+    this.size = 1
+    this.away = this.reach?.(at[0], at[2]) ?? 0
+    return this
+  }
+
   home() {
     this.set = false
     this.size = 1

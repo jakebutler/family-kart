@@ -20,6 +20,7 @@ import { fx } from './fx'
 import { jumbo } from './jumbo'
 import { runway } from './launch'
 import { mag, orbit } from './orbit'
+import { rim } from './rim'
 import { sky } from './sky'
 import { suburb } from './suburb'
 import { terminal } from './terminal'
@@ -54,7 +55,7 @@ export const segundo: Theme = {
       : { tones: ['#ffc42e', '#262b34'], edge: '#e5382f', bare: true },
   block: () => true,
   plant() {},
-  build: [suburb, town, terminal, jumbo, runway, ...orbit, beach],
+  build: [suburb, town, terminal, jumbo, runway, ...orbit, rim, beach],
   festive,
   mag,
   toys: { debris },
