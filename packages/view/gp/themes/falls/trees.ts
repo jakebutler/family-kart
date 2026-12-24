@@ -194,9 +194,14 @@ export function nurseLog(b: Bag, len: number, r: number, seed: number) {
   b.kind = KIND.plain
   for (let i = 0; i < 2; i++) {
     const x = -h + len * (0.35 + i * 0.36)
-    const from = b.pos.length
-    spruce(b, 1.5 + hash(seed + i * 3), 0.55, 2, 1, seed + i)
-    b.rework(from, (v) => v.set(v.x + x, v.y + r * 1.6, v.z))
+    const tall = 1.5 + hash(seed + i * 3)
+    b.stamp(PLANTS.fir, {
+      x,
+      y: r * 1.6,
+      turn: seed + i,
+      size: [0.21, tall / 10, 0.21],
+      hues: FIRS[2 % FIRS.length],
+    })
   }
   toadstools(b, h * 0.3, r * 0.5, r * 1.02, 4, seed, true)
 }

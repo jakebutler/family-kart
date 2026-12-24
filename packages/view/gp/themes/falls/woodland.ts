@@ -32,7 +32,8 @@ import {
   windsock,
   woodpile,
 } from './camp'
-import { BAYS, POND } from './ground'
+import { BAYS } from './crag'
+import { POND } from './ground'
 import {
   GOLD,
   longSign,
