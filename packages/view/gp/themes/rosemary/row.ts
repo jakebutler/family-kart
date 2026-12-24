@@ -141,6 +141,21 @@ function tunnel(stage: Stage) {
     })
     void k
   })
+  // The first box is taped to the wall, more or less.
+  const mouth = stage.onRoad(R.duct[0] + 0.1)
+  prop(stage, R.duct[0], mouth.x, mouth.y, mouth.z, mouth.yaw, (b, far) => {
+    b.kind = KIND.cardboard
+    for (const s of [-1, 1]) {
+      b.box('#c8995f', s * (half + 2.7), 5.4, 0, 5.4, 12, 0.16)
+      if (far) continue
+      b.kind = KIND.tape
+      b.box('#d9c08a', s * (half + 4.4), 4, 0.1, 2.4, 0.9, 0.04, { z: 0.1 * s })
+      b.box('#d9c08a', s * (half + 4.4), 7.4, 0.1, 2.4, 0.9, 0.04)
+      b.kind = KIND.cardboard
+    }
+    b.box('#bd8b52', 0, high + 1.7, 0, half * 2, 3.4, 0.16)
+    b.kind = KIND.plain
+  })
   // Holes in the shape of stars let the day in.
   const wall = (
     s: number,
