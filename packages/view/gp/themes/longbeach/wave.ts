@@ -471,7 +471,7 @@ function kelp(stage: Stage, b: Bag, s: number, lat: number, seed: number) {
           0.16,
           0.24 + Math.abs(f.fz) * 0.7,
           i + seed,
-          1,
+          0,
         )
       old = p
     }
