@@ -432,7 +432,7 @@ const HAZARDS: Omit<GpHazardDef, 'id'>[] = [
   { kind: 'saw', s: 1048, periodTicks: 600, a: 2.2, b: 1.4, c: 3.8 },
   { kind: 'drone', s: 0, periodTicks: 1, a: 8, b: 0, c: 0 },
   { ...RUNNER },
-  // Hardly home before he is off again, so that nobody misses him.
+  // Hardly home before he is off again, so that more karts meet him.
   { ...RUNNER, delay: 9.75 },
 ]
 
