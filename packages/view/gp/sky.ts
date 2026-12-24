@@ -260,8 +260,11 @@ vec3 cragAt(vec3 d, float az, float crest, float lean, vec3 rock, float snow, fl
   float h = ribAt(p), e = 0.006;
   vec2 g = vec2(ribAt(p + vec2(e, 0.0)) - h, ribAt(p + vec2(0.0, e * 1.6)) - h) / e;
   vec3 n = vec3(-g.x * 0.16 * rough + lean * 0.7, 0.62 + g.y * 0.07 * rough, 0.72);
+  // Snow lies in broad fields, and only steep ribs come through.
+  float lies = normalize(n).y;
 #ifdef FINE
   vec4 stone = texture(uSkin, vec3(p * vec2(5.0, 3.4), CRAG));
+  lies += (stone.b - 0.6) * 0.16;
   n.xy -= (stone.rg - 0.5) * 1.1 * rough;
   rock *= 0.55 + 0.6 * stone.b;
 #endif
@@ -269,7 +272,7 @@ vec3 cragAt(vec3 d, float az, float crest, float lean, vec3 rock, float snow, fl
   float way = (az - 0.5) * 6.2831853;
   vec3 sun = vec3(dot(uDir.xz, vec2(cos(way), sin(way))), uDir.y, dot(uDir.xz, vec2(-sin(way), cos(way))));
   float nl = max(0.0, dot(n, sun));
-  float cap = smoothstep(-0.012, 0.018, d.y - snow + (h - 0.45) * 0.07) * smoothstep(0.3, 0.52, n.y + 0.1);
+  float cap = smoothstep(-0.012, 0.018, d.y - snow + (h - 0.45) * 0.07) * smoothstep(0.38, 0.56, lies + 0.4 * clamp((d.y - snow) / max(crest - snow, 0.02), 0.0, 1.0));
   float trees = smoothstep(0.012, -0.02, d.y - wood + (h - 0.45) * 0.05);
   float tuft = texture2D(uNoise, vec2(az * 60.0, d.y * 34.0)).g;
   vec3 c = mix(rock * (0.72 + 0.5 * h), vec3(0.035, 0.075, 0.035) * (0.5 + 1.3 * tuft), trees * 0.9);
