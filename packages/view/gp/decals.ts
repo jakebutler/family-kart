@@ -70,11 +70,31 @@ void main() {
     a = (1.0 - smoothstep(0.55, 1.0, abs(vAt.x))) * vLook.y;
   } else if (kind < 2.5) {
     // Boost pad: arrows run toward the front.
-    float v = fract((vAt.y + abs(vAt.x) * 0.55) * 1.35 - uTime * 1.9);
-    float arrow = step(0.42, v) * step(abs(vAt.x), 0.8);
-    float rim = step(0.86, abs(vAt.x)) + step(0.94, abs(vAt.y));
-    col = mix(vec3(0.93, 0.23, 0.06), vec3(1.0, 0.86, 0.22), arrow);
-    col = mix(col, vec3(1.0, 0.97, 0.8), min(1.0, rim));
+    // Rows of lamps under glass that light up one after another, in a frame of
+    // steel with hazard stripes.
+    vec2 q = vec2(abs(vAt.x), vAt.y);
+    float w = max(fwidth(q.x), 0.003), h = max(fwidth(q.y), 0.003);
+    float run = q.y * 1.55 + q.x * 0.62;
+    float row = floor(run * 1.6);
+    float v = fract(run * 1.6);
+    float fine = max(fwidth(run) * 1.6, 0.01);
+    float arrow = smoothstep(0.3 - fine, 0.3 + fine, v) * (1.0 - smoothstep(0.86 - fine, 0.86 + fine, v)) * (1.0 - smoothstep(0.76 - w, 0.76 + w, q.x));
+    float beat = fract(row * 0.21 - uTime * 1.55);
+    float lit = pow(beat, 3.0) + 0.16;
+    // A grid of small lamps, unless they are too small to see.
+    vec2 cell = fract(vec2(vAt.x * 13.0, vAt.y * 13.0)) - 0.5;
+    float dot2 = 1.0 - smoothstep(0.32, 0.5, length(cell));
+    float lamps = mix(dot2 * 1.35 + 0.25, 0.92, smoothstep(0.02, 0.09, max(w, h) * 6.0));
+    col = vec3(0.035, 0.012, 0.03) + vec3(0.32, 0.04, 0.02) * (1.0 - q.x) * 0.5;
+    vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.82, 0.2), lit);
+    col = mix(col, fire * (0.55 + 2.1 * lit) * lamps, arrow);
+    float rim = smoothstep(0.84 - w, 0.84 + w, q.x);
+    float stripe = smoothstep(0.44, 0.56, abs(fract(vAt.y * 3.0 + q.x * 1.2) - 0.5) * 2.0);
+    vec3 frame = mix(vec3(0.05, 0.05, 0.07), vec3(1.0, 0.68, 0.05), stripe);
+    frame = mix(frame, vec3(0.75, 0.8, 0.88), smoothstep(0.955 - w, 0.955 + w, q.x));
+    col = mix(col, frame, rim);
+    float lip = smoothstep(0.955 - h, 0.955 + h, abs(q.y));
+    col = mix(col, vec3(0.75, 0.8, 0.88), lip);
     a = 1.0;
 #ifdef FINE
     // A dark plate in a steel frame, with tubes of light sunk into it.

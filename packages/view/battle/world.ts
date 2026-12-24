@@ -242,7 +242,7 @@ export class BattleWorld extends GpWorld {
       o?.mesh.layers.enable(STILL)
     for (const o of [this.signs, hemi, sun]) o.layers.enable(STILL)
     for (const [i, one] of crew.entries()) {
-      this.sit(one, i)
+      yield* this.sitting(one, i)
       yield 'kart'
     }
     this.scene.updateMatrixWorld(true)

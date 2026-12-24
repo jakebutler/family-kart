@@ -684,7 +684,9 @@ export function straw(f: Figure, ribbon: Hue, trim?: (c: Clay) => void) {
       const h = c.at(0, 0.25, 0.02, { x: 0.12 })
       const p = h.as(MAT.straw, 0.3)
       // The brim waves a little, as old ones do.
-      const rim = 40
+      const far = partDetail() > 2
+      const rim = far ? 18 : 40
+      const rings = far ? [0, 1] : [0, 0.35, 0.7, 1]
       const place = (i: number, k: number, up: number): Triple => {
         const a = (i / rim) * TAU
         const r = 0.36 + 0.42 * k
@@ -699,20 +701,13 @@ export function straw(f: Figure, ribbon: Hue, trim?: (c: Clay) => void) {
         Array.from({ length: rim + 1 }, (_, i) => place(i, k, up))
       p.loft(
         '#f0cc74',
-        [
-          round(0, 0.014),
-          round(0.35, 0.012),
-          round(0.7, 0.012),
-          round(1, 0.012),
-        ],
+        rings.map((k) => round(k, k ? 0.012 : 0.014)),
         true,
       )
-      p.loft('#c99a4a', [
-        round(0, -0.012),
-        round(0.35, -0.012),
-        round(0.7, -0.012),
-        round(1, -0.012),
-      ])
+      p.loft(
+        '#c99a4a',
+        rings.map((k) => round(k, -0.012)),
+      )
       p.skin(
         '#dcae55',
         Array.from({ length: rim + 1 }, (_, i): Rib => [
