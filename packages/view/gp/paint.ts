@@ -195,8 +195,8 @@ void main() {
 }`
 
 /**
- * The same for a model with joints. The pattern lies on it as it was built, and
- * the light falls on it where it is.
+ * The same for a model with joints, or for many copies of one that move. The
+ * pattern lies on it as it was built, and the light falls on it where it is.
  */
 export const RIGGED_VERTEX = `
 #include <skinning_pars_vertex>

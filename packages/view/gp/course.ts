@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { keyed } from '../../gp/track'
-import { isTrough, riseOf } from '../../gp/rides/trough'
+import { isTrough } from '../../gp/rides/trough'
 import type { GpBlock, GpDeck, GpSample, GpTrack } from '../../gp/types'
-import { type Land, reach, rocky } from './land'
+import { barrier } from './barriers'
+import { type Land, put, reach, rocky } from './land'
 import { lit } from './light'
 import { buildCables } from './cables'
 import { buildMags } from './mag'
@@ -10,7 +11,6 @@ import {
   Bag,
   blendInk,
   ease,
-  FENCE,
   hash,
   hash2,
   ink,
@@ -21,12 +21,14 @@ import {
 import type { Stage } from './stage'
 import { RoadSurface } from './surface'
 import type { Steps } from './steps'
-import type { Beam, Look, Rung, Span, Theme } from './theme'
+import type { Look, Rail, Rung, Span, Theme } from './theme'
 import { laneCode, wayMap } from './way'
 import type { Plot } from './world'
 
 const RED = '#e5382f'
 const CREAM = '#fff3dc'
+
+export { put }
 
 type V3 = { x: number; y: number; z: number }
 
@@ -34,14 +36,6 @@ const A = { x: 0, y: 0, z: 0 }
 const B = { x: 0, y: 0, z: 0 }
 const C = { x: 0, y: 0, z: 0 }
 const D = { x: 0, y: 0, z: 0 }
-
-export function put(p: GpSample, lat: number, lift: number, o: V3) {
-  o.x = p.x - p.nx * lat
-  o.y = p.y - p.ny * lat + lift
-  if (p.lipL || p.lipR) o.y += riseOf(p, lat)
-  o.z = p.z - p.nz * lat
-  return o
-}
 
 /** One of a list of colours, always the same for one number. */
 export const pick = (list: readonly string[], n: number) =>
@@ -92,6 +86,14 @@ export function cell(
 }
 
 const LANES = [-1, -0.62, -0.3, 0.3, 0.62, 1]
+/** A kerb from the road outward: metres from its edge, height and light. */
+const KERB = [
+  [0.56, 0.008, 0.72],
+  [0.5, 0.045, 0.95],
+  [0.38, 0.078, 1],
+  [0.12, 0.092, 1],
+  [0, 0.07, 0.9],
+] as const
 /** Into how many strips each lane is cut where the road curves up. */
 const CURVE = [4, 3, 2, 3, 4]
 /** The same from afar, from the middle to the edge. */
@@ -275,12 +277,43 @@ function* road(
       const eb = side < 0 ? -b.leftW : b.rightW
       const oa = side * reach(a, side)
       const ob = side * reach(b, side)
-      near.kind = kerb ? KIND.plain : l.kind
+      near.kind = kerb ? KIND.concrete : l.kind
       if (kerb) {
-        const ia = ea - side * 0.55
-        const ib = eb - side * 0.55
-        if (side < 0) cell(near, a, b, ea, ia, eb, ib, 0.09, 0.02, kerb, land)
-        else cell(near, a, b, ia, ea, ib, eb, 0.02, 0.09, kerb, land)
+        for (let j = 0; j + 1 < KERB.length; j++) {
+          const [d0, h0, shade] = KERB[j]
+          const [d1, h1] = KERB[j + 1]
+          const at = (e: number, d: number) => e - side * d
+          if (side < 0)
+            cell(
+              near,
+              a,
+              b,
+              at(ea, d1),
+              at(ea, d0),
+              at(eb, d1),
+              at(eb, d0),
+              h1,
+              h0,
+              kerb,
+              land,
+              shade,
+            )
+          else
+            cell(
+              near,
+              a,
+              b,
+              at(ea, d0),
+              at(ea, d1),
+              at(eb, d0),
+              at(eb, d1),
+              h0,
+              h1,
+              kerb,
+              land,
+              shade,
+            )
+        }
       }
       near.kind =
         l.shoulderKind ??
@@ -560,8 +593,6 @@ export function beam(
   color: string,
   /** From afar only the two upright faces show. */
   distant = false,
-  /** A barrier: karts leave their marks on it. See `fence` in paint.ts. */
-  barrier = false,
 ) {
   const c = ink(color)
   const h = thick / 2
@@ -576,21 +607,13 @@ export function beam(
   ring.push([-h, y1 - cut])
   const n = ring.length
   const v: number[] = []
-  for (const [s, lat, along] of [
-    [p, latP, p.s],
-    [q, latQ, p.s + Math.max(0, q.s > p.s ? q.s - p.s : 4)],
+  for (const [s, lat] of [
+    [p, latP],
+    [q, latQ],
   ] as const)
     for (const [o, y] of ring) {
       put(s, lat + o, y, A)
-      const i = bag.vert(
-        A.x,
-        A.y,
-        A.z,
-        c,
-        y === y0 && y1 - y0 > 0.5 && !barrier ? 0.85 : 1,
-      )
-      if (barrier) bag.lane.push(i, y, FENCE - along)
-      v.push(i)
+      v.push(bag.vert(A.x, A.y, A.z, c, y === y0 && y1 - y0 > 0.5 ? 0.85 : 1))
     }
   for (let k = distant ? 1 : 0; k < n; k += distant ? 2 : 1) {
     const m = (k + 1) % n
@@ -599,46 +622,39 @@ export function beam(
 }
 
 /** Fences, boards and walls along every edge that is not a rock face. */
-function rails({ track, plot, land }: Stage, theme: Theme) {
+function* rails({ track, plot, land }: Stage, theme: Theme): Steps<void> {
   const n = track.samples.length
-  for (let i = 0; i < n; i += 2) {
-    const p = track.samples[i]
-    const q = track.samples[(i + 2) % n]
-    const [near, far] = plot.at(p.s)
-    const span = spanAt(theme, p.s)
-    if (p.mag || span?.open) continue
-    const bridge = !!span
-    for (const side of [-1, 1]) {
+  for (const side of [-1, 1]) {
+    const all: (Rail | null)[] = []
+    for (let i = 0; i < n; i += 2) {
+      const p = track.samples[i]
+      const span = spanAt(theme, p.s)
       const foot = p.y - p.ny * side * reach(p, side)
-      if (!bridge && land.bank(p, side) - foot > 1.4) continue
       const bend = Math.abs(p.bank) > 0.06 && p.bank * side < 0
-      const r = theme.rail(p, side, i, bend)
+      all.push(
+        p.mag || span?.open || (!span && land.bank(p, side) - foot > 1.4)
+          ? null
+          : theme.rail(p, side, i, bend),
+      )
+    }
+    for (const [k, r] of all.entries()) {
+      if (k % 10 === 9) yield 'rails'
       if (!r) continue
+      const i = k * 2
+      const p = track.samples[i]
+      const q = track.samples[(i + 2) % n]
+      const [near, far] = plot.at(p.s)
+      const stops = [p, track.samples[(i + 1) % n], q]
+      const ends = [k + all.length - 1, k + 1].map(
+        (j) => all[j % all.length] !== r,
+      )
+      barrier(near, stops, side, i, r, ends)
+      far.kind = r.kind ?? KIND.plain
       const lp = side * (reach(p, side) + 0.25)
       const lq = side * (reach(q, side) + 0.25)
-      const draw = (bag: Bag, b: Beam) =>
-        beam(
-          bag,
-          p,
-          q,
-          lp,
-          lq,
-          b.y0,
-          b.y1,
-          b.thick,
-          b.color,
-          bag === far,
-          bag === near,
-        )
-      near.kind = far.kind = r.kind ?? KIND.plain
-      for (const b of r.beams) draw(near, b)
-      if (r.post) {
-        const { color, wide, high, y, out = 0 } = r.post
-        put(p, lp + side * out, 0, A)
-        near.box(color, A.x, A.y + y, A.z, wide, high, wide)
-      }
-      for (const b of r.far) draw(far, b)
-      near.kind = far.kind = KIND.plain
+      for (const b of r.far)
+        beam(far, p, q, lp, lq, b.y0, b.y1, b.thick, b.color, true)
+      far.kind = KIND.plain
     }
   }
 }
@@ -1137,7 +1153,7 @@ export function* buildCourse(stage: Stage, theme: Theme): Steps<RoadSurface> {
   yield 'road'
   yield* verges(stage, theme)
   yield 'verges'
-  rails(stage, theme)
+  yield* rails(stage, theme)
   yield 'rails'
   for (const span of theme.spans ?? []) {
     if (span.body === 'timber') trestleLegs(stage, span)

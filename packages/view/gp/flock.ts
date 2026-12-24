@@ -1,9 +1,6 @@
 import * as T from 'three'
 import { leaning, leanPlace, leanTurn } from './lean'
 import { type Bag, geometryOf } from './mesh'
-import { look } from './light'
-import { richPaint } from './rig'
-import { CASTS } from './shadow'
 import { ROUND_FOG } from './world'
 
 const frustum = new T.Frustum()
@@ -14,42 +11,58 @@ const q4 = new T.Quaternion()
 const e3 = new T.Euler()
 const s3 = new T.Vector3()
 
+const plain = () => {
+  const mat = new T.MeshLambertMaterial({
+    vertexColors: true,
+    flatShading: true,
+  })
+  roundFog(mat)
+  return mat
+}
+/** Fog that depends on how far something is, not on how deep in the picture. */
+function roundFog(mat: T.Material) {
+  const own = mat.onBeforeCompile
+  mat.onBeforeCompile = (s, gl) => {
+    own.call(mat, s, gl)
+    s.vertexShader = s.vertexShader.replace('#include <fog_vertex>', ROUND_FOG)
+  }
+}
+
 /** Many copies of one small model. Each camera draws only those it can see. */
 export class Flock {
-  readonly mesh: T.InstancedMesh
+  /** The model for near the lens, then a plainer one for further away. */
+  readonly meshes: T.InstancedMesh[]
   private all: Float32Array
   private n = 0
+  /** Where the plainer model takes over, in metres. */
+  swap = 15
 
   constructor(
-    shape: Bag | T.BufferGeometry,
+    shape: Bag | T.BufferGeometry | readonly T.BufferGeometry[],
     readonly max: number,
     readonly radius: number,
-    paint?: T.Material,
+    mat?: T.Material,
   ) {
-    const geo = shape instanceof T.BufferGeometry ? shape : geometryOf([shape])
-    // What pens drew has the surfaces of the scenery.
-    const rich = !paint && look.fine && geo.hasAttribute('fx')
-    const mat =
-      paint ??
-      (rich
-        ? richPaint()
-        : new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
-    const own = mat.onBeforeCompile
-    if (!(mat instanceof T.ShaderMaterial))
-      mat.onBeforeCompile = (s, gl) => {
-        own.call(mat, s, gl)
-        s.vertexShader = s.vertexShader.replace(
-          '#include <fog_vertex>',
-          ROUND_FOG,
-        )
-      }
-    this.mesh = new T.InstancedMesh(geo, mat, max)
-    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    this.mesh.frustumCulled = false
-    this.mesh.matrixAutoUpdate = false
-    this.mesh.visible = false
-    if (!mat.transparent) this.mesh.layers.enable(CASTS)
+    // Coats know all about fog.
+    const { defines = {} } = (mat ?? {}) as { defines?: object }
+    if (mat && !('COAT' in defines)) roundFog(mat)
+    const skin = mat ?? plain()
+    const list = Array.isArray(shape)
+      ? (shape as readonly T.BufferGeometry[])
+      : [shape instanceof T.BufferGeometry ? shape : geometryOf([shape as Bag])]
+    this.meshes = list.map((geo) => {
+      const mesh = new T.InstancedMesh(geo, skin, max)
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.frustumCulled = false
+      mesh.matrixAutoUpdate = false
+      mesh.visible = false
+      return mesh
+    })
     this.all = new Float32Array(max * 16)
+  }
+
+  get mesh() {
+    return this.meshes[0]
   }
 
   begin() {
@@ -82,22 +95,26 @@ export class Flock {
     frustum.setFromProjectionMatrix(
       view.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
     )
-    const out = this.mesh.instanceMatrix.array as Float32Array
-    let n = 0
+    const near = this.swap
+    const counts = this.meshes.map(() => 0)
     ball.radius = this.radius
     for (let i = 0; i < this.n; i++) {
       const o = i * 16
       ball.center.set(this.all[o + 12], this.all[o + 13], this.all[o + 14])
       const d = ball.center.distanceTo(cam.position)
       if (d > far || d < clear || !frustum.intersectsSphere(ball)) continue
-      for (let k = 0; k < 16; k++) out[n * 16 + k] = this.all[o + k]
-      n++
+      const k = this.meshes.length > 1 && d > near ? 1 : 0
+      const out = this.meshes[k].instanceMatrix.array
+      const at = counts[k]++ * 16
+      for (let j = 0; j < 16; j++) out[at + j] = this.all[o + j]
     }
-    this.mesh.count = n
-    this.mesh.visible = n > 0
-    if (!n) return
-    this.mesh.instanceMatrix.clearUpdateRanges()
-    this.mesh.instanceMatrix.addUpdateRange(0, n * 16)
-    this.mesh.instanceMatrix.needsUpdate = true
+    this.meshes.forEach((mesh, k) => {
+      const n = (mesh.count = counts[k])
+      mesh.visible = n > 0
+      if (!n) return
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0, n * 16)
+      mesh.instanceMatrix.needsUpdate = true
+    })
   }
 }

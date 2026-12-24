@@ -62,7 +62,9 @@
               <span id="progress" class="subline"></span>
             </div>
             <div id="battle" hidden>
-              <span id="balloons" role="img"><i></i><i></i><i></i></span>
+              <span id="balloons" role="img"
+                ><i></i><i></i><i></i><i></i><i></i
+              ></span>
               <span id="remaining" class="subline"></span>
             </div>
           </div>
@@ -245,6 +247,16 @@
             </button>
             <span id="pedalHint" class="caption">Hold to slow</span>
           </div>
+        </div>
+        <canvas
+          id="radar"
+          width="240"
+          height="240"
+          hidden
+          aria-hidden="true"
+        ></canvas>
+        <div id="watching" role="status" hidden>
+          <span>Out of balloons</span><strong></strong><em></em>
         </div>
         <div id="gpHud" hidden>
           <b id="gpFlight" hidden>↑ Climb · ↓ Dive</b>

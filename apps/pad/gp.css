@@ -466,3 +466,73 @@
   grid-template-columns: min(100%, 420px);
   justify-content: center;
 }
+
+/* A balloon battle: the radar between the thumbs, and no coins or laps. */
+#controller:is([data-mode='battle']) :is(#gpCoins, #gpItem, #gpLap) {
+  display: none;
+}
+#radar {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  left: 44.4%;
+  top: 27%;
+  width: min(13vw, 40vh, 210px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+}
+#controller.gp.mirrored #radar {
+  left: 55.6%;
+}
+#controller.gp.live #radar {
+  left: auto;
+  right: 0.5em;
+  top: 19%;
+  width: min(13vw, 30vh, 150px);
+  transform: none;
+}
+#radar[hidden] {
+  display: none;
+}
+#balloons .spare.gone {
+  display: none;
+}
+#remaining.sudden {
+  color: #ff8b7d;
+}
+#watching {
+  position: absolute;
+  z-index: 3;
+  left: 5%;
+  top: 44%;
+  width: 42%;
+  display: grid;
+  gap: 0.24em;
+  text-align: center;
+  font: 800 max(14px, calc(19 * var(--unit)))/1.1 var(--condensed);
+  color: #cfe4ff;
+}
+#watching[hidden] {
+  display: none;
+}
+#watching strong {
+  font: 400 max(20px, calc(34 * var(--unit)))/1.05 var(--display);
+  color: #ffe14a;
+}
+#watching em {
+  font-style: normal;
+}
+#controller.gp.mirrored #watching {
+  left: auto;
+  right: 5%;
+}
+#controller.gp.watching :is(#steering, #pedal, #gas) {
+  visibility: hidden;
+}
+#controller.gp.watching .controls {
+  grid-template-rows: 100% 0;
+}
+#controller.gp.watching #itemFace {
+  font-size: max(18px, calc(28 * var(--unit)));
+  white-space: normal;
+}

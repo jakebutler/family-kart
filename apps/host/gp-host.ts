@@ -6,14 +6,17 @@ import { gpNoise } from './gp-sounds'
 import type { Cue as Where } from './sound/play'
 import { trialTrack } from '../../packages/sim/trial'
 import { gpCourses, gpOn, isGpKey } from './gp-courses'
+import type { ArenaKey } from '../../packages/battle/types'
 
 type GpApi = typeof import('../../packages/gp')
+type BattleApi = typeof import('../../packages/battle')
 type GpTune = import('../../packages/gp/types').GpTune
 type GpClass = import('../../packages/gp/types').GpClass
 type GpTrack = import('../../packages/gp/types').GpTrack
 type Skill = 'easy' | 'normal' | 'hard'
 
 let api: GpApi | undefined
+let battles: BattleApi | undefined
 let session = false
 let pendingTune: GpTune | undefined
 let liveTune = false
@@ -25,6 +28,16 @@ export function gpSession() {
 
 export function gpApi() {
   return api
+}
+
+/** The rules of balloon battles, once an arena was opened. */
+export function battleApi() {
+  return battles
+}
+
+/** The arena that is open, if there is one. */
+export function gpArena() {
+  return (session && battles?.arena()) || null
 }
 
 export async function loadGp() {
@@ -43,6 +56,7 @@ export async function enterGp(key: string, trial = false) {
   if (!gpOn(key)) return false
   const gp = await loadGp()
   if (!gp.isGpCourse(key)) return false
+  battles?.setArena(null)
   const track = built.get(key) ?? gp.compileTrack(gp.COURSES[key])
   built.set(key, track)
   gp.setGpTrack(trial ? trialTrack(track) : track)
@@ -50,16 +64,29 @@ export async function enterGp(key: string, trial = false) {
   return true
 }
 
+/** Opens an arena. Karts, items and controls are those of a Grand Prix. */
+export async function enterArena(key: ArenaKey) {
+  await loadGp()
+  battles ??= await import('../../packages/battle')
+  api!.setGpTrack(null)
+  battles.setArena(key)
+  session = true
+}
+
 export function leaveGp() {
   session = false
   api?.setGpTrack(null)
+  battles?.setArena(null)
 }
 
-export function gpKey() {
-  return api?.gpTrack()?.key ?? ''
+/** The course or the arena that is open. */
+export function gpKey(): string {
+  return api?.gpTrack()?.key ?? gpArena()?.key ?? ''
 }
 
 export function gpName() {
+  const arena = gpArena()
+  if (arena) return arena.name
   const key = gpKey()
   return isGpKey(key) ? gpCourses[key].name : 'Grand Prix'
 }
@@ -97,8 +124,21 @@ export function configureGp(
 ) {
   if (!api || !session) return
   const track = api.gpTrack()
-  if (!track) return
   const kid = klass === 'picnic'
+  const arena = gpArena()
+  if (arena) {
+    battles!.initBattle(race, {
+      arena: arena.key,
+      klass,
+      tune: pendingTune ?? api.defaultTune(),
+      assists: [kid, kid, kid, kid],
+      autoGas: autoGas.slice(),
+      builds: race.looks?.map(buildOf),
+      level: skill,
+    })
+    return
+  }
+  if (!track) return
   api.initGp(race, track, {
     klass,
     laps: 3,
@@ -113,11 +153,13 @@ export function configureGp(
 }
 
 export function gpCpu(race: Race, seat: number, skill: Skill): Input {
-  return api?.gpBot(race, seat, skill) ?? { steer: 0, brake: false, gas: false }
+  const drive = race.battle ? battles?.battleBot : api?.gpBot
+  return drive?.(race, seat, skill) ?? { steer: 0, brake: false, gas: false }
 }
 
 export function stepGpHost(race: Race, inputs: ReadonlyMap<number, Input>) {
-  api?.stepGp(race, inputs)
+  if (race.battle) battles?.stepBattle(race, inputs)
+  else api?.stepGp(race, inputs)
 }
 
 const HELP = 'kart:gpHelp'
@@ -226,13 +268,16 @@ export function drainGp(
   race: Race,
   play: (name: Cue, seat?: number, more?: Where) => void,
 ) {
-  gpNoise(race, api?.gpTrack() ?? null, (name, cue) =>
-    play(name, cue?.seat, cue),
+  gpNoise(
+    race,
+    race.battle ? null : (api?.gpTrack() ?? null),
+    (name, cue) => play(name, cue?.seat, cue),
+    race.battle && gpArena(),
   )
 }
 
 export function gpProgress(race: Race, seat: number) {
-  return api?.progress01(race, seat) ?? 0
+  return race.battle ? 0 : (api?.progress01(race, seat) ?? 0)
 }
 
 export function gpSpan(race: Race) {
@@ -249,10 +294,18 @@ export function fillGpStatus(
   rank: number,
 ): Pick<
   Status,
-  'engine' | 'courseKey' | 'gp' | 'driving' | 'party' | 'course'
+  'engine' | 'courseKey' | 'gp' | 'driving' | 'party' | 'course' | 'battle'
 > {
   const k = race.gp?.karts.find((x) => x.seat === seat)
+  const st = race.battle
   return {
+    battle: st && {
+      balloons: st.drivers[seat]?.balloons ?? 0,
+      place: k ? battles!.battlePlace(race, seat) : 1,
+      left: race.karts.filter((o) => battles!.standing(race, o.seat)).length,
+      seconds: battles!.secondsLeft(race),
+      sudden: st.sudden >= 0,
+    },
     engine: 'gp',
     courseKey: gpKey(),
     course: gpName(),
@@ -288,12 +341,14 @@ export function gpNews(race: Race, seat: number) {
   return (
     k &&
     kart && [
+      race.battle?.drivers[seat].balloons,
+      race.battle && battles?.secondsLeft(race),
       k.item,
       k.rouletteTicks > 0,
       k.coins,
       k.lap,
       k.mode,
-      rank(race, kart),
+      race.battle ? 0 : rank(race, kart),
     ]
   )?.join()
 }
