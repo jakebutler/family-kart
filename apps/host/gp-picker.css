@@ -255,3 +255,33 @@
 .setup .saved-cup strong:has(+ span) {
   margin-right: 0.8em;
 }
+
+/* Four arenas, two by two. */
+.setup .picks.arenas {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.setup .picks .arena {
+  grid-column: auto;
+  aspect-ratio: 3.1;
+}
+.setup .picks .arena .scene {
+  height: 118%;
+}
+.setup .picks .lucky {
+  display: flex;
+}
+.setup .picks .lucky i {
+  flex: 1;
+  overflow: hidden;
+  opacity: 0.62;
+}
+.setup .picks .lucky b {
+  position: absolute;
+  inset: -8% 0 auto;
+  text-align: center;
+  color: #ffe14a;
+  font: 400 7.4em/1 var(--font);
+  text-shadow:
+    0 0.05em 0 #8a5209,
+    0 0.1em 0.3em #0008;
+}
