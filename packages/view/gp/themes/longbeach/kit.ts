@@ -1,5 +1,6 @@
 import type { GpSample } from '../../../../gp/types'
 import { type Bag, hash, KIND } from '../../mesh'
+import { lathe } from '../../shapes'
 import type { SignLook } from '../../signs'
 import type { Site, Stage } from '../../stage'
 
@@ -16,6 +17,30 @@ export const RED = '#e2413a'
 export const WHITE = '#fbf7ee'
 
 export const MAT = KIND
+
+/** A ring that lies flat, as thick as a cord. */
+export const loop = (
+  b: Bag,
+  color: string,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  thick: number,
+  sides: number,
+) =>
+  lathe(
+    b,
+    color,
+    x,
+    y,
+    z,
+    [0, 1, 2, 3, 4, 5, 6].map((k): [number, number] => {
+      const a = (k / 6) * Math.PI * 2
+      return [r + Math.cos(a) * thick, Math.sin(a) * thick]
+    }),
+    sides,
+  )
 
 export type P3 = readonly [number, number, number]
 

@@ -15,6 +15,8 @@ import {
   seal,
   thief,
 } from '../../packages/view/gp/themes/longbeach/beasts'
+import { wreath } from '../../packages/view/gp/themes/longbeach/bulbs'
+import { drop, popcorn } from '../../packages/view/gp/themes/longbeach/crates'
 import { dummy, facade } from '../../packages/view/gp/themes/longbeach/front'
 import { MAT } from '../../packages/view/gp/themes/longbeach/kit'
 import { pour } from '../../packages/view/gp/themes/longbeach/pour'
@@ -50,6 +52,9 @@ export const PROPS: Props = {
   flipper: clay(flipper),
   pinball: clay(pinball),
   target: clay(target),
+  wreath: (b) => wreath(b, 0, 1.6, 0, 1.1),
+  popcorn: (b) => popcorn(b, 0.8, 1.7),
+  bullseye: (b) => drop(b, 0.9, 1.7, 1),
   funnel,
   lifeboat,
   dummy: (b) => dummy(b, 3, 0, 0, 0, 1),
