@@ -292,17 +292,17 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
     ...hull,
     kind: KIND.gloss,
     worn: 0.2,
-    // Petals of foil, with ribs between them and a gold rim.
-    paint: (p, u) =>
-      u > 0.88
-        ? '#ffc860'
-        : p.i % 4 === 0
-          ? '#7f8da3'
-          : Math.abs(u - 0.2) < 0.08
-            ? '#6f86aa'
-            : Math.abs(u + 0.35) < 0.06
-              ? '#ff9a3d'
-              : pick(['#b9c4d3', '#a9b6c8', '#c4cdd9'], Math.floor(p.i / 4)),
+    // Petals like those of a beach ball, dark ribs between them, a gold rim.
+    paint: (p, _u, k) =>
+      p.i % 4 === 0
+        ? '#3d568c'
+        : k === 4
+          ? '#ffbe3c'
+          : (Math.floor(p.i / 4) + (k === 3 ? 1 : 0)) % 2
+            ? '#eef2f8'
+            : k === 0
+              ? '#5fc6d6'
+              : '#a9bfe0',
   }
   const solar: Look = {
     ...hull,
