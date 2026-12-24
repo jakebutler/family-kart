@@ -19,6 +19,7 @@ import {
 import { blend, smooth } from './kit'
 import { dressLindsay, LINDSAY } from './lindsay'
 import { dressLongBeach, LONGBEACH } from './longbeach'
+import { drawLanes, flake, type Lanes, rose, slice, star } from './lanes'
 import { buildRoom } from './room'
 import { dressSanFrancisco, SANFRANCISCO } from './sanfrancisco'
 import { buildSheets } from './sheets'
@@ -30,6 +31,7 @@ import { drawCoaster, drawPump, drawRailway, drawWheel, toysOf } from './toys'
 type Town = {
   /** Snow, more snow, the shore of water, and the ruts of wheels. */
   ground: [string, string, string, string]
+  lanes: Lanes
   blocks: Record<string, (b: Bag, far: boolean, blk: Block, room: Room) => void>
   /** What nobody can bump into, a part at a time. */
   dress: ((site: Site, i: number) => void | Generator<string, void>)[]
@@ -37,21 +39,38 @@ type Town = {
 const TOWNS: Record<string, Town> = {
   snoqualmie: {
     ground: ['#fafcff', '#cfe1fb', '#7f93b4', '#cddcf6'],
+    lanes: {
+      stones: ['#7f8aa8', '#9aa3bb', '#6d7794', '#b0b6c8'],
+      picture: flake,
+    },
     blocks: SNOQUALMIE,
     dress: [dressSnoqualmie, drawRailway],
   },
   lindsay: {
     ground: ['#fffaf0', '#dfe6b6', '#a98a5a', '#f0e4cc'],
+    lanes: {
+      stones: ['#c46a45', '#b3573a', '#d6845a', '#a34a34'],
+      picture: slice,
+    },
     blocks: LINDSAY,
     dress: [dressLindsay, drawPump],
   },
   longbeach: {
     ground: ['#fff3d6', '#f9d18c', '#b98d5c', '#f0cf9a'],
+    lanes: {
+      stones: ['#b98a5e', '#a5774d', '#cda274'],
+      boards: true,
+      picture: star,
+    },
     blocks: LONGBEACH,
     dress: [dressLongBeach, drawCoaster, drawWheel],
   },
   sanfrancisco: {
     ground: ['#f8f5ff', '#cbc9ee', '#6f6a86', '#d3cff0'],
+    lanes: {
+      stones: ['#8c4a3f', '#a35a4a', '#6f6a86', '#7a4038'],
+      picture: rose,
+    },
     blocks: SANFRANCISCO,
     dress: [dressSanFrancisco],
   },
@@ -112,7 +131,7 @@ export const MANTEL_LOOK: ArenaLook = {
     const { def } = site
     chimneys.length = 0
     for (const [i, room] of def.rooms.entries()) {
-      const { ground, blocks, dress } = TOWNS[townOf(room, i)]
+      const { ground, blocks, dress, lanes } = TOWNS[townOf(room, i)]
       const near = (p: { x: number; z: number }) =>
         Math.hypot(p.x - room.x, p.z - room.z)
       const wet = def.patches.filter((p) => !p.flow && near(p) < room.r)
@@ -154,6 +173,8 @@ export const MANTEL_LOOK: ArenaLook = {
       if (stops.length > 2)
         ruts(site, i, [...stops, ...stops.slice(0, 2)], ground[3])
       yield `${room.id} snow`
+      drawLanes(site, i, lanes)
+      yield 'lanes'
       for (const [blk, , r] of site.still()) {
         if (r !== i || blk.look === 'gate') continue
         const draw = blocks[blk.look] ?? ANY[blk.look]
