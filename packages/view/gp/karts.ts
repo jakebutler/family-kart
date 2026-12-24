@@ -10,19 +10,22 @@ import { HZ } from '../../sim'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart, GpSample, GpTrack } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
-import { modelKart, type Mood } from '../kart'
+import { kartSteps, type KartModel, type Mood } from '../kart'
+import { strip } from '../cast/bones'
 import { eagle as eagleCarry } from '../cast/eagle'
 import { loose, thriftily } from '../cast/clay'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
+import type { Part } from './acting'
 import { Doll } from './doll'
 import { lit } from './light'
 import type { GpQuality } from './quality'
+import { rush, type Steps } from './steps'
 import type { RoadSurface } from './surface'
 import { ballHeart } from './toys'
 
 type Model = {
   root: T.Group
-  kart: ReturnType<typeof modelKart>
+  kart: KartModel
   glider: T.Group
   prop: T.Group
   eagle: T.Group
@@ -36,23 +39,30 @@ const SHARE: Record<GpQuality, readonly number[]> = {
   low: [1, 1, 1, 0.4, 0.7],
 }
 
-function model(
+/** Each step of this is drawn at one level of detail. */
+function* model(
   look: number,
   detail: PartDetail,
   holiday: boolean,
   quality: GpQuality,
-): Model {
-  return withDetail(detail, () =>
-    thriftily(SHARE[quality][detail], () => make(look, holiday)),
-  )
+): Steps<Model> {
+  const steps = make(look, holiday)
+  for (;;) {
+    const r = withDetail(detail, () =>
+      thriftily(SHARE[quality][detail], () => steps.next()),
+    )
+    if (r.done) return r.value
+    yield r.value
+  }
 }
 
-function make(look: number, holiday: boolean): Model {
+function* make(look: number, holiday: boolean): Steps<Model> {
   const who = driverOf(look)
-  const kart = modelKart(look, holiday, true)
+  const kart = yield* kartSteps(look, holiday, true)
   const root = new T.Group()
   root.add(kart.kart)
   kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
+  yield 'ride'
   const wing = glider(who)
   const blades = screw(who)
   const { eagle, flaps } = eagleCarry()
@@ -63,12 +73,10 @@ function make(look: number, holiday: boolean): Model {
 export type KartView = Model & {
   look: number
   mood: Mood
-  /** How glad the driver is to have finished, up to 1. */
-  cheer: number
+  /** What its driver is up to. */
+  part: Part | null
   /** Fades from 1 after a hit, while the driver still sulks. */
   sore: number
-  /** An angle to look at, for a glance at a rival. */
-  glance: number
   rig: Doll
   /** How fine each model of the rig is. */
   levels: readonly PartDetail[]
@@ -112,26 +120,50 @@ export function buildGpKart(
   holiday = false,
   ghost = false,
 ): KartView {
+  return rush(gpKartSteps(look, quality, holiday, ghost))
+}
+
+export function* gpKartSteps(
+  look: number,
+  quality: GpQuality,
+  holiday = false,
+  ghost = false,
+  /** It will drive through an X-ray tunnel. */
+  xray = false,
+): Steps<KartView> {
   const levels = ghost ? LEVELS[quality].slice(-2, -1) : LEVELS[quality]
-  const models = levels.map((d) => model(look, d, holiday, quality))
+  const models: Model[] = []
+  for (const d of levels) {
+    models.push(yield* model(look, d, holiday, quality))
+    yield 'kart'
+  }
   const fine = quality === 'high' && !ghost
+  const caster = fine ? yield* model(look, 3, holiday, 'low') : undefined
+  let bones: Model | undefined
+  if (xray) {
+    bones = yield* model(look, 2, holiday, 'high')
+    const { kart, root } = bones
+    withDetail(quality === 'low' ? 3 : 2, () => strip(kart, root, look))
+    yield 'bones'
+  }
+  const rig = yield* Doll.steps(
+    models[0].root,
+    models.map((m) => m.root),
+    {
+      caster: caster?.root,
+      bones: bones?.root,
+      furry: fine ? 2 : 0,
+      ghost,
+    },
+  )
   return {
     ...models[0],
     look,
     levels,
     mood: {},
-    cheer: 0,
+    part: null,
     sore: 0,
-    glance: 0,
-    rig: new Doll(
-      models[0].root,
-      models.map((m) => m.root),
-      {
-        caster: fine ? model(look, 3, holiday, 'low').root : undefined,
-        furry: fine ? 2 : 0,
-        ghost,
-      },
-    ),
+    rig,
     travel: 0,
     lastX: 0,
     lastZ: 0,
@@ -425,9 +457,15 @@ export function poseKart(
   const mood = view.mood
   if (hurt || k.mode === 'rescue') view.sore = 1
   else view.sore = stunt ? 0 : Math.max(0, view.sore - ticks / 110)
-  mood.woe = view.sore === 1 ? 1 : Math.min(1, view.sore * 1.4) * 0.75
-  mood.look = view.glance
-  mood.joy = hurt ? 0 : stunt || k.starTicks > 0 ? 1 : view.cheer
+  const { part } = view
+  mood.woe = Math.max(
+    view.sore === 1 ? 1 : Math.min(1, view.sore * 1.4) * 0.75,
+    part?.woe ?? 0,
+  )
+  mood.look = part?.look ?? 0
+  mood.joy = hurt ? 0 : stunt || k.starTicks > 0 ? 1 : (part?.joy ?? 0)
+  mood.cue = hurt || stunt || k.mode === 'rescue' ? undefined : part?.cue
+  mood.hand = part?.hand
   const boost = k.boostTicks > 0 || k.starTicks > 0
   // Upside down in a loop, the wind and the world pull the other way.
   const over = Math.max(

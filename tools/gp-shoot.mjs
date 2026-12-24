@@ -5,7 +5,8 @@
 //                                                  its stations and sections.
 //   node tools/gp-shoot.mjs lindsay ride           What a driver sees, every
 //                                                  40 m, on contact sheets.
-//   node tools/gp-shoot.mjs lindsay ride:300-520:10   The same for one stretch.
+//   node tools/gp-shoot.mjs lindsay ride:300-520:10   The same for one stretch,
+//                                                  and ride:300 for one place.
 //   node tools/gp-shoot.mjs lindsay start,barn     Shots from tools/shots.
 //   node tools/gp-shoot.mjs lindsay look:320,14,3,5,20,0,2   Any camera:
 //       station, metres back, right and up; then ahead, right and up to look.
@@ -156,7 +157,8 @@ for (const job of jobs) {
     await page.evaluate(() => document.getElementById('labels').remove())
   } else if (job.startsWith('ride')) {
     const [, span = '', step = '40'] = job.split(':')
-    const [from, to] = span
+    // One station alone is a stretch of one picture.
+    const [from, to = from + 1] = span
       ? span.split('-').map(Number)
       : [0, await page.evaluate(() => window.gpLab.world().track.lapLength)]
     await page.evaluate(() => window.gpLab.setShot('chase'))
