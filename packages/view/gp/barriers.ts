@@ -2,7 +2,7 @@ import type * as T from 'three'
 import type { GpSample } from '../../gp/types'
 import { PLANTS } from './foliage'
 import { put, reach } from './land'
-import { type Bag, dimmed, hash, ink, KIND } from './mesh'
+import { type Bag, dimmed, FENCE, hash, ink, KIND } from './mesh'
 import { ball } from './shapes'
 import type { Rail } from './theme'
 
@@ -25,6 +25,8 @@ class Piece {
   private at: V3[]
   private out: V3[]
   readonly yaw: number
+  /** Metres along the road at which it begins. */
+  private from: number
 
   constructor(
     readonly b: Bag,
@@ -40,6 +42,7 @@ class Piece {
       y: -s.ny * side,
       z: -s.nz * side,
     }))
+    this.from = stops[0].s
     const [a, , c] = this.at
     this.yaw = -Math.atan2(c.x - a.x, c.z - a.z)
   }
@@ -61,7 +64,10 @@ class Piece {
 
   vert(u: number, out: number, y: number, c: T.Color, shade = 1) {
     const p = this.spot(u, out, y)
-    return this.b.vert(p.x, p.y, p.z, c, shade)
+    const v = this.b.vert(p.x, p.y, p.z, c, shade)
+    // Karts leave their marks on it: see `fence` in paint.ts.
+    this.b.lane.push(v, y, FENCE - this.from - u * 4)
+    return v
   }
 
   /** From the side of the road over the top to the back, or all the way round. */

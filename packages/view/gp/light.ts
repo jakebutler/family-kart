@@ -381,7 +381,7 @@ vec3 bounceAt(vec3 p, vec3 n, float sunlit) {
   // Under a roof the map shows the roof.
   float roof = smoothstep(1.0, 3.0, g.a - p.y);
   return mix(g.rgb, vec3(0.3), roof) * uSunHue * max(uSunDir.y, 0.2)
-    * down * (0.42 - 0.3 * roof) / (1.0 + rise * 0.22) * mix(0.45, 1.0, sunlit);
+    * down * (0.68 - 0.4 * roof) / (1.0 + rise * 0.22) * mix(0.45, 1.0, sunlit);
 }
 #define ENV_AT
 /** The surroundings of the lens in this direction. rough 0 is a mirror. */

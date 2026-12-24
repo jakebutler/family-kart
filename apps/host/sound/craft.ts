@@ -338,6 +338,10 @@ export function applause(
   }
 }
 
+const joins = new Set<Voice>(
+  // prettier-ignore
+  ['section', 'trumpet', 'mariachi', 'horns', 'trombone', 'clarinet', 'super'],
+)
 /** A player from the band joins in. */
 export function note(
   t: Tape,
@@ -345,6 +349,8 @@ export function note(
   midi: number,
   o: Partial<Note> = {},
 ) {
+  // Only who blows, bows or sings can come in later on somebody else's tape.
+  if (o.at && !joins.has(voice)) return void solo(t, voice, midi, o)
   band[voice].play(t, { len: 0.4, ...o, hz: 440 * semitones(midi - 69) })
 }
 /**
