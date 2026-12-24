@@ -8,7 +8,7 @@ import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { car, stringLights, umbrella } from '../../town'
 import { FLOW, type Sheet } from '../../water'
-import { face, halo, patch, prop, runner, trinket } from './draw'
+import { chalk, face, halo, patch, prop, runner, trinket } from './draw'
 import { R } from './layout'
 import { crooked, glazing } from './models'
 import {
@@ -1319,29 +1319,6 @@ function lid(stage: Stage) {
       }),
     )
   }
-}
-
-/** Draws on the road: +x to the right of whoever comes, +y the way they go. */
-function chalk(
-  stage: Stage,
-  s: number,
-  lat: number,
-  draw: (b: Bag) => void,
-  turn = 0,
-) {
-  const [b] = stage.plot.at(s)
-  const o = { x: 0, y: 0, z: 0 }
-  const [c, d] = [cos(turn), sin(turn)]
-  b.home()
-  b.kind = KIND.plain
-  const from = b.pos.length
-  draw(b)
-  b.rework(from, (v) => {
-    const [x, y] = [v.x * c - v.y * d, v.x * d + v.y * c]
-    put(sampleAt(stage.track, s + y), lat + x, 0.03 + v.z * 0.06, o)
-    v.set(o.x, o.y, o.z)
-  })
-  b.kind = KIND.plain
 }
 
 /** The drive: slabs of concrete, and an afternoon with a bucket of chalk. */

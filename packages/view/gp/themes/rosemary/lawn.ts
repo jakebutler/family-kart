@@ -7,7 +7,7 @@ import type { GpBlock } from '../../../../gp/types'
 import type { Stage } from '../../stage'
 import type { Model } from '../../stamps'
 import { thicket } from './creek'
-import { prop } from './draw'
+import { chalk, prop } from './draw'
 import {
   BLADES,
   CLOCK,
@@ -993,11 +993,131 @@ function litter(stage: Stage) {
   }
 }
 
+/** A flat patch with a soft edge, for whatever has pressed on the soil. */
+function dent(
+  b: Bag,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  squeeze = 0,
+) {
+  const n = 18
+  const ring = (r: number, up: number, c: string) =>
+    Array.from({ length: n }, (_, k) => {
+      const a = (k / n) * PI * 2
+      // A shoe is narrow in the middle.
+      const w = rx * r * (1 - squeeze * 0.5 * (1 + cos(2 * a)) * abs(cos(a)))
+      return b.vert(x + cos(a) * w, y + sin(a) * ry * r, up, ink(c))
+    })
+  const mid = b.vert(x, y, 0.1, ink('#5a4026'))
+  const deep = ring(0.86, 0.1, '#664a2c')
+  const rim = ring(1.02, 1.4, '#c59a68')
+  const out = ring(1.24, 0, '#a57a4c')
+  for (let k = 0; k < n; k++) {
+    const m = (k + 1) % n
+    b.tri(mid, deep[k], deep[m])
+    for (const [p, q] of [
+      [deep, rim],
+      [rim, out],
+    ]) {
+      b.tri(p[k], q[k], q[m])
+      b.tri(p[k], q[m], p[m])
+    }
+  }
+}
+
+/** Who ran down here in new trainers, and who ran after them, on four feet. */
+function prints(stage: Stage) {
+  let n = 0
+  for (let s = 1068; s < 1204; s += 8.6) {
+    const i = n++
+    const path = 4.4 * sin(s * 0.045 + 0.6)
+    if (s > 1112 && s < 1152) continue
+    chalk(
+      stage,
+      s,
+      path + (i % 2 ? 1.5 : -1.5),
+      (b) => {
+        b.kind = KIND.dirt
+        dent(b, 0, 0.95, 0.82, 1.35)
+        dent(b, 0, -1.35, 0.66, 0.85)
+        for (let k = 0; k < 6; k++) {
+          const y = -1.8 + k * 0.72
+          const w = [0.36, 0.46, 0.3, 0.56, 0.62, 0.46][k]
+          const c = ink('#8a6640')
+          const v = [
+            b.vert(-w, y, 0.9, c),
+            b.vert(w, y, 0.9, c),
+            b.vert(-w, y + 0.24, 0.9, c),
+            b.vert(w, y + 0.24, 0.9, c),
+          ]
+          b.sheet(v[0], v[1], v[3])
+          b.sheet(v[0], v[3], v[2])
+        }
+      },
+      0.1 * sin(s) + (i % 2 ? -0.12 : 0.12),
+    )
+  }
+  for (let s = 1066, i = 0; s < 1204; s += 3.4, i++) {
+    if (s > 1112 && s < 1152) continue
+    const path = -3.2 + 5 * sin(s * 0.06 + 2.4)
+    chalk(
+      stage,
+      s,
+      path + (i % 2 ? 0.9 : -0.9),
+      (b) => {
+        b.kind = KIND.dirt
+        dent(b, 0, -0.3, 0.52, 0.42)
+        for (const [x, y] of [
+          [-0.62, 0.32],
+          [-0.24, 0.66],
+          [0.24, 0.66],
+          [0.62, 0.32],
+        ])
+          dent(b, x, y, 0.2, 0.27)
+      },
+      0.3 * cos(s * 0.06 + 2.4),
+    )
+  }
+  // Moss that has begun to take the path back, from both sides.
+  const { track } = stage
+  const at = { x: 0, y: 0, z: 0 }
+  for (let i = 0; i < 120; i++) {
+    const s = 1064 + hash(i * 4.31) * 143
+    const p = sampleAt(track, s)
+    const side = i % 2 ? 1 : -1
+    const h = hash(i * 9.7)
+    const lat = side * (p.leftW + 0.6 - h * 1.7)
+    if (s > 1119 && s < 1149 && lat < 1.6) continue
+    put(p, lat, -0.1, at)
+    const r = 0.6 + hash(i * 2.9) * 1.3
+    stage.plot.at(s).forEach((b, level) => {
+      if (level && i % 3) return
+      b.kind = KIND.carpet
+      b.lump(
+        pick(['#5f8a34', '#6f9a3a', '#527c2e', '#86a848'], i),
+        at.x,
+        at.y,
+        at.z,
+        r,
+        0.16 + r * 0.12,
+        r * (0.8 + h * 0.5),
+        i,
+        level ? 1 : 2,
+      )
+      b.kind = KIND.plain
+    })
+  }
+}
+
 export function* lawn(stage: Stage): Generator<string, void> {
   furniture(stage)
   yield 'picnic'
   litter(stage)
   yield 'path'
+  prints(stage)
+  yield 'prints'
   const near = (s: number, side: number) =>
     (side < 0 &&
       ((s > 1069 && s < 1097) ||
