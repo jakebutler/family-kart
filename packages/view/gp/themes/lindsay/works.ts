@@ -1,6 +1,10 @@
 // Single things that stand somewhere in Lindsay, built where nothing else is.
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, lathe, pipe, plate } from '../../shapes'
+import { CARS } from '../../cars'
+import { moved } from './folk'
+import { heap } from './fruit'
+import { wagonWheel } from './models'
 import { CREAM, INK, ORANGE, PEEL, RED, WHITE } from './place'
 
 const STEEL = '#c3ced4'
@@ -442,70 +446,51 @@ export function advert(ctx: CanvasRenderingContext2D, w: number, h: number) {
   word('SAFELY AT SEA', 0.84, h * 0.17, '#2f5a8f')
 }
 
-/** An old stake-bed truck that has just lost its load. */
+/**
+ * A farm truck with a hay wagon behind it, and far too many oranges on that.
+ * Fourteen metres long, with its middle at the drawbar.
+ */
 export function truck(b: Bag, far: boolean) {
-  const red = '#d8382e'
-  b.kind = KIND.gloss
-  b.box(red, 0, 1.5, 3.4, 2.3, 1.1, 2)
-  b.box(red, 0, 2.2, 1.7, 2.5, 2.2, 1.8)
-  b.box('#b32a22', 0, 3.36, 1.7, 2.3, 0.2, 1.6)
-  for (const s of [-1, 1]) {
-    b.box(red, s * 1.35, 1.15, 3.4, 0.8, 0.5, 1.7)
-    b.kind = KIND.glass
-    b.box('#ffd98a', s * 1.26, 2.7, 1.7, 0.06, 0.8, 1.1)
-    b.kind = KIND.gloss
-  }
-  b.kind = KIND.glass
-  b.box('#ffd98a', 0, 2.7, 2.62, 2.1, 0.8, 0.06)
+  b.stamp(CARS.pickup, {
+    z: 3.9,
+    size: 1.5,
+    hues: ['#d8382e', '#fff0d6'],
+  })
+  // Some ride in front, too.
+  if (!far) heap(b, 0, 1.75, 0.95, 0.85, 0.5, 0.3, 3, 1.05)
+  b.kind = KIND.steel
+  b.tube('#6f7680', 0, 0.75, 0.6, 0.09, 0, 0.75, -1.4, 0.09, 6)
   b.kind = KIND.wood
-  b.box('#8a5a36', 0, 1.35, -1.9, 2.7, 0.3, 5.4)
-  for (const s of [-1, 1])
+  b.box('#8a5a36', 0, 1.18, -4, 2.7, 0.26, 5.4)
+  for (const e of [-1, 1]) {
     for (let i = 0; i < 3; i++)
-      b.box('#c98d52', s * 1.34, 1.8 + i * 0.55, -1.9, 0.12, 0.34, 5.4)
+      b.box(
+        i % 2 ? '#d9a567' : '#c98d52',
+        e * 1.36,
+        1.55 + i * 0.46,
+        -4,
+        0.1,
+        0.32,
+        5.5,
+      )
+    for (const z of [-6.6, -4.9, -3.1, -1.4])
+      b.box('#7a4d2c', e * 1.45, 1.85, z, 0.12, 1.7, 0.16)
+  }
   for (let i = 0; i < 3; i++)
-    b.box('#c98d52', 0, 1.8 + i * 0.55, 0.76, 2.7, 0.34, 0.12)
+    b.box('#c98d52', 0, 1.55 + i * 0.46, -1.3, 2.7, 0.32, 0.1)
   // The tailgate has given way.
-  b.box('#c98d52', 0, 0.95, -5.1, 2.6, 0.14, 1.2, { x: -0.6 })
+  b.box('#c98d52', 0, 0.86, -7.2, 2.6, 0.12, 1.2, { x: -0.6 })
+  for (const e of [-1, 1])
+    for (const z of [-5.7, -2.3])
+      moved(
+        b,
+        () => wagonWheel(b, '#e0a33a'),
+        (v) => v.set(v.x * 1.3 + e * 1.62, v.y * 0.72, v.z * 0.72 + z),
+      )
   b.kind = KIND.plain
-  for (const [x, z] of [
-    [-1.2, 3.2],
-    [1.2, 3.2],
-    [-1.2, -3],
-    [1.2, -3],
-  ]) {
-    b.tube(
-      '#2d3340',
-      x - 0.22,
-      0.6,
-      z,
-      0.62,
-      x + 0.22,
-      0.6,
-      z,
-      0.62,
-      far ? 7 : 12,
-    )
-    b.tube(CREAM, x - 0.24, 0.6, z, 0.3, x + 0.24, 0.6, z, 0.3, 8)
+  if (far) {
+    for (const z of [-5.2, -2.9]) ball(b, ORANGE, 0, 1.8, z, 1.3, 1.2, 7, 4)
+    return
   }
-  const n = far ? 6 : 20
-  for (let i = 0; i < n; i++)
-    ball(
-      b,
-      i % 3 ? ORANGE : PEEL,
-      (hash(i * 3) - 0.5) * 1.9,
-      1.9 + hash(i * 5) * 0.9,
-      0.2 - (i / n) * 4.6,
-      0.48,
-      undefined,
-      far ? 5 : 8,
-      far ? 3 : 5,
-    )
-  if (far) return
-  b.box('#e8eef0', 0, 1.35, 4.42, 1.7, 0.7, 0.08)
-  for (const s of [-1, 1]) {
-    b.glow = 0.9
-    ball(b, '#fff0b0', s * 0.95, 1.5, 4.45, 0.24, undefined, 8, 5)
-    b.glow = 0
-  }
-  b.box('#c3ced4', 0, 0.85, 4.6, 2.7, 0.22, 0.2)
+  heap(b, 0, -4, 1.3, 2.6, 1.7, 0.36, 7, 1.3)
 }

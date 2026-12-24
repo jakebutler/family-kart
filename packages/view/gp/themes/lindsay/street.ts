@@ -6,8 +6,8 @@ import { ball, lathe, pipe } from '../../shapes'
 import type { SignLook } from '../../signs'
 import type { Site, Stage } from '../../stage'
 import { bench, bunting, car, streetLamp, umbrella } from '../../town'
-import { crowd } from './folk'
-import { heap } from './fruit'
+import { crowd, folk } from './folk'
+import { fruit, heap } from './fruit'
 import {
   bandstand,
   clock,
@@ -26,7 +26,7 @@ import {
 import { CREAM, GREEN, ORANGE, PEEL, PLAZA, RED, WHITE, YOLK } from './place'
 import { disc, paint } from './play'
 import { across, roadSite, sweep } from './sweep'
-import { advert, duck, mural } from './works'
+import { advert, duck, mural, truck } from './works'
 
 const look = (back: string, ink = '#fffaf0', edge = '#ffd98a'): SignLook => ({
   back,
@@ -561,6 +561,66 @@ function people(stage: Stage) {
     crowd(stage, s, lat, many, 1.15, rows)
 }
 
+/** What waits outside the packing house: a full truck, and a family lunch. */
+function outskirts(stage: Stage) {
+  const load = stage.site(124, 22)
+  stage.stand(
+    { ...load, yaw: load.yaw + 1.15 },
+    (b, far) => {
+      truck(b, far)
+      if (far) return
+      // One crate too many: the rest of it lies on the grass.
+      for (let i = 0; i < 26; i++) {
+        const a = hash(i * 3.3) * 6.3
+        const r = 0.5 + hash(i * 7.1) * 2.6
+        fruit(b, Math.cos(a) * r, 0.2, -8.8 + Math.sin(a) * r, 0.24, i)
+      }
+      folk(b, far, {
+        x: 2.8,
+        z: -7,
+        turn: 0.7,
+        seed: 8,
+        pose: 'hips',
+        hat: YOLK,
+        brim: 1,
+      })
+    },
+    1.25,
+  )
+  const lawn = stage.site(133, -19)
+  stage.stand(
+    lawn,
+    (b, far) => {
+      // A cloth with squares, a basket, and everybody waves.
+      for (let i = 0; i < 6; i++)
+        for (let k = 0; k < 6; k++)
+          b.box(
+            (i + k) % 2 ? RED : WHITE,
+            -1.75 + i * 0.7,
+            0.05,
+            -1.75 + k * 0.7,
+            0.7,
+            0.06,
+            0.7,
+          )
+      if (far) return
+      b.kind = KIND.wood
+      b.tube('#b07a42', 0.2, 0.08, -0.3, 0.42, 0.2, 0.55, -0.3, 0.5, 12, false)
+      b.kind = KIND.plain
+      heap(b, 0.2, -0.3, 0.4, 0.4, 0.3, 0.15, 5, 0.42)
+      for (const [x, z, turn, size, pose, seed] of [
+        [-1.5, -0.9, 0.4, 1, 'wave', 3],
+        [1.7, -0.8, -0.4, 1, 'stand', 11],
+        [-0.8, 1.1, 0.1, 0.68, 'cheer', 23],
+        [1, 1.2, -0.1, 0.62, 'cheer', 37],
+      ] as const)
+        folk(b, far, { x, z, turn, size, pose, seed, sit: true, y: 0.05 })
+      umbrella(b, far, ORANGE, WHITE, -2.6, -1.6)
+    },
+    1.2,
+  )
+}
+
 export function* street(stage: Stage) {
   yield* shops(stage)
   chalk(stage)
@@ -576,6 +636,8 @@ export function* street(stage: Stage) {
   yield 'arch'
   people(stage)
   yield 'crowds'
+  outskirts(stage)
+  yield 'outskirts'
   // Right of way for ducks.
   for (let lat = -8.4; lat < 9; lat += 2.4)
     sweep(
