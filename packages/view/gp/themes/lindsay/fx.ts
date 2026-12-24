@@ -259,7 +259,7 @@ export function fx(kit: FxKit): ThemeFx {
         note[i] = n
       })
       // ---- The juicer
-      const out = watch(track, karts, f.dt)
+      const out = watch(track, karts, f.dt, f.t)
       const p = pressOf(track)
       for (const k of out) {
         motes.burst(JUICE, 34 * rate, k.x, k.y + 1.2, k.z, 9, 7)
