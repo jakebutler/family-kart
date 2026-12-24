@@ -10,6 +10,7 @@ import { festive } from './festive'
 import { fx } from './fx'
 import { ground, land, look, PLANK, rail, spans, tones, verge } from './ground'
 import { MAT } from './kit'
+import { murals } from './mural'
 import { pike } from './pike'
 import { sea } from './sea'
 import { shore } from './shore'
@@ -55,6 +56,7 @@ export const longbeach: Theme = {
     coaster,
     ship,
     foredeck,
+    murals,
     inTheWave,
     pike,
     street,

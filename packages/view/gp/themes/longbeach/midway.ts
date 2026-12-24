@@ -1,4 +1,5 @@
 import { jojoSit } from '../../jojo'
+import { reach } from '../../land'
 import { hash, ink } from '../../mesh'
 import { person } from '../../people'
 import { shrub } from '../../plants'
@@ -90,6 +91,13 @@ const flat = (stage: Stage, x: number, n: number) => {
     y = Math.max(y, h)
   }
   return y
+}
+
+/** Room for something so high: it may not stand through the coaster. */
+const room = (stage: Stage, x: number, n: number, high: number) => {
+  const { p, d, side } = stage.land.nearest(x, -n)
+  const low = p.y - Math.abs(p.ny) * reach(p, side)
+  return d > 1.4 || low > stage.land.height(x, -n) + high + 1.2
 }
 
 /** A flat strip along a line on the ground. An empty colour leaves a gap. */
@@ -194,6 +202,7 @@ export function* midway(stage: Stage) {
           n + (b - n) * k + rn * lat,
         ]
         if (Math.hypot(px - 47, pn - 106) < 8.5) continue
+        if (!room(stage, px, pn, 2)) continue
         const at = spot(stage, px, pn)
         const seed = i * 4 + side + k * 2
         stage.close(at, (bag) => shrub(bag, 1.75, 1.15, seed))
@@ -288,6 +297,7 @@ export function* midway(stage: Stage) {
     const face = (Math.atan2(x - px, n - pn) * 180) / Math.PI
     const at = spot(stage, px, pn, { face })
     if (stage.land.nearest(px, -pn).d < 5) continue
+    if (!room(stage, px, pn, 6)) continue
     stage.stand(at, (bag, far) => booth(bag, far, i + 20))
     stage.letter(at, OFFERS[i % OFFERS.length], 4.5, 1.4, 5.2, 0.98, {
       back: '#26304d',
