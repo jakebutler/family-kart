@@ -750,8 +750,8 @@ Try one on any course with `--sky noon|sunset|night|frost` in `gp-shoot` and
 - The sky's `horizon` code may use `uNight`. Dim painted snow and white walls
   with it, and light painted windows.
 - For mountains in `horizon` call `cragAt(d, az, crest, lean, rock, snow, wood,
-rough)` from `sky.ts`: ribs, screes, snow in the gullies, forest at the foot and
-  the light of the sun. `themes/falls/sky.ts` shows how. A flat triangle in one
+rough)` from `sky.ts`: ridges and spurs, broad fields of snow, forest at the foot
+  and the light of the sun. `themes/falls/sky.ts` shows how. A flat triangle in one
   colour looks like cardboard beside the rest.
 
 ### Air of its own for a part of the lap
@@ -797,7 +797,12 @@ stage.lamps.add(x, y, z, '#ff9a3c', 9, 2) // anywhere
 - `power`: 0.6 for a string of bulbs, 1 for a street lamp, 1.5 to 2 for neon and
   fires, 3 for a floodlight. Where lamps overlap their colours add up.
 - One every 18 to 26 m along a road, on alternating sides, gives pools of light
-  with dusk between them. Light all of it and it looks like day again.
+  with dusk between them. Light all of it and it looks like day again. Weak light
+  is held back and strong light is capped, so only the pools stand out.
+- The finish gives `night` real blacks, more contrast and an eye that opens less.
+  Do not add `lift` or `exposure` to make a night readable: add a lamp.
+- A pale colour with `glow` becomes a paper lantern, bright in the middle and warm
+  toward its rim. A strong colour becomes neon.
 - On a stack of roads all light hangs between the lowest and highest lamp of the
   spot. Where a bridge and the road below both have lamps, use a small radius.
 - Lamps cannot move. A moving light is a `glow` on its model. Only the karts
