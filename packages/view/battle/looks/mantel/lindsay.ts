@@ -307,9 +307,22 @@ export function truck(b: Bag, far: boolean, blk: Block) {
 export function drawGrove(site: Site, i: number, a: number) {
   const hill = (x: number) =>
     1.5 + 1.3 * noise2(x * 0.16 + 3, 1) + 0.7 * Math.sin(x * 0.2 + 1)
-  const peak = (x: number) => {
-    const n = noise2(x * 0.3 + 9, 4) * 2.6 + noise2(x * 0.85, 7) * 1.1
-    return 5.6 + n + 1.6 * Math.cos(x * 0.16)
+  // Peaks with sharp points, big ones and little ones in between.
+  const point = (t: number) => 1 - 2 * Math.abs((((t % 1) + 1) % 1) - 0.5)
+  const peak = (x: number) =>
+    4.7 +
+    2.5 * point(x * 0.093 + 0.62) +
+    1.5 * point(x * 0.21 + 0.1) +
+    0.5 * point(x * 0.63 + 0.3) +
+    0.5 * noise2(x * 0.9, 7)
+  // Ribs of rock run down from the points, and branch on their way.
+  const rib = (x: number, y: number) => {
+    const down = Math.max(0, peak(x) - y)
+    const q = x + 0.5 * noise2(x * 0.7 + 4, y * 0.5) * down * 0.5
+    return (
+      0.62 * point(q * 0.63 + 0.3 + down * 0.05) +
+      0.38 * point(q * 1.7 - down * 0.22)
+    )
   }
   onRim(site, i, a, (b, far) => {
     const W = 36
@@ -318,23 +331,26 @@ export function drawGrove(site: Site, i: number, a: number) {
     as(b, KIND.snow, () =>
       skin(
         b,
-        far ? 30 : 110,
-        far ? 4 : 16,
+        far ? 34 : 150,
+        far ? 5 : 24,
         (u, v) => {
           const x = (u - 0.5) * W
           const y = v * peak(x) * ends(x)
-          const crease = Math.abs(
-            ((x * 0.55 + noise2(x * 0.5, y * 0.4) * 1.6) % 1) - 0.5,
-          )
-          return [x, y, -1.75 + crease * 0.6 * v]
+          return [x, y, -1.95 + rib(x, y) * 0.75 * Math.min(1, 2.4 - 2 * v)]
         },
         (u, v) => {
           const x = (u - 0.5) * W
           const y = v * peak(x)
-          const n = noise2(x * 1.4, y * 0.8 + 3)
-          return y > 4 + n * 1.8
-            ? '#f4f7ff'
-            : blend('#6b78a8', '#a8b0d2', v + n * 0.3 - 0.1)
+          // The evening sun is on the right of every rib.
+          const lee = rib(x + 0.16, y) - rib(x - 0.16, y)
+          const day = smooth(0.1, -0.1, lee)
+          const n = noise2(x * 1.7, y * 1.1 + 3)
+          const snow = smooth(-0.35, 0.3, y - 3.3 - n * 2.2 + lee * 2.4)
+          return blend(
+            blend(blend('#46507f', '#7f6f94', day), '#8f9ac8', 0.35 * (1 - v)),
+            blend('#93a6e2', '#fff1e2', day),
+            snow,
+          )
         },
       ),
     )

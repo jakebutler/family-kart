@@ -9,6 +9,7 @@ import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { BARREL_PANES, FLOW, type Sheet } from '../../water'
 import { MAT, type P3 } from './kit'
+import { crossing, FALL, OPEN, RISE, roller, SHUT, type Spot } from './surf'
 import { strokes } from './strokes'
 
 /**
@@ -16,38 +17,6 @@ import { strokes } from './strokes'
  * is water, so it throws no shadow on whoever is inside, and what swims in its
  * wall shows through.
  */
-
-/** Between the hollow and the outside, by the angle round it. */
-type Skin = readonly [turn: number, thick: number, foam: number]
-
-/** From the crest down its back, which faces the open sea. */
-const BACK: readonly Skin[] = [
-  [1, 3.4, 0.62],
-  [0.93, 4.4, 0.4],
-  [0.84, 5, 0.14],
-  [0.74, 5.4, 0.04],
-  [0.64, 5.8, 0],
-  [0.55, 6.2, 0],
-]
-/** From the crest over the lip and down its front, toward the harbor. */
-const FRONT: readonly Skin[] = [
-  [-1, 3.4, 0.62],
-  [-0.92, 3.4, 0.5],
-  [-0.83, 2.8, 0.34],
-  [-0.73, 2.1, 0.24],
-  [-0.62, 1.6, 0.2],
-  [-0.5, 1.4, 0.26],
-  [-0.38, 1.7, 0.5],
-  [-0.28, 2.8, 0.85],
-]
-/** Metres on, and what is left of its height, where the back meets the sea. */
-const SLOPE = [
-  [5, 0.72],
-  [12, 0.44],
-  [21, 0.2],
-  [32, 0.05],
-  [44, -0.08],
-] as const
 
 const stations = (s0: number, s1: number, step: number) => {
   const out: number[] = []
@@ -77,66 +46,7 @@ export function wave(sheet: Sheet, stage: Stage) {
   }
   // Farthest first, because water hides nothing by itself. Inside you look
   // ahead, so that is from its end back to its beginning.
-  const cuts = stations(PIPE0, PIPE1, 31)
-  const outside = (list: readonly Skin[], s: number, side: number) => {
-    const pts: { p: P3; k: number }[] = list.map(([turn, thick, foam]) => ({
-      p: at(s, turn, -thick * ease(PIPE0 - 6, PIPE0 + 20, s) - 0.25),
-      k: foam,
-    }))
-    const last = pts[pts.length - 1].p
-    const p = sampleAt(track, s, {} as GpSample)
-    const h = Math.hypot(p.nx, p.nz) || 1
-    if (side > 0)
-      for (const [out, left] of SLOPE)
-        pts.push({
-          p: [
-            last[0] - (p.nx / h) * out,
-            last[1] * left - (left < 0 ? 0.8 : 0),
-            last[2] - (p.nz / h) * out,
-          ],
-          k: left < 0.1 ? 0.25 : 0.02,
-        })
-    else {
-      const wash = 2.5 + noise2(s * 0.13, 4) * 5
-      for (const [out, y, k] of [
-        [0.8, 0.9, 1],
-        [wash, 0.25, 0.85],
-        [wash + 5, -0.12, 0.35],
-      ])
-        pts.push({
-          p: [last[0] + (p.nx / h) * out, y, last[2] + (p.nz / h) * out],
-          k,
-        })
-    }
-    return pts
-  }
-  // Pieces share the row where they meet, so that light runs on across it.
-  const hull = (list: readonly Skin[], side: number) => {
-    const row = (s: number) => {
-      let v = 0
-      let old: P3 | null = null
-      return outside(list, s, side).map(({ p, k }, i) => {
-        if (old) v += Math.hypot(p[0] - old[0], p[1] - old[1], p[2] - old[2])
-        old = p
-        // Torn: here a sheet of foam, there clear water.
-        const torn = k * (0.45 + 1.1 * noise2(s * 0.11 + i * 0.4, i * 0.7))
-        const froth = Math.max(torn, ends(s) * 0.55)
-        return put(p, s, side * v, FLOW.swell, froth)
-      })
-    }
-    let last = row(cuts[0])
-    for (let c = 0; c + 1 < cuts.length; c++) {
-      const rows = [
-        last,
-        ...stations(cuts[c], cuts[c + 1], 3.1)
-          .slice(1)
-          .map(row),
-      ]
-      last = rows[rows.length - 1]
-      lay(rows, side < 0)
-    }
-  }
-  hull(BACK, 1)
+  const cuts = stations(SHUT, PIPE1, 31)
   // The hollow, which is also the road.
   const ROUND = BARREL_PANES
   const ring = (s: number) =>
@@ -159,8 +69,109 @@ export function wave(sheet: Sheet, stage: Stage) {
     first = rows[rows.length - 1]
     lay(rows, true)
   }
-  hull(FRONT, -1)
+  shell(sheet, stage)
   apron(sheet, stage)
+}
+
+/** Rows in the order that is right for whoever comes from the ship. */
+function farFirst(sheet: Sheet, rows: number[][], flip = false) {
+  const way = flip ? rows.map((r) => [...r].reverse()) : rows
+  for (let j = way.length - 2; j >= 0; j--) sheet.grid([way[j], way[j + 1]])
+  sheet.cut()
+}
+
+/** All of it that you see from outside, and its slanted mouth. */
+function shell(sheet: Sheet, stage: Stage) {
+  const { track } = stage
+  const put = (list: readonly Spot[], s: number, kind: number) =>
+    list.map(({ p, k, v }) => sheet.vert(...p, s, v, kind, k))
+  const parts = (s0: number, s1: number, step: number, hollow: boolean) => {
+    const all = stations(s0, s1, step).map((s) => {
+      const c = crossing(track, s)
+      return {
+        face: hollow ? put(c.face, s, FLOW.barrel) : [],
+        roof: hollow ? put(c.roof, s, FLOW.barrel) : [],
+        back: put(c.back, s, FLOW.swell),
+      }
+    })
+    if (hollow) {
+      farFirst(
+        sheet,
+        all.map((r) => r.face),
+      )
+      farFirst(
+        sheet,
+        all.map((r) => r.roof),
+      )
+    }
+    farFirst(
+      sheet,
+      all.map((r) => r.back),
+    )
+  }
+  parts(OPEN, FALL, 1.8, true)
+  const cuts = stations(SHUT, OPEN, 34)
+  for (let c = cuts.length - 2; c >= 0; c--)
+    parts(cuts[c], cuts[c + 1], 2.8, false)
+  // Where the lip lands, all is white.
+  const foot = stations(SHUT - 20, PIPE1, 1.3)
+  for (let i = foot.length - 1; i > 0; i -= 24)
+    farFirst(
+      sheet,
+      foot
+        .slice(Math.max(0, i - 24), i + 1)
+        .map((s) => put(roller(track, s), s, FLOW.swell)),
+      true,
+    )
+  // The road before the pipe has closed, and the step from there to the sea.
+  const floor: number[][] = []
+  const step: number[][] = []
+  for (const s of stations(PIPE0, SHUT + 0.6, 1.9)) {
+    const p = sampleAt(track, s, {} as GpSample)
+    const wide = reach(p, 1)
+    const h = Math.hypot(p.nx, p.nz) || 1
+    const N = 26
+    const spot = (lat: number): P3 => {
+      const f = onMag(track, s, lat, 0)
+      return [f.x, f.y, f.z]
+    }
+    const left = Math.min(8, reach(p, -1))
+    floor.push(
+      Array.from({ length: N + 1 }, (_, i) => {
+        const lat = -left + ((left + wide) * i) / N
+        const white =
+          0.62 * (1 - ease(PIPE0, PIPE0 + 22, s)) +
+          0.5 * (1 - ease(-8, -4, lat)) * noise2(s * 0.3, lat)
+        const v = p.pipe ? lat / p.pipe : lat / 30
+        return sheet.vert(...spot(lat), s, v, FLOW.barrel, clamp(white, 0, 1))
+      }),
+    )
+    const [x, y, z] = spot(-left)
+    step.push(
+      (
+        [
+          [0, y, 0.7],
+          [2, y * 0.72, 0.95],
+          [4.4, 0.8 + noise2(s * 0.5, 1) * 0.8, 0.9],
+          [7, 0.1, 0.7],
+          [10, -0.5, 0.4],
+        ] as const
+      ).map(([out, up, k]) =>
+        sheet.vert(
+          x + (p.nx / h) * out,
+          up,
+          z + (p.nz / h) * out,
+          s,
+          -out,
+          FLOW.swell,
+          k,
+        ),
+      ),
+    )
+  }
+  farFirst(sheet, floor)
+  farFirst(sheet, step, true)
+  parts(RISE, SHUT + 0.6, 1.6, true)
 }
 
 /** The swell that lifts whoever comes off the bow, and the wash on the sand. */
@@ -169,24 +180,26 @@ function apron(sheet: Sheet, stage: Stage) {
   const h = Math.hypot(p.tx, p.tz) || 1
   const [fx, fz] = [p.tx / h, p.tz / h]
   const rows = [
-    [-26, -0.3, 0.1],
-    [-17, 0.4, 0.2],
+    [-26, -0.4, 0],
+    [-20, 0.1, 0.1],
+    [-14, 0.8, 0.22],
     [-9, 1.6, 0.34],
     [-3.5, p.y - 0.35, 0.5],
-    [0.6, p.y - 0.03, 0.7],
+    [0.6, p.y - 0.03, 0.62],
   ].map(([ahead, y, k]) =>
-    Array.from({ length: 15 }, (_, i) => {
-      const lat = ((i / 14) * 2 - 1) * (11 + Math.max(0, -ahead) * 0.7)
-      const edge = Math.abs(lat) / (11 + Math.max(0, -ahead) * 0.7)
-      const low = y * (1 - ease(0.7, 1, edge)) - ease(0.7, 1, edge) * 0.4
+    Array.from({ length: 21 }, (_, i) => {
+      const wide = 10.5 + Math.max(0, -ahead) * 0.45
+      const lat = ((i / 20) * 2 - 1) * wide
+      const edge = Math.abs(lat) / wide
+      const low = y * (1 - ease(0.62, 1, edge)) - ease(0.62, 1, edge) * 0.5
       return sheet.vert(
         p.x + fx * ahead - p.nx * lat,
-        low + noise2(lat * 0.3, ahead) * 0.3,
+        low + (noise2(lat * 0.3, ahead) - 0.5) * 0.3,
         p.z + fz * ahead - p.nz * lat,
         ahead,
         lat,
         FLOW.swell,
-        k,
+        k * (0.6 + 0.8 * noise2(lat * 0.4, ahead * 0.2)),
       )
     }),
   )
@@ -332,28 +345,24 @@ function* froth(stage: Stage) {
     return [f.x, f.y, f.z]
   }
   // Outside, the foot of the falling water boils.
-  for (let s = PIPE0 + 6, i = 0; s < PIPE1 - 4; s += 0.8, i++) {
-    const p = stage.sample(s)
-    const h = Math.hypot(p.nx, p.nz) || 1
-    const foot = on(s, -0.28, -2.9)
-    const out = hash(i * 1.7) ** 1.6 * 9
-    const r = (1.7 - out * 0.13) * (0.45 + hash(i * 5) * 0.75)
-    const y = Math.max(-0.2, 1.1 - out * 0.3)
-    heap(s, [foot[0] + (p.nx / h) * out, y, foot[2] + (p.nz / h) * out], r, i)
+  for (let s = SHUT - 14, i = 0; s < PIPE1 - 4; s += 0.9, i++) {
+    const list = roller(track, s)
+    const u = hash(i * 1.7)
+    const { p } = list[Math.floor(u * (list.length - 2))]
+    heap(s, p, (0.95 - u * 0.4) * (0.4 + hash(i * 5) * 0.75), i)
   }
   yield 'boil'
   // Its crest is torn, which shows against the sky from everywhere.
-  for (let s = PIPE0 + 12, i = 0; s < PIPE1 - 14; s += 1.3, i++) {
+  for (let s = SHUT, i = 0; s < OPEN; s += 1.3, i++) {
     const turn = 0.98 + (hash(i * 3) - 0.5) * 0.14
-    const r = 0.4 + hash(i * 7) ** 2 * 1.2
+    const r = 0.3 + hash(i * 7) ** 2 * 0.8
     const side = turn > 1 ? turn - 2 : turn
     heap(s, on(s, side, -3.5 - r * 0.15), r, i + 200)
   }
   yield 'crest'
-  // The mouth, and where it runs out over the sand.
-  for (let i = 0; i < 150; i++) {
-    const end = i % 2
-    const s = end ? PIPE1 - 1 - hash(i) * 9 : PIPE0 + hash(i) * 5
+  // Where it runs out over the sand.
+  for (let i = 0; i < 80; i++) {
+    const s = PIPE1 - 1 - hash(i) * 9
     const turn = (hash(i * 3.1) * 2 - 1) * 0.95
     // Never on the way of those who drive in or out.
     if (Math.abs(turn) < 0.36) continue
@@ -381,23 +390,39 @@ function* froth(stage: Stage) {
 }
 
 /**
- * The outside of the falling lip, seen from inside, would be painted over the
- * wall of the hollow, because water does not hide what is behind it. This
- * sheet does: it faces the lens only from inside, and has no colour.
+ * Water does not hide what is behind it, so the outside of the wave would be
+ * painted over its hollow, and its far side over its near one. These sheets
+ * do hide: they lie just behind the water, face the same way, and have no
+ * colour.
  */
 export function veil(track: Stage['track'], b: Bag, home: P3) {
   const c = ink('#ffffff')
-  const rows = stations(PIPE0 + 2, PIPE1 - 2, 4).map((s) =>
-    Array.from({ length: 15 }, (_, i) => {
-      const p = sampleAt(track, s, {} as GpSample)
-      const turn = -1 + (i / 14) * 0.98
-      const f = onMag(track, s, turn * reach(p, -1), -0.55)
-      return b.vert(f.x - home[0], f.y - home[1], f.z - home[2], c)
-    }),
+  const vert = ([x, y, z]: P3) =>
+    b.vert(x - home[0], y - home[1], z - home[2], c)
+  const lay = (rows: number[][]) => {
+    for (let j = 0; j + 1 < rows.length; j++)
+      for (let i = 0; i + 1 < rows[j].length; i++)
+        b.quad(rows[j][i], rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1])
+  }
+  // Inside, the lip.
+  lay(
+    stations(SHUT, PIPE1 - 2, 4).map((s) =>
+      Array.from({ length: 15 }, (_, i) => {
+        const p = sampleAt(track, s, {} as GpSample)
+        const turn = -1 + (i / 14) * 0.98
+        const f = onMag(track, s, turn * reach(p, -1), -0.55)
+        return vert([f.x, f.y, f.z])
+      }),
+    ),
   )
-  for (let j = 0; j + 1 < rows.length; j++)
-    for (let i = 0; i < 14; i++)
-      b.quad(rows[j][i], rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1])
+  // Outside, all of it.
+  lay(
+    stations(RISE + 2, FALL - 2, 3).map((s) =>
+      crossing(track, s, 0.4).back.map(({ p }) =>
+        vert([p[0], p[1] - 0.12, p[2]]),
+      ),
+    ),
+  )
 }
 
 function kelp(stage: Stage, b: Bag, s: number, lat: number, seed: number) {

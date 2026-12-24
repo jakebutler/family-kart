@@ -94,7 +94,7 @@ export function* festive(stage: Stage) {
     }
   yield 'Christmas 2'
   // Garlands over the street with a wreath in the middle of each.
-  for (const n of [-70, -46, -20, 24, 44, 64]) {
+  for (const n of [-70, -46, 18, 36, 58]) {
     const p = stage.sample(stationOf(n))
     const l = n < -34 ? -8.3 : -(reach(p, -1) + 1.2)
     const r = reach(p, 1) + 1.2

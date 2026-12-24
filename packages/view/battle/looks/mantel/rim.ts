@@ -96,3 +96,40 @@ export function onRim(
     b.rework(from, (v) => v.set(...bend(v.x, v.y, v.z)))
   })
 }
+
+/** Metres to the nearest thing on the ground, or to water. */
+export function free(site: Site, i: number, x: number, z: number) {
+  const { def } = site
+  const room = def.rooms[i]
+  let d = room.r - Math.hypot(x - room.x, z - room.z)
+  for (const b of def.blocks) {
+    if (b.y0 > 0.6 || b.look === 'gate') continue
+    const [p, q] = [x - b.x, z - b.z]
+    if (Math.hypot(p, q) > 24) continue
+    const [c, s] = [Math.cos(b.yaw), Math.sin(b.yaw)]
+    const [u, v] = [p * c + q * s, -p * s + q * c]
+    d = Math.min(
+      d,
+      b.r
+        ? Math.hypot(u, v) - b.r
+        : Math.hypot(
+            Math.max(0, Math.abs(u) - b.hx),
+            Math.max(0, Math.abs(v) - b.hz),
+          ),
+    )
+  }
+  for (const p of def.patches)
+    if (!(p.y && p.y > 0.6))
+      d = Math.min(
+        d,
+        Math.hypot(x - p.x, z - p.z) - (p.r || Math.max(p.hx, p.hz)) - 0.3,
+      )
+  for (const p of def.springs)
+    if (p.y < 0.6) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r - 0.5)
+  for (const m of room.mounds)
+    if (m.h < 0) {
+      const o = Math.hypot((x - m.x) / m.rx, (z - m.z) / m.rz)
+      d = Math.min(d, (o - 1) * Math.min(m.rx, m.rz))
+    }
+  return d
+}

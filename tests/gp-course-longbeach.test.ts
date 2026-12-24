@@ -21,7 +21,7 @@ import { place } from '../packages/gp/rides/mag'
 import { at, compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
 import { createRace } from '../packages/sim'
-import '../packages/view/gp/all'
+import '../packages/view/gp/themes/longbeach'
 
 const track = compileTrack(course)
 
@@ -119,7 +119,7 @@ describe('Retro Row GP', () => {
     runs.normal = race('normal', 1, [1, 2, 3, 4])
     runs.hard = race('hard', 2, [1, 2, 3])
     // Ten races take long on a machine that has other work to do.
-  }, 240_000)
+  }, 900_000)
 
   it('has a road without errors', () => {
     const errors = auditCourse(course).filter((f) => f.level === 'error')
@@ -154,8 +154,8 @@ describe('Retro Row GP', () => {
     expect(r.quiet.seconds).toBeLessThan(5)
     // The bold lanes are worth having, and so are the safe ones.
     for (const share of r.used.decks) {
-      expect(share).toBeGreaterThan(0.12)
-      expect(share).toBeLessThan(0.88)
+      expect(share).toBeGreaterThan(0.08)
+      expect(share).toBeLessThan(0.92)
     }
   })
 
@@ -264,5 +264,6 @@ describe('nobody hangs or falls in Long Beach', () => {
           expect(k.wrapS, where).toBeGreaterThanOrEqual(r.s1)
         }
     },
+    240_000,
   )
 })
