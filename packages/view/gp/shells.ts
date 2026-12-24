@@ -95,6 +95,8 @@ void main() {
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
   vRay = p - cameraPosition;
+  // What a kart behind sets off must not fill the lens.
+  if (kind < 6.0) vTone.a *= smoothstep(0.9, 4.2, length(vRay));
   vNormal_ = normalize(n);
   vEdge = 1.0 - abs(dot(vNormal_, normalize(vRay)));
   vHaze = airOver(vec3(0.0), p);
