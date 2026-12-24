@@ -93,7 +93,7 @@ export class GpWorld {
   protected toys!: ReturnType<typeof buildToys>
   /** Hazards that somebody ran into, and when. */
   protected struck = new Map<number, number>()
-  protected decals = new Decals(260)
+  protected decals!: Decals
   protected shells!: Shells
   protected fx!: ReturnType<typeof buildFx>
   protected signs!: T.Mesh
@@ -237,6 +237,7 @@ export class GpWorld {
     this.toys = buildToys(track, theme.toys, phone)
     // Karts choose for themselves.
     pen.fine = 0
+    this.decals = new Decals(260)
     this.shells = new Shells(phone ? 48 : 96)
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
     if (film) {

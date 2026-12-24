@@ -401,7 +401,7 @@ ${DECODE}
  * lets bright light roll off to white.
  */
 vec3 film(vec3 x) {
-  const float m = 0.24, l = 0.36, c = 1.12, a = 1.04;
+  const float m = 0.18, l = 0.34, c = 1.06, a = 1.05;
   const float l0 = (1.0 - m) * l / a;
   const float s0 = m + l0, s1 = m + a * l0;
   const float c2 = a / (1.0 - s1);
@@ -513,7 +513,7 @@ void main() {
   c += texture2D(uGlow, at).rgb * uBloom;
   // An eye that comes in from the sun sees more after a moment.
   float light = exp2(texture2D(uEye, vec2(0.5)).r);
-  c *= uExposure * clamp(pow(0.2 / max(light, 0.001), 0.42), 0.74, 1.7);
+  c *= uExposure * clamp(pow(0.27 / max(light, 0.001), 0.5), 0.78, 2.1);
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(grey), c, uSaturation), 0.0);
   // Half by the brightest channel, which keeps hues; half by each, which lets
