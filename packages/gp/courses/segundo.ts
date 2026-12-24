@@ -35,7 +35,7 @@ const RUN = {
   bend: 21.55,
   xray: 32,
   carousel: 122.52,
-  jumbo: 106,
+  jumbo: 128,
   runway: 134,
   ramp: 40,
   up: 200,
@@ -46,7 +46,7 @@ const RUN = {
   lab: 64,
   hatch: 26,
   /** Straights that close the lap. Their true lengths come out of the plan. */
-  down: 290,
+  down: 298,
   beach: 66,
   dunes: 62.8,
   home: 36,
@@ -130,7 +130,7 @@ const LAP = S.lap
 export const SEGUNDO = {
   ...S,
   /** The jumbo, from its tail door to the lip of its nose. */
-  cabin: [S.carousel + 14, S.nose - 18],
+  cabin: [S.carousel + 36, S.nose - 18],
   /** What one leaps over between two modules. */
   leap: [S.dock, S.dock + 28],
   /** Way up and way down. */
@@ -228,8 +228,8 @@ const WIDTH: Keys = [
   [S.xray + 12, 11.5],
   [S.carousel - 12, 11.5],
   [S.carousel + 2, 9],
-  [S.carousel + 12, 9],
-  [S.carousel + 22, 10],
+  [S.carousel + 34, 9],
+  [S.carousel + 44, 10],
   [S.nose - 22, 10],
   [S.nose, 11],
   [S.nose + 16, 14],
@@ -353,7 +353,7 @@ const BLOCKS: GpBlock[] = [
 function boxes(): GpBoxRow[] {
   return [
     { id: 0, s: S.hall - 14, lanes: [-6, -2, 2, 6] },
-    { id: 1, s: S.carousel + 8, lanes: [-6, -2, 2, 6] },
+    { id: 1, s: S.carousel + 14, lanes: [-6, -2, 2, 6] },
     { id: 2, s: S.nose + 50, lanes: [-9, -3, 3, 9] },
     { id: 3, s: LEAP0 - 14, lanes: [-6, -2, 2, 6] },
     { id: 4, s: S.dish + 10, lanes: [-6, -2, 2, 6] },
