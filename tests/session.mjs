@@ -187,7 +187,7 @@ async function startRound(tv, pads, round) {
 }
 async function finishRound(tv, round) {
   await tv.waitForFunction(() => document.body.dataset.phase !== 'race', null, {
-    timeout: 105000,
+    timeout: 105000 * PATIENCE,
     polling: 250,
   })
   assert.equal(
