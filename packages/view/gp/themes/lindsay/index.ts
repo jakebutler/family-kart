@@ -28,7 +28,7 @@ import {
 import { flume, isPoured } from './run'
 import { sky } from './sky'
 import { squeezer } from './squeezer'
-import { street } from './street'
+import { street, walls } from './street'
 
 /** Watered lawns in town and between the rows. */
 const GRASS = ['#7fae48', '#8ab550', '#76a644', '#93bb58']
@@ -315,7 +315,7 @@ export const lindsay: Theme = {
   clearings: [],
   block: () => true,
   plant: country,
-  build: [packingHouse, flume, squeezer, grove, hayBounce, street],
+  build: [walls, packingHouse, flume, squeezer, grove, hayBounce, street],
   festive,
   cast,
   sky,

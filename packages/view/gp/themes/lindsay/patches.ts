@@ -120,7 +120,7 @@ function blot(b: Bag, far: boolean, stage: Stage, h: GpHazardDef, own: Kind) {
       }
     for (let i = 0; i < 9; i++) {
       const [x, y, z] = at(hash(h.id * 7 + i) * 6.3, 0.95, 0.05)
-      b.lump('#7d5230', x, y, z, 0.3 + hash(i) * 0.3, 0.2, 0.4, i, 0.4)
+      b.lump('#7d5230', x, y, z, 0.3 + hash(i) * 0.3, 0.2, 0.4, i)
     }
   }
 }

@@ -527,7 +527,10 @@ export function* street(stage: Stage) {
     [1136, -13.6, 'AVENUE 232'],
   ] as const)
     stage.notice(s, lat, text, 6, 1, STREET, 4)
-  // Two walls that were painted long ago.
+}
+
+/** Two walls that were painted long ago. Large pictures need the first pick. */
+export function walls(stage: Stage) {
   const wall = lot(stage, 48.2, -17.4)
   stage.signs.picture(
     'mural',
