@@ -805,6 +805,7 @@ function decks(
           bag.kind = kind
           beam(bag, a, b, lat, lat, -0.42, 0.02, 0.24, edge)
         })
+        if (d.rail && own?.rail === false) continue
         if (d.rail) {
           near.kind = KIND.plain
           beam(near, a, b, lat, lat, 0.7, 0.85, 0.14, CREAM)

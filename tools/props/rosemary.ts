@@ -1,12 +1,16 @@
+import type { Bag } from '../../packages/view/gp/mesh'
 import type { GpHazardPose } from '../../packages/gp/types'
 import { actor, type Role } from '../../packages/view/gp/cast'
 import type { Frame } from '../../packages/view/gp/theme'
 import { PARK, SHOW } from '../../packages/view/gp/themes/rosemary/cast-park'
 import { HOME } from '../../packages/view/gp/themes/rosemary/cast-home'
 import { TOWN } from '../../packages/view/gp/themes/rosemary/cast-town'
+import { WILD } from '../../packages/view/gp/themes/rosemary/cast-wild'
+import * as wild from '../../packages/view/gp/themes/rosemary/jungle'
+import type { Model } from '../../packages/view/gp/stamps'
 import type { Props } from '../gp-props'
 
-const ROLES: Record<string, Role> = { ...HOME, ...TOWN, ...PARK }
+const ROLES: Record<string, Role> = { ...HOME, ...TOWN, ...PARK, ...WILD }
 
 /** Every hazard on its own, in the middle of what it does. */
 const cast = Object.fromEntries(
@@ -55,4 +59,14 @@ const stands = Object.fromEntries(
   ]),
 )
 
-export const PROPS: Props = { ...cast, ...stands }
+/** Plants of the little world, one metre tall here. */
+const grown = Object.fromEntries(
+  Object.entries({ ...wild, blade: wild.BLADES[1] })
+    .filter(([, m]) => !!(m as Model).draw)
+    .map(([name, m]) => [
+      name.toLowerCase(),
+      (b: Bag, far: boolean) => (m as Model).draw(b, far ? 2 : 0),
+    ]),
+)
+
+export const PROPS: Props = { ...cast, ...stands, ...grown }

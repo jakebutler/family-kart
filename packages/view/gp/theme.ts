@@ -269,6 +269,8 @@ export type Theme = {
         kind?: number
         /** No posts below it. */
         bare?: boolean
+        /** False: the theme draws a railing of its own. */
+        rail?: false
       }
     | undefined
   /** Draws a solid island. Return false for the usual boulder. */

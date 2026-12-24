@@ -1,11 +1,15 @@
 import type { Theme } from '../../theme'
-import { Bag } from '../../mesh'
-import { castRoles } from '../../cast'
+import { Bag, KIND } from '../../mesh'
+import { castSteps } from '../../cast'
 import { HOME } from './cast-home'
 import { fixtures, looseBall, PARK } from './cast-park'
 import { TOWN } from './cast-town'
 import { WILD } from './cast-wild'
+import { creek, rapids } from './creek'
+import { drain, drainLook } from './drain'
+import { lawn, pot } from './lawn'
 import { park } from './park'
+import { poolWater, yard } from './yard'
 import { row } from './row'
 import { ground, land, look, rail, verge } from './ground'
 import { LAP, R, ROOMS } from './layout'
@@ -35,10 +39,29 @@ export const rosemary: Theme = {
   ],
   clearings: [],
   plant() {},
-  build: [room, row, park],
-  cast(stage, phone) {
+  build: [room, row, park, drain, creek, lawn, yard],
+  mag: (ride) => (ride.pipe ? drainLook() : undefined),
+  deck: (d) =>
+    d.s0 === R.branch[0]
+      ? {
+          tones: ['#8d6d50', '#866649', '#947456', '#7f6146'],
+          edge: '#6f543e',
+          kind: KIND.wood,
+          bare: true,
+          rail: false,
+        }
+      : undefined,
+  block: pot,
+  water: {
+    front(sheet, stage) {
+      rapids(sheet, stage)
+      poolWater(sheet)
+    },
+  },
+  *cast(stage, phone) {
     const stands = fixtures(stage, phone)
-    return castRoles(
+    yield 'goals'
+    return yield* castSteps(
       stage.track,
       phone,
       { ...HOME, ...TOWN, ...PARK, ...WILD },
