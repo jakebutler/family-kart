@@ -30,9 +30,11 @@ function band(
       const f = onMag(track, s, lat, up)
       return [f.x, f.y, f.z] as const
     }
-    const p = stage.sample(s)
-    const q = stage.sample(s + 2)
-    const u = (s % 2) / 2
+    // On the chord between two samples, as the road is drawn.
+    const seam = Math.floor(s / 2 + 1e-6) * 2
+    const p = stage.sample(seam)
+    const q = stage.sample(seam + 2)
+    const u = (s - seam) / 2
     const on = (k: 'x' | 'y' | 'z', n: 'nx' | 'ny' | 'nz') =>
       (p[k] - p[n] * lat) * (1 - u) + (q[k] - q[n] * lat) * u
     return [on('x', 'nx'), on('y', 'ny') + up, on('z', 'nz')] as const

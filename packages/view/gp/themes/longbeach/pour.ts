@@ -39,6 +39,7 @@ export function pour(
     size = 1,
     pose,
     metal,
+    stuff = KIND.chrome,
   }: {
     x?: number
     y?: number
@@ -48,6 +49,8 @@ export function pour(
     pose?: (o: T.Object3D) => void
     /** Cast in one piece: a statue. Its markings are only hinted at. */
     metal?: string
+    /** What the statue is made of, if not of metal. */
+    stuff?: number
   } = {},
 ) {
   const o = withDetail(far ? 4 : 2, make)
@@ -74,14 +77,14 @@ export function pour(
       v.fromBufferAttribute(at, i).applyMatrix4(m)
       n.fromBufferAttribute(nor, i).applyMatrix3(m3).normalize()
       c.setRGB(a.getX(i), a.getY(i), a.getZ(i))
-      const stuff = surf.getX(i)
-      bag.kind = LIKE[stuff] ?? KIND.plain
-      bag.glow = stuff === MAT.glow ? 0.9 : 0
-      if (stuff === MAT.eye) c.set('#1a1210')
+      const made = surf.getX(i)
+      bag.kind = LIKE[made] ?? KIND.plain
+      bag.glow = made === MAT.glow ? 0.9 : 0
+      if (made === MAT.eye) c.set('#1a1210')
       if (metal) {
         const light = 0.62 + 0.5 * (c.r * 0.3 + c.g * 0.6 + c.b * 0.1)
         c.set(metal).multiplyScalar(light)
-        bag.kind = KIND.chrome
+        bag.kind = stuff
         bag.glow = 0
       }
       bag.put(v.x, v.y, v.z, n.x, n.y, n.z, 0, c)

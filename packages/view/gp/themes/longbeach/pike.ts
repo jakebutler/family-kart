@@ -43,8 +43,8 @@ const LONG = DRAIN - LANES
 export const PIER = { y: 3.9, x0: -262, x1: -42, n0: -178, n1: -112 }
 /** The glass with the score stands where the road turns away. */
 export const GLASS = { x: 16, n: -138, w: 38, h: 20, y: 12.6 }
-/** Middle of the big wheel. It turns its face to the table. */
-export const WHEEL = { x: -150, n: -190, y: 33, r: 25, face: 24 }
+/** Middle of the big wheel. It turns its face to those who come down. */
+export const WHEEL = { x: -150, n: -192, y: 33, r: 25, face: 308 }
 
 const p = {} as GpSample
 
@@ -691,7 +691,7 @@ function* shooter(stage: Stage) {
         ],
         -0.45,
         0.45,
-        '#e2304f',
+        '#2a2278',
       )
     }
     b.kind = MAT.plain
@@ -1138,7 +1138,7 @@ function* wheelStand(stage: Stage) {
 }
 
 /** A booth with a striped roof. The front looks to +z. */
-function booth(b: Bag, far: boolean, seed: number) {
+export function booth(b: Bag, far: boolean, seed: number) {
   const c = some([CORAL, TURQ, '#e2304f', '#8a5fd6', '#2f7fd0'], seed)
   b.kind = MAT.gloss
   b.box('#fff4dc', 0, 1.7, -1.4, 5, 3.4, 0.2)

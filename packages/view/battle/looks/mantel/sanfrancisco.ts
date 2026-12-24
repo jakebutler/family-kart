@@ -551,7 +551,16 @@ function pagoda(b: Bag, far: boolean, blk: Block) {
             Math.sin(a) * q,
           ]
         },
-        '#b83028',
+        // Rafters, and a gilded edge.
+        (p, v) =>
+          v < 0.5
+            ? Math.floor(p * n) % 2
+              ? '#d8463a'
+              : '#8f241f'
+            : Math.floor(p * n) % 4
+              ? '#2f8a78'
+              : GOLD,
+        { cells: true },
       )
     })
     // Paper windows, lit all the way round.
@@ -716,6 +725,30 @@ function paperLantern(
   })
 }
 
+/** A wall of small tiles: waves with foam, and a light in the sky. */
+function mosaic(x: number, y: number, q: number) {
+  const seed = hash(Math.round(x * 9) * 13 + Math.round(y * 9) * 31 + q)
+  const by = (seed - 0.5) * 0.24
+  const swell = 0.52 + 0.14 * Math.sin(x * 1.9 + q) + 0.05 * Math.sin(x * 5)
+  if (y < swell) {
+    const band = (swell - y) * 7 + 0.5 * Math.sin(x * 3.1 + y * 6)
+    return tone(
+      band < 0.8
+        ? '#f4fbff'
+        : ['#1d9bb0', '#1f6fb5', '#2fc0b4', '#174f94'][Math.floor(band) % 4],
+      by,
+    )
+  }
+  for (const s of [-1, 1]) {
+    const d = Math.hypot(x - s * 1.9, y - 0.86)
+    if (d < 0.24) return tone(s > 0 ? '#ffc93a' : '#eef2ff', by)
+    if (d < 0.34) return tone(s > 0 ? '#e8542c' : '#8f9ff0', by)
+    if (d < 0.6 && Math.sin(Math.atan2(y - 0.86, x - s * 1.9) * 12) > 0)
+      return tone(s > 0 ? '#ff9a3c' : '#5a63c8', by)
+  }
+  return tone(seed > 0.93 ? '#ffe9a0' : '#3a2f86', by)
+}
+
 /** Everything of San Francisco that karts can touch. */
 export const SANFRANCISCO: Record<
   string,
@@ -861,12 +894,33 @@ export const SANFRANCISCO: Record<
       return
     }
     crag(b, far, blk, {
-      side: (u, v) =>
-        (Math.floor(v * 7) + Math.floor(u * 40)) % 2 ? '#d9a27a' : '#e6b48c',
-      kind: KIND.brick,
+      side: '#efe6d6',
       rough: 0.01,
       soft: 0.12,
       over: 0.16,
+    })
+    // Like the tiled steps on the hill: the sea, a moon and a sun in mosaic.
+    at(b, blk, 0)
+    as(b, KIND.gloss, () => {
+      const high = blk.y1 - 0.32
+      for (let q = 0; q < 4; q++) {
+        const long = q % 2 ? blk.hz : blk.hx
+        const out = (q % 2 ? blk.hx : blk.hz) + 0.015
+        const turn = (q * PI) / 2
+        const [c, n] = [Math.cos(turn), Math.sin(turn)]
+        const w = 2 * long - 0.4
+        skin(
+          b,
+          Math.round(w / (far ? 0.5 : 0.11)),
+          Math.round(high / (far ? 0.4 : 0.11)),
+          (u, v) => {
+            const x = (u - 0.5) * w
+            return [x * c + out * n, 0.06 + v * high, out * c - x * n]
+          },
+          (u, v) => mosaic((u - 0.5) * w, v * high, q),
+          { cells: true },
+        )
+      }
     })
     if (far) return
     // Clipped trees in pots along its top would be in the way: a hedge will do.
