@@ -18,9 +18,9 @@ import { MAT } from '../../../cast/mats'
 import { withDetail } from '../../../geometry'
 import {
   type Actor,
-  actor,
+  actorSteps,
   type Cast,
-  castRoles,
+  castSteps,
   part,
   type Role,
 } from '../../cast'
@@ -527,22 +527,26 @@ export const roles: Record<string, Role> = {
 
 type Mover = Actor & { play(o: T.Object3D, f: Frame): void }
 
-const mover = (
+/** Models take a while to knead, so there is a pause after each. */
+function* mover(
   phone: boolean,
   radius: number,
   make: (far: boolean) => T.Object3D,
   play: Mover['play'],
   reach?: number,
-): Mover => ({
-  ...actor(make as (far: boolean) => T.Group, phone, radius),
-  reach,
-  play,
-})
+): Steps<Mover> {
+  const model = make as (far: boolean) => T.Group
+  return {
+    ...(yield* actorSteps(model, phone, radius, make.name || 'mover')),
+    reach,
+    play,
+  }
+}
 
 const TRAIN = ['#e2413a', '#2fc4bd', '#ffb21f', '#8a5fd6', '#ff6fa0']
 
 /** The train on the other track, and everybody on it. */
-function train(track: GpTrack, phone: boolean): Mover[] {
+function train(track: GpTrack, phone: boolean): Steps<Mover>[] {
   const twin = twinOf(track)
   const f0 = blankFrame()
   return TRAIN.map((tone, i) =>
@@ -565,7 +569,7 @@ function train(track: GpTrack, phone: boolean): Mover[] {
 }
 
 /** Her head, painted and lit, with the first drop of the coaster through it. */
-function yawn(track: GpTrack, phone: boolean): Mover[] {
+function yawn(track: GpTrack, phone: boolean): Steps<Mover>[] {
   const deep = 0.3 * YAWN_SIZE
   const paws = [-1, 1].map((s) =>
     mover(phone, 22, jojoReach, (o, f) => {
@@ -598,7 +602,7 @@ function yawn(track: GpTrack, phone: boolean): Mover[] {
  * waves. She waits near its mouth, goes along a little ahead, and stays behind
  * where it runs out.
  */
-function companion(track: GpTrack, phone: boolean): Mover[] {
+function companion(track: GpTrack, phone: boolean): Steps<Mover>[] {
   const [home, last] = [PIPE0 + 44, PIPE1 - 30]
   let s = home
   let lat = 12
@@ -629,10 +633,10 @@ function companion(track: GpTrack, phone: boolean): Mover[] {
 }
 
 /** Hides the outside of the wave from those inside: see `veil`. */
-function mask(track: GpTrack): Mover[] {
+function* mask(track: GpTrack): Steps<Mover> {
   const m = track.samples[floor((PIPE0 + PIPE1) / 4)]
   const mid: [number, number, number] = [m.x, m.y, m.z]
-  const it = mover(
+  const it = yield* mover(
     true,
     170,
     () => joint(null, 0, 0, 0, (b) => veil(track, b, mid)),
@@ -650,10 +654,10 @@ function mask(track: GpTrack): Mover[] {
   // It is no thing, so it throws no shadow.
   const show = rig.show.bind(rig)
   rig.show = (level) => show(level, false)
-  return [it]
+  return it
 }
 
-function surfers(track: GpTrack, phone: boolean): Mover[] {
+function surfers(track: GpTrack, phone: boolean): Steps<Mover>[] {
   return SURFERS.map((look, i) => {
     const body = (): T.Object3D => {
       const root = limb(null, 0, 0, 0, (c) => {
@@ -717,7 +721,7 @@ function surfers(track: GpTrack, phone: boolean): Mover[] {
 }
 
 /** P, I, K and E on the bridge, and the lamps in the floor of the table. */
-function lights(stage: Stage, phone: boolean): Mover[] {
+function lights(stage: Stage, phone: boolean): Steps<Mover>[] {
   const { track } = stage
   const q = sampleAt(track, LANES - 3, {} as GpSample)
   const tones = ['#ff4f8f', '#ffb53a', '#37d8ee', '#8cf05a']
@@ -797,7 +801,7 @@ function lights(stage: Stage, phone: boolean): Mover[] {
 }
 
 /** The plunger's coil round the way in: it is drawn back, and let go. */
-function shot(track: GpTrack, phone: boolean): Mover {
+function shot(track: GpTrack, phone: boolean): Steps<Mover> {
   return mover(
     phone,
     22,
@@ -817,7 +821,7 @@ function shot(track: GpTrack, phone: boolean): Mover {
 }
 
 /** Seven wheels with digits, which turn to the score. */
-function counter(phone: boolean): Mover {
+function counter(phone: boolean): Steps<Mover> {
   const seen = [0, 0, 0, 0, 0, 0, 0]
   return mover(phone, 12, reels, (o, f) => {
     o.position.set(GLASS.x + 3.9, 10.15, -GLASS.n)
@@ -836,7 +840,7 @@ function counter(phone: boolean): Mover {
   })
 }
 
-function wheel(phone: boolean): Mover {
+function wheel(phone: boolean): Steps<Mover> {
   return mover(phone, 34, ferris, (o, f) => {
     o.position.set(WHEEL.x, WHEEL.y, -WHEEL.n)
     o.rotation.set(0, -((WHEEL.face + 180) * Math.PI) / 180, 0)
@@ -853,7 +857,7 @@ function wheel(phone: boolean): Mover {
   })
 }
 
-function row(track: GpTrack, phone: boolean): Mover[] {
+function row(track: GpTrack, phone: boolean): Steps<Mover>[] {
   const y = (x: number, n: number) => {
     let best = track.samples[0]
     let d = Infinity
@@ -896,21 +900,20 @@ function row(track: GpTrack, phone: boolean): Mover[] {
 export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   const { track } = stage
   const movers: Mover[] = []
-  for (const make of [
-    () => train(track, phone),
-    () => yawn(track, phone),
-    () => surfers(track, phone),
-    () => companion(track, phone),
-    () => mask(track),
-    () => lights(stage, phone),
-    () => [shot(track, phone), counter(phone)],
-    () => [wheel(phone)],
-    () => row(track, phone),
-  ]) {
-    movers.push(...make())
-    yield 'movers'
-  }
-  return castRoles(track, phone, roles, {
+  for (const late of [
+    ...train(track, phone),
+    ...yawn(track, phone),
+    ...surfers(track, phone),
+    ...companion(track, phone),
+    mask(track),
+    ...lights(stage, phone),
+    shot(track, phone),
+    counter(phone),
+    wheel(phone),
+    ...row(track, phone),
+  ])
+    movers.push(yield* late)
+  return yield* castSteps(track, phone, roles, {
     actors: movers,
     play(f) {
       for (const m of movers) {

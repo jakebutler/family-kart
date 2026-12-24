@@ -952,12 +952,14 @@ function* pier(stage: Stage) {
         )
         b.kind = MAT.plain
         const next = Math.min(x + 22, x1 - 4)
+        b.crisp = true
         stringLights(b, [x, y + 7, -n], [next, y + 7, -n], {
           sag: 1.5,
           n: far ? 7 : 16,
           colors: ['#ffe3a0', '#ffc36a', '#fff1cf'],
           size: far ? 0.4 : 0.26,
         })
+        b.crisp = false
         if (!far)
           bunting(b, [x, y + 6.6, -n], [next, y + 6.6, -n], {
             sag: 1.9,

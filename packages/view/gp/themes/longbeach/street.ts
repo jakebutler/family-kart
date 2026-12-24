@@ -1107,9 +1107,11 @@ function* pavement(stage: Stage) {
         stage.lamp(at, '#ffc877', 13, 1, 4.8)
       } else {
         const tall = 9.5 + hash(i) * 4
-        stage.stand({ ...at, x: at.x + side * 0.7 }, (b, far) =>
-          palm(b, far, tall, i * 2 + side + 3, 1, true),
-        )
+        stage.stand({ ...at, x: at.x + side * 0.7 }, (b, far) => {
+          b.crisp = true
+          palm(b, far, tall, i * 2 + side + 3, 1, true)
+          b.crisp = false
+        })
         stage.land.cast(at.x, at.z, 2.4, 6, 0.3)
       }
     }

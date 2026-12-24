@@ -3,6 +3,7 @@ import { sampleAt } from '../../../../gp/track'
 import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
 import { onMag } from '../../mag'
+import type { Model } from '../../stamps'
 import { type Bag, clamp, ease, hash, ink, noise2 } from '../../mesh'
 import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
@@ -273,21 +274,53 @@ function secret(stage: Stage) {
 }
 
 const FOAM = ['#f4fbfd', '#e3f3f8', '#ffffff', '#d3eaf2']
+/** Four heaps of foam. Hundreds of them stand along the wave. */
+const HEAPS = [0, 1, 2, 3].map((seed): Model => ({
+  key: `foam ${seed}`,
+  size: 1.2,
+  hues: ['#ffffff'],
+  reach: [16, 45, 130, Infinity],
+  draw(b, level) {
+    b.kind = MAT.foam
+    b.slot = 1
+    const [n, fine] = [
+      [7, 1],
+      [6, 1],
+      [4, 0],
+      [1, 1],
+    ][level]
+    b.crisp = level > 0
+    b.lump('#ffffff', 0, 0, 0, 0.86, 0.8, 0.86, seed, fine)
+    // Bubbles on bubbles, or it would be a snowball.
+    for (let i = 1; i < n; i++) {
+      const a = i * 2.4 + seed
+      const up = 0.1 + hash(i + seed * 7) * 0.6
+      const out = 0.62 - up * 0.3
+      const k = 0.3 + hash(i * 3 + seed) * 0.22
+      const [x, z] = [Math.cos(a) * out, Math.sin(a) * out]
+      b.lump('#ffffff', x, up, z, k, k * 0.9, k, i + seed, Math.min(fine, 1))
+    }
+    b.crisp = false
+    b.kind = MAT.plain
+  },
+}))
 
 /** Heaps of foam: along the crest, where the lip lands, and at both ends. */
 function* froth(stage: Stage) {
   const { track } = stage
-  const heap = (s: number, p: P3, r: number, seed: number) => {
-    const c = FOAM[seed % 4]
-    stage.plot.at(Math.min(PIPE1 - 1, s)).forEach((b, far) => {
-      b.kind = MAT.foam
-      const [w, h] = [
-        r * (0.9 + hash(seed) * 0.5),
-        r * (0.62 + hash(seed * 3) * 0.3),
-      ]
-      b.lump(c, ...p, w, h, r, seed, far ? 1 : 2)
-      b.kind = MAT.plain
-    })
+  const heap = (s: number, [x, y, z]: P3, r: number, seed: number) => {
+    const w = r * (0.9 + hash(seed) * 0.5)
+    const h = r * (0.62 + hash(seed * 3) * 0.3)
+    const at = {
+      x,
+      y,
+      z,
+      turn: seed * 1.9,
+      size: [w, h, r] as const,
+      hues: [FOAM[seed % 4]],
+    }
+    for (const b of stage.plot.at(Math.min(PIPE1 - 1, s)))
+      b.stamp(HEAPS[seed % 4], at)
   }
   const on = (s: number, turn: number, up: number): P3 => {
     const p = stage.sample(s)
@@ -369,6 +402,7 @@ function kelp(stage: Stage, b: Bag, s: number, lat: number, seed: number) {
   const c = ink('#8f7a24')
   const leaf = ['#a08a2a', '#7d6d1e', '#b59b38']
   b.kind = MAT.gloss
+  b.crisp = true
   for (let j = 0; j < 3; j++) {
     let old: P3 | null = null
     for (let i = 0; i <= 14; i++) {
@@ -390,10 +424,12 @@ function kelp(stage: Stage, b: Bag, s: number, lat: number, seed: number) {
           0.16,
           0.24 + Math.abs(f.fz) * 0.7,
           i + seed,
+          1,
         )
       old = p
     }
   }
+  b.crisp = false
   b.kind = MAT.plain
 }
 

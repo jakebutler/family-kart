@@ -76,6 +76,7 @@ function wound(b: Bag, far: boolean, tall: number, seed: number) {
   }
   b.kind = MAT.plain
   b.glow = 1
+  b.crisp = true
   for (let i = 0; i < n; i++) {
     const u = i / n
     const a = i * 0.9
@@ -93,6 +94,7 @@ function wound(b: Bag, far: boolean, tall: number, seed: number) {
       5,
     )
   }
+  b.crisp = false
   b.glow = 0
 }
 
