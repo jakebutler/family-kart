@@ -216,9 +216,7 @@ uniform float uBrakes, uBeams;
 #ifdef CRYSTAL
 uniform vec4 uAsk;
 #endif
-#ifdef GHOST
 uniform float uFade;
-#endif
 /** Roughness that also covers bumps too small to see, or they would flash. */
 float steadied(float rough, vec3 n) {
   vec3 x = dFdx(n), y = dFdy(n);
@@ -377,6 +375,14 @@ float reliefAt(vec3 p, vec2 q) {
 void main() {
   #include <clipping_planes_fragment>
   #include <logdepthbuf_fragment>
+#ifndef GHOST
+  // A rival right before the lens thins out, in a fine grid.
+  if (uFade < 0.99) {
+    vec2 grid = mod(floor(gl_FragCoord.xy), 4.0);
+    float sieve = fract(dot(grid, vec2(0.25, 0.4375)) + 0.5 * mod(grid.x + grid.y, 2.0)) * 0.96 + 0.02;
+    if (uFade < sieve) discard;
+  }
+#endif
   vec4 diffuseColor = vec4(diffuse, opacity);
   vec3 normal = normalize(vBend);
   vec3 sleek = normal;
