@@ -2532,10 +2532,12 @@ function frame(now: number) {
           color: colors[k.seat],
           face: portrait(k.seat),
           extra: race.battle
-            ? balloonRow(
-                race.battle.drivers[k.seat].balloons,
-                balloonColors(race)[k.seat],
-              ) || 'Out'
+            ? race.battle.drivers[k.seat].balloons
+              ? balloonRow(
+                  race.battle.drivers[k.seat].balloons,
+                  balloonColors(race)[k.seat],
+                )
+              : 'Out'
             : undefined,
         }),
       ),
