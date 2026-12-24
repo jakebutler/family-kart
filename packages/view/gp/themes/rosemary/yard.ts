@@ -1,6 +1,6 @@
 // Cannonball! The back yard with its pool, the house, and the way in that is
 // meant for one person a year.
-import { pick, sampleAt } from '../../course'
+import { pick, put, sampleAt } from '../../course'
 import { PLANTS } from '../../foliage'
 import { type Bag, ease, hash, ink, KIND, noise2 } from '../../mesh'
 import { figure, person } from '../../people'
@@ -8,7 +8,7 @@ import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { car, stringLights, umbrella } from '../../town'
 import { FLOW, type Sheet } from '../../water'
-import { face, halo, prop, runner, trinket } from './draw'
+import { face, halo, patch, prop, runner, trinket } from './draw'
 import { R } from './layout'
 import { crooked, glazing } from './models'
 import {
@@ -972,8 +972,8 @@ function front(stage: Stage) {
   ])
     put(1310, x, z, x, (b, far) => rosemary(b, far, 5, x), s)
   for (const [x, z] of [
-    [-45, 95],
-    [-42.6, 97],
+    [-43.4, 89.6],
+    [-41, 91.6],
   ])
     put(1290, x, z, 2, (b, far) => flamingo(b, far), 1.3)
   // Presents that did not fit under the tree.
@@ -1305,6 +1305,362 @@ function lid(stage: Stage) {
   }
 }
 
+/** Draws on the road: +x to the right of whoever comes, +y the way they go. */
+function chalk(
+  stage: Stage,
+  s: number,
+  lat: number,
+  draw: (b: Bag) => void,
+  turn = 0,
+) {
+  const [b] = stage.plot.at(s)
+  const o = { x: 0, y: 0, z: 0 }
+  const [c, d] = [cos(turn), sin(turn)]
+  b.home()
+  b.kind = KIND.plain
+  const from = b.pos.length
+  draw(b)
+  b.rework(from, (v) => {
+    const [x, y] = [v.x * c - v.y * d, v.x * d + v.y * c]
+    put(sampleAt(stage.track, s + y), lat + x, 0.03 + v.z * 0.06, o)
+    v.set(o.x, o.y, o.z)
+  })
+  b.kind = KIND.plain
+}
+
+/** The drive: slabs of concrete, and an afternoon with a bucket of chalk. */
+function drive(stage: Stage) {
+  const [A, Z] = [1264, 1330]
+  for (let s = A; s < Z; s += 6)
+    patch(stage, s, s + 0.14, -10, 10, '#9d9a92', { lift: 0.02 })
+  patch(stage, A, Z, -0.07, 0.07, '#9d9a92', { lift: 0.02 })
+  // Oil, from a car that Jed is going to fix.
+  for (const [s, lat, r] of [
+    [1273, 5.2, 1.5],
+    [1275.2, 4.1, 0.6],
+    [1318, -5, 1.2],
+  ])
+    chalk(stage, s, lat, (b) => {
+      const n = 22
+      const mid = b.vert(0, 0, 0, ink('#7d7a75'))
+      const rim = Array.from({ length: n }, (_, k) => {
+        const a = (k / n) * PI * 2
+        const q = r * (0.8 + 0.3 * noise2(cos(a) * 1.4 + s, sin(a) * 1.4))
+        return b.vert(cos(a) * q, sin(a) * q, 0, ink('#b0ada5'))
+      })
+      rim.forEach((v, k) => b.tri(mid, v, rim[(k + 1) % n]))
+    })
+  const write = (
+    s: number,
+    lat: number,
+    text: string,
+    size: number,
+    color: string,
+    turn = 0,
+  ) =>
+    chalk(
+      stage,
+      s,
+      lat,
+      (b) => words(b, text, 0, 0, 0, size, color, 0.05),
+      turn,
+    )
+  const [pink, blue, lemon, mint] = ['#ff8fc0', '#74b8ff', '#ffe27a', '#8fdca0']
+  write(1269, -4.6, 'EVERLYN', 2.2, pink, 0.06)
+  write(1272.4, -4.4, 'WAS HERE', 1.6, '#ffffff', 0.04)
+  write(1277, 4.6, 'ELIZA TOO', 1.8, blue, -0.05)
+  write(1289, -3, 'SANTA', 3, lemon, 0.03)
+  write(1293.4, -3, 'THIS WAY', 2.2, '#ffffff', 0.03)
+  write(1309, 4.4, 'EMERSON', 2, mint, -0.08)
+  write(1312.4, 4.6, 'NO. 1', 1.8, '#ffffff', -0.05)
+  // Arrows, hearts, a sun and a snowman.
+  const stroke = (b: Bag, c: string, path: [number, number][], w = 0.2) => {
+    for (let i = 0; i + 1 < path.length; i++) {
+      const [[x, y], [q, r]] = [path[i], path[i + 1]]
+      const long = Math.hypot(q - x, r - y) || 1
+      const [dx, dy] = [((q - x) / long) * w, ((r - y) / long) * w]
+      const v = [
+        [x - dy - dx, y + dx - dy],
+        [x + dy - dx, y - dx - dy],
+        [q - dy + dx, r + dx + dy],
+        [q + dy + dx, r - dx + dy],
+      ].map(([a, e]) => b.vert(a, e, 0, ink(c)))
+      b.sheet(v[0], v[1], v[3])
+      b.sheet(v[0], v[3], v[2])
+    }
+  }
+  const round = (x: number, y: number, r: number, n = 26) =>
+    Array.from({ length: n + 1 }, (_, k): [number, number] => {
+      const a = (k / n) * PI * 2
+      return [x + cos(a) * r, y + sin(a) * r]
+    })
+  for (const [s, lat] of [
+    [1297.6, -3.4],
+    [1301.6, -3.6],
+  ])
+    chalk(stage, s, lat, (b) =>
+      stroke(
+        b,
+        lemon,
+        [
+          [-1.6, 0],
+          [0, 1.8],
+          [1.6, 0],
+        ],
+        0.26,
+      ),
+    )
+  chalk(stage, 1284.6, 5, (b) => {
+    stroke(b, '#ffffff', round(0, 0, 1.5))
+    stroke(b, '#ffffff', round(0, 2.5, 1.05))
+    stroke(b, '#ffffff', round(0, 4.2, 0.72))
+    stroke(b, '#ff9a3c', [
+      [0, 4.2],
+      [0.9, 4.1],
+    ])
+    for (const x of [-0.26, 0.26]) stroke(b, INK, round(x, 4.4, 0.07, 6), 0.06)
+    stroke(b, pink, [
+      [-0.9, 3.4],
+      [0.9, 3.4],
+      [1.2, 2.6],
+    ])
+  })
+  for (const [s, lat, c] of [
+    [1268.4, 6.4, lemon],
+    [1305, 7.4, lemon],
+  ] as const)
+    chalk(stage, s, lat, (b) => {
+      stroke(b, c, round(0, 0, 1))
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * PI * 2
+        stroke(
+          b,
+          '#ffb05a',
+          [
+            [cos(a) * 1.4, sin(a) * 1.4],
+            [cos(a) * 2.1, sin(a) * 2.1],
+          ],
+          0.12,
+        )
+      }
+    })
+  for (const [s, lat, c, r] of [
+    [1280.4, -6.6, pink, 1],
+    [1315, -1.8, '#ff6b7a', 1.3],
+    [1321, 5.8, pink, 0.9],
+  ] as const)
+    chalk(stage, s, lat, (b) =>
+      stroke(
+        b,
+        c,
+        Array.from({ length: 27 }, (_, k): [number, number] => {
+          const a = (k / 26) * PI * 2
+          return [
+            r * sin(a) ** 3,
+            r *
+              (0.8 * cos(a) -
+                0.32 * cos(2 * a) -
+                0.12 * cos(3 * a) -
+                0.05 * cos(4 * a)),
+          ]
+        }),
+        0.15,
+      ),
+    )
+}
+
+/** Something full of air, tied down with string. Its front is +z. */
+function snowman(b: Bag, far: boolean) {
+  const n = far ? 12 : 34
+  b.kind = KIND.rubber
+  b.sway = 0.05
+  ball(b, '#fbfdff', 0, 1.7, 0, 2, 1.8, n, n >> 1)
+  ball(b, '#f4f8fd', 0, 4.4, 0, 1.55, 1.45, n, n >> 1)
+  ball(b, '#fbfdff', 0, 6.7, 0, 1.2, 1.15, n, n >> 1)
+  // A scarf, with ends that flap.
+  lathe(
+    b,
+    RED,
+    0,
+    5.35,
+    0,
+    [
+      [0.9, 0],
+      [1.32, 0.16],
+      [1.34, 0.42],
+      [0.95, 0.6],
+    ],
+    n,
+  )
+  b.box(RED, 0.8, 4.6, 1.3, 0.6, 1.7, 0.22, { z: 0.16, x: -0.14 })
+  b.tube('#ff8a2e', 0, 6.7, 1.05, 0.26, 0.1, 6.6, 2.4, 0.02, far ? 6 : 16)
+  b.kind = KIND.gloss
+  for (const s of [-1, 1]) ball(b, INK, s * 0.42, 7.05, 0.98, 0.16, 0.19, 12, 8)
+  for (let k = 0; k < 6; k++) {
+    const a = -0.9 + (k / 5) * 1.8
+    ball(b, INK, sin(a) * 0.6, 6.42 - cos(a) * 0.18, 1.08, 0.08, 0.08, 8, 5)
+  }
+  for (const y of [3.7, 4.5]) ball(b, INK, 0, y, 1.5, 0.17, 0.17, 10, 6)
+  b.kind = KIND.rubber
+  for (const s of [-1, 1]) {
+    b.tube(
+      '#eaf1fa',
+      s * 1.3,
+      4.8,
+      0,
+      0.42,
+      s * 2.7,
+      5.9 + s * 0.4,
+      0.3,
+      0.34,
+      far ? 7 : 16,
+    )
+    ball(b, '#3aa35c', s * 2.8, 6 + s * 0.4, 0.32, 0.5, 0.5, far ? 7 : 16, 9)
+  }
+  // The hat, which leaks.
+  b.tube(INK, 0, 7.55, 0, 1.6, 0.04, 7.7, 0, 1.6, n)
+  b.tube(INK, 0.04, 7.7, 0, 1.02, 0.3, 9.1, -0.1, 1.12, n)
+  b.tube(RED, 0.05, 7.72, 0, 1.06, 0.1, 8.05, 0, 1.07, n, false)
+  b.sway = 0
+  b.kind = KIND.plain
+  if (far) return
+  for (const [x, z] of [
+    [-3.4, 1.6],
+    [3.4, 1.6],
+    [0, -3.6],
+  ])
+    b.tube('#dfe5ea', x, 0, z, 0.03, x * 0.4, 4.4, z * 0.4, 0.03, 4)
+}
+
+function penguin(b: Bag, far: boolean, scarf: string) {
+  const n = far ? 12 : 32
+  b.kind = KIND.rubber
+  b.sway = 0.05
+  ball(b, '#26304a', 0, 2.1, 0, 1.55, 2, n, n >> 1)
+  ball(b, '#ffffff', 0, 1.95, 0.42, 1.24, 1.68, n, n >> 1)
+  ball(b, '#26304a', 0, 4.4, 0, 1.12, 1.05, n, n >> 1)
+  for (const s of [-1, 1]) {
+    ball(b, '#ffffff', s * 0.38, 4.35, 0.6, 0.52, 0.6, n, n >> 1)
+    ball(b, '#ff9a2e', s * 0.7, 0.2, 0.9, 0.62, 0.24, far ? 7 : 18, 8)
+    b.tube(
+      '#26304a',
+      s * 1.3,
+      3,
+      0,
+      0.42,
+      s * 2.2,
+      1.7,
+      0.2,
+      0.14,
+      far ? 6 : 14,
+    )
+  }
+  b.tube('#ff9a2e', 0, 4.2, 0.9, 0.3, 0, 4.08, 1.75, 0.04, far ? 6 : 14)
+  b.kind = KIND.gloss
+  for (const s of [-1, 1]) ball(b, INK, s * 0.36, 4.55, 1.1, 0.14, 0.17, 12, 8)
+  b.kind = KIND.rubber
+  lathe(
+    b,
+    scarf,
+    0,
+    3.35,
+    0,
+    [
+      [0.8, 0],
+      [1.24, 0.14],
+      [1.24, 0.38],
+      [0.86, 0.5],
+    ],
+    n,
+  )
+  // A hat for the season.
+  b.tube(RED, 0, 5.1, 0, 0.95, 0.35, 6.1, -0.1, 0.42, n)
+  b.tube(RED, 0.35, 6.1, -0.1, 0.42, 1, 6.2, -0.1, 0.12, n)
+  lathe(
+    b,
+    '#ffffff',
+    0,
+    4.95,
+    0,
+    [
+      [0.8, 0],
+      [1.12, 0.12],
+      [1.12, 0.34],
+      [0.8, 0.44],
+    ],
+    n,
+  )
+  ball(b, '#ffffff', 1.12, 6.15, -0.1, 0.27, 0.27, 12, 8)
+  b.sway = 0
+  b.kind = KIND.plain
+}
+
+/** The neighbours across the drive. One of them has given up. */
+function neighbours(stage: Stage) {
+  const round = (
+    turn: number,
+    r: number,
+    yaw: number,
+    draw: (b: Bag, far: boolean) => void,
+    scale = 1,
+  ) => {
+    const a = turn * PI
+    const [x, z] = [-32 + cos(a) * r, 74 + sin(a) * r]
+    const s = 1262 + (1 - turn) * 100
+    prop(
+      stage,
+      s,
+      x,
+      stage.land.height(x, z) - 0.08,
+      z,
+      Math.atan2(cos(a), -sin(a)) + yaw,
+      draw,
+      scale,
+    )
+  }
+  round(
+    0.66,
+    66,
+    -0.25,
+    (b, far) => villa(b, far, { wall: '#d9c6a2', door: '#7a4a2c', lit: 0 }),
+    1.2,
+  )
+  round(
+    0.42,
+    70,
+    -0.1,
+    (b, far) =>
+      villa(b, far, { wall: '#c9d6c2', door: TERRACOTTA, lit: 3, flip: true }),
+    1.2,
+  )
+  // Jed has nine thousand lights. The man across the road has five letters.
+  round(0.6, 47.5, -0.5, (b, far) => {
+    b.kind = KIND.wood
+    for (const x of [-4.4, 4.4]) b.box('#7a5638', x, 1.6, -0.2, 0.3, 4, 0.3)
+    b.kind = KIND.plain
+    b.box('#20283c', 0, 3.6, -0.1, 10.4, 3.2, 0.24)
+    b.kind = KIND.bulb
+    b.glow = 1
+    words(b, 'DITTO', 0, 3, 0.08, 1.9, GOLD, 0.16)
+    if (!far)
+      for (const [x, y] of [
+        [-4.6, 4.5],
+        [-4.6, 3.9],
+        [-4.6, 3.3],
+      ])
+        ball(b, '#ff5a4d', x, y - 0.5, 0.12, 0.14, 0.14, 8, 5)
+    b.tube('#ff5a4d', -0.6, 2.45, 0.1, 0.1, -4, 2.45, 0.1, 0.1, 6)
+    for (const d of [-1, 1])
+      b.tube('#ff5a4d', -4, 2.45, 0.1, 0.1, -3.4, 2.45 + d * 0.34, 0.1, 0.1, 6)
+    b.glow = 0
+    b.kind = KIND.plain
+  })
+  round(0.48, 48, -0.55, snowman, 1.05)
+  round(0.79, 47, -0.5, (b, far) => penguin(b, far, GOLD), 1.2)
+  round(0.76, 49.4, -0.5, (b, far) => penguin(b, far, '#3aa35c'), 0.86)
+  round(0.82, 49.6, -0.4, (b, far) => penguin(b, far, '#ff8fc0'), 0.7)
+}
+
 export function* yard(stage: Stage): Generator<string, void> {
   pool(stage)
   board(stage)
@@ -1316,6 +1672,9 @@ export function* yard(stage: Stage): Generator<string, void> {
   yield 'house'
   front(stage)
   yield 'front lawn'
+  drive(stage)
+  neighbours(stage)
+  yield 'neighbours'
   shaft(stage)
   yield 'chimney'
   lid(stage)
