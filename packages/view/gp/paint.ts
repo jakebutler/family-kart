@@ -484,7 +484,13 @@ ${CLONE_FADE}
   // Broad stains: blotches, streaks, moss and dust.
   vec4 stain = texture(uSkin, vec3(REST.xz * 0.0434 + REST.y * 0.017, ${skinAt('stain')}));
   stain.ra = smoothstep(vec2(0.28), vec2(0.72), stain.ra);
-  vec3 stark = max(1.0 + (tone.rgb * 2.0 - 1.0) * mix(1.15, 1.9, across), 0.0);
+  // Rain does not run down the walls of a living room.
+  float housed = 0.0;
+  if (!level && uOpenOn > 0.5 && (${IS('plain')} || ${IS('plaster')} || ${IS('stucco')} || ${IS('concrete')} || ${IS('wood')})) {
+    housed = smoothstep(1.2, 3.0, texture2D(uOpen, (vPlace.xz + facing.xz * 1.5 - uOpenBox.xy) * uOpenBox.zw).r - vPlace.y);
+    stain = mix(stain, vec4(0.5, 0.0, 0.0, 0.3), 0.8 * housed);
+  }
+  vec3 stark = max(1.0 + (tone.rgb * 2.0 - 1.0) * mix(1.15, 1.9 - 0.9 * housed, across), 0.0);
   vec3 dyed = mix(tone.rgb / max(1.0 - 0.5 * tone.a, 0.5), c * stark, tone.a);
   c = mix(c, dyed, tint);
   rough = skin.a * sheen.x;
@@ -545,7 +551,20 @@ ${CLONE_FADE}
       float drift = texture2D(uNoise, vPlace.xz * 0.037 + 0.3).g;
       float dry = smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5);
       if (${IS('leaf')}) c *= mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), dry);
-      c *= 1.0 + (drift - 0.5) * 0.3;
+      // Tufts, for whoever flies over it: the blades themselves have blurred.
+      float tuft = texture2D(uNoise, vPlace.xz * 0.17 + broad).g - 0.5;
+      c *= (1.0 + (drift - 0.5) * 0.3) * (1.0 + tuft * mix(0.3, 0.95, across));
+      c = mix(c, c * vec3(1.18, 1.02, 0.72), across * smoothstep(0.05, 0.3, tuft));
+      // Daisies and buttercups stand together in patches.
+      vec2 bed = vPlace.xz * 2.7, plot = floor(bed);
+      vec2 luck = fract(sin(vec2(dot(plot, vec2(12.71, 31.17)), dot(plot, vec2(26.95, 18.33)))) * 437.58);
+      float reach = length(bed - plot - 0.2 - 0.6 * luck), dot1 = length(fwidth(bed)) * 0.6;
+      float patch1 = smoothstep(0.42, 0.62, stain.b) * step(0.45, fract(luck.x * 7.3 + luck.y * 3.1));
+      float bloom = patch1 * smoothstep(0.1 + dot1, 0.1 - dot1, reach) * min(1.0, 0.012 / (dot1 * dot1 + 1e-4)) * smoothstep(0.6, 0.8, facing.y);
+      vec3 petal = luck.x > 0.42 ? vec3(0.86, 0.87, 0.82) : luck.y > 0.35 ? vec3(0.95, 0.66, 0.04) : vec3(0.55, 0.3, 0.78);
+      petal = mix(petal, vec3(0.9, 0.58, 0.03), smoothstep(0.045 + dot1, 0.045 - dot1, reach));
+      c = mix(c, petal, bloom);
+      deep = mix(deep, 1.0, bloom);
     } else c *= 0.84 + 0.36 * stain.a;
     if (${IS('hedge')}) through = 1.0;
   } else if (${IS('rock')}) {

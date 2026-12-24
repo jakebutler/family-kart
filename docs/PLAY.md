@@ -75,6 +75,7 @@ After each race the TV shows the points and the new standings, then the next cou
 
 - **Pop** a balloon with a Bouncer (it comes off the walls), a Seeker, a peel, the Horn, a Star, or by landing on somebody. A **Mushroom** is for ramming, and the ram steals the balloon for you. A Bubble takes one hit. Hold **ITEM** to keep a shell or a peel behind you as a shield. After a hit nobody can touch you for a moment.
 - **Down to one balloon?** You get a Mushroom if your hands are empty, and every pop wins a balloon back.
+- **A spare balloon** hangs over one of the boxes every quarter of a minute, under a column of golden light and on the radar. Whoever gets there first has one balloon more, up to five.
 - A **red target** hangs over whoever popped you last, and that driver always shows on your radar until you have paid it back.
 - **Out of balloons?** Your picture follows the others from changing cameras. Tap **ITEM** (X) to drop a peel in front of the driver you watch. It makes them slip, but costs no balloon. Tap **BRAKE** (the down arrow) for the next driver.
 - After a minute and a half the arena closes in or goes dark, and a minute later most balloons win.

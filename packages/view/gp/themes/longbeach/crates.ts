@@ -1,19 +1,20 @@
 import { CRATE_R } from '../../../../gp/crates'
 import type { GpCrate } from '../../../../gp/types'
 import { Bag } from '../../mesh'
-import { hoop, lathe } from '../../shapes'
-import { CREAM, CYAN, MAT, PINK, WHITE } from './kit'
+import { lathe } from '../../shapes'
+import { CREAM, CYAN, loop, MAT, PINK, WHITE } from './kit'
 
 /** What karts smash here: buckets of popcorn, and the targets on the table. */
 export function crate(c: GpCrate): Bag | undefined {
   const { r = CRATE_R, tall = 2 * r } = c
-  if (c.look === 'bucket') return popcorn(r, tall)
-  if (c.look === 'target') return drop(r, tall, c.id)
-  return undefined
+  const b = new Bag()
+  if (c.look === 'bucket') popcorn(b, r, tall)
+  else if (c.look === 'target') drop(b, r, tall, c.id)
+  else return undefined
+  return b
 }
 
-function popcorn(r: number, tall: number) {
-  const b = new Bag()
+export function popcorn(b: Bag, r: number, tall: number) {
   b.kind = MAT.cardboard
   const top = tall * 0.78
   lathe(
@@ -29,7 +30,7 @@ function popcorn(r: number, tall: number) {
     32,
   )
   b.kind = MAT.gloss
-  hoop(b, WHITE, 0, top, 0, r * 0.96, 0.05, 0.05, 32)
+  loop(b, WHITE, 0, top, 0, r * 0.97, 0.05, 32)
   b.kind = MAT.foam
   for (let i = 0; i < 40; i++) {
     const a = i * 2.4
@@ -50,12 +51,10 @@ function popcorn(r: number, tall: number) {
     )
   }
   b.kind = MAT.plain
-  return b
 }
 
 /** A drop target: a slab of plastic with a bull's-eye on both sides. */
-function drop(r: number, tall: number, seed: number) {
-  const b = new Bag()
+export function drop(b: Bag, r: number, tall: number, seed: number) {
   const c = [PINK, CYAN, '#ffd23c', '#8cf05a', '#ff8a2a'][Math.abs(seed) % 5]
   b.kind = MAT.gloss
   b.bevel = 0.08
@@ -72,5 +71,4 @@ function drop(r: number, tall: number, seed: number) {
   b.glow = 0
   b.rework(from, (v) => v.set(v.x, v.y + tall * 0.54, v.z))
   b.kind = MAT.plain
-  return b
 }

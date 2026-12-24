@@ -1,0 +1,17 @@
+/** Does the processor draw, because there is no graphics chip? */
+export const slowChip = (chip: string) =>
+  /swiftshader|llvmpipe|softpipe|software|basic render/i.test(chip)
+
+let slow: boolean | undefined
+/** The same for this computer. Without any 3D the answer is yes as well. */
+export function drawsSlowly() {
+  if (slow !== undefined) return slow
+  slow = true
+  const gl = document.createElement('canvas').getContext('webgl2')
+  if (!gl) return slow
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''
+  slow = slowChip(String(name))
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  return slow
+}

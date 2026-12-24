@@ -237,13 +237,22 @@ export const spans: Span[] = [
   { s0: VOID[1], s1: ASHORE, body: 'none', aloft: true },
 ]
 
-export const deck = (_d: GpDeck) => ({
-  // The tiles of the shops below, with a gutter of gold.
-  tones: ['#3f7f86', '#47898f', '#38767e'],
-  edge: BRASS,
-  kind: KIND.tile,
-  bare: true,
-})
+export const deck = (d: GpDeck) =>
+  d.s0 > 200
+    ? {
+        // The bed of a tow truck, yellow as they are, polished by tyres.
+        tones: ['#f2b52c', '#eeb026', '#f5bb38'],
+        edge: '#e2472d',
+        kind: KIND.metal,
+        bare: true,
+      }
+    : {
+        // The tiles of the shops below, with a gutter of gold.
+        tones: ['#3f7f86', '#47898f', '#38767e'],
+        edge: BRASS,
+        kind: KIND.tile,
+        bare: true,
+      }
 
 export const ground: Theme['ground'] = (x, z, near) => {
   const wet = shore(x, z)

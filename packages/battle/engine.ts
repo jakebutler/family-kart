@@ -40,6 +40,7 @@ import {
   stepShells,
   takeBoxes,
 } from './items'
+import { navOf } from './nav'
 import { arenaOf } from './session'
 import {
   groundAt,
@@ -150,6 +151,8 @@ const REST: Input = { steer: 0, brake: false }
 
 export function initBattle(race: Race, init: BattleInit) {
   const def = arenaOf(init.arena)
+  // Worked out here, and not when the lights go green.
+  navOf(def)
   const tune = battleTune(init.tune, def)
   resetPhysicsScratch(4)
   const drivers = [0, 1, 2, 3].map(blankDriver)

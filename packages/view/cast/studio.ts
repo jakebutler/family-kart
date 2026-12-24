@@ -162,11 +162,14 @@ function next() {
     busy = false
     return
   }
+  const from = performance.now()
   try {
     if (!hasPhoto(look)) hangPhoto(look, stage.photo(look))
   } catch {}
   // One at a time, so that thumbs and races never wait for a photo.
-  setTimeout(() => requestAnimationFrame(next), 30)
+  const cost = performance.now() - from
+  const pause = cost > 200 ? Math.min(5000, cost * 3) : 30
+  setTimeout(() => requestAnimationFrame(next), pause)
 }
 
 /** Takes the photos that are still missing, most wanted first. */
@@ -204,10 +207,13 @@ export function turntable(
   let drag: { id: number; x: number } | undefined
   let hold = 0
   let seen = -1
+  let free = 0
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw)
     const calm = still()
     if (now - last < beat || (calm && !drag && seen === look)) return
+    // Where drawing takes long, buttons must answer all the same.
+    if (now < free) return
     if (!drag && now > hold && !calm) yaw += (now - last) * 0.0007
     last = now
     seen = look
@@ -222,7 +228,10 @@ export function turntable(
       : now < glad
         ? { joy: 1 }
         : vain(look, (now - since) / 1000)
+    const from = performance.now()
     stage.stand(canvas, look, yaw, calm ? 0 : now * 0.06, mood, 5)
+    const cost = performance.now() - from
+    free = cost > 40 ? performance.now() + cost * 4 : 0
     live(!stage.lost)
   }
   // A phone held upright shows the page turned on its side.

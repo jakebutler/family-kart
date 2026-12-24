@@ -9,6 +9,18 @@ export type Guest = {
   ready: boolean
 }
 
+/** A replay needs the graphics chip for itself. */
+const busyElsewhere = () =>
+  document.documentElement.classList.contains('replaying')
+
+/** What the show can ask of the room at the end of a cup. */
+export type Gala = {
+  /** Third, second or first place drops onto its step. */
+  reveal: (place: number) => void
+  cheer: (seat: number) => void
+  end: () => void
+}
+
 export class Front {
   private room: Showroom | null = null
   private guests: Guest[] = []
@@ -62,7 +74,7 @@ export class Front {
   private frame = (now: number) => {
     if (!this.on) return
     requestAnimationFrame(this.frame)
-    if (document.hidden) return
+    if (document.hidden || busyElsewhere()) return
     if (!this.room?.frame(now)) return
     this.place()
     el('room').classList.add('lit')
@@ -99,6 +111,32 @@ export class Front {
   go(shot: ShotName) {
     this.want = shot
     this.room?.go(shot)
+  }
+
+  /**
+   * The steps in the room, or null where there is none. Nobody but the last
+   * one stands there before they are revealed, unless it runs `alone`. `lean`
+   * moves the picture aside, as a share of its width.
+   */
+  gala(
+    table: { seat: number; place: number }[],
+    { alone = false, lean = 0 } = {},
+  ): Gala | null {
+    const { room } = this
+    if (!room) return null
+    this.wake()
+    room.lean = lean
+    room.prize(table, alone)
+    return {
+      reveal: (place) => room.reveal(place),
+      cheer: (seat) => room.world.cheer(seat),
+      end: () => {
+        room.lean = 0
+        room.prize(null)
+        this.tell()
+        room.go(this.want, true)
+      },
+    }
   }
 
   /** Name plates follow the turntables. */
