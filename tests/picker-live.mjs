@@ -28,6 +28,7 @@ try {
   tv.setDefaultTimeout(90000)
   await tv.goto(base + '/host/?fly=0')
   await tv.locator('#garage:enabled').waitFor()
+  await tv.locator('#code', { hasText: /^\s*[A-Z]{4}\s*$/ }).waitFor()
   const code = (await tv.locator('#code').textContent()).trim()
 
   /** A phone that nobody has played on. */
