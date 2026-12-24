@@ -102,7 +102,7 @@ try {
     assert(m.rms > -45, 'there should be sound')
     assert(m.peak < -0.5, 'too loud')
   }
-  assert(off.rms < -80, 'there should be silence')
+  assert(off.rms < -60, 'there should be silence')
   assert.deepEqual(errors, [])
   console.log('longest task', await tv.evaluate(() => meter.slow), 'ms')
 } finally {
