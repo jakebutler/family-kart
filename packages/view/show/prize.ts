@@ -34,6 +34,8 @@ export const PLACES = [
   { x: 4.15, z: 9.7, high: 1.0, wide: 3.6 },
   { x: 7.9, z: 10.2, high: 0.16, wide: 0 },
 ] as const
+/** Beside a table nobody may stand at the edge: it would hide the last one. */
+const FRONT = { x: 2.1, z: 14.5, high: 0 } as const
 const DEEP = 3.9
 
 /** Paper, print, how it is printed (see `MAT.paper`) and the ribbon. */
@@ -303,10 +305,17 @@ export class Prize {
   readonly seats: readonly number[]
   private glad = [-9, -9, -9, -9]
 
-  constructor(table: readonly Winner[], auto: boolean) {
+  constructor(
+    table: readonly Winner[],
+    private readonly auto: boolean,
+  ) {
     // Shared places leave a step empty, so go down the table in order.
     this.seats = table.slice(0, 4).map((w) => w.seat)
     this.shown = REVEAL.map((s, i) => (auto || i === 3 ? s : NEVER))
+  }
+
+  place(spot: number) {
+    return spot === 3 && this.auto ? FRONT : PLACES[spot]
   }
 
   spotOf(seat: number) {
@@ -352,7 +361,12 @@ export class Prize {
     const s = this.since(spot)
     if (spot === 3) {
       const hop = this.gladly(spot) ? Math.abs(wave(this.t * 6)) * 0.22 : 0
-      return { y: PLACES[3].high + hop, yaw: 0, there: true, air: hop > 0.05 }
+      return {
+        y: this.place(3).high + hop,
+        yaw: 0,
+        there: true,
+        air: hop > 0.05,
+      }
     }
     const up = drop(s / 1) * 9
     const top = PLACES[spot].high * this.step(spot).tall
@@ -385,7 +399,7 @@ export class Prize {
     const toward =
       newest === undefined
         ? 0
-        : Math.sign(PLACES[newest].x - PLACES[spot].x) * 1.15
+        : Math.sign(PLACES[newest].x - this.place(spot).x) * 1.15
     // Seen from the lens left and right are the other way round for them.
     const watch = -toward
     if (spot === 3) {

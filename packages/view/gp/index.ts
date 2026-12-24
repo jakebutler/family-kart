@@ -1127,6 +1127,7 @@ export class GpWorld {
           s?.since && i !== n ? [s.director.seat] : [],
         ),
         final: final && asStar(final),
+        faces: n === 4 && this.hero >= 0,
         reduced,
       })
       if (!seen) return false

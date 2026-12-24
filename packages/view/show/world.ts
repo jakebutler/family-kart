@@ -641,7 +641,7 @@ export class ShowWorld extends GpWorld {
     const spot = gala.spotOf(i)
     if (spot < 0) return
     const [view, k] = [this.karts[i], g.kart]
-    const { x, z, high } = PLACES[spot]
+    const { x, z, high } = gala.place(spot)
     const at = gala.kart(spot)
     Object.assign(k, { x, z, y: at.y, yaw: Math.PI - x * 0.05 + at.yaw })
     k.yawRate = 0.8 * wave(t * 1.7 + spot)
@@ -657,7 +657,7 @@ export class ShowWorld extends GpWorld {
     }
     poseKart(view, k, tick, t, dt, this.surface)
     if (!at.there) return
-    const top = spot === 3 ? 0.16 : high * gala.step(spot).tall
+    const top = spot === 3 ? high : high * gala.step(spot).tall
     this.decals.owner = i
     this.decals.add(
       DECAL.shadow,

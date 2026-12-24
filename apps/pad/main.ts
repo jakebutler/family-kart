@@ -398,7 +398,7 @@ function paintGpPad(state: Status) {
     }
   } else if (itemFace.dataset.face !== 'empty') {
     itemFace.dataset.face = 'empty'
-    itemFace.textContent = 'ITEM'
+    itemFace.innerHTML = '<b>?</b><small>Drive into a gift</small>'
   }
   itemBtn.setAttribute(
     'aria-label',

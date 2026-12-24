@@ -31,23 +31,26 @@ body.party #shade .panel {
   width: calc(43 * var(--s));
   padding-inline: calc(2.6 * var(--s));
 }
-/* Four players, four prizes and a stamp have to fit as well. */
-body.party #shade .line {
+/* Four players, four prizes and a stamp have to fit, beside the party and
+   before it. */
+#shade .panel:has(.fun) .line {
   padding-block: calc(0.45 * var(--s));
 }
-body.party #shade .panel p {
+#shade .panel:has(.fun) p {
   margin: calc(0.5 * var(--s)) 0;
 }
-body.party #shade .fun {
+#shade .panel:has(.fun) .fun {
   margin-top: 0.9vh;
   gap: 0.8vh;
   font-size: max(12px, 1.85vh);
 }
 /* One row under the big button. */
-body.party #options {
+body.party #options,
+#shade .panel:has(.fun) #options {
   gap: calc(0.8 * var(--s));
 }
-body.party #options .btn.ghost {
+body.party #options .btn.ghost,
+#shade .panel:has(.fun) .btn.ghost {
   font-size: calc(1.45 * var(--s));
 }
 #lobby {
@@ -325,7 +328,8 @@ body.party #options .btn.ghost {
   gap: calc(0.8 * var(--s));
 }
 #tip {
-  font-size: calc(1.7 * var(--s));
+  font-size: calc(1.6 * var(--s));
+  translate: 0 calc(0.35 * var(--s));
   line-height: 1.1;
   text-align: center;
   text-shadow: 0 0.08em 0.35em rgba(20, 4, 20, 0.9);

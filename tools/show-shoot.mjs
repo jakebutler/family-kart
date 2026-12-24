@@ -158,7 +158,8 @@ async function party(page) {
     () => getComputedStyle(document.querySelector('#room')).visibility,
   )
   if (seen !== 'visible') said('THE ROOM IS HIDDEN')
-  await wait(9000)
+  // The winner comes last, and a computer without a graphics chip is slow.
+  await wait(16000)
 }
 
 /**
@@ -172,7 +173,11 @@ async function home(page, name) {
       return {
         lap: Math.max(...gp.karts.map((k) => k.lap)),
         laps: gp.laps,
-        done: karts[0].finish !== null,
+        done: karts.some(
+          (k) =>
+            k.finish !== null &&
+            !window.familyKart.race().cpu?.includes(k.seat),
+        ),
       }
     })
   for (let i = 0; i < 200; i++) {
