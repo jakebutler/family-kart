@@ -68,6 +68,13 @@ export function instead(b: Bag, draw: () => void) {
     b.mid.push(list[i], list[i + 1], list[i + 2])
 }
 
+/** Drawn with care for a lens nearby, and plainly for one farther off. */
+export function twice(b: Bag, far: boolean, draw: () => void) {
+  if (far || !b.fine) return draw()
+  close(b, draw)
+  instead(b, draw)
+}
+
 /** Height of a block's top at `z` in its own frame. */
 export const topOf = (blk: Block, z: number) =>
   blk.y2 === undefined
@@ -544,7 +551,7 @@ export function crate(
           ball(b, c, ax, y + h + r * 0.24 * jit(i + k * 3), az, r, r, 9, 6)
         }
     })
-  close(b, () => coarse(b, 0.42, heap))
+  close(b, () => coarse(b, 0.32, heap))
   instead(b, () =>
     b.box('#ff9a28', x, y + h + 0.04, z, w * 0.9, 0.12, d * 0.9, turn),
   )

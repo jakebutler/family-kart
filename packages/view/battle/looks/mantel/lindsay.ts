@@ -819,6 +819,6 @@ export function* dressLindsay(site: Site, i: number) {
       lantern(b, far, 2.1, '#5a3a22')
       b.rework(from, (v) => v.set(v.x, v.y + 0.3, v.z - 0.05))
     })
-    site.lamps.add(...bender(site, i, a)(0, 2.9, 0.4), '#ffb03c', 7, 1.2)
+    site.lamps.add(...bender(site, i, a)(0, 2.9, 0.4), '#ffa040', 6, 0.62)
   }
 }

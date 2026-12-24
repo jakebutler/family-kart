@@ -1033,8 +1033,8 @@ export function* dressLongBeach(site: Site, i: number) {
     site.lamps.add(
       ...bender(site, i, a)(0, 3.1, 0.4),
       k % 2 ? '#ff6ab4' : '#3fe0d8',
-      8,
-      1.15,
+      7,
+      0.75,
     )
   }
 }

@@ -54,7 +54,10 @@ void main() {
     vec2 uv = q / uTan * 0.5 + 0.5;
     c = texture2D(uSnap, clamp(uv + bend, 0.004, 0.996)).rgb;
   }
-  float veil = rim * (0.75 + 0.35 * ring) + 0.05 + uHit * 0.35;
+  // A lens in the door must see the other side as clearly as this one.
+  float off = smoothstep(1.5, 6.0, length(vWorld - cameraPosition));
+  float veil = rim * (0.75 + 0.35 * ring) * mix(0.4, 1.0, off)
+    + (0.05 + uHit * 0.2) * off + uHit * 0.25 * rim;
   c = mix(c, uColor * 1.25, clamp(veil, 0.0, 0.9));
   c += uColor * exp(-e * 9.0) * 1.6;
   gl_FragColor = vec4(c, 1.0);
@@ -196,6 +199,8 @@ export class Portals {
       room: number,
       clip: T.Plane,
       frame: T.PerspectiveCamera,
+      /** How much of the pane the door covers. */
+      share: number,
     ) => void,
   ) {
     const { film } = this.caps
@@ -247,7 +252,8 @@ export class Portals {
         Math.max(1, box[3] - box[1]),
       )
       frame.updateMatrixWorld(true)
-      draw(lens, to.room, clip, frame)
+      const share = ((box[2] - box[0]) * (box[3] - box[1])) / (w * h)
+      draw(lens, to.room, clip, frame, share)
       gl.setRenderTarget(old)
       return { g, t }
     })

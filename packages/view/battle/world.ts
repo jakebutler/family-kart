@@ -646,7 +646,10 @@ export class BattleWorld extends GpWorld {
     }
   }
 
-  /** Is this picture one of those that stand in the portals? */
+  /**
+   * Is this picture one of those that stand in the portals? A door that fills
+   * much of the pane is as good as no door.
+   */
   private beyond = false
   /** Is it a small one, for a door that nobody is close to? */
   private wide = false
@@ -696,8 +699,9 @@ export class BattleWorld extends GpWorld {
         w,
         h,
         this.panes,
-        (lens, room, clip, frame) => {
+        (lens, room, clip, frame, share) => {
           this.frame = frame
+          this.beyond = share < 0.2
           this.set(lens, room)
           this.frame = null
           if (this.shadows) this.nearby(gl, lens, room)
