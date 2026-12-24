@@ -97,8 +97,8 @@ Victorian "painted ladies", steep streets, cable cars, Golden Gate Bridge, fog.
 **Jake and Krista** live here, behind the red door on Post Street, with a
 rooftop. As in a dream, the tower stands where the bridge begins.
 
-**Colours.** Vermilion, ink blue, plum and cherry-blossom pink, brass, fog grey.
-Night: lantern gold against indigo, neon in the alleys.
+**Colours.** Vermilion, ink blue, plum and cherry-blossom pink, brass, fog like
+honey. Night: lantern gold against indigo, neon in the alleys.
 
 **Laps.** 1: late gold of the afternoon, cotton fog under the bridge. 2: sunset
 straight ahead on the cables, more traffic in the fog. 3: **lantern night**,
@@ -113,18 +113,23 @@ falls into place above the others.
    where awnings bounce. Sushi as big as sofas crosses below; a lucky cat ten
    metres tall slaps her paw down at the end.
 3. _The Hills_ (226–404). Three crests with **huge air**. Cable cars climb and
-   come down, robots deliver dinner, a rice cake got loose. A truck parked on
-   the left is the ramp to the **cable over the street**, the skilful line.
+   come down on rails in brick setts, robots deliver dinner, a rice cake got
+   loose. At the corner stands a round bay tower. A truck parked on the left is
+   the ramp to the **cable over the street**, the skilful line.
 4. _Crooked Lane_ (410–476). **Split**: brick hairpins between hydrangeas, or
    the straight stairs, which shake.
 5. _The Climb_ (480–805). Two and a half turns round the tower, five floors:
    drums, paper doors to crash through, sumo cats, Mochi's cousins, tea at speed.
+   Each floor has its inlay: thunder, stars, straw mats, a cat of gold in red
+   lacquer.
 6. _The Leap_ (805–843) and _the Golden Grind_ (843–1121). Off the roof, through
    the first tower and **onto one of four cables**: broken stretches, workmen's
    lamps, two painters who had not expected anybody. Below: traffic, a freighter,
    junks, sea lions.
-7. _Fog Bridge_ (1121–1276). The road deck. Headlamps come out of the white, a
-   brass horn blows gusts, hangers divide the lanes; buses give a slipstream.
+7. _Fog Bridge_ (1121–1276). The road deck, with a second one for the trams.
+   Headlamps come out of the gold, a brass horn blows gusts, buses give a
+   slipstream. **Karl the fog** looks over the rail in person, and sea lions
+   have taken a buoy.
 8. _Night Market_ (1276–1392). Stalls with their goods on the roof, a belt of
    maki that carries karts, a dragon of paper, home.
 
@@ -132,6 +137,10 @@ falls into place above the others.
 sea lions ("They started it"). "Jake's Garage: we fix what Jake broke", "Krista's
 Karaoke: sorry, neighbours", "Mochi Dick", "Ramen-tic dinners for two", "No
 elevator. Just gas.", "Fog ahead. Also behind.", "Carp pool only", "Toll: 1 fish".
+
+**Bringing the field together.** Barrels of rice wine, parcels and six walls of
+paper doors stand right across the road. They slow whoever breaks them and leave
+a hole for everybody behind.
 
 **Take care.** The strip on the bed of the truck (`CREST1 - 8`, left) throws
 karts up to the cable. The audit says that nobody uses it: it is not counted,
