@@ -125,6 +125,16 @@ async function flight(page, name) {
   }
 }
 
+/** The best moment once more, in slow motion. */
+async function recap(page, name) {
+  const on = page.locator('body.recap')
+  await on.waitFor({ state: 'attached', timeout: 40000 }).catch(() => {})
+  if (!(await on.count())) return said('no highlight in', name)
+  await wait(1800)
+  await shot(page, `${name}-highlight`)
+  await on.waitFor({ state: 'detached' })
+}
+
 const walk = {
   async lobby() {
     const page = await open(width, height)
@@ -133,6 +143,7 @@ const walk = {
     await wait(700)
     await shot(page, 'lobby-0-loading')
     await ready(page)
+    await page.locator('#room.lit').waitFor({ state: 'attached' })
     await wait(2500)
     await shot(page, 'lobby-1-empty')
     await page.close()
@@ -181,7 +192,8 @@ const walk = {
     await wait(1500)
     await shot(page, 'four-race-later')
     await finish(page)
-    await wait(16000)
+    await recap(page, 'four')
+    await wait(9000)
     await shot(page, 'four-results')
     await shot(pads[0], 'four-phone-results')
     for (const p of pads) await p.close()
@@ -225,8 +237,7 @@ const walk = {
     await wait(1200)
     await shot(page, 'race-57')
     await finish(page)
-    await wait(900)
-    await shot(page, 'race-results-0')
+    await recap(page, 'race')
     // The drivers come to the steps one by one, beside the table.
     await wait(7000)
     await shot(page, 'race-results-1')

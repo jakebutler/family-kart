@@ -868,6 +868,15 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
     mat.alphaToCoverage = true
     // The skin below is drawn first and hides most of the hairs behind it.
     mat.polygonOffset = false
+    if (studio) {
+      // These pictures are laid over the colours of a menu. A hair must not
+      // make a hole in the skin that it grows on.
+      mat.blending = T.CustomBlending
+      mat.blendSrc = T.OneFactor
+      mat.blendDst = T.ZeroFactor
+      mat.blendSrcAlpha = T.OneFactor
+      mat.blendDstAlpha = T.OneFactor
+    }
   }
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, clock, lit, scans, uniforms, {

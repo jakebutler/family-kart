@@ -2,7 +2,7 @@
 
 ## Single player
 
-Choose **Single player**, one of the six Grand Prix courses and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**, or press Enter. Hold ↑ or W for gas, steer with ← and → or A and D, and brake with ↓ or Space. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done** and tap **Ready** on the phone. The race starts by itself.
+Choose **Single player**, one of the six Grand Prix courses and **Family**, **Standard** or **Expert**. With no phones connected, pick a driver and choose **Start solo**, or press Enter. Steer with ← and → or A and D, and brake with ↓ or Space. In **Family** the kart drives on by itself. In the other levels hold ↑ or W for gas. Whoever presses it just as the lights show 2 gets a flying start. To drive with a phone, join the lobby first with just that phone. Choose **Single player** on the Mac, press **Done** and tap **Ready** on the phone. The race starts by itself.
 
 **Surprise me** picks a course for you. **Snow Circuit** is a one-lap warm-up from the first version of the game, and **Track Studio** builds a circuit of your own. On those two the kart accelerates by itself.
 
