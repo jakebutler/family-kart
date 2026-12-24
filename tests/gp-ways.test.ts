@@ -163,7 +163,9 @@ describe('a trough', () => {
 
   it('carries karts up its walls and lets them down again', () => {
     const race = startAt(t)
-    const k = race.gp!.karts[0]
+    const [k, ...others] = race.gp!.karts
+    // Close behind, or the wind for whoever is left alone would blow.
+    others.forEach((o, i) => put(t, o, 20 - i * 6, 0, 0))
     put(t, k, 90, 0, 22)
     let top = 0
     drive(race, 50, { gas: true, steer: -1 })

@@ -30,3 +30,6 @@ export const PLANKS = ['#d9a466', '#cf985a', '#e0ae71', '#c98f52']
 export const FENCE = ['#d7b98c', '#ccac7d', '#dfc497']
 export const ROSEMARY_BUSH = ['#5f8a5c', '#6d9868', '#527d52']
 export const PARTY = ['#1f8bd6', '#ffc531', '#e5382f', '#2fae5e', '#ff7fb0']
+
+/** Earth between blades of grass. */
+export const SOIL = ['#8a6844', '#7d5d3c', '#94714c', '#846340']

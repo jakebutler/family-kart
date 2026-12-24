@@ -58,7 +58,7 @@ let newest = 0
 
 const asked = (name: string) => new URLSearchParams(location.search).get(name)
 
-type Shown = number | 'director' | 'finish' | undefined
+type Shown = number | 'director' | 'finish' | 'fly' | undefined
 
 /** Signs are painted once, so their letters have to be there before. */
 async function signFonts() {
@@ -420,7 +420,7 @@ export class Track {
   }
   draw(
     r: Race,
-    view?: number | 'director' | 'finish',
+    view?: Shown,
     skipIfBusy = false,
     cue?: FinishCue,
   ): boolean | undefined {
@@ -544,7 +544,7 @@ export class Track {
   }
   /** The karts that this picture follows. */
   private subjects(r: Race, view: Shown) {
-    return view === 'finish'
+    return view === 'finish' || view === 'fly'
       ? [r.karts[0]]
       : view === 'director'
         ? [r.karts.find((k) => k.seat === 0) ?? r.karts[0]]
@@ -553,6 +553,23 @@ export class Track {
               ? k.seat === view
               : !r.views || r.views.includes(k.seat),
           )
+  }
+  private flown = 0
+  /**
+   * The look round before a race, so many seconds after its start. Says what
+   * one does there, which picture it is, and when it is over.
+   */
+  fly(r: Race, t: number) {
+    const flight = this.gpWorld?.flight
+    if (!flight || t >= flight.seconds) return null
+    this.flown = t
+    this.draw(r, 'fly', true)
+    return { word: flight.word(t), cut: flight.cut(t) }
+  }
+  /** When the look round reaches the grid, or null if there is none. */
+  get flies() {
+    if (!this.gpWorld || this.gone || arena()) return null
+    return this.gpWorld.flight.home
   }
   /** How fast time runs, for what flies and swings: 1, or less. */
   tempo = 1
@@ -613,6 +630,7 @@ export class Track {
     subjects.forEach((k, i) => {
       const cam = this.cameras[i]
       if (finish) world.finishCamera(cam, width / height, dt)
+      else if (view === 'fly') world.fly(cam, this.flown)
       else if (view === 'director') world.direct(cam, width / height, dt)
       else world.camera(k.seat, cam, width / height, dt)
       cam.aspect = width / height

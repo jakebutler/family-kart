@@ -293,8 +293,14 @@ export function sight(
 ) {
   let best = 1
   const list = s.inRoom[room]
+  const [x0, x1] = ax < bx ? [ax, bx] : [bx, ax]
+  const [z0, z1] = az < bz ? [az, bz] : [bz, az]
   for (let n = 0; n < list.length; n++) {
     const b = s.blocks[list[n]]
+    // A quick look before the exact one.
+    const reach = (b.r || b.hx + b.hz) + wide
+    if (b.x + reach < x0 || b.x - reach > x1) continue
+    if (b.z + reach < z0 || b.z - reach > z1) continue
     if (b.clear && doors) continue
     const top = Math.max(b.y1, b.y2 ?? b.y1)
     if (Math.min(ay, by) > top && ay > top && by > top) continue

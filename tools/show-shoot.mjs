@@ -5,6 +5,7 @@
 //
 //   --size 1920x1080   --quality low|medium|high   --query 'holiday=0&…'
 //   --phones 4         --scale 1 (canvas pixels for each CSS pixel)
+//   --course falls     where the race goes
 //   --flat 1           no 3D at all: only words and boxes, and no queue
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -26,6 +27,7 @@ const more = option('query', '')
 const many = Number(option('phones', '4'))
 const port = Number(option('port', String(3300 + (process.pid % 600))))
 const dist = option('dist', 'dist')
+const place = option('course', 'falls')
 const flat = option('flat', '') === '1'
 const walks = args.length
   ? args
@@ -98,6 +100,29 @@ async function pad(code, w = 844, h = 390, look) {
     )
   await page.goto(`${url}/pad/?room=${code}`)
   return page
+}
+
+/** The look round before a race, a picture for every stretch. */
+async function flight(page, name) {
+  const word = page.locator('#flyover.on .word')
+  await word.waitFor({ state: 'attached' })
+  let last = ' '
+  for (let n = 1; ; n++) {
+    await page.waitForFunction(
+      (was) => {
+        const el = document.querySelector('#flyover .word')
+        return !el || el.textContent !== was
+      },
+      last,
+      { polling: 50 },
+    )
+    if (!(await page.locator('#flyover').count())) return
+    last = await word.textContent()
+    await wait(700)
+    if (!(await page.locator('#flyover').count())) return
+    await shot(page, `${name}-flight-${n}`)
+    if (!last) return
+  }
 }
 
 const walk = {
@@ -181,8 +206,12 @@ const walk = {
     await page.close()
   },
   async race() {
-    const page = await tv('mode=solo&course=falls')
+    const page = await tv('mode=solo&course=' + place)
     await page.click('#start')
+    await page.locator('#paper .note').waitFor()
+    await wait(900)
+    await shot(page, 'race-note')
+    await flight(page, 'race')
     await phase(page, 'countdown')
     for (const ms of [200, 1500, 1500]) {
       await wait(ms)
@@ -201,7 +230,7 @@ const walk = {
     await page.close()
   },
   async cup() {
-    const page = await tv('mode=cup&cup=country')
+    const page = await tv('mode=cup&cup=country&fly=0')
     await page.click('#start')
     for (let n = 1; n <= 3; n++) {
       await phase(page, 'race')

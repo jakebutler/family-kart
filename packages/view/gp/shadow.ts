@@ -373,6 +373,8 @@ export class SunShadow {
       // Where nobody built a bed, the water is deep.
       gl.setClearColor(0x000000, y < 1 ? -24 : 1)
       gl.setRenderTarget(t)
+      // Where nobody drew a bed, the sea is deep.
+      gl.setClearAlpha(y === tall ? 1 : -20)
       gl.clear()
       gl.render(this.scene, cam)
       return t

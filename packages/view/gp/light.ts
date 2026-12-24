@@ -14,6 +14,8 @@ export const look = {
   lamps: false,
   /** Does scenery open up where it hides the kart? For mazes. */
   peep: false,
+  /** Can parts of this place go dark by themselves? For battles. */
+  gloom: false,
   /** Texels along the edge of a surface in `skins.ts`. */
   skin: 1024,
 }
@@ -80,6 +82,8 @@ export const lit = {
   uRelief: { value: null as T.Texture | null },
   /** The kart that this lens follows, and how wide the hole around it is. */
   uPeep: { value: new T.Vector4() },
+  /** Round places that go dark: x, z, radius, and how dark from 0 to 1. */
+  uGloom: { value: [0, 1, 2, 3].map(() => new T.Vector4()) },
   /** Colour of the ground from above, blurred, for the light it throws up. */
   uGround: { value: null as T.Texture | null },
   /** The surfaces of `skins.ts`. */
@@ -119,6 +123,7 @@ export function litDefines() {
   if (look.fine) d.FINE = ''
   if (look.lamps) d.LAMPS = ''
   if (look.peep) d.PEEP = ''
+  if (look.gloom) d.GLOOM = ''
   return d
 }
 
@@ -169,6 +174,19 @@ uniform vec3 uSunDir, uSunHue, uZenith, uEarth, uCloud, uHaze;
 uniform vec4 uHazeAt;
 uniform float uNight, uLamps, uCast, uFrost;
 const vec3 RIME = vec3(0.74, 0.82, 1.0);
+#ifdef GLOOM
+uniform vec4 uGloom[4];
+/** What is left of the light at a point, where a place has gone dark. */
+vec3 gloomy(vec3 light, vec3 p) {
+  float dark = 0.0;
+  for (int i = 0; i < 4; i++)
+    dark += uGloom[i].w * (1.0 - smoothstep(uGloom[i].z, uGloom[i].z + 1.5, length(p.xz - uGloom[i].xy)));
+  float grey = dot(light, vec3(0.3, 0.59, 0.11));
+  return mix(light, mix(vec3(grey), light, 0.55) * vec3(0.16, 0.24, 0.46), min(dark, 1.0));
+}
+#else
+vec3 gloomy(vec3 light, vec3 p) { return light; }
+#endif
 /**
  * How white this place is with frost. up is how far it faces the sky, and
  * patchy is noise from 0 to 1 that leaves some of the colour bare.
@@ -237,7 +255,9 @@ vec3 lampFrom(vec3 p, vec3 n, out vec3 to, out vec3 hot) {
   float gone = rise / max(aim.w, 1.0);
   to = normalize(vec3(aim.x, rise + 0.6, aim.y));
   hot = hue * max(0.0, 1.0 - gone * gone) * uLamps;
-  return beam + hot * (0.32 + 0.68 * max(0.0, dot(n, to)));
+  // Where many lamps meet it is not brighter than day.
+  hot *= 1.2 / (1.0 + 0.5 * max(hot.r, max(hot.g, hot.b)));
+  return beam + hot * (0.24 + 0.76 * max(0.0, dot(n, to)));
 }
 vec3 lampAt(vec3 p, vec3 n) {
   vec3 to, hot;

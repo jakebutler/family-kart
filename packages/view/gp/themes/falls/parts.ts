@@ -37,12 +37,16 @@ export function sub(
   scale = 1,
 ) {
   const from = b.pos.length
+  // Clones that were there before stay where they are.
+  const others = b.stamps
+  b.stamps = []
   draw()
   const c = Math.cos(turn) * scale
   const s = Math.sin(turn) * scale
   b.rework(from, (v) =>
     v.set(x + v.x * c + v.z * s, y + v.y * scale, z + v.z * c - v.x * s),
   )
+  b.stamps = others.concat(b.stamps)
 }
 
 /** A flat rectangle that faces +z. */

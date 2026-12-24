@@ -24,6 +24,9 @@ export const C = {
 } as const
 
 /** What a cross-section needs to know of the line that it follows. */
+/** Needles of fir, for Christmas. */
+export const FIR = ['#1f6b41', '#2a7d4c', '#185a36']
+
 export type Along = Pick<GpSample, 'x' | 'y' | 'z' | 'nx' | 'nz'>
 /** A corner of a cross-section: metres right of the middle, then up. */
 export type Corner = readonly [lat: number, up: number]

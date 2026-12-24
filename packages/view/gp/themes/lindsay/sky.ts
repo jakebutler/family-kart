@@ -1,4 +1,4 @@
-import type { LapSky } from '../../sky'
+import type { LapSky, Place } from '../../sky'
 import { SKIES } from '../../skies'
 import type { Theme } from '../../theme'
 
@@ -93,4 +93,46 @@ const horizon = `
   }
 `
 
-export const sky: Theme['sky'] = { laps, horizon }
+/** The hall is full of golden dust, and at dawn tule fog lies in the grove. */
+const places: Place[] = [
+  {
+    s0: 164,
+    s1: 351,
+    ease: 9,
+    air: (lap) =>
+      lap < 3
+        ? {
+            fog: '#f7d9a6',
+            near: 46,
+            far: 330,
+            dust: 2.1,
+            lamps: 0.45,
+            hemiSky: '#fff0d8',
+            hemiGround: '#d8a878',
+            hemiPower: 1.95,
+          }
+        : {
+            fog: '#3c2c40',
+            near: 90,
+            far: 420,
+            dust: 1.2,
+            lamps: 0.6,
+            hemiSky: '#ffd0a0',
+            hemiGround: '#a06a4a',
+            hemiPower: 1.1,
+          },
+  },
+  {
+    s0: 806,
+    s1: 1150,
+    ease: 40,
+    air: (lap) =>
+      lap === 1
+        ? { fog: '#f6e8cc', near: 34, far: 230, dust: 2 }
+        : lap === 2
+          ? { dust: 1.6 }
+          : { fog: '#4a4a8a', near: 46, far: 250, dust: 1.7 },
+  },
+]
+
+export const sky: Theme['sky'] = { laps, horizon, places }

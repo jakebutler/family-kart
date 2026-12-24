@@ -1,3 +1,4 @@
+import { crateRow, crates } from '../crates'
 import { hazards } from '../mobs'
 import {
   GP_ZONE,
@@ -7,6 +8,7 @@ import {
   type GpDeck,
   type GpSection,
 } from '../types'
+import { cyclone } from './cyclone'
 import {
   type Attr,
   buildPlan,
@@ -16,228 +18,226 @@ import {
   type Leg,
   pad,
   PLAIN,
-  ring,
 } from './kit'
 
-const LAP = 1215
+const LAP = 1454
 
-// A figure of eight: left over the coaster, back across the street, then
-// right round the harbor. North is ahead at the start, the sea south and east.
+/** Heights of the top of the lift hill, the foot of the loop and the end. */
+const PEAK = 30
+const HIGH = 14.5
+
+const COASTER = cyclone(
+  {
+    top: 36,
+    tilt: 26,
+    brink: 3,
+    over: 15,
+    fall: 18,
+    out: 17,
+    steep: 52,
+    flat: 2,
+    loop: 10,
+    shift: 21,
+    gap: 4,
+    bowl: 114,
+    lean: 48,
+    wide: 10,
+    climb: 12,
+    run: 48,
+    screw: 100,
+    radius: 6,
+    end: 4,
+    guide: 0.5,
+  },
+  PEAK - HIGH,
+)
+
+// North is ahead at the start and the sea is south and west. Right over the
+// coaster and back across the street on its head, then left round the harbor.
 const LEGS: readonly Leg[] = [
-  { len: 12 }, // Retro Row
-  { r: 55, deg: 20 },
-  { r: 46, deg: -40 },
-  { r: 55, deg: 20 },
-  { len: 14 },
-  { len: 62 }, // Lift hill
-  { r: 32, deg: -180 }, // round the top
-  { len: 96, flex: true }, // Drop and camelback
-  { r: 32, deg: 278 }, // Bowl, under the camelback again
-  { len: 8 },
-  { r: 45, deg: -30 }, // among the beams
-  { r: 45, deg: 22 },
-  { len: 50 }, // over Retro Row
-  { len: 132 }, // Queen Mary
-  { len: 24 }, // off the bow
-  { r: 41, deg: 108 }, // Harbor
-  { r: 41, deg: -38 },
-  { r: 60, deg: 90 }, // The Big One
-  { r: 150, deg: 20 }, // Flight
-  { len: 90, flex: true },
-  { r: 34, deg: 90 }, // Boardwalk
-  { len: 38 }, // Pinball street
+  { len: 10 }, // Retro Row
+  { r: 58, deg: 16 },
+  { r: 52, deg: -32 },
+  { r: 58, deg: 16 },
+  { len: 10 },
+  { len: 74 }, // Lift hill
+  { shape: COASTER.shape },
+  { len: 18 }, // Gangway
+  { len: 94 }, // Queen Mary
+  { len: 22 }, // off the bow
+  { len: 14 }, // The Big One
+  { r: 80, deg: -104 },
+  { r: 90, deg: 24 },
+  { len: 44 },
+  { len: 14 }, // Sand
+  { r: 40, deg: -100 }, // Round the top of the table
+  { len: 208, flex: true }, // The Pike
+  { r: 40, deg: -90 },
+  { len: 100, flex: true }, // Home along Retro Row
 ]
 
-/** Top of the coaster, where the road falls away. */
-export const CREST = 266
+/** Where the lift hill begins. */
+export const LIFT = 81
+/** Where the coaster takes over: from here to the end the road holds on. */
+export const TOP = LIFT + 74
+/** Stations of its parts. */
+export const RIDE = Object.fromEntries(
+  Object.entries(COASTER.at).map(([k, d]) => [k, Math.round(TOP + d)]),
+) as typeof COASTER.at
+export const BAIL = Math.round(TOP + COASTER.shape.length)
 /** Off the bow of the ship. */
-export const BOW = 744.5
-export const SEA0 = 770
-export const SEA1 = 906
-/** Where the wave spits karts out. */
-export const LIP = 983.5
-/** Sand to land on, below the flight. */
-export const SAND = 1040
+export const BOW = BAIL + 112
+/** The barrel of the wave, from the flat road at one end to that at the other. */
+export const PIPE0 = BOW + 21
+export const PIPE1 = PIPE0 + 248
+export const BARREL = 9
+/** The plunger, the lanes at the top of the table, and its end. */
+export const PLUNGER = PIPE1 + 12
+export const LANES = PLUNGER + 70
+export const DRAIN = 1288
+/** Julia's shop, with its doors open. */
+export const SHOP = 1370
 
 const SECTIONS: GpSection[] = [
-  { key: 'row', name: 'Retro Row', s0: 0, s1: 98 },
-  { key: 'lift', name: 'Click Clack Hill', s0: 98, s1: CREST },
-  { key: 'drop', name: 'Lose Your Lunch', s0: CREST, s1: 366 },
-  { key: 'bowl', name: 'Cyclone Bowl', s0: 366, s1: 524 },
-  { key: 'hops', name: 'Bunny Hops', s0: 524, s1: 632 },
-  { key: 'ship', name: 'The Queen Mary', s0: 632, s1: BOW },
-  { key: 'harbor', name: 'Octopus Crossing', s0: BOW, s1: 896 },
-  { key: 'wave', name: 'The Big One', s0: 896, s1: LIP },
-  { key: 'sand', name: 'Sand and Oil Islands', s0: LIP, s1: 1118 },
-  { key: 'pike', name: 'Pinball on the Pike', s0: 1118, s1: LAP },
+  { key: 'row', name: 'Retro Row', s0: 0, s1: LIFT },
+  { key: 'lift', name: 'Click Clack Hill', s0: LIFT, s1: RIDE.brink },
+  { key: 'jojo', name: "Jojo's Yawn", s0: RIDE.brink, s1: RIDE.flat },
+  { key: 'loop', name: 'Loop the Lunch', s0: RIDE.flat, s1: RIDE.gap },
+  { key: 'bowl', name: 'Cyclone Bowl', s0: RIDE.gap, s1: RIDE.run },
+  { key: 'screw', name: 'The Hairdo Ruiner', s0: RIDE.run, s1: BAIL },
+  { key: 'ship', name: 'The Queen Mary', s0: BAIL, s1: BOW },
+  { key: 'wave', name: 'The Big One', s0: BOW, s1: PIPE1 },
+  { key: 'pike', name: 'The Pike Pinball', s0: PIPE1, s1: DRAIN },
+  { key: 'home', name: 'Neon Lane', s0: DRAIN, s1: LAP },
 ]
 
 const ROAD_Y: Keys = [
-  [0, 4.2],
-  [46, 3.4],
-  [88, 4],
-  [103, 4.4],
-  [167, 25],
-  [178, 26],
-  [244, 24.8],
-  [257, 25],
-  [CREST, 26.8],
-  [300, 8.4],
-  [306, 7],
-  [311, 7.2],
-  [329, 13],
-  [340, 13.4],
-  [366, 9],
-  [430, 6.2],
-  [516, 2.8],
-  [566, 2.8],
-  [585, 7.4],
-  [592, 7.4],
-  [607, 12],
-  [626, 12.6],
-  [644, 14],
-  [734, 14],
-  [BOW, 16.2],
-  [780, -8],
-  [802, -9.4],
-  [850, -8.8],
-  [872, -7.6],
-  [SEA1, 0.4],
-  [940, 8.4],
-  [964, 11],
-  [LIP, 15.4],
-  [LIP + 4, 15.2],
-  [1036, 1.8],
-  [1080, 1.4],
-  [1112, 3],
-  [1180, 3],
-  [LAP, 4.2],
+  [0, 4],
+  [50, 3.4],
+  [LIFT - 5, 3.6],
+  [LIFT + 6, 5.4],
+  [LIFT + 66, 28.4],
+  [TOP - 2, PEAK],
+  [TOP, PEAK],
+  [BAIL, HIGH],
+  [BAIL + 6, HIGH],
+  [BAIL + 20, 13.7],
+  [BOW - 15, 13.7],
+  [BOW, 16.4],
+  [BOW + 11, 3],
+  [BOW + 40, 2.6],
+  [PIPE0 + 94, 4.4],
+  [PIPE0 + 174, 3.4],
+  [PIPE1 - 14, 2],
+  [PIPE1 + 6, 2],
+  [PLUNGER + 6, 3.6],
+  [LANES - 10, 14.4],
+  [LANES, 15],
+  [DRAIN - 12, 5],
+  [DRAIN + 8, 4],
+  [LAP, 4],
 ]
 
 /** Smoothing half-width in metres. Ramps and lips stay crisp. */
 const ROAD_SOFT: Keys = [
   [0, 9],
-  [88, 8],
-  [103, 5],
-  [160, 5],
-  [178, 8],
-  [250, 6],
-  [258, 1.5],
-  [271, 1.5],
-  [283, 4],
-  [329, 4],
-  [366, 8],
-  [530, 8],
-  [560, 5],
-  [574, 2],
-  [616, 3],
-  [644, 5],
-  [730, 2],
-  [750, 1.5],
-  [772, 6],
-  [900, 8],
-  [960, 6],
-  [980, 1.5],
-  [990, 1.5],
-  [1024, 4],
-  [1060, 8],
+  [LIFT - 8, 8],
+  [LIFT + 8, 6],
+  [LIFT + 60, 5],
+  [TOP - 8, 2],
+  [TOP, 0.5],
+  [BAIL + 2, 0.5],
+  [BAIL + 10, 4],
+  [BOW - 27, 4],
+  [BOW - 11, 1.5],
+  [BOW + 23, 1.5],
+  [BOW + 37, 8],
+  [PIPE1 - 4, 6],
+  [LANES, 8],
   [LAP, 9],
 ]
 
-const LEFT_W: Keys = [
+const BOTH_W: Keys = [
   [0, 9.5],
-  [26, 9.5],
-  [36, 14.6],
-  [70, 14.6],
-  [80, 9],
-  [100, 7.5],
-  [164, 7.5],
-  [176, 8.5],
-  [224, 8.5],
-  [236, 14.8],
-  [362, 14.8],
-  [386, 11],
-  [504, 11],
-  [528, 8],
-  [608, 8],
-  [626, 15.2],
-  [BOW, 15.2],
-  [760, 14],
-  [880, 14],
-  [906, 9.5],
-  [LIP, 9.5],
-  [1000, 15],
-  [1112, 15],
-  [1136, 11],
-  [LAP - 24, 11],
+  [LIFT - 11, 9.5],
+  [LIFT + 4, 8.6],
+  [LIFT + 66, 8.6],
+  [TOP + 4, 7.4],
+  [RIDE.brink - 8, 7.4],
+  [RIDE.over + 4, 6],
+  [RIDE.gap, 6],
+  [RIDE.bowl + 24, 10],
+  [RIDE.run - 14, 10],
+  [RIDE.run + 14, 6.2],
+  [BAIL, 6.5],
+]
+/** From the wave to the end of the table. */
+const REST_W: Keys = [
+  [BOW + 19, 8],
+  [BOW + 45, 7.5],
+  [PIPE1 - 24, 7.5],
+  [PIPE1 + 4, 8.5],
+  [PLUNGER + 10, 9],
+  [LANES - 24, 10],
+  [LANES + 4, 13],
+  [DRAIN - 24, 13],
+  [DRAIN, 10.5],
+]
+
+const LEFT_W: Keys = [
+  ...BOTH_W,
+  [BAIL + 20, 11],
+  [BAIL + 30, 15],
+  [BOW, 15],
+  ...REST_W,
+  [SHOP - 26, 10],
+  [SHOP - 6, 15],
+  [SHOP + 33, 15],
+  [SHOP + 62, 9.5],
   [LAP, 9.5],
 ]
 
 const RIGHT_W: Keys = [
-  [0, 9.5],
-  [80, 9],
-  [100, 7.5],
-  [164, 7.5],
-  [176, 8.5],
-  [362, 8.5],
-  [386, 10],
-  [504, 10],
-  [528, 8],
-  [620, 8],
-  [636, 10],
-  [BOW, 10],
-  [760, 14],
-  [880, 14],
-  [906, 9.5],
-  [LIP, 9.5],
-  [1000, 15],
-  [1112, 15],
-  [1136, 11],
-  [LAP - 24, 11],
+  ...BOTH_W,
+  [BAIL + 22, 11],
+  [BOW, 11],
+  ...REST_W,
+  // Room on the outside of the bend for those who find it late.
+  [DRAIN + 22, 13.5],
+  [DRAIN + 62, 13.5],
+  [SHOP - 6, 9.5],
   [LAP, 9.5],
 ]
 
 function attrAt(s: number): Attr {
   const a: Attr = { ...PLAIN }
-  if (s < 98) a.line = s > 26 && s < 68 ? -3 : 0
-  else if (s < CREST) {
+  if (s < LIFT || s >= DRAIN) {
+    if (s > SHOP - 44 && s < SHOP + 36) a.line = -4
+    return a
+  }
+  // The road holds what it had at its last pin, so zones begin a little early.
+  if (s < BOW - 3) {
     a.level = 1
-    a.leftShoulder = a.rightShoulder = 0.5
-    a.line = s > 162 && s < 250 ? -3.5 : 0
-    if (s >= 257) a.zones |= GP_ZONE.ramp
-  } else if (s < 632) {
-    a.level = s < 524 || s > 574 ? 1 : 0
-    a.leftShoulder = a.rightShoulder = 0.5
-    if (s < 304) a.zones |= GP_ZONE.fall
-    if (s >= 320 && s < 330) a.zones |= GP_ZONE.ramp
-    if (s >= 576 && s < 585) a.zones |= GP_ZONE.ramp
-    if (s >= 598 && s < 607) a.zones |= GP_ZONE.ramp
-    a.line = s > 376 && s < 512 ? 3 : 0
-  } else if (s < BOW) {
+    a.leftShoulder = a.rightShoulder = s > TOP && s < BAIL ? 0.3 : 0.5
+    if (s > RIDE.bowl && s < RIDE.run) a.line = 2
+    if (s >= BOW - 12) a.zones |= GP_ZONE.ramp
+    return a
+  }
+  if (s < PIPE0 - 6) {
     a.level = 1
+    a.wall = 'none'
     a.leftShoulder = a.rightShoulder = 0.5
-    if (s >= 734) a.zones |= GP_ZONE.ramp
-  } else if (s < SEA0) {
-    a.wall = 'cliff'
     a.zones |= GP_ZONE.fall
-  } else if (s < SEA1) {
-    a.level = -1
-    a.wall = 'cliff'
-    a.surface = 'water'
-    a.zones |= GP_ZONE.water
-    if (s < 784) a.zones |= GP_ZONE.fall
-  } else if (s < LIP) {
+    return a
+  }
+  if (s < PIPE1) {
     a.level = 1
-    a.wall = 'cliff'
-    a.leftShoulder = a.rightShoulder = 0.5
-    if (s >= 968) a.zones |= GP_ZONE.ramp | GP_ZONE.glide
-  } else if (s < SAND) {
-    a.wall = 'cliff'
-    a.zones |= GP_ZONE.glide | GP_ZONE.fall
-  } else if (s < 1118) {
-    a.surface = s < 1100 ? 'dirt' : 'road'
-    a.line = -3
-  } else if (s < 1182) a.line = 3
+    a.leftShoulder = a.rightShoulder = 0.3
+    return a
+  }
+  // On the pier the table has rails, and sand only where the wave runs out.
+  if (s < PLUNGER - 4) a.surface = 'dirt'
+  else a.leftShoulder = a.rightShoulder = 0.6
   return a
 }
 
@@ -247,131 +247,150 @@ const yAt = (s: number) => heightAt({ lap: LAP, y: ROAD_Y, soft: ROAD_SOFT }, s)
 const above = (keys: Keys): [number, number][] =>
   keys.map(([s, y]) => [s, y - yAt(s)])
 
-const HIGH: Keys = [
-  [244, yAt(244)],
-  [257, yAt(257)],
-  [CREST, 26.6],
-  [273, 25.2],
-  [281, 22.6],
-  [288, 21.4],
-  [295, 22.2],
-  [303, 24.4],
-  [310, 24.6],
-  [319, 21.8],
-  [327, 20.2],
-  [337, 21.8],
+/** The wire ramp over the bumpers of the table. */
+const WIRE = LANES + 34
+export const RAMP: Keys = [
+  [WIRE, yAt(WIRE)],
+  [WIRE + 4, yAt(WIRE + 4) + 0.2],
+  [WIRE + 24, 19],
+  [WIRE + 50, 18.4],
+  [WIRE + 66, 16.6],
+  [WIRE + 74, 16.4],
 ]
 
-/** A pier over the beach for those who stayed in the air. */
-const PIER: Keys = [
-  [1078, 8],
-  [1096, 8],
-  [1112, 6],
-  [1130, yAt(1130)],
-]
+/** Where the way up to the sun deck begins. */
+const SUN = BAIL + 32
 
 const DECKS: GpDeck[] = [
-  // The high track: no dive, but no rails either.
-  { s0: 244, s1: 337, lat0: -14.8, lat1: -9.2, rail: false, rise: above(HIGH) },
-  // Up to the sun deck of the ship.
   {
-    s0: 652,
-    s1: 744,
-    lat0: -15.2,
-    lat1: -9.2,
+    s0: SUN,
+    s1: BOW - 3,
+    lat0: -15,
+    lat1: -9,
     rail: true,
     rise: [
-      [652, 0],
-      [655, 0.2],
-      [666, 3.4],
-      [744, 3.4],
+      [SUN, 0],
+      [SUN + 3, 0.2],
+      [SUN + 14, 3.4],
+      [BOW - 3, 3.4],
     ],
   },
-  { s0: 1078, s1: 1130, lat0: 6.5, lat1: 14, rail: false, rise: above(PIER) },
+  {
+    s0: WIRE,
+    s1: WIRE + 74,
+    lat0: -13,
+    lat1: -8,
+    rail: true,
+    rise: above(RAMP),
+  },
+  // The orbit: a banked lane along the right wall of the table.
+  {
+    s0: WIRE + 4,
+    s1: WIRE + 64,
+    lat0: 8.2,
+    lat1: 13,
+    rail: true,
+    rise: [
+      [WIRE + 4, 0],
+      [WIRE + 7, 0.2],
+      [WIRE + 15, 1.6],
+      [WIRE + 52, 1.6],
+      [WIRE + 64, 0],
+    ],
+  },
 ]
 
 const BLOCKS: GpBlock[] = [
+  // Left with the train on its chain, or right up the painters' planks.
+  { s0: LIFT + 8, s1: LIFT + 64, lat0: -0.5, lat1: 0.5, look: 'chain' },
+  ...[48, 68, 88].map((d) => ({
+    s0: BAIL + d,
+    s1: BAIL + d + 8,
+    lat0: -1.6,
+    lat1: 2.4,
+    look: 'funnel',
+  })),
+  // P, I, K and E.
+  ...[-6.4, 0, 6.4].map((lat) => ({
+    s0: LANES,
+    s1: LANES + 13,
+    lat0: lat - 0.35,
+    lat1: lat + 0.35,
+    look: 'lane',
+  })),
   // Racks between the street and Julia's shop, which you may drive through.
-  { s0: 38, s1: 66, lat0: -9.4, lat1: -7.6, look: 'shop' },
-  { s0: 674, s1: 682, lat0: -1.4, lat1: 2.6, look: 'funnel' },
-  { s0: 696, s1: 704, lat0: -1.4, lat1: 2.6, look: 'funnel' },
-  { s0: 718, s1: 726, lat0: -1.4, lat1: 2.6, look: 'funnel' },
-  { s0: 818, s1: 840, lat0: -3, lat1: 3, top: -1.6, look: 'wreck' },
+  { s0: SHOP, s1: SHOP + 28, lat0: -9.6, lat1: -7.8, look: 'shop' },
 ]
+
+/** Bumpers, slingshots and flippers stand at these stations. */
+export const BUMP = LANES + 46
+export const FLIP1 = LANES + 126
+export const FLIP2 = DRAIN - 38
 
 function boxes(): GpBoxRow[] {
   return [
-    { id: 0, s: 84, lanes: [-6, -2, 2, 6] },
-    { id: 1, s: 214, lanes: [-5.4, -1.8, 1.8, 5.4] },
-    { id: 2, s: 376, lanes: [-6, -2, 2, 6] },
-    { id: 3, s: 552, lanes: [-5.4, -1.8, 1.8, 5.4] },
-    { id: 4, s: 654, lanes: [-6.4, -3.2, 4.4, 7.6] },
-    { id: 5, s: 800, lanes: [-7, -2.4, 2.4, 7], y: -4 },
-    { id: 6, s: 930, lanes: [-5.4, -1.8, 1.8, 5.4] },
-    { id: 7, s: 1094, lanes: [-7, -2.4, 2.4, 7] },
-    { id: 8, s: 1186, lanes: [-6, -2, 2, 6] },
+    { id: 0, s: 68, lanes: [-6, -2, 2, 6] },
+    { id: 1, s: TOP + 14, lanes: [-5, -1.7, 1.7, 5] },
+    { id: 2, s: RIDE.run + 6, lanes: [-5, -1.7, 1.7, 5] },
+    { id: 9, s: RIDE.screw + 52, lanes: [-4.5, -1.5, 1.5, 4.5] },
+    // Below, for those who leave the sun deck to others.
+    { id: 3, s: BAIL + 76, lanes: [-5.6, 4.6, 7.6] },
+    { id: 4, s: PIPE0 + 64, lanes: [-20, -13, -6.5, 0, 6.5, 13, 20] },
+    { id: 5, s: LANES - 30, lanes: [-6, -2, 2, 6] },
+    { id: 6, s: FLIP1 + 18, lanes: [-8, -4, 0, 4, 8] },
+    { id: 7, s: DRAIN + 50, lanes: [-6, -2, 2, 6] },
+    { id: 8, s: SHOP + 20, lanes: [-13.4, -11] },
   ]
 }
 
 function coinList() {
   const { coins, row } = coinRows()
-  row(4, 41, 7, () => -12)
-  row(4, 44, 7, (i) => 5 - i)
-  row(3, 128, 12, () => 0)
-  row(5, 178, 12, () => -5)
-  row(4, 277, 10, () => -12)
-  row(3, 345, 7, () => 0)
-  // The high side of the bowl, then low across its floor.
-  row(6, 394, 12, () => -7.5)
-  row(4, 484, 9, (i) => 5 - i)
-  row(3, 614, 7, () => 0)
-  row(4, 672, 12, () => -12.2)
-  row(4, 670, 14, () => 7)
-  row(
-    5,
-    782,
-    8,
-    (i) => 4 + i,
-    (i) => -1.5 - i * 0.9,
-  )
-  row(
-    4,
-    824,
-    9,
-    () => -8,
-    () => -5,
-  )
-  row(5, 914, 9, (i) => -5 + i)
-  row(
-    5,
-    1006,
-    13,
-    (i) => -4 + i * 2.6,
-    (i) => 19 - i * 1.6,
-  )
-  row(4, 1046, 9, (i) => -7 + i)
-  row(3, 1086, 9, () => 9)
-  row(5, 1140, 8, () => 6)
-  row(3, 1194, 6, () => 0)
+  row(4, 24, 7, (i) => 4 - i * 2.6)
+  // The planks have the money, the chain has the speed.
+  row(5, LIFT + 18, 9, () => 4.6)
+  row(3, RIDE.over + 12, 5, () => 0)
+  row(6, RIDE.loop + 12, 12, () => 0)
+  // High on the wall of the bowl, or low across its floor.
+  row(6, RIDE.bowl + 28, 11, () => -7)
+  row(4, RIDE.bowl + 50, 9, () => 6)
+  // Round the screw on one side or the other, and across for the boxes.
+  row(7, RIDE.screw + 8, 6, () => -4.2)
+  row(7, RIDE.screw + 8, 6, () => 4.2)
+  row(6, RIDE.screw + 62, 6, (i) => 4.2 - i * 1.6)
+  row(4, SUN + 16, 13, () => -12)
+  row(4, SUN + 12, 15, () => 6.8)
+  // Three strings that wind round the barrel, one after the other.
+  row(11, PIPE0 + 26, 5, (i) => 3 + i * 2.3)
+  row(11, PIPE0 + 102, 5, (i) => -3 - i * 2.3)
+  row(7, PIPE0 + 176, 5, (i) => 14 - i * 2.3)
+  row(4, PLUNGER + 18, 7, (i) => 5 - i)
+  for (const lat of [-3.2, 3.2, 9.6]) row(2, LANES + 3, 5, () => lat)
+  // The lane at the edge is far round, so it has more, and leads to the ramp.
+  row(6, LANES - 8, 3.5, () => -9.8)
+  row(10, WIRE + 8, 5, () => -10.5)
+  row(4, BUMP + 6, 11, () => 11)
+  row(4, FLIP1 + 34, 6, () => 0)
+  row(6, DRAIN + 8, 8, () => -5)
+  row(9, SHOP - 14, 4.5, (i) => Math.max(-12.3, -8 - i * 1.3))
+  row(3, LAP - 28, 7, () => 0)
   return coins
 }
 
 const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'arm' },
-  { s: 345, kind: 'split' },
-  { s: 660, kind: 'split' },
-  { s: 950, kind: 'split' },
+  { s: RIDE.bowl, kind: 'split' },
+  { s: BOW - 15, kind: 'split' },
+  { s: LANES - 14, kind: 'split' },
   { s: 0, kind: 'lap' },
 ]
 
 const HAZARDS = hazards([
-  // Retro Row: a lowrider that hops over the crossing, one that hops you, and
-  // a parade balloon of a very calm rabbit.
+  // Retro Row: a lowrider that hops over the crossing, and one that hops you.
   {
     kind: 'cross',
     look: 'lowrider',
-    s: 27,
-    every: 10,
+    s: 34,
+    every: 11,
     side: 0,
     len: 4.6,
     r: 1.2,
@@ -382,36 +401,43 @@ const HAZARDS = hazards([
   {
     kind: 'spring',
     look: 'hopper',
-    s: 74,
-    lat: 5.6,
+    s: 56,
+    lat: 5.8,
     r: 1.9,
     power: 9,
     cheer: 'Boing!',
   },
+  // A car that nobody coupled comes back down the lift.
   {
-    kind: 'swoop',
-    look: 'jojo',
-    s: 86,
-    s1: 40,
-    lat: 2,
-    every: 16,
-    warn: 3,
-    run: 7,
-    r: 3,
-    tall: 5,
-    up: 0.6,
-    fx: 'push',
-    power: 4,
-    lap0: 2,
-    ouch: 'Jojo hug!',
+    kind: 'roll',
+    look: 'coaster',
+    s: LIFT + 64,
+    s1: LIFT + 4,
+    lat: -4.8,
+    wide: 0,
+    every: 14,
+    speed: 9,
+    r: 1.3,
+    ouch: 'Rollback!',
+  },
+  {
+    kind: 'patrol',
+    look: 'painter',
+    s: LIFT + 50,
+    lat: 5,
+    wide: 5,
+    every: 5,
+    r: 0.8,
+    fx: 'slow',
+    ouch: 'Wet paint!',
   },
   // Cyclone Bowl really does have a bowling ball.
   {
     kind: 'roll',
     look: 'bowling',
-    s: 382,
-    s1: 522,
-    every: 20,
+    s: RIDE.bowl + 22,
+    s1: RIDE.run - 10,
+    every: 14,
     speed: 13,
     r: 1.7,
     lat: 0,
@@ -419,34 +445,23 @@ const HAZARDS = hazards([
     weave: 3,
     ouch: 'Strike!',
   },
-  // On deck: shuffleboard, and a seal who mops.
-  {
-    kind: 'patrol',
+  // On deck: shuffleboard, a seal who mops, and on the last lap the ghosts.
+  ...[0, 1, 2].map((i) => ({
+    kind: 'patrol' as const,
     look: 'disc',
-    s: 687,
+    s: BAIL + 58.6 + i * 3.4,
     lat: 0.6,
-    wide: 13,
-    every: 4.6,
+    wide: 15,
+    every: 5,
+    delay: i * 1.7,
     r: 1,
-    tall: 0.6,
+    tall: 0.7,
     ouch: 'Ten off!',
-  },
-  {
-    kind: 'patrol',
-    look: 'disc',
-    s: 691,
-    lat: 0.6,
-    wide: 13,
-    every: 4.6,
-    delay: 2.3,
-    r: 1,
-    tall: 0.6,
-    ouch: 'Ten off!',
-  },
+  })),
   {
     kind: 'patrol',
     look: 'seal',
-    s: 711,
+    s: BAIL + 82,
     lat: 0,
     wide: 13,
     every: 8,
@@ -455,154 +470,172 @@ const HAZARDS = hazards([
     ouch: 'Wet deck!',
   },
   {
-    kind: 'wind',
-    look: 'steam',
-    s: 724,
-    s1: 738,
-    every: 9,
-    run: 2,
-    across: 5,
-    side: 0,
-    lap0: 2,
-  },
-  // Harbor: an octopus with a traffic job, jellyfish like trampolines, a ray
-  // that lets you ride along.
-  {
-    kind: 'swim',
-    look: 'arm',
-    s: 806,
-    lat: 9,
+    kind: 'patrol',
+    look: 'ghosts',
+    s: BAIL + 101,
+    lat: 0.4,
     wide: 12,
-    side: 1,
-    y: -4.6,
-    every: 6,
-    run: 3,
-    r: 1.2,
-    len: 2.4,
-    tall: 2.4,
-    ouch: 'Stop means stop!',
-  },
-  {
-    kind: 'patrol',
-    look: 'jelly',
-    s: 850,
-    lat: -6,
-    wide: 5,
     every: 7,
-    y: -3,
-    r: 1.6,
-    tall: 1.8,
-    fx: 'launch',
-    power: 9,
-    cheer: 'Jelly jump!',
+    r: 1.4,
+    fx: 'slow',
+    lap0: 3,
+    ouch: 'Boo!',
   },
+  // In the barrel: dolphins over your head, jellyfish to bounce off, and Jojo.
+  ...[0, 1].map((i) => ({
+    kind: 'roll' as const,
+    look: 'dolphin',
+    s: PIPE0 + 64,
+    s1: PIPE0 + 194,
+    every: 15,
+    delay: i * 7,
+    speed: 16,
+    r: 1.1,
+    wide: 26,
+    weave: 5,
+    bounce: 4.4,
+    lat: i * 9,
+    cheer: 'Splash!',
+    ouch: 'Dolphin kiss!',
+  })),
   {
-    kind: 'patrol',
+    kind: 'spring',
     look: 'jelly',
-    s: 862,
-    lat: 5,
-    wide: 6,
-    every: 8,
-    delay: 2,
-    y: -3,
-    r: 1.6,
-    tall: 1.8,
-    fx: 'launch',
-    power: 9,
-    cheer: 'Jelly jump!',
-  },
-  {
-    kind: 'escort',
-    look: 'ray',
-    s: 784,
-    s1: 892,
-    every: 9,
-    y: -6,
+    s: PIPE0 + 88,
     lat: -7,
-    r: 1.6,
-    len: 4,
-    tall: 1,
-    draft: 4,
-    speed: 21,
-    fx: 'none',
-    cheer: 'Ray ride!',
+    r: 1.8,
+    power: 9,
+    cheer: 'Jelly jump!',
   },
-  // A pelican surfs the wave beside you.
   {
-    kind: 'escort',
-    look: 'pelican',
-    s: 900,
-    s1: 980,
-    every: 7,
-    lat: 6,
-    r: 1,
-    len: 3,
-    tall: 2,
-    draft: 3,
-    speed: 22,
-    fx: 'none',
-    cheer: 'Surf buddy!',
+    kind: 'spring',
+    look: 'jelly',
+    s: PIPE0 + 148,
+    lat: 9,
+    r: 1.8,
+    power: 9,
+    cheer: 'Jelly jump!',
   },
-  // The wave of the last lap is bigger and faster.
   {
     kind: 'zone',
     look: 'rush',
-    s: 906,
-    s1: 966,
-    wide: 19,
-    pace: 1.14,
-    lap0: 3,
+    s: PIPE0 + 24,
+    s1: PIPE0 + 224,
+    wide: 60,
+    pace: 1.07,
+    lap1: 2,
   },
   {
-    kind: 'roll',
-    look: 'volleyball',
-    s: 1104,
-    s1: 1046,
-    every: 11,
-    speed: 9,
-    r: 2.3,
-    bounce: 6,
-    wide: 12,
-    lat: -2,
-    ouch: 'Out!',
-    cheer: 'Nice set!',
+    kind: 'zone',
+    look: 'rush',
+    s: PIPE0 + 24,
+    s1: PIPE0 + 224,
+    wide: 60,
+    pace: 1.15,
+    lap0: 3,
+  },
+  // The table.
+  ...(
+    [
+      [0, 0],
+      [13, -4.4],
+      [13, 4.4],
+      [28, 0],
+    ] as const
+  ).map(([d, lat], i) => ({
+    kind: 'bumper' as const,
+    look: 'bumper',
+    s: BUMP + d,
+    lat,
+    r: 1.7,
+    tall: 2.4,
+    power: 8,
+    ouch: ['100 points!', '500 points!', 'Ding ding!', '1000 points!'][i],
+  })),
+  ...[-1, 1].map((side) => ({
+    kind: 'bumper' as const,
+    look: 'sling',
+    s: FLIP1 - 8,
+    lat: side * 9.6,
+    side,
+    r: 2,
+    tall: 1.6,
+    power: 9,
+    ouch: 'Sproing!',
+  })),
+  ...[-1, 1].map((side) => ({
+    kind: 'flipper' as const,
+    look: 'flipper',
+    s: FLIP1,
+    lat: side * 12.4,
+    side,
+    // They wait for somebody to touch them.
+    len: 6.4,
+    power: 31,
+    cheer: 'Flip!',
+    ouch: 'Flip!',
+  })),
+  {
+    kind: 'patrol',
+    look: 'target',
+    s: FLIP1 + 25,
+    lat: 0,
+    wide: 16,
+    every: 5.5,
+    r: 1.3,
+    fx: 'kick',
+    power: 7,
+    ouch: "Bull's-eye!",
+  },
+  ...[-1, 1].map((side) => ({
+    kind: 'flipper' as const,
+    look: 'longflipper',
+    s: FLIP2,
+    lat: side * 12.4,
+    side,
+    every: 2.4,
+    delay: side > 0 ? 1.2 : 0,
+    len: 8,
+    power: 32,
+    cheer: 'Jackpot!',
+    ouch: 'Jackpot!',
+  })),
+  ...[0, 1, 2].map((i) => ({
+    kind: 'roll' as const,
+    look: 'pinball',
+    s: LANES + 24,
+    s1: DRAIN - 18,
+    every: 18,
+    delay: i * 6,
+    speed: 14,
+    r: 1.9,
+    lat: [-3, 4, 0][i],
+    wide: 8,
+    weave: 4,
+    lap0: 3,
+    ouch: 'Multiball!',
+  })),
+  // Home: a skater, and a gull who likes fries.
+  {
+    kind: 'patrol',
+    look: 'skater',
+    s: DRAIN + 78,
+    lat: 3.6,
+    wide: 8,
+    every: 6,
+    r: 0.8,
+    fx: 'push',
+    power: 3,
+    ouch: 'Twirl!',
   },
   {
     kind: 'swoop',
     look: 'gull',
-    s: 1066,
-    every: 8,
+    s: LAP - 28,
+    every: 9,
     lat: 0,
     lap1: 2,
     ouch: 'Snack thief!',
-  },
-  // A pinball table of a street.
-  ...[
-    [1138, -5.5],
-    [1150, -7],
-    [1158, 7],
-  ].map(([s, lat], i) => ({
-    kind: 'patrol' as const,
-    look: 'bumper',
-    s,
-    lat,
-    wide: 0,
-    delay: i,
-    r: 1.4,
-    tall: 1.6,
-    ouch: '100 points!',
-  })),
-  {
-    kind: 'roll',
-    look: 'pinball',
-    s: 1190,
-    s1: 1122,
-    every: 11,
-    speed: 12,
-    r: 1.8,
-    wide: 12,
-    lap0: 3,
-    ouch: 'Tilt!',
   },
 ])
 
@@ -616,75 +649,60 @@ export const longbeachCourse = buildPlan({
   left: LEFT_W,
   right: RIGHT_W,
   attr: attrAt,
-  flat: (s) =>
-    (s > 238 && s < 356) || (s > 512 && s < 790) || (s > SAND && s < 1110),
-  // A bowl to ride like a wall, and a wave that leans the way it curls.
-  bank: (s, auto) => (s > 357 && s < 512 ? auto * 2.4 : auto),
+  flat: (s) => (s > LIFT && s < PIPE1 + 4) || (s > LANES - 6 && s < DRAIN - 6),
+  bank: (s, auto) => (s > PLUNGER && s < LANES ? auto * 1.5 : auto),
   fittings: {
+    rides: [{ kind: 'mag', s0: PIPE0, s1: PIPE1, pipe: BARREL, look: 'wave' }],
+    crates: crates([
+      ...crateRow(LIFT + 30, 4.8, 3, { look: 'bucket' }),
+      ...crateRow(BUMP + 54, 0, 5, { look: 'target' }),
+    ]),
     ramps: [
-      { s: 257, length: CREST - 257, vy: 5, lat0: -9.2, lat1: 8.5 },
-      { s: 320, length: 10, vy: 8, lat0: -9.2, lat1: 8.5 },
-      { s: 328, length: 9, vy: 5.5, lat0: -14.8, lat1: -9.2 },
-      { s: 576, length: 9, vy: 6 },
-      { s: 598, length: 9, vy: 6 },
-      { s: 734, length: BOW - 734, vy: 5 },
+      { s: LIFT + 36, length: 8, vy: 6, lat0: 0.5, lat1: 9 },
+      { s: BOW - 10, length: 10, vy: 6 },
+      { s: WIRE + 68, length: 6, vy: 6, lat0: -13, lat1: -8 },
     ],
-    glide: [{ s: LIP, vy: 5 }],
-    updrafts: [
-      { s: 1012, lateral: -6, radius: 5, lift: 7 },
-      { s: 1052, lateral: 7, radius: 5, lift: 7 },
-    ],
-    rings: [
-      ring(1003, -2, 19),
-      ring(1034, 1, 18.4),
-      ring(1062, 5, 14),
-      ring(1010, 3, 11.4),
-      ring(1036, -3, 6.8),
-      { ...ring(766, 0, 14), lap0: 3 },
-    ],
+    glide: [],
+    updrafts: [],
+    rings: [],
     pads: [
-      pad(124, 0, 2.4),
-      pad(150, 0, 2.4),
-      pad(236, -5),
-      pad(290, -12, 2.2),
-      pad(363, 0, 2.6),
-      pad(420, -5, 2.4),
-      pad(462, -5, 2.4),
-      pad(530, 1, 2.2),
-      pad(54, -12, 1.9),
-      pad(704, -12.2, 2.2),
-      pad(706, 6.4, 2),
-      { ...pad(729, -12.2, 2.2), lap0: 3 },
-      { ...pad(730, -5), lap0: 3 },
-      { ...pad(730, 6), lap0: 3 },
-      pad(922, -3),
-      pad(922, 4),
-      pad(1104, 10, 2.4),
-      pad(1172, 1),
+      pad(LIFT - 6, 0, 2.6),
+      pad(LIFT + 20, -4.8, 2.4),
+      pad(LIFT + 42, -4.8, 2.4),
+      pad(LIFT + 58, 4.8, 2.4),
+      pad(RIDE.brink + 1, 0, 3),
+      pad(RIDE.loop - 3, 0, 3),
+      pad(RIDE.gap + 2, 0, 3),
+      pad(RIDE.bowl + 40, -7, 2.4),
+      pad(RIDE.bowl + 78, -7, 2.4),
+      pad(RIDE.screw - 6, 0, 3),
+      pad(BAIL + 4, 0, 3),
+      pad(BAIL + 36, 5.6, 2.4),
+      pad(BAIL + 66, 7, 2.4),
+      pad(RIDE.screw + 84, -4, 2.4),
+      { ...pad(BOW - 16, -12, 2.2), lap0: 3 },
+      { ...pad(BOW - 14, -5), lap0: 3 },
+      { ...pad(BOW - 14, 7), lap0: 3 },
+      pad(PIPE0 + 46, 11, 2.4),
+      pad(PIPE0 + 78, 0, 2.4),
+      pad(PIPE0 + 134, -15, 2.4),
+      pad(PIPE0 + 168, 12, 2.4),
+      pad(PIPE0 + 210, 0, 3),
+      pad(PLUNGER, -4, 2.2),
+      pad(PLUNGER, 0, 2.2),
+      pad(PLUNGER, 4, 2.2),
+      pad(LANES + 16, -9.8, 2),
+      pad(WIRE + 30, -10.5, 2),
+      pad(BUMP + 34, 11, 2),
+      pad(DRAIN + 72, -3, 2.6),
+      pad(SHOP + 10, -12.4, 2),
     ],
-    water: [{ s0: SEA0, s1: SEA1, yMin: -11, yMax: 0 }],
-    falls: [
-      { s0: CREST, s1: 304, drop: 8 },
-      { s0: BOW, s1: SEA0, drop: 6 },
-      { s0: LIP, s1: SAND, drop: 6 },
-    ],
+    water: [],
+    falls: [{ s0: BOW, s1: PIPE0 - 2, drop: 8 }],
     decks: DECKS,
     blocks: BLOCKS,
-    currents: [
-      { s0: 806, s1: 846, lateral: -8, y: -5, radius: 4 },
-      { s0: 866, s1: 894, lateral: 0, y: -4, radius: 4 },
-    ],
-    air: [
-      {
-        s0: LIP - 8,
-        s1: 1134,
-        ceil: [
-          [LIP - 8, 27],
-          [1070, 27],
-          [1134, 12],
-        ],
-      },
-    ],
+    currents: [],
+    air: [],
     sections: SECTIONS,
     boxes: boxes(),
     coins: coinList(),
@@ -692,13 +710,13 @@ export const longbeachCourse = buildPlan({
     hazards: HAZARDS,
   },
   tour: [
-    { s: 26, back: 20, side: -14, up: 8 },
-    { s: 170, back: 30, side: 30, up: 12 },
-    { s: 420, back: 14, side: 40, up: 14 },
-    { s: 640, back: 50, side: 40, up: 18 },
-    { s: 830, back: 14, side: 5, up: 4 },
-    { s: 960, back: 26, side: -34, up: 14 },
-    { s: 1100, back: 50, side: 20, up: 20 },
-    { s: 1200, back: 26, side: 20, up: 16 },
+    { s: 26, back: 24, side: -14, up: 8 },
+    { s: RIDE.fall, back: 40, side: 34, up: 12 },
+    { s: RIDE.loop + 50, back: 40, side: -50, up: 10 },
+    { s: RIDE.screw + 50, back: 10, side: 60, up: 4 },
+    { s: BAIL + 60, back: 60, side: 46, up: 16 },
+    { s: PIPE0 + 204, back: -70, side: 30, up: 8 },
+    { s: LANES + 60, back: 90, side: 10, up: 34 },
+    { s: SHOP + 30, back: 36, side: 14, up: 10 },
   ],
 })

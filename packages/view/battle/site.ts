@@ -1,4 +1,4 @@
-import type { Vector3 } from 'three'
+import type * as T from 'three'
 import type { ArenaDef, BattleState, Block, Room } from '../../battle'
 import { groundAt, type Space } from '../../battle/space'
 import type { Race } from '../../sim'
@@ -27,6 +27,16 @@ export type ArenaCast = {
   play(f: ArenaFrame): void
 }
 
+/** Meshes with shaders of their own: glass, flakes, the glow of a fire. */
+export type ArenaExtras = {
+  root: T.Object3D
+  /** Once a frame. */
+  update(f: ArenaFrame): void
+  /** Before each lens draws. `room` is where it stands, or -1 for outside. */
+  view?(cam: T.PerspectiveCamera, room: number): void
+  dispose(): void
+}
+
 export type ArenaFx = Omit<FxKit, 'track'> & { site: Site }
 
 /** Everything that makes one arena look like a place. */
@@ -44,10 +54,14 @@ export type ArenaLook = {
   around?(site: Site, plot: Plot): void | Generator<string, void>
   /** Sliding walls, doors, animals: everything that moves by itself. */
   cast(site: Site, phone: boolean): ArenaCast
+  /** Whatever the scenery cannot be: see `ArenaExtras`. */
+  extras?(site: Site): ArenaExtras
   /** Particles and glows of its own. */
   fx?(kit: ArenaFx): ThemeFx
   /** Where shiny things in this room get what they mirror. Else its middle. */
-  mirror?(room: Room): Vector3 | undefined
+  mirror?(room: Room): T.Vector3 | undefined
+  /** This look draws its boost pads itself. */
+  pads?: true
   /** Grass on ground of kind `leaf`, 0 for none. */
   grass?: number
 }

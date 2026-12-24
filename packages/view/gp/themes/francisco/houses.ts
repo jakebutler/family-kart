@@ -517,6 +517,51 @@ export function shop(b: Bag, far: boolean, n: number) {
       b.box(wood, -3.7 + i * 0.925, y - 0.85, 4.9, 0.08, 0.7, 0.08)
   }
   kawara(b, far, tiles, h, 8, 8, 2.1, 1, wall)
+  if (!far) timbers(b, 4, 0.1, h, n)
+}
+
+/** Beams, boards and a round window on both ends of a shop, `out` from its middle. */
+export function timbers(
+  b: Bag,
+  out: number,
+  y0: number,
+  y1: number,
+  seed: number,
+) {
+  const wood = '#6b3d2a'
+  const h = y1 - y0
+  for (const turn of [1, 3]) {
+    // Boards burnt black against the weather, as far up as a kart may hit them.
+    panel(b, '#4a2f2c', turn, 0, y0 + 1.1, out + 0.03, 8, 2.2)
+    for (let i = 0; i < 9; i++)
+      panel(
+        b,
+        '#382322',
+        turn,
+        -3.8 + i * 0.95,
+        y0 + 1.1,
+        out + 0.05,
+        0.08,
+        2.2,
+      )
+    for (const x of [-3.85, 0, 3.85])
+      panel(b, wood, turn, x, y0 + h / 2, out + 0.07, 0.3, h)
+    for (const y of [y0 + 2.3, y1 - 0.2])
+      panel(b, wood, turn, 0, y, out + 0.08, 8, 0.28)
+    if (h > 5) {
+      panel(b, wood, turn, 0, y0 + 4.4, out + 0.08, 8, 0.22)
+      for (const x of [-1.95, 1.95]) {
+        panel(b, PAPER, turn, x, y0 + 5.8, out + 0.05, 1.9, 1.7)
+        b.kind = KIND.glass
+        b.phase = hash(seed + x + turn)
+        panel(b, '#ffe2a0', turn, x, y0 + 5.8, out + 0.08, 1.6, 1.4)
+        b.phase = 0
+        b.kind = KIND.plain
+        panel(b, wood, turn, x, y0 + 5.8, out + 0.1, 0.09, 1.5)
+        panel(b, wood, turn, x, y0 + 5.8, out + 0.1, 1.7, 0.09)
+      }
+    }
+  }
 }
 
 /** A flat panel on a wall. `turn` 0 faces +z, 1 faces +x, and so on round. */
@@ -617,6 +662,8 @@ export function hut(
     if (far) {
       if (k) window(0, 0, y, d / 2 + (bay ? 1 : 0), w * 0.62, 1.3)
       window(2, 0, y, d / 2, w * 0.62, 1.3)
+      for (const t of [1, 3])
+        for (const o of [-2.2, 2]) window(t, o, y, w / 2, 1.1, 1.5)
       continue
     }
     if (k) {

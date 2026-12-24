@@ -1,6 +1,6 @@
 import type { Act, Clearing } from '../../theme'
+import { bay } from './bay'
 import { bridge } from './bridge'
-import { garden, plantGarden, sea } from './garden'
 import { hills, plantHills } from './hills'
 import { inlays } from './inlay'
 import { mall } from './mall'
@@ -8,11 +8,12 @@ import { market, plantMarket } from './market'
 import { neons } from './neon'
 import { pagoda } from './pagoda'
 import { plantPlaza, plaza } from './plaza'
+import { sights } from './sights'
 
 export const CLEARINGS: Clearing[] = []
 
 // One act for each part of town, so that phones are answered in between.
-export const plant: Act = [plantPlaza, plantHills, plantGarden, plantMarket]
+export const plant: Act = [plantPlaza, plantHills, plantMarket]
 
 export const build: Act = [
   plaza,
@@ -21,8 +22,8 @@ export const build: Act = [
   hills,
   pagoda,
   bridge,
-  sea,
-  garden,
+  bay,
+  sights,
   market,
   neons,
 ]

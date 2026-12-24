@@ -50,7 +50,7 @@ async function open(width, height, phone = false) {
 }
 try {
   const tv = await open(960, 540)
-  await tv.goto(url + '/host/')
+  await tv.goto(url + '/host/?fly=0')
   await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
   const room = url + '/pad/?room=' + (await tv.locator('#code').innerText())
   const start = tv.locator('#start')
@@ -89,7 +89,7 @@ try {
 
   // Nobody has a phone at hand: one key, and off you go.
   const alone = await open(960, 540)
-  await alone.goto(url + '/host/')
+  await alone.goto(url + '/host/?fly=0')
   await alone.locator('body[data-phase=lobby] #demo:enabled').waitFor()
   await alone.keyboard.press('Enter')
   await alone.locator('body[data-phase=race]').waitFor({ state: 'attached' })

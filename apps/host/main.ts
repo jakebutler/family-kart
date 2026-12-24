@@ -16,6 +16,7 @@ import {
 } from './setup'
 import { gpOn, gpRename } from './gp-courses'
 import { Front } from './front'
+import { Flight, sweep } from './flyover'
 import { Paper, type Note } from './paper'
 import { arenaNote, luckyPicture, noteOf, stripPicture } from './scenes'
 import { Tally } from './gp-tally'
@@ -119,8 +120,10 @@ import {
   balloonRow,
   battleHud,
   battleHudCss,
+  battleOut,
   battleNotes,
   battleTime,
+  prankIn,
 } from './battle-hud'
 import { BattleShow } from './battle-show'
 import { bindGpTune, hideGpTune, toggleGpTune } from './gp-tune'
@@ -812,6 +815,7 @@ function send(i: number) {
     people: [...seats.keys()],
     holiday: season.on,
     course: gpSession() ? gpName() : course?.name || 'Snow Circuit',
+    ...(flight && { fly: true }),
     countdown:
       phase === 'countdown'
         ? race.gp
@@ -887,7 +891,10 @@ function send(i: number) {
                 ? 'Steer • Brake'
                 : 'Steer • Auto gas',
   }
-  if (data.battle && finished) data.battle.watching = track?.watching(i)
+  if (data.battle && finished) {
+    data.battle.watching = track?.watching(i)
+    data.battle.prank = prankIn(race, i)
+  }
   room.send(i + 1, data)
 }
 function broadcast() {
@@ -896,7 +903,7 @@ function broadcast() {
 /** Tells each phone what changed for its own driver. */
 function sendNews() {
   for (const [i] of seats) {
-    const news = gpNews(race, i) + (track?.watching(i) ?? '')
+    const news = gpNews(race, i) + (track?.watching(i) ?? '') + prankIn(race, i)
     if (told.get(i) !== news) send(i)
     told.set(i, news)
   }
@@ -1202,6 +1209,13 @@ function listen() {
     if (gpSession() && race.gp?.autoGas && m.autoGas !== undefined)
       race.gp.autoGas[i] = !!m.autoGas
     if (gpSession() && m.help !== undefined) gpSetHelp(race, i, m.help)
+    if (flight) {
+      // Everybody is ready. What they press now means: go on.
+      if (m.ready !== d.ready || (m.brake && !d.honked)) flight.land()
+      d.honked = m.brake
+      send(i)
+      return
+    }
     if (phase === 'lobby') {
       front.steer(i, m.steer)
       if (m.brake && !d.honked) front.hop(i)
@@ -1314,6 +1328,8 @@ async function gather(people: number[]) {
     await new Promise((done) => setTimeout(done, 100))
   }
 }
+/** The look round before a race, while it is on. */
+let flight: Flight | null = null
 /** The places that have been on the paper this evening. */
 const seen = new Set<string>()
 async function begin(isDemo: boolean) {
@@ -1431,10 +1447,28 @@ async function begin(isDemo: boolean) {
     stage()
     render()
     // Whoever sees a place for the first time reads what is special about it.
-    await paper.tear(seen.has(place) ? 900 : 2600)
+    const known = seen.has(place)
     seen.add(place)
+    const grid = query.get('fly') === '0' ? null : (track?.flies ?? null)
+    if (grid !== null) {
+      // Who has been here this evening only sees who stands on the grid.
+      flight = new Flight(
+        invitation(),
+        (t) => track!.fly(race, t),
+        () => play('hint'),
+        known ? grid : 0,
+      )
+      broadcast()
+    }
+    await paper.tear(known || flight ? 900 : 2600)
+    if (flight) {
+      flight.start()
+      await flight.landed
+      flight = null
+    }
     resuming = false
-    countIn()
+    if (grid === null) countIn()
+    else await sweep(countIn)
   } catch (e) {
     cup.interrupt()
     tour.interrupt()
@@ -1987,7 +2021,9 @@ function hud(k: Race['karts'][number]) {
       k.retired
         ? 'Retired'
         : k.finish !== null
-          ? 'Finished  ' + clock(k.finish)
+          ? 'Finished  ' +
+            clock(k.finish) +
+            (track?.watching(i) ? '\nWatching ' + track.watching(i) : '')
           : '',
     )
     return
@@ -2114,7 +2150,7 @@ function tick(quiet = false) {
   run?.before(race)
   if (race.battle)
     for (const [seat, input] of lastInput)
-      if (input.use && !battleApi()!.standing(race, seat)) track?.another(seat)
+      if (battleOut(race, seat, input)) track?.another(seat)
   if (race.gp) stepGpHost(race, lastInput)
   else step(race, lastInput, settings.mode === 'cup' ? cup.onSwap : undefined)
   if (race.gp) {
@@ -2151,14 +2187,16 @@ function tick(quiet = false) {
 const view = () =>
   paper.over
     ? 'wrap'
-    : show.view ||
-      (phase !== 'lobby'
-        ? ''
-        : dialog.open
-          ? 'choose'
-          : seats.size
-            ? 'lobby'
-            : 'title')
+    : flight
+      ? 'intro'
+      : show.view ||
+        (phase !== 'lobby'
+          ? ''
+          : dialog.open
+            ? 'choose'
+            : seats.size
+              ? 'lobby'
+              : 'title')
 function frame(now: number) {
   requestAnimationFrame(frame)
   if (audio)
@@ -2170,6 +2208,7 @@ function frame(now: number) {
     })
   let elapsed = Math.max(0, now - last)
   last = now
+  if (flight) return flight.frame(elapsed)
   if (phase !== 'race' && phase !== 'countdown') return
   if (phase === 'countdown') {
     if (holdStart()) {
@@ -2444,7 +2483,13 @@ setInterval(() => {
   autoStart()
   if (phase === 'pause') pausedUI()
 }, 40)
+window.addEventListener('pointerdown', () => flight?.land())
 window.addEventListener('keydown', (e) => {
+  if (flight && !e.repeat) {
+    e.preventDefault()
+    flight.land()
+    return
+  }
   if (
     document.documentElement.classList.contains('replaying') ||
     document.querySelector('dialog[open]')

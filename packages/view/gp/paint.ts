@@ -579,8 +579,8 @@ ${CLONE_FADE}
     if (paved) coat = 0.0;
   } else if (${IS('plain')}) {
     // Paint: weather, dust, and dirt that rain has washed down.
-    c *= 0.9 + 0.2 * stain.r;
-    if (!level) c *= 1.0 - 0.2 * stain.g * (0.3 + 0.7 * stain.a);
+    c *= 1.0 + (stain.r - 0.5) * mix(0.2, 0.34, across);
+    if (!level) c *= 1.0 - mix(0.2, 0.34, across) * stain.g * (0.3 + 0.7 * stain.a);
     if (paved && !laid && way.x > 0.0) {
       // A painted floor: joints, scuffs and a dull film of dust.
       float lanes = max(1.0, floor((way.x + way.y) / 4.4));
@@ -635,8 +635,8 @@ ${CLONE_FADE}
     float wash = texture2D(uNoise, vPlace.xz * 0.045 - sway).g + 0.1 * sin(uTime * 0.8 + q.x * 0.2 + q.y * 0.13);
     c = mix(vPaint, vec3(1.0), 0.95 * smoothstep(0.1, 1.0, lace * 0.8 + (wash - 0.5) * 2.2 + 0.12));
   } else if (${IS('stucco')} || ${IS('plaster')}) {
-    c *= 0.88 + 0.22 * stain.r;
-    if (!level) c *= 1.0 - 0.2 * stain.g * (0.3 + 0.7 * stain.a);
+    c *= 1.0 + (stain.r - 0.55) * mix(0.22, 0.32, across);
+    if (!level) c *= 1.0 - mix(0.2, 0.3, across) * stain.g * (0.3 + 0.7 * stain.a);
   } else if (${IS('room')}) {
     if (level) {
       // Polished floors mirror the lamps.
@@ -861,6 +861,6 @@ ${CLONE_FADE}
   else if (level && coat > 0.0) polish = max(polish, 0.8 * coat);
   else polish = max(polish, 0.7 * sealed);
   if (polish > 0.05 && facing.y > 0.5) share = 1.0 + polish * (0.06 + 0.94 * pow(1.0 - nv, 5.0));
-  gl_FragColor = vec4(airOver(sum, vPlace), share);
+  gl_FragColor = vec4(airOver(gloomy(sum, vPlace), vPlace), share);
   #include <colorspace_fragment>
 }`

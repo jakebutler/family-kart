@@ -9,6 +9,7 @@ import { initLoose, stepLoose } from './loose'
 import {
   applyPads,
   applyWalls,
+  blowTailwind,
   fillDrive,
   GRID_S,
   HZ,
@@ -199,6 +200,7 @@ const LOST = 6 * HZ
 /**
  * Carries a driver back to the road who keeps the gas down but gets nowhere: a
  * small child turned round holds the stick over and does not know what to do.
+ * Going the wrong way counts twice: every metre of it has to be driven again.
  */
 function freeLost(
   gp: GpState,
@@ -212,7 +214,7 @@ function freeLost(
     k.lostTicks = 0
     return
   }
-  if (gas) k.lostTicks = (k.lostTicks ?? 0) + 1
+  if (gas) k.lostTicks = (k.lostTicks ?? 0) + (k.wrongWayTicks > 0 ? 2 : 1)
   if ((k.lostTicks ?? 0) >= LOST) startRescue(gp, k, tick)
 }
 
@@ -452,6 +454,7 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
   unroll(track, gp, tick)
   const roads = chartsOf(track)?.list ?? [track]
   const poses = roads.map((road, c) => poseHazards(road, gp, tick, c))
+  blowTailwind(race, gp)
   const n = sortSeats(race)
   for (let s = 0; s < n; s++) {
     const legacy = race.karts[seatOrder[s]]

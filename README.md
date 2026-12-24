@@ -53,7 +53,7 @@ Run browser tests individually after a build. They start temporary local servers
 | node tests/pad-steering.mjs              | Touch steering, brakes and hand preference                                                                                                       |
 | node tests/trial-live.mjs                | Solo ghost, replay and persistent best                                                                                                           |
 | node tests/cup-live.mjs                  | Three heats, standings, export and host recovery                                                                                                 |
-| node tests/battle-live.mjs               | Arena, phone and TV with CPU opponents                                                                                                           |
+| node tests/battle-live.mjs               | Balloon battles in all three arenas, two phones                                                                                                  |
 | node tests/library.mjs                   | Preset editor, map search and export                                                                                                             |
 | npm run e2e:remote -- --browser          | Private invitations through a local TLS proxy and browser                                                                                        |
 | node tools/evidence.mjs                  | See [K05 verification](docs/EVIDENCE.md) for physical logs and video sample data                                                                 |
