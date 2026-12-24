@@ -16,9 +16,13 @@ export function drawsSlowly() {
   return slow
 }
 
+// Read at once: the phone tidies its address up after joining.
+const insists =
+  typeof location !== 'undefined' &&
+  new URLSearchParams(location.search).has('quality')
+
 /**
  * May a page draw drivers in 3D for the menus? Not where the processor would
  * have to do it: the page would not answer meanwhile. `?quality=` insists.
  */
-export const picturesCheap = () =>
-  !drawsSlowly() || new URLSearchParams(location.search).has('quality')
+export const picturesCheap = () => insists || !drawsSlowly()

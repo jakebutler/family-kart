@@ -1,6 +1,7 @@
 import { type Bag, hash, ink } from '../../mesh'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import { folk, type Look } from './folk'
+import { fresco, FRESCOES } from './gable'
 import { CHROME, CREAM, MAT, type P3, some, WHITE } from './kit'
 import { letterTube } from './pike'
 import { pour } from './pour'
@@ -108,6 +109,8 @@ export type Front = {
   door?: -1 | 1
   /** How many floors with windows stand on the shop. */
   floors?: number
+  /** The painting on its side to the south, at -x or +x. */
+  art?: readonly [-1 | 1, keyof typeof FRESCOES]
 }
 
 const CLOTHES = [
@@ -660,6 +663,15 @@ export function facade(b: Bag, far: boolean, o: Front, seed = 1) {
       b.vert(s * half, h, s > 0 ? -d : 0, c),
     ]
     b.quad(v[0], v[1], v[2], v[3])
+  }
+  if (o.art) {
+    const [s, name] = o.art
+    const from = b.pos.length
+    fresco(b, far, FRESCOES[name], d, h)
+    b.rework(from, (v) =>
+      s < 0 ? v.set(-half - v.z, v.y, v.x - d) : v.set(half + v.z, v.y, -v.x),
+    )
+    b.kind = o.kind ?? MAT.stucco
   }
   const from = b.pos.length
   panel(b, o.wall, -half, 0, half, h, 0, 0.86)

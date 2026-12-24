@@ -36,6 +36,11 @@ export class Flock {
   private n = 0
   /** Where the plainer model takes over, in metres. */
   swap = 15
+  /**
+   * For hoops: their radius at scale 1. A lens that comes this many metres from
+   * the rim sees no hoop, or it would look at nothing else.
+   */
+  rim: readonly [radius: number, clear: number] | null = null
 
   constructor(
     shape: Bag | T.BufferGeometry | readonly T.BufferGeometry[],
@@ -90,6 +95,23 @@ export class Flock {
     if (this.n < this.max) m.toArray(this.all, this.n++ * 16)
   }
 
+  /** Is the rim of hoop `o`, whose middle is `d` metres off, in the way? */
+  private brushes(o: number, d: number, eye: T.Vector3) {
+    const [r, clear] = this.rim!
+    const { all } = this
+    const [x, y, z] = [all[o + 8], all[o + 9], all[o + 10]]
+    const size = Math.hypot(x, y, z)
+    if (d > size * r + clear) return false
+    // Along its axis and away from that.
+    const a =
+      ((eye.x - all[o + 12]) * x +
+        (eye.y - all[o + 13]) * y +
+        (eye.z - all[o + 14]) * z) /
+      size
+    const out = Math.sqrt(Math.max(0, d * d - a * a))
+    return Math.hypot(a, out - size * r) < clear
+  }
+
   /** `clear` is how near the lens anything may come. */
   view(cam: T.PerspectiveCamera, far: number, clear: number) {
     frustum.setFromProjectionMatrix(
@@ -103,6 +125,7 @@ export class Flock {
       ball.center.set(this.all[o + 12], this.all[o + 13], this.all[o + 14])
       const d = ball.center.distanceTo(cam.position)
       if (d > far || d < clear || !frustum.intersectsSphere(ball)) continue
+      if (this.rim && this.brushes(o, d, cam.position)) continue
       const k = this.meshes.length > 1 && d > near ? 1 : 0
       const out = this.meshes[k].instanceMatrix.array
       const at = counts[k]++ * 16

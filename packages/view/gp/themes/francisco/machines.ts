@@ -1,6 +1,6 @@
 import type * as T from 'three'
 import type { GpCrate } from '../../../../gp/types'
-import { Bag, hash, KIND } from '../../mesh'
+import { Bag, hash, ink, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import { car } from '../../town'
@@ -431,8 +431,200 @@ export function fuse(far: boolean) {
   return root
 }
 
+/** A flat shape laid round a barrel whose radius at each height is known. */
+function wrapped(
+  b: Bag,
+  color: string,
+  pts: readonly (readonly [number, number])[],
+  y0: number,
+  r: (y: number) => number,
+) {
+  const c = ink(color)
+  const at = (x: number, y: number) => {
+    const k = r(y0 + y)
+    const a = x / k
+    return b.put(
+      Math.sin(a) * k,
+      y0 + y,
+      Math.cos(a) * k,
+      Math.sin(a),
+      0,
+      Math.cos(a),
+      0,
+      c,
+    )
+  }
+  const mid = at(
+    pts.reduce((m, p) => m + p[0], 0) / pts.length,
+    pts.reduce((m, p) => m + p[1], 0) / pts.length,
+  )
+  const rim = pts.map(([x, y]) => at(x, y))
+  rim.forEach((v, i) => b.tri(mid, v, rim[(i + 1) % rim.length]))
+}
+
+/** A barrel of rice wine in its coat of straw, tied with rope. */
+function barrel(r: number, h: number) {
+  const b = new Bag()
+  const wide = (y: number) =>
+    r * (0.8 + 0.18 * Math.sin(Math.PI * Math.min(1, Math.max(0, y / h))))
+  b.kind = KIND.straw
+  lathe(
+    b,
+    '#f4e9cf',
+    0,
+    0,
+    0,
+    [
+      ...Array.from({ length: 9 }, (_, i): [number, number] => [
+        wide((i / 8) * h),
+        (i / 8) * h,
+      ]),
+      [wide(h) * 0.86, h + 0.06],
+    ],
+    30,
+  )
+  b.kind = KIND.wood
+  b.tube(
+    '#d9b47a',
+    0,
+    h - 0.06,
+    0,
+    wide(h) * 0.86,
+    0,
+    h + 0.02,
+    0,
+    wide(h) * 0.86,
+    30,
+  )
+  b.kind = KIND.straw
+  const loop = (y: number, k: number) =>
+    pipe(
+      b,
+      '#c79b4e',
+      Array.from({ length: 31 }, (_, i) => {
+        const a = (i / 30) * Math.PI * 2
+        return [Math.sin(a) * wide(y), y, Math.cos(a) * wide(y)] as const
+      }),
+      k,
+      7,
+    )
+  for (const y of [0.1, 0.13 * h, 0.87 * h, h - 0.04]) loop(y, 0.045)
+  // Rope runs up and down it, and is tied on top.
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.52
+    pipe(
+      b,
+      '#c79b4e',
+      Array.from({ length: 9 }, (_, k) => {
+        const y = (k / 8) * h
+        return [Math.sin(a) * wide(y), y, Math.cos(a) * wide(y)] as const
+      }),
+      0.032,
+      6,
+    )
+  }
+  b.kind = KIND.fabric
+  b.lump(RED, 0, h + 0.08, 0, 0.2, 0.1, 0.2, 4, 2)
+  b.kind = KIND.plain
+  const disc = (k: number) =>
+    Array.from({ length: 28 }, (_, i) => {
+      const a = (i / 28) * Math.PI * 2
+      return [Math.cos(a) * k, Math.sin(a) * k] as const
+    })
+  // Its brand: a flower in a red sun, seen from both sides.
+  const skin = (out: number) => (y: number) => wide(y) + out
+  const from = b.pos.length
+  for (const back of [false, true]) {
+    const start = back ? b.pos.length : from
+    wrapped(b, '#26386a', disc(0.5), h * 0.52, skin(0.012))
+    wrapped(b, '#e2342a', disc(0.44), h * 0.52, skin(0.018))
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + Math.PI / 2
+      wrapped(
+        b,
+        '#fff6e6',
+        disc(0.13).map(([x, y]) => [
+          x + Math.cos(a) * 0.19,
+          y + Math.sin(a) * 0.19,
+        ]),
+        h * 0.52,
+        skin(0.024),
+      )
+    }
+    wrapped(b, GOLD, disc(0.075), h * 0.52, skin(0.03))
+    if (back) b.rework(start, (v) => v.set(-v.x, v.y, -v.z))
+  }
+  return b
+}
+
+/** Two parcels, taped and labelled, that nobody was at home for. */
+function parcel(r: number, h: number) {
+  const b = new Bag()
+  const box = (
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    tall: number,
+    turn: number,
+    tone: string,
+  ) => {
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
+    const on = (
+      color: string,
+      px: number,
+      py: number,
+      pz: number,
+      pw: number,
+      ph: number,
+      pd: number,
+    ) =>
+      b.box(
+        color,
+        x + px * cos + pz * sin,
+        y + py,
+        z - px * sin + pz * cos,
+        pw,
+        ph,
+        pd,
+        { y: turn },
+      )
+    b.kind = KIND.cardboard
+    on(tone, 0, tall / 2, 0, w, tall, w)
+    b.kind = KIND.tape
+    on('#e8d9b4', 0, tall / 2, 0, w * 0.16, tall + 0.02, w + 0.02)
+    b.kind = KIND.plain
+    for (const s of [-1, 1]) {
+      const z1 = s * (w / 2 + 0.012)
+      on(PAPER, -w * 0.27, tall * 0.62, z1, w * 0.34, tall * 0.3, 0.02)
+      for (const k of [0.68, 0.6, 0.53])
+        on('#39405a', -w * 0.27, tall * k, z1 * 1.008, w * 0.26, 0.03, 0.02)
+      // This way up, as if anybody cared.
+      for (const e of [0.2, 0.34]) {
+        on(RED, w * e, tall * 0.26, z1, 0.045, tall * 0.2, 0.02)
+        for (const t of [-1, 1])
+          b.box(
+            RED,
+            x + (w * e + t * 0.045) * cos + z1 * sin,
+            y + tall * 0.34,
+            z - (w * e + t * 0.045) * sin + z1 * cos,
+            0.045,
+            0.16,
+            0.02,
+            { y: turn, z: t * 0.8 },
+          )
+      }
+    }
+  }
+  box(0, 0, 0, r * 1.72, h * 0.56, 0.08, '#c99a63')
+  box(0.08, h * 0.56, -0.04, r * 1.2, h * 0.42, -0.3, '#d8ad76')
+  return b
+}
+
 /** One leaf of a paper door: a wooden frame, paper, and part of a picture. */
 export function shoji(c: GpCrate): Bag | undefined {
+  if (c.look === 'barrel') return barrel(c.r ?? 0.85, (c.tall ?? 1.8) - 0.2)
+  if (c.look === 'parcel') return parcel(c.r ?? 0.85, c.tall ?? 1.8)
   if (!c.look?.startsWith('door')) return undefined
   const b = new Bag()
   const r = c.r ?? 1.6
@@ -489,6 +681,86 @@ export function shoji(c: GpCrate): Bag | undefined {
       0.045,
     )
     b.box('#e2472d', 0, 1.2, 0, wide - 0.2, 1.4, 0.1)
+  } else if (door === '486' || door === '661' || door === '723') {
+    const oval = (x: number, y: number, k: number, ky = k) =>
+      Array.from({ length: 30 }, (_, i) => {
+        const a = (i / 30) * Math.PI * 2
+        return [x + Math.cos(a) * k, y + Math.sin(a) * ky] as const
+      })
+    if (door === '486') {
+      // The skin of a drum: three commas in a ring.
+      plate(b, '#8f2f22', oval(0, 2.7, 1.3), -0.045, 0.045)
+      plate(b, '#fff0d0', oval(0, 2.7, 1.1), -0.055, 0.055)
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2
+        plate(
+          b,
+          '#26386a',
+          oval(Math.cos(a) * 0.52, 2.7 + Math.sin(a) * 0.52, 0.36),
+          -0.065,
+          0.065,
+        )
+        plate(
+          b,
+          '#26386a',
+          [
+            ...Array.from({ length: 12 }, (_, k) => {
+              const t = a + (k / 11) * 1.75
+              return [Math.cos(t) * 0.9, 2.7 + Math.sin(t) * 0.9] as const
+            }),
+            ...Array.from({ length: 12 }, (_, k) => {
+              const t = a + ((11 - k) / 11) * 1.75
+              const q = 0.9 - 0.62 * (1 - (11 - k) / 11) ** 0.7
+              return [Math.cos(t) * q, 2.7 + Math.sin(t) * q] as const
+            }),
+          ],
+          -0.064,
+          0.064,
+        )
+      }
+    } else if (door === '661') {
+      // Coins of gold rain on the cats.
+      for (const [x, y, k] of [
+        [-0.6, 4.2, 0.4],
+        [0.7, 3.5, 0.5],
+        [-0.5, 2.5, 0.55],
+        [0.6, 1.6, 0.42],
+        [-0.7, 1, 0.36],
+      ]) {
+        plate(b, '#b8701a', oval(x, y, k, k * 1.35), -0.045, 0.045)
+        plate(b, GOLD, oval(x, y, k * 0.84, k * 1.16), -0.055, 0.055)
+        plate(b, '#e09a2a', oval(x, y, k * 0.3, k * 0.5), -0.062, 0.062)
+      }
+    } else {
+      // Bamboo, as thick as an arm.
+      for (const [x, w, tone] of [
+        [-0.9, 0.3, '#4f8a46'],
+        [0.1, 0.38, '#6fa84f'],
+        [1, 0.26, '#3f7a4a'],
+      ] as const)
+        for (let k = 0; k < 4; k++)
+          b.box(tone, x, 0.75 + k * 1.28, 0, w, 1.2, 0.11)
+      for (const [x, y, a] of [
+        [-0.45, 3.4, 0.7],
+        [0.6, 2.4, 2.3],
+        [0.55, 4.2, 0.5],
+        [-0.4, 1.6, 2.5],
+      ])
+        for (const d of [-0.35, 0.2])
+          plate(
+            b,
+            '#8cc466',
+            oval(0, 0, 0.5, 0.12).map(
+              ([u, v]) =>
+                [
+                  x + u * Math.cos(a + d) - v * Math.sin(a + d),
+                  y + u * Math.sin(a + d) + v * Math.cos(a + d),
+                ] as const,
+            ),
+            -0.06,
+            0.06,
+          )
+    }
   } else {
     // Waves, and more waves.
     for (let row = 0; row < 3; row++)

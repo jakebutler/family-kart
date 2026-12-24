@@ -159,6 +159,9 @@ export function gear(phone: boolean) {
   }))
   return sets.flatMap(({ up, down }) => {
     up.reach = down.reach = 190
+    // Whoever flies right behind may not fill the lens with it.
+    up.lens = up.radius + 6
+    down.lens = down.radius + 6
     up.rig.shine.value = 0.5
     return [up, down]
   })

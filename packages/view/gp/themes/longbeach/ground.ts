@@ -95,7 +95,7 @@ export const spans: Span[] = [
   { s0: RIDE.bowl + 18, s1: BAIL, body: 'none', aloft: true },
   { s0: BAIL, s1: BOW, body: 'none', aloft: true },
   { s0: BOW, s1: PIPE0, body: 'none', aloft: true, open: true },
-  { s0: PIPE0, s1: PIPE1 - 14, body: 'none', aloft: true },
+  { s0: PIPE0, s1: PIPE1 - 3, body: 'none', aloft: true },
   { s0: PLUNGER + 6, s1: DRAIN - 4, body: 'none', aloft: true },
 ]
 
@@ -103,15 +103,15 @@ const every = (p: GpSample, m: number) => Math.floor(p.s / m) % 2 === 0
 
 export const look: Theme['look'] = () => {
   const street: Look = {
-    kind: MAT.wet,
+    kind: MAT.road,
     paint: (p, u) => {
       // A rainbow to cross on, as on Broadway.
       const lane = Math.min(4, Math.floor((u + 1) * 2.5))
       if (p.s >= 20 && p.s < 26)
         return ['#f2605c', '#f79a45', '#f5d458', '#45bf95', '#4d93dd'][lane]
       return Math.abs(u) < 0.62
-        ? pick(['#4b5567', '#475162', '#4f596c'], p.i * 1.7 + u)
-        : pick(['#535e72', '#4f596d'], p.i * 2.3 + u)
+        ? pick(['#6f7889', '#6a7384', '#747d8e'], p.i * 1.7 + u)
+        : pick(['#788293', '#727c8d'], p.i * 2.3 + u)
     },
     kerb: (p) => (every(p, 6) ? '#d9d2c6' : '#c9c1b4'),
     line: BUTTER,
@@ -229,7 +229,7 @@ export const verge: Theme['verge'] = (
       [16, at(16) - 0.5, paving(3), MAT.concrete],
     ]
   }
-  if (s >= PIPE1 - 14 && s < PLUNGER + 8)
+  if (s >= PIPE1 - 3 && s < PLUNGER + 8)
     return [
       [0, foot, pick(BEACH, n), MAT.sand],
       [3, foot + 0.2, pick(BEACH, n + 1), MAT.sand],

@@ -57,6 +57,8 @@ export type Place = {
   share?(s: number, y: number): number
   /** A world of its own, such as an orbit. `uPlace` tells the sky of it. */
   apart?: string
+  /** No water shows from there, as from above the clouds. */
+  dry?: boolean
 }
 
 /** What a sky has where it does not say. */
