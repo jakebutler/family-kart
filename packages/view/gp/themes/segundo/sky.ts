@@ -1,6 +1,8 @@
 import { SKIES } from '../../skies'
 import type { LapSky } from '../../sky'
 import type { Theme } from '../../theme'
+import { SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { clamp, ease } from '../../mesh'
 
 /** Marine haze that burns off, a long gold evening, then a night flight. */
 const laps: LapSky[] = [
@@ -49,6 +51,136 @@ const laps: LapSky[] = [
     hemiGround: '#5a5a86',
     sunPower: 1.5,
     hemiPower: 1.45,
+    // Clear sea air. So many lamps and fires would drown it in their glow.
+    dust: 0.35,
+  },
+]
+
+/** Space is black, the sun is white, and the Earth shines up from below. */
+const space = (lap: number): Partial<LapSky> => ({
+  zenith: '#01020a',
+  horizon: '#050a1e',
+  fog: '#04081a',
+  near: 900,
+  far: 2600,
+  cover: 0,
+  rain: 0,
+  wet: 0,
+  // Nothing hangs between the lens and the stars.
+  dust: 0,
+  bloom: 1.1,
+  saturation: 1.14,
+  lift: '#000000',
+  ...[
+    {
+      sun: '#fff2da',
+      sunPower: 2.05,
+      hemiSky: '#4f64a4',
+      hemiGround: '#6fa2e6',
+      hemiPower: 0.85,
+      night: 0.5,
+      gain: '#ffffff',
+    },
+    {
+      sun: '#cfe0ff',
+      sunPower: 1.9,
+      hemiSky: '#5a6cb4',
+      hemiGround: '#4fbfae',
+      hemiPower: 0.95,
+      night: 0.85,
+      gain: '#f4fbff',
+    },
+    {
+      sun: '#b8ccff',
+      sunPower: 1.6,
+      hemiSky: '#6a5aa8',
+      hemiGround: '#5a7ad0',
+      hemiPower: 0.9,
+      night: 1,
+      gain: '#fff4f0',
+    },
+  ][clamp(lap, 1, 3) - 1],
+})
+
+/** Heights between which the blue turns to black. In the middle all is white. */
+const LOW = 160
+const HIGH = 230
+export const DECK = (LOW + HIGH) / 2
+/** How much of orbit a lens at this height sees. */
+export const aloft = (y: number) => ease(LOW, HIGH, y)
+/** How deep in cloud it is. There one world is taken away for the other. */
+const thick = (y: number) => 1 - ease(16, 34, Math.abs(y - DECK))
+
+/** Inside a cloud: nothing but light. */
+const white = (lap: number): Partial<LapSky> => {
+  const hue = ['#eaf2f8', '#ffd9ba', '#5d6ea8'][clamp(lap, 1, 3) - 1]
+  return { near: 1, far: 38, fog: hue, zenith: hue, horizon: hue, cloud: hue }
+}
+
+const places: NonNullable<Theme['sky']['places']> = [
+  // No daylight reaches the X-ray machine.
+  {
+    s0: S.hall + 6,
+    s1: S.xray - 2,
+    ease: 5,
+    air: {
+      sunPower: 0.25,
+      hemiPower: 0.34,
+      hemiSky: '#6f8fd0',
+      hemiGround: '#28355c',
+      // Hardly any of the hall's lamps shine in here.
+      night: 0.2,
+      lamps: 0.4,
+      bloom: 1.2,
+      dust: 0,
+      fog: '#0a1430',
+      saturation: 1.3,
+      gain: '#c8dcff',
+    },
+  },
+  // Lamps and tinted windows.
+  {
+    s0: S.xray + 4,
+    s1: S.carousel - 4,
+    ease: 8,
+    air: {
+      hemiPower: 1.5,
+      hemiSky: '#fff0dc',
+      hemiGround: '#c8a888',
+      lamps: 1,
+      dust: 0.5,
+    },
+  },
+  {
+    s0: S.cabin[0] + 4,
+    s1: S.cabin[1],
+    ease: 6,
+    air: {
+      hemiPower: 1.45,
+      hemiSky: '#ffe9d0',
+      hemiGround: '#c08a6a',
+      lamps: 1,
+    },
+  },
+  // The higher one flies, the farther one sees.
+  {
+    s0: S.launch[0],
+    s1: S.fall[1],
+    air: { near: 170, far: 900 },
+    share: (_s: number, y: number) => ease(26, 110, y),
+  },
+  {
+    s0: S.launch[0],
+    s1: S.fall[1],
+    air: space,
+    share: (_s: number, y: number) => aloft(y),
+    apart: 'orbit',
+  },
+  {
+    s0: S.launch[0],
+    s1: S.fall[1],
+    air: white,
+    share: (_s: number, y: number) => thick(y),
   },
 ]
 
@@ -57,7 +189,7 @@ const laps: LapSky[] = [
  * north-west, a wooded headland to the south and the city in the east, where
  * planes come down one behind the other like beads on a string.
  */
-const horizon = `
+const ground = `
   float deg = az * 360.0 - 180.0;
   float flat_ = smoothstep(64.0, 56.0, abs(mod(deg + 105.0 + 540.0, 360.0) - 180.0));
   if (d.y < 0.004 && flat_ > 0.0) {
@@ -108,4 +240,140 @@ const horizon = `
   }
 `
 
-export const sky: Theme['sky'] = { laps, horizon }
+/**
+ * The Earth from orbit: a globe just below, near enough to fill half of the
+ * view, with the coast of California at dusk, its islands and its cities.
+ */
+const orbit = `
+  {
+    vec3 black = vec3(0.0025, 0.004, 0.012);
+    // Stars, many small ones and a few big ones, and the Milky Way.
+    vec3 axis = normalize(vec3(0.35, 0.55, 0.76));
+    float band = 1.0 - abs(dot(d, axis));
+    float dust = texture2D(uNoise, d.xz * 1.7 + d.y).g * texture2D(uNoise, d.zy * 3.1).r;
+    vec3 sky = black + vec3(0.10, 0.11, 0.19) * pow(band, 14.0) * (0.25 + 1.6 * dust);
+    sky += vec3(0.16, 0.07, 0.14) * pow(band, 30.0) * dust;
+    for (int k = 0; k < 2; k++) {
+      float size = k == 0 ? 130.0 : 52.0;
+      vec3 g = d * size;
+      vec3 cell = floor(g);
+      float seed = fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5);
+      vec3 spot = 0.25 + 0.5 * fract(seed * vec3(17.0, 131.0, 977.0));
+      float rare = k == 0 ? 0.9 : 0.955;
+      float glint = smoothstep(k == 0 ? 0.2 : 0.13, 0.0, length(g - cell - spot)) * step(rare, seed);
+      vec3 tint = mix(vec3(0.7, 0.82, 1.0), vec3(1.0, 0.86, 0.66), fract(seed * 7919.0));
+      sky += tint * glint * (k == 0 ? 0.9 : 2.6) * (0.5 + (seed - rare) / (1.0 - rare));
+    }
+    // The sun stands just above the rim, on the side that it lights.
+    vec3 low = normalize(vec3(uDir.x, 0.0, uDir.z));
+    float DIP = 0.235 + 0.02 * uNight;
+    vec3 sunAt = normalize(low * cos(DIP - 0.035) - vec3(0.0, sin(DIP - 0.035), 0.0));
+    float near_ = max(0.0, dot(d, sunAt));
+    // A globe of radius 1, with the lens a little above it.
+    float D = 1.0 / cos(DIP);
+    float b = D * d.y;
+    float gap = sqrt(max(0.0, D * D - b * b));
+    float disc_ = b * b - D * D + 1.0;
+    float side_ = 0.5 + 0.5 * dot(normalize(d.xz + 1e-5), low.xz);
+    float day = 1.0 - 0.82 * smoothstep(0.55, 0.95, uNight);
+    if (b < 0.0 && disc_ > 0.0) {
+      float t = -b - sqrt(disc_);
+      vec3 n = vec3(0.0, D, 0.0) + t * d;
+      // It turns below us, to and fro across the coast.
+      float turn = 0.05 * sin(uTime * 0.012);
+      vec2 p = n.xz + vec2(turn - 0.03, 0.02 + uTime * 0.0001);
+      vec2 w = texture2D(uNoise, p * 1.3).rg - 0.5;
+      float fine = texture2D(uNoise, p * 6.0).g - 0.5;
+      float finer = texture2D(uNoise, p * 22.0).r - 0.5;
+      // The coast runs from the north-west to the south-east, with one bay.
+      float shore = p.x * 0.82 - p.y * 0.42 + w.x * 0.055 + fine * 0.016 + finer * 0.005;
+      shore += 0.02 * exp(-pow((p.y + 0.02) * 24.0, 2.0));
+      float isle = 0.0;
+      isle = max(isle, 1.0 - length((p - vec2(-0.045, 0.045)) * vec2(1.0, 2.4)) * 95.0 + fine * 2.0);
+      isle = max(isle, 1.0 - length((p - vec2(-0.075, 0.012)) * vec2(1.0, 2.0)) * 120.0 + fine * 2.0);
+      float land_ = max(smoothstep(-0.0015, 0.0015, shore), smoothstep(0.0, 0.9, isle + finer * 1.6));
+      float high_ = smoothstep(0.02, 0.09, shore) * (0.5 + 1.4 * max(0.0, w.y + fine * 0.7 + 0.2));
+      vec3 sea = mix(vec3(0.012, 0.07, 0.19), vec3(0.03, 0.2, 0.34), smoothstep(-0.03, 0.0, shore));
+      vec3 soil = mix(vec3(0.2, 0.24, 0.12), vec3(0.42, 0.31, 0.19), smoothstep(0.1, 0.6, high_));
+      soil = mix(soil, vec3(0.5, 0.42, 0.33), smoothstep(0.08, 0.2, shore));
+      soil *= 0.8 + 1.2 * (finer + 0.3);
+      vec3 globe = mix(sea, soil, land_);
+      // The sun's path on the water.
+      vec3 h = normalize(sunAt - d);
+      globe += uSun * pow(max(0.0, dot(n, h)), 180.0) * (1.0 - land_) * 1.6 * day;
+#ifdef FINE
+      // Weather in three sizes: fronts, heaps and shreds.
+      vec2 wind = vec2(uTime * 0.00012, 0.0);
+      float fronts = texture2D(uNoise, p * vec2(1.1, 1.9) + 0.3).r - 0.5
+        + 0.5 * (texture2D(uNoise, p * vec2(3.1, 4.6) + 0.7).g - 0.5);
+      vec2 up_ = low.xz * 0.004;
+      float heap = texture(uSkin, vec3(p * 5.0 + wind, CLOUD)).r - 0.5
+        + 0.5 * (texture(uSkin, vec3(p * 17.0 + wind, CLOUD)).r - 0.5)
+        + 0.22 * (texture(uSkin, vec3(p * 53.0, CLOUD)).g - 0.45);
+      float cloud = smoothstep(0.1, 0.5, fronts * 1.25 + heap);
+      float heap2 = texture(uSkin, vec3((p + up_) * 5.0 + wind, CLOUD)).r - 0.5
+        + 0.5 * (texture(uSkin, vec3((p + up_) * 17.0 + wind, CLOUD)).r - 0.5);
+      float shadow = smoothstep(0.1, 0.5, fronts * 1.25 + heap2);
+#else
+      float cloud = smoothstep(0.02, 0.3, texture2D(uNoise, p * 2.6 + 0.3 + uTime * 0.0002).r - 0.5 + 0.5 * (texture2D(uNoise, p * 11.0).g - 0.5));
+      float shadow = smoothstep(0.02, 0.3, texture2D(uNoise, p * 2.6 + 0.296 + uTime * 0.0002).r - 0.5 + 0.5 * (texture2D(uNoise, p * 11.0 - 0.01).g - 0.5));
+#endif
+      // Lit on the side of the sun, grey on the other.
+      vec3 fluff = vec3(0.86, 0.9, 0.97) * (0.82 + 0.5 * clamp(cloud - shadow, -0.4, 0.4));
+      globe = mix(globe * (1.0 - 0.45 * shadow), fluff, cloud * 0.94);
+      // Dusk creeps over it, away from the sun.
+      float lit_ = smoothstep(-0.16, 0.2, dot(n.xz, low.xz) + 0.06) * day;
+      vec3 dusk = mix(vec3(1.0, 0.52, 0.28), vec3(1.0), smoothstep(0.1, 0.75, lit_));
+      vec3 seen_ = globe * dusk * (0.05 + 1.05 * lit_);
+      // Cities: a basin full of streets, and towns along the coast road.
+      float dark = 1.0 - smoothstep(0.1, 0.6, lit_);
+      vec2 grid = abs(fract(p * vec2(420.0, 420.0) + w * 3.0) - 0.5);
+      float streets = smoothstep(0.36, 0.5, max(grid.x, grid.y));
+      float basin = exp(-pow(length((p - vec2(0.03, -0.005)) * vec2(1.0, 1.5)) * 32.0, 2.0));
+      float north_ = exp(-pow(length(p - vec2(-0.055, -0.12)) * 46.0, 2.0));
+      float along = exp(-pow((shore - 0.006) * 110.0, 2.0)) * smoothstep(0.52, 0.72, texture2D(uNoise, p * 9.0).r);
+      float town_ = max(max(basin, north_), along * 0.8) + 0.35 * smoothstep(0.64, 0.8, texture2D(uNoise, p * 15.0).g) * smoothstep(0.2, 0.0, shore);
+      float spark = smoothstep(0.48, 0.75, texture2D(uNoise, p * 60.0).r);
+      seen_ += mix(vec3(1.0, 0.56, 0.2), vec3(1.0, 0.86, 0.6), spark) * land_ * dark * town_
+        * (0.25 + 1.1 * streets + 1.6 * spark) * (1.0 - 0.7 * cloud) * (0.5 + 0.9 * uNight);
+      // Air: blue haze that thickens toward the rim.
+      float edge_ = 1.0 - max(0.0, dot(n, -d));
+      vec3 air_ = mix(vec3(0.16, 0.42, 1.0), vec3(1.0, 0.55, 0.3), pow(side_, 6.0) * 0.7);
+      seen_ = mix(seen_, air_ * (0.18 + 0.85 * day * (0.35 + 0.65 * side_)), pow(edge_, 2.6) * 0.85);
+      // Northern lights over the night side, seen from above.
+      if (uNight > 0.6) {
+        float curl = sin(p.x * 60.0 + 4.0 * sin(p.y * 34.0 + uTime * 0.2) + uTime * 0.1);
+        float fold = pow(max(0.0, curl), 9.0) * smoothstep(-0.05, -0.17, p.y);
+        seen_ += mix(vec3(0.1, 1.0, 0.45), vec3(0.6, 0.2, 1.0), edge_) * fold * (uNight - 0.6) * 1.9;
+      }
+      sky = seen_;
+    } else {
+      // The thin blue line, and above it a paler one.
+      // Measured in radians above the rim of the globe.
+      float over = asin(clamp(d.y, -1.0, 1.0)) + DIP;
+      float thin = 1.0;
+      vec3 rim = mix(vec3(0.2, 0.5, 1.0), vec3(1.0, 0.62, 0.34), pow(side_, 7.0) * 0.8);
+      sky += rim * exp(-over * 34.0) * (0.35 + 1.2 * day * side_) * thin;
+      sky += vec3(0.25, 0.75, 0.5) * exp(-pow((over - 0.075) * 60.0, 2.0)) * 0.05 * thin;
+      if (uNight > 0.6) {
+        float ray = texture2D(uNoise, vec2(az * 26.0 + uTime * 0.004, over * 0.9)).g;
+        float veil = exp(-pow((over - 0.09) * 15.0, 2.0)) * smoothstep(0.35, 0.8, ray);
+        float north_ = smoothstep(0.1, 0.9, -d.z * 0.8 + 0.3);
+        sky += mix(vec3(0.12, 1.0, 0.5), vec3(0.7, 0.25, 1.0), smoothstep(0.05, 0.16, over)) * veil * north_ * (uNight - 0.6) * 2.6 * thin;
+      }
+      sky += uSun * smoothstep(0.99968, 0.99982, near_) * 16.0 * (0.4 + 0.6 * day);
+    }
+    // Glare over the rim.
+    sky += uSun * (pow(near_, 900.0) * 1.5 + pow(near_, 90.0) * 0.32 + pow(near_, 10.0) * 0.05) * (0.35 + 0.65 * day);
+    col = mix(col, sky, smoothstep(0.35, 0.65, uPlace));
+    // White out, on the way from one to the other.
+    float inside = smoothstep(0.0, 0.22, uPlace) * smoothstep(1.0, 0.78, uPlace);
+    col = mix(col, uFog, inside);
+  }
+`
+
+export const sky: Theme['sky'] = {
+  laps,
+  horizon: ground + orbit,
+  places,
+}

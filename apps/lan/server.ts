@@ -68,7 +68,7 @@ const server = createServer((req, res) => {
   }
   if (
     !['/pad/', '/host/', '/studio/'].includes(path) &&
-    !/^\/assets\/[\w.-]+\.(js|css|svg|woff2?)$/.test(path)
+    !/^\/assets\/[\w.-]+\.(js|css|svg|webp|woff2?)$/.test(path)
   ) {
     res.writeHead(404).end('Not found')
     return
@@ -78,6 +78,7 @@ const server = createServer((req, res) => {
     js: 'text/javascript',
     css: 'text/css',
     svg: 'image/svg+xml',
+    webp: 'image/webp',
     woff: 'font/woff',
     woff2: 'font/woff2',
   }

@@ -131,6 +131,8 @@ export class Acting {
         this.begin(e.seat, self.wins, -1, 80, tick)
       else if (e.kind === 'balloon' && e.a >= 0)
         this.begin(e.a, this.self(race, e.a).wins, e.seat, 60, tick)
+      else if (e.kind === 'stunt' && mind.rest < tick)
+        this.begin(e.seat, self.flies, -1, 60, tick)
       else if (e.kind === 'rouletteStop' && dice(e.tick, e.seat) < 0.35)
         this.begin(e.seat, 'pump', -1, 40, tick)
       else if (e.kind === 'finalLap' && mind.place === 0)
@@ -154,11 +156,21 @@ export class Acting {
     ).length
     if (own && own.finish !== null) return this.end(self, k, tick, place, part)
     if (gp.flow === 'countdown') return this.wait(self, gp, k, tick, part)
+    const { battle } = race
+    if (battle && gp.flow === 'finish' && battle.winners.length)
+      return this.end(
+        self,
+        k,
+        tick,
+        battle.winners.includes(k.seat) ? 0 : 3,
+        part,
+      )
 
     // Who drives past whom.
-    const order = gp.karts.filter(
-      (o) => o.lap * gp.lapLength + o.wrapS > k.lap * gp.lapLength + k.wrapS,
-    ).length
+    const far = (o: GpKart) => o.lap * gp.lapLength + o.wrapS
+    const order = battle
+      ? m.place
+      : gp.karts.filter((o) => far(o) > far(k)).length
     const quiet = k.mode === 'ground' && k.shockTicks === 0
     if (
       order !== m.place &&

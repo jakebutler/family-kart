@@ -8,8 +8,8 @@ const MOODS = ['sleep', 'stir', 'awake'] as const
 export type BattleView = {
   /** Index of the arena, clock, sudden, ring, slide, pattern. */
   n: [number, number, number, number, number, number]
-  /** Balloons, pops, tick when out, has left, room. For each seat. */
-  d: [number, number, number, number, number][]
+  /** Balloons, pops, tick when out, has left, room, grudge. For each seat. */
+  d: [number, number, number, number, number, number][]
   /** Sliding walls that are not where they began: index and how far. */
   o?: [number, number][]
   /** Flaps that swing: index, ticks since the push, direction. */
@@ -21,6 +21,8 @@ export type BattleView = {
   /** Rooms that go dark. */
   k?: number[]
   w?: number[]
+  /** The item box under the spare balloon. */
+  b?: number
 }
 
 /** What a radar shows of a battle. */
@@ -45,6 +47,8 @@ export function radarOf(race: Race): RadarView | null {
     slides: Object.fromEntries(Object.entries(st.out).filter(([, u]) => u)),
     ring: st.sudden >= 0 ? tenth(st.ring) : 0,
     dark: st.dark.flatMap((n, i) => (n > 0 ? [i] : [])),
+    foes: st.drivers.map((d) => d.grudge),
+    ...(st.spare.at >= 0 ? { spare: st.spare.at } : {}),
   }
 }
 
@@ -67,6 +71,7 @@ export function packBattle(st: BattleState, tick: number): BattleView {
       d.out,
       d.gone ? 1 : 0,
       d.room,
+      d.grudge,
     ]),
   }
   const out = Object.entries(st.out).filter(([, u]) => u)
@@ -81,6 +86,7 @@ export function packBattle(st: BattleState, tick: number): BattleView {
   if (st.shake.room >= 0) v.s = [st.shake.room, st.shake.t]
   if (st.dark.some((n) => n)) v.k = st.dark
   if (st.winners.length) v.w = st.winners
+  if (st.spare.at >= 0) v.b = st.spare.at
   return v
 }
 
@@ -96,6 +102,8 @@ function blank(seat: number): BattleDriver {
     trips: 0,
     portalCool: 0,
     lastFoe: -1,
+    grudge: -1,
+    prank: 0,
     safeX: 0,
     safeY: 0,
     safeZ: 0,
@@ -130,13 +138,14 @@ export function openBattle(
   }
   return {
     arena: ARENA_KEYS[arena] ?? 'park',
-    drivers: v.d.map(([balloons, pops, out, gone, room], seat) => ({
+    drivers: v.d.map(([balloons, pops, out, gone, room, grudge], seat) => ({
       ...blank(seat),
       balloons,
       pops,
       out,
       gone: !!gone,
       room,
+      grudge,
     })),
     clock,
     pattern,
@@ -152,6 +161,7 @@ export function openBattle(
       next: 0,
     },
     shake: { room: v.s?.[0] ?? -1, t: v.s?.[1] ?? 0, next: 0 },
+    spare: { at: v.b ?? -1, next: 0 },
     sudden,
     dark: v.k ?? [0, 0, 0, 0],
     ring,
@@ -184,6 +194,7 @@ export function copyBattle(race: Race): Race {
       flapDir: st.flapDir.slice(),
       cat: { ...st.cat },
       shake: { ...st.shake },
+      spare: { ...st.spare },
       dark: st.dark.slice(),
       winners: st.winners.slice(),
       hits: st.hits.slice(),

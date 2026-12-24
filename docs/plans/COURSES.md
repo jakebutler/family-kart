@@ -24,50 +24,60 @@ trees fill nearly every view, near and far, in rows that run to the horizon. No
 firs, pines or other conifers anywhere. Olives, valley oaks, palms and a
 eucalyptus windbreak are accents. The hills are golden, dry grass.
 
-**Rhythm.** Wide, bouncy and generous: the first course that new players love.
+**Its own thing: rolling.** On half of this course nobody drives. A machine packs
+every kart into a giant orange, and all of them roll down a marble run together.
 
-**Colours.** Orange, leaf green, whitewash, sky blue; brick and gingham red. On
-the third lap deep violet, frost white and heater orange.
+**Rhythm.** Up through a noisy hall, down a flume as if somebody had pulled the
+plug, then a wide quiet field where everyone picks a row, then three bounces
+into town.
 
-**Laps.** 1: golden morning, blossom petals in the air. 2: low sun, dust in the
-light, harvest at full speed. 3: **frost night**. Stars, breath in the air, white
-rows, hundreds of small flames under the trees, huge wind machines turning.
+**Colours.** Orange, leaf green, whitewash, sky blue; mint enamel, brick and
+gingham red. On the third lap deep violet, frost white and heater orange.
 
-**The lap (about 1200 m)**
+**Laps.** 1: golden morning, tule fog low between the trees, petals in the air.
+2: low sun, sprinklers and rainbows, harvest at full speed. 3: **frost night**.
+Stars, breath in the air, white rows, a flame under every tree, wind machines
+turning, and the orange of the water tower on the loose.
 
-1. _Sweet Brier Avenue_ (0–130). Festival main street: bunting, stalls, the
-   high-school band, a water tower painted as an enormous orange. Bill and
-   Carolyn wave from their porch swing, with a "Welcome home" sign.
-2. _Packing House_ (130–290). In through the doors of a huge white barn. The
-   floor is a conveyor (fast lane one way, slow lane the other). Giant rollers,
-   brushes, a juicer that stamps (`drop`), oranges riding overhead. **Split**:
-   the floor among the juicers, or a ramp up to the sorting catwalk and out
-   through a hatch in the roof onto the orange hill.
-3. _Orange Hill_ (290–470). Up the foothills in two or three sweeping bends. At
-   the top a stuck truck keeps spilling **oranges as big as cars**, which bounce
-   down the road at you (`roll`, with bounce). One lap a truck tyre comes too,
-   and once a giant olive. Shortcut: dive between two rows of trees.
-4. _Blossom Leap_ (470–640). Off a ramp made of a giant fruit crate, over the
-   whole valley: straight rows below, balloons, the snow peaks. An old yellow
-   **crop duster** flies along with you and its trail boosts you (`escort`).
-   High line through rings behind the plane, low line skimming the treetops.
-5. _Friant-Kern Canal_ (640–840). Splash down and swim: turquoise water between
-   concrete banks, turtles in sunglasses, floating oranges, carp. **Gates** rise
-   and fall. An underwater siphon tunnel is the shortcut with a current.
-6. _Wind Machine Grove_ (840–1050). A maze of rows: two or three lanes between
-   trees that join again. Sprinklers and a tractor with wobbly bins on laps 1
-   and 2. On lap 3 wind machines push you sideways (`wind`), the road has icy
-   patches (`zone`), and orchard heaters burn on both sides.
-7. _Olive Bend_ (1050–1200). Past "the world's largest olive", over the rail
-   crossing, back into town beneath the great lit orange tree.
+**The lap (1366 m, about a minute and a quarter)**
 
-**Creatures and jokes.** A cow that is obsessed with oranges, scrub jays that
-steal fruit, a very slow tractor with "Student driver". Signs in the spirit of:
-"Bill's Juice: squeezed with love", "Carolyn's Garden Club: weeds by
-appointment", "Orange you glad you came?", "Olive you more".
+1. _Sweet Brier Avenue_ (0-146). Festival main street under a crate-label arch:
+   shops with silly names, the high-school band in the road, Bill and Carolyn on
+   their porch swing. The flume crosses overhead, and small oranges drop out.
+2. _The Packing House_ (146-340). Up through a red and white shed round a well
+   full of oranges. **Three belts**: the slow one inside the bend with a brush,
+   the floor with loose fruit, and the express outside, below three giant
+   stamps. A forklift, sorters who wave, crates that ride overhead.
+3. _The Packer_ (340-354). A machine with eyes, a moustache and a tongue for a
+   road. It looks at whoever comes, opens wide, and WHUMP: each kart comes out
+   inside a see-through orange with a sticker on it.
+4. _The Orange Run_ (354-775). A marble run on a trestle, twice across the
+   avenue: a wooden bank that is a **xylophone**, crates to smash, a **pinball
+   table** with tractor tyres for bumpers, and three chutes: gold road (long and
+   fast), the water tank with bathing ducks, or short and knobbly. A painted
+   half-pipe, then a leap over the county road with a truck passing below.
+5. _The Juicer_ (775-812). Two spinning reamers hug every orange, the press
+   comes down above, and karts shoot out between curtains of juice. A glass as
+   tall as a church stands beside it, with straw and umbrella.
+6. _Thousand Tree Grove_ (812-1166). Fifty metres wide and no road: white trunks
+   in rows, mown alleys, mud, sprinklers, ice, cousins of Clementine, a learner
+   on a tractor, wind machines. The quickest alley changes with every lap.
+   Halfway lies a yard with a barn; past it the rows run at a slant round a pond
+   and below the World's Largest Olive.
+7. _Hay Bounce_ (1166-1278). Terraces of bales with canvas stretched between
+   them, and a last leap over the railway with a train below.
+8. _The plaza_ (1278-1366). Round the fountain, left or right, and home.
 
-**Wild idea to make real.** On the last lap the water tower orange has rolled
-off its legs and is chasing the leaders down Sweet Brier Avenue.
+**Creatures and jokes.** Bathing ducks in sunglasses, a very slow tractor with
+"Student driver", a scarecrow crowd. Signs such as "Bill's Juice: squeezed with
+love", "In the key of vitamin C", "Not a swimming pool", "Flume closed. Good
+luck" and, on the far side, "Told you".
+
+**Secret.** At the far end of the yard hangs a dinner bell. Ring it, and all the
+cows dance.
+
+**Wild idea made real.** On the last lap the water tower's orange rolls off its
+legs and chases the leaders down Sweet Brier Avenue.
 
 ---
 
@@ -127,171 +137,168 @@ because the bed is above the road. Without it nobody reaches the cable.
 
 ## Long Beach: Retro Row GP (`longbeach`)
 
-_Neon, a roller coaster, an ocean liner and one enormous wave._
+_Upside down, and pinball: neon, a coaster, an ocean liner and one enormous
+wave._
 
-**Place.** Fourth Street's Retro Row with its neon and thrift shops, the old
-Pike amusement pier and its Cyclone Racer wooden coaster, the **Queen Mary**,
-the harbour with cranes and the painted oil islands, the aquarium. **Julia**
-lives here with **Jojo**, a fat bunny: he must appear in person and enormous.
+**Place.** Fourth Street's Retro Row with its neon and second-hand shops, the
+old Pike amusement pier, its Cyclone Racer coaster of wood, the **Queen Mary**,
+the harbour with its cranes and its oil islands in fancy dress, the aquarium.
+**Julia** lives here with **Jojo**, a fat cat in dark brown and black stripes
+with a white belly and white paws. She must appear in person and enormous.
 
-**Rhythm.** Swing: long flowing dips, then a plunge. The surf-rock course.
+**Its own things.** A road that turns over (a loop, a corkscrew, a wave that one
+drives right round), and a street that is a pinball table.
+
+**Rhythm.** Swing: a street, a plunge, a breath on deck, a roar, a clatter.
 
 **Colours.** Turquoise, coral, butter yellow, cream, chrome. Night: hot pink and
 cyan neon on wet asphalt, a sea that glows blue where you touch it.
 
-**Laps.** 1: bright noon, bleached colours, gulls. 2: peach and magenta sunset.
-3: **neon night**: every sign, the Ferris wheel and the ship's lights are on, the
-sea shines, and the wave is bigger.
+**Laps.** 1: clear noon. 2: golden hour; the sun stands low in the bright end of
+the wave. 3: **neon night**: every sign, the wheel and the coaster are lit, the
+moon stands in the wave and the wave shines, fireworks, ghosts at tea on the
+ship and more balls on the table.
 
-**The lap (about 1250 m)**
+**The lap (1454 m)**
 
-1. _Retro Row_ (0–150). Diner, record shop, cinema with a marquee that changes
-   each lap, thrift racks, lowriders that hop at the kerb (`spring` or
-   `patrol`). Julia's vintage shop. A **parade balloon of Jojo** floats over
-   the street and dips (`swoop`), slow and enormous.
-2. _Cyclone Racer_ (150–380). Onto the **wooden roller coaster**: click-clack up
-   the lift hill, over the top with the whole harbour in view, a stomach drop,
-   a banked wooden bowl. A coaster train runs on the twin track beside and over
-   you. **Split**: the upper track (steeper, coins, needs nerve) or the service
-   road beneath, among the beams.
-3. _Queen Mary_ (380–610). Up the gangway onto the deck: three red funnels that
-   blow steam, lifeboats, deck chairs, a shuffleboard with sliding discs
-   (`cross`). **Split**: the promenade deck or up to the sun deck. Then off the
-   bow with a blast of the horn.
-4. _The Harbor_ (610–830). Dive in: shipwreck, anchor chains, an octopus with a
-   traffic job, jellyfish that bounce you, a friendly ray, a submarine. A fast
-   current runs through the ship's propeller hub.
-5. _The Big One_ (830–960). You surge up **inside a curling monster wave**: a
-   turquoise tube that spins and roars, light through the lip, foam at your
-   back, a surfing pelican beside you. It spits you out into the air.
-6. _Sand and Oil Islands_ (960–1100). A long low glide or jump across the beach
-   to the boardwalk; the painted oil islands with fake waterfalls behind; beach
-   volleyball with a ball far too large.
-7. _Pike Arcade_ (1100–1250). Beneath the Ferris wheel, through a pinball
-   machine of a street with bumpers, back to the neon.
+1. _Retro Row_ (0–81). Shops with things in their windows, the Art Theatre with
+   its marquee, a chrome diner called The Fat Cat, lowriders that hop.
+2. _Click Clack Hill_ (81–191). The lift hill of the Cyclone Racer. **Split**:
+   the train's track with its chain, which pulls, or the painters' planks, which
+   have the money. The bay opens on the left.
+3. _Jojo's Yawn_ (191–244). Over the top, and straight down through her mouth.
+4. _Loop the Lunch_ (244–339), _Cyclone Bowl_ (343–459) and _The Hairdo Ruiner_
+   (459–619). A full loop, a banked bowl that is a bowling alley, and a
+   corkscrew over the street where the lap began. A train full of people who
+   scream runs on the track beside you.
+5. _The Queen Mary_ (619–731). Shuffleboard, a seal in a sailor's hat and three
+   red stacks. **Split**: the promenade, or up to the sun deck. Then full speed
+   off the bow.
+6. _The Big One_ (731–1000). Straight into the barrel of a wave as high as a
+   house. You may drive up its wall and over its roof; dolphins leap across,
+   kelp and fish stand in the glass, and Jojo surfs beside you, unimpressed.
+7. _The Pike Pinball_ (1000–1288). The plunger shoots you up and round to a
+   table two hundred metres long: lanes that spell P, I, K and E, bumpers,
+   slingshots, flippers, drop targets, two ramps, and a score that counts.
+8. _Neon Lane_ (1288–1454). Roller skaters, a gull with other people's chips,
+   and Julia's Second Chances. **Split**: the street, or straight through her
+   shop between the racks.
 
-**Creatures and jokes.** Jojo on billboards ("Jojo for Mayor: more snacks"), on a
-diner stool, on a lifeguard tower, never moving much. Pelicans, a harbour seal
-in a sailor hat. "Julia's Second Chances: clothes and otherwise", "Retro Roe:
-vintage caviar", "Please do not feed Jojo. He has eaten".
-
-**Wild idea to make real.** On the last lap the Queen Mary has got under way:
-smoke, bow wave, moving lights, and the leap off the bow is longer.
+**Creatures and jokes.** Jojo asleep in a hat box on Julia's roof ("It fits."),
+"Jojo for mayor: longer naps", "Lost: one sock" and, a few doors on, "Found: one
+sock", "Cat on duty. Asleep.", "Please do not drive on deck", a cat of sand that
+children have nearly finished, an octopus in the aquarium's window that has seen
+it all.
 
 ---
 
 ## El Segundo: Jetstream Junction GP (`segundo`)
 
-_Race through a jumbo jet, then race one down the runway._
+_Through a jumbo jet, off the end of the runway and round a space station._
 
 **Place.** El Segundo: a small-town Main Street next to one of the busiest
-airports on Earth, dunes with the blue butterfly that lives only here, the
-beach, aerospace. **Steve and Mary** live here too, and love visitors.
+airports on Earth, the beach and its fire pits, the refinery, aerospace. **Steve
+and Mary** live here and love visitors. Straight above it: Station Mary.
 
-**Rhythm.** Speed. The fastest course, with long sweeps and big machines.
+**Own thing.** Space. The two `cannon`s (launch and re-entry), low `gravity`,
+and a road round the outside of a wheel (`mag`).
 
 **Colours.** Sky white, jet-age orange, teal, airfield yellow and black, dune
-sand. Night: blue taxiway lights, red beacons, green and white runway lights.
+sand. In orbit black, white hulls, gold foil and the blue rim of the Earth.
 
-**Laps.** 1: early marine haze that burns off. 2: long gold evening with planes
-stacked in the sky. 3: **night flight**: runway lights race past, searchlights,
-and a rocket goes up on the last approach.
+**Laps.** 1: noon, and the day side of the Earth. 2: a long gold evening below,
+dusk above, more in the way of both flights. 3: **night flight**: city lights
+and northern lights below the station, which has an emergency: gravity comes
+and goes, sirens turn, a module has come loose.
 
-**The lap (about 1300 m)**
+**The lap (about 2100 m, of which 830 m are flown in 9 s)**
 
-1. _Main Street_ (0–130). Hometown shops, planes roaring just above the roofs
-   (their shadow crosses the road). Steve and Mary's "Layover Lounge", with a
-   porch and a telescope.
-2. _Baggage Claim_ (130–330). Through the wall into the baggage hall: belts that
-   carry you, chutes, **suitcases as big as vans** that tumble (`roll`), a
-   scanner that shows your kart's skeleton, stamping machines (`drop`).
-   **Split**: the carousel (a big spinning ring) or the straight crawl.
-3. _Gate 7_ (330–560). Out on the apron among jets, baggage trains and catering
-   trucks (`cross`), up a boarding ramp and **into a jumbo jet**: down the aisle
-   between rows of seats full of passengers, trolleys in the way (`patrol`),
-   the stairs to the upper deck as the split, and out through the open nose.
-4. _Runway 25 Left_ (560–760). **A departing jet runs beside you** (`escort`),
-   its wake a boost and its blast a shove. The lights blur. At the end it lifts
-   and so do you.
-5. _Over the Dunes_ (760–930). Fly in formation: the jet's wing above you,
-   vapour trails as rings, banner planes, blue butterflies by the thousand over
-   the dunes, the ocean ahead. High behind the engines, low over the sand.
-6. _Dockweiler Splash_ (930–1120). Splash down past the lifeguard tower; swim
-   through kelp, a sunken propeller plane that you go through, sea lions that
-   play, a whale that lifts karts on its back.
-7. _Beach Fires to Main_ (1120–1300). Out over the sand between bonfires, up
-   the bluff, under a taxiway bridge as a jet rolls over it, home.
+1. _Main Street_ (0-70). Shops, planes just above the roofs, a tug of suitcases
+   that crosses.
+2. _Baggage Claim_ (70-256). An X-ray machine that shows drivers and karts as
+   they are inside, then a carousel one floor high. **Split**: the outer belt is
+   quick and long, the inner one short, with suitcases that come the wrong way.
+   Planes stand at their gates behind the glass.
+3. _Aisle Be Back_ (256-384). In at the tail of a jumbo, out at its nose.
+   **Split**: trolleys on the left, a teddy with a cold on the right.
+4. _Runway 25 Left_ (384-560). A heavy jet comes in over the parked one, touches
+   down and goes again: between its wheels lies its draught. Boards count down
+   to a ramp between two gantries.
+5. _Blast Off_ (560-924). Four and a half seconds to orbit: pick a ring, wide or
+   small, and miss what is coming down.
+6. _Station Mary_ (924-1230). A leap from module to module, a dish to ride high
+   in, sails that turn. **Split**: greenhouse with loose fruit, or laboratory
+   with blobs of water to bounce on.
+7. _The Ring_ (1230-1438). Round the outside of the great wheel, head down half
+   way, with two moving walkways and robots that clean the windows.
+8. _Re-entry_ (1464-1930). Heat shield, clouds, parachutes; pick a lane.
+9. _Beach Fires_ (1930-2096). Wet sand is quick until the next wave. A ramp of
+   surfboards, a bonfire in the middle, up the dunes and home.
 
-**Creatures and jokes.** Captain Gil the gull ("I also do parking"), a sea lion
-with a neck pillow, tiny ground crew who wave you in with light wands. "Now
-boarding: group 9 of 4", "Lost luggage: so are we", "Steve's Hangar, Mary's
-Rules", "Please return your tray table and your banana".
-
-**Wild idea to make real.** The rocket on the last lap: a countdown on every
-sign as the leader passes, a column of fire on the horizon, and light over the
-whole course as you cross the beach.
+**Creatures and jokes.** Captain Gil the gull in a space suit ("I also do
+parking"), Jojo asleep in zero gravity, Otto with the bags. "Steve's Hangar,
+Mary's Rules", "Lost property / Found property", "Mind the gap: it goes on for
+250 miles", "Please stow your banana", "Welcome back. How was up?"
 
 ---
 
 ## Murrieta: Rosemary Row GP (`rosemary`)
 
-_Out of the front door, over the outfield, home along the creek._
+_Small and big: out of the living room, out of the park, home down the chimney._
 
 **Place.** A family street in Murrieta: **Jed, Theresa** and the kids
 **Emerson, Eliza and Everlyn** live here. Stucco houses with tiled roofs, golden
-hills, oaks, vineyards and hot-air balloons, the sports park, the creek behind
-the houses. Jake's words: "Out of the house, to the local sports park and
-obstacles and hazards from the fields: something soccer related, something
-baseball related, going through the little neighborhood creek on the way back
-(can use something like this as a shortcut)."
+hills, the sports park, the creek behind the houses. Jake's words: "Out of the
+house, to the local sports park and obstacles and hazards from the fields:
+something soccer related, something baseball related, going through the little
+neighborhood creek on the way back".
 
-**Rhythm.** Playful and quick, a neighbourhood game that got out of hand.
+**What only this course does.** Karts change their size: toys at home, full
+size in the street and the park, toys again in the drain, the creek and the
+lawn. The world of the little stretches is built some twelve times as large, and
+a zap hides the change. And there are **ball games**: loose balls to push into
+goals, and a bat that hits the karts themselves.
 
-**Colours.** Sage, terracotta, lawn green, sky, chalk white; team colours: gold
-and royal blue. Evening: warm floodlight on dark green.
+**Colours.** Sage, terracotta, lawn green, sky, chalk white; team colours gold
+and royal blue. Indoors: firelight on wood. In the lawn: green light.
 
-**Laps.** 1: Saturday morning, sprinklers and long shadows. 2: golden hour, both
-games in full swing. 3: **Friday night lights**: floodlights, a full stand, the
-marching band, fireworks for the last home run.
+**Laps.** 1: Christmas morning, long shadows. 2: golden afternoon, more balls,
+more trouble. 3: evening: floodlights, street lights, fireflies on the lawn, and
+a mower that somebody at last has started.
 
-**The lap (about 1200 m)**
+**The lap (1442 m)**
 
-1. _The House_ (0–120). The lap runs **through the family's house**: over the
-   patio and in through the glass doors, across the living room (a sofa that
-   bounces, a train set round the rug, the family tree at Christmas), past the
-   kitchen, out of the front door and down the steps. The start line is in the
-   driveway with a garage-door banner. Jed grills; Theresa waves a towel.
-2. _Rosemary Row_ (120–270). Street party: lemonade stand run by Emerson, Eliza
-   and Everlyn, trampolines (`spring`), sprinklers (`zone` or `wind`), a
-   skateboarding dog, scooters. **Split**: the street, or gardens with a fence
-   of rosemary hedges and a trampoline line.
-3. _Soccer Field_ (270–480). Across the pitch in the middle of a match: balls as
-   big as cars (`roll`), a dribbling line of cones, and a **giant goalkeeper**
-   who dives from side to side in the goal you must drive through (`patrol`).
-   Drive in where they are not: net bulges, siren, "GOOOAL!", boost.
-4. _The Diamond_ (480–650). Through the dugout tunnel to home plate. The
-   **pitching machine** fires (`roll`, telegraphed). Round first and second,
-   and then the choice: slide for home, or meet the **giant bat**, which hits
-   you **out of the park** (`spring`): over the outfield fence and the
-   scoreboard, "HOME RUN!", with fireworks.
-5. _Home Run_ (650–800). You are the ball: a high flight over the stands,
-   balloons and vineyards, with rings that follow a fly ball's arc.
-6. _The Creek_ (800–1010). Splash into the little creek, which from a kart is a
-   jungle river: ducks in a row (`patrol`), frogs, reeds as tall as trees,
-   crawdads, a drain pipe with a current. **The creek is the shortcut**: early
-   on you can also leave the path for it, wet and fast, or stay on the bike
-   path above with its bridges and jumps.
-7. _Back Fence_ (1010–1200). Up the bank, through the vineyard rows, over the
-   back fence, a cannonball past the pool, onto the patio.
+1. _The Living Room_ (0-193). A toy car on Christmas morning: round a tree that
+   goes up into the clouds, past sleeping Jed, a wooden train, blocks and gifts
+   as big as houses. **Split**: up a stack of books, over the mugs on the
+   coffee table and down a tray, or under it with the wind-up teeth. A dog snores
+   at the pet door.
+2. _Rosemary Row_ (193-378). Through a tunnel of cardboard boxes to the garage
+   next door: ZAP, full size. Street party with an air dancer dressed as Santa,
+   the bin lorry TRASH TALK, a hose with ideas, a trampoline under the hoop.
+3. _The Big Match_ (378-494). An open pitch of 42 by 110 m in a stadium. Five
+   balls, seven later on; three goals: in the middle an avocado keeps goal, on
+   the left there are coins, on the right the longest boost. Goals are counted on
+   the board, by driver.
+4. _The Diamond_ (494-600). A pitching machine on a bridge, sliders, fly
+   balls, three bases that boost, and a tarpaulin like soap.
+5. _Home Run!_ (600-800). A gopher of eight metres swings his bat and the karts
+   are the balls: over the stand, over the car park, down in the wash.
+6. _The Drain_ (800-940). ZAP, small. A rusty pipe to drive all the way round,
+   with a spider, a captain of rubber and eyes in the holes.
+7. _The Little Creek_ (940-1056). Rapids that carry everybody from bank to bank.
+   **Split**: a fallen branch above, or lily pads below. Ducks have right of way.
+8. _A Bug's Life_ (1056-1214). The lawn that Jed was going to mow: ants with a
+   picnic, a flower pot to go round, a snail, a sprinkler like a monsoon.
+9. _Cannonball!_ (1214-1362). ZAP under the garden hose, off the diving board
+   into the pool before four judges, round the front lawn and up onto the roof.
+10. _Santa's Way In_ (1362-1442). ZAP in the chimney, past the bells, out of the
+    fireplace in a cloud of soot and wrapping paper.
 
-**Creatures and jokes.** Sage the roadrunner, ducks with a crossing guard, a
-squirrel that umpires. "Lemonade 50¢, advice free", "Jed's Grill: medium rare
-or medium accident", "Theresa said no (ask Jed)", "Emerson, Eliza and Everlyn:
-management", a score board where the home team is always ahead by one.
-
-**Wild idea to make real.** On the last lap the whole neighbourhood is in the
-stand: the crowd does the wave as you pass, and the scoreboard shows the race
-leader's name colour and place.
+**Creatures and jokes.** The Gophers against the Avocados. "JED, THE LAWN?
+THERESA". "Mighty River, depth: 1 inch". "No running, karts OK". "The Daily
+Gopher: Jed asleep at wheel". A gopher who is "not in". Santa's boots stick out
+of the other chimney pot, and his sleigh has a ticket.
 
 ---
 

@@ -750,6 +750,9 @@ void main() {
   outgoingLight = mix(outgoingLight, base, own);
   // Glass that burns: hottest where it faces the lens, and still shiny.
   if (vKind == ${MAT.glow}) outgoingLight = base * mix(0.62, 1.18, pow(facing, 1.4)) + film;
+#ifndef STUDIO
+  outgoingLight = gloomy(outgoingLight, vPlace);
+#endif
 #if defined(FINE) && !defined(STUDIO)
   float total = dot(outgoingLight, vec3(0.333)) + 1e-4;
   diffuseColor.a = clamp(dot(ambient, vec3(0.333)) / total, 0.0, 1.0);

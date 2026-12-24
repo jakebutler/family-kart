@@ -397,7 +397,7 @@ export function gpHudCss() {
   style.id = 'gpHudCss'
   style.textContent = `
 .gp-pane .prize{display:none!important}
-.gp-pane .gp-extra{position:absolute;left:.55em;bottom:.55em;display:flex;gap:.4em;align-items:center;font:800 .92em/1 Barlow,sans-serif;text-shadow:0 1px 2px #041022;z-index:2}
+.gp-pane .gp-extra{position:absolute;left:.55em;bottom:.55em;display:flex;gap:.4em;align-items:center;font:800 .92em/1 var(--type);text-shadow:0 1px 2px #041022;z-index:2}
 .gp-pane .gp-lap,.gp-pane .gp-coins{background:#0a1e42ee;border:2px solid #ffffffb0;border-radius:.4em;padding:.22em .45em;display:flex;align-items:center;gap:.28em}
 .gp-pane .gp-coins{position:relative;min-width:3.4em}
 .gp-pane .gp-coin-icon,.gp-pane .gp-coin-icon svg{width:1.15em;height:1.15em;display:block}
@@ -418,14 +418,14 @@ export function gpHudCss() {
 .gp-pane .gp-item.rolling .gp-item-box{border-color:#d7b6ff;animation:gp-roll .28s linear infinite}
 .gp-pane .gp-item.ding .gp-item-box{animation:gp-ding .48s ease-out;border-color:#fff6bb;background:#3a2a08f2}
 .gp-pane .gp-item-icon,.gp-pane .gp-item-icon svg{width:2.7em;height:2.7em;display:block}
-.gp-pane .gp-item-name{font:800 .78em/1.1 Barlow,sans-serif;color:#fff;text-shadow:0 1px 2px #041022;min-height:1em}
-.gp-pane .gp-item-hint{font:700 .62em/1.2 Barlow,sans-serif;color:#ffe9a0;text-shadow:0 1px 2px #041022;white-space:pre-line}
+.gp-pane .gp-item-name{font:800 .78em/1.1 var(--type);color:#fff;text-shadow:0 1px 2px #041022;min-height:1em}
+.gp-pane .gp-item-hint{font:700 .62em/1.2 var(--type);color:#ffe9a0;text-shadow:0 1px 2px #041022;white-space:pre-line}
 #views:not(.players1) .gp-pane .gp-item{top:2.1em;max-width:7.4em}
 #views:not(.players1) .gp-pane .gp-item-box{width:2.9em;height:2.9em;border-width:2px}
 #views:not(.players1) .gp-pane .gp-item-icon,#views:not(.players1) .gp-pane .gp-item-icon svg{width:2.05em;height:2.05em}
 #views:not(.players1) .gp-pane .gp-item-hint{font-size:.54em}
 .gp-pane .gp-alerts{position:absolute;left:50%;top:24%;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:.35em;pointer-events:none;white-space:nowrap}
-.gp-pane .gp-alerts b{display:flex;align-items:center;gap:.35em;padding:.3em .7em;border-radius:.45em;font:800 1.05em/1 Barlow,sans-serif;color:#fff;background:#0a1e42ee;border:2px solid #ffffffb0}
+.gp-pane .gp-alerts b{display:flex;align-items:center;gap:.35em;padding:.3em .7em;border-radius:.45em;font:800 1.05em/1 var(--type);color:#fff;background:#0a1e42ee;border:2px solid #ffffffb0}
 .gp-pane .gp-alerts b[hidden]{display:none}
 .gp-pane .gp-alerts i:empty{display:none}
 .gp-pane .gp-alerts i svg{width:1.5em;height:1.5em;display:block}
@@ -434,14 +434,14 @@ export function gpHudCss() {
 .gp-pane .gp-note.good{border-color:#ffdc35;color:#ffe56a}
 .gp-pane .gp-note.bad{border-color:#ff5a6a;color:#ffc2c8}
 @keyframes gp-danger{from{transform:scale(1)}to{transform:scale(1.07)}}
-#gpBanner{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:4;padding:.35em .9em;background:#0b1d44e8;border:3px solid #ffdc35;border-radius:.5em;font:400 2.1em/1 'Racing Sans One',sans-serif;color:#ffdc35;pointer-events:none}
-#gpCoach{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);z-index:5;max-width:min(42em,86vw);padding:.45em .9em;background:#0b1d44f0;border:3px solid #8eb6ff;border-radius:.55em;font:800 clamp(14px,2.2vh,26px)/1.25 Barlow,sans-serif;color:#fff;text-align:center;pointer-events:none}
-#gpTune{position:fixed;right:12px;top:12px;z-index:20;width:min(360px,92vw);max-height:92vh;display:flex;flex-direction:column;background:#0c1a38f2;border:2px solid #8eb6ff;border-radius:12px;padding:12px;color:#fff;font:600 13px/1.3 Barlow,sans-serif}
+#gpBanner{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:4;padding:.35em .9em;background:#0b1d44e8;border:3px solid #ffdc35;border-radius:.5em;font:400 2.1em/1 var(--type);color:#ffdc35;pointer-events:none}
+#gpCoach{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);z-index:5;max-width:min(42em,86vw);padding:.45em .9em;background:#0b1d44f0;border:3px solid #8eb6ff;border-radius:.55em;font:800 clamp(14px,2.2vh,26px)/1.25 var(--type);color:#fff;text-align:center;pointer-events:none}
+#gpTune{position:fixed;right:12px;top:12px;z-index:20;width:min(360px,92vw);max-height:92vh;display:flex;flex-direction:column;background:#0c1a38f2;border:2px solid #8eb6ff;border-radius:12px;padding:12px;color:#fff;font:600 13px/1.3 var(--type)}
 #gpTune header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 #gpTune .options{overflow:auto;min-height:0;padding-right:6px}
 #gpTune summary{cursor:pointer;padding:7px 0;font-size:15px;text-transform:capitalize;border-top:1px solid #ffffff28}
 #gpTune [role=status]{color:#95ffdd}
-#gpTune h2{margin:0;font:400 22px/1 'Racing Sans One',sans-serif}
+#gpTune h2{margin:0;font:400 22px/1 var(--type)}
 #gpTune .help{margin:0 0 8px;padding:8px;background:#10244cee;border-radius:8px;font-weight:600;color:#d7e6ff}
 #gpTune .help[hidden]{display:none}
 #gpTune .helpBtn{display:block;width:100%;margin:0 0 8px;cursor:pointer;font-weight:800;color:#10203f;background:#ffdc35}

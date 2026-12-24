@@ -27,10 +27,9 @@ import {
 } from './gp-courses'
 import { trialBadge } from './gp-trial'
 import { cupCards, gpCards } from './gp-picker'
-import { arenaCards } from './arena-art'
+import { arenaCards } from './scenes'
 import { ARENA_KEYS, type ArenaKey } from '../../packages/battle/types'
 import './setup.css'
-import './gp-picker.css'
 
 /** The circuits of the first engine. Grand Prix courses replace all but two. */
 export const circuits = {
@@ -173,10 +172,10 @@ export function saveOptions(o: Options, director: boolean) {
   history.replaceState(null, '', '?' + q)
 }
 const modes = {
-  race: 'Race',
-  solo: 'Solo',
-  cup: '3-heat cup',
-  battle: 'Balloons',
+  race: 'One race',
+  cup: 'Three heats',
+  battle: 'Balloon battle',
+  solo: 'On my own',
   trial: 'Time trial',
 }
 const brief = {
@@ -189,10 +188,10 @@ const brief = {
     'Three balloons each. Pop the others with what you find in the ? boxes. The last one with a balloon wins.',
 }
 const grandBrief = {
-  race: 'Three laps, four karts, and items in every box.',
+  race: 'Three laps, four karts and a surprise in every box.',
   solo: 'You against three computer drivers. Three laps.',
-  cup: 'A race on every course. Win points each time and stand on the podium.',
-  trial: 'Just you and the clock. Three laps against a ghost of the best run.',
+  cup: 'A race on every course. Win points each time and climb the podium.',
+  trial: 'Just you and the clock, with a ghost of the best run to chase.',
 }
 /** Private windows can refuse storage altogether. */
 function trialStore() {
@@ -260,9 +259,9 @@ function navigate(e: KeyboardEvent) {
   nodes[(i + (back ? -1 : 1) + nodes.length) % nodes.length].focus()
 }
 const gpBrief = {
-  easy: 'Family: just steer. Every bend can be taken flat out.',
-  normal: 'Standard: brake into tight bends to earn a boost on the way out.',
-  hard: 'Expert: more bends need the brakes, and rivals are quick.',
+  easy: 'Family: just steer!',
+  normal: 'Standard: brake into tight bends and boost out of them.',
+  hard: 'Expert: brake well, for the rivals are quick.',
 }
 const levels = { easy: 'Family', normal: 'Standard', hard: 'Expert' }
 const row = (label: string, items: Record<string, string>, selected: string) =>
@@ -323,6 +322,10 @@ export function setup(
         ? `<a class="choice builder" ${studioLink}><div class="picture">${postcard('studio')}</div><strong>Track Studio <svg aria-hidden="true" viewBox="0 0 16 16" width=".76em" height=".76em"><path stroke="currentColor" fill="none" stroke-width="2.3" d="M2 14L14 2H4M14 2V12"/></svg></strong><span>Build a family circuit</span></a>`
         : courseCard(id, o.key, title, hint ?? about, solo ? o.skill : null)
     }
+    const lucky =
+      battle || locked || grand
+        ? ''
+        : `<button class="choice slim" id="surprise" aria-label="Choose a random family course"><div class="picture lucky-dip"><b>?</b></div><strong>Surprise me</strong><span>Any course will do</span></button>`
     const selections = battle
       ? arenaCards(o.arena)
       : grand
@@ -335,9 +338,10 @@ export function setup(
                   ? trialBadge(trialStore(), key, o.skill)
                   : '',
             ) +
-            card('snow', 'Short warm-up · One lap') +
-            card('studio')
-          : (Object.keys(circuits) as Circuit[]).map((id) => card(id)).join('')
+            `<div class="aside">${lucky}${card('snow', 'Short and easy')}${card('studio')}</div>`
+          : (Object.keys(circuits) as Circuit[])
+              .map((id) => card(id))
+              .join('') + lucky
     const toggles = [
       !solo &&
         !grand &&
@@ -355,23 +359,40 @@ export function setup(
     ]
       .filter(Boolean)
       .join('')
+    const go = !keyboard
+      ? 'That’s it!'
+      : battle
+        ? 'Start battle'
+        : grand
+          ? locked
+            ? 'Continue'
+            : 'Start cup'
+          : o.mode === 'trial'
+            ? 'Start trial'
+            : 'Start solo'
+    const words = battle
+      ? brief.battle
+      : grand || gpOn(o.key)
+        ? grandBrief[o.mode as keyof typeof grandBrief] + ' ' + gpBrief[o.skill]
+        : solo
+          ? soloGuide(o.skill, phoneCount())
+          : brief[o.mode]
     el('details').innerHTML = `<section class="setup">
- <header><h2>Race setup</h2>${row('Mode', gp ? { ...modes, cup: 'Grand Prix Cup' } : modes, o.mode)}</header>
- <p id="brief">${battle ? brief.battle : grand || gpOn(o.key) ? grandBrief[o.mode as keyof typeof grandBrief] + ' ' + gpBrief[o.skill] : solo ? soloGuide(o.skill, phoneCount()) : brief[o.mode]}</p>
+ <header>${row('Mode', gp ? { ...modes, cup: 'Grand Prix Cup' } : modes, o.mode)}</header>
+ <p id="brief">${words}</p>
  <fieldset ${locked ? 'disabled' : ''} aria-label="Race options">
  <div class="picks${battle ? ' arenas' : grand ? ' cups' : gp ? ' grands' : ''}" role="group" aria-label="${battle ? 'Arena' : grand ? 'Cup' : 'Course'}">${selections}</div>
  <div class="tuning">
  ${row('Skill', levels, o.skill)}
- ${toggles ? `<div class="switches">${toggles}</div>` : ''}
- ${!battle && !locked ? `<button id="surprise"${grand ? '' : ' aria-label="Choose a random family course"'}>${shuffle}${grand ? 'Shuffle the courses' : 'Surprise me'}</button>` : ''}
+ <div class="switches">${toggles}${toggle('music', 'Music', o.music)}</div>
+ ${grand && !locked ? `<button id="surprise" class="felt paper">${shuffle}Shuffle the courses</button>` : ''}
  </div>
  </fieldset>
- ${locked ? (grand ? `<section class="saved-cup"><strong>${tour!.name} · ${tour!.label}</strong><span>Your cup is saved. Anyone can join in.</span><button id="endCup">End this cup</button></section>` : `<section class="saved-cup"><strong>${cup.label} · Same players required</strong><button id="exportCup">Export scores</button><button id="endCup">End saved cup</button></section>`) : ''}
+ ${locked ? (grand ? `<section class="saved-cup"><strong>${tour!.name} · ${tour!.label}</strong><span>Your cup is saved. Anyone can join in.</span><button id="endCup" class="felt paper">End this cup</button></section>` : `<section class="saved-cup"><strong>${cup.label} · Same players required</strong><button id="exportCup" class="felt paper">Export scores</button><button id="endCup" class="felt paper">End saved cup</button></section>`) : ''}
  <footer>
- ${keyboard ? rosterButtons(driver) : `<button class="choice" id="director" aria-pressed="${tv}">${viewIcon(tv)}<div><strong>${tv ? 'TV director' : solo ? 'Chase camera' : 'Split-screen TV'}</strong><span>${tv ? 'Phone cameras on' : remote ? 'Remote phone views on' : 'Switch to phone views'}</span></div></button>`}
- ${toggle('music', 'Music', o.music)}
+ ${keyboard ? rosterButtons(driver) : `<button class="choice" id="director" aria-pressed="${tv}">${viewIcon(tv)}<div><strong>${tv ? 'TV cameras' : solo ? 'Chase camera' : 'Split screen'}</strong><span>${tv ? 'Everyone drives by the picture on the phone' : remote ? 'Phones show the race too' : 'Everyone drives by the picture on the TV'}</span></div></button>`}
  ${studio && !battle ? `<a class="studio" ${studioLink}>Track Studio <svg aria-hidden="true" viewBox="0 0 16 16" width=".76em" height=".76em"><path stroke="currentColor" fill="none" stroke-width="2.3" d="M2 14L14 2H4M14 2V12"/></svg></a>` : ''}
- <button class="btn primary" id="apply">${keyboard ? (battle ? 'Start battle' : grand ? (locked ? 'Continue' : 'Start cup') : o.mode === 'trial' ? 'Start trial' : 'Start solo') : 'Done'}</button></footer></section>`
+ <button class="felt main" id="apply">${go}</button></footer></section>`
     el('details').querySelector<HTMLElement>('.setup')!.onkeydown = navigate
     if (focused) el(focused)?.focus({ preventScroll: true })
     if (!battle && !locked) {

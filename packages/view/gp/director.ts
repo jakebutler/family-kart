@@ -220,6 +220,40 @@ export class Director {
       )
     this.side = free(1) >= free(-1) ? 1 : -1
     this.angle = o.yaw + this.side * 2.2
+    if (this.shot === 'final') this.angle = this.open(o, c)
+  }
+
+  /** The side from which nothing hides this one: no wall and nobody else. */
+  private open(o: Star, c: Cut) {
+    let best = -1e9
+    let angle = 0
+    for (let i = 0; i < 16; i++) {
+      // Each pane has its own idea of where to begin.
+      const a = o.yaw + this.side * 2.2 + (i / 8) * Math.PI + this.n * 1.7
+      const [dx, dz] = [Math.sin(a), -Math.cos(a)]
+      let good =
+        this.stage.sees(
+          o.room,
+          o.x,
+          o.y + 1.2,
+          o.z,
+          o.x + dx * 6.5,
+          o.y + 2.2,
+          o.z + dz * 6.5,
+        ) * 2
+      for (const s of c.stars) {
+        if (s.seat === o.seat || s.room !== o.room) continue
+        const far = Math.hypot(s.x - o.x, s.z - o.z)
+        const same = ((s.x - o.x) * dx + (s.z - o.z) * dz) / Math.max(0.5, far)
+        if (far < 9) good -= Math.max(0, same) * 1.6
+      }
+      good -= i * 0.02
+      if (good > best) {
+        best = good
+        angle = a
+      }
+    }
+    return angle
   }
 
   /** Finds a place for a lens that waits near `at`. */
@@ -317,14 +351,15 @@ export class Director {
       }
       case 'final': {
         // Creeps round the balloon that has just burst, then lifts off.
-        this.angle += dt * 0.42 * this.side
+        this.angle += dt * 0.34 * this.side
         const u = Math.min(1, this.since / 3.4)
+        const far = 4.9 + 1.9 * u
         want.set(
-          o.x + Math.sin(this.angle) * (3.5 + 2.6 * u),
-          o.y + 0.75 + 2.2 * u * u,
-          o.z - Math.cos(this.angle) * (3.5 + 2.6 * u),
+          o.x + Math.sin(this.angle) * far,
+          o.y + 1.1 + 1.9 * u * u,
+          o.z - Math.cos(this.angle) * far,
         )
-        by(0, 1.5, 0, at)
+        by(0, 1.6, 0, at)
         fov = 52
         break
       }
@@ -333,8 +368,18 @@ export class Director {
       // Pull the lens in along its line of sight.
       const [x, y, z] = [o.x, o.y + 1.2, o.z]
       const free = stage.sees(o.room, x, y, z, want.x, want.y, want.z)
-      if (free < 1)
-        want.lerp(from.set(x, y, z), 1 - Math.max(0.12, free * 0.94))
+      if (free < 1) {
+        const far = want.distanceTo(from.set(x, y, z))
+        const keep = Math.max(0.12, free * 0.94)
+        want.lerp(from, 1 - keep)
+        // Too near to see the driver: it rises and looks down instead.
+        const lack = 3.2 - far * keep
+        if (lack > 0) {
+          const up = Math.min(lack * 1.15, 3)
+          const room = stage.sees(o.room, x, y, z, want.x, want.y + up, want.z)
+          want.y += up * room * 0.92
+        }
+      }
       const low = stage.ground(o.room, want.x, want.y + 0.4, want.z)
       if (Number.isFinite(low)) want.y = Math.max(want.y, low + 0.42)
       this.blocked = free < 0.45 ? this.blocked + dt : 0

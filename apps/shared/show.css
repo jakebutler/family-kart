@@ -1,0 +1,158 @@
+/*
+ * What everything a family reads is made of: gift tags of cream paper, felt
+ * patches with stitches, ribbons, and one round, handmade typeface. Used by the
+ * TV and by the phones. Grandstander: SIL Open Font License, see fonts/OFL.txt.
+ */
+@font-face {
+  font-family: Grandstander;
+  font-weight: 100 800;
+  font-display: block;
+  src: url(./fonts/grandstander-latin-700-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: Grandstander;
+  font-weight: 801 1000;
+  font-display: block;
+  src: url(./fonts/grandstander-latin-900-normal.woff2) format('woff2');
+}
+:root {
+  --type: Grandstander, 'Trebuchet MS', sans-serif;
+  /* Paper and ink */
+  --cream: #fff3dc;
+  --paper: #fdeccb;
+  --ink: #2b1733;
+  --soft-ink: #6d4f66;
+  /* Felt, ribbon and brass */
+  --cranberry: #c9243a;
+  --cranberry-deep: #8e1328;
+  --pine: #14524a;
+  --pine-deep: #0b332e;
+  --gold: #ffbf2e;
+  --gold-deep: #c67a0a;
+  --night: #1a1330;
+  /* Something soft lies on something. */
+  --lift:
+    0 0.28em 0 rgba(30, 10, 24, 0.32), 0 0.9em 1.6em rgba(20, 6, 20, 0.38);
+  --cut: 26px 20px 28px 18px / 20px 28px 18px 26px;
+  --spring: cubic-bezier(0.3, 1.7, 0.5, 1);
+  --out: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* A gift tag: cream paper with a punched hole. */
+.gift-tag {
+  position: relative;
+  color: var(--ink);
+  background:
+    radial-gradient(
+      circle at 50% 0,
+      rgba(255, 255, 255, 0.55),
+      transparent 60%
+    ),
+    var(--cream);
+  border-radius: var(--cut);
+  box-shadow:
+    inset 0 0 0 0.16em rgba(201, 36, 58, 0.16),
+    var(--lift);
+}
+
+/* A felt patch, sewn on. It is what one can press. */
+.felt {
+  --felt: var(--pine);
+  --edge: var(--pine-deep);
+  --thread: rgba(255, 243, 220, 0.72);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.62em 1.15em 0.5em;
+  color: var(--cream);
+  font: 900 1em/1.05 var(--type);
+  text-shadow: 0 0.06em 0 rgba(0, 0, 0, 0.28);
+  background:
+    radial-gradient(circle at 30% 0, rgba(255, 255, 255, 0.2), transparent 55%),
+    var(--felt);
+  border: 0;
+  border-radius: 0.95em 0.8em 1em 0.75em / 0.8em 1em 0.75em 0.95em;
+  box-shadow:
+    0 0.22em 0 var(--edge),
+    0 0.6em 1em rgba(20, 6, 20, 0.35);
+  transition:
+    transform 0.18s var(--spring),
+    box-shadow 0.18s,
+    filter 0.18s;
+}
+.felt::after {
+  content: '';
+  position: absolute;
+  inset: 0.26em;
+  border: 0.085em dashed var(--thread);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.felt:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-0.08em);
+}
+.felt:active:not(:disabled) {
+  transform: translateY(0.18em);
+  box-shadow:
+    0 0.05em 0 var(--edge),
+    0 0.2em 0.4em rgba(20, 6, 20, 0.35);
+}
+.felt:disabled {
+  filter: saturate(0.35) brightness(0.86);
+}
+.felt.main {
+  --felt: var(--cranberry);
+  --edge: var(--cranberry-deep);
+}
+.felt.gold {
+  --felt: var(--gold);
+  --edge: var(--gold-deep);
+  --thread: rgba(90, 40, 0, 0.5);
+  color: var(--ink);
+  text-shadow: 0 0.05em 0 rgba(255, 255, 255, 0.4);
+}
+.felt.paper {
+  --felt: var(--cream);
+  --edge: #cdaf83;
+  --thread: rgba(201, 36, 58, 0.4);
+  color: var(--ink);
+  text-shadow: none;
+}
+
+/* Letters cut out of paper: for the few words that must be seen first. */
+.cutout {
+  font: 900 1em/0.95 var(--type);
+  color: var(--cream);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.2em var(--cranberry-deep);
+  filter: drop-shadow(0 0.07em 0 rgba(40, 6, 24, 0.9))
+    drop-shadow(0 0.14em 0.16em rgba(20, 4, 20, 0.5));
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes sway {
+  0%,
+  100% {
+    rotate: -1.4deg;
+  }
+  50% {
+    rotate: 1.4deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

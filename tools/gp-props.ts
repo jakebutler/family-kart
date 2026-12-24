@@ -2,10 +2,12 @@
 // tools/gp-props.mjs.
 import * as T from 'three'
 import { Daylight } from '../packages/view/gp/daylight'
+import { Doll } from '../packages/view/gp/doll'
 import { Lamps } from '../packages/view/gp/lamps'
 import { lit, look } from '../packages/view/gp/light'
 import { Bag, geometryOf, KIND, pen } from '../packages/view/gp/mesh'
 import { blankFinishing, Finish } from '../packages/view/gp/post'
+import { Rig } from '../packages/view/gp/rig'
 import { SunShadow } from '../packages/view/gp/shadow'
 import { rush } from '../packages/view/gp/steps'
 import { buildSky, SkyMix } from '../packages/view/gp/sky'
@@ -13,9 +15,20 @@ import { skinsOf } from '../packages/view/gp/skins'
 import { SKIES } from '../packages/view/gp/skies'
 import { calmed, clock, sceneryMaterial } from '../packages/view/gp/world'
 
-export type Props = Record<string, (b: Bag, far: boolean) => void>
+/** Draws into the bag, or returns a jointed model such as a hazard's. */
+export type Props = Record<string, (b: Bag, far: boolean) => void | Rig | Doll>
 
 declare const window: Window & { gpProps: unknown }
+
+/** The room that a posed model takes up. */
+function boxOf(actor: Rig | Doll) {
+  const box = new T.Box3()
+  const v = new T.Vector3()
+  const mesh = actor.meshes[0]
+  const n = mesh.geometry.getAttribute('position').count
+  for (let i = 0; i < n; i += 7) box.expandByPoint(mesh.getVertexPosition(i, v))
+  return box
+}
 
 export function show(props: Props) {
   const params = new URLSearchParams(location.search)
@@ -53,6 +66,7 @@ export function show(props: Props) {
   const material = sceneryMaterial()
   let mesh: T.Mesh | null = null
   let shadows: SunShadow | null = null
+  let actor: Rig | Doll | null = null
   const view = (
     name: string,
     turn: number,
@@ -64,11 +78,20 @@ export function show(props: Props) {
     if (mesh) scene.remove(mesh)
     mesh?.geometry.dispose()
     shadows?.dispose()
+    actor?.show(-1)
+    actor = null
     const b = new Bag()
     b.fine = [1, 0.6, 0.3, 0][level]
     pen.fine = b.fine
-    props[name](b, far)
-    const box = new T.Box3().setFromArray(b.pos.all)
+    actor = props[name](b, far) ?? null
+    const box = new T.Box3()
+    if (b.pos.length) box.setFromArray(b.pos.all)
+    if (actor) {
+      actor.addTo(scene)
+      actor.pose()
+      actor.show(0)
+      box.union(boxOf(actor))
+    }
     const size = box.getSize(new T.Vector3())
     const mid = box.getCenter(new T.Vector3())
     const reach = Math.max(
@@ -113,7 +136,9 @@ export function show(props: Props) {
       mirror: true,
     })
     return {
-      tris: b.idx.length / 3,
+      tris:
+        b.idx.length / 3 +
+        (actor ? actor.meshes[0].geometry.index!.count / 3 : 0),
       size: size.toArray().map((v) => +v.toFixed(1)),
     }
   }
