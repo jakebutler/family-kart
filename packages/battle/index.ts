@@ -3,10 +3,12 @@ export { ARENAS } from './arenas'
 export { arena, arenaOf, setArena, spaceFor } from './session'
 export {
   battleClock,
+  battlePace,
   battleOrder,
   battlePlace,
   battleTune,
   DREAD,
+  ENCORE,
   hashBattle,
   initBattle,
   leaveBattle,
@@ -26,3 +28,4 @@ export {
 } from './engine'
 export { DARK_WARN, FLOATS, floating, portalTurn, RATTLE } from './drive'
 export { battleBot } from './bots'
+export { blendBattle } from './codec'

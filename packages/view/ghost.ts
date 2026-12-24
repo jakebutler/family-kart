@@ -100,7 +100,6 @@ export class GhostKart {
     if (
       !trace ||
       !player ||
-      r.arena ||
       !Number.isInteger(trace.seat) ||
       trace.seat < 0 ||
       trace.seat > 3

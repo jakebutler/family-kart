@@ -976,6 +976,8 @@ export type GpView = {
   balls?: ([x: number, y: number, z: number, net: number] | [])[]
   /** Keepers of goals: where they stand, whether they dive, goals so far. */
   goals?: [lat: number, dive: number, n: number][]
+  /** The rest of a balloon battle. */
+  battle?: import('../battle/codec').BattleView
   events: [kind: number, seat: number, a: number, b?: number, age?: number][]
 }
 

@@ -1,4 +1,4 @@
-import { course, HZ, LENGTH, type Race } from '../../packages/sim'
+import { course, LENGTH, type Race } from '../../packages/sim'
 import { perform, type Song } from './band'
 import type { GpKey } from './gp-courses'
 import { gpKey, gpSession } from './gp-host'
@@ -19,7 +19,7 @@ function createTrack(ctx: AudioContext, race: Race, scene?: Scene) {
       : undefined
   const theme = song(
     race.gp || gpSession() ? 'Evergreen Rally' : (course?.name ?? ''),
-    !!race.arena,
+    !!race.battle,
   )
   const groove = band ? 'pop' : theme.groove
   const bpm = band?.bpm ?? theme.bpm
@@ -94,14 +94,10 @@ function createTrack(ctx: AudioContext, race: Race, scene?: Scene) {
   let lift = false
   let slice = (jig ? 20 : 15) / bpm
   function late() {
-    if (race.gp) return (race.gp.leaderLap || 0) >= race.gp.laps
-    if (!race.arena)
-      return race.karts.some((k) => !k.retired && k.s >= LENGTH * 0.72)
-    const lives = Object.values(race.arena.drivers).reduce(
-      (sum, d) => sum + (d.withdrawn ? 0 : d.balloons),
-      0,
-    )
-    return race.tick >= 95 * HZ || lives <= race.karts.length * 1.5
+    const { gp, battle } = race
+    if (battle) return battle.sudden >= 0
+    if (gp) return (gp.leaderLap || 0) >= gp.laps
+    return race.karts.some((k) => !k.retired && k.s >= LENGTH * 0.72)
   }
   function arrange(at: number) {
     const bar = Math.floor(step / width)

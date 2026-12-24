@@ -47,7 +47,7 @@ export class Trial {
   }
   update(r: Race) {
     const k = r.karts[0]
-    if (!k || r.karts.length !== 1 || r.arena) return
+    if (!k || r.karts.length !== 1 || r.battle) return
     if (r.tick % stride === 0 || k.finish !== null) {
       this.samples.push([+k.s.toFixed(2), +k.x.toFixed(2), +k.turn.toFixed(2)])
     }
@@ -72,7 +72,7 @@ export class Trial {
   }
   finish(r: Race) {
     const k = r.karts[0]
-    if (!k || k.finish === null || k.retired || r.karts.length !== 1 || r.arena)
+    if (!k || k.finish === null || k.retired || r.karts.length !== 1 || r.battle)
       return { title: 'Run incomplete', detail: 'Try the lap again' }
     const ms = k.finish
     if (this.best !== undefined && ms >= this.best)

@@ -539,6 +539,14 @@ export class Track {
               : !r.views || r.views.includes(k.seat),
           )
   }
+  /** What the pane of somebody who is out shows, and how. */
+  watching(seat: number) {
+    return this.gpWorld?.captions[seat] ?? ''
+  }
+  /** Somebody who is out wants to see another driver. */
+  another(seat: number) {
+    this.gpWorld?.another(seat)
+  }
   /** Says what the governor chose, for the test page. */
   get picture() {
     const { pace } = this
@@ -584,6 +592,7 @@ export class Track {
     subjects.forEach((k, i) => {
       const cam = this.cameras[i]
       if (finish) world.finishCamera(cam, width / height, dt)
+      else if (view === 'director') world.direct(cam, width / height, dt)
       else world.camera(k.seat, cam, width / height, dt)
       cam.aspect = width / height
       cam.updateProjectionMatrix()

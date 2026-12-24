@@ -1,3 +1,4 @@
+import { openBattle, packBattle } from '../battle/codec'
 import type { Race } from '../sim'
 import { grantState } from '../sim/gifts'
 import { chartAt, chartsOf, paceOf } from './rides/mag'
@@ -318,6 +319,7 @@ export function compactGpView(race: Race): GpView {
     coins: coinChunks[0] >>> 0,
     events,
   }
+  if (race.battle) view.battle = packBattle(race.battle, race.tick)
   if (gp.boxes.length > 32) view.boxChunks = boxChunks
   if (gp.coins.length > 32) view.coinChunks = coinChunks
   if (gp.crates) view.crates = packLive(gp.crates)
@@ -336,7 +338,7 @@ export function applyGpView(
 ): Race {
   const src = base.gp
   const lapLength = track?.lapLength ?? src?.lapLength ?? 1150
-  const laps = track?.laps ?? src?.laps ?? 3
+  const laps = track?.laps ?? src?.laps ?? (view.battle ? 1 : 3)
   const nBox = pickupCount(track, src ?? undefined)
   const nCoin = track ? track.coins.length : (src?.coins.length ?? 0)
   const boxBits = chunksOf(view.boxes, view.boxChunks)
@@ -465,7 +467,7 @@ export function applyGpView(
     gp.goals = view.goals.map(([lat, dive, n]) => ({ lat, dive, n }))
   return {
     ghost: base.ghost,
-    arena: base.arena,
+    battle: view.battle && openBattle(view.battle, view.tick),
     gp,
     spent: base.spent,
     views: base.views,
