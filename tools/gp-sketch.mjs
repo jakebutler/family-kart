@@ -72,6 +72,16 @@ globalThis.document ??= { createElement: () => deaf }`,
     format: 'cjs',
     outfile: join(dir, 'sketch.cjs'),
     logLevel: 'error',
+    // Karts paint small canvases as soon as they are loaded. Nobody sees them.
+    banner: {
+      js: `{
+  const none = () => {}
+  const get = (_, k) =>
+    String(k).endsWith('Gradient') ? () => ({ addColorStop: none }) : none
+  const pen = new Proxy({}, { get, set: () => true })
+  globalThis.document ??= { createElement: () => ({ getContext: () => pen }) }
+}`,
+    },
   })
   execFileSync(
     'node',
