@@ -83,54 +83,55 @@ legs and chases the leaders down Sweet Brier Avenue.
 
 ## San Francisco: Japantown GP (`francisco`)
 
-_Straight up a pagoda and off the roof into the fog._
+_Up a pagoda, off the roof, and down the cables of the Golden Gate._
+
+**What it alone has.** Climbing and **grinding** (`rail`): karts ride on cables,
+hop from one to the next and knock rivals off theirs. No glider, no swimming.
 
 **Place.** Japantown: the Peace Pagoda and its plaza, Buchanan Mall, Post Street,
 Victorian "painted ladies", steep streets, cable cars, Golden Gate Bridge, fog.
-**Jake and Krista** live here; give them a home with a red door and a rooftop.
-
-**Rhythm.** Vertical and bold. The highest course with the biggest air.
+**Jake and Krista** live here, behind the red door on Post Street, with a
+rooftop. As in a dream, the tower stands where the bridge begins.
 
 **Colours.** Vermilion, ink blue, plum and cherry-blossom pink, brass, fog grey.
 Night: lantern gold against indigo, neon in the alleys.
 
-**Laps.** 1: fog low in the streets, sun on the roofs. 2: clear evening, a blaze
-of sunset behind the bridge. 3: **lantern night**, hundreds of paper lanterns, a
-matsuri festival, fireworks over the bay.
+**Laps.** 1: late gold of the afternoon, cotton fog under the bridge. 2: sunset
+straight ahead on the cables, more traffic in the fog. 3: **lantern night**,
+fireworks, fuses that burn along the cables, and a **fifth cable of gold** that
+falls into place above the others.
 
-**The lap (about 1250 m)**
+**The lap (1392 m)**
 
-1. _Peace Plaza_ (0–110). Start beneath a great torii; taiko drummers on both
-   sides beat in time and shake the road.
-2. _Buchanan Mall_ (110–260). A narrow arcade of shops with lanterns overhead.
-   **Conveyor-belt sushi** as big as sofas crosses the road (`patrol`). A lucky
-   cat ten metres tall waves its paw down onto a lane (`drop`). **Split**: the
-   alley, or up onto the shop roofs over awnings that bounce (`spring`).
-3. _The Hills_ (260–520). San Francisco street-hills: three crests with **huge
-   air**, each higher than the last, with **cable cars** crossing at the flats
-   (`cross`, bell warning), and a car parked at a silly angle. Then down a
-   crooked brick lane between hydrangeas; the straight stairs are the shortcut.
-4. _Pagoda Climb_ (520–760). A giant Peace Pagoda: the road winds up round the
-   outside, two to three turns, one floor after another, inside the railings,
-   with the city falling away below. A paper **dragon** winds round the tower
-   and blows confetti (`escort` or `patrol`).
-5. _Roof Leap_ (760–930). Off the copper roof, spire at your back: glide above a
-   sea of fog towards the **Golden Gate Bridge**, between its towers, past
-   gulls, a blimp and koi kites (`swoop`). Rings high; a low line dips in and
-   out of the fog where the updrafts are.
-6. _Tea Garden Pond_ (930–1080). Down into a moon-bridge pond that is far deeper
-   than it looks. **Koi as big as buses** (`swim`), glowing lanterns, lotus
-   leaves for a ceiling, a sunken stone gate.
-7. _Night Market_ (1080–1250). Up through bamboo that sways, stalls with steam,
-   a drum stage, home to the plaza.
+1. _Peace Plaza_ (0–78). A great torii, drummers on both sides, two drums in the
+   road that throw karts, carp in the wind, the five round roofs of the pagoda.
+2. _Buchanan Mall_ (84–166). **Split**: between the shops, or on their roofs,
+   where awnings bounce. Sushi as big as sofas crosses below; a lucky cat ten
+   metres tall slaps her paw down at the end.
+3. _The Hills_ (226–404). Three crests with **huge air**. Cable cars climb and
+   come down, robots deliver dinner, a rice cake got loose. A truck parked on
+   the left is the ramp to the **cable over the street**, the skilful line.
+4. _Crooked Lane_ (410–476). **Split**: brick hairpins between hydrangeas, or
+   the straight stairs, which shake.
+5. _The Climb_ (480–805). Two and a half turns round the tower, five floors:
+   drums, paper doors to crash through, sumo cats, Mochi's cousins, tea at speed.
+6. _The Leap_ (805–843) and _the Golden Grind_ (843–1121). Off the roof, through
+   the first tower and **onto one of four cables**: broken stretches, workmen's
+   lamps, two painters who had not expected anybody. Below: traffic, a freighter,
+   junks, sea lions.
+7. _Fog Bridge_ (1121–1276). The road deck. Headlamps come out of the white, a
+   brass horn blows gusts, hangers divide the lanes; buses give a slipstream.
+8. _Night Market_ (1276–1392). Stalls with their goods on the roof, a belt of
+   maki that carries karts, a dragon of paper, home.
 
-**Creatures and jokes.** Mochi the lucky cat everywhere, a crane, a grumpy
-pigeon gang, sea lions far from home. "Jake's Garage: we fix what Jake broke",
-"Krista's Karaoke: sorry, neighbours", "Mochi Dick, tales of the great white
-rice cake", "Ramen-tic dinners for two", "Fog delay: 1 minute or 1 summer".
+**Creatures and jokes.** Mochi the lucky cat everywhere, paper cranes, pigeons,
+sea lions ("They started it"). "Jake's Garage: we fix what Jake broke", "Krista's
+Karaoke: sorry, neighbours", "Mochi Dick", "Ramen-tic dinners for two", "No
+elevator. Just gas.", "Fog ahead. Also behind.", "Carp pool only", "Toll: 1 fish".
 
-**Wild idea to make real.** On the last lap fireworks launch from the pagoda
-floors while you climb it, and the dragon is lit from within.
+**Take care.** The strip on the bed of the truck (`CREST1 - 8`, left) throws
+karts up to the cable. The audit says that nobody uses it: it is not counted,
+because the bed is above the road. Without it nobody reaches the cable.
 
 ---
 

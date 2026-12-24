@@ -7,7 +7,6 @@ import type { Stage } from '../../stage'
 import { lantern, type Rib, strip } from './draw'
 import { hydrangea } from './flora'
 import { CREAM, DEEP, GOLD, INK, LANTERN, PAPER, RED } from './palette'
-import { RING } from './storeys'
 
 /** A brick wall round a bed of hydrangeas. */
 function bed(stage: Stage, b: GpBlock) {
@@ -128,249 +127,39 @@ function stairwall(stage: Stage, b: GpBlock) {
   }
 }
 
-/** Red pillars with lattice between them: the lantern hall behind the balcony. */
-function colonnade(stage: Stage, b: GpBlock) {
+/** The kerb down the middle of the bridge, with a post at either end. */
+function median(stage: Stage, b: GpBlock) {
   const mid = (b.lat0 + b.lat1) / 2
-  const [plum, dark] = ['#7a4cb8', '#4a2f72']
-  for (let s = b.s0 + 1, k = 0; s < b.s1; s += 5, k++) {
+  for (let s = b.s0; s < b.s1; s += 2) {
+    const p = sampleAt(stage.track, s)
+    const q = sampleAt(stage.track, s + 2)
+    const rib: Rib[] = [
+      [b.lat0, -0.1, '#d8d2c4', KIND.concrete],
+      [b.lat0 + 0.08, 0.62, '#efe9da', KIND.concrete],
+      [b.lat1 - 0.08, 0.62, '#efe9da', KIND.concrete],
+      [b.lat1, -0.1, '#d8d2c4', KIND.concrete],
+    ]
+    for (const bag of stage.plot.at(s)) strip(bag, p, q, rib)
+  }
+  for (let s = b.s0 + 0.4; s <= b.s1; s += 5.9) {
     const at = stage.onRoad(s, mid)
-    // Nothing stands between the balcony and the wrestlers but a low fence.
-    const open = Math.abs(s - RING.s) < 11
     stage.stand(at, (bag, far) => {
-      if (!open) {
-        bag.glow = 0.08
-        bag.tube(plum, 0, -0.3, 0, 0.62, 0, 12.7, 0, 0.55, far ? 5 : 9, false)
-        bag.glow = 0
-        bag.box(PAPER, 0, 8.6, 0, 1.3, 0.5, 1.3)
-      } else bag.tube(plum, 0, -0.3, 0, 0.5, 0, 1.6, 0, 0.42, far ? 5 : 9)
-      bag.box(dark, 0, 0.2, 0, 1.5, 0.8, 1.5)
-      bag.box(GOLD, 0, 0.7, 0, 1.55, 0.14, 1.55)
-      if (s + 5 >= b.s1) return
-      bag.box(GOLD, 0, 1.15, -2.5, 0.26, 0.2, 4)
-      // The curtain that hangs over every ring, white crests on violet.
-      bag.sway = 0.1
-      bag.phase = hash(k)
-      bag.box('#8a5ad0', 0, 9.4, -2.5, 0.12, 2, 5)
-      bag.sway = 0
-      bag.phase = 0
-      if (far) return
-      bag.box(dark, 0, 0.35, -2.5, 0.26, 0.24, 4)
-      for (const z of [-1.1, -2, -3, -3.9])
-        bag.box(dark, 0, 0.7, z, 0.14, 0.7, 0.14)
-      bag.box(PAPER, 0, 9.4, -2.5, 0.18, 0.9, 0.9, { x: Math.PI / 4 })
+      bag.kind = KIND.rubber
+      bag.tube('#ff7a2e', 0, 0.5, 0, 0.2, 0, 1.7, 0, 0.15, far ? 5 : 12)
+      bag.kind = KIND.gloss
+      bag.glow = 0.7
+      for (const y of [0.95, 1.35])
+        bag.tube('#ffffff', 0, y, 0, 0.2, 0, y + 0.16, 0, 0.19, far ? 5 : 12)
+      bag.glow = 0
+      bag.kind = KIND.plain
     })
   }
-}
-
-/** The biggest bowl of ramen in town. Karts go round it. */
-function bowl(stage: Stage, b: GpBlock) {
-  const at = stage.onRoad((b.s0 + b.s1) / 2, (b.lat0 + b.lat1) / 2)
-  const r = (b.lat1 - b.lat0) / 2
-  stage.stand(at, (bag, far) => {
-    const n = far ? 10 : 24
-    // Longer than wide, like the island it stands on.
-    const from = bag.pos.length
-    bag.kind = KIND.gloss
-    lathe(
-      bag,
-      (j, k) =>
-        j === 1
-          ? k % 4 < 2
-            ? RED
-            : PAPER
-          : j === 2
-            ? GOLD
-            : j === 0
-              ? INK
-              : '#b3261c',
-      0,
-      -0.2,
-      0,
-      [
-        [r * 0.62, 0],
-        [r * 0.74, 0.7],
-        [r * 0.98, 2.2],
-        [r * 1.02, 2.9],
-        [r * 0.93, 2.9],
-        [r * 0.86, 2.3],
-      ],
-      n,
-    )
-    bag.kind = KIND.plain
-    bag.glow = 0.1
-    lathe(
-      bag,
-      '#e8932f',
-      0,
-      2.25,
-      0,
-      [
-        [r * 0.88, 0],
-        [0, 0.02],
-      ],
-      n,
-    )
-    bag.glow = 0
-    // Noodles, two halves of an egg, fish cake, seaweed and spring onion.
-    for (let i = 0; i < (far ? 5 : 16); i++) {
-      const a = i * 1.9
-      const q = r * (0.2 + 0.42 * hash(i * 3))
-      bag.tube(
-        '#ffe08a',
-        Math.cos(a) * q,
-        2.3,
-        Math.sin(a) * q,
-        0.2,
-        Math.cos(a + 1.3) * q,
-        2.75 + hash(i) * 0.4,
-        Math.sin(a + 1.3) * q,
-        0.2,
-        4,
-        false,
-      )
-      bag.tube(
-        '#ffd56a',
-        Math.cos(a + 1.3) * q,
-        2.75 + hash(i) * 0.4,
-        Math.sin(a + 1.3) * q,
-        0.2,
-        Math.cos(a + 2.3) * q,
-        2.25,
-        Math.sin(a + 2.3) * q,
-        0.2,
-        4,
-        false,
-      )
-    }
-    for (const x of [-1, 1]) {
-      const [ex, ez] = [x * r * 0.42, r * 0.36 * x]
-      ball(bag, PAPER, ex, 2.5, ez, 1.05, 0.62, far ? 6 : 12, 6)
-      lathe(
-        bag,
-        '#ff9f2e',
-        ex,
-        3.04,
-        ez,
-        [
-          [0.55, 0],
-          [0.42, 0.14],
-          [0, 0.18],
-        ],
-        far ? 5 : 10,
-      )
-    }
-    plate(
-      bag,
-      '#1f4a3a',
-      [
-        [-1.3, 2],
-        [1.3, 2],
-        [1.3, 5],
-        [-1.3, 5],
-      ],
-      -r * 0.6,
-      -r * 0.6 - 0.16,
-    )
-    if (!far)
-      for (let i = 0; i < 12; i++) {
-        const a = i * 2.4
-        bag.box(
-          i % 2 ? '#7fc84a' : '#b8e07a',
-          Math.cos(a) * r * 0.62,
-          2.42,
-          Math.sin(a) * r * 0.62,
-          0.42,
-          0.18,
-          0.42,
-          { y: a },
-        )
-      }
-    const long = (b.s1 - b.s0) / (b.lat1 - b.lat0)
-    bag.rework(from, (v) => v.setZ(v.z * long))
-  })
-  stage.lamp(at, '#ffb04a', 14, 1.4, 4)
-}
-
-/** A stone gate that sank into the pond long ago. */
-function gate(stage: Stage, b: GpBlock) {
-  const mid = (b.lat0 + b.lat1) / 2
-  const at = stage.onRoad((b.s0 + b.s1) / 2, mid)
-  stage.stand({ ...at, y: 0 }, (bag, far) => {
-    const low = at.p.y - 0.5
-    bag.kind = KIND.rock
-    bag.wet = 1
-    for (const z of [-2.2, 2.2])
-      bag.tube(
-        '#7f929a',
-        0,
-        low,
-        z,
-        1.7,
-        0,
-        6.6,
-        z * 0.9,
-        1.35,
-        far ? 6 : 10,
-        false,
-      )
-    bag.box('#6b7d86', 0, low + 0.8, 0, 4, 2, 8)
-    bag.box('#8a9ca2', 0, 3.4, 0, 1.5, 1.1, 8)
-    bag.wet = 0
-    // Moss where the water stood.
-    bag.kind = KIND.leaf
-    if (!far)
-      for (const z of [-2.2, 2.2])
-        bag.tube('#5f8f5a', 0, 0.1, z, 1.62, 0, 0.9, z, 1.5, 10, false)
-    bag.kind = KIND.plain
-  })
-  if (mid < 0) return
-  for (const x of [-4.6, 4.6]) {
-    const o = stage.onRoad((b.s0 + b.s1) / 2 - 1, x)
-    stage.stand({ ...o, y: 0 }, (bag, far) =>
-      lantern(bag, far, 0, 5.9, 1.4, 0.8, LANTERN[x < 0 ? 0 : 2]),
-    )
-    stage.lamp({ ...o, y: 0 }, '#ff9a55', 15, 1.5, 4)
-  }
-  // One lintel spans both pillars, high above every wave.
-  const top = stage.onRoad((b.s0 + b.s1) / 2, 0)
-  stage.stand({ ...top, y: 0 }, (bag, far) => {
-    bag.kind = KIND.rock
-    const n = far ? 2 : 8
-    for (const [y, h, d, wide] of [
-      [6.6, 1.2, 6, 11.4],
-      [7.9, 1.5, 7.2, 12.6],
-    ])
-      for (let i = 0; i < n; i++) {
-        const at = (u: number) =>
-          [u * wide, y + 1.3 * Math.abs(u) ** 2.6] as const
-        const [x0, y0] = at(-1 + (2 * i) / n)
-        const [x1, y1] = at(-1 + (2 * (i + 1)) / n)
-        bag.box(
-          y > 7 ? '#75878f' : '#8a9ca2',
-          (x0 + x1) / 2,
-          (y0 + y1) / 2,
-          0,
-          Math.hypot(x1 - x0, y1 - y0) + 0.05,
-          h,
-          d,
-          { z: Math.atan2(y1 - y0, x1 - x0) },
-        )
-      }
-    bag.kind = KIND.leaf
-    if (!far)
-      for (const x of [-7, -2, 5, 9])
-        bag.lump('#5f9a58', x, 8.9 + Math.abs(x) * 0.05, 1, 1.8, 0.4, 1.6, x)
-    bag.kind = KIND.plain
-  })
-  void LAMP
 }
 
 const DRAW: Record<string, (stage: Stage, b: GpBlock) => void> = {
   bed,
   stairwall,
-  colonnade,
-  bowl,
-  gate,
+  median,
 }
 
 export function block(stage: Stage, b: GpBlock): boolean {
