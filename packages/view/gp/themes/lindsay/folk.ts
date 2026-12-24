@@ -1,5 +1,6 @@
 // The people of Lindsay: round heads, rosy cheeks and a smile for everyone.
-import { type Bag, hash, KIND } from '../../mesh'
+import { type Bag, hash } from '../../mesh'
+import { person } from '../../people'
 import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { INK } from './place'
@@ -258,23 +259,7 @@ export function crowd(
       )
       stage.stand(
         at,
-        (b, far) => {
-          folk(b, far, {
-            seed,
-            hop: hash(seed * 7) < 0.6 ? 0.35 + hash(seed * 9) * 0.4 : 0,
-            hat:
-              hash(seed * 23) < 0.3
-                ? ['#e9cf8a', '#ff8a1e', '#fff6e4', '#e5382f'][
-                    Math.floor(hash(seed * 29) * 4)
-                  ]
-                : undefined,
-            skirt: hash(seed * 31) < 0.35,
-            cut: (['short', 'bob', 'short', 'bun'] as const)[
-              Math.floor(hash(seed * 37) * 4)
-            ],
-          })
-          b.kind = KIND.plain
-        },
+        (b) => person(b, seed),
         1.12,
         (hash(seed * 41) - 0.5) * 0.6,
       )

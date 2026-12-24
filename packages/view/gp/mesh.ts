@@ -134,6 +134,10 @@ export function ink(c: string | T.Color) {
   return hit
 }
 
+/** The same colour, `by` times as light. */
+export const dimmed = (c: string | T.Color, by: number) =>
+  ink(c).clone().multiplyScalar(by)
+
 const mixed = new T.Color()
 export function blendInk(a: string, b: string, u: number, out = mixed) {
   return out.copy(ink(a)).lerp(ink(b), u)
@@ -602,7 +606,27 @@ export class Bag {
     detail = 0,
     top?: string,
   ) {
+    if (this.leafy(rx, ry, rz)) {
+      this.stamp(grow.bush!((rx + ry + rz) / 3), {
+        x,
+        y,
+        z,
+        turn: seed * 2.7,
+        // Its leaves stand out by a little.
+        size: [rx * 0.96, ry * 0.96, rz * 0.96],
+        hues: [dimmed(color, 0.86), top ?? dimmed(color, 1.4)],
+      })
+      return
+    }
     form.lump(this, color, x, y, z, rx, ry, rz, seed, detail, top)
+  }
+
+  /** On a course, lumps of leaves are bushes. Moss and hills stay smooth. */
+  private leafy(rx: number, ry: number, rz: number) {
+    if (this.keep === undefined || this.kind !== KIND.leaf || !grow.bush)
+      return false
+    const wide = (rx + rz) / 2
+    return wide > 0.25 && wide < 5 && (this.sway > 0 || ry > wide * 0.55)
   }
 
   /** Where the pen is now, for `soften`. */
@@ -619,6 +643,9 @@ export class Bag {
     if (this.fine && !this.crisp) soften(this, from, cuts)
   }
 }
+
+/** Filled in by foliage.ts, which needs this file first. */
+export const grow: { bush: ((r: number) => Model) | null } = { bush: null }
 
 /** Steps in a metre of the `lane` attribute. */
 export const LANE_ACROSS = 256
