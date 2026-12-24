@@ -5,6 +5,7 @@ import { drivers } from '../../contracts/drivers'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { groundOf } from '../battle/ground'
 import { GpWorld, type GpWorldOpts } from '../gp'
+import { vain } from '../cast/selves'
 import { type Actor, actor, part, stageCast } from '../gp/cast'
 import { Clones } from '../gp/clones'
 import { Daylight } from '../gp/daylight'
@@ -498,11 +499,19 @@ export class ShowWorld extends GpWorld {
     k.y = STAND_Y + high + hop
     k.mode = high + hop > 0.05 ? 'air' : 'ground'
     k.groundedTicks = k.mode === 'air' ? 0 : k.groundedTicks + 1
-    view.glance = wave(t * 0.61 + i * 2.1) > 0.35 ? wave(t * 0.8 + i) * 0.9 : 0
+    // Each shows off in a way of their own, and is glad of good news.
+    const mood = vain(Math.max(0, g.look), Math.max(0, g.t - 1.05) + i * 1.3)
     const party = g.ready
       ? 0.35 + 0.35 * Math.max(0, wave(t * 2.2 + i * 1.3))
       : 0
-    view.cheer = Math.max(Math.min(1, g.glad * 2.4), party)
+    const joy = Math.max(mood.joy ?? 0, Math.min(1, g.glad * 2.4), party)
+    view.part = {
+      cue: mood.cue ?? {},
+      hand: mood.hand === -1 ? -1 : 1,
+      look: mood.look ?? 0,
+      joy,
+      woe: 0,
+    }
     if (g.look < 0) return
     poseKart(view, k, tick, t, dt, this.surface)
     const size = g.open ? smooth((g.t - 0.12) / 0.3) : 1 - smooth(g.t / 0.28)

@@ -408,6 +408,7 @@ function draw() {
     !connected || finished || (phase !== 'lobby' && phase !== 'pause')
   ready.setAttribute('aria-pressed', String(status.ready))
   ready.textContent = status.ready ? '✓ Ready!' : 'Ready'
+  if (status.fly) ready.textContent = 'Start!'
   const out = watching()
   const result = (finished && !out) || phase === 'results'
   el('status').textContent = !connected
@@ -465,7 +466,9 @@ function draw() {
       ? 'Auto gas is on. You just steer.'
       : 'Hold GAS to drive'
     if (phase === 'lobby' && status.ready)
-      el('extra').textContent = 'It starts when everyone is ready'
+      el('extra').textContent = status.fly
+        ? 'Tap to skip the tour'
+        : 'It starts when everyone is ready'
     // Between two races of a cup: where to next, and how it stands.
     const table = phase === 'lobby' ? cupLine(status) : ''
     if (table) {

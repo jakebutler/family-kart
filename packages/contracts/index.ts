@@ -67,6 +67,8 @@ export type Status = {
   /** Christmas decorations are on. */
   holiday?: boolean
   course?: string
+  /** The TV shows the course before the race. Any button goes on. */
+  fly?: boolean
   driving?: {
     charge: number
     burst: number
