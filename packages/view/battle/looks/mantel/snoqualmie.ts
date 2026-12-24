@@ -1,4 +1,4 @@
-import type { Block } from '../../../../battle'
+import type { Block, Room } from '../../../../battle'
 import { person } from '../../../gp/people'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
 import type { Site } from '../../site'
@@ -7,21 +7,16 @@ import {
   as,
   ball,
   blend,
-  BLUE,
   bow,
-  cut,
   garland,
   GOLD,
   icicles,
   jit,
   lantern,
-  lathe,
   lit,
   mix,
   pane,
   pine,
-  pipe,
-  sagged,
   skin,
   smooth,
   SNOW,
@@ -32,7 +27,7 @@ import {
   type V3,
 } from './kit'
 import { bearing, bender, onRim, spotFor } from './rim'
-import { close, crag, deck, instead, snowman, star, topOf } from './stuff'
+import { close, crag, deck, facing, snowman, star, topOf } from './stuff'
 
 const PI = Math.PI
 const STONE = ['#565c6b', '#6b7180', '#474d5b', '#7d8290']
@@ -495,7 +490,7 @@ const TIMBER = '#7b5538'
 /** Everything of Snoqualmie that karts can touch. */
 export const SNOQUALMIE: Record<
   string,
-  (b: Bag, far: boolean, blk: Block) => void
+  (b: Bag, far: boolean, blk: Block, room: Room) => void
 > = {
   path: (b, far, blk) =>
     crag(b, far, blk, {
@@ -628,16 +623,10 @@ export const SNOQUALMIE: Record<
       5,
     )
   },
-  cabin: (b, far, blk) => {
-    at(b, blk, 0)
-    cabin(
-      b,
-      far,
-      2 * blk.hx - 0.5,
-      2 * blk.hz - 0.5,
-      Math.max(3, blk.y1),
-      blk.x,
-    )
+  cabin: (b, far, blk, room) => {
+    const f = facing(blk, room)
+    b.place(blk.x, 0, blk.z, f.yaw)
+    cabin(b, far, f.w - 0.5, f.d - 0.5, Math.max(3, blk.y1), blk.x)
   },
   trestle: (b, far, blk) => {
     // A deck of ties with two rails let in, so that karts can drive on it.
@@ -718,6 +707,15 @@ export const SNOQUALMIE: Record<
   },
 }
 
+/** Where smoke leaves the chimney of a cabin. */
+export function cabinSmoke(blk: Block, room: Room): V3 {
+  const f = facing(blk, room)
+  const [x, z] = [(f.w - 0.5) * 0.28, (f.d - 0.5) * -0.18]
+  const [c, s] = [Math.cos(f.yaw), Math.sin(f.yaw)]
+  const h = Math.max(3, blk.y1) * 1.2 + 0.2
+  return [blk.x + x * c - z * s, h, blk.z + x * s + z * c]
+}
+
 /** People, lamps and small things that nobody can bump into. */
 export function dressSnoqualmie(site: Site, i: number) {
   drawFalls(site, i, fallsAt(site, i))
@@ -749,5 +747,4 @@ export function dressSnoqualmie(site: Site, i: number) {
     const p = bender(site, i, a)(0, 2.9, 0.4)
     site.lamps.add(...p, '#ffb45c', 7, 1.1)
   }
-  void [cut, pipe, instead, sagged, BLUE, lathe]
 }

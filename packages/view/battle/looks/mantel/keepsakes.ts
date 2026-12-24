@@ -591,8 +591,32 @@ export function clockFace(ctx: CanvasRenderingContext2D, W: number, H: number) {
   g.addColorStop(0, '#fffaf0')
   g.addColorStop(0.8, '#f6e8c8')
   g.addColorStop(1, '#dcbf86')
-  ctx.fillStyle = g
+  // Walnut in the corners, each with a sprig of gold leaf.
+  ctx.fillStyle = '#5a2614'
   ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = '#e2b04a'
+  for (const p of [-1, 1])
+    for (const q of [-1, 1]) {
+      const [cx, cy] = [x + p * r * 0.86, y + q * r * 0.86]
+      for (let i = 0; i < 5; i++) {
+        const a = Math.atan2(-q, -p) + (i - 2) * 0.5
+        const long = i === 2 ? 34 : 62 - Math.abs(i - 2) * 8
+        ctx.save()
+        ctx.translate(cx, cy)
+        ctx.rotate(a)
+        ctx.beginPath()
+        ctx.ellipse(long / 2, 0, long / 2, 7, 0, 0, 7)
+        ctx.fill()
+        ctx.restore()
+      }
+      ctx.beginPath()
+      ctx.arc(cx, cy, 13, 0, 7)
+      ctx.fill()
+    }
+  ctx.fillStyle = g
+  ctx.beginPath()
+  ctx.arc(x, y, r * 0.985, 0, 7)
+  ctx.fill()
   ctx.strokeStyle = '#3a2a1c'
   ctx.lineWidth = 3
   for (const q of [0.93, 0.86]) {

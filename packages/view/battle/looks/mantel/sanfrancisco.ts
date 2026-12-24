@@ -1,7 +1,7 @@
 import type { Block, Room } from '../../../../battle'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
 import { person } from '../../../gp/people'
-import { plate } from '../../../gp/shapes'
+import {} from '../../../gp/shapes'
 import type { Site } from '../../site'
 import { at } from '../../stock'
 import {
@@ -9,7 +9,6 @@ import {
   ball,
   blend,
   bow,
-  cut,
   garland,
   GOLD,
   icicles,
@@ -30,17 +29,7 @@ import {
   type V3,
 } from './kit'
 import { bearing, bender, onRim, spotFor } from './rim'
-import {
-  close,
-  coarse,
-  crag,
-  deck,
-  facing,
-  footOf,
-  instead,
-  tiltOf,
-  topOf,
-} from './stuff'
+import { close, coarse, crag, deck, facing, tiltOf, topOf } from './stuff'
 
 const PI = Math.PI
 /** The bridge's own orange. */
@@ -1241,5 +1230,4 @@ export function dressSanFrancisco(site: Site, i: number) {
     })
     site.lamps.add(...bender(site, i, a)(0, 2.7, 0.4), '#ff7436', 7.5, 1.15)
   }
-  void [cut, footOf, instead, plate]
 }

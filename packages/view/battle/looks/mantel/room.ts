@@ -1,5 +1,5 @@
 import type { Plot } from '../../../gp/scenery'
-import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
+import { type Bag, hash, ink, KIND, noise2 } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import {
   as,
@@ -567,11 +567,11 @@ function stocking(
     )
   }
   const knit = (u: number, v: number) => {
-    const row = Math.floor(u * 40)
-    const col = Math.floor(v * 28)
+    const row = Math.floor(u * 64)
+    const col = Math.floor(v * 42)
     const heel = u > 0.42 && u < 0.56 && Math.abs(v - 0.75) < 0.2
     if (u > 0.86 || heel) return c
-    if (pattern === 0) return row % 6 < 2 ? c : a
+    if (pattern === 0) return row % 10 < 4 ? c : a
     if (pattern === 1) {
       // Snowflakes in rows, as in a Nordic jumper.
       const [i, j] = [col % 7, row % 9]
@@ -584,7 +584,7 @@ function stocking(
         : a
     }
     if (pattern === 2)
-      return (row + col) % 8 < 2 || (row - col + 280) % 8 < 1 ? c : a
+      return (row + col) % 8 < 2 || (row - col + 320) % 8 < 1 ? c : a
     return row % 10 < 1 ||
       (row % 10 === 5 && col % 3 === 0) ||
       (row % 10 > 7 && col % 2)
@@ -594,8 +594,8 @@ function stocking(
   as(b, KIND.stucco, () =>
     skin(
       b,
-      far ? 20 : 80,
-      far ? 10 : 28,
+      far ? 20 : 64,
+      far ? 10 : 42,
       (u, v) => {
         const [x, y, w, d] = at(u)
         const [x1, y1] = at(Math.min(1, u + 0.01))
@@ -603,7 +603,7 @@ function stocking(
         const l = Math.hypot(x1 - x0, y1 - y0) || 1
         const [nx, ny] = [-(y1 - y0) / l, (x1 - x0) / l]
         const t = v * PI * 2
-        const rib = 1 + (far ? 0 : 0.012 * Math.cos(t * 28))
+        const rib = 1 + (far ? 0 : 0.012 * Math.cos(t * 42))
         const out = Math.cos(t) * w * rib
         return [
           (x + nx * out) * h * side,
@@ -858,23 +858,59 @@ function books(site: Site, x: number, y: number, z: number, yaw: number) {
 }
 
 function* walls(site: Site, s: Shelf, put: Put): Generator<string, void> {
-  const paper = (x: number, y: number) => {
-    // Green paper with a pale stripe and a gold sprig in each.
-    const p = ((x % 26) + 26) % 26
-    const c =
-      p < 1.2 || (p > 12.4 && p < 13.6)
-        ? '#3f7a62'
-        : p < 13
-          ? '#23523f'
-          : '#1f4a39'
-    const [i, j] = [Math.abs(p - 6.8), ((y % 22) + 22) % 22]
-    const [k, m] = [Math.abs(p - 19.6), (((y + 11) % 22) + 22) % 22]
-    const leaf = (a: number, b: number) =>
-      Math.abs(b - 11) < 6 &&
-      a < 3.4 * Math.sin((Math.abs(b - 11) / 6) * PI) + 0.2 &&
-      a > 0.5
-    return leaf(i, j) || leaf(k, m) ? '#b08d3e' : c
+  // Green paper with broad stripes, and sprigs of gold as shapes.
+  const STRIPE = 13
+  const sprigs = (b: Bag, w: number, y0: number, skip?: readonly number[]) => {
+    const nx = Math.round(w / (STRIPE * 2))
+    const ny = Math.floor((s.ceil - 14 - y0) / 21)
+    as(b, KIND.gloss, () => {
+      for (let i = 0; i <= nx * 2; i++) {
+        const x = -w / 2 + (i / (nx * 2)) * w
+        const each = w / (nx * 2)
+        // A stripe runs from the rail to the ceiling, or round the window.
+        const strip = (c: string, p: number, wide: number, z: number) => {
+          const hole = skip && p > skip[0] && p < skip[1]
+          for (const [q0, q1] of hole
+            ? [
+                [y0, skip[2]],
+                [skip[3], s.ceil],
+              ]
+            : [[y0, s.ceil]])
+            if (q1 > q0) b.box(c, p, (q0 + q1) / 2, z, wide, q1 - q0, 0.2)
+        }
+        strip('#a98a3c', x, 0.7, 0.16)
+        if (i % 2) strip('#1b4334', x + each / 2, each, 0.02)
+        if (i === nx * 2) break
+        for (let j = 0; j < ny; j++) {
+          const px = x + w / nx / 4
+          const py = y0 + 13 + (j + (i % 2) / 2) * 21
+          if (
+            skip &&
+            px > skip[0] - 9 &&
+            px < skip[1] + 9 &&
+            py > skip[2] - 9 &&
+            py < skip[3] + 9
+          )
+            continue
+          for (let q = -2; q <= 2; q++) {
+            const [c, n] = [Math.cos(q * 0.62), Math.sin(q * 0.62)]
+            const l = 5.6 - Math.abs(q) * 0.7
+            const o = (u: number, v: number) =>
+              b.vert(px + u * c + v * n, py - 2 - u * n + v * c, 0.35, gold)
+            const [p0, p1, p2, p3] = [
+              o(0, 0),
+              o(0.85, l / 2),
+              o(0, l),
+              o(-0.85, l / 2),
+            ]
+            b.tri(p0, p1, p2)
+            b.tri(p0, p2, p3)
+          }
+        }
+      }
+    })
   }
+  const gold = ink('#c09a44')
   const panel = (
     x: number,
     z: number,
@@ -884,42 +920,17 @@ function* walls(site: Site, s: Shelf, put: Put): Generator<string, void> {
     skip?: [number, number, number, number],
   ) =>
     put(x, 0, z, yaw, (b, far) => {
-      const step = far ? 13 : 2.6
       const y0 = s.floor + 62
-      const nx = Math.round(w / step)
-      const ny = Math.round((s.ceil - y0) / (far ? 11 : 2.75))
+      const piece = (u0: number, u1: number, v0: number, v1: number) =>
+        card(b, '#24553f', (u0 + u1) / 2, (v0 + v1) / 2, 0, u1 - u0, v1 - v0)
       if (skip) {
         const [a, c, d, e] = skip
-        const piece = (u0: number, u1: number, v0: number, v1: number) =>
-          card(
-            b,
-            (u, v) => paper(from + mix(u0, u1, u) - a, mix(v0, v1, v)),
-            (u0 + u1) / 2,
-            (v0 + v1) / 2,
-            0,
-            u1 - u0,
-            v1 - v0,
-            Math.max(1, Math.round((u1 - u0) / step)),
-            Math.max(1, Math.round((v1 - v0) / (far ? 11 : 2.75))),
-            true,
-          )
         piece(-w / 2, a, y0, s.ceil)
         piece(c, w / 2, y0, s.ceil)
         piece(a, c, e, s.ceil)
         if (d > y0) piece(a, c, y0, d)
-      } else
-        card(
-          b,
-          (u, v) => paper(from + (u - 0.5) * w, mix(y0, s.ceil, v)),
-          0,
-          (y0 + s.ceil) / 2,
-          0,
-          w,
-          s.ceil - y0,
-          nx,
-          ny,
-          true,
-        )
+      } else piece(-w / 2, w / 2, y0, s.ceil)
+      if (!far) sprigs(b, w, y0, skip)
       // Panelling below, a rail between, a moulding under the ceiling.
       b.kind = KIND.gloss
       card(b, '#e4ddca', 0, (s.floor + y0) / 2, 0.5, w, y0 - s.floor)
@@ -1239,9 +1250,9 @@ function* window(
               cx,
               cy,
               0.4,
-              w / 6.4,
-              2.4 + hash(i * 3 + j) * 1.6,
-              2,
+              w / 6.6,
+              0.8 + hash(i * 3 + j) * 0.7,
+              1.4,
               i + j,
               1,
             )

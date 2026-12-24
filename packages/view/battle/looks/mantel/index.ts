@@ -23,7 +23,7 @@ import { buildRoom } from './room'
 import { dressSanFrancisco, SANFRANCISCO } from './sanfrancisco'
 import { buildSheets } from './sheets'
 import { shelfOf } from './shelf'
-import { dressSnoqualmie, SNOQUALMIE } from './snoqualmie'
+import { cabinSmoke, dressSnoqualmie, SNOQUALMIE } from './snoqualmie'
 import { drawSpring, ruts } from './stuff'
 import { drawCoaster, drawPump, drawRailway, drawWheel, toysOf } from './toys'
 
@@ -157,6 +157,8 @@ export const MANTEL_LOOK: ArenaLook = {
         const draw = blocks[blk.look] ?? ANY[blk.look]
         if (!draw) continue
         site.both(i, (b, far) => draw(b, far, blk, room))
+        if (blk.look === 'cabin')
+          chimneys.push({ room: i, at: cabinSmoke(blk, room) })
         if (++n % 3 === 0) yield `${room.id} ${blk.look}`
       }
       for (const p of def.springs)

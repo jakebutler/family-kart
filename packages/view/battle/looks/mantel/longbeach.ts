@@ -2,23 +2,19 @@ import type { Block, Room } from '../../../../battle'
 import { PLANTS } from '../../../gp/foliage'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
 import { person } from '../../../gp/people'
-import { plate } from '../../../gp/shapes'
+import {} from '../../../gp/shapes'
 import type { Site } from '../../site'
 import { at } from '../../stock'
 import {
   as,
   ball,
-  blend,
   bow,
   garland,
   GOLD,
-  icicles,
-  jit,
   lathe,
   lit,
   mix,
   pane,
-  pipe,
   ring,
   sagged,
   skin,
@@ -29,16 +25,7 @@ import {
   type V3,
 } from './kit'
 import { bender, onRim, spotFor } from './rim'
-import {
-  close,
-  coarse,
-  deck,
-  facing,
-  instead,
-  star,
-  tiltOf,
-  topOf,
-} from './stuff'
+import { close, coarse, deck, facing, star, tiltOf, topOf } from './stuff'
 
 const PI = Math.PI
 const PINK = '#ff7fb6'
@@ -568,7 +555,6 @@ export function wheelFrame(b: Bag, far: boolean) {
     CANDY,
   )
   star(b, y - 0.62, 0.62, '#ffd45a', 0, 0.8)
-  void r
 }
 /** What turns: drawn about its axle. */
 export function wheelSpokes(b: Bag, far: boolean) {
@@ -994,7 +980,6 @@ export function dressLongBeach(site: Site, i: number) {
       1.15,
     )
   }
-  void [icicles, instead, blend, jit, plate]
 }
 /** Bearings of the ship and of the wheel, if no portal is in the way. */
 export const SHIP = -0.66

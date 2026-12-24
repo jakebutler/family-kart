@@ -2,7 +2,7 @@ import type { Block } from '../../../../battle'
 import { PLANTS } from '../../../gp/foliage'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
 import { person } from '../../../gp/people'
-import { hoop, plate } from '../../../gp/shapes'
+import { hoop } from '../../../gp/shapes'
 import type { Site } from '../../site'
 import { at } from '../../stock'
 import {
@@ -12,7 +12,6 @@ import {
   bow,
   garland,
   GOLD,
-  icicles,
   jit,
   lantern,
   lathe,
@@ -31,7 +30,7 @@ import {
   type V3,
 } from './kit'
 import { bender, onRim, spotFor } from './rim'
-import { close, crate, deck, footOf, instead, tiltOf, topOf } from './stuff'
+import { close, crate, deck, footOf, tiltOf, topOf } from './stuff'
 
 const PI = Math.PI
 const BARN = '#b03a2c'
@@ -814,5 +813,4 @@ export function dressLindsay(site: Site, i: number) {
     })
     site.lamps.add(...bender(site, i, a)(0, 2.9, 0.4), '#ffb03c', 7, 1.2)
   }
-  void [GOLD, plate, icicles, instead]
 }

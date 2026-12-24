@@ -6,6 +6,7 @@ import { MOTE, type MoteSpec } from '../../../gp/particles'
 import type { ThemeFx } from '../../../gp/theme'
 import type { ArenaFx } from '../../site'
 import { townOf } from './globe'
+import type { V3 } from './kit'
 import { bender } from './rim'
 import { fallsAt } from './snoqualmie'
 import { trace } from './toys'
@@ -38,7 +39,7 @@ const STAR = (color: string): MoteSpec => ({
 })
 
 /** Smoke from chimneys: where each one stands, by its globe. */
-export const chimneys: { room: number; at: [number, number, number] }[] = []
+export const chimneys: { room: number; at: V3 }[] = []
 
 export function mantelFx(kit: ArenaFx): ThemeFx {
   const { site, motes, caps } = kit
