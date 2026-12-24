@@ -29,12 +29,16 @@ const stretches: [course: RegExp, words: RegExp, air: Air][] = [
     /aisle|jumbo|cabin/,
     { place: 'cabin', bed: 'bedCabin', floor: 'onCarpet' },
   ],
-  [/./, /living|house/, { place: 'room', bed: 'bedHome', floor: 'onCarpet' }],
+  [
+    /./,
+    /living|(^| )house|santa/,
+    { place: 'room', bed: 'bedHome', floor: 'onCarpet' },
+  ],
   [/./, /drain|sewer/, { place: 'pipe', bed: 'bedDrain' }],
   [/./, /tunnel/, { place: 'tunnel' }],
   [
     /./,
-    /orbit|station|space|the ring/,
+    /orbit|station|space|dunes|the ring/,
     { place: 'space', bed: 'bedSpace', floor: 'onMetal' },
   ],
   [/./, /blast|launch|re-?entry/, { place: 'open' }],
@@ -58,7 +62,7 @@ const stretches: [course: RegExp, words: RegExp, air: Air][] = [
   ],
   [
     /longbeach/,
-    /lift|drop|loop|corkscrew|bowl|hops|cyclone|coaster/,
+    /lift|drop|jojo|yawn|loop|corkscrew|screw|bowl|hops|cyclone|coaster/,
     { place: 'open', bed: 'bedPier', floor: 'onWood' },
   ],
   [
@@ -68,7 +72,7 @@ const stretches: [course: RegExp, words: RegExp, air: Air][] = [
   ],
   [/./, /pagoda|roof/, { place: 'street', bed: 'bedCity', floor: 'onWood' }],
   [/./, /market/, { place: 'street', bed: 'bedMarket' }],
-  [/./, /beach|sand|dockweiler/, { place: 'open', bed: 'bedSea' }],
+  [/./, /beach|\bsand|dockweiler/, { place: 'open', bed: 'bedSea' }],
   [/./, /runway|flight|approach/, { place: 'open', bed: 'bedAirport' }],
   [
     /./,
@@ -94,7 +98,7 @@ const usual: Record<string, Air> = {
   // The battles.
   park: { place: 'open', bed: 'bedPark' },
   fort: { place: 'room', bed: 'bedHome', floor: 'onCarpet' },
-  shelf: { place: 'globe', bed: 'bedFire' },
+  mantel: { place: 'globe', bed: 'bedFire' },
 }
 const plain: Air = { place: 'open', bed: 'bedTown' }
 
@@ -124,10 +128,33 @@ export const strays: Record<string, readonly SoundName[]> = {
   lindsay: ['moo', 'bark', 'trainHorn', 'moo'],
   francisco: ['cableBell', 'honk', 'gull', 'cableBell', 'shipHorn'],
   longbeach: ['gull', 'shipHorn', 'screams', 'gull'],
-  segundo: ['jetPass', 'gull', 'jetPass'],
+  segundo: ['jetPass', 'gull', 'announce', 'jetPass'],
   rosemary: ['bark', 'refWhistle', 'cheer', 'laugh'],
+  park: ['laugh', 'bark', 'quack', 'boing', 'laugh'],
+  fort: ['bark', 'toot'],
+  mantel: ['sleighBells', 'laugh'],
 }
 
+/** What greets the first driver who gets somewhere. */
+const arrivals: [course: string, words: RegExp, name: SoundName][] = [
+  ['falls', /trestle/, 'trainHorn'],
+  ['francisco', /pagoda/, 'gong'],
+  ['francisco', /leap/, 'drumRoll'],
+  ['francisco', /market/, 'drum'],
+  ['longbeach', /jojo|yawn/, 'yawn'],
+  ['longbeach', /queen|ship/, 'shipHorn'],
+  ['longbeach', /pike|pinball/, 'bells'],
+  ['segundo', /bags|baggage/, 'announce'],
+  ['segundo', /station/, 'radioBeep'],
+  ['rosemary', /match|soccer|diamond/, 'cheer'],
+]
+export const greetingOf = (
+  course: string,
+  { key, name }: { key: string; name: string },
+) => {
+  const at = `${key} ${name}`.toLowerCase()
+  return arrivals.find(([c, words]) => c === course && words.test(at))?.[2]
+}
 /** Sounds that only one course needs, so that nobody else waits for them. */
 export const local: Record<string, readonly SoundName[]> = {
   falls: ['geyser', 'saw', 'roar', 'trainPass'],
@@ -145,6 +172,8 @@ export const local: Record<string, readonly SoundName[]> = {
     'steam',
   ],
   francisco: [
+    'paper',
+    'vault',
     'railOn',
     'grind',
     'railHop',
@@ -212,11 +241,8 @@ export const local: Record<string, readonly SoundName[]> = {
     'sprinkler',
     'toot',
   ],
-  park: ['balloon', 'lastBalloon', 'knockedOut'],
+  park: ['quack', 'bark', 'splashIn', 'splashOut'],
   fort: [
-    'balloon',
-    'lastBalloon',
-    'knockedOut',
     'purr',
     'snore',
     'mrrp',
@@ -227,20 +253,24 @@ export const local: Record<string, readonly SoundName[]> = {
     'cardboard',
     'wallSlide',
     'catFlap',
-    'crinkle',
   ],
-  shelf: [
-    'balloon',
-    'lastBalloon',
-    'knockedOut',
-    'portal',
-    'portalHum',
-    'shake',
-    'floating',
-    'laugh',
-    'sleighBells',
-  ],
+  mantel: ['portal', 'portalHum', 'shake', 'floating', 'sleighBells'],
 }
+for (const [course, , name] of arrivals)
+  local[course] = [...new Set([...local[course], name])]
+/** Every battle has balloons. */
+const party: readonly SoundName[] = [
+  'balloon',
+  'lastBalloon',
+  'knockedOut',
+  'aww',
+  'bells',
+  'ballBounce',
+  'gong',
+  'laugh',
+]
+for (const key of ['park', 'fort', 'mantel'])
+  local[key] = [...new Set([...party, ...local[key]])]
 /** Sounds of menus and of every race, in the order in which they are needed. */
 export const everywhere: readonly SoundName[] = [
   'select',
@@ -312,5 +342,6 @@ export const everywhere: readonly SoundName[] = [
   'cloakOn',
   'cloakOff',
   'passBy',
+  'boing',
   'sleighBells',
 ]
