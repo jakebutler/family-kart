@@ -701,7 +701,7 @@ export class GpWorld {
     const low = apart ? cam.position.y - 130 : -Infinity
     this.hazards.view(cam, this.frustum, far, detail, low)
     this.pickups.view(cam, apart ? Math.min(far, 170) : far)
-    this.toys.view(cam, far)
+    this.toys.view(cam, apart ? Math.min(far, 150) : far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
     this.readable(room)

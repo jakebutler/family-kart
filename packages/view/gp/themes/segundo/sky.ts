@@ -194,12 +194,13 @@ const places: NonNullable<Theme['sky']['places']> = [
     air: cloud,
     share: (_s: number, y: number) => thick(y),
   },
-  // From above the cloud no water shows but what the sky paints.
+  // From above the cloud no water shows but what the sky paints. It comes back
+  // once the air is clear enough for it not to look like a wall.
   {
     s0: S.launch[0],
     s1: S.fall[1],
     air: {},
-    share: (_s: number, y: number) => (y > DECK ? 1 : 0),
+    share: (_s: number, y: number) => (y > DECK - 13 ? 1 : 0),
     dry: true,
   },
 ]
