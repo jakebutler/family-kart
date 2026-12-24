@@ -1152,8 +1152,10 @@ export function island(site: Site, i: number) {
     })
     snowPad(b, -0.6, 3.74, -1.2, 2.5, 0.5, 0.2, 4, 6)
   })
-  return bender(site, i, a)(3.1, 5.9, -1.1)
 }
+/** Where its lamp is. */
+export const islandLamp = (site: Site, i: number) =>
+  bender(site, i, spotFor(site, i, LIGHT_AT, 14))(3.1, 5.9, -1.1)
 
 export function dressSanFrancisco(site: Site, i: number) {
   const { def } = site
