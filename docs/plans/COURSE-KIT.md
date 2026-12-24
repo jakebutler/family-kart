@@ -30,11 +30,19 @@ node tools/gp-shoot.mjs <key> map ride    # from above, and as drivers see it
 node tools/gp-shoot.mjs <key> ride:300-520:10 --lap 3
 node tools/gp-shoot.mjs <key> look:320,14,3,5,20,0,2
 node tools/gp-props.mjs <key> truck,cow   # models on a turntable, in seconds
+node tools/gp-sketch.mjs <key> 60 150 330 # a driver's view without a browser
+node tools/gp-sketch.mjs town lamp,rock   # the same for models of tools/props
 node tools/gp-shoot.mjs <key> ride --sky frost   # any light: noon sunset night
 node tools/gp-weigh.mjs <key>             # draws, triangles, memory, build time
 ```
 
 Pictures go to `shots/`, which git ignores; use `--out` for elsewhere.
+
+`gp-sketch` waits for no turn and needs about ten seconds of computing for a
+course. It draws scenery and stamps in plain colours under one sun, without
+surfaces, shadows, karts or moving things. Use it for outlines, joints and things
+that float; judge surfaces and light with `gp-shoot`. `--pick 440,325` names what
+shows at a pixel.
 
 ## Order of work
 
@@ -604,15 +612,17 @@ stands within 6 m of the road, and from the driver's seat for the rest.
 
 ### Ready to use
 
-| What                                     | How                                                                        |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| Trees, bushes, hedges, flowers, reeds    | `b.stamp(PLANTS.oak, { x, z, size, turn, hues })`                          |
-| A crowd that cheers, standing or seated  | `person(b, seed, { x, y, z, turn, sits, who, shirt })`                     |
-| Somebody with a job                      | `figure(b, { pose, hands, hat, shirt, apron, gloves, top })`               |
-| Cars at the kerb                         | `car(b, far, '#2f7fd0', 'beetle')`: also `sedan van pickup fifties`        |
-| Bench, stall, umbrella, tyres, hay, lamp | `town.ts`                                                                  |
-| Grandstand, hot-air balloon              | `kit.ts`                                                                   |
-| Barriers                                 | `style` of a `Rail`: `jersey board arrows guard pipes picket planks hedge` |
+| What                                     | How                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| Trees, bushes, hedges, flowers, reeds    | `b.stamp(PLANTS.oak, { x, z, size, turn, hues })`                             |
+| A crowd that cheers, standing or seated  | `person(b, seed, { x, y, z, turn, sits, who, shirt })`                        |
+| Somebody with a job                      | `figure(b, { pose, hands, hat, shirt, apron, gloves, top })`                  |
+| Cars at the kerb                         | `car(b, far, '#2f7fd0', 'beetle')`: also `sedan van pickup fifties`           |
+| Bench, stall, umbrella, tyres, hay, lamp | `town.ts`                                                                     |
+| Bungalow, one good window, boat, bunting | `town.ts`: `bungalow`, `sash`, `boat`, `bunting`                              |
+| Rock, with moss on top                   | `b.kind = KIND.rock`, then `b.lump(color, x, y, z, rx, ry, rz, seed, 1, top)` |
+| Grandstand, hot-air balloon              | `kit.ts`                                                                      |
+| Barriers                                 | `style` of a `Rail`: `jersey board arrows guard pipes picket planks hedge`    |
 
 `node tools/gp-props.mjs people|plants|cars|rails|town` shows them on a turntable.
 

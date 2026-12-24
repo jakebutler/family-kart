@@ -1,0 +1,171 @@
+import * as T from 'three'
+import { COURSES } from '../packages/gp/courses'
+import { compileTrack } from '../packages/gp/track'
+import '../packages/view/gp/all'
+import { Clones } from '../packages/view/gp/clones'
+import { plotSteps } from '../packages/view/gp/plot'
+import { capsOf } from '../packages/view/gp/quality'
+import { reachOf, Scenery } from '../packages/view/gp/scenery'
+import { Signs } from '../packages/view/gp/signs'
+import type { Model, Spot } from '../packages/view/gp/stamps'
+import { rush } from '../packages/view/gp/steps'
+import { H, jobs, Paper, quality, W } from './gp-sketch'
+
+const FOG = 330
+
+/** What the scenery and the clones keep to themselves. */
+type Inside = {
+  all: T.BufferGeometry
+  kinds: { model: Model; shapes: { start: number; count: number }[] }[]
+}
+
+export function sketchCourse() {
+  const id = process.argv[6]
+  const track = compileTrack(COURSES[id])
+  const caps = capsOf(quality === 'low', quality as 'high')
+  const plan = rush(plotSteps(track, caps, new Signs()))
+  const scenery = new Scenery(plan.plot, quality === 'low')
+  const paint = () => new T.MeshBasicMaterial()
+  const clones = new Clones(scenery.stamps, caps, paint) as unknown as Inside
+  const shapes = new Map(clones.kinds.map((k) => [k.model, k.shapes]))
+  const finest = { high: 0, medium: 1, low: 2 }[quality] ?? 0
+  const count = track.samples.length
+
+  const place = (s: number, lat: number, up: number) => {
+    const p = track.samples[((Math.round(s / 2) % count) + count) % count]
+    return new T.Vector3(
+      p.x - p.nx * lat,
+      p.y - p.ny * lat + up,
+      p.z - p.nz * lat,
+    )
+  }
+
+  jobs.forEach((job, n) => {
+    const [s, back = 5.5, side = 0, up = 2.7, ahead = 12, lat = 0, look = 1] =
+      job.split(',').map(Number)
+    const cam = new T.PerspectiveCamera(64, W / H, 0.1, 1000)
+    cam.position.copy(place(s - back, side, up))
+    cam.lookAt(place(s + ahead, lat, look))
+    const paper = new Paper(cam, 260)
+    const ground = drawScenery(paper, scenery, cam, reachOf(caps, false))
+    const frustum = new T.Frustum().setFromProjectionMatrix(
+      new T.Matrix4().multiplyMatrices(
+        cam.projectionMatrix,
+        cam.matrixWorldInverse,
+      ),
+    )
+    let stamped = 0
+    const zone = new T.Sphere()
+    for (const spot of scenery.stamps) {
+      const { model, size, at } = spot
+      const big = Math.max(size.x, size.y, size.z)
+      zone.set(at, model.size * big)
+      const away = at.distanceTo(cam.position)
+      if (away > FOG || !frustum.intersectsSphere(zone)) continue
+      let level = Math.min(finest, model.reach.length - 1)
+      while (level < model.reach.length && away > model.reach[level] * big)
+        level++
+      const shape = shapes.get(model)?.[level]
+      if (shape) stamped += drawStamp(paper, clones.all, shape, spot)
+    }
+    paper.save(n)
+    console.log(`${id} ${s}: ${ground} triangles, ${stamped} in stamps`)
+    if (paper.hit) console.log('  picked', paper.hit)
+  })
+}
+
+function drawScenery(
+  paper: Paper,
+  scenery: Scenery,
+  cam: T.PerspectiveCamera,
+  reach: ReturnType<typeof reachOf>,
+) {
+  scenery.view(cam, FOG, reach)
+  const mesh = scenery.mesh as T.Mesh & {
+    _multiDrawCount: number
+    _multiDrawStarts: Int32Array
+    _multiDrawCounts: Int32Array
+  }
+  const of = (name: string) => mesh.geometry.getAttribute(name).array
+  const [pos, col, nor, fx] = ['position', 'color', 'normal', 'fx'].map(of)
+  const idx = mesh.geometry.index!.array
+  let many = 0
+  for (let n = 0; n < mesh._multiDrawCount; n++) {
+    const from = mesh._multiDrawStarts[n] / idx.BYTES_PER_ELEMENT
+    for (let i = from; i < from + mesh._multiDrawCounts[n]; i++) {
+      const v = idx[i]
+      paper.put(
+        (i - from) % 3,
+        pos[v * 3],
+        pos[v * 3 + 1],
+        pos[v * 3 + 2],
+        nor[v * 4],
+        nor[v * 4 + 1],
+        nor[v * 4 + 2],
+        col[v * 3],
+        col[v * 3 + 1],
+        col[v * 3 + 2],
+        Math.max(0, (fx[v * 4 + 3] / 255 - 0.5) * 2),
+      )
+      if ((i - from) % 3 < 2) continue
+      many++
+      paper.tag = [i - 2, i - 1, i].map((k) =>
+        [0, 1, 2].map((c) => +pos[idx[k] * 3 + c].toFixed(2)),
+      )
+      paper.fill(false)
+    }
+  }
+  return many
+}
+
+const at = new T.Vector3()
+const out = new T.Vector3()
+const tone = new T.Color()
+
+function drawStamp(
+  paper: Paper,
+  all: T.BufferGeometry,
+  shape: { start: number; count: number },
+  spot: Spot,
+) {
+  const of = (name: string) => all.getAttribute(name).array
+  const [pos, col, nor, lane] = ['position', 'color', 'normal', 'lane'].map(of)
+  const idx = all.index!.array
+  const hues = spot.hues.map((h) => new T.Color(h))
+  const place = spot.at.toArray().map((v) => +v.toFixed(1))
+  paper.tag = `${spot.model.key} at ${place}`
+  for (let i = 0; i < shape.count; i++) {
+    const v = idx[shape.start + i]
+    at.fromArray(pos, v * 3)
+      .multiply(spot.size)
+      .applyQuaternion(spot.turn)
+      .add(spot.at)
+    out
+      .fromArray(nor, v * 4)
+      .divide(spot.size)
+      .applyQuaternion(spot.turn)
+    // Which of the stamp's own colours it wears, or between which two.
+    const raw = lane[v * 2] / 256
+    const slot = Math.floor(raw + 1e-4)
+    tone.set(1, 1, 1)
+    if (slot > 0 && hues[slot - 1]) {
+      tone.copy(hues[slot - 1])
+      if (hues[slot]) tone.lerp(hues[slot], raw - slot)
+    }
+    const c = v * 3
+    paper.put(
+      i % 3,
+      at.x,
+      at.y,
+      at.z,
+      out.x,
+      out.y,
+      out.z,
+      col[c] * tone.r,
+      col[c + 1] * tone.g,
+      col[c + 2] * tone.b,
+    )
+    if (i % 3 === 2) paper.fill(true)
+  }
+  return shape.count / 3
+}
