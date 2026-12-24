@@ -12,6 +12,7 @@ import { halfShell } from './packer'
 import { DINNER, sinceDinner } from './squash'
 import { PRESS } from './squeezer'
 import { duck } from './works'
+import { coarser } from './fruit'
 
 const PITH = '#fff1cf'
 const FLESH = ['#ffa62e', '#ff962a']
@@ -184,7 +185,7 @@ export function chain(far: boolean) {
       for (const x of [-0.7, 0.7])
         b.tube('#5d6875', 0, 1.8, 0, 0.04, x, 0.8, 0, 0.04, 4)
       b.kind = KIND.plain
-      crate(b, far, 1, true, i)
+      coarser(b, () => crate(b, far, 1, true, i))
     }).name = `h${i}`
   return root
 }
