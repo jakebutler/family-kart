@@ -7,7 +7,7 @@ import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { TABLE_TOP } from '../../../../gp/courses/rosemary'
 import { type Draw } from '../../stage'
-import { face, halo, prop, runner, sheet } from './draw'
+import { face, halo, patch as patch_, prop, runner, sheet } from './draw'
 import { R, ROOM, roomSpot } from './layout'
 import { strokes, width } from './letters'
 import { CHALK, CREAM, DARK_WOOD, GOLD, INK, RED, ROYAL, WOOD } from './palette'
@@ -2250,6 +2250,11 @@ function rug(stage: Stage) {
 export function* room(stage: Stage): Generator<string, void> {
   floor(stage)
   rug(stage)
+  // A crossing, for ducks with somewhere to be.
+  for (let i = 0; i < 9; i++)
+    patch_(stage, 97.6, 102.4, -11.4 + i * 2.5, -10.1 + i * 2.5, '#f4f1e6', {
+      kind: KIND.plain,
+    })
   yield 'floor'
   const north: Hole = [8 - X0, 38 - X0, 13.4, 25.4]
   const east: Hole = [-28 - Z0, -2 - Z0, 10, 24]

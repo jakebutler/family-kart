@@ -2,7 +2,8 @@
 // run flies over on its way to the drain.
 import { colors } from '../../../../contracts'
 import { PLANTS } from '../../foliage'
-import { type Bag, hash, ink, KIND } from '../../mesh'
+import { put, sampleAt } from '../../course'
+import { type Bag, ease, hash, ink, KIND } from '../../mesh'
 import type { Model } from '../../clones'
 import { person } from '../../people'
 import { ball, hang, lathe, pipe } from '../../shapes'
@@ -21,6 +22,7 @@ import {
   RED,
   ROYAL,
   STEEL,
+  TURF,
 } from './palette'
 import { words, star } from './room'
 import { KIN } from './row'
@@ -469,6 +471,47 @@ function circle(stage: Stage) {
 }
 
 // ---------------------------------------------------------------- the diamond
+
+/** Grass of the outfield, mown in stripes, and the chalk between the bases. */
+function mown(stage: Stage) {
+  const { track } = stage
+  const wide = (s: number) => {
+    const p = sampleAt(track, s)
+    return p.leftW + 0.2
+  }
+  const edge = (s: number) =>
+    -8.4 + 3 * ease(500, 520, s) - 4 * ease(548, 568, s)
+  const [A, Z] = [498, 566]
+  for (let s = A; s < Z; s += 2) {
+    const [p, q] = [sampleAt(track, s), sampleAt(track, s + 2)]
+    const tone = TURF[Math.floor((s - A) / 6) % 2]
+    const o = { x: 0, y: 0, z: 0 }
+    for (const b of stage.plot.at(s)) {
+      const at = (r: typeof p, lat: number) => {
+        put(r, lat, 0.03, o)
+        return b.vert(o.x, o.y, o.z, ink(tone))
+      }
+      const [e, f] = [edge(s), edge(s + 2)]
+      if (-wide(s) > e || -wide(s + 2) > f) continue
+      b.kind = KIND.lawn
+      b.quad(at(p, -wide(s)), at(p, e), at(q, -wide(s + 2)), at(q, f))
+      b.kind = KIND.plain
+    }
+  }
+  for (let s = 500; s < 588; s += 2) patch(stage, s, s + 2, 5.9, 6.15, CHALK)
+  // Slides, stops and one long argument, all still to be read in the dirt.
+  for (let k = 0; k < 11; k++) {
+    const s = 504 + hash(k * 3.1) * 66
+    const lat = -3 + hash(k * 5.7) * 8
+    const long = 2.4 + hash(k * 7.9) * 5
+    for (const d of [0, 0.7])
+      patch(stage, s, s + long, lat + d, lat + d + 0.24, '#b7643f', {
+        kind: KIND.sand,
+        far: false,
+        lift: 0.02,
+      })
+  }
+}
 
 /** Something white at the edge of each base, a lamp on it, and a coach. */
 function base(stage: Stage, s: number, n: number) {
@@ -1030,6 +1073,7 @@ function trees(stage: Stage) {
 export function* park(stage: Stage): Generator<string, void> {
   yield* stadium(stage)
   circle(stage)
+  mown(stage)
   yield 'stadium'
   ;[R.first, R.second, R.third].forEach((s, i) => base(stage, s, i + 1))
   outfield(stage)

@@ -1,5 +1,5 @@
 // A Bug's Life: the lawn that Jed was going to mow, seen from below.
-import { pick, sampleAt } from '../../course'
+import { pick, put, sampleAt } from '../../course'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { figure } from '../../people'
 import { ball, hoop, lathe, pipe } from '../../shapes'
@@ -9,12 +9,14 @@ import type { Model } from '../../stamps'
 import { thicket } from './creek'
 import { prop } from './draw'
 import {
+  BLADES,
   CLOCK,
   CLOVER,
   DAISY,
   dew,
   FALLEN,
   FIDDLE,
+  PEBBLES,
   STONE,
   TOADSTOOL,
 } from './jungle'
@@ -910,9 +912,92 @@ function furniture(stage: Stage) {
   )
 }
 
+/** What lies on the path, flat enough to drive over: petals, seeds, straw. */
+function litter(stage: Stage) {
+  const { track } = stage
+  const at = { x: 0, y: 0, z: 0 }
+  for (let i = 0; i < 240; i++) {
+    const s = 1064 + hash(i * 1.37) * 143
+    const p = sampleAt(track, s)
+    const h = (k: number) => hash(i * 3.1 + k * 7.7)
+    // More of it toward the edges, where no wheels go.
+    const u = h(1) * 2 - 1
+    const lat = abs(u) ** 0.6 * (u < 0 ? -1 : 1) * (p.leftW - 0.4)
+    if (s > 1119 && s < 1149 && lat > -5 && lat < 1.6) continue
+    put(p, lat, 0.04, at)
+    const turn = h(2) * 6.3
+    const pebble = i % 4 === 0
+    const [c, x] = [cos(turn), sin(turn)]
+    if (pebble)
+      stage.plot.both(s, (b) =>
+        b.stamp(PEBBLES, {
+          x: at.x,
+          y: at.y - 0.12,
+          z: at.z,
+          turn,
+          size: 0.5 + h(3) * 0.7,
+          hues: ['#9a7a58', '#b59a78', '#7f6b56', '#c9b592'],
+        }),
+      )
+    else {
+      const [b] = stage.plot.at(s)
+      const petal = i % 4 === 1
+      b.kind = petal ? KIND.fabric : KIND.straw
+      const long = petal ? 0.9 + h(4) * 0.7 : 1.6 + h(4) * 2.4
+      const wide = petal ? 0.36 : 0.09
+      const tone = petal
+        ? pick(['#fff6ee', '#ffd3e6', '#fff0b8'], i)
+        : pick(['#c9a860', '#a9803f', '#8b9a45', '#d8bd7a'], i)
+      const n = petal ? 6 : 3
+      let old: number[] | null = null
+      for (let k = 0; k <= n; k++) {
+        const v = k / n
+        const w = wide * (petal ? sin(PI * (0.08 + v * 0.84)) : 1)
+        const y = (petal ? 0.16 * (v - 0.4) ** 2 : 0.05 * sin(v * PI)) * long
+        const row = [-1, 1].map((e) => {
+          const [a, d] = [(v - 0.5) * long, e * w]
+          return b.vert(
+            at.x + a * c + d * x,
+            at.y + y,
+            at.z + a * x - d * c,
+            ink(tone),
+            0.9 + 0.1 * e,
+          )
+        })
+        if (old) {
+          b.sheet(old[0], old[1], row[1])
+          b.sheet(old[0], row[1], row[0])
+        }
+        old = row
+      }
+      b.kind = KIND.plain
+    }
+  }
+  // Young grass on the edge, no higher than a kart.
+  for (let i = 0; i < 230; i++) {
+    const s = 1064 + hash(i * 2.93) * 143
+    const p = sampleAt(track, s)
+    const side = i % 2 ? 1 : -1
+    const lat = side * (p.leftW + 0.9 - hash(i * 5.3) ** 2 * 2.6)
+    put(p, lat, -0.05, at)
+    stage.plot.both(s, (b) =>
+      b.stamp(BLADES[i % BLADES.length], {
+        x: at.x,
+        y: at.y,
+        z: at.z,
+        turn: hash(i * 7.1) * 6.3,
+        size: 1.1 + hash(i * 4.7) * 2.1,
+        phase: hash(i * 1.3),
+      }),
+    )
+  }
+}
+
 export function* lawn(stage: Stage): Generator<string, void> {
   furniture(stage)
   yield 'picnic'
+  litter(stage)
+  yield 'path'
   const near = (s: number, side: number) =>
     (side < 0 &&
       ((s > 1069 && s < 1097) ||

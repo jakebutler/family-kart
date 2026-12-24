@@ -130,12 +130,7 @@ export function look(): (p: GpSample) => Look {
   const tape: Look = {
     worn: 0.25,
     kind: KIND.rubber,
-    paint: (p, u) => {
-      // A crossing for trains, and one for ducks with somewhere to be.
-      if ((p.s > 13 && p.s < 17) || (p.s > 98 && p.s < 103))
-        return odd((u + 1) * 5) ? '#f4f1e6' : '#4a4e5e'
-      return pick(['#565c70', '#525869', '#5a6075'], Math.floor(p.i / 6))
-    },
+    paint: (p) => pick(['#565c70', '#525869', '#5a6075'], Math.floor(p.i / 6)),
     kerb: () => '#f4f1e6',
     line: '#ffffff',
     shoulder: () => '#4a4e5e',
