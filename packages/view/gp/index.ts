@@ -543,12 +543,26 @@ export class GpWorld {
       const beam = lit.uBeam.value[k.seat]
       beam.w = 0
       if (k.seat !== self.seat) {
+        const up = this.chase[self.seat]?.mag
+          ? this.chase[self.seat].up
+          : undefined
         const behind = grid && (k.x - self.x) * -fx + (k.z - self.z) * -fz > 1
         if (d > this.fog.far) continue
         if (
           chasing &&
           (behind ||
-            kartOccludesCam(cx, cy, cz, self.x, self.y, self.z, k.x, k.y, k.z))
+            kartOccludesCam(
+              cx,
+              cy,
+              cz,
+              self.x,
+              self.y,
+              self.z,
+              k.x,
+              k.y,
+              k.z,
+              up,
+            ))
         )
           continue
       }

@@ -217,6 +217,7 @@ const sources = (race: Race) => {
     track: course,
     ground: () => (race.battle ? gpArena() : null),
     floats: (room: number) => !!battleApi()?.floating(race.battle!, room),
+    // Up a loop a kart hardly moves over the map, but its wheels do turn.
     pace: (k: GpKart) => gpApi()!.paceOf(k),
     poses() {
       const track = course()
