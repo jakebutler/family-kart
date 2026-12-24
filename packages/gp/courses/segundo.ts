@@ -44,7 +44,7 @@ const RUN = {
   up: 200,
   dock: 42,
   gap: 66,
-  dish: 81.16,
+  dish: 83.86,
   solar: 44,
   lab: 64,
   hatch: 26,
@@ -68,7 +68,7 @@ const LEGS: readonly Leg[] = [
   { r: 460, deg: -25 }, // up
   { len: RUN.dock },
   { len: RUN.gap }, // from one module to the next
-  { r: 30, deg: -155 }, // round the dish
+  { r: 31, deg: -155 }, // round the dish
   { len: RUN.solar },
   { len: RUN.lab }, // greenhouse or laboratory
   { shape: WHEEL },
@@ -540,7 +540,7 @@ const HAZARDS: GpHazardPlan[] = [
     s1: S.carousel - 14,
     lat: -7.9,
     wide: 7.4,
-    pace: 1.16,
+    pace: 1.22,
   },
   {
     kind: 'zone',

@@ -8,6 +8,7 @@ import { floaters, plasma, plume, times } from '../../effects'
 import { ease, hash } from '../../mesh'
 import { EMBER, FIRE, puff, SMOKE, STEAM } from '../../motes'
 import { buildBank, MOTE, type MoteSpec } from '../../particles'
+import { SHELL } from '../../shells'
 import type { Frame, FxKit, Theme } from '../../theme'
 import { fires } from './beach'
 import { Bones } from './bones'
@@ -48,6 +49,13 @@ function heaps(kit: FxKit, ride: GpCannon, u0: number, u1: number, n: number) {
     return { x: p.x, y: p.y + Math.sin(a) * r * 0.62, z: p.z, size }
   })
 }
+
+/** Three flames inside each other: colour, half width and height. */
+const BLAZE = [
+  ['#ff4a12', 0.78, 2.5],
+  ['#ff8420', 0.56, 2.1],
+  ['#ffc040', 0.34, 1.5],
+] as const
 
 const VENT: MoteSpec = {
   ...puff('#f4f6f8', 0.9, 2.2, 0.55),
@@ -172,7 +180,25 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
       bones?.update(karts, f.t)
       // Sparks and smoke from fires that somebody drives past.
       for (const o of fires) {
-        if (!karts.some((k) => Math.hypot(k.x - o.x, k.z - o.z) < 60)) continue
+        const near = karts.some((k) => Math.hypot(k.x - o.x, k.z - o.z) < 95)
+        if (!near) continue
+        for (const [i, [color, wide, high]] of BLAZE.entries()) {
+          const w = f.t * (2.1 + i * 0.7) + o.x
+          kit.shells.add(
+            SHELL.jet,
+            o.x + Math.sin(w) * 0.12 * o.size,
+            o.y + 0.1,
+            o.z + Math.cos(w * 1.3) * 0.12 * o.size,
+            i * 1.9,
+            wide * o.size,
+            wide * o.size * 1.15,
+            high * o.size * (1 + 0.12 * Math.sin(w * 2.7)),
+            color,
+            0.95,
+            -Math.PI / 2,
+          )
+        }
+        kit.flare(o.x, o.y + o.size, o.z, '#ff8a34', 12 * o.size, 0.7)
         for (let i = times(9 * o.size * rich, dt); i > 0; i--)
           motes.add(
             EMBER,

@@ -1,5 +1,6 @@
 // Home by way of the sea: fires, campers, a match that nobody wins, the pier,
 // and the refinery with all its lights on.
+import * as T from 'three'
 import { SEGUNDO as S } from '../../../../gp/courses/segundo'
 import { PLANTS } from '../../foliage'
 import { type Bag, hash, ink, KIND, noise2 } from '../../mesh'
@@ -36,7 +37,21 @@ function beside(stage: Stage, s: number, lat: number): Site {
   return { ...at, y: bedOf(stage)(at.x, at.z) }
 }
 
-/** One leaf of fire: a narrow foot, a wide belly and a long tip. */
+const HOT = new T.Color('#ffe88c')
+const COOL = new T.Color('#e8260a')
+const heat = new T.Color()
+/** Share of its height, and of its width, from the foot of a flame to its tip. */
+const LICK = [
+  [0, 0.45],
+  [0.12, 0.86],
+  [0.27, 1],
+  [0.44, 0.84],
+  [0.62, 0.55],
+  [0.82, 0.24],
+  [1, 0.01],
+] as const
+
+/** One leaf of fire: pale at its narrow foot, red at its long, bent tip. */
 function tongue(
   b: Bag,
   color: string,
@@ -47,27 +62,29 @@ function tongue(
   w: number,
   m: number,
 ) {
-  const ring = (up: number, r: number) =>
-    Array.from({ length: m }, (_, k) => {
+  const bend = hash(x * 3.1 + z * 7.7) * TAU
+  const rows = LICK.map(([up, wide]) => {
+    heat.copy(ink(color)).lerp(HOT, Math.max(0, 1 - up * 2.2) * 0.8)
+    heat.lerp(COOL, Math.max(0, up - 0.5) * 1.1)
+    const off = up * up * w * 1.3
+    const hue = heat.clone()
+    return Array.from({ length: m }, (_, k) => {
       const c = (k / m) * TAU
       return b.vert(
-        x + Math.cos(c) * r,
-        y + up,
-        z + Math.sin(c) * r,
-        ink(color),
+        x + Math.cos(c) * w * wide + Math.cos(bend) * off,
+        y + h * up,
+        z + Math.sin(c) * w * wide + Math.sin(bend) * off,
+        hue,
         1.05,
       )
     })
-  const rows = [ring(0, w * 0.4), ring(h * 0.2, w), ring(h * 0.55, w * 0.62)]
-  const tip = b.vert(x + w * 0.3, y + h, z, ink(color), 1.1)
-  for (let k = 0; k < m; k++) {
-    const l = (k + 1) % m
-    for (let r = 0; r < 2; r++) {
+  })
+  for (let r = 0; r + 1 < rows.length; r++)
+    for (let k = 0; k < m; k++) {
+      const l = (k + 1) % m
       const [p, q] = [rows[r], rows[r + 1]]
       b.idx.push(p[k], q[k], q[l], p[k], q[l], p[l])
     }
-    b.idx.push(rows[2][k], tip, rows[2][l])
-  }
 }
 
 /** Stones, logs that lean together, and flames between them. */
@@ -126,9 +143,10 @@ function fire(b: Bag, far: boolean, r = 1, high = 1.6, many = 1) {
         Math.cos(a) * r * out,
         Math.sin(a) * r * out,
         0.3,
-        high * tall * (0.7 + hash(i * 3.1 + ring) * 0.5),
+        // Close by, fx.ts lets real fire dance on these embers.
+        high * tall * (0.7 + hash(i * 3.1 + ring) * 0.5) * (far ? 1 : 0.62),
         (r * (0.28 - ring * 0.03)) / Math.sqrt(many),
-        far ? 4 : 7,
+        far ? 5 : 12,
       )
     }
   })
