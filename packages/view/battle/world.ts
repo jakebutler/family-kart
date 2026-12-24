@@ -49,6 +49,7 @@ import { Portals, through } from './portals'
 import { type ArenaFrame, type ArenaLook, Site } from './site'
 import { stageOf } from './stage'
 import { Bunches } from './bunches'
+import { Pops } from './pops'
 
 /** Ticks from the last pop until the empty kart is taken away. */
 const GONE = 84
@@ -72,6 +73,7 @@ export class BattleWorld extends GpWorld {
   declare protected around: Scenery | null
   declare protected portals: Portals | null
   declare protected bunches: Bunches
+  declare protected pops: Pops
   /** The last tick whose events were seen. */
   declare protected seen: number
   declare protected frames: number
@@ -177,10 +179,22 @@ export class BattleWorld extends GpWorld {
           floorAt(this.space, roomOf(def, b.x, b.z), b.x, b.z, b.y + 0.2) + 1.1,
       })),
     )
+    if (!arena.pads)
+      this.pickups.lay(
+        def.pads.map((p) => ({
+          ...p,
+          y: p.y + 0.07,
+          halfW: p.hw,
+          halfL: p.hl,
+          pitch: 0,
+          bank: 0,
+        })),
+      )
     this.toys = buildToys(track, undefined, phone)
     this.portals = def.portals.length ? new Portals(def, this.caps) : null
     if (this.portals) this.scene.add(this.portals.root)
     this.bunches = new Bunches(phone)
+    this.pops = new Pops()
     pen.fine = 0
     this.shells = new Shells(phone ? 48 : 96)
     this.fx = buildFx(track, this.caps, this.theme, this.decals, this.shells)
@@ -235,6 +249,7 @@ export class BattleWorld extends GpWorld {
       this.fx.motes.mesh,
       this.fx.weather.group,
       this.bunches.root,
+      this.pops.root,
     )
     const { hemi, sun } = this.day
     for (const o of [this.scenery, this.around, this.sky])
@@ -290,7 +305,11 @@ export class BattleWorld extends GpWorld {
           this.def.portals[e.b],
         )
     this.seen = race.tick - 1
-    this.bunches.update(race, this.time, dt)
+    this.pops.update(dt)
+    for (const b of this.bunches.update(race, this.time, dt)) {
+      this.pops.add(b)
+      this.fx.burst(b.at.x, b.at.y, b.at.z, b.color, b.last)
+    }
   }
 
   protected override shadow(k: GpKart) {
@@ -348,7 +367,10 @@ export class BattleWorld extends GpWorld {
     this.grass?.view(cam, this.frustum, pane, this.share?.grass)
     this.hazards.view(cam, this.frustum, far, this.caps.detail)
     this.pickups.view(cam, far)
-    this.bunches.view(clock.uHide.value)
+    this.bunches.view(
+      clock.uHide.value,
+      this.pane?.chasing ? this.pane.k.seat : -1,
+    )
     this.station = this.pane?.room ?? 0
     this.env?.use(this.station, pane)
   }
@@ -621,6 +643,7 @@ export class BattleWorld extends GpWorld {
     this.around?.dispose()
     this.portals?.dispose()
     this.bunches.dispose()
+    this.pops.dispose()
     look.peep = false
     super.dispose()
   }

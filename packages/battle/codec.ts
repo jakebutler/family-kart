@@ -8,8 +8,8 @@ const MOODS = ['sleep', 'stir', 'awake'] as const
 export type BattleView = {
   /** Index of the arena, clock, sudden, ring, slide, pattern. */
   n: [number, number, number, number, number, number]
-  /** Balloons, pops, tick when out, has left, room. For each seat. */
-  d: [number, number, number, number, number][]
+  /** Balloons, pops, tick when out, has left, room, grudge. For each seat. */
+  d: [number, number, number, number, number, number][]
   /** Sliding walls that are not where they began: index and how far. */
   o?: [number, number][]
   /** Flaps that swing: index, ticks since the push, direction. */
@@ -67,6 +67,7 @@ export function packBattle(st: BattleState, tick: number): BattleView {
       d.out,
       d.gone ? 1 : 0,
       d.room,
+      d.grudge,
     ]),
   }
   const out = Object.entries(st.out).filter(([, u]) => u)
@@ -96,6 +97,8 @@ function blank(seat: number): BattleDriver {
     trips: 0,
     portalCool: 0,
     lastFoe: -1,
+    grudge: -1,
+    prank: 0,
     safeX: 0,
     safeY: 0,
     safeZ: 0,

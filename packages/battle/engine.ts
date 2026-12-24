@@ -45,6 +45,7 @@ import {
 import {
   CAUSES,
   MOST_BALLOONS,
+  PRANK_EVERY,
   START_BALLOONS,
   type ArenaDef,
   type ArenaKey,
@@ -123,6 +124,8 @@ function blankDriver(seat: number): BattleDriver {
     trips: 0,
     portalCool: 0,
     lastFoe: -1,
+    grudge: -1,
+    prank: 0,
     safeX: 0,
     safeY: 0,
     safeZ: 0,
@@ -365,6 +368,17 @@ function pop(race: Race, seat: number, by: number, cause: Cause) {
     foe.pops++
     foe.lastFoe = seat
     d.lastFoe = by
+    if (foe.grudge === seat) {
+      foe.grudge = -1
+      pushEvent(gp, tick, 'revenge', by, seat)
+    }
+    d.grudge = by
+    // Whoever hangs by the last balloon wins one back with every pop.
+    if (foe.balloons === 1) {
+      foe.balloons++
+      foe.steals++
+      pushEvent(gp, tick, 'steal', by, seat)
+    }
   }
   st.hits.push({ tick, seat, by, cause })
   letGo(gp, k)
@@ -380,8 +394,34 @@ function pop(race: Race, seat: number, by: number, cause: Cause) {
     const legacy = race.karts.find((o) => o.seat === seat)!
     legacy.retired = true
     const left = race.karts.filter((o) => standing(race, o.seat)).length
+    d.prank = PRANK_EVERY * 0.4 * HZ
     pushEvent(gp, tick, 'out', seat, by, left)
+  } else if (d.balloons === 1) {
+    // Down to the last one: something to fight back with.
+    if (!k.item) {
+      k.item = 'mushroom'
+      k.rouletteTicks = 0
+    }
+    pushEvent(gp, tick, 'lastOne', seat, by)
   }
+  return true
+}
+
+/**
+ * Somebody without balloons drops a peel out of the air in front of a driver.
+ * It makes them slip, but costs no balloon.
+ */
+export function prank(race: Race, seat: number, target: number) {
+  const { gp, battle: st } = race
+  const d = st?.drivers[seat]
+  const t = gp?.karts.find((o) => o.seat === target)
+  if (!gp || !st || !d || !t || gp.flow !== 'race') return false
+  if (d.out < 0 || d.gone || d.prank > 0 || !standing(race, target))
+    return false
+  const s = spaceOf(arenaOf(st.arena))
+  if (!dropPeel(s, race, seat, t)) return false
+  d.prank = PRANK_EVERY * HZ
+  pushEvent(gp, race.tick, 'prank', seat, target)
   return true
 }
 
@@ -739,6 +779,7 @@ export function stepBattle(race: Race, inputs: ReadonlyMap<number, Input>) {
 
   const hurt = (seat: number, by: number, cause: Cause) =>
     pop(race, seat, by, cause)
+  for (const d of st.drivers) if (d.prank > 0) d.prank--
   st.clock++
   stepWalls(s, race)
   stepShake(s, race)

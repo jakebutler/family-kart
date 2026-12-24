@@ -221,6 +221,10 @@ export type BattleDriver = {
   portalCool: number
   /** Who was hit last by this one, or hit it last. */
   lastFoe: number
+  /** Who has popped a balloon of this one and not been paid back yet, or -1. */
+  grudge: number
+  /** Without balloons: ticks until the next peel can be dropped. */
+  prank: number
   safeX: number
   safeY: number
   safeZ: number
@@ -297,5 +301,7 @@ export type BattleState = {
 }
 
 export const START_BALLOONS = 3
+/** Seconds between the peels of somebody who is out. */
+export const PRANK_EVERY = 9
 /** The most that anybody can hold, with stolen ones. */
 export const MOST_BALLOONS = 5
