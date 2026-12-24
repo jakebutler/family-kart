@@ -1,8 +1,10 @@
 import * as T from 'three'
+import { type ArenaDef, ARENAS } from '../packages/battle'
 import { COURSES } from '../packages/gp/courses'
 import { LABS } from '../packages/gp/courses/labs'
 import { setGpTrack } from '../packages/gp/session'
 import { compileTrack } from '../packages/gp/track'
+import { BattleWorld } from '../packages/view/battle'
 import { GpWorld, type GpQuality } from '../packages/view/gp'
 import '../packages/view/gp/all'
 import { look } from '../packages/view/gp/light'
@@ -10,19 +12,26 @@ import { skinsOf } from '../packages/view/gp/skins'
 
 const params = new URLSearchParams(location.search)
 const quality = params.get('quality') as GpQuality
-const track = compileTrack({ ...COURSES, ...LABS }[params.get('course')!])
-setGpTrack(track)
+const course = params.get('course')!
+const arena = (ARENAS as Record<string, ArenaDef | undefined>)[course]
 const gl = new T.WebGLRenderer({
   canvas: document.querySelector('canvas')!,
   antialias: false,
 })
 // Each fault is told below, with its line.
 gl.debug.onShaderError = () => {}
-const world = new GpWorld(track, {
+const opts = {
   quality,
   phone: quality === 'low',
   holiday: params.get('holiday') === '1',
-})
+}
+function build() {
+  if (arena) return BattleWorld.arena(arena, opts)
+  const track = compileTrack({ ...COURSES, ...LABS }[course])
+  setGpTrack(track)
+  return new GpWorld(track, opts)
+}
+const world = build()
 const film = world.aside(gl)
 
 /** Links every shader of the course. Returns what is wrong with them. */

@@ -8,15 +8,15 @@
   gap: 0.46em;
   transform: translate(-50%, -50%) skew(-5deg);
   padding: 0.34em 0.71em;
-  font: 400 0.86em/1 var(--font);
-  text-shadow: 0 1px 2px #07122b44;
+  font: 900 0.86em/1 var(--font);
+  text-shadow: 0 1px 2px #22122644;
   color: white;
-  background: #0a1e42ee;
+  background: #311937ee;
   border: 2px solid #ffffffb5;
   border-radius: 0.44em;
   box-shadow:
-    0 0.13em #10193199,
-    0 3px 16px #0d182e45;
+    0 0.13em #281a2c99,
+    0 3px 16px #26172945;
   white-space: nowrap;
   transition: opacity 0.09s ease;
 }
@@ -43,7 +43,7 @@
 .turnhint[data-state='turn'] {
   background: #ffe54b;
   border-color: #fff6bb;
-  color: #112445;
+  color: #351f3a;
 }
 .turnhint[data-state='turn'] svg {
   color: inherit;
@@ -101,23 +101,23 @@
   align-items: center;
   justify-content: center;
   gap: 0.75em;
-  background: #0a1837ec;
+  background: #2a172fec;
   padding: 0.57em 1em;
   border: 2px solid #ffffff50;
   border-radius: 0.63em;
-  box-shadow: 0 0.23em #07102399;
-  font: 700 clamp(14px, 2.8vh, 32px)/1 Barlow;
+  box-shadow: 0 0.23em #1d102199;
+  font: 700 clamp(14px, 2.8vh, 32px)/1 var(--type);
   white-space: nowrap;
   pointer-events: none;
 }
 #coach kbd {
   padding: 0.08em 0.39em;
   background: white;
-  color: #0d2147;
+  color: #351d3b;
   border-radius: 0.24em;
-  font: 800 0.95em/1.3 Barlow;
+  font: 900 0.95em/1.3 var(--type);
   margin-right: 0.25em;
-  box-shadow: 0 0.13em #829bcd;
+  box-shadow: 0 0.13em #bb94bb;
 }
 #coach strong {
   color: var(--lemon);

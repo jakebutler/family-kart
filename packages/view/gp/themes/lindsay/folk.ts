@@ -16,6 +16,10 @@ const SHIRTS = [
 const HAIRS = ['#3a2a22', '#6b4226', '#d9a441', '#a8a29a', '#1f1c22', '#8c4a2a']
 
 export type Folk = {
+  x?: number
+  y?: number
+  z?: number
+  turn?: number
   seed?: number
   skin?: string
   shirt?: string
@@ -49,6 +53,10 @@ export function folk(b: Bag, _far: boolean, o: Folk = {}) {
     list[Math.floor(hash(seed * k) * list.length)]
   const hair = o.hair ?? pick(HAIRS, 7)
   figure(b, {
+    x: o.x,
+    y: o.y,
+    z: o.z,
+    turn: o.turn,
     seed,
     size: o.size ?? (hash(seed * 3.1) > 0.74 ? 0.7 : 1),
     skin: o.skin ?? pick(SKINS, 5),
@@ -72,6 +80,22 @@ export function folk(b: Bag, _far: boolean, o: Folk = {}) {
         Math.floor(hash(seed * 13) * 4)
       ],
   })
+}
+
+/**
+ * Draws something and moves it. Clones that were there before stay where they
+ * are, which `Bag.rework` alone cannot promise.
+ */
+export function moved(
+  b: Bag,
+  draw: () => void,
+  turn: Parameters<Bag['rework']>[1],
+) {
+  const old = b.stamps.splice(0)
+  const from = b.pos.length
+  draw()
+  b.rework(from, turn)
+  b.stamps.unshift(...old)
 }
 
 /** People in a loose line beside the road, all facing it. */

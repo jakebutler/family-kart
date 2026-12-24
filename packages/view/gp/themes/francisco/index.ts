@@ -1,6 +1,7 @@
 import type { Theme } from '../../theme'
 import { block } from './blocks'
 import { build, CLEARINGS, plant } from './build'
+import { cables } from './bridge'
 import { cast } from './cast'
 import { festive } from './festive'
 import { fx } from './fx'
@@ -15,6 +16,7 @@ import {
   spans,
   verge,
 } from './road'
+import { shoji } from './machines'
 import { STONE } from './palette'
 import { sky } from './sky'
 import { water } from './water'
@@ -32,6 +34,7 @@ export const francisco: Theme = {
   verge,
   rail,
   spans,
+  cables,
   ground,
   deck,
   block,
@@ -40,6 +43,7 @@ export const francisco: Theme = {
   build,
   cast,
   fx,
+  toys: { crate: shoji },
   festive,
   water,
   sky,

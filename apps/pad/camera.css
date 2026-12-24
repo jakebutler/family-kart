@@ -18,7 +18,7 @@
   gap: 0.4em;
   padding: 0 1em;
   border: 2px solid #ffffff88;
-  background: #081736e8;
+  background: #29152ee8;
   border-radius: 2em;
   font-size: max(15px, calc(19 * var(--unit)));
   font-weight: 800;
@@ -42,7 +42,7 @@
 #controller.live::before {
   height: 35%;
   border-top: calc(4 * var(--unit)) solid var(--color);
-  background: linear-gradient(#06112ae8, transparent);
+  background: linear-gradient(#211125e8, transparent);
   box-shadow: none;
 }
 .live header {
@@ -75,13 +75,13 @@
 }
 .live .key {
   border-radius: calc(20 * var(--unit));
-  border: 2px solid #f5faffdd;
+  border: 2px solid #fdf8ecdd;
   color: white;
-  background: #112444b8;
+  background: #341f39b8;
   box-shadow: 0 3px 0 #0006;
 }
 .live .key svg {
-  filter: drop-shadow(0 2px 2px #10204055);
+  filter: drop-shadow(0 2px 2px #311d3655);
 }
 .live .key.held {
   color: var(--navy);
@@ -112,11 +112,10 @@ body[data-phase='countdown'] .live #dash {
   display: none;
 }
 .live #status {
-  font: 400 max(24px, calc(40 * var(--unit)))/1 var(--display);
-  text-transform: uppercase;
+  font: 900 max(24px, calc(40 * var(--unit)))/1 var(--display);
   color: var(--yellow);
   text-shadow:
-    0 3px #0a1434,
+    0 3px #28162d,
     0 1px 12px #071106;
 }
 .live.party #dash {
@@ -150,7 +149,7 @@ body[data-phase='countdown'] .live #dash {
 .live #progress,
 .live #remaining {
   color: white;
-  text-shadow: 0 2px 2px #061131;
+  text-shadow: 0 2px 2px #26132a;
 }
 .live #drift {
   display: flex;
@@ -158,12 +157,10 @@ body[data-phase='countdown'] .live #dash {
   flex-direction: column;
   gap: 4px;
   bottom: calc(100% + 8px);
-  font: 800 max(14px, calc(18 * var(--unit)))/1 var(--condensed);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  text-shadow: 0 2px #04173a;
+  font: 900 max(14px, calc(18 * var(--unit)))/1 var(--condensed);
+  text-shadow: 0 2px #2a1330;
   color: white;
-  background: #081835da;
+  background: #28152dda;
   padding: 0.25em 0.55em;
   border-radius: 6px;
   min-width: 70%;
@@ -175,8 +172,8 @@ body[data-phase='countdown'] .live #dash {
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    #4ebfff var(--charge),
-    #031534 var(--charge)
+    #ba93ba var(--charge),
+    #27112c var(--charge)
   );
 }
 .live #drift[data-armed='true'] {
@@ -186,6 +183,6 @@ body[data-phase='countdown'] .live #dash {
   background: linear-gradient(
     to right,
     var(--yellow) var(--charge),
-    #031534 var(--charge)
+    #27112c var(--charge)
   );
 }

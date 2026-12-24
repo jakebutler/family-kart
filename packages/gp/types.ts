@@ -567,6 +567,9 @@ export type GpKart = {
   kickedAt?: number
   /** Which toy-size stretch it is in. */
   small?: number
+  /** The hazard that hit it last, and ticks in which that one spares it. */
+  sparedBy?: number
+  spareTicks?: number
 }
 
 export type GpStats = {
@@ -717,6 +720,10 @@ export type GpEventKind =
   | 'shrink'
   | 'grow'
   | 'debris'
+  | 'revenge'
+  | 'lastOne'
+  | 'prank'
+  | 'spare'
 
 export type GpEvent = {
   tick: number
@@ -1180,6 +1187,10 @@ export const GP_EVENT_KINDS = [
   'shrink',
   'grow',
   'debris',
+  'revenge',
+  'lastOne',
+  'prank',
+  'spare',
 ] as const
 export const GP_FLOWS = [
   'flyover',

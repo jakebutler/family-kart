@@ -1,5 +1,6 @@
 // Buildings and furniture of the town. Each stands on y = 0 and faces +z.
 import { type Bag, hash, ink, KIND } from '../../mesh'
+import { fruit } from './fruit'
 import { ball, hang, hoop, lathe, pipe, plate, roof } from '../../shapes'
 import { CREAM, INK, LEAF, ORANGE, PEEL, pickOf, RED, WHITE } from './place'
 
@@ -165,6 +166,131 @@ export function shop(b: Bag, far: boolean, o: Shop = {}) {
       b.box(trim, -w / 2 + 0.3 + i * 0.6, h - 0.32, 0.16, 0.22, 0.24, 0.26)
   }
   awning(b, far, 0, 3.75, 0.1, w - 0.7, o.awn ?? RED)
+  gables(b, far, w, h, d, trim, seed)
+}
+
+/** What the sides and the flat roof of a shop have: nobody sees a bare box. */
+function gables(
+  b: Bag,
+  far: boolean,
+  w: number,
+  h: number,
+  d: number,
+  trim: string,
+  seed: number,
+) {
+  for (const e of [-1, 1]) {
+    const x = (e * w) / 2
+    b.kind = KIND.concrete
+    b.box('#b8a88c', x, 0.35, -d / 2, 0.24, 0.9, d + 0.1)
+    b.kind = KIND.plain
+    b.box(trim, x, h - 0.05, -d / 2, 0.34, 0.3, d + 0.2)
+    // Tall windows, or a picture that was painted there long ago.
+    const art = hash(seed * 1.7 + e) < 0.45
+    if (art) {
+      const [y, z] = [h * 0.52, -d * 0.52]
+      const tone = pickOf(
+        ['#2f7f8a', '#c8502f', '#2f6a4a', '#d9a02e'],
+        seed + e,
+      )
+      b.kind = KIND.stucco
+      b.box(tone, x, y, z, 0.1, h * 0.62, d * 0.72)
+      b.box('#f6e6c2', x + e * 0.03, y - h * 0.24, z, 0.1, h * 0.09, d * 0.72)
+      const r = h * 0.21
+      const at = (a: number, q: number) =>
+        [y + h * 0.05 + Math.sin(a) * q, z + Math.cos(a) * q] as const
+      b.tube(
+        ORANGE,
+        x,
+        y + h * 0.05,
+        z,
+        r,
+        x + e * 0.12,
+        y + h * 0.05,
+        z,
+        r,
+        far ? 9 : 26,
+      )
+      b.tube(
+        CREAM,
+        x,
+        y + h * 0.05,
+        z,
+        r * 0.88,
+        x + e * 0.15,
+        y + h * 0.05,
+        z,
+        r * 0.88,
+        far ? 9 : 26,
+      )
+      if (!far)
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2
+          const c = ink(i % 2 ? '#ffb347' : '#ffa62e')
+          const v = [
+            at(a, r * 0.14),
+            at(a - 0.28, r * 0.78),
+            at(a + 0.28, r * 0.78),
+          ].map(([yy, zz]) => b.vert(x + e * 0.17, yy, zz, c))
+          if (e > 0) b.tri(v[0], v[2], v[1])
+          else b.tri(v[0], v[1], v[2])
+        }
+    } else
+      for (let i = 0; i < 3; i++) {
+        const z = -d * (0.22 + i * 0.28)
+        for (const y of far ? [h - 2] : [2.2, h - 2]) {
+          b.kind = KIND.plain
+          b.box(trim, x, y, z, 0.16, 2, 1.36)
+          b.kind = KIND.glass
+          b.phase = hash(seed + i * 3 + y + e)
+          b.box('#ffd98a', x + e * 0.05, y, z, 0.12, 1.7, 1.06)
+          b.phase = 0
+          b.kind = KIND.plain
+          if (far) continue
+          b.box(trim, x + e * 0.12, y, z, 0.06, 1.7, 0.08)
+          b.box(trim, x + e * 0.12, y + 0.2, z, 0.06, 0.08, 1.06)
+          b.box(trim, x + e * 0.14, y - 1.06, z, 0.3, 0.14, 1.6)
+        }
+      }
+    if (far) continue
+    b.kind = KIND.metal
+    b.tube(
+      '#8a9a92',
+      x + e * 0.16,
+      0.2,
+      -0.5,
+      0.1,
+      x + e * 0.16,
+      h - 0.2,
+      -0.5,
+      0.1,
+      6,
+    )
+    b.kind = KIND.plain
+  }
+  // The roof: a rim, a skylight, a chimney and a fan.
+  b.kind = KIND.brick
+  b.box('#a8604a', -w * 0.28, h + 0.7, -d * 0.7, 1.1, 1.6, 0.9)
+  b.kind = KIND.plain
+  b.box(trim, 0, h + 0.2, -d, w + 0.2, 0.5, 0.4)
+  if (far) return
+  b.kind = KIND.concrete
+  b.box('#6f6a68', 0, h + 0.05, -d / 2 - 0.2, w - 0.4, 0.1, d - 0.6)
+  b.kind = KIND.metal
+  b.box('#b9c4c6', w * 0.24, h + 0.55, -d * 0.55, 1.7, 0.9, 1.5)
+  b.tube(
+    '#dfe7ea',
+    w * 0.24,
+    h + 1,
+    -d * 0.55,
+    0.5,
+    w * 0.24,
+    h + 1.14,
+    -d * 0.55,
+    0.5,
+    12,
+  )
+  b.kind = KIND.plain
 }
 
 /** The Blossom, a small picture palace with a tall upright sign. */
@@ -546,17 +672,14 @@ export function crate(b: Bag, far: boolean, size = 1, full = true, seed = 1) {
     return
   }
   const r = 0.2 * size
-  for (let i = 0; i < 8; i++)
-    ball(
+  for (let i = 0; i < 12; i++)
+    fruit(
       b,
-      hash(seed + i) > 0.4 ? ORANGE : PEEL,
       ((i % 4) - 1.5) * r * 1.75,
-      h + r * 0.35 + hash(seed * 3 + i) * r * 0.4,
-      (Math.floor(i / 4) - 0.5) * r * 2,
+      h + r * 0.2 + hash(seed * 3 + i) * r * 0.5,
+      (Math.floor(i / 4) - 1) * r * 1.7,
       r,
-      undefined,
-      6,
-      3,
+      seed + i,
     )
 }
 
@@ -873,4 +996,50 @@ export function wagonWheel(b: Bag, color = '#8a5a36') {
   hoop(b, color, 0, 0.9, 0, 0.9, 0.14, 0.12, 14)
   for (let i = 0; i < 4; i++)
     b.box(color, 0, 0.9, 0, 0.08, 1.7, 0.08, { x: (i * Math.PI) / 4 })
+}
+
+/** Half an orange, cut open to the front. */
+export function slice(
+  b: Bag,
+  far: boolean,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+) {
+  const n = far ? 10 : 20
+  const ring = (c: string, r0: number, r1: number, out: number) => {
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2
+      const a1 = ((i + 1) / n) * Math.PI * 2
+      const at = (a: number, q: number) =>
+        b.vert(x + Math.cos(a) * q, y + Math.sin(a) * q, z + out, ink(c))
+      const v = [at(a0, r0), at(a1, r0), at(a0, r1), at(a1, r1)]
+      if (r0 > 0) b.tri(v[0], v[2], v[1])
+      b.tri(v[1], v[2], v[3])
+    }
+  }
+  ring(PEEL, r * 0.9, r, 0)
+  ring('#fff1cf', 0, r * 0.92, 0.03)
+  const parts = far ? 6 : 9
+  for (let i = 0; i < parts; i++) {
+    const a0 = ((i + 0.08) / parts) * Math.PI * 2
+    const a1 = ((i + 0.92) / parts) * Math.PI * 2
+    const am = (a0 + a1) / 2
+    const at = (a: number, q: number) =>
+      b.vert(
+        x + Math.cos(a) * q,
+        y + Math.sin(a) * q,
+        z + 0.07,
+        ink(i % 2 ? '#ff9a2e' : '#ffab3d'),
+      )
+    const v = [
+      at(am, r * 0.12),
+      at(a0, r * 0.78),
+      at(am, r * 0.84),
+      at(a1, r * 0.78),
+    ]
+    b.tri(v[0], v[1], v[2])
+    b.tri(v[0], v[2], v[3])
+  }
 }

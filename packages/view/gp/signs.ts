@@ -133,7 +133,8 @@ if (uNight > 0.0 && vLit < 0.5) {
   vec3 face = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
   diffuseColor.rgb *= mix(vec3(1.0), min(vec3(1.0), vec3(0.4, 0.43, 0.52) + 0.75 * lampAt(vPlace, face)), uNight);
 }
-#endif`
+#endif
+diffuseColor.rgb = gloomy(diffuseColor.rgb, vPlace);`
 
 /** Every sign and picture on the course, in one draw call. */
 export class Signs {

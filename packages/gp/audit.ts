@@ -524,11 +524,16 @@ function checkSolids(track: GpTrack, say: Report) {
         d.s0,
         'A raised lane must start level with the road, unless karts fly onto it.',
       )
+    // The road under the middle of the lane, which may lean.
+    const below = (s: number) => {
+      const { sm } = edges(track, s)
+      return sm.y - ((d.lat0 + d.lat1) / 2) * sm.ny
+    }
     for (let i = 1; i < d.rise.length; i++) {
       const [s0, h0] = d.rise[i - 1]
       const [s1, h1] = d.rise[i]
       const grade = (h1 - h0) / (s1 - s0)
-      const road = (roadAt(track, s1, -99) - roadAt(track, s0, -99)) / (s1 - s0)
+      const road = (below(s1) - below(s0)) / (s1 - s0)
       if (Math.abs(grade + road) > GP_LIMITS.grade)
         say('error', s0, 'A raised lane is too steep here.')
     }

@@ -3,12 +3,12 @@
 import type { Steps } from '../../steps'
 import type { GpTrack } from '../../../../gp/types'
 import { fan } from '../../kit'
+import { PLANTS } from '../../foliage'
 import { reach } from '../../land'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { stringLights, umbrella } from '../../town'
-import { spruce } from './trees'
 import {
   CREAM,
   folk,
@@ -174,8 +174,15 @@ function railway(stage: Stage) {
         )
       b.kind = KIND.plain
       if (far) return
-      sub(b, away * 2, 7.4, -5.4, 0, () => spruce(b, 9, 2.6, 1, 1, 4))
-      sub(b, away * 7.4, 6, -7, 0, () => spruce(b, 12, 3.2, 2, 1, 9))
+      // Their feet are well inside the rock.
+      for (const [x, y, z, tall, turn] of [
+        [2, 7.4, -5.4, 9, 4],
+        [5.6, 6.6, -6.2, 12, 9],
+      ]) {
+        const r = tall / 9.4
+        const size = [r, tall / 10, r] as const
+        b.stamp(PLANTS.fir, { x: away * x, y, z, turn, size })
+      }
     })
   }
 }
@@ -394,53 +401,94 @@ function fishStory(b: Bag, far: boolean) {
   b.box(BEAM, 3, 3.6, 0, 0.4, 8, 0.4)
   b.box(BEAM, 0, 7.4, 0, 7.4, 0.46, 0.46)
   b.kind = KIND.gloss
-  const n = far ? 6 : 12
-  const rows: [number, number, number][] = [
-    [6.1, 0.24, 0.12],
-    [5.4, 0.62, 0.3],
-    [4.2, 1.16, 0.56],
-    [2.9, 1.24, 0.62],
-    [1.8, 0.96, 0.52],
-    [1, 0.4, 0.26],
+  // It hangs by its tail, and is thick enough to feed the whole camp.
+  const n = far ? 8 : 24
+  const line: [y: number, wide: number, deep: number][] = [
+    [6.2, 0.16, 0.08],
+    [5.7, 0.4, 0.2],
+    [5.1, 0.72, 0.42],
+    [4.4, 1.06, 0.66],
+    [3.6, 1.24, 0.8],
+    [2.8, 1.22, 0.8],
+    [2.1, 1.02, 0.7],
+    [1.5, 0.74, 0.54],
+    [1.05, 0.42, 0.32],
+    [0.86, 0.1, 0.08],
   ]
-  for (let j = 0; j + 1 < rows.length; j++) {
-    const [y0, w0, d0] = rows[j]
-    const [y1, w1, d1] = rows[j + 1]
-    for (let k = 0; k < n; k++) {
-      const at = (y: number, w: number, d: number, i: number) => {
-        const a = (i / n) * Math.PI * 2
-        const c =
-          Math.cos(a) > 0.35
-            ? '#e8655a'
-            : Math.cos(a) < -0.5
-              ? '#5f8f6a'
-              : '#d94c44'
-        return b.vert(Math.cos(a) * w, y, Math.sin(a) * d, ink(c))
-      }
-      const [p, q] = [at(y0, w0, d0, k), at(y0, w0, d0, k + 1)]
-      const [r, s] = [at(y1, w1, d1, k), at(y1, w1, d1, k + 1)]
-      b.tri(p, q, s)
-      b.tri(p, s, r)
-    }
+  const [red, back, pale, head] = [
+    '#d8362c',
+    '#8f1a24',
+    '#ffab84',
+    '#4d7f52',
+  ].map(ink)
+  const c = red.clone()
+  let old: number[] | null = null
+  for (const [y, w, d] of line) {
+    const row = Array.from({ length: n + 1 }, (_, i) => {
+      const a = (i / n) * Math.PI * 2
+      const u = Math.cos(a)
+      c.copy(red).lerp(u > 0 ? pale : back, Math.abs(u) ** 1.7 * 0.85)
+      if (y < 2) c.lerp(head, 0.9)
+      const dots = Math.sin(y * 9 + a * 5) * Math.sin(a * 11 - y * 7) > 0.7
+      return b.vert(u * w, y, Math.sin(a) * d, c, dots && u < 0.3 ? 0.62 : 1)
+    })
+    if (old)
+      for (let i = 0; i < n; i++) b.quad(old[i], old[i + 1], row[i], row[i + 1])
+    old = row
   }
-  plate(
-    b,
-    '#f28a5c',
+  for (const [pts, thick] of [
+    // Tail, back fin, belly fin, and the hook of its jaw.
     [
-      [-1.2, 7.1],
-      [0, 6.4],
-      [1.2, 7.1],
-      [0.3, 5.8],
-      [-0.3, 5.8],
+      [
+        [-1.3, 7.2],
+        [-0.5, 6.75],
+        [0, 6.6],
+        [0.5, 6.75],
+        [1.3, 7.2],
+        [0.34, 5.7],
+        [-0.34, 5.7],
+      ],
+      0.07,
     ],
-    -0.08,
-    0.08,
-  )
-  b.box('#f28a5c', -1.3, 3.4, 0, 0.9, 1, 0.1, { z: 0.6 })
+    [
+      [
+        [-1.1, 4.5],
+        [-1.75, 4.2],
+        [-1.62, 3.4],
+        [-1.1, 3],
+      ],
+      0.06,
+    ],
+    [
+      [
+        [0.8, 4.7],
+        [1.5, 5.1],
+        [1.3, 4.3],
+        [1, 4],
+      ],
+      0.06,
+    ],
+    [
+      [
+        [-0.28, 1.1],
+        [0.2, 1.1],
+        [0.46, 0.62],
+        [0.1, 0.72],
+      ],
+      0.14,
+    ],
+  ] as const)
+    plate(
+      b,
+      thick > 0.1 ? '#4d7f52' : '#c9372c',
+      pts.map((q) => [...q]),
+      -thick,
+      thick,
+    )
   b.kind = KIND.plain
   for (const e of [-1, 1]) {
-    ball(b, '#ffffff', 0.05, 1.75, e * 0.48, 0.26, 0.26, 7, 5)
-    ball(b, '#1d2333', 0.08, 1.7, e * 0.66, 0.13, 0.13, 6, 4)
+    ball(b, '#ffd23a', -0.18, 1.8, e * 0.54, 0.26, 0.26, 7, 5)
+    ball(b, '#1d2333', -0.18, 1.8, e * 0.74, 0.13, 0.13, 6, 4)
   }
 }
 

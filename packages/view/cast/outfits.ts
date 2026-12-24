@@ -366,7 +366,7 @@ export const WARDROBE: Wear[][] = [
       shirt: suit('#6d33c4', '#c8f542'),
       closed: true,
       dress(f) {
-        helmet(f, '#6d33c4', '#c8f542', { number: 3 })
+        helmet(f, '#6d33c4', '#c8f542')
         belt(f, '#2a1c4c', '#dfe5ee')
         zip(f, '#51249a')
         collar(f, '#c8f542', 0.04)

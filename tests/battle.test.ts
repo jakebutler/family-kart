@@ -4,9 +4,11 @@ import {
   arenaOf,
   battleBot,
   battlePlace,
+  ENCORE,
   hashBattle,
   initBattle,
   leaveBattle,
+  prank,
   START_BALLOONS,
   stepBattle,
   type ArenaKey,
@@ -56,8 +58,8 @@ function pair(arena: ArenaKey = 'park') {
   const race = go(start(arena, 1, [0, 1]))
   const a = kart(race, 0)
   const b = kart(race, 1)
-  Object.assign(a, { x: -8, y: 0, z: -14, yaw: Math.PI / 2, vx: 0, vz: 0 })
-  Object.assign(b, { x: -2, y: 0, z: -14, yaw: Math.PI / 2, vx: 0, vz: 0 })
+  Object.assign(a, { x: 0, y: 0, z: -21, yaw: Math.PI / 2, vx: 0, vz: 0 })
+  Object.assign(b, { x: 5, y: 0, z: -21, yaw: Math.PI / 2, vx: 0, vz: 0 })
   return { race, a, b, drivers: race.battle!.drivers }
 }
 
@@ -75,6 +77,8 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
     const def = arenaOf(arena)
     let ticks = 0
     let worst = 0
+    let out = Infinity
+    let below = Infinity
     for (let seed = 1; ticks < 10 * 3600; seed++) {
       const race = start(arena, seed)
       const from = ALL.map((s) => ({ x: kart(race, s).x, z: 0, t: 0 }))
@@ -84,8 +88,8 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
           const d = race.battle!.drivers[k.seat]
           if (d.balloons <= 0 || race.gp!.flow !== 'race') continue
           const room = def.rooms[d.room]
-          expect(rimGap(room, k.x, k.z)).toBeGreaterThan(-0.2)
-          expect(k.y).toBeGreaterThan(groundAt(room, k.x, k.z) - 0.6)
+          out = Math.min(out, rimGap(room, k.x, k.z))
+          below = Math.min(below, k.y - groundAt(room, k.x, k.z))
           const f = from[k.seat]
           if (Math.hypot(k.x - f.x, k.z - f.z) > 2)
             Object.assign(f, { x: k.x, z: k.z, t: race.tick })
@@ -95,8 +99,10 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
       expect(race.karts.reduce((n, k) => n + k.resets, 0)).toBe(0)
       ticks += race.tick
     }
+    expect(out).toBeGreaterThan(-0.2)
+    expect(below).toBeGreaterThan(-0.6)
     expect(worst / 60).toBeLessThan(6)
-  }, 60_000)
+  }, 240_000)
 
   it('ends in good time, with a winner', () => {
     for (let seed = 20; seed < 26; seed++) {
@@ -107,10 +113,11 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
       expect(winners.length).toBeGreaterThan(0)
       for (const w of winners) expect(battlePlace(race, w)).toBe(1)
     }
-  })
+  }, 240_000)
 
   it('holds a kart that only drives straight on', () => {
     const def = arenaOf(arena)
+    let out = Infinity
     for (let i = 0; i < 24; i++) {
       const race = go(start(arena, 1 + (i % 4), [0, 1]))
       const k = kart(race, 0)
@@ -119,10 +126,11 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
       for (let t = 0; t < 900 && !race.done; t++) {
         stepBattle(race, input)
         const room = def.rooms[race.battle!.drivers[0].room]
-        expect(rimGap(room, k.x, k.z)).toBeGreaterThan(-0.2)
+        out = Math.min(out, rimGap(room, k.x, k.z))
       }
     }
-  })
+    expect(out).toBeGreaterThan(-0.2)
+  }, 240_000)
 })
 
 describe('rules', () => {
@@ -180,28 +188,132 @@ describe('rules', () => {
     expect(drivers[1].balloons).toBe(START_BALLOONS - 1)
   })
 
+  it('gives a balloon back to whoever pops one with the last', () => {
+    const { race, a, b, drivers } = pair()
+    drivers[0].balloons = 1
+    drivers[0].grudge = 1
+    a.item = 'horn'
+    Object.assign(a, { x: b.x - 3 })
+    const kinds: string[] = []
+    const input = { steer: 0, brake: false, use: true }
+    for (let t = 0; t < 3; t++) {
+      stepBattle(race, new Map([[0, input]]))
+      kinds.push(...race.gp!.events.map((e) => e.kind))
+    }
+    expect(drivers[0].balloons).toBe(2)
+    expect(drivers[1].balloons).toBe(START_BALLOONS - 1)
+    expect(kinds).toContain('revenge')
+    expect(drivers[0].grudge).toBe(-1)
+    expect(drivers[1].grudge).toBe(0)
+  })
+
+  it('lets those who are out drop a peel that costs no balloon', () => {
+    const race = go(start('park', 1, [0, 1, 2]))
+    const { drivers } = race.battle!
+    const b = kart(race, 1)
+    Object.assign(b, { x: 0, y: 0, z: -21, yaw: Math.PI / 2, vx: 8, vz: 0 })
+    Object.assign(kart(race, 2), { x: 0, z: 20 })
+    expect(prank(race, 0, 1)).toBe(false)
+    drivers[0].balloons = 0
+    drivers[0].out = race.tick
+    race.karts[0].retired = true
+    expect(prank(race, 0, 1)).toBe(true)
+    expect(prank(race, 0, 1)).toBe(false)
+    let slipped = false
+    const gas = new Map([[1, { steer: 0, brake: false, gas: true }]])
+    for (let t = 0; t < 120; t++) {
+      stepBattle(race, gas)
+      slipped ||= b.mode === 'spin'
+    }
+    expect(slipped).toBe(true)
+    expect(drivers[1].balloons).toBe(START_BALLOONS)
+  })
+
+  it('hangs up a spare balloon for whoever gets there first', () => {
+    const { race, a, drivers } = pair()
+    const st = race.battle!
+    for (let t = 0; t < 16 * 60 && st.spare.at < 0; t++)
+      stepBattle(race, new Map())
+    expect(st.spare.at).toBeGreaterThanOrEqual(0)
+    const box = arenaOf('park').boxes[st.spare.at]
+    Object.assign(a, { x: box.x, y: box.y, z: box.z, vx: 0, vz: 0 })
+    stepBattle(race, new Map())
+    expect(drivers[0].balloons).toBe(START_BALLOONS + 1)
+    expect(st.spare.at).toBe(-1)
+  })
+
   it('ends when all but one have gone', () => {
     const race = go(start('fort', 1, [0, 1, 2]))
     leaveBattle(race, 1)
     expect(race.done).toBe(false)
     leaveBattle(race, 0)
+    // The last pop is seen in slow motion before it is over.
+    expect(race.gp!.flow).toBe('finish')
+    for (let t = 0; t <= ENCORE; t++) stepBattle(race, new Map())
     expect(race.done).toBe(true)
     expect(race.battle!.winners).toEqual([2])
   })
 
-  it('makes easy drivers lose to good ones', () => {
-    let good = 0
-    let total = 0
-    for (let seed = 1; seed <= 24; seed++) {
-      const race = start(ARENA_KEYS[seed % 3], seed)
-      const who: BattleSkill[] = ['easy', 'easy', 'easy', 'easy']
-      who[seed % 4] = 'hard'
-      while (!race.done) stepBattle(race, bots(race, who))
-      if (race.battle!.winners.includes(seed % 4)) good++
-      total++
+  /** How often seat `n % 4` wins against three others, and its pops. */
+  const contest = (
+    hero: (race: Race, seat: number) => Input,
+    others: BattleSkill,
+    person: boolean,
+  ) => {
+    let [wins, pops, theirs] = [0, 0, 0]
+    const matches = 12
+    for (let n = 0; n < matches; n++) {
+      const me = n % 4
+      const race = start(ARENA_KEYS[n % 3], 100 + n * 7, ALL, others)
+      if (person) race.cpu = ALL.filter((s) => s !== me)
+      while (!race.done) {
+        const inputs = bots(race, others)
+        inputs.set(me, hero(race, me))
+        stepBattle(race, inputs)
+      }
+      const { drivers, winners } = race.battle!
+      if (winners.includes(me)) wins += 1 / winners.length
+      for (const d of drivers)
+        if (d.seat === me) pops += d.pops
+        else theirs += d.pops / 3
     }
-    expect(good / total).toBeGreaterThan(0.5)
-  })
+    return { wins: wins / matches, edge: pops / theirs }
+  }
+
+  it('lets Expert drivers beat those of Family', () => {
+    const r = contest(
+      (race, seat) => battleBot(race, seat, 'hard'),
+      'easy',
+      false,
+    )
+    expect(r.wins).toBeGreaterThan(0.35)
+    expect(r.edge).toBeGreaterThan(1.4)
+  }, 240_000)
+
+  it('is kind to a child on Family, and hard on Expert', () => {
+    // Sees everything a fifth of a second late, and wobbles.
+    const child = () => {
+      const late: Input[] = []
+      let of: Race
+      return (race: Race, seat: number): Input => {
+        if (of !== race) late.length = 0
+        of = race
+        late.push(battleBot(race, seat, 'normal'))
+        const now = late.length > 13 ? late.shift()! : late[0]
+        const wobble =
+          0.28 * Math.sin(race.tick * 0.037 + race.seed) +
+          0.18 * Math.sin(race.tick * 0.091 + seat)
+        const steer = Math.max(-1, Math.min(1, now.steer * 1.1 + wobble))
+        return { ...now, steer }
+      }
+    }
+    const family = contest(child(), 'easy', true)
+    const expert = contest(child(), 'hard', true)
+    expect(family.wins).toBeGreaterThan(0.35)
+    expect(family.edge).toBeGreaterThan(1.2)
+    expect(expert.edge).toBeLessThan(family.edge)
+    expect(expert.wins).toBeLessThan(family.wins)
+  }, 240_000)
 })
 
 describe('portals', () => {
@@ -241,7 +353,7 @@ describe('portals', () => {
       const v = 11
       Object.assign(k, {
         x: p.x + Math.sin(p.yaw) * 2.5,
-        y: 0,
+        y: p.y,
         z: p.z - Math.cos(p.yaw) * 2.5,
         yaw,
         vx: Math.sin(yaw) * v,

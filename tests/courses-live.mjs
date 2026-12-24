@@ -52,7 +52,7 @@ try {
     tv.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text())
     })
-    await tv.goto(url + '/host/')
+    await tv.goto(url + '/host/?fly=0')
     await tv.locator('body[data-phase=lobby] #demo:enabled').waitFor()
     await tv.click('#single')
     await tv.click('#' + key)

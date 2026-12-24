@@ -1,61 +1,59 @@
-import { JAPANTOWN } from '../../../../gp/courses/francisco'
-import type { GpSample } from '../../../../gp/types'
-import type { Theme } from '../../theme'
 import { ease, noise2 } from '../../mesh'
+import type { Theme } from '../../theme'
 import { FLOW } from '../../water'
-import { shore } from './road'
+import { ISLAND, shore } from './coast'
 
-const {
-  water: [WATER0],
-  lip,
-} = JAPANTOWN
+/** The bay reaches from the quays of the market to the open sea. */
+const BAY = [-40, 560, -330, 620] as const
+
+/** Top of the sea of fog. The deck of the bridge clears it by a few metres. */
+export const FOG_TOP = 13
 
 export const water: Theme['water'] = {
   calm: true,
-  // Out in the bay the water reaches to the horizon.
-  wide(s, side) {
-    const open = 1 - ease(1088, 1112, s)
-    return side > 0 ? 3 + open * 330 : 2.5 + open * 30
-  },
-  behind(sheet, stage) {
-    // The rest of the bay, north of the flight.
-    const p = stage.sample(WATER0 - 6)
-    const rows: number[][] = []
-    for (let j = 0; j <= 14; j++) {
-      const row: number[] = []
-      for (let i = 0; i <= 14; i++) {
-        const lat = -20 + (i / 14) * 367
-        const x = p.x - p.nx * lat
-        const z = p.z - p.nz * lat - j * 18
-        row.push(sheet.vert(x, 0, z, x, z, FLOW.river, 0))
+  behind(sheet) {
+    const [x0, x1, z0, z1] = BAY
+    // Only where there is water: the town hides the rest.
+    const step = 24
+    for (let z = z0; z < z1; z += step * 4) {
+      const rows: number[][] = []
+      let any = false
+      for (let j = 0; j <= 4; j++) {
+        const row: number[] = []
+        for (let x = x0; x <= x1; x += step) {
+          const pz = z + j * step
+          const wet = shore(x, pz)
+          any ||= wet > -30
+          const foam = 0.5 * (1 - ease(0, 9, Math.abs(wet - 3)))
+          row.push(sheet.vert(x, 0, pz, x, pz, FLOW.river, foam))
+        }
+        rows.push(row)
       }
-      rows.push(row)
+      if (any) sheet.grid(rows)
+      sheet.cut()
     }
-    sheet.grid(rows)
   },
   front(sheet, stage) {
-    // A sea of fog, layer upon layer. It hides the bay, but not the pond.
-    const flight: GpSample[] = []
-    for (let s = lip; s < 1140; s += 6) flight.push(stage.sample(s))
-    const [x0, x1, z0, z1] = [-430, -96, -400, 84]
-    const [nx, nz] = [26, 38]
+    // A sea of fog, layer upon layer, with swells that roll in from the ocean.
+    const [x0, x1, z0, z1] = [44, 540, -230, 330]
+    const [nx, nz] = [34, 38]
     // Phones have no strength to spare for glass over glass.
     const LAYERS = stage.caps.phone ? 3 : 6
+    const bank = (x: number, z: number) => {
+      const isle = Math.hypot(x - ISLAND.x, z - ISLAND.z)
+      // It thins towards the market and leaves holes to look down through.
+      const holes = ease(0.3, 0.62, noise2(x / 37 + 2, z / 37 + 8))
+      return (
+        ease(2, 34, shore(x, z)) *
+        ease(52, 120, x - Math.max(0, z - 60) * 0.1) *
+        (0.35 + 0.65 * holes) *
+        (0.55 + 0.45 * ease(30, 70, isle))
+      )
+    }
     const thick = Array.from({ length: (nx + 1) * (nz + 1) }, (_, i) => {
       const x = x0 + ((x1 - x0) * (i % (nx + 1))) / nx
       const z = z0 + ((z1 - z0) * Math.floor(i / (nx + 1))) / nz
-      let near = Infinity
-      let at = 0
-      for (const p of flight) {
-        const d = Math.hypot(p.x - x, p.z - z)
-        if (d < near) [near, at] = [d, p.s]
-      }
-      // Thin below the flyers, so that the rings and the landing show.
-      const lane = 0.62 + 0.38 * ease(10, 40, near)
-      const end =
-        near < 90 ? 1 - ease(1050, 1096, at) * (1 - ease(40, 90, near)) : 1
-      const rim = ease(0, 60, Math.min(x - x0, z - z0, z1 - z))
-      return ease(-4, 26, shore(x, z)) * lane * end * rim
+      return bank(x, z) * ease(0, 70, Math.min(x1 - x, z - z0, z1 - z))
     })
     for (let layer = 0; layer < LAYERS; layer++) {
       const v = layer / (LAYERS - 1)
@@ -65,8 +63,8 @@ export const water: Theme['water'] = {
         for (let i = 0; i <= nx; i++) {
           const x = x0 + ((x1 - x0) * i) / nx
           const z = z0 + ((z1 - z0) * j) / nz
-          const swell = noise2(x / 46 + 5, z / 46) * 4.5
-          const y = 0.7 + v * 5.4 + swell * (0.25 + v * 0.75)
+          const swell = noise2(x / 46 + 5, z / 46) * 5
+          const y = 2.5 + v * (FOG_TOP - 6) + swell * (0.25 + v * 0.75)
           row.push(
             sheet.vert(x, y, z, x, v, FLOW.mist, thick[j * (nx + 1) + i]),
           )
@@ -77,5 +75,4 @@ export const water: Theme['water'] = {
       sheet.cut()
     }
   },
-  fog: { color: '#1f8f9c', near: 6, far: 74 },
 }

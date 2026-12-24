@@ -1,40 +1,6 @@
-#trip {
-  position: absolute;
-  left: 3.7%;
-  bottom: 6%;
-  display: flex;
-  align-items: center;
-  gap: 0.48em;
-  background: linear-gradient(115deg, #0e2147, #163e78);
-  padding: 0.37em 0.73em 0.37em 0.55em;
-  border: 2px solid #a1dcff;
-  border-radius: 0.65em;
-  font: 400 clamp(15px, min(2vw, 3.3vh), 42px)/1 var(--font);
-  transform: rotate(-3deg);
-  box-shadow:
-    0 0.17em #0e1a3f,
-    0 0.36em 0.76em #08163155;
-  z-index: 2;
-}
-#trip > svg {
-  width: 1.52em;
-  height: 1.52em;
-  color: var(--lemon);
-}
-#trip small {
-  display: block;
-  font: 800 0.6em/1.2 Barlow;
-  text-align: left;
-  color: #a5edff;
-}
-#trip:hover {
-  transform: rotate(0deg) translateY(-3px);
-}
+/* An album of postcards with a stamp for each course. */
 #journey {
-  width: min(115vh, 94vw);
-  border: 3px solid #83c0ef;
-  background: radial-gradient(ellipse at 15% 0%, #184d84, #0e1d3c 65%);
-  padding: 2.8vh 3vh;
+  width: min(94vw, calc(82 * var(--s)));
   text-align: left;
 }
 #journey header,
@@ -47,143 +13,151 @@
 #journey header div {
   flex: 1;
 }
-#journey header b,
-#journey .destination b {
-  font: 800 max(12px, 1.68vh)/1 Barlow;
-  letter-spacing: 0.12em;
-  color: #86ebff;
+#journey header b {
+  font: 900 calc(1.4 * var(--s)) / 1 var(--type);
+  color: var(--pine);
 }
 #journey h2 {
-  font: 400 max(26px, 5.6vh)/1.04 var(--font);
+  margin-top: 0.12em;
+  font-size: calc(4 * var(--s));
+  color: var(--cranberry);
 }
 #journey header strong {
-  font: 400 6.4vh/1 var(--font);
-  color: var(--lemon);
+  margin-right: calc(5 * var(--s));
+  font: 900 calc(4.4 * var(--s)) / 1 var(--type);
+  color: var(--cranberry);
 }
 #journey header small {
   font-size: 0.56em;
 }
 #tripClose {
-  font: 800 4vh/1 Barlow;
-  width: 1.4em;
-  height: 1.4em;
-  border-radius: 1em;
-  background: #25395d;
-  margin-left: 2.5vh;
+  position: absolute;
+  right: calc(1.4 * var(--s));
+  top: calc(1.4 * var(--s));
+  width: calc(4 * var(--s));
+  height: calc(4 * var(--s));
+  font: 900 calc(2.6 * var(--s)) / 1 var(--type);
+  color: var(--cream);
+  background: rgba(43, 23, 51, 0.62);
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
 }
 #journey p,
 #journey footer small {
-  font: 600 max(14px, 2.35vh)/1.26 Barlow;
-  color: #c8e0ff;
+  font: 700 calc(1.5 * var(--s)) / 1.26 var(--type);
+  color: var(--soft-ink);
 }
 #journey section {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1.7vh;
-  margin: 2.5vh 0;
+  gap: calc(1.5 * var(--s));
+  margin: calc(1.4 * var(--s)) 0;
 }
 #journey .destination {
   display: block;
-  overflow: hidden;
-  padding: 0;
-  border-radius: 1.7vh;
-  border: 2px solid #5383b0;
-  background: #193761;
+  padding: calc(0.5 * var(--s));
   text-align: left;
-  box-shadow: 0 0.45vh #060d23;
+  background: #fff;
+  border-radius: calc(0.9 * var(--s)) calc(0.7 * var(--s));
+  box-shadow:
+    0 calc(0.25 * var(--s)) 0 rgba(43, 23, 51, 0.22),
+    0 calc(0.8 * var(--s)) calc(1.4 * var(--s)) rgba(43, 23, 51, 0.22);
+  transition: transform 0.2s var(--spring);
+}
+#journey .destination:nth-child(odd) {
+  transform: rotate(-0.8deg);
+}
+#journey .destination:nth-child(even) {
+  transform: rotate(0.6deg);
 }
 #journey .destination:not(:disabled):hover {
-  border-color: var(--color);
-  transform: translateY(-0.4vh);
+  transform: translateY(-0.2em) rotate(0.4deg);
 }
 #journey .vista {
   position: relative;
-  border-bottom: 0.42vh solid var(--color);
 }
 #journey :is(.postcard, .scene) {
-  width: 100%;
   display: block;
-  aspect-ratio: 2.5;
+  width: 100%;
+  aspect-ratio: 2.4;
+  object-fit: cover;
+  border-radius: calc(0.5 * var(--s));
 }
 #journey .destination:not(.visited) :is(.postcard, .scene) {
-  filter: saturate(0.67) brightness(0.84);
+  filter: saturate(0.5) brightness(0.9);
 }
+/* The stamp. */
 #journey i {
   position: absolute;
+  right: calc(0.6 * var(--s));
+  top: calc(0.6 * var(--s));
   display: grid;
   place-items: center;
-  right: 1vh;
-  top: 1vh;
-  transform: rotate(7deg);
-  width: 1.84em;
-  height: 1.84em;
-  border: 2px solid #fff9;
+  width: calc(4 * var(--s));
+  height: calc(4 * var(--s));
+  padding-top: 0.1em;
+  font: 900 calc(1.8 * var(--s)) / 1 var(--type);
+  color: var(--soft-ink);
+  background: rgba(255, 243, 220, 0.85);
+  border: calc(0.2 * var(--s)) dashed rgba(43, 23, 51, 0.35);
   border-radius: 50%;
-  background: #0b1a3ae8;
-  color: #fff;
-  font: 400 max(16px, 2.75vh)/1 var(--font);
-  box-shadow: 0 0.13em #0b1734;
+  transform: rotate(9deg);
 }
 #journey .visited i {
-  background: var(--lemon);
-  border-color: #fff6b4;
+  color: var(--cream);
+  background: var(--cranberry);
+  border: calc(0.2 * var(--s)) solid var(--cream);
 }
 #journey i svg {
   width: 70%;
 }
 #journey .destination div + div {
-  padding: 1.1vh 1.7vh 1.4vh;
+  padding: calc(0.7 * var(--s)) calc(0.6 * var(--s)) calc(0.3 * var(--s));
 }
 #journey .destination b {
-  color: var(--color);
-  text-transform: uppercase;
+  font: 900 calc(1.15 * var(--s)) / 1 var(--type);
+  color: var(--pine);
 }
 #journey .destination strong {
   display: block;
-  font: 400 max(18px, min(3vh, 2.55vw))/1.27 var(--font);
+  margin: 0.12em 0;
+  font: 900 calc(1.8 * var(--s)) / 1.05 var(--type);
 }
 #journey .destination span {
-  color: #b7d6fc;
-  font-size: max(14px, 1.98vh);
   gap: 0.45em;
   min-height: 1.56em;
+  font-size: calc(1.2 * var(--s));
+  color: var(--soft-ink);
 }
 #journey .destination .portrait {
-  width: 1.42em;
-  height: 1.42em;
+  width: 1.6em;
+  height: 1.6em;
 }
 #journey footer {
   justify-content: space-between;
   gap: 1em;
 }
-#keepsake {
-  font-size: max(14px, 2.36vh);
-}
-#journey .visited {
-  border-color: var(--color);
-}
 .trip-result {
-  margin: 1.7vh auto 0.7vh;
-  background: #123f57;
-  border: 2px solid #6ee2c1;
-  color: #c8ffef;
-  padding: 0.45em 0.78em;
-  font: 800 max(15px, 2.54vh)/1.1 Barlow;
-  border-radius: 0.72em;
   gap: 0.63em;
+  margin: calc(1.2 * var(--s)) auto calc(0.5 * var(--s));
+  padding: 0.55em 1em 0.45em;
+  font: 900 calc(1.6 * var(--s)) / 1.1 var(--type);
+  color: var(--cream);
+  background: var(--pine);
+  border-radius: var(--cut);
   animation: stamp 0.42s ease-out;
 }
 .trip-result small {
-  color: #ffdf63;
+  color: var(--gold);
 }
 .trip-result svg {
   width: 1.27em;
+  color: var(--pine);
+  background: var(--cream);
   border-radius: 50%;
-  background: #93f4cd;
 }
 @keyframes stamp {
   0% {
-    scale: 1.22;
+    scale: 1.5;
     opacity: 0;
   }
   75% {
@@ -191,32 +165,5 @@
   }
   100% {
     scale: 1;
-  }
-}
-body[data-phase='results'] .panel:has(.trip-result) {
-  width: min(92vw, 93vh);
-  padding: 2vh 4vh;
-}
-.panel:has(.trip-result) #options {
-  margin-top: 1.9vh;
-  gap: 1.1vh;
-}
-.panel:has(.trip-result) #options button {
-  padding-inline: 0.91em;
-}
-@media (max-width: 640px) {
-  #journey section {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  #trip {
-    bottom: 4%;
-  }
-  #journey .destination strong {
-    font-size: 16px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .trip-result {
-    animation: none;
   }
 }
