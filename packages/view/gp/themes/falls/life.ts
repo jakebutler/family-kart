@@ -8,6 +8,7 @@ import { lathe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
+import { barrel, dare } from './barrel'
 import { along, hauled, logLine } from './bridge'
 import { FALLS } from './falls'
 import { TRAM } from './gorge'
@@ -376,40 +377,6 @@ function swallows(far: boolean) {
 }
 const wing = new T.Color('#3a4c80')
 
-function barrel(far: boolean) {
-  const root = joint(null, 0, 0, 0)
-  const cask = joint(root, 0, 0, 0, (b) => {
-    lathe(
-      b,
-      (j) => (j === 1 || j === 3 ? '#54606f' : '#a56a3a'),
-      0,
-      -1.1,
-      0,
-      [
-        [0.8, 0],
-        [0.98, 0.4],
-        [1.02, 0.6],
-        [1.06, 1.3],
-        [1.04, 1.5],
-        [0.9, 2],
-      ],
-      far ? 7 : 12,
-    )
-    // A beaver with goggles, and no second thoughts.
-    b.lump('#7a4d2e', 0, 1.3, 0, 0.6, 0.62, 0.56, 4)
-    b.box('#c99a6a', 0, 1.2, -0.5, 0.5, 0.36, 0.3)
-    b.box('#ffffff', 0, 0.98, -0.62, 0.24, 0.24, 0.08)
-    b.box('#1d2333', 0, 1.5, -0.42, 0.98, 0.3, 0.3)
-    for (const e of [-1, 1])
-      b.box('#8fe0f0', e * 0.24, 1.5, -0.59, 0.36, 0.22, 0.04)
-  })
-  for (const e of [-1, 1])
-    joint(cask, e * 0.7, 0.9, 0, (b) =>
-      b.box('#7a4d2e', e * 0.3, 0.5, 0, 0.24, 1.1, 0.24, { z: -e * 0.4 }),
-    ).name = `arm${e}`
-  return root
-}
-
 /** Seconds from one jump of the beaver to the next. */
 export const DIVE = { lap: 8.5, slide: 1.8, drop: 1.9 }
 
@@ -637,9 +604,7 @@ export function* alive(stage: Stage, phone: boolean): Steps<Alive> {
           Math.sin(t * 4) * 0.16,
         )
         o.scale.setScalar(1.7)
-        o.children.forEach((arm, i) => {
-          arm.rotation.z = Math.sin(t * 13 + i * 2) * 0.35 * (i ? 1 : -1)
-        })
+        dare(o, t, drop, float)
       }
     },
   }

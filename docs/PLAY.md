@@ -42,7 +42,7 @@ Finish a Grand Prix course to earn a **Road trip** stamp. Collect one per locati
 1. Connect the Mac and TV by HDMI, open the launcher, then scan the room QR from each phone. Choose a driver and tap **Let’s go!** Once every phone is ready, the race starts by itself after a short countdown. A phone that joins in the meantime stops the clock until it is ready too. **Start now** on the Mac skips the wait. If the TV says **Press any key for sound**, press a key on the Mac once. To claim a favorite on home Wi-Fi, open **Garage**, choose a driver, and select **Join as** to show their own QR before connecting. The room QR assigns the next available seat. Keep each player in their seat during a cup.
 2. Try **Snow Circuit** on the TV. The cars accelerate and follow the road. Steer into a corner until the meter turns gold, then let go. You'll get a quick burst. Each kart has the same steering, weight and speed. A side scrape nudges both karts apart. Running into a slower driver costs a little speed. Leave space on the inside.
 3. Tap the course name on the Mac. Pick **Rosemary Row GP** and press **Done**. Everyone taps **Ready** again in the same room. Drive through the item boxes and tap **ITEM**. Try a race without hazards for younger players.
-4. Switch to **Balloon battle**. Keep moving, collect presents, line up a rival, and use the item. The game follows the action for anyone whose balloons have all popped.
+4. Switch to **Balloon battle** and choose an arena, or **Surprise me**. The controls are those of a Grand Prix. Drive through a **?** box, line up a rival and tap **ITEM**. Whoever runs out of balloons follows the others from changing cameras and can still drop peels in front of them.
 5. Play a **Grand Prix Cup** when everyone knows the controls. The Country Cup and the Coast Cup have three races each.
 
 ## Controls and cameras
@@ -50,7 +50,7 @@ Finish a Grand Prix course to earn a **Road trip** stamp. Collect one per locati
 | Control     | Action                                                                                                                                                                                                                                                               |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Left, right | Hold a side to steer or slide across the center with one thumb. Ease toward center to soften the turn. Use **Swap sides** in the phone’s **Settings** to put steering on the other side. Karts accelerate automatically.                                             |
-| Brake       | Slow down, cancel an active racing boost, or tighten an arena turn.                                                                                                                                                                                                  |
+| Brake       | Slow down or cancel an active boost. Out of balloons, it moves on to the next driver.                                                                                                                                                                                |
 | Item        | Use a held item. A fresh press is required after picking up a gift.                                                                                                                                                                                                  |
 | Test drive  | Try any driver in Garage before connecting phones. Test drive starts with your driver’s camera on the split-screen setting. Press S during a keyboard race to toggle between one and four. Use ← and → to steer, Space to brake, X to use an item, Escape to return. |
 | P           | Pause from the host. Keep the tab in front. Returning drivers must ready up before the restart.                                                                                                                                                                      |
@@ -71,7 +71,23 @@ After each race the TV shows the points and the new standings, then the next cou
 
 **Time trial.** One driver against the clock for three laps, with a mushroom for every lap. There are no item boxes and no rivals. A see-through ghost shows the run to beat: the staff ghost at first, and your family's best run after that. It never touches you. The time by the clock tells you how far ahead or behind you are at each checkpoint. Medals depend on the staff time, and each course and level keeps its own best lap, best run and ghost. When a course changes, its old records go away. Clear site data to remove all records, which also removes Studio edits and cups.
 
-**Balloon battle.** Each driver starts with three balloons in a closed arena. Follow the aim marker and tap to launch a Bubble. The shot leads a moving rival slightly, then flies straight. Cover blocks it and two colliding bubbles burst. A Ribbon leaves a trap that arms after a short delay. A Shield blocks a hit. Pop opponents' balloons with items. A recently hit kart has a brief grace period. Last driver with balloons wins. At two minutes most balloons wins. Tied leaders or simultaneous final eliminations can share a win.
+**Balloon battle.** Three balloons each, and the last driver with a balloon wins. It takes about two minutes. The phone, the keyboard and the steering are those of a Grand Prix.
+
+- **Pop** a balloon with a Bouncer (it comes off the walls), a Seeker, a peel, the Horn, a Star, or by landing on somebody. A **Mushroom** is for ramming, and the ram steals the balloon for you. A Bubble takes one hit. Hold **ITEM** to keep a shell or a peel behind you as a shield. After a hit nobody can touch you for a moment.
+- **Down to one balloon?** You get a Mushroom if your hands are empty, and every pop wins a balloon back.
+- A **red target** hangs over whoever popped you last, and that driver always shows on your radar until you have paid it back.
+- **Out of balloons?** Your picture follows the others from changing cameras. Tap **ITEM** (X) to drop a peel in front of the driver you watch. It makes them slip, but costs no balloon. Tap **BRAKE** (the down arrow) for the next driver.
+- After a minute and a half the arena closes in or goes dark, and a minute later most balloons win.
+
+| Arena           | Look for                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Balloon Park    | Small and quick, with ramps, bridges and springs. There is nowhere to hide                                                                                                                                               |
+| Jojo’s Box Fort | A cardboard maze on two floors, with blind corners, cat flaps and tunnels. Some walls move every 25 seconds. The radar only shows the others now and then. Jojo, a very large cat, sleeps in the middle. Do not wake her |
+| The Mantelpiece | Four snow globes. The only ways from one to the next are portals, and you can look and shoot through them. A globe that is shaken lets everyone float. At the end the lights go out, one globe after another             |
+
+Empty seats go to computer drivers. On **Family** they aim badly and let children get away. On **Standard** they swerve and use shields now and then. On **Expert** they dodge, hide behind shields and seldom miss.
+
+After a Grand Prix race, too, the pane of whoever has finished follows those who still race.
 
 ## The family tour
 

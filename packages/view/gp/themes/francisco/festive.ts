@@ -4,18 +4,19 @@ import { type Bag, hash, KIND } from '../../mesh'
 import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { stringLights } from '../../town'
-import { BRIDGE, BRIDGE_HALF, bridgeSite } from './bridge'
+import { TOWERS, TOP } from './bridge'
+import { onBridge } from './coast'
 import { tower } from './draw'
 import { NEON } from './letters'
 import { CAT } from './mall'
-import { CREAM, GOLD, LANTERN, PAPER, RED } from './palette'
-import { atRing, DOORS, GATES } from './storeys'
+import { GOLD, LANTERN, PAPER, RED } from './palette'
+import { DOORS, GATES } from './storeys'
 
 const BULBS = ['#ff4a3a', '#ffc83a', '#4fe08a', '#4ab8ff', '#ff7ad0']
 const FIR = '#2f7f4a'
 const {
+  lap: LAP,
   spiral: [FOOT, CROWN],
-  bowl: [BOWL0, BOWL1],
 } = JAPANTOWN
 
 /** A ring of fir with berries and a bow. It faces +z. */
@@ -169,12 +170,12 @@ function riceMan(b: Bag, far: boolean) {
 
 export function* festive(stage: Stage) {
   // The tree stands where the plaza ends, beside the way to the tower.
-  const p = stage.sample(80)
-  const tree = stage.site(80, -23, p.y + 0.15)
+  const p = stage.sample(70)
+  const tree = stage.site(68, -24, p.y + 0.15)
   stage.stand(tree, lanternTree)
   stage.lamp(tree, '#ffb45a', 19, 1.7, 6)
-  stage.close(stage.site(70, -14.2, p.y + 0.15), (b) => riceMan(b, false))
-  stage.close(stage.site(1332, 15.5, p.y), (b) => riceMan(b, false))
+  stage.close(stage.site(58, -14.2, p.y + 0.15), (b) => riceMan(b, false))
+  stage.close(stage.site(LAP - 8, 15.5, p.y), (b) => riceMan(b, false))
 
   yield 'tree'
   // A garland and a wreath on the great gate.
@@ -218,7 +219,7 @@ export function* festive(stage: Stage) {
   ) {
     for (let s = s0; s < s1; s += 8) {
       yield 'lights'
-      if (Math.abs(s - 274) < 12 || Math.abs(s - 334) < 12) continue
+      if (Math.abs(s - 291) < 12 || Math.abs(s - 347) < 12) continue
       const q0 = stage.sample(s)
       const q1 = stage.sample(Math.min(s1, s + 8))
       const point = (q: typeof q0) => {
@@ -240,17 +241,16 @@ export function* festive(stage: Stage) {
       }
     }
   }
-  yield* line(206, 330, 1, 5.3, 6.8)
-  yield* line(214, 330, -1, 5.3, 6.8)
-  yield* line(342, 390, 1, 5.3, 6.8)
-  yield* line(408, 500, 1, 7.1, 6.8)
-  yield* line(102, 180, 1, 1.8, 7.4)
+  yield* line(236, 404, 1, 5.3, 6.8)
+  yield* line(236, 404, -1, 5.3, 6.8)
+  yield* line(416, 460, 1, 7.1, 6.8)
+  yield* line(88, 160, 1, 1.8, 7.4)
 
   // One long string of bulbs winds up the pagoda to a star on the spire.
   for (let s = FOOT + 4; s < CROWN + 14; s += 3) {
     yield 'lights'
     const q = stage.sample(s)
-    const lat = reach(q, 1) + 0.9
+    const lat = -reach(q, -1) - 0.9
     stage.plot.at(q.s).forEach((b, level) => {
       if (level && s % 2) return
       b.glow = 1
@@ -286,25 +286,24 @@ export function* festive(stage: Stage) {
       wreath(b, far, 0, high - 1.6, 0.8, 0.8)
     })
   for (const s of DOORS) {
-    garland(s, 7.2, 8.9, 0)
+    garland(s, 7.2, 6.2, 0)
     yield 'garlands'
   }
   for (const s of GATES) {
-    garland(s, 7.6, 7.4)
+    garland(s, 7.4, 7.2, 0)
     yield 'garlands'
   }
   // And a wreath on every other pillar, above the crests.
   for (let s = FOOT + 8; s < CROWN - 14; s += 16) {
     yield 'wreaths'
-    if (atRing(s)) continue
     const q = stage.sample(s)
-    stage.close(stage.site(s, -reach(q, -1), q.y), (b) =>
-      wreath(b, false, 0.1, 7.45, 0.3, 1),
+    stage.close(stage.site(s, reach(q, 1), q.y), (b) =>
+      wreath(b, false, 0.1, 6.6, 0.3, 1),
     )
   }
   const c = tower(stage)
   stage.stand(
-    { ...stage.onRoad(700), x: c.x, y: 109, z: c.z, yaw: 0.6 },
+    { ...stage.onRoad(700), x: c.x, y: 120, z: c.z, yaw: 0.6 },
     (b) => {
       b.glow = 1
       star(b, 0, 0, 0, 5)
@@ -312,57 +311,19 @@ export function* festive(stage: Stage) {
     },
   )
 
-  // Wreaths and coloured cables on the bridge.
+  // A wreath as wide as a house hangs high on either side of each tower.
   yield 'star'
-  const span = { ...bridgeSite(stage), y: 0 }
-  stage.stand(span, (b, far) => {
-    for (const z of [-7.4, 7.4]) {
-      const path = hang(
-        [-BRIDGE_HALF, BRIDGE.top, z],
-        [BRIDGE_HALF, BRIDGE.top, z],
-        BRIDGE.top - 17,
-        far ? 10 : 30,
-      )
-      b.glow = 1
-      path.forEach(([x, y], i) =>
-        b.box(BULBS[i % 5], x, y + 0.7, z, 0.8, 0.8, 0.8),
-      )
-      b.glow = 0
-    }
-    for (const x of [-BRIDGE_HALF, BRIDGE_HALF]) {
-      const from = b.pos.length
-      wreath(b, far, 0, BRIDGE.top - 5, 2, 4)
-      b.rework(from, (v) => v.set(x + v.z, v.y, -v.x))
-    }
-  })
-
-  // White stripes turn the chopsticks into candy canes.
-  yield 'bridge'
-  const bowl = stage.onRoad((BOWL0 + BOWL1) / 2)
-  stage.close(bowl, (b) => {
-    for (const x of [-0.6, 0.9])
-      for (let i = 0; i < 8; i++) {
-        const u = 0.18 + i * 0.09
-        const v = u + 0.04
-        b.tube(
-          CREAM,
-          x - 1.6 + 3.4 * u,
-          2 + 10.4 * u,
-          -1 + 3 * u,
-          0.27 + u * 0.12,
-          x - 1.6 + 3.4 * v,
-          2 + 10.4 * v,
-          -1 + 3 * v,
-          0.27 + v * 0.12,
-          7,
-          false,
-        )
-      }
-  })
+  for (const s of TOWERS)
+    for (const side of [-1, 1])
+      stage.stand(onBridge(stage, s + side * 3.4, 0, TOP - 9), (b, far) => {
+        const from = b.pos.length
+        wreath(b, far, 0, 0, 0, 3.6)
+        if (side > 0) b.rework(from, (v) => v.set(-v.x, v.y, -v.z))
+      })
   // Presents under the lantern wall and round the tree.
   for (let i = 0; i < 9; i++) {
     yield 'market'
-    const g = stage.site(76 + hash(i) * 9, -18 - hash(i * 3) * 9, p.y + 0.15)
+    const g = stage.site(64 + hash(i) * 9, -19 - hash(i * 3) * 9, p.y + 0.15)
     stage.close(g, (b) => {
       const w = 0.8 + hash(i * 5) * 0.8
       b.kind = KIND.gloss
@@ -373,7 +334,7 @@ export function* festive(stage: Stage) {
     })
   }
   stage.over(
-    1300,
+    LAP - 20,
     'MERRY CHRISTMAS! メリークリスマス',
     NEON.red,
     8.6,

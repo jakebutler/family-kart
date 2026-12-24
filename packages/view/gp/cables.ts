@@ -1,5 +1,6 @@
 // Cables to grind along. A theme paints them through `Theme.cables`, or draws
 // them all by itself. See "New ways to move" in docs/plans/COURSE-KIT.md.
+import * as T from 'three'
 import { lineAt } from '../../gp/rides/rail'
 import type { GpLine, GpRail, GpSnag } from '../../gp/rides/types'
 import { blankFrame, frameOf, sampleAt } from '../../gp/track'
@@ -172,30 +173,99 @@ function posts(
     }
 }
 
-/** Where a cable breaks off: a ball on its end, and bands before it. */
+const STOP = '#ff3b30'
+const GO = '#3fd873'
+const STEEL = '#9aa3b2'
+
+/**
+ * Where a cable is broken: a steel sleeve with a band and a lamp in the colour
+ * of the signal, and the strands of the cable, frayed. It lies along z, whole
+ * towards +z and broken towards -z.
+ */
+function fray(b: Bag, hue: string, r: number, seed: number, far: boolean) {
+  const sleeve = r * 1.32
+  b.kind = KIND.metal
+  b.tube(STEEL, 0, 0, 0.62, sleeve, 0, 0, 0, sleeve, 12)
+  if (!far) {
+    b.tube(STEEL, 0, 0, 0.7, r * 1.02, 0, 0, 0.62, sleeve, 12, false)
+    b.tube(STEEL, 0, 0, 0, sleeve, 0, 0, -0.07, r * 0.86, 12)
+    for (let i = 0; i < 8; i++) {
+      // One goes on in the middle, seven curl out around it, no two alike.
+      const odd = Math.sin(seed * 7.3 + i * 12.9)
+      const turn = ((i + 0.25 * odd) / 7) * Math.PI * 2
+      const out = i === 7 ? 0.12 : 1
+      const long = 0.52 + 0.16 * odd
+      const at = (t: number) => {
+        const w = r * 0.5 * out + long * 0.5 * out * t * t
+        const spin = turn + 0.55 * t
+        return [
+          Math.cos(spin) * w,
+          Math.sin(spin) * w - 0.05 * t * t,
+          -0.05 - long * (t - 0.42 * out * t * t * t),
+        ] as const
+      }
+      const thin = (t: number) => r * (0.17 - 0.1 * t)
+      for (let k = 0; k < 5; k++) {
+        const p = at(k / 5)
+        const q = at((k + 1) / 5)
+        b.tube(STEEL, ...p, thin(k / 5), ...q, thin((k + 1) / 5), 5, k === 4)
+      }
+    }
+  }
+  b.kind = KIND.plain
+  b.glow = 0.7
+  b.tube(hue, 0, 0, 0.42, sleeve * 1.08, 0, 0, 0.2, sleeve * 1.08, 12)
+  b.glow = 1
+  b.geo(
+    new T.SphereGeometry(far ? 0.13 : 0.085, 12, 8),
+    hue,
+    new T.Matrix4().makeTranslation(0, sleeve + 0.13, 0.31),
+  )
+  b.glow = 0
+  if (far) return
+  b.kind = KIND.metal
+  b.tube(STEEL, 0, sleeve, 0.31, 0.06, 0, sleeve + 0.07, 0.31, 0.05, 8)
+  b.kind = KIND.plain
+}
+
+/** The broken ends of a cable, and bands of paint before it stops. */
 function ends(
   { track, plot }: Stage,
   ride: GpRail,
   line: GpLine,
+  n: number,
+  side: number,
   thick: number,
   sink: number,
 ) {
-  const mark = (s: number, size: number, hue: string) => {
-    const f = onLine(track, line, s, 0, sink)
-    plot.both(s, (b) => {
-      b.kind = KIND.plain
-      b.glow = 0.6
-      b.lump(hue, f.x, f.y, f.z, size, size, size, 1, 1)
-      b.glow = 0
+  const put = (
+    s: number,
+    /** 1 where the whole cable lies behind the kart, -1 where it is ahead. */
+    dir: number,
+    draw: (b: Bag, far: boolean) => void,
+  ) => {
+    const f = onLine(track, line, s, side, sink)
+    const yaw = Math.atan2(f.fx * dir, -f.fz * dir)
+    plot.at(s).forEach((b, level) => {
+      b.place(f.x, f.y, f.z, yaw, 1, Math.asin(f.fy * dir))
+      draw(b, level === 1)
+      b.home()
     })
   }
   const start = ride.s0 + (ride.fly ?? 0)
   for (const [s0, s1] of pieces(line, start)) {
-    if (s0 > start + 2) mark(s0, thick * 1.9, '#3fd873')
+    if (s0 > start + 2)
+      put(s0, -1, (b, far) => fray(b, GO, thick, n + s0 + side, far))
     if (s1 > ride.s1 - 2) continue
-    mark(s1, thick * 2.2, '#ff3b30')
+    put(s1, 1, (b, far) => fray(b, STOP, thick, n + s1 + side, far))
     for (let k = 1; k <= 3; k++)
-      mark(s1 - k * 1.8, thick * 1.45, STRIPES[k % 2])
+      put(s1 - k * 1.8, 1, (b) => {
+        b.kind = KIND.plain
+        b.glow = 0.4
+        const r = thick * 1.12
+        b.tube(STRIPES[k % 2], 0, 0, 0.3, r, 0, 0, -0.3, r, 12)
+        b.glow = 0
+      })
   }
 }
 
@@ -212,13 +282,13 @@ export function drawCables(stage: Stage, ride: GpRail, look: CableLook) {
   const start = ride.s0 + (ride.fly ?? 0)
   ride.lines.forEach((line, n) => {
     if (bound(line)) return
-    if (look.twin)
-      for (const e of [-0.5, 0.5])
-        cable(stage, line, n, look, e * look.twin, thick, sink, start)
-    else cable(stage, line, n, look, 0, thick, sink, start)
+    const { twin } = look
+    for (const side of twin ? [-0.5 * twin, 0.5 * twin] : [0]) {
+      cable(stage, line, n, look, side, thick, sink, start)
+      ends(stage, ride, line, n, side, thick, sink)
+    }
     if (look.posts !== null)
       posts(stage, line, look.posts ?? USUAL.posts!, sink, start)
-    ends(stage, ride, line, thick, sink)
   })
   for (const g of ride.snags ?? []) {
     if (bound(g) || bound(ride.lines[g.line])) continue

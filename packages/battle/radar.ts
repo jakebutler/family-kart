@@ -1,5 +1,5 @@
 import { arenaOf } from './session'
-import { placeSliders, spaceOf } from './space'
+import { nearestRoom, placeSliders, spaceOf } from './space'
 import type { ArenaDef, ArenaKey, Block } from './types'
 
 /** What a radar has to know. Small enough to send to a phone often. */
@@ -14,6 +14,10 @@ export type RadarView = {
   ring: number
   /** Globes that are dark or about to be. */
   dark: number[]
+  /** Whom each seat has to pay back, or -1. */
+  foes?: number[]
+  /** The item box that the spare balloon hangs over. */
+  spare?: number
 }
 
 /** Metres from the middle of the picture to its rim. */
@@ -183,6 +187,9 @@ export class Radar {
         if (k[4] > 0) this.seen.set(k[0], { x: k[1], z: k[2], room: k[5] })
     }
     const age = every ? (v.tick % every) / every : 0
+    // Whoever is to be paid back shows all the time.
+    const foe = v.karts.find((k) => k[0] === v.foes?.[seat] && k[4] > 0)
+    if (foe) this.seen.set(foe[0], { x: foe[1], z: foe[2], room: foe[5] })
     const dot = (px: number, pz: number, r: number, color: string) => {
       c.beginPath()
       c.arc(px, pz, r / scale, 0, 7)
@@ -195,7 +202,8 @@ export class Radar {
     const big = size / 22
     for (const [s, k] of this.seen) {
       if (s === seat) continue
-      c.globalAlpha = 1 - age * 0.72
+      const mark = s === foe?.[0]
+      c.globalAlpha = mark ? 1 : 1 - age * 0.72
       if (every && age < 0.35) {
         c.beginPath()
         c.arc(k.x, k.z, ((age / 0.35) * size) / 9 / scale, 0, 7)
@@ -209,7 +217,15 @@ export class Radar {
         const most = REACH[def.key] * 0.93
         const q = d > most ? most / d : 1
         const r = d > most ? big * 0.7 : big
-        dot(x + (k.x - x) * q, z + (k.z - z) * q, r, colors[s])
+        const [px, pz] = [x + (k.x - x) * q, z + (k.z - z) * q]
+        dot(px, pz, r, colors[s])
+        if (mark) {
+          c.beginPath()
+          c.arc(px, pz, (big * 1.75) / scale, 0, 7)
+          c.lineWidth = big / 2.6 / scale
+          c.strokeStyle = '#ff3b4e'
+          c.stroke()
+        }
       } else {
         // In another globe: at the door that leads there.
         const i = def.portals.findIndex(
@@ -226,6 +242,34 @@ export class Radar {
       }
     }
     c.globalAlpha = 1
+    // The spare balloon, or the door that leads to it.
+    const prize = v.spare === undefined ? undefined : def.boxes[v.spare]
+    if (prize) {
+      const home = nearestRoom(def, prize.x, prize.z)
+      const door = def.portals.find(
+        (p) => p.room === at && def.portals[p.to].room === home,
+      )
+      const to = home === at ? prize : (door ?? prize)
+      const d = Math.hypot(to.x - x, to.z - z)
+      const most = REACH[def.key] * 0.86
+      const q = d > most ? most / d : 1
+      const r = (big * (1.15 + 0.25 * Math.sin(v.tick / 6))) / scale
+      c.save()
+      c.translate(x + (to.x - x) * q, z + (to.z - z) * q)
+      c.rotate(yaw)
+      c.beginPath()
+      c.moveTo(0, r * 1.7)
+      c.lineTo(r * 0.5, r * 0.8)
+      c.lineTo(-r * 0.5, r * 0.8)
+      c.closePath()
+      c.ellipse(0, 0, r * 0.88, r, 0, 0, 7)
+      c.fillStyle = '#ffd21f'
+      c.fill()
+      c.lineWidth = 2 / scale
+      c.strokeStyle = '#fff'
+      c.stroke()
+      c.restore()
+    }
     c.restore()
     // Oneself, always looking up.
     c.save()

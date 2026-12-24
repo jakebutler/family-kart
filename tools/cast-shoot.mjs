@@ -64,6 +64,19 @@ try {
     writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'))
     files.push(file)
   }
+  // --gala 70/0/80/60:9:hero,...  these four at the end of a cup, first to last
+  const gala = flag('gala', '')
+  if (gala) looks.length = 0
+  for (const one of gala ? gala.split(',') : []) {
+    const [who, t = 9, shot = 'prize'] = one.split(':')
+    const url = await page.evaluate(
+      (a) => window.castLab.gala(...a),
+      [who.split('/').map(Number), +t, shot, w, h],
+    )
+    const file = join(dir, `${files.length}.png`)
+    writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'))
+    files.push(file)
+  }
   const props = flag('props', '')
   const shelf = flag('items', '')
   if (props || shelf) looks.length = 0

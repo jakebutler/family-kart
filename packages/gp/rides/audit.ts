@@ -179,6 +179,8 @@ function checkRail(track: GpTrack, r: GpRail, all: Report) {
   const start = r.s0 + (r.fly ?? 0)
   for (let lap = 1; lap <= track.laps; lap++) {
     const open = r.lines.map((l) => onLap(l, lap))
+    // Beside a road, cables may keep a whole lap to themselves.
+    if (r.board === 'air' && !open.includes(true)) continue
     for (let s = start + 1; s < r.s1 - 1; s += 2) {
       const out = r.lines.map((l) => lineAt(l, s))
       const on = out.map((l, i) => open[i] && l.on)

@@ -87,6 +87,8 @@ for (const job of jobs) {
       )
       await snap(`play-${String(s).padStart(3, '0')}`)
     }
+  else if (kind === 'jump')
+    await page.evaluate((s) => window.battle.jump(s), Number(a))
   else if (kind === 'until')
     for (const more of b.split(',').map(Number)) {
       const e = await page.evaluate(

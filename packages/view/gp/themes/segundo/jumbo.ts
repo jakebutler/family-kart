@@ -1,12 +1,11 @@
-// The jumbo at Gate 7, big enough to race through: in at the tail, down the
-// aisle or up the stairs, and out of the open nose.
+// The jumbo at Gate 7, big enough to race through: in where its tail swings
+// open, down either aisle, and out of the nose.
 import { SEGUNDO } from '../../../../gp/courses/segundo'
 import { type Bag, hash, ink, KIND } from '../../mesh'
-import { lathe } from '../../shapes'
+import { person } from '../../people'
+import { ball, lathe, pipe } from '../../shapes'
 import type { Site, Stage } from '../../stage'
-import { blockText } from './movers'
 import {
-  across,
   type Along,
   between,
   C,
@@ -17,18 +16,21 @@ import {
   type Ring,
   wing,
 } from './draw'
+import { FIELD } from './ground'
+import { luggage } from './luggage'
+import { letters } from './letters'
 
-const { tail: TAIL, stairs: STAIRS, nose: NOSE, runway: RUNWAY } = SEGUNDO
-/** Height of the upper deck above the aisle. */
-const UPPER = 4.4
+const [TAIL, NOSE] = SEGUNDO.cabin
+const LONG = NOSE - TAIL
+const TAU = Math.PI * 2
 
-/** The plane is straight although the road into it bends. */
-export function hangarLine(stage: Stage) {
-  const p = between(stage, 420)
+/** The plane is straight and level, whatever the road under it does. */
+export function cabinLine(stage: Stage) {
+  const p = between(stage, TAIL + 30)
   const line = (s: number): Along => ({
-    x: p.x + p.tx * (s - 420),
-    y: 25,
-    z: p.z + p.tz * (s - 420),
+    x: p.x + p.tx * (s - TAIL - 30),
+    y: p.y,
+    z: p.z + p.tz * (s - TAIL - 30),
     nx: p.nx,
     nz: p.nz,
   })
@@ -47,232 +49,290 @@ export function hangarLine(stage: Stage) {
   return { line, seat }
 }
 
-const OUT: readonly Corner[] = [
-  [0, -4.4],
-  [-8, -4.2],
-  [-12, -2.2],
-  [-13.3, 0.4],
-  [-13.5, 2.1],
-  [-13.4, 4.4],
-  [-12.8, 6.7],
-  [-11.1, 9.3],
-  [-8, 11.2],
-  [-4, 12.1],
-  [0, 12.4],
+/** The fuselage in section: a round tube, a little higher than wide. */
+const MID = 3.6
+const tubeAt = (r: number, a: number, k = 1): Corner => [
+  -Math.cos(a) * r,
+  MID + Math.sin(a) * r * 0.86 * k,
 ]
-const IN: readonly Corner[] = [
-  [-12.9, -0.1],
-  [-13.1, 2.1],
-  [-13, 4.4],
-  [-12.3, 6.7],
-  [-10.7, 9],
-  [-7.8, 10.7],
-  [-4, 11.6],
-  [0, 11.9],
-]
-const mirror = (list: readonly Corner[]) => [
-  ...list,
-  ...list
-    .slice(0, -1)
-    .reverse()
-    .map(([lat, up]) => [-lat, up] as const),
-]
-
-const RIND = mirror(OUT)
-const LINING = [...mirror(IN)].reverse()
+/** Angles from the keel on the left over the crown to the keel on the right. */
+const OUTER = 14.2
+const INNER = 13.7
+const STEPS = 40
+const rind: Corner[] = Array.from({ length: STEPS + 1 }, (_, i) =>
+  tubeAt(OUTER, -Math.PI / 2 + (i / STEPS) * TAU),
+)
+/** Where the floor meets the wall, inside. */
+const SILL = Math.asin((0.1 - MID) / (INNER * 0.86))
+const ROWS = 26
+const lining: Corner[] = Array.from({ length: ROWS + 1 }, (_, i) =>
+  tubeAt(INNER, SILL + (i / ROWS) * (Math.PI - 2 * SILL)),
+)
+/** Windows lie at this height above the floor. */
+const PANE = 2.7
+const paneAngle = (r: number, up: number) => Math.asin((up - MID) / (r * 0.86))
 
 function* skin(stage: Stage) {
-  const { line } = hangarLine(stage)
-  const n = OUT.length - 1
-  // Bands of the livery, from the keel up to the crown.
-  const bands = [
-    '#a9b4bd',
-    '#b6c0c8',
-    C.orange,
-    C.orange,
-    C.white,
-    C.teal,
-    C.white,
-    C.white,
-    C.white,
-    C.white,
-  ]
-  const pane = (row: number, k: number) => row === 4 && k % 2 === 1
-  loft(
-    stage,
-    TAIL + 2,
-    NOSE,
-    2,
-    RIND,
-    (i, k) => {
-      const row = i < n ? i : n * 2 - 1 - i
-      if (pane(row, k)) return null
-      return { color: bands[row], shade: 0.8 + row * 0.022, kind: KIND.gloss }
-    },
-    { along: line, far: false },
-  )
-  loft(
-    stage,
-    TAIL + 2,
-    NOSE,
-    4,
-    RIND,
-    (i) => {
-      const row = i < n ? i : n * 2 - 1 - i
-      return { color: row === 4 ? '#4b6a86' : bands[row] }
-    },
-    { along: line, near: false },
-  )
-  const m = IN.length - 1
-  const walls = [
-    '#ff9a5c',
-    '#ffd2a0',
-    '#ffc163',
-    '#ffeccd',
-    '#fff3dc',
-    '#fff3dc',
-    '#fffaf0',
-  ]
+  const { line, seat } = cabinLine(stage)
+  const band = (i: number) => {
+    const up = Math.min(rind[i][1], rind[i + 1][1])
+    if (up < -4.5) return '#a9b4bd'
+    if (up < -1.6) return '#c3ccd3'
+    if (up < 0.6) return C.orange
+    if (up < 1.4) return C.yellow
+    if (up < 4.2) return C.white
+    if (up < 4.9) return C.teal
+    return C.white
+  }
+  const open = (up0: number, up1: number) =>
+    Math.max(up0, up1) > PANE - 1 && Math.min(up0, up1) < PANE + 1
   loft(
     stage,
     TAIL,
     NOSE,
     2,
-    LINING,
-    (i, k) => {
-      const row = i < m ? i : m * 2 - 1 - i
-      if (row === 1 && k % 2 === 0) return null
-      const rib = k % 8 === 7
-      if (row === 6) return { color: '#fff3d0', glow: rib ? 0.2 : 0.75 }
-      if (rib) return { color: '#ff9d5c', glow: 0.42, kind: KIND.room }
-      return { color: walls[row], glow: 0.42, kind: KIND.room }
-    },
+    rind,
+    (i, k) =>
+      // Every other bay has a window.
+      open(rind[i][1], rind[i + 1][1]) && k % 2 === 1
+        ? null
+        : {
+            color: band(i),
+            kind: KIND.gloss,
+            shade: 0.86 + 0.14 * Math.min(1, Math.max(0, rind[i][1] / 14)),
+          },
     { along: line, far: false },
   )
   loft(
     stage,
     TAIL,
     NOSE,
-    4,
-    LINING,
-    (i) => {
-      const row = i < m ? i : m * 2 - 1 - i
-      return {
-        color: row === 1 ? '#bfe3ee' : walls[row],
-        glow: row === 6 ? 0.75 : row === 1 ? 0.5 : 0.42,
-        kind: row === 6 ? KIND.plain : KIND.room,
-      }
-    },
+    8,
+    rind.filter((_, i) => i % 4 === 0),
+    (i, _k) => ({ color: band(i * 4), kind: KIND.gloss }),
     { along: line, near: false },
   )
-  // Frames between the windows, and the floor beside the aisle.
+  yield 'skin'
+  const wall = (i: number) => {
+    const up = Math.min(lining[i][1], lining[i + 1][1])
+    if (up < 0.9) return { color: '#b8562e', glow: 0.1 }
+    if (up < 1.3) return { color: C.yellow, glow: 0.3 }
+    if (up < 4.6) return { color: '#fbeed6', glow: 0.2 }
+    if (up < 8.6) return { color: '#ffe0b4', glow: 0.22 }
+    if (up < 13) return { color: '#fff3dc', glow: 0.24 }
+    // A band of light that runs along the ceiling.
+    return { color: '#fff6df', glow: 0.8 }
+  }
+  const inside = [...lining].reverse()
+  loft(
+    stage,
+    TAIL,
+    NOSE,
+    2,
+    inside,
+    (i, k) =>
+      open(inside[i][1], inside[i + 1][1]) && k % 2 === 1
+        ? null
+        : { ...wall(ROWS - 1 - i), kind: KIND.room },
+    { along: line, far: false },
+  )
+  loft(
+    stage,
+    TAIL,
+    NOSE,
+    8,
+    inside.filter((_, i) => i % 2 === 0),
+    (i) => ({ ...wall(ROWS - 2 - i * 2), kind: KIND.room }),
+    { along: line, near: false },
+  )
+  yield 'lining'
   for (const side of [-1, 1]) {
     const flip = (list: readonly Corner[]) =>
       side < 0 ? list : [...list].reverse().map(([a, b]) => [-a, b] as const)
+    // The floor beside the aisle, with a strip of lamps to steer by.
     loft(
       stage,
       TAIL,
       NOSE,
       4,
       flip([
-        [-13, 0.12],
-        [-9.5, 0.12],
-        [-9.38, -0.02],
+        [-13.4, 0.12],
+        [-10.3, 0.12],
+        [-10.1, 0.02],
       ]),
-      (i, k) => ({
-        color: (side < 0 ? i === 0 : i === 1)
-          ? k % 2
-            ? '#6b2a39'
-            : '#752f3e'
-          : C.yellow,
-        glow: (side < 0 ? i === 1 : i === 0) ? 0.9 : 0,
-      }),
+      (i, k) =>
+        (side < 0 ? i === 0 : i === 1)
+          ? { color: k % 2 ? '#6b2a39' : '#752f3e', kind: KIND.carpet }
+          : { color: C.yellow, glow: 0.9 },
       { along: line },
     )
-    // Lockers for hand luggage.
-    yield 'outer skin'
+    // Lockers with round corners and a door for every row.
     loft(
       stage,
-      TAIL + 6,
-      NOSE - 6,
-      4,
+      TAIL + 4,
+      NOSE - 4,
+      2,
       flip([
-        [-12.6, 5.2],
-        [-10.4, 5.4],
-        [-9.9, 6.2],
-        [-10.4, 7.6],
-        [-11.6, 8],
-      ]).map(([a, b]) => [a, b] as const),
+        [-13.1, 6.4],
+        [-11.4, 6.3],
+        [-10.2, 6.6],
+        [-9.7, 7.2],
+        [-9.6, 8],
+        [-10, 8.8],
+        [-10.8, 9.4],
+        [-12, 9.6],
+      ]),
       (i, k) => {
-        const row = side < 0 ? i : 3 - i
+        const row = side < 0 ? i : 6 - i
+        if (row === 0) return { color: '#fff3d0', glow: 0.75 }
+        if (row === 1) return { color: '#e6dcc6', kind: KIND.gloss }
         return {
-          color:
-            row === 0
-              ? '#fff3d0'
-              : row === 2
-                ? k % 3 === 0
-                  ? '#f2e6cd'
-                  : '#fbf5e8'
-                : C.teal,
-          glow: row === 0 ? 0.8 : 0.16,
+          color: row === 2 ? C.teal : k % 3 === 0 ? '#ddd3bd' : '#fbf5e8',
+          kind: KIND.gloss,
+          glow: 0.08,
         }
       },
-      { along: line, far: false },
+      { along: line },
     )
+    // Frames round the windows, with a blind here and there.
+    for (let k = 1; k * 2 < LONG; k += 2) {
+      const s = TAIL + k * 2 + 1
+      stage.stand(seat(s, 0), (b, far) => {
+        if (far) return
+        const a = paneAngle(INNER, PANE)
+        const x = side * Math.cos(a) * INNER
+        const oval = (r: number, h: number, dx: number) =>
+          Array.from({ length: 21 }, (_, i) => {
+            const t = (i / 20) * TAU
+            const c = Math.cos(t)
+            const n = Math.sin(t)
+            const q = 1 / (Math.abs(c) ** 4 + Math.abs(n) ** 4) ** 0.25
+            const up = PANE + n * q * h
+            const dy = paneAngle(INNER, up)
+            return [side * (Math.cos(dy) * INNER + dx), up, c * q * r] as const
+          })
+        b.kind = KIND.gloss
+        pipe(b, '#e6dcc6', oval(0.98, 1.05, -0.04), 0.13, 8)
+        pipe(b, '#c4ced6', oval(0.98, 1.05, 0.52), 0.14, 8)
+        b.kind = KIND.plain
+        if (hash(k * 3.7 + side) > 0.72)
+          b.box('#f2e6cd', x + side * 0.1, PANE + 0.55, 0, 0.08, 1.1, 1.9)
+      })
+    }
+    yield 'windows'
   }
 }
 
-/** The tail hangs like the peak of a cap over the end of the ramp. */
-function hood(stage: Stage) {
-  const { line } = hangarLine(stage)
-  const at = (s: number, inset: number): Corner[] => {
-    const t = Math.min(1, Math.max(0, (TAIL + 4 - s) / 50))
-    const w = (13.4 - inset) * Math.sqrt(Math.max(0.0004, 1 - t ** 1.7))
-    const low = -2.2 + 13.6 * t ** 0.62
-    const top = 12.4 - inset * 0.5 + t * 1.4
-    const n = 12
-    return Array.from({ length: n + 1 }, (_, i) => {
-      const a = Math.PI * (1 - i / n)
-      const up = Math.max(low, low + (top - low) * Math.sin(a) ** 0.72)
-      return [Math.cos(a) * w, up] as const
-    })
-  }
-  loft(
-    stage,
-    TAIL - 46,
-    TAIL + 4,
-    5,
-    (s) => at(s, 0),
-    (i) => ({
-      color: i < 1 || i > 10 ? C.orange : i < 2 || i > 9 ? C.teal : C.white,
-    }),
-    { along: line },
+/** The tail stands open to the side, like the door of an oven. */
+function tail(stage: Stage) {
+  const { seat } = cabinLine(stage)
+  const rings: Ring[] = [
+    [0, OUTER, OUTER * 0.86, MID],
+    [6, OUTER * 0.96, OUTER * 0.83, MID + 0.6],
+    [16, OUTER * 0.76, OUTER * 0.66, MID + 2.2],
+    [28, OUTER * 0.46, OUTER * 0.42, MID + 4.4],
+    [38, OUTER * 0.18, OUTER * 0.2, MID + 6],
+    [42, 0.4, 0.5, MID + 6.4],
+  ]
+  // It is on the apron, on a trolley, and nobody will say why.
+  const spot = seat(TAIL + 74, 62, FIELD - seat(TAIL, 0).y)
+  stage.stand(
+    spot,
+    (b, far) => {
+      const from = b.pos.length
+      b.kind = KIND.gloss
+      hull(b, rings, far ? 16 : 48, (_, a) => {
+        const up = Math.sin(a)
+        if (up < -0.55) return '#b6c0c8'
+        if (up < -0.26) return C.orange
+        if (up < -0.18) return C.yellow
+        return up > 0.02 && up < 0.1 ? C.teal : C.white
+      })
+      b.kind = KIND.metal
+      b.tube(
+        '#5b6675',
+        0,
+        MID,
+        0.3,
+        OUTER * 0.85,
+        0,
+        MID,
+        0.4,
+        OUTER * 0.85,
+        far ? 14 : 40,
+      )
+      b.kind = KIND.plain
+      b.rework(from, (v) => {
+        v.y += 11
+      })
+      b.kind = KIND.steel
+      for (const z of [3, 14, 26]) {
+        b.box(C.yellow, 0, 1.4, z, 14 - z * 0.3, 0.6, 1.4)
+        for (const x of [-4, 4]) b.box('#5b6675', x, 0.7, z, 1.4, 1.4, 2)
+      }
+      b.kind = KIND.plain
+      person(b, 9, { x: -7, z: -5, who: 'dad', turn: 2.6, shirt: C.orange })
+      person(b, 14, { x: -4.6, z: -6, who: 'tail', turn: 3.4, shirt: C.teal })
+    },
+    1,
+    2.4,
   )
-  loft(
-    stage,
-    TAIL - 46,
-    TAIL + 4,
-    5,
-    (s) => at(s, 0.5).reverse(),
-    (_, k) => ({ color: k % 2 ? '#d9cdb6' : '#e6dbc6', glow: 0.12 }),
-    { along: line },
+  stage.signs.add(
+    'TAIL: BACK IN 5 MINUTES',
+    { back: C.yellow, edge: '#20262f', ink: '#20262f' },
+    spot.x - 4,
+    spot.y + 3.4,
+    spot.z + 13,
+    spot.yaw - 0.5,
+    11,
+    2.4,
   )
+  // A ring of bulbs round the way in, and the lip.
+  stage.stand(seat(TAIL, 0), (b, far) => {
+    const n = far ? 18 : 48
+    for (let i = 0; i <= n; i++) {
+      const a = SILL + (i / n) * (Math.PI - 2 * SILL)
+      const [x, y] = tubeAt(OUTER - 0.25, a)
+      const [x1, y1] = tubeAt(OUTER - 0.25, a + (Math.PI - 2 * SILL) / n)
+      if (i < n) {
+        b.kind = KIND.gloss
+        b.tube(i % 2 ? C.yellow : '#262b34', x, y, 0, 0.5, x1, y1, 0, 0.5, 8)
+        b.kind = KIND.plain
+      }
+      if (far && i % 2) continue
+      b.glow = 1
+      ball(
+        b,
+        '#fff0b0',
+        x * 0.965,
+        MID + (y - MID) * 0.965,
+        0.5,
+        0.2,
+        0.2,
+        8,
+        5,
+      )
+      b.glow = 0
+    }
+  })
 }
 
 /** Fin, wings, engines and wheels. */
-function limbs(stage: Stage) {
-  const { seat } = hangarLine(stage)
-  const z = (s: number) => TAIL - s
-  stage.stand(seat(TAIL, 0), (b, far) => {
+function* limbs(stage: Stage) {
+  const { seat } = cabinLine(stage)
+  // The fin has moved forward a little, so that everybody sees it.
+  stage.stand(seat(TAIL + 14, 0), (b, far) => {
+    const n = far ? 14 : 40
+    b.kind = KIND.gloss
     fin(
       b,
       C.orange,
       [
-        [z(414), 11.8],
-        [z(396), 17],
-        [z(366), 40],
-        [z(346), 40],
-        [z(346), 13.4],
+        [-16, 14.6],
+        [-8, 18],
+        [4, 38],
+        [15, 38],
+        [13, 14.6],
       ],
       1.3,
     )
@@ -280,81 +340,80 @@ function limbs(stage: Stage) {
       b,
       C.teal,
       [
-        [z(368.6), 38],
-        [z(366), 40],
-        [z(346), 40],
-        [z(346), 38],
+        [2.6, 35.6],
+        [4, 38],
+        [15, 38],
+        [14.8, 35.6],
       ],
       1.5,
     )
-    // A sun in dark glasses on both sides.
-    const [cz, cy] = [z(363), 27]
+    const [cz, cy] = [6, 26.4]
     const disc = (color: string, r: number, wide: number, dz = 0, dy = 0) =>
       fin(
         b,
         color,
-        Array.from({ length: far ? 10 : 18 }, (_, i, a = 0) => {
-          a = (i / (far ? 10 : 18)) * Math.PI * 2
+        Array.from({ length: n }, (_, i) => {
+          const a = (i / n) * TAU
           return [cz + dz + Math.cos(a) * r, cy + dy + Math.sin(a) * r] as const
         }),
         wide,
       )
-    disc(C.yellow, 5.4, 1.6)
+    // A sun in dark glasses on both sides.
     for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2
+      const a = (i / 12) * TAU
       const p = (r: number, w: number) =>
         [cz + Math.cos(a + w) * r, cy + Math.sin(a + w) * r] as const
-      fin(b, '#ffdf6b', [p(6, -0.13), p(8, 0), p(6, 0.13)], 1.6)
+      fin(b, '#ffdf6b', [p(4.4, -0.16), p(5.8, 0), p(4.4, 0.16)], 1.6)
     }
-    for (const s of [-1, 1])
-      fin(
-        b,
-        '#20262f',
-        [
-          [cz + s * 0.3, cy + 1.9],
-          [cz + s * 3.9, cy + 1.9],
-          [cz + s * 3.5, cy - 0.2],
-          [cz + s * 1, cy - 0.2],
-        ],
-        1.8,
-      )
+    disc(C.yellow, 4.1, 1.7)
+    for (const s of [-1, 1]) disc('#20262f', 1.25, 1.9, s * 1.6, 0.6)
     fin(
       b,
       '#20262f',
       [
-        [cz - 4.6, cy + 2.2],
-        [cz + 4.6, cy + 2.2],
-        [cz + 4.6, cy + 1.7],
-        [cz - 4.6, cy + 1.7],
+        [cz - 3.6, cy + 1.5],
+        [cz + 3.6, cy + 1.5],
+        [cz + 3.6, cy + 1.1],
+        [cz - 3.6, cy + 1.1],
       ],
-      1.8,
+      1.9,
     )
-    for (let i = 0; i < 6; i++) {
-      const a = Math.PI * (1.2 + (i / 6) * 0.6)
-      const q = Math.PI * (1.2 + ((i + 1) / 6) * 0.6)
-      const p = (r: number, o: number) =>
-        [cz + Math.cos(o) * r, cy + 0.6 + Math.sin(o) * r] as const
-      fin(b, '#20262f', [p(3.7, a), p(3.7, q), p(3.1, q), p(3.1, a)], 1.8)
-    }
+    for (const s of [-1, 1])
+      pipe(
+        b,
+        '#20262f',
+        Array.from({ length: 9 }, (_, i) => {
+          const a = Math.PI * (1.18 + (i / 8) * 0.64)
+          return [
+            s * 0.92,
+            cy + 0.2 + Math.sin(a) * 2.6,
+            cz + Math.cos(a) * 2.6,
+          ] as const
+        }),
+        0.2,
+        6,
+      )
     for (const s of [-1, 1])
       wing(
         b,
-        [s * 4, 13.4, z(384), z(352)],
-        [s * 31, 17, z(362), z(346)],
-        1.5,
+        [s * 1, 16.4, -4, 11],
+        [s * 21, 19, 8, 15],
+        1.3,
         '#dfe5ea',
         '#c2ccd4',
         C.orange,
       )
+    b.kind = KIND.plain
   })
+  yield 'fin'
   for (const s of [-1, 1]) {
-    stage.stand(seat(448, 0), (b, far) => {
-      const q = (at: number) => 448 - at
+    stage.stand(seat(TAIL + 36, 0), (b, far) => {
+      b.kind = KIND.gloss
       wing(
         b,
-        [s * 11, -1.2, q(466), q(424)],
-        [s * 55, 5.4, q(424), q(411)],
-        3,
+        [s * 11, -2.6, -15, 15],
+        [s * 52, 3.4, 13, 24],
+        2.8,
         '#e3e8ec',
         '#aeb9c4',
         '#cbd4db',
@@ -363,155 +422,155 @@ function limbs(stage: Stage) {
         b,
         C.orange,
         [
-          [q(424), 5],
-          [q(411), 5],
-          [q(402), 14],
-          [q(409), 14],
+          [13, 3],
+          [24, 3],
+          [32, 12],
+          [25, 12],
         ],
         0.6,
-        s * 55,
+        s * 52,
       )
-      for (const [lat, at, up] of [
-        [29, 455, -1.9],
-        [43, 440, 0.2],
+      for (const [lat, z, up] of [
+        [25, -8, -4],
+        [38, 2, -2],
       ]) {
-        const rings: Ring[] = [
-          [q(at) - 5, 2.3, 2.3, up],
-          [q(at) - 4.2, 2.75, 2.75, up],
-          [q(at) + 1.5, 2.7, 2.7, up],
-          [q(at) + 5.4, 1.7, 1.7, up],
-        ]
+        const x = s * lat
+        const n = far ? 12 : 40
+        b.kind = KIND.gloss
         hull(
           b,
-          rings,
-          far ? 8 : 16,
-          (j) => (j === 0 ? '#eef2f5' : j === 1 ? C.orange : '#c9d2d9'),
-          s * lat,
+          [
+            [z - 5, 2.2, 2.2, up],
+            [z - 5.3, 2.45, 2.45, up],
+            [z - 4.8, 2.75, 2.75, up],
+            [z - 2, 2.86, 2.86, up],
+            [z + 1.5, 2.6, 2.6, up],
+            [z + 4.6, 1.8, 1.8, up],
+          ],
+          n,
+          (j) => (j < 3 ? '#eef2f5' : j === 3 ? C.orange : '#c9d2d9'),
+          x,
         )
-        const x = s * lat
-        b.tube('#141a24', x, up, q(at) - 4.3, 2.3, x, up, q(at) - 4.36, 2.3, 16)
+        b.kind = KIND.steel
+        b.tube('#141a24', x, up, z - 4, 2.3, x, up, z - 4.06, 2.3, n)
         // Each fan has a swirl, as on the real thing.
-        if (!far)
-          for (let i = 0; i < 12; i++) {
-            const a = (i / 12) * Math.PI * 2
-            b.box(
-              i % 3 ? '#59636f' : '#79858f',
-              x + Math.cos(a) * 1.35,
-              up + Math.sin(a) * 1.35,
-              q(at) - 4.4,
-              1.8,
-              0.34,
-              0.1,
-              { z: a },
-            )
-          }
-        b.cone('#e8edf0', 0, 0, 0, 0, 0, 3)
+        for (let i = 0; i < (far ? 6 : 18); i++) {
+          const a = (i / (far ? 6 : 18)) * TAU
+          b.box(
+            i % 3 ? '#59636f' : '#79858f',
+            x + Math.cos(a) * 1.3,
+            up + Math.sin(a) * 1.3,
+            z - 4.2,
+            1.9,
+            far ? 0.6 : 0.36,
+            0.08,
+            { z: a, x: 0.5 },
+          )
+        }
+        const from = b.pos.length
         lathe(
           b,
-          '#eef2f5',
-          x,
-          up - 0.6,
-          q(at) - 4.6,
+          (r) => (r === 1 ? '#20262f' : '#eef2f5'),
+          0,
+          0,
+          0,
           [
-            [0.6, 0],
-            [0.6, 1.2],
+            [0.7, 0],
+            [0.6, 0.4],
+            [0.3, 0.9],
+            [0, 1.1],
           ],
-          6,
+          16,
         )
-        b.box('#dfe5ea', x, up + 3, q(at) + 1.4, 0.5, 2.2, 6)
+        b.rework(from, (v) => {
+          const { x: px, y, z: pz } = v
+          v.set(x + px, up + pz, z - 4.2 - y)
+        })
+        b.kind = KIND.gloss
+        b.box('#dfe5ea', x, up + 2.9, z + 1.4, 0.5, 2.4, 6)
+        b.kind = KIND.plain
         b.glow = 0.7
-        b.tube(
-          '#ff9a4a',
-          x,
-          up,
-          q(at) + 5.38,
-          1.3,
-          x,
-          up,
-          q(at) + 5.42,
-          1.3,
-          10,
-        )
+        b.tube('#ff9a4a', x, up, z + 4.5, 1.4, x, up, z + 4.62, 1.4, n)
         b.glow = 0
       }
-      // Wheels as tall as a kart.
-      for (const at of [436, 442, 448])
-        b.tube(
-          '#20262f',
-          s * 5.6,
-          -4.1,
-          q(at),
-          1.35,
-          s * 7,
-          -4.1,
-          q(at),
-          1.35,
-          far ? 7 : 12,
-        )
+      // Wheels as tall as a kart, four on each leg.
+      const ground = FIELD - seat(TAIL, 0).y
+      b.kind = KIND.steel
+      b.tube('#c4ced6', s * 6, -8, 2, 0.6, s * 6, ground + 1.4, 2, 0.5, 12)
+      for (const z of [-0.2, 3.6])
+        for (const o of [-0.9, 0.9]) {
+          b.kind = KIND.rubber
+          b.tube(
+            '#20262f',
+            s * 6 + o - 0.45,
+            ground + 1.35,
+            z,
+            1.35,
+            s * 6 + o + 0.45,
+            ground + 1.35,
+            z,
+            1.35,
+            far ? 10 : 28,
+          )
+          b.kind = KIND.metal
+          b.tube(
+            '#dfe5ea',
+            s * 6 + o - 0.5,
+            ground + 1.35,
+            z,
+            0.7,
+            s * 6 + o + 0.5,
+            ground + 1.35,
+            z,
+            0.7,
+            far ? 6 : 18,
+          )
+        }
+      b.kind = KIND.plain
     })
+    yield 'wing'
   }
-  // The upper deck behind the cockpit.
-  stage.stand(seat(466, 0), (b, far) => {
-    const q = (at: number) => 466 - at
-    const rings: Ring[] = [
-      [q(491.5), 5, 2.6, 11.4],
-      [q(490), 6, 3.8, 11.6],
-      [q(484), 7.4, 5, 11.6],
-      [q(470), 7.8, 5.2, 11.4],
-      [q(452), 7, 4.2, 11],
-      [q(434), 3, 1.2, 11.2],
-    ]
-    hull(b, rings, far ? 10 : 20, (_, a) =>
-      Math.sin(a) < -0.02 ? null : Math.sin(a) > 0.4 ? C.white : C.teal,
-    )
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 7; i++)
-        b.box('#35536f', s * 7.35, 13.6, q(480 - i * 3.4), 0.7, 1.1, 1.3)
-      // The eyebrows of the cockpit.
-      for (let i = 0; i < 3; i++)
-        b.box(
-          '#26364a',
-          s * (1.2 + i * 1.9),
-          14.2 - i * 0.24,
-          q(490.6 - i * i * 0.5),
-          1.6,
-          1.5,
-          0.8,
-          { x: -0.5, y: -s * i * 0.28 },
-        )
-    }
-  })
 }
 
-/** The nose, tipped up like the lid of a box. */
+/** The nose, tipped up like the lid of a box, with a face on it. */
 function visor(stage: Stage) {
-  const { seat } = hangarLine(stage)
-  const hinge = seat(NOSE + 0.5, 0, 12.2)
+  const { seat } = cabinLine(stage)
+  const hinge = seat(NOSE + 0.6, 0, 15.4)
   stage.plot.at(NOSE + 1).forEach((b, level) => {
-    b.place(hinge.x, hinge.y, hinge.z, hinge.yaw, 1, 1.24)
-    const mid = -8
+    b.place(hinge.x, hinge.y, hinge.z, hinge.yaw, 1, 1.32)
+    const mid = MID - 15.4
+    const n = level ? 16 : 48
     const rings: Ring[] = [
-      [-17, 0.4, 0.3, mid - 1.6],
-      [-15.6, 4, 3.2, mid - 1.4],
-      [-12, 8, 5.8, mid - 0.8],
-      [-6.5, 11.6, 7.4, mid - 0.2],
-      [0, 13.3, 8.2, mid],
+      [-15.4, 0.3, 0.3, mid - 2.2],
+      [-15, 2.6, 2.2, mid - 2.1],
+      [-13.6, 5.6, 4.6, mid - 1.8],
+      [-11, 8.8, 7.2, mid - 1.2],
+      [-7, 11.8, 9.8, mid - 0.6],
+      [-3, 13.6, 11.6, mid - 0.1],
+      [0, OUTER, OUTER * 0.86, mid],
     ]
-    const n = level ? 12 : 24
+    b.kind = KIND.gloss
     hull(b, rings, n, (_, a) => {
       const up = Math.sin(a)
-      return up < -0.5 ? '#b6c0c8' : up < 0 ? C.orange : C.white
+      return up < -0.55
+        ? '#b6c0c8'
+        : up < -0.26
+          ? C.orange
+          : up < -0.18
+            ? C.yellow
+            : C.white
     })
     // Its ribbed inside, seen from the slide.
+    b.kind = KIND.room
     for (let j = 0; j + 1 < rings.length; j++)
       for (let k = 0; k < n; k++) {
         const at = (r: Ring, i: number) => {
-          const a = (i / n) * Math.PI * 2
+          const a = (i / n) * TAU
           return b.vert(
-            Math.cos(a) * r[1] * 0.96,
-            r[3] + Math.sin(a) * r[2] * 0.96,
-            r[0] + 0.2,
-            ink((k + j) % 2 ? '#d9cdb6' : '#e8decb'),
+            Math.cos(a) * r[1] * 0.965,
+            r[3] + Math.sin(a) * r[2] * 0.965,
+            r[0] + 0.24,
+            ink(Math.floor(k / 3) % 2 ? '#d9cdb6' : '#e8decb'),
           )
         }
         const v = [
@@ -523,362 +582,182 @@ function visor(stage: Stage) {
         b.tri(v[0], v[3], v[1])
         b.tri(v[0], v[2], v[3])
       }
+    // Cockpit windows are its eyes, and somebody has drawn a smile.
+    b.kind = KIND.glass
+    for (const s of [-1, 1])
+      for (let i = 0; i < 2; i++)
+        b.box(
+          '#26364a',
+          s * (1.7 + i * 2.9),
+          mid + 5.8 - i * 0.8,
+          -9.5 + i * 0.8,
+          2.6,
+          1.9,
+          0.6,
+          { x: -0.75, y: -s * (0.24 + i * 0.4) },
+        )
+    b.kind = KIND.plain
     b.home()
   })
-  // The rim of the open hold, with lights all round it.
   stage.stand(seat(NOSE, 0), (b, far) => {
-    const inner = IN.filter(([, up]) => up > 0)
-    const ring = mirror([[-13.2, -0.1], ...inner])
-    for (let i = 0; i + 1 < ring.length; i++) {
-      const [ax, ay] = ring[i]
-      const [bx, by] = ring[i + 1]
-      const len = Math.hypot(bx - ax, by - ay)
-      b.box(
-        i % 2 ? C.yellow : '#262b34',
-        (ax + bx) / 2,
-        (ay + by) / 2,
-        -0.3,
-        len + 0.3,
-        1,
-        1,
-        { z: Math.atan2(by - ay, bx - ax) },
-      )
-      if (far) continue
+    const n = far ? 18 : 48
+    for (let i = 0; i < n; i++) {
+      const step = (Math.PI - 2 * SILL) / n
+      const [x, y] = tubeAt(OUTER - 0.25, SILL + i * step)
+      const [x1, y1] = tubeAt(OUTER - 0.25, SILL + (i + 1) * step)
+      b.kind = KIND.gloss
+      b.tube(i % 2 ? C.yellow : '#262b34', x, y, 0, 0.5, x1, y1, 0, 0.5, 8)
+      b.kind = KIND.plain
+      if (far && i % 2) continue
       b.glow = 1
-      b.lump('#fff0b0', ax, ay, -1, 0.3, 0.3, 0.3, i)
+      ball(b, '#fff0b0', x * 0.985, y, -0.5, 0.2, 0.2, 8, 5)
       b.glow = 0
     }
+    // The pistons that hold the lid.
+    b.kind = KIND.steel
+    for (const s of [-1, 1]) {
+      b.tube('#5b6675', s * 13, 6, -0.4, 0.34, s * 12.4, 14, -7.4, 0.34, 12)
+      b.tube('#dfe5ec', s * 12.4, 14, -7.4, 0.2, s * 12, 19, -11.6, 0.2, 10)
+    }
+    b.kind = KIND.plain
   })
 }
 
-const SEATS = ['#ff8b3d', '#1fa7a0', '#ffc42e', '#d9551f']
-const SKINS = ['#f3d2b0', '#e2b48a', '#c48a62', '#8d5a3c', '#f6e0c8']
-const TOPS = ['#e5533d', '#2f7fd0', '#ffc531', '#36a657', '#ef7fb2', '#7a55c4']
-const HAIR = ['#3a2a20', '#6b4a2c', '#d9b45c', '#8f8f96', '#20262f', '#a8512f']
+const SEATS = ['#1fa7a0', '#ff8b3d', '#24608f', '#d9551f']
 
-/** Two seats and whoever sits there, looking back over the headrest. */
-export function row(b: Bag, far: boolean, seed: number, wide = 2) {
+/**
+ * A row of seats, seen from behind as one drives along. Whoever sits there has
+ * turned round to look at the karts, over the headrest.
+ */
+function row(b: Bag, far: boolean, seed: number, wide: number, gap = 1.36) {
   const c = SEATS[Math.floor(seed) % SEATS.length]
   for (let i = 0; i < wide; i++) {
-    const x = (i - (wide - 1) / 2) * 1.5
-    b.box(c, x, 0.95, 0.1, 1.24, 1.9, 0.34, { x: 0.12 })
-    b.box('#fff3dc', x, 1.72, 0.3, 0.9, 0.44, 0.1, { x: 0.12 })
-    if (!far) b.box(c, x, 0.55, -0.6, 1.24, 0.36, 1.2)
-    const s = seed * 3.7 + i * 1.9
-    if (hash(s) < 0.16) continue
-    const skin = SKINS[Math.floor(hash(s * 5) * 5)]
-    b.phase = hash(s * 7)
-    b.cheer = 0.3 + hash(s * 9) * 0.5
-    if (far) {
-      b.box(skin, x, 2.25, -0.2, 0.6, 0.7, 0.5)
-      b.cheer = 0
-      continue
-    }
-    b.box(TOPS[Math.floor(hash(s * 11) * 6)], x, 1.7, -0.36, 0.8, 0.8, 0.46)
-    b.box(skin, x, 2.34, -0.2, 0.56, 0.6, 0.52)
-    b.box(HAIR[Math.floor(hash(s * 13) * 6)], x, 2.66, -0.28, 0.62, 0.22, 0.6)
-    for (const e of [-0.13, 0.13])
-      b.box('#1d2333', x + e, 2.4, 0.08, 0.08, 0.1, 0.03)
-    if (hash(s * 17) > 0.4)
-      for (const e of [-1, 1])
-        b.box(skin, x + e * 0.5, 2.5, -0.3, 0.17, 0.9, 0.17, { z: -e * 0.35 })
-    b.cheer = 0
-  }
-}
-
-/** One wall unit of the galley, four metres long, seen from the aisle. */
-function unit(b: Bag, far: boolean, n: number) {
-  // Local x runs along the aisle, +z looks into it.
-  const h = UPPER
-  if (n === 0) {
-    // Two lavatories, one engaged.
-    b.box('#d9e6e4', 0, h / 2, 0, 4, h, 0.2)
-    for (const s of [-1, 1]) {
-      b.box(C.teal, s, 1.65, 0.12, 1.5, 3.1, 0.12)
-      if (far) continue
-      b.box('#eef2f5', s, 2.6, 0.2, 0.7, 0.44, 0.06)
-      b.glow = 1
-      b.box(s > 0 ? '#ff4636' : '#4dff7a', s + 0.45, 1.6, 0.2, 0.26, 0.2, 0.06)
+    const x = (i - (wide - 1) / 2) * gap
+    b.kind = KIND.fabric
+    b.box(c, x, 1.12, 0, 1.16, 1.5, 0.34, { x: 0.12 })
+    b.box(c, x, 0.56, -0.62, 1.16, 0.34, 1.2)
+    b.box('#fff3dc', x, 1.72, 0.12, 0.84, 0.5, 0.34, { x: 0.12 })
+    b.kind = KIND.gloss
+    if (!far) {
+      b.box('#c9d1da', x, 0.34, -0.5, 1, 0.24, 0.9)
+      // A small screen in the back of each seat, showing this very race.
+      b.box('#20262f', x, 1.2, 0.2, 0.74, 0.5, 0.06, { x: 0.12 })
+      b.glow = 0.8
+      b.box(
+        ['#7ad0ff', '#7ed67a', '#ffb163'][(i + Math.floor(seed)) % 3],
+        x,
+        1.2,
+        0.24,
+        0.62,
+        0.38,
+        0.04,
+        { x: 0.12 },
+      )
       b.glow = 0
-      b.lump('#ffd24a', s - 0.5, 1.5, 0.26, 0.09, 0.09, 0.09, 1)
+      b.box('#8b96a5', x, 0.84, 0.24, 0.8, 0.1, 0.3, { x: 0.12 })
     }
-  } else if (n === 1) {
-    // Ovens, and a coffee pot for every hour of the flight.
-    b.box('#c4ced6', 0, h / 2, 0, 4, h, 0.2)
-    b.box('#8d99a5', 0, 1.2, 0.3, 4, 0.16, 0.7)
-    if (!far)
-      for (let i = 0; i < 6; i++) {
-        const x = -1.6 + (i % 3) * 1.6
-        const y = i < 3 ? 2.2 : 3.3
-        b.box('#7b8793', x, y, 0.12, 1.3, 0.9, 0.1)
-        b.glow = 0.7
-        b.box(i % 2 ? '#ffb163' : '#ffd98a', x, y + 0.04, 0.18, 0.9, 0.44, 0.06)
-        b.glow = 0
-      }
-    for (let i = 0; i < (far ? 1 : 3); i++)
-      lathe(
-        b,
-        (j) => (j === 2 ? '#20262f' : j === 1 ? '#c78a4c' : '#eef2f5'),
-        -1.2 + i * 1.1,
-        1.28,
-        0.36,
-        [
-          [0.24, 0],
-          [0.3, 0.24],
-          [0.24, 0.5],
-          [0.16, 0.62],
-        ],
-        8,
-      )
-  } else if (n === 2) {
-    // A curtain that never quite closes.
-    b.box('#efe5cf', 0, h / 2, -0.1, 4, h, 0.1)
-    const folds = far ? 4 : 10
-    for (let i = 0; i < folds; i++) {
-      b.sway = 0.04
-      b.phase = i * 0.2
-      b.box(
-        i % 2 ? '#ff8b3d' : '#e8702a',
-        -1.8 + (3.6 * i) / (folds - 1),
-        h / 2 - 0.1,
-        i % 2 ? 0.06 : 0.14,
-        4 / folds + 0.06,
-        h - 0.4,
-        0.14,
-      )
-    }
-    b.sway = 0
-  } else {
-    // A counter with trays, bread rolls and one brave salad.
-    b.box('#f3ead6', 0, h / 2, 0, 4, h, 0.2)
-    b.box('#b8431f', 0, 0.6, 0.3, 4, 1.2, 0.6)
-    b.box('#fff3dc', 0, 1.26, 0.32, 4, 0.12, 0.7)
-    if (!far)
-      for (let i = 0; i < 4; i++) {
-        const x = -1.5 + i
-        b.box('#8fb8d6', x, 1.36, 0.34, 0.8, 0.06, 0.5)
-        b.lump(
-          ['#e2b86a', '#6fbf52', '#e5533d', '#f3d2b0'][i],
-          x - 0.14,
-          1.5,
-          0.36,
-          0.2,
-          0.14,
-          0.16,
-          i,
-        )
-        b.box('#ffffff', x + 0.24, 1.5, 0.3, 0.14, 0.22, 0.14)
-      }
-    b.box(C.teal, 0, 3.2, 0.12, 3.6, 0.9, 0.06)
-  }
-  // A lit band above, to steer by.
-  b.glow = 0.8
-  b.box('#ffd98a', 0, h - 0.12, 0.2, 4, 0.16, 0.12)
-  b.glow = 0
-}
-
-function* galley(stage: Stage) {
-  const { seat, line } = hangarLine(stage)
-  const s0 = STAIRS - 4
-  for (let i = 0; i * 4 < NOSE - s0 - 2; i++) {
-    const s = s0 + 2 + i * 4
-    const at = seat(s, 0.52)
-    stage.stand({ ...at, yaw: at.yaw + Math.PI / 2 }, (b, far) =>
-      unit(b, far, [2, 0, 1, 3, 1, 0, 3][i % 7]),
-    )
-  }
-  yield 'galley units'
-  // The back of the wall, its top and its two ends.
-  loft(
-    stage,
-    s0,
-    NOSE,
-    4,
-    [
-      [0.42, UPPER],
-      [0.42, UPPER + 0.9],
-      [0.72, UPPER + 0.9],
-      [0.72, UPPER],
-      [1.78, UPPER],
-    ],
-    (i, k) => ({
-      color:
-        i === 1 ? C.yellow : i === 3 ? '#7c2f3b' : k % 2 ? C.teal : '#1b938d',
-      glow: i === 1 ? 0.5 : 0.1,
-    }),
-    { along: line },
-  )
-  // The wall beside the stairs, seen until they reach the upper deck.
-  loft(
-    stage,
-    s0,
-    STAIRS + 18,
-    4,
-    [
-      [1.8, UPPER],
-      [1.8, 0],
-    ].map(([a, b]) => [a, b] as const),
-    (_i, k) => ({ color: k % 2 ? '#ff8b3d' : '#ffa04f', glow: 0.1 }),
-    { along: (s) => ({ ...line(s) }) },
-  )
-  stage.stand(seat(s0, 1.1), (b, far) => {
-    b.box(C.orange, 0, UPPER / 2 + 0.4, 0, 1.5, UPPER + 0.9, 0.5)
-    if (far) return
-    b.glow = 1
-    for (let i = 0; i < 5; i++)
-      b.box(
-        i % 2 ? '#fff3b8' : C.yellow,
-        0,
-        0.6 + i * 0.95,
-        0.28,
-        1.1,
-        0.4,
-        0.1,
-      )
-    b.glow = 0
-  })
-}
-
-/** Sofas, a bar and lava lamps: the lounge that people still talk about. */
-function* lounge(stage: Stage) {
-  const { seat, line } = hangarLine(stage)
-  // Its floor runs on to the windows.
-  loft(
-    stage,
-    STAIRS + 17,
-    NOSE - 1,
-    4,
-    [
-      [9.2, UPPER],
-      [12.8, UPPER],
-    ],
-    (_i, k) => ({ color: k % 2 ? '#c85a2b' : '#d9722f' }),
-    { along: line },
-  )
-  loft(
-    stage,
-    STAIRS + 14,
-    NOSE - 1,
-    4,
-    [
-      [12.8, UPPER - 0.4],
-      [1.8, UPPER - 0.4],
-    ],
-    () => ({ color: '#d9cdb6', glow: 0.1 }),
-    { along: line, far: false },
-  )
-  yield 'lounge floor'
-  // The end of the deck above the slide.
-  stage.stand(seat(NOSE - 1, 7.3, UPPER), (b) =>
-    b.box(C.yellow, 0, -0.2, -0.4, 11, 0.5, 0.4),
-  )
-  for (let i = 0; i < 8; i++) {
-    const s = STAIRS + 23 + i * 8.4
-    const at = seat(s, 11.3, UPPER)
-    stage.stand({ ...at, yaw: at.yaw + Math.PI / 2 }, (b, far) => {
-      const tone = i % 2 ? '#1fa7a0' : '#ff8b3d'
-      if (i % 4 === 2) {
-        // The bar.
-        b.box('#8a4a2a', 0, 0.7, 0.3, 5, 1.4, 0.9)
-        b.box('#fff3dc', 0, 1.44, 0.3, 5.2, 0.14, 1.1)
-        if (!far)
-          for (let k = 0; k < 7; k++) {
-            b.glow = 0.3
-            b.tube(
-              ['#4dbd74', '#e5533d', '#ffc42e', '#2f7fd0'][k % 4],
-              -2 + k * 0.62,
-              1.5,
-              0.1,
-              0.13,
-              -2 + k * 0.62,
-              2.1,
-              0.1,
-              0.07,
-              6,
-            )
-            b.glow = 0
-          }
-        passenger(b, far, -1, 0, -0.4, i * 9)
-        passenger(b, far, 1.2, 0, -0.4, i * 9 + 3)
-        return
-      }
-      b.box(tone, 0, 0.45, -0.2, 5, 0.6, 1.3)
-      b.box(tone, 0, 1.1, -0.9, 5, 1.2, 0.5)
-      for (const x of [-2.6, 2.6]) b.box(tone, x, 0.75, -0.3, 0.5, 1, 1.5)
-      for (const x of [-1.6, 0, 1.6])
-        if (hash(i * 7 + x) > 0.25) passenger(b, far, x, 0.35, -0.2, i * 5 + x)
-      if (far) return
-      // A lava lamp on a little table.
-      b.box('#8a4a2a', 3.7, 0.4, 0, 0.8, 0.1, 0.8)
-      lathe(
-        b,
-        (j) => (j === 0 ? '#c9b06a' : i % 3 ? '#ff6fa0' : '#ff9a2e'),
-        3.7,
-        0.46,
-        0,
-        [
-          [0.24, 0],
-          [0.12, 0.24],
-          [0.24, 0.5],
-          [0.12, 1.2],
-          [0.02, 1.3],
-        ],
-        7,
-      )
+    b.kind = KIND.plain
+    if (i < wide - 1 || !far)
+      b.box('#5b6675', x + gap / 2, 0.98, -0.5, 0.14, 0.14, 0.9)
+    const k = seed * 3.7 + i * 1.9
+    if (hash(k) < 0.2) continue
+    person(b, Math.floor(k * 13) + 3, {
+      x,
+      y: 0.44,
+      z: -0.42,
+      turn: (hash(k * 5) - 0.5) * 0.5,
     })
   }
 }
 
-/** Somebody who has been promised snacks. */
-export function passenger(
-  b: Bag,
-  far: boolean,
-  x: number,
-  y: number,
-  z: number,
-  seed: number,
-) {
-  const skin = SKINS[Math.floor(hash(seed * 5) * 5)]
-  b.phase = hash(seed * 7)
-  b.cheer = 0.3 + hash(seed * 9) * 0.6
-  b.box(TOPS[Math.floor(hash(seed * 11) * 6)], x, y + 0.95, z, 0.7, 0.9, 0.46)
-  b.box(skin, x, y + 1.7, z, 0.5, 0.56, 0.48)
-  if (!far) {
-    b.box(
-      HAIR[Math.floor(hash(seed * 13) * 6)],
-      x,
-      y + 2,
-      z - 0.05,
-      0.56,
-      0.2,
-      0.56,
-    )
-    for (const e of [-1, 1]) {
-      b.box('#1d2333', x + e * 0.12, y + 1.74, z + 0.25, 0.07, 0.1, 0.03)
-      b.box(skin, x + e * 0.46, y + 1.9, z, 0.16, 0.8, 0.16, { z: -e * 0.4 })
-    }
-  }
-  b.cheer = 0
-}
-
 function* cabin(stage: Stage) {
-  const { seat } = hangarLine(stage)
-  for (let i = 0; i < 40; i++) {
-    const s = TAIL + 6 + i * 2.55
-    if (s > NOSE - 4) break
-    stage.stand(seat(s, -11.2, 0.12), (b, far) => row(b, far, i + 1))
-    // Below the lounge nobody would see them.
-    if (s < STAIRS + 12)
-      stage.stand(seat(s, 11.2, 0.12), (b, far) => row(b, far, i + 7))
-    if (i % 8 === 7) yield 'rows of seats'
+  const { seat } = cabinLine(stage)
+  // The teddy has a row to himself on the right, some way in.
+  const free = (s: number) => s < TAIL + 25 || s > TAIL + 35
+  for (let i = 0, s = TAIL + 3; s < NOSE - 3; s += 2.5, i++) {
+    stage.stand(seat(s, -11.9, 0.12), (b, far) => row(b, far, i + 1, 2, 1.24))
+    if (free(s))
+      stage.stand(seat(s, 11.9, 0.12), (b, far) => row(b, far, i + 7, 2, 1.24))
+    if (i % 8 === 7) yield 'window seats'
   }
-  // Lit signs hang across the aisle, and one locker has come open.
-  for (const [s, above, below] of [
-    [TAIL + 24, 'PLEASE RETURN YOUR', 'TRAY TABLE & BANANA'],
-    [TAIL + 56, 'NO RUNNING IN THE AISLE', 'DRIVING IS FINE'],
-    [TAIL + 88, 'EXIT IS IN FRONT OF YOU', 'ALL OF IT'],
+  // The middle seats part the two aisles, with a galley at their head.
+  for (let i = 0, s = TAIL + 14.4; s < NOSE - 13; s += 2.6, i++) {
+    stage.stand(seat(s, 0, 0.02), (b, far) => {
+      b.kind = KIND.gloss
+      b.box('#c9d1da', 0, 0.12, -0.3, 3.7, 0.24, 2.6)
+      b.kind = KIND.plain
+      row(b, far, i + 3, 3, 1.18)
+    })
+    if (i % 6 === 5) yield 'middle seats'
+  }
+  stage.stand(seat(TAIL + 11.6, 0), (b, far) => {
+    b.kind = KIND.gloss
+    b.box(C.orange, 0, 1.7, 0, 3.6, 3.4, 1.5)
+    b.box('#fff3dc', 0, 3.5, 0, 3.9, 0.2, 1.8)
+    b.box('#20262f', 0, 1.7, 0.78, 3, 2.5, 0.1)
+    b.kind = KIND.plain
+    b.glow = 1
+    // Arrows to both sides.
+    for (const s of [-1, 1])
+      for (let i = 0; i < 2; i++)
+        for (const o of [-1, 1])
+          b.box(
+            '#ffd24a',
+            s * (0.55 + i * 0.5),
+            1.7 + o * 0.28,
+            0.86,
+            0.2,
+            0.8,
+            0.06,
+            { z: s * o * 0.7 },
+          )
+    b.glow = 0
+    if (far) return
+    // Tea, a cake, and a cat who has not paid.
+    lathe(
+      b,
+      '#ef7fb2',
+      -1.1,
+      3.6,
+      0,
+      [
+        [0.2, 0],
+        [0.34, 0.14],
+        [0.34, 0.36],
+        [0.16, 0.5],
+        [0, 0.6],
+      ],
+      18,
+    )
+    lathe(
+      b,
+      (r) => (r % 2 ? '#fff3dc' : '#8a4a2a'),
+      0.9,
+      3.6,
+      0,
+      [
+        [0.5, 0],
+        [0.5, 0.2],
+        [0.48, 0.22],
+        [0.48, 0.42],
+        [0, 0.44],
+      ],
+      22,
+    )
+    b.kind = KIND.gloss
+    ball(b, '#e5382f', 0.9, 4.12, 0, 0.1, 0.1, 10, 6)
+    b.kind = KIND.plain
+  })
+  // Lit signs hang over the aisles.
+  for (const [s, lat, above, below] of [
+    [TAIL + 8, 0, 'CABIN CREW: ARMS IN', 'KARTS TO THE LEFT AND RIGHT'],
+    [TAIL + 26, -5.8, 'PLEASE RETURN YOUR', 'TRAY TABLE & BANANA'],
+    [TAIL + 26, 5.8, 'CAUTION', 'TEDDY HAS A COLD'],
+    [TAIL + 50, -5.8, 'NO RUNNING IN THE AISLE', 'DRIVING IS FINE'],
+    [TAIL + 50, 5.8, 'BLESS YOU', 'TISSUES IN ROW 40'],
+    [NOSE - 6, 0, 'EXIT IS IN FRONT OF YOU', 'ALL OF IT'],
   ] as const) {
-    const at = seat(s, -4.4, 7.6)
+    const at = seat(s, lat, 8.6)
     ;[above, below].forEach((text, i) =>
       stage.signs.add(
         text,
@@ -891,43 +770,38 @@ function* cabin(stage: Stage) {
           lit: true,
         },
         at.x,
-        at.y - i * 1.36,
+        at.y - i * 1.1,
         at.z,
         at.yaw,
-        8.4,
-        1.36,
+        7.4,
+        1.1,
       ),
     )
     stage.stand(at, (b) => {
-      b.box(C.orange, 0, 0.86, 0, 9, 0.3, 0.4)
-      b.box(C.orange, 0, -2.2, 0, 9, 0.3, 0.4)
-      for (const x of [-3.4, 3.4]) b.box(C.orange, x, 2.4, 0, 0.16, 3, 0.16)
+      b.kind = KIND.gloss
+      b.box('#2b1f1a', 0, -0.55, -0.2, 7.9, 2.5, 0.34)
+      b.box(C.orange, 0, 0.8, -0.2, 8, 0.2, 0.42)
+      b.kind = KIND.steel
+      for (const x of [-3.2, 3.2])
+        b.tube('#aab4c1', x, 0.8, -0.2, 0.07, x, 7, -0.2, 0.07, 8)
+      b.kind = KIND.plain
     })
   }
-  const up = seat(STAIRS + 6, 5.5, 9.2)
-  stage.signs.add(
-    'STAIRS TO THE LOUNGE',
-    { slim: true, back: '#7c2f3b', edge: '#ffd24a', ink: '#ffffff', lit: true },
-    up.x,
-    up.y,
-    up.z,
-    up.yaw,
-    7,
-    1.4,
-  )
 }
 
 /** The yellow slide at the nose, blown up for the day. */
 function slide(stage: Stage) {
+  const end = SEGUNDO.nose + 1
   for (const side of [-1, 1])
-    for (let s = NOSE; s < RUNWAY - 1; s += 4) {
+    for (let s = NOSE; s < end - 0.5; s += 2) {
       const p = between(stage, s)
-      const q = between(stage, Math.min(RUNWAY, s + 4))
-      stage.plot.both(s, (b, far = b !== stage.plot.at(s)[0]) => {
+      const q = between(stage, Math.min(end, s + 2))
+      stage.plot.both(s, (b) => {
+        b.kind = KIND.rubber
         for (const [lat, up, r, c] of [
-          [9.8, 0.5, 0.8, '#ff8a2e'],
-          [10.6, -0.7, 0.9, '#ffc42e'],
-          [10.2, -2.1, 1, '#ff8a2e'],
+          [10.9, 0.6, 0.8, '#ff8a2e'],
+          [11.8, -0.7, 0.95, '#ffc42e'],
+          [11.4, -2.2, 1.05, '#ff8a2e'],
         ] as const)
           b.tube(
             c,
@@ -939,104 +813,198 @@ function slide(stage: Stage) {
             q.y + up,
             q.z - q.nz * lat * side,
             r,
-            far ? 6 : 10,
+            16,
+            s + 2 >= end - 0.5,
           )
+        b.kind = KIND.plain
       })
     }
-  // Under the slide.
+}
+
+/** Its name, painted over the curve of the roof on both sides. */
+function name(stage: Stage) {
+  const { seat } = cabinLine(stage)
+  for (const side of [-1, 1])
+    stage.stand(seat(TAIL + 50, 0), (b) => {
+      const from = b.pos.length
+      b.kind = KIND.gloss
+      letters(b, 'JETSTREAM', '#f2722b', 2.9, 0, 0.12)
+      b.rework(from, (v) => {
+        const { x, y, z } = v
+        // Letters wrap round the tube above the teal line.
+        const a = paneAngle(OUTER, 8) + (y / OUTER) * 1.05
+        const r = OUTER + 0.06 + z
+        v.set(side * Math.cos(a) * r, MID + Math.sin(a) * r * 0.86, -side * x)
+      })
+      b.kind = KIND.plain
+    })
+}
+
+/** A glass bridge from the hall to the plane, as wide as a street. */
+function* gate(stage: Stage) {
+  const s0 = SEGUNDO.carousel - 8
+  const s1 = TAIL - 1
+  const half = 11.4
+  const arc = (r: number): Corner[] =>
+    Array.from({ length: 13 }, (_, i) => {
+      const a = Math.PI * (1 - i / 12)
+      return [Math.cos(a) * r, 3.2 + Math.sin(a) * r * 0.66]
+    })
+  for (let s = s0; s <= s1; s += 6) {
+    const p = between(stage, s)
+    stage.stand({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, s, p }, (b, far) => {
+      b.kind = KIND.steel
+      const ribs = arc(half)
+      pipe(
+        b,
+        '#f7f4ec',
+        [
+          [-half, -0.6, 0],
+          ...ribs.map(([x, y]) => [x, y, 0] as const),
+          [half, -0.6, 0],
+        ],
+        0.26,
+        far ? 5 : 10,
+      )
+      // Legs down to the apron.
+      for (const x of [-half + 1.4, half - 1.4]) {
+        // None in the way of those who drive below.
+        const [gx, gz] = [p.x - p.nx * x, p.z - p.nz * x]
+        const low = stage.track.samples.some(
+          (q) =>
+            q.s < SEGUNDO.xray + 40 &&
+            Math.hypot(q.x - gx, q.z - gz) < q.rightW + 3,
+        )
+        if (low) continue
+        b.tube('#aab4c1', x, -0.6, 0, 0.4, x, -6.4, 0, 0.5, far ? 6 : 14)
+        b.box('#5b6675', x, -6.1, 0, 1.6, 0.3, 1.6)
+      }
+      b.kind = KIND.plain
+      b.glow = 0.9
+      b.box('#ffe9b0', 0, 3.2 + half * 0.66 - 0.4, 0, 5, 0.1, 0.4)
+      b.glow = 0
+    })
+  }
+  yield 'ribs of the gate'
+  // Bars between the ribs, a low wall, and the underside.
+  const wall = (side: number): Corner[] =>
+    side < 0
+      ? [
+          [-half - 0.1, -0.5],
+          [-half - 0.1, 1],
+          [-half + 0.1, 1.06],
+          [-half + 0.1, 0],
+        ]
+      : [
+          [half - 0.1, 0],
+          [half - 0.1, 1.06],
+          [half + 0.1, 1],
+          [half + 0.1, -0.5],
+        ]
+  for (const side of [-1, 1])
+    loft(stage, s0, s1, 3, wall(side), () => ({
+      color: C.orange,
+      kind: KIND.gloss,
+    }))
+  for (const i of [1, 3, 6, 9, 11]) {
+    const [x, y] = arc(half)[i]
+    loft(
+      stage,
+      s0,
+      s1,
+      3,
+      [
+        [x - 0.12, y + 0.1],
+        [x + 0.12, y + 0.1],
+      ],
+      () => ({ color: '#e4e9ee', kind: KIND.metal }),
+    )
+    loft(
+      stage,
+      s0,
+      s1,
+      3,
+      [
+        [x + 0.12, y - 0.1],
+        [x - 0.12, y - 0.1],
+      ],
+      () => ({ color: '#c9d1da', kind: KIND.metal }),
+    )
+  }
   loft(
     stage,
-    NOSE - 2,
-    RUNWAY,
-    3.6,
+    s0,
+    s1,
+    3,
     [
-      [9.4, -0.12],
-      [-9.4, -0.12],
+      [half, -0.7],
+      [-half, -0.7],
     ],
-    () => ({ color: '#e0a024' }),
-    { far: false },
+    () => ({ color: '#8b96a5', kind: KIND.metal }),
+  )
+  yield 'gate'
+  // People who are late for something, behind the rail.
+  for (let i = 0; i < 9; i++) {
+    const s = s0 + 5 + i * 4.4
+    const side = i % 2 ? 1 : -1
+    const p = between(stage, s)
+    const lat = side * (half - 1.1)
+    if (Math.abs(lat) < p.rightW + 0.4) continue
+    stage.stand(
+      { x: p.x - p.nx * lat, y: p.y, z: p.z - p.nz * lat, yaw: p.yaw, s, p },
+      (b, far) => {
+        person(b, i * 5 + 2, { turn: -side * 1.1 })
+        const from = b.pos.length
+        luggage(b, far, i * 3, 0.5)
+        b.rework(from, (v) => v.set(v.x + 0.6, v.y, v.z + 0.4))
+      },
+    )
+  }
+  stage.over(
+    SEGUNDO.carousel + 8,
+    'GATE 7',
+    { back: '#24406b', edge: C.yellow, ink: '#ffffff', lit: true },
+    8.6,
+    9,
+    2.2,
+    '#f7f4ec',
+  )
+  const p = between(stage, TAIL - 4)
+  stage.signs.add(
+    'NOW BOARDING: GROUP 9 OF 4',
+    {
+      slim: true,
+      back: '#20262f',
+      edge: '#20262f',
+      ink: '#ffc84a',
+      bare: true,
+      lit: true,
+    },
+    p.x,
+    p.y + 9.4,
+    p.z,
+    p.yaw,
+    13,
+    1.6,
   )
 }
 
-/** Diamonds woven into the carpet, all the way down the aisle. */
-function weave(stage: Stage) {
-  for (let s = TAIL + 4, i = 0; s < NOSE - 3; s += 3, i++) {
-    const b = stage.plot.at(s)[0]
-    b.kind = KIND.room
-    b.glow = 0.26
-    const lats = s < STAIRS - 6 ? [-4.6, 0, 4.6] : [-4.6]
-    for (const lat of lats)
-      for (const [r, long, lift, color] of [
-        [1.7, 1.36, 0.035, i % 2 ? '#ff9a3d' : '#ffc42e'],
-        [0.8, 0.64, 0.055, i % 2 ? '#fff0cf' : '#1fa7a0'],
-      ] as const) {
-        const c = ink(color)
-        const put = (ds: number, dl: number) => {
-          const p = across(stage, s + ds, lat + dl, lift)
-          return b.vert(p.x, p.y, p.z, c)
-        }
-        const [near, right, ahead, left] = [
-          put(-long, 0),
-          put(0, r),
-          put(long, 0),
-          put(0, -r),
-        ]
-        b.idx.push(near, right, ahead, near, ahead, left)
-      }
-    b.kind = KIND.plain
-    b.glow = 0
-  }
-}
-
 export function* jumbo(stage: Stage) {
-  const { seat } = hangarLine(stage)
-  weave(stage)
-  yield 'weave'
   yield* skin(stage)
-  yield 'skin'
-  hood(stage)
-  yield 'hood'
-  limbs(stage)
-  yield 'limbs'
+  tail(stage)
+  yield 'tail'
+  yield* limbs(stage)
   visor(stage)
   yield 'visor'
-  yield* galley(stage)
-  yield 'galley'
-  yield* lounge(stage)
-  yield 'lounge'
   yield* cabin(stage)
-  yield 'cabin'
   slide(stage)
+  name(stage)
   yield 'slide'
-  // Light from the ceiling, warm in the cabin and orange in the lounge.
-  for (let s = TAIL + 4; s < NOSE; s += 12) {
-    stage.lamp(seat(s, -4.4), '#ffd9a0', 11, 1, 6.4)
-    stage.lamp(seat(s + 6, 6), '#ff9a4a', 10, 1.1, 8.4)
+  yield* gate(stage)
+  const { seat } = cabinLine(stage)
+  for (let s = TAIL + 5; s < NOSE; s += 11) {
+    stage.lamp(seat(s, -5.6), '#ffdca8', 13, 1, 7)
+    stage.lamp(seat(s + 5, 5.6), '#ffdca8', 13, 1, 7)
   }
-  stage.lamp(seat(NOSE + 10, 0), '#ffc42e', 16, 1.4, 6)
-  // Its name, painted over the curve of the roof on both sides.
-  const ledge = OUT.slice(6, 9)
-  for (const side of [-1, 1])
-    stage.stand(seat(434, 0), (b, far) => {
-      const from = b.pos.length
-      b.glow = 0.2
-      blockText(b, 'JETSTREAM', far ? C.orange : '#f2722b', 1.14, 0)
-      b.glow = 0
-      b.rework(from, (v) => {
-        const { x, y, z } = v
-        let t = y + 3.4
-        let i = 0
-        const len = (k: number) =>
-          Math.hypot(
-            ledge[k + 1][0] - ledge[k][0],
-            ledge[k + 1][1] - ledge[k][1],
-          )
-        while (i < ledge.length - 2 && t > len(i)) t -= len(i++)
-        const u = t / len(i)
-        const lat = ledge[i][0] + (ledge[i + 1][0] - ledge[i][0]) * u
-        const up = ledge[i][1] + (ledge[i + 1][1] - ledge[i][1]) * u
-        const out = 0.1 + z * 1.6
-        v.set(side * (-lat + out * 0.8), up + out * 0.6, -side * x)
-      })
-    })
+  stage.lamp(seat(NOSE + 8, 0), '#ffc42e', 16, 1.2, 5)
 }

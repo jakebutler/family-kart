@@ -1,72 +1,100 @@
 // The road's surfaces, the ground beside it and its fences.
 import type { Keys } from '../../../../gp/courses/kit'
-import { ROSEMARY } from '../../../../gp/courses/rosemary'
+import { yAt } from '../../../../gp/courses/rosemary'
 import type { GpSample } from '../../../../gp/types'
 import { pick } from '../../course'
-import { hash, KIND } from '../../mesh'
+import { ease, hash, KIND, noise2 } from '../../mesh'
 import { RAILS } from '../../rails'
 import type { Look, Rung, Theme } from '../../theme'
+import { R, roomAt } from './layout'
 import {
   CHALK,
   CLAY,
   CONCRETE,
   CREAM,
-  DIRT,
-  DRAIN,
-  FENCE,
-  FURROW,
   GOLD,
   LAWN,
-  MUD,
-  PEBBLE,
-  PLANKS,
   RED,
   ROYAL,
-  SAND,
-  STONES,
-  TERRACOTTA,
+  SOIL,
   TURF,
 } from './palette'
 
-const R = ROSEMARY
-export const indoorsAt = (s: number) => s < R.door || s >= R.patio
 const odd = (n: number) => Math.floor(n) % 2 !== 0
 
-/** Both sides rise and fall together, but for a few places. */
-const SIDES: Keys = [
-  [58, 5],
-  [76, 4],
-  [100, 3.6],
-  [150, 4.2],
-  [186, 7.2],
-  [204, 6.9],
-  [236, 11],
-  [252, 11.7],
-  [366, 11.7],
-  [384, 13],
-  [420, 15],
-  [600, 15],
-  [626, 15],
-  [650, 12.5],
-  [670, 12.2],
-  [744, 11.8],
-  [764, 9.8],
-  [790, 4],
-  [816, 1.5],
+/** Metres that the ground beside the road lies above it, left and right. */
+const BESIDE: [s: number, left: number, right: number][] = [
+  [240, 0.2, 0.2],
+  [370, 0.2, 0.2],
+  [384, -0.1, -0.1],
+  [600, -0.1, -0.1],
+  [640, -0.5, -0.5],
+  [766, -0.4, -0.4],
+  [780, 5, 5],
+  [804, 9, 9],
+  // The pipe lies free: whoever is in it sees nothing else.
+  [812, -2, -2],
+  [936, -2, -2],
+  [942, 13, 12],
+  [946, 13, 12],
+  [958, 9, 8],
+  [1000, 8, 9.5],
+  [1040, 7, 6],
+  [1064, 1.4, 1.2],
+  [1100, 0.7, 0.9],
+  [1200, 0.8, 0.8],
+  [1216, 0, 0],
+  [1330, 0, 0],
+  [1356, -7, -7],
+  [1364, -8, -8],
 ]
-const HOME: Keys = [
-  [1036, 3],
-  [1076, 9.2],
-  [1112, 11.8],
-  [1126, 10.4],
-  [1140, 7.6],
-  [1216, 7.4],
-]
+
+const keysOf = (k: 1 | 2): Keys => {
+  const out: [number, number][] = []
+  for (let i = 0; i + 1 < BESIDE.length; i++) {
+    const [a, b] = [BESIDE[i], BESIDE[i + 1]]
+    const n = Math.max(1, Math.round((b[0] - a[0]) / 8))
+    for (let j = 0; j < n; j++) {
+      const u = j / n
+      const s = a[0] + (b[0] - a[0]) * u
+      out.push([s, yAt(s) + a[k] + (b[k] - a[k]) * u])
+    }
+  }
+  const end = BESIDE[BESIDE.length - 1]
+  out.push([end[0], yAt(end[0]) + end[k]])
+  return out
+}
+
+/** Heights of open ground at a few places, blended by distance. */
+const ANCHORS = [
+  // The golden hill over the house.
+  [30, -20, 40],
+  [28, -60, 36],
+  [60, 10, 34],
+  [0, 10, 30],
+  // The park, and the valley of the creek.
+  [120, 130, 13],
+  [60, 180, 11],
+  [120, 200, 13],
+  [20, 150, 11],
+  [-60, 150, 10],
+  [-110, 110, 9],
+  [-20, 200, 10],
+  [262, 170, 14],
+  [240, 20, 16],
+  [190, 0, 20],
+  [-215, 90, 12],
+  [-190, 0, 14],
+  [-110, -70, 16],
+  [-40, -80, 24],
+  [100, 300, 13],
+  [-60, 300, 14],
+] as const
+
 export const land: Theme['land'] = {
-  left: [...SIDES, [850, 1.8], [900, 2.6], [960, 2.4], [1012, 1.8], ...HOME],
-  right: [...SIDES, [850, 1.3], [900, 1.5], [1012, 1.5], ...HOME],
+  left: keysOf(1),
+  right: keysOf(2),
   hills(x, z, out) {
-    // Heights at a few anchors, blended by distance.
     let sum = 0
     let weight = 0
     for (const [ax, az, h] of ANCHORS) {
@@ -74,70 +102,85 @@ export const land: Theme['land'] = {
       sum += h * w
       weight += w
     }
-    return sum / weight + Math.min(44, out * 0.34)
+    const roll = noise2(x / 46 + 3, z / 46 + 9) * 5
+    const high =
+      sum / weight +
+      roll * ease(0, 60, out) +
+      Math.min(58, out * 0.4) * (0.6 + noise2(x / 60 + 1, z / 60) * 0.7)
+    // Behind the chimney the hill makes way for the shaft.
+    const back = Math.max(0, z - 68, 30 - z)
+    const free = 1 - ease(13, 24, Math.hypot(x, back))
+    const pit = Math.min(high, 8 - (66 - z) * 0.33)
+    return high + (pit - high) * free
   },
 }
-const ANCHORS = [
-  // The hill with the letters on it.
-  [6, -236, 52],
-  [0, 0, 6],
-  [-60, 0, 9],
-  [-30, -120, 5],
-  [40, -190, 9],
-  [110, -180, 13],
-  [60, -80, 6],
-  [120, -60, 15],
-  [180, -90, 13],
-  [237, -100, 12],
-  [270, -110, 13],
-  [235, -210, 15],
-  [330, -200, 16],
-  [230, -10, 5],
-  [170, 60, 3],
-  [120, 30, 5],
-  [80, 90, 3],
-  [120, 170, 5],
-  [40, 185, 11],
-  [40, 90, 8],
-  [-20, 110, 9],
-] as const
+
+const plain = (color: string): Look => ({
+  worn: 0,
+  kind: KIND.plain,
+  paint: () => color,
+  kerb: () => null,
+  line: null,
+  shoulder: () => color,
+  shoulderKind: KIND.plain,
+})
 
 export function look(): (p: GpSample) => Look {
-  const boards: Look = {
-    // Polished once a week. The rest of the week looks like this.
-    worn: 0.2,
-    kind: KIND.wood,
-    paint: (p, _u, lane) =>
-      pick(PLANKS, Math.floor(p.i / 3 + lane * 1.7) * 3.1 + lane),
-    kerb: () => null,
-    line: null,
-    shoulder: (p) => pick(PLANKS, p.i),
+  // Play road: black tape on floorboards, as any three-year-old would lay it.
+  const tape: Look = {
+    worn: 0.25,
+    kind: KIND.rubber,
+    paint: (p) => pick(['#565c70', '#525869', '#5a6075'], Math.floor(p.i / 6)),
+    kerb: () => '#f4f1e6',
+    line: '#ffffff',
+    shoulder: () => '#4a4e5e',
+    shoulderKind: KIND.rubber,
   }
-  const tiles: Look = {
-    ...boards,
+  // The hearth rug, which has known three generations of cars.
+  const rug: Look = {
+    ...plain('#b3202f'),
+    kind: KIND.carpet,
+    worn: 0.2,
+    paint: (p, u, lane) => {
+      const a = Math.abs(u)
+      if (a > 0.86) return odd(p.i) ? '#1f6f45' : '#2a8455'
+      if (a > 0.76) return '#fff0cf'
+      const k = Math.abs(((p.i + 400) % 8) - 4) - Math.abs(lane)
+      if (Math.abs(k % 4) === 0) return '#ffd98a'
+      if (Math.abs(k % 4) === 2) return '#8f1524'
+      return odd(p.i + lane) ? '#c22a3a' : '#b8212f'
+    },
+    shoulder: (p) => (odd(p.i) ? '#ffd98a' : '#fff0cf'),
+    shoulderKind: KIND.carpet,
+  }
+  const hearth: Look = {
+    ...plain('#9a8f86'),
     kind: KIND.tile,
-    paint: (p, _u, lane) => (odd(p.i / 2 + lane) ? '#f7efdd' : '#a9c69a'),
-    shoulder: (p) => (odd(p.i / 2) ? '#f7efdd' : '#a9c69a'),
+    worn: 0.5,
+    paint: (p, _u, lane) =>
+      pick(['#a89c90', '#93877c', '#b5a99c', '#8b7f76'], p.i * 3 + lane * 7),
     shoulderKind: KIND.tile,
   }
-  const steps: Look = {
-    worn: 0,
-    kind: KIND.plain,
-    paint: (p) => (p.i % 2 ? '#f0dcb8' : TERRACOTTA),
-    kerb: () => null,
-    line: null,
-    shoulder: () => CREAM,
-    shoulderKind: KIND.plain,
+  const box: Look = {
+    ...plain('#c89a62'),
+    kind: KIND.cardboard,
+    worn: 0.3,
+    paint: (p, _u, lane) =>
+      pick(['#cb9e66', '#c4955c', '#d1a56d'], Math.floor(p.i / 5) + lane),
+    shoulderKind: KIND.cardboard,
   }
   const drive: Look = {
     kind: KIND.road,
     paint: (p) => pick(CONCRETE, Math.floor(p.i / 4) * 2.3),
     kerb: () => '#e9e4d8',
     line: null,
-    shoulder: (p, side) =>
-      (side < 0 ? p.leftShoulder : p.rightShoulder) > 2
-        ? pick(['#a3d65c', '#94c94f'], p.i)
-        : pick(LAWN, p.i * 3 + side),
+    shoulder: (p, side) => pick(LAWN, p.i * 3 + side),
+  }
+  const garage: Look = {
+    ...drive,
+    worn: 0.7,
+    shoulder: () => CONCRETE[0],
+    shoulderKind: KIND.road,
   }
   const street: Look = {
     ...drive,
@@ -149,99 +192,61 @@ export function look(): (p: GpSample) => Look {
     line: '#ffe08a',
   }
   const pitch: Look = {
-    worn: 0.35,
-    kind: KIND.leaf,
+    worn: 0.25,
+    kind: KIND.lawn,
     paint: (p) => TURF[odd(p.s / 8) ? 1 : 0],
-    kerb: () => CHALK,
+    kerb: () => null,
     line: null,
     shoulder: (p) => TURF[odd(p.s / 8) ? 1 : 0],
-  }
-  const tunnel: Look = {
-    kind: KIND.plain,
-    worn: 0,
-    // Rubber mats, so that nobody slips in their cleats.
-    paint: (p, u) =>
-      Math.abs(u) < 0.3 ? (odd(p.s / 4) ? '#ffc531' : '#3a66c4') : '#3a66c4',
-    kerb: () => GOLD,
-    line: null,
-    shoulder: () => '#47557a',
-    shoulderKind: KIND.plain,
+    shoulderKind: KIND.lawn,
   }
   const base: Look = {
     kind: KIND.sand,
+    worn: 0.6,
     paint: (p, u) => pick(CLAY, p.i * 1.3 + Math.round(u * 4)),
     kerb: () => CHALK,
     line: null,
-    shoulder: (p, side) => pick(side < 0 ? LAWN : CLAY, p.i * 3 + side),
+    shoulder: (p, side) => pick(side > 0 ? TURF : CLAY, p.i * 3 + side),
   }
-  const slide: Look = {
-    ...base,
-    paint: (p, u) => pick(['#c96a38', '#c26434'], p.i + Math.round(u * 3)),
-    shoulder: (p, side) => pick(CLAY, p.i * 3 + side),
-    shoulderKind: KIND.sand,
-  }
-  const drain: Look = {
-    worn: 0.4,
-    kind: KIND.road,
+  const wash: Look = {
+    ...drive,
+    worn: 0.6,
+    kind: KIND.concrete,
     // A trickle runs down the middle.
     paint: (p, u) =>
-      Math.abs(u) < 0.3 && p.s > R.drain[0] + 10
-        ? pick(['#3fb4c6', '#4abccd'], p.i)
-        : pick(DRAIN, p.i * 1.7 + u),
+      Math.abs(u) < 0.2 && p.s > 784
+        ? pick(['#6fb0bd', '#78b9c4'], p.i)
+        : pick(CONCRETE, Math.floor(p.i / 4) * 1.7),
     kerb: () => null,
-    line: null,
-    shoulder: () => '#7a858f',
-    shoulderKind: KIND.road,
+    shoulder: () => '#b5b1a6',
+    shoulderKind: KIND.concrete,
   }
-  const beach: Look = {
-    worn: 0.6,
-    kind: KIND.sand,
-    // Raked in stripes, like the infield of a tidy club.
-    paint: (p, u) =>
-      odd(p.s / 6) ? '#ecca82' : pick(SAND, p.i * 1.7 + Math.round(u * 5)),
-    kerb: () => null,
-    line: null,
-    shoulder: (p, side) => pick(MUD, p.i * 3 + side),
-    shoulderKind: KIND.rock,
-  }
-  const bed: Look = {
-    ...beach,
-    worn: 0,
-    // Sand where one swims, and soft colours beside it.
-    paint: (p, u, lane) => {
-      const wild = hash(p.i * 3.1 + lane * 7.7)
-      return Math.abs(u + 0.2) < 0.34 && wild < 0.86
-        ? pick(PEBBLE, p.i * 1.9 + Math.round(u * 6))
-        : pick(STONES, wild * 97)
+  const stream: Look = {
+    ...plain('#3f9fa8'),
+    kind: KIND.wet,
+    flow: true,
+    paint: (p, u) => {
+      const wild = hash(p.i * 1.7 + u * 13)
+      if (p.s > 966 && p.s < 976) return wild < 0.6 ? '#e9fbfb' : '#a5e0e2'
+      if (Math.abs(u) > 0.8) return pick(['#5f9b86', '#69a58c'], p.i)
+      return pick(
+        ['#2f97a6', '#3aa5b1', '#2a8b9d', '#45b1ba'],
+        p.i * 0.7 + u * 3,
+      )
     },
+    shoulder: (p) => pick(['#8a7a58', '#7f7050'], p.i),
+    shoulderKind: KIND.dirt,
   }
-  const rows: Look = {
-    kind: KIND.rock,
-    paint: (p, u, lane) =>
-      lane % 2 ? pick(FURROW, p.i + u) : pick(DIRT, p.i * 1.3 + u * 5),
+  const path: Look = {
+    kind: KIND.dirt,
+    worn: 0.7,
+    paint: (p, u) => pick(SOIL, Math.floor(p.i / 3) * 1.3 + Math.round(u * 2)),
     kerb: () => null,
     line: null,
-    shoulder: (p, side) => pick(DIRT, p.i * 3 + side),
-    shoulderKind: KIND.rock,
+    shoulder: (p, side) => pick(['#6f8f3c', '#7b9a45', '#648436'], p.i + side),
+    shoulderKind: KIND.lawn,
   }
-  const over: Look = {
-    kind: KIND.wood,
-    paint: (p, u) =>
-      p.s < 1122 && (p.s + Math.abs(u) * 4) % 6 < 2
-        ? GOLD
-        : pick(FENCE, p.i * 1.3),
-    kerb: (p) => (odd(p.s / 4) ? RED : CREAM),
-    line: null,
-    shoulder: (p) => pick(FENCE, p.i),
-  }
-  const yard: Look = {
-    ...drive,
-    worn: 0.2,
-    kind: KIND.leaf,
-    paint: (p) => pick(LAWN, Math.floor(p.i / 3)),
-    kerb: () => null,
-  }
-  const patio: Look = {
+  const deck: Look = {
     ...drive,
     worn: 0.3,
     kind: KIND.tile,
@@ -254,112 +259,134 @@ export function look(): (p: GpSample) => Look {
     shoulder: (p) => pick(['#e2c39a', '#d9a988'], p.i),
     shoulderKind: KIND.tile,
   }
+  const pool: Look = {
+    ...plain('#35c3e6'),
+    kind: KIND.wet,
+    flow: true,
+    paint: (p, u) =>
+      pick(['#33c0e4', '#48cdee', '#29b2da', '#5bd6f2'], p.i * 0.9 + u * 3),
+    shoulder: () => '#d8f3fa',
+    shoulderKind: KIND.tile,
+  }
+  const planks: Look = {
+    kind: KIND.planks,
+    worn: 0.4,
+    paint: (p) => pick(['#d3a062', '#c99556', '#dcaa6d'], Math.floor(p.i / 2)),
+    kerb: (p) => (odd(p.s / 4) ? RED : CREAM),
+    line: null,
+    shoulder: (p) => pick(['#c99556', '#d3a062'], p.i),
+    shoulderKind: KIND.planks,
+  }
+  const roof: Look = {
+    ...plain('#c4623c'),
+    kind: KIND.roof,
+    worn: 0.2,
+    paint: (p, u) =>
+      pick(['#c9683f', '#bd5c37', '#d27348'], p.i * 1.3 + Math.round(u * 3)),
+    shoulderKind: KIND.roof,
+  }
+  const soot: Look = {
+    ...plain('#4a403c'),
+    kind: KIND.brick,
+    worn: 0.5,
+    paint: (p, u) =>
+      pick(['#5a4a44', '#4e413c', '#63514a'], p.i * 1.3 + Math.round(u * 3)),
+    shoulderKind: KIND.brick,
+  }
   return ({ s }) => {
-    if (s < R.door - 2) return boards
-    if (s < R.steps) return steps
-    if (s < 104) return drive
-    if (s < 246) return street
-    if (s < 374) return pitch
-    if (s >= R.tunnel[0] && s < R.tunnel[1]) return tunnel
-    if (s < 604) return base
-    if (s < R.drain[0]) return slide
-    if (s < R.drain[1]) return drain
-    if (s < 838) return beach
-    if (s < R.water[1]) return bed
-    if (s < 1024) return beach
-    if (s < R.garden[1]) return rows
-    if (s < 1138) return over
-    if (s < 1168) return yard
-    if (s < R.patio) return patio
-    return s < 1238 ? tiles : boards
+    if (s < 33) return rug
+    if (s < R.room[1]) return tape
+    if (s < R.garage[0] - 2) return box
+    if (s < R.garage[1]) return garage
+    if (s < 377) return street
+    if (s < 494) return pitch
+    if (s < R.shot[0] + 6) return base
+    if (s < 806) return wash
+    if (s < R.lawn[0]) return stream
+    if (s < R.lawn[1]) return path
+    if (s < R.board[1]) return deck
+    if (s < R.pool[1]) return pool
+    if (s < R.ramp[0]) return drive
+    if (s < R.roof[0]) return planks
+    if (s < R.chimney[0]) return roof
+    if (s < R.chimney[1] - 2) return soot
+    return s < 1426 ? hearth : rug
   }
 }
 
 /** Ground beside the road that is not simply a lawn. */
 export const verge: Theme['verge'] = (p, side, foot, land) => {
   const { s } = p
-  if (indoorsAt(s)) {
-    // The floor runs on to the walls.
-    const tile = s >= R.patio && s < 1238
-    const color = !tile
-      ? pick(PLANKS, p.i)
-      : odd(p.i / 2)
-        ? '#f7efdd'
-        : '#a9c69a'
-    const kind = tile ? KIND.tile : KIND.wood
-    return [
-      [0, foot, color, kind],
-      [9, foot, color, kind],
-    ]
-  }
+  if (roomAt(s) || s < R.garage[1] || s >= R.roof[0] - 2) return null
   const bank = land.bank(p, side)
   const lawn = pick(LAWN, p.i)
-  if (s >= 246 && s < 374) {
+  if (s >= 377 && s < 496) {
     // The mower's stripes run on past the touchline.
     const turf = TURF[odd(s / 8) ? 1 : 0]
     return [
-      [0, foot - 0.02, turf, KIND.leaf],
-      [6, foot - 0.05, turf, KIND.leaf],
-      [12, foot - 0.1, turf, KIND.leaf],
+      [0, foot - 0.01, turf, KIND.lawn],
+      [5, foot - 0.04, turf, KIND.lawn],
+      [9, foot - 0.1, '#b9583c', KIND.rubber],
       [16, foot - 0.4, lawn, KIND.leaf],
     ]
   }
-  if (s >= R.tunnel[0] && s < R.tunnel[1]) {
-    // Painted walls as high as the ceiling, then the ground behind them.
-    const wall = foot + 7
+  if (s >= 496 && s < R.shot[0]) {
+    const turf = TURF[odd(s / 5) ? 1 : 0]
+    if (side > 0)
+      return [
+        [0, foot - 0.02, turf, KIND.lawn],
+        [8, foot, turf, KIND.lawn],
+        [14, foot, turf, KIND.lawn],
+      ]
     return [
-      [0, foot - 0.2, ROYAL, KIND.stucco],
-      [0.1, foot + 1.2, '#2d5fc9', KIND.stucco],
-      [0.15, wall, '#e4e9f2', KIND.stucco],
-      [2, wall + 0.2, lawn, KIND.leaf],
-      [7, Math.max(bank, wall - 1.5), lawn, KIND.leaf],
-      [16, bank - 0.8, lawn, KIND.leaf],
+      [0, foot - 0.02, pick(CLAY, p.i), KIND.sand],
+      [4, foot - 0.02, pick(CLAY, p.i + 1), KIND.sand],
+      [8, foot - 0.1, lawn, KIND.leaf],
+      [16, foot - 0.4, lawn, KIND.leaf],
     ]
   }
-  if (s >= 376 && s < 446 && bank - foot > 0.5) {
-    // Painted walls lead into the dugout and out of it.
-    const top = bank + 0.4
+  if (s >= 772 && s < R.pipe[0]) {
+    // The sloping sides of the wash.
+    const tone = pick(CONCRETE, Math.floor(p.i / 4))
     return [
-      [0, foot - 0.2, ROYAL, KIND.stucco],
-      [0.1, foot + 0.9, GOLD, KIND.stucco],
-      [0.12, foot + 1.3, GOLD, KIND.stucco],
-      [0.2, Math.max(top, foot + 1.4), ROYAL, KIND.stucco],
-      [0.9, Math.max(top, foot + 1.4), CHALK, KIND.plain],
-      [6, bank + 0.1, lawn, KIND.leaf],
-      [16, bank - 0.8, lawn, KIND.leaf],
-    ]
-  }
-  if (s >= 600 && s < R.drain[0]) {
-    // Clay walls hold up the infield beside the slide.
-    if (bank - foot < 1) return undefined
-    const rung = (out: number, y: number, k: number): Rung => [
-      out,
-      y,
-      pick(CLAY, p.i + k * 3),
-      KIND.rock,
-    ]
-    return [
-      rung(0, foot - 0.2, 0),
-      rung(0.5, foot + (bank - foot) * 0.5, 1),
-      rung(0.8, bank, 2),
-      [1.4, bank + 0.2, CHALK, KIND.plain],
-      [12, bank, lawn, KIND.leaf],
-      [18, bank - 1, lawn, KIND.leaf],
-    ]
-  }
-  if (s >= R.water[0] - 4 && s < R.water[1] + 4) {
-    // A muddy shore instead of a cliff.
-    const path = side > 0
-    const brim = path ? 1 : 0.35
-    const mud = (k: number) => pick(MUD, p.i + k * 3)
-    return [
-      [0, Math.min(foot - 0.2, brim), mud(0), KIND.rock],
-      [0.5, Math.min(foot + 2.4, brim - 0.4), mud(1), KIND.rock],
-      [0.8, brim - 0.3, mud(2), KIND.rock],
-      [path ? 1.8 : 3.4, brim, pick(SAND, p.i), KIND.sand],
-      [path ? 4 : 6, Math.max(bank, brim + 0.3), lawn, KIND.leaf],
-      [12, bank + 0.6, lawn, KIND.leaf],
+      [0, foot - 0.1, tone, KIND.concrete],
+      [6, Math.max(foot, bank - 0.3), tone, KIND.concrete],
+      [7.4, Math.max(foot, bank), '#d8d4c8', KIND.concrete],
+      [13, bank + 0.2, lawn, KIND.leaf],
       [18, bank - 0.8, lawn, KIND.leaf],
+    ]
+  }
+  if (s >= R.creek[0] && s < R.lawn[0] + 8) {
+    // Mud, roots and pebbles as high as houses.
+    const mud = (k: number) =>
+      pick(['#7a5c3c', '#6b5034', '#866644', '#745838'], p.i + k * 3)
+    const swell = (k: number) =>
+      (noise2(p.i / 5 + k * 7, side * 3 + k) - 0.5) * 2
+    return [
+      [0, foot - 0.2, mud(0), KIND.dirt],
+      [1.6 + swell(1), foot + (bank - foot) * 0.24, mud(1), KIND.dirt],
+      [3.4 + swell(2), foot + (bank - foot) * 0.62, mud(2), KIND.dirt],
+      [5.6 + swell(3), bank, pick(SOIL, p.i), KIND.dirt],
+      [11, bank + 1.2, '#5f8a34', KIND.lawn],
+      [18, bank + 0.6, '#547d2e', KIND.lawn],
+    ]
+  }
+  if (s >= R.lawn[0] && s < 1210) {
+    const soil = pick(SOIL, p.i)
+    return [
+      [0, foot - 0.05, soil, KIND.dirt],
+      [4, foot + 0.4, '#6d7f38', KIND.lawn],
+      [11, bank + 0.6, '#5f8a34', KIND.lawn],
+      [18, bank + 0.2, '#547d2e', KIND.lawn],
+    ]
+  }
+  if (s >= 1206 && s < 1266) {
+    const tile = pick(['#e2c39a', '#d9a988', '#ecd3ad'], p.i)
+    return [
+      [0, foot - 0.02, tile, KIND.tile],
+      [7, foot - 0.04, tile, KIND.tile],
+      [7.2, foot - 0.3, lawn, KIND.leaf],
+      [16, bank - 0.5, lawn, KIND.leaf],
     ]
   }
   return undefined
@@ -369,18 +396,32 @@ const PICKET = RAILS.picket(CHALK)
 const PADS = [ROYAL, ROYAL, CREAM, ROYAL, ROYAL, '#2fa05a'].map((c) =>
   RAILS.block(c, GOLD, 1.3),
 )
-const HANDRAIL = RAILS.tube(CHALK)
+const POOLSIDE = RAILS.tube('#dfe8ee')
 
-export const rail: Theme['rail'] = ({ s }, side, i) => {
-  if (indoorsAt(s) || s >= R.patio - 4) return null
-  if (s < R.steps) return HANDRAIL
-  if (s < 246) return PICKET
-  if (s < 372) return RAILS.party(i)
-  if (s >= R.tunnel[0] && s < R.tunnel[1]) return null
+export const rail: Theme['rail'] = ({ s }, _side, i) => {
+  if (roomAt(s) || s < R.garage[1] || s >= R.roof[0]) return null
+  if (s < 377) return PICKET
+  if (s < 494) return RAILS.party(i)
   if (s < 600) return PADS[Math.floor(i / 2) % 6]
-  if (s < 764) return null
-  if (s < R.water[0] - 4) return RAILS.wood
-  if (s < R.water[1] + 6) return null
-  if (s < R.garden[1]) return RAILS.wood
-  return s < 1140 ? null : PICKET
+  if (s < R.lawn[1]) return null
+  if (s < R.drive[0]) return s < R.board[1] ? POOLSIDE : null
+  return s < R.ramp[0] ? PICKET : RAILS.trestle
+}
+
+/** Colours of open ground: a golden hill, a green park, a little jungle. */
+export const ground: Theme['ground'] = (x, z, near) => {
+  const { s, seed, d } = near
+  if (s >= R.creek[0] - 6 && s < R.lawn[1])
+    return {
+      color: pick(['#5f8a34', '#547d2e', '#6b963c', '#4c7429'], seed),
+      kind: KIND.lawn,
+    }
+  // Over the living room nothing grows: tufts would hang from its ceiling.
+  const hill = x > -40 && x < 96 && z > -96 && z < 60
+  if (hill || (near.y > 17 && d > 8))
+    return {
+      color: pick(['#c9a650', '#d4b25c', '#bf9a47', '#ceae5e'], seed),
+      kind: hill ? KIND.lawn : KIND.leaf,
+    }
+  return undefined
 }

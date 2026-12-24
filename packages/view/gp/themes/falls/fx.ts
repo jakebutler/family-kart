@@ -3,13 +3,13 @@ import { reach } from '../../land'
 import { MIST, puff, SPARKS, SPRAY, STEAM } from '../../motes'
 import { MOTE, type MoteSpec } from '../../particles'
 import type { Theme } from '../../theme'
+import { FALLS_ALL } from './cascade'
 import { along, hauled, logLine } from './bridge'
 import { FALLS } from './falls'
 import { DIVE } from './life'
 import { BURNER, hallAt, SAWS, STACK } from './mill'
 import { RIPPLES } from './pups'
 import { DEPOT, LINE } from './street'
-import { CASCADES } from './water'
 import { CABIN } from './woodland'
 
 /** Clouds of spray that drift over the river and take their time. */
@@ -249,7 +249,7 @@ export const fx: Theme['fx'] = ({ track, caps, motes, chance }) => {
             0.8,
           )
         }
-        for (const [s0, s1, side] of CASCADES)
+        for (const { s0, s1, side } of FALLS_ALL.slice(1))
           if (chance(4 * thin, f.dt)) {
             const p = sample(s0 + Math.random() * (s1 - s0))
             const lat = side * (reach(p, side) - 0.4)
