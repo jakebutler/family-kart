@@ -1319,8 +1319,7 @@ export function stepKartPhysics(
     const wet = k.y < surface
     k.vy -= tune.gravity * pull * (wet ? tune.waterGravity * 0.4 : 1) * DT
     if (wet) k.vy *= 0.94
-    if (pull < 1 && !k.flat && k.mode === 'air')
-      hover(k, hit, steer, pull, tune)
+    if (pull < 1 && k.mode === 'air') hover(k, hit, steer, pull, tune)
     k.y += k.vy * DT
     if (k.flat) magLid(track, k, hit)
     k.airTicks++
