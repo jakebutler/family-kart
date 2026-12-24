@@ -244,6 +244,8 @@ void main() {
       // knows where the sun comes in, and there it must not glow.
       float roof = texture2D(uOpen, (p.xz - uOpenBox.xy) * uOpenBox.zw).g - p.y;
       thick *= 1.0 + (5.0 * known * uCast - 0.8 * (1.0 - known * uCast)) * smoothstep(1.0, 3.5, roof);
+      // Right before the lens it would be a brown veil over everything.
+      thick *= 0.12 + 0.88 * smoothstep(2.0, 16.0, t * stretch);
     }
     open = mix(1.0, open, uCast);
     sum += uSunHue * open * phase * thick * uAir.x * dt * exp(-t * 0.018);
