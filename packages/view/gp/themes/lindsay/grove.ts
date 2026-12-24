@@ -24,7 +24,7 @@ import { across, roadSite, sweep } from './sweep'
 import { duck, machine, olive, pump } from './works'
 
 /** Grass in the alleys: three greens that take turns. */
-const MOWN = ['#8cc152', '#7fb548', '#99cc5c', '#86bb4d'] as const
+const MOWN = ['#73a544', '#6b9c3e', '#82b04e', '#7aa948'] as const
 const EARTH = ['#a5713f', '#99673a', '#b07b47', '#935f35'] as const
 
 /** Where each row of trees runs at a station, or none. */
@@ -109,9 +109,13 @@ function* field(stage: Stage) {
         to,
         (s) => {
           const [l, r] = [row(s) + BED, next(s) - BED]
-          return [0, 0.26, 0.5, 0.74, 1].map(
-            (u) => [clip(s, l + (r - l) * u), 0.035] as const,
-          )
+          // Round at both ends, as a mower turns.
+          const near = Math.min(1, (s - from) / 5, (to - s) / 5)
+          const k = Math.sqrt(Math.max(0, 1 - (1 - near) ** 2))
+          return [0, 0.26, 0.5, 0.74, 1].map((u) => {
+            const v = 0.5 + (u - 0.5) * k
+            return [clip(s, l + (r - l) * v), 0.035] as const
+          })
         },
         (s, i) =>
           MOWN[
@@ -130,7 +134,17 @@ function* field(stage: Stage) {
             [-0.5, 0.1],
             [0.5, 0.1],
             [BED + 0.1, 0.03],
-          ].map(([o, up]) => [clip(s, row(s) + o), up] as const),
+          ].map(([o, up]) => {
+            const k = Math.min(
+              1,
+              0.05 + (s - from + 1) / 4,
+              0.05 + (to + 1 - s) / 4,
+            )
+            return [
+              clip(s, row(s) + o * Math.sqrt(Math.max(0, k))),
+              up,
+            ] as const
+          }),
         (s, i) => pickOf(EARTH, Math.floor(s / 3) + i * 7 + k * 13),
         { step: 2, long: 6, kind: KIND.dirt },
       )
@@ -163,6 +177,7 @@ function orchard(stage: Stage) {
         // Three limbs carry a crown that is high enough for karts and lenses.
         b.kind = KIND.bark
         const spin = hash(i * 5.3) * 6.3
+        ball(b, '#8a6a4a', 0.04, 2.62, 0, 0.4, 0.3, far ? 5 : 10, far ? 3 : 6)
         for (let k = 0; k < (far ? 1 : 4); k++) {
           const a = spin + k * 1.57
           b.tube(
@@ -223,7 +238,8 @@ const POT: Model = {
     b.kind = KIND.steel
     lathe(
       b,
-      (r) => ['#8a3f2a', '#9a4a30', '#74351f', '#4a4350', '#4a4350'][r] ?? INK,
+      (r) =>
+        ['#b8502f', '#c65a35', '#a04526', '#7a727e', '#857d88'][r] ?? '#6f6874',
       0,
       0,
       0,

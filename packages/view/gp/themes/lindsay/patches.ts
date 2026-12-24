@@ -81,12 +81,12 @@ function blot(b: Bag, far: boolean, stage: Stage, h: GpHazardDef, own: Kind) {
         b.vert(...at(a, q, y), c, tone)
       if (next)
         b.quad(
-          put(a1, share, up),
           put(a0, share, up),
-          put(a1, next[1], next[2]),
+          put(a1, share, up),
           put(a0, next[1], next[2]),
+          put(a1, next[1], next[2]),
         )
-      else b.tri(put(a1, share, up), put(a0, share, up), put(0, 0, up))
+      else b.tri(put(a0, share, up), put(a1, share, up), put(0, 0, up))
     }
   })
   b.kind = KIND.plain
@@ -103,19 +103,30 @@ function blot(b: Bag, far: boolean, stage: Stage, h: GpHazardDef, own: Kind) {
   if (h.look === 'mud') {
     // Ruts of those who went through before.
     for (const side of [-0.32, 0.3])
-      for (let i = -5; i < 5; i++) {
-        const spot = (u: number) => {
+      for (let i = -8; i < 8; i++) {
+        // Water stands in them, between two low banks.
+        const spot = (u: number, o: number, up: number, c: string) => {
           const p = roadSite(
             stage,
-            mid + (u / 5) * half * 0.86,
-            (h.lat ?? 0) + side * wide + Math.sin(u) * 0.3,
-            0.09,
+            mid + (u / 8) * half * 0.84,
+            (h.lat ?? 0) + side * wide + Math.sin(u * 0.7) * 0.3 + o,
+            up,
           )
-          return [p.x - home.x, p.y - home.y, p.z - home.z] as const
+          return b.vert(p.x - home.x, p.y - home.y, p.z - home.z, ink(c))
         }
-        const [p, q] = [spot(i), spot(i + 1)]
-        b.kind = KIND.dirt
-        b.tube('#7d5230', ...p, 0.13, ...q, 0.13, 4, false)
+        for (const [l, r, ul, ur, c, kind] of [
+          [-0.42, -0.2, 0.08, 0.17, '#7d5230', KIND.dirt],
+          [-0.2, 0.2, 0.1, 0.1, '#4a3a34', KIND.gloss],
+          [0.2, 0.42, 0.17, 0.08, '#7d5230', KIND.dirt],
+        ] as const) {
+          b.kind = kind
+          b.quad(
+            spot(i, l, ul, c),
+            spot(i, r, ur, c),
+            spot(i + 1, l, ul, c),
+            spot(i + 1, r, ur, c),
+          )
+        }
         b.kind = KIND.plain
       }
     for (let i = 0; i < 9; i++) {

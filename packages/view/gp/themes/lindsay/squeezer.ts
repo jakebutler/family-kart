@@ -52,7 +52,8 @@ function press(stage: Stage) {
     // The bowl, ribbed like the real thing.
     lathe(
       b,
-      (_, k) => (k % 2 ? CREAM : '#ffe9bd'),
+      (ring, k) =>
+        ring < 1 && k % 4 < 2 ? '#ffa840' : k % 2 ? CREAM : '#ffe9bd',
       0,
       up - 0.9,
       0,

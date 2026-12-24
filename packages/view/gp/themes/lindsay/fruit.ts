@@ -8,7 +8,7 @@ import { ORANGE, PEEL } from './place'
 export const FRUIT: Model = {
   key: 'lindsay fruit',
   hues: [ORANGE, PEEL, '#6b7f35', '#4f9a3a'],
-  reach: [9, 26, Infinity],
+  reach: [15, 34, Infinity],
   size: 1,
   draw(b, level) {
     b.kind = KIND.peel

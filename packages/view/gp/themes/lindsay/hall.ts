@@ -611,7 +611,7 @@ function exit(stage: Stage) {
 
 export function* packingHouse(stage: Stage) {
   yield* shell(stage)
-  for (let s = s0 + 4, n = 0; s < s1 - 14; s += 8, n++) {
+  for (let s = s0 + 4, n = 0; s < s1 - 30; s += 8, n++) {
     across(stage, s, (b, far) => bay(b, far, n, inWell(s)))
     stage.lamp(roadSite(stage, s, n % 2 ? -7.4 : 7.4), '#ffcf8a', 12, 1.3, 6.5)
     if (n % 6 === 5) yield 'bays'

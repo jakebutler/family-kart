@@ -9,7 +9,7 @@ import type { Stage } from '../../stage'
 import { folk } from './folk'
 import { crate } from './models'
 import { heap } from './fruit'
-import { inTune, onTable, toys } from './play'
+import { inTune, onTable, TABLE, toys, TUNE } from './play'
 import {
   CREAM,
   FORK,
@@ -378,7 +378,7 @@ function* tank(stage: Stage) {
   })
   // Its name, for those who take the outer chute.
   const out = roadSite(stage, (s0 + s1) / 2, -4.2, 0)
-  const yaw = out.yaw - Math.PI / 2
+  const yaw = out.yaw + Math.PI / 2
   stage.letter({ ...out, yaw }, 'LINDSAY WATER WORKS', 5.1, 0.35, 15, 2.1, {
     back: '#fff3dc',
     edge: '#c8462a',
@@ -604,6 +604,14 @@ function* beside(stage: Stage) {
   }
 }
 
+/** Where the brook begins and ends: also at the toys, which stay dry. */
+const ENDS = [366, TUNE.s0, TUNE.s1, TABLE.s0, TABLE.s1, FORK.s0 - 4].concat(
+  FORK.s1 + 4,
+  GAP.s0,
+  GAP.s1 + 2,
+  JUICER - 12,
+)
+
 /** Water runs down the middle, and a few oranges with it. */
 function trickle(stage: Stage) {
   for (const [a, z, wide] of [
@@ -617,18 +625,28 @@ function trickle(stage: Stage) {
       (s, p) => {
         // A brook has no ruler: it wanders, and it is never as wide twice.
         const mid = Math.sin(s * 0.09) * 0.4 + Math.sin(s * 0.31) * 0.16
-        const w = wide * (0.62 + 0.24 * Math.sin(s * 0.23) + hash(s) * 0.16)
-        return [-1, -0.88, 0.88, 1].map((u) => {
-          const lat = mid + u * w
+        const tip = Math.min(1, ...ENDS.map((e) => Math.abs(s - e) / 7))
+        const w =
+          wide * (0.5 + 0.2 * Math.sin(s * 0.23) + hash(s) * 0.14) * tip ** 0.6
+        return [-1, -0.8, -0.3, -0.16, 0.34, 0.46, 0.86, 1].map((u) => {
+          const lat =
+            mid + u * w + (Math.abs(u) < 0.5 ? Math.sin(s * 0.6) * 0.12 : 0)
           return [lat, skinAt(p, lat) + 0.05] as const
         })
       },
       (s, k) =>
         (s > FORK.s0 - 4 && s < FORK.s1 + 4) || inTune(s) || onTable(s)
           ? null
-          : k === 1
-            ? pickOf(['#3fa7b8', '#48b2c1', '#3a9dae'], s)
-            : '#d8f6f4',
+          : k === 0 || k === 6
+            ? // Foam, wherever a board sticks out.
+              hash(s * 1.3 + k) > 0.55
+              ? '#e2f7f4'
+              : '#3b93a3'
+            : k === 2 || k === 4
+              ? hash(s * 0.7 + k) > 0.35
+                ? '#8fd9de'
+                : '#3d9bab'
+              : pickOf(['#2f8ba0', '#358fa5', '#2b8399'], s + k),
       { step: 2, long: 8, kind: KIND.gloss },
     )
   }
