@@ -113,6 +113,7 @@ import {
   gpHud,
   gpHudCss,
   gpHudReset,
+  gpHush,
   gpNotes,
   hintOf,
   itemLocked,
@@ -987,6 +988,7 @@ function fresh(p: Phase) {
     d.needsNeutral = true
   })
   document.body.dataset.phase = p
+  if (p === 'results') gpHush()
   event((demo ? 'demo ' : '') + phase)
   broadcast()
 }
@@ -1292,14 +1294,18 @@ function listen() {
     }
   })
   room.on('leave', ({ slot }) => linkLost(slot - 1))
+  let lost = 0
   room.on('status', (state) => {
-    warn(
-      state === 'connected'
-        ? ''
-        : state === 'closed'
-          ? 'Room closed. Reload to start a new room.'
-          : 'Server connection lost. Reconnecting…',
-    )
+    clearTimeout(lost)
+    if (state === 'connected') warn('')
+    else if (state === 'closed')
+      warn('Room closed. Reload to start a new room.')
+    // A TV that was deaf for a moment is back before anybody can read this.
+    else
+      lost = window.setTimeout(
+        () => warn('Server connection lost. Reconnecting…'),
+        1500,
+      )
     if (
       state !== 'connected' &&
       !demo &&
@@ -2823,6 +2829,8 @@ async function boot() {
     finish: runAhead,
     /** The computer takes the wheel, or gives it back. */
     drive: (on: boolean) => (autopilot = on),
+    /** Big words, to see whether they fit. */
+    say: gpBanner,
     /** Holds the look round at a second of it. Null lets it go on. */
     hold: (t: number | null) => flight && (flight.held = t),
   }

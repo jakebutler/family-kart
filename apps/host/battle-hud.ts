@@ -364,7 +364,7 @@ export function battleHudCss() {
 #views:not(.players1) .bt-pane .bt-radar{width:5.7em;height:5.7em;right:.4em;bottom:.45em}
 .bt-pane .bt-radar[hidden],.bt-pane .gp-item[hidden]{display:none}
 .bt-pane .bt-watch{position:absolute;left:50%;bottom:.7em;transform:translateX(-50%);z-index:3;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:.2em .5em;width:max-content;max-width:94%;box-sizing:border-box;padding:.3em .8em;background:#0a1e42e8;border:2px solid #ffffffb0;border-radius:.45em;font:800 .95em/1.1 var(--type)}
-.bt-pane .bt-watch[hidden]{display:none}
+.bt-pane .bt-watch[hidden],body[data-phase='results'] .bt-watch{display:none!important}
 .bt-pane .bt-watch i{font-style:normal;font-size:.62em;letter-spacing:.1em;color:#9fc0ff}
 .bt-pane .bt-watch i:empty{display:none}
 .bt-pane .bt-watch em{font-style:normal;font-size:.66em;color:#ffe9a0}

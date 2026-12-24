@@ -2,6 +2,9 @@
 // browser record. In the second, wait on the brakes to let the ghost pass.
 import assert from 'node:assert/strict'
 import { rehearse } from './phone.mjs'
+
+// A slow machine may take several times as long.
+const PATIENCE = Number(process.env.E2E_PATIENCE ?? 1)
 await rehearse('trial-live', 'mode=trial', async ({ tv, phone, out }) => {
   async function start() {
     await phone.locator('body[data-phase=lobby] #ready').tap({ force: true })
@@ -12,7 +15,7 @@ await rehearse('trial-live', 'mode=trial', async ({ tv, phone, out }) => {
   await start()
   await tv
     .locator('body[data-phase=results] #title', { hasText: /family record/i })
-    .waitFor({ timeout: 65000 })
+    .waitFor({ timeout: 65000 * PATIENCE })
   const best = await tv.locator('.line span').innerText()
   await tv.getByRole('button', { name: 'Watch replay' }).click()
   await tv.locator('#instant-replay').waitFor()
@@ -32,6 +35,6 @@ await rehearse('trial-live', 'mode=trial', async ({ tv, phone, out }) => {
   await tv.screenshot({ path: out + '/ghost.png' })
   await tv
     .locator('body[data-phase=results] #body', { hasText: /Family best/ })
-    .waitFor({ timeout: 65000 })
+    .waitFor({ timeout: 65000 * PATIENCE })
   console.log('Record, replay and slower rematch verified', best)
 })

@@ -29,9 +29,11 @@ Press **X** to use the item shown under your driver name, or tap **ITEM** on a p
 
 Drivers further back roll the stronger items more often. The leader never gets a Seeker, Salmon, Jay or Star.
 
+Grown-ups and children can race each other. On **Family** and **Standard** the wind is in the back of everyone behind the leader, and a salmon takes whoever is far behind along until the others are in sight. On **Expert** nobody gets any help.
+
 Press **T** during a solo GP to tune the active race. Start with one change at a time. Lower **Steering response** for gentler taps or increase **Road grip** to slide less. Press **T** again to close the panel. **Restart race** starts over with your changes. **Apply next race** keeps them for subsequent races until page reload. Use **Copy JSON** and **Load JSON** to keep a setup across reloads.
 
-For a keyboard arena match, leave phones disconnected and choose **Balloons** directly in race setup. Pick a driver and choose **Start battle** to face three computer drivers.
+For a balloon battle on the keyboard, leave phones disconnected and choose **Balloon battle** in race setup. Pick a driver and choose **Start battle** to face three computer drivers.
 
 You race three computer drivers. Use **Difficulty** after the race to change the challenge, or **Next** to keep driving. Try beating your own medal and time on each built-in track at each difficulty. The browser remembers your last solo difficulty when local storage is available.
 

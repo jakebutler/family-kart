@@ -217,7 +217,25 @@ function showBanner() {
   const live = now >= bannerFrom && now < bannerUntil
   banner.classList.toggle('low', bannerLow)
   banner.hidden = !live
-  if (live) banner.textContent = bannerText
+  if (!live) return
+  const { clientWidth: wide } = el('game')
+  const mark = bannerText + wide
+  if (banner.dataset.mark === mark) return
+  banner.dataset.mark = mark
+  banner.textContent = bannerText
+  // Long names shrink until they fit, with some air on both sides.
+  banner.style.fontSize = ''
+  const room = (wide * 0.88) / banner.offsetWidth
+  if (room < 1)
+    banner.style.fontSize =
+      parseFloat(getComputedStyle(banner).fontSize) * room + 'px'
+}
+
+/** Nobody speaks into the results. */
+export function gpHush() {
+  bannerUntil = coachUntil = 0
+  for (const id of ['gpBanner', 'gpCoach'])
+    document.getElementById(id)?.setAttribute('hidden', '')
 }
 
 function showCoach() {
@@ -580,7 +598,7 @@ export function gpHudCss() {
 .gp-pane.through :is(.gp-item,.gp-alerts){display:none}
 .gp-pane.through .over{top:17%;font-size:1.7em}
 #views:is(.players3,.players4) .gp-pane.through .over{top:14%;font-size:1.2em}
-#game:has(#gpBanner:not([hidden])) .players1 .bt-pane :is(.over,.gp-alerts){visibility:hidden}
+#game:has(#gpBanner:not([hidden],.low)) .players1 .bt-pane :is(.over,.gp-alerts){visibility:hidden}
 body[data-phase='countdown'] #views .gp-pane .place:not(.bt-lives,.trial-rival){visibility:hidden}
 .pane>#gpCoach{top:9%;bottom:auto;max-width:56%;font-size:clamp(13px,2.1vh,27px)}
 .gp-pane .place.up{animation:gp-place-up .5s var(--spring)}
@@ -623,6 +641,8 @@ body[data-phase='countdown'] #views .gp-pane .place:not(.bt-lives,.trial-rival){
 .gp-pane .gp-alerts{position:absolute;left:50%;top:24%;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:.35em;pointer-events:none;white-space:nowrap}
 .gp-pane .gp-alerts b{display:flex;align-items:center;gap:.35em;padding:.42em .8em .3em;font:900 1.1em/1 var(--type)}
 .gp-pane .gp-alerts b[hidden]{display:none}
+.gp-pane .gp-alerts{width:94%}
+.gp-pane .gp-alerts .gp-note{max-width:74%;white-space:normal;text-wrap:balance;text-align:center;line-height:1.1}
 .gp-pane .gp-alerts i:empty{display:none}
 .gp-pane .gp-alerts i svg{width:1.5em;height:1.5em;display:block;margin-top:-.1em}
 .gp-pane .gp-alerts .gp-brake{background:var(--cranberry);font-size:1.6em}

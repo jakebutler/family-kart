@@ -32,7 +32,9 @@ Family tracks adapt [2025 US Census TIGER/Line](https://www2.census.gov/geo/tige
 | apps/pad                        | Touch capture, reconnect, controls, optional interpolated camera                |
 | apps/studio and packages/routes | Placement tools, smoothed road sampling, geometry validation, sanitized export  |
 | packages/contracts              | Wire message schemas, neutral input and bounded course transfers                |
-| packages/sim                    | Movement, gate order, time limits, gifts, recovery and results                  |
+| packages/gp                     | The Grand Prix engine: roads, karts, items, hazards, rivals and the six courses |
+| packages/battle                 | Balloon battles: three arenas, rules and computer drivers                       |
+| packages/sim                    | The first circuits: movement, gate order, time limits, gifts and results        |
 | packages/view                   | Original Three.js geometry, cameras and batched course scenery                  |
 
 ### Tests
