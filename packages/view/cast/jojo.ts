@@ -381,9 +381,6 @@ export function jojoBody(f: Figure, hide: Hide = furry) {
 /** Jojo in the seat of her cruiser, and well over the sides of it. */
 export const jojo = (seat: T.Object3D, wear: Wear): Figure => {
   const f = figure(seat, {
-    ...wear.arms,
-    hand: JOJO.milk,
-    bare: true,
     hips: [0, 0.62, 0.04],
     neck: [0.7, -0.1],
     skull: { y: 0.26, w: 0.46, h: 0.37, d: 0.41 },
