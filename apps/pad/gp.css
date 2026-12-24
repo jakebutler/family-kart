@@ -475,14 +475,14 @@
   position: absolute;
   z-index: 2;
   pointer-events: none;
-  left: 46%;
-  top: 22%;
-  width: min(17vw, 38vh, 210px);
+  left: 44.4%;
+  top: 27%;
+  width: min(13vw, 40vh, 210px);
   aspect-ratio: 1;
   transform: translateX(-50%);
 }
 #controller.gp.mirrored #radar {
-  left: 54%;
+  left: 55.6%;
 }
 #controller.gp.live #radar {
   left: auto;
@@ -504,7 +504,7 @@
   position: absolute;
   z-index: 3;
   left: 5%;
-  top: 26%;
+  top: 44%;
   width: 42%;
   display: grid;
   gap: 0.24em;
@@ -528,6 +528,9 @@
 }
 #controller.gp.watching :is(#steering, #pedal, #gas) {
   visibility: hidden;
+}
+#controller.gp.watching .controls {
+  grid-template-rows: 100% 0;
 }
 #controller.gp.watching #itemFace {
   font-size: max(18px, calc(28 * var(--unit)));

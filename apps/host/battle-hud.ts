@@ -139,9 +139,10 @@ export function battleHud(
   ]
   const slot = pane.querySelector<HTMLElement>('.gp-item')
   if (slot) slot.hidden = !inPlay
-  canvas.hidden = !inPlay
-  if (inPlay) {
-    gpItemSlot(k, pane)
+  // The words about the controls stand there before the start.
+  canvas.hidden = !inPlay || race.gp!.flow === 'countdown'
+  if (inPlay) gpItemSlot(k, pane)
+  if (!canvas.hidden) {
     const v = radarOf(race)
     if (v) {
       let radar = radars.get(canvas)

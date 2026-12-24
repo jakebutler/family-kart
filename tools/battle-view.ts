@@ -12,6 +12,7 @@ import {
 import type { Input } from '../packages/contracts'
 import { createRace, type Race } from '../packages/sim'
 import { BattleWorld } from '../packages/view/battle/world'
+import { look } from '../packages/view/gp/light'
 import type { GpQuality } from '../packages/view/gp/quality'
 
 const ask = new URLSearchParams(location.search)
@@ -25,6 +26,9 @@ gl.setPixelRatio(1)
 gl.setSize(innerWidth, innerHeight, false)
 gl.info.autoReset = false
 
+// Finer surfaces take a machine without a graphics chip a minute to paint.
+const skin = Number(ask.get('skin'))
+if (skin && look.skin) look.skin = Math.min(look.skin, skin)
 const race: Race = createRace([0, 1, 2, 3], Number(ask.get('seed') ?? 1))
 const no = [false, false, false, false]
 initBattle(race, {
@@ -37,7 +41,6 @@ initBattle(race, {
 const def = arenaOf(key)
 const world = BattleWorld.arena(def, { quality, phone: quality === 'low' })
 const cams = [0, 1, 2, 3].map(() => new T.PerspectiveCamera())
-world.warm(gl, cams[0])
 
 function step() {
   const inputs = new Map<number, Input>()
