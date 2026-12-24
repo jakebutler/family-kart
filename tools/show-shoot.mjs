@@ -102,27 +102,41 @@ async function pad(code, w = 844, h = 390, look) {
   return page
 }
 
-/** The look round before a race, a picture for every stretch. */
+/** The look round before a race, held still for a picture of every stretch. */
 async function flight(page, name) {
-  const word = page.locator('#flyover.on .word')
-  await word.waitFor({ state: 'attached' })
-  let last = ' '
-  for (let n = 1; ; n++) {
-    await page.waitForFunction(
-      (was) => {
-        const el = document.querySelector('#flyover .word')
-        return !el || el.textContent !== was
-      },
-      last,
-      { polling: 50 },
-    )
-    if (!(await page.locator('#flyover').count())) return
-    last = await word.textContent()
-    await wait(700)
-    if (!(await page.locator('#flyover').count())) return
+  await page.locator('#flyover.on').waitFor()
+  // Three stretches of 1.9 seconds, and then the drivers on the grid.
+  for (const [n, t] of [0.5, 1.4, 2.4, 3.3, 4.3, 5.2, 6.2, 7.6].entries()) {
+    await page.evaluate((t) => window.familyKart.hold(t), t)
+    await drawn(page)
     await shot(page, `${name}-flight-${n}`)
-    if (!last) return
   }
+  await page.evaluate(() => window.familyKart.hold(null))
+}
+/** A few pictures later, however slow this computer is. */
+const drawn = (page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+  })
+
+/** Whether the table fits on the screen. */
+async function fits(page, name) {
+  const over = await page.evaluate(() => {
+    const p = document.querySelector('#shade .panel')
+    return p ? p.scrollHeight - p.clientHeight : 0
+  })
+  said(name, over > 1 ? `PANEL IS ${over}px TOO TALL` : 'panel fits')
+}
+/** The drivers come to the steps, once their room shows its first picture. */
+async function party(page) {
+  await page
+    .waitForFunction(
+      () => document.querySelector('body.party #room.lit'),
+      null,
+      { timeout: 300000 },
+    )
+    .catch(() => said('NO PARTY'))
+  await wait(9000)
 }
 
 /** The best moment once more, in slow motion. */
@@ -193,8 +207,9 @@ const walk = {
     await shot(page, 'four-race-later')
     await finish(page)
     await recap(page, 'four')
-    await wait(9000)
+    await party(page)
     await shot(page, 'four-results')
+    await fits(page, 'four-results')
     await shot(pads[0], 'four-phone-results')
     for (const p of pads) await p.close()
     await page.close()
@@ -238,11 +253,9 @@ const walk = {
     await shot(page, 'race-57')
     await finish(page)
     await recap(page, 'race')
-    // The drivers come to the steps one by one, beside the table.
-    await wait(7000)
-    await shot(page, 'race-results-1')
-    await wait(9000)
-    await shot(page, 'race-results-2')
+    await party(page)
+    await shot(page, 'race-results')
+    await fits(page, 'race-results')
     await page.close()
   },
   async cup() {
