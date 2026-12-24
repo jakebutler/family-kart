@@ -371,6 +371,8 @@ export class SunShadow {
       cam.updateMatrixWorld(true)
       const t = target()
       gl.setRenderTarget(t)
+      // Where nobody drew a bed, the sea is deep.
+      gl.setClearAlpha(y === tall ? 1 : -20)
       gl.clear()
       gl.render(this.scene, cam)
       return t

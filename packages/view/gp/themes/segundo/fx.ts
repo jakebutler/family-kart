@@ -1,4 +1,5 @@
 // Fire, steam, clouds and sparks.
+import type * as T from 'three'
 import { SEGUNDO as S } from '../../../../gp/courses/segundo'
 import { flightPlace } from '../../../../gp/rides/cannon'
 import type { GpCannon } from '../../../../gp/rides/types'
@@ -90,6 +91,15 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
     buildBank(heaps(kit, flights[0], 0.2, 0.42, many), '#ffffff', 0.92),
     buildBank(heaps(kit, flights[1], 0.34, 0.56, many), '#ffffff', 0.92),
   ]
+  // Seen from above they lie in full sun, however dark the sky there is.
+  for (const [b, much] of [
+    [banks[0], 1.15],
+    [banks[1], 1.6],
+  ] as const) {
+    const hue = b.geometry.getAttribute('hue') as T.BufferAttribute
+    for (let i = 0; i < hue.count; i++)
+      hue.setXYZ(i, 0.94 * much, 0.98 * much, 1.06 * much)
+  }
   // Whoever is in orbit sees the clouds that the sky paints on the globe.
   for (const b of banks)
     b.onBeforeRender = (_gl, _scene, cam) =>

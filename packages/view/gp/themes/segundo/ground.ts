@@ -86,7 +86,7 @@ const SHARED: Keys = [
   [S.hall + 2, FIELD - 2.6],
   [S.nose + 2, FIELD - 2.6],
   [S.lip, FIELD - 2.6],
-  [S.lip + 12, 0],
+  [S.lip + 10, -6],
   [S.lip + 24, -8],
   [S.down - 40, -8],
 ]
