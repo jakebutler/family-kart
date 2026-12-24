@@ -1,3 +1,4 @@
+import { BAIL, BOW } from '../../../../gp/courses/longbeach'
 import { type Bag, hash, hash2, ink } from '../../mesh'
 import { fan } from '../../kit'
 import { ball, hang, lathe, pipe } from '../../shapes'
@@ -22,19 +23,25 @@ const FUNNEL = '#ff5238'
 const BRASS = '#f0bd4c'
 const TEAK = '#cda06e'
 
-/** The road runs straight along the ship: station minus metres east. */
-const S = 617
-const NORTH = 94
+/** She lies with her bow to the west. The road runs straight along her: metres
+ * from her stern are its station less this. */
+const S = BAIL - 8
+const EAST = 566 - S
+const NORTH = 99
 /** Metres right of the road to the middle of the hull, and its half width. */
 const MID = -2.6
 const HALF = 16.2
-export const STERN = 15
-// She ends soon after the ramp: slow karts drop steeply.
-export const STEM = 134
+const STERN = 15
+// She ends with the ramp: slow karts drop steeply.
+const STEM = 122
 
-/** Draws in metres east (`x`), right of the road and up. */
+const WEST = -Math.PI / 2
+/** A place in the world: metres from her stern, and right of the road. */
+const at = (x: number, lat: number) => ({ x: EAST - x, z: -NORTH - lat })
+
+/** Draws in metres from her stern (`x`), right of the road and up. */
 const aboard = (b: Bag, draw: () => void) => {
-  b.place(0, 0, -NORTH, Math.PI / 2)
+  b.place(EAST, 0, -NORTH, WEST)
   draw()
   b.home()
   b.kind = MAT.plain
@@ -54,7 +61,9 @@ const along = (keys: readonly (readonly [number, number])[], x: number) => {
   return keys[keys.length - 1][1]
 }
 /** The widths below were drawn for a longer bow. */
-const bow = (x: number) => (x < 124 ? x : 124 + ((x - 124) * 19) / (STEM - 124))
+const BODY = 110
+const bow = (x: number) =>
+  x < BODY ? x * (124 / BODY) : 124 + ((x - BODY) * 19) / (STEM - BODY)
 /** Half width at the deck and at the water, as a share of the full one. */
 const wide = (x: number) =>
   along(
@@ -92,7 +101,7 @@ const slim = (x: number) =>
     bow(x),
   )
 /** Height of the deck edge: the nose sits below the ramp. */
-const sheer = (x: number) => (x >= 128 ? 10.9 : 13.7)
+const sheer = (x: number) => (x >= 114 ? 10.9 : 13.7)
 
 /** Half width of the hull at a height, in metres. */
 export function beamAt(x: number, y: number) {
@@ -112,17 +121,17 @@ const XS = [
   60,
   72,
   84,
-  96,
-  106,
+  94,
+  102,
+  108,
+  111,
   114,
-  119,
-  124,
-  126,
-  128,
-  129.6,
-  131,
-  132.2,
-  133.2,
+  115.5,
+  117,
+  118.4,
+  119.6,
+  120.6,
+  121.4,
   STEM,
 ]
 
@@ -250,14 +259,14 @@ function portholes(stage: Stage) {
   }
   for (const side of [-1, 1])
     for (const y of [4.1, 7.2])
-      for (let x = y > 6 ? 19 : 24; x < 130; x += 3.6) {
-        if (y > 6 && x > 88 && x < 112) continue
+      for (let x = y > 6 ? 19 : 24; x < 118; x += 3.6) {
+        if (y > 6 && x > 76 && x < 104) continue
         const [near] = stage.plot.at(S + x)
         aboard(near, () => round(near, x, y, side, 0.52))
       }
   // Tall windows of the saloons in the white strake.
   for (const side of [-1, 1])
-    for (let x = 27; x < 124; x += 4) {
+    for (let x = 27; x < 112; x += 4) {
       const lat = MID + side * (beamAt(x, 11.4) + 0.02)
       stage.plot.at(S + x).forEach((b, far) => {
         if (far && Math.round(x) % 8 !== 3) return
@@ -529,16 +538,16 @@ export function* ship(stage: Stage) {
   yield 'portholes'
   const { plot, signs } = stage
   // Funnels.
-  for (const [i, s] of [678, 700, 722].entries())
+  for (const [i, s] of [52, 72, 92].map((d) => BAIL + d).entries())
     plot.at(s).forEach((b, far) => {
       const p = stage.sample(s)
-      b.place(p.x, 13.7, -NORTH + 0.6, Math.PI / 2, i === 1 ? 1.06 : 1)
+      b.place(p.x, 13.7, -NORTH - 0.4, WEST, i === 1 ? 1.06 : 1)
       funnel(b, far === 1)
       b.home()
       b.kind = MAT.plain
     })
   plot.at(S + 30).forEach((b, far) => {
-    b.place(30, 13.7, -NORTH, Math.PI / 2)
+    b.place(at(30, 0).x, 13.7, -NORTH, WEST)
     gate(b, far === 1)
     b.home()
     b.kind = MAT.plain
@@ -546,10 +555,10 @@ export function* ship(stage: Stage) {
   signs.add(
     'QUEEN MARY',
     { back: '#26304d', edge: '#ffd66b', ink: '#fff4dc', lit: true },
-    27 - 0.1,
+    at(26.9, 0).x,
     13.7 + 7.7,
-    -NORTH - 2.6,
-    Math.PI / 2,
+    at(0, -2.6).z,
+    WEST,
     12.6,
     2.1,
     false,
@@ -559,10 +568,10 @@ export function* ship(stage: Stage) {
   signs.add(
     'QUEEN MARY',
     name,
-    14.9,
+    at(14.9, 0).x,
     8.2,
-    -NORTH + MID,
-    Math.PI / 2,
+    at(0, MID).z,
+    WEST,
     9,
     1.9,
     false,
@@ -570,10 +579,10 @@ export function* ship(stage: Stage) {
   signs.add(
     'LONG BEACH',
     name,
-    14.9,
+    at(14.9, 0).x,
     6.4,
-    -NORTH + MID,
-    Math.PI / 2,
+    at(0, MID).z,
+    WEST,
     6.6,
     1.4,
     false,
@@ -582,10 +591,10 @@ export function* ship(stage: Stage) {
     signs.add(
       'QUEEN MARY',
       name,
-      100,
+      at(90, 0).x,
       7.3,
-      -NORTH + MID + side * (beamAt(100, 7.3) + 0.06),
-      side > 0 ? 0 : Math.PI,
+      at(0, MID + side * (beamAt(90, 7.3) + 0.06)).z,
+      side > 0 ? Math.PI : 0,
       19,
       3.3,
       false,
@@ -593,14 +602,14 @@ export function* ship(stage: Stage) {
   yield 'funnels'
   // Lifeboats hang along both sides.
   for (const side of [-1, 1])
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 5; k++) {
       const x = 46 + k * 12.5
       plot.at(S + x).forEach((b, far) => {
         b.place(
-          x,
+          at(x, 0).x,
           side < 0 ? 15.6 : 14.6,
-          -NORTH + MID + side * (HALF + 1.1),
-          side > 0 ? 0 : Math.PI,
+          at(0, MID + side * (HALF + 1.1)).z,
+          side > 0 ? Math.PI : 0,
         )
         // Its davits stand on the deck side.
         const from = b.pos.length
@@ -612,12 +621,12 @@ export function* ship(stage: Stage) {
     }
   yield 'boats'
   // Chairs, passengers and lamps along the promenade.
-  for (let x = 38, i = 0; x < 122; x += 2.1, i++) {
+  for (let x = 38, i = 0; x < 106; x += 2.1, i++) {
     const s = S + x
     const [near, far] = plot.at(s)
     const lat = 11.9
     if (i % 7 < 4) {
-      near.place(x, 13.6, -NORTH + lat, 0.2 + Math.PI)
+      near.place(at(x, 0).x, 13.6, at(0, lat).z, 0.2)
       deckChair(near, [CORAL, TURQ, BUTTER, '#ff9ec2'][i % 4])
       near.home()
     } else
@@ -625,7 +634,7 @@ export function* ship(stage: Stage) {
         [near, false],
         [far, true],
       ] as const) {
-        b.place(x, 13.6, -NORTH + lat - 0.4, Math.PI)
+        b.place(at(x, 0).x, 13.6, at(0, lat - 0.4).z, 0)
         // They look at the road.
         fan(b, 0, 0, 0, i * 3.1, l)
         b.home()
@@ -636,11 +645,12 @@ export function* ship(stage: Stage) {
   mast(stage)
   sunDeck(stage)
   yield 'sun deck'
-  for (let x = 40; x < 124; x += 17) {
-    stage.lamp({ x, y: 14, z: -NORTH + 11 }, '#ffcf80', 13, 1, 4)
-    stage.lamp({ x: x + 8, y: 14, z: -NORTH - 14 }, '#ffcf80', 13, 1, 6)
+  for (let x = 40; x < 112; x += 17) {
+    stage.lamp({ ...at(x, 11), y: 14 }, '#ffcf80', 13, 1, 4)
+    stage.lamp({ ...at(x + 8, -14), y: 14 }, '#ffcf80', 13, 1, 6)
   }
   gangway(stage)
+  ramp(stage)
 }
 
 /** Two masts with a rope of signal flags from stem to stern. */
@@ -648,11 +658,12 @@ function mast(stage: Stage) {
   const flags = ['#e5382f', BUTTER, '#2f7fd0', WHITE, TURQ]
   const tops: [number, number][] = [
     [33, 34],
-    [122, 38],
+    [108, 38],
   ]
-  for (const [x, top] of tops)
-    stage.plot.at(S + x).forEach((b, far) => {
-      const z = -NORTH - 17.4
+  for (const [back, top] of tops)
+    stage.plot.at(S + back).forEach((b, far) => {
+      const { x } = at(back, 0)
+      const z = at(0, -17.4).z
       b.kind = MAT.gloss
       b.tube(WHITE, x, 13, z, 0.42, x, top, z, 0.2, far ? 5 : 8)
       b.box(WHITE, x, top - 8, z, 0.3, 0.3, 7)
@@ -662,18 +673,19 @@ function mast(stage: Stage) {
       b.glow = 0
       b.kind = MAT.plain
     })
-  const funnels: [number, number, number][] = [60.7, 82.7, 104.7].map((x) => [
-    x - 2.4,
-    32.6,
-    -NORTH + 0.6,
-  ])
+  const place = (
+    x: number,
+    y: number,
+    lat: number,
+  ): [number, number, number] => [at(x, 0).x, y, at(0, lat).z]
+  const funnels = [57.6, 77.6, 97.6].map((x) => place(x, 32.6, 0.6))
   const line: [number, number, number][] = [
-    [33, 34, -NORTH - 17.4],
+    place(33, 34, -17.4),
     ...funnels,
-    [122, 38, -NORTH - 17.4],
+    place(108, 38, -17.4),
   ]
   for (let i = 0; i + 1 < line.length; i++) {
-    const s = S + (line[i][0] + line[i + 1][0]) / 2
+    const s = S + EAST - (line[i][0] + line[i + 1][0]) / 2
     const [near, far] = stage.plot.at(s)
     bunting(near, line[i], line[i + 1], {
       sag: 1.6,
@@ -703,7 +715,7 @@ function mast(stage: Stage) {
 
 /** The house below the sun deck: a wall of windows beside the promenade. */
 function sunDeck(stage: Stage) {
-  for (let x = 50; x < 127; x += 4) {
+  for (let x = 50; x < 115; x += 4) {
     const s = S + x
     stage.plot.at(s).forEach((b, far) =>
       aboard(b, () => {
@@ -728,7 +740,7 @@ function sunDeck(stage: Stage) {
 
 /** Ropes and a striped awning where the hops meet the ship. */
 function gangway(stage: Stage) {
-  for (let s = 612; s < 634; s += 5) {
+  for (let s = BAIL + 1; s < BAIL + 21; s += 5) {
     const p = stage.sample(s)
     const q = stage.sample(s + 5)
     // How far the next pair of posts stands above this one.
@@ -741,7 +753,7 @@ function gangway(stage: Stage) {
         b.box(WHITE, x, 2.4, 0, 0.24, 6, 0.24)
         if (far) continue
         b.box(BUTTER, x, 5.5, 0, 0.42, 0.24, 0.42)
-        if (s < 632)
+        if (s < BAIL + 16)
           b.box(WHITE, x, 5.36 + climb / 2, -2.5, 0.16, 0.18, 5.04, {
             x: Math.atan2(climb, 5),
           })
@@ -760,4 +772,49 @@ function gangway(stage: Stage) {
       b.home()
     })
   }
+}
+
+/** The ramp off the bow: white, with chevrons that point out to sea. */
+function ramp(stage: Stage) {
+  for (let s = BOW - 14; s < BOW; s += 2) {
+    const [p, q] = [stage.sample(s), stage.sample(s + 2)]
+    stage.plot.both(s, (b) => {
+      b.kind = MAT.gloss
+      for (const side of [-1, 1]) {
+        const c = ink(Math.floor(s / 2) % 2 ? WHITE : CORAL)
+        const lat = side * (side < 0 ? p.leftW + 0.5 : p.rightW + 0.5)
+        const v = [p, q].flatMap((r) => [
+          b.vert(r.x - r.nx * lat, 10.8, r.z - r.nz * lat, c, 0.8),
+          b.vert(r.x - r.nx * lat, r.y, r.z - r.nz * lat, c),
+        ])
+        if (side < 0) b.quad(v[0], v[1], v[2], v[3])
+        else b.quad(v[1], v[0], v[3], v[2])
+      }
+      b.kind = MAT.plain
+    })
+  }
+  // The edge that everybody leaves by.
+  const p = stage.sample(BOW)
+  stage.plot.both(BOW - 1, (b) => {
+    b.place(p.x, p.y, p.z, p.yaw)
+    const w = p.leftW + p.rightW + 1
+    const mid = (p.rightW - p.leftW) / 2
+    b.kind = MAT.gloss
+    b.box(WHITE, mid, -2.6, 0.2, w, 5.2, 0.4)
+    b.box(RED, mid, -0.24, 0, w + 0.4, 0.5, 0.8)
+    b.glow = 1
+    for (let i = 0; i <= 20; i++)
+      b.box(
+        i % 2 ? '#ffb43a' : '#ff5a7a',
+        mid - w / 2 + (i / 20) * w,
+        -0.24,
+        -0.46,
+        0.26,
+        0.26,
+        0.2,
+      )
+    b.glow = 0
+    b.home()
+    b.kind = MAT.plain
+  })
 }

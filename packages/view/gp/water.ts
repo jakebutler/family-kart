@@ -22,6 +22,13 @@ export const FLOW = {
   veil: 7,
   /** Fog that lies low. `v` is its layer, from 0 below to 1 on top. */
   mist: 8,
+  /**
+   * The hollow of a breaking wave, seen from inside: `u` is metres along it and
+   * `v` the angle round it from its floor. Only faces that look at the lens show.
+   */
+  barrel: 9,
+  /** The outside of such a wave. `v` is metres round it. */
+  swell: 10,
 } as const
 
 const VERTEX = `
@@ -154,6 +161,60 @@ void main() {
     float s = 0.6 + 0.4 * sin(uTime * 0.7 + v);
     col = vec3(0.75, 1.0, 0.95);
     a = k * 0.2 * s * uUnder;
+  } else if (kind > 8.5) {
+    // A breaking wave: thick green glass that the sun shines through.
+    if (!gl_FrontFacing) discard;
+    bool hollow = kind < 9.5;
+    vec3 view = normalize(cameraPosition - vPlace);
+    float eye = distance(cameraPosition, vPlace);
+    vec3 n = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
+    if (dot(n, view) < 0.0) n = -n;
+    float arc = hollow ? v * 9.0 : v;
+    // 0 on its floor, 1 under its crest.
+    float high = hollow ? 0.5 - 0.5 * cos(v) : clamp(vPlace.y / 20.0, 0.0, 1.0);
+    // Water climbs the wall, and is carried off behind you.
+    vec2 q = vec2(u * 0.92 + arc * 0.4, arc * 0.92 - u * 0.4);
+    float run = uTime * (hollow ? 1.0 : 0.35);
+    float s1 = tex(vec2(q.x * 0.009 + run * 0.16, q.y * 0.075));
+    float s2 = tex(vec2(q.x * 0.021 + run * 0.27, q.y * 0.19 + 0.3));
+    float s3 = tex(vec2(q.x * 0.05 + run * 0.4, q.y * 0.52 + 0.7));
+    float body = s1 * 0.5 + s2 * 0.32 + s3 * 0.18;
+    float fine = 1.0 / (1.0 + eye * 0.02);
+    float line = smoothstep(0.52, 0.6, body + (s3 - 0.5) * 0.3 * fine);
+    vec2 bump = vec2(s2 - 0.5, s3 - 0.5) * vec2(0.5, 0.34) * fine;
+    vec3 side = normalize(vec3(-n.z, 0.001, n.x));
+    vec3 m = normalize(n + side * bump.x + cross(n, side) * bump.y);
+    // The sun shines through where the wall is thin, and most where it is behind.
+    vec3 out_ = hollow ? -n : n;
+    float through = pow(clamp(dot(out_, uSunDir) * 0.6 + 0.5, 0.0, 1.0), 2.4);
+    float thin = 0.25 + 0.75 * high * high;
+    vec3 deep = vec3(0.004, 0.105, 0.150);
+    vec3 mid = vec3(0.012, 0.36, 0.40);
+    vec3 glass = vec3(0.16, 0.80, 0.62);
+    vec3 sun = uSunHue / max(0.6, max(uSunHue.r, max(uSunHue.g, uSunHue.b)));
+    float day = 1.0 - uNight * 0.86;
+    col = mix(deep, mid, 0.15 + 0.85 * high + (body - 0.5) * 0.5);
+    col = mix(col, glass * mix(vec3(1.0), sun, 0.8), clamp(through * thin * 1.25 + (body - 0.5) * 0.35, 0.0, 1.0));
+    col *= day * (0.75 + 0.5 * body);
+    float f = 0.03 + 0.8 * pow(1.0 - max(0.0, dot(view, m)), 4.0);
+    vec3 ray = reflect(-view, m);
+    col = mix(col, skyAt(ray) * (hollow ? 0.75 : 1.0), f);
+    // Bright ropes of light and thin foam, all running one way.
+    col += mix(vec3(0.30, 0.95, 0.82), sun, 0.35) * line * (0.10 + 0.34 * through * thin) * day;
+    float lace = smoothstep(0.62 - k * 0.5, 0.74 - k * 0.42, body + (s3 - 0.5) * 0.24 + k * 0.16);
+    vec3 white = (uSky * 0.35 + sun * 0.62) * mix(1.0, 0.24, uNight);
+    float froth = lace * min(1.0, k * 1.5);
+    col = mix(col, white, froth);
+    // Glints of the sun, or of the moon.
+    vec3 h = normalize(view + uSunDir);
+    col += uSunHue * pow(max(0.0, dot(m, h)), 140.0) * 0.8;
+    // At night small lights wake where the water breaks.
+    float wake = uNight * uNight;
+    float spark = smoothstep(0.60, 0.72, tex(q * vec2(0.11, 0.23) + run * vec2(0.21, 0.02)) * 0.5 + body * 0.5);
+    col += wake * (vec3(0.01, 0.20, 0.52) * (0.35 + 0.9 * line + high * 0.3) + vec3(0.10, 0.85, 1.0) * (spark * 1.1 + froth * 0.5));
+    // Glass is clear where it is thin, and hides what is behind it at a slant.
+    a = clamp(mix(0.90, 0.74, thin * through) + f * 0.3 + froth, 0.0, 1.0);
+    if (!hollow) a = max(a, 0.86);
   } else if (kind > 7.5) {
     // Soft heaps that drift. Each layer has more holes than the one below it.
     vec2 q = vPlace.xz;
@@ -186,13 +247,13 @@ void main() {
   }
   if (a < 0.012) discard;
 #ifdef FINE
-  if (kind > 1.5 && kind < 2.5 || kind > 6.5) {
+  if (kind > 1.5 && kind < 2.5 || kind > 6.5 && kind < 8.5) {
     float sun = sunAt(vPlace, uSunDir);
     col *= mix(vec3(0.62, 0.74, 0.88), vec3(1.02) + uSunHue * 0.12, sun);
   }
 #endif
-  if (kind > 0.5 && !(kind > 5.5 && kind < 6.5)) col *= 1.0 - 0.72 * uNight;
-  col += lampAt(vPlace, vec3(0.0, 1.0, 0.0)) * 0.2;
+  if (kind > 0.5 && kind < 8.5 && !(kind > 5.5 && kind < 6.5)) col *= 1.0 - 0.72 * uNight;
+  if (kind < 8.5) col += lampAt(vPlace, vec3(0.0, 1.0, 0.0)) * 0.2;
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
   #include <fog_fragment>

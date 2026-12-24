@@ -3,6 +3,8 @@ import { ground, land, look, rail, spans, tones, verge } from './ground'
 import { PLANK } from './ground'
 import { sea } from './sea'
 import { sky } from './sky'
+import { coaster, cycloneLook } from './coaster'
+import { inTheWave, wave } from './wave'
 
 export const longbeach: Theme = {
   key: 'longbeach',
@@ -16,10 +18,19 @@ export const longbeach: Theme = {
   clearings: [],
   deck: () => ({ tones: PLANK, edge: '#fbf7ee' }),
   plant() {},
+  mag: (ride) => (ride.pipe ? true : cycloneLook()),
   build: [
+    coaster,
+    inTheWave,
     (stage) => stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63'),
   ],
   cast: () => ({ actors: [], pose() {} }),
-  water: { calm: true, front: sea },
+  water: {
+    calm: true,
+    front(sheet, stage) {
+      sea(sheet, stage)
+      wave(sheet, stage)
+    },
+  },
   sky,
 }
