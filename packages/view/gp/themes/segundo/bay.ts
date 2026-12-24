@@ -12,26 +12,6 @@ import { smile } from './things'
 
 const TAU = Math.PI * 2
 
-/** A dark place on the bed of the bay that fades out towards its edge. */
-function patch(b: Bag, color: string, r: number, seed: number, n: number) {
-  const mid = b.vert(0, 0, 0, ink(color))
-  const rims = [0.55, 1].map((k, j) =>
-    Array.from({ length: n }, (_, i) => {
-      const a = (i / n) * TAU
-      const q = r * k * (0.72 + 0.4 * hash(seed + i * 2.7))
-      const c = j
-        ? ink('#8fb7a4')
-        : ink(color).clone().lerp(ink('#8fb7a4'), 0.3)
-      return b.vert(Math.sin(a) * q, 0, Math.cos(a) * q * 1.7, c)
-    }),
-  )
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n
-    b.tri(mid, rims[0][i], rims[0][j])
-    b.quad(rims[0][i], rims[1][i], rims[0][j], rims[1][j])
-  }
-}
-
 /** Two lines of foam that spread behind a boat which sails towards +z. */
 export function wake(b: Bag, far: boolean, long: number, wide: number) {
   b.kind = KIND.foam
@@ -110,23 +90,6 @@ export function* bay(stage: Stage) {
       draw,
       scale,
     )
-  // Kelp and rocks make the water dark in places.
-  for (let i = 0; i < 26; i++) {
-    const x = -190 + hash(i * 3.7) * 250
-    const z = 118 + hash(i * 7.9) * 150
-    const r = 5 + hash(i * 5.1) * 9
-    put(
-      x,
-      z,
-      hash(i) * TAU,
-      (b, far) => {
-        b.kind = KIND.sand
-        patch(b, i % 3 ? '#3d8286' : '#4a8a6c', r, i, far ? 7 : 15)
-      },
-      -0.9,
-    )
-  }
-  yield 'kelp'
   put(-62, 172, 2.4, (b, far) => flamingo(b, far))
   for (const [x, z, yaw, long, wide] of [
     [-150, 178, 0.4, 26, 6],
