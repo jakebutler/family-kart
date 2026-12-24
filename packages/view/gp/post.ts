@@ -214,7 +214,7 @@ void main() {
   float phase = 0.16 + 0.5 * pow(max(0.0, s), 4.0) + 1.7 * pow(max(0.0, s), 24.0);
   if (uUnder > 0.5) phase = 0.35 + 0.8 * pow(max(0.0, s), 3.0);
   float noise = dots(gl_FragCoord.xy + floor(fract(uTime * 7.0) * 8.0) * 5.588);
-  vec3 sum = vec3(0.0);
+  vec3 sum = vec3(0.0), lamps = vec3(0.0);
   float last = 0.0;
   for (int i = 0; i < MARCH; i++) {
     float u = (float(i) + noise) / float(MARCH);
@@ -251,12 +251,14 @@ void main() {
       if (hue.r + hue.g + hue.b > 0.01) {
         vec4 aim = texture2D(uLampAim, k);
         float gone = (aim.z - p.y) / max(aim.w, 1.0);
-        sum += hue * max(0.0, 1.0 - gone * gone) * uLamps * uAir.w * dt * exp(-t * 0.03);
+        lamps += hue * max(0.0, 1.0 - gone * gone) * uLamps * uAir.w * dt * exp(-t * 0.03);
       }
     }
 #endif
   }
-  gl_FragColor = vec4(min(sum, vec3(4.0)), 1.0);
+  // A room full of lamps has a glow, but its far wall keeps its colours.
+  sum += lamps / (1.0 + 5.0 * max(lamps.r, max(lamps.g, lamps.b)));
+  gl_FragColor = vec4(sum / (1.0 + 0.4 * max(sum.r, max(sum.g, sum.b))), 1.0);
 }`
 
 /** Sixteen dots at once: exactly what it takes to be rid of the noise. */
@@ -486,7 +488,7 @@ void main() {
     // Streaks away from where the road vanishes. The kart itself stays sharp.
     vec2 way = at - vec2(0.5, 0.56);
     float far = length(way * vec2(1.0, 0.8));
-    float reach = uRush * 0.085 * smoothstep(0.2, 0.7, far)
+    float reach = uRush * 0.055 * smoothstep(0.22, 0.7, far)
       * (1.0 - 0.85 * smoothstep(0.2, 0.08, abs(at.x - 0.5)) * step(at.y, 0.56));
     if (reach > 0.001) {
       vec3 sum = c;

@@ -282,7 +282,13 @@ void main() {
   float az = atan(d.x, -d.z) / 6.2831853 + 0.5;
   float az0 = az;
   float up = max(0.0, d.y);
+#ifdef FINE
+  // Under a high sun the blue comes far down. A low one lights a wide band.
+  float clear = smoothstep(0.2, 0.6, uDir.y) * (1.0 - uNight);
+  vec3 col = mix(uHorizon, uZenith, pow(smoothstep(0.0, mix(0.75, 0.55, clear), up), mix(0.72, 0.6, clear)));
+#else
   vec3 col = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.75, up), 0.72));
+#endif
   float s = max(0.0, dot(d, uDir));
   col += uSun * (pow(s, 7.0) * 0.22 + pow(s, 60.0) * 0.4);
   if (uNight > 0.0 && d.y > 0.0) {
