@@ -14,6 +14,8 @@ export type RadarView = {
   ring: number
   /** Globes that are dark or about to be. */
   dark: number[]
+  /** Whom each seat has to pay back, or -1. */
+  foes?: number[]
 }
 
 /** Metres from the middle of the picture to its rim. */
@@ -183,6 +185,9 @@ export class Radar {
         if (k[4] > 0) this.seen.set(k[0], { x: k[1], z: k[2], room: k[5] })
     }
     const age = every ? (v.tick % every) / every : 0
+    // Whoever is to be paid back shows all the time.
+    const foe = v.karts.find((k) => k[0] === v.foes?.[seat] && k[4] > 0)
+    if (foe) this.seen.set(foe[0], { x: foe[1], z: foe[2], room: foe[5] })
     const dot = (px: number, pz: number, r: number, color: string) => {
       c.beginPath()
       c.arc(px, pz, r / scale, 0, 7)
@@ -195,7 +200,8 @@ export class Radar {
     const big = size / 22
     for (const [s, k] of this.seen) {
       if (s === seat) continue
-      c.globalAlpha = 1 - age * 0.72
+      const mark = s === foe?.[0]
+      c.globalAlpha = mark ? 1 : 1 - age * 0.72
       if (every && age < 0.35) {
         c.beginPath()
         c.arc(k.x, k.z, ((age / 0.35) * size) / 9 / scale, 0, 7)
@@ -209,7 +215,15 @@ export class Radar {
         const most = REACH[def.key] * 0.93
         const q = d > most ? most / d : 1
         const r = d > most ? big * 0.7 : big
-        dot(x + (k.x - x) * q, z + (k.z - z) * q, r, colors[s])
+        const [px, pz] = [x + (k.x - x) * q, z + (k.z - z) * q]
+        dot(px, pz, r, colors[s])
+        if (mark) {
+          c.beginPath()
+          c.arc(px, pz, (big * 1.75) / scale, 0, 7)
+          c.lineWidth = big / 2.6 / scale
+          c.strokeStyle = '#ff3b4e'
+          c.stroke()
+        }
       } else {
         // In another globe: at the door that leads there.
         const i = def.portals.findIndex(

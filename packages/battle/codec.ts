@@ -45,6 +45,7 @@ export function radarOf(race: Race): RadarView | null {
     slides: Object.fromEntries(Object.entries(st.out).filter(([, u]) => u)),
     ring: st.sudden >= 0 ? tenth(st.ring) : 0,
     dark: st.dark.flatMap((n, i) => (n > 0 ? [i] : [])),
+    foes: st.drivers.map((d) => d.grudge),
   }
 }
 
@@ -133,13 +134,14 @@ export function openBattle(
   }
   return {
     arena: ARENA_KEYS[arena] ?? 'park',
-    drivers: v.d.map(([balloons, pops, out, gone, room], seat) => ({
+    drivers: v.d.map(([balloons, pops, out, gone, room, grudge], seat) => ({
       ...blank(seat),
       balloons,
       pops,
       out,
       gone: !!gone,
       room,
+      grudge,
     })),
     clock,
     pattern,

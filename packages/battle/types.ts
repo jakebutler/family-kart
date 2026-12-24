@@ -247,7 +247,10 @@ export type BattleDriver = {
  * Events in `race.gp.events`, besides those of a Grand Prix:
  * - balloon: `seat` lost one. a: who popped it or -1, b: index in CAUSES
  * - out: `seat` lost its last. a: who did it or -1, b: how many are left
- * - steal: `seat` took a balloon. a: from whom
+ * - steal: `seat` took a balloon. a: from whom, b: 1 with its last one
+ * - lastOne: `seat` has one left. a: who popped the other or -1
+ * - revenge: `seat` paid somebody back. a: whom
+ * - prank: `seat`, who is out, dropped a peel. a: in front of whom
  * - portal: `seat` went through. a: index of the portal in, b: portal out
  * - flap: `seat` went through a cat flap. a: index of the flap
  * - slide: walls. seat -1. a: 0 warning, 1 they move, 2 they stop

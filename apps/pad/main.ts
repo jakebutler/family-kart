@@ -306,18 +306,28 @@ function paintGpPad(state: Status) {
   if (state.engine !== 'gp' || !state.gp) return
   const out = watching()
   controller.classList.toggle('watching', out)
+  const pedal = el('brake').querySelector('span')!
+  const job = out ? 'Next driver' : 'Brake'
+  if (pedal.textContent !== job) {
+    pedal.textContent = job
+    el('brake').setAttribute('aria-label', job)
+  }
   el('watching').hidden = !out
   if (state.battle) battleStatus(state)
   if (out) {
     const [who, how] = (state.battle?.watching || 'Look at the TV').split(' · ')
     el('watching').children[1].textContent = who
     el('watching').children[2].textContent = how ?? ''
+    // ITEM drops a peel in front of whoever is on the picture.
+    const wait = state.battle?.prank ?? 0
     const face = el('itemFace')
-    if (face.dataset.face !== 'next') {
-      face.dataset.face = 'next'
-      face.textContent = 'NEXT VIEW'
-      el('item').setAttribute('aria-label', 'Watch the next driver')
-      el('item').classList.add('ready')
+    const mark = 'prank' + wait
+    if (face.dataset.face !== mark) {
+      face.dataset.face = mark
+      face.innerHTML =
+        gpItemSvg('peel') + `<b>${wait ? 'IN ' + wait : 'DROP IT!'}</b>`
+      el('item').setAttribute('aria-label', 'Drop a peel in front of them')
+      el('item').classList.toggle('ready', !wait)
     }
     return
   }

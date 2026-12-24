@@ -32,7 +32,14 @@ import {
   stepKart,
   takePads,
 } from './drive'
-import { carryHeld, letGo, pressItem, stepShells, takeBoxes } from './items'
+import {
+  carryHeld,
+  dropPeel,
+  letGo,
+  pressItem,
+  stepShells,
+  takeBoxes,
+} from './items'
 import { arenaOf } from './session'
 import {
   groundAt,
@@ -374,10 +381,10 @@ function pop(race: Race, seat: number, by: number, cause: Cause) {
     }
     d.grudge = by
     // Whoever hangs by the last balloon wins one back with every pop.
-    if (foe.balloons === 1) {
+    if (foe.balloons === 1 && cause !== 'ram') {
       foe.balloons++
       foe.steals++
-      pushEvent(gp, tick, 'steal', by, seat)
+      pushEvent(gp, tick, 'steal', by, seat, 1)
     }
   }
   st.hits.push({ tick, seat, by, cause })
@@ -468,14 +475,15 @@ function clashes(race: Race) {
       if (!rams(a) || mine < 6 || mine + theirs < 4.5) continue
       // Head on, two rams cancel out.
       if (rams(b) && theirs > 6) continue
-      const loot = a.boostSrc === BOOST_MUSHROOM
+      const last = p.balloons === 1
+      const loot = a.boostSrc === BOOST_MUSHROOM || last
       if (!pop(race, b.seat, a.seat, 'ram')) continue
       b.vx += nx * 9
       b.vz += nz * 9
       if (loot && p.balloons < MOST_BALLOONS) {
         p.balloons++
         p.steals++
-        pushEvent(gp, tick, 'steal', a.seat, b.seat)
+        pushEvent(gp, tick, 'steal', a.seat, b.seat, last ? 1 : 0)
       }
     }
 }

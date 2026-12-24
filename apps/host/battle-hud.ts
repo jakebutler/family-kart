@@ -1,6 +1,8 @@
 import {
   battlePlace,
+  battleOrder,
   CAUSES,
+  prank,
   Radar,
   radarOf,
   secondsLeft,
@@ -9,6 +11,8 @@ import {
   type Cause,
 } from '../../packages/battle'
 import { crew } from '../../packages/contracts/crew'
+import { gpItemSvg } from '../../packages/contracts/gp-items'
+import type { Input } from '../../packages/contracts'
 import type { Race } from '../../packages/sim'
 import { colorOf } from '../../packages/view/battle/colors'
 import { gpKart } from './gp-host'
@@ -45,21 +49,72 @@ export const balloonColors = (race: Race) => {
   return [0, 1, 2, 3].map((seat) => colorOf(looks[seat]))
 }
 
+/** Seconds until somebody who is out can drop the next peel. */
+export const prankIn = (race: Race, seat: number) => {
+  const d = race.battle?.drivers[seat]
+  return d && d.out >= 0 ? Math.ceil(d.prank / 60) : 0
+}
+
+const braked = [false, false, false, false]
+/**
+ * What somebody without balloons does with the buttons: ITEM drops a peel in
+ * front of whoever is on the picture. True if it is time for another driver.
+ */
+export function battleOut(race: Race, seat: number, input: Input) {
+  const was = braked[seat]
+  braked[seat] = input.brake
+  if (standing(race, seat)) return false
+  if (input.use)
+    prank(race, seat, race.focus?.[seat] ?? battleOrder(race)[0].seat)
+  return input.brake && !was
+}
+
+const BURST =
+  '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1l3.400 8.200L27 4.800l-2 8.200 6.500 3-6.500 3.200 2 8-7.600-4.400L16 31l-3.400-8.200L5 27.200l2-8L.5 16 7 13 5 4.800l7.600 4.400z" fill="#ffd21f" stroke="#fff" stroke-width="1.500"/></svg>'
 const BALLOON =
   '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1c6 0 10 4.600 10 10.500S16.500 23 12.900 24.200L14.500 27h-5l1.600-2.800C7.500 23 2 17.400 2 11.500S6 1 12 1z" fill="currentColor" stroke="#fff" stroke-width="1.700"/><path d="M6.500 9.500C7 6.600 8.900 5 11 4.600" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg>'
 /** A row of balloons, for the picture on the TV and the results. */
 export const balloonRow = (count: number, color: string) =>
   `<span class="bt-row" style="color:${color}">${BALLOON.repeat(count)}</span>`
 
+type Line = { html: string; until: number }
+let feed: Line[] = []
+let told = 0
+/** Adds a pop to the list that everybody can read: who, with what, whom. */
+function tell(race: Race, seat: number, by: number, cause: Cause) {
+  const colors = balloonColors(race)
+  const name = (s: number) => `<b style="color:${colors[s]}">${seatName(s)}</b>`
+  const who =
+    by >= 0 && by !== seat
+      ? name(by)
+      : `<b>${cause === 'paw' ? 'Jojo' : cause === 'dark' ? 'The dark' : 'Oops'}</b>`
+  const face = FACE[cause]
+  const left = race.battle!.drivers[seat].balloons
+  const html =
+    who +
+    `<i>${face ? gpItemSvg(face) : BURST}</i>` +
+    name(seat) +
+    (left ? balloonRow(left, colors[seat]) : '<em>OUT</em>')
+  feed = [...feed.slice(-2), { html, until: performance.now() + 4200 }]
+  told++
+}
+
 /** Says what just happened to whom. */
 export function battleNotes(race: Race) {
   const st = race.battle
   if (!st) return
-  for (const e of race.gp?.events ?? []) {
+  const events = race.gp?.events ?? []
+  // What follows from a pop is said instead of the pop itself.
+  const [pops, rest] = [
+    events.filter((e) => e.kind === 'balloon'),
+    events.filter((e) => e.kind !== 'balloon'),
+  ]
+  for (const e of [...pops, ...rest]) {
     const { seat, a, b } = e
     if (e.kind === 'balloon') {
       const cause = CAUSES[b]
       if (cause === 'left') continue
+      tell(race, seat, a, cause)
       if (a >= 0 && a !== seat) {
         gpSay(seat, 'bad', seatName(a) + ' popped you!', FACE[cause])
         gpSay(a, 'good', 'Pop! You got ' + seatName(seat) + '!', FACE[cause])
@@ -71,8 +126,24 @@ export function battleNotes(race: Race) {
           a === seat ? FACE[cause] : undefined,
         )
     } else if (e.kind === 'steal') {
-      gpSay(seat, 'good', 'You stole a balloon from ' + seatName(a) + '!')
-      gpSay(a, 'bad', seatName(seat) + ' stole a balloon!')
+      if (b) gpSay(seat, 'good', 'Comeback! One balloon back!')
+      else {
+        gpSay(seat, 'good', 'You stole a balloon from ' + seatName(a) + '!')
+        gpSay(a, 'bad', seatName(seat) + ' stole a balloon!')
+      }
+    } else if (e.kind === 'revenge')
+      gpSay(seat, 'good', 'Revenge on ' + seatName(a) + '!')
+    else if (e.kind === 'lastOne')
+      gpSay(
+        seat,
+        'bad',
+        a >= 0 && a !== seat
+          ? seatName(a) + ' popped you! Last balloon!'
+          : 'Last balloon!',
+      )
+    else if (e.kind === 'prank') {
+      gpSay(a, 'bad', seatName(seat) + ' dropped a peel!', 'peel')
+      gpSay(seat, 'good', 'Peel away!', 'peel')
     } else if (e.kind === 'out' && b > 1)
       gpBanner(seatName(seat) + ' IS OUT!', 1500)
     else if (e.kind === 'pop') gpSay(seat, 'good', 'Blocked!', 'bubble')
@@ -111,7 +182,7 @@ export function battleHud(
     box = document.createElement('div')
     box.className = 'bt'
     box.innerHTML =
-      '<canvas class="bt-radar" width="264" height="264"></canvas><b class="bt-watch" hidden><i></i><span></span><em></em></b>'
+      '<canvas class="bt-radar" width="264" height="264"></canvas><b class="bt-watch" hidden><i></i><span></span><em></em><small></small></b><div class="bt-feed"></div>'
     pane.append(box)
     for (const s of ['.charge', '.prize', '.progress', '.distance'])
       pane.querySelector<HTMLElement>(s)?.setAttribute('hidden', '')
@@ -133,14 +204,27 @@ export function battleHud(
       lives.classList.add('hit')
     }
   }
-  const [canvas, watch] = box.children as unknown as [
+  const [canvas, watch, list] = box.children as unknown as [
     HTMLCanvasElement,
+    HTMLElement,
     HTMLElement,
   ]
   const slot = pane.querySelector<HTMLElement>('.gp-item')
-  if (slot) slot.hidden = !inPlay
+  const over = race.gp!.flow === 'finish'
+  if (slot) slot.hidden = !inPlay || over
   // The words about the controls stand there before the start.
-  canvas.hidden = !inPlay || race.gp!.flow === 'countdown'
+  canvas.hidden = !inPlay || over || race.gp!.flow === 'countdown'
+  const now = performance.now()
+  if (feed.length && feed[0].until < now) {
+    feed = feed.filter((l) => l.until >= now)
+    told++
+  }
+  if (race.gp!.flow === 'countdown') feed = []
+  const key = feed.length ? String(told) : ''
+  if (list.dataset.key !== key) {
+    list.dataset.key = key
+    list.innerHTML = feed.map((l) => `<p>${l.html}</p>`).join('')
+  }
   if (inPlay) gpItemSlot(k, pane)
   if (!canvas.hidden) {
     const v = radarOf(race)
@@ -151,16 +235,23 @@ export function battleHud(
     }
   }
   watch.hidden = inPlay || !watching
-  if (!watch.hidden && watch.dataset.text !== watching) {
-    watch.dataset.text = watching
+  if (!watch.hidden) {
     const [who, how] = watching.split(' · ')
-    watch.children[0].textContent = how ? 'WATCHING' : ''
-    watch.children[1].textContent = who
-    watch.children[2].textContent = how
-      ? human
-        ? how + (pad ? ' · ITEM: next driver' : ' · X: next driver')
-        : how
-      : ''
+    // Whoever is out still has two buttons to play with.
+    const wait = prankIn(race, seat)
+    const keys =
+      how && human
+        ? `<kbd>${pad ? 'ITEM' : 'X'}</kbd> ${wait ? 'peel in ' + wait : 'drop a peel!'} <kbd>${pad ? 'BRAKE' : '↓'}</kbd> next driver`
+        : ''
+    const text = watching + keys
+    if (watch.dataset.text !== text) {
+      watch.dataset.text = text
+      watch.children[0].textContent = how ? 'WATCHING' : ''
+      watch.children[1].textContent = who
+      watch.children[2].textContent = how ?? ''
+      watch.children[3].innerHTML = keys
+      watch.classList.toggle('armed', !!keys && !wait)
+    }
   }
   if (human) {
     gpAlerts(race, seat, pane)
@@ -199,15 +290,26 @@ export function battleHudCss() {
 .bt-pane .bt-radar{position:absolute;right:.55em;bottom:.6em;width:7.2em;height:7.2em;z-index:2;filter:drop-shadow(0 .1em .2em #0009)}
 #views:not(.players1) .bt-pane .bt-radar{width:5.7em;height:5.7em;right:.4em;bottom:.45em}
 .bt-pane .bt-radar[hidden],.bt-pane .gp-item[hidden]{display:none}
-.bt-pane .bt-watch{position:absolute;left:50%;bottom:.7em;transform:translateX(-50%);z-index:3;display:flex;align-items:baseline;gap:.5em;white-space:nowrap;padding:.3em .8em;background:#0a1e42e8;border:2px solid #ffffffb0;border-radius:.45em;font:800 .95em/1.1 Barlow,sans-serif}
+.bt-pane .bt-watch{position:absolute;left:50%;bottom:.7em;transform:translateX(-50%);z-index:3;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:.2em .5em;width:max-content;max-width:94%;box-sizing:border-box;padding:.3em .8em;background:#0a1e42e8;border:2px solid #ffffffb0;border-radius:.45em;font:800 .95em/1.1 Barlow,sans-serif}
 .bt-pane .bt-watch[hidden]{display:none}
 .bt-pane .bt-watch i{font-style:normal;font-size:.62em;letter-spacing:.1em;color:#9fc0ff}
 .bt-pane .bt-watch i:empty{display:none}
 .bt-pane .bt-watch em{font-style:normal;font-size:.66em;color:#ffe9a0}
+.bt-pane .bt-watch small{flex-basis:100%;text-align:center;font-size:.68em;color:#dbe8ff}
+.bt-pane .bt-watch small:empty{display:none}
+.bt-pane .bt-watch.armed small{color:#ffe14a}
+.bt-pane .bt-watch kbd{font:inherit;padding:.05em .4em;border:1px solid #ffffff90;border-radius:.3em;margin-left:.35em}
+.bt-pane .bt-feed{position:absolute;left:.55em;bottom:.6em;z-index:2;display:grid;gap:.2em;justify-items:start;font:800 .74em/1 Barlow,sans-serif}
+.bt-pane .bt-watch:not([hidden])+.bt-feed{bottom:4.6em}
+.bt-pane .bt-feed p{margin:0;display:flex;align-items:center;gap:.4em;padding:.24em .6em;background:#0a1e42d0;border-radius:.5em;animation:bt-line .22s ease-out}
+.bt-pane .bt-feed i{width:1.5em;height:1.5em;display:block}
+.bt-pane .bt-feed i svg{width:100%;height:100%;display:block}
+.bt-pane .bt-feed em{font-style:normal;color:#fff;background:#d5213c;border-radius:.3em;padding:.12em .36em}
+@keyframes bt-line{0%{transform:translateX(-1.5em);opacity:0}100%{transform:none;opacity:1}}
 .bt-pane .over{top:16%}
 .bt-line{display:flex;align-items:center;gap:.6em}
 @keyframes bt-hit{0%{transform:scale(1.5);background:#c4122f}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.bt-pane .bt-lives.hit{animation:none}}
+@media (prefers-reduced-motion:reduce){.bt-pane .bt-lives.hit,.bt-pane .bt-feed p{animation:none}}
 `
   document.head.append(style)
 }

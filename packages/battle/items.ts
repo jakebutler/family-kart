@@ -23,7 +23,15 @@ import {
 import type { Race } from '../sim'
 import { carry, floating, portalHit } from './drive'
 import { flood, navOf, near, newFlood, pathTo, type Flood } from './nav'
-import { floorAt, roofAt, sight, stand, touch, touching, type Space } from './space'
+import {
+  floorAt,
+  roofAt,
+  sight,
+  stand,
+  touch,
+  touching,
+  type Space,
+} from './space'
 import type { BattleState, Cause } from './types'
 
 /** A peel or shell that is held behind the kart as a shield. */

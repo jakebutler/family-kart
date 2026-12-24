@@ -49,6 +49,7 @@ import { Portals, through } from './portals'
 import { type ArenaFrame, type ArenaLook, Site } from './site'
 import { stageOf } from './stage'
 import { Bunches } from './bunches'
+import { Mark } from './mark'
 import { Pops } from './pops'
 
 /** Ticks from the last pop until the empty kart is taken away. */
@@ -74,6 +75,7 @@ export class BattleWorld extends GpWorld {
   declare protected portals: Portals | null
   declare protected bunches: Bunches
   declare protected pops: Pops
+  declare protected mark: Mark
   /** The last tick whose events were seen. */
   declare protected seen: number
   declare protected frames: number
@@ -195,6 +197,7 @@ export class BattleWorld extends GpWorld {
     if (this.portals) this.scene.add(this.portals.root)
     this.bunches = new Bunches(phone)
     this.pops = new Pops()
+    this.mark = new Mark()
     pen.fine = 0
     this.shells = new Shells(phone ? 48 : 96)
     this.fx = buildFx(track, this.caps, this.theme, this.decals, this.shells)
@@ -250,6 +253,7 @@ export class BattleWorld extends GpWorld {
       this.fx.weather.group,
       this.bunches.root,
       this.pops.root,
+      this.mark.sprite,
     )
     const { hemi, sun } = this.day
     for (const o of [this.scenery, this.around, this.sky])
@@ -371,6 +375,7 @@ export class BattleWorld extends GpWorld {
       clock.uHide.value,
       this.pane?.chasing ? this.pane.k.seat : -1,
     )
+    this.mark.view(this.foe(), cam, this.time)
     this.station = this.pane?.room ?? 0
     this.env?.use(this.station, pane)
   }
@@ -436,6 +441,16 @@ export class BattleWorld extends GpWorld {
     }
     cam.updateMatrixWorld(true)
     this.follow(k, cam, room)
+  }
+
+  /** Where the one is whom the driver of this pane has to pay back. */
+  private foe() {
+    const { battle, race, pane } = this
+    if (!battle || !pane?.chasing || race!.gp!.flow !== 'race') return null
+    const seat = battle.drivers[pane.k.seat]?.grudge ?? -1
+    if (seat < 0 || !standing(race!, seat)) return null
+    const k = race!.gp!.karts.find((o) => o.seat === seat)
+    return k && this.roomOfSeat(seat) === pane.room ? k : null
   }
 
   private stars(): Star[] {
@@ -644,6 +659,7 @@ export class BattleWorld extends GpWorld {
     this.portals?.dispose()
     this.bunches.dispose()
     this.pops.dispose()
+    this.mark.dispose()
     look.peep = false
     super.dispose()
   }
