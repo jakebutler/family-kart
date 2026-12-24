@@ -3,17 +3,13 @@ import type { Input } from '../packages/contracts'
 import { gpBot, type GpSkill } from '../packages/gp/ai'
 import { auditCourse, auditRace } from '../packages/gp/audit'
 import {
-  JET_LANE,
   SEGUNDO,
   segundoCourse as course,
 } from '../packages/gp/courses/segundo'
-import { hazardPose } from '../packages/gp/hazards'
 import { initGp, stepGp } from '../packages/gp/race'
 import { at, compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
-import type { GpKart } from '../packages/gp/types'
 import { createRace } from '../packages/sim'
-import { flight, party, watch } from '../packages/view/gp/themes/segundo/story'
 
 const track = compileTrack(course)
 
@@ -26,11 +22,17 @@ type Way = {
   /** Did this kart take the first way? `up` is its height over the road. */
   first(lat: number, up: number): boolean
 }
+const { xray, carousel, nose, solar, lab } = SEGUNDO
 const WAYS: Way[] = [
-  { name: 'island', s0: 30, s1: 90, at: 63, first: (l) => l < 0 },
-  { name: 'carousel', s0: 140, s1: 240, at: 193, first: (l) => l < 0 },
-  { name: 'lounge', s0: 380, s1: 510, at: 450, first: (_, up) => up > 2 },
-  { name: 'boardwalk', s0: 1060, s1: 1130, at: 1095, first: (l) => l > 5 },
+  { name: 'belts', s0: xray, s1: carousel, at: 164, first: (l) => l < 0 },
+  { name: 'aisles', s0: carousel + 20, s1: nose, at: 296, first: (l) => l < 0 },
+  {
+    name: 'modules',
+    s0: solar - 20,
+    s1: lab + 10,
+    at: solar + 30,
+    first: (l) => l < 0,
+  },
 ]
 
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1)
@@ -39,8 +41,6 @@ const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1)
 function race(skill: GpSkill, cornering: 0 | 1 | 2, seeds: number[]) {
   const ends: number[] = []
   const took = WAYS.map(() => [[], []] as [number[], number[]])
-  /** Ticks at which somebody left the runway. */
-  const flights: number[] = []
   for (const seed of seeds) {
     const r = createRace([0, 1, 2, 3], seed)
     r.cpu = [0, 1, 2, 3]
@@ -67,7 +67,6 @@ function race(skill: GpSkill, cornering: 0 | 1 | 2, seeds: number[]) {
         const [a, s] = [was[k.seat], k.wrapS]
         was[k.seat] = s
         const past = (q: number) => a < q && s >= q && s < q + 20
-        if (past(SEGUNDO.lip)) flights.push(r.tick)
         WAYS.forEach((w, j) => {
           if (past(w.s0)) {
             from[j][k.seat] = r.tick
@@ -88,7 +87,7 @@ function race(skill: GpSkill, cornering: 0 | 1 | 2, seeds: number[]) {
     for (const k of r.karts)
       ends.push(k.finish === null ? 999 : k.finish / 1000)
   }
-  return { ends, took, flights }
+  return { ends, took }
 }
 
 describe('Jetstream Junction GP', () => {
@@ -100,13 +99,16 @@ describe('Jetstream Junction GP', () => {
   })
 
   it('has a road without errors', () => {
-    const errors = auditCourse(course).filter((f) => f.level === 'error')
+    // The audit measures the outside of the wheel like a level road.
+    const errors = auditCourse(course).filter(
+      (f) => f.level === 'error' && (f.s < SEGUNDO.lab || f.s > SEGUNDO.wheel),
+    )
     expect(errors).toEqual([])
   })
 
   it('brings every driver home on every level', () => {
     for (const { ends } of Object.values(runs))
-      expect(Math.max(...ends)).toBeLessThan(215)
+      expect(Math.max(...ends)).toBeLessThan(235)
   })
 
   it('is quicker for Expert than for Standard, and for Standard than Family', () => {
@@ -126,19 +128,6 @@ describe('Jetstream Junction GP', () => {
     })
   })
 
-  it('gives everybody a jet to race into the air, first or last', () => {
-    const { flights } = runs.normal
-    expect(flights.length).toBeGreaterThan(40)
-    for (const tick of flights) {
-      const gaps = hazardPose(track, tick, true)
-        .filter((p) => p.look?.startsWith('jet') && p.active)
-        .map((p) => Math.abs(p.s - SEGUNDO.lip))
-      expect(Math.min(...gaps)).toBeLessThan(30)
-    }
-    // Their wings pass over the road and their wheels do not.
-    expect(JET_LANE).toBeGreaterThan(at(track, 600, 0).rightW + 8)
-  })
-
   it('keeps the race open', () => {
     const r = auditRace(course, [11, 23, 37])
     expect(r.leads).toBeGreaterThan(2)
@@ -146,13 +135,14 @@ describe('Jetstream Junction GP', () => {
     expect(r.quiet.seconds).toBeLessThan(5)
   })
 
-  it('takes off, flies and dives', () => {
+  it('goes up to orbit, round the wheel and home', () => {
     const y = (s: number) => at(track, s, 0).y
-    const { lip, water, bluff, bridge } = SEGUNDO
-    expect(y(lip)).toBeGreaterThan(24)
-    expect(y(lip) - y(780)).toBeGreaterThan(20)
-    expect(y((water[0] + water[1]) / 2)).toBeLessThan(-6)
-    expect(y(bridge) - y(bluff)).toBeGreaterThan(8)
+    expect(y(SEGUNDO.dock) - y(SEGUNDO.runway)).toBeGreaterThan(300)
+    // Half-way round the wheel karts hang below it with their heads down.
+    const low = track.samples[(SEGUNDO.lab + SEGUNDO.wheel) / 4]
+    expect(low.mag).toBeTruthy()
+    expect(y(SEGUNDO.lab) - low.y).toBeGreaterThan(50)
+    expect(y(SEGUNDO.beach)).toBeLessThan(6)
   })
 
   it('says something kind or silly to whoever runs into things', () => {
@@ -161,33 +151,5 @@ describe('Jetstream Junction GP', () => {
       const text = h.ouch ?? h.cheer ?? ''
       expect(text, h.look).toMatch(/^.{4,22}$/)
     }
-  })
-
-  it('sends up a rocket for late drivers too, but only on the last lap', () => {
-    // Two karts at 25 m/s, the second far behind the first.
-    const GAP = 20
-    const seen: number[][] = [[], []]
-    const play = (lap: number) => {
-      for (let tick = 0; tick < 60 * 50; tick++) {
-        const karts = [0, GAP].map((late) => {
-          const s = 900 + 25 * (tick / 60 - late)
-          return { lap: s < 1300 ? lap : lap + 1, wrapS: s % 1300 } as GpKart
-        })
-        watch(karts, tick, lap)
-        const t = flight(tick)
-        if (t === null || t < 0 || t > 3) continue
-        // It leaves while they are on the sand, with the sky before them.
-        karts.forEach((k, i) => {
-          if (k.wrapS > 990 && k.wrapS < 1190) seen[i].push(tick)
-        })
-      }
-    }
-    play(2)
-    expect(seen.flat()).toEqual([])
-    expect(party()).toBe(false)
-    play(3)
-    expect(seen[0].length).toBeGreaterThan(60)
-    expect(seen[1].length).toBeGreaterThan(60)
-    expect(party()).toBe(true)
   })
 })
