@@ -4,6 +4,7 @@ import { SEGUNDO as S, WALKWAYS } from '../../../../gp/courses/segundo'
 import type { GpMag } from '../../../../gp/rides/types'
 import { PLANTS } from '../../foliage'
 import { type MagLook, onMag } from '../../mag'
+import { figure } from '../../people'
 import { type Bag, ease, hash, ink as tint, KIND } from '../../mesh'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import type { Site, Stage } from '../../stage'
@@ -1325,31 +1326,96 @@ function* hatch(stage: Stage) {
     tank(b, far, { z0: -half - 1, z1: half + 2, r: 9.4, y: -10, open: true })
     for (const s of [-1, 1]) {
       // Racks of heat shields, one for every kart.
+      const long = half * 1.6
+      b.kind = KIND.gloss
+      b.box('#f1f4f8', s * 11.4, 1.6, 0, 0.5, 4.6, long)
+      b.box(C.orange, s * 11.36, 4.05, 0, 0.62, 0.36, long + 0.1)
+      b.box(C.teal, s * 11.36, -0.5, 0, 0.62, 0.36, long + 0.1)
       b.kind = KIND.steel
-      b.box('#8b96a5', s * 11.4, 1.6, 0, 0.5, 4.6, half * 1.6)
+      for (const z of [-1, 1])
+        b.tube(
+          '#8b96a5',
+          s * 11.4,
+          -0.8,
+          z * long * 0.42,
+          0.2,
+          s * 9.4,
+          -4.6,
+          z * long * 0.36,
+          0.2,
+          far ? 6 : 12,
+        )
       b.kind = KIND.plain
-      for (let i = 0; i < (far ? 2 : 4); i++) {
-        b.kind = KIND.rock
+      const n = far ? 2 : 4
+      for (let i = 0; i < n; i++) {
+        const mid = ((i + 0.5) / n - 0.5) * long * 0.94
         const from = b.pos.length
+        b.kind = KIND.gloss
         lathe(
           b,
-          '#5a4038',
+          (ring) => ['#c9d1da', C.orange, '#4a342e', '#6a4a40', C.yellow][ring],
           0,
           0,
           0,
           [
-            [0, 0.5],
-            [0.9, 0.38],
-            [1.5, 0],
+            [1.5, -0.1],
+            [1.62, 0.1],
+            [1.44, 0.2],
+            [0.95, 0.4],
+            [0.42, 0.52],
+            [0, 0.56],
           ],
-          16,
+          far ? 12 : 30,
         )
+        // Straps and two lamps say that this one is ready.
+        b.box('#dfe5ec', 0, 0.12, 1.72, 0.5, 0.2, 0.3)
+        b.box('#dfe5ec', 0, 0.12, -1.72, 0.5, 0.2, 0.3)
+        b.kind = KIND.plain
+        b.glow = 1
+        for (const o of [-0.5, 0.5])
+          ball(b, '#7dff9a', s * 1.98, 0.08, o, 0.1, 0.1, 10, 6)
+        b.glow = 0
         b.rework(from, (v) => {
           const { x, y, z } = v
-          v.set(s * (11 - y), 2.4 + x, z - 7 + i * 4.4)
+          v.set(s * (11.1 - y), 1.9 + s * x, mid + z)
         })
-        b.kind = KIND.plain
       }
+      // Whoever waves them out has the longest shift of all.
+      figure(b, {
+        x: s * 9.2,
+        z: -long * 0.3,
+        turn: s * -0.5,
+        size: 1.25,
+        hands: [
+          [0.42, 1.72, 0.12],
+          [-0.3, 1.5, 0.4],
+        ],
+        hat: 'hard',
+        sleeves: 'long',
+        legs: 'long',
+        shirt: 'vest',
+        top: '#ff7a2f',
+        pants: '#e9edf2',
+        hair: '#ffd23a',
+        seed: 90 + s,
+      })
+      b.glow = 1
+      const w = s * 9.2
+      const z = -long * 0.3
+      b.tube('#ff6a2a', w + 0.5, 2.15, z + 0.1, 0.07, w + 0.8, 2.95, z, 0.06, 8)
+      b.tube(
+        '#ff6a2a',
+        w - 0.5,
+        1.88,
+        z + 0.5,
+        0.07,
+        w - 1,
+        2.5,
+        z + 0.7,
+        0.06,
+        8,
+      )
+      b.glow = 0
     }
   })
   stage.stand(flat(stage, S.hatch - 1), (b, far) =>
