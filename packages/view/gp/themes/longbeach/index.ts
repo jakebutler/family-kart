@@ -1,11 +1,15 @@
+import { LANES } from '../../../../gp/courses/longbeach'
 import type { Theme } from '../../theme'
+import { block } from './blocks'
 import { cast } from './cast'
 import { ground, land, look, PLANK, rail, spans, tones, verge } from './ground'
+import { MAT } from './kit'
 import { pike } from './pike'
 import { sea } from './sea'
 import { sky } from './sky'
 import { coaster, cycloneLook } from './coaster'
 import { ship } from './ship'
+import { street } from './street'
 import { inTheWave, wave } from './wave'
 
 export const longbeach: Theme = {
@@ -18,7 +22,24 @@ export const longbeach: Theme = {
   spans,
   ground,
   clearings: [],
-  deck: () => ({ tones: PLANK, edge: '#fbf7ee' }),
+  block,
+  // The ramp on the table is a cage of wire: see `wires` in pike.ts.
+  deck: (d) =>
+    d.s0 > LANES && d.lat0 < 0
+      ? {
+          tones: ['#bfe9f5', '#aee0f0'],
+          edge: '#eaf1f8',
+          kind: MAT.gloss,
+          bare: true,
+        }
+      : d.s0 > LANES
+        ? {
+            tones: ['#7be04a', '#5fc93a', '#ffd23c'],
+            edge: '#eaf1f8',
+            kind: MAT.gloss,
+            bare: true,
+          }
+        : { tones: PLANK, edge: '#fbf7ee' },
   plant() {},
   mag: (ride) => (ride.pipe ? true : cycloneLook()),
   build: [
@@ -26,6 +47,7 @@ export const longbeach: Theme = {
     ship,
     inTheWave,
     pike,
+    street,
     (stage) => stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63'),
   ],
   cast,

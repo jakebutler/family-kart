@@ -25,13 +25,15 @@ import { type Bag, KIND } from '../../mesh'
 import { swingFlipper } from '../../pinball'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
+import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
 import { dolphin, ghosts, jelly, seal, thief } from './beasts'
-import { bowling, carriage, disc, lowrider, mattress } from './cars'
+import { bowling, carriage, CARS, disc, lowrider, mattress } from './cars'
 import { alongTwin, twinAt, twinOf, YAWN, YAWN_SIZE } from './coaster'
 import { Paint } from './floor'
 import { folk, type Look } from './folk'
 import { GLASS, LAMPS, letterTube, WHEEL } from './pike'
+import { ROOF, SHOWS } from './places'
 import {
   bumper,
   ferris,
@@ -262,13 +264,6 @@ const painter: Role = {
 }
 
 // ------------------------------------------------------------------ wheels
-
-/** Colours of the lowriders: the one that crosses, and two that show off. */
-export const CARS = [
-  ['#b3128f', '#fff4e2'],
-  ['#0f8f9c', '#fff4e2'],
-  ['#e8541f', '#ffe9c4'],
-] as const
 
 /** Three-wheel motion: `beat` is how far through its dance it is. */
 export function hop(o: T.Object3D, t: number, far: number, wild = 1) {
@@ -808,14 +803,6 @@ function wheel(phone: boolean): Mover {
   })
 }
 
-/** Where cars show off beside the row: east, north, bearing and colour. */
-export const SHOWS: readonly (readonly [number, number, number, number])[] = [
-  [15.2, 44, 180, 1],
-  [-15.4, -34, 0, 2],
-]
-/** Where she sleeps: on the roof over the record shop. */
-export const ROOF = { x: -19.5, y: 13.9, n: 22, face: 96, size: 4.6 }
-
 function row(track: GpTrack, phone: boolean): Mover[] {
   const y = (x: number, n: number) => {
     let best = track.samples[0]
@@ -856,18 +843,21 @@ function row(track: GpTrack, phone: boolean): Mover[] {
   ]
 }
 
-export function cast(stage: Stage, phone: boolean): Cast {
+export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   const { track } = stage
-  const movers: Mover[] = [
-    ...train(track, phone),
-    ...yawn(track, phone),
-    ...surfers(track, phone),
-    ...lights(stage, phone),
-    shot(track, phone),
-    counter(phone),
-    wheel(phone),
-    ...row(track, phone),
-  ]
+  const movers: Mover[] = []
+  for (const make of [
+    () => train(track, phone),
+    () => yawn(track, phone),
+    () => surfers(track, phone),
+    () => lights(stage, phone),
+    () => [shot(track, phone), counter(phone)],
+    () => [wheel(phone)],
+    () => row(track, phone),
+  ]) {
+    movers.push(...make())
+    yield 'movers'
+  }
   return castRoles(track, phone, roles, {
     actors: movers,
     play(f) {

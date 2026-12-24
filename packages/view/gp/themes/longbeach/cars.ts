@@ -28,11 +28,18 @@ const chrome = (c: Clay) => c.as(MAT.metal, 0.96)
 const glass = (c: Clay, lamp = 0) => c.as(MAT.glass, 1, 0, lamp)
 const lamp = (c: Clay, k = 1) => c.as(MAT.glow, k)
 
+/** Colours of the lowriders: the one that crosses, and two that show off. */
+export const CARS = [
+  ['#b3128f', '#fff4e2'],
+  ['#0f8f9c', '#fff4e2'],
+  ['#e8541f', '#ffe9c4'],
+] as const
+
 /**
  * A lowrider, 4.7 m long, candy paint and wire wheels. Joints: tub, which its
  * springs throw about, and wheel0 to wheel3.
  */
-export function lowrider(tone = '#b3128f', roof = '#fff4e2') {
+export function lowrider(tone: string = CARS[0][0], roof: string = CARS[0][1]) {
   const root = limb(null, 0, 0, 0)
   const WHEELS: [number, number][] = [
     [-0.86, -1.42],
