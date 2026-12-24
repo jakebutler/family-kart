@@ -737,27 +737,52 @@ export function rosemary(
   seed: number,
   high = 1.25,
 ) {
-  b.kind = KIND.hedge
-  b.box('#5f8a5c', 0, high / 2 - 0.1, 0, long, high + 0.2, 1.3)
+  const n = Math.max(1, Math.round(long / 1.36))
+  const step = long / n
+  for (let k = 0; k < n; k++)
+    b.stamp(PLANTS.hedge, {
+      x: (k + 0.5) * step - long / 2,
+      turn: PI / 2 + (hash(seed + k * 1.9) > 0.5 ? PI : 0),
+      size: [1.4, (high / 1.05) * (0.97 + hash(seed + k) * 0.08), step / 1.4],
+      hues: ['#5f8a5c', hash(seed + k * 3) > 0.5 ? '#86a876' : '#7d9f78'],
+      phase: hash(seed + k * 3.3),
+    })
   if (!far) {
+    // Sprigs that the shears missed, in flower.
     b.kind = KIND.leaf
-    const n = Math.round(long * 3.2)
-    for (let i = 0; i < n; i++) {
+    const m = Math.round(long * 9)
+    for (let i = 0; i < m; i++) {
       const x = (hash(seed + i) - 0.5) * long
       const z = (hash(seed + i * 3) - 0.5) * 1.1
+      const y = high - 0.04
+      const tall = 0.16 + hash(i * 5) * 0.2
+      const [dx, dz] = [hash(i * 7) - 0.5, hash(i * 9) - 0.5]
       b.sway = 0.03
       b.phase = hash(i)
-      b.cone(
-        i % 3 ? '#86a876' : '#8d86e0',
+      b.tube(
+        '#8fae7f',
         x,
-        high - 0.12,
+        y,
         z,
-        0.1,
-        0.34 + hash(i * 5) * 0.3,
-        4,
-        i,
-        0.8,
+        0.022,
+        x + dx * 0.16,
+        y + tall,
+        z + dz * 0.16,
+        0.01,
+        3,
       )
+      for (let j = 0; j < 3; j++)
+        ball(
+          b,
+          j % 2 ? '#a79cf0' : '#8478dc',
+          x + dx * 0.05 * (j + 1) + (hash(i + j) - 0.5) * 0.07,
+          y + tall * (0.45 + j * 0.26),
+          z + dz * 0.05 * (j + 1) + (hash(i * 2 + j) - 0.5) * 0.07,
+          0.045,
+          undefined,
+          5,
+          4,
+        )
     }
     b.sway = b.phase = 0
   }

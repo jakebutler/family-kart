@@ -3,7 +3,7 @@ import type { GpKart, GpTrack } from '../../gp/types'
 import { lit, litDefines, LIT_PARS } from './light'
 import { rush, type Run, type Steps } from './steps'
 import { hash, ink, KIND, kindOf } from './mesh'
-import { clock, ROUND_FOG, type Turf } from './world'
+import { clock, type Turf } from './world'
 
 /** Metres to where the last blades have shrunk away. */
 const REACH = 46
@@ -24,9 +24,8 @@ uniform vec3 uHemi, uTip;
 uniform vec4 uPress[4];
 uniform sampler2D uNoise;
 uniform vec3 uSky;
-varying vec3 vHue;
+varying vec4 vHue;
 #include <common>
-#include <fog_pars_vertex>
 ${LIT_PARS}
 void main() {
   // position: across, up the blade 0..1, and which blade. spot.w: a seed.
@@ -75,8 +74,8 @@ void main() {
     open = 1.0 - 0.42 * near / (near + 1.1);
   }
 #endif
-  vec3 light = uHemi * open * mix(vec3(0.8, 0.93, 1.14), vec3(1.05, 1.02, 0.97), sun)
-    + uSunHue * sun * (0.25 + 0.75 * max(0.0, uSunDir.y));
+  vec3 falls = uHemi * open * mix(vec3(0.88, 0.95, 1.08), vec3(1.05, 1.02, 0.97), sun);
+  vec3 light = falls + uSunHue * sun * (0.25 + 0.75 * max(0.0, uSunDir.y));
   vec3 back = normalize(p - cameraPosition);
   float behind = pow(max(0.0, dot(back, uSunDir)), 3.0);
   // The same drifts of dry and lush as the ground below.
@@ -92,28 +91,25 @@ void main() {
     base = mix(base, RIME * 0.6, white * 0.6);
     tip = mix(tip, RIME * 1.1, white * (bloom > 0.5 ? 0.45 : 1.0));
   }
-  vHue = mix(base, tip, up) * RECIPROCAL_PI * light;
-  vHue += tip * up * uSunHue * sun * behind * 0.3;
+  vec3 all = mix(base, tip, up) * RECIPROCAL_PI * light;
+  all += tip * up * uSunHue * sun * behind * 0.3;
 #ifdef LAMPS
   if (uNight > 0.01) {
     vec2 at = (spot.xz - uLampBox.xy) * uLampBox.zw;
-    vHue += mix(base, tip, up) * textureLod(uLampHue, at, 0.0).rgb * uNight * 0.7;
+    all += mix(base, tip, up) * textureLod(uLampHue, at, 0.0).rgb * uNight * 0.7;
   }
 #endif
-  vec4 mvPosition = viewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mvPosition;
+  // Contact shade dims only what comes from the sky.
+  vHue = vec4(airOver(all, p), shareOf(falls, light));
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   if (size < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  ${ROUND_FOG}
 }`
 
 const FRAGMENT = `
-varying vec3 vHue;
-#include <common>
-#include <fog_pars_fragment>
+varying vec4 vHue;
 void main() {
-  gl_FragColor = vec4(vHue, 1.0);
+  gl_FragColor = vHue;
   #include <colorspace_fragment>
-  #include <fog_fragment>
 }`
 
 type Cell = { from: number; to: number; x: number; y: number; z: number }
@@ -282,10 +278,8 @@ export class Grass {
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       side: T.DoubleSide,
-      fog: true,
       defines: litDefines(),
       uniforms: {
-        ...T.UniformsUtils.clone(T.UniformsLib.fog),
         ...lit,
         uTime: clock.uTime,
         uNoise: clock.uNoise,

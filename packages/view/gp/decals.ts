@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { LEAN, leanPlace, leanTurn } from './lean'
+import { lit, litDefines, LIT_PARS } from './light'
 import { clock, ROUND_FOG, tagged, UNTAG } from './world'
 
 export const DECAL = { shadow: 0, skid: 1, pad: 2, target: 3 } as const
@@ -12,6 +13,8 @@ attribute vec4 lean;
 uniform vec4 uHide;
 varying vec2 vAt;
 varying vec3 vLook;
+varying vec3 vPlace;
+varying vec2 vSize;
 #include <common>
 #include <fog_pars_vertex>
 ${LEAN}
@@ -23,6 +26,8 @@ ${UNTAG('look.x')}
   vec3 f = vec3(sin(spot.w) * cos(turn.z), sin(turn.z), -cos(spot.w) * cos(turn.z));
   vec3 r = vec3(cos(spot.w), tan(turn.w), sin(spot.w));
   vec3 p = spot.xyz + leant(lean, r * position.x * turn.x + f * position.y * turn.y);
+  vPlace = p;
+  vSize = turn.xy;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   // Lift it toward the eye so that it never fights the road.
@@ -33,16 +38,25 @@ ${UNTAG('look.x')}
 
 const FRAGMENT = `
 uniform float uTime;
+uniform vec3 uSky;
+uniform sampler2D uNoise;
 varying vec2 vAt;
 varying vec3 vLook;
+varying vec3 vPlace;
+varying vec2 vSize;
 #include <common>
 #include <fog_pars_fragment>
+${LIT_PARS}
 void main() {
   float kind = floor(vLook.x + 0.5);
   vec3 col = vec3(0.03, 0.05, 0.12);
   float a = 0.0;
   float d = length(vAt);
   if (kind < 0.5) {
+#ifdef FINE
+    // On dark asphalt anything but black would glow.
+    col = vec3(0.004, 0.005, 0.009);
+#endif
     a = (1.0 - smoothstep(0.35, 1.0, d)) * vLook.y;
     // Dark right under the tyres, or a kart seems to hover in the shade.
     vec2 at = abs(vAt) * vec2(1.15, 1.55);
@@ -82,6 +96,25 @@ void main() {
     float lip = smoothstep(0.955 - h, 0.955 + h, abs(q.y));
     col = mix(col, vec3(0.75, 0.8, 0.88), lip);
     a = 1.0;
+#ifdef FINE
+    // A dark plate in a steel frame, with tubes of light sunk into it.
+    vec3 n = vec3(0.0, 1.0, 0.0), view = normalize(cameraPosition - vPlace);
+    vec2 m = (1.0 - abs(vAt)) * vSize;
+    float side = min(m.x, m.y);
+    float frame = 1.0 - smoothstep(0.1, 0.12, side);
+    float tube = abs(fract((vAt.y * vSize.y + abs(vAt.x) * vSize.x * 0.9) * 1.1) - 0.5) * 2.0;
+    float on = fract((vAt.y * vSize.y + abs(vAt.x) * vSize.x * 0.9) * 0.275 - uTime * 1.5);
+    float inner = smoothstep(0.16, 0.2, side);
+    float core = smoothstep(0.62, 0.34, tube) * inner, halo = smoothstep(1.0, 0.2, tube) * inner;
+    float pulse = 0.18 + 1.5 * pow(on, 3.0);
+    float sun = sunAt(vPlace, n) * cloudAt(vPlace.xz);
+    vec3 falls = ambientAt(n) * openAt(vPlace) + uSunHue * max(0.0, uSunDir.y) * sun + lampAt(vPlace, n);
+    vec3 gleam = envAt(reflect(-view, n), 0.35);
+    float grit = texture2D(uNoise, vPlace.xz * 0.7).g;
+    col = mix(vec3(0.035, 0.03, 0.04) * falls * (0.7 + 0.6 * grit) + gleam * 0.05,
+      vec3(0.5, 0.47, 0.44) * (falls * 0.4 + gleam * 0.7) * (0.7 + 0.5 * grit), frame);
+    col += vec3(1.0, 0.3, 0.05) * halo * pulse * 0.9 + vec3(1.0, 0.72, 0.28) * core * pulse * 3.2;
+#endif
   } else {
     // A ring closes in on the spot where something will land.
     float ring = 1.0 - smoothstep(0.0, 0.09, abs(d - (1.0 - 0.72 * vLook.z)));
@@ -90,9 +123,15 @@ void main() {
     a = max(max(ring, edge), (1.0 - smoothstep(0.8, 1.0, d)) * 0.28 * vLook.z) * vLook.y;
   }
   if (a < 0.01) discard;
+#ifdef FINE
+  if (kind > 2.5) col *= 1.6;
+  gl_FragColor = vec4(airOver(col, vPlace), a);
+  #include <colorspace_fragment>
+#else
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
   #include <fog_fragment>
+#endif
 }`
 
 /** Everything flat on the ground, in one draw: shadows, skids, pads, targets. */
@@ -137,10 +176,14 @@ export class Decals {
       side: T.DoubleSide,
       forceSinglePass: true,
       fog: true,
+      defines: litDefines(),
       uniforms: {
         ...T.UniformsUtils.clone(T.UniformsLib.fog),
+        ...lit,
         uTime: clock.uTime,
         uHide: clock.uHide,
+        uSky: clock.uSky,
+        uNoise: clock.uNoise,
       },
     })
     this.mesh = new T.Mesh(this.geo, mat)

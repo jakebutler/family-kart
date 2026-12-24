@@ -70,24 +70,16 @@ const laps: LapSky[] = [
  * the river.
  */
 const horizon = `
-#define ROLL(i, s) fract(sin((i) * 91.7 + (s)) * 4375.5)
   float way = az * 6.2831853 - 3.1415927;
   // The last glow of the sunset, over the valley.
   float ember = pow(max(0.0, cos(way + 1.05)), 2.5) * smoothstep(0.52, 0.0, d.y);
   col += vec3(1.0, 0.36, 0.16) * ember * smoothstep(0.45, 0.85, uNight) * 0.75;
   if (d.y < 0.44) {
-    float sunWay = atan(uDir.x, -uDir.z);
-    vec3 dim = mix(vec3(1.0), vec3(0.3, 0.32, 0.52), uNight);
-    vec3 rockLit = mix(vec3(0.36, 0.38, 0.42), uHorizon, 0.3) * mix(vec3(1.0), uSun, 0.5) * dim;
-    vec3 rockDark = mix(uZenith * 0.42, uHorizon, 0.16) * mix(1.0, 0.62, uNight);
-    vec3 snowLit = mix(vec3(1.0), uSun, 0.5) * mix(1.12, 0.62, uNight);
-    vec3 snowDark = mix(uZenith, vec3(1.0), 0.38) * mix(0.86, 0.34, uNight);
     // A blue row far behind.
     float back = 0.07 + 0.085 * peak(az, 44.0, 1.0) + 0.02 * peak(az, 150.0, 5.0);
     if (d.y < back) {
-      float cap = step(0.112, d.y + 0.03 * peak(az, 190.0, 2.0));
-      col = mix(mix(rockDark, uHorizon, 0.45), mix(snowDark, uHorizon, 0.25), cap);
-      col = mix(uFog, col, smoothstep(0.0, 0.12, d.y));
+      vec3 hue = cragAt(d, az, back, 0.0, vec3(0.2, 0.2, 0.22), 0.1, 0.06, 1.0);
+      col = mix(mix(uFog, uHorizon, 0.5), hue, smoothstep(0.0, 0.14, d.y) * 0.6);
     }
     // Direction, height, half width and snow line of each summit.
     vec4 tops[6] = vec4[6](
@@ -115,21 +107,14 @@ const horizon = `
       h += tooth * (peak(az, 120.0, seed) - 0.55) * smoothstep(0.0, 0.1, h);
       if (d.y > h) continue;
       float deep = (m.y - d.y) / m.y;
-      float fan = dx / (m.z * (deep + 0.16)) + 0.3 * peak(fract(deep * 0.5), 9.0, seed);
-      float cell = floor(fan * 6.5);
-      float tilt = ROLL(cell + 1.0, seed) - ROLL(cell, seed);
-      float side = dx - m.z * 0.16 * (peak(fract(deep), 7.0, seed + 2.0) - 0.4) > 0.0 ? 1.0 : -1.0;
-      float n = clamp(side * 0.55 + tilt * 0.9, -1.0, 1.0);
-      float lit = clamp(0.46 - 0.3 * cos(sunWay - m.x) + 0.55 * n * sin(sunWay - m.x) + 0.3 * tilt, 0.0, 1.0);
-      float edge = m.w + 0.075 * (ROLL(cell, seed + 5.0) - 0.4) + 0.03 * (peak(az, 210.0, seed) - 0.5);
-      float cap = smoothstep(edge - 0.004, edge + 0.004, d.y);
-      vec3 hue = mix(mix(rockDark, rockLit, lit), mix(snowDark, snowLit, lit), cap);
+      vec3 hue = cragAt(d, az, h, clamp(dx / (m.z * (deep + 0.2)), -1.0, 1.0),
+        vec3(0.2, 0.2, 0.21), m.w, m.w * 0.62, 1.0);
       col = mix(uFog, hue, smoothstep(0.02, 0.24, d.y) * 0.82 + 0.1);
     }
     // Wooded foothills.
     float front = 0.03 + 0.055 * peak(az, 26.0, 8.0) + 0.007 * peak(az, 420.0, 3.0);
     if (d.y < front) {
-      vec3 firs = mix(vec3(0.06, 0.2, 0.17), uHorizon, 0.24) * dim;
+      vec3 firs = cragAt(d, az, front, 0.0, vec3(0.05, 0.1, 0.06), 9.0, 0.3, 0.5);
       col = mix(uFog, firs, smoothstep(-0.02, 0.11, d.y) * 0.8);
     }
   }

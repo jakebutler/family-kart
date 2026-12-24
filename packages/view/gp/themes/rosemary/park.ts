@@ -390,17 +390,8 @@ function* stadium(stage: Stage) {
       prop(stage, s, at.x, at.y, at.z, at.yaw, (b) => {
         b.kind = KIND.gloss
         b.tube(CHALK, 0, 0, 0, 0.07, 0, 2.6, 0, 0.05, 8)
-        b.kind = KIND.fabric
-        b.sway = 0.06
-        const c = ink(side < 0 ? GOLD : '#4c8a34')
-        const v = [
-          b.vert(0, 2.6, 0, c),
-          b.vert(0, 1.8, 0, c),
-          b.vert(1.1, 2.2, 0.1, c),
-        ]
-        b.tri(v[0], v[1], v[2])
-        b.tri(v[0], v[2], v[1])
-        b.sway = 0
+        ball(b, GOLD, 0, 2.66, 0, 0.09, undefined, 10, 7)
+        flag(b, side < 0 ? GOLD : '#4c8a34', 0.05, 2.55, 1.3, 0.86)
         b.kind = KIND.plain
       })
     }
@@ -417,11 +408,52 @@ function* stadium(stage: Stage) {
     patch(stage, 470, 489, x - 0.2, x + 0.2, CHALK, line)
 }
 
+/** A flag that a breeze has got hold of. Its pole stands at `x`. */
+function flag(
+  b: Bag,
+  color: string,
+  x: number,
+  top: number,
+  long: number,
+  high: number,
+) {
+  const [m, n] = [14, 5]
+  const c = ink(color)
+  b.kind = KIND.fabric
+  const rows = Array.from({ length: n + 1 }, (_, j) =>
+    Array.from({ length: m + 1 }, (_, i) => {
+      const [u, v] = [i / m, j / n]
+      const wave = sin(u * 7.5 + v * 1.2) * 0.13 * long * u ** 0.7
+      b.sway = 0.09 * u
+      b.phase = 0.2 + u * 0.3
+      return b.vert(
+        x + u * long * 0.94,
+        top - v * high - u * u * 0.16 * high,
+        wave,
+        c,
+        0.9 + 0.14 * cos(u * 7.5 + v * 1.2),
+      )
+    }),
+  )
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < m; i++) {
+      const [p, q, r, t] = [
+        rows[j][i],
+        rows[j][i + 1],
+        rows[j + 1][i],
+        rows[j + 1][i + 1],
+      ]
+      b.sheet(p, q, t)
+      b.sheet(p, t, r)
+    }
+  b.sway = b.phase = 0
+}
+
 /** The middle circle, with the team's G in it. */
 function circle(stage: Stage) {
   const at = stage.onRoad(437.2)
   prop(stage, 437, at.x, at.y + 0.045, at.z, at.yaw, (b, far) => {
-    const n = far ? 24 : 72
+    const n = far ? 48 : 180
     const c = ink(CHALK)
     let old: number[] | null = null
     for (let k = 0; k <= n; k++) {
