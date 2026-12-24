@@ -104,20 +104,11 @@ export function look(): (p: GpSample) => Look {
   }
   // Every storey of the tower has boards of its own. No daylight meets them.
   const boards = STOREYS.map((f): Look => ({
-    kind: KIND.wood,
+    // The cats have theirs lacquered: it mirrors every lantern.
+    kind: f.key === 'cats' ? KIND.room : KIND.wood,
     glow: f.glow ?? 0.12,
     paint: (p, u, k) => {
-      if (f.key === 'sumo' && k < 2)
-        // Straw mats where the wrestlers live, with a dark hem.
-        return p.i % 6 === 0
-          ? '#3f5a44'
-          : pick(['#b9c67c', '#c4d08a'], Math.floor(p.i / 6) + k)
       if (k === 0 || k === 4) return f.edge
-      if (f.key === 'drums') {
-        // Rings of sound, painted across the boards.
-        const v = (p.s + u * u * 5) % 14
-        if (v < 1.8) return '#fff0d0'
-      }
       return pick(f.floor, p.i * 1.3)
     },
     kerb: () => GOLD,
