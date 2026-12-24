@@ -1,6 +1,6 @@
 // Who moves here, and how.
 import * as T from 'three'
-import { SEGUNDO } from '../../../../gp/courses/segundo'
+import { SEGUNDO, WALKWAYS } from '../../../../gp/courses/segundo'
 import { at } from '../../../../gp/track'
 import type { GpHazardPose } from '../../../../gp/types'
 import {
@@ -14,6 +14,7 @@ import {
 } from '../../cast'
 import { withDetail } from '../../../geometry'
 import { modelKart } from '../../../kart'
+import { onMag } from '../../mag'
 import { ease, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
@@ -199,6 +200,8 @@ const roles: Record<string, Role> = {
       const arm = part(o, 'arm')
       arm.rotation.y = -p.turn
       arm.rotation.z = Math.sin(f.t * 30) * 0.05 * hit(f, p)
+      // Drawn 6.6 m wide.
+      arm.scale.x = span(p) / 6.6
     },
   },
   aerial: {
@@ -207,7 +210,9 @@ const roles: Record<string, Role> = {
     reach: 170,
     always: true,
     play(o, p, f) {
-      part(o, 'arm').rotation.z = Math.sin(f.t * 30) * 0.05 * hit(f, p)
+      const arm = part(o, 'arm')
+      arm.rotation.z = Math.sin(f.t * 30) * 0.05 * hit(f, p)
+      arm.scale.setScalar(span(p) / 6.6)
     },
   },
   fruit: {
@@ -314,12 +319,12 @@ const roles: Record<string, Role> = {
 export type Show = { a: Actor; play(f: Frame): void }
 
 /** One strip of a belt: ribs of rubber with a bright edge that points ahead. */
-function strips(count: number, color: string) {
+function strips(count: number, color: string, wide = 7) {
   const root = joint(null, 0, 0, 0)
   for (let i = 0; i < count; i++)
     joint(root, 0, 0, 0, (b) => {
       b.kind = KIND.rubber
-      b.box('#1d222a', 0, 0.05, 0, 7, 0.12, 0.5)
+      b.box('#1d222a', 0, 0.05, 0, wide, 0.12, 0.5)
       b.kind = KIND.plain
       b.glow = 0.25
       if (i % 2 === 0)
@@ -328,6 +333,46 @@ function strips(count: number, color: string) {
       b.glow = 0
     }).name = `s${i}`
   return root
+}
+
+/** Walkways that move along the underside of the wheel. */
+function walkways(stage: Stage, phone: boolean): Show {
+  const gap = 3
+  const runs = WALKWAYS.map(([s0, s1], i) => ({
+    s0,
+    long: s1 - s0,
+    lat: i ? 4.4 : -4.4,
+    count: Math.round((s1 - s0) / gap),
+  }))
+  const a = actor(
+    () => strips(runs[0].count + runs[1].count, C.yellow, 5),
+    phone,
+    50,
+  )
+  const m = new T.Matrix4()
+  const [x, y, z] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
+  const mid = onMag(stage.track, (WALKWAYS[0][1] + WALKWAYS[1][0]) / 2)
+  a.at.set(mid.x, mid.y, mid.z)
+  a.reach = 130
+  return {
+    a,
+    play(f) {
+      a.live = true
+      let n = 0
+      for (const run of runs)
+        for (let i = 0; i < run.count; i++) {
+          const o = part(a.rig.root, `s${n++}`)
+          const d = (f.t * 7 + i * gap) % run.long
+          const p = onMag(stage.track, run.s0 + d, run.lat, 0.02)
+          y.set(p.ux, p.uy, p.uz)
+          x.set(p.rx, p.ry, p.rz)
+          z.crossVectors(x, y)
+          o.quaternion.setFromRotationMatrix(m.makeBasis(x, y, z))
+          o.position.set(p.x, p.y, p.z)
+          o.scale.setScalar(Math.min(1, d / 2, (run.long - d) / 2) + 0.001)
+        }
+    },
+  }
 }
 
 /** Two rubber belts round the carousel, one for each way. */
@@ -368,6 +413,9 @@ function belt(
     },
   }
 }
+
+/** From one end of a sweeping bar to the other. */
+const span = (p: GpHazardPose) => (p.halfLength + p.radius) * 2
 
 /** The heavy jet that leaves with the karts between its wheels. */
 function heavy(phone: boolean) {
@@ -484,6 +532,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     belt(stage, phone, -7.9, 9, '#ffc42e'),
     belt(stage, phone, 7.9, 4, '#ff7a2f'),
   ]
+  shows.push(walkways(stage, phone))
   yield 'belts'
   shows.push(yield* gil(stage, phone), rocket(stage, phone))
   yield 'rocket'

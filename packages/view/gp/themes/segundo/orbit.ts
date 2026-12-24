@@ -1,6 +1,6 @@
 // Station Mary: everything in orbit that stands still, from the dock to the
 // hatch. Metres count from the road, which runs along the tops of its modules.
-import { SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { SEGUNDO as S, WALKWAYS } from '../../../../gp/courses/segundo'
 import type { GpMag } from '../../../../gp/rides/types'
 import { PLANTS } from '../../foliage'
 import { type MagLook, onMag } from '../../mag'
@@ -1126,11 +1126,21 @@ export const mag: NonNullable<Theme['mag']> = (ride: GpMag): MagLook => {
   const pane = (row: number, u: number) =>
     row % 8 > 4 && Math.abs(Math.abs(u) - 0.52) < 0.09
   const lane = (row: number, u: number) => row % 4 < 2 && Math.abs(u) < 0.07
+  /** On a walkway: 1 on the belt, 2 on its bright edge. */
+  const walk = (d: number, u: number) => {
+    const s = ride.s0 + d
+    const i = WALKWAYS.findIndex(([a, b]) => s > a && s < b)
+    if (i < 0) return 0
+    const lat = Math.abs(u * 8 - (i ? 4.4 : -4.4))
+    return lat < 2.5 ? 1 : lat < 3.4 ? 2 : 0
+  }
   return {
     kind: KIND.metal,
     cell: 1.45,
     paint: ({ edge, row, col, d, u }) => {
       if (edge < 0.9) return row % 4 < 2 ? C.orange : '#aab4c4'
+      const on = walk(d, u)
+      if (on) return on === 1 ? '#2b313b' : C.yellow
       if (Math.abs(u) < 0.07) return lane(row, u) ? '#7fd6ff' : '#5c6a82'
       if (pane(row, u)) return '#ffb85a'
       // Half way round, one hangs from the ceiling. A line says so.
@@ -1140,8 +1150,16 @@ export const mag: NonNullable<Theme['mag']> = (ride: GpMag): MagLook => {
         Math.floor(hash(Math.floor(row / 3) * 3.7 + Math.floor(col / 2)) * 4)
       ]
     },
-    glow: ({ u, edge, row }) =>
-      edge < 0.9 ? 0.08 : lane(row, u) ? 0.7 : pane(row, u) ? 0.5 : 0,
+    glow: ({ u, edge, row, d }) =>
+      walk(d, u)
+        ? 0.12
+        : edge < 0.9
+          ? 0.08
+          : lane(row, u)
+            ? 0.7
+            : pane(row, u)
+              ? 0.5
+              : 0,
     back: ({ row }) => (row % 6 < 3 ? '#c3ccd7' : '#b2bcc9'),
     backKind: KIND.metal,
     thick: 0.6,

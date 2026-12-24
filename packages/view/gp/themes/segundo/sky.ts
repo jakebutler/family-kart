@@ -128,7 +128,7 @@ const places: NonNullable<Theme['sky']['places']> = [
       hemiGround: '#28355c',
       // Hardly any of the hall's lamps shine in here.
       night: 0.2,
-      lamps: 0.12,
+      lamps: 0.4,
       bloom: 1.2,
       dust: 0,
       fog: '#0a1430',

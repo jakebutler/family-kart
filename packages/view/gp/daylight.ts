@@ -87,7 +87,9 @@ export class Daylight {
   breeze(f: Finish) {
     const { mix } = this
     const sun = mix.dust * (1 - 0.85 * mix.rain) * (1 - 0.35 * mix.night)
-    f.breeze((0.005 + 0.007 * this.low) * sun, 90, 0.03, 0.02 * mix.night)
+    // Without dust nothing hangs in the air that a lamp could light: space.
+    const glow = 0.02 * mix.night * Math.min(1, mix.dust * 2)
+    f.breeze((0.005 + 0.007 * this.low) * sun, 90, 0.03, glow)
   }
 
   /** How the finished picture should look in this weather. */

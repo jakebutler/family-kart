@@ -488,7 +488,9 @@ function coinList() {
   row(5, S.solar + 14, 9, (i) => (i % 2 ? -9 : -5))
   row(4, S.solar + 16, 10, (i) => (i % 2 ? 9 : 5))
   row(12, S.lab + 24, 7, (i) => Math.sin(i * 0.55) * 5)
-  row(8, S.lab + 142, 7, (i) => Math.sin(i * 0.6 + 1) * 5)
+  // Along both walkways.
+  row(4, S.lab + 122, 7, () => -4.4)
+  row(4, S.lab + 162, 7, () => 4.4)
   row(5, DOWN1 + 22, 6, () => 10)
   row(4, DOWN1 + 24, 6, () => -9.4)
   row(
@@ -509,6 +511,12 @@ const CHECKPOINTS: GpCheckpoint[] = [
   { s: DOWN1 + 24, kind: 'split' },
   { s: 0, kind: 'lap' },
 ]
+
+/** Where the walkways of the wheel lie: the left one, and the right one. */
+export const WALKWAYS = [
+  [S.lab + 118, S.lab + 148],
+  [S.lab + 156, S.lab + 190],
+] as const
 
 /** `n` of the same, one after another at even times. */
 const several = (n: number, plan: GpHazardPlan) =>
@@ -633,7 +641,8 @@ const HAZARDS: GpHazardPlan[] = [
     look: side < 0 ? 'heavy' : 'gear',
     cheer: 'Hitched a lift!',
     ouch: 'Wheels up!',
-    s: S.nose - 60,
+    // It comes in low over the parked jumbo, touches down and goes again.
+    s: S.nose - 126,
     s1: S.runway + 190,
     lat: side * 6.4,
     every: 18,
@@ -645,7 +654,10 @@ const HAZARDS: GpHazardPlan[] = [
     draft: 5,
     power: 1.22,
     path: [
-      [S.nose - 60, 0],
+      [S.nose - 126, 34],
+      [S.nose - 20, 9.5],
+      [S.nose + 2, 9],
+      [S.nose + 22, 0],
       [S.runway - 40, 0],
       [S.runway, 9],
       [S.runway + 190, 120],
@@ -697,10 +709,10 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'panel',
     cheer: 'Solar powered!',
     ouch: 'Sun block!',
-    s: S.dish + 18,
-    lat: -5.8,
-    every: 5.5,
-    len: 6.6,
+    s: S.dish + 24,
+    lat: -7,
+    every: 7,
+    len: 5.4,
     r: 0.4,
     tall: 1.1,
     side: 1,
@@ -710,13 +722,14 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'panel',
     cheer: 'Solar powered!',
     ouch: 'Sun block!',
-    s: S.dish + 34,
-    lat: 5.8,
-    every: 5.5,
-    len: 6.6,
+    s: S.dish + 38,
+    lat: 7,
+    every: 7,
+    len: 5.4,
     r: 0.4,
     tall: 1.1,
     side: -1,
+    lap0: 2,
   },
   // Left the greenhouse with its floating fruit, right the laboratory.
   {
@@ -725,10 +738,10 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'Five a day!',
     ouch: 'Fruit punch!',
     s: S.solar + 24,
-    lat: -7.4,
-    wide: 7,
+    lat: -9.6,
+    wide: 4.4,
     every: 4.6,
-    r: 1.3,
+    r: 1.1,
     up: 0.3,
   },
   {
@@ -737,11 +750,11 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'Five a day!',
     ouch: 'Fruit punch!',
     s: S.solar + 44,
-    lat: -7.4,
-    wide: 7,
+    lat: -5,
+    wide: 4.4,
     every: 4.6,
     delay: 2.3,
-    r: 1.3,
+    r: 1.1,
     up: 0.3,
   },
   {
@@ -781,9 +794,9 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'Loud and clear!',
     ouch: 'No signal!',
     s: S.lab + 106,
-    lat: -3.6,
-    every: 4.6,
-    len: 6.4,
+    lat: -4,
+    every: 6,
+    len: 5,
     r: 0.4,
     tall: 1.1,
   },
@@ -792,15 +805,24 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'cleaner',
     cheer: 'Squeaky clean!',
     ouch: 'Streaky!',
-    s: S.lab + 150,
+    s: S.lab + 152,
     lat: 0,
     wide: 10,
     every: 7.6,
     delay: 3.8,
     r: 1.2,
     tall: 1.8,
-    lap0: 2,
   },
+  // Moving walkways, as in every terminal: first on the left, then on the right.
+  ...([-1, 1] as const).map((side): GpHazardPlan => ({
+    kind: 'zone',
+    look: 'walkway',
+    s: WALKWAYS[side < 0 ? 0 : 1][0],
+    s1: WALKWAYS[side < 0 ? 0 : 1][1],
+    lat: side * 4.4,
+    wide: 5.4,
+    pace: 1.18,
+  })),
   // Lap 3: a module has come loose and drifts across the hatch.
   {
     kind: 'patrol',
@@ -898,8 +920,10 @@ export const segundoCourse = buildPlan({
       pad(S.runway - 24, 0, 3),
       pad(S.gap + 24, 3, 2.4),
       pad(S.dish + 6, 0, 2.6),
+      // The greenhouse is full of fruit, and quick for those who miss it.
+      pad(S.solar + 12, -6.2, 2.2),
       pad(S.lab + 30, 0, 2.4),
-      pad(S.lab + 128, 0, 2.4),
+      pad(S.lab + 176, -4.4, 2.2),
       // Three places to come down on the sand, and one that is best.
       pad(DOWN1 + 18, 0, 3),
       pad(S.beach + 22, 5, 2),

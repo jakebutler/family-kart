@@ -6,7 +6,9 @@ import { person } from '../../people'
 import { ball, hoop, lathe, pipe } from '../../shapes'
 import type { Site, Stage } from '../../stage'
 import { between, C, type Corner, loft } from './draw'
+import { FIELD } from './ground'
 import { luggage } from './luggage'
+import { FLEET, parked } from './planes'
 import { otto, sticker } from './things'
 
 const TAU = Math.PI * 2
@@ -206,6 +208,9 @@ function* xray(stage: Stage) {
     color: k % 6 === 0 ? C.teal : i === 0 || i === 14 ? '#dfe6ea' : '#f4f6f7',
     kind: KIND.gloss,
   }))
+  // Every second ring lights the road below it.
+  for (let s = s0 + 3.5; s < s1; s += 8)
+    stage.lamp(between(stage, s), '#22c8ff', 11, 3.4, 3.6)
   yield 'tunnel'
   for (const [s, front] of [
     [s0, true],
@@ -640,6 +645,205 @@ function* sides(stage: Stage) {
   yield 'shops'
 }
 
+/** Which plane stands at each gate, and at which angle from the hall. */
+const GATES = [
+  [-2.2, 1],
+  [-1.5, 2],
+  [-0.8, 6],
+  [-0.1, 4],
+  [0.6, 3],
+] as const
+
+/** The bridge from the hall to the door of a plane, on wheels. */
+function bridge(b: Bag, far: boolean, tone: string, text: number) {
+  b.kind = KIND.gloss
+  // A house at the hall's end, three sleeves, and a hood at the plane's.
+  b.box('#f7f4ec', 0, 3.4, -3, 4.6, 6.8, 5)
+  b.box(tone, 0, 7, -3, 5, 0.5, 5.4)
+  for (let i = 0; i < 3; i++) {
+    const w = 3.5 - i * 0.3
+    const z = -8.2 - i * 5.6
+    b.box('#e9edf0', 0, 5, z, w, 3.1 - i * 0.2, 5.8)
+    b.box(tone, 0, 3.4 + i * 0.1, z, w + 0.1, 0.36, 5.8)
+    b.glow = 0.7
+    b.box('#ffe2a8', 0, 5.3, z, w + 0.06, 0.8, 4.6)
+    b.glow = 0
+    if (far) continue
+    b.box('#aab4c1', 0, 5, z - 2.9, w + 0.24, 3.4 - i * 0.2, 0.2)
+    // Bars of its windows.
+    for (let k = 0; k < 5; k++)
+      b.box('#e9edf0', 0, 5.3, z - 2 + k, w + 0.12, 0.9, 0.16)
+  }
+  b.kind = KIND.rubber
+  for (let i = 0; i < (far ? 1 : 4); i++)
+    b.box(
+      '#39414d',
+      0,
+      5 - i * 0.02,
+      -25.2 - i * 0.4,
+      3.3 - i * 0.12,
+      3.4,
+      0.26,
+    )
+  b.kind = KIND.metal
+  for (const x of [-1.1, 1.1]) {
+    b.tube('#8b96a5', x, 0.9, -21, 0.2, x, 4, -21, 0.2, far ? 5 : 12)
+    b.tube(
+      '#20242c',
+      x - 0.4,
+      0.6,
+      -21,
+      0.6,
+      x + 0.4,
+      0.6,
+      -21,
+      0.6,
+      far ? 8 : 20,
+    )
+  }
+  b.box(C.yellow, 0, 1, -21, 2.8, 0.5, 0.7)
+  b.kind = KIND.plain
+  // Whoever is late runs along it.
+  if (!far) person(b, text * 7 + 3, { x: 3.4, z: -5, who: 'runner' })
+}
+
+/** Carts of bags, cones, and the one who waves planes in. */
+function handlers(b: Bag, far: boolean, seed: number) {
+  for (let i = 0; i < 3; i++) {
+    const z = i * 3.6
+    b.kind = KIND.gloss
+    b.box(
+      [C.orange, C.teal, C.yellow][(i + seed) % 3],
+      0,
+      0.75,
+      z,
+      1.9,
+      0.24,
+      3,
+    )
+    b.kind = KIND.rubber
+    for (const x of [-0.8, 0.8])
+      for (const w of [-1, 1])
+        b.tube(
+          '#20242c',
+          x - 0.1,
+          0.36,
+          z + w,
+          0.36,
+          x + 0.1,
+          0.36,
+          z + w,
+          0.36,
+          far ? 6 : 14,
+        )
+    b.kind = KIND.metal
+    if (!far) b.tube('#7f8997', 0, 0.6, z + 1.5, 0.06, 0, 0.6, z + 2.1, 0.06, 6)
+    for (let k = 0; k < (far ? 2 : 5); k++) {
+      const from = b.pos.length
+      luggage(b, far, seed * 7 + i * 5 + k, 0.62)
+      b.rework(from, (v) =>
+        v.set(
+          v.x + ((k % 2) - 0.5) * 0.9,
+          v.y + 0.87 + (k > 3 ? 0.9 : 0),
+          v.z + z - 1 + (k >> 1) * 0.95,
+        ),
+      )
+    }
+  }
+  b.kind = KIND.plain
+  person(b, seed * 5 + 1, { x: 2.2, z: 2, shirt: '#ffc42e', turn: 0.4 })
+  if (far) return
+  for (let i = 0; i < 4; i++) {
+    b.cone(C.orange, 3.4 + i * 1.9, 0, 5.4, 0.36, 0.9, 12)
+    b.tube(
+      '#ffffff',
+      3.4 + i * 1.9,
+      0.36,
+      5.4,
+      0.25,
+      3.4 + i * 1.9,
+      0.56,
+      5.4,
+      0.18,
+      12,
+    )
+  }
+}
+
+/** Behind the shops a wall of windows, and planes at their gates beyond it. */
+function* gates(stage: Stage) {
+  const r = 57 + MORE
+  const n = 44
+  const wide = (TAU / n) * r
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.5) / n) * TAU
+    if (!shut(a) || !shut(a + 0.1) || !shut(a - 0.1)) continue
+    stage.stand(spot(stage, a, r), (b, far) => {
+      b.kind = KIND.gloss
+      b.tube(
+        '#f7f4ec',
+        -wide / 2,
+        0,
+        0,
+        0.34,
+        -wide / 2,
+        13,
+        0,
+        0.26,
+        far ? 5 : 12,
+      )
+      b.box(C.orange, 0, 0.5, 0, wide, 1, 0.5)
+      b.box('#f7f4ec', 0, 13.2, 0, wide + 0.2, 0.8, 1.1)
+      b.box(i % 2 ? C.teal : C.orange, 0, 14, 0, wide + 0.2, 0.7, 1.5)
+      if (far) return
+      b.kind = KIND.metal
+      for (const y of [4.4, 8.6]) b.box('#d5dbe2', 0, y, 0, wide, 0.16, 0.2)
+      b.box('#d5dbe2', 0, 7, 0, 0.14, 12, 0.18)
+      b.kind = KIND.plain
+    })
+  }
+  yield 'windows'
+  for (const [i, [a, plane]] of GATES.entries()) {
+    const tone = [C.teal, C.red, C.yellow, C.orange, '#7a55c4'][i]
+    const out = spot(stage, a, r + 1.4)
+    stage.stand(
+      spot(stage, a + 0.03, r + 28, FIELD - 0.7),
+      (b, far) => parked(b, far, FLEET[plane % FLEET.length]),
+      0.92,
+      Math.PI,
+    )
+    // The bridge comes to the door on the left, behind the nose.
+    stage.stand(
+      spot(stage, a - 0.075, r + 1.4, FIELD - 0.7),
+      (b, far) => bridge(b, far, tone, i),
+      1,
+      0.14,
+    )
+    stage.stand(
+      spot(stage, a + 0.19, r + 13, FIELD - 0.7),
+      (b, far) => handlers(b, far, i),
+      1,
+      1.2 + i,
+    )
+    stage.letter(
+      { ...out, y: FLOOR + 10.4, yaw: out.yaw },
+      `GATE ${i + 1}`,
+      0,
+      -0.9,
+      4.4,
+      1.5,
+      {
+        slim: true,
+        back: C.yellow,
+        edge: '#262b34',
+        ink: '#262b34',
+        lit: true,
+      },
+    )
+    yield 'gate'
+  }
+}
+
 /** A roof like a flower: white petals with the sky between them. */
 function* roof(stage: Stage) {
   const c = spot(stage, 0, 0, 0)
@@ -816,6 +1020,7 @@ export function* terminal(stage: Stage) {
   yield* middle(stage)
   yield* divider(stage)
   yield* sides(stage)
+  yield* gates(stage)
   yield* roof(stage)
   yield* boards(stage)
   const { x, z } = hub(stage)

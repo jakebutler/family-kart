@@ -65,7 +65,7 @@ export function inland(x: number, z: number) {
 
 /** Is this on the airfield? 1 in the middle, 0 off it. */
 export const onField = (x: number, z: number) =>
-  ease(-296, -280, x) * (1 - ease(96, 110, x)) * (1 - ease(-34, -20, z))
+  ease(-296, -280, x) * (1 - ease(140, 154, x)) * (1 - ease(-34, -20, z))
 
 function hills(x: number, z: number, out: number) {
   const l = inland(x, z)
@@ -75,7 +75,7 @@ function hills(x: number, z: number, out: number) {
   h += (TOWN - h) * ease(-130, -58, x) * ease(16, 46, l)
   h += (FIELD - 1.6 - h) * onField(x, z)
   // Low hills beyond the fence keep the edge of the world out of sight.
-  const rise = Math.max(0, out - 60) * 0.16
+  const rise = Math.max(0, out - 60) * 0.16 * (1 - onField(x, z))
   return h + (l > 40 ? Math.min(26, rise) * (0.5 + noise2(x / 50, z / 50)) : 0)
 }
 
@@ -129,7 +129,7 @@ const soil = (x: number, z: number, near: Near) => {
   if (l < 9) return { color: pick(WETSAND, seed), kind: KIND.sand }
   if (onField(x, z) > 0.4) {
     // Concrete round the terminal, dry grass between the runways.
-    if (x > -106 && z > -190)
+    if (x > -106 && z > -232)
       return { color: pick(SLAB, seed), kind: KIND.concrete }
     if (near.steep) return { color: pick(BLUFF, seed), kind: KIND.rock }
     if (l > 40) return { color: pick(DRY, seed), kind: KIND.lawn }

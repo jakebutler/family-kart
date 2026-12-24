@@ -57,6 +57,7 @@ export const segundo: Theme = {
   festive,
   mag,
   toys: { debris },
+  xray: [S.hall + 7, S.xray - 2],
   cast,
   fx,
   water,
