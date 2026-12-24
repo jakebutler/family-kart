@@ -2,13 +2,14 @@
 import type { Steps } from '../../steps'
 import { balloon, fan } from '../../kit'
 import { reach } from '../../land'
-import { type Bag, hash, KIND } from '../../mesh'
+import { type Bag, clamp, hash, KIND } from '../../mesh'
 import { hang, lathe, pipe } from '../../shapes'
 import type { SignStyle } from '../../signs'
 import type { Site, Stage } from '../../stage'
 import { stringLights, umbrella } from '../../town'
 import { FALLS } from './falls'
-import { verge } from './ground'
+import { FALLS_ALL } from './cascade'
+import { column, outAt, rockOut } from './crag'
 import { campfire, canoe, picnic, tent } from './camp'
 import {
   CREAM,
@@ -315,50 +316,54 @@ function climber(b: Bag, far: boolean, top: string, up: number) {
   }
 }
 
-/** Boulders at the lip and halfway down, where the falls break. */
-function breakers(b: Bag, far: boolean) {
-  for (const [x, y, z, r, tall, seed] of [
-    [-12.4, 37, -1.4, 3, 3, 3],
-    [-4, 37.4, -2.4, 2.6, 2.4, 7],
-    [9.4, 37.2, -1.6, 2.8, 3.4, 11],
-    [19, 36.6, -1, 3.6, 3, 14],
-    [-9, 0.2, 2.6, 2.6, 1.7, 37],
-    [2.4, 0.1, 3.2, 2.2, 1.5, 41],
-    [12, 0.2, 2.8, 2.9, 1.8, 45],
-  ]) {
-    b.kind = KIND.rock
-    b.wet = 0.5
-    b.lump(
-      ['#77736a', '#858076', '#6b6862'][seed % 3],
-      x,
-      y,
-      z,
-      r,
-      tall,
-      r * 0.9,
-      seed,
-      far ? 0 : 1,
-      y > 30 ? '#5f8f3f' : '#9fb0a8',
-    )
-    b.wet = 0
+/** Boulders at the lip, which part the water, and those at its foot. */
+function breakers(stage: Stage) {
+  const { track, land, plot } = stage
+  const [great] = FALLS_ALL
+  const list: [s: number, o: number, y: number, r: number, tall: number][] = []
+  for (const [s, wide] of great.parts ?? []) {
+    const c = column(track, land, s, -1)
+    if (!c) continue
+    const o = outAt(c, c.top - 0.5)
+    list.push([s, o + 0.7, c.top + 0.5, wide * 0.62, wide * 0.66])
+    list.push([s + 0.9, o + 2.4, c.top + 0.4, wide * 0.55, wide * 0.5])
+    list.push([
+      s - 0.6,
+      outAt(c, c.top - 3) + 0.1,
+      c.top - 2.6,
+      wide * 0.5,
+      2.2,
+    ])
   }
-  // Where it all lands, it boils.
-  b.kind = KIND.foam
-  for (let i = 0; i < (far ? 5 : 11); i++) {
-    const u = (i + 0.5) / (far ? 5 : 11)
-    b.lump(
-      i % 2 ? '#ffffff' : '#e6f7fb',
-      -18 + u * 37,
-      0.1,
-      1.4 + hash(i * 3) * 1.6,
-      (far ? 4 : 2.4) + hash(i) * 1.2,
-      0.8 + hash(i * 7) * 1.3,
-      1.8,
-      i,
-      0,
-    )
+  for (let i = 0; i < 13; i++) {
+    const s = FALLS.s0 - 5 + i * 4.1 + hash(i * 3.1) * 2
+    const r = 0.9 + hash(i * 5.3) * 1.5
+    list.push([s, 1.4 + hash(i * 7.7) * 1.4, -0.3, r, r * 0.9])
   }
-  b.kind = KIND.plain
+  list.forEach(([s, o, y, r, tall], i) => {
+    const p = stage.sample(s)
+    const c = column(track, land, s, -1)
+    if (!c) return
+    const q = c.at(o, y)
+    plot.at(p.s).forEach((b, far) => {
+      b.kind = KIND.rock
+      b.wet = y < 1 ? 1 : 0
+      b.lump(
+        ['#5b5750', '#666159', '#514d47'][i % 3],
+        q.x,
+        q.y,
+        q.z,
+        r,
+        tall,
+        r * (0.8 + hash(i) * 0.3),
+        i * 7 + 3,
+        far ? 0 : 2,
+        y > 1 ? '#5a6b45' : undefined,
+      )
+      b.wet = 0
+      b.kind = KIND.plain
+    })
+  })
 }
 
 /**
@@ -368,12 +373,20 @@ function breakers(b: Bag, far: boolean) {
 function stairs(stage: Stage) {
   const [s0, s1] = [742, 759]
   const flights = 7
+  // Each flight hangs clear of the rock, which juts out here and there.
+  const outs = Array.from({ length: flights + 1 }, (_, i) => {
+    let least = Infinity
+    for (let s = s0 - 1; s <= s1 + 1; s += 1.5)
+      for (let y = 1.5 + i * 5; y <= 8.5 + i * 5; y += 1.4)
+        least = Math.min(least, rockOut(stage.track, stage.land, s, -1, y))
+    return least
+  })
   const at = (s: number, y: number, off: number): P3 => {
     const p = stage.sample(s)
     const r = reach(p, -1)
-    const rungs = verge(p, -1, p.y + p.ny * r, stage.land) ?? [[0, 0]]
-    let out = 0
-    for (const [o, h] of rungs) if (h <= y + 1) out = Math.max(out, o)
+    const u = clamp((y - 4.5) / 5, 0, flights - 0.001)
+    const i = Math.floor(u)
+    const out = outs[i] + (outs[i + 1] - outs[i]) * (u - i)
     const lat = -(r + out - off)
     return [p.x - p.nx * lat, y, p.z - p.nz * lat]
   }
@@ -578,12 +591,15 @@ export function* gorge(stage: Stage): Steps<void> {
     [862, -1, 13, '#8f5bb0', 12],
   ] as const) {
     const p0 = stage.sample(s)
-    const lat = side * (reach(p0, side) + 1.6 + y * 0.14)
+    const lat =
+      side *
+      (reach(p0, side) + rockOut(stage.track, land, s, side, y + 1) - 0.4)
     const at = stage.site(s, lat, y)
     stage.stand(at, (b, far) => climber(b, far, top, up), 1.5)
   }
-  const wall = (s: number, side: number, y: number, out: number) => {
+  const wall = (s: number, side: number, y: number, lift: number) => {
     const p0 = stage.sample(s)
+    const out = rockOut(stage.track, land, s, side, y) + lift
     return stage.site(s, side * (reach(p0, side) + out), y)
   }
   const board = (
@@ -623,13 +639,8 @@ export function* gorge(stage: Stage): Steps<void> {
   stairs(stage)
   yield 'stairs'
 
-  // Rocks break the falls into veils.
-  const mid = stage.sample((FALLS.s0 + FALLS.s1) / 2)
-  const lat = -reach(mid, -1) - 1.6
-  stage.stand(
-    { ...stage.site(mid.s, lat, 0), yaw: mid.yaw - Math.PI / 2 },
-    breakers,
-  )
+  // Rocks break the falls into strands.
+  breakers(stage)
   // Light behind the water, for the evening.
   for (const s of [788, 802, 816]) {
     const p0 = stage.sample(s)
@@ -650,7 +661,8 @@ function wallLamps(stage: Stage) {
     [910, -1, 5],
   ]) {
     const p = stage.sample(s)
-    const at = stage.site(s, side * (reach(p, side) + 0.9 + y * 0.12), y)
+    const out = rockOut(stage.track, stage.land, s, side, y) - 0.5
+    const at = stage.site(s, side * (reach(p, side) + out), y)
     stage.stand(at, (b, far) => {
       b.box(DARK, 0, 0.6, -0.4, 0.3, 0.3, 1.8)
       b.tube('#3a2c26', 0, 0.3, 0.5, 0.5, 0, 0.7, 0.5, 0.12, far ? 4 : 6)

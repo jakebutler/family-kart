@@ -4,6 +4,7 @@ import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import type { Clearing } from '../../theme'
 import { bridge } from './bridge'
+import { crags } from './crag'
 import { gorge } from './gorge'
 import { mill } from './mill'
 import { street } from './street'
@@ -95,6 +96,7 @@ export function* build(stage: Stage): Steps<void> {
   const letter = stage.letter.bind(stage)
   const over = stage.over.bind(stage)
 
+  yield* crags(stage)
   yield* street(stage)
   yield* woodland(stage)
   yield* bridge(stage)

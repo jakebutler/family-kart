@@ -21,7 +21,7 @@ import {
 } from './ground'
 import { build, CLEARINGS } from './props'
 import { sky } from './sky'
-import { behind, foam, front } from './water'
+import { behind, foam, front, wide } from './water'
 
 const RED = '#e5382f'
 const CREAM = '#fff3dc'
@@ -137,7 +137,7 @@ export const falls: Theme = {
   festive,
   fixtures,
   cast,
-  water: { foam, behind, front },
+  water: { foam, wide, behind, front },
   sky,
   fx,
 }

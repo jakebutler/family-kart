@@ -2,9 +2,60 @@ import * as camp from '../../packages/view/gp/themes/falls/camp'
 import * as station from '../../packages/view/gp/themes/falls/station'
 import * as town from '../../packages/view/gp/themes/falls/town'
 import * as trees from '../../packages/view/gp/themes/falls/trees'
+import { actor } from '../../packages/view/gp/cast'
+import type { Frame } from '../../packages/view/gp/theme'
+import type { GpHazardPose } from '../../packages/gp/types'
+import * as beasts from '../../packages/view/gp/themes/falls/bigfoot'
 import type { Props } from '../gp-props'
+import type * as T from 'three'
+
+/** Something that moves, after two seconds of what it does. */
+const live =
+  (
+    make: (far: boolean) => T.Group,
+    play: (o: T.Object3D, f: Frame, u: number) => void,
+  ): Props[string] =>
+  (_b, far) => {
+    const { rig } = actor(make, far, 5)
+    for (let i = 0; i <= 120; i++) {
+      const t = 4 + i / 60
+      play(rig.root, { tick: i, t, dt: 1 / 60, lap: 2, on: true }, i / 120)
+    }
+    return rig
+  }
+const pose = (more: Partial<GpHazardPose>) =>
+  ({
+    id: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    lateral: 0,
+    active: false,
+    cue: false,
+    phase: 0,
+    radius: 1,
+    ...more,
+  }) as GpHazardPose
+const none = { x: 0, z: 0, far: 0, a: 0, b: 0 }
 
 export const PROPS: Props = {
+  // What moves.
+  bigfootHides: live(beasts.bigfoot, (o, f) =>
+    beasts.stalk(o, pose({}), f, none, -1),
+  ),
+  bigfootWalks: live(beasts.bigfoot, (o, f, u) =>
+    beasts.stalk(
+      o,
+      pose({ active: true, lateral: 8 }),
+      f,
+      { ...none, far: u * 3.2 },
+      -1,
+    ),
+  ),
+  bigfootStamps: live(beasts.bigfoot, (o, f, u) =>
+    beasts.stalk(o, pose({ active: true, lateral: 3 }), f, none, u * 0.84),
+  ),
   // Trees and what grows below them.
   spruce: (b, far) => trees.spruce(b, 12, 3.4, 0, far ? 0 : 2, 3),
   spruceMid: (b, far) => trees.spruce(b, 12, 3.4, 1, far ? 0 : 1, 7),

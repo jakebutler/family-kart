@@ -7,6 +7,7 @@ import { type Bag, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
+import { falling, swell } from './cascade'
 import { alive } from './life'
 import { ottos } from './pups'
 
@@ -712,6 +713,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   const { track } = stage
   const life = yield* alive(stage, phone)
   const dogs = yield* ottos(stage, phone)
+  const veils = yield* falling(track, stage.land, phone)
   const flumeDef = track.hazards.find((h) => h.kind === 'flume')!
   const logDef = track.hazards.find((h) => h.kind === 'log')!
   const roles = yield* troupe({
@@ -809,8 +811,11 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   }
 
   return {
-    actors: [...Object.values(roles), ...life.actors, ...dogs.actors],
+    actors: [...Object.values(roles), ...life.actors, ...dogs.actors, ...veils],
     idle(f) {
+      for (const a of veils) a.live = true
+      // The river rises with the shower on the second lap.
+      swell(f.lap === 2 ? 1.14 : 1)
       life.play(f)
       dogs.play(f)
     },
