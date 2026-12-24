@@ -8,23 +8,25 @@ import { R } from './layout'
 const laps: LapSky[] = [
   {
     ...SKIES.noon,
-    zenith: '#3a97e0',
-    horizon: '#e4f1ea',
-    fog: '#cfe4e0',
-    near: 80,
-    far: 300,
+    zenith: '#2583dc',
+    horizon: '#cde6f4',
+    fog: '#b2d2e6',
+    near: 100,
+    far: 640,
+    sun: '#ffe6bd',
     // Low enough for the long shadows of a morning.
-    at: [112, 31],
+    at: [112, 28],
     hemiGround: '#a3a878',
-    sunPower: 2.7,
+    sunPower: 3.1,
+    saturation: 1.08,
   },
   {
     ...SKIES.sunset,
     zenith: '#4a86d0',
     horizon: '#ffe0a6',
-    fog: '#f4d6a4',
-    near: 80,
-    far: 290,
+    fog: '#f0c78e',
+    near: 90,
+    far: 600,
     sun: '#ffd28a',
     hemiSky: '#ffe9cc',
     hemiGround: '#a08a5c',
@@ -37,8 +39,8 @@ const laps: LapSky[] = [
     zenith: '#141f5c',
     horizon: '#8a5aa0',
     fog: '#4a4488',
-    near: 60,
-    far: 280,
+    near: 70,
+    far: 520,
     hemiSky: '#8494e0',
     hemiGround: '#4c4a78',
     hemiPower: 1.15,
@@ -85,28 +87,69 @@ const indoorsAt = (s: number) =>
   s > 1000 ? ease(1372, 1396, s) : 1 - ease(R.duct[0] + 12, R.duct[1] + 4, s)
 
 const horizon = `
-  // Golden hills with rows of vines, and one far, dark ridge.
-  float range = 0.06 + 0.07 * peak(az, 17.0, 3.0) + 0.02 * peak(az, 70.0, 5.0);
-  float hill = 0.02 + 0.055 * peak(az, 21.0, 8.0);
-  hill = max(hill, 0.02 + 0.05 * (0.5 + 0.5 * sin(az * 44.0)) * peak(az, 9.0, 2.0));
-  if (d.y < range) {
-    float facet = peak(az, 110.0, 4.0);
-    // No snow: from here it would be a white stripe in the sky.
-    vec3 rock = mix(uZenith, uHorizon, 0.42) * (0.74 + 0.16 * facet);
-    col = mix(uFog, rock, smoothstep(-0.01, 0.07, d.y));
+  float dusk = 1.0 - uNight;
+  float low = clamp(1.0 - uDir.y * 1.6, 0.0, 1.0) * dusk;
+  if (d.y >= -0.004) {
+    // In the west the coast range, dark with chaparral.
+    float west = exp(-pow((az - 0.26) / 0.13, 2.0));
+    float range = 0.012 + west * (0.052 + 0.05 * peak(az, 23.0, 3.0) + 0.02 * peak(az, 71.0, 5.0))
+      + 0.022 * peak(az, 17.0, 9.0);
+    // In the east, over the golden hills, one great mountain with snow on it.
+    float side = (az - 0.815) / 0.052;
+    float mount = exp(-side * side) * (0.135 + 0.03 * peak(az, 97.0, 2.0)) + 0.02 * peak(az, 41.0, 6.0);
+    if (d.y < mount) {
+      vec3 rock = mix(vec3(0.3, 0.28, 0.32), uZenith, 0.3);
+      vec3 hue = cragAt(d, az, mount, clamp(side, -1.0, 1.0) * 0.8, rock, 0.082, 0.035, 1.0);
+      col = mix(uFog, hue, 0.24 + 0.5 * smoothstep(0.0, 0.13, d.y));
+    }
+    if (d.y < range) {
+      vec3 hue = cragAt(d, az, range, 0.0, vec3(0.17, 0.2, 0.13), 9.0, 0.06, 0.8);
+      col = mix(uFog, mix(hue, uZenith * 0.5, 0.2), 0.3 + 0.42 * smoothstep(0.0, 0.09, d.y));
+    }
+    // Golden hills in front, with oaks in their folds.
+    float hill = 0.008 + 0.034 * peak(az, 19.0, 8.0) + 0.012 * peak(az, 57.0, 4.0);
+    if (d.y < hill) {
+      vec3 hue = cragAt(d, az, hill, 0.0, vec3(0.56, 0.44, 0.19), 9.0, 0.011, 0.35);
+      col = mix(uFog, hue, 0.42 + 0.3 * smoothstep(0.0, 0.05, d.y));
+    }
+  } else {
+    // The valley goes on behind the last tree: vines, groves and other streets.
+    float t = max(uEye.y - 7.0, 5.0) / -d.y;
+    vec2 g = uEye.xz + d.xz * t;
+    vec2 w = g + (texture2D(uNoise, g * 0.0009).rg - 0.5) * 90.0;
+    vec2 f = vec2(w.x * 0.94 + w.y * 0.34, w.y * 0.94 - w.x * 0.34) / vec2(94.0, 66.0);
+    vec2 cell = floor(f), q = fract(f);
+    float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5);
+    float tint = texture2D(uNoise, g * 0.007).g;
+    float fine = 1.0 - smoothstep(220.0, 800.0, t);
+    vec3 land = mix(vec3(0.17, 0.27, 0.06), vec3(0.46, 0.38, 0.15), smoothstep(0.3, 0.7, seed * 0.6 + tint * 0.5));
+    if (seed < 0.3) {
+      float row = smoothstep(0.35, 0.65, abs(fract(q.y * 12.0) - 0.5) * 2.0);
+      land = mix(vec3(0.34, 0.26, 0.13), vec3(0.11, 0.2, 0.045), mix(0.55, row, fine));
+    } else if (seed < 0.52) {
+      vec2 o = fract(q * vec2(13.0, 9.0)) - 0.5;
+      vec3 crown = vec3(0.065, 0.15, 0.03) * (1.0 + 1.6 * dot(o, uDir.xz));
+      land = mix(vec3(0.33, 0.28, 0.12), crown, mix(0.55, smoothstep(0.44, 0.34, length(o)), fine));
+    } else if (seed > 0.7) {
+      vec2 h = q * vec2(5.0, 3.0), o = fract(h) - 0.5;
+      float own = fract(sin(dot(floor(h) + cell * 7.0, vec2(12.99, 78.23))) * 43758.5);
+      float yard = smoothstep(0.5, 0.42, abs(o.y));
+      land = mix(vec3(0.2, 0.2, 0.21), mix(vec3(0.12, 0.23, 0.05), vec3(0.3, 0.3, 0.12), own), yard);
+      float roof = step(abs(o.x), 0.27) * step(abs(o.y), 0.24) * step(0.12, own);
+      vec3 tile = mix(vec3(0.42, 0.15, 0.07), vec3(0.34, 0.24, 0.17), step(0.7, own));
+      land = mix(land, tile * (o.y * uDir.z > 0.0 ? 1.25 : 0.72), roof * mix(0.5, 1.0, fine));
+      land += vec3(1.7, 1.05, 0.4) * uNight * step(0.4, own) * smoothstep(0.1, 0.0, length(o - vec2(0.1, 0.3))) * 2.0;
+    }
+    vec2 rim = min(q, 1.0 - q) * vec2(94.0, 66.0);
+    float edge = min(rim.x, rim.y);
+    land = mix(land, mix(vec3(0.05, 0.11, 0.03), vec3(0.36, 0.3, 0.2), step(edge, 1.6)), smoothstep(4.4, 3.2, edge) * (0.3 + 0.6 * fine));
+    // Shadows of clouds, and light as strong as on the real ground.
+    land *= 0.72 + 0.62 * texture2D(uNoise, g * 0.0017 + 0.31).g;
+    vec3 light = mix(uSun * 1.15 + uZenith * 0.35, uZenith * 1.6 + 0.05, uNight);
+    col = mix(land * light, uFog, smoothstep(90.0, 900.0, t) * 0.74);
   }
-  if (d.y < hill) {
-    float rows = step(0.5, fract((d.y * 160.0 + az * 900.0) * 0.5)) * step(0.45, peak(az, 13.0, 6.0));
-    vec3 straw = mix(vec3(0.62, 0.55, 0.26), vec3(0.36, 0.45, 0.2), 0.45 + 0.4 * peak(az, 26.0, 1.0));
-    straw *= 1.0 - 0.14 * rows;
-    straw = mix(straw, uZenith * 0.7, uNight * 0.85);
-    // Windows of the town on the far side.
-    vec2 g = vec2(az * 420.0, d.y * 190.0);
-    float seed = fract(sin(dot(floor(g), vec2(12.99, 78.23))) * 43758.5);
-    float lamp = step(0.93, seed) * step(length(fract(g) - 0.5), 0.26) * step(d.y, hill * 0.6);
-    straw += vec3(1.6, 1.0, 0.4) * lamp * uNight;
-    col = mix(uFog, straw, 0.35 + 0.5 * smoothstep(-0.01, 0.06, d.y));
-  }
+  // Toward a low sun the haze glows.
+  col += uSun * low * pow(s, 5.0) * exp(-abs(d.y) * 26.0) * 0.16;
 `
 
 export const sky: Theme['sky'] = {

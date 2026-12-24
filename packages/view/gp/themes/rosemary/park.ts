@@ -25,6 +25,7 @@ import {
   TURF,
 } from './palette'
 import { words, star } from './room'
+import { built, valley } from './valley'
 import { KIN } from './row'
 
 const { sin, cos, PI, max, min } = Math
@@ -1041,6 +1042,7 @@ function carpark(stage: Stage) {
 function trees(stage: Stage) {
   const grove = new Grove(stage, [])
   const kinds = [PLANTS.gum, PLANTS.oak, PLANTS.palm, PLANTS.pine, PLANTS.olive]
+  const taken = built(stage)
   for (let s = 386; s < 796; s += 5)
     for (const side of [-1, 1]) {
       if (s > 494 && s < 600 && side > 0) continue
@@ -1052,6 +1054,7 @@ function trees(stage: Stage) {
             ? 30 + hash(seed) * 34
             : 36 + hash(seed) * 44
       const at = stage.site(s, side * out)
+      if (s > 604 && taken(at.x, at.z)) continue
       if (!grove.free(at.x, at.z, 7)) continue
       grove.take(at.x, at.z)
       const list = kinds[Math.floor(hash(seed * 7) * kinds.length)]
@@ -1087,6 +1090,7 @@ export function* park(stage: Stage): Generator<string, void> {
   bleachers(stage)
   yield 'bleachers'
   carpark(stage)
+  yield* valley(stage)
   trees(stage)
   yield 'park trees'
   void [colors, NAVY, PARTY, star, sheet, hang, max]

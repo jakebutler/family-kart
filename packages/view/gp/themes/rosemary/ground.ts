@@ -91,9 +91,31 @@ const ANCHORS = [
   [-60, 300, 14],
 ] as const
 
+/** Where the home run starts and which way it goes: see `valley.ts`. */
+const HIT = { x: 139.4, z: 261.1, yaw: -1.4661 }
+/**
+ * Below the home run somebody levelled the hills, for a car park and streets:
+ * how far along the flight a place lies, how far to the right, and how level.
+ */
+export function town(x: number, z: number): [number, number, number] {
+  const [a, b] = [x - HIT.x, z - HIT.z]
+  const d = a * Math.sin(HIT.yaw) - b * Math.cos(HIT.yaw)
+  const lat = a * Math.cos(HIT.yaw) + b * Math.sin(HIT.yaw)
+  const share =
+    ease(24, 40, d) *
+    (1 - ease(150, 166, d)) *
+    ease(-76, -58, lat) *
+    (1 - ease(136, 154, lat))
+  return [d, lat, share]
+}
+
 export const land: Theme['land'] = {
   left: keysOf(1),
   right: keysOf(2),
+  level(x, z) {
+    const [d, , share] = town(x, z)
+    return share > 0 ? [yAt(604 + d) - 0.5, share] : undefined
+  },
   hills(x, z, out) {
     let sum = 0
     let weight = 0
@@ -415,6 +437,11 @@ export const ground: Theme['ground'] = (x, z, near) => {
     return {
       color: pick(['#5f8a34', '#547d2e', '#6b963c', '#4c7429'], seed),
       kind: KIND.lawn,
+    }
+  if (town(x, z)[2] > 0.7)
+    return {
+      color: pick(['#7fae52', '#86b556', '#79a84e', '#8cb95c'], seed),
+      kind: KIND.leaf,
     }
   // Over the living room nothing grows: tufts would hang from its ceiling.
   const hill = x > -40 && x < 96 && z > -96 && z < 60
