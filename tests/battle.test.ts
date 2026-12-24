@@ -328,16 +328,16 @@ describe('rules', () => {
     (race, seat) =>
       battleBot(race, seat, skill)
   /**
-   * Two of a kind against two others, twice in each arena. Gives the
+   * Two of a kind against two others, as often in each arena. Gives the
    * share of battles that the first two win, and of the pops.
    */
   const contest = (
     ours: () => Driver,
     others: BattleSkill,
     people: boolean,
+    matches = 6,
   ) => {
     let [wins, pops, all] = [0, 0, 0]
-    const matches = 6
     for (let n = 0; n < matches; n++) {
       const race = start(ARENA_KEYS[n % 3], 100 + n * 7, ALL, others)
       const mine = (s: number) => (s + n) % 2 === 0
@@ -375,7 +375,8 @@ describe('rules', () => {
   }, 1_800_000)
 
   it('is kind to children on Family, and hard on Expert', () => {
-    const family = contest(child, 'easy', true)
+    // Six battles say little: one that goes the other way is a sixth of them.
+    const family = contest(child, 'easy', true, 30)
     expect(family.wins).toBeGreaterThan(0.5)
     const expert = contest(child, 'hard', true)
     expect(expert.wins).toBeLessThan(0.45)

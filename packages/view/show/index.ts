@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { GpQuality } from '../gp'
-import { lease, type Lease } from '../gp/lease'
+import { beside, lease, type Lease } from '../gp/lease'
 import { picturesCheap } from '../chip'
 import { Pace } from '../gp/pace'
 import { stroll } from '../gp/steps'
@@ -54,8 +54,16 @@ export class Showroom {
     })
   }
 
-  /** Builds it in slices. Nothing else may be built meanwhile. */
-  static async open(canvas: HTMLCanvasElement, holiday: boolean) {
+  /**
+   * Builds it in slices. Nothing else may be built meanwhile, so it fails as
+   * soon as `alive` says that somebody wants to drive. That gets true once more
+   * than half is done: then it had better be finished.
+   */
+  static async open(
+    canvas: HTMLCanvasElement,
+    holiday: boolean,
+    alive: (half: boolean) => boolean = () => true,
+  ) {
     // It would take all of its time, and phones wait for an answer.
     if (!picturesCheap()) throw Error('No room without a graphics chip')
     const gl = new T.WebGLRenderer({
@@ -78,9 +86,24 @@ export class Showroom {
         holiday,
         reducedMotion: calm(),
       }),
-    )
+      beside(() => alive(false)),
+    ).catch((e) => {
+      gl.dispose()
+      throw e
+    })
     const room = new Showroom(canvas, gl, world, lease())
-    await world.warmly(gl, room.cam, () => true)
+    try {
+      await world.warmly(
+        gl,
+        room.cam,
+        beside(() => alive(true)),
+      )
+      room.rent = lease()
+    } catch (e) {
+      world.dispose()
+      gl.dispose()
+      throw e
+    }
     if (phone) room.fine = 0.6
     return room
   }

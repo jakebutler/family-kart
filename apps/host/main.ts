@@ -113,6 +113,7 @@ import {
   gpHud,
   gpHudCss,
   gpHudReset,
+  gpHush,
   gpNotes,
   hintOf,
   itemLocked,
@@ -413,8 +414,12 @@ let festive = season.on
 async function buildTrack() {
   if (track && !stale && track.festive === season.on) return
   front.rest()
-  // Two worlds cannot be built at once.
-  await front.built
+  // Two worlds cannot be built at once. The room gives up when it has to rest,
+  // so this is soon. Whatever may go wrong there, the race begins.
+  await Promise.race([
+    front.built,
+    new Promise((done) => setTimeout(done, 4000)),
+  ])
   const view = await import('../../packages/view')
   const scale = track?.scale ?? 0
   track?.dispose()
@@ -987,6 +992,7 @@ function fresh(p: Phase) {
     d.needsNeutral = true
   })
   document.body.dataset.phase = p
+  if (p === 'results') gpHush()
   event((demo ? 'demo ' : '') + phase)
   broadcast()
 }
@@ -1292,14 +1298,18 @@ function listen() {
     }
   })
   room.on('leave', ({ slot }) => linkLost(slot - 1))
+  let lost = 0
   room.on('status', (state) => {
-    warn(
-      state === 'connected'
-        ? ''
-        : state === 'closed'
-          ? 'Room closed. Reload to start a new room.'
-          : 'Server connection lost. Reconnecting…',
-    )
+    clearTimeout(lost)
+    if (state === 'connected') warn('')
+    else if (state === 'closed')
+      warn('Room closed. Reload to start a new room.')
+    // A TV that was deaf for a moment is back before anybody can read this.
+    else
+      lost = window.setTimeout(
+        () => warn('Server connection lost. Reconnecting…'),
+        1500,
+      )
     if (
       state !== 'connected' &&
       !demo &&
@@ -1881,6 +1891,10 @@ async function podium() {
     trick: 'Everybody gets a prize',
     picture: stripPicture(tour.keys),
   })
+  await Promise.race([
+    front.mend(),
+    new Promise((done) => setTimeout(done, 6000)),
+  ])
   const gala = front.gala(
     tour.table.map(({ seat, place }) => ({ seat, place })),
   )
@@ -1925,11 +1939,15 @@ async function recap() {
 let endParty = () => {}
 /** After every race the drivers meet on the steps, beside the table. */
 async function party(order: number[]) {
+  const mine = race
   if (moments.ready) await recap()
   else await new Promise((done) => setTimeout(done, 1500))
-  if (phase !== 'results' || show.open || !front.ready) return
+  // It may still be under construction, and somebody may drive on meanwhile.
+  await front.mend()
+  const over = () => race !== mine || phase !== 'results' || show.open
+  if (over() || !front.ready) return
   await sweep(() => {
-    if (phase !== 'results') return
+    if (over()) return
     const gala = front.gala(
       order.map((seat, i) => ({ seat, place: i + 1 })),
       { alone: true, lean: -0.19 },
@@ -1945,6 +1963,7 @@ async function party(order: number[]) {
 function results() {
   if (phase === 'results') return
   fresh('results')
+  void front.mend()
   if (qualifies && race.karts.every((k) => k.finish !== null)) stats.races++
   play(fanfare(race))
   const stop = stopAt(settings.key)
@@ -2823,6 +2842,8 @@ async function boot() {
     finish: runAhead,
     /** The computer takes the wheel, or gives it back. */
     drive: (on: boolean) => (autopilot = on),
+    /** Big words, to see whether they fit. */
+    say: gpBanner,
     /** Holds the look round at a second of it. Null lets it go on. */
     hold: (t: number | null) => flight && (flight.held = t),
   }

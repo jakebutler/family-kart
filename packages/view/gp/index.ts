@@ -1,3 +1,4 @@
+import { compiled } from './compile'
 import * as T from 'three'
 import { crew, names } from '../../contracts/crew'
 import { inBall } from '../../gp/rides/ball'
@@ -53,7 +54,14 @@ import { nearestSample } from './sight'
 import { Signs } from './signs'
 import { skinsOf } from './skins'
 import { buildSky, type LapSky, SkyMix, WATER_FOG, within } from './sky'
-import { patiently, rush, type Run, type Steps, stroll } from './steps'
+import {
+  type Alive,
+  patiently,
+  rush,
+  type Run,
+  type Steps,
+  stroll,
+} from './steps'
 import { notePipes } from './pipes'
 import { courseStage, roams } from './course-stage'
 import { Director, SHOTS, type Star } from './director'
@@ -935,21 +943,20 @@ export class GpWorld {
   }
 
   /** The same without holding up the browser. Draw nothing until it is done. */
-  async warmly(
-    gl: T.WebGLRenderer,
-    cam: T.PerspectiveCamera,
-    alive: () => boolean,
-  ) {
+  async warmly(gl: T.WebGLRenderer, cam: T.PerspectiveCamera, alive: Alive) {
     const film = this.aside(gl)
     const skins = film && skinsOf(gl, look.skin)
-    await Promise.all([
+    const all = Promise.all([
       skins && skins.ready(gl),
       film && this.env?.ready(gl),
-      gl.compileAsync(this.scene, cam),
+      compiled(gl, this.scene, cam),
       film && this.finish!.ready(gl),
       this.shadows?.ready(gl),
     ])
+    alive.leave?.()
+    await all
     if (!alive()) throw Error('No longer wanted')
+    alive.enter?.()
     if (skins) await stroll(skins.paint(gl), alive)
     await stroll(this.rehearse(gl, cam), alive)
   }

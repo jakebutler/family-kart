@@ -1,3 +1,4 @@
+import { compiled } from './compile'
 import * as T from 'three'
 import { lit, look } from './light'
 import { layerOf } from './skins'
@@ -770,7 +771,7 @@ export class Finish {
     const wait = this.all.map((mat) => {
       this.quad.material = mat
       gl.setRenderTarget(mat === this.last ? null : this.down[0])
-      return gl.compileAsync(this.scene, this.cam)
+      return compiled(gl, this.scene, this.cam)
     })
     gl.setRenderTarget(null)
     await Promise.all(wait)
