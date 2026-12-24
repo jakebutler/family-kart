@@ -329,7 +329,8 @@ function belts(stage: Stage) {
 /** What the workers have to do, along both walls. */
 function* work(stage: Stage) {
   const wall = half - 1.35
-  for (let s = s0 + 5, n = 0; s < s1 - 26; s += 5.4, n++)
+  for (let s = s0 + 5, n = 0; s < s1 - 26; s += 5.4, n++) {
+    if (n % 7 === 6) yield 'work'
     for (const side of [-1, 1]) {
       if (side < 0 && inWell(s)) continue
       const seed = s * 1.3 + side
@@ -382,6 +383,7 @@ function* work(stage: Stage) {
         (side * Math.PI) / 2,
       )
     }
+  }
   yield 'work'
 }
 
@@ -612,6 +614,7 @@ export function* packingHouse(stage: Stage) {
   for (let s = s0 + 4, n = 0; s < s1 - 14; s += 8, n++) {
     across(stage, s, (b, far) => bay(b, far, n, inWell(s)))
     stage.lamp(roadSite(stage, s, n % 2 ? -7.4 : 7.4), '#ffcf8a', 12, 1.3, 6.5)
+    if (n % 6 === 5) yield 'bays'
   }
   yield 'bays'
   // A low wall and a white rail where the hall looks into the well.

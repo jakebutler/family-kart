@@ -103,6 +103,7 @@ function* shops(stage: Stage) {
     door: '#6a3f7a',
     seed: 5,
   })
+  yield 'shop'
   store(stage, 17.4, -1, 'THE DAILY SQUEEZE', look('#e06a1a'), {
     w: 11,
     wall: '#c9654a',
@@ -117,6 +118,7 @@ function* shops(stage: Stage) {
     awn: '#8a9f3a',
     seed: 13,
   })
+  yield 'shop'
   store(stage, 66.6, -1, 'FIRST BANK OF VITAMIN C', look('#2f6a4a'), {
     w: 13,
     h: 9.6,
@@ -126,6 +128,7 @@ function* shops(stage: Stage) {
     top: 'curve',
     seed: 31,
   })
+  yield 'shop'
   store(stage, 80, -1, 'SUDS & SEEDS LAUNDRY', TEAL, {
     w: 11.4,
     wall: '#c9654a',
@@ -133,6 +136,7 @@ function* shops(stage: Stage) {
     awn: '#2aa7a8',
     seed: 37,
   })
+  yield 'shop'
   store(stage, 92.4, -1, 'JOJO FELINE FINE DINING', look('#4a3a30'), {
     w: 11.4,
     wall: '#e8c9a0',
@@ -151,6 +155,7 @@ function* shops(stage: Stage) {
     top: 'curve',
     seed: 17,
   })
+  yield 'shop'
   store(stage, 1353.4, 1, 'PIE, THEN MORE PIE', look('#c23a5a'), {
     w: 10.6,
     wall: '#f2e3c4',
@@ -158,12 +163,14 @@ function* shops(stage: Stage) {
     awn: '#f08aa8',
     seed: 19,
   })
+  yield 'shop'
   store(stage, 1365, 1, 'ELMWOOD HARDWARE', look('#2f5a8f'), {
     w: 10.8,
     wall: '#b9583f',
     awn: '#ffc531',
     seed: 23,
   })
+  yield 'shop'
   store(stage, 11, 1, 'ORANGE YOU GLAD GIFTS', look('#e06a1a'), {
     w: 11,
     wall: '#8fb8c9',
@@ -171,6 +178,7 @@ function* shops(stage: Stage) {
     awn: ORANGE,
     seed: 29,
   })
+  yield 'shop'
   store(stage, 96, 1, 'SWEET BRIER SCHOOL OF JAM', look('#8f3f7a'), {
     w: 13,
     wall: '#f0d7a6',
@@ -238,7 +246,7 @@ const blot = (r: number) =>
   })
 
 /** Bill and Carolyn's house, with the garden that everyone slows down for. */
-function house(stage: Stage) {
+function* house(stage: Stage) {
   const at = lot(stage, HOUSE_AT.s, HOUSE_AT.lat)
   stage.stand(at, home)
   stage.letter(at, 'MOM & DAD', 4.95, 3.95, 6.4, 1.15, {
@@ -247,6 +255,7 @@ function house(stage: Stage) {
     ink: '#2f6a4a',
   })
   stage.lamp(at, '#ffb868', 15, 1.6, 3)
+  yield 'house'
   for (const [s, seed] of [
     [50, 3],
     [71, 8],
@@ -265,6 +274,7 @@ function house(stage: Stage) {
     ink: '#2f6a4a',
     slim: true,
   })
+  yield 'gardens'
   const stand = lot(stage, 82, 17)
   stage.stand(stand, fruitStand, 1.1)
   stage.letter(stand, "BILL'S JUICE", 4.9, 2.1, 7, 1.4, look('#e06a1a'))
@@ -421,14 +431,15 @@ function* furniture(stage: Stage) {
     [1347, 13.6, '#4f8fc0', 'van'],
     [4, 13.6, '#fff3dc', 'beetle'],
     [1272, 14.6, '#3f8f6a', 'pickup'],
-  ] as const)
+  ] as const) {
     stage.stand(
       lot(stage, s, lat),
       (b, far) => car(b, far, color, kind),
       1.15,
       lat < 0 ? -Math.PI / 2 : Math.PI / 2,
     )
-  yield 'cars'
+    yield 'car'
+  }
   // Orange trees in tubs of brick, all along the pavement.
   for (let s = 1276, i = 0; s < 1366 + 118; s += 11.5, i++) {
     const q = s % 1366
@@ -554,11 +565,12 @@ export function* street(stage: Stage) {
   yield* shops(stage)
   chalk(stage)
   yield 'chalk'
-  house(stage)
-  yield 'house'
+  yield* house(stage)
+  yield 'stand'
   plaza(stage)
-  waterTower(stage)
   yield 'plaza'
+  waterTower(stage)
+  yield 'tower'
   yield* furniture(stage)
   arch(stage)
   yield 'arch'

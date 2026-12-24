@@ -1,6 +1,7 @@
 // Thousand Tree Grove: a field without a road. White trunks in rows, bright
 // grass between them, bare earth below them, and orange trees to the horizon.
 import { sampleAt } from '../../course'
+import type { Model } from '../../clones'
 import { PLANTS } from '../../foliage'
 import { type Bag, hash, KIND } from '../../mesh'
 import { ball, lathe } from '../../shapes'
@@ -96,6 +97,7 @@ function* field(stage: Stage) {
   const BED = 1.05
   for (const { a, z, rows, at } of parts) {
     for (const k of rows) {
+      if (k % 5 === 4) yield 'field'
       const row = at(k)
       const next = at(k + 1)
       // Nobody mows to a ruler: each alley starts and ends where it likes.
@@ -211,53 +213,59 @@ export function pots(): { s: number; lat: number }[] {
 }
 
 /** An old orchard heater: a bowl of oil below a chimney with holes in it. */
-function pot(b: Bag, far: boolean) {
-  const n = far ? 5 : 14
-  b.kind = KIND.steel
-  lathe(
-    b,
-    (r) => ['#8a3f2a', '#9a4a30', '#74351f', '#4a4350', '#4a4350'][r] ?? INK,
-    0,
-    0,
-    0,
-    far
-      ? [
-          [0.5, 0],
-          [0.5, 0.4],
-          [0.16, 0.56],
-          [0.2, 1.6],
-        ]
-      : [
-          [0.46, 0],
-          [0.55, 0.08],
-          [0.55, 0.36],
-          [0.46, 0.44],
-          [0.2, 0.52],
-          [0.17, 0.66],
-          [0.26, 0.76],
-          [0.26, 1.2],
-          [0.18, 1.3],
-          [0.2, 1.62],
-        ],
-    n,
-  )
-  if (!far) {
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2
-      b.box(
-        '#1d1a22',
-        Math.cos(a) * 0.255,
-        0.98,
-        Math.sin(a) * 0.255,
-        0.03,
-        0.26,
-        0.09,
-        { y: -a },
-      )
+const POT: Model = {
+  key: 'lindsay smudge pot',
+  hues: ['#ffffff'],
+  reach: [16, 45, Infinity],
+  size: 1.7,
+  draw(b, level) {
+    const n = [14, 8, 5][level]
+    b.kind = KIND.steel
+    lathe(
+      b,
+      (r) => ['#8a3f2a', '#9a4a30', '#74351f', '#4a4350', '#4a4350'][r] ?? INK,
+      0,
+      0,
+      0,
+      level
+        ? [
+            [0.5, 0],
+            [0.5, 0.4],
+            [0.18, 0.56],
+            [0.22, 1.6],
+          ]
+        : [
+            [0.46, 0],
+            [0.55, 0.08],
+            [0.55, 0.36],
+            [0.46, 0.44],
+            [0.2, 0.52],
+            [0.17, 0.66],
+            [0.26, 0.76],
+            [0.26, 1.2],
+            [0.18, 1.3],
+            [0.2, 1.62],
+          ],
+      n,
+    )
+    if (!level) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        b.box(
+          '#1d1a22',
+          Math.cos(a) * 0.255,
+          0.98,
+          Math.sin(a) * 0.255,
+          0.03,
+          0.26,
+          0.09,
+          { y: -a },
+        )
+      }
+      b.tube('#c9b89a', 0.46, 0.4, 0, 0.1, 0.46, 0.5, 0, 0.1, 8)
     }
-    b.tube('#c9b89a', 0.46, 0.4, 0, 0.1, 0.46, 0.5, 0, 0.1, 8)
-  }
-  b.kind = KIND.plain
+    b.kind = KIND.plain
+  },
 }
 
 /** The pond on the inside of the second bend, with its mill and its ducks. */
@@ -606,13 +614,15 @@ export function* grove(stage: Stage) {
   orchard(stage)
   yield 'orchard'
   for (const { s, lat } of pots()) {
-    across(stage, s, pot, lat)
+    stage.close(roadSite(stage, s, lat), (b) => b.stamp(POT, { turn: s }))
     stage.lamp(roadSite(stage, s, lat), '#ff8a2e', 8.5, 1.5, 1.6)
   }
   yield 'pots'
   pond(stage)
+  yield 'pond'
   yield* yard(stage)
   wonder(stage)
+  yield 'olive'
   pickers(stage)
   yield 'pickers'
   entry(stage)
