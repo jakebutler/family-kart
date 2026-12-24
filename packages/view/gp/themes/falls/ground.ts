@@ -279,6 +279,32 @@ export function zoneOf(p: GpSample, side: number): Zone | 'town' | null {
 export const kerbTop = (p: GpSample, side: number) =>
   p.y - p.ny * side * reach(p, side) + 0.16
 
+/** Where the rock ends, turf comes down to the road. */
+function slope(p: GpSample, side: number, foot: number, land: Land) {
+  const bank = land.bank(p, side)
+  const climb = bank - foot
+  const near = [-12, 0, 12].some((d) => rockAt(p.s + d, side))
+  if (climb < 1.4 || climb > 12 || !near) return undefined
+  const at = (o: number) => {
+    const lat = side * (reach(p, side) + o)
+    return land.height(p.x - p.nx * lat, p.z - p.nz * lat)
+  }
+  const seed = p.i * 4 + side
+  const rim = 1.2 + climb * 0.85
+  const rungs: Rung[] = [[0, foot - 0.2, pick(FOREST, seed), KIND.leaf]]
+  for (const u of [0.12, 0.35, 0.62, 0.86, 1]) {
+    // Steep in the middle, round at the top.
+    const o = 0.7 + (rim - 0.7) * (u + 0.12 * Math.sin(u * 7 + p.s / 5))
+    const y = foot + climb * Math.sin((u * Math.PI) / 2) ** 1.25
+    rungs.push([o, y, pick(FOREST, seed + u * 31), KIND.leaf])
+  }
+  return [
+    ...rungs,
+    [rim + 5, Math.max(at(rim + 5) + 0.3, bank * 0.9), GRASS[0], KIND.leaf],
+    [rim + 16, at(rim + 16) - 0.7, GRASS[1], KIND.leaf],
+  ] satisfies Rung[]
+}
+
 /** The ground beside the road, or undefined for the usual grass or rock. */
 export const verge = (
   p: GpSample,
@@ -288,7 +314,9 @@ export const verge = (
 ): Rung[] | null | undefined => {
   if (zoneOf(p, side) !== 'town')
     // `crag.ts` draws the rock.
-    return covered(land.track, land, p.s, side) ? null : undefined
+    return covered(land.track, land, p.s, side)
+      ? null
+      : slope(p, side, foot, land)
   const lat = side * reach(p, side)
   const at = (out: number) =>
     land.height(

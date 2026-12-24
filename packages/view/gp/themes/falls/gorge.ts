@@ -332,7 +332,8 @@ function breakers(stage: Stage) {
     const p = stage.sample(s)
     const c = column(track, land, s, -1)
     if (!c) return
-    const q = c.at(o, y)
+    // Those at the water are seen from below as well: set into the wall.
+    const q = c.at(y < 0 ? o + r * 0.8 : o, y)
     plot.at(p.s).forEach((b, far) => {
       b.kind = KIND.rock
       b.wet = y < 1 ? 1 : 0
