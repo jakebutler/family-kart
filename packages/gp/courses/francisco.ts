@@ -4,6 +4,7 @@ import type { GpLine, GpRail } from '../rides/types'
 import {
   GP_ZONE,
   type GpBlock,
+  type GpBoostRing,
   type GpBoxRow,
   type GpCheckpoint,
   type GpDeck,
@@ -18,6 +19,7 @@ import {
   type Leg,
   pad,
   PLAIN,
+  ring,
 } from './kit'
 
 const LAP = 1392
@@ -350,6 +352,10 @@ const wireHigh = slack(
   1,
 )
 
+/** Where one of them turns towards the other side of the street. */
+const SWING = 388
+const swing = (s: number) => Math.max(0, (s - SWING) / (WIRE1 - SWING))
+
 const WIRES: GpRail = {
   kind: 'rail',
   s0: WIRE0,
@@ -360,17 +366,22 @@ const WIRES: GpRail = {
   look: 'wires',
   lines: [
     strung(WIRE0, WIRE1, () => -8.2, wireHigh),
+    // The inner one swings over the street at the end, to the stairs, in an
+    // arch above the heads of those who come flying off the third crest.
     strung(
       WIRE0,
       WIRE1,
-      () => -5,
-      (s) => wireHigh(s) + 0.2,
+      (s) => {
+        const u = swing(s)
+        return -5 + 10.6 * u * u * (3 - 2 * u)
+      },
+      (s) => wireHigh(s) + 0.2 + 3.6 * Math.sin(Math.PI * swing(s)),
     ),
   ],
   snags: [
     { s: CREST2 - 14, line: 1, look: 'lamp' },
-    { s: CREST2 + 30, line: 0, look: 'lamp' },
-    { s: CREST3 + 18, line: 1, look: 'lamp' },
+    { s: CREST2 + 24, line: 0, look: 'lamp' },
+    { s: CREST3 - 2, line: 1, look: 'lamp' },
   ],
 }
 
@@ -424,6 +435,29 @@ const GRIND: GpRail = {
   ],
 }
 
+/**
+ * Rings of light round a cable: the quick line, always just before something in
+ * the way or just after a gap. Coins and boxes hang on the other cables.
+ */
+function halo(d: number, line: number, more: Partial<GpBoostRing> = {}) {
+  const s = ON + d
+  const gold = line === 4
+  const up = gold ? 2 : line % 3 ? 0 : 0.5
+  const lateral = gold ? 0 : CABLES[line]
+  return { ...ring(s, lateral, cableHeight(s) + up + 0.6, 1.5), ...more }
+}
+
+const HALOS: GpBoostRing[] = [
+  halo(48, 2),
+  halo(63, 3),
+  halo(104, 3),
+  halo(154, 0),
+  halo(186, 0),
+  halo(214, 1),
+  halo(92, 4, { lap0: 3 }),
+  halo(180, 4, { lap0: 3 }),
+]
+
 function boxes(): GpBoxRow[] {
   return [
     { id: 0, s: 50, lanes: [-6, -2, 2, 6] },
@@ -431,7 +465,7 @@ function boxes(): GpBoxRow[] {
     { id: 2, s: 410, lanes: [-5, -1.7, 1.7, 5] },
     { id: 3, s: 566, lanes: [-4.5, -1.5, 1.5, 4.5] },
     { id: 4, s: 714, lanes: [-4.5, -1.5, 1.5, 4.5] },
-    { id: 5, s: ON + 128, lanes: [...CABLES] },
+    { id: 5, s: ON + 128, lanes: [CABLES[1], CABLES[2]] },
     { id: 6, s: 1150, lanes: [-6, -2, 2, 6] },
     { id: 7, s: 1292, lanes: [-6, -2, 2, 6] },
   ]
@@ -483,6 +517,8 @@ const HAZARDS: GpHazardPlan[] = [
   ...[0, 4.8].map((delay) => ({
     kind: 'cross' as const,
     look: 'sushi',
+    fx: 'kick' as const,
+    power: 5,
     s: 106,
     side: 1,
     speed: 5,
@@ -495,6 +531,8 @@ const HAZARDS: GpHazardPlan[] = [
   ...[1, 5.5].map((delay) => ({
     kind: 'cross' as const,
     look: 'sushi',
+    fx: 'kick' as const,
+    power: 5,
     s: 142,
     side: -1,
     speed: 5.6,
@@ -558,6 +596,8 @@ const HAZARDS: GpHazardPlan[] = [
   ].map(([s, side, delay]) => ({
     kind: 'cross' as const,
     look: 'robot',
+    fx: 'kick' as const,
+    power: 5,
     s,
     side,
     delay,
@@ -611,6 +651,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'spinner',
     look: 'sumo',
+    fx: 'kick',
+    power: 9,
     s: 631,
     lat: 1.8,
     side: 1,
@@ -643,6 +685,8 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'spinner',
     look: 'whisk',
+    fx: 'kick',
+    power: 6,
     s: 746,
     lat: 2.6,
     side: 1,
@@ -768,9 +812,11 @@ const HAZARDS: GpHazardPlan[] = [
   {
     kind: 'cross',
     look: 'dragon',
+    // It is made of paper: one goes through it, and loses some speed.
+    fx: 'slow',
     s: 1372,
     side: 0,
-    speed: 7.5,
+    speed: 9,
     len: 14,
     r: 1.4,
     tall: 3,
@@ -821,22 +867,28 @@ export const franciscoCourse = buildPlan({
     ],
     glide: [],
     updrafts: [],
-    rings: [],
+    rings: HALOS,
     pads: [
+      pad(20, 0),
       pad(74, 2.5),
       pad(130, -7),
+      pad(166, 3.4),
       pad(236, 2),
       pad(346, 4),
       pad(422, 6),
       pad(492, 1),
       pad(556, 1),
+      pad(612, 1.4),
       pad(645, 1),
       pad(682, -3.4),
+      pad(716, 1.2),
       pad(760, 1.5),
       pad(790, -3.4, 2.6),
       pad(790, 3.4, 2.6),
+      pad(1146, 1.8),
       pad(1206, -4),
       pad(1272, 0),
+      pad(1330, 1.6),
       pad(1358, 0),
     ],
     water: [],
