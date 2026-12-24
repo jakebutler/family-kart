@@ -47,13 +47,14 @@ export class Pace {
   private guest = false
   /** Milliseconds for a million pixels at full quality. 0 if not measured. */
   private toll = 0
+  private pinned: GpQuality | null
 
   constructor(
     private phone: boolean,
     asked?: string | null,
   ) {
-    const pinned = tiers.includes(asked ?? '') ? (asked as GpQuality) : null
-    this.ladder = ladderOf(phone, pinned)
+    this.pinned = tiers.includes(asked ?? '') ? (asked as GpQuality) : null
+    this.ladder = ladderOf(phone, this.pinned)
     this.governor = new Governor(this.ladder)
   }
 
@@ -62,7 +63,8 @@ export class Pace {
    * graphics chip: without a real one there is no need to try.
    */
   first(chip = ''): GpQuality {
-    const { ladder } = this
+    const ladder = (this.ladder = ladderOf(this.phone, this.pinned, chip))
+    this.governor = new Governor(ladder)
     if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(chip))
       this.toll = 1000
     if (this.toll) return ladder[ladder.length - 1].tier
@@ -81,6 +83,11 @@ export class Pace {
   /** Canvas pixels for each CSS pixel. */
   get scale() {
     return this.sharp * this.rung.scale
+  }
+
+  /** The same before anything was given up. */
+  get full() {
+    return this.sharp
   }
 
   /** Call it before each frame, and then see `rung` and `scale`. */

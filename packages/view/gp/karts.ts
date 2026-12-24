@@ -11,7 +11,7 @@ import type { GpKart, GpSample, GpTrack } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
 import { modelKart, type Mood } from '../kart'
 import { eagle as eagleCarry } from '../cast/eagle'
-import { loose } from '../cast/clay'
+import { loose, thriftily } from '../cast/clay'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
 import { Doll } from './doll'
 import type { GpQuality } from './quality'
@@ -27,19 +27,35 @@ type Model = {
   flaps: T.Group[]
 }
 
-function model(look: number, detail: PartDetail, holiday: boolean): Model {
-  return withDetail(detail, () => {
-    const who = driverOf(look)
-    const kart = modelKart(look, holiday)
-    const root = new T.Group()
-    root.add(kart.kart)
-    kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
-    const wing = glider(who)
-    const blades = screw(who)
-    const { eagle, flaps } = eagleCarry()
-    kart.kart.add(loose(wing), blades, loose(eagle))
-    return { root, kart, glider: wing, prop: blades, eagle, flaps }
-  })
+/** The share of the picker's corners that a race pays for, at each level. */
+const SHARE: Record<GpQuality, readonly number[]> = {
+  high: [0.8, 0.88, 0.95, 1, 0.85],
+  medium: [1, 1, 0.74, 0.8, 0.8],
+  low: [1, 1, 1, 0.74, 0.75],
+}
+
+function model(
+  look: number,
+  detail: PartDetail,
+  holiday: boolean,
+  quality: GpQuality,
+): Model {
+  return withDetail(detail, () =>
+    thriftily(SHARE[quality][detail], () => make(look, holiday)),
+  )
+}
+
+function make(look: number, holiday: boolean): Model {
+  const who = driverOf(look)
+  const kart = modelKart(look, holiday)
+  const root = new T.Group()
+  root.add(kart.kart)
+  kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
+  const wing = glider(who)
+  const blades = screw(who)
+  const { eagle, flaps } = eagleCarry()
+  kart.kart.add(loose(wing), blades, loose(eagle))
+  return { root, kart, glider: wing, prop: blades, eagle, flaps }
 }
 
 export type KartView = Model & {
@@ -52,6 +68,8 @@ export type KartView = Model & {
   /** An angle to look at, for a glance at a rival. */
   glance: number
   rig: Doll
+  /** How fine each model of the rig is. */
+  levels: readonly PartDetail[]
   travel: number
   lastX: number
   lastZ: number
@@ -71,23 +89,23 @@ export type KartView = Model & {
 const LEVELS: Record<GpQuality, readonly PartDetail[]> = {
   high: [0, 1, 2, 4],
   medium: [2, 3, 4],
-  low: [3, 3, 4],
+  low: [3, 4],
 }
 
 /** Models of one kart, from the finest to the one for the far distance. */
 export function buildGpKart(
   look: number,
-  quality: boolean | GpQuality,
+  quality: GpQuality,
   holiday = false,
+  ghost = false,
 ): KartView {
-  const grade = typeof quality === 'string' ? quality : quality ? 'low' : 'high'
-  const levels = LEVELS[grade]
-  // The same model twice needs building once.
-  const models = [...new Set(levels)].map((d) => model(look, d, holiday))
-  const fine = grade === 'high'
+  const levels = ghost ? LEVELS[quality].slice(-2, -1) : LEVELS[quality]
+  const models = levels.map((d) => model(look, d, holiday, quality))
+  const fine = quality === 'high' && !ghost
   return {
     ...models[0],
     look,
+    levels,
     mood: {},
     cheer: 0,
     sore: 0,
@@ -96,8 +114,9 @@ export function buildGpKart(
       models[0].root,
       models.map((m) => m.root),
       {
-        caster: fine ? model(look, 3, holiday).root : undefined,
+        caster: fine ? model(look, 3, holiday, 'low').root : undefined,
         furry: fine ? 2 : 0,
+        ghost,
       },
     ),
     travel: 0,
@@ -113,6 +132,18 @@ export function buildGpKart(
     glide: 0,
     swim: 0,
   }
+}
+
+/** Shows the model that is as fine as `want`, or the next one that there is. */
+export function showKart(
+  view: KartView,
+  want: PartDetail,
+  casts: boolean,
+  small = false,
+) {
+  const at = view.levels.findIndex((l) => l >= want)
+  const level = at < 0 ? view.levels.length - 1 : at
+  view.rig.show(level, casts, level ? (small ? 5 : 7) : 13)
 }
 
 const wheelCenter = new T.Vector3()

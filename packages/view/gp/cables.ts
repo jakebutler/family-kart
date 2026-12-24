@@ -65,10 +65,10 @@ export function onLine(
   return { ...frameOf(p, l.lat + side, l.up + up, F) }
 }
 
-/** The pieces of a line between its gaps. */
-function pieces({ at, gaps }: GpLine) {
+/** The pieces of a line between its gaps, from a station on. */
+function pieces({ at, gaps }: GpLine, start: number) {
   const out: [number, number][] = []
-  let from = at[0][0]
+  let from = Math.max(start, at[0][0])
   for (const [a, b] of [...(gaps ?? [])].sort((p, q) => p[0] - q[0])) {
     if (a > from) out.push([from, a])
     from = Math.max(from, b)
@@ -100,11 +100,12 @@ function cable(
   thick: number,
   /** Metres from what karts stand on to its middle. */
   sink: number,
+  start: number,
 ) {
   for (const level of [0, 1]) {
     const step = level ? 6 : 2
     const round = level ? SIDES.filter((_, i) => i % 2 === 0) : SIDES
-    for (const [s0, s1] of pieces(line)) {
+    for (const [s0, s1] of pieces(line, start)) {
       const count = Math.max(1, Math.ceil((s1 - s0) / step))
       for (let i = 0; i < count; i++) {
         const a = s0 + ((s1 - s0) * i) / count
@@ -143,8 +144,9 @@ function posts(
   line: GpLine,
   { every, color, wide = 0.13 }: NonNullable<CableLook['posts']>,
   sink: number,
+  start: number,
 ) {
-  for (const [s0, s1] of pieces(line))
+  for (const [s0, s1] of pieces(line, start))
     for (let s = s0 + every / 2; s < s1; s += every) {
       const l = lineAt(line, s)
       if (l.up < 0.6) continue
@@ -187,8 +189,9 @@ function ends(
       b.glow = 0
     })
   }
-  for (const [s0, s1] of pieces(line)) {
-    if (s0 > ride.s0 + 2) mark(s0, thick * 1.9, '#3fd873')
+  const start = ride.s0 + (ride.fly ?? 0)
+  for (const [s0, s1] of pieces(line, start)) {
+    if (s0 > start + 2) mark(s0, thick * 1.9, '#3fd873')
     if (s1 > ride.s1 - 2) continue
     mark(s1, thick * 2.2, '#ff3b30')
     for (let k = 1; k <= 3; k++)
@@ -196,21 +199,29 @@ function ends(
   }
 }
 
+/** What comes or goes with the laps is for the theme to draw and to move. */
+const bound = (o: { lap0?: number; lap1?: number }) =>
+  o.lap0 !== undefined || o.lap1 !== undefined
+
 export function drawCables(stage: Stage, ride: GpRail, look: CableLook) {
   const { track, plot } = stage
   const thick = look.radius ?? 0.16
   // One cable runs between the wheels, two run under them.
   const sink = look.twin ? -thick : 0.2 - thick
+  // Karts fly the first metres, where there is nothing yet to grind on.
+  const start = ride.s0 + (ride.fly ?? 0)
   ride.lines.forEach((line, n) => {
+    if (bound(line)) return
     if (look.twin)
       for (const e of [-0.5, 0.5])
-        cable(stage, line, n, look, e * look.twin, thick, sink)
-    else cable(stage, line, n, look, 0, thick, sink)
+        cable(stage, line, n, look, e * look.twin, thick, sink, start)
+    else cable(stage, line, n, look, 0, thick, sink, start)
     if (look.posts !== null)
-      posts(stage, line, look.posts ?? USUAL.posts!, sink)
+      posts(stage, line, look.posts ?? USUAL.posts!, sink, start)
     ends(stage, ride, line, thick, sink)
   })
   for (const g of ride.snags ?? []) {
+    if (bound(g) || bound(ride.lines[g.line])) continue
     const line = ride.lines[g.line]
     const f = onLine(track, line, g.s)
     const yaw = Math.atan2(f.fx, -f.fz)

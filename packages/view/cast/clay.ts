@@ -111,6 +111,18 @@ const ROUND = [78, 50, 27, 15, 10.5]
 const MOST = [72, 48, 24, 16, 16]
 /** How much finer each level is than the numbers given in a model. */
 const FINER = [1.9, 1.35, 1, 0.68, 0.42]
+let thrift = 1
+
+/** Draws with this share of the usual corners along each line. */
+export function thriftily<X>(share: number, draw: () => X): X {
+  const old = thrift
+  thrift = share
+  try {
+    return draw()
+  } finally {
+    thrift = old
+  }
+}
 /**
  * How many sides make a shape of this size look round. The gap between a circle
  * and its corners grows with the size and shrinks with the square of the
@@ -120,7 +132,7 @@ function grain(r: number, least = 5) {
   const level = partDetail()
   return Math.max(
     level > 2 ? Math.min(least, 7 - level) : least,
-    Math.min(MOST[level], Math.round(ROUND[level] * Math.sqrt(r))),
+    Math.round(Math.min(MOST[level], ROUND[level] * Math.sqrt(r)) * thrift),
   )
 }
 
@@ -622,7 +634,7 @@ export class Clay {
     if (this.tiny(Math.max(most, span / 2))) return this
     const { square = 2, cup = 0, open, straight } = opts
     const usual = grain(most * this.size, 6)
-    const given = opts.sides && Math.round(opts.sides * FINER[level])
+    const given = opts.sides && Math.round(opts.sides * FINER[level] * thrift)
     const sides = Math.max(
       square > 2 ? 8 : 4,
       given ? (level < 2 ? Math.max(given, usual) : given) : usual,
@@ -633,7 +645,7 @@ export class Clay {
       : Math.max(
           Math.min(gaps, level === 4 ? 2 : 3),
           Math.round(
-            (opts.steps ?? gaps * 2) * [2.4, 1.6, 1, 0.6, 0.34][level],
+            (opts.steps ?? gaps * 2) * [2.4, 1.6, 1, 0.6, 0.34][level] * thrift,
           ),
         )
     const rows = Array.from({ length: steps + 1 }, (_, i) =>
@@ -818,8 +830,15 @@ export class Clay {
     const n = !sides
       ? usual
       : sides < 7
-        ? Math.max(4, level > 2 ? Math.round(sides * FINER[level]) : sides)
-        : Math.max(4, level < 2 ? usual : 0, Math.round(sides * FINER[level]))
+        ? Math.max(
+            4,
+            level > 2 ? Math.round(sides * FINER[level] * thrift) : sides,
+          )
+        : Math.max(
+            4,
+            level < 2 ? usual : 0,
+            Math.round(sides * FINER[level] * thrift),
+          )
     const at: number[] = []
     const nor: number[] = []
     const uv: number[] = []

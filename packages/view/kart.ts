@@ -7,7 +7,7 @@ import type { Beat } from './cast/figure'
 import { trimForHolidays } from './cast/festive'
 import { WARDROBE } from './cast/outfits'
 import { flames, helm, RIDES } from './cast/rides'
-import { partDetail, withDetail } from './geometry'
+import { type PartDetail, withDetail } from './geometry'
 import { Doll } from './gp/doll'
 
 const shadowTx = (() => {
@@ -45,29 +45,35 @@ const CALM: Mood = {}
 /** Takes a kart away for good. */
 export function dropKart(kart: T.Object3D) {
   kart.removeFromParent()
+  ;(kart.userData.drop as (() => void) | undefined)?.()
   kart.traverse((node) => {
     if (node instanceof T.Mesh) node.geometry.dispose()
-    if (node instanceof T.SkinnedMesh) node.skeleton.dispose()
   })
 }
 
 /**
  * A driver in a kart, ready to stand in any scene that has lamps. `look` says
- * who, and in which outfit.
+ * who, and in which outfit. Level 2 is right for several of them on stage.
  */
-export function buildKart(look: number, _rolling = false, holiday = false) {
-  const level = partDetail()
-  const model = modelKart(look, holiday)
+export function buildKart(
+  look: number,
+  holiday = false,
+  level: PartDetail = 2,
+  ghost = false,
+) {
+  const make = (d: PartDetail) => withDetail(d, () => modelKart(look, holiday))
+  const model = make(level)
+  const furry = level < 3 && !ghost
   const doll = new Doll(model.kart, [model.kart], {
     studio: true,
-    furry: level < 2 ? 1 : 0,
-    pelt:
-      level < 2
-        ? withDetail(level ? 2 : 1, () => modelKart(look, holiday).kart)
-        : undefined,
+    ghost,
+    furry: furry ? 1 : 0,
+    // Hair needs no more corners than this.
+    pelt: furry && level < 2 ? () => make(level ? 2 : 1).kart : undefined,
   })
   for (const m of doll.all) model.kart.add(m)
-  doll.show(0, true, level ? 8 : 14)
+  doll.show(0, true, [16, 9, 7][level] ?? 0)
+  model.kart.userData.drop = () => doll.dispose()
   return { ...model, doll }
 }
 

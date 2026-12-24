@@ -38,6 +38,10 @@ import { rush, type Steps } from './steps'
  * - `cardboard` with the ribs of its core. `rubber` dull and black
  * - `peel` the skin of an orange. `candy` hundreds and thousands
  * - `chrome` a mirror. `steel` brushed bare metal
+ * - `flute` the cut edge of cardboard: waves between two liners, 12 cm for
+ *   each board, along the longer side. `phase` shifts them
+ * - `foil` crinkled metal wrap. `tape` clear parcel tape, glossy
+ * - `bulb` glowing glass that breathes (`phase` below 0.5) or blinks
  *
  * `glow` works with every kind, and is three times as strong at night.
  */
@@ -76,6 +80,10 @@ export const KIND = {
   foliage: 31,
   straw: 32,
   steel: 33,
+  flute: 34,
+  foil: 35,
+  tape: 36,
+  bulb: 37,
 } as const
 
 /** Kinds are kept in one byte of `fx`, as a share of this. */
@@ -125,6 +133,10 @@ export function ink(c: string | T.Color) {
   if (!hit) paints.set(c, (hit = new T.Color(c)))
   return hit
 }
+
+/** The same colour, `by` times as light. */
+export const dimmed = (c: string | T.Color, by: number) =>
+  ink(c).clone().multiplyScalar(by)
 
 const mixed = new T.Color()
 export function blendInk(a: string, b: string, u: number, out = mixed) {
@@ -594,7 +606,27 @@ export class Bag {
     detail = 0,
     top?: string,
   ) {
+    if (this.leafy(rx, ry, rz)) {
+      this.stamp(grow.bush!((rx + ry + rz) / 3), {
+        x,
+        y,
+        z,
+        turn: seed * 2.7,
+        // Its leaves stand out by a little.
+        size: [rx * 0.96, ry * 0.96, rz * 0.96],
+        hues: [dimmed(color, 0.86), top ?? dimmed(color, 1.4)],
+      })
+      return
+    }
     form.lump(this, color, x, y, z, rx, ry, rz, seed, detail, top)
+  }
+
+  /** On a course, lumps of leaves are bushes. Moss and hills stay smooth. */
+  private leafy(rx: number, ry: number, rz: number) {
+    if (this.keep === undefined || this.kind !== KIND.leaf || !grow.bush)
+      return false
+    const wide = (rx + rz) / 2
+    return wide > 0.25 && wide < 5 && (this.sway > 0 || ry > wide * 0.55)
   }
 
   /** Where the pen is now, for `soften`. */
@@ -611,6 +643,9 @@ export class Bag {
     if (this.fine && !this.crisp) soften(this, from, cuts)
   }
 }
+
+/** Filled in by foliage.ts, which needs this file first. */
+export const grow: { bush: ((r: number) => Model) | null } = { bush: null }
 
 /** Steps in a metre of the `lane` attribute. */
 export const LANE_ACROSS = 256
