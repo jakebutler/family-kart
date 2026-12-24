@@ -8,7 +8,9 @@ import {
   BATTLE_ROULETTE,
   GP_ROULETTE,
 } from '../../packages/contracts/gp-items'
-import { el, names } from '../../packages/contracts'
+import { colors, el, names } from '../../packages/contracts'
+import { crew } from '../../packages/contracts/crew'
+import { portrait } from '../../packages/contracts/faces'
 import { gpTrack } from '../../packages/gp/session'
 import { STUNT } from '../../packages/gp/strikes'
 import { GP_ITEMS, type GpKart } from '../../packages/gp/types'
@@ -35,8 +37,7 @@ const coinDelta = new Map<number, number>()
 
 type Note = { text: string; tone: 'good' | 'bad'; face?: string; until: number }
 const notes = new Map<number, Note>()
-export const seatName = (seat: number) =>
-  (names[seat] ?? 'a rival').toUpperCase()
+export const seatName = (seat: number) => names[seat] ?? 'a rival'
 
 const CHEERS: Record<number, string> = {
   [STUNT.launch]: 'Big air!',
@@ -119,7 +120,7 @@ export function gpAlerts(race: Race, seat: number, pane: HTMLElement) {
     box = document.createElement('div')
     box.className = 'gp-alerts'
     box.innerHTML =
-      '<b class="gp-brake" hidden>BRAKE!</b><b class="gp-danger" hidden><i></i><span></span></b><b class="gp-note" hidden><i></i><span></span></b>'
+      '<b class="gp-brake" hidden>Brake!</b><b class="gp-danger" hidden><i></i><span></span></b><b class="gp-note" hidden><i></i><span></span></b>'
     pane.append(box)
   }
   const [brake, danger, note] = box.children as unknown as HTMLElement[]
@@ -296,7 +297,7 @@ export function gpHud(
     extra = document.createElement('div')
     extra.className = 'gp-extra'
     extra.innerHTML =
-      '<b class="gp-lap"></b><b class="gp-coins"><i class="gp-coin-icon"></i><span class="gp-coin-n"></span><em class="gp-coin-max" hidden>MAX</em><i class="gp-coin-delta"></i></b><em class="gp-wrong" hidden>WRONG WAY</em>'
+      '<b class="gp-lap"></b><b class="gp-coins"><i class="gp-coin-icon"></i><span class="gp-coin-n"></span><em class="gp-coin-max" hidden>MAX</em><i class="gp-coin-delta"></i></b><em class="gp-wrong" hidden>Turn round!</em>'
     extra.querySelector('.gp-coin-icon')!.innerHTML = gpCoinSvg()
     pane.append(extra)
   }
@@ -309,9 +310,20 @@ export function gpHud(
     prize.hidden = true
     prize.textContent = ''
   }
-  set('.place', PLACE[rank - 1] ?? '')
+  const spot = pane.querySelector<HTMLElement>('.place')
+  if (spot && spot.dataset.rank !== String(rank)) {
+    const was = Number(spot.dataset.rank ?? rank)
+    spot.dataset.rank = String(rank)
+    spot.textContent = PLACE[rank - 1] ?? ''
+    // The number jumps up for a place won, and only sinks for one lost.
+    spot.classList.remove('up', 'down')
+    void spot.offsetWidth
+    if (was !== rank) spot.classList.add(rank < was ? 'up' : 'down')
+  }
   const lap = Math.max(1, k.lap || 1)
-  set('.gp-lap', 'LAP ' + lap + '/' + (race.gp?.laps ?? 3))
+  const laps = race.gp?.laps ?? 3
+  set('.gp-lap', 'Lap ' + Math.min(lap, laps) + '/' + laps)
+  extra.querySelector('.gp-lap')!.classList.toggle('last', lap >= laps)
   const coins = extra.querySelector<HTMLElement>('.gp-coins')!
   const coinN = extra.querySelector<HTMLElement>('.gp-coin-n')!
   const coinMax = extra.querySelector<HTMLElement>('.gp-coin-max')!
@@ -382,11 +394,56 @@ export function gpHud(
     }
     gpTeachItem(k, pad)
   }
-  gpSigns()
+  gpSigns(race)
 }
 
+/** How far everybody is, on one string of lights from the start to the flag. */
+export function gpRoute(race: Race) {
+  let rope = document.getElementById('gpRoute')
+  const wanted = !!race.gp && !race.battle && race.karts.length > 1
+  if (!wanted) return rope?.remove()
+  if (!rope) {
+    rope = document.createElement('div')
+    rope.id = 'gpRoute'
+    rope.setAttribute('aria-hidden', 'true')
+    rope.innerHTML = '<b></b>'
+    el('game').append(rope)
+  }
+  const cast = race.karts.map((k) => k.seat + ':' + crew[k.seat]).join()
+  if (rope.dataset.cast !== cast) {
+    rope.dataset.cast = cast
+    const laps = race.gp!.laps
+    rope.innerHTML =
+      Array.from(
+        { length: laps - 1 },
+        (_, i) => `<u style="left:${((i + 1) / laps) * 100}%"></u>`,
+      ).join('') +
+      '<b></b>' +
+      race.karts
+        .map(
+          ({ seat }) =>
+            `<i data-seat="${seat}" style="--c:${colors[seat]}">${portrait(seat)}</i>`,
+        )
+        .join('')
+  }
+  const order = rankings(race)
+  for (const face of rope.querySelectorAll<HTMLElement>('i')) {
+    const seat = Number(face.dataset.seat)
+    const u = Math.max(0, Math.min(1, gpProgress(race, seat)))
+    const left = (u * 100).toFixed(1) + '%'
+    if (face.style.left !== left) face.style.left = left
+    const z = String(9 - order.indexOf(seat))
+    if (face.style.zIndex !== z) face.style.zIndex = z
+  }
+}
+const rankings = (race: Race) =>
+  race.karts
+    .map((k) => k.seat)
+    .sort((a, b) => gpProgress(race, b) - gpProgress(race, a))
+
 /** The lines across the whole picture. */
-export function gpSigns() {
+export function gpSigns(race?: Race) {
+  if (race) gpRoute(race)
   showBanner()
   showCoach()
 }
@@ -397,45 +454,65 @@ export function gpHudCss() {
   style.id = 'gpHudCss'
   style.textContent = `
 .gp-pane .prize{display:none!important}
-.gp-pane .gp-extra{position:absolute;left:.55em;bottom:.55em;display:flex;gap:.4em;align-items:center;font:800 .92em/1 var(--type);text-shadow:0 1px 2px #041022;z-index:2}
-.gp-pane .gp-lap,.gp-pane .gp-coins{background:#0a1e42ee;border:2px solid #ffffffb0;border-radius:.4em;padding:.22em .45em;display:flex;align-items:center;gap:.28em}
-.gp-pane .gp-coins{position:relative;min-width:3.4em}
-.gp-pane .gp-coin-icon,.gp-pane .gp-coin-icon svg{width:1.15em;height:1.15em;display:block}
+.gp-pane .flag{border-radius:.5em .4em .55em .38em;transform:none;box-shadow:inset 0 0 0 .1em rgba(255,243,220,.55),0 .12em 0 rgba(20,4,20,.45);font-weight:900}
+.gp-pane .place:not(.bt-lives,.trial-rival){left:auto;right:.28em;top:auto;bottom:.18em;padding:0;background:none;box-shadow:none;font:900 3.6em/.9 var(--type);color:var(--cream);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;filter:drop-shadow(0 .05em 0 rgba(20,4,20,.55))}
+.gp-pane .place[data-rank='1']{color:var(--gold)}
+.gp-pane .place.up{animation:gp-place-up .5s var(--spring)}
+.gp-pane .place.down{animation:gp-place-down .4s ease-out}
+.gp-pane .distance{display:none}
+.gp-pane .gp-extra{position:absolute;left:.55em;bottom:.6em;display:flex;gap:.45em;align-items:center;font:900 1em/1 var(--type);z-index:2}
+.gp-pane .gp-lap,.gp-pane .gp-coins{color:var(--cream);background:rgba(43,23,51,.82);box-shadow:inset 0 0 0 .1em rgba(255,243,220,.42),0 .12em 0 rgba(20,4,20,.45);border-radius:.6em .48em .66em .44em;padding:.34em .6em .24em;display:flex;align-items:center;gap:.28em}
+.gp-pane .gp-lap.last{color:var(--ink);background:var(--gold)}
+.gp-pane .gp-coins{position:relative;min-width:3.2em}
+.gp-pane .gp-coin-icon,.gp-pane .gp-coin-icon svg{width:1.15em;height:1.15em;display:block;margin-top:-.04em}
 .gp-pane .gp-coin-n{font-variant-numeric:tabular-nums;min-width:.7em}
-.gp-pane .gp-coin-max{font-style:normal;font-size:.62em;letter-spacing:.06em;color:#ffdc35}
+.gp-pane .gp-coin-max{font-style:normal;font-size:.62em;color:var(--gold)}
 .gp-pane .gp-coin-max[hidden]{display:none}
-.gp-pane .gp-coin-delta{position:absolute;left:50%;top:-1.05em;transform:translateX(-50%);font-style:normal;font-size:.78em;color:#ffe56a;text-shadow:0 1px 2px #041022}
+.gp-pane .gp-coin-delta{position:absolute;left:50%;top:-1.05em;transform:translateX(-50%);font-style:normal;font-size:.9em;color:var(--gold);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill}
 .gp-pane .gp-coin-delta[hidden]{display:none}
 .gp-pane .gp-coins.pop{animation:gp-coin-pop .5s ease-out}
-.gp-pane .gp-coins.loss{animation:gp-coin-loss .7s ease-out;border-color:#ff5a6a;background:#5a1020ee}
-.gp-pane .gp-coins.loss .gp-coin-delta{color:#ff8a96}
-.gp-pane .gp-coins.max{border-color:#ffdc35}
-.gp-pane .gp-wrong{position:absolute;left:50%;top:28%;transform:translateX(-50%);background:#c4122fcc;padding:.25em .6em;border-radius:.35em;font-style:normal;letter-spacing:.08em}
+.gp-pane .gp-coins.loss{animation:gp-coin-loss .7s ease-out;background:var(--cranberry-deep)}
+.gp-pane .gp-coins.loss .gp-coin-delta{color:#ffb3b0}
+.gp-pane .gp-coins.max{box-shadow:inset 0 0 0 .12em var(--gold),0 .12em 0 rgba(20,4,20,.45)}
+.gp-pane .gp-wrong,.gp-pane .gp-alerts b{color:var(--cream);background:rgba(43,23,51,.88);box-shadow:inset 0 0 0 .1em rgba(255,243,220,.5),0 .14em 0 rgba(20,4,20,.5);border-radius:.6em .48em .66em .44em}
+.gp-pane .gp-wrong{position:absolute;left:50%;top:30%;transform:translateX(-50%);background:var(--cranberry);padding:.34em .8em .22em;font:900 1.7em/1 var(--type);font-style:normal;animation:gp-wrong .36s linear infinite alternate}
 .gp-pane .gp-item{position:absolute;left:.5em;top:2.35em;z-index:2;display:flex;flex-direction:column;align-items:center;gap:.14em;pointer-events:none;text-align:center;max-width:9.2em}
-.gp-pane .gp-item-box{position:relative;width:3.85em;height:3.85em;border-radius:.55em;background:#0a1e42f2;border:3px solid #ffdc35;box-shadow:0 .14em #061633,0 0 12px #0006;display:grid;place-items:center}
-.gp-pane .gp-item.empty .gp-item-box{border-color:#ffffff66;opacity:.72}
-.gp-pane .gp-item.held .gp-item-box{box-shadow:0 .14em #061633,0 0 14px #ffdc3588}
-.gp-pane .gp-item.rolling .gp-item-box{border-color:#d7b6ff;animation:gp-roll .28s linear infinite}
-.gp-pane .gp-item.ding .gp-item-box{animation:gp-ding .48s ease-out;border-color:#fff6bb;background:#3a2a08f2}
+.gp-pane .gp-item-box{position:relative;width:3.85em;height:3.85em;border-radius:1em .8em 1.1em .75em;background:rgba(43,23,51,.82);border:.14em dashed rgba(255,243,220,.75);box-shadow:0 .16em 0 rgba(20,4,20,.5);display:grid;place-items:center}
+.gp-pane .gp-item.empty .gp-item-box{border-color:rgba(255,243,220,.4);opacity:.7}
+.gp-pane .gp-item.held .gp-item-box{background:var(--cream);border-color:var(--cranberry);box-shadow:0 .16em 0 rgba(20,4,20,.5),0 0 1em rgba(255,191,46,.65)}
+.gp-pane .gp-item.rolling .gp-item-box{border-color:var(--gold);animation:gp-roll .28s linear infinite}
+.gp-pane .gp-item.ding .gp-item-box{animation:gp-ding .48s var(--spring)}
 .gp-pane .gp-item-icon,.gp-pane .gp-item-icon svg{width:2.7em;height:2.7em;display:block}
-.gp-pane .gp-item-name{font:800 .78em/1.1 var(--type);color:#fff;text-shadow:0 1px 2px #041022;min-height:1em}
-.gp-pane .gp-item-hint{font:700 .62em/1.2 var(--type);color:#ffe9a0;text-shadow:0 1px 2px #041022;white-space:pre-line}
+.gp-pane .gp-item-name{font:900 .86em/1.1 var(--type);color:var(--cream);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;min-height:1em}
+.gp-pane .gp-item-hint{font:700 .66em/1.2 var(--type);color:#ffe3a0;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;white-space:pre-line}
 #views:not(.players1) .gp-pane .gp-item{top:2.1em;max-width:7.4em}
-#views:not(.players1) .gp-pane .gp-item-box{width:2.9em;height:2.9em;border-width:2px}
+#views:not(.players1) .gp-pane .gp-item-box{width:2.9em;height:2.9em}
 #views:not(.players1) .gp-pane .gp-item-icon,#views:not(.players1) .gp-pane .gp-item-icon svg{width:2.05em;height:2.05em}
-#views:not(.players1) .gp-pane .gp-item-hint{font-size:.54em}
+#views:not(.players1) .gp-pane .gp-item-hint{font-size:.58em}
 .gp-pane .gp-alerts{position:absolute;left:50%;top:24%;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:.35em;pointer-events:none;white-space:nowrap}
-.gp-pane .gp-alerts b{display:flex;align-items:center;gap:.35em;padding:.3em .7em;border-radius:.45em;font:800 1.05em/1 var(--type);color:#fff;background:#0a1e42ee;border:2px solid #ffffffb0}
+.gp-pane .gp-alerts b{display:flex;align-items:center;gap:.35em;padding:.42em .8em .3em;font:900 1.1em/1 var(--type)}
 .gp-pane .gp-alerts b[hidden]{display:none}
 .gp-pane .gp-alerts i:empty{display:none}
-.gp-pane .gp-alerts i svg{width:1.5em;height:1.5em;display:block}
-.gp-pane .gp-brake{background:#d3202f!important;font-size:1.5em!important;letter-spacing:.05em}
-.gp-pane .gp-danger{background:#7a1020f2!important;border-color:#ff8a4a!important;animation:gp-danger .36s linear infinite alternate}
-.gp-pane .gp-note.good{border-color:#ffdc35;color:#ffe56a}
-.gp-pane .gp-note.bad{border-color:#ff5a6a;color:#ffc2c8}
+.gp-pane .gp-alerts i svg{width:1.5em;height:1.5em;display:block;margin-top:-.1em}
+.gp-pane .gp-alerts .gp-brake{background:var(--cranberry);font-size:1.6em}
+.gp-pane .gp-alerts .gp-danger{background:var(--cranberry);animation:gp-danger .36s linear infinite alternate}
+.gp-pane .gp-alerts .gp-note.good{color:var(--ink);background:var(--gold);animation:gp-note .34s var(--spring)}
+.gp-pane .gp-alerts .gp-note.bad{background:var(--cranberry-deep);animation:gp-note .34s var(--spring)}
+@keyframes gp-note{from{transform:scale(.3) rotate(-8deg);opacity:0}}
 @keyframes gp-danger{from{transform:scale(1)}to{transform:scale(1.07)}}
-#gpBanner{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:4;padding:.35em .9em;background:#0b1d44e8;border:3px solid #ffdc35;border-radius:.5em;font:400 2.1em/1 var(--type);color:#ffdc35;pointer-events:none}
-#gpCoach{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);z-index:5;max-width:min(42em,86vw);padding:.45em .9em;background:#0b1d44f0;border:3px solid #8eb6ff;border-radius:.55em;font:800 clamp(14px,2.2vh,26px)/1.25 var(--type);color:#fff;text-align:center;pointer-events:none}
+@keyframes gp-wrong{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.08)}}
+@keyframes gp-place-up{0%{transform:translateY(60%) scale(.6)}60%{transform:scale(1.3) rotate(-6deg)}}
+@keyframes gp-place-down{0%{transform:translateY(-40%) scale(.85)}}
+#gpRoute{position:absolute;left:50%;top:5.4vh;width:calc(46*var(--s));height:calc(.7*var(--s));transform:translateX(-50%);z-index:3;pointer-events:none;background:repeating-linear-gradient(115deg,var(--cream) 0 calc(1.1*var(--s)),var(--cranberry) calc(1.1*var(--s)) calc(2.2*var(--s)));border-radius:9em;box-shadow:0 0 0 calc(.25*var(--s)) rgba(43,23,51,.75)}
+#views:is(.players3,.players4)~#gpRoute{top:50%;translate:0 -50%}
+#gpRoute b{position:absolute;left:100%;top:50%;width:calc(2.2*var(--s));height:calc(2.2*var(--s));translate:-30% -50%;border-radius:.3em;background:conic-gradient(#fff 25%,var(--ink) 0 50%,#fff 0 75%,var(--ink) 0) 0 0/50% 50%;box-shadow:0 0 0 calc(.25*var(--s)) var(--cream)}
+#gpRoute u{position:absolute;top:50%;width:calc(.5*var(--s));height:calc(1.6*var(--s));translate:-50% -50%;border-radius:9em;background:var(--gold)}
+#gpRoute i{position:absolute;top:50%;width:calc(3.5*var(--s));height:calc(3.5*var(--s));translate:-50% -50%;border-radius:50%;background:var(--c);box-shadow:0 0 0 calc(.28*var(--s)) var(--cream),0 calc(.3*var(--s)) calc(.6*var(--s)) rgba(20,4,20,.6);transition:left .3s linear}
+#gpRoute i svg{display:block;width:100%;height:100%;border-radius:50%}
+#gpBanner{position:absolute;left:50%;top:15%;transform:translateX(-50%) rotate(-2deg);z-index:4;font:900 calc(9*var(--s))/1 var(--type);white-space:nowrap;color:var(--gold);-webkit-text-stroke:.16em var(--cranberry-deep);paint-order:stroke fill;filter:drop-shadow(0 .06em 0 #4b0716);pointer-events:none;animation:gp-banner .42s var(--spring)}
+#gpBanner[hidden]{display:none}
+@keyframes gp-banner{from{transform:translateX(-50%) rotate(-14deg) scale(.2);opacity:0}}
+#gpCoach{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);z-index:5;max-width:min(42em,86vw);padding:.6em 1.2em .45em;background:var(--cream);border-radius:.9em .7em 1em .65em;box-shadow:0 .2em 0 rgba(43,12,34,.55),0 .7em 1.2em rgba(20,4,20,.4);font:900 clamp(16px,2.7vh,34px)/1.2 var(--type);color:var(--ink);text-align:center;pointer-events:none}
 #gpTune{position:fixed;right:12px;top:12px;z-index:20;width:min(360px,92vw);max-height:92vh;display:flex;flex-direction:column;background:#0c1a38f2;border:2px solid #8eb6ff;border-radius:12px;padding:12px;color:#fff;font:600 13px/1.3 var(--type)}
 #gpTune header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 #gpTune .options{overflow:auto;min-height:0;padding-right:6px}
@@ -455,6 +532,7 @@ export function gpHudCss() {
 @keyframes gp-coin-pop{0%{transform:scale(1)}40%{transform:scale(1.16)}100%{transform:scale(1)}}
 @keyframes gp-coin-loss{0%{transform:translateX(0)}20%{transform:translateX(-3px)}40%{transform:translateX(3px)}100%{transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce){
+#gpBanner,.gp-pane .place,.gp-pane .gp-wrong,.gp-pane .gp-alerts .gp-note.good,.gp-pane .gp-alerts .gp-note.bad{animation:none!important}
 .gp-pane .gp-danger,.gp-pane .gp-item.rolling .gp-item-box,.gp-pane .gp-item.ding .gp-item-box,.gp-pane .gp-coins.pop,.gp-pane .gp-coins.loss{animation:none}
 }
 `

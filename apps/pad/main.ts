@@ -344,10 +344,10 @@ function paintGpPad(state: Status) {
   flight.hidden = !(state.gp.gliding || state.gp.swimming)
   const words = state.gp.swimming ? '↑ Up · ↓ Deeper' : '↑ Climb · ↓ Dive'
   if (flight.textContent !== words) flight.textContent = words
-  el('gpLap').textContent = 'LAP ' + state.gp.lap + '/' + state.gp.laps
+  el('gpLap').textContent = 'Lap ' + state.gp.lap + '/' + state.gp.laps
   const progress = document.getElementById('progress')
   if (progress)
-    progress.textContent = 'LAP ' + state.gp.lap + '/' + state.gp.laps
+    progress.textContent = 'Lap ' + state.gp.lap + '/' + state.gp.laps
   const coinIcon = el('gpCoinIcon')
   if (!coinIcon.dataset.ready) {
     coinIcon.innerHTML = gpCoinSvg()

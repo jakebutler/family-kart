@@ -27,6 +27,8 @@ export class Showroom {
   private from: Shot = SHOTS.title
   private to: Shot = SHOTS.title
   private flown = 1
+  /** Moves every picture aside, as a share of its width. */
+  lean = 0
   private name: ShotName = 'title'
   private last = 0
   private free = 0
@@ -122,7 +124,7 @@ export class Showroom {
       fov: mix(a.fov, b.fov),
       focus: mix(a.focus, b.focus),
       soft: mix(a.soft, b.soft),
-      slide: mix(a.slide ?? 0, b.slide ?? 0),
+      slide: mix(a.slide ?? 0, b.slide ?? 0) + this.lean,
     }
   }
 
