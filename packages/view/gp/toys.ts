@@ -363,7 +363,11 @@ export function buildToys(
   const treats = hoops.some((h) => h.worth > 1)
     ? flock(hoopShape(look.fine, true), hoops.length, 4, 1, 600)
     : null
-  for (const f of [rings, treats]) if (f) f.swap = 40
+  for (const f of [rings, treats])
+    if (f) {
+      f.swap = 40
+      f.rim = [1, 4]
+    }
 
   const drift = (track.rides ?? []).flatMap((ride) =>
     ride.kind === 'cannon'
