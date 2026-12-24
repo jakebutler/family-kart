@@ -1,3 +1,4 @@
+import { goalsOf, looseBalls } from '../loose'
 import { type GpHazardPlan, hazards } from '../mobs'
 import {
   GP_ZONE,
@@ -16,213 +17,225 @@ import {
   type Leg,
   pad,
   PLAIN,
-  ring,
 } from './kit'
 
-// The karts are toys. They start on the rug beside the Christmas tree, race
-// out of the front door and come home over the back fence.
-const LAP = 1260
+// Small and big. The karts are toys under the Christmas tree; a neighbour's
+// machine makes them full size for the street and the park; the drain, the
+// creek and the lawn are for toys again; and Santa's own way leads home.
+const LAP = 1442
 
 /** Places that the view asks for by name. */
 export const ROSEMARY = {
-  /** The glass doors at the back of the house, and the front door. */
-  patio: 1214,
-  door: 62,
-  /** Foot of the front steps. */
-  steps: 80,
-  lawn: [98, 132],
-  street: [104, 244],
-  hedge: [168, 230],
-  gardens: [160, 236],
-  pitch: [252, 366],
-  goal: 362,
-  tunnel: [396, 418],
-  first: 446,
-  machine: 506,
-  second: 520,
-  third: 574,
-  /** The batter's box beside the slide. */
-  box: [596, 644],
-  bat: 632,
-  drain: [650, 744],
-  pier: [700, 722],
-  crest: 768,
-  shore: 826,
-  water: [840, 1014],
-  path: [826, 1022],
-  bridge: [930, 952],
-  garden: [1026, 1112],
-  fence: 1124,
-  pool: [1142, 1164],
+  /** Karts are the size of toys here. */
+  toys: [1386, 230],
+  drain: [798, 1214],
+
+  room: [1412, 193],
+  tracks: 21,
+  tree: [32, 120],
+  /** The coffee table, with books up to it and a tray down from it. */
+  table: [126, 149],
+  books: [112, 126],
+  tray: [149, 167],
+  mugs: 146,
+  petdoor: 193,
+  duct: [193, 226],
+
+  garage: [226, 240],
+  row: [240, 377],
+  crest: 312,
+  hoop: 320,
+  pitch: [379, 493],
+  goals: 452,
+  diamond: [496, 598],
+  machine: 572,
+  first: 516,
+  second: 540,
+  third: 564,
+  plate: 598,
+  shot: [600, 778],
+  wash: [772, 808],
+  pipe: [806, 940],
+  creek: [940, 1056],
+  /** The fallen branch over the creek. */
+  branch: [958, 1030],
+  lawn: [1056, 1214],
+  /** The flower pot in the middle of the lawn. */
+  pot: [1122, 1146],
+  board: [1220, 1234],
+  pool: [1234, 1262],
+  drive: [1262, 1330],
+  ramp: [1330, 1360],
+  roof: [1360, 1374],
+  chimney: [1374, 1414],
 } as const
 
-// Clockwise from the rug, facing north; then left round the bases.
+const R = ROSEMARY
+
 const LEGS: readonly Leg[] = [
-  { len: 92 }, // the hall, the steps and the driveway
-  { r: 32, deg: 88 }, // onto Rosemary Row
-  { len: 28 },
-  { r: 80, deg: -30 },
-  { len: 14 },
-  { r: 80, deg: 32 },
-  { len: 126, flex: true }, // Soccer Field
-  { r: 36, deg: -90 }, // Dugout tunnel
-  { len: 66 }, // first to second
-  { r: 33, deg: -90 },
-  { len: 10 }, // second to third
-  { r: 33, deg: -90 },
-  { len: 48 }, // third to home
-  { len: 130 }, // Home Run
-  { r: 90, deg: 74 }, // The Creek
+  { len: 32 }, // the hearth rug
+  { r: 28, deg: 180 }, // round the Christmas tree
+  { len: 38 }, // the coffee table
+  { r: 22, deg: -90 }, // to the pet door
+  { len: 32 }, // the dark behind it
+  { len: 14 }, // the neighbour's garage
+  { r: 44, deg: 50 }, // Rosemary Row
+  { len: 8 },
+  { r: 48, deg: -35 },
   { len: 6 },
-  { r: 56, deg: -56 },
-  { len: 34, flex: true },
-  { r: 62, deg: 44 },
-  { len: 14 },
-  { r: 44, deg: 76 }, // Vegetable Garden
-  { r: 60, deg: 26 },
-  { len: 62 }, // Back Fence and the pool
-  { r: 60, deg: 16 },
-  { len: 70 }, // the patio and the living room
+  { r: 42, deg: 75 },
+  { len: 120 }, // The Big Match
+  { r: 38, deg: 96 }, // round the bases
+  { len: 40 },
+  { len: 180 }, // out of the park
+  { len: 32 }, // the wash
+  { r: 58, deg: 45 }, // The Drain
+  { r: 50, deg: -34 },
+  { r: 46, deg: 66 },
+  { r: 42, deg: -30 }, // The Little Creek
+  { len: 26, flex: true },
+  { r: 42, deg: 77 },
+  { len: 6 },
+  { r: 46, deg: -20 },
+  { r: 36, deg: 38 }, // Bug's Life
+  { r: 46, deg: -40 },
+  { len: 12, flex: true },
+  { r: 34, deg: 162 },
+  { len: 8 },
+  { len: 14 }, // the diving board
+  { len: 28 }, // the pool
+  { r: 32, deg: -180 }, // the drive
+  { len: 8 }, // the roof
+  { len: 42 }, // the chimney
+  { len: 24 }, // the hearth
 ]
 
 const SECTIONS: GpSection[] = [
-  { key: 'house', name: 'The Living Room', s0: 0, s1: 80 },
-  { key: 'row', name: 'Rosemary Row', s0: 80, s1: 246 },
-  { key: 'soccer', name: 'The Big Match', s0: 246, s1: 388 },
-  { key: 'diamond', name: 'The Diamond', s0: 388, s1: 622 },
-  { key: 'homerun', name: 'Home Run!', s0: 622, s1: 822 },
-  { key: 'creek', name: 'The Little Creek', s0: 822, s1: 1024 },
-  { key: 'garden', name: 'Veggie Patch', s0: 1024, s1: 1120 },
-  { key: 'yard', name: 'Cannonball!', s0: 1120, s1: LAP },
+  { key: 'house', name: 'The Living Room', s0: 0, s1: R.petdoor },
+  { key: 'row', name: 'Rosemary Row', s0: R.petdoor, s1: 378 },
+  { key: 'soccer', name: 'The Big Match', s0: 378, s1: 494 },
+  { key: 'diamond', name: 'The Diamond', s0: 494, s1: 600 },
+  { key: 'homerun', name: 'Home Run!', s0: 600, s1: 800 },
+  { key: 'drain', name: 'The Drain', s0: 800, s1: 940 },
+  { key: 'creek', name: 'The Little Creek', s0: 940, s1: 1056 },
+  { key: 'garden', name: 'A Bug’s Life', s0: 1056, s1: 1214 },
+  { key: 'yard', name: 'Cannonball!', s0: 1214, s1: 1362 },
+  { key: 'chimney', name: 'Santa’s Way In', s0: 1362, s1: LAP },
 ]
 
+const FLOOR = 4
+
 const ROAD_Y: Keys = [
-  [0, 8],
-  [58, 8],
-  [62, 8.3],
-  [80, 4.6],
-  [100, 4],
-  [146, 4.4],
-  [184, 7.2],
-  [204, 6.8],
-  [236, 11.4],
-  [246, 12.4],
-  [256, 12],
-  [366, 12],
-  [380, 12.4],
-  [396, 11],
-  [418, 11.4],
-  [444, 15.4],
-  [606, 15.4],
-  [616, 15.2],
-  [648, 6],
-  [664, 5.2],
-  [736, 4.6],
-  [746, 5.4],
-  [766, 8.6],
-  [772, 8.6],
-  [800, 2.2],
-  [820, 0.9],
-  [836, 0.7],
-  [846, -1.4],
-  [862, -5],
-  [900, -5.8],
-  [970, -5.2],
-  [990, -4.6],
-  [1014, 0.8],
-  [1036, 2.6],
-  [1076, 9],
-  [1108, 11.8],
-  [1122, 13],
-  [1126, 12.6],
-  [1138, 8.2],
-  [1146, 8],
-  [LAP, 8],
+  [0, FLOOR],
+  [174, FLOOR],
+  [193, 5],
+  [226, 11.6],
+  [240, 12],
+  [270, 12],
+  [312, 17.4],
+  [314, 17.4],
+  [344, 12.8],
+  [380, 13],
+  [604, 13],
+  [778, 9],
+  [802, 8.6],
+  [942, 1.6],
+  [966, 1.4],
+  [969, 1.4],
+  [972, 0.4],
+  [1052, 0],
+  [1070, 1.4],
+  [1094, 5.2],
+  [1106, 4.4],
+  [1146, 5.4],
+  [1172, 9.6],
+  [1174, 9.6],
+  [1190, 7.6],
+  [1214, 10.6],
+  [1226, 11.2],
+  [1234, 12.2],
+  [1243, 9],
+  [1258, 8.6],
+  [1266, 9.6],
+  [1330, 11],
+  [1358, 18],
+  [1372, 18],
+  [1416, FLOOR],
+  [LAP, FLOOR],
 ]
 
 /** Smoothing half-width in metres. Ramps and lips stay crisp. */
 const ROAD_SOFT: Keys = [
   [0, 4],
-  [56, 1.5],
-  [64, 2],
-  [84, 6],
-  [100, 9],
-  [230, 6],
-  [240, 2],
-  [252, 2],
-  [270, 8],
-  [430, 8],
-  [600, 5],
-  [640, 5],
-  [680, 6],
-  [820, 6],
-  [1000, 5],
-  [1014, 3],
-  [1030, 8],
-  [1106, 6],
-  [1120, 1.5],
-  [1140, 2],
-  [1156, 4],
+  [168, 5],
+  [188, 5],
+  [244, 6],
+  [298, 6],
+  [310, 1.5],
+  [318, 3],
+  [348, 8],
+  [590, 4],
+  [604, 2],
+  [772, 2],
+  [790, 6],
+  [942, 6],
+  [962, 1.5],
+  [976, 1.5],
+  [992, 6],
+  [1094, 7],
+  [1164, 4],
+  [1172, 1.5],
+  [1180, 3],
+  [1202, 5],
+  [1224, 1.5],
+  [1238, 1],
+  [1254, 2],
+  [1272, 4],
+  [1322, 5],
+  [1356, 4],
+  [1372, 3],
+  [1410, 6],
   [LAP, 4],
 ]
 
-const HOUSE = 11
-const LEFT_W: Keys = [
-  [0, HOUSE],
-  [50, HOUSE],
-  [60, 8],
-  [80, 8],
-  [92, 9.5],
-  [240, 9.5],
-  [256, 14],
-  [352, 14],
-  [364, 9.5],
-  [390, 8.6],
-  [424, 8.6],
-  [440, 9],
-  [588, 9.5],
-  [600, 13],
-  [744, 12.6],
-  [760, 14],
-  [830, 12],
-  [1008, 12],
-  [1026, 9],
-  [1120, 9],
-  [1136, 11],
-  [LAP, HOUSE],
-]
-
-const RIGHT_W: Keys = [
-  [0, HOUSE],
-  [50, HOUSE],
-  [60, 8],
-  [80, 8],
-  [92, 9.5],
-  [142, 9.5],
-  [156, 19.5],
-  [170, 19.5],
-  // Room to land: the street bends away under the first trampoline.
-  [182, 21.4],
-  [196, 21.4],
-  [210, 19.5],
-  [232, 19.5],
-  [242, 9.5],
-  [256, 14],
-  [352, 14],
-  [364, 9.5],
-  [390, 8.6],
-  [424, 8.6],
-  [440, 9],
-  [588, 9.5],
-  [606, 10],
-  [744, 12.6],
-  [760, 14],
-  [830, 15],
-  [1008, 15],
-  [1026, 9],
-  [1120, 9],
-  [1136, 11],
-  [LAP, HOUSE],
+/** Metres from the middle to either edge. */
+const WIDE: Keys = [
+  [0, 11],
+  [138, 11.5],
+  [168, 11.5],
+  [184, 9],
+  [196, 6.8],
+  [222, 6.8],
+  [228, 9],
+  [248, 10.5],
+  [362, 10.5],
+  [382, 21],
+  [486, 21],
+  [502, 14],
+  [570, 13],
+  [590, 9.5],
+  [604, 9],
+  [778, 10],
+  [796, 8.4],
+  [806, 7.4],
+  [940, 7.4],
+  [952, 12],
+  [972, 13],
+  [1046, 13],
+  [1064, 11],
+  [1112, 11],
+  [1122, 14],
+  [1144, 14],
+  [1156, 11.5],
+  [1202, 11],
+  [1258, 11],
+  [1282, 10],
+  [1332, 9.5],
+  [1356, 9],
+  [1370, 7],
+  [1408, 7],
+  [1418, 10],
+  [LAP, 11],
 ]
 
 /** Height of the road, for decks that leave it. */
@@ -232,50 +245,36 @@ const within = (s: number, [a, b]: readonly number[]) => s >= a && s <= b
 
 function attrAt(s: number): Attr {
   const a: Attr = { ...PLAIN }
-  const R = ROSEMARY
   // Walls stand right at the edge indoors and in the tunnels.
   const tight = () => (a.leftShoulder = a.rightShoulder = 0.4)
-  if (s < R.steps || s >= R.patio - 4) {
+  if (s < R.garage[1] || s >= R.roof[1]) {
     tight()
-    if (s > 52 && s <= 66) a.zones |= GP_ZONE.ramp
-  } else if (s < 246) {
-    if (within(s, R.lawn)) {
-      // Across the front lawn, inside the bend.
-      a.rightShoulder = 5
-      a.zones |= GP_ZONE.shortcut
+    if (s < 24) a.line = 1
+    else if (s < 100) a.line = 2
+    else if (s < 166) a.line = 5.6
+    else if (s < R.petdoor) a.line = -3
+  } else if (s < 378) {
+    if (within(s, [305, 315])) a.zones |= GP_ZONE.ramp
+    a.line = s < 278 ? 5 : s < 320 ? -3 : s < 368 ? 6 : 0
+  } else if (s < 494) a.line = 0
+  else if (s < 600) a.line = s < 566 ? 7 : 0
+  else if (s < R.pipe[0]) {
+    if (within(s, [R.shot[0] + 4, R.shot[1] - 6])) {
+      a.zones |= GP_ZONE.fall
+      a.wall = 'none'
     }
-    a.line = s < 140 ? 3 : 0
-    if (s > 238) a.zones |= GP_ZONE.ramp
-  } else if (s < 388) a.line = s > 366 ? -3 : s > 318 ? 5 : 0
-  else if (s < 622) {
-    if (within(s, R.tunnel)) tight()
-    a.line = s > 430 && s < 596 ? -3 : 0
-    if (s >= 494 && s <= 520) {
-      // Cut the corner at second base.
-      a.leftShoulder = 4.5
-      a.zones |= GP_ZONE.shortcut
-    }
-  } else if (s < R.shore) {
-    if (within(s, [R.drain[0] - 6, R.drain[1]])) tight()
-    if (s >= 648) a.zones |= GP_ZONE.glide
-    if (within(s, [758, 772])) a.zones |= GP_ZONE.ramp
-    a.line = s < 700 ? 4 : 0
-  } else if (s < R.water[1]) {
+  } else if (s < R.creek[0]) tight()
+  else if (s < R.lawn[0]) {
     a.wall = 'cliff'
-    if (s < 850) a.zones |= GP_ZONE.glide
-    if (s >= R.water[0]) {
-      a.level = -1
-      a.surface = 'water'
-      a.zones |= GP_ZONE.water
-      a.line = -3
-    }
-    if (s >= 992) a.zones |= GP_ZONE.ramp
-  } else if (s < R.garden[1]) {
-    a.line = 5
-    if (s < 1022) a.zones |= GP_ZONE.ramp
-  } else if (s < R.patio) {
-    if (s < R.fence) a.zones |= GP_ZONE.ramp
-  }
+    a.line = s < 972 ? -3 : s < 1036 ? 4 : 0
+    if (within(s, [962, 970])) a.zones |= GP_ZONE.ramp
+  } else if (s < R.lawn[1]) {
+    a.wall = 'cliff'
+    a.line = s < 1098 ? 4 : s < 1150 ? -7 : 5
+    if (within(s, [1165, 1174])) a.zones |= GP_ZONE.ramp
+  } else if (s < R.drive[0]) {
+    if (s < R.board[1]) a.zones |= GP_ZONE.ramp
+  } else if (s < R.ramp[0]) a.line = -5
   return a
 }
 
@@ -296,499 +295,545 @@ function deck(
     lat0: lat[0],
     lat1: lat[1],
     rail,
-    rise: steps(s0, s1, 4).map((s) => [s, Math.max(0, top(s) - yAt(s))]),
+    rise: steps(s0, s1, 2).map((s) => [s, Math.max(0, top(s) - yAt(s))]),
   }
 }
 
+const slope = (a: number, b: number, v: number) =>
+  Math.min(1, Math.max(0, (v - a) / (b - a)))
+
+const ease = (a: number, b: number, v: number) => {
+  const t = slope(a, b, v)
+  return t * t * (3 - 2 * t)
+}
+
+/** The top of the coffee table, over the floor. */
+export const TABLE_TOP = 4.6
+
 const DECKS: GpDeck[] = [
-  // A terrace of front gardens beside the street.
+  // Up the books, over the coffee table and down the tray.
   deck(
-    ROSEMARY.gardens[0],
-    ROSEMARY.gardens[1],
-    [10.6, 20.4],
-    false,
+    R.books[0],
+    R.tray[1],
+    [-11.8, -0.6],
+    true,
     (s) =>
-      Math.min(0.35, (s - ROSEMARY.gardens[0]) * 0.05, (236 - s) * 0.05) +
-      yAt(s),
+      FLOOR +
+      TABLE_TOP *
+        Math.min(slope(R.books[0], R.books[1], s), 1 - slope(150, 166, s)),
   ),
-  // The batter's box: level while the road beside it slides away.
-  deck(ROSEMARY.box[0], ROSEMARY.box[1], [-13.4, -1.8], true, (s) =>
-    s < 608 ? 0 : 15.4,
-  ),
-  // The bike path beside the creek.
-  deck(ROSEMARY.path[0], ROSEMARY.path[1], [5.6, 15.4], false, (s) =>
-    s < 834 ? yAt(s) + (s - 826) * 0.05 : s > 1010 ? 1 : 1.2,
+  // A fallen branch above the current.
+  deck(R.branch[0], R.branch[1], [-13.2, -2.6], true, (s) =>
+    s < 966
+      ? yAt(s)
+      : 1.4 + 4.2 * ease(966, 992, s) - 1.6 * ease(1010, 1030, s),
   ),
 ]
 
 const BLOCKS: GpBlock[] = [
-  // Rosemary hedges between the street and the front gardens.
+  // A flower pot that fell over: round it to the left or to the right.
   {
-    s0: ROSEMARY.hedge[0],
-    s1: ROSEMARY.hedge[1],
-    lat0: 8.4,
-    lat1: 10.6,
-    look: 'hedge',
-  },
-  // The storm drain has two barrels.
-  {
-    s0: ROSEMARY.pier[0],
-    s1: ROSEMARY.pier[1],
-    lat0: -1,
-    lat1: 1,
-    top: 11,
-    look: 'pier',
-  },
-  // The old bridge over the creek stands on one leg.
-  {
-    s0: ROSEMARY.bridge[0],
-    s1: ROSEMARY.bridge[1],
-    lat0: -4.4,
-    lat1: -2.4,
-    top: 1,
-    look: 'arch',
+    s0: R.pot[0],
+    s1: R.pot[1],
+    lat0: -5,
+    lat1: -0.8,
+    top: 30,
+    look: 'pot',
   },
 ]
 
 function boxes(): GpBoxRow[] {
   return [
-    { id: 0, s: 90, lanes: [-6, -2, 2, 6] },
-    { id: 1, s: 240, lanes: [-6, -2, 2, 6] },
-    { id: 2, s: 384, lanes: [-5.4, -1.8, 1.8, 5.4] },
-    { id: 3, s: 548, lanes: [-6, -2, 2, 6] },
-    { id: 4, s: 730, lanes: [-4, 0, 4], y: 21 },
-    { id: 5, s: 748, lanes: [-9, -3, 3, 9] },
-    { id: 6, s: 908, lanes: [2, -1.6, -5.2, -8.8], y: -3 },
-    { id: 7, s: 908, lanes: [7.4, 10.4, 13.4], y: 1.2 },
-    { id: 8, s: 1030, lanes: [-5.4, -1.8, 1.8, 5.4] },
-    { id: 9, s: 1184, lanes: [-6, -2, 2, 6] },
+    { id: 0, s: 50, lanes: [-7, -2.4, 2.4, 7] },
+    { id: 1, s: 206, lanes: [-4.6, 0, 4.6] },
+    { id: 2, s: 352, lanes: [-6, -2, 2, 6] },
+    { id: 3, s: 490, lanes: [-9, -3, 3, 9] },
+    { id: 4, s: 790, lanes: [-6, -2, 2, 6] },
+    { id: 5, s: 874, lanes: [-18, -12, -6, 0, 6, 12, 18] },
+    { id: 6, s: 1042, lanes: [-7, -2.4, 2.4, 7] },
+    { id: 7, s: 1154, lanes: [-6, -2, 2, 6] },
+    { id: 8, s: 1292, lanes: [-6, -2, 2, 6] },
   ]
 }
 
 function coinList() {
   const { coins, row } = coinRows()
-  row(4, 30, 6, () => 0)
-  row(4, 106, 7, () => 7)
-  row(5, 262, 14, (i) => (i % 2 ? 4 : -4))
-  row(4, 454, 7, () => -4)
-  row(4, 580, 6, () => -6)
-  row(4, 654, 9, () => 5.5)
-  row(4, 778, 8, () => 0)
+  row(4, 62, 7, () => 4)
+  row(4, 128, 6, () => 6.4)
   row(
-    6,
-    866,
-    8,
-    (i) => -3 + Math.sin(i * 0.9) * 3,
-    (i) => -3 - i * 0.2,
+    3,
+    124,
+    5,
+    () => -6,
+    () => FLOOR + TABLE_TOP + 0.8,
   )
-  row(
-    7,
-    962,
-    4.4,
-    () => -4.6,
-    () => -2.6,
-  )
-  row(6, 850, 9, () => 10.4)
-  row(5, 1048, 8, () => 4)
-  row(4, 1196, 7, () => 0)
+  row(4, 252, 6, () => 6)
+  row(4, 330, 6, (i) => 2 + i * 1.6)
+  row(4, 384, 6, (i) => (i % 2 ? 6 : -6))
+  row(5, 504, 8, () => 8)
+  row(5, 832, 8, (i) => (i - 2) * 9)
+  row(6, 898, 5, (i) => (i - 2.5) * 6)
+  row(5, 978, 9, () => 5)
+  row(4, 1062, 6, (i) => 6 - i)
+  row(4, 1120, 7, () => 8)
+  row(3, 1240, 6, () => 7.4)
+  row(3, 1240, 6, () => -7.4)
+  row(5, 1302, 6, () => -5)
+  row(4, 1424, 5, () => 0)
   return coins
 }
 
 const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'arm' },
-  { s: 300, kind: 'split' },
-  { s: 600, kind: 'split' },
-  { s: 960, kind: 'split' },
+  { s: 370, kind: 'split' },
+  { s: 784, kind: 'split' },
+  { s: 1060, kind: 'split' },
   { s: 0, kind: 'lap' },
 ]
 
-/** Height above the creek bed of something that stands on the bike path. */
-const onPath = (s: number) => 1.2 - yAt(s)
-
-const HOUSE_LIFE: GpHazardPlan[] = [
+const ROOM_LIFE: GpHazardPlan[] = [
+  {
+    kind: 'cross',
+    look: 'train',
+    ouch: 'Choo-choosed!',
+    s: R.tracks,
+    len: 13,
+    r: 1.6,
+    tall: 4,
+    speed: 9,
+    every: 9.5,
+    warn: 2,
+    delay: 4,
+  },
+  {
+    kind: 'spring',
+    look: 'cushion',
+    cheer: 'Sofa jump!',
+    s: 72,
+    lat: -7.6,
+    r: 2.7,
+    power: 9,
+  },
   // The cat is up the tree again, so down come the ornaments.
   {
     kind: 'drop',
     look: 'ornament',
     ouch: 'Jingled!',
-    s: 10,
-    s1: 40,
-    lanes: [5, -1, 2],
-    r: 1.1,
-    up: 9,
-    bounce: 1.4,
+    s: 80,
+    s1: 104,
+    lanes: [6, -1, 3],
+    r: 1.5,
+    up: 14,
+    bounce: 1.8,
     every: 6,
     lap0: 2,
   },
-  {
-    kind: 'cross',
-    look: 'train',
-    ouch: 'Choo-choosed!',
-    s: 32,
-    len: 9,
-    speed: 8,
-    every: 9,
-    lap0: 2,
-  },
+  // Under the table it is dark, and something wound up lives there.
   {
     kind: 'patrol',
-    look: 'vacuum',
-    ouch: 'Vacuumed!',
-    s: 47,
-    wide: 9,
-    every: 6,
-    r: 1.3,
-    tall: 0.8,
-    fx: 'launch',
-    power: 6,
+    look: 'windup',
+    ouch: 'Wound up!',
+    s: 142,
+    lat: 5.4,
+    wide: 7,
+    every: 4.4,
+    r: 1.2,
+    tall: 2.4,
   },
+  // Good dog. Snores.
   {
-    kind: 'spring',
-    look: 'sofa',
-    cheer: 'Sofa jump!',
-    s: 1232,
-    lat: -8,
-    r: 2.7,
-    power: 9,
+    kind: 'wind',
+    look: 'snore',
+    ouch: 'Snored at!',
+    s: 168,
+    s1: 190,
+    lat: 0,
+    wide: 20,
+    across: -5,
+    run: 1.8,
+    every: 4.2,
   },
 ]
 
 const STREET_LIFE: GpHazardPlan[] = [
-  // Saturday morning is for watering the lawn.
-  {
-    kind: 'wind',
-    look: 'sprinkler',
-    ouch: 'Sprinkled!',
-    s: 100,
-    s1: 134,
-    lat: 12,
-    wide: 10,
-    across: -5,
-    run: 2,
-    every: 4.4,
-    lap1: 1,
-  },
   {
     kind: 'patrol',
-    look: 'dog',
-    ouch: 'Good boy!',
-    s: 184,
-    lat: -1,
-    wide: 11,
-    every: 5,
-    r: 1,
+    look: 'tubeman',
+    ouch: 'Flapped!',
+    s: 276,
+    lat: -5,
+    wide: 7,
+    every: 3.4,
+    r: 1.1,
+    tall: 6,
+    fx: 'slow',
   },
-  // Garbage day, on a hill.
+  // Garbage day never waits for the race.
+  {
+    kind: 'escort',
+    look: 'garbage',
+    ouch: 'Trash talked!',
+    s: 254,
+    s1: 374,
+    lat: -6,
+    speed: 13,
+    r: 1.7,
+    len: 9,
+    tall: 4.4,
+    draft: 4,
+    power: 1.18,
+    every: 16,
+    warn: 1.5,
+  },
+  {
+    kind: 'wind',
+    look: 'hose',
+    ouch: 'Hosed!',
+    s: 326,
+    s1: 354,
+    lat: 8,
+    wide: 12,
+    across: -6,
+    run: 2.2,
+    every: 5,
+  },
   {
     kind: 'roll',
     look: 'bin',
-    ouch: 'Trash talked!',
-    s: 236,
-    s1: 176,
-    lanes: [-6, -2, 3],
-    speed: 10,
+    ouch: 'Binned!',
+    s: 308,
+    s1: 254,
+    lanes: [5, 1, 7],
+    speed: 9,
     r: 1.1,
     bounce: 0.8,
-    every: 9.4,
-    warn: 1.2,
+    every: 10,
     lap0: 2,
   },
-  // Trampolines in the front gardens.
-  ...[176, 195, 214].map((s): GpHazardPlan => ({
-    kind: 'spring',
-    look: 'trampoline',
-    cheer: 'Boing!',
-    s,
-    lat: 15,
-    r: 2.3,
-    power: 9,
-  })),
 ]
 
-const FIELD_LIFE: GpHazardPlan[] = [
-  // Dribble round the cones.
-  ...[-5, 1, 7, -5, 1].map((lat, i): GpHazardPlan => ({
-    kind: 'patrol',
-    look: 'cone',
-    ouch: 'Coned!',
-    s: 268 + i * 12,
-    lat,
-    wide: 0,
-    // They tip over instead of standing in the way.
-    fx: 'slow',
-    r: 1.2,
-    tall: 3,
-  })),
-  ...[0, 7, 3.5].map((delay, i): GpHazardPlan => ({
-    kind: 'roll',
-    look: 'soccer',
-    ouch: 'Header!',
-    s: 350,
-    s1: 258,
-    lanes: [
-      [-8, 0, 7],
-      [6, -4, 9],
-      [0, 8, -9],
-    ][i],
-    weave: i === 1 ? 4 : 0,
-    speed: 10,
-    r: [2.4, 2, 2.8][i],
-    bounce: [5, 0, 6][i],
-    every: 14,
-    delay,
-    lap0: i === 2 ? 2 : 1,
-  })),
+const HOOP: GpHazardPlan = {
+  kind: 'spring',
+  look: 'hoop',
+  cheer: 'Slam dunk!',
+  s: R.hoop,
+  lat: -2,
+  r: 2.2,
+  up: 1.1,
+  tall: 1.6,
+  power: 5,
+}
+
+const MATCH_LIFE: GpHazardPlan[] = [
+  // The mascot thinks that everybody came for him.
   {
     kind: 'patrol',
-    look: 'keeper',
-    ouch: 'Saved!',
-    s: 353,
-    wide: 8,
-    every: 4,
-    r: 1.7,
-    tall: 6,
+    look: 'mascot',
+    ouch: 'Hugged!',
+    s: 430,
+    wide: 22,
+    every: 9,
+    r: 1.2,
+    tall: 3,
   },
 ]
 
 const DIAMOND_LIFE: GpHazardPlan[] = [
-  ...[0, 4.2].map((delay, i): GpHazardPlan => ({
+  ...[0, 3.6].map((delay, i): GpHazardPlan => ({
     kind: 'roll',
     look: 'baseball',
     ouch: 'Steee-rike!',
-    s: ROSEMARY.machine - 4,
-    s1: 430,
-    lanes: i ? [5, -5, 0] : [-5, 0, 5],
-    speed: 14,
+    s: R.machine,
+    s1: 502,
+    lanes: i ? [-8, 3, -2] : [-5, 7, 0],
+    speed: 16,
     r: 1.2,
-    bounce: 1.3 + i,
-    every: 8.4,
+    bounce: 1.4 + i,
+    every: 7.2,
     warn: 1.2,
     delay,
     lap0: 1 + i,
   })),
-  // Ketchup leads. Mustard says it was a false start.
-  {
-    kind: 'escort',
-    look: 'sauces',
-    ouch: 'Relished!',
-    s: 526,
-    s1: 600,
-    // Along the outside, clear of the way that most take.
-    lat: 6.6,
-    speed: 14,
-    r: 0.9,
-    len: 5,
-    tall: 2.4,
-    draft: 3,
-    power: 1.14,
-    every: 9,
-    warn: 1.2,
-  },
   // Somebody always says that they have got it.
   {
     kind: 'drop',
     look: 'popfly',
     ouch: 'Fly ball!',
-    s: 528,
-    s1: 542,
-    lanes: [-4, 3, -1],
-    r: 1.2,
-    up: 18,
+    s: 524,
+    s1: 544,
+    lanes: [-6, 4, -1],
+    r: 1.4,
+    up: 20,
     bounce: 1.6,
     every: 5,
+    lap0: 2,
   },
   {
     kind: 'cross',
     look: 'slider',
     ouch: 'Safe!',
-    s: 567,
+    s: 556,
     len: 4,
-    r: 0.9,
+    r: 1,
     speed: 11,
     every: 7,
-    lap0: 2,
   },
-  // The giant bat. It is always there, so nobody in its lane stays down.
+  // Rain delay. The tarpaulin is as slippery as it looks.
   {
-    kind: 'spring',
-    look: 'bat',
-    cheer: 'Home run!',
-    s: ROSEMARY.bat,
-    lat: -7.6,
-    r: 6.6,
-    power: 24,
+    kind: 'zone',
+    look: 'tarp',
+    s: 574,
+    s1: 588,
+    lat: 0,
+    wide: 24,
+    grip: 0.35,
+    pace: 1.06,
   },
 ]
 
-const HOMERUN_LIFE: GpHazardPlan[] = [
-  // Every ball that this neighborhood ever lost is down the drain.
-  ...[0, 5.5].map((delay, i): GpHazardPlan => ({
-    kind: 'roll',
-    look: 'lostball',
-    ouch: 'Tennis, anyone?',
-    s: 654,
-    s1: 742,
-    lanes: i ? [6, -6] : [-6, 6],
-    speed: 13,
-    r: 1.5,
-    bounce: 2,
-    every: 11,
-    delay,
-  })),
+const DRAIN_LIFE: GpHazardPlan[] = [
   {
-    kind: 'swoop',
-    look: 'bats',
-    ouch: 'Bat attack!',
-    s: 690,
-    lat: 5,
-    wide: 22,
-    every: 6,
-    lap0: 2,
+    kind: 'patrol',
+    look: 'spider',
+    ouch: 'Webbed!',
+    s: 848,
+    lat: 0,
+    wide: 12,
+    every: 5,
+    r: 1.7,
+    tall: 2.6,
+    fx: 'slow',
   },
   {
-    kind: 'swoop',
-    look: 'gull',
-    ouch: 'Mine!',
-    s: 742,
-    y: 20.6,
-    lat: 2,
-    wide: 34,
-    r: 1.6,
-    run: 2.2,
-    every: 5,
+    kind: 'patrol',
+    look: 'rubberduck',
+    ouch: 'Quack!',
+    s: 890,
+    lat: 0,
+    wide: 16,
+    every: 7,
+    r: 2,
+    tall: 3.6,
   },
 ]
 
 const CREEK_LIFE: GpHazardPlan[] = [
-  // Mother duck, five ducklings and right of way.
+  // The current swings from bank to bank and carries everybody along.
+  ...[
+    [944, 964, 2],
+    [964, 984, 1.6],
+    [984, 1004, -1.4],
+    [1004, 1026, 1.8],
+    [1026, 1048, -2],
+  ].map(([s, s1, across]): GpHazardPlan => ({
+    kind: 'wind',
+    look: 'rapids',
+    s,
+    s1,
+    lat: 0,
+    wide: 28,
+    across,
+    along: 3.4,
+    tall: 2,
+  })),
+  // Mother duck, her ducklings, and right of way.
   {
-    kind: 'swim',
+    kind: 'cross',
     look: 'ducks',
     ouch: 'Quacked!',
-    s: 884,
-    y: -0.3,
-    lat: -3.4,
-    wide: 22,
-    len: 7,
-    r: 1,
-    run: 5,
-    every: 7,
+    s: 954,
+    len: 10,
+    r: 2,
+    tall: 4,
+    speed: 11,
+    every: 9,
+    side: 0,
   },
-  {
-    kind: 'swim',
-    look: 'turtle',
-    ouch: 'Turtled!',
-    s: 918,
-    y: -3.4,
-    lat: -3.4,
-    wide: 18,
-    len: 3,
-    r: 1.4,
-    run: 5,
-    every: 8,
-    delay: 3,
-  },
-  {
-    kind: 'patrol',
-    look: 'crawdad',
-    ouch: 'Pinched!',
-    s: 972,
-    lat: -3.6,
-    wide: 9,
-    every: 5,
-    r: 1.6,
-    tall: 2.6,
-  },
-  {
-    kind: 'patrol',
-    look: 'frog',
-    ouch: 'Ribbit!',
-    s: 940,
-    lat: 10.4,
-    wide: 6,
-    every: 4,
-    r: 1.2,
-    tall: 1.8,
-    up: onPath(940),
-  },
-  {
+  ...[
+    [984, 3],
+    [998, 8.6],
+    [1012, 3.4],
+  ].map(([s, lat]): GpHazardPlan => ({
     kind: 'spring',
-    look: 'plank',
-    cheer: 'Sproing!',
-    s: 980,
-    lat: 10.4,
-    r: 2.6,
-    power: 9,
-    up: onPath(980),
+    look: 'lilypad',
+    cheer: 'Boing!',
+    s,
+    lat,
+    r: 2.3,
+    power: 8,
+  })),
+  {
+    kind: 'cross',
+    look: 'tongue',
+    ouch: 'Ribbit!',
+    s: 1036,
+    len: 7,
+    r: 0.9,
+    tall: 2,
+    up: 0.4,
+    side: 1,
+    speed: 16,
+    every: 5.5,
+    warn: 1.6,
+  },
+  {
+    kind: 'swoop',
+    look: 'dragonfly',
+    ouch: 'Buzzed!',
+    s: 1020,
+    lat: 0,
+    wide: 40,
+    r: 1.6,
+    run: 2,
+    every: 6,
+    fx: 'slow',
+    lap0: 2,
   },
 ]
 
-const HOME_LIFE: GpHazardPlan[] = [
+const LAWN_LIFE: GpHazardPlan[] = [
+  // One behind the other. The last one carries the grape.
   {
-    kind: 'spinner',
-    look: 'scarecrow',
-    ouch: 'Hay there!',
-    s: 1056,
-    len: 5,
-    every: 3.6,
-    up: 1,
+    kind: 'cross',
+    look: 'ants',
+    ouch: 'Excuse us!',
+    s: 1082,
+    len: 9,
+    r: 0.9,
+    tall: 1.6,
+    speed: 7,
+    every: 10,
   },
   {
-    kind: 'roll',
-    look: 'pumpkin',
-    ouch: 'Squashed!',
-    s: 1106,
-    s1: 1034,
-    lanes: [-5, 5, 0],
-    speed: 10,
-    r: 1.5,
-    bounce: 1,
-    every: 11.6,
-    lap0: 2,
+    kind: 'patrol',
+    look: 'snail',
+    ouch: 'Slowed!',
+    s: 1160,
+    lat: 6,
+    wide: 3,
+    every: 24,
+    r: 1.9,
+    tall: 4,
+  },
+  ...[
+    [1100, -6],
+    [1156, -6],
+  ].map(([s, lat]): GpHazardPlan => ({
+    kind: 'spring',
+    look: 'ladybird',
+    cheer: 'Lady luck!',
+    s,
+    lat,
+    r: 2.1,
+    power: 8.5,
+  })),
+  // The sprinkler is a storm down here.
+  {
+    kind: 'drop',
+    look: 'droplet',
+    ouch: 'Splooshed!',
+    s: 1186,
+    s1: 1206,
+    lanes: [-5, 4, 0, -8, 8],
+    r: 1.7,
+    up: 26,
+    every: 3.4,
+    run: 1.3,
+    fx: 'slow',
+  },
+  {
+    kind: 'wind',
+    look: 'sprinkler',
+    s: 1180,
+    s1: 1210,
+    lat: 0,
+    wide: 24,
+    across: 4.5,
+    run: 2.4,
+    every: 6.8,
+  },
+  {
+    kind: 'wind',
+    look: 'mower',
+    ouch: 'Mown over!',
+    s: 1142,
+    s1: 1176,
+    lat: 0,
+    wide: 24,
+    across: -6,
+    run: 3,
+    every: 7,
+    lap0: 3,
+  },
+]
+
+const YARD_LIFE: GpHazardPlan[] = [
+  {
+    kind: 'zone',
+    look: 'pool',
+    s: 1237,
+    s1: 1258,
+    lat: 0,
+    wide: 22,
+    pace: 0.72,
+  },
+  {
+    kind: 'patrol',
+    look: 'flamingo',
+    ouch: 'Pinked!',
+    s: 1248,
+    wide: 13,
+    every: 6,
+    r: 1.4,
+    tall: 1.2,
   },
   {
     kind: 'cross',
     look: 'roadrunner',
     ouch: 'Outrun!',
-    s: 1086,
-    len: 2.6,
+    s: 1282,
+    len: 3,
     r: 0.9,
     speed: 13,
-    every: 5.4,
-  },
-  {
-    kind: 'zone',
-    look: 'pool',
-    s: ROSEMARY.pool[0],
-    s1: ROSEMARY.pool[1],
-    lat: -1.5,
-    wide: 12,
-    pace: 0.86,
+    every: 6,
   },
   {
     kind: 'roll',
     look: 'beachball',
     ouch: 'Bonk!',
-    s: 1196,
-    s1: 1136,
+    s: 1356,
+    s1: 1284,
     lat: 0,
-    wide: 14,
-    speed: 8,
+    wide: 13,
+    speed: 9,
     r: 1.9,
     bounce: 4,
-    every: 12,
+    every: 14,
+    lap0: 2,
   },
 ]
 
 const HAZARDS: GpHazardPlan[] = [
-  ...HOUSE_LIFE,
+  ...ROOM_LIFE,
   ...STREET_LIFE,
-  ...FIELD_LIFE,
+  HOOP,
+  ...MATCH_LIFE,
   ...DIAMOND_LIFE,
-  ...HOMERUN_LIFE,
+  ...DRAIN_LIFE,
   ...CREEK_LIFE,
-  ...HOME_LIFE,
+  ...LAWN_LIFE,
+  ...YARD_LIFE,
 ]
+
+/** The stream bed: edges that bring everybody back to the water. */
+const BED: [number, number][] = [
+  [946, 0],
+  [960, 1.4],
+  [1040, 1.4],
+  [1054, 0],
+]
+
+const PEN = { s0: 384, s1: 490 }
 
 export const rosemaryCourse = buildPlan({
   key: 'rosemary',
@@ -797,62 +842,94 @@ export const rosemaryCourse = buildPlan({
   legs: LEGS,
   y: ROAD_Y,
   soft: ROAD_SOFT,
-  left: LEFT_W,
-  right: RIGHT_W,
+  left: WIDE,
+  right: WIDE,
   attr: attrAt,
-  flat: (s) => s < 90 || (s > 150 && s < 366) || (s > 592 && s < 1034),
+  flat: (s) =>
+    s < 240 ||
+    within(s, [300, 320]) ||
+    within(s, [372, 504]) ||
+    within(s, [580, 1058]) ||
+    within(s, [1116, 1150]) ||
+    s > 1160,
   fittings: {
+    rides: [
+      {
+        kind: 'cannon',
+        s0: R.shot[0],
+        s1: R.shot[1],
+        seconds: 3.4,
+        up: 30,
+        hold: 0.45,
+        pace: 'hit',
+        style: 'tumble',
+        look: 'bat',
+        rings: [
+          [0.24, 0],
+          [0.38, -4],
+          [0.52, 0],
+          [0.66, 4],
+          [0.8, 0],
+        ],
+      },
+      { kind: 'mag', s0: R.pipe[0], s1: R.pipe[1], pipe: 7.4, look: 'drain' },
+      {
+        kind: 'trough',
+        s0: 946,
+        s1: 1054,
+        left: BED,
+        right: BED,
+        flat: 6,
+      },
+    ],
+    small: [
+      { s0: R.drain[0], s1: R.drain[1] },
+      { s0: R.toys[0], s1: R.toys[1] },
+    ],
+    balls: looseBalls([
+      { s: 404, lateral: 0, r: 2, ...PEN },
+      { s: 408, lateral: -8, r: 1.6, ...PEN },
+      { s: 408, lateral: 8, r: 1.6, ...PEN },
+      { s: 414, lateral: -14, r: 1.3, ...PEN },
+      { s: 414, lateral: 14, r: 1.3, ...PEN },
+      { s: 418, lateral: 3, r: 1.3, lap0: 2, ...PEN },
+      { s: 410, lateral: -3.6, r: 2.6, lap0: 3, ...PEN },
+    ]),
+    goals: goalsOf([
+      { s: R.goals, lateral: 0, wide: 10, tall: 5, keeper: 'keeper' },
+      { s: R.goals + 6, lateral: -13, wide: 8, tall: 4.4, coins: 5 },
+      { s: R.goals + 6, lateral: 13, wide: 7, tall: 4.4, boost: 2.4 },
+    ]),
     ramps: [
-      { s: 54, length: 8, vy: 5 },
-      { s: 239, length: 7, vy: 6.4 },
-      { s: 758, length: 9, vy: 7.6 },
-      { s: 1000, length: 14, vy: 5, lat0: -14, lat1: 5.6 },
-      { s: 1116, length: 8, vy: 8.4 },
+      // Over the mugs on the coffee table.
+      { s: 133, length: 6, vy: 8.5, lat0: -11.8, lat1: -0.6 },
+      { s: 305, length: 8, vy: 8 },
+      { s: 962, length: 7, vy: 4, lat0: -2.6, lat1: 13 },
+      { s: 1165, length: 8, vy: 7.6 },
+      // The diving board, and the two low ways beside it.
+      { s: 1225, length: 9, vy: 11.5, lat0: -3.2, lat1: 3.2 },
+      { s: 1225, length: 9, vy: 5.5, lat0: -11, lat1: -3.2 },
+      { s: 1225, length: 9, vy: 5.5, lat0: 3.2, lat1: 11 },
+      { s: 1365, length: 7, vy: 4 },
     ],
-    glide: [{ s: 647, vy: 9, lat0: -14, lat1: -1.4 }],
+    glide: [],
     updrafts: [],
-    rings: [
-      ring(676, -5, 25),
-      ring(708, 0, 24),
-      ring(744, 4, 20.5),
-      ring(780, 0, 16),
-      ring(812, -6, 9.6),
-      ring(838, -5, 4.4),
-    ],
+    rings: [],
     pads: [
-      pad(364, 0, 3),
-      pad(660, 5, 3),
-      pad(690, 5, 3),
-      pad(716, 5, 3),
-      pad(746, 0, 4),
+      pad(186, 0),
+      pad(R.first, 8),
+      pad(R.second, 8),
+      pad(R.third, 7),
+      pad(1106, -7),
+      pad(1220, 0),
+      pad(1334, 0, 2.6),
     ],
-    water: [
-      { s0: ROSEMARY.water[0], s1: ROSEMARY.water[1], yMin: -6.6, yMax: 0 },
-    ],
+    water: [],
     falls: [],
     decks: DECKS,
     blocks: BLOCKS,
-    currents: [
-      { s0: 862, s1: 896, lateral: -3, y: -3, radius: 3.2 },
-      { s0: 926, s1: 956, lateral: -8, y: -3.2, radius: 3.2 },
-      { s0: 926, s1: 956, lateral: 1.6, y: -3.2, radius: 3.2 },
-      // The last one leads past the treasure.
-      { s0: 964, s1: 992, lateral: -4.6, y: -2.6, radius: 3.4 },
-    ],
-    air: [
-      {
-        s0: 628,
-        s1: 872,
-        ceil: [
-          [628, 30],
-          [740, 30],
-          [800, 18],
-          [830, 8],
-          [850, 4],
-          [872, 3],
-        ],
-      },
-    ],
+    currents: [],
+    air: [],
     sections: SECTIONS,
     boxes: boxes(),
     coins: coinList(),
@@ -860,13 +937,14 @@ export const rosemaryCourse = buildPlan({
     hazards: hazards(HAZARDS),
   },
   tour: [
-    { s: 4, back: 16, side: 6, up: 6 },
-    { s: 200, back: 24, side: -14, up: 12 },
-    { s: 340, back: 26, side: 16, up: 10 },
-    { s: 560, back: 24, side: -18, up: 12 },
-    { s: 700, back: 40, side: 14, up: 26 },
-    { s: 900, back: 20, side: 4, up: 9 },
-    { s: 1090, back: 26, side: 12, up: 9 },
-    { s: 1200, back: 26, side: -6, up: 7 },
+    { s: 20, back: 16, side: 6, up: 6 },
+    { s: 140, back: 26, side: 4, up: 12 },
+    { s: 338, back: 30, side: -10, up: 12 },
+    { s: 446, back: 40, side: 16, up: 14 },
+    { s: 592, back: 30, side: 14, up: 10 },
+    { s: 900, back: 20, side: 0, up: 4 },
+    { s: 1004, back: 26, side: 6, up: 9 },
+    { s: 1232, back: 30, side: 12, up: 10 },
+    { s: 1366, back: 30, side: 12, up: 9 },
   ],
 })
