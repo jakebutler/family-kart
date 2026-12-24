@@ -228,7 +228,7 @@ function attrAt(s: number): Attr {
     a.line = s > 940 ? -2.5 : 0
   } else if (s < 1060) {
     a.zones |= s < 990 ? GP_ZONE.ramp : 0
-    a.line = s < 1014 ? -2.5 : 0
+    a.line = s < 1014 ? -2.5 : -3.4
   }
   return a
 }
@@ -291,10 +291,11 @@ function boxes(): GpBoxRow[] {
     { id: 1, s: 216, lanes: [-6, -2, 2, 6] },
     { id: 2, s: 356, lanes: [-5.4, -1.8, 1.8, 5.4] },
     { id: 3, s: 466, lanes: [-4.6, -1.6, 1.6, 4.6] },
-    { id: 4, s: 772, lanes: [-9, -3, 3, 9], y: 16.5 },
-    { id: 5, s: 868, lanes: [-7, -2.4, 2.4, 7], y: -4 },
-    { id: 6, s: 1034, lanes: [-5.4, -1.8, 1.8, 5.4] },
-    { id: 7, s: 1132, lanes: [-6, -2, 2, 6] },
+    { id: 4, s: 560, lanes: [-6, -2, 2, 6] },
+    { id: 5, s: 772, lanes: [-9, -3, 3, 9], y: 16.5 },
+    { id: 6, s: 868, lanes: [-7, -2.4, 2.4, 7], y: -4 },
+    { id: 7, s: 1034, lanes: [-5.4, -1.8, 1.8, 5.4] },
+    { id: 8, s: 1132, lanes: [-6, -2, 2, 6] },
   ]
 }
 
@@ -302,7 +303,9 @@ function coinList() {
   const { coins, row } = coinRows()
   row(4, 22, 5, () => -2.5)
   row(3, 56, 7, () => 11.8)
+  // Round the depot: the short way inside, or out wide for a boost.
   row(5, 120, 7, () => 7)
+  row(5, 112, 7, () => -6.4)
   row(4, 256, 9, () => -6)
   row(4, 256, 9, () => 5.8)
   row(
@@ -313,7 +316,11 @@ function coinList() {
     (i) => [1.7, 2.3, 1.7][i],
   )
   row(4, 430, 20, (i) => (i % 2 ? 3 : -3))
+  // Up the climb: by the bears, then Bigfoot's own doorstep or the inside.
+  row(4, 528, 6, () => 5.4)
+  row(4, 528, 6, () => -5.4)
   row(4, 578, 8, () => 5)
+  row(4, 580, 6, () => -6)
   // High line through the gorge, then low line below the surface.
   row(
     5,
@@ -355,9 +362,9 @@ const CHECKPOINTS: GpCheckpoint[] = [
 const HAZARDS: Omit<GpHazardDef, 'id'>[] = [
   { kind: 'train', s: 66, periodTicks: 2400, a: 3, b: 4, c: 8 },
   { kind: 'ranger', s: 61, periodTicks: 2400, a: 12, b: -13.4, c: 0 },
-  { kind: 'pinecone', s: 190, periodTicks: 420, a: -4, b: 0, c: 10 },
-  { kind: 'pinecone', s: 204, periodTicks: 420, a: 3.4, b: 0.3, c: 10 },
-  { kind: 'pinecone', s: 214, periodTicks: 420, a: -0.6, b: 0.62, c: 10 },
+  { kind: 'pinecone', s: 184, periodTicks: 420, a: -4, b: 0, c: 10 },
+  { kind: 'pinecone', s: 206, periodTicks: 420, a: 3.4, b: 0.3, c: 10 },
+  { kind: 'pinecone', s: 226, periodTicks: 420, a: -0.6, b: 0.62, c: 10 },
   { kind: 'curtain', s: 232, periodTicks: 150, a: 2, b: 2.5, c: 1 },
   { kind: 'log', s: 316, periodTicks: 480, a: 0, b: 9, c: 0.75 },
   { kind: 'log', s: 326, periodTicks: 480, a: 1, b: 9, c: 0.75 },
@@ -378,7 +385,8 @@ const HAZARDS: Omit<GpHazardDef, 'id'>[] = [
   { kind: 'whirl', s: 890, periodTicks: 720, a: 6.5, b: 5.5, c: 0 },
   { kind: 'flume', s: 1020, periodTicks: 540, a: 0, b: 8, c: 1.1 },
   { kind: 'curtain', s: 1028, periodTicks: 1, a: 1, b: 0, c: 0 },
-  { kind: 'saw', s: 1048, periodTicks: 330, a: 5, b: 1.4, c: 0 },
+  // It guards the inside. Eight metres on the left are always free.
+  { kind: 'saw', s: 1048, periodTicks: 600, a: 2.2, b: 1.4, c: 3.8 },
   { kind: 'drone', s: 0, periodTicks: 1, a: 8, b: 0, c: 0 },
   // Out of the barn, home with everybody else, and over the depot's roof.
   {
@@ -461,6 +469,7 @@ export const fallsCourse = buildPlan({
       ring(924, -3, -3.4),
     ],
     pads: [
+      pad(154, -6),
       pad(276, -6, 2.4),
       pad(276, 5.6),
       pad(632, -4),

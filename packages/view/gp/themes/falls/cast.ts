@@ -199,11 +199,11 @@ export function* fixtures({ track, plot }: Stage): Steps<void> {
     if (h.kind === 'saw')
       plot.both(h.s, (b) => {
         b.place(q.x, q.y, q.z, q.yaw)
-        b.box('#1d2333', 0, 0.03, 0, h.a * 2 + 1.2, 0.05, 0.5)
+        b.box('#1d2333', h.c, 0.03, 0, h.a * 2 + 1.2, 0.05, 0.5)
         for (let i = 0; i < 7; i++)
           b.box(
             '#ffc531',
-            (i - 3) * ((h.a * 2) / 6),
+            h.c + (i - 3) * ((h.a * 2) / 6),
             0.035,
             0.7,
             0.8,
