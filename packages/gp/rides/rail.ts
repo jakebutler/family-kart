@@ -8,13 +8,15 @@ import {
   DT,
   HZ,
   pushEvent,
+  spinTicksFor,
+  startSpin,
   startTrick,
   takeRings,
   vmaxOf,
   wrapPi,
 } from '../physics'
-import { hitAt, onLap } from '../track'
-import type { GpHit, GpKart, GpState, GpTrack } from '../types'
+import { hitAt, onLap, sampleAt } from '../track'
+import type { GpHit, GpKart, GpSample, GpState, GpTrack } from '../types'
 import type { RideCtx, RideRule } from './index'
 import type { GpLine, GpRail, GpSnag } from './types'
 
@@ -33,6 +35,10 @@ const LEAST = 11
 /** What a thing in the way leaves of the speed, and a gap that is not hopped. */
 const SNAG_KEEP = 0.7
 const GAP_KEEP = 0.86
+/** Ticks before a driver can be knocked over to another cable again. */
+const KNOCK = 40
+/** What a knock leaves of the speed where there is no other cable. */
+const KNOCK_KEEP = 0.86
 /** Added to the speed in a `clank` that ends a leap: harder than any other. */
 const SLAM = 20
 
@@ -189,7 +195,13 @@ export function nextLine(
 }
 
 /** Starts a hop from wherever the kart is now to another line. */
-function hopTo(ctx: Ctx, line: number, s: number, lat: number, up: number) {
+function hopTo(
+  ctx: Pick<Ctx, 'k' | 'ride'>,
+  line: number,
+  s: number,
+  lat: number,
+  up: number,
+) {
   const { k, ride } = ctx
   const to = lineAt(ride.lines[line], s, B)
   k.rideN = line
@@ -397,7 +409,101 @@ function ride(ctx: Ctx): boolean {
   return true
 }
 
+const spot = {} as GpSample
+
+/** Throws a kart over to the next cable on one side, if there is one. */
+function shove(
+  track: GpTrack,
+  gp: GpState,
+  k: GpKart,
+  ride: GpRail,
+  side: number,
+  tick: number,
+) {
+  const s = k.wrapS
+  const p = sampleAt(track, s, spot)
+  const level = Math.hypot(p.tx, p.tz) || 1
+  const v = Math.max(LEAST, (k.vx * p.tx + k.vz * p.tz) / level)
+  const land = s + v * HOP
+  const to = nextLine(ride, n0(k.rideN), side, land, gp.leaderLap)
+  if (to < 0 || !whole(ride.lines[to], land - 1, land + 3)) return false
+  const lat = -((k.x - p.x) * p.nx + (k.z - p.z) * p.nz)
+  hopTo({ k, ride }, to, s, lat, k.y - (p.y - lat * p.ny))
+  pushEvent(gp, tick, 'swap', k.seat, side, to)
+  return true
+}
+
+/** Slides two karts on one cable apart along it, by 5 cm a tick each. */
+function part(track: GpTrack, k: GpKart, o: GpKart) {
+  const p = sampleAt(track, o.wrapS, spot)
+  const by = 0.05 / (Math.hypot(p.tx, p.tz) || 1)
+  k.x -= p.tx * by
+  k.z -= p.tz * by
+  o.x += p.tx * by
+  o.z += p.tz * by
+}
+
+/** It was knocked over a moment ago and is left in peace. */
+const rested = (k: GpKart, tick: number) =>
+  k.kickedAt !== undefined && tick - k.kickedAt < KNOCK
+
+const calm = (k: GpKart, tick: number) =>
+  k.mode === 'rail' &&
+  k.invulnTicks <= 0 &&
+  k.starTicks <= 0 &&
+  !rested(k, tick)
+
+/** Two karts on the same cable: one of them has to go. Nobody falls. */
+function meet(
+  track: GpTrack,
+  gp: GpState,
+  a: GpKart,
+  b: GpKart,
+  tick: number,
+): boolean {
+  if (a.ride !== b.ride) return false
+  const ride = track.rides![a.ride!] as GpRail
+  for (const [k, o] of [
+    [a, b],
+    [b, a],
+  ])
+    if (k.starTicks > 0 && o.starTicks <= 0)
+      startSpin(gp, o, spinTicksFor(gp), tick)
+  if (a.rideN !== b.rideN) return true
+  const [ua, ub] = [n0(a.rideU), n0(b.rideU)]
+  if (ua < 1 || ub < 1) {
+    // Whoever hops onto a taken cable knocks its owner on to the next.
+    const [k, o] = ua < ub ? [a, b] : [b, a]
+    if (!calm(o, tick)) return true
+    const side = n0(k.rideLat) > 0 ? -1 : 1
+    if (!shove(track, gp, o, ride, side, tick)) {
+      o.vx *= KNOCK_KEEP
+      o.vz *= KNOCK_KEEP
+    }
+    o.kickedBy = k.seat
+    o.kickedAt = tick
+    pushEvent(gp, tick, 'bump', k.seat, o.seat)
+    return true
+  }
+  // One runs into the other from behind, or both came down in one place.
+  const [k, o] = b.wrapS > a.wrapS ? [a, b] : [b, a]
+  part(track, k, o)
+  const speed = (q: GpKart) => Math.hypot(q.vx, q.vz)
+  const held = speed(k) - speed(o) > 0.3 || o.wrapS - k.wrapS < 1
+  if (!held || rested(k, tick) || rested(o, tick)) return true
+  const knocked = calm(o, tick) ? o : calm(k, tick) ? k : null
+  if (!knocked) return true
+  const sides = k.seat % 2 ? [1, -1] : [-1, 1]
+  if (!sides.some((side) => shove(track, gp, knocked, ride, side, tick)))
+    return true
+  knocked.kickedBy = knocked === o ? k.seat : o.seat
+  knocked.kickedAt = tick
+  pushEvent(gp, tick, 'bump', k.seat, o.seat)
+  return true
+}
+
 export const RAIL: RideRule<'rail'> = {
+  meet,
   board({ gp, k, ride, hit }) {
     if (k.mode === 'rescue' || k.mode === 'glide' || k.mode === 'swim')
       return false
@@ -464,7 +570,7 @@ export const RAIL: RideRule<'rail'> = {
     if (ride.board === 'air')
       return aside(race.seed, track, k, ride, hit.lateral, skill)
     const from = { ...hit, s: ride.s0 }
-    const i = pickLine(race.seed, track, gp, k, ride, from, skill)
+    const i = pickLine(race.seed, track, gp, k, ride, from, skill, true)
     return lineAt(ride.lines[i], ride.s0 + 1, A).lat
   },
   bot(race, { track, k, ride, hit, gp }, input, skill) {
@@ -473,7 +579,8 @@ export const RAIL: RideRule<'rail'> = {
     input.pitch = skill === 'easy' ? 0 : 1
     if (n0(k.rideU) < 1) return
     const at = n0(k.rideN)
-    const want = pickLine(race.seed, track, gp, k, ride, hit, skill)
+    const early = hit.s < touchdown(ride) + 4
+    const want = pickLine(race.seed, track, gp, k, ride, hit, skill, early)
     if (want === at) return
     const a = lineAt(ride.lines[at], hit.s + 7, A).lat
     const b = lineAt(ride.lines[want], hit.s + 7, B).lat
@@ -526,6 +633,8 @@ function pickLine(
   ride: GpRail,
   hit: GpHit,
   skill: string,
+  /** It has not come down on them yet. */
+  landing = false,
 ) {
   // From a leap a driver looks at the cables where it comes down.
   const s = ride.fly ? Math.max(hit.s, touchdown(ride)) : hit.s
@@ -534,12 +643,20 @@ function pickLine(
   const mine = k.rideN ?? nearest(ride, s + 1, hit.lateral, 0, lap)
   let best = mine
   let most = -Infinity
+  // Everybody sees the same coins. So that four drivers do not come down on one
+  // cable, each has another in mind, and another one every lap.
+  const live = ride.lines.filter((l) => onLap(l, lap) && lineAt(l, s + 1, A).on)
+  const turn = Math.floor(
+    gpSample(seed, 0, GpChannel.cpuRoute + 2900 + n0(k.lap)) * live.length,
+  )
+  const liked = landing ? live[(k.seat + turn) % live.length] : null
   for (let i = 0; i < ride.lines.length; i++) {
     const line = ride.lines[i]
     if (!onLap(line, lap)) continue
     if (i !== mine && !whole(line, s + 5, s + 10)) continue
     if (k.rideN === undefined && !lineAt(line, s + 1, A).on) continue
     let sum = i === mine ? 0.9 : 0
+    if (line === liked) sum += 5
     // A steady liking for one line keeps four drivers from doing the same.
     const taste = GpChannel.cpuRoute + 3100 + i * 7 + Math.floor(s / 40) * 131
     sum += gpSample(seed, k.seat, taste) * 1.6

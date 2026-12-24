@@ -74,6 +74,26 @@ for (const [line, s] of [
 ] as const)
   row(5, s, 6, () => [-5, 1.6, -1.6, 5][line])
 
+// Wide where it is ordinary road, narrow on the magnetic ones.
+const WIDTH: Plan['left'] = [
+  [0, 8.5],
+  [112, 8.5],
+  [130, 6],
+  [262, 6],
+  [280, 8.5],
+  [470, 8.5],
+  [488, 6],
+  [622, 6],
+  [640, 6],
+  [866, 6],
+  [884, 8.5],
+  [1084, 8.5],
+  [1102, 6],
+  [1424, 6],
+  [1442, 8.5],
+  [LAP - 1, 8.5],
+]
+
 const plan: Plan = {
   key: 'lab1',
   name: 'Lab 1',
@@ -103,8 +123,8 @@ const plan: Plan = {
     [LAP, 100],
   ],
   soft: [[0, 9]],
-  left: [[0, 6]],
-  right: [[0, 6]],
+  left: WIDTH,
+  right: WIDTH,
   attr: () => PLAIN,
   fittings: {
     ramps: [],
