@@ -554,6 +554,8 @@ function think(
   if (fork !== null) lat = fork
   const round = roundOf(track, s, k)
   if (round) lat = roam(race, track, k, round, skill)
+  else if (!k.flat && Math.min(here.leftW, here.rightW) > FIELD)
+    lat = graze(race, track, k, skill)
   lat = rideAim(race, track, k, hit, skill) ?? lat
   if (gp.balls && choice(race, k, 70) < (skill === 'easy' ? 0.45 : 0.8))
     lat = ballLane(track, gp, k, hit.lateral) ?? lat
@@ -700,6 +702,42 @@ function roam(
   let off = want - self
   if (Math.abs(off) > round / 2) off -= Math.sign(off) * round
   return self + Math.max(-11, Math.min(11, off))
+}
+
+/** A road broader than this on both sides is a field: it has no best line. */
+const FIELD = 18
+
+/**
+ * Over an open field each driver finds a way of its own: to coins, pads and
+ * boxes that lie about right, and else to a side that changes as it goes.
+ */
+function graze(race: Race, track: GpTrack, k: GpKart, skill: GpSkill) {
+  const self = hitOf(k.seat).lateral
+  const gp = race.gp as GpState
+  let best = skill === 'easy' ? 6 : 11
+  let lat: number | null = null
+  const near = (s: number, at: number, worth: number) => {
+    const ds = s - k.wrapS
+    if (ds < 7 || ds > 46) return
+    const off = Math.abs(at - self)
+    const cost = off + ds * 0.08 - worth
+    if (cost >= best || off > ds * 0.45) return
+    best = cost
+    lat = at
+  }
+  for (let c = 0; c < track.coins.length; c++)
+    if (!gp.coins[c].cool) near(track.coins[c].s, track.coins[c].lateral, 0)
+  for (const p of track.pads)
+    if (onLap(p, gp.leaderLap)) near(p.s, p.lateral, 3)
+  if (!k.item)
+    for (const row of track.boxes)
+      for (const lane of row.lanes) near(row.s, lane, 2)
+  if (lat !== null) return lat
+  const sm = sampleAt(track, k.wrapS)
+  const room = Math.min(sm.leftW, sm.rightW) - 4
+  const leg = Math.floor(k.wrapS / 60)
+  const want = (choice(race, k, 400 + leg) - 0.5) * 2 * room
+  return self + Math.max(-9, Math.min(9, want - self))
 }
 
 /** Which way round a long splitter, or null where there is none ahead. */

@@ -286,6 +286,8 @@ export function frameChase(
     const side = -((k.x - p.x) * p.nx + (k.z - p.z) * p.nz)
     for (const b of track.blocks) {
       if (hit.s < b.s0 - 1.5 || hit.s > b.s1 + 1.5) continue
+      // A trunk only flits past the lens. Going round it would jerk the view.
+      if (b.lat1 - b.lat0 < 1.6) continue
       if (b.top !== undefined && cy > b.top + 1) continue
       if (side < (b.lat0 + b.lat1) / 2) max = Math.min(max, b.lat0 - NEAR)
       else min = Math.max(min, b.lat1 + NEAR)

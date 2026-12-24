@@ -1,61 +1,104 @@
 import type { Keys } from '../../../../gp/courses/kit'
 import type { GpSample } from '../../../../gp/types'
 import { pick } from '../../course'
-import { reach } from '../../land'
-import { hash, KIND } from '../../mesh'
-import { puff } from '../../motes'
-import { MOTE, type MoteSpec } from '../../particles'
+import { KIND } from '../../mesh'
 import { RAILS } from '../../rails'
 import type { Look, Rail, Theme } from '../../theme'
 import { cast } from './cast'
 import { festive } from './festive'
-import { plant } from './flora'
-import { CREAM, FLUME, LIP, ORANGE, RAIL, RED, SLIDE, TIMBER } from './place'
-import { bales } from './hill'
-import { fieldAt, hills, keptFree, litHeaters } from './plan'
-import { build } from './props'
+import { fx } from './fx'
+import { crate } from './boxes'
+import { country, grove } from './grove'
+import { packingHouse } from './hall'
+import { hayBounce } from './hay'
+import {
+  CREAM,
+  FORK,
+  GAP,
+  GROVE,
+  ORANGE,
+  PLAZA,
+  RAILWAY,
+  RED,
+  RUN,
+  SHED,
+  STAVES,
+  WHITE,
+  YOLK,
+} from './place'
+import { onTable } from './play'
+import { flume, isPoured } from './run'
 import { sky } from './sky'
-import { front } from './water'
-import { row } from './works'
+import { squeezer } from './squeezer'
+import { street, walls } from './street'
 
-/** Watered lawns in town and along the canal. */
+/** Watered lawns in town and between the rows. */
 const GRASS = ['#7fae48', '#8ab550', '#76a644', '#93bb58']
-/** Dry grass everywhere else, with a little green left at the roadside. */
-const GOLD = ['#dcb65c', '#d2a950', '#e4c26c', '#cda048']
-const VERGE = ['#c9b355', '#b9b050', '#d3b85a', '#a9ab4c']
+/** Dry grass on the hill, with a little green left. */
+const GOLD = ['#d8b95c', '#cfae52', '#dfc268', '#c6a84e']
 const ROCK = ['#c2a27a', '#b5946c', '#cbae88']
 const TILTH = ['#a57a4a', '#986f42', '#b08552', '#8f683e']
 
-/** Height of the ground just outside the road, where it leaves road level. */
-const land = (near: number): Keys => [
-  [264, 1.85],
-  [286, 3.2],
-  [308, 5.4 + near],
-  [330, 7.2 + near],
-  [356, 9.2 + near],
-  [380, 11.9 + near],
-  [402, 14.6 + near],
-  [428, 17.6 + near],
-  [470, 22.4 + near],
-  [500, 24.6],
-  [LIP - 1, 25.2],
-  // Below the crate the hill falls away, and karts fly over it.
-  [LIP + 3, 19.4],
-  [560, 14.6],
-  [580, 9.6],
-  [600, 5],
-  [620, 3.2],
-  [640, 2.4],
-  [FLUME, 1.6],
-  [SLIDE, 1],
-  [922, 1],
-  [942, 1.05],
-  [1040, 1.25],
-  [1166, 1.05],
-  [RAIL - 4, 0.5],
-  [RAIL + 8, 0.4],
-  [RAIL + 14, 0.65],
+/**
+ * Height of the ground just outside the road, where it leaves road level. The
+ * packing house climbs a hill, the well of its bend is cut into it, and the
+ * rails run through a cutting south of the town.
+ */
+const SOUTH: Keys = [
+  [786, 1.4],
+  [800, 4],
+  [826, 3.2],
+  [860, 2.6],
+  [900, 2.05],
+  [1110, 2.25],
+  [1140, 2.65],
+  [1160, 3.6],
+  [1180, 4.2],
+  [1196, 4.6],
+  [1228, 4.2],
+  [1264, 4.2],
+  [1278, 8.8],
+  [1292, 10.05],
 ]
+const LEFT: Keys = [
+  [150, 12.7],
+  [166, 14.6],
+  [200, 19],
+  [212, 18],
+  [220, 17.5],
+  [310, 17.5],
+  [320, 30],
+  [332, 43],
+  [354, 47],
+  ...SOUTH,
+]
+const RIGHT: Keys = [
+  [150, 12.7],
+  [166, 15],
+  [200, 20.5],
+  [240, 29],
+  [280, 38],
+  [320, 46],
+  [354, 48],
+  ...SOUTH,
+]
+
+/** A flat valley with a hill north of the town and slopes to the east. */
+function hills(x: number, z: number, out: number) {
+  const n = -z
+  const dome = (e: number, m: number, w: number, d: number, h: number) =>
+    h * Math.exp(-(((x - e) / w) ** 2) - ((n - m) / d) ** 2)
+  return (
+    1.8 +
+    // The shelf that the town stands on.
+    dome(8, -10, 60, 95, 8.4) +
+    dome(80, 226, 92, 62, 34) +
+    dome(210, 90, 100, 190, 24) +
+    dome(250, 260, 130, 130, 40) +
+    Math.min(44, Math.max(0, out - 50) * 0.2) * (x > 60 ? 1 : 0.16) +
+    Math.sin(x / 27 + 1) * Math.sin(z / 31) * 0.7
+  )
+}
 
 /** White boards of a farm in good repair. */
 const RANCH: Rail = {
@@ -69,7 +112,16 @@ const RANCH: Rail = {
 }
 /** Yellow pipes that keep karts off the machines. */
 const SAFETY = RAILS.tube('#ffc531', '#3a4152')
-const BARRIER = [RED, CREAM].map((c) => RAILS.block(c, ORANGE, 0.85))
+/** Tyres in a row, painted white and orange, where the grove ends. */
+const TYRES = [WHITE, ORANGE].map((c): Rail => ({
+  kind: KIND.rubber,
+  beams: [
+    { y0: 0, y1: 0.42, thick: 0.8, color: '#2a2f39' },
+    { y0: 0.42, y1: 0.8, thick: 0.76, color: c },
+    { y0: 0.8, y1: 1.05, thick: 0.7, color: '#2a2f39' },
+  ],
+  far: [{ y0: 0, y1: 1, thick: 0.76, color: c }],
+}))
 
 function look(): (p: GpSample) => Look {
   const every = (p: GpSample, m: number) => Math.floor(p.s / m) % 2 === 0
@@ -78,403 +130,220 @@ function look(): (p: GpSample) => Look {
     kind: KIND.road,
     paint: (p, u) =>
       Math.abs(u) < 0.42
-        ? pick(['#6a6e78', '#666a74'], p.i * 1.7 + u)
-        : pick(['#757a84', '#70757f'], p.i * 2.3 + u),
-    kerb: (p) => (Math.abs(p.bank) > 0.03 ? stripes(p) : CREAM),
+        ? pick(['#6d6f78', '#696b74'], p.i * 1.7 + u)
+        : pick(['#777a83', '#72757e'], p.i * 2.3 + u),
+    kerb: () => CREAM,
     line: '#ffd257',
     shoulder: (p, side) => pick(['#dccfb4', '#d5c7aa'], p.i * 3 + side),
-    shoulderKind: KIND.plain,
+    shoulderKind: KIND.concrete,
   }
-  const floor: Look = {
-    kind: KIND.plain,
+  // Tiles of the square round the fountain.
+  const square: Look = {
+    ...street,
+    kind: KIND.tile,
     paint: (p, u, lane) =>
       pick(
-        lane % 2 ? ['#ead9b6', '#e4d2ad'] : ['#f2e3c4', '#ecdcba'],
+        (p.i + lane) % 2 ? ['#e2a878', '#dba070'] : ['#f0d9b4', '#ead0a8'],
         p.i * 1.3 + u,
       ),
+    line: null,
+    worn: 0.3,
+  }
+  // The hall: a floor of boards, and a belt on either side of it.
+  const hall: Look = {
+    kind: KIND.tile,
+    glow: 0.14,
+    worn: 0.3,
+    paint: (p, u, lane) => {
+      const belt = p.s > 196 && p.s < 332 && Math.abs(u) > 0.34
+      // Checked like the floor of a dairy.
+      if (!belt)
+        return pick(
+          (p.i + lane) % 2 ? ['#f3dcae', '#efd6a4'] : ['#e39a68', '#dc915f'],
+          p.i * 1.3 + u * 3,
+        )
+      return u > 0
+        ? pick(['#4a3f4c', '#443a47'], p.i)
+        : pick(['#3b5468', '#364d60'], p.i)
+    },
+    kerb: (p) => (every(p, 2) ? YOLK : '#3a4152'),
+    line: null,
+    shoulder: () => '#8a7a62',
+    shoulderKind: KIND.concrete,
+  }
+  // It is a tongue, and it runs all the way in.
+  const tongue: Look = {
+    ...hall,
+    kind: KIND.fabric,
+    glow: 0.2,
+    worn: 0,
+    paint: (p, u) =>
+      Math.abs(u) < 0.3
+        ? '#f0708a'
+        : Math.abs(u) > 0.62
+          ? pick(['#ff9fb0', '#ff97a9'], p.i)
+          : pick(['#ff8a9f', '#ff839a'], p.i),
+    kerb: () => '#ffb3bf',
+  }
+  const staves: Look = {
+    kind: KIND.planks,
+    worn: 0.4,
+    paint: (p, u, lane) => {
+      if (onTable(p.s))
+        return pick(
+          Math.abs(u) > 0.9
+            ? ['#e5533d', '#ff6a4a']
+            : (p.i + lane) % 2
+              ? ['#1f4f73', '#23577d']
+              : ['#245f86', '#28678f'],
+          p.i,
+        )
+      const wet = Math.abs(u) < 0.32
+      const c = STAVES[(lane * 2 + (p.i >> 2)) % 4]
+      return wet ? pick(['#8f6238', '#87592f'], p.i) : c
+    },
     kerb: () => null,
     line: null,
-    shoulder: () => '#ffd24a',
-    shoulderKind: KIND.plain,
+    shoulder: () => STAVES[1],
+    shoulderKind: KIND.planks,
+  }
+  // Three chutes of concrete, each with a colour of its own.
+  const poured: Look = {
+    ...staves,
+    kind: KIND.stucco,
+    paint: (p, u, lane) => {
+      const fork = p.s >= FORK.s0 - 6 && p.s < FORK.s1
+      if (!fork)
+        return pick(
+          lane === 0 || lane === 4
+            ? ['#8fd8cc', '#86d0c4']
+            : ['#fff0d2', '#f9e8c6'],
+          p.i + lane,
+        )
+      const c =
+        lane < 2
+          ? ['#ffd27a', '#ffc85f', '#ffdc93']
+          : lane > 2
+            ? ['#f2a08c', '#ec917c', '#f6b09e']
+            : ['#8fd3d6', '#7fc8cd', '#a0dde0']
+      return pick(c, p.i * 1.3 + lane)
+    },
+    shoulder: () => '#e5dac2',
+    shoulderKind: KIND.stucco,
+  }
+  // Below the juicer everything is sticky, and nobody minds.
+  const sticky: Look = {
+    kind: KIND.gloss,
+    glow: 0.18,
+    worn: 0.2,
+    paint: (p, u) =>
+      pick(
+        ['#ff9a1c', '#ff8e10', '#ffa634', '#ff860a'],
+        p.i * 1.9 + Math.round(u * 3),
+      ),
+    kerb: (p) => (every(p, 2) ? WHITE : RED),
+    line: null,
+    shoulder: () => '#ffd9a0',
+    shoulderKind: KIND.tile,
   }
   const dirt: Look = {
-    kind: KIND.rock,
+    kind: KIND.dirt,
     paint: (p, u) =>
       Math.abs(Math.abs(u) - 0.4) < 0.16
         ? pick(['#bf8f58', '#b98a54'], p.i)
         : pick(['#d3a76c', '#cba067', '#d9ae74'], p.i * 1.3 + u * 5),
-    kerb: (p) => (Math.abs(p.bank) > 0.05 ? stripes(p) : null),
-    line: null,
-    shoulder: (p, side) =>
-      (side < 0 ? p.leftShoulder : p.rightShoulder) > 2
-        ? pick(['#e2bd7c', '#d9b371'], p.i)
-        : pick(VERGE, p.i * 3 + side),
-  }
-  const crate: Look = {
-    kind: KIND.wood,
-    // Swept clean on the frosty night, so that its arrows can be read.
-    glow: 0.05,
-    paint: (p, u) => {
-      // Arrows run up to the lip.
-      const v = (p.s + Math.abs(u) * 6) % 9
-      return p.s > LIP - 30 && v < 2.8 && Math.abs(u) < 0.95
-        ? ORANGE
-        : TIMBER[p.i % 4]
-    },
-    kerb: (p) => (every(p, 4) ? RED : CREAM),
-    line: null,
-    shoulder: () => '#a8703f',
-  }
-  const ramp: Look = {
-    ...crate,
-    paint: (p, u) => (Math.abs(u) > 0.8 ? ORANGE : TIMBER[p.i % 4]),
-  }
-  const channel: Look = {
-    kind: KIND.wood,
-    paint: (p) => ['#a9713f', '#9a6638', '#b57d49'][p.i % 3],
     kerb: () => null,
     line: null,
-    shoulder: () => '#8f5f36',
+    shoulder: (p, side) => pick(GRASS, p.i * 3 + side),
   }
-  const bed: Look = {
-    kind: KIND.rock,
+  const boards: Look = {
+    kind: KIND.planks,
+    worn: 0.6,
     paint: (p, u) =>
-      pick(['#a9c9bb', '#9fc0b3', '#b3d0c0'], p.i * 0.5 + Math.round(u * 2)),
-    kerb: () => null,
+      Math.abs(u) > 0.8
+        ? pick(['#e6c35c', '#dcb64e'], p.i + u)
+        : ['#d9a865', '#c99654', '#e2b676', '#bf8b4b'][p.i % 4],
+    kerb: (p) => stripes(p),
     line: null,
-    shoulder: (p, side) => pick(['#93b8aa', '#8bb0a3'], p.i + side),
+    shoulder: () => '#dcb64e',
+    shoulderKind: KIND.straw,
   }
-  const grove: Look = {
-    ...dirt,
-    paint: (p, u) =>
-      Math.abs(Math.abs(u) - 0.5) < 0.2
-        ? pick(['#a97e4e', '#a4794a'], p.i)
-        : pick(['#bd9360', '#b58b59', '#c39a68'], p.i * 1.3 + u * 5),
-  }
-  const olive: Look = {
-    ...street,
-    paint: (p, u) =>
-      Math.abs(u) < 0.42
-        ? pick(['#74736f', '#6f6e6a'], p.i * 1.7 + u)
-        : pick(['#807e78', '#7b7973'], p.i * 2.3 + u),
-    kerb: (p) => (every(p, 4) ? '#7f9a2e' : CREAM),
-    shoulder: (p, side) => pick(VERGE, p.i * 3 + side),
-    shoulderKind: KIND.leaf,
-  }
-  return (p) => {
-    const s = p.s
-    if (s >= 160 && s < 272) return floor
-    if (s >= 272 && s < 510) return dirt
-    if (s >= 510 && s < LIP + 2) return crate
-    if (s >= FLUME && s < SLIDE + 8) return channel
-    if (s >= SLIDE && s < 922) return bed
-    if (s >= 922 && s < 1040) return grove
-    if (s >= 1166 && s < RAIL) return ramp
-    if (s >= 1040 && s < 1200) return olive
+  return ({ s }) => {
+    if (s >= SHED.s0 - 4 && s < 328) return hall
+    if (s >= 328 && s < RUN.s0 + 6) return tongue
+    if (s >= RUN.s0 && s < 772) return isPoured(s) ? poured : staves
+    if (s >= 772 && s < 820) return sticky
+    if (s >= 820 && s < 1172) return dirt
+    if (s >= 1172 && s < 1278) return boards
+    if (s >= PLAZA.s0 - 8 && s < PLAZA.s1 + 8) return square
     return street
   }
 }
 
-const PETAL: MoteSpec = {
-  kind: MOTE.petal,
-  color: '#fff4f0',
-  size: 0.06,
-  life: 5,
-  fall: 0.55,
-  drag: 0.9,
-}
-const DUST_LIGHT = {
-  ...puff('#ffdf9e', 1.7, 3.2, 0.13),
-  grow: 1.4,
-  fall: -0.1,
-  drag: 0.8,
-}
-const BREATH = { ...puff('#eaf4ff', 0.13, 0.7, 0.3), grow: 0.7, fall: -0.4 }
-const SMUDGE = {
-  ...puff('#8a7f96', 0.7, 3, 0.26),
-  grow: 1.8,
-  fall: -1.1,
-  drag: 0.7,
-}
-const DROPS: MoteSpec = {
-  kind: MOTE.puff,
-  color: '#e8fbff',
-  size: 0.16,
-  life: 1,
-  grow: 0.3,
-  fall: 9,
-  drag: 0.4,
-  alpha: 0.9,
-}
-const GUST: MoteSpec = {
-  kind: MOTE.spark,
-  color: '#e6f4ff',
-  size: 0.1,
-  life: 0.7,
-  fall: 0,
-  drag: 0,
-  alpha: 0.7,
-}
-const EARTH = {
-  ...puff('#d9a765', 1.1, 1.1, 0.34),
-  grow: 1.6,
-  fall: 0.4,
-  drag: 1.6,
-}
-const CLOD: MoteSpec = {
-  kind: MOTE.clod,
-  color: '#8a5a30',
-  size: 0.16,
-  life: 0.9,
-  fall: 13,
-  drag: 0.3,
-}
-const JUICE: MoteSpec = {
-  kind: MOTE.puff,
-  color: '#ffa62e',
-  size: 0.26,
-  life: 0.8,
-  grow: 0.3,
-  fall: 14,
-  drag: 0.4,
-  alpha: 0.95,
-}
-
 export const lindsay: Theme = {
   key: 'lindsay',
-  land: { left: land(0.2), right: land(-0.2), hills },
-  tones: { grass: VERGE, woods: GOLD, rock: ROCK, cliff: ROCK },
+  land: { left: LEFT, right: RIGHT, hills },
+  tones: { grass: GRASS, woods: GOLD, rock: ROCK, cliff: ROCK },
   look,
-  verge(p, side, foot, land) {
+  verge(p, side, foot) {
     const s = p.s
-    const lat = side * reach(p, side)
-    const at = (out: number) =>
-      land.height(
-        p.x - p.nx * (lat + side * out),
-        p.z - p.nz * (lat + side * out),
-      )
     const pave = pick(['#d8c9a8', '#dccdae', '#d3c3a1'], p.i * 2.1 + side)
     const lawn = pick(GRASS, p.i + side)
-    if (s < 112 || s >= 1212)
+    // The hall and the hay stand on walls of their own.
+    if (s >= SHED.s0 - 2 && s < RUN.s0) return null
+    if (s >= 1172 && s < 1278) return null
+    if (s < 132 || s >= 1284)
       // Pavements and small front gardens.
       return [
-        [0, foot + 0.02, '#e9dfc8', KIND.plain],
-        [0.4, foot + 0.18, '#e9dfc8', KIND.plain],
-        [4.4, foot + 0.16, pave, KIND.plain],
-        [9, foot + 0.02, lawn, KIND.leaf],
-        [15, at(15) - 0.6, lawn, KIND.leaf],
+        [0, foot + 0.02, '#e9dfc8', KIND.concrete],
+        [0.4, foot + 0.18, '#e9dfc8', KIND.concrete],
+        [4.4, foot + 0.16, pave, KIND.tile],
+        [9, foot + 0.02, lawn, KIND.lawn],
+        [16, foot - 0.7, lawn, KIND.lawn],
       ]
-    if (s >= 158 && s < 274)
-      return [
-        [0, foot, '#b9b3a8', KIND.plain],
-        [2.7, foot, '#c9b48a', KIND.plain],
-        [9, foot - 0.12, '#cdb287', KIND.rock],
-        [16, at(16) - 0.7, '#cdb287', KIND.rock],
-      ]
-    if (s >= SLIDE && s < 940) {
-      // A lined canal, with a road for its keeper along the top.
-      const top = Math.max(1.1, foot + 0.1)
-      const sunk = foot < 0.2
-      return [
-        [0, foot - 0.1, '#9fcabd', KIND.stucco],
-        [0.5, sunk ? foot * 0.1 + 0.18 : foot, '#dfe2d0', KIND.stucco],
-        [0.9, top, '#f0e8d6', KIND.stucco],
-        [2, top + 0.05, '#e6dfcd', KIND.plain],
-        [6.4, top - 0.05, '#cfb585', KIND.rock],
-        [11, Math.max(at(11), 0.7), lawn, KIND.leaf],
-        [18, at(18) - 0.7, lawn, KIND.leaf],
-      ]
-    }
     return undefined
   },
   rail(p, side, i, bend) {
     const s = p.s
-    if (s >= 158 && s < 274)
-      return s < 168 || s > 270
-        ? BARRIER[(i >> 1) % 2]
-        : side < 0
-          ? SAFETY
-          : null
-    if (s >= 500 && s < 936) return null
-    if (s >= 1164 && s < RAIL + 8) return null
+    if (s >= SHED.s0 && s < 336) return SAFETY
+    if (s >= 336 && s < RUN.s1 + 8) return null
+    if (s >= 1172 && s < 1276) return null
+    if (s >= GROVE.s0 - 6 && s < GROVE.s1) return TYRES[(i >> 1) % 2]
     if (bend) return RAILS.arrows(i)
-    if (s < 112 || s >= 1212) return RAILS.picket()
+    if (s < 132 || s >= 1284) return RAILS.picket()
     return RANCH
   },
   spans: [
-    // Karts only ever fly here: the ground is the orchard far below.
-    { s0: LIP + 1, s1: FLUME, body: 'none', open: true },
-    { s0: FLUME, s1: SLIDE + 2, v1: SLIDE, body: 'none', aloft: true },
-    { s0: RAIL, s1: RAIL + 8, body: 'none', open: true },
+    { s0: SHED.s0, s1: RUN.s0, body: 'none' },
+    { s0: RUN.s0, s1: GAP.s0 + 1, body: 'none', aloft: true },
+    { s0: GAP.s0 + 1, s1: GAP.s1, body: 'none', aloft: true, open: true },
+    { s0: GAP.s1, s1: 792, body: 'none', aloft: true },
+    { s0: 1172, s1: RAILWAY.s0 + 1, body: 'none' },
+    { s0: RAILWAY.s0 + 1, s1: RAILWAY.s1, body: 'none', open: true },
+    { s0: RAILWAY.s1, s1: 1278, body: 'none' },
   ],
   ground(x, z, { d, y, steep, seed }) {
-    const [e, n] = [x, -z]
+    const n = -z
     if (steep) return { color: pick(ROCK, seed), kind: KIND.rock }
-    // Swept yards round the packing house.
-    if (e > 24 && e < 164 && n > 122 && n < 164)
-      return { color: pick(['#cdb287', '#c7ab7f'], seed), kind: KIND.rock }
-    if (e > -34 && e < 40 && n > -66 && n < 122)
-      return { color: pick(GRASS, seed), kind: KIND.leaf }
-    // Bare tilled earth between the rows, golden grass on open ground.
-    if (fieldAt(e, n, 3) && !keptFree(e, n))
-      return { color: pick(TILTH, seed), kind: KIND.sand }
-    // The banks of the canal are the only green ones out here.
-    if (d < 14 && e < -40 && y < 3 && n > -90)
-      return { color: pick(GRASS, seed), kind: KIND.leaf }
-    return { color: pick(GOLD, seed), kind: KIND.leaf }
+    // Swept yards round the packing house and below the flume.
+    if (x > -46 && x < 116 && n > 150 && n < 278)
+      return { color: pick(['#d2b98c', '#c9b083'], seed), kind: KIND.dirt }
+    if (Math.abs(x) < 40 && n > -76 && n < 152)
+      return { color: pick(GRASS, seed), kind: KIND.lawn }
+    if (y > 16) return { color: pick(GOLD, seed), kind: KIND.lawn }
+    // Alleys of grass and bare earth between the rows, to the horizon.
+    const row = (((x + 330) / 9.2) % 1) * 9.2
+    if (Math.min(row, 9.2 - row) < 1.7 && d > 4)
+      return { color: pick(TILTH, seed), kind: KIND.dirt }
+    return { color: pick(GRASS, seed), kind: KIND.lawn }
   },
   clearings: [],
-  deck: () => ({
-    tones: ['#e3b46e', '#dcab64', '#e9bd7a'],
-    edge: '#3f8f6a',
-    kind: KIND.wood,
-  }),
-  block(stage, b) {
-    // The siphon and the pier are drawn with the canal.
-    if (b.look === 'row') row(stage, b)
-    if (b.look === 'hay') bales(stage, (b.s0 + b.s1) / 2, (b.lat0 + b.lat1) / 2)
-    return true
-  },
-  plant,
-  build,
+  block: () => true,
+  plant: country,
+  build: [walls, packingHouse, flume, squeezer, grove, hayBounce, street],
   festive,
   cast,
-  water: {
-    front,
-    fog: { color: '#2aa7a8', near: 4, far: 74 },
-    wide: () => 0.7,
-    // Streaks where the slide pours in, and a line below the gates.
-    foam: (s, edge) =>
-      Math.max(0, 1 - Math.abs(s - 774) / 12) *
-        (0.28 + 0.24 * Math.sin(edge * 1.3)) +
-      (s > 868 && s < 880 ? 0.4 : 0),
-  },
   sky,
-  fx({ track, caps, motes, chance }) {
-    const rate = caps.phone ? 0.4 : 1
-    const some = () => Math.random() - 0.5
-    return {
-      hazard(p, f) {
-        if (p.look === 'spray') {
-          for (let i = 0; i < 2; i++)
-            if (p.active && chance(38 * rate, f.dt)) {
-              const a = f.t * 2.2 + i * Math.PI
-              const v = 3 + Math.random() * 7
-              motes.add(
-                DROPS,
-                p.x + Math.cos(a) * 1.5,
-                p.y + 1.5,
-                p.z + Math.sin(a) * 1.5,
-                Math.cos(a) * v,
-                4.5,
-                Math.sin(a) * v,
-              )
-            }
-          return true
-        }
-        if (p.look === 'fan') {
-          // Wind that can be seen: streaks across the road.
-          const n = track.samples.length
-          const i = Math.round((p.s + some() * p.halfLength * 2) / 2)
-          const q = track.samples[((i % n) + n) % n]
-          const way = Math.sign(p.vLat) || 1
-          const many = p.active ? 60 : p.cue ? 14 : 0
-          if (many && chance(many * rate, f.dt)) {
-            const lat = way * -(4 + Math.random() * 9)
-            motes.add(
-              GUST,
-              q.x - q.nx * lat,
-              q.y + 0.4 + Math.random() * 2.4,
-              q.z - q.nz * lat,
-              -q.nx * way * 17,
-              0,
-              -q.nz * way * 17,
-              1.4,
-            )
-          }
-          return true
-        }
-        if (p.look === 'orange' && p.active) {
-          // It thunders down: earth flies wherever it lands.
-          const low = p.y - p.ground < 0.5
-          if (chance((low ? 70 : 8) * rate, f.dt)) {
-            const a = Math.random() * 6.3
-            const r = p.radius * 0.8
-            const [x, z] = [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r]
-            motes.add(
-              EARTH,
-              x,
-              p.ground + 0.3,
-              z,
-              Math.cos(a) * 3,
-              1.6,
-              Math.sin(a) * 3,
-            )
-          }
-          if (low && chance(22 * rate, f.dt))
-            motes.burst(CLOD, 2, p.x, p.ground + 0.4, p.z, 5, 5)
-          return false
-        }
-        if (p.look === 'bigolive' || p.look === 'ducks') return false
-        if (p.look === 'juicer') {
-          if (p.active && p.u > 0.27 && p.u < 0.42)
-            motes.burst(JUICE, 3, p.x, p.y + 0.5, p.z, 6, 4)
-          return true
-        }
-        return ['ice', 'fast', 'slow', 'gate'].includes(p.look ?? '')
-      },
-      ambient(karts, f) {
-        for (const k of karts) {
-          const x = k.x + k.vx * 0.9 + some() * 26
-          const z = k.z + k.vz * 0.9 + some() * 26
-          const dry = k.y > -0.4
-          if (f.lap === 1 && dry && chance(9 * rate, f.dt))
-            motes.add(
-              PETAL,
-              x,
-              k.y + 2 + Math.random() * 5,
-              z,
-              1.4 + some(),
-              -0.3,
-              0.8 + some(),
-            )
-          if (f.lap === 2 && dry && chance(5 * rate, f.dt))
-            motes.add(
-              DUST_LIGHT,
-              x,
-              k.y + 0.6 + Math.random() * 3,
-              z,
-              1.2,
-              0.1,
-              0.5,
-            )
-          if (f.lap < 3) continue
-          if (
-            dry &&
-            Math.sin(f.t * 3.4 + k.seat) > 0.55 &&
-            chance(16 * rate, f.dt)
-          )
-            motes.add(
-              BREATH,
-              k.x + Math.sin(k.yaw) * 0.5,
-              k.y + 1.15,
-              k.z - Math.cos(k.yaw) * 0.5,
-              k.vx * 0.75,
-              0.5,
-              k.vz * 0.75,
-            )
-          // Smoke of the heaters lies over the rows.
-          if (chance(5 * rate, f.dt)) {
-            const h = litHeaters(track)
-              .flat()
-              .find(
-                ([hx, , hz]) =>
-                  Math.hypot(hx - x, hz - z) < 14 && Math.random() < 0.5,
-              )
-            if (h) motes.add(SMUDGE, h[0], h[1] + 0.9, h[2], 0.6, 0.5, 0.3)
-          }
-        }
-      },
-    }
-  },
+  toys: { crate },
+  fx,
 }

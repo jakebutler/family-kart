@@ -24,50 +24,60 @@ trees fill nearly every view, near and far, in rows that run to the horizon. No
 firs, pines or other conifers anywhere. Olives, valley oaks, palms and a
 eucalyptus windbreak are accents. The hills are golden, dry grass.
 
-**Rhythm.** Wide, bouncy and generous: the first course that new players love.
+**Its own thing: rolling.** On half of this course nobody drives. A machine packs
+every kart into a giant orange, and all of them roll down a marble run together.
 
-**Colours.** Orange, leaf green, whitewash, sky blue; brick and gingham red. On
-the third lap deep violet, frost white and heater orange.
+**Rhythm.** Up through a noisy hall, down a flume as if somebody had pulled the
+plug, then a wide quiet field where everyone picks a row, then three bounces
+into town.
 
-**Laps.** 1: golden morning, blossom petals in the air. 2: low sun, dust in the
-light, harvest at full speed. 3: **frost night**. Stars, breath in the air, white
-rows, hundreds of small flames under the trees, huge wind machines turning.
+**Colours.** Orange, leaf green, whitewash, sky blue; mint enamel, brick and
+gingham red. On the third lap deep violet, frost white and heater orange.
 
-**The lap (about 1200 m)**
+**Laps.** 1: golden morning, tule fog low between the trees, petals in the air.
+2: low sun, sprinklers and rainbows, harvest at full speed. 3: **frost night**.
+Stars, breath in the air, white rows, a flame under every tree, wind machines
+turning, and the orange of the water tower on the loose.
 
-1. _Sweet Brier Avenue_ (0–130). Festival main street: bunting, stalls, the
-   high-school band, a water tower painted as an enormous orange. Bill and
-   Carolyn wave from their porch swing, with a "Welcome home" sign.
-2. _Packing House_ (130–290). In through the doors of a huge white barn. The
-   floor is a conveyor (fast lane one way, slow lane the other). Giant rollers,
-   brushes, a juicer that stamps (`drop`), oranges riding overhead. **Split**:
-   the floor among the juicers, or a ramp up to the sorting catwalk and out
-   through a hatch in the roof onto the orange hill.
-3. _Orange Hill_ (290–470). Up the foothills in two or three sweeping bends. At
-   the top a stuck truck keeps spilling **oranges as big as cars**, which bounce
-   down the road at you (`roll`, with bounce). One lap a truck tyre comes too,
-   and once a giant olive. Shortcut: dive between two rows of trees.
-4. _Blossom Leap_ (470–640). Off a ramp made of a giant fruit crate, over the
-   whole valley: straight rows below, balloons, the snow peaks. An old yellow
-   **crop duster** flies along with you and its trail boosts you (`escort`).
-   High line through rings behind the plane, low line skimming the treetops.
-5. _Friant-Kern Canal_ (640–840). Splash down and swim: turquoise water between
-   concrete banks, turtles in sunglasses, floating oranges, carp. **Gates** rise
-   and fall. An underwater siphon tunnel is the shortcut with a current.
-6. _Wind Machine Grove_ (840–1050). A maze of rows: two or three lanes between
-   trees that join again. Sprinklers and a tractor with wobbly bins on laps 1
-   and 2. On lap 3 wind machines push you sideways (`wind`), the road has icy
-   patches (`zone`), and orchard heaters burn on both sides.
-7. _Olive Bend_ (1050–1200). Past "the world's largest olive", over the rail
-   crossing, back into town beneath the great lit orange tree.
+**The lap (1366 m, about a minute and a quarter)**
 
-**Creatures and jokes.** A cow that is obsessed with oranges, scrub jays that
-steal fruit, a very slow tractor with "Student driver". Signs in the spirit of:
-"Bill's Juice: squeezed with love", "Carolyn's Garden Club: weeds by
-appointment", "Orange you glad you came?", "Olive you more".
+1. _Sweet Brier Avenue_ (0-146). Festival main street under a crate-label arch:
+   shops with silly names, the high-school band in the road, Bill and Carolyn on
+   their porch swing. The flume crosses overhead, and small oranges drop out.
+2. _The Packing House_ (146-340). Up through a red and white shed round a well
+   full of oranges. **Three belts**: the slow one inside the bend with a brush,
+   the floor with loose fruit, and the express outside, below three giant
+   stamps. A forklift, sorters who wave, crates that ride overhead.
+3. _The Packer_ (340-354). A machine with eyes, a moustache and a tongue for a
+   road. It looks at whoever comes, opens wide, and WHUMP: each kart comes out
+   inside a see-through orange with a sticker on it.
+4. _The Orange Run_ (354-775). A marble run on a trestle, twice across the
+   avenue: a wooden bank that is a **xylophone**, crates to smash, a **pinball
+   table** with tractor tyres for bumpers, and three chutes: gold road (long and
+   fast), the water tank with bathing ducks, or short and knobbly. A painted
+   half-pipe, then a leap over the county road with a truck passing below.
+5. _The Juicer_ (775-812). Two spinning reamers hug every orange, the press
+   comes down above, and karts shoot out between curtains of juice. A glass as
+   tall as a church stands beside it, with straw and umbrella.
+6. _Thousand Tree Grove_ (812-1166). Fifty metres wide and no road: white trunks
+   in rows, mown alleys, mud, sprinklers, ice, cousins of Clementine, a learner
+   on a tractor, wind machines. The quickest alley changes with every lap.
+   Halfway lies a yard with a barn; past it the rows run at a slant round a pond
+   and below the World's Largest Olive.
+7. _Hay Bounce_ (1166-1278). Terraces of bales with canvas stretched between
+   them, and a last leap over the railway with a train below.
+8. _The plaza_ (1278-1366). Round the fountain, left or right, and home.
 
-**Wild idea to make real.** On the last lap the water tower orange has rolled
-off its legs and is chasing the leaders down Sweet Brier Avenue.
+**Creatures and jokes.** Bathing ducks in sunglasses, a very slow tractor with
+"Student driver", a scarecrow crowd. Signs such as "Bill's Juice: squeezed with
+love", "In the key of vitamin C", "Not a swimming pool", "Flume closed. Good
+luck" and, on the far side, "Told you".
+
+**Secret.** At the far end of the yard hangs a dinner bell. Ring it, and all the
+cows dance.
+
+**Wild idea made real.** On the last lap the water tower's orange rolls off its
+legs and chases the leaders down Sweet Brier Avenue.
 
 ---
 
