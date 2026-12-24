@@ -291,7 +291,10 @@ export const gpSounds: Partial<Record<GpEventKind, Rule>> = {
   ],
   // Faster and higher for as long as somebody stays outside.
   dread: (e) => [
-    ['lastBalloon', { strength: 0.35 + 0.2 * e.a, pitch: 3 * e.a }],
+    [
+      'lastBalloon',
+      { strength: Math.min(1, 0.35 + 0.2 * e.a), pitch: 3 * e.a },
+    ],
     ...(e.a > 0
       ? ([
           ['lastBalloon', { delay: 0.45, strength: 0.4, pitch: 3 * e.a }],

@@ -11,6 +11,7 @@ import { type Ear, soundIds, type Stage } from './play'
 import type { SoundName } from './recipes'
 import type { Id } from './render'
 import { airOf, airsOf, everywhere, greetingOf, local, strays } from './scenery'
+import { type Juice, Sights } from './sights'
 import type { Place } from './spaces'
 
 // Everything that sounds for as long as a kart drives: its engine, its tyres,
@@ -230,7 +231,12 @@ export type Sources = {
     z: number
     active: boolean
     warn: number
+    kind?: string
+    y?: number
+    ground?: number
   }[]
+  /** The drops of juice in the station, as they are drawn. */
+  juices?: () => readonly Juice[] | undefined
 }
 
 const floors: Record<string, SoundName> = {
@@ -256,6 +262,7 @@ export class Drive {
   private lively = new Map<number, boolean>()
   private humming = new Map<SoundName, { x: number; z: number }>()
   private tramp = 0
+  private sights: Sights | undefined
   /** The section where each driver was a moment ago. */
   private here: (GpTrack['sections'][number] | undefined)[] = []
 
@@ -532,10 +539,13 @@ export class Drive {
     const { stage, race } = this
     for (const [name, at] of this.humming) stage.hold(name, { at, strength: 1 })
     this.alarm(track)
+    this.sights ??= new Sights(stage, race, track, this.from.juices)
+    this.sights.update()
     this.slow -= dt
     if (this.slow > 0 || !this.from.poses) return
     this.slow = 0.12
     const poses = this.from.poses()
+    this.sights?.poll(poses)
     const now = stage.ctx.currentTime
     this.humming.clear()
     for (const h of track.hazards) {
