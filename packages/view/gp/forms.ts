@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { type Bag, clamp, ease, hash2, ink, KIND } from './mesh'
+import { clamp, ease, hash2, ink, KIND } from './kinds'
+import type { Bag } from './mesh'
 
 /**
  * How the pen draws round and bevelled shapes. A shape gets as many sides as
