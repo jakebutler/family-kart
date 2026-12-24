@@ -845,9 +845,10 @@ export function pine(
         if (old) {
           b.idx.push(old[0], row[1], row[0], old[0], old[1], row[1])
           b.idx.push(old[1], row[2], row[1], old[1], old[2], row[2])
-          if (!far)
-            (b.idx.push(old[0], row[0], row[1], old[0], row[1], old[1]),
-              b.idx.push(old[1], row[1], row[2], old[1], row[2], old[2]))
+          if (!far) {
+            b.idx.push(old[0], row[0], row[1], old[0], row[1], old[1])
+            b.idx.push(old[1], row[1], row[2], old[1], row[2], old[2])
+          }
         }
         old = row
       }

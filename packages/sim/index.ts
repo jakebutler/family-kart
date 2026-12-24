@@ -59,12 +59,13 @@ export type Race = {
   ghost?: { seat: number; s: number; x: number; turn: number; ms: number }
   /** The ghost of a Grand Prix time trial. It is only ever drawn. */
   gpGhost?: import('./ghost').GhostPose
-  arena?: import('./arena').Arena
   gp?: import('../gp/types').GpState
   /** A balloon battle. Its karts, items and events are in `gp`. */
   battle?: import('../battle/types').BattleState
   spent?: Record<number, number>
   views?: number[]
+  /** Whom each seat watches once its own driver is out. Only for showing. */
+  focus?: (number | undefined)[]
   cpu?: number[]
   /** Who drives each seat, and in what. Only pictures read this. */
   looks?: number[]

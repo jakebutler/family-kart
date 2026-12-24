@@ -3,6 +3,7 @@ import {
   type ArenaDef,
   type BattleState,
   battleOrder,
+  ENCORE,
   initBattle,
   standing,
 } from '../../battle'
@@ -14,10 +15,11 @@ import {
   STEP,
 } from '../../battle/space'
 import { carry } from '../../battle/drive'
-import { crew } from '../../contracts/crew'
+import { crew, names } from '../../contracts/crew'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { createRace, type Race } from '../../sim'
 import { stageCast } from '../gp/cast'
+import { Director, type Star } from '../gp/director'
 import { Daylight } from '../gp/daylight'
 import { DECAL } from '../gp/decals'
 import { buildFx } from '../gp/fx'
@@ -44,13 +46,12 @@ import { groundOf } from './ground'
 import { blankLens, carryLens, frameLens, type LensState } from './lens'
 import { LOOKS } from './looks'
 import { Portals, through } from './portals'
-import {
-  type ArenaExtras,
-  type ArenaFrame,
-  type ArenaLook,
-  Site,
-} from './site'
+import { type ArenaExtras, type ArenaFrame, type ArenaLook, Site } from './site'
+import { stageOf } from './stage'
 import { Bunches } from './bunches'
+
+/** Ticks from the last pop until the empty kart is taken away. */
+const GONE = 84
 
 export type BattleOpts = GpWorldOpts & { arena: ArenaDef }
 
@@ -66,6 +67,8 @@ export class BattleWorld extends GpWorld {
   declare site: Site
   declare protected arenaLook: ArenaLook
   declare protected lenses: LensState[]
+  /** One for each seat, and one for a TV that shows a single picture. */
+  declare protected directors: Director[]
   declare protected around: Scenery | null
   declare protected portals: Portals | null
   declare protected extras: ArenaExtras | null
@@ -102,6 +105,8 @@ export class BattleWorld extends GpWorld {
     this.space = spaceOf(def)
     const arena = (this.arenaLook = LOOKS[def.key])
     this.lenses = [0, 1, 2, 3].map(blankLens)
+    const stage = stageOf(this.space, () => this.race)
+    this.directors = [0, 1, 2, 3, 4].map((n) => new Director(stage, n))
     this.seen = -1
     this.frames = 0
     this.pane = null
@@ -281,7 +286,13 @@ export class BattleWorld extends GpWorld {
     this.previewLap = battle.sudden >= 0 ? 2 : 1
     super.update(race, frameMs, panes)
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
-    if (race.tick < this.seen) this.seen = -1
+    if (race.tick < this.seen) {
+      this.seen = -1
+      for (const d of this.directors) d.reset()
+    }
+    this.captions = []
+    this.caption = ''
+    race.focus = []
     this.portals?.update(race, this.seen, dt)
     for (const e of race.gp.recent ?? race.gp.events)
       if (e.kind === 'portal' && e.tick > this.seen && this.lenses[e.seat])
@@ -295,6 +306,8 @@ export class BattleWorld extends GpWorld {
   }
 
   protected override shadow(k: GpKart) {
+    const own = this.battle!.drivers[k.seat]
+    if (own.out >= 0 && this.race!.tick - own.out > GONE) return
     const y = floorAt(this.space, this.roomOfSeat(k.seat), k.x, k.z, k.y)
     let pitch = 0
     let bank = 0
@@ -381,6 +394,7 @@ export class BattleWorld extends GpWorld {
     const k = gp.karts.find((x) => x.seat === seat) ?? gp.karts[0]
     if (!k) return
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
+    if (this.watch(seat, cam, aspect, dt)) return
     const st = this.lenses[seat] ?? this.lenses[0]
     const intro =
       gp.flow === 'countdown'
@@ -412,6 +426,93 @@ export class BattleWorld extends GpWorld {
     }
     cam.updateMatrixWorld(true)
     this.follow(k, cam, room)
+  }
+
+  private stars(): Star[] {
+    const race = this.race!
+    return race
+      .gp!.karts.filter((k) => standing(race, k.seat))
+      .map((k) => this.star(k))
+  }
+  private star(k: GpKart): Star {
+    const { seat, x, y, z, vx, vy, vz, yaw } = k
+    return { seat, x, y, z, vx, vy, vz, yaw, room: this.roomOfSeat(seat) }
+  }
+
+  /**
+   * What a pane shows once there is nothing left to drive: first how the last
+   * balloon went, then those who are still in it. At the end everyone sees the
+   * last pop, and then the winner.
+   */
+  protected watch(
+    seat: number,
+    cam: T.PerspectiveCamera,
+    aspect: number,
+    dt: number,
+  ) {
+    const race = this.race!
+    const gp = race.gp!
+    const battle = race.battle!
+    const own = battle.drivers[seat]
+    const over = gp.flow === 'finish' && gp.flowTick > 7
+    const all = seat > 3
+    if (!over && !all && (!own || own.balloons > 0)) return false
+    const director = this.directors[seat] ?? this.directors[4]
+    const kart = (s: number) => gp.karts.find((k) => k.seat === s)
+    let final: GpKart | undefined
+    if (over) {
+      const hit = battle.hits.at(-1)
+      const late = gp.flowTick > ENCORE * 0.5 || !hit
+      final = kart(late ? (battle.winners[0] ?? 0) : hit.seat)
+    } else if (!all && race.tick - own.out < 100) final = kart(seat)
+    const star = director.frame(cam, {
+      stars: this.stars(),
+      t: this.time,
+      dt,
+      aspect,
+      taken: race.focus?.filter((s): s is number => s !== undefined),
+      final: final && this.star(final),
+      reduced: this.reduced,
+    })
+    if (!star) return false
+    if (!all) race.focus![seat] = star.seat
+    const name = names[star.seat]
+    if (final) {
+      if (over && battle.winners.includes(star.seat))
+        this.captions[seat] = name + ' wins!'
+    } else this.captions[seat] = name + ' · ' + director.caption
+    this.follow(kart(star.seat)!, cam, star.room, false)
+    return true
+  }
+
+  /** One picture for everybody, for a TV without panes. */
+  override direct(cam: T.PerspectiveCamera, aspect: number, ms: number) {
+    if (!this.race?.gp) return
+    if (this.race.gp.flow === 'countdown') {
+      this.camera(this.race.gp.karts[0].seat, cam, aspect, ms)
+      return
+    }
+    this.watch(4, cam, aspect, Math.min(0.05, Math.max(0.001, ms / 1000)))
+    this.caption = this.captions[4] ?? ''
+  }
+
+  override another(seat: number) {
+    this.directors[seat]?.next(this.stars())
+  }
+
+  /** Karts that are out are taken away after a moment. */
+  protected override showKarts(
+    self: GpKart,
+    cam: T.PerspectiveCamera,
+    chasing: boolean,
+  ) {
+    super.showKarts(self, cam, chasing)
+    const { race } = this
+    for (const d of race!.battle!.drivers)
+      if (d.out >= 0 && race!.tick - d.out > GONE) {
+        this.karts[d.seat]?.rig.show(-1)
+        clock.uHide.value.setComponent(d.seat, 1)
+      }
   }
 
   /** Shows the karts to a lens that follows this one. */

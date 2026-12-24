@@ -130,7 +130,7 @@ const settle = () => page.evaluate(() => window.gpLab.draw(2))
 const snap = async (name) => {
   await settle()
   const file = `${out}/${course}-${name}.png`
-  await page.screenshot({ path: file })
+  await page.screenshot({ path: file, timeout: 300000 })
   const { calls, tris } = await page.evaluate(() => window.gpLab.stats())
   console.log(`${file}  ${calls} draws, ${tris} triangles`)
   return file
@@ -165,7 +165,7 @@ for (const job of jobs) {
       const where = await page.evaluate((at) => window.gpLab.drive(at), s)
       await settle()
       const file = `${out}/${course}-ride-${String(s).padStart(4, '0')}.png`
-      await page.screenshot({ path: file })
+      await page.screenshot({ path: file, timeout: 300000 })
       files.push(file)
       console.log(file, where)
     }

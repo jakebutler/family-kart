@@ -1,7 +1,8 @@
 import { colors, el, symbols, type Status } from '../../packages/contracts'
 import { crew, pilot } from '../../packages/contracts/crew'
+import { colorOf } from '../../packages/view/battle/colors'
 import { portrait } from '../../packages/contracts/faces'
-import { HZ, raceMs, rank, type Race } from '../../packages/sim'
+import { raceMs, rank, type Race } from '../../packages/sim'
 import { CHARGE_FULL, CHARGE_MAX, CHARGE_READY } from '../../packages/sim/skill'
 
 const portraitSlot = el('portrait')
@@ -19,49 +20,31 @@ let lastLook = -1
 let lastEpoch = -1
 let lastPhase: Status['phase'] | undefined
 
-function lives(n: number) {
-  if (balloonSlot.dataset.count === String(n)) return
-  balloonSlot.dataset.count = String(n)
-  balloonSlot.setAttribute(
-    'aria-label',
-    n + ' balloon' + (n === 1 ? '' : 's') + ' left',
-  )
-  balloons.forEach((icon, i) => icon.classList.toggle('gone', i >= n))
+/** The balloons of this driver, the time, and who is left. */
+export function battleStatus(state: Status) {
+  const b = state.battle
+  if (!b) return
+  const n = b.balloons
+  if (balloonSlot.dataset.count !== String(n)) {
+    balloonSlot.dataset.count = String(n)
+    balloonSlot.setAttribute(
+      'aria-label',
+      n + ' balloon' + (n === 1 ? '' : 's') + ' left',
+    )
+    balloons.forEach((icon, i) => {
+      icon.classList.toggle('gone', i >= n)
+      icon.classList.toggle('spare', i >= 3)
+    })
+  }
+  const time =
+    Math.floor(b.seconds / 60) + ':' + String(b.seconds % 60).padStart(2, '0')
+  const words = (b.sudden ? 'LAST ' : '') + time + ' · ' + b.left + ' LEFT'
+  if (remaining.textContent !== words) remaining.textContent = words
+  remaining.classList.toggle('sudden', b.sudden)
 }
 
 export function raceHud(state: Status, race: Race, length: number) {
   if (state.phase !== 'countdown' && state.phase !== 'race') return
-  const arena = race.arena
-  if (state.mode === 'battle') {
-    const own = arena?.drivers[state.seat]
-    if (!own) return
-    lives(own.balloons)
-    // Only the host picks a Bubble target. The screen offers timing help,
-    // never an independent guess about who can be hit.
-    const aim = own.aim === null ? null : pilot(own.aim)
-    const shield = Math.max(own.shield, own.protection)
-    const cue =
-      state.finished || state.phase !== 'race'
-        ? ''
-        : own.held === 'Bubble' && aim
-          ? 'Aim · ' + aim.name
-          : shield > 0
-            ? (own.shield ? 'Shield ' : 'Safe ') + Math.ceil(shield / HZ) + 's'
-            : ''
-    if (signal.textContent !== cue) {
-      signal.textContent = cue
-      signal.hidden = !cue
-      signal.dataset.kind = aim ? 'aim' : 'shield'
-    }
-    const seconds = Math.max(
-      0,
-      Math.ceil((race.deadline - raceMs(race)) / 1000),
-    )
-    const time =
-      Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-    if (remaining.textContent !== time) remaining.textContent = time
-    return
-  }
   const driver = race.karts.find((k) => k.seat === state.seat)
   if (!driver || state.finished) return
   racingStatus(state, {
@@ -142,20 +125,22 @@ export function statusHud(state: Status, connected: boolean) {
     'Race ' + (grand?.race ?? (state.heat || 1)) + ' of ' + (grand?.races ?? 3)
   const controller = el('controller')
   const name = state.driver || pilot(seat).name
-  const result = connected && (finished || phase === 'results')
+  // Who is out of balloons still chooses whom to watch.
   const spectating = battle && finished && phase === 'race'
+  const result = connected && !spectating && (finished || phase === 'results')
   const look = crew[seat]
   if (lastLook !== look) {
     portraitSlot.innerHTML = portrait(seat)
     lastLook = look
+    balloonSlot.style.setProperty('--color', colorOf(look))
   }
   const leavingGrid = lastPhase === 'countdown' && state.phase === 'race'
   if ((!leavingGrid && lastEpoch !== state.epoch) || result || !connected) {
     resetHud()
   }
-  if (connected && !result && phase === 'race' && state.driving)
+  if (connected && !result && phase === 'race' && state.driving && !battle)
     racingStatus(state, state.driving)
-  if (state.engine === 'gp' && state.gp && connected && !result) {
+  if (state.engine === 'gp' && state.gp && connected && !result && !battle) {
     const label = 'LAP ' + state.gp.lap + '/' + state.gp.laps
     if (progress.textContent !== label) progress.textContent = label
     standing.hidden = false
@@ -187,13 +172,13 @@ export function statusHud(state: Status, connected: boolean) {
             : ''
   event.textContent = title
   event.hidden = !title
-  const course = battle ? '' : state.course || ''
+  const course = state.course || ''
   el('trackName').textContent = course
   el('trackName').hidden = !course
   el('venue').hidden = !(title || course)
   el('brand').hidden = !el('venue').hidden
   el('battle').hidden = !battle || phase === 'results'
-  if (battle) lives(state.balloons ?? 3)
+  if (battle) battleStatus(state)
   el('outcome').hidden = !result
   el('controls').hidden = result
   const table = result && phase === 'results' && grand?.place ? grand : null
@@ -214,17 +199,15 @@ export function statusHud(state: Status, connected: boolean) {
           : 'In the cup'
   }
   if (result) {
-    el('resultTitle').textContent = spectating
-      ? 'Spectator'
-      : battle
-        ? 'Battle results'
-        : cup
-          ? grand?.done
-            ? grand.name
-            : heat
-          : phase === 'results'
-            ? 'Race results'
-            : 'Finish'
+    el('resultTitle').textContent = battle
+      ? 'Battle results'
+      : cup
+        ? grand?.done
+          ? grand.name
+          : heat
+        : phase === 'results'
+          ? 'Race results'
+          : 'Finish'
     el('result').textContent = state.result || state.text
     el('resultHint').textContent =
       phase === 'results'
@@ -235,8 +218,6 @@ export function statusHud(state: Status, connected: boolean) {
           : cup && (state.heat || 1) < 3
             ? 'Next race starts with the host'
             : 'Waiting for the host'
-        : battle
-          ? 'Battle in progress'
-          : 'Waiting for other drivers'
+        : 'Waiting for other drivers'
   }
 }

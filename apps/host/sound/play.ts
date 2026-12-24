@@ -81,14 +81,15 @@ export class Stage {
     }
     let n = 0
     for (const k of race.karts)
-      if (!k.retired && !race.cpu?.includes(k.seat)) {
-        const g = race.gp?.karts.find((g) => g.seat === k.seat)
-        const d = race.arena?.drivers[k.seat]
+      if ((!k.retired || race.battle) && !race.cpu?.includes(k.seat)) {
+        // Whoever is out of a battle hears what they watch.
+        const at = race.focus?.[k.seat] ?? k.seat
+        const g = race.gp?.karts.find((g) => g.seat === at)
         const ear = (ears[n] ??= {} as Ear)
         ear.seat = k.seat
-        ear.x = g?.x ?? d?.x ?? k.x
-        ear.z = g?.z ?? d?.z ?? -k.s
-        ear.yaw = g?.yaw ?? d?.yaw ?? 0
+        ear.x = g?.x ?? k.x
+        ear.z = g?.z ?? -k.s
+        ear.yaw = g?.yaw ?? 0
         ear.strip = this.mixer.strips[n % 4]
         n++
       }

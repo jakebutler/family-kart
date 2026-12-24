@@ -3,6 +3,7 @@ import type { SignStyle } from '../../signs'
 import type { Site, Stage } from '../../stage'
 import { streetLamp } from '../../town'
 import { type Bag, hash, ink, KIND } from '../../mesh'
+import { figure } from '../../people'
 
 export const RED = '#e5382f'
 export const CREAM = '#fff3dc'
@@ -227,7 +228,7 @@ export function folk(
   y: number,
   z: number,
   turn: number,
-  far: boolean,
+  _far: boolean,
   o: {
     top?: string
     legs?: string
@@ -237,37 +238,32 @@ export function folk(
   },
 ) {
   const { top = '#2f7fd0', legs = '#33405c', hat, size = 1 } = o
+  const seed = Math.abs(x * 7 + z * 3) + turn
   const skin =
     o.skin ??
     ['#f3d2b0', '#e2b48a', '#c48a62', '#8d5a3c'][
       (Math.abs(x * 7 + z * 3) | 0) % 4
     ]
-  sub(
-    b,
+  const r = hash(seed * 1.3)
+  figure(b, {
     x,
     y,
     z,
     turn,
-    () => {
-      b.box(top, 0, 1.05, 0, 0.52, 0.66, 0.32)
-      b.box(skin, 0, 1.58, 0, 0.36, 0.36, 0.34)
-      if (far) return
-      for (const s of [-1, 1]) {
-        b.box(legs, s * 0.14, 0.36, 0, 0.2, 0.74, 0.24)
-        b.box(top, s * 0.34, 1.08, 0.08, 0.14, 0.56, 0.18, { x: -0.35 })
-        b.box(skin, s * 0.34, 0.82, 0.2, 0.13, 0.14, 0.14)
-        b.box('#22283c', s * 0.085, 1.62, 0.175, 0.06, 0.09, 0.02)
-      }
-      b.box('#b5493c', 0, 1.49, 0.175, 0.14, 0.04, 0.02)
-      if (!hat) {
-        b.box('#5a3a26', 0, 1.78, -0.03, 0.4, 0.14, 0.38)
-        return
-      }
-      b.tube(hat, 0, 1.74, 0, 0.32, 0, 1.79, 0, 0.32, 8)
-      b.tube(hat, 0, 1.78, 0, 0.21, 0, 1.98, 0, 0.17, 7)
-    },
+    seed,
     size,
-  )
+    skin,
+    top,
+    pants: legs,
+    hair: hat ?? '#5a3a26',
+    hat: hat ? 'straw' : undefined,
+    cut: r > 0.6 ? 'bob' : r > 0.4 ? 'bun' : 'short',
+    sleeves: r > 0.5 ? 'long' : 'short',
+    beard: r < 0.16,
+    pose: (['stand', 'hips', 'wave', 'hold'] as const)[
+      Math.floor(hash(seed * 2.9) * 4)
+    ],
+  })
 }
 
 /** Any point of the map, tied to the nearest stretch of road. */

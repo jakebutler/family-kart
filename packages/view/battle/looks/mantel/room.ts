@@ -1272,7 +1272,7 @@ function* window(
               const edge = s * (w / 2 + 17)
               const fold =
                 Math.sin(u * 44) * (2.1 - tie) + Math.sin(u * 19 + v * 2) * 0.9
-              return [edge - s * (u * wide - (1 - tie) * 0), yy, 9 + fold]
+              return [edge - s * u * wide, yy, 9 + fold]
             },
             (u) => blend('#7c1420', '#b8232f', 0.5 + 0.5 * Math.sin(u * 44)),
             { flip: s > 0 },
@@ -1367,12 +1367,11 @@ function armchair(b: Bag, far: boolean) {
     (u, v) => {
       const t = u * PI * 2
       const p = Math.sin(v * PI) ** 0.25
-      const top = 112 + 6 * Math.cos((u - 0.25) * PI * 2) * 0
       const c = Math.cos(t)
       const s = Math.sin(t)
       return [
         Math.sign(c) * Math.abs(c) ** 0.6 * 36 * p,
-        mix(20, top, v),
+        mix(20, 112, v),
         -28 - (v - 0.5) * 12 + Math.sign(s) * Math.abs(s) ** 0.6 * 9 * p,
       ]
     },

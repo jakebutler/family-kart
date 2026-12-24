@@ -370,7 +370,7 @@ export const LONGBEACH: Record<
             return [
               s * (hx - 0.3),
               -0.2 + v * Math.max(0.05, topOf(blk, z) - 0.1),
-              s > 0 ? z : -z + 0 * s,
+              s > 0 ? z : -z,
             ]
           },
           '#2aa7a8',
@@ -520,7 +520,7 @@ export const LONGBEACH: Record<
 /** The wheel by the pier: hub, spokes, rims of light. Its axle runs along z. */
 export const WHEEL = { r: 7.4, y: 9.4 }
 export function wheelFrame(b: Bag, far: boolean) {
-  const { r, y } = WHEEL
+  const { y } = WHEEL
   as(b, KIND.gloss, () => {
     for (const z of [-1.02, 0.5])
       for (const s of [-1, 1]) {
