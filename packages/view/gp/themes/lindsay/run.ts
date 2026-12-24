@@ -2,12 +2,12 @@
 // packing house. Over the street, through a water tank, over the street again,
 // over a truck, and into the juicer.
 import { sampleAt } from '../../course'
-import { hash, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { bunting } from '../../town'
 import { ball, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { folk } from './folk'
-import { crate } from './models'
+import { folk, moved } from './folk'
+import { crate, slice } from './models'
 import { heap } from './fruit'
 import { inTune, onTable, TABLE, toys, TUNE } from './play'
 import {
@@ -249,6 +249,49 @@ function arches(stage: Stage) {
   }
 }
 
+/** A fish that is a slice of orange. It faces +z and swims toward `way` x. */
+function sliceFish(b: Bag, far: boolean, way: number, seed: number) {
+  const r = 0.72 + hash(seed) * 0.3
+  slice(b, far, 0, 0, 0, r)
+  const fin = (color: string, pts: readonly (readonly [number, number])[]) => {
+    const v = pts.map(([x, y]) => b.vert(x * r * way, y * r, 0.02, ink(color)))
+    for (let i = 1; i + 1 < v.length; i++)
+      if (way > 0) b.tri(v[0], v[i], v[i + 1])
+      else b.tri(v[0], v[i + 1], v[i])
+  }
+  // Counterclockwise for a fish that looks to the right.
+  fin('#ff7a2a', [
+    [-0.86, 0],
+    [-1.75, 0.72],
+    [-1.5, 0],
+    [-1.75, -0.72],
+  ])
+  fin('#ffc04a', [
+    [0.5, 0.92],
+    [-0.1, 1.36],
+    [-0.62, 1.3],
+    [-0.5, 0.9],
+  ])
+  ball(b, WHITE, 0.45 * r * way, 0.26 * r, 0.1, 0.26 * r, undefined, 12, 8)
+  ball(b, INK, 0.5 * r * way, 0.26 * r, 0.26, 0.14 * r, undefined, 9, 6)
+  if (far) return
+  // Bubbles, small ones first.
+  b.glow = 0.5
+  for (let i = 0; i < 4; i++)
+    ball(
+      b,
+      '#c9fff4',
+      (1.35 + i * 0.3) * r * way,
+      (0.1 + i * 0.34) * r,
+      0.08,
+      0.07 + i * 0.03,
+      undefined,
+      9,
+      6,
+    )
+  b.glow = 0
+}
+
 /** The tank that one of the three chutes runs through, lying on its side. */
 function* tank(stage: Stage) {
   const { s0, s1 } = FORK
@@ -308,6 +351,23 @@ function* tank(stage: Stage) {
       b.kind = KIND.plain
     })
   yield 'hoops'
+  // Those who live on its walls swim along with the race.
+  for (let s = s0 + 9, i = 0; s < s1 - 6; s += 4, i++)
+    across(stage, s, (b, far) => {
+      const e = i % 2 ? 1 : -1
+      const a = 0.32 + hash(i * 3.7) * 0.22
+      const [c, h] = [Math.cos(a), Math.sin(a)]
+      moved(
+        b,
+        () => sliceFish(b, far, -e, i),
+        // From flat on a page to flat on the wall.
+        (v) => {
+          const r = 4.04 - v.z
+          v.set(e * (c * r - h * v.y), 1.9 + h * r + c * v.y, e * v.x)
+        },
+      )
+    })
+  yield 'fish'
   // Both mouths: a thick ring, and at the front a nose that nobody gets hurt on.
   for (const s of [s0 + 0.6, s1])
     across(stage, s, (b, far) => {
