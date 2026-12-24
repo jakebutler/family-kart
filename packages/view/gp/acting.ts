@@ -217,6 +217,12 @@ export class Acting {
     if (light < 0.5) show('float', k.mode === 'ground' ? 0.35 : 0.9)
     else if (high && (flung || tick - m.up > 34) && !k.trickPending)
       show(self.flies)
+    // Round a loop or up a wall, upside down: whoever likes flying likes this.
+    const upright = k.flat ? Math.cos(k.pitch) * Math.cos(k.roll) : 1
+    if (upright < 0.2) show(self.flies)
+    // Along a rail or in a ball they show it now and then.
+    const riding = k.mode === 'rail' || track?.rides?.[k.ride!]?.kind === 'ball'
+    if (riding && (tick + k.seat * 53) % 210 < 80) show(self.flies)
     if (
       k.small !== undefined &&
       k.small >= 0 &&

@@ -3,6 +3,7 @@ import type { Theme } from '../../theme'
 import { bay } from './bay'
 import { block } from './blocks'
 import { cast } from './cast'
+import { corner } from './corner'
 import { crate } from './crates'
 import { festive } from './festive'
 import { fx } from './fx'
@@ -55,6 +56,7 @@ export const longbeach: Theme = {
     inTheWave,
     pike,
     street,
+    corner,
     bay,
     shore,
     (stage) => stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63'),

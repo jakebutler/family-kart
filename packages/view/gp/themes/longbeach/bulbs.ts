@@ -1,5 +1,5 @@
 import type { Bag } from '../../mesh'
-import { hoop, lathe } from '../../shapes'
+import { ball, lathe, pipe } from '../../shapes'
 import type { Model } from '../../stamps'
 import { MAT, type P3 } from './kit'
 
@@ -79,9 +79,19 @@ const wreathed: Model = {
   hues: ['#e0263a'],
   reach: [14, 45, 150],
   draw(b, level) {
-    const n = [150, 60, 0][level]
+    const n = [340, 90, 0][level]
     b.kind = MAT.leaf
-    hoop(b, '#1f6a3c', 0, 0, 0, 1, 0.2, 0.2, [28, 16, 9][level])
+    const turns = [28, 16, 9][level]
+    pipe(
+      b,
+      '#1f6a3c',
+      Array.from({ length: turns + 1 }, (_, i): P3 => {
+        const a = (i / turns) * Math.PI * 2
+        return [Math.cos(a), Math.sin(a), 0]
+      }),
+      0.16,
+      [10, 6, 4][level],
+    )
     // Tufts of needles all round it, longer outside than inside.
     for (let i = 0; i < n; i++) {
       const a = i * 2.39996
@@ -111,7 +121,7 @@ const wreathed: Model = {
         const [x, y] = [Math.cos(a), Math.sin(a)]
         b.kind = MAT.gloss
         b.glow = 0.5
-        b.lump(BULBS[i % 5], x, y, 0.25, 0.085, 0.085, 0.085, i, 2)
+        ball(b, BULBS[i % 5], x, y, 0.24, 0.09, 0.09, 14, 9)
         b.glow = 0
       }
     b.kind = MAT.fabric

@@ -577,35 +577,41 @@ export const STONE: Model = plain({
 })
 
 /** Pebbles in the bed: a handful for each stamp, a unit across. */
-export const PEBBLES: Model = plain({
-  key: 'rosemary pebbles',
-  size: 1,
-  hues: ['#d9a878', '#9fb0b0', '#f1dcb4', '#a8705a'],
-  reach: [9, 24, 60, 110],
-  draw(b, level) {
-    b.kind = KIND.concrete
-    const n = [16, 12, 8, 5][level]
-    for (let i = 0; i < n; i++) {
-      const r = 0.94 * sqrt((i + 0.4) / n)
-      const a = i * 2.4
-      const d = (0.13 + 0.12 * hash(i * 5.1)) * (level > 2 ? 1.5 : 1)
-      b.slot = 1 + (i % 4)
-      ball(
-        b,
-        WHITE,
-        cos(a) * r,
-        d * 0.12,
-        sin(a) * r,
-        d,
-        d * 0.42,
-        [12, 8, 6, 4][level],
-        [6, 4, 3, 3][level],
-      )
-    }
-    b.slot = 0
-    b.kind = KIND.plain
-  },
-})
+const pebbles = (key: string, wet: number): Model =>
+  plain({
+    key,
+    size: 1,
+    hues: ['#d9a878', '#9fb0b0', '#f1dcb4', '#a8705a'],
+    reach: [9, 24, 60, 110],
+    draw(b, level) {
+      b.kind = KIND.concrete
+      b.wet = wet
+      const n = [16, 12, 8, 5][level]
+      for (let i = 0; i < n; i++) {
+        const r = 0.94 * sqrt((i + 0.4) / n)
+        const a = i * 2.4
+        const d = (0.13 + 0.12 * hash(i * 5.1)) * (level > 2 ? 1.5 : 1)
+        b.slot = 1 + (i % 4)
+        ball(
+          b,
+          WHITE,
+          cos(a) * r,
+          d * 0.12,
+          sin(a) * r,
+          d,
+          d * 0.42,
+          [12, 8, 6, 4][level],
+          [6, 4, 3, 3][level],
+        )
+      }
+      b.slot = 0
+      b.wet = 0
+      b.kind = KIND.plain
+    },
+  })
+export const PEBBLES = pebbles('rosemary pebbles', 0)
+/** The same with nets of light on them, as at the bottom of a brook. */
+export const BED = pebbles('rosemary bed', 1)
 
 /** A leaf of an oak that let go. A unit long, along +z, curled. */
 export function oakLeaf(b: Bag, level: number, curl = 0.2) {
