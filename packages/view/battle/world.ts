@@ -622,29 +622,25 @@ export class BattleWorld extends GpWorld {
         (x + (k.x - x) * u - f.x) * -nz + (z + (k.z - z) * u - f.z) * nx
       return Math.abs(across) < f.w / 2 + 0.5 && y - f.y < f.h + 1
     })
-    if (room === this.roomOfSeat(k.seat))
-      for (const [side, up] of [
-        [0, 0.5],
-        [0, 1.6],
-        [0.7, 0.9],
-        [-0.7, 0.9],
+    if (room === this.roomOfSeat(k.seat)) {
+      // Bushes and the like are rounder and higher than what stops a kart. In
+      // the alleys of the fort a wall is always near, and just as high.
+      const loose = this.def.key !== 'fort'
+      const wide = loose ? 0.45 : 0.05
+      for (const [side, up, less] of [
+        [0, 0.5, loose ? 1.1 : 0],
+        [0, 1.6, 0],
+        [0.7, 0.9, 0],
+        [-0.7, 0.9, 0],
       ]) {
         const px = k.x + Math.cos(k.yaw) * side
         const pz = k.z + Math.sin(k.yaw) * side
-        const t = sight(
-          this.space,
-          room,
-          px,
-          k.y + up,
-          pz,
-          x,
-          y,
-          z,
-          0.05,
-          false,
-        )
-        hidden ||= t < 0.98
+        const low = Math.max(k.y + 0.6, y - less)
+        hidden ||=
+          sight(this.space, room, px, k.y + up, pz, x, low, z, wide, false) <
+          0.98
       }
+    }
     one.wide +=
       ((hidden ? 1.5 : 0) - one.wide) *
       (1 - Math.exp(-dt / (hidden ? 0.05 : 0.2)))
