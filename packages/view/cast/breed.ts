@@ -123,7 +123,7 @@ export function mane(
       const [x, y, z] = at(u)
       const d = way(u)
       const len = Math.hypot(...d) || 1
-      const l = long * (0.86 + 0.28 * Math.abs(wave(i * 5.3 + 1)))
+      const l = long * (0.8 + 0.4 * Math.abs(wave(i * 5.3 + n)))
       const [a, b, e] = d.map((v) => (v / len) * l)
       const paint =
         typeof tone === 'function'
@@ -147,6 +147,52 @@ export function mane(
         { steps: 6, sides: 7, across: [-b, a, 0.001] },
       )
     }
+}
+
+/**
+ * Rows of locks that lie down the back of a round head, each over the next.
+ * `up` is where a row grows: 1.5 is the crown, 0 the widest place.
+ */
+export function scruff(
+  c: Clay,
+  [y, z, w, h, d]: [y: number, z: number, w: number, h: number, d: number],
+  rows: readonly {
+    up: number
+    n: number
+    spread: number
+    long: number
+    wide: number
+    tone: Paint
+  }[],
+  fur = 0.02,
+) {
+  // From below, so that upper rows cover the roots of lower ones.
+  for (const { up, n, spread, long, wide, tone } of rows) {
+    const round = (u: number) => (u - 0.5) * spread
+    const [flat, high] = [Math.cos(up), Math.sin(up)]
+    mane(
+      c,
+      tone,
+      [
+        {
+          n,
+          long,
+          wide,
+          at: (u) => [
+            wave(round(u)) * flat * w * 0.98,
+            y + high * h * 0.98,
+            z + Math.cos(round(u)) * flat * d * 0.98,
+          ],
+          way: (u) => [
+            wave(round(u)) * (high + 0.3) * w + 0.07 * wave(u * 97 + up * 5),
+            -(flat + 0.12) * h,
+            Math.cos(round(u)) * (high + 0.3) * d,
+          ],
+        },
+      ],
+      fur,
+    )
+  }
 }
 
 /** A tail on joints along `line`, drawn with ribs along the same places. */
