@@ -1,5 +1,6 @@
 import { LANES } from '../../../../gp/courses/longbeach'
 import type { Theme } from '../../theme'
+import { bay } from './bay'
 import { block } from './blocks'
 import { cast } from './cast'
 import { fx } from './fx'
@@ -7,6 +8,7 @@ import { ground, land, look, PLANK, rail, spans, tones, verge } from './ground'
 import { MAT } from './kit'
 import { pike } from './pike'
 import { sea } from './sea'
+import { shore } from './shore'
 import { sky } from './sky'
 import { coaster, cycloneLook } from './coaster'
 import { ship } from './ship'
@@ -49,6 +51,8 @@ export const longbeach: Theme = {
     inTheWave,
     pike,
     street,
+    bay,
+    shore,
     (stage) => stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63'),
   ],
   cast,
