@@ -88,7 +88,7 @@ export function shell(b: Bag, far: boolean, r: Room) {
               '#c9a75a',
               upright(x + 3, y + ((x / 6) % 2 ? 3 : 0), 0.05),
               ring(0, 0, 0.62, 0.62, 8, 0.4),
-              { thick: 0.03, folded: true },
+              { thick: 0.03, flat: true },
             )
         }
       }

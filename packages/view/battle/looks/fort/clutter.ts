@@ -1,4 +1,4 @@
-import { type Bag, hash, KIND } from '../../../gp/mesh'
+import { type Bag, hash, ink, KIND } from '../../../gp/mesh'
 import { ball, lathe, pipe } from '../../../gp/shapes'
 import { bow, crate, gift, kraft } from './boxes'
 import {
@@ -466,7 +466,7 @@ export function carton(
         const [p, q] = [(w / n) * 0.38, h * 0.38]
         card(b, tone, f, rect(2 * p, 2 * q, -p, -q), {
           thick: 0.03,
-          folded: true,
+          flat: true,
           holes: [rect(2 * p - 0.3, 2 * q - 0.3, 0.15 - p, 0.15 - q)],
         })
         card(
@@ -476,7 +476,7 @@ export function carton(
           i % 2
             ? ring(0, 0, p * 0.62, p * 0.62, 10, 0.45)
             : ring(0, 0, p * 0.55, p * 0.55, 20),
-          { thick: 0.03, folded: true },
+          { thick: 0.03, flat: true },
         )
       }
     }
@@ -543,7 +543,7 @@ export function print(b: Bag, f: Frame, color: string, r: number) {
   const dab = (x: number, y: number, rx: number, ry: number) =>
     card(b, color, f, ring(x * r, y * r, rx * r, ry * r, 16), {
       thick: 0.02,
-      folded: true,
+      flat: true,
     })
   dab(0, -0.25, 0.75, 0.6)
   dab(-0.95, 0.4, 0.28, 0.36)
@@ -570,7 +570,7 @@ export function scratches(b: Bag, x: number, y: number, seed: number) {
         [lean - 0.05, l],
         [-0.02, l * 0.5],
       ],
-      { thick: 0.02, folded: true },
+      { thick: 0.02, flat: true },
     )
     card(
       b,
@@ -582,8 +582,21 @@ export function scratches(b: Bag, x: number, y: number, seed: number) {
         [lean, l],
         [-0.005, l * 0.5],
       ],
-      { thick: 0.02, folded: true },
+      { thick: 0.02, flat: true },
     )
+  }
+}
+
+/** What was drawn since `from` is only there for whoever comes close. */
+export function closeUp(b: Bag, from: number) {
+  const to = b.idx.length
+  if (to === from) return
+  const { raw, length } = b.only
+  if (length && raw[length - 1] === from) raw[length - 1] = to
+  else {
+    const k = b.only.room(2)
+    b.only.raw[k] = from
+    b.only.raw[k + 1] = to
   }
 }
 
@@ -615,7 +628,20 @@ export function chain(
         mid[2] + u[2] * c + w[2] * s,
       ]
     })
-    pipe(b, tones[i % tones.length], loop, 0.05, 4)
+    const tone = tones[i % tones.length]
+    const from = b.idx.length
+    pipe(b, tone, loop, 0.05, 4)
+    closeUp(b, from)
+    // Farther off each ring is a scrap of paper.
+    const c = ink(tone)
+    const grain = b.grain(0, 1, 0, 1, 0, 0)
+    const [e, f, g, h] = [loop[0], loop[2], loop[5], loop[7]].map((v) =>
+      b.put(...v, 0, 1, 0, grain, c, 1),
+    )
+    b.rest(e, f, g)
+    b.rest(e, g, h)
+    b.rest(e, g, f)
+    b.rest(e, h, g)
   }
   b.crisp = false
 }
