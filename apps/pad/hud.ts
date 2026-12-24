@@ -177,7 +177,7 @@ export function statusHud(state: Status, connected: boolean) {
   el('trackName').hidden = !course
   el('venue').hidden = !(title || course)
   el('brand').hidden = !el('venue').hidden
-  el('battle').hidden = !battle || phase === 'results'
+  el('battle').hidden = !state.battle || phase === 'results'
   if (battle) battleStatus(state)
   el('outcome').hidden = !result
   el('controls').hidden = result

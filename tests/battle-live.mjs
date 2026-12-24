@@ -118,7 +118,8 @@ async function play(arena) {
 
   async function begin() {
     for (const p of phones)
-      await p.locator('body[data-ready=false] #ready').tap()
+      // It beats like a heart, and so never stands still.
+      await p.locator('body[data-ready=false] #ready').tap({ force: true })
     await tv.locator('#start:enabled').click()
     await phase(tv, 'countdown')
     await phase(tv, 'race')
@@ -195,7 +196,7 @@ async function play(arena) {
   await shoot(tv, 'watch')
   await shoot(one, 'pad-out')
   await tv.evaluate(() => familyKart.drive(false))
-  await one.locator('#item').tap()
+  await one.locator('#item').tap({ force: true })
   await tv.waitForFunction(
     () => familyKart.race().battle.drivers[0].prank > 400,
   )
