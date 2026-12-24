@@ -22,6 +22,7 @@ import {
   type V3,
 } from './kit'
 import { BASE } from './shelf'
+import { close, instead } from './stuff'
 
 const PI = Math.PI
 
@@ -183,7 +184,17 @@ export function drawStand(site: Site, i: number) {
         for (let k = 0; k < beads; k++) {
           const a = (k / beads) * PI * 2
           const d = r + 3.4
-          ball(b, GOLD, Math.sin(a) * d, -0.95, Math.cos(a) * d, 0.36, 0.36, 7, 5)
+          ball(
+            b,
+            GOLD,
+            Math.sin(a) * d,
+            -0.95,
+            Math.cos(a) * d,
+            0.36,
+            0.36,
+            7,
+            5,
+          )
         }
       })
     // Brass plates, one to each side of the shelf.
@@ -204,7 +215,17 @@ export function drawStand(site: Site, i: number) {
         )
         for (const e of [-1, 1])
           for (const h of [0.6, 4])
-            ball(b, '#8a5f1a', e * 11.2, 6.6 - BASE + h, bend(11.2) + 0.5, 0.36, 0.36, 8, 5)
+            ball(
+              b,
+              '#8a5f1a',
+              e * 11.2,
+              6.6 - BASE + h,
+              bend(11.2) + 0.5,
+              0.36,
+              0.36,
+              8,
+              5,
+            )
       })
     }
   })
@@ -270,8 +291,7 @@ export function drawBank(site: Site, i: number, hue = '#f2f6ff') {
             1.15 * noise2(s * 9 + i * 7, c * 9) ** 1.4 +
             0.3 * noise2(s * 31, c * 31)
           const h = 0.12 + open * puff
-          const d =
-            room.r - 0.95 * (0.4 + 0.6 * open) + v * (0.95 + 0.5 * open)
+          const d = room.r - 0.95 * (0.4 + 0.6 * open) + v * (0.95 + 0.5 * open)
           return [s * d, h * smooth(-0.1, 1, v) - 0.05, c * d]
         },
         hue,
@@ -300,16 +320,17 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
   const n = far ? 16 : 44
   // A tube of light at the inner edge, between two of gold.
   as(b, KIND.gloss, () => {
-    lit(b, 0.62, () =>
-      pipe(b, p.color, line(-0.12, 0, n), 0.17, far ? 5 : 10),
-    )
+    lit(b, 0.62, () => pipe(b, p.color, line(-0.12, 0, n), 0.17, far ? 5 : 10))
     pipe(b, GOLD, line(0.1, 0.2, n), 0.07, 5)
     pipe(b, GOLD, line(0.1, -0.2, n), 0.07, 5)
   })
-  garland(b, line(0.42, 0, far ? 16 : 30), 0.62, i * 17, {
-    berries: !far,
-    step: far ? 0.5 : 0.24,
-  })
+  const ivy = (n: number, step: number, berries: boolean) =>
+    garland(b, line(0.42, 0, n), 0.62, i * 17, { berries, step })
+  if (far) ivy(14, 0.7, false)
+  else {
+    close(b, () => ivy(30, 0.24, true))
+    instead(b, () => ivy(14, 0.6, false))
+  }
   const pale = blend(p.color, '#ffffff', 0.35)
   const bulbs = far ? 13 : 27
   for (let k = 0; k < bulbs; k++) {
@@ -321,14 +342,27 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
     })
     b.phase = 0
   }
-  if (!far) {
+  close(b, () => {
     for (let k = 0; k < 16; k++) {
       const [x, y] = at((k + 0.5) / 16, 0.5)
       const s = k % 2 ? 1 : -1
       if (k % 4 === 3)
         as(b, KIND.gloss, () => {
           for (let q = 0; q < 5; q++)
-            sprig(b, q % 2 ? '#8a5a34' : '#6b4226', x, y, s * 0.5, jit(q + k), 0.5, s, 0.3, q + k, 4, 0.3)
+            sprig(
+              b,
+              q % 2 ? '#8a5a34' : '#6b4226',
+              x,
+              y,
+              s * 0.5,
+              jit(q + k),
+              0.5,
+              s,
+              0.3,
+              q + k,
+              4,
+              0.3,
+            )
         })
       else
         bauble(b, k % 3 ? tone(p.color, -0.12) : '#e9b84e', x, y, s * 0.5, 0.17)
@@ -352,7 +386,7 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
         '#f4f8ff',
       ),
     )
-  }
+  })
   for (const s of far ? [1] : [-1, 1]) {
     b.place(p.x, p.y, p.z, s > 0 ? p.yaw : p.yaw + PI)
     bow(b, tone(p.color, -0.18), 0, spring + r + 0.5, 0.5, 0.75)

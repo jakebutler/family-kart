@@ -115,4 +115,3 @@ export function draw(b: Bag, blk: Block, far: boolean) {
   }
   b.kind = KIND.plain
 }
-

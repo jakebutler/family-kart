@@ -112,14 +112,9 @@ export function card(
   nv = 1,
   cells = false,
 ) {
-  skin(
-    b,
-    nu,
-    nv,
-    (u, v) => [x + (u - 0.5) * w, y + (v - 0.5) * h, z],
-    color,
-    { cells },
-  )
+  skin(b, nu, nv, (u, v) => [x + (u - 0.5) * w, y + (v - 0.5) * h, z], color, {
+    cells,
+  })
 }
 
 /** A ring that lies flat, or that stands facing z. */
@@ -161,7 +156,6 @@ export function snowRoof(
   over: number,
   thick: number,
   seed: number,
-  bare = 0,
 ) {
   const half = w / 2 + over
   const drop = (rise / (w / 2)) * over
@@ -173,15 +167,16 @@ export function snowRoof(
     skin(
       b,
       nu,
-      nv * 1,
+      nv,
       (u, v) => {
         // From the eave on the left over the ridge to the one on the right.
-        const s = 1 - v * 2
+        const s = v * 2 - 1
         const a = Math.abs(s)
         const rag =
           0.92 +
-          bare * 0 +
-          0.09 * (noise2(u * long * 0.9 + seed, Math.sign(s) * 9 + 20) - 0.5) * 2
+          0.09 *
+            (noise2(u * long * 0.9 + seed, Math.sign(s) * 9 + 20) - 0.5) *
+            2
         const end = Math.abs(u * 2 - 1)
         const lip = Math.sqrt(Math.max(0, 1 - ((a - 0.93) / 0.075) ** 2))
         const fall = a > 0.93 ? lip : 1
@@ -197,8 +192,7 @@ export function snowRoof(
           (u - 0.5) * long,
         ]
       },
-      (u, v) =>
-        noise2(u * 9 + seed, v * 7) > 0.56 ? BLUE : SNOW,
+      (u, v) => (noise2(u * 9 + seed, v * 7) > 0.56 ? BLUE : SNOW),
     )
     b.crease = undefined
   })
@@ -543,7 +537,8 @@ export function bow(
             2,
             cut(b, 8, 3),
             (u, v) => [
-              x + s * r * (0.12 + 0.55 * v + 0.05 * Math.sin(v * 9)) +
+              x +
+                s * r * (0.12 + 0.55 * v + 0.05 * Math.sin(v * 9)) +
                 (u - 0.5) * r * 0.3,
               y - r * 1.25 * v,
               z + r * (0.12 + 0.07 * Math.sin(v * 8 + s)),
@@ -570,7 +565,8 @@ export function bauble(
     if (band && b.fine)
       ball(
         b,
-        (row) => (row === 4 || row === 6 ? band : row === 5 ? '#fff6dc' : color),
+        (row) =>
+          row === 4 || row === 6 ? band : row === 5 ? '#fff6dc' : color,
         x,
         y,
         z,
@@ -650,7 +646,12 @@ export function pane(
       const mid = b.vert(x, y + h / 2 - r, z, c, 1.1)
       const v = Array.from({ length: n + 1 }, (_, i) => {
         const a = (i / n) * PI
-        return b.vert(x + Math.cos(a) * r, y + h / 2 - r + Math.sin(a) * r, z, c)
+        return b.vert(
+          x + Math.cos(a) * r,
+          y + h / 2 - r + Math.sin(a) * r,
+          z,
+          c,
+        )
       })
       for (let i = 0; i < n; i++) b.tri(mid, v[i], v[i + 1])
       card(b, glow, x, y - r / 2, z, w, h - r)
@@ -692,8 +693,7 @@ export function pane(
       b.box(frame, x + (i / bars[0] - 0.5) * w, y, z + 0.02, t * 0.4, h, 0.05)
     for (let i = 1; i < bars[1]; i++)
       b.box(frame, x, y + (i / bars[1] - 0.5) * h, z + 0.02, w, t * 0.4, 0.05)
-    if (sill)
-      b.box(frame, x, y - h / 2 - t, z + 0.08, w + 3 * t, t * 0.9, 0.22)
+    if (sill) b.box(frame, x, y - h / 2 - t, z + 0.08, w + 3 * t, t * 0.9, 0.22)
   })
   if (sill && snow)
     snowPad(b, x, y - h / 2 - t2(w, h), z + 0.1, w * 0.56, 0.11, 0.1, seed)
@@ -783,7 +783,18 @@ export function pine(
   lights = false,
 ) {
   as(b, KIND.wood, () =>
-    b.tube('#5d3f2a', 0, -0.2, 0, wide * 0.13, 0, tall * 0.4, 0, wide * 0.07, 7),
+    b.tube(
+      '#5d3f2a',
+      0,
+      -0.2,
+      0,
+      wide * 0.13,
+      0,
+      tall * 0.4,
+      0,
+      wide * 0.07,
+      7,
+    ),
   )
   const tiers = far ? 5 : 9
   const boughs = far ? 7 : 13
@@ -803,9 +814,15 @@ export function pine(
       const cos = Math.cos(a)
       const sin = Math.sin(a)
       const steps = far ? 2 : 4
-      const put = (s: number, side: number, up: number, c: string, k: number) => {
+      const put = (
+        s: number,
+        side: number,
+        up: number,
+        c: string,
+        k: number,
+      ) => {
         const out = r * lean * s
-        const h = y + rise * (1 - s) ** 1.5 - drop * s * s + up
+        const h = y + rise * Math.max(0, 1 - s) ** 1.5 - drop * s * s + up
         const q = side * w * Math.sin(PI * (0.12 + 0.72 * s)) ** 0.8
         b.sway = 0.02 + 0.05 * s
         return b.vert(cos * out - sin * q, h, sin * out + cos * q, ink(c), k)
@@ -826,8 +843,8 @@ export function pine(
           b.idx.push(old[0], row[1], row[0], old[0], old[1], row[1])
           b.idx.push(old[1], row[2], row[1], old[1], old[2], row[2])
           if (!far)
-            b.idx.push(old[0], row[0], row[1], old[0], row[1], old[1]),
-              b.idx.push(old[1], row[1], row[2], old[1], row[2], old[2])
+            (b.idx.push(old[0], row[0], row[1], old[0], row[1], old[1]),
+              b.idx.push(old[1], row[1], row[2], old[1], row[2], old[2]))
         }
         old = row
       }
@@ -857,17 +874,7 @@ export function pine(
         const out = r * lean
         const c = BULBS[(i * 3 + k) % 5]
         lit(b, 1, () =>
-          ball(
-            b,
-            c,
-            cos * out,
-            y - drop + 0.02,
-            sin * out,
-            0.075,
-            0.1,
-            6,
-            4,
-          ),
+          ball(b, c, cos * out, y - drop + 0.02, sin * out, 0.075, 0.1, 6, 4),
         )
       }
     }

@@ -57,10 +57,18 @@ function glowOf(s: Shelf) {
     const fire = Math.max(0, z - s.front) / (s.back - s.front)
     const low = smooth(70, -30, y)
     const lamp = Math.exp(
-      -(((x - LAMP[0]) / 95) ** 2 + ((y - LAMP[1]) / 80) ** 2 + ((z - LAMP[2]) / 95) ** 2),
+      -(
+        ((x - LAMP[0]) / 95) ** 2 +
+        ((y - LAMP[1]) / 80) ** 2 +
+        ((z - LAMP[2]) / 95) ** 2
+      ),
     )
     const tree = Math.exp(
-      -(((x - TREE[0]) / 110) ** 2 + ((y - 10) / 90) ** 2 + ((z - TREE[2]) / 100) ** 2),
+      -(
+        ((x - TREE[0]) / 110) ** 2 +
+        ((y - 10) / 90) ** 2 +
+        ((z - TREE[2]) / 100) ** 2
+      ),
     )
     return 0.045 + 0.1 * fire * low + 0.34 * lamp + 0.13 * tree
   }
@@ -130,7 +138,19 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
         [-9.5, 2.6, 2.6],
       ]
       for (const [y, r, z] of edge)
-        b.tube('#6a3a1f', -w / 2, s.top + y, s.front + z, r, w / 2, s.top + y, s.front + z, r, 14, false)
+        b.tube(
+          '#6a3a1f',
+          -w / 2,
+          s.top + y,
+          s.front + z,
+          r,
+          w / 2,
+          s.top + y,
+          s.front + z,
+          r,
+          14,
+          false,
+        )
     })
     yield 'shelf'
   }
@@ -149,7 +169,9 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
             const e = 1 - Math.max(0, Math.abs(1 - v * 2) - 0.9) / 0.1
             return [
               x,
-              0.2 + (0.7 + 1.5 * noise2(x * 0.11 + i * 13, z * 0.12)) * Math.sqrt(Math.max(0, e)),
+              0.2 +
+                (0.7 + 1.5 * noise2(x * 0.11 + i * 13, z * 0.12)) *
+                  Math.sqrt(Math.max(0, e)),
               z + jit(Math.round(u * 30) + i * 60) * 0.9,
             ]
           },
@@ -167,7 +189,12 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
         loop.map(([x, y, z]): V3 => [x, y + 1.9, z]),
         3.4,
         0.36,
-        [['#8fd0ff', '#ffffff'], ['#ffb03a', '#ffe08a'], ['#ff6ac0', '#58e0e0'], ['#ff4a3c', '#ffc84a']][i % 4],
+        [
+          ['#8fd0ff', '#ffffff'],
+          ['#ffb03a', '#ffe08a'],
+          ['#ff6ac0', '#58e0e0'],
+          ['#ff4a3c', '#ffc84a'],
+        ][i % 4],
       )
       for (let k = 0; k < 9; k++) {
         const a = k * 2.4 + i
@@ -219,7 +246,16 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
           )
           const span = w / n - 0.55
           b.bevel = 0.42
-          if (far) b.box(c, cutOff ? q - span / 4 : q, y, 0, cutOff ? span / 2 : span, bh - 0.55, 1.6)
+          if (far)
+            b.box(
+              c,
+              cutOff ? q - span / 4 : q,
+              y,
+              0,
+              cutOff ? span / 2 : span,
+              bh - 0.55,
+              1.6,
+            )
           else
             b.box(
               c,
@@ -242,7 +278,9 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
 
   // ---- The beam with the stockings ------------------------------------------
   const beam = 28.5
-  const hooks = NAMES.map((_, i) => mix(s.x0 + 22, s.x1 - 22, (i + 0.5) / NAMES.length))
+  const hooks = NAMES.map((_, i) =>
+    mix(s.x0 + 22, s.x1 - 22, (i + 0.5) / NAMES.length),
+  )
   for (let k = 0; k < sections; k++) {
     const w = wideWall / sections
     const x = s.x0 - 3 + w * (k + 0.5)
@@ -255,13 +293,34 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
       const swag = Array.from({ length: n * 4 + 1 }, (_, i): V3 => {
         const u = i / (n * 4)
         const p = (u * n) % 1
-        return [(u - 0.5) * w, 3.6 - 3.6 * Math.sin(p * PI) ** 0.9, 6.4 - 0.5 * Math.sin(p * PI)]
+        return [
+          (u - 0.5) * w,
+          3.6 - 3.6 * Math.sin(p * PI) ** 0.9,
+          6.4 - 0.5 * Math.sin(p * PI),
+        ]
       })
       garland(b, swag, 2.7, k * 31, { berries: !far, step: 1.35 })
-      string(b, swag.map(([x, y, z]): V3 => [x, y - 0.4, z + 1.7]), 3.1, 0.42)
+      string(
+        b,
+        swag.map(([x, y, z]): V3 => [x, y - 0.4, z + 1.7]),
+        3.1,
+        0.42,
+      )
       if (!far)
         for (let i = 0; i < n; i++)
-          sprig(b, '#3b8f58', ((i + 0.5) / n - 0.5) * w, 0.6, 7, 0, -1, 0.2, 3, i, 9)
+          sprig(
+            b,
+            '#3b8f58',
+            ((i + 0.5) / n - 0.5) * w,
+            0.6,
+            7,
+            0,
+            -1,
+            0.2,
+            3,
+            i,
+            9,
+          )
       for (let i = 0; i <= n; i += 2) {
         const q = (i / n - 0.5) * w
         bow(b, '#c3202f', q, 3.4, 7.6, 2.6)
@@ -269,7 +328,15 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
       const n2 = 5
       for (let i = 0; i < n2; i++) {
         const q = ((i + 0.5) / n2 - 0.5) * w
-        bauble(b, ['#c8202e', '#e0a530', '#1f7a4a', '#e8e4da', '#2e63b8'][i], q, -2.6, 7.4, 1.35, '#fff0c4')
+        bauble(
+          b,
+          ['#c8202e', '#e0a530', '#1f7a4a', '#e8e4da', '#2e63b8'][i],
+          q,
+          -2.6,
+          7.4,
+          1.35,
+          '#fff0c4',
+        )
         b.tube(GOLD, q, -1.2, 7.4, 0.07, q, 0.6, 7, 0.07, 4)
       }
     })
@@ -314,12 +381,33 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
   // ---- Keepsakes along the back of the shelf ----------------------------------
   const lane = s.r * 1.1 + 13
   const [g0, , g2] = s.gaps
-  put(g0 - 13, s.top, lane, PI + 0.16, (b, far) => drawFrame(b, far, 27, 34), 0.05)
-  put(g0 + 15, s.top, lane + 5, PI - 0.2, (b, far) => drawFrame(b, far, 22, 28), 0.05)
+  put(
+    g0 - 13,
+    s.top,
+    lane,
+    PI + 0.16,
+    (b, far) => drawFrame(b, far, 27, 34),
+    0.05,
+  )
+  put(
+    g0 + 15,
+    s.top,
+    lane + 5,
+    PI - 0.2,
+    (b, far) => drawFrame(b, far, 22, 28),
+    0.05,
+  )
   photo(site, 'family', g0 - 13, s.top + 19.2, lane, PI + 0.16, 27, 34)
   photo(site, 'racers', g0 + 15, s.top + 16.2, lane + 5, PI - 0.2, 22, 28)
   yield 'photographs'
-  put(s.ends[0] - 4, s.top, lane - 6, PI + 0.5, (b, far) => drawBooks(b, far), 0.05)
+  put(
+    s.ends[0] - 4,
+    s.top,
+    lane - 6,
+    PI + 0.5,
+    (b, far) => drawBooks(b, far),
+    0.05,
+  )
   books(site, s.ends[0] - 4, s.top, lane - 6, PI + 0.5)
   yield 'books'
   for (const [x, z, seed] of [
@@ -332,7 +420,14 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
     put(x, s.top, z, seed, (b, far) => drawCandles(b, far, seed), 0.16)
     yield 'candles'
   }
-  put(s.ends[1] + 1, s.top, -(s.r + 9), 0.5, (b, far) => drawCocoa(b, far), 0.05)
+  put(
+    s.ends[1] + 1,
+    s.top,
+    -(s.r + 9),
+    0.5,
+    (b, far) => drawCocoa(b, far),
+    0.05,
+  )
   yield 'cocoa'
 
   // ---- The living room ------------------------------------------------------
@@ -345,8 +440,40 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
   put(180, s.floor, -300, 0, (b) => {
     as(b, KIND.gloss, () => {
       // A table with a gramophone, whose horn is always in the picture.
-      lathe(b, '#5a3119', 0, 40, 0, [[2, 0], [3, 8], [2, 16], [24, 20], [25, 23], [0, 23]], 24)
-      lathe(b, '#c08a34', 0, 66, 0, [[1.4, 0], [1.6, 9], [4, 17], [11, 25], [21, 30], [20, 30.5], [9, 25], [2, 16]], 26)
+      lathe(
+        b,
+        '#5a3119',
+        0,
+        40,
+        0,
+        [
+          [2, 0],
+          [3, 8],
+          [2, 16],
+          [24, 20],
+          [25, 23],
+          [0, 23],
+        ],
+        24,
+      )
+      lathe(
+        b,
+        '#c08a34',
+        0,
+        66,
+        0,
+        [
+          [1.4, 0],
+          [1.6, 9],
+          [4, 17],
+          [11, 25],
+          [21, 30],
+          [20, 30.5],
+          [9, 25],
+          [2, 16],
+        ],
+        26,
+      )
     })
   })
   yield 'gramophone'
@@ -361,7 +488,14 @@ type Put = (
   more?: number,
 ) => void
 
-function cone(b: Bag, x: number, y: number, z: number, r: number, seed: number) {
+function cone(
+  b: Bag,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  seed: number,
+) {
   as(b, KIND.wood, () => {
     ball(b, '#4a2f1c', x, y + r * 0.6, z, r * 0.72, r, 8, 5)
     if (!b.fine) return
@@ -438,12 +572,20 @@ function stocking(
       // Snowflakes in rows, as in a Nordic jumper.
       const [i, j] = [col % 7, row % 9]
       const [x, y] = [Math.abs(i - 3), Math.abs(j - 4)]
-      return j === 8 || (x === y && x < 3) || (x === 0 && y < 4) || (y === 0 && x < 4)
+      return j === 8 ||
+        (x === y && x < 3) ||
+        (x === 0 && y < 4) ||
+        (y === 0 && x < 4)
         ? c
         : a
     }
-    if (pattern === 2) return (row + col) % 8 < 2 || (row - col + 280) % 8 < 1 ? c : a
-    return row % 10 < 1 || (row % 10 === 5 && col % 3 === 0) || (row % 10 > 7 && col % 2) ? c : a
+    if (pattern === 2)
+      return (row + col) % 8 < 2 || (row - col + 280) % 8 < 1 ? c : a
+    return row % 10 < 1 ||
+      (row % 10 === 5 && col % 3 === 0) ||
+      (row % 10 > 7 && col % 2)
+      ? c
+      : a
   }
   as(b, KIND.stucco, () =>
     skin(
@@ -490,19 +632,65 @@ function stocking(
   as(b, KIND.gloss, () => {
     ring(b, a, 3.2 * h * -side, 2.2 * h, 0, 1.3 * h, 0.26 * h, true, 14)
     if (seed % 3 === 0) {
-      pipe(b, '#ffffff', [[1.2, 0, 0], [1.2, 5.4, 0], [0.4, 6.8, 0], [-0.9, 6.7, 0], [-1.3, 5.5, 0]].map(([x, y]): V3 => [x * h, y * h, 0.4]), 0.5 * h, 8)
+      pipe(
+        b,
+        '#ffffff',
+        [
+          [1.2, 0, 0],
+          [1.2, 5.4, 0],
+          [0.4, 6.8, 0],
+          [-0.9, 6.7, 0],
+          [-1.3, 5.5, 0],
+        ].map(([x, y]): V3 => [x * h, y * h, 0.4]),
+        0.5 * h,
+        8,
+      )
       if (!far)
         for (let i = 0; i < 6; i++)
-          ring(b, '#d3202c', 1.2 * h, (0.6 + i * 0.95) * h, 0.4, 0.42 * h, 0.17 * h, false, 10)
+          ring(
+            b,
+            '#d3202c',
+            1.2 * h,
+            (0.6 + i * 0.95) * h,
+            0.4,
+            0.42 * h,
+            0.17 * h,
+            false,
+            10,
+          )
     } else if (seed % 3 === 1) {
-      b.box(BULBS[seed % 5], 0.4 * h, 1.6 * h, 0, 3.6 * h, 3.4 * h, 2.6 * h, { z: 0.16 })
-      b.box('#fff3c8', 0.4 * h, 1.6 * h, 0, 0.7 * h, 3.5 * h, 2.7 * h, { z: 0.16 })
+      b.box(BULBS[seed % 5], 0.4 * h, 1.6 * h, 0, 3.6 * h, 3.4 * h, 2.6 * h, {
+        z: 0.16,
+      })
+      b.box('#fff3c8', 0.4 * h, 1.6 * h, 0, 0.7 * h, 3.5 * h, 2.7 * h, {
+        z: 0.16,
+      })
       bow(b, '#fff3c8', 0.2 * h, 3.4 * h, 0.4, 1.5 * h, false)
     } else {
       ball(b, '#c99255', 0.6 * h, 1.9 * h, 0, 1.9 * h, 1.7 * h, 14, 8)
       for (const q of [-1, 1]) {
-        ball(b, '#b57d42', (0.6 + q * 1.5) * h, 3.2 * h, 0, 0.8 * h, undefined, 10, 6)
-        ball(b, '#23160e', (0.6 + q * 0.62) * h, 2.2 * h, 1.7 * h, 0.23 * h, undefined, 8, 5)
+        ball(
+          b,
+          '#b57d42',
+          (0.6 + q * 1.5) * h,
+          3.2 * h,
+          0,
+          0.8 * h,
+          undefined,
+          10,
+          6,
+        )
+        ball(
+          b,
+          '#23160e',
+          (0.6 + q * 0.62) * h,
+          2.2 * h,
+          1.7 * h,
+          0.23 * h,
+          undefined,
+          8,
+          5,
+        )
       }
       ball(b, '#ecd0a2', 0.6 * h, 1.4 * h, 1.4 * h, 0.8 * h, 0.6 * h, 10, 6)
       ball(b, '#23160e', 0.6 * h, 1.7 * h, 2.1 * h, 0.26 * h, undefined, 8, 5)
@@ -524,7 +712,14 @@ function photo(
   const oval = (ctx: CanvasRenderingContext2D, W: number, H: number) => {
     ctx.fillStyle = '#e9dcc0'
     ctx.fillRect(0, 0, W, H)
-    const g = ctx.createRadialGradient(W / 2, H * 0.42, 20, W / 2, H / 2, H * 0.62)
+    const g = ctx.createRadialGradient(
+      W / 2,
+      H * 0.42,
+      20,
+      W / 2,
+      H / 2,
+      H * 0.62,
+    )
     g.addColorStop(0, '#fff3d6')
     g.addColorStop(0.7, '#e2bd85')
     g.addColorStop(1, '#a87b4a')
@@ -566,7 +761,16 @@ function photo(
       ctx.ellipse(x, y - s * 1.24, s * 0.42, s * 0.4, 0, 0, 7)
     } else if (hair === 3) {
       ctx.ellipse(x, y - s * 0.22, s * 0.84, s * 0.9, 0, PI, 0)
-      for (const q of [-1, 1]) ctx.ellipse(x + q * s * 1.05, y + s * 0.2, s * 0.32, s * 0.55, q * 0.3, 0, 7)
+      for (const q of [-1, 1])
+        ctx.ellipse(
+          x + q * s * 1.05,
+          y + s * 0.2,
+          s * 0.32,
+          s * 0.55,
+          q * 0.3,
+          0,
+          7,
+        )
     } else ctx.ellipse(x, y - s * 0.28, s * 0.84, s * 0.84, 0, PI, 0)
     ctx.fill()
   }
@@ -629,7 +833,15 @@ function books(site: Site, x: number, y: number, z: number, yaw: number) {
     const up = [0, 7.4, 14.3, 20.7][i] + h / 2
     site.signs.add(
       text,
-      { back, edge: back, ink, bare: true, slim: true, lit: true, font: 'Georgia, serif' },
+      {
+        back,
+        edge: back,
+        ink,
+        bare: true,
+        slim: true,
+        lit: true,
+        font: 'Georgia, serif',
+      },
       x - Math.sin(yaw) * (10.3 - i * 0.7),
       y + up,
       z + Math.cos(yaw) * (10.3 - i * 0.7),
@@ -645,11 +857,18 @@ function* walls(site: Site, s: Shelf, put: Put): Generator<string, void> {
   const paper = (x: number, y: number) => {
     // Green paper with a pale stripe and a gold sprig in each.
     const p = ((x % 26) + 26) % 26
-    const c = p < 1.2 || (p > 12.4 && p < 13.6) ? '#3f7a62' : p < 13 ? '#23523f' : '#1f4a39'
+    const c =
+      p < 1.2 || (p > 12.4 && p < 13.6)
+        ? '#3f7a62'
+        : p < 13
+          ? '#23523f'
+          : '#1f4a39'
     const [i, j] = [Math.abs(p - 6.8), ((y % 22) + 22) % 22]
     const [k, m] = [Math.abs(p - 19.6), (((y + 11) % 22) + 22) % 22]
     const leaf = (a: number, b: number) =>
-      Math.abs(b - 11) < 6 && a < 3.4 * Math.sin((Math.abs(b - 11) / 6) * PI) + 0.2 && a > 0.5
+      Math.abs(b - 11) < 6 &&
+      a < 3.4 * Math.sin((Math.abs(b - 11) / 6) * PI) + 0.2 &&
+      a > 0.5
     return leaf(i, j) || leaf(k, m) ? '#b08d3e' : c
   }
   const panel = (
@@ -685,7 +904,18 @@ function* walls(site: Site, s: Shelf, put: Put): Generator<string, void> {
         piece(a, c, e, s.ceil)
         if (d > y0) piece(a, c, y0, d)
       } else
-        card(b, (u, v) => paper(from + (u - 0.5) * w, mix(y0, s.ceil, v)), 0, (y0 + s.ceil) / 2, 0, w, s.ceil - y0, nx, ny, true)
+        card(
+          b,
+          (u, v) => paper(from + (u - 0.5) * w, mix(y0, s.ceil, v)),
+          0,
+          (y0 + s.ceil) / 2,
+          0,
+          w,
+          s.ceil - y0,
+          nx,
+          ny,
+          true,
+        )
       // Panelling below, a rail between, a moulding under the ceiling.
       b.kind = KIND.gloss
       card(b, '#e4ddca', 0, (s.floor + y0) / 2, 0.5, w, y0 - s.floor)
@@ -694,7 +924,15 @@ function* walls(site: Site, s: Shelf, put: Put): Generator<string, void> {
       if (!far)
         for (let i = 0; i < n; i++)
           for (const t of [0.75])
-            b.box('#efe7d3', ((i + 0.5) / n - 0.5) * w, y0 - 24, t, (w / n) * 0.72, 32, 1.2)
+            b.box(
+              '#efe7d3',
+              ((i + 0.5) / n - 0.5) * w,
+              y0 - 24,
+              t,
+              (w / n) * 0.72,
+              32,
+              1.2,
+            )
       b.box('#f3ecd9', 0, s.ceil - 3, 2, w, 7, 5)
       b.box('#e0d6bd', 0, s.ceil - 8, 1, w, 3, 3)
     })
@@ -721,26 +959,45 @@ function* walls(site: Site, s: Shelf, put: Put): Generator<string, void> {
     panel((x0 + x1) / 2, s.back + 8, PI, x1 - x0, 0)
   }
   yield 'chimney sides'
-  put(mid, 0, (s.far + s.back) / 2, 0, (b, far) => {
-    b.kind = KIND.wood
-    card2(b, '#5a3019', 0, s.floor, 0, span, deep + 60)
-    // A plaster ceiling with beams, lit from the fire.
-    const c = (u: number, v: number) =>
-      blend('#d9a05c', '#e9d3ac', smooth(0, 0.9, Math.hypot(u - 0.5, (1 - v) * 1.2) * 1.4))
-    b.kind = KIND.stucco
-    skin(
-      b,
-      16,
-      10,
-      (u, v) => [(0.5 - u) * span, s.ceil, (0.5 - v) * -(deep + 60)],
-      (u, v) => c(1 - u, v),
-      { flip: true },
-    )
-    b.kind = KIND.wood
-    for (let i = 0; i < 7; i++)
-      b.box('#5a331c', ((i + 0.5) / 7 - 0.5) * span, s.ceil - 5, 0, 9, 10, deep + 60)
-    void far
-  }, 0.12)
+  put(
+    mid,
+    0,
+    (s.far + s.back) / 2,
+    0,
+    (b, far) => {
+      b.kind = KIND.wood
+      card2(b, '#5a3019', 0, s.floor, 0, span, deep + 60)
+      // A plaster ceiling with beams, lit from the fire.
+      const c = (u: number, v: number) =>
+        blend(
+          '#d9a05c',
+          '#e9d3ac',
+          smooth(0, 0.9, Math.hypot(u - 0.5, (1 - v) * 1.2) * 1.4),
+        )
+      b.kind = KIND.stucco
+      skin(
+        b,
+        16,
+        10,
+        (u, v) => [(0.5 - u) * span, s.ceil, (0.5 - v) * -(deep + 60)],
+        (u, v) => c(1 - u, v),
+        { flip: true },
+      )
+      b.kind = KIND.wood
+      for (let i = 0; i < 7; i++)
+        b.box(
+          '#5a331c',
+          ((i + 0.5) / 7 - 0.5) * span,
+          s.ceil - 5,
+          0,
+          9,
+          10,
+          deep + 60,
+        )
+      void far
+    },
+    0.12,
+  )
   yield 'ceiling'
   yield* window(put, win, ww, wh)
   // Strings of paper stars and large bulbs across the room.
@@ -752,7 +1009,12 @@ function* walls(site: Site, s: Shelf, put: Put): Generator<string, void> {
         const w = (x1 - x0) / 2
         string(
           b,
-          sagged([-w, s.ceil - 12, 0], [w, s.ceil - 12, 0], 17 + i * 3 + k * 2, 14),
+          sagged(
+            [-w, s.ceil - 12, 0],
+            [w, s.ceil - 12, 0],
+            17 + i * 3 + k * 2,
+            14,
+          ),
           9,
           1.5,
           BULBS,
@@ -810,7 +1072,15 @@ function* walls(site: Site, s: Shelf, put: Put): Generator<string, void> {
 }
 
 /** Level, looking up. */
-function card2(b: Bag, c: string, x: number, y: number, z: number, w: number, d: number) {
+function card2(
+  b: Bag,
+  c: string,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+) {
   skin(b, 2, 2, (u, v) => [x + (u - 0.5) * w, y, z + (0.5 - v) * d], c)
 }
 
@@ -819,7 +1089,8 @@ function bookcase(b: Bag, far: boolean, s: Shelf) {
   const y0 = s.floor
   b.kind = KIND.wood
   b.box('#4a2814', 0, y0 + h / 2, -7, w, h, 3)
-  for (const q of [-1, 0, 1]) b.box('#5d3520', (q * w) / 2, y0 + h / 2, 0, 5, h, 16)
+  for (const q of [-1, 0, 1])
+    b.box('#5d3520', (q * w) / 2, y0 + h / 2, 0, 5, h, 16)
   b.box('#6a3f26', 0, y0 + h, 1, w + 10, 6, 20)
   const rows = 5
   for (let j = 0; j <= rows; j++) {
@@ -839,9 +1110,15 @@ function bookcase(b: Bag, far: boolean, s: Shelf) {
         const tall = 17 + 8 * hash(seed * 3)
         b.kind = KIND.gloss
         b.box(
-          ['#7a2430', '#1f4a3a', '#2a3f66', '#8a6a2e', '#5a2a4a', '#a4552a', '#d8cba8'][
-            Math.floor(hash(seed * 5) * 7)
-          ],
+          [
+            '#7a2430',
+            '#1f4a3a',
+            '#2a3f66',
+            '#8a6a2e',
+            '#5a2a4a',
+            '#a4552a',
+            '#d8cba8',
+          ][Math.floor(hash(seed * 5) * 7)],
           x + t / 2,
           y + 1.5 + tall / 2,
           1,
@@ -849,7 +1126,8 @@ function bookcase(b: Bag, far: boolean, s: Shelf) {
           tall,
           12,
         )
-        if (!far) b.box(GOLD, x + t / 2, y + 1.5 + tall * 0.8, 1.1, t * 0.95, 1, 12)
+        if (!far)
+          b.box(GOLD, x + t / 2, y + 1.5 + tall * 0.8, 1.1, t * 0.95, 1, 12)
         b.kind = KIND.wood
       }
       x += t
@@ -857,7 +1135,12 @@ function bookcase(b: Bag, far: boolean, s: Shelf) {
   }
 }
 
-function* window(put: Put, at: V3, w: number, h: number): Generator<string, void> {
+function* window(
+  put: Put,
+  at: V3,
+  w: number,
+  h: number,
+): Generator<string, void> {
   const [x, y, z] = at
   put(x, y, z - 26, 0, (b, far) => {
     // Night over a snowy hill: a moon, stars, firs and one lit cabin.
@@ -872,7 +1155,8 @@ function* window(put: Put, at: V3, w: number, h: number): Generator<string, void
           blend(
             blend('#7fa6e6', '#24468f', smooth(0.25, 0.95, v)),
             '#c9dcff',
-            Math.exp(-(((u - 0.66) / 0.13) ** 2) - ((v - 0.68) / 0.15) ** 2) * 0.8,
+            Math.exp(-(((u - 0.66) / 0.13) ** 2) - ((v - 0.68) / 0.15) ** 2) *
+              0.8,
           ),
       )
       skin(
@@ -881,7 +1165,8 @@ function* window(put: Put, at: V3, w: number, h: number): Generator<string, void
         3,
         (u, v) => [
           (u - 0.5) * w * 1.7,
-          -h * 0.75 + v * h * (0.42 + 0.1 * Math.sin(u * 7) + 0.05 * Math.sin(u * 17)),
+          -h * 0.75 +
+            v * h * (0.42 + 0.1 * Math.sin(u * 7) + 0.05 * Math.sin(u * 17)),
           2,
         ],
         '#b9ccf2',
@@ -891,76 +1176,164 @@ function* window(put: Put, at: V3, w: number, h: number): Generator<string, void
         const t = 14 + 22 * hash(i * 7)
         const q = -h * 0.36 + jit(i) * 5
         for (let k = 0; k < 3; k++)
-          b.cone(k === 2 ? '#8fa6d0' : '#3a5a86', p, q + k * t * 0.24, 4, t * (0.3 - k * 0.07), t * 0.46, 7)
+          b.cone(
+            k === 2 ? '#8fa6d0' : '#3a5a86',
+            p,
+            q + k * t * 0.24,
+            4,
+            t * (0.3 - k * 0.07),
+            t * 0.46,
+            7,
+          )
       }
     })
     lit(b, 1, () => {
       ball(b, '#fdf3d8', -w * 0.27, h * 0.27, 3, 8.5, undefined, 24, 14)
       for (let i = 0; i < 26; i++) {
         const r = 0.35 + 0.35 * hash(i)
-        b.box('#dfe9ff', jit(i * 5) * w * 0.7, h * (0.05 + 0.6 * hash(i * 9)), 1, r, r, r)
+        b.box(
+          '#dfe9ff',
+          jit(i * 5) * w * 0.7,
+          h * (0.05 + 0.6 * hash(i * 9)),
+          1,
+          r,
+          r,
+          r,
+        )
       }
       card(b, '#ffb23e', w * 0.2, -h * 0.27, 5, 3.4, 3.6)
       card(b, '#ffb23e', w * 0.26, -h * 0.27, 5, 3.4, 3.6)
     })
   })
   yield 'night'
-  put(x, y, z, 0, (b, far) => {
-    b.kind = KIND.gloss
-    const white = '#efe8d8'
-    const t = 5
-    for (const s of [-1, 1]) {
-      b.box(white, (s * (w + t)) / 2, 0, 1, t, h + 2 * t, 9)
-      b.box(white, 0, (s * (h + t)) / 2, 1, w, t, 9)
-    }
-    for (const q of [-1 / 6, 1 / 6]) b.box(white, q * w * 1.0, 0, 0, 2.2, h, 3)
-    for (let i = 1; i < 4; i++) b.box(white, 0, (i / 4 - 0.5) * h, 0, w, 2.2, 3)
-    b.box(white, 0, -h / 2 - 5, 6, w + 22, 4, 18)
-    // Frost in the corners of each pane, and snow on the bars.
-    as(b, KIND.snow, () => {
-      for (let i = 0; i < 3; i++)
-        for (let j = 0; j < 4; j++) {
-          const cx = ((i + 0.5) / 3 - 0.5) * w
-          const cy = (j / 4 - 0.5) * h + 1.2
-          b.lump('#eaf2ff', cx, cy, 0.4, w / 6.4, 2.4 + hash(i * 3 + j) * 1.6, 2, i + j, 1)
-        }
-    })
-    // Curtains of red velvet, tied back.
-    as(b, KIND.stucco, () => {
+  put(
+    x,
+    y,
+    z,
+    0,
+    (b, far) => {
+      b.kind = KIND.gloss
+      const white = '#efe8d8'
+      const t = 5
+      for (const s of [-1, 1]) {
+        b.box(white, (s * (w + t)) / 2, 0, 1, t, h + 2 * t, 9)
+        b.box(white, 0, (s * (h + t)) / 2, 1, w, t, 9)
+      }
+      for (const q of [-1 / 6, 1 / 6])
+        b.box(white, q * w * 1.0, 0, 0, 2.2, h, 3)
+      for (let i = 1; i < 4; i++)
+        b.box(white, 0, (i / 4 - 0.5) * h, 0, w, 2.2, 3)
+      b.box(white, 0, -h / 2 - 5, 6, w + 22, 4, 18)
+      // Frost in the corners of each pane, and snow on the bars.
+      as(b, KIND.snow, () => {
+        for (let i = 0; i < 3; i++)
+          for (let j = 0; j < 4; j++) {
+            const cx = ((i + 0.5) / 3 - 0.5) * w
+            const cy = (j / 4 - 0.5) * h + 1.2
+            b.lump(
+              '#eaf2ff',
+              cx,
+              cy,
+              0.4,
+              w / 6.4,
+              2.4 + hash(i * 3 + j) * 1.6,
+              2,
+              i + j,
+              1,
+            )
+          }
+      })
+      // Curtains of red velvet, tied back.
+      as(b, KIND.stucco, () => {
+        for (const s of [-1, 1])
+          skin(
+            b,
+            far ? 14 : 44,
+            far ? 8 : 22,
+            (u, v) => {
+              const yy = mix(-h * 0.62, h * 0.66, v)
+              const tie = Math.exp(-(((yy + h * 0.12) / (h * 0.2)) ** 2))
+              const wide = mix(27, 11, tie)
+              const edge = s * (w / 2 + 17)
+              const fold =
+                Math.sin(u * 44) * (2.1 - tie) + Math.sin(u * 19 + v * 2) * 0.9
+              return [edge - s * (u * wide - (1 - tie) * 0), yy, 9 + fold]
+            },
+            (u) => blend('#7c1420', '#b8232f', 0.5 + 0.5 * Math.sin(u * 44)),
+            { flip: s > 0 },
+          )
+      })
+      b.kind = KIND.gloss
       for (const s of [-1, 1])
-        skin(
-          b,
-          far ? 14 : 44,
-          far ? 8 : 22,
-          (u, v) => {
-            const yy = mix(-h * 0.62, h * 0.66, v)
-            const tie = Math.exp(-(((yy + h * 0.12) / (h * 0.2)) ** 2))
-            const wide = mix(27, 11, tie)
-            const edge = s * (w / 2 + 17)
-            const fold = Math.sin(u * 44) * (2.1 - tie) + Math.sin(u * 19 + v * 2) * 0.9
-            return [edge - s * (u * wide - (1 - tie) * 0), yy, 9 + fold]
-          },
-          (u) => blend('#7c1420', '#b8232f', 0.5 + 0.5 * Math.sin(u * 44)),
-          { flip: s > 0 },
-        )
-    })
-    b.kind = KIND.gloss
-    for (const s of [-1, 1]) ring(b, GOLD, s * (w / 2 + 11.5), -h * 0.12, 9, 5.4, 0.9, false, 16)
-    b.tube(GOLD, -w / 2 - 30, h * 0.66, 9, 1.6, w / 2 + 30, h * 0.66, 9, 1.6, 12)
-    for (const s of [-1, 1]) ball(b, GOLD, s * (w / 2 + 31), h * 0.66, 9, 3.4)
-    garland(b, sagged([-w / 2 - 10, h * 0.6, 14], [w / 2 + 10, h * 0.6, 14], 11, 12), 5, 3, { step: 2.2 })
-    string(b, sagged([-w / 2 - 10, h * 0.6, 17], [w / 2 + 10, h * 0.6, 17], 11.5, 12), 6, 0.9, ['#ffd98a'])
-    bow(b, '#c3202f', 0, h * 0.44, 18, 8)
-  }, 0.12)
+        ring(b, GOLD, s * (w / 2 + 11.5), -h * 0.12, 9, 5.4, 0.9, false, 16)
+      b.tube(
+        GOLD,
+        -w / 2 - 30,
+        h * 0.66,
+        9,
+        1.6,
+        w / 2 + 30,
+        h * 0.66,
+        9,
+        1.6,
+        12,
+      )
+      for (const s of [-1, 1]) ball(b, GOLD, s * (w / 2 + 31), h * 0.66, 9, 3.4)
+      garland(
+        b,
+        sagged([-w / 2 - 10, h * 0.6, 14], [w / 2 + 10, h * 0.6, 14], 11, 12),
+        5,
+        3,
+        { step: 2.2 },
+      )
+      string(
+        b,
+        sagged([-w / 2 - 10, h * 0.6, 17], [w / 2 + 10, h * 0.6, 17], 11.5, 12),
+        6,
+        0.9,
+        ['#ffd98a'],
+      )
+      bow(b, '#c3202f', 0, h * 0.44, 18, 8)
+    },
+    0.12,
+  )
   yield 'window'
 }
 
 function floorLamp(b: Bag, high: number) {
   b.kind = KIND.gloss
-  lathe(b, '#a5762c', 0, 0, 0, [[14, 0], [13, 3], [3, 6], [1.2, 12], [1.2, high - 12], [2.4, high - 8]], 20)
+  lathe(
+    b,
+    '#a5762c',
+    0,
+    0,
+    0,
+    [
+      [14, 0],
+      [13, 3],
+      [3, 6],
+      [1.2, 12],
+      [1.2, high - 12],
+      [2.4, high - 8],
+    ],
+    20,
+  )
   b.kind = KIND.room
   lit(b, 0.75, () =>
-    lathe(b, '#ffb65a', 0, high - 14, 0, [[25, 0], [22, 10], [15, 26], [13, 30]], 30),
+    lathe(
+      b,
+      '#ffb65a',
+      0,
+      high - 14,
+      0,
+      [
+        [25, 0],
+        [22, 10],
+        [15, 26],
+        [13, 30],
+      ],
+      30,
+    ),
   )
   lit(b, 1, () => ball(b, '#ffe6b0', 0, high, 0, 5))
   b.kind = KIND.gloss
@@ -988,7 +1361,10 @@ function armchair(b: Bag, far: boolean) {
         -28 - (v - 0.5) * 12 + Math.sign(s) * Math.abs(s) ** 0.6 * 9 * p,
       ]
     },
-    (u, v) => (Math.floor(u * 40) % 5 === 0 || Math.floor(v * 20) % 4 === 0 ? '#8d2f3b' : red),
+    (u, v) =>
+      Math.floor(u * 40) % 5 === 0 || Math.floor(v * 20) % 4 === 0
+        ? '#8d2f3b'
+        : red,
     { flip: true },
   )
   for (const s of [-1, 1]) {
@@ -1011,8 +1387,7 @@ function armchair(b: Bag, far: boolean) {
         -31 - a * 12 - Math.sign(a) * 2.4,
       ]
     },
-    (u, v) =>
-      wool[(Math.floor(u * 6) + Math.floor(v * 6) * 2) % 5],
+    (u, v) => wool[(Math.floor(u * 6) + Math.floor(v * 6) * 2) % 5],
     { cells: true },
   )
 }
@@ -1026,7 +1401,8 @@ export function bigTree(b: Bag, far: boolean, tall: number) {
   const greens = ['#174a34', '#1f6242', '#2b7a50', '#3a8f5c']
   const tiers = far ? 13 : 26
   const at = (u: number, a: number, out = 1): V3 => {
-    const r = wide * (1 - u) ** 0.9 * (0.9 + 0.1 * Math.sin(a * 9 + u * 60)) * out
+    const r =
+      wide * (1 - u) ** 0.9 * (0.9 + 0.1 * Math.sin(a * 9 + u * 60)) * out
     return [Math.cos(a) * r, tall * (0.1 + 0.86 * u), Math.sin(a) * r]
   }
   for (let i = 0; i < tiers; i++) {
@@ -1060,7 +1436,18 @@ export function bigTree(b: Bag, far: boolean, tall: number) {
         )
       }
       if (!far && hash(seed * 3) < 0.4)
-        as(b, KIND.snow, () => b.lump('#eef4ff', cos * r * 0.92, y + 1.2, sin * r * 0.92, 3, 0.9, 3, seed))
+        as(b, KIND.snow, () =>
+          b.lump(
+            '#eef4ff',
+            cos * r * 0.92,
+            y + 1.2,
+            sin * r * 0.92,
+            3,
+            0.9,
+            3,
+            seed,
+          ),
+        )
     }
   }
   // Beads and ribbon wind round it.
@@ -1084,7 +1471,14 @@ export function bigTree(b: Bag, far: boolean, tall: number) {
       const a = PI / 2 + jit(i * 7.1) * 2.1
       const [x, y, z] = at(u, a, 1.05)
       const r = (2 + 1.5 * hash(i)) * (1 - u * 0.4)
-      const c = ['#c8202e', '#e3a92f', '#f0ead9', '#2e63b8', '#1fa07a', '#a8327a'][i % 6]
+      const c = [
+        '#c8202e',
+        '#e3a92f',
+        '#f0ead9',
+        '#2e63b8',
+        '#1fa07a',
+        '#a8327a',
+      ][i % 6]
       if (i % 9 === 4) bow(b, '#e3a92f', x, y, z + 1, r * 1.5)
       else bauble(b, c, x, y - r, z, r, i % 3 ? undefined : '#fff0c4')
     }
@@ -1104,8 +1498,31 @@ export function bigTree(b: Bag, far: boolean, tall: number) {
     const y = tall * 1.03
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * PI * 2 + PI / 2
-      b.tube('#ffcf4a', 0, y, 0, 4, Math.cos(a) * 12, y + Math.sin(a) * 12, 0, 0.1, 4)
+      b.tube(
+        '#ffcf4a',
+        0,
+        y,
+        0,
+        4,
+        Math.cos(a) * 12,
+        y + Math.sin(a) * 12,
+        0,
+        0.1,
+        4,
+      )
     }
   })
-  lathe(b, '#7a1f28', 0, 0, 0, [[34, 0], [30, 3], [5, 7]], 24)
+  lathe(
+    b,
+    '#7a1f28',
+    0,
+    0,
+    0,
+    [
+      [34, 0],
+      [30, 3],
+      [5, 7],
+    ],
+    24,
+  )
 }

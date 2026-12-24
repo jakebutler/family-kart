@@ -1,0 +1,88 @@
+import type { Bag } from '../../../gp/mesh'
+import type { Site } from '../../site'
+import type { V3 } from './kit'
+import { domeOf } from './shelf'
+
+/**
+ * The narrow ground between the rim, which no kart leaves, and the glass that
+ * bulges out above it: up to three metres deep, all the way round, and nobody
+ * can bump into what stands there. Scenes for it are drawn flat, as seen from
+ * the middle of the globe: x runs along the rim to the right, y is up, and
+ * minus z goes out towards the glass. `onRim` then bends them round.
+ */
+
+const PI = Math.PI
+/** Difference of two angles, -PI to PI. */
+const apart = (a: number, b: number) =>
+  ((((a - b + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI
+
+/** Where something stands as seen from the middle: 0 is -z, clockwise. */
+export const bearing = (site: Site, i: number, x: number, z: number) => {
+  const { x: rx, z: rz } = site.def.rooms[i]
+  return Math.atan2(x - rx, rz - z)
+}
+
+/** Metres from the rim to the glass at this height. */
+export function depthAt(site: Site, i: number, y: number) {
+  const room = site.def.rooms[i]
+  const d = domeOf(room)
+  const up = y + room.y - d.y
+  return Math.sqrt(Math.max(0, d.r * d.r - up * up)) - room.r
+}
+
+/** The portals of a globe: their bearing and half their width as an angle. */
+export const doorsOf = (site: Site, i: number) =>
+  site.def.portals
+    .filter((p) => p.room === i)
+    .map((p) => ({
+      a: bearing(site, i, p.x, p.z),
+      half: (p.w / 2 + 1.1) / site.def.rooms[i].r,
+    }))
+
+/** How far from the edge of the nearest portal, in radians. */
+export const clearOf = (site: Site, i: number, a: number) =>
+  Math.min(...doorsOf(site, i).map((d) => Math.abs(apart(a, d.a)) - d.half), PI)
+
+/** The bearing closest to `want` with `wide` metres of rim free of portals. */
+export function spotFor(site: Site, i: number, want: number, wide: number) {
+  const half = wide / 2 / site.def.rooms[i].r
+  for (let k = 0; k <= 90; k++)
+    for (const s of [1, -1]) {
+      const a = want + (s * k * PI) / 90
+      if (clearOf(site, i, a) >= half) return a
+    }
+  return want
+}
+
+/** Turns a flat scene at this bearing into places in the world. */
+export function bender(site: Site, i: number, a: number) {
+  const room = site.def.rooms[i]
+  const r = room.r
+  return (x: number, y: number, z: number): V3 => {
+    const out =
+      z < 0 ? Math.min(-z, Math.max(0, depthAt(site, i, y) - 0.12)) : -z
+    const turn = a + x / r
+    return [
+      room.x + Math.sin(turn) * (r + out),
+      room.y + y,
+      room.z - Math.cos(turn) * (r + out),
+    ]
+  }
+}
+
+/** Draws a flat scene into both versions of a globe and bends it round. */
+export function onRim(
+  site: Site,
+  i: number,
+  a: number,
+  draw: (b: Bag, far: boolean) => void,
+) {
+  const bend = bender(site, i, a)
+  site.bags(i).forEach((b, k) => {
+    b.home()
+    const from = b.pos.length
+    draw(b, k === 1)
+    b.home()
+    b.rework(from, (v) => v.set(...bend(v.x, v.y, v.z)))
+  })
+}

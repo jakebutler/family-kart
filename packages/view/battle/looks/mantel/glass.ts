@@ -380,7 +380,8 @@ export function buildGlass(site: Site): ArenaExtras {
         // Lamps flicker and fade while the globe gives its warning.
         const waver =
           since && s < 1
-            ? 0.22 * Math.max(0, Math.sin(since * 0.31) * Math.sin(since * 0.083))
+            ? 0.22 *
+              Math.max(0, Math.sin(since * 0.31) * Math.sin(since * 0.083))
             : 0
         const goal = since ? Math.min(1, 0.12 + 0.88 * s * s + waver) : 0
         g.dark += (goal - g.dark) * Math.min(1, dt * 9)
