@@ -46,6 +46,8 @@ export const GROVE = { s0: 826, s1: 1112 }
 /** Rows of canvas in the hay, and the cutting with the railway. */
 export const CANVAS = [1186, 1212, 1238]
 export const RAILWAY = { s0: 1246, s1: 1260 }
+/** The pond that waters the grove, on the inside of its second bend. */
+export const POND = { s0: 1010, s1: 1078, lat0: -26, lat1: -12 }
 /** The fountain in the middle of the plaza. */
 export const PLAZA = { s0: 1306, s1: 1330 }
 
@@ -215,7 +217,8 @@ function plantTrees(): Tree[] {
     for (let i = 0; i < 7; i++) {
       const s = 996 + i * 14
       const lat = row * 9.4 + (i - 3) * 3.4
-      if (s < 1086 && Math.abs(lat) < 23.6) out.push({ s, lat })
+      const wet = s > POND.s0 - 9 && s < POND.s1 + 9 && lat < POND.lat1 + 2.5
+      if (s < 1086 && Math.abs(lat) < 23.6 && !wet) out.push({ s, lat })
     }
   return out
 }
@@ -231,6 +234,7 @@ const BLOCKS: GpBlock[] = [
   // The three chutes.
   { s0: FORK.s0, s1: FORK.s1, lat0: -4.9, lat1: -3.7, look: 'divider' },
   { s0: FORK.s0, s1: FORK.s1, lat0: 3.7, lat1: 4.9, look: 'divider' },
+  { ...POND, look: 'pond' },
   { ...PLAZA, lat0: -3.4, lat1: 3.4, look: 'fountain' },
   ...TREES.map(({ s, lat }) => ({
     s0: s - 3,
@@ -271,8 +275,8 @@ function coinList() {
   row(4, 886, 9, () => 0)
   row(4, 912, 9, () => -2 * AISLE)
   row(4, 912, 9, () => 2 * AISLE)
-  for (const lat of [-20, -7, 7, 20]) row(3, 1003, 14, (i) => lat + i * 3.4)
-  row(4, 1052, 8, (i) => -12 + i * 3)
+  for (const lat of [-7, 7, 16]) row(3, 1003, 14, (i) => lat + i * 3.4)
+  row(4, 1052, 8, (i) => -5 + i * 3)
   row(5, 1088, 7, (i) => 12 - i * 2.4)
   // Over the hay, for those who bounce.
   for (const [s, y] of [
@@ -292,7 +296,7 @@ const CRATES: Omit<GpCrate, 'id'>[] = [
   ...crateRow(453, 1, 3),
   ...crateRow(490, -4, 3),
   // In the short chute.
-  ...crateRow(602, 9.6, 3),
+  ...crateRow(592, 9.8, 2),
   ...crateRow(664, 2, 4),
   ...crateRow(667, 2, 2),
   ...crateRow(702, -4, 2),
@@ -309,6 +313,14 @@ const CHECKPOINTS: GpCheckpoint[] = [
   { s: 1050, kind: 'split' },
   { s: 0, kind: 'lap' },
 ]
+
+/** Pads that lie there on one lap only. */
+const golden = (at: readonly (readonly [number, number])[], lap: number) =>
+  at.map(([s, lat]) => ({
+    ...pad(s, lat, 2.4),
+    lap0: lap,
+    lap1: lap < 3 ? lap : undefined,
+  }))
 
 const HAZARDS: GpHazardPlan[] = [
   // Sweet Brier Avenue: the band, and what falls out of the flume above.
@@ -363,7 +375,7 @@ const HAZARDS: GpHazardPlan[] = [
     tall: 6,
     draft: 3.6,
     power: 1.18,
-    every: 14.2,
+    every: 17,
     lap0: 3,
   },
   // The packing house: three belts go round the hall.
@@ -384,24 +396,21 @@ const HAZARDS: GpHazardPlan[] = [
     lat: -7.3,
     wide: 7,
     pace: 0.86,
-    lap1: 2,
   },
-  ...[236, 262, 288].map(
-    (s, i): GpHazardPlan => ({
-      kind: 'drop',
-      look: 'stamp',
-      cheer: 'Grade A!',
-      ouch: 'Second choice!',
-      s,
-      lat: 7.3,
-      r: 1.8,
-      tall: 6,
-      up: 7,
-      run: 1.7,
-      every: 5.1,
-      delay: i * 1.7,
-    }),
-  ),
+  ...[236, 262, 288].map((s, i): GpHazardPlan => ({
+    kind: 'drop',
+    look: 'stamp',
+    cheer: 'Grade A!',
+    ouch: 'Second choice!',
+    s,
+    lat: 7.3,
+    r: 1.8,
+    tall: 6,
+    up: 7,
+    run: 1.7,
+    every: 5.1,
+    delay: i * 1.7,
+  })),
   {
     kind: 'spinner',
     look: 'brush',
@@ -444,50 +453,53 @@ const HAZARDS: GpHazardPlan[] = [
     [516, -5],
     [526, 1.6],
     [538, -3.4],
-  ].map(
-    ([s, lat]): GpHazardPlan => ({
-      kind: 'bumper',
-      look: 'tyre',
-      cheer: 'Boing!',
-      s,
-      lat,
-      r: 1.1,
-      power: 7,
-    }),
-  ),
+  ].map(([s, lat]): GpHazardPlan => ({
+    kind: 'bumper',
+    look: 'tyre',
+    cheer: 'Boing!',
+    s,
+    lat,
+    r: 1.1,
+    power: 7,
+  })),
   ...[
     [580, 7.6],
-    [592, 11.8],
-    [618, 7.8],
-  ].map(
-    ([s, lat]): GpHazardPlan => ({
-      kind: 'bumper',
-      look: 'post',
-      cheer: 'Boing!',
-      s,
-      lat,
-      r: 0.7,
-      power: 6,
-    }),
-  ),
-  ...[0, 1].map(
-    (i): GpHazardPlan => ({
-      kind: 'roll',
-      look: 'orange',
-      fx: 'kick',
-      power: 6,
-      cheer: 'Boing!',
-      s: 384,
-      s1: 506,
-      r: 1.9,
-      tall: 3.8,
-      speed: 17,
-      weave: 3,
-      lanes: [-3, 0, 3],
-      every: 14,
-      delay: i * 7,
-    }),
-  ),
+    [606, 11.6],
+  ].map(([s, lat]): GpHazardPlan => ({
+    kind: 'bumper',
+    look: 'post',
+    cheer: 'Boing!',
+    s,
+    lat,
+    r: 0.7,
+    power: 6,
+  })),
+  ...[0, 1].map((i): GpHazardPlan => ({
+    kind: 'roll',
+    look: 'orange',
+    fx: 'kick',
+    power: 6,
+    cheer: 'Boing!',
+    s: 384,
+    s1: 506,
+    r: 1.9,
+    tall: 3.8,
+    speed: 17,
+    weave: 3,
+    lanes: [-3, 0, 3],
+    every: 14,
+    delay: i * 7,
+  })),
+  // The tank is not quite empty.
+  {
+    kind: 'zone',
+    look: 'puddle',
+    s: FORK.s0 + 4,
+    s1: FORK.s1 - 4,
+    lat: 0,
+    wide: 7,
+    pace: 0.84,
+  },
   // The grove.
   {
     kind: 'cross',
@@ -520,21 +532,19 @@ const HAZARDS: GpHazardPlan[] = [
   ...[
     [962, -15, 8, 13],
     [983, 13, 12, 17],
-    [1010, -2.5, 5, 11],
-  ].map(
-    ([s, lat, wide, every]): GpHazardPlan => ({
-      kind: 'patrol',
-      look: 'cow',
-      cheer: 'Moo-ve over!',
-      ouch: 'Beg your pardon!',
-      s,
-      lat,
-      wide,
-      r: 1.2,
-      len: 2.6,
-      every,
-    }),
-  ),
+    [1088, -4, 8, 12],
+  ].map(([s, lat, wide, every]): GpHazardPlan => ({
+    kind: 'patrol',
+    look: 'cow',
+    cheer: 'Moo-ve over!',
+    ouch: 'Beg your pardon!',
+    s,
+    lat,
+    wide,
+    r: 1.2,
+    len: 2.6,
+    every,
+  })),
   {
     kind: 'wind',
     look: 'fan',
@@ -562,51 +572,50 @@ const HAZARDS: GpHazardPlan[] = [
   // Which line is quickest changes with every lap.
   ...(
     [
-      ['mud', 868, 892, 0, 6, 0.8, 1, 1],
-      ['mud', 910, 934, AISLE, 6, 0.8, 1, 2],
-      ['mud', 1030, 1048, -8, 8, 0.8, 1, 2],
+      // The short way round is ploughed and wet, and frozen hard in the end.
+      ['mud', 836, 884, -19.5, 13, 0.76, 1, 2],
+      ['mud', 1030, 1048, -7, 6, 0.8, 1, 2],
+      ['mud', 910, 934, AISLE, 6, 0.8, 2, 2],
+      ['mud', 868, 890, 0, 6, 0.8, 1, 2],
       ['spray', 866, 890, AISLE, 7, 0.7, 2, 2],
       ['spray', 916, 938, -AISLE, 7, 0.7, 1, 2],
       ['spray', 1058, 1078, 10, 9, 0.7, 1, 2],
       ['ice', 872, 890, -AISLE, 6, 0.4, 3, 3],
-      ['ice', 914, 930, 0, 6, 0.4, 3, 3],
+      ['ice', 914, 930, -2 * AISLE, 6, 0.4, 3, 3],
       ['ice', 1020, 1036, 8, 8, 0.4, 3, 3],
-      ['ice', 1064, 1080, -12, 8, 0.4, 3, 3],
+      ['ice', 838, 880, -19, 12, 0.35, 3, 3],
+      ['ice', 1050, 1070, 14, 9, 0.35, 3, 3],
     ] as const
-  ).map(
-    ([look, s, s1, lat, wide, less, lap0, lap1]): GpHazardPlan => ({
-      kind: 'zone',
-      look,
-      s,
-      s1,
-      lat,
-      wide,
-      [look === 'mud' ? 'pace' : 'grip']: less,
-      lap0,
-      lap1,
-    }),
-  ),
+  ).map(([look, s, s1, lat, wide, less, lap0, lap1]): GpHazardPlan => ({
+    kind: 'zone',
+    look,
+    s,
+    s1,
+    lat,
+    wide,
+    [look === 'mud' ? 'pace' : 'grip']: less,
+    lap0,
+    lap1: lap1 < 3 ? lap1 : undefined,
+  })),
   ...[
     [880, -13, 0],
     [926, 13, 1.7],
     [1017, 12, 3.2],
     [1059, -4, 0.9],
-  ].map(
-    ([s, lat, delay]): GpHazardPlan => ({
-      kind: 'drop',
-      look: 'fruit',
-      cheer: 'Ripe on time!',
-      ouch: 'Windfall!',
-      s,
-      lat,
-      wide: 5,
-      r: 0.85,
-      up: 5,
-      bounce: 1.6,
-      every: 5,
-      delay,
-    }),
-  ),
+  ].map(([s, lat, delay]): GpHazardPlan => ({
+    kind: 'drop',
+    look: 'fruit',
+    cheer: 'Ripe on time!',
+    ouch: 'Windfall!',
+    s,
+    lat,
+    wide: 5,
+    r: 0.85,
+    up: 5,
+    bounce: 1.6,
+    every: 5,
+    delay,
+  })),
   {
     kind: 'roll',
     look: 'olive',
@@ -619,7 +628,7 @@ const HAZARDS: GpHazardPlan[] = [
     bounce: 1.4,
     lanes: [-9, 2, 9],
     weave: 1.5,
-    every: 13,
+    every: 15,
     lap0: 2,
   },
   // Hay Bounce.
@@ -700,16 +709,42 @@ export const lindsayCourse = buildPlan({
     rings: [],
     pads: [
       pad(168, -5, 2.2),
-      pad(577, -10.6, 2.6),
-      pad(604, -10.6, 2.6),
-      // The grove, lap by lap.
-      { ...pad(894, AISLE, 2.4), lap1: 1 },
-      { ...pad(1024, 14, 2.4), lap1: 1 },
-      { ...pad(894, -2 * AISLE, 2.4), lap0: 2, lap1: 2 },
-      { ...pad(1024, -14, 2.4), lap0: 2, lap1: 2 },
-      { ...pad(866, 0, 2.4), lap0: 3 },
-      { ...pad(940, 2 * AISLE, 2.4), lap0: 3 },
-      { ...pad(1052, 3, 2.4), lap0: 3 },
+      pad(572, -9.6, 3),
+      pad(588, -10.6, 3),
+      pad(604, -10.6, 3),
+      pad(620, -10, 3),
+      // The grove: a string of them shows the best way, another one each lap.
+      ...golden(
+        [
+          [846, 4],
+          [893, AISLE],
+          [972, 7],
+          [1026, 3.2],
+          [1076, 5],
+        ],
+        1,
+      ),
+      ...golden(
+        [
+          [846, 9],
+          [890, 2 * AISLE],
+          [935, 2 * AISLE],
+          [972, 14],
+          [1026, 12.6],
+          [1076, 14],
+        ],
+        2,
+      ),
+      ...golden(
+        [
+          [846, -3],
+          [890, 0],
+          [972, -5],
+          [1026, -6.2],
+          [1076, -3.4],
+        ],
+        3,
+      ),
       pad(1108, -3.5, 2.4),
       pad(1280, 0, 2.4),
     ],
