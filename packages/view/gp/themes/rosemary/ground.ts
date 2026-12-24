@@ -91,9 +91,31 @@ const ANCHORS = [
   [-60, 300, 14],
 ] as const
 
+/** Where the home run starts and which way it goes: see `valley.ts`. */
+const HIT = { x: 139.4, z: 261.1, yaw: -1.4661 }
+/**
+ * Below the home run somebody levelled the hills, for a car park and streets:
+ * how far along the flight a place lies, how far to the right, and how level.
+ */
+export function town(x: number, z: number): [number, number, number] {
+  const [a, b] = [x - HIT.x, z - HIT.z]
+  const d = a * Math.sin(HIT.yaw) - b * Math.cos(HIT.yaw)
+  const lat = a * Math.cos(HIT.yaw) + b * Math.sin(HIT.yaw)
+  const share =
+    ease(24, 40, d) *
+    (1 - ease(150, 166, d)) *
+    ease(-76, -58, lat) *
+    (1 - ease(136, 154, lat))
+  return [d, lat, share]
+}
+
 export const land: Theme['land'] = {
   left: keysOf(1),
   right: keysOf(2),
+  level(x, z) {
+    const [d, , share] = town(x, z)
+    return share > 0 ? [yAt(604 + d) - 0.5, share] : undefined
+  },
   hills(x, z, out) {
     let sum = 0
     let weight = 0
@@ -225,15 +247,14 @@ export function look(): (p: GpSample) => Look {
     ...plain('#3f9fa8'),
     kind: KIND.wet,
     flow: true,
-    paint: (p, u) => {
-      const wild = hash(p.i * 1.7 + u * 13)
-      if (p.s > 966 && p.s < 976) return wild < 0.6 ? '#e9fbfb' : '#a5e0e2'
-      if (Math.abs(u) > 0.8) return pick(['#5f9b86', '#69a58c'], p.i)
-      return pick(
-        ['#2f97a6', '#3aa5b1', '#2a8b9d', '#45b1ba'],
-        p.i * 0.7 + u * 3,
-      )
-    },
+    // The bed of the creek: sand and gravel that shine through the water.
+    paint: (p, u) =>
+      pick(
+        Math.abs(u) > 0.8
+          ? ['#6d7350', '#5f6a48']
+          : ['#a08a66', '#8d7c60', '#b0986f', '#7f7a62'],
+        p.i * 0.7 + Math.round(u * 5) * 1.9,
+      ),
     shoulder: (p) => pick(['#8a7a58', '#7f7050'], p.i),
     shoulderKind: KIND.dirt,
   }
@@ -315,6 +336,62 @@ export function look(): (p: GpSample) => Look {
 }
 
 /** Ground beside the road that is not simply a lawn. */
+/**
+ * The cut bank of the creek: mud, gravel, clay and roots in layers, as high as
+ * houses, and turf that hangs over at the top.
+ */
+const LAYERS: [
+  out: number,
+  up: number,
+  tones: readonly string[],
+  kind: number,
+][] = [
+  [0.7, 0.07, ['#453726', '#4d3e2b'], KIND.wet],
+  [1.4, 0.2, ['#8d7d66', '#9a8a72', '#7f705a'], KIND.dirt],
+  [2, 0.36, ['#a9763f', '#b5824a', '#9c6a38'], KIND.dirt],
+  [2.5, 0.5, ['#c39a66', '#b98f5c'], KIND.sand],
+  [3.2, 0.68, ['#8c5a34', '#97643c', '#814f2c'], KIND.dirt],
+  [3.6, 0.86, ['#5a412a', '#634830'], KIND.dirt],
+  [3.5, 0.98, ['#3a2b1c', '#422f1f'], KIND.dirt],
+]
+export function earth(i: number, side: number, foot: number, bank: number) {
+  const swell = (k: number) =>
+    (noise2(i / 5 + k * 0.6, side * 3 + k * 0.3) - 0.5) * 2.2
+  const rungs: Rung[] = [[0, foot - 0.2, '#453726', KIND.wet]]
+  LAYERS.forEach(([out, up, tones, kind], k) => {
+    const wave = (noise2(i / 7, k * 3 + side * 5) - 0.5) * 0.1
+    rungs.push([
+      Math.max(0.1, out + swell(k)),
+      foot + (bank - foot) * (up + (k > 4 ? 0 : wave)),
+      pick(tones, i + k * 3),
+      kind,
+    ])
+  })
+  const lip = 3.2 + swell(6)
+  rungs.push([lip, bank + 0.55, '#5c8a30', KIND.lawn])
+  rungs.push([lip + 1.6, bank + 0.7, '#66963a', KIND.lawn])
+  rungs.push([11, bank + 1.2, '#5f8a34', KIND.lawn])
+  rungs.push([18, bank + 0.6, '#547d2e', KIND.lawn])
+  return rungs
+}
+
+/** How high the bank stands this far from the edge of the creek. */
+export function earthAt(
+  i: number,
+  side: number,
+  foot: number,
+  bank: number,
+  out: number,
+) {
+  const rungs = earth(i, side, foot, bank)
+  for (let k = 0; k + 1 < rungs.length; k++) {
+    const [a, b] = [rungs[k], rungs[k + 1]]
+    if (out >= a[0] && out < b[0])
+      return a[1] + ((b[1] - a[1]) * (out - a[0])) / (b[0] - a[0] || 1)
+  }
+  return out <= 0 ? foot : bank
+}
+
 export const verge: Theme['verge'] = (p, side, foot, land) => {
   const { s } = p
   if (roomAt(s) || s < R.garage[1] || s >= R.roof[0] - 2) return null
@@ -356,21 +433,7 @@ export const verge: Theme['verge'] = (p, side, foot, land) => {
       [18, bank - 0.8, lawn, KIND.leaf],
     ]
   }
-  if (s >= R.creek[0] && s < R.lawn[0] + 8) {
-    // Mud, roots and pebbles as high as houses.
-    const mud = (k: number) =>
-      pick(['#7a5c3c', '#6b5034', '#866644', '#745838'], p.i + k * 3)
-    const swell = (k: number) =>
-      (noise2(p.i / 5 + k * 7, side * 3 + k) - 0.5) * 2
-    return [
-      [0, foot - 0.2, mud(0), KIND.dirt],
-      [1.6 + swell(1), foot + (bank - foot) * 0.24, mud(1), KIND.dirt],
-      [3.4 + swell(2), foot + (bank - foot) * 0.62, mud(2), KIND.dirt],
-      [5.6 + swell(3), bank, pick(SOIL, p.i), KIND.dirt],
-      [11, bank + 1.2, '#5f8a34', KIND.lawn],
-      [18, bank + 0.6, '#547d2e', KIND.lawn],
-    ]
-  }
+  if (s >= R.creek[0] && s < R.lawn[0] + 8) return earth(p.i, side, foot, bank)
   if (s >= R.lawn[0] && s < 1210) {
     const soil = pick(SOIL, p.i)
     return [
@@ -415,6 +478,11 @@ export const ground: Theme['ground'] = (x, z, near) => {
     return {
       color: pick(['#5f8a34', '#547d2e', '#6b963c', '#4c7429'], seed),
       kind: KIND.lawn,
+    }
+  if (town(x, z)[2] > 0.7)
+    return {
+      color: pick(['#7fae52', '#86b556', '#79a84e', '#8cb95c'], seed),
+      kind: KIND.leaf,
     }
   // Over the living room nothing grows: tufts would hang from its ceiling.
   const hill = x > -40 && x < 96 && z > -96 && z < 60
