@@ -78,6 +78,14 @@ async function open(w, h, phone = false) {
   })
   const page = await context.newPage()
   page.setDefaultTimeout(600000)
+  // The relay hangs up on a page that does not answer for five seconds.
+  await page.addInitScript(() => {
+    window.stalls = []
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries())
+        if (e.duration > 1000) window.stalls.push(Math.round(e.duration))
+    }).observe({ type: 'longtask', buffered: true })
+  })
   page.on('pageerror', (e) => said('PAGE ERROR', e.message))
   page.on('console', (m) => {
     if (m.type() === 'error') said('CONSOLE', m.text().slice(0, 300))
@@ -208,7 +216,74 @@ async function recap(page, name) {
   await on.waitFor({ state: 'detached' })
 }
 
+/** How long the page did nothing else but count, in milliseconds. */
+async function stalls(page, name) {
+  const all = await page.evaluate(() => window.stalls.sort((a, b) => b - a))
+  said(name, 'was busy for (ms)', all.slice(0, 5).join(' ') || 'under 1000')
+}
+
 const walk = {
+  /** Do the longest words fit, also in the smallest pane? */
+  async words() {
+    const page = await tv('mode=battle&arena=park')
+    await page.click('#start')
+    await phase(page, 'race')
+    for (const [w, h] of [
+      [1920, 1080],
+      [1280, 720],
+      [1024, 768],
+    ]) {
+      await page.setViewportSize({ width: w, height: h })
+      for (const text of [
+        'Captain Gil GOT THE BALLOON',
+        'Clementine GOT THE BALLOON',
+        'A SPARE BALLOON! GET IT!',
+        'LIGHTS OUT! KEEP MOVING',
+        'Captain Gil IS OUT!',
+        'Clementine WINS!',
+        'Final lap!',
+      ]) {
+        await page.evaluate((t) => familyKart.say(t, 60000), text)
+        await page.waitForFunction(
+          (t) => document.querySelector('#gpBanner')?.dataset.mark === t,
+          text + w,
+        )
+        const wide = await page.evaluate(
+          () => document.querySelector('#gpBanner').offsetWidth / innerWidth,
+        )
+        said(`${w}x${h}`, Math.round(wide * 100) + ' %', text)
+        if (w === 1920 && text.startsWith('Clementine GOT'))
+          await shot(page, 'words')
+      }
+    }
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    const lines = await page.evaluate(() => {
+      const views = document.querySelector('#views')
+      const pane = views.querySelector('.pane')
+      views.className = 'players4'
+      for (let i = 0; i < 3; i++) views.append(pane.cloneNode(true))
+      const last = views.lastElementChild
+      return [
+        "Captain Gil's balloon held! Try again!",
+        'Clementine popped you! Last balloon!',
+        'You stole a balloon from Captain Gil!',
+        'Phew! Your last balloon held!',
+        'Clementine popped you! Last balloon!',
+      ].map((text) => {
+        const note = last.querySelector('.gp-alerts .gp-note')
+        note.className = 'gp-note bad'
+        note.hidden = false
+        note.lastElementChild.textContent = text
+        // Not its rectangle: that one grows while the note pops up.
+        const wide = note.offsetWidth / last.clientWidth
+        const rows = Math.round(note.offsetHeight / 30)
+        return [Math.round(wide * 100) + ' % of a pane,', rows + ' high', text]
+      })
+    })
+    for (const line of lines) said(...line)
+    await shot(page, 'words-four')
+    await page.close()
+  },
   async lobby() {
     const page = await open(width, height)
     await page.goto(host())
@@ -327,6 +402,7 @@ const walk = {
     await party(page)
     await shot(page, 'race-results')
     await fits(page, 'race-results')
+    await stalls(page, 'race')
     await page.close()
   },
   async cup() {
@@ -392,8 +468,13 @@ const walk = {
       }
     })
     await page.evaluate(() => hit(0, 1))
+    // It is gone again before a slow computer has taken a picture.
+    await page.evaluate(() =>
+      familyKart.say('Blaze IS OUT!', 60000, { low: true }),
+    )
     await wait(500)
     await shot(page, 'battle-out')
+    await page.evaluate(() => familyKart.say('', 0))
     await wait(5000)
     await shot(page, 'battle-following')
     await page.evaluate(() => hit(2, 1))
@@ -419,6 +500,7 @@ const walk = {
       await phase(page, 'countdown')
       await wait(900)
       await shot(page, key + '-countdown')
+      await stalls(page, key)
       await page.close()
     }
   },
