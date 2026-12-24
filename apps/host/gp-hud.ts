@@ -11,11 +11,13 @@ import {
 import { colors, el, names } from '../../packages/contracts'
 import { crew } from '../../packages/contracts/crew'
 import { portrait } from '../../packages/contracts/faces'
+import { createHints, locked, type Hint } from '../../packages/gp/hints'
 import { gpTrack } from '../../packages/gp/session'
 import { STUNT } from '../../packages/gp/strikes'
 import { GP_ITEMS, type GpKart } from '../../packages/gp/types'
 import type { Race } from '../../packages/sim'
 import { arena } from '../../packages/battle/session'
+import { padlock, sticker } from '../shared/stickers'
 import { gpKart, gpMustBrake, gpProgress } from './gp-host'
 
 const PLACE = ['1st', '2nd', '3rd', '4th']
@@ -170,6 +172,7 @@ export function gpHudReset() {
   coinLossUntil.clear()
   coinDelta.clear()
   notes.clear()
+  latest.clear()
   coachUntil = 0
 }
 
@@ -214,7 +217,9 @@ function ensureSlot(pane: HTMLElement) {
   slot = document.createElement('div')
   slot.className = 'gp-item'
   slot.innerHTML =
-    '<div class="gp-item-box"><i class="gp-item-icon"></i></div><b class="gp-item-name"></b><span class="gp-item-hint"></span>'
+    '<div class="gp-item-box"><i class="gp-item-icon"></i>' +
+    padlock +
+    '</div><b class="gp-item-name"></b><span class="gp-item-hint"></span>'
   pane.append(slot)
   return slot
 }
@@ -234,6 +239,36 @@ export function gpTeachOnce(key: string, text: string, ms = 5200) {
   if (stored(key)) return
   remember(key)
   gpCoach(text, ms)
+}
+
+// Kept for the evening: nobody is told twice.
+const hints = createHints()
+const latest = new Map<number, Hint | null>()
+function newWay(race: Race, seat: number) {
+  const hint = hints.at(race, seat)
+  latest.set(seat, hint)
+  return hint
+}
+/** The hint that a pane shows now, for the phone of the same driver. */
+export const hintOf = (seat: number) => latest.get(seat) ?? null
+export const itemLocked = (race: Race, seat: number) => {
+  const track = gpTrack()
+  const k = gpKart(race, seat)
+  return !!track && !!k && race.gp?.flow === 'race' && locked(track, k)
+}
+
+function showSticker(pane: HTMLElement, hint: Hint | null) {
+  let home = pane.querySelector<HTMLElement>('.gp-sticker')
+  if (!hint && !home) return
+  if (!home) {
+    home = document.createElement('div')
+    home.className = 'gp-sticker'
+    pane.append(home)
+  }
+  const key = hint?.key ?? ''
+  if (home.dataset.key === key) return
+  home.dataset.key = key
+  home.innerHTML = hint ? sticker(hint.kind, hint.words) : ''
 }
 
 /** What the driver holds, with the roulette. */
@@ -359,13 +394,19 @@ export function gpHud(
     ) + ' m',
   )
   gpItemSlot(k, pane)
+  pane
+    .querySelector('.gp-item')!
+    .classList.toggle('locked', !!k.item && itemLocked(race, seat))
   const wrong = extra.querySelector<HTMLElement>('.gp-wrong')!
   wrong.hidden = k.wrongWayTicks <= 40
   const bar = pane.querySelector<HTMLElement>('.progress div')
   if (bar)
     bar.style.width =
       Math.max(0, Math.min(100, gpProgress(race, seat) * 100)) + '%'
-  if (human) gpAlerts(race, seat, pane)
+  if (human) {
+    gpAlerts(race, seat, pane)
+    showSticker(pane, newWay(race, seat))
+  }
   if (human && race.gp?.flow === 'race') {
     if (gpMustBrake(race, seat) && !stored(TEACH_BRAKE)) {
       remember(TEACH_BRAKE)
@@ -484,6 +525,11 @@ export function gpHudCss() {
 .gp-pane .gp-item.rolling .gp-item-box{border-color:var(--gold);animation:gp-roll .28s linear infinite}
 .gp-pane .gp-item.ding .gp-item-box{animation:gp-ding .48s var(--spring)}
 .gp-pane .gp-item-icon,.gp-pane .gp-item-icon svg{width:2.7em;height:2.7em;display:block}
+.gp-pane .gp-item-box .padlock{display:none;position:absolute;right:-.5em;bottom:-.45em;width:1.7em;height:1.7em}
+.gp-pane .gp-item.locked .padlock{display:block}
+.gp-pane .gp-item.locked .gp-item-icon{opacity:.45}
+.gp-pane .gp-sticker{position:absolute;left:50%;top:20%;transform:translateX(-50%);z-index:4;font-size:1.25em}
+#views:not(.players1) .gp-pane .gp-sticker{top:12%;font-size:1em}
 .gp-pane .gp-item-name{font:900 .86em/1.1 var(--type);color:var(--cream);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;min-height:1em}
 .gp-pane .gp-item-hint{font:700 .66em/1.2 var(--type);color:#ffe3a0;-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;white-space:pre-line}
 #views:not(.players1) .gp-pane .gp-item{top:2.1em;max-width:7.4em}

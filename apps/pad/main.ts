@@ -13,6 +13,7 @@ import './style.css'
 import './camera.css'
 import './console.css'
 import './gp.css'
+import { sticker } from '../shared/stickers'
 import {
   clearGpPad,
   gpAutoGas,
@@ -345,6 +346,14 @@ function paintGpPad(state: Status) {
     }
     return
   }
+  const way = el('newWay')
+  const { hint } = state
+  if (way.dataset.kind !== (hint?.kind ?? '')) {
+    way.dataset.kind = hint?.kind ?? ''
+    way.innerHTML = hint ? sticker(hint.kind, hint.words) : ''
+    if (hint) navigator.vibrate?.([25, 40, 25])
+  }
+  el('item').classList.toggle('locked', !!state.locked)
   const flight = el('gpFlight')
   flight.hidden = !(state.gp.gliding || state.gp.swimming)
   const words = state.gp.swimming ? '↑ Up · ↓ Deeper' : '↑ Climb · ↓ Dive'

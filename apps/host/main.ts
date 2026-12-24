@@ -114,6 +114,8 @@ import {
   gpHudCss,
   gpHudReset,
   gpNotes,
+  hintOf,
+  itemLocked,
 } from './gp-hud'
 import {
   balloonColors,
@@ -863,6 +865,8 @@ function send(i: number) {
         : undefined,
     result: resultBySeat.get(i),
     next: onward()?.dataset.pad,
+    hint: phase === 'race' && gpSession() ? wayOf(i) : undefined,
+    locked: phase === 'race' && gpSession() && itemLocked(race, i),
     held: k?.gift.held ?? null,
     gen: d.gen,
     epoch,
@@ -919,13 +923,22 @@ function tellNext() {
   toldNext = next
   broadcast()
 }
+const wayOf = (seat: number) => {
+  const hint = hintOf(seat)
+  return hint ? { kind: hint.kind, words: hint.words } : undefined
+}
 function broadcast() {
   seats.forEach((_, i) => send(i))
 }
 /** Tells each phone what changed for its own driver. */
 function sendNews() {
   for (const [i] of seats) {
-    const news = gpNews(race, i) + (track?.watching(i) ?? '') + prankIn(race, i)
+    const news =
+      gpNews(race, i) +
+      (track?.watching(i) ?? '') +
+      prankIn(race, i) +
+      (hintOf(i)?.key ?? '') +
+      itemLocked(race, i)
     if (told.get(i) !== news) send(i)
     told.set(i, news)
   }

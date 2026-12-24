@@ -594,9 +594,13 @@ header .brand {
 #onward::after {
   border-color: rgba(90, 40, 0, 0.45);
 }
+/* Only its glow moves, so that a thumb never misses it. */
 @keyframes call {
   50% {
-    scale: 1.045;
+    box-shadow:
+      0 0.2em 0 var(--gold-deep),
+      0 0 0 0.24em rgba(255, 191, 46, 0.45),
+      0 0 1.1em 0.3em rgba(255, 191, 46, 0.6);
   }
 }
 #ready[aria-pressed='true'] {

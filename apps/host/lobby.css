@@ -55,7 +55,7 @@ body.party #shade .panel {
   padding: calc(3.1 * var(--s)) calc(1 * var(--s)) calc(1 * var(--s));
   text-align: center;
   transform-origin: 50% calc(1.4 * var(--s));
-  animation: sway 6s ease-in-out infinite;
+  animation: sway 11s ease-in-out infinite;
 }
 .join::before {
   /* The hole, with a brass ring. */
@@ -322,7 +322,10 @@ body.party #shade .panel {
 }
 @keyframes eager {
   50% {
-    scale: 1.035;
+    box-shadow:
+      0 0.16em 0 var(--cranberry-deep),
+      0 0 0 0.2em rgba(255, 191, 46, 0.55),
+      0 0 1.3em 0.4em rgba(255, 191, 46, 0.55);
   }
 }
 .extras {
