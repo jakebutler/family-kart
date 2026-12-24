@@ -71,19 +71,22 @@ export function fixtures({ track, plot }: Stage) {
             h.s + lat,
           )
           b.kind = KIND.rock
-          for (let i = 0; i < 5; i++) {
-            const a = (i / 5) * Math.PI * 2
+          // Hot water built these: rims of crust, one on the other.
+          for (let i = 0; i < 9; i++) {
+            const a = i * 2.4 + h.s
+            const r = 0.75 + 0.5 * (i / 9)
+            const w = 0.62 - 0.3 * (i / 9)
             b.lump(
-              '#8a7d80',
-              Math.cos(a) * 0.9,
-              0.2,
-              Math.sin(a) * 0.9,
-              0.6,
-              0.6 + (i % 2) * 0.3,
-              0.6,
+              ['#9a8d86', '#b8a489', '#83787c'][i % 3],
+              Math.cos(a) * r,
+              0.42 - 0.3 * (i / 9),
+              Math.sin(a) * r,
+              w,
+              w * (0.8 + 0.3 * (i % 2)),
+              w,
               i + h.s,
-              0,
-              '#6fb04c',
+              2,
+              ['#e2c86a', '#cfe0c0', '#e8a65a'][i % 3],
             )
           }
           b.glow = 0.5
@@ -125,19 +128,21 @@ export function fixtures({ track, plot }: Stage) {
       const b = plot.at(h.s)[0]
       b.wet = 1
       b.kind = KIND.rock
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2
+        const w = 0.55 + 0.35 * Math.abs(Math.sin(i * 2.3))
+        const r = h.c * (0.92 + 0.1 * Math.sin(i * 4.1))
         b.lump(
-          '#a07a62',
-          Math.cos(a) * h.c * 0.9,
-          0,
-          Math.sin(a) * h.c * 0.9,
-          0.8,
-          0.5,
-          0.8,
-          i,
-          0,
-          '#d9b98a',
+          ['#a07a62', '#b98f6a', '#8d7a6c'][i % 3],
+          Math.cos(a) * r,
+          0.04,
+          Math.sin(a) * r,
+          w * 1.15,
+          w * 0.62,
+          w * 1.15,
+          i + h.s,
+          2,
+          ['#e8c48a', '#d9b98a', '#f0a860'][i % 3],
         )
       }
       b.wet = 0
