@@ -1,4 +1,5 @@
 import type { Act, Clearing } from '../../theme'
+import { bay } from './bay'
 import { bridge } from './bridge'
 import { hills, plantHills } from './hills'
 import { inlays } from './inlay'
@@ -20,6 +21,7 @@ export const build: Act = [
   hills,
   pagoda,
   bridge,
+  bay,
   market,
   neons,
 ]

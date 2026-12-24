@@ -565,9 +565,11 @@ function snag(b: Bag, { look }: GpSnag, far: boolean) {
 export const cables: Theme['cables'] = (ride) =>
   ride.look === 'bridge'
     ? {
-        kind: KIND.steel,
-        color: (_line, row) => (row % 7 === 0 ? '#ffb08e' : ORANGE),
-        glow: 0.14,
+        // Fresh lacquer, polished by everybody who comes this way.
+        kind: KIND.gloss,
+        color: (line, row) =>
+          row % 9 === 0 ? CREAM : line % 2 ? '#ef6136' : ORANGE,
+        glow: 0.08,
         radius: 0.36,
         posts: null,
         snag,

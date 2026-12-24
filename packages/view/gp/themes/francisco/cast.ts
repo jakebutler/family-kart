@@ -46,6 +46,7 @@ import {
   cableHeight,
   JAPANTOWN,
 } from '../../../../gp/courses/francisco'
+import { bayLife } from './bay'
 import { onBridge } from './coast'
 import { BELT, belt, bus, fuse, robot, traffic, whisk } from './machines'
 
@@ -579,6 +580,8 @@ export function cast(stage: Stage, phone: boolean): Cast {
       })
     },
   })
+
+  idle.push(...bayLife(stage, phone))
 
   const all = castRoles(track, phone, roles, {
     actors: idle.map((i) => i.a),

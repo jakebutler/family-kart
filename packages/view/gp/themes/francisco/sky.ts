@@ -1,3 +1,4 @@
+import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { SKIES } from '../../skies'
 import type { LapSky } from '../../sky'
 import type { Theme } from '../../theme'
@@ -8,45 +9,46 @@ import type { Theme } from '../../theme'
  */
 const laps: LapSky[] = [
   {
-    zenith: '#3b8fdc',
-    horizon: '#e9f1f0',
-    fog: '#cfe2ea',
-    near: 90,
-    far: 330,
-    sun: '#fff0d0',
-    hemiSky: '#e6f2ff',
-    hemiGround: '#b7a59a',
-    // High in the south-east: it lights the bridge from its left.
-    at: [140, 38],
-    cloud: '#ffffff',
-    cover: 0.42,
+    zenith: '#2c82dc',
+    horizon: '#fdebcf',
+    fog: '#dbe3e2',
+    near: 120,
+    far: 440,
+    sun: '#ffe0a8',
+    hemiSky: '#d4e6ff',
+    hemiGround: '#c39c80',
+    // Late in the afternoon. It lights the bridge from its left.
+    at: [140, 30],
+    cloud: '#fff6e6',
+    cover: 0.36,
     rain: 0,
-    sunPower: 2.6,
-    hemiPower: 1.7,
+    sunPower: 2.9,
+    hemiPower: 1.5,
     // The lanterns under the roofs of the tower are lit all day.
     lamps: 0.6,
+    saturation: 1.14,
   },
   {
-    zenith: '#4a55a8',
-    horizon: '#ffb066',
-    fog: '#f3a07a',
-    near: 80,
-    far: 330,
-    sun: '#ffb978',
-    hemiSky: '#ffd2c4',
+    zenith: '#3c4aa6',
+    horizon: '#ffa050',
+    fog: '#ee9a78',
+    near: 90,
+    far: 400,
+    sun: '#ffae62',
+    hemiSky: '#ffc9c2',
     hemiGround: '#8d5a7a',
     // The leap off the roof heads straight for it.
     at: [212, 10],
-    cloud: '#ff9a9a',
+    cloud: '#ff8f8f',
     cover: 0.5,
     rain: 0,
-    sunPower: 2.7,
-    hemiPower: 1.55,
+    sunPower: 2.9,
+    hemiPower: 1.4,
     night: 0.35,
     lamps: 0.65,
     exposure: 1.05,
-    bloom: 1.2,
-    saturation: 1.12,
+    bloom: 1.25,
+    saturation: 1.16,
   },
   {
     ...SKIES.night,
@@ -137,4 +139,61 @@ const horizon = `
   col = mix(col, wool, inFog * 0.92);
 `
 
-export const sky: Theme['sky'] = { laps, horizon }
+/** What the fog on the bridge looks like: milk, then peaches, then ink. */
+const WOOL: Partial<LapSky>[] = [
+  {
+    zenith: '#d3dfe6',
+    horizon: '#f4f1e6',
+    fog: '#e8ebe6',
+    near: 5,
+    far: 92,
+    sunPower: 1.5,
+    hemiPower: 2,
+    cover: 1,
+    cloud: '#f6f6f0',
+  },
+  {
+    zenith: '#c98aa0',
+    horizon: '#ffc39a',
+    fog: '#f0ab8c',
+    near: 4,
+    far: 78,
+    sunPower: 1.7,
+    hemiPower: 1.8,
+    night: 0.55,
+    cover: 1,
+  },
+  {
+    zenith: '#2a2f72',
+    horizon: '#6a66b8',
+    fog: '#4c4f98',
+    near: 4,
+    far: 84,
+    hemiPower: 1.5,
+    cover: 1,
+  },
+]
+/** High over the bay the air is clear, and the light is gold. */
+const GILT: Partial<LapSky>[] = [
+  {
+    horizon: '#ffdda2',
+    fog: '#f4dcb8',
+    sun: '#ffcf86',
+    near: 150,
+    far: 620,
+    sunPower: 3.3,
+    dust: 1.4,
+  },
+  { near: 120, far: 560, sunPower: 3.3, dust: 1.6 },
+  { near: 90, far: 480 },
+]
+const of = (list: Partial<LapSky>[]) => (lap: number) =>
+  list[Math.max(0, Math.min(2, lap - 1))]
+
+const { lip, cables: DOWN } = JAPANTOWN
+const places: Theme['sky']['places'] = [
+  { s0: lip - 14, s1: DOWN - 26, ease: 22, air: of(GILT) },
+  { s0: DOWN + 2, s1: 1284, ease: 26, air: of(WOOL) },
+]
+
+export const sky: Theme['sky'] = { laps, horizon, places }

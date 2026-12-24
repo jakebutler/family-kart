@@ -16,6 +16,7 @@ import {
 import { MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
 import type { Frame, FxKit, ThemeFx } from '../../theme'
+import { BEACON, SEEN } from './bay'
 import { BEAT } from './cast'
 import { TAIKO } from './plaza'
 
@@ -285,6 +286,28 @@ export function fx({
           motes.add(TRAIL, p.x, p.y + 0.6, p.z, rnd(7), 3 + rnd(4), rnd(7), 1.6)
         return true
       }
+      if (p.look === 'car' || p.look === 'bus') {
+        // Headlamps feel their way through the fog.
+        if (!p.active) return true
+        const a = p.vAlong < 0 ? road.yaw + Math.PI : road.yaw
+        const [dx, dz] = [Math.sin(a), -Math.cos(a)]
+        const front = p.look === 'bus' ? 3.8 : 2.9
+        for (const e of [-0.8, 0.8])
+          shells.add(
+            SHELL.beam,
+            p.x + dx * front - dz * e,
+            p.y + 1,
+            p.z + dz * front + dx * e,
+            a,
+            1.5,
+            15,
+            0.9,
+            f.lap >= 3 ? '#fff0c0' : '#fff6dc',
+            f.lap === 1 ? 0.34 : 0.5,
+            -Math.PI / 2 - 0.05,
+          )
+        return true
+      }
       if (p.look === 'gust') {
         const on = p.active ? p.power : p.cue ? 0.4 : 0
         if (!on) return true
@@ -304,6 +327,26 @@ export function fx({
     },
 
     ambient(karts, f) {
+      SEEN.length = 0
+      for (const k of karts) SEEN.push(k.wrapS)
+      // The lighthouse sweeps the bay with two arms of light.
+      if (karts.some((k) => k.wrapS > LIP - 20 && k.wrapS < 1300)) {
+        const dim = f.lap === 1 ? 0.12 : f.lap === 2 ? 0.34 : 0.55
+        for (const e of [0, Math.PI])
+          shells.add(
+            SHELL.beam,
+            BEACON.x,
+            BEACON.y,
+            BEACON.z,
+            f.t * 0.55 + e,
+            9,
+            150,
+            7,
+            '#fff2c4',
+            dim,
+            -Math.PI / 2,
+          )
+      }
       const here = (a: number, b: number) =>
         karts.some((k) => k.wrapS >= a && k.wrapS <= b)
 
