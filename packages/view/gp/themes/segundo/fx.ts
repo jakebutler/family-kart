@@ -10,6 +10,7 @@ import { EMBER, FIRE, puff, SMOKE, STEAM } from '../../motes'
 import { buildBank, MOTE, type MoteSpec } from '../../particles'
 import type { Frame, FxKit, Theme } from '../../theme'
 import { fires } from './beach'
+import { Bones } from './bones'
 import { wear } from './gear'
 import { flame } from './launch'
 import { alarmed } from './story'
@@ -86,6 +87,7 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
     b.onBeforeRender = (_gl, _scene, cam) =>
       b.geometry.setDrawRange(0, cam.position.y < CLEAR ? Infinity : 0)
   let hung = false
+  let bones: Bones | undefined
   /** Air shimmers over fire, but never so much that a face melts. */
   const warm: FxKit = {
     ...kit,
@@ -162,10 +164,12 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
     ambient(karts: readonly GpKart[], f: Frame) {
       if (!hung && motes.mesh.parent) {
         for (const b of banks) motes.mesh.parent.add(b)
+        bones = new Bones(motes.mesh.parent)
         hung = true
       }
       const { dt } = f
       wear(karts, launch, landing, f.t)
+      bones?.update(karts, f.t)
       // Sparks and smoke from fires that somebody drives past.
       for (const o of fires) {
         if (!karts.some((k) => Math.hypot(k.x - o.x, k.z - o.z) < 60)) continue
