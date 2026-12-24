@@ -1133,6 +1133,8 @@ function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
       const foot = p.y - p.ny * hit.side * reach(p, hit.side)
       const step = Math.abs(land.bank(p, hit.side) - foot)
       const sink = under ? 0 : 2.4 * (1 - ease(1, 11, hit.d))
+      // Where road ends in the air, one sees what lies below its first metres.
+      const ends = [-14, 14].some((o) => spanAt(theme, p.s + o)?.open)
       // Nothing may poke up through the road.
       const lid = hit.d < 2.5 ? foot - (under ? 1.3 : 2) : Infinity
       nodes.push({
@@ -1140,7 +1142,7 @@ function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
         y: Math.min(y - sink, lid),
         z,
         // Where there is no road, nothing hides the ground.
-        d: span?.open || p.mag ? Math.max(0, hit.d) : hit.d,
+        d: span?.open || ends || p.mag ? Math.max(0, hit.d) : hit.d,
         s: p.s,
         cut: !under && step > 1.4 && hit.d < 2.5,
         steep: 0,
@@ -1178,7 +1180,7 @@ function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
       own?.color ??
       pick(steep ? rock : inside && far > 14 ? grass : woods, seed)
     const s = a.d < b.d ? (a.d < c.d ? a.s : c.s) : b.d < c.d ? b.s : c.s
-    plot.both(s, (bag) => {
+    plot.both(own?.s ?? s, (bag) => {
       bag.kind = own?.kind ?? (steep ? KIND.rock : KIND.leaf)
       const c0 = ink(color)
       bag.tri(

@@ -1,9 +1,11 @@
 import * as T from 'three'
 import type { Bag } from '../../packages/view/gp/mesh'
-import { fire, guardTower } from '../../packages/view/gp/themes/segundo/coast'
-import * as critters from '../../packages/view/gp/themes/segundo/critters'
-import * as movers from '../../packages/view/gp/themes/segundo/movers'
-import { FLEET, parked } from '../../packages/view/gp/themes/segundo/planes'
+import {
+  FLEET,
+  jet,
+  parked,
+} from '../../packages/view/gp/themes/segundo/planes'
+import * as things from '../../packages/view/gp/themes/segundo/things'
 import type { Props } from '../gp-props'
 
 /** A jointed model, stood still. */
@@ -30,23 +32,24 @@ const still =
   }
 
 export const PROPS: Props = {
-  gull: still(critters.gull),
-  swimmer: still(critters.swimmer),
-  traveller: still(critters.traveller),
-  whale: still(critters.whale),
-  octopus: critters.octopus,
-  train: still(movers.train),
-  truck: still(movers.coffeeTruck),
-  trolley: still(movers.trolley),
-  suitcase: still(movers.runaway),
-  tire: still(movers.planeTyre),
-  can: still(movers.sodaCan),
-  ball: still(movers.beachBall),
-  stamp: still(movers.stamp),
-  biplane: still(movers.bannerPlane, Math.PI / 2),
-  rocket: still(movers.rocket),
-  tower: guardTower,
-  fire: (b, far) => fire(b, far, 2, 4.4),
+  tug: still(things.tug),
+  suitcase: still(things.runaway),
+  trunk: still(things.trunk),
+  duffel: still(things.duffel),
+  trolley: still(things.trolley),
+  teddy: still(things.teddy),
+  lost: still(things.lost),
+  astronaut: still(things.astronaut),
+  meteor: still(things.meteor),
+  panel: still(things.panel),
+  fruit: still(things.fruit),
+  blob: still(things.blob),
+  cleaner: still(things.cleaner),
+  aerial: still(things.aerial),
+  module: still(things.adrift),
+  surfers: still(things.surfers),
+  ball: still(things.volley),
+  heavy: still(jet(FLEET[1])),
   ...Object.fromEntries(
     FLEET.map((l, i) => [
       `jet${i}`,

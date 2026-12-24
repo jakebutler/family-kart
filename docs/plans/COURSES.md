@@ -194,54 +194,51 @@ it all.
 
 ## El Segundo: Jetstream Junction GP (`segundo`)
 
-_Race through a jumbo jet, then race one down the runway._
+_Through a jumbo jet, off the end of the runway and round a space station._
 
 **Place.** El Segundo: a small-town Main Street next to one of the busiest
-airports on Earth, dunes with the blue butterfly that lives only here, the
-beach, aerospace. **Steve and Mary** live here too, and love visitors.
+airports on Earth, the beach and its fire pits, the refinery, aerospace. **Steve
+and Mary** live here and love visitors. Straight above it: Station Mary.
 
-**Rhythm.** Speed. The fastest course, with long sweeps and big machines.
+**Own thing.** Space. The two `cannon`s (launch and re-entry), low `gravity`,
+and a road round the outside of a wheel (`mag`).
 
 **Colours.** Sky white, jet-age orange, teal, airfield yellow and black, dune
-sand. Night: blue taxiway lights, red beacons, green and white runway lights.
+sand. In orbit black, white hulls, gold foil and the blue rim of the Earth.
 
-**Laps.** 1: early marine haze that burns off. 2: long gold evening with planes
-stacked in the sky. 3: **night flight**: runway lights race past, searchlights,
-and a rocket goes up on the last approach.
+**Laps.** 1: noon, and the day side of the Earth. 2: a long gold evening below,
+dusk above, more in the way of both flights. 3: **night flight**: city lights
+and northern lights below the station, which has an emergency: gravity comes
+and goes, sirens turn, a module has come loose.
 
-**The lap (about 1300 m)**
+**The lap (about 2100 m, of which 830 m are flown in 9 s)**
 
-1. _Main Street_ (0–130). Hometown shops, planes roaring just above the roofs
-   (their shadow crosses the road). Steve and Mary's "Layover Lounge", with a
-   porch and a telescope.
-2. _Baggage Claim_ (130–330). Through the wall into the baggage hall: belts that
-   carry you, chutes, **suitcases as big as vans** that tumble (`roll`), a
-   scanner that shows your kart's skeleton, stamping machines (`drop`).
-   **Split**: the carousel (a big spinning ring) or the straight crawl.
-3. _Gate 7_ (330–560). Out on the apron among jets, baggage trains and catering
-   trucks (`cross`), up a boarding ramp and **into a jumbo jet**: down the aisle
-   between rows of seats full of passengers, trolleys in the way (`patrol`),
-   the stairs to the upper deck as the split, and out through the open nose.
-4. _Runway 25 Left_ (560–760). **A departing jet runs beside you** (`escort`),
-   its wake a boost and its blast a shove. The lights blur. At the end it lifts
-   and so do you.
-5. _Over the Dunes_ (760–930). Fly in formation: the jet's wing above you,
-   vapour trails as rings, banner planes, blue butterflies by the thousand over
-   the dunes, the ocean ahead. High behind the engines, low over the sand.
-6. _Dockweiler Splash_ (930–1120). Splash down past the lifeguard tower; swim
-   through kelp, a sunken propeller plane that you go through, sea lions that
-   play, a whale that lifts karts on its back.
-7. _Beach Fires to Main_ (1120–1300). Out over the sand between bonfires, up
-   the bluff, under a taxiway bridge as a jet rolls over it, home.
+1. _Main Street_ (0-70). Shops, planes just above the roofs, a tug of suitcases
+   that crosses.
+2. _Baggage Claim_ (70-256). An X-ray machine that shows drivers and karts as
+   they are inside, then a carousel one floor high. **Split**: the outer belt is
+   quick and long, the inner one short, with suitcases that come the wrong way.
+   Planes stand at their gates behind the glass.
+3. _Aisle Be Back_ (256-384). In at the tail of a jumbo, out at its nose.
+   **Split**: trolleys on the left, a teddy with a cold on the right.
+4. _Runway 25 Left_ (384-560). A heavy jet comes in over the parked one, touches
+   down and goes again: between its wheels lies its draught. Boards count down
+   to a ramp between two gantries.
+5. _Blast Off_ (560-924). Four and a half seconds to orbit: pick a ring, wide or
+   small, and miss what is coming down.
+6. _Station Mary_ (924-1230). A leap from module to module, a dish to ride high
+   in, sails that turn. **Split**: greenhouse with loose fruit, or laboratory
+   with blobs of water to bounce on.
+7. _The Ring_ (1230-1438). Round the outside of the great wheel, head down half
+   way, with two moving walkways and robots that clean the windows.
+8. _Re-entry_ (1464-1930). Heat shield, clouds, parachutes; pick a lane.
+9. _Beach Fires_ (1930-2096). Wet sand is quick until the next wave. A ramp of
+   surfboards, a bonfire in the middle, up the dunes and home.
 
-**Creatures and jokes.** Captain Gil the gull ("I also do parking"), a sea lion
-with a neck pillow, tiny ground crew who wave you in with light wands. "Now
-boarding: group 9 of 4", "Lost luggage: so are we", "Steve's Hangar, Mary's
-Rules", "Please return your tray table and your banana".
-
-**Wild idea to make real.** The rocket on the last lap: a countdown on every
-sign as the leader passes, a column of fire on the horizon, and light over the
-whole course as you cross the beach.
+**Creatures and jokes.** Captain Gil the gull in a space suit ("I also do
+parking"), Jojo asleep in zero gravity, Otto with the bags. "Steve's Hangar,
+Mary's Rules", "Lost property / Found property", "Mind the gap: it goes on for
+250 miles", "Please stow your banana", "Welcome back. How was up?"
 
 ---
 

@@ -1,429 +1,355 @@
-// Heat, smoke, spray and sparks.
-import { at } from '../../../../gp/track'
+// Fire, steam, clouds and sparks.
+import type * as T from 'three'
+import { CABLES, SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { onLine } from '../../cables'
+import { flightPlace } from '../../../../gp/rides/cannon'
+import type { GpCannon } from '../../../../gp/rides/types'
+import type { GpAtPose } from '../../../../gp/track'
 import type { GpKart } from '../../../../gp/types'
-import { DECAL } from '../../decals'
-import { clamp, ease } from '../../mesh'
-import {
-  BUBBLE,
-  FIRE,
-  puff,
-  SMOKE,
-  SPARKS,
-  SPRAY,
-  STAR,
-  STEAM,
-  VAPOR,
-  WIND,
-} from '../../motes'
-import type { Frame, FxKit, Theme, ThemeFx } from '../../theme'
+import { floaters, plasma, plume, times } from '../../effects'
+import { ease, hash } from '../../mesh'
+import { EMBER, FIRE, puff, SMOKE, STEAM } from '../../motes'
+import { buildBank, MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
-import { SEGUNDO } from '../../../../gp/courses/segundo'
-import {
-  climb,
-  dolphin,
-  flight,
-  heavyAt,
-  PAD,
-  party,
-  PODS,
-  watch,
-} from './story'
+import type { Frame, FxKit, Theme } from '../../theme'
+import { fires } from './beach'
+import { wear } from './gear'
+import { flame } from './launch'
+import { alarmed } from './story'
 
-const HAZE = puff('#ffe2c4', 1.1, 0.5, 0.3)
-const EXHAUST = { ...puff('#fff1df', 3.4, 2.6, 0.75), grow: 2.4 }
-/** A thin white line from a wing tip. */
-const TIP = { ...VAPOR, size: 0.34, life: 1.1, alpha: 0.32, grow: 0.7 }
-const EMBER = { ...SPARKS[2], size: 0.16, life: 1.2, fall: -2.4 }
+const TAU = Math.PI * 2
+/** Height from which the banks of cloud are out of sight. */
+const CLEAR = 300
+const some = (size: number) => (Math.random() - 0.5) * 2 * size
+const place = (): GpAtPose => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  tx: 0,
+  ty: 0,
+  tz: -1,
+  yaw: 0,
+  pitch: 0,
+  bank: 0,
+  leftW: 8,
+  rightW: 8,
+  i: 0,
+  level: 0,
+})
 
-/** Engines of a jet from the middle: across and along its length. */
-const POD: readonly (readonly [number, number])[] = [
-  [-6.6, 3],
-  [6.6, 3],
-]
+/** Heaps of cloud round a flight, from one share of its way to another. */
+function heaps(kit: FxKit, ride: GpCannon, u0: number, u1: number, n: number) {
+  const p = place()
+  return Array.from({ length: n }, (_, i) => {
+    const u = u0 + (u1 - u0) * hash(i * 3.17)
+    const a = hash(i * 7.31) * TAU
+    // A few hang right in the way: one bursts through them.
+    const r = i % 7 === 0 ? 3 + hash(i) * 6 : 15 + hash(i * 1.9) * 46
+    flightPlace(kit.track, ride, u, Math.cos(a) * r, p)
+    const size = 7 + hash(i * 5.3) * 13
+    return { x: p.x, y: p.y + Math.sin(a) * r * 0.62, z: p.z, size }
+  })
+}
 
-export const fx: NonNullable<Theme['fx']> = (kit: FxKit): ThemeFx => {
-  const { track, caps, motes, decals, shells, chance } = kit
-  const busy = caps.phone ? 0.4 : 1
-  const near = (karts: readonly GpKart[], x: number, z: number, far: number) =>
-    karts.some((k) => Math.hypot(k.x - x, k.z - z) < far)
-  const place = (s: number, lat: number) => at(track, s, lat)
-  let burst = 0
-  const leaps: number[] = []
+/** Three flames inside each other: colour, half width and height. */
+const BLAZE = [
+  ['#ff4a12', 0.78, 2.5],
+  ['#ff8420', 0.56, 2.1],
+  ['#ffc040', 0.34, 1.5],
+] as const
 
-  function rocket(karts: readonly GpKart[], f: Frame) {
-    watch(karts, f.tick, f.lap)
-    const t = flight(f.tick)
-    if (t === null) {
-      // It breathes while it waits.
-      if (near(karts, PAD.x, PAD.z, 190) && chance(4 * busy, f.dt))
-        motes.add(
-          STEAM,
-          PAD.x + (Math.random() - 0.5) * 8,
-          PAD.y + 1,
-          PAD.z - 4,
-          -1.6,
-          0.6,
-          -1,
-          3,
-        )
-      return
-    }
-    if (t > 26) return
-    const p = climb(t)
-    if (t > -1.6 && t < 13) {
-      const hot = ease(-1.6, 0.2, t)
-      const lean = p.lean
-      const y = p.y + 1.4
-      shells.add(
-        SHELL.bubble,
-        p.x,
-        y - 1,
-        p.z,
-        0,
-        3.4,
-        3.4,
-        3.4,
-        '#ffb04a',
-        0.9,
-      )
-      if (chance(26 * busy, f.dt))
-        motes.add(
-          FIRE,
-          p.x + (Math.random() - 0.5) * 2,
-          y - 3,
-          p.z,
-          (Math.random() - 0.5) * 6,
-          -12,
-          (Math.random() - 0.5) * 6,
-          3.4,
-        )
-      if (chance(20 * busy, f.dt))
-        motes.add(
-          EXHAUST,
-          p.x + (Math.random() - 0.5) * 3,
-          // Below the flames, so that they stay bright.
-          Math.max(PAD.y, y - 17),
-          p.z + lean * 9,
-          (Math.random() - 0.5) * 4,
-          -3,
-          (Math.random() - 0.5) * 4,
-        )
-      // Smoke rolls off the platform over the water.
-      if (t < 3 && chance(34 * busy, f.dt)) {
-        const a = Math.random() * 7
-        motes.add(
-          EXHAUST,
-          PAD.x,
-          PAD.y + 1,
-          PAD.z,
-          Math.cos(a) * 17,
-          1.4,
-          Math.sin(a) * 17,
-        )
+const VENT: MoteSpec = {
+  ...puff('#f4f6f8', 0.9, 2.2, 0.55),
+  grow: 2.6,
+  drag: 1.1,
+  fall: -0.7,
+}
+const ROLL: MoteSpec = {
+  ...puff('#efe6da', 2.2, 3.4, 0.62),
+  grow: 3,
+  drag: 1.3,
+  fall: -0.3,
+}
+const HAZE: MoteSpec = { ...STEAM, size: 0.6, life: 1.6 }
+const WET: MoteSpec = {
+  kind: MOTE.bubble,
+  color: '#e8f8ff',
+  size: 0.12,
+  life: 1,
+  fall: 0,
+  drag: 1.4,
+}
+
+export const fx: NonNullable<Theme['fx']> = (kit) => {
+  const { track, motes, caps } = kit
+  const rides = track.rides ?? []
+  const flights = rides.filter((r): r is GpCannon => r.kind === 'cannon')
+  const [launch, landing] = flights.map((r) => rides.indexOf(r))
+  const rich = caps.particles > 500 ? 1 : 0.4
+  const many = Math.round(110 * rich)
+  const banks = [
+    buildBank(heaps(kit, flights[0], 0.2, 0.42, many), '#ffffff', 0.92),
+    buildBank(heaps(kit, flights[1], 0.34, 0.56, many), '#ffffff', 0.92),
+  ]
+  // Seen from above they lie in full sun, however dark the sky there is.
+  for (const [b, much] of [
+    [banks[0], 1.15],
+    [banks[1], 1.6],
+  ] as const) {
+    const hue = b.geometry.getAttribute('hue') as T.BufferAttribute
+    for (let i = 0; i < hue.count; i++)
+      hue.setXYZ(i, 0.94 * much, 0.98 * much, 1.06 * much)
+  }
+  // Whoever is in orbit sees the clouds that the sky paints on the globe.
+  for (const b of banks)
+    b.onBeforeRender = (_gl, _scene, cam) =>
+      b.geometry.setDrawRange(0, cam.position.y < CLEAR ? Infinity : 0)
+  /** Where the cables of the last lap are torn. */
+  const torn = CABLES.lines.flatMap((line) =>
+    [CABLES.s0, ...(line.gaps ?? []).flat()].map((s) => onLine(track, line, s)),
+  )
+  let hung = false
+  /** Air shimmers over fire, but never so much that a face melts. */
+  const warm: FxKit = {
+    ...kit,
+    heat: (x, y, z, r, power) => kit.heat(x, y, z, r * 0.8, power * 0.22),
+  }
+  /** Up there is none. */
+  const airless: FxKit = { ...kit, heat() {} }
+  const vents = [-1, 1].flatMap((side) =>
+    [0, 1, 2].map((i) => {
+      const p = place()
+      flightPlace(track, { ...flights[0], up: 0 }, 0, side * 12.4, p)
+      return {
+        x: p.x - p.tx * i * 5,
+        y: p.y - 1 - i * 1.6,
+        z: p.z - p.tz * i * 5,
+        // Across the road, to its middle.
+        vx: p.tz * side * 3,
+        vz: -p.tx * side * 3,
       }
-    }
+    }),
+  )
+  const at = { x: 0, y: 0, z: 0 }
+  const way = { x: 0, y: 0, z: 0 }
+
+  /** Which way a kart flies, and a place `back` metres behind its middle. */
+  const tail = (k: GpKart, back: number, side = 0, up = 0.5) => {
+    const v = Math.hypot(k.vx, k.vy, k.vz) || 1
+    way.x = k.vx / v
+    way.y = k.vy / v
+    way.z = k.vz / v
+    at.x = k.x - way.x * back + Math.cos(k.yaw) * side
+    at.y = k.y - way.y * back + up
+    at.z = k.z - way.z * back + Math.sin(k.yaw) * side
+    return v
   }
 
-  function fireworks(f: Frame) {
-    if (!party() || f.t < burst) return
-    burst = f.t + 0.42 + Math.random() * 0.4
-    const side = Math.random() < 0.5 ? -1 : 1
-    const x = side * (24 + Math.random() * 40)
-    const z = -100 + Math.random() * 130
-    const y = 44 + Math.random() * 20
-    const hue = Math.floor(Math.random() * 5)
-    motes.burst(
-      { ...STAR[hue], size: 1.7, life: 1.5, fall: 7 },
-      caps.phone ? 7 : 16,
-      x,
-      y,
-      z,
-      15,
-      9,
-    )
-    motes.burst(
-      { ...STAR[(hue + 2) % 5], size: 1.1, life: 1.2, fall: 7 },
-      caps.phone ? 4 : 9,
-      x,
-      y,
-      z,
-      7,
-      5,
-    )
+  /** The way up: two boosters each, and wet air in the clouds. */
+  const rise = (k: GpKart, u: number, dt: number) => {
+    const vacuum = u > 0.36
+    for (const side of [-0.62, 0.62]) {
+      const v = tail(k, 1.3, side)
+      const size = vacuum ? 0.8 : 0.95
+      plume(vacuum ? airless : warm, at, way, u > 0.9 ? 0.4 : 1, dt, {
+        size,
+        vacuum,
+        v,
+      })
+    }
+    kit.flare(at.x, at.y, at.z, vacuum ? '#8ab4ff' : '#ff9a3a', 13, 0.8)
+    if (u < 0.2 || u > 0.44) return
+    for (let i = times(50 * rich, dt); i > 0; i--)
+      motes.add(
+        HAZE,
+        k.x + k.vx * 0.14 + some(7),
+        k.y + k.vy * 0.14 + some(5),
+        k.z + k.vz * 0.14 + some(7),
+        0,
+        0,
+        0,
+        0.7 + Math.random(),
+      )
+  }
+
+  /** The way down: the air burns until the parachute opens. */
+  const fall = (k: GpKart, u: number, dt: number) => {
+    const hot = ease(0.04, 0.16, u) * (1 - ease(0.62, 0.76, u))
+    if (hot <= 0) return
+    const v = tail(k, -1.5, 0, 0.7)
+    plasma(warm, at, way, hot, dt, { v, size: 1.1 })
+    kit.flare(at.x, at.y, at.z, '#ff7a4a', 16, hot)
   }
 
   return {
-    hazard(p, { dt }) {
-      if (p.kind === 'drop') {
-        if (!p.cue && !(p.active && p.y > p.ground + 0.4)) return true
-        const q = place(p.s, p.lateral)
-        decals.add(
-          DECAL.target,
-          q.x,
-          p.ground + 0.07,
-          q.z,
-          q.yaw,
-          1.9,
-          1.9,
-          0,
-          0,
-          0.95,
-          p.cue ? p.warn * 0.8 : 1,
-        )
-        return true
+    ambient(karts: readonly GpKart[], f: Frame) {
+      if (!hung && motes.mesh.parent) {
+        for (const b of banks) motes.mesh.parent.add(b)
+        hung = true
       }
-      if (p.kind === 'wind') {
-        if (!p.cue && !p.active) return true
-        const [sin, cos] = [Math.sin(p.yaw), Math.cos(p.yaw)]
-        const force = p.active ? Math.max(0.3, p.power) : 0.3
-        if (chance(60 * busy * force, dt)) {
-          const u = (Math.random() - 0.5) * 2 * p.halfLength
-          const v = (Math.random() - 0.5) * 22
-          motes.add(
-            WIND,
-            p.x + sin * u + cos * v,
-            p.y + 0.5 + Math.random() * 2.4,
-            p.z - cos * u + sin * v,
-            sin * 34,
-            0,
-            -cos * 34,
-            1.6,
-          )
-        }
-        if (p.active && chance(18 * busy, dt)) {
-          const v = (Math.random() - 0.5) * 22
-          motes.add(
-            HAZE,
-            p.x - sin * p.halfLength + cos * v,
-            p.y + 0.6,
-            p.z + cos * p.halfLength + sin * v,
-            sin * 20,
-            0.6,
-            -cos * 20,
-          )
-        }
-        return true
-      }
-      if (p.kind === 'zone') return true
-      if (p.look === 'surfers' || p.look === 'locker') return true
-      if (p.look?.startsWith('jet')) {
-        if (!p.active) return true
-        const [sin, cos] = [Math.sin(p.yaw), Math.cos(p.yaw)]
-        // Heat behind the engines, and a white line from each wing tip.
-        for (const [x, z] of POD)
-          shells.add(
+      const { dt } = f
+      wear(karts, launch, landing, f.t)
+      // Sparks and smoke from fires that somebody drives past.
+      for (const o of fires) {
+        const near = karts.some((k) => Math.hypot(k.x - o.x, k.z - o.z) < 95)
+        if (!near) continue
+        for (const [i, [color, wide, high]] of BLAZE.entries()) {
+          const w = f.t * (2.1 + i * 0.7) + o.x
+          kit.shells.add(
             SHELL.jet,
-            p.x + cos * x - sin * z,
-            p.y + 4.1,
-            p.z + sin * x + cos * z,
-            p.yaw,
-            0.8,
-            0.8,
-            5.4,
-            '#ffb070',
-            0.5,
+            o.x + Math.sin(w) * 0.12 * o.size,
+            o.y + 0.1,
+            o.z + Math.cos(w * 1.3) * 0.12 * o.size,
+            i * 1.9,
+            wide * o.size,
+            wide * o.size * 1.15,
+            high * o.size * (1 + 0.12 * Math.sin(w * 2.7)),
+            color,
+            0.95,
+            -Math.PI / 2,
           )
-        if (p.s > 640 && chance(20 * busy, dt))
-          for (const x of [-17, 17])
-            motes.add(
-              TIP,
-              p.x + cos * x - sin * 4,
-              p.y + 6.6,
-              p.z + sin * x + cos * 4,
-              0,
-              0,
-              0,
-              1.2,
-            )
-        // Tyres smoke as they let go of the ground.
-        if (p.s > 600 && p.s < 640 && chance(10 * busy, dt))
-          motes.add(SMOKE, p.x - sin * 4, p.y + 0.4, p.z + cos * 4, 0, 1, 0, 2)
-        return true
-      }
-      if (p.look === 'whale') {
-        const [sin, cos] = [Math.sin(p.yaw), Math.cos(p.yaw)]
-        if (p.cue && chance(24, dt))
-          motes.add(
-            BUBBLE,
-            p.x + (Math.random() - 0.5) * 5,
-            p.y - 1,
-            p.z + (Math.random() - 0.5) * 5,
-            0,
-            4,
-            0,
-            2,
-          )
-        if (!p.active) return true
-        // It breathes out where everybody can see it.
-        if (p.u % 0.34 < 0.12) {
-          const [x, z] = [p.x + sin * 3.4, p.z - cos * 3.4]
-          shells.add(SHELL.column, x, 0, z, 0, 0.9, 7, 0.9, '#e6fbff', 1)
-          if (chance(40 * busy, dt)) motes.burst(SPRAY, 2, x, 5, z, 2.6, 4)
         }
-        if (chance(16 * busy, dt))
-          motes.add(
-            BUBBLE,
-            p.x - sin * 8,
-            p.y + 2 + Math.random(),
-            p.z + cos * 8,
-            0,
-            1,
-            0,
-            1.4,
-          )
-        return true
-      }
-      if (p.look === 'lion' && p.active) {
-        if (chance(14 * busy, dt))
-          motes.add(BUBBLE, p.x, p.y + 1.4, p.z, 0, 1.4, 0)
-        return true
-      }
-      if (p.look === 'truck' && p.active && chance(9, dt))
-        motes.add(STEAM, p.x, p.y + 4.6, p.z, 0, 1.6, 0, 1.3)
-      if (p.look === 'can' && p.active && chance(30 * busy, dt)) {
-        // Shaken, not stirred.
-        motes.add(
-          SPRAY,
-          p.x,
-          p.y + 1,
-          p.z,
-          (Math.random() - 0.5) * 6,
-          3,
-          (Math.random() - 0.5) * 6,
-        )
-      }
-      return true
-    },
-    ambient(karts, f) {
-      rocket(karts, f)
-      fireworks(f)
-      // The shadow of the heavy jet runs over the runway, and dust flies up.
-      const big = heavyAt(f.t)
-      if (big && big.x < 78 && big.x > -300) {
-        const s = 460 - big.x
-        const p = place(s, 0)
-        decals.add(
-          DECAL.shadow,
-          p.x,
-          p.y + 0.08,
-          p.z,
-          p.yaw,
-          26,
-          3.4,
-          0,
-          0,
-          0.5,
-        )
-        decals.add(
-          DECAL.shadow,
-          p.x,
-          p.y + 0.08,
-          p.z,
-          p.yaw,
-          3.4,
-          26,
-          0,
-          0,
-          0.5,
-        )
-        if (s > SEGUNDO.runway && s < SEGUNDO.lip && chance(50 * busy, f.dt)) {
-          const q = place(s - 6, (Math.random() - 0.5) * 24)
-          motes.add(HAZE, q.x, q.y + 0.4, q.z, 9, 0.8, 0, 2)
-        }
-      }
-      // The wind over the edge of the runway takes hold of every wing.
-      for (const k of karts) {
-        const s = k.wrapS
-        if (s < 596 || s > 700 || !chance(26 * busy, f.dt)) continue
-        const q = place(s + 14, (Math.random() - 0.5) * 24)
-        motes.add(WIND, q.x, k.y + Math.random() * 6 - 1, q.z, 46, 2, 0, 1.5)
-      }
-      // Dolphins throw up water as they come out and as they go back in.
-      for (let i = 0; i < PODS * 3; i++) {
-        const d = dolphin(i, f.t)
-        const first = leaps[i] === undefined
-        if (d.leap === leaps[i]) continue
-        leaps[i] = d.leap
-        const p = place(d.s, d.lat)
-        if (first || !near(karts, p.x, p.z, 80)) continue
-        motes.burst(SPRAY, caps.phone ? 5 : 11, p.x, 0.2, p.z, 3, 5)
-      }
-      // Sparks over the beach fires.
-      for (const [s, lat] of [
-        [1083.5, -5],
-        [1103.5, 0],
-        [1093, -19],
-      ]) {
-        const p = place(s, lat)
-        if (!near(karts, p.x, p.z, 90)) continue
-        if (chance(13 * busy, f.dt))
+        kit.flare(o.x, o.y + o.size, o.z, '#ff8a34', 12 * o.size, 0.7)
+        for (let i = times(9 * o.size * rich, dt); i > 0; i--)
           motes.add(
             EMBER,
-            p.x + (Math.random() - 0.5) * 2.4,
-            p.y + 2.4,
-            p.z + (Math.random() - 0.5) * 2.4,
-            (Math.random() - 0.5) * 1.6,
-            4,
-            (Math.random() - 0.5) * 1.6,
+            o.x + some(o.size),
+            o.y + 1 + o.size,
+            o.z + some(o.size),
+            some(1),
+            3 + Math.random() * 3,
+            some(1),
+            1,
           )
-        if (chance(3 * busy, f.dt))
-          motes.add(SMOKE, p.x, p.y + 5, p.z, 1, 2.4, 0.4, 2.4)
+        for (let i = times(7 * o.size * rich, dt); i > 0; i--)
+          motes.add(
+            FIRE,
+            o.x + some(o.size * 0.5),
+            o.y + 0.6,
+            o.z + some(o.size * 0.5),
+            some(0.4),
+            2.6 + o.size,
+            some(0.4),
+            o.size,
+          )
+        for (let i = times(2.5 * rich, dt); i > 0; i--)
+          motes.add(
+            SMOKE,
+            o.x,
+            o.y + 2 + o.size * 1.6,
+            o.z,
+            0.8 + some(0.4),
+            1.6,
+            some(0.4),
+            1 + o.size,
+          )
+      }
+      // The torn ends of the cables spit sparks.
+      if (alarmed(f.lap))
+        for (const e of torn) {
+          if (!karts.some((k) => Math.hypot(k.x - e.x, k.z - e.z) < 90))
+            continue
+          if (Math.sin(f.t * 7 + e.x) < 0.2) continue
+          kit.flare(e.x, e.y, e.z, '#9adfff', 9, 0.9)
+          for (let i = times(40 * rich, dt); i > 0; i--)
+            motes.add(EMBER, e.x, e.y, e.z, some(9), some(9), some(9), 0.8)
+        }
+      // Steam from the clamps while somebody comes.
+      if (karts.some((k) => k.wrapS > S.nose + 40 && k.wrapS < S.lip + 40))
+        for (const v of vents)
+          for (let i = times(9 * rich, dt); i > 0; i--)
+            motes.add(
+              VENT,
+              v.x + some(0.4),
+              v.y,
+              v.z + some(0.4),
+              v.vx + some(1),
+              1 + Math.random() * 2,
+              v.vz + some(1),
+              1 + Math.random(),
+            )
+      if (flame.on > 0) {
+        const vacuum = flame.stage === 2
+        const size = vacuum ? 3.4 : 5.6
+        plume(vacuum ? airless : kit, flame.at, flame.way, flame.on, dt, {
+          size,
+          vacuum,
+          v: 40,
+        })
+        const { x, y, z } = flame.at
+        kit.flare(x, y, z, vacuum ? '#9ac0ff' : '#ffa04a', 40, 1)
+        // On the ground it rolls out to all sides.
+        for (let i = times(60 * flame.lift * rich, dt); i > 0; i--) {
+          const a = Math.random() * TAU
+          const [c, s] = [Math.cos(a), Math.sin(a)]
+          const big = 0.8 + Math.random() * 0.9
+          motes.add(ROLL, x + c * 3, 14.4, z + s * 3, c * 15, 1.5, s * 15, big)
+        }
       }
       for (const k of karts) {
-        // The scanner turns green light on whoever drives through it.
-        const d = Math.abs(k.wrapS - 236)
-        if (d < 5 && k.mode === 'ground')
-          for (const y of [0.5, 1.4])
-            // Columns, not rings: they fade before the lens of whoever is next.
-            shells.add(
-              SHELL.column,
-              k.x,
-              k.y + y + Math.sin(f.t * 24) * 0.7,
-              k.z,
-              0,
-              2.1,
-              0.34,
-              2.1,
-              '#5dff9a',
-              clamp(1.2 - d / 5, 0, 1),
-            )
-        // Sand flies where they land from the ramp.
-        if (k.groundedTicks === 1 && k.wrapS > 1052 && k.wrapS < 1100)
-          motes.burst(
-            puff('#ecd9ab', 0.8, 0.7, 0.8),
-            8,
-            k.x,
-            k.y + 0.1,
-            k.z,
-            4,
-            2.4,
-            k.vx * 0.4,
-            k.vz * 0.4,
-          )
-      }
-      // Searchlights on the last lap, over the terminal and the hangars.
-      if (f.lap >= 3)
-        for (let i = 0; i < 4; i++) {
-          const x = [-8, 40, -58, 14][i]
-          const z = [-108, -150, -160, 60][i]
-          const w = f.t * 0.4 + i * 1.7
-          for (let j = 0; j < 3; j++) {
-            // Three short pieces make one leaning beam.
-            const y = 24 + j * 22
-            shells.add(
-              SHELL.beam,
-              x + Math.sin(w) * j * 7,
-              y,
-              z + Math.cos(w * 0.7) * j * 7,
-              0,
-              1.4 + j * 1.2,
+        const u = k.rideU ?? 0
+        const s = k.wrapS
+        // Red light sweeps over everybody while the alarm is on.
+        if (alarmed(f.lap) && s > S.up + 10 && s < S.fall[0]) {
+          const turn = Math.sin(f.t * 5 + s * 0.05)
+          if (turn > 0)
+            kit.flare(
+              k.x + Math.cos(f.t * 5) * 6,
+              k.y + 5,
+              k.z + Math.sin(f.t * 5) * 6,
+              '#ff2a1a',
               22,
-              1.4 + j * 1.2,
-              i % 2 ? '#bcd6ff' : '#ffe2b0',
-              0.3 - j * 0.09,
+              turn * 1.1,
             )
-          }
         }
+        if (k.ride === launch) rise(k, u, dt)
+        else if (k.ride === landing) fall(k, u, dt)
+        else if (s > S.solar && s < S.lab) {
+          at.x = k.x + k.vx * 0.5
+          at.y = k.y + 2.4
+          at.z = k.z + k.vz * 0.5
+          const colors = ['#bfeaff', '#9fe08a', '#ffd23a', '#ffffff']
+          floaters(kit, at, 6, dt, { colors, rate: 8 * rich })
+        } else if (
+          s > S.launch[1] &&
+          s < S.fall[0] &&
+          k.airTicks > 12 &&
+          kit.chance(14, dt)
+        ) {
+          // Small jets that keep it upright.
+          const side = Math.random() < 0.5 ? -1 : 1
+          tail(k, 0.4, side)
+          const [c, n] = [
+            Math.cos(k.yaw) * side * 5,
+            Math.sin(k.yaw) * side * 5,
+          ]
+          motes.add(HAZE, at.x, at.y, at.z, c, 0, n, 0.4)
+        }
+      }
+    },
+    hazard(p, f) {
+      if (p.look === 'sneeze' && p.active) {
+        const [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)]
+        for (let i = times(60 * p.power * rich, f.dt); i > 0; i--)
+          motes.add(
+            WET,
+            p.x + some(4) - s * p.halfLength,
+            p.y + 1 + Math.random() * 3,
+            p.z + some(4) + c * p.halfLength,
+            s * 22,
+            some(1),
+            -c * 22,
+            0.7 + Math.random(),
+          )
+        return true
+      }
+      if (p.look === 'meteor' && p.active && p.y - p.ground > 0.4) {
+        at.x = p.x
+        at.y = p.y + 1.6
+        at.z = p.z
+        plume(kit, at, { x: 0, y: -1, z: 0 }, 1, f.dt, { size: 1.6 })
+      }
+      return false
     },
   }
 }
