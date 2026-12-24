@@ -1,5 +1,6 @@
+import * as T from 'three'
 import { LIMB, type Model } from './clones'
-import { type Bag, clamp, hash, ink, KIND } from './mesh'
+import { type Bag, clamp, dimmed, hash, ink, KIND } from './mesh'
 import { ball, pipe } from './shapes'
 
 /**
@@ -17,6 +18,7 @@ const WHITE = ink('#ffffff')
 const DARK = ink('#2a2228')
 const LIP = ink('#a83a38')
 const SOLE = ink('#f4efe6')
+const GOLD = '#ffcf4a'
 
 /** A slice of a body: how high it lies, and how wide and deep it is. */
 type Slice = readonly [
@@ -36,6 +38,8 @@ function loft(
   x = 0,
   /** Where it leans to: metres sideways at the top. */
   lean = 0,
+  /** Creases in cloth, as a share of its width, or pleats if below 0. */
+  folds = 0,
 ) {
   const own = b.slot
   const y0 = slices[0][0]
@@ -47,8 +51,21 @@ function loft(
       const a = ((k + 0.5) / sides) * Math.PI * 2
       const [s, c] = [Math.sin(a), Math.cos(a)]
       // Less round than an egg: chests and hips are flat in front.
-      const q = 1 / (Math.abs(s) ** 2.5 + Math.abs(c) ** 2.5) ** 0.4
-      return b.vert(cx + s * rx * q, y, z + c * rz * q, WHITE, shade)
+      let q = 1 / (Math.abs(s) ** 2.5 + Math.abs(c) ** 2.5) ** 0.4
+      let dim = shade
+      if (folds > 0)
+        q *=
+          1 +
+          folds *
+            (Math.sin(a * 3 + y * 33 + x * 40) +
+              Math.sin(a * 4 - y * 57 + x * 9)) *
+            0.5
+      else if (folds < 0) {
+        const pleat = (k % 2) * 2 - 1
+        q *= 1 - folds * pleat * clamp((0.95 - y) / 0.3, 0, 1)
+        dim *= 1 + pleat * 0.05
+      }
+      return b.vert(cx + s * rx * q, y, z + c * rz * q, WHITE, dim)
     })
   })
   for (let j = 0; j + 1 < rows.length; j++) {
@@ -195,8 +212,8 @@ function face(b: Bag, level: number, glasses: boolean) {
   ) => {
     const at = (px: number, py: number) => {
       const [rx, rz] = skull(py)
-      const q = clamp(1 - (Math.abs(px) / rx) ** 2.3, 0, 1) ** (1 / 2.3)
-      return b.vert(px, py, q * rz + up, c)
+      const q = clamp(1 - (Math.abs(px) / rx) ** 2.5, 0, 1) ** 0.4
+      return b.vert(px, py, q * rz + up + 0.003, c)
     }
     const mid = at(x, y)
     const ring = Array.from({ length: n }, (_, k) => {
@@ -209,13 +226,18 @@ function face(b: Bag, level: number, glasses: boolean) {
   b.slot = 0
   const n = level ? 6 : 12
   for (const s of [-1, 1]) {
-    if (!level) patch(s * 0.052, 1.628, 0.027, 0.032, SOLE, n, 0.003)
-    patch(s * 0.05, 1.626, 0.018, 0.025, DARK, n, 0.005)
-    if (level) continue
-    patch(s * 0.05 - 0.006, 1.636, 0.0065, 0.008, WHITE, 6, 0.007)
+    patch(s * 0.054, 1.63, 0.031, 0.037, SOLE, n, 0.003)
+    patch(s * 0.051, 1.627, 0.021, 0.029, DARK, n, 0.005)
+    if (level) {
+      b.slot = 2
+      patch(s * 0.056, 1.688, 0.033, 0.009, DARK, 5, 0.005, -0.008)
+      b.slot = 0
+      continue
+    }
+    patch(s * 0.051 - 0.007, 1.638, 0.0075, 0.0095, WHITE, 6, 0.007)
     b.slot = 2
     // Brows, a little raised.
-    patch(s * 0.054, 1.682, 0.03, 0.0065, DARK, 8, 0.004, -0.008)
+    patch(s * 0.057, 1.691, 0.033, 0.0085, DARK, 8, 0.005, -0.009)
     b.slot = 0
     patch(s * 0.09, 1.572, 0.022, 0.015, ink('#ee8a76'), 10, 0.0025)
   }
@@ -226,8 +248,8 @@ function face(b: Bag, level: number, glasses: boolean) {
     const top = 1.562 + 0.01 * u * u
     const py = top - v * 0.036 * (1 - u * u)
     const [rx, rz] = skull(py)
-    const q = clamp(1 - (Math.abs(px) / rx) ** 2.3, 0, 1) ** (1 / 2.3)
-    return b.vert(px, py, q * rz + up, c)
+    const q = clamp(1 - (Math.abs(px) / rx) ** 2.5, 0, 1) ** 0.4
+    return b.vert(px, py, q * rz + up + 0.003, c)
   }
   const many = level ? 2 : 6
   for (let i = 0; i < many; i++) {
@@ -245,7 +267,7 @@ function face(b: Bag, level: number, glasses: boolean) {
   if (!level) {
     ball(b, ink('#fff0e8'), 0, 1.598, 0.146, 0.018, 0.016, 8, 6)
     for (const s of [-1, 1])
-      ball(b, WHITE, s * 0.143, 1.61, 0, 0.026, 0.036, 8, 6)
+      ball(b, WHITE, s * 0.145, 1.61, 0.004, 0.028, 0.039, 8, 6)
   }
   if (glasses && !level) {
     b.slot = 0
@@ -264,12 +286,28 @@ function face(b: Bag, level: number, glasses: boolean) {
   b.slot = own
 }
 
+type Point = readonly [number, number, number]
+type Pose = 'wave' | 'cheer' | 'hips' | 'stand' | 'hold' | 'none'
+
 type Outfit = {
   cut?: Cut
-  hat?: 'cap' | 'straw' | 'beanie'
+  hat?: 'cap' | 'straw' | 'beanie' | 'shako' | 'chef' | 'sailor' | 'hard'
   legs?: 'long' | 'shorts' | 'skirt'
   sleeves?: 'short' | 'long'
-  shirt?: 'plain' | 'stripes' | 'yoke' | 'badge' | 'vest'
+  /** `uniform` has braid, buttons, epaulettes, a belt and stripes. */
+  shirt?: 'plain' | 'stripes' | 'yoke' | 'badge' | 'vest' | 'uniform'
+  /** Colour of braid, buttons and hatbands. */
+  trim?: string
+  apron?: string
+  gloves?: string
+  /** How high it bounces, 0 to 1. */
+  hop?: number
+  /** Colour of the hair below a hat. */
+  under?: string
+  /** Arms that stay as they are, in models that nobody makes cheer. */
+  pose?: Pose
+  /** Where the left (+x) and the right hand are, for whatever they hold. */
+  hands?: readonly [Point | null, Point | null]
   /** 1 is slim. */
   belly?: number
   beard?: boolean
@@ -280,7 +318,32 @@ type Outfit = {
   sits?: boolean
 }
 
-function hat(b: Bag, level: number, kind: NonNullable<Outfit['hat']>) {
+/** The peak of a cap, `far` from the middle of the head. */
+function visor(b: Bag, far: number, n: number) {
+  const rows = [0, 1].map((r) =>
+    Array.from({ length: n + 1 }, (_, k) => {
+      const a = (k / n - 0.5) * 2.1
+      return b.vert(
+        Math.sin(a) * (r ? 0.15 : 0.145),
+        1.69 - (r ? 0.02 + 0.03 * Math.sin(a) ** 2 : 0),
+        Math.cos(a) * (r ? far - 0.13 : 0.02) + 0.13,
+        WHITE,
+        r ? 0.95 : 0.7,
+      )
+    }),
+  )
+  for (let k = 0; k < n; k++) {
+    b.sheet(rows[1][k], rows[1][k + 1], rows[0][k + 1])
+    b.sheet(rows[1][k], rows[0][k + 1], rows[0][k])
+  }
+}
+
+function hat(
+  b: Bag,
+  level: number,
+  kind: NonNullable<Outfit['hat']>,
+  trim = ink(kind === 'shako' ? GOLD : '#a8443a'),
+) {
   const n = [18, 10, 6][level]
   b.slot = 2
   if (kind === 'straw') {
@@ -294,11 +357,122 @@ function hat(b: Bag, level: number, kind: NonNullable<Outfit['hat']>) {
     ])
     if (level > 1) return
     b.slot = 0
-    coloured(b, ink('#a8443a'), () =>
+    coloured(b, trim, () =>
       loft(b, n, [
         [1.722, 0.17, 0.175],
         [1.752, 0.166, 0.171],
       ]),
+    )
+    return
+  }
+  if (kind === 'shako') {
+    loft(b, n, [
+      [1.69, 0.158, 0.164, 0, 0.86],
+      [1.72, 0.156, 0.162, 0, 1],
+      [1.86, 0.15, 0.155, -0.006, 1.04],
+      [1.985, 0.166, 0.17, -0.01, 1.08],
+      [1.995, 0.12, 0.12, -0.01, 1.04],
+    ])
+    b.slot = 0
+    coloured(b, ink('#22252f'), () => visor(b, 0.24, 8))
+    coloured(b, trim, () => {
+      loft(b, n, [
+        [1.7, 0.163, 0.169],
+        [1.728, 0.161, 0.167],
+      ])
+      loft(b, n, [
+        [1.955, 0.168, 0.172, -0.01],
+        [1.99, 0.173, 0.177, -0.01],
+      ])
+    })
+    if (level) return
+    coloured(b, trim, () => {
+      ball(b, WHITE, 0, 1.83, 0.155, 0.036, 0.044, 10, 6)
+      // The strap runs under the chin.
+      pipe(
+        b,
+        WHITE,
+        Array.from({ length: 11 }, (_, k) => {
+          const a = (k / 10 - 0.5) * Math.PI
+          return [Math.sin(a) * 0.15, 1.7 - 0.215 * Math.cos(a), 0.05] as const
+        }),
+        0.006,
+        5,
+      )
+    })
+    // A plume that nods.
+    b.sway = 0.03
+    pipe(
+      b,
+      WHITE,
+      [
+        [0, 1.94, 0.15],
+        [0, 2.09, 0.165],
+        [0, 2.22, 0.14],
+        [0, 2.28, 0.09],
+      ],
+      (u) => 0.012 + 0.034 * Math.sin(Math.min(1, u * 1.35) * 2.5),
+      9,
+    )
+    b.sway = 0
+    return
+  }
+  if (kind === 'chef') {
+    loft(b, n, [
+      [1.69, 0.157, 0.163, 0, 0.9],
+      [1.8, 0.153, 0.158, 0, 1],
+    ])
+    const m = [28, 12, 6][level]
+    loft(
+      b,
+      m,
+      [
+        [1.79, 0.15, 0.154, 0, 0.84],
+        [1.86, 0.205, 0.208, 0, 0.98],
+        [1.95, 0.222, 0.224, -0.01, 1.04],
+        [2.02, 0.16, 0.165, -0.02, 1.06],
+        [2.035, 0.05, 0.05, -0.02, 1.02],
+      ],
+      0,
+      0,
+      level ? 0 : 0.05,
+    )
+    return
+  }
+  if (kind === 'sailor') {
+    loft(b, n, [
+      [1.7, 0.153, 0.158, 0, 0.86],
+      [1.715, 0.172, 0.177, 0, 0.98],
+      [1.775, 0.182, 0.187, 0, 1.04],
+      [1.78, 0.155, 0.16, 0, 0.8],
+      [1.83, 0.11, 0.115, 0, 1.02],
+      [1.845, 0.03, 0.03, 0, 1.05],
+    ])
+    return
+  }
+  if (kind === 'hard') {
+    loft(b, n, [
+      [1.68, 0.176, 0.186, 0, 0.82],
+      [1.695, 0.178, 0.19, 0, 1],
+      [1.705, 0.162, 0.17, 0, 1],
+      [1.78, 0.146, 0.155, 0, 1.03],
+      [1.84, 0.1, 0.108, 0, 1.06],
+      [1.862, 0.03, 0.034, 0, 1.08],
+    ])
+    if (level > 1) return
+    visor(b, 0.26, 8)
+    pipe(
+      b,
+      WHITE,
+      [
+        [0, 1.73, 0.166],
+        [0, 1.82, 0.125],
+        [0, 1.872, 0],
+        [0, 1.82, -0.125],
+        [0, 1.73, -0.166],
+      ],
+      0.013,
+      6,
     )
     return
   }
@@ -315,24 +489,7 @@ function hat(b: Bag, level: number, kind: NonNullable<Outfit['hat']>) {
     ball(b, SOLE, 0, 1.845, 0, 0.042, undefined, 8, 6)
     return
   }
-  // The visor.
-  const rows = [0, 1].map((r) =>
-    Array.from({ length: 9 }, (_, k) => {
-      const a = (k / 8 - 0.5) * 2.1
-      const d = r ? 0.27 : 0.15
-      return b.vert(
-        Math.sin(a) * (r ? 0.15 : 0.145),
-        1.69 - (r ? 0.02 + 0.03 * Math.sin(a) ** 2 : 0),
-        Math.cos(a) * (d - 0.13) + 0.13,
-        WHITE,
-        r ? 0.95 : 0.7,
-      )
-    }),
-  )
-  for (let k = 0; k < 8; k++) {
-    b.both(rows[1][k], rows[1][k + 1], rows[0][k + 1])
-    b.both(rows[1][k], rows[0][k + 1], rows[0][k])
-  }
+  visor(b, 0.27, 8)
   ball(b, WHITE, 0, 1.826, 0, 0.012, undefined, 5, 3)
 }
 
@@ -376,13 +533,40 @@ function legs(b: Bag, level: number, o: Outfit) {
         n,
         [
           [0.05, 0.062, 0.072, 0, 0.82],
+          ...(level
+            ? []
+            : ([
+                [0.075, 0.066, 0.076, 0, 0.94],
+                [0.12, 0.061, 0.068, 0.002, 0.9],
+                [0.2, 0.064, 0.071, 0.002, 0.95],
+              ] as Slice[])),
           [0.3, 0.064 * fat, 0.07 * fat, 0.004, 0.95],
+          ...(level
+            ? []
+            : ([[0.38, 0.065 * fat, 0.07 * fat, 0.008, 0.98]] as Slice[])),
           [0.46, 0.068 * fat, 0.072 * fat, 0.01, 1.02],
+          ...(level
+            ? []
+            : ([[0.57, 0.075 * fat, 0.08 * fat, 0.005, 1]] as Slice[])),
           [0.68, 0.08 * fat, 0.088 * fat, 0, 1],
           [0.86, 0.09 * fat, 0.1 * fat, -0.004, 0.9],
         ],
         x,
+        0,
+        level ? 0 : 0.035,
       )
+      if (o.shirt === 'uniform' && level < 2) {
+        b.slot = 0
+        const c = ink(o.trim ?? GOLD)
+        const rows = [0.07, 0.3, 0.46, 0.68, 0.86].map((y, i) => {
+          const w = [0.066, 0.068, 0.072, 0.084, 0.094][i] * (i ? fat : 1)
+          return [-0.014, 0.014].map((z) => b.vert(x + s * w, y, z, c))
+        })
+        for (let i = 0; i + 1 < rows.length; i++) {
+          b.sheet(rows[i][0], rows[i][1], rows[i + 1][1])
+          b.sheet(rows[i][0], rows[i + 1][1], rows[i + 1][0])
+        }
+      }
     } else {
       b.slot = 1
       loft(
@@ -476,12 +660,19 @@ function body(b: Bag, level: number, o: Outfit) {
   // Hips.
   b.slot = 4
   if (o.legs === 'skirt')
-    loft(b, n, [
-      [o.sits ? 0.8 : 0.52, 0.25, 0.22, o.sits ? 0.14 : 0, 0.72],
-      [o.sits ? 0.84 : 0.56, 0.245, 0.215, o.sits ? 0.12 : 0, 0.94],
-      [0.76, 0.205, 0.165, 0, 1],
-      [0.94, 0.163 * wide, 0.114 * wide, 0, 0.98],
-    ])
+    loft(
+      b,
+      level ? n : 32,
+      [
+        [o.sits ? 0.8 : 0.52, 0.25, 0.22, o.sits ? 0.14 : 0, 0.72],
+        [o.sits ? 0.84 : 0.56, 0.245, 0.215, o.sits ? 0.12 : 0, 0.94],
+        [0.76, 0.205, 0.165, 0, 1],
+        [0.94, 0.163 * wide, 0.114 * wide, 0, 0.98],
+      ],
+      0,
+      0,
+      level ? 0 : -0.035,
+    )
   else
     loft(b, n, [
       [0.77, 0.12, 0.05, -0.01, 0.9],
@@ -536,43 +727,100 @@ function body(b: Bag, level: number, o: Outfit) {
           shirt === 'yoke' && y > 1.22 ? 0 : 3,
         ],
       ),
+      0,
+      0,
+      level || shirt === 'uniform' ? 0 : 0.022,
     )
+  /** How far the shirt stands out in front, `x` from its middle. */
+  const front = (x: number, y: number) => {
+    let i = 0
+    while (i + 2 < shape.length && y > shape[i + 1][0]) i++
+    const [p, q] = [shape[i], shape[i + 1]]
+    const u = clamp((y - p[0]) / (q[0] - p[0]), 0, 1)
+    const mix = (k: 1 | 2 | 3) => (p[k] ?? 0) + ((q[k] ?? 0) - (p[k] ?? 0)) * u
+    return (
+      mix(3) + mix(2) * clamp(1 - (Math.abs(x) / mix(1)) ** 2.5, 0, 1) ** 0.4
+    )
+  }
   if (shirt === 'badge' && level < 2) {
     // A big white disc with a star on the chest.
     b.slot = 0
-    const disc = (r: number, c = WHITE, up = 0.004, points = 0) => {
+    const disc = (r: number, c = WHITE, up = 0.008, points = 0) => {
       const m = 14
-      const at = (x: number, y: number) => {
-        const q = clamp(1 - (Math.abs(x) / 0.185) ** 2.5, 0, 1) ** 0.4
-        return b.vert(x, y, q * 0.121 + 0.005 + up, c)
-      }
-      const mid = at(0, 1.21)
+      const at = (x: number, y: number) => b.vert(x, y, front(x, y) + up, c)
+      const mid = at(0, 1.2)
       const ring = Array.from({ length: m }, (_, k) => {
         const a = (k / m) * Math.PI * 2
         const d = points && k % 2 ? r * 0.55 : r
-        return at(Math.sin(a) * d, 1.21 + Math.cos(a) * d)
+        return at(Math.sin(a) * d, 1.2 + Math.cos(a) * d)
       })
       ring.forEach((v, k) => b.tri(mid, ring[(k + 1) % m], v))
     }
-    disc(0.068)
-    disc(0.05, ink('#ffb21e'), 0.007, 1)
+    disc(0.075)
+    disc(0.056, ink('#ffb21e'), 0.013, 1)
   }
   if (shirt === 'vest' && level < 2) {
-    // Open in front, over a white shirt.
+    // Open in front, over a white shirt with buttons.
     b.slot = 0
-    coloured(b, ink('#fbf6ea'), () =>
-      loft(
-        b,
-        n,
-        [
-          [0.93, 0.055, 0.1, 0.03 + (belly - 1) * 0.1],
-          [1.1, 0.055, 0.1, 0.03 + (belly - 1) * 0.12],
-          [1.3, 0.05, 0.1, 0.028],
-          [1.4, 0.05, 0.08, 0.012],
-        ],
-        0,
-      ),
-    )
+    const pale = ink('#fbf6ea')
+    const row = (y: number) => {
+      const w = 0.03 + 0.035 * clamp((y - 1.1) / 0.3, 0, 1)
+      return [-w, 0, w].map((x) => b.vert(x, y, front(x, y) + 0.009, pale))
+    }
+    const rows = [0.92, 1, 1.08, 1.16, 1.24, 1.32, 1.4].map(row)
+    for (let k = 0; k + 1 < rows.length; k++)
+      for (const j of [0, 1])
+        b.quad(rows[k][j], rows[k][j + 1], rows[k + 1][j], rows[k + 1][j + 1])
+    if (!level)
+      for (const y of [1, 1.12, 1.24])
+        ball(b, DARK, 0, y, front(0, y) + 0.01, 0.008, undefined, 6, 4)
+  }
+  if (shirt === 'uniform' && level < 2) dress(b, level, n, wide, o, front)
+  if (o.apron && level < 2) {
+    b.slot = 0
+    const c = ink(o.apron)
+    const cols = level ? 3 : 7
+    const rows = (
+      level ? [0.52, 0.92, 1.3] : [0.52, 0.64, 0.78, 0.92, 1.05, 1.18, 1.3]
+    ).map((y) => {
+      const half = y > 1 ? 0.1 + (1.3 - y) * 0.05 : 0.15 + (0.94 - y) * 0.05
+      return Array.from({ length: cols }, (_, k) => {
+        const u = (k / (cols - 1)) * 2 - 1
+        const z =
+          y > 0.9
+            ? front(u * half, y)
+            : 0.128 +
+              (o.legs === 'skirt' ? (0.92 - y) * 0.27 : 0) -
+              0.05 * u * u
+        return b.vert(u * half, y, z + 0.014, c, y < 0.6 ? 0.9 : 1)
+      })
+    })
+    for (let j = 0; j + 1 < rows.length; j++)
+      for (let k = 0; k + 1 < cols; k++) {
+        b.sheet(rows[j][k], rows[j][k + 1], rows[j + 1][k + 1])
+        b.sheet(rows[j][k], rows[j + 1][k + 1], rows[j + 1][k])
+      }
+    if (!level) {
+      const cord = dimmed(o.apron, 0.86)
+      for (const s of [-1, 1])
+        pipe(
+          b,
+          cord,
+          [
+            [s * 0.095, 1.29, front(0.095, 1.29) + 0.014],
+            [s * 0.088, 1.4, 0.08],
+            [s * 0.07, 1.45, 0],
+          ],
+          0.008,
+          5,
+        )
+      loft(b, n, [
+        [0.93, 0.172 * wide, 0.122 * wide],
+        [0.95, 0.172 * wide, 0.122 * wide],
+      ])
+      // A pocket.
+      b.box(cord, 0, 0.8, 0.148, 0.16, 0.012, 0.012)
+    }
   }
   // The neck, and a collar.
   b.slot = 1
@@ -621,7 +869,278 @@ function body(b: Bag, level: number, o: Outfit) {
   }
 }
 
+/** Braid, buttons, epaulettes, a high collar and a white belt. */
+function dress(
+  b: Bag,
+  level: number,
+  n: number,
+  wide: number,
+  o: Outfit,
+  front: (x: number, y: number) => number,
+) {
+  const gold = ink(o.trim ?? GOLD)
+  b.slot = 0
+  loft(b, n, [
+    [0.93, 0.174 * wide, 0.124 * wide],
+    [0.985, 0.172 * wide, 0.122 * wide],
+  ])
+  b.box(gold, 0, 0.957, front(0, 0.957) + 0.012, 0.07, 0.06, 0.02)
+  const bars = level ? [1.1, 1.24] : [1.06, 1.13, 1.2, 1.27, 1.34]
+  for (const y of bars) {
+    const half = 0.055 + (y - 1.06) * 0.19
+    const cuts = level ? 2 : 6
+    pipe(
+      b,
+      gold,
+      Array.from({ length: cuts + 1 }, (_, k) => {
+        const x = ((k / cuts) * 2 - 1) * half
+        const dip = 0.012 * (1 - (x / half) ** 2)
+        return [x, y - dip, front(x, y) + 0.006] as const
+      }),
+      0.0085,
+      5,
+    )
+    if (!level)
+      for (const x of [-half, 0, half])
+        ball(
+          b,
+          gold,
+          x,
+          y - (x ? 0 : 0.012),
+          front(x, y) + 0.01,
+          0.015,
+          undefined,
+          8,
+          5,
+        )
+  }
+  coloured(b, gold, () => {
+    loft(b, n, [
+      [1.422, 0.074, 0.074],
+      [1.478, 0.07, 0.072],
+    ])
+    for (const s of [-1, 1]) {
+      ball(b, WHITE, s * 0.185, 1.412, 0, 0.066, 0.02, level ? 7 : 12, 5)
+      if (level) continue
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 8 - 0.5) * 2.6
+        const [x, z] = [s * (0.185 + 0.062 * Math.cos(a)), 0.062 * Math.sin(a)]
+        b.tube(WHITE, x, 1.36, z, 0.007, x, 1.412, z, 0.008, 4, false)
+      }
+    }
+  })
+}
+
+const d1 = new T.Vector3()
+const n1 = new T.Vector3()
+const w1 = new T.Vector3()
+
+/**
+ * A hand from its wrist on: `d` is where the fingers point and `n` where the
+ * palm looks. `side` is 1 for the hand at +x. It is open, or a fist round a
+ * stick that lies across the palm.
+ */
+function hand(
+  b: Bag,
+  level: number,
+  side: number,
+  wrist: Point,
+  d: Point,
+  n: Point,
+  fist = false,
+) {
+  d1.set(...d).normalize()
+  n1.set(...n)
+  n1.addScaledVector(d1, -n1.dot(d1)).normalize()
+  // Points to the thumb.
+  w1.crossVectors(n1, d1).multiplyScalar(side)
+  const at = (along: number, across: number, up: number): Point => [
+    wrist[0] + d1.x * along + w1.x * across + n1.x * up,
+    wrist[1] + d1.y * along + w1.y * across + n1.y * up,
+    wrist[2] + d1.z * along + w1.z * across + n1.z * up,
+  ]
+  if (level > 1) {
+    const [x, y, z] = at(0.06, 0, 0)
+    ball(b, WHITE, x, y, z, 0.055, undefined, 4, 2)
+    return
+  }
+  const sides = level ? 6 : 10
+  const slab = (rows: readonly (readonly [number, number, number])[]) => {
+    const rings = rows.map(([t, rw, rn]) =>
+      Array.from({ length: sides }, (_, k) => {
+        const a = (k / sides) * Math.PI * 2
+        return b.vert(...at(t, Math.cos(a) * rw, Math.sin(a) * rn), WHITE)
+      }),
+    )
+    for (let j = 0; j + 1 < rings.length; j++)
+      for (let k = 0; k < sides; k++) {
+        const m = (k + 1) % sides
+        const [p, q] = [rings[j], rings[j + 1]]
+        if (side > 0) b.quad(p[m], p[k], q[m], q[k])
+        else b.quad(p[k], p[m], q[k], q[m])
+      }
+    const last = rings[rings.length - 1]
+    const mid = b.vert(...at(rows[rows.length - 1][0] + 0.008, 0, 0), WHITE)
+    for (let k = 0; k < sides; k++) {
+      const m = (k + 1) % sides
+      if (side > 0) b.tri(mid, last[m], last[k])
+      else b.tri(mid, last[k], last[m])
+    }
+  }
+  if (level) {
+    slab(
+      fist
+        ? [
+            [-0.01, 0.026, 0.024],
+            [0.045, 0.046, 0.036],
+            [0.085, 0.036, 0.03],
+          ]
+        : [
+            [-0.01, 0.026, 0.024],
+            [0.05, 0.046, 0.024],
+            [0.14, 0.038, 0.016],
+          ],
+    )
+    return
+  }
+  slab([
+    [-0.012, 0.027, 0.025],
+    [0.02, 0.036, 0.025],
+    [0.062, 0.045, 0.023],
+    [0.086, 0.041, 0.018],
+  ])
+  const { crisp } = b
+  b.crisp = true
+  for (let i = 0; i < 4; i++) {
+    const x = 0.0315 - i * 0.021
+    const long = [0.066, 0.076, 0.07, 0.054][i]
+    const spread = x * 0.35
+    pipe(
+      b,
+      WHITE,
+      fist
+        ? [
+            at(0.076, x, 0),
+            at(0.112, x, 0.012),
+            at(0.104, x, 0.045),
+            at(0.066, x, 0.05),
+          ]
+        : [
+            at(0.076, x, 0),
+            at(0.076 + long * 0.55, x + spread * 0.6, 0.004),
+            at(0.076 + long, x + spread, 0.013),
+          ],
+      (u) => 0.0118 - 0.003 * u,
+      6,
+    )
+  }
+  pipe(
+    b,
+    WHITE,
+    fist
+      ? [at(0.02, 0.03, 0.01), at(0.05, 0.05, 0.03), at(0.084, 0.034, 0.056)]
+      : [
+          at(0.018, 0.03, 0.006),
+          at(0.048, 0.058, 0.014),
+          at(0.086, 0.07, 0.02),
+        ],
+    (u) => 0.0145 - 0.0035 * u,
+    6,
+  )
+  b.crisp = crisp
+}
+
+/** Where the hands go, in metres from the feet of a grown-up. */
+function reaching(o: Outfit, s: number): Point {
+  const own = o.hands?.[s > 0 ? 0 : 1]
+  if (own) return own
+  const up: Point = [s * 0.42, 1.74, 0.1]
+  switch (o.pose) {
+    case 'cheer':
+      return up
+    case 'wave':
+      return s > 0 ? up : [s * 0.27, 0.9, 0.05]
+    case 'hips':
+      return [s * 0.2, 1, 0.07]
+    case 'hold':
+      return [s * 0.13, 1.13, 0.34]
+    default:
+      return [s * 0.255, 0.89, 0.05]
+  }
+}
+
+const s1 = new T.Vector3()
+const h1 = new T.Vector3()
+const e1 = new T.Vector3()
+
+/** Arms with elbows, for hands that hold something. */
+function posed(b: Bag, level: number, o: Outfit) {
+  const n = [10, 6, 4][level]
+  const long = o.sleeves === 'long' || o.shirt === 'uniform'
+  const [upper, fore] = [0.25, 0.235]
+  for (const s of [-1, 1]) {
+    s1.set(s * 0.196, 1.36, 0)
+    h1.set(...reaching(o, s))
+    e1.copy(h1).sub(s1)
+    const d = clamp(e1.length(), 0.06, upper + fore - 0.004)
+    e1.normalize()
+    h1.copy(s1).addScaledVector(e1, d)
+    // The elbow lies on a ring round that line, at its lowest and outermost.
+    const along = (upper ** 2 - fore ** 2 + d * d) / (2 * d)
+    const off = Math.sqrt(Math.max(0, upper ** 2 - along ** 2))
+    const lifted = h1.y > 1.45
+    w1.set(s * (o.pose === 'hips' ? 1 : 0.7), lifted ? -0.25 : -0.7, -0.45)
+    w1.addScaledVector(e1, -w1.dot(e1)).normalize()
+    const elbow = s1.clone().addScaledVector(e1, along).addScaledVector(w1, off)
+    const wrist = h1.clone().lerp(elbow, 0.12)
+    const line = (from: T.Vector3, to: T.Vector3, u: number): Point => [
+      from.x + (to.x - from.x) * u,
+      from.y + (to.y - from.y) * u,
+      from.z + (to.z - from.z) * u,
+    ]
+    const S = line(s1, elbow, 0)
+    const E = line(elbow, wrist, 0)
+    const W = line(wrist, elbow, 0)
+    b.slot = o.shirt === 'yoke' ? 0 : 3
+    ball(b, WHITE, ...S, 0.063, undefined, n, level > 1 ? 3 : 7)
+    if (long) {
+      pipe(b, WHITE, [S, E, W], (u) => 0.062 - 0.019 * u, n)
+      if (level < 2) {
+        // A cuff.
+        const cuff = [line(elbow, wrist, 0.86), line(elbow, wrist, 1.0)]
+        const trimmed = o.shirt === 'uniform'
+        if (trimmed) b.slot = 0
+        pipe(b, trimmed ? ink(o.trim ?? GOLD) : WHITE, cuff, 0.0475, n)
+      }
+    } else {
+      b.slot = 1
+      pipe(b, WHITE, [S, E, W], (u) => 0.047 - 0.013 * u, n)
+      b.slot = o.shirt === 'yoke' ? 0 : 3
+      pipe(b, WHITE, [S, line(s1, elbow, 0.78)], (u) => 0.063 - 0.002 * u, n)
+    }
+    b.slot = o.gloves ? 0 : 1
+    const dir = h1.clone().sub(elbow).normalize()
+    const holds = o.hands?.[s > 0 ? 0 : 1] || o.pose === 'hold'
+    const palm: Point = lifted
+      ? [0, 0, 1]
+      : holds
+        ? [-s * 0.8, 0.2, 0.2]
+        : o.pose === 'hips'
+          ? [-s, -0.3, 0]
+          : [-s, 0, -0.3]
+    const grip = () =>
+      hand(b, level, s, W, [dir.x, dir.y, dir.z], palm, !!holds)
+    if (o.gloves) coloured(b, ink(o.gloves), grip)
+    else grip()
+  }
+}
+
 function arms(b: Bag, level: number, o: Outfit) {
+  if (o.pose === 'none') return
+  if (o.pose || o.hands) {
+    posed(b, level, o)
+    return
+  }
   const n = [10, 6, 4][level]
   const long = o.sleeves === 'long'
   for (const s of [-1, 1]) {
@@ -655,34 +1174,20 @@ function arms(b: Bag, level: number, o: Outfit) {
         x + s * 0.034,
         -s * 0.018,
       )
-    // Hands: a palm, and a thumb that points forward.
-    if (level > 1)
-      ball(b, WHITE, x + s * 0.036, 0.87, 0.02, 0.055, undefined, 4, 2)
-    else {
-      loft(
+    // The palms look back, so that they face the road when the arm is up.
+    b.slot = o.gloves ? 0 : 1
+    const grip = () =>
+      hand(
         b,
-        n,
-        [
-          [0.79, 0.014, 0.028, 0.026],
-          [0.83, 0.026, 0.046, 0.024],
-          [0.88, 0.029, 0.049, 0.022],
-          [0.94, 0.027, 0.033, 0.018],
-        ],
-        x + s * 0.036,
+        level,
+        s,
+        [x + s * 0.036, 0.945, 0.018],
+        [0, -1, 0.06],
+        [-s * 0.45, 0, -0.9],
+        !!o.flag && s > 0,
       )
-      if (!level)
-        pipe(
-          b,
-          WHITE,
-          [
-            [x + s * 0.03, 0.905, 0.05],
-            [x + s * 0.018, 0.87, 0.078],
-            [x + s * 0.014, 0.84, 0.08],
-          ],
-          0.0125,
-          6,
-        )
-    }
+    if (o.gloves) coloured(b, ink(o.gloves), grip)
+    else grip()
     if (o.flag && s > 0 && level < 3) {
       // Held upside down now, so that it stands up when the arm does.
       b.slot = 0
@@ -690,19 +1195,19 @@ function arms(b: Bag, level: number, o: Outfit) {
         '#e9dcc0',
         x + 0.036,
         0.95,
-        0.04,
+        -0.028,
         0.009,
         x + 0.036,
         0.3,
-        0.05,
+        -0.02,
         0.007,
         5,
       )
       b.slot = 3
       const [p, q, r] = [
-        b.vert(x + 0.036, 0.32, 0.05, WHITE, 1.05),
-        b.vert(x + 0.036, 0.6, 0.05, WHITE, 0.95),
-        b.vert(x + 0.03, 0.45, 0.5, WHITE, 1.1),
+        b.vert(x + 0.036, 0.32, -0.02, WHITE, 1.05),
+        b.vert(x + 0.036, 0.6, -0.02, WHITE, 0.95),
+        b.vert(x + 0.03, 0.45, 0.43, WHITE, 1.1),
       ]
       b.both(p, q, r)
     }
@@ -756,7 +1261,7 @@ function speck(b: Bag, o: Outfit) {
   ])
   large(b, head)
   for (const s of [-1, 1]) {
-    b.limb = s > 0 ? LIMB.right : LIMB.left
+    if (!o.pose && !o.hands) b.limb = s > 0 ? LIMB.right : LIMB.left
     b.slot = 1
     const v = [
       b.vert(s * 0.18, 1.4, 0, WHITE),
@@ -776,10 +1281,10 @@ const somebody = (key: string, o: Outfit): Model => ({
   key: o.sits ? `${key}, seated` : key,
   size: 2.1,
   hues: HUES,
-  reach: [8, 22, 60, Infinity],
+  reach: [11, 26, 64, Infinity],
   draw(b, level) {
     b.kind = KIND.plain
-    b.cheer = 0.6
+    b.cheer = o.hop ?? (o.pose || o.hands ? 0 : 0.6)
     b.crease = 75
     if (level > 2) speck(b, o)
     else {
@@ -805,11 +1310,13 @@ const somebody = (key: string, o: Outfit): Model => ({
         // Hair that shows below the hat is dark or fair by itself.
         if (level < 2) {
           b.slot = 0
-          coloured(b, ink(o.hat === 'straw' ? '#8a5a34' : '#46301f'), () =>
-            hair(b, level, o.cut ?? 'short'),
+          coloured(
+            b,
+            ink(o.under ?? (o.hat === 'straw' ? '#8a5a34' : '#46301f')),
+            () => hair(b, level, o.cut ?? 'short'),
           )
         }
-        hat(b, level, o.hat)
+        hat(b, level, o.hat, o.trim ? ink(o.trim) : undefined)
       } else {
         b.slot = 2
         hair(b, level, o.cut ?? 'short')
@@ -963,6 +1470,57 @@ export function person(b: Bag, seed: number, o: PersonOpts = {}) {
               : pick(HAIRS, 2.3)),
       typeof shirt === 'string' ? shirt : pick(shirt ?? SHIRTS, 1),
       o.pants ?? pick(outfit.legs === 'skirt' ? SKIRTS : PANTS, 6.1),
+    ],
+  })
+}
+
+export type Figure = Outfit & {
+  x?: number
+  y?: number
+  z?: number
+  turn?: number
+  /** 1 is a grown-up of 1.78 m. */
+  size?: number
+  skin?: string
+  /** Hair, or the hat of those who wear one. */
+  hair?: string
+  /** Colour of the shirt. */
+  top?: string
+  pants?: string
+  /** Who it is, where nothing else says so. */
+  seed?: number
+}
+
+/** Everybody drawn by `figure`, so that the same one is not made twice. */
+const known = new Map<string, Model>()
+
+/**
+ * Somebody with a part to play: a cook, a band, a man on a ladder. For scenery
+ * and for models that move. Give a `pose`, or say where the `hands` are and
+ * draw what they hold there, in metres of a grown-up who stands on y = 0 and
+ * faces +z. Hands reach 0.48 m from the shoulders at 0.2, 1.36.
+ */
+export function figure(b: Bag, o: Figure = {}) {
+  const { x, y = 0, z, turn, size = 1, seed = 1, ...rest } = o
+  const { skin, hair, top, pants, ...wears } = rest
+  const outfit: Outfit = { pose: 'stand', ...wears }
+  const key = JSON.stringify(outfit)
+  let model = known.get(key)
+  if (!model) known.set(key, (model = somebody(key, outfit)))
+  const pick = (list: readonly string[], k: number) =>
+    list[Math.floor(hash(seed * k) * list.length) % list.length]
+  b.stamp(model, {
+    x,
+    y: y - (o.sits ? 0.76 * size : 0),
+    z,
+    turn,
+    size,
+    phase: hash(seed * 7.7),
+    hues: [
+      skin ?? pick(SKINS, 5.3),
+      hair ?? pick(outfit.hat ? HATS : HAIRS, 2.3),
+      top ?? pick(SHIRTS, 1),
+      pants ?? pick(outfit.legs === 'skirt' ? SKIRTS : PANTS, 6.1),
     ],
   })
 }

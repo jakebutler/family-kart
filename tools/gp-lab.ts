@@ -15,6 +15,7 @@ import { GpWorld } from '../packages/view/gp'
 import '../packages/view/gp/all'
 import { longest, spent, stroll } from '../packages/view/gp/steps'
 import type { GpQuality } from '../packages/view/gp'
+import { look } from '../packages/view/gp/light'
 import { KIND } from '../packages/view/gp/mesh'
 import { SKIES } from '../packages/view/gp/skies'
 import type { Stage } from '../packages/view/gp/stage'
@@ -142,6 +143,10 @@ const cameras = Array.from(
 )
 const overview = new T.PerspectiveCamera(55, 1, 0.12, 420)
 const inputs = new Map<number, Input>()
+
+// Finer surfaces take a machine without a graphics chip a minute to paint.
+const skin = Number(params.get('skin'))
+if (skin && look.skin) look.skin = Math.min(look.skin, skin)
 
 function boot(holdGrid = false): Race {
   const race = createRace([0, 1, 2, 3], 1)

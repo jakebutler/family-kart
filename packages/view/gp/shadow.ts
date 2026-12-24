@@ -151,10 +151,6 @@ export class SunShadow {
       max.z = Math.max(max.z, p[at + 2])
     }
     this.nearCam.layers.set(CASTS)
-    lit.uSunMap.value = this.far.depthTexture!
-    lit.uNearMap.value = this.near.depthTexture!
-    // There has to be one, even where it is never used.
-    lit.uMidMap.value = this.far.depthTexture!
   }
 
   /** Something else that stands still and casts a shadow. */
@@ -239,6 +235,8 @@ export class SunShadow {
     this.place(this.cam, lit.uSunMat.value, fit)
     for (const c of this.casters) c.cull?.(null)
     this.draw(gl, this.far, this.scene, this.cam)
+    // Only now is there a map that a shader can read.
+    lit.uSunMap.value = this.far.depthTexture!
     return true
   }
 

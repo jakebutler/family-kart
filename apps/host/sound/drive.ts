@@ -5,7 +5,6 @@ import type { Race } from '../../../packages/sim'
 import { driverOf } from '../../../packages/contracts/crew'
 import { drivers } from '../../../packages/contracts/drivers'
 import { early, humOf, startOf, voicesOf } from '../gp-sounds'
-import { afloat } from './ground'
 import { COAST, type Motor, SPEEDS } from './motors'
 import { type Ear, soundIds, type Stage } from './play'
 import type { SoundName } from './recipes'
@@ -219,6 +218,8 @@ export type Sources = {
   track: () => Course | null | undefined
   /** The arena of a battle. */
   ground?: () => ArenaDef | null
+  /** Is everything afloat in this room just now? */
+  floats?: (room: number) => boolean
   /** Speed along the road, for karts that drive upside down. */
   pace?: (k: GpKart) => number
   /** Where every hazard is now. */
@@ -263,8 +264,7 @@ export class Drive {
     this.from = from
     stage.bank.want(raceIds(race, from.track()))
     this.last = stage.ctx.currentTime
-    stage.where = (seat) =>
-      race.gp?.karts.find((k) => k.seat === seat) ?? race.arena?.drivers[seat]
+    stage.where = (seat) => race.gp?.karts.find((k) => k.seat === seat)
   }
 
   update() {
@@ -282,12 +282,9 @@ export class Drive {
     for (const k of race.karts) {
       const g = race.gp?.karts.find((g) => g.seat === k.seat)
       const ear = ears.find((e) => e.seat === k.seat)
-      const d = race.arena?.drivers[k.seat]
-      const x = g?.x ?? d?.x ?? k.x
-      const z = g?.z ?? d?.z ?? -k.s
-      const speed = g
-        ? (this.from.pace?.(g) ?? hypot(g.vx, g.vz))
-        : k.v * (d ? 1.6 : 1.38)
+      const x = g?.x ?? k.x
+      const z = g?.z ?? -k.s
+      const speed = g ? (this.from.pace?.(g) ?? hypot(g.vx, g.vz)) : k.v * 1.38
       if (k.retired || (race.done && !ear)) {
         this.engine(k.seat)?.set(0.1, 0, 0, 0, 1, stage.mixer.nobody.motor)
         continue
@@ -510,7 +507,8 @@ export class Drive {
     if (battle.slide >= 0) stage.hold('wallSlide', { strength: 0.6 })
     for (const { seat, x, z, yaw } of stage.ears) {
       const { room } = battle.drivers[seat]
-      if (afloat(race, room)) stage.hold('floating', { seat, strength: 0.7 })
+      if (this.from.floats?.(room))
+        stage.hold('floating', { seat, strength: 0.7 })
       let near = 16
       let pan = 0
       for (const p of def.portals) {

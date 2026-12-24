@@ -1,7 +1,13 @@
 // Records the game without a loudspeaker, so that its sound can be measured.
 // Started by sound-lab.mjs, in a browser that nobody sees.
 import * as gp from '../packages/gp'
-import { battleBot, initBattle, stepBattle } from '../packages/battle'
+import {
+  arenaOf,
+  battleBot,
+  floating,
+  initBattle,
+  stepBattle,
+} from '../packages/battle'
 import type { ArenaKey } from '../packages/battle/types'
 import { createRace, type Race } from '../packages/sim'
 import { gpNoise } from '../apps/host/gp-sounds'
@@ -12,7 +18,6 @@ import { music, notesFor } from '../apps/host/music'
 import { loadGp } from '../apps/host/gp-host'
 import { loudness, moment, truePeak } from '../apps/host/sound/dsp'
 import { Drive, raceIds } from '../apps/host/sound/drive'
-import { groundOf } from '../apps/host/sound/ground'
 import { type SoundName, soundIds, stageOf } from '../apps/host/sound/play'
 
 const RATE = 48000
@@ -97,6 +102,7 @@ async function record(o: Scene) {
   } else {
     const { arena, course = 'falls' } = o
     await loadGp()
+    const ground = arena ? arenaOf(arena) : null
     const track = arena ? null : gp.compileTrack(gp.COURSES[course])
     gp.setGpTrack(track)
     const race: Race = createRace([0, 1, 2, 3], 7)
@@ -128,7 +134,8 @@ async function record(o: Scene) {
     ])
     const drive = new Drive(stage, race, {
       track: () => track,
-      ground: () => groundOf(race),
+      ground: () => ground,
+      floats: (room) => floating(race.battle!, room),
       pace: gp.paceOf,
       poses: () =>
         track
@@ -150,7 +157,7 @@ async function record(o: Scene) {
             heard.push(`${(race.tick / 60).toFixed(1)} ${name}`)
             stage.play(name, cue)
           },
-          groundOf(race),
+          ground,
         )
       drive.update()
       if (!cut.includes('music'))

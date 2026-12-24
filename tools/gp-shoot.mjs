@@ -17,6 +17,7 @@
 //   --looks 40,50,60,70       who drives in seats 1 to 4 (driver, outfit)
 //   --trim 0|1|2              what the frame rate governor leaves out
 //   --trial lamps|kinds       coloured lamps along the road, or every surface
+//   --skin 1024               surfaces as fine as in the game (slower)
 //   --times 1                 what took how long to build
 //   --patch changes.json      [file, from, to] each: sources changed for these
 //                             pictures only, to see one part of a shader
@@ -42,6 +43,7 @@ const quality = option('quality', 'high')
 const trim = option('trim', '0')
 const patch = option('patch', '')
 const times = option('times', '')
+const skin = option('skin', '512')
 const [course, ...rest] = args
 const jobs = rest
   .join(' ')
@@ -109,7 +111,7 @@ await page.route('http://lab/**', (r) =>
   r.fulfill({ contentType: 'text/html', body: html }),
 )
 await page.goto(
-  `http://lab/?course=${course}&shot=chase&pause=1&lap=${lap}&quality=${quality}&holiday=${holiday}&sky=${sky}&trial=${trial}&trim=${trim}&looks=${looks}&still=1`,
+  `http://lab/?course=${course}&shot=chase&pause=1&lap=${lap}&quality=${quality}&holiday=${holiday}&sky=${sky}&trial=${trial}&trim=${trim}&looks=${looks}&still=1&skin=${skin}`,
 )
 const began = Date.now()
 await page.addScriptTag({ content: bundle.outputFiles[0].text })
@@ -128,7 +130,7 @@ const settle = () => page.evaluate(() => window.gpLab.draw(2))
 const snap = async (name) => {
   await settle()
   const file = `${out}/${course}-${name}.png`
-  await page.screenshot({ path: file })
+  await page.screenshot({ path: file, timeout: 300000 })
   const { calls, tris } = await page.evaluate(() => window.gpLab.stats())
   console.log(`${file}  ${calls} draws, ${tris} triangles`)
   return file
@@ -163,7 +165,7 @@ for (const job of jobs) {
       const where = await page.evaluate((at) => window.gpLab.drive(at), s)
       await settle()
       const file = `${out}/${course}-ride-${String(s).padStart(4, '0')}.png`
-      await page.screenshot({ path: file })
+      await page.screenshot({ path: file, timeout: 300000 })
       files.push(file)
       console.log(file, where)
     }

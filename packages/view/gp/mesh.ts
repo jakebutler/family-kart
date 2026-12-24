@@ -274,6 +274,8 @@ export class Bag {
   fine = pen.fine
   /** Draws shapes exactly as asked: no more sides, and no bevels. */
   crisp = false
+  /** Draws for a phone: half as many leaves on the trees at the horizon. */
+  lite = false
   /** Metres of bevel on every edge. Unset it fits the shape. 0 is a knife. */
   bevel: number | undefined = undefined
   /** Metres to where a lens can come. Set by `place` on a course. */
@@ -383,6 +385,11 @@ export class Bag {
   /** A triangle that every version has. */
   readonly both = (a: number, b: number, c: number) => {
     this.idx.push(a, b, c)
+  }
+
+  /** A triangle that is seen from both sides, such as cloth. */
+  sheet(a: number, b: number, c: number) {
+    this.idx.push(a, b, c, a, c, b)
   }
 
   /** A triangle for the near version, which `rest` replaces farther off. */

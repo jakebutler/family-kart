@@ -3,20 +3,114 @@ import { portrait } from '../../packages/contracts/faces'
 import { ordered, type Race } from '../../packages/sim'
 import type { Tally } from './gp-tally'
 
+type Award = { seat: number; title: string; detail: string }
+const fun = (list: Award[]) =>
+  '<ul class="fun">' +
+  list
+    .map(
+      (a) =>
+        `<li style="--c:${colors[a.seat]}">${portrait(a.seat)}<div><b>${a.title}</b><span>${a.detail}</span></div></li>`,
+    )
+    .join('') +
+  '</ul>'
+
+const times = (n: number, one: string, many = one + 's') =>
+  n + ' ' + (n === 1 ? one : many)
+
+/** One medal for each driver, for what they did more than anybody else. */
+export function battleAwards(r: Race): Award[] {
+  const st = r.battle!
+  const people = r.karts.map((k) => k.seat)
+  const by = (seat: number, ...causes: string[]) =>
+    st.hits.filter((h) => h.by === seat && causes.includes(h.cause)).length
+  const lost = (seat: number, ...causes: string[]) =>
+    st.hits.filter((h) => h.seat === seat && causes.includes(h.cause)).length
+  const lived = (seat: number) => {
+    const d = st.drivers[seat]
+    return Math.round(((d.out < 0 ? r.tick : d.out) - 180) / 60)
+  }
+  // The rarest feats come first, so that they are not lost to common ones.
+  const wins: {
+    title: string
+    count: (seat: number) => number
+    say: (n: number) => string
+    least?: number
+  }[] = [
+    {
+      title: 'Balloon thief',
+      count: (s) => st.drivers[s].steals,
+      say: (n) => 'Stole ' + times(n, 'balloon'),
+    },
+    {
+      title: 'Trick shot',
+      count: (s) => by(s, 'bouncer'),
+      say: (n) => times(n, 'pop') + ' with bouncing shells',
+      least: 2,
+    },
+    {
+      title: 'Bumper car',
+      count: (s) => by(s, 'ram', 'star', 'stomp'),
+      say: (n) => times(n, 'pop') + ' at full tilt',
+    },
+    {
+      title: 'Cat toy',
+      count: (s) => lost(s, 'paw'),
+      say: () => 'Jojo sends her regards',
+    },
+    {
+      title: 'Globe trotter',
+      count: (s) => st.drivers[s].trips,
+      say: (n) => times(n, 'trip') + ' through the portals',
+      least: 5,
+    },
+    {
+      title: 'Banana farmer',
+      count: (s) => by(s, 'peel'),
+      say: (n) => times(n, 'pop') + ' with peels',
+    },
+    {
+      title: 'Balloon hunter',
+      count: (s) => st.drivers[s].pops,
+      say: (n) => times(n, 'pop') + ' in one battle',
+      least: 2,
+    },
+    {
+      title: 'Own goal',
+      count: (s) => st.hits.filter((h) => h.seat === s && h.by === s).length,
+      say: () => 'Popped by your own shell',
+    },
+    {
+      title: 'Survivor',
+      count: lived,
+      say: (n) => 'Held on for ' + n + ' seconds',
+      least: 40,
+    },
+    {
+      title: 'Magnet',
+      count: (s) => st.hits.filter((h) => h.seat === s).length,
+      say: () => 'Everybody was after you',
+    },
+  ]
+  const given: Award[] = []
+  for (const w of wins) {
+    const left = people.filter((s) => !given.some((g) => g.seat === s))
+    const best = left.reduce(
+      (p, q) => (w.count(q) > w.count(p) ? q : p),
+      left[0],
+    )
+    if (best === undefined) break
+    const n = w.count(best)
+    if (n >= (w.least ?? 1))
+      given.push({ seat: best, title: w.title, detail: w.say(n) })
+  }
+  return given.sort((p, q) => p.seat - q.seat)
+}
+
 /** `tally` counted this race, if it was a Grand Prix. */
 export function showAwards(r: Race, tally?: Tally) {
   let award = ''
-  if (r.arena) {
-    const sorted = r.karts
-      .map((k) => ({ seat: k.seat, count: r.arena!.drivers[k.seat].grants }))
-      .sort((x, y) => y.count - x.count)
-    if (sorted[0].count && sorted[0].count !== sorted[1]?.count)
-      award =
-        'Gift collector · ' +
-        names[sorted[0].seat] +
-        ' grabbed ' +
-        sorted[0].count +
-        ' gifts'
+  if (r.battle) {
+    return fun(battleAwards(r))
   } else if (r.gp) {
     const finishers = ordered(r).filter((k) => k.finish !== null)
     const margin =
@@ -31,17 +125,7 @@ export function showAwards(r: Race, tally?: Tally) {
     const given = (tally?.awards(humans) ?? []).filter((a) =>
       humans.includes(a.seat),
     )
-    return (
-      (award ? '<p class="award">' + award + '</p>' : '') +
-      '<ul class="fun">' +
-      given
-        .map(
-          (a) =>
-            `<li style="--c:${colors[a.seat]}">${portrait(a.seat)}<div><b>${a.title}</b><span>${a.detail}</span></div></li>`,
-        )
-        .join('') +
-      '</ul>'
-    )
+    return (award ? '<p class="award">' + award + '</p>' : '') + fun(given)
   } else {
     const finishers = ordered(r).filter((k) => k.finish !== null)
     const margin =

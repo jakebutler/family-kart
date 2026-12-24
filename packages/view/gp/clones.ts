@@ -129,18 +129,21 @@ function sketch(b: Bag, m: Model, level: number) {
 /** Levels with all their normals. The next course uses them again. */
 const templates = new WeakMap<Model, (Raw | undefined)[]>()
 
-function* template(m: Model, level: number): Steps<Raw> {
+function* template(m: Model, level: number, lite: boolean): Steps<Raw> {
   let all = templates.get(m)
   if (!all) templates.set(m, (all = []))
-  const hit = all[level]
+  const slot = lite ? level + 8 : level
+  const hit = all[slot]
   if (hit) return hit
-  const b = sketch(new Bag(), m, level)
+  const b = new Bag()
+  b.lite = lite
+  sketch(b, m, level)
   // Makes sure that there are slots at all.
   if (!b.lane.length) b.pave(0, 0, 0)
   yield `clones ${m.key}`
   const raw = yield* rawSteps([b])
   yield `clones ${m.key}`
-  return (all[level] = raw)
+  return (all[slot] = raw)
 }
 
 /** Several shapes as one. */
@@ -516,7 +519,7 @@ export class Clones {
       const own: Shape[] = []
       const last = model.reach.length - 1
       for (let level = Math.min(first, last); level <= last; level++) {
-        const raw = yield* template(model, level)
+        const raw = yield* template(model, level, this.caps.quality === 'low')
         raws.push(raw)
         own[level] = { start, count: raw.idx.length }
         start += raw.idx.length

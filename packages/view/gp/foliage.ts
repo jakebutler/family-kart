@@ -44,11 +44,12 @@ type Leaves = {
 }
 
 /** Share of the twigs at each level, and leaves that each of them loses. */
-const SHARE = [1, 0.5, 0.22, 0.045]
+const SHARE = [1, 0.62, 0.24, 0.045]
 const LESS = [0, 2, 2, 3]
 /** How much longer the leaves are that are left. */
-const GROW = [1, 1.4, 1.75, 2.5]
+const GROW = [1, 1.22, 1.68, 2.5]
 
+const tint = new T.Color()
 const n0 = new T.Vector3()
 const d0 = new T.Vector3()
 const s0 = new T.Vector3()
@@ -76,6 +77,7 @@ function leaf(
   wide: number,
   shade: number,
   gloss = 0.45,
+  c = WHITE,
 ) {
   s0.crossVectors(d, n)
   if (s0.lengthSq() < 1e-6) s0.set(1, 0, 0)
@@ -101,17 +103,18 @@ function leaf(
       l0.y,
       l0.z,
       0,
-      WHITE,
+      c,
       shade * dim,
     )
   }
+  // Dark along the rib and light at its rim, so that each one reads.
   b.sway = sway * 0.8
-  const root = at(0, 0, 0, 0.72, 0)
+  const root = at(0, 0, 0, 0.62, 0)
   b.sway = sway
-  const left = at(0.46, -1, w * 0.36, 1, -0.5)
-  const right = at(0.46, 1, w * 0.36, 1, 0.5)
+  const left = at(0.46, -1, w * 0.36, 1.16, -0.5)
+  const right = at(0.46, 1, w * 0.36, 1.1, 0.5)
   b.sway = sway * 1.25
-  const tip = at(1, 0, -long * 0.12, 1.12, 0)
+  const tip = at(1, 0, -long * 0.12, 1.02, 0)
   b.both(root, tip, left)
   b.both(root, right, tip)
   b.sway = sway
@@ -130,8 +133,9 @@ function core(
   top: number,
 ) {
   const far = level > 2
-  const sides = [13, 10, 9, 7][level]
-  const rows = [8, 7, 6, 4][level]
+  const lite = b.lite && level > 2
+  const sides = lite ? 6 : [13, 10, 9, 7][level]
+  const rows = lite ? 3 : [8, 7, 6, 4][level]
   const shrink = far ? 1.02 : level > 1 ? 0.95 : level ? 0.88 : 0.84
   for (const [i, blob] of blobs.entries()) {
     const [x, y, z, rx, ry, rz] = blob
@@ -232,7 +236,8 @@ function crown(
   b.kind = KIND.foliage
   // Twigs, the same ones at every level, only fewer.
   const fan = Math.max(2, o.fan - LESS[level])
-  const grow = GROW[level]
+  const lite = b.lite && level > 2
+  const grow = GROW[level] * (lite ? 1.3 : 1)
   const long = o.long * grow
   // Long ones start deeper, so that the crown keeps its size.
   const sink = -o.long * (0.3 + 0.3 * (grow - 1))
@@ -245,7 +250,7 @@ function crown(
     const p = 1.6
     const mean = ((rx * ry) ** p + (rx * rz) ** p + (ry * rz) ** p) / 3
     const many = Math.ceil(4 * Math.PI * mean ** (1 / p) * o.dense)
-    const some = Math.ceil(many * SHARE[level])
+    const some = Math.ceil(many * SHARE[level] * (lite ? 0.4 : 1))
     for (let q = 0; q < some; q++) {
       const v = seed * 13.7 + i * 71.3 + q
       const h = 1 - (2 * (q + 0.5)) / some
@@ -283,6 +288,9 @@ function crown(
         d0.y -= droop
         d0.normalize()
         const own = hash(v * 1.3 + k * 2.7)
+        // No two twigs are quite the same green, and a few leaves have turned.
+        const warm = (hash(v * 5.7) - 0.4) * 0.22 + (own > 0.93 ? 0.24 : 0)
+        tint.setRGB(1 + warm, 1 + warm * 0.25, 1 - Math.abs(warm) * 0.7)
         const sun = 0.5 * clamp(soft.y, 0, 1) + 0.42 * own * (0.5 + up * 0.5)
         b.slot = slot + clamp(0.06 + sun, 0, 0.98)
         leaf(
@@ -297,6 +305,7 @@ function crown(
           o.wide,
           bright * (0.92 + 0.16 * own),
           o.bloom ? 0.2 : 0.45,
+          o.bloom ? WHITE : tint,
         )
       }
     }
@@ -639,22 +648,22 @@ const broad = (
   })
 
 const oak = broad('oak', ['#2f6b34', '#8cc152', '#7a5136', '#8cc152'], {
-  long: 0.55,
-  wide: 0.56,
-  fan: 6,
-  dense: 2.7,
+  long: 0.37,
+  wide: 0.6,
+  fan: 7,
+  dense: 5.2,
   droop: 0.2,
 })
 const fruited = broad(
   'fruit tree',
   ['#2f7a34', '#6cb44c', '#7a5136', '#ff9a2e'],
-  { long: 0.52, wide: 0.5, fan: 6, dense: 2.8, droop: 0.3 },
+  { long: 0.38, wide: 0.52, fan: 6, dense: 4.8, droop: 0.3 },
   { many: 34, seed: 5 },
 )
 const maple = broad(
   'maple',
   ['#a83a22', '#ffb04a', '#6f5140', '#ffd75a'],
-  { long: 0.6, wide: 0.72, fan: 5, dense: 2.6, droop: 0.45, sway: 0.11 },
+  { long: 0.42, wide: 0.76, fan: 6, dense: 4.6, droop: 0.45, sway: 0.11 },
   { n: 7, flat: 1.12, wide: 2.6, seed: 8, r: 0.26 },
 )
 
@@ -1549,6 +1558,95 @@ export const bushFor = (r: number) => BUSHES.find((c) => r <= c.upTo)!.model
 // Lumps of leaves grow into bushes: see `Bag.lump`.
 grow.bush = bushFor
 
+/** A clipped hedge: 1.4 m of it along z, 1.05 m high and 0.9 m thick. */
+const hedge = tree(
+  'hedge',
+  1.2,
+  ['#3f8a3c', '#57a84a', '#6b4a36', '#ffffff'],
+  (b, level) => {
+    const [w, h, l] = [0.4, 1, 0.71]
+    const sway = 0.02
+    // The dark inside, with a rounded top.
+    b.kind = KIND.leaf
+    const cut = [
+      [-w, 0, 0.42],
+      [-w, h - 0.16, 0.8],
+      [-w + 0.05, h - 0.05, 0.95],
+      [-w + 0.16, h, 1.05],
+      [w - 0.16, h, 1.05],
+      [w - 0.05, h - 0.05, 0.95],
+      [w, h - 0.16, 0.8],
+      [w, 0, 0.42],
+    ] as const
+    const inner = level > 2 ? 1.08 : 0.94
+    const rows = [-l, l].map((z) =>
+      cut.map(([x, y, shade]) => {
+        b.slot = level > 2 ? 1 + shade * 0.7 : 1
+        return b.vert(
+          x * inner,
+          y * inner,
+          z,
+          WHITE,
+          shade * (level > 2 ? 1 : 0.62),
+        )
+      }),
+    )
+    for (let k = 0; k + 1 < cut.length; k++)
+      b.quad(rows[0][k], rows[0][k + 1], rows[1][k], rows[1][k + 1])
+    for (const [row, turn] of [
+      [rows[0], 1],
+      [rows[1], 0],
+    ] as const)
+      for (let k = 1; k + 1 < cut.length; k++)
+        if (turn) b.tri(row[0], row[k + 1], row[k])
+        else b.tri(row[0], row[k], row[k + 1])
+    b.kind = KIND.foliage
+    b.sway = sway
+    const n = [300, 130, 44, 0][level]
+    const long = [0.15, 0.21, 0.36, 0][level]
+    // Leaves lie on it like shingles, clipped at one height.
+    for (let i = 0; i < n; i++) {
+      const [p, q, r] = [hash(i * 1.31), hash(i * 2.17), hash(i * 3.71)]
+      const round = i % 8
+      const z = (((i * 0.618034) % 1) * 2 - 1) * l
+      if (round < 3) {
+        // The top.
+        u0.set((p * 2 - 1) * 0.25, 1, (q - 0.5) * 0.3)
+        p0.set((p * 2 - 1) * (w - 0.03), h - 0.05 * Math.abs(p * 2 - 1), z)
+      } else {
+        const side = round % 2 ? 1 : -1
+        const y = 0.02 + q * (h - 0.08)
+        u0.set(side, 0.25 + 0.6 * Math.max(0, y - 0.8), 0)
+        p0.set(side * (w - 0.02), y, z)
+      }
+      u0.normalize()
+      const a = r * Math.PI * 2
+      d0.set(
+        Math.cos(a) * (1 - Math.abs(u0.x)),
+        0.35 + 0.5 * Math.sin(a),
+        Math.sin(a * 1.3),
+      )
+      d0.addScaledVector(u0, 0.55 - d0.dot(u0)).normalize()
+      p0.addScaledVector(d0, -long * 0.3)
+      b.slot = 1.1 + 0.85 * clamp(p0.y * 0.75 + (p - 0.5) * 0.5, 0, 1)
+      leaf(
+        b,
+        p0,
+        d0,
+        u0,
+        u0,
+        long * (0.8 + 0.4 * q),
+        0.62,
+        0.62 + 0.42 * clamp(p0.y, 0, 1) + (r - 0.5) * 0.16,
+      )
+    }
+    b.slot = 0
+    b.sway = 0
+    b.kind = KIND.plain
+  },
+  [10, 26, 70, 220],
+)
+
 /** A fern one metre from its heart to its tips. */
 const fern = tree(
   'fern',
@@ -1790,6 +1888,7 @@ export const PLANTS = {
   palm: palmOf(false),
   date: palmOf(true),
   bamboo,
+  hedge,
   fern,
   flowers,
   weed,

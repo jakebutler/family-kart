@@ -1,11 +1,10 @@
 import type { GpKart } from '../../packages/gp/types'
 import type { Race } from '../../packages/sim'
-import { gpApi } from './gp-host'
+import { battleApi, gpApi, gpArena, gpKey } from './gp-host'
 import type { Phase } from '../../packages/contracts'
 import { music, notesBetween, notesFor, notesOn, stopMusic } from './music'
 import { contactNoise } from './sound/contacts'
 import { Drive, placeIds, raceIds } from './sound/drive'
-import { groundOf } from './sound/ground'
 import {
   type Cue as Where,
   setAudible,
@@ -78,7 +77,7 @@ export function hear(
     if (racing && !view) rehearse(ctx, race)
     else if (!racing) foresee(ctx)
   }
-  const won = race.arena || race.battle
+  const won = race.battle
   const scene =
     view === 'podium' || (phase === 'results' && won)
       ? 'podium'
@@ -108,7 +107,7 @@ function rehearse(ctx: AudioContext, race: Race) {
   const notes = notesFor(race)
   const track = race.battle ? null : gpApi()?.gpTrack()
   const sounds = raceIds(race, track)
-  foreseen = track?.key ?? ''
+  foreseen = gpKey()
   // The opening of the song first, then what can happen in the first seconds.
   prepare(ctx, notes.slice(0, 30), [
     ...sounds.slice(0, 40),
@@ -119,12 +118,12 @@ function rehearse(ctx: AudioContext, race: Race) {
 
 /** While the drivers choose their karts, records what the course will need. */
 function foresee(ctx: AudioContext) {
-  const track = gpApi()?.gpTrack()
+  const key = gpKey()
   // What is asked for already goes first.
-  if (!track || foreseen === track.key || stageOf(ctx).bank.wanted.length)
-    return
-  foreseen = track.key
-  prepare(ctx, [], [...notesOn(track.key), ...placeIds(track.key, track)])
+  if (!key || foreseen === key || stageOf(ctx).bank.wanted.length) return
+  foreseen = key
+  const track = gpArena() ? null : gpApi()?.gpTrack()
+  prepare(ctx, [], [...notesOn(key), ...placeIds(key, track)])
 }
 
 function prepare(ctx: AudioContext, first: Id[], rest: Id[]) {
@@ -166,7 +165,8 @@ const sources = (race: Race) => {
   const course = () => (race.battle ? null : gpApi()?.gpTrack())
   return {
     track: course,
-    ground: () => groundOf(race),
+    ground: () => (race.battle ? gpArena() : null),
+    floats: (room: number) => !!battleApi()?.floating(race.battle!, room),
     pace: (k: GpKart) => gpApi()!.paceOf(k),
     poses() {
       const track = course()

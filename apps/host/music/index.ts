@@ -18,7 +18,6 @@ function songOf(race: Race, scene?: Scene): Song {
   if (scene === 'cup' && season.on) return scenes.deck
   if (scene) return scenes[scene]
   if (race.battle) return songs[race.battle.arena] ?? songs.park
-  if (race.arena) return songs.park
   const key = race.gp ? gpApi()?.gpTrack()?.key : undefined
   if (key && key in songs) return songs[key as keyof typeof songs]
   let sum = 0
@@ -61,18 +60,6 @@ function follow(race: Race, song: Song, ctx: AudioContext): () => Cues {
       cues.ahead = () => (awake && song.stretches?.[0].play) || ''
       return cues
     }
-  if (race.arena)
-    return () => {
-      const inn = Object.values(race.arena!.drivers).filter(
-        (d) => !d.withdrawn && d.balloons,
-      )
-      const left = inn.reduce((n, d) => n + d.balloons, 0)
-      cues.noel = season.on
-      cues.hot = left <= inn.length * 1.5
-      cues.last = race.tick >= 95 * HZ
-      return cues
-    }
-
   const track = race.gp ? gpApi()?.gpTrack() : null
   const sections = (track?.sections ?? []).flatMap((s) => {
     const name = `${s.name} ${s.key}`.toLowerCase()
