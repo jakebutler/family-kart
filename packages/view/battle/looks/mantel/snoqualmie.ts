@@ -32,7 +32,7 @@ import {
   type V3,
 } from './kit'
 import { bearing, bender, onRim, spotFor } from './rim'
-import { close, crag, deck, instead, snowman, topOf } from './stuff'
+import { close, crag, deck, instead, snowman, star, topOf } from './stuff'
 
 const PI = Math.PI
 const STONE = ['#565c6b', '#6b7180', '#474d5b', '#7d8290']
@@ -709,34 +709,6 @@ export const SNOQUALMIE: Record<
     })
     snowPad(b, 0, -0.05, 0, r + 0.5, 0.6, 0.3, blk.x, 2)
   },
-}
-
-/** A five-pointed star of glass, lit from within. */
-export function star(
-  b: Bag,
-  y: number,
-  r: number,
-  color = '#ffd45a',
-  x = 0,
-  z = 0,
-) {
-  lit(b, 1, () => {
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * PI * 2 + PI / 2
-      b.tube(
-        color,
-        x,
-        y + r,
-        z,
-        r * 0.34,
-        x + Math.cos(a) * r,
-        y + r + Math.sin(a) * r,
-        z,
-        0.01,
-        5,
-      )
-    }
-  })
 }
 
 /** People, lamps and small things that nobody can bump into. */

@@ -1,4 +1,4 @@
-import type { Block } from '../../../../battle'
+import type { Block, Room } from '../../../../battle'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
 import { at } from '../../stock'
 import {
@@ -485,4 +485,42 @@ export function crate(
   instead(b, () =>
     b.box('#ff9a28', x, y + h + 0.04, z, w * 0.9, 0.12, d * 0.9, turn),
   )
+}
+
+/** Which way a block has to turn so that its front, +z, looks inward. */
+export function facing(blk: Block, room: Room) {
+  let best = { yaw: blk.yaw, w: 2 * blk.hx, d: 2 * blk.hz }
+  let most = -Infinity
+  for (let k = 0; k < 4; k++) {
+    const yaw = blk.yaw + (k * PI) / 2
+    // +z of a frame turned by yaw is (-sin yaw, cos yaw).
+    const to =
+      -Math.sin(yaw) * (room.x - blk.x) + Math.cos(yaw) * (room.z - blk.z)
+    if (to <= most) continue
+    most = to
+    best = {
+      yaw,
+      w: 2 * (k % 2 ? blk.hz : blk.hx),
+      d: 2 * (k % 2 ? blk.hx : blk.hz),
+    }
+  }
+  return best
+}
+
+/** A five-pointed star of glass, lit from within. */
+export function star(
+  b: Bag,
+  y: number,
+  r: number,
+  color = '#ffd45a',
+  x = 0,
+  z = 0,
+) {
+  lit(b, 1, () => {
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * PI * 2 + PI / 2
+      const [u, h] = [x + Math.cos(a) * r, y + r + Math.sin(a) * r]
+      b.tube(color, x, y + r, z, r * 0.34, u, h, z, 0.01, 5)
+    }
+  })
 }
