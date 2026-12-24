@@ -19,7 +19,7 @@ import { flame } from './launch'
 import { crowdedLip, pillars } from './liftoff'
 import { jets } from './rescue'
 import { DECK } from './sky'
-import { alarmed } from './story'
+import { alarmed, falling } from './story'
 
 const TAU = Math.PI * 2
 /** Height from which the banks of cloud are out of sight. */
@@ -214,6 +214,11 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
       const { dt } = f
       wear(karts, launch, landing, f.t)
       // Sparks and smoke from fires that somebody drives past.
+      // A new race starts its clock again.
+      if (f.t < falling.since) falling.since = -Infinity
+      const inCloud = (k: GpKart) =>
+        k.ride === landing && (k.rideU ?? 0) > 0.4 && (k.rideU ?? 0) < 0.46
+      if (f.t > falling.since + 4 && karts.some(inCloud)) falling.since = f.t
       const late = karts.some(
         (k) => k.wrapS > S.lip - 62 && k.wrapS < S.lip + 26,
       )
