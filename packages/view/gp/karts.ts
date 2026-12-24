@@ -6,21 +6,26 @@ import { isTrough, riseOf } from '../../gp/rides/trough'
 import { gravityAt } from '../../gp/rides/gravity'
 import { paceOf } from '../../gp/rides/mag'
 import { smallAt } from '../../gp/rides/small'
+import { HZ } from '../../sim'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart, GpSample, GpTrack } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
-import { modelKart, type Mood } from '../kart'
+import { kartSteps, type KartModel, type Mood } from '../kart'
+import { strip } from '../cast/bones'
 import { eagle as eagleCarry } from '../cast/eagle'
 import { loose, thriftily } from '../cast/clay'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
+import type { Part } from './acting'
 import { Doll } from './doll'
+import { lit } from './light'
 import type { GpQuality } from './quality'
+import { rush, type Steps } from './steps'
 import type { RoadSurface } from './surface'
 import { ballHeart } from './toys'
 
 type Model = {
   root: T.Group
-  kart: ReturnType<typeof modelKart>
+  kart: KartModel
   glider: T.Group
   prop: T.Group
   eagle: T.Group
@@ -29,28 +34,35 @@ type Model = {
 
 /** The share of the picker's corners that a race pays for, at each level. */
 const SHARE: Record<GpQuality, readonly number[]> = {
-  high: [0.8, 0.88, 0.95, 1, 0.85],
-  medium: [1, 1, 0.74, 0.8, 0.8],
-  low: [1, 1, 1, 0.74, 0.75],
+  high: [0.6, 0.52, 0.64, 0.8, 0.75],
+  medium: [1, 1, 0.6, 0.7, 0.7],
+  low: [1, 1, 1, 0.4, 0.7],
 }
 
-function model(
+/** Each step of this is drawn at one level of detail. */
+function* model(
   look: number,
   detail: PartDetail,
   holiday: boolean,
   quality: GpQuality,
-): Model {
-  return withDetail(detail, () =>
-    thriftily(SHARE[quality][detail], () => make(look, holiday)),
-  )
+): Steps<Model> {
+  const steps = make(look, holiday)
+  for (;;) {
+    const r = withDetail(detail, () =>
+      thriftily(SHARE[quality][detail], () => steps.next()),
+    )
+    if (r.done) return r.value
+    yield r.value
+  }
 }
 
-function make(look: number, holiday: boolean): Model {
+function* make(look: number, holiday: boolean): Steps<Model> {
   const who = driverOf(look)
-  const kart = modelKart(look, holiday)
+  const kart = yield* kartSteps(look, holiday, true)
   const root = new T.Group()
   root.add(kart.kart)
   kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
+  yield 'ride'
   const wing = glider(who)
   const blades = screw(who)
   const { eagle, flaps } = eagleCarry()
@@ -61,12 +73,10 @@ function make(look: number, holiday: boolean): Model {
 export type KartView = Model & {
   look: number
   mood: Mood
-  /** How glad the driver is to have finished, up to 1. */
-  cheer: number
+  /** What its driver is up to. */
+  part: Part | null
   /** Fades from 1 after a hit, while the driver still sulks. */
   sore: number
-  /** An angle to look at, for a glance at a rival. */
-  glance: number
   rig: Doll
   /** How fine each model of the rig is. */
   levels: readonly PartDetail[]
@@ -76,6 +86,8 @@ export type KartView = Model & {
   lastY: number
   lastTick: number
   lastV: number
+  /** Which way it faced when it was last in control. */
+  spunFrom: number
   squash: number
   /** Fades from 1 or -1 after a zap to another size. */
   pop: number
@@ -83,6 +95,15 @@ export type KartView = Model & {
   primed: boolean
   glide: number
   swim: number
+  /** Dust and mud from the road, and water, from 0 to 1. */
+  mud: number
+  wet: number
+  /** Fades after a spin. */
+  woozy: number
+  /** How far the brakes are on. */
+  braking: number
+  /** 1 when the head lamps burn. */
+  lampsOn: number
 }
 
 /** The models that each quality is built with, finest first. */
@@ -99,38 +120,68 @@ export function buildGpKart(
   holiday = false,
   ghost = false,
 ): KartView {
+  return rush(gpKartSteps(look, quality, holiday, ghost))
+}
+
+export function* gpKartSteps(
+  look: number,
+  quality: GpQuality,
+  holiday = false,
+  ghost = false,
+  /** It will drive through an X-ray tunnel. */
+  xray = false,
+): Steps<KartView> {
   const levels = ghost ? LEVELS[quality].slice(-2, -1) : LEVELS[quality]
-  const models = levels.map((d) => model(look, d, holiday, quality))
+  const models: Model[] = []
+  for (const d of levels) {
+    models.push(yield* model(look, d, holiday, quality))
+    yield 'kart'
+  }
   const fine = quality === 'high' && !ghost
+  const caster = fine ? yield* model(look, 3, holiday, 'low') : undefined
+  let bones: Model | undefined
+  if (xray) {
+    bones = yield* model(look, 2, holiday, 'high')
+    const { kart, root } = bones
+    withDetail(quality === 'low' ? 3 : 2, () => strip(kart, root, look))
+    yield 'bones'
+  }
+  const rig = yield* Doll.steps(
+    models[0].root,
+    models.map((m) => m.root),
+    {
+      caster: caster?.root,
+      bones: bones?.root,
+      furry: fine ? 2 : 0,
+      ghost,
+    },
+  )
   return {
     ...models[0],
     look,
     levels,
     mood: {},
-    cheer: 0,
+    part: null,
     sore: 0,
-    glance: 0,
-    rig: new Doll(
-      models[0].root,
-      models.map((m) => m.root),
-      {
-        caster: fine ? model(look, 3, holiday, 'low').root : undefined,
-        furry: fine ? 2 : 0,
-        ghost,
-      },
-    ),
+    rig,
     travel: 0,
     lastX: 0,
     lastZ: 0,
     lastY: 0,
     lastTick: 0,
     lastV: 0,
+    spunFrom: 0,
     squash: 0,
     pop: 0,
     toy: false,
     primed: false,
     glide: 0,
     swim: 0,
+    mud: 0,
+    wet: 0,
+    woozy: 0,
+    braking: 0,
+    lampsOn: 0,
   }
 }
 
@@ -165,6 +216,42 @@ function flumeFloor(p: GpSample, x: number, z: number) {
 }
 const smooth = (u: number) => u * u * (3 - 2 * u)
 
+/** Mud, water, lamps and wind on the coat of one kart. */
+function weather(
+  view: KartView,
+  k: GpKart,
+  v: number,
+  accel: number,
+  rough: boolean,
+  ticks: number,
+  t: number,
+) {
+  const coat = view.rig.look
+  const s = ticks / HZ
+  const wet = k.inWater || k.surface === 'water'
+  if (wet) view.mud = Math.max(0, view.mud - s * 0.7)
+  else if (rough) view.mud = Math.min(1, view.mud + s * v * 0.0065)
+  else view.mud = Math.max(0, view.mud - s * 0.012)
+  view.wet += ((wet ? 1 : 0) - view.wet) * (1 - Math.exp(-s * (wet ? 6 : 0.22)))
+  const slows = !!k.skid || (accel < -5 && v > 0.8 && k.mode === 'ground')
+  view.braking += ((slows ? 1 : 0) - view.braking) * (1 - Math.exp(-ticks / 4))
+  view.lampsOn = smooth(
+    T.MathUtils.clamp((lit.uNight.value - 0.15) / 0.4, 0, 1),
+  )
+  coat.uMud.value = view.mud
+  coat.uWet.value = view.wet
+  coat.uBrakes.value = view.braking
+  coat.uBeams.value = view.lampsOn
+  // Fur lies down in the wind of the ride, and ripples.
+  const by = Math.min(1.1, Math.abs(v) * 0.045)
+  const gust = by * (1 + 0.3 * Math.sin(t * 17) + 0.2 * Math.sin(t * 29 + 1))
+  coat.uWind.value.set(
+    -Math.sin(k.yaw) * gust,
+    0.12 * by * Math.sin(t * 23) - Math.max(-0.5, Math.min(0.5, k.vy * 0.05)),
+    Math.cos(k.yaw) * gust,
+  )
+}
+
 const stand = new T.Euler()
 const basis = new T.Quaternion()
 
@@ -186,8 +273,10 @@ export function poseKart(
     view.lastY = k.y
     view.lastTick = tick
     view.lastV = v
+    view.spunFrom = k.yaw
     view.toy = !!track && smallAt(track, k.wrapS)
     view.pop = 0
+    view.mud = view.wet = view.woozy = view.braking = 0
     view.primed = true
   }
   const flying = k.mode === 'glide'
@@ -222,7 +311,9 @@ export function poseKart(
     stand.set(k.pitch, -k.yaw, k.roll, 'YXZ')
     yaw = pitch = 0
   }
-  if (k.mode === 'spin') yaw += (tick % 20) * 0.31
+  // Three turns for the eye while the kart makes one, so both end together.
+  if (k.mode === 'spin') yaw += (k.yaw - view.spunFrom) * 2
+  else view.spunFrom = k.yaw
   if (k.trickKind && (k.trickPending || k.mode === 'air')) {
     // The stick picks the stunt: a spin to either side, or a backflip.
     // Slowly where there is little gravity and much time.
@@ -351,6 +442,7 @@ export function poseKart(
   body.rotation.x = Math.max(-0.036, Math.min(0.036, accel * 0.002))
   body.position.y = bob + hop - squat
   body.scale.set(1 + squat * 0.35, 1 - squat, 1 + squat * 0.2)
+  kart.settle()
   const steer = Math.max(-1, Math.min(1, yawRate / 2.1))
   // Wheels fold flat for flight, like a hovercraft's.
   const fold = view.glide * 0.9
@@ -365,11 +457,42 @@ export function poseKart(
   const mood = view.mood
   if (hurt || k.mode === 'rescue') view.sore = 1
   else view.sore = stunt ? 0 : Math.max(0, view.sore - ticks / 110)
-  mood.woe = view.sore === 1 ? 1 : Math.min(1, view.sore * 1.4) * 0.75
-  mood.look = view.glance
-  mood.joy = hurt ? 0 : stunt || k.starTicks > 0 ? 1 : view.cheer
-  mood.air = flying ? 0.8 : k.mode === 'air' ? 1 : 0
+  const { part } = view
+  mood.woe = Math.max(
+    view.sore === 1 ? 1 : Math.min(1, view.sore * 1.4) * 0.75,
+    part?.woe ?? 0,
+  )
+  mood.look = part?.look ?? 0
+  mood.joy = hurt ? 0 : stunt || k.starTicks > 0 ? 1 : (part?.joy ?? 0)
+  mood.cue = hurt || stunt || k.mode === 'rescue' ? undefined : part?.cue
+  mood.hand = part?.hand
   const boost = k.boostTicks > 0 || k.starTicks > 0
+  // Upside down in a loop, the wind and the world pull the other way.
+  const over = Math.max(
+    0,
+    Math.min(1, 0.5 - view.root.matrixWorld.elements[5] / scale / 1.2),
+  )
+  mood.air = flying ? 0.8 : k.mode === 'air' ? 1 : over * 0.8
+  view.woozy =
+    k.mode === 'spin' ? 1 : Math.max(0, view.woozy - ticks / (HZ * 1.9))
+  mood.dizzy = k.mode === 'spin' ? 0 : smooth(Math.min(1, view.woozy * 1.6))
+  mood.push = Math.max(-1, Math.min(1, accel / 16 + (boost ? 0.5 : 0)))
+  mood.bump = view.squash
+  const falls = k.mode === 'air' && k.vy < -2 && !mag
+  const drops = falls ? k.y - surface.height(k.x, k.z, k.y) : NaN
+  mood.brace = drops < -k.vy * 0.32 ? 1 : 0
+  mood.squint = boost ? 0.75 : mood.brace ? 1 : v > 15 ? 0.3 : 0
+  mood.gape = hurt
+    ? 0.4
+    : Math.max(
+        over,
+        ride?.kind === 'cannon' ? 1 : 0,
+        k.mode === 'air' ? 0.6 : 0,
+      )
+  const rough = grounded && (k.surface === 'dirt' || k.surface === 'grass')
+  mood.rattle =
+    k.mode === 'spin' ? 1 : Math.max(over, rough ? Math.min(0.6, v / 24) : 0)
+  weather(view, k, v, accel, rough, ticks, t)
   kart.animate(tick, v, steer * 0.5, boost, mood)
   const open = smooth(Math.max(0, Math.min(1, view.glide)))
   view.glider.visible = open > 0.02

@@ -16,6 +16,7 @@ import {
   chin,
   mane,
   pelt,
+  scruff,
   smile,
   snout,
   tailOf,
@@ -99,6 +100,37 @@ export function ottoHead(f: Figure) {
     snout(c, OTTO.nose, 0, 0.345, -0.71, 0.08, 0.9)
     throat(c, 0.215, -0.45, 0.11, 0.18)
     smile(c, '#231613', 0.245, -0.7, 0.052, 0.05, 0.008)
+    // Sable hair with a warmer edge, down to a tan nape, and a cowlick.
+    scruff(
+      c,
+      [0.42, 0.02, 0.45, 0.4, 0.43],
+      [
+        [-0.42, 7, 2.3, 0.2, 0.085, '#e8b777', OTTO.tan],
+        [-0.02, 8, 2.5, 0.21, 0.085, '#a86a35', '#5d3c2a'],
+        [0.4, 7, 2.3, 0.21, 0.085, '#5d3c2a', OTTO.sable],
+        [0.85, 5, 2.1, 0.2, 0.08, '#4a3027', OTTO.sable],
+      ].map(([up, n, spread, long, wide, tip, root]) => ({
+        up: up as number,
+        n: n as number,
+        spread: spread as number,
+        long: long as number,
+        wide: wide as number,
+        tone: (_x: number, y: number) => {
+          const top = 0.42 + 0.4 * Math.sin(up as number)
+          return mix(root as string, tip as string, rise(0, -0.15, y - top))
+        },
+      })),
+      0.022,
+    )
+    mane(c, (_x, y) => mix(OTTO.sable, '#6a4631', rise(0.82, 0.98, y)), [
+      {
+        n: 4,
+        long: 0.2,
+        wide: 0.05,
+        at: (u) => [(u - 0.5) * 0.12, 0.81, 0.1 + 0.05 * wave(u * 3)],
+        way: (u) => [(u - 0.35) * 1.4, 1, 0.5],
+      },
+    ])
     c.both((p) =>
       mane(p, (_x, y) => mix(OTTO.cream, OTTO.tan, rise(0.1, 0.34, y)), [
         {

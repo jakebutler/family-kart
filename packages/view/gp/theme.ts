@@ -232,6 +232,8 @@ export type Theme = {
   /** What stops karts at the edge. `bend`: this is the outside of a corner. */
   rail(p: GpSample, side: number, n: number, bend: boolean): Rail | null
   spans?: readonly Span[]
+  /** A tunnel in which karts and drivers are seen through, by station. */
+  xray?: readonly [s0: number, s1: number]
   /**
    * Stretches from which only some of the scenery can be seen. The rest is not
    * drawn from there: neither near nor far shapes, nor whatever is stamped.
