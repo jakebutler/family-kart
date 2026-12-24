@@ -23,11 +23,11 @@ import { spanAt } from './course'
 import { Decals, DECAL } from './decals'
 import { type Place, STILL, Surroundings } from './env'
 import { buildFx } from './fx'
-import { cheerOf } from '../mood'
-import { Attention } from './attention'
+import { Acting } from './acting'
+import { scanAt } from './coat'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
-import { buildGpKart, type KartView, poseKart, showKart } from './karts'
+import { gpKartSteps, type KartView, poseKart, showKart } from './karts'
 import type { Trim } from './governor'
 import type { Lamps } from './lamps'
 import { lean } from './lean'
@@ -127,7 +127,9 @@ export class GpWorld {
   protected split = false
   /** Cameras served in the last frame, and so far in this one. */
   protected panes = 0
-  protected attention = new Attention()
+  protected acting = new Acting()
+  /** Where an X-ray tunnel begins and ends, if there is one. */
+  private xray?: readonly [number, number]
   protected served = 0
   protected lamps!: Lamps
   protected grass: Grass | null = null
@@ -289,8 +291,10 @@ export class GpWorld {
     for (const o of [this.scenery, this.festive, this.water, this.sky])
       o?.mesh.layers.enable(STILL)
     for (const o of [this.signs, hemi, sun]) o.layers.enable(STILL)
+    this.xray = theme.xray
+    if (theme.xray) scanAt(track, theme.xray)
     for (const [i, look] of crew.entries()) {
-      this.sit(look, i)
+      yield* this.sitting(look, i)
       yield 'kart'
     }
     this.scene.updateMatrixWorld(true)
@@ -302,10 +306,19 @@ export class GpWorld {
     looks.forEach((look, i) => this.sit(look, i))
   }
   protected sit(look: number, i: number) {
+    rush(this.sitting(look, i))
+  }
+  protected *sitting(look: number, i: number): Steps<void> {
     const old = this.karts[i]
     if (old?.look === look) return
     old?.rig.dispose()
-    const k = buildGpKart(look, this.caps.quality, this.holiday)
+    const k = yield* gpKartSteps(
+      look,
+      this.caps.quality,
+      this.holiday,
+      false,
+      !!this.xray,
+    )
     this.karts[i] = k
     k.rig.addTo(this.scene)
   }
@@ -349,13 +362,16 @@ export class GpWorld {
     this.plan()
     this.decals.begin()
     this.shells.begin()
-    this.attention.update(gp.karts, race.tick)
+    this.acting.update(race, gp, this.track)
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
       if (!view) continue
-      view.cheer = cheerOf(race, k.seat)
-      view.glance = this.attention.of(k.seat)
+      view.part = this.acting.of(k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface, this.track)
+      if (this.xray) {
+        const [s0, s1] = this.xray
+        view.rig.scan(k.wrapS > s0 - 9 && k.wrapS < s1 + 9)
+      }
       notePipes(k.seat, view)
       this.decals.owner = k.seat
       this.shadow(k)

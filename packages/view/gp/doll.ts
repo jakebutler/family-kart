@@ -2,6 +2,7 @@ import * as T from 'three'
 import { coatMaterial, coatUniforms } from './coat'
 import { look } from './light'
 import { CASTS } from './shadow'
+import { rush, type Steps } from './steps'
 
 /** Longest fur there is, in metres. Corners hold a share of it. */
 export const PELT = 0.12
@@ -20,6 +21,8 @@ export type DollOpts = {
    */
   furry?: number
   pelt?: T.Object3D | (() => T.Object3D)
+  /** The same model without its skin, for a course with an X-ray tunnel. */
+  bones?: T.Object3D
   /** How fine the grain of fur and cloth is: more for a giant. */
   weave?: number
 }
@@ -61,6 +64,38 @@ function shown(o: T.Object3D | null) {
   return true
 }
 
+type Baked = { geo: T.BufferGeometry; ends: number[] }
+type Plan = ReturnType<typeof planOf>
+
+/** Which joints a doll needs, and all the models that it is made of. */
+function planOf(
+  root: T.Object3D,
+  models: readonly T.Object3D[],
+  opts: DollOpts,
+) {
+  // A model may bring its own wishes.
+  const own = (root.userData.doll ?? {}) as DollOpts
+  const { furry = look.fine ? (own.furry ?? 0) : 0 } = opts
+  const { weave = own.weave ?? 1 } = opts
+  const skinned = furry ? (opts.pelt ?? own.pelt) : undefined
+  const pelt = typeof skinned === 'function' ? skinned() : skinned
+  const all = [...models]
+  if (opts.caster) all.push(opts.caster)
+  if (pelt) all.push(pelt)
+  if (opts.bones) all.push(opts.bones)
+  const nodes = all.map(nodesOf)
+  if (nodes.some((list) => list.length !== nodes[0].length))
+    throw Error('Models of one doll need the same joints.')
+  const used = nodes[0].filter((_, i) =>
+    nodes.some(
+      (list) => list[i].userData.bone || list[i].children.some(isPart),
+    ),
+  )
+  const slot = new Map(used.map((o, i) => [nodes[0].indexOf(o), i]))
+  const binds = nodes.map((list) => bindPose(list))
+  return { all, nodes, used, slot, binds, weave, furry, pelt }
+}
+
 /**
  * Draws a jointed clay model in one call, and its fur in another. The model's
  * groups stay behind as a skeleton: animate them as usual, then call `pose`.
@@ -74,43 +109,37 @@ export class Doll implements Puppet {
   readonly shine = this.look.uShine
   private hide: T.MeshLambertMaterial | null = null
   private caster: T.SkinnedMesh | null = null
+  /** A see-through skin, and the bones in it. */
+  private bare: T.SkinnedMesh[] = []
   private skeleton: T.Skeleton
   private joints: T.Object3D[] = []
   /** Where each joint's triangles end in each model's index. */
   private ends: number[][] = []
   private fill: () => void
 
-  /** `models` share one hierarchy and differ only in how finely it is built. */
+  /**
+   * `models` share one hierarchy and differ only in how finely it is built.
+   * `made` are their shapes, if `Doll.steps` has put them together.
+   */
   constructor(
     readonly root: T.Object3D,
     models: readonly T.Object3D[] = [root],
     opts: DollOpts = {},
+    { all, nodes, used, slot, binds, weave, furry, pelt }: Plan = planOf(
+      root,
+      models,
+      opts,
+    ),
+    made: Baked[] = nodes.map((list, i) => rush(bake(list, binds[i], slot))),
   ) {
     const { caster, studio = false, ghost = false } = opts
-    // A model may bring its own wishes.
-    const own = (root.userData.doll ?? {}) as DollOpts
-    const { furry = look.fine ? (own.furry ?? 0) : 0 } = opts
-    const { weave = own.weave ?? 1 } = opts
-    const skinned = furry ? (opts.pelt ?? own.pelt) : undefined
-    const pelt = typeof skinned === 'function' ? skinned() : skinned
-    const all = [...models]
-    if (caster) all.push(caster)
-    if (pelt) all.push(pelt)
-    const nodes = all.map(nodesOf)
-    if (nodes.some((list) => list.length !== nodes[0].length))
-      throw Error('Models of one doll need the same joints.')
+    const scan = opts.bones && 1
     this.look.uPelt.value = PELT
     this.look.uWeave.value = weave
-    const used = nodes[0].filter((_, i) =>
-      nodes.some(
-        (list) => list[i].userData.bone || list[i].children.some(isPart),
-      ),
-    )
-    const slot = new Map(used.map((o, i) => [nodes[0].indexOf(o), i]))
     this.joints = used
-    this.material = coatMaterial(this.look, { studio, ghost })
-    if (furry) this.hide = coatMaterial(this.look, { studio, shell: true })
-    const binds = nodes.map((list) => bindPose(list))
+    this.material = coatMaterial(this.look, { studio, ghost, scan })
+    if (furry)
+      this.hide = coatMaterial(this.look, { studio, shell: true, scan })
     const back = used.map((o) => binds[0][nodes[0].indexOf(o)].clone().invert())
     this.skeleton = new T.Skeleton(used as unknown as T.Bone[], back)
     this.skeleton.computeBoneTexture()
@@ -119,17 +148,13 @@ export class Doll implements Puppet {
     // `pose` fills the bones once a frame. Do not repeat it for each pane. In a
     // scene of its own the doll does it whenever it is drawn.
     this.skeleton.update = studio ? () => this.pose(false) : () => {}
-    const made = nodes.map((list, i) => {
-      const ends: number[] = []
-      return { geo: bake(list, binds[i], slot, ends), ends }
-    })
     models.forEach((_, i) => {
       const mesh = this.skin(made[i].geo, this.material, studio)
       this.ends.push(made[i].ends)
       if (!caster) mesh.layers.enable(CASTS)
       this.meshes.push(mesh)
       const thin =
-        made[pelt ? all.length - 1 : Math.min(i + 1, models.length - 1)]
+        made[pelt ? all.indexOf(pelt) : Math.min(i + 1, models.length - 1)]
       const hair = i < furry ? hairOf(thin.geo, thin.ends) : null
       this.fur.push(hair && this.skin(hair, this.hide!, studio))
     })
@@ -138,6 +163,15 @@ export class Doll implements Puppet {
       this.caster = this.skin(geo, this.material, studio)
       this.caster.layers.set(CASTS)
       this.ends.push(ends)
+    }
+    if (opts.bones) {
+      const thin = made[Math.min(2, models.length - 1)].geo
+      const inside = made[all.indexOf(opts.bones)].geo
+      this.bare = [
+        this.skin(thin, coatMaterial(this.look, { scan: 2 }), studio),
+        this.skin(inside, coatMaterial(this.look, { scan: 3 }), studio),
+      ]
+      this.bare[0].renderOrder = 3
     }
     nodes.forEach((list, i) => {
       if (!i) noteBoxes(list)
@@ -148,6 +182,21 @@ export class Doll implements Puppet {
             part.geometry.dispose()
           }
     })
+  }
+
+  /** The same, one shape at a time, for whoever cannot wait. */
+  static *steps(
+    root: T.Object3D,
+    models: readonly T.Object3D[] = [root],
+    opts: DollOpts = {},
+  ): Steps<Doll> {
+    const plan = planOf(root, models, opts)
+    const made: Baked[] = []
+    for (const [i, list] of plan.nodes.entries()) {
+      made.push(yield* bake(list, plan.binds[i], plan.slot))
+      yield 'doll'
+    }
+    return new Doll(root, models, opts, plan, made)
   }
 
   private skin(geo: T.BufferGeometry, mat: T.Material, studio: boolean) {
@@ -195,6 +244,14 @@ export class Doll implements Puppet {
       ;(m.geometry as T.InstancedBufferGeometry).instanceCount = fur
     })
     if (this.caster) this.caster.visible = casts && level >= 0
+    for (const m of this.bare)
+      m.visible = level >= 0 && this.look.uScan.value > 0
+  }
+
+  /** Stands in or near the rays of an X-ray tunnel. See `scans`. */
+  scan(on: boolean) {
+    this.look.uScan.value = +on
+    if (!on) for (const m of this.bare) m.visible = false
   }
 
   addTo(scene: T.Object3D) {
@@ -205,7 +262,8 @@ export class Doll implements Puppet {
   /** Everything that is drawn. */
   get all() {
     const hair = this.fur.filter((m) => m !== null)
-    return [...this.meshes, ...hair, ...(this.caster ? [this.caster] : [])]
+    const caster = this.caster ? [this.caster] : []
+    return [...this.meshes, ...hair, ...caster, ...this.bare]
   }
 
   dispose() {
@@ -266,12 +324,8 @@ export function boxOf(o: T.Object3D) {
 /** The shape of a clay model that has no joints, for many copies of it. */
 export function solidOf(o: T.Object3D) {
   const list = nodesOf(o)
-  const geo = bake(
-    list,
-    bindPose(list),
-    new Map(list.map((_, i) => [i, 0])),
-    [],
-  )
+  const slot = new Map(list.map((_, i) => [i, 0]))
+  const { geo } = rush(bake(list, bindPose(list), slot))
   geo.deleteAttribute('skinIndex')
   geo.deleteAttribute('skinWeight')
   geo.computeBoundingSphere()
@@ -287,12 +341,12 @@ export function solidOf(o: T.Object3D) {
 /** Side of a cell in the grid that tells how hidden a corner lies. */
 const CELL = 0.055
 
-function bake(
+function* bake(
   nodes: T.Object3D[],
   binds: T.Matrix4[],
   slot: Map<number, number>,
-  ends: number[],
-) {
+): Steps<Baked> {
+  const ends: number[] = []
   let verts = 0
   let count = 0
   const parts: { m: Part; bone: number; at: T.Matrix4; free: boolean }[] = []
@@ -325,6 +379,7 @@ function bake(
   const root = (v: number) => byte(Math.sqrt(Math.max(0, v)))
   let at = 0
   let end = 0
+  let since = 0
   for (const { m: mesh, bone: b, at: place, free } of parts) {
     const g = mesh.geometry
     mesh.updateMatrix()
@@ -354,7 +409,7 @@ function bake(
       const nx = n[0] * r + n[3] * t + n[6] * v
       const ny = n[1] * r + n[4] * t + n[7] * v
       const nz = n[2] * r + n[5] * t + n[8] * v
-      const len = Math.hypot(nx, ny, nz) || 1
+      const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1
       flat[k * 3] = nx / len
       flat[k * 3 + 1] = ny / len
       flat[k * 3 + 2] = nz / len
@@ -397,11 +452,15 @@ function bake(
     }
     at += size
     ends[b] = end
+    since += size
+    if (since < 20000) continue
+    since = 0
+    yield 'doll: joints'
   }
   for (let i = 0; i < slot.size; i++) ends[i] ??= ends[i - 1] ?? 0
   // A joint without a shape of its own ends where the one before it does.
   for (let i = 1; i < slot.size; i++) ends[i] = Math.max(ends[i], ends[i - 1])
-  shade(pos, flat, solid, idx, alt)
+  yield* shade(pos, flat, solid, idx, alt)
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(pos, 3))
   geo.setAttribute('normal', new T.BufferAttribute(nor, 4, true))
@@ -413,20 +472,20 @@ function bake(
   geo.setAttribute('skinWeight', new T.BufferAttribute(weight, 4, true))
   geo.setIndex(new T.BufferAttribute(idx, 1))
   geo.boundingSphere = new T.Sphere(new T.Vector3(), Infinity)
-  return geo
+  return { geo, ends }
 }
 
 /**
  * Darkens corners that lie in folds, under rims and between parts. It counts
  * how much stands in front of each one, in a coarse grid of the whole model.
  */
-function shade(
+function* shade(
   pos: Float32Array,
   nor: Float32Array,
   solid: Uint8Array,
   idx: Uint16Array | Uint32Array,
   alt: Uint8Array,
-) {
+): Steps<void> {
   const count = pos.length / 3
   const min = [Infinity, Infinity, Infinity]
   const max = [-Infinity, -Infinity, -Infinity]
@@ -452,27 +511,17 @@ function shade(
     const k = Math.floor((z - start[2]) / cell)
     full[i + (j + k * h) * w] = 1
   }
+  const gap = (a: number, b: number) => {
+    const x = pos[a] - pos[b]
+    const y = pos[a + 1] - pos[b + 1]
+    const z = pos[a + 2] - pos[b + 2]
+    return x * x + y * y + z * z
+  }
   for (let t = 0; t < idx.length; t += 3) {
     const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3]
     if (!solid[idx[t]]) continue
     // Points across the triangle, no further apart than a cell.
-    const long = Math.max(
-      Math.hypot(
-        pos[a] - pos[b],
-        pos[a + 1] - pos[b + 1],
-        pos[a + 2] - pos[b + 2],
-      ),
-      Math.hypot(
-        pos[a] - pos[c],
-        pos[a + 1] - pos[c + 1],
-        pos[a + 2] - pos[c + 2],
-      ),
-      Math.hypot(
-        pos[c] - pos[b],
-        pos[c + 1] - pos[b + 1],
-        pos[c + 2] - pos[b + 2],
-      ),
-    )
+    const long = Math.sqrt(Math.max(gap(a, b), gap(a, c), gap(c, b)))
     const n = Math.min(24, Math.ceil(long / cell / 0.9))
     if (n < 2) {
       mark(
@@ -493,6 +542,7 @@ function shade(
         )
       }
   }
+  yield 'doll: grid'
   // Blur it, so that shade is soft and has no steps.
   for (const step of [1, w, w * h]) {
     const out = new Float32Array(full.length)
@@ -500,35 +550,40 @@ function shade(
       out[i] = full[i] * 0.5 + (full[i - step] + full[i + step]) * 0.25
     full = out
   }
+  const [slab, sx, sy, sz] = [w * h, start[0], start[1], start[2]]
   const read = (x: number, y: number, z: number) => {
-    const fx = (x - start[0]) / cell - 0.5
-    const fy = (y - start[1]) / cell - 0.5
-    const fz = (z - start[2]) / cell - 0.5
+    const fx = (x - sx) / cell - 0.5
+    const fy = (y - sy) / cell - 0.5
+    const fz = (z - sz) / cell - 0.5
     const i = Math.floor(fx)
     const j = Math.floor(fy)
     const k = Math.floor(fz)
     if (i < 0 || j < 0 || k < 0 || i > w - 2 || j > h - 2 || k > d - 2) return 0
-    const [u, v, o] = [fx - i, fy - j, fz - k]
-    const at = i + (j + k * h) * w
-    const row = (b: number) => full[b] + (full[b + 1] - full[b]) * u
-    const near = row(at) + (row(at + w) - row(at)) * v
-    const far = at + w * h
-    return near + (row(far) + (row(far + w) - row(far)) * v - near) * o
+    const u = fx - i
+    const v = fy - j
+    const at = i + j * w + k * slab
+    const far = at + slab
+    const p = full[at] + (full[at + 1] - full[at]) * u
+    const q = full[at + w] + (full[at + w + 1] - full[at + w]) * u
+    const r = full[far] + (full[far + 1] - full[far]) * u
+    const s = full[far + w] + (full[far + w + 1] - full[far + w]) * u
+    const near = p + (q - p) * v
+    return near + (r + (s - r) * v - near) * (fz - k)
   }
   for (let i = 0; i < count; i++) {
+    if (i % 24000 === 23999) yield 'doll: shade'
     if (!solid[i]) continue
-    const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]
-    const [a, b, c] = [nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]]
-    let sum = 0
+    const x = pos[i * 3]
+    const y = pos[i * 3 + 1]
+    const z = pos[i * 3 + 2]
+    const a = nor[i * 3] * cell
+    const b = nor[i * 3 + 1] * cell
+    const c = nor[i * 3 + 2] * cell
     // On an open flat face this far out there is nothing in the way.
-    for (const [far, power] of [
-      [2.2, 1],
-      [3.6, 0.85],
-      [5.4, 0.6],
-    ]) {
-      const r = far * cell
-      sum += read(x + a * r, y + b * r, z + c * r) * power
-    }
+    const sum =
+      read(x + a * 2.2, y + b * 2.2, z + c * 2.2) +
+      read(x + a * 3.6, y + b * 3.6, z + c * 3.6) * 0.85 +
+      read(x + a * 5.4, y + b * 5.4, z + c * 5.4) * 0.6
     alt[i * 4 + 3] = Math.round(255 * Math.max(0.3, 1 - sum * 0.62))
   }
 }
