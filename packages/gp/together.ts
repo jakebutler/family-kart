@@ -10,9 +10,9 @@ import type { GpClass, GpHit, GpItemId, GpKart, GpState } from './types'
  * keeps to the road, and nothing of it blows on the Expert level.
  */
 export const FAIR = {
-  /** So many metres behind the next kart, a salmon carries its rider. */
-  far: 60,
-  /** So close behind it, or after so many seconds, it sets them down. */
+  /** So many metres behind the leader, a salmon carries its rider. */
+  far: 80,
+  /** So close behind the leader, or after so many seconds, it sets them down. */
   near: 9,
   most: 9,
   /** Its last flick of the tail is often enough to get past: so many ticks. */
@@ -35,6 +35,13 @@ const SALMON: Record<GpClass, number> = {
 const TAILWIND: Record<GpClass, number> = {
   picnic: 0.14,
   rally: 0.09,
+  gp: 0,
+  dash: 0,
+}
+/** In the back of whoever is behind the leader, where several people race. */
+const LEE: Record<GpClass, number> = {
+  picnic: 0.18,
+  rally: 0.12,
   gp: 0,
   dash: 0,
 }
@@ -68,11 +75,21 @@ function gapAhead(race: Race, me: Kart) {
 }
 
 /**
+ * Metres to the leader. Two children far behind keep each other company, but
+ * wind and salmon are there to bring them back to those in front.
+ */
+const gapToFront = (race: Race, me: Kart) =>
+  race.karts.reduce(
+    (far, o) => (o.retired ? far : Math.max(far, o.s - me.s)),
+    0,
+  )
+
+/**
  * A player far behind the next kart is a little faster, and so is the computer
- * driver who chases the leading player. Where several people race, those far
- * behind their middle have the wind in the back too, and those far ahead of it
- * in the face. Computer drivers never feel that, and whoever plays alone keeps
- * their full speed.
+ * driver who chases the leading player. Where several people race, all of them
+ * behind the leader have the wind in the back, and whoever is far ahead of their
+ * middle has it in the face. Computer drivers never feel that, and whoever plays
+ * alone keeps their full speed.
  */
 export function blowTailwind(race: Race, gp: GpState) {
   const people = race.karts.filter((o) => !isCpu(race, o.seat) && !o.retired)
@@ -86,9 +103,9 @@ export function blowTailwind(race: Race, gp: GpState) {
     }
     let wind = share(gap, 35, 140) * TAILWIND[gp.klass]
     if (people.length > 1 && people.includes(me)) {
-      const lead = me.s - mid
-      wind = Math.max(wind, share(-lead, 30, 200) * TAILWIND[gp.klass])
-      wind -= share(lead, 30, 200) * HEADWIND[gp.klass]
+      const back = share(gapToFront(race, me), 15, 110) * LEE[gp.klass]
+      wind = Math.max(wind, back)
+      wind -= share(me.s - mid, 30, 200) * HEADWIND[gp.klass]
     }
     kartIn(gp, me.seat).wind = wind
   }
@@ -98,7 +115,7 @@ export function blowTailwind(race: Race, gp: GpState) {
 export function isFar(race: Race, seat: number) {
   if (!SALMON[race.gp!.klass] || isCpu(race, seat)) return false
   const me = race.karts.find((o) => o.seat === seat)
-  return !!me && gapAhead(race, me) > FAIR.far
+  return !!me && gapToFront(race, me) > FAIR.far
 }
 
 export function startCarry(k: GpKart) {
@@ -115,7 +132,7 @@ export function carry(race: Race, inputs: ReadonlyMap<number, Input>) {
   for (const k of gp.karts) {
     if (!k.carry) continue
     const legacy = race.karts.find((o) => o.seat === k.seat) as Kart
-    const there = gapAhead(race, legacy) < FAIR.near || legacy.finish !== null
+    const there = gapToFront(race, legacy) < FAIR.near || legacy.finish !== null
     if (--k.carry <= 0 || there || k.mode === 'rescue') {
       k.carry = undefined
       k.invulnTicks = Math.max(k.invulnTicks, 60)

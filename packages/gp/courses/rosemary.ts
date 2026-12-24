@@ -708,17 +708,16 @@ const CREEK_LIFE: GpHazardPlan[] = [
     side: 0,
   },
   ...[
-    [984, 3],
-    [998, 8.6],
-    [1012, 3.4],
-  ].map(([s, lat]): GpHazardPlan => ({
+    [984, 8.4, 8],
+    [998, 9.6, 5],
+  ].map(([s, lat, power]): GpHazardPlan => ({
     kind: 'spring',
     look: 'lilypad',
     cheer: 'Boing!',
     s,
     lat,
     r: 2.3,
-    power: 8,
+    power,
   })),
   {
     kind: 'cross',
