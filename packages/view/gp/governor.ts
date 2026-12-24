@@ -16,7 +16,10 @@ export type Trim = 0 | 1 | 2
 
 export type Rung = {
   tier: GpQuality
-  /** Pixels along an edge, against the most that this screen gets. */
+  /**
+   * Pixels along an edge, against the most that this screen gets. The canvas
+   * keeps its size where there is a film.
+   */
   scale: number
   trim: Trim
   /** Rough work for the graphics chip, against the first rung. */
@@ -28,23 +31,27 @@ const rungs = (
   list: [scale: number, trim: Trim, cost: number][],
 ): Rung[] => list.map(([scale, trim, cost]) => ({ tier, scale, trim, cost }))
 
+// Pixels go first: the finish brings the picture back to the size of the canvas
+// and sharpens it, and at full speed nobody sees the rest. Then the finish
+// itself, and only then the shapes and surfaces of another tier.
 const HIGH = rungs('high', [
   [1, 0, 1],
-  [0.85, 0, 0.75],
-  [0.7, 0, 0.55],
-  [0.7, 1, 0.45],
-  [0.6, 2, 0.3],
+  [0.86, 0, 0.77],
+  [0.74, 0, 0.6],
+  [0.64, 0, 0.47],
+  [0.6, 1, 0.34],
+  [0.5, 2, 0.21],
 ])
 
 /** What each forced tier may still do, and what a phone's own view does. */
 const TIERS: Record<GpQuality, Rung[]> = {
   high: HIGH,
   medium: rungs('medium', [
-    [1, 0, 0.75],
-    [0.85, 0, 0.56],
-    [0.7, 0, 0.42],
-    [0.7, 1, 0.36],
-    [0.6, 2, 0.25],
+    [1, 0, 0.55],
+    [0.86, 0, 0.42],
+    [0.74, 0, 0.32],
+    [0.64, 1, 0.22],
+    [0.52, 2, 0.14],
   ]),
   low: rungs('low', [
     [1, 0, 0.2],
@@ -54,18 +61,26 @@ const TIERS: Record<GpQuality, Rung[]> = {
   ]),
 }
 
+/** For chips that are known to be quick: there is always a film. */
+const QUICK = [...HIGH, ...TIERS.medium.slice(-1)]
 const FULL = [
-  ...HIGH,
-  ...TIERS.medium.slice(-1),
+  ...QUICK,
   ...rungs('low', [
-    [0.85, 0, 0.15],
-    [0.6, 0, 0.08],
+    [0.8, 0, 0.11],
+    [0.6, 0, 0.07],
   ]),
 ]
 
 /** `pinned` is a tier that somebody asked for. A phone has only the lowest. */
-export function ladderOf(phone: boolean, pinned?: GpQuality | null) {
-  return phone ? TIERS.low : pinned ? TIERS[pinned] : FULL
+export function ladderOf(
+  phone: boolean,
+  pinned?: GpQuality | null,
+  /** What the browser calls the graphics chip. */
+  chip = '',
+) {
+  if (phone) return TIERS.low
+  if (pinned) return TIERS[pinned]
+  return /apple/i.test(chip) ? QUICK : FULL
 }
 
 /** Most pixels in a whole frame, by the number of panes in it. */
@@ -312,7 +327,8 @@ export class Governor {
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
-const KEY = 'family-kart:gp-pace'
+/** Named anew whenever the tiers change: old rungs mean nothing then. */
+const KEY = 'family-kart:gp-pace-3'
 /** Hours after which a lighter tier gets another chance. */
 const FORGIVE = 5
 

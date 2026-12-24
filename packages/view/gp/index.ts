@@ -136,6 +136,10 @@ export class GpWorld {
   sharp = false
   /** Pixels along the film of a pane, against those on the canvas. */
   fineness = 1
+  /** Is the picture made on a film first? */
+  get filmed() {
+    return !!this.finish
+  }
   /** 0..1: how fast the edges of the next pane streak past. */
   protected streak = 0
   protected rushes = [0, 0, 0, 0]
