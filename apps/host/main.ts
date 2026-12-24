@@ -5,7 +5,6 @@ import { openTrip, stampMessage } from './roadtrip'
 import { Trial } from './trial'
 import { confirmGame } from './confirm'
 import { Replay } from './replay'
-import { music } from './music'
 import { coursePackets } from '../../packages/contracts/course'
 import {
   options,
@@ -37,10 +36,19 @@ import { crew as cast } from '../../packages/contracts/crew'
 import { season } from '../../packages/contracts/holiday'
 import { casting } from './crew'
 import { paintGrid } from './crew-grid'
-import { bootHoliday, sleighBells } from './holiday'
+import { bootHoliday } from './holiday'
 import { names } from '../../packages/contracts'
 import { showAwards, celebrate } from './awards'
-import { engineSound, cue, silence, warmAudio, type Cue } from './audio'
+import {
+  engineSound,
+  cue,
+  music,
+  setAudible,
+  silence,
+  warmAudio,
+  type Cue,
+  type Where,
+} from './audio'
 import { course, setRoute, giftRows } from '../../packages/sim'
 import { broadcastHUD } from './broadcast'
 import { host, type Room } from 'joinstick/host'
@@ -495,11 +503,11 @@ function warn(text: string) {
   el('warn').textContent = text
   el('warn').hidden = !text
 }
-function play(name: Cue, seat?: number) {
+function play(name: Cue, seat?: number, more?: Where) {
   if (!sound || !audio || !document.hasFocus()) return
-  cue(audio, name, seat, !!race.arena)
+  cue(audio, name, seat, more)
   if (season.on && (name === 'count' || name === 'go'))
-    sleighBells(audio, name === 'go')
+    cue(audio, 'sleighBells')
 }
 function unlockSound() {
   if (!window.AudioContext) return
@@ -623,6 +631,7 @@ btn('full').onclick = async () => {
 }
 btn('sound').onclick = () => {
   sound = !sound
+  setAudible(sound)
   btn('sound').innerHTML = icon(sound ? 'sound' : 'mute')
   if (!sound && audio) silence(audio)
   soundTip()
