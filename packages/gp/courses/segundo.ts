@@ -46,7 +46,7 @@ const RUN = {
   lab: 64,
   hatch: 26,
   /** Straights that close the lap. Their true lengths come out of the plan. */
-  down: 298,
+  down: 306,
   beach: 66,
   dunes: 62.8,
   home: 36,
