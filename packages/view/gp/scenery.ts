@@ -178,6 +178,15 @@ export class Scenery {
     return this.shape
   }
 
+  /** The rooms that see each stretch of `solid`: up to this index, these bits. */
+  get wards(): [number, number][] {
+    if (!this.rooms.length) return []
+    return this.chunks.map((c) => {
+      const last = c.near.at(-1)
+      return [last ? last.plain + last.end - last.shared : 0, c.rooms]
+    })
+  }
+
   /** The bit of the room at station `s`, or 0 out in the open. */
   roomAt(s: number) {
     const at = ((s % this.lap) + this.lap) % this.lap

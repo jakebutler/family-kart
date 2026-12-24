@@ -66,7 +66,7 @@ const shoot = (page, name) => page.screenshot({ path: `${out}/${name}.png` })
 
 async function cup() {
   const tv = await open(1280, 720)
-  await tv.goto(url + '/host/')
+  await tv.goto(url + '/host/?fly=0')
   await ready(tv)
   await shoot(tv, 'lobby')
   await tv.click('#chooser')
@@ -126,7 +126,7 @@ async function cup() {
 
 async function trial() {
   const tv = await open(1280, 720)
-  await tv.goto(url + '/host/?course=rosemary')
+  await tv.goto(url + '/host/?course=rosemary&fly=0')
   await ready(tv)
   await tv.click('#chooser')
   await tv.click('#trial')
@@ -161,7 +161,7 @@ async function trial() {
 
 async function phones() {
   const tv = await open(640, 360)
-  await tv.goto(url + '/host/?mode=cup&cup=coast&tv=director')
+  await tv.goto(url + '/host/?mode=cup&cup=coast&tv=director&fly=0')
   await ready(tv)
   await tv.locator('#stats').click()
   await tv.locator('#scale').selectOption({ label: '70%' })

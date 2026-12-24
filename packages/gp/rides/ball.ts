@@ -10,6 +10,7 @@ import {
   speedXZ,
   startRescue,
   startTrick,
+  tailOf,
   tryLaunch,
   wallAt,
   wrapPi,
@@ -89,7 +90,7 @@ const dent = (k: GpKart, hard: number) => {
 
 /** Metres per second that a ball rolls on the flat. */
 export function ballPace(gp: GpState, k: GpKart, ride: Ball) {
-  let pace = k.stats.speed * PACE * (ride.pace ?? 1)
+  let pace = k.stats.speed * tailOf(k) * PACE * (ride.pace ?? 1)
   pace *= 1 + k.coins * gp.tune.coinVmaxEach
   if (k.starTicks > 0) pace *= gp.tune.starVmax
   else if (k.boostTicks > 0) pace *= k.boostMul

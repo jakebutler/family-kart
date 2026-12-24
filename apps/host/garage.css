@@ -1,66 +1,56 @@
 #garage-viewer {
-  --s: min(0.082vw, 0.148vh, 1.7px);
-  width: calc(1150 * var(--s));
+  --g: min(0.082vw, 0.148vh);
+  width: calc(1150 * var(--g));
   max-width: 98vw;
   padding: 0;
   overflow: hidden;
-  color: white;
-  border: calc(5 * var(--s)) solid #111f41;
-  border-radius: calc(34 * var(--s));
-  background: repeating-linear-gradient(
-    -58deg,
-    #14274a 0 calc(40 * var(--s)),
-    #122345 0 calc(80 * var(--s))
-  );
-  box-shadow:
-    0 calc(9 * var(--s)) #07112b,
-    0 calc(28 * var(--s)) calc(80 * var(--s)) #04132faa;
+  color: var(--ink);
+  background: var(--cream);
 }
 #garage-viewer[open] {
   display: grid;
-  grid-template-rows: auto calc(500 * var(--s)) auto;
+  grid-template-rows: auto calc(500 * var(--g)) auto;
 }
 #garage-viewer header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: calc(14 * var(--s)) calc(28 * var(--s)) calc(12 * var(--s));
+  padding: calc(22 * var(--g)) calc(32 * var(--g)) calc(12 * var(--g));
 }
 #garage-viewer h1 {
   margin: 0;
-  font: 400 calc(35 * var(--s)) / 1 var(--font);
+  font: 900 calc(42 * var(--g)) / 1 var(--type);
+  color: var(--cranberry);
 }
 #garage-viewer header span {
-  font: 800 calc(20 * var(--s)) / 1 Barlow;
-  color: #a9c6ee;
+  font: 900 calc(24 * var(--g)) / 1 var(--type);
+  color: var(--soft-ink);
 }
 #garage-viewer .garage-floor {
-  --u: calc(1.42 * var(--s));
+  --u: calc(1.42 * var(--g));
   grid-template-columns: 42fr 58fr;
 }
 #garage-viewer footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: calc(14 * var(--s));
-  padding: calc(18 * var(--s)) calc(28 * var(--s)) calc(24 * var(--s));
-  background: #0e1d38;
-  border-top: calc(4 * var(--s)) solid #08162e;
+  gap: calc(14 * var(--g));
+  padding: calc(18 * var(--g)) calc(28 * var(--g)) calc(28 * var(--g));
 }
 #garage-viewer .btn {
-  font-size: calc(25 * var(--s));
+  font-size: calc(27 * var(--g));
 }
 #garage-viewer .primary {
-  font-size: calc(29 * var(--s));
-  min-width: calc(250 * var(--s));
+  font-size: calc(33 * var(--g));
+  min-width: calc(270 * var(--g));
 }
 @media (max-aspect-ratio: 4/5) {
   #garage-viewer {
-    --s: min(0.155vw, 0.098vh, 1.7px);
-    width: calc(620 * var(--s));
+    --g: min(0.155vw, 0.098vh);
+    width: calc(620 * var(--g));
   }
   #garage-viewer[open] {
-    grid-template-rows: auto calc(800 * var(--s)) auto;
+    grid-template-rows: auto calc(800 * var(--g)) auto;
   }
   #garage-viewer .garage-floor {
     grid-template: 45fr 55fr / 100%;

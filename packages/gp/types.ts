@@ -567,6 +567,9 @@ export type GpKart = {
   kickedAt?: number
   /** Which toy-size stretch it is in. */
   small?: number
+  /** The hazard that hit it last, and ticks in which that one spares it. */
+  sparedBy?: number
+  spareTicks?: number
 }
 
 export type GpStats = {

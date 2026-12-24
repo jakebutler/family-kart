@@ -225,11 +225,13 @@ export function frameChase(
   state.y += (k.y - state.y) * follow
   state.z += (k.z - state.z) * follow
   const slope = k.mode === 'spin' || k.trickPending ? state.slope : k.pitch
-  state.slope += (clamp(slope, -0.6, 0.5) - state.slope) * toward(0.22)
-  if (k.groundedTicks === 1) state.dip = tune.camLandDip
+  // This one eases for everybody: a landing would throw the view over at once.
+  state.slope +=
+    (clamp(slope, -0.6, 0.5) - state.slope) * (1 - Math.exp(-dt / 0.22))
+  if (k.groundedTicks === 1 && !reduced) state.dip = tune.camLandDip
   // A cable gives a little when a kart comes down on it.
   const hopping = k.mode === 'rail' && (k.rideU ?? 1) < 1
-  if (state.hopping && k.mode === 'rail' && !hopping)
+  if (state.hopping && k.mode === 'rail' && !hopping && !reduced)
     state.dip = tune.camLandDip * 0.6
   state.hopping = hopping
   state.dip *= Math.max(0, 1 - dt * 8)
@@ -284,6 +286,8 @@ export function frameChase(
     const side = -((k.x - p.x) * p.nx + (k.z - p.z) * p.nz)
     for (const b of track.blocks) {
       if (hit.s < b.s0 - 1.5 || hit.s > b.s1 + 1.5) continue
+      // A trunk only flits past the lens. Going round it would jerk the view.
+      if (b.lat1 - b.lat0 < 1.6) continue
       if (b.top !== undefined && cy > b.top + 1) continue
       if (side < (b.lat0 + b.lat1) / 2) max = Math.min(max, b.lat0 - NEAR)
       else min = Math.max(min, b.lat1 + NEAR)
@@ -365,6 +369,8 @@ export function frameChase(
   if ((mag || k.mode === 'rail') && !calm) fov += 5
   // Faster than one can drive on the flat: down the far side of a loop.
   if (mag && !calm) fov += clamp((v / k.stats.speed - 0.95) * 32, 0, 8)
+  // Head down there is a whole world below: show more of it.
+  if (mag && !calm) fov = Math.min(93, fov + 6 * clamp(-state.up.y * 2, 0, 1))
   state.fov += (fov - state.fov) * Math.min(1, dt * 8)
   cam.fov = state.fov
   cam.aspect = aspect
@@ -422,6 +428,41 @@ export function frameGrid(
   cam.far = HORIZON
   cam.updateProjectionMatrix()
 }
+
+const corner = new T.Vector3()
+
+/** The share of the picture that a kart hides, from 0 to 1. */
+export function coverOf(cam: T.PerspectiveCamera, body: T.Object3D) {
+  const { elements } = cam.projectionMatrix
+  const ex = elements[0]
+  const ey = elements[5]
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity]
+  for (let i = 0; i < 8; i++) {
+    // Wheels and all, and up to the ears.
+    corner.set(i & 1 ? 0.95 : -0.95, i & 2 ? 1.95 : 0, i & 4 ? 1.15 : -1.15)
+    corner.multiply(body.scale).applyQuaternion(body.quaternion)
+    corner.add(body.position).applyMatrix4(cam.matrixWorldInverse)
+    const near = Math.max(0.3, -corner.z)
+    const x = Math.max(-1, Math.min(1, (corner.x * ex) / near))
+    const y = Math.max(-1, Math.min(1, (corner.y * ey) / near))
+    x0 = Math.min(x0, x)
+    x1 = Math.max(x1, x)
+    y0 = Math.min(y0, y)
+    y1 = Math.max(y1, y)
+  }
+  // A kart does not fill its box.
+  return ((x1 - x0) * (y1 - y0) * 0.65) / 4
+}
+
+/**
+ * How much of a rival to draw. One that hides more than an eighth of the
+ * picture thins out, and one right at the lens is not there at all.
+ */
+export const thinned = (cover: number) =>
+  Math.min(
+    1 - 0.8 * T.MathUtils.smoothstep(cover, 0.09, 0.14),
+    1 - T.MathUtils.smoothstep(cover, 0.18, 0.26),
+  )
 
 export function kartOccludesCam(
   camX: number,

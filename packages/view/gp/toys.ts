@@ -8,6 +8,7 @@ import { at, type GpAtPose } from '../../gp/track'
 import type { GpGoal, GpKart, GpLoose, GpState, GpTrack } from '../../gp/types'
 import { coatMaterial, coatUniforms } from './coat'
 import { type Decals, DECAL } from './decals'
+import { solidOf } from './doll'
 import { Flock } from './flock'
 import { crateShape, hoopShape, type Pair } from './items'
 import { look } from './light'
@@ -270,7 +271,7 @@ export function buildToys(
   const kinds = <D extends { look?: string }>(
     list: readonly D[],
     key: (d: D) => string,
-    make: (d: D) => Bag | T.BufferGeometry | Pair,
+    make: (d: D) => Bag | T.BufferGeometry | T.Object3D | Pair,
     radius: (d: D) => number,
     clear: number,
     reach: number,
@@ -280,11 +281,19 @@ export function buildToys(
     return list.map((d) => {
       const k = key(d)
       let f = found.get(k)
-      if (!f)
-        found.set(
-          k,
-          (f = flock(make(d), list.length, radius(d), clear, reach, skin?.(d))),
+      if (!f) {
+        const o = make(d)
+        const clay = o instanceof T.Object3D
+        f = flock(
+          clay ? solidOf(o) : o,
+          list.length,
+          radius(d),
+          clear,
+          reach,
+          clay ? coatMaterial(coatUniforms()) : skin?.(d),
         )
+        found.set(k, f)
+      }
       return f
     })
   }

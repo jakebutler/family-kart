@@ -187,6 +187,15 @@ describe('hazards that any course can place', () => {
     expect(k.wrapS).toBeGreaterThan(190)
   })
 
+  it('hits the same kart once, not again and again', () => {
+    // One arm knocks it, and the next would be there before it is away.
+    const track = flat([{ ...ONE.spinner, every: 1.6 }])
+    const race = startAt(track, 600)
+    put(track, race.gp!.karts[0], 94, 0.5, 6)
+    const events = drive(race, 150, { gas: true })
+    expect(events.filter((e) => e.kind === 'crash')).toHaveLength(1)
+  })
+
   it('lets a kart duck under a bouncing ball, and pays for it', () => {
     const track = flat([
       { ...ONE.roll, r: 1.2, bounce: 6, weave: 0, lanes: [0] },

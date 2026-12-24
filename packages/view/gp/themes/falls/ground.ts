@@ -3,9 +3,9 @@ import { keyed } from '../../../../gp/track'
 import type { GpSample } from '../../../../gp/types'
 import { pick } from '../../course'
 import { type Land, reach } from '../../land'
-import { clamp, ease, hash, KIND, noise2 } from '../../mesh'
+import { clamp, ease, KIND, noise2 } from '../../mesh'
 import type { Rung, Theme } from '../../theme'
-import { FALLS } from './falls'
+import { covered, rockAt, shelves, type Zone } from './crag'
 
 export const GRASS = ['#5aa244', '#66ae48', '#509a42', '#74b850']
 export const FOREST = ['#2f6a38', '#38763c', '#295f34', '#437f42']
@@ -64,8 +64,10 @@ export const LEFT: Keys = [
   [600, 34],
   [640, 36],
   [700, 38],
-  [790, 38],
-  [822, 36],
+  [772, 38],
+  [781, 36.2],
+  [823, 36.2],
+  [830, 34.6],
   [862, 26],
   [902, 16],
   [940, 7],
@@ -267,186 +269,41 @@ export const ground: Theme['ground'] = (x, z, near) => {
   return { color: pick(tones, seed), kind: KIND.leaf }
 }
 
-/** Where a stretch of rock face sits, and how it looks. */
-type Face = {
-  /** Height of each ledge as a share of the wall, and its greatest width. */
-  ledges: [up: number, wide: number][]
-  /** Metres that ribs and coves reach back. */
-  ribs: number
-  /** Metres outward for each metre up. */
-  lean: number
-  tones: readonly string[]
-  /** A shelf at the foot, for ferns and fallen logs. */
-  shelf?: number
-}
-
-const TIMBER: Face = {
-  ledges: [[0.62, 1.5]],
-  ribs: 0.9,
-  lean: 0.12,
-  tones: MOSSY,
-  shelf: 2,
-}
-const CLIMB: Face = {
-  ledges: [
-    [0.22, 1.5],
-    [0.52, 1.8],
-    [0.8, 1.6],
-  ],
-  ribs: 1.8,
-  lean: 0.07,
-  tones: CLIFF,
-}
-const GORGE: Face = {
-  ledges: [
-    [0.2, 1.6],
-    [0.4, 2],
-    [0.6, 1.8],
-    [0.82, 1.5],
-  ],
-  ribs: 3.7,
-  lean: 0.05,
-  tones: CLIFF,
-}
-
-export type Zone = 'town' | 'timber' | 'climb' | 'gorge'
-export function zoneOf(p: GpSample, side: number): Zone | null {
+export function zoneOf(p: GpSample, side: number): Zone | 'town' | null {
   const { s } = p
   if (side < 0 ? s >= 1156 || s < 169 : s >= 1156 || s < 109) return 'town'
-  if (s >= 180 && s < 350) return 'timber'
-  if (side < 0 && s >= 528 && s < 650) return 'climb'
-  if (s >= 650 && s < 972) return 'gorge'
-  return null
+  return rockAt(s, side)
 }
 
 /** Height of a pavement beside the road. */
 export const kerbTop = (p: GpSample, side: number) =>
   p.y - p.ny * side * reach(p, side) + 0.16
 
-const near = (s: number) =>
-  1 - ease(4, 16, Math.max(0, FALLS.s0 - s, s - FALLS.s1))
-
-/** The rock face, step by step from the road's edge to the top. */
-function face(
-  p: GpSample,
-  side: number,
-  foot: number,
-  land: Land,
-  f: Face,
-): Rung[] {
-  const n = p.i * 4 + (side < 0 ? 0 : 2)
+/** Where the rock ends, turf comes down to the road. */
+function slope(p: GpSample, side: number, foot: number, land: Land) {
   const bank = land.bank(p, side)
-  const lat = side * reach(p, side)
-  const at = (out: number) =>
-    land.height(
-      p.x - p.nx * (lat + side * out),
-      p.z - p.nz * (lat + side * out),
-    )
-  const grass = drift(FOREST.slice(0, 2), p.s / 14 + side * 9, 4.4)
-  const wash = side < 0 ? near(p.s) : 0
-  const v = side * 40
-  const rib =
-    (noise2(p.s / 8.5 + v, 1.5) * 0.7 + noise2(p.s / 3.7 + v, 7.5) * 0.3) *
-    f.ribs *
-    (1 - 0.6 * wash)
-  const tone = (k: number) =>
-    blend(
-      drift(f.tones, p.s / 24 + v, k * 0.7 + 3.1),
-      drift(WET, p.s / 24 + v, k * 0.7 + 3.1),
-      wash,
-    )
-  const moss = (k: number) => drift(MOSS.slice(0, 2), p.s / 9 + v, k * 1.3)
-  const out: Rung[] = [[0, foot - 0.2, tone(0), KIND.rock]]
-  let o = 0.3
-  let base = foot
-  if (p.level < 0 && foot < -1) {
-    // A wet line and a mossy ledge at the surface hide the seam.
-    out.push([o + rib * 0.5, 0.35, '#a99c7e', KIND.rock])
-    out.push([o + 0.7 + rib, 0.7, moss(0), KIND.leaf])
-    o += 0.8
-    base = 0.7
+  const climb = bank - foot
+  const near = [-12, 0, 12].some((d) => rockAt(p.s + d, side))
+  if (climb < 1.4 || climb > 12 || !near) return undefined
+  const at = (o: number) => {
+    const lat = side * (reach(p, side) + o)
+    return land.height(p.x - p.nx * lat, p.z - p.nz * lat)
   }
-  const hollow = bay(p.s, side)
-  if (hollow > 0.4) {
-    out.push([hollow, foot + 0.12, '#a87f56', KIND.rock])
-    o = hollow + 0.2
-    base = foot + 0.12
-  } else if (f.shelf) {
-    out.push([
-      0.35 + hash(n) * 0.3,
-      foot + 0.55 + hash(n + 1) * 0.35,
-      tone(1),
-      KIND.rock,
-    ])
-    out.push([f.shelf + hash(n + 2) * 0.5, foot + 0.95, moss(1), KIND.leaf])
-    o = f.shelf + 0.4
-    base = foot + 0.95
+  const seed = p.i * 4 + side
+  const rim = 1.2 + climb * 0.85
+  const rungs: Rung[] = [[0, foot - 0.2, pick(FOREST, seed), KIND.leaf]]
+  for (const u of [0.12, 0.35, 0.62, 0.86, 1]) {
+    // Steep in the middle, round at the top.
+    const o = 0.7 + (rim - 0.7) * (u + 0.12 * Math.sin(u * 7 + p.s / 5))
+    const y = foot + climb * Math.sin((u * Math.PI) / 2) ** 1.25
+    rungs.push([o, y, pick(FOREST, seed + u * 31), KIND.leaf])
   }
-  // Neighbours need the same number of steps. Otherwise a ledge meets a wall,
-  // and a green flag of moss hangs there.
-  const join = f === CLIMB && p.s > 640
-  while (out.length < (f === CLIMB && !join ? 2 : 3))
-    out.push([out[out.length - 1][0], base, tone(1), KIND.rock])
-  const high = bank - base
-  let last = base
-  f.ledges.forEach(([up, wide], k) => {
-    const y =
-      base +
-      high *
-        clamp(up + (noise2(p.s / 15 + v, k * 9.1) - 0.5) * 0.16, 0.08, 0.92)
-    o += (y - last) * f.lean + 0.15 + hash(n + k * 7) * 0.35
-    // A low bank is grass with rocks in it, not a wall with stripes.
-    const soft =
-      f === GORGE &&
-      high < 13.5 &&
-      noise2(p.s / 11 + v, k * 3.3 + 20) > 0.36 + high * 0.012
-    if (soft) o += (y - last) * 0.55
-    out.push([
-      o + rib,
-      y,
-      soft ? drift(TURF, p.s / 13 + v, k * 0.9) : tone(k + 2),
-      soft ? KIND.leaf : KIND.rock,
-    ])
-    const shelf =
-      wide *
-      (1 - 0.8 * wash) *
-      clamp(noise2(p.s / 10 + v, k * 5.7 + 2) * 2.4 - 0.5, 0.12, 1.3)
-    o += shelf
-    out.push([o + rib, y + 0.25, moss(k + 2), KIND.leaf])
-    last = y
-  })
-  if (join) {
-    const [x, y, moss, leaf] = out[out.length - 1]
-    out.push([x, y, tone(6), KIND.rock], [x, y, moss, leaf])
-  }
-  o += (bank - last) * f.lean + 0.3 + hash(n + 3) * 0.4
-  out.push([o + rib, bank, tone(9), KIND.rock])
-  o += rib
-  out.push([o + 1.6, bank + 0.35 + hash(n + 5) * 0.4, grass, KIND.leaf])
-  out.push([o + 5, Math.max(at(o + 5) + 0.3, bank * 0.9), grass, KIND.leaf])
-  out.push([o + 16, at(o + 16) - 0.7, grass, KIND.leaf])
-  return out
+  return [
+    ...rungs,
+    [rim + 5, Math.max(at(rim + 5) + 0.3, bank * 0.9), GRASS[0], KIND.leaf],
+    [rim + 16, at(rim + 16) - 0.7, GRASS[1], KIND.leaf],
+  ] satisfies Rung[]
 }
-
-/** Bays in a rock face, with level ground for something to stand on. */
-export const BAYS = [
-  { s: 540, side: -1, half: 6, deep: 5 },
-  { s: 598, side: -1, half: 6, deep: 5 },
-  { s: 214, side: 1, half: 7, deep: 4.5 },
-] as const
-const bay = (s: number, side: number) =>
-  BAYS.reduce(
-    (o, b) =>
-      b.side === side
-        ? Math.max(
-            o,
-            b.deep * (1 - ease(b.half - 3, b.half + 2, Math.abs(s - b.s))),
-          )
-        : o,
-    0,
-  )
-
-const FACES = { timber: TIMBER, climb: CLIMB, gorge: GORGE }
 
 /** The ground beside the road, or undefined for the usual grass or rock. */
 export const verge = (
@@ -454,13 +311,12 @@ export const verge = (
   side: number,
   foot: number,
   land: Land,
-): Rung[] | undefined => {
-  const zone = zoneOf(p, side)
-  if (!zone) return undefined
-  if (zone !== 'town') {
-    if (land.bank(p, side) - foot < 2.4) return undefined
-    return face(p, side, foot, land, FACES[zone])
-  }
+): Rung[] | null | undefined => {
+  if (zoneOf(p, side) !== 'town')
+    // `crag.ts` draws the rock.
+    return covered(land.track, land, p.s, side)
+      ? null
+      : slope(p, side, foot, land)
   const lat = side * reach(p, side)
   const at = (out: number) =>
     land.height(
@@ -480,26 +336,9 @@ export const verge = (
   ]
 }
 
-/** Where something can stand on a rock face: on its `k`-th mossy ledge. */
-export function ledges(p: GpSample, side: number, land: Land) {
-  const foot = p.y - p.ny * side * reach(p, side)
-  const rungs = verge(p, side, foot, land)
-  if (!rungs) return []
-  const spots: { x: number; y: number; z: number; wide: number }[] = []
-  for (let k = 1; k + 3 < rungs.length; k++) {
-    if (rungs[k][3] !== KIND.leaf) continue
-    const [o0, y0] = rungs[k - 1]
-    const [o1, y1] = rungs[k]
-    const lat = side * (reach(p, side) + (o0 + o1) / 2)
-    spots.push({
-      x: p.x - p.nx * lat,
-      y: (y0 + y1) / 2,
-      z: p.z - p.nz * lat,
-      wide: o1 - o0,
-    })
-  }
-  return spots
-}
+/** Where something can stand on a rock face. */
+export const ledges = (p: GpSample, side: number, land: Land) =>
+  shelves(land.track, land, p, side)
 
 export const inField = (x: number, z: number) =>
   FIELDS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)

@@ -3,6 +3,7 @@ import { crew, names } from '../../contracts/crew'
 import { inBall } from '../../gp/rides/ball'
 import { locate } from '../../gp/rides/mag'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
+import { Flyover } from './flyover'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { initGp } from '../../gp/race'
 import { defaultTune } from '../../gp/tune'
@@ -14,7 +15,9 @@ import {
   frameFinish,
   frameGrid,
   HORIZON,
+  coverOf,
   kartOccludesCam,
+  thinned,
   underwater,
 } from './chase'
 import { stageCast } from './cast'
@@ -110,6 +113,9 @@ export class GpWorld {
   /** Hazards that somebody ran into, and when. */
   protected struck = new Map<number, number>()
   protected boarded = new Map<number, number>()
+  /** Ticks of the last goal in each net, and all goals of each seat. */
+  protected scored = new Map<number, number>()
+  protected tally = [0, 0, 0, 0]
   protected decals!: Decals
   protected shells!: Shells
   protected fx!: ReturnType<typeof buildFx>
@@ -118,6 +124,8 @@ export class GpWorld {
   protected holiday = false
   protected ghost: GpGhost | null = null
   protected chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
+  /** How much of each rival a pane shows: seat of the pane, seat of the rival. */
+  private thin = [0, 1, 2, 3].map(() => ({ at: 0, of: [1, 1, 1, 1] }))
   protected day!: Daylight
   protected fog = new T.Fog('#ffffff', 10, 200)
   protected haze = new T.Color()
@@ -265,7 +273,15 @@ export class GpWorld {
       const { solid } = this.scenery
       yield 'effects'
       this.grass = yield* patiently(
-        (run) => new Grass(solid, track, plot.turf, film.grass, run),
+        (run) =>
+          new Grass(
+            solid,
+            track,
+            plot.turf,
+            film.grass,
+            run,
+            this.scenery.wards,
+          ),
       )
       this.scene.add(this.grass.mesh)
       const floor = new T.Box2()
@@ -405,11 +421,17 @@ export class GpWorld {
     if (fresh) {
       this.struck.clear()
       this.boarded.clear()
+      this.scored.clear()
+      this.tally.fill(0)
     }
     for (const e of gp.recent ?? gp.events)
       if (e.kind === 'flipper' || e.kind === 'bumper')
         this.struck.set(e.b, e.tick)
       else if (e.kind === 'enter') this.boarded.set(e.b, e.tick)
+      else if (e.kind === 'goal' && this.scored.get(e.a) !== e.tick) {
+        this.scored.set(e.a, e.tick)
+        this.tally[e.seat]++
+      }
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,
@@ -418,6 +440,10 @@ export class GpWorld {
       dt,
       boarded: (ride: number) =>
         (race.tick - (this.boarded.get(ride) ?? -Infinity)) / 60,
+      goals: gp.goals,
+      scored: (goal: number) =>
+        (race.tick - (this.scored.get(goal) ?? -Infinity)) / 60,
+      tally: this.tally,
       struck: (id: number) => {
         const since = race.tick - (this.struck.get(id) ?? -99)
         return Math.max(0, 1 - since / 20)
@@ -566,6 +592,10 @@ export class GpWorld {
     const hide = clock.uHide.value.set(1, 1, 1, 1)
     this.aim(cam)
     for (const view of this.karts) view.rig.show(-1)
+    const thin = this.thin[self.seat] ?? this.thin[0]
+    const now = clock.uTime.value
+    const ease = Math.min(1, Math.abs(now - thin.at) * 9)
+    thin.at = now
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
       if (!view) continue
@@ -579,24 +609,20 @@ export class GpWorld {
           : undefined
         const behind = grid && (k.x - self.x) * -fx + (k.z - self.z) * -fz > 1
         if (d > this.fog.far) continue
-        if (
+        if (chasing && behind) continue
+        const hidden =
           chasing &&
-          (behind ||
-            kartOccludesCam(
-              cx,
-              cy,
-              cz,
-              self.x,
-              self.y,
-              self.z,
-              k.x,
-              k.y,
-              k.z,
-              up,
-            ))
-        )
-          continue
-      }
+          kartOccludesCam(cx, cy, cz, self.x, self.y, self.z, k.x, k.y, k.z, up)
+        const want = !chasing
+          ? 1
+          : hidden
+            ? 0
+            : thinned(coverOf(cam, view.root))
+        thin.of[k.seat] += (want - thin.of[k.seat]) * ease
+      } else thin.of[k.seat] = 1
+      const left = thin.of[k.seat]
+      view.rig.look.uFade.value = left
+      if (left < 0.03) continue
       hide.setComponent(k.seat, 0)
       cam.getWorldDirection(this.toward)
       const ahead =
@@ -651,10 +677,11 @@ export class GpWorld {
     this.scenery.view(cam, horizon, reach, room)
     this.clones.view(cam, this.frustum, horizon, pane, this.split, room)
     if (this.grass && !this.under)
-      this.grass.view(cam, this.frustum, pane, this.share?.grass)
+      this.grass.view(cam, this.frustum, pane, this.share?.grass, room)
     else if (this.grass) this.grass.mesh.visible = false
     this.festive?.view(cam, horizon, reach, room)
     this.water.view(cam, far, this.under ? 1 : 0)
+    this.water.mesh.visible = this.away < 0.95
     this.hazards.view(cam, this.frustum, far, detail)
     this.pickups.view(cam, far)
     this.toys.view(cam, far)
@@ -677,11 +704,15 @@ export class GpWorld {
     this.aim(eye)
     this.clones.view(eye, this.frustum, far, SPARE, true, room)
     this.water.view(eye, far, at.under ? 1 : 0)
+    this.water.mesh.visible = this.away < 0.95
     this.sky.mesh.visible = this.signs.visible = !at.under
     this.sky.disc(false)
     gl.render(this.scene, eye)
     this.sky.disc(true)
   }
+
+  /** How much of a world apart the lens sees: from there no sea shows. */
+  private away = 0
 
   /** Gives the next picture the air of the place that it is taken from. */
   protected breathe(s: number, eye: T.Vector3) {
@@ -693,7 +724,8 @@ export class GpWorld {
       const u = +within(p, s, eye.y, lapLength).toFixed(2)
       return u ? [{ p, u, i }] : []
     })
-    this.sky.eye(eye, near.find(({ p }) => p.apart)?.u ?? 0)
+    this.away = near.find(({ p }) => p.apart)?.u ?? 0
+    this.sky.eye(eye, this.away)
     const key = near.map(({ i, u }) => i + ':' + u).join() + '|' + lap
     if (key === this.hereKey) return
     this.hereKey = key
@@ -1083,6 +1115,25 @@ export class GpWorld {
     this.caption = SHOTS.chase
   }
 
+  private flyover?: Flyover
+  /** The look round before the race. */
+  get flight() {
+    return (this.flyover ??= new Flyover(
+      this.track,
+      this.reduced,
+      this.theme.reel,
+    ))
+  }
+  fly(cam: T.PerspectiveCamera, t: number) {
+    const karts = this.race?.gp?.karts
+    if (!karts?.length) return
+    this.flight.aim(cam, t, karts)
+    this.streak = 0
+    cam.updateMatrixWorld()
+    this.showKarts(karts[0], cam, false)
+    this.look(cam)
+  }
+
   /** Somebody who only watches would like to see another driver. */
   another(seat: number) {
     this.spectators[seat]?.director.next(this.racing().map(asStar))
@@ -1156,6 +1207,7 @@ export class GpWorld {
 
 export type { GpQuality }
 export { capsOf }
+export { lease, type Lease } from './lease'
 export { Pace } from './pace'
 export { breathe, longest, stroll } from './steps'
 

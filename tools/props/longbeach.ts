@@ -1,111 +1,82 @@
 import type * as T from 'three'
 import type { Bag } from '../../packages/view/gp/mesh'
 import {
-  arm,
-  crab,
-  gull,
-  jelly,
-  octopus,
-  pelican,
-  ray,
-  school,
-  seal,
-  sub,
-  whale,
-} from '../../packages/view/gp/themes/longbeach/creatures'
-import {
-  crane,
-  screw,
-  wreck,
-} from '../../packages/view/gp/themes/longbeach/harbor'
-import { carrot, still } from '../../packages/view/gp/themes/longbeach/jojo'
-import {
-  balloon,
-  bigFan,
   bowling,
-  bumper,
+  CARS,
+  carriage,
   disc,
   lowrider,
   mattress,
-  pinball,
-  volleyball,
-} from '../../packages/view/gp/themes/longbeach/machines'
-import { pin } from '../../packages/view/gp/themes/longbeach/park'
+} from '../../packages/view/gp/themes/longbeach/cars'
+import {
+  dolphin,
+  ghosts,
+  jelly,
+  seal,
+  thief,
+} from '../../packages/view/gp/themes/longbeach/beasts'
+import { wreath } from '../../packages/view/gp/themes/longbeach/bulbs'
+import { drop, popcorn } from '../../packages/view/gp/themes/longbeach/crates'
+import { dummy, facade } from '../../packages/view/gp/themes/longbeach/front'
+import { MAT } from '../../packages/view/gp/themes/longbeach/kit'
+import { pour } from '../../packages/view/gp/themes/longbeach/pour'
 import { funnel, lifeboat } from '../../packages/view/gp/themes/longbeach/ship'
+import { house } from '../../packages/view/gp/themes/longbeach/street'
 import {
-  fitting,
-  floater,
-  surfers,
-} from '../../packages/view/gp/themes/longbeach/stars'
-import { yawner } from '../../packages/view/gp/themes/longbeach/yawn'
-import {
-  diner,
-  mug,
-  record,
-  roe,
-  theatre,
-} from '../../packages/view/gp/themes/longbeach/shops'
+  bumper,
+  flipper,
+  pinball,
+  sling,
+  target,
+} from '../../packages/view/gp/themes/longbeach/toys'
 import type { Props } from '../gp-props'
 
-/** Draws a jointed model as it stands before anything moves it. */
-const rig = (make: (far: boolean) => T.Object3D) => (b: Bag, far: boolean) => {
-  const root = make(far)
-  root.updateMatrixWorld(true)
-  root.traverse((o) => {
-    const { geometry } = o as T.Mesh
-    if (!geometry) return
-    const p = geometry.getAttribute('position')
-    const c = geometry.getAttribute('color')
-    const base = b.pos.length / 3
-    const v = o.position.clone()
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)
-      const tone = { r: c.getX(i), g: c.getY(i), b: c.getZ(i) } as T.Color
-      b.vert(v.x, v.y, v.z, tone)
-    }
-    const { array } = geometry.index!
-    for (let i = 0; i < array.length; i += 3)
-      b.tri(base + array[i], base + array[i + 1], base + array[i + 2])
-  })
-}
+/** Models of clay, as they stand before anything moves them. */
+const clay = (make: () => T.Object3D) => (b: Bag, far: boolean) =>
+  pour(b, make, far)
 
+/** Models of Long Beach, for `node tools/gp-props.mjs longbeach`. */
 export const PROPS: Props = {
-  jojo: (b, far) => still(b, far),
-  drowsy: (b, far) => still(b, far, false),
-  fitting: rig(fitting),
-  floater: rig(floater),
-  surfers: rig(surfers),
-  yawner: rig(yawner),
-  carrot: (b) => carrot(b, 0, 0, 0, 2),
+  lowrider: clay(() => lowrider(...CARS[0])),
+  train: clay(() => carriage('#ee2f5b', true, 2, 0)),
+  mattress: clay(mattress),
+  bowling: clay(bowling),
+  disc: clay(disc),
+  seal: clay(seal),
+  dolphin: clay(dolphin),
+  jelly: clay(jelly),
+  ghosts: clay(ghosts),
+  gull: clay(thief),
+  bumper: clay(bumper),
+  sling: clay(sling),
+  flipper: clay(flipper),
+  pinball: clay(pinball),
+  target: clay(target),
+  wreath: (b) => wreath(b, 0, 1.6, 0, 1.1),
+  popcorn: (b) => popcorn(b, 0.8, 1.7),
+  bullseye: (b) => drop(b, 0.9, 1.7, 1),
   funnel,
   lifeboat,
-  diner,
-  theatre,
-  mug: (b, far) => mug(b, far),
-  record: (b, far) => record(b, far),
-  roe,
-  pin,
-  wreck,
-  screw,
-  crane: (b, far) => crane(b, far, '#e2413a'),
-  seal: rig(seal),
-  arm: rig(arm),
-  octopus: rig(octopus),
-  jelly: rig(jelly),
-  ray: rig(ray),
-  pelican: rig(pelican),
-  gull: rig((far) => gull(far)),
-  crab: rig((far) => crab(null!, far, '#ff5a45', '#fff4dc')),
-  whale: rig(whale),
-  school: rig(school),
-  sub: rig(sub),
-  lowrider: rig(lowrider),
-  mattress: rig(mattress),
-  balloon: rig(balloon),
-  bowling: rig(bowling),
-  disc: rig(disc),
-  volleyball: rig(volleyball),
-  pinball: rig(pinball),
-  bumper: rig((far) => bumper(far)),
-  fan: rig(bigFan),
+  dummy: (b) => dummy(b, 3, 0, 0, 0, 1),
+  house: (b, far) => house(b, far, 15, 18, '#b5573f', true, 1),
+  shop: (b, far) =>
+    facade(
+      b,
+      far,
+      {
+        w: 13,
+        h: 10.4,
+        wall: '#ffe2a0',
+        kind: MAT.stucco,
+        trim: '#352b5c',
+        tile: '#ff7a63',
+        top: 'step',
+        awning: ['#352b5c', '#ffd66b'],
+        neon: ['#ff4fa0', '#48ecf5'],
+        name: 'LOOP RECORDS',
+        goods: 'records',
+        floors: 1,
+      },
+      1,
+    ),
 }

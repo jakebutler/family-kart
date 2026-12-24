@@ -13,6 +13,8 @@
 //   --out FILE    the sheet (shots/sketch.jpg)
 //   --tile 2x     how many side by side
 //   --size 960x540     --quality high|medium|low
+//   --lap 2 --t 40     also what moves on that lap, so many seconds into it:
+//       hazards, whoever stands by them, loose balls (off without --lap)
 //   --pick 440,325     says which triangle or stamp shows at that pixel
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -28,6 +30,8 @@ const option = (name, usual) => {
 const out = option('out', 'shots/sketch.jpg')
 const quality = option('quality', 'high')
 const pick = option('pick', '')
+const lap = option('lap', '')
+const seconds = option('t', '20')
 const pixels = option('size', '')
 const across = option('tile', '')
 const [subject, ...rest] = args
@@ -54,6 +58,16 @@ sketchCourse()`,
       loader: 'ts',
     },
     bundle: true,
+    // Some models paint a little canvas as they load. Here nobody looks at it.
+    banner: {
+      js: `const deaf = new Proxy(function () {}, {
+  get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : deaf),
+  set: () => true,
+  apply: () => deaf,
+  construct: () => deaf,
+})
+globalThis.document ??= { createElement: () => deaf }`,
+    },
     platform: 'node',
     format: 'cjs',
     outfile: join(dir, 'sketch.cjs'),
@@ -62,7 +76,10 @@ sketchCourse()`,
   execFileSync(
     'node',
     [join(dir, 'sketch.cjs'), dir, size, quality, pick, subject, ...jobs],
-    { stdio: 'inherit' },
+    {
+      stdio: 'inherit',
+      env: { ...process.env, SKETCH_LAP: lap, SKETCH_T: seconds },
+    },
   )
   const pictures = jobs.map((_, i) => join(dir, `${i}.ppm`))
   execFileSync('montage', [

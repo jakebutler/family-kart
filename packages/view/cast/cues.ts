@@ -25,6 +25,8 @@ export const CUES = [
   'float',
   /** Hands up, as on a roller coaster. */
   'whee',
+  /** Applauds. */
+  'clap',
   // And these without any.
   /** Leans out into the wind, as dogs do. */
   'lean',

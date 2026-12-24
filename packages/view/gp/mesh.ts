@@ -69,6 +69,8 @@ const reals = (n: number) => new Nums(new Float32Array(n))
 const wholes = (n: number) => new Nums(new Uint32Array(n))
 const shorts = (n: number) => new Nums(new Int16Array(n))
 
+const spare = new T.Color(0, 0, 0)
+
 /** Faces that meet at less than this many degrees look like one round shape. */
 const CREASE = 48
 /** Rock keeps more of its edges. */
@@ -168,6 +170,27 @@ export class Bag {
     return this
   }
 
+  /**
+   * The same on a wall or a ceiling: +y points along `up`, and +z at whoever
+   * comes along `ahead`, as at a yaw of 0.
+   */
+  lodge(
+    at: readonly [number, number, number],
+    up: readonly [number, number, number],
+    ahead: readonly [number, number, number],
+    turn = 0,
+  ) {
+    const y = p3.set(...up).normalize()
+    const z = v3.set(...ahead).negate()
+    const x = s3.crossVectors(y, z).normalize()
+    this.frame.makeBasis(x, y, z.crossVectors(x, y))
+    this.frame.multiply(unframe.makeRotationY(turn)).setPosition(...at)
+    this.set = true
+    this.size = 1
+    this.away = this.reach?.(at[0], at[2]) ?? 0
+    return this
+  }
+
   home() {
     this.set = false
     this.size = 1
@@ -193,8 +216,12 @@ export class Bag {
     if (this.keep === false) return
     const frame = this.set ? this.frame : null
     const spot = spotOf(model, this.corners, at, frame)
-    if (this.keep) this.stamps.push(spot)
-    else {
+    if (this.keep) {
+      this.stamps.push(spot)
+      // A spare corner that no face uses, so that `pos.length` tells for
+      // `rework` whether something was stamped before or after it.
+      this.vert(at.x ?? 0, at.y ?? 0, at.z ?? 0, spare)
+    } else {
       const { fine } = this
       const level = fine > 0.8 ? 0 : fine > 0.4 ? 1 : fine > 0 ? 2 : 3
       inline(this, spot, level, () => new Bag())

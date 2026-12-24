@@ -1,7 +1,7 @@
 import { spanOf } from '../../../../gp/track'
 import type { GpSample, GpTrack } from '../../../../gp/types'
-import { median, pick } from '../../course'
-import { KIND } from '../../mesh'
+import { pick } from '../../course'
+import { KIND, noise2 } from '../../mesh'
 import { RAILS } from '../../rails'
 import type { Look, Theme } from '../../theme'
 import { cast, fixtures } from './cast'
@@ -19,9 +19,11 @@ import {
   ROCK,
   verge,
 } from './ground'
+import { isle } from './isle'
 import { build, CLEARINGS } from './props'
 import { sky } from './sky'
-import { behind, foam, front } from './water'
+import { stack } from './stacks'
+import { behind, churn, foam, front, wide } from './water'
 
 const RED = '#e5382f'
 const CREAM = '#fff3dc'
@@ -45,10 +47,11 @@ function look(track: GpTrack): (p: GpSample) => Look {
   }
   const dirt: Look = {
     kind: KIND.rock,
-    paint: (p, u) =>
-      Math.abs(Math.abs(u) - 0.32) < 0.14
-        ? '#8a5836'
-        : pick(['#b17a48', '#a87243', '#b9834f'], p.i * 1.3 + u * 5),
+    // Dry in the sun, and dark where it stays damp. Wheels draw the ruts.
+    paint: (p) =>
+      ['#a9764a', '#a27047', '#9a6942', '#92623d'][
+        Math.floor(noise2(p.s / 26, 3.3) * 3.99)
+      ],
     kerb: (p) => (Math.abs(p.bank) > 0.05 ? stripes(p) : null),
     line: null,
     shoulder: (p, side) =>
@@ -72,7 +75,7 @@ function look(track: GpTrack): (p: GpSample) => Look {
     worn: 0.2,
   }
   const bed: Look = {
-    kind: KIND.rock,
+    kind: KIND.sand,
     paint: (p, u) => pick(SAND, p.i * 1.9 + Math.round(u * 6)),
     kerb: () => null,
     line: null,
@@ -128,8 +131,11 @@ export const falls: Theme = {
   spans: [{ s0: 416, s1: 520, v0: 420, v1: 506, body: 'timber' }],
   clearings: CLEARINGS,
   block(stage, b) {
-    if (b.look !== 'cedar') return false
-    median(stage, b, FOREST)
+    if (b.look !== 'cedar') {
+      stack(stage, b)
+      return true
+    }
+    isle(stage, b)
     return true
   },
   plant,
@@ -137,7 +143,7 @@ export const falls: Theme = {
   festive,
   fixtures,
   cast,
-  water: { foam, behind, front },
+  water: { foam, wide, behind, front, churn },
   sky,
   fx,
 }

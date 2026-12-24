@@ -1,12 +1,15 @@
 // Christmas in the valley: every string of lights that the town owns.
+import { riseOf } from '../../../../gp/rides/trough'
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
 import { ball, hang, hoop, lathe, pipe } from '../../shapes'
-import type { Site, Stage } from '../../stage'
-import { bunting, stringLights } from '../../town'
+import type { Stage } from '../../stage'
+import { stringLights } from '../../town'
 import { TOWER } from './models'
-import { FLUME, HALL, INK, ORANGE, RED, SLIDE, spot, WHITE } from './place'
-import { HOUSE, TOWER_AT, TREE_AT } from './plan'
+import { GAP, GROVE, INK, ORANGE, RED, RUN, SHED, TREES, WHITE } from './place'
+import { GLASS } from './squeezer'
+import { HOUSE_AT, lot, TOWER_AT } from './street'
+import { across, roadSite } from './sweep'
 
 const WARM = ['#ffd257', '#ffb03c']
 const MIXED = ['#ff4a3a', '#ffd257', '#46c86a', '#ff9a2e', '#4aa8ff']
@@ -251,10 +254,10 @@ function* town(stage: Stage) {
   // Lights along the eaves of every shop, and garlands from side to side.
   const eaves = (s0: number, s1: number, side: number) => {
     for (let s = s0; s < s1 - 1; s += 9) {
-      const p = stage.site(s, side * 15.6)
-      const q = stage.site(Math.min(s1, s + 9), side * 15.6)
-      const [near] = stage.plot.at(s)
-      const y = Math.max(p.p.y, q.p.y) + 8.5
+      const p = lot(stage, s % 1366, side * 15.4)
+      const q = lot(stage, Math.min(s1, s + 9) % 1366, side * 15.4)
+      const [near] = stage.plot.at(s % 1366)
+      const y = Math.max(p.y, q.y) + 8.5
       stringLights(near, [p.x, y, p.z], [q.x, y, q.z], {
         n: 11,
         sag: 0.55,
@@ -263,18 +266,19 @@ function* town(stage: Stage) {
       })
     }
   }
-  eaves(1266, 1288 + 50, -1)
-  eaves(1251, 1288 + 14, 1)
-  eaves(1288 + 40, 1288 + 50, 1)
-  eaves(78, 102, -1)
+  eaves(1338, 1366 + 23, -1)
+  eaves(1335, 1366 + 17, 1)
+  eaves(48, 98, -1)
+  eaves(90, 102, 1)
   for (const [s, big] of [
-    [1247, 1],
-    [1265, 0],
-    [26, 1],
-    [90, 1],
+    [1340, 1],
+    [1355, 0],
+    [60, 1],
+    [78, 0],
+    [98, 1],
   ]) {
-    const l = stage.site(s, -16)
-    const r = stage.site(s, 16)
+    const l = lot(stage, s, -16)
+    const r = lot(stage, s, 16)
     const y = l.p.y + 9
     stage.plot.at(s).forEach((b, level) => {
       const path = hang([l.x, y, l.z], [r.x, y, r.z], 1.6, level ? 6 : 14)
@@ -285,36 +289,24 @@ function* town(stage: Stage) {
           bulb(b, MIXED[(i + 2) % 5], x, py - 0.1, z - 0.3, 0.2)
         })
       b.place(l.p.x, y - 1.2, l.p.z, l.p.yaw)
-      if (big) star(b, 0, 0, 0, 1.9)
+      if (big) star(b, 0, 0, 0, 1.7)
       else wreath(b, 0, 0, 0, 1.3)
       b.home()
     })
-    stage.lamp(stage.onRoad(s), '#ffcf5a', 12, 1.1, 7)
-  }
-  for (let s = 1216, i = 0; s < 1288 + 112; s += 19, i++) {
-    if (s - 1288 > 50 && s - 1288 < 76) continue
-    const at = stage.site(s, i % 2 ? 12.2 : -12.2)
-    stage.close(at, (b) => wreath(b, 0, 4, 0.3, 0.6), 1.1)
+    stage.lamp(roadSite(stage, s), '#ffcf5a', 12, 1.1, 7)
   }
   stage.over(
-    1204,
+    1290,
     'MERRY CHRISTMAS, MOM & DAD',
     { back: '#b3261e', edge: '#ffd98a', ink: '#fffaf0', lit: true },
     8,
     17,
     2.1,
-    '#2f7a3f',
+    PINE,
   )
-  const arch = stage.sample(1204)
-  const [near] = stage.plot.at(1204)
-  near.place(arch.x, arch.y, arch.z, arch.yaw)
-  for (let i = 0; i < 17; i++)
-    bulb(near, MIXED[i % 5], -9.6 + i * 1.2, 9.6, 0.5, 0.2)
-  near.home()
-
   yield 'eaves'
   // The great orange tree is the town's Christmas tree.
-  const tree = spot(stage, ...TREE_AT)
+  const tree = lot(stage, 1318, -24)
   stage.stand(tree, (b, far) => {
     const many = far ? 26 : 90
     for (let i = 0; i < many; i++) {
@@ -331,29 +323,20 @@ function* town(stage: Stage) {
       )
     }
     star(b, -2, 26.4, 2, 3)
-    ;[
-      [4, 5, 1.6, RED, '#ffd257'],
-      [5.6, 3.4, 1.1, '#2f86c9', WHITE],
-      [2.4, 6.2, 1.2, '#46a35b', RED],
-      [-3.8, 5.4, 1.5, ORANGE, WHITE],
-      [-5.6, 4.4, 1, '#e77fa6', '#ffd257'],
-    ].forEach(([x, z, size, c, d]) =>
-      gift(
-        b,
-        x as number,
-        z as number,
-        size as number,
-        c as string,
-        d as string,
-      ),
-    )
+    ;(
+      [
+        [4, 5, 1.6, RED, '#ffd257'],
+        [5.6, 3.4, 1.1, '#2f86c9', WHITE],
+        [2.4, 6.2, 1.2, '#46a35b', RED],
+        [-3.8, 5.4, 1.5, ORANGE, WHITE],
+        [-5.6, 4.4, 1, '#e77fa6', '#ffd257'],
+      ] as const
+    ).forEach(([x, z, size, c, d]) => gift(b, x, z, size, c, d))
   })
   stage.lamp(tree, '#ffcf5a', 20, 1.6, 14)
-
   yield 'great tree'
   // Bill and Carolyn's house, outlined in light.
-  const house = spot(stage, ...HOUSE)
-  stage.stand(house, (b, far) => {
+  stage.stand(lot(stage, HOUSE_AT.s, HOUSE_AT.lat), (b, far) => {
     const line = (
       p: [number, number, number],
       q: [number, number, number],
@@ -385,25 +368,6 @@ function* town(stage: Stage) {
     gift(b, 3.4, 2.2, 0.7, RED, WHITE)
     gift(b, 4.4, 2.4, 0.5, '#2f86c9', '#ffd257')
   })
-  // A small orange tree of their own by the steps.
-  stage.stand(spot(stage, 14.6, 27.4, 270), (b, far) => {
-    b.kind = KIND.leaf
-    b.lump('#2b7734', 0, 1.5, 0, 1.1, 1.3, 1.1, 3, 1, '#4f9f3e')
-    b.kind = KIND.plain
-    for (let i = 0; i < (far ? 6 : 22); i++) {
-      const h = 1 - (2 * (i + 0.5)) / (far ? 6 : 22)
-      const w = Math.sqrt(1 - h * h) * 1.12
-      bulb(
-        b,
-        MIXED[i % 5],
-        Math.cos(i * 2.4) * w,
-        1.5 + h * 1.3,
-        Math.sin(i * 2.4) * w,
-        0.12,
-      )
-    }
-    star(b, 0, 3.2, 0, 0.7)
-  })
 }
 
 /** Yields between its parts, so that phones get their answers. */
@@ -411,10 +375,8 @@ export function* festive(stage: Stage) {
   const { track } = stage
   yield* town(stage)
   yield 'town lights'
-
   // The water tower becomes a tree of light.
-  const base = spot(stage, ...TOWER_AT)
-  stage.stand(base, (b, far) => {
+  stage.stand(lot(stage, TOWER_AT.s, TOWER_AT.lat), (b, far) => {
     const n = far ? 6 : 12
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2
@@ -431,145 +393,115 @@ export function* festive(stage: Stage) {
       )
     }
   })
-
   yield 'tower lights'
-  // The packing house wears lights along its front and its eaves.
-  const front = stage.onRoad(HALL.s0)
-  stage.stand(front, (b, far) => {
+  // The packing house wears lights along its front.
+  across(stage, SHED.s0, (b, far) => {
     const tops: [number, number][] = [
-      [-14.5, 14.8],
-      [-10.4, 14.8],
-      [-10.4, 17],
-      [-6.8, 17],
-      [-6.8, 22.1],
-      [6.8, 22.1],
-      [6.8, 17],
-      [10.4, 17],
-      [10.4, 14.8],
-      [14.5, 14.8],
+      [-15.4, 9],
+      [0, 15.8],
+      [15.4, 9],
     ]
-    for (let i = 0; i + 1 < tops.length; i++) {
+    for (let i = 0; i < 2; i++) {
       const [p, q] = [tops[i], tops[i + 1]]
-      const n = Math.max(
-        3,
-        Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / (far ? 2.4 : 0.9)),
-      )
-      stringLights(b, [p[0], p[1], 0.7], [q[0], q[1], 0.7], {
-        n,
+      stringLights(b, [p[0], p[1], 1], [q[0], q[1], 1], {
+        n: far ? 7 : 20,
         sag: 0.05,
-        size: 0.18,
-        colors: WARM,
+        size: 0.2,
+        colors: MIXED,
       })
     }
-    wreath(b, 0, 11.4, 0.9, 1.1)
+    for (const x of [-11.6, 11.6]) wreath(b, x, 5.4, 0.9, 1.2)
   })
-  stage.lamp(front, '#ffcf5a', 15, 1.4, 12)
-
+  // Garlands between the trusses inside.
+  for (let s = SHED.s0 + 8, i = 0; s < SHED.s1 - 16; s += 16, i++)
+    across(stage, s, (b, far) => {
+      stringLights(b, [-12.6, 8, 0], [12.6, 8, 0], {
+        n: far ? 7 : 22,
+        sag: 0.9,
+        size: 0.17,
+        colors: i % 2 ? WARM : MIXED,
+      })
+      if (!far) wreath(b, 0, 7.4, 0, 0.8)
+    })
   yield 'hall lights'
-  // Both sides of the flume, all the way down to the water.
-  for (let s = FLUME; s < SLIDE + 12; s += 3)
+  // Both rims of the flume, all the way down.
+  for (let s = RUN.s0 + 20, i = 0; s < RUN.s1 - 8; s += 3, i++) {
+    if (s > GAP.s0 && s < GAP.s1) continue
+    const p = track.samples[Math.round(s / 2)]
     for (const side of [-1, 1]) {
-      const p = track.samples[Math.round(s / 2)]
       const lat = side * (reach(p, side) + 0.3)
-      const c = Math.floor(s / 3) % 2 ? '#ffd257' : '#ff7a1e'
+      const up = riseOf(p, lat) + 0.4
       stage.plot.at(s).forEach((b, level) => {
-        if (level && Math.floor(s / 3) % 2) return
-        bulb(
-          b,
-          c,
-          p.x - p.nx * lat,
-          p.y + 1.85,
-          p.z - p.nz * lat,
-          level ? 0.3 : 0.2,
-        )
-      })
-    }
-
-  yield 'flume lights'
-  // Sixteen hooves and one red nose over the orchard.
-  const at = stage.onRoad(648, -15)
-  stage.stand({ ...at, y: at.p.y + 15 }, sleigh, 1.25, Math.PI + 0.12)
-
-  // The trees that divide the grove are dressed up too.
-  for (const bl of track.blocks) {
-    if (bl.look !== 'row') continue
-    for (let s = bl.s0 + 2.6; s < bl.s1 - 1; s += 5) {
-      const q = stage.onRoad(s, (bl.lat0 + bl.lat1) / 2)
-      stage.stand({ ...q, y: q.y + 0.6 }, (b, far) => {
-        const many = far ? 8 : 34
-        for (let i = 0; i < many; i++) {
-          const u = (i + 0.5) / many
-          const a = u * Math.PI * 7
-          const w =
-            2.5 * Math.sqrt(Math.max(0, 1 - ((u * 0.96 - 0.3) / 0.72) ** 2))
-          bulb(
-            b,
-            WARM[i % 2],
-            Math.cos(a) * w,
-            0.5 + u * 4.6,
-            Math.sin(a) * w,
-            0.13,
-          )
-        }
-        star(b, 0, 5.8, 0, 0.8)
-      })
-      stage.lamp(q, '#ffcf5a', 7, 0.8, 3)
-    }
-  }
-
-  yield 'grove lights'
-  // Garlands of light under the old trees on the hill.
-  for (const s of [312, 390, 452]) {
-    const p = stage.sample(s)
-    stage.plot.at(s).forEach((b, level) => {
-      b.place(p.x, p.y, p.z, p.yaw)
-      const n = level ? 9 : 27
-      for (let i = 0; i < n; i++) {
-        const x = (i / (n - 1) - 0.5) * 25
-        const y = 10.2 - (x / 12.5) ** 2 * 2.4 + Math.sin(i * 1.7) * 0.35
+        if (level && i % 2) return
         bulb(
           b,
           MIXED[i % 5],
-          x,
-          y,
-          2.6 + Math.sin(i) * 0.3,
-          level ? 0.32 : 0.22,
+          p.x - p.nx * lat,
+          p.y + up,
+          p.z - p.nz * lat,
+          level ? 0.32 : 0.2,
         )
-      }
-      b.home()
-    })
+      })
+    }
   }
-  yield 'garlands'
-  // Candy canes round the first corner and the olive bend, and flags of light.
+  yield 'flume lights'
+  // Lights round the glass, like sugar on its rim.
+  const glass = stage.site(GLASS.s, GLASS.lat)
+  stage.stand(glass, (b, far) => {
+    const n = far ? 10 : 30
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2
+      bulb(
+        b,
+        MIXED[i % 5],
+        Math.cos(a) * (GLASS.r + 0.3),
+        GLASS.tall,
+        Math.sin(a) * (GLASS.r + 0.3),
+        far ? 0.4 : 0.26,
+      )
+    }
+  })
+  // Sixteen hooves and one red nose over the orchard.
+  const at = roadSite(stage, 930, -22, 17)
+  stage.stand(at, sleigh, 1.25, Math.PI + 0.12)
+  // The trees of the grove are dressed up too, one row more than the next.
+  TREES.forEach(({ s, lat }, i) => {
+    if (i % 2) return
+    across(
+      stage,
+      s,
+      (b, far) => {
+        const many = far ? 7 : 26
+        for (let k = 0; k < many; k++) {
+          const u = (k + 0.5) / many
+          const a = u * Math.PI * 7
+          const w =
+            2.62 * Math.sqrt(Math.max(0, 1 - ((u * 0.96 - 0.3) / 0.72) ** 2))
+          bulb(
+            b,
+            i % 4 ? WARM[k % 2] : MIXED[k % 5],
+            Math.cos(a) * w,
+            1.7 + u * 4.4,
+            Math.sin(a) * w,
+            far ? 0.24 : 0.14,
+          )
+        }
+        star(b, 0, 6.7, 0, 0.7)
+      },
+      lat,
+    )
+    if (i % 4 === 0) stage.lamp(roadSite(stage, s, lat), '#ffcf5a', 7, 0.7, 3)
+  })
+  yield 'grove lights'
+  // Candy canes along the grove, and over the hay.
   const canes: [number, number][] = []
-  for (let s = 110; s < 158; s += 8) canes.push([s, -1])
-  for (let s = 1050; s < 1160; s += 11) canes.push([s, 1])
+  for (let s = GROVE.s0 + 40; s < GROVE.s1 - 20; s += 22)
+    canes.push([s, 1], [s + 11, -1])
+  for (let s = 1126; s < 1166; s += 10) canes.push([s, 1], [s, -1])
   for (const [s, side] of canes) {
     const p = track.samples[Math.round(s / 2)]
-    const q: Site = stage.site(s, side * (reach(p, side) + 1.2))
+    const q = stage.site(s, side * (reach(p, side) + 1.2))
     stage.stand(q, (b, far) => candy(b, far), 1.15, hash(s) - 0.5)
   }
   yield 'candy canes'
-  // Lanterns hang over the canal.
-  for (const s of [800, 824, 900]) {
-    const l = stage.site(s, -16)
-    const r = stage.site(s, 16)
-    const [b] = stage.plot.at(s)
-    stringLights(b, [l.x, 7, l.z], [r.x, 7, r.z], {
-      n: 16,
-      sag: 1.4,
-      size: 0.3,
-      colors: MIXED,
-    })
-    for (const p of [l, r])
-      b.tube('#2f6a8f', p.x, 0.8, p.z, 0.16, p.x, 7.2, p.z, 0.12, 5)
-  }
-  const [b] = stage.plot.at(948)
-  const p = stage.site(948, -13)
-  const q = stage.site(948, 13)
-  bunting(b, [p.x, p.p.y + 7, p.z], [q.x, q.p.y + 7, q.z], {
-    n: 16,
-    size: 0.8,
-    colors: [RED, WHITE, '#46a35b'],
-  })
 }

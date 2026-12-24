@@ -6,8 +6,8 @@
   inset: 0;
   grid-template-columns: 36fr 64fr;
   background:
-    repeating-linear-gradient(-58deg, transparent 0 23px, #a8c7fa08 23px 46px),
-    #0f2450;
+    repeating-linear-gradient(-58deg, transparent 0 23px, #f7dca208 23px 46px),
+    #3b2041;
   animation: picker-in 0.25s ease-out;
 }
 #driverPicker .picker-stage {
@@ -36,12 +36,10 @@
   bottom: calc(-5 * var(--unit));
   padding: 0.22em 0.5em 0.26em;
   border-radius: 1em;
-  font: 800 max(11px, calc(13 * var(--unit)))/1 var(--condensed);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #0d1a37;
+  font: 900 max(11px, calc(13 * var(--unit)))/1 var(--condensed);
+  color: #2b1930;
   background: var(--yellow);
-  box-shadow: 0 2px 0 #041026;
+  box-shadow: 0 2px 0 #1e0f22;
 }
 body.holiday #controller::after {
   content: '';
