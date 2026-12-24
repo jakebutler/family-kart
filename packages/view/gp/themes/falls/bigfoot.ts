@@ -698,7 +698,7 @@ export const runner = crowd(
     ...BODY,
     (root) => {
       const { f } = kitOf(root)
-      const load = limb(f.torso, 1.08, 2.14, 0, fir)
+      const load = limb(f.torso, -1.12, 2.14, 0, fir)
       root.userData.load = load
       limb(load, 0, 0, 0, trimmings)
     },
@@ -757,9 +757,9 @@ export function sprint(
   })
   arms.forEach(({ s, bones, hand, twig }) => {
     twig.visible = false
-    if (s > 0) {
+    if (s < 0) {
       // This one holds the tree.
-      bones[0].rotation.set(1.18, 0, 0.12)
+      bones[0].rotation.set(1.18, 0, -0.12)
       bones[1].rotation.set(1.55, 0, 0)
       hand.rotation.set(0.5, 0, 0)
       return
@@ -789,9 +789,9 @@ export function sprint(
   // The tree stays level, more or less, and its tip whips after each step.
   const whip = trails.tail.to(hop - 0.2 - m.air * 0.05, dt, 9)
   load.rotation.set(
-    // Up and to the side, so that his friends behind him see where he goes.
+    // Up and away from the middle of the road, where his friends are.
     lean - 0.2 - whip * 0.32,
-    back * 0.5 + 0.3 + 0.05 * wave(a),
+    back * 0.5 - 0.42 + 0.05 * wave(a),
     0.3 * wave(a * 0.5) * run,
   )
   load.position.y = 2.12 + hop * 0.08

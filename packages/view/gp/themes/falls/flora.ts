@@ -6,7 +6,16 @@ import { type Bag, hash, KIND, noise2 } from '../../mesh'
 import { flower, weed } from '../../plants'
 import { Grove, type Stage } from '../../stage'
 import type { Steps } from '../../steps'
-import { inField, isOpen, ledges, pathAt, POND, wooded, zoneOf } from './ground'
+import {
+  inField,
+  isOpen,
+  ledges,
+  pathAt,
+  POND,
+  turfAt,
+  wooded,
+  zoneOf,
+} from './ground'
 import { CLEARINGS } from './props'
 import { FALLS_ALL } from './cascade'
 import {
@@ -23,6 +32,12 @@ import {
   toadstools,
 } from './trees'
 
+/** Where turf comes down from a rock to the road. */
+const BANKS: [s0: number, s1: number, side: number][] = [
+  [506, 530, -1],
+  [330, 366, 1],
+  [172, 192, 1],
+]
 /** Metres between trees in the deep woods. */
 const GAP = 6.4
 
@@ -298,6 +313,27 @@ function* undergrowth(stage: Stage): Steps<void> {
     near.kind = KIND.plain
     near.phase = 0
   }
+  // Ferns, lupins and berries climb the banks at the end of a rock.
+  for (const [s0, s1, side] of BANKS)
+    for (let s = s0; s < s1; s += 0.62) {
+      seed += 1.37
+      if (hash(seed) > caps.plants) continue
+      const p = track.samples[Math.round(s / 2)]
+      const out = 1 + hash(seed * 3) ** 1.3 * 9
+      const y = turfAt(p, side, out, land)
+      if (y === null) continue
+      const lat = side * (reach(p, side) + out)
+      const o = { x: p.x - p.nx * lat, y: y - 0.06, z: p.z - p.nz * lat }
+      const dice = hash(seed * 7)
+      put(p.s, o, (b) => {
+        if (dice < 0.42) swordFern(b, 0.75 + dice, seed)
+        else if (dice < 0.6)
+          bush(b, 0.5 + dice * 0.6, seed, dice > 0.52 ? '#d8342c' : undefined)
+        else if (dice < 0.68) mossRock(b, dice, s)
+        else flower(b, seed)
+      })
+    }
+  yield 'banks'
   for (const [i, p] of track.samples.entries()) {
     if (i % 8 === 7) yield 'undergrowth'
     for (const side of [-1, 1]) {

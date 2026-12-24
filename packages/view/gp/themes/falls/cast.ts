@@ -34,7 +34,7 @@ const CAR = 8
 // ---- Fixed parts ----------------------------------------------------------
 
 /** Rails, vents, the squirrels' rope and the flume's trough. */
-export function fixtures({ track, plot }: Stage) {
+export function* fixtures({ track, plot }: Stage): Steps<void> {
   const rail = track.hazards.find((h) => h.kind === 'train')!
   const p = track.samples[rail.s / 2]
   plot.at(rail.s).forEach((b, level) => {
@@ -58,7 +58,9 @@ export function fixtures({ track, plot }: Stage) {
         b.box('#fff3dc', (l + r) / 2, 0.03, z, r - l - 1, 0.03, 0.4)
     b.home()
   })
+  yield 'rails'
   for (const h of track.hazards) {
+    yield 'fixtures'
     const q = track.samples[Math.round(h.s / 2) % track.samples.length]
     const l = -reach(q, -1)
     const r = reach(q, 1)
