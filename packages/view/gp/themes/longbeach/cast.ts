@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {
+  BAIL,
   BUMP,
   LANES,
   PIPE0,
@@ -144,6 +145,46 @@ const SURFERS: readonly (Look & { board: string; stripe2: string })[] = [
     shoes: '#d9a47c',
     board: '#ff8a2a',
     stripe2: '#fff4dc',
+  },
+]
+
+/** They had the promenade to themselves. */
+const STROLLERS: readonly Look[] = [
+  {
+    skin: '#f0c9a4',
+    hair: '#e9e4dc',
+    cut: 'bob',
+    hat: 'straw',
+    hatTone: '#f3dfa8',
+    top: '#ff9ec2',
+    pants: '#fbf7ee',
+    legs: 'bell',
+    shoes: '#e2413a',
+    mouth: 'oh',
+  },
+  {
+    skin: '#8d5a3c',
+    hair: '#22161a',
+    cut: 'short',
+    hat: 'sailor',
+    top: '#fbf7ee',
+    stripe: '#2f7fd6',
+    sleeves: 'long',
+    pants: '#20304f',
+    legs: 'bell',
+    shoes: '#22161a',
+    mouth: 'scream',
+  },
+  {
+    skin: '#d9a47c',
+    hair: '#7a3b22',
+    cut: 'tail',
+    top: '#2fc4bd',
+    stripe: '#fff4dc',
+    pants: '#ffb53a',
+    legs: 'shorts',
+    shoes: '#fbf7ee',
+    mouth: 'oh',
   },
 ]
 
@@ -720,6 +761,46 @@ function surfers(track: GpTrack, phone: boolean): Steps<Mover>[] {
   })
 }
 
+/** Passengers in the way, who leap for the rail when a kart comes. */
+function strollers(track: GpTrack, phone: boolean): Steps<Mover>[] {
+  return STROLLERS.map((look, i) => {
+    const home = BAIL + [44, 73, 96][i]
+    let fear = 0
+    return mover(
+      phone,
+      2,
+      clay(() => folk(null, [0, 0, 0], look).root),
+      (o, f) => {
+        const s = home + sin(f.t * 0.16 + i * 2) * 5
+        let near = 0
+        for (const k of karts.get(track) ?? [])
+          if (k.wrapS > s - 26 && k.wrapS < s + 3) near = 1
+        // Quickly out of the way, and back when all is quiet.
+        fear += (near - fear) * (1 - Math.exp(-f.dt * (near ? 9 : 1.1)))
+        const leap = sin(min(1, fear * 1.05) * Math.PI) * (near ? 1 : 0.15)
+        stand(o, onMag(track, s, 9.1 + fear * 2.9, leap * 1.1))
+        const walk = (1 - fear) * sin(f.t * 5 + i)
+        o.rotateY(
+          (cos(f.t * 0.16 + i * 2) > 0 ? 0 : Math.PI) * (1 - fear) - fear * 1.9,
+        )
+        crouch(o, leap * 0.7)
+        part(o, 'leg0').rotation.x += walk * 0.5
+        part(o, 'leg1').rotation.x -= walk * 0.5
+        part(o, 'chest').rotation.set(-fear * 0.12, 0, 0)
+        for (const [n, k] of [-1, 1].entries()) {
+          part(o, `arm${n}`).rotation.set(
+            -k * walk * 0.5,
+            0,
+            k * (0.1 + fear * (2.3 + sin(f.t * 16 + n) * 0.25)),
+          )
+          part(o, `fore${n}`).rotation.set(0.25, 0, k * fear * 0.3)
+        }
+      },
+      140,
+    )
+  })
+}
+
 /** P, I, K and E on the bridge, and the lamps in the floor of the table. */
 function lights(stage: Stage, phone: boolean): Steps<Mover>[] {
   const { track } = stage
@@ -907,6 +988,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     ...train(track, phone),
     ...yawn(track, phone),
     ...surfers(track, phone),
+    ...strollers(track, phone),
     ...companion(track, phone),
     mask(track),
     ...lights(stage, phone),
