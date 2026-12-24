@@ -769,8 +769,23 @@ export class GpWorld {
     if (key === this.hereKey) return
     this.hereKey = key
     this.here.like(this.mix)
-    for (const { p, u } of near)
-      this.here.toward(typeof p.air === 'function' ? p.air(lap) : p.air, u)
+    const { last, part } = this.mix
+    for (const { p, u } of near) {
+      if (typeof p.air !== 'function') {
+        this.here.toward(p.air, u)
+        continue
+      }
+      const air = p.air(lap)
+      if (part >= 1) {
+        this.here.toward(air, u)
+        continue
+      }
+      // A new lap changes a place as slowly as it does the sky, for those who
+      // are still far behind whoever began it.
+      const empty = !Object.keys(air).length
+      this.here.toward(p.air(last), empty ? u * (1 - part) : u)
+      this.here.toward(air, u * part)
+    }
     this.day.refresh()
     this.sky.refresh()
   }

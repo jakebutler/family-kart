@@ -4,7 +4,7 @@ import type { Theme } from '../../theme'
 import { SEGUNDO as S } from '../../../../gp/courses/segundo'
 import { clamp, ease } from '../../mesh'
 
-/** Marine haze that burns off, a long gold evening, then a night flight. */
+/** Marine haze that burns off, a violet dusk, then a night flight. */
 const laps: LapSky[] = [
   {
     ...SKIES.noon,
@@ -24,19 +24,22 @@ const laps: LapSky[] = [
   },
   {
     ...SKIES.sunset,
-    zenith: '#4a5fb0',
-    horizon: '#ffca7e',
-    fog: '#f6bd86',
-    near: 70,
-    far: 320,
-    sun: '#ffbe6a',
-    hemiSky: '#ffdfc4',
-    hemiGround: '#a4766a',
+    zenith: '#343c98',
+    horizon: '#ff9d86',
+    fog: '#bd8bb0',
+    near: 100,
+    far: 420,
+    cloud: '#f48fa2',
+    cover: 0.44,
+    sun: '#ff9560',
+    sunPower: 2.1,
+    hemiSky: '#b9aef4',
+    hemiGround: '#8f6a96',
+    hemiPower: 1.7,
     // Straight ahead as karts leave the runway, and low over the sea.
     at: [252, 13],
-    cloud: '#ffb48c',
-    cover: 0.44,
-    night: 0.25,
+    night: 0.62,
+    dust: 0.4,
   },
   {
     ...SKIES.night,
@@ -55,6 +58,23 @@ const laps: LapSky[] = [
     dust: 0.35,
   },
 ]
+
+/** The evening before that dusk. */
+const gold: Partial<LapSky> = {
+  zenith: '#4a5fb0',
+  horizon: '#ffca7e',
+  fog: '#f6bd86',
+  near: 70,
+  far: 320,
+  cloud: '#ffb48c',
+  sun: '#ffbe6a',
+  sunPower: 2.7,
+  hemiSky: '#ffdfc4',
+  hemiGround: '#a4766a',
+  hemiPower: 1.6,
+  night: 0.25,
+  dust: 1,
+}
 
 /** Space is black, the sun is white, and the Earth shines up from below. */
 const space = (lap: number): Partial<LapSky> => ({
@@ -113,7 +133,7 @@ const thick = (y: number) => 1 - ease(6, 19, Math.abs(y - DECK))
 const cloud = (lap: number): Partial<LapSky> => ({
   near: 26,
   far: 70,
-  fog: ['#dfeaf6', '#f6c6ac', '#4a5a9c'][clamp(lap, 1, 3) - 1],
+  fog: ['#dfeaf6', '#efb4b4', '#4a5a9c'][clamp(lap, 1, 3) - 1],
 })
 
 /**
@@ -166,6 +186,15 @@ const places: NonNullable<Theme['sky']['places']> = [
       hemiGround: '#c08a6a',
       lamps: 1,
     },
+  },
+  // The second lap leaves in a long gold evening. The sun has all but gone by
+  // the time it comes home. It turns to gold little by little after the start,
+  // so that the third lap can go from dusk to night there.
+  {
+    s0: 0,
+    s1: S.fall[0],
+    air: (lap) => (lap === 2 ? gold : {}),
+    share: (s: number) => (s < S.fall[0] ? ease(0, 150, s) : 0),
   },
   // The higher one flies, the farther one sees.
   {
@@ -401,7 +430,7 @@ const orbit = `
     if (deep_ < 96.0) {
       float shut = 1.0 - smoothstep(5.0, 30.0, deep_);
       vec3 lit0 = uCloud * (1.06 - 0.12 * uNight);
-      vec3 dim0 = mix(uCloud * 0.6, uHorizon, 0.3);
+      vec3 dim0 = mix(uCloud * 0.56, mix(uZenith, uHorizon, 0.45), 0.4);
       if (off_ * d.y < 0.0) {
         float way0 = min(3000.0, -off_ / d.y);
         vec2 q = uEye.xz + d.xz * way0;

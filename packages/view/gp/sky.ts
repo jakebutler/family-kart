@@ -136,6 +136,14 @@ export class SkyMix {
 
   constructor(readonly laps: readonly LapSky[]) {}
 
+  /** The lap that the sky comes from, and how far it has gone from there. */
+  get last() {
+    return this.from + 1
+  }
+  get part() {
+    return this.u * this.u * (3 - 2 * this.u)
+  }
+
   /** Returns true while the sky is still changing. */
   step(lap: number, dt: number, instant: boolean) {
     const to = Math.max(0, Math.min(this.laps.length - 1, lap - 1))

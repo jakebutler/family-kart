@@ -147,7 +147,8 @@ describe('Jetstream Junction GP', () => {
     expect(r.leads).toBeGreaterThan(2)
     expect(r.rescues).toBeLessThan(0.2)
     expect(r.quiet.seconds).toBeLessThan(5)
-  })
+    // Three more whole races, so it may take as long as those above.
+  }, 600_000)
 
   it('goes up to orbit, round the wheel and home', () => {
     const y = (s: number) => at(track, s, 0).y
