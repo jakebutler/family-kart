@@ -103,7 +103,7 @@ export const STAR = PARTY.map((color): MoteSpec => ({
 export const PAPER = PARTY.map((color): MoteSpec => ({
   kind: MOTE.chip,
   color,
-  size: 0.13,
+  size: 0.085,
   life: 1.1,
   fall: 7,
   drag: 1.6,
@@ -111,20 +111,21 @@ export const PAPER = PARTY.map((color): MoteSpec => ({
 export const STREAMER = PARTY.map((color): MoteSpec => ({
   ...PAPER[0],
   color,
-  size: 0.17,
+  size: 0.095,
   life: 3.4,
   fall: 1.7,
 }))
 export const FEATHER: MoteSpec = {
-  kind: MOTE.chip,
+  kind: MOTE.leaf,
   color: '#7a5136',
-  size: 0.16,
+  size: 0.13,
   life: 1.3,
   fall: 2,
   drag: 2.4,
 }
 export const CHIPS: MoteSpec = {
   ...PAPER[0],
+  kind: MOTE.clod,
   color: '#d59b5c',
   size: 0.1,
   life: 0.8,

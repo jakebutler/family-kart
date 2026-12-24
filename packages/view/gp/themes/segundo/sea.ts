@@ -28,7 +28,8 @@ function kelp(b: Bag, far: boolean, tall: number, seed: number) {
       const [px, py, pz] = [x + bend, h * u, z + bend * 0.6]
       const nl = b.vert(px - 0.1, py, pz, c, 0.6 + 0.5 * u)
       const nr = b.vert(px + 0.1, py, pz, c, 0.6 + 0.5 * u)
-      b.idx.push(l, r, nr, l, nr, nl, l, nr, r, l, nl, nr)
+      b.idx.push(l, r, nr, l, nr, nl)
+      b.idx.push(l, nr, r, l, nl, nr)
       ;[l, r] = [nl, nr]
       if (far) continue
       // A leaf to each side in turn, with its little balloon.

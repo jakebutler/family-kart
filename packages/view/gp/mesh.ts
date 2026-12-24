@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { inline, type Model, type Spot, spotOf, type Stamp } from './clones'
 import * as form from './forms'
-import { grainOf, GRAIN, type Raw, smoothed, UNIT } from './normals'
+import { grainOf, GRAIN, MEETS, type Raw, smoothed, UNIT } from './normals'
 import { soften } from './soften'
 import { rush, type Steps } from './steps'
 
@@ -187,14 +187,17 @@ export class Nums<A extends Float32Array | Uint32Array | Int16Array> {
     return this.list
   }
 
-  /** In threes. */
-  push(a: number, b: number, c: number, ...more: number[]) {
-    let i = this.room(3 + more.length)
+  /** Three or six. */
+  push(a: number, b: number, c: number, d?: number, e?: number, f?: number) {
+    const i = this.room(d === undefined ? 3 : 6)
     const { list } = this
-    list[i++] = a
-    list[i++] = b
-    list[i++] = c
-    for (const n of more) list[i++] = n
+    list[i] = a
+    list[i + 1] = b
+    list[i + 2] = c
+    if (d === undefined) return
+    list[i + 3] = d
+    list[i + 4] = e!
+    list[i + 5] = f!
   }
 }
 const reals = (n: number) => new Nums(new Float32Array(n))
@@ -219,6 +222,8 @@ const CREASE = 48
 const CRAG = 30
 /** Open ground hardly has any. No pen should ask for exactly this. */
 const ROLL = 75
+/** The road runs on where the next stretch begins, as rock does. */
+export const JOINED = 47
 
 /** What new bags start with. Models that move set it: see `withFine`. */
 export const pen = { fine: 0 }
@@ -651,12 +656,35 @@ export const grow: { bush: ((r: number) => Model) | null } = { bush: null }
 export const LANE_ACROSS = 256
 export const LANE_ALONG = 10
 
+// These run over millions of numbers, so each is a small function of its own.
+function bytes(from: Float32Array, to: Uint8Array, at: number) {
+  for (let i = 0; i < from.length; i++) {
+    const v = from[i]
+    to[at + i] = v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0
+  }
+}
+function shifted(from: Uint32Array, to: Uint32Array, at: number, by: number) {
+  for (let i = 0; i < from.length; i++) to[at + i] = from[i] + by
+}
+function paved(from: Float32Array, to: Int16Array, corner: number) {
+  for (let i = 0; i < from.length; i += 3) {
+    const k = (corner + from[i]) * 2
+    to[k] = Math.round(clamp(from[i + 1], -127, 127) * LANE_ACROSS)
+    to[k + 1] = Math.round(from[i + 2] * LANE_ALONG)
+  }
+}
+
 /** One mesh of all bags, with a normal at every corner. */
 export function* geometrySteps(
   bags: readonly Bag[],
   /** Adds the triangles of all middle versions after all others. */
   middle = false,
 ): Steps<T.BufferGeometry> {
+  return geometryFrom(yield* rawSteps(bags, middle))
+}
+
+/** The numbers of all bags in one, with a normal at every corner. */
+export function* rawSteps(bags: readonly Bag[], middle = false): Steps<Raw> {
   let verts = 0
   let count = 0
   for (const b of bags) {
@@ -672,6 +700,7 @@ export function* geometrySteps(
   const lane = bags.some((b) => b.lane.length)
     ? new Int16Array(verts * 2)
     : null
+  const parts: [number, number][][] = []
   let v = 0
   let at = 0
   let work = 0
@@ -679,37 +708,42 @@ export function* geometrySteps(
     pos.set(b.pos.all, v * 3)
     col.set(b.col.all, v * 3)
     nor.set(b.nor.all, v * 4)
-    const from = b.fx.raw
-    for (let i = 0; i < b.fx.length; i++)
-      fx[v * 4 + i] = Math.round(clamp(from[i], 0, 1) * 255)
-    const list = b.idx.raw
-    for (let i = 0; i < b.idx.length; i++) idx[at + i] = list[i] + v
-    const way = b.lane.raw
-    for (let i = 0; lane && i < b.lane.length; i += 3) {
-      const k = (v + way[i]) * 2
-      lane[k] = Math.round(clamp(way[i + 1], -127, 127) * LANE_ACROSS)
-      lane[k + 1] = Math.round(way[i + 2] * LANE_ALONG)
-    }
+    bytes(b.fx.all, fx, v * 4)
+    shifted(b.idx.all, idx, at, v)
+    if (lane) paved(b.lane.all, lane, v)
     v += b.pos.length / 3
+    parts.push([[at, at + b.idx.length]])
     at += b.idx.length
-    if ((work += b.idx.length) > 150_000) {
+    if ((work += b.idx.length) > 60_000) {
       work = 0
       yield 'merge'
     }
   }
   if (middle) {
     v = 0
-    for (const b of bags) {
-      const list = b.mid.raw
-      for (let i = 0; i < b.mid.length; i++) idx[at + i] = list[i] + v
+    for (const [i, b] of bags.entries()) {
+      shifted(b.mid.all, idx, at, v)
+      if (b.mid.length) parts[i].push([at, at + b.mid.length])
       at += b.mid.length
       v += b.pos.length / 3
+      if ((work += b.mid.length) > 200_000) {
+        work = 0
+        yield 'merge'
+      }
     }
   }
-  const all: Raw = yield* smoothed(
+  return yield* smoothed(
     { pos, col, fx, nor, lane, idx },
-    (v) => nor[v * 4 + 3] === ROLL,
+    (v) => {
+      const crease = nor[v * 4 + 3]
+      if (crease === ROLL) return MEETS.ground
+      return crease === CRAG || crease === JOINED ? MEETS.all : MEETS.near
+    },
+    parts,
   )
+}
+
+export function geometryFrom(all: Raw) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(all.pos, 3))
   g.setAttribute('color', new T.BufferAttribute(all.col, 3))

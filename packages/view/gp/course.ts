@@ -6,7 +6,17 @@ import { type Land, reach, rocky } from './land'
 import { lit } from './light'
 import { buildCables } from './cables'
 import { buildMags } from './mag'
-import { Bag, blendInk, ease, hash, hash2, ink, KIND } from './mesh'
+import {
+  Bag,
+  blendInk,
+  ease,
+  hash,
+  hash2,
+  ink,
+  JOINED,
+  KIND,
+  ROLLING,
+} from './mesh'
 import type { Stage } from './stage'
 import { RoadSurface } from './surface'
 import type { Steps } from './steps'
@@ -59,6 +69,8 @@ export function cell(
   put(a, a1, h1, B)
   put(b, b0, h0, C)
   put(b, b1, h1, D)
+  const own = bag.crease
+  if (!ROLLING.includes(bag.kind)) bag.crease ??= JOINED
   const c = ink(color)
   const e = ink(end)
   const s0 = laneCode(a.s, laid)
@@ -75,6 +87,7 @@ export function cell(
     corner(C, e, b0, s1),
     corner(D, e, b1, s1),
   )
+  bag.crease = own
 }
 
 const LANES = [-1, -0.62, -0.3, 0.3, 0.62, 1]
