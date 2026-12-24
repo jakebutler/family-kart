@@ -6,11 +6,9 @@ import type { Cue, SoundName } from './sound/play'
 // Which sound belongs to what happens in a Grand Prix. One table for events, one
 // for the things on the course. Nobody else needs to know about sounds.
 
-/** Events that the engine does not send yet. */
-type Upcoming = 'shrink' | 'grow'
 /** An event as the engine sends it. */
 export type Happening = {
-  kind: GpEventKind | Upcoming
+  kind: GpEventKind
   seat: number
   a: number
   b: number
@@ -43,6 +41,7 @@ type Ride = {
   pace?: string | number
   style?: string
   fly?: number
+  debris?: readonly { look: string }[]
 }
 type Rule = SoundName | ((e: Happening, s: Scene) => Hit | Hit[] | undefined)
 
@@ -66,7 +65,7 @@ const hard = (speed: number, most: number) =>
 /** Names of the kinds of rides, in the order of RIDE_KINDS. */
 const RIDES = ['mag', 'rail', 'gravity', 'trough', 'ball', 'cannon']
 
-export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
+export const gpSounds: Partial<Record<GpEventKind, Rule>> = {
   hop: (e, s) =>
     e.a > 6 && s.rode === 'rail'
       ? ['vault', { strength: hard(e.a, 12) }]
@@ -149,6 +148,12 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
     if (/loop|corkscrew/.test(look))
       return [['rideIn'], ['screams', { delay: 0.35, strength: 0.8 }]]
     return ['rideIn']
+  },
+  // Something that hangs in the way of a flight. Below nought is a near miss.
+  debris: (e, s) => {
+    if (e.b < 0) return ['stunt', { strength: 0.7 }]
+    const look = s.ride(e.a)?.debris?.[e.b]?.look ?? 'can'
+    return thing(look, 0.9)
   },
   exit: (e) => {
     const kind = RIDES[e.a]
@@ -329,6 +334,7 @@ const cries: [look: RegExp, name: SoundName][] = [
   [/astronaut|lost/, 'radioBeep'],
   [/mascot|skater|surfer|band/, 'laugh'],
   [/^train$/, 'toot'],
+  [/ghost/, 'boo'],
 ]
 function thing(look: string, strength: number): Hit {
   return [answers.find(([re]) => re.test(look))?.[1] ?? 'thud', { strength }]
@@ -342,7 +348,9 @@ function cry(look: string): Hit[] {
 export const starts: [look: RegExp, name: SoundName][] = [
   [/^train$/, 'trainHorn'],
   [/cable ?car/, 'cableBell'],
-  [/truck|lowrider|tractor|^car$|^bus$/, 'honk'],
+  [/truck|lowrider|hopper|tractor|^car$|^bus$/, 'honk'],
+  [/coaster/, 'screams'],
+  [/ghost/, 'boo'],
   [/plane|jet|heavy/, 'jetPass'],
   [/sneeze/, 'sneeze'],
   [/astronaut|lost/, 'radioBeep'],
@@ -358,7 +366,7 @@ export const starts: [look: RegExp, name: SoundName][] = [
   [/dog|otto/, 'bark'],
   [/orange|loose|pumpkin|bowling|daruma|ornament|tire/, 'thud'],
   [/baseball|popfly/, 'pitcher'],
-  [/koi|carp|seal|whale/, 'koi'],
+  [/koi|carp|seal|whale|dolphin/, 'koi'],
   [/spray|steam|geyser/, 'steam'],
   [/fan$|gust|tubeman/, 'gust'],
   [/keeper/, 'ooh'],
@@ -377,6 +385,7 @@ export const startOf = (look: string, course = '') =>
 /** What hums, snores or tramps for as long as somebody is near. */
 const hums: [look: RegExp, name: SoundName, every?: number][] = [
   [/snore/, 'snore'],
+  [/coaster/, 'coaster'],
   [/mower/, 'saw'],
   [/sprinkler|hose/, 'sprinkler'],
   [/ants/, 'antStep', 0.36],
