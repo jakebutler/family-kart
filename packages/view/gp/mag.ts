@@ -76,9 +76,13 @@ function plainMag(ride: GpMag): MagLook {
     return {
       kind: KIND.plain,
       cell: 1.6,
-      paint: ({ u, row, col }) => {
+      paint: ({ p, u, row, col }) => {
         if (Math.abs(u) < 0.05) return row % 4 < 2 ? '#ffd24a' : '#4f74c9'
-        // Bands that turn along the pipe show how fast it goes by.
+        // Bands that turn along the pipe show how fast it goes by. Where the
+        // road still curls up they would come out as stairs.
+        const round = (p.leftW + p.rightW) / (2 * Math.PI * ride.pipe!)
+        if (round < (1 - (ride.open ?? 0) / 360) * 0.97)
+          return Math.floor(row / 8) % 2 ? '#4a78d8' : '#5585e4'
         const turn = (row + Math.abs(col * 2 - 28)) % 16
         if (turn < 2) return '#8fd0ff'
         return Math.floor(row / 8) % 2 ? '#4a78d8' : '#5585e4'
