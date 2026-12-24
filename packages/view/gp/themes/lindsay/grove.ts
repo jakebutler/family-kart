@@ -20,7 +20,7 @@ import {
   TREES,
   WHITE,
 } from './place'
-import { across, roadSite, sweep } from './sweep'
+import { across, blotch, roadSite, sweep } from './sweep'
 import { duck, machine, olive, pump } from './works'
 
 /** Grass in the alleys: three greens that take turns. */
@@ -582,23 +582,14 @@ function trail(stage: Stage) {
   const JUICE = ['#f79a1f', '#ffae3a', '#f08a17', '#ffbd55']
   // The pool, with an edge like a splash.
   const pool = (s: number, lat: number, r: number, seed: number) =>
-    sweep(
+    blotch(
       stage,
-      s - r,
-      s + r,
-      (q) => {
-        const u = (q - s) / r
-        const w =
-          r *
-          Math.sqrt(Math.max(0, 1 - u * u)) *
-          (0.72 + 0.5 * hash(Math.floor((q - s) * 2.2) + seed))
-        return [-1, -0.8, 0.1, 0.84, 1].map(
-          (v) => [lat + v * w, 0.03 + seed * 0.0008] as const,
-        )
-      },
-      (q, k) =>
-        k === 0 || k === 3 ? '#e8851f' : pickOf(JUICE, q * 1.7 + k * 5 + seed),
-      { step: 0.6, long: 2, kind: KIND.gloss },
+      s,
+      lat,
+      r,
+      seed,
+      (edge, i) => (edge ? '#e8851f' : pickOf(JUICE, i)),
+      { kind: KIND.gloss, up: 0.03 + seed * 0.0008 },
     )
   pool(793, 0.6, 5.2, 1)
   pool(800, -3.4, 2.6, 2)
@@ -679,6 +670,9 @@ export function* country(stage: Stage) {
     const seed = x * 1.7 + z * 3.1
     const hit = land.nearest(x, z)
     if (hit.d < 5.5 || kept(x, z)) return false
+    // The hay kart stands in a clearing outside the last bend.
+    if (hit.side > 0 && hit.d < 27 && hit.p.s > 1116 && hit.p.s < 1158)
+      return false
     const y = land.height(x, z)
     if (y > 60) return false
     const model =

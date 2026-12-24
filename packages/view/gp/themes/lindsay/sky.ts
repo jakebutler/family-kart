@@ -120,13 +120,14 @@ const places: Place[] = [
             hemiPower: 1.95,
           }
         : {
-            fog: '#6a4a4a',
-            near: 60,
-            far: 300,
-            dust: 1.8,
+            fog: '#3c2c40',
+            near: 90,
+            far: 420,
+            dust: 1.2,
+            lamps: 0.6,
             hemiSky: '#ffd0a0',
             hemiGround: '#a06a4a',
-            hemiPower: 1.5,
+            hemiPower: 1.1,
           },
   },
   {

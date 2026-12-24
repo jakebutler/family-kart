@@ -2,7 +2,7 @@
 // over the railway. The little depot, its yard and the county road lie below.
 import type * as T from 'three'
 import { sampleAt } from '../../course'
-import { hash, ink, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball } from '../../shapes'
 import type { Site, Stage } from '../../stage'
 import { car } from '../../town'
@@ -23,7 +23,7 @@ import {
   WHITE,
   YOLK,
 } from './place'
-import { across, roadSite, sweep } from './sweep'
+import { across, blotch, roadSite, sweep } from './sweep'
 import { shed } from './works'
 
 const STRAW = ['#e6c35c', '#dcb64e', '#eccd6e', '#d4ab45'] as const
@@ -303,8 +303,247 @@ function tint(c: string) {
   return v
 }
 
+/** A round bale lying on its side, rolled up like a cake. Axle along x. */
+function roundBale(b: Bag, far: boolean, r: number, w: number, seed: number) {
+  const n = far ? 8 : 22
+  b.kind = KIND.straw
+  const turns = far ? 1 : 5
+  for (let i = 0; i < turns; i++) {
+    const [a, z] = [i / turns - 0.5, (i + 1) / turns - 0.5]
+    const fat = r * (1 + (hash(seed + i) - 0.5) * 0.05)
+    b.tube(pickOf(STRAW, seed + i * 3), a * w, 0, 0, fat, z * w, 0, 0, fat, n)
+  }
+  if (far) return
+  // Two strings, and the end of the roll on both faces.
+  b.kind = KIND.plain
+  for (const x of [-0.22, 0.22])
+    b.tube(
+      '#c8502f',
+      x * w - 0.04,
+      0,
+      0,
+      r * 1.035,
+      x * w + 0.04,
+      0,
+      0,
+      r * 1.035,
+      n,
+    )
+  b.kind = KIND.straw
+  for (const e of [-1, 1])
+    for (let k = 1; k < 5; k++) {
+      const q = (k / 5) * r
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + k
+        const m = q + (i / 12) * (r / 5)
+        b.box(
+          k % 2 ? '#c69a3a' : '#f0d684',
+          e * (w / 2 + 0.03),
+          Math.cos(a) * m,
+          Math.sin(a) * m,
+          0.07,
+          0.07,
+          (Math.PI * 2 * m) / 12 + 0.05,
+          { x: a },
+        )
+      }
+    }
+  b.kind = KIND.plain
+}
+
+/** The hay kart: twelve metres of bales on four rolls, with a straw driver. */
+function hayKart(stage: Stage) {
+  const at = stage.site(1141, 20.5)
+  const bale = (
+    b: Bag,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    turn = 0,
+  ) => {
+    b.kind = KIND.straw
+    b.box(pickOf(STRAW, x * 3 + y * 7 + z), x, y, z, w, h, d, { y: turn })
+    b.kind = KIND.plain
+    for (const e of [-0.27, 0.27])
+      if (w > d)
+        b.box('#c8502f', x + e * w, y, z, 0.07, h + 0.05, d + 0.05, { y: turn })
+      else
+        b.box('#c8502f', x, y, z + e * d, w + 0.05, h + 0.05, 0.07, { y: turn })
+  }
+  stage.stand(
+    { ...at, yaw: at.yaw - 0.15 },
+    (b, far) => {
+      // It looks along +z, at whoever comes round the bend.
+      for (const [x, z, r] of [
+        [-3.3, -2.9, 1.75],
+        [3.3, -2.9, 1.75],
+        [-3.1, 3.3, 1.4],
+        [3.1, 3.3, 1.4],
+      ])
+        moved(
+          b,
+          () => roundBale(b, far, r, 1.7, x + z),
+          (v) => v.set(v.x + x, v.y + r - 0.12, v.z + z),
+        )
+      // Floor, nose, sides and the seat.
+      for (let i = 0; i < 4; i++)
+        bale(b, 0, 1.25, -3.3 + i * 1.75, 4.2, 1.1, 1.66)
+      bale(b, 0, 1.4, 4, 3.4, 1.3, 1.6)
+      bale(b, 0, 1.2, 5.5, 5.8, 0.8, 1.2)
+      for (const e of [-1, 1]) {
+        bale(b, e * 1.75, 2.35, -0.4, 1, 1.1, 3.4)
+        bale(b, e * 1.1, 2.55, 2.5, 1.9, 1.2, 1.4, e * 0.2)
+      }
+      bale(b, 0, 2.6, -2.6, 2.8, 1.5, 1.2)
+      bale(b, 0, 4.1, -2.9, 2.6, 1.5, 1)
+      // Lamps are oranges. What else.
+      for (const e of [-1, 1]) {
+        b.glow = 0.55
+        ball(
+          b,
+          ORANGE,
+          e * 1.15,
+          2.45,
+          4.9,
+          0.52,
+          undefined,
+          far ? 7 : 16,
+          far ? 5 : 11,
+        )
+        b.glow = 0
+        if (!far) ball(b, GREEN, e * 1.15, 2.98, 4.86, 0.17, 0.08, 8, 5)
+      }
+      b.kind = KIND.wood
+      b.tube('#8a5a36', 0, 2.6, 2.1, 0.12, 0, 3.7, 1.35, 0.12, 7)
+      b.tube('#8a5a36', -2.2, 1.4, -4.1, 0.09, -2.2, 8, -4.3, 0.07, 6)
+      b.kind = KIND.rubber
+      b.tube('#2a2730', 0, 3.62, 1.42, 0.8, 0, 3.76, 1.3, 0.8, far ? 8 : 18)
+      b.kind = KIND.plain
+      // A flag with squares, as at any proper race.
+      for (let i = 0; i < 5; i++)
+        for (let k = 0; k < 3; k++)
+          b.box(
+            (i + k) % 2 ? INK : WHITE,
+            -1.85 + i * 0.62,
+            7.7 - k * 0.6,
+            -4.3 + Math.sin(i * 1.1) * 0.16,
+            0.63,
+            0.61,
+            0.06,
+          )
+      folk(b, far, {
+        y: 2.9,
+        z: -1.1,
+        seed: 4,
+        skin: '#e6c35c',
+        shirt: '#d8452f',
+        hat: YOLK,
+        pose: 'cheer',
+        size: 1.9,
+        sit: true,
+      })
+    },
+    1.5,
+  )
+}
+
+/** Between the grove and the canvas: a hayfield, and all that lies about. */
+function* hayfield(stage: Stage) {
+  hayKart(stage)
+  yield 'hay kart'
+  // Straw on the road, thicker and thicker.
+  for (let i = 0; i < 90; i++) {
+    const u = Math.sqrt(hash(i * 3.7))
+    const s = 1102 + u * 62
+    const w = sampleAt(stage.track, s).leftW - 0.8
+    blotch(
+      stage,
+      s,
+      (hash(i * 9.1) - 0.5) * 2 * w,
+      0.7 + hash(i * 5.9) * 2.6 * u,
+      i,
+      (_, k) => pickOf(STRAW, k),
+      { kind: KIND.straw, wide: 0.24, up: 0.028 + i * 0.0003, near: i % 3 > 0 },
+    )
+  }
+  yield 'straw'
+  // Round bales with faces wait along the inside for their turn to roll.
+  for (const [s, off, r, k] of [
+    [1108, 3.4, 1.3, 1],
+    [1116, 3, 1.6, 2],
+    [1123, 3.6, 1.2, 3],
+    [1131, 3.1, 1.7, 4],
+    [1139, 3.3, 1.35, 5],
+  ]) {
+    const p = sampleAt(stage.track, s)
+    const at = stage.site(s, -p.leftW - off)
+    stage.stand({ ...at, yaw: at.yaw + 0.5 }, (b, far) => {
+      moved(
+        b,
+        () => {
+          roundBale(b, far, r, 1.6, k)
+          if (far) return
+          for (const e of [-1, 1]) {
+            ball(
+              b,
+              WHITE,
+              0.85,
+              r * 0.3,
+              e * r * 0.36,
+              r * 0.25,
+              undefined,
+              12,
+              8,
+            )
+            ball(
+              b,
+              INK,
+              0.85 + r * 0.18,
+              r * 0.3,
+              e * r * 0.33,
+              r * 0.13,
+              undefined,
+              10,
+              6,
+            )
+          }
+          for (let i = 0; i < 7; i++) {
+            const a = (i / 6 - 0.5) * 1.9
+            b.box(
+              '#7a3a22',
+              0.92,
+              -Math.cos(a) * r * 0.45 + r * 0.06,
+              Math.sin(a) * r * 0.45,
+              0.1,
+              0.1,
+              r * 0.18,
+              { x: -a },
+            )
+          }
+        },
+        // Faces look along x: turn them to the race.
+        (v) => v.set(-v.z, v.y + r - 0.08, v.x),
+      )
+      if (k % 2)
+        folk(b, far, {
+          x: 0.1,
+          y: r * 2 - 0.1,
+          z: -0.2,
+          seed: k * 7,
+          size: 0.7,
+          pose: 'cheer',
+          hop: 0.3,
+        })
+    })
+  }
+}
+
 export function* hayBounce(stage: Stage) {
   yield* stacks(stage)
+  yield* hayfield(stage)
   frames(stage)
   lips(stage)
   railroad(stage)

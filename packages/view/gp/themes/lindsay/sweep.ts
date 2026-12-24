@@ -2,7 +2,7 @@
 import type { GpSample } from '../../../../gp/types'
 import { riseOf } from '../../../../gp/rides/trough'
 import { sampleAt } from '../../course'
-import { type Bag, ink, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import type { Site, Stage } from '../../stage'
 
 /** Metres right of the middle, and metres above the road's plane there. */
@@ -124,4 +124,33 @@ export function roadSite(stage: Stage, s: number, lat = 0, up = 0): Site {
     s: p.s,
     p,
   }
+}
+
+/** A flat patch on the road with a ragged edge: juice, straw or mud. */
+export function blotch(
+  stage: Stage,
+  s: number,
+  lat: number,
+  r: number,
+  seed: number,
+  tone: (k: number, i: number) => string,
+  o: Path & { wide?: number; up?: number } = {},
+) {
+  const { wide = 1, up = 0.03 } = o
+  sweep(
+    stage,
+    s - r,
+    s + r,
+    (q) => {
+      const u = (q - s) / r
+      const w =
+        r *
+        wide *
+        Math.sqrt(Math.max(0, 1 - u * u)) *
+        (0.72 + 0.5 * hash(Math.floor((q - s) * 2.2) + seed))
+      return [-1, -0.8, 0.1, 0.84, 1].map((v) => [lat + v * w, up] as const)
+    },
+    (q, k) => tone(k === 0 || k === 3 ? 1 : 0, q * 1.7 + k * 5 + seed),
+    { step: 0.6, long: 2, ...o },
+  )
 }
