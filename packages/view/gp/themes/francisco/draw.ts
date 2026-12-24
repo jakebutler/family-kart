@@ -69,23 +69,21 @@ export function lantern(
   b.glow = 0
 }
 
-/** Where the great tower stands: the middle of its spiral road. */
+/** Where the great tower stands: the middle of one whole turn of its road. */
 export function tower(stage: Stage) {
-  const [s0, s1] = JAPANTOWN.spiral
   let x = 0
   let z = 0
   let n = 0
-  // Whole turns only, so that no side weighs more.
-  for (let s = s0 + 100; s < s1; s += 2) {
+  for (let s = TURN0; s < TURN0 + TURN; s += 2, n++) {
     const p = stage.sample(s)
-    const r = 33.2
-    // The road curves to the left, so its middle lies on that side.
-    x += p.x + (p.nx / Math.hypot(p.nx, p.nz)) * r
-    z += p.z + (p.nz / Math.hypot(p.nx, p.nz)) * r
-    n++
+    x += p.x
+    z += p.z
   }
   return { x: x / n, z: z / n }
 }
+/** Metres of road in one turn of the tower, and where a whole one begins. */
+export const TURN = 224
+const TURN0 = JAPANTOWN.spiral[0] + 72
 
 /** One of a list, always the same for one number. */
 export const one = <T>(list: readonly T[], n: number): T =>

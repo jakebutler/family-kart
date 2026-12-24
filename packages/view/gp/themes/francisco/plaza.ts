@@ -1,3 +1,4 @@
+import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
 import { ball, lathe, pipe, plate } from '../../shapes'
@@ -23,6 +24,7 @@ import {
   RED,
 } from './palette'
 
+const LAP = JAPANTOWN.lap
 /** Stations of the drum stages, and the side that each is on. */
 export const TAIKO: readonly (readonly [s: number, lat: number])[] = [
   [24, -17.5],
@@ -333,9 +335,9 @@ export function plantPlaza(stage: Stage) {
       cherry(b, far, tall, seed)
     })
   }
-  for (const s of [8, 62, 76]) tree(s, -16.5, 8.4)
-  for (const s of [14, 36, 58, 82]) tree(s, -27, 9.4)
-  for (const s of [12, 52, 76]) tree(s, 15.6, 7.6)
+  for (const s of [8, 60, 70]) tree(s, -16.5, 8.4)
+  for (const s of [14, 36, 56, 72]) tree(s, -27, 9.4)
+  for (const s of [12, 52, 70]) tree(s, 15.6, 7.6)
   void k
 }
 
@@ -391,7 +393,7 @@ export function plaza(stage: Stage) {
   crowd(stage, 62, -14, 9)
   crowd(stage, 10, 14.4, 7)
   crowd(stage, 68, 14.4, 8)
-  crowd(stage, 1330, 14, 7)
+  crowd(stage, LAP - 14, 14, 7)
 
   // The east side: karaoke, the theatre and shops.
   const y = p0.y + 0.15
@@ -430,7 +432,7 @@ export function plaza(stage: Stage) {
   stage.letter(show, 'NOW SHOWING: MOCHI DICK', 4.95, 10.2, 15, 1.5, NEON.gold)
   stage.letter(show, '大劇場', 9.4, 7.8, 5, 1.7, KANJI.gold)
   stage.lamp({ ...show, x: show.x - 9 }, '#ffb347', 20, 1.6, 4)
-  for (const [i, s] of [74, 83].entries()) {
+  for (const [i, s] of [68, 77].entries()) {
     const at = stage.site(s, 28.5, y)
     stage.stand(at, (b, far) => shop(b, far, i + 3))
     stage.lamp({ ...at, x: at.x - 5 }, '#ffc27a', 12, 1, 3)

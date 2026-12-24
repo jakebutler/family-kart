@@ -1,4 +1,3 @@
-import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
 import { ball, hang, hoop, lathe, pipe, plate } from '../../shapes'
@@ -12,11 +11,8 @@ import { kawara, noren } from './houses'
 import { JAPANESE, KANJI, NEON } from './letters'
 import { CREAM, DEEP, DUSK, GOLD, INK, LANTERN, PAPER, RED } from './palette'
 
-const {
-  bowl: [BOWL0, BOWL1],
-} = JAPANTOWN
 /** The big stage outside the last bend. */
-export const STAGE = { s: 1290, lat: 25 }
+export const STAGE = { s: 1306, lat: -25 }
 
 /** A ramen shop with a steaming bowl over its door and two hearts for sale. */
 function ramenShop(b: Bag, far: boolean) {
@@ -255,12 +251,13 @@ function bigStage(stage: Stage) {
 
 export function plantMarket(stage: Stage) {
   for (const [s, lat, tall] of [
-    [1268, -22, 8],
-    [1310, -17, 8],
-    [1324, -27, 9],
-    [1336, -17, 8.4],
-    [1308, 17, 8],
-    [1336, 25, 9],
+    [1284, -20, 8],
+    [1330, -24, 9],
+    [1340, -17, 8],
+    [1292, 17, 8],
+    [1306, 22, 9],
+    [1352, 17, 8.4],
+    [1384, -18, 8],
   ]) {
     const at = stage.site(s, lat, stage.sample(s).y)
     stage.land.cast(at.x, at.z, 3.2, 4, 0.3)
@@ -269,17 +266,6 @@ export function plantMarket(stage: Stage) {
 }
 
 export function market(stage: Stage) {
-  // Lanterns on tall posts lead up out of the water and over the bridge.
-  for (const s of [1215, 1224, 1233])
-    for (const side of [-1, 1]) {
-      const at = stage.onRoad(s, side * (reach(stage.sample(s), side) + 0.7))
-      stage.stand(at, (b, far) => {
-        b.tube(DEEP, 0, -1, 0, 0.22, 0, 4.6, 0, 0.16, far ? 4 : 6)
-        b.box(DEEP, -side * 0.7, 4.3, 0, 1.9, 0.18, 0.18)
-        lantern(b, far, -side * 1.3, 4.2, 0, 0.62, LANTERN[side < 0 ? 0 : 1])
-      })
-      if (side > 0 === (s === 1224)) stage.lamp(at, '#ff9a55', 14, 1.5, 3.5)
-    }
   // Stalls on both sides, with cloth of every colour.
   let n = 0
   const line = (s0: number, s1: number, side: number, step: number) => {
@@ -309,21 +295,20 @@ export function market(stage: Stage) {
       stage.close({ ...spot, y }, (b) => person(b, 0, 0, 0, seed), 1, 0)
     }
   }
-  line(1229, 1238, -1, 6)
-  line(1229, 1238, 1, 6)
-  line(1262, 1276, -1, 6)
-  line(1262, 1276, 1, 6)
-  line(1306, 1336, -1, 6)
-  line(1304, 1311, 1, 6)
-  // Dinner for two, behind the bowl.
-  const q = stage.sample(1250)
-  const shop = stage.site(1250, -(reach(q, -1) + 7), q.y)
+  line(1282, 1296, -1, 6)
+  line(1280, 1300, 1, 6)
+  line(1320, 1346, -1, 6)
+  line(1306, 1330, 1, 6)
+  line(1366, 1384, 1, 6)
+  // Dinner for two, where the bridge comes ashore.
+  const q = stage.sample(1274)
+  const shop = stage.site(1274, -(reach(q, -1) + 9), q.y)
   stage.stand(shop, ramenShop)
   stage.letter(shop, 'RAMEN-TIC DINNERS FOR TWO', 5.5, 4.4, 13, 1.9, NEON.red)
   stage.lamp(shop, '#ff7a5a', 17, 1.6, 6)
   // Jake's garage, home straight.
-  const g = stage.sample(1322)
-  const fix = stage.site(1322, reach(g, 1) + 11, g.y)
+  const g = stage.sample(1346)
+  const fix = stage.site(1346, reach(g, 1) + 11, g.y)
   stage.stand(fix, garage)
   stage.letter(fix, "JAKE'S GARAGE", 9.2, 4.9, 13, 2.2, NEON.gold)
   stage.letter(fix, 'WE FIX WHAT JAKE BROKE', 6.6, 4.9, 12, 1.4, 'warn')
@@ -349,31 +334,10 @@ export function market(stage: Stage) {
     5,
   )
   bigStage(stage)
-  lanternWall(stage, 1268)
-  // Two chopsticks longer than a bus stand in the bowl.
-  const mid = stage.onRoad((BOWL0 + BOWL1) / 2)
-  stage.stand(mid, (b, far) => {
-    b.kind = KIND.gloss
-    for (const x of [-0.6, 0.9]) {
-      b.tube(RED, x - 1.6, 2, -1, 0.22, x + 1.8, 12.4, 2, 0.34, far ? 4 : 7)
-      b.tube(
-        GOLD,
-        x + 1.15,
-        10.4,
-        1.42,
-        0.36,
-        x + 1.5,
-        11.4,
-        1.7,
-        0.36,
-        far ? 4 : 7,
-      )
-    }
-    b.kind = KIND.plain
-  })
-  // A paper crane as large as a car watches the exit of the water.
-  const c = stage.sample(1238)
-  const crane = stage.site(1240, reach(c, 1) + 8, c.y + 2.4)
+  lanternWall(stage, 1284)
+  // A paper crane as large as a car watches the end of the bridge.
+  const c = stage.sample(1272)
+  const crane = stage.site(1272, reach(c, 1) + 8, c.y + 2.4)
   stage.stand(crane, (b, far) => {
     b.box(INK, 0, -1.3, 0, 3.4, 2.8, 3.4)
     b.box(GOLD, 0, 0.1, 0, 3.6, 0.2, 3.6)
@@ -381,7 +345,7 @@ export function market(stage: Stage) {
   })
   stage.lamp(crane, '#ffd9e6', 12, 1.2, 4)
   // Strings of lanterns down the home straight.
-  for (const s of [1306, 1316, 1326, 28, 56]) {
+  for (const s of [1296, 1312, 1328, 1344, 1360, 1376, 28, 50]) {
     const o = stage.onRoad(s)
     const [l, r] = [reach(o.p, -1) + 1.6, reach(o.p, 1) + 1.6]
     stage.stand(o, (b, far) => {
@@ -396,7 +360,7 @@ export function market(stage: Stage) {
     })
     stage.lamp(o, '#ff9a55', 13, 1, 7)
   }
-  crowd(stage, 1278, 15, 7)
-  crowd(stage, 1300, 16, 6)
+  crowd(stage, 1300, -13, 7)
+  crowd(stage, 1312, -13, 7)
   void ball
 }

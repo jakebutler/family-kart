@@ -19,7 +19,7 @@ import {
 
 /** One world of the climb. Each has its own wood, paper, light and event. */
 export type Storey = {
-  key: 'drums' | 'doors' | 'sumo' | 'cats' | 'tea' | 'sky'
+  key: 'drums' | 'doors' | 'sumo' | 'cats' | 'tea'
   /** Last station. */
   s1: number
   floor: readonly string[]
@@ -45,7 +45,7 @@ export type Storey = {
 export const STOREYS: readonly Storey[] = [
   {
     key: 'drums',
-    s1: 578,
+    s1: 538,
     floor: ['#e39a5c', '#d98f52', '#eca66a'],
     edge: '#c2532f',
     wall: CREAM,
@@ -61,7 +61,7 @@ export const STOREYS: readonly Storey[] = [
   },
   {
     key: 'doors',
-    s1: 650,
+    s1: 598,
     floor: ['#f0cd98', '#e8c38c', '#f6d8a8'],
     edge: '#3f8f86',
     wall: PAPER,
@@ -76,7 +76,7 @@ export const STOREYS: readonly Storey[] = [
   },
   {
     key: 'sumo',
-    s1: 722,
+    s1: 658,
     floor: ['#ecc28a', '#e3b67c', '#f3cd98'],
     glow: 0.17,
     edge: '#6d3b8b',
@@ -92,7 +92,7 @@ export const STOREYS: readonly Storey[] = [
   },
   {
     key: 'cats',
-    s1: 794,
+    s1: 718,
     floor: ['#e0573b', '#d44d33', '#ea654a'],
     edge: '#f0b83a',
     wall: '#d63f28',
@@ -108,7 +108,7 @@ export const STOREYS: readonly Storey[] = [
   },
   {
     key: 'tea',
-    s1: 858,
+    s1: 99999,
     floor: ['#b9c67c', '#aebc70', '#c4d08a'],
     edge: '#33533c',
     wall: '#f4ecd0',
@@ -122,57 +122,33 @@ export const STOREYS: readonly Storey[] = [
     lanterns: ['#c8f08a', '#fff6d0'],
     light: '#c4ff8a',
   },
-  {
-    key: 'sky',
-    s1: 99999,
-    floor: ['#74a2f2', '#6896ea', '#82aef8'],
-    glow: 0.16,
-    edge: '#ff8fb4',
-    wall: '#2f4f9a',
-    band: '#ff8fb4',
-    crest: PAPER,
-    wood: '#1f3270',
-    back: '#5f97e6',
-    panel: '#79aef0',
-    mat: '#4a6cb6',
-    rafters: [DEEP, '#c4553b'],
-    lanterns: ['#ff9fc8', '#8fe4ff'],
-    light: '#ff9ad8',
-  },
 ]
 export const storeyAt = (s: number) => STOREYS.find((f) => s < f.s1)!
 
-/** Stations where paper doors open across the road. */
-export const DOORS = [594, 610, 626] as const
+/**
+ * The rooms of the gallery, one on each storey. Between them the road runs
+ * over an open balcony.
+ */
+export const ROOMS = [
+  [482, 536],
+  [546, 596],
+  [606, 656],
+  [666, 716],
+  [726, 774],
+] as const
+export const roomAt = (s: number) =>
+  ROOMS.find(([a, b]) => s >= a && s <= b) ?? null
+
+/** Stations of the frames for sliding doors. */
+export const DOORS = [548, 572, 594] as const
 /** Stations of the red gates before the cats. */
-export const GATES = [738, 747, 756, 765, 774, 783] as const
-/** How far each pair stands open, 0 to 1. The effects know where the karts are. */
-export const opened = DOORS.map(() => 0)
+export const GATES = [670, 680, 690, 700, 710] as const
 /** Height of the niches in the wall, and how deep they are. */
 export const NICHE = { high: 5.4, deep: 3.4 }
-/** The ring of the wrestling hall. */
-export const RING = { s: 684, half: 14, deep: 9.4, lat: -16.2 }
+/** Middle of the wrestling ring, right on the road. */
+export const RING = 631
 /** Middle of the shelves in the shrine of cats: metres from the niche floor. */
 export const SHELVES = [0.8, 2.3, 3.75] as const
-
-/** Is the wall open here to the wrestling hall? */
-export const atRing = (s: number) => Math.abs(s - RING.s) < RING.half
-
-const cloud = (
-  b: Bag,
-  x: number,
-  y: number,
-  z: number,
-  k: number,
-  c = GOLD,
-) => {
-  for (const [dx, dy, w] of [
-    [0, 0, 2.2],
-    [-0.5, 0.3, 1.2],
-    [0.55, 0.3, 1],
-  ])
-    b.box(c, x + dx * k, y + dy * k, z, w * k, 0.26 * k, 0.05)
-}
 
 /** A cat no bigger than a kart's wheel. Its raised paw belongs to the cast. */
 export function tinyCat(
@@ -405,50 +381,6 @@ function fill(b: Bag, far: boolean, n: number, f: Storey) {
       ])
         b.lump('#3f8a4f', x, y, -1.7, r, r * 0.4, r * 0.8, n + y, 0, '#62ad5e')
     }
-  } else if (f.key === 'sky') {
-    // A painted sky, and a row of paper windmills before it.
-    b.glow = 0.3
-    if (n % 2)
-      ball(
-        b,
-        '#ffd24a',
-        1.2,
-        3.4,
-        -deep + 0.05,
-        1.3,
-        1.3,
-        far ? 6 : 14,
-        far ? 3 : 6,
-      )
-    b.glow = 0.14
-    for (const [x, y, k] of [
-      [-1.6, 1.3, 1.1],
-      [1.5, 2.2, 1.3],
-      [-1, 4.2, 1.1],
-    ])
-      cloud(b, x, y, -deep + 0.2, k, n % 2 ? PAPER : '#ffd0e2')
-    b.glow = 0
-    for (const [i, x] of [-2.1, -0.7, 0.8, 2.2].entries()) {
-      const y = 2.1 + (i % 2) * 0.9
-      b.box(PAPER, x, y / 2, -1.1, 0.09, y, 0.09)
-      for (let k = 0; k < (far ? 2 : 4); k++) {
-        const a = (k * Math.PI) / 2 + i * 0.5
-        const c = ['#ff4f7a', '#ffcf4a', '#36b5e8', '#7dcf5a'][(i + k) % 4]
-        const [cos, sin] = [Math.cos(a), Math.sin(a)]
-        plate(
-          b,
-          c,
-          [
-            [x, y],
-            [x + cos * 0.95, y + sin * 0.95],
-            [x + cos * 0.62 - sin * 0.6, y + sin * 0.62 + cos * 0.6],
-          ],
-          -0.96,
-          -0.9,
-        )
-      }
-      ball(b, GOLD, x, y, -0.86, 0.14, 0.14, 6, 4)
-    }
   } else {
     // Gold folding screens, and rice bales for the winner.
     for (let i = 0; i < 4; i++) {
@@ -479,62 +411,85 @@ function fill(b: Bag, far: boolean, n: number, f: Storey) {
   }
 }
 
-/** The wrestling ring under its hanging roof, in a hall deep in the tower. */
+/** The wrestling ring, painted round the road, under a roof that hangs. */
 function ring(b: Bag, far: boolean) {
-  b.kind = KIND.sand
-  b.box('#d9b27a', 0, 0.45, 0, 9.4, 0.9, 7.6)
-  b.kind = KIND.wood
-  const n = far ? 10 : 22
+  b.kind = KIND.straw
+  const n = far ? 14 : 40
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * Math.PI * 2
     b.box(
-      '#f0dca0',
-      Math.cos(a) * 3.3,
-      0.96,
-      Math.sin(a) * 3.3,
-      1.05 * (22 / n),
-      0.24,
-      0.34,
-      {
-        y: -a + Math.PI / 2,
-      },
+      '#e8d08a',
+      Math.cos(a) * 6.2,
+      0.05,
+      Math.sin(a) * 6.2,
+      (6.2 * 6.4) / n,
+      0.1,
+      0.5,
+      { y: -a + Math.PI / 2 },
     )
   }
   b.kind = KIND.plain
+  for (const z of [-0.9, 0.9]) b.box(PAPER, 0, 0.04, z, 2.2, 0.06, 0.26)
   // Its roof hangs from the ceiling, a coloured tassel at each corner.
+  b.kind = KIND.fabric
   lathe(
     b,
     (j) => (j === 0 ? GOLD : '#5f3a94'),
     0,
-    7,
+    7.6,
     0,
     [
-      [6, 0],
-      [6, 0.4],
-      [3.6, 1.1],
-      [0.5, 2.6],
+      [6.4, 0],
+      [6.4, 0.5],
+      [6.2, 0.6],
+      [0.5, 1.7],
     ],
     4,
     Math.PI / 4,
   )
-  b.box(GOLD, 0, 9.6, 0, 5, 0.3, 0.5)
   for (const [x, z, c] of [
     [-1, -1, '#5fc56a'],
     [1, -1, '#ff5b3a'],
     [1, 1, '#ffffff'],
     [-1, 1, '#33304a'],
   ] as const) {
-    b.tube(c, x * 4, 7, z * 4, 0.24, x * 4, 5.5, z * 4, 0.34, 6)
-    b.cone(c, x * 4, 4.9, z * 4, 0.42, 0.8, 6)
+    b.sway = 0.1
+    b.tube(
+      c,
+      x * 4.3,
+      7.6,
+      z * 4.3,
+      0.2,
+      x * 4.3,
+      6.2,
+      z * 4.3,
+      0.34,
+      far ? 5 : 12,
+    )
+    b.cone(c, x * 4.3, 5.6, z * 4.3, 0.42, 0.8, far ? 5 : 12)
+    b.sway = 0
   }
-  // Cats on cushions watch every move.
-  if (far) return
-  for (let i = 0; i < 9; i++) {
-    const x = -5.6 + i * 1.4
-    b.box(i % 2 ? '#e2472d' : '#5f3a94', x, 0.24, -5, 1.1, 0.3, 1)
-    b.cheer = 0.12
-    b.phase = hash(i)
-    tinyCat(b, false, x, 0.4, -5, 0.5, i % 3 ? '#fffaf2' : '#ffb76a')
+  b.kind = KIND.plain
+}
+
+/** Cats on cushions along the rail watch every move. +z is the road. */
+function audience(b: Bag, far: boolean, n: number) {
+  for (let i = 0; i < 5; i++) {
+    const x = -2.8 + i * 1.4
+    b.kind = KIND.fabric
+    b.box(i % 2 ? '#e2472d' : '#5f3a94', x, 0.18, 0, 1.05, 0.34, 0.95)
+    b.kind = KIND.plain
+    b.cheer = 0.16
+    b.phase = hash(n * 5 + i)
+    tinyCat(
+      b,
+      far,
+      x,
+      0.34,
+      0,
+      0.5,
+      ['#fffaf2', '#ffb76a', '#8b93a8'][(i + n) % 3],
+    )
     b.cheer = 0
     b.phase = 0
   }
@@ -583,6 +538,13 @@ function umbrella(
   if (!far) b.tube('#5b3a26', x, y - 1.1, z, 0.06, x, y + 1, z, 0.05, 4)
 }
 
+/** The great lucky cats of the fourth floor, whose arms reach over the road. */
+export const LUCKY = [
+  { s: 676, lat: 9.6, r: 1.5 },
+  { s: 690, lat: 9.6, r: 1.5 },
+  { s: 704, lat: 9.6, r: 1.5 },
+] as const
+
 /** Names of the storeys, on boards that hang where each one begins. */
 export const NAMES: readonly (readonly [
   s: number,
@@ -590,19 +552,18 @@ export const NAMES: readonly (readonly [
   back: string,
   ink: string,
 ])[] = [
-  [530, '太鼓 DRUM FLOOR', RED, PAPER],
-  [580, '襖 PAPER DOORS', '#2f7f7a', PAPER],
-  [655, '相撲 SUMO HALL', '#5f3a94', PAPER],
-  [729, '招き猫 LUCKY CATS', '#f0b83a', '#7a1f16'],
-  [800, 'お茶 TEA TIME', '#3f7a55', '#fff6d0'],
-  [864, '空 SKY DECK', '#2f4f9a', '#ffd0e2'],
+  [492, '1F 太鼓 DRUM FLOOR', RED, PAPER],
+  [554, '2F 襖 PLEASE KNOCK', '#2f7f7a', PAPER],
+  [614, '3F 相撲 SUMO HALL', '#5f3a94', PAPER],
+  [674, '4F 招き猫 MOCHI COUSINS', '#f0b83a', '#7a1f16'],
+  [734, '5F お茶 TEA AT SPEED', '#3f7a55', '#fff6d0'],
 ]
 
 /** Everything that spans the road or stands beside one storey only. */
 export function events(stage: Stage) {
   for (const [s, text, back, tint] of NAMES) {
-    const at = stage.onRoad(s, 0.6)
-    const y = s < 727 ? 8 : 8.4
+    const at = stage.onRoad(s, 0.2)
+    const y = 7.7
     stage.signs.add(
       text,
       { back, edge: tint, ink: tint, lit: true },
@@ -610,14 +571,16 @@ export function events(stage: Stage) {
       at.y + y,
       at.z,
       at.yaw,
-      9,
-      1.9,
+      10,
+      1.7,
     )
     stage.stand(at, (b, far) => {
-      b.box(back, 0, y, -0.12, 9.5, 2.2, 0.16)
-      if (far) return
-      for (const x of [-4.2, 4.2]) b.box(DUSK, x, y + 2.9, -0.1, 0.1, 3.8, 0.1)
-      if (s >= 727) b.box(BRASS, 0, y + 1.3, -0.1, 16.4, 0.3, 0.3)
+      b.kind = KIND.wood
+      b.box(back, 0, y, -0.12, 10.4, 2, 0.16)
+      if (!far)
+        for (const x of [-4.4, 4.4])
+          b.box(DUSK, x, y + 1.4, -0.1, 0.1, 1.2, 0.1)
+      b.kind = KIND.plain
     })
   }
 
@@ -626,18 +589,20 @@ export function events(stage: Stage) {
     const at = stage.onRoad(s)
     stage.stand(at, (b, far) => {
       const wood = '#3a2a24'
-      for (const x of [-7.55, 7.7, 11.6]) b.box(wood, x, 3.6, 0, 0.42, 8.4, 0.9)
-      for (const y of [6.75, 8.4]) b.box(wood, 0.2, y, 0, 23, 0.36, 0.9)
+      b.kind = KIND.wood
+      for (const x of [-7.6, 7.6]) b.box(wood, x, 3.6, 0, 0.42, 8.4, 0.9)
+      for (const y of [3.75, 6.2]) b.box(wood, 0, y, 0, 15.4, 0.3, 0.7)
+      b.kind = KIND.plain
       // A carved band of waves over the doors.
       b.glow = 0.14
-      b.box('#ffe3a0', 0, 7.6, 0, 15, 1.4, 0.16)
+      b.box('#ffe3a0', 0, 5, 0, 15, 2.2, 0.12)
       b.glow = 0
       for (let i = 0; i < (far ? 5 : 15); i++)
         ball(
           b,
           i % 2 ? '#2f7f7a' : '#4fae9b',
           -7 + (i * 14) / (far ? 4 : 14),
-          7.05,
+          4.3,
           0.1,
           0.52,
           0.42,
@@ -647,29 +612,31 @@ export function events(stage: Stage) {
     })
   }
 
-  // The wrestling hall.
-  const p = stage.sample(RING.s)
-  const hall = stage.onRoad(RING.s, RING.lat)
-  // Its front looks at the road, which runs to the right of it.
-  const site = { ...hall, y: p.y, yaw: stage.site(RING.s, RING.lat).yaw }
-  stage.stand(site, (b, far) => {
+  // The wrestling ring, and those who came to see it.
+  stage.stand(stage.onRoad(RING), (b, far) => {
     const from = b.fx.length
     ring(b, far)
-    brighten(b, from, 0.22)
+    brighten(b, from, 0.16)
   })
-  stage.lamp(site, '#fff0d8', 15, 1.8, 6)
+  stage.lamp(stage.onRoad(RING), '#fff0d8', 15, 1.8, 6)
+  for (const [i, s] of [612, 620, 628, 636, 644, 652].entries()) {
+    const p = stage.sample(s)
+    const at = stage.onRoad(s, -reach(p, -1) - 0.1)
+    stage.stand({ ...at, yaw: at.yaw + Math.PI / 2 }, (b, far) =>
+      audience(b, far, i),
+    )
+  }
 
   // A tunnel of red gates in front of the cats.
   for (const s of GATES)
-    stage.stand(stage.onRoad(s, 0.6), (b, far) => torii(b, far, 8.1, 9.6))
+    stage.stand(stage.onRoad(s), (b, far) => torii(b, far, 7.5, 7.6))
 
   // Paper umbrellas hang above the tea room.
-  for (const [i, s] of [804, 812, 820, 828, 836, 844, 852].entries()) {
+  for (const [i, s] of [738, 745, 752, 759, 766].entries()) {
     const o = stage.onRoad(s)
     stage.stand(o, (b, far) => {
-      const wire = hang([-7.5, 10, 0], [8.6, 9.4, 0], 0.9, far ? 2 : 8)
-      pipe(b, DUSK, wire, far ? 0.06 : 0.04, 3)
-      b.tube('#5b3a26', 8.7, 0, 0, 0.2, 8.7, 9.6, 0, 0.14, far ? 3 : 6)
+      const wire = hang([-7.4, 8.8, 0], [7.4, 8.8, 0], 0.7, far ? 2 : 8)
+      pipe(b, DUSK, wire, far ? 0.06 : 0.04, far ? 3 : 6)
       for (const [k, x] of [-4.6, 0, 4.6].entries()) {
         b.sway = 0.12
         b.phase = hash(i + k * 3)
@@ -677,7 +644,7 @@ export function events(stage: Stage) {
           b,
           far,
           x,
-          7.9 - (k === 1 ? 0.5 : 0),
+          7.2 - (k === 1 ? 0.4 : 0),
           0,
           ['#ff7a9c', '#5fb8d0', '#ffb03a', '#7fbf5a', '#e2472d'][
             (i + k * 2) % 5
@@ -691,7 +658,7 @@ export function events(stage: Stage) {
 
   // Carp streamers fly outside the rail of the sky deck.
   const carp = ['#e2472d', '#3f6fd0', '#ff8fb4', '#ffb03a', '#4fae9b']
-  for (const [i, s] of [866, 878, 890, 902, 914].entries()) {
+  for (const [i, s] of [540, 600, 660, 720, 784, 796].entries()) {
     const q = stage.sample(s)
     stage.stand(stage.onRoad(s, reach(q, 1) + 5.4), (b, far) => {
       b.tube(PAPER, 0, -3, 0, 0.16, 0, 9.6, 0, 0.1, far ? 4 : 6)

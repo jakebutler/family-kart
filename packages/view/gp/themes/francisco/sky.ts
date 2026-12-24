@@ -16,7 +16,8 @@ const laps: LapSky[] = [
     sun: '#fff0d0',
     hemiSky: '#e6f2ff',
     hemiGround: '#b7a59a',
-    at: [150, 40],
+    // High in the south-east: it lights the bridge from its left.
+    at: [140, 38],
     cloud: '#ffffff',
     cover: 0.42,
     rain: 0,
@@ -34,8 +35,8 @@ const laps: LapSky[] = [
     sun: '#ffb978',
     hemiSky: '#ffd2c4',
     hemiGround: '#8d5a7a',
-    // The flight off the roof heads straight for it.
-    at: [203, 11],
+    // The leap off the roof heads straight for it.
+    at: [212, 10],
     cloud: '#ff9a9a',
     cover: 0.5,
     rain: 0,
@@ -66,8 +67,9 @@ const laps: LapSky[] = [
 
 const horizon = `
   float night = uNight;
-  // The bay lies to the west, the city everywhere else.
-  float west = smoothstep(0.02, 0.12, az) * (1.0 - smoothstep(0.36, 0.46, az));
+  // The sea lies from east over south to south-west, the city elsewhere.
+  float round = fract(az + 0.28);
+  float west = smoothstep(0.02, 0.09, round) * (1.0 - smoothstep(0.42, 0.5, round));
   // Kept for the last lap.
   float show = smoothstep(0.55, 0.9, night);
   if (show > 0.01) {
@@ -78,7 +80,7 @@ const horizon = `
       float t = fract(clockwork);
       float seed = floor(clockwork) + n * 7.0;
       float ahead = step(2.5, n);
-      float a0 = mix(0.16, 0.035, ahead) + mix(0.2, 0.12, ahead) * fract(sin(seed * 12.7) * 437.5);
+      float a0 = mix(0.16, 0.02, ahead) + mix(0.2, 0.1, ahead) * fract(sin(seed * 12.7) * 437.5);
       float y0 = mix(0.24, 0.16, ahead) + 0.14 * fract(sin(seed * 31.3) * 215.3);
       vec2 p = vec2((az - a0) * 6.2831853, d.y - y0 + t * t * 0.05);
       float r = length(p);
@@ -99,9 +101,9 @@ const horizon = `
   // Twin hills with a tall red and white mast, and streets of houses below.
   float town = 1.0 - west;
   float peaks = az * 6.2831853;
-  float twin = max(0.15 - abs(peaks - 5.35) * 0.35, 0.13 - abs(peaks - 5.72) * 0.35);
+  float twin = max(0.15 - abs(peaks - 3.35) * 0.35, 0.13 - abs(peaks - 3.72) * 0.35);
   twin = max(twin, 0.035 + 0.05 * peak(az, 19.0, 4.0)) * town;
-  float mast = step(abs(peaks - 5.35), 0.004) + step(abs(abs(peaks - 5.35) - 0.012), 0.002) * step(d.y, 0.24);
+  float mast = step(abs(peaks - 3.35), 0.004) + step(abs(abs(peaks - 3.35) - 0.012), 0.002) * step(d.y, 0.24);
   if (mast > 0.0 && d.y < 0.27 && d.y > 0.1)
     col = mix(uHorizon, mix(vec3(0.75, 0.25, 0.2), vec3(0.9), step(0.5, fract(d.y * 18.0))), 0.6 - 0.3 * night);
   if (d.y < twin) {
@@ -117,9 +119,9 @@ const horizon = `
   // Downtown: towers in a row, one of them a slim pyramid.
   float col0 = floor(az * 190.0);
   float tall = fract(sin(col0 * 91.7) * 4375.5);
-  float centre = 1.0 - smoothstep(0.0, 0.07, abs(az - 0.74));
+  float centre = 1.0 - smoothstep(0.0, 0.07, abs(az - 0.36));
   float block = (0.04 + 0.17 * tall * tall) * centre;
-  float slim = 0.3 - abs(az - 0.735) * 34.0;
+  float slim = 0.3 - abs(az - 0.355) * 34.0;
   if (d.y < max(block, slim) && d.y > -0.05) {
     vec3 wall = mix(uZenith * 0.62 + 0.1, uHorizon, 0.4 + 0.25 * tall);
     vec2 pane = vec2(az * 1140.0, d.y * 130.0);

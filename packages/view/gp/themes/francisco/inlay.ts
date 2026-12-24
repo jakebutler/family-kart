@@ -414,15 +414,15 @@ function cloud(pen: Pen, far: boolean, color: string) {
 
 /** What is painted on the floors of the tower. */
 function* floors(stage: Stage) {
-  for (const s of [530, 550, 575]) lay(stage, s, 0, commas, 1.05, s)
+  for (const s of [490, 508, 526]) lay(stage, s, 0, commas, 1.05, s)
   yield 'commas'
-  for (const [i, s] of [586, 602, 618, 637].entries())
+  for (const [i, s] of [552, 562, 576, 588].entries())
     lay(stage, s, i % 2 ? 1.6 : -1.6, fan, 1, i % 2 ? 0.3 : -0.3)
   yield 'fans'
-  for (const [i, s] of [656, 664, 676, 685, 694, 712].entries())
-    lay(stage, s, i % 2 ? 4 : -0.4, print, 0.95, i % 2 ? 0.2 : -0.2)
+  for (const [i, s] of [610, 616, 648, 654].entries())
+    lay(stage, s, i % 2 ? 3 : -2, print, 0.95, i % 2 ? 0.2 : -0.2)
   yield 'paws'
-  for (const [i, s] of [735, 742, 756, 770, 777, 790].entries())
+  for (const [i, s] of [668, 676, 686, 694, 703, 712].entries())
     lay(
       stage,
       s,
@@ -432,14 +432,14 @@ function* floors(stage: Stage) {
       hash(s) * 1.6 - 0.8,
     )
   yield 'gold'
-  for (const [i, s] of [801, 812, 825, 849].entries())
-    lay(stage, s, i % 2 ? 2.6 : 0.4, leaves, 1.05, hash(s) * 2 - 1)
+  for (const [i, s] of [730, 742, 755, 768].entries())
+    lay(stage, s, i % 2 ? 2.6 : -0.4, leaves, 1.05, hash(s) * 2 - 1)
   yield 'leaves'
-  for (const [i, s] of [862, 871, 879, 893, 902, 911, 920].entries())
+  for (const [i, s] of [541, 601, 661, 721, 783, 791, 799].entries())
     lay(
       stage,
       s,
-      [-2.6, 2.4, -3, 2.8, -1.6, 3, -2.4][i],
+      [-2.6, 2.4, -3, 2.8, -2.6, 3, -2.4][i],
       (pen, far) => cloud(pen, far, i % 3 === 1 ? '#ffd0e2' : '#ffffff'),
       1.1,
     )
@@ -521,14 +521,14 @@ export function* inlays(stage: Stage) {
   yield 'crane'
   lay(stage, 60, 0, pond, 1.12)
   yield 'koi'
-  for (const [i, s] of [20, 47, 73, 104, 122, 140, 158, 176].entries())
-    for (const lat of s < 96 ? [-5.5, 5.5] : [i % 2 ? 4.2 : -0.4])
+  for (const [i, s] of [20, 47, 70, 90, 108, 126, 144, 162].entries())
+    for (const lat of s < 78 ? [-5.5, 5.5] : [i % 2 ? 4.2 : -0.4])
       lay(
         stage,
         s,
         lat,
         (pen, far) => flower(pen, far, i % 2 ? '#ffd9e4' : CHERRY[0]),
-        s < 96 ? 1.1 : 1.7,
+        s < 78 ? 1.1 : 1.7,
         hash(s + lat) * 6,
       )
   yield 'flowers'
@@ -536,7 +536,7 @@ export function* inlays(stage: Stage) {
   for (let i = 0; i < 9; i++)
     lay(
       stage,
-      92,
+      79,
       -8 + i * 2,
       (pen, far) => {
         for (const [r, c, k] of [
@@ -549,14 +549,14 @@ export function* inlays(stage: Stage) {
       },
       1.04,
     )
-  for (const s of [198, 268, 280, 328, 340, 1240]) {
+  for (const s of [190, 285, 297, 341, 353, 1280]) {
     crosswalk(stage, s)
     yield 'crosswalk'
   }
   // The market has its own: a drum, flowers, and a carp by the bowl.
-  lay(stage, 1282, 1, commas, 1.15)
-  lay(stage, 1332, 0, crane, 1.1)
-  for (const [i, s] of [1266, 1272, 1296, 1304, 1314, 1322].entries())
+  lay(stage, 1300, 1, commas, 1.15)
+  lay(stage, 1382, 0, crane, 1.1)
+  for (const [i, s] of [1284, 1290, 1312, 1322, 1362, 1372].entries())
     lay(
       stage,
       s,
@@ -573,15 +573,15 @@ export function* inlays(stage: Stage) {
       [150, -2],
       [214, 3.6],
       [234, -3.4],
-      [262, 4],
-      [292, -4.2],
-      [318, 3.6],
-      [352, 5],
-      [374, 4],
-      [394, -4],
-      [1258, 7.6],
-      [1300, -1],
-      [1322, -3],
+      [276, 4],
+      [300, -4.2],
+      [334, 3.6],
+      [356, 5],
+      [396, 4],
+      [406, -4],
+      [1286, 7.6],
+      [1330, 3],
+      [1376, -3],
     ] as const
   ).entries())
     lay(
@@ -593,20 +593,18 @@ export function* inlays(stage: Stage) {
       hash(n) * 0.4 - 0.2,
     )
   yield 'covers'
-  for (let i = 0, s = 6; s < 196; s += 13.7, i++) {
+  for (let i = 0, s = 6; s < 182; s += 13.7, i++) {
     yield 'petals'
     drift(stage, s + hash(i) * 5, i % 2 ? 1 : -1, 5 + hash(i * 5) * 4)
-    if (s < 90) drift(stage, s + 6, i % 2 ? -1 : 1, 4 + hash(i * 7) * 3)
+    if (s < 78) drift(stage, s + 6, i % 2 ? -1 : 1, 4 + hash(i * 7) * 3)
   }
   for (const [s, side] of [
-    [346, 1],
-    [360, 1],
-    [376, 1],
-    [420, 1],
+    [418, 1],
     [440, -1],
-    [1290, 1],
-    [1312, -1],
-    [1330, 1],
+    [456, 1],
+    [1300, 1],
+    [1340, -1],
+    [1372, 1],
   ])
     drift(stage, s, side, 7)
 }

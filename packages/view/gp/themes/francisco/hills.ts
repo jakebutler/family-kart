@@ -2,18 +2,18 @@ import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
 import { ball, hang, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { bench, car, streetLamp, stringLights } from '../../town'
+import { car, streetLamp, stringLights } from '../../town'
 import { tower } from './draw'
 import { mochiCat, person } from './festival'
 import { cherry, hydrangea, pine } from './flora'
 import { bareWalls, storeysOf, hut, victorian } from './houses'
 import { NEON } from './letters'
 import { BRASS, CREAM, DUSK, GOLD, INK, PAPER, RED } from './palette'
-import { shore } from './road'
+import { shore } from './coast'
 
 /** Where cable cars cross. */
-export const CROSSINGS = [274, 334] as const
-const HOME = { s: 394, lat: 25 }
+export const CROSSINGS = [291, 347] as const
+const HOME = { s: 214, lat: -22 }
 const crossing = (s: number) => CROSSINGS.some((c) => Math.abs(s - c) < 9.5)
 
 /** Row houses on one side, each a step higher than the last. */
@@ -25,6 +25,7 @@ function* row(
   out: number,
   taken: [number, number][],
 ) {
+  const c0 = tower(stage)
   for (let s = s0; s < s1; s += 2) {
     if (crossing(s)) continue
     const p = stage.sample(s)
@@ -33,6 +34,7 @@ function* row(
     if (taken.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 7.7)) continue
     const near = stage.land.nearest(at.x, at.z)
     if (near.d < 6.5) continue
+    if (Math.hypot(at.x - c0.x, at.z - c0.z) < 56) continue
     // With no neighbour before it, drivers see the wall on that side.
     const open = !taken.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 9.4)
     taken.push([at.x, at.z])
@@ -202,10 +204,9 @@ function* backdrop(stage: Stage, taken: [number, number][]) {
       if (Math.hypot(px - c.x, pz - c.z) < 58) continue
       const near = land.nearest(px, pz)
       const s = near.p.s
-      const garden = s > 1100 && s < 1230
-      if (near.d < (garden ? 34 : 25) || near.d > 118) continue
+      if (near.d < 25 || near.d > 118) continue
       if (s > 0 && s < 92 && near.side > 0 && near.d < 44) continue
-      if (s > 430 && s < 1000) continue
+      if (s > 440 && s < 1240) continue
       if (taken.some(([a, b]) => Math.hypot(a - px, b - pz) < 10)) continue
       if (hash(seed * 2.9) < 0.1) continue
       // Front rows look at the road, the others down the hill.
@@ -293,30 +294,29 @@ export function* plantHills(stage: Stage) {
     const at = stage.site(s, lat)
     // Not up through the floors of the tower.
     const c = tower(stage)
-    if (Math.hypot(at.x - c.x, at.z - c.z) < 50) return
+    if (Math.hypot(at.x - c.x, at.z - c.z) < 44) return
     stage.land.cast(at.x, at.z, 3.2, 4, 0.3)
     const seed = s * 0.31 + lat
     stage.stand(at, (b, far) =>
       (kind === 'pine' ? pine : cherry)(b, far, tall, seed),
     )
   }
-  // The park on the inside of the great curve.
+  // Trees round the tower's foot, and up the bank beside the lane.
   for (const [s, lat, h] of [
-    [344, -21, 8],
-    [352, -26, 10],
-    [362, -22, 9],
-    [370, -27, 11],
-    [380, -21, 8],
-    [388, -26, 9],
+    [418, -20, 9],
+    [430, -24, 10],
+    [444, -20, 8],
+    [456, -26, 11],
+    [468, -22, 9],
+    [484, -16, 10],
+    [500, -18, 9],
+    [520, -17, 11],
+    [538, -20, 9],
   ])
     tree(s, lat, h, s % 4 ? 'pine' : 'cherry')
   yield 'park'
-  for (const s of [418, 432, 446]) tree(s, -24, 8, 'cherry')
-  for (const s of [424, 440, 456, 470, 484])
-    tree(s, -33, 9, s % 16 ? 'pine' : 'cherry')
-  yield 'trees by the lane'
   // Hydrangeas spill down both sides of the lane.
-  for (let s = 414; s < 500; s += 2.6) {
+  for (let s = 414; s < 474; s += 2.6) {
     yield 'hydrangeas'
     for (const side of [-1, 1]) {
       const p = stage.sample(s)
@@ -339,16 +339,16 @@ export function* hills(stage: Stage) {
   const taken: [number, number][] = []
   const h = stage.site(HOME.s, HOME.lat)
   taken.push([h.x, h.z], [h.x + 3, h.z + 3])
-  yield* row(stage, 1, 206, 384, 5.6, taken)
-  yield* row(stage, 1, 408, 500, 7.4, taken)
-  yield* row(stage, -1, 214, 336, 5.6, taken)
-  yield* row(stage, -1, 408, 424, 13, taken)
+  yield* row(stage, 1, 232, 410, 5.6, taken)
+  yield* row(stage, 1, 414, 462, 7.4, taken)
+  yield* row(stage, -1, 230, 410, 5.6, taken)
+  yield* row(stage, -1, 414, 470, 9, taken)
   roofTop(stage)
   for (const s of CROSSINGS) crossStreet(stage, s)
   yield 'cross streets'
   yield* backdrop(stage, taken)
   // Right over the street, where everybody looks who climbs it.
-  const ship = { ...stage.onRoad(306, -3), y: stage.sample(306).y + 21 }
+  const ship = { ...stage.onRoad(330, 14), y: stage.sample(330).y + 27 }
   stage.stand(ship, airship)
   stage.signs.add(
     'FOG DELAY: 1 MINUTE OR 1 SUMMER',
@@ -363,7 +363,7 @@ export function* hills(stage: Stage) {
   )
   // Street lamps on alternating sides.
   let side = 1
-  for (const s of [212, 232, 254, 290, 312, 352, 372, 420, 446, 474]) {
+  for (const s of [200, 222, 244, 284, 304, 338, 360, 398, 424, 448]) {
     const p = stage.sample(s)
     const at = stage.site(s, side * (reach(p, side) + 1.5), p.y)
     stage.stand(at, (b, far) => streetLamp(b, far, INK, 5.6, 1.6))
@@ -371,7 +371,7 @@ export function* hills(stage: Stage) {
     side = -side
   }
   // Paper lamps on the wall lead down the lane, and in under the tower.
-  for (let s = 455; s < 506; s += 7) {
+  for (let s = 422; s < 472; s += 7) {
     const at = stage.onRoad(s, 2.4)
     stage.stand({ ...at, y: at.y + 1.16 }, (b, far) => {
       if (!far) b.box(DUSK, 0, 0.06, 0, 0.8, 0.14, 0.8)
@@ -386,7 +386,7 @@ export function* hills(stage: Stage) {
     stage.lamp(at, '#ffc36a', 11, 1.2, 2)
   }
   // Wires from roof to roof.
-  for (const s of [222, 246, 292, 316]) {
+  for (const s of [236, 276, 306, 366]) {
     const p = stage.sample(s)
     const w = reach(p, 1) + 7
     stage.close(stage.onRoad(s), (b) => {
@@ -395,7 +395,7 @@ export function* hills(stage: Stage) {
     })
   }
   // Parked by Jake, on the steepest bit.
-  const steep = stage.site(290, 12.4, stage.sample(290).y + 1.5)
+  const steep = stage.site(310, 12.4, stage.sample(310).y + 1.2)
   stage.close(
     steep,
     (b) => car(b, false, '#ffc531', 'beetle'),
@@ -403,15 +403,15 @@ export function* hills(stage: Stage) {
     Math.PI / 2,
     -0.95,
   )
-  stage.close(stage.site(292.5, 12.4, stage.sample(292).y), (b) => {
+  stage.close(stage.site(312.5, 12.4, stage.sample(312).y), (b) => {
     b.tube(RED, 0, 0, 0, 0.3, 0, 1.1, 0, 0.26, 7)
     b.box(RED, 0, 0.75, 0, 0.9, 0.26, 0.26)
   })
-  stage.notice(284, 11.6, 'PARKED BY JAKE', 4.4, 1.2, 'warn', 3.4)
+  stage.notice(304, 11.6, 'PARKED BY JAKE', 4.4, 1.2, 'warn', 3.4)
   for (const [s, lat, look] of [
-    [236, 10.7, 'fifties'],
-    [262, -10.7, 'van'],
-    [320, -10.7, 'sedan'],
+    [250, 10.9, 'fifties'],
+    [276, -12.4, 'van'],
+    [334, -12.4, 'sedan'],
   ] as const) {
     const p = stage.sample(s)
     const q = stage.sample(s + 4)
@@ -425,13 +425,13 @@ export function* hills(stage: Stage) {
     )
   }
   // Names of real streets, and advice.
-  stage.notice(208, 11.8, 'POST ST', 4, 1.3, 'street', 3.4)
-  stage.notice(262, 11.8, 'CABLE CARS ALWAYS WIN', 5.6, 1.4, 'warn', 3.6)
-  stage.notice(268, -11.8, 'SUTTER ST', 4, 1.3, 'street', 3.4)
-  stage.notice(322, 11.8, 'BUSH ST', 4, 1.3, 'street', 3.4)
-  stage.notice(222, -11.8, 'UP: 25%. DOWN: WHEEE!', 5.6, 1.4, 'warn', 3.6)
+  stage.notice(232, 11.8, 'POST ST', 4, 1.3, 'street', 3.4)
+  stage.notice(280, 11.8, 'CABLE CARS ALWAYS WIN', 5.6, 1.4, 'warn', 3.6)
+  stage.notice(286, -13, 'SUTTER ST', 4, 1.3, 'street', 3.4)
+  stage.notice(340, 11.8, 'BUSH ST', 4, 1.3, 'street', 3.4)
+  stage.notice(238, -13, 'UP: 25%. DOWN: WHEEE!', 5.6, 1.4, 'warn', 3.6)
   stage.notice(
-    434,
+    416,
     10.8,
     'SLOWEST STREET, FASTEST KARTS',
     6.4,
@@ -439,6 +439,4 @@ export function* hills(stage: Stage) {
     'board',
     3.6,
   )
-  stage.close(stage.site(360, -17), (b) => bench(b, RED))
-  stage.close(stage.site(374, -17), (b) => bench(b, RED))
 }
