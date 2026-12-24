@@ -1,4 +1,5 @@
 import type { GpFlat, GpRide } from './rides/types'
+import type { GpSmall } from './rides/small'
 
 export type GpSurface = 'road' | 'dirt' | 'grass' | 'ice' | 'water' | 'boost'
 export type GpWall = 'none' | 'rail' | 'cliff' | 'fall'
@@ -195,8 +196,9 @@ export type GpGoal = {
   /** Somebody who tries to stop them, and how fast, in metres per second. */
   keeper?: string
   pace?: number
-  /** Seconds of boost for the scorer. */
+  /** Seconds of boost and coins for the scorer: 1.6 and 3 as they come. */
   boost?: number
+  coins?: number
   look?: string
   lap0?: number
   lap1?: number
@@ -382,6 +384,8 @@ export type GpCourse = {
   crates?: GpCrate[]
   balls?: GpLoose[]
   goals?: GpGoal[]
+  /** Where karts are the size of toys. See rides/small.ts. */
+  small?: GpSmall[]
 }
 
 export type GpTrack = {
@@ -412,6 +416,8 @@ export type GpTrack = {
   crates?: GpCrate[]
   balls?: GpLoose[]
   goals?: GpGoal[]
+  /** Where karts are the size of toys. See rides/small.ts. */
+  small?: GpSmall[]
   hash: string
 }
 
@@ -437,7 +443,16 @@ export type GpMode =
   | 'swim'
   | 'rail'
 export type GpItemId =
-  'peel' | 'seeker' | 'mushroom' | 'bubble' | 'horn' | 'jay' | 'star' | 'salmon'
+  | 'peel'
+  | 'seeker'
+  | 'mushroom'
+  | 'bubble'
+  | 'horn'
+  | 'jay'
+  | 'star'
+  | 'salmon'
+  // Only in balloon battles: rolls on and bounces off walls.
+  | 'bouncer'
 export type GpClass = 'picnic' | 'rally' | 'gp' | 'dash'
 export type GpFlow = 'flyover' | 'sting' | 'countdown' | 'race' | 'finish'
 
@@ -545,6 +560,8 @@ export type GpKart = {
   /** The last bumper that it hit, and when. */
   kickedBy?: number
   kickedAt?: number
+  /** Which toy-size stretch it is in. */
+  small?: number
 }
 
 export type GpStats = {
@@ -561,7 +578,7 @@ export type GpStats = {
 
 export type GpProjectile = {
   id: number
-  kind: 'seeker' | 'jay' | 'peel'
+  kind: 'seeker' | 'jay' | 'peel' | 'bouncer'
   owner: number
   x: number
   y: number
@@ -662,6 +679,20 @@ export type GpEventKind =
   | 'wide'
   | 'struck'
   | 'stunt'
+  // Balloon battles. packages/battle/types.ts says what `a` and `b` are.
+  | 'balloon'
+  | 'out'
+  | 'steal'
+  | 'portal'
+  | 'flap'
+  | 'slide'
+  | 'paw'
+  | 'jojo'
+  | 'shake'
+  | 'sudden'
+  | 'dark'
+  | 'ricochet'
+  | 'spring'
   | 'enter'
   | 'exit'
   | 'clank'
@@ -678,6 +709,8 @@ export type GpEventKind =
   | 'save'
   | 'goal'
   | 'post'
+  | 'shrink'
+  | 'grow'
 
 export type GpEvent = {
   tick: number
@@ -1016,6 +1049,10 @@ export type GpHazardPose = {
   warn: number
   /** Radians that it has rolled or turned. */
   turn: number
+  /** Where a flipper is fixed: -1 at the left edge, 1 at the right. */
+  side?: number
+  /** Does it strike when touched, not by the clock? */
+  waits?: boolean
   /** Speed along the course in metres per second. */
   vAlong: number
   /** Height of the road below it, for shadows and ground markers. */
@@ -1048,8 +1085,9 @@ export const GP_ITEMS = [
   'jay',
   'star',
   'salmon',
+  'bouncer',
 ] as const
-export const GP_PROJ_KINDS = ['seeker', 'jay', 'peel'] as const
+export const GP_PROJ_KINDS = ['seeker', 'jay', 'peel', 'bouncer'] as const
 export const GP_EVENT_KINDS = [
   'hop',
   'land',
@@ -1102,6 +1140,19 @@ export const GP_EVENT_KINDS = [
   'wide',
   'struck',
   'stunt',
+  'balloon',
+  'out',
+  'steal',
+  'portal',
+  'flap',
+  'slide',
+  'paw',
+  'jojo',
+  'shake',
+  'sudden',
+  'dark',
+  'ricochet',
+  'spring',
   'enter',
   'exit',
   'clank',
@@ -1118,6 +1169,8 @@ export const GP_EVENT_KINDS = [
   'save',
   'goal',
   'post',
+  'shrink',
+  'grow',
 ] as const
 export const GP_FLOWS = [
   'flyover',

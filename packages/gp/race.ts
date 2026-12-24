@@ -26,6 +26,7 @@ import {
   stepKartPhysics,
 } from './physics'
 import { chartOf, chartsOf, roll, unroll } from './rides/mag'
+import { resize, smallIndex } from './rides/small'
 import { setGpTrack, gpTrack } from './session'
 import { statsFor } from './stats'
 import { at, groundHeight } from './track'
@@ -43,7 +44,7 @@ const REST: Input = { steer: 0, brake: false, gas: false }
 const seatOrder = [0, 1, 2, 3]
 let bound: GpTrack | null = null
 
-function blankProj(id: number): GpProjectile {
+export function blankProj(id: number): GpProjectile {
   return {
     id,
     kind: 'seeker',
@@ -62,7 +63,7 @@ function blankProj(id: number): GpProjectile {
   }
 }
 
-function blankKart(
+export function blankKart(
   seat: number,
   build: number,
   klass: GpClass,
@@ -387,6 +388,11 @@ export function initGp(race: Race, track: GpTrack, init: GpInit) {
     ...initCrates(track),
     ...initLoose(track),
   }
+  if (track.small)
+    for (const k of gp.karts) {
+      const i = smallIndex(track, k.wrapS)
+      if (i >= 0) k.small = i
+    }
   race.gp = gp
   race.hazards = init.hazards
   race.deadline = 420_000
@@ -495,6 +501,7 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     }
     const hit = hitOf(k.seat)
     stepCheckpoints(track, gp, k, legacy, tick)
+    if (track.small) resize(track, gp, k, tick)
     writeBridge(race, gp, k, legacy, hit.lateral)
     const input = inputs.get(k.seat) ?? REST
     const gas = !input.brake && (!!gp.autoGas?.[k.seat] || !!input.gas)

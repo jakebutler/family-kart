@@ -444,9 +444,7 @@ export function fillDrive(
   const seat = k.seat
   const auto = !!gp.autoGas?.[seat]
   const help = !!gp.assists?.[seat]
-  let steer = Math.max(-1, Math.min(1, input?.steer ?? 0))
-  // Fine control near the centre of the stick, full lock at the edge.
-  steer = steer * (0.72 + 0.28 * steer * steer)
+  let steer = stickCurve(input?.steer ?? 0)
   let brake = !!input?.brake
   let gas = !!input?.gas
   if (auto) gas = !brake
@@ -1168,7 +1166,7 @@ function count(v: number | undefined) {
   return v && v > 0 ? v - 1 : 0
 }
 
-function tickTimers(k: GpKart) {
+export function tickTimers(k: GpKart) {
   if (k.invulnTicks > 0) k.invulnTicks--
   if (k.shockTicks > 0) k.shockTicks--
   if (k.starTicks > 0) k.starTicks--
@@ -1238,7 +1236,7 @@ export function stepKartPhysics(
     }
     if (stepRide(track, gp, k, hit, tick, drive)) return
   }
-  const pull = track.rides ? gravityAt(track, hit.s) : 1
+  const pull = track.rides ? gravityAt(track, hit.s, tick, gp.leaderLap) : 1
   const steer = shapeSteer(k, rawSteer, tune)
   raceKart.turn += (steer - raceKart.turn) * 0.28
 
@@ -1321,6 +1319,7 @@ export function stepKartPhysics(
     const wet = k.y < surface
     k.vy -= tune.gravity * pull * (wet ? tune.waterGravity * 0.4 : 1) * DT
     if (wet) k.vy *= 0.94
+    if (pull < 1 && k.mode === 'air') hover(k, hit, steer, pull, tune)
     k.y += k.vy * DT
     if (k.flat) magLid(track, k, hit)
     k.airTicks++
@@ -1330,8 +1329,10 @@ export function stepKartPhysics(
     if ((k.mode as string) !== 'glide' && k.y <= gh + 0.08) {
       if (k.y < gh - tune.fallDrop) startRescue(gp, k, tick)
       else if (k.mode === 'air') {
-        if (!airGap(hit) && k.vy <= 0.6 + Math.max(0, slope * speedXZ(k)))
+        if (!airGap(hit) && k.vy <= 0.6 + Math.max(0, slope * speedXZ(k))) {
+          if (pull < 0.9 && k.airTicks > FLOAT) payFloat(gp, k, tick)
           landKart(gp, k, gh, slope, tick)
+        }
       } else {
         k.y = gh
         k.vy = 0
@@ -1345,7 +1346,16 @@ export function stepKartPhysics(
     k.groundedTicks++
     k.airTicks = 0
     k.hopTicks = 0
-    if (arc > gh + 0.03 && (drop > 0.4 || (!k.inWater && speedXZ(k) > 9))) {
+    if (pull < 0.1 && k.groundedTicks > 20) {
+      // Gravity just failed: everybody floats up.
+      k.mode = 'air'
+      k.vy = slope * speedXZ(k) + 1.7
+      k.y += k.vy * DT
+      k.groundedTicks = 0
+    } else if (
+      arc > gh + 0.03 &&
+      (drop > 0.4 || (!k.inWater && speedXZ(k) > 9))
+    ) {
       k.mode = 'air'
       k.y = Math.max(gh, k.y + k.vy * DT)
       k.groundedTicks = 0
@@ -1410,6 +1420,56 @@ export function stepKartPhysics(
     k.x = k.y = k.z = 0
     startRescue(gp, k, tick)
   }
+}
+
+/** Ticks off the ground from which a leap with little gravity pays. */
+const FLOAT = 45
+
+/**
+ * With little gravity a kart hangs in the air for long, so it can be steered
+ * there: across with the stick, and up or down by leaning back or forward.
+ */
+function hover(
+  k: GpKart,
+  hit: GpHit,
+  steer: number,
+  pull: number,
+  tune: GpTune,
+) {
+  const free = 1 - pull
+  // There is time enough to turn right round by mistake.
+  const err = wrapPi(hit.sample.yaw - k.yaw)
+  if (Math.abs(err) > 0.8)
+    k.yaw = wrapPi(k.yaw + (err - Math.sign(err) * 0.8) * 0.1)
+  const push = steer * 15 * free * DT
+  k.vx += fwdX(k.yaw + Math.PI / 2) * push
+  k.vz += fwdZ(k.yaw + Math.PI / 2) * push
+  // It comes round to where its nose points.
+  const v = speedXZ(k)
+  const turn = Math.min(1, 1.7 * free * DT)
+  k.vx += (fwdX(k.yaw) * v - k.vx) * turn
+  k.vz += (fwdZ(k.yaw) * v - k.vz) * turn
+  const lean = drivePitch[k.seat]
+  const weight = tune.gravity * pull * DT
+  k.vy += lean > 0 ? lean * weight * 0.45 : lean * weight * 1.5
+  // Nobody comes down hard from up there.
+  const most = 26 * pull + 3
+  if (k.vy < -most) k.vy += (-most - k.vy) * 0.12
+}
+
+/** The longer the leap, the longer the boost. */
+function payFloat(gp: GpState, k: GpKart, tick: number) {
+  const sec = k.airTicks / HZ
+  const stunt = k.trickPending ? gp.tune.trickBoostSec : 0.25
+  applyBoost(
+    k,
+    Math.round((stunt + Math.min(1.3, (sec - 0.6) * 0.5)) * HZ),
+    gp.tune.trickBoostMul,
+    BOOST_TRICK,
+  )
+  if (k.trickPending) pushEvent(gp, tick, 'trickLand', k.seat, k.trickKind)
+  k.trickPending = false
+  pushEvent(gp, tick, 'float', k.seat, Math.round(sec * 10))
 }
 
 /** Cross the surface: splash once, and start swimming when below it. */
@@ -1800,4 +1860,37 @@ export function applyPads(
       if (fresh) pushEvent(gp, tick, 'pad', k.seat, i)
     }
   }
+}
+
+/**
+ * The same steering, engine and tires where there is no road, for arenas.
+ * `hit` describes level or sloping ground straight ahead: its tangent is the
+ * way that the kart faces. Returns the shaped steering.
+ */
+export function driveOpen(
+  gp: GpState,
+  k: GpKart,
+  hit: GpHit,
+  raw: number,
+  gas: boolean,
+  brake: boolean,
+) {
+  bendTrack = null
+  const grounded = k.mode === 'ground'
+  const steer = shapeSteer(k, raw, gp.tune)
+  applySteer(k, gp, steer, grounded, hit)
+  if (grounded) {
+    applyEngine(k, gp, hit, gas, brake, 1)
+    applyGrip(k, gp, hit)
+  } else if (gas && speedXZ(k) < vmaxOf(k, gp, hit)) {
+    k.vx += fwdX(k.yaw) * 4 * DT
+    k.vz += fwdZ(k.yaw) * 4 * DT
+  }
+  return steer
+}
+
+/** Fine control near the centre of the stick, full lock at the edge. */
+export function stickCurve(steer: number) {
+  const x = Math.max(-1, Math.min(1, steer))
+  return x * (0.72 + 0.28 * x * x)
 }

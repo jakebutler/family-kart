@@ -1,12 +1,14 @@
 import { createRace } from '../sim'
 import type { Input } from '../contracts'
 import { gpBot, type GpSkill } from './ai'
+import { checkToys, rollsDown } from './audit-toys'
 import { cornersOf } from './corners'
 import { hazardCueTicks, hazardPoseLap } from './hazards'
 import { boxHeight, coinHeight } from './items'
 import { isMob } from './mobs'
 import { turnRateAt } from './physics'
 import { initGp, stepGp } from './race'
+import { gravityAt } from './rides/gravity'
 import { checkRides, onCables, posesFor, roadFor } from './rides/audit'
 import { chartsOf, paceOf } from './rides/mag'
 import { cableAt } from './rides/rail'
@@ -166,7 +168,10 @@ function checkRoad(track: GpTrack, say: Report) {
       narrow.push(false)
       continue
     }
-    const drop = (p.zones & GP_ZONE.fall) !== 0
+    const drop =
+      (p.zones & GP_ZONE.fall) !== 0 ||
+      // A ball likes it steep.
+      (rollsDown(track, p.s) && p.ty < 0 && grade < 0.8)
     worst = drop ? worst : Math.max(worst, grade)
     wall.push(!drop && grade > GP_LIMITS.grade)
     steep.push(!drop && grade > GP_LIMITS.steep && grade <= GP_LIMITS.grade)
@@ -403,8 +408,8 @@ function checkJumps(track: GpTrack, above: Float64Array, say: Report) {
       let over = Infinity
       for (; d < 160; d += v / HZ) {
         y += vy / HZ
-        vy -= G / HZ
         const s = (lip + d) % lap
+        vy -= (G * gravityAt(track, s)) / HZ
         const road = roadAt(own, s, lat)
         over = Math.min(over, above[segmentIndex(track, s)] - (y - road))
         if (y <= road && d > 1) break
@@ -656,6 +661,7 @@ export function auditCourse(course: GpCourse): GpFinding[] {
   checkSolids(track, say)
   checkHazards(track, say)
   checkRides(track, say)
+  checkToys(track, say)
   return out.sort((a, b) => a.level.localeCompare(b.level) || a.s - b.s)
 }
 
@@ -739,9 +745,16 @@ const NEWS: ReadonlySet<GpEventKind> = new Set<GpEventKind>([
   'slipFire',
   'wide',
   'swap',
-  'bounce',
-  'launch',
+  'enter',
   'squeeze',
+  'bounce',
+  'smash',
+  'launch',
+  'float',
+  'flipper',
+  'bumper',
+  'kick',
+  'goal',
 ])
 
 const BIN = 10

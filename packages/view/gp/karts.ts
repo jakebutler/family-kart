@@ -3,7 +3,9 @@ import { buildOf, driverOf } from '../../contracts/crew'
 import { ROLL_TICKS } from '../../gp/physics'
 import { BALL_R, BALL_SEAT } from '../../gp/rides/ball'
 import { isTrough, riseOf } from '../../gp/rides/trough'
+import { gravityAt } from '../../gp/rides/gravity'
 import { paceOf } from '../../gp/rides/mag'
+import { smallAt } from '../../gp/rides/small'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart, GpSample, GpTrack } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
@@ -57,6 +59,9 @@ export type KartView = Model & {
   lastTick: number
   lastV: number
   squash: number
+  /** Fades from 1 or -1 after a zap to another size. */
+  pop: number
+  toy: boolean
   primed: boolean
   glide: number
   swim: number
@@ -102,6 +107,8 @@ export function buildGpKart(
     lastTick: 0,
     lastV: 0,
     squash: 0,
+    pop: 0,
+    toy: false,
     primed: false,
     glide: 0,
     swim: 0,
@@ -136,7 +143,7 @@ export function poseKart(
   tick: number,
   t: number,
   dt: number,
-  surface: RoadSurface,
+  surface: Pick<RoadSurface, 'height'>,
   track?: GpTrack,
 ) {
   const { kart } = view
@@ -148,6 +155,8 @@ export function poseKart(
     view.lastY = k.y
     view.lastTick = tick
     view.lastV = v
+    view.toy = !!track && smallAt(track, k.wrapS)
+    view.pop = 0
     view.primed = true
   }
   const flying = k.mode === 'glide'
@@ -185,13 +194,27 @@ export function poseKart(
   if (k.mode === 'spin') yaw += (tick % 20) * 0.31
   if (k.trickKind && (k.trickPending || k.mode === 'air')) {
     // The stick picks the stunt: a spin to either side, or a backflip.
-    const u = smooth(Math.min(1, k.airTicks / 26)) * Math.PI * 2
+    // Slowly where there is little gravity and much time.
+    const long = track ? 26 / gravityAt(track, k.wrapS) : 26
+    const u = smooth(Math.min(1, k.airTicks / long)) * Math.PI * 2
     if (k.trickKind === 1) yaw -= u
     else if (k.trickKind === 2) yaw += u
     else pitch += u
   }
   // Rolled up a wall or thrown: it leans as the engine says.
   if (k.mode === 'air' && !mag) roll = k.roll
+  if (ride?.kind === 'cannon') {
+    const u = k.rideU ?? 0
+    const free = Math.sin(Math.PI * Math.min(1, Math.max(0, u)))
+    pitch += ((ride.tilt ?? 0) * Math.PI * Math.min(1, free * 3)) / 180
+    if (ride.style === 'sit') pitch *= 0.35
+    const by = (ride.shake ?? 0) * Math.min(1, free * 3)
+    if (by) {
+      view.root.position.x += Math.sin(t * 71) * by
+      view.root.position.y += Math.sin(t * 83 + 1) * by
+      roll += Math.sin(t * 59) * by * 0.6
+    }
+  }
   if (ride?.kind === 'cannon' && (ride.style ?? 'tumble') === 'tumble') {
     // Head over heels, and on its wheels again in time to land.
     const u = Math.min(1, (k.rideU ?? 0) * 1.12)
@@ -283,6 +306,13 @@ export function poseKart(
   const lean = Math.max(-0.045, Math.min(0.045, yawRate * 0.019))
   const bob = Math.sin(t * 14) * Math.min(0.035, v * 0.0018)
   const hop = k.mode === 'air' || k.hopTicks > 0 ? 0.12 : 0
+  const toy = !!track && smallAt(track, k.wrapS)
+  if (toy !== view.toy) view.pop = toy ? 1 : -1
+  view.toy = toy
+  view.pop *= Math.pow(0.93, ticks)
+  // It wobbles into its new size.
+  const wobble = view.pop * Math.cos((1 - Math.abs(view.pop)) * 11)
+  view.root.scale.setScalar(1 + wobble * (wobble > 0 ? 0.7 : 0.45))
   if (k.groundedTicks === 1 || drop > 0.18 * ticks) view.squash = 1
   view.squash *= Math.pow(0.82, ticks)
   const squat = view.squash * 0.1

@@ -21,6 +21,7 @@ import {
   waterLevel,
   wrapPi,
 } from './physics'
+import { rideOf } from './rides'
 import { chartOf, handBack, lend, share, twice } from './rides/mag'
 import { cableAt } from './rides/rail'
 import { gpTrack } from './session'
@@ -551,6 +552,9 @@ export function useItem(race: Race, seat: number, hold = false, use = false) {
   const holdNow = hold
   k.prevUse = use ? 1 : 0
   k.prevHold = holdNow ? 1 : 0
+  // Out of a cannon everybody keeps what they have for the landing.
+  const from = gpTrack()
+  if (from?.rides && rideOf(from, k)?.kind === 'cannon') return
 
   if (k.rouletteTicks > 0) {
     const elapsed = gp.tune.rouletteTicks - k.rouletteTicks

@@ -2,8 +2,8 @@ import * as T from 'three'
 import type { GpTrack } from '../../gp/types'
 import { MIDDLE } from './forms'
 import { Lamps } from './lamps'
-import { look } from './light'
-import { Bag, geometrySteps, KIND, ROLLING } from './mesh'
+import type { Spot } from './clones'
+import { Bag, geometrySteps, KIND, kindOf, ROLLING } from './mesh'
 import { Grid } from './normals'
 import type { GpCaps } from './quality'
 import { rush, type Run, type Steps } from './steps'
@@ -26,33 +26,26 @@ export type Turf = {
 }
 
 /**
- * Smooth normals and colours for open ground. The last byte says that a corner has one.
- * Corners that stand in one place share theirs, whichever stretch drew them.
+ * Lets the colours of open ground run into each other. Corners that stand in
+ * one place share theirs, whichever stretch drew them.
  */
-export function* calmed(geo: T.BufferGeometry): Steps<T.BufferAttribute> {
+export function* calmed(geo: T.BufferGeometry): Steps<void> {
   const pos = geo.getAttribute('position').array
   const fx = geo.getAttribute('fx').array
   const list = geo.index!.array
   const n = pos.length / 3
   const col = geo.getAttribute('color').array
-  const out = new Int8Array(n * 4)
   const spots = new Grid(n)
   const which = new Int32Array(n).fill(-1)
   const sums: number[] = []
   const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
-  const kind = (v: number) => Math.round((fx[v * 4 + 2] / 255) * 16)
+  const kind = (v: number) => kindOf(fx[v * 4 + 2])
   const rolls = (v: number) => fx[v * 4] === 0 && ROLLING.includes(kind(v))
-  // Rock keeps its facets, but its colour runs on from one to the next.
   const cliff = (v: number) => fx[v * 4] === 0 && kind(v) === KIND.rock
-  // The road bends light as one sheet, and its paint keeps every edge.
-  const lane = geo.getAttribute('lane')?.array
-  const paved = (v: number) =>
-    !!lane && lane[v * 2 + 1] > 0 && !ROLLING.includes(kind(v))
   for (let i = 0; i < list.length; i += 3) {
-    if (i % 60_000 === 0) yield 'calm ground'
-    const road = paved(list[i])
-    const rock = !road && cliff(list[i])
-    if (!road && !rock && !rolls(list[i])) continue
+    if (i % 240_000 === 0) yield 'calm ground'
+    const rock = cliff(list[i])
+    if (!rock && !rolls(list[i])) continue
     a.fromArray(pos, list[i] * 3)
     b.fromArray(pos, list[i + 1] * 3).sub(a)
     c.fromArray(pos, list[i + 2] * 3).sub(a)
@@ -61,45 +54,31 @@ export function* calmed(geo: T.BufferGeometry): Steps<T.BufferAttribute> {
     if (rock ? face.y > 0.85 * face.length() : face.y < 0.42 * face.length())
       continue
     if (face.lengthSq() < 0.09) continue
+    const size = Math.sqrt(face.length())
     for (let k = 0; k < 3; k++) {
       const v = list[i + k]
       const at =
-        7 *
+        4 *
         spots.at(
           Math.round(pos[v * 3] * 20),
-          // Road, rock and grass keep apart.
-          Math.round(pos[v * 3 + 1] * 10) * 3 + (road ? 0 : rock ? 1 : 2),
+          // Rock and grass keep apart.
+          Math.round(pos[v * 3 + 1] * 10) * 2 + (rock ? 1 : 0),
           Math.round(pos[v * 3 + 2] * 20),
         )
-      while (sums.length <= at) sums.push(0, 0, 0, 0, 0, 0, 0)
+      while (sums.length <= at) sums.push(0, 0, 0, 0)
       which[v] = at
-      sums[at] += face.x
-      sums[at + 1] += face.y
-      sums[at + 2] += face.z
-      const size = Math.sqrt(face.length())
-      for (let c = 0; c < 3; c++) sums[at + 3 + c] += col[v * 3 + c] * size
-      sums[at + 6] += size
+      for (let c = 0; c < 3; c++) sums[at + c] += col[v * 3 + c] * size
+      sums[at + 3] += size
     }
   }
   for (let v = 0; v < n; v++) {
     if (which[v] < 0) continue
-    const road = paved(v)
-    const rock = !road && cliff(v)
-    if (!rock) {
-      a.fromArray(sums, which[v]).normalize()
-      out[v * 4] = Math.round(a.x * 127)
-      out[v * 4 + 1] = Math.round(a.y * 127)
-      out[v * 4 + 2] = Math.round(a.z * 127)
-      out[v * 4 + 3] = 127
-    }
-    if (road) continue
-    // One field's green runs into the next.
+    const share = cliff(v) ? 0.75 : 0.85
     for (let c = 0; c < 3; c++) {
-      const even = sums[which[v] + 3 + c] / sums[which[v] + 6]
-      col[v * 3 + c] += (even - col[v * 3 + c]) * (rock ? 0.75 : 0.85)
+      const even = sums[which[v] + c] / sums[which[v] + 3]
+      col[v * 3 + c] += (even - col[v * 3 + c]) * share
     }
   }
-  return new T.BufferAttribute(out, 4, true)
 }
 
 /**
@@ -130,6 +109,14 @@ function besideRoad(track: GpTrack) {
   }
 }
 
+/** A stretch of road from which only some of the course can be seen. */
+export type Room = {
+  s0: number
+  s1: number
+  /** Stretches whose scenery is drawn while the lens is in here. */
+  sees: readonly (readonly [s0: number, s1: number])[]
+}
+
 /** Scenery in the making: one near and one far bag for every 40 m of course. */
 export class Plot {
   readonly near: Bag[]
@@ -141,6 +128,8 @@ export class Plot {
     tip: '#b4dc58',
     flowers: ['#ffffff', '#ffe25a', '#ff9ecb'],
   }
+  /** Up to 30 of them. Elsewhere all that is near enough is drawn. */
+  rooms: readonly Room[] = []
   private n: number
 
   constructor(
@@ -149,11 +138,16 @@ export class Plot {
     readonly lamps = new Lamps(),
     /** How round near shapes are: see `Bag.fine`. */
     fine = 0,
+    /** Phones draw the far shapes only. */
+    phone = false,
   ) {
     this.n = Math.ceil(track.lapLength / CHUNK)
     this.near = Array.from({ length: this.n }, () => new Bag())
     this.far = Array.from({ length: this.n }, () => new Bag())
     const reach = besideRoad(track)
+    // A clone looks after its own distance, so one of the two is enough.
+    for (const b of this.near) b.keep = !phone
+    for (const b of this.far) b.keep = phone
     for (const b of this.near) {
       b.fine = fine
       b.reach = reach
@@ -163,6 +157,19 @@ export class Plot {
   private index(s: number) {
     const lap = this.n * CHUNK
     return Math.floor((((s % lap) + lap) % lap) / CHUNK) % this.n
+  }
+
+  /** One bit for each room from which the stretch `i` can be seen. */
+  seenFrom(i: number) {
+    const lap = this.track.lapLength
+    const [a, b] = [i * CHUNK, (i + 1) * CHUNK]
+    let bits = 0
+    this.rooms.forEach(({ sees }, k) => {
+      for (const [s0, s1] of sees)
+        for (const turn of [-lap, 0, lap])
+          if (s0 + turn < b && s1 + turn > a) bits |= 1 << k
+    })
+    return bits
   }
 
   /** The bags of the stretch that holds station `s`: near, then far. */
@@ -259,6 +266,8 @@ type Tile = {
   shared: number
   mid: number
   end: number
+  /** Where its plain shapes begin in the index for shadows. */
+  plain: number
   box: T.Box3
   ball: T.Sphere
 }
@@ -271,6 +280,8 @@ type Chunk = {
   ball: T.Sphere
   /** Points along its road. */
   spine: T.Vector3[]
+  /** See `Plot.seenFrom`. */
+  rooms: number
 }
 
 /** Metres at which shapes change, for each quality. */
@@ -321,6 +332,7 @@ function tiles(
       shared: at,
       mid: at,
       end: at,
+      plain: 0,
       box: new T.Box3(),
       ball: new T.Sphere(),
     }
@@ -363,9 +375,14 @@ export class Scenery {
   /** Triangles that the last camera got, and all there are. */
   tris = 0
   total = 0
+  /** Everything that was stamped, for `Clones`. */
+  stamps: Spot[] = []
   private base!: T.BufferGeometry
   private shape!: T.BufferGeometry
   private stretches!: Stretches
+  private rooms: readonly Room[] = []
+  private lap = 1
+  private suns = new WeakMap<T.Mesh, Stretches>()
 
   constructor(plot: Plot, phone: boolean, run: Run = rush) {
     run(this.raise(plot, phone))
@@ -397,11 +414,15 @@ export class Scenery {
     })
     const geo = yield* geometrySteps(bags, true)
     this.base = geo
+    this.rooms = plot.rooms
+    this.lap = plot.track.lapLength
+    near.forEach((b, i) => {
+      const rooms = plot.seenFrom(i)
+      for (const spot of b.stamps) this.stamps.push({ ...spot, rooms })
+    })
     plot.empty()
     yield 'merge'
-    // The simple look only takes the colours, which run into each other.
-    const calm = yield* calmed(geo)
-    if (look.fine) geo.setAttribute('calm', calm)
+    yield* calmed(geo)
     const from = Uint32Array.from(geo.index!.array)
     const pos = geo.getAttribute('position').array
     const into = new Uint32Array(from.length)
@@ -427,6 +448,7 @@ export class Scenery {
         box: all,
         ball: all.getBoundingSphere(new T.Sphere()),
         spine,
+        rooms: plot.seenFrom(i),
       })
       yield 'tiles'
     }
@@ -453,6 +475,7 @@ export class Scenery {
       for (const c of this.chunks)
         for (const t of c.near) {
           plain.set(into.subarray(t.shared, t.end), many)
+          t.plain = many
           many += t.end - t.shared
         }
       this.shape.setIndex(new T.BufferAttribute(plain, 1))
@@ -476,13 +499,44 @@ export class Scenery {
     this.mesh.matrixAutoUpdate = false
   }
 
+  /**
+   * Has `mesh`, which shows `solid`, draw what a camera of the sun sees, or all
+   * of it if there is no camera.
+   */
+  readonly cast = (cam: T.Camera | null, mesh: T.Mesh) => {
+    let list = this.suns.get(mesh)
+    if (!list) this.suns.set(mesh, (list = new Stretches(mesh)))
+    list.clear()
+    if (cam)
+      frustum.setFromProjectionMatrix(
+        matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+      )
+    for (const c of this.chunks) {
+      if (cam && !frustum.intersectsSphere(c.ball)) continue
+      for (const t of c.near)
+        if (!cam || frustum.intersectsSphere(t.ball))
+          list.add(t.plain, t.end - t.shared)
+    }
+    list.done()
+  }
+
   /** All of it without bevels, for shadows and for whatever grows on it. */
   get solid() {
     return this.shape
   }
 
-  /** Chooses what this camera draws. Call it just before rendering. */
-  view(cam: T.PerspectiveCamera, fogFar: number, reach: Reach) {
+  /** The bit of the room at station `s`, or 0 out in the open. */
+  roomAt(s: number) {
+    const at = ((s % this.lap) + this.lap) % this.lap
+    const k = this.rooms.findIndex(({ s0, s1 }) => at >= s0 && at < s1)
+    return k < 0 ? 0 : 1 << k
+  }
+
+  /**
+   * Chooses what this camera draws. Call it just before rendering. `room` comes
+   * from `roomAt`.
+   */
+  view(cam: T.PerspectiveCamera, fogFar: number, reach: Reach, room = 0) {
     frustum.setFromProjectionMatrix(
       matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
     )
@@ -490,6 +544,7 @@ export class Scenery {
     const at = cam.position
     const seen: { from: number; to: number; d: number }[] = []
     for (const c of this.chunks) {
+      if (room && !(c.rooms & room)) continue
       if (c.box.distanceToPoint(at) > fogFar) continue
       if (!frustum.intersectsSphere(c.ball) || !frustum.intersectsBox(c.box))
         continue
