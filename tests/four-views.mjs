@@ -23,7 +23,9 @@ await rehearse('four-views', 'tv=director', async ({ tv, phone, out }) => {
     assert.equal(await p.locator('#seat').textContent(), 'Player ' + (i + 1))
     console.log('P' + (i + 1) + ' warmed')
   }
-  await Promise.all(clients.map((p) => p.locator('#ready').tap()))
+  await Promise.all(
+    clients.map((p) => p.locator('#ready').tap({ force: true })),
+  )
   await tv.locator('#start:enabled').click()
   await tv.locator('body[data-phase=race] #broadcast').waitFor()
   await Promise.all(

@@ -1,14 +1,13 @@
 // Thousand Tree Grove: a field without a road. White trunks in rows, bright
 // grass between them, bare earth below them, and orange trees to the horizon.
-import { sampleAt } from '../../course'
 import type { Model } from '../../clones'
 import { PLANTS } from '../../foliage'
-import { type Bag, hash, KIND } from '../../mesh'
+import { hash, KIND } from '../../mesh'
 import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { car } from '../../town'
-import { crowd, folk } from './folk'
-import { fruit, heap } from './fruit'
+import { crowd } from './folk'
+import { heap } from './fruit'
 import {
   AISLE,
   INK,
@@ -20,12 +19,9 @@ import {
   TREES,
   WHITE,
 } from './place'
+import { alley, bed, farmyard, orchard, plan, potEnd } from './orchard'
 import { across, blotch, roadSite, sweep } from './sweep'
 import { duck, machine, olive, pump } from './works'
-
-/** Grass in the alleys: three greens that take turns. */
-const MOWN = ['#73a544', '#6b9c3e', '#82b04e', '#7aa948'] as const
-const EARTH = ['#a5713f', '#99673a', '#b07b47', '#935f35'] as const
 
 /** Where each row of trees runs at a station, or none. */
 export function rowsAt(s: number): number[] {
@@ -54,182 +50,23 @@ export const MACHINES: readonly (readonly [number, number])[] = [
 ]
 export const PUMP = { s: 1044, lat: -20 }
 
-/**
- * The field itself. Every alley is a lane of its own: mown in two tones that
- * run with the trees, between dark beds, so that it shows from far away.
- */
+/** Every alley is a lane of its own, between dark beds that run with water. */
 function* field(stage: Stage) {
-  const w = (s: number, side: number) => {
-    const p = sampleAt(stage.track, s)
-    return side < 0 ? -p.leftW + 0.4 : p.rightW - 0.4
-  }
-  const dry = (s: number) =>
-    s > POND.s0 - 6 && s < POND.s1 + 6 ? POND.lat1 + 2 : -99
-  const clip = (s: number, lat: number) =>
-    Math.max(w(s, -1), dry(s), Math.min(w(s, 1), lat))
-  const slant = (k: number) => (s: number) =>
-    k * 9.4 + ((s - 996) / 14 - 3) * 3.4
-  const parts: {
-    a: number
-    z: number
-    rows: number[]
-    at: (k: number) => (s: number) => number
-  }[] = [
-    {
-      a: 838,
-      z: TRACTOR - 5,
-      rows: [-4, -3, -2, -1, 0, 1, 2, 3],
-      at: (k) => () => (k + 0.5) * AISLE,
-    },
-    {
-      a: TRACTOR + 5,
-      z: 942,
-      rows: [-4, -3, -2, -1, 0, 1, 2, 3],
-      at: (k) => () => (k + 0.5) * AISLE,
-    },
-    {
-      a: 987,
-      z: 1086,
-      rows: [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7],
-      at: slant,
-    },
-  ]
-  const BED = 1.05
-  for (const { a, z, rows, at } of parts) {
-    for (const k of rows) {
-      if (k % 5 === 4) yield 'field'
-      const row = at(k)
-      const next = at(k + 1)
-      // Nobody mows to a ruler: each alley starts and ends where it likes.
-      const from = a + hash(k * 3.1 + a) * 5
-      const to = z + hash(k * 5.7 + z) * 5
-      sweep(
-        stage,
-        from,
-        to,
-        (s) => {
-          const [l, r] = [row(s) + BED, next(s) - BED]
-          // Round at both ends, as a mower turns.
-          const near = Math.min(1, (s - from) / 5, (to - s) / 5)
-          const k = Math.sqrt(Math.max(0, 1 - (1 - near) ** 2))
-          return [0, 0.26, 0.5, 0.74, 1].map((u) => {
-            const v = 0.5 + (u - 0.5) * k
-            // Grass creeps over the edge in tongues.
-            const side = u === 0 ? -1 : u === 1 ? 1 : 0
-            const creep =
-              side *
-              (0.16 +
-                0.17 * Math.sin(s * 1.9 + side * 2 + row(s)) +
-                0.16 * hash(Math.round(s) + side * 31 + row(a)))
-            return [clip(s, l + (r - l) * v + creep), 0.035] as const
-          })
-        },
-        (s, i) =>
-          MOWN[
-            (i < 2 ? 0 : 2) +
-              (hash(Math.floor(s / 6) + k * 9 + i) > 0.6 ? 1 : 0)
-          ],
-        { step: 1, long: 6, kind: KIND.lawn },
-      )
-      sweep(
-        stage,
-        from - 1,
-        to + 1,
-        (s) =>
-          [
-            [-BED - 0.1, 0.03],
-            [-0.5, 0.1],
-            [0.5, 0.1],
-            [BED + 0.1, 0.03],
-          ].map(([o, up]) => {
-            const k = Math.min(
-              1,
-              0.05 + (s - from + 1) / 4,
-              0.05 + (to + 1 - s) / 4,
-            )
-            return [
-              clip(s, row(s) + o * Math.sqrt(Math.max(0, k))),
-              up,
-            ] as const
-          }),
-        (s, i) => pickOf(EARTH, Math.floor(s / 3) + i * 7 + k * 13),
-        { step: 2, long: 6, kind: KIND.dirt },
-      )
-    }
+  const { lanes, rows } = plan(stage)
+  for (const lane of lanes) {
+    alley(stage, lane)
     yield 'field'
   }
-}
-
-/** A trunk painted white, as growers do, under a crown that clears a kart. */
-function orchard(stage: Stage) {
-  TREES.forEach(({ s, lat }, i) => {
-    across(
-      stage,
-      s,
-      (b, far) => {
-        b.kind = KIND.plain
-        b.tube(
-          '#fffdf4',
-          0,
-          -0.2,
-          0,
-          0.42,
-          0.04,
-          2.7,
-          0,
-          0.27,
-          far ? 5 : 10,
-          false,
-        )
-        // Three limbs carry a crown that is high enough for karts and lenses.
-        b.kind = KIND.bark
-        const spin = hash(i * 5.3) * 6.3
-        ball(b, '#8a6a4a', 0.04, 2.62, 0, 0.4, 0.3, far ? 5 : 10, far ? 3 : 6)
-        for (let k = 0; k < (far ? 1 : 4); k++) {
-          const a = spin + k * 1.57
-          b.tube(
-            '#8a6a4a',
-            0.03,
-            2.5,
-            0,
-            0.2,
-            Math.cos(a) * 1.25,
-            4.4,
-            Math.sin(a) * 1.25,
-            0.1,
-            far ? 4 : 6,
-            false,
-          )
-        }
-        b.kind = KIND.plain
-        const size = 1.24 + hash(i * 3.3) * 0.2
-        b.stamp(i % 3 ? PLANTS.orange : PLANTS.blossom, {
-          x: 0,
-          y: 3.3,
-          z: 0,
-          size: [size, size * 0.72, size],
-          turn: hash(i * 7.1) * 6.3,
-        })
-        if (far) return
-        // What has fallen lies round the foot.
-        for (let k = 0; k < 11; k++) {
-          const a = hash(i * 3 + k * 7.1) * 6.3
-          const r = 0.6 + hash(i + k * 3.3) * 1.5
-          const [x, z] = [Math.cos(a) * r, Math.sin(a) * r * 1.4]
-          fruit(b, x, 0.17, z, 0.15 + hash(k + i) * 0.04, i + k)
-        }
-      },
-      lat,
-    )
-    const at = roadSite(stage, s, lat)
-    stage.land.cast(at.x, at.z, 2.6, 3.4, 0.45)
-  })
+  for (const row of rows) {
+    bed(stage, row)
+    yield 'beds'
+  }
 }
 
 /** Smudge pots stand close to the trunks, where nobody can drive. */
 export function pots(): { s: number; lat: number }[] {
   return TREES.map(({ s, lat }, i) => ({
-    s: s + (hash(i * 3.7) > 0.5 ? 2.3 : -2.3),
+    s: s - potEnd(i) * 2.3,
     lat: lat + (hash(i * 9.1) - 0.5) * 0.4,
   }))
 }
@@ -495,41 +332,8 @@ function wonder(stage: Stage) {
   stage.lamp(at, '#c8ff7a', 26, 1.8, 10)
 }
 
-/** Pickers on ladders, and people who came to see the karts dodge. */
-function pickers(stage: Stage) {
-  TREES.forEach(({ s, lat }, i) => {
-    if (i % 9 !== 4) return
-    across(
-      stage,
-      s,
-      (b, far) => {
-        b.kind = KIND.wood
-        for (const x of [-0.3, 0.3])
-          b.tube('#e2b676', x * 1.5, 0, 0.2, 0.07, x * 0.6, 4.4, -0.2, 0.05, 4)
-        if (!far)
-          for (let k = 0; k < 8; k++)
-            b.box(
-              '#c98d52',
-              0,
-              0.5 + k * 0.5,
-              0.16 - k * 0.045,
-              0.8 - k * 0.06,
-              0.06,
-              0.07,
-            )
-        b.kind = KIND.plain
-        folk(b, far, {
-          y: 2.6,
-          z: 0.35,
-          seed: i,
-          hat: ['#e9cf8a', ORANGE, WHITE][i % 3],
-          brim: 1,
-          pose: 'wave',
-        })
-      },
-      lat,
-    )
-  })
+/** People who came to see the karts dodge. */
+function visitors(stage: Stage) {
   crowd(stage, 846, 27.6, 7)
   crowd(stage, 920, 27.8, 9)
   crowd(stage, 930, -27.8, 9)
@@ -708,7 +512,7 @@ export function* country(stage: Stage) {
 
 export function* grove(stage: Stage) {
   yield* field(stage)
-  orchard(stage)
+  yield* orchard(stage)
   yield 'orchard'
   for (const { s, lat } of pots()) {
     stage.close(roadSite(stage, s, lat), (b) => b.stamp(POT, { turn: s }))
@@ -720,8 +524,9 @@ export function* grove(stage: Stage) {
   yield* yard(stage)
   wonder(stage)
   yield 'olive'
-  pickers(stage)
-  yield 'pickers'
+  visitors(stage)
+  yield 'visitors'
+  yield* farmyard(stage)
   entry(stage)
   trail(stage)
   yield 'trail'

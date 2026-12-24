@@ -27,7 +27,7 @@ import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { YAWN } from './coaster'
 import { off, type P3 } from './kit'
 import { crossing, SHUT } from './surf'
-import { karts as watched } from './watch'
+import { karts as watched, splashes, surfing } from './watch'
 
 const SMOKE = {
   ...puff('#5c6270', 1.5, 4.2, 0.5),
@@ -172,6 +172,20 @@ export function fx(kit: FxKit): ThemeFx {
         )
       }
     }
+    // Somebody holds a lamp for the star of the show.
+    const star = surfing.get(track)
+    if (star?.on) flare(star.x, star.y, star.z, '#fff0d2', 9, 1.1)
+    for (const { x, y, z, big } of splashes.splice(0))
+      for (let i = 0; i < 26 * less * big; i++)
+        motes.add(
+          i % 3 ? SHEET : BURST,
+          x + r(1),
+          y + r(1),
+          z + r(1),
+          r(5),
+          2 + r(5),
+          r(5),
+        )
     for (const k of karts) {
       if (k.wrapS < PIPE0 - 4 || k.wrapS > PIPE1 + 14) continue
       const inside = k.wrapS > PIPE0 && k.wrapS < PIPE1

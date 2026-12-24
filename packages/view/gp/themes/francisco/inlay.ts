@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import { hash, ink, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
 import { sampleAt } from '../../course'
@@ -485,6 +486,101 @@ function crosswalk(stage: Stage, s: number, long = 3.4) {
   }
 }
 
+/** An arrow on the asphalt that bends to the right, 7 m long. */
+function turnRight(pen: Pen) {
+  const white = '#e9e4d8'
+  pen(white, [
+    [-0.2, -3.4],
+    [0.2, -3.4],
+    [0.2, 0.2],
+    [-0.2, 0.2],
+  ])
+  for (let i = 0; i < 4; i++) {
+    const [a0, a1] = [i, i + 1].map((k) => Math.PI - (k / 4) * (Math.PI / 2))
+    pen(white, shift(arc(1, 1.4, a1, a0, 2), 1.2, 0.2))
+  }
+  pen(white, [
+    [1.18, 0.7],
+    [1.18, 2.1],
+    [2.6, 1.4],
+  ])
+}
+
+/** Where men have dug for pipes: a darker square with a seam of tar. */
+function patch(pen: Pen, far: boolean, w: number, h: number, seed: number) {
+  const at = (x: number, y: number, k: number): P2 => [
+    x * (w / 2 + k) + (hash(seed + x * 3 + y) - 0.5) * 0.3,
+    y * (h / 2 + k) + (hash(seed + x + y * 5) - 0.5) * 0.3,
+  ]
+  const square = (k: number) => [
+    at(-1, -1, k),
+    at(1, -1, k),
+    at(1, 1, k),
+    at(-1, 1, k),
+  ]
+  if (!far) pen('#2c303c', square(0.07))
+  pen(pick4(['#4b505e', '#525766', '#474c5a', '#585d6b'], seed), square(0), 1)
+}
+const pick4 = (list: readonly string[], seed: number) =>
+  list[Math.floor(hash(seed) * list.length)]
+
+/** A crack that somebody has filled with tar, `long` metres along the road. */
+function seam(pen: Pen, long: number, seed: number) {
+  const n = Math.round(long / 0.9)
+  let x = 0
+  for (let i = 0; i < n; i++) {
+    const to = x + (hash(seed + i * 1.7) - 0.5) * 0.7
+    const [y0, y1] = [i * 0.9 - long / 2, (i + 1) * 0.9 - long / 2]
+    pen('#2f333f', [
+      [x - 0.05, y0],
+      [x + 0.05, y0],
+      [to + 0.05, y1 + 0.03],
+      [to - 0.05, y1 + 0.03],
+    ])
+    x = to
+  }
+}
+
+/** Streets that have been driven on since 1873. */
+function* worn(stage: Stage) {
+  for (const [s, lat] of [
+    [193, -5.2],
+    [193, 1.6],
+    [207, -5.2],
+    [207, 1.6],
+  ])
+    lay(stage, s, lat, (pen) => turnRight(pen), 1.1)
+  for (const [i, [s, lat, w, h]] of (
+    [
+      [200, -6.4, 2.6, 5],
+      [211, -1.4, 3.4, 2.4],
+      [222, 2.2, 2.2, 6],
+      [231, -6, 3, 4],
+      [241, 2.4, 2.8, 3.4],
+      [274, -5.6, 3, 5],
+      [283, 2.6, 2.6, 3],
+      [303, -6.6, 2.2, 6],
+      [310, 2.4, 3, 2.6],
+      [331, -5.4, 3, 4],
+      [357, -6, 2.8, 5],
+      [366, 2.2, 2.4, 4],
+      [390, -5.2, 3.2, 3],
+      [401, 2.2, 2.6, 5],
+    ] as const
+  ).entries())
+    lay(stage, s, lat, (pen, far) => patch(pen, far, w, h, i * 3.1))
+  yield 'patches'
+  for (let i = 0; i < 26; i++) {
+    const s = 192 + i * 8.3
+    if (JAPANTOWN.crests.some((c) => s > c - 14 && s < c + 6)) continue
+    const lat = (hash(i * 5.7) - 0.5) * 15
+    lay(stage, s, lat, (pen, far) => {
+      if (!far) seam(pen, 4 + hash(i) * 5, i * 9.3)
+    })
+  }
+  yield 'seams'
+}
+
 /** Petals that the wind has swept against a kerb. */
 function drift(stage: Stage, s: number, side: number, long: number) {
   const p = stage.sample(s)
@@ -535,6 +631,19 @@ function drift(stage: Stage, s: number, side: number, long: number) {
   })
 }
 
+/** Iron covers on the hills. The nights are cold, and what is below is warm. */
+export const LIDS = [
+  [203, 5.4],
+  [216, 1.4],
+  [234, -4.4],
+  [272, 2.6],
+  [300, -4.6],
+  [334, 2.9],
+  [358, 2.8],
+  [396, 2.8],
+  [406, -4.8],
+] as const
+
 /** Everything that lies flat on the ground of the town. */
 export function* inlays(stage: Stage) {
   yield* floors(stage)
@@ -571,7 +680,8 @@ export function* inlays(stage: Stage) {
       },
       1.04,
     )
-  for (const s of [190, 285, 297, 341, 353, 1280]) {
+  yield* worn(stage)
+  for (const s of [227, 285, 297, 341, 353, 1280]) {
     crosswalk(stage, s)
     yield 'crosswalk'
   }
@@ -593,14 +703,7 @@ export function* inlays(stage: Stage) {
       [86, -4],
       [112, 6],
       [150, -2],
-      [214, 3.6],
-      [234, -3.4],
-      [276, 4],
-      [300, -4.2],
-      [334, 3.6],
-      [356, 5],
-      [396, 4],
-      [406, -4],
+      ...LIDS,
       [1286, 7.6],
       [1330, 3],
       [1376, -3],

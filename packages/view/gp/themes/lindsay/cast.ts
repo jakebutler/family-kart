@@ -12,7 +12,7 @@ import { sampleAt } from '../../course'
 import { type Bag, hash, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball } from '../../shapes'
-import type { Site, Stage } from '../../stage'
+import type { Stage } from '../../stage'
 import type { Frame } from '../../theme'
 import {
   band,
@@ -53,6 +53,7 @@ import {
 } from './machines'
 import { TOWER } from './models'
 import { chew, LIPS, packerRig } from './packer'
+import { run, works } from './throat'
 import { patches } from './patches'
 import { ORANGE, RED, WHITE } from './place'
 import { mallet, MALLETS } from './play'
@@ -61,6 +62,7 @@ import { drifts, frames, SNOWY } from './snow'
 import { pressOf, sinceDinner } from './squash'
 import { HOUSE_AT, lot, TOWER_AT } from './street'
 import { floorAt, roadSite } from './sweep'
+import { chase } from './mural'
 import { tankWater } from './waters'
 import { HUB, MACHINE, truck } from './works'
 
@@ -369,6 +371,16 @@ export function cast(stage: Stage, phone: boolean): Cast {
     130,
   )
 
+  stand(
+    works,
+    14,
+    roadSite(stage, LIPS),
+    (f, o) => {
+      run(o, f.t, f.boarded?.(0) ?? Infinity, pressOf(track).hungry)
+    },
+    110,
+  )
+
   // ---- The xylophone
   MALLETS.forEach(({ s, side, color }, i) => {
     const p = sampleAt(track, s)
@@ -575,6 +587,7 @@ export function cast(stage: Stage, phone: boolean): Cast {
     heaters.filter((q) => q.s >= 965),
   ].map(fires)
   const water = tankWater(track)
+  const lights = chase(stage)
 
   for (const [a, b] of SNOWY) {
     const at = { ...roadSite(stage, (a + b) / 2), yaw: 0 }
@@ -594,9 +607,12 @@ export function cast(stage: Stage, phone: boolean): Cast {
 
   const ground = patches(stage, phone)
   return castRoles(track, phone, roles, {
-    actors: [...mine, ...ground].map((m) => m.a).concat(water, flames),
+    actors: [...mine, ...ground]
+      .map((m) => m.a)
+      .concat(water, flames, ...lights),
     play(f) {
       water.live = true
+      for (const l of lights) l.live = true
       for (const a of flames) a.live = f.lap >= 3
       for (const m of ground) m.a.live = m.play(f)
       for (const m of mine) {

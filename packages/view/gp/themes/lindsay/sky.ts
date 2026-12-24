@@ -6,14 +6,15 @@ import type { Theme } from '../../theme'
 const laps: LapSky[] = [
   {
     ...SKIES.noon,
-    zenith: '#2f86d6',
-    horizon: '#ffdfae',
-    fog: '#ecdfc0',
-    near: 120,
-    far: 400,
+    zenith: '#2478d2',
+    horizon: '#e2e6e0',
+    fog: '#c6d6de',
+    near: 190,
+    far: 640,
     sun: '#ffe6b0',
     hemiSky: '#e2f0ff',
     hemiGround: '#b5a468',
+    dust: 0.5,
     at: [132, 38],
     cloud: '#fffdf4',
     cover: 0.32,
@@ -22,14 +23,15 @@ const laps: LapSky[] = [
   },
   {
     ...SKIES.sunset,
-    zenith: '#4f74bd',
-    horizon: '#ffc878',
-    fog: '#f6c286',
-    near: 80,
-    far: 290,
-    sun: '#ffc070',
-    hemiSky: '#ffe2c8',
+    zenith: '#3a63b8',
+    horizon: '#ffc79a',
+    fog: '#d9b4a8',
+    near: 130,
+    far: 470,
+    sun: '#ffc788',
+    hemiSky: '#cfdcf6',
     hemiGround: '#a5835a',
+    dust: 0.7,
     at: [250, 17],
     cloud: '#ffd8a6',
     cover: 0.36,
@@ -57,7 +59,9 @@ const laps: LapSky[] = [
 
 const horizon = `
   // The Sierra Nevada stands in the east, the low Coast Range in the west.
-  float tall = exp(-(az - 0.75) * (az - 0.75) * 30.0);
+  // It is turned a little, so that the rows of the grove run toward it.
+  float east = fract(az - 0.86 + 0.5) - 0.5;
+  float tall = exp(-east * east * 17.0);
   float crest = -1.0;
   float fan = 0.0;
   float own = 0.0;
@@ -70,9 +74,9 @@ const horizon = `
       float h = fract(sin(mod(c, n) * 91.7 + float(k) * 3.0) * 4375.5);
       float g = fract(sin(mod(c, n) * 47.3 + float(k) * 5.0) * 7213.1);
       float apex = c + 0.25 + 0.5 * g;
-      float r = apex / n - 0.75;
-      float big = exp(-r * r * 30.0);
-      float top = 0.03 + 0.02 * h + big * (k == 0 ? 0.1 + 0.115 * h : 0.05 + 0.1 * h);
+      float r = fract(apex / n - 0.86 + 0.5) - 0.5;
+      float big = exp(-r * r * 17.0);
+      float top = 0.03 + 0.02 * h + big * (k == 0 ? 0.125 + 0.13 * h : 0.05 + 0.1 * h);
       float wide = (u - apex) / n;
       float slope = 1.5 + 2.6 * big + 1.4 * g * big;
       float y = top - abs(wide) * slope + 0.12 * top * (texture2D(uNoise, vec2(az * 11.0, 0.3 * float(k))).g - 0.5);
@@ -84,15 +88,23 @@ const horizon = `
     }
   }
   if (d.y < crest) {
-    vec3 granite = mix(vec3(0.3, 0.29, 0.3), uZenith, 0.15);
-    col = cragAt(d, az, crest, clamp(fan, -1.0, 1.0), granite, 0.075 + 0.02 * own + (1.0 - tall) * 0.3, 0.045, 1.0);
-    col = mix(uFog, col, smoothstep(-0.03, 0.1, d.y) * mix(0.62, 0.93, tall));
+    vec3 granite = mix(vec3(0.27, 0.28, 0.32), uZenith, 0.2);
+    col = cragAt(d, az, crest, clamp(fan, -1.0, 1.0), granite, 0.062 + 0.02 * own + (1.0 - tall) * 0.3, 0.045, 1.0);
+    col = mix(uFog, col, smoothstep(-0.03, 0.045, d.y) * mix(0.72, 0.98, tall));
   }
-  // Foothills in front, golden by day.
-  float foot = 0.012 + (0.03 + 0.045 * tall) * peak(az, 17.0, 5.0) + 0.02 * tall;
-  if (d.y < foot) {
-    vec3 hill = cragAt(d, az, foot, 0.0, vec3(0.6, 0.47, 0.24), 9.0, 0.02, 0.3);
-    col = mix(uFog, hill, smoothstep(-0.01, 0.07, d.y) * 0.6);
+  // Foothills in front, one chain behind the other, in the haze of the valley.
+  for (int k = 0; k < 2; k++) {
+    float n = k == 0 ? 23.0 : 37.0;
+    float seed = k == 0 ? 5.0 : 9.0;
+    float bump = peak(az, n, seed) * 0.65 + peak(az, n * 3.0, seed + 2.0) * 0.35;
+    float foot = k == 0
+      ? 0.022 + (0.034 + 0.04 * tall) * bump
+      : 0.008 + (0.026 + 0.018 * tall) * bump;
+    if (d.y < foot) {
+      vec3 hill = cragAt(d, az, foot, 0.0, k == 0 ? vec3(0.42, 0.4, 0.27) : vec3(0.36, 0.4, 0.2), 9.0, k == 0 ? 0.02 : 0.03, 0.4);
+      float clear = smoothstep(-0.004, foot, d.y);
+      col = mix(uFog, hill, (k == 0 ? 0.5 : 0.66) * (0.3 + 0.7 * clear));
+    }
   }
 `
 
@@ -105,10 +117,10 @@ const places: Place[] = [
     air: (lap) =>
       lap < 3
         ? {
-            fog: '#f7d9a6',
-            near: 46,
-            far: 330,
-            dust: 2.1,
+            fog: '#efdfc0',
+            near: 80,
+            far: 520,
+            dust: 1.7,
             lamps: 0.45,
             hemiSky: '#fff0d8',
             hemiGround: '#d8a878',
@@ -131,9 +143,9 @@ const places: Place[] = [
     ease: 40,
     air: (lap) =>
       lap === 1
-        ? { fog: '#f6e8cc', near: 34, far: 230, dust: 2 }
+        ? { fog: '#dfe2da', near: 130, far: 560, dust: 1.1 }
         : lap === 2
-          ? { dust: 1.6 }
+          ? { dust: 1 }
           : { fog: '#161f5a', near: 60, far: 280, dust: 0.45 },
   },
 ]

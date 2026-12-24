@@ -4,6 +4,7 @@ import {
   FLIP1,
   FLIP2,
   LANES,
+  POPS,
   PLUNGER,
   RAMP,
 } from '../../../../gp/courses/longbeach'
@@ -31,6 +32,7 @@ import {
   WHITE,
 } from './kit'
 import { strokes } from './strokes'
+import { overhead } from './wireform'
 
 /**
  * The Pike: an old amusement pier whose main street is a pinball table, two
@@ -180,12 +182,7 @@ function* burst(stage: Stage) {
       0.6,
       false,
     )
-    for (const [d, lat] of [
-      [0, 0],
-      [13, -4.4],
-      [13, 4.4],
-      [28, 0],
-    ]) {
+    for (const [d, lat] of POPS) {
       const at = BUMP - LANES + d
       a.layer = 3
       a.disc('#d92c6b', at, lat, 3.6)
@@ -1252,6 +1249,7 @@ export function* pike(stage: Stage) {
   yield* shooter(stage)
   yield 'shooter'
   yield* wires(stage)
+  yield* overhead(stage)
   yield* plastics(stage)
   yield 'plastics'
   yield* pier(stage)
