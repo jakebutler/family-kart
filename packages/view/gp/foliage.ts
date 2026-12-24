@@ -44,11 +44,12 @@ type Leaves = {
 }
 
 /** Share of the twigs at each level, and leaves that each of them loses. */
-const SHARE = [1, 0.5, 0.22, 0.045]
+const SHARE = [1, 0.62, 0.24, 0.045]
 const LESS = [0, 2, 2, 3]
 /** How much longer the leaves are that are left. */
-const GROW = [1, 1.4, 1.75, 2.5]
+const GROW = [1, 1.22, 1.68, 2.5]
 
+const tint = new T.Color()
 const n0 = new T.Vector3()
 const d0 = new T.Vector3()
 const s0 = new T.Vector3()
@@ -76,6 +77,7 @@ function leaf(
   wide: number,
   shade: number,
   gloss = 0.45,
+  c = WHITE,
 ) {
   s0.crossVectors(d, n)
   if (s0.lengthSq() < 1e-6) s0.set(1, 0, 0)
@@ -101,17 +103,18 @@ function leaf(
       l0.y,
       l0.z,
       0,
-      WHITE,
+      c,
       shade * dim,
     )
   }
+  // Dark along the rib and light at its rim, so that each one reads.
   b.sway = sway * 0.8
-  const root = at(0, 0, 0, 0.72, 0)
+  const root = at(0, 0, 0, 0.62, 0)
   b.sway = sway
-  const left = at(0.46, -1, w * 0.36, 1, -0.5)
-  const right = at(0.46, 1, w * 0.36, 1, 0.5)
+  const left = at(0.46, -1, w * 0.36, 1.16, -0.5)
+  const right = at(0.46, 1, w * 0.36, 1.1, 0.5)
   b.sway = sway * 1.25
-  const tip = at(1, 0, -long * 0.12, 1.12, 0)
+  const tip = at(1, 0, -long * 0.12, 1.02, 0)
   b.both(root, tip, left)
   b.both(root, right, tip)
   b.sway = sway
@@ -285,6 +288,9 @@ function crown(
         d0.y -= droop
         d0.normalize()
         const own = hash(v * 1.3 + k * 2.7)
+        // No two twigs are quite the same green, and a few leaves have turned.
+        const warm = (hash(v * 5.7) - 0.4) * 0.22 + (own > 0.93 ? 0.24 : 0)
+        tint.setRGB(1 + warm, 1 + warm * 0.25, 1 - Math.abs(warm) * 0.7)
         const sun = 0.5 * clamp(soft.y, 0, 1) + 0.42 * own * (0.5 + up * 0.5)
         b.slot = slot + clamp(0.06 + sun, 0, 0.98)
         leaf(
@@ -299,6 +305,7 @@ function crown(
           o.wide,
           bright * (0.92 + 0.16 * own),
           o.bloom ? 0.2 : 0.45,
+          o.bloom ? WHITE : tint,
         )
       }
     }
@@ -641,22 +648,22 @@ const broad = (
   })
 
 const oak = broad('oak', ['#2f6b34', '#8cc152', '#7a5136', '#8cc152'], {
-  long: 0.55,
-  wide: 0.56,
-  fan: 6,
-  dense: 2.7,
+  long: 0.37,
+  wide: 0.6,
+  fan: 7,
+  dense: 5.2,
   droop: 0.2,
 })
 const fruited = broad(
   'fruit tree',
   ['#2f7a34', '#6cb44c', '#7a5136', '#ff9a2e'],
-  { long: 0.52, wide: 0.5, fan: 6, dense: 2.8, droop: 0.3 },
+  { long: 0.38, wide: 0.52, fan: 6, dense: 4.8, droop: 0.3 },
   { many: 34, seed: 5 },
 )
 const maple = broad(
   'maple',
   ['#a83a22', '#ffb04a', '#6f5140', '#ffd75a'],
-  { long: 0.6, wide: 0.72, fan: 5, dense: 2.6, droop: 0.45, sway: 0.11 },
+  { long: 0.42, wide: 0.76, fan: 6, dense: 4.6, droop: 0.45, sway: 0.11 },
   { n: 7, flat: 1.12, wide: 2.6, seed: 8, r: 0.26 },
 )
 
