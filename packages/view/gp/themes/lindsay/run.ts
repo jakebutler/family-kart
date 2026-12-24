@@ -81,20 +81,22 @@ function* outside(stage: Stage) {
           const y = floorAt(p, x)
           return [
             [x - 0.24, y - 0.4],
-            [x - 0.24, y + 0.22],
-            [x + 0.24, y + 0.22],
+            [x - 0.24, y + 0.13],
+            [x - 0.15, y + 0.22],
+            [x + 0.15, y + 0.22],
+            [x + 0.24, y + 0.13],
             [x + 0.24, y - 0.4],
           ]
         },
         (s, k) =>
-          k !== 1
+          k === 0 || k === 4
             ? isPoured(s)
               ? MINT
               : '#8a5a36'
             : Math.floor(s / 4) % 2
               ? ORANGE
-              : WHITE,
-        { step: 2, long: 8 },
+              : CREAM,
+        { step: 2, long: 8, kind: KIND.wood },
       )
     yield 'lip'
     // Iron hoops round it, and lamps on posts for the last lap.
@@ -112,6 +114,17 @@ function* outside(stage: Stage) {
         })
         b.kind = isPoured(s) ? KIND.concrete : KIND.steel
         pipe(b, isPoured(s) ? '#bdb5a4' : '#5a4a44', line, 0.2, 5)
+        // Each hoop ends in a strap over the lip, with two bolts.
+        b.kind = KIND.steel
+        for (const e of [-1, 1]) {
+          const x = e < 0 ? -p.leftW : p.rightW
+          const y = floorAt(p, x)
+          b.box('#6d6a70', x, y - 0.08, 0, 0.54, 0.66, 0.34)
+          for (const z of [-0.1, 0.1])
+            ball(b, '#c9ccd0', x, y + 0.25, z, 0.05, 0.035, 7, 4)
+          for (const h of [-0.1, -0.28])
+            ball(b, '#c9ccd0', x - e * 0.27, y + h, 0, 0.045, undefined, 6, 4)
+        }
         b.kind = KIND.plain
       })
       if (n % 3) continue
@@ -119,20 +132,29 @@ function* outside(stage: Stage) {
       const x = side < 0 ? -p.leftW : p.rightW
       const y = floorAt(p, x)
       across(stage, s, (b, far) => {
-        b.box(GREEN, x + side * 0.4, y + 1.4, 0, 0.18, 3.6, 0.18)
-        b.glow = 1
-        ball(
-          b,
-          '#ffb03c',
-          x + side * 0.4,
-          y + 3.4,
-          0,
-          0.3,
-          undefined,
-          far ? 5 : 9,
-          far ? 3 : 6,
-        )
+        const u = x + side * 0.4
+        const top = y + 3.4
+        if (far) {
+          b.box(GREEN, u, y + 1.4, 0, 0.18, 3.6, 0.18)
+          b.glow = 0.7
+          ball(b, '#ffb03c', u, top, 0, 0.3, undefined, 5, 3)
+          b.glow = 0
+          return
+        }
+        // A lamp like an orange in the hand of an iron branch.
+        b.tube(GREEN, u, y - 0.4, 0, 0.11, u, y + 3, 0, 0.07, 8)
+        for (const h of [0, 0.9, 2.2])
+          b.tube(GREEN, u, y + h, 0, 0.13, u, y + h + 0.1, 0, 0.13, 8)
+        b.kind = KIND.steel
+        b.tube('#a5752e', u, top - 0.42, 0, 0.09, u, top - 0.24, 0, 0.2, 10)
+        b.kind = KIND.peel
+        b.glow = 0.5
+        ball(b, '#ffa02c', u, top, 0, 0.29, undefined, 14, 9)
         b.glow = 0
+        b.kind = KIND.leaf
+        b.tube('#3f7a3a', u, top + 0.25, 0, 0.03, u, top + 0.42, 0, 0.02, 5)
+        ball(b, '#58a344', u + 0.13, top + 0.38, 0, 0.15, 0.04, 8, 4)
+        b.kind = KIND.plain
       })
       stage.lamp(roadSite(stage, s, x * 0.8, y), '#ffb03c', 13, 1.5, 3)
     }
