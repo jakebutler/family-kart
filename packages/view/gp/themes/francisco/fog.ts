@@ -50,7 +50,7 @@ function heap(x: number, z: number, much: number, big: number, seed: number) {
   const two = domes(x + b, z - a, big * 0.95, seed + 9)
   const three = domes(x, z, big * 0.42, seed + 17)
   const high = one * 0.56 + two * 0.31 + three * 0.13
-  const edge = Math.sqrt(clamp(much * 1.5, 0, 1))
+  const edge = 1 - (1 - clamp(much * 1.15, 0, 1)) ** 2.2
   return { y: -3 + (3 + big * (0.25 + high * 1.05)) * edge, high: high * edge }
 }
 

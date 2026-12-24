@@ -1,13 +1,14 @@
 import { reach } from '../../land'
 import { actor, part, type Actor } from '../../cast'
 import { pick } from '../../course'
-import { hash, KIND } from '../../mesh'
+import { hash, ink, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
 import type { Act, Frame } from '../../theme'
 import { strip, type Rib } from './draw'
 import { person, puppet } from './festival'
 import { traffic } from './machines'
+import { wave } from './market'
 import { BRASS, CREAM, DUSK, GOLD, ORANGE, PAPER, RED } from './palette'
 import { cableCar } from './tram'
 
@@ -139,7 +140,118 @@ function people(stage: Stage) {
   }
 }
 
-export const tramway: Act = [deck, people]
+const RAINBOW = [
+  '#e2472d',
+  '#ff8a2e',
+  '#ffcf4a',
+  '#4fae6b',
+  '#3f8fd8',
+  '#7b3fa0',
+]
+
+/** The rainbow tunnel of the headlands, one mouth at each end of the deck. */
+function mouths(stage: Stage) {
+  for (const [s, back] of [
+    [FROM + 1.5, 1],
+    [TO + 1, -1],
+  ] as const) {
+    const at = onDeck(stage, s, WIDE / 2)
+    // Local +z is out of the tunnel.
+    stage.stand({ ...at, yaw: at.yaw + (back > 0 ? Math.PI : 0) }, (b, far) => {
+      const n = far ? 8 : 26
+      const arch = (r: number, high: number, i: number): [number, number] => {
+        const a = (i / n) * Math.PI
+        return [Math.cos(a) * r, Math.sin(a) * r * 0.62 + high]
+      }
+      const band = (
+        color: string,
+        r0: number,
+        r1: number,
+        z: number,
+        deep: number,
+        kind: number,
+      ) => {
+        b.kind = kind
+        for (let i = 0; i < n; i++) {
+          const [p, q] = [arch(r0, 2.2, i), arch(r0, 2.2, i + 1)]
+          const [t, u] = [arch(r1, 2.2, i), arch(r1, 2.2, i + 1)]
+          const c = ink(color)
+          const v = (x: number[], k: number) => b.vert(x[0], x[1], k, c)
+          b.quad(v(p, z), v(t, z), v(q, z), v(u, z))
+          b.quad(v(t, z), v(t, z - deep), v(u, z), v(u, z - deep))
+        }
+        for (const e of [-1, 1]) {
+          const w = r1 - r0
+          b.box(color, e * (r0 + w / 2), 0.5, z - deep / 2, w, 3.4, deep)
+        }
+      }
+      RAINBOW.forEach((c, i) =>
+        band(
+          c,
+          5.5 - (i + 1) * 0.17,
+          5.5 - i * 0.17,
+          0.5 - i * 0.1,
+          0.6,
+          KIND.gloss,
+        ),
+      )
+      band('#b9bec8', 5.5, 5.85, 0.3, 2.2, KIND.concrete)
+      // Inside it is as dark as paint can make it, but for a row of lamps that
+      // gets smaller: cars drive into the dark and are gone.
+      band('#11141d', 0, 5.4, -1, 0.04, KIND.rubber)
+      b.glow = 0.8
+      for (let i = 0; i < 5; i++) {
+        const k = 1 / (1 + i * 0.75)
+        for (const x of [-1, 1])
+          b.box(
+            '#ffd28a',
+            x * 3.1 * k,
+            1.9 + 2 * k,
+            -0.95,
+            0.9 * k,
+            0.16 * k,
+            0.05,
+          )
+      }
+      b.glow = 0
+      // A headland over it: rock below, grass on top, and away from the road.
+      const off = back > 0 ? 1 : -1
+      const fine = far ? 2 : 3
+      b.kind = KIND.brick
+      b.box('#a39c8e', 0, -0.6, -6.9, 11, 11, 10)
+      b.kind = KIND.concrete
+      for (const y of [4.95, -1.4])
+        b.box('#c4c0b6', 0, y, -6.9, 11.3, 0.4, 10.3)
+      b.kind = KIND.rock
+      b.lump('#8f8478', off * 3.4, -7, -10.2, 8.6, 13.4, 8.4, 3, fine)
+      b.lump('#9a8e80', off * 1.6, 1.4, -9.2, 6.6, 4.9, 6.4, 5, fine)
+      b.kind = KIND.leaf
+      b.lump('#76a552', off * 2.6, 2.6, -10, 7.6, 4.7, 7, 8, fine)
+      b.lump('#699849', off * 5.6, -0.6, -11, 6.4, 5.2, 7, 11, fine)
+      b.lump('#83b25c', off * 0.7, 5.5, -7, 5.2, 1.7, 4.8, 14, fine)
+      b.kind = KIND.plain
+    })
+    stage.lamp(at, '#ffc27a', 14, 1.3, 4)
+    // The great wave rolls over the wall that whoever lands looks at.
+    const yaw = at.yaw + (back > 0 ? Math.PI : 0)
+    const off = back > 0 ? 1 : -1
+    const [x, z] = [-off * 5.56, -6.9]
+    stage.signs.picture(
+      'festival wave',
+      2,
+      wave,
+      at.x + Math.cos(yaw) * x - Math.sin(yaw) * z,
+      at.y + 2.4,
+      at.z + Math.sin(yaw) * x + Math.cos(yaw) * z,
+      yaw + (off * Math.PI) / 2,
+      9.2,
+      4.4,
+      { lit: true },
+    )
+  }
+}
+
+export const tramway: Act = [deck, people, mouths]
 
 // ---- What drives on it ------------------------------------------------------
 
@@ -241,8 +353,10 @@ export function tramLife(stage: Stage, phone: boolean) {
   const a: Actor = actor(carsOf, phone, 90)
   const mid = onDeck(stage, (FROM + TO) / 2, 4)
   a.at.set(mid.x, mid.y, mid.z)
-  const long = TO - FROM - 8
-  const fade = (u: number) => Math.max(0.001, Math.min(1, u * 16, (1 - u) * 16))
+  // They come out of one tunnel and go into the other.
+  const [IN, OUT] = [FROM - 4, TO + 7]
+  const long = OUT - IN
+  const fade = (u: number) => Math.max(0.001, Math.min(1, u * 60, (1 - u) * 60))
   const put = (
     name: string,
     k: number,
@@ -251,7 +365,7 @@ export function tramLife(stage: Stage, phone: boolean) {
     back: boolean,
   ) => {
     const o = part(a.rig.root, name)
-    const at = onDeck(stage, FROM + 4 + (back ? 1 - u : u) * long, out)
+    const at = onDeck(stage, IN + (back ? 1 - u : u) * long, out)
     o.position.set(at.x, at.y, at.z)
     o.rotation.set(0, -at.yaw + (back ? Math.PI : 0), 0)
     o.scale.setScalar(fade(u))
@@ -260,7 +374,7 @@ export function tramLife(stage: Stage, phone: boolean) {
     lamp.y = at.y
     lamp.z = at.z
     lamp.yaw = back ? at.yaw + Math.PI : at.yaw
-    lamp.on = fade(u) > 0.9 ? 1 : 0
+    lamp.on = u > 0.05 && u < 0.95 ? 1 : 0
     return o
   }
   return {
