@@ -26,6 +26,8 @@ const quality = option('quality', 'high')
 const skin = option('skin', '512')
 const holiday = option('holiday', '1')
 mkdirSync(out, { recursive: true })
+// It is built when its turn comes, so that it shows the latest state.
+await takeTurn()
 const bundle = await build({
   entryPoints: ['tools/show-lab-view.ts'],
   bundle: true,
@@ -35,7 +37,6 @@ const bundle = await build({
 const font = readFileSync(
   'apps/shared/fonts/grandstander-latin-900-normal.woff2',
 ).toString('base64')
-await takeTurn()
 const chrome = '/opt/pw-browsers/chromium'
 const browser = await chromium.launch({
   executablePath:

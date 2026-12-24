@@ -40,6 +40,8 @@ export type Shot = {
   /** Metres to what is sharp, and how soft the rest is. */
   focus: number
   soft: number
+  /** How far everything is moved to the right, as a share of the picture. */
+  slide?: number
 }
 
 /** Evening light in a warm room. */
@@ -56,12 +58,12 @@ const HEARTH: LapSky = {
   cloud: '#6a5058',
   cover: 0.2,
   rain: 0,
-  sunPower: 1.9,
-  hemiPower: 0.95,
+  sunPower: 2.3,
+  hemiPower: 0.7,
   night: 0.55,
   lamps: 1,
   exposure: 1.12,
-  bloom: 1.05,
+  bloom: 0.6,
   saturation: 1.1,
   dust: 0.5,
 }
@@ -392,7 +394,7 @@ export class ShowWorld extends GpWorld {
     return {
       ambient: (_: readonly GpKart[], { t, dt }: { t: number; dt: number }) => {
         const flicker = 0.8 + 0.12 * wave(t * 9) + 0.08 * wave(t * 23 + 1)
-        flare(13, 4, -28, '#ff7a2a', 30, flicker)
+        flare(13, 4, -28, '#ff7a2a', 13, flicker * 0.6)
         for (const [i, g] of this.guests.entries()) {
           const { x, z } = STANDS[i]
           if (g.open && g.burst < 0.2 && g.t >= 0.2) {
@@ -535,6 +537,8 @@ export class ShowWorld extends GpWorld {
     cam.aspect = aspect
     cam.near = 0.3
     cam.far = 160
+    if (s.slide) cam.setViewOffset(aspect, 1, -s.slide * aspect, 0, aspect, 1)
+    else cam.clearViewOffset()
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld(true)
     this.film.focus = s.focus

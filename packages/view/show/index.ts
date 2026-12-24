@@ -107,6 +107,7 @@ export class Showroom {
       fov: mix(a.fov, b.fov),
       focus: mix(a.focus, b.focus),
       soft: mix(a.soft, b.soft),
+      slide: mix(a.slide ?? 0, b.slide ?? 0),
     }
   }
 

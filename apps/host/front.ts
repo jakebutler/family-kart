@@ -25,7 +25,13 @@ export class Front {
     } catch {
       // They look plainer then.
     }
-    this.room = await Showroom.open(el<HTMLCanvasElement>('room'), holiday)
+    try {
+      this.room = await Showroom.open(el<HTMLCanvasElement>('room'), holiday)
+    } catch (e) {
+      // Nothing can be driven then either. The menus say so when it matters.
+      console.warn(e)
+      return
+    }
     this.room.go(this.want, true)
     this.tell()
     this.on = true

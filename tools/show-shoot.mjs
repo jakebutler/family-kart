@@ -5,6 +5,7 @@
 //
 //   --size 1920x1080   --quality low|medium|high   --query 'holiday=0&…'
 //   --phones 4         --scale 1 (canvas pixels for each CSS pixel)
+//   --flat 1           no 3D at all: only words and boxes, and no queue
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -25,13 +26,14 @@ const more = option('query', '')
 const many = Number(option('phones', '4'))
 const port = Number(option('port', String(3300 + (process.pid % 600))))
 const dist = option('dist', 'dist')
+const flat = option('flat', '') === '1'
 const walks = args.length
   ? args
   : ['lobby', 'join', 'setup', 'garage', 'race', 'cup', 'battle']
 mkdirSync(out, { recursive: true })
+if (!flat) await takeTurn()
 if (!existsSync(`${dist}/server.mjs`)) throw Error('Run npm run build first')
 
-await takeTurn()
 const server = spawn(process.execPath, [`${dist}/server.mjs`], {
   env: { ...process.env, PORT: String(port), KART_PREVIEW: '0' },
   stdio: ['ignore', 'pipe', 'inherit'],
@@ -43,7 +45,7 @@ const browser = await chromium.launch({
     process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined),
   args: [
     '--no-sandbox',
-    '--enable-unsafe-swiftshader',
+    flat ? '--disable-3d-apis' : '--enable-unsafe-swiftshader',
     '--disable-renderer-backgrounding',
     '--disable-background-timer-throttling',
     '--disable-backgrounding-occluded-windows',

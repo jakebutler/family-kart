@@ -43,7 +43,7 @@ export function band(
 /** A bow with four pairs of loops and two tails. It stands at y = 0. */
 export function bow(b: Bag, color: string, size: number, tails = true) {
   const kind = b.kind
-  b.kind = KIND.foil
+  b.kind = KIND.gloss
   for (const [turn, reach, tall] of [
     [0, 1, 0.62],
     [Math.PI / 2, 0.82, 0.7],
@@ -172,13 +172,13 @@ export function parcel(
     b.place(x - Math.sin(a) * (deep / 2), y, z + Math.cos(a) * (deep / 2), a)
     b.kind = KIND.gloss
     sheetOf(b, p, s % 2 ? d : w, h, s + w * 10)
-    b.kind = KIND.foil
+    b.kind = KIND.gloss
     b.box(p.ribbon, 0, h / 2, 0.01, wide, h, 0.05)
   }
   b.place(x, y, z, yaw)
   b.kind = KIND.gloss
   b.box(p.color, 0, h - 0.02, 0, w, 0.05, d)
-  b.kind = KIND.foil
+  b.kind = KIND.gloss
   b.box(p.ribbon, 0, h + 0.02, 0, wide, 0.05, d + 0.06)
   b.box(p.ribbon, 0, h + 0.02, 0, w + 0.06, 0.05, wide)
   if (knot) {
@@ -214,7 +214,7 @@ export const surprise = (p: Paper) => () => {
         [w / 2, h],
       ].map(([x, y]) => b.vert(x, y, -0.03, c))
       b.quad(v[1], v[0], v[3], v[2])
-      b.kind = KIND.foil
+      b.kind = KIND.gloss
       b.box(p.ribbon, 0, h / 2, 0.02, 0.5, h, 0.05)
     })
     flap.name = 'side' + s
@@ -222,7 +222,7 @@ export const surprise = (p: Paper) => () => {
   const lid = joint(root, 0, h, 0, (b) => {
     b.kind = KIND.gloss
     b.box(p.color, 0, 0.2, 0, w + 0.24, 0.44, w + 0.24)
-    b.kind = KIND.foil
+    b.kind = KIND.gloss
     b.box(p.ribbon, 0, 0.21, 0, 0.52, 0.46, w + 0.3)
     b.box(p.ribbon, 0, 0.21, 0, w + 0.3, 0.46, 0.52)
     b.place(0, 0.42, 0, 0.3)
@@ -268,7 +268,7 @@ export function book(
   b.bevel = h * 0.28
   b.box(color, 0, h / 2, d / 2 - 0.05, w, h, 0.42)
   b.bevel = old
-  b.kind = KIND.foil
+  b.kind = KIND.gloss
   for (const s of [-1, 1])
     for (const k of [0.4, 0.46])
       b.box(MARIGOLD, s * w * k, h / 2, d / 2 + 0.165, 0.09, h * 0.72, 0.03)

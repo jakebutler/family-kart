@@ -946,6 +946,7 @@ function lobby() {
         ? fixed.join() === [...seats.keys()].sort().join()
         : !multi() || grand() || settings.fill || seats.size >= 2
   el('count').textContent = seats.size + ' / 4'
+  el('lobby').dataset.guests = String(seats.size)
   front.seat(
     grid.map((i) => {
       const d = seats.get(i)

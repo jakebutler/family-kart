@@ -1,22 +1,27 @@
 import type { Shot } from './world'
 
-/** Where the lens stands for each screen. x is negative on the left. */
+/**
+ * Where the lens stands for each screen. x is negative on the left, where the
+ * tag with the code hangs, so the lens leaves that side free.
+ */
 export const SHOTS = {
   /** Nobody is here yet: the name of the game, the cat and four presents. */
   title: {
-    from: [0.4, 5.2, 21.5],
-    to: [0.4, 4.75, -2],
-    fov: 36,
-    focus: 23,
-    soft: 0.7,
+    from: [0, 4.8, 23.5],
+    to: [0, 4.45, 0],
+    fov: 38,
+    focus: 24,
+    soft: 0.4,
+    slide: 0.115,
   },
   /** Everybody chooses: the lens comes down to the karts. */
   lobby: {
-    from: [0, 3.7, 18.2],
-    to: [0, 3.35, 0],
-    fov: 38,
-    focus: 14,
-    soft: 0.8,
+    from: [0, 4.3, 22],
+    to: [0, 2.6, 0],
+    fov: 41,
+    focus: 17.5,
+    soft: 0.55,
+    slide: 0.115,
   },
   /** A blurred stage behind cards. */
   choose: {
@@ -25,6 +30,7 @@ export const SHOTS = {
     fov: 40,
     focus: 5,
     soft: 1.6,
+    slide: 0,
   },
 } as const satisfies Record<string, Shot>
 
