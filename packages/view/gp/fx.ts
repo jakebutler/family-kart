@@ -510,6 +510,28 @@ export function buildFx(
         k.vz * 0.15,
         1.2,
       )
+    const ride = k.ride === undefined ? undefined : track.rides?.[k.ride]
+    if (ride?.kind === 'cannon' || ride?.kind === 'ball') {
+      // Lines of air that a flyer, or a fast ball, shoots through.
+      const fast = Math.hypot(k.vx, k.vy, k.vz)
+      const most = ride.kind === 'ball' ? 26 : caps.phone ? 60 : 130
+      if (fast > 24 && chance(most, dt)) {
+        const a = Math.random() * Math.PI * 2
+        const wide = 2.4 + Math.random() * (ride.kind === 'ball' ? 2 : 5)
+        const far = 10 + Math.random() * 22
+        const [fx, fy, fz] = [k.vx / fast, k.vy / fast, k.vz / fast]
+        motes.add(
+          WIND,
+          k.x + fx * far + cos * Math.cos(a) * wide,
+          k.y + 0.8 + fy * far + Math.max(-0.6, Math.sin(a)) * wide,
+          k.z + fz * far + sin * Math.cos(a) * wide,
+          -k.vx * 0.35,
+          -k.vy * 0.35,
+          -k.vz * 0.35,
+          1.5,
+        )
+      }
+    }
     if (k.slipTicks > 20 && chance(30, dt))
       motes.add(
         WIND,
