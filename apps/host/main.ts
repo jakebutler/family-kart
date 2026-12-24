@@ -2584,9 +2584,11 @@ window.addEventListener('keydown', (e) => {
     e.code === 'KeyH'
   )
     gpCoach(
-      gpToggleKeyHelp()
-        ? 'Steering help is on. It keeps you near the middle of the road'
-        : 'Steering help is off',
+      settings.skill === 'easy'
+        ? 'On the Family level steering help is always on'
+        : gpToggleKeyHelp()
+          ? 'Steering help is on. It keeps you near the middle of the road'
+          : 'Steering help is off',
       2600,
     )
   if (!e.repeat && e.key.toLowerCase() === 'v' && loaded) changeView()
