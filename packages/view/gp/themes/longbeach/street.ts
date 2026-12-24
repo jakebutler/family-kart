@@ -1116,7 +1116,7 @@ function* pavement(stage: Stage) {
       }
     }
   yield 'palms'
-  for (const [i, n] of [-60, -32, -4, 22, 50, 68].entries()) {
+  for (const [i, n] of [-60, -34, 13, 24, 50, 68].entries()) {
     const s = stationOf(n)
     const p = stage.sample(s)
     const l = off(p, n < -34 ? -8 : -FRONT + 0.1, 8.6)

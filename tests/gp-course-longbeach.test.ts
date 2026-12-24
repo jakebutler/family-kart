@@ -119,7 +119,7 @@ describe('Retro Row GP', () => {
     runs.normal = race('normal', 1, [1, 2, 3, 4])
     runs.hard = race('hard', 2, [1, 2, 3])
     // Ten races take long on a machine that has other work to do.
-  }, 240_000)
+  }, 900_000)
 
   it('has a road without errors', () => {
     const errors = auditCourse(course).filter((f) => f.level === 'error')

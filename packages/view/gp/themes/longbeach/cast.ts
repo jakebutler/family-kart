@@ -632,13 +632,13 @@ function companion(track: GpTrack, phone: boolean): Steps<Mover>[] {
   return [it]
 }
 
-/** Hides the outside of the wave from those inside: see `veil`. */
+/** Hides the sides of the wave that nobody can see: see `veil`. */
 function* mask(track: GpTrack): Steps<Mover> {
   const m = track.samples[floor((PIPE0 + PIPE1) / 4)]
   const mid: [number, number, number] = [m.x, m.y, m.z]
   const it = yield* mover(
     true,
-    170,
+    420,
     () => joint(null, 0, 0, 0, (b) => veil(track, b, mid)),
     (o) => void o.position.set(...mid),
   )
