@@ -366,7 +366,7 @@ vec3 take(vec2 at) {
   if (uFirst < 0.5) return c;
   c = decode(c);
   float m = max(c.r, max(c.g, c.b));
-  float over = max(0.0, m - 1.05);
+  float over = max(0.0, m - 1.15);
   // Even out single hot pixels, which would flicker.
   return c * over / (max(m, 0.001) * (1.0 + m * 0.35));
 }
@@ -528,7 +528,7 @@ void main() {
   c += texture2D(uGlow, at).rgb * uBloom;
   // An eye that comes in from the sun sees more after a moment.
   float light = exp2(texture2D(uEye, vec2(0.5)).r);
-  c *= uExposure * clamp(pow(0.24 / max(light, 0.001), 0.5), 0.78, mix(1.75, 1.2, uNight));
+  c *= uExposure * clamp(pow(0.24 / max(light, 0.001), 0.5), 0.64, mix(1.75, 1.2, uNight));
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
   // By night an eye makes out what lies at its feet, also where no lamp stands.
   // What is bright stays as it is, and the distance keeps its blacks.
