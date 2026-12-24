@@ -407,14 +407,28 @@ function print(pen: Pen, far: boolean, color = '#fffaf0') {
     pen(color, disc(x, y, 0.56, far ? 6 : 10, 0.72))
 }
 
-/** An old gold coin, longer than wide. */
+/** An old gold coin, longer than wide, with the paw of the house on it. */
 function koban(pen: Pen, far: boolean) {
-  const n = far ? 8 : 18
-  pen('#b8701a', disc(0, 0, 1.5, n, 2.5))
-  pen(GOLD, disc(0, 0, 1.36, n, 2.34), 1)
+  const n = far ? 8 : 26
+  pen('#a8661a', disc(0, 0, 1.5, n, 2.5))
+  pen('#ffd652', disc(0, 0, 1.38, n, 2.36), 1)
   if (far) return
-  for (const y of [-1.4, -0.7, 0, 0.7, 1.4])
-    pen('#e09a2a', shift(disc(0, 0, 0.9, 8, 0.1), 0, y), 2)
+  for (const q of [0, 1, 2, 3])
+    pen(
+      '#c98a22',
+      arc(1.12, 1.2, (q * Math.PI) / 2, ((q + 1) * Math.PI) / 2, 7).map(
+        ([x, y]) => [x, y * 1.78],
+      ),
+      2,
+    )
+  pen('#b8701a', disc(0, -0.35, 0.55, 14, 0.55), 2)
+  for (const [x, y] of [
+    [-0.62, 0.3],
+    [-0.23, 0.72],
+    [0.23, 0.72],
+    [0.62, 0.3],
+  ])
+    pen('#b8701a', disc(x, y, 0.2, 9, 0.3), 2)
 }
 
 /** Three leaves of tea on one stalk. */
@@ -501,10 +515,23 @@ function* floors(stage: Stage) {
       i % 3 === 2 ? (pen, far) => print(pen, far) : koban,
       1,
       hash(s) * 1.6 - 0.8,
+      0,
+      KIND.gloss,
+      0.16,
     )
   yield 'gold'
   for (const [i, s] of [730, 742, 755, 768].entries())
-    lay(stage, s, i % 2 ? 2.2 : -0.6, leaves, 0.8, hash(s) * 2 - 1, 0.02)
+    lay(
+      stage,
+      s,
+      i % 2 ? 2.2 : -0.6,
+      leaves,
+      0.8,
+      hash(s) * 2 - 1,
+      0.02,
+      KIND.gloss,
+      0.12,
+    )
   yield 'leaves'
   for (const [i, s] of [541, 601, 661, 721, 778].entries())
     lay(
