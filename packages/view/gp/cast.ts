@@ -2,9 +2,10 @@ import * as T from 'three'
 import { worldPoses } from '../../gp/rides/mag'
 import type { GpClass, GpHazardPose, GpTrack } from '../../gp/types'
 import { Doll, isClay } from './doll'
-import { withFine } from './mesh'
+import { pen, withFine } from './mesh'
 import { Rig } from './rig'
 import { CAST_REACH } from './shadow'
+import { rush, type Steps } from './steps'
 import type { Frame } from './theme'
 
 /** A model that moves, in one draw call. */
@@ -28,14 +29,32 @@ export type Cast = {
   idle?(f: Frame): void
 }
 
+/** How round the version for afar is, as a share of the one near by. */
+const AFAR = 0.34
+
 /** Two versions of one model, posed together. */
 export function actor(
   make: (far: boolean) => T.Group,
   phone: boolean,
   radius: number,
 ): Actor {
+  return rush(actorSteps(make, phone, radius))
+}
+
+/** The same with pauses, for courses that build without a jolt. */
+export function* actorSteps(
+  make: (far: boolean) => T.Group,
+  phone: boolean,
+  radius: number,
+  name = 'actor',
+): Steps<Actor> {
   const near = make(phone)
-  const models = phone ? [near] : [near, withFine(0, () => make(true))]
+  yield name
+  const models = [near]
+  if (!phone) {
+    models.push(withFine(pen.fine * AFAR, () => make(true)))
+    yield name
+  }
   // Clay has a shader of its own, for fur and lacquer.
   const rig = isClay(near) ? new Doll(near, models) : new Rig(near, models)
   return { rig, at: new T.Vector3(), radius, live: false }
@@ -81,12 +100,20 @@ export type Memory = {
  * The simple way to stage hazards: one role for each look (or kind). Every
  * hazard gets a model of its own.
  */
-export function castRoles(
+export function castRoles(...args: Parameters<typeof castSteps>): Cast {
+  return rush(castSteps(...args))
+}
+
+/**
+ * The same with a pause after each model. Use this one: `cast` may be a
+ * generator, and then `return yield* castSteps(track, phone, roles)`.
+ */
+export function* castSteps(
   track: GpTrack,
   phone: boolean,
   roles: Record<string, Role>,
   idle?: { actors: Actor[]; play(f: Frame): void },
-): Cast {
+): Steps<Cast> {
   const roleOf = (h: { look?: string; kind: string }) =>
     roles[h.look || h.kind] ? h.look || h.kind : ''
   const mine = new Map<number, { a: Actor; role: Role; m: Memory }>()
@@ -95,7 +122,7 @@ export function castRoles(
     if (!role) continue
     mine.set(h.id, {
       a: {
-        ...actor(role.make, phone, role.radius),
+        ...(yield* actorSteps(role.make, phone, role.radius, roleOf(h))),
         reach: role.reach,
         lens: role.lens,
       },
