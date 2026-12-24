@@ -1,3 +1,4 @@
+import type { RideOf } from '../../../packages/gp/rides/types'
 import type { GpKart, GpTrack } from '../../../packages/gp/types'
 import type { Race } from '../../../packages/sim'
 import { driverOf } from '../../../packages/contracts/crew'
@@ -361,7 +362,7 @@ export class Drive {
   private look(g: GpKart, track: Course | null | undefined) {
     const s = g.wrapS
     const on = track?.rides?.find(
-      (r) => r.kind === 'mag' && s >= r.s0 && s <= r.s1,
+      (r): r is RideOf<'mag'> => r.kind === 'mag' && s >= r.s0 && s <= r.s1,
     )
     return on ? (on.look ?? (on.pipe ? 'pipe' : 'loop')) : ''
   }
