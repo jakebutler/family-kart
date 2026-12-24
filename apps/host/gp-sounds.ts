@@ -290,14 +290,16 @@ export const gpSounds: Partial<Record<GpEventKind, Rule>> = {
     ['gong', { seat: undefined, delay: 0.5, strength: 0.7 }],
   ],
   // Faster and higher for as long as somebody stays outside.
-  dread: (e) => [
-    ['lastBalloon', { strength: 0.35 + 0.2 * e.a, pitch: 3 * e.a }],
-    ...(e.a > 0
-      ? ([
-          ['lastBalloon', { delay: 0.45, strength: 0.4, pitch: 3 * e.a }],
-        ] as Hit[])
-      : []),
-  ],
+  dread: (e) => {
+    const late = Math.min(3, Math.max(0, e.a))
+    const pitch = 3 * late
+    const hits: Hit[] = [
+      ['lastBalloon', { strength: 0.35 + 0.2 * late, pitch }],
+    ]
+    if (late > 0)
+      hits.push(['lastBalloon', { delay: 0.45, strength: 0.4, pitch }])
+    return hits
+  },
   dark: (e, s) =>
     e.a === 0
       ? ['gong', { seat: undefined, strength: 0.5 }]
