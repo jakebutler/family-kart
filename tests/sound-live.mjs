@@ -294,7 +294,10 @@ try {
     await tv.locator(battle ? `[data-arena=${place}]` : '#' + place).click()
     await tv.click('#apply')
   }
-  await tv.locator('body[data-phase=countdown] #game').waitFor()
+  // Where frames take long, the countdown can be over before one sees it.
+  await tv
+    .locator('body:is([data-phase=countdown], [data-phase=race]) #game')
+    .waitFor()
   await heard('countdown', 2)
   await tv.locator('body[data-phase=race] #game').waitFor()
   await tv.keyboard.down('ArrowUp')
@@ -321,6 +324,13 @@ try {
   assert(off.rms < -60, 'there should be silence')
   assert(first < 1000 * patience, 'the first touch should be answered sooner')
   assert.deepEqual(errors, [])
+} catch (error) {
+  // What was on the television when it went wrong?
+  for (const [i, page] of (browser?.contexts()[0]?.pages() ?? []).entries()) {
+    console.log(await page.evaluate(() => ({ ...document.body.dataset })))
+    if (out) await page.screenshot({ path: `${out}/failed-${i}.png` })
+  }
+  throw error
 } finally {
   await browser?.close()
   server.kill()
