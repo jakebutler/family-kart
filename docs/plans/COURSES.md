@@ -206,8 +206,9 @@ and a road round the outside of a wheel (`mag`).
 **Colours.** Sky white, jet-age orange, teal, airfield yellow and black, dune
 sand. In orbit black, white hulls, gold foil and the blue rim of the Earth.
 
-**Laps.** 1: noon, and the day side of the Earth. 2: a long gold evening below,
-dusk above, more in the way of both flights. 3: **night flight**: city lights
+**Laps.** 1: noon, and the day side of the Earth. 2: a long gold evening on the
+way up, a violet dusk on the way home, more in the way of both flights. 3:
+**night flight**: city lights
 and northern lights below the station, which has an emergency: gravity comes
 and goes, sirens turn, a module has come loose.
 
