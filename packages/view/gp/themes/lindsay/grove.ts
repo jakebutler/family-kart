@@ -579,29 +579,20 @@ function entry(stage: Stage) {
  * Behind them arrows of chalk fan out, one for each alley.
  */
 function trail(stage: Stage) {
-  const JUICE = ['#f79a1f', '#ffae3a', '#f08a17', '#ffbd55']
-  // The pool, with an edge like a splash.
-  const pool = (s: number, lat: number, r: number, seed: number) =>
+  const JUICE = ['#ff9a1c', '#ff8e10', '#ffa634']
+  // The road is soaked with it. Where that ends it ends in puddles.
+  for (let i = 0; i < 34; i++) {
+    const u = hash(i * 3.1)
     blotch(
       stage,
-      s,
-      lat,
-      r,
-      seed,
-      (edge, i) => (edge ? '#e8851f' : pickOf(JUICE, i)),
-      { kind: KIND.gloss, up: 0.03 + seed * 0.0008 },
+      819.5 + u * u * 13,
+      (hash(i * 7.7) - 0.5) * 23,
+      (0.4 + hash(i * 5.3) * 1.9) * (1.1 - u * 0.7),
+      i,
+      (edge, k) => (edge ? '#f0841a' : pickOf(JUICE, k)),
+      { kind: KIND.gloss, wide: 0.8, up: 0.03 + i * 0.0006 },
     )
-  pool(793, 0.6, 5.2, 1)
-  pool(800, -3.4, 2.6, 2)
-  pool(803.5, 3.8, 2.1, 3)
-  pool(808, -0.8, 1.5, 4)
-  for (let i = 0; i < 16; i++)
-    pool(
-      797 + hash(i * 3.1) * 22,
-      (hash(i * 7.7) - 0.5) * 15,
-      0.28 + hash(i * 5.3) * 0.5,
-      5 + i,
-    )
+  }
   // Three karts drove through it, each on its way to another alley.
   for (const [from, to, end] of [
     [-1.8, -13, 830],
