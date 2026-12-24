@@ -127,8 +127,12 @@ async function play(arena) {
       await p
         .locator('body[data-phase=lobby][data-ready=false] #ready')
         .tap({ force: true })
-    await tv.locator('#start:enabled').click()
-    await phase(tv, 'countdown')
+    // Everybody is ready, so the battle also begins by itself a little later.
+    await tv.waitForFunction(() => {
+      if (document.body.dataset.phase !== 'lobby') return true
+      document.querySelector('#start:enabled')?.click()
+      return false
+    })
     await phase(tv, 'race')
     await phase(one, 'race')
     assert.deepEqual(
