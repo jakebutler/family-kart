@@ -379,10 +379,10 @@ function stocking(
   for (let i = 0; i + 1 < path.length; i++) {
     const [x, y, z, r] = path[i]
     const [u, v, w, q] = path[i + 1]
-    b.tube(i % 2 ? cuff : wool, x, y, z, r, u, v, w, q, n, false)
+    b.tube(i === 1 ? cuff : wool, x, y, z, r, u, v, w, q, n, false)
   }
-  ball(b, cuff, 1.36, -3.4, 0.08, 0.6, 0.56, n, far ? 4 : 9)
-  ball(b, wool, 0.1, -2.95, 0.05, 0.76, 0.7, n, far ? 4 : 9)
+  ball(b, cuff, 1.3, -3.4, 0.08, 0.68, 0.64, n, far ? 4 : 9)
+  ball(b, cuff, -0.12, -2.95, 0.05, 0.76, 0.66, n, far ? 4 : 9)
   b.kind = KIND.snow
   b.tube(cuff, 0, -0.3, 0, 0.94, 0, 0.5, 0, 0.94, n)
   // What sticks out: a cane, a bear's ear, and a carrot for whoever pulls.

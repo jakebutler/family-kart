@@ -277,7 +277,7 @@ function attrAt(s: number): Attr {
   if (s < R.garage[1] || s >= R.roof[1]) {
     tight()
     if (s < 24) a.line = 1
-    else if (s < 100) a.line = 2
+    else if (s < 104) a.line = 5
     else if (s < 166) a.line = 5.6
     else if (s < R.petdoor) a.line = -3
   } else if (s < 378) {
@@ -858,13 +858,13 @@ const YARD_LIFE: GpHazardPlan[] = [
     look: `parcel${i}`,
     ouch: 'Delivered!',
     s: 1352,
-    s1: 1286,
+    s1: 1302,
     lanes: [lat, -lat, i ? lat + 2 : lat - 2],
     speed: 8.5,
     r: 1.1,
     bounce: 0,
-    every: 8.4,
-    delay: i * 2.8,
+    every: 10.8,
+    delay: i * 3.6,
   })),
   // Two of the eight are off duty, and in no mood for traffic.
   ...[-1, 1].map((side) => ({

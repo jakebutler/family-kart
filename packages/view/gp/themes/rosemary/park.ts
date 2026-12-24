@@ -1086,7 +1086,7 @@ export function* park(stage: Stage): Generator<string, void> {
   for (let s = 388; s < 604; s += 22)
     for (const side of [-1, 1]) {
       const at = stage.onRoad(s, side * 13)
-      stage.lamps.add(at.x, at.y + 30, at.z, '#fff1d6', 34, 1.35)
+      stage.lamps.add(at.x, at.y + 30, at.z, '#fff1d6', 34, 2)
       const row = stage.onRoad(s, side * 34)
       stage.lamps.add(row.x, row.y + 26, row.z, '#ffe2b0', 26, 0.8)
     }

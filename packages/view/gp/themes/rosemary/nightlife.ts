@@ -108,7 +108,7 @@ function bells(b: Bag, far: boolean, c: string, rim: string, seed: number) {
     const h = (3 + hash(seed + x) * 1.4) * k
     const r = 1.25 * k
     b.kind = KIND.plain
-    b.glow = 0.34
+    b.glow = 0.1
     b.tube(
       '#f3f4ff',
       x,
@@ -122,7 +122,7 @@ function bells(b: Bag, far: boolean, c: string, rim: string, seed: number) {
       far ? 5 : 10,
       false,
     )
-    b.glow = 0.5
+    b.glow = 0.26
     lathe(
       b,
       rim,
@@ -135,7 +135,7 @@ function bells(b: Bag, far: boolean, c: string, rim: string, seed: number) {
       ],
       far ? 7 : 18,
     )
-    b.glow = 0.42
+    b.glow = 0.13
     lathe(
       b,
       c,
@@ -154,7 +154,7 @@ function bells(b: Bag, far: boolean, c: string, rim: string, seed: number) {
     if (!far)
       for (let i = 0; i < 6; i++) {
         const a = i * 1.05 + seed
-        b.glow = 0.8
+        b.glow = 0.5
         ball(
           b,
           '#ffffff',
@@ -250,6 +250,15 @@ export function* nightlife(stage: Stage): Generator<string, void> {
     lantern(s, k % 2 ? 1 : -1, k)
   for (let s = 948, k = 30; s < R.creek[1] - 4; s += 17, k++)
     lantern(s, k % 2 ? 1 : -1, k)
+  // What they and the moon leave on the path between them.
+  for (let s = 1060; s < R.lawn[1]; s += 7.5) {
+    const on = stage.onRoad(s, 5 * Math.sin(s * 0.7))
+    stage.lamps.add(on.x, on.y + 8, on.z, '#ffc68a', 13, 0.95)
+  }
+  for (let s = 946; s < R.creek[1]; s += 9) {
+    const on = stage.onRoad(s, 4 * Math.sin(s * 0.6))
+    stage.lamps.add(on.x, on.y + 8, on.z, '#cfe0ff', 13, 0.8)
+  }
   yield 'lanterns'
   const cluster = (s: number, side: number, k: number, size: number) => {
     const p = stage.sample(s)

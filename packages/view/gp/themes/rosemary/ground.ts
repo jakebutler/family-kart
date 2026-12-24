@@ -259,9 +259,9 @@ export function look(): (p: GpSample) => Look {
     kind: KIND.concrete,
     // Dark where the water runs, green beside it, dry at the sides.
     paint: (p, u) =>
-      Math.abs(u) < 0.2 && p.s > 768
-        ? pick(['#7d8a80', '#879288'], p.i)
-        : Math.abs(u) < 0.42 && p.s > 768
+      Math.abs(u) < 0.2 && p.s > 780
+        ? pick(['#9a9f94', '#a2a69c'], p.i)
+        : Math.abs(u) < 0.42 && p.s > 774
           ? pick(['#a3a58c', '#b0ae9c', '#999f84'], p.i * 1.3 + u)
           : pick(CONCRETE, Math.floor(p.i / 4) * 1.7),
     kerb: () => null,
@@ -468,9 +468,12 @@ export const verge: Theme['verge'] = (p, side, foot, land) => {
   if (s >= 772 && s < R.pipe[0]) {
     // The sloping sides of the wash.
     const tone = pick(CONCRETE, Math.floor(p.i / 4))
+    const top = Math.max(foot, bank - 0.3)
     return [
       [0, foot - 0.1, tone, KIND.concrete],
-      [6, Math.max(foot, bank - 0.3), tone, KIND.concrete],
+      // Steep at its foot, so that no meadow looks through.
+      [2.4, foot + (top - foot) * 0.72, tone, KIND.concrete],
+      [6, top + 0.25, tone, KIND.concrete],
       [7.4, Math.max(foot, bank), '#d8d4c8', KIND.concrete],
       [13, bank + 0.2, lawn, KIND.leaf],
       [18, bank - 0.8, lawn, KIND.leaf],

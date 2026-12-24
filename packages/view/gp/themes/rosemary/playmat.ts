@@ -14,7 +14,7 @@ const { sin, cos, PI, min } = Math
 
 const [M0, M1] = LAID.mat
 
-const LANE = '#8f9bb0'
+const LANE = '#94b0de'
 const EDGE = '#fff6df'
 const PRINT = KIND.carpet
 
