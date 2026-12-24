@@ -1597,10 +1597,10 @@ export function armchair(b: Bag, far: boolean) {
   )
   for (const s of [-1, 1]) {
     // Wings at the head, and arms that roll outwards.
-    b.lump(red, s * 38, 84, -14, 7, 30, 19, 3, far ? 2 : 4)
-    b.lump(red, s * 37, 44, 4, 8, 14, 33, 4, far ? 2 : 4)
+    b.lump(red, s * 35, 82, -14, 7, 30, 19, 3, far ? 2 : 3)
+    b.lump(red, s * 37, 44, 4, 8, 14, 33, 4, far ? 2 : 3)
     b.tube(red, s * 39, 57, -26, 8.5, s * 39, 57, 34, 8.5, far ? 9 : 26)
-    b.lump(tone(red, 0.08), s * 39, 57, 34, 8.4, 8.4, 3, 0, far ? 2 : 4)
+    b.lump(tone(red, 0.08), s * 39, 57, 34, 8.4, 8.4, 3, 0, far ? 2 : 3)
     as(b, KIND.gloss, () => {
       b.tube('#e2a93c', s * 39, 57, 35, 2.4, s * 39, 57, 37.6, 1.6, 14)
       lathe(
@@ -1621,7 +1621,7 @@ export function armchair(b: Bag, far: boolean) {
   }
   // A thick cushion with piping round it, and a skirt with a fringe.
   b.box(deep, 0, 25, 4, 74, 18, 62)
-  b.lump(tone(red, 0.06), 0, 41, 4, 33, 11, 34, 0, far ? 2 : 4)
+  b.lump(tone(red, 0.06), 0, 41, 4, 33, 11, 34, 0, far ? 2 : 3)
   pipe(
     b,
     '#e2a93c',

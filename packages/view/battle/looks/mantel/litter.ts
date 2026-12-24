@@ -139,6 +139,7 @@ export function shell(b: Bag, hue: string, r: number) {
       },
       (u, v) =>
         tone(hue, 0.14 * Math.cos(u * PI * 18) + 0.16 * Math.sin(v * 14)),
+      { flip: true },
     ),
   )
 }
@@ -477,9 +478,9 @@ export function bed(
       ball(b, hues[0], x, y + 0.03, z, 0.8, 0.27, 8, 4),
     )
   // Heads of blossom, close together, with a crumb of snow on some.
-  for (let q = 0; q < 46; q++) {
+  for (let q = 0; q < 34; q++) {
     const a = q * 2.4
-    const out = Math.sqrt((q + 0.5) / 46) * 0.92
+    const out = Math.sqrt((q + 0.5) / 34) * 0.92
     const high = 0.27 * Math.sqrt(Math.max(0, 1 - out * out))
     const [u, v] = [x + Math.cos(a) * out, z + Math.sin(a) * out]
     as(b, KIND.fabric, () =>
@@ -489,15 +490,15 @@ export function bed(
         u,
         y + high,
         v,
-        0.1 + 0.035 * hash(q + k),
+        0.12 + 0.035 * hash(q + k),
         0.075,
-        9,
-        5,
+        7,
+        4,
       ),
     )
     if (q % 6 === 1)
       as(b, KIND.snow, () =>
-        ball(b, '#f6f9ff', u, y + high + 0.06, v, 0.1, 0.04, 8, 4),
+        ball(b, '#f6f9ff', u, y + high + 0.06, v, 0.11, 0.04, 6, 3),
       )
   }
 }

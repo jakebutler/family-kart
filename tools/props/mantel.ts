@@ -88,7 +88,10 @@ const all = (
 
 export const PROPS: Record<string, Prop> = {
   tree: (b, far) => bigTree(b, far, 20),
-  armchair,
+  armchair: (b, far) => {
+    armchair(b, far)
+    b.rework(0, (v) => v.multiplyScalar(0.05))
+  },
   castle,
   towel: (b) => towel(b, 0),
   starfish: (b) => starfish(b, '#ff7a4a', 0.34),
