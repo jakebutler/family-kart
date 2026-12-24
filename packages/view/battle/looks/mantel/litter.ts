@@ -1,4 +1,3 @@
-import { PLANTS } from '../../../gp/foliage'
 import { type Bag, hash, ink, KIND } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import { groundAt } from '../../stock'
@@ -310,13 +309,13 @@ export function combed(b: Bag, seed: number) {
           const fade = Math.sin(u * PI) ** 0.6
           return [
             (u - 0.5) * 2 * wide,
-            0.004 + 0.05 * Math.sin(v * PI) * fade,
+            0.004 + 0.022 * Math.sin(v * PI) * fade,
             z -
               (v - 0.5) * 0.24 * fade +
               0.11 * Math.sin(u * 5 + k * 0.7 + seed),
           ]
         },
-        (_, v) => (v > 0.5 ? '#f6dcae' : '#cf9f63'),
+        (_, v) => (v > 0.5 ? '#f3d9ac' : '#dcb47b'),
       )
     }
   })
@@ -465,21 +464,40 @@ export function bed(
   z: number,
   k: number,
 ) {
+  const hues = [
+    ['#ff5f9a', '#ff9ac0', '#fff0f6'],
+    ['#6f7ff0', '#a9b4ff', '#eef0ff'],
+    ['#ff8a4a', '#ffd06a', '#fff3d0'],
+  ][k % 3]
+  as(b, KIND.fabric, () =>
+    ball(b, '#3f7f3f', x, y - 0.05, z, 0.98, 0.3, far ? 9 : 26, far ? 4 : 9),
+  )
   if (far)
     return as(b, KIND.fabric, () =>
-      ball(b, k % 2 ? '#ff6f91' : '#7f8ff0', x, y, z, 0.75, 0.22, 8, 4),
+      ball(b, hues[0], x, y + 0.03, z, 0.8, 0.27, 8, 4),
     )
-  for (let q = 0; q < 3; q++)
-    b.stamp(PLANTS.flowers, {
-      x: x + Math.cos(q * 2.1 + k) * 0.55,
-      y: y - 0.04,
-      z: z + Math.sin(q * 2.1 + k) * 0.55,
-      size: 0.78,
-      turn: q + k,
-      hues: [
-        ['#3f8a3c', '#8fce5c', '#ffe9b0', '#ff5f8a'],
-        ['#3f8a3c', '#8fce5c', '#ffd23f', '#7f8ff0'],
-        ['#3f8a3c', '#8fce5c', '#ffb43f', '#fff2fa'],
-      ][(q + k) % 3],
-    })
+  // Heads of blossom, close together, with a crumb of snow on some.
+  for (let q = 0; q < 46; q++) {
+    const a = q * 2.4
+    const out = Math.sqrt((q + 0.5) / 46) * 0.92
+    const high = 0.27 * Math.sqrt(Math.max(0, 1 - out * out))
+    const [u, v] = [x + Math.cos(a) * out, z + Math.sin(a) * out]
+    as(b, KIND.fabric, () =>
+      ball(
+        b,
+        q % 7 === 3 ? '#66ab44' : hues[(q * 5) % 3],
+        u,
+        y + high,
+        v,
+        0.1 + 0.035 * hash(q + k),
+        0.075,
+        9,
+        5,
+      ),
+    )
+    if (q % 6 === 1)
+      as(b, KIND.snow, () =>
+        ball(b, '#f6f9ff', u, y + high + 0.06, v, 0.1, 0.04, 8, 4),
+      )
+  }
 }

@@ -41,20 +41,36 @@ uniform vec4 uGlobe;
 uniform float uFoot, uDark, uStir, uSpin;
 uniform vec3 uTint;
 float die(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
-/** Needles of ice that branch, by where they grow. */
-float fern(vec2 q) {
-  float sum = 0.0;
-  float size = 1.0;
-  for (int i = 0; i < 4; i++) {
-    vec2 w = vec2(texture2D(uNoise, q * 0.21).g, texture2D(uNoise, q * 0.21 + 0.37).g) - 0.5;
-    vec2 p = q + w * 0.9;
-    float a = abs(fract(p.x * 1.3 + p.y * 0.7) - 0.5) * 2.0;
-    float b = abs(fract(p.x * 1.1 - p.y * 0.9 + 0.3) - 0.5) * 2.0;
-    sum += (pow(1.0 - min(a, b), 7.0)) * size;
-    q *= 2.17;
-    size *= 0.62;
-  }
-  return sum;
+/**
+ * Flowers of ice: every one has six feathers, and grows until it meets the
+ * next; grain is how much of it one pixel covers.
+ */
+float bloom(vec2 q, float grain) {
+  vec2 cell = floor(q);
+  float best = 9.0;
+  vec2 to = vec2(0.0);
+  float own = 0.0;
+  for (int j = -1; j <= 1; j++)
+    for (int i = -1; i <= 1; i++) {
+      vec2 c = cell + vec2(i, j);
+      float k = die(c);
+      vec2 p = q - c - 0.15 - 0.7 * vec2(k, die(c + 7.3));
+      float d = dot(p, p);
+      if (d < best) { best = d; to = p; own = k; }
+    }
+  float r = sqrt(best);
+  float a = mod(atan(to.y, to.x) + own * 6.28, 1.0472) - 0.5236;
+  vec2 f = r * vec2(cos(a), abs(sin(a)));
+  float soft = grain * 1.5;
+  float spine = smoothstep(0.035 + soft, 0.0, f.y);
+  float barb = abs(fract((f.x - f.y * 1.5) * 9.0 + own * 5.0) - 0.5) * 2.0;
+  float fine = smoothstep(0.35, 0.08, grain * 9.0);
+  float feather = mix(0.3, smoothstep(0.62, 1.0, barb), fine) * smoothstep(0.6, 0.35, f.y / max(f.x, 0.001));
+  return max(spine, feather * 0.75) * smoothstep(0.95, 0.2, r) + 0.12;
+}
+/** Large flowers, and small ones between them. */
+float fern(vec2 q, float grain) {
+  return min(1.0, bloom(q * 0.27, grain * 0.27) + 0.55 * bloom(q * 0.83 + 3.1, grain * 0.83));
 }
 void main() {
   vec3 n = normalize(vPlace - uGlobe.xyz);
@@ -116,8 +132,8 @@ void main() {
   float line = mix(0.35 + 1.9 * patchy, uGlobe.w * 2.2, uDark * uDark * (0.4 + 0.6 * patchy));
   float cover = 1.0 - smoothstep(line * 0.35, line, rise);
   if (cover > 0.0) {
-    float ice = fern(vec2(turn, rise) * 0.42);
-    float grown = clamp(ice * (0.5 + cover) + cover * 0.75 - 0.42, 0.0, 1.0) * smoothstep(0.0, 0.25, cover);
+    float ice = fern(vec2(turn, rise), length(fwidth(vPlace)));
+    float grown = clamp(ice * (0.35 + cover) + cover * 0.6 - 0.34, 0.0, 1.0) * smoothstep(0.0, 0.25, cover);
     float glitter = step(0.985, die(floor(vec2(turn, rise) * 13.0))) * (0.5 + 0.5 * sin(uTime * 3.0 + turn * 9.0));
     vec3 white = mix(vec3(0.62, 0.76, 1.0), vec3(0.9, 0.96, 1.0), ice) * mix(0.75, 0.32, uDark);
     white += glitter * 0.8;
