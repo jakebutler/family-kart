@@ -27,7 +27,7 @@ export const CORNERS: readonly Corner[] = [
     pale: '#ff9a80',
     deep: '#8f1f1a',
     bulbs: ['#ff4a34', '#ffd9a0', '#ff7a5a'],
-    lamp: '#ff9468',
+    lamp: '#ffccb2',
   },
   {
     key: 'rocket',
@@ -37,7 +37,7 @@ export const CORNERS: readonly Corner[] = [
     pale: '#9cc8ff',
     deep: '#1b3b86',
     bulbs: ['#4aa8ff', '#e6f2ff', '#7fd0ff'],
-    lamp: '#86b8ff',
+    lamp: '#a9ccff',
   },
   {
     key: 'lighthouse',
@@ -47,7 +47,7 @@ export const CORNERS: readonly Corner[] = [
     pale: '#ffdf8a',
     deep: '#a8620c',
     bulbs: ['#ffb52e', '#fff0c0', '#ff8f2a'],
-    lamp: '#ffc266',
+    lamp: '#ffd08a',
   },
   {
     key: 'dinosaur',
@@ -57,12 +57,12 @@ export const CORNERS: readonly Corner[] = [
     pale: '#a8e08a',
     deep: '#1f6132',
     bulbs: ['#4fe07a', '#f2ffd8', '#b8f060'],
-    lamp: '#a4e88c',
+    lamp: '#cdf0b4',
   },
 ]
 
 /** Light of the middle, where she sleeps. */
-export const MIDDLE_LAMP = '#ffb27c'
+export const MIDDLE_LAMP = '#ffd2a8'
 
 export const cornerAt = (x: number, z: number) =>
   CORNERS.find((c) => c.sx === (x < 0 ? -1 : 1) && c.sz === (z < 0 ? -1 : 1))!

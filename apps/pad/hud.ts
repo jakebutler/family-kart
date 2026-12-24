@@ -38,8 +38,13 @@ export function battleStatus(state: Status) {
   }
   const time =
     Math.floor(b.seconds / 60) + ':' + String(b.seconds % 60).padStart(2, '0')
-  const words = (b.sudden ? 'LAST ' : '') + time + ' · ' + b.left + ' LEFT'
+  const words = b.lost
+    ? 'GET BACK IN! LOOK AT THE ARROW'
+    : (b.sudden ? 'LAST ' : '') + time + ' · ' + b.left + ' LEFT'
   if (remaining.textContent !== words) remaining.textContent = words
+  if (b.lost && !remaining.classList.contains('lost'))
+    navigator.vibrate?.([70, 50, 70])
+  remaining.classList.toggle('lost', !!b.lost)
   remaining.classList.toggle('sudden', b.sudden)
 }
 

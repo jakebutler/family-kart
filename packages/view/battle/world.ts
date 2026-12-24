@@ -10,6 +10,7 @@ import {
 import {
   floorAt,
   placeSliders,
+  sight,
   type Space,
   spaceOf,
   STEP,
@@ -51,7 +52,9 @@ import { stageOf } from './stage'
 import { Bunches } from './bunches'
 import { Mark } from './mark'
 import { Pops } from './pops'
+import { Ring } from './ring'
 import { Spare } from './spare'
+import { colorOf } from './colors'
 
 /** Ticks from the last pop until the empty kart is taken away. */
 const GONE = 84
@@ -81,11 +84,17 @@ export class BattleWorld extends GpWorld {
   declare protected pops: Pops
   declare protected mark: Mark
   declare protected spare: Spare
+  declare protected ring: Ring
   /** The last tick whose events were seen. */
   declare protected seen: number
   declare protected frames: number
   /** What the pane that comes next follows, from which room, and how. */
-  declare protected pane: { k: GpKart; room: number; chasing: boolean } | null
+  declare protected pane: {
+    k: GpKart
+    room: number
+    chasing: boolean
+    peep: number
+  } | null
 
   constructor(track: GpTrack, opts: BattleOpts, run?: Run) {
     super(track, opts, run)
@@ -206,6 +215,7 @@ export class BattleWorld extends GpWorld {
     this.pops = new Pops()
     this.mark = new Mark()
     this.spare = new Spare(def)
+    this.ring = new Ring(def)
     pen.fine = 0
     this.decals = new Decals(260)
     this.shells = new Shells(phone ? 48 : 96)
@@ -264,6 +274,7 @@ export class BattleWorld extends GpWorld {
       this.pops.root,
       this.mark.sprite,
       this.spare.root,
+      this.ring.mesh,
     )
     const { hemi, sun } = this.day
     for (const o of [this.scenery, this.around, this.sky])
@@ -330,6 +341,19 @@ export class BattleWorld extends GpWorld {
     this.seen = race.tick - 1
     this.pops.update(dt)
     this.spare.update(race, this.time, dt)
+    this.ring.update(race, this.time, dt)
+    // Whoever is out waves, and goes up in a puff.
+    for (const d of battle.drivers) {
+      const age = d.out < 0 ? -1 : race.tick - d.out
+      const was = this.parted[d.seat] ?? -1
+      this.parted[d.seat] = age
+      if (was < 0 || was > GONE - 6 || age <= GONE - 6 || age > GONE + 60)
+        continue
+      const k = race.gp.karts.find((o) => o.seat === d.seat)
+      if (!k) continue
+      this.fx.poof(k.x, k.y, k.z, colorOf((race.looks ?? crew)[d.seat]))
+      this.pops.bye(k.x, k.y + 2.1, k.z)
+    }
     for (const b of this.bunches.update(race, this.time, dt)) {
       this.pops.add(b)
       this.fx.burst(b.at.x, b.at.y, b.at.z, b.color, b.last)
@@ -589,9 +613,60 @@ export class BattleWorld extends GpWorld {
     room = this.roomOfSeat(k.seat),
     chasing = true,
   ) {
-    this.pane = { k, room, chasing }
+    this.pane = { k, room, chasing, peep: this.peep(k, cam, room) }
     this.set(cam, room)
     this.served++
+  }
+
+  /** Ticks since each seat went out, as of the last frame. */
+  private parted: number[] = []
+  /** How wide the hole round the kart of each pane is by now, and since when. */
+  private peeps: { wide: number; at: number }[] = []
+  /**
+   * What stands between a lens and its kart thins out, but only while
+   * something does: else a wall beside the kart is a whole wall.
+   */
+  private peep(k: GpKart, cam: T.PerspectiveCamera, room: number) {
+    const one = (this.peeps[this.served] ??= { wide: 0, at: this.time })
+    const dt = Math.min(0.1, Math.max(0, this.time - one.at))
+    one.at = this.time
+    const { x, y, z } = cam.position
+    // A cat flap that has swung shut behind the kart is in the way as well.
+    let hidden = this.def.flaps.some((f, i) => {
+      if (f.look !== 'flap') return false
+      if (this.race!.tick - this.battle!.flapTick[i] < 55) return false
+      const [nx, nz] = [Math.sin(f.yaw), -Math.cos(f.yaw)]
+      const a = (x - f.x) * nx + (z - f.z) * nz
+      const b = (k.x - f.x) * nx + (k.z - f.z) * nz
+      if (a * b >= 0 || Math.abs(b) > 9 || Math.abs(a) > 9) return false
+      const u = a / (a - b)
+      const across =
+        (x + (k.x - x) * u - f.x) * -nz + (z + (k.z - z) * u - f.z) * nx
+      return Math.abs(across) < f.w / 2 + 0.5 && y - f.y < f.h + 1
+    })
+    if (room === this.roomOfSeat(k.seat)) {
+      // Bushes and the like are rounder and higher than what stops a kart. In
+      // the alleys of the fort a wall is always near, and just as high.
+      const loose = this.def.key !== 'fort'
+      const wide = loose ? 0.45 : 0.05
+      for (const [side, up, less] of [
+        [0, 0.5, loose ? 1.1 : 0],
+        [0, 1.6, 0],
+        [0.7, 0.9, 0],
+        [-0.7, 0.9, 0],
+      ]) {
+        const px = k.x + Math.cos(k.yaw) * side
+        const pz = k.z + Math.sin(k.yaw) * side
+        const low = Math.max(k.y + 0.6, y - less)
+        hidden ||=
+          sight(this.space, room, px, k.y + up, pz, x, low, z, wide, false) <
+          0.98
+      }
+    }
+    one.wide +=
+      ((hidden ? 1.5 : 0) - one.wide) *
+      (1 - Math.exp(-dt / (hidden ? 0.05 : 0.2)))
+    return one.wide < 0.12 ? 0 : one.wide
   }
 
   /** Gets everything ready for a lens in this room. */
@@ -599,7 +674,12 @@ export class BattleWorld extends GpWorld {
     const { k, chasing } = this.pane!
     this.astride(room)
     const here = this.shownAt(k, room)
-    lit.uPeep.value.set(here.x, here.y + 0.9, here.z, here.near ? 1.5 : 0)
+    lit.uPeep.value.set(
+      here.x,
+      here.y + 0.9,
+      here.z,
+      here.near ? this.pane!.peep : 0,
+    )
     this.showKarts(k, cam, chasing && room === this.pane!.room)
     const { served } = this
     this.extras?.view?.(cam, room)
@@ -754,6 +834,7 @@ export class BattleWorld extends GpWorld {
     this.pops.dispose()
     this.mark.dispose()
     this.spare.dispose()
+    this.ring.dispose()
     look.peep = false
     super.dispose()
   }

@@ -50,16 +50,7 @@ import {
   wall,
   wallLook,
 } from './fort/boxes'
-import {
-  card,
-  FOIL,
-  type P2,
-  rect,
-  ring,
-  tape,
-  upright,
-  type V3,
-} from './fort/card'
+import { card, type P2, rect, ring, tape, upright, type V3 } from './fort/card'
 import {
   BITS,
   carton,
@@ -347,7 +338,7 @@ function tunnel(b: Bag, def: ArenaDef, blk: Block, seed: number) {
   const along = ew ? 'z' : 'x'
   const [half, long] = along === 'z' ? [blk.hx, blk.hz] : [blk.hz, blk.hx]
   b.place(blk.x, 0, blk.z, along === 'z' ? 0 : Math.PI / 2)
-  const tone = ['#b9a4f0', '#f0c46a', '#8fd6c8', '#f0a0b8'][seed % 4]
+  const tone = ['#dccdff', '#ffe2a0', '#bdf3e8', '#ffcbd8'][seed % 4]
   const top = blk.y0 - 0.05
   const r = 1.1
   // Half a hoop: up one side, round the corner and to the middle.
@@ -362,7 +353,8 @@ function tunnel(b: Bag, def: ArenaDef, blk: Block, seed: number) {
       [0, top],
     ].map(([x, y]) => [x * s, y, k] as const)
   const steps = Math.round((2 * long) / 0.42)
-  b.kind = FOIL
+  // Sheets that let the light of the bulbs through: a tunnel is never dark.
+  b.kind = KIND.fabric
   for (const s of [-1, 1]) {
     let old: number[] = []
     for (let i = 0; i <= steps; i++) {
@@ -394,6 +386,17 @@ function tunnel(b: Bag, def: ArenaDef, blk: Block, seed: number) {
       full.map(([x, y, z]) => [x * 0.985, y, z] as const),
       0.075,
       8,
+    )
+  }
+  for (const s of [-1, 1]) {
+    const [x, y] = [s * (half - 0.75), top - 0.42]
+    bulbs(
+      b,
+      false,
+      [x, y, -long + 0.2],
+      [x, y, long - 0.2],
+      ['#ffd98a', '#fff4d8', '#ffb35a'],
+      seed + s,
     )
   }
 }
@@ -715,6 +718,9 @@ function litter(site: Site) {
     ]
     site.lamps.add(x, 1.5, z, '#fff0c0', 5.5, 1.3)
   })
+  // Light in the tunnels, so that everybody sees where the way goes on.
+  for (const { look, x, z } of def.blocks)
+    if (look === 'deck') site.lamps.add(x, 1.9, z, '#ffdfae', 8.5, 1.25)
   const [near] = site.bags(0)
   def.blocks.forEach((blk, i) => {
     if (blk.look !== 'stack' || hash(i * 5.3) > 0.5) return
@@ -1155,13 +1161,13 @@ const NIGHT = {
   near: 60,
   far: 420,
   sun: '#a8c0ff',
-  sunPower: 1.05,
-  hemiSky: '#9c8fb4',
-  hemiGround: '#6b4a3a',
-  hemiPower: 1.05,
+  sunPower: 1.15,
+  hemiSky: '#c4b6cc',
+  hemiGround: '#94705a',
+  hemiPower: 1.9,
   cover: 0.15,
-  exposure: 1.2,
-  bloom: 0.9,
+  exposure: 1.3,
+  bloom: 0.8,
   dust: 0.12,
   lift: '#05040c',
 }
@@ -1169,7 +1175,7 @@ const NIGHT = {
 export const FORT_LOOK: ArenaLook = {
   sky: [
     NIGHT,
-    { ...NIGHT, hemiSky: '#b07a86', hemiGround: '#7a3a30', fog: '#3a1c2c' },
+    { ...NIGHT, hemiSky: '#cf9aa4', hemiGround: '#94584a', fog: '#3a1c2c' },
   ],
   build,
   around,
