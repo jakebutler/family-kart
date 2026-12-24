@@ -235,6 +235,7 @@ export function initBattle(race: Race, init: BattleInit) {
     flapDir: def.flaps.map(() => 1),
     cat: { mood: 'sleep', stir: 0, swat: -1, t: 0, next: 14 * HZ },
     shake: { room: -1, t: 0, next: 13 * HZ },
+    spare: { at: -1, next: SPARE_FIRST * HZ },
     sudden: -1,
     dark: def.rooms.map(() => 0),
     ring: 0,
@@ -430,6 +431,64 @@ export function prank(race: Race, seat: number, target: number) {
   d.prank = PRANK_EVERY * HZ
   pushEvent(gp, race.tick, 'prank', seat, target)
   return true
+}
+
+/** Seconds until the first spare balloon, and from one to the next. */
+const SPARE_FIRST = 15
+const SPARE_EVERY = 14
+
+/**
+ * Every now and then a balloon hangs over an item box. Everybody sees where,
+ * so everybody meets there.
+ */
+function stepSpare(s: Space, race: Race) {
+  const gp = race.gp!
+  const st = race.battle!
+  const { spare } = st
+  const { boxes } = s.def
+  if (st.sudden >= 0) {
+    if (spare.at >= 0) pushEvent(gp, race.tick, 'spare', -1, 2, spare.at)
+    spare.at = -1
+    return
+  }
+  if (spare.at < 0) {
+    if (st.clock < spare.next) return
+    // About as far for all of them.
+    let best = Infinity
+    boxes.forEach((b, i) => {
+      let near = Infinity
+      let far = 0
+      for (const k of gp.karts) {
+        if (!standing(race, k.seat)) continue
+        const d = Math.hypot(k.x - b.x, k.z - b.z)
+        near = Math.min(near, d)
+        far = Math.max(far, d)
+      }
+      const bad =
+        far -
+        near +
+        (near < 13 ? 60 : 0) +
+        gpSample(race.seed, i, st.clock) * 14
+      if (bad < best) {
+        best = bad
+        spare.at = i
+      }
+    })
+    pushEvent(gp, race.tick, 'spare', -1, 0, spare.at)
+    return
+  }
+  const b = boxes[spare.at]
+  for (const k of gp.karts) {
+    const d = st.drivers[k.seat]
+    if (!standing(race, k.seat) || k.mode === 'spin') continue
+    if (Math.hypot(k.x - b.x, k.z - b.z) > 2.1 || Math.abs(k.y - b.y) > 3)
+      continue
+    if (d.balloons < MOST_BALLOONS) d.balloons++
+    pushEvent(gp, race.tick, 'spare', k.seat, 1, spare.at)
+    spare.at = -1
+    spare.next = st.clock + SPARE_EVERY * HZ
+    return
+  }
 }
 
 /** Boosts that count as a ram. */
@@ -826,7 +885,10 @@ export function stepBattle(race: Race, inputs: ReadonlyMap<number, Input>) {
   for (const k of gp.karts)
     if (!parked[k.seat]) settle(s, gp, k, st.drivers[k.seat], tick)
   takeBoxes(s, race)
-  if (gp.flow === 'race') stepSudden(s, race)
+  if (gp.flow === 'race') {
+    stepSpare(s, race)
+    stepSudden(s, race)
+  }
 
   for (const legacy of race.karts) {
     const k = gp.karts.find((o) => o.seat === legacy.seat)!

@@ -238,6 +238,18 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
     ['aww', { seat: undefined, delay: 0.35, strength: 0.6 }],
   ],
   steal: 'snatch',
+  revenge: () => ['bells', { strength: 0.8, delay: 0.12 }],
+  lastOne: () => ['lastBalloon', { strength: 0.6 }],
+  prank: () => ['snatch', { strength: 0.5 }],
+  spare: (e) =>
+    e.a === 0
+      ? ['bells', { seat: undefined, strength: 1 }]
+      : e.a === 1
+        ? [
+            ['snatch', { strength: 1 }],
+            ['bells', { seat: undefined, delay: 0.1, strength: 0.6 }],
+          ]
+        : undefined,
   portal: 'portal',
   flap: 'catFlap',
   slide: (e) =>

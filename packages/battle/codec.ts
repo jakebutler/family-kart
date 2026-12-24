@@ -21,6 +21,8 @@ export type BattleView = {
   /** Rooms that go dark. */
   k?: number[]
   w?: number[]
+  /** The item box under the spare balloon. */
+  b?: number
 }
 
 /** What a radar shows of a battle. */
@@ -46,6 +48,7 @@ export function radarOf(race: Race): RadarView | null {
     ring: st.sudden >= 0 ? tenth(st.ring) : 0,
     dark: st.dark.flatMap((n, i) => (n > 0 ? [i] : [])),
     foes: st.drivers.map((d) => d.grudge),
+    ...(st.spare.at >= 0 ? { spare: st.spare.at } : {}),
   }
 }
 
@@ -83,6 +86,7 @@ export function packBattle(st: BattleState, tick: number): BattleView {
   if (st.shake.room >= 0) v.s = [st.shake.room, st.shake.t]
   if (st.dark.some((n) => n)) v.k = st.dark
   if (st.winners.length) v.w = st.winners
+  if (st.spare.at >= 0) v.b = st.spare.at
   return v
 }
 
@@ -157,6 +161,7 @@ export function openBattle(
       next: 0,
     },
     shake: { room: v.s?.[0] ?? -1, t: v.s?.[1] ?? 0, next: 0 },
+    spare: { at: v.b ?? -1, next: 0 },
     sudden,
     dark: v.k ?? [0, 0, 0, 0],
     ring,
@@ -189,6 +194,7 @@ export function copyBattle(race: Race): Race {
       flapDir: st.flapDir.slice(),
       cat: { ...st.cat },
       shake: { ...st.shake },
+      spare: { ...st.spare },
       dark: st.dark.slice(),
       winners: st.winners.slice(),
       hits: st.hits.slice(),

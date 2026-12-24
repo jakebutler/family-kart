@@ -144,6 +144,12 @@ export function battleNotes(race: Race) {
     else if (e.kind === 'prank') {
       gpSay(a, 'bad', seatName(seat) + ' dropped a peel!', 'peel')
       gpSay(seat, 'good', 'Peel away!', 'peel')
+    } else if (e.kind === 'spare') {
+      if (a === 0) gpBanner('A SPARE BALLOON! GET IT!', 1700)
+      else if (a === 1) {
+        gpSay(seat, 'good', 'One balloon more!')
+        gpBanner(seatName(seat) + ' GOT THE BALLOON', 1300)
+      }
     } else if (e.kind === 'out' && b > 1)
       gpBanner(seatName(seat) + ' IS OUT!', 1500)
     else if (e.kind === 'pop') gpSay(seat, 'good', 'Blocked!', 'bubble')

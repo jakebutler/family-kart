@@ -250,6 +250,7 @@ export type BattleDriver = {
  * - steal: `seat` took a balloon. a: from whom, b: 1 with its last one
  * - lastOne: `seat` has one left. a: who popped the other or -1
  * - revenge: `seat` paid somebody back. a: whom
+ * - spare: a: 0 a spare balloon hangs over box b, 1 `seat` got it, 2 it is gone
  * - prank: `seat`, who is out, dropped a peel. a: in front of whom
  * - portal: `seat` went through. a: index of the portal in, b: portal out
  * - flap: `seat` went through a cat flap. a: index of the flap
@@ -290,6 +291,11 @@ export type BattleState = {
   }
   /** The globe that is shaken, or -1, and ticks since the rattle began. */
   shake: { room: number; t: number; next: number }
+  /**
+   * The spare balloon that everybody wants: over which item box it hangs, or
+   * -1, and on what time of the clock the next one comes.
+   */
+  spare: { at: number; next: number }
   /** Tick on the clock when the last part began, or -1. */
   sudden: number
   /** For each room: 0 is light, above it is ticks since it began to go. */

@@ -229,6 +229,19 @@ describe('rules', () => {
     expect(drivers[1].balloons).toBe(START_BALLOONS)
   })
 
+  it('hangs up a spare balloon for whoever gets there first', () => {
+    const { race, a, drivers } = pair()
+    const st = race.battle!
+    for (let t = 0; t < 16 * 60 && st.spare.at < 0; t++)
+      stepBattle(race, new Map())
+    expect(st.spare.at).toBeGreaterThanOrEqual(0)
+    const box = arenaOf('park').boxes[st.spare.at]
+    Object.assign(a, { x: box.x, y: box.y, z: box.z, vx: 0, vz: 0 })
+    stepBattle(race, new Map())
+    expect(drivers[0].balloons).toBe(START_BALLOONS + 1)
+    expect(st.spare.at).toBe(-1)
+  })
+
   it('ends when all but one have gone', () => {
     const race = go(start('fort', 1, [0, 1, 2]))
     leaveBattle(race, 1)

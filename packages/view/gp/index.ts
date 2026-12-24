@@ -850,6 +850,7 @@ export class GpWorld {
       o.visible = true
       o.frustumCulled = false
       undo.push(() => Object.assign(o, { visible, frustumCulled }))
+      if (o instanceof T.Sprite) cast.push(o)
       if (!(o instanceof T.Mesh)) return
       cast.push(o)
       const geo = o.geometry as T.InstancedBufferGeometry

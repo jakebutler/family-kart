@@ -720,6 +720,7 @@ export type GpEventKind =
   | 'revenge'
   | 'lastOne'
   | 'prank'
+  | 'spare'
 
 export type GpEvent = {
   tick: number
@@ -1186,6 +1187,7 @@ export const GP_EVENT_KINDS = [
   'revenge',
   'lastOne',
   'prank',
+  'spare',
 ] as const
 export const GP_FLOWS = [
   'flyover',

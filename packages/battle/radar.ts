@@ -1,5 +1,5 @@
 import { arenaOf } from './session'
-import { placeSliders, spaceOf } from './space'
+import { nearestRoom, placeSliders, spaceOf } from './space'
 import type { ArenaDef, ArenaKey, Block } from './types'
 
 /** What a radar has to know. Small enough to send to a phone often. */
@@ -16,6 +16,8 @@ export type RadarView = {
   dark: number[]
   /** Whom each seat has to pay back, or -1. */
   foes?: number[]
+  /** The item box that the spare balloon hangs over. */
+  spare?: number
 }
 
 /** Metres from the middle of the picture to its rim. */
@@ -240,6 +242,34 @@ export class Radar {
       }
     }
     c.globalAlpha = 1
+    // The spare balloon, or the door that leads to it.
+    const prize = v.spare === undefined ? undefined : def.boxes[v.spare]
+    if (prize) {
+      const home = nearestRoom(def, prize.x, prize.z)
+      const door = def.portals.find(
+        (p) => p.room === at && def.portals[p.to].room === home,
+      )
+      const to = home === at ? prize : (door ?? prize)
+      const d = Math.hypot(to.x - x, to.z - z)
+      const most = REACH[def.key] * 0.86
+      const q = d > most ? most / d : 1
+      const r = (big * (1.15 + 0.25 * Math.sin(v.tick / 6))) / scale
+      c.save()
+      c.translate(x + (to.x - x) * q, z + (to.z - z) * q)
+      c.rotate(yaw)
+      c.beginPath()
+      c.moveTo(0, r * 1.7)
+      c.lineTo(r * 0.5, r * 0.8)
+      c.lineTo(-r * 0.5, r * 0.8)
+      c.closePath()
+      c.ellipse(0, 0, r * 0.88, r, 0, 0, 7)
+      c.fillStyle = '#ffd21f'
+      c.fill()
+      c.lineWidth = 2 / scale
+      c.strokeStyle = '#fff'
+      c.stroke()
+      c.restore()
+    }
     c.restore()
     // Oneself, always looking up.
     c.save()

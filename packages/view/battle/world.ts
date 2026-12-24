@@ -51,6 +51,7 @@ import { stageOf } from './stage'
 import { Bunches } from './bunches'
 import { Mark } from './mark'
 import { Pops } from './pops'
+import { Spare } from './spare'
 
 /** Ticks from the last pop until the empty kart is taken away. */
 const GONE = 84
@@ -76,6 +77,7 @@ export class BattleWorld extends GpWorld {
   declare protected bunches: Bunches
   declare protected pops: Pops
   declare protected mark: Mark
+  declare protected spare: Spare
   /** The last tick whose events were seen. */
   declare protected seen: number
   declare protected frames: number
@@ -198,6 +200,7 @@ export class BattleWorld extends GpWorld {
     this.bunches = new Bunches(phone)
     this.pops = new Pops()
     this.mark = new Mark()
+    this.spare = new Spare(def)
     pen.fine = 0
     this.shells = new Shells(phone ? 48 : 96)
     this.fx = buildFx(track, this.caps, this.theme, this.decals, this.shells)
@@ -254,6 +257,7 @@ export class BattleWorld extends GpWorld {
       this.bunches.root,
       this.pops.root,
       this.mark.sprite,
+      this.spare.root,
     )
     const { hemi, sun } = this.day
     for (const o of [this.scenery, this.around, this.sky])
@@ -310,6 +314,7 @@ export class BattleWorld extends GpWorld {
         )
     this.seen = race.tick - 1
     this.pops.update(dt)
+    this.spare.update(race, this.time, dt)
     for (const b of this.bunches.update(race, this.time, dt)) {
       this.pops.add(b)
       this.fx.burst(b.at.x, b.at.y, b.at.z, b.color, b.last)
@@ -667,6 +672,7 @@ export class BattleWorld extends GpWorld {
     this.bunches.dispose()
     this.pops.dispose()
     this.mark.dispose()
+    this.spare.dispose()
     look.peep = false
     super.dispose()
   }

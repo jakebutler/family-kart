@@ -270,6 +270,12 @@ function plan(
           if (Math.hypot(o.x - p.x, o.z - p.z) < 5) taken = 12
       offer(n, 52 - dist[n] - taken)
     })
+  // Everybody is after the spare balloon.
+  if (st.spare.at >= 0) {
+    const p = s.def.boxes[st.spare.at]
+    const n = near(nav, p.x, p.y, p.z, roomOf(s, p.x, p.z), st.pattern)
+    offer(n, (skill === 'easy' ? 44 : 66) - dist[n] * 0.7)
+  }
   for (const o of gp.karts) {
     if (o === k || !standing(race, o.seat)) continue
     const d = st.drivers[o.seat]
