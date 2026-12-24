@@ -23,7 +23,7 @@ export const SNOWY = [
 
 const SNOW = ['#f6f9ff', '#edf3ff', '#fbfdff', '#e6eefc'] as const
 /** What wheels leave: grey, wet, with earth in it. */
-const SLUSH = ['#8f93a4', '#a3a7b6', '#7f7f8c', '#8a7f7c', '#b3b8c6'] as const
+const SLUSH = ['#b4bac9', '#c3c9d6', '#a9adbb', '#aca5a4', '#ced4e0'] as const
 /** Marks a strip whose middle is slush and whose edges are snow. */
 const TRACKS: readonly string[] = SNOW.slice()
 
@@ -181,6 +181,37 @@ export const drifts =
             )
           }
         })
+        // On bare ground the wind spread sheets of it, none like the other.
+        for (let s = a + 3, i = 0; s < z - 3; s += 2.6, i++) {
+          const p = sampleAt(stage.track, s)
+          const open = s < 850 || s > 1086 || (s > 943 && s < 992)
+          if (!open) continue
+          const r = 1.6 + hash(i * 3.1 + a) * 2.6
+          const lat = (hash(i * 7.3 + a) - 0.5) * (p.leftW + p.rightW - 2 * r)
+          along(
+            Math.max(a, s - r),
+            Math.min(z, s + r),
+            far ? 2 : 0.5,
+            (q) => {
+              const u = (q - s) / r
+              const w = r * 0.8 * Math.sqrt(Math.max(0, 1 - u * u))
+              const bay = (k: number) =>
+                0.82 +
+                0.2 * Math.sin(q * 1.9 + i * k) +
+                0.12 * Math.sin(q * 4.7 + i * k * 2.3)
+              const [l, m] = [bay(1.7), bay(4.3)]
+              const top = 0.03 + 0.03 * Math.min(1, w)
+              return [
+                [lat - l * w, 0.012],
+                [lat - l * w * 0.7, top],
+                [lat + m * w * 0.7, top],
+                [lat + m * w, 0.012],
+              ]
+            },
+            SNOW,
+            i,
+          )
+        }
         // Wheels pressed the snow into slush and threw it up on both sides.
         for (const { from, to, at: way, seed } of tracks) {
           const [s0, s1] = [Math.max(a, from + 2), Math.min(z, to - 2)]
@@ -205,13 +236,14 @@ export const drifts =
                 ),
               )
               const w = 0.2 * open
+              // Low and soft, with a long slope to the outside.
               return [
-                [m - (w + 0.3) * open + rag(s, 1) * open, 0.03],
-                [m - w - 0.07 * open + rag(s, 2) * open, 0.03 + 0.05 * open],
+                [m - (w + 0.62) * open + rag(s, 1) * 2 * open, 0.028],
+                [m - w - 0.16 * open + rag(s, 2) * open, 0.03 + 0.012 * open],
                 [m - w * 0.8 + rag(s, 3) * 0.4 * open, 0.042],
                 [m + w * 0.8 + rag(s, 4) * 0.4 * open, 0.042],
-                [m + w + 0.07 * open + rag(s, 5) * open, 0.03 + 0.05 * open],
-                [m + (w + 0.3) * open + rag(s, 6) * open, 0.03],
+                [m + w + 0.16 * open + rag(s, 5) * open, 0.03 + 0.012 * open],
+                [m + (w + 0.62) * open + rag(s, 6) * 2 * open, 0.028],
               ]
             },
             TRACKS,

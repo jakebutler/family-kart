@@ -240,11 +240,11 @@ export function* throat(stage: Stage) {
   // A long wet tongue with a groove, right down the middle.
   sweep(
     stage,
-    S - 6,
+    S - 15,
     RUN.s0 + 1.4,
     (q) => {
       const w =
-        3.5 + 0.12 * Math.sin(q * 1.1) - Math.max(0, S - 4.6 - q) ** 2 * 0.9
+        3.5 + 0.12 * Math.sin(q * 1.1) - Math.max(0, S - 12.4 - q) ** 2 * 0.5
       return [
         [-w, 0.02],
         [-w * 0.94, 0.07],
@@ -263,6 +263,32 @@ export function* throat(stage: Stage) {
         : pickOf(['#f56f8c', '#f97b95', '#f16886'], Math.floor(q / 1.2) + k),
     { step: 0.7, long: 4, kind: KIND.gloss, glow: 0.16 },
   )
+  // Little bumps to taste with, larger ones at the back.
+  for (let q = -13, i = 0; q < DEEP - 1; q += 0.85, i++)
+    across(stage, S + q, (b, far) => {
+      if (far) return
+      b.kind = KIND.gloss
+      b.glow = 0.12
+      for (const e of [-1, 1])
+        for (let k = 0; k < 3; k++) {
+          if (hash(i * 3 + k + e) < 0.22) continue
+          const x = e * (0.9 + k * 0.92 + (i % 2) * 0.42)
+          const r = 0.15 + 0.11 * hash(i + k * 7 + e)
+          ball(
+            b,
+            pickOf(['#ff9db2', '#ffabbd', '#f9839c'], i + k),
+            x,
+            0.07,
+            hash(i * k + e) * 0.4,
+            r,
+            0.055,
+            10,
+            5,
+          )
+        }
+      b.glow = 0
+      b.kind = KIND.plain
+    })
   yield 'tongue'
   // It lies on chrome rollers that carry everybody on.
   for (let q = -1.2, i = 0; q < DEEP; q += 1.5, i++)
@@ -481,6 +507,42 @@ export function* throat(stage: Stage) {
   ] as const)
     across(stage, S + q, (b, far) => hatch(b, e, 0, 2.75, i, far))
   yield 'hatches'
+  // And two that look back from the wall round the way out.
+  across(stage, S + DEEP - 0.25, (b, far) => {
+    const n = far ? 10 : 28
+    for (const [i, e] of [-1, 1].entries()) {
+      const [x, y] = [e * 8.85, 6.35]
+      b.kind = KIND.plain
+      b.glow = 0.8
+      b.tube('#ffe3a0', x, y, 0.02, 1.05, x, y, 0.06, 1.05, n)
+      b.glow = 0
+      const rim = Array.from({ length: n + 1 }, (_, k) => {
+        const a = (k / n) * TAU
+        return [x + Math.cos(a) * 1.16, y + Math.sin(a) * 1.16, 0.16] as const
+      })
+      b.kind = KIND.gloss
+      pipe(b, i ? '#2f86c9' : '#3c9a63', rim, 0.19, far ? 4 : 10)
+      if (far) continue
+      b.kind = KIND.plain
+      folk(b, false, {
+        x,
+        y: y - 1.55,
+        z: 0.34,
+        seed: 71 + i * 9,
+        size: 1.05,
+        hat: i ? ORANGE : YOLK,
+        shirt: i ? '#ff7d6a' : '#5fb8d8',
+        apron: WHITE,
+        pose: i ? 'wave' : 'cheer',
+      })
+      // A counter hides that they stand on nothing.
+      b.kind = KIND.gloss
+      b.box(i ? '#2f86c9' : '#3c9a63', x, y - 1.36, 0.42, 2.1, 0.5, 0.72)
+      b.box(YOLK, x, y - 1.08, 0.44, 2.24, 0.1, 0.84)
+      b.box(i ? '#2f86c9' : '#3c9a63', x, y - 1.72, 0.3, 1.5, 0.3, 0.4)
+      b.kind = KIND.plain
+    }
+  })
   // Tanks of juice behind glass, and gauges that tell how it feels.
   for (const [q, e] of [
     [2.3, 1],

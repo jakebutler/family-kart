@@ -512,7 +512,7 @@ export function* country(stage: Stage) {
 
 export function* grove(stage: Stage) {
   yield* field(stage)
-  orchard(stage)
+  yield* orchard(stage)
   yield 'orchard'
   for (const { s, lat } of pots()) {
     stage.close(roadSite(stage, s, lat), (b) => b.stamp(POT, { turn: s }))
