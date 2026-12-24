@@ -228,7 +228,7 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
       const time = (i / NW) * long
       const u = tu + Math.cos(end) * fast * time
       const y = ty + Math.sin(end) * fast * time - 6 * time * time
-      rain.push(spot([u, Math.max(y, 0.2)], (0.95 - 0.78 * (i / NW)) * wet, i))
+      rain.push(spot([u, Math.max(y, 0.2)], (0.8 - 0.66 * (i / NW)) * wet, i))
     }
   }
   return { face, roof, back, rain }
@@ -249,12 +249,15 @@ export function roller(track: GpTrack, s: number): Spot[] {
     p.pipe && Math.abs(far) < p.pipe
       ? p.y + p.pipe - Math.sqrt(p.pipe ** 2 - far ** 2) - 0.45
       : 99
+  // Where the hollow is closed it begins outside of that, or its near side
+  // would show through the wall.
+  const start = 5.6 + 3 * (p.pipe ? 1 - ease(9.6, 14, p.pipe) : 0)
   const N = 11
   return Array.from({ length: N + 1 }, (_, i): Spot => {
     const u = i / N
     const lump =
       noise2(s * 0.42, u * 4.2) * 0.6 + noise2(s * 1.1, u * 9 + 5) * 0.4
-    const far = -5.6 - u * (10 + 3.5 * noise2(s * 0.11, 8))
+    const far = -start - u * (10 + 3.5 * noise2(s * 0.11, 8))
     const round = Math.sqrt(Math.max(0, 1 - u ** 1.7))
     const y = (4.6 * round + (lump - 0.42) * 3 * (0.35 + round * 0.65)) * up
     return {

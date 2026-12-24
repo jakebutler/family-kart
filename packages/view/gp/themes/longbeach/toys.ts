@@ -40,7 +40,10 @@ function flat(
     }
 }
 
-/** Joints: ring, which slams down, cap, which jumps, and flash. */
+/**
+ * Joints: ring, which slams down, cap, which jumps, with a head that naps or
+ * woke, and flash.
+ */
 export function bumper() {
   const red = '#ee2f5b'
   const root = limb(null, 0, 0, 0, (c) => {
@@ -101,7 +104,6 @@ export function bumper() {
       [0.9, 0.12],
       [0, 0.12],
     ])
-    flat(light(c), hot('#ffe066', 1.3), '100', 0, 0.82, 0, 0.92, 0.075)
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * TAU
       light(c).ball(
@@ -114,8 +116,107 @@ export function bumper() {
     }
   })
   cap.name = 'cap'
+  // A cat looks over the edge of the cap at whoever comes. She sleeps, until
+  // somebody runs into her.
+  const head = limb(cap, 0, 0.98, 0.5, (c) => {
+    paint(c, 0).lathe(['#5d3f2c', '#6f4c35', '#6f4c35'], 0, 0, 0, [
+      [0, -0.14],
+      [1.16, -0.1],
+      [1.3, 0],
+      [1.16, 0.12],
+      [0, 0.24],
+    ])
+  })
+  head.name = 'head'
+  head.rotation.x = 0.96
+  limb(head, 0, 0, 0, (c) => {
+    const p = paint(c, 0)
+    const pads = (
+      tone: string,
+      x: number,
+      z: number,
+      w: number,
+      h: number,
+      y = 0.2,
+    ) => p.dome(tone, x, y, z, w, 0.13, h)
+    for (const s of [-1, 1]) {
+      // Ears, and what is pink in them.
+      p.skin(
+        '#5d3f2c',
+        [
+          [s * 0.72, 0.02, -0.8, 0.46, 0.13],
+          [s * 0.86, 0.02, -1.24, 0.27, 0.11],
+          [s * 0.96, 0.02, -1.62, 0.05, 0.05],
+        ],
+        { across: [1, 0, 0], sides: 10 },
+      )
+      p.skin(
+        '#ffa6b8',
+        [
+          [s * 0.75, 0.12, -0.94, 0.24, 0.05],
+          [s * 0.85, 0.12, -1.2, 0.15, 0.05],
+          [s * 0.92, 0.1, -1.42, 0.03, 0.03],
+        ],
+        { across: [1, 0, 0], sides: 8 },
+      )
+      pads('#fff6ea', s * 0.25, 0.42, 0.36, 0.28, 0.22)
+      for (const k of [0, 1])
+        p.rod(
+          '#2c1f1b',
+          [s * 1.16, 0.12, 0.06 + k * 0.3],
+          [s * 0.74, 0.24, 0.02 + k * 0.24],
+          0.055,
+          0.02,
+          6,
+        )
+      for (const k of [-1, 1])
+        p.rod(
+          '#fffdf6',
+          [s * 0.5, 0.32, 0.4 + k * 0.05],
+          [s * 1.5, 0.3, 0.42 + k * 0.2],
+          0.022,
+          0.012,
+          5,
+        )
+    }
+    for (const x of [-0.24, 0, 0.24])
+      p.rod(
+        '#2c1f1b',
+        [x, 0.17, -1.08 + Math.abs(x) * 0.3],
+        [x * 0.8, 0.27, -0.6],
+        0.06,
+        0.02,
+        6,
+      )
+    pads('#ff7d98', 0, 0.2, 0.17, 0.12, 0.3)
+  })
+  const eyes = (name: string, make: (c: Clay, s: number) => void) =>
+    (limb(head, 0, 0, 0, (c) => {
+      for (const s of [-1, 1]) make(c, s)
+    }).name = name)
+  eyes('nap', (c, s) => {
+    const at = (i: number): Triple => {
+      const a = (i / 6) * Math.PI
+      return [s * 0.52 - Math.cos(a) * 0.27, 0.3, -0.2 + Math.sin(a) * 0.15]
+    }
+    for (let i = 0; i < 6; i++)
+      paint(c, 0).rod('#20140f', at(i), at(i + 1), 0.05, 0.05, 6)
+  })
+  eyes('woke', (c, s) => {
+    light(c, 1).dome(
+      hot('#d8ff5a', 1.5),
+      s * 0.52,
+      0.21,
+      -0.22,
+      0.37,
+      0.17,
+      0.37,
+    )
+    paint(c, 0).dome('#140d0b', s * 0.52, 0.34, -0.22, 0.13, 0.09, 0.27)
+    if (s > 0) paint(c, 0).dome('#a3203c', 0, 0.26, 0.6, 0.24, 0.08, 0.2)
+  })
   limb(root, 0, 1.2, 0, (c) => {
-    light(c, 1).lathe(hot('#fff3b8', 2.2), 0, 0, 0, [
+    light(c, 0.9).lathe(hot('#ffd98a', 1.15), 0, 0, 0, [
       [1.14, -0.7],
       [1.3, -0.3],
       [1.3, 0.2],
