@@ -169,6 +169,14 @@ const MODEL: Record<GpItemId, () => Bag> = {
       }
       b.box('#4d86f2', 0, 0.02, 0.72, 0.28, 0.05, 0.4)
     }),
+  // A rubber ball with a white band, that nobody can miss.
+  bouncer: () =>
+    bagOf((b) => {
+      b.glow = 0.25
+      b.lump('#ff4fb8', 0, 0.16, 0, 0.44, 0.44, 0.44, 8, 0, '#ff9adf')
+      b.tube('#ffffff', 0, 0.07, 0, 0.455, 0, 0.25, 0, 0.455, 16)
+      b.glow = 0
+    }),
   peel: () =>
     bagOf((b) => {
       b.tube('#f6d32c', 0, 0.12, 0, 0.12, 0, 0.42, 0, 0.09, 5)
@@ -212,7 +220,13 @@ function leanOf(track: GpTrack, p: GpProjectile): Leaning | null {
   return { ...poseOf(place(track, at, lat, 0, blankFrame())), x, y, z }
 }
 
-export function buildPickups(track: GpTrack, phone: boolean, holiday = false) {
+export function buildPickups(
+  track: GpTrack,
+  phone: boolean,
+  holiday = false,
+  /** Where item boxes float, if not in rows across the road. */
+  places?: { x: number; y: number; z: number }[],
+) {
   const boxes = holiday
     ? presents()
     : [
@@ -239,14 +253,16 @@ export function buildPickups(track: GpTrack, phone: boolean, holiday = false) {
   root.matrixAutoUpdate = false
   for (const f of flocks) root.add(f.mesh)
 
-  const spots = track.boxes.flatMap((row) =>
-    row.lanes.map((lane) => {
-      const tilt = leanAt(track, row.s, lane, row.y ?? 1.1)
-      if (tilt) return tilt
-      const p = at(track, row.s, lane)
-      return { x: p.x, y: row.y ?? p.y + 1.1, z: p.z }
-    }),
-  )
+  const spots: ({ x: number; y: number; z: number } | Leaning)[] =
+    places ??
+    track.boxes.flatMap((row) =>
+      row.lanes.map((lane) => {
+        const tilt = leanAt(track, row.s, lane, row.y ?? 1.1)
+        if (tilt) return tilt
+        const p = at(track, row.s, lane)
+        return { x: p.x, y: row.y ?? p.y + 1.1, z: p.z }
+      }),
+    )
   const money = track.coins.map((c) => {
     const tilt = leanAt(track, c.s, c.lateral, c.y ?? 0.85)
     if (tilt) return tilt

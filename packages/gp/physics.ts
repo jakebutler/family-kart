@@ -444,9 +444,7 @@ export function fillDrive(
   const seat = k.seat
   const auto = !!gp.autoGas?.[seat]
   const help = !!gp.assists?.[seat]
-  let steer = Math.max(-1, Math.min(1, input?.steer ?? 0))
-  // Fine control near the centre of the stick, full lock at the edge.
-  steer = steer * (0.72 + 0.28 * steer * steer)
+  let steer = stickCurve(input?.steer ?? 0)
   let brake = !!input?.brake
   let gas = !!input?.gas
   if (auto) gas = !brake
@@ -1168,7 +1166,7 @@ function count(v: number | undefined) {
   return v && v > 0 ? v - 1 : 0
 }
 
-function tickTimers(k: GpKart) {
+export function tickTimers(k: GpKart) {
   if (k.invulnTicks > 0) k.invulnTicks--
   if (k.shockTicks > 0) k.shockTicks--
   if (k.starTicks > 0) k.starTicks--
@@ -1863,4 +1861,37 @@ export function applyPads(
       if (fresh) pushEvent(gp, tick, 'pad', k.seat, i)
     }
   }
+}
+
+/**
+ * The same steering, engine and tires where there is no road, for arenas.
+ * `hit` describes level or sloping ground straight ahead: its tangent is the
+ * way that the kart faces. Returns the shaped steering.
+ */
+export function driveOpen(
+  gp: GpState,
+  k: GpKart,
+  hit: GpHit,
+  raw: number,
+  gas: boolean,
+  brake: boolean,
+) {
+  bendTrack = null
+  const grounded = k.mode === 'ground'
+  const steer = shapeSteer(k, raw, gp.tune)
+  applySteer(k, gp, steer, grounded, hit)
+  if (grounded) {
+    applyEngine(k, gp, hit, gas, brake, 1)
+    applyGrip(k, gp, hit)
+  } else if (gas && speedXZ(k) < vmaxOf(k, gp, hit)) {
+    k.vx += fwdX(k.yaw) * 4 * DT
+    k.vz += fwdZ(k.yaw) * 4 * DT
+  }
+  return steer
+}
+
+/** Fine control near the centre of the stick, full lock at the edge. */
+export function stickCurve(steer: number) {
+  const x = Math.max(-1, Math.min(1, steer))
+  return x * (0.72 + 0.28 * x * x)
 }

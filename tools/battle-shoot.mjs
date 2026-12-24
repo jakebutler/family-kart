@@ -1,0 +1,120 @@
+// Takes pictures of a balloon battle without a screen, like gp-shoot.mjs.
+//
+//   node tools/battle-shoot.mjs park play:4,9,15     computer drivers at those
+//                                                    seconds, for --seats
+//   node tools/battle-shoot.mjs mantel until:portal:6    6 ticks after an event
+//   node tools/battle-shoot.mjs fort map             from above
+//   node tools/battle-shoot.mjs fort cam:0,12,20,0,0,0,60    any camera: place,
+//                                                    then where it looks, fov
+//
+//   --seats 0,1,2,3   one pane for each   --size 1920x1080   --out DIR
+//   --quality high|medium|low   --seed 1
+import { existsSync, mkdirSync } from 'node:fs'
+import { build } from 'esbuild'
+import { chromium } from 'playwright'
+import { takeTurn } from './turn.mjs'
+
+const args = process.argv.slice(2)
+const option = (name, usual) => {
+  const i = args.indexOf(`--${name}`)
+  return i < 0 ? usual : args.splice(i, 2)[1]
+}
+const out = option('out', 'shots')
+const [width, height] = option('size', '1920x1080').split('x').map(Number)
+const quality = option('quality', 'high')
+const seed = option('seed', '1')
+const seats = option('seats', '0').split(',').map(Number)
+const name = option('name', '')
+const [arena, ...jobs] = args
+if (!arena || !jobs.length) throw Error('Give an arena and what to shoot.')
+mkdirSync(out, { recursive: true })
+const bundle = await build({
+  entryPoints: ['tools/battle-view.ts'],
+  bundle: true,
+  format: 'iife',
+  write: false,
+})
+await takeTurn()
+const chrome = '/opt/pw-browsers/chromium'
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined),
+  args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
+})
+const page = await browser.newPage({ viewport: { width, height } })
+let ready = false
+page.on('pageerror', (e) => {
+  console.error('PAGE ERROR', e.message, e.stack?.split('\n')[1])
+  if (!ready) process.exit(1)
+})
+page.on('console', (m) => {
+  if (m.type() === 'error') console.error('CONSOLE', m.text().slice(0, 900))
+})
+await page.route('http://lab/**', (r) =>
+  r.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><body style="margin:0;overflow:hidden"><canvas style="position:fixed;inset:0;width:100vw;height:100vh"></canvas></body>',
+  }),
+)
+await page.goto(`http://lab/?arena=${arena}&quality=${quality}&seed=${seed}`)
+const began = Date.now()
+await page.addScriptTag({ content: bundle.outputFiles[0].text })
+await page.waitForFunction(() => window.battle?.ready, null, {
+  timeout: 120000,
+})
+ready = true
+console.log(`${arena} built in ${Date.now() - began} ms`)
+
+const snap = async (label, by, clear) => {
+  const stats = await page.evaluate(
+    ([seats, by, clear]) => window.battle.draw(seats, by, clear),
+    [by ? [0] : seats, by, clear],
+  )
+  const file = `${out}/${arena}-${name}${label}.png`
+  await page.screenshot({ path: file })
+  console.log(file, JSON.stringify(stats))
+}
+for (const job of jobs) {
+  const [kind, a = '', b = '0', c = '-1'] = job.split(':')
+  if (kind === 'play')
+    for (const s of a.split(',').map(Number)) {
+      await page.evaluate(
+        ([s, seats]) => window.battle.play(s, seats),
+        [s, seats],
+      )
+      await snap(`play-${String(s).padStart(3, '0')}`)
+    }
+  else if (kind === 'until')
+    for (const more of b.split(',').map(Number)) {
+      const e = await page.evaluate(
+        ([k, n, seats, who]) => window.battle.until(k, n, seats, who),
+        [a, more, seats, Number(c)],
+      )
+      console.log(JSON.stringify(e))
+      await snap(`until-${a}-${more}`)
+    }
+  else if (kind === 'map') {
+    const { hx, hz } = await page.evaluate(() => {
+      const r = window.battle.world.def.rooms
+      return {
+        hx: Math.max(...r.map((o) => Math.abs(o.x) + o.hx)),
+        hz: Math.max(...r.map((o) => Math.abs(o.z) + o.hz)),
+      }
+    })
+    await page.evaluate(
+      ([s, seats]) => window.battle.play(s, seats),
+      [0.1, seats],
+    )
+    const up =
+      Math.max(hz, (hx * height) / width) / Math.tan((25 * Math.PI) / 180)
+    await snap('map', [0, up * 1.08, 0.01 + hz * 0.02, 0, 0, 0, 50], 900)
+  } else if (kind === 'cam') {
+    const by = a.split(',').map(Number)
+    await page.evaluate(
+      ([s, seats]) => window.battle.play(s, seats),
+      [0.1, seats],
+    )
+    await snap(`cam-${by.slice(0, 3).map(Math.round).join('_')}`, by, 900)
+  }
+}
+await browser.close()
