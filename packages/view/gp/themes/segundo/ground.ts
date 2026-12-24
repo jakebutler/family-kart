@@ -26,6 +26,7 @@ const BLUFF = ['#d6b27a', '#c9a36b', '#dfbd87']
 
 /** The waterline. Land lies to the left of its course. */
 const COAST: readonly (readonly [number, number])[] = [
+  [-480, -1400],
   [-352, -460],
   [-330, -260],
   [-316, -140],
@@ -41,6 +42,7 @@ const COAST: readonly (readonly [number, number])[] = [
   [24, 130],
   [76, 200],
   [116, 430],
+  [300, 1400],
 ]
 
 /** Metres inland from the waterline; negative at sea. */
