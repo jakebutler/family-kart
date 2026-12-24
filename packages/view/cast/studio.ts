@@ -79,7 +79,7 @@ class Studio {
     const box = boxOf(m.figure.head)
     const size = box.getSize(new T.Vector3())
     const mid = box.getCenter(new T.Vector3())
-    const tall = Math.min(1.75, Math.max(1.15, size.y * 1.04, size.x * 0.98))
+    const tall = Math.min(2.2, Math.max(1.15, size.y * 1.04, size.x * 0.98))
     const y = Math.max(mid.y, box.max.y - tall * 0.5)
     this.cam.fov = 16
     const far = tall / 2 / Math.tan((8 * Math.PI) / 180)
