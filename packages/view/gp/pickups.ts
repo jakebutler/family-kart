@@ -57,7 +57,7 @@ const coin = () =>
     b.box('#fff3b0', 0.13, -0.08, 0, 0.15, 0.15, 0.17, { z: 0.78 })
   })
 
-function ring() {
+export function ring() {
   const g = new T.TorusGeometry(1, 0.085, 5, 20)
   const p = g.getAttribute('position')
   const col = new Float32Array(p.count * 3)

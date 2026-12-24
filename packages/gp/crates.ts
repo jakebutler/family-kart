@@ -1,4 +1,5 @@
 import { kartRadius, pushEvent, speedXZ } from './physics'
+import { chartOf } from './rides/mag'
 import { at, onLap, type GpAtPose } from './track'
 import type { GpCrate, GpState, GpTrack } from './types'
 
@@ -61,11 +62,11 @@ export function stepCrates(
 ) {
   const defs = track.crates
   if (!defs || !gp.crates) return
-  const at3 = crateSpots(track)
   for (const c of gp.crates) if (c.cool > 0) c.cool--
   for (const k of gp.karts) {
     if (k.mode === 'rescue' || parked[k.seat]) continue
     const own = kartRadius(k, gp.tune)
+    const at3 = crateSpots(chartOf(track, k))
     for (let i = 0; i < defs.length; i++) {
       const d = defs[i]
       const reach = own + (d.r ?? CRATE_R)

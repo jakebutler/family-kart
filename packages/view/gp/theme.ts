@@ -1,15 +1,19 @@
 import type { Keys } from '../../gp/courses/kit'
 import type {
   GpBlock,
+  GpCrate,
   GpDeck,
+  GpGoal,
   GpHazardPose,
   GpKart,
+  GpLoose,
   GpSample,
   GpTrack,
 } from '../../gp/types'
 import type { Cast } from './cast'
 import type { Decals } from './decals'
 import type { Land } from './land'
+import type { Bag } from './mesh'
 import type { Particles } from './particles'
 import type { GpCaps } from './quality'
 import type { Shells } from './shells'
@@ -101,6 +105,23 @@ export type Frame = {
   lap: number
   /** Are hazards switched on? */
   on: boolean
+  /**
+   * How freshly somebody ran into a hazard, by its number: 1 at that moment,
+   * then down to 0 in a third of a second. For lamps and springs.
+   */
+  struck?(id: number): number
+}
+
+/** Shapes of things that karts push, smash or shoot at, in place of plain ones. */
+export type ToyShapes = {
+  /** Stands on y = 0, 2 `r` wide and `tall` high. */
+  crate?(c: GpCrate): Bag | undefined
+  /** Radius 1 round the origin. It rolls. */
+  ball?(b: GpLoose): Bag | undefined
+  /** Open towards +z, which is where balls come from. The road is at y = 0. */
+  goal?(g: GpGoal): Bag | undefined
+  /** Stands on y = 0 and looks towards +z. */
+  keeper?(g: GpGoal): Bag | undefined
 }
 
 export type FxKit = {
@@ -224,6 +245,7 @@ export type Theme = {
      */
     horizon: string
   }
+  toys?: ToyShapes
   /** Particles and glows of the course's own hazards. */
   fx?(kit: FxKit): ThemeFx
 }

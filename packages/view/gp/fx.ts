@@ -19,6 +19,7 @@ import {
   FEATHER,
   FIRE,
   GLINT,
+  JUICE,
   NIBBLE,
   PAPER,
   PARTY,
@@ -203,6 +204,77 @@ export function buildFx(
       case 'scrape':
         motes.burst(NIBBLE, 4, x, y + 0.4, z, 5, 3, vx * 0.6, vz * 0.6)
         break
+      case 'squeeze':
+        motes.burst(JUICE, 22, x, y + 1.4, z, 6, 6, vx * 0.6, vz * 0.6)
+        wave(x, y + 1.2, z, 5, 4, '#ffb04a', 0.4, SHELL.bubble)
+        break
+      case 'bounce':
+        if (e.a < 3) break
+        motes.burst(
+          JUICE,
+          Math.min(12, 2 + Math.floor(e.a)),
+          x,
+          y + (e.b === 3 ? 0.2 : 1.6),
+          z,
+          4,
+          3,
+          vx * 0.5,
+          vz * 0.5,
+        )
+        if (e.a > 6) wave(x, y + 1.6, z, 3.6, 3.4, '#ffd08a', 0.25, SHELL.bubble)
+        break
+      case 'smash':
+        motes.burst(CHIPS, 14, x, y + 0.9, z, 6, 6, vx * 0.7, vz * 0.7)
+        motes.burst(SMOKE, 3, x, y + 0.6, z, 3, 1.5, vx * 0.4, vz * 0.4)
+        break
+      case 'launch':
+        motes.burst(FIRE, 12, x, y + 0.6, z, 6, 3)
+        motes.burst(SMOKE, 14, x, y + 0.8, z, 7, 3)
+        wave(x, y + 0.6, z, 7, 3, '#ffe27a', 0.5, SHELL.bubble)
+        wave(x, y + 0.3, z, 10, 1.2, '#ffffff', 0.55)
+        break
+      case 'flipper':
+        for (let i = 0; i < 5; i++)
+          motes.burst(STAR[i], 3, x, y + 0.7, z, 5, 4, vx * 0.5, vz * 0.5)
+        wave(x, y + 0.4, z, 4.5, 1.4, '#8ff2ff', 0.35)
+        break
+      case 'bumper':
+        motes.burst(SPARKS[2], 10, x, y + 0.9, z, 6, 4, vx * 0.5, vz * 0.5)
+        wave(x, y + 0.7, z, 5.5, 1.2, '#ff5fd2', 0.35)
+        break
+      case 'kick':
+        motes.burst(SMOKE, 3, x, y + 0.5, z, 3, 1.6, vx * 0.7, vz * 0.7)
+        if (e.a > 12) wave(x, y + 0.9, z, 3, 1, '#ffffff', 0.25)
+        break
+      case 'goal': {
+        const g = track.goals?.[e.a]
+        if (!g) break
+        const p = track.samples[Math.round(g.s / 2) % track.samples.length]
+        const gx = p.x - p.nx * g.lateral
+        const gz = p.z - p.nz * g.lateral
+        for (let i = 0; i < 5; i++) {
+          motes.burst(STREAMER[i], 10, gx, p.y + (g.tall ?? 3), gz, 7, 7)
+          motes.burst(STAR[i], 3, x, y + 1, z, 4, 4, vx * 0.7, vz * 0.7)
+        }
+        wave(gx, p.y + 1.4, gz, 9, 5, '#fff27a', 0.6, SHELL.bubble)
+        break
+      }
+      case 'save':
+      case 'post': {
+        const g = track.goals?.[e.kind === 'save' ? e.a : e.b]
+        if (!g) break
+        const p = track.samples[Math.round(g.s / 2) % track.samples.length]
+        motes.burst(
+          SPARKS[2],
+          8,
+          p.x - p.nx * g.lateral,
+          p.y + 1.6,
+          p.z - p.nz * g.lateral,
+          5,
+          3,
+        )
+        break
+      }
       case 'finish':
         for (let i = 0; i < 5; i++)
           motes.burst(STREAMER[i], 12, x, y + 5, z, 6, 6, vx * 0.6, vz * 0.6)

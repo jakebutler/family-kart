@@ -49,6 +49,7 @@ import { patiently, rush, type Run, type Steps, stroll } from './steps'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
+import { ballHeart, buildToys } from './toys'
 import { poolAt } from './land'
 import { buildWater } from './water'
 import { clock, dropGrain, Scenery } from './world'
@@ -80,6 +81,9 @@ export class GpWorld {
   private water!: ReturnType<typeof buildWater>
   private hazards!: ReturnType<typeof stageCast>
   private pickups!: ReturnType<typeof buildPickups>
+  private toys!: ReturnType<typeof buildToys>
+  /** Hazards that somebody ran into, and when. */
+  private struck = new Map<number, number>()
   private decals = new Decals(260)
   private shells = new Shells(48)
   private fx!: ReturnType<typeof buildFx>
@@ -186,6 +190,7 @@ export class GpWorld {
     this.hazards = stageCast(track, 'actors' in cast ? cast : yield* cast)
     yield 'cast'
     this.pickups = buildPickups(track, phone, this.holiday)
+    this.toys = buildToys(track, theme.toys, phone)
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
     if (film) {
       const { solid } = this.scenery
@@ -209,6 +214,7 @@ export class GpWorld {
       this.sky.mesh,
       this.hazards.root,
       this.pickups.root,
+      this.toys.root,
       this.decals.mesh,
       this.shells.mesh,
       this.fx.motes.mesh,
@@ -297,15 +303,29 @@ export class GpWorld {
       this.surface,
       this.caps.phone,
     )
+    if (fresh) this.struck.clear()
+    for (const e of gp.recent ?? gp.events)
+      if (e.kind === 'flipper' || e.kind === 'bumper') this.struck.set(e.b, e.tick)
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,
       lap,
       t,
       dt,
+      struck: (id: number) => {
+        const since = race.tick - (this.struck.get(id) ?? -99)
+        return Math.max(0, 1 - since / 20)
+      },
     }
     const poses = this.hazards.update(frame, gp.klass)
     const loose = gp.projectiles ?? []
+    this.toys.update(
+      gp,
+      t,
+      dt,
+      (k, out) => ballHeart(this.track, k, out),
+      this.decals,
+    )
     this.pickups.update(t, gp.boxes, gp.coins, gp.karts, loose, this.decals)
     this.fx.update(
       gp.karts,
@@ -472,6 +492,7 @@ export class GpWorld {
     this.water.view(cam, far, this.under ? 1 : 0, bin)
     this.hazards.view(cam, this.frustum, far, detail)
     this.pickups.view(cam, far)
+    this.toys.view(cam, far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
   }

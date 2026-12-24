@@ -576,7 +576,7 @@ export function stepLoose(
     const lost = !Number.isFinite(b.x + b.y + b.z) || b.y < home.y - 40
     if (lost || (b.age > BORED && away > 4)) place(track, d, b, lost ? DROP : 6)
     for (const k of gp.karts) {
-      if (k.mode === 'rescue' || parked[k.seat]) continue
+      if (k.mode === 'rescue' || k.flat || parked[k.seat]) continue
       if (Math.abs(k.x - b.x) > 6 || Math.abs(k.z - b.z) > 6) continue
       shoot(track, gp, k, d, b, i, tick)
     }
