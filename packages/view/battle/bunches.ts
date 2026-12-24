@@ -63,7 +63,7 @@ export class Bunches {
     this.all.forEach((one, seat) => {
       if (!one) return
       one.b.own(seat === own)
-      one.b.show(hidden.getComponent(seat) < 0.5)
+      one.b.show(1 - hidden.getComponent(seat))
     })
   }
 
