@@ -100,7 +100,7 @@ export const world = {
     seconds: 2.1,
     loud: 0,
     stereo: true,
-    gap: 2,
+    gap: 20,
     duck: 0.7,
     make: (t) => {
       for (const [i, hz] of [311, 370, 415, 494, 622].entries())
@@ -212,7 +212,7 @@ export const world = {
     loud: -1,
     stereo: true,
     rate: 32000,
-    gap: 5,
+    gap: 30,
     duck: 0.7,
     make: (t) => {
       for (const [hz, pan] of [
@@ -350,7 +350,7 @@ export const world = {
     seconds: 2.2,
     loud: -5,
     bus: 'voices',
-    gap: 3,
+    gap: 14,
     make: (t) => {
       t.tone({
         hz: line([0, 420], [0.5, 1050], [0.9, 1560], [1.5, 1480], [2, 620]),

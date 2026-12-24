@@ -2,6 +2,7 @@ import type { Tape } from './dsp'
 import { crowds } from './recipes-crowd'
 import { driving } from './recipes-driving'
 import { rides } from './recipes-rides'
+import { show } from './recipes-show'
 import { world } from './recipes-world'
 
 /** How to make one sound. */
@@ -26,10 +27,13 @@ export type Recipe = {
   make: (t: Tape, take: number) => void
 }
 
-const all = { ...driving, ...rides, ...crowds, ...world } satisfies Record<
-  string,
-  Recipe
->
+const all = {
+  ...driving,
+  ...rides,
+  ...crowds,
+  ...world,
+  ...show,
+} satisfies Record<string, Recipe>
 
 /** Every sound of the game. */
 export type SoundName = keyof typeof all
