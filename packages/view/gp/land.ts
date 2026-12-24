@@ -1,5 +1,6 @@
 import { look } from './light'
 import { keyed } from '../../gp/track'
+import { riseOf } from '../../gp/rides/trough'
 import type { GpSample, GpTrack } from '../../gp/types'
 import { clamp, ease, noise2 } from './mesh'
 import type { Theme } from './theme'
@@ -7,6 +8,20 @@ import type { Theme } from './theme'
 /** Where a wall of rock, not a verge, meets the road. */
 export function rocky(p: GpSample, side: number) {
   return (side < 0 ? p.wallL : p.wallR) === 'cliff'
+}
+
+/** A place on the road or beside it: `lat` metres to the right of its middle. */
+export function put(
+  p: GpSample,
+  lat: number,
+  lift: number,
+  o: { x: number; y: number; z: number },
+) {
+  o.x = p.x - p.nx * lat
+  o.y = p.y - p.ny * lat + lift
+  if (p.lipL || p.lipR) o.y += riseOf(p, lat)
+  o.z = p.z - p.nz * lat
+  return o
 }
 
 export function reach(p: GpSample, side: number) {

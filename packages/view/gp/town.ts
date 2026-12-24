@@ -8,8 +8,6 @@ import type { Stage } from './stage'
 const tone = (list: readonly string[], n: number) =>
   list[Math.floor(hash(n) * list.length) % list.length]
 
-/** One long leaf, folded along its rib, that arches out and hangs down. */
-
 /** A palm. `fat` 1 is a tall fan palm, 2 a date palm. `lights` wraps the trunk. */
 export function palm(
   b: Bag,
@@ -132,146 +130,7 @@ export function streetLamp(
     )
 }
 
-export type CarLook = 'sedan' | 'van' | 'pickup' | 'beetle' | 'fifties'
-/** A parked car, about 4 m long, nose toward +z. */
-export function car(
-  b: Bag,
-  far: boolean,
-  color: string,
-  look: CarLook = 'sedan',
-) {
-  const glass = '#9fd3e6'
-  const side = (outline: [number, number][], w: number, c: string) => {
-    // The outline is a side view: x runs to the nose, y up.
-    const from = b.pos.length
-    plate(b, c, outline, -w / 2, w / 2)
-    // A quarter turn puts the nose at +z.
-    b.rework(from, (v) => v.set(-v.z, v.y, v.x))
-  }
-  const wheels = (z: number[], r = 0.36) => {
-    for (const k of z)
-      for (const x of [-0.82, 0.82]) {
-        b.tube('#23283a', x - 0.13, r, k, r, x + 0.13, r, k, r, far ? 6 : 10)
-        if (!far)
-          b.tube(
-            '#dfe5ea',
-            x + Math.sign(x) * 0.13,
-            r,
-            k,
-            r * 0.55,
-            x + Math.sign(x) * 0.16,
-            r,
-            k,
-            r * 0.5,
-            7,
-          )
-      }
-  }
-  const body: Record<CarLook, [number, number][]> = {
-    sedan: [
-      [-2, 0.3],
-      [2, 0.3],
-      [2.05, 0.75],
-      [1.05, 0.95],
-      [-1.4, 1],
-      [-2.05, 0.9],
-    ],
-    van: [
-      [-2.1, 0.3],
-      [2, 0.3],
-      [2.1, 0.8],
-      [1.9, 1.15],
-      [-2.1, 1.15],
-    ],
-    pickup: [
-      [-2.2, 0.35],
-      [2.1, 0.35],
-      [2.15, 0.9],
-      [0.9, 1.1],
-      [-2.2, 1.1],
-    ],
-    beetle: [
-      [-1.8, 0.35],
-      [1.8, 0.35],
-      [1.85, 0.6],
-      [1.4, 0.95],
-      [0.7, 1.05],
-      [-1.1, 1.05],
-      [-1.7, 0.85],
-    ],
-    fifties: [
-      [-2.4, 0.35],
-      [2.3, 0.35],
-      [2.4, 0.7],
-      [2.2, 0.92],
-      [0.7, 1],
-      [-1.2, 1],
-      [-2.6, 1.28],
-      [-2.45, 0.7],
-    ],
-  }
-  const cabin: Record<CarLook, [number, number][]> = {
-    sedan: [
-      [-1.35, 1],
-      [0.95, 0.95],
-      [0.35, 1.5],
-      [-0.95, 1.5],
-    ],
-    van: [
-      [-2.05, 1.15],
-      [1.85, 1.15],
-      [1.3, 1.95],
-      [-2, 1.95],
-    ],
-    pickup: [
-      [-0.5, 1.1],
-      [0.95, 1.1],
-      [0.5, 1.75],
-      [-0.45, 1.75],
-    ],
-    beetle: [
-      [-1.25, 1.03],
-      [0.75, 1.03],
-      [0.3, 1.5],
-      [-0.35, 1.62],
-      [-0.9, 1.45],
-    ],
-    fifties: [
-      [-1.2, 1],
-      [0.7, 1],
-      [0.25, 1.46],
-      [-0.8, 1.46],
-    ],
-  }
-  side(body[look], 1.72, color)
-  side(cabin[look], 1.4, glass)
-  // A painted roof over the glass.
-  const top = Math.max(...cabin[look].map((p) => p[1]))
-  const flat = cabin[look].filter((p) => p[1] > top - 0.18).map((p) => p[0])
-  const [z0, z1] = [Math.min(...flat), Math.max(...flat)]
-  b.box(
-    look === 'fifties' ? '#fff6e6' : color,
-    0,
-    top + 0.02,
-    (z0 + z1) / 2,
-    1.44,
-    0.09,
-    z1 - z0 + 0.12,
-  )
-  wheels(look === 'van' || look === 'pickup' ? [-1.35, 1.3] : [-1.25, 1.25])
-  if (look === 'pickup') b.box('#3a3f4c', 0, 1.1, -1.35, 1.4, 0.06, 1.5)
-  if (far) return
-  const nose = Math.max(...body[look].map((p) => p[0]))
-  const tail = Math.min(...body[look].map((p) => p[0]))
-  b.box('#dfe5ea', 0, 0.45, nose, 1.76, 0.16, 0.14)
-  b.box('#dfe5ea', 0, 0.45, tail + 0.05, 1.76, 0.16, 0.14)
-  b.glow = 0.5
-  for (const x of [-0.6, 0.6]) {
-    b.box('#fff6cf', x, 0.68, nose - 0.02, 0.3, 0.2, 0.1)
-    b.box('#ff4b3a', x, 0.72, tail + 0.12, 0.3, 0.16, 0.1)
-  }
-  b.glow = 0
-}
+export { car, type CarLook } from './cars'
 
 /** A string of bulbs from one point to another. */
 export function stringLights(
@@ -290,7 +149,20 @@ export function stringLights(
   pipe(b, wire, path, 0.025, 3)
   b.glow = 1
   path.slice(1, -1).forEach(([x, y, z], i) => {
-    b.lump(colors[i % colors.length], x, y - size, z, size, size * 1.2, size, i)
+    ball(
+      b,
+      colors[i % colors.length],
+      x,
+      y - size * 1.25,
+      z,
+      size * 0.8,
+      size,
+      9,
+      6,
+    )
+    b.glow = 0
+    b.tube(wire, x, y - size * 0.45, z, size * 0.34, x, y, z, size * 0.24, 6)
+    b.glow = 1
   })
   b.glow = 0
 }
@@ -337,52 +209,100 @@ export function stall(
   stripe = '#fff8ec',
   goods?: string,
 ) {
+  b.kind = KIND.steel
   for (const x of [-1.45, 1.45])
-    for (const z of [-1.2, 1.2]) b.box('#e8edf2', x, 1.1, z, 0.09, 2.3, 0.09)
+    for (const z of [-1.2, 1.2]) {
+      b.tube('#e8edf2', x, 0, z, 0.045, x, 2.25, z, 0.04, 6)
+      if (!far) b.box('#8a929c', x, 0.02, z, 0.2, 0.03, 0.2)
+    }
+  // Cloth that sags between the poles, with a scalloped edge.
+  b.kind = KIND.fabric
   const n = far ? 1 : 6
+  const rows = far ? 1 : 4
+  const cuts = far ? 1 : 3
   for (let s = 0; s < 4; s++) {
     const a = (s * Math.PI) / 2
     for (let i = 0; i < n; i++) {
-      const u0 = -1.7 + (3.4 * i) / n
-      const u1 = u0 + 3.4 / n
       const c = ink(i % 2 ? stripe : color)
-      const at = (u: number, out: number, y: number, shade: number) =>
-        b.vert(
-          Math.cos(a) * u - Math.sin(a) * out,
-          y,
-          Math.sin(a) * u + Math.cos(a) * out,
+      const at = (k: number, v: number, drop: number, dim: number) => {
+        // From -1 to 1 along this side, narrower towards the top.
+        const u = ((i + k / cuts) / n) * 2 - 1
+        const out = 1.7 * v
+        const across = u * out
+        const sag = 0.16 * Math.sin(v * Math.PI) * (1 - 0.4 * u * u)
+        const w = Math.sin((k / cuts) * Math.PI)
+        return b.vert(
+          Math.cos(a) * across - Math.sin(a) * out,
+          3.15 - 0.95 * v - sag - drop * (0.72 + 0.28 * w),
+          Math.sin(a) * across + Math.cos(a) * out,
           c,
-          shade,
+          dim,
         )
-      const v = [
-        at(u0, 1.7, 2.2, 0.95),
-        at(u1, 1.7, 2.2, 0.95),
-        at(0, 0, 3.15, 1.1),
-      ]
-      b.tri(v[0], v[2], v[1])
-      const w = [at(u0, 1.7, 1.9, 0.9), at(u1, 1.7, 1.9, 0.9)]
-      b.tri(w[0], v[0], v[1])
-      b.tri(w[0], v[1], w[1])
-      b.idx.push(w[0], v[1], v[0], w[0], w[1], v[1])
-      b.tri(v[0], v[1], v[2])
+      }
+      const row = (v: number, drop: number, dim: number) =>
+        Array.from({ length: cuts + 1 }, (_, k) => at(k, v, drop, dim))
+      for (const under of [false, true])
+        for (let j = 0; j < rows; j++) {
+          const dim = under ? 0.7 : 1.05
+          const [p, q] = [
+            row(j / rows, 0, dim),
+            row((j + 1) / rows, 0, dim - 0.06),
+          ]
+          for (let k = 0; k < cuts; k++)
+            if (under) b.quad(q[k], q[k + 1], p[k], p[k + 1])
+            else b.quad(q[k + 1], q[k], p[k + 1], p[k])
+        }
+      const [p, q] = [row(1, 0, 0.95), row(1, 0.34, 0.82)]
+      for (let k = 0; k < cuts; k++) {
+        b.sheet(p[k], p[k + 1], q[k + 1])
+        b.sheet(p[k], q[k + 1], q[k])
+      }
     }
   }
-  b.kind = KIND.wood
-  b.box('#c98d52', 0, 0.5, 1, 2.9, 1, 0.6)
+  if (far) {
+    b.kind = KIND.wood
+    b.box('#c98d52', 0, 0.5, 1, 2.9, 1, 0.6)
+    b.kind = KIND.plain
+    return
+  }
+  b.kind = KIND.planks
+  for (let i = 0; i < 5; i++)
+    b.box(
+      dimmed('#c98d52', 0.88 + hash(i) * 0.2),
+      0,
+      0.12 + i * 0.185,
+      1.26,
+      2.8,
+      0.17,
+      0.05,
+    )
+  for (const x of [-1.38, 1.38]) b.box('#a9713f', x, 0.48, 1, 0.07, 0.96, 0.56)
+  b.box('#d9a468', 0, 0.98, 1, 3, 0.07, 0.72)
+  if (goods)
+    for (let k = 0; k < 4; k++) {
+      // Crates, tipped towards the customer.
+      const x = -1.08 + k * 0.72
+      b.kind = KIND.wood
+      for (const z of [0.78, 1.26])
+        b.box('#b98a55', x, 1.08 + (z < 1 ? 0.08 : 0), z, 0.64, 0.13, 0.03)
+      for (const dx of [-0.31, 0.31])
+        b.box('#a87a48', x + dx, 1.11, 1.02, 0.03, 0.13, 0.48, { x: 0.16 })
+      b.kind = KIND.peel
+      const c = k % 2 ? dimmed(goods, 0.86) : ink(goods)
+      for (let i = 0; i < 12; i++)
+        ball(
+          b,
+          c,
+          x - 0.21 + (i % 4) * 0.14 + (Math.floor(i / 4) % 2) * 0.03,
+          1.15 + 0.07 * (2 - Math.floor(i / 4)) * 0.6 + hash(i + k) * 0.02,
+          1.17 - 0.0 - (2 - Math.floor(i / 4)) * 0.15,
+          0.078,
+          undefined,
+          9,
+          6,
+        )
+    }
   b.kind = KIND.plain
-  if (goods && !far)
-    for (let i = 0; i < 14; i++)
-      ball(
-        b,
-        goods,
-        -1.2 + (i % 7) * 0.4,
-        1.12,
-        0.86 + Math.floor(i / 7) * 0.28,
-        0.17,
-        undefined,
-        6,
-        4,
-      )
 }
 
 /** A small Californian bungalow, 10 m wide, with a porch and a gable. */
@@ -444,12 +364,59 @@ export function bungalow(
 }
 
 export function hayBale(b: Bag, far: boolean, x = 0, y = 0, z = 0) {
-  b.kind = KIND.wood
+  b.kind = KIND.straw
+  const { bevel } = b
+  b.bevel = 0.09
   b.box('#e3c46a', x, y + 0.42, z, 1.5, 0.84, 0.9)
+  b.bevel = bevel
+  if (!far) {
+    // Straws that stick out, and the twine that holds the rest.
+    const seed = x * 3.1 + y * 5.3 + z * 7.7
+    for (let i = 0; i < 46; i++) {
+      const [p, q, r] = [1.7, 2.3, 3.1].map((k) => hash(seed + i * k))
+      const face = i % 4
+      const [u, v] = [p - 0.5, q - 0.5]
+      const at =
+        face === 0
+          ? [u * 1.4, 0.84, v * 0.8]
+          : face === 1
+            ? [u * 1.4, 0.42 + v * 0.7, 0.45]
+            : face === 2
+              ? [u * 1.4, 0.42 + v * 0.7, -0.45]
+              : [p > 0.5 ? 0.75 : -0.75, 0.42 + v * 0.7, (r - 0.5) * 0.8]
+      const out = [0, 1, 2].map(
+        (c) =>
+          (at[c] - [0, 0.42, 0][c]) * 0.16 +
+          (hash(seed + i + c * 9) - 0.5) * 0.24,
+      )
+      const c = ink(r > 0.5 ? '#f2dc8a' : '#cfa94e')
+      const [px, py, pz] = [x + at[0], y + at[1], z + at[2]]
+      b.sheet(
+        b.vert(px, py, pz, c, 0.8),
+        b.vert(px + 0.018, py + 0.012, pz + 0.012, c, 0.8),
+        b.vert(px + out[0], py + out[1], pz + out[2], c, 1.1),
+      )
+    }
+    b.kind = KIND.fabric
+    for (const k of [-0.4, 0.4]) {
+      const [h, d] = [0.435, 0.46]
+      pipe(
+        b,
+        '#c0563a',
+        [
+          [-d, -h + 0.02],
+          [-d, h - 0.08],
+          [-d + 0.08, h],
+          [d - 0.08, h],
+          [d, h - 0.08],
+          [d, -h + 0.02],
+        ].map(([dz, dy]) => [x + k, y + 0.42 + dy, z + dz] as const),
+        0.014,
+        5,
+      )
+    }
+  }
   b.kind = KIND.plain
-  if (!far)
-    for (const k of [-0.4, 0.4])
-      b.box('#c0563a', x + k, y + 0.43, z, 0.05, 0.88, 0.94)
 }
 
 export function trafficCone(b: Bag, x = 0, z = 0) {
@@ -480,61 +447,226 @@ export function umbrella(
   z = 0,
   high = 2.5,
 ) {
-  b.tube('#e8edf2', x, -0.2, z, 0.05, x, high, z, 0.05, 4)
-  const n = far ? 6 : 10
-  lathe(
-    b,
-    (_, k) => (k % 2 ? color : other),
-    x,
-    high - 0.55,
-    z,
-    [
-      [1.6, 0],
-      [1.05, 0.35],
-      [0, 0.62],
-    ],
-    n,
-  )
-  // Seen from below too.
-  lathe(
-    b,
-    color,
-    x,
-    high - 0.55,
-    z,
-    [
-      [0, 0.56],
-      [1.55, -0.02],
-    ],
-    n,
-  )
+  b.tube('#e8edf2', x, -0.2, z, 0.045, x, high + 0.06, z, 0.035, 6)
+  const n = far ? 6 : 8
+  const cuts = far ? 1 : 4
+  const rows = far ? 2 : 6
+  const top = high + 0.02
+  // Cloth hangs a little between its ribs, and ends in a fringe.
+  const at = (u: number, k: number) => {
+    const a = (k / (n * cuts)) * Math.PI * 2
+    const w = Math.abs(Math.sin(((k / cuts) % 1) * Math.PI))
+    const r = 1.6 * u * (1 - 0.055 * w * u)
+    return [
+      x + Math.cos(a) * r,
+      top - 0.6 * u ** 1.55 - 0.05 * w * u + 0.02 * w * u * u,
+      z + Math.sin(a) * r,
+    ] as const
+  }
+  b.kind = KIND.fabric
+  for (let g = 0; g < n; g++) {
+    const c = ink(g % 2 ? color : other)
+    const strip = (j: number, dim: number, drop = 0) =>
+      Array.from({ length: cuts + 1 }, (_, k) => {
+        const [px, py, pz] = at(j / rows, g * cuts + k)
+        return b.vert(
+          px,
+          py - drop * (0.65 + 0.35 * Math.abs(Math.sin((k / cuts) * Math.PI))),
+          pz,
+          c,
+          dim,
+        )
+      })
+    for (const [dim, under] of [
+      [1, false],
+      [0.72, true],
+    ] as const)
+      for (let j = 0; j < rows; j++) {
+        const [p, q] = [strip(j, dim), strip(j + 1, dim)]
+        for (let k = 0; k < cuts; k++)
+          if (under) b.quad(p[k], p[k + 1], q[k], q[k + 1])
+          else b.quad(p[k + 1], p[k], q[k + 1], q[k])
+      }
+    if (far) continue
+    const [p, q] = [strip(rows, 0.95), strip(rows, 0.86, 0.17)]
+    for (let k = 0; k < cuts; k++) {
+      b.sheet(p[k], p[k + 1], q[k + 1])
+      b.sheet(p[k], q[k + 1], q[k])
+    }
+  }
+  b.kind = KIND.plain
+  if (far) return
+  ball(b, color, x, high + 0.08, z, 0.055, 0.075, 8, 6)
+  for (let g = 0; g < n; g++) {
+    const [px, py, pz] = at(0.97, g * cuts)
+    pipe(
+      b,
+      '#c9d0d6',
+      [
+        [x, high - 0.55, z],
+        [
+          (x * 2 + px) / 3 + (px - x) * 0.2,
+          high - 0.36,
+          (z * 2 + pz) / 3 + (pz - z) * 0.2,
+        ],
+        [px, py - 0.02, pz],
+      ],
+      0.009,
+      4,
+    )
+  }
 }
 
 export function bench(b: Bag, color = '#b97c44') {
-  b.kind = KIND.wood
-  b.box(color, 0, 0.5, 0, 1.9, 0.1, 0.5)
-  b.box(color, 0, 0.92, -0.25, 1.9, 0.4, 0.08, { x: -0.15 })
+  b.kind = KIND.planks
+  for (let i = 0; i < 4; i++)
+    b.box(
+      dimmed(color, 0.94 + hash(i) * 0.12),
+      0,
+      0.5,
+      -0.19 + i * 0.13,
+      1.9,
+      0.045,
+      0.105,
+    )
+  for (let i = 0; i < 3; i++)
+    b.box(
+      dimmed(color, 0.94 + hash(i + 9) * 0.12),
+      0,
+      0.68 + i * 0.14,
+      -0.27 - i * 0.03,
+      1.9,
+      0.11,
+      0.04,
+      { x: -0.2 },
+    )
+  b.kind = KIND.metal
+  for (const x of [-0.78, 0.78]) {
+    const iron = '#39424f'
+    pipe(
+      b,
+      iron,
+      [
+        [x, 0.02, 0.24],
+        [x, 0.24, 0.17],
+        [x, 0.46, 0.22],
+        [x, 0.47, -0.2],
+        [x, 0.7, -0.29],
+        [x, 1.02, -0.38],
+      ],
+      0.026,
+      7,
+    )
+    pipe(
+      b,
+      iron,
+      [
+        [x, 0.46, -0.16],
+        [x, 0.24, -0.14],
+        [x, 0.02, -0.28],
+      ],
+      0.026,
+      7,
+    )
+    // An arm that ends in a curl.
+    pipe(
+      b,
+      iron,
+      [
+        [x, 0.74, -0.3],
+        [x, 0.75, 0.1],
+        [x, 0.71, 0.24],
+        [x, 0.62, 0.25],
+        [x, 0.6, 0.17],
+      ],
+      0.022,
+      7,
+    )
+    pipe(
+      b,
+      iron,
+      [
+        [x, 0.46, 0.14],
+        [x, 0.73, 0.12],
+      ],
+      0.018,
+      6,
+    )
+    for (const z of [0.24, -0.28])
+      b.tube(iron, x, 0, z, 0.05, x, 0.03, z, 0.035, 8)
+  }
   b.kind = KIND.plain
-  for (const x of [-0.8, 0.8]) b.box('#39424f', x, 0.25, 0, 0.1, 0.5, 0.5)
 }
 
 /** A stack of tyres, for the outside of a corner. */
 export function tires(b: Bag, far: boolean, color: string, n = 3) {
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
+    const [dx, dz] = [hash(i * 3.1) - 0.5, hash(i * 5.7) - 0.5].map(
+      (v) => v * (far || !i ? 0 : 0.07),
+    )
+    const y = i * 0.34
+    const c = i % 2 ? '#fff8ec' : color
+    b.kind = KIND.rubber
+    // Paint on the outside, bare rubber within.
     lathe(
       b,
-      i % 2 ? '#fff8ec' : color,
-      0,
-      i * 0.34,
-      0,
-      [
-        [0.3, 0],
-        [0.52, 0.06],
-        [0.52, 0.28],
-        [0.3, 0.34],
-      ],
-      far ? 6 : 10,
+      (j) => (j > 0 && j < 6 ? c : '#2b2a30'),
+      dx,
+      y,
+      dz,
+      far
+        ? [
+            [0.3, 0],
+            [0.52, 0.06],
+            [0.52, 0.28],
+            [0.3, 0.34],
+          ]
+        : [
+            [0.27, 0.07],
+            [0.31, 0.015],
+            [0.45, 0],
+            [0.515, 0.05],
+            [0.53, 0.17],
+            [0.515, 0.29],
+            [0.45, 0.34],
+            [0.31, 0.325],
+            [0.27, 0.27],
+            [0.3, 0.17],
+            [0.27, 0.07],
+          ],
+      far ? 6 : 14,
     )
+    if (far) continue
+    // Tread.
+    for (let k = 0; k < 20; k++) {
+      const a = (k / 20) * Math.PI * 2
+      const at = (da: number, h: number, r: number) =>
+        b.vert(
+          dx + Math.cos(a + da) * r,
+          y + h,
+          dz + Math.sin(a + da) * r,
+          ink(c),
+          0.34,
+        )
+      const [p, q, r, t] = [
+        at(-0.03, 0.06, 0.521),
+        at(0.02, 0.17, 0.533),
+        at(0.05, 0.17, 0.533),
+        at(0, 0.06, 0.521),
+      ]
+      b.sheet(p, q, r)
+      b.sheet(p, r, t)
+      const [p1, q1, r1, t1] = [
+        at(0.02, 0.17, 0.533),
+        at(-0.03, 0.28, 0.521),
+        at(0, 0.28, 0.521),
+        at(0.05, 0.17, 0.533),
+      ]
+      b.sheet(p1, q1, r1)
+      b.sheet(p1, r1, t1)
+    }
+  }
+  b.kind = KIND.plain
 }
 
 /** A sailing boat or skiff, 5 m long, on water at y = 0. */
