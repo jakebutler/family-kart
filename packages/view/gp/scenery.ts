@@ -308,35 +308,37 @@ export function reachOf({ quality }: GpCaps, split: boolean): Reach {
 /** Stretches of triangles, from the first to before the last. */
 type Spans = readonly (readonly [from: number, to: number])[]
 
-/** Writes some triangles into an index, those of one tile side by side. */
-function* tiles(
-  pos: ArrayLike<number>,
-  from: Uint32Array,
-  spans: Spans,
-  /** The version of each triangle: 0 near, 1 both or 2 middle. */
-  kinds: Uint8Array,
-  into: Uint32Array,
-  at: number,
-): Steps<[Tile[], number]> {
-  let many = 0
-  for (const [a, b] of spans) many += b - a
-  const home = new Uint16Array(many)
-  const cells = new Map<number, number>()
+/** Sorts triangles into the tiles that they lie in. */
+class Sorter {
+  /** The tile of each triangle, in the order in which they come. */
+  private home: Uint16Array
+  private n = 0
+  private cells = new Map<number, number>()
+  private key = NaN
+  private cell = 0
   /** Triangles of each version in each tile. */
-  const counts: number[] = []
-  const boxes: T.Box3[] = []
-  let n = 0
-  let work = 0
-  let key = NaN
-  let cell = 0
-  for (const [a, b] of spans)
+  private counts: number[] = []
+  /** Six for each tile: its lowest corner, then its highest. */
+  private bounds: number[] = []
+  private next: number[] = []
+
+  constructor(
+    private pos: ArrayLike<number>,
+    private from: Uint32Array,
+    /** The version of each triangle: 0 near, 1 both or 2 middle. */
+    private kinds: Uint8Array,
+    many: number,
+  ) {
+    this.home = new Uint16Array(many)
+  }
+
+  look(a: number, b: number) {
+    const { pos, from, kinds, home, counts, bounds, cells } = this
+    let { n, key, cell } = this
     for (let t = a; t < b; t++) {
-      if (++work % 40_000 === 0) yield 'tiles'
-      const [p, q, r] = [
-        from[t * 3] * 3,
-        from[t * 3 + 1] * 3,
-        from[t * 3 + 2] * 3,
-      ]
+      const p = from[t * 3] * 3
+      const q = from[t * 3 + 1] * 3
+      const r = from[t * 3 + 2] * 3
       const x = Math.floor((pos[p] + pos[q] + pos[r]) / 3 / TILE)
       const z = Math.floor((pos[p + 2] + pos[q + 2] + pos[r + 2]) / 3 / TILE)
       const own = (x + 512) * 1024 + z + 512
@@ -347,37 +349,50 @@ function* tiles(
         if (known === undefined) {
           cells.set(key, cell)
           counts.push(0, 0, 0)
-          boxes.push(new T.Box3())
+          for (let k = 0; k < 6; k++) bounds.push(k < 3 ? 1e9 : -1e9)
         }
       }
       home[n++] = cell
       counts[cell * 3 + kinds[t]]++
-      const { min, max } = boxes[cell]
-      for (const v of [p, q, r]) {
-        const [x, y, z] = [pos[v], pos[v + 1], pos[v + 2]]
-        if (x < min.x) min.x = x
-        if (y < min.y) min.y = y
-        if (z < min.z) min.z = z
-        if (x > max.x) max.x = x
-        if (y > max.y) max.y = y
-        if (z > max.z) max.z = z
+      for (let c = 0; c < 3; c++) {
+        const [u, v, w] = [pos[p + c], pos[q + c], pos[r + c]]
+        const low = cell * 6 + c
+        const least = u < v ? (u < w ? u : w) : v < w ? v : w
+        const most = u > v ? (u > w ? u : w) : v > w ? v : w
+        if (least < bounds[low]) bounds[low] = least
+        if (most > bounds[low + 3]) bounds[low + 3] = most
       }
     }
-  const out = boxes.map((box, c): Tile => {
-    const start = at
-    const shared = start + counts[c * 3] * 3
-    const mid = shared + counts[c * 3 + 1] * 3
-    at = mid + counts[c * 3 + 2] * 3
-    // Leaves sway and fans jump.
-    box.expandByScalar(0.6)
-    const ball = box.getBoundingSphere(new T.Sphere())
-    return { start, shared, mid, end: at, plain: 0, box, ball }
-  })
-  const next = out.flatMap((t) => [t.start, t.shared, t.mid])
-  n = 0
-  for (const [a, b] of spans)
+    this.n = n
+    this.key = key
+    this.cell = cell
+  }
+
+  /** The tiles, whose triangles will lie from `at` on. */
+  tiles(at: number) {
+    const { counts, bounds } = this
+    this.n = 0
+    return Array.from({ length: this.cells.size }, (_, c): Tile => {
+      const start = at
+      const shared = start + counts[c * 3] * 3
+      const mid = shared + counts[c * 3 + 1] * 3
+      at = mid + counts[c * 3 + 2] * 3
+      this.next.push(start, shared, mid)
+      const box = new T.Box3(
+        new T.Vector3().fromArray(bounds, c * 6),
+        new T.Vector3().fromArray(bounds, c * 6 + 3),
+      )
+      // Leaves sway and fans jump.
+      box.expandByScalar(0.6)
+      const ball = box.getBoundingSphere(new T.Sphere())
+      return { start, shared, mid, end: at, plain: 0, box, ball }
+    })
+  }
+
+  write(into: Uint32Array, a: number, b: number) {
+    const { from, kinds, home, next } = this
+    let { n } = this
     for (let t = a; t < b; t++) {
-      if (++work % 80_000 === 0) yield 'tiles'
       const slot = home[n++] * 3 + kinds[t]
       const put = next[slot]
       next[slot] = put + 3
@@ -385,7 +400,36 @@ function* tiles(
       into[put + 1] = from[t * 3 + 1]
       into[put + 2] = from[t * 3 + 2]
     }
-  return [out, at]
+    this.n = n
+  }
+}
+
+/** Triangles sorted before the browser gets a turn. */
+const GO = 40_000
+
+/** Writes some triangles into an index, those of one tile side by side. */
+function* tiles(
+  pos: ArrayLike<number>,
+  from: Uint32Array,
+  spans: Spans,
+  kinds: Uint8Array,
+  into: Uint32Array,
+  at: number,
+): Steps<[Tile[], number]> {
+  const many = spans.reduce((n, [a, b]) => n + b - a, 0)
+  const all = new Sorter(pos, from, kinds, many)
+  for (const [a, b] of spans)
+    for (let t = a; t < b; t += GO) {
+      all.look(t, Math.min(b, t + GO))
+      if (b - a > GO) yield 'tiles'
+    }
+  const out = all.tiles(at)
+  for (const [a, b] of spans)
+    for (let t = a; t < b; t += GO) {
+      all.write(into, t, Math.min(b, t + GO))
+      if (b - a > GO) yield 'tiles'
+    }
+  return [out, at + many * 3]
 }
 
 /**

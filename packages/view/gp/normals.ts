@@ -62,249 +62,399 @@ export function grainOf(
 
 /** Numbers places from 0, each different one once. */
 export class Grid {
+  /** Four for each slot: a place, and its number plus 1. */
   private slots: Int32Array
   private mask: number
-  private keys: Int32Array
   size = 0
 
   constructor(most: number) {
     let n = 1024
-    while (n < most * 2) n *= 2
-    this.slots = new Int32Array(n).fill(-1)
+    while (n < most * 1.4) n *= 2
+    this.slots = new Int32Array(n * 4)
     this.mask = n - 1
-    this.keys = new Int32Array(most * 3)
+  }
+
+  /** Forgets all places, and makes room for so many. */
+  clear(most: number) {
+    let n = 1024
+    while (n < most * 1.4) n *= 2
+    this.size = 0
+    this.mask = n - 1
+    if (n * 4 > this.slots.length) this.slots = new Int32Array(n * 4)
+    else this.slots.fill(0, 0, n * 4)
   }
 
   /** The number of this place, new or known. */
   at(x: number, y: number, z: number) {
-    const { slots, keys, mask } = this
+    const { slots, mask } = this
     let h =
       Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)
     h = (h ^ (h >>> 13)) & mask
     for (;;) {
-      const k = slots[h]
-      if (k < 0) break
-      if (keys[k * 3] === x && keys[k * 3 + 1] === y && keys[k * 3 + 2] === z)
-        return k
+      const i = h * 4
+      const k = slots[i + 3]
+      if (!k) {
+        slots[i] = x
+        slots[i + 1] = y
+        slots[i + 2] = z
+        return (slots[i + 3] = ++this.size) - 1
+      }
+      if (slots[i] === x && slots[i + 1] === y && slots[i + 2] === z)
+        return k - 1
       h = (h + 1) & mask
     }
-    const k = this.size++
-    slots[h] = k
-    keys[k * 3] = x
-    keys[k * 3 + 1] = y
-    keys[k * 3 + 2] = z
-    return k
   }
 }
 
+/** The angle whose cosine this is, to a hundredth of a degree. */
+function angle(d: number) {
+  const x = d < 0 ? -d : d
+  if (x >= 1) return d < 0 ? Math.PI : 0
+  const a =
+    Math.sqrt(1 - x) *
+    (1.5707288 + x * (-0.2121144 + x * (0.074261 - 0.0187293 * x)))
+  return d < 0 ? Math.PI - a : a
+}
+
+/** How a corner looks for its neighbours. */
+export const MEETS = {
+  /** Within the shapes that were drawn in the same part. */
+  near: 0,
+  /** Everywhere: for road and rock, which run on from part to part. */
+  all: 1,
+  /** Everywhere and across small gaps: open ground bends as one sheet. */
+  ground: 2,
+} as const
+
+/** Faces done in one go. */
+const GO = 12_000
+
 /**
- * Finds every normal that is missing. `rolls` says that a corner lies on open
- * ground, which bends as one sheet across small gaps.
+ * Finds every normal that is missing. `parts` are stretches of the index that
+ * were drawn by one pen: most shapes lie in one of them, and small lists are
+ * much quicker to search than one of everything.
  */
 export function* smoothed(
   raw: Raw,
-  rolls: (v: number) => boolean = () => false,
+  meets: (v: number) => number = () => MEETS.near,
+  parts: readonly (readonly (readonly [number, number])[])[] = [
+    [[0, raw.idx.length]],
+  ],
 ): Steps<Raw> {
-  const { pos, nor, idx } = raw
-  const verts = pos.length / 3
-  const known = (v: number) =>
-    nor[v * 4] !== 0 || nor[v * 4 + 1] !== 0 || nor[v * 4 + 2] !== 0
-
-  // Faces that have a corner without a normal.
-  const todo: number[] = []
-  for (let i = 0; i < idx.length; i += 3) {
-    if (i % 600_000 === 599_997) yield 'normals'
-    if (!known(idx[i]) || !known(idx[i + 1]) || !known(idx[i + 2])) todo.push(i)
+  // Faces that have a corner without a normal: part by part from the front,
+  // and from the back those that look everywhere.
+  const todo = new Uint32Array(raw.idx.length / 3)
+  let front = 0
+  let back = todo.length
+  const lists: [number, number][] = []
+  const gather = (from: number, to: number) => {
+    const { nor, idx } = raw
+    for (let i = from; i < to; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const n = idx[i + k] * 4
+        if (nor[n] !== 0 || nor[n + 1] !== 0 || nor[n + 2] !== 0) continue
+        if (meets(idx[i + k])) todo[--back] = i
+        else todo[front++] = i
+        break
+      }
+    }
   }
-  if (!todo.length) return raw
-  yield 'normals'
+  for (const spans of parts) {
+    const from = front
+    for (const [a, b] of spans)
+      for (let i = a; i < b; i += 150_000) {
+        gather(i, Math.min(b, i + 150_000))
+        yield 'normals'
+      }
+    if (front > from) lists.push([from, front])
+  }
+  if (back < todo.length) lists.push([back, todo.length])
+  if (!lists.length) return raw
 
-  const n = todo.length
-  const face = new Float32Array(n * 3)
+  const most = lists.reduce((n, [a, b]) => Math.max(n, b - a), 0)
+  const w = new Smoother(raw, meets, todo, most)
+  for (const [a, b] of lists) {
+    w.begin(a, b)
+    for (const pass of [w.measure, w.count, w.fill, w.solve])
+      for (let i = a; i < b; i += GO) {
+        pass.call(w, i, Math.min(b, i + GO))
+        if (b - a > GO / 4) yield 'normals'
+      }
+    yield 'normals'
+  }
+  return yield* w.done()
+}
+
+class Smoother {
+  private face: Float32Array
   /** Area times the angle at each corner. */
-  const heft = new Float32Array(n * 3)
-  const spot = new Int32Array(verts).fill(-1)
-  const grid = new Grid(Math.min(verts, n * 3))
-  for (let f = 0; f < n; f++) {
-    if (f % 16_000 === 15_999) yield 'normals'
-    const i = todo[f]
-    const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3]
-    const ux = pos[b] - pos[a]
-    const uy = pos[b + 1] - pos[a + 1]
-    const uz = pos[b + 2] - pos[a + 2]
-    const vx = pos[c] - pos[a]
-    const vy = pos[c + 1] - pos[a + 1]
-    const vz = pos[c + 2] - pos[a + 2]
-    const x = uy * vz - uz * vy
-    const y = uz * vx - ux * vz
-    const z = ux * vy - uy * vx
-    const area = Math.sqrt(x * x + y * y + z * z)
-    if (area > 1e-12) {
-      face[f * 3] = x / area
-      face[f * 3 + 1] = y / area
-      face[f * 3 + 2] = z / area
-      const lu = Math.sqrt(ux * ux + uy * uy + uz * uz)
-      const lv = Math.sqrt(vx * vx + vy * vy + vz * vz)
-      const lw = Math.hypot(ux - vx, uy - vy, uz - vz)
-      const angle = (d: number) => Math.acos(d < -1 ? -1 : d > 1 ? 1 : d)
-      const at = angle((ux * vx + uy * vy + uz * vz) / (lu * lv))
-      const bt = angle(
-        (ux * (ux - vx) + uy * (uy - vy) + uz * (uz - vz)) / (lu * lw),
-      )
-      heft[f * 3] = area * at
-      heft[f * 3 + 1] = area * bt
-      heft[f * 3 + 2] = area * Math.max(0, Math.PI - at - bt)
-    }
-    for (let k = 0; k < 3; k++) {
-      const v = idx[i + k]
-      if (spot[v] >= 0) continue
-      const ground = rolls(v)
-      const q = ground ? LOOSE : FINE
-      const p = v * 3
-      spot[v] = grid.at(
-        Math.round(pos[p] * q + SHIFT),
-        // Ground never meets a model.
-        Math.round(pos[p + 1] * q + SHIFT) * 2 + (ground ? 1 : 0),
-        Math.round(pos[p + 2] * q + SHIFT),
-      )
-    }
-  }
-  yield 'normals'
-
-  // The corners at each spot, one list after the other.
-  const from = new Uint32Array(grid.size + 1)
-  for (let f = 0; f < n; f++) {
-    if (f % 100_000 === 99_999) yield 'normals'
-    for (let k = 0; k < 3; k++) from[spot[idx[todo[f] + k]] + 1]++
-  }
-  for (let i = 0; i < grid.size; i++) from[i + 1] += from[i]
-  const fill = from.slice()
-  const around = new Uint32Array(n * 3)
-  yield 'normals'
-  for (let f = 0; f < n; f++) {
-    if (f % 60_000 === 59_999) yield 'normals'
-    for (let k = 0; k < 3; k++)
-      around[fill[spot[idx[todo[f] + k]]]++] = f * 3 + k
-  }
-  yield 'normals'
-
+  private heft: Float32Array
+  private spot: Int32Array
+  private grid = new Grid(1000)
+  /** Where the corners at each spot begin in `around`. */
+  private from: Uint32Array
+  private put: Uint32Array
+  private around: Uint32Array
+  private a = 0
   // The normals found so far for each corner, as a chain of copies.
-  const next = new Int32Array(verts).fill(-1)
-  const used = new Uint8Array(verts)
-  const more: number[] = []
-  const moreNor: number[] = []
-  const moreNext: number[] = []
-  const chain = (v: number) => (v < verts ? next[v] : moreNext[v - verts])
-  const same = (v: number, x: number, y: number, z: number, w: number) => {
-    const [list, at] = v < verts ? [nor, v * 4] : [moreNor, (v - verts) * 4]
-    return (
-      list[at] === x &&
-      list[at + 1] === y &&
-      list[at + 2] === z &&
-      list[at + 3] === w
-    )
-  }
-  const fresh = new Uint8Array(verts)
-  const crease = new Uint8Array(verts)
-  for (let v = 0; v < verts; v++) {
-    if (v % 400_000 === 399_999) yield 'normals'
-    if (known(v)) continue
-    fresh[v] = 1
-    crease[v] = nor[v * 4 + 3]
-  }
-  const cos = Float32Array.from({ length: 256 }, (_, d) =>
+  private verts: number
+  private next: Int32Array
+  private used: Uint8Array
+  private fresh: Uint8Array
+  private crease: Uint8Array
+  private more: number[] = []
+  private moreNor: number[] = []
+  private moreNext: number[] = []
+  private cos = Float32Array.from({ length: 256 }, (_, d) =>
     d >= 180 ? -2 : Math.cos((d * Math.PI) / 180) - 1e-4,
   )
-  for (let f = 0; f < n; f++) {
-    if (f % 10_000 === 9_999) yield 'normals'
-    const i = todo[f]
-    const fx = face[f * 3]
-    const fy = face[f * 3 + 1]
-    const fz = face[f * 3 + 2]
-    let grain = -1
-    for (let k = 0; k < 3; k++) {
-      const v = idx[i + k]
-      if (!fresh[v]) continue
-      const s = spot[v]
-      const least = cos[crease[v]]
-      let [x, y, z] = [0, 0, 0]
-      let flat = true
-      for (let j = from[s]; j < from[s + 1]; j++) {
-        const c = around[j]
-        const g = c - (c % 3)
-        const dot = face[g] * fx + face[g + 1] * fy + face[g + 2] * fz
-        if (dot < least) continue
-        if (dot < 0.9995) flat = false
-        const w = heft[c]
-        x += face[g] * w
-        y += face[g + 1] * w
-        z += face[g + 2] * w
-      }
-      const len = Math.sqrt(x * x + y * y + z * z)
-      if (len < 1e-14) {
-        ;[x, y, z] = fx || fy || fz ? [fx, fy, fz] : [0, 1, 0]
+
+  constructor(
+    private raw: Raw,
+    private meets: (v: number) => number,
+    private todo: Uint32Array,
+    most: number,
+  ) {
+    const verts = (this.verts = raw.pos.length / 3)
+    this.face = new Float32Array(most * 3)
+    this.heft = new Float32Array(most * 3)
+    this.spot = new Int32Array(verts).fill(-1)
+    this.from = new Uint32Array(most * 3 + 1)
+    this.put = new Uint32Array(most * 3 + 1)
+    this.around = new Uint32Array(most * 3)
+    this.next = new Int32Array(verts).fill(-1)
+    this.used = new Uint8Array(verts)
+    this.fresh = new Uint8Array(verts)
+    this.crease = new Uint8Array(verts)
+  }
+
+  begin(a: number, b: number) {
+    this.a = a
+    this.grid.clear(Math.min(this.verts, (b - a) * 3))
+    this.from.fill(0, 0, (b - a) * 3 + 1)
+  }
+
+  measure(f0: number, f1: number) {
+    const { face, heft, spot, grid, todo, a: base, fresh, crease } = this
+    const { pos, idx, nor } = this.raw
+    for (let f = f0; f < f1; f++) {
+      const i = todo[f]
+      const o = (f - base) * 3
+      const a = idx[i] * 3
+      const b = idx[i + 1] * 3
+      const c = idx[i + 2] * 3
+      const ux = pos[b] - pos[a]
+      const uy = pos[b + 1] - pos[a + 1]
+      const uz = pos[b + 2] - pos[a + 2]
+      const vx = pos[c] - pos[a]
+      const vy = pos[c + 1] - pos[a + 1]
+      const vz = pos[c + 2] - pos[a + 2]
+      const x = uy * vz - uz * vy
+      const y = uz * vx - ux * vz
+      const z = ux * vy - uy * vx
+      const area = Math.sqrt(x * x + y * y + z * z)
+      if (area > 1e-12) {
+        face[o] = x / area
+        face[o + 1] = y / area
+        face[o + 2] = z / area
+        const wx = ux - vx
+        const wy = uy - vy
+        const wz = uz - vz
+        const lu = Math.sqrt(ux * ux + uy * uy + uz * uz)
+        const lv = Math.sqrt(vx * vx + vy * vy + vz * vz)
+        const lw = Math.sqrt(wx * wx + wy * wy + wz * wz)
+        const at = angle((ux * vx + uy * vy + uz * vz) / (lu * lv))
+        const bt = angle((ux * wx + uy * wy + uz * wz) / (lu * lw))
+        heft[o] = area * at
+        heft[o + 1] = area * bt
+        heft[o + 2] = area * Math.max(0, Math.PI - at - bt)
       } else {
-        x /= len
-        y /= len
-        z /= len
+        face[o] = face[o + 1] = face[o + 2] = 0
+        heft[o] = heft[o + 1] = heft[o + 2] = 0
       }
-      if (flat && grain < 0) grain = grainAlong(pos, idx, i, fx, fy, fz)
-      const w = flat ? grain * GRAIN : 0
-      x = Math.round(x * UNIT)
-      y = Math.round(y * UNIT)
-      z = Math.round(z * UNIT)
-      if (!used[v]) {
-        used[v] = 1
-        const at = v * 4
-        nor[at] = x
-        nor[at + 1] = y
-        nor[at + 2] = z
-        nor[at + 3] = w
-        continue
+      for (let k = 0; k < 3; k++) {
+        const v = idx[i + k]
+        if (spot[v] >= 0) continue
+        const n = v * 4
+        if (nor[n] === 0 && nor[n + 1] === 0 && nor[n + 2] === 0) {
+          fresh[v] = 1
+          crease[v] = nor[n + 3]
+        }
+        const ground = this.meets(v) === MEETS.ground
+        const q = ground ? LOOSE : FINE
+        const p = v * 3
+        spot[v] = grid.at(
+          Math.round(pos[p] * q + SHIFT),
+          // Ground never meets a model.
+          Math.round(pos[p + 1] * q + SHIFT) * 2 + (ground ? 1 : 0),
+          Math.round(pos[p + 2] * q + SHIFT),
+        )
       }
-      let c = v
-      let last = v
-      while (c >= 0 && !same(c, x, y, z, w)) {
-        last = c
-        c = chain(c)
-      }
-      if (c < 0) {
-        c = verts + more.length
-        more.push(v)
-        moreNor.push(x, y, z, w)
-        moreNext.push(-1)
-        if (last < verts) next[last] = c
-        else moreNext[last - verts] = c
-      }
-      idx[i + k] = c
     }
   }
-  if (!more.length) return raw
-  yield 'normals'
 
-  const grow = <A extends Float32Array | Uint8Array | Int16Array>(
-    list: A,
-    wide: number,
-  ) => {
-    const Kind = list.constructor as new (n: number) => A
-    const out = new Kind((verts + more.length) * wide)
-    out.set(list)
-    for (let j = 0; j < more.length; j++)
-      for (let c = 0; c < wide; c++)
-        out[(verts + j) * wide + c] = list[more[j] * wide + c]
-    return out
+  count(f0: number, f1: number) {
+    const { spot, from, todo } = this
+    const { idx } = this.raw
+    for (let f = f0; f < f1; f++) {
+      const i = todo[f]
+      from[spot[idx[i]] + 1]++
+      from[spot[idx[i + 1]] + 1]++
+      from[spot[idx[i + 2]] + 1]++
+    }
   }
-  const wide = grow(nor, 4)
-  wide.set(moreNor, verts * 4)
-  yield 'normals'
-  const places = grow(pos, 3)
-  yield 'normals'
-  const col = grow(raw.col, 3)
-  yield 'normals'
-  const fx = grow(raw.fx, 4)
-  yield 'normals'
-  const lane = raw.lane && grow(raw.lane, 2)
-  return { pos: places, col, fx, nor: wide, lane, idx }
+
+  fill(f0: number, f1: number) {
+    const { spot, from, put, todo, around, a, grid } = this
+    const { idx } = this.raw
+    if (f0 === a) {
+      for (let i = 0; i < grid.size; i++) from[i + 1] += from[i]
+      put.set(from.subarray(0, grid.size + 1))
+    }
+    for (let f = f0; f < f1; f++) {
+      const i = todo[f]
+      const o = (f - a) * 3
+      around[put[spot[idx[i]]]++] = o
+      around[put[spot[idx[i + 1]]]++] = o + 1
+      around[put[spot[idx[i + 2]]]++] = o + 2
+    }
+  }
+
+  solve(f0: number, f1: number) {
+    const { face, heft, spot, from, around, todo, a, fresh, crease, cos } = this
+    const { pos, idx, nor } = this.raw
+    for (let f = f0; f < f1; f++) {
+      const i = todo[f]
+      const o = (f - a) * 3
+      const fx = face[o]
+      const fy = face[o + 1]
+      const fz = face[o + 2]
+      let grain = -1
+      for (let k = 0; k < 3; k++) {
+        const v = idx[i + k]
+        if (!fresh[v]) continue
+        const s = spot[v]
+        const least = cos[crease[v]]
+        let x = 0
+        let y = 0
+        let z = 0
+        let flat = true
+        const end = from[s + 1]
+        for (let j = from[s]; j < end; j++) {
+          const c = around[j]
+          const g = c - (c % 3)
+          const dot = face[g] * fx + face[g + 1] * fy + face[g + 2] * fz
+          if (dot < least) continue
+          if (dot < 0.9995) flat = false
+          const w = heft[c]
+          x += face[g] * w
+          y += face[g + 1] * w
+          z += face[g + 2] * w
+        }
+        const len = Math.sqrt(x * x + y * y + z * z)
+        if (len >= 1e-14) {
+          x /= len
+          y /= len
+          z /= len
+        } else if (fx || fy || fz) {
+          x = fx
+          y = fy
+          z = fz
+        } else {
+          x = z = 0
+          y = 1
+        }
+        if (flat && grain < 0) grain = grainAlong(pos, idx, i, fx, fy, fz)
+        idx[i + k] = this.copy(
+          v,
+          nor,
+          Math.round(x * UNIT),
+          Math.round(y * UNIT),
+          Math.round(z * UNIT),
+          flat ? grain * GRAIN : 0,
+        )
+      }
+    }
+  }
+
+  /** The corner at the place of `v` that has this normal, new or known. */
+  private copy(
+    v: number,
+    nor: Int16Array,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+  ) {
+    const { verts, used, next, more, moreNor, moreNext } = this
+    const at = v * 4
+    if (!used[v]) {
+      used[v] = 1
+      nor[at] = x
+      nor[at + 1] = y
+      nor[at + 2] = z
+      nor[at + 3] = w
+      return v
+    }
+    if (
+      nor[at] === x &&
+      nor[at + 1] === y &&
+      nor[at + 2] === z &&
+      nor[at + 3] === w
+    )
+      return v
+    let last = -1
+    for (let c = next[v]; c >= 0; c = moreNext[c]) {
+      const m = c * 4
+      if (
+        moreNor[m] === x &&
+        moreNor[m + 1] === y &&
+        moreNor[m + 2] === z &&
+        moreNor[m + 3] === w
+      )
+        return verts + c
+      last = c
+    }
+    const c = more.length
+    more.push(v)
+    moreNor.push(x, y, z, w)
+    moreNext.push(-1)
+    if (last < 0) next[v] = c
+    else moreNext[last] = c
+    return verts + c
+  }
+
+  *done(): Steps<Raw> {
+    const { raw, more, verts } = this
+    if (!more.length) return raw
+    const from = Uint32Array.from(more)
+    yield 'normals'
+    const grow = <A extends Float32Array | Uint8Array | Int16Array>(
+      list: A,
+      wide: number,
+    ) => {
+      const Kind = list.constructor as new (n: number) => A
+      const out = new Kind((verts + from.length) * wide)
+      out.set(list)
+      for (let j = 0; j < from.length; j++) {
+        const [a, b] = [(verts + j) * wide, from[j] * wide]
+        for (let c = 0; c < wide; c++) out[a + c] = list[b + c]
+      }
+      return out
+    }
+    const nor = new Int16Array((verts + from.length) * 4)
+    nor.set(raw.nor)
+    nor.set(this.moreNor, verts * 4)
+    yield 'normals'
+    const pos = grow(raw.pos, 3)
+    yield 'normals'
+    const col = grow(raw.col, 3)
+    yield 'normals'
+    const fx = grow(raw.fx, 4)
+    yield 'normals'
+    const lane = raw.lane && grow(raw.lane, 2)
+    return { pos, col, fx, nor, lane, idx: raw.idx }
+  }
 }
 
 /**

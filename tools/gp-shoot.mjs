@@ -17,6 +17,7 @@
 //   --looks 40,50,60,70       who drives in seats 1 to 4 (driver, outfit)
 //   --trim 0|1|2              what the frame rate governor leaves out
 //   --trial lamps|kinds       coloured lamps along the road, or every surface
+//   --times 1                 what took how long to build
 //   --patch changes.json      [file, from, to] each: sources changed for these
 //                             pictures only, to see one part of a shader
 import { execFileSync } from 'node:child_process'
@@ -40,6 +41,7 @@ const [width, height] = option('size', '960x540').split('x').map(Number)
 const quality = option('quality', 'high')
 const trim = option('trim', '0')
 const patch = option('patch', '')
+const times = option('times', '')
 const [course, ...rest] = args
 const jobs = rest
   .join(' ')
@@ -114,6 +116,12 @@ await page.addScriptTag({ content: bundle.outputFiles[0].text })
 await page.waitForFunction(() => window.gpLab?.ready, null, { timeout: 600000 })
 ready = true
 console.log(`${course} built in ${Date.now() - began} ms`)
+if (times)
+  for (const [name, ms] of (await page.evaluate(() => gpLab.spent())).slice(
+    0,
+    30,
+  ))
+    console.log(`${String(Math.round(ms)).padStart(7)}  ${name}`)
 
 const settle = async () => {
   // Three frames: one to pose, one to draw, one to be sure.

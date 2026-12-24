@@ -38,6 +38,8 @@ const SLICE = 12
 
 /** The longest steps of the last stroll, for whoever wants to cut them up. */
 export const longest: { name: string; ms: number }[] = []
+/** All milliseconds since the page was opened, by the name of the step. */
+export const spent = new Map<string, number>()
 
 /** Does it bit by bit. Throws once `alive` says that nobody wants it any more. */
 export async function stroll<T>(
@@ -51,6 +53,7 @@ export async function stroll<T>(
     const step = work.next()
     if (step.done) return step.value
     const now = performance.now()
+    spent.set(step.value, (spent.get(step.value) ?? 0) + now - last)
     if (now - last > SLICE) longest.push({ name: step.value, ms: now - last })
     if (now - from > SLICE) {
       await breathe()

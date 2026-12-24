@@ -13,7 +13,7 @@ import type { GpAtPose } from '../packages/gp/track'
 import type { Input } from '../packages/contracts'
 import { GpWorld } from '../packages/view/gp'
 import '../packages/view/gp/all'
-import { longest, stroll } from '../packages/view/gp/steps'
+import { longest, spent, stroll } from '../packages/view/gp/steps'
 import type { GpQuality } from '../packages/view/gp'
 import { KIND } from '../packages/view/gp/mesh'
 import { SKIES } from '../packages/view/gp/skies'
@@ -498,6 +498,8 @@ declare global {
         slow: { name: string; ms: number }[]
         scenery: number
       }>
+      /** What took how many milliseconds to build. */
+      spent: () => [string, number][]
       stats: () => { frames: number; avg: number; calls: number; tris: number }
     }
   }
@@ -574,6 +576,7 @@ window.gpLab = {
     spare.dispose()
     return { ms, slow, scenery }
   },
+  spent: () => [...spent].toSorted((a, b) => b[1] - a[1]),
   stats: () => ({
     frames,
     avg: frames ? frameSum / frames : 0,
