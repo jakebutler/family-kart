@@ -136,6 +136,10 @@ async function party(page) {
       { timeout: 300000 },
     )
     .catch(() => said('NO PARTY'))
+  const seen = await page.evaluate(
+    () => getComputedStyle(document.querySelector('#room')).visibility,
+  )
+  if (seen !== 'visible') said('THE ROOM IS HIDDEN')
   await wait(9000)
 }
 

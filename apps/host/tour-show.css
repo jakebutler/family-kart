@@ -446,6 +446,9 @@
 body:has(#tour.room) :is(#lobby, #game) {
   visibility: hidden;
 }
+body:has(#tour.room) #game ~ #room {
+  visibility: visible;
+}
 #tour[data-view='podium']::before {
   background: linear-gradient(
     rgba(32, 10, 32, 0.66),
