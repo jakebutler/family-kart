@@ -176,7 +176,7 @@ function bonfire(stage: Stage) {
       ball(b, '#d99a58', x * 0.34, 3.72, z * 0.24, 0.38, 0.34, 14, 9)
     }
   })
-  stage.lamp(at, '#ff8a34', 30, 2.6, 3.4)
+  stage.lamp(at, '#ff8a34', 28, 1.7, 3.4)
 }
 
 /** Friends round a fire pit, on logs. */
@@ -218,7 +218,7 @@ function party(stage: Stage, s: number, lat: number, seed: number) {
       })
     }
   })
-  stage.lamp(at, '#ff9440', 13, 1.9, 1.6)
+  stage.lamp(at, '#ff9440', 13, 1.5, 1.6)
 }
 
 /** The pale blue hut on stilts that every beach here has. */

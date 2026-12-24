@@ -51,6 +51,8 @@ const laps: LapSky[] = [
     hemiGround: '#5a5a86',
     sunPower: 1.5,
     hemiPower: 1.45,
+    // Clear sea air. So many lamps and fires would drown it in their glow.
+    dust: 0.2,
   },
 ]
 
