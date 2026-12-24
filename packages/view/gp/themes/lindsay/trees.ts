@@ -51,7 +51,7 @@ const grown = (o: Shape): Model => ({
   key: `lindsay ${o.key}`,
   hues: HUES,
   size: o.size,
-  reach: o.reach ?? [20, 54, 135, Infinity],
+  reach: o.reach ?? [17, 45, 115, Infinity],
   draw(b, level) {
     trunk(b, level, o.stem, o.thick, o.thick * 0.7)
     paint(b, level, o)
@@ -64,10 +64,10 @@ const grown = (o: Shape): Model => ({
       level,
       level > 2 ? o.whole : o.blobs,
       {
-        long: o.long ?? 0.29,
+        long: o.long ?? 0.23,
         wide: 0.52,
         fan: 6,
-        dense: o.dense ?? 5.4,
+        dense: o.dense ?? 8,
         droop: 0.32,
         sway: 0.05,
       },
@@ -281,7 +281,7 @@ const young: Model = {
       b,
       level,
       level > 2 ? [blobs[0]] : blobs,
-      { long: 0.19, wide: 0.52, fan: 6, dense: 13, droop: 0.3, sway: 0.05 },
+      { long: 0.13, wide: 0.52, fan: 6, dense: 26, droop: 0.3, sway: 0.05 },
       5,
     )
     oranges(b, level, blobs, 8, 0.1)
@@ -319,7 +319,7 @@ export const FIRST: Model = {
     fruits: 120,
     long: 0.42,
     dense: 2.5,
-    reach: [34, 90, 200, Infinity],
+    reach: [30, 80, 180, Infinity],
   }),
 }
 

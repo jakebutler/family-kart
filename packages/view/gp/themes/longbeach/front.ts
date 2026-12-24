@@ -1,5 +1,6 @@
 import { type Bag, hash, ink } from '../../mesh'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
+import { clone } from './clones'
 import { folk, type Look } from './folk'
 import { fresco, FRESCOES } from './gable'
 import { CHROME, CREAM, MAT, type P3, some, WHITE } from './kit'
@@ -529,6 +530,39 @@ export function sash(
   b.phase = 0
   b.kind = MAT.plain
   if (far) return
+  casement(b, x, y, w, h, frame, seed)
+}
+
+/** The same, drawn once for each colour of frame and way to live behind it. */
+export function window(
+  b: Bag,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  frame: string,
+  seed: number,
+) {
+  const kind = Math.floor(hash(seed * 5.3) * 8)
+  clone(
+    b,
+    `sash ${frame} ${kind}`,
+    1.4,
+    (bag, level) => sash(bag, level > 2, 0, 0, 1.4, 1.9, frame, kind * 3 + 1),
+    { x, y, size: [w / 1.4, h / 1.9, 1] },
+    [13, 32, 90, Infinity],
+  )
+}
+
+function casement(
+  b: Bag,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  frame: string,
+  seed: number,
+) {
   b.box(frame, x, y, -0.16, 0.06, h, 0.08)
   b.box(frame, x, y + 0.06, -0.14, w, 0.1, 0.1)
   for (const s of [-1, 1])
@@ -749,7 +783,17 @@ export function facade(b: Bag, far: boolean, o: Front, seed = 1) {
   for (let i = 0; i < count; i++) {
     const x = (s0 + s1) / 2 + (i - (count - 1) / 2) * gap
     if (far) b.box(some(CLOTHES, i * 5 + 3), x, 1.4, -0.9, 0.5, 1.5, 0.3)
-    else ware(b, o.goods, i + seed * 3, x, 0.64, -0.8 - (i % 2) * 0.35)
+    else {
+      const kind = (i + seed * 3) % 9
+      clone(
+        b,
+        `${o.goods} ${kind}`,
+        1.5,
+        (bag) => ware(bag, o.goods, kind, 0, 0, 0),
+        { x, y: 0.64, z: -0.8 - (i % 2) * 0.35 },
+        [9, 26, 80, 200],
+      )
+    }
   }
   // The door.
   b.kind = MAT.gloss
@@ -767,7 +811,7 @@ export function facade(b: Bag, far: boolean, o: Front, seed = 1) {
   // Upstairs.
   if (!far)
     for (const [i, [x, y]] of panes.entries())
-      sash(b, far, x, y, 1.4, 1.9, trim, seed * 9 + i)
+      window(b, x, y, 1.4, 1.9, trim, seed * 9 + i)
   else {
     b.kind = MAT.glass
     for (const [i, [x, y]] of panes.entries()) {

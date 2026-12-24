@@ -15,6 +15,7 @@ import { type Bag, hash, ink } from '../../mesh'
 import { person } from '../../people'
 import { ball, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
+import { clone } from './clones'
 import { bunting, stringLights } from '../../town'
 import { backglass } from './art'
 import { Paint } from './floor'
@@ -1135,7 +1136,12 @@ function* wheelStand(stage: Stage) {
 }
 
 /** A booth with a striped roof. The front looks to +z. */
-export function booth(b: Bag, far: boolean, seed: number) {
+export const booth = (b: Bag, _far: boolean, seed: number) =>
+  clone(b, `booth ${seed % 5}`, 3.4, (bag, level) =>
+    stall(bag, level > 1, seed % 5),
+  )
+
+function stall(b: Bag, far: boolean, seed: number) {
   const c = some([CORAL, TURQ, '#e2304f', '#8a5fd6', '#2f7fd0'], seed)
   b.kind = MAT.gloss
   b.box('#fff4dc', 0, 1.7, -1.4, 5, 3.4, 0.2)

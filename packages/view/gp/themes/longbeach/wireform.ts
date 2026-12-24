@@ -95,7 +95,7 @@ function* rail(stage: Stage) {
   for (let d0 = RAIL.d0, n = 0; d0 < RAIL.d1; d0 += LONG, n++) {
     const d1 = Math.min(RAIL.d1, d0 + LONG)
     for (const [far, b] of stage.plot.at(LANES + d0).entries()) {
-      const steps = far ? 4 : 10
+      const steps = far ? 3 : 8
       for (const [x, y, color, thick, lit] of wires) {
         if (far && y > 0.5) continue
         b.kind = lit ? MAT.plain : MAT.chrome
@@ -107,7 +107,7 @@ function* rail(stage: Stage) {
             side(d0 + ((d1 - d0) * i) / steps, x, y),
           ),
           far ? thick * 1.5 : thick,
-          far ? 4 : 8,
+          far ? 3 : 6,
         )
       }
       b.glow = 0
@@ -115,11 +115,11 @@ function* rail(stage: Stage) {
       // Hoops hold the wires apart.
       b.kind = MAT.chrome
       for (let d = d0 + 1; d < d1; d += 2.75) {
-        const hoop = Array.from({ length: 11 }, (_, i): P3 => {
-          const a = Math.PI * (-0.12 + (i / 10) * 1.24)
+        const hoop = Array.from({ length: 9 }, (_, i): P3 => {
+          const a = Math.PI * (-0.12 + (i / 8) * 1.24)
           return side(d, -Math.cos(a) * (HALF + 0.12), 0.5 - Math.sin(a) * 0.62)
         })
-        pipe(b, '#cfd8e2', hoop, 0.05, 6)
+        pipe(b, '#cfd8e2', hoop, 0.05, 4)
       }
     }
     // Where it runs along a wall it stands on legs.
@@ -193,7 +193,7 @@ function gate(
     for (const [k, [x, y]] of rim.entries())
       if (!far || k % 3 === 0)
         for (const z of [-0.24, 0.24])
-          ball(b, k % 2 ? '#fff0b8' : '#ffb347', x, y, z, 0.15, 0.15, 9, 6)
+          ball(b, k % 2 ? '#fff0b8' : '#ffb347', x, y, z, 0.15, 0.15, 7, 4)
     // Three arrows of light that point down into it.
     for (let k = 0; k < 3; k++) {
       const y = 7.6 - k * 0.62
