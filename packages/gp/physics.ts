@@ -1,5 +1,5 @@
 import type { Input } from '../contracts'
-import type { Race } from '../sim'
+import type { Kart, Race } from '../sim'
 import { hazardContact, hazardHit, hazardPoseLap } from './hazards'
 import { cornerGrip, mustBrake, nextCorner } from './corners'
 import { isMob } from './mobs'
@@ -284,19 +284,24 @@ const LOST = 140
 
 /**
  * Nobody should drive alone for a whole race. A player far behind the next kart
- * is a little faster, more so on the Family level. Nobody is ever slowed down
- * for it, and computer drivers get none.
+ * is a little faster, more so on the Family level, and so is the computer driver
+ * who chases the leading player. Nobody is ever slowed down for it.
  */
 export function blowTailwind(race: Race, gp: GpState) {
+  const isCpu = (o: Kart) => !!race.cpu?.includes(o.seat)
   for (const me of race.karts) {
-    let gap = Infinity
-    for (const o of race.karts)
-      if (o !== me && !o.retired && o.s > me.s) gap = Math.min(gap, o.s - me.s)
-    const some =
-      gap === Infinity || race.cpu?.includes(me.seat)
-        ? 0
-        : Math.max(0, Math.min(1, (gap - LEFT) / (LOST - LEFT)))
-    tailwind[me.seat] = some * TAILWIND[gp.klass]
+    let next: Kart | undefined
+    let led = false
+    for (const o of race.karts) {
+      if (o === me || o.retired || o.s <= me.s) continue
+      if (!next || o.s < next.s) next = o
+    }
+    if (next && isCpu(me))
+      led = isCpu(next) || race.karts.some((o) => !isCpu(o) && o.s > next.s)
+    const gap = next && !led ? next.s - me.s : 0
+    tailwind[me.seat] =
+      Math.max(0, Math.min(1, (gap - LEFT) / (LOST - LEFT))) *
+      TAILWIND[gp.klass]
   }
 }
 
