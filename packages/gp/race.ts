@@ -9,6 +9,7 @@ import { initLoose, stepLoose } from './loose'
 import {
   applyPads,
   applyWalls,
+  blowTailwind,
   fillDrive,
   GRID_S,
   HZ,
@@ -452,6 +453,7 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
   unroll(track, gp, tick)
   const roads = chartsOf(track)?.list ?? [track]
   const poses = roads.map((road, c) => poseHazards(road, gp, tick, c))
+  blowTailwind(race, gp)
   const n = sortSeats(race)
   for (let s = 0; s < n; s++) {
     const legacy = race.karts[seatOrder[s]]

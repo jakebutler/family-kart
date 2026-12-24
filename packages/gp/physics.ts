@@ -1,4 +1,5 @@
 import type { Input } from '../contracts'
+import type { Race } from '../sim'
 import { hazardContact, hazardHit, hazardPoseLap } from './hazards'
 import { cornerGrip, mustBrake, nextCorner } from './corners'
 import { isMob } from './mobs'
@@ -68,6 +69,8 @@ export const driveUse = [false, false, false, false]
 export const ownBrake = [false, false, false, false]
 const driveHelp = [false, false, false, false]
 const hazardSlow = [1, 1, 1, 1]
+/** What the wind behind a player who has lost the others adds to top speed. */
+const tailwind = [0, 0, 0, 0]
 const hazardGrip = [1, 1, 1, 1]
 
 function n0(v: number | undefined) {
@@ -125,6 +128,7 @@ export function resetPhysicsScratch(n: number) {
     driveUse[i] = false
     driveHelp[i] = false
     hazardSlow[i] = hazardGrip[i] = 1
+    tailwind[i] = 0
   }
   while (hits.length < n) {
     hits.push(blankHit())
@@ -268,9 +272,40 @@ export function turnRateAt(k: GpKart, v: number, tune: GpTune) {
   return peak + (floor - peak) * t
 }
 
+const TAILWIND: Record<GpState['klass'], number> = {
+  picnic: 0.14,
+  rally: 0.09,
+  gp: 0.04,
+  dash: 0,
+}
+/** Metres behind the next kart at which it begins, and at which it is full. */
+const LEFT = 35
+const LOST = 140
+
+/**
+ * Nobody should drive alone for a whole race. A player far behind the next kart
+ * is a little faster, more so on the Family level. Nobody is ever slowed down
+ * for it, and computer drivers get none.
+ */
+export function blowTailwind(race: Race, gp: GpState) {
+  for (const me of race.karts) {
+    let gap = Infinity
+    for (const o of race.karts)
+      if (o !== me && !o.retired && o.s > me.s) gap = Math.min(gap, o.s - me.s)
+    const some =
+      gap === Infinity || race.cpu?.includes(me.seat)
+        ? 0
+        : Math.max(0, Math.min(1, (gap - LEFT) / (LOST - LEFT)))
+    tailwind[me.seat] = some * TAILWIND[gp.klass]
+  }
+}
+
+/** 1 for most, more for somebody far behind. */
+export const tailOf = (k: GpKart) => 1 + (tailwind[k.seat] ?? 0)
+
 export function vmaxOf(k: GpKart, gp: GpState, hit: GpHit) {
   const tune = gp.tune
-  let vmax = k.stats.speed * (1 + k.coins * tune.coinVmaxEach)
+  let vmax = k.stats.speed * tailOf(k) * (1 + k.coins * tune.coinVmaxEach)
   if (k.starTicks > 0) vmax *= tune.starVmax
   else if (k.mode === 'bullet') vmax *= tune.billMul
   else if (k.boostTicks > 0) vmax *= k.boostMul
