@@ -2,7 +2,8 @@
 // xylophone, and another one the table of a pinball machine.
 import type { GpSample } from '../../../../gp/types'
 import { sampleAt } from '../../course'
-import { type Bag, ink, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
+import { blendInk } from '../../kinds'
 import { joint } from '../../rig'
 import { ball } from '../../shapes'
 import type { Stage } from '../../stage'
@@ -17,7 +18,7 @@ export const NOTES = [
   '#e5533d',
   '#f5862a',
   '#ffc531',
-  '#7cc24a',
+  '#b4cf38',
   '#27a79c',
   '#2f86c9',
   '#7a63cf',
@@ -36,33 +37,125 @@ export const TARGETS = [
   { s: 538, lat: -3.4, color: '#3fc7b8' },
 ] as const
 
+/** Half the width of the bar there, as a share of the road. */
+const wideAt = (s: number) => 0.94 - ((s - TUNE.s0) / (TUNE.s1 - TUNE.s0)) * 0.3
+
+/** The paint is thin where everybody drives, and wood shows through. */
+function worn(stage: Stage, s: number, long: number, wide: number, i: number) {
+  const p = sampleAt(stage.track, s)
+  const w = Math.min(p.leftW, p.rightW) * wide
+  const lay = (lat: number, half: number, a: number, z: number, c: string) =>
+    sweep(
+      stage,
+      a,
+      z,
+      (q, r) => {
+        const u = (q - a) / (z - a)
+        const slim = half * Math.sqrt(Math.max(0, 4 * u * (1 - u)))
+        return [-1, 1].map((e) => {
+          const x = lat + e * slim * (0.8 + 0.3 * Math.sin(q * 7 + e + i))
+          return [x, skinAt(r, x) + 0.112] as const
+        })
+      },
+      () => c,
+      { step: (z - a) / 7, near: true, kind: KIND.wood },
+    )
+  for (let k = 0; k < 9; k++) {
+    const v = i * 17.3 + k * 5.1
+    const lat = (hash(v) - 0.5) * w * 1.1
+    const a = s + 0.26 + hash(v + 1) * long * 0.45
+    const z = Math.min(s + long - 0.26, a + 0.5 + hash(v + 2) * 1.4)
+    const c = k % 3 ? '#d8b27c' : '#c69c66'
+    lay(lat, 0.05 + 0.13 * hash(v + 3), a, z, c)
+  }
+}
+
+/** What the bars lie on: two cords of felt, and a frame round it all. */
+function frame(stage: Stage) {
+  const [a, z] = [TUNE.s0 - 0.7, TUNE.s1 + 0.3]
+  for (const e of [-1, 1]) {
+    const at = (p: GpSample, u: number) => e * u * (e < 0 ? p.leftW : p.rightW)
+    sweep(
+      stage,
+      a,
+      z,
+      (s, p, far) =>
+        [-0.2, 0.2].map((v) => {
+          const lat = at(p, wideAt(s) * 0.62) + v
+          return [lat, skinAt(p, lat, far) + 0.03] as const
+        }),
+      () => '#a3283a',
+      { step: 1, long: 6, kind: KIND.fabric },
+    )
+    sweep(
+      stage,
+      a,
+      z,
+      (s, p, far) => {
+        const mid = at(p, wideAt(s) + 0.035)
+        const up = (v: number, h: number) =>
+          [mid + v, skinAt(p, mid + v, far) + h] as const
+        return [up(-0.2, 0), up(-0.15, 0.15), up(0.15, 0.15), up(0.2, 0)]
+      },
+      () => '#6b3d22',
+      { step: 1, long: 6, kind: KIND.wood },
+    )
+  }
+  for (const s of [a, z])
+    sweep(
+      stage,
+      s - 0.22,
+      s + 0.22,
+      (q, p, far) => {
+        const w = wideAt(s) + 0.045
+        const h = Math.abs(q - s) > 0.1 ? 0.02 : 0.15
+        return [-w, ...BENDS.filter((u) => Math.abs(u) < w - 0.02), w].map(
+          (u) => {
+            const lat = u * (u < 0 ? p.leftW : p.rightW)
+            return [lat, skinAt(p, lat, far) + h] as const
+          },
+        )
+      },
+      () => '#6b3d22',
+      { step: 0.11, long: 0.44, kind: KIND.wood },
+    )
+}
+
 function xylophone(stage: Stage) {
+  frame(stage)
   const many = Math.round((TUNE.s1 - TUNE.s0) / TUNE.step)
   for (let i = 0; i < many; i++) {
     const s = TUNE.s0 + i * TUNE.step
-    const wide = 0.94 - (i / many) * 0.3
+    const wide = wideAt(s)
     const long = TUNE.step - 0.42
-    const line = (up: number) => (_: number, p: GpSample, far: boolean) =>
-      [-wide, ...BENDS.filter((u) => Math.abs(u) < wide - 0.02), wide].map(
-        (u) => {
+    const inner = BENDS.filter((u) => Math.abs(u) < wide - 0.09)
+    const line =
+      (up: number, less: number) => (q: number, p: GpSample, far: boolean) => {
+        // The four corners are round.
+        const edge = Math.min(q - s, s + long - q)
+        const cut = edge < 0.6 && !far ? 0.06 * (1 - edge / 0.6) ** 2 : 0
+        const w = wide - cut - less
+        return [-w, ...inner, w].map((u) => {
           const lat = u * (u < 0 ? p.leftW : p.rightW)
           return [lat, skinAt(p, lat, far) + up] as const
-        },
-      )
+        })
+      }
     const c = NOTES[i % NOTES.length]
+    const rim = `#${blendInk(c, '#20242e', 0.3).getHexString()}`
     // Its edges are a little lower, so that every bar catches the light.
-    sweep(stage, s, s + long, line(0.05), () => c, {
-      step: long,
+    sweep(stage, s, s + long, line(0.05, 0), () => rim, {
+      step: long / 6,
       long,
       kind: KIND.gloss,
     })
-    sweep(stage, s + 0.24, s + long - 0.24, line(0.1), () => c, {
-      step: long,
+    sweep(stage, s + 0.24, s + long - 0.24, line(0.1, 0.012), () => c, {
+      step: long - 0.48,
       long,
       kind: KIND.gloss,
       glow: 0.12,
       near: true,
     })
+    worn(stage, s, long, wide, i)
     for (const at of [0.62, -0.62])
       across(stage, s + long / 2, (b, far, p) => {
         const lat = at * wide * (at < 0 ? p.leftW : p.rightW)

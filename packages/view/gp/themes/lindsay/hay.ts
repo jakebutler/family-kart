@@ -24,7 +24,7 @@ import {
   WHITE,
   YOLK,
 } from './place'
-import { across, blotch, roadSite, sweep } from './sweep'
+import { across, roadSite, sweep } from './sweep'
 import { shed } from './works'
 
 const STRAW = ['#e6c35c', '#dcb64e', '#eccd6e', '#d4ab45'] as const
@@ -550,19 +550,32 @@ function* hayfield(stage: Stage) {
   hayKart(stage)
   yield 'hay kart'
   // Straw on the road, thicker and thicker.
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 260; i++) {
     const u = Math.sqrt(hash(i * 3.7))
-    const s = 1102 + u * 62
-    const w = sampleAt(stage.track, s).leftW - 0.8
-    blotch(
-      stage,
-      s,
-      (hash(i * 9.1) - 0.5) * 2 * w,
-      0.7 + hash(i * 5.9) * 2.6 * u,
-      i,
-      (_, k) => pickOf(STRAW, k),
-      { kind: KIND.straw, wide: 0.24, up: 0.028 + i * 0.0003, near: i % 3 > 0 },
-    )
+    const s = 1098 + u * 74
+    const w = sampleAt(stage.track, s).leftW - 0.6
+    const lat = (hash(i * 9.1) - 0.5) * 2 * w
+    stage.close(roadSite(stage, s, lat), (b) => {
+      b.kind = KIND.plain
+      // Single stalks, as they fall off a wagon: most of them lie along.
+      for (let k = 0; k < 14; k++) {
+        const [q, r] = [hash(i * 3 + k * 1.7), hash(i + k * 5.3)]
+        const long = 0.25 + hash(i * 7 + k) * 0.5
+        const a = (hash(i * 5 + k * 2.9) - 0.5) * 2.2
+        const [x, z] = [(q - 0.5) * 1.5, (r - 0.5) * 3.4]
+        const [dx, dz] = [Math.sin(a) * long, Math.cos(a) * long]
+        const [nx, nz] = [Math.cos(a) * 0.035, -Math.sin(a) * 0.035]
+        const y = 0.035 + k * 0.003
+        const c = ink(pickOf(STRAW, i + k * 3))
+        b.quad(
+          b.vert(x - dx - nx, y, z + dz - nz, c),
+          b.vert(x - dx + nx, y, z + dz + nz, c),
+          b.vert(x + dx - nx, y + 0.02, z - dz - nz, c),
+          b.vert(x + dx + nx, y + 0.02, z - dz + nz, c),
+        )
+      }
+    })
+    if (i % 60 === 59) yield 'straw'
   }
   yield 'straw'
   // Round bales with faces wait along the inside for their turn to roll.

@@ -254,13 +254,15 @@ void main() {
       if (hue.r + hue.g + hue.b > 0.01) {
         vec4 aim = texture2D(uLampAim, k);
         float gone = (aim.z - p.y) / max(aim.w, 1.0);
-        lamps += hue * max(0.0, 1.0 - gone * gone) * uLamps * uAir.w * dt * exp(-t * 0.03);
+        // What is near stays clear: the glow hangs round lamps farther off.
+        lamps += hue * max(0.0, 1.0 - gone * gone) * uLamps * uAir.w * dt * exp(-t * 0.03) * (0.25 + 0.75 * smoothstep(8.0, 40.0, t * stretch));
       }
     }
 #endif
   }
   // A room full of lamps has a glow, but its far wall keeps its colours.
-  sum += lamps / (1.0 + 8.0 * max(lamps.r, max(lamps.g, lamps.b)));
+  float halo = max(lamps.r, max(lamps.g, lamps.b));
+  sum += lamps * 0.6 * halo / (halo + 0.2) / (1.0 + 14.0 * halo);
   gl_FragColor = vec4(sum / (1.0 + 0.4 * max(sum.r, max(sum.g, sum.b))), 1.0);
 }`
 
@@ -536,6 +538,7 @@ void main() {
   vec2 q = (vAt - 0.5) * vec2(1.0, 0.92);
   c *= 1.0 - uVignette * smoothstep(0.16, 0.62, dot(q, q) * 1.5);
   c = mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThan(c, vec3(0.0031308))));
+  c = max(c - 0.035 * uNight, 0.0) / (1.0 - 0.035 * uNight);
   c = mix(c, c * c * (3.0 - 2.0 * c), uContrast);
   c = c * uGain + uLift * (1.0 - c);
   // Break up bands in the sky.
