@@ -1,9 +1,18 @@
 // Otto, the shepherd who lives with Steve and Mary. His head, his colours and
 // his bandana are those of the driver, so he is the same dog everywhere.
 import * as T from 'three'
-import { OTTO, ottoHead } from '../../../cast/animals'
-import { type Clay, limb, mix, rise, type Rib } from '../../../cast/clay'
-import { type Beat, type Figure, tail } from '../../../cast/figure'
+import { pelt, tailOf } from '../../../cast/breed'
+import {
+  type Clay,
+  limb,
+  mix,
+  type Rib,
+  rise,
+  split,
+  type Triple,
+} from '../../../cast/clay'
+import { OTTO, ottoHead, ottoTail } from '../../../cast/dog'
+import type { Beat, Figure } from '../../../cast/figure'
 import { bandana } from '../../../cast/wear'
 import { type PartDetail, withDetail } from '../../../geometry'
 import type { Actor } from '../../cast'
@@ -57,12 +66,15 @@ function model(stick: Stick): Model {
   const root = limb(null, 0, 0, 0)
   const dog = limb(root, 0, 0, 0)
   const body = limb(dog, 0, HIP, 0, (c) => {
-    c.skin(
+    pelt(c, 0.045).skin(
       (_u, _a, x, y, z) => {
         const side = Math.abs(x)
         if (y < -0.18) return mix(OTTO.tan, OTTO.cream, rise(0.3, 0.1, side))
-        const saddle = rise(-0.1, 0.05, y - side * 0.2) * rise(-0.62, -0.3, z)
-        return mix(OTTO.tan, OTTO.sable, saddle)
+        const saddle = Math.min(
+          y - side * 0.2 + 0.02 + 0.03 * wave(z * 26),
+          (z + 0.5) * 0.5,
+        )
+        return split(OTTO.tan, OTTO.sable, saddle * 14)
       },
       [
         [0, 0.08, 0.76, 0],
@@ -85,7 +97,7 @@ function model(stick: Stick): Model {
   ].map(([x, z], i) => {
     const hind = i > 1
     const upper = limb(body, x, -0.08, z, (c) =>
-      c.skin(
+      pelt(c, 0.03).skin(
         (u) => mix(OTTO.tan, OTTO.paw, u),
         hind
           ? [
@@ -104,7 +116,7 @@ function model(stick: Stick): Model {
       ),
     )
     const lower = limb(upper, 0, -0.38, hind ? 0.1 : 0, (c) => {
-      c.skin(
+      pelt(c, 0.02).skin(
         [OTTO.paw, OTTO.tan],
         [
           [0, 0.05, 0, 0.07],
@@ -113,13 +125,13 @@ function model(stick: Stick): Model {
         ],
         { steps: 4, sides: 8 },
       )
-      c.ball(OTTO.cream, 0, -0.34, -0.07, 0.1, 0.07, 0.14)
+      pelt(c, 0.02).ball(OTTO.cream, 0, -0.34, -0.07, 0.1, 0.07, 0.14)
     })
     return [upper, lower] as [T.Group, T.Group]
   })
   // The neck leans forward. The head sits on it as it does on the driver.
   const neck = limb(body, 0, 0.2, -0.52, (c) =>
-    c.skin(
+    pelt(c, 0.05).skin(
       (_u, _a, _x, _y, z) => mix(OTTO.tan, OTTO.sable, rise(0, 0.16, z)),
       [
         [0, -0.12, 0.06, 0.26, 0.28],
@@ -152,36 +164,17 @@ function model(stick: Stick): Model {
   const cloth = limb(neck, 0, 0, 0)
   cloth.rotation.y = Math.PI
   bandana({ ...f, torso: cloth }, OTTO.bandana, '#ffffff')
-  tail(
-    f,
-    [0, 0.16, 0.62],
-    0.36,
-    [
-      (c) =>
-        c.skin(
-          (_u, a) => (wave(a) > -0.2 ? OTTO.sable : OTTO.tan),
-          [
-            [0, 0, -0.05, 0.08],
-            [0, 0, 0.14, 0.12],
-            [0, 0, 0.4, 0.15],
-          ],
-          { steps: 4 },
-        ),
-      (c) =>
-        c.skin(
-          (u, a) =>
-            u > 0.72 ? OTTO.tailTip : wave(a) > -0.2 ? OTTO.sable : OTTO.tan,
-          [
-            [0, 0, -0.04, 0.15],
-            [0, 0.03, 0.14, 0.145],
-            [0, 0.1, 0.3, 0.09],
-            [0, 0.17, 0.4, 0],
-          ],
-          { steps: 6 },
-        ),
-    ],
-    { lift: 0.75, side: 0, wag: 0.5, speed: 11 },
-  )
+  const line: Triple[] = [
+    [0, 0, 0],
+    [0, 0.06, 0.2],
+    [0, 0.22, 0.38],
+    [0, 0.42, 0.5],
+    [0, 0.62, 0.54],
+  ]
+  tailOf(f, [0, 0.16, 0.62], line, (c, ribs) => ottoTail(c, ribs, line), {
+    wag: 0.4,
+    speed: 11,
+  })
   const held = limb(head, 0, 0.17, -0.56, (c) => branch(c, stick))
   const toy = limb(root, 0, 0, 0, (c) => branch(c, stick))
   return { root, dog, body, neck, legs, held, toy, f }

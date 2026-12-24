@@ -1,5 +1,6 @@
 // Cheerful cartoon people. They stand on y = 0 and face +z, 1.8 m tall.
 import { type Bag, hash, KIND } from '../../mesh'
+import { person as anyone } from '../../people'
 import { ball, lathe, plate } from '../../shapes'
 import { GOLD, INK, ROYAL } from './palette'
 
@@ -288,65 +289,22 @@ export const fanLooks = (seed: number): Looks => ({
 /** Someone in the stands: from here a body, a head and two hands in the air. */
 export function supporter(
   b: Bag,
-  far: boolean,
+  _far: boolean,
   x: number,
   y: number,
   z: number,
   seed: number,
   size = 1,
 ) {
-  const o = fanLooks(seed)
-  const k = size * (hash(seed * 19) > 0.7 ? 0.78 : 1)
-  b.phase = hash(seed * 23)
-  if (far) {
-    b.box(o.shirt, x, y + 0.55 * k, z, 0.62 * k, 0.85 * k, 0.42 * k)
-    b.box(o.skin!, x, y + 1.2 * k, z, 0.46 * k, 0.44 * k, 0.42 * k)
-    return
-  }
-  lathe(
-    b,
-    o.shirt,
+  anyone(b, seed, {
     x,
     y,
     z,
-    [
-      [0.3 * k, 0],
-      [0.33 * k, 0.55 * k],
-      [0.12 * k, 0.86 * k],
-    ],
-    6,
-  )
-  ball(b, o.skin!, x, y + 1.12 * k, z, 0.31 * k, undefined, 7, 4)
-  const hat = o.style === 'cap' || hash(seed * 29) > 0.6
-  lathe(
-    b,
-    hat ? o.trim! : o.hair!,
-    x,
-    y + 1.16 * k,
-    z - 0.03,
-    [
-      [0.33 * k, 0],
-      [0.26 * k, 0.2 * k],
-      [0, 0.31 * k],
-    ],
-    7,
-  )
-  if (hat) b.box(o.trim!, x, y + 1.19 * k, z + 0.36 * k, 0.4 * k, 0.05, 0.3 * k)
-  const up = hash(seed * 31)
-  if (up < 0.3) return
-  for (const s of up > 0.6 ? [-1, 1] : [1])
-    b.tube(
-      o.skin!,
-      x + s * 0.3 * k,
-      y + 0.68 * k,
-      z,
-      0.08 * k,
-      x + s * 0.48 * k,
-      y + 1.42 * k,
-      z + 0.1,
-      0.09 * k,
-      4,
-    )
+    turn: (hash(seed * 4.1) - 0.5) * 0.5,
+    size: size * (hash(seed * 19) > 0.7 ? 0.66 : 0.84),
+    sits: true,
+    shirt: FANS,
+  })
 }
 
 /** Those who live here. Signs say who is who. */

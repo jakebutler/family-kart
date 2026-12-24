@@ -1,4 +1,5 @@
 // The dunes below the flight path, the beach and its fires, and the pier.
+import { PLANTS } from '../../foliage'
 import { type Bag, hash, ink, KIND, noise2 } from '../../mesh'
 import { fan } from '../../kit'
 import { ball, lathe } from '../../shapes'
@@ -204,23 +205,11 @@ function sandFence(b: Bag, far: boolean, long: number, seed: number) {
 
 /** Stiff grass that grows out of a dune. */
 export function duneGrass(b: Bag, seed: number, size = 1) {
-  b.kind = KIND.leaf
-  for (let i = 0; i < 6; i++) {
-    const a = seed * 2.3 + i * 1.05
-    const r = 0.18 + hash(seed + i) * 0.2
-    const h = (0.9 + hash(seed * 3 + i) * 0.8) * size
-    const [x, z] = [Math.cos(a) * r, Math.sin(a) * r]
-    const [ox, oz] = [Math.cos(a) * h * 0.42, Math.sin(a) * h * 0.42]
-    const tone = ['#a9bd62', '#c6cc78', '#8aa552'][i % 3]
-    b.sway = 0
-    const l = b.vert(x - z * 0.3, -0.1, z + x * 0.3, ink(tone), 0.6)
-    const m = b.vert(x + z * 0.3, -0.1, z - x * 0.3, ink(tone), 0.6)
-    b.sway = 0.16
-    const t = b.vert(x + ox, h, z + oz, ink(tone), 1.06)
-    b.idx.push(l, m, t, m, l, t)
-  }
-  b.sway = 0
-  b.kind = KIND.plain
+  b.stamp(PLANTS.grass, {
+    turn: seed * 2.3,
+    size: [size * 1.5, size * 1.5, size * 1.5],
+    hues: ['#8aa552', '#d9dc92'],
+  })
 }
 
 /** A mat of ice plant: fat fingers and pink flowers. */

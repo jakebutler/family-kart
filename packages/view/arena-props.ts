@@ -110,7 +110,7 @@ function shield() {
 }
 
 export function character(seat: number, look: number) {
-  const kart = buildKart(look, false, season.on)
+  const kart = buildKart(look, season.on)
   const balloons = [0, 1, 2].map((i) => balloon(seat, i))
   const { aura, shell } = shield()
   kart.kart.add(...balloons, aura)

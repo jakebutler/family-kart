@@ -33,6 +33,7 @@ import { buildPickups } from '../gp/pickups'
 import type { Film } from '../gp/quality'
 import { fineOf, Plot, reachOf, Scenery } from '../gp/scenery'
 import { SunShadow } from '../gp/shadow'
+import { Shells } from '../gp/shells'
 import { Signs } from '../gp/signs'
 import { buildSky, SkyMix, WATER_FOG } from '../gp/sky'
 import { patiently, type Run, type Steps } from '../gp/steps'
@@ -119,7 +120,7 @@ export class BattleWorld extends GpWorld {
       fx: (kit: FxKit) => arena.fx?.({ ...kit, site }) ?? {},
     } as unknown as Theme
     this.surface = this.wheels() as RoadSurface
-    this.mix = new SkyMix(arena.sky)
+    this.mix = this.here = new SkyMix(arena.sky)
     this.day = new Daylight(this.mix, !!film)
     this.scene.add(this.day.hemi, this.day.sun)
     this.deep = WATER_FOG
@@ -179,6 +180,7 @@ export class BattleWorld extends GpWorld {
     if (this.portals) this.scene.add(this.portals.root)
     this.bunches = new Bunches(phone)
     pen.fine = 0
+    this.shells = new Shells(phone ? 48 : 96)
     this.fx = buildFx(track, this.caps, this.theme, this.decals, this.shells)
     if (film) {
       const { solid } = this.scenery
@@ -227,7 +229,9 @@ export class BattleWorld extends GpWorld {
       this.toys.root,
       this.decals.mesh,
       this.shells.mesh,
+      this.fx.trails.mesh,
       this.fx.motes.mesh,
+      this.fx.weather.group,
       this.bunches.root,
     )
     const { hemi, sun } = this.day
@@ -327,6 +331,7 @@ export class BattleWorld extends GpWorld {
       this.look(cam, clear)
     }
     const pane = this.served++ % 4
+    this.sky.eye(cam.position, 0)
     this.applyViewFog(false)
     if (clear) {
       this.fog.near = clear * 0.8
@@ -353,13 +358,16 @@ export class BattleWorld extends GpWorld {
     eye: T.PerspectiveCamera,
     _at: Place,
   ) {
+    this.sky.eye(eye.position, 0)
     this.applyViewFog(false)
     this.aim(eye)
     const plain = { near: 0, far: 30 }
     this.scenery.view(eye, eye.far, plain)
     this.around?.view(eye, eye.far, plain)
     this.clones.view(eye, this.frustum, eye.far, SPARE, true, 0)
+    this.sky.disc(false)
     gl.render(this.scene, eye)
+    this.sky.disc(true)
   }
 
   override camera(

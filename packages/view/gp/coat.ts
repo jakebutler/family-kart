@@ -128,6 +128,17 @@ void main() {
   #include <skinnormal_vertex>
   #include <begin_vertex>
   #include <skinning_vertex>
+#ifdef USE_INSTANCING
+  mat3 own3 = mat3(instanceMatrix);
+  objectNormal = own3 * (objectNormal / vec3(dot(own3[0], own3[0]), dot(own3[1], own3[1]), dot(own3[2], own3[2])));
+  transformed = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+#endif
+#ifdef USE_INSTANCING_COLOR
+  // Copies of one thing in many colours: only what is drawn white takes it.
+  float blank = step(0.985, min(tone.r, min(tone.g, tone.b)));
+  vTone.rgb *= mix(vec3(1.0), instanceColor, blank);
+  vAlt.rgb *= mix(vec3(1.0), instanceColor, step(0.985, min(alt.r, min(alt.g, alt.b))));
+#endif
   vec4 at = modelMatrix * vec4(transformed, 1.0);
   vec3 out3 = normalize(mat3(modelMatrix) * objectNormal);
 #ifdef SHELL
@@ -185,6 +196,16 @@ varying vec3 vViewPosition;
 #include <logdepthbuf_pars_fragment>
 #include <clipping_planes_pars_fragment>
 ${LIT_PARS}
+uniform float uBrakes, uBeams;
+#ifdef GHOST
+uniform float uFade;
+#endif
+/** Roughness that also covers bumps too small to see, or they would flash. */
+float steadied(float rough, vec3 n) {
+  vec3 x = dFdx(n), y = dFdy(n);
+  float a = rough * rough;
+  return sqrt(sqrt(min(1.0, a * a + min(0.5 * (dot(x, x) + dot(y, y)), 0.2))));
+}
 vec3 toWorld(vec3 v) { return normalize((vec4(v, 0.0) * viewMatrix).xyz); }
 
 /** What a mirror sees that points this way: a studio, or the course. */
@@ -474,6 +495,9 @@ void main() {
     base = pic.rgb * vTone.rgb; lacquer = gloss; rough = 0.45;
   } else if (vKind == ${MAT.glow}) {
     own = 1.0;
+    // Brake lamps and head lamps wait for their switch.
+    float on = wear > 0.75 ? uBeams : wear > 0.25 ? uBrakes : 1.0;
+    base *= mix(wear > 0.75 ? 0.62 : 0.3, 1.0, on);
   } else if (vKind == ${MAT.scale}) {
     rough = mix(0.6, 0.3, gloss); wrap = 0.24; f0 = vec3(0.05);
     through = base * 0.12;
@@ -488,11 +512,13 @@ void main() {
     normal = emboss(normal, hx, hy, 0.006 * fine);
 #endif
   } else if (vKind == ${MAT.latex}) {
-    // Light gathers in the skin where it turns away, and glows through.
+    // Seen flat on, the skin is thin and light comes through. At its edge one
+    // looks through more of it, so its colour is deeper there.
     float turn = 1.0 - clamp(dot(sleek, view), 0.0, 1.0);
-    lacquer = gloss * 0.6; rough = 0.35; wrap = 0.5;
-    through = base * 0.5;
-    base = mix(base, base * base * 0.9 + base * 0.25, smoothstep(0.35, 1.0, turn) * 0.7);
+    lacquer = gloss * 0.9; rough = 0.6; wrap = 0.55; glint = 0.12;
+    vec3 deep = base * base * 0.85 + base * 0.12;
+    base = mix(base, deep, smoothstep(0.25, 1.0, turn) * 0.85);
+    through = base * 0.8;
   } else if (vKind == ${MAT.stitch}) {
     rough = 0.8;
     float dash = abs(fract(vMap.y * 8.0) - 0.5);
@@ -548,12 +574,12 @@ void main() {
   }
 #endif
 #if defined(ENV_AT) && defined(FINE) && !defined(STUDIO)
-  sky = ambientAt(bumped);
+  sky = roundAt(bumped) * mix(open, 1.0, 0.4) + bounceAt(vPlace, bumped, sunlit);
 #elif NUM_HEMI_LIGHTS > 0
   for (int i = 0; i < NUM_HEMI_LIGHTS; i++)
     sky += getHemisphereLightIrradiance(hemisphereLights[i], normal) * RECIPROCAL_PI;
 #endif
-#if !defined(STUDIO) && defined(FINE)
+#if !defined(STUDIO) && defined(FINE) && !defined(ENV_AT)
   sky *= mix(open, 1.0, 0.4) * mix(vec3(1.04, 1.12, 1.24), vec3(1.14), sunlit);
 #endif
   sky *= hidden;
@@ -565,6 +591,7 @@ void main() {
 #endif
   vec3 ambient = matt * sky;
 #ifndef SHELL
+  rough = steadied(rough, normal);
   vec3 ray = toWorld(reflect(-view, normal));
   vec3 mirrored = around(ray, rough) * mirror(f0, rough, clamp(dot(normal, view), 0.0, 1.0));
   // What lies hidden mirrors other parts of itself, not the sky.
@@ -590,6 +617,12 @@ void main() {
 #ifdef SHELL
   diffuseColor.a = cover;
 #endif
+#ifdef GHOST
+  // Mostly an outline, so that the road shows through.
+  float veil = pow(1.0 - facing, 1.6);
+  outgoingLight = mix(outgoingLight * 1.1, vec3(0.62, 0.92, 1.0), 0.42 + 0.5 * veil);
+  diffuseColor.a = uFade * (0.34 + 0.6 * veil);
+#endif
   gl_FragColor = vec4(outgoingLight, diffuseColor.a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -604,17 +637,24 @@ export type CoatOpts = {
   shell?: boolean
   /** Lit by lamps in a room instead of by a course. */
   studio?: boolean
+  /** Seen through. `uFade` from 0 to 1 is how much of it there is. */
+  ghost?: boolean
 }
 
 /** The one material of a driver in a kart. */
 export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
-  const { shell = false, studio = false } = opts
+  const { shell = false, studio = false, ghost = false } = opts
   const rich = studio || look.fine
   const mat = new T.MeshLambertMaterial()
   const defines: Record<string, string> = studio ? {} : litDefines()
   if (rich) defines.RICH = ''
   if (studio) defines.STUDIO = ''
   if (shell) defines.SHELL = ''
+  if (ghost) {
+    defines.GHOST = ''
+    mat.transparent = true
+    mat.depthWrite = false
+  }
   Object.assign(mat, { defines })
   if (shell) {
     mat.alphaToCoverage = true
@@ -629,13 +669,17 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
     s.vertexShader = VERTEX
     s.fragmentShader = FRAGMENT
   }
-  const key = `coat${studio ? '-studio' : litKey()}${rich ? '-rich' : ''}${shell ? '-shell' : ''}`
+  const key = `coat${studio ? '-studio' : litKey()}${rich ? '-rich' : ''}${shell ? '-shell' : ''}${ghost ? '-ghost' : ''}`
   mat.customProgramCacheKey = () => key
   return mat
 }
 
 export const coatUniforms = (): CoatUniforms & {
   uShine: { value: number }
+  uFade: { value: number }
+  /** From 0 to 1: brake lamps, and head lamps. */
+  uBrakes: { value: number }
+  uBeams: { value: number }
 } => ({
   uMud: { value: 0 },
   uWet: { value: 0 },
@@ -644,4 +688,7 @@ export const coatUniforms = (): CoatUniforms & {
   uLayers: { value: 12 },
   uWeave: { value: 1 },
   uShine: { value: 1 },
+  uFade: { value: 1 },
+  uBrakes: { value: 0 },
+  uBeams: { value: 0 },
 })
