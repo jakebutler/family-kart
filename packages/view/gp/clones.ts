@@ -62,6 +62,8 @@ export type Spot = {
   size: T.Vector3
   hues: number[]
   phase: number
+  /** Rooms that see it: see `Plot.seenFrom`. */
+  rooms?: number
 }
 
 /** Numbers of one clone: place and phase, turn, size and fade, four colours. */
@@ -289,6 +291,8 @@ type Cell = {
   ball: T.Sphere
   /** How large its clones are on average. */
   tall: number
+  /** Rooms that see it: see `Plot.seenFrom`. */
+  rooms: number
 }
 
 type Shape = { start: number; count: number }
@@ -526,6 +530,7 @@ export class Clones {
     fogFar: number,
     pane: number,
     split: boolean,
+    room = 0,
   ) {
     const { first, ...far } = DETAIL[this.caps.quality]
     const zoom = split ? far.split : far.alone
@@ -538,6 +543,7 @@ export class Clones {
       for (const c of [...whole, ...fading]) if (c) c.count = 0
       for (const cell of cells) {
         const { ball, tall } = cell
+        if (room && !(cell.rooms & room)) continue
         const d = ball.center.distanceTo(at)
         const near = Math.max(0, d - ball.radius)
         if (near > fogFar || !frustum.intersectsSphere(ball)) continue
@@ -605,10 +611,10 @@ export class Clones {
 
 /** All clones of one model as numbers, those that stand together in a row. */
 function sorted(spots: readonly Spot[]) {
-  const homes = new Map<number, Spot[]>()
+  const homes = new Map<string, Spot[]>()
   for (const s of spots) {
-    const key =
-      (Math.floor(s.at.x / CELL) + 512) * 1024 + Math.floor(s.at.z / CELL) + 512
+    const cell = [s.at.x / CELL, s.at.z / CELL].map(Math.floor)
+    const key = [...cell, s.rooms ?? 0].join()
     const home = homes.get(key)
     if (home) home.push(s)
     else homes.set(key, [s])
@@ -637,7 +643,8 @@ function sorted(spots: readonly Spot[]) {
     }
     const ball = box.getBoundingSphere(new T.Sphere())
     ball.radius += wide
-    cells.push({ from, to: n, ball, tall: sum / home.length })
+    const { rooms = 0 } = home[0]
+    cells.push({ from, to: n, ball, tall: sum / home.length, rooms })
   }
   return { list, cells }
 }

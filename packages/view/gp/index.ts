@@ -182,6 +182,7 @@ export class GpWorld {
     this.scene.add(this.day.hemi, this.day.sun)
     this.deep = theme.water?.fog ?? WATER_FOG
     this.lamps = plot.lamps
+    plot.rooms = theme.rooms ?? []
     opts.dress?.(stage)
     // Christmas lights shine on the course too, so they come before the lamps.
     const trim = opts.holiday && (yield* plotFestive(stage, theme))
@@ -191,6 +192,7 @@ export class GpWorld {
     this.scenery = yield* patiently((run) => new Scenery(plot, phone, run))
     yield 'scenery'
     if (trim) {
+      trim.rooms = plot.rooms
       this.festive = yield* patiently((run) => new Scenery(trim, phone, run))
       this.scene.add(this.festive.mesh)
     }
@@ -556,12 +558,13 @@ export class GpWorld {
     // Haze hides nothing from the sky behind it, so hills stay to the horizon.
     const horizon = this.under || clear ? far : cam.far
     const reach = reachOf(this.caps, this.split)
-    this.scenery.view(cam, horizon, reach)
-    this.clones.view(cam, this.frustum, horizon, pane, this.split)
+    const room = this.scenery.roomAt(this.track.samples[i].s)
+    this.scenery.view(cam, horizon, reach, room)
+    this.clones.view(cam, this.frustum, horizon, pane, this.split, room)
     if (this.grass && !this.under)
       this.grass.view(cam, this.frustum, pane, this.share?.grass)
     else if (this.grass) this.grass.mesh.visible = false
-    this.festive?.view(cam, horizon, reach)
+    this.festive?.view(cam, horizon, reach, room)
     this.water.view(cam, far, this.under ? 1 : 0)
     this.hazards.view(cam, this.frustum, far, detail)
     this.pickups.view(cam, far)
@@ -578,10 +581,11 @@ export class GpWorld {
     const { x, y, z } = at.pos
     const far = Math.min(this.fog.far, 170)
     const plain = { near: 0, far: 30 }
-    this.scenery.view(eye, far, plain)
-    this.festive?.view(eye, far, plain)
+    const room = this.scenery.roomAt(at.s)
+    this.scenery.view(eye, far, plain, room)
+    this.festive?.view(eye, far, plain, room)
     this.aim(eye)
-    this.clones.view(eye, this.frustum, far, SPARE, true)
+    this.clones.view(eye, this.frustum, far, SPARE, true, room)
     this.water.view(eye, far, at.under ? 1 : 0)
     this.sky.mesh.visible = this.signs.visible = !at.under
     gl.render(this.scene, eye)

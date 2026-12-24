@@ -109,6 +109,14 @@ function besideRoad(track: GpTrack) {
   }
 }
 
+/** A stretch of road from which only some of the course can be seen. */
+export type Room = {
+  s0: number
+  s1: number
+  /** Stretches whose scenery is drawn while the lens is in here. */
+  sees: readonly (readonly [s0: number, s1: number])[]
+}
+
 /** Scenery in the making: one near and one far bag for every 40 m of course. */
 export class Plot {
   readonly near: Bag[]
@@ -120,6 +128,8 @@ export class Plot {
     tip: '#b4dc58',
     flowers: ['#ffffff', '#ffe25a', '#ff9ecb'],
   }
+  /** Up to 30 of them. Elsewhere all that is near enough is drawn. */
+  rooms: readonly Room[] = []
   private n: number
 
   constructor(
@@ -147,6 +157,19 @@ export class Plot {
   private index(s: number) {
     const lap = this.n * CHUNK
     return Math.floor((((s % lap) + lap) % lap) / CHUNK) % this.n
+  }
+
+  /** One bit for each room from which the stretch `i` can be seen. */
+  seenFrom(i: number) {
+    const lap = this.track.lapLength
+    const [a, b] = [i * CHUNK, (i + 1) * CHUNK]
+    let bits = 0
+    this.rooms.forEach(({ sees }, k) => {
+      for (const [s0, s1] of sees)
+        for (const turn of [-lap, 0, lap])
+          if (s0 + turn < b && s1 + turn > a) bits |= 1 << k
+    })
+    return bits
   }
 
   /** The bags of the stretch that holds station `s`: near, then far. */
@@ -257,6 +280,8 @@ type Chunk = {
   ball: T.Sphere
   /** Points along its road. */
   spine: T.Vector3[]
+  /** See `Plot.seenFrom`. */
+  rooms: number
 }
 
 /** Metres at which shapes change, for each quality. */
@@ -355,6 +380,8 @@ export class Scenery {
   private base!: T.BufferGeometry
   private shape!: T.BufferGeometry
   private stretches!: Stretches
+  private rooms: readonly Room[] = []
+  private lap = 1
   private suns = new WeakMap<T.Mesh, Stretches>()
 
   constructor(plot: Plot, phone: boolean, run: Run = rush) {
@@ -387,7 +414,12 @@ export class Scenery {
     })
     const geo = yield* geometrySteps(bags, true)
     this.base = geo
-    this.stamps = near.flatMap((b) => b.stamps)
+    this.rooms = plot.rooms
+    this.lap = plot.track.lapLength
+    near.forEach((b, i) => {
+      const rooms = plot.seenFrom(i)
+      for (const spot of b.stamps) this.stamps.push({ ...spot, rooms })
+    })
     plot.empty()
     yield 'merge'
     yield* calmed(geo)
@@ -416,6 +448,7 @@ export class Scenery {
         box: all,
         ball: all.getBoundingSphere(new T.Sphere()),
         spine,
+        rooms: plot.seenFrom(i),
       })
       yield 'tiles'
     }
@@ -492,8 +525,18 @@ export class Scenery {
     return this.shape
   }
 
-  /** Chooses what this camera draws. Call it just before rendering. */
-  view(cam: T.PerspectiveCamera, fogFar: number, reach: Reach) {
+  /** The bit of the room at station `s`, or 0 out in the open. */
+  roomAt(s: number) {
+    const at = ((s % this.lap) + this.lap) % this.lap
+    const k = this.rooms.findIndex(({ s0, s1 }) => at >= s0 && at < s1)
+    return k < 0 ? 0 : 1 << k
+  }
+
+  /**
+   * Chooses what this camera draws. Call it just before rendering. `room` comes
+   * from `roomAt`.
+   */
+  view(cam: T.PerspectiveCamera, fogFar: number, reach: Reach, room = 0) {
     frustum.setFromProjectionMatrix(
       matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
     )
@@ -501,6 +544,7 @@ export class Scenery {
     const at = cam.position
     const seen: { from: number; to: number; d: number }[] = []
     for (const c of this.chunks) {
+      if (room && !(c.rooms & room)) continue
       if (c.box.distanceToPoint(at) > fogFar) continue
       if (!frustum.intersectsSphere(c.ball) || !frustum.intersectsBox(c.box))
         continue

@@ -44,10 +44,10 @@ type Leaves = {
 }
 
 /** Share of the twigs at each level, and leaves that each of them loses. */
-const SHARE = [1, 0.4, 0.13, 0.035]
-const LESS = [0, 2, 3, 3]
+const SHARE = [1, 0.52, 0.24, 0.07]
+const LESS = [0, 2, 2, 3]
 /** How much longer the leaves are that are left. */
-const GROW = [1, 1.45, 2, 2.6]
+const GROW = [1, 1.4, 1.75, 2.5]
 
 const n0 = new T.Vector3()
 const d0 = new T.Vector3()
@@ -130,8 +130,8 @@ function core(
   top: number,
 ) {
   const far = level > 2
-  const sides = [13, 9, 7, 6][level]
-  const rows = [8, 6, 5, 4][level]
+  const sides = [13, 10, 9, 9][level]
+  const rows = [8, 7, 6, 6][level]
   const shrink = far ? 1.02 : level > 1 ? 0.95 : level ? 0.88 : 0.84
   for (const [i, blob] of blobs.entries()) {
     const [x, y, z, rx, ry, rz] = blob
@@ -148,7 +148,8 @@ function core(
           Math.sin(a),
           Math.cos(a) * Math.sin(c),
         )
-        const bump = shrink * (0.9 + 0.2 * hash(seed + i * 37 + j * 11 + k * 3))
+        const own = hash(seed + i * 37 + j * 11 + k * 3)
+        const bump = shrink * (level ? 0.84 + 0.26 * own : 0.9 + 0.2 * own)
         const px = x + n0.x * rx * bump
         const py = y + n0.y * ry * bump
         const pz = z + n0.z * rz * bump
@@ -157,7 +158,7 @@ function core(
         )
         const lit = clamp(0.5 + 0.5 * n0.y, 0, 1)
         const h = (py - low) / (top - low)
-        b.slot = slot + (far ? 0.12 + 0.62 * lit * h : 0.1 * lit)
+        b.slot = slot + [0.1, 0.2, 0.34, 0.68][level] * lit * (level ? h : 1)
         b.sway = sway * 0.7
         t0.set(px, py, pz).sub(middle).normalize()
         ring[j].push(
@@ -170,9 +171,10 @@ function core(
             n0.z / rz + t0.z * 0.4,
             0,
             WHITE,
-            far
-              ? 0.62 + 0.42 * lit * (0.6 + 0.4 * h)
-              : light * (0.62 + 0.5 * lit * (0.4 + 0.6 * h)),
+            (level ? 0.62 + 0.6 * own : 1) *
+              (far
+                ? 0.66 + 0.42 * lit * (0.6 + 0.4 * h)
+                : light * (0.62 + 0.5 * lit * (0.4 + 0.6 * h))),
           ),
         )
       }
@@ -222,16 +224,18 @@ function crown(
     top = Math.max(top, y + ry)
   }
   middle.multiplyScalar(1 / weight)
-  b.kind = KIND.foliage
+  // The dark has the blades of a lawn, and no shine.
+  b.kind = KIND.leaf
   const cloak = b.phase
   if (o.core !== 0 || level > 2)
     core(b, level, blobs, o, seed, slot, middle, low, top)
+  b.kind = KIND.foliage
   // Twigs, the same ones at every level, only fewer.
   const fan = Math.max(2, o.fan - LESS[level])
   const grow = GROW[level]
   const long = o.long * grow
   // Long ones start deeper, so that the crown keeps its size.
-  const sink = -o.long * (0.12 + 0.3 * (grow - 1))
+  const sink = -o.long * (0.3 + 0.3 * (grow - 1))
   const across = new T.Vector3()
   const along = new T.Vector3()
   const away = new T.Vector3()
@@ -268,8 +272,10 @@ function crown(
       b.sway = sway
       const spin = hash(v * 3.1) * 6.28
       for (let k = 0; k < fan; k++) {
-        const e = spin + (k / fan) * Math.PI * 2
-        const lift = out * (o.bloom ? 0.4 : 0.55 + 0.9 * hash(v + k * 5.3))
+        // They follow each other up the twig, and the last ones stand up.
+        const up = k / fan
+        const e = spin + k * 2.4 + 0.5 * hash(v + k * 1.9)
+        const lift = out * (o.bloom ? 0.4 : 0.25 + 1.5 * up)
         d0.copy(across)
           .multiplyScalar(Math.cos(e))
           .addScaledVector(along, Math.sin(e))
@@ -281,11 +287,13 @@ function crown(
         b.slot = slot + clamp(0.06 + sun, 0, 0.98)
         leaf(
           b,
-          u0.set(px, py, pz).addScaledVector(away, sink),
+          u0
+            .set(px, py, pz)
+            .addScaledVector(away, sink + (o.bloom ? 0 : 0.5 * up * o.long)),
           d0,
           away,
           soft,
-          long * (0.8 + 0.4 * own),
+          long * (0.72 + 0.46 * own),
           o.wide,
           bright * (0.92 + 0.16 * own),
           o.bloom ? 0.2 : 0.45,
@@ -308,11 +316,17 @@ function trunk(
   path: readonly Place[],
   r: number,
   tip: number,
-  slot = 3,
+  kind: number = KIND.bark,
 ) {
-  if (level > 2) return
-  b.kind = KIND.bark
-  b.slot = slot
+  b.kind = kind
+  b.slot = 3
+  if (level > 2) {
+    const [p, q] = [path[0], path[path.length - 1]]
+    b.tube(WHITE, ...p, r * 1.2, ...q, Math.max(tip, r * 0.5), 4, false)
+    b.slot = 0
+    b.kind = KIND.plain
+    return
+  }
   const flare = path[0][1] < 0 ? 0.5 : 0
   pipe(
     b,
@@ -358,8 +372,8 @@ function fruit(
 ) {
   const some = Math.ceil(many * [1, 1, 0.55, 0.3][level])
   const fat = r * [1, 1.1, 1.45, 2][level]
-  const sides = [9, 6, 5, 4][level]
-  const rows = [6, 4, 3, 2][level]
+  const sides = [10, 7, 6, 5][level]
+  const rows = [7, 5, 4, 3][level]
   b.sway = 0.06
   b.slot = 4
   b.kind = level ? KIND.plain : KIND.peel
@@ -407,7 +421,7 @@ function stars(
     face.set(x, y - blobs[0][1], z).normalize()
     across.crossVectors(UP, face).normalize()
     along.crossVectors(face, across)
-    p0.set(x, y, z).addScaledVector(face, r * 0.5)
+    p0.set(x, y, z).addScaledVector(face, r * 1.3)
     for (let k = 0; k < petals; k++) {
       const a = (k / petals) * Math.PI * 2
       d0.copy(across)
@@ -493,7 +507,7 @@ const citrus = (bloom: boolean) =>
         3,
       )
       fruit(b, level, DOME, 26, 0.17, 7)
-      if (bloom) stars(b, level, DOME, 34, 0.15)
+      if (bloom) stars(b, level, DOME, 60, 0.2)
     },
   )
 
@@ -665,9 +679,10 @@ const cherry = tree(
         [0.1, -0.6, 0],
         [-0.12, 1, 0.1],
         [0.15, 2.4, 0],
+        [0.15, level > 1 ? 4.4 : 2.5, 0],
       ],
       0.36,
-      0.24,
+      0.22,
     )
     if (level < 2)
       for (const [x, y, z] of blobs)
@@ -730,6 +745,7 @@ const birch = tree(
         ],
         0.16,
         0.05,
+        KIND.plain,
       )
       // Dark scars on white bark.
       b.slot = 4
@@ -769,10 +785,10 @@ const birch = tree(
       level,
       blobs,
       {
-        long: 0.34,
+        long: 0.36,
         wide: 0.66,
-        fan: 5,
-        dense: 4.2,
+        fan: 6,
+        dense: 7,
         droop: 0.5,
         sway: 0.15,
         core: 0.66,
