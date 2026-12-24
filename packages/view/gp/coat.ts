@@ -510,7 +510,10 @@ void main() {
     float turn = clamp(dot(sleek, view), 0.0, 1.0);
     base *= mix(0.62, 1.08, smoothstep(0.0, 0.8, turn));
   } else if (vKind == ${MAT.metal}) {
-    metal = 1.0; rough = mix(0.55, 0.07, gloss);
+    // Gold is half enamel: a flat coin that only mirrors is as dark as the
+    // woods behind the lens.
+    float gilt = smoothstep(0.45, 0.8, 1.0 - min(base.r, min(base.g, base.b)) / max(max(base.r, max(base.g, base.b)), 0.01));
+    metal = 1.0 - 0.45 * gilt; own = 0.14 * gilt; rough = mix(0.55, 0.07, gloss);
 #ifdef RICH
     float brush = texture(uGrain, vec3(vMap.x * 0.3, vMap.y * 9.0, 0.4)).r - 0.5;
     rough = clamp(rough + brush * 0.24 * (1.0 - gloss), 0.05, 1.0);

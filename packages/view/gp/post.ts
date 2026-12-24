@@ -223,11 +223,13 @@ void main() {
     last = t;
     vec3 p = from + ray * t;
     vec3 q = (uSunMat * vec4(p, 1.0)).xyz;
-    float open = 1.0;
+    float open = 1.0, known = inside(q);
     if (uMid > 0.0) {
       vec3 m = (uMidMat * vec4(p, 1.0)).xyz;
-      if (inside(m) > 0.5) open = texture(uMidMap, m);
-      else if (inside(q) > 0.5) open = texture(uSunMap, q);
+      if (inside(m) > 0.5) {
+        open = texture(uMidMap, m);
+        known = 1.0;
+      } else if (inside(q) > 0.5) open = texture(uSunMap, q);
     } else if (inside(q) > 0.5) open = texture(uSunMap, q);
     float thick = exp(-max(0.0, p.y - from.y + 2.0) * uAir.z);
     if (uUnder > 0.5) {
@@ -238,9 +240,10 @@ void main() {
       open *= 0.12 + 2.6 * smoothstep(0.35, 1.5, net) * smoothstep(-26.0, 0.0, p.y);
       thick = p.y < 0.0 ? 1.0 : 0.0;
     } else if (uOpenOn > 0.5) {
-      // There is more dust in the air under a roof.
+      // There is more dust in the air under a roof. Beyond the maps nobody
+      // knows where the sun comes in, and there it must not glow.
       float roof = texture2D(uOpen, (p.xz - uOpenBox.xy) * uOpenBox.zw).g - p.y;
-      thick *= 1.0 + 5.0 * smoothstep(1.0, 3.5, roof);
+      thick *= 1.0 + (5.0 * known * uCast - 0.8 * (1.0 - known * uCast)) * smoothstep(1.0, 3.5, roof);
     }
     open = mix(1.0, open, uCast);
     sum += uSunHue * open * phase * thick * uAir.x * dt * exp(-t * 0.018);
