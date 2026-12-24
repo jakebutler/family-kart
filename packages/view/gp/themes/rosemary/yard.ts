@@ -8,7 +8,7 @@ import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { car, stringLights, umbrella } from '../../town'
 import { FLOW, type Sheet } from '../../water'
-import { face, halo, patch, prop, runner, trinket } from './draw'
+import { chalk, face, halo, patch, prop, runner, trinket } from './draw'
 import { R } from './layout'
 import { crooked, glazing } from './models'
 import {
@@ -23,6 +23,7 @@ import {
   TERRACOTTA,
 } from './palette'
 import { gift, words } from './room'
+import { penguin, snowman } from './inflated'
 import { flamingo, KIN, rosemary, villa } from './row'
 
 const { sin, cos, PI, abs, min, max } = Math
@@ -463,37 +464,52 @@ function wing(b: Bag, far: boolean, side: number) {
   const g = [v(-w / 2, yE, 0), v(w / 2, yE, 0), v(0, yE + top - 0.6, 0)]
   b.tri(g[0], g[1], g[2])
   b.kind = KIND.roof
-  const rows = far ? 2 : 9
+  // Barrel tiles in rows, each row lying on the one below it.
+  const rows = far ? 2 : 11
+  const cols = far ? 1 : 46
+  const bend = far ? [0, 0] : [0, 0.17, 0.23, 0.17, 0]
+  const [z0, z1] = [1.2, -31]
+  const dz = (z1 - z0) / cols
   for (const s of [-1, 1])
     for (let r = 0; r < rows; r++) {
-      const [u0, u1] = [r / rows, (r + 1) / rows]
-      const line = (u: number, z: number, up = 0) =>
+      const line = (u: number, z: number, up: number) =>
         [
-          s * (w / 2 + 1.3) * (1 - u),
+          s * (w / 2 + 1.3) * (1 - u) + s * up * 0.5,
           yE - 1.1 + (top + 0.9) * u + up,
           z,
         ] as const
-      const c = pick(['#c4552f', '#cf6238', '#b84c2a'], r * 1.7 + side)
-      const lo = 0.24
-      const [z0, z1] = [1.2, -31]
-      if (s < 0)
-        face(
-          b,
-          c,
-          line(u0, z0, lo),
-          line(u0, z1, lo),
-          line(u1, z0),
-          line(u1, z1),
+      const [u0, u1] = [r / rows, (r + 1) / rows]
+      for (let k = 0; k < cols; k++) {
+        const c = pick(
+          ['#c4552f', '#cf6238', '#b84c2a', '#d4704a', '#a8452a', '#c95f3c'],
+          Math.floor(hash(r * 31 + k * 7 + side) * 60),
         )
-      else
-        face(
-          b,
-          c,
-          line(u0, z1, lo),
-          line(u0, z0, lo),
-          line(u1, z1),
-          line(u1, z0),
-        )
+        for (let j = 0; j + 1 < bend.length; j++) {
+          const at = (i: number) => z0 + dz * (k + i / (bend.length - 1))
+          const [za, zb] = s > 0 ? [at(j), at(j + 1)] : [at(j + 1), at(j)]
+          const [la, lb] =
+            s > 0 ? [bend[j], bend[j + 1]] : [bend[j + 1], bend[j]]
+          const lo = 0.2
+          face(
+            b,
+            c,
+            line(u0, za, lo + la),
+            line(u0, zb, lo + lb),
+            line(u1 + 0.004, za, la),
+            line(u1 + 0.004, zb, lb),
+          )
+          // The end of the tile, which casts a dark line.
+          face(
+            b,
+            '#7d3320',
+            line(u0, za, -0.06),
+            line(u0, zb, -0.06),
+            line(u0, za, lo + la),
+            line(u0, zb, lo + lb),
+            0.7,
+          )
+        }
+      }
     }
   b.kind = KIND.gloss
   // Barge boards with a row of lamps.
@@ -1028,6 +1044,21 @@ function shaft(stage: Stage) {
           ring(q, k),
           dark * 0.9,
         )
+      // A collar of brick behind the arch, or one looks past it into the sky.
+      if (s === S0)
+        for (let k = 0; k < n; k++) {
+          const wide = (j: number) => {
+            const [x, y, z] = ring(p, j)
+            const mid = p.y + roofAt(p.s) - 5.4
+            return [
+              p.x + (x - p.x) * 1.3,
+              mid + (y - mid) * 1.6,
+              z - 0.02,
+            ] as const
+          }
+          face(b, mortar, ring(p, k), ring(p, k + 1), wide(k), wide(k + 1), 0.8)
+          face(b, mortar, ring(p, k + 1), ring(p, k), wide(k + 1), wide(k), 0.8)
+        }
       for (const x of [-1, 1]) {
         const [a0, a1] = [
           [p.x + x * half, p.y - 1.5, p.z],
@@ -1135,6 +1166,14 @@ function shaft(stage: Stage) {
       }
     b.glow = 0
   })
+  // Its light climbs the walls to meet whoever comes.
+  for (const [s, up, r, k] of [
+    [1396, 1.5, 20, 2.2],
+    [1384, 2, 16, 1.2],
+  ]) {
+    const p = stage.onRoad(s)
+    stage.lamps.add(p.x, p.y + up, p.z, '#ff8a34', r, k)
+  }
   // Bells across the shaft: who drives through them rings Christmas in.
   for (const [s, up] of [
     [1380, 7.6],
@@ -1305,29 +1344,6 @@ function lid(stage: Stage) {
   }
 }
 
-/** Draws on the road: +x to the right of whoever comes, +y the way they go. */
-function chalk(
-  stage: Stage,
-  s: number,
-  lat: number,
-  draw: (b: Bag) => void,
-  turn = 0,
-) {
-  const [b] = stage.plot.at(s)
-  const o = { x: 0, y: 0, z: 0 }
-  const [c, d] = [cos(turn), sin(turn)]
-  b.home()
-  b.kind = KIND.plain
-  const from = b.pos.length
-  draw(b)
-  b.rework(from, (v) => {
-    const [x, y] = [v.x * c - v.y * d, v.x * d + v.y * c]
-    put(sampleAt(stage.track, s + y), lat + x, 0.03 + v.z * 0.06, o)
-    v.set(o.x, o.y, o.z)
-  })
-  b.kind = KIND.plain
-}
-
 /** The drive: slabs of concrete, and an afternoon with a bucket of chalk. */
 function drive(stage: Stage) {
   const [A, Z] = [1264, 1330]
@@ -1467,132 +1483,6 @@ function drive(stage: Stage) {
         0.15,
       ),
     )
-}
-
-/** Something full of air, tied down with string. Its front is +z. */
-function snowman(b: Bag, far: boolean) {
-  const n = far ? 12 : 34
-  b.kind = KIND.rubber
-  b.sway = 0.05
-  ball(b, '#fbfdff', 0, 1.7, 0, 2, 1.8, n, n >> 1)
-  ball(b, '#f4f8fd', 0, 4.4, 0, 1.55, 1.45, n, n >> 1)
-  ball(b, '#fbfdff', 0, 6.7, 0, 1.2, 1.15, n, n >> 1)
-  // A scarf, with ends that flap.
-  lathe(
-    b,
-    RED,
-    0,
-    5.35,
-    0,
-    [
-      [0.9, 0],
-      [1.32, 0.16],
-      [1.34, 0.42],
-      [0.95, 0.6],
-    ],
-    n,
-  )
-  b.box(RED, 0.8, 4.6, 1.3, 0.6, 1.7, 0.22, { z: 0.16, x: -0.14 })
-  b.tube('#ff8a2e', 0, 6.7, 1.05, 0.26, 0.1, 6.6, 2.4, 0.02, far ? 6 : 16)
-  b.kind = KIND.gloss
-  for (const s of [-1, 1]) ball(b, INK, s * 0.42, 7.05, 0.98, 0.16, 0.19, 12, 8)
-  for (let k = 0; k < 6; k++) {
-    const a = -0.9 + (k / 5) * 1.8
-    ball(b, INK, sin(a) * 0.6, 6.42 - cos(a) * 0.18, 1.08, 0.08, 0.08, 8, 5)
-  }
-  for (const y of [3.7, 4.5]) ball(b, INK, 0, y, 1.5, 0.17, 0.17, 10, 6)
-  b.kind = KIND.rubber
-  for (const s of [-1, 1]) {
-    b.tube(
-      '#eaf1fa',
-      s * 1.3,
-      4.8,
-      0,
-      0.42,
-      s * 2.7,
-      5.9 + s * 0.4,
-      0.3,
-      0.34,
-      far ? 7 : 16,
-    )
-    ball(b, '#3aa35c', s * 2.8, 6 + s * 0.4, 0.32, 0.5, 0.5, far ? 7 : 16, 9)
-  }
-  // The hat, which leaks.
-  b.tube(INK, 0, 7.55, 0, 1.6, 0.04, 7.7, 0, 1.6, n)
-  b.tube(INK, 0.04, 7.7, 0, 1.02, 0.3, 9.1, -0.1, 1.12, n)
-  b.tube(RED, 0.05, 7.72, 0, 1.06, 0.1, 8.05, 0, 1.07, n, false)
-  b.sway = 0
-  b.kind = KIND.plain
-  if (far) return
-  for (const [x, z] of [
-    [-3.4, 1.6],
-    [3.4, 1.6],
-    [0, -3.6],
-  ])
-    b.tube('#dfe5ea', x, 0, z, 0.03, x * 0.4, 4.4, z * 0.4, 0.03, 4)
-}
-
-function penguin(b: Bag, far: boolean, scarf: string) {
-  const n = far ? 12 : 32
-  b.kind = KIND.rubber
-  b.sway = 0.05
-  ball(b, '#26304a', 0, 2.1, 0, 1.55, 2, n, n >> 1)
-  ball(b, '#ffffff', 0, 1.95, 0.42, 1.24, 1.68, n, n >> 1)
-  ball(b, '#26304a', 0, 4.4, 0, 1.12, 1.05, n, n >> 1)
-  for (const s of [-1, 1]) {
-    ball(b, '#ffffff', s * 0.38, 4.35, 0.6, 0.52, 0.6, n, n >> 1)
-    ball(b, '#ff9a2e', s * 0.7, 0.2, 0.9, 0.62, 0.24, far ? 7 : 18, 8)
-    b.tube(
-      '#26304a',
-      s * 1.3,
-      3,
-      0,
-      0.42,
-      s * 2.2,
-      1.7,
-      0.2,
-      0.14,
-      far ? 6 : 14,
-    )
-  }
-  b.tube('#ff9a2e', 0, 4.2, 0.9, 0.3, 0, 4.08, 1.75, 0.04, far ? 6 : 14)
-  b.kind = KIND.gloss
-  for (const s of [-1, 1]) ball(b, INK, s * 0.36, 4.55, 1.1, 0.14, 0.17, 12, 8)
-  b.kind = KIND.rubber
-  lathe(
-    b,
-    scarf,
-    0,
-    3.35,
-    0,
-    [
-      [0.8, 0],
-      [1.24, 0.14],
-      [1.24, 0.38],
-      [0.86, 0.5],
-    ],
-    n,
-  )
-  // A hat for the season.
-  b.tube(RED, 0, 5.1, 0, 0.95, 0.35, 6.1, -0.1, 0.42, n)
-  b.tube(RED, 0.35, 6.1, -0.1, 0.42, 1, 6.2, -0.1, 0.12, n)
-  lathe(
-    b,
-    '#ffffff',
-    0,
-    4.95,
-    0,
-    [
-      [0.8, 0],
-      [1.12, 0.12],
-      [1.12, 0.34],
-      [0.8, 0.44],
-    ],
-    n,
-  )
-  ball(b, '#ffffff', 1.12, 6.15, -0.1, 0.27, 0.27, 12, 8)
-  b.sway = 0
-  b.kind = KIND.plain
 }
 
 /** The neighbours across the drive. One of them has given up. */

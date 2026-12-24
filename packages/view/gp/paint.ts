@@ -786,7 +786,14 @@ ${CLONE_FADE}
   }
 #endif
   c = max(c, 0.0) * (1.0 - uRain * 0.14);
-  if (vFx.w > 0.5) glowing += c * (vFx.w - 0.5) * (${IS('room')} ? 3.2 : 2.0 + 4.0 * uNight);
+  if (vFx.w > 0.5) {
+    // Pale things that glow are paper: bright in the middle, where the lamp
+    // is, and warm and dim toward the rim. Coloured ones are neon.
+    float pale = max(smoothstep(0.3, 0.8, min(c.r, min(c.g, c.b))), 0.7 * smoothstep(0.35, 0.75, dot(c, vec3(0.2126, 0.7152, 0.0722))));
+    float mid = clamp(dot(facing, view), 0.0, 1.0);
+    vec3 paper = mix(vec3(0.5, 0.3, 0.16), vec3(0.62, 0.55, 0.44), mid * mid);
+    glowing += c * (vFx.w - 0.5) * (${IS('room')} ? 3.2 : 2.0 + 3.0 * uNight) * mix(vec3(1.0), paper, pale);
+  }
 
   // Under water the bed is tinted, and nets of light slide over it.
   bool sunk = vFx.w > 0.0 && vFx.w <= 0.5 && vPlace.y < 0.0;
