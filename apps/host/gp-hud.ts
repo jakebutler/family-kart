@@ -33,6 +33,8 @@ const FRIENDS: Record<string, string> = {
 
 let bannerUntil = 0
 let bannerText = ''
+let bannerFrom = 0
+let bannerLow = false
 let coachUntil = 0
 let coachText = ''
 /** Whose pane the coach talks in, or -1 for the whole room. */
@@ -180,12 +182,19 @@ export function gpHudReset() {
   coinDelta.clear()
   notes.clear()
   latest.clear()
-  coachUntil = 0
+  coachUntil = bannerUntil = 0
 }
 
-export function gpBanner(text: string, ms = 1400) {
+/** Big words for everybody. `low` leaves the sky to what bursts there. */
+export function gpBanner(
+  text: string,
+  ms = 1400,
+  { low = false, wait = 0 } = {},
+) {
   bannerText = text
-  bannerUntil = performance.now() + ms
+  bannerLow = low
+  bannerFrom = performance.now() + wait
+  bannerUntil = bannerFrom + ms
 }
 
 export function gpCoach(text: string, ms = 4200, seat = -1) {
@@ -202,7 +211,9 @@ function showBanner() {
     banner.id = 'gpBanner'
     el('game').append(banner)
   }
-  const live = performance.now() < bannerUntil
+  const now = performance.now()
+  const live = now >= bannerFrom && now < bannerUntil
+  banner.classList.toggle('low', bannerLow)
   banner.hidden = !live
   if (live) banner.textContent = bannerText
 }
@@ -627,6 +638,7 @@ body[data-phase='countdown'] #views .gp-pane .place:not(.bt-lives,.trial-rival){
 #gpRoute i{position:absolute;top:50%;width:calc(3.5*var(--s));height:calc(3.5*var(--s));translate:-50% -50%;border-radius:50%;background:var(--c);box-shadow:0 0 0 calc(.28*var(--s)) var(--cream),0 calc(.3*var(--s)) calc(.6*var(--s)) rgba(20,4,20,.6);transition:left .3s linear}
 #gpRoute i svg{display:block;width:100%;height:100%;border-radius:50%}
 #gpBanner{position:absolute;left:50%;top:15%;transform:translateX(-50%) rotate(-2deg);z-index:4;font:900 calc(9*var(--s))/1 var(--type);white-space:nowrap;color:var(--gold);-webkit-text-stroke:.16em var(--cranberry-deep);paint-order:stroke fill;filter:drop-shadow(0 .06em 0 #4b0716);pointer-events:none;animation:gp-banner .42s var(--spring)}
+#gpBanner.low{top:auto;bottom:13%}
 #gpBanner[hidden]{display:none}
 @keyframes gp-banner{from{transform:translateX(-50%) rotate(-14deg) scale(.2);opacity:0}}
 #gpCoach{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);z-index:5;max-width:min(42em,86vw);padding:.6em 1.2em .45em;background:var(--cream);border-radius:.9em .7em 1em .65em;box-shadow:0 .2em 0 rgba(43,12,34,.55),0 .7em 1.2em rgba(20,4,20,.4);font:900 clamp(16px,2.7vh,34px)/1.2 var(--type);color:var(--ink);text-align:center;pointer-events:none}
