@@ -398,7 +398,11 @@ export class GpWorld {
   }
 
   /** Karts at full detail near the lens; rivals in the way step aside. */
-  protected showKarts(self: GpKart, cam: T.PerspectiveCamera, chasing: boolean) {
+  protected showKarts(
+    self: GpKart,
+    cam: T.PerspectiveCamera,
+    chasing: boolean,
+  ) {
     const gp = this.race!.gp!
     const { x: cx, y: cy, z: cz } = cam.position
     const grid =
