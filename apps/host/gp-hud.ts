@@ -85,6 +85,8 @@ export function gpNotes(race: Race) {
     else if (e.kind === 'pop') say(e.seat, 'good', 'Blocked!', 'bubble')
     else if (e.kind === 'ring' && e.a > 1)
       say(e.seat, 'good', e.a + ' rings in a row!')
+    else if (e.kind === 'leap' && gpKart(race, e.seat)?.carry)
+      say(e.seat, 'good', 'The salmon drives!', 'salmon')
     else if (e.kind === 'goal') say(e.seat, 'good', 'GOAL!')
     else if (e.kind === 'save') say(e.seat, 'bad', 'Saved! So close!')
     else if (

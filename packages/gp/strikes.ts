@@ -13,6 +13,7 @@ import {
   speedXZ,
   spare,
   spared,
+  wedged,
   spinTicksFor,
   startShock,
   startSpin,
@@ -283,6 +284,7 @@ export function strike(
     stunt(gp, k, kind, p.id, tick)
     return
   }
+  if (wedged(k, p.id)) return
   const rolls = ball || Math.abs(p.vAlong) > 0.5
   let way = 0
   if (p.fx === 'bump' || p.fx === 'spin') {

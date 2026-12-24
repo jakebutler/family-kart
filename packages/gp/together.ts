@@ -10,9 +10,9 @@ import type { GpClass, GpHit, GpItemId, GpKart, GpState } from './types'
  * keeps to the road, and nothing of it blows on the Expert level.
  */
 export const FAIR = {
-  /** So many metres behind the next kart, a salmon carries its rider. */
-  far: 60,
-  /** So close behind it, or after so many seconds, it sets them down. */
+  /** So many metres behind the leader, a salmon carries its rider. */
+  far: 80,
+  /** So close behind the leader, or after so many seconds, it sets them down. */
   near: 9,
   most: 9,
   /** Its last flick of the tail is often enough to get past: so many ticks. */
@@ -94,11 +94,21 @@ export function blowTailwind(race: Race, gp: GpState) {
   }
 }
 
+/**
+ * Metres to the leader. Two children far behind keep each other company, but
+ * the salmon is there to bring them back to those in front.
+ */
+const gapToFront = (race: Race, me: Kart) =>
+  race.karts.reduce(
+    (far, o) => (o.retired ? far : Math.max(far, o.s - me.s)),
+    0,
+  )
+
 /** Has this player lost the others? Computer drivers never have. */
 export function isFar(race: Race, seat: number) {
   if (!SALMON[race.gp!.klass] || isCpu(race, seat)) return false
   const me = race.karts.find((o) => o.seat === seat)
-  return !!me && gapAhead(race, me) > FAIR.far
+  return !!me && gapToFront(race, me) > FAIR.far
 }
 
 export function startCarry(k: GpKart) {
@@ -115,7 +125,7 @@ export function carry(race: Race, inputs: ReadonlyMap<number, Input>) {
   for (const k of gp.karts) {
     if (!k.carry) continue
     const legacy = race.karts.find((o) => o.seat === k.seat) as Kart
-    const there = gapAhead(race, legacy) < FAIR.near || legacy.finish !== null
+    const there = gapToFront(race, legacy) < FAIR.near || legacy.finish !== null
     if (--k.carry <= 0 || there || k.mode === 'rescue') {
       k.carry = undefined
       k.invulnTicks = Math.max(k.invulnTicks, 60)
