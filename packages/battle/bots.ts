@@ -16,16 +16,64 @@ import {
   type Nav,
 } from './nav'
 import { arenaOf } from './session'
-import { sight, spaceOf, type Space } from './space'
+import { rimGap, sight, spaceOf, type Space } from './space'
 import type { BattleState } from './types'
 
 export type BattleSkill = 'easy' | 'normal' | 'hard'
 
 /** How good they are. Nobody cheats: all differ only in these. */
 const SKILL = {
-  easy: { pace: 0.8, think: 34, wait: 130, aim: 0.24, spare: 13, eager: 0.45 },
-  normal: { pace: 0.93, think: 24, wait: 60, aim: 0.13, spare: 6, eager: 0.8 },
-  hard: { pace: 1, think: 16, wait: 20, aim: 0.06, spare: 0, eager: 1.1 },
+  easy: {
+    pace: 0.78,
+    think: 36,
+    wait: 170,
+    aim: 0.3,
+    spare: 13,
+    eager: 0.4,
+    /** How often it sees a shell or a ram coming, and from how far. */
+    dodge: 0,
+    see: 0,
+    /** How often it keeps a shell behind the kart as a shield. */
+    shield: 0,
+    /** What it costs to pass close to others with empty hands. */
+    shy: 0,
+    /** What it costs to come where the one that it hunts would see it. */
+    sneak: 0,
+    /** How often it uses an item with nobody there to hit. */
+    waste: 0.6,
+    /** How often it lets a person get away. */
+    kind: 0.55,
+  },
+  normal: {
+    pace: 0.93,
+    think: 24,
+    wait: 60,
+    aim: 0.13,
+    spare: 6,
+    eager: 0.8,
+    dodge: 0.45,
+    see: 9,
+    shield: 0.4,
+    shy: 1,
+    sneak: 1.5,
+    waste: 0.15,
+    kind: 0.15,
+  },
+  hard: {
+    pace: 1,
+    think: 14,
+    wait: 16,
+    aim: 0.05,
+    spare: 0,
+    eager: 1.1,
+    dodge: 0.9,
+    see: 14,
+    shield: 1,
+    shy: 2.5,
+    sneak: 2.5,
+    waste: 0,
+    kind: 0,
+  },
 }
 
 /** Metres a second for each metre of the circle that a kart drives round. */
@@ -94,6 +142,7 @@ function dangers(
   me: GpKart,
   nav: Nav,
   out: Float32Array,
+  shy: number,
 ) {
   const st = race.battle!
   const gp = race.gp!
@@ -116,6 +165,17 @@ function dangers(
   for (const o of gp.karts)
     if (o !== me && o.starTicks > 30 && standing(race, o.seat))
       mark(o.x, o.z, st.drivers[o.seat].room, 9, 12)
+  // With empty hands it gives the others a wide berth.
+  if (shy && !me.item && me.starTicks <= 0)
+    for (const o of gp.karts)
+      if (o !== me && standing(race, o.seat))
+        mark(
+          o.x + o.vx * 0.5,
+          o.z + o.vz * 0.5,
+          st.drivers[o.seat].room,
+          8.5,
+          shy,
+        )
   const { cat } = st
   if (cat.swat >= 0 && cat.t < PAW_WARN + PAW_HIT) {
     const w = s.def.swats[cat.swat]
@@ -152,10 +212,24 @@ function plan(
   const gp = race.gp!
   const me = st.drivers[k.seat]
   const tick = race.tick
-  const { spare, eager } = SKILL[skill]
+  const { spare, eager, shy, kind, sneak } = SKILL[skill]
   const rnd = (n: number) => gpSample(race.seed, k.seat, tick * 13 + n)
   const start = near(nav, k.x, k.y, k.z, me.room, st.pattern)
-  dangers(s, race, k, nav, b.extra)
+  dangers(s, race, k, nav, b.extra, shy)
+  // Hunts round the corners rather than down the open, to turn up all at once.
+  const prey = gp.karts.find((o) => o.seat === b.foe)
+  if (sneak && k.item && prey && standing(race, prey.seat)) {
+    const { room } = st.drivers[prey.seat]
+    const y = prey.y + 0.9
+    for (let i = 0; i < nav.n; i++) {
+      if (nav.room[i] !== room) continue
+      const [x, z] = [nav.x[i], nav.z[i]]
+      const far = Math.hypot(x - prey.x, z - prey.z)
+      if (far < 8 || far > 24) continue
+      if (sight(s, room, prey.x, y, prey.z, x, nav.y[i] + 0.9, z, 0, true) >= 1)
+        b.extra[i] += sneak
+    }
+  }
   // To turn round costs time and speed: rather go on and round a corner.
   const [hx, hz] = [fwdX(k.yaw), fwdZ(k.yaw)]
   for (let i = 0; i < nav.n; i++) {
@@ -196,6 +270,12 @@ function plan(
           if (Math.hypot(o.x - p.x, o.z - p.z) < 5) taken = 12
       offer(n, 52 - dist[n] - taken)
     })
+  // Everybody is after the spare balloon.
+  if (st.spare.at >= 0) {
+    const p = s.def.boxes[st.spare.at]
+    const n = near(nav, p.x, p.y, p.z, roomOf(s, p.x, p.z), st.pattern)
+    offer(n, (skill === 'easy' ? 44 : 66) - dist[n] * 0.7)
+  }
   for (const o of gp.karts) {
     if (o === k || !standing(race, o.seat)) continue
     const d = st.drivers[o.seat]
@@ -215,17 +295,19 @@ function plan(
     )
     const human = !race.cpu?.includes(o.seat)
     if (human && tick - last < spare * HZ) continue
-    let value = (hot ? 74 : armed ? 46 * eager : 8) - dist[n] * 0.8
+    const soft = human ? kind * 24 : 0
+    let value = (hot ? 74 : armed ? 46 * eager : 8 - shy * 4) - dist[n] * 0.8
     value += (3 - Math.min(3, d.balloons)) * 3
     if (me.lastFoe === o.seat) value += 5 * eager
     if (o.invulnTicks > 40) value -= 14
+    value -= soft
     if (o.starTicks > 40) value -= 90
     if (b.foe === o.seat) value += 6
     offer(n, value, o.seat)
     // With the last balloon and nothing in hand, make off.
     const scary =
       o.starTicks > 40 ||
-      (me.balloons === 1 && !k.item && !!o.item && skill !== 'easy')
+      (skill !== 'easy' && !k.item && !!o.item && me.balloons === 1)
     if (scary && dist[n] < 26 && !hot) {
       let far = -1
       let most = -1e9
@@ -240,7 +322,7 @@ function plan(
           far = i
         }
       }
-      offer(far, 60)
+      offer(far, o.starTicks > 40 ? 60 : me.balloons === 1 ? 38 : 22)
     }
   }
   if (best < 12) {
@@ -329,6 +411,63 @@ function lookAhead(s: Space, race: Race, k: GpKart, b: Brain, nav: Nav) {
   return true
 }
 
+/**
+ * Which way to swerve, -1 left or 1 right, if a shell or a kart at full tilt
+ * is about to hit this one. 0 if all is well, or if it has not noticed.
+ */
+function swerve(s: Space, race: Race, k: GpKart, skill: BattleSkill) {
+  const { dodge, see } = SKILL[skill]
+  if (!dodge || k.starTicks > 20 || k.invulnTicks > 40) return 0
+  const { room } = race.battle!.drivers[k.seat]
+  let side = 0
+  let soon = 0.9
+  const check = (
+    x: number,
+    z: number,
+    vx: number,
+    vz: number,
+    key: number,
+    wide: number,
+  ) => {
+    const [dx, dz] = [k.x - x, k.z - z]
+    const far = Math.hypot(dx, dz)
+    if (far > see || far < 0.5) return
+    const [rx, rz] = [vx - k.vx, vz - k.vz]
+    const speed = Math.hypot(rx, rz)
+    const t = (dx * rx + dz * rz) / (speed * speed || 1)
+    if (speed < 4 || t <= 0 || t > soon) return
+    // By how much it would miss, and on which side of the kart.
+    const [mx, mz] = [x + rx * t - k.x, z + rz * t - k.z]
+    if (Math.hypot(mx, mz) > wide) return
+    if (gpSample(race.seed, k.seat, key) > dodge) return
+    const right = mx * Math.cos(k.yaw) + mz * Math.sin(k.yaw)
+    const free = (way: number) => {
+      const tx = k.x + Math.cos(k.yaw) * way * 3.6 + fwdX(k.yaw) * 2
+      const tz = k.z + Math.sin(k.yaw) * way * 3.6 + fwdZ(k.yaw) * 2
+      if (rimGap(s.def.rooms[room], tx, tz) < 0.8) return 0
+      const y = k.y + 0.7
+      return sight(s, room, k.x, y, k.z, tx, y, tz, 0.5, false)
+    }
+    let way = right > 0 ? -1 : 1
+    if (free(way) < 0.9 && free(-way) >= 0.9) way = -way
+    soon = t
+    side = way
+  }
+  for (const p of race.gp!.projectiles) {
+    if (!p.live || p.bounce === HELD || p.i !== room) continue
+    if (p.owner === k.seat && p.age < 40) continue
+    check(p.x, p.z, p.vx, p.vz, p.id + 900, 1.9)
+  }
+  for (const o of race.gp!.karts) {
+    if (o === k || !standing(race, o.seat)) continue
+    if (race.battle!.drivers[o.seat].room !== room) continue
+    if (o.starTicks <= 0 && o.boostSrc !== BOOST_MUSHROOM) continue
+    if (Math.abs(o.y - k.y) > 1.5) continue
+    check(o.x, o.z, o.vx, o.vz, Math.floor(race.tick / 50) + o.seat * 77, 2.3)
+  }
+  return side
+}
+
 /** A shell on its way to this kart, and how far off it is. */
 function incoming(race: Race, k: GpKart) {
   let gap = Infinity
@@ -355,7 +494,7 @@ function decide(
 ): 0 | 1 | 2 {
   const st = race.battle!
   const tick = race.tick
-  const { wait, aim: slack, spare } = SKILL[skill]
+  const { wait, aim: slack, spare, waste, kind } = SKILL[skill]
   const { item } = k
   if (!item || k.rouletteTicks > 0) return 0
   if (b.held !== item) {
@@ -366,11 +505,24 @@ function decide(
   const shell = incoming(race, k)
   if (skill !== 'easy' && shell < 9)
     if (item === 'horn' || item === 'bubble') return 1
+  // It takes a slow driver a while to see that somebody is near enough.
+  const quick = skill === 'easy' ? 0.02 : skill === 'normal' ? 0.12 : 1
   if (ready < wait * (0.6 + 0.8 * gpSample(race.seed, k.seat, b.since)))
     return 0
   const me = st.drivers[k.seat]
+  // Whoever is not so good at it lets some of them go for nothing.
+  if (gpSample(race.seed, k.seat, b.since + 3) < waste && ready > wait + 40)
+    return 1
   // A steady error for each item: sometimes off, never twice the same.
   const off = (gpSample(race.seed, k.seat, b.since + 5) - 0.5) * 2 * slack
+  const open = () => {
+    const [x, z] = [k.x + fwdX(k.yaw) * 14, k.z + fwdZ(k.yaw) * 14]
+    const y = k.y + 0.7
+    return (
+      rimGap(s.def.rooms[me.room], x, z) > 0.5 &&
+      sight(s, me.room, k.x, y, k.z, x, y, z, 0.5, false) >= 1
+    )
+  }
   let answer: 0 | 1 | 2 = 0
   for (const o of race.gp!.karts) {
     const d = st.drivers[o.seat]
@@ -381,6 +533,7 @@ function decide(
       -9999,
     )
     if (human && tick - last < spare * HZ) continue
+    if (human && gpSample(race.seed, k.seat, b.since + 21) < kind) continue
     const dx = o.x - k.x
     const dz = o.z - k.z
     const far = Math.hypot(dx, dz)
@@ -392,7 +545,8 @@ function decide(
       far < 34 &&
       sight(s, me.room, k.x, k.y + 0.8, k.z, o.x, o.y + 0.8, o.z, 0, true) >= 1
     if (item === 'horn') {
-      if (seen && far < HORN - 1 && o.invulnTicks < 10) return 1
+      if (seen && far < HORN - 1 && o.invulnTicks < 10)
+        if (gpSample(race.seed, k.seat, tick + 7) < quick) return 1
       continue
     }
     if (item === 'star') {
@@ -415,7 +569,10 @@ function decide(
     } else if (item === 'seeker') {
       if (far < 30 && err < 1) return 1
     } else if (item === 'bouncer') {
-      if (err < slack + 1.2 / far) return 1
+      if (err < slack + 1.2 / far) {
+        // Not where it would come straight back.
+        if (far < 7 || skill === 'easy' || open()) return 1
+      }
       if (Math.abs(wrapPi(want - k.yaw + Math.PI + off)) < 0.12 && far < 14)
         return 2
     }
@@ -426,7 +583,7 @@ function decide(
   if (item === 'star') return ready > 500 ? 1 : 0
   // A bank shot round the corner that somebody is behind.
   if (item === 'bouncer' && skill !== 'easy' && b.foe >= 0)
-    return ready > 260 && gpSample(race.seed, k.seat, tick) < 0.02 ? 1 : 0
+    return ready > 260 && tick % 40 === 0 && open() ? 1 : 0
   return 0
 }
 
@@ -499,7 +656,8 @@ export function battleBot(race: Race, seat: number, skill: BattleSkill): Input {
   // Those who are less good wander a little.
   const sway =
     (1 - pace) * 0.55 * Math.sin(tick * 0.045 + seat * 2.1 + race.seed)
-  const err = wrapPi(want - k.yaw + sway)
+  const jink = swerve(s, race, k, skill)
+  const err = jink ? jink * 0.9 : wrapPi(want - k.yaw + sway)
   const steer = Math.max(-1, Math.min(1, err * 2.3))
   const bend = Math.abs(err)
   const close = Math.hypot(tx - k.x, tz - k.z)
@@ -511,8 +669,16 @@ export function battleBot(race: Race, seat: number, skill: BattleSkill): Input {
   // The button has to come up before it can be pressed again.
   const press = use > 0 && !b.use
   b.use = press
+  const { shield } = SKILL[skill]
+  const keeps =
+    !use &&
+    shield > 0 &&
+    k.rouletteTicks <= 0 &&
+    (k.item === 'peel' || k.item === 'bouncer' || k.item === 'seeker') &&
+    gpSample(race.seed, seat, b.since + 11) < shield
   return {
     steer,
+    itemHold: keeps,
     brake: slow || (use === 2 && press),
     gas: !slow && (v < top || k.boostTicks > 0),
     use: press,

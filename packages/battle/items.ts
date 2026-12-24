@@ -9,6 +9,8 @@ import {
   popBubble,
   pushEvent,
   speedXZ,
+  spinTicksFor,
+  startSpin,
   wrapPi,
 } from '../gp/physics'
 import {
@@ -21,7 +23,15 @@ import {
 import type { Race } from '../sim'
 import { carry, floating, portalHit } from './drive'
 import { flood, navOf, near, newFlood, pathTo, type Flood } from './nav'
-import { floorAt, sight, stand, touch, touching, type Space } from './space'
+import {
+  floorAt,
+  roofAt,
+  sight,
+  stand,
+  touch,
+  touching,
+  type Space,
+} from './space'
 import type { BattleState, Cause } from './types'
 
 /** A peel or shell that is held behind the kart as a shield. */
@@ -217,6 +227,31 @@ export function useNow(
       p.z = k.z
     }
   } else throwOut(s, race, k, item === 'seeker' ? 'seeker' : 'bouncer', back)
+}
+
+/** A peel that makes a kart slip but pops nothing: from those who are out. */
+export const PRANK = -2
+
+/** Lets a peel fall where this kart will be in a moment. */
+export function dropPeel(s: Space, race: Race, owner: number, k: GpKart) {
+  const p = take(race.gp!)
+  if (!p) return false
+  const room = race.battle!.drivers[k.seat].room
+  const v = speedXZ(k)
+  const [dx, dz] = v > 2 ? [k.vx / v, k.vz / v] : [fwdX(k.yaw), fwdZ(k.yaw)]
+  const y = k.y + 0.7
+  let far = Math.max(5, Math.min(13, v * 1.05))
+  const [x, z] = [k.x + dx * far, k.z + dz * far]
+  far *= sight(s, room, k.x, y, k.z, x, y, z, 0.6, false)
+  p.kind = 'peel'
+  p.owner = owner
+  p.target = PRANK
+  p.i = room
+  p.x = k.x + dx * far
+  p.z = k.z + dz * far
+  p.y = Math.min(k.y + 9, roofAt(s, room, p.x, p.z, k.y) - 0.6)
+  p.yaw = k.yaw
+  return true
 }
 
 /** Everyone near is blown away, and shells burst. Walls keep it off. */
@@ -469,6 +504,16 @@ export function stepShells(s: Space, race: Race, pop: Pop) {
         }
       }
       burst(gp, p, tick)
+      // On Family one's own shell only makes one slip, too.
+      const mild =
+        (p.target === PRANK && p.kind === 'peel') ||
+        (o.seat === p.owner && st.level === 'easy')
+      if (mild) {
+        if (o.starTicks > 0 || popBubble(gp, o, tick)) break
+        startSpin(gp, o, spinTicksFor(gp), tick)
+        o.invulnTicks = Math.max(o.invulnTicks, 1.5 * HZ)
+        break
+      }
       if (o.starTicks <= 0) pop(o.seat, p.owner, kind)
       break
     }

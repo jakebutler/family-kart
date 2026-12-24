@@ -32,7 +32,14 @@ import {
   stepKart,
   takePads,
 } from './drive'
-import { carryHeld, letGo, pressItem, stepShells, takeBoxes } from './items'
+import {
+  carryHeld,
+  dropPeel,
+  letGo,
+  pressItem,
+  stepShells,
+  takeBoxes,
+} from './items'
 import { arenaOf } from './session'
 import {
   groundAt,
@@ -45,6 +52,7 @@ import {
 import {
   CAUSES,
   MOST_BALLOONS,
+  PRANK_EVERY,
   START_BALLOONS,
   type ArenaDef,
   type ArenaKey,
@@ -56,8 +64,8 @@ import {
 /** How long nothing can touch a driver who has just lost a balloon. */
 export const MERCY = Math.round(2.4 * HZ)
 /** When the last part begins, and when it is over whatever happens. */
-export const SUDDEN_AT = 105 * HZ
-export const LIMIT = 165 * HZ
+export const SUDDEN_AT = 90 * HZ
+export const LIMIT = 150 * HZ
 /** Walls: every so often, after a warning, and how long they take. */
 export const SLIDE_EVERY = 25 * HZ
 export const SLIDE_WARN = Math.round(2.6 * HZ)
@@ -123,6 +131,8 @@ function blankDriver(seat: number): BattleDriver {
     trips: 0,
     portalCool: 0,
     lastFoe: -1,
+    grudge: -1,
+    prank: 0,
     safeX: 0,
     safeY: 0,
     safeZ: 0,
@@ -225,6 +235,7 @@ export function initBattle(race: Race, init: BattleInit) {
     flapDir: def.flaps.map(() => 1),
     cat: { mood: 'sleep', stir: 0, swat: -1, t: 0, next: 14 * HZ },
     shake: { room: -1, t: 0, next: 13 * HZ },
+    spare: { at: -1, next: SPARE_FIRST * HZ },
     sudden: -1,
     dark: def.rooms.map(() => 0),
     ring: 0,
@@ -365,6 +376,17 @@ function pop(race: Race, seat: number, by: number, cause: Cause) {
     foe.pops++
     foe.lastFoe = seat
     d.lastFoe = by
+    if (foe.grudge === seat) {
+      foe.grudge = -1
+      pushEvent(gp, tick, 'revenge', by, seat)
+    }
+    d.grudge = by
+    // Whoever hangs by the last balloon wins one back with every pop.
+    if (foe.balloons === 1 && cause !== 'ram') {
+      foe.balloons++
+      foe.steals++
+      pushEvent(gp, tick, 'steal', by, seat, 1)
+    }
   }
   st.hits.push({ tick, seat, by, cause })
   letGo(gp, k)
@@ -380,9 +402,93 @@ function pop(race: Race, seat: number, by: number, cause: Cause) {
     const legacy = race.karts.find((o) => o.seat === seat)!
     legacy.retired = true
     const left = race.karts.filter((o) => standing(race, o.seat)).length
+    d.prank = PRANK_EVERY * 0.4 * HZ
     pushEvent(gp, tick, 'out', seat, by, left)
+  } else if (d.balloons === 1) {
+    // Down to the last one: something to fight back with.
+    if (!k.item) {
+      k.item = 'mushroom'
+      k.rouletteTicks = 0
+    }
+    pushEvent(gp, tick, 'lastOne', seat, by)
   }
   return true
+}
+
+/**
+ * Somebody without balloons drops a peel out of the air in front of a driver.
+ * It makes them slip, but costs no balloon.
+ */
+export function prank(race: Race, seat: number, target: number) {
+  const { gp, battle: st } = race
+  const d = st?.drivers[seat]
+  const t = gp?.karts.find((o) => o.seat === target)
+  if (!gp || !st || !d || !t || gp.flow !== 'race') return false
+  if (d.out < 0 || d.gone || d.prank > 0 || !standing(race, target))
+    return false
+  const s = spaceOf(arenaOf(st.arena))
+  if (!dropPeel(s, race, seat, t)) return false
+  d.prank = PRANK_EVERY * HZ
+  pushEvent(gp, race.tick, 'prank', seat, target)
+  return true
+}
+
+/** Seconds until the first spare balloon, and from one to the next. */
+const SPARE_FIRST = 15
+const SPARE_EVERY = 14
+
+/**
+ * Every now and then a balloon hangs over an item box. Everybody sees where,
+ * so everybody meets there.
+ */
+function stepSpare(s: Space, race: Race) {
+  const gp = race.gp!
+  const st = race.battle!
+  const { spare } = st
+  const { boxes } = s.def
+  if (st.sudden >= 0) {
+    if (spare.at >= 0) pushEvent(gp, race.tick, 'spare', -1, 2, spare.at)
+    spare.at = -1
+    return
+  }
+  if (spare.at < 0) {
+    if (st.clock < spare.next) return
+    // About as far for all of them.
+    let best = Infinity
+    boxes.forEach((b, i) => {
+      let near = Infinity
+      let far = 0
+      for (const k of gp.karts) {
+        if (!standing(race, k.seat)) continue
+        const d = Math.hypot(k.x - b.x, k.z - b.z)
+        near = Math.min(near, d)
+        far = Math.max(far, d)
+      }
+      const bad =
+        far -
+        near +
+        (near < 13 ? 60 : 0) +
+        gpSample(race.seed, i, st.clock) * 14
+      if (bad < best) {
+        best = bad
+        spare.at = i
+      }
+    })
+    pushEvent(gp, race.tick, 'spare', -1, 0, spare.at)
+    return
+  }
+  const b = boxes[spare.at]
+  for (const k of gp.karts) {
+    const d = st.drivers[k.seat]
+    if (!standing(race, k.seat) || k.mode === 'spin') continue
+    if (Math.hypot(k.x - b.x, k.z - b.z) > 2.1 || Math.abs(k.y - b.y) > 3)
+      continue
+    if (d.balloons < MOST_BALLOONS) d.balloons++
+    pushEvent(gp, race.tick, 'spare', k.seat, 1, spare.at)
+    spare.at = -1
+    spare.next = st.clock + SPARE_EVERY * HZ
+    return
+  }
 }
 
 /** Boosts that count as a ram. */
@@ -428,14 +534,15 @@ function clashes(race: Race) {
       if (!rams(a) || mine < 6 || mine + theirs < 4.5) continue
       // Head on, two rams cancel out.
       if (rams(b) && theirs > 6) continue
-      const loot = a.boostSrc === BOOST_MUSHROOM
+      const last = p.balloons === 1
+      const loot = a.boostSrc === BOOST_MUSHROOM || last
       if (!pop(race, b.seat, a.seat, 'ram')) continue
       b.vx += nx * 9
       b.vz += nz * 9
       if (loot && p.balloons < MOST_BALLOONS) {
         p.balloons++
         p.steals++
-        pushEvent(gp, tick, 'steal', a.seat, b.seat)
+        pushEvent(gp, tick, 'steal', a.seat, b.seat, last ? 1 : 0)
       }
     }
 }
@@ -492,7 +599,8 @@ function stepCat(s: Space, race: Race) {
         const ax = w.x - w.holeX
         const az = w.z - w.holeZ
         const far = Math.hypot(ax, az) || 1
-        const costs = st.level === 'hard' || st.sudden >= 0
+        const costs =
+          st.level === 'hard' || (st.sudden >= 0 && st.level !== 'easy')
         if (costs) pop(race, k.seat, -1, 'paw')
         k.vx = (ax / far) * 9 + (dx / w.r) * 5
         k.vz = (az / far) * 9 + (dz / w.r) * 5
@@ -739,6 +847,7 @@ export function stepBattle(race: Race, inputs: ReadonlyMap<number, Input>) {
 
   const hurt = (seat: number, by: number, cause: Cause) =>
     pop(race, seat, by, cause)
+  for (const d of st.drivers) if (d.prank > 0) d.prank--
   st.clock++
   stepWalls(s, race)
   stepShake(s, race)
@@ -776,7 +885,10 @@ export function stepBattle(race: Race, inputs: ReadonlyMap<number, Input>) {
   for (const k of gp.karts)
     if (!parked[k.seat]) settle(s, gp, k, st.drivers[k.seat], tick)
   takeBoxes(s, race)
-  if (gp.flow === 'race') stepSudden(s, race)
+  if (gp.flow === 'race') {
+    stepSpare(s, race)
+    stepSudden(s, race)
+  }
 
   for (const legacy of race.karts) {
     const k = gp.karts.find((o) => o.seat === legacy.seat)!

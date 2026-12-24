@@ -139,6 +139,7 @@ function layOut(plan: Plan, scale: number): Mark[] {
       const end = leg.shape.pins[leg.shape.pins.length - 1]
       x += Math.sin(yaw) * end.z + Math.cos(yaw) * end.x
       z += Math.sin(yaw) * end.x - Math.cos(yaw) * end.z
+      yaw += (leg.shape.turn ?? 0) * DEG
       continue
     }
     if (leg.len !== undefined) {
@@ -188,6 +189,7 @@ function layOut(plan: Plan, scale: number): Mark[] {
         d = p.d
       }
       marks[marks.length - 1].end = leg.shape
+      yaw += (leg.shape.turn ?? 0) * DEG
       continue
     }
     const turn = (leg.deg ?? 0) * DEG

@@ -7,7 +7,7 @@
   display: flex;
   gap: 8px;
   z-index: 3;
-  font: 800 max(13px, calc(16 * var(--unit)))/1 var(--condensed);
+  font: 900 max(13px, calc(16 * var(--unit)))/1 var(--condensed);
 }
 #controller.gp:not(.live) #gpLap {
   display: none;
@@ -35,11 +35,13 @@
   width: min(90cqw, 94cqh, 238px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, #0c1e40 42%, #203d70 43%, #132c55 67%);
-  border: 3px solid #85addd;
-  box-shadow:
-    0 0 0 5px #081832,
-    inset 0 4px 12px #041331;
+  background: radial-gradient(
+    circle,
+    rgba(20, 6, 24, 0.55) 42%,
+    rgba(255, 243, 220, 0.16) 43% 70%,
+    rgba(20, 6, 24, 0.35) 71%
+  );
+  border: 3px dashed rgba(255, 243, 220, 0.55);
   touch-action: none;
 }
 #stick > * {
@@ -49,39 +51,38 @@
   position: absolute;
   width: 100%;
   fill: none;
-  stroke: #cae7ff;
+  stroke: #faeac6;
   stroke-width: 3;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 #stick i {
-  width: 40%;
+  width: 42%;
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 3px solid #eff8ff;
-  background: radial-gradient(circle at 40% 26%, white, #a4cfff 78%);
+  background:
+    radial-gradient(circle at 38% 20%, #fff, transparent 60%), var(--cream);
   box-shadow:
-    0 5px 0 #5587c4,
-    0 9px 14px #030d26;
+    0 6px 0 #cdaf83,
+    0 11px 16px rgba(20, 4, 20, 0.5);
   transform: translate(var(--sx, 0px), var(--sy, 0px));
   transition: transform 100ms ease-out;
 }
 #stick.active {
-  border-color: #ffdb36;
+  border-color: var(--gold);
 }
 #stick.active i {
-  background: linear-gradient(#fff29c, #ffc31b);
-  border-color: #fff0ab;
+  background: var(--gold);
   box-shadow:
-    0 4px 0 #bc6e10,
-    0 6px 14px #030d26;
+    0 4px 0 var(--gold-deep),
+    0 7px 12px rgba(20, 4, 20, 0.5);
   transition: none;
 }
 #gpFlight {
   color: #ffdb36;
 }
 #gpHud b {
-  background: #0a1e42cc;
+  background: #311937cc;
   border: 2px solid #ffffff88;
   border-radius: 0.4em;
   padding: 0.25em 0.5em;
@@ -163,13 +164,13 @@
   min-height: 0;
   width: 100%;
   height: 100%;
-  font: 400 max(15px, calc(20 * var(--unit)))/1 var(--display);
-  color: #102342;
+  font: 900 max(15px, calc(20 * var(--unit)))/1 var(--display);
+  color: #331e38;
 }
 #gas {
   background: linear-gradient(#ffe971, #ffc71d);
   border-color: #ffe785;
-  color: #0d1a37;
+  color: #2b1930;
 }
 
 #item {
@@ -178,7 +179,7 @@
 #item.ready {
   background: linear-gradient(#ffe971, #ffc71d);
   border-color: #ffe785;
-  color: #0d1a37;
+  color: #2b1930;
   box-shadow: 0 0 14px #ffcf3388;
 }
 #itemFace {
@@ -195,7 +196,7 @@
   position: static;
   width: 74%;
   height: min(88%, calc(118 * var(--unit)));
-  filter: drop-shadow(0 3px 2px #0a1c3f66);
+  filter: drop-shadow(0 3px 2px #2f193566);
 }
 #controller.gp.mirrored.racing .controls {
   grid-template-columns: 48% 12% 40%;
@@ -238,16 +239,16 @@
 #controller.gp.live.racing #stick {
   width: 100%;
   border-width: 2px;
-  border-color: #cfe5ffb0;
-  background: #0c1e4055;
-  box-shadow: 0 0 0 2px #0818324d;
+  border-color: #fbebcab0;
+  background: #301a3655;
+  box-shadow: 0 0 0 2px #27142b4d;
 }
 #controller.gp.live.racing #stick svg {
   opacity: 0.8;
 }
 #controller.gp.live.racing #stick i {
   opacity: 0.82;
-  box-shadow: 0 3px 8px #030d2688;
+  box-shadow: 0 3px 8px #1e0e2288;
 }
 #controller.gp.live.racing :is(#gpPad, #pedal) {
   display: contents;
@@ -282,7 +283,7 @@
 #controller.gp.live.racing #item {
   right: calc(var(--key) + var(--gap));
   color: #ffffffd0;
-  background: #0c1e4055;
+  background: #301a3655;
   border-color: #ffffff70;
 }
 #controller.gp.live.racing #item.ready {
@@ -366,8 +367,8 @@
   padding: 0 1em;
   font-size: max(15px, calc(19 * var(--unit)));
   font-weight: 800;
-  color: #d8e8ff;
-  border: 2px solid #a8c7fa55;
+  color: #fbeed2;
+  border: 2px solid #f7dca255;
   border-radius: 2em;
 }
 #settings svg {
@@ -387,11 +388,11 @@
   gap: calc(12 * var(--unit));
   padding: calc(16 * var(--unit)) max(var(--padding), 24px)
     max(calc(20 * var(--unit)), 14px);
-  background: #0f2450;
+  background: #3b2041;
 }
 #settingsPanel h2 {
   margin: 0;
-  font: 400 max(20px, calc(30 * var(--unit)))/1.1 var(--display);
+  font: 900 max(20px, calc(30 * var(--unit)))/1.1 var(--display);
 }
 #settingsPanel > div {
   display: grid;
@@ -414,18 +415,16 @@
   padding: 0 calc(20 * var(--unit));
   max-height: 118px;
   border-radius: calc(20 * var(--unit));
-  background: #1d3a72;
-  border: 2px solid #5278b5;
+  background: #54325c;
+  border: 2px solid #9f689f;
 }
 .setting strong {
-  font:
-    800 max(16px, calc(23 * var(--unit))) / 1.1 Barlow,
-    sans-serif;
+  font: 900 max(16px, calc(23 * var(--unit))) / 1.1 var(--type);
 }
 .setting span {
   grid-row: 2;
   font-size: max(13px, calc(16 * var(--unit)));
-  color: #cfe1ff;
+  color: #fbebca;
 }
 .setting input {
   grid-area: 1 / 2 / 3;
@@ -435,8 +434,8 @@
   width: max(48px, calc(62 * var(--unit)));
   aspect-ratio: 1.75;
   border-radius: 9em;
-  border: 2px solid #9bb7e0;
-  background: #0a1b36;
+  border: 2px solid #ccafcc;
+  background: #2a172e;
   transition: background 0.15s;
 }
 .setting input::before {
@@ -445,7 +444,7 @@
   inset: 3px auto 3px 3px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #dbe9ff;
+  background: #fcefd5;
   transition: transform 0.15s;
 }
 .setting input:checked {
@@ -454,7 +453,7 @@
 }
 .setting input:checked::before {
   transform: translateX(calc(100% - 2px + 14%));
-  background: #102342;
+  background: #331e38;
 }
 .setting:has(:checked) {
   border-color: #ffda36;
@@ -509,14 +508,14 @@
   display: grid;
   gap: 0.24em;
   text-align: center;
-  font: 800 max(14px, calc(19 * var(--unit)))/1.1 var(--condensed);
-  color: #cfe4ff;
+  font: 900 max(14px, calc(19 * var(--unit)))/1.1 var(--condensed);
+  color: #fbebca;
 }
 #watching[hidden] {
   display: none;
 }
 #watching strong {
-  font: 400 max(20px, calc(34 * var(--unit)))/1.05 var(--display);
+  font: 900 max(20px, calc(34 * var(--unit)))/1.05 var(--display);
   color: #ffe14a;
 }
 #watching em {
@@ -526,13 +525,21 @@
   left: auto;
   right: 5%;
 }
-#controller.gp.watching :is(#steering, #pedal, #gas) {
-  visibility: hidden;
+#controller.gp.watching :is(#steering, #gas),
+#controller.gp.racing.watching #brake svg {
+  display: none;
 }
-#controller.gp.watching .controls {
-  grid-template-rows: 100% 0;
+#controller.gp.racing.watching #brake {
+  font-size: max(18px, calc(26 * var(--unit)));
 }
 #controller.gp.watching #itemFace {
+  grid-template-rows: 1fr auto;
   font-size: max(18px, calc(28 * var(--unit)));
-  white-space: normal;
+}
+#controller.gp.watching #itemFace svg {
+  height: min(96%, calc(96 * var(--unit)));
+}
+#controller.gp.watching #itemFace b {
+  font-weight: 400;
+  padding-bottom: 0.3em;
 }

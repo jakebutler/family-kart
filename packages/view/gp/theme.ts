@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import type { Take } from './flyover'
 import type { Keys } from '../../gp/courses/kit'
 import type { GpDebris, GpMag, GpRail } from '../../gp/rides/types'
 import type {
@@ -232,6 +233,11 @@ export type Theme = {
   /** What stops karts at the edge. `bend`: this is the outside of a corner. */
   rail(p: GpSample, side: number, n: number, bend: boolean): Rail | null
   spans?: readonly Span[]
+  /**
+   * The best stretches for the look round before a race. Without them it picks
+   * some by itself: see `flyover.ts`.
+   */
+  reel?: readonly Take[]
   /** A tunnel in which karts and drivers are seen through, by station. */
   xray?: readonly [s0: number, s1: number]
   /**
@@ -246,7 +252,10 @@ export type Theme = {
   mag?(ride: GpMag, stage: Stage): MagLook | true | undefined
   /** The same for cables to grind along: see `cables.ts`. */
   cables?(ride: GpRail, stage: Stage): CableLook | true | undefined
-  /** Colours and texture of open ground, if not grass and rock. */
+  /**
+   * Colours and texture of open ground, if not grass and rock. With `s` it is
+   * drawn with that station's scenery, not with that of the road next to it.
+   */
   ground?(
     x: number,
     z: number,
@@ -260,7 +269,7 @@ export type Theme = {
       /** Different for every triangle, for picking a colour. */
       seed: number
     },
-  ): { color: string; kind: number } | undefined
+  ): { color: string; kind: number; s?: number } | undefined
   /** Ground that trees keep away from. */
   clearings: readonly Clearing[]
   /** Planks of a raised lane. */

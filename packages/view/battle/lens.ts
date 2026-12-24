@@ -23,6 +23,8 @@ export type LensState = {
   shake: number
   /** Smoothed climb of the kart. */
   slope: number
+  /** How much steeper than usual it looks down, in radians. */
+  tilt: number
 }
 
 export const blankLens = (): LensState => ({
@@ -38,6 +40,7 @@ export const blankLens = (): LensState => ({
   fov: 62,
   shake: 0,
   slope: 0,
+  tilt: 0,
 })
 
 function wrapPi(a: number) {
@@ -48,6 +51,9 @@ function wrapPi(a: number) {
 
 /** Metres that a lens keeps from walls. */
 const NEAR = 0.45
+
+/** How far a lens may rise over its kart when there is a wall at its back. */
+const TILTS = [0, 0.3, 0.56, 0.78]
 
 /** The rim of a room seen from inside: 0 to 1 along a line. */
 export function rimSight(
@@ -123,8 +129,8 @@ export function carryLens(st: LensState, from: Portal, to: Portal) {
 }
 
 /**
- * The chase view in tight places. It keeps behind its kart, but comes closer
- * when a wall is at its back, ducks under what is overhead, and leans to the
+ * The chase view in tight places. It keeps behind its kart. With a wall at its
+ * back it rises and looks down, before it comes any closer. It ducks under what is overhead, and leans to the
  * inside of a corner to look round it. Right after a portal the lens is still
  * on the near side of it. It is then set up as if the wall were not there, and
  * the index of that portal is returned, or else -1.
@@ -186,10 +192,20 @@ export function frameLens(
   const px = k.x
   const py = st.y + 1.15
   const pz = k.z
-  let cx = st.x - fx * dist
-  let cy = st.y + height - rise * dist - st.dip
-  let cz = st.z - fz * dist
   const { def } = space
+  const back = -rise * dist - st.dip
+  const flat = Math.atan2(height - 1.15, dist)
+  const arm = Math.hypot(height - 1.15, dist)
+  /** The place behind the kart that looks down by so much more. */
+  const place = (tilt: number) => {
+    const wide = Math.cos(flat + tilt) * arm
+    return [
+      st.x - fx * wide,
+      st.y + 1.15 + Math.sin(flat + tilt) * arm + back,
+      st.z - fz * wide,
+    ] as const
+  }
+  let [cx, cy, cz] = place(0)
   let free = clearTo(space, room, px, py, pz, cx, cy, cz)
   const door = doorway(def, room, px, py, pz, cx, cy, cz)
   if (door && free >= door.t) {
@@ -213,13 +229,33 @@ export function frameLens(
       rimSight(def, q.room, ax, az, bx, bz),
     )
     free = at + (1 - at) * rest
-  } else free = Math.min(free, rimSight(def, room, px, pz, cx, cz))
+    st.tilt += (0 - st.tilt) * toward(0.12)
+  } else {
+    let best = Infinity
+    let tilt = 0
+    for (const more of under || intro > 0.3 ? [0] : TILTS) {
+      const [x, y, z] = place(more)
+      const far = Math.min(
+        more ? clearTo(space, room, px, py, pz, x, y, z) : free,
+        rimSight(def, room, px, pz, x, z),
+      )
+      const cost = (1 - far) * arm + more * 1.7
+      if (cost >= best - 0.05) continue
+      best = cost
+      tilt = more
+    }
+    st.tilt += (tilt - st.tilt) * toward(tilt > st.tilt ? 0.16 : 0.42)
+    ;[cx, cy, cz] = place(st.tilt)
+    free = Math.min(
+      clearTo(space, room, px, py, pz, cx, cy, cz),
+      rimSight(def, room, px, pz, cx, cz),
+    )
+  }
   // Quickly in, slowly out: a post that flits by hardly shows.
   const want = Math.max(0.5, free * 0.97)
   st.room += (want - st.room) * toward(want < st.room ? 0.055 : 0.4)
   const part = st.room
-  // Short of room behind, it goes up and looks down.
-  const lift = (1 - part) * (under ? 0.25 : 1.5)
+  const lift = (1 - part) * (under ? 0.25 : 0.7)
   cx = px + (cx - px) * part
   cz = pz + (cz - pz) * part
   cy = py + (cy - py) * (0.55 + 0.45 * part) + lift
@@ -240,11 +276,12 @@ export function frameLens(
     cy + Math.cos(t * 36) * shake,
     cz,
   )
-  const look = 5.5 * (0.45 + 0.55 * part) * (1 - 0.8 * intro)
+  const look =
+    5.5 * (0.45 + 0.55 * part) * (1 - 0.8 * intro) * (1 - 0.3 * st.tilt)
   cam.up.set(0, 1, 0)
   cam.lookAt(
     st.x + Math.sin(st.yaw + st.peek * 1.6) * look,
-    st.y + 1.2 + rise * look * 1.1,
+    st.y + 1.2 - st.tilt * 0.5 + rise * look * 1.1,
     st.z - Math.cos(st.yaw + st.peek * 1.6) * look,
   )
   if (!reduced) cam.rotateZ(-clamp(k.yawRate * 0.008, -0.02, 0.02))

@@ -348,17 +348,3 @@ export const arenas: Record<
     color: '#ffb0a0',
   },
 }
-
-/** A card for each arena, and one for those who want to be surprised. */
-export const arenaCards = (selected: ArenaKey | 'surprise') =>
-  (Object.keys(arenas) as ArenaKey[])
-    .map((key) => {
-      const { name, place, tease, color } = arenas[key]
-      return `<button class="choice grand arena" id="arena-${key}" data-arena="${key}" style="--tint:${color}" aria-pressed="${key === selected}">
- <div class="picture">${arenaScene(key)}</div>
- <div class="title"><em>${place}</em><strong>${name}</strong><span>${tease}</span></div></button>`
-    })
-    .join('') +
-  `<button class="choice grand arena" id="arena-surprise" data-arena="surprise" style="--tint:#ffe14a" aria-pressed="${selected === 'surprise'}">
- <div class="picture lucky">${(Object.keys(arenas) as ArenaKey[]).map((k) => `<i>${arenaScene(k)}</i>`).join('')}<b>?</b></div>
- <div class="title"><em>Another one each time</em><strong>Surprise me</strong><span>Nobody knows where you go next</span></div></button>`

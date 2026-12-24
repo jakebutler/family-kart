@@ -26,7 +26,14 @@ import {
 } from './gp-controls'
 import { mountStick } from './stick'
 import { mountControls } from './steering'
-import { cameraMessage, cameraState, closeCamera, onBusy } from './camera'
+import {
+  cameraMessage,
+  cameraState,
+  closeCamera,
+  onBusy,
+  watched,
+  watchNext,
+} from './camera'
 import { battleStatus, cupLine, statusHud, racingStatus } from './hud'
 import { radarMessage, showRadar } from './radar'
 import { driverStatus, favorite, mountDriver } from './driver'
@@ -228,6 +235,7 @@ const wheel = mountControls(
     controller.style.setProperty('--turn', String(steer))
     if (controller.classList.contains('braking') !== brake) {
       controller.classList.toggle('braking', brake)
+      if (brake && watching()) watchNext()
       if (!gift.hidden) showGiftHint()
     }
     send()
@@ -306,18 +314,29 @@ function paintGpPad(state: Status) {
   if (state.engine !== 'gp' || !state.gp) return
   const out = watching()
   controller.classList.toggle('watching', out)
+  const pedal = el('brake').querySelector('span')!
+  const job = out ? 'Next driver' : 'Brake'
+  if (pedal.textContent !== job) {
+    pedal.textContent = job
+    el('brake').setAttribute('aria-label', job)
+  }
   el('watching').hidden = !out
   if (state.battle) battleStatus(state)
   if (out) {
-    const [who, how] = (state.battle?.watching || 'Look at the TV').split(' · ')
+    const now = watched() || state.battle?.watching || 'Look at the TV'
+    const [who, how] = now.split(' · ')
     el('watching').children[1].textContent = who
     el('watching').children[2].textContent = how ?? ''
+    // ITEM drops a peel in front of whoever is on the picture.
+    const wait = state.battle?.prank ?? 0
     const face = el('itemFace')
-    if (face.dataset.face !== 'next') {
-      face.dataset.face = 'next'
-      face.textContent = 'NEXT VIEW'
-      el('item').setAttribute('aria-label', 'Watch the next driver')
-      el('item').classList.add('ready')
+    const mark = 'prank' + wait
+    if (face.dataset.face !== mark) {
+      face.dataset.face = mark
+      face.innerHTML =
+        gpItemSvg('peel') + `<b>${wait ? 'IN ' + wait : 'DROP IT!'}</b>`
+      el('item').setAttribute('aria-label', 'Drop a peel in front of them')
+      el('item').classList.toggle('ready', !wait)
     }
     return
   }
@@ -408,6 +427,7 @@ function draw() {
     !connected || finished || (phase !== 'lobby' && phase !== 'pause')
   ready.setAttribute('aria-pressed', String(status.ready))
   ready.textContent = status.ready ? '✓ Ready!' : 'Ready'
+  if (status.fly) ready.textContent = 'Start!'
   const out = watching()
   const result = (finished && !out) || phase === 'results'
   el('status').textContent = !connected
@@ -465,7 +485,9 @@ function draw() {
       ? 'Auto gas is on. You just steer.'
       : 'Hold GAS to drive'
     if (phase === 'lobby' && status.ready)
-      el('extra').textContent = 'It starts when everyone is ready'
+      el('extra').textContent = status.fly
+        ? 'Tap to skip the tour'
+        : 'It starts when everyone is ready'
     // Between two races of a cup: where to next, and how it stands.
     const table = phase === 'lobby' ? cupLine(status) : ''
     if (table) {
