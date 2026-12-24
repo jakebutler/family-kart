@@ -98,6 +98,9 @@ export class GpWorld {
   /** Hazards that somebody ran into, and when. */
   protected struck = new Map<number, number>()
   protected boarded = new Map<number, number>()
+  /** Ticks of the last goal in each net, and all goals of each seat. */
+  protected scored = new Map<number, number>()
+  protected tally = [0, 0, 0, 0]
   protected decals!: Decals
   protected shells!: Shells
   protected fx!: ReturnType<typeof buildFx>
@@ -395,11 +398,17 @@ export class GpWorld {
     if (fresh) {
       this.struck.clear()
       this.boarded.clear()
+      this.scored.clear()
+      this.tally.fill(0)
     }
     for (const e of gp.recent ?? gp.events)
       if (e.kind === 'flipper' || e.kind === 'bumper')
         this.struck.set(e.b, e.tick)
       else if (e.kind === 'enter') this.boarded.set(e.b, e.tick)
+      else if (e.kind === 'goal' && this.scored.get(e.a) !== e.tick) {
+        this.scored.set(e.a, e.tick)
+        this.tally[e.seat]++
+      }
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,
@@ -408,6 +417,10 @@ export class GpWorld {
       dt,
       boarded: (ride: number) =>
         (race.tick - (this.boarded.get(ride) ?? -Infinity)) / 60,
+      goals: gp.goals,
+      scored: (goal: number) =>
+        (race.tick - (this.scored.get(goal) ?? -Infinity)) / 60,
+      tally: this.tally,
       struck: (id: number) => {
         const since = race.tick - (this.struck.get(id) ?? -99)
         return Math.max(0, 1 - since / 20)

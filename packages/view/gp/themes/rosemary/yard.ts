@@ -1,967 +1,1324 @@
-// The vegetable patch, the back fence, the pool and the patio.
-import { ROSEMARY } from '../../../../gp/courses/rosemary'
-import { reach } from '../../land'
-import { type Bag, hash, KIND } from '../../mesh'
-import { ball, lathe, pipe, plate } from '../../shapes'
-import type { Stage } from '../../stage'
-import { stringLights, umbrella } from '../../town'
+// Cannonball! The back yard with its pool, the house, and the way in that is
+// meant for one person a year.
+import { pick, sampleAt } from '../../course'
+import { PLANTS } from '../../foliage'
+import { type Bag, ease, hash, ink, KIND, noise2 } from '../../mesh'
+import { figure, person } from '../../people'
+import { ball, hang, lathe, pipe, plate } from '../../shapes'
+import { Grove, type Stage } from '../../stage'
+import { car, stringLights, umbrella } from '../../town'
 import { FLOW, type Sheet } from '../../water'
-import { patch, prop } from './draw'
+import { face, halo, prop, runner, trinket } from './draw'
+import { R } from './layout'
+import { crooked, glazing } from './models'
 import {
   CHALK,
   CREAM,
-  DIRT,
-  FENCE,
   GOLD,
   INK,
-  PARTY,
+  NAVY,
   RED,
   ROYAL,
   STEEL,
   TERRACOTTA,
 } from './palette'
-import { tag } from './tags'
-import { FAMILY, fanLooks, person } from './people'
+import { gift, words } from './room'
+import { flamingo, KIN, rosemary, villa } from './row'
 
-const R = ROSEMARY
+const { sin, cos, PI, abs, min, max } = Math
 
-/** Turns a site beside the road, so that drivers see its front in time. */
-const turned = <P extends { yaw: number }>(at: P, by: number): P => ({
-  ...at,
-  yaw: at.yaw + by,
-})
-type Veg = (b: Bag, far: boolean, seed: number) => void
+/** The pool, which runs straight south: x is across, z along. */
+export const POOL = {
+  x: -64.1,
+  z0: 44.4,
+  z1: 71.2,
+  half: 11.6,
+  y: 9.1,
+} as const
 
-// ---- Vegetables -------------------------------------------------------
-
-function leaves(
-  b: Bag,
-  x: number,
-  y: number,
-  z: number,
-  n: number,
-  long: number,
-  seed: number,
-  c = '#5cab3f',
-) {
-  b.kind = KIND.leaf
-  b.sway = 0.07
-  for (let i = 0; i < n; i++) {
-    const a = seed + (i / n) * Math.PI * 2
-    const out = long * (0.45 + hash(seed + i) * 0.35)
-    b.tube(
-      i % 2 ? c : '#79c24f',
-      x,
-      y,
-      z,
-      0.12 * long * 0.5,
-      x + Math.cos(a) * out,
-      y + long * (0.75 + hash(i) * 0.3),
-      z + Math.sin(a) * out,
-      0.02,
-      4,
-      false,
-    )
-  }
-  b.sway = 0
-  b.kind = KIND.plain
-}
-
-const carrot: Veg = (b, far, seed) => {
-  lathe(
-    b,
-    (j) => (j % 2 ? '#ff8a2e' : '#f77a1c'),
-    0,
-    -0.5,
-    0,
-    [
-      [0.95, 0],
-      [1.15, 0.9],
-      [1.2, 1.7],
-      [0.8, 2.3],
-      [0.3, 2.45],
-    ],
-    far ? 6 : 12,
-  )
-  leaves(b, 0, 1.9, 0, far ? 4 : 9, 3, seed)
-}
-export const pumpkin: Veg = (b, far, seed) => {
-  const n = far ? 8 : 20
-  b.kind = KIND.gloss
-  lathe(
-    b,
-    (_, k) => (k % 2 ? '#f58220' : '#e06c14'),
-    0,
-    0,
-    0,
-    [
-      [0.7, 0],
-      [1.75, 0.5],
-      [2, 1.2],
-      [1.7, 2],
-      [0.6, 2.35],
-    ],
-    n,
-    seed,
-  )
-  b.kind = KIND.plain
-  b.tube('#5f8a3a', 0, 2.2, 0, 0.3, 0.3, 3, 0, 0.2, 5)
-}
-const melon: Veg = (b, far) => {
-  const n = far ? 8 : 18
-  ball(
-    b,
-    (_, k) => (k % 3 ? '#3f9a45' : '#a9d86a'),
-    0,
-    1.4,
-    0,
-    2.1,
-    1.5,
-    n,
-    far ? 4 : 8,
-  )
-}
-const cabbage: Veg = (b, far, seed) => {
-  b.kind = KIND.leaf
-  const n = far ? 4 : 9
-  for (let i = 0; i < n; i++) {
-    const a = seed + i * 2.4
-    const r = i < n / 2 ? 1.3 : 0.8
-    b.lump(
-      i % 2 ? '#a8d86a' : '#86c455',
-      Math.cos(a) * r,
-      0.7 + (i / n) * 0.6,
-      Math.sin(a) * r,
-      0.95,
-      0.75,
-      0.95,
-      seed + i,
-      0,
-      '#c4e88a',
-    )
-  }
-  b.lump('#d2f09a', 0, 1.2, 0, 1.1, 1, 1.1, seed)
-  b.kind = KIND.plain
-}
-const tomato: Veg = (b, far, seed) => {
-  for (const [x, z] of [
-    [-0.9, 0],
-    [0.9, 0],
-  ])
-    b.tube('#d9b27a', x, -0.4, z, 0.12, x * 0.5, 6.6, z, 0.1, 4)
-  b.kind = KIND.leaf
-  b.sway = 0.04
-  for (let i = 0; i < (far ? 2 : 5); i++)
-    b.lump(
-      i % 2 ? '#4f9a3c' : '#62ad45',
-      (hash(seed + i) - 0.5) * 1.2,
-      1.3 + i * (far ? 2.6 : 1.05),
-      (hash(seed * 3 + i) - 0.5) * 1.2,
-      1.3,
-      far ? 1.7 : 1,
-      1.3,
-      seed + i,
-    )
-  b.kind = KIND.gloss
-  for (let i = 0; i < (far ? 4 : 11); i++) {
-    const a = seed + i * 2.4
-    ball(
-      b,
-      i % 5 ? '#e8342a' : '#ffa63a',
-      Math.cos(a) * 1.35,
-      0.9 + (i / (far ? 4 : 11)) * 5,
-      Math.sin(a) * 1.35,
-      0.5,
-      0.44,
-      far ? 5 : 9,
-      far ? 3 : 6,
-    )
-  }
-  b.sway = 0
-  b.kind = KIND.plain
-}
-const corn: Veg = (b, far, seed) => {
-  b.phase = hash(seed)
-  for (let i = 0; i < (far ? 2 : 3); i++) {
-    const a = seed + i * 2.2
-    const [x, z] = [Math.cos(a) * 1.1, Math.sin(a) * 1.1]
-    b.kind = KIND.leaf
-    b.sway = 0.05
-    b.tube(
-      '#79b04a',
-      x,
-      -0.4,
-      z,
-      0.2,
-      x,
-      7.4 + hash(i + seed),
-      z,
-      0.08,
-      far ? 3 : 5,
-    )
-    for (let k = 0; k < (far ? 3 : 7); k++) {
-      const t = a + k * 2.3
-      const y = 1 + k * (far ? 2 : 0.85)
-      b.sway = 0.12
-      pipe(
-        b,
-        k % 2 ? '#5fa63f' : '#86c455',
-        [
-          [x, y, z],
-          [x + Math.cos(t) * 1.1, y + 1.1, z + Math.sin(t) * 1.1],
-          [x + Math.cos(t) * 2, y + 0.5, z + Math.sin(t) * 2],
-        ],
-        (u) => 0.26 * (1 - u) + 0.03,
-        3,
-      )
-    }
-    b.sway = 0.05
-    b.kind = KIND.plain
-    if (!far) b.tube('#ffd23a', x + 0.35, 3.4, z, 0.34, x + 0.8, 5, z, 0.16, 7)
-    b.cone('#d9b86a', x, 7.4, z, 0.4, 1.5, 5)
-  }
-  b.sway = b.phase = 0
-}
-/** Sunflowers watch the race. */
-const sunflower: Veg = (b, far, seed) => {
-  const tall = 7.5 + hash(seed) * 2.5
-  b.phase = hash(seed)
-  b.kind = KIND.leaf
-  b.sway = 0.05
-  b.tube('#5f9a3a', 0, -0.4, 0, 0.26, 0, tall, 0, 0.17, far ? 3 : 6)
-  if (!far)
-    for (let i = 0; i < 4; i++) {
-      const s = i % 2 ? 1 : -1
-      b.box('#6fb044', s * 0.9, 1.8 + i * 1.2, 0, 1.7, 0.1, 0.9, { z: s * 0.5 })
-    }
-  b.kind = KIND.plain
-  const n = far ? 8 : 16
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2
-    const [x, y] = [Math.cos(a), Math.sin(a)]
-    b.tube(
-      i % 2 ? '#ffc928' : '#ffb01c',
-      x * 0.9,
-      tall + y * 0.9,
-      0.3,
-      far ? 0.6 : 0.36,
-      x * 2,
-      tall + y * 2,
-      0.15,
-      0.06,
-      4,
-    )
-  }
-  b.tube('#7a4a24', 0, tall, 0.1, 1.15, 0, tall, 0.6, 1.05, far ? 7 : 14)
-  if (!far) {
-    // It is glad that you came.
-    for (const x of [-0.36, 0.36])
-      ball(b, '#fff8ec', x, tall + 0.25, 0.62, 0.2, 0.26, 7, 5)
-    for (const x of [-0.34, 0.34])
-      ball(b, INK, x, tall + 0.24, 0.76, 0.1, 0.14, 6, 4)
-    for (let i = 0; i < 5; i++) {
-      const a = Math.PI * (1.18 + i * 0.16)
-      b.box(
-        '#fff8ec',
-        Math.cos(a) * 0.55,
-        tall + 0.05 + Math.sin(a) * 0.5,
-        0.64,
-        0.24,
-        0.12,
-        0.1,
-        { z: a + Math.PI / 2 },
-      )
-    }
-  }
-  b.sway = b.phase = 0
-}
-const beans: Veg = (b, far, seed) => {
-  for (let i = 0; i < 4; i++) {
-    const a = seed + (i * Math.PI) / 2
-    b.tube(
-      '#c99a60',
-      Math.cos(a) * 2.2,
-      -0.4,
-      Math.sin(a) * 2.2,
-      0.13,
-      0,
-      8,
-      0,
-      0.1,
-      4,
-    )
-    b.kind = KIND.leaf
-    for (let k = 0; k < (far ? 2 : 5); k++) {
-      const u = (k + 0.6) / (far ? 2.6 : 5.8)
-      b.sway = 0.04
-      b.lump(
-        k % 2 ? '#4f9a3c' : '#86c455',
-        Math.cos(a) * 2.2 * (1 - u),
-        u * 7.4,
-        Math.sin(a) * 2.2 * (1 - u),
-        0.8 * (1.3 - u),
-        far ? 1.6 : 0.9,
-        0.8 * (1.3 - u),
-        seed + i * 5 + k,
-      )
-      b.sway = 0
-    }
-    b.kind = KIND.plain
-  }
-}
-
-function* garden(stage: Stage): Generator<string, void> {
-  // Which vegetable stands where: nearest the road first, tall ones behind.
-  const plan: [s0: number, s1: number, side: number, near: Veg, back: Veg][] = [
-    [1030, 1050, -1, cabbage, corn],
-    [1030, 1046, 1, carrot, tomato],
-    [1052, 1072, -1, pumpkin, sunflower],
-    [1048, 1068, 1, cabbage, beans],
-    [1074, 1092, -1, carrot, sunflower],
-    [1070, 1088, 1, melon, corn],
-    [1094, 1110, -1, melon, corn],
-    [1090, 1108, 1, pumpkin, tomato],
-  ]
-  for (const [n, [s0, s1, side, near, back]] of plan.entries()) {
-    const gap = side > 0 ? 5.4 : 4.4
-    for (let s = s0 + 2, i = 0; s <= s1; s += gap, i++) {
-      const edge = reach(stage.sample(s), side)
-      for (const [out, veg, size] of [
-        [3.2, near, 0.92],
-        [8, back, 1.05],
-        [13, n % 2 ? back : sunflower, 1.1],
-      ] as const) {
-        const at = stage.site(s + (out > 5 ? 2 : 0), side * (edge + out))
-        const k = n * 31 + i * 7 + out
-        stage.stand(
-          at,
-          (b, far) => veg(b, far, k),
-          size * (0.88 + hash(k) * 0.24),
-          veg === sunflower ? (side < 0 ? 0.7 : -0.7) : 0,
-        )
-      }
-    }
-    // Beds of dug earth between planks.
-    for (let s = s0; s < s1; s += 4) {
-      const lat = side * (reach(stage.sample(s), side) + 3.2)
-      const at = stage.site(s + 2, lat)
-      stage.stand(at, (b) => {
-        b.kind = KIND.rock
-        b.box(DIRT[((s / 4) % 3) | 0], 0, 0.1, 0, 4.5, 0.7, 3.4)
-        b.kind = KIND.wood
-        b.box('#b97c44', 0, 0.2, 1.8, 4.6, 1, 0.24)
-        b.kind = KIND.plain
-      })
-    }
-    yield 'bed'
-  }
-  stage.notice(
-    1032,
-    -12.4,
-    'THE VEGGIE PATCH. TRESPASSERS WILL BE FED',
-    8.6,
-    2,
-    'wood',
-    4.4,
-  )
-  stage.notice(1070, 12.6, 'SCARECROW ON DUTY. MOSTLY.', 7, 1.8, 'warn', 4.2)
-  stage.notice(1096, -12.6, 'BEWARE OF THE ZUCCHINI', 7, 1.8, 'warn', 4.2)
-  // A wheelbarrow and a watering can.
-  stage.stand(
-    stage.site(1048, -12),
-    (b, far) => {
-      b.kind = KIND.gloss
-      plate(
-        b,
-        RED,
-        [
-          [-2, 1],
-          [1.6, 1],
-          [2.4, 2.6],
-          [-2.6, 2.6],
-        ],
-        -1.1,
-        1.1,
-      )
-      b.kind = KIND.plain
-      b.box(DIRT[0], 0, 2.6, 0, 4, 0.5, 1.9)
-      b.tube(INK, 2, 0.7, -0.2, 0.75, 2, 0.7, 0.2, 0.75, far ? 6 : 12)
-      for (const z of [-0.9, 0.9])
-        b.tube('#b97c44', 2, 0.8, z * 0.4, 0.12, -4, 2.3, z, 0.12, 4)
-      ball(b, '#f58220', -0.4, 3.2, 0, 0.9, 0.7, 10, 6)
-    },
-    1.2,
-    0.4,
-  )
-  stage.stand(
-    stage.site(1090, 12.4),
-    (b, far) => {
-      const n = far ? 7 : 14
-      b.kind = KIND.gloss
-      lathe(
-        b,
-        '#2fa08c',
-        0,
-        0,
-        0,
-        [
-          [1.5, 0],
-          [1.6, 0.3],
-          [1.35, 2.8],
-          [1.2, 3],
-        ],
-        n,
-      )
-      b.tube('#2fa08c', 1.2, 1, 0, 0.3, 3.4, 3, 0, 0.22, 6)
-      b.tube('#ffc531', 3.3, 2.8, 0, 0.3, 3.8, 3.4, 0, 0.7, n)
-      pipe(
-        b,
-        '#ffc531',
-        [
-          [-1.3, 2.6, 0],
-          [-2.8, 2.6, 0],
-          [-2.6, 0.9, 0],
-          [-1.4, 0.7, 0],
-        ],
-        0.16,
-        5,
-      )
-      pipe(
-        b,
-        '#ffc531',
-        [
-          [-0.9, 2.9, 0],
-          [0, 4, 0],
-          [0.9, 2.9, 0],
-        ],
-        0.16,
-        5,
-      )
-      b.kind = KIND.plain
-    },
-    1,
-    0.8,
-  )
-  for (let s = 1040; s < 1110; s += 22) {
-    const p = stage.onRoad(s, s % 44 ? 9.6 : -9.6)
-    stage.lamps.add(p.x, p.y + 4.6, p.z, '#ffb566', 15, 1.2)
-    stage.close({ ...p }, (b) => {
-      b.tube('#7d5233', 0, -0.4, 0, 0.18, 0, 4.6, 0, 0.14, 5)
-      b.box(INK, 0, 5.3, 0, 1, 0.16, 1)
-      b.glow = 1
-      b.box('#ffb84a', 0, 4.8, 0, 0.66, 0.8, 0.66)
-      b.glow = 0
-    })
-  }
-}
-
-// ---- Fence ------------------------------------------------------------
-
-/** One board of the fence, with a pointed top. */
-function board(
-  b: Bag,
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  high: number,
-  c: string,
-) {
-  b.box(c, x, y + high / 2 - 0.4, z, w - 0.08, high + 0.8, 0.22)
-}
-
-function fences(stage: Stage) {
-  const high = 6.4
-  crossing(stage, high)
-  // Along both sides of the yard.
-  for (const side of [-1, 1])
-    for (let s = 1130; s < 1212; s += 1.7) {
-      const p = stage.sample(s)
-      const u = (s - p.s) as number
-      const lat = side * (reach(p, side) + 9.5)
-      const at = stage.site(s, lat)
-      const x = at.x + p.tx * u
-      const z = at.z + p.tz * u
-      const k = Math.round(s / 1.7)
-      stage.plot.at(s).forEach((b, level) => {
-        if (level && k % 2) return
-        b.kind = KIND.wood
-        b.place(x, at.y, z, p.yaw + Math.PI / 2)
-        board(
-          b,
-          0,
-          0,
-          0,
-          level ? 3.4 : 1.7,
-          high + (k % 2) * 0.24,
-          FENCE[k % 3],
-        )
-        if (level === 0)
-          for (const y of [1.2, 4.6])
-            b.box('#a9875a', 0, y, side * -0.2, 1.74, 0.4, 0.16)
-        b.home()
-        b.kind = KIND.plain
-      })
-    }
-}
-
-/** The fence that the karts fly over. */
-function crossing(stage: Stage, high: number) {
-  const p = stage.onRoad(R.fence)
-  const w = reach(p.p, 1)
-  for (const side of [-1, 1])
-    for (let i = 0; i < 26; i++) {
-      const lat = side * (w + 1.2 + i * 1.7)
-      const at = stage.site(R.fence, lat)
-      stage.plot.at(R.fence).forEach((b, level) => {
-        if (level && i % 2) return
-        b.kind = KIND.wood
-        b.place(at.x, at.y, at.z, p.yaw)
-        board(
-          b,
-          0,
-          0,
-          0,
-          level ? 3.4 : 1.7,
-          high + (i % 2) * 0.24,
-          FENCE[i % 3],
-        )
-        if (level === 0)
-          for (const y of [1.2, 4.6])
-            b.box('#a9875a', 0, y, 0.2, 1.74, 0.4, 0.16)
-        b.home()
-        b.kind = KIND.plain
-      })
-    }
-  // Below the jump the boards end in the air.
-  prop(stage, R.fence, p.x, p.y, p.z, p.yaw, (b, far) => {
-    b.kind = KIND.wood
-    const n = far ? 6 : 12
-    for (let i = 0; i < n; i++)
-      b.box(
-        FENCE[i % 3],
-        -w + ((i + 0.5) * 2 * w) / n,
-        -3.4,
-        -0.4,
-        (2 * w) / n - 0.06,
-        6.4,
-        0.24,
-      )
-    b.kind = KIND.plain
-    for (const x of [-w - 0.6, w + 0.6]) {
-      b.box(RED, x, 1.6, 0, 0.9, 6.4, 0.9)
-      b.box(CREAM, x, 5, 0, 1.3, 0.5, 1.3)
-      ball(b, GOLD, x, 5.9, 0, 0.7, undefined, far ? 6 : 10, 6)
-    }
-  })
-  stage.signs.add(
-    'KEEP OUT. (KARTS WELCOME)',
-    'wood',
-    p.x,
-    p.y + 7.4,
-    p.z,
-    p.yaw,
-    15,
-    2.4,
-  )
-  stage.plot.both(R.fence, (b) => {
-    b.place(p.x, p.y, p.z, p.yaw)
-    for (const x of [-7, 7]) b.box('#7d5233', x, 5.6, -0.1, 0.4, 4.4, 0.4)
-    b.box('#7d5233', 0, 6, -0.1, 2 * w + 1, 0.4, 0.4)
-    b.home()
-  })
-}
-
-// ---- Pool and patio ---------------------------------------------------
-
-/** Moving water in the pool. */
-export function poolWater(sheet: Sheet, stage: Stage) {
-  const [s0, s1] = R.pool
+export function poolWater(sheet: Sheet) {
+  const { x, z0, z1, half, y } = POOL
   const rows: number[][] = []
-  for (let s = s0; s <= s1; s += 2) {
-    const p = stage.sample(s)
-    const end = s === s0 || s === s1
-    rows.push(
-      [-7.5, -4.5, -1.5, 1.5, 4.5].map((lat, i) => {
-        const x = p.x - p.nx * lat
-        const z = p.z - p.nz * lat
-        return sheet.vert(
-          x,
-          p.y - p.ny * lat + 0.12,
+  for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / 12) {
+    const row: number[] = []
+    for (let k = 0; k <= 10; k++) {
+      const q = (k / 10) * 2 - 1
+      const rim = max(0, abs(q) - 0.86) * 2.2 + max(0, (z - z1 + 2) / 6)
+      row.push(
+        sheet.vert(
+          x - q * half,
+          y + 0.04 * sin(z + k),
           z,
-          s * 0.4,
-          lat,
+          z,
+          q * half,
           FLOW.creek,
-          end || i % 4 === 0 ? 0.7 : 0.12,
-        )
-      }),
-    )
+          0.05 + rim * 0.4,
+        ),
+      )
+    }
+    rows.push(row)
   }
   sheet.grid(rows)
+  sheet.cut()
 }
 
 function pool(stage: Stage) {
-  const [s0, s1] = R.pool
-  patch(stage, s0, s1, -7.5, 4.5, '#1f9fd8', { lift: 0.04 })
-  // A rim of pale stone, lanes, and a number for how shallow it is.
-  for (const [a, c] of [
-    [-8.7, -7.5],
-    [4.5, 5.7],
-  ])
-    patch(stage, s0 - 1.2, s1 + 1.2, a, c, '#f3ead8', {
-      lift: 0.09,
-      kind: KIND.tile,
-    })
-  for (const [a, c] of [
-    [s0 - 1.2, s0],
-    [s1, s1 + 1.2],
-  ])
-    patch(stage, a, c, -8.7, 5.7, '#f3ead8', { lift: 0.09, kind: KIND.tile })
-  // A slide with a loop that nobody approved.
-  const at = stage.site(1152, -19.4)
-  stage.stand(
-    at,
-    (b, far) => {
-      const n = far ? 7 : 18
-      const path = Array.from({ length: n + 1 }, (_, i) => {
-        const u = i / n
-        const a = u * Math.PI * 2.6
-        return [
-          Math.cos(a) * 3.4 * (1 - u * 0.2),
-          9.4 - u * 8.4,
-          Math.sin(a) * 3.4 + u * 6 - 1,
-        ] as const
-      })
-      b.kind = KIND.gloss
-      pipe(b, '#ff8a3d', path, 1.05, far ? 5 : 9)
-      b.kind = KIND.plain
-      b.tube(CHALK, 0, 0, -1, 0.4, 0, 10, -1, 0.4, 6)
-      b.box(ROYAL, 3.4, 9.4, -2.4, 3.4, 0.3, 3)
-      for (let i = 0; i < (far ? 4 : 10); i++)
-        b.box(CHALK, 4.4, 0.8 + i * (far ? 2.2 : 0.9), -3.6, 1.6, 0.16, 0.3)
-      for (const x of [3.6, 5.2])
-        b.tube(CHALK, x, 0, -3.7, 0.12, x, 11, -3.7, 0.12, 4)
-      umbrella(b, far, RED, CREAM, 3.4, -2.4, 13)
-    },
-    1.05,
-  )
-  // The diving board and its jury.
-  const dive = stage.site(1139, 15.4)
-  stage.stand(dive, (b, far) => {
-    b.box(CHALK, 0, 1.5, -1, 2.6, 3.6, 3)
-    b.box('#3fb4e0', 0, 3.5, 3, 2, 0.24, 9)
-    if (!far)
-      for (let i = 0; i < 3; i++) b.box(CHALK, 0, 0.6 + i, -2.7, 1.8, 0.2, 0.7)
-  })
-  const jury = stage.site(1158, 15.6)
-  stage.stand(
-    jury,
-    (b, far) => {
-      b.box(ROYAL, 0, 1.1, 1.4, 10, 2.6, 0.5)
-      b.box(GOLD, 0, 2.5, 1.2, 10.4, 0.24, 1.4)
-      ;[0, 1, 2].forEach((i) => {
-        const from = b.pos.length
-        b.cheer = 0.3
-        b.phase = i / 3
-        person(b, far, {
-          ...fanLooks(i * 5 + 2),
-          shirt: PARTY[i],
-          arms: [2.9, 2.9],
-        })
-        b.rework(from, (v) =>
-          v.set(v.x * 1.5 + (i - 1) * 3.2, v.y * 1.5 + 0.4, v.z * 1.5),
+  const { x, z0, z1, half, y } = POOL
+  const s = 1246
+  prop(stage, s, x, y, (z0 + z1) / 2, 0, (b, far) => {
+    const long = z1 - z0
+    // Coping stones, and a band of painted tiles above the water.
+    for (const q of [-1, 1]) {
+      const n = far ? 3 : 14
+      for (let k = 0; k < n; k++) {
+        const z = -long / 2 + ((k + 0.5) * long) / n
+        b.kind = KIND.concrete
+        b.box(
+          pick(['#efe3cc', '#e6d8be', '#f4ead6'], k),
+          q * (half + 0.55),
+          0.5,
+          z,
+          1.4,
+          0.34,
+          long / n - 0.06,
         )
-        b.cheer = 0
-        b.phase = 0
-      })
-    },
-    1,
-  )
-  ;['10', '10', '9.9'].forEach((n, i) =>
-    tag(stage, jury, n, 6.4, 0.6, 2.4, 1.8, (i - 1) * 3.2),
-  )
-  stage.letter(jury, 'CANNONBALL JURY', 1.2, 1.7, 9, 1.4, {
-    back: '#2352b8',
-    edge: '#2352b8',
-    ink: '#ffffff',
-    bare: true,
-  })
-  stage.notice(
-    1140,
-    -13.6,
-    'NO RUNNING. SPLASHING REQUIRED.',
-    7.4,
-    1.8,
-    'street',
-    4.4,
-  )
-  for (const [s, lat, c] of [
-    [1172, 15, '#2fae5e'],
-    [1132, -14.4, '#e5382f'],
-  ] as const)
-    stage.stand(
-      stage.site(s, lat),
-      (b, far) => {
-        umbrella(b, far, c, CREAM, 0, 0, 3)
-        for (const x of [-1.7, 1.7]) {
-          b.box(CREAM, x, 0.5, 0.6, 0.9, 0.16, 2.6)
-          b.box(CREAM, x, 0.95, -0.95, 0.9, 0.16, 1.2, { x: -0.9 })
-          b.box(c, x, 0.6, 0.9, 0.7, 0.08, 1.6)
-        }
-      },
-      1.7,
-    )
-  const mid = stage.onRoad((s0 + s1) / 2, -1.5)
-  stage.lamps.add(mid.x, mid.y + 1.6, mid.z, '#4fd0ff', 15, 1.7)
-}
-
-export function rubberDuck(b: Bag, far: boolean) {
-  const n = far ? 7 : 14
-  b.kind = KIND.gloss
-  ball(b, '#ffd22e', 0, 1.2, 0, 1.7, 1.2, n, far ? 4 : 8)
-  b.cone('#ffd22e', 0, 1.6, -1.5, 0.7, 1.3, 6)
-  ball(b, '#ffd22e', 0, 2.9, 0.7, 1.05, undefined, n, far ? 4 : 8)
-  b.box('#ff8a2e', 0, 2.75, 1.85, 0.9, 0.3, 0.8)
-  b.kind = KIND.plain
-  for (const x of [-0.46, 0.46]) ball(b, INK, x, 3.2, 1.55, 0.18, 0.22, 6, 4)
-}
-
-/** Jed cooks for everybody, all day. */
-function grill(stage: Stage) {
-  const at = turned(stage.site(1190, -16), 0.75)
-  stage.stand(
-    at,
-    (b, far) => {
-      const n = far ? 7 : 14
-      // A grill as big as a car.
-      b.kind = KIND.gloss
-      b.box('#2b3145', 0, 1.7, 0, 5.6, 1.7, 2.4)
-      b.tube(RED, -2.8, 2.9, -0.4, 1.4, 2.8, 2.9, -0.4, 1.4, n)
-      b.kind = KIND.metal
-      b.tube(STEEL, -1.9, 3.7, 1, 0.12, 1.9, 3.7, 1, 0.12, 6)
-      b.box(STEEL, 3.9, 2.4, 0, 2.2, 0.16, 2.2)
-      b.box(STEEL, -3.9, 2.4, 0, 2.2, 0.16, 2.2)
-      b.kind = KIND.plain
-      for (const x of [-2.4, 2.4]) b.box('#2b3145', x, 0.5, 0, 0.3, 1.4, 2)
-      for (const x of [-1.6, 0, 1.6])
-        b.tube(GOLD, x, 1.7, 1.2, 0.24, x, 1.7, 1.4, 0.24, 8)
-      b.glow = 1
-      b.box('#ff6a1e', 0, 2.62, 1.21, 4.8, 0.2, 0.06)
-      b.glow = 0
-      if (far) return
-      // Burgers and sausages wait on the side.
-      for (let i = 0; i < 3; i++) {
-        ball(
-          b,
-          '#d99a4a',
-          3.4 + (i % 2) * 0.9,
-          2.72 + (i > 1 ? 0.4 : 0),
-          i === 1 ? -0.4 : 0.4,
-          0.42,
-          0.24,
-          9,
-          5,
-        )
-        ball(
-          b,
-          '#6b3a20',
-          3.4 + (i % 2) * 0.9,
-          2.6 + (i > 1 ? 0.4 : 0),
-          i === 1 ? -0.4 : 0.4,
-          0.45,
-          0.12,
-          9,
-          4,
-        )
-        b.tube(
-          '#c4552f',
-          -4.6 + i * 0.6,
-          2.65,
-          -0.7,
-          0.18,
-          -4.6 + i * 0.6,
-          2.65,
-          0.7,
-          0.18,
-          6,
+        b.kind = KIND.tile
+        b.box(
+          k % 2 ? ROYAL : '#46b4ff',
+          q * (half + 0.02),
+          0.08,
+          z,
+          0.14,
+          0.6,
+          long / n,
         )
       }
-    },
-    1.25,
-  )
-  stage.letter(at, "JED'S GRILL", 9, -2.6, 9.4, 2.4, {
-    back: '#e5382f',
-    edge: '#ffc531',
-    ink: '#ffffff',
-    lit: true,
+    }
+    for (const [z, q] of [[-long / 2 - 0.5, -1]] as const) {
+      b.kind = KIND.concrete
+      b.box('#efe3cc', 0, 0.5, z, half * 2 + 2.4, 0.34, 1.2)
+      b.kind = KIND.tile
+      b.box(ROYAL, 0, -0.4, z - q * 0.55, half * 2, 1.6, 0.1)
+    }
+    if (far) return
+    // Ladders, a net, and depth marks by somebody honest.
+    b.kind = KIND.chrome
+    for (const q of [-1, 1])
+      for (const o of [-0.5, 0.5])
+        pipe(
+          b,
+          '#e8eef2',
+          [
+            [q * (half - 0.3), -1.2, 6 + o],
+            [q * (half - 0.3), 1.6, 6 + o],
+            [q * (half + 0.5), 1.9, 6 + o],
+            [q * (half + 1.1), 1.4, 6 + o],
+            [q * (half + 1.1), 0.5, 6 + o],
+          ],
+          0.09,
+          9,
+        )
+    b.kind = KIND.plain
+    const mark = (text: string, z: number) => {
+      for (const q of [-1, 1]) {
+        const from = b.pos.length
+        words(b, text, 0, -0.3, 0, 0.62, NAVY, 0.03)
+        b.rework(from, (v) =>
+          v.set(q * (half + 0.55) + q * v.y, 0.7 + v.z, z - q * v.x),
+        )
+      }
+    }
+    mark('WET', -9)
+    mark('4 FT', 0)
+    mark('0 FT', 11)
+    // Floats that are not in anybody's way.
+    b.kind = KIND.gloss
+    const ringOf = (fx: number, fz: number, c: string, d: string) => {
+      const n = 26
+      const pts = Array.from({ length: n + 1 }, (_, k) => {
+        const e = (k / n) * PI * 2
+        return [fx + cos(e) * 1.05, 0.24, fz + sin(e) * 1.05] as const
+      })
+      for (let k = 0; k < n; k++)
+        pipe(b, k % 6 < 3 ? c : d, [pts[k], pts[k + 1]], 0.42, 14)
+    }
+    ringOf(-9.6, 9.4, '#ff7ab0', '#fff3dc')
+    ringOf(9.4, -2, '#ffc531', '#ffffff')
+    b.kind = KIND.plain
   })
-  stage.letter(at, 'MEDIUM RARE OR MEDIUM ACCIDENT', 7, -2.55, 9.4, 1.5, 'wood')
-  stage.stand(at, (b) => {
-    for (const x of [-4.4, 4.4]) b.box('#7d5233', x, 4.8, -2.9, 0.4, 11, 0.4)
-  })
-  stage.stand(
-    at,
-    (b, far) => {
-      const from = b.pos.length
-      b.cheer = 0.12
-      person(b, far, { ...FAMILY.jed, arms: [0.8, 2.6] })
-      b.rework(from, (v) => v.set(v.x * 2.4 - 6.2, v.y * 2.4, v.z * 2.4 + 1.4))
-      b.cheer = 0
-      // Tongs.
-      for (const z of [-0.12, 0.12])
-        b.tube(STEEL, -7.7, 5.5, 1.6 + z, 0.07, -8.2, 7.2, 1.6 + z * 3, 0.05, 4)
-    },
-    1.1,
-  )
-  stage.lamp(at, '#ff9a4a', 15, 1.7, 4)
+  // Lamps under the water make it glow in the evening.
+  for (const q of [-1, 1])
+    for (const z of [50, 62])
+      stage.lamps.add(x + q * 9.6, y - 0.2, z, '#5fe0ff', 13, 1.5)
 }
 
-/** Theresa has said no. She waves a towel all the same. */
-function theresa(stage: Stage) {
-  const at = turned(stage.site(1196, 15.4), -0.75)
-  stage.stand(
-    at,
-    (b, far) => {
-      const from = b.pos.length
-      b.cheer = 0.2
-      b.phase = 0.4
-      person(b, far, { ...FAMILY.theresa, arms: [2.8, 2.5] })
-      b.rework(from, (v) => v.set(v.x * 2.4, v.y * 2.4, v.z * 2.4))
-      b.cheer = 0
-      b.sway = 0.2
-      plate(
-        b,
-        '#ff8fc0',
-        [
-          [-3.4, 6.2],
-          [-1.6, 5.8],
-          [-1.4, 8.6],
-          [-3.2, 9],
-        ],
-        0.3,
-        0.4,
-      )
-      plate(
-        b,
-        CHALK,
-        [
-          [-3.4, 6.8],
-          [-1.6, 6.4],
-          [-1.55, 6.9],
-          [-3.35, 7.3],
-        ],
-        0.24,
-        0.46,
-      )
-      b.sway = 0
-      b.phase = 0
-    },
-    1.1,
+/** The diving board: a plank with a spring, and a rail to hold on to. */
+function board(stage: Stage) {
+  runner(
+    stage,
+    1216,
+    1235.4,
+    -3.3,
+    3.3,
+    (s) => (Math.floor(s / 1.4) % 2 ? '#46b4ff' : '#7fd0ff'),
+    { lift: 0.14, kind: KIND.gloss, step: 1.4, deep: 0.5, side: '#ffffff' },
   )
-  stage.letter(
-    at,
-    'THERESA SAID NO',
-    9.8,
-    -1.6,
-    9,
-    2,
-    { back: '#fff8ec', edge: '#ff8fc0', ink: '#c2347a', lit: true },
-    1.4,
-  )
-  tag(stage, at, '(ASK JED)', 8, -1.55, 5, 1.8, 1.4)
-  stage.stand(at, (b) => {
-    for (const x of [-2.4, 5.2]) b.box('#7d5233', x, 5, -1.9, 0.36, 11, 0.36)
+  for (const lat of [-3.3, 3.3])
+    runner(stage, 1216, 1235.4, lat - 0.16, lat + 0.16, () => '#ffffff', {
+      lift: 0.2,
+      kind: KIND.gloss,
+      deep: 0.5,
+    })
+  const p = stage.onRoad(1226)
+  prop(stage, 1226, p.x, p.y, p.z, p.yaw, (b, far) => {
+    b.kind = KIND.chrome
+    for (const q of [-1, 1]) {
+      const x = q * 3.9
+      pipe(
+        b,
+        '#e8eef2',
+        [
+          [x, -1, 5],
+          [x, 2.1, 4.6],
+          [x, 2.5, 3.4],
+          [x, 2.5, -1.4],
+          [x, 2, -2.6],
+          [x, -1, -3],
+        ],
+        0.13,
+        far ? 5 : 12,
+      )
+      pipe(
+        b,
+        '#e8eef2',
+        [
+          [x, 1.3, 4.7],
+          [x, 1.3, -2.8],
+        ],
+        0.08,
+        far ? 4 : 9,
+      )
+    }
+    b.kind = KIND.plain
   })
-  // The long table is laid.
-  const table = stage.site(1180, 15.2)
-  stage.stand(
-    table,
-    (b, far) => {
-      b.box(CHALK, 0, 2, 0, 9, 0.26, 3)
-      b.box(RED, 0, 2.06, 0, 9.04, 0.2, 1)
-      for (const x of [-4, 4]) b.box('#b97c44', x, 0.9, 0, 0.3, 2, 2.4)
+  // Two flags, and what the board has to say about safety.
+  for (const lat of [-12.4, 12.4]) {
+    const at = stage.onRoad(1222, lat)
+    prop(stage, 1222, at.x, at.y, at.z, at.yaw, (b, far) => {
+      b.kind = KIND.wood
+      b.box('#8a5a34', 0, 1.6, 0, 0.3, 4.4, 0.3)
+      b.box('#fff3dc', 0, 3.6, 0.2, 4.6, 2.5, 0.16)
+      b.kind = KIND.plain
       if (far) return
-      // Cake, melon, jug and plates.
+      if (lat < 0) {
+        words(b, 'NO RUNNING', 0, 3.9, 0.3, 0.52, RED, 0.04)
+        words(b, 'KARTS OK', 0, 3, 0.3, 0.52, INK, 0.04)
+      } else {
+        words(b, 'LAST ONE IN', 0, 3.9, 0.3, 0.46, ROYAL, 0.04)
+        words(b, 'IS A SPROUT', 0, 3, 0.3, 0.46, '#2f8a3e', 0.04)
+      }
+    })
+  }
+}
+
+/** Four judges, of whom one has standards. */
+function judges(stage: Stage) {
+  const at = stage.onRoad(1265, -15.5)
+  prop(
+    stage,
+    1264,
+    at.x,
+    at.y + 0.2,
+    at.z,
+    at.yaw + PI * 0.25 - PI / 2,
+    (b, far) => {
+      b.kind = KIND.planks
+      b.box('#d3a062', 0, 0.9, 0.9, 12, 0.24, 1.4)
+      b.kind = KIND.fabric
+      b.box(ROYAL, 0, 0.36, 1.62, 12, 1.1, 0.08)
+      b.kind = KIND.plain
+      if (!far) words(b, 'CANNONBALL JUDGES', 0, 0.14, 1.7, 0.5, GOLD, 0.04)
+      const cards: [string, string, string][] = [
+        ['emerson', '10', '#ffc531'],
+        ['eliza', '10', '#ff7fb0'],
+        ['everlyn', '9000', '#8d6be0'],
+        ['theresa', '4', '#25b5b0'],
+      ]
+      cards.forEach(([who, mark, tone], i) => {
+        const x = -4.2 + i * 2.8
+        const kin = KIN[who]
+        figure(b, {
+          x,
+          z: -0.1,
+          y: 0.2,
+          size: 1.45,
+          hands: [
+            [0.3, 1.86, 0.24],
+            [-0.3, 1.86, 0.24],
+          ],
+          top: tone,
+          hair: kin.hair,
+          skin: kin.skin,
+          pants: kin.pants,
+          hop: 0.4,
+        })
+        b.kind = KIND.cardboard
+        b.box('#fffaf0', x, 3.42, 0.42, 2, 1.4, 0.08)
+        b.kind = KIND.plain
+        if (!far)
+          words(
+            b,
+            mark,
+            x,
+            3.06,
+            0.5,
+            mark.length > 2 ? 0.5 : 0.76,
+            mark === '4' ? RED : INK,
+            0.03,
+          )
+      })
+    },
+  )
+}
+
+/** Where Jed is in charge, and where nobody else has to be. */
+function patio(stage: Stage) {
+  const lounge = (b: Bag, far: boolean, c: string) => {
+    b.kind = KIND.steel
+    for (const x of [-0.42, 0.42])
+      b.tube('#dfe5ea', x, 0.34, -1, 0.05, x, 0.34, 1, 0.05, far ? 4 : 8)
+    b.kind = KIND.fabric
+    b.bevel = 0.08
+    b.box(c, 0, 0.44, 0.35, 0.95, 0.16, 1.4)
+    b.box(c, 0, 0.82, -0.72, 0.95, 0.16, 1.1, { x: 0.9 })
+    b.bevel = undefined
+    b.kind = KIND.plain
+  }
+  const spots: [number, number, string, number][] = [
+    [50, 1, '#ff8a5c', 0],
+    [54, 1, '#46b4ff', 0],
+    [63, 1, '#ffc531', 0],
+    [50, -1, '#7fd6a4', 0],
+    [58, -1, '#ff7fb0', 0],
+    [62, -1, '#8d6be0', 0],
+  ]
+  spots.forEach(([z, side, c], i) => {
+    const x = POOL.x + side * 15.4
+    prop(
+      stage,
+      1250,
+      x,
+      stage.land.height(x, z) + 0.05,
+      z,
+      side > 0 ? PI / 2 : -PI / 2,
+      (b, far) => {
+        lounge(b, far, c)
+        if (i % 2 === 0) umbrella(b, far, c, '#fff8ec', 1.1, -0.4, 2.7)
+        if (!far) person(b, i * 9 + 2, { y: 0.52, z: 0.1, sits: true })
+      },
+      1.35,
+    )
+  })
+  // The grill, which has its own weather.
+  const [gx, gz] = [-44, 49]
+  prop(
+    stage,
+    1238,
+    gx,
+    stage.land.height(gx, gz),
+    gz,
+    PI / 2 + 0.5,
+    (b, far) => {
+      b.kind = KIND.brick
+      b.box('#b5553a', 0, 0.7, 0, 5, 1.8, 1.5)
+      b.kind = KIND.concrete
+      b.box('#d8d3c6', 0, 1.66, 0, 5.4, 0.16, 1.8)
+      b.kind = KIND.gloss
       lathe(
         b,
-        (j) => ['#fff3f8', '#ff8fc0', '#fff3f8', '#ff8fc0'][j % 4],
-        0,
-        2.1,
+        RED,
+        -1.1,
+        1.74,
         0,
         [
-          [1.1, 0],
-          [1.1, 0.7],
-          [0.75, 0.7],
-          [0.75, 1.3],
-          [0, 1.35],
+          [0.5, 0],
+          [0.86, 0.3],
+          [0.9, 0.62],
+          [0.84, 0.66],
+          [0, 0.62],
         ],
-        14,
+        far ? 8 : 26,
       )
-      ball(b, RED, 0, 3.6, 0, 0.2, undefined, 7, 4)
-      for (const x of [-3.4, -2.2, 2.2, 3.4]) {
-        b.tube('#ffffff', x, 2.14, 0.8, 0.5, x, 2.2, 0.8, 0.56, 10)
-        ball(
+      b.kind = KIND.steel
+      b.box('#c4ccd4', 1.3, 1.8, 0, 1.7, 0.1, 1.1)
+      b.kind = KIND.plain
+      if (!far) {
+        b.kind = KIND.bulb
+        b.glow = 0.7
+        b.phase = 0.3
+        lathe(
           b,
-          ['#e8342a', '#86c455', '#ffb01c'][Math.round(x + 4) % 3],
-          x,
+          '#ff7a2a',
+          -1.1,
           2.36,
-          0.8,
-          0.26,
-          undefined,
-          7,
-          4,
+          0,
+          [
+            [0.74, 0],
+            [0, 0.05],
+          ],
+          16,
         )
-        b.tube(ROYAL, x, 2.1, -0.7, 0.18, x, 2.7, -0.7, 0.22, 7)
+        b.glow = b.phase = 0
+        b.kind = KIND.candy
+        for (let k = 0; k < 4; k++)
+          ball(
+            b,
+            '#7a3f22',
+            -1.45 + (k % 2) * 0.66,
+            2.48,
+            -0.3 + Math.floor(k / 2) * 0.6,
+            0.24,
+            0.1,
+            12,
+            5,
+          )
+        b.kind = KIND.gloss
+        for (let k = 0; k < 3; k++)
+          pipe(
+            b,
+            '#c8482f',
+            [
+              [0.8 + k * 0.4, 1.95, -0.34],
+              [0.84 + k * 0.4, 1.96, 0],
+              [0.8 + k * 0.4, 1.95, 0.34],
+            ],
+            0.09,
+            9,
+          )
+        figure(b, {
+          x: 0.2,
+          z: -1.5,
+          size: 1.2,
+          hat: 'chef',
+          hair: '#ffffff',
+          under: '#7a5a3c',
+          apron: RED,
+          top: '#3aa85c',
+          pants: '#35507e',
+          skin: '#e8b893',
+          hands: [
+            [0.3, 1.2, 0.4],
+            [-0.36, 1.1, 0.42],
+          ],
+        })
       }
+      b.kind = KIND.wood
+      for (const x of [-2.9, 2.9]) b.box('#8a5a34', x, 2.2, -0.9, 0.2, 5, 0.2)
+      b.box('#5d3c22', 0, 4.4, -0.9, 6.6, 1.5, 0.2)
+      b.kind = KIND.plain
+      if (far) return
+      words(b, "JED'S GRILL", 0, 4.5, -0.76, 0.6, GOLD, 0.05)
+      words(b, 'MEDIUM RARE OR', 0, 4.08, -0.76, 0.21, CREAM, 0.03)
+      words(b, 'MEDIUM ACCIDENT', 0, 3.78, -0.76, 0.21, CREAM, 0.03)
     },
-    1,
+    1.35,
   )
-  stage.lamp(at, '#ffc27a', 14, 1.3, 6)
-}
-
-/** Bulbs from the fence to the eaves. */
-function overhead(stage: Stage) {
-  for (let s = 1172, k = 0; s <= 1206; s += 8, k++) {
-    const p = stage.onRoad(s, -16)
-    const q = stage.onRoad(s + (k % 2 ? 6 : 0), 16)
-    stage.plot.at(s).forEach((b, level) => {
-      for (const o of [p, q])
-        b.tube(
-          TERRACOTTA,
-          o.x,
-          o.y - 0.6,
-          o.z,
-          0.24,
-          o.x,
-          o.y + 9,
-          o.z,
-          0.18,
-          level ? 4 : 6,
-        )
-      stringLights(b, [p.x, p.y + 8.9, p.z], [q.x, q.y + 8.9, q.z], {
-        sag: 1.6,
-        n: level ? 7 : 17,
-        colors: ['#ffc56a'],
-        size: level ? 0.4 : 0.26,
+  // Lights over the water, from palm to palm.
+  for (const z of [47, 56, 66])
+    stage.plot.at(1248).forEach((b, level) => {
+      const far = level === 1
+      const y = 9.4
+      for (const x of [-79, -49]) {
+        b.kind = KIND.steel
+        b.tube('#2f4a45', x, y - 1, z, 0.16, x, y + 8, z, 0.12, far ? 4 : 9)
+      }
+      b.kind = KIND.plain
+      stringLights(b, [-79, y + 7.8, z], [-49, y + 7.8, z], {
+        sag: 1.8,
+        n: far ? 12 : 24,
+        size: far ? 0.3 : 0.22,
+        colors: ['#ff4438', '#ffd23c', '#31d67b', '#4aa3ff', '#ff7ac4'],
       })
     })
-    if (k % 2 === 0) {
-      const m = stage.onRoad(s + 2)
-      stage.lamps.add(m.x, m.y + 6.4, m.z, '#ffbe6e', 15, 1.2)
+  stage.lamps.add(-64, 15, 47, '#ffd890', 22, 1.2)
+  stage.lamps.add(-64, 15, 66, '#ffd890', 22, 1.2)
+}
+
+// ------------------------------------------------------------------- the house
+
+const HOUSE = { z: 78, y: 10.4, eave: 17.4 }
+
+/** A gable that faces south, with a room full of lamplight behind it. */
+function wing(b: Bag, far: boolean, side: number) {
+  const w = 18
+  const { eave } = HOUSE
+  const wall = eave - HOUSE.y + 1.4
+  b.kind = KIND.stucco
+  b.box('#f6e3bd', 0, wall / 2 - 1.4, -15, w, wall, 30)
+  // The triangle under the roof.
+  const top = 8.2
+  const v = (x: number, y: number, z: number, c = '#f6e3bd', k = 1) =>
+    b.vert(x, y, z, ink(c), k)
+  const yE = wall - 1.4
+  const g = [v(-w / 2, yE, 0), v(w / 2, yE, 0), v(0, yE + top - 0.6, 0)]
+  b.tri(g[0], g[1], g[2])
+  b.kind = KIND.roof
+  const rows = far ? 2 : 9
+  for (const s of [-1, 1])
+    for (let r = 0; r < rows; r++) {
+      const [u0, u1] = [r / rows, (r + 1) / rows]
+      const line = (u: number, z: number, up = 0) =>
+        [
+          s * (w / 2 + 1.3) * (1 - u),
+          yE - 1.1 + (top + 0.9) * u + up,
+          z,
+        ] as const
+      const c = pick(['#c4552f', '#cf6238', '#b84c2a'], r * 1.7 + side)
+      const lo = 0.24
+      const [z0, z1] = [1.2, -31]
+      if (s < 0)
+        face(
+          b,
+          c,
+          line(u0, z0, lo),
+          line(u0, z1, lo),
+          line(u1, z0),
+          line(u1, z1),
+        )
+      else
+        face(
+          b,
+          c,
+          line(u0, z1, lo),
+          line(u0, z0, lo),
+          line(u1, z1),
+          line(u1, z0),
+        )
     }
+  b.kind = KIND.gloss
+  // Barge boards with a row of lamps.
+  for (const s of [-1, 1]) {
+    b.tube(
+      CHALK,
+      s * (w / 2 + 1.3),
+      yE - 1.2,
+      1.2,
+      0.3,
+      0,
+      yE + top - 0.3,
+      1.2,
+      0.3,
+      far ? 4 : 8,
+    )
+    b.kind = KIND.bulb
+    for (let k = 0; k < (far ? 7 : 15); k++) {
+      const u = (k + 0.5) / (far ? 7 : 15)
+      b.glow = 1
+      b.phase = hash(k + side) * 0.49
+      ball(
+        b,
+        ['#ff4438', '#ffd23c', '#31d67b', '#4aa3ff', '#ff7ac4'][k % 5],
+        s * (w / 2 + 1.3) * (1 - u),
+        yE - 1.6 + (top + 0.9) * u,
+        1.5,
+        0.26,
+        0.34,
+        far ? 5 : 9,
+        far ? 4 : 6,
+      )
+      b.glow = b.phase = 0
+    }
+    b.kind = KIND.gloss
+  }
+  // Windows: two below, a round one above.
+  glazing(b, far, -4.4, 3.1, 0.1, 4.4, 3.4)
+  glazing(b, far, 4.4, 3.1, 0.1, 4.4, 3.4)
+  b.kind = KIND.gloss
+  const n = far ? 8 : 26
+  halo(b, CHALK, 0, yE + 2.6, 0.2, 1.7, 0.4, 0.3, n)
+  b.kind = KIND.glass
+  b.phase = 0.4
+  const from = b.pos.length
+  lathe(
+    b,
+    '#ffd98a',
+    0,
+    0,
+    0,
+    [
+      [1.6, 0],
+      [0, 0.05],
+    ],
+    n,
+  )
+  b.rework(from, (q) => q.set(q.x, yE + 2.6 - q.z, 0.12 + q.y))
+  b.phase = 0
+  crooked(b, far, -w / 2, w / 2, yE - 0.8, 0.5, side + 3, 0.2)
+  b.kind = KIND.plain
+}
+
+/** The porch that carries the road, and the chimney that swallows it. */
+function chimney(b: Bag, far: boolean) {
+  // Local z is 0 at the mouth, and points back at the drivers.
+  const [half, high] = [9.4, 21]
+  const deep = 14
+  b.kind = KIND.brick
+  const c = '#b5553a'
+  // The mouth: a pointed arch, wide enough for a sleigh.
+  const arch = (e: number): [number, number] => [
+    cos(e) * 7.5,
+    5.6 + sin(e) * 6.2,
+  ]
+  const n = far ? 8 : 24
+  const wall = (z: number, flip: boolean) => {
+    const col = ink(c)
+    for (let k = 0; k < n; k++) {
+      const [a, e] = [(k / n) * PI, ((k + 1) / n) * PI]
+      const [x0, y0] = arch(a)
+      const [x1, y1] = arch(e)
+      const q = [
+        b.vert(x0, y0, z, col, 0.92),
+        b.vert(x1, y1, z, col, 0.92),
+        b.vert(x0, high, z, col),
+        b.vert(x1, high, z, col),
+      ]
+      if (flip) b.quad(q[0], q[1], q[2], q[3])
+      else b.quad(q[1], q[0], q[3], q[2])
+    }
+    for (const s of [-1, 1])
+      b.box(
+        c,
+        (s * (half + 7.5)) / 2,
+        high / 2 - 4,
+        z - deep / 2,
+        half - 7.5,
+        high + 8,
+        deep,
+      )
+  }
+  wall(0, false)
+  b.box(c, 0, high - 1, -deep / 2, half * 2, 2.4, deep)
+  // Corbels under the crown.
+  for (const [y, o] of [
+    [high + 0.4, 0.5],
+    [high + 1.2, 1],
+    [high + 2, 0.6],
+  ])
+    b.box(
+      y > high + 1 ? '#a84c33' : c,
+      0,
+      y,
+      -deep / 2,
+      half * 2 + o * 2,
+      0.8,
+      deep + o * 2,
+    )
+  b.kind = KIND.rock
+  for (let k = 0; k <= 12; k++) {
+    const e = (k / 12) * PI
+    const [x, y] = [cos(e) * 8.2, 5.6 + sin(e) * 6.9]
+    b.box(
+      k === 6 ? '#fff3dc' : pick(['#e3d3b4', '#d8c6a4'], k),
+      x,
+      y,
+      0.25,
+      1.5,
+      k === 6 ? 2.5 : 1.7,
+      0.7,
+      { z: e - PI / 2 },
+    )
+  }
+  for (const s of [-1, 1])
+    for (let k = 0; k < 5; k++)
+      b.box(
+        pick(['#e3d3b4', '#d8c6a4'], k),
+        s * 8.2,
+        0.5 + k * 1.1,
+        0.25,
+        k % 2 ? 1.7 : 1.3,
+        1,
+        0.7,
+      )
+  // Pots, of which one is occupied.
+  b.kind = KIND.plaster
+  for (const x of [-4.6, 4.6])
+    lathe(
+      b,
+      TERRACOTTA,
+      x,
+      high + 2.4,
+      -deep / 2,
+      [
+        [2, 0],
+        [1.6, 0.6],
+        [1.5, 3],
+        [1.9, 3.3],
+        [1.9, 3.9],
+        [1.5, 3.9],
+        [1.4, 1],
+      ],
+      far ? 8 : 26,
+    )
+  b.kind = KIND.fabric
+  for (const s of [-1, 1]) {
+    const x = 4.6 + s * 0.6
+    const y = high + 5.4
+    pipe(
+      b,
+      RED,
+      [
+        [x, y, -deep / 2],
+        [x + s * 0.3, y + 2.2, -deep / 2 + 0.2],
+        [x + s * 0.7, y + 3.6, -deep / 2 + 0.9 * s],
+      ],
+      0.52,
+      far ? 6 : 14,
+    )
+    b.kind = KIND.carpet
+    ball(
+      b,
+      '#ffffff',
+      x + s * 0.7,
+      y + 3.8,
+      -deep / 2 + 0.9 * s,
+      0.76,
+      0.4,
+      far ? 6 : 14,
+      8,
+    )
+    b.kind = KIND.gloss
+    ball(
+      b,
+      '#22252f',
+      x + s * 0.75,
+      y + 4.5,
+      -deep / 2 + 0.9 * s,
+      0.56,
+      0.7,
+      far ? 6 : 14,
+      8,
+    )
+    ball(
+      b,
+      '#22252f',
+      x + s * 0.75,
+      y + 5,
+      -deep / 2 + 0.9 * s + 0.6,
+      0.44,
+      0.4,
+      far ? 6 : 14,
+      8,
+    )
+    b.kind = KIND.fabric
+  }
+  // A board, a wreath and lights round the arch.
+  b.kind = KIND.wood
+  b.box('#5d3c22', 0, high - 4.4, 0.5, 15.6, 3.3, 0.34)
+  b.kind = KIND.plain
+  words(b, "SANTA'S WAY IN", 0, high - 4.6, 0.72, 1.12, '#fff3dc', 0.1)
+  if (!far)
+    words(b, 'KARTS: MIND THE SOOT', 0, high - 5.76, 0.72, 0.5, GOLD, 0.06)
+  b.kind = KIND.bulb
+  const m = far ? 12 : 34
+  for (let k = 0; k <= m; k++) {
+    const e = (k / m) * PI
+    b.glow = 1
+    b.phase = 0.5 + ((k % 6) / 6) * 0.49
+    ball(
+      b,
+      k % 2 ? '#ff4438' : '#ffe9a8',
+      cos(e) * 7.55,
+      5.6 + sin(e) * 6.25,
+      0.6,
+      0.24,
+      undefined,
+      far ? 5 : 10,
+      far ? 4 : 6,
+    )
+  }
+  b.glow = b.phase = 0
+  b.kind = KIND.plain
+}
+
+/** An empty sleigh, with a ticket under its bell. */
+function sleigh(b: Bag, far: boolean) {
+  const n = far ? 6 : 14
+  b.kind = KIND.gloss
+  const side: [number, number][] = [
+    [-2.6, 0.7],
+    [-2.9, 2.3],
+    [-2.5, 2.7],
+    [-1.8, 1.9],
+    [-0.4, 1.5],
+    [1.2, 1.6],
+    [2.2, 2.3],
+    [2.7, 2.2],
+    [2.5, 1.2],
+    [1.6, 0.7],
+  ]
+  for (const x of [-1.25, 1.13]) {
+    const from = b.pos.length
+    plate(b, RED, side, 0, 0.12, '#ffc531')
+    b.rework(from, (v) => v.set(x + v.z, v.y, v.x))
+  }
+  b.box('#a5202c', 0, 0.78, -0.4, 2.4, 0.2, 4.2)
+  b.box('#a5202c', 0, 1.7, -2.6, 2.4, 1.9, 0.2, { x: 0.12 })
+  b.kind = KIND.fabric
+  b.bevel = 0.16
+  b.box('#7a1420', 0, 1.2, -1.6, 2.2, 0.6, 1.3)
+  b.bevel = undefined
+  b.kind = KIND.metal
+  for (const x of [-1.05, 1.05]) {
+    pipe(
+      b,
+      GOLD,
+      [
+        [x, 0.1, -3.2],
+        [x, 0.05, 0],
+        [x, 0.1, 2.6],
+        [x, 0.7, 3.7],
+        [x, 1.5, 3.8],
+        [x, 1.8, 3.3],
+      ],
+      0.09,
+      n,
+    )
+    for (const z of [-1.8, 1.2])
+      b.tube(GOLD, x, 0.1, z, 0.07, x, 0.8, z, 0.07, 6)
+  }
+  b.kind = KIND.fabric
+  // The sack, still half full.
+  b.lump('#8a5a34', 0, 2, 0.1, 1.1, 1.3, 1.1, 5, 3)
+  b.kind = KIND.plain
+  if (far) return
+  for (let k = 0; k < 4; k++) {
+    const c = [ROYAL, '#2fae5e', GOLD, '#ff7ac4'][k]
+    b.kind = KIND.foil
+    b.box(
+      c,
+      -0.6 + k * 0.42,
+      2.9 + (k % 2) * 0.4,
+      0.2 + (k % 3) * 0.3,
+      0.6,
+      0.6,
+      0.6,
+      { y: k, z: k * 0.3 },
+    )
+  }
+  b.kind = KIND.cardboard
+  b.box('#fff27a', 0, 1.6, 2.86, 0.9, 0.6, 0.04)
+  b.kind = KIND.plain
+  words(b, 'NO PARKING', 0, 1.62, 2.9, 0.09, RED, 0.01)
+}
+
+/** A deer made of wire and lamps, as every front lawn has one. */
+function wireDeer(b: Bag, far: boolean) {
+  b.kind = KIND.bulb
+  b.glow = 1
+  b.phase = 0.2
+  const c = '#fff2c4'
+  const r = 0.055
+  const line = (...p: [number, number, number][]) =>
+    pipe(b, c, p, r, far ? 3 : 6)
+  for (const s of [-1, 1]) {
+    for (const z of [-0.85, 0.75])
+      line(
+        [s * 0.34, 0, z + 0.05],
+        [s * 0.3, 0.75, z - 0.08],
+        [s * 0.34, 1.5, z],
+      )
+    line(
+      [s * 0.36, 1.5, -0.95],
+      [s * 0.42, 1.9, -0.3],
+      [s * 0.38, 1.85, 0.5],
+      [s * 0.2, 2.3, 1],
+      [s * 0.14, 2.9, 1.2],
+    )
+    line([s * 0.34, 1.4, -0.9], [s * 0.4, 1.25, 0], [s * 0.3, 1.4, 0.8])
+    // Antlers.
+    line([s * 0.12, 3.1, 1.1], [s * 0.4, 3.6, 0.9], [s * 0.5, 4.1, 1.05])
+    line([s * 0.4, 3.6, 0.9], [s * 0.75, 3.8, 1.1])
+  }
+  line(
+    [0, 2.05, -0.9],
+    [0, 2.1, 0],
+    [0, 2.2, 0.7],
+    [0, 2.9, 1],
+    [0, 3.2, 1.15],
+    [0, 3.05, 1.6],
+    [0, 2.85, 1.75],
+    [0, 2.75, 1.3],
+  )
+  for (let k = 0; k < (far ? 2 : 5); k++) {
+    const z = -0.8 + k * 0.38
+    line(
+      [-0.4, 1.4, z],
+      [-0.3, 2, z],
+      [0, 2.12, z],
+      [0.3, 2, z],
+      [0.4, 1.4, z],
+      [0, 1.2, z],
+      [-0.4, 1.4, z],
+    )
+  }
+  ball(b, '#ff4438', 0, 2.92, 1.82, 0.13, undefined, far ? 6 : 12, 8)
+  b.glow = b.phase = 0
+  b.kind = KIND.plain
+}
+
+function house(stage: Stage) {
+  const { y, z } = HOUSE
+  for (const side of [-1, 1])
+    prop(stage, 1364, side * 18.6, y, z - 1, 0, (b, far) => wing(b, far, side))
+  prop(stage, 1366, 0, 17.6, 67, 0, chimney)
+  // The porch under the road: posts, a door with a wreath, rocking chairs.
+  prop(stage, 1364, 0, y, z - 1.6, 0, (b, far) => {
+    b.kind = KIND.stucco
+    b.box('#f6e3bd', 0, 3, -6, 19.4, 8.4, 0.6)
+    b.kind = KIND.planks
+    b.box('#d9b27c', 0, 6.7, -4, 19.6, 0.5, 15)
+    b.kind = KIND.gloss
+    for (const x of [-9, -5, 5, 9])
+      b.tube(CHALK, x, 0, 2.6, 0.32, x, 6.6, 2.6, 0.28, far ? 6 : 14)
+    b.box('#2f8f83', 0, 2.5, -5.6, 3.2, 5, 0.2)
+    b.kind = KIND.leaf
+    halo(b, '#2a8a4a', 0, 3.4, -5.3, 1, 0.36, 0.36, far ? 8 : 20)
+    b.kind = KIND.plain
+    if (far) return
+    words(b, 'USE CHIMNEY', 0, 1.2, -5.42, 0.36, GOLD, 0.04)
+    crooked(b, false, -9.4, 9.4, 6.3, 2.9, 8, 0.2)
+  })
+  // Tiles beside the road on the porch roof, with a rail of candy canes.
+  for (const side of [-1, 1])
+    for (let s = 1360; s < 1374; s += 3.4) {
+      const p = stage.onRoad(s, side * 8.4)
+      prop(stage, s, p.x, p.y, p.z, p.yaw, (b, far) => {
+        b.kind = KIND.gloss
+        const path = [
+          [0, -0.4, 0],
+          [0, 1.6, 0],
+          [0, 2, 0],
+          [side * -0.12, 2.36, 0],
+          [side * -0.46, 2.5, 0],
+          [side * -0.8, 2.36, 0],
+          [side * -0.9, 2, 0],
+        ] as [number, number, number][]
+        if (far) pipe(b, '#ff8a84', path, 0.17, 5)
+        else {
+          const m = 24
+          const at = (u: number): [number, number, number] => {
+            const f = u * (path.length - 1)
+            const i = min(path.length - 2, Math.floor(f))
+            return [0, 1, 2].map(
+              (j) => path[i][j] + (path[i + 1][j] - path[i][j]) * (f - i),
+            ) as [number, number, number]
+          }
+          for (let k = 0; k < m; k++)
+            pipe(
+              b,
+              k % 2 ? '#ffffff' : RED,
+              [at(k / m), at((k + 1) / m)],
+              0.18,
+              10,
+            )
+        }
+        b.kind = KIND.plain
+      })
+    }
+  // The sleigh waits on the roof next door to the chimney.
+  prop(stage, 1366, 18.6, 24.4, 71, 2.6, sleigh, 1.7)
+  stage.lamps.add(0, 27, 76, '#ffd890', 26, 1.4)
+}
+
+/** The front lawn: deer, neighbours, a car with a tree on it. */
+function front(stage: Stage) {
+  const put = (
+    s: number,
+    x: number,
+    z: number,
+    yaw: number,
+    draw: (b: Bag, far: boolean) => void,
+    scale = 1,
+  ) => prop(stage, s, x, stage.land.height(x, z) - 0.05, z, yaw, draw, scale)
+  put(1320, -28, 83, 0.5, wireDeer, 1.9)
+  put(1320, -22, 88, 0.1, wireDeer, 1.6)
+  put(1300, -36, 80, 0.9, wireDeer, 1.4)
+  put(
+    1310,
+    -30,
+    118,
+    PI + 0.2,
+    (b, far) => {
+      car(b, far, '#2f8f83', 'fifties')
+      if (far) return
+      // A tree on the roof, as tradition wants it.
+      b.stamp(PLANTS.fir, { y: 1.62, z: -1.4, lean: PI / 2, size: 0.34 })
+    },
+    1.5,
+  )
+  put(1290, -58, 111, 2.1, (b, far) => car(b, far, '#e8534a', 'beetle'), 1.5)
+  for (let i = 0; i < 9; i++) {
+    const [x, z] = [-44 + i * 5 + hash(i) * 2, 120 + hash(i * 3) * 2]
+    put(1300, x, z, PI + (hash(i) - 0.5), (b) =>
+      person(b, i * 11 + 4, { size: 1.3, warm: true }),
+    )
+  }
+  for (const [x, z, s] of [
+    [-26, 92, 1.2],
+    [-40, 88, 1.4],
+    [-34, 95, 1],
+    [14, 84, 1.3],
+    [-14, 82.5, 1],
+  ])
+    put(1310, x, z, x, (b, far) => rosemary(b, far, 5, x), s)
+  for (const [x, z] of [
+    [-45, 95],
+    [-42.6, 97],
+  ])
+    put(1290, x, z, 2, (b, far) => flamingo(b, far), 1.3)
+  // Presents that did not fit under the tree.
+  for (let i = 0; i < 6; i++)
+    put(
+      1340,
+      9 + i * 2.1,
+      88 - (i % 3) * 1.6,
+      i,
+      (b, far) => gift(b, far, 1.4 + (i % 2) * 0.5, 1.2, 1.4, i),
+      1,
+    )
+}
+
+// ------------------------------------------------------------- inside the chimney
+
+/** From here to the hearth the bricks are as long as a kart. */
+function shaft(stage: Stage) {
+  const [S0, S1] = [1373, 1401]
+  const zap = R.toys[0]
+  const roofAt = (s: number) => 11.4 - 3.4 * ease(S0, S1, s)
+  const tone = (k: number) =>
+    pick(['#9a4632', '#8a3c2a', '#a85240', '#7e3626', '#93503c'], k)
+  for (let s = S0; s < S1; s += 2) {
+    const big = s >= zap - 1
+    const p = sampleAt(stage.track, s)
+    const q = sampleAt(stage.track, s + 2)
+    // A chimney keeps its walls upright: only the road slopes.
+    stage.plot.at(min(s, 1399)).forEach((b, level) => {
+      const half = 7.5
+      const n = 10
+      const ring = (o: typeof p, k: number) => {
+        // Walls up to 5, then a flat arch.
+        const roof = roofAt(o.s)
+        const u = k / n
+        const e = u * PI
+        const x = u === 0 ? half : u === 1 ? -half : cos(e) * half
+        const y = u === 0 || u === 1 ? roof - 5.4 : roof - 5.4 + sin(e) * 5.4
+        return [o.x + x, o.y + y, o.z] as const
+      }
+      b.kind = big ? KIND.plaster : KIND.brick
+      b.home()
+      const mortar = big ? '#c4a88e' : '#a85240'
+      const dark = 1 - 0.35 * ease(S0, zap, s)
+      for (let k = 0; k < n; k++)
+        face(
+          b,
+          mortar,
+          ring(p, k + 1),
+          ring(q, k + 1),
+          ring(p, k),
+          ring(q, k),
+          dark * 0.9,
+        )
+      for (const x of [-1, 1]) {
+        const [a0, a1] = [
+          [p.x + x * half, p.y - 1.5, p.z],
+          [q.x + x * half, q.y - 1.5, q.z],
+        ] as [number, number, number][]
+        const [t0, t1] = [ring(p, x > 0 ? 0 : n), ring(q, x > 0 ? 0 : n)]
+        if (x > 0) face(b, mortar, a1, a0, t1, t0, dark)
+        else face(b, mortar, a0, a1, t0, t1, dark)
+      }
+      b.kind = KIND.plain
+      if (!big || level) return
+    })
+  }
+  // Bricks of the giant part, laid by hand, some of them badly.
+  for (let row = 0; row < 11; row++)
+    for (let i = 0; i < 9; i++)
+      for (const x of [-1, 1]) {
+        const s = zap + 0.6 + (i + (row % 2) * 0.5) * 1.72
+        if (s > S1 - 0.6) continue
+        const p = sampleAt(stage.track, s)
+        const y = 3.2 + row * 1.16
+        if (y < p.y - 0.8 || y > p.y + roofAt(s) - 4.6) continue
+        const h = hash(row * 7.7 + i * 3.3 + x)
+        stage.plot.at(min(s, 1399)).forEach((b, level) => {
+          b.home()
+          b.kind = KIND.concrete
+          b.bevel = level ? 0 : 0.12
+          b.box(
+            tone(row * 5 + i * 3 + x),
+            p.x + x * (7.42 - (h > 0.9 ? 0.3 : 0.05)),
+            y,
+            p.z,
+            0.5,
+            1.02,
+            1.6,
+            { y: (h - 0.5) * 0.05 },
+          )
+          b.bevel = undefined
+          b.kind = KIND.plain
+        })
+      }
+  // Soot in the corners, a web, and the rungs for the sweep.
+  for (let k = 0; k < 9; k++) {
+    const s = 1377 + k * 2.7
+    const p = stage.onRoad(s, -7.1)
+    trinket(stage, min(s, 1399), p.x, p.y, p.z, 0, (b) => {
+      b.kind = KIND.steel
+      pipe(
+        b,
+        '#4a4f57',
+        [
+          [0, 2.6, -0.7],
+          [0.9, 2.6, -0.7],
+          [0.9, 2.6, 0.7],
+          [0, 2.6, 0.7],
+        ],
+        0.13,
+        8,
+      )
+      b.kind = KIND.plain
+    })
+  }
+  for (let k = 0; k < 8; k++)
+    for (const side of [-1, 1]) {
+      const s = 1375 + k * 3.2
+      const p = stage.onRoad(s, side * 6.9)
+      trinket(stage, min(s, 1399), p.x, p.y, p.z, 0, (b) => {
+        b.kind = KIND.carpet
+        b.lump(
+          '#26211f',
+          0,
+          0.1,
+          0,
+          0.9,
+          0.5 + hash(k + side) * 0.5,
+          1.4,
+          k + side,
+          2,
+        )
+        b.kind = KIND.plain
+      })
+    }
+  // From the roof one sees only that somebody left the fire on.
+  const end = stage.onRoad(1398.5)
+  prop(stage, 1284, end.x, end.y, end.z, 0, (b, far) => {
+    const n = far ? 10 : 24
+    const tones = ['#ffd98a', '#ff9a3c', '#c2481f', '#5a2014', '#2a1712']
+    const radii = [0, 2.6, 4.6, 6.8, 9.6]
+    b.glow = 0.9
+    for (let k = 0; k < 4; k++)
+      for (let i = 0; i < n; i++) {
+        const at = (j: number, r: number, c: string) => {
+          const a = (j / n) * PI * 2
+          return b.vert(cos(a) * r, 1.2 + sin(a) * r * 0.9, 0, ink(c))
+        }
+        const [a, c] = [tones[k], tones[k + 1]]
+        const v = [
+          at(i, radii[k], a),
+          at(i + 1, radii[k], a),
+          at(i, radii[k + 1], c),
+          at(i + 1, radii[k + 1], c),
+        ]
+        b.tri(v[0], v[2], v[3])
+        if (k) b.tri(v[0], v[3], v[1])
+      }
+    b.glow = 0
+  })
+  // Bells across the shaft: who drives through them rings Christmas in.
+  for (const [s, up] of [
+    [1380, 7.6],
+    [1391, 6.6],
+  ]) {
+    const p = stage.onRoad(s)
+    prop(stage, s, p.x, p.y + up, p.z, 0, (b, far) => {
+      b.kind = KIND.plain
+      const path = hang([-7.3, 1.6, 0], [7.3, 1.6, 0], 1.1, far ? 8 : 20)
+      pipe(b, '#2a8a4a', path, 0.16, far ? 4 : 8)
+      const n = far ? 5 : 9
+      for (let k = 0; k < n; k++) {
+        const q = path[Math.round(((k + 0.5) / n) * (path.length - 1))]
+        b.kind = KIND.gloss
+        b.sway = 0.05
+        b.phase = k * 0.3
+        lathe(
+          b,
+          GOLD,
+          q[0],
+          q[1] - 1.2,
+          0,
+          [
+            [0.6, 0],
+            [0.56, 0.1],
+            [0.4, 0.34],
+            [0.34, 0.75],
+            [0.2, 0.98],
+            [0, 1.02],
+          ],
+          far ? 7 : 20,
+        )
+        ball(b, '#a8741c', q[0], q[1] - 1.24, 0, 0.16, undefined, 9, 6)
+        b.sway = b.phase = 0
+      }
+      b.kind = KIND.fabric
+      for (const x of [-7, 7]) b.box(RED, x, 1.5, 0.2, 1, 1, 0.4, { z: 0.7 })
+      b.kind = KIND.plain
+    })
+    stage.lamps.add(p.x, p.y + up - 1, p.z, '#ffc46a', 14, 1.6)
+  }
+}
+
+// ------------------------------------------------------- what covers the little world
+
+/** From the air there is only a neighbourhood where the drain and creek run. */
+function lid(stage: Stage) {
+  const { samples } = stage.track
+  const hidden = (x: number, z: number) => {
+    let best = Infinity
+    let at = 0
+    for (let i = 0; i < samples.length; i += 3) {
+      const p = samples[i]
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2
+      if (d < best) {
+        best = d
+        at = p.s
+      }
+    }
+    return at > 799 && at < 1201
+  }
+  const [X0, X1, Z0, Z1] = [-250, -52, -70, 290]
+  const step = 9
+  const nx = Math.round((X1 - X0) / step)
+  const nz = Math.round((Z1 - Z0) / step)
+  const own: boolean[][] = []
+  for (let j = 0; j <= nz; j++)
+    own.push(
+      Array.from({ length: nx + 1 }, (_, i) =>
+        hidden(X0 + i * step, Z0 + j * step),
+      ),
+    )
+  const height = (i: number, j: number) => {
+    const [x, z] = [X0 + i * step, Z0 + j * step]
+    const h = stage.land.height(x, z)
+    if (!own[j]?.[i]) return h - 0.4
+    let near = 9
+    for (let b = -2; b <= 2; b++)
+      for (let a = -2; a <= 2; a++)
+        if (own[j + b]?.[i + a] === false) near = min(near, Math.hypot(a, b))
+    const flat = 12.6 + noise2(x / 50, z / 50) * 3
+    return max(h, h + (flat - h) * min(1, near / 2.4)) - 0.2
+  }
+  const tones = ['#7fae52', '#8cb457', '#74a44a', '#a5bf63']
+  stage.plot.both(1284, (b) => {
+    b.kind = KIND.leaf
+    let old: number[] | null = null
+    for (let j = 0; j <= nz; j++) {
+      const now = Array.from({ length: nx + 1 }, (_, i) =>
+        b.vert(
+          X0 + i * step,
+          height(i, j),
+          Z0 + j * step,
+          ink(pick(tones, i * 0.7 + j * 0.4 + hash(i + j * 31))),
+          0.94 + 0.1 * hash(i * 7 + j),
+        ),
+      )
+      if (old)
+        for (let i = 0; i < nx; i++)
+          if (own[j][i] || own[j - 1][i] || own[j][i + 1] || own[j - 1][i + 1])
+            b.quad(now[i], now[i + 1], old[i], old[i + 1])
+      old = now
+    }
+    b.kind = KIND.plain
+  })
+  // Houses, palms and a street that somebody else lives in.
+  const walls = [
+    '#f4dcae',
+    '#b9cfa3',
+    '#f2b48c',
+    '#f6ead2',
+    '#e79a78',
+    '#d9c6e0',
+  ]
+  const homes: [number, number, number][] = [
+    [-104, 196, 0.4],
+    [-128, 176, 0.5],
+    [-120, 218, 3.5],
+    [-150, 200, 3.6],
+    [-172, 176, 0.6],
+    [-146, 120, 1.4],
+    [-150, 88, 1.5],
+    [-118, 100, -1.5],
+    [-116, 66, -1.6],
+    [-150, 52, 1.6],
+    [-190, 110, 1.4],
+    [-196, 70, 1.5],
+  ]
+  const y = (x: number, z: number) =>
+    height(Math.round((x - X0) / step), Math.round((z - Z0) / step))
+  homes.forEach(([x, z, yaw], i) =>
+    stage.plot.both(1284, (b) => {
+      b.place(x, y(x, z) - 0.2, z, yaw, 1.1)
+      villa(b, true, { wall: walls[i % 6], door: TERRACOTTA, lit: i % 6 })
+      b.home()
+    }),
+  )
+  const grove = new Grove(stage, [])
+  for (const [x, z] of homes) grove.take(x, z)
+  for (let i = 0; i < 130; i++) {
+    const [x, z] = [
+      X0 + 8 + hash(i * 3.1) * (X1 - X0 - 20),
+      Z0 + 8 + hash(i * 7.3) * (Z1 - Z0 - 16),
+    ]
+    if (
+      !own[Math.round((z - Z0) / step)]?.[Math.round((x - X0) / step)] ||
+      !grove.free(x, z, 6)
+    )
+      continue
+    grove.take(x, z)
+    const kind = [
+      PLANTS.palm,
+      PLANTS.oak,
+      PLANTS.gum,
+      PLANTS.olive,
+      PLANTS.pine,
+    ][i % 5]
+    const tree = Array.isArray(kind) ? kind[i % kind.length] : kind
+    stage.plot.both(1284, (b) =>
+      b.stamp(tree, {
+        x,
+        y: y(x, z) - 0.4,
+        z,
+        turn: i,
+        size: 0.9 + hash(i) * 0.4,
+      }),
+    )
   }
 }
 
 export function* yard(stage: Stage): Generator<string, void> {
-  yield* garden(stage)
-  yield 'garden'
-  fences(stage)
-  yield 'fences'
   pool(stage)
+  board(stage)
+  judges(stage)
   yield 'pool'
-  grill(stage)
-  yield 'grill'
-  theresa(stage)
-  yield 'theresa'
-  overhead(stage)
+  patio(stage)
+  yield 'patio'
+  house(stage)
+  yield 'house'
+  front(stage)
+  yield 'front lawn'
+  shaft(stage)
+  yield 'chimney'
+  lid(stage)
+  yield 'neighbourhood'
+  void STEEL
 }
