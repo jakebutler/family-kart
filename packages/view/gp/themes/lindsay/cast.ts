@@ -55,7 +55,7 @@ import { chew, LIPS, packerRig } from './packer'
 import { patches } from './patches'
 import { ORANGE, RED, WHITE } from './place'
 import { mallet, MALLETS } from './play'
-import { PRESS } from './squeezer'
+import { brew, GLASS, pour, PRESS } from './squeezer'
 import { pressOf, sinceDinner } from './squash'
 import { HOUSE_AT, lot, TOWER_AT } from './street'
 import { floorAt, roadSite } from './sweep'
@@ -438,6 +438,26 @@ export function cast(stage: Stage, phone: boolean): Cast {
       }
     },
     150,
+  )
+
+  // The glass fills up kart by kart, and the last ones make it run over.
+  let level = 0.4
+  let over = 0
+  stand(
+    brew,
+    14,
+    stage.site(GLASS.s, GLASS.lat),
+    (f, o) => {
+      const { count, was } = pressOf(track)
+      const rounds = count / Math.max(1, was.length)
+      const drunk = Math.max(rounds, f.lap - 1) / 3
+      const want = Math.min(1, 0.4 + drunk * 0.62)
+      if (want < level - 0.1) level = want
+      level += (want - level) * Math.min(1, f.dt * 1.4)
+      over = want < 1 ? 0 : Math.min(1, over + f.dt * 0.12)
+      pour(o, level, over, f.t)
+    },
+    320,
   )
 
   // ---- The town

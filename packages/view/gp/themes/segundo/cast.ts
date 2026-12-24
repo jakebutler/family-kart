@@ -15,7 +15,7 @@ import {
 import { withDetail } from '../../../geometry'
 import { modelKart } from '../../../kart'
 import { onMag } from '../../mag'
-import { ease, KIND } from '../../mesh'
+import { ease, ink, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
@@ -375,6 +375,59 @@ function walkways(stage: Stage, phone: boolean): Show {
   }
 }
 
+/** The dish at work: calls from Earth run up its bowl as waves of light. */
+function calls(stage: Stage, phone: boolean): Show {
+  const [s0, s1] = [SEGUNDO.gap + 6, SEGUNDO.dish - 8]
+  const rows = 15
+  const mid = at(stage.track, (s0 + s1) / 2, -4)
+  const a = actor(
+    (far) => {
+      const root = joint(null, 0, 0, 0)
+      const step = far ? 4 : 2
+      for (let i = 0; i < rows; i++)
+        joint(root, 0, 0, 0, (b) => {
+          b.kind = KIND.plain
+          b.glow = 1
+          const u = i / (rows - 1)
+          const tone = ink('#4fd8ff').clone().lerp(ink('#fff2b0'), u)
+          const row: number[] = []
+          for (let s = s0; s <= s1; s += step) {
+            const p = between(stage, s)
+            const lat = -p.leftW + 0.6 + (p.leftW + p.rightW - 1.4) * u
+            // It bulges ahead in the middle, as a wave does.
+            const half = 0.16 + 0.1 * Math.sin((s - s0) * 0.35)
+            for (const l of [lat - half, lat + half]) {
+              const q = at(stage.track, s, l)
+              row.push(
+                b.vert(q.x - mid.x, q.y - mid.y + 0.07, q.z - mid.z, tone),
+              )
+            }
+          }
+          for (let k = 0; k + 3 < row.length; k += 2)
+            b.quad(row[k], row[k + 1], row[k + 2], row[k + 3])
+          b.glow = 0
+        }).name = `w${i}`
+      return root
+    },
+    phone,
+    60,
+  )
+  a.at.set(mid.x, mid.y, mid.z)
+  a.rig.root.position.set(mid.x, mid.y, mid.z)
+  a.reach = 150
+  return {
+    a,
+    play(f) {
+      a.live = true
+      const beat = Math.floor(f.t * 13)
+      for (let i = 0; i < rows; i++)
+        part(a.rig.root, `w${i}`).scale.setScalar(
+          (beat - i + 150) % 8 < 2 ? 1 : 1e-4,
+        )
+    },
+  }
+}
+
 /** Two rubber belts round the carousel, one for each way. */
 function belt(
   stage: Stage,
@@ -533,6 +586,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     belt(stage, phone, 7.9, 4, '#ff7a2f'),
   ]
   shows.push(walkways(stage, phone))
+  shows.push(calls(stage, phone))
   yield 'belts'
   shows.push(yield* gil(stage, phone), rocket(stage, phone))
   yield 'rocket'

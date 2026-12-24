@@ -5,6 +5,8 @@ import { folk } from '../../packages/view/gp/themes/lindsay/folk'
 import { heap } from '../../packages/view/gp/themes/lindsay/fruit'
 import * as k from '../../packages/view/gp/themes/lindsay/machines'
 import * as m from '../../packages/view/gp/themes/lindsay/models'
+import { mallet } from '../../packages/view/gp/themes/lindsay/play'
+import { brew } from '../../packages/view/gp/themes/lindsay/squeezer'
 import * as w from '../../packages/view/gp/themes/lindsay/works'
 import type { Props } from '../gp-props'
 
@@ -50,6 +52,10 @@ export const PROPS: Props = {
   forklift: role('forklift'),
   canvas: role('canvas'),
   tyre: role('tyre'),
+  bell: role('bell'),
+  huggers: rig(k.huggers),
+  mallet: rig(mallet),
+  brew: rig(brew),
   post: role('post'),
   monster: rig(a.monster(1.9, true)),
   baby: rig(a.monster(1, false)),

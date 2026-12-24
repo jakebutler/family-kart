@@ -1,6 +1,7 @@
 // Hay Bounce: terraces of bales with canvas stretched between them, up and
 // over the railway. The little depot, its yard and the county road lie below.
 import type * as T from 'three'
+import type { Model } from '../../clones'
 import { sampleAt } from '../../course'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball } from '../../shapes'
@@ -80,6 +81,100 @@ function* stacks(stage: Stage) {
       }
       yield 'bales'
     }
+}
+
+/** A sunflower, taller than a driver, with its face toward +z. */
+const SUNFLOWER: Model = {
+  key: 'lindsay sunflower',
+  hues: ['#ffffff'],
+  reach: [22, 60, Infinity],
+  size: 2.8,
+  draw(b, level) {
+    const n = [16, 10, 7][level]
+    b.kind = KIND.plain
+    b.tube('#5f8f3a', 0, 0, -0.1, 0.07, 0.05, 2.3, -0.1, 0.05, level ? 4 : 7)
+    const ring = (
+      r0: number,
+      r1: number,
+      z: number,
+      hue: string,
+      off: number,
+    ) => {
+      for (let i = 0; i < n; i++) {
+        const a = ((i + off) / n) * Math.PI * 2
+        const wide = (Math.PI / n) * 1.15
+        const at = (q: number, r: number, out: number) =>
+          b.vert(
+            Math.cos(a + q) * r,
+            2.4 + Math.sin(a + q) * r,
+            z + out,
+            ink(hue),
+          )
+        const mid = r0 + (r1 - r0) * 0.45
+        const v = [
+          at(0, r0, 0),
+          at(wide, mid, 0.05),
+          at(0, r1, -0.06),
+          at(-wide, mid, 0.05),
+        ]
+        b.tri(v[0], v[2], v[1])
+        b.tri(v[0], v[3], v[2])
+        // The back of it, green at the foot.
+        const w = [
+          at(0, r0, -0.03),
+          at(wide, mid, 0.02),
+          at(0, r1, -0.09),
+          at(-wide, mid, 0.02),
+        ]
+        b.tri(w[0], w[1], w[2])
+        b.tri(w[0], w[2], w[3])
+      }
+    }
+    ring(0.2, 0.92, 0, '#ffb81f', 0)
+    if (!level) ring(0.2, 0.74, 0.07, '#ffd23a', 0.5)
+    const from = b.pos.length
+    ball(b, '#6a3d1e', 0, 0, 0, 0.42, 0.42, n, level ? 4 : 8)
+    b.rework(from, (v) => v.set(v.x, v.y + 2.4, v.z * 0.42 + 0.02))
+    if (level === 2) return
+    // Two broad leaves.
+    for (const e of [-1, 1]) {
+      const y = e < 0 ? 0.9 : 1.35
+      const leaf = [
+        [0, y, -0.1],
+        [e * 0.45, y + 0.36, 0.08],
+        [e * 0.95, y + 0.2, 0.05],
+        [e * 0.5, y + 0.04, 0.14],
+      ].map(([x, h, z]) => b.vert(x, h, z, ink(e < 0 ? '#6fa544' : '#639a3c')))
+      const [p, q, r, s] = e > 0 ? leaf : [leaf[0], leaf[3], leaf[2], leaf[1]]
+      b.tri(p, s, r)
+      b.tri(p, r, q)
+      b.tri(p, r, s)
+      b.tri(p, q, r)
+    }
+  },
+}
+
+/** Sunflowers look over the bales on both sides, and into the race. */
+function flowers(stage: Stage) {
+  for (let s = 1174, i = 0; s < 1274; s += 2.3, i++) {
+    if (s > RAILWAY.s0 - 3 && s < RAILWAY.s1 + 3) continue
+    for (const side of [-1, 1]) {
+      const seed = i * 2.7 + side
+      if (hash(seed) < 0.22) continue
+      const p = sampleAt(stage.track, s)
+      const lat =
+        side * ((side < 0 ? p.leftW : p.rightW) + 1.7 + hash(seed * 3) * 0.5)
+      const at = roadSite(stage, s + hash(seed * 7) * 1.4, lat, -0.35)
+      stage.stand(
+        { ...at, yaw: at.yaw - side * (0.35 + hash(seed * 5) * 0.6) },
+        (b) =>
+          b.stamp(SUNFLOWER, {
+            size: 0.95 + hash(seed * 11) * 0.45,
+            lean: (hash(seed * 13) - 0.5) * 0.16,
+          }),
+      )
+    }
+  }
 }
 
 /** Frames that hold the canvas. The cloth itself moves with the cast. */
@@ -544,6 +639,8 @@ function* hayfield(stage: Stage) {
 export function* hayBounce(stage: Stage) {
   yield* stacks(stage)
   yield* hayfield(stage)
+  flowers(stage)
+  yield 'sunflowers'
   frames(stage)
   lips(stage)
   railroad(stage)

@@ -16,6 +16,7 @@ import { across, between, C, loft } from './draw'
 import { FIELD } from './ground'
 import { truss } from './orbit'
 import { FLEET, parked } from './planes'
+import { painted, rescue } from './rescue'
 
 const TAU = Math.PI * 2
 const START = S.nose + 2
@@ -51,12 +52,13 @@ function markings(stage: Stage) {
       bar(START + 4, START + 15, a, a + side * 1.2)
     }
   for (let s = START + 32; s < S.runway - 4; s += 12)
-    bar(s, s + 6, -0.45, 0.45, '#f4f1e6', 0.3)
+    if (!painted(s, s + 6)) bar(s, s + 6, -0.45, 0.45, '#f4f1e6', 0.3)
   for (const side of [-1, 1])
     bar(START + 2, S.runway, side * 13.1 - 0.25, side * 13.1 + 0.25)
   // Lights set into the road: white, then red before the lip. Two rows of blue
   // draw together like the lines of a comic.
   for (let s = START + 6; s < LIP - 3; s += 4) {
+    if (painted(s, s + 1.1)) continue
     const red = s > S.runway - 8 && Math.round(s / 4) % 2
     bar(s, s + 1.1, -0.2, 0.2, red ? '#ff3a24' : '#fff3c8', 1)
   }
@@ -659,6 +661,7 @@ function under(stage: Stage) {
 export function* runway(stage: Stage) {
   markings(stage)
   yield 'markings'
+  yield* rescue(stage)
   lights(stage)
   yield 'lights'
   countdown(stage)

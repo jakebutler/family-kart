@@ -176,7 +176,7 @@ function bonfire(stage: Stage) {
       ball(b, '#d99a58', x * 0.34, 3.72, z * 0.24, 0.38, 0.34, 14, 9)
     }
   })
-  stage.lamp(at, '#ff8a34', 28, 1.7, 3.4)
+  stage.lamp(at, '#ffa050', 24, 1.25, 3.4)
 }
 
 /** Friends round a fire pit, on logs. */
@@ -218,7 +218,7 @@ function party(stage: Stage, s: number, lat: number, seed: number) {
       })
     }
   })
-  stage.lamp(at, '#ff9440', 13, 1.5, 1.6)
+  stage.lamp(at, '#ffa858', 12, 1.1, 1.6)
 }
 
 /** The pale blue hut on stilts that every beach here has. */
@@ -822,7 +822,7 @@ function* strand(stage: Stage) {
       const at = beside(stage, s + (side > 0 ? 4 : 0), lat)
       if (at.y < 0.2) continue
       stage.stand(at, (b, far) => torch(b, far, i * 2 + side))
-      if (i % 2) stage.lamp(at, '#ff9a48', 12, 1.5, 3.2)
+      if (i % 2) stage.lamp(at, '#ffbe84', 10, 0.95, 3.2)
     }
   yield 'torches'
   for (const [s, lat, i] of [
@@ -1001,7 +1001,7 @@ function* dunes(stage: Stage) {
         b.box(i % 3 ? '#ffc46a' : '#ff9a5a', 0, 0.36, 0, 0.5, 0.72, 0.5)
         b.glow = 0
       })
-      if ((i + (side > 0 ? 1 : 0)) % 2) stage.lamp(at, '#ffb060', 11, 1.5, 1.4)
+      if ((i + (side > 0 ? 1 : 0)) % 2) stage.lamp(at, '#ffd6a4', 8, 0.8, 1.4)
     }
   yield 'candles'
 }
@@ -1421,28 +1421,174 @@ function target(stage: Stage) {
             return b.vert(q.x, q.y, q.z, ink(color))
           },
         )
-        b.idx.push(v[0], v[2], v[1], v[1], v[2], v[3])
+        b.quad(v[2], v[0], v[3], v[1])
       }
       b.kind = KIND.plain
     })
+  // Beside it two towels as long as a runway, with a fringe at both ends.
+  for (const side of [-1, 1]) {
+    const tones = side < 0 ? ['#1fa7a0', '#fffaf0'] : ['#ff7a2f', '#fffaf0']
+    const wide = Array.from({ length: 8 }, (_, i): [number, number] => [
+      side * 10.2 - 2.1 + i * 0.6,
+      0.05,
+    ])
+    loft(stage, DOWN + 1, DOWN + 23, 1, wide, (i, k) => ({
+      color:
+        k === 0 || k === 21
+          ? tones[1]
+          : k === 2 || k === 19
+            ? '#ffc42e'
+            : tones[i % 2],
+      kind: KIND.fabric,
+      shade: k === 0 || k === 21 ? 0.86 : 1,
+    }))
+  }
   // The line that the last wave left.
   loft(
     stage,
     DOWN + 2,
     S.beach - 2,
-    2,
-    [
-      [6.5, 0.03],
-      [6.9, 0.04],
-    ],
-    (i) => (i % 5 ? { color: '#fffdf4' } : null),
+    1,
+    (s) => {
+      const lat = 12.6 + Math.sin(s * 0.31) * 0.5 + Math.sin(s * 0.83) * 0.22
+      return [
+        [lat, 0.05],
+        [lat + 0.32 + Math.sin(s * 1.7) * 0.12, 0.05],
+      ]
+    },
+    () => ({ color: '#fffdf4', kind: KIND.foam }),
   )
+}
+
+/** Where the road begins, a bank of sand runs down to the shore. */
+function bank(stage: Stage) {
+  const s = S.fall[1] - 8
+  const p = across(stage, s, 0)
+  const { leftW, rightW } = p.p
+  const bed = bedOf(stage)
+  const flat = Math.hypot(p.p.tx, p.p.tz)
+  const [tx, tz] = [p.p.tx / flat, p.p.tz / flat]
+  const [cols, rows] = [14, 6]
+  stage.plot.both(s + 1, (b) => {
+    b.kind = KIND.sand
+    const v: number[] = []
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const u = i / cols
+        const back = (j / rows) * (9 + 2.4 * noise2(i * 0.6, 3))
+        // Wider at the foot, as sand lies.
+        const lat = (u * (leftW + rightW) - leftW) * (1 + back * 0.02)
+        const x = p.x - p.p.nx * lat - tx * back
+        const z = p.z - p.p.nz * lat - tz * back
+        const drop = (j / rows) ** 1.4
+        const y = p.y + 0.01 + (bed(x, z) - 0.25 - p.y) * drop
+        v.push(b.vert(x, y, z, ink('#e2c48c'), 1 - 0.12 * drop))
+      }
+    const row = cols + 1
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const a = j * row + i
+        b.quad(v[a + row], v[a + row + 1], v[a], v[a + 1])
+      }
+    b.kind = KIND.plain
+  })
+}
+
+/**
+ * What one sees below on the last metres of the way down: arrows that lead to
+ * the runway, people who came for the show, and a sun raked into the sand.
+ */
+function* approach(stage: Stage) {
+  const bed = bedOf(stage)
+  const on = (s: number, lat: number, up = 0.09) => {
+    const q = across(stage, s, lat)
+    return [q.x, bed(q.x, q.z) + up, q.z] as const
+  }
+  /** A stripe over the sand between two places given as station and side. */
+  const stripe = (
+    b: Bag,
+    [s0, l0]: readonly [number, number],
+    [s1, l1]: readonly [number, number],
+    wide: number,
+    color: string,
+  ) => {
+    const n = 4
+    const long = Math.hypot(s1 - s0, l1 - l0)
+    const [us, ul] = [(s1 - s0) / long, (l1 - l0) / long]
+    const row: number[] = []
+    for (let i = 0; i <= n; i++) {
+      const [s, l] = [s0 + ((s1 - s0) * i) / n, l0 + ((l1 - l0) * i) / n]
+      for (const o of [-1, 1]) {
+        const [x, y, z] = on(s - ul * o * wide, l + us * o * wide)
+        row.push(b.vert(x, y, z, ink(color)))
+      }
+    }
+    for (let i = 0; i < n; i++)
+      b.quad(row[i * 2], row[i * 2 + 1], row[i * 2 + 2], row[i * 2 + 3])
+  }
+  stage.plot.both(DOWN - 9, (b) => {
+    b.kind = KIND.fabric
+    b.glow = 0.3
+    for (let i = 0; i < 6; i++) {
+      const s = DOWN - 92 + i * 12
+      const color = i % 2 ? '#fffaf0' : '#ff7a2f'
+      for (const o of [-1, 1]) stripe(b, [s, o * 6.4], [s + 6, 0], 0.8, color)
+    }
+    b.glow = 0
+    // The sun: a round face with rays, a smile and two eyes.
+    b.kind = KIND.sand
+    const [ms, ml] = [DOWN - 62, -27]
+    const dark = '#a97b45'
+    const ring = (r: number, a0: number, a1: number, m: number, w: number) => {
+      const at = (k: number) => {
+        const a = a0 + ((a1 - a0) * k) / m
+        return [ms + Math.cos(a) * r, ml + Math.sin(a) * r] as const
+      }
+      for (let k = 0; k < m; k++) stripe(b, at(k), at(k + 1), w, dark)
+    }
+    ring(8, 0, TAU, 22, 0.42)
+    ring(4.6, Math.PI * 0.62, Math.PI * 1.38, 8, 0.36)
+    for (const o of [-1, 1])
+      stripe(b, [ms + 1.4, ml + o * 2.8], [ms + 3.4, ml + o * 2.8], 0.7, dark)
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * TAU
+      const at = (r: number) =>
+        [ms + Math.cos(a) * r, ml + Math.sin(a) * r] as const
+      stripe(b, at(9.6), at(k % 2 ? 12 : 13.6), 0.42, dark)
+    }
+    b.kind = KIND.plain
+  })
+  yield 'raked sun'
+  // Towels, shades and those who lie there with a good view up.
+  for (let i = 0; i < 16; i++) {
+    const s = DOWN - 100 + ((i * 31.7) % 84)
+    const lat = (i % 2 ? 1 : -1) * (10.5 + hash(i * 3.3) * 7)
+    const [x, , z] = on(s, lat)
+    if (inland(x, z) < 0.5) continue
+    const tone = hue(i * 5)
+    stage.stand(
+      onBed(stage, x, z, hash(i) * TAU),
+      (b, far) => {
+        b.kind = KIND.fabric
+        for (let k = 0; k < 5; k++)
+          b.box(k % 2 ? '#fffaf0' : tone, 0, 0.06, -1 + k * 0.5, 1.3, 0.07, 0.5)
+        b.kind = KIND.plain
+        if (i % 3 !== 2) umbrella(b, far, tone, '#fff8ec', 1.4, 0.6, 2.6)
+        person(b, i * 7 + 3, { y: 0.1, sits: true })
+        if (i % 4 === 0) person(b, i * 5 + 1, { x: -1.6, z: 0.8 })
+      },
+      1,
+    )
+  }
+  yield 'sunbathers'
 }
 
 export function* beach(stage: Stage) {
   fires.length = 0
   target(stage)
+  bank(stage)
   yield 'target'
+  yield* approach(stage)
   yield* strand(stage)
   yield* dunes(stage)
   refinery(stage)
