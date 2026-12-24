@@ -1542,7 +1542,7 @@ function drive(stage: Stage) {
       lat,
       (b) => {
         const from = b.pos.length
-        words(b, text, 0, 0, 0, size, color, 0.05)
+        words(b, text, 0, 0, 1, size, color, 0.05)
         b.rework(from, (v) => (v.y *= 2.3))
       },
       turn,

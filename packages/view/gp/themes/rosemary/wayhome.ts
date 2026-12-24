@@ -238,10 +238,10 @@ function rut(stage: Stage, way: readonly [number, number][], off: number) {
   // Metres to the right, metres up, and how much light gets there.
   const cut = [
     [-0.36, 0.015, 1],
-    [-0.25, 0.085, 1],
+    [-0.25, 0.055, 1],
     [-0.17, 0.02, 0.86],
     [0.17, 0.02, 0.86],
-    [0.25, 0.085, 1],
+    [0.25, 0.055, 1],
     [0.36, 0.015, 1],
   ]
   const spot = (i: number, e: number, on = 0) => {
@@ -313,7 +313,7 @@ function snow(stage: Stage) {
   // One of them could not resist.
   const ring = Array.from({ length: 58 }, (_, i): [number, number] => {
     const a = (i / 44) * PI * 2
-    return [1301.5 + sin(a) * (3 + i * 0.012), -3 - cos(a) * (3 + i * 0.012)]
+    return [1320 + sin(a) * (3 + i * 0.012), -3 - cos(a) * (3 + i * 0.012)]
   })
   for (const d of [-0.82, 0.82]) rut(stage, ring, d)
   // Banks along both sides, blown up against the fence.
