@@ -9,6 +9,7 @@ export const GP_ITEM_NAME: Record<GpItemId, string> = {
   jay: 'Jay',
   star: 'Star',
   salmon: 'Salmon',
+  bouncer: 'Bouncer',
 }
 
 /** What it does, in a few words. Shown beside the item while it is held. */
@@ -21,6 +22,7 @@ const USE: Record<GpItemId, string> = {
   jay: 'Dives at 1st place',
   star: 'Invincible and fast',
   salmon: 'Leap ahead',
+  bouncer: 'Bounces off walls',
 }
 
 /** The best moment for it, for the first time that a driver gets one. */
@@ -33,6 +35,7 @@ const TIP: Record<GpItemId, string> = {
   jay: 'send it after the leader',
   star: 'charge right through them',
   salmon: 'jump the pack',
+  bouncer: 'bank it round a corner',
 }
 
 export const GP_ROULETTE: readonly GpItemId[] = [
@@ -97,6 +100,9 @@ const ICON: Record<GpItemId, string> = {
   ),
   bubble: svg(
     '<circle cx="16" cy="16" r="11" fill="#7ad7ff" opacity=".85"/><circle cx="12" cy="12" r="3" fill="#fff" opacity=".7"/>',
+  ),
+  bouncer: svg(
+    '<circle cx="16" cy="16" r="11.5" fill="#ff7ad0" stroke="#8e1b66" stroke-width="1.4"/><path fill="none" stroke="#fff" stroke-width="3.4" d="M5.6 12.5c6 4.5 15 4.5 20.8 0M5.6 20.5c6-3 15-3 20.8 0"/><circle cx="12" cy="9" r="2" fill="#fff" opacity=".85"/>',
   ),
   horn: svg(
     '<path fill="#ffcf33" d="M6 13h8l10-6v18L14 19H6z"/><rect x="4" y="13" width="4" height="6" rx="1" fill="#c49210"/>',

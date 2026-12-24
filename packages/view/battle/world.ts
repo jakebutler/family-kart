@@ -1,0 +1,507 @@
+import * as T from 'three'
+import {
+  type ArenaDef,
+  type BattleState,
+  battleOrder,
+  initBattle,
+  standing,
+} from '../../battle'
+import {
+  floorAt,
+  placeSliders,
+  type Space,
+  spaceOf,
+  STEP,
+} from '../../battle/space'
+import { carry } from '../../battle/drive'
+import { crew } from '../../contracts/crew'
+import type { GpKart, GpTrack } from '../../gp/types'
+import { createRace, type Race } from '../../sim'
+import { stageCast } from '../gp/cast'
+import { Daylight } from '../gp/daylight'
+import { DECAL } from '../gp/decals'
+import { buildFx } from '../gp/fx'
+import { Grass } from '../gp/grass'
+import { GpWorld, type GpWorldOpts } from '../gp'
+import { Finish } from '../gp/post'
+import { clock } from '../gp/world'
+import { lit, look } from '../gp/light'
+import { pen } from '../gp/mesh'
+import { buildPickups } from '../gp/pickups'
+import type { Film } from '../gp/quality'
+import { fineOf, Plot, reachOf, Scenery } from '../gp/scenery'
+import { SunShadow } from '../gp/shadow'
+import { Signs } from '../gp/signs'
+import { buildSky, SkyMix, WATER_FOG } from '../gp/sky'
+import { patiently, type Run, type Steps } from '../gp/steps'
+import type { RoadSurface } from '../gp/surface'
+import type { FxKit, Theme } from '../gp/theme'
+import { buildToys } from '../gp/toys'
+import { groundOf } from './ground'
+import { blankLens, carryLens, frameLens, type LensState } from './lens'
+import { LOOKS } from './looks'
+import { Portals, through } from './portals'
+import { type ArenaFrame, type ArenaLook, Site } from './site'
+import { Bunches } from './bunches'
+
+export type BattleOpts = GpWorldOpts & { arena: ArenaDef }
+
+/**
+ * An arena with its karts. All that a Grand Prix picture is made of serves here
+ * too: this only builds other places, and looks at them through another lens.
+ */
+export class BattleWorld extends GpWorld {
+  // These are filled while the parent is being made, so they have no values
+  // here that would wipe them out again.
+  declare def: ArenaDef
+  declare space: Space
+  declare site: Site
+  declare protected arenaLook: ArenaLook
+  declare protected lenses: LensState[]
+  declare protected around: Scenery | null
+  declare protected portals: Portals | null
+  declare protected bunches: Bunches
+  /** The last tick whose events were seen. */
+  declare protected seen: number
+  declare protected frames: number
+  /** What the pane that comes next follows, from which room, and how. */
+  declare protected pane: { k: GpKart; room: number; chasing: boolean } | null
+
+  constructor(track: GpTrack, opts: BattleOpts, run?: Run) {
+    super(track, opts, run)
+  }
+
+  static arena(def: ArenaDef, opts: GpWorldOpts): BattleWorld {
+    return new BattleWorld(groundOf(def), { ...opts, arena: def })
+  }
+
+  /** The same in slices, with time for the browser in between. */
+  static paced(def: ArenaDef, opts: GpWorldOpts): Steps<BattleWorld> {
+    return patiently(
+      (run) => new BattleWorld(groundOf(def), { ...opts, arena: def }, run),
+    )
+  }
+
+  protected override *raise(
+    track: GpTrack,
+    opts: GpWorldOpts,
+    phone: boolean,
+    film: Film | null,
+  ): Steps<void> {
+    const { arena: def } = opts as BattleOpts
+    this.def = def
+    this.space = spaceOf(def)
+    const arena = (this.arenaLook = LOOKS[def.key])
+    this.lenses = [0, 1, 2, 3].map(blankLens)
+    this.seen = -1
+    this.frames = 0
+    this.pane = null
+    look.peep = !phone
+    pen.fine = fineOf(this.caps)
+    const signs = new Signs()
+    const plot = new Plot(track, undefined, fineOf(this.caps))
+    const site = (this.site = new Site(def, this.space, plot, signs, this.caps))
+    yield* arena.build(site) ?? []
+    yield 'arena'
+    this.theme = {
+      key: def.key,
+      sky: { laps: arena.sky, horizon: arena.horizon ?? '' },
+      fx: (kit: FxKit) => arena.fx?.({ ...kit, site }) ?? {},
+    } as unknown as Theme
+    this.surface = this.wheels() as RoadSurface
+    this.mix = new SkyMix(arena.sky)
+    this.day = new Daylight(this.mix, !!film)
+    this.scene.add(this.day.hemi, this.day.sun)
+    this.deep = WATER_FOG
+    this.lamps = plot.lamps
+    this.around = null
+    if (arena.around) {
+      const beyond = new Plot(track, plot.lamps, fineOf(this.caps))
+      yield* arena.around(site, beyond) ?? []
+      yield* plot.lamps.paint()
+      this.around = yield* patiently((run) => new Scenery(beyond, phone, run))
+      this.scene.add(this.around.mesh)
+    } else yield* plot.lamps.paint()
+    yield 'around'
+    this.scenery = yield* patiently((run) => new Scenery(plot, phone, run))
+    yield 'scenery'
+    this.signs = signs.build()
+    yield 'signs'
+    this.water = {
+      mesh: new T.Group(),
+      tint() {},
+      view() {},
+    } as unknown as GpWorld['water']
+    this.sky = buildSky(this.mix, arena.horizon ?? '')
+    const cast = arena.cast(site, phone)
+    yield 'cast'
+    this.hazards = stageCast(track, {
+      actors: cast.actors,
+      pose() {},
+      idle: ({ t, dt }) => {
+        const { race } = this
+        if (race?.battle)
+          cast.play({ race, battle: race.battle, space: this.space, t, dt })
+      },
+    })
+    this.pickups = buildPickups(
+      track,
+      phone,
+      this.holiday,
+      def.boxes.map((b) => ({
+        ...b,
+        y:
+          floorAt(this.space, roomOf(def, b.x, b.z), b.x, b.z, b.y + 0.2) + 1.1,
+      })),
+    )
+    this.toys = buildToys(track, undefined, phone)
+    this.portals = def.portals.length ? new Portals(def, this.caps) : null
+    if (this.portals) this.scene.add(this.portals.root)
+    this.bunches = new Bunches(phone)
+    pen.fine = 0
+    this.fx = buildFx(track, this.caps, this.theme, this.decals, this.shells)
+    if (film) {
+      const { solid } = this.scenery
+      yield 'effects'
+      if (arena.grass) {
+        plot.turf.density = arena.grass
+        this.grass = yield* patiently(
+          (run) => new Grass(solid, track, plot.turf, film.grass, run),
+        )
+        this.scene.add(this.grass.mesh)
+      }
+      const floor = new T.Box2()
+      for (const r of def.rooms) {
+        floor.expandByPoint(new T.Vector2(r.x - r.hx, r.z - r.hz))
+        floor.expandByPoint(new T.Vector2(r.x + r.hx, r.z + r.hz))
+      }
+      floor.expandByScalar(6)
+      this.shadows = new SunShadow(solid, floor, film.sun, film.near)
+      yield 'shadows'
+    }
+    this.scene.add(
+      this.scenery.mesh,
+      this.signs,
+      this.water.mesh,
+      this.sky.mesh,
+      this.hazards.root,
+      this.pickups.root,
+      this.toys.root,
+      this.decals.mesh,
+      this.shells.mesh,
+      this.fx.motes.mesh,
+      this.bunches.root,
+    )
+    for (const [i, one] of crew.entries()) {
+      this.sit(one, i)
+      yield 'kart'
+    }
+    this.scene.updateMatrixWorld(true)
+    this.weather(1, 0)
+  }
+
+  /** The ground under a wheel, from the same data that carries the karts. */
+  private wheels() {
+    const { space, def } = this
+    return {
+      height(x: number, z: number, near: number) {
+        const y = floorAt(space, roomOf(def, x, z), x, z, near + 0.85 - STEP)
+        return y > near - 1.4 ? y : -Infinity
+      },
+    }
+  }
+
+  protected get battle(): BattleState | undefined {
+    return this.race?.battle
+  }
+
+  protected roomOfSeat(seat: number) {
+    return this.battle?.drivers[seat]?.room ?? 0
+  }
+
+  override update(race: Race, frameMs: number, panes = 0) {
+    const { battle } = race
+    if (!battle || !race.gp) return
+    placeSliders(this.space, battle.out)
+    this.previewLap = battle.sudden >= 0 ? 2 : 1
+    super.update(race, frameMs, panes)
+    const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
+    if (race.tick < this.seen) this.seen = -1
+    this.portals?.update(race, this.seen, dt)
+    for (const e of race.gp.recent ?? race.gp.events)
+      if (e.kind === 'portal' && e.tick > this.seen && this.lenses[e.seat])
+        carryLens(
+          this.lenses[e.seat],
+          this.def.portals[e.a],
+          this.def.portals[e.b],
+        )
+    this.seen = race.tick - 1
+    this.bunches.update(race, this.time, dt)
+  }
+
+  protected override shadow(k: GpKart) {
+    const y = floorAt(this.space, this.roomOfSeat(k.seat), k.x, k.z, k.y)
+    let pitch = 0
+    let bank = 0
+    const sin = Math.sin(k.yaw)
+    const cos = Math.cos(k.yaw)
+    const f = this.surface.height(k.x + sin, k.z - cos, y)
+    const b = this.surface.height(k.x - sin, k.z + cos, y)
+    const r = this.surface.height(k.x + cos * 0.7, k.z + sin * 0.7, y)
+    const l = this.surface.height(k.x - cos * 0.7, k.z - sin * 0.7, y)
+    if (Math.abs(f - b) < 1.6) pitch = Math.atan2(f - b, 2)
+    if (Math.abs(r - l) < 1.2) bank = Math.atan2(r - l, 1.4)
+    const high = Math.max(0, k.y - y)
+    const size = 1 + high * 0.05
+    this.decals.add(
+      DECAL.shadow,
+      k.x,
+      y + 0.05,
+      k.z,
+      k.yaw,
+      1.15 * size,
+      1.55 * size,
+      pitch,
+      bank,
+      Math.max(0.28, 0.72 - high * 0.03) *
+        (this.share?.moving ? Math.min(1, 0.55 + high * 0.2) : 1),
+      Math.max(0, 1 - high * 2.5),
+    )
+  }
+
+  /** Chooses what this camera draws. Call last, just before rendering. */
+  protected override look(cam: T.PerspectiveCamera, clear = 0) {
+    const pane = this.served++ % 4
+    this.applyViewFog(false)
+    if (clear) {
+      this.fog.near = clear * 0.8
+      this.fog.far = clear
+    }
+    this.aim(cam)
+    const far = clear || cam.far
+    const reach = reachOf(this.caps, this.split)
+    this.scenery.view(cam, far, reach)
+    this.around?.view(cam, far, reach)
+    this.grass?.view(cam, this.frustum, pane, this.share?.grass)
+    this.hazards.view(cam, this.frustum, far, this.caps.detail)
+    this.pickups.view(cam, far)
+    this.bunches.view(clock.uHide.value)
+  }
+
+  override camera(
+    seat: number,
+    cam: T.PerspectiveCamera,
+    aspect: number,
+    frameMs: number,
+  ) {
+    const gp = this.race?.gp
+    if (!gp) return
+    const k = gp.karts.find((x) => x.seat === seat) ?? gp.karts[0]
+    if (!k) return
+    const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000))
+    const st = this.lenses[seat] ?? this.lenses[0]
+    const intro =
+      gp.flow === 'countdown'
+        ? Math.max(
+            0,
+            1 - gp.countdownTick / Math.max(1, gp.tune.countdownTicks * 0.72),
+          )
+        : 0
+    let room = this.roomOfSeat(k.seat)
+    const door = frameLens(
+      cam,
+      k,
+      gp.tune,
+      st,
+      dt,
+      aspect,
+      this.reduced,
+      this.time,
+      this.space,
+      room,
+      intro * intro * (3 - 2 * intro),
+    )
+    if (door >= 0) {
+      // Still on the near side: it watches its kart through the portal.
+      const { portals } = this.def
+      const out = portals[door]
+      through(cam, out, portals[out.to])
+      room = portals[out.to].room
+    }
+    cam.updateMatrixWorld(true)
+    this.follow(k, cam, room)
+  }
+
+  /** Shows the karts to a lens that follows this one. */
+  protected follow(
+    k: GpKart,
+    cam: T.PerspectiveCamera,
+    room = this.roomOfSeat(k.seat),
+    chasing = true,
+  ) {
+    this.pane = { k, room, chasing }
+    this.set(cam, room)
+    this.served++
+  }
+
+  /** Gets everything ready for a lens in this room. */
+  private set(cam: T.PerspectiveCamera, room: number) {
+    const { k, chasing } = this.pane!
+    this.astride(room)
+    const here = this.shownAt(k, room)
+    lit.uPeep.value.set(here.x, here.y + 0.9, here.z, here.near ? 1.5 : 0)
+    this.showKarts(k, cam, chasing && room === this.pane!.room)
+    const { served } = this
+    this.look(cam)
+    this.served = served
+  }
+
+  /** Where a kart shows for lenses in this room: some stand in a portal. */
+  private shownAt(k: GpKart, room: number) {
+    const home = this.roomOfSeat(k.seat)
+    const here = { x: k.x, y: k.y, z: k.z, near: home === room, turn: 0 }
+    if (home === room) return here
+    const { portals } = this.def
+    for (const p of portals) {
+      if (p.room !== home || portals[p.to].room !== room) continue
+      const [nx, nz] = [Math.sin(p.yaw), -Math.cos(p.yaw)]
+      const off = (k.x - p.x) * nx + (k.z - p.z) * nz
+      const across = (k.x - p.x) * -nz + (k.z - p.z) * nx
+      if (Math.abs(off) > 2.4 || Math.abs(across) > p.w / 2 + 0.4) continue
+      const b = { x: k.x, y: k.y, z: k.z, vx: 0, vy: 0, vz: 0, yaw: 0 }
+      const turn = carry(p, portals[p.to], b)
+      return { x: b.x, y: b.y, z: b.z, near: true, turn }
+    }
+    return here
+  }
+
+  /** Karts that stand in a portal show their other half in the next room. */
+  private astride(room: number) {
+    if (!this.portals) return
+    for (const k of this.race!.gp!.karts) {
+      const view = this.karts[k.seat]
+      const at = this.shownAt(k, room)
+      const moved = (view.root.userData.moved ??= { x: 0, y: 0, z: 0, turn: 0 })
+      const [dx, dy, dz] = [at.x - k.x, at.y - k.y, at.z - k.z]
+      if (moved.tick !== this.time)
+        Object.assign(moved, { x: 0, y: 0, z: 0, turn: 0, tick: this.time })
+      if (moved.x === dx && moved.z === dz && moved.turn === at.turn) continue
+      view.root.position.x += dx - moved.x
+      view.root.position.y += dy - moved.y
+      view.root.position.z += dz - moved.z
+      view.root.rotation.y -= at.turn - moved.turn
+      Object.assign(moved, { x: dx, y: dy, z: dz, turn: at.turn })
+      view.rig.pose()
+    }
+  }
+
+  override draw(
+    gl: T.WebGLRenderer,
+    cam: T.PerspectiveCamera,
+    left: number,
+    bottom: number,
+    w: number,
+    h: number,
+  ) {
+    const { portals, pane } = this
+    if (portals && pane && this.caps.film && Finish.supported(gl)) {
+      lit.uNear.value = 0
+      const turns = this.panes > 1 ? 12 : 5
+      if (this.frames++ % turns === 0)
+        portals.snap(gl, (lens, room) => {
+          this.set(lens, room)
+          gl.render(this.scene, lens)
+        })
+      portals.peer(gl, cam, pane.room, w, h, this.panes, (lens, room, clip) => {
+        this.set(lens, room)
+        sever(lens, clip)
+        gl.render(this.scene, lens)
+      })
+      this.set(cam, pane.room)
+    }
+    super.draw(gl, cam, left, bottom, w, h)
+  }
+
+  override finishCamera(cam: T.PerspectiveCamera, aspect: number, _ms: number) {
+    const { race } = this
+    if (!race?.gp) return
+    const best = battleOrder(race)[0]?.seat
+    const k = race.gp.karts.find((x) => x.seat === best) ?? race.gp.karts[0]
+    const a = this.time * 0.6
+    cam.position.set(k.x + Math.sin(a) * 6, k.y + 2.6, k.z + Math.cos(a) * 6)
+    cam.lookAt(k.x, k.y + 1.3, k.z)
+    cam.fov = 55
+    cam.aspect = aspect
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld(true)
+    this.follow(k, cam, this.roomOfSeat(k.seat), false)
+  }
+
+  /** For a camera placed by hand. */
+  override followSky(cam: T.PerspectiveCamera, clear = 0) {
+    lit.uPeep.value.w = 0
+    this.pane = null
+    const k = this.race?.gp?.karts[0]
+    if (k) this.showKarts(k, cam, false)
+    this.look(cam, clear)
+  }
+
+  override dispose() {
+    this.around?.dispose()
+    this.portals?.dispose()
+    this.bunches.dispose()
+    look.peep = false
+    super.dispose()
+  }
+}
+
+/** Tilts the near side of a lens's view until it lies in a plane. */
+function sever(cam: T.PerspectiveCamera, plane: T.Plane) {
+  const p = plane.clone().applyMatrix4(cam.matrixWorldInverse)
+  const { elements: m } = cam.projectionMatrix
+  const c = new T.Vector4(p.normal.x, p.normal.y, p.normal.z, p.constant)
+  // With the lens almost in the plane there is nothing to leave out.
+  if (c.w > -0.12) return
+  const q = new T.Vector4(
+    (Math.sign(c.x) + m[8]) / m[0],
+    (Math.sign(c.y) + m[9]) / m[5],
+    -1,
+    (1 + m[10]) / m[14],
+  )
+  c.multiplyScalar(2 / c.dot(q))
+  m[2] = c.x
+  m[6] = c.y
+  m[10] = c.z + 1
+  m[14] = c.w
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+}
+
+export function roomOf(def: ArenaDef, x: number, z: number) {
+  if (def.rooms.length === 1) return 0
+  let best = 0
+  let gap = Infinity
+  def.rooms.forEach((r, i) => {
+    const d = Math.hypot(x - r.x, z - r.z) - r.hx
+    if (d < gap) {
+      gap = d
+      best = i
+    }
+  })
+  return best
+}
+
+/** Four karts that wait for GO, for trying out how fast this draws. */
+export function battleGrid(def: ArenaDef): Race {
+  const race = createRace([0, 1, 2, 3], 1)
+  const all = [0, 1, 2, 3]
+  initBattle(race, {
+    arena: def.key,
+    klass: 'gp',
+    assists: all.map(() => false),
+    autoGas: all.map(() => false),
+  })
+  return race
+}
+
+export { standing }
+export type { ArenaFrame }

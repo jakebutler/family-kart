@@ -12,6 +12,8 @@ export const look = {
   fine: false,
   /** Does this course have lamps? */
   lamps: false,
+  /** Does scenery open up where it hides the kart? For mazes. */
+  peep: false,
 }
 
 export const lit = {
@@ -58,6 +60,8 @@ export const lit = {
   uWay: { value: null as T.Texture | null },
   /** Small bumps: slope in x and y, cells, speckle. */
   uRelief: { value: null as T.Texture | null },
+  /** The kart that this lens follows, and how wide the hole around it is. */
+  uPeep: { value: new T.Vector4() },
 }
 
 /** Compile switches for a material that uses `LIT_PARS`. */
@@ -65,10 +69,31 @@ export function litDefines() {
   const d: Record<string, string> = {}
   if (look.fine) d.FINE = ''
   if (look.lamps) d.LAMPS = ''
+  if (look.peep) d.PEEP = ''
   return d
 }
 
 export const litKey = () => Object.keys(litDefines()).join()
+
+/** For the pixels of whatever may stand between a lens and its kart. */
+export const PEEP_PARS = `
+#ifdef PEEP
+uniform vec4 uPeep;
+/** Leaves out what stands between the lens and its kart, in a fine grid. */
+void peep(vec3 p, float up) {
+  vec3 to = uPeep.xyz - cameraPosition;
+  float far = length(to);
+  to /= max(far, 0.01);
+  vec3 q = p - cameraPosition;
+  float s = dot(q, to);
+  if (uPeep.w <= 0.0 || s > far - 1.0 || (up > 0.6 && p.y < uPeep.y - 0.4)) return;
+  float r = length(q - to * s) / (uPeep.w * (0.45 + 0.55 * s / far));
+  float clear = (1.0 - smoothstep(0.7, 1.0, r)) * smoothstep(1.0, 1.6, far - s);
+  vec2 g = mod(floor(gl_FragCoord.xy), 4.0);
+  float dither = fract(dot(g, vec2(0.25, 0.4375)) + 0.5 * mod(g.x + g.y, 2.0)) * 0.96 + 0.02;
+  if (clear > dither) discard;
+}
+#endif`
 
 /** Needs `uTime`, `uSky` (the horizon) and `uNoise` declared before it. */
 export const LIT_PARS = `
