@@ -7,6 +7,8 @@
 //   node tools/battle-shoot.mjs fort cam:0,12,20,0,0,0,60    any camera: place,
 //                                                    then where it looks, fov
 //
+//   node tools/battle-shoot.mjs park play:6 weigh    what that picture costs
+//
 //   --seats 0,1,2,3   one pane for each   --size 1920x1080   --out DIR
 //   --quality high|medium|low   --seed 1   --skin 1024 (as fine as the game)
 import { existsSync, mkdirSync } from 'node:fs'
@@ -87,7 +89,28 @@ for (const job of jobs) {
       )
       await snap(`play-${String(s).padStart(3, '0')}`)
     }
-  else if (kind === 'jump')
+  else if (kind === 'weigh') {
+    const { all, sums } = await page.evaluate((seats) => {
+      // Settled first: at the start of a view everything is drawn once.
+      window.battle.weigh(seats, 12)
+      return window.battle.weigh(seats)
+    }, seats)
+    const k = (n) => `${Math.round(n / 1000)}k`
+    const mean = all.reduce((p, q) => p + q) / all.length
+    console.log(`\nmean ${k(mean)}, worst ${k(Math.max(...all))}`)
+    console.log(`  ${all.map(k).join(' ')}`)
+    for (const [to, by] of Object.entries(sums)) {
+      const rows = Object.entries(by).sort((p, q) => q[1][0] - p[1][0])
+      const sum = rows.reduce((n, r) => n + r[1][0], 0)
+      if (sum < 2000) continue
+      console.log(`  ${to}: ${k(sum)}`)
+      for (const [what, [n, calls]] of rows.slice(0, 14))
+        if (n > 1500)
+          console.log(
+            `    ${k(n).padStart(6)} ${calls.toFixed(1).padStart(5)}  ${what}`,
+          )
+    }
+  } else if (kind === 'jump')
     await page.evaluate((s) => window.battle.jump(s), Number(a))
   else if (kind === 'until')
     for (const more of b.split(',').map(Number)) {
