@@ -7,6 +7,7 @@ import { sampleAt } from '../../course'
 import { hash } from '../../mesh'
 import { clock } from '../../world'
 import { FORK } from './place'
+import { SHINE, still } from './still'
 import { skinAt } from './sweep'
 
 /** Middle and radius of the tank above the floor of its chute. */
@@ -14,8 +15,22 @@ export const TANK = { up: 1.9, r: 4.15, sides: 14 }
 /** The angle at which side `k` of the tank begins, from right to left. */
 export const sideAt = (k: number) => Math.PI * (-0.12 + (1.24 * k) / TANK.sides)
 /** Four metres of every twelve have a window on each side. */
-export const windowAt = (s: number) => Math.floor((s - FORK.s0) / 4) % 3 === 1
-export const WINDOWS = [4, 9]
+export const windowAt = (s: number) =>
+  Math.floor((s - FORK.s0 - 1) / 4) % 3 === 1
+/** The first of its windows, and the metres from one to the next. */
+export const WINDOW = { s: FORK.s0 + 5, long: 4, every: 12 }
+/** First and last side of each window. */
+export const PANES = [
+  [2, 5],
+  [9, 12],
+] as const
+/** The floor lies flat, and climbs a little where it meets the walls. */
+export const FLOOR = [-3.8, -3.1, -1.1, 1.1, 3.1, 3.8]
+export const floorOf = (p: GpSample, lat: number, far = false) =>
+  Math.max(
+    skinAt(p, 3.1, far),
+    skinAt(p, lat, far) + (Math.abs(lat) > 3.2 ? 0.04 : 0),
+  )
 /** Metres from the floor to the surface. */
 const LEVEL = 5
 
@@ -52,18 +67,23 @@ void main() {
   if (vAt.z < 0.5) {
     float fine = net(vAt.xy * 0.26, uTime * 0.55);
     float broad = net(vAt.yx * 0.11 + 0.3, uTime * 0.35 + 4.0);
-    c = vec3(0.5, 1.0, 0.9) * (fine * 0.5 + broad * 0.28);
+    c = vec3(0.45, 1.0, 0.88) * (fine * 0.55 + broad * 0.3);
   } else if (vAt.z < 1.5) {
     // From below it is a mirror with holes full of sky.
     float w = net(vAt.xy * vec2(0.2, 0.13) + 0.6, uTime * 0.8);
     float rim = smoothstep(2.0, 2.9, abs(vAt.x));
     c = mix(vec3(0.03, 0.2, 0.2), vec3(0.85, 1.0, 0.95), min(1.0, w * 0.85)) + vec3(0.25, 0.5, 0.45) * rim;
+  } else if (vAt.z > 2.5) {
+    // Two bright bars across a pane, and a rim of green.
+    float bar = fract((vAt.x + vAt.y) * 0.55 + 0.1);
+    float lit = smoothstep(0.3, 0.33, bar) * (1.0 - smoothstep(0.46, 0.49, bar)) + 0.5 * smoothstep(0.54, 0.56, bar) * (1.0 - smoothstep(0.6, 0.62, bar));
+    c = vec3(0.02, 0.09, 0.085) + vec3(0.5, 0.85, 0.85) * lit * 0.13;
   } else {
     float across = sin(3.14159 * fract(vAt.x));
     float streaks = 0.55 + 0.45 * sin(vAt.x * 31.0 + uTime * 0.9) * sin(vAt.x * 13.0 - uTime * 0.6);
     c = vec3(0.75, 1.0, 0.9) * across * streaks * vAt.y * vAt.y * 0.34;
   }
-  gl_FragColor = vec4(c * mix(1.0, 0.6, uNight), 1.0);
+  gl_FragColor = vec4(c * mix(1.0, 0.75, uNight), 0.0);
   #include <colorspace_fragment>
 }`
 
@@ -108,7 +128,7 @@ export function tankWater(track: GpTrack): Actor {
     }),
   )
   sheet(a + 2, z - 2, 2, (s, p) =>
-    [-3.1, 3.1].map((lat) => put(p, lat, skinAt(p, 3.1) + 0.09, [lat, s, 0])),
+    FLOOR.map((lat) => put(p, lat, floorOf(p, lat) + 0.05, [lat, s, 0])),
   )
   const half = Math.sqrt(r * r - (LEVEL - TANK.up) ** 2)
   sheet(a + 1, z - 1, 1, (s, p) =>
@@ -117,12 +137,24 @@ export function tankWater(track: GpTrack): Actor {
     ),
   )
   // Each window lets three thin sheets of light in, one behind the other.
-  for (let s = FORK.s0 + 4.6; s < z - 2; s += 12)
+  for (let s = WINDOW.s; s < z - 4; s += WINDOW.every) {
+    for (const [k0, k1] of PANES)
+      sheet(s, s + WINDOW.long, 2, (q, p) =>
+        Array.from({ length: k1 - k0 + 1 }, (_, i) => {
+          const a = sideAt(k0 + i)
+          const w = TANK.r - 0.02
+          return put(p, Math.cos(a) * w, TANK.up + Math.sin(a) * w, [
+            q - s,
+            i * 0.9,
+            3,
+          ])
+        }),
+      )
     for (const e of [-1, 1])
       for (let i = 0; i < 3; i++) {
-        const q = s + i * 1.4
+        const q = s + 0.2 + i * 1.2
         const lean = 1.6 + hash(q + e) * 1.4
-        const [p0, p1, p2, p3] = [q, q + 1.5, q + lean, q + lean + 2].map((v) =>
+        const [p0, p1, p2, p3] = [q, q + 1.4, q + lean, q + lean + 2].map((v) =>
           sampleAt(track, Math.min(z, v)),
         )
         const n = pos.length / 3
@@ -132,6 +164,7 @@ export function tankWater(track: GpTrack): Actor {
         put(p3, e * -1.6, 0.4, [0.999, 0.12, 2])
         idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2)
       }
+  }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('at', new T.Float32BufferAttribute(at, 3))
@@ -142,31 +175,9 @@ export function tankWater(track: GpTrack): Actor {
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       uniforms: { uTime: clock.uTime, uNight: clock.uNight },
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      side: T.DoubleSide,
-      forceSinglePass: true,
+      ...SHINE,
     }),
   )
-  mesh.renderOrder = 2
-  mesh.frustumCulled = false
-  mesh.matrixAutoUpdate = false
   const m = sampleAt(track, (a + z) / 2)
-  const root = new T.Group()
-  root.position.set(m.x, m.y + 3, m.z)
-  // It plays the part of a `Rig`, with a shader that does all the moving.
-  const rig = {
-    root,
-    meshes: [mesh],
-    addTo: (o: T.Object3D) => void o.add(mesh),
-    pose() {},
-    show: (level: number) => void (mesh.visible = level >= 0),
-  }
-  return {
-    rig: rig as unknown as Actor['rig'],
-    at: root.position.clone(),
-    radius: (z - a) / 2 + 6,
-    live: true,
-  }
+  return still(mesh, { x: m.x, y: m.y + 3, z: m.z }, (z - a) / 2 + 6)
 }
