@@ -267,9 +267,11 @@ describe('rules', () => {
       const race = start(ARENA_KEYS[n % 3], 100 + n * 7, ALL, others)
       if (person) race.cpu = ALL.filter((s) => s !== me)
       while (!race.done) {
-        const inputs = bots(race, others)
-        inputs.set(me, hero(race, me))
-        stepBattle(race, inputs)
+        const drive = (s: number): [number, Input] => [
+          s,
+          s === me ? hero(race, s) : battleBot(race, s, others),
+        ]
+        stepBattle(race, new Map(ALL.map(drive)))
       }
       const { drivers, winners } = race.battle!
       if (winners.includes(me)) wins += 1 / winners.length
