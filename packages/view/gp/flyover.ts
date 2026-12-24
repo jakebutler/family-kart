@@ -21,6 +21,8 @@ const SPAN = 1.9
 const GRID = 2.3
 /** Metres that the lens flies in one stretch. */
 const REACH = 46
+/** How far up or down it looks in a flight, for each metre ahead. */
+const STEEP = 1.1
 
 const WORDS: Record<GpRide['kind'], string> = {
   mag: 'Drive on the ceiling!',
@@ -180,6 +182,14 @@ export class Flyover {
         } else {
           this.shot(take.air, s, take.side, take.up, this.pos)
           this.shot(take.air, s + 14, 0, 1.4, this.at)
+          // Any steeper, and there would be nothing in the picture but sky.
+          const far = Math.hypot(this.at.x - this.pos.x, this.at.z - this.pos.z)
+          const rise = T.MathUtils.clamp(
+            this.at.y - this.pos.y,
+            -far * STEEP,
+            far * STEEP,
+          )
+          this.at.y = this.pos.y + rise
         }
       }
       if (this.up.lengthSq() > 0.1) cam.up.copy(this.up.normalize())

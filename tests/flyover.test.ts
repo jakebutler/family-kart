@@ -39,9 +39,7 @@ describe.each(Object.entries(COURSES))('the look round %s', (_, course) => {
           const level = Math.abs(way.x * up.z - way.z * up.x)
           const flat = Math.hypot(way.x, way.z)
           expect(level, `${where}, level`).toBeLessThan(0.02)
-          // A rocket is followed 54 degrees up. Straight up or down there
-          // would be no telling which way the picture stands.
-          expect(flat, `${where}, not too steep`).toBeGreaterThan(0.5)
+          expect(flat, `${where}, not too steep`).toBeGreaterThan(0.6)
         } else {
           const upright = up.x * f.ux + up.y * f.uy + up.z * f.uz
           expect(upright, `${where}, upright`).toBeGreaterThan(0.6)
