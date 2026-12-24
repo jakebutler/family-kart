@@ -14,6 +14,8 @@ const BEFORE = 2.3
 const AFTER = 1.2
 /** Every other step is kept, and drawn smoothly in between. */
 const STEP = 2
+/** No film is longer than this, in milliseconds. */
+const LONGEST = 13000
 /** How slow time gets around the moment. */
 const SLOW = 0.32
 
@@ -221,8 +223,11 @@ export class Highlights {
       this.stop = close
       addEventListener('keydown', press, true)
       addEventListener('pointerdown', press, true)
+      const since = performance.now()
       const draw = (now: number) => {
         if (!on) return
+        // A computer that draws slowly must not keep a family waiting.
+        if (now - since > LONGEST) return close()
         requestAnimationFrame(draw)
         const dt = last ? Math.min(100, now - last) / 1000 : 0
         last = now

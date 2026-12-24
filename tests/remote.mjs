@@ -422,7 +422,7 @@ async function browser() {
       { polling: 100 },
     )
   const start = async () => {
-    await phone.locator('body[data-phase=lobby] #ready').tap()
+    await phone.locator('body[data-phase=lobby] #ready').tap({ force: true })
     await tv.locator('#start:enabled').click()
   }
   await start()

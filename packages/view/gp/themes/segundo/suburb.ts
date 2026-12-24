@@ -4,7 +4,7 @@ import { SEGUNDO as S } from '../../../../gp/courses/segundo'
 import { pick } from '../../course'
 import { hash, ink, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
-import { BED, inland, LAWN, SAND } from './ground'
+import { BED, cover, inland } from './ground'
 
 const CELL = 58
 /** How far it goes on. Beyond that is haze. */
@@ -39,7 +39,7 @@ export function* suburb(stage: Stage) {
             Math.max(x0 + 1, Math.min(x1 - 1, x)),
             Math.max(z0 + 1, Math.min(z1 - 1, z)),
           ) - 0.5
-        const bed = ink(pick(BED, i * 3.3 + j * 5.7))
+        const bed = ink(BED[0])
         stage.plot.both(S.runway - 10, (b) => {
           b.kind = KIND.sand
           const v = [
@@ -62,14 +62,14 @@ export function* suburb(stage: Stage) {
       ] as const
       const seed = i * 7.3 + j * 3.1
       const sandy = deep < 34
-      const tone = ink(pick(sandy ? SAND : LAWN, seed))
+      const { kind, tone } = cover(mx, mz)
       const mid = (y[0] + y[1] + y[2] + y[3]) / 4
       stage.plot.both(S.runway - 10, (b) => {
-        b.kind = sandy ? KIND.sand : KIND.lawn
-        const p = b.vert(ax, y[0], az, tone, 0.95)
-        const q = b.vert(bx, y[1], az, tone, 1)
-        const r = b.vert(ax, y[2], bz, tone, 1)
-        const s = b.vert(bx, y[3], bz, tone, 0.95)
+        b.kind = kind
+        const p = b.vert(ax, y[0], az, tone(ax, az), 0.95)
+        const q = b.vert(bx, y[1], az, tone(bx, az), 1)
+        const r = b.vert(ax, y[2], bz, tone(ax, bz), 1)
+        const s = b.vert(bx, y[3], bz, tone(bx, bz), 0.95)
         b.tri(p, r, q)
         b.tri(q, r, s)
         b.kind = KIND.plain

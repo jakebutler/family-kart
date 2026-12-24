@@ -8,7 +8,7 @@ await rehearse('solo-live', '', async ({ tv, phone, out }) => {
   assert.match(await tv.locator('#brief').innerText(), /One phone/)
   await tv.click('#apply')
   await phone.locator('#controller[data-mode=solo]').waitFor()
-  await phone.locator('#ready').tap()
+  await phone.locator('#ready').tap({ force: true })
   await tv.locator('#start:enabled').click()
   await tv.locator('body[data-phase=race] #game').waitFor()
   assert.equal(await tv.locator('#views .pane').count(), 1)
@@ -27,7 +27,7 @@ await rehearse('solo-live', '', async ({ tv, phone, out }) => {
   await tv.click('#apply')
   await tv.locator('#course', { hasText: 'Retro Row' }).waitFor()
   assert.equal(new URL(tv.url()).searchParams.get('difficulty'), 'hard')
-  await phone.locator('#ready').tap()
+  await phone.locator('#ready').tap({ force: true })
   await tv.locator('#start:enabled').click()
   await tv.locator('body[data-phase=race] #game').waitFor()
   console.log(

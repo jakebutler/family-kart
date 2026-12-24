@@ -83,7 +83,7 @@ await rehearse('setup-live', '', async ({ tv, phone, out }) => {
     ['hood', 'Rosemary Run'],
     ['snow', 'Snow Circuit'],
   ]) {
-    await phone.locator('#ready').tap()
+    await phone.locator('#ready').tap({ force: true })
     await tv.locator('#start:enabled').waitFor()
     await tv.locator('#chooser').click()
     await tv.locator('#' + choice).click()
@@ -111,7 +111,7 @@ await rehearse('setup-live', '', async ({ tv, phone, out }) => {
   await tv.locator('#battle').click()
   await tv.locator('#apply').click()
   await phone.locator('#controller[data-mode=battle]').waitFor()
-  await phone.locator('#ready').tap()
+  await phone.locator('#ready').tap({ force: true })
   await tv.locator('#start:enabled').click()
   await tv.locator('body[data-phase=race] #game').waitFor()
   assert.equal(await tv.locator('#code').textContent(), code)

@@ -14,9 +14,12 @@ import { SHELL } from '../../shells'
 import type { Frame, FxKit, Theme } from '../../theme'
 import { fires } from './beach'
 import { wear } from './gear'
+import { juices } from './larder'
 import { flame } from './launch'
+import { crowdedLip, pillars } from './liftoff'
 import { jets } from './rescue'
-import { alarmed } from './story'
+import { DECK } from './sky'
+import { alarmed, falling } from './story'
 
 const TAU = Math.PI * 2
 /** Height from which the banks of cloud are out of sight. */
@@ -50,7 +53,8 @@ function heaps(kit: FxKit, ride: GpCannon, u0: number, u1: number, n: number) {
     const side = (i % 2 ? 1 : -1) * (18 + size * 1.5 + hash(i * 1.9) * 44)
     flightPlace(kit.track, ride, u, side, p)
     return { x: p.x, y: p.y + 4 - hash(i * 7.31) * 30, z: p.z, size }
-  })
+    // In the deck itself they would show as flat discs.
+  }).filter((o) => Math.abs(o.y - DECK) > 24 + o.size)
 }
 
 /** Three flames inside each other: colour, half width and height. */
@@ -80,6 +84,16 @@ const WET: MoteSpec = {
   life: 1,
   fall: 0,
   drag: 1.4,
+}
+
+/** Juice where there is hardly any down: it stays in round drops. */
+const DROP: MoteSpec = {
+  kind: MOTE.bubble,
+  color: '#ffffff',
+  size: 0.17,
+  life: 1.5,
+  fall: 0.4,
+  drag: 0.9,
 }
 
 /** Water from a hose: it holds together, then falls apart. */
@@ -200,7 +214,16 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
       const { dt } = f
       wear(karts, launch, landing, f.t)
       // Sparks and smoke from fires that somebody drives past.
-      for (const o of fires) {
+      // A new race starts its clock again.
+      if (f.t < falling.since) falling.since = -Infinity
+      const inCloud = (k: GpKart) =>
+        k.ride === landing && (k.rideU ?? 0) > 0.4 && (k.rideU ?? 0) < 0.46
+      if (f.t > falling.since + 4 && karts.some(inCloud)) falling.since = f.t
+      const late = karts.some(
+        (k) => k.wrapS > S.lip - 62 && k.wrapS < S.lip + 26,
+      )
+      crowdedLip.near = late ? 1 : 0
+      for (const o of late ? [...fires, ...pillars] : fires) {
         const near = karts.some((k) => Math.hypot(k.x - o.x, k.z - o.z) < 95)
         if (!near) continue
         for (const [i, [color, wide, high]] of BLAZE.entries()) {
@@ -325,6 +348,28 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
           const big = 0.8 + Math.random() * 0.9
           motes.add(ROLL, x + c * 3, 14.4, z + s * 3, c * 15, 1.5, s * 15, big)
         }
+      }
+      // Juice that somebody drives through is all over the place.
+      for (const j of juices) {
+        if (f.t - j.hit < 1.4) continue
+        const by = karts.find(
+          (k) =>
+            Math.hypot(k.x - j.x, k.z - j.z) < 2.6 && Math.abs(k.y - j.y) < 4,
+        )
+        if (!by) continue
+        j.hit = f.t
+        const spec: MoteSpec = { ...DROP, color: j.color }
+        for (let i = Math.round(46 * rich); i > 0; i--)
+          motes.add(
+            spec,
+            j.x + some(0.8),
+            j.y + some(0.7),
+            j.z + some(0.8),
+            by.vx * 0.5 + some(6),
+            1 + some(5),
+            by.vz * 0.5 + some(6),
+            0.6 + Math.random() * 1.6,
+          )
       }
       for (const k of karts) {
         const u = k.rideU ?? 0

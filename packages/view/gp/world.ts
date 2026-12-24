@@ -18,8 +18,10 @@ export const clock = {
   uRain: { value: 0 },
   uSky: { value: new T.Color('#b7d4c4') },
   uNoise: { value: null as T.Texture | null },
-  /** 1 for each seat whose kart this camera leaves out. */
+  /** For each seat, how far its kart has left this picture: 1 is all of it. */
   uHide: { value: new T.Vector4() },
+  /** The seat that this camera follows, plus one. */
+  uMine: { value: 0 },
   /** 0 by day, 1 on a dark night. */
   uNight: lit.uNight,
 }
@@ -128,12 +130,13 @@ ${MOTION}`
  */
 export const tagged = (kind: number, seat: number) => kind + 8 * (seat + 1)
 
-/** Unpacks `tagged` into `kind` and `gone`. */
+/** Unpacks `tagged` into `kind`, `left` (1 if its kart is there) and `gone`. */
 export const UNTAG = (slot: string) => `
   float code = floor(${slot} + 0.5);
   float who = floor(code / 8.0);
   float kind = code - who * 8.0;
-  bool gone = dot(uHide, vec4(equal(vec4(who), vec4(1.0, 2.0, 3.0, 4.0)))) > 0.5;`
+  float left = 1.0 - dot(uHide, vec4(equal(vec4(who), vec4(1.0, 2.0, 3.0, 4.0))));
+  bool gone = left < 0.03;`
 
 export const ROUND_FOG = `
 #ifdef USE_FOG

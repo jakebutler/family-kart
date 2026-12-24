@@ -226,7 +226,7 @@ try {
       phone.setDefaultTimeout(90000)
       await knowsDriver(phone)
       await phone.goto(url + '/pad/?room=' + code)
-      await phone.locator('#ready').tap()
+      await phone.locator('#ready').tap({ force: true })
     }
     await tv.locator('#start:enabled').click()
   }

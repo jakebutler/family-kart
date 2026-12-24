@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { dropPhotos, hangPhoto, hasPhoto } from '../../contracts/faces'
+import { hangPhoto, hasPhoto } from '../../contracts/faces'
 import { season } from '../../contracts/holiday'
 import type { PartDetail } from '../geometry'
 import { boxOf } from '../gp/doll'
@@ -68,8 +68,8 @@ class Studio {
   }
 
   /** Head and shoulders, seen from the front. */
-  photo(look: number) {
-    const m = this.model(look, 2)
+  photo(look: number, level: PartDetail = 2, quality = 0.85) {
+    const m = this.model(look, level)
     m.kart.rotation.y = 0
     m.kart.position.y = 0
     // Idle drivers look about. By now they look at the camera.
@@ -88,7 +88,7 @@ class Studio {
     this.render(PHOTO, PHOTO)
     // A phone may take the 3D away at any time. That would be an empty photo.
     if (this.lost) throw new Error('No 3D')
-    return this.gl.domElement.toDataURL('image/webp', 0.9)
+    return this.gl.domElement.toDataURL('image/webp', quality)
   }
 
   /** The whole kart, turned by `yaw`. Draws into a flat canvas. */
@@ -183,8 +183,18 @@ export function takePhotos(looks: readonly number[]) {
   if (!busy && queue.length) next()
 }
 
-/** Takes the photos on show again, after everybody has changed clothes. */
-export const redress = () => takePhotos(dropPhotos())
+/** Nobody looks at the others any more. Only these are still wanted. */
+export function onlyPhotos(looks: readonly number[]) {
+  queue.length = 0
+  takePhotos(looks)
+}
+
+/** A photo with every detail, for tools/cards.mjs. */
+export function portraitOf(look: number) {
+  const stage = open()
+  if (!stage) throw new Error('No 3D')
+  return stage.photo(look, 0, 0.7)
+}
 
 /**
  * Turns a kart on a stand until `stop` is called. `live` hears whether there
