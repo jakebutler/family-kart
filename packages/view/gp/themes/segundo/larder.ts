@@ -1,11 +1,14 @@
 // What drifts about in the laboratory and the greenhouse because nobody tied
 // it down: lunch, somebody's bath toy, juice, and the one who should be on duty.
 import { SEGUNDO as S } from '../../../../gp/courses/segundo'
-import { type Actor, actor, part } from '../../cast'
+import type { Group, Object3D } from 'three'
+import { actor, part } from '../../cast'
 import { type Bag, hash, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
+import type { Steps } from '../../steps'
+import type { Frame } from '../../theme'
 import type { Show } from './cast'
 import { between } from './draw'
 import { astronaut, globule } from './things'
@@ -239,24 +242,30 @@ const pasta: Pen = (b, n, far) => {
 }
 
 type Bit = {
-  draw?: Pen
+  draw: Pen
+  /** Metres from its middle to its furthest part, as large as it is drawn. */
+  r: number
   /** Station, metres to the right, metres up, size. */
   at: readonly [number, number, number, number]
 }
 
 const A = S.solar
+/**
+ * All of it hangs along the walls, for whoever a blob of water throws up flies
+ * through the middle, and the lens behind.
+ */
 const BITS: readonly Bit[] = [
-  { draw: duck, at: [A + 27, 9.4, 4.7, 1.15] },
-  { draw: mug, at: [A + 16, 3.6, 4.3, 1.1] },
-  { draw: sock, at: [A + 41, 10.6, 5.2, 1] },
-  { draw: alarm, at: [A + 46, 4, 4.8, 1] },
-  { draw: pasta, at: [A + 31, 3.9, 5.4, 1.15] },
-  { draw: duck, at: [A + 36, -10.4, 5.6, 0.7] },
-  { draw: mug, at: [A + 48, -4.4, 5, 1] },
-  { draw: sock, at: [A + 18, -11, 5.2, 0.9] },
+  { draw: duck, r: 1.9, at: [A + 27, 11, 5, 1.15] },
+  { draw: mug, r: 1.4, at: [A + 16, 2.8, 4.8, 1.1] },
+  { draw: sock, r: 1.1, at: [A + 41, 11.6, 5.4, 1] },
+  { draw: alarm, r: 0.9, at: [A + 46, 2.7, 5, 1] },
+  { draw: pasta, r: 1.3, at: [A + 31, 3, 5.7, 1.15] },
+  { draw: duck, r: 1.2, at: [A + 36, -10.8, 5.6, 0.7] },
+  { draw: mug, r: 1.3, at: [A + 48, -2.8, 5, 1] },
+  { draw: sock, r: 1, at: [A + 18, -11.2, 5.2, 0.9] },
 ]
-const SANDWICH = [A + 22, 6.4, 5.2] as const
-const SLEEPER = [A + 39, 7.4, 6.4] as const
+const SANDWICH = [A + 20, 10.9, 5.4] as const
+const SLEEPER = [A + 46, 7.4, 8] as const
 
 /** Juice in free fall. `hit` is when somebody last drove through one. */
 export type Juice = {
@@ -276,152 +285,152 @@ const JUICES = [
   [A + 47, -10.2, 1.7, '#8a4fd0', 1],
 ] as const
 
-function larder(far: boolean) {
-  const root = joint(null, 0, 0, 0)
-  const n = far ? 9 : 24
-  BITS.forEach(({ draw }, i) => {
-    joint(root, 0, 0, 0, (b) => {
-      draw?.(b, n, far)
-      b.kind = KIND.plain
-    }).name = `b${i}`
-  })
-  const lunch = joint(root, 0, 0, 0)
-  lunch.name = 'lunch'
-  LUNCH.forEach((draw, i) => {
-    joint(lunch, 0, 0, 0, (b) => {
-      draw(b, n, far)
-      b.kind = KIND.plain
-    }).name = `l${i}`
-  })
-  JUICES.forEach(([, , , color, r], i) => {
-    joint(root, 0, 0, 0, (b) => {
-      b.kind = KIND.gloss
-      globule(b, color, r, i + 2, far)
-      for (let k = 0; k < 5; k++) {
-        const a = k * 2.4 + i
-        const size = 0.1 + 0.08 * hash(k + i * 3)
-        ball(
-          b,
-          color,
-          Math.cos(a) * r * 1.45,
-          (k - 2) * 0.34,
-          Math.sin(a) * r * 1.45,
-          size,
-          size,
-          10,
-          7,
-        )
-      }
-      b.kind = KIND.plain
-      b.glow = 0.5
-      ball(
-        b,
-        '#ffffff',
-        -r * 0.4,
-        r * 0.55,
-        -r * 0.66,
-        r * 0.14,
-        r * 0.09,
-        10,
-        6,
-      )
-      b.glow = 0
-    }).name = `j${i}`
-  })
-  return root
+function juice(b: Bag, far: boolean, i: number) {
+  const [, , , color, r] = JUICES[i]
+  b.kind = KIND.gloss
+  globule(b, color, r, i + 2, far)
+  for (let k = 0; k < 5; k++) {
+    const a = k * 2.4 + i
+    const size = 0.1 + 0.08 * hash(k + i * 3)
+    ball(
+      b,
+      color,
+      Math.cos(a) * r * 1.45,
+      (k - 2) * 0.34,
+      Math.sin(a) * r * 1.45,
+      size,
+      size,
+      10,
+      7,
+    )
+  }
+  b.kind = KIND.plain
+  b.glow = 0.5
+  ball(b, '#ffffff', -r * 0.4, r * 0.55, -r * 0.66, r * 0.14, r * 0.09, 10, 6)
+  b.glow = 0
 }
 
-/** All of it, turning slowly over the heads of whoever drives below. */
-export function drifters(stage: Stage, phone: boolean): Show[] {
-  const mid = between(stage, A + 32)
+/**
+ * All of it, turning slowly over the heads of whoever drives below. Each thing
+ * is an actor of its own, and counts as half as large again as it is, so that
+ * a lens goes without what comes between it and its kart.
+ */
+export function* drifters(stage: Stage, phone: boolean): Steps<Show[]> {
   const spot = (s: number, lat: number, up: number) => {
     const p = between(stage, s)
-    return [
-      p.x - p.nx * lat - mid.x,
-      p.y + up - mid.y,
-      p.z - p.nz * lat - mid.z,
-    ] as const
+    return [p.x - p.nx * lat, p.y + up, p.z - p.nz * lat] as const
   }
-  const a: Actor = actor(larder, phone, 34)
-  a.at.set(mid.x, mid.y, mid.z)
-  a.rig.root.position.copy(a.at)
-  a.reach = 120
-  juices.length = 0
-  for (const [s, lat, up, color] of JUICES) {
-    const [x, y, z] = spot(s, lat, up)
-    juices.push({ x: x + mid.x, y: y + mid.y, z: z + mid.z, color, hit: -9 })
+  const thing = (
+    [x, y, z]: readonly [number, number, number],
+    r: number,
+    make: (far: boolean) => Group,
+    move: (o: Object3D, f: Frame) => void,
+  ): Show => {
+    const a = actor(make, phone, r * 1.5)
+    a.at.set(x, y, z)
+    a.reach = 120
+    return {
+      a,
+      play(f) {
+        a.live = true
+        const { root } = a.rig
+        root.position.set(x, y, z)
+        move(root, f)
+        a.at.copy(root.position)
+      },
+    }
   }
-  const places = BITS.map(({ at }) => spot(at[0], at[1], at[2]))
-  const plate = spot(...SANDWICH)
-  const drops = JUICES.map(([s, lat, up]) => spot(s, lat, up))
-  const show: Show = {
-    a,
-    play(f) {
-      a.live = true
-      const { root } = a.rig
-      BITS.forEach(({ at }, i) => {
-        const o = part(root, `b${i}`)
-        const [x, y, z] = places[i]
-        const w = f.t * (0.3 + 0.1 * hash(i)) + i * 2
-        o.position.set(
-          x + Math.sin(w * 0.7) * 0.4,
-          y + Math.sin(w) * 0.35,
-          z + Math.cos(w * 0.6) * 0.4,
-        )
-        o.rotation.set(
-          Math.sin(w * 0.8) * 0.7,
-          w * 0.8,
-          Math.sin(w * 0.5) * 0.9,
-        )
-        o.scale.setScalar(at[3])
-      })
-      const lunch = part(root, 'lunch')
+  const single = (draw: (b: Bag, far: boolean) => void) => (far: boolean) =>
+    joint(null, 0, 0, 0, (b) => {
+      draw(b, far)
+      b.kind = KIND.plain
+    })
+  const shows: Show[] = []
+  for (const [i, { draw, r, at }] of BITS.entries()) {
+    shows.push(
+      thing(
+        spot(at[0], at[1], at[2]),
+        r,
+        single((b, far) => draw(b, far ? 9 : 24, far)),
+        (o, f) => {
+          const w = f.t * (0.3 + 0.1 * hash(i)) + i * 2
+          o.position.x += Math.sin(w * 0.7) * 0.4
+          o.position.y += Math.sin(w) * 0.35
+          o.position.z += Math.cos(w * 0.6) * 0.4
+          o.rotation.set(
+            Math.sin(w * 0.8) * 0.7,
+            w * 0.8,
+            Math.sin(w * 0.5) * 0.9,
+          )
+          o.scale.setScalar(at[3])
+        },
+      ),
+    )
+    if (i % 3 === 2) yield 'larder'
+  }
+  const lunch = (far: boolean) => {
+    const root = joint(null, 0, 0, 0)
+    LUNCH.forEach((draw, i) => {
+      joint(root, 0, 0, 0, (b) => {
+        draw(b, far ? 9 : 24, far)
+        b.kind = KIND.plain
+      }).name = `l${i}`
+    })
+    return root
+  }
+  shows.push(
+    thing(spot(...SANDWICH), 1.7, lunch, (o, f) => {
       const w = f.t * 0.3
-      lunch.position.set(plate[0], plate[1] + Math.sin(w * 2) * 0.3, plate[2])
-      lunch.rotation.set(0.45 + Math.sin(w) * 0.3, w, 0.3 * Math.cos(w * 1.3))
+      o.position.y += Math.sin(w * 2) * 0.3
+      o.rotation.set(0.45 + Math.sin(w) * 0.3, w, 0.3 * Math.cos(w * 1.3))
       // It breathes: together, and apart again.
       const wide = 0.3 + 0.26 * (0.5 + 0.5 * Math.sin(f.t * 0.7))
       LUNCH.forEach((_, i) => {
-        const o = part(lunch, `l${i}`)
-        o.position.set(
+        const bit = part(o, `l${i}`)
+        bit.position.set(
           Math.sin(i * 2.1) * (wide - 0.3) * 0.8,
           (i - 2) * (wide + 0.1),
           Math.cos(i * 1.7) * (wide - 0.3) * 0.8,
         )
-        o.rotation.y = i * 0.3 + f.t * 0.1 * (i % 2 ? 1 : -1)
+        bit.rotation.y = i * 0.3 + f.t * 0.1 * (i % 2 ? 1 : -1)
       })
-      drops.forEach(([x, y, z], i) => {
-        const o = part(root, `j${i}`)
-        const ago = f.t - juices[i].hit
-        const burst = ago < 0 ? 0 : Math.exp(-ago * 1.7)
-        const slosh = 0.07 + 0.3 * burst
-        const v = f.t * (3 + 8 * burst) + i
-        o.position.set(x, y + Math.sin(f.t * 0.9 + i) * 0.2, z)
-        o.rotation.y = f.t * 0.4 + i
-        const size = 1 - 0.55 * burst
-        o.scale.set(
-          size * (1 + slosh * Math.sin(v)),
-          size * (1 + slosh * Math.sin(v + 2.1)),
-          size * (1 + slosh * Math.sin(v + 4.2)),
-        )
-      })
-    },
+    }),
+  )
+  yield 'lunch'
+  juices.length = 0
+  for (const [i, [s, lat, up, color, r]] of JUICES.entries()) {
+    const at = spot(s, lat, up)
+    juices.push({ x: at[0], y: at[1], z: at[2], color, hit: -9 })
+    shows.push(
+      thing(
+        at,
+        r,
+        single((b, far) => juice(b, far, i)),
+        (o, f) => {
+          const ago = f.t - juices[i].hit
+          const burst = ago < 0 ? 0 : Math.exp(-ago * 1.7)
+          const slosh = 0.07 + 0.3 * burst
+          const v = f.t * (3 + 8 * burst) + i
+          o.position.y += Math.sin(f.t * 0.9 + i) * 0.2
+          o.rotation.y = f.t * 0.4 + i
+          const size = 1 - 0.55 * burst
+          o.scale.set(
+            size * (1 + slosh * Math.sin(v)),
+            size * (1 + slosh * Math.sin(v + 2.1)),
+            size * (1 + slosh * Math.sin(v + 4.2)),
+          )
+        },
+      ),
+    )
   }
+  yield 'juice'
   // He was only going to close his eyes for a moment.
-  const nap = actor(astronaut, phone, 4)
-  const [x, y, z] = spot(...SLEEPER)
-  nap.at.set(x + mid.x, y + mid.y, z + mid.z)
-  nap.reach = 110
-  const doze: Show = {
-    a: nap,
-    play(f) {
-      nap.live = true
-      const { root } = nap.rig
-      root.position.copy(nap.at)
-      root.position.y += Math.sin(f.t * 0.6) * 0.3
-      root.rotation.set(-1.3, f.t * 0.12, 0.3 * Math.sin(f.t * 0.4))
-      part(root, 'line').scale.setScalar(1e-4)
-    },
-  }
-  return [show, doze]
+  shows.push(
+    thing(spot(...SLEEPER), 1.6, astronaut, (o, f) => {
+      o.position.y += Math.sin(f.t * 0.6) * 0.3
+      o.rotation.set(-1.3, f.t * 0.12, 0.3 * Math.sin(f.t * 0.4))
+      part(o, 'line').scale.setScalar(1e-4)
+    }),
+  )
+  return shows
 }
