@@ -21,6 +21,7 @@ import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { BEACON, SEEN } from './bay'
 import { BEAT } from './cast'
 import { banks, sea, tufts } from './fog'
+import { beacon, gleam } from './gleam'
 import { TAIKO } from './plaza'
 import { LAMPS } from './tramway'
 
@@ -127,6 +128,9 @@ export function fx({
       ),
     )
   }
+  const arms = [beacon(), beacon()]
+  const sheen = gleam(track)
+  fogs.push(...arms.map((a) => a.mesh), sheen)
   let lastBeat = -1
   let tone = 0
 
@@ -355,23 +359,18 @@ export function fx({
       SEEN.length = 0
       for (const k of karts) SEEN.push(k.wrapS)
       // The lighthouse sweeps the bay with two arms of light.
-      if (karts.some((k) => k.wrapS > LIP - 20 && k.wrapS < 1300)) {
-        const dim = f.lap === 1 ? 0.12 : f.lap === 2 ? 0.34 : 0.55
-        for (const e of [0, Math.PI])
-          shells.add(
-            SHELL.beam,
-            BEACON.x,
-            BEACON.y,
-            BEACON.z,
-            f.t * 0.55 + e,
-            9,
-            150,
-            7,
-            '#fff2c4',
-            dim,
-            -Math.PI / 2,
-          )
-      }
+      const seen = karts.some((k) => k.wrapS > LIP - 60 && k.wrapS < 1300)
+      const force = seen ? [0.1, 0.3, 0.5][Math.min(3, f.lap) - 1] : 0
+      arms.forEach((arm, i) =>
+        arm.turn(
+          BEACON.x,
+          BEACON.y,
+          BEACON.z,
+          -f.t * 0.55 + i * Math.PI,
+          force,
+        ),
+      )
+      sheen.visible = f.lap >= 3 && seen
       const here = (a: number, b: number) =>
         karts.some((k) => k.wrapS >= a && k.wrapS <= b)
 
