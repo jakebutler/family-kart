@@ -22,6 +22,8 @@ import { between, C } from './draw'
 import { gear } from './gear'
 import { rocket } from './launch'
 import { FLEET, jet } from './planes'
+import { dressed } from './festive'
+import { banner, emergency, santa } from './story'
 import * as things from './things'
 
 const TAU = Math.PI * 2
@@ -307,7 +309,7 @@ const roles: Record<string, Role> = {
 
 // ---- What moves by itself ---------------------------------------------------
 
-type Show = { a: Actor; play(f: Frame): void }
+export type Show = { a: Actor; play(f: Frame): void }
 
 /** One strip of a belt: ribs of rubber with a bright edge that points ahead. */
 function strips(count: number, color: string) {
@@ -494,13 +496,20 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   yield 'jet'
   const shows: Show[] = [
     belt(stage, phone, -7.9, 9, '#ffc42e'),
-    belt(stage, phone, 7.9, -5, '#ff7a2f'),
+    belt(stage, phone, 7.9, 4, '#ff7a2f'),
   ]
   yield 'belts'
   shows.push(gil(stage, phone), rocket(stage, phone))
   yield 'gil'
   shows.push(sleeper(stage, phone))
   yield 'jojo'
+  shows.push(banner(phone))
+  yield 'banner'
+  if (dressed.has(stage.track)) {
+    shows.push(santa(stage, phone))
+    yield 'santa'
+  }
+  shows.push(...(yield* emergency(stage, phone)))
   const worn = gear(phone)
   yield 'gear'
   const base = castRoles(stage.track, phone, roles, {

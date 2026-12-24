@@ -1,7 +1,7 @@
 // Baggage Claim: an X-ray machine to drive through, and a round hall with two
 // belts that climb about a tower of very large suitcases.
 import { SEGUNDO as S } from '../../../../gp/courses/segundo'
-import { type Bag, hash, ink as tint, KIND } from '../../mesh'
+import { type Bag, ease, hash, ink as tint, KIND } from '../../mesh'
 import { person } from '../../people'
 import { ball, hoop, lathe, pipe } from '../../shapes'
 import type { Site, Stage } from '../../stage'
@@ -12,7 +12,9 @@ import { otto, sticker } from './things'
 const TAU = Math.PI * 2
 const FLOOR = 12.5
 /** Radius of the hall, and how high its roof begins. */
-const R = 46
+/** How much wider the road is than the 26 m that all this was drawn for. */
+const MORE = S.reel - 26
+const R = 46 + MORE
 const EAVES = 31
 
 const BOARD = {
@@ -28,7 +30,7 @@ const SIGN = { back: '#ffc42e', edge: '#262b34', ink: '#262b34', lit: true }
 /** Middle of the carousel. */
 export function hub(stage: Stage) {
   const p = between(stage, (S.xray + S.carousel) / 2)
-  const r = 26
+  const r = S.reel
   return { x: p.x - p.nx * r, z: p.z - p.nz * r }
 }
 
@@ -276,7 +278,14 @@ function* xray(stage: Stage) {
     const x = q.x - q.nx * lat
     const z = q.z - q.nz * lat
     const yaw = q.yaw - 0.35
-    stage.signs.picture(`scan${i}`, 4, scan(i), x, q.y + 4, z, yaw, 4.2, 4.2, {
+    // Half as fine up and down as across, to save room.
+    const squat = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+      ctx.save()
+      ctx.scale(1, 0.5)
+      scan(i)(ctx, w, h * 2)
+      ctx.restore()
+    }
+    stage.signs.picture(`scan${i}`, 2, squat, x, q.y + 4, z, yaw, 4.2, 4.2, {
       lit: true,
     })
     stage.stand({ x, y: q.y, z, yaw, s, p: q }, (b, far) => {
@@ -367,12 +376,12 @@ function* middle(stage: Stage) {
       -0.4,
       0,
       [
-        [13.4, 0],
-        [13.4, 1.2],
-        [13.2, 1.5],
-        [12.4, 1.5],
-        [12.2, 3.4],
-        [11.6, 3.8],
+        [13.4 + MORE, 0],
+        [13.4 + MORE, 1.2],
+        [13.2 + MORE, 1.5],
+        [12.4 + MORE, 1.5],
+        [12.2 + MORE, 3.4],
+        [11.6 + MORE, 3.8],
         [0, 3.8],
       ],
       n,
@@ -384,9 +393,9 @@ function* middle(stage: Stage) {
       ball(
         b,
         i % 2 ? '#ffd98a' : '#ff9a4a',
-        Math.cos(a) * 12.3,
+        Math.cos(a) * (12.3 + MORE),
         2.2,
-        Math.sin(a) * 12.3,
+        Math.sin(a) * (12.3 + MORE),
         0.2,
         0.2,
         8,
@@ -395,10 +404,10 @@ function* middle(stage: Stage) {
       b.glow = 0
     }
     // What is on the drum behind the five: more of it, up to the roof.
-    for (let i = 0; i < (far ? 14 : 46); i++) {
-      const u = i / (far ? 14 : 46)
+    for (let i = 0; i < (far ? 20 : 74); i++) {
+      const u = i / (far ? 20 : 74)
       const a = i * 2.399
-      const r = 7.4 * (1 - u) ** 0.8
+      const r = (7.4 + MORE) * (1 - u) ** 0.8
       const from = b.pos.length
       luggage(b, far, i * 7 + 1, 2.6 - u * 0.8)
       const turn = hash(i * 3.3) * TAU
@@ -425,9 +434,9 @@ function* middle(stage: Stage) {
   for (let k = 0; k < 5; k++) {
     // Their fronts look outward, to whoever drives round them.
     const a = Math.PI * 1.02 + (k / 5) * TAU
-    const at = spot(stage, a, 10.4, FLOOR + 3.3)
+    const at = spot(stage, a, 10.4 + MORE, FLOOR + 3.3)
     stage.stand(at, (b, far) => giant(b, far, k), 1, Math.PI)
-    const front = spot(stage, a, 12.36, FLOOR + 3.3 + 1.1)
+    const front = spot(stage, a, 12.36 + MORE, FLOOR + 3.3 + 1.1)
     stage.signs.add(
       TOWNS[k],
       {
@@ -446,6 +455,76 @@ function* middle(stage: Stage) {
     )
     if (k % 2) yield 'giant'
   }
+}
+
+/** The back of the carousel: steel, a bumper of rubber, and bags that wait. */
+function* divider(stage: Stage) {
+  const block = (stage.track.blocks ?? []).find((o) => o.look === 'divider')
+  if (!block) return
+  const { s0, s1 } = block
+  const shape = (s: number): Corner[] => {
+    const u = ease(s0, s0 + 4, s) * (1 - ease(s1 - 4, s1, s))
+    const w = 0.3 + u
+    const h = 0.35 + u * 0.75
+    return [
+      [-w - 0.1, -0.2],
+      [-w, h * 0.45],
+      [-w + 0.08, h * 0.8],
+      [-w * 0.72, h],
+      [w * 0.72, h],
+      [w - 0.08, h * 0.8],
+      [w, h * 0.45],
+      [w + 0.1, -0.2],
+    ]
+  }
+  const tones = [
+    C.orange,
+    '#20262f',
+    '#c4ccd6',
+    '#8b96a5',
+    '#c4ccd6',
+    '#20262f',
+    C.orange,
+  ]
+  loft(stage, s0, s1, 1.4, shape, (i, k) => ({
+    color: i === 0 || i === 6 ? (k % 2 ? '#fff3dc' : C.orange) : tones[i],
+    kind: i === 1 || i === 5 ? KIND.rubber : i === 3 ? KIND.steel : KIND.gloss,
+    glow: i === 0 || i === 6 ? 0.12 : 0,
+  }))
+  yield 'divider'
+  let n = 0
+  for (let s = s0 + 5; s < s1 - 4; s += 4.4) {
+    n++
+    const p = between(stage, s)
+    stage.stand(
+      { x: p.x, y: p.y + 1.08, z: p.z, yaw: p.yaw, s, p },
+      (b, far) => luggage(b, far, n * 5 + 2, 0.9 + hash(n) * 0.3),
+      1,
+      (hash(n * 3) - 0.5) * 1.6,
+    )
+  }
+  // Who takes which belt is told by two lamps on the nose of it.
+  const p = between(stage, s0 - 0.6)
+  stage.stand({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: s0, p }, (b, far) => {
+    b.kind = KIND.rubber
+    b.tube('#20262f', 0, 0, 0, 0.7, 0, 1.3, 0, 0.55, far ? 10 : 28)
+    b.kind = KIND.gloss
+    b.tube(C.yellow, 0, 1.3, 0, 0.5, 0, 1.5, 0, 0.5, far ? 10 : 28)
+    b.glow = 1
+    for (const s of [-1, 1]) {
+      b.box(s < 0 ? '#ffc42e' : '#ff7a2f', s * 0.75, 2.4, 0, 1, 0.26, 0.2, {
+        z: s * 0.7,
+      })
+      b.box(s < 0 ? '#ffc42e' : '#ff7a2f', s * 0.75, 2.05, 0, 1, 0.26, 0.2, {
+        z: s * -0.7,
+      })
+    }
+    b.glow = 0
+    b.kind = KIND.steel
+    b.tube('#aab4c1', 0, 1.5, 0, 0.1, 0, 2.7, 0, 0.1, 10)
+    b.kind = KIND.plain
+  })
+  yield 'bags that wait'
 }
 
 /** What stands round the edge: columns, people, shops and very long words. */
@@ -482,7 +561,7 @@ function* sides(stage: Stage) {
     const a = ((i + 0.5) / 72) * TAU
     if (!shut(a) || !shut(a + 0.09) || !shut(a - 0.09)) continue
     const wide = (TAU / 72) * 40
-    stage.stand(spot(stage, a, 40), (b, far) => {
+    stage.stand(spot(stage, a, 40 + MORE), (b, far) => {
       b.kind = KIND.gloss
       b.box(i % 6 < 3 ? C.teal : C.orange, 0, 0.5, 0, wide, 1, 0.24)
       b.box('#f7f4ec', 0, 1.06, 0, wide, 0.12, 0.4)
@@ -516,7 +595,7 @@ function* sides(stage: Stage) {
   shops.forEach((text, i) => {
     const a = 3.14 + 0.06 + (i / shops.length) * (TAU - 1.3)
     if (!shut(a)) return
-    const at = spot(stage, a, 49)
+    const at = spot(stage, a, 49 + MORE)
     stage.stand(at, (b, far) => {
       const tone = [C.teal, C.orange, '#7a55c4', C.blue, C.rust][i % 5]
       b.kind = KIND.plaster
@@ -567,8 +646,8 @@ function* roof(stage: Stage) {
   const curve: Corner[] = [
     [R + 5, EAVES - 0.6],
     [R - 2, EAVES + 1.6],
-    [36, EAVES + 5],
-    [24, EAVES + 8.4],
+    [36 + MORE, EAVES + 5],
+    [24 + MORE, EAVES + 8.4],
     [13, EAVES + 10.4],
     [6, EAVES + 11],
   ]
@@ -622,7 +701,7 @@ function* roof(stage: Stage) {
     const n = far ? 24 : 72
     for (const [r, y] of [
       [R, EAVES + 0.9],
-      [30, EAVES + 6.6],
+      [30 + MORE, EAVES + 6.6],
       [6.4, EAVES + 10.8],
     ])
       hoop(b, C.teal, 0, y, 0, r, 0.4, 0.5, n)
@@ -654,7 +733,7 @@ const LINES = [
 
 function* boards(stage: Stage) {
   // Right in front of whoever comes out of the machine.
-  const at = spot(stage, -2.15, 43.4, FLOOR + 11)
+  const at = spot(stage, -2.15, 43.4 + MORE, FLOOR + 11)
   stage.stand(at, (b) => {
     b.kind = KIND.gloss
     b.box('#141a24', 0, 0, -0.3, 19, 11.6, 0.6)
@@ -689,7 +768,7 @@ function* boards(stage: Stage) {
     [0.5, 'UNATTENDED CHILDREN WILL BE GIVEN A TROMBONE'],
     [1.5, 'THIS WAY TO GATE 7. OR THAT WAY.'],
   ] as const) {
-    const q = spot(stage, a, 43, FLOOR + 12.6)
+    const q = spot(stage, a, 43 + MORE, FLOOR + 12.6)
     stage.signs.add(text, SIGN, q.x, q.y, q.z, q.yaw, 14, 2.4)
     stage.stand(q, (b) => {
       b.kind = KIND.steel
@@ -705,7 +784,9 @@ function floor(stage: Stage) {
   const c = spot(stage, 0, 0, FLOOR - 0.12)
   stage.stand({ ...c, yaw: 0 }, (b, far) => {
     b.kind = KIND.tile
-    const rings = [0, 13, 20, 27, 34, 40, 46, 52]
+    const rings = [0, 13, 20, 27, 34, 40, 46, 52].map((q) =>
+      q > 20 ? q + MORE : q,
+    )
     const n = far ? 24 : 72
     for (let j = 0; j + 1 < rings.length; j++)
       for (let k = 0; k < n; k++) {
@@ -733,6 +814,7 @@ export function* terminal(stage: Stage) {
   floor(stage)
   yield* xray(stage)
   yield* middle(stage)
+  yield* divider(stage)
   yield* sides(stage)
   yield* roof(stage)
   yield* boards(stage)
@@ -740,9 +822,9 @@ export function* terminal(stage: Stage) {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU
     stage.lamps.add(
-      x + Math.cos(a) * 30,
+      x + Math.cos(a) * (30 + MORE),
       FLOOR + 16,
-      z + Math.sin(a) * 30,
+      z + Math.sin(a) * (30 + MORE),
       '#ffe2b0',
       24,
       1.1,

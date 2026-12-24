@@ -162,17 +162,20 @@ function countdown(stage: Stage) {
           b.glow = 0
         }
       })
+      // All five share one picture, each cut out of it.
       stage.signs.picture(
-        'count' + n,
+        'countdown',
         1,
         (ctx, w, h) => {
           ctx.fillStyle = '#20262f'
           ctx.fillRect(0, 0, w, h)
-          ctx.fillStyle = ink
-          ctx.font = `900 ${h * 1.12}px sans-serif`
+          ctx.font = `900 ${h * 1.1}px sans-serif`
           ctx.textAlign = 'center'
           ctx.textBaseline = 'middle'
-          ctx.fillText(n, w / 2, h * 0.56)
+          COUNT.forEach((c, k) => {
+            ctx.fillStyle = HEAT[k]
+            ctx.fillText(c, ((k + 0.5) / 5) * w, h * 0.56)
+          })
         },
         at.x - Math.sin(at.yaw) * 0.42,
         at.y + 3.9,
@@ -180,7 +183,7 @@ function countdown(stage: Stage) {
         at.yaw,
         4.4,
         4.4,
-        { lit: true },
+        { lit: true, part: [i / 5 + 0.01, (i + 1) / 5 - 0.01] },
       )
       stage.lamp(at, ink, 12, 1.1, 4)
     }
@@ -514,6 +517,7 @@ function* airport(stage: Stage) {
       turn + Math.PI + (i % 2 ? 0.2 : -0.24),
     )
     stage.letter({ ...at, yaw: at.yaw - turn }, names[i], 14.4, 1.2, 20, 3, {
+      slim: true,
       back: '#f7f4ec',
       edge: C.orange,
       ink: '#20262f',

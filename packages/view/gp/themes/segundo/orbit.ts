@@ -1393,36 +1393,47 @@ function* neighbours(stage: Stage) {
         },
       )
       for (const s of [-1, 1]) {
-        plate(
-          b,
-          '#eef1f5',
-          [
-            [0, 0],
-            [9, 0],
-            [2.2, 11],
-            [0, 14],
-          ].map(([x, z]) => [s * (2 + x), z - 5] as const),
-          0,
-          0.36,
-        )
+        // Delta wings lie flat, dark below.
+        for (const [c, y] of [
+          ['#eef1f5', -0.5],
+          ['#2b313b', -0.72],
+        ] as const) {
+          const from = b.pos.length
+          plate(
+            b,
+            c,
+            [
+              [0, -12],
+              [2.2, -3],
+              [9, 4],
+              [9, 7.4],
+              [0, 9],
+            ].map(([x, z]) => [s * (1.6 + x), z] as const),
+            0,
+            0.24,
+          )
+          b.rework(from, (v) => v.set(v.x, y + v.z, v.y))
+        }
         b.kind = KIND.metal
         b.tube('#5b6675', s * 1.5, 1.6, 9, 0.7, s * 1.6, 1.7, 11, 1.2, 14)
         b.kind = KIND.gloss
       }
       b.tube('#5b6675', 0, 3, 9, 0.7, 0, 3.1, 11.2, 1.2, 14)
       b.kind = KIND.gloss
+      const from = b.pos.length
       plate(
         b,
         C.orange,
         [
-          [4, 2.8],
-          [9.6, 2.8],
-          [10.6, 8.6],
-          [8.2, 8.6],
-        ].map(([x, y]) => [x, y] as const),
+          [3, 2.6],
+          [9.4, 2.6],
+          [11, 9],
+          [8.4, 9],
+        ],
         -0.22,
         0.22,
       )
+      b.rework(from, (v) => v.set(-v.z, v.y, v.x))
       b.kind = KIND.plain
     },
     1,

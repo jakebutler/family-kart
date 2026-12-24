@@ -15,6 +15,7 @@ import {
 import { beach } from './beach'
 import { cast } from './cast'
 import { debris } from './debris'
+import { festive } from './festive'
 import { fx } from './fx'
 import { jumbo } from './jumbo'
 import { runway } from './launch'
@@ -53,6 +54,7 @@ export const segundo: Theme = {
   block: () => true,
   plant() {},
   build: [town, terminal, jumbo, runway, ...orbit, beach],
+  festive,
   mag,
   toys: { debris },
   cast,

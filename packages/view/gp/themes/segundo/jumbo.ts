@@ -18,7 +18,7 @@ import {
 } from './draw'
 import { FIELD } from './ground'
 import { luggage } from './luggage'
-import { blockText } from './movers'
+import { letters } from './letters'
 
 const [TAIL, NOSE] = SEGUNDO.cabin
 const LONG = NOSE - TAIL
@@ -828,7 +828,7 @@ function name(stage: Stage) {
     stage.stand(seat(TAIL + 50, 0), (b) => {
       const from = b.pos.length
       b.kind = KIND.gloss
-      blockText(b, 'JETSTREAM', '#f2722b', 0.96, 0)
+      letters(b, 'JETSTREAM', '#f2722b', 2.9, 0, 0.12)
       b.rework(from, (v) => {
         const { x, y, z } = v
         // Letters wrap round the tube above the teal line.

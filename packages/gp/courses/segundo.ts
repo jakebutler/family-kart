@@ -29,12 +29,15 @@ const LIP = 25.6
 const ORBIT = 330
 const SAND = 3
 
+/** The carousel: just wide enough that nobody has to brake for it. */
+const REEL = 31.6
+
 /** Metres on the map that each stretch takes. */
 const RUN = {
   main: 26,
   bend: 21.55,
-  xray: 32,
-  carousel: 122.52,
+  xray: 37.6,
+  carousel: 1.5 * Math.PI * REEL,
   jumbo: 128,
   runway: 134,
   ramp: 40,
@@ -58,7 +61,7 @@ const LEGS: readonly Leg[] = [
   { r: 95, deg: 13 },
   { r: 95, deg: -13 },
   { len: RUN.xray }, // through the X-ray machine
-  { r: 26, deg: 270 }, // the carousel, one floor up
+  { r: REEL, deg: 270 }, // the carousel, one floor up
   { len: RUN.jumbo }, // tail to nose
   { len: RUN.runway },
   { len: RUN.ramp },
@@ -129,6 +132,8 @@ const LAP = S.lap
  */
 export const SEGUNDO = {
   ...S,
+  /** Radius of the road round the carousel. */
+  reel: REEL,
   /** The jumbo, from its tail door to the lip of its nose. */
   cabin: [S.carousel + 36, S.nose - 18],
   /** What one leaps over between two modules. */
@@ -178,7 +183,7 @@ const ROAD_Y: Keys = [
   [S.runway, TARMAC],
   [S.runway + 12, TARMAC + 1.4],
   [S.runway + 28, 19.6],
-  [UP0 + 2, LIP],
+  [UP0 + 6, LIP + 1.4],
   [UP1 - 7, ORBIT],
   [LEAP0 - 8, ORBIT],
   [LEAP0, ORBIT + 1],
@@ -419,6 +424,14 @@ const RIDES: GpRide[] = [
 ]
 
 const BLOCKS: GpBlock[] = [
+  // The back of the carousel, between its long belt and its short one.
+  {
+    s0: S.xray + 34,
+    s1: S.carousel - 30,
+    lat0: -1.3,
+    lat1: 1.3,
+    look: 'divider',
+  },
   // Seats in the middle of the cabin, between its two aisles.
   {
     s0: SEGUNDO.cabin[0] + 10,
@@ -518,7 +531,8 @@ const HAZARDS: GpHazardPlan[] = [
     r: 1.2,
     speed: 7,
   },
-  // The carousel. The outer belt runs with karts, the inner one against them.
+  // The carousel. The outer belt is long and quick, the inner one short
+  // and slow, and suitcases come the wrong way along it.
   {
     kind: 'zone',
     look: 'belt',
@@ -526,7 +540,7 @@ const HAZARDS: GpHazardPlan[] = [
     s1: S.carousel - 14,
     lat: -7.9,
     wide: 7.4,
-    pace: 1.4,
+    pace: 1.16,
   },
   {
     kind: 'zone',
@@ -535,9 +549,9 @@ const HAZARDS: GpHazardPlan[] = [
     s1: S.carousel - 14,
     lat: 7.9,
     wide: 7.4,
-    pace: 0.85,
+    pace: 1.04,
   },
-  ...several(3, {
+  ...several(2, {
     kind: 'roll',
     look: 'suitcase',
     cheer: 'Travelling light!',
@@ -545,8 +559,8 @@ const HAZARDS: GpHazardPlan[] = [
     s: S.carousel - 14,
     s1: S.xray + 10,
     lanes: [6.6, 9.4],
-    every: 24,
-    speed: 6,
+    every: 25,
+    speed: 7.6,
     r: 1.4,
   }),
   ...several(2, {
@@ -557,8 +571,8 @@ const HAZARDS: GpHazardPlan[] = [
     s: S.xray + 10,
     s1: S.carousel - 14,
     lanes: [-6.4, -9.2],
-    every: 15,
-    speed: 9,
+    every: 19,
+    speed: 10,
     r: 1.4,
   }),
   // Somebody upstairs is in a hurry from lap 2 on.
@@ -568,7 +582,7 @@ const HAZARDS: GpHazardPlan[] = [
     cheer: 'Nothing to declare!',
     ouch: 'Handle with care!',
     s: S.xray + 62,
-    lanes: [-7, 0, 7],
+    lanes: [-7, 7],
     every: 5,
     r: 1.5,
     up: 9,
@@ -686,7 +700,7 @@ const HAZARDS: GpHazardPlan[] = [
     s: S.dish + 18,
     lat: -5.8,
     every: 5.5,
-    len: 7.4,
+    len: 6.6,
     r: 0.4,
     tall: 1.1,
     side: 1,
@@ -699,7 +713,7 @@ const HAZARDS: GpHazardPlan[] = [
     s: S.dish + 34,
     lat: 5.8,
     every: 5.5,
-    len: 7.4,
+    len: 6.6,
     r: 0.4,
     tall: 1.1,
     side: -1,
@@ -757,7 +771,7 @@ const HAZARDS: GpHazardPlan[] = [
     s: S.lab + 56,
     lat: 0,
     wide: 10,
-    every: 6.4,
+    every: 7.6,
     r: 1.2,
     tall: 1.8,
   },
@@ -781,8 +795,8 @@ const HAZARDS: GpHazardPlan[] = [
     s: S.lab + 150,
     lat: 0,
     wide: 10,
-    every: 6.4,
-    delay: 3.2,
+    every: 7.6,
+    delay: 3.8,
     r: 1.2,
     tall: 1.8,
     lap0: 2,
@@ -877,6 +891,8 @@ export const segundoCourse = buildPlan({
     rings: [],
     pads: [
       pad(S.xray - 12, 0, 2.2),
+      // A push for those who meet the suitcases on the short belt.
+      pad(S.xray + 96, 7.6, 2.2),
       pad(SEGUNDO.cabin[1] - 8, 0, 2.6),
       pad(S.nose + 34, 0, 3),
       pad(S.runway - 24, 0, 3),

@@ -600,6 +600,14 @@ const SHOPS: Shop[] = [
   },
 ]
 
+/** Where every shop front stands, for whoever hangs something on it. */
+export const fronts = (stage: Stage) =>
+  SHOPS.map((o) => ({
+    at: stage.site(o.s, o.side * LINE, stage.sample(o.s).y + 0.02),
+    w: o.w,
+    h: o.h,
+  }))
+
 function* shops(stage: Stage) {
   for (const [n, o] of SHOPS.entries()) {
     const at = stage.site(o.s, o.side * LINE, stage.sample(o.s).y + 0.02)

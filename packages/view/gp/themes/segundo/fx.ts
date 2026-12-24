@@ -12,6 +12,7 @@ import type { Frame, FxKit, Theme } from '../../theme'
 import { fires } from './beach'
 import { wear } from './gear'
 import { flame } from './launch'
+import { alarmed } from './story'
 
 const TAU = Math.PI * 2
 /** Height from which the banks of cloud are out of sight. */
@@ -232,6 +233,19 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
       for (const k of karts) {
         const u = k.rideU ?? 0
         const s = k.wrapS
+        // Red light sweeps over everybody while the alarm is on.
+        if (alarmed(f.lap) && s > S.up + 10 && s < S.fall[0]) {
+          const turn = Math.sin(f.t * 5 + s * 0.05)
+          if (turn > 0)
+            kit.flare(
+              k.x + Math.cos(f.t * 5) * 6,
+              k.y + 5,
+              k.z + Math.sin(f.t * 5) * 6,
+              '#ff2a1a',
+              22,
+              turn * 1.1,
+            )
+        }
         if (k.ride === launch) rise(k, u, dt)
         else if (k.ride === landing) fall(k, u, dt)
         else if (s > S.solar && s < S.lab) {

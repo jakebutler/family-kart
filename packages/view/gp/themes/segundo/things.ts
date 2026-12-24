@@ -960,10 +960,10 @@ export function panel(far: boolean) {
   })
   joint(root, 0, 0.8, 0, (b) => {
     // Its long side lies across the hub, and its cells face up a little.
-    for (const s of [-1, 1]) array(b, far, s * 0.5, s * 3.7, 0, 0, 1.9, 0.35)
+    for (const s of [-1, 1]) array(b, far, s * 0.5, s * 3.3, 0, 0, 1.9, 0.35)
     b.kind = KIND.rubber
     for (const s of [-1, 1])
-      b.box(s > 0 ? C.orange : C.yellow, s * 3.74, 0, 0, 0.2, 0.5, 1.9, {
+      b.box(s > 0 ? C.orange : C.yellow, s * 3.34, 0, 0, 0.2, 0.5, 1.9, {
         x: -0.35,
       })
     b.kind = KIND.plain

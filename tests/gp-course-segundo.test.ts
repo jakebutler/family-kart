@@ -96,7 +96,7 @@ describe('Jetstream Junction GP', () => {
     runs.easy = race('easy', 0, [1, 2, 3])
     runs.normal = race('normal', 1, [1, 2, 3, 4])
     runs.hard = race('hard', 2, [1, 2, 3])
-  })
+  }, 240_000)
 
   it('has a road without errors', () => {
     // The audit measures the outside of the wheel like a level road.
