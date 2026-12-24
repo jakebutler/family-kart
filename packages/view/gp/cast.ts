@@ -1,13 +1,15 @@
 import * as T from 'three'
 import { worldPoses } from '../../gp/rides/mag'
 import type { GpClass, GpHazardPose, GpTrack } from '../../gp/types'
+import { Doll, isClay } from './doll'
+import { withFine } from './mesh'
 import { Rig } from './rig'
 import { CAST_REACH } from './shadow'
 import type { Frame } from './theme'
 
 /** A model that moves, in one draw call. */
 export type Actor = {
-  rig: Rig
+  rig: Rig | Doll
   /** Where it is, for leaving it out of view. */
   at: T.Vector3
   radius: number
@@ -33,7 +35,9 @@ export function actor(
   radius: number,
 ): Actor {
   const near = make(phone)
-  const rig = phone ? new Rig(near) : new Rig(near, [near, make(true)])
+  const models = phone ? [near] : [near, withFine(0, () => make(true))]
+  // Clay has a shader of its own, for fur and lacquer.
+  const rig = isClay(near) ? new Doll(near, models) : new Rig(near, models)
   return { rig, at: new T.Vector3(), radius, live: false }
 }
 

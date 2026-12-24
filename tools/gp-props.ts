@@ -4,7 +4,7 @@ import * as T from 'three'
 import { Daylight } from '../packages/view/gp/daylight'
 import { Lamps } from '../packages/view/gp/lamps'
 import { look } from '../packages/view/gp/light'
-import { Bag, geometryOf, KIND } from '../packages/view/gp/mesh'
+import { Bag, geometryOf, KIND, pen } from '../packages/view/gp/mesh'
 import { blankFinishing, Finish } from '../packages/view/gp/post'
 import { SunShadow } from '../packages/view/gp/shadow'
 import { rush } from '../packages/view/gp/steps'
@@ -53,6 +53,8 @@ export function show(props: Props) {
     mesh?.geometry.dispose()
     shadows?.dispose()
     const b = new Bag()
+    b.fine = far ? 0 : 1
+    pen.fine = b.fine
     props[name](b, far)
     const box = new T.Box3().setFromArray(b.pos.all)
     const size = box.getSize(new T.Vector3())

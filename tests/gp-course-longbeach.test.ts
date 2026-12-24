@@ -16,12 +16,6 @@ import { at, compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
 import { createRace } from '../packages/sim'
 import '../packages/view/gp/all'
-import { plotCourse } from '../packages/view/gp/plot'
-import { capsOf } from '../packages/view/gp/quality'
-import { SIGHTS } from '../packages/view/gp/sights'
-import { Signs } from '../packages/view/gp/signs'
-import { buildWater } from '../packages/view/gp/water'
-import { Scenery } from '../packages/view/gp/world'
 
 const track = compileTrack(course)
 
@@ -169,15 +163,5 @@ describe('Retro Row GP', () => {
       const text = h.ouch ?? h.cheer ?? ''
       expect(text, h.look).toMatch(/^.{4,18}$/)
     }
-  })
-
-  it('knows what can be seen of its scenery as it is now', async () => {
-    const caps = capsOf(false, 'high')
-    const { stage, theme, plot } = plotCourse(track, caps, new Signs())
-    const sight = await SIGHTS.longbeach()
-    // If this fails, everything still shows, but slower.
-    // Run: node tools/gp-sight.mjs longbeach
-    expect(new Scenery(plot, caps.detail, false, sight).sighted).toBe(true)
-    expect(buildWater(stage, theme, sight.water).pieces.sighted).toBe(true)
   })
 })

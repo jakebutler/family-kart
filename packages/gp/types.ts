@@ -542,6 +542,9 @@ export type GpKart = {
   rideV?: number
   /** Its radius for all that it meets, where a ride makes it bigger. */
   girth?: number
+  /** The last bumper that it hit, and when. */
+  kickedBy?: number
+  kickedAt?: number
 }
 
 export type GpStats = {

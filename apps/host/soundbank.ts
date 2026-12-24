@@ -1,3 +1,4 @@
+import { stageOf } from './sound/play'
 // Original miniature instrument bank. Render once per context and share between
 // the transport and one-shots. No network or clock shared with the simulation.
 type Patch = [
@@ -497,23 +498,5 @@ export function warmAudio(ctx: AudioContext) {
   window.setTimeout(prepare, 0)
 }
 
-// SFX and music have separate master buses. Duck the backing track just
-// enough for a pickup, without fighting other players' simultaneous cues.
-const ducks = new WeakMap<BaseAudioContext, GainNode>()
-export function backing(ctx: BaseAudioContext) {
-  let gain = ducks.get(ctx)
-  if (!gain) {
-    gain = ctx.createGain()
-    gain.connect(ctx.destination)
-    ducks.set(ctx, gain)
-  }
-  return gain
-}
-export function duck(ctx: BaseAudioContext) {
-  const gain = ducks.get(ctx)?.gain
-  if (!gain) return
-  const now = ctx.currentTime
-  gain.cancelScheduledValues(now)
-  gain.setTargetAtTime(0.7, now, 0.018)
-  gain.setTargetAtTime(1, now + 0.09, 0.094)
-}
+export const backing = (ctx: BaseAudioContext) =>
+  stageOf(ctx as AudioContext).mixer.music

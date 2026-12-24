@@ -531,7 +531,8 @@ window.gpLab = {
       if (i % 2 === 0) world.camera(0, cameras[0], 16 / 9, 33)
     }
     const k = race.gp!.karts[0]
-    return `lap ${k.lap} s ${k.wrapS.toFixed(0)} ${k.mode} ${Math.hypot(k.vx, k.vz).toFixed(1)} m/s`
+    const ride = track.rides?.[k.ride ?? -1]?.kind ?? k.mode
+    return `lap ${k.lap} s ${k.wrapS.toFixed(0)} ${ride} ${Math.hypot(k.vx, k.vz).toFixed(1)} m/s`
   },
   labels: () => {
     const out: { s: number; x: number; y: number; name?: string }[] = []
@@ -568,7 +569,7 @@ window.gpLab = {
     )
     const ms = Math.round(performance.now() - from)
     const slow = longest.toSorted((a, b) => b.ms - a.ms).slice(0, 4)
-    const scenery = spare.scenery.source.length / 3
+    const scenery = spare.scenery.total
     spare.dispose()
     return { ms, slow, scenery }
   },

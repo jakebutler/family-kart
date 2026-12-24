@@ -6,6 +6,7 @@ import {
   type GpRaceReport,
 } from '../packages/gp/audit'
 import { COURSES } from '../packages/gp/courses'
+import { LABS } from '../packages/gp/courses/labs'
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
 const list = (v: number[]) => (v.length ? v.map(pct).join(' ') : 'none')
@@ -77,7 +78,7 @@ function tell(findings: GpFinding[]) {
 const wanted = process.argv.slice(2)
 let errors = 0
 for (const key of wanted.length ? wanted : Object.keys(COURSES)) {
-  const course = COURSES[key]
+  const course = COURSES[key] ?? LABS[key]
   if (!course) {
     console.error(`No course "${key}". Try ${Object.keys(COURSES).join(', ')}.`)
     process.exit(1)

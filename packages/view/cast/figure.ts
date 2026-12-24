@@ -1,5 +1,7 @@
 import type * as T from 'three'
-import { type Clay, limb, type Paint, rise } from './clay'
+import { partDetail } from '../geometry'
+import { type Clay, type Hue, limb, type Paint, rise } from './clay'
+import { MAT } from './mats'
 
 /** What a driver feels in one frame. All but `turn` and `lag` run 0 to 1. */
 export type Beat = {
@@ -16,6 +18,18 @@ export type Beat = {
   air: number
   /** Where the head looks, away from the road: right is more. */
   look: number
+  /** Ticks since the last frame, for springs, and whether to start afresh. */
+  steps: number
+  fresh: boolean
+  /** Pushes and bumps: forward in a boost, and up at a landing. */
+  push?: number
+  bump?: number
+  /** Eyes that swim after a spin. */
+  dizzy?: number
+  /** Narrows the eyes, against wind or for a race. */
+  squint?: number
+  /** Opens the mouth. */
+  gape?: number
 }
 export type Move = (b: Beat) => void
 
@@ -37,6 +51,17 @@ export type Figure = {
   /** How high headwear reaches above the middle of the skull. */
   crown: number
   moves: Move[]
+  /** Moves that need the rest of the body to be in its place: hands. */
+  late: Move[]
+  /** The steering wheel. It turns about its own y axis. */
+  wheel?: T.Object3D
+  eyes?: {
+    s: number
+    socket: T.Group
+    ball: T.Group
+    up: T.Group
+    low: T.Group
+  }[]
 }
 
 export type Build = {
@@ -74,7 +99,7 @@ export function figure(parent: T.Object3D, b: Build): Figure {
   const [sx, sy, sz] = b.shoulder ?? [0.33, 0.26, -0.1]
   const reach = b.reach ?? 0.44
   const thick = b.arm ?? 0.115
-  const arms = [1, -1].map((s) =>
+  const usual = [1, -1].map((s) =>
     limb(torso, sx * s, sy, sz, (pen) => {
       if (b.bare) return
       const x = -s * 0.1
@@ -110,6 +135,7 @@ export function figure(parent: T.Object3D, b: Build): Figure {
     }),
   ) as [T.Group, T.Group]
 
+  const wheel = parent.userData.wheel as T.Object3D | undefined
   const moves: Move[] = [
     ({ t, pace, turn, boost, joy, woe, air, look }) => {
       const bounce = Math.abs(wave(t * 9)) * joy
@@ -128,7 +154,8 @@ export function figure(parent: T.Object3D, b: Build): Figure {
         -turn * 0.1 + 0.02 * wave(t * 2.3) + joy * 0.12 * wave(t * 4.5 + 1)
       head.rotation.x =
         joy * 0.2 + boost * 0.1 - woe * 0.42 + 0.02 * wave(t * 3.1) - air * 0.06
-      arms.forEach((arm, i) => {
+      if (b.bare) return
+      usual.forEach((arm, i) => {
         const s = i ? -1 : 1
         const lift = joy * (1.6 + 0.25 * wave(t * 9 + i * 2))
         arm.rotation.x = lift - s * turn * 0.22 * (1 - joy) - woe * 0.35
@@ -138,8 +165,24 @@ export function figure(parent: T.Object3D, b: Build): Figure {
     },
   ]
   const [w, d] = b.chest ?? [0.37, 0.31]
-  const chest = { w, d, neck: [neckY, neckZ], collar: b.collar ?? 0.26 }
-  return { root, torso, head, arms, skull, chest, crown: 0.4, moves } as Figure
+  const chest: Figure['chest'] = {
+    w,
+    d,
+    neck: [neckY, neckZ],
+    collar: b.collar ?? 0.26,
+  }
+  return {
+    root,
+    torso,
+    head,
+    arms: usual,
+    skull,
+    chest,
+    crown: 0.4,
+    moves,
+    late: [],
+    wheel,
+  }
 }
 
 /** A pen in which a head of the usual size is the wearer's. */
@@ -232,6 +275,12 @@ export type EarShape = {
   loose?: number
   /** Curls its upper half over, in radians: forward, and out. */
   flop?: [number, number]
+  /** Length of its fur. */
+  fur?: number
+  /** Pale hair that grows out of it. */
+  hair?: string
+  /** What it is made of, if not fur. */
+  mat?: (c: Clay) => Clay
 }
 
 export function ear(f: Figure, s: number, e: EarShape) {
@@ -267,11 +316,12 @@ export function ear(f: Figure, s: number, e: EarShape) {
         d,
       ]
     }
-    const paint = (u: number) => {
+    const paint = (u: number): Hue => {
       if (e.tip && u > 0.62) return e.tip
-      return typeof e.back === 'function' ? e.back(0, u, 0) : e.back
+      return (typeof e.back === 'function' ? e.back(0, u, 0) : e.back) as Hue
     }
-    p.skin(
+    const hide = e.mat ?? ((c: Clay) => c.as(MAT.fur, 0.3, e.fur ?? 0.014))
+    hide(p).skin(
       paint,
       [
         bend(-0.08, wide * 0.7, thick),
@@ -283,7 +333,7 @@ export function ear(f: Figure, s: number, e: EarShape) {
       ],
       { cup: -0.35, steps: e.flop ? 12 : 8 },
     )
-    p.skin(
+    p.as(MAT.skin, 0.12, 0, 0.6).skin(
       e.inner,
       [
         bend(0.02, wide * 0.4, 0.012, -thick * 0.75),
@@ -292,8 +342,36 @@ export function ear(f: Figure, s: number, e: EarShape) {
         bend(0.78, wide * (0.18 + 0.4 * fat), 0.014, -thick * 0.5),
         bend(0.88 + 0.04 * fat, 0, 0, -thick * 0.4),
       ],
-      { cup: -0.35, steps: e.flop ? 10 : 6, sides: 6 },
+      { cup: -0.35, steps: e.flop ? 10 : 6, sides: 8 },
     )
+    // Hair that grows out from the inner side and fans over the hollow.
+    if (e.hair && partDetail() < 3)
+      for (let i = 0; i < 5; i++) {
+        const u = i / 4
+        const y = tall * (0.06 + u * 0.16)
+        const x = -wide * (0.62 - u * 0.1)
+        p.as(MAT.fur, 0.3, 0.012).skin(
+          e.hair,
+          [
+            [x, y, -thick * 0.7, wide * 0.1, 0.012],
+            [
+              x + wide * 0.34,
+              y + tall * (0.12 + u * 0.05),
+              -thick * 1.5,
+              wide * 0.13,
+              0.016,
+            ],
+            [
+              x + wide * (0.72 - u * 0.2),
+              y + tall * (0.27 + u * 0.12),
+              -thick * 1.35,
+              0,
+              0,
+            ],
+          ],
+          { steps: 5, sides: 6 },
+        )
+      }
   })
   const loose = e.loose ?? 1
   f.moves.push(({ t, pace, turn, lag, joy, woe, air, boost }) => {

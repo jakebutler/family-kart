@@ -5,7 +5,6 @@ import {
   DT,
   HZ,
   kartRadius,
-  landKart,
   projectKart,
   pushEvent,
   speedXZ,
@@ -18,7 +17,13 @@ import {
 import { groundHeight } from '../track'
 import type { Input } from '../../contracts'
 import type { Race } from '../../sim'
-import type { GpHit, GpKart, GpState, GpTrack } from '../types'
+import {
+  GP_ZONE,
+  type GpHit,
+  type GpKart,
+  type GpState,
+  type GpTrack,
+} from '../types'
 import { gravityAt } from './gravity'
 import type { RideCtx, RideRule } from './index'
 import type { RideOf } from './types'
@@ -37,9 +42,9 @@ const ROLL = 0.82
 const LEAN = 17
 const LEAN_AIR = 9
 /** It rolls by itself up to this share of the kart's speed on the road. */
-const PACE = 0.86
+const PACE = 0.96
 const DRIVE = 9
-const DRAG = 0.24
+const DRAG = 0.17
 /** Share of its sideways speed that is lost in a second. Little: it swings. */
 const SWING = 0.62
 const WALL = 0.74
@@ -104,8 +109,16 @@ function step(ctx: Ctx): boolean {
   if (k.rideN) k.rideN--
   read(k, hit)
   const g = tune.gravity * gravityAt(track, hit.s)
+  let steer = ctx.steer
+  if (ctx.help) {
+    // A hand on the ball for small children: whoever steers has the say.
+    const lane = laneFor(track, gp, k, hit)
+    steer += ballSteer(track, k, hit, lane, 0.6) * (1 - Math.abs(steer) * 0.8)
+    steer = Math.max(-1, Math.min(1, steer))
+    read(k, hit)
+  }
   const smooth = (k.steerSmooth =
-    (k.steerSmooth ?? 0) + (ctx.steer - (k.steerSmooth ?? 0)) * 0.24)
+    (k.steerSmooth ?? 0) + (steer - (k.steerSmooth ?? 0)) * 0.24)
   const pace = ballPace(gp, k, ride) * (brake ? 0.5 : 1)
   // The stick leans across the way that the driver looks.
   const turned = wrapPi(k.yaw - hit.sample.yaw)
@@ -147,7 +160,13 @@ function step(ctx: Ctx): boolean {
           k.vy = climb + fell * HOP
           k.y += k.vy * DT
           pushEvent(gp, tick, 'bounce', k.seat, fell, 3)
-        } else landKart(gp, k, ground, 0, tick)
+        } else {
+          k.vy = climb
+          k.mode = 'ground'
+          k.airTicks = k.launched = k.rollTicks = 0
+          k.groundedTicks = 1
+          if (fell > 3) pushEvent(gp, tick, 'bounce', k.seat, fell, 3)
+        }
       }
     }
   } else {
@@ -179,6 +198,12 @@ function step(ctx: Ctx): boolean {
   k.roll += (tilt - k.roll) * 0.1
   k.surface = 'road'
   k.wallPin = 0
+  if (k.mode === 'ground' && !(hit.sample.zones & GP_ZONE.fall)) {
+    k.lastSafeS = hit.s
+    k.lastSafeX = hit.lateral
+    k.lastSafeYaw = hit.sample.yaw
+    k.lastSafeI = hit.i
+  }
   return true
 }
 

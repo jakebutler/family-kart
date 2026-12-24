@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { crew } from '../../contracts/crew'
+import { inBall } from '../../gp/rides/ball'
 import { locate } from '../../gp/rides/mag'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
 import type { GpKart, GpTrack } from '../../gp/types'
@@ -30,7 +31,7 @@ import type { Trim } from './governor'
 import type { Lamps } from './lamps'
 import { lean } from './lean'
 import { lit, look } from './light'
-import { disposeObject } from './mesh'
+import { disposeObject, pen } from './mesh'
 import { buildPickups } from './pickups'
 import { plotFestive, plotSteps } from './plot'
 import { blankFinishing, Finish } from './post'
@@ -43,10 +44,9 @@ import {
 } from './quality'
 import { AHEAD, CAST_REACH, SunShadow } from './shadow'
 import { Shells } from './shells'
-import { nearestSample, sightBin } from './sight'
+import { nearestSample } from './sight'
 import { Signs } from './signs'
 import { buildSky, type LapSky, SkyMix, WATER_FOG } from './sky'
-import { sightOf } from './looks'
 import { patiently, rush, type Run, type Steps, stroll } from './steps'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
@@ -54,7 +54,8 @@ import type { Theme } from './theme'
 import { ballHeart, buildToys } from './toys'
 import { poolAt } from './land'
 import { buildWater } from './water'
-import { clock, dropGrain, Scenery } from './world'
+import { fineOf, reachOf, Scenery } from './scenery'
+import { clock, dropGrain } from './world'
 
 export type GpWorldOpts = {
   phone?: boolean
@@ -155,6 +156,8 @@ export class GpWorld {
     phone: boolean,
     film: Film | null,
   ): Steps<void> {
+    // Models that move are as round as the scenery.
+    pen.fine = fineOf(this.caps)
     const signs = new Signs()
     const plan = yield* plotSteps(track, this.caps, signs)
     const { plot, stage, theme, surface } = plan
@@ -172,20 +175,15 @@ export class GpWorld {
     yield 'decks'
     yield* plot.lamps.paint()
     yield 'lamps'
-    const { detail } = this.caps
-    this.scenery = yield* patiently(
-      (run) => new Scenery(plot, detail, phone, sightOf(track.key), run),
-    )
+    this.scenery = yield* patiently((run) => new Scenery(plot, phone, run))
     yield 'scenery'
     if (trim) {
-      this.festive = yield* patiently(
-        (run) => new Scenery(trim, detail, phone, undefined, run),
-      )
+      this.festive = yield* patiently((run) => new Scenery(trim, phone, run))
       this.scene.add(this.festive.mesh)
     }
     this.signs = signs.build()
     yield 'signs'
-    this.water = buildWater(stage, theme, sightOf(track.key)?.water)
+    this.water = buildWater(stage, theme)
     this.sky = buildSky(this.mix, theme.sky.horizon)
     yield 'water'
     const cast = theme.cast(stage, phone)
@@ -193,6 +191,8 @@ export class GpWorld {
     yield 'cast'
     this.pickups = buildPickups(track, phone, this.holiday)
     this.toys = buildToys(track, theme.toys, phone)
+    // Karts choose for themselves.
+    pen.fine = 0
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
     if (film) {
       const { solid } = this.scenery
@@ -290,7 +290,7 @@ export class GpWorld {
       if (!view) continue
       view.cheer = cheerOf(race, k.seat)
       view.glance = this.attention.of(k.seat)
-      poseKart(view, k, race.tick, t, dt, this.surface)
+      poseKart(view, k, race.tick, t, dt, this.surface, this.track)
       this.decals.owner = k.seat
       this.shadow(k)
       this.beam(k, view)
@@ -416,6 +416,7 @@ export class GpWorld {
     pitch: number,
     bank: number,
   ) {
+    const round = inBall(this.track, k)
     const size = 1 + high * 0.05
     this.decals.add(
       DECAL.shadow,
@@ -423,8 +424,8 @@ export class GpWorld {
       y + 0.05,
       k.z,
       k.yaw,
-      1.15 * size,
-      1.55 * size,
+      (round ? 1.7 : 1.15) * size,
+      (round ? 1.7 : 1.55) * size,
       pitch,
       bank,
       // The sun draws the true shadow. This one is for contact, and for where
@@ -507,17 +508,15 @@ export class GpWorld {
     this.aim(cam)
     const far = this.fog.far
     const { detail } = this.caps
-    const bin = clear ? -1 : sightBin(this.track, i, x, y, z)
     // Haze hides nothing from the sky behind it, so hills stay to the horizon.
-    const horizon = this.under || bin < 0 ? far : cam.far
-    // Off the course the list says nothing. A lone view can afford it all.
-    const whole = this.split ? detail : Infinity
-    this.scenery.view(cam, horizon, whole, bin, pane)
+    const horizon = this.under || clear ? far : cam.far
+    const reach = reachOf(this.caps, this.split)
+    this.scenery.view(cam, horizon, reach)
     if (this.grass && !this.under)
       this.grass.view(cam, this.frustum, pane, this.share?.grass)
     else if (this.grass) this.grass.mesh.visible = false
-    this.festive?.view(cam, horizon, detail, -1, pane)
-    this.water.view(cam, far, this.under ? 1 : 0, bin)
+    this.festive?.view(cam, horizon, reach)
+    this.water.view(cam, far, this.under ? 1 : 0)
     this.hazards.view(cam, this.frustum, far, detail)
     this.pickups.view(cam, far)
     this.toys.view(cam, far)

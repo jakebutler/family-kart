@@ -95,8 +95,7 @@ for (const course of courses)
           await settle()
           const { calls, tris, scenery } = await page.evaluate(() => ({
             ...window.gpLab.stats(),
-            scenery:
-              window.gpLab.world().scenery.mesh.geometry.drawRange.count / 3,
+            scenery: window.gpLab.world().scenery.tris,
           }))
           const key = `lap ${l}, ${n}`
           total[key] = (total[key] ?? 0) + tris

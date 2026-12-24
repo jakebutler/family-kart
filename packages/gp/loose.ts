@@ -44,6 +44,8 @@ const NET = Math.round(1.7 * HZ)
 /** A ball that left its place and was forgotten comes back after this. */
 const BORED = 14 * HZ
 const DROP = 9
+/** One that missed and rolls about behind the goal comes back sooner. */
+const SPENT = 3 * HZ
 export const KEEPER_R = 0.95
 export const KEEPER_OUT = 1.3
 
@@ -410,7 +412,7 @@ function shoot(
     nx /= n
     nz /= n
   }
-  const goal = aim(track, gp, b, id)
+  const goal = aim(track, gp, b, id, nx, nz)
   if (goal) {
     // A shot that is nearly right bends towards the nearest part of the goal.
     const tx = Math.cos(spot.yaw)
@@ -428,7 +430,7 @@ function shoot(
     const far = Math.hypot(gx, gz) || 1
     const fair = (nx * gx + nz * gz) / far
     if (fair > 0.3) {
-      const help = gp.assists?.[k.seat] ? 0.85 : 0.68
+      const help = gp.assists?.[k.seat] ? 0.95 : 0.88
       nx += (gx / far - nx) * help
       nz += (gz / far - nz) * help
       const n = Math.hypot(nx, nz) || 1
@@ -451,11 +453,23 @@ function shoot(
   if (closing > 2.5) pushEvent(gp, tick, 'kick', k.seat, closing, id)
 }
 
-/** The goal in front of this ball: writes its middle into `spot`. */
-function aim(track: GpTrack, gp: GpState, b: GpLooseState, id: number) {
+/**
+ * The goal that a shot this way comes nearest to: writes its middle into
+ * `spot`.
+ */
+function aim(
+  track: GpTrack,
+  gp: GpState,
+  b: GpLooseState,
+  id: number,
+  nx: number,
+  nz: number,
+) {
   const goals = track.goals
   if (!goals) return null
   const s = track.samples[b.i].s
+  let best: GpGoal | null = null
+  let fair = -1
   for (let i = 0; i < goals.length; i++) {
     const g = goals[i]
     if (g.balls && !g.balls.includes(id)) continue
@@ -463,9 +477,23 @@ function aim(track: GpTrack, gp: GpState, b: GpLooseState, id: number) {
     const ds = (g.s - s) * dirOf(g)
     if (ds < 2 || ds > 70) continue
     at(track, g.s, g.lateral, spot)
-    return g
+    const gx = spot.x - b.x
+    const gz = spot.z - b.z
+    const straight = (nx * gx + nz * gz) / (Math.hypot(gx, gz) || 1)
+    if (straight <= fair) continue
+    fair = straight
+    best = g
   }
-  return null
+  if (best) at(track, best.s, best.lateral, spot)
+  return best
+}
+
+/** Is this ball past every goal that it could still go into? */
+function beyond(track: GpTrack, gp: GpState, b: GpLooseState) {
+  const goals = track.goals
+  if (!goals?.length) return false
+  const s = track.samples[b.i].s
+  return goals.every((g) => !onLap(g, gp.leaderLap) || (g.s - s) * dirOf(g) < 1)
 }
 
 function meetEach(gp: GpState, defs: readonly GpLoose[], tick: number) {
@@ -574,7 +602,10 @@ export function stepLoose(
     const home = at(track, d.s, d.lateral, spot)
     const away = Math.hypot(b.x - home.x, b.z - home.z)
     const lost = !Number.isFinite(b.x + b.y + b.z) || b.y < home.y - 40
-    if (lost || (b.age > BORED && away > 4)) place(track, d, b, lost ? DROP : 6)
+    const idle = Math.hypot(b.vx, b.vz) < 9 ? b.age : 0
+    const spent = idle > SPENT && beyond(track, gp, b)
+    if (lost || spent || (b.age > BORED && away > 4))
+      place(track, d, b, lost ? DROP : 6)
     for (const k of gp.karts) {
       if (k.mode === 'rescue' || k.flat || parked[k.seat]) continue
       if (Math.abs(k.x - b.x) > 6 || Math.abs(k.z - b.z) > 6) continue
@@ -607,12 +638,12 @@ export function ballLane(
     if (ds < 1 || ds > near) continue
     const bl = -((b.x - sm.x) * sm.nx + (b.z - sm.z) * sm.nz)
     if (Math.abs(bl - lat) > 1.5 + ds * 0.35) continue
-    const g = aim(track, gp, b, i)
+    const g = aim(track, gp, b, i, b.x - k.x, b.z - k.z)
     // Behind the ball, on the far side from the goal.
     let off = 0
     if (g) {
       const gap = Math.max(4, (g.s - sm.s) * dirOf(g))
-      off = -Math.max(-1, Math.min(1, ((g.lateral - bl) / gap) * 2.6))
+      off = -Math.max(-1, Math.min(1, ((g.lateral - bl) / gap) * 1.4))
     }
     near = ds
     best = bl + off * Math.min(1, speedXZ(k) / 10)

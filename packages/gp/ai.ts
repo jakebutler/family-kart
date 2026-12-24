@@ -2,6 +2,7 @@ import type { Input } from '../contracts'
 import type { Race } from '../sim'
 import { gpSample, GpChannel } from './hash'
 import { hazardPoseLap } from './hazards'
+import { ballLane } from './loose'
 import { isMob } from './mobs'
 import { rideAim, rideBot } from './rides'
 import { chartOf, handBack, lend, roll, roundOf, unroll } from './rides/mag'
@@ -531,6 +532,8 @@ function think(
   const round = roundOf(track, s, k)
   if (round) lat = roam(race, track, k, round, skill)
   lat = rideAim(race, track, k, hit, skill) ?? lat
+  if (gp.balls && choice(race, k, 70) < (skill === 'easy' ? 0.45 : 0.8))
+    lat = ballLane(track, gp, k, hit.lateral) ?? lat
   dodge(race, track, k, skill, lat, v)
   lat = clearLane(track, s - 4, s + 12, plan.lat, hit.lateral, k.y, 2.5)
 
