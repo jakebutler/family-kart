@@ -58,6 +58,16 @@ sketchCourse()`,
       loader: 'ts',
     },
     bundle: true,
+    // Some models paint a little canvas as they load. Here nobody looks at it.
+    banner: {
+      js: `const deaf = new Proxy(function () {}, {
+  get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : deaf),
+  set: () => true,
+  apply: () => deaf,
+  construct: () => deaf,
+})
+globalThis.document ??= { createElement: () => deaf }`,
+    },
     platform: 'node',
     format: 'cjs',
     outfile: join(dir, 'sketch.cjs'),
