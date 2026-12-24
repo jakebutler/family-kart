@@ -856,16 +856,11 @@ ${CLONE_FADE}
   vec3 sum = direct + ambient + glowing;
   // Wet ground tells the finish how much of the picture it mirrors.
   float share = shareOf(ambient, sum);
-<<<<<<< HEAD
-  if (puddle > 0.05) share = 1.0 + puddle * (0.06 + 0.94 * pow(1.0 - nv, 5.0)) * step(0.5, facing.y);
-  gl_FragColor = vec4(airOver(gloomy(sum, vPlace), vPlace), share);
-=======
   float polish = max(puddle, 0.4 * wet);
   if (level && ${IS('room')}) polish = 0.5 * (1.0 - 0.5 * stain.a);
   else if (level && coat > 0.0) polish = max(polish, 0.8 * coat);
   else polish = max(polish, 0.7 * sealed);
   if (polish > 0.05 && facing.y > 0.5) share = 1.0 + polish * (0.06 + 0.94 * pow(1.0 - nv, 5.0));
-  gl_FragColor = vec4(airOver(sum, vPlace), share);
->>>>>>> claude/hopeful-bardeen-87v7t3
+  gl_FragColor = vec4(airOver(gloomy(sum, vPlace), vPlace), share);
   #include <colorspace_fragment>
 }`

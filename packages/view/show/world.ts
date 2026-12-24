@@ -30,6 +30,8 @@ import type { FxKit, Theme } from '../gp/theme'
 import { fineOf, reachOf } from '../gp/tiles'
 import { buildToys } from '../gp/toys'
 import { clock, sceneryMaterial, SPARE } from '../gp/world'
+import { vain } from '../cast/selves'
+import { PLACES, Prize, prizeStep, trophy, type Winner } from './prize'
 import { drawSet, NEST, STAND_Y, STANDS } from './set'
 import { type Paper, surprise } from './wrap'
 
@@ -165,6 +167,10 @@ export class ShowWorld extends GpWorld {
   declare private stirred: number
   /** What Jojo looks at when she wakes. */
   declare private seen: T.Vector3
+  /** The end of a cup, while it is being celebrated. */
+  declare gala: Prize | null
+  declare private steps: Actor[]
+  declare private cup: Actor
 
   constructor(track: GpTrack, opts: GpWorldOpts, run?: Run) {
     super(track, opts, run)
@@ -183,6 +189,7 @@ export class ShowWorld extends GpWorld {
     this.guests = [0, 1, 2, 3].map(guest)
     this.clockTick = 0
     this.stirred = -99
+    this.gala = null
     this.seen = new T.Vector3(0, 2, 5)
     look.peep = false
     pen.fine = fineOf(this.caps)
@@ -229,8 +236,15 @@ export class ShowWorld extends GpWorld {
     }
     this.jojo = actor(jojoLoaf, phone, 7)
     yield 'cat'
+    this.steps = []
+    for (const spot of [0, 1, 2]) {
+      this.steps.push(actor(prizeStep(spot), phone, 4))
+      yield 'steps'
+    }
+    this.cup = actor(trophy, phone, 2)
+    yield 'cup'
     this.hazards = stageCast(track, {
-      actors: [...this.boxes, this.jojo],
+      actors: [...this.boxes, this.jojo, ...this.steps, this.cup],
       pose() {},
       idle: ({ t, dt }) => this.act(t, dt),
     })
@@ -319,8 +333,28 @@ export class ShowWorld extends GpWorld {
     g.glad = Math.max(g.glad, 0.5)
   }
 
+  /**
+   * The end of a cup: everybody drops onto a step, last place first. With
+   * `auto` off `gala.reveal(place)` says when. Null ends it.
+   */
+  prize(table: readonly Winner[] | null, auto = true) {
+    this.gala = table && new Prize(table, auto)
+    for (const { seat } of table ?? []) {
+      const g = this.guests[seat]
+      const look = crew[seat]
+      if (this.karts[seat].look !== look) this.sit(look, seat)
+      Object.assign(g, { look, next: look, open: true, t: 99, burst: 9 })
+      Object.assign(g, { swap: 9, ready: false, glad: 0 })
+    }
+    if (table) return
+    this.guests.forEach(({ kart }, i) =>
+      Object.assign(kart, STANDS[i], { y: STAND_Y }),
+    )
+  }
+
   /** Somebody has good news. */
   cheer(seat: number) {
+    this.gala?.cheer(seat)
     this.guests[seat].glad = 1
   }
 
@@ -333,6 +367,7 @@ export class ShowWorld extends GpWorld {
   // ---- Acting ---------------------------------------------------------------
 
   private act(t: number, dt: number) {
+    this.set()
     this.guests.forEach((g, i) => {
       const box = this.boxes[i]
       const { root } = box.rig
@@ -340,7 +375,7 @@ export class ShowWorld extends GpWorld {
       root.position.set(x, STAND_Y, z)
       box.at.copy(root.position)
       const u = g.open ? g.t : Math.max(0, 0.5 - g.t)
-      box.live = !g.open || g.t < 0.95
+      box.live = !this.gala && (!g.open || g.t < 0.95)
       if (!box.live) return
       const lid = part(root, 'lid')
       // Something in there cannot wait.
@@ -391,12 +426,74 @@ export class ShowWorld extends GpWorld {
     })
   }
 
+  /** The steps and the cup. */
+  private set() {
+    const { gala } = this
+    this.steps.forEach((a, spot) => {
+      a.live = !!gala
+      if (!gala) return
+      const { x, z } = PLACES[spot]
+      const { wide, tall } = gala.step(spot)
+      a.rig.root.position.set(x, 0, z)
+      a.rig.root.scale.set(wide, tall, wide)
+      a.at.set(x, 1, z)
+    })
+    const cup = gala?.cup()
+    this.cup.live = !!cup
+    if (!cup) return
+    const { root } = this.cup.rig
+    root.position.set(cup.x, cup.y, cup.z)
+    root.rotation.y = cup.yaw
+    root.scale.setScalar(cup.size)
+    this.cup.at.copy(root.position)
+    this.seen.copy(root.position)
+    this.stirred = this.time
+  }
+
   /** Paper that flies when a present opens, and glints on what shines. */
   private sparks({ motes, chance, flare }: FxKit) {
     return {
       ambient: (_: readonly GpKart[], { t, dt }: { t: number; dt: number }) => {
         const flicker = 0.8 + 0.12 * wave(t * 9) + 0.08 * wave(t * 23 + 1)
         flare(13, 4, -28, '#ff7a2a', 13, flicker * 0.6)
+        const { gala } = this
+        if (gala) {
+          const all = (many: number, x: number, y: number, z: number) => {
+            for (let k = 0; k < 5; k++) {
+              motes.burst(PAPER[k], many, x, y, z, 5.4, 9)
+              motes.burst(STREAMER[k], many >> 1, x, y + 0.4, z, 3, 8.6)
+            }
+            motes.burst(GLINT, many * 2, x, y + 0.6, z, 4, 5)
+          }
+          for (const spot of gala.landed(dt)) {
+            const { x, z, high } = PLACES[spot]
+            all(spot ? 9 : 16, x, high + 0.2, z)
+            if (!spot) for (const s of [-7, 7]) all(14, s, 0.6, z + 1)
+          }
+          const top = gala.since(0) - 0.5
+          if (top > 0) {
+            const { x, z } = PLACES[0]
+            flare(x, 8, z + 3, '#ffe9b8', 9, 1.1)
+            // Paper rains for as long as anyone looks.
+            if (chance(26, dt)) {
+              const at = (Math.random() - 0.5) * 22
+              const k = Math.floor(Math.random() * 5)
+              motes.burst(
+                PAPER[k],
+                1,
+                at,
+                10.5,
+                z - 2 + Math.random() * 5,
+                1,
+                0,
+              )
+            }
+            const cup = gala.cup()
+            if (cup?.landed && chance(5, dt))
+              motes.burst(GLINT, 1, cup.x, cup.y + 0.9, cup.z, 1.2, 1)
+          }
+          return
+        }
         for (const [i, g] of this.guests.entries()) {
           const { x, z } = STANDS[i]
           if (g.open && g.burst < 0.2 && g.t >= 0.2) {
@@ -431,6 +528,7 @@ export class ShowWorld extends GpWorld {
     this.clockTick += dt * 60
     const tick = Math.floor(this.clockTick)
     clock.uTime.value = t
+    if (this.gala) this.gala.t += dt
     this.panes = 1
     this.served = 0
     this.split = false
@@ -470,6 +568,7 @@ export class ShowWorld extends GpWorld {
       g.look = g.next
       g.glad = 1
     }
+    if (this.gala) return this.honor(g, i, tick, t, dt)
     const view = this.karts[i]
     const k = g.kart
     const spin = g.swap < SWAP ? smooth(g.swap / SWAP) * Math.PI * 2 : 0
@@ -499,17 +598,17 @@ export class ShowWorld extends GpWorld {
     k.y = STAND_Y + high + hop
     k.mode = high + hop > 0.05 ? 'air' : 'ground'
     k.groundedTicks = k.mode === 'air' ? 0 : k.groundedTicks + 1
-    // Each shows off in a way of their own, and is glad of good news.
-    const mood = vain(Math.max(0, g.look), Math.max(0, g.t - 1.05) + i * 1.3)
+    // Everybody shows off in a way of their own.
+    const mood = vain(Math.max(0, g.look), Math.min(g.t, g.swap))
     const party = g.ready
       ? 0.35 + 0.35 * Math.max(0, wave(t * 2.2 + i * 1.3))
       : 0
-    const joy = Math.max(mood.joy ?? 0, Math.min(1, g.glad * 2.4), party)
+    const joy = Math.min(1, g.glad * 2.4)
     view.part = {
-      cue: mood.cue ?? {},
+      cue: joy > 0.6 ? {} : (mood.cue ?? {}),
       hand: mood.hand === -1 ? -1 : 1,
       look: mood.look ?? 0,
-      joy,
+      joy: Math.max(joy, party, mood.joy ?? 0),
       woe: 0,
     }
     if (g.look < 0) return
@@ -532,6 +631,46 @@ export class ShowWorld extends GpWorld {
       0,
       0.5 * size,
       Math.max(0, 1 - (high + hop) * 1.5),
+    )
+    this.decals.owner = -1
+  }
+
+  /** A driver on a step. */
+  private honor(g: Guest, i: number, tick: number, t: number, dt: number) {
+    const gala = this.gala!
+    const spot = gala.spotOf(i)
+    if (spot < 0) return
+    const [view, k] = [this.karts[i], g.kart]
+    const { x, z, high } = PLACES[spot]
+    const at = gala.kart(spot)
+    Object.assign(k, { x, z, y: at.y, yaw: Math.PI - x * 0.05 + at.yaw })
+    k.yawRate = 0.8 * wave(t * 1.7 + spot)
+    k.mode = at.air ? 'air' : 'ground'
+    k.groundedTicks = at.air ? 0 : k.groundedTicks + 1
+    const mood = gala.mood(spot, g.look)
+    view.part = {
+      cue: mood.cue ?? {},
+      hand: mood.hand === -1 ? -1 : 1,
+      look: mood.look ?? 0,
+      joy: mood.joy ?? 0,
+      woe: mood.woe ?? 0,
+    }
+    poseKart(view, k, tick, t, dt, this.surface)
+    if (!at.there) return
+    const top = spot === 3 ? 0.16 : high * gala.step(spot).tall
+    this.decals.owner = i
+    this.decals.add(
+      DECAL.shadow,
+      x,
+      top + 0.03,
+      z,
+      k.yaw,
+      1.15,
+      1.55,
+      0,
+      0,
+      0.5,
+      Math.max(0, 1 - (at.y - top) * 0.6),
     )
     this.decals.owner = -1
   }
@@ -571,7 +710,9 @@ export class ShowWorld extends GpWorld {
     this.hazards.view(cam, this.frustum, cam.far, 200)
     this.guests.forEach((g, i) => {
       const view = this.karts[i]
-      if (g.look < 0) view.rig.show(-1)
+      const spot = this.gala ? this.gala.spotOf(i) : 0
+      const away = this.gala && (spot < 0 || !this.gala.kart(spot).there)
+      if (g.look < 0 || away) view.rig.show(-1)
       else showKart(view, 0, true)
     })
     this.station = 0
