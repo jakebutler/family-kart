@@ -384,18 +384,24 @@ function* sheets(track: GpTrack, land: Land, f: Fall, phone: boolean) {
   const step = phone ? 1.2 : 0.42
   const cols = Math.max(4, Math.round((wide * 2) / step))
   const rows = phone ? 16 : great ? 34 : 46
-  const lines = Array.from({ length: cols + 1 }, (_, i) => {
+  const lines: { s: number; c: Column }[] = []
+  for (let i = 0; i <= cols; i++) {
     const s = mid - wide + (2 * wide * i) / cols
     const c = column(track, land, s, f.side)
-    return c && { s, c }
-  }).filter((l) => l !== null)
+    if (c) lines.push({ s, c })
+    if (i % 24 === 23) yield 'falls'
+  }
   if (lines.length < 3) return null
   yield 'falls'
   const feet: { s: number; c: Column; o: number }[] = []
   const layers = phone ? [1] : [0, 1, 2]
   for (const layer of layers) {
     const leap = f.leap * [0.72, 1, 1.32][layer] + (great ? 0 : layer * 0.15)
-    const raw = lines.map(({ c }) => even(fly(c, leap, great ? 7 : 2.6), rows))
+    const raw: ReturnType<typeof even>[] = []
+    for (const { c } of lines) {
+      raw.push(even(fly(c, leap, great ? 7 : 2.6), rows))
+      if (raw.length % 24 === 0) yield 'falls'
+    }
     // Water does not follow every dent, and is one sheet from side to side.
     const flight = raw.map((col, i) =>
       col.map((d, j) => {
@@ -411,8 +417,10 @@ function* sheets(track: GpTrack, land: Land, f: Fall, phone: boolean) {
         }
       }),
     )
+    yield 'falls'
     const grid = Array.from({ length: rows + 1 }, () => [] as number[])
-    lines.forEach(({ s, c }, i) => {
+    for (const [i, { s, c }] of lines.entries()) {
+      if (i % 24 === 23) yield 'falls'
       const a = c.at(0, 0)
       const b = c.at(-1, 0)
       flight[i].forEach((d, j) => {
@@ -440,10 +448,11 @@ function* sheets(track: GpTrack, land: Land, f: Fall, phone: boolean) {
       })
       if (layer === layers[layers.length >> 1])
         feet.push({ s, c, o: flight[i][rows].o })
-    })
+    }
     out.grid(grid)
     yield 'falls'
   }
+  yield 'falls'
   // The pool below.
   const reach = great ? 9 : 4.2
   const back = great ? 2.6 : 1.4
