@@ -24,6 +24,7 @@ import { guard, ranger } from './ranger'
 import { barrier, chug, drone, railway, rollers, saw } from './rolling'
 import { alive } from './life'
 import { ottos } from './pups'
+import { river } from './run'
 
 const HALF = Math.PI / 2
 const CAR = 8
@@ -223,6 +224,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   const { track } = stage
   const life = yield* alive(stage, phone)
   const dogs = yield* ottos(stage, phone)
+  const fish = yield* river(stage, phone)
   const veils = yield* falling(track, stage.land, phone)
   const flumeDef = track.hazards.find((h) => h.kind === 'flume')!
   const logDef = track.hazards.find((h) => h.kind === 'log')!
@@ -313,13 +315,20 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   }
 
   return {
-    actors: [...Object.values(roles), ...life.actors, ...dogs.actors, ...veils],
+    actors: [
+      ...Object.values(roles),
+      ...life.actors,
+      ...dogs.actors,
+      ...fish.actors,
+      ...veils,
+    ],
     idle(f) {
       for (const a of veils) a.live = true
       // The river rises with the shower on the second lap.
       swell(f.lap === 2 ? 1.14 : 1)
       life.play(f)
       dogs.play(f)
+      fish.play(f)
     },
     pose(p, nth, f) {
       const { tick, t, dt, on } = f

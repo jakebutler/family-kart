@@ -271,35 +271,6 @@ function* undergrowth(stage: Stage): Steps<void> {
               turn,
             )
         })
-        // Weeds and stones on the river bed.
-        if (p.level < 0 && p.s > 708 && p.s < 950) {
-          const lat = side * (reach(p, side) - 0.6 - dice * 4.4)
-          put(
-            p.s,
-            { x: p.x - p.nx * lat, y: p.y - p.ny * lat, z: p.z - p.nz * lat },
-            (b) => {
-              if (dice < 0.62) weed(b, 1.6 + hash(seed * 9) * 2.6, seed)
-              else {
-                b.wet = 1
-                b.kind = KIND.rock
-                b.lump(
-                  ['#8f8a72', '#7d8a86', '#a08f74'][i % 3],
-                  0,
-                  0.2,
-                  0,
-                  1.2,
-                  0.8,
-                  1,
-                  seed,
-                  0,
-                  '#7f9a68',
-                )
-                b.lump('#7b7768', 1, 0.1, 0.5, 0.6, 0.4, 0.5, seed + 2)
-                b.wet = 0
-              }
-            },
-          )
-        }
         continue
       }
       if (zone === 'town' || (p.s >= 640 && p.s < 700)) continue
