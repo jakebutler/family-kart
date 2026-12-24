@@ -5,12 +5,14 @@ import { buildOf } from '../packages/contracts/crew'
 import { KART_SCALE } from '../packages/gp/stats'
 import { type PartDetail, withDetail } from '../packages/view/geometry'
 import { Doll } from '../packages/view/gp/doll'
+import { CUES } from '../packages/view/cast/cues'
 import { GP_ITEMS } from '../packages/gp/types'
-import { coatMaterial, coatUniforms } from '../packages/view/gp/coat'
+import { coatMaterial, coatUniforms, scans } from '../packages/view/gp/coat'
 import { Flock } from '../packages/view/gp/flock'
 import * as items from '../packages/view/gp/items'
 import * as giants from '../packages/view/gp/jojo'
-import { buildGpKart } from '../packages/view/gp/karts'
+import { type buildGpKart, gpKartSteps } from '../packages/view/gp/karts'
+import { rush } from '../packages/view/gp/steps'
 import { lit, look as looks } from '../packages/view/gp/light'
 import { noise2 } from '../packages/view/gp/mesh'
 import { clock } from '../packages/view/gp/world'
@@ -83,6 +85,12 @@ const ACTS: Record<string, [number, number, boolean, Mood]> = {
   back: [18, 0, false, { look: 1.9 }],
   aside: [18, 0, false, { look: -1.4 }],
   fly: [18, 0, false, { air: 1 }],
+  ...Object.fromEntries(
+    CUES.map((c): [string, [number, number, boolean, Mood]] => [
+      c,
+      [12, 0, false, { cue: { [c]: 1 }, look: c === 'fist' ? 1.2 : 0 }],
+    ]),
+  ),
 }
 
 /** Draws the scene. Coats keep a note in alpha that is no part of a picture. */
@@ -104,7 +112,15 @@ const stands = new Map<number, ReturnType<typeof buildKart>>()
 function load(look: number) {
   let k = karts.get(look)
   if (!k) {
-    k = buildGpKart(look % 1000, 'high', look >= 1000)
+    const xray = look >= 2000
+    const holiday = !xray && look >= 1000
+    k = rush(gpKartSteps(look % 1000, 'high', holiday, false, xray))
+    if (xray) {
+      // Half way through the rays, or in the middle of them.
+      scans.uScanIn.value.set(0.5, 0, 0.87, look < 3000 ? 0.1 : -9)
+      scans.uScanOut.value.set(0, 0, 1, 9)
+      k.rig.scan(true)
+    }
     k.rig.addTo(scene)
     karts.set(look, k)
   }

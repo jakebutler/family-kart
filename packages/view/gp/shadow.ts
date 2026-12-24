@@ -370,6 +370,8 @@ export class SunShadow {
       cam.updateProjectionMatrix()
       cam.updateMatrixWorld(true)
       const t = target()
+      // Where nobody built a bed, the water is deep.
+      gl.setClearColor(0x000000, y < 1 ? -24 : 1)
       gl.setRenderTarget(t)
       gl.clear()
       gl.render(this.scene, cam)

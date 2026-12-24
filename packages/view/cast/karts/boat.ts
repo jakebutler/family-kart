@@ -160,11 +160,14 @@ export const boat: Ride = {
         0.03,
         [
           [0.074, 0],
-          [0.068, 0.05],
-          [0.044, 0.14],
-          [0, 0.21],
+          [0.072, 0.045],
+          [0.06, 0.1],
+          [0.038, 0.155],
+          [0.012, 0.195],
+          [0, 0.2],
         ],
         { x: Math.PI / 2 },
+        20,
       )
       // Two lamps on each side in front, under a brow.
       lamp(q, 0.4, 0.545, -1.35, 0.066)
@@ -244,33 +247,24 @@ export const boat: Ride = {
         sides: 6,
         across: [0, 1, 0],
       })
-    // One long bench of white leather, with pleats and pink piping.
-    const bench = hide(c)
-    bench.soft(WHITE, 0.02, 0.77, 0.58, 1.06, 0.3, 0.17, 0.07, { x: 0.12 })
-    bench.soft(WHITE, 0.02, 0.92, 0.6, 1.07, 0.05, 0.19, 0.024, { x: 0.12 })
+    // One long bench of white leather, with pleats and pink piping. It has given
+    // way to her.
+    const seat = c.at(0.02, 0.66, 0.68, { x: 0.46 })
+    const bench = hide(seat)
+    bench.soft(WHITE, 0, 0.12, 0, 1.06, 0.3, 0.15, 0.065)
+    bench.soft(WHITE, 0, 0.27, 0.01, 1.07, 0.05, 0.17, 0.024)
     if (partDetail() < 3)
-      for (let i = -5; i <= 5; i++) {
-        bench.soft(
-          '#ffe1ec',
-          0.02 + i * 0.095,
-          0.76,
-          0.672,
-          0.076,
-          0.24,
-          0.02,
-          0.009,
-          { x: 0.12 },
-        )
-      }
-    bench.rod(PINK, [-0.52, 0.945, 0.64], [0.55, 0.945, 0.64], 0.012)
+      for (let i = -5; i <= 5; i++)
+        bench.soft('#ffe1ec', i * 0.095, 0.11, 0.077, 0.076, 0.24, 0.02, 0.009)
+    bench.rod(PINK, [-0.535, 0.295, 0.055], [0.535, 0.295, 0.055], 0.012)
     bucket(c, WHITE, PINK, [0.82, 0.05, 0.48, 0.42], 0.16, -0.12)
     // The hood lies folded behind it.
     const roof = c.as(MAT.cloth, 0.1, 0, 1)
-    for (const [i, z] of [0.76, 0.81, 0.86].entries())
+    for (const [i, z] of [0.9, 0.95, 1.0].entries())
       roof.soft(
         i % 2 ? '#f7dbe6' : WHITE,
         0,
-        0.735 - i * 0.012,
+        0.725 - i * 0.012,
         z,
         1.0,
         0.06,
