@@ -93,8 +93,8 @@ const plan: Plan = {
   attr: () => PLAIN,
   fittings: {
     ramps: [
-      { s0: 862, s1: 870, vy: 8, lat0: -7.4, lat1: -2.5 },
-      { s0: 862, s1: 870, vy: 8, lat0: 2.5, lat1: 7.4 },
+      { s: 862, length: 8, vy: 8, lat0: -7.4, lat1: -2.5 },
+      { s: 862, length: 8, vy: 8, lat0: 2.5, lat1: 7.4 },
     ],
     glide: [],
     updrafts: [],
