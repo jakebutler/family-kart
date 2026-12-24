@@ -19,7 +19,7 @@ import {
 } from './kit'
 
 /** The great wheel. Its road starts and ends on top of it. */
-const WHEEL = ring({ radius: 32, shift: 20, ease: 0.15 })
+const WHEEL = ring({ radius: 28, shift: 20, ease: 0.15 })
 
 const FLOOR = 12.6
 /** Upper floor of the terminal, and the cabin of the jumbo. */
@@ -35,18 +35,18 @@ const RUN = {
   bend: 21.55,
   xray: 32,
   carousel: 122.52,
-  jumbo: 112,
+  jumbo: 106,
   runway: 134,
   ramp: 40,
   up: 200,
-  dock: 34,
+  dock: 42,
   gap: 66,
   dish: 81.16,
   solar: 44,
-  lab: 72,
+  lab: 64,
   hatch: 26,
   /** Straights that close the lap. Their true lengths come out of the plan. */
-  down: 275,
+  down: 290,
   beach: 66,
   dunes: 62.8,
   home: 36,
@@ -178,8 +178,8 @@ const ROAD_Y: Keys = [
   [S.runway, TARMAC],
   [S.runway + 12, TARMAC + 1.4],
   [S.runway + 28, 19.6],
-  [UP0, LIP],
-  [UP1, ORBIT],
+  [UP0 + 2, LIP],
+  [UP1 - 7, ORBIT],
   [LEAP0 - 8, ORBIT],
   [LEAP0, ORBIT + 1],
   [LEAP0 + 2, ORBIT],
@@ -261,9 +261,9 @@ function attrAt(s: number): Attr {
     a.wall = 'cliff'
     a.leftShoulder = a.rightShoulder = 0.4
     if (s > S.carousel - 40) a.level = 1
-  } else if (s < UP0) {
+  } else if (s < UP0 - 3) {
     if (s >= S.runway) a.leftShoulder = a.rightShoulder = 0.4
-  } else if (s < UP1 || (s >= DOWN0 && s < DOWN1)) {
+  } else if (s < UP1 - 9 || (s >= DOWN0 && s < DOWN1 - 9)) {
     a.wall = 'none'
     a.zones |= GP_ZONE.fall
   } else if (s < DOWN0) {
@@ -295,7 +295,14 @@ const RIDES: GpRide[] = [
       [0.88, 0],
     ],
   },
-  { kind: 'gravity', s0: UP1, s1: DOWN0, g: 0.34 },
+  {
+    kind: 'gravity',
+    s0: UP1 + 22,
+    s1: DOWN0,
+    g: 0.34,
+    // On the last lap it comes and goes.
+    flicker: { every: 7, run: 1.6, g: 0.1, warn: 1.4, lap0: 3 },
+  },
   {
     kind: 'trough',
     s0: S.gap - 6,
@@ -340,6 +347,7 @@ const BLOCKS: GpBlock[] = [
     lat1: 1.6,
     look: 'modules',
   },
+  { s0: DOWN1 + 58, s1: DOWN1 + 63, lat0: -2, lat1: 2, look: 'bonfire' },
 ]
 
 function boxes(): GpBoxRow[] {
@@ -349,14 +357,41 @@ function boxes(): GpBoxRow[] {
     { id: 2, s: S.nose + 50, lanes: [-9, -3, 3, 9] },
     { id: 3, s: LEAP0 - 14, lanes: [-6, -2, 2, 6] },
     { id: 4, s: S.dish + 10, lanes: [-6, -2, 2, 6] },
-    { id: 5, s: S.lab + 116, lanes: [-6, -2, 2, 6] },
+    { id: 5, s: S.lab + 84, lanes: [-6, -2, 2, 6] },
     { id: 6, s: DOWN1 + 44, lanes: [-9, -3, 3, 9] },
   ]
 }
 
 function coinList() {
   const { coins, row } = coinRows()
-  row(4, 24, 5, () => 0)
+  // Main Street, and through the X-ray machine.
+  row(4, 22, 5, () => 0)
+  row(5, S.hall + 6, 5, () => 0)
+  // The quick belt has coins, the short one is quick.
+  row(7, S.xray + 26, 9, () => -7.8)
+  row(4, S.xray + 80, 7, () => 7.4)
+  row(5, SEGUNDO.cabin[0] + 14, 11, (i) => (i % 2 ? -4 : -7.6))
+  row(4, SEGUNDO.cabin[0] + 32, 6, () => 6)
+  row(5, S.nose + 70, 7, () => 0)
+  row(4, S.nose + 70, 7, () => 11)
+  // Up over the gap, at the height of a good leap.
+  row(
+    5,
+    LEAP0 + 5,
+    5,
+    () => 0,
+    (i) => ORBIT + 4 + [0, 1, 1.4, 1, 0][i],
+  )
+  // High in the bowl.
+  row(7, S.gap + 16, 8, () => 7.4)
+  row(4, S.dish + 14, 8, (i) => (i < 2 ? 4 : -4))
+  row(5, S.solar + 14, 9, (i) => (i % 2 ? -9 : -5))
+  row(4, S.solar + 16, 10, (i) => (i % 2 ? 9 : 5))
+  row(12, S.lab + 24, 7, (i) => Math.sin(i * 0.55) * 5)
+  row(8, S.lab + 142, 7, (i) => Math.sin(i * 0.6 + 1) * 5)
+  row(5, DOWN1 + 24, 6, () => 9)
+  row(5, DOWN1 + 24, 6, () => -9)
+  row(5, S.beach + 24, 7, (i) => 3 - i)
   return coins
 }
 
@@ -368,7 +403,337 @@ const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'lap' },
 ]
 
-const HAZARDS: GpHazardPlan[] = []
+/** `n` of the same, one after another at even times. */
+const several = (n: number, plan: GpHazardPlan) =>
+  Array.from({ length: n }, (_, i): GpHazardPlan => {
+    return { ...plan, delay: (plan.delay ?? 0) + (i * plan.every!) / n }
+  })
+
+/** What stands and moves where. The scenery reads its names from `look`. */
+const HAZARDS: GpHazardPlan[] = [
+  // Main Street: a tug with its trailers takes a short cut to the terminal.
+  {
+    kind: 'cross',
+    look: 'tug',
+    cheer: 'Express bag drop!',
+    ouch: 'Mind the bags!',
+    s: 46,
+    every: 9,
+    side: 0,
+    len: 9,
+    r: 1.2,
+    speed: 7,
+  },
+  // The carousel. The outer belt runs with karts, the inner one against them.
+  {
+    kind: 'zone',
+    look: 'belt',
+    s: S.xray + 10,
+    s1: S.carousel - 14,
+    lat: -7.9,
+    wide: 7.4,
+    pace: 1.4,
+  },
+  {
+    kind: 'zone',
+    look: 'belt',
+    s: S.xray + 10,
+    s1: S.carousel - 14,
+    lat: 7.9,
+    wide: 7.4,
+    pace: 0.85,
+  },
+  ...several(3, {
+    kind: 'roll',
+    look: 'suitcase',
+    cheer: 'Travelling light!',
+    ouch: 'Lost luggage!',
+    s: S.carousel - 14,
+    s1: S.xray + 10,
+    lanes: [6.6, 9.4],
+    every: 24,
+    speed: 6,
+    r: 1.4,
+  }),
+  ...several(3, {
+    kind: 'roll',
+    look: 'trunk',
+    cheer: 'First class!',
+    ouch: 'Oversize item!',
+    s: S.xray + 10,
+    s1: S.carousel - 14,
+    lanes: [-6.4, -9.2],
+    every: 16,
+    speed: 9,
+    r: 1.4,
+  }),
+  // Somebody upstairs is in a hurry from lap 2 on.
+  {
+    kind: 'drop',
+    look: 'duffel',
+    cheer: 'Nothing to declare!',
+    ouch: 'Handle with care!',
+    s: S.xray + 62,
+    lanes: [-7, 0, 7],
+    every: 5,
+    r: 1.5,
+    up: 9,
+    run: 2.6,
+    lap0: 2,
+  },
+  // The jumbo. Trolleys on the left, a teddy with a cold on the right.
+  {
+    kind: 'patrol',
+    look: 'trolley',
+    cheer: 'No thanks!',
+    ouch: 'Chicken or pasta?',
+    s: SEGUNDO.cabin[0] + 24,
+    lat: -7.2,
+    wide: 2.4,
+    every: 5.6,
+    len: 1.6,
+    r: 0.8,
+  },
+  {
+    kind: 'patrol',
+    look: 'trolley',
+    cheer: 'No thanks!',
+    ouch: 'Chicken or pasta?',
+    s: SEGUNDO.cabin[0] + 52,
+    lat: -4.1,
+    wide: 2.4,
+    every: 5.6,
+    delay: 2.8,
+    len: 1.6,
+    r: 0.8,
+  },
+  {
+    kind: 'wind',
+    look: 'sneeze',
+    s: SEGUNDO.cabin[0] + 26,
+    s1: SEGUNDO.cabin[0] + 54,
+    lat: 6,
+    wide: 9,
+    every: 4.6,
+    run: 1.1,
+    warn: 1.8,
+    along: 12,
+  },
+  // The runway: a jumbo takes off over everybody's heads.
+  ...([-1, 1] as const).map((side): GpHazardPlan => ({
+    kind: 'escort',
+    look: side < 0 ? 'heavy' : 'gear',
+    cheer: 'Hitched a lift!',
+    ouch: 'Wheels up!',
+    s: S.nose - 60,
+    s1: S.runway + 190,
+    lat: side * 6.4,
+    every: 18,
+    warn: 1.6,
+    speed: 36,
+    r: 1.5,
+    len: 5,
+    tall: 3,
+    draft: 5,
+    power: 1.22,
+    path: [
+      [S.nose - 60, 0],
+      [S.runway - 40, 0],
+      [S.runway, 9],
+      [S.runway + 190, 120],
+    ],
+  })),
+  // Orbit. The lost suitcase is still going round.
+  {
+    kind: 'spring',
+    look: 'lost',
+    cheer: 'Found it!',
+    s: S.gap - 26,
+    lat: 0,
+    every: 5,
+    run: 5,
+    warn: 0,
+    r: 1.9,
+    power: 9,
+  },
+  {
+    kind: 'patrol',
+    look: 'astronaut',
+    cheer: 'One small step!',
+    ouch: 'Sorry, spacewalk!',
+    s: S.gap - 8,
+    lat: 0,
+    wide: 13,
+    every: 6.5,
+    r: 1.1,
+    tall: 2.6,
+    up: 0.2,
+  },
+  {
+    kind: 'drop',
+    look: 'meteor',
+    cheer: 'Make a wish!',
+    ouch: 'Meteor-right!',
+    s: S.gap + 44,
+    lanes: [-6, 0, 6],
+    every: 5,
+    r: 1.3,
+    up: 22,
+    run: 2,
+    warn: 1.6,
+    lap0: 2,
+  },
+  // Solar panels that follow the sun.
+  {
+    kind: 'spinner',
+    look: 'panel',
+    cheer: 'Solar powered!',
+    ouch: 'Sun block!',
+    s: S.dish + 18,
+    lat: -5,
+    every: 5.5,
+    len: 7.4,
+    r: 0.4,
+    tall: 1.1,
+    side: 1,
+  },
+  {
+    kind: 'spinner',
+    look: 'panel',
+    cheer: 'Solar powered!',
+    ouch: 'Sun block!',
+    s: S.dish + 34,
+    lat: 5,
+    every: 5.5,
+    len: 7.4,
+    r: 0.4,
+    tall: 1.1,
+    side: -1,
+  },
+  // Left the greenhouse with its floating fruit, right the laboratory.
+  {
+    kind: 'patrol',
+    look: 'fruit',
+    cheer: 'Five a day!',
+    ouch: 'Fruit punch!',
+    s: S.solar + 24,
+    lat: -7.4,
+    wide: 7,
+    every: 4.6,
+    r: 1.3,
+    up: 0.3,
+  },
+  {
+    kind: 'patrol',
+    look: 'fruit',
+    cheer: 'Five a day!',
+    ouch: 'Fruit punch!',
+    s: S.solar + 44,
+    lat: -7.4,
+    wide: 7,
+    every: 4.6,
+    delay: 2.3,
+    r: 1.3,
+    up: 0.3,
+  },
+  {
+    kind: 'spring',
+    look: 'blob',
+    cheer: 'Splash!',
+    s: S.solar + 20,
+    lat: 5,
+    r: 1.8,
+    power: 6,
+  },
+  {
+    kind: 'spring',
+    look: 'blob',
+    cheer: 'Splash!',
+    s: S.solar + 40,
+    lat: 9.4,
+    r: 1.8,
+    power: 6,
+  },
+  // The great wheel. Robots clean its windows.
+  {
+    kind: 'patrol',
+    look: 'cleaner',
+    cheer: 'Squeaky clean!',
+    ouch: 'Streaky!',
+    s: S.lab + 56,
+    lat: 0,
+    wide: 10,
+    every: 6.4,
+    r: 1.2,
+    tall: 1.8,
+  },
+  {
+    kind: 'spinner',
+    look: 'aerial',
+    cheer: 'Loud and clear!',
+    ouch: 'No signal!',
+    s: S.lab + 106,
+    lat: -3.6,
+    every: 4.6,
+    len: 6.4,
+    r: 0.4,
+    tall: 1.1,
+  },
+  {
+    kind: 'patrol',
+    look: 'cleaner',
+    cheer: 'Squeaky clean!',
+    ouch: 'Streaky!',
+    s: S.lab + 150,
+    lat: 0,
+    wide: 10,
+    every: 6.4,
+    delay: 3.2,
+    r: 1.2,
+    tall: 1.8,
+    lap0: 2,
+  },
+  // Lap 3: a module has come loose and drifts across the hatch.
+  {
+    kind: 'patrol',
+    look: 'module',
+    cheer: 'Tight squeeze!',
+    ouch: 'Houston!',
+    s: S.wheel + 8,
+    lat: 0,
+    wide: 8,
+    every: 5,
+    r: 1.9,
+    tall: 3,
+    lap0: 3,
+  },
+  // The beach. Surfers have the right of way.
+  {
+    kind: 'cross',
+    look: 'surfers',
+    cheer: 'Hang ten!',
+    ouch: 'Wipe-out!',
+    s: S.beach + 4,
+    every: 12,
+    side: -1,
+    len: 6,
+    r: 1.1,
+    speed: 6,
+  },
+  ...several(2, {
+    kind: 'roll',
+    look: 'ball',
+    cheer: 'Nice save!',
+    ouch: 'Spiked!',
+    s: S.dunes,
+    s1: S.down + 46,
+    wide: 8,
+    every: 18,
+    speed: 8,
+    r: 1.6,
+    bounce: 2.6,
+  }),
+]
 
 export const segundoCourse = buildPlan({
   key: 'segundo',
@@ -387,7 +752,19 @@ export const segundoCourse = buildPlan({
     glide: [],
     updrafts: [],
     rings: [],
-    pads: [pad(S.runway - 26, 0, 2.6)],
+    pads: [
+      pad(S.xray - 12, 0, 2.2),
+      pad(SEGUNDO.cabin[1] - 8, 0, 2.6),
+      pad(S.nose + 34, 0, 3),
+      pad(S.runway - 24, 0, 3),
+      pad(S.gap + 24, 3, 2.4),
+      pad(S.dish + 6, 0, 2.6),
+      pad(S.lab + 30, 0, 2.4),
+      pad(S.lab + 128, 0, 2.4),
+      // Three places to come down on the sand, and one that is best.
+      pad(DOWN1 + 18, 0, 3),
+      pad(S.beach + 22, 5, 2),
+    ],
     water: [],
     falls: [],
     decks: [],
@@ -405,7 +782,7 @@ export const segundoCourse = buildPlan({
     { s: S.xray + 60, back: 26, side: 4, up: 9 },
     { s: S.runway - 60, back: 40, side: -14, up: 9 },
     { s: S.gap - 20, back: 40, side: 20, up: 16 },
-    { s: S.lab + 116, back: 26, side: -4, up: 14 },
+    { s: S.lab + 104, back: 26, side: -4, up: 14 },
     { s: DOWN1 + 30, back: 30, side: -14, up: 9 },
   ],
 })
