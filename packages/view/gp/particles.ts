@@ -24,6 +24,10 @@ export const MOTE = {
   ember: 9,
   /** A heap of cloud to fly through. */
   cloud: 10,
+  /** These tumble as paper does: a leaf, a petal and a crumb of earth. */
+  leaf: 11,
+  petal: 12,
+  clod: 13,
 } as const
 
 const VERTEX = `
@@ -62,8 +66,9 @@ void main() {
   vec3 v = way.xyz * gone;
   v.y -= body.z / slow * (1.0 - gone);
   float size = max(0.0, body.x + body.y * age);
-  bool puff = kind < 0.5 || kind > 9.5;
-  bool chip = kind > 2.5 && kind < 3.5;
+  bool puff = kind < 0.5 || kind > 9.5 && kind < 10.5;
+  bool paper = kind > 2.5 && kind < 3.5;
+  bool chip = paper || kind > 10.5;
   if (chip || kind > 7.5 && kind < 9.5) {
     // Air carries light things from side to side.
     float w = age * (chip ? 3.1 : 1.7) + die * 40.0;
@@ -113,7 +118,11 @@ void main() {
     vec3 to = normalize(cameraPosition - at);
     if (dot(up, to) < 0.0) up = -up;
     shine = pow(max(0.0, dot(up, normalize(to + uSunDir))), 24.0);
-    eye = (viewMatrix * vec4(at + (x * q.x * 0.72 + z * q.y) * size, 1.0)).xyz;
+    // Slim, and never large before the lens.
+    size = min(size, 0.018 * d);
+    shine *= paper ? 1.0 : 0.2;
+    float slim = paper ? 0.4 + 0.35 * die : kind < 11.5 ? 0.66 : 0.88;
+    eye = (viewMatrix * vec4(at + (x * q.x * slim + z * q.y) * size, 1.0)).xyz;
   } else {
     // Clouds turn a little, each its own way.
     float a = die * 6.283 + (die - 0.5) * age * 1.4;
@@ -169,7 +178,7 @@ void main() {
   float a = vTone.a;
   // 1 adds light. 0 covers what is behind it.
   float glow = 0.0;
-  if (kind < 0.5 || kind > 9.5) {
+  if (kind < 0.5 || kind > 9.5 && kind < 10.5) {
     float body = heap(vAt) - u * 0.25;
     float thick = smoothstep(0.0, 0.85, body) * (1.0 - smoothstep(0.8, 1.0, d));
     // Light gets through as much as there is less smoke on the way to the sun.
@@ -190,8 +199,28 @@ void main() {
     float low = (1.0 - smoothstep(0.1, 0.4, length((vAt - vec2(0.3, -0.45)) * vec2(1.0, 1.6)))) * 0.5;
     a *= max(max(ring * 0.9, max(glint, low)), (1.0 - step(1.0, d)) * 0.13);
     col *= (vDim * 1.3 + vLit * 0.6) * (1.0 + glint * 2.0);
-  } else if (kind < 3.5) {
-    a *= step(max(abs(vAt.x), abs(vAt.y)), 0.95);
+  } else if (kind < 3.5 || kind > 10.5) {
+    if (kind < 3.5) a *= step(max(abs(vAt.x), abs(vAt.y)), 0.95);
+    else if (kind < 11.5) {
+      // A leaf with a stalk and ribs.
+      float h = vAt.y * 0.5 + 0.5;
+      float wide = 0.95 * sqrt(max(0.0, sin(3.1416 * min(1.0, h * 1.12 - 0.12)))) * (1.0 - 0.45 * h);
+      float side = abs(vAt.x) - wide * (0.92 + 0.08 * sin(vAt.y * 26.0));
+      a *= max(1.0 - smoothstep(-0.05, 0.03, side), step(abs(vAt.x), 0.05));
+      col *= 1.0 - 0.28 * (1.0 - smoothstep(0.02, 0.09, abs(vAt.x)))
+        - 0.16 * smoothstep(0.6, 1.0, abs(sin((vAt.y - abs(vAt.x)) * 13.0)));
+    } else if (kind < 12.5) {
+      // A petal, deeper in colour where it grew.
+      float wide = 0.9 * sqrt(max(0.0, 1.0 - vAt.y * vAt.y)) * (0.72 + 0.28 * vAt.y);
+      float notch = 0.16 * (1.0 - smoothstep(0.0, 0.3, abs(vAt.x)));
+      a *= (1.0 - smoothstep(-0.05, 0.03, abs(vAt.x) - wide)) * step(vAt.y, 0.98 - notch);
+      col *= mix(vec3(1.0), vec3(0.94, 0.7, 0.76), 1.0 - smoothstep(-0.9, 0.2, vAt.y));
+    } else {
+      float w = atan(vAt.y, vAt.x);
+      float edge = d - 0.14 * sin(w * 3.0 + vLook.y * 40.0) - 0.08 * sin(w * 7.0 + vLook.y * 90.0);
+      a *= 1.0 - smoothstep(0.62, 0.7, edge);
+      col *= 0.8 + 0.3 * vAt.y;
+    }
     col = col * (vDim + vLit * 0.9) + (vLit * 2.4 + vDim * 0.3) * vLook.w;
   } else if (kind < 4.5) {
     float s = max(0.0, 1.0 - abs(vAt.x) * 5.0 - abs(vAt.y)) + max(0.0, 1.0 - abs(vAt.y) * 5.0 - abs(vAt.x));

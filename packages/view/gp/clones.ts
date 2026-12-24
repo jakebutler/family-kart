@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { Bag, geometrySteps, hash, ink } from './mesh'
+import { Bag, geometryFrom, hash, ink, rawSteps } from './mesh'
+import type { Raw } from './normals'
 import type { GpCaps } from './quality'
 import { rush, type Run, type Steps } from './steps'
 
@@ -123,6 +124,53 @@ function sketch(b: Bag, m: Model, level: number) {
   b.away = level ? m.reach[level - 1] : 0
   m.draw(b, level)
   return b
+}
+
+/** Levels with all their normals. The next course uses them again. */
+const templates = new WeakMap<Model, (Raw | undefined)[]>()
+
+function* template(m: Model, level: number): Steps<Raw> {
+  let all = templates.get(m)
+  if (!all) templates.set(m, (all = []))
+  const hit = all[level]
+  if (hit) return hit
+  const b = sketch(new Bag(), m, level)
+  // Makes sure that there are slots at all.
+  if (!b.lane.length) b.pave(0, 0, 0)
+  yield `clones ${m.key}`
+  const raw = yield* rawSteps([b])
+  yield `clones ${m.key}`
+  return (all[level] = raw)
+}
+
+/** Several shapes as one. */
+function* joined(list: readonly Raw[]): Steps<Raw> {
+  let [verts, count] = [0, 0]
+  for (const r of list) {
+    verts += r.pos.length / 3
+    count += r.idx.length
+  }
+  const out: Raw = {
+    pos: new Float32Array(verts * 3),
+    col: new Float32Array(verts * 3),
+    fx: new Uint8Array(verts * 4),
+    nor: new Int16Array(verts * 4),
+    lane: new Int16Array(verts * 2),
+    idx: new Uint32Array(count),
+  }
+  let [v, i] = [0, 0]
+  for (const [k, r] of list.entries()) {
+    out.pos.set(r.pos, v * 3)
+    out.col.set(r.col, v * 3)
+    out.fx.set(r.fx, v * 4)
+    out.nor.set(r.nor, v * 4)
+    if (r.lane) out.lane!.set(r.lane, v * 2)
+    for (let n = 0; n < r.idx.length; n++) out.idx[i + n] = r.idx[n] + v
+    v += r.pos.length / 3
+    i += r.idx.length
+    if (k % 6 === 5) yield 'clones'
+  }
+  return out
 }
 
 /**
@@ -461,24 +509,21 @@ export class Clones {
     }
     if (!by.size) return
     const { first } = DETAIL[this.caps.quality]
-    const bags: Bag[] = []
+    const raws: Raw[] = []
     const shapes = new Map<Model, Shape[]>()
     let start = 0
     for (const model of by.keys()) {
       const own: Shape[] = []
       const last = model.reach.length - 1
       for (let level = Math.min(first, last); level <= last; level++) {
-        const b = sketch(new Bag(), model, level)
-        // Makes sure that there are slots at all.
-        if (!b.lane.length) b.pave(0, 0, 0)
-        bags.push(b)
-        own[level] = { start, count: b.idx.length }
-        start += b.idx.length
-        yield `clones ${model.key}`
+        const raw = yield* template(model, level)
+        raws.push(raw)
+        own[level] = { start, count: raw.idx.length }
+        start += raw.idx.length
       }
       shapes.set(model, own)
     }
-    const all = yield* geometrySteps(bags)
+    const all = geometryFrom(yield* joined(raws))
     this.all = all
     yield 'clones'
     const [solid, faded] = [paint(false), paint(true)]

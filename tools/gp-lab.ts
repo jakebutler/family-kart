@@ -13,7 +13,7 @@ import type { GpAtPose } from '../packages/gp/track'
 import type { Input } from '../packages/contracts'
 import { GpWorld } from '../packages/view/gp'
 import '../packages/view/gp/all'
-import { longest, stroll } from '../packages/view/gp/steps'
+import { longest, spent, stroll } from '../packages/view/gp/steps'
 import type { GpQuality } from '../packages/view/gp'
 import { KIND } from '../packages/view/gp/mesh'
 import { SKIES } from '../packages/view/gp/skies'
@@ -75,7 +75,9 @@ const looks = params.get('looks')
 if (looks) setCrew(looks.split(',').map(Number))
 /** What the governor would leave out: 0, 1 or 2. */
 const trim = Number(params.get('trim') || 0) as 0 | 1 | 2
-let cold = true
+/** `?still=1`: draws only when `gpLab.draw` asks. For taking pictures. */
+const still = params.get('still') === '1'
+let cold = !still
 
 /**
  * `?sky=night` puts that sky on every lap: see `skies.ts`. `?trial=lamps` lines
@@ -408,7 +410,7 @@ function draw(now: number) {
   status.textContent = `${playing ? 'LIVE' : 'PAUSE'}  tick ${race.tick}  lap ${lead.lap}  s ${lead.wrapS.toFixed(0)}`
   readout.textContent = `v ${Math.hypot(lead.vx, lead.vz).toFixed(1)}  draws ${renderer.info.render.calls}  tris ${renderer.info.render.triangles}`
   scrub.value = String(race.tick)
-  next = requestAnimationFrame(draw)
+  if (!still) next = requestAnimationFrame(draw)
 }
 
 function fillShots() {
@@ -478,6 +480,8 @@ declare global {
       race: () => Race
       world: () => GpWorld
       renderer: T.WebGLRenderer
+      /** Draws so many frames now, and waits until they are done. */
+      draw: (n: number) => Promise<void>
       jump: (tick: number) => void
       setShot: (id: string) => void
       setLap: (lap: number) => void
@@ -498,6 +502,8 @@ declare global {
         slow: { name: string; ms: number }[]
         scenery: number
       }>
+      /** What took how many milliseconds to build. */
+      spent: () => [string, number][]
       stats: () => { frames: number; avg: number; calls: number; tris: number }
     }
   }
@@ -508,6 +514,15 @@ window.gpLab = {
   race: () => race,
   world: () => world,
   renderer,
+  draw: async (n) => {
+    const px = new Uint8Array(4)
+    const gl = renderer.getContext()
+    for (let i = 0; i < n; i++) {
+      draw(last + 16)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+      await new Promise((r) => setTimeout(r))
+    }
+  },
   jump: jumpTo,
   setShot: (id: string) => {
     shot = id
@@ -574,6 +589,7 @@ window.gpLab = {
     spare.dispose()
     return { ms, slow, scenery }
   },
+  spent: () => [...spent].toSorted((a, b) => b[1] - a[1]),
   stats: () => ({
     frames,
     avg: frames ? frameSum / frames : 0,
@@ -582,4 +598,4 @@ window.gpLab = {
   }),
 }
 
-requestAnimationFrame(draw)
+if (!still) requestAnimationFrame(draw)

@@ -176,9 +176,9 @@ function look(): (p: GpSample) => Look {
 }
 
 const PETAL: MoteSpec = {
-  kind: MOTE.chip,
+  kind: MOTE.petal,
   color: '#fff4f0',
-  size: 0.09,
+  size: 0.06,
   life: 5,
   fall: 0.55,
   drag: 0.9,
@@ -222,7 +222,7 @@ const EARTH = {
   drag: 1.6,
 }
 const CLOD: MoteSpec = {
-  kind: MOTE.chip,
+  kind: MOTE.clod,
   color: '#8a5a30',
   size: 0.16,
   life: 0.9,
