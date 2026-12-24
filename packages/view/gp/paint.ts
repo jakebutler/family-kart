@@ -181,7 +181,8 @@ uniform float uTime;
 varying vec3 vPlace;
 varying vec4 vFacing;
 varying vec4 vFx;
-varying vec3 vPaint;
+// Read inside the triangle: outside, at its edge, paint can be less than nothing.
+centroid varying vec3 vPaint;
 varying vec2 vLane;
 ${head}
 void main() {
@@ -213,7 +214,7 @@ attribute vec3 color;
 varying vec3 vPlace;
 varying vec4 vFacing;
 varying vec4 vFx;
-varying vec3 vPaint;
+centroid varying vec3 vPaint;
 varying vec2 vLane;
 varying vec3 vRest;
 varying vec3 vLying;
@@ -250,7 +251,7 @@ uniform sampler2D uNoise;
 varying vec3 vPlace;
 varying vec4 vFacing;
 varying vec4 vFx;
-varying vec3 vPaint;
+centroid varying vec3 vPaint;
 #ifdef RIGGED
 varying vec3 vRest;
 varying vec3 vLying;
@@ -899,6 +900,6 @@ ${CLONE_FADE}
 #ifdef PEEP
   sum += (sum * 0.5 + vec3(0.09, 0.08, 0.065)) * peepRim * peepRim;
 #endif
-  gl_FragColor = vec4(airOver(gloomy(sum, vPlace), vPlace), share);
+  gl_FragColor = vec4(airOver(gloomy(max(sum, vec3(0.0)), vPlace), vPlace), share);
   #include <colorspace_fragment>
 }`

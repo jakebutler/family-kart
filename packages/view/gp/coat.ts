@@ -96,11 +96,13 @@ varying vec3 vViewPosition;
 varying vec3 vPlace;
 varying vec3 vRest;
 varying vec3 vRestN;
-varying vec3 vBend;
+// At the edge of a tiny triangle a value may be read from outside it, where
+// paint and shade fall below nothing: black specks. Centroid stays inside.
+centroid varying vec3 vBend;
 varying vec2 vMap;
-varying vec4 vTone;
-varying vec4 vAlt;
-varying vec3 vSurf;
+centroid varying vec4 vTone;
+centroid varying vec4 vAlt;
+centroid varying vec3 vSurf;
 flat varying int vKind;
 #ifdef CRYSTAL
 varying vec3 vRay;
@@ -195,11 +197,11 @@ uniform float uScan;
 #endif
 varying vec3 vRest;
 varying vec3 vRestN;
-varying vec3 vBend;
+centroid varying vec3 vBend;
 varying vec2 vMap;
-varying vec4 vTone;
-varying vec4 vAlt;
-varying vec3 vSurf;
+centroid varying vec4 vTone;
+centroid varying vec4 vAlt;
+centroid varying vec3 vSurf;
 flat varying int vKind;
 #ifdef CRYSTAL
 varying vec3 vRay;
@@ -804,7 +806,7 @@ void main() {
 #endif
   }
 #endif
-  gl_FragColor = vec4(outgoingLight, diffuseColor.a);
+  gl_FragColor = vec4(max(outgoingLight, vec3(0.0)), diffuseColor.a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
