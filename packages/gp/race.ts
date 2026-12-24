@@ -40,7 +40,7 @@ const REST: Input = { steer: 0, brake: false, gas: false }
 const seatOrder = [0, 1, 2, 3]
 let bound: GpTrack | null = null
 
-function blankProj(id: number): GpProjectile {
+export function blankProj(id: number): GpProjectile {
   return {
     id,
     kind: 'seeker',
@@ -59,7 +59,7 @@ function blankProj(id: number): GpProjectile {
   }
 }
 
-function blankKart(
+export function blankKart(
   seat: number,
   build: number,
   klass: GpClass,

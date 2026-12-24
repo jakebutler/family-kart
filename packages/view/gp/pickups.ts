@@ -165,6 +165,14 @@ const MODEL: Record<GpItemId, () => Bag> = {
       }
       b.box('#4d86f2', 0, 0.02, 0.72, 0.28, 0.05, 0.4)
     }),
+  // A rubber ball with a white band, that nobody can miss.
+  bouncer: () =>
+    bagOf((b) => {
+      b.glow = 0.25
+      b.lump('#ff4fb8', 0, 0.16, 0, 0.44, 0.44, 0.44, 8, 0, '#ff9adf')
+      b.tube('#ffffff', 0, 0.07, 0, 0.455, 0, 0.25, 0, 0.455, 16)
+      b.glow = 0
+    }),
   peel: () =>
     bagOf((b) => {
       b.tube('#f6d32c', 0, 0.12, 0, 0.12, 0, 0.42, 0, 0.09, 5)
