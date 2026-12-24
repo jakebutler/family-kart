@@ -284,7 +284,7 @@ dialog {
     radial-gradient(circle at 50% 0, rgba(255, 255, 255, 0.6), transparent 60%),
     var(--cream);
   text-align: center;
-  padding: calc(3.4 * var(--s)) calc(3.6 * var(--s)) calc(3 * var(--s));
+  padding: calc(2.6 * var(--s)) calc(3.6 * var(--s)) calc(2.4 * var(--s));
   border: 0;
   border-radius: calc(2.2 * var(--s)) calc(1.7 * var(--s)) calc(2.4 * var(--s))
     calc(1.6 * var(--s));
@@ -297,8 +297,8 @@ dialog {
   animation: pop-in 0.34s var(--spring);
 }
 .panel h2 {
-  margin: calc(0.7 * var(--s)) 0 calc(1.4 * var(--s));
-  font-size: calc(4.4 * var(--s));
+  margin: calc(0.4 * var(--s)) 0 calc(0.8 * var(--s));
+  font-size: calc(4.2 * var(--s));
   color: var(--cranberry);
 }
 .eyebrow {
@@ -317,7 +317,7 @@ dialog label {
   gap: calc(1.2 * var(--s));
   justify-content: center;
   align-items: center;
-  margin-top: calc(2 * var(--s));
+  margin-top: calc(1.4 * var(--s));
   flex-wrap: wrap;
 }
 .line {

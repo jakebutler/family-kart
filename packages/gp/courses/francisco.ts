@@ -434,12 +434,12 @@ const GRIND: GpRail = {
     ),
     strung(ON + 8, TOWER2 - 14, () => 0, onto(2), { lap0: 3 }),
   ],
+  // Never two within three seconds on one cable, and the first of all only when
+  // everybody has landed: children meet these too. Something bound to a lap
+  // would have to be drawn by the theme, so they are there on every lap.
   snags: [
-    { s: ON + 44, line: 1, look: 'lamp' },
     { s: ON + 70, line: 2, look: 'painter' },
     { s: ON + 102, line: 0, look: 'lamp' },
-    { s: ON + 118, line: 3, look: 'lamp' },
-    { s: ON + 152, line: 2, look: 'lamp' },
     { s: ON + 170, line: 1, look: 'painter' },
     { s: ON + 190, line: 3, look: 'lamp' },
     { s: ON + 236, line: 0, look: 'lamp' },
@@ -515,12 +515,18 @@ const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'lap' },
 ]
 
-/** Beyond the hangers of the bridge some drivers change to the inner lane. */
-const CHANGE: [number, number][] = [
-  [1128, -2.8],
-  [1172, -2.8],
-  [1206, -7.4],
-  [1276, -7.4],
+/**
+ * The way of those who drive home across the bridge. Where the median ends, all
+ * karts come back to the middle, and in the bend children slide along the outer
+ * rail: the cars keep out of both.
+ */
+const HOMEWARD: [number, number][] = [
+  [1128, -8],
+  [1174, -8],
+  [1200, -4],
+  [1212, -2.2],
+  [1244, -2.2],
+  [1268, -7.8],
 ]
 
 const HAZARDS: GpHazardPlan[] = [
@@ -709,8 +715,8 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'whisk',
     fx: 'kick',
     power: 6,
-    s: 746,
-    lat: 2.6,
+    s: 738,
+    lat: 3.6,
     side: 1,
     len: 6.6,
     r: 0.45,
@@ -718,17 +724,19 @@ const HAZARDS: GpHazardPlan[] = [
     every: 4.4,
     ouch: 'Well stirred!',
   },
-  // One at a time, and a second one when everybody knows the first.
+  // One at a time, and more often when everybody knows the first. They stop short
+  // of the whisk and keep to the outside, so that whoever was stirred has room.
   ...[{ delay: 0 }, { delay: 7, lap0: 2 }].map((more) => ({
     kind: 'roll' as const,
     look: 'daruma',
     s: 779,
-    s1: 728,
-    lat: -1.5,
-    wide: 5,
+    s1: 756,
+    lat: -3.4,
+    wide: 1.6,
     speed: 7,
     r: 1.2,
     weave: 0.5,
+    warn: 2,
     every: 14,
     ...more,
   })),
@@ -737,8 +745,8 @@ const HAZARDS: GpHazardPlan[] = [
   // Last lap: somebody lit the fuses of the fireworks.
   ...[
     [0, 0],
-    [3, 6.4],
-    [1, 12.8],
+    [3, 10],
+    [1, 20],
   ].map(([i, delay]) => ({
     kind: 'escort' as const,
     look: 'fuse',
@@ -747,35 +755,33 @@ const HAZARDS: GpHazardPlan[] = [
     s1: ON + 14,
     lat: CABLES[i],
     up: UNDER + (i % 3 ? 0 : 0.5),
-    speed: 17,
+    speed: 12,
+    warn: 3,
     len: 1.6,
     r: 0.7,
     tall: 1.5,
     draft: 0,
-    every: 20,
+    every: 30,
     delay,
     lap0: 3,
     ouch: 'Hot feet!',
   })),
-  // Those who come the other way have not seen any of this in the fog. They
-  // keep to one lane at a time, so that the one beside it is always free.
-  ...[
-    { delay: 0 },
-    { delay: 9, sway: CHANGE },
-    { delay: 4.5, sway: CHANGE, lap0: 2 },
-  ].map((more) => ({
+  // Those who come the other way have not seen any of this in the fog. The lane
+  // right of the middle is always free, and beside the median the far left.
+  ...[{ delay: 0 }, { delay: 12 }, { delay: 6, lap0: 3 }].map((more) => ({
     kind: 'escort' as const,
     look: 'car',
     fx: 'bump' as const,
     s: 1276,
     s1: 1128,
-    lat: -7.4,
-    speed: 12,
+    sway: HOMEWARD,
+    speed: 10,
+    warn: 3,
     len: 4.6,
     r: 1.15,
     tall: 1.7,
     draft: 0,
-    every: 18,
+    every: 24,
     ouch: 'Honk!',
     ...more,
   })),
@@ -871,16 +877,17 @@ const DOORS = [486, 548, 572, 594, 661, 723].flatMap((s) =>
  */
 const WALLS = [
   // Barrels of rice wine, stacked where the plaza ends, as at every shrine.
-  [76, 0, 11, 'barrel'],
-  [78.4, 0, 12, 'barrel'],
+  // The road is wider on the left there.
+  [76, -0.5, 10, 'barrel'],
+  [78.4, -0.6, 9, 'barrel'],
   // Parcels that nobody was at home for.
   [183, 0, 9, 'parcel'],
   [185.4, 0, 10, 'parcel'],
-  [306, 0, 10, 'parcel'],
-  [308.4, 0, 11, 'parcel'],
+  [306, -0.5, 10, 'parcel'],
+  [308.4, -0.5, 11, 'parcel'],
   // Barrels again, before the market.
   [1262, 0, 10, 'barrel'],
-  [1264.4, 0, 11, 'barrel'],
+  [1264.4, 0, 9, 'barrel'],
 ].flatMap(([s, lat, n, look]) =>
   crateRow(s as number, lat as number, n as number, {
     look: look as string,

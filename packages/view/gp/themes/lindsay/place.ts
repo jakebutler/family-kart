@@ -6,6 +6,7 @@ export {
   AISLE,
   CANVAS,
   FORK,
+  FORKLIFT,
   GAP,
   GROVE,
   GUARD,

@@ -1056,8 +1056,28 @@ export function buildFx(
     wave(x, y - 1.4, z, 7, 1, color, 0.6)
   }
 
+  /** Somebody is taken away: a cloud, a few stars and streamers. */
+  const poof = (x: number, y: number, z: number, color: string) => {
+    motes.burst(
+      { ...SMOKE, color: '#ffffff', size: 0.75 },
+      26,
+      x,
+      y + 0.9,
+      z,
+      4,
+      2,
+    )
+    motes.burst({ ...SMOKE, color, size: 0.5 }, 12, x, y + 0.7, z, 5, 2.4)
+    for (let i = 0; i < 5; i++) {
+      motes.burst(STAR[i], 3, x, y + 1.2, z, 6, 6)
+      motes.burst(STREAMER[i], 4, x, y + 1, z, 5, 7)
+    }
+    wave(x, y + 0.2, z, 5, 1, color, 0.5)
+  }
+
   return {
     burst,
+    poof,
     motes,
     weather,
     trails,

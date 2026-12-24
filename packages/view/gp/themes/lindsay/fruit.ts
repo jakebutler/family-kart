@@ -79,3 +79,14 @@ export function heap(
       }
   }
 }
+
+/**
+ * Draws what hangs or drives a little less round: hundreds of oranges that no
+ * one sees from near would weigh more than all else in the picture.
+ */
+export function coarser(b: Bag, draw: () => void, most = 0.5) {
+  const { fine } = b
+  b.fine = Math.min(fine, most)
+  draw()
+  b.fine = fine
+}

@@ -189,6 +189,9 @@ export function frameChase(
   }
   const toward = (seconds: number) =>
     reduced ? 1 : 1 - Math.exp(-dt / Math.max(0.02, seconds))
+  // The lens stands far off during a cannon shot. Even without motion effects
+  // it has to come back in steps, or the picture jumps by metres at the end.
+  const ease = (seconds: number) => 1 - Math.exp(-dt / seconds)
   state.glideBlend +=
     ((k.mode === 'glide' ? 1 : 0) - state.glideBlend) *
     toward(tune.camGlideBlend * 0.6)
@@ -206,10 +209,10 @@ export function frameChase(
   state.ballBlend +=
     ((ride?.kind === 'ball' ? 1 : 0) - state.ballBlend) * toward(0.35)
   state.shotBlend +=
-    ((shotNow ? 1 : 0) - state.shotBlend) * toward(shotNow ? 0.3 : 0.45)
+    ((shotNow ? 1 : 0) - state.shotBlend) * ease(shotNow ? 0.3 : 0.45)
   const lift =
     shotNow && ride.lens ? ride.lens * clamp((flown - 0.34) * 5, 0, 1) : 0
-  state.lens += (lift - state.lens) * toward(0.5)
+  state.lens += (lift - state.lens) * ease(0.5)
   const afloat = k.mode === 'air' && gravityAt(track, k.wrapS) < 0.75
   state.spaceBlend += ((afloat ? 1 : 0) - state.spaceBlend) * toward(0.5)
   const tiny = smallAt(track, kart.wrapS) ? 1 : 0

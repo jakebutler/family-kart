@@ -200,13 +200,15 @@ export function flaps(
               o.position.set(f.x, f.y, f.z)
               o.rotation.y = -f.yaw
               const s = (race.tick - battle.flapTick[i]) / 60
-              // Pushed wide open, then it swings back and forth to rest.
+              // Pushed wide open until the lens is through as well, then it
+              // swings back and forth to rest.
+              const down = Math.max(0, s - 0.85)
               const swing =
-                s < 0 || s > 4
+                s < 0 || s > 5
                   ? 0
-                  : Math.exp(-s * 1.3) *
-                    Math.cos(s * 7.5) *
-                    1.5 *
+                  : Math.exp(-down * 1.4) *
+                    Math.cos(down * 7) *
+                    1.62 *
                     Math.min(1, s * 14 + 0.25)
               part(o, 'hinge').rotation.x = -battle.flapDir[i] * swing
             },

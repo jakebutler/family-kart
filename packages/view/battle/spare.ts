@@ -117,6 +117,8 @@ export class Spare {
     balloon.scale.setScalar(this.show * (1 + 0.05 * Math.sin(t * 6)))
     light.mat.uniforms.uT.value = t
     light.mat.uniforms.uShow.value = this.show
+    // The scene does not place anything by itself: see `GpWorld`.
+    this.root.updateMatrixWorld(true)
   }
 
   dispose() {

@@ -159,11 +159,14 @@ vec3 cloneHue() {
   return mix(clonePaint(a), clonePaint(b), clamp(code - slot, 0.0, 1.0));
 }`
 
-/** Leaves out some pixels of a clone that changes from one level to another. */
+/**
+ * Leaves out some pixels of a clone that changes from one level to another. They
+ * are others in every picture, so that the eye sees a blend and no pattern.
+ */
 export const CLONE_FADE = `
 #ifdef CLONE_FADING
 {
-  float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588 * floor(fract(uTime * 7.3) * 64.0), vec2(0.06711056, 0.00583715))));
   if (vFade >= 0.0 ? speck >= vFade : speck < 1.0 + vFade) discard;
 }
 #endif`

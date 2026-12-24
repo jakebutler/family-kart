@@ -119,5 +119,25 @@ export function scales() {
     })
   }
   window.scales = sum
+  // The largest things, to see where it all goes.
+  const names = new WeakMap()
+  wrap('texStorage2D', (_, [at, , format, w, h]) =>
+    names.set(units.get(unit + ':' + at), `${w}x${h} ${format.toString(16)}`),
+  )
+  wrap('texStorage3D', (_, [at, , format, w, h, deep]) =>
+    names.set(
+      units.get(unit + ':' + at),
+      `${w}x${h}x${deep} ${format.toString(16)}`,
+    ),
+  )
+  window.largest = (kind, n = 20) =>
+    [...kept]
+      .map(([thing, parts]) => {
+        let bytes = 0
+        for (const [k, b] of parts.values()) if (k === kind) bytes += b
+        return [Math.round(bytes / 1048576), names.get(thing) ?? '']
+      })
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, n)
   window.things = count
 }

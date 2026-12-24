@@ -303,7 +303,9 @@ export function string(
   // There are thousands of them, and each is a point of light.
   const { fine } = b
   b.fine = fine * (size < 0.2 ? 0.45 : 0.8)
-  if (fine) pipe(b, wire, path, size * 0.16, 4)
+  // Bulbs as large as a kart show their shape from anywhere.
+  const round = fine || size > 1
+  if (round) pipe(b, wire, path, size * 0.16, 4)
   let left = gap / 2
   let k = 0
   for (let i = 0; i + 1 < path.length; i++) {
@@ -314,10 +316,10 @@ export function string(
       const c = hues[k++ % hues.length]
       const [x, y, z] = [0, 1, 2].map((n) => mix(p[n], q[n], u))
       lit(b, 1, () => {
-        if (fine) ball(b, c, x, y - size * 0.7, z, size, size * 1.45, 6, 4)
+        if (round) ball(b, c, x, y - size * 0.7, z, size, size * 1.45, 6, 4)
         else b.box(c, x, y - size * 0.7, z, size * 1.7, size * 2.2, size * 1.7)
       })
-      left += fine ? gap : gap * 2.5
+      left += round ? gap : gap * 2.5
     }
     left -= l
   }

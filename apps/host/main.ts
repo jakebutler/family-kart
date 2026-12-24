@@ -2823,6 +2823,8 @@ async function boot() {
     finish: runAhead,
     /** The computer takes the wheel, or gives it back. */
     drive: (on: boolean) => (autopilot = on),
+    /** Holds the look round at a second of it. Null lets it go on. */
+    hold: (t: number | null) => flight && (flight.held = t),
   }
   if (tour.finished && grand()) void podium()
   requestAnimationFrame(frame)

@@ -705,6 +705,7 @@ export type GpEventKind =
   | 'shake'
   | 'sudden'
   | 'dark'
+  | 'dread'
   | 'ricochet'
   | 'spring'
   | 'enter'
@@ -1199,6 +1200,7 @@ export const GP_EVENT_KINDS = [
   'prank',
   'spare',
   'phew',
+  'dread',
 ] as const
 export const GP_FLOWS = [
   'flyover',
