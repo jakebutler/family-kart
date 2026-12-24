@@ -69,7 +69,7 @@ export function wave(sheet: Sheet, stage: Stage) {
     })
   // What lies outside of the closed part comes first of all, or it would be
   // painted over the wall that you are in.
-  const ends = shell(sheet, stage)
+  const mouth = shell(sheet, stage)
   let first = ring(OUT)
   for (let c = cuts.length - 2; c >= 0; c--) {
     const list = stations(cuts[c], cuts[c + 1], 2.2)
@@ -79,7 +79,7 @@ export function wave(sheet: Sheet, stage: Stage) {
     first = rows[rows.length - 1]
     lay(rows, true)
   }
-  ends()
+  mouth()
   apron(sheet, stage)
 }
 
@@ -98,8 +98,8 @@ const slices = () => [
 ]
 
 /**
- * All of it that you see from outside. Returns what draws its two slanted
- * mouths, which stand before the hollow for whoever looks in or out.
+ * All of it that you see from outside. Returns what draws the mouth where you
+ * go in, which stands before the hollow for whoever comes from the ship.
  */
 function shell(sheet: Sheet, stage: Stage) {
   const { track } = stage
@@ -157,10 +157,11 @@ function shell(sheet: Sheet, stage: Stage) {
   const cuts = stations(SHUT + 1, OPEN - 1, 34)
   for (let c = cuts.length - 2; c >= 0; c--) lay(between(cuts[c], cuts[c + 1]))
   foot(A, B)
+  // The way out lies behind the bend, so the wall must cover it.
+  floor(sheet, stage, PIPE1, OPEN)
+  lay(cut(OPEN - 1, FALL))
+  foot(B, OPEN + 14)
   return () => {
-    floor(sheet, stage, PIPE1, OPEN)
-    lay(cut(OPEN - 1, FALL))
-    foot(B, OPEN + 14)
     foot(SHUT - 20, A)
     floor(sheet, stage, PIPE0, SHUT)
     lay(between(RISE, SHUT))
