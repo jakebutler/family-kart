@@ -18,6 +18,7 @@ import { gpOn, gpRename } from './gp-courses'
 import { Front } from './front'
 import { Flight, sweep } from './flyover'
 import { Highlights } from './highlights'
+import { board } from './board'
 import { Paper, type Note } from './paper'
 import { arenaNote, luckyPicture, noteOf, stripPicture } from './scenes'
 import { Tally } from './gp-tally'
@@ -992,7 +993,7 @@ function fresh(p: Phase) {
     d.needsNeutral = true
   })
   document.body.dataset.phase = p
-  if (p === 'results') gpHush()
+  if (p === 'results' || p === 'pause') gpHush()
   event((demo ? 'demo ' : '') + phase)
   broadcast()
 }
@@ -2517,26 +2518,28 @@ function frame(now: number) {
             : clock(raceMs(race)).slice(0, -1)
   race.karts.forEach(hud)
   if (race.views?.length === 3)
-    el('standings').innerHTML = (
-      race.battle ? battleApi()!.battleOrder(race) : ordered(race)
-    )
-      .map(
-        (k, i) =>
-          '<b style="color:' +
-          colors[k.seat] +
-          '">' +
-          (race.battle
+    board(
+      el('standings'),
+      race.battle ? 'Balloons left' : 'Who is ahead?',
+      (race.battle ? battleApi()!.battleOrder(race) : ordered(race)).map(
+        (k, i) => ({
+          seat: k.seat,
+          place: race.battle ? String(i + 1) : places[rank(race, k) - 1],
+          name: names[k.seat],
+          who: rivals.has(k.seat)
+            ? 'Computer'
+            : symbols[k.seat] + ' Player ' + (k.seat + 1),
+          color: colors[k.seat],
+          face: portrait(k.seat),
+          extra: race.battle
             ? balloonRow(
                 race.battle.drivers[k.seat].balloons,
                 balloonColors(race)[k.seat],
               ) || 'Out'
-            : places[rank(race, k) - 1]) +
-          ' · ' +
-          (rivals.has(k.seat) ? 'CPU ' : 'P' + (k.seat + 1) + ' ') +
-          names[k.seat] +
-          '</b>',
-      )
-      .join('')
+            : undefined,
+        }),
+      ),
+    )
   // The grid has already rendered. Keep both GO transition frames free
   // for the phone handshake until a simulation tick can move the karts.
   if (

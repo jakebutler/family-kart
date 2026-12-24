@@ -14,7 +14,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 /** Little things printed on the paper. */
-const PRINT = (() => {
+export const PRINT = (() => {
   const star = (x: number, y: number, r: number, c: string) =>
     `<path fill="${c}" d="M${Array.from({ length: 10 }, (_, i) => {
       const a = (i * Math.PI) / 5 - Math.PI / 2

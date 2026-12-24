@@ -22,7 +22,7 @@ const GRID = 2.3
 /** Metres that the lens flies in one stretch. */
 const REACH = 46
 /** How far up or down it looks in a flight, for each metre ahead. */
-const STEEP = 1.1
+const STEEP = 0.2
 
 const WORDS: Record<GpRide['kind'], string> = {
   mag: 'Drive on the ceiling!',
@@ -74,8 +74,11 @@ export function reel(track: GpTrack, most = 3): Take[] {
     const word = LOOKS[('look' in r && r.look) || ''] ?? WORDS[r.kind]
     if (r.kind === 'cannon')
       add(r.s0, r.s1, word, {
-        s0: r.s0 - 8,
-        s1: r.s0 + Math.min(72, (r.s1 - r.s0) * 0.45),
+        // A rocket is worth a look before it goes. High up there is only sky.
+        s0: r.s0 - (r.look === 'rocket' ? 44 : 8),
+        s1:
+          r.s0 +
+          (r.look === 'rocket' ? 30 : Math.min(72, (r.s1 - r.s0) * 0.45)),
         up: 3.4,
         side: 2.4,
         air: r,

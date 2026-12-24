@@ -26,10 +26,15 @@ const quality = option('quality', 'low')
 const scale = option('scale', '1')
 const more = option('query', '')
 const many = Number(option('phones', '4'))
+const team = ['none', 'one', 'two', 'three', 'four'][many]
 const port = Number(option('port', String(3300 + (process.pid % 600))))
 const dist = option('dist', 'dist')
 const place = option('course', 'falls')
 const flat = option('flat', '') === '1'
+const courses = option(
+  'courses',
+  'lindsay,francisco,longbeach,segundo,rosemary',
+).split(',')
 const walks = args.length
   ? args
   : [
@@ -206,6 +211,32 @@ async function home(page, name) {
   await page.evaluate(() => window.familyKart.drive(false))
 }
 
+/** The computer drives, and `hit` takes the last balloon of somebody. */
+async function armed(page) {
+  await page.evaluate(() => {
+    familyKart.drive(true)
+    window.hit = async (seat, by) => {
+      const { gp, battle } = familyKart.race()
+      const kart = (s) => gp.karts.find((k) => k.seat === s)
+      const [a, b] = [kart(by), kart(seat)]
+      for (let i = 0; i < 400 && battle.drivers[seat].balloons; i++) {
+        if (gp.flow !== 'race') return
+        const w = (i % 8) * 0.8
+        Object.assign(a, {
+          x: b.x + Math.cos(w) * 1.5,
+          y: b.y,
+          z: b.z + Math.sin(w) * 1.5,
+          starTicks: 40,
+        })
+        battle.drivers[by].room = battle.drivers[seat].room
+        battle.drivers[seat].balloons = 1
+        b.invulnTicks = b.bubbleTicks = b.starTicks = 0
+        await new Promise(requestAnimationFrame)
+      }
+    }
+  })
+}
+
 /** The best moment once more, in slow motion. */
 async function recap(page, name) {
   const on = page.locator('body.recap')
@@ -296,6 +327,45 @@ const walk = {
     await shot(page, 'lobby-1-empty')
     await page.close()
   },
+  /** A battle with phones: an item in hand, and out before the others. */
+  async friends() {
+    const page = await tv('mode=battle&arena=park')
+    const code = await page.locator('#code').innerText()
+    const pads = []
+    for (let i = 0; i < many; i++) {
+      const p = await pad(code, i % 2 ? 390 : 844, i % 2 ? 844 : 390, i * 10)
+      pads.push(p)
+      await p.locator('#ready').waitFor({ state: 'visible' })
+      await wait(1500)
+    }
+    for (const p of pads)
+      if ((await p.locator('#ready').getAttribute('aria-pressed')) !== 'true')
+        await p.locator('#ready').tap({ force: true })
+    await phase(page, 'race')
+    await finish(page, 6)
+    await page.evaluate(() => {
+      const { karts } = familyKart.race().gp
+      for (const k of karts)
+        Object.assign(k, { item: 'mushroom', rouletteTicks: 0 })
+    })
+    await wait(900)
+    await shot(pads[0], team + '-phone-item')
+    await shot(pads[1], team + '-phone-item-tall')
+    await shot(page, team + '-battle')
+    await armed(page)
+    await page.evaluate(() => hit(0, 1))
+    await wait(6000)
+    await shot(pads[0], team + '-phone-out')
+    await shot(page, team + '-battle-following')
+    for (const i of [2, 3]) await page.evaluate((i) => hit(i, 1), i)
+    await phase(page, 'results')
+    await party(page)
+    await shot(page, team + '-battle-results')
+    await fits(page, team + '-battle-results')
+    await shot(pads[0], team + '-phone-battle-results')
+    for (const p of pads) await p.close()
+    await page.close()
+  },
   async join() {
     const page = await tv()
     const code = await page.locator('#code').innerText()
@@ -332,24 +402,24 @@ const walk = {
     await shot(page, 'join-all-ready')
     await phase(page, 'countdown')
     await wait(400)
-    await shot(page, 'four-countdown')
+    await shot(page, `${team}-countdown`)
     await phase(page, 'race')
-    await shot(page, 'four-go')
+    await shot(page, `${team}-go`)
     await finish(page, 14)
     await wait(1500)
-    await shot(page, 'four-race')
-    await shot(pads[0], 'four-phone-race')
-    await shot(pads[2], 'four-phone-race-tall')
+    await shot(page, `${team}-race`)
+    await shot(pads[0], `${team}-phone-race`)
+    if (pads[2]) await shot(pads[2], `${team}-phone-race-tall`)
     await finish(page, 60)
     await wait(1500)
-    await shot(page, 'four-race-later')
-    await home(page, 'four')
-    await recap(page, 'four')
+    await shot(page, `${team}-race-later`)
+    await home(page, team)
+    await recap(page, team)
     await party(page)
-    await shot(page, 'four-results')
-    await fits(page, 'four-results')
-    await shot(pads[0], 'four-phone-results')
-    await shot(pads[2], 'four-phone-results-tall')
+    await shot(page, `${team}-results`)
+    await fits(page, `${team}-results`)
+    await shot(pads[0], `${team}-phone-results`)
+    if (pads[2]) await shot(pads[2], `${team}-phone-results-tall`)
     for (const p of pads) await p.close()
     await page.close()
   },
@@ -445,28 +515,7 @@ const walk = {
     await wait(1200)
     await shot(page, 'battle-10')
     // The computer drives, and one after the other loses the last balloon.
-    await page.evaluate(() => {
-      familyKart.drive(true)
-      window.hit = async (seat, by) => {
-        const { gp, battle } = familyKart.race()
-        const kart = (s) => gp.karts.find((k) => k.seat === s)
-        const [a, b] = [kart(by), kart(seat)]
-        for (let i = 0; i < 400 && battle.drivers[seat].balloons; i++) {
-          if (gp.flow !== 'race') return
-          const w = (i % 8) * 0.8
-          Object.assign(a, {
-            x: b.x + Math.cos(w) * 1.5,
-            y: b.y,
-            z: b.z + Math.sin(w) * 1.5,
-            starTicks: 40,
-          })
-          battle.drivers[by].room = battle.drivers[seat].room
-          battle.drivers[seat].balloons = 1
-          b.invulnTicks = b.bubbleTicks = b.starTicks = 0
-          await new Promise(requestAnimationFrame)
-        }
-      }
-    })
+    await armed(page)
     await page.evaluate(() => hit(0, 1))
     // It is gone again before a slow computer has taken a picture.
     await page.evaluate(() =>
@@ -492,8 +541,7 @@ const walk = {
   },
   /** The look round every other course, and the 3 right after it. */
   async flights() {
-    const others = ['lindsay', 'francisco', 'longbeach', 'segundo', 'rosemary']
-    for (const key of others) {
+    for (const key of courses) {
       const page = await tv('mode=solo&course=' + key)
       await page.click('#start')
       await flight(page, key, [0.95, 2.85, 4.75], true)

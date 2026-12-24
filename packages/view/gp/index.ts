@@ -65,6 +65,7 @@ import {
 import { notePipes } from './pipes'
 import { courseStage, roams } from './course-stage'
 import { Director, SHOTS, type Star } from './director'
+import { rollOut } from './rollout'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
@@ -392,7 +393,8 @@ export class GpWorld {
   }
 
   /** `panes` is how many cameras will be served, if that is known. */
-  update(race: Race, frameMs: number, panes = 0) {
+  update(played: Race, frameMs: number, panes = 0) {
+    const race = rollOut(played, this.track)
     const gp = race.gp
     if (!gp) return
     this.seat(race.looks ?? crew)
