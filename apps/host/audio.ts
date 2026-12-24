@@ -1,12 +1,21 @@
 import type { GpKart } from '../../packages/gp/types'
-import type { Race } from '../../packages/sim'
+import { rank, type Race } from '../../packages/sim'
 import { battleApi, gpApi, gpArena, gpKey } from './gp-host'
 import type { Phase } from '../../packages/contracts'
-import { music, notesBetween, notesFor, notesOn, stopMusic } from './music'
+import {
+  music,
+  notesBetween,
+  notesFor,
+  notesOn,
+  notesToOpen,
+  type Scene,
+  stopMusic,
+} from './music'
 import { contactNoise } from './sound/contacts'
 import { Drive, placeIds, raceIds } from './sound/drive'
 import {
   type Cue as Where,
+  recordEarly,
   setAudible,
   type SoundName,
   soundIds,
@@ -44,10 +53,30 @@ export function cue(ctx: AudioContext, name: Cue, seat = -1, more?: Where) {
   )
 }
 
-/** Starts to record as soon as somebody has touched the page. */
+/** What the results begin with: a triumph, or a kind word. */
+export function fanfare(race: Race): SoundName {
+  const first = (k: Race['karts'][number]) =>
+    race.battle ? race.battle.winners.includes(k.seat) : rank(race, k) === 1
+  const won = race.karts.some(
+    (k) => !k.retired && !race.cpu?.includes(k.seat) && first(k),
+  )
+  return won ? 'win' : 'bravo'
+}
+
+/**
+ * Starts to record before anybody has touched the page. Browsers allow no sound
+ * until then, but the first touch should be answered at once.
+ */
+export function openStudio() {
+  recordEarly([
+    ...soundIds(['hello', ...everywhere.slice(0, 6)]),
+    ...notesToOpen(),
+    ...soundIds(everywhere.slice(6, 24)),
+  ])
+}
+/** Records what every race needs, once somebody has touched the page. */
 export function warmAudio(ctx: AudioContext) {
   const stage = stageOf(ctx)
-  stage.bank.want(soundIds(everywhere.slice(0, 12)))
   stage.bank.want(soundIds(everywhere))
   window.addEventListener('blur', () => hush(ctx))
   document.addEventListener('visibilitychange', () => {
@@ -75,19 +104,21 @@ export function hear(
   const racing = phase === 'race' || phase === 'countdown'
   if (live) {
     if (racing && !view) rehearse(ctx, race)
-    else if (!racing) foresee(ctx)
+    else foresee(ctx)
   }
-  const won = race.battle
-  const scene =
-    view === 'podium' || (phase === 'results' && won)
-      ? 'podium'
-      : view || phase === 'results'
-        ? 'cup'
-        : phase === 'lobby'
-          ? 'menu'
-          : undefined
-  // After a race there is a fanfare already.
-  const wait = phase === 'results' && view !== 'podium' ? 3.6 : 0
+  scene = sceneOf(phase, view, !!race.battle)
+  // After a race there is a fanfare already, and before the first song a word
+  // of welcome.
+  let wait = phase === 'results' && view !== 'podium' ? 3.6 : 0
+  if (live && !greeted) {
+    greeted = true
+    if (!racing && scene && /title|menu|choose/.test(scene)) {
+      stageOf(ctx).play('hello')
+      wait = 1.1
+    }
+  }
+  // Paper over the screen: something is about to be unwrapped.
+  if (live && view === 'wrap') stageOf(ctx).mixer.duck(0.4, 0.2)
   music(
     ctx,
     race,
@@ -96,6 +127,25 @@ export function hear(
     wait,
   )
   engineSound(ctx, race, live && racing && !view)
+}
+
+let greeted = false
+let scene: Scene | undefined
+/** The song of each screen that the show can put up. */
+const screens: Record<string, Scene> = {
+  title: 'title',
+  lobby: 'menu',
+  choose: 'choose',
+  intro: 'intro',
+  table: 'cup',
+  next: 'cup',
+  podium: 'podium',
+  ceremony: 'podium',
+}
+function sceneOf(phase: Phase, view = '', battle = false) {
+  if (view) return screens[view] ?? scene
+  if (phase === 'results') return battle ? 'podium' : 'cup'
+  return phase === 'lobby' ? 'menu' : undefined
 }
 
 let rehearsed: Race | undefined

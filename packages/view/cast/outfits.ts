@@ -401,7 +401,7 @@ export const WARDROBE: Wear[][] = [
       dress(f) {
         space(f)
         belt(f, '#8f9db2', '#ff5a3c')
-        collar(f, '#b9c5d6', 0.055, 1.2)
+        collar(f, '#b9c5d6', 0.05, 0.98)
         lifePack(f)
       },
     },

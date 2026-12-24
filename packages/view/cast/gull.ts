@@ -1,6 +1,6 @@
 import { blend, brows, dig, egg, orbs, pill, Swing, twin } from './anatomy'
 import { type Animal, jawOf } from './beaks'
-import { pelt, tailOf } from './breed'
+import { pelt, scruff, tailOf } from './breed'
 import { chain, type Clay, mix, mold, rise, split, type Triple } from './clay'
 import { figure } from './figure'
 import { MAT } from './mats'
@@ -94,6 +94,35 @@ export const gull: Animal = (seat, wear) => {
       0.8,
       { fine: 1.45, front: 1.1 },
     )
+    // Rows of small feathers lie over each other down to the scarf.
+    const row = (
+      egg: Parameters<typeof scruff>[1],
+      up: number,
+      n: number,
+      long = 0.2,
+    ) =>
+      scruff(
+        c,
+        egg,
+        [
+          {
+            up,
+            n,
+            spread: 2.8,
+            long,
+            wide: 0.088,
+            tone: (_x: number, y: number) => {
+              const top = egg[0] + egg[3] * wave(up)
+              return mix(WHITE, '#b4c5d8', rise(-0.03, -0.18, y - top))
+            },
+          },
+        ],
+        0.012,
+      )
+    row([0.2, 0, 0.375, 0.36, 0.36], -0.5, 8)
+    row([0.28, 0, 0.385, 0.42, 0.37], -0.22, 9)
+    row([0.43, 0.02, 0.41, 0.39, 0.41], -0.22, 8)
+    row([0.43, 0.02, 0.41, 0.39, 0.41], 0.12, 9)
     beakOf(c)
   })
   jawOf(f, [0, 0.29, -0.28], (c) => {

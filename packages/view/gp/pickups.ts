@@ -21,8 +21,11 @@ import {
   hoopShape,
   itemShape,
   parcelShapes,
+  scrapShapes,
+  shardShape,
 } from './items'
 import { look } from './light'
+import { Scraps } from './scraps'
 import { CASTS } from './shadow'
 import { nearestSample } from './sight'
 
@@ -68,6 +71,16 @@ export function buildPickups(
           coatMaterial(coatUniforms(), { crystal: true }),
         ),
       ]
+  // A present leaves paper and ribbon behind, and a box its splinters.
+  const many = phone ? 4 : 9
+  const scraps = new Scraps(
+    holiday
+      ? scrapShapes(fine).map(([paper, curl]) => [
+          { pair: paper, mat: coat, many, drag: 1.5 },
+          { pair: curl, mat: coat, many: many - 3, drag: 0.9 },
+        ])
+      : [[{ pair: shardShape(fine), mat: soap, many: many * 2, drag: 0.4 }]],
+  )
   // Presents stay the right way up, so that their bows show.
   const tip = holiday ? 0.14 : 0.42
   const coins = new Flock(
@@ -87,7 +100,7 @@ export function buildPickups(
   const flocks = [...boxes, coins, rings, ...Object.values(loose)]
   const root = new T.Group()
   root.matrixAutoUpdate = false
-  for (const f of flocks) root.add(...f.meshes)
+  for (const f of [...flocks, ...scraps.flocks]) root.add(...f.meshes)
   if (fine)
     for (const f of [...boxes, coins, ...Object.values(loose)])
       for (const m of f.meshes) m.layers.enable(CASTS)
@@ -130,6 +143,9 @@ export function buildPickups(
     }
   })
 
+  /** Which boxes were there a moment ago. */
+  const there = spots.map(() => false)
+
   return {
     root,
     update(
@@ -144,7 +160,14 @@ export function buildPickups(
       const lanes = state.length >= spots.length ? 1 : 4
       spots.forEach((b, i) => {
         const cool = state[Math.floor(i / lanes)]?.cool ?? 0
-        if (cool > 12) return
+        const taken = cool > 12
+        if (taken && there[i]) {
+          const near = (k: GpKart) => Math.hypot(k.x - b.x, k.z - b.z)
+          const by = karts.reduce((a, k) => (near(k) < near(a) ? k : a))
+          if (near(by) < 9) scraps.burst(i, b.x, b.y, b.z, by.vx, by.vz)
+        }
+        there[i] = !taken
+        if (taken) return
         // Pops back with a small overshoot.
         const u = 1 - cool / 12
         const size = cool > 0 ? u * (1.6 - 0.6 * u) : 1
@@ -159,6 +182,7 @@ export function buildPickups(
           size,
         )
       })
+      scraps.update(t)
       money.forEach((c, i) => {
         if ((purse[i]?.cool ?? 0) > 0) return
         lean('roll' in c ? c : null)
@@ -239,6 +263,7 @@ export function buildPickups(
     view(cam: T.PerspectiveCamera, fogFar: number) {
       const far = Math.min(fogFar, phone ? 95 : 150)
       for (const f of boxes) f.view(cam, far, 3.2)
+      for (const f of scraps.flocks) f.view(cam, 60, 1.2)
       coins.view(cam, phone ? 62 : 95, 2)
       rings.view(cam, fogFar, 4)
       for (const f of Object.values(loose)) f.view(cam, far, 2.2)
