@@ -135,8 +135,9 @@ function onRoad(k: GpKart) {
 const reachOf: GpHazardContact = { hit: false, nx: 0, nz: 1, overlap: 0 }
 
 /**
- * A flipper throws a kart on down the road and over to the other side. While it
- * rests or draws back it is a smooth rail that leads past its tip.
+ * A flipper throws a kart on down the road and over to the other side, also one
+ * that runs into it while it draws back. While it rests it lies along the road
+ * and leads karts past its tip.
  */
 export function flip(
   track: GpTrack,
@@ -148,20 +149,23 @@ export function flip(
   if (!onLap(track.hazards[p.id], gp.leaderLap || 1)) return
   if (!sameStretch(track, k, p)) return
   if (k.y > p.y + p.height || k.y < p.y - 2) return
-  const live = p.active
+  const active = p.active
+  const live = active || p.warn > 0.35
   p.active = true
   const c = hazardContact(p, k.x, k.z, kartRadius(k, gp.tune), reachOf)
-  p.active = live
+  p.active = active
   if (!c.hit) return
   const road = onRoad(k)
+  const over = (track.hazards[p.id].side ?? -1) < 0 ? 1 : -1
   if (!live) {
-    k.x += c.nx * (c.overlap + 0.02)
-    k.z += c.nz * (c.overlap + 0.02)
-    glance(k, c.nx, c.nz)
+    const { sample } = hitOf(k.seat)
+    const by = Math.min(0.34, c.overlap + 0.02) * over
+    k.x -= sample.nx * by
+    k.z -= sample.nz * by
+    road.go(road.vf * 0.998, over * Math.max(4, road.vr * over))
     return
   }
   if (k.mode === 'air' && k.vy > 0) return
-  const over = (track.hazards[p.id].side ?? -1) < 0 ? 1 : -1
   const hard = p.power
   road.go(Math.max(road.vf, hard), road.vr * 0.25 + over * hard * 0.2)
   k.vy = Math.max(k.vy, 0) + 5.6

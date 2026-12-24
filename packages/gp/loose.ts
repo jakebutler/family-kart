@@ -322,7 +322,7 @@ function goalLine(
     const state = gp.goals[i]
     if (g.keeper && state.dive >= 0) {
       const ds = (hit.s - keeperS(g)) * dir
-      const reach = r + KEEPER_R
+      const reach = r * 0.7 + KEEPER_R * 0.75
       const dl = hit.lateral - state.lat
       frame(sm, b.vx, b.vz)
       if (
@@ -401,15 +401,34 @@ function shoot(
   b.z += nz * (reach - flat + 0.02)
   const closing = (k.vx - b.vx) * nx + (k.vz - b.vz) * nz
   if (closing <= 0) return
+  // It goes where the kart goes as much as where the kart touched it.
+  const fast = speedXZ(k)
+  if (fast > 2) {
+    nx = nx * 0.55 + (k.vx / fast) * 0.45
+    nz = nz * 0.55 + (k.vz / fast) * 0.45
+    const n = Math.hypot(nx, nz) || 1
+    nx /= n
+    nz /= n
+  }
   const goal = aim(track, gp, b, id)
   if (goal) {
-    // A shot that is nearly right bends towards the goal.
-    const gx = spot.x - b.x
-    const gz = spot.z - b.z
+    // A shot that is nearly right bends towards the nearest part of the goal.
+    const tx = Math.cos(spot.yaw)
+    const tz = Math.sin(spot.yaw)
+    let gx = spot.x - b.x
+    let gz = spot.z - b.z
+    const deep = gx * tz - gz * tx || 1
+    const go = nx * tz - nz * tx || 1
+    const across = (nx * deep) / go - gx
+    const wild = (nz * deep) / go - gz
+    const room = Math.max(0, goal.wide / 2 - r - 0.4)
+    const by = Math.max(-room, Math.min(room, across * tx + wild * tz))
+    gx += tx * by
+    gz += tz * by
     const far = Math.hypot(gx, gz) || 1
     const fair = (nx * gx + nz * gz) / far
-    if (fair > 0.55) {
-      const help = gp.assists?.[k.seat] ? 0.75 : 0.45
+    if (fair > 0.3) {
+      const help = gp.assists?.[k.seat] ? 0.85 : 0.68
       nx += (gx / far - nx) * help
       nz += (gz / far - nz) * help
       const n = Math.hypot(nx, nz) || 1
@@ -504,7 +523,7 @@ function stepKeepers(track: GpTrack, gp: GpState, tick: number) {
     }
     const dir = dirOf(g)
     const line = keeperS(g)
-    let near = 32
+    let near = 22
     // Nothing to do: to and fro, watching.
     let want = g.lateral + Math.sin(tick / 55 + i) * g.wide * 0.22
     for (let n = 0; n < gp.balls!.length; n++) {
@@ -521,7 +540,7 @@ function stepKeepers(track: GpTrack, gp: GpState, tick: number) {
     }
     const edge = Math.max(0, g.wide / 2 - KEEPER_R)
     want = Math.max(g.lateral - edge, Math.min(g.lateral + edge, want))
-    const pace = (g.pace ?? 4.2) * (gp.klass === 'picnic' ? 0.7 : 1)
+    const pace = (g.pace ?? 2.3) * (gp.klass === 'picnic' ? 0.7 : 1)
     const step = Math.max(-pace, Math.min(pace, (want - state.lat) * 5)) * DT
     state.lat += step
     state.dive = near < 9 && Math.abs(want - state.lat) > 0.5 ? 1 : 0
