@@ -38,10 +38,10 @@ try {
       isMobile: true,
     })
     const page = await context.newPage()
-    page.setDefaultTimeout(30000)
+    page.setDefaultTimeout(30000 * Number(process.env.E2E_PATIENCE ?? 1))
     page.on('pageerror', (e) => errors.push(e.message))
     await spoil?.(page)
-    await page.goto(base + '/pad/?room=' + code + more)
+    await page.goto(base + '/pad/?' + (more || 'room=' + code))
     return page
   }
   /** Ten names and ten faces, and a big one on the stand. */
@@ -52,11 +52,13 @@ try {
   }
 
   // The TV builds a course and hears nothing for a long while.
+  const patient = await phone(undefined, 'waits')
   const nap = tv.evaluate(() => {
     const until = performance.now() + 20000
     while (performance.now() < until);
   })
-  const patient = await phone()
+  await patient.fill('#room', code)
+  await patient.press('#room', 'Enter')
   await patient.locator('#join', { hasText: 'Waiting for the TV' }).waitFor()
   await nap
   await complete(patient)
@@ -85,7 +87,7 @@ try {
   // The code for the photos never comes.
   const slow = await phone(
     (page) => page.route(/\/assets\/studio-.*\.js/, () => {}),
-    '&quality=low',
+    'quality=low&room=' + code,
   )
   await complete(slow)
   await slow.tap('[data-driver="7"]')
@@ -98,13 +100,18 @@ try {
 
   // And on a good day, the kart turns on its stand.
   // Here the processor draws it. A phone like that would not get any.
-  const good = await phone(undefined, '&quality=low')
+  const good = await phone(undefined, 'quality=low&room=' + code)
   await complete(good)
   await good.locator('.stand-flat').waitFor({ state: 'hidden' })
   await good.locator('.picker-faces svg.portrait image').first().waitFor()
   await good.screenshot({ path: out + '/with-3d.png' })
   assert.deepEqual(errors, [])
   console.log('The photos and the turning kart follow')
+} catch (e) {
+  const pages = browser.contexts().flatMap((c) => c.pages())
+  for (const [i, page] of pages.entries())
+    await page.screenshot({ path: `${out}/failed-${i}.png` }).catch(() => {})
+  throw e
 } finally {
   await browser.close()
   server.kill()
