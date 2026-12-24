@@ -533,7 +533,7 @@ void main() {
   // By night an eye makes out what lies at its feet, also where no lamp stands.
   // What is bright stays as it is, and the distance keeps its blacks.
   float feet = uNight > 0.01 ? uNight * (1.0 - smoothstep(9.0, 46.0, deepAt(at))) : 0.0;
-  c *= 1.0 + 1.5 * feet * (1.0 - smoothstep(0.0, 0.2, grey)) * (1.0 - 0.6 * smoothstep(0.06, 0.24, light));
+  c *= 1.0 + 1.4 * feet * (1.0 - smoothstep(0.0, 0.2, grey)) * (1.0 - 0.85 * smoothstep(0.03, 0.14, light));
   c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSaturation), 0.0);
   // Half by the brightest channel, which keeps hues; half by each, which lets
   // fire and lamps burn out to white.

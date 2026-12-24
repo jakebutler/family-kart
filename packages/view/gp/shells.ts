@@ -106,6 +106,9 @@ void main() {
   else if (kind > 6.5) vTone.a *= mix(1.0, smoothstep(1.8, 5.0, off), vOther);
   // From within a bubble there is nothing to see of it.
   if (kind < 0.5) vTone.a *= smoothstep(1.1, 1.9, distance(cameraPosition, spot.xyz) / max(size.x, size.z));
+  // Nor may a ring round somebody else, or round nobody, lie before the lens.
+  if (kind > 0.5 && kind < 1.5 || kind > 3.5 && kind < 5.5)
+    vTone.a *= max(1.0 - max(vOther, 1.0 - step(0.5, who)), smoothstep(1.3, 2.4, distance(cameraPosition.xz, spot.xz) / max(size.x, size.z)));
   vTone.a *= left;
   vNormal_ = normalize(n);
   vEdge = 1.0 - abs(dot(vNormal_, normalize(vRay)));
