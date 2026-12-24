@@ -184,7 +184,7 @@ function roll(
   const z0 = b.z
   project(track, x0, b.y, z0, b.i, 0, hit)
   const before = hit.s
-  const g = gp.tune.gravity * gravityAt(track, hit.s)
+  const g = gp.tune.gravity * gravityAt(track, hit.s, tick, gp.leaderLap)
   let ground = groundHeight(track, hit, b.y - r) + r
   const rests = b.y <= ground + 0.05 && b.vy <= 0.5
   if (rests) {
@@ -365,7 +365,7 @@ function goalLine(
     pushEvent(gp, tick, 'goal', by, i, id)
     for (const k of gp.karts) {
       if (k.seat !== by) continue
-      k.coins = Math.min(10, k.coins + 3)
+      k.coins = Math.min(10, k.coins + (g.coins ?? 3))
       applyBoost(k, Math.round((g.boost ?? 1.6) * HZ), 1.3, BOOST_STUNT)
     }
     return

@@ -114,6 +114,11 @@ export type Frame = {
    * then down to 0 in a third of a second. For lamps and springs.
    */
   struck?(id: number): number
+  /**
+   * Seconds since somebody last got on a ride, by its place in the course's
+   * list. For a batter who swings, or a packer. Infinity if nobody did.
+   */
+  boarded?(ride: number): number
 }
 
 /** Shapes of things that karts push, smash or shoot at, in place of plain ones. */

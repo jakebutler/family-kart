@@ -1,6 +1,9 @@
 import type * as T from 'three'
+import { STROKE_TURN } from '../../gp/mobs'
+import type { GpHazardPose } from '../../gp/types'
 import { part, type Role } from './cast'
 import { joint } from './rig'
+import type { Frame } from './theme'
 
 /**
  * Plain flippers and bumpers. They light up when somebody runs into them. A
@@ -13,6 +16,38 @@ const RED: PinballColors = {
   body: '#e5382f',
   trim: '#fff3dc',
   light: '#ffd24a',
+}
+
+/**
+ * How far a flipper that waits for somebody has swung, 0 to 1, by the time
+ * since it was touched. One that beats by the clock turns by itself.
+ */
+const stroke = (hit: number) => {
+  const u = 1 - hit
+  return hit <= 0 ? 0 : Math.min(1, u / 0.16) * Math.min(1, hit / 0.45)
+}
+
+/**
+ * Swings a flipper of your own for whoever touches it. Call it in `play`, with
+ * the length that its hazard has.
+ */
+export function swingFlipper(
+  o: T.Object3D,
+  p: GpHazardPose,
+  f: Frame,
+  len: number,
+) {
+  const hit = f.struck?.(p.id) ?? 0
+  // It kicks up a little on every hit.
+  o.position.y = p.y + hit * 0.14
+  if (!p.waits) return
+  const by = -(p.side ?? -1) * STROKE_TURN * stroke(hit)
+  if (!by) return
+  const half = len / 2
+  const yaw = p.yaw - by
+  o.position.x += (Math.sin(yaw) - Math.sin(p.yaw)) * half
+  o.position.z -= (Math.cos(yaw) - Math.cos(p.yaw)) * half
+  o.rotateY(by)
 }
 
 /** Lies along the way that its hazard turns: from the pin at -z to the tip. */
@@ -51,10 +86,7 @@ export function flipperRole(
         b.lump(trim, 0, 0.72, 0.45 - pin, 0.42, 0.42, 0.42, 3, 1)
       })
     },
-    play(o, p, f) {
-      // It kicks up a little on every hit.
-      o.position.y = p.y + (f.struck?.(p.id) ?? 0) * 0.14
-    },
+    play: (o, p, f) => swingFlipper(o, p, f, len),
   }
 }
 

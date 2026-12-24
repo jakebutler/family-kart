@@ -109,10 +109,24 @@ export type GpCannon = {
   up: number
   /** Seconds that a kart waits in it before it goes off. */
   hold?: number
-  /** `hit` leaves fast and slows down, `rocket` starts slowly. */
-  pace?: 'hit' | 'rocket'
+  /**
+   * How the flight climbs from one end to the other, before the arc is added:
+   * along a straight `line`, level at both ends (`ease`), as high as the
+   * `road` below, or through points of its own, as shares of the way and of the
+   * height. `line` as it comes.
+   */
+  climb?: 'line' | 'ease' | 'road' | readonly (readonly [number, number])[]
+  /**
+   * `hit` leaves fast and slows down, `rocket` starts slowly, `fall` gathers
+   * speed and brakes hard over the last quarter.
+   */
+  pace?: 'hit' | 'rocket' | 'fall'
   /** Tumbles over and over, flies nose first, or sits as on a road. */
   style?: 'tumble' | 'nose' | 'sit'
+  /** Degrees that the nose stands up: 25 shows the belly to the wind. */
+  tilt?: number
+  /** Metres that the flight shakes a kart. 0.05 is a rattle. */
+  shake?: number
   /** Metres either side of the middle that karts may choose. The road's width. */
   spread?: number
   /** Rings to fly through: share of the way, metres to the right, radius. */

@@ -341,11 +341,19 @@ blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
 - The flight follows the road's plan and the straight line between the heights
   of both ends, plus an arc of `up` metres. So it may climb 300 m: lay the pins
   up there. It may bend, gently.
-- `pace: 'hit'` starts at full speed (a bat), `'rocket'` starts slowly.
+- `climb` shapes a flight between two heights: `'ease'` leaves and arrives level,
+  `'road'` stays as far above the pins as `up` says, and `[[0.3, 0.6], [0.7, 0.95]]`
+  goes through points (share of the way, share of the height). On the way down
+  use one of them, or it ends in a dive.
+- `pace: 'hit'` starts at full speed (a bat), `'rocket'` starts slowly, `'fall'`
+  gathers speed and brakes over the last quarter. `tilt: 25` holds the nose up,
+  belly to the wind, and `shake: 0.05` rattles the kart.
   `style`: `tumble` head over heels, `nose` first, or `sit`.
 - 50 to 90 m/s and 2.5 to 4.5 s feel great; the camera opens up by itself.
   `hold` is the wait in the barrel: 0.3 to 0.6 s, for the wind-up of whatever
-  throws you. The event `launch` comes when it goes off.
+  throws you. The event `launch` comes when it goes off. In a role,
+  `f.boarded?.(i)` is the time since somebody last got into ride `i`, in seconds:
+  a batter swings so that he hits at `hold`.
 - The stick picks the landing lane within the road's width (`spread`). Rings are
   `[share of the way, lateral, radius]`; each makes the boost after the landing
   longer and gives a coin. Keep them between 0.2 and 0.9 of the way, and no more
@@ -371,6 +379,9 @@ blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
   gives 2 s and 55 m. Without a ramp any crest lets go of the kart, which is
   fine. Put 100 m between ramps, and nothing on the ground right after them.
   Coins and rings up there want `y`.
+- `flicker: { every: 14, run: 1.2, lap0: 3 }` lets gravity fail now and then, for
+  everybody at once, after a warning. Karts lift off gently. `flickerOf(ride,
+tick, lap)` is 1 while it lasts and counts up before: use it for lamps.
 - Karts fly further than anywhere else, so keep walls on the road, or bends
   above radius 60.
 
@@ -382,9 +393,9 @@ goals: goalsOf([{ s: 1098, lateral: -7, wide: 8, keeper: 'keeper' }]),
 ```
 
 - Real balls: they roll, hop, bounce off walls, posts and each other. A kart
-  shoots one by driving into it. A shot bends towards the goal that it nearly
-  hits, more so with steering help. Whoever touched it last scores: three coins,
-  1.6 s of boost, event `goal`.
+  shoots one by driving into it. Karts drive through goals and keepers. A shot bends towards the goal that it nearly
+  hits, more so with steering help. Whoever touched it last scores: three coins
+  (`coins`), 1.6 s of boost (`boost`), event `goal`.
 - `s0` and `s1` are its pen, which it never leaves. It comes back after a goal,
   or some seconds after it was forgotten. Nobody can get stuck on one.
 - A ball is 2.2 m across (`r: 1.1`), and looks giant at 1.6. `loft: 0` keeps it on
@@ -413,9 +424,12 @@ They are hazards, so write them with `hazards()`:
   back. `r: 1.3`. Groups of three in a triangle, 12 m from row to row and 7 m
   apart, keep karts bouncing. 5 m between two for a clean line through.
 - A **flipper** turns about its pin at `lat`, `side` -1 at the left edge and 1 at
-  the right, `len` 5.5 m. It strikes every `every` seconds, or when somebody
-  leans on it, and throws karts forward and across at 32 m/s. A resting flipper
-  only shoves them aside. Two of them with 9 m between their tips make a gate
+  the right, `len` 5.5 m. It strikes every `every` seconds and throws karts
+  forward and across at 32 m/s. At rest it only shoves them aside. **Leave out
+  `every`**, and it waits drawn back and strikes whoever touches it, which small
+  children like best. Call `swingFlipper(o, p, f, len)` in `play` if you bring
+  your own shape for that. Computer drivers aim for flippers about two times
+  out of three. Two of them with 9 m between their tips make a gate
   that is worth aiming for. Keep 60 m clear beyond it.
 - Events `flipper` and `bumper` carry the hazard's id. In a role, `f.struck?.(p.id)`
   goes from 1 to 0 after every hit: use it for flashes. `flipperRole(len, colors)`
@@ -427,7 +441,7 @@ They are hazards, so write them with `hazards()`:
 `fittings.small: [{ s0, s1 }]` says where karts are the size of toys. Nothing
 changes in how they drive: the theme builds a bigger world there. At each end
 they get a zap (`shrink`, `grow`), and in between the camera sits lower and looks
-up. Hide the seam behind a door, a pipe or a flash, and build the world 8 to 12
+up. A stretch with `s1 < s0` runs over the start line. Hide the seam behind a door, a pipe or a flash, and build the world 8 to 12
 times as big. `smallAt(track, s)` tells the scenery.
 
 ## Hazards
