@@ -148,17 +148,20 @@ void main() {
     col = mix(col, vec3(1.0), line);
     a = (0.16 + 0.62 * line) * smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.86, 1.0, v)) * vTone.a;
   } else if (vKind < 2.5) {
-    // Water thrown up: a thick round stem that tears into drops at its head.
-    float n = tex(vec2(u * 3.0, v * 0.5 - uTime * 1.2)) * 0.5 + tex(vec2(u * 7.0 + 0.3, v * 1.7 - uTime * 2.1)) * 0.3
-      + tex(vec2(u * 16.0, v * 5.0 - uTime * 3.3)) * 0.2;
-    float mid = 1.0 - vEdge;
-    float body = smoothstep(0.4, 0.6, n + 0.32 * (1.0 - smoothstep(0.05, 0.95, v)) - 0.13 + (mid - 0.5) * 0.24);
-    a = body * smoothstep(0.02, 0.4, mid) * (0.5 + 0.5 * mid) * (1.0 - smoothstep(0.85, 1.0, v)) * vTone.a;
-    col = mix(col * vec3(0.4, 0.62, 0.72), vec3(0.95, 0.98, 1.0), min(1.0, smoothstep(0.42, 0.6, n) * 0.85 + 0.3 * v));
+    // Water thrown up: a thick round stem of threads that tears into drops at
+    // its head. The threads are long and soft, or they would look like paint.
+    float n = tex(vec2(u * 5.0, v * 0.22 - uTime * 0.7)) * 0.42 + tex(vec2(u * 13.0 + 0.3, v * 0.6 - uTime * 1.5)) * 0.33
+      + tex(vec2(u * 24.0, v * 3.2 - uTime * 3.6)) * 0.25;
+    // Only the near side, or the far one would show through in teeth.
+    float mid = max(0.0, -dot(vNormal_, normalize(vRay)));
+    float torn = smoothstep(0.15, 0.95, v);
+    float body = smoothstep(0.1 + 0.32 * torn, 0.75 + 0.05 * torn, n + 0.12 * (1.0 - torn));
+    a = body * smoothstep(0.0, 0.55, mid) * mix(0.95, 0.75, torn) * smoothstep(-0.02, 0.1, v) * (1.0 - smoothstep(0.82, 1.0, v)) * vTone.a;
+    col = mix(col * vec3(0.3, 0.52, 0.64), vec3(0.95, 0.98, 1.0), clamp((n - 0.36) * 2.4 + 0.25 * v, 0.0, 1.0));
+    col *= 0.7 + 0.45 * mid;
 #ifdef FINE
-    vec3 out_ = dot(vNormal_, vRay) > 0.0 ? -vNormal_ : vNormal_;
     float behind = pow(max(0.0, dot(normalize(vRay), uSunDir)), 3.0);
-    col *= ambientAt(out_) * 1.15 + uSunHue * (0.3 + 0.7 * max(0.0, dot(out_, uSunDir)) + 0.6 * behind);
+    col *= ambientAt(vNormal_) + uSunHue * (0.18 + 0.55 * max(0.0, dot(vNormal_, uSunDir)) + 0.5 * behind);
 #endif
   } else if (vKind < 3.5) {
     // Fire torn into tongues: blue at the root, then its own colour, with
