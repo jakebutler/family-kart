@@ -484,7 +484,13 @@ ${CLONE_FADE}
   // Broad stains: blotches, streaks, moss and dust.
   vec4 stain = texture(uSkin, vec3(REST.xz * 0.0434 + REST.y * 0.017, ${skinAt('stain')}));
   stain.ra = smoothstep(vec2(0.28), vec2(0.72), stain.ra);
-  vec3 stark = max(1.0 + (tone.rgb * 2.0 - 1.0) * mix(1.15, 1.9, across), 0.0);
+  // Rain does not run down the walls of a living room.
+  float housed = 0.0;
+  if (!level && uOpenOn > 0.5 && (${IS('plain')} || ${IS('plaster')} || ${IS('stucco')} || ${IS('concrete')} || ${IS('wood')})) {
+    housed = smoothstep(1.2, 3.0, texture2D(uOpen, (vPlace.xz + facing.xz * 1.5 - uOpenBox.xy) * uOpenBox.zw).r - vPlace.y);
+    stain = mix(stain, vec4(0.5, 0.0, 0.0, 0.3), 0.8 * housed);
+  }
+  vec3 stark = max(1.0 + (tone.rgb * 2.0 - 1.0) * mix(1.15, 1.9 - 0.9 * housed, across), 0.0);
   vec3 dyed = mix(tone.rgb / max(1.0 - 0.5 * tone.a, 0.5), c * stark, tone.a);
   c = mix(c, dyed, tint);
   rough = skin.a * sheen.x;
