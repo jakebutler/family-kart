@@ -374,7 +374,8 @@ export function setup(
     const words = battle
       ? brief.battle
       : grand || gpOn(o.key)
-        ? grandBrief[o.mode as keyof typeof grandBrief] + ' ' + gpBrief[o.skill]
+        ? grandBrief[o.mode as keyof typeof grandBrief] +
+          `<b>${gpBrief[o.skill]}</b>`
         : solo
           ? soloGuide(o.skill, phoneCount())
           : brief[o.mode]
