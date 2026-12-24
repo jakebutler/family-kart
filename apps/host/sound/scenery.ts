@@ -139,6 +139,7 @@ export const strays: Record<string, readonly SoundName[]> = {
 const arrivals: [course: string, words: RegExp, name: SoundName][] = [
   ['falls', /trestle/, 'trainHorn'],
   ['francisco', /pagoda/, 'gong'],
+  ['francisco', /leap/, 'drumRoll'],
   ['francisco', /market/, 'drum'],
   ['longbeach', /jojo|yawn/, 'yawn'],
   ['longbeach', /queen|ship/, 'shipHorn'],
@@ -171,6 +172,7 @@ export const local: Record<string, readonly SoundName[]> = {
     'steam',
   ],
   francisco: [
+    'paper',
     'railOn',
     'grind',
     'railHop',

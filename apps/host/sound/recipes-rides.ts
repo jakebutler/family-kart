@@ -463,6 +463,69 @@ export const rides = {
       t.room(0.12, 0.8)
     },
   },
+  // On the edge of the roof everybody holds their breath.
+  drumRoll: {
+    seconds: 2.3,
+    loud: 0,
+    stereo: true,
+    gap: 4,
+    make: (t) => {
+      const beat = (at: number, hz: number, amp: number, pan: number) => {
+        t.tone({
+          at,
+          len: 0.4,
+          hz: (s) => hz * (1 + 0.6 * exp(-s * 26)),
+          amp,
+          decay: 0.09,
+          pan,
+        })
+        t.noise({ at, len: 0.05, hz: 340, amp: 0.4 * amp, decay: 0.02, pan })
+        t.noise({ at, len: 0.015, hz: 2300, amp: 0.4 * amp, decay: 0.004, pan })
+      }
+      let n = 0
+      for (let at = 0.01; at < 1.02; at += 0.105 - 0.055 * at) {
+        beat(at, 84, 0.22 + 0.5 * at, n % 2 ? 0.45 : -0.45)
+        n++
+      }
+      beat(1.08, 58, 1.25, 0)
+      beat(1.085, 87, 0.7, 0.2)
+      t.drive(1.3).room(0.25, 1.4, 0.55)
+    },
+  },
+  // Straight through a paper door.
+  paper: {
+    seconds: 0.9,
+    loud: -1,
+    stereo: true,
+    takes: 3,
+    gap: 0.1,
+    make: (t, i) => {
+      const { roll } = t
+      thump(t, { hz: 120 + 10 * i, amp: 0.45, fall: 0.03 })
+      // Paper tears in many small steps, and each is a little higher.
+      for (let n = 0; n < 46; n++) {
+        const u = n / 46
+        t.noise({
+          at: 0.36 * u ** 1.25 + 0.004 * roll(),
+          len: 0.03,
+          hz: 1700 + 3400 * u + 900 * roll.side(),
+          q: 1.1,
+          amp: (0.5 + 0.7 * roll()) * (1 - 0.55 * u),
+          decay: 0.007,
+          pan: roll.side() * 0.8,
+        })
+      }
+      t.noise({ len: 0.4, hz: [1200, 3800], q: 0.8, amp: 0.45, decay: 0.12 })
+      debris(t, {
+        at: 0.03,
+        len: 0.6,
+        n: 12,
+        hz: [700, 2400],
+        amp: 0.5,
+        kind: 'wood',
+      })
+    },
+  },
   // Squeezed out in a fountain of juice, with a cork.
   juicer: {
     seconds: 2,

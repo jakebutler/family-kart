@@ -415,9 +415,12 @@ export class Drive {
     }
     const air = airOf(track?.key ?? this.race.battle?.arena ?? '', section)
     const swim = mode === 'swim'
+    // From a roof onto cables.
+    const leaps = mode === 'air' && ride === 'rail'
     let place: Place = air.place
     if (swim) place = 'under'
     else if (ride === 'ball') place = 'ball'
+    else if (leaps) place = 'sky'
     else if (/pipe|drain/.test(look)) place = 'pipe'
     else if (/barrel|wave/.test(look)) place = 'wave'
     stage.move(place, seat)
@@ -429,7 +432,7 @@ export class Drive {
 
     if (swim) hold('under', 0.9)
     else {
-      const flying = mode === 'glide' || ride === 'cannon'
+      const flying = mode === 'glide' || ride === 'cannon' || leaps
       hold(
         'wind',
         flying ? 0.55 + 0.5 * pace : 0.42 * max(0, pace - 0.35) ** 1.4,
@@ -520,7 +523,7 @@ export class Drive {
     this.slow = 0.12
     const poses = this.from.poses()
     for (const h of track.hazards) {
-      const name = startOf(h.look ?? h.kind)
+      const name = startOf(h.look ?? h.kind, track.key)
       if (!name) continue
       const close = race.gp!.karts.some((k) => {
         if (!stage.ears.some((e) => e.seat === k.seat)) return false
@@ -564,12 +567,12 @@ export function placeIds(key: string, track?: Course | null): Id[] {
   const { sounds, places } = airsOf(key, track?.sections ?? [])
   const own = [...(local[key] ?? []), ...(strays[key] ?? [])]
   const alive = (track?.hazards ?? [])
-    .map((h) => startOf(h.look ?? h.kind))
+    .map((h) => startOf(h.look ?? h.kind, key))
     .filter((n) => n) as SoundName[]
   return [
     ...places.map((p): Id => `clap/${p}/0`),
     ...(track?.rides?.length
-      ? (['clap/pipe/0', 'clap/ball/0', 'clap/wave/0'] as Id[])
+      ? (['pipe', 'ball', 'wave', 'sky'].map((p) => `clap/${p}/0`) as Id[])
       : []),
     'clap/under/0',
     ...soundIds([...new Set([...everywhere, ...sounds, ...own, ...alive])]),

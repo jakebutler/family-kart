@@ -25,6 +25,7 @@ const nowhere = {
   aloft: 0.5,
   look: () => 'train',
   ride: () => ({ kind: 'mag', look: 'loop' }),
+  crate: () => '',
   shot: () => ({ x: 1, z: 2 }),
   hole: () => ({ x: 1, z: 2 }),
   room: () => ({ x: 1, z: 2 }),

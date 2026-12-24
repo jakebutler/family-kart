@@ -25,6 +25,8 @@ export type Scene = {
   /** Which model a hazard of the course has. */
   look: (id: number) => string
   ride: (i: number) => Ride | undefined
+  /** Which model a crate has. */
+  crate: (i: number) => string
   /** Where a projectile is. */
   shot: (id: number) => Spot | undefined
   /** Where the cat sleeps, and where her paw comes out. */
@@ -68,10 +70,13 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
       : e.a === 4
         ? ['railHop']
         : ['hop'],
+  // On a bumpy road the wheels leave the ground all the time: no matter.
   land: (_, s) =>
-    s.aloft > 0.75
-      ? ['landBig', { strength: Math.min(1, 0.4 + s.aloft * 0.3) }]
-      : ['land', { strength: Math.min(1, 0.3 + s.aloft) }],
+    s.aloft < 0.13
+      ? undefined
+      : s.aloft > 0.75
+        ? ['landBig', { strength: Math.min(1, 0.4 + s.aloft * 0.3) }]
+        : ['land', { strength: Math.min(1, s.aloft * 1.3) }],
   trick: 'trick',
   trickLand: 'trickLand',
   pad: 'pad',
@@ -118,7 +123,8 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
   current: 'current',
   glideOn: 'glideOpen',
   glideOff: 'glideClose',
-  ring: 'ring',
+  // One after the other, higher and higher.
+  ring: (e) => ['ring', { pitch: scale(Math.min(8, Math.max(0, e.a - 1))) }],
   corner: 'corner',
   wide: 'slide',
   stunt: 'stunt',
@@ -162,7 +168,17 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
         ]
       : ['ballBump', { strength: hard(e.a, 18) }],
   squeeze: 'juicer',
-  smash: (e) => ['crate', { strength: hard(e.a, 24) }],
+  smash: (e, s) => {
+    const strength = hard(e.a, 24)
+    const look = s.crate(e.b)
+    if (/door|paper/.test(look)) return ['paper', { strength }]
+    if (/target/.test(look))
+      return [
+        ['bumper', { strength }],
+        ['crate', { strength: strength * 0.6 }],
+      ]
+    return ['crate', { strength }]
+  },
   launch: (e, s) => {
     const { pace, look = '' } = s.ride(e.b) ?? {}
     // Down through the air in a ball of fire: that is heard all the way.
@@ -284,7 +300,10 @@ const answers: [look: RegExp, name: SoundName][] = [
   [/gull|pelican|pigeon|jay/, 'gull'],
   [/spray|sprinkler|geyser|koi|carp|jelly|whale|seal|octopus/, 'splashSmall'],
   [/stamp/, 'stamp'],
-  [/taiko/, 'drum'],
+  [/taiko|mikoshi/, 'drum'],
+  [/^(cat)?paw$/, 'swat'],
+  [/fuse/, 'firework'],
+  [/robot/, 'radioBeep'],
   [/bonfire|blast/, 'burnout'],
   [/crate|box|locker|suitcase|hay|bin|can|cone/, 'crate'],
   [/train|trolley|cablecar|truck|tractor|plane|lowrider|loader/, 'wall'],
@@ -308,7 +327,7 @@ function cry(look: string): Hit[] {
 export const starts: [look: RegExp, name: SoundName][] = [
   [/^train$/, 'trainHorn'],
   [/cable ?car/, 'cableBell'],
-  [/truck|lowrider|tractor/, 'honk'],
+  [/truck|lowrider|tractor|^car$|^bus$/, 'honk'],
   [/plane|jet|heavy/, 'jetPass'],
   [/sneeze/, 'sneeze'],
   [/astronaut|lost/, 'radioBeep'],
@@ -320,7 +339,7 @@ export const starts: [look: RegExp, name: SoundName][] = [
   [/duck/, 'quack'],
   [/frog/, 'frog'],
   [/dog|otto/, 'bark'],
-  [/orange|loose|pumpkin|bowling|ornament|tire/, 'thud'],
+  [/orange|loose|pumpkin|bowling|daruma|ornament|tire/, 'thud'],
   [/baseball|popfly/, 'pitcher'],
   [/koi|carp|seal|whale/, 'koi'],
   [/spray|steam|geyser/, 'steam'],
@@ -331,9 +350,12 @@ export const starts: [look: RegExp, name: SoundName][] = [
   [/jojo/, 'meow'],
 ]
 /** These are heard when they warn, before they come. */
-export const early = /sneeze|^train$|heavy|geyser/
-export const startOf = (look: string) =>
-  starts.find(([re]) => re.test(look))?.[1]
+export const early = /sneeze|^train$|heavy|geyser|gust/
+export const startOf = (look: string, course = '') =>
+  // What blows on the bridge is a foghorn.
+  course === 'francisco' && look === 'gust'
+    ? 'shipHorn'
+    : starts.find(([re]) => re.test(look))?.[1]
 
 /** What to play for one event. */
 export function soundOf(e: Happening, s: Scene): Hit[] {
@@ -352,6 +374,7 @@ type Player = (name: SoundName, cue?: Cue) => void
 type Course = {
   hazards: { id: number; kind: string; look?: string }[]
   rides?: readonly Ride[]
+  crates?: readonly { look?: string }[]
 }
 /** What there is in an arena to hear. */
 export type Ground = {
@@ -376,6 +399,7 @@ export function gpNoise(
       return h ? (h.look ?? h.kind) : ''
     },
     ride: (i) => course?.rides?.[i],
+    crate: (i) => course?.crates?.[i]?.look ?? '',
     shot: (id) => gp.projectiles.find((p) => p.id === id),
     cat: ground?.cat,
     hole: (i) => {

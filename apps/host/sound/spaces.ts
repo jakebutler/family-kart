@@ -35,6 +35,8 @@ export const rooms = {
     muffle: 7500,
     music: 5000,
   },
+  // A leap from a roof. The band holds its breath as well.
+  sky: { tail: 0.8, walls: 40, soft: 0.8, wet: 0.06, music: 700 },
   // Inside an orange.
   ball: {
     tail: 0.28,
