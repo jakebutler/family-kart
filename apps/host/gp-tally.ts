@@ -27,6 +27,12 @@ export class Tally {
       else if (e.kind === 'bumper' || e.kind === 'flipper') own.bumpers++
       else if (e.kind === 'pad' || e.kind === 'rocket') own.boosts++
       else if (e.kind === 'trickLand') own.boosts++
+      else if (e.kind === 'horn') own.honks++
+      else if (e.kind === 'bump') {
+        own.bonks++
+        // Both of them say ouch.
+        if (e.a !== e.seat && this.deeds[e.a]) this.deeds[e.a].bonks++
+      } else if (e.kind === 'wall' || e.kind === 'crash') own.bonks++
       else if (e.kind === 'struck') {
         own.knocks++
         if (e.a !== e.seat && this.deeds[e.a]) this.deeds[e.a].hits++
@@ -39,6 +45,8 @@ export class Tally {
       if (!k) continue
       if (k.mode === 'glide' || k.mode === 'air') own.air++
       if (k.mode === 'swim') own.swim++
+      if (k.mode === 'rail') own.rails++
+      if (k.small !== undefined) own.tiny++
       const place = rank(race, kart)
       if (place === 1) own.lead++
       // Everyone jostles on the first straight. Start counting after that.
