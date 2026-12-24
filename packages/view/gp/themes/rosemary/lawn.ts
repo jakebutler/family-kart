@@ -1002,18 +1002,21 @@ function dent(
   ry: number,
   squeeze = 0,
 ) {
-  const n = 18
+  const n = squeeze ? 30 : 16
   const ring = (r: number, up: number, c: string) =>
     Array.from({ length: n }, (_, k) => {
       const a = (k / n) * PI * 2
-      // A shoe is narrow in the middle.
-      const w = rx * r * (1 - squeeze * 0.5 * (1 + cos(2 * a)) * abs(cos(a)))
-      return b.vert(x + cos(a) * w, y + sin(a) * ry * r, up, ink(c))
+      const v = sin(a)
+      // A sole: broad at the ball, narrow in the middle, round at the heel.
+      const w = squeeze
+        ? rx * (0.74 + 0.22 * sin(v * 2.6 - 0.5) + 0.16 * v * v)
+        : rx
+      return b.vert(x + cos(a) * w * r, y + v * ry * r, up, ink(c))
     })
   const mid = b.vert(x, y, 0.1, ink('#5a4026'))
   const deep = ring(0.86, 0.1, '#664a2c')
-  const rim = ring(1.02, 1.4, '#c59a68')
-  const out = ring(1.24, 0, '#a57a4c')
+  const rim = ring(1.02, 0.6, '#b58a5a')
+  const out = ring(1.18, 0, '#a57a4c')
   for (let k = 0; k < n; k++) {
     const m = (k + 1) % n
     b.tri(mid, deep[k], deep[m])
@@ -1040,8 +1043,7 @@ function prints(stage: Stage) {
       path + (i % 2 ? 1.5 : -1.5),
       (b) => {
         b.kind = KIND.dirt
-        dent(b, 0, 0.95, 0.82, 1.35)
-        dent(b, 0, -1.35, 0.66, 0.85)
+        dent(b, 0, 0, 0.95, 2.35, 1)
         for (let k = 0; k < 6; k++) {
           const y = -1.8 + k * 0.72
           const w = [0.36, 0.46, 0.3, 0.56, 0.62, 0.46][k]

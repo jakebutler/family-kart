@@ -209,7 +209,11 @@ export function trickle(sheet: Sheet, stage: Stage) {
   let rows: number[][] = []
   for (let s = S0 - 1; s <= S1; s += 1.2) {
     const mid = 0.7 * sin(s * 0.21) + 0.45 * sin(s * 0.53)
-    const wide = 1.5 + 0.5 * sin(s * 0.33 + 1) + ease(S1 - 20, S1, s) * 2.4
+    const wide =
+      1.3 +
+      0.5 * sin(s * 0.33 + 1) +
+      0.7 * noise2(s * 0.9, 3) +
+      ease(S1 - 20, S1, s) * 2.4
     const row: number[] = []
     for (let k = 0; k <= 6; k++) {
       const u = (k / 6) * 2 - 1

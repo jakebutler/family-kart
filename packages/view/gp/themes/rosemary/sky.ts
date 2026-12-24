@@ -64,9 +64,9 @@ const indoors = (lap: number): Partial<LapSky> => ({
 })
 /** Green light under the grass, and a haze that makes it large. */
 const jungle = (lap: number): Partial<LapSky> => ({
-  fog: ['#cfe6a8', '#f0d890', '#2c4a5c'][lap - 1],
-  near: 18,
-  far: 120,
+  fog: ['#bcdc8c', '#e8c878', '#2c4a5c'][lap - 1],
+  near: 22,
+  far: 135,
   dust: 3,
   saturation: 1.16,
 })

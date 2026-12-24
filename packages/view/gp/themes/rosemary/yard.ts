@@ -1044,6 +1044,21 @@ function shaft(stage: Stage) {
           ring(q, k),
           dark * 0.9,
         )
+      // A collar of brick behind the arch, or one looks past it into the sky.
+      if (s === S0)
+        for (let k = 0; k < n; k++) {
+          const wide = (j: number) => {
+            const [x, y, z] = ring(p, j)
+            const mid = p.y + roofAt(p.s) - 5.4
+            return [
+              p.x + (x - p.x) * 1.3,
+              mid + (y - mid) * 1.6,
+              z - 0.02,
+            ] as const
+          }
+          face(b, mortar, ring(p, k), ring(p, k + 1), wide(k), wide(k + 1), 0.8)
+          face(b, mortar, ring(p, k + 1), ring(p, k), wide(k + 1), wide(k), 0.8)
+        }
       for (const x of [-1, 1]) {
         const [a0, a1] = [
           [p.x + x * half, p.y - 1.5, p.z],
