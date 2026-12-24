@@ -176,7 +176,7 @@ function bonfire(stage: Stage) {
       ball(b, '#d99a58', x * 0.34, 3.72, z * 0.24, 0.38, 0.34, 14, 9)
     }
   })
-  stage.lamp(at, '#ff8a34', 28, 1.7, 3.4)
+  stage.lamp(at, '#ffa050', 24, 1.25, 3.4)
 }
 
 /** Friends round a fire pit, on logs. */
@@ -218,7 +218,7 @@ function party(stage: Stage, s: number, lat: number, seed: number) {
       })
     }
   })
-  stage.lamp(at, '#ff9440', 13, 1.5, 1.6)
+  stage.lamp(at, '#ffa858', 12, 1.1, 1.6)
 }
 
 /** The pale blue hut on stilts that every beach here has. */
@@ -822,7 +822,7 @@ function* strand(stage: Stage) {
       const at = beside(stage, s + (side > 0 ? 4 : 0), lat)
       if (at.y < 0.2) continue
       stage.stand(at, (b, far) => torch(b, far, i * 2 + side))
-      if (i % 2) stage.lamp(at, '#ff9a48', 12, 1.5, 3.2)
+      if (i % 2) stage.lamp(at, '#ffbe84', 10, 0.95, 3.2)
     }
   yield 'torches'
   for (const [s, lat, i] of [
@@ -1001,7 +1001,7 @@ function* dunes(stage: Stage) {
         b.box(i % 3 ? '#ffc46a' : '#ff9a5a', 0, 0.36, 0, 0.5, 0.72, 0.5)
         b.glow = 0
       })
-      if ((i + (side > 0 ? 1 : 0)) % 2) stage.lamp(at, '#ffb060', 11, 1.5, 1.4)
+      if ((i + (side > 0 ? 1 : 0)) % 2) stage.lamp(at, '#ffd6a4', 8, 0.8, 1.4)
     }
   yield 'candles'
 }

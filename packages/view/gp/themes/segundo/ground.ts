@@ -18,6 +18,8 @@ const TOWN = 12.7
 export const SAND = ['#ecd9ab', '#e6d09c', '#f0dfb6', '#e2ca94']
 const WETSAND = ['#cdb282', '#c4a878', '#d2b98c']
 const SCRUB = ['#a9b56a', '#98a85c', '#b7bd78', '#8d9f58']
+/** From bare sand to scrub. */
+const THIN = ['#ead6a6', '#ddcf9a', '#cfc88e', '#c0bf82', '#b2b977', '#a5b06b']
 export const LAWN = ['#7fb04f', '#72a548', '#8bba58', '#6b9c44']
 const DRY = ['#b9b56c', '#adab62', '#c2bb77', '#a3a65c']
 export const SLAB = ['#b9bdbd', '#b3b8b9', '#bfc3c2']
@@ -140,9 +142,12 @@ const soil = (x: number, z: number, near: Near) => {
   if (x > -96 && l > 44) return { color: pick(LAWN, seed), kind: KIND.lawn }
   if (l < 44 && noise2(x / 9, z / 9) < 0.78)
     return { color: pick(SAND, seed), kind: KIND.sand }
-  return noise2(x / 13 + 5, z / 13) > 0.52
-    ? { color: pick(SCRUB, seed), kind: KIND.lawn }
-    : { color: pick(SAND, seed), kind: KIND.sand }
+  // Scrub thins out into the sand; a hard edge would show the triangles.
+  const u = ease(0.4, 0.64, noise2(x / 13 + 5, z / 13))
+  return {
+    color: THIN[Math.round(u * (THIN.length - 1))],
+    kind: u > 0.8 ? KIND.lawn : KIND.sand,
+  }
 }
 
 export const BLACK = '#262b34'

@@ -824,13 +824,13 @@ function* houses(stage: Stage) {
   const arc = (cx: number, r: number, from: number, to: number, n: number) =>
     Array.from({ length: n + 1 }, (_, i) => {
       const a = from + ((to - from) * i) / n
-      return [cx + Math.cos(a) * r, 0.2 + Math.sin(a) * r] as const
+      return [cx + Math.cos(a) * r, 3.4 + Math.sin(a) * r] as const
     })
   for (const [cx, tone, frame] of [
     [-7.3, '#cfeee0', '#f7f4ec'],
     [7.3, '#d6e9fb', '#dfe5ec'],
   ] as const) {
-    // Ribs of the vault.
+    // Ribs of the vault, upright as high as a lens can swing out.
     for (let s = s0; s <= s1 + 0.1; s += 6)
       stage.stand(flat(stage, Math.min(s, s1)), (b, far) => {
         b.kind = KIND.metal
@@ -840,7 +840,7 @@ function* houses(stage: Stage) {
           frame,
           [
             [ribs[0][0], -0.8, 0],
-            ...ribs.map(([x, y]) => [x, y * 1.02, 0] as const),
+            ...ribs.map(([x, y]) => [x, y, 0] as const),
             [ribs[ribs.length - 1][0], -0.8, 0],
           ],
           0.26,
@@ -849,14 +849,18 @@ function* houses(stage: Stage) {
         b.kind = KIND.plain
       })
     // Panes, with bars along them.
-    const out = arc(cx, R - 0.06, Math.PI, 0, 8)
+    const out = [
+      [cx - R + 0.06, 0.2] as const,
+      ...arc(cx, R - 0.06, Math.PI, 0, 8),
+      [cx + R - 0.06, 0.2] as const,
+    ]
     loft(
       stage,
       s0,
       s1,
       6,
       out,
-      (i) => (i === 0 || i === 7 ? { color: frame, kind: KIND.metal } : null),
+      (i) => (i === 0 || i === 9 ? { color: frame, kind: KIND.metal } : null),
       {},
     )
     loft(
@@ -866,10 +870,10 @@ function* houses(stage: Stage) {
       6,
       [...out].reverse(),
       (i) =>
-        i === 0 || i === 7 ? { color: '#c9d3de', kind: KIND.metal } : null,
+        i === 0 || i === 9 ? { color: '#c9d3de', kind: KIND.metal } : null,
       { far: false },
     )
-    for (const k of [2, 4, 6])
+    for (const k of [3, 5, 7])
       for (let s = s0; s < s1 - 0.1; s += 6)
         stage.stand(flat(stage, s), (b) => {
           b.kind = KIND.metal
