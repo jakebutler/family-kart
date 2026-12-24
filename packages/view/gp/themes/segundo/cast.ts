@@ -18,6 +18,7 @@ import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
 import { gull } from './critters'
 import { between, C } from './draw'
+import { rocket } from './launch'
 import { FLEET, jet } from './planes'
 import * as things from './things'
 
@@ -445,7 +446,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     belt(stage, phone, 7.9, -5, '#ff7a2f'),
   ]
   yield 'belts'
-  shows.push(gil(stage, phone))
+  shows.push(gil(stage, phone), rocket(stage, phone))
   yield 'gil'
   const base = castRoles(stage.track, phone, roles, {
     actors: [big.a, ...shows.map((o) => o.a)],

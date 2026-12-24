@@ -1,0 +1,229 @@
+// Fire, steam, clouds and sparks.
+import { SEGUNDO as S } from '../../../../gp/courses/segundo'
+import { flightPlace } from '../../../../gp/rides/cannon'
+import type { GpCannon } from '../../../../gp/rides/types'
+import type { GpAtPose } from '../../../../gp/track'
+import type { GpKart } from '../../../../gp/types'
+import { floaters, plasma, plume, times } from '../../effects'
+import { ease, hash } from '../../mesh'
+import { puff, STEAM } from '../../motes'
+import { buildBank, MOTE, type MoteSpec } from '../../particles'
+import type { Frame, FxKit, Theme } from '../../theme'
+import { flame } from './launch'
+
+const TAU = Math.PI * 2
+const some = (size: number) => (Math.random() - 0.5) * 2 * size
+const place = (): GpAtPose => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  tx: 0,
+  ty: 0,
+  tz: -1,
+  yaw: 0,
+  pitch: 0,
+  bank: 0,
+  leftW: 8,
+  rightW: 8,
+  i: 0,
+  level: 0,
+})
+
+/** Heaps of cloud round a flight, from one share of its way to another. */
+function heaps(kit: FxKit, ride: GpCannon, u0: number, u1: number, n: number) {
+  const p = place()
+  return Array.from({ length: n }, (_, i) => {
+    const u = u0 + (u1 - u0) * hash(i * 3.17)
+    const a = hash(i * 7.31) * TAU
+    // A few hang right in the way: one bursts through them.
+    const r = i % 7 === 0 ? 3 + hash(i) * 6 : 15 + hash(i * 1.9) * 46
+    flightPlace(kit.track, ride, u, Math.cos(a) * r, p)
+    const size = 7 + hash(i * 5.3) * 13
+    return { x: p.x, y: p.y + Math.sin(a) * r * 0.62, z: p.z, size }
+  })
+}
+
+const VENT: MoteSpec = {
+  ...puff('#f4f6f8', 0.9, 2.2, 0.55),
+  grow: 2.6,
+  drag: 1.1,
+  fall: -0.7,
+}
+const ROLL: MoteSpec = {
+  ...puff('#efe6da', 2.2, 3.4, 0.62),
+  grow: 3,
+  drag: 1.3,
+  fall: -0.3,
+}
+const HAZE: MoteSpec = { ...STEAM, size: 0.6, life: 1.6 }
+const WET: MoteSpec = {
+  kind: MOTE.bubble,
+  color: '#e8f8ff',
+  size: 0.12,
+  life: 1,
+  fall: 0,
+  drag: 1.4,
+}
+
+export const fx: NonNullable<Theme['fx']> = (kit) => {
+  const { track, motes, caps } = kit
+  const rides = track.rides ?? []
+  const flights = rides.filter((r): r is GpCannon => r.kind === 'cannon')
+  const [launch, landing] = flights.map((r) => rides.indexOf(r))
+  const rich = caps.particles > 500 ? 1 : 0.4
+  const many = Math.round(110 * rich)
+  const banks = [
+    buildBank(heaps(kit, flights[0], 0.34, 0.56, many), '#ffffff', 0.92),
+    buildBank(heaps(kit, flights[1], 0.42, 0.64, many), '#ffe9dc', 0.92),
+  ]
+  let hung = false
+  const vents = [-1, 1].flatMap((side) =>
+    [0, 1, 2].map((i) => {
+      const p = place()
+      flightPlace(track, { ...flights[0], up: 0 }, 0, side * 12.4, p)
+      return {
+        x: p.x - p.tx * i * 5,
+        y: p.y - 1 - i * 1.6,
+        z: p.z - p.tz * i * 5,
+        // Across the road, to its middle.
+        vx: p.tz * side * 3,
+        vz: -p.tx * side * 3,
+      }
+    }),
+  )
+  const at = { x: 0, y: 0, z: 0 }
+  const way = { x: 0, y: 0, z: 0 }
+
+  /** Which way a kart flies, and a place `back` metres behind its middle. */
+  const tail = (k: GpKart, back: number, side = 0, up = 0.5) => {
+    const v = Math.hypot(k.vx, k.vy, k.vz) || 1
+    way.x = k.vx / v
+    way.y = k.vy / v
+    way.z = k.vz / v
+    at.x = k.x - way.x * back + Math.cos(k.yaw) * side
+    at.y = k.y - way.y * back + up
+    at.z = k.z - way.z * back + Math.sin(k.yaw) * side
+    return v
+  }
+
+  /** The way up: two boosters each, and wet air in the clouds. */
+  const rise = (k: GpKart, u: number, dt: number) => {
+    const vacuum = u > 0.52
+    for (const side of [-0.62, 0.62]) {
+      const v = tail(k, 1.3, side)
+      const size = vacuum ? 0.8 : 0.95
+      plume(kit, at, way, u > 0.9 ? 0.4 : 1, dt, { size, vacuum, v })
+    }
+    kit.flare(at.x, at.y, at.z, vacuum ? '#8ab4ff' : '#ff9a3a', 13, 0.8)
+    if (u < 0.33 || u > 0.58) return
+    for (let i = times(50 * rich, dt); i > 0; i--)
+      motes.add(
+        HAZE,
+        k.x + k.vx * 0.14 + some(7),
+        k.y + k.vy * 0.14 + some(5),
+        k.z + k.vz * 0.14 + some(7),
+        0,
+        0,
+        0,
+        0.7 + Math.random(),
+      )
+  }
+
+  /** The way down: the air burns until the parachute opens. */
+  const fall = (k: GpKart, u: number, dt: number) => {
+    const hot = ease(0.04, 0.16, u) * (1 - ease(0.62, 0.76, u))
+    if (hot <= 0) return
+    const v = tail(k, -1.5, 0, 0.7)
+    plasma(kit, at, way, hot, dt, { v, size: 1.1 })
+    kit.flare(at.x, at.y, at.z, '#ff7a4a', 16, hot)
+  }
+
+  return {
+    ambient(karts: readonly GpKart[], f: Frame) {
+      if (!hung && motes.mesh.parent) {
+        for (const b of banks) motes.mesh.parent.add(b)
+        hung = true
+      }
+      const { dt } = f
+      // Steam from the clamps while somebody comes.
+      if (karts.some((k) => k.wrapS > S.nose + 40 && k.wrapS < S.lip + 40))
+        for (const v of vents)
+          for (let i = times(9 * rich, dt); i > 0; i--)
+            motes.add(
+              VENT,
+              v.x + some(0.4),
+              v.y,
+              v.z + some(0.4),
+              v.vx + some(1),
+              1 + Math.random() * 2,
+              v.vz + some(1),
+              1 + Math.random(),
+            )
+      if (flame.on > 0) {
+        const vacuum = flame.stage === 2
+        const size = vacuum ? 3.4 : 5.6
+        plume(kit, flame.at, flame.way, flame.on, dt, { size, vacuum, v: 40 })
+        const { x, y, z } = flame.at
+        kit.flare(x, y, z, vacuum ? '#9ac0ff' : '#ffa04a', 40, 1)
+        // On the ground it rolls out to all sides.
+        for (let i = times(60 * flame.lift * rich, dt); i > 0; i--) {
+          const a = Math.random() * TAU
+          const [c, s] = [Math.cos(a), Math.sin(a)]
+          const big = 0.8 + Math.random() * 0.9
+          motes.add(ROLL, x + c * 3, 14.4, z + s * 3, c * 15, 1.5, s * 15, big)
+        }
+      }
+      for (const k of karts) {
+        const u = k.rideU ?? 0
+        const s = k.wrapS
+        if (k.ride === launch) rise(k, u, dt)
+        else if (k.ride === landing) fall(k, u, dt)
+        else if (s > S.solar && s < S.lab) {
+          at.x = k.x + k.vx * 0.5
+          at.y = k.y + 2.4
+          at.z = k.z + k.vz * 0.5
+          const colors = ['#bfeaff', '#9fe08a', '#ffd23a', '#ffffff']
+          floaters(kit, at, 6, dt, { colors, rate: 8 * rich })
+        } else if (
+          s > S.launch[1] &&
+          s < S.fall[0] &&
+          k.airTicks > 12 &&
+          kit.chance(14, dt)
+        ) {
+          // Small jets that keep it upright.
+          const side = Math.random() < 0.5 ? -1 : 1
+          tail(k, 0.4, side)
+          const [c, n] = [
+            Math.cos(k.yaw) * side * 5,
+            Math.sin(k.yaw) * side * 5,
+          ]
+          motes.add(HAZE, at.x, at.y, at.z, c, 0, n, 0.4)
+        }
+      }
+    },
+    hazard(p, f) {
+      if (p.look === 'sneeze' && p.active) {
+        const [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)]
+        for (let i = times(60 * p.power * rich, f.dt); i > 0; i--)
+          motes.add(
+            WET,
+            p.x + some(4) - s * p.halfLength,
+            p.y + 1 + Math.random() * 3,
+            p.z + some(4) + c * p.halfLength,
+            s * 22,
+            some(1),
+            -c * 22,
+            0.7 + Math.random(),
+          )
+        return true
+      }
+      if (p.look === 'meteor' && p.active && p.y - p.ground > 0.4) {
+        at.x = p.x
+        at.y = p.y + 1.6
+        at.z = p.z
+        plume(kit, at, { x: 0, y: -1, z: 0 }, 1, f.dt, { size: 1.6 })
+      }
+      return false
+    },
+  }
+}
