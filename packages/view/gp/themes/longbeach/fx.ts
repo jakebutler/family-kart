@@ -1,20 +1,31 @@
-import { SEA0, SEA1, LIP } from '../../../../gp/courses/longbeach'
-import type { GpHazardPose, GpKart } from '../../../../gp/types'
 import {
-  BUBBLE,
+  BAIL,
+  BOW,
+  DRAIN,
+  PIPE0,
+  PIPE1,
+  PLUNGER,
+} from '../../../../gp/courses/longbeach'
+import type { GpHazardPose, GpKart } from '../../../../gp/types'
+import { spindrift } from '../../effects'
+import { onMag } from '../../mag'
+import {
+  FROTH,
   GLINT,
   MIST,
+  PAPER,
   PARTY,
   puff,
   SPARKS,
   SPRAY,
   STAR,
   STEAM,
+  VAPOR,
 } from '../../motes'
-import type { FxKit, Frame, ThemeFx } from '../../theme'
-import { off } from './kit'
-import { watchOf } from './watch'
-import { W0 } from './wave'
+import { MOTE } from '../../particles'
+import type { Frame, FxKit, ThemeFx } from '../../theme'
+import { YAWN } from './coaster'
+import { off, type P3 } from './kit'
 
 const SMOKE = {
   ...puff('#5c6270', 1.5, 4.2, 0.5),
@@ -22,13 +33,9 @@ const SMOKE = {
   fall: -1.4,
   drag: 0.4,
 }
-// Small enough that it never cuts into the road.
-const HAZE = { ...MIST, size: 0.8, grow: 0.7, life: 1.4, alpha: 0.24 }
-// Steam across the deck: one sees the danger, and still one's own kart.
-const JET = { ...STEAM, size: 0.5, life: 0.9, alpha: 0.34 }
-const FOAM = { ...SPRAY, size: 0.2, life: 0.9, alpha: 0.75 }
-const BIG = { ...BUBBLE, size: 0.24, life: 1.6 }
-
+/** Water that falls off the lip of the wave, inside it. */
+const DRIP = { ...SPRAY, size: 0.16, life: 1.1, alpha: 0.8, drag: 0.1 }
+const BIG = { ...FROTH, size: 0.7, life: 1, grow: 2.4, alpha: 0.5 }
 /** The sea shines at night where somebody touches it. */
 const SHINE = {
   ...puff('#2fd8ff', 0.3, 0.9, 0.3),
@@ -37,49 +44,57 @@ const SHINE = {
   drag: 1.6,
 }
 const SPARKLE = { ...GLINT, color: '#a8fbff', size: 0.3, life: 0.9, fall: 0 }
+const DUST = {
+  kind: MOTE.ember,
+  color: '#fff1c4',
+  size: 0.06,
+  life: 3,
+  fall: 0.05,
+  drag: 0.4,
+  alpha: 0.7,
+}
 
-const FLASH = { ...GLINT, color: '#ffffff', size: 3.4, life: 0.22, fall: 0 }
-
-/** Metres east of the three funnels, and how high they end. */
-const FUNNELS = [61, 83, 105]
-const TOP = 39
-
-export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
+export function fx(kit: FxKit): ThemeFx {
+  const { track, caps, motes, chance, flare } = kit
   const less = caps.phone ? 0.4 : 1
   const r = (w = 1) => (Math.random() - 0.5) * 2 * w
   const at = (s: number) =>
-    track.samples[Math.round(s / 2) % track.samples.length]
-  const watch = watchOf(track)
+    track.samples[Math.floor(s / 2) % track.samples.length]
+  const near = (karts: readonly GpKart[], a: number, b: number) =>
+    karts.some((k) => k.wrapS > a && k.wrapS < b)
+  /** The tops of the three stacks on deck. */
+  const stacks: P3[] = [48, 68, 88].map((d) => off(at(BAIL + d + 5), 0.4, 15.8))
+  const [yx, yy, yz] = onAxis()
+
+  function onAxis(): P3 {
+    const f = onMag(track, YAWN, 0, 3)
+    return [f.x, f.y, f.z]
+  }
+
   let rocket = 0
-  /** Fireworks over whatever a driver has in front of him. */
-  const party = (karts: readonly GpKart[], t: number) => {
+  /** Fireworks over whatever a driver has in front. */
+  function party(karts: readonly GpKart[], t: number) {
     if (t < rocket) return
     rocket = t + 0.34 + Math.random() * 0.5
-    const sees = karts.filter((k) => k.wrapS < SEA0 || k.wrapS > LIP - 30)
+    const sees = karts.filter((k) => k.wrapS < PIPE0 || k.wrapS > PIPE1 - 30)
     const k = sees[Math.floor(Math.random() * sees.length)]
     if (!k) return
     const a = k.yaw + r(0.62)
-    const d = 70 + Math.random() * 35
+    const d = 80 + Math.random() * 40
     const x = k.x + Math.sin(a) * d
-    const y = Math.max(k.y, 4) + 24 + Math.random() * 16
+    const y = Math.max(k.y, 4) + 30 + Math.random() * 18
     const z = k.z - Math.cos(a) * d
     const hue = Math.floor(Math.random() * STAR.length)
     // A ball of stars that hangs for a moment, then sinks.
-    const ring = (
+    const ball = (
       i: number,
       n: number,
       size: number,
       v: number,
       life: number,
     ) => {
-      const spec = {
-        ...STAR[(hue + i) % STAR.length],
-        size,
-        life,
-        fall: 5,
-        drag: 0.9,
-      }
-      for (let k = 0; k < n * less; k++) {
+      const spec = { ...STAR[(hue + i) % 5], size, life, fall: 5, drag: 0.9 }
+      for (let j = 0; j < n * less; j++) {
         const up = r()
         const w = Math.sqrt(1 - up * up)
         const b = Math.random() * 6.283
@@ -95,214 +110,254 @@ export function fx({ track, caps, motes, chance }: FxKit): ThemeFx {
         )
       }
     }
-    ring(0, 26, 4.4, 27, 1.9)
-    ring(2, 14, 3, 13, 1.6)
-    motes.add({ ...puff(PARTY[hue], 5, 0.5, 0.5), grow: 14 }, x, y, z, 0, 0, 0)
+    ball(0, 34, 3.4, 27, 1.9)
+    ball(2, 18, 2.4, 13, 1.6)
+    motes.add({ ...puff(PARTY[hue], 5, 0.5, 0.4), grow: 14 }, x, y, z, 0, 0, 0)
   }
-  const near = (karts: readonly GpKart[], a: number, b: number) =>
-    karts.some((k) => k.wrapS > a && k.wrapS < b)
-  return {
-    hazard(p: GpHazardPose, f: Frame) {
-      if (p.look === 'steam') {
-        // The third funnel lets off steam across the deck.
-        const q = at(731)
-        if (p.cue && chance(20 * less, f.dt))
-          motes.add(STEAM, ...off(q, 0.6, 12), r(0.6), 3, r(0.6))
-        if (p.active && chance(60 * less, f.dt)) {
-          const way = Math.sign(p.vLat || 1)
-          const from = at(724 + Math.random() * 14)
+
+  /** The wave: spray off its crest, drops from its lip, shine at night. */
+  function sea(karts: readonly GpKart[], f: Frame) {
+    const { dt } = f
+    const last = f.lap >= 3
+    // Seen from the ship and from the beach: wind tears at the crest.
+    if (near(karts, BAIL, PIPE0 + 10) || near(karts, PIPE1 - 30, PIPE1 + 60))
+      for (let i = 0; i < (caps.phone ? 1 : 3); i++) {
+        const s = PIPE0 + 14 + Math.random() * (PIPE1 - PIPE0 - 34)
+        const c = onMag(track, s, 28, -3.6)
+        const p = at(s)
+        const h = Math.hypot(p.nx, p.nz) || 1
+        // It blows back over the wave, toward the sea it came from.
+        spindrift(kit, c, { x: -p.nx / h, y: 0, z: -p.nz / h }, 1.6, dt, 9)
+      }
+    for (const k of karts) {
+      if (k.wrapS < PIPE0 - 4 || k.wrapS > PIPE1 + 14) continue
+      const inside = k.wrapS > PIPE0 && k.wrapS < PIPE1
+      if (inside) {
+        // The lip lands beside the road: it throws drops all along.
+        if (chance(44 * less, dt)) {
+          const s = Math.min(PIPE1 - 3, k.wrapS + 8 + Math.random() * 46)
+          const c = onMag(track, s, -28 * (0.2 + Math.random() * 0.09), 0.3)
           motes.add(
-            JET,
-            ...off(from, 0.6 - way * 2, 0.8 + Math.random() * 1.6),
-            -from.nx * way * 11,
-            0.8,
-            -from.nz * way * 11,
+            DRIP,
+            c.x,
+            c.y,
+            c.z,
+            c.ux * 4 + r(2),
+            c.uy * 5 + r(1.5),
+            c.uz * 4 + r(2),
+          )
+          if (Math.random() < 0.3)
+            motes.add(BIG, c.x, c.y, c.z, c.ux * 2, 1.2, c.uz * 2)
+        }
+        // Rain off the crest, in the light.
+        if (chance(26 * less, dt)) {
+          const s = Math.min(PIPE1 - 2, k.wrapS + 14 + Math.random() * 40)
+          const c = onMag(track, s, 24 + r(6), 0.6)
+          motes.add(DRIP, c.x, c.y, c.z, r(1.5), -1, r(1.5))
+        }
+        // The bright end is a cloud of white.
+        if (k.wrapS > PIPE1 - 120 && chance(40 * less, dt)) {
+          const a = Math.random() * 56 - 28
+          const c = onMag(track, PIPE1 - 1, a * 0.8, 0.6)
+          motes.add(
+            BIG,
+            c.x,
+            c.y,
+            c.z,
+            c.fx * 5 + r(2),
+            c.uy * 2 + 1,
+            c.fz * 5 + r(2),
+          )
+          motes.add(
+            SPRAY,
+            c.x,
+            c.y,
+            c.z,
+            c.fx * 9 + r(3),
+            c.uy * 5 + 2,
+            c.fz * 9 + r(3),
           )
         }
-        return true
+      } else if (chance(80 * less, dt))
+        // Off the bow into the foam, or spat out over the sand.
+        motes.add(
+          FROTH,
+          k.x + r(1.2),
+          k.y + 0.2,
+          k.z + r(1.2),
+          k.vx * 0.3 + r(3),
+          3 + r(2),
+          k.vz * 0.3 + r(3),
+        )
+      if (last && inside && k.mode !== 'air' && chance(36 * less, dt)) {
+        const back = 1.7
+        motes.add(
+          SHINE,
+          k.x - Math.sin(k.yaw) * back + r(0.9),
+          k.y + 0.2,
+          k.z + Math.cos(k.yaw) * back + r(0.9),
+          r(),
+          0.3,
+          r(),
+        )
+        motes.add(
+          SPARKLE,
+          k.x + r(1.8),
+          k.y + r(0.8) + 0.6,
+          k.z + r(1.8),
+          r(1.5),
+          r(1),
+          r(1.5),
+        )
       }
-      if (p.look === 'seal' && chance(5 * less, f.dt))
+    }
+  }
+
+  return {
+    hazard(p: GpHazardPose, f: Frame) {
+      const hit = f.struck?.(p.id) ?? 0
+      const { x, y, z } = p
+      const look = p.look
+      if (look === 'steam') return true
+      if (look === 'bumper' || look === 'sling' || look === 'target') {
+        if (hit > 0.1) {
+          flare(
+            x,
+            y + 1.6,
+            z,
+            ['#ff4fa0', '#ffd23c', '#48ecf5'][p.id % 3],
+            13,
+            hit * 1.2,
+          )
+          if (chance(90 * less, f.dt))
+            motes.add(
+              STAR[Math.floor(Math.random() * 5)],
+              x + r(1.6),
+              y + 1.2,
+              z + r(1.6),
+              r(7),
+              5 + r(2),
+              r(7),
+            )
+        }
+      } else if (look === 'pinball' && p.active && chance(26 * less, f.dt))
         motes.add(
-          BUBBLE,
-          p.x + r(0.8),
-          p.y + 0.2,
-          p.z + r(0.8),
-          r(0.5),
-          1,
-          r(0.5),
+          SPARKS[Math.floor(Math.random() * 4)],
+          x + r(),
+          y + 0.4,
+          z + r(),
+          r(3),
+          3,
+          r(3),
         )
-      if (p.look === 'arm' && p.active && chance(24 * less, f.dt))
-        motes.add(BIG, p.x + r(), p.y + r(), p.z + r(), r(), 1, r())
-      if (p.look === 'jelly' && chance(4 * less, f.dt))
-        motes.add(GLINT, p.x + r(1.6), p.y + r(1.4), p.z + r(1.6), 0, 0.4, 0)
-      if (p.look === 'pelican' && p.active && chance(34 * less, f.dt))
-        motes.add(FOAM, p.x + r(0.6), p.y + 0.3, p.z + r(0.6), r(2), 3.4, r(2))
-      if (p.look === 'lowrider' && p.cue && chance(16 * less, f.dt))
-        motes.add(
-          SPARKS[2],
-          p.x + r(1.4),
-          p.y + 0.2,
-          p.z + r(0.8),
-          r(2),
-          2,
-          r(2),
-        )
-      if (p.look === 'pinball' && p.active && chance(26 * less, f.dt))
-        motes.add(
-          STAR[Math.floor(Math.random() * STAR.length)],
-          p.x + r(),
-          p.y + 0.6,
-          p.z + r(),
-          r(2),
-          2,
-          r(2),
-        )
-      if (p.look === 'bowling' && p.active && chance(12 * less, f.dt))
-        motes.add(SPARKS[1], p.x + r(), p.y + 0.2, p.z + r(), r(3), 1, r(3))
+      else if (look === 'bowling' && p.active && chance(12 * less, f.dt))
+        motes.add(SPARKS[1], x + r(), y + 0.2, z + r(), r(3), 1, r(3))
+      else if (look === 'dolphin' && p.active && chance(50 * less, f.dt))
+        motes.add(SPRAY, x + r(0.8), y + r(0.6), z + r(0.8), r(2), r(1), r(2))
+      else if (look === 'jelly' && chance(4 * less, f.dt))
+        motes.add(SPARKLE, x + r(1.6), y + r(1.4), z + r(1.6), 0, 0.4, 0)
+      else if (look === 'lowrider' && (p.cue || hit) && chance(16 * less, f.dt))
+        motes.add(SPARKS[2], x + r(1.4), y + 0.2, z + r(0.8), r(2), 2, r(2))
+      else if (look === 'ghosts' && p.active && chance(14 * less, f.dt))
+        motes.add(SPARKLE, x + r(2), y + 1 + r(), z + r(2), 0, 0.8, 0)
+      else if (look === 'coaster' && p.active && chance(40 * less, f.dt))
+        motes.add(SPARKS[2], x + r(1), y + 0.1, z + r(1), r(3), 1.5, r(3))
       return false
     },
     ambient(karts, f) {
       const { dt } = f
       const last = f.lap >= 3
-      // What the coaster train and the surfers wait for.
-      watch.climb = 0
-      for (const k of karts) {
-        if (k.wrapS > 90 && k.wrapS < 264)
-          watch.climb = Math.max(watch.climb, k.wrapS)
-        if (k.wrapS > W0 + 12 && k.wrapS < LIP && f.t - watch.seen > 0.05) {
-          watch.surf = k.wrapS
-          watch.seen = f.t
-        }
-      }
       if (last) party(karts, f.t)
-      if (near(karts, 560, 790) || near(karts, 960, 1120)) {
-        // Three funnels: a wisp on the first two laps, a head of steam later.
-        for (const [i, x] of FUNNELS.entries())
-          if (chance((last ? 7 : 1.6) * less, dt))
+      sea(karts, f)
+      // She breathes out at whoever comes over the top.
+      if (near(karts, YAWN - 60, YAWN + 4) && chance(9 * less, dt)) {
+        const p = at(YAWN)
+        motes.add(
+          VAPOR,
+          yx + r(2),
+          yy + r(1.5),
+          yz + r(2),
+          -p.tx * 5,
+          2.4,
+          -p.tz * 5,
+        )
+      }
+      if (near(karts, BAIL - 20, BOW + 30))
+        for (const [i, [x, y, z]] of stacks.entries()) {
+          if (chance((last ? 7 : 2.4) * less, dt))
             motes.add(
               last ? SMOKE : STEAM,
-              x + r(0.8),
-              TOP,
-              -93.4 + r(0.8),
-              last ? -5 : -1.2,
+              x + r(0.6),
+              y,
+              z + r(0.6),
+              3,
               2.6 + i * 0.2,
               r(0.6),
             )
-      }
-      // Her horn salutes whoever leaps off the bow.
-      if (near(karts, 733, 762))
-        for (const x of FUNNELS)
-          if (chance(26 * less, dt))
-            motes.add(STEAM, x + 3.4, TOP - 5.6, -93.4, 1.5, 6 + r(), r(0.8))
-      if (last && near(karts, 640, 800) && chance(40 * less, dt)) {
+          // Her horn salutes whoever leaps off the bow.
+          if (near(karts, BOW - 12, BOW + 14) && chance(26 * less, dt))
+            motes.add(STEAM, x, y - 5, z, 1.5, 6 + r(), r(0.8))
+        }
+      // Foam under the bow.
+      if (near(karts, BOW - 30, BOW + 26) && chance(50 * less, dt)) {
+        const p = at(BOW)
         const side = Math.random() < 0.5 ? -1 : 1
-        const u = Math.random()
+        const back = Math.random() * 16
+        const lat = side * (1 + back * 0.4)
         motes.add(
-          FOAM,
-          142 - u * 16,
-          0.6,
-          -96.6 + side * (1.6 + u * 8),
-          2,
-          5 - u * 2,
-          side * 5,
+          FROTH,
+          p.x + p.nx * lat - p.tx * back,
+          0.5,
+          p.z + p.nz * lat - p.tz * back,
+          p.nx * side * 4,
+          4,
+          p.nz * side * 4,
         )
       }
-      if (last)
-        for (const k of karts) {
-          const wet = k.wrapS > SEA0 && k.wrapS < LIP && k.mode !== 'air'
-          if (!wet || !chance(34 * less, dt)) continue
-          motes.add(
-            SHINE,
-            k.x - Math.sin(k.yaw) * 1.7 + r(0.9),
-            k.y + 0.2,
-            k.z + Math.cos(k.yaw) * 1.7 + r(0.9),
-            r(),
-            0.3,
-            r(),
-          )
-          if (Math.random() < 0.5)
-            motes.add(
-              SPARKLE,
-              k.x + r(1.8),
-              k.y + r(0.8) + 0.6,
-              k.z + r(1.8),
-              r(1.5),
-              r(1),
-              r(1.5),
-            )
-        }
-      // Where karts dive in.
-      if (near(karts, SEA0 - 40, SEA0 + 20) && chance(18 * less, dt))
-        motes.add(
-          MIST,
-          ...off(at(768 + Math.random() * 8), r(12), 0.4),
-          0,
-          2,
-          0,
-        )
-      if (near(karts, SEA0, SEA1 - 10)) {
-        // Air from the wreck, the policeman's whistle and the propeller.
-        if (chance(9 * less, dt))
-          motes.add(BIG, ...off(at(836), r(1.4), 4.8), r(0.3), 1.4, r(0.3))
-        if (chance(11 * less, dt))
-          motes.add(BUBBLE, ...off(at(812), 14.2, 2.6), r(0.6), 1.2, r(0.6))
-        if (chance(22 * less, dt)) {
-          const a = Math.random() * 6.3
-          const q = at(806)
-          motes.add(
-            BIG,
-            ...off(q, -8 + Math.cos(a) * 4.6, -5 - q.y + Math.sin(a) * 4.6),
-            Math.sin(q.yaw) * 7,
-            0.6,
-            -Math.cos(q.yaw) * 7,
-          )
-        }
-      }
-      if (near(karts, 860, LIP + 30)) {
-        // The wave breaks for ever: spray from its lip, and at its mouth.
-        const s = 912 + Math.random() * (LIP - 912)
-        const p = at(s)
-        if (chance(46 * less, dt))
-          motes.add(
-            FOAM,
-            ...off(p, 5 + r(2.4), 9.6 + r(0.6)),
-            r(2) - p.nx * 2,
-            -2.5,
-            r(2) - p.nz * 2,
-          )
-        if (chance(10 * less, dt))
-          motes.add(HAZE, ...off(p, 11.6 + r(1.4), 4.6), r(), 1.6, r())
-        if (chance(24 * less, dt))
-          motes.add(
-            FOAM,
-            ...off(at(LIP), r(9), 0.6),
-            r(2),
-            5 + Math.random() * 3,
-            r(2),
-          )
-      }
-      if (near(karts, LIP - 10, 1070)) {
-        // Thar she blows.
-        const beat = f.t % 4
-        const q = at(1012)
-        if (beat < 1.8 && chance(80 * less, dt))
-          motes.add(
-            FOAM,
-            ...off(q, -6 + r(0.4), 5.4 - q.y),
-            r(1.6),
-            13 + r(2),
-            r(1.6),
-          )
-      }
-      // The camera on the hill goes off for everybody.
+      // The spring of the plunger lets go.
       for (const k of karts)
-        if (k.wrapS > 219 && k.wrapS < 224 && chance(20, dt))
-          motes.add(FLASH, ...off(at(238), 11.6, 5.2), 0, 0, 0)
-      // Sparks below a train on the drop, and dust in the bowl.
-      if (near(karts, 266, 312))
-        for (const k of karts)
-          if (k.wrapS > 266 && k.wrapS < 312 && chance(20 * less, dt))
-            motes.add(SPARKS[1], k.x + r(), k.y + 0.2, k.z + r(), r(2), 3, r(2))
+        if (
+          k.wrapS > PLUNGER &&
+          k.wrapS < PLUNGER + 14 &&
+          chance(50 * less, dt)
+        )
+          motes.add(
+            SPARKS[2],
+            k.x + r(1.2),
+            k.y + 0.3,
+            k.z + r(1.2),
+            r(5),
+            5,
+            r(5),
+          )
+      // Paper and gold in the air over the street, most of it on the last lap.
+      for (const k of karts) {
+        if (k.wrapS > 84 && k.wrapS < DRAIN) continue
+        if (last && chance(7 * less, dt))
+          motes.add(
+            PAPER[Math.floor(Math.random() * 5)],
+            k.x + Math.sin(k.yaw) * 18 + r(9),
+            k.y + 9,
+            k.z - Math.cos(k.yaw) * 18 + r(9),
+            r(1.4),
+            -1,
+            r(1.4),
+          )
+        else if (chance(3 * less, dt))
+          motes.add(
+            DUST,
+            k.x + Math.sin(k.yaw) * 14 + r(8),
+            k.y + 1 + Math.random() * 4,
+            k.z - Math.cos(k.yaw) * 14 + r(8),
+            r(0.4),
+            0.2,
+            r(0.4),
+          )
+      }
+      if (near(karts, PIPE1 - 10, PIPE1 + 16) && chance(24 * less, dt)) {
+        const p = at(PIPE1)
+        motes.add(MIST, ...off(p, r(9), 0.6), p.tx * 4, 1.4, p.tz * 4)
+      }
     },
   }
 }
