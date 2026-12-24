@@ -24,6 +24,7 @@ import { jojoLoaf, nap } from '../../jojo'
 import { between, C } from './draw'
 import { swimmers } from './bay'
 import { gear } from './gear'
+import { drifters } from './larder'
 import { rocket } from './launch'
 import { FLEET, jet } from './planes'
 import { dressed } from './festive'
@@ -472,8 +473,14 @@ function belt(
 /** From one end of a sweeping bar to the other. */
 const span = (p: GpHazardPose) => (p.halfLength + p.radius) * 2
 
-/** The heavy jet that leaves with the karts between its wheels. */
-function heavy(phone: boolean) {
+/**
+ * The heavy jet that leaves with the karts between its wheels. The road turns
+ * into a flight straight up, so from there on it goes its own way: out over the
+ * bay in a wide turn to the left, below everybody who is on a rocket.
+ */
+function heavy(stage: Stage, phone: boolean) {
+  const from = between(stage, SEGUNDO.runway + 6)
+  const [ax, az] = [Math.sin(from.yaw), -Math.cos(from.yaw)]
   const a = actor(jet(FLEET[1]), phone, 60)
   a.rig.shine.value = 0.6
   const { root } = a.rig
@@ -490,7 +497,19 @@ function heavy(phone: boolean) {
       // The hazards are its wheels; it hangs between them.
       root.position.set(n.x, p.y, n.z)
       root.rotation.set(0, -p.yaw, 0)
-      const high = Math.max(0, p.y - p.ground)
+      let high = Math.max(0, p.y - p.ground)
+      const own = p.s - SEGUNDO.runway - 6
+      if (own > 0) {
+        const turn = (own / 190) ** 1.6
+        const left = turn * 130
+        high = 9 + own * 0.3
+        root.position.set(
+          from.x + ax * own * 1.25 + az * left,
+          from.y + high,
+          from.z + az * own * 1.25 - ax * left,
+        )
+        root.rotation.set(0, -from.yaw + turn * 1.1, turn * 0.55)
+      }
       const nose = ease(SEGUNDO.runway - 50, SEGUNDO.runway + 10, p.s) * 0.17
       const body = part(root, 'body')
       body.rotation.set(nose, 0, high > 4 ? Math.sin(f.t * 0.8) * 0.03 : 0)
@@ -581,7 +600,7 @@ function* gil(stage: Stage, phone: boolean): Steps<Show> {
 }
 
 export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
-  const big = heavy(phone)
+  const big = heavy(stage, phone)
   yield 'jet'
   const shows: Show[] = [
     belt(stage, phone, -7.9, 9, '#ffc42e'),
@@ -593,6 +612,8 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
   shows.push(yield* gil(stage, phone), rocket(stage, phone))
   yield 'rocket'
   shows.push(sleeper(stage, phone))
+  yield 'sleeper'
+  shows.push(...drifters(stage, phone))
   yield 'jojo'
   shows.push(banner(phone))
   yield 'banner'

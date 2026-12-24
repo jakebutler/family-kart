@@ -123,7 +123,7 @@ export const ground: NonNullable<Theme['ground']> = (x, z, near) => {
   // What lies far below the station belongs to the town. A corner of the same
   // triangle may be nearer to the station, so the others say where they are.
   const { s } = near
-  const above = s > CLOUDS.up && s < CLOUDS.down
+  const above = s > CLOUDS.up - 40 && s < CLOUDS.down + 40
   return { ...own, s: !above ? s : s < S.lab ? S.runway - 20 : S.down + 20 }
 }
 
@@ -539,13 +539,14 @@ export const spans: Theme['spans'] = [
 ]
 
 /**
- * Where the lens passes the deck of cloud on the way up and down, and where the
- * sky above it is black enough for the station to come out of it.
+ * The stations nearest to the lens as it passes the deck of cloud on the way up
+ * and down, and where the sky above it is black enough for the station to come
+ * out of it. The road below a flight lags behind it, so these run ahead.
  */
 export const CLOUDS = {
-  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.314,
-  clear: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.418,
-  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.43,
+  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.42,
+  clear: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.527,
+  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.462,
 } as const
 
 const TOWN_SEEN = [

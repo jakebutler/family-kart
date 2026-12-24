@@ -14,6 +14,7 @@ import { SHELL } from '../../shells'
 import type { Frame, FxKit, Theme } from '../../theme'
 import { fires } from './beach'
 import { wear } from './gear'
+import { juices } from './larder'
 import { flame } from './launch'
 import { jets } from './rescue'
 import { alarmed } from './story'
@@ -80,6 +81,16 @@ const WET: MoteSpec = {
   life: 1,
   fall: 0,
   drag: 1.4,
+}
+
+/** Juice where there is hardly any down: it stays in round drops. */
+const DROP: MoteSpec = {
+  kind: MOTE.bubble,
+  color: '#ffffff',
+  size: 0.17,
+  life: 1.5,
+  fall: 0.4,
+  drag: 0.9,
 }
 
 /** Water from a hose: it holds together, then falls apart. */
@@ -325,6 +336,28 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
           const big = 0.8 + Math.random() * 0.9
           motes.add(ROLL, x + c * 3, 14.4, z + s * 3, c * 15, 1.5, s * 15, big)
         }
+      }
+      // Juice that somebody drives through is all over the place.
+      for (const j of juices) {
+        if (f.t - j.hit < 1.4) continue
+        const by = karts.find(
+          (k) =>
+            Math.hypot(k.x - j.x, k.z - j.z) < 2.6 && Math.abs(k.y - j.y) < 4,
+        )
+        if (!by) continue
+        j.hit = f.t
+        const spec: MoteSpec = { ...DROP, color: j.color }
+        for (let i = Math.round(46 * rich); i > 0; i--)
+          motes.add(
+            spec,
+            j.x + some(0.8),
+            j.y + some(0.7),
+            j.z + some(0.8),
+            by.vx * 0.5 + some(6),
+            1 + some(5),
+            by.vz * 0.5 + some(6),
+            0.6 + Math.random() * 1.6,
+          )
       }
       for (const k of karts) {
         const u = k.rideU ?? 0

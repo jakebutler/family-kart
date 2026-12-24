@@ -63,7 +63,7 @@ import { ballHeart, buildToys } from './toys'
 import { poolAt } from './land'
 import { buildWater } from './water'
 import { Scenery } from './scenery'
-import { fineOf, reachOf } from './tiles'
+import { CHUNK, fineOf, reachOf } from './tiles'
 import { clock, dropGrain, sceneryMaterial, SPARE } from './world'
 import { Clones } from './clones'
 
@@ -119,7 +119,7 @@ export class GpWorld {
   protected decals!: Decals
   protected shells!: Shells
   protected fx!: ReturnType<typeof buildFx>
-  protected signs!: T.Mesh
+  protected signs!: T.Group
   protected karts: KartView[] = []
   protected holiday = false
   protected ghost: GpGhost | null = null
@@ -254,7 +254,13 @@ export class GpWorld {
         ),
     )
     this.scene.add(this.clones.group)
-    this.signs = signs.build()
+    this.signs = signs.build(
+      theme.rooms &&
+        ((x, y, z) =>
+          plot.seenFrom(
+            Math.floor(track.samples[nearestSample(track, x, y, z)].s / CHUNK),
+          )),
+    )
     yield 'signs'
     this.water = buildWater(stage, theme)
     this.sky = buildSky(this.here, theme.sky.horizon)
@@ -695,6 +701,7 @@ export class GpWorld {
     this.toys.view(cam, far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
+    this.readable(room)
     this.env?.use(this.track.samples[i].s, pane)
     this.station = this.track.samples[i].s
   }
@@ -714,9 +721,16 @@ export class GpWorld {
     this.water.view(eye, far, at.under ? 1 : 0)
     this.water.mesh.visible = this.away < 0.95 && !this.dry
     this.sky.mesh.visible = this.signs.visible = !at.under
+    this.readable(room)
     this.sky.disc(false)
     gl.render(this.scene, eye)
     this.sky.disc(true)
+  }
+
+  /** Leaves out the signs that nobody can see from this room. */
+  private readable(room: number) {
+    for (const o of this.signs.children)
+      o.visible = !room || !!(o.userData.rooms & room)
   }
 
   /** How much of a world apart the lens sees: from there no sea shows. */

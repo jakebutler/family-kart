@@ -120,7 +120,7 @@ const cloud = (lap: number): Partial<LapSky> => ({
  * Above it the station is as black as the sky around it, and comes out of the
  * dark as one gets nearer.
  */
-const dark: Partial<LapSky> = { near: 40, far: 150, fog: '#07071a' }
+const dark: Partial<LapSky> = { near: 30, far: 190, fog: '#191034' }
 
 const places: NonNullable<Theme['sky']['places']> = [
   // No daylight reaches the X-ray machine.
@@ -330,7 +330,7 @@ const orbit = `
       vec2 up_ = low.xz * 0.004;
       float heap = texture(uSkin, vec3(p * 5.0 + wind, CLOUD)).r - 0.5
         + 0.5 * (texture(uSkin, vec3(p * 17.0 + wind, CLOUD)).r - 0.5)
-        + 0.22 * (texture(uSkin, vec3(p * 53.0, CLOUD)).g - 0.45);
+        + 0.07 * (texture(uSkin, vec3(p * 53.0, CLOUD)).g - 0.45);
       float cloud = smoothstep(0.1, 0.5, fronts * 1.25 + heap);
       float heap2 = texture(uSkin, vec3((p + up_) * 5.0 + wind, CLOUD)).r - 0.5
         + 0.5 * (texture(uSkin, vec3((p + up_) * 17.0 + wind, CLOUD)).r - 0.5);
