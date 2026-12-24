@@ -13,6 +13,8 @@ export class Flight {
   t = 0
   private cut = -1
   private going = false
+  /** For pictures of it: it stays at this second until somebody has enough. */
+  held: number | null = null
   private began = 0
   private root = document.createElement('section')
   private resolve!: () => void
@@ -44,8 +46,10 @@ export class Flight {
 
   /** False once it is over. */
   frame(ms: number) {
-    if (this.going) this.t += Math.min(ms, 250) / 1000
-    const late = this.going && performance.now() - this.began > 14000
+    if (this.held !== null) this.t = this.held
+    else if (this.going) this.t += Math.min(ms, 250) / 1000
+    const late =
+      this.going && this.held === null && performance.now() - this.began > 14000
     const shot = late ? null : this.draw(this.t)
     if (!shot) {
       this.land()

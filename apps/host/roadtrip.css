@@ -138,15 +138,17 @@
 }
 .trip-result {
   gap: 0.63em;
-  margin: calc(1.2 * var(--s)) auto calc(0.5 * var(--s));
-  padding: 0.55em 1em 0.45em;
-  font: 900 calc(1.6 * var(--s)) / 1.1 var(--type);
+  margin: calc(0.9 * var(--s)) auto calc(0.4 * var(--s));
+  padding: 0.5em 0.9em 0.42em;
+  font: 900 calc(1.5 * var(--s)) / 1.1 var(--type);
   color: var(--cream);
   background: var(--pine);
   border-radius: var(--cut);
   animation: stamp 0.42s ease-out;
 }
 .trip-result small {
+  margin-left: auto;
+  white-space: nowrap;
   color: var(--gold);
 }
 .trip-result svg {

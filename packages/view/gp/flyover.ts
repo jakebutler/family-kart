@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { GpKart, GpRide, GpSample, GpTrack } from '../../gp'
-import { sampleAt } from '../../gp/track'
+import { flightPlace } from '../../gp/rides/cannon'
+import { blankFrame, frameOf, type GpAtPose, sampleAt } from '../../gp/track'
 import { HORIZON } from './chase'
 
 /** One stretch that the lens flies along, and what one does there. */
@@ -10,8 +11,8 @@ export type Take = {
   /** Metres above the road and to its right. */
   up: number
   side: number
-  /** Metres above the road at both ends, for a stretch through the air. */
-  arc?: number
+  /** Off the road: down on a parachute, or along the flight of a cannon. */
+  air?: 'glide' | Extract<GpRide, { kind: 'cannon' }>
   word: string
 }
 
@@ -20,6 +21,8 @@ const SPAN = 1.9
 const GRID = 2.3
 /** Metres that the lens flies in one stretch. */
 const REACH = 46
+/** How far up or down it looks in a flight, for each metre ahead. */
+const STEEP = 1.1
 
 const WORDS: Record<GpRide['kind'], string> = {
   mag: 'Drive on the ceiling!',
@@ -70,7 +73,13 @@ export function reel(track: GpTrack, most = 3): Take[] {
     met.add(r.kind)
     const word = LOOKS[('look' in r && r.look) || ''] ?? WORDS[r.kind]
     if (r.kind === 'cannon')
-      add(r.s0, r.s1, word, { s0: r.s0 - 8, s1: r.s0 + 42, arc: r.up, up: 6 })
+      add(r.s0, r.s1, word, {
+        s0: r.s0 - 8,
+        s1: r.s0 + Math.min(72, (r.s1 - r.s0) * 0.45),
+        up: 3.4,
+        side: 2.4,
+        air: r,
+      })
     else if (r.kind === 'mag' && r.pipe)
       add(r.s0, r.s1, word, { up: Math.min(3.6, r.pipe * 0.6), side: 0 })
     else if (r.kind === 'rail') add(r.s0, r.s1, word, { up: 6.5, side: 3 })
@@ -83,7 +92,7 @@ export function reel(track: GpTrack, most = 3): Take[] {
       s1: Math.min(a.s0 + 64, a.s1),
       up: 6,
       side: 3,
-      arc: 0,
+      air: 'glide',
       word: 'Fly!',
     })
   for (const w of track.water) add(w.s0, w.s1, 'Dive!', { up: 3.2 })
@@ -109,6 +118,7 @@ export class Flyover {
   private takes: Take[]
   private a: GpSample = {} as GpSample
   private b: GpSample = {} as GpSample
+  private over = blankFrame()
   private pos = new T.Vector3()
   private at = new T.Vector3()
   private up = new T.Vector3()
@@ -153,25 +163,35 @@ export class Flyover {
       const s = take.s0 + (take.s1 - take.s0) * u
       const a = this.along(s, this.a)
       const b = this.along(s + 15, this.b)
-      // To the right of the way: ahead times up.
-      const rx = a.ty * a.nz - a.tz * a.ny
-      const ry = a.tz * a.nx - a.tx * a.nz
-      const rz = a.tx * a.ny - a.ty * a.nx
-      const side = take.side * (1.6 - 1.2 * u)
-      this.pos.set(
-        a.x + a.nx * take.up + rx * side,
-        a.y + a.ny * take.up + ry * side,
-        a.z + a.nz * take.up + rz * side,
-      )
-      this.at.set(b.x + b.nx * 1.4, b.y + b.ny * 1.4, b.z + b.nz * 1.4)
-      if (take.arc !== undefined) {
-        // It leaves the road where the karts do, and sinks as they do.
-        const start = this.along(take.s0, this.b).y
-        const air = start + take.up + take.arc * 4 * u * (1 - u) - 5 * u * u
-        this.pos.y = Math.max(this.pos.y, air)
-        this.at.y = Math.max(this.at.y, this.pos.y - 5 - 4 * u)
+      // A sample's own normal points to the left. Up is in its frame.
+      const f = frameOf(a, take.side * (1.6 - 1.2 * u), take.up, this.over)
+      this.pos.set(f.x, f.y, f.z)
+      this.up.set(f.ux, f.uy, f.uz).lerp(cam.up, 0.15)
+      const g = frameOf(b, 0, 1.4, this.over)
+      this.at.set(g.x, g.y, g.z)
+      if (take.air) {
+        // Whoever flies sees a level horizon, wherever the road below goes.
+        this.up.copy(cam.up)
+        if (take.air === 'glide') {
+          // It leaves the road where the karts do, and sinks as they do.
+          const start = this.along(take.s0, this.b).y
+          const high = start + take.up - 5 * u * u
+          this.pos.y = Math.max(this.pos.y, high)
+          const far = this.along(s + 34, this.b)
+          this.at.set(far.x, Math.max(far.y, this.pos.y - 7 - 5 * u), far.z)
+        } else {
+          this.shot(take.air, s, take.side, take.up, this.pos)
+          this.shot(take.air, s + 14, 0, 1.4, this.at)
+          // Any steeper, and there would be nothing in the picture but sky.
+          const far = Math.hypot(this.at.x - this.pos.x, this.at.z - this.pos.z)
+          const rise = T.MathUtils.clamp(
+            this.at.y - this.pos.y,
+            -far * STEEP,
+            far * STEEP,
+          )
+          this.at.y = this.pos.y + rise
+        }
       }
-      this.up.set(a.nx, a.ny, a.nz).lerp(cam.up, 0.15)
       if (this.up.lengthSq() > 0.1) cam.up.copy(this.up.normalize())
       cam.fov = 68
     } else {
@@ -184,6 +204,21 @@ export class Flyover {
     cam.lookAt(this.at)
     cam.near = 0.1
     cam.far = HORIZON
+  }
+
+  /** A place beside whoever a cannon has fired, or on the road before it. */
+  private shot(
+    c: Exclude<Take['air'], 'glide' | undefined>,
+    s: number,
+    side: number,
+    up: number,
+    out: T.Vector3,
+  ) {
+    const u = (s - c.s0) / (c.s1 - c.s0)
+    const f = frameOf(this.along(s, this.a), side, up, this.over)
+    out.set(f.x, f.y, f.z)
+    if (u <= 0) return
+    out.y = flightPlace(this.track, c, u, side, {} as GpAtPose).y + up
   }
 
   /** From the first one on the grid to the last one, close to their faces. */
