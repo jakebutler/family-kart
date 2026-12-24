@@ -154,6 +154,7 @@ function one(root: T.Object3D, { size, horns, lights, young }: Sort) {
       1.5,
       { fine: 1.2, pole: [0, 1, 0], front: 1 },
     )
+    if (young) return
     // A shaggy chest.
     mane(
       c,
@@ -233,7 +234,7 @@ function one(root: T.Object3D, { size, horns, lights, young }: Sort) {
     pelt(c, 0.03).sculpt(
       (x, y, z) => {
         const a = Math.abs(x)
-        const ring = 1 - Math.hypot((y - 0.05) / 0.1, (z + 0.17) / 0.12)
+        const ring = 1 - Math.hypot((y - 0.06) / 0.075, (z + 0.16) / 0.088)
         const base = mix(young ? TAN : '#8a6440', TAN, rise(0.02, -0.3, z))
         return split(
           base,
