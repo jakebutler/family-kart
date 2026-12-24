@@ -535,12 +535,12 @@ function gate(b: Bag, far: boolean) {
 
 /** The way up to the sun deck: arrows on the planks and an arch of bulbs. */
 function wayUp(stage: Stage) {
-  const s0 = BAIL + 33
+  const s0 = BAIL + 37
   const p = stage.sample(s0)
   stage.plot.at(s0).forEach((b, far) => {
     const a = new Paint(stage, b, BAIL)
     a.kind = MAT.road
-    for (const [i, d] of [15, 20, 25, 30].entries()) {
+    for (const [i, d] of [19, 24, 29, 34].entries()) {
       const lat = -5.6 - i * 2.1
       a.layer = 1
       a.arrow('#20304f', d - 0.25, lat, 3.7, 3.5)
