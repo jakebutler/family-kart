@@ -32,7 +32,7 @@ export function themeOf(key: string) {
   if (theme) return theme
   throw Error(
     THEMES[key]
-      ? `Load the scenery for "${key}" first: loadLook, or import gp/all.`
+      ? `Load the scenery for "${key}" first: loadTheme, or import gp/all.`
       : `No Grand Prix scenery for "${key}".`,
   )
 }

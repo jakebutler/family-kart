@@ -7,82 +7,18 @@ import { paceOf } from '../../gp/rides/mag'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart, GpSample, GpTrack } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
-import { buildKart, type Mood } from '../kart'
+import { modelKart, type Mood } from '../kart'
+import { eagle as eagleCarry } from '../cast/eagle'
+import { loose } from '../cast/clay'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
-import { KART_SHOWN } from './kart-shown'
-import { ink } from './mesh'
-import { joint, Rig } from './rig'
-import type { ShownJoints } from './shown'
+import { Doll } from './doll'
+import type { GpQuality } from './quality'
 import type { RoadSurface } from './surface'
 import { ballHeart } from './toys'
 
-/** The bald eagle that lifts a lost kart back to the road. */
-function eagleCarry() {
-  const g = joint(null, 0, 3.1, 0, (b) => {
-    b.tube('#4a3426', 0, 0.02, 0.75, 0.16, 0, 0.06, 0.1, 0.38, 6)
-    b.tube('#5a4030', 0, 0.06, 0.1, 0.38, 0, 0.2, -0.62, 0.24, 6)
-    b.tube('#fff8ea', 0, 0.2, -0.6, 0.25, 0, 0.32, -1.02, 0.2, 6)
-    b.tube('#ffb51f', 0, 0.3, -1, 0.12, 0, 0.18, -1.38, 0.02, 4)
-    b.box('#1d2333', -0.17, 0.36, -0.94, 0.06, 0.09, 0.1)
-    b.box('#1d2333', 0.17, 0.36, -0.94, 0.06, 0.09, 0.1)
-    b.box('#fff8ea', 0, 0.02, 1.02, 0.62, 0.07, 0.62)
-    for (const side of [-1, 1]) {
-      b.tube('#ffb51f', side * 0.2, -0.2, 0, 0.07, side * 0.3, -0.6, 0, 0.05, 4)
-      b.tube(
-        '#f3e2b8',
-        side * 0.3,
-        -0.55,
-        0,
-        0.035,
-        side * 0.55,
-        -2.3,
-        -0.35,
-        0.035,
-        3,
-      )
-      b.tube(
-        '#f3e2b8',
-        side * 0.3,
-        -0.55,
-        0,
-        0.035,
-        side * 0.55,
-        -2.3,
-        0.6,
-        0.035,
-        3,
-      )
-    }
-  })
-  const flaps = [-1, 1].map((side) =>
-    joint(g, side * 0.25, 0.15, -0.1, (b) => {
-      const inner: [number, number, number, number][] = [
-        [0, 0, -0.4, 0.45],
-        [1, 0.06, -0.52, 0.42],
-        [1.9, 0.02, -0.3, 0.5],
-        [2.5, -0.06, 0.1, 0.62],
-      ]
-      for (let k = 0; k < 3; k++) {
-        const c = ink(k === 2 ? '#33231a' : '#5a4030')
-        const [p, q] = [inner[k], inner[k + 1]]
-        const v = [
-          b.vert(side * p[0], p[1], p[3], c, 0.85),
-          b.vert(side * q[0], q[1], q[3], c, 0.85),
-          b.vert(side * p[0], p[1], p[2], c, 1.1),
-          b.vert(side * q[0], q[1], q[2], c, 1.1),
-        ]
-        b.quad(v[0], v[1], v[2], v[3])
-        b.quad(v[1], v[0], v[3], v[2])
-      }
-    }),
-  )
-  g.visible = false
-  return { eagle: g, flaps }
-}
-
 type Model = {
   root: T.Group
-  kart: ReturnType<typeof buildKart>
+  kart: ReturnType<typeof modelKart>
   glider: T.Group
   prop: T.Group
   eagle: T.Group
@@ -92,14 +28,14 @@ type Model = {
 function model(look: number, detail: PartDetail, holiday: boolean): Model {
   return withDetail(detail, () => {
     const who = driverOf(look)
-    const kart = buildKart(look, true, holiday)
+    const kart = modelKart(look, holiday)
     const root = new T.Group()
     root.add(kart.kart)
     kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
     const wing = glider(who)
     const blades = screw(who)
     const { eagle, flaps } = eagleCarry()
-    kart.kart.add(wing, blades, eagle)
+    kart.kart.add(loose(wing), blades, loose(eagle))
     return { root, kart, glider: wing, prop: blades, eagle, flaps }
   })
 }
@@ -113,7 +49,7 @@ export type KartView = Model & {
   sore: number
   /** An angle to look at, for a glance at a rival. */
   glance: number
-  rig: Rig
+  rig: Doll
   travel: number
   lastX: number
   lastZ: number
@@ -126,15 +62,24 @@ export type KartView = Model & {
   swim: number
 }
 
-/** Models of one kart: full, split-screen and distant. */
+/** The models that each quality is built with, finest first. */
+const LEVELS: Record<GpQuality, readonly PartDetail[]> = {
+  high: [0, 1, 2, 4],
+  medium: [2, 3, 4],
+  low: [3, 3, 4],
+}
+
+/** Models of one kart, from the finest to the one for the far distance. */
 export function buildGpKart(
   look: number,
-  phone: boolean,
+  quality: boolean | GpQuality,
   holiday = false,
-  shown: ShownJoints | undefined = KART_SHOWN,
 ): KartView {
-  const levels: PartDetail[] = phone ? [1, 1, 2] : [0, 1, 2]
-  const models = levels.map((d) => model(look, d, holiday))
+  const grade = typeof quality === 'string' ? quality : quality ? 'low' : 'high'
+  const levels = LEVELS[grade]
+  // The same model twice needs building once.
+  const models = [...new Set(levels)].map((d) => model(look, d, holiday))
+  const fine = grade === 'high'
   return {
     ...models[0],
     look,
@@ -142,11 +87,13 @@ export function buildGpKart(
     cheer: 0,
     sore: 0,
     glance: 0,
-    rig: new Rig(
+    rig: new Doll(
       models[0].root,
       models.map((m) => m.root),
-      shown,
-      true,
+      {
+        caster: fine ? model(look, 3, holiday).root : undefined,
+        furry: fine ? 2 : 0,
+      },
     ),
     travel: 0,
     lastX: 0,

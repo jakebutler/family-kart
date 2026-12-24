@@ -85,8 +85,8 @@ export function* relief(): Steps<T.DataTexture> {
 export const RICH_TINT = `
 #include <color_fragment>
 {
-  facing = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
-  // Rolling ground is smooth. Everything else keeps its crisp facets.
+  facing = normalize(vFacing);
+  // Rolling ground is smoother still.
   if (vCalm.w > 0.5 && dot(facing, normalize(vCalm.xyz)) > 0.55) facing = normalize(mix(facing, vCalm.xyz, 0.82));
   vec3 side = abs(facing);
   bool flat_ = side.y > 0.55;
