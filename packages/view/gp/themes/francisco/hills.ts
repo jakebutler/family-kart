@@ -44,8 +44,18 @@ function* row(
     const sides = c ? Math.sign(s - c) * side : 0
     stage.stand(at, (b, far) => {
       victorian(b, far, seed, { sides })
-      if (open && !sides)
-        bareWalls(b, seed, storeysOf(seed), (turn) => turn === 2 - side)
+      // Those who climb the tower look down on the backs of them all.
+      const [dx, dz] = [c0.x - at.x, c0.z - at.z]
+      const d = Math.hypot(dx, dz)
+      const faces = (turn: number) => {
+        const a = (turn * Math.PI) / 2 - at.yaw
+        return d < 200 && (Math.sin(a) * dx + Math.cos(a) * dz) / d > 0.15
+      }
+      bareWalls(b, seed, storeysOf(seed), (turn) =>
+        turn === 2
+          ? faces(2)
+          : !sides && ((open && turn === 2 - side) || faces(turn)),
+      )
     })
     yield 'houses'
   }

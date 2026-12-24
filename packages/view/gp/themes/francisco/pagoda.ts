@@ -318,10 +318,11 @@ function crossed(stage: Stage, c: { x: number; z: number }) {
     const p = stage.sample(s)
     list.push([Math.atan2(p.x - c.x, p.z - c.z), p.y])
   }
-  return (turn: number, y: number) =>
+  // `under` metres below the road it has to end, or it would stick out there.
+  return (turn: number, y: number, under = 2.4) =>
     list.some(([a, h]) => {
       const d = Math.abs(((a - turn + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
-      return d < 0.16 && y > h - 2.4 && y < h + CEILING + 8.4
+      return d < 0.2 && y > h - under && y < h + CEILING + 8.4
     })
 }
 
@@ -357,6 +358,7 @@ function* core(stage: Stage) {
       round(SIDES, (sin, cos, k, turn) => {
         if (hidden(turn, y + 1)) return
         const half = Math.PI / SIDES
+        if (hidden(turn + half * 2, y + 1)) return
         const [s2, c2] = [Math.sin(turn + half), Math.cos(turn + half)]
         // A red pillar, a window with a lattice, and a band of brackets.
         b.kind = KIND.wood
@@ -416,7 +418,8 @@ function* core(stage: Stage) {
           1,
           { y: turn + half },
         )
-        // A small eave of copper over the window, swept up at the corner.
+        // A small eave of copper over the window, where there is room for it.
+        if (hidden(turn, y + 1, 9) || hidden(turn + half * 2, y + 1, 9)) return
         b.kind = KIND.roof
         b.box(
           COPPER[k % 3],
