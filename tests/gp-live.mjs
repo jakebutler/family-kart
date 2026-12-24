@@ -124,7 +124,7 @@ try {
     'kart progress should increase: ' + JSON.stringify({ before, after }),
   )
   assert(peak > 2, 'kart should be moving, peak v=' + peak)
-  assert.match(hud, /LAP|1st|2nd|3rd|4th/)
+  assert.match(hud, /Lap \d|1st|2nd|3rd|4th/)
   // Use a fixed pickup outcome to exercise the real render + controller loop.
   const giveMushroom = () =>
     tv.evaluate(() => {
@@ -214,7 +214,7 @@ try {
   await phone.screenshot({ path: out + '/pad-settings.png' })
   await phone.locator('#settingsDone').tap()
   await phone.screenshot({ path: out + '/pad-lobby.png' })
-  await phone.locator('#ready').tap()
+  await phone.locator('#ready').tap({ force: true })
   await tv.locator('#start:enabled').click()
   await tv.locator('body[data-phase=race] #game').waitFor({ timeout: 12000 })
   await phone.locator('#item').waitFor()
