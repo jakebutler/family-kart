@@ -530,9 +530,14 @@ function easeSteer(
   const firm = Math.min(1, Math.abs(steer))
   let free = 1 - 0.72 * firm
   if (pull * steer < 0) {
+    // A child holds the stick over until the kart faces the wall. Nobody who
+    // only wants another lane turns that far away from the road.
+    const off = wrapPi(k.yaw - sm.yaw) * Math.sign(steer)
+    const lost = Math.max(0, Math.min(1, (off - 0.2) / 0.25))
     const drift = k.vx * rightX(sm.yaw) + k.vz * rightZ(sm.yaw)
     const soon = hit.lateral + drift * 0.6
-    if (soon > left && soon < right) free *= Math.max(0, 1 - firm * 1.7)
+    if (soon > left && soon < right)
+      free *= Math.max(lost, Math.max(0, 1 - firm * 1.7))
   }
   return Math.max(-1, Math.min(1, steer + pull * free * gp.tune.helpSteer))
 }

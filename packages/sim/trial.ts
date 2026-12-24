@@ -27,7 +27,7 @@ export function dealTrial(race: Race) {
  * level a first try with a late thumb and no items still wins bronze.
  */
 const MARGIN: Record<Skill, [number, number, number]> = {
-  easy: [1.04, 1.15, 1.4],
+  easy: [1.02, 1.15, 1.4],
   normal: [1.02, 1.08, 1.22],
   hard: [1, 1.04, 1.12],
 }
