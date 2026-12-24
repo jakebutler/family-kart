@@ -345,6 +345,94 @@ export function* plantHills(stage: Stage) {
   }
 }
 
+/** What makes a ramp of the bed of a truck: wheels, lamps and a promise. */
+function towTruck(stage: Stage) {
+  const [S0, S1, L0, L1] = [246, 264, -10.4, -4.4]
+  const mid = (L0 + L1) / 2
+  const rise = (s: number) => ((s - S0) / (S1 - S0)) * 1.6
+  for (const s of [255.5, 258.6, 261.7])
+    stage.stand(stage.onRoad(s, mid), (b, far) => {
+      const r = Math.min(0.62, rise(s) * 0.5 + 0.12)
+      for (const e of [-1, 1]) {
+        const x = (e * (L1 - L0)) / 2
+        b.kind = KIND.rubber
+        b.tube(
+          '#2b2d38',
+          x - e * 0.05,
+          r,
+          0,
+          r,
+          x + e * 0.36,
+          r,
+          0,
+          r,
+          far ? 8 : 22,
+        )
+        b.kind = KIND.steel
+        b.tube(
+          '#d9dde3',
+          x + e * 0.3,
+          r,
+          0,
+          r * 0.6,
+          x + e * 0.4,
+          r,
+          0,
+          r * 0.44,
+          far ? 6 : 18,
+        )
+        b.kind = KIND.gloss
+        b.box('#e2472d', x + e * 0.18, r * 2 + 0.12, 0, 0.5, 0.1, 1.7)
+        b.kind = KIND.plain
+      }
+    })
+  // Lamps that turn, at both corners of the far end.
+  for (const lat of [L0 - 0.35, L1 + 0.35]) {
+    const at = stage.onRoad(S1 - 0.4, lat)
+    stage.stand(at, (b, far) => {
+      b.kind = KIND.steel
+      b.tube('#39435c', 0, 0, 0, 0.09, 0, 3.1, 0, 0.09, far ? 4 : 10)
+      b.kind = KIND.gloss
+      b.glow = 1
+      ball(b, '#ffa21e', 0, 3.4, 0, 0.3, 0.36, far ? 6 : 16, far ? 4 : 10)
+      b.glow = 0
+      b.kind = KIND.plain
+    })
+    stage.lamp(at, '#ffa21e', 9, 1, 3.2)
+  }
+  // The board hangs high over the way up.
+  const at = stage.onRoad(S0 - 1, mid)
+  stage.stand(at, (b, far) => {
+    b.kind = KIND.steel
+    for (const x of [-3.5, 3.5])
+      b.tube('#39435c', x, -0.2, 0, 0.13, x, 6.6, 0, 0.11, far ? 5 : 12)
+    b.box('#39435c', 0, 6.5, 0, 7.2, 0.18, 0.18)
+    b.kind = KIND.gloss
+    b.box('#e2472d', 0, 5.5, 0, 6.6, 1.7, 0.16)
+    b.kind = KIND.plain
+    if (far) return
+    // A hook as large as the promise.
+    b.kind = KIND.steel
+    pipe(
+      b,
+      '#c4ccd4',
+      Array.from({ length: 12 }, (_, i): [number, number, number] => {
+        const a = 1.4 - i * 0.42
+        return [Math.cos(a) * 0.42, 7.6 + Math.sin(a) * 0.42, 0]
+      }),
+      0.1,
+      8,
+    )
+    b.kind = KIND.plain
+  })
+  stage.letter(at, "JAKE'S TOWING: HOP ON", 5.5, 0.12, 6.3, 1.4, {
+    back: '#ffc531',
+    edge: DUSK,
+    ink: DUSK,
+    lit: true,
+  })
+}
+
 export function* hills(stage: Stage) {
   const taken: [number, number][] = []
   const h = stage.site(HOME.s, HOME.lat)
@@ -371,6 +459,7 @@ export function* hills(stage: Stage) {
     3.6,
     false,
   )
+  towTruck(stage)
   // Street lamps on alternating sides.
   let side = 1
   for (const s of [200, 222, 244, 284, 304, 338, 360, 398, 424, 448]) {

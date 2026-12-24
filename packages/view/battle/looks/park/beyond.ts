@@ -1,12 +1,23 @@
 import type { Room } from '../../../../battle'
-import { bushFor, PLANTS } from '../../../gp/foliage'
+import { PLANTS } from '../../../gp/foliage'
 import { type Bag, hash, ink, KIND } from '../../../gp/mesh'
 import { person } from '../../../gp/people'
 import { ball, hang, lathe, pipe } from '../../../gp/shapes'
 import { standOf } from '../fort/boxes'
 import { card, type P2, upright, type V3 } from '../fort/card'
 import { path, round, steps } from './ground'
-import { bunch, CREAM, GOLD, PINK, RED, SKY, stall, TEAL } from './pieces'
+import {
+  bunch,
+  COPPER,
+  CREAM,
+  GOLD,
+  GOLDEN,
+  PINK,
+  RED,
+  SKY,
+  stall,
+  TEAL,
+} from './pieces'
 
 /** Everything round the park: the wall, the crowd, the fair and the hills. */
 
@@ -48,16 +59,18 @@ export function wall(b: Bag, far: boolean, room: Room) {
   line.forEach(({ x, z, dx, dz, at }, i) => {
     const [px, pz] = [x + dz * 0.62, z - dx * 0.62]
     const part = Math.floor(at / 9)
-    if (part % 3 === 2)
-      b.stamp(bushFor(0.5), {
-        x: px,
-        y: 1.06,
-        z: pz,
-        size: [0.4, 0.34 + 0.12 * hash(i), 0.4],
-        turn: i,
-        hues: LEAVES,
-      })
-    else
+    if (part % 3 === 2) {
+      // A low hedge, clipped: every other step is as long as one piece of it.
+      if (i % 2 === 0)
+        b.stamp(PLANTS.hedge, {
+          x: px + dx * 0.35,
+          y: 0.72,
+          z: pz + dz * 0.35,
+          turn: Math.atan2(dx, dz),
+          size: [0.66, 0.62, 1.03],
+          hues: [...LEAVES, '#6b4a36', '#ffffff'],
+        })
+    } else
       b.stamp(PLANTS.flowers, {
         x: px,
         y: 0.84,
@@ -532,12 +545,12 @@ export const WHEEL = { x: 0.55, z: -44, y: 21, r: 17 }
 /** Woods and single trees, but none in front of what people come to see. */
 export function woods(b: Bag, room: Room) {
   const near = [
-    PLANTS.oak,
-    PLANTS.maple,
-    PLANTS.birch,
-    PLANTS.oak,
-    PLANTS.cherry,
-    PLANTS.fir,
+    { model: PLANTS.oak },
+    { model: PLANTS.oak, hues: COPPER },
+    { model: PLANTS.oak, hues: GOLDEN },
+    { model: PLANTS.oak },
+    { model: PLANTS.cherry },
+    { model: PLANTS.fir },
   ]
   const clear = [
     ...TENTS.map(([x, z, r]) => [x, z, r + 8]),
@@ -554,7 +567,9 @@ export function woods(b: Bag, room: Room) {
     )
       continue
     const deep = out > 60
-    b.stamp(near[Math.floor(hash(i * 3.1) * 6)], {
+    const { model, hues } = near[Math.floor(hash(i * 3.1) * 6)]
+    b.stamp(model, {
+      hues,
       x,
       y: rise(x, z, out) - 0.1,
       z,

@@ -42,7 +42,7 @@ const LONG = DRAIN - LANES
 /** Height of the pier's planks, and its edges east and north. */
 export const PIER = { y: 3.9, x0: -262, x1: -42, n0: -178, n1: -112 }
 /** The glass with the score stands where the road turns away. */
-export const GLASS = { x: 3, n: -137, w: 38, h: 20, y: 12.6 }
+export const GLASS = { x: 16, n: -138, w: 38, h: 20, y: 12.6 }
 /** Middle of the big wheel. It turns its face to the table. */
 export const WHEEL = { x: -150, n: -190, y: 33, r: 25, face: 24 }
 

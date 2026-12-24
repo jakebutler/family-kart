@@ -1,7 +1,7 @@
 // Rosemary Row: a cardboard tunnel, the neighbour's garage with its machine,
 // and a street party that got out of hand.
 import { person, type PersonOpts } from '../../people'
-import { type Bag, hash, KIND } from '../../mesh'
+import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, hang, lathe, pipe, plate } from '../../shapes'
 import { PLANTS } from '../../foliage'
 import { type Draw, Grove, type Stage } from '../../stage'
@@ -140,6 +140,21 @@ function tunnel(stage: Stage) {
       b.kind = KIND.plain
     })
     void k
+  })
+  // The first box is taped to the wall, more or less.
+  const mouth = stage.onRoad(R.duct[0] + 0.1)
+  prop(stage, R.duct[0], mouth.x, mouth.y, mouth.z, mouth.yaw, (b, far) => {
+    b.kind = KIND.cardboard
+    for (const s of [-1, 1]) {
+      b.box('#c8995f', s * (half + 2.7), 5.4, 0, 5.4, 12, 0.16)
+      if (far) continue
+      b.kind = KIND.tape
+      b.box('#d9c08a', s * (half + 4.4), 4, 0.1, 2.4, 0.9, 0.04, { z: 0.1 * s })
+      b.box('#d9c08a', s * (half + 4.4), 7.4, 0.1, 2.4, 0.9, 0.04)
+      b.kind = KIND.cardboard
+    }
+    b.box('#bd8b52', 0, high + 1.7, 0, half * 2, 3.4, 0.16)
+    b.kind = KIND.plain
   })
   // Holes in the shape of stars let the day in.
   const wall = (
@@ -1165,35 +1180,33 @@ function gardens(stage: Stage) {
     const at = stage.site(s, lat)
     stage.stand(at, (b, far) => villa(b, far, HOMES[k]), 1.12)
     // A drive from the garage to the street.
-    const side = Math.sign(lat)
     const flip = HOMES[k].flip ? -1 : 1
-    stage.stand(
-      at,
-      (b) => {
-        b.kind = KIND.concrete
-        const long = Math.abs(lat) - 19
-        sheet(
-          b,
-          '#d8d3c6',
-          [flip * 8 - 3.2, 0.12, 6.4],
-          [6.4, 0, 0],
-          [0, 0, long],
-          [0, 1, 0],
-        )
-        b.kind = KIND.tile
-        sheet(
-          b,
-          '#d9a988',
-          [flip * -3 - 1, 0.12, 6.4],
-          [2, 0, 0],
-          [0, 0, long],
-          [0, 1, 0],
-        )
-        b.kind = KIND.plain
-      },
-      1.12,
-    )
-    void side
+    const [b] = stage.plot.at(at.s)
+    b.home()
+    const c = Math.cos(at.yaw)
+    const d = Math.sin(at.yaw)
+    // It lies on the lawn, wherever that goes, to the back of the pavement.
+    const strip = (x: number, half: number, color: string, kind: number) => {
+      b.kind = kind
+      let old: number[] | null = null
+      for (let z = 6.4; z <= Math.abs(lat) - 12.6; z += 1.2) {
+        const row = [-half, 0, half].map((o) => {
+          const [u, w] = [(x + o) * 1.12, z * 1.12]
+          const wx = at.x + u * c - w * d
+          const wz = at.z + u * d + w * c
+          return b.vert(wx, stage.land.height(wx, wz) + 0.09, wz, ink(color))
+        })
+        if (old)
+          for (const i of [0, 1]) {
+            b.tri(old[i], row[i], row[i + 1])
+            b.tri(old[i], row[i + 1], old[i + 1])
+          }
+        old = row
+      }
+      b.kind = KIND.plain
+    }
+    strip(flip * 8, 3.2, '#d8d3c6', KIND.concrete)
+    strip(flip * -3, 1, '#d9a988', KIND.tile)
   }
   const cars: [number, number, number, string, CarLook][] = [
     [283, -22.6, 0.3, '#ff7a3d', 'beetle'],

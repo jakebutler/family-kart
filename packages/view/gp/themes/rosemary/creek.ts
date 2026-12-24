@@ -10,12 +10,12 @@ import type { Stage } from '../../stage'
 import { FLOW, type Sheet } from '../../water'
 import { prop } from './draw'
 import {
+  BED,
   BLADES,
   CLOVER,
   DAISY,
   FALLEN,
   FIDDLE,
-  PEBBLES,
   RUSH,
   STONE,
   TOADSTOOL,
@@ -181,7 +181,7 @@ function stones(stage: Stage) {
       const y = a.y + 0.02
       const [x, z] = [a.x, a.z]
       stage.plot.both(s, (b) =>
-        b.stamp(PEBBLES, {
+        b.stamp(BED, {
           x,
           y,
           z,

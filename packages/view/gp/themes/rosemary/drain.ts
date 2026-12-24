@@ -17,9 +17,9 @@ const RAD = 7.4
 /** Where daylight falls in through a grating: stations from the mouth. */
 export const GRATES = [828, 862, 896, 924] as const
 
-const RUST = ['#9a5a34', '#a8633a', '#8c4f2d', '#b06d40', '#97583a']
-const TIN = ['#8b8f8e', '#7f8584', '#979a96']
-const SLIME = ['#5f8a4a', '#6d9a52', '#507a42']
+const RUST = ['#96583a', '#9f6040', '#8d5133', '#a66a45', '#925639']
+const TIN = ['#8a7f76', '#81776f', '#93887e']
+const SLIME = ['#66783f', '#718446', '#5b6d3a']
 
 /** Rust that ran down for forty years, and a green line where the water was. */
 export const drainLook = (): MagLook => ({
@@ -42,8 +42,8 @@ export const drainLook = (): MagLook => ({
     // Streaks run from the top toward the floor.
     const streak = noise2(col * 1.7 + (u > 0 ? 40 : 0), d * 0.04)
     if (streak > 0.6 && a > 0.3)
-      return pick(['#c98550', '#bd7746'], col + row * 0.2)
-    if (wet > 0.62) return pick(TIN, row * 0.7 + col * 1.9)
+      return pick(['#b87848', '#b07040'], col + row * 0.2)
+    if (wet > 0.7) return pick(TIN, row * 0.7 + col * 1.9)
     return pick(RUST, Math.floor(row / 2) * 1.1 + col * 0.37)
   },
   // Light through the gratings, and a little that has lost its way.

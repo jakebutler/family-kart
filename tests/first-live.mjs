@@ -44,10 +44,13 @@ async function open(width, height, phone = false) {
     hasTouch: phone,
   })
   const page = await context.newPage()
-  page.setDefaultTimeout(30000)
+  // E2E_PATIENCE=6 waits six times as long, for a computer with much to do.
+  page.setDefaultTimeout(30000 * Number(process.env.E2E_PATIENCE ?? 1))
+  pages.push(page)
   page.on('pageerror', (e) => errors.push(e.message))
   return page
 }
+const pages = []
 try {
   const tv = await open(960, 540)
   await tv.goto(url + '/host/?fly=0')
@@ -95,6 +98,11 @@ try {
   await alone.locator('body[data-phase=race]').waitFor({ state: 'attached' })
   assert.deepEqual(errors, [])
   console.log('One key starts a race on the keyboard')
+} catch (e) {
+  for (const [i, page] of pages.entries())
+    if (!page.isClosed())
+      await page.screenshot({ path: `${out}/failed-${i}.png` }).catch(() => {})
+  throw e
 } finally {
   await browser.close()
   server.kill()
