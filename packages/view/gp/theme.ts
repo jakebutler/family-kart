@@ -217,6 +217,11 @@ export type Theme = {
     right: Keys
     /** Height far from the road. `out` is metres outside the loop. */
     hills?(x: number, z: number, out: number): number
+    /**
+     * Ground that somebody levelled, for a square or a street: its height and
+     * how much of it counts there, 0 to 1.
+     */
+    level?(x: number, z: number): [y: number, share: number] | undefined
   }
   tones: Tones
   look(track: GpTrack): (p: GpSample) => Look

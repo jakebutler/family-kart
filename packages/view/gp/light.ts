@@ -188,6 +188,20 @@ vec3 gloomy(vec3 light, vec3 p) {
 vec3 gloomy(vec3 light, vec3 p) { return light; }
 #endif
 /**
+ * Grass is deeper and yellower than anybody paints it, so that karts and boxes
+ * stand out, and it grows in broad patches: dry, lush, and clover. What is not
+ * green keeps its colour. broad and drift are noise of two sizes.
+ */
+vec3 turfed(vec3 c, float broad, float drift) {
+  float green = smoothstep(0.1, 0.45, (c.g - max(c.r, c.b)) / max(c.g, 0.001));
+  float dry = smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5);
+  float clover = smoothstep(0.52, 0.72, drift * 0.8 + (1.0 - broad) * 0.25);
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  vec3 calm = mix(vec3(l), c, 0.94) * vec3(1.02, 1.0, 0.9) / (1.0 + 1.35 * l);
+  calm *= mix(vec3(0.66, 0.84, 0.8), vec3(1.42, 1.12, 0.76), dry) * mix(vec3(1.0), vec3(0.66, 0.84, 1.0), clover * 0.7);
+  return mix(c * mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), dry), calm, green);
+}
+/**
  * How white this place is with frost. up is how far it faces the sky, and
  * patchy is noise from 0 to 1 that leaves some of the colour bare.
  */
@@ -342,8 +356,8 @@ float shade9(highp sampler2DShadow map, vec3 q) {
 bool inside(vec3 q) {
   return all(greaterThan(q, vec3(0.002))) && all(lessThan(q, vec3(0.998)));
 }
-/** 1 in full sun, 0 in shadow. */
-float sunAt(vec3 p, vec3 n) {
+/** 1 in full sun, 0 in the shadow of what stands still. */
+float stillAt(vec3 p, vec3 n) {
   float side = clamp(dot(n, uSunDir), 0.0, 1.0);
   float open = 1.0;
   // Fine shadows close to the lens melt into the wide map farther off.
@@ -362,6 +376,12 @@ float sunAt(vec3 p, vec3 n) {
     if (inside(q)) wide = uSoft > 0.5 ? shade9(uSunMap, q) : shade4(uSunMap, q);
     open = mix(wide, open, fine);
   }
+  return mix(1.0, open, uCast);
+}
+/** The same with the shadows of what moves. */
+float sunAt(vec3 p, vec3 n) {
+  float side = clamp(dot(n, uSunDir), 0.0, 1.0);
+  float open = 1.0;
   if (uNear > 0.0 && open > 0.0) {
     vec3 q = (uNearMat * vec4(p + n * (0.03 + 0.07 * (1.0 - side)), 1.0)).xyz;
     if (inside(q)) {
@@ -369,12 +389,12 @@ float sunAt(vec3 p, vec3 n) {
       open *= mix(1.0, shade4(uNearMap, q), rim.x * rim.y * uNear);
     }
   }
-  return mix(1.0, open, uCast);
+  return stillAt(p, n) * mix(1.0, open, uCast);
 }
 /** Clouds that drift over the land. */
 float cloudAt(vec2 p) {
-  float c = texture2D(uNoise, p * 0.0021 + vec2(uTime * 0.0016, uTime * 0.0007)).g;
-  return 1.0 - 0.42 * smoothstep(0.5, 0.72, c) * uCast;
+  float c = texture2D(uNoise, p * 0.0034 + vec2(uTime * 0.004, uTime * 0.0017)).g;
+  return 1.0 - 0.52 * smoothstep(0.5, 0.68, c) * uCast;
 }
 /** How much open sky a point sees: less at the foot of things. */
 float openAt(vec3 p) {

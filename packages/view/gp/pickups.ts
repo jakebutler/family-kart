@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { boxHeight, coinHeight } from '../../gp/items'
 import { locate, place } from '../../gp/rides/mag'
-import { at, blankFrame, eulerOf, type GpFrame } from '../../gp/track'
+import { at, blankFrame, eulerOf, type GpFrame, onLap } from '../../gp/track'
 import {
   GP_ITEMS,
   type GpItemId,
@@ -138,6 +138,9 @@ export function buildPickups(
     bank: number
     /** How the road lies there, on a mag road. */
     lies?: Leaning
+    /** First and last lap that has it, counted by the race leader. */
+    lap0?: number
+    lap1?: number
   }
   const pads: Arrows[] = track.pads.map((d) => {
     const p = at(track, d.s, d.lateral)
@@ -169,6 +172,8 @@ export function buildPickups(
       karts: GpKart[],
       projectiles: GpProjectile[],
       decals: Decals,
+      /** The leader's lap: some pads and rings are there for one lap only. */
+      lap = 1,
     ) {
       for (const f of flocks) f.begin()
       const lanes = state.length >= spots.length ? 1 : 4
@@ -209,6 +214,7 @@ export function buildPickups(
       })
       // The next ring for anyone in the air or the river swells and beats.
       hoops.forEach((h, i) => {
+        if (!onLap(h, lap)) return
         let near = 0
         for (const k of karts) {
           if (k.mode !== 'glide' && k.mode !== 'swim') continue
@@ -228,6 +234,7 @@ export function buildPickups(
         )
       })
       for (const p of pads) {
+        if (!onLap(p, lap)) continue
         lean(p.lies ?? null)
         decals.add(
           DECAL.pad,

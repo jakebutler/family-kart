@@ -43,7 +43,7 @@ for (const s of [-1, 1]) {
   b.pad(s * 34, s * -1, s > 0 ? Math.PI : 0)
   b.pad(s * 15, s * 13.4, s * half)
 }
-b.box('picnic', 24, 11.6, 2.4, 2.6, 0.9, { yaw: deg(20) })
+b.box('picnic', 17, 20.6, 2.4, 2.6, 0.9, { yaw: deg(-8) })
 b.box('picnic', -17, -20.6, 2.4, 2.6, 0.9, { yaw: deg(-8), style: 1 })
 b.box('stall', -29.4, 17.8, 4.6, 3, 3.2, { yaw: deg(45) })
 b.box('stall', 29.4, -17.8, 4.6, 3, 3.2, { yaw: deg(225), style: 1 })
