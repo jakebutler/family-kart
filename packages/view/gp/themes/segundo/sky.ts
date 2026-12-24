@@ -102,32 +102,25 @@ const space = (lap: number): Partial<LapSky> => ({
   ][clamp(lap, 1, 3) - 1],
 })
 
-/** Heights between which the blue turns to black. In the middle all is white. */
-const LOW = 160
-const HIGH = 230
-export const DECK = (LOW + HIGH) / 2
-/** How much of orbit a lens at this height sees. */
-export const aloft = (y: number) => ease(LOW, HIGH, y)
+/** Height of a deck of cloud. The town is seen from below it, orbit from above. */
+export const DECK = 195
+/** How much of orbit a lens at this height sees: the blue turns to black. */
+export const aloft = (y: number) => ease(DECK - 9, DECK + 67, y)
 /** How deep in cloud it is. There one world is taken away for the other. */
-const thick = (y: number) => 1 - ease(16, 34, Math.abs(y - DECK))
+const thick = (y: number) => 1 - ease(7, 26, Math.abs(y - DECK))
 
-/**
- * On the way up the town sinks into haze, between the blue and the black. It
- * closes far beyond the rockets, so that these stay sharp all the way, and it
- * is as violet as the sky there: whatever is hidden in it stays hidden.
- */
-const haze = (lap: number): Partial<LapSky> => ({
-  near: 60,
-  far: 150,
-  fog: ['#453a94', '#6b3d80', '#171a58'][clamp(lap, 1, 3) - 1],
-})
-
-/** On the way down one falls through a cloud, which is white. */
-const white = (lap: number): Partial<LapSky> => ({
-  near: 24,
-  far: 120,
+/** In the cloud nothing shows but whoever flies beside. */
+const cloud = (lap: number): Partial<LapSky> => ({
+  near: 26,
+  far: 70,
   fog: ['#dfeaf6', '#f6c6ac', '#4a5a9c'][clamp(lap, 1, 3) - 1],
 })
+
+/**
+ * Above it the station is as black as the sky around it, and comes out of the
+ * dark as one gets nearer.
+ */
+const dark: Partial<LapSky> = { near: 40, far: 150, fog: '#07071a' }
 
 const places: NonNullable<Theme['sky']['places']> = [
   // No daylight reaches the X-ray machine.
@@ -191,14 +184,23 @@ const places: NonNullable<Theme['sky']['places']> = [
   {
     s0: S.launch[0],
     s1: S.wheel,
-    air: haze,
-    share: (_s: number, y: number) => thick(y),
+    air: dark,
+    share: (_s: number, y: number) =>
+      ease(DECK + 3, DECK + 11, y) * (1 - ease(DECK + 44, DECK + 108, y)),
   },
   {
-    s0: S.wheel,
+    s0: S.launch[0],
     s1: S.fall[1],
-    air: white,
+    air: cloud,
     share: (_s: number, y: number) => thick(y),
+  },
+  // From above the cloud no water shows but what the sky paints.
+  {
+    s0: S.launch[0],
+    s1: S.fall[1],
+    air: {},
+    share: (_s: number, y: number) => (y > DECK ? 1 : 0),
+    dry: true,
   },
 ]
 
@@ -387,12 +389,44 @@ const orbit = `
     // Blue turns to violet and then to black, from the top of the sky down.
     float over_ = max(0.0, d.y + 0.1);
     float dark_ = smoothstep(0.15, 0.95, uPlace + 1.1 * over_ * uPlace * (1.0 - uPlace));
-    col = mix(col, sky, d.y < 0.0 ? smoothstep(0.4, 0.7, uPlace) : dark_);
+    col = mix(col, sky, d.y < 0.0 ? smoothstep(0.1, 0.5, uPlace) : dark_);
     float way_ = smoothstep(0.05, 0.4, uPlace) * smoothstep(1.0, 0.62, uPlace);
     col += vec3(0.24, 0.1, 0.5) * way_ * exp(-over_ * 2.4) * (0.35 + 0.65 * day);
-    // The haze that one looks down on hides how one land becomes the other.
-    float inside = smoothstep(0.1, 0.4, uPlace) * smoothstep(0.94, 0.66, uPlace);
-    col = mix(col, uFog, inside * smoothstep(0.62, 0.02, d.y));
+    // A deck of cloud, which closes as one gets near. Through its holes one
+    // sees whatever lies behind it, and in the middle of it nothing but wisps.
+    float off_ = uEye.y - ${DECK.toFixed(1)};
+    float deep_ = abs(off_);
+    if (deep_ < 96.0) {
+      float shut = 1.0 - smoothstep(6.0, 40.0, deep_);
+      vec3 lit0 = uCloud * (1.06 - 0.12 * uNight);
+      vec3 dim0 = mix(uCloud * 0.6, uHorizon, 0.3);
+      if (off_ * d.y < 0.0) {
+        float way0 = min(3000.0, -off_ / d.y);
+        vec2 q = uEye.xz + d.xz * way0;
+        vec2 toward = uDir.xz * 16.0;
+        float heap0 = texture2D(uNoise, q / 640.0).r * 0.5
+          + texture2D(uNoise, q / 210.0).g * 0.32 + texture2D(uNoise, q / 64.0).r * 0.18;
+        float heap1 = texture2D(uNoise, (q + toward) / 640.0).r * 0.5
+          + texture2D(uNoise, (q + toward) / 210.0).g * 0.32 + texture2D(uNoise, (q + toward) / 64.0).r * 0.18;
+        float edge0 = mix(0.5, 0.05, shut);
+        float body0 = smoothstep(edge0, edge0 + 0.16, heap0);
+        float lit1 = clamp(0.62 + (heap0 - heap1) * 5.0 + (heap0 - 0.5) * 0.8, 0.0, 1.0);
+        float gone = smoothstep(420.0, 1500.0, way0) + smoothstep(60.0, 96.0, deep_);
+        col = mix(col, mix(dim0, lit0, lit1), body0 * max(0.0, 1.0 - gone) * 0.97);
+      }
+      // Wisps that rush past, and on the last night a flash of light in them.
+      float core = 1.0 - smoothstep(3.0, 17.0, deep_);
+      if (core > 0.0) {
+        float round_ = atan(d.z, d.x) * 0.1592;
+        float rush = texture2D(uNoise, vec2(round_ * 2.0, d.y * 0.22 - off_ * 0.021)).g;
+        float fine0 = texture2D(uNoise, vec2(round_ * 7.0, d.y * 0.4 - off_ * 0.05)).r;
+        vec3 wisp = mix(dim0, lit0 * 1.08, smoothstep(0.25, 0.75, rush * 0.65 + fine0 * 0.35));
+        wisp += uSun * pow(max(0.0, dot(d, uDir)), 5.0) * 0.5;
+        wisp += vec3(0.75, 0.85, 1.3) * smoothstep(0.7, 1.0, uNight)
+          * step(0.55, fract(sin(floor(uTime * 11.0)) * 4375.85)) * smoothstep(0.35, 0.8, rush) * 0.9;
+        col = mix(col, wisp, core);
+      }
+    }
   }
 `
 

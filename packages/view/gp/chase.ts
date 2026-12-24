@@ -226,7 +226,8 @@ export function frameChase(
   if (k.mode !== 'spin')
     state.yaw += wrapPi(k.yaw - state.yaw) * toward(tune.camYawLag)
   // Out of a cannon a kart runs away from the lens, but not far.
-  const follow = Math.min(1, dt * (11 + Math.max(0, v - 40) * 0.22))
+  const fast = shotNow && ride.lens !== undefined ? Math.hypot(v, k.vy) : v
+  const follow = Math.min(1, dt * (11 + Math.max(0, fast - 40) * 0.22))
   state.x += (k.x - state.x) * follow
   state.y += (k.y - state.y) * follow
   state.z += (k.z - state.z) * follow

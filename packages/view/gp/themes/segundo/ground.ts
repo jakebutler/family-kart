@@ -538,34 +538,29 @@ export const spans: Theme['spans'] = [
   { s0: S.fall[0] + 2, s1: S.fall[1] - 8, open: true, ...none },
 ]
 
-/** Stations at which one is deepest in the clouds, on the way up and down. */
+/**
+ * Where the lens passes the deck of cloud on the way up and down, and where the
+ * sky above it is black enough for the station to come out of it.
+ */
 export const CLOUDS = {
-  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.335,
-  // The lens looks down from some way above the kart, so it gets there later.
-  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.475,
+  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.314,
+  clear: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.418,
+  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.43,
 } as const
+
+const TOWN_SEEN = [
+  [0, CLOUDS.up - 24],
+  [CLOUDS.down + 24, S.lap],
+] as const
 
 /** Nobody sees the town from the station, nor the station from the town. */
 export const rooms: Theme['rooms'] = [
   {
-    s0: CLOUDS.up,
+    s0: CLOUDS.clear,
     s1: CLOUDS.down,
     sees: [[CLOUDS.up + 24, CLOUDS.down - 24]],
   },
-  {
-    s0: CLOUDS.down,
-    s1: S.lap,
-    sees: [
-      [0, CLOUDS.up - 24],
-      [CLOUDS.down + 24, S.lap],
-    ],
-  },
-  {
-    s0: 0,
-    s1: CLOUDS.up,
-    sees: [
-      [0, CLOUDS.up - 24],
-      [CLOUDS.down + 24, S.lap],
-    ],
-  },
+  { s0: CLOUDS.up, s1: CLOUDS.clear, sees: [] },
+  { s0: CLOUDS.down, s1: S.lap, sees: TOWN_SEEN },
+  { s0: 0, s1: CLOUDS.up, sees: TOWN_SEEN },
 ]
