@@ -122,10 +122,17 @@ async function play(arena) {
 
   async function begin() {
     for (const p of phones)
-      // It beats like a heart, and so never stands still.
-      await p.locator('body[data-ready=false] #ready').tap({ force: true })
-    await tv.locator('#start:enabled').click()
-    await phase(tv, 'countdown')
+      // It beats like a heart, and so never stands still. A tap on the page
+      // after a battle would still belong to that battle.
+      await p
+        .locator('body[data-phase=lobby][data-ready=false] #ready')
+        .tap({ force: true })
+    // Everybody is ready, so the battle also begins by itself a little later.
+    await tv.waitForFunction(() => {
+      if (document.body.dataset.phase !== 'lobby') return true
+      document.querySelector('#start:enabled')?.click()
+      return false
+    })
     await phase(tv, 'race')
     await phase(one, 'race')
     assert.deepEqual(
@@ -238,6 +245,16 @@ try {
   for (const arena of arenas) await play(arena)
   assert.deepEqual(errors, [])
   console.log('Battle rehearsal passed')
+} catch (e) {
+  const pages = browser.contexts().flatMap((c) => c.pages())
+  for (const [i, page] of pages.entries()) {
+    const at = await page
+      .evaluate(() => JSON.stringify(document.body.dataset))
+      .catch(() => 'no answer')
+    log('page', i, at)
+    await page.screenshot({ path: `${out}/failed-${i}.png` }).catch(() => {})
+  }
+  throw e
 } finally {
   box.done()
   await browser.close()
