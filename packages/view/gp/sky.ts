@@ -252,6 +252,66 @@ vec2 ridgeAt(float x, float n, float seed) {
     1.0 - 2.0 * smoothstep(top - soft, top + soft, f) + smoothstep(1.0 - soft, 1.0, f) - (1.0 - smoothstep(0.0, soft, f)));
 }
 /**
+ * A firework, in light to be added. \`p\` is measured from where it bursts, in
+ * the units of \`d.y\`, and \`t\` runs from 0 to 1: a rocket climbs, stars fly out
+ * with tails, slow down and sink, and at the end they glitter. \`seed\` is a
+ * whole number that makes each one different.
+ */
+vec3 fireworkAt(vec2 p, float t, float seed) {
+  float size = 0.11 + 0.09 * fract(seed * 0.37);
+  if (abs(p.x) > size * 1.35 || p.y > size * 1.35) return vec3(0.0);
+  vec3 hue = 0.55 + 0.45 * cos(6.28318 * (fract(seed * 0.381) + vec3(0.0, 0.33, 0.67)));
+  if (t < 0.16) {
+    // The rocket sways on its way up and leaves a thread of sparks.
+    float up = 1.0 - t / 0.16, head = -0.3 * up * up;
+    float x = p.x - 0.006 * sin(p.y * 40.0 + seed);
+    float low = head - p.y;
+    float thread = exp(-x * x * 4e5) * step(0.0, low) * exp(-low * 26.0);
+    return vec3(1.0, 0.72, 0.4) * (thread * 1.2 + exp(-(x * x + low * low) * 1.6e5) * 3.0);
+  }
+  t = (t - 0.16) / 0.84;
+  bool willow = fract(seed * 0.29) > 0.62;
+  if (willow) hue = vec3(1.0, 0.68, 0.28);
+  float out_ = 1.0 - exp(-4.4 * t), before = 1.0 - exp(-4.4 * max(0.0, t - (willow ? 0.42 : 0.24)));
+  float sink = (willow ? 0.17 : 0.1) * t * t, sank = (willow ? 0.17 : 0.1) * pow(max(0.0, t - 0.2), 2.0);
+  float wide = 0.0011 + 0.0011 * (1.0 - t);
+  vec3 sum = vec3(0.0);
+  for (int k = 0; k < 4; k++) {
+    // A ball of stars, seen from the side: rings of them, one in the other.
+    float f = float(k), many = 38.0 - f * 7.0, share = 1.0 - f * 0.235;
+    vec2 q = p + vec2(0.0, sink);
+    float turn = atan(q.y, q.x) / 6.28318 * many + f * 0.37 + seed;
+    float cell = floor(turn);
+    vec2 die = fract(sin(vec2(mod(cell, many) + f * 57.0 + seed * 3.1) * vec2(12.9898, 78.233)) * 43758.5453);
+    float a = (cell + 0.3 + 0.4 * die.x - f * 0.37 - seed) / many * 6.28318;
+    vec2 way = vec2(cos(a), sin(a));
+    float far = size * share * (0.7 + 0.42 * fract(die.x * 7.0 + die.y));
+    vec2 head = way * far * out_, tail = way * far * before + vec2(0.0, sink - sank);
+    vec2 line = head - tail;
+    float on = clamp(dot(q - tail, line) / max(dot(line, line), 1e-7), 0.0, 1.0);
+    vec2 off = q - tail - line * on;
+    // Stars go out one after the other, and flicker before they do.
+    float dies = 0.55 + 0.45 * die.y;
+    float flicker = mix(1.0, step(0.35, fract(die.x * 17.0 + uTime * (7.0 + 5.0 * die.y))), smoothstep(0.3, 0.6, t));
+    float burns = (1.0 - smoothstep(dies * 0.7, dies, t)) * flicker;
+    float streak = exp(-dot(off, off) / (wide * wide)) * on * on;
+    vec2 to = q - head;
+    float star = exp(-dot(to, to) / (wide * wide * 2.4));
+    sum += burns * (hue * streak * 2.1 + mix(hue, vec3(1.0), 0.35) * star * 3.0);
+  }
+  // What is left glitters down.
+  vec2 g = (p + vec2(0.0, sink * 1.25)) * 210.0, c = floor(g);
+  vec2 luck = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3))) + seed) * 43758.5453);
+  float speck = step(0.9, luck.x) * exp(-dot(g - c - 0.5, g - c - 0.5) * 14.0)
+    * step(0.55, fract(luck.y * 9.0 + uTime * 5.0));
+  sum += (hue * 0.5 + 0.5) * speck * 2.0 * smoothstep(0.3, 0.5, t) * (1.0 - smoothstep(0.6, 1.0, t))
+    * (1.0 - smoothstep(size * 0.5, size * 1.0, length(p + vec2(0.0, sink))));
+  // The bang lights up its own smoke.
+  float r2 = dot(p, p);
+  sum += (hue * 0.6 + 0.4) * (exp(-r2 * 900.0) * 1.8 * exp(-t * 22.0) + exp(-r2 / (size * size) * 2.2) * 0.16 * exp(-t * 5.0));
+  return sum;
+}
+/**
  * A far mountain or hill in the light of the sun, for horizon code. crest
  * is how high its outline is here, lean on which side of the summit this
  * is, from -1 to 1. Snow lies above snow, trees grow below wood: heights
