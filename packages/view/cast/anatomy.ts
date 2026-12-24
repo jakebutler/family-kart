@@ -7,6 +7,7 @@ import {
   limb,
   type Paint,
   type Rib,
+  ribAt,
   rise,
   type SkinPaint,
   split,
@@ -14,6 +15,9 @@ import {
 } from './clay'
 import type { Beat, Figure } from './figure'
 import { MAT } from './mats'
+import { Swing } from './swing'
+
+export { Swing }
 
 /** Bodies: soft shapes that run together, eyes, jaws, arms and tufts of fur. */
 
@@ -139,31 +143,6 @@ export function strokeAt(x: number, y: number, line: readonly number[]) {
     best = Math.min(best, Math.hypot(x - ax - dx * u, y - ay - dy * u))
   }
   return best
-}
-
-// -------------------------------------------------------------------- springs
-
-/** Something on a spring. It is stepped by the race's clock. */
-export class Swing {
-  at = 0
-  private speed = 0
-  /** `pull` is how hard it goes home, and `drag` how soon it stops swinging. */
-  constructor(
-    private pull = 0.05,
-    private drag = 0.13,
-  ) {}
-  step(goal: number, b: Beat) {
-    if (b.fresh) {
-      this.at = goal
-      this.speed = 0
-      return this.at
-    }
-    for (let i = 0; i < b.steps; i++) {
-      this.speed += (goal - this.at) * this.pull - this.speed * this.drag
-      this.at += this.speed
-    }
-    return this.at
-  }
 }
 
 // ----------------------------------------------------------------------- eyes
@@ -354,6 +333,16 @@ export type ArmSpec = {
   hurt?: Triple
   /** Where on the wheel they hold it, in radians from the top. */
   hold?: number
+  /** 1 is the right arm and -1 the left. */
+  sides?: number[]
+  /** Cloth over the arm, up to this share of the way to the wrist. */
+  sleeve?: {
+    to: number
+    paint: SkinPaint
+    skin: (c: Clay) => Clay
+    /** How much wider than the arm it is. */
+    wide?: number
+  }
 }
 
 const q1 = new T.Quaternion()
@@ -390,7 +379,7 @@ export function arms(f: Figure, a: ArmSpec) {
   const wheel = f.wheel
   const hold = a.hold ?? 0.95
   const reach = wheel ? (wheel.userData.r as number) : 0.22
-  const list = [1, -1].map((s) => {
+  const list = (a.sides ?? [1, -1]).map((s) => {
     const pole = new T.Vector3(...(a.pole ?? [0.75, -0.6, 0.35]))
     pole.x *= s
     const from = new T.Vector3(a.shoulder[0] * s, a.shoulder[1], a.shoulder[2])
@@ -422,18 +411,48 @@ export function arms(f: Figure, a: ArmSpec) {
           .clone()
           .normalize()
           .multiplyScalar(-r0 * 0.7)
-        a.skin(c).skin(
-          a.paint,
-          [
-            [inward.x, inward.y, inward.z, r0 * 0.55],
-            [0, 0, 0, r0],
-            [mid.x, mid.y, mid.z, (r0 + r1) * 0.51],
-            [u.x, u.y, u.z, r1 * 1.02],
-            [late.x, late.y, late.z, (r1 + r2) * 0.51],
-            [w.x, w.y, w.z, r2],
-          ],
-          { steps: 11, across: [0, 0, 1] },
+        const ribs: Rib[] = [
+          [inward.x, inward.y, inward.z, r0 * 0.55],
+          [0, 0, 0, r0],
+          [mid.x, mid.y, mid.z, (r0 + r1) * 0.51],
+          [u.x, u.y, u.z, r1 * 1.02],
+          [late.x, late.y, late.z, (r1 + r2) * 0.51],
+          [w.x, w.y, w.z, r2],
+        ]
+        const over = a.sleeve
+        if (!over || over.to < 0.95)
+          a.skin(c).skin(a.paint, ribs, { steps: 11, across: [0, 0, 1] })
+        if (!over) return
+        const wide = over.wide ?? 1.14
+        const n = 30
+        over.skin(c).skin(
+          over.paint,
+          Array.from({ length: n + 1 }, (_, i): Rib => {
+            const k = (i / n) * over.to
+            const [x, y, z, r] = ribAt(ribs, 0.02 + k * 0.98)
+            // Cloth bunches up at the elbow and above the cuff.
+            const elbow = Math.exp(-(((k - 0.6) / 0.13) ** 2))
+            const wrist = over.to > 0.9 ? rise(0.78, 0.92, k) : 0
+            const bunch = 0.075 * (elbow + wrist) * wave(i * 1.9)
+            return [x, y, z, r * wide * (1 + bunch)]
+          }),
+          { steps: 22, across: [0, 0, 1] },
         )
+        if (over.to < 0.95) {
+          const [x, y, z, r] = ribAt(ribs, over.to)
+          const [p, q, o] = ribAt(ribs, over.to - 0.05)
+          over
+            .skin(c)
+            .toward([x, y, z], [2 * x - p, 2 * y - q, 2 * z - o])
+            .hoop(
+              typeof over.paint === 'string' ? over.paint : '#ffffff',
+              0,
+              0,
+              0,
+              r * wide,
+              0.012,
+            )
+        }
       },
       0.45,
     )
@@ -460,7 +479,7 @@ export function arms(f: Figure, a: ArmSpec) {
       elbow: new T.Vector3(),
     }
   })
-  f.arms = [list[0].hand, list[1].hand]
+  f.arms = [list[0].hand, list.at(-1)!.hand]
   const cheer = a.cheer ?? [a.shoulder[0] + 0.32, a.shoulder[1] + 0.72, -0.12]
   const hurt = a.hurt ?? [0.36, a.shoulder[1] + 0.5, -0.34]
   const turn3 = new T.Quaternion()
@@ -571,6 +590,55 @@ export function paw(
         r * 0.015,
       )
   }
+}
+
+// ---------------------------------------------------------------------- tails
+
+/** Moves the joints of a tail: it wags, swings wide, bounces and droops. */
+export function whip(
+  f: Figure,
+  links: readonly T.Object3D[],
+  o: {
+    /** Wags by itself: how far, and how fast. */
+    wag?: number
+    speed?: number
+    /** How much faster in joy. */
+    glad?: number
+    loose?: number
+    /** Radians that the root stands up, and to which side. */
+    lift?: number
+    side?: number
+  } = {},
+) {
+  const { wag = 0.12, speed = 4, glad = 9, loose = 1, lift = 0, side = 0 } = o
+  const n = links.length
+  const [near, far, up] = [
+    new Swing(0.05, 0.12),
+    new Swing(0.028, 0.08),
+    new Swing(0.05, 0.1),
+  ]
+  // The phase runs on, or a change of speed would make it jump.
+  let phase = 0
+  f.moves.push((b) => {
+    const { turn, joy, woe, pace, air } = b
+    if (b.fresh) phase = b.t * speed
+    else phase += (b.steps / 60) * (speed + joy * glad)
+    const [p, q] = [near.step(turn, b) - turn, far.step(turn, b) - turn]
+    const hop = up.step(air * 0.7 + (b.bump ?? 0) * 0.7, b)
+    const swing = wag * (1 + joy * 1.6) * (1 - woe)
+    links.forEach((g, i) => {
+      const u = n > 1 ? i / (n - 1) : 0
+      g.rotation.y =
+        (i ? 0 : side) -
+        (p * (1 - u) + q * u) * 0.42 * loose +
+        swing * (0.45 + 0.75 * u) * wave(phase - u * 1.7)
+      g.rotation.x =
+        (i ? 0 : -lift + woe * (lift * 0.8 + 0.25)) -
+        hop * (0.1 + 0.16 * u) +
+        pace * 0.025 * wave(b.t * 13 - u * 3) +
+        (i ? woe * 0.05 : pace * 0.1)
+    })
+  })
 }
 
 // ----------------------------------------------------------------------- hair

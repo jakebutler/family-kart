@@ -111,7 +111,7 @@ await page.goto(
 )
 const began = Date.now()
 await page.addScriptTag({ content: bundle.outputFiles[0].text })
-await page.waitForFunction(() => window.gpLab?.ready, null, { timeout: 300000 })
+await page.waitForFunction(() => window.gpLab?.ready, null, { timeout: 600000 })
 ready = true
 console.log(`${course} built in ${Date.now() - began} ms`)
 
@@ -119,7 +119,7 @@ const settle = async () => {
   // Three frames: one to pose, one to draw, one to be sure.
   const n = await page.evaluate(() => window.gpLab.stats().frames)
   await page.waitForFunction((k) => window.gpLab.stats().frames >= k + 3, n, {
-    timeout: 60000,
+    timeout: 300000,
   })
 }
 const snap = async (name) => {

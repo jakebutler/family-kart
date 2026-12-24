@@ -27,7 +27,7 @@ import { cheerOf } from '../mood'
 import { Attention } from './attention'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
-import { buildGpKart, type KartView, poseKart } from './karts'
+import { buildGpKart, type KartView, poseKart, showKart } from './karts'
 import type { Trim } from './governor'
 import type { Lamps } from './lamps'
 import { lean } from './lean'
@@ -93,6 +93,7 @@ export class GpWorld {
   protected toys!: ReturnType<typeof buildToys>
   /** Hazards that somebody ran into, and when. */
   protected struck = new Map<number, number>()
+  protected boarded = new Map<number, number>()
   protected decals!: Decals
   protected shells!: Shells
   protected fx!: ReturnType<typeof buildFx>
@@ -300,12 +301,8 @@ export class GpWorld {
   protected sit(look: number, i: number) {
     const old = this.karts[i]
     if (old?.look === look) return
-    for (const mesh of old?.rig.meshes ?? []) {
-      mesh.removeFromParent()
-      disposeObject(mesh)
-    }
-    const k = buildGpKart(look, this.caps.phone, this.holiday)
-    k.rig.shine.value = 0.8
+    old?.rig.dispose()
+    const k = buildGpKart(look, this.caps.quality, this.holiday)
     this.karts[i] = k
     k.rig.addTo(this.scene)
   }
@@ -370,16 +367,22 @@ export class GpWorld {
       this.surface,
       this.caps.phone,
     )
-    if (fresh) this.struck.clear()
+    if (fresh) {
+      this.struck.clear()
+      this.boarded.clear()
+    }
     for (const e of gp.recent ?? gp.events)
       if (e.kind === 'flipper' || e.kind === 'bumper')
         this.struck.set(e.b, e.tick)
+      else if (e.kind === 'enter') this.boarded.set(e.b, e.tick)
     const frame = {
       tick: Math.max(0, race.tick - 1),
       on: gp.hazards !== false && !gp.school,
       lap,
       t,
       dt,
+      boarded: (ride: number) =>
+        (race.tick - (this.boarded.get(ride) ?? -Infinity)) / 60,
       struck: (id: number) => {
         const since = race.tick - (this.struck.get(id) ?? -99)
         return Math.max(0, 1 - since / 20)
@@ -555,12 +558,18 @@ export class GpWorld {
       this.ball.center.set(k.x, k.y + 1, k.z)
       if (!this.frustum.intersectsSphere(this.ball)) continue
       // A smaller pane shows the same detail from nearer by.
-      const [full, fair] = this.split ? [9, 20] : [15, 30]
-      view.rig.show(
-        k.seat === self.seat || d < full ? 0 : d < fair ? 1 : 2,
-        // Three metres for its size.
-        d < CAST_REACH + 3,
-      )
+      const own = k.seat === self.seat
+      const [full, near, fair] = this.split ? [0, 6, 15] : [7, 11, 28]
+      const fine =
+        d < full || (own && !this.split)
+          ? 0
+          : d < near || own
+            ? 1
+            : d < fair
+              ? 2
+              : 4
+      // Three metres for its size.
+      showKart(view, fine, d < CAST_REACH + 3, this.split)
     }
   }
 

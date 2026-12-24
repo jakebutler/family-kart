@@ -1,10 +1,10 @@
 // Trees, vineyards, and a hill with the street's name on it.
 import { ROSEMARY } from '../../../../gp/courses/rosemary'
 import type { GpSample } from '../../../../gp/types'
+import { PLANTS } from '../../foliage'
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
 import { flower } from '../../plants'
-import { lathe } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { broadleaf, palm } from '../../town'
 import { strokes, width } from './letters'
@@ -13,34 +13,9 @@ import { CHALK, GOLD, RED, ROYAL } from './palette'
 const R = ROSEMARY
 
 /** Dark green flames beside every villa. */
-export function cypress(b: Bag, far: boolean, tall: number, seed: number) {
-  const r = tall * 0.12
-  b.kind = KIND.leaf
-  b.phase = hash(seed)
-  b.sway = 0.04
-  lathe(
-    b,
-    (j) =>
-      ['#2f6b3f', '#3a7a48', '#35733f', '#478a50'][(j + Math.floor(seed)) % 4],
-    0,
-    0.2,
-    0,
-    [
-      [r * 0.5, 0],
-      [r, tall * 0.18],
-      [r * 0.96, tall * 0.42],
-      [r * 0.7, tall * 0.68],
-      [r * 0.34, tall * 0.88],
-      [0, tall],
-    ],
-    far ? 5 : 8,
-    seed,
-  )
-  b.sway = 0
-  b.kind = KIND.wood
-  b.tube('#7a5136', 0, -0.6, 0, 0.3, 0, 0.8, 0, 0.3, 5, false)
-  b.kind = KIND.plain
-  b.phase = 0
+export function cypress(b: Bag, _far: boolean, tall: number, seed: number) {
+  const r = tall * 0.086
+  b.stamp(PLANTS.cypress, { turn: seed, size: [r, tall / 11, r] })
 }
 
 const KINDS = {

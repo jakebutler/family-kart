@@ -1,12 +1,16 @@
 import * as T from 'three'
 import { dropPhotos, hangPhoto, hasPhoto } from '../../contracts/faces'
 import { season } from '../../contracts/holiday'
+import type { PartDetail } from '../geometry'
+import { boxOf } from '../gp/doll'
 import { buildKart, dropKart, type Mood } from '../kart'
 
 type Model = ReturnType<typeof buildKart>
 
 /** The size of a photo in pixels. */
 const PHOTO = 224
+/** A phone or a tablet: it shows a simpler model. */
+const handset = () => matchMedia('(pointer: coarse)').matches
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
@@ -33,11 +37,11 @@ class Studio {
     return this.gl.getContext().isContextLost()
   }
 
-  private model(look: number) {
-    const id = look + (season.on ? 1000 : 0)
+  private model(look: number, level: PartDetail) {
+    const id = look + (season.on ? 1000 : 0) + level * 10_000
     let m = this.models.get(id)
     if (!m) {
-      m = buildKart(look, false, season.on)
+      m = buildKart(look, season.on, level)
       this.models.set(id, m)
       this.scene.add(m.kart)
       // A phone need not hold every outfit that somebody has looked at.
@@ -64,14 +68,14 @@ class Studio {
 
   /** Head and shoulders, seen from the front. */
   photo(look: number) {
-    const m = this.model(look)
+    const m = this.model(look, 2)
     m.kart.rotation.y = 0
     m.kart.position.y = 0
     // Idle drivers look about. By now they look at the camera.
     m.animate(140, 0, 0, false)
     m.animate(146, 0, 0, false)
     m.kart.updateMatrixWorld(true)
-    const box = new T.Box3().setFromObject(m.figure.head)
+    const box = boxOf(m.figure.head)
     const size = box.getSize(new T.Vector3())
     const mid = box.getCenter(new T.Vector3())
     const tall = Math.min(1.75, Math.max(1.15, size.y * 1.04, size.x * 0.98))
@@ -101,7 +105,7 @@ class Studio {
     if (!w || !h) return
     if (out.width !== w) out.width = w
     if (out.height !== h) out.height = h
-    const m = this.model(look)
+    const m = this.model(look, handset() ? 2 : 0)
     m.animate(tick, pace, 0, false, mood)
     m.kart.rotation.y = yaw
     m.kart.position.y = (mood.joy ?? 0) * Math.abs(Math.sin(tick * 0.16)) * 0.16

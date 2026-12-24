@@ -216,7 +216,7 @@ export class Track {
       this.looks[i] = look
       const old = this.drivers[i]
       if (old) dropKart(old)
-      const { kart, body, wheels, animate } = buildKart(look, false, season.on)
+      const { kart, body, wheels, animate } = buildKart(look, season.on)
       this.poses[i] = animate
       this.bumps[i] = sideSparks(kart)
       this.drivers[i] = kart
