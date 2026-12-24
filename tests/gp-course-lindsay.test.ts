@@ -116,7 +116,8 @@ describe('Lindsay, Citrus Crossing GP', () => {
         starts.length
       )
     }
-    fair(belt(-7.3), belt(7.3), 1)
+    // The best way on each side of the guard: past the brush, past the stamps.
+    fair(belt(-4), belt(5.8), 1)
   })
 
   it('has a line through every aisle of the grove', () => {

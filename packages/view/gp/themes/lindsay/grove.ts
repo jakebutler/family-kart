@@ -574,6 +574,95 @@ function entry(stage: Stage) {
   stage.notice(1112, -15, 'HAY AHEAD. HEY!', 7, 1.6, 'warn', 3.4)
 }
 
+/**
+ * What the Juicer leaves on the road: a pool, tracks that dry up, and drops.
+ * Behind them arrows of chalk fan out, one for each alley.
+ */
+function trail(stage: Stage) {
+  const JUICE = ['#f79a1f', '#ffae3a', '#f08a17', '#ffbd55']
+  // The pool, with an edge like a splash.
+  const pool = (s: number, lat: number, r: number, seed: number) =>
+    sweep(
+      stage,
+      s - r,
+      s + r,
+      (q) => {
+        const u = (q - s) / r
+        const w =
+          r *
+          Math.sqrt(Math.max(0, 1 - u * u)) *
+          (0.72 + 0.5 * hash(Math.floor((q - s) * 2.2) + seed))
+        return [-1, -0.8, 0.1, 0.84, 1].map(
+          (v) => [lat + v * w, 0.03 + seed * 0.0008] as const,
+        )
+      },
+      (q, k) =>
+        k === 0 || k === 3 ? '#e8851f' : pickOf(JUICE, q * 1.7 + k * 5 + seed),
+      { step: 0.6, long: 2, kind: KIND.gloss },
+    )
+  pool(793, 0.6, 5.2, 1)
+  pool(800, -3.4, 2.6, 2)
+  pool(803.5, 3.8, 2.1, 3)
+  pool(808, -0.8, 1.5, 4)
+  for (let i = 0; i < 16; i++)
+    pool(
+      797 + hash(i * 3.1) * 22,
+      (hash(i * 7.7) - 0.5) * 15,
+      0.28 + hash(i * 5.3) * 0.5,
+      5 + i,
+    )
+  // Three karts drove through it, each on its way to another alley.
+  for (const [from, to, end] of [
+    [-1.8, -13, 830],
+    [0.4, 2.2, 834],
+    [2.4, 12, 827],
+  ])
+    for (const wheel of [-0.62, 0.62])
+      sweep(
+        stage,
+        794,
+        end,
+        (s) => {
+          const u = (s - 794) / (end - 794)
+          const mid = from + (to - from) * u * u * (1.6 - 0.6 * u) + wheel
+          const w = 0.17 * (1 - 0.55 * u)
+          return [
+            [mid - w, 0.028],
+            [mid + w, 0.028],
+          ]
+        },
+        // It dries: gaps come more and more often.
+        (s) =>
+          hash(s * 2.3 + wheel) < ((s - 794) / (end - 794)) ** 2 * 0.95
+            ? null
+            : pickOf(['#d97a22', '#e58a2c', '#cc6f1d'], s),
+        { step: 0.9, long: 4, kind: KIND.gloss },
+      )
+  for (let k = -3; k <= 3; k++)
+    for (let i = 0; i < 3; i++) {
+      const s = 823 + i * 4.6
+      const mid = k * AISLE * (0.72 + i * 0.13)
+      const lean = k * AISLE * 0.028
+      sweep(
+        stage,
+        s,
+        s + 1.5,
+        (q) => {
+          const u = (q - s) / 1.5
+          const w = 1.5 * (1 - u)
+          return [
+            [mid - w - 0.55 + lean * u, 0.03],
+            [mid - w + 0.02 + lean * u, 0.03],
+            [mid + w - 0.02 + lean * u, 0.03],
+            [mid + w + 0.55 + lean * u, 0.03],
+          ]
+        },
+        (q, n) => (n === 1 ? null : pickOf(['#fff6e2', '#f6ead0'], q * 3 + n)),
+        { step: 0.5, long: 0.75 },
+      )
+    }
+}
+
 /** Open country: rows of orange trees, and more rows behind them. */
 export function* country(stage: Stage) {
   const { land, caps } = stage
@@ -642,5 +731,7 @@ export function* grove(stage: Stage) {
   pickers(stage)
   yield 'pickers'
   entry(stage)
+  trail(stage)
+  yield 'trail'
   for (const [s, lat] of MACHINES) stage.stand(stage.site(s, lat), machine)
 }

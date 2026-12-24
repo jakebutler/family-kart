@@ -37,6 +37,14 @@ export const PACKER = 342
 export const RUN = { s0: 348, s1: 786 }
 /** Three chutes side by side. */
 export const FORK = { s0: 566, s1: 632 }
+/** The guard between the express belt and the others. */
+export const GUARD = { s0: 226, s1: 304 }
+/** Its stamps, station and lateral: by turns right and left, so one can pass. */
+export const STAMPS = [
+  [248, 9.1],
+  [270, 5.8],
+  [292, 9.1],
+] as const
 /** Where the flume breaks off, over the county road, and goes on. */
 export const GAP = { s0: 732, s1: 748 }
 /** The Juicer squeezes from here on. */
@@ -229,8 +237,7 @@ export const TRACTOR = 902
 export const TREES = plantTrees()
 
 const BLOCKS: GpBlock[] = [
-  // The guard between the express belt and the others.
-  { s0: 226, s1: 304, lat0: 2.9, lat1: 3.9, look: 'guard' },
+  { ...GUARD, lat0: 2.9, lat1: 3.9, look: 'guard' },
   // The three chutes.
   { s0: FORK.s0, s1: FORK.s1, lat0: -4.9, lat1: -3.7, look: 'divider' },
   { s0: FORK.s0, s1: FORK.s1, lat0: 3.7, lat1: 4.9, look: 'divider' },
@@ -357,12 +364,13 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'tower',
     cheer: 'Outran the orange!',
     ouch: 'Orange you sorry?',
-    s: 1284,
+    // In sight from the jump over the railway on.
+    s: 1298,
     s1: LAP + 122,
-    speed: 19,
+    speed: 20,
+    warn: 2.4,
     sway: [
-      [1284, 0],
-      [1298, -5],
+      [1298, -6],
       [1306, -8.4],
       [1330, -8.4],
       [1348, -2],
@@ -386,7 +394,7 @@ const HAZARDS: GpHazardPlan[] = [
     s1: 330,
     lat: 7.3,
     wide: 7,
-    pace: 1.3,
+    pace: 1.36,
   },
   {
     kind: 'zone',
@@ -397,27 +405,27 @@ const HAZARDS: GpHazardPlan[] = [
     wide: 7,
     pace: 0.86,
   },
-  ...[236, 262, 288].map((s, i): GpHazardPlan => ({
+  ...STAMPS.map(([s, lat], i): GpHazardPlan => ({
     kind: 'drop',
     look: 'stamp',
     cheer: 'Grade A!',
     ouch: 'Second choice!',
     s,
-    lat: 7.3,
-    r: 1.8,
+    lat,
+    r: 1.7,
     tall: 6,
     up: 7,
     run: 1.7,
     every: 5.1,
-    delay: i * 1.7,
+    delay: i * 1.3,
   })),
   {
     kind: 'spinner',
     look: 'brush',
     cheer: 'Squeaky clean!',
     ouch: 'Scrub-a-dub!',
-    s: 206,
-    lat: -5.6,
+    s: 290,
+    lat: -6.3,
     len: 5,
     r: 0.6,
     every: 2.6,
@@ -427,7 +435,7 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'forklift',
     cheer: 'Beep beep!',
     ouch: 'Mind the forks!',
-    s: 178,
+    s: 176,
     wide: 13,
     r: 1.3,
     len: 3.4,
@@ -438,15 +446,15 @@ const HAZARDS: GpHazardPlan[] = [
     look: 'loose',
     cheer: 'Not my size!',
     ouch: 'Bowled over!',
-    s: 316,
-    s1: 208,
+    s: 272,
+    s1: 204,
     lat: -2,
     wide: 9,
-    r: 0.95,
+    r: 0.9,
     speed: 9,
     bounce: 0.6,
-    weave: 1.4,
-    every: 17.5,
+    weave: 1,
+    every: 21,
   },
   // The Orange Run: tyres and crates to bounce off, and other oranges.
   ...[

@@ -8,6 +8,7 @@ export {
   FORK,
   GAP,
   GROVE,
+  GUARD,
   HALL,
   JUICER,
   PACKER,
@@ -15,6 +16,7 @@ export {
   POND,
   RAILWAY,
   RUN,
+  STAMPS,
   TRACTOR,
   TREES,
 } from '../../../../gp/courses/lindsay'

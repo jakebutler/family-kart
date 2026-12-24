@@ -22,6 +22,8 @@ import {
   SHED,
   WHITE,
   YOLK,
+  GUARD,
+  STAMPS,
 } from './place'
 import { across, type Cut, roadSite, sweep } from './sweep'
 
@@ -298,8 +300,8 @@ function belts(stage: Stage) {
   // The guard carries a gutter full of oranges along with the race.
   sweep(
     stage,
-    226,
-    304,
+    GUARD.s0,
+    GUARD.s1,
     () => [
       [2.9, 0],
       [2.9, 1.15],
@@ -320,10 +322,58 @@ function belts(stage: Stage) {
           : MINT,
     { step: 2, long: 8 },
   )
-  for (let s = 226; s < 303.4; s += 0.62) {
+  for (let s = GUARD.s0; s < GUARD.s1 - 0.6; s += 0.62) {
     const at = roadSite(stage, s, 3.4, 1.1)
     stage.close(at, (b) => fruit(b, 0, 0, 0, 0.29, s))
   }
+  // Stripes on the floor split long before the guard does.
+  sweep(
+    stage,
+    GUARD.s0 - 15,
+    GUARD.s0,
+    (s) => {
+      const w = 0.08 + ((s - GUARD.s0 + 15) / 15) * 0.55
+      return [
+        [3.4 - w, 0.05],
+        [3.4 + w, 0.05],
+      ]
+    },
+    (s) => (Math.floor((s - GUARD.s0) / 1.25) % 2 ? INK : YOLK),
+    { step: 1.25, long: 2.5 },
+  )
+  across(
+    stage,
+    GUARD.s0 - 0.1,
+    (b, far) => {
+      const n = far ? 7 : 14
+      b.kind = KIND.gloss
+      for (let i = 0; i < 4; i++)
+        b.tube(
+          i % 2 ? WHITE : ORANGE,
+          0,
+          i * 0.36,
+          0,
+          0.68,
+          0,
+          i * 0.36 + 0.37,
+          0,
+          0.68,
+          n,
+          i === 3,
+        )
+      b.tube(INK, 0, 1.4, 0, 0.09, 0, 2.7, 0, 0.09, 6)
+      // One arrow for each side.
+      b.box(YOLK, 0, 3.05, 0, 2.5, 1.05, 0.12)
+      for (const e of [-1, 1])
+        for (const f of [-1, 1])
+          b.box(INK, e * 0.72, 3.05 + f * 0.17, 0.08, 0.62, 0.17, 0.05, {
+            z: e * f * -0.72,
+          })
+      b.box(INK, 0, 3.05, 0.08, 1.3, 0.16, 0.05)
+      b.kind = KIND.plain
+    },
+    3.4,
+  )
 }
 
 /** What the workers have to do, along both walls. */
@@ -431,7 +481,7 @@ function signs(stage: Stage) {
 
 /** The frames that the stamps fall from. */
 function stamps(stage: Stage) {
-  for (const s of [236, 262, 288])
+  for (const [s, lat] of STAMPS)
     across(stage, s, (b, far) => {
       b.kind = KIND.gloss
       for (const z of [-2.2, 2.2]) {
@@ -439,7 +489,7 @@ function stamps(stage: Stage) {
         b.box(RUST, 3.4, 4, z, 0.5, 8, 0.5)
         b.box(RUST, 7.4, 8, z, 8.6, 0.7, 0.6)
       }
-      b.box(YOLK, 7.4, 8.5, 0, 3.6, 1.6, 4.6)
+      b.box(YOLK, lat, 8.5, 0, 3.6, 1.6, 4.6)
       b.kind = KIND.plain
       if (far) return
       for (let i = 0; i < 8; i++)
@@ -451,7 +501,7 @@ function stamps(stage: Stage) {
           const a = (i / 20) * Math.PI * 2
           b.box(
             '#e5382f',
-            7.4 + Math.cos(a) * 1.35,
+            lat + Math.cos(a) * 1.35,
             0.07,
             z + Math.sin(a) * 1.35,
             0.46,
