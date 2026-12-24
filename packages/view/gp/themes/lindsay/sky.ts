@@ -72,7 +72,7 @@ const horizon = `
       float top = 0.03 + 0.02 * h + big * (k == 0 ? 0.1 + 0.115 * h : 0.05 + 0.1 * h);
       float wide = (u - apex) / n;
       float slope = 1.5 + 2.6 * big + 1.4 * g * big;
-      float y = top - abs(wide) * slope;
+      float y = top - abs(wide) * slope + 0.12 * top * (texture2D(uNoise, vec2(az * 11.0, 0.3 * float(k))).g - 0.5);
       if (y > crest) {
         crest = y;
         fan = wide * slope / max(0.004, top - d.y);
@@ -81,23 +81,15 @@ const horizon = `
     }
   }
   if (d.y < crest) {
-    // Ribs run down from the top. One side has the sun, the other is blue.
-    fan += 0.16 * (abs(fract(d.y * 21.0 + own * 7.0) - 0.5) - 0.25);
-    float bright = fan < -0.5 ? 0.72 : fan < 0.06 ? 1.0 : fan < 0.55 ? 0.12 : 0.34;
-    float line = 0.06 + 0.05 * abs(fract(fan * 1.7 + own * 3.0) - 0.5) * 2.0 - 0.012 * bright;
-    float snow = step(line, d.y) * step(0.05, tall);
-    vec3 slate = mix(uZenith, vec3(0.42, 0.45, 0.55), 0.5) * mix(0.66, 0.96, bright);
-    vec3 white = mix(mix(vec3(0.56, 0.68, 0.9), uZenith, 0.12), vec3(1.0, 0.97, 0.92), bright);
-    white = mix(white, vec3(0.34, 0.42, 0.78) * (0.6 + 0.8 * bright), uNight);
-    slate = mix(slate, slate * 0.8, uNight);
-    col = mix(slate, white, snow);
+    vec3 granite = mix(vec3(0.3, 0.29, 0.3), uZenith, 0.15);
+    col = cragAt(d, az, crest, clamp(fan, -1.0, 1.0), granite, 0.075 + 0.02 * own + (1.0 - tall) * 0.3, 0.045, 1.0);
     col = mix(uFog, col, smoothstep(-0.03, 0.1, d.y) * mix(0.62, 0.93, tall));
   }
   // Foothills in front, golden by day.
   float foot = 0.012 + (0.03 + 0.045 * tall) * peak(az, 17.0, 5.0) + 0.02 * tall;
   if (d.y < foot) {
-    vec3 hill = mix(vec3(0.66, 0.56, 0.32), vec3(0.24, 0.3, 0.55), uNight);
-    col = mix(uFog, mix(hill, uFog, 0.45), smoothstep(-0.01, 0.07, d.y));
+    vec3 hill = cragAt(d, az, foot, 0.0, vec3(0.6, 0.47, 0.24), 9.0, 0.02, 0.3);
+    col = mix(uFog, hill, smoothstep(-0.01, 0.07, d.y) * 0.6);
   }
 `
 
