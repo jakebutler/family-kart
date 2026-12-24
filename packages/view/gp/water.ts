@@ -279,8 +279,12 @@ void main() {
     inner = mix(inner, snow, crust);
     inner += glintAt(vec3(0.02), 0.1 + 0.1 * (1.0 - fine), m, view) * mix(0.3, 1.0, sunAt(vPlace, uSunDir)) * (1.0 - crust);
     inner += lampAt(vPlace, m) * (0.08 + 0.5 * crust) + lampGleam(vPlace, reflect(-view, m)) * g;
-    // What wakes at night is kept from above.
-    col = inner + uNight * uNight * (vec3(0.01, 0.20, 0.52) * (0.2 + 0.8 * net + high * 0.25) + vec3(0.10, 0.85, 1.0) * (spark * 1.2 + crust * 0.6));
+    // At night the small lights sit where the water is torn: along its bright
+    // lines, in its foam, and as single grains between them.
+    float woke = smoothstep(0.38, 0.8, tex(q * vec2(0.11, 0.23) + run * vec2(0.21, 0.02)) * 0.5 + body * 0.5);
+    float seed = smoothstep(0.66, 0.84, tex(q * vec2(0.7, 1.9) + run * vec2(1.3, 0.1))) * fine;
+    float plankton = woke * (0.05 + 1.5 * net * net + 0.9 * seed) + crust * (0.35 + 0.5 * woke);
+    col = inner + uNight * uNight * (vec3(0.01, 0.17, 0.46) * (0.14 + 0.8 * net + high * 0.25) + vec3(0.08, 0.8, 1.0) * plankton);
     froth = max(froth, crust);
     f = g;
 #endif
