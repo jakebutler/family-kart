@@ -5,7 +5,8 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { setPriority, tmpdir } from 'node:os'
+import { setTimeout as setTimer } from 'node:timers'
 import { setTimeout } from 'node:timers/promises'
 
 const gone = (pid) => {
@@ -20,9 +21,10 @@ const gone = (pid) => {
 /**
  * Waits for one of a few places, so that several people can take pictures on
  * one machine without slowing each other to a crawl. Who came first goes
- * first. Frees the place at the end.
+ * first. Frees the place at the end, or after so many minutes: whoever needs
+ * longer splits the job.
  */
-export async function takeTurn(places = 2) {
+export async function takeTurn(places = 2, minutes = 12) {
   // Started by a job that has its turn already.
   if (process.env.FAMILY_KART_TURN) return
   const line = `${tmpdir()}/family-kart-line`
@@ -53,6 +55,19 @@ export async function takeTurn(places = 2) {
         writeFileSync(`${dir}/pid`, String(process.pid))
         held.push(dir)
         rmSync(`${line}/${mine}`, { force: true })
+        // Everybody waits for pictures, so they go before tests and builds.
+        try {
+          setPriority(-10)
+        } catch {
+          // Only some may do that.
+        }
+        const stop = () => {
+          console.error(
+            `Stopped after ${minutes} minutes: ask for less at once.`,
+          )
+          process.exit(1)
+        }
+        setTimer(stop, minutes * 60_000).unref()
         return
       } catch {
         try {
