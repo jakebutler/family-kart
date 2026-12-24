@@ -446,6 +446,10 @@ export class BattleWorld extends GpWorld {
     this.env?.use(this.station, pane)
   }
 
+  protected override others() {
+    return this.portals?.likes() ?? []
+  }
+
   /** One side of a room for its shiny things to mirror. */
   protected override shot(
     gl: T.WebGLRenderer,

@@ -965,6 +965,11 @@ export class GpWorld {
     return true
   }
 
+  /** Pictures of another make than the film of a pane that things go into. */
+  protected others(): T.WebGLRenderTarget[] {
+    return []
+  }
+
   /** Draws each thing once, even what no driver has met yet. */
   protected *rehearse(
     gl: T.WebGLRenderer,
@@ -1006,25 +1011,40 @@ export class GpWorld {
     }
     for (const o of cast) o.visible = false
     const faded = new Set<string>()
+    const main = gl.getRenderTarget()
+    const others = main ? this.others() : []
+    const known = new Set<string>()
+    /** The first of each surface goes into every kind of picture. */
+    const shoot = (mark: string) => {
+      gl.render(scene, cam)
+      if (known.has(mark)) return
+      known.add(mark)
+      for (const t of others) {
+        gl.setRenderTarget(t)
+        gl.render(scene, cam)
+      }
+      if (others.length) gl.setRenderTarget(main)
+    }
     for (const o of cast) {
       o.visible = true
-      gl.render(scene, cam)
       // Whoever comes too near to a lens fades. All coats of a kind are one
       // shader, so one of each will do.
       const { material: mat } = o as T.Mesh<T.BufferGeometry, T.Material>
-      const fade = fading.get(mat)
       // Three calls a thing that is drawn many times over a mesh as well.
-      const many = o instanceof T.InstancedMesh ? 'many ' : ''
-      const kind = fade && many + o.type + mat.customProgramCacheKey()
+      const make = o instanceof T.InstancedMesh ? 'many ' : o.type
+      shoot(make + [mat].flat()[0].uuid)
+      const fade = fading.get(mat)
+      const kind = fade && make + mat.customProgramCacheKey()
       if (kind && !mat.transparent && !faded.has(kind)) {
         faded.add(kind)
         fade(true)
-        gl.render(scene, cam)
+        shoot(kind)
         fade(false)
       }
       o.visible = false
       yield 'first ' + o.type
     }
+    for (const t of others) t.dispose()
     if (this.finish) this.finish.end(gl, cam, 0, 0, 16, 16, this.film, ALL)
     gl.setRenderTarget(null)
     for (const f of undo) f()

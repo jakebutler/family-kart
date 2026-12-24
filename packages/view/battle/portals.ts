@@ -299,6 +299,13 @@ export class Portals {
     ]
   }
 
+  /** Small pictures of the same make as those in the doors, to rehearse in. */
+  likes(): T.WebGLRenderTarget[] {
+    const { film } = this.caps
+    if (!film) return []
+    return (film.samples > 2 ? [2, 0] : [0]).map((n) => target(16, 16, n))
+  }
+
   /** Does every door have a wide picture by now? */
   get ready() {
     return this.turn >= this.gates.length
