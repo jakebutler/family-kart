@@ -19,6 +19,7 @@ import type { MagLook } from './mag'
 import type { Bag } from './mesh'
 import type { Particles } from './particles'
 import type { GpCaps } from './quality'
+import type { Room } from './scenery'
 import type { Shells } from './shells'
 import type { LapSky } from './sky'
 import type { Stage } from './stage'
@@ -179,6 +180,11 @@ export type Theme = {
   /** What stops karts at the edge. `bend`: this is the outside of a corner. */
   rail(p: GpSample, side: number, n: number, bend: boolean): Rail | null
   spans?: readonly Span[]
+  /**
+   * Stretches from which only some of the scenery can be seen. The rest is not
+   * drawn from there: neither near nor far shapes, nor whatever is stamped.
+   */
+  rooms?: readonly Room[]
   /**
    * How a loop, corkscrew, pipe or ring is painted: see `mag.ts`. Return true
    * when the theme has drawn it all by itself, or undefined for the usual one.
