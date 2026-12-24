@@ -188,6 +188,20 @@ vec3 gloomy(vec3 light, vec3 p) {
 vec3 gloomy(vec3 light, vec3 p) { return light; }
 #endif
 /**
+ * Grass is deeper and yellower than anybody paints it, so that karts and boxes
+ * stand out, and it grows in broad patches: dry, lush, and clover. What is not
+ * green keeps its colour. broad and drift are noise of two sizes.
+ */
+vec3 turfed(vec3 c, float broad, float drift) {
+  float green = smoothstep(0.1, 0.45, (c.g - max(c.r, c.b)) / max(c.g, 0.001));
+  float dry = smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5);
+  float clover = smoothstep(0.52, 0.72, drift * 0.8 + (1.0 - broad) * 0.25);
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  vec3 calm = mix(vec3(l), c, 0.8) * vec3(1.14, 1.0, 0.85) / (1.0 + 2.4 * l);
+  calm *= mix(vec3(0.64, 0.82, 0.8), vec3(1.5, 1.14, 0.78), dry) * mix(vec3(1.0), vec3(0.6, 0.82, 0.95), clover * 0.7);
+  return mix(c * mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), dry), calm, green);
+}
+/**
  * How white this place is with frost. up is how far it faces the sky, and
  * patchy is noise from 0 to 1 that leaves some of the colour bare.
  */
@@ -379,8 +393,8 @@ float sunAt(vec3 p, vec3 n) {
 }
 /** Clouds that drift over the land. */
 float cloudAt(vec2 p) {
-  float c = texture2D(uNoise, p * 0.0021 + vec2(uTime * 0.0016, uTime * 0.0007)).g;
-  return 1.0 - 0.42 * smoothstep(0.5, 0.72, c) * uCast;
+  float c = texture2D(uNoise, p * 0.0034 + vec2(uTime * 0.004, uTime * 0.0017)).g;
+  return 1.0 - 0.52 * smoothstep(0.5, 0.68, c) * uCast;
 }
 /** How much open sky a point sees: less at the foot of things. */
 float openAt(vec3 p) {
