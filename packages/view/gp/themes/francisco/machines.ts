@@ -5,6 +5,7 @@ import { joint } from '../../rig'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import { car } from '../../town'
 import { person } from './festival'
+import { shell } from './tram'
 import { CREAM, DUSK, GOLD, INK, PAPER, RED } from './palette'
 
 // Machines that share the road with the karts. They look along -z.
@@ -141,44 +142,91 @@ export const traffic =
 /** An orange and cream city bus. It stops for nobody. */
 export function bus(far: boolean) {
   const root = joint(null, 0, 0, 0)
-  const n = far ? 8 : 16
+  const n = far ? 8 : 22
+  const TAN = '#ff8a2e'
   joint(root, 0, 0, 0, (b) => {
     b.kind = KIND.gloss
-    b.bevel = 0.18
-    b.box('#ff8a2e', 0, 1.05, 0, 2.6, 1.3, 7.4)
-    b.box(CREAM, 0, 2.95, 0, 2.56, 0.5, 7.3)
-    b.box('#e2472d', 0, 1.72, 0, 2.64, 0.12, 7.44)
-    b.bevel = 0
+    shell(b, far, [
+      [0.36, 1.2, -3.6, 3.6, 0.5, '#8a3a1c'],
+      [0.5, 1.3, -3.72, 3.72, 0.56, TAN],
+      [1.3, 1.33, -3.78, 3.76, 0.58, TAN],
+      [1.32, 1.35, -3.8, 3.78, 0.58, '#e2472d'],
+      [1.48, 1.35, -3.8, 3.78, 0.58, CREAM],
+      [1.72, 1.33, -3.76, 3.76, 0.58, CREAM],
+      [1.74, 1.24, -3.68, 3.68, 0.54, DUSK],
+    ])
     b.kind = KIND.glass
-    b.box('#ffe2a0', 0, 2.24, 0, 2.5, 0.96, 7.24)
-    b.kind = KIND.plain
-    for (let i = 0; i < 7; i++)
-      for (const s of [-1, 1])
-        b.box('#ff8a2e', s * 1.26, 2.24, -3.5 + i * 1.166, 0.08, 0.98, 0.16)
-    // Passengers who have seen it all.
-    if (!far)
-      for (let i = 0; i < 5; i++)
-        person(
+    b.glow = 0.42
+    shell(b, far, [
+      [1.72, 1.27, -3.7, 3.7, 0.54, '#ffe6ac'],
+      [2.78, 1.21, -3.5, 3.62, 0.52, '#ffe6ac'],
+    ])
+    b.glow = 0
+    b.kind = KIND.gloss
+    shell(b, far, [
+      [2.72, 1.24, -3.55, 3.64, 0.54, '#c96a1e'],
+      [2.76, 1.3, -3.62, 3.7, 0.56, TAN],
+      [2.96, 1.28, -3.58, 3.68, 0.56, CREAM],
+      [3.18, 1.12, -3.36, 3.5, 0.52, CREAM],
+      [3.27, 0.7, -2.9, 3.1, 0.4, CREAM],
+      [3.3, 0.05, -2.3, 2.5, 0.05, CREAM],
+    ])
+    b.box(CREAM, 0, 3.24, 0.1, 0.3, 0.1, 5)
+    // Window posts, and the driver's wide screen.
+    for (const s of [-1, 1])
+      for (let i = 0; i < 6; i++)
+        b.box(TAN, s * 1.255, 2.25, -2.9 + i * 1.18, 0.07, 1.06, 0.13)
+    b.box(TAN, 0, 2.25, -3.62, 0.1, 1.06, 0.1)
+    if (!far) {
+      // Mirrors like ears, wipers, and a bumper that has met people.
+      b.kind = KIND.steel
+      for (const s of [-1, 1]) {
+        pipe(
           b,
-          (i % 2 ? 1 : -1) * 0.6,
-          1.1,
-          -2.4 + i * 1.2,
-          i * 7,
-          undefined,
-          0,
+          '#3a3d4a',
+          [
+            [s * 1.2, 2.7, -3.5],
+            [s * 1.6, 2.75, -3.8],
+            [s * 1.66, 2.4, -3.86],
+          ],
+          0.035,
+          6,
         )
-    b.kind = KIND.rubber
+        b.box('#3a3d4a', s * 1.68, 2.1, -3.86, 0.1, 0.5, 0.28)
+        b.box(BLACK, s * 0.55, 2, -3.8, 0.5, 0.03, 0.03, { z: s * 0.4 })
+      }
+      b.box('#c9ced6', 0, 0.58, -3.86, 2.3, 0.2, 0.18)
+      b.kind = KIND.plain
+      // Passengers lean out of the windows: this is their stop.
+      for (let i = 0; i < 5; i++)
+        for (const s of [-1, 1])
+          if (hash(i * 3 + s) > 0.3)
+            person(
+              b,
+              s * 1.14,
+              0.95,
+              -2.3 + i * 1.18,
+              i * 7 + s,
+              undefined,
+              1,
+              (s * Math.PI) / 2,
+            )
+    }
     for (const z of [-2.3, 2.3])
-      for (const s of [-1, 1])
-        b.tube(BLACK, s * 1.02, 0.5, z, 0.5, s * 1.34, 0.5, z, 0.5, n)
+      for (const s of [-1, 1]) {
+        b.kind = KIND.rubber
+        b.tube(BLACK, s * 1.02, 0.5, z, 0.5, s * 1.36, 0.5, z, 0.5, n)
+        b.kind = KIND.steel
+        b.tube('#d9dde3', s * 1.3, 0.5, z, 0.3, s * 1.39, 0.5, z, 0.24, n)
+      }
     b.kind = KIND.plain
     b.glow = 1
     for (const s of [-1, 1]) {
-      ball(b, '#fff6d8', s * 0.9, 0.95, -3.7, 0.24, 0.24, n, 6)
-      b.box('#ff3a2a', s * 0.95, 1, 3.72, 0.4, 0.2, 0.08)
+      ball(b, '#fff6d8', s * 0.86, 0.98, -3.72, 0.24, 0.24, n, 8)
+      b.box('#ff3a2a', s * 0.9, 1.05, 3.76, 0.36, 0.2, 0.08)
     }
-    b.box('#ffcf4a', 0, 2.98, -3.68, 1.9, 0.34, 0.06)
-    b.box('#ffcf4a', 0, 2.98, 3.68, 1.9, 0.34, 0.06)
+    b.box('#ffcf4a', 0, 2.88, -3.66, 1.7, 0.26, 0.06)
+    b.box('#ffcf4a', 0, 2.88, 3.72, 1.7, 0.26, 0.06)
     b.glow = 0
   })
   return root
@@ -346,16 +394,6 @@ export function belt(far: boolean) {
       }
     }).name = `slat${i}`
   return root
-}
-
-/** Somebody who paints a bridge. He did not expect visitors. */
-export function painter(b: Bag, far: boolean, n: number) {
-  person(b, 0, 0, 0, n, '#f4f0e6', 1)
-  b.kind = KIND.gloss
-  b.tube('#e2542f', 0.6, 0, 0.2, 0.17, 0.6, 0.36, 0.2, 0.2, far ? 6 : 14)
-  b.kind = KIND.plain
-  b.box(DUSK, 0.6, 0.37, 0.2, 0.3, 0.02, 0.3)
-  void INK
 }
 
 export type Maker = (far: boolean) => T.Group

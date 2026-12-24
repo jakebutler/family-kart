@@ -19,7 +19,6 @@ import {
   platform,
   toro,
   torii,
-  yatai,
 } from '../../packages/view/gp/themes/francisco/festival'
 import {
   bus,
@@ -27,6 +26,12 @@ import {
   traffic,
   whisk,
 } from '../../packages/view/gp/themes/francisco/machines'
+import {
+  foghorn,
+  peacePagoda,
+  streamer,
+} from '../../packages/view/gp/themes/francisco/sights'
+import { yatai } from '../../packages/view/gp/themes/francisco/stalls'
 import { cableCar } from '../../packages/view/gp/themes/francisco/tram'
 import type { Props } from '../gp-props'
 
@@ -84,7 +89,14 @@ export const PROPS: Props = {
   drum: (b, far) => drum(b, far, 0, 2, 0, 1.4),
   platform: (b, far) => platform(b, far),
   yatai0: (b, far) => yatai(b, far, 0),
+  yatai1: (b, far) => yatai(b, far, 1),
   yatai2: (b, far) => yatai(b, far, 2),
+  yatai3: (b, far) => yatai(b, far, 3),
+  yatai4: (b, far) => yatai(b, far, 4),
+  yatai5: (b, far) => yatai(b, far, 5),
+  peace: peacePagoda,
+  horn: foghorn,
+  carp: (b, far) => streamer(b, far, [0, 0, 0], 5, '#e2472d'),
   toro: (b, far) => toro(b, far),
   gable: (b, far) => victorian(b, far, 1, { top: 0 }),
   cornice: (b, far) => victorian(b, far, 2, { top: 1 }),

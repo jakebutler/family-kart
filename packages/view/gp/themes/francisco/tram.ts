@@ -1,10 +1,10 @@
 import type { Bag } from '../../mesh'
-import { hash, KIND } from '../../mesh'
+import { KIND } from '../../mesh'
 import { figure, person } from '../../people'
 import { joint } from '../../rig'
 import { ball, hoop, lathe, pipe } from '../../shapes'
-import { loft, type P3 } from './bay'
-import { CREAM, DUSK, GOLD, PAPER } from './palette'
+import { CREAM, DUSK, GOLD } from './palette'
+import { loft, type P3 } from './draw'
 import { tinyCat } from './storeys'
 
 // The cable car. It looks along -z, and +x is its right.
@@ -31,7 +31,7 @@ function around(w: number, z0: number, z1: number, r: number, n: number) {
 }
 
 /** Panels, sills and roofs: one outline after another, from below. */
-function shell(
+export function shell(
   b: Bag,
   far: boolean,
   rows: readonly (readonly [
@@ -177,6 +177,7 @@ export function cableCar(far: boolean) {
       [3.99, 0.6, -2.9, 3.3, 0.4, DARK],
       [4.02, 0.05, -2.2, 2.6, 0.05, DARK],
     ])
+    b.box(DARK, 0, 3.97, 0.2, 0.2, 0.1, 5)
     // The number, the lamp and its brass ring.
     b.kind = KIND.steel
     b.tube(BRASS, 0, 1.46, -4.04, 0.36, 0, 1.46, -4.3, 0.33, n)
@@ -226,9 +227,6 @@ export function cableCar(far: boolean) {
         })
     // Somebody always sleeps on the roof.
     tinyCat(b, false, 0.1, 4.02, 1.6, 0.34, '#ffb76a')
-    void hash
-    void lathe
-    void PAPER
   })
   joint(root, 0, 4.2, -2.6, (b) => {
     b.kind = KIND.steel

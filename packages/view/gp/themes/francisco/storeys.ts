@@ -566,7 +566,7 @@ export function events(stage: Stage) {
     const y = 7.7
     stage.signs.add(
       text,
-      { back, edge: tint, ink: tint, lit: true },
+      { back, edge: tint, ink: tint, lit: true, slim: true },
       at.x,
       at.y + y,
       at.z,

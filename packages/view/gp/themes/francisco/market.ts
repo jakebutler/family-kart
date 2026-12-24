@@ -5,7 +5,8 @@ import type { Painter } from '../../signs'
 import type { Stage } from '../../stage'
 import { car, crowd, tires } from '../../town'
 import { lantern, origami } from './draw'
-import { drum, person, STALLS, yatai } from './festival'
+import { drum, person } from './festival'
+import { STALLS, yatai } from './stalls'
 import { cherry } from './flora'
 import { kawara, noren } from './houses'
 import { JAPANESE, KANJI, NEON } from './letters'
@@ -275,13 +276,14 @@ export function market(stage: Stage) {
       const k = n
       stage.stand(at, (b, far) => yatai(b, far, k), 1.12)
       const { text, cloth } = STALLS[n % STALLS.length]
-      stage.letter(at, text, 3.55, 2.46, 4.2, 0.9, {
+      stage.letter(at, text, 0.95, 1.52, 3.4, 0.9, {
         back: cloth,
         edge: cloth,
         ink: PAPER,
         font: JAPANESE,
         bare: true,
         lit: true,
+        slim: true,
       })
       if (n % 2 === 0) stage.lamp(at, '#ffb04a', 11, 1.3, 3)
       if (hash(n * 3) > 0.6) continue

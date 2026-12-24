@@ -11,12 +11,13 @@ import { type Clay, limb, type Rib, split } from '../../../cast/clay'
 import { MAT } from '../../../cast/mats'
 import { onLine } from '../../cables'
 import { type Actor, actor, part } from '../../cast'
-import { type Bag, ease, hash, ink, KIND } from '../../mesh'
+import { type Bag, ease, hash, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import type { Act, Frame } from '../../theme'
 import { ISLAND, onBridge } from './coast'
+import { loft, type P3 } from './draw'
 import { puppet } from './festival'
 import { traffic } from './machines'
 import { CREAM, DUSK, GOLD, INK, ORANGE, PAPER, RED } from './palette'
@@ -35,29 +36,6 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v))
 export const SEEN: number[] = []
 
 type Life = { a: Actor; play(f: Frame): boolean | void }
-export type P3 = readonly [number, number, number]
-
-/** A skin over rings of points, which run round the shape clockwise. */
-export function loft(
-  b: Bag,
-  color: (ring: number, k: number) => string,
-  rings: P3[][],
-) {
-  for (let r = 0; r + 1 < rings.length; r++) {
-    const n = rings[r].length
-    for (let k = 0; k < n; k++) {
-      const m = (k + 1) % n
-      const c = ink(color(r, k))
-      const at = (p: P3) => b.vert(p[0], p[1], p[2], c)
-      b.quad(
-        at(rings[r][k]),
-        at(rings[r][m]),
-        at(rings[r + 1][k]),
-        at(rings[r + 1][m]),
-      )
-    }
-  }
-}
 
 const BOXES = [
   '#d9482f',
