@@ -97,6 +97,8 @@ export class Pops {
       one.sprite.scale.setScalar(big * (one.last ? 2.6 : 1.8))
       one.sprite.position.y += dt * 0.9
       one.sprite.material.opacity = Math.min(1, (1 - u) * 4)
+      // The scene does not place anything by itself: see `GpWorld`.
+      one.sprite.updateMatrixWorld()
     }
   }
 

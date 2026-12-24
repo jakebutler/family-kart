@@ -101,6 +101,8 @@ export class Ring {
     uniforms.uRound.value =
       Math.max(1, Math.round((Math.PI * 2 * this.r) / STRIPE)) * STRIPE
     uniforms.uMove.value = 1
+    // The scene does not place anything by itself: see `GpWorld`.
+    this.mesh.updateMatrixWorld()
   }
 
   dispose() {
