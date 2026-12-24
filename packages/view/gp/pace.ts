@@ -1,3 +1,4 @@
+import { slowChip } from '../chip'
 import { Governor, ladderOf, Ledger, type Rung, sharpest } from './governor'
 import type { GpQuality } from './quality'
 
@@ -65,8 +66,7 @@ export class Pace {
   first(chip = ''): GpQuality {
     const ladder = (this.ladder = ladderOf(this.phone, this.pinned, chip))
     this.governor = new Governor(ladder)
-    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(chip))
-      this.toll = 1000
+    if (slowChip(chip)) this.toll = 1000
     if (this.toll) return ladder[ladder.length - 1].tier
     return ladder[this.ledger.latest(ladder) ?? 0].tier
   }

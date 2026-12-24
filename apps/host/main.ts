@@ -30,7 +30,7 @@ import { portrait } from '../../packages/contracts/faces'
 import { crew as cast, driverOf } from '../../packages/contracts/crew'
 import { season } from '../../packages/contracts/holiday'
 import { casting } from './crew'
-import { paintGrid } from './crew-grid'
+import { paintGrid, photos } from './crew-grid'
 import { bootHoliday } from './holiday'
 import { names } from '../../packages/contracts'
 import { showAwards, celebrate } from './awards'
@@ -2661,6 +2661,7 @@ async function boot() {
   loaded = true
   lobby()
   void paper.tear(1100)
+  void front.built.then(() => setTimeout(photos, 2500))
   unlockSound()
   soundTip()
   bindGpTune(
