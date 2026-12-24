@@ -28,7 +28,7 @@ import {
   YOLK,
 } from './place'
 import { across, type Cut, floorAt, roadSite, skinAt, sweep } from './sweep'
-import { sideAt, TANK, windowAt, WINDOWS } from './waters'
+import { FLOOR, floorOf, PANES, sideAt, TANK, WINDOW, windowAt } from './waters'
 
 /** From here on the flume is poured concrete, until the gap. */
 export const POURED = { s0: 560, s1: 676 }
@@ -316,67 +316,90 @@ function* tank(stage: Stage) {
     { step: 2, long: 8, kind: KIND.planks },
   )
   yield 'tank'
-  // Inside it is tiled like a pool, with windows that let light fall in.
+  // Inside, plates of painted steel, darker toward the top, with windows.
+  const hole = (k: number) => PANES.some(([a, b]) => k >= a && k < b)
   sweep(
     stage,
     s0 + 1,
     s1,
     () => arch(TANK.r, 0),
     (s, k) => {
-      if (windowAt(s) && WINDOWS.includes(k)) return null
-      // Two bands of darker tiles run along it, as in any good pool.
-      if (k === 2 || k === 11) return '#1f7f8a'
-      return k > 4 && k < 9 ? '#2a8f94' : '#36a39c'
+      if (windowAt(s) && hole(k)) return null
+      const up = Math.sin((sideAt(k) + sideAt(k + 1)) / 2)
+      const plate = hash(Math.floor((s - s0 - 1) / 4) * 3 + (k >> 2) * 7)
+      return pickOf(
+        up > 0.8
+          ? ['#0f4d58', '#11525c']
+          : up > 0.3
+            ? ['#176a70', '#1a7075', '#15636b']
+            : ['#1f8482', '#238a86', '#1c7d7e'],
+        plate * 9,
+      )
     },
-    { step: 2, long: 8, kind: KIND.tile, glow: 0.24 },
+    { step: 2, long: 4, glow: 0.2 },
   )
-  // Each window has a frame of steel, held by bolts.
-  for (let s = s0 + 4; s < s1 - 4; s += 12)
-    for (const k of WINDOWS)
-      for (const [from, to, on, off] of [
-        [s, s + 4, k, k],
-        [s, s + 4, k + 1, k + 1],
-        [s, s, k, k + 1],
-        [s + 4, s + 4, k, k + 1],
-      ])
-        across(stage, (from + to) / 2, (b, far) => {
-          const spot = (j: number, r: number) =>
-            [
-              Math.cos(sideAt(j)) * r,
-              TANK.up + Math.sin(sideAt(j)) * r,
+  // Seams of steel run along it above and below the windows.
+  const rib = (k: number, from: number, to: number) =>
+    sweep(
+      stage,
+      from,
+      to,
+      () =>
+        [-0.05, -0.035, 0.035, 0.05].map((v, i) => {
+          const r = i % 3 ? 4 : 4.14
+          const a = sideAt(k) + v
+          return [Math.cos(a) * r, TANK.up + Math.sin(a) * r] as const
+        }),
+      () => '#6fa3a6',
+      { step: 2, long: 4, kind: KIND.steel, glow: 0.06 },
+    )
+  for (const k of [2, 5, 9, 12]) rib(k, s0 + 1, s1)
+  /** Rivets go round it at a station, and along the seams between. */
+  const rivet = (b: Bag, a: number, z: number, r = 4) =>
+    ball(
+      b,
+      '#b9d4d2',
+      Math.cos(a) * r,
+      TANK.up + Math.sin(a) * r,
+      z,
+      0.07,
+      undefined,
+      7,
+      4,
+    )
+  for (let s = s0 + 3; s < s1 - 1; s += 4)
+    across(stage, s, (b, far) => {
+      if (far) return
+      b.kind = KIND.steel
+      for (const k of [2, 5, 9, 12])
+        for (let i = 0; i < 5; i++) rivet(b, sideAt(k), 1.6 - i * 0.8, 3.98)
+    })
+  // The bars at both ends of a window, and one in the middle of it.
+  for (let s = WINDOW.s; s < s1 - 4; s += WINDOW.every)
+    for (const [q, wide] of [
+      [s, 0.13],
+      [s + WINDOW.long / 2, 0.06],
+      [s + WINDOW.long, 0.13],
+    ])
+      across(stage, q, (b, far) => {
+        b.kind = KIND.steel
+        b.glow = 0.06
+        for (const [k0, k1] of PANES) {
+          const pts = Array.from({ length: k1 - k0 + 1 }, (_, i) => {
+            const a = sideAt(k0 + i)
+            return [
+              Math.cos(a) * 4.08,
+              TANK.up + Math.sin(a) * 4.08,
+              0,
             ] as const
-          const [x0, y0] = spot(on, 4.08)
-          const [x1, y1] = spot(off, 4.08)
-          const deep = (to - from) / 2
-          b.kind = KIND.steel
-          b.tube(
-            '#93a3ab',
-            x0,
-            y0,
-            deep,
-            0.13,
-            x1,
-            y1,
-            -deep,
-            0.13,
-            far ? 4 : 8,
-          )
-          if (far) return
-          for (let i = 0; i < 6; i++) {
-            const u = (i + 0.5) / 6
-            ball(
-              b,
-              '#c9d6da',
-              (x0 + (x1 - x0) * u) * 0.975,
-              y0 + (y1 - y0) * u - 0.05,
-              deep - 2 * deep * u,
-              0.085,
-              undefined,
-              8,
-              5,
-            )
-          }
-        })
+          })
+          pipe(b, '#6fa3a6', pts, wide, far ? 4 : 8)
+          if (far || wide < 0.1) continue
+          for (let i = 0; i < 9; i++)
+            rivet(b, sideAt(k0 + ((i + 0.5) / 9) * (k1 - k0)), 0, 3.94)
+        }
+        b.glow = 0
+      })
   // Rings of light run ahead of whoever is in there.
   for (let s = s0 + 5; s < s1 - 2; s += 8)
     across(stage, s, (b, far) => {
@@ -784,9 +807,8 @@ function trickle(stage: Stage) {
     stage,
     FORK.s0 + 3,
     FORK.s1 - 2,
-    (_, p, far) =>
-      [-3.1, -1.1, 1.1, 3.1].map((lat) => [lat, skinAt(p, 3.1, far)] as const),
-    () => '#4cc0c8',
+    (_, p, far) => FLOOR.map((lat) => [lat, floorOf(p, lat, far)] as const),
+    (_, k) => (k === 0 || k === 4 ? '#1d7f8a' : '#38a8b2'),
     { step: 2, long: 8, kind: KIND.tile, glow: 0.12 },
   )
 }

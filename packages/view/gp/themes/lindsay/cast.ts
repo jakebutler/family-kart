@@ -11,7 +11,7 @@ import {
 import { sampleAt } from '../../course'
 import { type Bag, hash, KIND } from '../../mesh'
 import { joint } from '../../rig'
-import { ball, lathe } from '../../shapes'
+import { ball } from '../../shapes'
 import type { Site, Stage } from '../../stage'
 import type { Frame } from '../../theme'
 import {
@@ -36,6 +36,7 @@ import {
   WAGON,
   WAGONS,
 } from './actors'
+import { fires } from './fire'
 import { MACHINES, pots, PUMP } from './grove'
 import { wellAt } from './hall'
 import { COUNTY, railway, TRACK } from './hay'
@@ -246,78 +247,6 @@ function blades(far: boolean) {
     }
     ball(b, RED, 0, 0, 0.1, 0.4, undefined, 7, 4)
   }).name = 'rotor'
-  return root
-}
-
-const HEAT = ['#fff3c4', '#ffdf73', '#ffbe35', '#ff9620', '#ff6d14', '#f04c10']
-
-/** One lick of flame: round below, drawn out and bent at the tip. */
-function tongue(
-  b: Bag,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  tall: number,
-  seed: number,
-  n: number,
-  lean = 0,
-) {
-  const from = b.pos.length
-  lathe(
-    b,
-    (ring) => HEAT[ring] ?? HEAT[5],
-    0,
-    0,
-    0,
-    [
-      [r * 0.55, -0.08],
-      [r * 0.95, tall * 0.12],
-      [r, tall * 0.28],
-      [r * 0.78, tall * 0.48],
-      [r * 0.46, tall * 0.68],
-      [r * 0.2, tall * 0.86],
-      [0, tall],
-    ],
-    n,
-  )
-  const way = seed * 2.4
-  b.rework(from, (v) => {
-    const u = Math.max(0, v.y / tall)
-    const bend = Math.sin(u * 4 + seed) * 0.13 * u
-    v.set(
-      x + v.x + lean * u + Math.cos(way) * bend,
-      y + v.y,
-      z + v.z + Math.sin(way) * bend,
-    )
-  })
-}
-
-/** Fire in every smudge pot. Only the frost night lights them. */
-const flames = (list: readonly Site[], at: Site) => () => {
-  const root = joint(null, 0, 0, 0)
-  for (let k = 0; k < 4; k++)
-    joint(root, 0, 0, 0, (b) => {
-      b.glow = 0.95
-      list.forEach((q, i) => {
-        if (i % 4 !== k) return
-        const [x, y, z] = [q.x - at.x, q.y - at.y + 1.5, q.z - at.z]
-        tongue(b, x, y, z, 0.27, 1.25, i, 10)
-        for (const e of [-1, 1])
-          tongue(
-            b,
-            x + e * 0.13,
-            y,
-            z + (hash(i + e) - 0.5) * 0.2,
-            0.16,
-            0.62 + hash(i * 3 + e) * 0.25,
-            i + e * 3,
-            7,
-            e * 0.2,
-          )
-      })
-      b.glow = 0
-    }).name = `f${k}`
   return root
 }
 
@@ -639,32 +568,13 @@ export function cast(stage: Stage, phone: boolean): Cast {
     vane.rotation.y = -mill.yaw + Math.sin(f.t * 0.23) * 0.35
     part(o, 'rotor').rotation.z = f.t * 1.7
   })
-  const fires = pots().map(({ s, lat }) => roadSite(stage, s, lat))
-  for (const [a, b] of [
-    [840, 902],
-    [902, 960],
-    [980, 1040],
-    [1040, 1100],
-  ]) {
-    const list = fires.filter((q) => q.s >= a && q.s < b)
-    if (!list.length) continue
-    const at = roadSite(stage, (a + b) / 2)
-    stand(
-      flames(list, at),
-      46,
-      { ...at, yaw: 0 },
-      (f, o) => {
-        if (f.lap < 3) return false
-        for (let k = 0; k < 4; k++) {
-          const flick =
-            Math.sin(f.t * (7 + k) + k * 2) * 0.12 +
-            Math.sin(f.t * 17 + k * 5) * 0.08
-          part(o, `f${k}`).scale.set(1, 1 + flick * 0.4, 1)
-        }
-      },
-      150,
-    )
-  }
+  // The frost night lights a fire in every smudge pot.
+  const heaters = pots().map(({ s, lat }) => roadSite(stage, s, lat, 1.52))
+  const flames = [
+    heaters.filter((q) => q.s < 965),
+    heaters.filter((q) => q.s >= 965),
+  ].map(fires)
+  const water = tankWater(track)
 
   for (const [a, b] of SNOWY) {
     const at = { ...roadSite(stage, (a + b) / 2), yaw: 0 }
@@ -684,8 +594,10 @@ export function cast(stage: Stage, phone: boolean): Cast {
 
   const ground = patches(stage, phone)
   return castRoles(track, phone, roles, {
-    actors: [...mine, ...ground].map((m) => m.a).concat(tankWater(track)),
+    actors: [...mine, ...ground].map((m) => m.a).concat(water, flames),
     play(f) {
+      water.live = true
+      for (const a of flames) a.live = f.lap >= 3
       for (const m of ground) m.a.live = m.play(f)
       for (const m of mine) {
         m.a.live = m.play(f, m.a.rig.root) !== false

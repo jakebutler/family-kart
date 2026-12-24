@@ -189,20 +189,37 @@ function frames(stage: Stage) {
         }
         b.kind = KIND.plain
         if (far) continue
+        // Rolls of foam in stripes along the edges that karts meet.
+        b.kind = KIND.fabric
+        for (const e of [-1, 1])
+          for (let k = 0; k < 7; k++)
+            b.tube(
+              (k + i) % 2 ? CREAM : ORANGE,
+              lat - 2.8 + k * 0.8,
+              0.26,
+              e * 2.96,
+              0.21,
+              lat - 2 + k * 0.8,
+              0.26,
+              e * 2.96,
+              0.21,
+              10,
+            )
+        // A small lantern at each corner: brass, glass and a flame.
         for (const x of [-2.8, 2.8])
           for (const z of [-2.8, 2.8]) {
-            b.glow = 0.9
-            ball(
-              b,
-              i % 2 ? '#ff7a2a' : YOLK,
-              lat + x,
-              0.55,
-              z,
-              0.24,
-              undefined,
-              8,
-              5,
-            )
+            const [u, v] = [lat + x, z]
+            b.kind = KIND.steel
+            b.tube('#a5752e', u, 0.34, v, 0.15, u, 0.44, v, 0.11, 8)
+            b.tube('#a5752e', u, 0.7, v, 0.13, u, 0.8, v, 0.03, 8)
+            for (let k = 0; k < 4; k++) {
+              const a = (k / 4 + 1 / 8) * Math.PI * 2
+              const [p, q] = [Math.cos(a) * 0.13, Math.sin(a) * 0.13]
+              b.box('#a5752e', u + p, 0.57, v + q, 0.025, 0.28, 0.025)
+            }
+            b.kind = KIND.plain
+            b.glow = 0.42
+            ball(b, '#ffb04a', u, 0.57, v, 0.09, 0.13, 8, 6)
             b.glow = 0
           }
       }
