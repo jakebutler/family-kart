@@ -183,6 +183,12 @@ export function takePhotos(looks: readonly number[]) {
   if (!busy && queue.length) next()
 }
 
+/** Nobody looks at the others any more. Only these are still wanted. */
+export function onlyPhotos(looks: readonly number[]) {
+  queue.length = 0
+  takePhotos(looks)
+}
+
 /** Takes the photos on show again, after everybody has changed clothes. */
 export const redress = () => takePhotos(dropPhotos())
 

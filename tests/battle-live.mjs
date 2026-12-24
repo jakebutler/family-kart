@@ -8,6 +8,7 @@ import { once } from 'node:events'
 import { existsSync, mkdirSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { blackBox } from './black-box.mjs'
 
 const NAMES = {
   park: /Balloon Park/i,
@@ -43,6 +44,8 @@ const browser = await chromium.launch({
   ],
 })
 const errors = []
+const box = await blackBox(browser, out + '/black-box.txt')
+let opened = 0
 const began = performance.now()
 const log = (...words) =>
   console.log(
@@ -65,6 +68,7 @@ async function open(width, height, look) {
       String(look * 10),
     )
   page.setDefaultTimeout(PATIENCE)
+  box.watch(page, (isMobile ? 'phone ' : 'tv ') + ++opened)
   page.on('pageerror', (error) => errors.push(error.message))
   return page
 }
@@ -235,6 +239,7 @@ try {
   assert.deepEqual(errors, [])
   console.log('Battle rehearsal passed')
 } finally {
+  box.done()
   await browser.close()
   server.kill()
 }

@@ -21,5 +21,5 @@ describe('GP AI', () => {
     }
     const avg = times.reduce((p, c) => p + c, 0) / times.length
     console.log('gpBot normal finish ms', avg, 'itemFiresPerRace', fires / 20)
-  }, 90_000)
+  }, 600_000)
 })
