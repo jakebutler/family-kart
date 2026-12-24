@@ -12,6 +12,7 @@ import { R, ROOM, roomSpot } from './layout'
 import { strokes, width } from './letters'
 import { CHALK, CREAM, DARK_WOOD, GOLD, INK, RED, ROYAL, WOOD } from './palette'
 import { drawing, portrait, telly } from './pictures'
+import { toybox } from './playmat'
 
 const { x0: X0, x1: X1, z0: Z0, z1: Z1, y: F } = ROOM
 const H = ROOM.top - F
@@ -2348,8 +2349,9 @@ export function* room(stage: Stage): Generator<string, void> {
   rug(stage)
   // A crossing, for ducks with somewhere to be.
   for (let i = 0; i < 9; i++)
-    patch_(stage, 97.6, 102.4, -11.4 + i * 2.5, -10.1 + i * 2.5, '#f4f1e6', {
-      kind: KIND.plain,
+    patch_(stage, 97.6, 102.4, -11.4 + i * 2.5, -10.1 + i * 2.5, '#fffdf4', {
+      kind: KIND.carpet,
+      lift: 0.05,
     })
   yield 'floor'
   const north: Hole = [8 - X0, 38 - X0, 13.4, 25.4]
@@ -2432,6 +2434,7 @@ export function* room(stage: Stage): Generator<string, void> {
   rails(stage)
   edges(stage)
   yield 'toys'
+  yield* toybox(stage)
   inRoom(stage, 42.6, 18, PI - 0.7, robot)
   inRoom(stage, 17.4, 24, PI - 0.4, dollhouse)
   inRoom(stage, 72.4, 9, PI / 2 + 0.3, teddy, 1.5)
@@ -2457,4 +2460,25 @@ export function* room(stage: Stage): Generator<string, void> {
   light(56, 16, -46, 30, 1)
   light(56, 14, 14, 30, 1)
   light(24, 16, 14, 30, 0.9)
+  // Every bulb of the tree falls on the mat in its own colour.
+  const HUES = [
+    '#ffd9a0',
+    '#ffb0a0',
+    '#ffe6b0',
+    '#bfe6ff',
+    '#ffd9a0',
+    '#c8ffc0',
+  ]
+  for (let s = 28, k = 0; s < 124; s += 9, k++)
+    for (const side of [-1, 1]) {
+      const at = stage.onRoad(s, side * 6.5)
+      stage.lamps.add(
+        at.x,
+        F + 12,
+        at.z,
+        HUES[(k + (side > 0 ? 3 : 0)) % 6],
+        15,
+        1.15,
+      )
+    }
 }

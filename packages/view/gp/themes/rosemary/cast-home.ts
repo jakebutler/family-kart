@@ -1,4 +1,6 @@
 import type { Role } from '../../cast'
+import { swingFlipper } from '../../pinball'
+import { PAW } from '../../../../gp/courses/rosemary'
 import {
   across,
   boing,
@@ -746,7 +748,222 @@ const dog = model(
   { furry: true, weave: 1.6 },
 )
 
+// ------------------------------------------------- a cat under the sofa
+
+const TABBY = '#e08a3a'
+const STRIPE = '#b9621f'
+const MITTEN = '#fff6e6'
+
+/** An arm out of the dark, with tinsel round its wrist. The tip is at -z. */
+const catpaw = model(
+  3,
+  (root) => {
+    limb(root, 0, 0, 0, (c) => {
+      fuzz(c, 0.06).skin(
+        (u, _a) =>
+          u > 0.8
+            ? MITTEN
+            : split(
+                STRIPE,
+                TABBY,
+                (sin(u * 46) - 0.35 + 0.2 * sin(u * 17)) * 2,
+              ),
+        [
+          [0, 0.5, 4.2, 0.42, 0.4],
+          [0, 0.42, 2.2, 0.36, 0.34],
+          [0, 0.36, 0.9, 0.31, 0.3],
+          [0, 0.33, 0, 0.27, 0.26],
+          [0, 0.31, -0.55, 0.29, 0.27],
+          [0, 0.31, -0.95, 0.38, 0.29],
+          [0, 0.29, -1.22, 0.36, 0.26],
+          [0, 0.28, -1.42, 0],
+        ],
+        { steps: 40, sides: 20 },
+      )
+      // Tinsel from the tree, and one small bell. She was never there.
+      for (let k = 0; k < 26; k++) {
+        const a = (k / 26) * PI * 2
+        const q = 0.33 + 0.05 * sin(k * 2.4)
+        brass(c).ball(
+          k % 3 ? '#46c07a' : '#ffe08a',
+          sin(a) * q,
+          0.32 + cos(a) * q,
+          -0.42 + 0.06 * sin(k * 1.7),
+          0.05,
+        )
+      }
+      brass(c).ball('#f5cf6a', 0.34, 0.14, -0.5, 0.11)
+    })
+    const toes = named(limb(root, 0, 0.27, -1.2), 'toes')
+    for (let k = 0; k < 4; k++) {
+      const x = (k - 1.5) * 0.19
+      const z = -0.12 + abs3(k - 1.5) * 0.07
+      limb(toes, 0, 0, 0, (c) => {
+        fuzz(c, 0.04).ball(MITTEN, x, -0.03, z, 0.135, 0.16, 0.2)
+        wet(c, 0.6).ball('#ff9fae', x, -0.13, z - 0.1, 0.07, 0.05, 0.08)
+      })
+      named(
+        limb(toes, x, 0, z - 0.12, (c) =>
+          wet(c, 0.95).skin(
+            '#fff3dc',
+            [
+              [0, 0, 0.06, 0.035],
+              [0, 0.03, -0.1, 0.028],
+              [0, -0.03, -0.22, 0.004],
+            ],
+            { steps: 8, sides: 7 },
+          ),
+        ),
+        `claw${k}`,
+      )
+    }
+  },
+  { furry: true, weave: 1.6 },
+)
+
+// ------------------------------------------ one slipper, left where it fell
+
+const PLUSH = '#8fc6f2'
+const INNER = '#ffc2d6'
+
+/** A rabbit for the left foot of somebody very large. */
+const slipper = model(
+  2.15,
+  (root) => {
+    const all = named(limb(root, 0, 0, 0), 'all')
+    limb(all, 0, 0, 0, (c) => {
+      rubber(c).soft('#fff3dc', 0, 0.07, 0.1, 1.24, 0.14, 2.5, 0.06)
+      fuzz(c, 0.05).sculpt(
+        (x, y, z) =>
+          split(
+            PLUSH,
+            INNER,
+            0.04 - egg(0, 0.86, 0.5, 0.47, 0.6, 0.72)(x, y, z),
+          ),
+        dig(
+          0.1,
+          blend(
+            0.25,
+            egg(0, 0.42, -0.55, 0.66, 0.5, 0.72),
+            egg(0, 0.36, 0.55, 0.58, 0.36, 0.78),
+          ),
+          egg(0, 0.86, 0.5, 0.4, 0.56, 0.64),
+        ),
+        [0, 0.4, 0],
+        1.5,
+        { fine: 1.4 },
+      )
+      // A face on the toe.
+      fuzz(c, 0.03).ball(MITTEN, 0, 0.36, -1.12, 0.3, 0.2, 0.2)
+      wet(c, 0.8).ball('#ff7f9c', 0, 0.5, -1.27, 0.09, 0.07, 0.06)
+      for (const s of [1, -1])
+        cloth(c, 0.4).soft(
+          '#ffffff',
+          s * 0.07,
+          0.24,
+          -1.3,
+          0.11,
+          0.17,
+          0.05,
+          0.02,
+        )
+    })
+    eyes(all, {
+      at: [0.29, 0.74, -0.98],
+      r: 0.17,
+      iris: '#2a62d8',
+      lid: PLUSH,
+      out: 0.3,
+      up: 0.25,
+    })
+    for (const s of [1, -1])
+      named(
+        limb(all, s * 0.27, 0.92, -0.62, (c) => {
+          fuzz(c, 0.045).skin(
+            PLUSH,
+            [
+              [0, -0.06, 0, 0.1, 0.07],
+              [s * 0.05, 0.3, 0.04, 0.2, 0.08],
+              [s * 0.12, 0.72, 0.1, 0.22, 0.08],
+              [s * 0.22, 1.06, 0.16, 0.13, 0.06],
+              [s * 0.27, 1.2, 0.18, 0],
+            ],
+            { steps: 16, across: [0, 0, 1] },
+          )
+          fuzz(c, 0.02).skin(
+            INNER,
+            [
+              [s * 0.02, 0.1, -0.06, 0.05, 0.03],
+              [s * 0.06, 0.36, -0.05, 0.12, 0.03],
+              [s * 0.12, 0.72, 0.01, 0.13, 0.03],
+              [s * 0.2, 0.98, 0.09, 0],
+            ],
+            { steps: 10, across: [0, 0, 1] },
+          )
+        }),
+        `ear${s}`,
+      )
+  },
+  { furry: true, weave: 1.4 },
+)
+
+/** One of the marbles that run down the tower for ever. */
+export const glassy = (c: string, d: string) =>
+  model(0.72, (root) => {
+    limb(root, 0, 0, 0, (p) =>
+      p
+        .as(MAT.paint, 1, 0, 0.4)
+        .ball(
+          (x, y, z) => split(c, d, sin(Math.atan2(x, z) * 2 + y * 3.4) * 1.6),
+          0,
+          0,
+          0,
+          1,
+        ),
+    )
+  })
+
 export const HOME: Record<string, Role> = {
+  catpaw: {
+    make: catpaw,
+    radius: 12,
+    always: true,
+    reach: 150,
+    play(o, p, f, m) {
+      swingFlipper(o, p, f, PAW)
+      const hit = f.struck?.(p.id) ?? 0
+      // Claws come out before she strikes. Until then the toes play.
+      m.a += ((p.cue || p.active || hit > 0 ? 1 : 0) - m.a) * min(1, f.dt * 9)
+      const toes = get(o, 'toes')
+      toes.rotation.x = 0.12 * sin(f.t * 3) * (1 - m.a) - 0.5 * m.a
+      toes.scale.setScalar(1 + 0.16 * m.a)
+      for (let k = 0; k < 4; k++) get(o, `claw${k}`).scale.setScalar(0.2 + m.a)
+      o.position.y += m.a * 0.35 + 0.08 * sin(f.t * 2.2)
+      o.rotation.z = 0.08 * sin(f.t * 1.3)
+    },
+  },
+  slipper: {
+    make: slipper,
+    radius: 4,
+    always: true,
+    reach: 150,
+    play(o, p, f, m) {
+      const hit = f.struck?.(p.id) ?? 0
+      if (hit > 0.96) m.b = f.t
+      const u = clamp(1 - (f.t - m.b) / 1.1)
+      const y = m.b ? boing(u) : 0
+      // It looks back at whoever comes, a little surprised.
+      o.rotation.y = -p.yaw + PI - 0.42
+      get(o, 'all').scale.set(1 + y * 0.12, 1 - y * 0.24, 1 + y * 0.12)
+      for (const s of [1, -1])
+        get(o, `ear${s}`).rotation.set(
+          0.1 * sin(f.t * 1.7 + s) - y * 0.9,
+          0,
+          s * (-0.1 - 0.05 * sin(f.t * 1.1 + s) - y * 0.5),
+        )
+      gaze(o, f.t, { shut: hit > 0.3 ? 0.7 : 0.05, x: sway(f.t, 2) * 0.5 })
+    },
+  },
   train: {
     make: train,
     radius: 7.5,

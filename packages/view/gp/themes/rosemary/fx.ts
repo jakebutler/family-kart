@@ -32,8 +32,8 @@ const SOOT = {
 }
 const DUSTY: MoteSpec = {
   kind: MOTE.ember,
-  color: '#ffe2a0',
-  size: 0.045,
+  color: '#ffeec8',
+  size: 0.06,
   life: 6,
   fall: 0.02,
   drag: 0.2,
@@ -41,7 +41,7 @@ const DUSTY: MoteSpec = {
 const FLY: MoteSpec = {
   kind: MOTE.ember,
   color: '#d8ff6a',
-  size: 0.14,
+  size: 0.17,
   life: 5,
   fall: 0,
   drag: 0.4,
@@ -433,7 +433,7 @@ export function fx(kit: FxKit): ThemeFx {
         const s = some.wrapS
         // Dust that turns in the light of a living room.
         if (s < R.petdoor || s > R.chimney[1])
-          for (let i = times(26 * less, f.dt); i > 0; i--)
+          for (let i = times(44 * less, f.dt); i > 0; i--)
             motes.add(
               DUSTY,
               some.x + sin(some.yaw) * 14 + r(16),
@@ -450,7 +450,7 @@ export function fx(kit: FxKit): ThemeFx {
             some.z - cos(some.yaw) * 18 + r(18),
           ]
           if (f.lap > 2) {
-            for (let i = times(16 * less, f.dt); i > 0; i--)
+            for (let i = times(34 * less, f.dt); i > 0; i--)
               motes.add(
                 FLY,
                 x,

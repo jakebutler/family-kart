@@ -6,7 +6,7 @@ import { pick } from '../../course'
 import { ease, hash, KIND, noise2 } from '../../mesh'
 import { RAILS } from '../../rails'
 import type { Look, Rung, Theme } from '../../theme'
-import { R, roomAt } from './layout'
+import { LAID, R, roomAt } from './layout'
 import {
   CHALK,
   CLAY,
@@ -148,15 +148,38 @@ const plain = (color: string): Look => ({
 })
 
 export function look(): (p: GpSample) => Look {
-  // Play road: black tape on floorboards, as any three-year-old would lay it.
-  const tape: Look = {
-    worn: 0.25,
+  // A play mat with a town printed on it: see playmat.ts.
+  const mat: Look = {
+    ...plain('#74c673'),
+    kind: KIND.carpet,
+    worn: 0.15,
+    paint: (p, _u, lane) =>
+      pick(
+        ['#74c673', '#6bbd6c', '#7ecd7c', '#70c26f'],
+        Math.floor(p.i / 3) * 1.7 + Math.floor(lane / 2) * 3,
+      ),
+    shoulder: (p) => (odd(p.i) ? '#e5382f' : '#fff3dc'),
+    shoulderKind: KIND.carpet,
+  }
+  // Beyond it the road is only tape on floorboards.
+  const boards: Look = {
+    ...plain('#d9a468'),
+    kind: KIND.wood,
+    worn: 0.2,
+    paint: (p, _u, lane) =>
+      pick(
+        ['#d9a468', '#d29a5c', '#e0ae74', '#cc9455'],
+        lane * 3 + Math.floor((p.i + lane * 5) / 9),
+      ),
+    shoulder: () => '#c98f55',
+    shoulderKind: KIND.wood,
+  }
+  const foam: Look = {
+    ...plain('#4b5262'),
     kind: KIND.rubber,
-    paint: (p) => pick(['#565c70', '#525869', '#5a6075'], Math.floor(p.i / 6)),
-    kerb: () => '#f4f1e6',
-    line: '#ffffff',
-    shoulder: () => '#4a4e5e',
-    shoulderKind: KIND.rubber,
+    worn: 0.1,
+    shoulder: () => '#c98f55',
+    shoulderKind: KIND.wood,
   }
   // The hearth rug, which has known three generations of cars.
   const rug: Look = {
@@ -317,8 +340,10 @@ export function look(): (p: GpSample) => Look {
     shoulderKind: KIND.brick,
   }
   return ({ s }) => {
-    if (s < 33) return rug
-    if (s < R.room[1]) return tape
+    if (s < LAID.mat[0]) return rug
+    if (s < LAID.mat[1]) return mat
+    if (s < LAID.tape[1]) return boards
+    if (s < R.room[1]) return foam
     if (s < R.garage[0] - 2) return box
     if (s < R.garage[1]) return garage
     if (s < 377) return street

@@ -413,7 +413,36 @@ const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'lap' },
 ]
 
+/** How far the cat reaches from under the sofa. */
+export const PAW = 8.4
+
 const ROOM_LIFE: GpHazardPlan[] = [
+  // One slipper, in the middle of the high street of the play mat.
+  {
+    kind: 'bumper',
+    look: 'slipper',
+    ouch: 'Slippered!',
+    s: 56,
+    lat: -5.4,
+    r: 2,
+    power: 8,
+    tall: 2.4,
+  },
+  // Under the sofa lives a cat who has waited for this all year.
+  {
+    kind: 'flipper',
+    look: 'catpaw',
+    ouch: 'Swatted!',
+    cheer: 'Swatted!',
+    s: 88,
+    lat: -13,
+    side: -1,
+    len: PAW,
+    r: 1,
+    tall: 2.2,
+    power: 30,
+    every: 4.6,
+  },
   {
     kind: 'cross',
     look: 'train',
