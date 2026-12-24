@@ -890,7 +890,8 @@ latex or paper.
 
 ### Water
 
-`theme.fill(sheet, stage)` lays water with `sheet.vert(x, y, z, u, v, FLOW.kind, foam)`,
+`water.front(sheet, stage)` in the theme (or `behind`, for what
+shows through the surface) lays water with `sheet.vert(x, y, z, u, v, FLOW.kind, foam)`,
 joins rows with `sheet.grid(rows)` and ends each piece with `sheet.cut()`.
 `sheet.flat(x0, z0, x1, z1, y)` is a whole pond. `u` and `v` are metres, and water
 runs toward growing `u`. `foam` is 0 to 1.
