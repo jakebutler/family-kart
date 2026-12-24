@@ -1527,6 +1527,7 @@ function lid(stage: Stage) {
 
 /** The drive: slabs of concrete, and an afternoon with a bucket of chalk. */
 function drive(stage: Stage) {
+  // Long letters, as on any road: one reads them flat and from afar.
   const write = (
     s: number,
     lat: number,
@@ -1539,17 +1540,21 @@ function drive(stage: Stage) {
       stage,
       s,
       lat,
-      (b) => words(b, text, 0, 0, 0, size, color, 0.05),
+      (b) => {
+        const from = b.pos.length
+        words(b, text, 0, 0, 0, size, color, 0.05)
+        b.rework(from, (v) => (v.y *= 2.3))
+      },
       turn,
     )
   const [pink, blue, lemon, mint] = ['#f0408c', '#2f7be0', '#e8483a', '#1f9a56']
-  write(1269, -4.6, 'EVERLYN', 2.2, pink, 0.06)
-  write(1272.4, -4.4, 'WAS HERE', 1.6, '#7a5be0', 0.04)
-  write(1277, 4.6, 'ELIZA TOO', 1.8, blue, -0.05)
-  write(1289, -3, 'SANTA', 3, lemon, 0.03)
-  write(1293.4, -3, 'THIS WAY', 2.2, '#7a5be0', 0.03)
-  write(1309, 4.4, 'EMERSON', 2, mint, -0.08)
-  write(1312.4, 4.6, 'NO. 1', 1.8, '#7a5be0', -0.05)
+  write(1270, -4.2, 'EVERLYN', 1.05, pink, 0.06)
+  write(1274.6, -4, 'WAS HERE', 0.8, '#7a5be0', 0.04)
+  write(1280, 4.4, 'ELIZA TOO', 0.85, blue, -0.05)
+  write(1290, -2.6, 'SANTA', 1.5, lemon, 0.03)
+  write(1295, -2.6, 'THIS WAY', 1, '#7a5be0', 0.03)
+  write(1308, 4.4, 'EMERSON', 1.05, mint, -0.08)
+  write(1312.6, 4.6, 'NO. 1', 0.95, '#7a5be0', -0.05)
   // Arrows, hearts, a sun and a snowman.
   const stroke = (b: Bag, c: string, path: [number, number][], w = 0.2) => {
     for (let i = 0; i + 1 < path.length; i++) {

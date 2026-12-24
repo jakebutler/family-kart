@@ -297,7 +297,7 @@ function attrAt(s: number): Attr {
     if (within(s, [962, 970])) a.zones |= GP_ZONE.ramp
   } else if (s < R.lawn[1]) {
     a.wall = 'cliff'
-    a.line = s < 1098 ? 4 : s < 1150 ? -7 : 5
+    a.line = s < 1086 ? 4 : s < 1150 ? -9 : 3
     if (within(s, [1165, 1174])) a.zones |= GP_ZONE.ramp
   } else if (s < R.drive[0]) {
     if (s < R.board[1]) a.zones |= GP_ZONE.ramp

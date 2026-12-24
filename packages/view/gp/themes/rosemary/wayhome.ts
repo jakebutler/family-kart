@@ -229,26 +229,93 @@ function gum(b: Bag, far: boolean, c: string, r: number) {
   b.kind = KIND.plain
 }
 
+/**
+ * One wheel in fresh snow: a groove with the tread in it, and what it pushed
+ * out to either side. The way is a list of stations and metres from the middle.
+ */
+function rut(stage: Stage, way: readonly [number, number][], off: number) {
+  const o = { x: 0, y: 0, z: 0 }
+  // Metres to the right, metres up, and how much light gets there.
+  const cut = [
+    [-0.36, 0.015, 1],
+    [-0.25, 0.085, 1],
+    [-0.17, 0.02, 0.86],
+    [0.17, 0.02, 0.86],
+    [0.25, 0.085, 1],
+    [0.36, 0.015, 1],
+  ]
+  const spot = (i: number, e: number, on = 0) => {
+    const [p, q] = [way[max(0, i - 1)], way[Math.min(way.length - 1, i + 1)]]
+    const [u, v] = [q[0] - p[0], q[1] - p[1]]
+    const long = Math.hypot(u, v) || 1
+    return [
+      way[i][0] - (v / long) * e + (u / long) * on,
+      way[i][1] + (u / long) * e + (v / long) * on,
+    ] as const
+  }
+  const white = ink('#f6faff').clone()
+  const deep = ink('#dbe6f4').clone()
+  const tread = ink('#bfd0e6').clone()
+  for (let i = 0; i + 1 < way.length; i++)
+    stage.plot.at(way[i][0]).forEach((b, level) => {
+      if (level && i % 3) return
+      b.home()
+      b.kind = KIND.snow
+      const next = Math.min(way.length - 1, i + (level ? 3 : 1))
+      const row = (j: number) =>
+        (level ? cut.slice(2, 4) : cut).map(([e, up, shade], k) => {
+          const [s, lat] = spot(j, off + e)
+          at_(sampleAt(stage.track, s), lat, up, o)
+          return b.vert(
+            o.x,
+            o.y,
+            o.z,
+            level || k === 2 || k === 3 ? deep : white,
+            shade,
+          )
+        })
+      const [p, q] = [row(i), row(next)]
+      for (let k = 0; k + 1 < p.length; k++)
+        b.quad(p[k], p[k + 1], q[k], q[k + 1])
+      if (level) return
+      // The tread: chevrons that point the way.
+      for (const on of [0.02, 0.29])
+        for (const side of [-1, 1]) {
+          const at = (e: number, f: number) => {
+            const [s, lat] = spot(i, off + e, f)
+            at_(sampleAt(stage.track, s), lat, 0.028, o)
+            return b.vert(o.x, o.y, o.z, tread)
+          }
+          const [l, r] = side < 0 ? [-0.15, -0.02] : [0.02, 0.15]
+          const lean = 0.09 * side
+          b.quad(
+            at(l, on + lean),
+            at(r, on - lean),
+            at(l, on + lean + 0.11),
+            at(r, on - lean + 0.11),
+          )
+        }
+    })
+}
+
 function snow(stage: Stage) {
   const [A, Z] = SNOWY
-  // Tracks of everybody who has come this way: pressed snow, blue in its shade.
-  const track = (
-    mid: (s: number) => number,
-    a: number,
-    z: number,
-    wide = 0.5,
-  ) => {
-    for (const d of [-0.95, 0.95])
-      trail(stage, a, z, (s) => mid(s) + d, wide, '#b9cde6', {
-        kind: KIND.snow,
-        step: 2,
-        lift: 0.03,
-        far: true,
-      })
+  // Tracks of everybody who has come this way.
+  const drove = (a: number, z: number, mid: (s: number) => number) => {
+    const way: [number, number][] = []
+    for (let s = a; s <= z; s += 0.55) way.push([s, mid(s)])
+    for (const d of [-0.82, 0.82]) rut(stage, way, d)
   }
-  track((s) => 3.2 * sin(s / 17) - 1, A, Z)
-  track((s) => 4.6 + 1.6 * sin(s / 12), A + 4, Z)
-  track((s) => -5.6 + 1.4 * sin(s / 15 + 2), A + 9, Z)
+  drove(A - 0.5, Z + 0.4, (s) => 3.2 * sin(s / 17) - 1)
+  drove(A + 1, Z + 0.4, (s) => 4.8 + 1.6 * sin(s / 12))
+  drove(A + 6, Z + 0.4, (s) => -5.6 + 1.4 * sin(s / 15 + 2))
+  drove(A + 14, Z + 0.4, (s) => 1.4 + 3.6 * sin(s / 9.5))
+  // One of them could not resist.
+  const ring = Array.from({ length: 58 }, (_, i): [number, number] => {
+    const a = (i / 44) * PI * 2
+    return [1301.5 + sin(a) * (3 + i * 0.012), -3 - cos(a) * (3 + i * 0.012)]
+  })
+  for (const d of [-0.82, 0.82]) rut(stage, ring, d)
   // Banks along both sides, blown up against the fence.
   const p = { x: 0, y: 0, z: 0 }
   for (let s = A; s < Z; s += 1.7)

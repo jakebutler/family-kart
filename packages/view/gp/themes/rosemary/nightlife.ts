@@ -253,11 +253,11 @@ export function* nightlife(stage: Stage): Generator<string, void> {
   // What they and the moon leave on the path between them.
   for (let s = 1060; s < R.lawn[1]; s += 7.5) {
     const on = stage.onRoad(s, 5 * Math.sin(s * 0.7))
-    stage.lamps.add(on.x, on.y + 8, on.z, '#ffc68a', 13, 0.95)
+    stage.lamps.add(on.x, on.y + 8, on.z, '#ffc68a', 14, 1.5)
   }
   for (let s = 946; s < R.creek[1]; s += 9) {
     const on = stage.onRoad(s, 4 * Math.sin(s * 0.6))
-    stage.lamps.add(on.x, on.y + 8, on.z, '#cfe0ff', 13, 0.8)
+    stage.lamps.add(on.x, on.y + 8, on.z, '#cfe0ff', 13, 0.9)
   }
   yield 'lanterns'
   const cluster = (s: number, side: number, k: number, size: number) => {

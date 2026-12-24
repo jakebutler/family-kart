@@ -75,7 +75,7 @@ const jungle = (lap: number): Partial<LapSky> => ({
   saturation: 1.16,
   // By night the garden has a thousand small lamps, and the moon.
   ...(lap > 2
-    ? { hemiSky: '#9fc4ff', hemiGround: '#5f7a58', hemiPower: 1.9 }
+    ? { hemiSky: '#9fc4ff', hemiGround: '#7a8a62', hemiPower: 2.5 }
     : {}),
 })
 const drain = (lap: number): Partial<LapSky> => ({
