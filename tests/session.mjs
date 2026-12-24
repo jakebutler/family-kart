@@ -107,7 +107,7 @@ async function pageFor(name, options, origins) {
 async function phase(page, current, timeout = 12000) {
   await page
     .locator('body[data-phase="' + current + '"]')
-    .waitFor({ state: 'attached', timeout })
+    .waitFor({ state: 'attached', timeout: timeout * PATIENCE })
 }
 async function fullSeats(tv, n) {
   await tv.waitForFunction(

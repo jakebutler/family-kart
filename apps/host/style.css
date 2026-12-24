@@ -347,12 +347,79 @@ dialog label {
   margin: -0.45em 0;
 }
 .standings {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--cranberry) center / 22vh;
+}
+.standings .slate {
+  width: min(78%, 72vh);
+  padding: 1.7vh 2.6vh 1.9vh;
+  color: var(--ink);
+  background: var(--cream);
+  border-radius: 2.4vh;
+  box-shadow: 0 0.9vh 0 #5d0e1f66;
+  rotate: -1.2deg;
+}
+.standings strong {
+  display: block;
+  color: var(--cranberry);
+  font: 900 3.6vh/1.2 var(--type);
+  text-align: center;
+}
+.standings ol {
+  position: relative;
+  height: 30vh;
+  margin: 0.6vh 0 0;
+  padding: 0;
+  list-style: none;
+}
+.standings li {
+  position: absolute;
+  inset: calc(var(--i, 0) * 25%) 0 auto;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   align-items: center;
-  padding: 5vh;
-  font-size: 3vh;
+  gap: 1.4vh;
+  height: 25%;
+  font: 900 3vh/1 var(--type);
+  transition: top 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.standings li + li {
+  border-top: 0.2vh dashed #2b173326;
+}
+.standings b {
+  width: 6.4vh;
+  font-size: 3.7vh;
+}
+.standings i {
+  flex: none;
+  width: 6vh;
+  height: 6vh;
+  overflow: hidden;
+  background: var(--c);
+  border-radius: 50%;
+}
+.standings i > * {
+  width: 100%;
+  height: 100%;
+}
+.standings span {
+  flex: 1;
+}
+.standings small {
+  display: block;
+  margin-top: 0.4vh;
+  color: #2b1733b3;
+  font-size: 1.8vh;
+}
+.standings em {
+  color: var(--cranberry);
+  font-style: normal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .standings li {
+    transition: none;
+  }
 }
 dialog {
   width: min(94vw, calc(46 * var(--s)));

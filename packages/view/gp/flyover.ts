@@ -22,7 +22,7 @@ const GRID = 2.3
 /** Metres that the lens flies in one stretch. */
 const REACH = 46
 /** How far up or down it looks in a flight, for each metre ahead. */
-const STEEP = 1.1
+const STEEP = 0.2
 
 const WORDS: Record<GpRide['kind'], string> = {
   mag: 'Drive on the ceiling!',
