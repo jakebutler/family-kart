@@ -537,6 +537,8 @@ export const grow: { bush: ((r: number) => Model) | null } = { bush: null }
 /** Steps in a metre of the `lane` attribute. */
 export const LANE_ACROSS = 256
 export const LANE_ALONG = 10
+/** `lane` of a barrier: metres above the road, and this less its station. */
+export const FENCE = -8
 
 // These run over millions of numbers, so each is a small function of its own.
 function bytes(from: Float32Array, to: Uint8Array, at: number) {

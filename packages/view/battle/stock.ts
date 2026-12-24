@@ -127,8 +127,9 @@ export function castOf(list: Mover[]) {
     actors: list.map((m) => m.a),
     play(f: ArenaFrame) {
       for (const { a, play } of list) {
-        a.live = true
         play(a.rig.root, f)
+        // One that hides itself is not drawn at all.
+        a.live = a.rig.root.visible
         a.at.copy(a.rig.root.position)
       }
     },

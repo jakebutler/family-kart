@@ -96,7 +96,7 @@ export class GpWorld {
   /** Hazards that somebody ran into, and when. */
   protected struck = new Map<number, number>()
   protected boarded = new Map<number, number>()
-  protected decals = new Decals(260)
+  protected decals!: Decals
   protected shells!: Shells
   protected fx!: ReturnType<typeof buildFx>
   protected signs!: T.Mesh
@@ -244,6 +244,7 @@ export class GpWorld {
     this.toys = buildToys(track, theme.toys, phone)
     // Karts choose for themselves.
     pen.fine = 0
+    this.decals = new Decals(260)
     this.shells = new Shells(phone ? 48 : 96)
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
     if (film) {
@@ -741,7 +742,10 @@ export class GpWorld {
     f.time = this.time
     f.rush = this.reduced ? 0 : this.streak
     f.cut = this.sharp
-    f.heat = this.reduced ? [] : this.hot(cam)
+    const hot = this.reduced ? [] : this.hot(cam)
+    f.heat = hot.map((h) => h.at)
+    // Whose exhaust it is stays sharp too.
+    f.hot = hot.map((h) => h.far + 2.6)
     if (under) this.finish.breeze(0.024, deep.far * 0.8, 0, 0.02, true)
     else this.day.breeze(this.finish)
     this.finish.end(gl, cam, left, bottom, w, h, f, this.share!, pane)
@@ -761,11 +765,10 @@ export class GpWorld {
         const r = size / far / tall / 2
         at.applyMatrix4(cam.projectionMatrix)
         if (Math.abs(at.x) > 1.3 || Math.abs(at.y) > 1.3) return []
-        return [
-          new T.Vector4(at.x / 2 + 0.5, at.y / 2 + 0.5, r, Math.min(1, k)),
-        ]
+        const [u, v] = [at.x / 2 + 0.5, at.y / 2 + 0.5]
+        return [{ at: new T.Vector4(u, v, r, Math.min(1, k)), far }]
       })
-      .sort((a, b) => b.z - a.z)
+      .sort((a, b) => b.at.z - a.at.z)
       .slice(0, 4)
   }
 

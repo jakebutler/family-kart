@@ -145,11 +145,11 @@ export const cow: Animal = (seat, wear) => {
     (c) => {
       c.as(MAT.skin, 0.4, 0, 0.5).sculpt(
         PINK,
-        chin(0.15, 0.34, 0.045),
+        chin(0.125, 0.27, 0.036),
         [0, -0.04, -0.17],
         0.36,
       )
-      tongue(c.at(0, 0.012, 0), 0.08, 0.32)
+      tongue(c.at(0, 0.012, 0), 0.07, 0.26)
     },
     0.4,
   )

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { LEAN, leanPlace, leanTurn } from './lean'
+import { lit, litDefines, LIT_PARS } from './light'
 import { clock, ROUND_FOG, tagged, UNTAG } from './world'
 
 export const DECAL = { shadow: 0, skid: 1, pad: 2, target: 3 } as const
@@ -12,6 +13,8 @@ attribute vec4 lean;
 uniform vec4 uHide;
 varying vec2 vAt;
 varying vec3 vLook;
+varying vec3 vPlace;
+varying vec2 vSize;
 #include <common>
 #include <fog_pars_vertex>
 ${LEAN}
@@ -23,6 +26,8 @@ ${UNTAG('look.x')}
   vec3 f = vec3(sin(spot.w) * cos(turn.z), sin(turn.z), -cos(spot.w) * cos(turn.z));
   vec3 r = vec3(cos(spot.w), tan(turn.w), sin(spot.w));
   vec3 p = spot.xyz + leant(lean, r * position.x * turn.x + f * position.y * turn.y);
+  vPlace = p;
+  vSize = turn.xy;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   // Lift it toward the eye so that it never fights the road.
@@ -33,16 +38,25 @@ ${UNTAG('look.x')}
 
 const FRAGMENT = `
 uniform float uTime;
+uniform vec3 uSky;
+uniform sampler2D uNoise;
 varying vec2 vAt;
 varying vec3 vLook;
+varying vec3 vPlace;
+varying vec2 vSize;
 #include <common>
 #include <fog_pars_fragment>
+${LIT_PARS}
 void main() {
   float kind = floor(vLook.x + 0.5);
   vec3 col = vec3(0.03, 0.05, 0.12);
   float a = 0.0;
   float d = length(vAt);
   if (kind < 0.5) {
+#ifdef FINE
+    // On dark asphalt anything but black would glow.
+    col = vec3(0.004, 0.005, 0.009);
+#endif
     a = (1.0 - smoothstep(0.35, 1.0, d)) * vLook.y;
     // Dark right under the tyres, or a kart seems to hover in the shade.
     vec2 at = abs(vAt) * vec2(1.15, 1.55);
@@ -72,16 +86,28 @@ void main() {
     float dot2 = 1.0 - smoothstep(0.32, 0.5, length(cell));
     float lamps = mix(dot2 * 1.35 + 0.25, 0.92, smoothstep(0.02, 0.09, max(w, h) * 6.0));
     col = vec3(0.035, 0.012, 0.03) + vec3(0.32, 0.04, 0.02) * (1.0 - q.x) * 0.5;
-    vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.82, 0.2), lit);
-    col = mix(col, fire * (0.55 + 2.1 * lit) * lamps, arrow);
+    vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.82, 0.2), lit) * (0.55 + 2.1 * lit) * lamps;
     float rim = smoothstep(0.84 - w, 0.84 + w, q.x);
     float stripe = smoothstep(0.44, 0.56, abs(fract(vAt.y * 3.0 + q.x * 1.2) - 0.5) * 2.0);
-    vec3 frame = mix(vec3(0.05, 0.05, 0.07), vec3(1.0, 0.68, 0.05), stripe);
-    frame = mix(frame, vec3(0.75, 0.8, 0.88), smoothstep(0.955 - w, 0.955 + w, q.x));
-    col = mix(col, frame, rim);
-    float lip = smoothstep(0.955 - h, 0.955 + h, abs(q.y));
-    col = mix(col, vec3(0.75, 0.8, 0.88), lip);
+    float lip = max(smoothstep(0.955 - w, 0.955 + w, q.x), smoothstep(0.955 - h, 0.955 + h, abs(q.y)));
+    vec3 edging = mix(vec3(0.05, 0.05, 0.07), vec3(1.0, 0.68, 0.05), stripe);
+    edging = mix(edging, vec3(0.75, 0.8, 0.88), lip);
+    rim = max(rim, lip);
+    arrow *= 1.0 - rim;
     a = 1.0;
+#ifdef FINE
+    // Glass, paint and steel take the light of the place, and lamps give it.
+    vec3 n = vec3(0.0, 1.0, 0.0), view = normalize(cameraPosition - vPlace);
+    float sun = sunAt(vPlace, n) * cloudAt(vPlace.xz);
+    vec3 falls = ambientAt(n) * openAt(vPlace) + uSunHue * max(0.0, uSunDir.y) * sun + lampAt(vPlace, n);
+    vec3 gleam = envAt(reflect(-view, n), mix(0.12, 0.35, rim));
+    float grit = texture2D(uNoise, vPlace.xz * 0.7).g;
+    float f = 0.04 + 0.96 * pow(1.0 - max(0.0, view.y), 5.0);
+    col = mix(col * falls * (1.0 - arrow) + gleam * f + fire * arrow * 1.5,
+      edging * (falls * mix(0.85, 0.35, lip) + gleam * mix(f, 0.7, lip)) * (0.7 + 0.5 * grit), rim);
+#else
+    col = mix(mix(col, fire, arrow), edging, rim);
+#endif
   } else {
     // A ring closes in on the spot where something will land.
     float ring = 1.0 - smoothstep(0.0, 0.09, abs(d - (1.0 - 0.72 * vLook.z)));
@@ -90,9 +116,15 @@ void main() {
     a = max(max(ring, edge), (1.0 - smoothstep(0.8, 1.0, d)) * 0.28 * vLook.z) * vLook.y;
   }
   if (a < 0.01) discard;
+#ifdef FINE
+  if (kind > 2.5) col *= 1.6;
+  gl_FragColor = vec4(airOver(col, vPlace), a);
+  #include <colorspace_fragment>
+#else
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
   #include <fog_fragment>
+#endif
 }`
 
 /** Everything flat on the ground, in one draw: shadows, skids, pads, targets. */
@@ -137,10 +169,14 @@ export class Decals {
       side: T.DoubleSide,
       forceSinglePass: true,
       fog: true,
+      defines: litDefines(),
       uniforms: {
         ...T.UniformsUtils.clone(T.UniformsLib.fog),
+        ...lit,
         uTime: clock.uTime,
         uHide: clock.uHide,
+        uSky: clock.uSky,
+        uNoise: clock.uNoise,
       },
     })
     this.mesh = new T.Mesh(this.geo, mat)

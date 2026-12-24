@@ -1,8 +1,8 @@
-import { driverOf } from '../../contracts/crew'
 import { gravityAt } from '../../gp/rides/gravity'
 import type { GpKart, GpState, GpTrack } from '../../gp/types'
 import type { Race } from '../../sim'
 import type { Cue, Cues } from '../cast/cues'
+import { dice, type Self, selfOf } from '../cast/selves'
 import { Attention } from './attention'
 
 /**
@@ -11,136 +11,6 @@ import { Attention } from './attention'
  * the end. Everyone does it in a way of their own. It is all for show: the
  * race never asks.
  */
-
-type Self = {
-  /** When somebody hits them, or drives past. */
-  hit: Cue
-  passed: Cue | null
-  /** When they pass somebody, and when their throw hits. */
-  passes: Cue | null
-  wins: Cue
-  /** Thrown through the air. */
-  flies: Cue
-  /** Nobody near and nothing to do. */
-  bored: Cue
-  water: Cue | null
-  /** How often anything of this comes over them, 0 to 1. */
-  lively: number
-}
-
-/** In the order of the drivers. */
-const SELVES: readonly Self[] = [
-  // Blaze: every race is about honour.
-  {
-    hit: 'fist',
-    passed: 'fist',
-    passes: 'pump',
-    wins: 'pump',
-    flies: 'whee',
-    bored: 'pump',
-    water: 'nose',
-    lively: 0.9,
-  },
-  // Hopper: friends with everybody.
-  {
-    hit: 'cover',
-    passed: 'wave',
-    passes: 'wave',
-    wins: 'whee',
-    flies: 'whee',
-    bored: 'wave',
-    water: 'nose',
-    lively: 1,
-  },
-  // Bruno: strong, kind, and afraid of heights.
-  {
-    hit: 'thump',
-    passed: 'wave',
-    passes: 'wave',
-    wins: 'pump',
-    flies: 'cover',
-    bored: 'yawn',
-    water: null,
-    lively: 0.6,
-  },
-  // Moss: small dragon, big temper.
-  {
-    hit: 'fist',
-    passed: 'thump',
-    passes: 'pump',
-    wins: 'whee',
-    flies: 'whee',
-    bored: 'awe',
-    water: 'nose',
-    lively: 0.8,
-  },
-  // Otto: head out of the window.
-  {
-    hit: 'awe',
-    passed: 'wave',
-    passes: 'lean',
-    wins: 'whee',
-    flies: 'whee',
-    bored: 'lean',
-    water: null,
-    lively: 1,
-  },
-  // Clementine: a lady with a hat.
-  {
-    hit: 'fist',
-    passed: 'wave',
-    passes: 'wave',
-    wins: 'pump',
-    flies: 'hat',
-    bored: 'hat',
-    water: 'hat',
-    lively: 0.6,
-  },
-  // Mochi: luck comes to those who beckon.
-  {
-    hit: 'thump',
-    passed: 'beckon',
-    passes: 'beckon',
-    wins: 'beckon',
-    flies: 'whee',
-    bored: 'beckon',
-    water: 'nose',
-    lively: 0.8,
-  },
-  // Jojo: not impressed.
-  {
-    hit: 'fist',
-    passed: 'yawn',
-    passes: 'yawn',
-    wins: 'wave',
-    flies: 'yawn',
-    bored: 'yawn',
-    water: 'sulk',
-    lively: 0.7,
-  },
-  // Gil: a captain greets every ship.
-  {
-    hit: 'fist',
-    passed: 'salute',
-    passes: 'salute',
-    wins: 'salute',
-    flies: 'hat',
-    bored: 'salute',
-    water: null,
-    lively: 0.8,
-  },
-  // Sage: gone before you see her.
-  {
-    hit: 'thump',
-    passed: 'awe',
-    passes: 'wave',
-    wins: 'whee',
-    flies: 'whee',
-    bored: 'wave',
-    water: 'nose',
-    lively: 0.8,
-  },
-]
 
 type Act = { cue: Cue; until: number; at: number }
 type Mind = {
@@ -169,11 +39,6 @@ export type Part = {
 }
 const NOBODY: Part = { cue: {}, hand: 1, look: 0, joy: 0, woe: 0 }
 
-/** The same for everyone who watches: chance by tick and seat. */
-const dice = (a: number, b: number) => {
-  const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453
-  return x - Math.floor(x)
-}
 const SECOND = 60
 
 export class Acting {
@@ -219,7 +84,7 @@ export class Acting {
   }
 
   private self(race: Race, seat: number) {
-    return SELVES[driverOf(race.looks?.[seat] ?? seat * 10)] ?? SELVES[0]
+    return selfOf(race.looks?.[seat] ?? seat * 10)
   }
 
   private begin(

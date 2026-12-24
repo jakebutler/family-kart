@@ -5,8 +5,9 @@ import { type Place, roomOf } from './spaces'
 /**
  * The mixing desk of one audio context.
  *
- *   every kart: effects, motor ─ muffle ─┬──────────── world ┐
- *                                        └ echo of a place ──┤
+ *   every kart: effects ────────┐
+ *               loops, motor ─ duck ─ muffle ─┬─────── world ┐
+ *                                             └ echo ────────┤
  *   music ─ glue ─ muffle ─ duck ────────────────────────────┼ limiter ─ out
  *   menu ────────────────────────────────────────────────────┘
  *
@@ -17,6 +18,8 @@ import { type Place, roomOf } from './spaces'
 /** One driver's way into the mix. */
 export type Strip = {
   effects: GainNode
+  /** What goes on and on. Steps back for a big moment, as the engine does. */
+  loops: GainNode
   motor: GainNode
   /** Where this driver is. Takes a moment to change over. */
   move: (place: Place) => void
@@ -40,6 +43,8 @@ export class Mixer {
   private ducker: GainNode
   private veil: BiquadFilterNode
   private limiter: DynamicsCompressorNode
+  /** Engines and all that goes on and on. */
+  private steady: AudioParam[] = []
   private echoes = new Map<Place, { input: GainNode; ready: boolean }>()
 
   constructor(ctx: BaseAudioContext, bank: Bank) {
@@ -110,11 +115,15 @@ export class Mixer {
     }
     const effects = ctx.createGain()
     const motor = ctx.createGain()
+    const loops = gain(1)
+    const road = gain(1)
+    this.steady.push(loops.gain, road.gain)
     const muffle = ctx.createBiquadFilter()
     muffle.frequency.value = OPEN
     muffle.Q.value = 0
     effects.connect(muffle)
-    motor.connect(muffle)
+    loops.connect(effects)
+    motor.connect(road).connect(muffle)
     const air = gain(1)
     muffle.connect(air).connect(this.world)
     const sends = new Map<Place, GainNode>()
@@ -130,6 +139,7 @@ export class Mixer {
     }
     const strip: Strip = {
       effects,
+      loops,
       motor,
       place: 'open',
       move: (place) => {
@@ -177,7 +187,7 @@ export class Mixer {
   share(drivers: number) {
     for (const { effects } of this.strips)
       effects.gain.setTargetAtTime(
-        1 / Math.max(1, drivers) ** 0.34,
+        1 / Math.max(1, drivers) ** 0.45,
         this.ctx.currentTime,
         0.05,
       )
@@ -196,6 +206,17 @@ export class Mixer {
     gain.cancelScheduledValues(now)
     gain.setTargetAtTime(left, now, DOWN)
     gain.setTargetAtTime(1, now + hold + DOWN * 2, BACK)
+    if (left > 0.6) return
+    // For the fanfares even the engines hold their breath.
+    for (const param of this.steady) {
+      param.cancelScheduledValues(now)
+      param.setTargetAtTime(0.4 + 0.6 * left, now, DOWN)
+      param.setTargetAtTime(1, now + hold + DOWN * 2, BACK)
+    }
+  }
+  /** Is this one of the moments that everybody should hear? */
+  get solemn() {
+    return this.depth < 0.35 && this.ctx.currentTime < this.until
   }
   private heard = OPEN
   /** Dulls the music when everybody is under water or out in space. */
