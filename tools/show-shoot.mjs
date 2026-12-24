@@ -146,7 +146,7 @@ async function fits(page, name) {
   said(name, over > 1 ? `PANEL IS ${over}px TOO TALL` : 'panel fits')
 }
 /** The drivers come to the steps, once their room shows its first picture. */
-async function party(page) {
+async function party(page, steps = false) {
   await page
     .waitForFunction(
       () => document.querySelector('body.party #room.lit'),
@@ -159,7 +159,10 @@ async function party(page) {
   )
   if (seen !== 'visible') said('THE ROOM IS HIDDEN')
   // The winner comes last, and a computer without a graphics chip is slow.
-  await wait(16000)
+  for (let i = 0; i < 8; i++) {
+    await wait(2000)
+    if (steps) await shot(page, 'party-' + i)
+  }
 }
 
 /**
@@ -401,7 +404,7 @@ const walk = {
     await wait(1600)
     await shot(page, 'battle-winner-2')
     await phase(page, 'results')
-    await party(page)
+    await party(page, true)
     await shot(page, 'battle-results')
     await fits(page, 'battle-results')
     await page.close()

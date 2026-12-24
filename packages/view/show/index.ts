@@ -120,11 +120,10 @@ export class Showroom {
     return {
       from: three(a.from, b.from),
       to: three(a.to, b.to),
-      // Beside a table there is only half the width for all three steps.
-      fov: mix(a.fov, b.fov) * (1 + Math.abs(this.lean) * 2),
+      fov: mix(a.fov, b.fov),
       focus: mix(a.focus, b.focus),
       soft: mix(a.soft, b.soft),
-      slide: mix(a.slide ?? 0, b.slide ?? 0) + this.lean,
+      slide: mix(a.slide ?? 0, b.slide ?? 0),
     }
   }
 
@@ -151,6 +150,10 @@ export class Showroom {
     for (let left = ms; left > 0; left -= 34) world.play(Math.min(34, left))
     if (world.gala) this.go(world.gala.shot())
     const s = this.now()
+    // Beside a table there is only half the width for all three steps. A
+    // flight begins where `now` says, so this may not be a part of it.
+    s.fov *= 1 + Math.abs(this.lean) * 2
+    s.slide = (s.slide ?? 0) + this.lean
     if (!calm()) {
       // A hand that is not quite still.
       const t = now / 1000
