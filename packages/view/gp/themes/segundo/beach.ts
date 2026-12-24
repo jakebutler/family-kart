@@ -1494,11 +1494,101 @@ function bank(stage: Stage) {
   })
 }
 
+/**
+ * What one sees below on the last metres of the way down: arrows that lead to
+ * the runway, people who came for the show, and a sun raked into the sand.
+ */
+function* approach(stage: Stage) {
+  const bed = bedOf(stage)
+  const on = (s: number, lat: number, up = 0.09) => {
+    const q = across(stage, s, lat)
+    return [q.x, bed(q.x, q.z) + up, q.z] as const
+  }
+  /** A stripe over the sand between two places given as station and side. */
+  const stripe = (
+    b: Bag,
+    [s0, l0]: readonly [number, number],
+    [s1, l1]: readonly [number, number],
+    wide: number,
+    color: string,
+  ) => {
+    const n = 4
+    const long = Math.hypot(s1 - s0, l1 - l0)
+    const [us, ul] = [(s1 - s0) / long, (l1 - l0) / long]
+    const row: number[] = []
+    for (let i = 0; i <= n; i++) {
+      const [s, l] = [s0 + ((s1 - s0) * i) / n, l0 + ((l1 - l0) * i) / n]
+      for (const o of [-1, 1]) {
+        const [x, y, z] = on(s - ul * o * wide, l + us * o * wide)
+        row.push(b.vert(x, y, z, ink(color)))
+      }
+    }
+    for (let i = 0; i < n; i++)
+      b.quad(row[i * 2], row[i * 2 + 1], row[i * 2 + 2], row[i * 2 + 3])
+  }
+  stage.plot.both(DOWN - 9, (b) => {
+    b.kind = KIND.fabric
+    b.glow = 0.3
+    for (let i = 0; i < 6; i++) {
+      const s = DOWN - 92 + i * 12
+      const color = i % 2 ? '#fffaf0' : '#ff7a2f'
+      for (const o of [-1, 1]) stripe(b, [s, o * 6.4], [s + 6, 0], 0.8, color)
+    }
+    b.glow = 0
+    // The sun: a round face with rays, a smile and two eyes.
+    b.kind = KIND.sand
+    const [ms, ml] = [DOWN - 62, -27]
+    const dark = '#a97b45'
+    const ring = (r: number, a0: number, a1: number, m: number, w: number) => {
+      const at = (k: number) => {
+        const a = a0 + ((a1 - a0) * k) / m
+        return [ms + Math.cos(a) * r, ml + Math.sin(a) * r] as const
+      }
+      for (let k = 0; k < m; k++) stripe(b, at(k), at(k + 1), w, dark)
+    }
+    ring(8, 0, TAU, 22, 0.42)
+    ring(4.6, Math.PI * 0.62, Math.PI * 1.38, 8, 0.36)
+    for (const o of [-1, 1])
+      stripe(b, [ms + 1.4, ml + o * 2.8], [ms + 3.4, ml + o * 2.8], 0.7, dark)
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * TAU
+      const at = (r: number) =>
+        [ms + Math.cos(a) * r, ml + Math.sin(a) * r] as const
+      stripe(b, at(9.6), at(k % 2 ? 12 : 13.6), 0.42, dark)
+    }
+    b.kind = KIND.plain
+  })
+  yield 'raked sun'
+  // Towels, shades and those who lie there with a good view up.
+  for (let i = 0; i < 16; i++) {
+    const s = DOWN - 100 + ((i * 31.7) % 84)
+    const lat = (i % 2 ? 1 : -1) * (10.5 + hash(i * 3.3) * 7)
+    const [x, , z] = on(s, lat)
+    if (inland(x, z) < 0.5) continue
+    const tone = hue(i * 5)
+    stage.stand(
+      onBed(stage, x, z, hash(i) * TAU),
+      (b, far) => {
+        b.kind = KIND.fabric
+        for (let k = 0; k < 5; k++)
+          b.box(k % 2 ? '#fffaf0' : tone, 0, 0.06, -1 + k * 0.5, 1.3, 0.07, 0.5)
+        b.kind = KIND.plain
+        if (i % 3 !== 2) umbrella(b, far, tone, '#fff8ec', 1.4, 0.6, 2.6)
+        person(b, i * 7 + 3, { y: 0.1, sits: true })
+        if (i % 4 === 0) person(b, i * 5 + 1, { x: -1.6, z: 0.8 })
+      },
+      1,
+    )
+  }
+  yield 'sunbathers'
+}
+
 export function* beach(stage: Stage) {
   fires.length = 0
   target(stage)
   bank(stage)
   yield 'target'
+  yield* approach(stage)
   yield* strand(stage)
   yield* dunes(stage)
   refinery(stage)
