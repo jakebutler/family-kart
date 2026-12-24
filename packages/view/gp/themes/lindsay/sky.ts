@@ -8,7 +8,7 @@ const laps: LapSky[] = [
     ...SKIES.noon,
     zenith: '#2478d2',
     horizon: '#e2e6e0',
-    fog: '#d5e0e4',
+    fog: '#c6d6de',
     near: 190,
     far: 640,
     sun: '#ffe6b0',
@@ -92,11 +92,19 @@ const horizon = `
     col = cragAt(d, az, crest, clamp(fan, -1.0, 1.0), granite, 0.062 + 0.02 * own + (1.0 - tall) * 0.3, 0.045, 1.0);
     col = mix(uFog, col, smoothstep(-0.03, 0.045, d.y) * mix(0.72, 0.98, tall));
   }
-  // Foothills in front, golden by day.
-  float foot = 0.012 + (0.03 + 0.045 * tall) * peak(az, 17.0, 5.0) + 0.02 * tall;
-  if (d.y < foot) {
-    vec3 hill = cragAt(d, az, foot, 0.0, vec3(0.6, 0.47, 0.24), 9.0, 0.02, 0.3);
-    col = mix(uFog, hill, smoothstep(-0.02, 0.045, d.y) * 0.82);
+  // Foothills in front, one chain behind the other, in the haze of the valley.
+  for (int k = 0; k < 2; k++) {
+    float n = k == 0 ? 23.0 : 37.0;
+    float seed = k == 0 ? 5.0 : 9.0;
+    float bump = peak(az, n, seed) * 0.65 + peak(az, n * 3.0, seed + 2.0) * 0.35;
+    float foot = k == 0
+      ? 0.022 + (0.034 + 0.04 * tall) * bump
+      : 0.008 + (0.026 + 0.018 * tall) * bump;
+    if (d.y < foot) {
+      vec3 hill = cragAt(d, az, foot, 0.0, k == 0 ? vec3(0.42, 0.4, 0.27) : vec3(0.36, 0.4, 0.2), 9.0, k == 0 ? 0.02 : 0.03, 0.4);
+      float clear = smoothstep(-0.004, foot, d.y);
+      col = mix(uFog, hill, (k == 0 ? 0.5 : 0.66) * (0.3 + 0.7 * clear));
+    }
   }
 `
 
@@ -109,10 +117,10 @@ const places: Place[] = [
     air: (lap) =>
       lap < 3
         ? {
-            fog: '#f7d9a6',
-            near: 46,
-            far: 330,
-            dust: 2.1,
+            fog: '#efdfc0',
+            near: 80,
+            far: 520,
+            dust: 1.7,
             lamps: 0.45,
             hemiSky: '#fff0d8',
             hemiGround: '#d8a878',

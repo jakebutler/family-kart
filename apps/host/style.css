@@ -329,6 +329,23 @@ dialog label {
   padding: calc(0.7 * var(--s));
   font-variant-numeric: tabular-nums;
 }
+/* A face beside words. Whoever wants a bigger one says so. */
+:where(svg.portrait) {
+  width: 1.8em;
+  height: 1.8em;
+}
+.line b {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
+}
+.line b svg {
+  flex: none;
+  width: 2.2em;
+  height: 2.2em;
+  margin: -0.45em 0;
+}
 .standings {
   display: flex;
   flex-direction: column;

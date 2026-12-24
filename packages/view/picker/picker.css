@@ -61,6 +61,12 @@
   position: absolute;
   inset: 8% 18% auto;
 }
+/* A photo ends at the chest. It fades into the light over the stand. */
+.picker-stage .stand-flat:has(image) {
+  inset: 13% 13% auto;
+  -webkit-mask-image: linear-gradient(#000 80%, transparent 97%);
+  mask-image: linear-gradient(#000 80%, transparent 97%);
+}
 .picker-who {
   position: absolute;
   inset: auto 0 0;
@@ -131,6 +137,15 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+/* Photos stand on the name, a little larger than the card is wide. */
+.picker-faces .picker-face:has(image) {
+  place-items: end center;
+}
+.picker-faces .portrait:has(image) {
+  width: 116%;
+  height: auto;
+  aspect-ratio: 1;
 }
 .picker-faces b {
   position: absolute;
