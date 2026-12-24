@@ -23,6 +23,7 @@ import {
   startRescue,
   stepKartPhysics,
 } from './physics'
+import { chartOf, chartsOf, roll, unroll } from './rides/mag'
 import { setGpTrack, gpTrack } from './session'
 import { statsFor } from './stats'
 import { at, groundHeight } from './track'
@@ -437,18 +438,22 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
 
   if (gp.flow !== 'race') return
 
-  const poses = poseHazards(track, gp, tick)
+  // Everybody on a mag road goes to its flat copy until the step is over.
+  unroll(track, gp, tick)
+  const roads = chartsOf(track)?.list ?? [track]
+  const poses = roads.map((road, c) => poseHazards(road, gp, tick, c))
   const n = sortSeats(race)
   for (let s = 0; s < n; s++) {
     const legacy = race.karts[seatOrder[s]]
     if (!activeKart(legacy)) continue
     const k = gpKart(gp, legacy.seat)
     const input = inputs.get(legacy.seat) ?? REST
-    const hit = projectKart(track, k)
-    fillDrive(track, gp, k, input, hit, poses)
-    stepKartPhysics(track, gp, k, tick, legacy)
+    const road = chartOf(track, k)
+    const hit = projectKart(road, k)
+    fillDrive(road, gp, k, input, hit, poses[k.flat?.c ?? 0])
+    stepKartPhysics(road, gp, k, tick, legacy)
     landTrick(gp, k, tick)
-    stepCorner(track, gp, k, ownBrake[k.seat], tick)
+    stepCorner(road, gp, k, ownBrake[k.seat], tick)
     useItem(race, k.seat, !!input.itemHold, !!input.use)
   }
 
@@ -459,8 +464,10 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     const legacy = race.karts[i]
     parked[legacy.seat] = legacy.finish !== null || !!legacy.retired
   }
-  resolveContacts(gp, tick, parked)
-  resolveHazards(track, poses, gp, tick, parked)
+  resolveContacts(gp, tick, parked, track)
+  roads.forEach((road, c) =>
+    resolveHazards(road, poses[c], gp, tick, parked, c),
+  )
   resolveSlipstream(gp, tick)
   stepItems(race, inputs, track)
 
@@ -471,13 +478,13 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
     if (k.mode !== 'rescue') {
       // A log or a neighbouring kart can push a driver past a solid edge
       // after the movement step. Recheck before granting pickups or progress.
-      const hit = projectKart(track, k)
-      if (k.mode !== 'glide') applyWalls(track, gp, k, hit, tick, false)
-      applyPads(track, gp, k, tick)
-      if (
-        k.mode !== 'glide' &&
-        k.y < groundHeight(track, hit, k.y) - gp.tune.fallDrop
-      )
+      const road = chartOf(track, k)
+      const hit = projectKart(road, k)
+      // Active rides keep a kart where it belongs by themselves.
+      const free = k.mode === 'glide' || k.ride !== undefined
+      if (!free) applyWalls(road, gp, k, hit, tick, false)
+      applyPads(road, gp, k, tick)
+      if (!free && k.y < groundHeight(road, hit, k.y) - gp.tune.fallDrop)
         startRescue(gp, k, tick)
     }
     const hit = hitOf(k.seat)
@@ -489,6 +496,7 @@ export function stepGp(race: Race, inputs: ReadonlyMap<number, Input>) {
   }
 
   compactProjectiles(gp)
+  roll(track, gp)
 
   let firstFinish = Infinity
   for (let i = 0; i < race.karts.length; i++) {
