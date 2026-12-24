@@ -28,13 +28,15 @@ const option = (name, usual) => {
 const out = option('out', 'shots/sketch.jpg')
 const quality = option('quality', 'high')
 const pick = option('pick', '')
+const pixels = option('size', '')
+const across = option('tile', '')
 const [subject, ...rest] = args
 if (!subject || !rest.length) throw Error('Give a course or a set of models.')
 const models = /^[a-z]/.test(rest[0])
 if (models && !existsSync(`tools/props/${subject}.ts`))
   throw Error(`No tools/props/${subject}.ts`)
-const size = option('size', models ? '480x360' : '960x540')
-const tile = option('tile', models ? '4x' : '2x')
+const size = pixels || (models ? '480x360' : '960x540')
+const tile = across || (models ? '4x' : '2x')
 const jobs = models ? rest.join(',').split(',') : rest
 mkdirSync(dirname(out), { recursive: true })
 

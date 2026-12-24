@@ -2,7 +2,7 @@ import * as T from 'three'
 import { COURSES } from '../packages/gp/courses'
 import { compileTrack } from '../packages/gp/track'
 import '../packages/view/gp/all'
-import { Clones } from '../packages/view/gp/clones'
+import { Clones, DETAIL } from '../packages/view/gp/clones'
 import { plotSteps } from '../packages/view/gp/plot'
 import { capsOf } from '../packages/view/gp/quality'
 import { reachOf, Scenery } from '../packages/view/gp/scenery'
@@ -28,7 +28,7 @@ export function sketchCourse() {
   const paint = () => new T.MeshBasicMaterial()
   const clones = new Clones(scenery.stamps, caps, paint) as unknown as Inside
   const shapes = new Map(clones.kinds.map((k) => [k.model, k.shapes]))
-  const finest = { high: 0, medium: 1, low: 2 }[quality] ?? 0
+  const { first, alone } = DETAIL[caps.quality]
   const count = track.samples.length
 
   const place = (s: number, lat: number, up: number) => {
@@ -62,8 +62,11 @@ export function sketchCourse() {
       zone.set(at, model.size * big)
       const away = at.distanceTo(cam.position)
       if (away > FOG || !frustum.intersectsSphere(zone)) continue
-      let level = Math.min(finest, model.reach.length - 1)
-      while (level < model.reach.length && away > model.reach[level] * big)
+      let level = Math.min(first, model.reach.length - 1)
+      while (
+        level < model.reach.length &&
+        away > model.reach[level] * alone * big
+      )
         level++
       const shape = shapes.get(model)?.[level]
       if (shape) stamped += drawStamp(paper, clones.all, shape, spot)
