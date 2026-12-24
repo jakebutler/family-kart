@@ -28,6 +28,7 @@ import {
   YOLK,
 } from './place'
 import { across, type Cut, floorAt, roadSite, skinAt, sweep } from './sweep'
+import { sideAt, TANK, windowAt, WINDOWS } from './waters'
 
 /** From here on the flume is poured concrete, until the gap. */
 export const POURED = { s0: 560, s1: 676 }
@@ -295,11 +296,10 @@ function sliceFish(b: Bag, far: boolean, way: number, seed: number) {
 /** The tank that one of the three chutes runs through, lying on its side. */
 function* tank(stage: Stage) {
   const { s0, s1 } = FORK
-  const n = 14
   const arch = (r: number, sink: number): Cut =>
-    Array.from({ length: n + 1 }, (_, i) => {
-      const a = Math.PI * (-0.12 + (1.24 * i) / n)
-      return [Math.cos(a) * r, 1.9 + Math.sin(a) * r - sink] as const
+    Array.from({ length: TANK.sides + 1 }, (_, i) => {
+      const a = sideAt(i)
+      return [Math.cos(a) * r, TANK.up + Math.sin(a) * r - sink] as const
     })
   const red = ['#c8462a', '#d0502f', '#bd3f25']
   // Outside, painted like the town's own water tank.
@@ -316,19 +316,67 @@ function* tank(stage: Stage) {
     { step: 2, long: 8, kind: KIND.planks },
   )
   yield 'tank'
-  // Inside it is dark and green, with round windows that let light fall in.
+  // Inside it is tiled like a pool, with windows that let light fall in.
   sweep(
     stage,
     s0 + 1,
     s1,
-    () => arch(4.15, 0),
+    () => arch(TANK.r, 0),
     (s, k) => {
-      const hole = Math.floor((s - s0) / 4) % 3 === 1
-      if (hole && (k === 4 || k === 9)) return null
-      return pickOf(['#2f8f86', '#2a857c', '#36998f'], s + k * 3)
+      if (windowAt(s) && WINDOWS.includes(k)) return null
+      // Two bands of darker tiles run along it, as in any good pool.
+      if (k === 2 || k === 11) return '#1f7f8a'
+      return k > 4 && k < 9 ? '#2a8f94' : '#36a39c'
     },
-    { step: 2, long: 8, kind: KIND.room, glow: 0.42 },
+    { step: 2, long: 8, kind: KIND.tile, glow: 0.24 },
   )
+  // Each window has a frame of steel, held by bolts.
+  for (let s = s0 + 4; s < s1 - 4; s += 12)
+    for (const k of WINDOWS)
+      for (const [from, to, on, off] of [
+        [s, s + 4, k, k],
+        [s, s + 4, k + 1, k + 1],
+        [s, s, k, k + 1],
+        [s + 4, s + 4, k, k + 1],
+      ])
+        across(stage, (from + to) / 2, (b, far) => {
+          const spot = (j: number, r: number) =>
+            [
+              Math.cos(sideAt(j)) * r,
+              TANK.up + Math.sin(sideAt(j)) * r,
+            ] as const
+          const [x0, y0] = spot(on, 4.08)
+          const [x1, y1] = spot(off, 4.08)
+          const deep = (to - from) / 2
+          b.kind = KIND.steel
+          b.tube(
+            '#93a3ab',
+            x0,
+            y0,
+            deep,
+            0.13,
+            x1,
+            y1,
+            -deep,
+            0.13,
+            far ? 4 : 8,
+          )
+          if (far) return
+          for (let i = 0; i < 6; i++) {
+            const u = (i + 0.5) / 6
+            ball(
+              b,
+              '#c9d6da',
+              (x0 + (x1 - x0) * u) * 0.975,
+              y0 + (y1 - y0) * u - 0.05,
+              deep - 2 * deep * u,
+              0.085,
+              undefined,
+              8,
+              5,
+            )
+          }
+        })
   // Rings of light run ahead of whoever is in there.
   for (let s = s0 + 5; s < s1 - 2; s += 8)
     across(stage, s, (b, far) => {
@@ -337,6 +385,27 @@ function* tank(stage: Stage) {
       const pts = arch(4.02, 0).map(([x, y]) => [x, y, 0] as const)
       pipe(b, s % 16 < 8 ? '#ffb03c' : '#7ff0d8', pts, 0.09, far ? 3 : 5)
       b.glow = 0
+      if (far) return
+      // Plates meet halfway between two rings, in a seam with rivets.
+      b.kind = KIND.steel
+      const seam = arch(4.1, 0).map(([x, y]) => [x, y, -4] as const)
+      pipe(b, '#5f8f93', seam, 0.07, 4)
+      for (let i = 1; i < 28; i++) {
+        const a = sideAt(i / 2)
+        for (const z of [-3.72, -4.28])
+          ball(
+            b,
+            '#a9c4c4',
+            Math.cos(a) * 4.08,
+            TANK.up + Math.sin(a) * 4.08,
+            z,
+            0.075,
+            undefined,
+            6,
+            4,
+          )
+      }
+      b.kind = KIND.plain
     })
   for (let s = s0 + 1; s <= s1; s += 5.4)
     across(stage, s, (b, far) => {
@@ -682,7 +751,7 @@ function trickle(stage: Stage) {
       stage,
       a,
       z,
-      (s, p) => {
+      (s, p, far) => {
         // A brook has no ruler: it wanders, and it is never as wide twice.
         const mid = Math.sin(s * 0.09) * 0.4 + Math.sin(s * 0.31) * 0.16
         const tip = Math.min(1, ...ENDS.map((e) => Math.abs(s - e) / 7))
@@ -691,7 +760,7 @@ function trickle(stage: Stage) {
         return [-1, -0.8, -0.3, -0.16, 0.34, 0.46, 0.86, 1].map((u) => {
           const lat =
             mid + u * w + (Math.abs(u) < 0.5 ? Math.sin(s * 0.6) * 0.12 : 0)
-          return [lat, skinAt(p, lat) + 0.05] as const
+          return [lat, skinAt(p, lat, far) + 0.05] as const
         })
       },
       (s, k) =>
@@ -715,10 +784,10 @@ function trickle(stage: Stage) {
     stage,
     FORK.s0 + 3,
     FORK.s1 - 2,
-    (_, p) =>
-      [-3.1, -1.1, 1.1, 3.1].map((lat) => [lat, skinAt(p, 3.1)] as const),
-    (s, k) => pickOf(['#4fc2c8', '#5fd0d2', '#46b4be', '#7fe2de'], s + k * 5),
-    { step: 2, long: 8, kind: KIND.gloss, glow: 0.12 },
+    (_, p, far) =>
+      [-3.1, -1.1, 1.1, 3.1].map((lat) => [lat, skinAt(p, 3.1, far)] as const),
+    () => '#4cc0c8',
+    { step: 2, long: 8, kind: KIND.tile, glow: 0.12 },
   )
 }
 

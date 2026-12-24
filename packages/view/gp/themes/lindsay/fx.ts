@@ -7,7 +7,8 @@ import { puff, STEAM } from '../../motes'
 import { MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
 import type { FxKit, ThemeFx } from '../../theme'
-import { JUICER, RUN } from './place'
+import { pots } from './grove'
+import { FORK, JUICER, RUN } from './place'
 import { whistles } from './packer'
 import { inTune, NOTES, noteAt } from './play'
 import { PRESS } from './squeezer'
@@ -44,6 +45,24 @@ const DUST_LIGHT = {
   drag: 0.8,
 }
 const BREATH = { ...puff('#eaf4ff', 0.13, 0.7, 0.3), grow: 0.7, fall: -0.4 }
+/** What flies up out of a heater. */
+const SPARK: MoteSpec = {
+  kind: MOTE.ember,
+  color: '#ffb04a',
+  size: 0.075,
+  life: 1.1,
+  fall: -0.8,
+  drag: 0.6,
+}
+const BUBBLE: MoteSpec = {
+  kind: MOTE.bubble,
+  color: '#d9fff8',
+  size: 0.1,
+  life: 1.5,
+  fall: -0.6,
+  drag: 0.3,
+  alpha: 0.9,
+}
 const SMUDGE = {
   ...puff('#8a7f96', 0.7, 3, 0.2),
   grow: 1.8,
@@ -112,6 +131,14 @@ export function fx(kit: FxKit): ThemeFx {
   const press = sampleAt(track, PRESS.s)
   const exit = sampleAt(track, JUICER + 6)
   const pipes = whistles(kit)
+  const heaters = pots().map(({ s, lat }) => {
+    const p = sampleAt(track, s)
+    return { x: p.x - p.nx * lat, y: p.y - p.ny * lat, z: p.z - p.nz * lat }
+  })
+  const latOf = (k: GpKart) => {
+    const p = sampleAt(track, k.wrapS)
+    return -((k.x - p.x) * p.nx + (k.z - p.z) * p.nz)
+  }
   const was: boolean[] = []
   const note: number[] = []
 
@@ -259,7 +286,7 @@ export function fx(kit: FxKit): ThemeFx {
         note[i] = n
       })
       // ---- The juicer
-      const out = watch(track, karts, f.dt)
+      const out = watch(track, karts, f.dt, f.t)
       const p = pressOf(track)
       for (const k of out) {
         motes.burst(JUICE, 34 * rate, k.x, k.y + 1.2, k.z, 9, 7)
@@ -293,6 +320,17 @@ export function fx(kit: FxKit): ThemeFx {
         const z = k.z + k.vz * 0.9 + some(13)
         const inside = k.wrapS > 160 && k.wrapS < RUN.s0
         const field = k.wrapS > 830 && k.wrapS < 1110
+        const wet = k.wrapS > FORK.s0 && k.wrapS < FORK.s1 - 3
+        if (wet && Math.abs(latOf(k)) < 4 && chance(26 * rate, f.dt))
+          motes.add(
+            { ...BUBBLE, size: 0.05 + Math.random() * 0.11 },
+            k.x + k.vx * 0.5 + some(2.6),
+            k.y + 0.3 + Math.random(),
+            k.z + k.vz * 0.5 + some(2.6),
+            some(0.4),
+            1.6 + Math.random(),
+            some(0.4),
+          )
         if (inside) {
           // Dust in the light of the windows.
           if (chance(5 * rate, f.dt))
@@ -342,6 +380,18 @@ export function fx(kit: FxKit): ThemeFx {
             0.5,
             k.vz * 0.75,
           )
+        if (field)
+          for (const q of heaters)
+            if (Math.hypot(q.x - k.x, q.z - k.z) < 34 && chance(5 * rate, f.dt))
+              motes.add(
+                SPARK,
+                q.x + some(0.15),
+                q.y + 2.2,
+                q.z + some(0.15),
+                some(0.5),
+                1.6 + Math.random() * 1.6,
+                some(0.5),
+              )
         // Smoke of the heaters lies over the rows.
         if (field && chance(9 * rate, f.dt))
           motes.add(SMUDGE, x, k.y + 1.4, z, 0.6, 0.5, 0.3)

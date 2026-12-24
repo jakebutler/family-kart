@@ -56,6 +56,10 @@ const deeds = z.object({
   goals: count.default(0),
   crates: count.default(0),
   bumpers: count.default(0),
+  bonks: count.default(0),
+  rails: count.default(0),
+  tiny: count.default(0),
+  honks: count.default(0),
 })
 const rowSchema = z.object({
   cupId: id,

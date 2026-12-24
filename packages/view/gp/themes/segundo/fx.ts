@@ -8,13 +8,14 @@ import type { GpAtPose } from '../../../../gp/track'
 import type { GpKart } from '../../../../gp/types'
 import { floaters, plasma, plume, times } from '../../effects'
 import { ease, hash } from '../../mesh'
-import { EMBER, FIRE, puff, SMOKE, STEAM } from '../../motes'
+import { EMBER, FIRE, puff, SMOKE, SPRAY, STEAM } from '../../motes'
 import { buildBank, MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
 import type { Frame, FxKit, Theme } from '../../theme'
 import { fires } from './beach'
 import { wear } from './gear'
 import { flame } from './launch'
+import { jets } from './rescue'
 import { alarmed } from './story'
 
 const TAU = Math.PI * 2
@@ -78,6 +79,14 @@ const WET: MoteSpec = {
   life: 1,
   fall: 0,
   drag: 1.4,
+}
+
+/** Water from a hose: it holds together, then falls apart. */
+const HOSE: MoteSpec = {
+  ...puff('#e9f7ff', 0.34, 2.3, 0.7),
+  grow: 1.5,
+  drag: 0.12,
+  fall: 13,
 }
 
 export const fx: NonNullable<Theme['fx']> = (kit) => {
@@ -268,6 +277,36 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
               v.vz + some(1),
               1 + Math.random(),
             )
+      // The fire brigade's arch of water, for whoever takes off.
+      if (karts.some((k) => k.wrapS > S.cabin[0] && k.wrapS < S.nose + 62))
+        for (const j of jets) {
+          const sway = Math.sin(f.t * 1.3 + j.x) * 0.5
+          for (let i = times(34 * rich, dt); i > 0; i--)
+            motes.add(
+              HOSE,
+              j.x + some(0.12),
+              j.y,
+              j.z + some(0.12),
+              j.dx * (15.4 + sway) + some(0.35),
+              14.6 + sway + some(0.35),
+              j.dz * (15.4 + sway) + some(0.35),
+              0.8 + Math.random() * 0.5,
+            )
+          // What is left of it drifts down on the road.
+          for (let i = times(16 * rich, dt); i > 0; i--) {
+            const u = 8 + Math.random() * 18
+            motes.add(
+              SPRAY,
+              j.x + j.dx * u,
+              j.y + 6 + some(2),
+              j.z + j.dz * u,
+              j.dx * 4 + some(2),
+              some(1),
+              j.dz * 4 + some(2),
+              0.8,
+            )
+          }
+        }
       if (flame.on > 0) {
         const vacuum = flame.stage === 2
         const size = vacuum ? 3.4 : 5.6

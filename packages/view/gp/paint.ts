@@ -484,7 +484,13 @@ ${CLONE_FADE}
   // Broad stains: blotches, streaks, moss and dust.
   vec4 stain = texture(uSkin, vec3(REST.xz * 0.0434 + REST.y * 0.017, ${skinAt('stain')}));
   stain.ra = smoothstep(vec2(0.28), vec2(0.72), stain.ra);
-  vec3 stark = max(1.0 + (tone.rgb * 2.0 - 1.0) * mix(1.15, 1.9, across), 0.0);
+  // Rain does not run down the walls of a living room.
+  float housed = 0.0;
+  if (!level && uOpenOn > 0.5 && (${IS('plain')} || ${IS('plaster')} || ${IS('stucco')} || ${IS('concrete')} || ${IS('wood')})) {
+    housed = smoothstep(1.2, 3.0, texture2D(uOpen, (vPlace.xz + facing.xz * 1.5 - uOpenBox.xy) * uOpenBox.zw).r - vPlace.y);
+    stain = mix(stain, vec4(0.5, 0.0, 0.0, 0.3), 0.8 * housed);
+  }
+  vec3 stark = max(1.0 + (tone.rgb * 2.0 - 1.0) * mix(1.15, 1.9 - 0.9 * housed, across), 0.0);
   vec3 dyed = mix(tone.rgb / max(1.0 - 0.5 * tone.a, 0.5), c * stark, tone.a);
   c = mix(c, dyed, tint);
   rough = skin.a * sheen.x;
@@ -539,13 +545,27 @@ ${CLONE_FADE}
       c *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(abs(at.x) - 0.72)) * smoothstep(0.6, 0.0, abs(at.y + 0.3) ) * stain.a;
     }
   } else if (${IS('leaf')} || ${IS('lawn')} || ${IS('hedge')}) {
+    // Meadow: broad drifts of dry and lush, on slopes too.
+    float broad = texture2D(uNoise, vPlace.xz * 0.0085).g;
+    float drift = texture2D(uNoise, vPlace.xz * 0.037 + 0.3).g;
+    if (vFx.x <= 0.0 && !${IS('hedge')}) c = turfed(c, broad, drift);
     if (through < 0.5) {
-      // Meadow: broad drifts of dry and lush. Mown lawns keep their stripes.
-      float broad = texture2D(uNoise, vPlace.xz * 0.0085).g;
-      float drift = texture2D(uNoise, vPlace.xz * 0.037 + 0.3).g;
-      float dry = smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5);
-      if (${IS('leaf')}) c *= mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), dry);
-      c *= 1.0 + (drift - 0.5) * 0.3;
+      // Against the sun a little light comes through the blades.
+      through = 0.22;
+      // Tufts, for whoever flies over it: the blades themselves have blurred.
+      float tuft = texture2D(uNoise, vPlace.xz * 0.17 + broad).g - 0.5;
+      c *= (1.0 + (drift - 0.5) * 0.3) * (1.0 + tuft * mix(0.3, 0.95, across));
+      c = mix(c, c * vec3(1.18, 1.02, 0.72), across * smoothstep(0.05, 0.3, tuft));
+      // Daisies and buttercups stand together in patches.
+      vec2 bed = vPlace.xz * 2.7, plot = floor(bed);
+      vec2 luck = fract(sin(vec2(dot(plot, vec2(12.71, 31.17)), dot(plot, vec2(26.95, 18.33)))) * 437.58);
+      float reach = length(bed - plot - 0.2 - 0.6 * luck), dot1 = length(fwidth(bed)) * 0.6;
+      float patch1 = smoothstep(0.42, 0.62, stain.b) * step(0.45, fract(luck.x * 7.3 + luck.y * 3.1));
+      float bloom = patch1 * smoothstep(0.1 + dot1, 0.1 - dot1, reach) * min(1.0, 0.012 / (dot1 * dot1 + 1e-4)) * smoothstep(0.6, 0.8, facing.y);
+      vec3 petal = luck.x > 0.42 ? vec3(0.86, 0.87, 0.82) : luck.y > 0.35 ? vec3(0.95, 0.66, 0.04) : vec3(0.55, 0.3, 0.78);
+      petal = mix(petal, vec3(0.9, 0.58, 0.03), smoothstep(0.045 + dot1, 0.045 - dot1, reach));
+      c = mix(c, petal, bloom);
+      deep = mix(deep, 1.0, bloom);
     } else c *= 0.84 + 0.36 * stain.a;
     if (${IS('hedge')}) through = 1.0;
   } else if (${IS('rock')}) {
@@ -687,7 +707,8 @@ ${CLONE_FADE}
         vec3 at = vec3(vPlace.xz * 0.5, ${skinAt('lawn')});
         vec4 blade = texture(uSkin, at);
         float creep = bank.a * smoothstep(0.0, 0.1, blade.b * 0.34 + stain.a * 0.46 - 0.24 - edge * 0.42);
-        c = mix(c, bank.rgb * texture(uTone, at).rgb * 2.0, creep);
+        vec3 verge = turfed(bank.rgb, texture2D(uNoise, vPlace.xz * 0.0085).g, texture2D(uNoise, vPlace.xz * 0.037 + 0.3).g);
+        c = mix(c, verge * texture(uTone, at).rgb * 2.0, creep);
         rough = mix(rough, 0.75, creep);
       }
     }
@@ -767,7 +788,14 @@ ${CLONE_FADE}
   }
 #endif
   c = max(c, 0.0) * (1.0 - uRain * 0.14);
-  if (vFx.w > 0.5) glowing += c * (vFx.w - 0.5) * (${IS('room')} ? 3.2 : 2.0 + 4.0 * uNight);
+  if (vFx.w > 0.5) {
+    // Pale things that glow are paper: bright in the middle, where the lamp
+    // is, and warm and dim toward the rim. Coloured ones are neon.
+    float pale = max(smoothstep(0.3, 0.8, min(c.r, min(c.g, c.b))), 0.7 * smoothstep(0.35, 0.75, dot(c, vec3(0.2126, 0.7152, 0.0722))));
+    float mid = clamp(dot(facing, view), 0.0, 1.0);
+    vec3 paper = mix(vec3(0.5, 0.3, 0.16), vec3(0.62, 0.55, 0.44), mid * mid);
+    glowing += c * (vFx.w - 0.5) * (${IS('room')} ? 3.2 : 2.0 + 3.0 * uNight) * mix(vec3(1.0), paper, pale);
+  }
 
   // Under water the bed is tinted, and nets of light slide over it.
   bool sunk = vFx.w > 0.0 && vFx.w <= 0.5 && vPlace.y < 0.0;

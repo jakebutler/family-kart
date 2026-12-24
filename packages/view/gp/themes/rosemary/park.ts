@@ -9,6 +9,7 @@ import { person } from '../../people'
 import { ball, hang, lathe, pipe } from '../../shapes'
 import { Grove, type Stage } from '../../stage'
 import { bunting, car, type CarLook, stall } from '../../town'
+import { ballpark } from './ballpark'
 import { face, halo, patch, prop, sheet } from './draw'
 import { R } from './layout'
 import { baseball, crooked } from './models'
@@ -25,6 +26,7 @@ import {
   TURF,
 } from './palette'
 import { words, star } from './room'
+import { built, valley } from './valley'
 import { KIN } from './row'
 
 const { sin, cos, PI, max, min } = Math
@@ -207,7 +209,7 @@ function bay(b: Bag, far: boolean, k: number, home: boolean) {
 }
 
 /** Four masts with a wall of lamps each. */
-function floodlight(b: Bag, far: boolean) {
+export function floodlight(b: Bag, far: boolean) {
   b.kind = KIND.steel
   const H = 34
   for (const [x, z] of [
@@ -411,7 +413,7 @@ function* stadium(stage: Stage) {
 }
 
 /** A flag that a breeze has got hold of. Its pole stands at `x`. */
-function flag(
+export function flag(
   b: Bag,
   color: string,
   x: number,
@@ -596,7 +598,7 @@ function outfield(stage: Stage) {
     const word = jokes[k % jokes.length]
     const tone = ['#1d5c46', '#1d5c46', ROYAL, '#1d5c46', RED][k % 5]
     const i = k
-    prop(stage, s + 4, x, p.y - 0.3, z, yaw + PI, (b, far) => {
+    prop(stage, s + 4, x, p.y - 0.3, z, yaw, (b, far) => {
       b.kind = KIND.planks
       b.box(tone, 0, 2, 0, long, 4.2, 0.4)
       b.kind = KIND.gloss
@@ -1041,6 +1043,7 @@ function carpark(stage: Stage) {
 function trees(stage: Stage) {
   const grove = new Grove(stage, [])
   const kinds = [PLANTS.gum, PLANTS.oak, PLANTS.palm, PLANTS.pine, PLANTS.olive]
+  const taken = built(stage)
   for (let s = 386; s < 796; s += 5)
     for (const side of [-1, 1]) {
       if (s > 494 && s < 600 && side > 0) continue
@@ -1052,6 +1055,7 @@ function trees(stage: Stage) {
             ? 30 + hash(seed) * 34
             : 36 + hash(seed) * 44
       const at = stage.site(s, side * out)
+      if (s > 604 && taken(at.x, at.z)) continue
       if (!grove.free(at.x, at.z, 7)) continue
       grove.take(at.x, at.z)
       const list = kinds[Math.floor(hash(seed * 7) * kinds.length)]
@@ -1079,6 +1083,8 @@ export function* park(stage: Stage): Generator<string, void> {
   outfield(stage)
   yield 'outfield'
   infield(stage)
+  yield 'infield'
+  yield* ballpark(stage)
   tarp(stage)
   gantries(stage)
   yield 'diamond'
@@ -1087,6 +1093,7 @@ export function* park(stage: Stage): Generator<string, void> {
   bleachers(stage)
   yield 'bleachers'
   carpark(stage)
+  yield* valley(stage)
   trees(stage)
   yield 'park trees'
   void [colors, NAVY, PARTY, star, sheet, hang, max]

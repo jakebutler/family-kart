@@ -202,11 +202,13 @@ export class Land {
       weight += w
     }
     const wild = this.wild(x, z)
-    if (!weight) return wild
     const away = ease(5, 62, near)
-    const roadside =
-      sum / weight + noise2(x / 9, z / 9) * Math.min(2.4, near * 0.16)
-    return roadside + (wild - roadside) * away
+    const roadside = weight
+      ? sum / weight + noise2(x / 9, z / 9) * Math.min(2.4, near * 0.16)
+      : wild
+    const y = roadside + (wild - roadside) * away
+    const flat = this.theme.land.level?.(x, z)
+    return flat ? y + (flat[0] - y) * flat[1] : y
   }
 
   /** Adds a round shadow, offset away from the sun by its caster's height. */

@@ -118,8 +118,19 @@ export function shell(b: Bag, far: boolean, r: Room) {
   )
   b.quad(p[0], q[0], p[1], q[1])
   b.kind = KIND.wood
+  // Beams, and the dark beside them, seen only from below: maps are taken
+  // from above.
   for (let x = -r.X + 14; x < r.X; x += 24)
-    b.box('#6b4526', x, r.high - 1.2, 0, 3, 3.4, 2 * r.Z)
+    for (const [x0, x1, y, color] of [
+      [-2.6, 2.6, r.high - 0.1, '#241611'],
+      [-1.5, 1.5, r.high - 0.2, '#6b4526'],
+    ] as const) {
+      const wood = ink(color)
+      const [p, q] = [x0, x1].map((dx) =>
+        [-1, 1].map((k) => b.vert(x + dx, y, k * r.Z, wood)),
+      )
+      b.quad(p[0], q[0], p[1], q[1])
+    }
 }
 
 const BOARDS = [
