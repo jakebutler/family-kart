@@ -8,6 +8,7 @@ import {
   as,
   ball,
   blend,
+  card,
   bow,
   garland,
   GOLD,
@@ -1056,14 +1057,14 @@ function skyline(site: Site, i: number, a: number, seed: number, wide: number) {
           for (let p = 0; p < c; p++)
             for (let q = 0; q < r; q++)
               if (hash(k * 91 + p * 7 + q * 13) > 0.42)
-                b.box(
+                card(
+                  b,
                   '#ffcf7a',
                   x + ((p + 0.5) / c - 0.5) * w * 0.9,
                   top - 0.3 - q * 0.36,
-                  -1.04 - 0.3 * hash(k),
+                  -1.035 - 0.3 * hash(k),
                   0.1,
                   0.16,
-                  0.02,
                 )
         }),
       )
@@ -1218,13 +1219,17 @@ export function island(site: Site, i: number) {
 export const islandLamp = (site: Site, i: number) =>
   bender(site, i, spotFor(site, i, LIGHT_AT, 14))(3.1, 5.9, -1.1)
 
-export function dressSanFrancisco(site: Site, i: number) {
+export function* dressSanFrancisco(site: Site, i: number) {
   const { def } = site
   const room = def.rooms[i]
   cables(site, i)
+  yield 'cables'
   skyline(site, i, spotFor(site, i, 0.62, 14), 3, 17)
+  yield 'city'
   skyline(site, i, spotFor(site, i, 2.25, 20), 9, 20)
+  yield 'city'
   island(site, i)
+  yield 'island'
   // Strings of lanterns from the pagoda to the glass.
   const top = def.blocks.find(
     (q) =>
@@ -1254,6 +1259,7 @@ export function dressSanFrancisco(site: Site, i: number) {
       })
     }
   }
+  yield 'lanterns'
   onRim(site, i, spotFor(site, i, 2.95, 4), fiddler)
   for (let k = 0; k < 6; k++) {
     const a = spotFor(site, i, (k / 6) * PI * 2 + 0.55, 1.4)

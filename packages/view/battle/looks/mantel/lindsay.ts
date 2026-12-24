@@ -779,9 +779,11 @@ export const LINDSAY: Record<
   tower,
 }
 
-export function dressLindsay(site: Site, i: number) {
+export function* dressLindsay(site: Site, i: number) {
   drawGrove(site, i, spotFor(site, i, PI * 0.06, 30))
+  yield 'grove'
   onRim(site, i, spotFor(site, i, 2.4, 4.5), pickers)
+  yield 'folk'
   for (let k = 0; k < 6; k++) {
     const a = spotFor(site, i, (k / 6) * PI * 2 + 0.9, 1.4)
     onRim(site, i, a, (b, far) => {

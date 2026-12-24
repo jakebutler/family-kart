@@ -909,7 +909,7 @@ export function drawShip(site: Site, i: number, a: number) {
   })
 }
 
-export function dressLongBeach(site: Site, i: number) {
+export function* dressLongBeach(site: Site, i: number) {
   const room = site.def.rooms[i]
   drawShip(site, i, spotFor(site, i, SHIP, 20))
   for (const blk of site.def.blocks)
@@ -926,7 +926,9 @@ export function dressLongBeach(site: Site, i: number) {
         blk.style ? '#0f6f78' : '#a8285c',
         '#fff3c8',
       )
+  yield 'ship'
   onRim(site, i, spotFor(site, i, 2.7, 4.5), surfer)
+  yield 'folk'
   for (let k = 0; k < 7; k++) {
     const a = spotFor(site, i, (k / 7) * PI * 2 + 0.2, 1.4)
     onRim(site, i, a, (b, far) => {

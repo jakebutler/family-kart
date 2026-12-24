@@ -32,7 +32,7 @@ type Town = {
   ground: [string, string, string, string]
   blocks: Record<string, (b: Bag, far: boolean, blk: Block, room: Room) => void>
   /** What nobody can bump into, a part at a time. */
-  dress: ((site: Site, i: number) => void)[]
+  dress: ((site: Site, i: number) => void | Generator<string, void>)[]
 }
 const TOWNS: Record<string, Town> = {
   snoqualmie: {
@@ -154,7 +154,6 @@ export const MANTEL_LOOK: ArenaLook = {
       if (stops.length > 2)
         ruts(site, i, [...stops, ...stops.slice(0, 2)], ground[3])
       yield `${room.id} snow`
-      let n = 0
       for (const [blk, , r] of site.still()) {
         if (r !== i || blk.look === 'gate') continue
         const draw = blocks[blk.look] ?? ANY[blk.look]
@@ -162,13 +161,13 @@ export const MANTEL_LOOK: ArenaLook = {
         site.both(i, (b, far) => draw(b, far, blk, room))
         if (blk.look === 'cabin')
           chimneys.push({ room: i, at: cabinSmoke(blk, room) })
-        if (++n % 3 === 0) yield `${room.id} ${blk.look}`
+        yield `${room.id} ${blk.look}`
       }
       for (const p of def.springs)
         if (near(p) < room.r) site.both(i, (b, far) => drawSpring(b, far, p))
       yield `${room.id} springs`
       for (const part of dress) {
-        part(site, i)
+        yield* part(site, i) ?? []
         yield `${room.id} ${part.name}`
       }
     }

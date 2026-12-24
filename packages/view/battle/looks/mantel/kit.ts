@@ -300,7 +300,10 @@ export function string(
   hues: readonly string[] = BULBS,
   wire = '#1d3a2a',
 ) {
-  if (b.fine) pipe(b, wire, path, size * 0.16, 4)
+  // There are thousands of them, and each is a point of light.
+  const { fine } = b
+  b.fine = fine * (size < 0.2 ? 0.45 : 0.8)
+  if (fine) pipe(b, wire, path, size * 0.16, 4)
   let left = gap / 2
   let k = 0
   for (let i = 0; i + 1 < path.length; i++) {
@@ -311,13 +314,14 @@ export function string(
       const c = hues[k++ % hues.length]
       const [x, y, z] = [0, 1, 2].map((n) => mix(p[n], q[n], u))
       lit(b, 1, () => {
-        if (b.fine) ball(b, c, x, y - size * 0.7, z, size, size * 1.45, 6, 4)
+        if (fine) ball(b, c, x, y - size * 0.7, z, size, size * 1.45, 6, 4)
         else b.box(c, x, y - size * 0.7, z, size * 1.7, size * 2.2, size * 1.7)
       })
-      left += b.fine ? gap : gap * 2.5
+      left += fine ? gap : gap * 2.5
     }
     left -= l
   }
+  b.fine = fine
 }
 
 /** Points along an arc of a circle that lies flat. */
@@ -716,8 +720,12 @@ export function pane(
       b.box(frame, x, y + (i / bars[1] - 0.5) * h, z + 0.02, w, t * 0.4, 0.05)
     if (sill) b.box(frame, x, y - h / 2 - t, z + 0.08, w + 3 * t, t * 0.9, 0.22)
   })
-  if (sill && snow)
+  if (sill && snow) {
+    const { fine } = b
+    b.fine = fine * 0.45
     snowPad(b, x, y - h / 2 - t2(w, h), z + 0.1, w * 0.56, 0.11, 0.1, seed)
+    b.fine = fine
+  }
 }
 const t2 = (w: number, h: number) => Math.min(w, h) * 0.06
 

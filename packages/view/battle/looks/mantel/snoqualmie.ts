@@ -720,8 +720,9 @@ export function cabinSmoke(blk: Block, room: Room): V3 {
 }
 
 /** People, lamps and small things that nobody can bump into. */
-export function dressSnoqualmie(site: Site, i: number) {
+export function* dressSnoqualmie(site: Site, i: number) {
   drawFalls(site, i, fallsAt(site, i))
+  yield 'falls'
   const spots: [number, (b: Bag, far: boolean) => void][] = [
     [
       2.2,
@@ -734,6 +735,7 @@ export function dressSnoqualmie(site: Site, i: number) {
   ]
   for (const [want, draw] of spots)
     onRim(site, i, spotFor(site, i, want, 4), draw)
+  yield 'folk'
   for (let k = 0; k < 7; k++) {
     const a = spotFor(site, i, (k / 7) * PI * 2 + 0.4, 1.4)
     onRim(site, i, a, (b, far) => {
