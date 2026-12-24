@@ -595,6 +595,10 @@ Try one on any course with `--sky noon|sunset|night|frost` in `gp-shoot` and
   behind the camera everything looks flat.
 - The sky's `horizon` code may use `uNight`. Dim painted snow and white walls
   with it, and light painted windows.
+- For mountains in `horizon` call `cragAt(d, az, crest, lean, rock, snow, wood,
+rough)` from `sky.ts`: ribs, screes, snow in the gullies, forest at the foot and
+  the light of the sun. `themes/falls/sky.ts` shows how. A flat triangle in one
+  colour looks like cardboard beside the rest.
 
 ### Air of its own for a part of the lap
 
@@ -734,6 +738,12 @@ ruts and pebbles, and grass or dust creeping in at the edges.
 Every `Rig` casts and receives shadows, takes light from lamps and has contact
 shade. Its surfaces are those of the scenery: see `KIND`. A model without any
 kind is lacquer (`gloss`).
+
+A `Flock` (many copies of one small thing) does the same when it is given a
+`Bag`. For a material of three's own, such as a picture on a box, call
+`polished(material, { rough, metal, coat, through })` from `polish.ts` once: it
+then has sun, shadow, lamps and mirrors. `through` lets the sun shine through
+latex or paper. `roundBox(half, radius)` is a box that catches light on its edges.
 
 ### Water
 

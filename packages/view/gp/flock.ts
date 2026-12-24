@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { leaning, leanPlace, leanTurn } from './lean'
 import { type Bag, geometryOf } from './mesh'
+import { look } from './light'
+import { richPaint } from './rig'
+import { CASTS } from './shadow'
 import { ROUND_FOG } from './world'
 
 const frustum = new T.Frustum()
@@ -21,22 +24,31 @@ export class Flock {
     shape: Bag | T.BufferGeometry,
     readonly max: number,
     readonly radius: number,
-    mat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+    paint?: T.Material,
   ) {
-    const own = mat.onBeforeCompile
-    mat.onBeforeCompile = (s, gl) => {
-      own.call(mat, s, gl)
-      s.vertexShader = s.vertexShader.replace(
-        '#include <fog_vertex>',
-        ROUND_FOG,
-      )
-    }
     const geo = shape instanceof T.BufferGeometry ? shape : geometryOf([shape])
+    // What pens drew has the surfaces of the scenery.
+    const rich = !paint && look.fine && geo.hasAttribute('fx')
+    const mat =
+      paint ??
+      (rich
+        ? richPaint()
+        : new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
+    const own = mat.onBeforeCompile
+    if (!(mat instanceof T.ShaderMaterial))
+      mat.onBeforeCompile = (s, gl) => {
+        own.call(mat, s, gl)
+        s.vertexShader = s.vertexShader.replace(
+          '#include <fog_vertex>',
+          ROUND_FOG,
+        )
+      }
     this.mesh = new T.InstancedMesh(geo, mat, max)
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     this.mesh.frustumCulled = false
     this.mesh.matrixAutoUpdate = false
     this.mesh.visible = false
+    if (!mat.transparent) this.mesh.layers.enable(CASTS)
     this.all = new Float32Array(max * 16)
   }
 

@@ -212,7 +212,11 @@ varying vec3 vRest;
 varying vec3 vLying;
 varying mat3 vTurn;
 void main() {
+#ifdef USE_INSTANCING
+  mat4 bone = modelMatrix * instanceMatrix;
+#else
   mat4 bone = getBoneMatrix(skinIndex.x);
+#endif
   vec4 at = bone * vec4(position, 1.0);
   vTurn = mat3(bone);
   // Hidden joints have shrunk to nothing.
@@ -748,7 +752,7 @@ ${CLONE_FADE}
   float nook = mix(1.0, deep, clamp(relief, 0.0, 1.0));
   vec3 around = ambientAt(n) * open;
   if (here > 0.0) around = mix(around, roundAt(n) * mix(open, 1.0, 0.7), 0.7 * here);
-  vec3 ambient = body * nook * (around * mix(vec3(0.84, 0.94, 1.1), vec3(1.03, 1.01, 0.98), sunlit)
+  vec3 ambient = body * nook * (around * mix(vec3(0.94, 0.97, 1.03), vec3(1.03, 1.01, 0.98), sunlit)
     + bounceAt(vPlace, n, sunlit));
   float nv = clamp(dot(n, view), 0.0, 1.0);
   float shade = clamp(pow(nv + ao, exp2(-8.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);

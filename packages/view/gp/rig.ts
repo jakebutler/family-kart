@@ -171,20 +171,20 @@ export class Rig {
   }
 }
 
-let rich: T.ShaderMaterial | null = null
-let richKey = ''
-/** The surfaces of the scenery, on something that moves. */
-function richPaint() {
+let shared: T.ShaderMaterial | null = null
+let sharedKey = ''
+/** The surfaces of the scenery, on rigs and flocks: things that move. */
+export function richPaint() {
   const key = litKey()
-  if (rich && key === richKey) return rich
-  richKey = key
-  rich = new T.ShaderMaterial({
+  if (shared && key === sharedKey) return shared
+  sharedKey = key
+  shared = new T.ShaderMaterial({
     vertexShader: RIGGED_VERTEX,
     fragmentShader: RICH,
     defines: { ...litDefines(), RIGGED: '' },
     uniforms: { ...clock, ...lit },
   })
-  return rich
+  return shared
 }
 
 type Part = T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>

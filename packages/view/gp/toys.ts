@@ -15,8 +15,10 @@ import type {
 } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
+import { look } from './light'
 import { Bag, ink } from './mesh'
 import { ring } from './pickups'
+import { polished } from './polish'
 import type { ToyShapes } from './theme'
 
 /**
@@ -353,11 +355,14 @@ export function buildToys(
         })
       : [],
   )
-  const gold = new T.MeshLambertMaterial({
-    vertexColors: true,
-    flatShading: true,
-    emissive: '#7a5312',
-  })
+  const gold = polished(
+    new T.MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: !look.fine,
+      emissive: '#7a5312',
+    }),
+    { metal: 1, rough: 0.2 },
+  )
   const rings = hoops.length
     ? flock(ring(), hoops.length, 4, 1, 400, gold)
     : null

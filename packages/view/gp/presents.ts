@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { Clay } from '../cast/clay'
 import { Flock } from './flock'
+import { look } from './light'
 import { canvasTex } from './mesh'
+import { polished } from './polish'
 
 /** Paper, its pattern and the ribbon. */
 const WRAPS: [paper: string, dots: string, ribbon: string][] = [
@@ -95,7 +97,13 @@ export const presents = () => {
         geo,
         16,
         1.3,
-        new T.MeshLambertMaterial({ map: paper(w), emissive: '#2a2a30' }),
+        polished(
+          new T.MeshLambertMaterial({
+            map: paper(w),
+            emissive: look.fine ? '#0c0c10' : '#2a2a30',
+          }),
+          { rough: 0.4, coat: 0.7 },
+        ),
       ),
   )
 }

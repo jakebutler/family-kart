@@ -7,12 +7,15 @@ import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
 import { lean, type Leaning } from './lean'
 import { magAt } from './mag'
-import { Bag, canvasTex, geometryOf } from './mesh'
+import { look } from './light'
+import { Bag, canvasTex, geometryOf, KIND } from './mesh'
+import { polished, prizeBox } from './polish'
 import { bauble, presents } from './presents'
 import { nearestSample } from './sight'
 
-function bagOf(draw: (b: Bag) => void) {
+function bagOf(draw: (b: Bag) => void, kind: number = KIND.gloss) {
   const b = new Bag()
+  b.kind = kind
   draw(b)
   return b
 }
@@ -54,19 +57,27 @@ function boxTexture() {
 
 const coin = () =>
   bagOf((b) => {
-    b.tube('#ffbe2e', 0, 0, -0.06, 0.42, 0, 0, 0.06, 0.42, 9)
-    b.tube('#ffbe2e', 0, 0, 0.06, 0.42, 0, 0, -0.05, 0.42, 9)
-    // Two peaks are stamped through both faces.
-    b.box('#fff3b0', -0.09, -0.03, 0, 0.21, 0.21, 0.17, { z: 0.78 })
-    b.box('#fff3b0', 0.13, -0.08, 0, 0.15, 0.15, 0.17, { z: 0.78 })
-  })
+    const n = look.fine ? 28 : 9
+    b.tube('#ffbe2e', 0, 0, -0.05, 0.38, 0, 0, 0.05, 0.38, n)
+    b.tube('#ffbe2e', 0, 0, 0.05, 0.38, 0, 0, -0.05, 0.38, n)
+    // A raised rim, and two peaks stamped through both faces.
+    for (const z of [-1, 1]) {
+      b.tube('#ffd45a', 0, 0, z * 0.075, 0.37, 0, 0, z * 0.06, 0.43, n)
+      b.tube('#ffd45a', 0, 0, z * 0.06, 0.43, 0, 0, 0, 0.44, n)
+      b.tube('#e09a1c', 0, 0, z * 0.075, 0.37, 0, 0, z * 0.05, 0.34, n)
+    }
+    b.box('#fff0a0', -0.09, -0.03, 0, 0.21, 0.21, 0.15, { z: 0.78 })
+    b.box('#fff0a0', 0.13, -0.08, 0, 0.15, 0.15, 0.15, { z: 0.78 })
+  }, KIND.chrome)
 
 export function ring() {
-  const g = new T.TorusGeometry(1, 0.085, 5, 20)
+  const g = look.fine
+    ? new T.TorusGeometry(1, 0.085, 14, 64)
+    : new T.TorusGeometry(1, 0.085, 5, 20)
   const p = g.getAttribute('position')
   const col = new Float32Array(p.count * 3)
-  const gold = new T.Color('#ffc527').multiplyScalar(1.5)
-  const pale = new T.Color('#fff6cf').multiplyScalar(1.5)
+  const gold = new T.Color('#ffc527').multiplyScalar(look.fine ? 1 : 1.5)
+  const pale = new T.Color('#fff6cf').multiplyScalar(look.fine ? 1 : 1.5)
   for (let i = 0; i < p.count; i++) {
     const a = Math.atan2(p.getY(i), p.getX(i)) / Math.PI + 1
     ;(Math.floor(a * 5 + 0.01) % 2 ? gold : pale).toArray(col, i * 3)
@@ -227,16 +238,22 @@ export function buildPickups(
   /** Where item boxes float, if not in rows across the road. */
   places?: { x: number; y: number; z: number }[],
 ) {
+  const prize = look.fine && !holiday ? prizeBox() : null
   const boxes = holiday
     ? presents()
-    : [
-        new Flock(
-          new T.BoxGeometry(1.25, 1.25, 1.25),
-          32,
-          1.2,
-          new T.MeshLambertMaterial({ map: boxTexture(), emissive: '#34343c' }),
-        ),
-      ]
+    : prize
+      ? [new Flock(prize.shape, 32, 1.2, prize.paint)]
+      : [
+          new Flock(
+            new T.BoxGeometry(1.25, 1.25, 1.25),
+            32,
+            1.2,
+            new T.MeshLambertMaterial({
+              map: boxTexture(),
+              emissive: '#34343c',
+            }),
+          ),
+        ]
   // Presents stay the right way up, so that their bows show.
   const tip = holiday ? 0.14 : 0.42
   const coins = new Flock(
@@ -244,7 +261,16 @@ export function buildPickups(
     track.coins.length,
     0.6,
   )
-  const rings = new Flock(ring(), track.rings.length, 4)
+  // Rings shine by themselves, or nobody finds them on a night lap.
+  const gold = polished(
+    new T.MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: !look.fine,
+      emissive: '#7a5312',
+    }),
+    { metal: 1, rough: 0.2 },
+  )
+  const rings = new Flock(ring(), track.rings.length, 4, gold)
   const loose = Object.fromEntries(
     Object.entries(MODEL).map(([k, make]) => [k, new Flock(make(), 24, 1.2)]),
   ) as Record<GpItemId, Flock>
@@ -269,9 +295,6 @@ export function buildPickups(
     const p = at(track, c.s, c.lateral)
     return { x: p.x, y: coinHeight(track, c, p.y), z: p.z, yaw: p.yaw }
   })
-  // Rings shine by themselves, or nobody finds them on a night lap.
-  const gold = rings.mesh.material as T.MeshLambertMaterial
-  gold.emissive.set('#7a5312')
   const hoops = track.rings.map((r) => {
     const tilt = leanAt(track, r.s, r.lateral, r.y)
     if (tilt) return { ...r, ...tilt }
