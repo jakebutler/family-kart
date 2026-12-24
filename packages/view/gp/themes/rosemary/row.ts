@@ -636,6 +636,7 @@ const HOMES: Paint[] = [
 /** A Californian villa, 24 m wide, with an arch, a balcony and a garage. */
 export function villa(b: Bag, far: boolean, { wall, door, lit, flip }: Paint) {
   const from = b.pos.length
+  const [first, second] = [b.idx.length, b.mid.length]
   const trim = '#fff7e6'
   b.kind = KIND.stucco
   b.box(wall, -4, 3, -1, 14, 7.4, 10)
@@ -721,7 +722,17 @@ export function villa(b: Bag, far: boolean, { wall, door, lit, flip }: Paint) {
     crooked(b, far, -11.6, 3.6, 6.5, 5.1, lit)
     crooked(b, far, 2.6, 13.4, 3.7, 6.9, lit + 2)
   }
-  if (flip) b.rework(from, (v) => v.set(-v.x, v.y, v.z))
+  if (!flip) return
+  b.rework(from, (v) => v.set(-v.x, v.y, v.z))
+  // In a mirror every face shows its back.
+  for (const [list, k0] of [
+    [b.idx, first],
+    [b.mid, second],
+  ] as const)
+    for (let k = k0; k < list.length; k += 3) {
+      const { raw } = list
+      ;[raw[k + 1], raw[k + 2]] = [raw[k + 2], raw[k + 1]]
+    }
 }
 
 /** A little wreath for a door. */

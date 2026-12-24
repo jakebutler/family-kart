@@ -464,37 +464,52 @@ function wing(b: Bag, far: boolean, side: number) {
   const g = [v(-w / 2, yE, 0), v(w / 2, yE, 0), v(0, yE + top - 0.6, 0)]
   b.tri(g[0], g[1], g[2])
   b.kind = KIND.roof
-  const rows = far ? 2 : 9
+  // Barrel tiles in rows, each row lying on the one below it.
+  const rows = far ? 2 : 11
+  const cols = far ? 1 : 46
+  const bend = far ? [0, 0] : [0, 0.17, 0.23, 0.17, 0]
+  const [z0, z1] = [1.2, -31]
+  const dz = (z1 - z0) / cols
   for (const s of [-1, 1])
     for (let r = 0; r < rows; r++) {
-      const [u0, u1] = [r / rows, (r + 1) / rows]
-      const line = (u: number, z: number, up = 0) =>
+      const line = (u: number, z: number, up: number) =>
         [
-          s * (w / 2 + 1.3) * (1 - u),
+          s * (w / 2 + 1.3) * (1 - u) + s * up * 0.5,
           yE - 1.1 + (top + 0.9) * u + up,
           z,
         ] as const
-      const c = pick(['#c4552f', '#cf6238', '#b84c2a'], r * 1.7 + side)
-      const lo = 0.24
-      const [z0, z1] = [1.2, -31]
-      if (s < 0)
-        face(
-          b,
-          c,
-          line(u0, z0, lo),
-          line(u0, z1, lo),
-          line(u1, z0),
-          line(u1, z1),
+      const [u0, u1] = [r / rows, (r + 1) / rows]
+      for (let k = 0; k < cols; k++) {
+        const c = pick(
+          ['#c4552f', '#cf6238', '#b84c2a', '#d4704a', '#a8452a', '#c95f3c'],
+          Math.floor(hash(r * 31 + k * 7 + side) * 60),
         )
-      else
-        face(
-          b,
-          c,
-          line(u0, z1, lo),
-          line(u0, z0, lo),
-          line(u1, z1),
-          line(u1, z0),
-        )
+        for (let j = 0; j + 1 < bend.length; j++) {
+          const at = (i: number) => z0 + dz * (k + i / (bend.length - 1))
+          const [za, zb] = s > 0 ? [at(j), at(j + 1)] : [at(j + 1), at(j)]
+          const [la, lb] =
+            s > 0 ? [bend[j], bend[j + 1]] : [bend[j + 1], bend[j]]
+          const lo = 0.2
+          face(
+            b,
+            c,
+            line(u0, za, lo + la),
+            line(u0, zb, lo + lb),
+            line(u1 + 0.004, za, la),
+            line(u1 + 0.004, zb, lb),
+          )
+          // The end of the tile, which casts a dark line.
+          face(
+            b,
+            '#7d3320',
+            line(u0, za, -0.06),
+            line(u0, zb, -0.06),
+            line(u0, za, lo + la),
+            line(u0, zb, lo + lb),
+            0.7,
+          )
+        }
+      }
     }
   b.kind = KIND.gloss
   // Barge boards with a row of lamps.

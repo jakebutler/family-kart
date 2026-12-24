@@ -337,6 +337,62 @@ export function look(): (p: GpSample) => Look {
 }
 
 /** Ground beside the road that is not simply a lawn. */
+/**
+ * The cut bank of the creek: mud, gravel, clay and roots in layers, as high as
+ * houses, and turf that hangs over at the top.
+ */
+const LAYERS: [
+  out: number,
+  up: number,
+  tones: readonly string[],
+  kind: number,
+][] = [
+  [0.7, 0.07, ['#453726', '#4d3e2b'], KIND.wet],
+  [1.4, 0.2, ['#8d7d66', '#9a8a72', '#7f705a'], KIND.dirt],
+  [2, 0.36, ['#a9763f', '#b5824a', '#9c6a38'], KIND.dirt],
+  [2.5, 0.5, ['#c39a66', '#b98f5c'], KIND.sand],
+  [3.2, 0.68, ['#8c5a34', '#97643c', '#814f2c'], KIND.dirt],
+  [3.6, 0.86, ['#5a412a', '#634830'], KIND.dirt],
+  [3.5, 0.98, ['#3a2b1c', '#422f1f'], KIND.dirt],
+]
+export function earth(i: number, side: number, foot: number, bank: number) {
+  const swell = (k: number) =>
+    (noise2(i / 5 + k * 0.6, side * 3 + k * 0.3) - 0.5) * 2.2
+  const rungs: Rung[] = [[0, foot - 0.2, '#453726', KIND.wet]]
+  LAYERS.forEach(([out, up, tones, kind], k) => {
+    const wave = (noise2(i / 7, k * 3 + side * 5) - 0.5) * 0.1
+    rungs.push([
+      Math.max(0.1, out + swell(k)),
+      foot + (bank - foot) * (up + (k > 4 ? 0 : wave)),
+      pick(tones, i + k * 3),
+      kind,
+    ])
+  })
+  const lip = 3.2 + swell(6)
+  rungs.push([lip, bank + 0.55, '#5c8a30', KIND.lawn])
+  rungs.push([lip + 1.6, bank + 0.7, '#66963a', KIND.lawn])
+  rungs.push([11, bank + 1.2, '#5f8a34', KIND.lawn])
+  rungs.push([18, bank + 0.6, '#547d2e', KIND.lawn])
+  return rungs
+}
+
+/** How high the bank stands this far from the edge of the creek. */
+export function earthAt(
+  i: number,
+  side: number,
+  foot: number,
+  bank: number,
+  out: number,
+) {
+  const rungs = earth(i, side, foot, bank)
+  for (let k = 0; k + 1 < rungs.length; k++) {
+    const [a, b] = [rungs[k], rungs[k + 1]]
+    if (out >= a[0] && out < b[0])
+      return a[1] + ((b[1] - a[1]) * (out - a[0])) / (b[0] - a[0] || 1)
+  }
+  return out <= 0 ? foot : bank
+}
+
 export const verge: Theme['verge'] = (p, side, foot, land) => {
   const { s } = p
   if (roomAt(s) || s < R.garage[1] || s >= R.roof[0] - 2) return null
@@ -378,21 +434,7 @@ export const verge: Theme['verge'] = (p, side, foot, land) => {
       [18, bank - 0.8, lawn, KIND.leaf],
     ]
   }
-  if (s >= R.creek[0] && s < R.lawn[0] + 8) {
-    // Mud, roots and pebbles as high as houses.
-    const mud = (k: number) =>
-      pick(['#7a5c3c', '#6b5034', '#866644', '#745838'], p.i + k * 3)
-    const swell = (k: number) =>
-      (noise2(p.i / 5 + k * 7, side * 3 + k) - 0.5) * 2
-    return [
-      [0, foot - 0.2, mud(0), KIND.dirt],
-      [1.6 + swell(1), foot + (bank - foot) * 0.24, mud(1), KIND.dirt],
-      [3.4 + swell(2), foot + (bank - foot) * 0.62, mud(2), KIND.dirt],
-      [5.6 + swell(3), bank, pick(SOIL, p.i), KIND.dirt],
-      [11, bank + 1.2, '#5f8a34', KIND.lawn],
-      [18, bank + 0.6, '#547d2e', KIND.lawn],
-    ]
-  }
+  if (s >= R.creek[0] && s < R.lawn[0] + 8) return earth(p.i, side, foot, bank)
   if (s >= R.lawn[0] && s < 1210) {
     const soil = pick(SOIL, p.i)
     return [

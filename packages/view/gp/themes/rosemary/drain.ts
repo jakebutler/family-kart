@@ -12,6 +12,7 @@ import type { Stage } from '../../stage'
 import { pick, sampleAt } from '../../course'
 import { FLOW, type Sheet } from '../../water'
 import { face, halo, prop } from './draw'
+import { earth } from './ground'
 import { R } from './layout'
 import { rubberDuck } from './models'
 import { CONCRETE, CREAM, GOLD, RED, ROYAL } from './palette'
@@ -771,40 +772,34 @@ function banks(stage: Stage) {
   const [A, Z] = [908, 942]
   const n = 9
   const mud = ['#7a5c3c', '#6b5034', '#866644', '#745838']
-  const point = (i: number, side: number, k: number) => {
+  const profile = (i: number, side: number) => {
     const u = i / n
     const p = sampleAt(track, A + (Z - A) * u)
     const end = sampleAt(track, Z)
     const high = land.bank(end, side) - end.y
-    const own = 10.3 + (end.leftW + end.leftShoulder - 10.3) * u ** 3
-    const wob = (noise2(i * 0.9 + k * 7, side * 3 + k) - 0.5) * 1.6
-    const [out, up] = [
-      [0, -1.2],
-      [1.6 + wob, high * 0.24],
-      [3.4 + wob, high * 0.62],
-      [5.6 + wob, high],
-      [11, high + 1.2],
-      [20, high + 0.4],
-    ][k]
-    const lat = side * (own + out)
-    return [p.x - p.nx * lat, p.y + up, p.z - p.nz * lat] as const
+    const own = 10.3 + (reach(end, side) - 10.3) * u ** 3
+    // The numbers of the samples, so that it runs on into the creek's banks.
+    return earth(p.i, side, 0, high).map(([out, up, color, kind], k) => {
+      const lat = side * (own + out)
+      const y = p.y + (k ? up : -1.2)
+      return {
+        at: [p.x - p.nx * lat, y, p.z - p.nz * lat] as const,
+        color,
+        kind,
+      }
+    })
   }
   for (let i = 0; i < n; i++)
     stage.plot.at(A + ((Z - A) * i) / n).forEach((b) => {
       b.home()
-      for (const side of [-1, 1])
-        for (let k = 0; k < 5; k++) {
-          b.kind = k < 3 ? KIND.dirt : KIND.lawn
+      for (const side of [-1, 1]) {
+        const [p, q] = [profile(i, side), profile(i + 1, side)]
+        for (let k = 0; k + 1 < p.length; k++) {
+          b.kind = p[k + 1].kind ?? KIND.dirt
           const [a, c] = side > 0 ? [k, k + 1] : [k + 1, k]
-          face(
-            b,
-            k < 3 ? pick(mud, i + k * 3) : k === 3 ? '#5f8a34' : '#547d2e',
-            point(i, side, a),
-            point(i, side, c),
-            point(i + 1, side, a),
-            point(i + 1, side, c),
-          )
+          face(b, p[k + 1].color, p[a].at, p[c].at, q[a].at, q[c].at)
         }
+      }
       b.kind = KIND.plain
     })
   // The wall that the pipe comes out of, for whoever looks back.
