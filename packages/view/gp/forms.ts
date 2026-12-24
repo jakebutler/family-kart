@@ -837,6 +837,63 @@ function noise3(x: number, y: number, z: number) {
 }
 
 /** A rough lump: rocks, cushions and bushes. */
+const cutters = new Map<number, Float32Array>()
+/** Planes that cut a rock out of a ball: a direction and a distance each. */
+function cutter(seed: number, many: number) {
+  const key = seed * 64 + many
+  let planes = cutters.get(key)
+  if (planes) return planes
+  planes = new Float32Array(many * 4)
+  const turn = hash2(seed, 5) * 6.28
+  for (let i = 0; i < many; i++) {
+    // Spread evenly over the ball, then pushed about.
+    const y = 1 - (2 * i + 1) / many + 0.24 * (hash2(seed + i, 11) - 0.5)
+    const a = turn + i * 2.4 + 0.9 * (hash2(seed + i, 23) - 0.5)
+    const r = Math.sqrt(Math.max(0.02, 1 - y * y))
+    const long = Math.hypot(r, y)
+    planes.set(
+      [
+        (Math.cos(a) * r) / long,
+        y / long,
+        (Math.sin(a) * r) / long,
+        0.76 + (many > 15 ? 0.2 : 0.26) * hash2(seed + i, 37),
+      ],
+      i * 4,
+    )
+  }
+  if (cutters.size > 400) cutters.clear()
+  cutters.set(key, planes)
+  return planes
+}
+
+/** How wide the worn edges of a rock are, against its radius. */
+const WORN = 0.085
+/**
+ * Of the last `cut`: 0 on a face to 1 on an edge, and the face's own tone and
+ * how far it looks up.
+ */
+let worn = 0
+let cast = 0
+let skyward = 0
+/** Where the rock's surface is in one direction. */
+function cut(planes: Float32Array, x: number, y: number, z: number) {
+  let [least, next, face] = [9, 9, 0]
+  for (let i = 0; i < planes.length; i += 4) {
+    const dot = planes[i] * x + planes[i + 1] * y + planes[i + 2] * z
+    if (dot < 0.2) continue
+    const far = planes[i + 3] / dot
+    if (far < least) {
+      next = least
+      least = far
+      face = i
+    } else if (far < next) next = far
+  }
+  worn = Math.max(0, 1 - (next - least) / WORN)
+  cast = hash2(face, Math.round(planes[face] * 1000))
+  skyward = planes[face + 1]
+  return Math.min(1.22, least - worn * worn * WORN * 0.3)
+}
+
 export function lump(
   b: Bag,
   color: Hue,
@@ -860,7 +917,8 @@ export function lump(
     // Each cut of a simple lump makes this many sides.
     cuts = clamp(Math.ceil(sides / (5.7 * (detail + 1))), 1, 6)
     // A second scale of detail for rock needs a few more.
-    if (rock && big * b.size > 0.25) cuts = Math.min(6, cuts + 1)
+    if (rock && big * b.size > 0.25)
+      cuts = Math.min(big * b.size > 2 ? 8 : 6, cuts + 1)
   }
   const g = globe(Math.min(3, detail), cuts)
   const bumps = new Float32Array(g.base.length / 3)
@@ -874,28 +932,34 @@ export function lump(
   const { dir, part } = g
   const many = dir.length / 3
   const own = b.crease
-  const crisp = b.crisp || (rock && own === undefined)
-  if (!crisp) b.crease = own ?? 100
+  if (!b.crisp) b.crease = own ?? 100
+  const planes = rock ? cutter(seed, big * b.size > 2 ? 27 : 15) : null
   for (let i = 0; i < many; i++) {
     const [p, q, r] = [g.from[i * 3], g.from[i * 3 + 1], g.from[i * 3 + 2]]
     let [u, v, w] = [part[i * 3], part[i * 3 + 1], part[i * 3 + 2]]
     let [dx, dy, dz] = [dir[i * 3], dir[i * 3 + 1], dir[i * 3 + 2]]
     const high = dy
-    if (rock && cuts > 1) {
-      // Flat faces with worn edges, chipped all over.
-      const at = (k: number) =>
-        g.base[p * 3 + k] * bumps[p] * u +
-        g.base[q * 3 + k] * bumps[q] * v +
-        g.base[r * 3 + k] * bumps[r] * w
-      const [fx, fy, fz] = [at(0), at(1), at(2)]
-      const round = (bumps[p] * u + bumps[q] * v + bumps[r] * w) * 0.96
+    let light = 1
+    let moss = high
+    if (planes) {
+      // Flat faces with worn edges, chipped here and there.
+      const size = cut(planes, dx, dy, dz)
+      light = 0.93 + 0.12 * cast + 0.13 * worn * (high > -0.2 ? 1 : 0)
       const chip =
-        1 +
-        0.2 * (noise3(dx * 2.1 + seed, dy * 2.6, dz * 2.1) - 0.5) +
-        0.13 * (noise3(dx * 5 + seed, dy * 6.5 + 9, dz * 5) - 0.5)
-      dx = (fx * 0.66 + dx * round * 0.34) * chip
-      dy = (fy * 0.66 + dy * round * 0.34) * chip
-      dz = (fz * 0.66 + dz * round * 0.34) * chip
+        size *
+        (1 +
+          0.07 * (noise3(dx * 2.3 + seed, dy * 2.6, dz * 2.3) - 0.5) +
+          (0.03 + 0.09 * worn) *
+            (noise3(dx * 6 + seed, dy * 7.5 + 9, dz * 6) - 0.5))
+      // What grows on it lies on the faces that look up.
+      if (top)
+        moss =
+          high * 0.55 +
+          skyward * 0.45 +
+          0.5 * (noise3(dx * 4 + seed, dy * 4 + 3, dz * 4) - 0.5)
+      dx *= chip
+      dy *= chip
+      dz *= chip
     } else {
       // Weights that level out at the corners, so that nothing creases there.
       if (cuts > 1) {
@@ -908,13 +972,17 @@ export function lump(
       dy *= s
       dz *= s
     }
-    const tone = top ? mixed.copy(c).lerp(cap, ease(0.28, 0.62, high)) : c
+    const tone = top
+      ? mixed
+          .copy(c)
+          .lerp(cap, planes ? ease(0.4, 0.54, moss) : ease(0.28, 0.62, high))
+      : c
     b.vert(
       x + dx * rx,
       y + dy * ry,
       z + dz * rz,
       tone,
-      0.78 + 0.3 * clamp(high * 0.5 + 0.5, 0, 1),
+      (0.78 + 0.3 * clamp(high * 0.5 + 0.5, 0, 1)) * light,
     )
   }
   b.crease = own
