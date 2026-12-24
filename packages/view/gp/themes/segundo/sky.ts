@@ -111,11 +111,22 @@ export const aloft = (y: number) => ease(LOW, HIGH, y)
 /** How deep in cloud it is. There one world is taken away for the other. */
 const thick = (y: number) => 1 - ease(16, 34, Math.abs(y - DECK))
 
-/** Inside a cloud: nothing but light. */
-const white = (lap: number): Partial<LapSky> => {
-  const hue = ['#eaf2f8', '#ffd9ba', '#5d6ea8'][clamp(lap, 1, 3) - 1]
-  return { near: 1, far: 38, fog: hue, zenith: hue, horizon: hue, cloud: hue }
-}
+/**
+ * On the way up the town sinks into haze, between the blue and the black. It
+ * closes far beyond the rockets, so that these stay sharp all the way.
+ */
+const haze = (lap: number): Partial<LapSky> => ({
+  near: 60,
+  far: 150,
+  fog: ['#7f9ce6', '#b884b8', '#28307c'][clamp(lap, 1, 3) - 1],
+})
+
+/** On the way down one falls through a cloud, which is white. */
+const white = (lap: number): Partial<LapSky> => ({
+  near: 24,
+  far: 120,
+  fog: ['#dfeaf6', '#f6c6ac', '#4a5a9c'][clamp(lap, 1, 3) - 1],
+})
 
 const places: NonNullable<Theme['sky']['places']> = [
   // No daylight reaches the X-ray machine.
@@ -178,6 +189,12 @@ const places: NonNullable<Theme['sky']['places']> = [
   },
   {
     s0: S.launch[0],
+    s1: S.wheel,
+    air: haze,
+    share: (_s: number, y: number) => thick(y),
+  },
+  {
+    s0: S.wheel,
     s1: S.fall[1],
     air: white,
     share: (_s: number, y: number) => thick(y),
@@ -266,7 +283,8 @@ const orbit = `
     }
     // The sun stands just above the rim, on the side that it lights.
     vec3 low = normalize(vec3(uDir.x, 0.0, uDir.z));
-    float DIP = 0.235 + 0.02 * uNight;
+    // The higher the lens, the deeper lies the rim and the smaller the land.
+    float DIP = mix(0.045, 0.235 + 0.02 * uNight, smoothstep(188.0, 268.0, uEye.y));
     vec3 sunAt = normalize(low * cos(DIP - 0.035) - vec3(0.0, sin(DIP - 0.035), 0.0));
     float near_ = max(0.0, dot(d, sunAt));
     // A globe of radius 1, with the lens a little above it.
@@ -365,10 +383,15 @@ const orbit = `
     }
     // Glare over the rim.
     sky += uSun * (pow(near_, 900.0) * 1.5 + pow(near_, 90.0) * 0.32 + pow(near_, 10.0) * 0.05) * (0.35 + 0.65 * day);
-    col = mix(col, sky, smoothstep(0.35, 0.65, uPlace));
-    // White out, on the way from one to the other.
-    float inside = smoothstep(0.0, 0.22, uPlace) * smoothstep(1.0, 0.78, uPlace);
-    col = mix(col, uFog, inside);
+    // Blue turns to violet and then to black, from the top of the sky down.
+    float over_ = max(0.0, d.y + 0.1);
+    float dark_ = smoothstep(0.15, 0.95, uPlace + 1.1 * over_ * uPlace * (1.0 - uPlace));
+    col = mix(col, sky, d.y < 0.0 ? smoothstep(0.4, 0.7, uPlace) : dark_);
+    float way_ = smoothstep(0.05, 0.4, uPlace) * smoothstep(1.0, 0.62, uPlace);
+    col += vec3(0.24, 0.1, 0.5) * way_ * exp(-over_ * 2.4) * (0.35 + 0.65 * day);
+    // The haze that one looks down on hides how one land becomes the other.
+    float inside = smoothstep(0.1, 0.4, uPlace) * smoothstep(0.94, 0.66, uPlace);
+    col = mix(col, uFog, inside * smoothstep(0.62, 0.02, d.y));
   }
 `
 
