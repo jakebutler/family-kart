@@ -682,7 +682,7 @@ function trickle(stage: Stage) {
       stage,
       a,
       z,
-      (s, p) => {
+      (s, p, far) => {
         // A brook has no ruler: it wanders, and it is never as wide twice.
         const mid = Math.sin(s * 0.09) * 0.4 + Math.sin(s * 0.31) * 0.16
         const tip = Math.min(1, ...ENDS.map((e) => Math.abs(s - e) / 7))
@@ -691,7 +691,7 @@ function trickle(stage: Stage) {
         return [-1, -0.8, -0.3, -0.16, 0.34, 0.46, 0.86, 1].map((u) => {
           const lat =
             mid + u * w + (Math.abs(u) < 0.5 ? Math.sin(s * 0.6) * 0.12 : 0)
-          return [lat, skinAt(p, lat) + 0.05] as const
+          return [lat, skinAt(p, lat, far) + 0.05] as const
         })
       },
       (s, k) =>
@@ -715,8 +715,8 @@ function trickle(stage: Stage) {
     stage,
     FORK.s0 + 3,
     FORK.s1 - 2,
-    (_, p) =>
-      [-3.1, -1.1, 1.1, 3.1].map((lat) => [lat, skinAt(p, 3.1)] as const),
+    (_, p, far) =>
+      [-3.1, -1.1, 1.1, 3.1].map((lat) => [lat, skinAt(p, 3.1, far)] as const),
     (s, k) => pickOf(['#4fc2c8', '#5fd0d2', '#46b4be', '#7fe2de'], s + k * 5),
     { step: 2, long: 8, kind: KIND.gloss, glow: 0.12 },
   )
