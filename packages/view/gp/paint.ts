@@ -613,6 +613,21 @@ ${CLONE_FADE}
     c = mix(room * 0.1, vec3(0.02, 0.05, 0.07), 0.35) + vPaint * 0.02;
     rough = 0.05;
     coat = 1.0;
+#ifndef RIGGED
+    if (uOpenOn > 0.5 && side.y < 0.6) {
+      // Seen from within a hall it is a window to a bright day.
+      float indoors = smoothstep(1.2, 3.0, texture2D(uOpen, (vPlace.xz + facing.xz * 3.2 - uOpenBox.xy) * uOpenBox.zw).r - vPlace.y);
+      if (indoors > 0.0) {
+        float dust = 0.62 + 0.5 * stain.a * (0.6 + 0.4 * stain.r);
+        vec3 day = mix(skyAt(normalize(vec3(-view.x, abs(view.y) * 0.4 + 0.16, -view.z))), uAbove, 0.3);
+        // The sun stands in the panes that face it.
+        day += uSunHue * pow(max(0.0, dot(-facing, normalize(uSunDir * vec3(1.0, 0.4, 1.0)))), 3.0) * 0.55 * uCast;
+        glowing = mix(glowing, day * dust * 1.5 + vPaint * lampAt(vPlace, facing) * 0.2, indoors);
+        c = mix(c, vec3(0.02), indoors);
+        coat *= 1.0 - 0.5 * indoors;
+      }
+    }
+#endif
   } else if (${IS('foam')}) {
     // Foam at the water's edge comes and goes.
     vec2 sway = vec2(sin(uTime * 0.5 + q.y * 0.3), cos(uTime * 0.43 + q.x * 0.3)) * 0.02;
@@ -712,6 +727,13 @@ ${CLONE_FADE}
     c = mix(c, c * vec3(0.56, 0.47, 0.36), grime);
     rough = mix(rough, 0.95, grime * 0.6);
 #endif
+  }
+
+  float bend = length(fwidth(lying)) / (length(fwidth(REST)) + 1e-5);
+  if (eye < 16.0 && (${IS('plain')} || ${IS('metal')} || ${IS('concrete')} || ${IS('wood')} || ${IS('planks')} || ${IS('stucco')} || ${IS('tile')})) {
+    // Rounded edges are rubbed pale, here and there down to what is below.
+    float rubbed = smoothstep(9.0, 26.0, bend) * (1.0 - smoothstep(6.0, 16.0, eye)) * smoothstep(0.25, 0.75, stain.a * 0.6 + skin.a * 0.6);
+    c = mix(c, c * 0.62 + vec3(0.2, 0.19, 0.18), rubbed * 0.6);
   }
 
   if (uFrost > 0.0 && !${IS('glass')} && vFx.w <= 0.5) {
