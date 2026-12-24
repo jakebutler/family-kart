@@ -1124,6 +1124,7 @@ export const rides = {
     loud: 1,
     takes: 4,
     gap: 0.06,
+    steps: true,
     make: (t, i) => {
       thump(t, { hz: 58 + 5 * i, amp: 1, fall: 0.05 })
       // A bare sole slaps the road, and a little snow and gravel jumps.

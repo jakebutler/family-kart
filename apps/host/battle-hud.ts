@@ -111,11 +111,21 @@ function tell(race: Race, seat: number, by: number, cause: Cause) {
   told++
 }
 
+const crowned = new WeakSet<Race>()
 /** Says what just happened to whom. */
 export function battleNotes(race: Race) {
   const st = race.battle
   if (!st) return
   const events = race.gp?.events ?? []
+  if (race.gp?.flow === 'finish' && !crowned.has(race)) {
+    crowned.add(race)
+    // First the burst, then the name.
+    if (st.winners?.length === 1)
+      gpBanner(seatName(st.winners[0]) + ' WINS!', 4000, {
+        low: true,
+        wait: 900,
+      })
+  }
   // The last pop has the stage for itself.
   const banner = race.gp?.flow === 'race' ? gpBanner : () => {}
   // What follows from a pop is said instead of the pop itself.
@@ -169,7 +179,7 @@ export function battleNotes(race: Race) {
         banner(seatName(seat) + ' GOT THE BALLOON', 1300)
       }
     } else if (e.kind === 'out' && b > 1)
-      banner(seatName(seat) + ' IS OUT!', 1500)
+      banner(seatName(seat) + ' IS OUT!', 1500, { low: true })
     else if (e.kind === 'pop') gpSay(seat, 'good', 'Blocked!', 'bubble')
     else if (e.kind === 'sudden')
       banner(

@@ -894,6 +894,11 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
   const key = `coat${studio ? '-studio' : litKey()}${rich ? '-rich' : ''}${shell ? '-shell' : ''}${ghost ? '-ghost' : ''}${crystal ? '-crystal' : ''}${soap ? '-soap' : ''}${scan ? '-scan' + scan : ''}`
   mat.customProgramCacheKey = () => key
   if (mask) mat.colorWrite = false
+  // Three gives a solid thing with usual blending a shader of its own. Without
+  // blending a coat looks the same, and keeps its shader when it fades: a new
+  // one in the middle of a race would hold up the picture. See veiled().
+  if (!mat.transparent && mat.blending === T.NormalBlending)
+    mat.blending = T.NoBlending
   // While it is half there. The film keeps the share of ambient light in its
   // alpha, and that stays as it is.
   mat.blendSrc = T.SrcAlphaFactor
@@ -919,14 +924,20 @@ export function veiled(
     mask ??= coatMaterial(uniforms, { ...opts, mask: true })
     gl.renderBufferDirect(cam, scene as T.Scene, shape, mask, o, group as never)
   }
-  return {
-    set(half: boolean) {
-      mat.transparent = half
-      mat.blending = half ? T.CustomBlending : T.NormalBlending
-    },
-    dispose: () => mask?.dispose(),
+  const set = (half: boolean) => {
+    mat.transparent = half
+    mat.blending = half ? T.CustomBlending : T.NoBlending
   }
+  fading.set(mat, set)
+  return { set, dispose: () => mask?.dispose() }
 }
+
+/**
+ * Coats that can fade. A graphics driver finishes a shader once more for each
+ * way to blend it, which takes a moment, so `GpWorld.rehearse` shows them half
+ * there before anybody drives.
+ */
+export const fading = new WeakMap<T.Material, (half: boolean) => void>()
 
 /** Where the rays of a tunnel are. There is one tunnel in the world at a time. */
 export const scans = {

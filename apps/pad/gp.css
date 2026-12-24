@@ -182,6 +182,28 @@
   color: #2b1930;
   box-shadow: 0 0 14px #ffcf3388;
 }
+/* Nothing to use yet, and it does not look as if there were. */
+#controller.gp #item:not(.ready) {
+  color: rgba(255, 243, 220, 0.75);
+  background: rgba(26, 8, 30, 0.35);
+  box-shadow: none;
+}
+#controller.gp #item:not(.ready)::after {
+  border-color: rgba(255, 243, 220, 0.4);
+}
+#itemFace[data-face='empty'] {
+  align-content: center;
+}
+#itemFace[data-face='empty'] b {
+  font-size: 2em;
+  line-height: 1;
+}
+#itemFace small {
+  font: 700 max(14px, calc(17 * var(--unit))) / 1.2 var(--type);
+}
+#gpItem:not(.held, .rolling) {
+  display: none !important;
+}
 #itemFace {
   min-height: 0;
   display: grid;
@@ -352,12 +374,6 @@
 #controller.gp.mirrored.manual-gas #gas {
   order: -1;
 }
-/* The boost bar belongs to the first engine. */
-.gp #drift,
-.gp.live #drift {
-  display: none;
-}
-
 #settings {
   display: flex;
   align-items: center;

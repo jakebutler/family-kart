@@ -53,6 +53,8 @@ export type Shot = keyof typeof SHOTS
 
 /** The order that shots come in when nothing speaks for another one. */
 const ROUND: Shot[] = ['chase', 'low', 'sky', 'shoulder', 'orbit', 'corner']
+/** Shots that show a face. */
+const FACES: Shot[] = ['low', 'orbit', 'corner', 'final']
 
 export type Cut = {
   stars: readonly Star[]
@@ -63,6 +65,8 @@ export type Cut = {
   taken?: readonly number[]
   /** Watch this one, from close by and in slow motion. */
   final?: Star
+  /** The best moment once more: faces only, nothing from behind or above. */
+  faces?: boolean
   /** Keep the lens calm. */
   reduced?: boolean
 }
@@ -166,6 +170,7 @@ export class Director {
     const long = this.shot === 'corner' ? 5 : 4.4 + ((this.turn * 7) % 5) * 0.4
     let cut = lost || this.since > long || this.blocked > 0.45
     if (!lost && star!.room !== this.room) cut = true
+    if (c.faces && !FACES.includes(this.shot)) cut = true
     // Somebody else is about to have a much better time.
     if (!cut && this.since > 2.4 && best !== star)
       cut = score(best) > score(star!) + 0.75
@@ -199,6 +204,7 @@ export class Director {
       for (let i = 0; i < ROUND.length; i++) {
         const shot = ROUND[this.turn++ % ROUND.length]
         if (shot === before) continue
+        if (c.faces && !FACES.includes(shot)) continue
         if (shot === 'corner' && !(wait && this.stand(o, wait))) continue
         if (shot === 'sky' && c.reduced) continue
         this.shot = shot
@@ -219,7 +225,8 @@ export class Director {
         o.z + right[1] * s * 5,
       )
     this.side = free(1) >= free(-1) ? 1 : -1
-    this.angle = o.yaw + this.side * 2.2
+    // Faces are seen from ahead: it swings from one cheek to the other.
+    this.angle = o.yaw + this.side * (c.faces ? -0.9 : 2.2)
     if (this.shot === 'final') this.angle = this.open(o, c)
   }
 
