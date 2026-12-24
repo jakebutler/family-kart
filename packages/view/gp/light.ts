@@ -237,7 +237,9 @@ vec3 lampFrom(vec3 p, vec3 n, out vec3 to, out vec3 hot) {
   float gone = rise / max(aim.w, 1.0);
   to = normalize(vec3(aim.x, rise + 0.6, aim.y));
   hot = hue * max(0.0, 1.0 - gone * gone) * uLamps;
-  return beam + hot * (0.32 + 0.68 * max(0.0, dot(n, to)));
+  // Where many lamps meet it is not brighter than day.
+  hot *= 1.2 / (1.0 + 0.5 * max(hot.r, max(hot.g, hot.b)));
+  return beam + hot * (0.24 + 0.76 * max(0.0, dot(n, to)));
 }
 vec3 lampAt(vec3 p, vec3 n) {
   vec3 to, hot;
