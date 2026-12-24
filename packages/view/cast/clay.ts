@@ -636,7 +636,7 @@ export class Clay {
     const usual = grain(most * this.size, 6)
     const given = opts.sides && Math.round(opts.sides * FINER[level] * thrift)
     const sides = Math.max(
-      square > 2 ? 8 : 4,
+      square > 2 && level < 2 ? 8 : 4,
       given ? (level < 2 ? Math.max(given, usual) : given) : usual,
     )
     const gaps = ribs.length - 1

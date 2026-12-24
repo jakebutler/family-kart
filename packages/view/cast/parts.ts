@@ -319,7 +319,7 @@ function blocks(p: Clay, r: number, w: number, deep: number, kind: Tread) {
   const level = partDetail()
   const tone = '#2a2e3c'
   const n =
-    kind === 'knob' ? [18, 15, 12, 9, 0][level] : [30, 22, 14, 10, 0][level]
+    kind === 'knob' ? [18, 15, 11, 7, 0][level] : [30, 22, 13, 8, 0][level]
   const block = (
     a: number,
     x: number,
@@ -345,7 +345,7 @@ function blocks(p: Clay, r: number, w: number, deep: number, kind: Tread) {
     } else {
       block(a, w * 0.29, w * 0.19, gap * 0.72, -0.16)
       block(a, -w * 0.29, w * 0.19, gap * 0.72, 0.16)
-      if (level < 3) block(a + gap / r / 2, 0, w * 0.27, gap * 0.8)
+      if (level < 2) block(a + gap / r / 2, 0, w * 0.27, gap * 0.8)
     }
   }
 }
@@ -370,6 +370,11 @@ export function rim(c: Clay, o: Rim) {
   const { r, h, tone, spokes, fat = 0.26 } = o
   const level = partDetail()
   const face = h * 0.8
+  if (level > 3) {
+    // From afar a disc of its colour will do.
+    paint(c, 0).disc(tone, face, 0, 0, r, 0.03, 'x')
+    return
+  }
   const coat = o.metal ? steel(c, 0.85) : paint(c, 0.6)
   chrome(c).lathe(
     [o.lip ?? '#dfe5ee', o.lip ?? '#dfe5ee', '#8d95a6', '#5a6172'],
@@ -388,7 +393,7 @@ export function rim(c: Clay, o: Rim) {
   )
   // Darkness behind the spokes, and a brake disc that glows a little warm.
   c.as(MAT.rubber, 0).disc('#0d0f18', -h * 0.35, 0, 0, r * 0.88, 0.02, 'x')
-  if (level < 3)
+  if (level < 2)
     steel(c, 0.55).lathe(
       ['#9ba3b2', '#c3cad6', '#9ba3b2'],
       -h * 0.12,
@@ -414,9 +419,14 @@ export function rim(c: Clay, o: Rim) {
           [face - 0.03, r * 0.78, 0, r * fat * 0.62 * k, 0.02],
           [face - 0.002, r * 0.93, 0, r * fat * 0.95 * k, 0.018],
         ],
-        { across: [0, 0, 1], steps: 4, sides: 7, square: 3 },
+        {
+          across: [0, 0, 1],
+          steps: level > 1 ? 2 : 4,
+          sides: level > 1 ? 4 : 7,
+          square: 3,
+        },
       )
-    if (o.twin) {
+    if (o.twin && level < 3) {
       one(a - 0.13, 0.5)
       one(a + 0.13, 0.5)
     } else one(a, 1)
