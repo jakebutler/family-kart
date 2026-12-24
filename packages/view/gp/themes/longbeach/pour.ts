@@ -38,6 +38,7 @@ export function pour(
     turn = 0,
     size = 1,
     pose,
+    metal,
   }: {
     x?: number
     y?: number
@@ -45,6 +46,8 @@ export function pour(
     turn?: number
     size?: number
     pose?: (o: T.Object3D) => void
+    /** Cast in one piece: a statue. Its markings are only hinted at. */
+    metal?: string
   } = {},
 ) {
   const o = withDetail(far ? 4 : 2, make)
@@ -75,6 +78,12 @@ export function pour(
       bag.kind = LIKE[stuff] ?? KIND.plain
       bag.glow = stuff === MAT.glow ? 0.9 : 0
       if (stuff === MAT.eye) c.set('#1a1210')
+      if (metal) {
+        const light = 0.62 + 0.5 * (c.r * 0.3 + c.g * 0.6 + c.b * 0.1)
+        c.set(metal).multiplyScalar(light)
+        bag.kind = KIND.chrome
+        bag.glow = 0
+      }
       bag.put(v.x, v.y, v.z, n.x, n.y, n.z, 0, c)
     }
     const idx = g.index!

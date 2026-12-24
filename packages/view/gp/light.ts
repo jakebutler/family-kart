@@ -255,8 +255,10 @@ vec3 lampFrom(vec3 p, vec3 n, out vec3 to, out vec3 hot) {
   float gone = rise / max(aim.w, 1.0);
   to = normalize(vec3(aim.x, rise + 0.6, aim.y));
   hot = hue * max(0.0, 1.0 - gone * gone) * uLamps;
-  // Where many lamps meet it is not brighter than day.
-  hot *= 1.2 / (1.0 + 0.5 * max(hot.r, max(hot.g, hot.b)));
+  // Where many lamps meet it is not brighter than day, and between them it
+  // stays dark: a night is made of pools of light.
+  float top = max(hot.r, max(hot.g, hot.b));
+  hot *= 1.5 * top / (top + 0.45) / (1.0 + 0.5 * top);
   return beam + hot * (0.24 + 0.76 * max(0.0, dot(n, to)));
 }
 vec3 lampAt(vec3 p, vec3 n) {
@@ -340,8 +342,8 @@ float shade9(highp sampler2DShadow map, vec3 q) {
 bool inside(vec3 q) {
   return all(greaterThan(q, vec3(0.002))) && all(lessThan(q, vec3(0.998)));
 }
-/** 1 in full sun, 0 in shadow. */
-float sunAt(vec3 p, vec3 n) {
+/** 1 in full sun, 0 in the shadow of what stands still. */
+float stillAt(vec3 p, vec3 n) {
   float side = clamp(dot(n, uSunDir), 0.0, 1.0);
   float open = 1.0;
   // Fine shadows close to the lens melt into the wide map farther off.
@@ -360,6 +362,12 @@ float sunAt(vec3 p, vec3 n) {
     if (inside(q)) wide = uSoft > 0.5 ? shade9(uSunMap, q) : shade4(uSunMap, q);
     open = mix(wide, open, fine);
   }
+  return mix(1.0, open, uCast);
+}
+/** The same with the shadows of what moves. */
+float sunAt(vec3 p, vec3 n) {
+  float side = clamp(dot(n, uSunDir), 0.0, 1.0);
+  float open = 1.0;
   if (uNear > 0.0 && open > 0.0) {
     vec3 q = (uNearMat * vec4(p + n * (0.03 + 0.07 * (1.0 - side)), 1.0)).xyz;
     if (inside(q)) {
@@ -367,7 +375,7 @@ float sunAt(vec3 p, vec3 n) {
       open *= mix(1.0, shade4(uNearMap, q), rim.x * rim.y * uNear);
     }
   }
-  return mix(1.0, open, uCast);
+  return stillAt(p, n) * mix(1.0, open, uCast);
 }
 /** Clouds that drift over the land. */
 float cloudAt(vec2 p) {

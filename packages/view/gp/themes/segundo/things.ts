@@ -3,7 +3,7 @@
 
 import { PLANTS } from '../../foliage'
 import { type Bag, hash, ink, KIND } from '../../mesh'
-import { person } from '../../people'
+import { figure } from '../../people'
 import { joint } from '../../rig'
 import { ball, hoop, lathe, pipe } from '../../shapes'
 import { C, hull } from './draw'
@@ -151,6 +151,8 @@ export function otto(
   z: number,
   size = 1,
 ) {
+  // A lone corner, so that whoever was stamped just before stays in place.
+  b.vert(x, y, z, ink(C.red))
   const from = b.pos.length
   const n = far ? 8 : 18
   b.kind = KIND.fabric
@@ -519,6 +521,17 @@ export function trolley(far: boolean) {
           )
           b.box('#5b6675', x, y + 0.12, side * 0.6, 0.2, 0.05, 0.06)
         }
+    // It means well, and it never looks where it goes.
+    eyes(b, 0.27, 1.2, -0.6, 0.23, C.orange)
+    smile(b, 0.78, -0.63, 0.3, 0.045)
+    b.kind = KIND.fabric
+    for (const s of [-1, 1]) b.cone(C.red, s * 0.12, 0.5, -0.65, 0.12, 0.22, 10)
+    b.kind = KIND.steel
+    // The bar that it is pushed by.
+    b.tube('#dfe5ec', -0.72, 1.2, 0.78, 0.045, 0.72, 1.2, 0.78, 0.045, 8)
+    for (const s of [-1, 1])
+      b.tube('#dfe5ec', s * 0.7, 1.2, 0.5, 0.04, s * 0.7, 1.2, 0.78, 0.045, 8)
+    b.kind = KIND.gloss
     // Bottles, a tower of cups, a teapot and a pineapple.
     const bottles = [
       '#ff8b3d',
@@ -611,17 +624,27 @@ export function trolley(far: boolean) {
       for (const z of [-0.4, 0.4]) wheel(b, far, x, 0.16, z, 0.16, 0.12)
   }).name = 'cart'
   joint(root, 0, 0, 1.25, (b) => {
-    person(b, 21, {
+    // One hand on the bar at the back, one for the passengers.
+    figure(b, {
       size: 1.18,
       turn: Math.PI,
-      who: 'gran',
-      shirt: C.teal,
+      hands: [
+        [0.3, 1.02, 0.36],
+        [-0.3, 1.02, 0.36],
+      ],
+      cut: 'bun',
+      legs: 'skirt',
+      sleeves: 'long',
+      shirt: 'uniform',
+      trim: C.orange,
+      scarf: true,
+      top: C.teal,
       hair: '#7a3b22',
       pants: '#24406b',
+      seed: 21,
     })
+    // A small hat, worn at the regulation angle.
     b.kind = KIND.fabric
-    // A scarf and a small hat, worn at the regulation angle.
-    b.tube(C.orange, 0, 1.6, 0, 0.13, 0, 1.68, 0, 0.12, 14)
     lathe(
       b,
       C.teal,
@@ -1273,6 +1296,23 @@ export function aerial(far: boolean) {
     const from = b.pos.length
     truss(b, far, -3, 3, 0.5, 0.5, 0)
     turned(b, from, Math.PI / 2)
+    // Striped, to be seen from afar, and with a face that looks around.
+    b.kind = KIND.gloss
+    for (const s of [-1, 1])
+      for (let i = 0; i < 6; i++)
+        b.box(
+          i % 2 ? '#ffffff' : C.orange,
+          s * (0.55 + i * 0.44),
+          0,
+          0,
+          0.45,
+          0.36,
+          0.36,
+        )
+    ball(b, '#ffffff', 0, 1.05, 0, 0.56, 0.52, far ? 12 : 26, far ? 8 : 16)
+    b.tube(C.orange, 0, 0.94, 0, 0.58, 0, 1.06, 0, 0.58, far ? 12 : 26)
+    eyes(b, 0.22, 1.16, -0.44, 0.19)
+    smile(b, 0.86, -0.54, 0.2, 0.035)
     for (const s of [-1, 1]) {
       const start = b.pos.length
       b.kind = KIND.gloss
@@ -1283,18 +1323,18 @@ export function aerial(far: boolean) {
         0,
         0,
         [
-          [0.06, 0],
-          [0.4, 0.1],
-          [0.62, 0.32],
-          [0.58, 0.32],
-          [0.36, 0.14],
-          [0, 0.06],
+          [0.09, 0],
+          [0.56, 0.13],
+          [0.9, 0.42],
+          [0.84, 0.44],
+          [0.5, 0.19],
+          [0, 0.08],
         ],
-        far ? 10 : 22,
+        far ? 10 : 26,
       )
       b.kind = KIND.plain
       b.glow = 1
-      ball(b, '#ffd24a', 0, 0.44, 0, 0.07, 0.07, 8, 5)
+      ball(b, '#ffd24a', 0, 0.6, 0, 0.1, 0.1, 10, 6)
       b.glow = 0
       b.rework(start, (v) => {
         const { x, y } = v
@@ -1352,12 +1392,20 @@ export function surfers(far: boolean) {
   ]
   for (let i = 0; i < 3; i++)
     joint(root, 0, 0, -2.4 + i * 2, (b) => {
-      person(b, 31 + i * 7, {
+      figure(b, {
         size: 1.12,
         turn: Math.PI,
-        who: ['lad', 'bob', 'runner'][i],
-        shirt: ['#20304a', '#7c2f5b', '#1f5f6f'][i],
+        hands: [
+          [0.27, 1.8, 0.06],
+          [-0.27, 1.8, 0.06],
+        ],
+        cut: (['short', 'bob', 'tail'] as const)[i],
+        legs: 'shorts',
+        shirt: 'plain',
+        sleeves: 'long',
+        top: ['#20304a', '#7c2f5b', '#1f5f6f'][i],
         pants: ['#ff7a2f', '#20304a', '#ffc42e'][i],
+        seed: 31 + i * 7,
       })
       b.kind = KIND.gloss
       const n = far ? 8 : 18
@@ -1365,12 +1413,12 @@ export function surfers(far: boolean) {
       hull(
         b,
         [
-          [-1.5, 0.03, 0.03, 2.5],
-          [-1.3, 0.22, 0.07, 2.42],
-          [-0.7, 0.4, 0.09, 2.36],
-          [0.4, 0.42, 0.09, 2.34],
-          [1.1, 0.28, 0.08, 2.36],
-          [1.36, 0.03, 0.03, 2.38],
+          [-1.5, 0.03, 0.03, 2.34],
+          [-1.3, 0.22, 0.07, 2.26],
+          [-0.7, 0.4, 0.09, 2.2],
+          [0.4, 0.42, 0.09, 2.18],
+          [1.1, 0.28, 0.08, 2.2],
+          [1.36, 0.03, 0.03, 2.22],
         ],
         n,
         (ring, a) =>
@@ -1381,11 +1429,8 @@ export function surfers(far: boolean) {
               : deck,
       )
       for (const x of [-0.12, 0, 0.12])
-        b.box('#20262f', x, 2.2, 1.08, 0.03, 0.2, 0.18)
-      // Arms that hold it up.
+        b.box('#20262f', x, 2.04, 1.08, 0.03, 0.2, 0.18)
       b.kind = KIND.plain
-      for (const s of [-1, 1])
-        b.tube('#d39a6c', s * 0.24, 1.6, 0, 0.055, s * 0.3, 2.3, -0.05, 0.05, 8)
     }).name = `s${i}`
   joint(root, 0, 0, 3.3, (b) => {
     otto(b, far, 0, 0, 0, 0.9)

@@ -223,11 +223,13 @@ void main() {
     last = t;
     vec3 p = from + ray * t;
     vec3 q = (uSunMat * vec4(p, 1.0)).xyz;
-    float open = 1.0;
+    float open = 1.0, known = inside(q);
     if (uMid > 0.0) {
       vec3 m = (uMidMat * vec4(p, 1.0)).xyz;
-      if (inside(m) > 0.5) open = texture(uMidMap, m);
-      else if (inside(q) > 0.5) open = texture(uSunMap, q);
+      if (inside(m) > 0.5) {
+        open = texture(uMidMap, m);
+        known = 1.0;
+      } else if (inside(q) > 0.5) open = texture(uSunMap, q);
     } else if (inside(q) > 0.5) open = texture(uSunMap, q);
     float thick = exp(-max(0.0, p.y - from.y + 2.0) * uAir.z);
     if (uUnder > 0.5) {
@@ -238,9 +240,10 @@ void main() {
       open *= 0.12 + 2.6 * smoothstep(0.35, 1.5, net) * smoothstep(-26.0, 0.0, p.y);
       thick = p.y < 0.0 ? 1.0 : 0.0;
     } else if (uOpenOn > 0.5) {
-      // There is more dust in the air under a roof.
+      // There is more dust in the air under a roof. Beyond the maps nobody
+      // knows where the sun comes in, and there it must not glow.
       float roof = texture2D(uOpen, (p.xz - uOpenBox.xy) * uOpenBox.zw).g - p.y;
-      thick *= 1.0 + 5.0 * smoothstep(1.0, 3.5, roof);
+      thick *= 1.0 + (5.0 * known * uCast - 0.8 * (1.0 - known * uCast)) * smoothstep(1.0, 3.5, roof);
     }
     open = mix(1.0, open, uCast);
     sum += uSunHue * open * phase * thick * uAir.x * dt * exp(-t * 0.018);
@@ -251,13 +254,15 @@ void main() {
       if (hue.r + hue.g + hue.b > 0.01) {
         vec4 aim = texture2D(uLampAim, k);
         float gone = (aim.z - p.y) / max(aim.w, 1.0);
-        lamps += hue * max(0.0, 1.0 - gone * gone) * uLamps * uAir.w * dt * exp(-t * 0.03);
+        // What is near stays clear: the glow hangs round lamps farther off.
+        lamps += hue * max(0.0, 1.0 - gone * gone) * uLamps * uAir.w * dt * exp(-t * 0.03) * (0.25 + 0.75 * smoothstep(8.0, 40.0, t * stretch));
       }
     }
 #endif
   }
   // A room full of lamps has a glow, but its far wall keeps its colours.
-  sum += lamps / (1.0 + 8.0 * max(lamps.r, max(lamps.g, lamps.b)));
+  float halo = max(lamps.r, max(lamps.g, lamps.b));
+  sum += lamps * 0.6 * halo / (halo + 0.2) / (1.0 + 14.0 * halo);
   gl_FragColor = vec4(sum / (1.0 + 0.4 * max(sum.r, max(sum.g, sum.b))), 1.0);
 }`
 
@@ -339,7 +344,8 @@ void main() {
       vec2 at = (vec2(float(x), float(y)) + 0.5) / vec2(9.0, 7.0);
       vec3 c = decode(textureLod(uFrom, at, 0.0).rgb);
       vec2 q = at - vec2(0.5, 0.45);
-      float w = 1.2 - dot(q, q) * 2.0;
+      // Drivers look at the road, not at a sky that shines through leaves.
+      float w = (1.2 - dot(q, q) * 2.0) * mix(1.5, 0.4, smoothstep(0.4, 0.8, at.y));
       sum += log2(clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.01, 4.0)) * w;
       all += w;
     }
@@ -396,7 +402,7 @@ varying vec2 vAt;
 uniform sampler2D uFrom, uGlow, uShade, uBeams, uMirror, uEye;
 uniform highp sampler2D uDeep;
 uniform vec2 uStep, uRange;
-uniform float uExposure, uBloom, uSaturation, uContrast, uVignette, uWobble, uTime;
+uniform float uNight, uExposure, uBloom, uSaturation, uContrast, uVignette, uWobble, uTime;
 uniform float uRush, uFocus, uSoft, uSharp;
 uniform vec4 uHeat[4];
 uniform float uHot[4];
@@ -522,7 +528,7 @@ void main() {
   c += texture2D(uGlow, at).rgb * uBloom;
   // An eye that comes in from the sun sees more after a moment.
   float light = exp2(texture2D(uEye, vec2(0.5)).r);
-  c *= uExposure * clamp(pow(0.27 / max(light, 0.001), 0.5), 0.78, 1.75);
+  c *= uExposure * clamp(pow(0.24 / max(light, 0.001), 0.5), 0.78, mix(1.75, 1.2, uNight));
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(grey), c, uSaturation), 0.0);
   // Half by the brightest channel, which keeps hues; half by each, which lets
@@ -532,6 +538,7 @@ void main() {
   vec2 q = (vAt - 0.5) * vec2(1.0, 0.92);
   c *= 1.0 - uVignette * smoothstep(0.16, 0.62, dot(q, q) * 1.5);
   c = mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThan(c, vec3(0.0031308))));
+  c = max(c - 0.035 * uNight, 0.0) / (1.0 - 0.035 * uNight);
   c = mix(c, c * c * (3.0 - 2.0 * c), uContrast);
   c = c * uGain + uLift * (1.0 - c);
   // Break up bands in the sky.
@@ -706,7 +713,7 @@ export class Finish {
     this.mirror = make(MIRROR, view, { uDepth: this.near })
     this.copy = make(COPY)
     this.eye = make(EYE, { uOld: null, uPace: 1 })
-    this.last = make(FINISH, {
+    const finish = {
       uGlow: null,
       uShade: null,
       uBeams: null,
@@ -730,7 +737,8 @@ export class Finish {
       uSharp: 0,
       uLift: null,
       uGain: null,
-    })
+    }
+    this.last = make(FINISH, finish, share('uNight'))
     // One triangle over the screen has no seam.
     const geo = new T.BufferGeometry()
     geo.setAttribute(

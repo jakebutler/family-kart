@@ -57,7 +57,9 @@ void main() {
     a += (1.0 - v) * 2.6 + uTime * 2.2;
     p = vec3(cos(a) * r, v, sin(a) * r);
   } else if (kind < 2.5) {
-    float r = 0.72 + 0.28 * v + 0.07 * sin(v * 9.0 - uTime * 7.0);
+    // Thick at its foot, slim above, and wide again where it breaks.
+    float r = mix(1.0, 0.55, smoothstep(0.0, 0.4, v)) + 0.8 * pow(max(0.0, v - 0.45) * 1.8, 2.0)
+      + (0.03 + 0.08 * v) * sin(a * 3.0 + v * 9.0 - uTime * 7.0);
     p = vec3(cos(a) * r, v, sin(a) * r);
   } else if (kind < 3.5) {
     float r = pow(1.0 - v, 0.6) * (0.72 + 1.5 * v) * (0.94 + 0.06 * sin(uTime * 47.0 + v * 9.0));
@@ -146,10 +148,18 @@ void main() {
     col = mix(col, vec3(1.0), line);
     a = (0.16 + 0.62 * line) * smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.86, 1.0, v)) * vTone.a;
   } else if (vKind < 2.5) {
-    float n = tex(vec2(u * 2.0, v * 0.6 - uTime * 0.7)) * 0.6 + tex(vec2(u * 6.0, v * 1.4 - uTime * 1.1)) * 0.4;
-    float line = smoothstep(0.44, 0.62, n);
-    col = mix(col, vec3(1.0), line * 0.8);
-    a = (0.1 + 0.62 * line) * (1.0 - smoothstep(0.7, 1.0, v)) * vTone.a;
+    // Water thrown up: a thick round stem that tears into drops at its head.
+    float n = tex(vec2(u * 3.0, v * 0.5 - uTime * 1.2)) * 0.5 + tex(vec2(u * 7.0 + 0.3, v * 1.7 - uTime * 2.1)) * 0.3
+      + tex(vec2(u * 16.0, v * 5.0 - uTime * 3.3)) * 0.2;
+    float mid = 1.0 - vEdge;
+    float body = smoothstep(0.4, 0.6, n + 0.32 * (1.0 - smoothstep(0.05, 0.95, v)) - 0.13 + (mid - 0.5) * 0.24);
+    a = body * smoothstep(0.02, 0.4, mid) * (0.5 + 0.5 * mid) * (1.0 - smoothstep(0.85, 1.0, v)) * vTone.a;
+    col = mix(col * vec3(0.4, 0.62, 0.72), vec3(0.95, 0.98, 1.0), min(1.0, smoothstep(0.42, 0.6, n) * 0.85 + 0.3 * v));
+#ifdef FINE
+    vec3 out_ = dot(vNormal_, vRay) > 0.0 ? -vNormal_ : vNormal_;
+    float behind = pow(max(0.0, dot(normalize(vRay), uSunDir)), 3.0);
+    col *= ambientAt(out_) * 1.15 + uSunHue * (0.3 + 0.7 * max(0.0, dot(out_, uSunDir)) + 0.6 * behind);
+#endif
   } else if (vKind < 3.5) {
     // Fire torn into tongues: blue at the root, then its own colour, with
     // yellow inside that and white only where it comes out.
