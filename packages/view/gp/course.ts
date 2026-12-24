@@ -1186,7 +1186,13 @@ function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
       const c0 = ink(color)
       bag.tri(
         ...([a, b, c].map((o) =>
-          bag.vert(o.x, o.y, o.z, c0, 0.5 + 0.5 * land.shadeAt(o.x, o.z)),
+          bag.vert(
+            o.x,
+            o.y,
+            o.z,
+            own?.tone?.(o.x, o.z) ?? c0,
+            0.5 + 0.5 * land.shadeAt(o.x, o.z),
+          ),
         ) as [number, number, number]),
       )
       bag.kind = KIND.plain

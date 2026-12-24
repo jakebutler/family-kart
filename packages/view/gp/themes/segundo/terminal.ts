@@ -250,6 +250,7 @@ function* xray(stage: Stage) {
       b.sway = 0
       b.kind = KIND.plain
       if (!front) return
+      welcome(b, far, w, lip)
       // Lamps that go red when they see something they like.
       for (const sx of [-1, 1])
         for (let i = 0; i < 3; i++) {
@@ -271,14 +272,17 @@ function* xray(stage: Stage) {
   }
   const p = between(stage, s0)
   const at = (up: number) =>
-    [p.x - p.tx * 0.5, p.y + up, p.z - p.tz * 0.5, p.yaw] as const
+    [p.x - p.tx * OUTSIDE, p.y + up, p.z - p.tz * OUTSIDE, p.yaw] as const
   stage.signs.add(
     'X-RAY: SMILE WITH ALL YOUR BONES',
     { ...SIGN, back: '#0d2438', edge: '#35c8ff', ink: '#bff0ff' },
-    ...at(7.3),
-    13,
-    2.2,
+    ...at(6.95),
+    14.6,
+    2.4,
   )
+  for (const back of [3, 7.5])
+    for (const lat of [-5.5, 5.5])
+      stage.lamp(across(stage, s0 - back, lat, 4.6), '#ffe2b0', 11, 1.5, 0)
   yield 'ends'
   // Screens stand beside the belt at the far end, and a guard who has seen it all.
   for (let i = 0; i < 3; i++) {
@@ -317,6 +321,106 @@ function* xray(stage: Stage) {
         otto(b, far, 1.4, 0, 1.6, 0.8)
       }
     })
+  }
+}
+
+/** Metres that the floor of the gate reaches out over the mouth. */
+const OUTSIDE = 11.4
+
+/**
+ * The mouth of the machine, `w` metres to each side: bulbs all round it, a
+ * ceiling of lamps above the last metres of road, and belts on both sides where
+ * bags queue up to be looked through.
+ */
+function welcome(
+  b: Bag,
+  far: boolean,
+  w: number,
+  lip: readonly (readonly [number, number, number])[],
+) {
+  // Bulbs, at even distances along the arch.
+  b.kind = KIND.plain
+  const lamps = far ? 13 : 37
+  const legs = lip.slice(1).map((q, i) => {
+    const [x, y] = lip[i]
+    return Math.hypot(q[0] - x, q[1] - y)
+  })
+  const all = legs.reduce((a, c) => a + c, 0)
+  for (let i = 0; i < lamps; i++) {
+    let way = (all * (i + 0.5)) / lamps
+    let k = 0
+    while (k < legs.length - 1 && way > legs[k]) way -= legs[k++]
+    const u = way / legs[k]
+    const [x, y] = [0, 1].map(
+      (o) => lip[k][o] + (lip[k + 1][o] - lip[k][o]) * u,
+    )
+    b.glow = 1
+    ball(b, i % 2 ? '#fff3c8' : '#5fe3ff', x, y, 0.46, 0.17, 0.17, 10, 7)
+    b.glow = 0
+  }
+  // The ceiling: a grid of lit panels, with an arrow of light that leads in.
+  const ceil = 5.86
+  for (let row = 0; row < 5; row++) {
+    const z = 1.2 + row * 2
+    b.kind = KIND.metal
+    b.box(row % 2 ? C.teal : C.orange, 0, ceil, z + 0.95, w * 2 + 5, 0.16, 0.3)
+    b.kind = KIND.plain
+    for (let i = -3; i <= 3; i++) {
+      b.glow = i ? 0.75 : 1
+      b.box(
+        i ? '#fff0d2' : '#5fe3ff',
+        i * ((w * 2 + 3) / 7),
+        ceil + 0.02,
+        z,
+        i ? 2.2 : 1.1,
+        0.1,
+        1.1,
+      )
+      b.glow = 0
+    }
+  }
+  for (const s of [-1, 1]) {
+    const x = s * (w + 3.7)
+    // A hatch of its own for luggage, in a wall with stripes.
+    b.kind = KIND.gloss
+    b.box('#f4f6f7', x, 2.9, -0.5, 4, 5.8, 1)
+    for (let i = 0; i < 4; i++)
+      b.box(i % 2 ? C.orange : C.teal, x, 4.3 + i * 0.4, 0.03, 4.02, 0.34, 0.06)
+    b.box('#20262f', x, 2.2, 0.03, 3, 2.5, 0.06)
+    b.kind = KIND.rubber
+    for (let i = 0; i < 7; i++)
+      b.box(
+        i % 2 ? '#2b313b' : '#39424f',
+        x - 1.28 + i * 0.427,
+        2.35,
+        0.12,
+        0.39,
+        2.2,
+        0.05,
+      )
+    // The belt, and who waits on it.
+    b.box('#20262f', x, 0.9, 5, 2.7, 0.2, 10)
+    b.kind = KIND.steel
+    for (const e of [-1, 1])
+      b.box('#c9d3de', x + e * 1.45, 0.86, 5, 0.2, 0.42, 10)
+    b.kind = KIND.gloss
+    b.box(s < 0 ? C.teal : C.orange, x, 0.4, 5, 2.4, 0.8, 9.6)
+    if (far) {
+      b.box('#e5382f', x, 1.8, 3, 1.6, 1.5, 1)
+      b.box('#2f7fd0', x, 1.8, 6.6, 1.6, 1.5, 1)
+      continue
+    }
+    for (let i = 0; i < 4; i++) {
+      const from = b.pos.length
+      luggage(b, far, i + (s > 0 ? 4 : 0), 1.25)
+      const turn = (hash(i * 3.1 + s) - 0.5) * 1.1
+      const [c, n] = [Math.cos(turn), Math.sin(turn)]
+      const z = 1.6 + i * 2.3
+      b.rework(from, (v) =>
+        v.set(v.x * c + v.z * n + x, v.y + 1, v.z * c - v.x * n + z),
+      )
+    }
+    b.kind = KIND.plain
   }
 }
 

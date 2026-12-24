@@ -388,9 +388,11 @@ export class Podium {
     this.camera.position.set(
       -9 + 9 * pull + sway * pull,
       2.4 + 2.9 * pull,
-      (-12.5 - 11 * pull) * wide,
+      (-12.5 - 18 * pull) * wide,
     )
     this.camera.lookAt(-5 * (1 - pull) - 0.9 * pull, 1.5 + 1.15 * pull, 0)
+    // The prizes hang over the lower half, so everybody moves up a little.
+    this.camera.setViewOffset(w, h, 0, h * 0.08 * pull, w, h)
     this.renderer.render(this.scene, this.camera)
   }
 

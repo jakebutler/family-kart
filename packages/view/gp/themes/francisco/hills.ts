@@ -1,12 +1,14 @@
+import { JAPANTOWN } from '../../../../gp/courses/francisco'
+import { pick } from '../../course'
 import { reach } from '../../land'
 import { type Bag, hash, KIND } from '../../mesh'
-import { ball, hang, pipe } from '../../shapes'
+import { ball, hang, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
-import { car, streetLamp, stringLights } from '../../town'
-import { tower } from './draw'
+import { car, crowd, streetLamp, stringLights } from '../../town'
+import { strip, tower } from './draw'
 import { mochiCat, person } from './festival'
 import { cherry, hydrangea, pine } from './flora'
-import { bareWalls, storeysOf, hut, victorian } from './houses'
+import { bareWalls, hut, pane, storeysOf, victorian } from './houses'
 import { NEON } from './letters'
 import { BRASS, CREAM, DUSK, GOLD, INK, PAPER, RED } from './palette'
 import { shore } from './coast'
@@ -61,6 +63,37 @@ function* row(
   }
 }
 
+/** Where the cable cars run: up on the right, and down beside the middle. */
+const TRACKS = [6.4, -1.6]
+
+/** Setts, two rails and a slot in which the cable hums. */
+function* tracks(stage: Stage) {
+  for (let s = 188; s < 408; s += 2) {
+    if (s % 40 === 8) yield 'tracks'
+    const [p, q] = [stage.sample(s), stage.sample(s + 2)]
+    const painted = JAPANTOWN.crests.some((c) => s >= c - 10 && s < c)
+    const [near, far] = stage.plot.at(s)
+    for (const x of TRACKS) {
+      const setts = pick(['#7d6f70', '#857678', '#76696c'], s * 0.7 + x)
+      if (!painted)
+        for (const b of [near, far])
+          strip(b, p, q, [
+            [x - 0.96, 0.024, setts, KIND.brick],
+            [x + 0.96, 0.024, setts],
+          ])
+      for (const d of [-0.62, 0.62])
+        strip(near, p, q, [
+          [x + d - 0.055, 0.036, '#cdd5de', KIND.steel],
+          [x + d + 0.055, 0.036, '#cdd5de'],
+        ])
+      strip(near, p, q, [
+        [x - 0.05, 0.034, '#262a36', KIND.plain],
+        [x + 0.05, 0.034, '#262a36'],
+      ])
+    }
+  }
+}
+
 /** The street that crosses, flat, with rails and a slot for the cable. */
 function crossStreet(stage: Stage, s: number) {
   const at = stage.onRoad(s)
@@ -100,6 +133,83 @@ function crossStreet(stage: Stage, s: number) {
   stage.lamp(stage.onRoad(s, r + 3), '#ffbf74', 15, 1.1, 5)
 }
 
+/** A round bay in the wall that drivers see first, with a pointed roof. */
+function corner(b: Bag, far: boolean, y: number) {
+  const [x, r] = [-3.7, 2.05]
+  const sides = far ? 10 : 28
+  const ring = (rows: [number, number][], color: string) =>
+    lathe(b, color, x, 0, 0, rows, sides)
+  b.kind = far ? KIND.plain : KIND.wood
+  ring(
+    [
+      [0.5, 1.7],
+      [r - 0.2, 2.5],
+      [r, 2.8],
+      [r, y + 2.7],
+    ],
+    '#7fcfc4',
+  )
+  b.kind = KIND.plain
+  for (let k = 0; k < 4; k++) {
+    const at = 4.3 + k * 3.2
+    // A sill and a cornice run round every storey.
+    for (const [dy, out] of [
+      [-1.34, 0.16],
+      [1.3, 0.12],
+    ])
+      ring(
+        [
+          [r - 0.05, at + dy - 0.14],
+          [r + out, at + dy - 0.08],
+          [r + out, at + dy + 0.08],
+          [r - 0.05, at + dy + 0.14],
+        ],
+        PAPER,
+      )
+    for (let i = -2; i <= 2; i++) {
+      const a = -Math.PI / 2 + i * 0.66
+      if (far && i % 2) continue
+      pane(
+        b,
+        far,
+        x + Math.sin(a) * (r - 0.04),
+        at,
+        Math.cos(a) * (r - 0.04),
+        far ? 1.3 : 0.86,
+        1.9,
+        PAPER,
+        k * 7 + i + 3,
+        a,
+      )
+    }
+  }
+  b.kind = KIND.roof
+  ring(
+    [
+      [r + 0.75, y + 2.55],
+      [r + 0.62, y + 2.95],
+      [r * 0.72, y + 4.3],
+      [r * 0.34, y + 6.2],
+      [0.06, y + 8],
+    ],
+    '#a8503c',
+  )
+  b.kind = KIND.gloss
+  if (!far) {
+    ring(
+      [
+        [r + 0.5, y + 2.4],
+        [r + 0.82, y + 2.5],
+        [r + 0.76, y + 2.66],
+      ],
+      PAPER,
+    )
+    b.tube(GOLD, x, y + 7.8, 0, 0.07, x, y + 9.3, 0, 0.03, 8)
+    ball(b, GOLD, x, y + 8.3, 0, 0.26, 0.26, 14, 9)
+  }
+  b.kind = KIND.plain
+}
+
 /** Home: a red door, a roof with a view, and two people who wave. */
 export function home(b: Bag, far: boolean) {
   victorian(b, far, 5, {
@@ -111,6 +221,8 @@ export function home(b: Bag, far: boolean) {
     roof: '#8a5a46',
   })
   const y = 12.6
+  corner(b, far, y)
+  bareWalls(b, 5, 3, (turn) => turn === 3)
   b.kind = KIND.wood
   b.box('#c98d52', 0, y + 0.1, 0, 7.6, 0.2, 10.4)
   b.kind = KIND.plain
@@ -324,6 +436,39 @@ export function* plantHills(stage: Stage) {
     [538, -20, 9],
   ])
     tree(s, lat, h, s % 4 ? 'pine' : 'cherry')
+  // Street trees, each in a square of earth between the parked cars.
+  for (const [s, side] of [
+    [193, 1],
+    [207, 1],
+    [219, 1],
+    [243, 1],
+    [258, 1],
+    [271, 1],
+    [241, -1],
+    [255, -1],
+    [313, 1],
+    [331, 1],
+    [367, 1],
+    [380, 1],
+    [394, 1],
+  ]) {
+    const p = stage.sample(s)
+    const lat = side * (reach(p, side) + (s < 225 ? 3.6 : 2.6))
+    const at = stage.site(s, lat, p.y + 0.16)
+    stage.land.cast(at.x, at.z, 2.4, 3, 0.3)
+    stage.stand(at, (b, far) => {
+      cherry(b, far, 5.2 + hash(s) * 1.2, s * 0.7)
+      b.kind = KIND.dirt
+      b.box('#6a5140', 0, 0.02, 0, 1.5, 0.08, 1.5)
+      if (far) return
+      b.kind = KIND.concrete
+      for (const k of [-1, 1]) {
+        b.box('#a7a29c', k * 0.8, 0.06, 0, 0.14, 0.2, 1.74)
+        b.box('#a7a29c', 0, 0.06, k * 0.8, 1.74, 0.2, 0.14)
+      }
+      b.kind = KIND.plain
+    })
+  }
   yield 'park'
   // Hydrangeas spill down both sides of the lane.
   for (let s = 414; s < 474; s += 2.6) {
@@ -444,6 +589,7 @@ export function* hills(stage: Stage) {
   roofTop(stage)
   for (const s of CROSSINGS) crossStreet(stage, s)
   yield 'cross streets'
+  yield* tracks(stage)
   yield* backdrop(stage, taken)
   // Beside the street, where everybody looks who climbs it, and clear of the tower.
   const ship = { ...stage.onRoad(334, -27), y: stage.sample(330).y + 25 }
@@ -507,22 +653,46 @@ export function* hills(stage: Stage) {
     b.box(RED, 0, 0.75, 0, 0.9, 0.26, 0.26)
   })
   stage.notice(304, 11.6, 'PARKED BY JAKE', 4.4, 1.2, 'warn', 3.4)
-  for (const [s, lat, look] of [
-    [250, 10.9, 'fifties'],
-    [276, -12.4, 'van'],
-    [334, -12.4, 'sedan'],
-  ] as const) {
+  // The rest of the street is parked as well as it can be.
+  const looks = ['fifties', 'van', 'sedan', 'beetle', 'pickup'] as const
+  const paints = [RED, '#5fb8d0', CREAM, '#f2b04a', '#7fbf8a', '#c08ad0', INK]
+  for (const [i, [s, side]] of (
+    [
+      [236, 1],
+      [250, 1],
+      [265, 1],
+      [276, -1],
+      [325, 1],
+      [334, -1],
+      [361, 1],
+      [372, -1],
+      [386, 1],
+      [232, -1],
+    ] as const
+  ).entries()) {
     const p = stage.sample(s)
     const q = stage.sample(s + 4)
-    const at = stage.site(s, lat * 1.12, p.y)
+    const at = stage.site(s, side * (reach(p, side) + 2.7), p.y + 0.18)
     stage.close(
       at,
-      (b) => car(b, false, [RED, '#5fb8d0', CREAM][s % 3], look),
+      (b) => car(b, false, paints[i % 7], looks[i % 5]),
       1.1,
-      lat < 0 ? -Math.PI / 2 : Math.PI / 2,
+      (side * Math.PI) / 2,
       -Math.atan2(q.y - p.y, 4),
     )
   }
+  yield 'cars'
+  // People wait at the crossings, and let the karts go first.
+  for (const [s, side, n] of [
+    [227, 1, 4],
+    [227, -1, 5],
+    [284, 1, 4],
+    [298, -1, 5],
+    [340, -1, 4],
+    [354, 1, 5],
+  ])
+    crowd(stage, s, side * (reach(stage.sample(s), side) + 1.7), n)
+  yield 'people'
   // Names of real streets, and advice.
   stage.notice(232, 11.8, 'POST ST', 4, 1.3, 'street', 3.4)
   stage.notice(280, 11.8, 'CABLE CARS ALWAYS WIN', 5.6, 1.4, 'warn', 3.6)

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { GpQuality } from '../gp'
 import { lease, type Lease } from '../gp/lease'
-import { drawsSlowly } from '../chip'
+import { picturesCheap } from '../chip'
 import { Pace } from '../gp/pace'
 import { stroll } from '../gp/steps'
 import { STAND_Y, STANDS } from './set'
@@ -57,8 +57,7 @@ export class Showroom {
   /** Builds it in slices. Nothing else may be built meanwhile. */
   static async open(canvas: HTMLCanvasElement, holiday: boolean) {
     // It would take all of its time, and phones wait for an answer.
-    if (drawsSlowly() && !asked('quality'))
-      throw Error('No room without a graphics chip')
+    if (!picturesCheap()) throw Error('No room without a graphics chip')
     const gl = new T.WebGLRenderer({
       canvas,
       antialias: false,

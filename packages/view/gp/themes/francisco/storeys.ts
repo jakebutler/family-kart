@@ -140,7 +140,7 @@ export const roomAt = (s: number) =>
   ROOMS.find(([a, b]) => s >= a && s <= b) ?? null
 
 /** Stations of the frames for sliding doors. */
-export const DOORS = [548, 572, 594] as const
+export const DOORS = [486, 548, 572, 594, 661, 723] as const
 /** Stations of the red gates before the cats. */
 export const GATES = [670, 680, 690, 700, 710] as const
 /** Height of the niches in the wall, and how deep they are. */

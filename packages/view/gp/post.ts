@@ -244,6 +244,8 @@ void main() {
       // knows where the sun comes in, and there it must not glow.
       float roof = texture2D(uOpen, (p.xz - uOpenBox.xy) * uOpenBox.zw).g - p.y;
       thick *= 1.0 + (5.0 * known * uCast - 0.8 * (1.0 - known * uCast)) * smoothstep(1.0, 3.5, roof);
+      // Right before the lens it would be a brown veil over everything.
+      thick *= 0.12 + 0.88 * smoothstep(2.0, 16.0, t * stretch);
     }
     open = mix(1.0, open, uCast);
     sum += uSunHue * open * phase * thick * uAir.x * dt * exp(-t * 0.018);
@@ -366,7 +368,7 @@ vec3 take(vec2 at) {
   if (uFirst < 0.5) return c;
   c = decode(c);
   float m = max(c.r, max(c.g, c.b));
-  float over = max(0.0, m - 1.05);
+  float over = max(0.0, m - 1.15);
   // Even out single hot pixels, which would flicker.
   return c * over / (max(m, 0.001) * (1.0 + m * 0.35));
 }
@@ -528,9 +530,13 @@ void main() {
   c += texture2D(uGlow, at).rgb * uBloom;
   // An eye that comes in from the sun sees more after a moment.
   float light = exp2(texture2D(uEye, vec2(0.5)).r);
-  c *= uExposure * clamp(pow(0.24 / max(light, 0.001), 0.5), 0.78, mix(1.75, 1.2, uNight));
+  c *= uExposure * clamp(pow(0.24 / max(light, 0.001), 0.5), 0.64, mix(1.75, 1.2, uNight));
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = max(mix(vec3(grey), c, uSaturation), 0.0);
+  // By night an eye makes out what lies at its feet, also where no lamp stands.
+  // What is bright stays as it is, and the distance keeps its blacks.
+  float feet = uNight > 0.01 ? uNight * (1.0 - smoothstep(9.0, 46.0, deepAt(at))) : 0.0;
+  c *= 1.0 + 1.4 * feet * (1.0 - smoothstep(0.0, 0.2, grey)) * (1.0 - 0.85 * smoothstep(0.03, 0.14, light));
+  c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSaturation), 0.0);
   // Half by the brightest channel, which keeps hues; half by each, which lets
   // fire and lamps burn out to white.
   float top = max(c.r, max(c.g, c.b));
@@ -538,7 +544,8 @@ void main() {
   vec2 q = (vAt - 0.5) * vec2(1.0, 0.92);
   c *= 1.0 - uVignette * smoothstep(0.16, 0.62, dot(q, q) * 1.5);
   c = mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThan(c, vec3(0.0031308))));
-  c = max(c - 0.035 * uNight, 0.0) / (1.0 - 0.035 * uNight);
+  float black = 0.035 * uNight * (1.0 - 0.6 * feet);
+  c = max(c - black, 0.0) / (1.0 - black);
   c = mix(c, c * c * (3.0 - 2.0 * c), uContrast);
   c = c * uGain + uLift * (1.0 - c);
   // Break up bands in the sky.
