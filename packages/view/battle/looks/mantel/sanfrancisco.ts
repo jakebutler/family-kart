@@ -1,6 +1,6 @@
 import type { Block, Room } from '../../../../battle'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
-import { person } from '../../../gp/people'
+import { fiddler } from './folk'
 import {} from '../../../gp/shapes'
 import type { Site } from '../../site'
 import { at } from '../../stock'
@@ -627,7 +627,7 @@ export function lanternOf(
   coarse(b, r9(at[3]), () => paperLantern(b, far, ...at))
 }
 /** Small ones need fewer sides. */
-const r9 = (r: number) => (r > 0.24 ? 0.6 : 0.45)
+const r9 = (r: number) => (r > 0.24 ? 0.45 : 0.32)
 function paperLantern(
   b: Bag,
   far: boolean,
@@ -1252,10 +1252,7 @@ export function dressSanFrancisco(site: Site, i: number) {
       })
     }
   }
-  onRim(site, i, spotFor(site, i, 2.95, 4), (b) => {
-    person(b, 41, { warm: true, x: -0.6, z: -0.1, size: 1, shirt: '#7a3fa0' })
-    person(b, 46, { warm: true, x: 0.5, z: -0.1, size: 0.97, shirt: '#c8302c' })
-  })
+  onRim(site, i, spotFor(site, i, 2.95, 4), fiddler)
   for (let k = 0; k < 6; k++) {
     const a = spotFor(site, i, (k / 6) * PI * 2 + 0.55, 1.4)
     onRim(site, i, a, (b, far) => {

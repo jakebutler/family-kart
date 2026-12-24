@@ -1,7 +1,7 @@
 import type { Block, Room } from '../../../../battle'
 import { PLANTS } from '../../../gp/foliage'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
-import { person } from '../../../gp/people'
+import { surfer } from './folk'
 import {} from '../../../gp/shapes'
 import type { Site } from '../../site'
 import { at } from '../../stock'
@@ -926,17 +926,7 @@ export function dressLongBeach(site: Site, i: number) {
         blk.style ? '#0f6f78' : '#a8285c',
         '#fff3c8',
       )
-  onRim(site, i, spotFor(site, i, 2.7, 4.5), (b) => {
-    person(b, 21, { warm: true, x: -0.9, z: -0.1, size: 1, shirt: '#36c9c6' })
-    person(b, 26, {
-      warm: true,
-      x: 0.1,
-      z: -0.15,
-      size: 0.96,
-      shirt: '#ff7fb6',
-    })
-    person(b, 31, { warm: true, x: 0.9, z: -0.05, size: 0.68 })
-  })
+  onRim(site, i, spotFor(site, i, 2.7, 4.5), surfer)
   for (let k = 0; k < 7; k++) {
     const a = spotFor(site, i, (k / 7) * PI * 2 + 0.2, 1.4)
     onRim(site, i, a, (b, far) => {

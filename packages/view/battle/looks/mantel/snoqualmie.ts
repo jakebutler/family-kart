@@ -1,5 +1,4 @@
 import type { Block, Room } from '../../../../battle'
-import { person } from '../../../gp/people'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import { at } from '../../stock'
@@ -27,6 +26,7 @@ import {
   type V3,
 } from './kit'
 import { COLD } from './frost'
+import { carols, sled } from './folk'
 import { bearing, bender, onRim, spotFor } from './rim'
 import {
   close,
@@ -729,14 +729,8 @@ export function dressSnoqualmie(site: Site, i: number) {
         snowman(b, far, 0, -0.15, 0.95)
       },
     ],
-    [
-      4.1,
-      (b) => {
-        person(b, 3, { warm: true, x: -0.7, z: -0.1, size: 0.95 })
-        person(b, 8, { warm: true, x: 0.2, z: -0.2, size: 1 })
-        person(b, 14, { warm: true, x: 0.95, z: -0.05, size: 0.7 })
-      },
-    ],
+    [4.1, carols],
+    [1.1, sled],
   ]
   for (const [want, draw] of spots)
     onRim(site, i, spotFor(site, i, want, 4), draw)

@@ -1,3 +1,4 @@
+import * as T from 'three'
 import type { Bag } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import type { V3 } from './kit'
@@ -70,6 +71,9 @@ export function bender(site: Site, i: number, a: number) {
   }
 }
 
+const UP = new T.Vector3(0, 1, 0)
+const round = new T.Quaternion()
+
 /** Draws a flat scene into both versions of a globe and bends it round. */
 export function onRim(
   site: Site,
@@ -81,8 +85,14 @@ export function onRim(
   site.bags(i).forEach((b, k) => {
     b.home()
     const from = b.pos.length
+    const had = b.stamps.length
     draw(b, k === 1)
     b.home()
+    // Clones turn as a whole, so that people look at the middle.
+    for (const s of b.stamps.slice(had))
+      s.turn.premultiply(
+        round.setFromAxisAngle(UP, -a - s.at.x / site.def.rooms[i].r),
+      )
     b.rework(from, (v) => v.set(...bend(v.x, v.y, v.z)))
   })
 }

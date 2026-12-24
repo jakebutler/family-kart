@@ -1,7 +1,7 @@
 import type { Block } from '../../../../battle'
+import { pickers } from './folk'
 import { COLD } from './frost'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
-import { person } from '../../../gp/people'
 import { hoop } from '../../../gp/shapes'
 import type { Site } from '../../site'
 import { at } from '../../stock'
@@ -781,12 +781,7 @@ export const LINDSAY: Record<
 
 export function dressLindsay(site: Site, i: number) {
   drawGrove(site, i, spotFor(site, i, PI * 0.06, 30))
-  onRim(site, i, spotFor(site, i, 2.4, 4.5), (b, far) => {
-    person(b, 5, { warm: true, x: -0.8, z: -0.1, size: 1 })
-    person(b, 11, { warm: true, x: 0.5, z: -0.1, size: 0.96 })
-    crate(b, far, [1.5, 0, 0], [0.9, 0.5, 0.7], 0.2, 3)
-    crate(b, far, [1.55, 0.5, 0], [0.9, 0.5, 0.7], -0.1, 8)
-  })
+  onRim(site, i, spotFor(site, i, 2.4, 4.5), pickers)
   for (let k = 0; k < 6; k++) {
     const a = spotFor(site, i, (k / 6) * PI * 2 + 0.9, 1.4)
     onRim(site, i, a, (b, far) => {

@@ -23,6 +23,13 @@ import {
 } from '../../packages/view/battle/looks/mantel/lindsay'
 import { LONGBEACH } from '../../packages/view/battle/looks/mantel/longbeach'
 import { SANFRANCISCO } from '../../packages/view/battle/looks/mantel/sanfrancisco'
+import {
+  carols,
+  fiddler,
+  pickers,
+  sled,
+  surfer,
+} from '../../packages/view/battle/looks/mantel/folk'
 import { lantern, pine } from '../../packages/view/battle/looks/mantel/kit'
 import { drawWreath } from '../../packages/view/battle/looks/mantel/globe'
 import { snowman } from '../../packages/view/battle/looks/mantel/stuff'
@@ -83,6 +90,11 @@ export const PROPS: Record<string, Prop> = {
   snowman: (b, far) => snowman(b, far, 0, 0),
   hut: (b, far) => cabin(b, far, 4, 3.4, 3.4, 2),
   lodge,
+  carols,
+  sled,
+  pickers,
+  surfer,
+  fiddler,
   falls: (b) => drawFalls(globe(b), 0, 0),
   grove: (b) => drawGrove(globe(b), 0, 0),
   farmhouse,
