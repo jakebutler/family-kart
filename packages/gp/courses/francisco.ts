@@ -1,4 +1,6 @@
-import { hazards } from '../mobs'
+import { crates } from '../crates'
+import { hazards, type GpHazardPlan } from '../mobs'
+import type { GpLine, GpRail } from '../rides/types'
 import {
   GP_ZONE,
   type GpBlock,
@@ -11,251 +13,270 @@ import {
   type Attr,
   buildPlan,
   coinRows,
+  heightAt,
   type Keys,
   type Leg,
   pad,
   PLAIN,
-  ring,
 } from './kit'
 
-const LAP = 1340
+const LAP = 1392
 
-// Up the hills, round and round the pagoda, and home over the bay.
+// Out of the plaza, over the hills, round and round the pagoda, across the bay
+// on the cables of the bridge, and home through the fog.
 const LEGS: readonly Leg[] = [
-  { len: 74, flex: true }, // Peace Plaza
-  { r: 34, deg: 27 },
-  { len: 88 }, // Buchanan Mall
-  { r: 36, deg: -70 },
-  { len: 110 }, // two crests
-  { r: 32, deg: -123 }, // Dead Man's Curve
-  { len: 114 }, // the third crest and the Crooked Lane
-  // Wide enough to take flat out on every level, a little narrower each turn.
-  { r: 34, deg: -180 },
-  { r: 33.4, deg: -180 },
-  { r: 32.8, deg: -180 },
-  { r: 32.4, deg: -175 },
-  { len: 22 }, // off the roof
-  { len: 96 },
-  { r: 98, deg: -27 },
-  { r: 84, deg: -78 }, // Tea Garden Pond
-  { len: 10 },
-  { r: 46, deg: -8 },
-  { len: 37, flex: true }, // Night Market
-  { r: 25, deg: -86 },
-  { len: 34 },
+  { len: 62 }, // Peace Plaza
+  { r: 74, deg: 16 },
+  { len: 60, flex: true }, // Buchanan Mall
+  { r: 74, deg: -22 },
+  { len: 18 },
+  { r: 25, deg: 80 }, // a street corner, sharp enough for the brakes
+  { len: 250 }, // The Hills and the Crooked Lane
+  { r: 34.5, deg: 106 }, // the pagoda: every floor a little narrower
+  { len: 6 },
+  { r: 34, deg: 180 },
+  { len: 6 },
+  { r: 33.5, deg: 206 },
+  { len: 28 }, // the roof
+  { len: 316 }, // through the air and along the cables of the bridge
+  { len: 16 },
+  { r: 50, deg: 78 }, // Fog Bridge
+  { len: 72, flex: true },
+  { r: 44, deg: 76 }, // Night Market
+  { len: 56 },
 ]
 
 /** Stations that the scenery needs too. */
 export const JAPANTOWN = {
   lap: LAP,
-  roofs: [98, 182],
-  /** Metres from the alley up to the shop roofs. */
+  /** The road over the shops of the mall, and how high it is. */
+  roofs: [84, 166],
   eaves: 4,
-  crests: [246, 303, 406],
-  lane: [452, 506],
+  crests: [264, 320, 378],
+  /** The cable that runs over the hills. */
+  wire: [268, 418],
+  lane: [420, 470],
   /** First and last station of the climb round the tower. */
-  spiral: [518, 930],
-  hall: [654, 716],
-  lip: 952,
-  bridge: 1062,
-  water: [996, 1218],
-  bowl: [1246, 1259],
+  spiral: [476, 777],
+  /** The end of the roof, the two towers, and where the cables end. */
+  lip: 805,
+  towers: [835, 1048],
+  cables: 1121,
+  /** Metres of flight from the roof to the cables. */
+  leap: 38,
+  /** Heights of the bridge above the water. */
+  deck: 22,
+  saddle: 54,
+  sag: 27,
+  belt: [1306, 1358],
 } as const
 
 const [CREST1, CREST2, CREST3] = JAPANTOWN.crests
 const [FOOT, CROWN] = JAPANTOWN.spiral
-const [HALL0, HALL1] = JAPANTOWN.hall
-const { lip: LIP, eaves: EAVES } = JAPANTOWN
-const [WATER0, WATER1] = JAPANTOWN.water
-/** Where the flight has to end. */
-const DOWN = 1130
+const [LANE0, LANE1] = JAPANTOWN.lane
+const [ROOF0, ROOF1] = JAPANTOWN.roofs
+const [WIRE0, WIRE1] = JAPANTOWN.wire
+const [TOWER1, TOWER2] = JAPANTOWN.towers
+const [BELT0, BELT1] = JAPANTOWN.belt
+const { lip: LIP, eaves: EAVES, cables: DOWN, leap: LEAP } = JAPANTOWN
+const { deck: DECK, saddle: SADDLE, sag: SAG } = JAPANTOWN
 
 const SECTIONS: GpSection[] = [
-  { key: 'plaza', name: 'Peace Plaza', s0: 0, s1: 92 },
-  { key: 'mall', name: 'Buchanan Mall', s0: 92, s1: 200 },
-  { key: 'hills', name: 'The Hills', s0: 200, s1: 410 },
-  { key: 'lane', name: 'Crooked Lane', s0: 410, s1: FOOT },
-  { key: 'pagoda', name: 'Pagoda Climb', s0: FOOT, s1: 926 },
-  { key: 'leap', name: 'Roof Leap', s0: 926, s1: 1100 },
-  { key: 'pond', name: 'Tea Garden Pond', s0: 1100, s1: 1220 },
-  { key: 'market', name: 'Night Market', s0: 1220, s1: LAP },
+  { key: 'plaza', name: 'Peace Plaza', s0: 0, s1: 72 },
+  { key: 'mall', name: 'Buchanan Mall', s0: 72, s1: 190 },
+  { key: 'hills', name: 'The Hills', s0: 190, s1: 412 },
+  { key: 'lane', name: 'Crooked Lane', s0: 412, s1: FOOT },
+  { key: 'pagoda', name: 'Pagoda Climb', s0: FOOT, s1: 780 },
+  { key: 'leap', name: 'Roof Leap', s0: 780, s1: LIP + LEAP },
+  { key: 'cables', name: 'The Golden Grind', s0: LIP + LEAP, s1: DOWN },
+  { key: 'fog', name: 'Fog Bridge', s0: DOWN, s1: 1282 },
+  { key: 'market', name: 'Night Market', s0: 1282, s1: LAP },
 ]
 
+/** Height of the main cables of the bridge above the water. */
+export function cableHeight(s: number) {
+  if (s > TOWER2) {
+    const u = (s - TOWER2) / (DOWN - TOWER2)
+    // From the second tower down to the deck, with a little slack.
+    return SADDLE + (DECK + 2 - SADDLE) * u - 5 * u * (1 - u)
+  }
+  const u = (2 * (s - (TOWER1 + TOWER2) / 2)) / (TOWER2 - TOWER1)
+  return SAG + (SADDLE - SAG) * u * u
+}
+
+/** Metres that the measured road of the bridge lies below its cables. */
+const UNDER = 3
+
+const spanY: Keys = Array.from({ length: 25 }, (_, i) => {
+  const s = TOWER1 + ((DOWN - 8 - TOWER1) * i) / 24
+  return [s, Math.max(DECK, cableHeight(s) - UNDER)] as [number, number]
+})
+
 const ROAD_Y: Keys = [
-  [0, 3],
-  [76, 3],
-  [104, 3.4],
-  [186, 4],
-  [216, 5],
-  [CREST1, 12.4],
-  [CREST1 + 4, 11.6],
-  [260, 10],
-  [274, 10],
-  [CREST2, 18.2],
-  [CREST2 + 4, 17.4],
-  [317, 15.8],
-  [336, 15.8],
-  [376, 20],
-  [CREST3, 27.6],
-  [CREST3 + 4, 26.8],
-  [448, 17],
-  [494, 7],
-  [FOOT, 6],
-  [CROWN, 34],
-  [LIP, 38],
-  [LIP + 2, 37.6],
-  [WATER0 - 2, -6],
-  [1018, -8],
-  [1092, -8],
-  [1112, -9.5],
-  [1160, -9.5],
-  [1186, -8.6],
-  [WATER1, 0.6],
-  [1244, 3.6],
-  [1274, 3],
-  [LAP, 3],
+  [0, 4],
+  [70, 4],
+  [100, 4.4],
+  [172, 5],
+  [220, 6.2],
+  [242, 7.4],
+  [CREST1, 14.2],
+  [CREST1 + 4, 13.4],
+  [CREST1 + 20, 10.2],
+  [CREST1 + 32, 10.4],
+  [CREST2, 18.4],
+  [CREST2 + 4, 17.6],
+  [CREST2 + 22, 14.4],
+  [CREST2 + 34, 15],
+  [CREST3, 24],
+  [CREST3 + 4, 23.2],
+  [CREST3 + 26, 18.4],
+  [LANE0, 17],
+  [LANE1 - 6, 11],
+  [FOOT, 10.6],
+  [CROWN, 54],
+  [LIP - 8, 56],
+  [LIP, 57.4],
+  [LIP + 3, 57],
+  ...spanY,
+  [DOWN - 6, DECK],
+  [1152, DECK],
+  [1204, 18.6],
+  [1270, 9],
+  [1300, 6],
+  [1346, 4.6],
+  [LAP, 4],
 ]
 
 const ROAD_SOFT: Keys = [
   [0, 8],
-  [208, 8],
-  [230, 4],
+  [222, 8],
+  [246, 4],
   [CREST1 - 2, 1],
   [CREST1 + 2, 1],
-  [260, 5],
-  [288, 4],
+  [CREST1 + 14, 5],
+  [CREST2 - 12, 4],
   [CREST2 - 2, 1],
   [CREST2 + 2, 1],
-  [317, 5],
-  [376, 5],
+  [CREST2 + 14, 5],
+  [CREST3 - 12, 5],
   [CREST3 - 2, 1],
   [CREST3 + 2, 1],
-  [424, 6],
+  [CREST3 + 16, 6],
+  [FOOT, 9],
   [CROWN - 6, 6],
-  [LIP - 3, 1],
-  [LIP + 2, 1],
-  [WATER0, 5],
-  [1192, 6],
-  [WATER1, 3],
-  [1240, 8],
+  [LIP - 8, 2],
+  [LIP - 1, 1],
+  [LIP + 3, 1],
+  [TOWER1, 6],
+  [DOWN - 12, 5],
+  [DOWN, 2],
+  [DOWN + 14, 8],
   [LAP, 8],
 ]
 
 const LEFT_W: Keys = [
-  [0, 10],
-  [84, 10],
-  [98, 9.6],
-  [186, 9.6],
-  [198, 9],
-  [440, 9],
-  [456, 12.5],
-  [496, 12.5],
-  [510, 7],
-  [HALL0 - 12, 7],
-  [HALL0 - 2, 10.5],
-  [HALL1 + 2, 10.5],
-  [HALL1 + 12, 7],
+  [0, 11],
+  [62, 11],
+  [ROOF0 - 2, 9.6],
+  [ROOF1, 9.6],
+  [182, 9],
+  [228, 9.6],
+  [244, 10.6],
+  [LANE0 - 10, 10.6],
+  [LANE0 + 2, 13],
+  [LANE1 - 8, 13],
+  [FOOT, 7],
   [CROWN, 7],
-  [942, 8],
+  [CROWN + 12, 8],
   [LIP, 8],
-  [974, 17],
-  [1110, 17],
-  [1166, 14],
-  [1212, 9],
-  [1230, 9],
-  [1242, 11],
-  [1264, 11],
+  [DOWN, 8.5],
+  [DOWN + 20, 9.5],
   [1274, 9.5],
-  [LAP, 10],
+  [1288, 10],
+  [LAP, 11],
 ]
 
 const RIGHT_W: Keys = [
-  [0, 10],
-  [84, 10],
-  [98, 9],
-  [440, 9],
-  [456, 7.8],
-  [496, 7.8],
-  [510, 7],
+  [0, 11],
+  [62, 11],
+  [ROOF0 - 2, 8],
+  [ROOF1, 8],
+  [182, 9],
+  [228, 9.6],
+  [LANE0 - 10, 9.6],
+  [LANE0 + 2, 8.6],
+  [LANE1 - 8, 8.6],
+  [FOOT, 7],
   [CROWN, 7],
-  [942, 8],
+  [CROWN + 12, 8],
   [LIP, 8],
-  [974, 17],
-  [1110, 17],
-  [1166, 14],
-  [1212, 9],
-  [1230, 9],
-  [1242, 11],
-  [1264, 11],
+  [DOWN, 8.5],
+  [DOWN + 20, 9.5],
   [1274, 9.5],
-  [LAP, 10],
+  [1288, 10],
+  [LAP, 11],
 ]
 
 function attrAt(s: number): Attr {
   const a: Attr = { ...PLAIN }
-  if (s < 92) a.line = s > 70 ? 3 : 0
-  else if (s < 200) a.line = 3
-  else if (s < 410) {
-    a.line = s < 224 ? -3.5 : 0
-    for (const crest of JAPANTOWN.crests)
-      if (s >= crest - 8 && s <= crest) a.zones |= GP_ZONE.ramp
-    if (s >= 338 && s <= 392) {
-      a.line = -4
-      if (s >= 346 && s <= 384) {
-        // Over the lawn on the inside of the curve.
-        a.leftShoulder = 4.5
-        a.zones |= GP_ZONE.shortcut
-      }
-    }
-  } else if (s < FOOT) {
-    a.line = 0
-  } else if (s < LIP) {
-    a.leftShoulder = a.rightShoulder = 0.6
-    a.level = 1
-    a.line = s < CROWN ? -2 : 0
-    if (s >= LIP - 12) a.zones |= GP_ZONE.ramp | GP_ZONE.glide
-  } else if (s < WATER0) {
-    a.zones |= GP_ZONE.glide | GP_ZONE.fall
-    a.wall = 'cliff'
-  } else if (s < WATER1) {
-    a.level = -1
-    a.wall = 'cliff'
-    a.surface = 'water'
-    a.zones |= GP_ZONE.water
-    if (s < DOWN) a.zones |= GP_ZONE.glide
-    if (s >= 1194) a.zones |= GP_ZONE.ramp
-  } else {
-    if (s < 1222) a.zones |= GP_ZONE.ramp
-    a.line = s > 1274 && s < 1306 ? -4 : 0
-    if (s >= 1276 && s <= 1304) {
-      // Behind the stalls.
-      // It narrows little by little, so that its end pushes nobody.
-      a.leftShoulder = Math.min(5, (1306 - s) / 2.4)
+  if (s < 72) a.line = 0
+  else if (s < 190) {
+    a.line = s < 178 ? 2.6 : 2
+    a.leftShoulder = a.rightShoulder = 0.8
+  } else if (s < LANE0) {
+    a.line = s < 226 ? 3.5 : 1
+    if (s > 192 && s < 222) {
+      // Over the lawn on the inside of the bend.
+      a.rightShoulder = 4
       a.zones |= GP_ZONE.shortcut
     }
-  }
+    for (const crest of JAPANTOWN.crests)
+      if (s >= crest - 8 && s <= crest) a.zones |= GP_ZONE.ramp
+  } else if (s < FOOT) a.line = 0
+  else if (s <= LIP) {
+    a.leftShoulder = a.rightShoulder = 0.6
+    a.level = 1
+    a.line = s < CROWN ? 1.6 : 0
+    if (s >= LIP - 8) a.zones |= GP_ZONE.ramp
+  } else if (s < DOWN - 4) {
+    a.zones |= GP_ZONE.fall
+    a.wall = 'fall'
+    a.leftShoulder = a.rightShoulder = 0
+    a.level = 1
+  } else if (s < 1280) {
+    a.level = 1
+    a.leftShoulder = a.rightShoulder = 0.8
+    a.line = s < 1135 ? 0 : s < 1205 ? 2.4 : 2
+  } else a.line = s > 1290 && s < 1338 ? 3 : 0
   return a
 }
 
-const [ROOF0, ROOF1] = JAPANTOWN.roofs
-
+/** The roofs of the mall, and a breakdown truck whose bed is a ramp. */
 const DECKS: GpDeck[] = [
   {
     s0: ROOF0,
     s1: ROOF1,
-    lat0: -10.4,
+    lat0: -10,
     lat1: -3.6,
     rail: true,
     rise: [
       [ROOF0, 0],
-      [ROOF0 + 18, EAVES],
+      [ROOF0 + 17, EAVES],
       [ROOF1, EAVES],
     ],
   },
+  {
+    s0: CREST1 - 18,
+    s1: CREST1,
+    lat0: -10.4,
+    lat1: -4.4,
+    rail: true,
+    rise: [
+      [CREST1 - 18, 0],
+      [CREST1, 1.6],
+    ],
+  },
 ]
-
-const [LANE0, LANE1] = JAPANTOWN.lane
-const [BOWL0, BOWL1] = JAPANTOWN.bowl
 
 /**
  * A flower bed that grows out from one side in steps, so that its nose always
@@ -265,8 +286,8 @@ function bed(s: number, from: number, to: number): GpBlock[] {
   return [0.4, 0.75, 1].map((share, i) => {
     const edge = from + (to - from) * share
     return {
-      s0: s + i * 4,
-      s1: s + 15.5,
+      s0: s + i * 3,
+      s1: s + 13,
       lat0: Math.min(from, edge),
       lat1: Math.max(from, edge),
       look: 'bed',
@@ -276,246 +297,177 @@ function bed(s: number, from: number, to: number): GpBlock[] {
 
 const BLOCKS: GpBlock[] = [
   // Flower beds make the lane crooked. The stairs beside it run straight.
-  { s0: LANE0, s1: LANE1, lat0: 1.8, lat1: 3, look: 'stairwall' },
-  ...bed(LANE0 + 4, -13.9, -6.4),
-  ...bed(LANE0 + 28, 3, -5.4),
-  // The hall inside the pagoda is shorter, the balcony is faster.
-  { s0: HALL0, s1: HALL1, lat0: -4.6, lat1: -3.4, look: 'colonnade' },
-  { s0: BOWL0, s1: BOWL1, lat0: -5.4, lat1: 5.4, look: 'bowl' },
-  { s0: 1168, s1: 1176, lat0: -10, lat1: -6, top: 2, look: 'gate' },
-  { s0: 1168, s1: 1176, lat0: 6, lat1: 10, top: 2, look: 'gate' },
+  { s0: LANE0, s1: LANE1, lat0: 2.6, lat1: 3.6, look: 'stairwall' },
+  ...bed(LANE0 + 2, -14.4, -5.4),
+  ...bed(LANE0 + 20, 3.6, -5.2),
+  ...bed(LANE0 + 38, -14.4, -5.4),
+  // The hangers of the bridge between those who go and those who come.
+  { s0: 1212, s1: 1254, lat0: -0.5, lat1: 0.5, look: 'median' },
 ]
+
+const PLAN = { lap: LAP, y: ROAD_Y, soft: ROAD_SOFT }
+const roadY = (s: number) => heightAt(PLAN, s)
+
+/** A cable whose height is given above the water. */
+function strung(
+  s0: number,
+  s1: number,
+  lat: (s: number) => number,
+  high: (s: number) => number,
+  more: Partial<GpLine> = {},
+): GpLine {
+  const n = Math.max(2, Math.round((s1 - s0) / 6))
+  return {
+    at: Array.from({ length: n + 1 }, (_, i) => {
+      const s = s0 + ((s1 - s0) * i) / n
+      return [s, lat(s), high(s) - roadY(s)] as const
+    }),
+    ...more,
+  }
+}
+
+/** Slack between posts that stand at these stations and heights. */
+function slack(posts: Keys, sag: number) {
+  return (s: number) => {
+    let i = 0
+    while (i < posts.length - 2 && s > posts[i + 1][0]) i++
+    const [a, ya] = posts[i]
+    const [b, yb] = posts[i + 1]
+    const u = (s - a) / (b - a)
+    return ya + (yb - ya) * u - 4 * sag * u * (1 - u)
+  }
+}
+
+/** The cable of the cable cars, over the street from crest to crest. */
+const wireHigh = slack(
+  [
+    [WIRE0, 14.2 + 2.9],
+    [CREST1 + 12, 14.2 + 2.9],
+    [CREST2 + 10, 18.4 + 2.7],
+    [CREST3 + 10, 24 + 3.4],
+    [WIRE1, 17.4 + 3.4],
+  ],
+  1,
+)
+
+const WIRES: GpRail = {
+  kind: 'rail',
+  s0: WIRE0,
+  s1: WIRE1,
+  board: 'air',
+  leap: 6,
+  pace: 1.1,
+  look: 'wires',
+  lines: [
+    strung(WIRE0, WIRE1, () => -8.2, wireHigh),
+    strung(
+      WIRE0,
+      WIRE1,
+      () => -5,
+      (s) => wireHigh(s) + 0.2,
+    ),
+  ],
+  snags: [
+    { s: CREST2 - 14, line: 1, look: 'lamp' },
+    { s: CREST2 + 30, line: 0, look: 'lamp' },
+    { s: CREST3 + 18, line: 1, look: 'lamp' },
+  ],
+}
+
+/** Off the roof, over the first tower and down onto its cables. */
+const flight = slack(
+  [
+    [LIP, 57.8],
+    [LIP + LEAP, cableHeight(LIP + LEAP)],
+  ],
+  -5.6,
+)
+const onto = (more: number) => (s: number) =>
+  s < LIP + LEAP ? flight(s) + (more * (s - LIP)) / LEAP : cableHeight(s) + more
+
+/** Four cables side by side, and one of gold above them on the last lap. */
+export const CABLES = [-5.1, -1.7, 1.7, 5.1] as const
+
+/** Metres after the landing where each cable is broken. */
+const GAPS: [number, number][][] = [
+  [[140, 150]],
+  [[78, 87]],
+  [[222, 230]],
+  [[50, 60]],
+]
+const ON = LIP + LEAP
+
+const GRIND: GpRail = {
+  kind: 'rail',
+  s0: LIP,
+  s1: DOWN,
+  fly: LEAP,
+  leap: 5,
+  look: 'bridge',
+  lines: [
+    ...CABLES.map((lat, i) =>
+      strung(LIP, DOWN, () => lat, onto(i === 0 || i === 3 ? 0.5 : 0), {
+        gaps: GAPS[i].map(([a, b]) => [ON + a, ON + b] as const),
+      }),
+    ),
+    strung(ON + 8, TOWER2 - 14, () => 0, onto(2), { lap0: 3 }),
+  ],
+  snags: [
+    { s: ON + 44, line: 1, look: 'lamp' },
+    { s: ON + 70, line: 2, look: 'painter' },
+    { s: ON + 102, line: 0, look: 'lamp' },
+    { s: ON + 118, line: 3, look: 'lamp' },
+    { s: ON + 152, line: 2, look: 'lamp' },
+    { s: ON + 170, line: 1, look: 'painter' },
+    { s: ON + 190, line: 3, look: 'lamp' },
+    { s: ON + 236, line: 0, look: 'lamp' },
+  ],
+}
 
 function boxes(): GpBoxRow[] {
   return [
-    { id: 0, s: 62, lanes: [-6, -2, 2, 6] },
+    { id: 0, s: 50, lanes: [-6, -2, 2, 6] },
     { id: 1, s: 206, lanes: [-6, -2, 2, 6] },
-    { id: 2, s: 346, lanes: [-6, -2, 2, 6] },
-    { id: 3, s: 542, lanes: [-4.5, -1.5, 1.5, 4.5] },
-    { id: 4, s: 730, lanes: [-4.5, -1.5, 1.5, 4.5] },
-    { id: 5, s: 900, lanes: [-4.5, -1.5, 1.5, 4.5] },
-    { id: 6, s: 1190, lanes: [-6, -2, 2, 6], y: -3.4 },
-    { id: 7, s: 1230, lanes: [-6, -2, 2, 6] },
+    { id: 2, s: 410, lanes: [-5, -1.7, 1.7, 5] },
+    { id: 3, s: 566, lanes: [-4.5, -1.5, 1.5, 4.5] },
+    { id: 4, s: 714, lanes: [-4.5, -1.5, 1.5, 4.5] },
+    { id: 5, s: ON + 128, lanes: [...CABLES] },
+    { id: 6, s: 1150, lanes: [-6, -2, 2, 6] },
+    { id: 7, s: 1292, lanes: [-6, -2, 2, 6] },
   ]
 }
 
 function coinList() {
   const { coins, row } = coinRows()
-  row(5, 18, 6, () => 0)
-  row(4, 76, 6, () => 5)
-  row(4, 114, 12, (i) => (i % 2 ? 1 : 5))
-  row(5, 136, 9, () => -7)
-  row(4, 256, 6, () => 0)
-  row(5, 350, 5, () => -10)
-  row(3, 490, 6, () => -9)
-  row(7, 560, 11, (i) => (i % 2 ? 3 : -3))
-  row(5, 660, 11, () => -7.5)
-  row(8, 756, 14, (i) => (i % 2 ? 3 : -3))
-  row(4, 1220, 5, () => 0)
-  row(4, 1280, 6, () => -11)
+  row(5, 16, 6, () => 0)
+  row(5, 92, 13, (i) => (i % 2 ? 0 : 5))
+  row(5, 108, 11, () => -7)
+  row(4, 196, 6, () => 10)
+  row(4, 286, 6, () => 4)
+  row(4, 343, 6, () => 2)
+  row(4, 436, 9, () => 6)
+  row(6, 502, 9, (i) => (i % 2 ? 3 : -1))
+  row(6, 590, 9, (i) => (i % 2 ? 4 : 0))
+  row(6, 728, 7, (i) => (i % 2 ? 4 : 0))
+  row(5, ON + 18, 5, () => CABLES[0])
+  row(5, ON + 94, 5, () => CABLES[1])
+  row(5, ON + 178, 5, () => CABLES[2])
+  row(4, 1160, 7, () => 5)
+  row(5, 1214, 8, () => -5)
+  row(6, BELT0 + 4, 8, () => -6)
+  row(3, 1362, 7, () => 3)
   return coins
 }
 
 const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'arm' },
-  { s: 332, kind: 'split' },
-  { s: 660, kind: 'split' },
-  { s: 1000, kind: 'split' },
+  { s: 408, kind: 'split' },
+  { s: 740, kind: 'split' },
+  { s: 1140, kind: 'split' },
   { s: 0, kind: 'lap' },
 ]
 
-const HAZARDS = hazards([
-  // Sushi rides out of one kitchen and into the other.
-  ...[0, 3.4, 6.8].map((delay) => ({
-    kind: 'cross' as const,
-    look: 'sushi',
-    s: 128,
-    side: 1,
-    speed: 5.4,
-    len: 3.4,
-    r: 1.2,
-    tall: 1.2,
-    every: 10.2,
-    delay,
-  })),
-  ...[1, 5.5].map((delay) => ({
-    kind: 'cross' as const,
-    look: 'sushi',
-    s: 152,
-    side: -1,
-    speed: 6,
-    len: 3.4,
-    r: 1.2,
-    tall: 1.2,
-    every: 9,
-    delay,
-    lap0: 2,
-  })),
-  { kind: 'drop', look: 'paw', s: 176, lanes: [2, 6], up: 9, every: 6, r: 2 },
-  { kind: 'spring', look: 'awning', s: 132, lat: -7, up: EAVES, power: 11 },
-  { kind: 'spring', look: 'awning', s: 156, lat: -7, up: EAVES, power: 11 },
-  // Cable cars ring their bell and always win.
-  {
-    kind: 'cross',
-    look: 'cablecar',
-    s: 274,
-    side: -1,
-    speed: 7.5,
-    len: 8,
-    r: 1.4,
-    tall: 3.6,
-    every: 13,
-  },
-  {
-    kind: 'cross',
-    look: 'cablecar',
-    s: 334,
-    side: 1,
-    speed: 7.5,
-    len: 8,
-    r: 1.4,
-    tall: 3.6,
-    every: 15,
-    delay: 7,
-  },
-  // The great white rice cake.
-  {
-    kind: 'roll',
-    look: 'mochi',
-    s: 402,
-    s1: 338,
-    speed: 10,
-    r: 2.1,
-    bounce: 3.4,
-    weave: 2,
-    wide: 6,
-    every: 17,
-    lap0: 2,
-  },
-  { kind: 'swoop', look: 'pigeons', s: 34, every: 11, wide: 26 },
-  {
-    kind: 'zone',
-    look: 'stairs',
-    s: LANE0 + 2,
-    s1: LANE1 - 2,
-    lat: 5.4,
-    wide: 4.8,
-    pace: 0.84,
-  },
-  // Flies outside the rail and in over the road. Keep close for a tow.
-  {
-    kind: 'escort',
-    look: 'dragon',
-    fx: 'none',
-    s: 530,
-    s1: 910,
-    speed: 25,
-    len: 22,
-    r: 1.6,
-    draft: 5.5,
-    every: 23,
-    path: [
-      [530, 1],
-      [600, 3],
-      [645, 6],
-      [705, 6],
-      [738, 3],
-      [786, 3],
-      [860, 3],
-      [910, 8],
-    ],
-    // Outside the paper doors and the umbrellas, but under the red gates.
-    sway: [
-      [530, 12],
-      [628, 11.5],
-      [650, 3.4],
-      [720, 4],
-      [738, 5],
-      [786, 5],
-      [808, 12],
-      [910, 13],
-    ],
-  },
-  ...[
-    [764, -3.8],
-    [790, -1],
-    [816, -3.8],
-  ].map(([s, lat]) => ({
-    kind: 'spring' as const,
-    look: 'taiko',
-    s,
-    lat,
-    power: 10,
-    r: 2,
-  })),
-  {
-    kind: 'roll',
-    look: 'daruma',
-    s: 712,
-    s1: 656,
-    lat: -7.5,
-    speed: 7,
-    r: 1.2,
-    weave: 0.8,
-    every: 14,
-    lap0: 2,
-  },
-  { kind: 'swoop', look: 'gulls', s: 1004, y: 37, every: 9, wide: 34 },
-  {
-    kind: 'wind',
-    look: 'gust',
-    s: 1030,
-    s1: 1080,
-    across: 6,
-    side: 0,
-    run: 3,
-    every: 10,
-    tall: 60,
-    lap0: 2,
-  },
-  ...[
-    [1140, 0, -4],
-    [1164, 4, -5.5],
-    [1190, 8, -3],
-  ].map(([s, delay, y]) => ({
-    kind: 'swim' as const,
-    look: 'koi',
-    s,
-    y,
-    delay,
-    len: 8,
-    r: 1.5,
-    tall: 3,
-    wide: 30,
-    run: 5,
-    every: 11,
-  })),
-  // Fish cake that hops out of the ramen.
-  {
-    kind: 'drop',
-    look: 'naruto',
-    s: BOWL0 - 3,
-    s1: BOWL0 - 14,
-    lanes: [-8.2, 8.2],
-    up: 7,
-    r: 1.5,
-    run: 3,
-    every: 6.5,
-  },
-  { kind: 'spring', look: 'taiko', s: 1318, lat: 6, power: 8, r: 2 },
-  {
-    kind: 'patrol',
-    look: 'mikoshi',
-    s: 26,
-    s1: 76,
-    lat: -6,
-    len: 4,
-    r: 1.7,
-    tall: 3.4,
-    every: 16,
-    lap0: 3,
-  },
-])
+const HAZARDS: GpHazardPlan[] = []
 
 export const franciscoCourse = buildPlan({
   key: 'francisco',
@@ -528,83 +480,58 @@ export const franciscoCourse = buildPlan({
   right: RIGHT_W,
   attr: attrAt,
   // The floors of the pagoda only lean a little, or they would look crooked.
-  bank: (s, auto) => (s > FOOT - 8 && s < LIP ? auto * 0.6 : auto),
+  bank: (s, auto) => (s > FOOT - 8 && s < LIP ? auto * 0.5 : auto),
+  noRespawn: (s) => s > LIP - 6 && s < DOWN,
   fittings: {
+    rides: [WIRES, GRIND],
+    crates: crates([]),
     ramps: [
-      { s: CREST1 - 8, length: 8, vy: 9.5 },
-      { s: CREST2 - 8, length: 8, vy: 11 },
-      { s: CREST3 - 8, length: 8, vy: 12.5 },
-      { s: ROOF1 - 8, length: 8, vy: 5, lat0: -10.4, lat1: -3.6 },
+      { s: CREST1 - 8, length: 8, vy: 10.5, lat0: -4.4, lat1: 20 },
+      { s: CREST1 - 8, length: 8, vy: 9, lat0: -20, lat1: -4.4 },
+      { s: CREST2 - 8, length: 8, vy: 12.5 },
+      { s: CREST3 - 8, length: 8, vy: 13 },
+      { s: ROOF1 - 8, length: 8, vy: 5, lat0: -10, lat1: -3.6 },
     ],
-    glide: [{ s: LIP, vy: 4 }],
-    updrafts: [
-      { s: 1052, lateral: 9, radius: 6, lift: 7 },
-      { s: 1098, lateral: 6, radius: 6, lift: 7 },
-    ],
-    rings: [
-      ring(978, 0, 39.5),
-      // The high line goes between the towers, the low one into the fog.
-      ring(1026, 4, 37),
-      ring(1060, 5, 32),
-      ring(1092, 0, 21),
-      ring(1019, -5, 30.5),
-      ring(1052, -7, 22),
-      ring(1084, -5, 13.5),
-      ring(1160, 3, -4),
-    ],
+    glide: [],
+    updrafts: [],
+    rings: [],
     pads: [
-      pad(88, 2.5),
-      pad(120, -7),
-      pad(226, 0),
-      pad(380, -2),
-      pad(478, -4),
-      pad(497, -7),
-      // The climb has the most, so that it never feels like a car park.
-      pad(562, 0),
-      pad(612, 0),
-      pad(668, 2),
-      pad(704, 1),
+      pad(74, 2.5),
+      pad(130, -7),
+      pad(236, 2),
+      pad(346, 4),
+      pad(422, 6),
+      pad(492, 1),
+      pad(556, 1),
+      pad(622, 1),
+      pad(686, 1),
       pad(748, 1),
-      pad(838, -2),
-      pad(884, 0),
-      pad(938, -2.4),
-      pad(938, 2.4),
-      pad(1312, 3),
+      pad(790, -3.4, 2.6),
+      pad(790, 3.4, 2.6),
+      pad(1206, -4),
+      pad(1272, 0),
+      pad(1358, 0),
     ],
-    water: [{ s0: WATER0, s1: WATER1, yMin: -11, yMax: 0 }],
-    falls: [{ s0: LIP, s1: WATER0, drop: 6 }],
+    water: [],
+    falls: [{ s0: LIP, s1: DOWN - 4, drop: 24 }],
     decks: DECKS,
     blocks: BLOCKS,
-    currents: [{ s0: 1150, s1: 1184, lateral: 0, y: -5, radius: 3.4 }],
-    air: [
-      {
-        s0: LIP - 8,
-        s1: DOWN + 16,
-        ceil: [
-          [LIP - 8, 46],
-          [1006, 45],
-          [1050, 36],
-          [1090, 22],
-          [1114, 11],
-          [DOWN, 6],
-          [DOWN + 16, 5],
-        ],
-      },
-    ],
+    currents: [],
+    air: [],
     sections: SECTIONS,
     boxes: boxes(),
     coins: coinList(),
     checkpoints: CHECKPOINTS,
-    hazards: HAZARDS,
+    hazards: hazards(HAZARDS),
   },
   tour: [
     { s: 26, back: 24, side: -14, up: 8 },
-    { s: 150, back: 24, side: -4, up: 9 },
+    { s: 130, back: 24, side: -4, up: 9 },
     { s: 300, back: 40, side: 20, up: 12 },
-    { s: 470, back: 40, side: 13, up: 12 },
-    { s: 700, back: 20, side: 34, up: 14 },
-    { s: 980, back: 62, side: -20, up: 12 },
-    { s: 1140, back: 14, side: 5, up: 4 },
-    { s: 1240, back: 26, side: -8, up: 9 },
+    { s: 452, back: 40, side: 13, up: 12 },
+    { s: 700, back: 20, side: -34, up: 14 },
+    { s: 910, back: 62, side: -26, up: 22 },
+    { s: 1140, back: 34, side: 12, up: 9 },
+    { s: 1320, back: 26, side: -8, up: 9 },
   ],
 })
