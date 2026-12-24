@@ -21,6 +21,8 @@ export type DollOpts = {
    */
   furry?: number
   pelt?: T.Object3D | (() => T.Object3D)
+  /** The same model without its skin, for a course with an X-ray tunnel. */
+  bones?: T.Object3D
   /** How fine the grain of fur and cloth is: more for a giant. */
   weave?: number
 }
@@ -80,6 +82,7 @@ function planOf(
   const all = [...models]
   if (opts.caster) all.push(opts.caster)
   if (pelt) all.push(pelt)
+  if (opts.bones) all.push(opts.bones)
   const nodes = all.map(nodesOf)
   if (nodes.some((list) => list.length !== nodes[0].length))
     throw Error('Models of one doll need the same joints.')
@@ -106,6 +109,8 @@ export class Doll implements Puppet {
   readonly shine = this.look.uShine
   private hide: T.MeshLambertMaterial | null = null
   private caster: T.SkinnedMesh | null = null
+  /** A see-through skin, and the bones in it. */
+  private bare: T.SkinnedMesh[] = []
   private skeleton: T.Skeleton
   private joints: T.Object3D[] = []
   /** Where each joint's triangles end in each model's index. */
@@ -128,11 +133,13 @@ export class Doll implements Puppet {
     made: Baked[] = nodes.map((list, i) => rush(bake(list, binds[i], slot))),
   ) {
     const { caster, studio = false, ghost = false } = opts
+    const scan = opts.bones && 1
     this.look.uPelt.value = PELT
     this.look.uWeave.value = weave
     this.joints = used
-    this.material = coatMaterial(this.look, { studio, ghost })
-    if (furry) this.hide = coatMaterial(this.look, { studio, shell: true })
+    this.material = coatMaterial(this.look, { studio, ghost, scan })
+    if (furry)
+      this.hide = coatMaterial(this.look, { studio, shell: true, scan })
     const back = used.map((o) => binds[0][nodes[0].indexOf(o)].clone().invert())
     this.skeleton = new T.Skeleton(used as unknown as T.Bone[], back)
     this.skeleton.computeBoneTexture()
@@ -147,7 +154,7 @@ export class Doll implements Puppet {
       if (!caster) mesh.layers.enable(CASTS)
       this.meshes.push(mesh)
       const thin =
-        made[pelt ? all.length - 1 : Math.min(i + 1, models.length - 1)]
+        made[pelt ? all.indexOf(pelt) : Math.min(i + 1, models.length - 1)]
       const hair = i < furry ? hairOf(thin.geo, thin.ends) : null
       this.fur.push(hair && this.skin(hair, this.hide!, studio))
     })
@@ -156,6 +163,15 @@ export class Doll implements Puppet {
       this.caster = this.skin(geo, this.material, studio)
       this.caster.layers.set(CASTS)
       this.ends.push(ends)
+    }
+    if (opts.bones) {
+      const thin = made[Math.min(2, models.length - 1)].geo
+      const inside = made[all.indexOf(opts.bones)].geo
+      this.bare = [
+        this.skin(thin, coatMaterial(this.look, { scan: 2 }), studio),
+        this.skin(inside, coatMaterial(this.look, { scan: 3 }), studio),
+      ]
+      this.bare[0].renderOrder = 3
     }
     nodes.forEach((list, i) => {
       if (!i) noteBoxes(list)
@@ -228,6 +244,14 @@ export class Doll implements Puppet {
       ;(m.geometry as T.InstancedBufferGeometry).instanceCount = fur
     })
     if (this.caster) this.caster.visible = casts && level >= 0
+    for (const m of this.bare)
+      m.visible = level >= 0 && this.look.uScan.value > 0
+  }
+
+  /** Stands in or near the rays of an X-ray tunnel. See `scans`. */
+  scan(on: boolean) {
+    this.look.uScan.value = +on
+    if (!on) for (const m of this.bare) m.visible = false
   }
 
   addTo(scene: T.Object3D) {
@@ -238,7 +262,8 @@ export class Doll implements Puppet {
   /** Everything that is drawn. */
   get all() {
     const hair = this.fur.filter((m) => m !== null)
-    return [...this.meshes, ...hair, ...(this.caster ? [this.caster] : [])]
+    const caster = this.caster ? [this.caster] : []
+    return [...this.meshes, ...hair, ...caster, ...this.bare]
   }
 
   dispose() {

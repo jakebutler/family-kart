@@ -24,6 +24,7 @@ import { Decals, DECAL } from './decals'
 import { type Place, STILL, Surroundings } from './env'
 import { buildFx } from './fx'
 import { Acting } from './acting'
+import { scanAt } from './coat'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
 import { gpKartSteps, type KartView, poseKart, showKart } from './karts'
@@ -127,6 +128,8 @@ export class GpWorld {
   /** Cameras served in the last frame, and so far in this one. */
   protected panes = 0
   protected acting = new Acting()
+  /** Where an X-ray tunnel begins and ends, if there is one. */
+  private xray?: readonly [number, number]
   protected served = 0
   protected lamps!: Lamps
   protected grass: Grass | null = null
@@ -288,6 +291,8 @@ export class GpWorld {
     for (const o of [this.scenery, this.festive, this.water, this.sky])
       o?.mesh.layers.enable(STILL)
     for (const o of [this.signs, hemi, sun]) o.layers.enable(STILL)
+    this.xray = theme.xray
+    if (theme.xray) scanAt(track, theme.xray)
     for (const [i, look] of crew.entries()) {
       yield* this.sitting(look, i)
       yield 'kart'
@@ -307,7 +312,13 @@ export class GpWorld {
     const old = this.karts[i]
     if (old?.look === look) return
     old?.rig.dispose()
-    const k = yield* gpKartSteps(look, this.caps.quality, this.holiday)
+    const k = yield* gpKartSteps(
+      look,
+      this.caps.quality,
+      this.holiday,
+      false,
+      !!this.xray,
+    )
     this.karts[i] = k
     k.rig.addTo(this.scene)
   }
@@ -357,6 +368,10 @@ export class GpWorld {
       if (!view) continue
       view.part = this.acting.of(k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface, this.track)
+      if (this.xray) {
+        const [s0, s1] = this.xray
+        view.rig.scan(k.wrapS > s0 - 9 && k.wrapS < s1 + 9)
+      }
       notePipes(k.seat, view)
       this.decals.owner = k.seat
       this.shadow(k)

@@ -309,6 +309,7 @@ export function jaw(
   gape = 0.5,
 ) {
   const g = limb(f.head, ...at, draw)
+  g.userData.jaw = true
   f.moves.push((b) => {
     const { t, joy, woe, boost, air } = b
     const laugh = joy * (0.7 + 0.3 * Math.abs(wave(t * 9)))

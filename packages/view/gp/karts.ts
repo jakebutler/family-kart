@@ -11,6 +11,7 @@ import { KART_SCALE } from '../../gp/stats'
 import type { GpKart, GpSample, GpTrack } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
 import { kartSteps, type KartModel, type Mood } from '../kart'
+import { strip } from '../cast/bones'
 import { eagle as eagleCarry } from '../cast/eagle'
 import { loose, thriftily } from '../cast/clay'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
@@ -125,6 +126,8 @@ export function* gpKartSteps(
   quality: GpQuality,
   holiday = false,
   ghost = false,
+  /** It will drive through an X-ray tunnel. */
+  xray = false,
 ): Steps<KartView> {
   const levels = ghost ? LEVELS[quality].slice(-2, -1) : LEVELS[quality]
   const models: Model[] = []
@@ -134,10 +137,22 @@ export function* gpKartSteps(
   }
   const fine = quality === 'high' && !ghost
   const caster = fine ? yield* model(look, 3, holiday, 'low') : undefined
+  let bones: Model | undefined
+  if (xray) {
+    bones = yield* model(look, 2, holiday, 'high')
+    const { kart, root } = bones
+    withDetail(quality === 'low' ? 3 : 2, () => strip(kart, root, look))
+    yield 'bones'
+  }
   const rig = yield* Doll.steps(
     models[0].root,
     models.map((m) => m.root),
-    { caster: caster?.root, furry: fine ? 2 : 0, ghost },
+    {
+      caster: caster?.root,
+      bones: bones?.root,
+      furry: fine ? 2 : 0,
+      ghost,
+    },
   )
   return {
     ...models[0],
