@@ -362,7 +362,7 @@ export function battleHudCss() {
 .bt-pane .bt-watch small:empty{display:none}
 .bt-pane .bt-watch.armed small{color:#ffe14a}
 .bt-pane .bt-watch kbd{font:inherit;padding:.05em .4em;border:1px solid #ffffff90;border-radius:.3em;margin-left:.35em}
-.bt-pane .bt-feed{position:absolute;left:.55em;bottom:.6em;z-index:2;display:grid;gap:.2em;justify-items:start;font:800 .74em/1 Barlow,sans-serif}
+.bt-pane .bt-feed{position:absolute;left:.55em;bottom:.6em;z-index:2;display:grid;gap:.2em;justify-items:start;font:800 .74em/1 var(--type)}
 .bt-pane .bt-watch:not([hidden])+.bt-feed{bottom:4.6em}
 .bt-pane .bt-feed p{margin:0;display:flex;align-items:center;gap:.4em;padding:.24em .6em;background:#0a1e42d0;border-radius:.5em;animation:bt-line .22s ease-out}
 .bt-pane .bt-feed i{width:1.5em;height:1.5em;display:block}

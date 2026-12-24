@@ -27,6 +27,7 @@ import {
   part,
   type Role,
 } from '../../cast'
+import { Doll } from '../../doll'
 import { jojoLoaf, jojoMouth, jojoReach, jojoSurf, nap, stir } from '../../jojo'
 import { onMag } from '../../mag'
 import { type Bag, KIND } from '../../mesh'
@@ -361,6 +362,7 @@ const springy: Role = {
 
 const runaway: Role = {
   radius: 3.4,
+  lens: 5.6,
   make: clay(() => carriage('#e2413a', true, false)),
   play(o, _p, f) {
     // It rolls backwards, and rattles.
@@ -372,6 +374,7 @@ const runaway: Role = {
 
 const strike: Role = {
   radius: 2.6,
+  lens: 6.2,
   make: clay(bowling),
   play(o, p) {
     part(o, 'ball').rotation.x = -p.turn
@@ -397,6 +400,7 @@ const mopper: Role = {
   radius: 2.4,
   always: true,
   reach: 170,
+  lens: 6.6,
   make: clay(seal),
   play(o, p, f) {
     const hit = f.struck?.(p.id) ?? 0
@@ -414,6 +418,7 @@ const mopper: Role = {
 
 const waltz: Role = {
   radius: 3.4,
+  lens: 6.8,
   make: clay(ghosts),
   play(o, p, f) {
     const pair = part(o, 'pair')
@@ -431,6 +436,7 @@ const waltz: Role = {
 /** It leaps out of the wall of water and lands in it again. */
 const leaper: Role = {
   radius: 5,
+  lens: 7,
   make: clay(dolphin),
   play(o, _p, f, m) {
     // Its nose follows the bow of its leap: `a` keeps its height, `b` the tilt.
@@ -554,6 +560,8 @@ const eye: Role = {
 
 const steelball: Role = {
   radius: 2.6,
+  // It is slower than a kart. Once it is behind one it would hide that.
+  lens: 6.4,
   make: clay(pinball),
   play(o, p, f) {
     score(p, f, 10000)
@@ -594,11 +602,14 @@ function* mover(
   make: (far: boolean) => T.Object3D,
   play: Mover['play'],
   reach?: number,
+  /** Nearer to a lens than this it is left out, or it hides the kart. */
+  lens?: number,
 ): Steps<Mover> {
   const model = make as (far: boolean) => T.Group
   return {
     ...(yield* actorSteps(model, phone, radius, make.name || 'mover')),
     reach,
+    lens,
     play,
   }
 }
@@ -668,33 +679,51 @@ function companion(track: GpTrack, phone: boolean): Steps<Mover>[] {
   let bank = 0
   const here = { x: 0, y: 0, z: 0, on: false }
   surfing.set(track, here)
-  const it = mover(phone, 8, jojoSurf, (o, f) => {
-    let k: GpKart | undefined
-    for (const e of karts.get(track) ?? [])
-      if (e.wrapS > PIPE0 - 40 && e.wrapS < PIPE1 && (!k || e.seat < k.seat))
-        k = e
-    const go = k ? max(home, min(last, k.wrapS + 9.5)) : home
-    // As fast as the kart, and faster while she catches up.
-    const v = go > home && go < last && k ? Math.hypot(k.vx, k.vz) : 0
-    if (Math.abs(go - s) > 90) s = go
-    s += (v + (go - s) * 1.8) * f.dt
-    // On the wall to the right of whoever comes, wherever that is.
-    const want = (k ? around(track, k) : 0) + 9.6 + sin(f.t * 0.55) * 1.6
-    const drift = turned(want - lat) * min(1, f.dt * 2.6)
-    lat = turned(lat + drift)
-    bank += (max(-1, min(1, drift / max(f.dt, 0.001) / 4)) - bank) * 0.06
-    stand(o, onMag(track, s, lat, 0.12 + sin(f.t * 2.3) * 0.08))
-    o.scale.setScalar(2.6)
-    Object.assign(here, onMag(track, s, lat, 3.4), { on: !!k })
-    // The board goes forward. She does not: somebody might be watching.
-    part(o, 'body').parent!.rotation.y = 2.62 + sin(f.t * 0.7) * 0.22
-    o.rotateY(0.12)
-    o.rotateZ(-bank * 0.35 + sin(f.t * 1.7) * 0.05)
-    o.rotateX(sin(f.t * 1.3) * 0.05 + 0.05)
-    // Now and then she looks across at you, and away again.
-    stir(o, f.t, { turn: bank, look: sin(f.t * 0.6) * 0.9 - 0.3, bump: 0.3 })
-  })
-  return [it, ...leaps(track, phone), shoal(track, phone)]
+  let coat: Doll['look'] | undefined
+  const it = mover(
+    phone,
+    8,
+    jojoSurf,
+    (o, f) => {
+      let k: GpKart | undefined
+      for (const e of karts.get(track) ?? [])
+        if (e.wrapS > PIPE0 - 40 && e.wrapS < PIPE1 && (!k || e.seat < k.seat))
+          k = e
+      const go = k ? max(home, min(last, k.wrapS + 9.5)) : home
+      // As fast as the kart, and faster while she catches up.
+      const v = go > home && go < last && k ? Math.hypot(k.vx, k.vz) : 0
+      if (Math.abs(go - s) > 90) s = go
+      s += (v + (go - s) * 1.8) * f.dt
+      // On the wall to the right of whoever comes, wherever that is.
+      // At night she keeps out of the headlights, and her fur is dark with water:
+      // a dry white belly would shine like a lamp.
+      const late = f.lap >= 3
+      if (coat) coat.uWet.value = late ? 1 : 0
+      const beside = (late ? 11.4 : 9.6) + sin(f.t * 0.55) * 1.6
+      const want = (k ? around(track, k) : 0) + beside
+      const drift = turned(want - lat) * min(1, f.dt * 2.6)
+      lat = turned(lat + drift)
+      bank += (max(-1, min(1, drift / max(f.dt, 0.001) / 4)) - bank) * 0.06
+      stand(o, onMag(track, s, lat, 0.12 + sin(f.t * 2.3) * 0.08))
+      o.scale.setScalar(2.6)
+      Object.assign(here, onMag(track, s, lat, 3.4), { on: !!k })
+      // The board goes forward. She does not: somebody might be watching.
+      part(o, 'body').parent!.rotation.y = 2.62 + sin(f.t * 0.7) * 0.22
+      o.rotateY(0.12)
+      o.rotateZ(-bank * 0.35 + sin(f.t * 1.7) * 0.05)
+      o.rotateX(sin(f.t * 1.3) * 0.05 + 0.05)
+      // Now and then she looks across at you, and away again.
+      stir(o, f.t, { turn: bank, look: sin(f.t * 0.6) * 0.9 - 0.3, bump: 0.3 })
+    },
+    undefined,
+    6.4,
+  )
+  const dressed = function* (): Steps<Mover> {
+    const she = yield* it
+    if (she.rig instanceof Doll) coat = she.rig.look
+    return she
+  }
+  return [dressed(), ...leaps(track, phone), shoal(track, phone)]
 }
 
 /** Metres round the hollow of the wave, by the shorter way. */
@@ -782,6 +811,7 @@ function leaps(track: GpTrack, phone: boolean): Steps<Mover>[] {
         }
       },
       170,
+      6.6,
     )
   })
 }

@@ -356,7 +356,7 @@ export function* murals(stage: Stage) {
   crossing(stage, SHOP + 42, true)
   crossing(stage, 34)
   yield 'crossings'
-  pools(stage, 2, 84, 5)
+  pools(stage, 2, 70, 5)
   pools(stage, DRAIN + 62, DRAIN + 164, 60)
   yield 'pools'
   cycles(stage, SHOP + 48, SHOP + 82, 1)
@@ -364,7 +364,7 @@ export function* murals(stage: Stage) {
   cycles(stage, 40, 80, 1)
   cycles(stage, 40, 80, -1)
   yield 'bicycles'
-  wear(stage, 8, 82, 3)
+  wear(stage, 8, 68, 3)
   wear(stage, DRAIN + 8, DRAIN + 162, 40)
   for (const [s, lat, to, long] of [
     [DRAIN + 52, 2, 9.5, 17],

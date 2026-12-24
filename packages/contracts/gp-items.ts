@@ -34,7 +34,7 @@ const TIP: Record<GpItemId, string> = {
   horn: 'wait until they crowd you',
   jay: 'send it after the leader',
   star: 'charge right through them',
-  salmon: 'jump the pack',
+  salmon: 'far behind, it carries you to the others',
   bouncer: 'bank it round a corner',
 }
 

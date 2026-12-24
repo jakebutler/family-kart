@@ -22,11 +22,13 @@ describe.each(Object.entries(COURSES))('the look round %s', (_, course) => {
   const span = fly.home / takes.length
 
   it('stands upright over the road, and looks along it', () => {
-    expect(takes.length).toBeGreaterThan(0)
+    expect(takes.length).toBe(3)
     for (const [n, take] of takes.entries())
       for (const u of [0.05, 0.35, 0.65, 0.95]) {
         fly.aim(cam, (n + u) * span, row as GpKart[])
         cam.updateMatrixWorld()
+        // The countdown uses the same lens, and somebody may skip the rest.
+        expect(cam.up.toArray()).toEqual([0, 1, 0])
         const s = take.s0 + (take.s1 - take.s0) * u
         const lap = track.lapLength
         const p = sampleAt(track, ((s % lap) + lap) % lap, {} as GpSample)

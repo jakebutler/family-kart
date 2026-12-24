@@ -17,7 +17,7 @@
   background: rgba(32, 12, 34, 0.66);
 }
 /* What hangs in the room steps aside while a family chooses. */
-body:has(#info[open] .setup) #lobby > * {
+body:has(#info[open] .setup) :is(#lobby > *, nav) {
   opacity: 0;
   transition: opacity 0.25s;
 }

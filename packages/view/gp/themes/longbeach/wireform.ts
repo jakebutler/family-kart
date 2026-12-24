@@ -227,6 +227,6 @@ export function* overhead(stage: Stage) {
   bank(stage, 'TILT', 184, -1)
   yield 'targets'
   gate(stage, 32.6, -13.4, -7.5, 'JACKPOT', '#ff4fa0')
-  gate(stage, 36.6, 7.8, 13.4, 'ORBIT', '#7be04a')
+  gate(stage, 41.6, 7.8, 13.4, 'ORBIT', '#7be04a')
   yield 'gates'
 }

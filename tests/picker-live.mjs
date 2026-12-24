@@ -28,6 +28,7 @@ try {
   tv.setDefaultTimeout(90000)
   await tv.goto(base + '/host/?fly=0')
   await tv.locator('#garage:enabled').waitFor()
+  await tv.locator('#code', { hasText: /^\s*[A-Z]{4}\s*$/ }).waitFor()
   const code = (await tv.locator('#code').textContent()).trim()
 
   /** A phone that nobody has played on. */
@@ -53,16 +54,18 @@ try {
 
   // The TV builds a course and hears nothing for a long while.
   const patient = await phone(undefined, 'waits')
-  const nap = tv.evaluate(() => {
-    const until = performance.now() + 20000
+  // A phone gives up after a minute.
+  const long = Math.min(40, 20 * Number(process.env.E2E_PATIENCE ?? 1))
+  const nap = tv.evaluate((seconds) => {
+    const until = performance.now() + seconds * 1000
     while (performance.now() < until);
-  })
+  }, long)
   await patient.fill('#room', code)
   await patient.press('#room', 'Enter')
   await patient.locator('#join', { hasText: 'Waiting for the TV' }).waitFor()
   await nap
   await complete(patient)
-  console.log('The picker opened after the TV had been busy for 20 s')
+  console.log(`The picker opened after the TV had been busy for ${long} s`)
   await patient.close()
 
   // No 3D at all.

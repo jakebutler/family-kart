@@ -2,6 +2,7 @@
 // from the title to the end of a cup. Run npm run build first.
 //
 //   node tools/show-shoot.mjs --out DIR lobby join setup garage race cup battle
+//     flights trial
 //
 //   --size 1920x1080   --quality low|medium|high   --query 'holiday=0&…'
 //   --phones 4         --scale 1 (canvas pixels for each CSS pixel)
@@ -31,7 +32,17 @@ const place = option('course', 'falls')
 const flat = option('flat', '') === '1'
 const walks = args.length
   ? args
-  : ['lobby', 'join', 'setup', 'garage', 'race', 'cup', 'battle']
+  : [
+      'lobby',
+      'join',
+      'setup',
+      'garage',
+      'race',
+      'cup',
+      'battle',
+      'flights',
+      'trial',
+    ]
 mkdirSync(out, { recursive: true })
 if (!flat) await takeTurn()
 if (!existsSync(`${dist}/server.mjs`)) throw Error('Run npm run build first')
@@ -103,14 +114,21 @@ async function pad(code, w = 844, h = 390, look) {
 }
 
 /** The look round before a race, held still for a picture of every stretch. */
-async function flight(page, name) {
+async function flight(
+  page,
+  name,
+  at = [0.5, 1.4, 2.4, 3.3, 4.3, 5.2, 6.2, 7.6],
+  skip = false,
+) {
   await page.locator('#flyover.on').waitFor()
   // Three stretches of 1.9 seconds, and then the drivers on the grid.
-  for (const [n, t] of [0.5, 1.4, 2.4, 3.3, 4.3, 5.2, 6.2, 7.6].entries()) {
+  for (const [n, t] of at.entries()) {
     await page.evaluate((t) => window.familyKart.hold(t), t)
     await drawn(page)
     await shot(page, `${name}-flight-${n}`)
   }
+  // In the middle of a trick, as a child would.
+  if (skip) return page.keyboard.press('ArrowUp')
   await page.evaluate(() => window.familyKart.hold(null))
 }
 /** A few pictures later, however slow this computer is. */
@@ -122,7 +140,7 @@ const drawn = (page) =>
 /** Whether the table fits on the screen. */
 async function fits(page, name) {
   const over = await page.evaluate(() => {
-    const p = document.querySelector('#shade .panel')
+    const p = document.querySelector('dialog[open], #shade .panel')
     return p ? p.scrollHeight - p.clientHeight : 0
   })
   said(name, over > 1 ? `PANEL IS ${over}px TOO TALL` : 'panel fits')
@@ -141,6 +159,20 @@ async function party(page) {
   )
   if (seen !== 'visible') said('THE ROOM IS HIDDEN')
   await wait(9000)
+}
+
+/** Until the first driver is through, or out, while the others go on. */
+async function through(page) {
+  for (let i = 0; i < 60; i++) {
+    const done = await page.evaluate(() => {
+      const r = window.familyKart.race()
+      const out = r.battle?.drivers[r.karts[0].seat]?.out
+      return r.karts[0].finish !== null || (out !== undefined && out >= 0)
+    })
+    if (done) return
+    await finish(page, 4)
+  }
+  said('NOBODY GOT THROUGH')
 }
 
 /** The best moment once more, in slow motion. */
@@ -177,20 +209,24 @@ const walk = {
         code,
         i === 2 ? 390 : 844,
         i === 2 ? 844 : 390,
-        i ? looks[i] : undefined,
+        i % 2 ? looks[i] : undefined,
       )
       pads.push(p)
       await wait(3500)
       await shot(p, `join-phone-${i}`)
-      if (!i) await p.locator('.picker-done').tap()
+      if (i % 2 === 0) await p.locator('.picker-done').tap()
       await wait(700)
+      if (i === 2) await shot(p, 'join-phone-tall-waiting')
       if (i === 1) await shot(page, 'join-2')
     }
     await shot(page, 'join-4')
     await shot(pads[0], 'join-phone-ready')
     for (const p of pads) {
+      // While the picker is open, a tap on Ready would choose a driver.
       const picker = p.locator('.picker-done')
-      if (await picker.isVisible()) await picker.tap()
+      if (await picker.isVisible())
+        await picker.tap({ timeout: 9000 }).catch(() => {})
+      await picker.waitFor({ state: 'hidden' })
       if ((await p.locator('#ready').getAttribute('aria-pressed')) !== 'true')
         await p.locator('#ready').tap({ force: true })
     }
@@ -215,6 +251,7 @@ const walk = {
     await shot(page, 'four-results')
     await fits(page, 'four-results')
     await shot(pads[0], 'four-phone-results')
+    await shot(pads[2], 'four-phone-results-tall')
     for (const p of pads) await p.close()
     await page.close()
   },
@@ -234,6 +271,7 @@ const walk = {
     await page.click('#garage')
     await wait(6000)
     await shot(page, 'garage')
+    await fits(page, 'garage')
     await page.close()
   },
   async race() {
@@ -255,6 +293,17 @@ const walk = {
     await finish(page, 45)
     await wait(1200)
     await shot(page, 'race-57')
+    await page.click('#pause')
+    await wait(900)
+    await shot(page, 'race-pause')
+    await fits(page, 'race-pause')
+    await page.locator('#options .btn').first().click()
+    await phase(page, 'race')
+    await through(page)
+    await wait(600)
+    await shot(page, 'race-finish')
+    await wait(3000)
+    await shot(page, 'race-following')
     await finish(page)
     await recap(page, 'race')
     await party(page)
@@ -289,6 +338,9 @@ const walk = {
     await page.locator('#tour .tour-actions .primary').waitFor()
     await wait(1500)
     await shot(page, 'cup-podium-2')
+    // Slow computers play the ceremony slowly. Last comes everybody at once.
+    await wait(25000)
+    await shot(page, 'cup-podium-3')
     await page.close()
   },
   async battle() {
@@ -298,9 +350,71 @@ const walk = {
     await finish(page, 10)
     await wait(1200)
     await shot(page, 'battle-10')
-    await finish(page)
-    await wait(2500)
+    // The computer drives, and one after the other loses the last balloon.
+    await page.evaluate(() => {
+      familyKart.drive(true)
+      window.hit = async (seat, by) => {
+        const { gp, battle } = familyKart.race()
+        const kart = (s) => gp.karts.find((k) => k.seat === s)
+        const [a, b] = [kart(by), kart(seat)]
+        for (let i = 0; i < 400 && battle.drivers[seat].balloons; i++) {
+          if (gp.flow !== 'race') return
+          const w = (i % 8) * 0.8
+          Object.assign(a, {
+            x: b.x + Math.cos(w) * 1.5,
+            y: b.y,
+            z: b.z + Math.sin(w) * 1.5,
+            starTicks: 40,
+          })
+          battle.drivers[by].room = battle.drivers[seat].room
+          battle.drivers[seat].balloons = 1
+          b.invulnTicks = b.bubbleTicks = b.starTicks = 0
+          await new Promise(requestAnimationFrame)
+        }
+      }
+    })
+    await page.evaluate(() => hit(0, 1))
+    await wait(500)
+    await shot(page, 'battle-out')
+    await wait(5000)
+    await shot(page, 'battle-following')
+    await page.evaluate(() => hit(2, 1))
+    await page.evaluate(() => hit(3, 1))
+    await page.waitForFunction(() => familyKart.race().gp.flow === 'finish')
+    await wait(600)
+    await shot(page, 'battle-winner')
+    await phase(page, 'results')
+    await recap(page, 'battle')
+    await party(page)
     await shot(page, 'battle-results')
+    await fits(page, 'battle-results')
+    await page.close()
+  },
+  /** The look round every other course, and the 3 right after it. */
+  async flights() {
+    const others = ['lindsay', 'francisco', 'longbeach', 'segundo', 'rosemary']
+    for (const key of others) {
+      const page = await tv('mode=solo&course=' + key)
+      await page.click('#start')
+      await flight(page, key, [0.95, 2.85, 4.75], true)
+      await phase(page, 'countdown')
+      await wait(900)
+      await shot(page, key + '-countdown')
+      await page.close()
+    }
+  },
+  async trial() {
+    const page = await tv('mode=trial&fly=0&course=' + place)
+    await page.click('#start')
+    await phase(page, 'race')
+    await finish(page, 20)
+    await wait(1200)
+    await shot(page, 'trial-20')
+    await finish(page)
+    await phase(page, 'results')
+    await wait(5000)
+    await shot(page, 'trial-results')
+    await fits(page, 'trial-results')
     await page.close()
   },
 }

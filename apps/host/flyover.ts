@@ -5,8 +5,11 @@ import './flyover.css'
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** One picture of the flight: which one it is, and what one does there. */
-export type Glimpse = { cut: number; word: string } | null
+/**
+ * One picture of the flight: which one it is, what one does there, and whether
+ * it shows the drivers on the grid.
+ */
+export type Glimpse = { cut: number; word: string; grid: boolean } | null
 
 export class Flight {
   /** Seconds since it took off. */
@@ -57,6 +60,8 @@ export class Flight {
     }
     if (!this.going || shot.cut === this.cut) return
     this.cut = shot.cut
+    // Nothing may cover the faces of those who stand on the grid.
+    this.root.classList.toggle('grid', shot.grid)
     const word = this.root.querySelector<HTMLElement>('.word')!
     word.textContent = shot.word
     word.hidden = !shot.word

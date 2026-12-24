@@ -155,6 +155,26 @@ export function* castSteps(
 }
 
 /** Runs a course's cast: poses it once a frame, then shows it to each camera. */
+const ahead = new T.Vector3()
+const off = new T.Vector3()
+
+/**
+ * Whether something big stands between the lens and the kart it follows, some
+ * seven metres ahead. It would fill the picture, so this view goes without it.
+ * What is very big, such as a dragon along the road, is never left out.
+ */
+export function inTheWay(
+  a: { at: T.Vector3; radius: number },
+  lens: T.Vector3,
+  facing: T.Vector3,
+) {
+  if (a.radius > 4.5) return false
+  const depth = off.subVectors(a.at, lens).dot(facing)
+  if (depth < -a.radius || depth > 6) return false
+  const aside = Math.sqrt(Math.max(0, off.lengthSq() - depth * depth))
+  return a.radius > 0.35 * depth && aside < a.radius * 0.8
+}
+
 export function stageCast(track: GpTrack, cast: Cast) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
@@ -189,6 +209,7 @@ export function stageCast(track: GpTrack, cast: Cast) {
       /** Heights between which things are seen. */
       [low, high]: readonly number[] = [-Infinity, Infinity],
     ) {
+      cam.getWorldDirection(ahead)
       for (const a of cast.actors) {
         const d = a.at.distanceTo(cam.position) - a.radius
         ball.center.copy(a.at)
@@ -199,7 +220,9 @@ export function stageCast(track: GpTrack, cast: Cast) {
           a.at.y > low &&
           a.at.y < high &&
           d < far &&
-          d + a.radius > (a.lens ?? 0) &&
+          (a.lens === undefined
+            ? !inTheWay(a, cam.position, ahead)
+            : d + a.radius > a.lens) &&
           frustum.intersectsSphere(ball)
         const full = a.fine ? d + a.radius < a.fine * share : d < detail
         const level = !show ? -1 : full || a.rig.meshes.length < 2 ? 0 : 1

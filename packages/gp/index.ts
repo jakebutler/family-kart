@@ -54,6 +54,7 @@ export type {
   GpSection,
 } from './types'
 export { GP_ZONE } from './types'
+export { FAIR } from './together'
 export { gpSample, hashTune, hashGp, hashStr, GpChannel } from './hash'
 export {
   defaultTune,

@@ -1,5 +1,5 @@
 #garage-viewer {
-  --g: min(0.082vw, 0.148vh);
+  --g: min(0.082vw, 0.137vh);
   width: calc(1150 * var(--g));
   max-width: 98vw;
   padding: 0;
