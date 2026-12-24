@@ -14,4 +14,6 @@ import { segundo } from './themes/segundo'
  */
 keepThemes({ falls, francisco, lindsay, longbeach, rosemary, segundo })
 // Where new ways to move are tried out: see courses/labs.ts.
-keepThemes({ lab1: plain('lab1'), lab2: lab('lab2') })
+const lab1 = plain('lab1')
+lab1.spans = [{ s0: 1542, s1: 1752, body: 'none', open: true, aloft: true }]
+keepThemes({ lab1, lab2: lab('lab2') })

@@ -6,6 +6,7 @@
 // and shells on the stretch are on that copy: there `y` is up and everything
 // works as on any road. After the step they are rolled up again, so the rest of
 // the game only ever sees where they are in the world.
+import { hazardPoseLap } from '../hazards'
 import { DT, fwdX, fwdZ, pushEvent, wrapPi } from '../physics'
 import {
   at,
@@ -17,6 +18,8 @@ import {
   type GpFrame,
 } from '../track'
 import type {
+  GpClass,
+  GpHazardPose,
   GpHit,
   GpKart,
   GpProjectile,
@@ -725,6 +728,31 @@ export function raisePose<
     z: o.z,
     yaw: turn.yaw,
     pitch: turn.pitch,
-    roll: turn.roll!,
+    roll: turn.roll,
   }
+}
+
+/**
+ * Every hazard where it stands in the world, for the views. On a mag road that
+ * needs the flat copy: a boulder falls toward the road there, not toward the
+ * ground.
+ */
+export function worldPoses(
+  track: GpTrack,
+  ...rest: [tick: number, on: boolean, lap: number, klass?: GpClass]
+): GpHazardPose[] {
+  const poses = hazardPoseLap(track, ...rest)
+  const charts = chartsOf(track)
+  if (!charts) return poses
+  let out = poses
+  charts.rides.forEach((r, k) => {
+    const mine = (p: { s: number }) => p.s >= r.s0 && p.s < r.s1
+    if (!track.hazards.some(mine)) return
+    const flat = hazardPoseLap(charts.list[k + 1], ...rest)
+    if (out === poses) out = poses.slice()
+    track.hazards.forEach((h, i) => {
+      if (mine(h)) out[i] = raisePose(track, k + 1, flat[i])
+    })
+  })
+  return out
 }

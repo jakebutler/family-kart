@@ -1039,10 +1039,9 @@ export function frameOf(
 }
 
 /** The angles, applied in the order YXZ, that turn a thing to face this way. */
-export function eulerOf(
-  f: GpFrame,
-  out: { yaw: number; pitch: number; roll?: number },
-) {
+export function eulerOf<
+  O extends { yaw: number; pitch: number; roll?: number },
+>(f: GpFrame, out: O): O {
   const up = Math.max(-1, Math.min(1, f.fy))
   out.pitch = Math.asin(up)
   if (Math.abs(up) < 0.99999) {
