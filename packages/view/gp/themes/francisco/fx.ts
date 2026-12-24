@@ -1,3 +1,4 @@
+import type { Object3D } from 'three'
 import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import type { GpHazardPose, GpKart, GpTrack } from '../../../../gp/types'
 import { DECAL } from '../../decals'
@@ -13,11 +14,13 @@ import {
   STREAMER,
   WIND,
 } from '../../motes'
-import { MOTE, type MoteSpec } from '../../particles'
+import { buildBank, MOTE, type MoteSpec } from '../../particles'
 import { SHELL } from '../../shells'
+import type { Stage } from '../../stage'
 import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { BEACON, SEEN } from './bay'
 import { BEAT } from './cast'
+import { banks, sea, tufts } from './fog'
 import { TAIKO } from './plaza'
 import { LAMPS } from './tramway'
 
@@ -105,6 +108,25 @@ export function fx({
   const rockets: Rocket[] = []
   const tower = middle(track)
   const drums = TAIKO.map(([s, lat]) => spot(s, lat))
+  // Rags of cloud on the sea of fog, for whoever has the power to draw them.
+  const fogs: Object3D[] = []
+  if (!caps.phone) {
+    const stage = { track, sample } as unknown as Stage
+    const rich = caps.particles > 500 ? 1 : 0.45
+    const many = (n: number) => Math.round(n * rich)
+    fogs.push(
+      buildBank(
+        [
+          ...tufts(sea(stage, 0, 2), many(90), 9),
+          ...tufts(sea(stage, 1, 2), many(90), 9),
+          ...tufts(banks(stage, -1, 2), many(34), 4.4),
+          ...tufts(banks(stage, 1, 2), many(34), 4.4),
+        ],
+        '#ffffff',
+        0.8,
+      ),
+    )
+  }
   let lastBeat = -1
   let tone = 0
 
@@ -328,6 +350,8 @@ export function fx({
     },
 
     ambient(karts, f) {
+      const air = motes.mesh.parent
+      if (air) for (const o of fogs.splice(0)) air.add(o)
       SEEN.length = 0
       for (const k of karts) SEEN.push(k.wrapS)
       // The lighthouse sweeps the bay with two arms of light.

@@ -204,7 +204,7 @@ export const cotton = (sheets: (coarse: number) => Sheet[]) =>
     const root = joint(null, 0, 0, 0)
     sheets(far ? 2 : 1).forEach((sheet, i) => {
       joint(root, 0, 0, 0, (b) => {
-        b.kind = KIND.snow
+        b.kind = KIND.plaster
         b.glow = 0.03
         skin(b, sheet)
         b.glow = 0
@@ -223,17 +223,21 @@ export function drift(root: Object3D, t: number, wide: number, up = 0) {
     )
 }
 
-/** Tufts on the heaps, where the wind tears at them. */
+/** Tufts along the edges and on some of the heaps, where the wind tears. */
 export function tufts(sheet: Sheet, many: number, size: number) {
   const list = sheet.rows
     .flat()
-    .filter((p) => p.high > 0.34)
-    .map((p, i) => ({ p, die: hash(i * 1.37 + p.x) }))
+    .filter((p) => p.high > 0.12)
+    .map((p, i) => ({
+      p,
+      // Edges first: that is where a skin would show that it is one.
+      die: hash(i * 1.37 + p.x) * (p.high < 0.42 ? 1 : 5),
+    }))
     .sort((a, b) => a.die - b.die)
     .slice(0, many)
   return list.map(({ p }, i) => ({
     x: p.x,
-    y: p.y - size * 0.12,
+    y: p.y + size * 0.05,
     z: p.z,
     size: size * (0.6 + hash(i * 3.3) * 0.8),
   }))

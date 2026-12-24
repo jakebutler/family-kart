@@ -143,8 +143,8 @@ export const tramway: Act = [deck, people]
 
 // ---- What drives on it ------------------------------------------------------
 
-const CARS = 6
-const TRAMS = 2
+const CARS = 9
+const TRAMS = 3
 /** Headlamps of the cars, for the beams that the effects draw. */
 export const LAMPS = Array.from({ length: CARS + TRAMS }, () => ({
   x: 0,

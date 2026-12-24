@@ -221,6 +221,6 @@ export function neons(stage: Stage) {
       if (far) return
       b.box(DUSK, x / 2, 2.62, -0.2, 6, 0.14, 0.14)
     })
-    stage.lamp(at, LIGHT[look], 15, 1.7, 0)
+    stage.lamp(at, LIGHT[look], 12, 1.1, 0)
   }
 }
