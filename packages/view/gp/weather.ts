@@ -101,10 +101,15 @@ void main() {
   float a = vTone.a;
   if (vKind < 0.5) a *= (1.0 - vAt.y * vAt.y) * (1.0 - abs(vAt.x));
   else if (vKind < 1.5) {
-    // A ring of drops that leaps up and falls apart.
+    // A few drops that leap up out of a ring and fall apart.
     float y = vAt.y * 0.5 + 0.5;
-    float rim = 1.0 - smoothstep(0.0, 0.2, abs(abs(vAt.x) - 0.35 - 0.45 * y));
-    a *= max(rim * (1.0 - y * 0.6), (1.0 - smoothstep(0.0, 0.25, y)) * step(abs(vAt.x), 0.6)) * 0.75;
+    vec2 q = vec2(vAt.x * 5.0, y * 4.0);
+    float cell = floor(q.x);
+    float hop = fract(sin(cell * 12.9898 + 4.1) * 43758.5);
+    vec2 to = vec2(fract(q.x) - 0.5, (q.y - 0.5 - 2.6 * hop * (1.0 - abs(cell + 0.5) * 0.3)) * 0.8);
+    float bead = 1.0 - smoothstep(0.1, 0.34, length(to));
+    float ring = 1.0 - smoothstep(0.0, 0.5, abs(length(vec2(vAt.x, (y - 0.12) * 4.0)) - 0.7) * 4.0);
+    a *= max(bead * 0.8, ring * 0.45) * (1.0 - smoothstep(0.7, 1.0, abs(vAt.x)));
   } else a *= 1.0 - smoothstep(0.3, 1.0, length(vAt));
   if (a < 0.006) discard;
   gl_FragColor = vec4(vTone.rgb, a);

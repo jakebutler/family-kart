@@ -257,7 +257,7 @@ void main() {
 #endif
   }
   // A room full of lamps has a glow, but its far wall keeps its colours.
-  sum += lamps / (1.0 + 5.0 * max(lamps.r, max(lamps.g, lamps.b)));
+  sum += lamps / (1.0 + 8.0 * max(lamps.r, max(lamps.g, lamps.b)));
   gl_FragColor = vec4(sum / (1.0 + 0.4 * max(sum.r, max(sum.g, sum.b))), 1.0);
 }`
 
@@ -522,7 +522,7 @@ void main() {
   c += texture2D(uGlow, at).rgb * uBloom;
   // An eye that comes in from the sun sees more after a moment.
   float light = exp2(texture2D(uEye, vec2(0.5)).r);
-  c *= uExposure * clamp(pow(0.27 / max(light, 0.001), 0.5), 0.78, 2.1);
+  c *= uExposure * clamp(pow(0.27 / max(light, 0.001), 0.5), 0.78, 1.75);
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(grey), c, uSaturation), 0.0);
   // Half by the brightest channel, which keeps hues; half by each, which lets

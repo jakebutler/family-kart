@@ -86,34 +86,27 @@ void main() {
     float dot2 = 1.0 - smoothstep(0.32, 0.5, length(cell));
     float lamps = mix(dot2 * 1.35 + 0.25, 0.92, smoothstep(0.02, 0.09, max(w, h) * 6.0));
     col = vec3(0.035, 0.012, 0.03) + vec3(0.32, 0.04, 0.02) * (1.0 - q.x) * 0.5;
-    vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.82, 0.2), lit);
-    col = mix(col, fire * (0.55 + 2.1 * lit) * lamps, arrow);
+    vec3 fire = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.82, 0.2), lit) * (0.55 + 2.1 * lit) * lamps;
     float rim = smoothstep(0.84 - w, 0.84 + w, q.x);
     float stripe = smoothstep(0.44, 0.56, abs(fract(vAt.y * 3.0 + q.x * 1.2) - 0.5) * 2.0);
-    vec3 frame = mix(vec3(0.05, 0.05, 0.07), vec3(1.0, 0.68, 0.05), stripe);
-    frame = mix(frame, vec3(0.75, 0.8, 0.88), smoothstep(0.955 - w, 0.955 + w, q.x));
-    col = mix(col, frame, rim);
-    float lip = smoothstep(0.955 - h, 0.955 + h, abs(q.y));
-    col = mix(col, vec3(0.75, 0.8, 0.88), lip);
+    float lip = max(smoothstep(0.955 - w, 0.955 + w, q.x), smoothstep(0.955 - h, 0.955 + h, abs(q.y)));
+    vec3 edging = mix(vec3(0.05, 0.05, 0.07), vec3(1.0, 0.68, 0.05), stripe);
+    edging = mix(edging, vec3(0.75, 0.8, 0.88), lip);
+    rim = max(rim, lip);
+    arrow *= 1.0 - rim;
     a = 1.0;
 #ifdef FINE
-    // A dark plate in a steel frame, with tubes of light sunk into it.
+    // Glass, paint and steel take the light of the place, and lamps give it.
     vec3 n = vec3(0.0, 1.0, 0.0), view = normalize(cameraPosition - vPlace);
-    vec2 m = (1.0 - abs(vAt)) * vSize;
-    float side = min(m.x, m.y);
-    float frame = 1.0 - smoothstep(0.1, 0.12, side);
-    float tube = abs(fract((vAt.y * vSize.y + abs(vAt.x) * vSize.x * 0.9) * 1.1) - 0.5) * 2.0;
-    float on = fract((vAt.y * vSize.y + abs(vAt.x) * vSize.x * 0.9) * 0.275 - uTime * 1.5);
-    float inner = smoothstep(0.16, 0.2, side);
-    float core = smoothstep(0.62, 0.34, tube) * inner, halo = smoothstep(1.0, 0.2, tube) * inner;
-    float pulse = 0.18 + 1.5 * pow(on, 3.0);
     float sun = sunAt(vPlace, n) * cloudAt(vPlace.xz);
     vec3 falls = ambientAt(n) * openAt(vPlace) + uSunHue * max(0.0, uSunDir.y) * sun + lampAt(vPlace, n);
-    vec3 gleam = envAt(reflect(-view, n), 0.35);
+    vec3 gleam = envAt(reflect(-view, n), mix(0.12, 0.35, rim));
     float grit = texture2D(uNoise, vPlace.xz * 0.7).g;
-    col = mix(vec3(0.035, 0.03, 0.04) * falls * (0.7 + 0.6 * grit) + gleam * 0.05,
-      vec3(0.5, 0.47, 0.44) * (falls * 0.4 + gleam * 0.7) * (0.7 + 0.5 * grit), frame);
-    col += vec3(1.0, 0.3, 0.05) * halo * pulse * 0.9 + vec3(1.0, 0.72, 0.28) * core * pulse * 3.2;
+    float f = 0.04 + 0.96 * pow(1.0 - max(0.0, view.y), 5.0);
+    col = mix(col * falls * (1.0 - arrow) + gleam * f + fire * arrow * 1.5,
+      edging * (falls * mix(0.85, 0.35, lip) + gleam * mix(f, 0.7, lip)) * (0.7 + 0.5 * grit), rim);
+#else
+    col = mix(mix(col, fire, arrow), edging, rim);
 #endif
   } else {
     // A ring closes in on the spot where something will land.
