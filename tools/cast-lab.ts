@@ -11,6 +11,7 @@ import { coatMaterial, coatUniforms, scans } from '../packages/view/gp/coat'
 import { Flock } from '../packages/view/gp/flock'
 import * as items from '../packages/view/gp/items'
 import * as giants from '../packages/view/gp/jojo'
+import { SHOTS } from '../packages/view/show/shots'
 import * as prize from '../packages/view/show/prize'
 import { type buildGpKart, gpKartSteps } from '../packages/view/gp/karts'
 import { rush } from '../packages/view/gp/steps'
@@ -298,6 +299,68 @@ Object.assign(window, {
       const [x, y, z, look0, fov] = VIEWS[view]
       cam.position.set(x, y, z)
       cam.lookAt(0, look0 * wide, 0)
+      cam.fov = fov
+      cam.aspect = w / h
+      cam.updateProjectionMatrix()
+      renderer.setSize(w, h, false)
+      return snap()
+    },
+    /** The end of a cup, `t` seconds after it began, without its room. */
+    gala(
+      looks: number[],
+      t: number,
+      shot: keyof typeof SHOTS,
+      w: number,
+      h: number,
+    ) {
+      for (const other of karts.values()) other.rig.show(-1)
+      for (const other of props.values()) other.show(-1)
+      const p = new prize.Prize(
+        looks.map((_, seat) => ({ seat, place: seat + 1 })),
+        true,
+      )
+      const doll = (name: string) => {
+        let d = props.get(name)
+        if (!d) {
+          const near = (MODELS as unknown as Record<string, Make>)[name](false)
+          props.set(name, (d = new Doll(near, [near]).addTo(scene)))
+        }
+        return d
+      }
+      for (let i = 0; i <= t * 30; i++) {
+        p.t = i / 30
+        looks.forEach((look, spot) => {
+          const mood = p.mood(spot, look)
+          load(look).kart.animate(i * 2, 0, 0, false, mood)
+        })
+      }
+      looks.forEach((look, spot) => {
+        const k = load(look)
+        const at = p.kart(spot)
+        const { x, z } = prize.PLACES[spot]
+        k.root.position.set(x, at.y, z)
+        k.root.rotation.y = -(Math.PI - x * 0.05 + at.yaw)
+        k.glider.visible = false
+        k.rig.pose()
+        k.rig.show(at.there ? 0 : -1, true, 13)
+        if (spot === 3) return
+        const { root } = doll(`step${spot + 1}`)
+        const { wide, tall } = p.step(spot)
+        root.position.set(x, 0, z)
+        root.scale.set(wide, tall, wide)
+      })
+      const cup = p.cup()
+      const { root } = doll('trophy')
+      if (cup) root.position.set(cup.x, cup.y, cup.z)
+      root.rotation.y = cup?.yaw ?? 0
+      root.scale.setScalar(cup?.size ?? 0.001)
+      for (const name of ['step1', 'step2', 'step3', 'trophy']) {
+        doll(name).pose()
+        doll(name).show(0, true, 0)
+      }
+      const { from, to, fov } = SHOTS[shot]
+      cam.position.set(...from)
+      cam.lookAt(...to)
       cam.fov = fov
       cam.aspect = w / h
       cam.updateProjectionMatrix()
