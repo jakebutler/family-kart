@@ -237,8 +237,10 @@ vec3 lampFrom(vec3 p, vec3 n, out vec3 to, out vec3 hot) {
   float gone = rise / max(aim.w, 1.0);
   to = normalize(vec3(aim.x, rise + 0.6, aim.y));
   hot = hue * max(0.0, 1.0 - gone * gone) * uLamps;
-  // Where many lamps meet it is not brighter than day.
-  hot *= 1.2 / (1.0 + 0.5 * max(hot.r, max(hot.g, hot.b)));
+  // Where many lamps meet it is not brighter than day, and between them it
+  // stays dark: a night is made of pools of light.
+  float top = max(hot.r, max(hot.g, hot.b));
+  hot *= 1.5 * top / (top + 0.45) / (1.0 + 0.5 * top);
   return beam + hot * (0.24 + 0.76 * max(0.0, dot(n, to)));
 }
 vec3 lampAt(vec3 p, vec3 n) {

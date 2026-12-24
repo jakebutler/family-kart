@@ -342,7 +342,8 @@ void main() {
       vec2 at = (vec2(float(x), float(y)) + 0.5) / vec2(9.0, 7.0);
       vec3 c = decode(textureLod(uFrom, at, 0.0).rgb);
       vec2 q = at - vec2(0.5, 0.45);
-      float w = 1.2 - dot(q, q) * 2.0;
+      // Drivers look at the road, not at a sky that shines through leaves.
+      float w = (1.2 - dot(q, q) * 2.0) * mix(1.5, 0.4, smoothstep(0.4, 0.8, at.y));
       sum += log2(clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.01, 4.0)) * w;
       all += w;
     }
@@ -399,7 +400,7 @@ varying vec2 vAt;
 uniform sampler2D uFrom, uGlow, uShade, uBeams, uMirror, uEye;
 uniform highp sampler2D uDeep;
 uniform vec2 uStep, uRange;
-uniform float uExposure, uBloom, uSaturation, uContrast, uVignette, uWobble, uTime;
+uniform float uNight, uExposure, uBloom, uSaturation, uContrast, uVignette, uWobble, uTime;
 uniform float uRush, uFocus, uSoft, uSharp;
 uniform vec4 uHeat[4];
 uniform float uHot[4];
@@ -525,7 +526,7 @@ void main() {
   c += texture2D(uGlow, at).rgb * uBloom;
   // An eye that comes in from the sun sees more after a moment.
   float light = exp2(texture2D(uEye, vec2(0.5)).r);
-  c *= uExposure * clamp(pow(0.27 / max(light, 0.001), 0.5), 0.78, 1.75);
+  c *= uExposure * clamp(pow(0.24 / max(light, 0.001), 0.5), 0.78, mix(1.75, 1.2, uNight));
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(grey), c, uSaturation), 0.0);
   // Half by the brightest channel, which keeps hues; half by each, which lets
@@ -709,7 +710,7 @@ export class Finish {
     this.mirror = make(MIRROR, view, { uDepth: this.near })
     this.copy = make(COPY)
     this.eye = make(EYE, { uOld: null, uPace: 1 })
-    this.last = make(FINISH, {
+    const finish = {
       uGlow: null,
       uShade: null,
       uBeams: null,
@@ -733,7 +734,8 @@ export class Finish {
       uSharp: 0,
       uLift: null,
       uGain: null,
-    })
+    }
+    this.last = make(FINISH, finish, share('uNight'))
     // One triangle over the screen has no seam.
     const geo = new T.BufferGeometry()
     geo.setAttribute(
