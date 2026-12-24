@@ -97,7 +97,7 @@ export class Daylight {
     const { mix } = this
     f.exposure = mix.exposure * (under ? 1.16 : 1.04)
     f.bloom = mix.bloom * (under ? 1.5 : 1)
-    f.saturation = mix.saturation * 1.08
+    f.saturation = mix.saturation * (1.08 - 0.13 * mix.night)
     // A night has real blacks, or it is only a blue day.
     f.contrast = 0.1 + 0.3 * mix.night
     f.vignette = 0.12 + 0.16 * mix.night + (under ? 0.12 : 0)
