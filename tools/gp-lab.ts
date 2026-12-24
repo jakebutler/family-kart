@@ -75,7 +75,9 @@ const looks = params.get('looks')
 if (looks) setCrew(looks.split(',').map(Number))
 /** What the governor would leave out: 0, 1 or 2. */
 const trim = Number(params.get('trim') || 0) as 0 | 1 | 2
-let cold = true
+/** `?still=1`: draws only when `gpLab.draw` asks. For taking pictures. */
+const still = params.get('still') === '1'
+let cold = !still
 
 /**
  * `?sky=night` puts that sky on every lap: see `skies.ts`. `?trial=lamps` lines
@@ -408,7 +410,7 @@ function draw(now: number) {
   status.textContent = `${playing ? 'LIVE' : 'PAUSE'}  tick ${race.tick}  lap ${lead.lap}  s ${lead.wrapS.toFixed(0)}`
   readout.textContent = `v ${Math.hypot(lead.vx, lead.vz).toFixed(1)}  draws ${renderer.info.render.calls}  tris ${renderer.info.render.triangles}`
   scrub.value = String(race.tick)
-  next = requestAnimationFrame(draw)
+  if (!still) next = requestAnimationFrame(draw)
 }
 
 function fillShots() {
@@ -478,6 +480,8 @@ declare global {
       race: () => Race
       world: () => GpWorld
       renderer: T.WebGLRenderer
+      /** Draws so many frames now, and waits until they are done. */
+      draw: (n: number) => Promise<void>
       jump: (tick: number) => void
       setShot: (id: string) => void
       setLap: (lap: number) => void
@@ -508,6 +512,15 @@ window.gpLab = {
   race: () => race,
   world: () => world,
   renderer,
+  draw: async (n) => {
+    const px = new Uint8Array(4)
+    const gl = renderer.getContext()
+    for (let i = 0; i < n; i++) {
+      draw(last + 16)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+      await new Promise((r) => setTimeout(r))
+    }
+  },
   jump: jumpTo,
   setShot: (id: string) => {
     shot = id
@@ -582,4 +595,4 @@ window.gpLab = {
   }),
 }
 
-requestAnimationFrame(draw)
+if (!still) requestAnimationFrame(draw)

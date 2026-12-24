@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { CLONE_PARS } from './clones'
-import { lit } from './light'
+import { NO_SHADOW, lit } from './light'
 
 /** Things on this layer cast moving shadows. */
 export const CASTS = 1
@@ -151,10 +151,10 @@ export class SunShadow {
       max.z = Math.max(max.z, p[at + 2])
     }
     this.nearCam.layers.set(CASTS)
-    lit.uSunMap.value = this.far.depthTexture
-    lit.uNearMap.value = this.near.depthTexture
+    lit.uSunMap.value = this.far.depthTexture!
+    lit.uNearMap.value = this.near.depthTexture!
     // There has to be one, even where it is never used.
-    lit.uMidMap.value = this.far.depthTexture
+    lit.uMidMap.value = this.far.depthTexture!
   }
 
   /** Something else that stands still and casts a shadow. */
@@ -276,7 +276,7 @@ export class SunShadow {
       for (const c of this.casters) c.cull?.(this.midCam)
       this.draw(gl, mid.to, this.scene, this.midCam)
     }
-    lit.uMidMap.value = mid.to.depthTexture
+    lit.uMidMap.value = mid.to.depthTexture!
     lit.uMidMat.value.copy(mid.mat)
     lit.uMid.value = 1
   }
@@ -304,9 +304,9 @@ export class SunShadow {
     scene.overrideMaterial = this.skin
     scene.background = null
     // The map must not be read while it is drawn.
-    lit.uNearMap.value = null
+    lit.uNearMap.value = NO_SHADOW
     this.draw(gl, this.near, scene, this.nearCam)
-    lit.uNearMap.value = this.near.depthTexture
+    lit.uNearMap.value = this.near.depthTexture!
     scene.overrideMaterial = old
     scene.background = back
     lit.uNear.value = 1
@@ -459,9 +459,8 @@ export class SunShadow {
     this.paint.dispose()
     this.clones.dispose()
     this.skin.dispose()
-    lit.uSunMap.value = lit.uNearMap.value = lit.uOpen.value = null
-    lit.uGround.value = null
-    lit.uMidMap.value = null
+    lit.uSunMap.value = lit.uNearMap.value = lit.uMidMap.value = NO_SHADOW
+    lit.uGround.value = lit.uOpen.value = null
     lit.uNear.value = lit.uMid.value = lit.uOpenOn.value = 0
   }
 }

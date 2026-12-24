@@ -51,14 +51,6 @@ cloud.wrapS = cloud.wrapT = T.RepeatWrapping
 cloud.magFilter = cloud.minFilter = T.LinearFilter
 cloud.needsUpdate = true
 clock.uNoise.value = cloud
-const open = new T.WebGLRenderTarget(4, 4)
-open.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType)
-open.depthTexture.compareFunction = T.LessEqualCompare
-renderer.setRenderTarget(open)
-renderer.clear()
-renderer.setRenderTarget(null)
-lit.uSunMap.value = open.depthTexture
-lit.uNearMap.value = lit.uMidMap.value = open.depthTexture
 lit.uCast.value = 0
 
 const VIEWS: Record<string, [number, number, number, number, number]> = {
