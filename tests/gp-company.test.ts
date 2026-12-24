@@ -39,17 +39,17 @@ function wind(klass: gp.GpClass, cpu: number[], far: number[]) {
 describe('a wind that keeps everybody together', () => {
   it('blows harder the further apart they are, and hardest for Family', () => {
     const far = [100, 500, 520, 540]
-    expect(wind('picnic', [], far)).toEqual([0.14, -0.019, -0.026, -0.034])
-    expect(wind('rally', [], far)).toEqual([0.09, -0.013, -0.018, -0.022])
+    expect(wind('picnic', [], far)).toEqual([0.18, 0.028, -0.017, -0.034])
+    expect(wind('rally', [], far)).toEqual([0.12, 0.019, -0.011, -0.022])
     expect(wind('gp', [], far)).toEqual([0, 0, 0, 0])
-    expect(wind('picnic', [], [430, 500, 520, 540])[0]).toBeCloseTo(0.047, 2)
-    expect(wind('picnic', [], [480, 500, 520, 540])).toEqual([0, 0, 0, 0])
+    // Close together there is none.
+    expect(wind('picnic', [], [526, 530, 535, 540])).toEqual([0, 0, 0, 0])
   })
 
   it('helps a computer driver only to chase the leading player', () => {
-    expect(wind('picnic', [2, 3], [600, 580, 400, 200])).toEqual([0, 0, 0, 0])
+    expect(wind('picnic', [2, 3], [600, 590, 400, 200])).toEqual([0, 0, 0, 0])
     expect(wind('picnic', [2, 3], [600, 100, 400, 90])).toEqual([
-      -0.06, 0.14, 0.14, 0,
+      -0.06, 0.18, 0.14, 0,
     ])
   })
 

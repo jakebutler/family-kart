@@ -14,6 +14,8 @@ const BEFORE = 2.3
 const AFTER = 1.2
 /** Every other step is kept, and drawn smoothly in between. */
 const STEP = 2
+/** Fewer pictures than this are not worth a film. */
+const SHORTEST = 20
 /** No film is longer than this, in milliseconds. */
 const LONGEST = 13000
 /** How slow time gets around the moment. */
@@ -95,7 +97,7 @@ export class Highlights {
   private stop: (() => void) | null = null
 
   get ready() {
-    return !!this.best && this.clip.length > 20
+    return !!this.best
   }
 
   clear() {
@@ -130,9 +132,15 @@ export class Highlights {
   }
 
   private cut(moment: Moment) {
-    this.best = moment
     this.next = null
-    this.clip = this.ring.filter((r) => r.tick >= moment.tick - BEFORE * HZ)
+    const { tick } = moment
+    const clip = this.ring.filter(
+      (r) => r.tick >= tick - BEFORE * HZ && r.tick <= tick + AFTER * HZ + STEP,
+    )
+    // Without pictures it is no moment, and must not outdo a later one.
+    if (clip.length <= SHORTEST) return
+    this.best = moment
+    this.clip = clip
   }
 
   private judge(race: Race, humans: (seat: number) => boolean) {

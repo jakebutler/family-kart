@@ -62,3 +62,19 @@ test('the end of a cup is celebrated there, and then it is a lobby again', () =>
   wait(1)
   expect(world.gala).toBeNull()
 })
+
+// The lens jumped to the side with every new shot beside a table.
+test('a flight to another shot starts where the lens is', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  const { Showroom } = await import('../packages/view/show')
+  const { SHOTS } = await import('../packages/view/show/shots')
+  const room = Object.create(Showroom.prototype)
+  const { steps } = SHOTS
+  Object.assign(room, { from: steps, to: steps, name: 'steps', flown: 1 })
+  room.lean = -0.19
+  room.go('hero')
+  expect(room.from).toMatchObject({ slide: 0, fov: steps.fov })
+  room.flown = 1
+  room.go('prize')
+  expect(room.from).toMatchObject({ slide: 0, fov: SHOTS.hero.fov })
+})

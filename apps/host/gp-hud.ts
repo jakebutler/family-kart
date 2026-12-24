@@ -33,8 +33,12 @@ const FRIENDS: Record<string, string> = {
 
 let bannerUntil = 0
 let bannerText = ''
+let bannerFrom = 0
+let bannerLow = false
 let coachUntil = 0
 let coachText = ''
+/** Whose pane the coach talks in, or -1 for the whole room. */
+let coachSeat = -1
 const lastCoins = new Map<number, number>()
 const lastRoll = new Map<number, number>()
 const dingUntil = new Map<number, number>()
@@ -85,6 +89,8 @@ export function gpNotes(race: Race) {
     else if (e.kind === 'pop') say(e.seat, 'good', 'Blocked!', 'bubble')
     else if (e.kind === 'ring' && e.a > 1)
       say(e.seat, 'good', e.a + ' rings in a row!')
+    else if (e.kind === 'leap' && gpKart(race, e.seat)?.carry)
+      say(e.seat, 'good', 'The salmon drives!', 'salmon')
     else if (e.kind === 'goal') say(e.seat, 'good', 'GOAL!')
     else if (e.kind === 'save') say(e.seat, 'bad', 'Saved! So close!')
     else if (
@@ -178,16 +184,24 @@ export function gpHudReset() {
   coinDelta.clear()
   notes.clear()
   latest.clear()
-  coachUntil = 0
+  coachUntil = bannerUntil = 0
 }
 
-export function gpBanner(text: string, ms = 1400) {
+/** Big words for everybody. `low` leaves the sky to what bursts there. */
+export function gpBanner(
+  text: string,
+  ms = 1400,
+  { low = false, wait = 0 } = {},
+) {
   bannerText = text
-  bannerUntil = performance.now() + ms
+  bannerLow = low
+  bannerFrom = performance.now() + wait
+  bannerUntil = bannerFrom + ms
 }
 
-export function gpCoach(text: string, ms = 4200) {
+export function gpCoach(text: string, ms = 4200, seat = -1) {
   taught = -1
+  coachSeat = seat
   coachText = text
   coachUntil = performance.now() + ms
 }
@@ -199,7 +213,9 @@ function showBanner() {
     banner.id = 'gpBanner'
     el('game').append(banner)
   }
-  const live = performance.now() < bannerUntil
+  const now = performance.now()
+  const live = now >= bannerFrom && now < bannerUntil
+  banner.classList.toggle('low', bannerLow)
   banner.hidden = !live
   if (live) banner.textContent = bannerText
 }
@@ -209,8 +225,13 @@ function showCoach() {
   if (!coach) {
     coach = document.createElement('div')
     coach.id = 'gpCoach'
-    el('game').append(coach)
   }
+  // With several panes it stands in the one that it talks to.
+  const pane =
+    document.querySelectorAll('#views .pane').length > 1 &&
+    document.getElementById('pane' + coachSeat)
+  const home = pane || el('game')
+  if (coach.parentElement !== home) home.append(coach)
   const live = performance.now() < coachUntil
   coach.hidden = !live
   if (live) coach.textContent = coachText
@@ -234,16 +255,21 @@ export function gpTeachItem(k: GpKart, pad: boolean) {
   const { seat } = k
   if (!stored(TEACH_ITEM) && k.item && k.rouletteTicks <= 0) {
     remember(TEACH_ITEM)
-    gpCoach(gpItemTeach(k.item, pad), 5200)
+    gpCoach(gpItemTeach(k.item, pad), 5200, seat)
     taught = seat
   } else if (taught === seat && !k.item) coachUntil = 0
 }
 
-/** Tells this whole room something for the first time that it matters. */
-export function gpTeachOnce(key: string, text: string, ms = 5200) {
+/** Tells one driver something for the first time that it matters. */
+export function gpTeachOnce(
+  key: string,
+  text: string,
+  ms = 5200,
+  seat?: number,
+) {
   if (stored(key)) return
   remember(key)
-  gpCoach(text, ms)
+  gpCoach(text, ms, seat)
 }
 
 function teachFriend(race: Race, k: GpKart) {
@@ -264,7 +290,7 @@ function teachFriend(race: Race, k: GpKart) {
   for (const p of poses) {
     if (p.look !== look || !p.active) continue
     const ahead = (p.s - k.wrapS + lap) % lap
-    if (ahead > 3 && ahead < 60) gpTeachOnce(key, FRIENDS[look], 4600)
+    if (ahead > 3 && ahead < 60) gpTeachOnce(key, FRIENDS[look], 4600, k.seat)
   }
 }
 
@@ -460,6 +486,7 @@ export function gpHud(
         (pad ? 'Tap BRAKE' : 'Tap ↓') +
           ' before a tight bend. A clean corner gives you a boost',
         5200,
+        seat,
       )
     }
     if (k.mode === 'glide' && !stored(TEACH_FLY)) {
@@ -469,6 +496,7 @@ export function gpHud(
           ? 'You can fly! Push the stick up to climb, down to dive'
           : 'You can fly! Press ↑ again to climb, ↓ to dive',
         4600,
+        seat,
       )
     }
     if (k.mode === 'swim' && !stored(TEACH_SWIM)) {
@@ -478,6 +506,7 @@ export function gpHud(
           ? 'Stick down swims deeper, up comes back. Follow the gold rings'
           : '↓ swims deeper, ↑ comes back up. Follow the gold rings',
         4600,
+        seat,
       )
     }
     if (!through) {
@@ -550,7 +579,10 @@ export function gpHudCss() {
 #views .gp-pane .place[data-rank='1']:not(.bt-lives,.trial-rival){color:var(--gold)}
 .gp-pane.through :is(.gp-item,.gp-alerts){display:none}
 .gp-pane.through .over{top:17%;font-size:1.7em}
+#views:is(.players3,.players4) .gp-pane.through .over{top:14%;font-size:1.2em}
 #game:has(#gpBanner:not([hidden])) .players1 .bt-pane :is(.over,.gp-alerts){visibility:hidden}
+body[data-phase='countdown'] #views .gp-pane .place:not(.bt-lives,.trial-rival){visibility:hidden}
+.pane>#gpCoach{top:9%;bottom:auto;max-width:56%;font-size:clamp(13px,2.1vh,27px)}
 .gp-pane .place.up{animation:gp-place-up .5s var(--spring)}
 .gp-pane .place.down{animation:gp-place-down .4s ease-out}
 .gp-pane .distance{display:none}
@@ -609,6 +641,7 @@ export function gpHudCss() {
 #gpRoute i{position:absolute;top:50%;width:calc(3.5*var(--s));height:calc(3.5*var(--s));translate:-50% -50%;border-radius:50%;background:var(--c);box-shadow:0 0 0 calc(.28*var(--s)) var(--cream),0 calc(.3*var(--s)) calc(.6*var(--s)) rgba(20,4,20,.6);transition:left .3s linear}
 #gpRoute i svg{display:block;width:100%;height:100%;border-radius:50%}
 #gpBanner{position:absolute;left:50%;top:15%;transform:translateX(-50%) rotate(-2deg);z-index:4;font:900 calc(9*var(--s))/1 var(--type);white-space:nowrap;color:var(--gold);-webkit-text-stroke:.16em var(--cranberry-deep);paint-order:stroke fill;filter:drop-shadow(0 .06em 0 #4b0716);pointer-events:none;animation:gp-banner .42s var(--spring)}
+#gpBanner.low{top:auto;bottom:13%}
 #gpBanner[hidden]{display:none}
 @keyframes gp-banner{from{transform:translateX(-50%) rotate(-14deg) scale(.2);opacity:0}}
 #gpCoach{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);z-index:5;max-width:min(42em,86vw);padding:.6em 1.2em .45em;background:var(--cream);border-radius:.9em .7em 1em .65em;box-shadow:0 .2em 0 rgba(43,12,34,.55),0 .7em 1.2em rgba(20,4,20,.4);font:900 clamp(16px,2.7vh,34px)/1.2 var(--type);color:var(--ink);text-align:center;pointer-events:none}

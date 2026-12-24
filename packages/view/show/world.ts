@@ -168,6 +168,8 @@ export class ShowWorld extends GpWorld {
   declare private seen: T.Vector3
   /** The end of a cup, while it is being celebrated. */
   declare gala: Prize | null
+  /** What the wheels of the kart that is posed just now stand on. */
+  declare private foot: number
   declare private steps: Actor[]
   declare private cup: Actor
 
@@ -201,7 +203,7 @@ export class ShowWorld extends GpWorld {
       sky: { laps: [HEARTH], horizon: '' },
       fx: (kit: FxKit) => this.sparks(kit),
     } as unknown as Theme
-    this.surface = { height: () => STAND_Y } as unknown as RoadSurface
+    this.surface = { height: () => this.foot } as unknown as RoadSurface
     this.mix = this.here = new SkyMix([HEARTH])
     this.day = new Daylight(this.mix, !!film)
     this.scene.add(this.day.hemi, this.day.sun)
@@ -612,6 +614,7 @@ export class ShowWorld extends GpWorld {
       woe: 0,
     }
     if (g.look < 0) return
+    this.foot = STAND_Y
     poseKart(view, k, tick, t, dt, this.surface)
     const size = g.open ? smooth((g.t - 0.12) / 0.3) : 1 - smooth(g.t / 0.28)
     if (size < 1) {
@@ -641,7 +644,7 @@ export class ShowWorld extends GpWorld {
     const spot = gala.spotOf(i)
     if (spot < 0) return
     const [view, k] = [this.karts[i], g.kart]
-    const { x, z, high } = PLACES[spot]
+    const { x, z, high } = gala.place(spot)
     const at = gala.kart(spot)
     Object.assign(k, { x, z, y: at.y, yaw: Math.PI - x * 0.05 + at.yaw })
     k.yawRate = 0.8 * wave(t * 1.7 + spot)
@@ -655,9 +658,10 @@ export class ShowWorld extends GpWorld {
       joy: mood.joy ?? 0,
       woe: mood.woe ?? 0,
     }
+    const top = spot === 3 ? high : high * gala.step(spot).tall
+    this.foot = top
     poseKart(view, k, tick, t, dt, this.surface)
     if (!at.there) return
-    const top = spot === 3 ? 0.16 : high * gala.step(spot).tall
     this.decals.owner = i
     this.decals.add(
       DECAL.shadow,

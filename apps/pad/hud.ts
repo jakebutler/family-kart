@@ -66,7 +66,8 @@ export function racingStatus(
   data: NonNullable<Status['driving']>,
 ) {
   const { charge, burst } = data
-  drift.hidden = !(charge || burst)
+  // The boost bar belongs to the first engine.
+  drift.hidden = !!state.gp || !(charge || burst)
   el('controller').classList.toggle('charging', !drift.hidden)
   if (!drift.hidden) {
     drift.dataset.armed = String(charge >= CHARGE_READY || !!burst)

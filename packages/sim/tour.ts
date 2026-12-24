@@ -225,7 +225,7 @@ const prizes: Prize[] = [
     title: 'The great comeback',
     of: (d) => d.climb,
     least: 2,
-    say: (n) => 'Overtook ' + many(n, 'driver') + ' and never looked back',
+    say: (n) => 'Overtook ' + many(n, 'driver') + ' and waved',
   },
   {
     title: 'Golden boot',

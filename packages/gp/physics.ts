@@ -356,6 +356,14 @@ export function spared(k: GpKart, id: number) {
   return !!k.spareTicks && k.sparedBy === id
 }
 
+/**
+ * Still held by the thing that hit it, two thirds of a second later: a kart
+ * wedged between a trolley and the wall never gets out by itself. Let it pass.
+ */
+export function wedged(k: GpKart, id: number) {
+  return spared(k, id) && k.spareTicks! < SPARE - 40 && speedXZ(k) < 8
+}
+
 export function spare(k: GpKart, id: number) {
   k.sparedBy = id
   k.spareTicks = SPARE
