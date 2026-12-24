@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import { partDetail } from '../geometry'
 import {
   arms,
   type ArmSpec,
@@ -167,7 +168,12 @@ export function scruff(
   fur = 0.02,
 ) {
   // From below, so that upper rows cover the roots of lower ones.
-  for (const { up, n, spread, long, wide, tone } of rows) {
+  const level = partDetail()
+  const few = level > 2 ? 0.5 : level > 1 ? 0.75 : 1
+  for (const row of rows) {
+    const { up, spread, long, tone } = row
+    const n = Math.round(row.n * few)
+    const wide = row.wide / few
     const round = (u: number) => (u - 0.5) * spread
     const [flat, high] = [Math.cos(up), Math.sin(up)]
     mane(
