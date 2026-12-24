@@ -12,6 +12,7 @@ import { hitOf } from './physics'
 import {
   at,
   clearLane,
+  ownSide,
   corridor,
   onLap,
   otherFloor,
@@ -536,19 +537,27 @@ function think(
   let lat = sampleAt(track, s).line
   const hit = hitOf(k.seat)
 
-  // Choose a side at each fork and hold it: raised lanes, then splitters.
+  // Choose a side at each fork and hold it: raised lanes, then splitters. Of
+  // two raised lanes side by side it takes the one that it likes better.
+  let liked = Infinity
+  const early = Math.max(34, v * 1.7)
   for (let i = 0; i < track.decks.length; i++) {
     const d = track.decks[i]
     if (stage(d)) continue
     const ds = aheadOf(track, k, d.s0)
-    if (ds > 34 || k.wrapS > d.s1 - 6) continue
+    if (aheadOf(track, k, doorTo(track, d)) > early || k.wrapS > d.s1 - 6)
+      continue
     const mid = (d.lat0 + d.lat1) / 2
     const up = ds < 0 && hit.lateral > d.lat0 && hit.lateral < d.lat1
     const bold = skill === 'easy' ? 0.3 : 0.5
     const over = d.rail && crossing(track, d)
     const shut = over && crossingShut(race, track, d, d.s1 - k.wrapS)
-    if (up || (ds > 0 && (shut || (!over && choice(race, k, i) < bold))))
+    const like = up || (over && shut) ? -1 : choice(race, k, i)
+    if (like >= liked) continue
+    if (up || (ds > 0 && (shut || (!over && like < bold)))) {
       lat = mid
+      liked = like
+    }
   }
   const fork = splitter(race, track, k)
   if (fork !== null) lat = fork
@@ -561,6 +570,7 @@ function think(
     lat = ballLane(track, gp, k, hit.lateral) ?? lat
   dodge(race, track, k, skill, lat, v)
   lat = clearLane(track, s - 4, s + 12, plan.lat, hit.lateral, k.y, 2.5)
+  lat = ownSide(track, k.wrapS, lat, hit.lateral, k.y, 1.8)
 
   const afloat = k.mode === 'glide' || k.mode === 'swim'
   let pitch = 0
@@ -738,6 +748,16 @@ function graze(race: Race, track: GpTrack, k: GpKart, skill: GpSkill) {
   const leg = Math.floor(k.wrapS / 60)
   const want = (choice(race, k, 400 + leg) - 0.5) * 2 * room
   return self + Math.max(-9, Math.min(9, want - self))
+}
+
+/** Where the way to a raised lane begins: at the splitter just before it. */
+function doorTo(track: GpTrack, d: GpDeck) {
+  let s = d.s0
+  for (let i = 0; i < track.blocks.length; i++) {
+    const b = track.blocks[i]
+    if (b.s1 < d.s0 && b.s1 > d.s0 - 30) s = Math.min(s, b.s0)
+  }
+  return s
 }
 
 /** Which way round a long splitter, or null where there is none ahead. */
