@@ -11,6 +11,7 @@ import { fruit, heap } from './fruit'
 import { packer } from './packer'
 import {
   CREAM,
+  FORKLIFT,
   GREEN,
   INK,
   MINT,
@@ -685,6 +686,26 @@ export function* packingHouse(stage: Stage) {
     (_, k) => (k === 1 ? WHITE : GREEN),
     { step: 4, long: 8, kind: KIND.planks },
   )
+  // The lane of the forklift: yellow and black, with a white edge.
+  const lane = FORKLIFT.wide + 3.6
+  const from = FORKLIFT.lat - lane / 2
+  for (const [a, z, up] of [
+    [FORKLIFT.s - 2.7, FORKLIFT.s - 2.35, 0.03],
+    [FORKLIFT.s - 2.2, FORKLIFT.s + 2.2, 0.03],
+    [FORKLIFT.s + 2.35, FORKLIFT.s + 2.7, 0.03],
+  ])
+    sweep(
+      stage,
+      a,
+      z,
+      (s) =>
+        Array.from({ length: 13 }, (_, k) => {
+          const slant = z - a > 1 ? (s - FORKLIFT.s) * 0.24 : 0
+          return [from + (k / 12) * lane + slant, up] as const
+        }),
+      (_, k) => (z - a < 1 ? WHITE : k % 2 ? '#2c2f38' : YOLK),
+      { step: 1.1, long: 4.4, kind: KIND.tile, glow: 0.12 },
+    )
   across(stage, s0, front)
   stage.letter(roadSite(stage, s0), "BILL'S PACKING HOUSE", 11, 0.75, 21, 3, {
     back: '#2f7f5e',
