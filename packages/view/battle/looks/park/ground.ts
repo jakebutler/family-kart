@@ -113,6 +113,7 @@ export function plaza(
   z: number,
   r0: number,
   r1: number,
+  up = 0.05,
 ) {
   const n = far ? 32 : 96
   const rings = far ? 3 : Math.round((r1 - r0) / 0.8)
@@ -134,7 +135,7 @@ export function plaza(
       const s = 0.95 + 0.09 * hash(i * 3 + j * 17)
       const at = (r: number, a: number) => {
         const [px, pz] = [x + Math.cos(a) * r, z + Math.sin(a) * r]
-        return b.vert(px, groundAt(room, px, pz) + 0.05, pz, c, s)
+        return b.vert(px, groundAt(room, px, pz) + up, pz, c, s)
       }
       b.quad(at(p, a1), at(p, a0), at(q, a1), at(q, a0))
     }

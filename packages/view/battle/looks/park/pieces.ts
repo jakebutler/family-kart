@@ -140,35 +140,34 @@ export function bandroof(b: Bag, far: boolean, blk: Block) {
   const wide = r + 0.7
   const shape: P2[] = [
     [wide, y0],
-    [wide * 0.93, y0 + 0.62],
-    [wide * 0.76, y0 + 1.25],
-    [wide * 0.52, y0 + 1.9],
-    [wide * 0.3, y0 + 2.8],
-    [wide * 0.17, y0 + 3.7],
-    [wide * 0.13, y0 + 4.1],
+    [wide * 0.92, y0 + 0.5],
+    [wide * 0.76, y0 + 0.92],
+    [wide * 0.52, y0 + 1.28],
+    [wide * 0.3, y0 + 1.66],
+    [wide * 0.17, y0 + 2.05],
+    [wide * 0.13, y0 + 2.25],
   ]
   lathe(b, (_, k) => (k % 2 ? RED : CREAM), 0, 0, 0, shape, n)
-  // Its lantern and a golden balloon as a knob.
+  // A lantern stands on top of it.
   b.kind = KIND.gloss
   lathe(
     b,
     (i) => (i % 2 ? CREAM : TEAL),
     0,
-    y0 + 4.1,
+    y0 + 2.2,
     0,
     [
       [wide * 0.17, 0],
-      [wide * 0.17, 0.2],
-      [wide * 0.12, 0.3],
-      [wide * 0.12, 1.1],
-      [wide * 0.2, 1.2],
-      [wide * 0.06, 1.9],
-      [0.08, 2.3],
+      [wide * 0.17, 0.16],
+      [wide * 0.12, 0.24],
+      [wide * 0.12, 0.8],
+      [wide * 0.2, 0.88],
+      [wide * 0.06, 1.3],
+      [0.08, 1.5],
     ],
     16,
   )
-  ball(b, GOLD, 0, y0 + 7.1, 0, 0.8, 0.92)
-  b.cone(GOLD, 0, y0 + 6.1, 0, 0.17, 0.3, 10)
+  ball(b, GOLD, 0, y0 + 3.75, 0, 0.16)
   // From below: boards, beams and a ring of light.
   b.kind = KIND.wood
   lathe(
@@ -372,7 +371,6 @@ export function bed(b: Bag, far: boolean, blk: Block, seed: number) {
     )
   else b.box('#5a3f2a', 0, y1 - 0.02, 0, 2 * (hx - kerb), 0.1, 2 * (hz - kerb))
   const [w, l] = [2 * (hx - kerb), 2 * (hz - kerb)]
-  const many = Math.round((r ? Math.PI * (r - kerb) ** 2 : w * l) / 0.62)
   const tones = [
     [RED, GOLD],
     [PINK, CREAM],
@@ -380,27 +378,24 @@ export function bed(b: Bag, far: boolean, blk: Block, seed: number) {
     [GOLD, RED],
     ['#ffffff', PINK],
   ]
-  for (let i = 0; i < many; i++) {
-    let [x, z] = [
-      (hash(seed * 7 + i) - 0.5) * w,
-      (hash(seed * 3 + i * 5) - 0.5) * l,
-    ]
-    if (r) {
-      const a = hash(seed + i) * Math.PI * 2
-      const d = Math.sqrt(hash(seed * 3 + i * 5)) * (r - kerb - 0.2)
-      ;[x, z] = [Math.cos(a) * d, Math.sin(a) * d]
-    }
+  // Rows with a little disorder, so that no soil shows between the plants.
+  const [cols, rows] = [w, l].map((v) => Math.max(1, Math.round(v / 0.52)))
+  for (let i = 0; i < cols * rows; i++) {
+    const off = (k: number) => 0.5 + 0.7 * (hash(seed * k + i * k) - 0.5)
+    const x = (((i % cols) + off(3)) / cols - 0.5) * w
+    const z = ((Math.floor(i / cols) + off(7)) / rows - 0.5) * l
+    if (r && Math.hypot(x, z) > r - kerb - 0.2) continue
     // Colours lie in bands, as gardeners plant them.
-    const band = Math.floor(
-      ((r ? Math.hypot(x, z) / r : Math.abs(x) / hx) * 3) % 5,
-    )
+    const away = r ? Math.hypot(x, z) / r : Math.abs(hx > hz ? x / hx : z / hz)
+    const band = Math.floor(away * 3)
     const [petal, eye] = tones[(band + seed) % tones.length]
+    const tall = r ? 1.35 - 0.5 * away : 1.05
     b.stamp(PLANTS.flowers, {
       x,
       y: y1,
       z,
       turn: hash(i * 3 + seed) * 6,
-      size: [0.62, 0.9 + 0.5 * hash(i), 0.62],
+      size: [0.68, tall * (0.85 + 0.3 * hash(i)), 0.68],
       hues: ['#2c6a34', '#5fae48', eye, petal],
     })
   }

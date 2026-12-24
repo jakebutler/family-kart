@@ -64,7 +64,8 @@ import {
   carton,
   chain,
   dashes,
-  pawHole,
+  gate,
+  print,
   scratches,
   TOPS,
 } from './fort/clutter'
@@ -170,33 +171,29 @@ function* build(site: Site): Generator<string, void> {
   yield 'boxes'
   yield* dress(site, still)
   yield* rim(site)
-  for (const s of def.swats) {
-    // The hole is where the way from the kart to her meets something solid.
-    const d = Math.hypot(s.x - s.holeX, s.z - s.holeZ)
-    const [ux, uz] = [(s.x - s.holeX) / d, (s.z - s.holeZ) / d]
-    const flat = Math.abs(ux) > Math.abs(uz)
-    const yaw = flat
-      ? ux > 0
-        ? -Math.PI / 2
-        : Math.PI / 2
-      : uz > 0
-        ? 0
-        : Math.PI
-    const [nx, nz] = [-Math.sin(yaw), Math.cos(yaw)]
-    let out = 2.4
-    while (
-      out > -1.5 &&
-      !solidAt(def, s.holeX + nx * out, s.holeZ + nz * out, 0.8)
+  // Over the open doorways of the cat's room.
+  for (const { holeX: x, holeZ: z } of def.swats) {
+    if (Math.hypot(x, z) < 2 * def.cat!.r) continue
+    if (def.flaps.some((f) => Math.hypot(f.x - x, f.z - z) < 1)) continue
+    const yaw = Math.atan2(x, -z)
+    const top = Math.max(
+      ...def.blocks.filter((b) => b.look === 'wall').map((b) => b.y1),
     )
-      out -= 0.05
-    if (out <= -1.5) out = 0
-    const [x, z] = [s.holeX + nx * (out + 0.06), s.holeZ + nz * (out + 0.06)]
     site.both(0, (b, far) => {
       b.place(x, 0, z, yaw)
-      pawHole(b, far, 1.25, s.x + s.z)
+      gate(b, far, 9.4, top - 0.35, 1.7, x)
+      b.home()
     })
+    for (const s of [-1, 1]) {
+      const [px, pz] = [
+        x + Math.sin(yaw) * s * 0.2,
+        z - Math.cos(yaw) * s * 0.2,
+      ]
+      const turn = s > 0 ? yaw + Math.PI : yaw
+      stick(site.signs, 'word1', px, top + 1.02, pz, turn, 0.94)
+    }
   }
-  yield 'holes'
+  yield 'gates'
   litter(site)
 }
 
@@ -321,25 +318,27 @@ function lintel(b: Bag, far: boolean, blk: Block, seed: number, c: Corner) {
   if (far) return
   for (const { s, turn } of FACES) {
     // A paint pot was here: a row of paws over the door.
-    b.kind = KIND.plain
     for (let i = -2; i < 3; i++) {
-      const at = (x: number, y: number, r: number) =>
-        card(
-          b,
-          i % 2 ? c.hue : c.deep,
-          upright(i * 0.72 * s, blk.y0 + h * 0.42, s * (blk.hz + 0.012), turn),
-          ring(x, y, r, r, 12),
-          { thick: 0.02, folded: true },
-        )
-      at(0, -0.03, 0.1)
-      for (const k of [-1, 0, 1]) at(k * 0.12, 0.12 - Math.abs(k) * 0.04, 0.048)
+      const [x, y] = [i * 0.8 * s, blk.y0 + h * (i % 2 ? 0.4 : 0.6)]
+      const f = upright(x, y, s * (blk.hz + 0.012), turn)
+      print(b, f, i % 2 ? c.hue : c.deep, Math.min(0.2, h * 0.42))
     }
   }
 }
 
 /** Crinkly foil on hoops, like the tunnels that cats are given. */
 function tunnel(b: Bag, def: ArenaDef, blk: Block, seed: number) {
-  const along = solidAt(def, blk.x + blk.hx + 1, blk.z) ? 'z' : 'x'
+  // Something at the edge or behind it closes a side.
+  const shut = (sx: number, sz: number) =>
+    [0.2, 1.5].some((out) =>
+      solidAt(def, blk.x + sx * (blk.hx + out), blk.z + sz * (blk.hz + out)),
+    )
+  const [ew, ns] = [
+    shut(1, 0) && shut(-1, 0) && !shut(0, 1) && !shut(0, -1),
+    shut(0, 1) && shut(0, -1) && !shut(1, 0) && !shut(-1, 0),
+  ]
+  if (!ew && !ns) return
+  const along = ew ? 'z' : 'x'
   const [half, long] = along === 'z' ? [blk.hx, blk.hz] : [blk.hz, blk.hx]
   b.place(blk.x, 0, blk.z, along === 'z' ? 0 : Math.PI / 2)
   const tone = ['#b9a4f0', '#f0c46a', '#8fd6c8', '#f0a0b8'][seed % 4]
@@ -682,28 +681,76 @@ function* around(site: Site, plot: Plot): Generator<string, void> {
   lamps.add(0, 8, 0, MIDDLE_LAMP, 19, 1.1)
 }
 
-/** Holes in the boxes, and the paw that comes out of the one she chose. */
+/**
+ * Her paw, which comes from where she lies through the door that she chose. How
+ * far it is out, 0 to 1, while it feels about, strikes and goes home.
+ */
+function reach(n: number, wait: number) {
+  if (n < PAW_WARN) return wait
+  if (n < PAW_WARN + PAW_HIT)
+    return wait + ((1 - wait) * (n - PAW_WARN)) / PAW_HIT
+  const u = (n - PAW_WARN - PAW_HIT) / PAW_BACK
+  return 1 - (1 - wait) * smooth(u * 1.6)
+}
+const smooth = (u: number) => {
+  const v = Math.max(0, Math.min(1, u))
+  return v * v * (3 - 2 * v)
+}
+
 function paws(site: Site, phone: boolean): Mover[] {
-  return site.def.swats.map((s, i) =>
-    mover(phone, 7, jojoReach, (o, { battle, t }) => {
-      const { cat } = battle
-      const on = cat.swat === i
-      const n = cat.t
-      const yaw = Math.atan2(s.x - s.holeX, -(s.z - s.holeZ))
-      o.position.set(s.holeX, 0.05, s.holeZ)
-      o.rotation.set(0, -yaw, 0)
-      o.scale.setScalar(2)
-      o.visible = on
-      if (!on) return
-      const out =
-        n < PAW_WARN
-          ? 0.16 * Math.min(1, n / 20)
-          : n < PAW_WARN + PAW_HIT
-            ? 0.16 + (0.84 * (n - PAW_WARN)) / PAW_HIT
-            : Math.max(0, 1 - (n - PAW_WARN - PAW_HIT) / PAW_BACK)
-      grab(o, out, t, n < PAW_WARN ? 1 : 0)
-    }),
-  )
+  const { swats, cat } = site.def
+  return swats.map((s, i) => {
+    const [dx, dz] = [s.x - s.holeX, s.z - s.holeZ]
+    const far = Math.hypot(dx, dz)
+    const [ux, uz] = [dx / far, dz / far]
+    // The arm is 2.6 long before nought and 2.4 behind, which she hides.
+    const back = Math.hypot(s.holeX, s.holeZ) - cat!.r * 0.6
+    const size = Math.max(2.4, (far + back) / 5)
+    const root = far - 2.6 * size
+    const wait = Math.max(0.15, Math.min(0.6, 1 - (far - 1) / (2.75 * size)))
+    return mover(phone, 9, jojoReach, (o, { battle, t }) => {
+      const now = battle.cat
+      o.visible = now.swat === i
+      if (!o.visible) return
+      const n = now.t
+      const gone = PAW_WARN + PAW_HIT + PAW_BACK - n
+      const away = 7 * (1 - smooth(Math.min(n / 16, gone / 18)))
+      const d = root - away
+      o.position.set(s.holeX + ux * d, 0.05, s.holeZ + uz * d)
+      o.rotation.set(0, -Math.atan2(ux, -uz), 0)
+      o.scale.setScalar(size)
+      grab(o, reach(n, wait), t, n < PAW_WARN ? 1 : 0)
+    })
+  })
+}
+
+/** Doors for cats. The one that her paw comes through is held up by it. */
+function doors(site: Site, phone: boolean): Mover[] {
+  const { def } = site
+  return flaps(site, phone, door).map((m, i) => {
+    const f = def.flaps[i]
+    const paw = def.swats.findIndex(
+      (s) => Math.hypot(s.holeX - f.x, s.holeZ - f.z) < 1,
+    )
+    if (paw < 0) return m
+    const { x, z, holeX, holeZ } = def.swats[paw]
+    // Which way is out for one who looks along the door's yaw?
+    const out = Math.sign(
+      (x - holeX) * Math.sin(f.yaw) - (z - holeZ) * Math.cos(f.yaw),
+    )
+    return {
+      ...m,
+      play(o, frame) {
+        m.play(o, frame)
+        const { swat, t } = frame.battle.cat
+        if (swat !== paw) return
+        const gone = PAW_WARN + PAW_HIT + PAW_BACK - t
+        const open = smooth(Math.min(t / 16, gone / 18))
+        const shiver = 0.06 * Math.sin(frame.t * 15)
+        part(o, 'hinge').rotation.x = out * open * (1.25 + shiver)
+      },
+    }
+  })
 }
 
 /** A wall that slides, with stripes, arrows and a siren on top. */
@@ -1013,12 +1060,12 @@ export const FORT_LOOK: ArenaLook = {
     let hit = 0
     return castOf([
       ...sliders(site, phone),
-      ...flaps(site, phone, door),
+      ...doors(site, phone),
       ...paws(site, phone),
       clock(site, phone),
       mover(phone, 8, jojoLoaf, (o, { battle, race, t, dt }) => {
         o.position.set(cat!.x, 0.8, cat!.z)
-        o.scale.setScalar(3.6)
+        o.scale.setScalar(cat!.r * 0.78)
         for (const e of race.gp!.recent ?? race.gp!.events)
           if (e.kind === 'spring' && e.a === -1 && race.tick - e.tick < 4)
             hit = 1

@@ -5,6 +5,7 @@ import {
   BULB,
   card,
   FOIL,
+  type Frame,
   lying,
   type P2,
   rect,
@@ -540,6 +541,60 @@ export function pawHole(b: Bag, far: boolean, r: number, seed: number) {
   })
   scratches(b, r * 1.5, 1.9, seed)
   scratches(b, -r * 1.6, 1.5, seed + 4)
+}
+
+/**
+ * A strip of card high above an open doorway, from wall to wall. Somebody with
+ * claws has torn its lower edge.
+ */
+export function gate(
+  b: Bag,
+  far: boolean,
+  w: number,
+  y: number,
+  h: number,
+  seed: number,
+) {
+  const n = far ? 8 : 26
+  const line: P2[] = [
+    [w / 2, h],
+    [w * 0.3, h + 0.7],
+    [-w * 0.3, h + 0.7],
+    [-w / 2, h],
+  ]
+  for (let i = 0; i <= n; i++) {
+    const u = i / n
+    // High in the middle, where she passes, with teeth all along.
+    const up = 0.75 * Math.sin(u * Math.PI) ** 0.7
+    line.push([
+      (u - 0.5) * w,
+      up + (i % 2 ? 0.3 : 0) * (0.4 + 0.8 * hash(seed + i)),
+    ])
+  }
+  card(b, kraft(seed), upright(0, y, 0.16), line, { thick: 0.32 })
+  if (far) return
+  for (const turn of [0, Math.PI]) {
+    const s = turn ? -1 : 1
+    for (const k of [-1, 1]) {
+      const f = upright(k * w * 0.4, y + h * 0.72, s * 0.175, turn)
+      print(b, f, '#5a3a24', 0.34)
+    }
+  }
+}
+
+/** The print of a paw, `r` big. */
+export function print(b: Bag, f: Frame, color: string, r: number) {
+  b.kind = KIND.plain
+  const dab = (x: number, y: number, rx: number, ry: number) =>
+    card(b, color, f, ring(x * r, y * r, rx * r, ry * r, 16), {
+      thick: 0.02,
+      folded: true,
+    })
+  dab(0, -0.25, 0.75, 0.6)
+  dab(-0.95, 0.4, 0.28, 0.36)
+  dab(-0.35, 0.82, 0.29, 0.38)
+  dab(0.35, 0.82, 0.29, 0.38)
+  dab(0.95, 0.4, 0.28, 0.36)
 }
 
 /** Four lines that claws draw on card. */

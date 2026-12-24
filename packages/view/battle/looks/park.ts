@@ -60,6 +60,9 @@ import {
   tree,
 } from './park/pieces'
 
+/** The path all round: metres from the wall to its middle, and its width. */
+const LOOP = 3.3
+const WIDE = 4.7
 const PAVING = '#d6b487'
 const VIOLET = '#8a55d0'
 
@@ -77,21 +80,26 @@ function* build(site: Site): Generator<string, void> {
   site.floor(0, 1.5, mown, KIND.lawn, 1.2)
   yield 'lawn'
   const { r, x, z } = heart(site)
+  const wells = def.blocks.filter((b) => b.look === 'fountain')
   site.both(0, (b, far) => {
     b.home()
-    path(b, far, room, round(room, 5.2), 5.6, PAVING)
-    // Ways from the square to all four sides.
-    const [ex, ez] = [room.hx - 6.2, room.hz - 6.2]
+    path(b, far, room, round(room, LOOP), WIDE, PAVING)
+    // Ways from the square to all four sides, or to what stands in between.
+    const reach = LOOP + WIDE / 2 + 0.1
+    const [ex, ez] = [room.hx - reach, room.hz - reach]
     for (const [dx, dz] of [
       [1, 0],
       [-1, 0],
       [0, 1],
       [0, -1],
     ]) {
-      const from: P2 = [x + dx * (r + 3), z + dz * (r + 3)]
+      if (wells.some((w) => w.x * dx + w.z * dz > r)) continue
+      const from: P2 = [x + dx * (r + 5.1), z + dz * (r + 5.1)]
       path(b, far, room, [from, [dx * ex, dz * ez]], 5, PAVING)
     }
     plaza(b, far, room, x, z, Math.max(0, r - 0.4), r + 5.2)
+    for (const w of wells)
+      plaza(b, far, room, w.x, w.z, w.r - 0.3, w.r + 2.1, 0.08)
   })
   yield 'paths'
   let n = 0
@@ -315,8 +323,8 @@ function parade(site: Site, phone: boolean): Mover {
   const { blocks } = site.def
   const mid = heart(site)
   const roof = blocks.find((b) => b.look === 'bandroof')
-  const top = (roof?.y1 ?? 5) + (roof ? 3 : 1.4)
-  const up = 3.6
+  const top = roof ? roof.y0 + 3.8 : 6.5
+  const up = 2.2
   return mover(
     phone,
     9,
