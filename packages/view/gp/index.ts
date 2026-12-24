@@ -118,6 +118,8 @@ export class GpWorld {
   protected shadows: SunShadow | null = null
   protected finish: Finish | null = null
   protected film = blankFinishing()
+  /** Whom the pane shows and how, when that is worth saying. */
+  caption = ''
   /** How much of the film's work is left out to keep the game smooth. */
   trim: Trim = 0
   /** What each pane gets of it in this frame. */
