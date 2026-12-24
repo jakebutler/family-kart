@@ -53,10 +53,10 @@ export class Ring {
           float veil = pow(clamp(1.0 - up / ${HIGH.toFixed(1)}, 0.0, 1.0), 1.5);
           float foot = exp(-max(up, 0.0) * 2.2);
           float edge = exp(-abs(up - 1.2) * 14.0);
-          vec3 c = mix(vec3(1.0, 0.08, 0.2), vec3(1.0, 0.42, 0.05), veil * bars);
-          float a = veil * (0.2 + 0.26 * bars * climb);
+          vec3 c = mix(vec3(1.5, 0.05, 0.22), vec3(1.8, 0.5, 0.06), veil * bars * climb);
+          float a = veil * (0.42 + 0.34 * bars * climb);
           c = mix(c, mix(vec3(1.0, 0.1, 0.16), vec3(1.0, 0.93, 0.8), tape), band);
-          a = mix(a, 0.72, band);
+          a = mix(a, 0.85, band);
           c += vec3(1.0, 0.6, 0.25) * (foot * 0.5 + edge * 1.2);
           a = max(a, edge * 0.95);
           // One that is right before the lens does not blind it.
@@ -87,7 +87,8 @@ export class Ring {
       !!st &&
       st.sudden >= 0 &&
       race.gp?.flow === 'race'
-    this.show += ((on ? 1 : 0) - this.show) * Math.min(1, dt * 3)
+    if (on) this.show = Math.min(1, (st.clock - st.sudden) / 50)
+    else this.show *= Math.exp(-dt * 3)
     this.mesh.visible = this.show > 0.02
     if (!this.mesh.visible) return
     // At the end it goes out where it stood.

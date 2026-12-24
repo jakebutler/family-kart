@@ -9,6 +9,7 @@ import {
   initBattle,
   leaveBattle,
   prank,
+  refuge,
   START_BALLOONS,
   stepBattle,
   type ArenaKey,
@@ -255,6 +256,39 @@ describe('rules', () => {
     b.invulnTicks = 0
     stepBattle(race, new Map())
     expect(drivers[1].balloons).toBe(0)
+  })
+
+  it('shows the way back into the ring, and takes a balloon at last', () => {
+    const { race, a, drivers } = pair()
+    expect(refuge(race, 0)).toBeNull()
+    race.battle!.clock = 118 * 60
+    race.battle!.sudden = 90 * 60
+    const told: number[] = []
+    for (let i = 0; i < 200 && drivers[0].balloons === 3; i++) {
+      Object.assign(a, { x: 0, z: -21, vx: 0, vz: 0 })
+      stepBattle(race, new Map())
+      for (const e of race.gp!.events)
+        if (e.kind === 'dread' && !e.seat) told.push(e.a)
+      if (i === 30) expect(refuge(race, 0)).toMatchObject({ x: 0, gone: true })
+    }
+    expect(told).toEqual([0, 1, 2, 3])
+    expect(drivers[0].balloons).toBe(2)
+    expect(race.gp!.events.map((e) => e.kind)).toContain('balloon')
+  })
+
+  it('leads out of a globe that goes dark through a portal', () => {
+    const race = go(start('mantel', 1, [0, 1]))
+    const st = race.battle!
+    st.sudden = st.clock
+    const { room } = st.drivers[0]
+    st.dark[room] = 1
+    const way = refuge(race, 0)!
+    const k = kart(race, 0)
+    const door = arenaOf('mantel').portals.find(
+      (p) => Math.hypot(p.x - k.x - way.x, p.z - k.z - way.z) < 0.01,
+    )
+    expect(way.gone).toBe(false)
+    expect(door?.room).toBe(room)
   })
 
   it('ends when all but one have gone', () => {

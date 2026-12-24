@@ -794,7 +794,7 @@ function stepSudden(s: Space, race: Race) {
   } else {
     const left = st.dark.filter((d) => !d).length
     // One globe after the other, first the ones that nobody is in.
-    const due = Math.floor(t / (11 * HZ)) + 1
+    const due = Math.floor(t / ((st.level === 'easy' ? 8 : 11) * HZ)) + 1
     if (left > 1 && st.dark.length - left < due) {
       let best = -1
       let least = Infinity

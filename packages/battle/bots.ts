@@ -43,6 +43,9 @@ const SKILL = {
     waste: 0.6,
     /** How often it lets a person get away. */
     kind: 0.55,
+    /** Does it cut others off, and how much it likes company at a box. */
+    cuts: false,
+    company: 1,
   },
   normal: {
     pace: 0.93,
@@ -58,6 +61,8 @@ const SKILL = {
     sneak: 1.5,
     waste: 0.15,
     kind: 0.15,
+    cuts: true,
+    company: 1,
   },
   hard: {
     pace: 1,
@@ -73,6 +78,8 @@ const SKILL = {
     sneak: 2.5,
     waste: 0,
     kind: 0,
+    cuts: true,
+    company: 0.3,
   },
 }
 
@@ -248,7 +255,7 @@ function plan(
   const gp = race.gp!
   const me = st.drivers[k.seat]
   const tick = race.tick
-  const { spare, eager, shy, kind, sneak } = SKILL[skill]
+  const { spare, eager, shy, kind, sneak, cuts, company } = SKILL[skill]
   const rnd = (n: number) => gpSample(race.seed, k.seat, tick * 13 + n)
   const start = near(nav, k.x, k.y, k.z, me.room, st.pattern)
   dangers(s, race, k, nav, b.extra, shy)
@@ -306,7 +313,7 @@ function plan(
           const far = Math.hypot(o.x - p.x, o.z - p.z)
           if (far > 5) lively = Math.max(lively, 13 - far * 0.45)
         }
-      offer(n, 44 - dist[n] + lively)
+      offer(n, 44 - dist[n] + lively * company)
     })
   // Everybody is after the spare balloon.
   if (st.spare.at >= 0) {
@@ -342,7 +349,9 @@ function plan(
     if (o.starTicks > 40) value -= 90
     if (b.foe === o.seat) value += 6
     const cut =
-      dist[n] > 9 && (armed || hot) ? ambush(s, nav, dist, o, d.room) : -1
+      cuts && dist[n] > 9 && (armed || hot)
+        ? ambush(s, nav, dist, o, d.room)
+        : -1
     offer(cut < 0 ? n : cut, value, o.seat)
     // With the last balloon and nothing in hand, make off.
     const scary =

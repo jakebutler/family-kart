@@ -27,7 +27,7 @@ export const CORNERS: readonly Corner[] = [
     pale: '#ff9a80',
     deep: '#8f1f1a',
     bulbs: ['#ff4a34', '#ffd9a0', '#ff7a5a'],
-    lamp: '#ffb693',
+    lamp: '#ffccb2',
   },
   {
     key: 'rocket',
@@ -62,7 +62,7 @@ export const CORNERS: readonly Corner[] = [
 ]
 
 /** Light of the middle, where she sleeps. */
-export const MIDDLE_LAMP = '#ffb27c'
+export const MIDDLE_LAMP = '#ffd2a8'
 
 export const cornerAt = (x: number, z: number) =>
   CORNERS.find((c) => c.sx === (x < 0 ? -1 : 1) && c.sz === (z < 0 ? -1 : 1))!
