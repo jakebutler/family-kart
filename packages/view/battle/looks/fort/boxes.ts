@@ -362,12 +362,16 @@ function doodle(
   z: number,
   corner: Corner,
   seed: number,
+  mid = 0,
 ) {
   const { kind } = b
   b.kind = KIND.plain
   const s = Math.sign(z)
   const frame =
-    s > 0 ? upright(0, 0, z + 0.01) : upright(0, 0, z - 0.01, Math.PI)
+    s > 0 ? upright(mid, 0, z + 0.01) : upright(mid, 0, z - 0.01, Math.PI)
+  // A layer on top of that one.
+  const nose =
+    s > 0 ? upright(mid, 0, z + 0.02) : upright(mid, 0, z - 0.02, Math.PI)
   const put = (line: P2[], color: string, holes?: P2[][]) =>
     card(b, color, frame, line, { thick: 0.012, folded: true, holes })
   // A stroke of a fat pen, never quite straight.
@@ -400,7 +404,7 @@ function doodle(
       return [x + Math.cos(a) * r, y + Math.sin(a) * r]
     })
   const tone = (i: number) => CRAYONS[Math.floor(hash(seed + i) * 6)]
-  const k = Math.min(1, w / 2.6, h / 2.6)
+  const k = Math.min(1.35, w / 2.1, h / 2.1)
   const x = (hash(seed * 1.7) - 0.5) * Math.max(0, w - 2.2 * k)
   const y = h * (0.44 + 0.08 * hash(seed * 2.9))
   const at = (u: number, v: number): P2 => [x + u * k, y + v * k]
@@ -432,14 +436,32 @@ function doodle(
   } else if (style === 1) {
     // Holes to carry it by, dark inside.
     for (const u of w > 2.6 ? [-w / 4, w / 4] : [0]) {
-      put(ring(u, h * 0.7, 0.44, 0.17, 20), '#7a4c26')
-      put(ring(u, h * 0.7 - 0.02, 0.38, 0.12, 20), '#1d110a')
+      put(ring(u, h * 0.72, 0.5, 0.2, 20), '#7a4c26')
+      card(b, '#1d110a', nose, ring(u, h * 0.72 - 0.02, 0.43, 0.14, 20), {
+        thick: 0.01,
+        folded: true,
+      })
     }
+    // Under them a car, in one go.
     stroke(
-      [at(-0.6, -0.55), at(-0.2, -0.38), at(0.2, -0.6), at(0.65, -0.4)],
+      [
+        at(-0.75, -0.55),
+        at(-0.72, -0.3),
+        at(-0.4, -0.25),
+        at(-0.2, 0.02),
+        at(0.22, 0.02),
+        at(0.42, -0.25),
+        at(0.74, -0.3),
+        at(0.76, -0.55),
+        at(-0.72, -0.56),
+      ],
       corner.hue,
-      0.05,
+      0.04,
     )
+    for (const u of [-0.42, 0.42])
+      put(ring(...at(u, -0.58), 0.17 * k, 0.17 * k, 16), PEN, [
+        ring(...at(u, -0.58), 0.08 * k, 0.08 * k, 12),
+      ])
   } else if (style === 2) {
     // The sun, with a face.
     put(ring(x, y, 0.46 * k, 0.46 * k, 22), '#f6c02c')
@@ -455,8 +477,6 @@ function doodle(
         0.05,
       )
     }
-    const nose =
-      s > 0 ? upright(0, 0, z + 0.02) : upright(0, 0, z - 0.02, Math.PI)
     for (const u of [-0.16, 0.16])
       card(b, PEN, nose, ring(...at(u, 0.1), 0.05 * k, 0.08 * k, 12), {
         thick: 0.01,
@@ -609,7 +629,21 @@ export function wall(
     sheets(b, far, w, h, l, seed, holes)
   } else if (look === 'open') {
     crate(b, far, w, h, l, { seed, open: true })
-    if (!far) filling(b, w, h, l, seed)
+    if (!far) {
+      filling(b, w, h, l, seed)
+      const n = Math.max(1, Math.round(w / 3.6))
+      for (let i = 0; i < n; i++)
+        for (const s of [-1, 1])
+          doodle(
+            b,
+            w / n,
+            h,
+            (s * l) / 2,
+            corner,
+            seed + i * 3 + s,
+            ((i + 0.5) / n - 0.5) * w,
+          )
+    }
   } else if (look === 'gift') gift(b, far, w, h, l, seed, corner)
   else if (look === 'printed') {
     crate(b, far, w, h, l, { seed, color: '#e6dcc8', tapeColor: '#c9bfa8' })
@@ -632,7 +666,7 @@ export function wall(
       })
       if (!far)
         for (const s of [-1, 1])
-          if (wide > 1.6 && hash(seed * 1.9 + i * 5 + s) < 0.8)
+          if (wide > 1.4 && hash(seed * 1.9 + i * 5 + s) < 0.94)
             doodle(b, wide, tall, (s * deep) / 2, corner, seed + i * 3 + s)
       x += wide
     }

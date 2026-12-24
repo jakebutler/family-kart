@@ -431,11 +431,19 @@ export function hedge(b: Bag, far: boolean, blk: Block, seed: number) {
         z: long ? v : u,
         turn:
           (long ? Math.PI / 2 : 0) + (hash(i + s + seed) > 0.5 ? Math.PI : 0),
-        size: [(deep * 0.56) / 0.86, h / 1.02, run / n / 1.4],
+        size: [(deep * 0.56) / 0.86, h / 1.02, (1.05 * run) / n / 1.4],
         hues: ['#2c6b30', '#6fb848', '#6b4a36', '#ffffff'],
       })
     }
   for (const s of [-1, 1]) {
+    const end = s * (run / 2 - 0.2)
+    b.stamp(PLANTS.hedge, {
+      x: long ? end : 0,
+      z: long ? 0 : end,
+      turn: long ? 0 : Math.PI / 2,
+      size: [0.5, h / 1.03, (deep - 0.06) / 1.42],
+      hues: ['#2c6b30', '#6fb848', '#6b4a36', '#ffffff'],
+    })
     const [x, z] = long
       ? [s * (w / 2 - l * 0.42), 0]
       : [0, s * (l / 2 - w * 0.42)]
@@ -450,10 +458,10 @@ export const GOLDEN = ['#b5781a', '#ffd65a', '#6b4a36', '#ffd65a']
 
 export function tree(b: Bag, blk: { r: number; style?: number }, seed: number) {
   const kinds: { model: Model; tall: number; hues?: string[] }[] = [
-    { model: PLANTS.oak, tall: 0.92 },
-    { model: PLANTS.oak, tall: 0.86, hues: COPPER },
+    { model: PLANTS.lime, tall: 0.92 },
+    { model: PLANTS.lime, tall: 0.86, hues: COPPER },
     { model: PLANTS.cherry, tall: 1.05 },
-    { model: PLANTS.oak, tall: 0.98, hues: GOLDEN },
+    { model: PLANTS.lime, tall: 0.98, hues: GOLDEN },
   ]
   const { model, tall, hues } =
     kinds[Math.abs(blk.style ?? seed) % kinds.length]
