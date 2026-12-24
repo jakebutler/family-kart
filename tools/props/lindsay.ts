@@ -7,6 +7,12 @@ import * as k from '../../packages/view/gp/themes/lindsay/machines'
 import * as m from '../../packages/view/gp/themes/lindsay/models'
 import { mallet } from '../../packages/view/gp/themes/lindsay/play'
 import { brew } from '../../packages/view/gp/themes/lindsay/squeezer'
+import { works } from '../../packages/view/gp/themes/lindsay/throat'
+import {
+  FIRST,
+  GROWN,
+  LITTER,
+} from '../../packages/view/gp/themes/lindsay/trees'
 import * as w from '../../packages/view/gp/themes/lindsay/works'
 import type { Props } from '../gp-props'
 
@@ -92,4 +98,10 @@ export const PROPS: Props = {
   garden: (b, far) => m.garden(b, far),
   greatTree: m.greatTree,
   clock: m.clock,
+  ...Object.fromEntries(
+    Object.entries({ ...GROWN, firstTree: FIRST, litter: LITTER }).map(
+      ([name, model]) => [name + 'Grown', (b: Bag) => b.stamp(model)],
+    ),
+  ),
+  packerWorks: rig(works),
 }

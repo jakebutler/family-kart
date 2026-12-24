@@ -128,18 +128,23 @@ const photo = (url: string) =>
 /** The picture of whoever drives in this seat. */
 export const portrait = (seat: number) => face(crew[seat] ?? 0)
 
-export const hasPhoto = (look: number) => photos.has(look)
+/** Photos on their way, by look. The drawing stays until one is here. */
+const coming = new Map<number, string>()
 
-/**
- * Everybody has changed clothes: the old photos are no good. Returns the looks
- * whose old photo still hangs somewhere, for the studio to take again.
- */
-export function dropPhotos() {
-  const old = [...photos.keys()]
-  photos.clear()
-  return old.filter((look) =>
-    document.querySelector(`svg.portrait[data-look="${look}"]`),
-  )
+export const hasPhoto = (look: number) => photos.has(look) || coming.has(look)
+
+/** Hangs the photo at `url` as soon as it has come. The last one asked wins. */
+export function awaitPhoto(look: number, url: string) {
+  coming.set(look, url)
+  const image = new Image()
+  const done = (here: boolean) => {
+    if (coming.get(look) !== url) return
+    coming.delete(look)
+    if (here) hangPhoto(look, url)
+  }
+  image.onload = () => done(true)
+  image.onerror = () => done(false)
+  image.src = url
 }
 
 /** Puts a new photo in every picture of this look, now and from here on. */

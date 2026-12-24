@@ -749,6 +749,9 @@ Try one on any course with `--sky noon|sunset|night|frost` in `gp-shoot` and
   behind the camera everything looks flat.
 - The sky's `horizon` code may use `uNight`. Dim painted snow and white walls
   with it, and light painted windows.
+- For fireworks in `horizon` call `fireworkAt(p, t, seed)`: `p` from where it
+  bursts, `t` from 0 to 1. A rocket climbs, stars fly out with tails, sink and
+  glitter. `themes/francisco/sky.ts` shows six at a time.
 - For mountains in `horizon` call `cragAt(d, az, crest, lean, rock, snow, wood,
 rough)` from `sky.ts`: ridges and spurs, broad fields of snow, forest at the foot
   and the light of the sun. `themes/falls/sky.ts` shows how. A flat triangle in one
@@ -801,6 +804,8 @@ stage.lamps.add(x, y, z, '#ff9a3c', 9, 2) // anywhere
   is held back and strong light is capped, so only the pools stand out.
 - The finish gives `night` real blacks, more contrast and an eye that opens less.
   Do not add `lift` or `exposure` to make a night readable: add a lamp.
+- Within some 40 m of the lens the finish lifts what no lamp reaches, and
+  headlights spill to the sides, so a stretch without lamps can still be driven.
 - A pale colour with `glow` becomes a paper lantern, bright in the middle and warm
   toward its rim. A strong colour becomes neon.
 - On a stack of roads all light hangs between the lowest and highest lamp of the
@@ -808,6 +813,17 @@ stage.lamps.add(x, y, z, '#ff9a3c', 9, 2) // anywhere
 - Lamps cannot move. A moving light is a `glow` on its model. Only the karts
   have real headlights, and those light the road ahead of them at night.
 - Signs dim at night unless their look has `lit: true` or a lamp is near.
+
+### Near the lens
+
+- Rivals leave the picture within a fifth of a second, seen through like glass,
+  when they hide more than a tenth of it. Their shields, flames and rings go with
+  them: set `shells.owner` or `decals.owner` to the seat while you add yours. The
+  shield of somebody else is only a thin rim.
+- Clouds of dust, blasts and rings fade out before they reach the lens. Never let
+  something thin and wide hang there: it lies over the whole picture.
+- Never dissolve a thing in a grid of dots. Fade it like `veiled` in `coat.ts`,
+  its depth first and its colours once, or cut a clean hole like `peep`.
 
 ### Surfaces
 
@@ -848,7 +864,9 @@ These say more precisely what a thing is made of. Use them wherever they fit:
 | `peel`, `candy`              | Citrus skin with pores, light comes through a little; sugar with a coat |
 | `bulb`                       | A lamp of glass. `phase` below 0.5 breathes, above it blinks            |
 
-- Each kind is a picture of 1024 by 1024 points that knows height, roughness and
+- Paint greens as fresh as you like: all grass goes through `turfed` in `light.ts`,
+  which makes it deeper and lays it out in patches, so that karts stand out.
+- Each kind is a picture of 896 by 896 points that knows height, roughness and
   tint, laid on the best side of the shape in real metres. It mirrors, wears and
   gathers dirt by itself. Paint only the colour, and do not paint in shade.
 - The pen has more than `kind`: `glow` (light of its own), `phase` (0 to 1, a die

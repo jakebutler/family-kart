@@ -10,6 +10,7 @@ import { face } from '../../packages/contracts/faces'
 import { casting } from './crew'
 import { type Race, clock } from '../../packages/sim'
 import type { Skill } from '../../packages/sim/skill'
+import { CLASS } from '../../packages/sim/trial'
 import { gpOn } from './gp-courses'
 
 export const levelName = { easy: 'Family', normal: 'Standard', hard: 'Expert' }
@@ -60,14 +61,15 @@ if (typeof document !== 'undefined')
   })
 
 // Most Grand Prix courses share a key with an older, shorter circuit. Their
-// medals are kept apart.
+// medals are kept apart, and so are those of another class.
 const prefix = (id: string, skill: Skill) =>
   'family-kart:solo:' +
   (gpOn(id) && id !== 'falls' ? 'gp' : '1') +
   ':' +
   id +
   ':' +
-  skill
+  skill +
+  (gpOn(id) && CLASS[skill] !== 'rally' ? ':' + CLASS[skill] : '')
 const medals = ['Gold', 'Silver', 'Bronze']
 function prior(id: string, skill: Skill) {
   if (id !== 'studio')

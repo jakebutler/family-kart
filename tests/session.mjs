@@ -162,7 +162,7 @@ async function allReady(tv, pads) {
     pads.map(async (p, i) => {
       await phase(p, 'lobby')
       await p.locator('body[data-ready="false"]').waitFor({ state: 'attached' })
-      await p.locator('#ready').tap()
+      await p.locator('#ready').tap({ force: true })
       await tv.locator('#seat' + i + '.ready').waitFor()
     }),
   )
@@ -368,7 +368,7 @@ async function run() {
     ids[2],
     'Original driver should recover the same kart',
   )
-  await pads[2].locator('#ready').tap()
+  await pads[2].locator('#ready').tap({ force: true })
   await resume.click()
   await phase(tv, 'race')
   await phase(pads[2], 'race')

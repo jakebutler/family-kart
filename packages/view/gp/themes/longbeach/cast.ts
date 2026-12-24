@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {
   BAIL,
+  BARREL,
   BUMP,
   LANES,
   PIPE0,
   PIPE1,
   PLUNGER,
+  TOP,
 } from '../../../../gp/courses/longbeach'
 import { blankFrame, type GpFrame, sampleAt } from '../../../../gp/track'
 import type {
@@ -30,10 +32,12 @@ import { onMag } from '../../mag'
 import { type Bag, KIND } from '../../mesh'
 import { swingFlipper } from '../../pinball'
 import { joint, type Rig } from '../../rig'
+import { ball, hoop } from '../../shapes'
 import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
-import { dolphin, ghosts, jelly, seal, thief } from './beasts'
+import { airship } from './airship'
+import { dolphin, flyingFish, ghosts, jelly, seal, thief } from './beasts'
 import { bowling, carriage, CARS, disc, lowrider, mattress } from './cars'
 import { alongTwin, twinAt, twinOf, YAWN, YAWN_SIZE } from './coaster'
 import { Paint } from './floor'
@@ -50,8 +54,9 @@ import {
   sling,
   target,
 } from './toys'
-import { karts } from './watch'
+import { karts, splashes, surfing } from './watch'
 import { veil } from './wave'
+import { onRail, RAIL } from './wireform'
 
 const TAU = Math.PI * 2
 const { sin, cos, min, max, floor } = Math
@@ -486,6 +491,8 @@ function score(p: GpHazardPose, f: Frame, worth: number) {
   return hit
 }
 
+/** When each bumper was last run into, by the number of the hazard. */
+const woken = new Map<number, number>()
 const bumpers: Role = {
   radius: 3,
   always: true,
@@ -496,7 +503,18 @@ const bumpers: Role = {
     const wink = floor(f.t * 3) % 8 === p.id % 8
     part(o, 'ring').position.y = 1.02 - sin(min(1, hit * 1.6) * Math.PI) * 0.55
     part(o, 'cap').position.y = 1.66 + hit * 0.28
-    part(o, 'cap').rotation.y = Math.PI / 12 + hit * 0.5
+    o.scale.setScalar(1.18)
+    // She is woken with a jolt, and nods off again.
+    const up = hit > 0 ? f.t : (woken.get(p.id) ?? -9)
+    woken.set(p.id, up)
+    const awake = f.t - up < 1.6 && f.t >= up
+    lit(part(o, 'woke'), awake)
+    lit(part(o, 'nap'), !awake)
+    part(o, 'head').rotation.set(
+      0.96 + (awake ? -0.1 : sin(f.t * 1.4 + p.id) * 0.05) + hit * 0.3,
+      0,
+      awake ? sin(f.t * 22) * 0.12 * max(0, 1 - (f.t - up)) : 0,
+    )
     lit(part(o, 'flash'), hit > 0.12 || wink)
   },
 }
@@ -539,7 +557,8 @@ const steelball: Role = {
   make: clay(pinball),
   play(o, p, f) {
     score(p, f, 10000)
-    part(o, 'ball').rotation.x = -p.turn
+    o.scale.setScalar(1.27)
+    part(o, 'ball').rotation.x = -p.turn / 1.27
   },
 }
 
@@ -637,7 +656,6 @@ function yawn(track: GpTrack, phone: boolean): Steps<Mover>[] {
   ]
 }
 
-/** On boards, high on the wall of the wave or outside on its face. */
 /**
  * Jojo rides the wave beside whoever plays, on a board, and has seen better
  * waves. She waits near its mouth, goes along a little ahead, and stays behind
@@ -646,31 +664,177 @@ function yawn(track: GpTrack, phone: boolean): Steps<Mover>[] {
 function companion(track: GpTrack, phone: boolean): Steps<Mover>[] {
   const [home, last] = [PIPE0 + 44, PIPE1 - 30]
   let s = home
-  let lat = 12
+  let lat = 9
   let bank = 0
-  const it = mover(phone, 7, jojoSurf, (o, f) => {
+  const here = { x: 0, y: 0, z: 0, on: false }
+  surfing.set(track, here)
+  const it = mover(phone, 8, jojoSurf, (o, f) => {
     let k: GpKart | undefined
     for (const e of karts.get(track) ?? [])
       if (e.wrapS > PIPE0 - 40 && e.wrapS < PIPE1 && (!k || e.seat < k.seat))
         k = e
-    const go = k ? max(home, min(last, k.wrapS + 12)) : home
+    const go = k ? max(home, min(last, k.wrapS + 9.5)) : home
     // As fast as the kart, and faster while she catches up.
     const v = go > home && go < last && k ? Math.hypot(k.vx, k.vz) : 0
     if (Math.abs(go - s) > 90) s = go
     s += (v + (go - s) * 1.8) * f.dt
-    const want = 11.5 + sin(f.t * 0.55) * 3.5
-    const drift = (want - lat) * min(1, f.dt * 2)
-    lat += drift
+    // On the wall to the right of whoever comes, wherever that is.
+    const want = (k ? around(track, k) : 0) + 9.6 + sin(f.t * 0.55) * 1.6
+    const drift = turned(want - lat) * min(1, f.dt * 2.6)
+    lat = turned(lat + drift)
     bank += (max(-1, min(1, drift / max(f.dt, 0.001) / 4)) - bank) * 0.06
     stand(o, onMag(track, s, lat, 0.12 + sin(f.t * 2.3) * 0.08))
-    o.scale.setScalar(1.9)
+    o.scale.setScalar(2.6)
+    Object.assign(here, onMag(track, s, lat, 3.4), { on: !!k })
+    // The board goes forward. She does not: somebody might be watching.
+    part(o, 'body').parent!.rotation.y = 2.62 + sin(f.t * 0.7) * 0.22
     o.rotateY(0.12)
     o.rotateZ(-bank * 0.35 + sin(f.t * 1.7) * 0.05)
     o.rotateX(sin(f.t * 1.3) * 0.05 + 0.05)
     // Now and then she looks across at you, and away again.
     stir(o, f.t, { turn: bank, look: sin(f.t * 0.6) * 0.9 - 0.3, bump: 0.3 })
   })
-  return [it]
+  return [it, ...leaps(track, phone), shoal(track, phone)]
+}
+
+/** Metres round the hollow of the wave, by the shorter way. */
+const turned = (lat: number) => {
+  const all = TAU * BARREL
+  return lat - all * Math.round(lat / all)
+}
+
+/** How far round the hollow a kart is, from its floor to the right. */
+function around(track: GpTrack, k: GpKart) {
+  const q = sampleAt(track, k.wrapS, near)
+  const r = q.pipe || 40
+  const h = Math.hypot(q.nx, q.nz) || 1
+  const u = -((k.x - q.x) * q.nx + (k.z - q.z) * q.nz) / h
+  return Math.atan2(u, r - (k.y - q.y)) * BARREL
+}
+
+/** The first who drives in the wave, or nobody. */
+const inside = (track: GpTrack) => {
+  let first: GpKart | undefined
+  for (const k of karts.get(track) ?? [])
+    if (k.wrapS > PIPE0 + 4 && k.wrapS < PIPE1 - 46)
+      if (!first || k.seat < first.seat) first = k
+  return first
+}
+
+/** Two dolphins who leap from wall to wall over whoever drives below. */
+function leaps(track: GpTrack, phone: boolean): Steps<Mover>[] {
+  const LONG = 1.75
+  return [0, 1].map((i) => {
+    let from = -10
+    let s0 = PIPE0 + 60
+    let way = 1
+    let wet = 0
+    let floor0 = 0
+    return mover(
+      phone,
+      5,
+      clay(dolphin),
+      (o, f) => {
+        const k = inside(track)
+        if (f.t < from) from = f.t - 9
+        if (f.t - from > 4.6 && k) {
+          from = f.t + i * 0.34
+          s0 = k.wrapS + 38 + i * 3.4
+          floor0 = around(track, k)
+          way = floor(f.t) % 2 ? 1 : -1
+          wet = 0
+        }
+        const u = (f.t - from) / LONG
+        if (u <= 0 || u >= 1) return void o.scale.setScalar(0.0001)
+        const x = way * (u * 2 - 1) * 8.2
+        const y = 2.6 + 7.6 * (1 - (u * 2 - 1) ** 2)
+        const p = onMag(track, s0 + u * 9, floor0, 0)
+        const [vx, vy] = [way * 16.4, -30.4 * (u * 2 - 1)]
+        const v = Math.hypot(vx, vy, 9)
+        const at = (a: number, b: number, c: number, k: 'x' | 'y' | 'z') =>
+          a * p[`r${k}`] + b * p[`u${k}`] + c * p[`f${k}`]
+        const nose = (k: 'x' | 'y' | 'z') => -at(vx, vy, 9, k) / v
+        const w = Math.hypot(vx, vy)
+        // Its back is on the outside of the bow.
+        const top = (k: 'x' | 'y' | 'z') =>
+          at((-vy / w) * way, (vx / w) * way, 0, k)
+        LEAP[2].set(nose('x'), nose('y'), nose('z'))
+        LEAP[1].set(top('x'), top('y'), top('z'))
+        LEAP[0].crossVectors(LEAP[1], LEAP[2]).normalize()
+        LEAP[1].crossVectors(LEAP[2], LEAP[0])
+        o.quaternion.setFromRotationMatrix(
+          m4.makeBasis(LEAP[0], LEAP[1], LEAP[2]),
+        )
+        o.position.set(
+          p.x + at(x, y, 0, 'x'),
+          p.y + at(x, y, 0, 'y'),
+          p.z + at(x, y, 0, 'z'),
+        )
+        o.scale.setScalar(1.5)
+        const beat = f.t * 9 + i
+        part(o, 'body').rotation.x = sin(beat) * 0.1
+        part(o, 'fluke').rotation.x = sin(beat - 0.9) * 0.45
+        // Out of one wall, and into the other.
+        if ((wet < 1 && u > 0.04) || (wet < 2 && u > 0.93)) {
+          wet++
+          const { x, y, z } = o.position
+          splashes.push({ x, y, z, big: 1 })
+        }
+      },
+      170,
+    )
+  })
+}
+const LEAP = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
+
+/** Flying fish, a dozen, who hop along the other wall beside a kart. */
+function shoal(track: GpTrack, phone: boolean): Steps<Mover> {
+  const N = phone ? 7 : 14
+  let s = PIPE0 + 50
+  let lat = 0
+  const fish = (far: boolean) => {
+    const root = joint(null, 0, 0, 0)
+    for (let i = 0; i < N; i++)
+      joint(root, 0, 0, 0, (b) => {
+        flyingFish(b, far, i)
+      }).name = `f${i}`
+    return root as T.Group
+  }
+  return mover(
+    phone,
+    16,
+    fish,
+    (o, f) => {
+      const k = inside(track)
+      const go = k ? k.wrapS + 19 : PIPE0 + 50
+      if (Math.abs(go - s) > 60) s = go
+      const v = k ? Math.hypot(k.vx, k.vz) : 0
+      s += (v + (go - s) * 1.4) * f.dt
+      if (k) lat += turned(around(track, k) - lat) * min(1, f.dt * 1.5)
+      const mid = onMag(track, s, 0, 0)
+      o.position.set(mid.x, mid.y, mid.z)
+      for (let i = 0; i < N; i++) {
+        const one = part(o, `f${i}`)
+        const u = (f.t * (0.62 + (i % 5) * 0.05) + i * 0.377) % 1
+        const air = u / 0.72
+        if (air >= 1 || !k) {
+          lit(one, false)
+          continue
+        }
+        const p = onMag(
+          track,
+          s + ((i * 5.3) % 17) - 8 + air * 3,
+          turned(lat - 6.5 - ((i * 3.7) % 7) + air * 1.6),
+          0.1 + sin(air * Math.PI) * 1.9,
+        )
+        stand(one, p)
+        one.rotateX(cos(air * Math.PI) * 0.75)
+        one.position.set(p.x - mid.x, p.y - mid.y, p.z - mid.z)
+        one.scale.setScalar(1.25)
+      }
+    },
+    150,
+  )
 }
 
 /** Hides the sides of the wave that nobody can see: see `veil`. */
@@ -698,6 +862,7 @@ function* mask(track: GpTrack): Steps<Mover> {
   return it
 }
 
+/** On boards, high on the wall of the wave or outside on its face. */
 function surfers(track: GpTrack, phone: boolean): Steps<Mover>[] {
   return SURFERS.map((look, i) => {
     const body = (): T.Object3D => {
@@ -849,24 +1014,28 @@ function lights(stage: Stage, phone: boolean): Steps<Mover>[] {
       .split('')
       .forEach((c, i) => lit(part(o, c), u !== i && u !== 5 && u !== 7))
   })
-  // The lamps stand in the world's own axes, in three sets that take turns.
+  // The lamps stand in the world's own axes, in bands from wall to wall. They
+  // light up one after the other before whoever comes first.
   const mid =
     track.samples[floor(((BUMP + 50) / track.lapLength) * track.samples.length)]
+  const BANDS = 16
+  const DEEP = 13
+  let head = 0
   const chase = mover(
     phone,
     110,
     (far) => {
       const root = joint(null, 0, 0, 0)
-      for (let k = 0; k < 3; k++)
+      for (let k = 0; k < BANDS; k++)
         joint(root, 0, 0, 0, (b) => {
           const a = new Paint(stage, b, LANES)
           a.layer = 12
           a.glow = 1
-          LAMPS.forEach(({ d, lat, color }, i) => {
-            if (i % 3 !== k) return
-            a.disc(color, d, lat, 0.46, 0.76, far ? 8 : 20)
+          LAMPS.forEach(({ d, lat, color }) => {
+            if (min(BANDS - 1, max(0, floor(d / DEEP))) !== k) return
+            a.disc(color, d, lat, 0.52, 0.9, far ? 8 : 20)
             a.layer = 13
-            a.disc('#fffbe8', d, lat, 0.22, 0.38, far ? 6 : 14)
+            a.disc('#fffbe8', d, lat, 0.24, 0.42, far ? 6 : 14)
             a.layer = 12
           })
           a.glow = 0
@@ -876,12 +1045,155 @@ function lights(stage: Stage, phone: boolean): Steps<Mover>[] {
     },
     (o, f) => {
       o.position.set(mid.x, mid.y, mid.z)
-      const u = floor(f.t * 6) % 3
-      const all = f.t % 13 > 12 && floor(f.t * 8) % 2 === 0
-      for (let k = 0; k < 3; k++) lit(part(o, `l${k}`), all || k === u)
+      let first = -1
+      for (const k of karts.get(track) ?? []) {
+        const d = k.wrapS - LANES
+        if (d > -60 && d < BANDS * DEEP) first = max(first, d)
+      }
+      const all = f.t % 13 > 12.2 && floor(f.t * 8) % 2 === 0
+      // Alone it runs down the table by itself.
+      head = first > -1 ? first : (f.t * 46) % (BANDS * DEEP + 60)
+      for (let k = 0; k < BANDS; k++) {
+        const ahead = (k + 0.5) * DEEP - head
+        const wave = (f.t * 5.5 - k * 0.34) % 1
+        lit(
+          part(o, `l${k}`),
+          all || (ahead > -DEEP && ahead < 66 && wave < 0.62),
+        )
+      }
     },
   )
-  return [bridge, chase]
+  return [bridge, chase, marbles(track, phone), spinners(track, phone)]
+}
+
+/** Steel balls that roll along the wires over the table, one after another. */
+function marbles(track: GpTrack, phone: boolean): Steps<Mover> {
+  const N = phone ? 3 : 6
+  const mid = onMag(track, BUMP + 50, 0, 0)
+  const [x, y, z] = [mid.x, mid.y, mid.z]
+  const LONG = RAIL.d1 - RAIL.d0
+  return mover(
+    phone,
+    125,
+    (far) => {
+      const root = joint(null, 0, 0, 0)
+      for (let i = 0; i < N; i++)
+        joint(root, 0, 0, 0, (b) => {
+          b.kind = KIND.chrome
+          ball(b, '#f4f8fc', 0, 0, 0, 0.6, 0.6, far ? 12 : 28, far ? 8 : 18)
+          // A dull stripe, or nobody would see it roll.
+          b.kind = KIND.gloss
+          hoop(b, '#7f8b99', 0, 0, 0, 0.606, 0.02, 0.14, far ? 12 : 28)
+        }).name = `m${i}`
+      return root as T.Group
+    },
+    (o, f) => {
+      o.position.set(x, y, z)
+      for (let i = 0; i < N; i++) {
+        const one = part(o, `m${i}`)
+        const u = (f.t / 17 + i / N + sin(f.t * 0.9 + i) * 0.006) % 1
+        const { p, f: way } = onRail(track, RAIL.d0 + u * LONG)
+        one.position.set(p[0] - x, p[1] + 0.5 - y, p[2] - z)
+        one.rotation.set(0, Math.atan2(-way[0], -way[2]), 0)
+        one.rotateX((-u * LONG) / 0.6)
+      }
+    },
+    260,
+  )
+}
+
+/** A gate with a plate in each of the four lanes, which whirl as karts pass. */
+function spinners(track: GpTrack, phone: boolean): Steps<Mover> {
+  const at = onMag(track, LANES + 12, 0, 0)
+  const LATS = [-9.6, -3.2, 3.2, 9.6]
+  const TONE = ['#ff4fa0', '#ff8a2a', '#3fd0c9', '#7be04a']
+  const turn = [0, 0, 0, 0]
+  const speed = [0, 0, 0, 0]
+  const HIGH = 4.1
+  return mover(
+    phone,
+    15,
+    (far) => {
+      const root = joint(null, 0, 0, 0, (b) => {
+        const n = far ? 6 : 14
+        b.kind = KIND.chrome
+        b.tube('#e9f0f7', -12.8, HIGH, 0, 0.09, 12.8, HIGH, 0, 0.09, n)
+        for (const x of [-12.8, -6.4, 0, 6.4, 12.8]) {
+          b.tube('#dfe7ef', x, 0, 0, 0.17, x, HIGH + 0.3, 0, 0.15, n)
+          b.kind = KIND.gloss
+          b.glow = 0.5
+          ball(b, '#ffd23c', x, HIGH + 0.5, 0, 0.34, 0.34, far ? 8 : 18, 10)
+          b.glow = 0
+          b.kind = KIND.chrome
+        }
+      })
+      LATS.forEach((x, i) => {
+        joint(root, x, HIGH, 0, (b) => {
+          b.kind = KIND.gloss
+          b.box(TONE[i], 0, 0, 0, 4.6, 1.5, 0.14)
+          b.box('#20204a', 0, 0, 0, 4.2, 1.16, 0.18)
+          b.glow = 0.8
+          b.kind = KIND.plain
+          for (const s of [-1, 1]) {
+            const from = b.pos.length
+            letterTube(b, 'PIKE'[i], TONE[i], 0.92, 0.1, far ? 4 : 8)
+            // The other side has it too, upside down, as spinners do.
+            b.rework(from, (v) =>
+              v.set(v.x, (v.y - 0.46) * s, (v.z * 0.4 + 0.14) * s),
+            )
+          }
+          for (const s of [-1, 1])
+            for (const x of [-1.5, 1.5])
+              ball(b, '#fff3b8', x, 0, s * 0.12, 0.22, 0.22, far ? 6 : 14, 8)
+          b.glow = 0
+        }).name = `s${i}`
+      })
+      return root as T.Group
+    },
+    (o, f) => {
+      stand(o, at)
+      for (const k of karts.get(track) ?? []) {
+        const d = k.wrapS - LANES - 12
+        if (d < 0 || d > 3) continue
+        const q = sampleAt(track, k.wrapS, near)
+        const lat = -((k.x - q.x) * q.nx + (k.z - q.z) * q.nz)
+        speed[max(0, min(3, floor(lat / 6.4 + 2)))] = 26
+      }
+      for (let i = 0; i < 4; i++) {
+        speed[i] = max(0.9, speed[i] * Math.exp(-f.dt * 0.9))
+        turn[i] -= speed[i] * f.dt
+        part(o, `s${i}`).rotation.x = turn[i]
+      }
+    },
+    240,
+  )
+}
+const near = {} as GpSample
+
+/** The airship hangs in the sky where the lift hill points. */
+function ship(track: GpTrack, phone: boolean): Steps<Mover> {
+  const p = track.samples[Math.floor(TOP / 2)]
+  const h = Math.hypot(p.tx, p.tz) || 1
+  const [fx, fz] = [p.tx / h, p.tz / h]
+  return mover(phone, 24, airship, (o, f) => {
+    const a = f.t * 0.045
+    // To and fro across what a driver sees on the way up.
+    const across = sin(a) * 24 + 42
+    const ahead = 80 + cos(a) * 20
+    o.position.set(
+      p.x + fx * ahead - fz * across,
+      p.y + 21 + sin(f.t * 0.4) * 0.9,
+      p.z + fz * ahead + fx * across,
+    )
+    // Her nose goes first, all the way round.
+    const [va, vb] = [cos(a) * 24, -sin(a) * 20]
+    const dx = fx * vb - fz * va
+    const dz = fz * vb + fx * va
+    o.rotation.set(sin(f.t * 0.5) * 0.02, Math.atan2(-dx, -dz), 0)
+    part(o, 'tail').rotation.set(0, 0, sin(f.t * 1.1) * 0.22)
+    part(o, 'p0').rotation.z = f.t * 9
+    part(o, 'p1').rotation.z = -f.t * 9
+  })
 }
 
 /** The plunger's coil round the way in: it is drawn back, and let go. */
@@ -992,6 +1304,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     ...companion(track, phone),
     mask(track),
     ...lights(stage, phone),
+    ship(track, phone),
     shot(track, phone),
     counter(phone),
     wheel(phone),

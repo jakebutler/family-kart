@@ -283,7 +283,7 @@ function* house(stage: Stage) {
 }
 
 /** The plaza that everybody comes home to: a fountain cut from an orange. */
-function plaza(stage: Stage) {
+function* plaza(stage: Stage) {
   const s = (PLAZA.s0 + PLAZA.s1) / 2
   const long = PLAZA.s1 - PLAZA.s0
   const end = long / 2 - 3.3
@@ -354,6 +354,10 @@ function plaza(stage: Stage) {
       b.glow = 0
     }
     b.kind = KIND.plain
+  })
+  yield 'bowls'
+  across(stage, s, (b, far) => {
+    const n = far ? 12 : 32
     slice(b, far, 0, 6.8, 0.14, 2.5)
     const from = b.pos.length
     slice(b, far, 0, 6.8, 0.14, 2.5)
@@ -471,6 +475,19 @@ function* furniture(stage: Stage) {
     )
     stage.lamp(roadSite(stage, q, side * 9), '#ffb45e', 14, 1.9, 5)
   }
+  // The last bend before the hall has lamps of its own.
+  for (const [q, lat] of [
+    [134, 11.6],
+    [141, -11.4],
+    [150, 11.8],
+  ]) {
+    stage.stand(
+      lot(stage, q, lat),
+      (b, far) => streetLamp(b, far, '#2f5a4a', 5.6, 1.6),
+      1.1,
+    )
+    stage.lamp(roadSite(stage, q, lat * 0.62), '#ffb45e', 17, 2.4, 6)
+  }
   for (const s of [1288, 1346, 1358, 52, 66, 80, 94, 108]) {
     const l = lot(stage, s, -16.4)
     const r = lot(stage, s, 16.4)
@@ -543,7 +560,8 @@ function arch(stage: Stage) {
   )
 }
 
-function people(stage: Stage) {
+function* people(stage: Stage) {
+  yield 'fountain'
   for (const [s, lat, many, rows] of [
     [1348, -14.8, 7, 1],
     [1362, 14.8, 8, 2],
@@ -557,8 +575,10 @@ function people(stage: Stage) {
     [1300, -16.4, 8, 1],
     [1332, 16.8, 8, 1],
     [1284, 14.6, 6, 1],
-  ])
+  ]) {
     crowd(stage, s, lat, many, 1.15, rows)
+    yield 'crowd'
+  }
 }
 
 /** What waits outside the packing house: a full truck, and a family lunch. */
@@ -627,14 +647,14 @@ export function* street(stage: Stage) {
   yield 'chalk'
   yield* house(stage)
   yield 'stand'
-  plaza(stage)
+  yield* plaza(stage)
   yield 'plaza'
   waterTower(stage)
   yield 'tower'
   yield* furniture(stage)
   arch(stage)
   yield 'arch'
-  people(stage)
+  yield* people(stage)
   yield 'crowds'
   outskirts(stage)
   yield 'outskirts'

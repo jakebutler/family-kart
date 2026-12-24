@@ -2,7 +2,6 @@ import { PIPE0, PIPE1 } from '../../../../gp/courses/longbeach'
 import { keyed, sampleAt } from '../../../../gp/track'
 import type { GpSample, GpTrack } from '../../../../gp/types'
 import { reach } from '../../land'
-import { onMag } from '../../mag'
 import { clamp, ease, noise2 } from '../../mesh'
 import type { P3 } from './kit'
 
@@ -84,18 +83,19 @@ function base(track: GpTrack, s: number) {
  */
 export function crossing(track: GpTrack, s: number, deep = 0) {
   const { p, at, on, x, z, rx, rz } = base(track, s)
-  const end = soft(TURN, s) * Math.PI
   const shut = s >= SHUT && s <= OPEN
-  const tall = shut ? p.y + 2 * R : soft(TALL, s) + noise2(s * 0.09, 2) * 0.5
-  const big = clamp(tall / 20, 0, 1)
+  // Its edge is never straight, but where it lands it lands on a line.
+  const loose = 1 - ease(-8, 0, s - SHUT) * (1 - ease(0, 8, s - OPEN))
+  const sway = (noise2(s * 0.31, 7) - 0.5) * 0.13 * loose
+  const wish = soft(TURN, s)
+  const end = (wish + sway * ease(0.8, 1.1, wish)) * Math.PI
   // The road curls up toward the closed pipe. The wave goes on from its edge.
   let [x1, y1, a1] = [0, 0, 0]
   if (on === 0) {
-    const f = onMag(track, at, reach(p, 1), 0)
-    x1 = (f.x - x) * rx + (f.z - z) * rz
-    y1 = f.y
-    a1 = Math.atan2(f.ry, f.rx * rx + f.rz * rz)
-    if (a1 < -0.4) a1 += Math.PI * 2
+    const wide = reach(p, 1)
+    a1 = p.pipe ? Math.min(Math.PI, wide / p.pipe) : 0
+    x1 = p.pipe ? p.pipe * Math.sin(a1) : wide
+    y1 = p.y + (p.pipe ? p.pipe * (1 - Math.cos(a1)) : 0)
   } else {
     const q = Math.abs(on)
     x1 = reach(p, 1) + q * 0.33
@@ -103,8 +103,16 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
   }
   const top = Math.min(end, Math.PI)
   a1 = Math.min(a1, top)
+  // Far from the pipe its height says how round it is. Near the pipe the road
+  // does: it is as round as that, and as high as it then comes out.
+  const inner = on === 0 ? Math.min(at - PIPE0, PIPE1 - at) : 0
+  const near = ease(5, 14, inner)
   const gain = Math.cos(a1) - Math.cos(top)
-  const r = gain < 0.04 ? R : clamp((tall - y1) / gain, 1, 14)
+  const wild = soft(TALL, s) + noise2(s * 0.09, 2) * 0.5
+  const free = gain < 0.3 ? R : clamp((wild - y1) / gain, 1, 14)
+  const r = free + (R + 0.5 * (1 - ease(14, 26, inner)) - free) * near
+  const tall = y1 + r * gain
+  const big = clamp(tall / 20, 0, 1)
   const throwR = shut ? R : clamp(r, 5, R)
   /** On the hollow side, by the way that the water runs there. */
   const on2 = (a: number): [number, number] => {
@@ -120,9 +128,9 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
   const over = clamp((end / Math.PI - 1) / 0.4, 0, 1)
   /** Thin at the lip, thick at the crest. */
   const thick = (a: number) => {
-    const tip = 3.3 + (0.95 - 3.3) * over
+    const tip = 3.3 + (0.3 - 3.3) * over
     const u = end > Math.PI ? clamp((end - a) / (end - Math.PI), 0, 1) : 0
-    return Math.max(0.05, big) * (tip + (3.3 - tip) * u ** 1.4)
+    return Math.max(0.05, big) * (tip + (3.3 - tip) * u ** 1.15)
   }
   const spot = ([u, y]: [number, number], k: number, v: number): Spot => ({
     p: [x + rx * u, y, z + rz * u],
@@ -142,7 +150,7 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
   const NF = 16
   for (let i = 0; i <= NF; i++) {
     const a = a1 + ((top - a1) * i) / NF
-    face.push(spot(on2(a), torn(a, 0.5 * breaks * ease(0.7, 1, a / end)), a))
+    face.push(spot(on2(a), torn(a, 0.3 * breaks * ease(0.7, 1, a / end)), a))
   }
   const roof: Spot[] = []
   const NR = 14
@@ -152,7 +160,7 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
     roof.push(
       spot(
         on2(Math.min(a, end)),
-        torn(a, 0.9 * breaks * ease(0.62, 1, a / end)),
+        torn(a, 0.42 * breaks * ease(0.8, 1, a / end)),
         a - Math.PI * 2,
       ),
     )
@@ -163,14 +171,14 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
   const t = thick(end)
   const [cu, cy] = out(end, t / 2)
   const swing = Math.min(end, Math.PI)
-  const NL = 8
+  const NL = LIP
   for (let i = 0; i <= NL; i++) {
     const a = end - (swing * i) / NL
     const q = Math.max(0.02, t / 2 - deep)
     back.push(
       spot(
         [cu - Math.sin(a) * q, cy + Math.cos(a) * q],
-        breaks * (0.98 - 0.25 * noise2(s * 0.3, i)),
+        breaks * (0.3 + 0.3 * noise2(s * 0.3, i)),
         12 + i * 0.2,
       ),
     )
@@ -181,7 +189,7 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
     const a = end > Math.PI ? end + ((Math.PI - end) * i) / NO : end
     const u = i / NO
     const white =
-      0.75 - 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.2)) + u * 0.1
+      0.62 - 0.4 * Math.sin(Math.PI * Math.min(1, u * 1.2)) + u * 0.12
     const [pu, py] =
       end > Math.PI ? out(a, thick(a) - deep) : back[NL] && on3(back[NL])
     back.push(spot([pu, py], torn(a, white * breaks), 10 - u * 9))
@@ -206,31 +214,64 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
       ),
     )
   }
-  return { face, roof, back }
+  /** Water that falls from the lip, until it is torn to drops. */
+  const rain: Spot[] = []
+  if (!shut && end > Math.PI * 1.03) {
+    const [tu, ty] = on2(end)
+    const fast = 5 + 2.5 * noise2(s * 0.7, 4)
+    const long = (0.55 + 0.4 * noise2(s * 0.45, 11)) * over
+    // It ends where it meets the road, which comes up to it by the pipe.
+    const NW = 9
+    // Toward the place where the lip has landed there is less and less of it.
+    const wet = 1 - ease(-9, -1, s - SHUT) * (1 - ease(1, 9, s - OPEN))
+    for (let i = 0; i <= NW; i++) {
+      const time = (i / NW) * long
+      const u = tu + Math.cos(end) * fast * time
+      const y = ty + Math.sin(end) * fast * time - 6 * time * time
+      rain.push(spot([u, Math.max(y, 0.2)], (0.8 - 0.66 * (i / NW)) * wet, i))
+    }
+  }
+  return { face, roof, back, rain }
 }
+
+/** The part of `back` that goes round the lip. Where that has landed, none. */
+export const LIP = 8
 
 /**
  * White water along the foot of the falling lip: a low wall that rolls and
  * boils on the side of the harbor. Runs from the lip out into the sea.
  */
 export function roller(track: GpTrack, s: number): Spot[] {
-  const { x, z, rx, rz } = base(track, s)
-  const up = ease(SHUT - 20, SHUT - 2, s) * (1 - ease(OPEN + 4, PIPE1, s))
+  const { p, x, z, rx, rz } = base(track, s)
+  const up = ease(SHUT - 20, SHUT - 2, s) * (1 - ease(OPEN + 1, OPEN + 13, s))
+  /** It stays under the hollow, which is a road. */
+  const lid = (far: number) =>
+    p.pipe && Math.abs(far) < p.pipe
+      ? p.y + p.pipe - Math.sqrt(p.pipe ** 2 - far ** 2) - 0.45
+      : 99
+  // Where the hollow is closed it begins outside of that, or its near side
+  // would show through the wall.
+  const start = 5.6 + 3 * (p.pipe ? 1 - ease(9.6, 14, p.pipe) : 0)
   const N = 11
   return Array.from({ length: N + 1 }, (_, i): Spot => {
     const u = i / N
     const lump =
       noise2(s * 0.42, u * 4.2) * 0.6 + noise2(s * 1.1, u * 9 + 5) * 0.4
-    const far = -5.6 - u * (10 + 3.5 * noise2(s * 0.11, 8))
+    const far = -start - u * (10 + 3.5 * noise2(s * 0.11, 8))
     const round = Math.sqrt(Math.max(0, 1 - u ** 1.7))
     const y = (4.6 * round + (lump - 0.42) * 3 * (0.35 + round * 0.65)) * up
     return {
       p: [
         x + rx * far,
-        u > 0.98 ? -0.6 : Math.max(-0.4, y - 0.35),
+        u > 0.98
+          ? -1.8
+          : Math.min(lid(far), Math.max(-0.4, y - 0.35)) -
+            1.4 * (1 - ease(0, 0.4, up)),
         z + rz * far,
       ],
-      k: clamp(1.05 - 0.55 * ease(0.6, 1, u) * (0.5 + lump), 0, 1),
+      k:
+        clamp(1.05 - 0.55 * ease(0.6, 1, u) * (0.5 + lump), 0, 1) *
+        ease(0, 0.45, up),
       v: -u * 14,
     }
   })

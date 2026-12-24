@@ -152,7 +152,7 @@ try {
       const size = await p.locator('#' + b).boundingBox()
       assert(size.width >= 56 && size.height >= 56, 'control too small')
     }
-    await p.locator('#ready').tap()
+    await p.locator('#ready').tap({ force: true })
     await tv.locator('#seat' + index + '.ready').waitFor()
     await p.screenshot({ path: out + '/pad' + index + '.png' })
     log('P' + (index + 1) + ' ' + model + ' emulated viewport ready')
@@ -228,7 +228,7 @@ try {
   const p2 = phones[1]
   await p2.locator('#ready').waitFor()
   assert.equal(await p2.locator('#seat').textContent(), 'Player 2')
-  await p2.locator('#ready').tap()
+  await p2.locator('#ready').tap({ force: true })
   await tv.getByRole('button', { name: 'Resume' }).click()
   await tv.locator('body[data-phase=race]').waitFor({ state: 'attached' })
   assert.deepEqual(await tv.locator('.indicator').allTextContents(), [

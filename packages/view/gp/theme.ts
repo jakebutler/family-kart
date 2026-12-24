@@ -260,6 +260,7 @@ export type Theme = {
   /**
    * Colours and texture of open ground, if not grass and rock. With `s` it is
    * drawn with that station's scenery, not with that of the road next to it.
+   * `tone` gives each corner a colour of its own, for edges that run softly.
    */
   ground?(
     x: number,
@@ -274,7 +275,14 @@ export type Theme = {
       /** Different for every triangle, for picking a colour. */
       seed: number
     },
-  ): { color: string; kind: number; s?: number } | undefined
+  ):
+    | {
+        color: string
+        kind: number
+        s?: number
+        tone?: (x: number, z: number) => T.Color
+      }
+    | undefined
   /** Ground that trees keep away from. */
   clearings: readonly Clearing[]
   /** Planks of a raised lane. */

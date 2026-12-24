@@ -9,6 +9,7 @@ import type { Stage } from '../../stage'
 import { folk, moved } from './folk'
 import { crate, slice } from './models'
 import { heap } from './fruit'
+import { murals } from './mural'
 import { inTune, onTable, TABLE, toys, TUNE } from './play'
 import {
   CREAM,
@@ -275,6 +276,8 @@ function arches(stage: Stage) {
 /** A fish that is a slice of orange. It faces +z and swims toward `way` x. */
 function sliceFish(b: Bag, far: boolean, way: number, seed: number) {
   const r = 0.72 + hash(seed) * 0.3
+  // It shines by itself: against the bright water it would be a shadow.
+  b.glow = 0.55
   slice(b, far, 0, 0, 0, r)
   const fin = (color: string, pts: readonly (readonly [number, number])[]) => {
     const v = pts.map(([x, y]) => b.vert(x * r * way, y * r, 0.02, ink(color)))
@@ -844,6 +847,7 @@ export function* flume(stage: Stage) {
   trickle(stage)
   yield 'water'
   yield* toys(stage)
+  yield* murals(stage)
   yield* beside(stage)
   // What fell off on the way lies below in heaps.
   for (const [s, lat] of [

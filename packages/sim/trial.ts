@@ -27,7 +27,7 @@ export function dealTrial(race: Race) {
  * level a first try with a late thumb and no items still wins bronze.
  */
 const MARGIN: Record<Skill, [number, number, number]> = {
-  easy: [1.04, 1.15, 1.4],
+  easy: [1.02, 1.15, 1.4],
   normal: [1.02, 1.08, 1.22],
   hard: [1, 1.04, 1.12],
 }
@@ -42,14 +42,26 @@ export function medalFor(ms: number, staff: number, skill: Skill) {
 
 export const CORNERING = { easy: 0, normal: 1, hard: 2 } as const
 
+/**
+ * Every level is a class of its own. Family is slower, warns longer, forgives
+ * more and steers along; Expert is the fastest.
+ */
+export const CLASS = {
+  easy: 'picnic',
+  normal: 'rally',
+  hard: 'gp',
+} as const satisfies Record<Skill, GpClass>
+
 /** Lets the computer drive three laps on its own, as fast as it can think. */
 export function staffRun(
   gp: Gp,
   key: string,
   skill: Skill,
-  klass: GpClass = 'rally',
+  klass: GpClass = CLASS[skill],
 ): GhostRun | null {
   const track = trialTrack(gp.compileTrack(gp.COURSES[key]))
+  // The same help as whoever races this ghost.
+  const help = klass === 'picnic'
   let best: GhostRun | null = null
   // A log or a rock can spoil a run. The best of three stands.
   for (const seat of [0, 1, 3]) {
@@ -61,7 +73,7 @@ export function staffRun(
       hazards: true,
       tune: gp.defaultTune(),
       liveTune: false,
-      assists: [false, false, false, false],
+      assists: [help, help, help, help],
       autoGas: [false, false, false, false],
       cornering: CORNERING[skill],
     })
