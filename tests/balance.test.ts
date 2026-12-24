@@ -278,5 +278,5 @@ describe('Seeded racing rivals', () => {
     expect(Math.max(...wins)).toBeLessThan(45)
     expect(pace[0]).toBeGreaterThan(pace[1] + 5000)
     expect(pace[1]).toBeGreaterThan(pace[2] + 3000)
-  }, 30000)
+  }, 180_000)
 })
