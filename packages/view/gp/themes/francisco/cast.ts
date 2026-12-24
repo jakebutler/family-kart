@@ -38,6 +38,7 @@ import {
 } from '../../../../gp/courses/francisco'
 import { cableCar } from './tram'
 import { bayLife } from './bay'
+import { fogLife } from './karl'
 import { laySea } from './fog'
 import {
   gulls,
@@ -657,7 +658,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     })
   }
   yield* laySea(stage)
-  idle.push(...bayLife(stage, phone))
+  idle.push(...bayLife(stage, phone), ...fogLife(stage, phone))
 
   const all = yield* castSteps(track, phone, roles, {
     actors: idle.map((i) => i.a),
