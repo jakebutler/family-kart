@@ -497,7 +497,7 @@ export function gpHudCss() {
   style.textContent = `
 .gp-pane .prize{display:none!important}
 .gp-pane .flag{border-radius:.5em .4em .55em .38em;transform:none;box-shadow:inset 0 0 0 .1em rgba(255,243,220,.55),0 .12em 0 rgba(20,4,20,.45);font-weight:900}
-.gp-pane .place:not(.bt-lives,.trial-rival){left:auto;right:.28em;top:auto;bottom:.18em;padding:0;background:none;box-shadow:none;font:900 3.6em/.9 var(--type);color:var(--cream);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;filter:drop-shadow(0 .05em 0 rgba(20,4,20,.55))}
+#views .gp-pane .place:not(.bt-lives,.trial-rival){left:auto;right:.28em;top:auto;bottom:.18em;padding:0;background:none;box-shadow:none;font:900 3.6em/.9 var(--type);color:var(--cream);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;filter:drop-shadow(0 .05em 0 rgba(20,4,20,.55))}
 .gp-pane .place[data-rank='1']{color:var(--gold)}
 .gp-pane .place.up{animation:gp-place-up .5s var(--spring)}
 .gp-pane .place.down{animation:gp-place-down .4s ease-out}
@@ -550,7 +550,7 @@ export function gpHudCss() {
 @keyframes gp-wrong{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.08)}}
 @keyframes gp-place-up{0%{transform:translateY(60%) scale(.6)}60%{transform:scale(1.3) rotate(-6deg)}}
 @keyframes gp-place-down{0%{transform:translateY(-40%) scale(.85)}}
-#gpRoute{position:absolute;left:50%;top:5.4vh;width:calc(46*var(--s));height:calc(.7*var(--s));transform:translateX(-50%);z-index:3;pointer-events:none;background:repeating-linear-gradient(115deg,var(--cream) 0 calc(1.1*var(--s)),var(--cranberry) calc(1.1*var(--s)) calc(2.2*var(--s)));border-radius:9em;box-shadow:0 0 0 calc(.25*var(--s)) rgba(43,23,51,.75)}
+#gpRoute{position:absolute;left:50%;top:7.2vh;width:calc(46*var(--s));height:calc(.7*var(--s));transform:translateX(-50%);z-index:3;pointer-events:none;background:repeating-linear-gradient(115deg,var(--cream) 0 calc(1.1*var(--s)),var(--cranberry) calc(1.1*var(--s)) calc(2.2*var(--s)));border-radius:9em;box-shadow:0 0 0 calc(.25*var(--s)) rgba(43,23,51,.75)}
 #views:is(.players3,.players4)~#gpRoute{top:50%;translate:0 -50%}
 #gpRoute b{position:absolute;left:100%;top:50%;width:calc(2.2*var(--s));height:calc(2.2*var(--s));translate:-30% -50%;border-radius:.3em;background:conic-gradient(#fff 25%,var(--ink) 0 50%,#fff 0 75%,var(--ink) 0) 0 0/50% 50%;box-shadow:0 0 0 calc(.25*var(--s)) var(--cream)}
 #gpRoute u{position:absolute;top:50%;width:calc(.5*var(--s));height:calc(1.6*var(--s));translate:-50% -50%;border-radius:9em;background:var(--gold)}
