@@ -58,6 +58,8 @@ export type ArenaLook = {
   extras?(site: Site): ArenaExtras
   /** Particles and glows of its own. */
   fx?(kit: ArenaFx): ThemeFx
+  /** Where shiny things in this room get what they mirror. Else its middle. */
+  mirror?(room: Room): T.Vector3 | undefined
   /** Grass on ground of kind `leaf`, 0 for none. */
   grass?: number
 }

@@ -16,6 +16,8 @@ export const look = {
   peep: false,
   /** Can parts of this place go dark by themselves? For battles. */
   gloom: false,
+  /** Texels along the edge of a surface in `skins.ts`. */
+  skin: 1024,
 }
 
 export const lit = {
@@ -41,6 +43,10 @@ export const lit = {
   uNearMap: { value: null as T.Texture | null },
   uNearMat: { value: new T.Matrix4() },
   uNear: { value: 0 },
+  /** Static scenery round this pane's lens, much finer than `uSunMap`. */
+  uMidMap: { value: null as T.Texture | null },
+  uMidMat: { value: new T.Matrix4() },
+  uMid: { value: 0 },
   /** 1 for nine fetches in each shadow, 0 for four. */
   uSoft: { value: 0 },
   /**
@@ -66,6 +72,27 @@ export const lit = {
   uPeep: { value: new T.Vector4() },
   /** Round places that go dark: x, z, radius, and how dark from 0 to 1. */
   uGloom: { value: [0, 1, 2, 3].map(() => new T.Vector4()) },
+  /** Colour of the ground from above, blurred, for the light it throws up. */
+  uGround: { value: null as T.Texture | null },
+  /** The surfaces of `skins.ts`. */
+  uSkin: { value: null as T.Texture | null },
+  uTone: { value: null as T.Texture | null },
+  /** Matt white under this sky: facing up, facing down, and toward the sun. */
+  uAbove: { value: new T.Color() },
+  uBelow: { value: new T.Color() },
+  uAside: { value: new T.Color() },
+  /**
+   * What stands round the lens, from two places on the lap: roughness by mip,
+   * and on the sixth what falls on a matt surface.
+   */
+  uEnvA: { value: null as T.Texture | null },
+  uEnvB: { value: null as T.Texture | null },
+  /** Share of the second, and 0 while there is none at all. */
+  uEnvMix: { value: 0 },
+  uEnvOn: { value: 0 },
+  /** Haze: its colour, where it starts and ends, and the glow of the sun. */
+  uHaze: { value: new T.Color() },
+  uHazeAt: { value: new T.Vector4(60, 225, 0, 0) },
 }
 
 /** Compile switches for a material that uses `LIT_PARS`. */
@@ -100,9 +127,29 @@ void peep(vec3 p, float up) {
 }
 #endif`
 
-/** Needs `uTime`, `uSky` (the horizon) and `uNoise` declared before it. */
+/**
+ * Light for any shader. Needs `uTime`, `uSky` (the horizon) and `uNoise`
+ * declared before it. Directions and normals are in world space, `view` points
+ * from the surface to the lens, and colours are linear.
+ *
+ * On `FINE` (medium and high):
+ * - `sunAt(p, n)` 1 in the sun, 0 in shadow. `cloudAt(p.xz)` clouds overhead.
+ * - `openAt(p)` how much sky a place sees. `bounceAt(p, n)` light off the ground.
+ * - `ambientAt(n)` what a white matt surface gives back under this sky.
+ * - `envAt(dir, rough)` what stands round the lens, sharp or blurred.
+ * - `glintAt(f0, rough, n, view)` the highlight of the sun, to be multiplied by
+ *   `sunAt`. `mirrorAt` is the same for the surroundings.
+ * - `calmed(rough, n)` roughness that keeps highlights from flashing. Only
+ *   for fragment shaders, so it has to be added: `LIT_PARS + CALMED`.
+ * - `shareOf(ambient, all)` goes into the alpha of whatever is solid: contact
+ *   shade dims that part of the light only.
+ * On all: `lampAt`, `lampGlint`, `skyAt`, `airOver(colour, p)` for haze.
+ *
+ * Matt light is `albedo * uSunHue * dot(n, uSunDir) * sunAt(...)`.
+ */
 export const LIT_PARS = `
-uniform vec3 uSunDir, uSunHue, uZenith, uEarth, uCloud;
+uniform vec3 uSunDir, uSunHue, uZenith, uEarth, uCloud, uHaze;
+uniform vec4 uHazeAt;
 uniform float uNight, uLamps, uCast, uFrost;
 const vec3 RIME = vec3(0.74, 0.82, 1.0);
 #ifdef GLOOM
@@ -125,6 +172,17 @@ vec3 gloomy(vec3 light, vec3 p) { return light; }
 float frostOn(float up, float patchy) {
   return smoothstep(0.12, 0.72, up) * 0.9 * smoothstep(-0.2, 0.24, uFrost * 0.86 - patchy);
 }
+/** Haze over a colour: warm toward a low sun, and none right at the lens. */
+vec3 airOver(vec3 c, vec3 p) {
+  vec3 ray = p - cameraPosition;
+  float far = length(ray);
+  float thick = smoothstep(uHazeAt.x, uHazeAt.y, far);
+  float s = max(0.0, dot(ray, uSunDir) / max(far, 0.01));
+  vec3 haze = uHaze + uSunHue * uHazeAt.z * (0.6 * pow(s, 6.0) + 0.7 * pow(s, 40.0));
+  // The sun scatters in the air long before the haze closes.
+  float near = uHazeAt.z * smoothstep(4.0, uHazeAt.y * 0.7, far) * 0.55;
+  return mix(c, haze, max(thick, near * pow(s, 5.0)));
+}
 uniform vec4 uBeam[4];
 uniform vec3 uBeamTo[4];
 /** What the headlights of karts throw on a point with this normal. */
@@ -133,7 +191,7 @@ vec3 beamAt(vec3 p, vec3 n) {
   for (int i = 0; i < 4; i++) {
     vec3 to = p - uBeam[i].xyz;
     float d = length(to);
-    if (d > 32.0) continue;
+    if (d > 32.0 || uBeam[i].w <= 0.0) continue;
     to /= max(d, 0.01);
     float cone = smoothstep(0.82, 0.97, dot(to, uBeamTo[i]));
     sum += uBeam[i].w * cone * (0.6 + 0.4 * max(0.0, -dot(n, to)))
@@ -144,8 +202,10 @@ vec3 beamAt(vec3 p, vec3 n) {
 #ifdef LAMPS
 uniform sampler2D uLampHue, uLampAim;
 uniform vec4 uLampBox;
-/** Light that lamps and headlights throw on a point with this normal. */
-vec3 lampAt(vec3 p, vec3 n) {
+/** Light that lamps and headlights throw here, and the way to the lamps. */
+vec3 lampFrom(vec3 p, vec3 n, out vec3 to, out vec3 hot) {
+  to = vec3(0.0, 1.0, 0.0);
+  hot = vec3(0.0);
   if (uLamps < 0.01) return vec3(0.0);
   vec3 beam = uNight < 0.01 ? vec3(0.0) : beamAt(p, n);
   vec2 q = (p.xz - uLampBox.xy) * uLampBox.zw;
@@ -155,9 +215,13 @@ vec3 lampAt(vec3 p, vec3 n) {
   vec4 aim = texture2D(uLampAim, q);
   float rise = aim.z - p.y;
   float gone = rise / max(aim.w, 1.0);
-  vec3 to = normalize(vec3(aim.x, rise + 0.6, aim.y));
-  float turn = 0.32 + 0.68 * max(0.0, dot(n, to));
-  return beam + hue * turn * max(0.0, 1.0 - gone * gone) * uLamps;
+  to = normalize(vec3(aim.x, rise + 0.6, aim.y));
+  hot = hue * max(0.0, 1.0 - gone * gone) * uLamps;
+  return beam + hot * (0.32 + 0.68 * max(0.0, dot(n, to)));
+}
+vec3 lampAt(vec3 p, vec3 n) {
+  vec3 to, hot;
+  return lampFrom(p, n, to, hot);
 }
 /** Lamps mirrored in a wet floor, drawn out toward the eye. */
 vec3 lampGleam(vec3 p, vec3 ray) {
@@ -171,6 +235,11 @@ vec3 lampGleam(vec3 p, vec3 ray) {
   return sum * uNight;
 }
 #else
+vec3 lampFrom(vec3 p, vec3 n, out vec3 to, out vec3 hot) {
+  to = vec3(0.0, 1.0, 0.0);
+  hot = vec3(0.0);
+  return uNight < 0.01 ? vec3(0.0) : beamAt(p, n);
+}
 vec3 lampAt(vec3 p, vec3 n) { return uNight < 0.01 ? vec3(0.0) : beamAt(p, n); }
 vec3 lampGleam(vec3 p, vec3 ray) { return vec3(0.0); }
 #endif
@@ -185,10 +254,10 @@ vec3 skyAt(vec3 d) {
   return mix(mix(uEarth, uSky, 0.4) * 0.5, up, smoothstep(-0.35, 0.08, d.y));
 }
 #ifdef FINE
-uniform highp sampler2DShadow uSunMap, uNearMap;
-uniform mat4 uSunMat, uNearMat;
-uniform float uNear, uSoft, uOpenOn;
-uniform sampler2D uOpen;
+uniform highp sampler2DShadow uSunMap, uNearMap, uMidMap;
+uniform mat4 uSunMat, uNearMat, uMidMat;
+uniform float uNear, uMid, uSoft, uOpenOn;
+uniform sampler2D uOpen, uGround;
 uniform vec4 uOpenBox;
 float shade4(highp sampler2DShadow map, vec3 q) {
   vec2 size = vec2(textureSize(map, 0));
@@ -232,10 +301,24 @@ bool inside(vec3 q) {
 float sunAt(vec3 p, vec3 n) {
   float side = clamp(dot(n, uSunDir), 0.0, 1.0);
   float open = 1.0;
-  vec3 q = (uSunMat * vec4(p + n * (0.1 + 0.3 * (1.0 - side)), 1.0)).xyz;
-  if (inside(q)) open = uSoft > 0.5 ? shade9(uSunMap, q) : shade4(uSunMap, q);
+  // Fine shadows close to the lens melt into the wide map farther off.
+  float fine = 0.0;
+  if (uMid > 0.0) {
+    vec3 q = (uMidMat * vec4(p + n * (0.025 + 0.09 * (1.0 - side)), 1.0)).xyz;
+    if (inside(q)) {
+      vec2 rim = smoothstep(vec2(0.0), vec2(0.08), 0.5 - abs(q.xy - 0.5));
+      fine = rim.x * rim.y;
+      open = uSoft > 0.5 ? shade9(uMidMap, q) : shade4(uMidMap, q);
+    }
+  }
+  if (fine < 1.0) {
+    float wide = 1.0;
+    vec3 q = (uSunMat * vec4(p + n * (0.1 + 0.3 * (1.0 - side)), 1.0)).xyz;
+    if (inside(q)) wide = uSoft > 0.5 ? shade9(uSunMap, q) : shade4(uSunMap, q);
+    open = mix(wide, open, fine);
+  }
   if (uNear > 0.0 && open > 0.0) {
-    q = (uNearMat * vec4(p + n * (0.03 + 0.07 * (1.0 - side)), 1.0)).xyz;
+    vec3 q = (uNearMat * vec4(p + n * (0.03 + 0.07 * (1.0 - side)), 1.0)).xyz;
     if (inside(q)) {
       vec2 rim = smoothstep(vec2(0.0), vec2(0.12), 0.5 - abs(q.xy - 0.5));
       open *= mix(1.0, shade4(uNearMap, q), rim.x * rim.y * uNear);
@@ -254,19 +337,87 @@ float openAt(vec3 p) {
   vec2 h = texture2D(uOpen, (p.xz - uOpenBox.xy) * uOpenBox.zw).rg - p.y;
   float close = max(0.0, h.x - 0.12);
   float wide = max(0.0, h.y - 0.4);
-  return (1.0 - 0.42 * close / (close + 1.1)) * (1.0 - 0.24 * wide / (wide + 5.0));
+  return (1.0 - 0.42 * close / (close + 1.1)) * (1.0 - 0.3 * wide / (wide + 5.0));
+}
+uniform vec3 uAbove, uBelow, uAside;
+uniform samplerCube uEnvA, uEnvB;
+uniform float uEnvMix, uEnvOn;
+/** What a white, matt surface gives back under this open sky. */
+vec3 ambientAt(vec3 n) {
+  float up = 0.5 + 0.5 * n.y;
+  vec2 side = normalize(uSunDir.xz + 1e-4);
+  return mix(uBelow, uAbove, up) + uAside * dot(n.xz, side) * (0.4 + 0.6 * up);
+}
+/** Sunlight that the ground throws back up, in the colour of the ground. */
+vec3 bounceAt(vec3 p, vec3 n, float sunlit) {
+  if (uOpenOn < 0.5) return vec3(0.0);
+  float down = clamp(0.62 - 0.62 * n.y, 0.0, 1.0);
+  if (down < 0.02) return vec3(0.0);
+  vec4 g = texture2D(uGround, (p.xz + n.xz * 1.8 - uOpenBox.xy) * uOpenBox.zw);
+  float rise = max(0.0, p.y - g.a);
+  // Under a roof the map shows the roof.
+  float roof = smoothstep(1.0, 3.0, g.a - p.y);
+  return mix(g.rgb, vec3(0.3), roof) * uSunHue * max(uSunDir.y, 0.2)
+    * down * (0.42 - 0.3 * roof) / (1.0 + rise * 0.22) * mix(0.45, 1.0, sunlit);
+}
+#define ENV_AT
+/** The surroundings of the lens in this direction. rough 0 is a mirror. */
+vec3 envAt(vec3 d, float rough) {
+  if (uEnvOn < 0.5) return mix(skyAt(d), mix(uEarth, uSky, 0.5 + 0.5 * d.y) * 0.8, rough * 0.8);
+  float lod = rough * 4.0;
+  vec3 a = textureLod(uEnvA, d, lod).rgb;
+  if (uEnvMix > 0.0) a = mix(a, textureLod(uEnvB, d, lod).rgb, uEnvMix);
+  return a;
+}
+/** Light from all round the lens on a matt surface that faces this way. */
+vec3 roundAt(vec3 n) {
+  if (uEnvOn < 0.5) return ambientAt(n);
+  vec3 a = textureLod(uEnvA, n, 5.0).rgb;
+  return uEnvMix > 0.0 ? mix(a, textureLod(uEnvB, n, 5.0).rgb, uEnvMix) : a;
+}
+/** The highlight of a light in this direction, for irradiance PI. */
+vec3 glint(vec3 f0, float rough, vec3 n, vec3 view, vec3 to) {
+  float nl = dot(n, to);
+  if (nl <= 0.0) return vec3(0.0);
+  vec3 h = normalize(view + to);
+  float a = max(rough * rough, 0.0025);
+  float nv = abs(dot(n, view)) + 1e-4;
+  float nh = clamp(dot(n, h), 0.0, 1.0);
+  float a2 = a * a;
+  float d = nh * nh * (a2 - 1.0) + 1.0;
+  float shape = a2 / (d * d) * 0.5 / mix(2.0 * nl * nv, nl + nv, a);
+  vec3 f = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(view, h), 0.0, 1.0), 5.0);
+  return min(shape * nl, 60.0) * f;
+}
+vec3 glintAt(vec3 f0, float rough, vec3 n, vec3 view) {
+  return glint(f0, rough, n, view, uSunDir) * uSunHue;
+}
+/** Share of the surroundings that a surface throws back, by angle. */
+vec3 returned(vec3 f0, float rough, float nv) {
+  vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+  vec2 k = vec2(-1.04, 1.04) * a + r.zw;
+  return f0 * k.x + k.y * clamp(50.0 * f0.g, 0.0, 1.0);
+}
+vec3 mirrorAt(vec3 f0, float rough, vec3 n, vec3 view) {
+  float nv = clamp(dot(n, view), 0.0, 1.0);
+  return envAt(reflect(-view, n), rough) * returned(f0, rough, nv);
+}
+/** Which part of all this light is ambient, for the alpha of solid things. */
+float shareOf(vec3 ambient, vec3 all) {
+  const vec3 k = vec3(0.3, 0.59, 0.11);
+  return clamp(dot(ambient, k) / max(dot(all, k), 0.0001), 0.0, 1.0);
 }
 /** Sun and sky mirrored in a shiny coat. */
 vec3 coatAt(vec3 n, vec3 view, float open, float tight) {
-  vec3 ray = reflect(-view, n);
-  float f = pow(1.0 - clamp(dot(view, n), 0.0, 1.0), 4.0);
-  float hot = pow(max(0.0, dot(ray, uSunDir)), tight);
-  return skyAt(ray) * (0.05 + 0.75 * f) + uSunHue * hot * open * (0.25 + f) * tight * 0.012;
+  float rough = clamp(sqrt(sqrt(2.0 / (tight + 2.0))), 0.05, 1.0);
+  return mirrorAt(vec3(0.04), rough, n, view) + glintAt(vec3(0.04), rough, n, view) * open;
 }
 #else
 float sunAt(vec3 p, vec3 n) { return 1.0; }
 float cloudAt(vec2 p) { return 1.0; }
 float openAt(vec3 p) { return 1.0; }
+float shareOf(vec3 ambient, vec3 all) { return 1.0; }
 #endif
 `
 
@@ -276,3 +427,12 @@ export const LIT_LOOP = T.ShaderChunk.lights_fragment_begin.replace(
   `getDirectionalLightInfo( directionalLight, directLight );
     directLight.color *= sunlit;`,
 )
+
+export const CALMED = `
+/** Roughness that also covers bumps too small to see, or they would flash. */
+float calmed(float rough, vec3 n) {
+  vec3 x = dFdx(n), y = dFdy(n);
+  float a = rough * rough;
+  return sqrt(sqrt(min(1.0, a * a + min(0.5 * (dot(x, x) + dot(y, y)), 0.2))));
+}
+`

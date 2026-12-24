@@ -24,7 +24,9 @@ import { buildFx } from '../gp/fx'
 import { Grass } from '../gp/grass'
 import { GpWorld, type GpWorldOpts } from '../gp'
 import { Finish } from '../gp/post'
-import { clock } from '../gp/world'
+import { clock, sceneryMaterial, SPARE } from '../gp/world'
+import { Clones } from '../gp/clones'
+import { type Place, STILL, Surroundings } from '../gp/env'
 import { lit, look } from '../gp/light'
 import { pen } from '../gp/mesh'
 import { buildPickups } from '../gp/pickups'
@@ -133,6 +135,16 @@ export class BattleWorld extends GpWorld {
     yield 'around'
     this.scenery = yield* patiently((run) => new Scenery(plot, phone, run))
     yield 'scenery'
+    this.clones = yield* patiently(
+      (run) =>
+        new Clones(
+          [...this.scenery.stamps, ...(this.around?.stamps ?? [])],
+          this.caps,
+          (fading) => sceneryMaterial(true, fading ? 'CLONE_FADING' : 'CLONED'),
+          run,
+        ),
+    )
+    this.scene.add(this.clones.group)
     this.signs = signs.build()
     yield 'signs'
     this.water = {
@@ -184,7 +196,25 @@ export class BattleWorld extends GpWorld {
         floor.expandByPoint(new T.Vector2(r.x + r.hx, r.z + r.hz))
       }
       floor.expandByScalar(6)
-      this.shadows = new SunShadow(solid, floor, film.sun, film.near)
+      this.shadows = new SunShadow(
+        solid,
+        floor,
+        film.sun,
+        film.near,
+        film.mid,
+        this.scenery.cast,
+      )
+      for (const c of this.clones.casters())
+        this.shadows.also(c.geo, c.cull, true)
+      // What shiny things mirror: one place in the middle of each room.
+      this.env = new Surroundings(
+        track,
+        film.env,
+        () => false,
+        def.rooms.map(
+          (r) => arena.mirror?.(r) ?? new T.Vector3(r.x, r.y + 5, r.z),
+        ),
+      )
       yield 'shadows'
     }
     this.scene.add(
@@ -200,6 +230,10 @@ export class BattleWorld extends GpWorld {
       this.fx.motes.mesh,
       this.bunches.root,
     )
+    const { hemi, sun } = this.day
+    for (const o of [this.scenery, this.around, this.sky])
+      o?.mesh.layers.enable(STILL)
+    for (const o of [this.signs, hemi, sun]) o.layers.enable(STILL)
     for (const [i, one] of crew.entries()) {
       this.sit(one, i)
       yield 'kart'
@@ -288,21 +322,44 @@ export class BattleWorld extends GpWorld {
 
   /** Chooses what this camera draws. Call last, just before rendering. */
   protected override look(cam: T.PerspectiveCamera, clear = 0) {
+    this.again = () => {
+      this.served--
+      this.look(cam, clear)
+    }
     const pane = this.served++ % 4
     this.applyViewFog(false)
     if (clear) {
       this.fog.near = clear * 0.8
       this.fog.far = clear
+      lit.uHazeAt.value.setX(this.fog.near).setY(clear)
     }
     this.aim(cam)
     const far = clear || cam.far
     const reach = reachOf(this.caps, this.split)
     this.scenery.view(cam, far, reach)
     this.around?.view(cam, far, reach)
+    this.clones.view(cam, this.frustum, far, pane, this.split, 0)
     this.grass?.view(cam, this.frustum, pane, this.share?.grass)
     this.hazards.view(cam, this.frustum, far, this.caps.detail)
     this.pickups.view(cam, far)
     this.bunches.view(clock.uHide.value)
+    this.station = this.pane?.room ?? 0
+    this.env?.use(this.station, pane)
+  }
+
+  /** One side of a room for its shiny things to mirror. */
+  protected override shot(
+    gl: T.WebGLRenderer,
+    eye: T.PerspectiveCamera,
+    _at: Place,
+  ) {
+    this.applyViewFog(false)
+    this.aim(eye)
+    const plain = { near: 0, far: 30 }
+    this.scenery.view(eye, eye.far, plain)
+    this.around?.view(eye, eye.far, plain)
+    this.clones.view(eye, this.frustum, eye.far, SPARE, true, 0)
+    gl.render(this.scene, eye)
   }
 
   override camera(
