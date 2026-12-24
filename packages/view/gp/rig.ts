@@ -9,7 +9,11 @@ const white = new T.Color(1, 1, 1)
 
 const PLACE = `
 #include <project_vertex>
-vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+vec4 placed = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+placed = instanceMatrix * placed;
+#endif
+vPlace = (modelMatrix * placed).xyz;`
 
 const PARS = `
 uniform float uTime, uShine;
@@ -49,6 +53,36 @@ reflectedLight.indirectDiffuse += diffuseColor.rgb * uNight * vec3(0.13, 0.12, 0
 #endif`
 
 /**
+ * Lights a plain material as everything else on a course: sun and its shadows,
+ * open sky, lamps, and a shine from 0 (fur) to 1 (lacquer).
+ */
+export function litBySun(
+  mat: T.MeshLambertMaterial,
+  shine: { value: number },
+  key = 'gp-rig',
+) {
+  const { fine, lamps } = look
+  const own = mat.onBeforeCompile
+  Object.assign(mat, { defines: litDefines() })
+  mat.onBeforeCompile = (s, gl) => {
+    own.call(mat, s, gl)
+    s.vertexShader = s.vertexShader.replace('#include <fog_vertex>', ROUND_FOG)
+    if (!fine && !lamps) return
+    Object.assign(s.uniforms, clock, lit, { uShine: shine })
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', 'varying vec3 vPlace;\n#include <common>')
+      .replace('#include <project_vertex>', PLACE)
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', PARS)
+      .replace('#include <normal_fragment_begin>', NORMAL)
+      .replace('#include <lights_fragment_begin>', LIT_LOOP)
+      .replace('#include <aomap_fragment>', COAT)
+  }
+  mat.customProgramCacheKey = () => key + litKey()
+  return mat
+}
+
+/**
  * Draws a jointed model in one call. The model's groups stay behind as an
  * invisible skeleton: animate them as usual, then call `pose`.
  */
@@ -81,25 +115,7 @@ export class Rig {
       flatShading: !smooth,
       side: T.FrontSide,
     })
-    const { fine, lamps } = look
-    Object.assign(this.material, { defines: litDefines() })
-    this.material.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace(
-        '#include <fog_vertex>',
-        ROUND_FOG,
-      )
-      if (!fine && !lamps) return
-      Object.assign(s.uniforms, clock, lit, { uShine: this.shine })
-      s.vertexShader = s.vertexShader
-        .replace('#include <common>', 'varying vec3 vPlace;\n#include <common>')
-        .replace('#include <project_vertex>', PLACE)
-      s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', PARS)
-        .replace('#include <normal_fragment_begin>', NORMAL)
-        .replace('#include <lights_fragment_begin>', LIT_LOOP)
-        .replace('#include <aomap_fragment>', COAT)
-    }
-    this.material.customProgramCacheKey = () => 'gp-rig' + litKey()
+    litBySun(this.material, this.shine)
     this.skeleton = new T.Skeleton(
       used as unknown as T.Bone[],
       used.map(() => new T.Matrix4()),
@@ -111,7 +127,7 @@ export class Rig {
     this.fill = fill
     // Whatever pens drew has a material for each corner, like the scenery.
     const rich =
-      fine &&
+      look.fine &&
       nodes[0].some((o) =>
         o.children.some(
           (m) => isPart(m) && (m as Part).geometry.hasAttribute('fx'),
@@ -178,13 +194,25 @@ function richPaint() {
   const key = litKey()
   if (rich && key === richKey) return rich
   richKey = key
-  rich = new T.ShaderMaterial({
+  return (rich = movingPaint())
+}
+
+const movingPaint = () =>
+  new T.ShaderMaterial({
     vertexShader: RIGGED_VERTEX,
     fragmentShader: RICH,
     defines: { ...litDefines(), RIGGED: '' },
     uniforms: { ...clock, ...lit },
   })
-  return rich
+
+/** For a flock of things that pens drew: every surface, or a plain one. */
+export function flockPaint(): T.Material {
+  if (look.fine) return movingPaint()
+  const mat = new T.MeshLambertMaterial({
+    vertexColors: true,
+    flatShading: true,
+  })
+  return litBySun(mat, { value: 0.3 }, 'gp-toy')
 }
 
 type Part = T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>

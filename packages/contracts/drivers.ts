@@ -98,11 +98,11 @@ export const drivers: readonly Driver[] = [
   {
     key: 'jojo',
     name: 'Jojo',
-    species: 'Very large bunny',
+    species: 'Very large cat',
     kart: 'Sunday Cruiser',
     color: '#ff9cc6',
     build: 2,
-    joke: 'Would rather be napping. May already be.',
+    joke: 'If she fits, she sits. She did not fit.',
     home: 'longbeach',
     outfits: ['Heart shades', 'Beach day'],
   },
