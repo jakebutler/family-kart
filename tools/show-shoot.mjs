@@ -252,7 +252,8 @@ const walk = {
           () => document.querySelector('#gpBanner').offsetWidth / innerWidth,
         )
         said(`${w}x${h}`, Math.round(wide * 100) + ' %', text)
-        if (w === 1920 && text.startsWith('Clem')) await shot(page, 'words')
+        if (w === 1920 && text.startsWith('Clementine GOT'))
+          await shot(page, 'words')
       }
     }
     await page.setViewportSize({ width: 1920, height: 1080 })
