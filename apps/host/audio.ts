@@ -1,3 +1,4 @@
+import type { GpKart } from '../../packages/gp/types'
 import type { Race } from '../../packages/sim'
 import { gpApi } from './gp-host'
 import { music, stopMusic } from './music'
@@ -79,6 +80,8 @@ const sources = (race: Race) => {
   const course = () => gpApi()?.gpTrack()
   return {
     track: course,
+    // Up a loop a kart hardly moves over the map, but its wheels do turn.
+    pace: (k: GpKart) => gpApi()?.paceOf(k) ?? Math.hypot(k.vx, k.vz),
     poses() {
       const track = course()
       const { gp } = race
