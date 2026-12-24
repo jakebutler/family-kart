@@ -1,6 +1,6 @@
 import { spanOf } from '../../../../gp/track'
 import type { GpSample, GpTrack } from '../../../../gp/types'
-import { median, pick } from '../../course'
+import { pick } from '../../course'
 import { KIND, noise2 } from '../../mesh'
 import { RAILS } from '../../rails'
 import type { Look, Theme } from '../../theme'
@@ -19,10 +19,11 @@ import {
   ROCK,
   verge,
 } from './ground'
+import { isle } from './isle'
 import { build, CLEARINGS } from './props'
 import { sky } from './sky'
 import { stack } from './stacks'
-import { behind, foam, front, wide } from './water'
+import { behind, churn, foam, front, wide } from './water'
 
 const RED = '#e5382f'
 const CREAM = '#fff3dc'
@@ -134,7 +135,7 @@ export const falls: Theme = {
       stack(stage, b)
       return true
     }
-    median(stage, b, FOREST)
+    isle(stage, b)
     return true
   },
   plant,
@@ -142,7 +143,7 @@ export const falls: Theme = {
   festive,
   fixtures,
   cast,
-  water: { foam, wide, behind, front },
+  water: { foam, wide, behind, front, churn },
   sky,
   fx,
 }

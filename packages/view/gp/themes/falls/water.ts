@@ -2,6 +2,7 @@ import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
 import type { Stage } from '../../stage'
 import { FLOW, type Sheet } from '../../water'
+import { FALLS_ALL } from './cascade'
 import { FALLS } from './falls'
 import { POND } from './ground'
 
@@ -126,3 +127,16 @@ function shafts(sheet: Sheet, stage: Stage) {
     sheet.cut()
   }
 }
+
+/** Where the falls land, the river boils. */
+export const churn = (stage: Stage) =>
+  FALLS_ALL.slice(0, 6).map(({ s0, s1, side, power }) => {
+    const p = stage.sample((s0 + s1) / 2)
+    const lat = side * (reach(p, side) - 0.5)
+    return {
+      x: p.x - p.nx * lat,
+      z: p.z - p.nz * lat,
+      r: (s1 - s0) / 2 + (power === 1 ? 5 : 2.5),
+      power,
+    }
+  })

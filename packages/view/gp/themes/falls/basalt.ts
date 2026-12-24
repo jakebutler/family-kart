@@ -14,6 +14,7 @@ import {
   rockOut,
   spray,
 } from './crag'
+import { FALLS_ALL } from './cascade'
 
 /** Lava that cooled slowly: where it stands, and between which heights. */
 type Organ = {
@@ -246,6 +247,100 @@ function root(stage: Stage, s: number, side: number, y: number, k: number) {
   b.kind = KIND.plain
 }
 
+const IVY = ['#4f7f35', '#6a9a3f', '#3f6e3a', '#86ad49'].map(ink)
+
+/** Ivy and moss that pour over the rim and thin out on the way down. */
+function curtain(
+  stage: Stage,
+  s: number,
+  side: number,
+  long: number,
+  k: number,
+) {
+  const { track, land, plot } = stage
+  const b = plot.at(s)[0]
+  const wide = 1.4 + 2.2 * hash(k)
+  b.kind = KIND.leaf
+  for (let x = -wide; x <= wide; x += 0.55) {
+    const c = column(track, land, s + x, side)
+    if (!c) continue
+    const luck = hash(k * 3 + x * 5)
+    const low = long * (1 - (x / wide) ** 2) * (0.45 + 0.75 * luck)
+    for (let d = -0.2; d < low; d += 0.5) {
+      const y = c.top - d
+      if (y < Math.max(0.8, c.foot + 1.2)) break
+      const r = 0.52 - 0.3 * (d / (low + 0.6))
+      const q = c.at(outAt(c, y) - 0.04, y)
+      const w = 0.16 * (hash(d * 7 + x + k) - 0.5)
+      b.sway = 0.1
+      b.lump(
+        IVY[Math.floor(hash(d * 3 + x * 11 + k) * 4) % 4],
+        q.x + w,
+        q.y,
+        q.z + w,
+        r,
+        r * 0.8,
+        r,
+        k + d * 9 + x,
+        1,
+      )
+    }
+  }
+  b.sway = 0
+  b.kind = KIND.plain
+}
+
+/** A tree that fell from the rim, and came to rest against the rock. */
+function fallen(stage: Stage, s: number, side: number, k: number) {
+  const { track, land, plot } = stage
+  const foot = column(track, land, s, side)
+  const head = column(track, land, s + 5 * (k % 2 ? 1 : -1), side)
+  if (!foot || !head) return
+  const top = Math.min(head.top - 1, foot.foot + 8.5)
+  const low = foot.foot + 0.15
+  const p = foot.at(Math.max(0.5, outAt(foot, low + 0.6) - 0.9), low)
+  const q = head.at(outAt(head, top) - 0.3, top)
+  const b = plot.at(s)[0]
+  const at = (u: number) =>
+    [
+      p.x + (q.x - p.x) * u,
+      p.y + (q.y - p.y) * u,
+      p.z + (q.z - p.z) * u,
+    ] as const
+  b.kind = KIND.bark
+  b.tube('#6e4c35', ...at(0), 0.44, ...at(0.5), 0.36, 14)
+  b.tube('#6e4c35', ...at(0.5), 0.36, ...at(1), 0.22, 14)
+  for (let i = 0; i < 7; i++) {
+    const [x, y, z] = at(0.3 + i * 0.1)
+    const a = i * 2.2 + k
+    const l = 0.7 + 0.8 * hash(i + k)
+    b.tube(
+      '#5f4230',
+      x,
+      y,
+      z,
+      0.1,
+      x + Math.cos(a) * l,
+      y + 0.3 * l,
+      z + Math.sin(a) * l,
+      0.03,
+      6,
+    )
+  }
+  b.kind = KIND.leaf
+  for (let i = 0; i < 9; i++) {
+    const [x, y, z] = at(0.06 + i * 0.09)
+    b.lump(IVY[i % 4], x, y + 0.3, z, 0.42, 0.16, 0.42, i + k, 1)
+  }
+  b.kind = KIND.plain
+  for (const u of [0.22, 0.45, 0.7]) {
+    const [x, y, z] = at(u)
+    b.place(x, y + 0.34, z, k + u * 9)
+    b.stamp(PLANTS.fern, { turn: k, size: 0.7 })
+    b.home()
+  }
+}
+
 /** Everything that holds on to the rock. Only seen from near. */
 export function* clings(stage: Stage): Steps<void> {
   for (const o of ORGANS) {
@@ -263,8 +358,24 @@ export function* clings(stage: Stage): Steps<void> {
         y > o.y[0] - 1 &&
         y < o.y[1] + 0.6,
     )
+  for (const [i, s] of [
+    204, 322, 338, 566, 586, 612, 632, 664, 706,
+  ].entries()) {
+    fallen(stage, s, i % 3 === 1 ? 1 : -1, i)
+    if (i % 3 === 2) yield 'fallen trees'
+  }
+  for (let s = 184, i = 0; s < 960; s += 5.5 + 6 * hash(i), i++) {
+    for (const side of [-1, 1]) {
+      const fall = FALLS_ALL.some(
+        (f) => f.side === side && s > f.s0 - 5 && s < f.s1 + 5,
+      )
+      if (fall || hash(i * 3 + side) > 0.72) continue
+      curtain(stage, s, side, 2 + 4.5 * hash(i * 7 + side), i + side)
+    }
+    if (i % 4 === 3) yield 'ivy'
+  }
   let n = 0
-  for (const q of cracks(track, land, 11)) {
+  for (const q of cracks(track, land, 7)) {
     n++
     if (n % 24 === 0) yield 'ferns'
     if (!free(q.s, q.side, q.y)) continue
