@@ -1124,6 +1124,26 @@ export function fruit(far: boolean) {
   return root
 }
 
+/** A drop as it hangs where nothing pulls at it: round, and never quite. */
+export function globule(
+  b: Bag,
+  color: string,
+  r: number,
+  seed: number,
+  far: boolean,
+) {
+  const from = b.pos.length
+  ball(b, color, 0, 0, 0, r, r * 0.94, far ? 12 : 40, far ? 8 : 26)
+  b.rework(from, (v) => {
+    const k =
+      1 +
+      0.07 * Math.sin((v.x / r) * 2.3 + seed) +
+      0.06 * Math.sin((v.y / r) * 2.9 + seed * 2.1) +
+      0.06 * Math.sin((v.z / r) * 2.6 + seed * 3.7)
+    v.multiplyScalar(k)
+  })
+}
+
 /** A ball of water with a goldfish in it who has never been happier. */
 export function blob(far: boolean) {
   const root = joint(null, 0, 0, 0)
@@ -1131,7 +1151,7 @@ export function blob(far: boolean) {
   body.name = 'body'
   joint(body, 0, 0, 0, (b) => {
     b.kind = KIND.glass
-    b.lump('#6fc8f0', 0, 0, 0, 1.75, 1.55, 1.75, 3, far ? 1 : 3, '#c4ecff')
+    globule(b, '#7fd2f4', 1.75, 3, far)
     b.kind = KIND.plain
     b.glow = 0.5
     ball(b, '#ffffff', -0.7, 0.9, -1.1, 0.24, 0.16, 12, 8)

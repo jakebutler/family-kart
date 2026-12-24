@@ -57,6 +57,21 @@ export function scales() {
       bytes += Math.max(1, w >> i) * Math.max(1, h >> i) * wide(format)
     keep(units.get(unit + ':' + at), 0, 'texture', bytes)
   })
+  // Arrays, such as the surfaces of skins.ts.
+  wrap('texStorage3D', (_, [at, levels, format, w, h, deep]) => {
+    let bytes = 0
+    for (let i = 0; i < levels; i++)
+      bytes += Math.max(1, w >> i) * Math.max(1, h >> i) * deep * wide(format)
+    keep(units.get(unit + ':' + at), 0, 'texture', bytes)
+  })
+  wrap('texImage3D', (_, [at, level, format, w, h, deep, , , type]) =>
+    keep(
+      units.get(unit + ':' + at),
+      at + '.' + level,
+      'texture',
+      w * h * deep * wide(format, type),
+    ),
+  )
   wrap('texImage2D', (_, a) => {
     const [at, level, format] = a
     const thing = units.get(unit + ':' + face(at))

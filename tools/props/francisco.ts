@@ -7,6 +7,12 @@ import {
 } from '../../packages/view/gp/themes/francisco/bay'
 import * as beasts from '../../packages/view/gp/themes/francisco/beasts'
 import {
+  bow,
+  bulb,
+  swag,
+  wreath,
+} from '../../packages/view/gp/themes/francisco/fir'
+import {
   bamboo,
   cherry,
   hydrangea,
@@ -23,6 +29,7 @@ import {
 import {
   bus,
   robot,
+  shoji,
   traffic,
   whisk,
 } from '../../packages/view/gp/themes/francisco/machines'
@@ -63,6 +70,29 @@ const still =
   }
 
 /** What is made of clay has a turntable of its own: tools/cast-shoot.mjs. */
+const crate = (look: string) => (b: Bag) => {
+  const door = look.startsWith('door')
+  const made = shoji({
+    id: 0,
+    s: 0,
+    lateral: 0,
+    look,
+    r: door ? 1.66 : 0.86,
+    tall: door ? 5.4 : 1.8,
+  })!
+  const n = b.corners
+  const c = new T.Color()
+  for (let i = 0; i < made.corners; i++)
+    b.vert(
+      made.pos.raw[i * 3],
+      made.pos.raw[i * 3 + 1],
+      made.pos.raw[i * 3 + 2],
+      c.fromArray(made.col.raw, i * 3),
+    )
+  for (let i = 0; i < made.idx.length; i += 3)
+    b.tri(n + made.idx.raw[i], n + made.idx.raw[i + 1], n + made.idx.raw[i + 2])
+}
+
 export const PROPS: Props = {
   cablecar: still(cableCar),
   robot: still(robot),
@@ -100,6 +130,23 @@ export const PROPS: Props = {
   horn: foghorn,
   carp: (b, far) => streamer(b, far, [0, 0, 0], 5, '#e2472d'),
   toro: (b, far) => toro(b, far),
+  barrel: crate('barrel'),
+  parcel: crate('parcel'),
+  door1: crate('door486'),
+  door4: crate('door661'),
+  door5: crate('door723'),
+  wreath: (b) => wreath(b, 0, 1.6, 0, 1),
+  bow: (b, far) => bow(b, 0, 1.2, 0, 1, far ? 1 : 0),
+  garland: (b) => {
+    swag(b, [
+      [-2, 2, 0],
+      [-1, 1.5, 0],
+      [0, 1.3, 0],
+      [1, 1.5, 0],
+      [2, 2, 0],
+    ])
+    bulb(b, [0, 0.5, 0], 0.4, '#ffc83a')
+  },
   gable: (b, far) => victorian(b, far, 1, { top: 0 }),
   cornice: (b, far) => victorian(b, far, 2, { top: 1 }),
   turret: (b, far) => victorian(b, far, 3, { top: 2 }),

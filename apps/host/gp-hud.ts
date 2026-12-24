@@ -25,6 +25,7 @@ const TEACH_ITEM = 'kart:gpTaughtItem'
 const TEACH_BRAKE = 'kart:gpTaughtBrake'
 const TEACH_FLY = 'kart:gpTaughtFly'
 const TEACH_SWIM = 'kart:gpTaughtSwim'
+const TEACH_START = 'kart:gpTaughtStart'
 
 let bannerUntil = 0
 let bannerText = ''
@@ -241,6 +242,19 @@ export function gpTeachOnce(key: string, text: string, ms = 5200) {
   gpCoach(text, ms)
 }
 
+/** Whoever works the gas can fly off the line. Told until it has worked. */
+function teachStart(race: Race, k: GpKart, pad: boolean) {
+  const gp = race.gp
+  if (!gp || gp.autoGas?.[k.seat]) return
+  if (k.rocket >= 2) remember(TEACH_START)
+  else if (
+    gp.flow === 'countdown' &&
+    gp.countdownTick < 60 &&
+    !stored(TEACH_START)
+  )
+    gpCoach(`Wait for it… ${pad ? 'GAS' : '↑'} on 2 gives you a flying start!`)
+}
+
 // Kept for the evening: nobody is told twice.
 const hints = createHints()
 const latest = new Map<number, Hint | null>()
@@ -404,6 +418,7 @@ export function gpHud(
     bar.style.width =
       Math.max(0, Math.min(100, gpProgress(race, seat) * 100)) + '%'
   if (human) {
+    teachStart(race, k, pad)
     gpAlerts(race, seat, pane)
     showSticker(pane, newWay(race, seat))
   }

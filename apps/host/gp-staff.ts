@@ -8,7 +8,4 @@ const scope = self as unknown as {
   postMessage: (data: unknown) => void
 }
 scope.onmessage = ({ data }) =>
-  scope.postMessage({
-    id: data.id,
-    run: staffRun(gp, data.key, data.skill, data.klass),
-  })
+  scope.postMessage({ id: data.id, run: staffRun(gp, data.key, data.skill) })

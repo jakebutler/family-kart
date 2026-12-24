@@ -1,9 +1,5 @@
 import type * as T from 'three'
-import {
-  CABLES,
-  franciscoCourse,
-  JAPANTOWN,
-} from '../../../../gp/courses/francisco'
+import { JAPANTOWN } from '../../../../gp/courses/francisco'
 import type { GpRail } from '../../../../gp/rides/types'
 import { withDetail } from '../../../geometry'
 import { blend, egg, pill } from '../../../cast/anatomy'
@@ -20,6 +16,7 @@ import { ISLAND, onBridge } from './coast'
 import { loft, type P3 } from './draw'
 import { puppet } from './festival'
 import { banks, cotton, drift, sea } from './fog'
+import { goldLine, HANG, LAY } from './gleam'
 import { traffic } from './machines'
 import { CREAM, DUSK, GOLD, INK, ORANGE, PAPER, RED } from './palette'
 import { tramLife } from './tramway'
@@ -280,51 +277,53 @@ export const painters = (count: number) => (far: boolean) => {
 const PIECES = 14
 /** A fifth cable, all of gold, that comes down from the sky on the last lap. */
 function golden(stage: Stage) {
-  const ride = franciscoCourse.rides!.find(
-    (r) => r.kind === 'rail' && r.look === 'bridge',
-  ) as GpRail
-  const line = ride.lines[CABLES.length]
+  const line = goldLine()
   const from = line.at[0][0]
   const step = (line.at[line.at.length - 1][0] - from) / PIECES
   const make = (far: boolean) => {
     const root = joint(null, 0, 0, 0)
     for (let i = 0; i < PIECES; i++) {
       const s0 = from + i * step
-      const o = onLine(stage.track, line, s0, 0, -0.16)
+      const o = onLine(stage.track, line, s0, 0, HANG)
       const { x, y, z } = o
+      const p = stage.sample(s0 + step / 2)
       joint(root, x, y, z, (b) => {
-        const rows = far ? 3 : 9
-        const at = (k: number) => {
-          const p = onLine(stage.track, line, s0 + (step * k) / rows, 0, -0.16)
-          return [p.x - x, p.y - y, p.z - z] as const
-        }
-        b.kind = KIND.gloss
-        b.glow = 0.55
-        pipe(
-          b,
-          GOLD,
-          Array.from({ length: rows + 1 }, (_, k) => at(k)),
-          0.36,
-          far ? 6 : 14,
-        )
-        // A ribbon of light winds round it.
-        b.glow = 1
-        if (!far)
+        // Laid like a rope, of strands that wind round each other.
+        const rows = far ? 5 : 44
+        const strands = far ? 3 : LAY.strands
+        const thick = far ? 0.17 : LAY.thick
+        const middle = Array.from({ length: rows + 1 }, (_, k) => {
+          const s = s0 + (step * k) / rows
+          const q = onLine(stage.track, line, s, 0, HANG)
+          return [q.x - x, q.y - y, q.z - z, s - from] as const
+        })
+        b.kind = KIND.chrome
+        b.glow = 0.1
+        b.crisp = true
+        for (let n = 0; n < strands; n++)
           pipe(
             b,
-            '#ff5a2a',
-            Array.from({ length: 55 }, (_, k) => {
-              const p = at((k / 54) * rows)
-              const a = (k / 54) * Math.PI * 6
+            ['#ffc53a', '#ffdf86', '#f2a42c'][n % 3],
+            middle.map(([mx, my, mz, d]) => {
+              const a = (n / strands + d * LAY.turns) * Math.PI * 2
+              const side = Math.cos(a) * LAY.out
               return [
-                p[0] + Math.cos(a) * 0.41,
-                p[1] + Math.sin(a) * 0.41,
-                p[2],
+                mx - p.nx * side,
+                my + Math.sin(a) * LAY.out,
+                mz - p.nz * side,
               ] as const
             }),
-            0.06,
-            5,
+            thick,
+            far ? 4 : 8,
           )
+        b.crisp = false
+        // A collar of lacquer where two lengths meet.
+        if (!far) {
+          b.kind = KIND.gloss
+          b.glow = 0.06
+          const [m0, m1] = [middle[0], middle[1]]
+          b.tube(RED, m0[0], m0[1], m0[2], 0.36, m1[0], m1[1], m1[2], 0.36, 16)
+        }
         b.glow = 0
         b.kind = KIND.plain
       }).name = `piece${i}`

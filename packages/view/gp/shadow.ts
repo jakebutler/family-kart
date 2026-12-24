@@ -37,7 +37,9 @@ function depthTarget(size: number) {
     minFilter: T.NearestFilter,
     magFilter: T.NearestFilter,
   })
-  t.depthTexture = new T.DepthTexture(size, size, T.UnsignedIntType)
+  // Two bytes are steps of a centimetre across a whole course: finer than the
+  // bias, and half the memory of three.
+  t.depthTexture = new T.DepthTexture(size, size, T.UnsignedShortType)
   t.depthTexture.compareFunction = T.LessEqualCompare
   t.depthTexture.minFilter = t.depthTexture.magFilter = T.LinearFilter
   return t

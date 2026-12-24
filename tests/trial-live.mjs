@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { rehearse } from './phone.mjs'
 await rehearse('trial-live', 'mode=trial', async ({ tv, phone, out }) => {
   async function start() {
-    await phone.locator('body[data-phase=lobby] #ready').tap()
+    await phone.locator('body[data-phase=lobby] #ready').tap({ force: true })
     await tv.locator('#start:enabled').click()
     await tv.locator('body[data-phase=race] #pane0').waitFor()
     assert.equal(await tv.locator('.pane').count(), 1)

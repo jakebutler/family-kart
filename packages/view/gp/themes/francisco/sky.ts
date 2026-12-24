@@ -83,20 +83,13 @@ const horizon = `
     // Fireworks over the water, half of them low and ahead of whoever leaps.
     for (int i = 0; i < 6; i++) {
       float n = float(i);
-      float clockwork = uTime * 0.42 + n * 0.37;
+      float clockwork = uTime * 0.3 + n * 0.37;
       float t = fract(clockwork);
       float seed = floor(clockwork) + n * 7.0;
       float ahead = step(2.5, n);
       float a0 = mix(0.16, 0.02, ahead) + mix(0.2, 0.1, ahead) * fract(sin(seed * 12.7) * 437.5);
       float y0 = mix(0.24, 0.16, ahead) + 0.14 * fract(sin(seed * 31.3) * 215.3);
-      vec2 p = vec2((az - a0) * 6.2831853, d.y - y0 + t * t * 0.05);
-      float r = length(p);
-      float size = (0.1 + 0.07 * fract(seed * 0.37)) * (1.0 - exp(-4.5 * t));
-      float spoke = 0.5 + 0.5 * cos(atan(p.y, p.x) * (13.0 + 2.0 * mod(seed, 4.0)));
-      float trail = smoothstep(size * 0.25, size, r) * (1.0 - smoothstep(size, size * 1.05 + 0.003, r));
-      vec3 hue = 0.55 + 0.45 * cos(6.28318 * (fract(seed * 0.381) + vec3(0.0, 0.33, 0.67)));
-      col += hue * trail * pow(spoke, 6.0) * (1.0 - t) * 2.2 * show;
-      col += hue * exp(-r * 26.0) * (1.0 - smoothstep(0.0, 0.35, t)) * 1.6 * show;
+      col += fireworkAt(vec2((az - a0) * 6.2831853, d.y - y0), t, seed) * show;
     }
   }
   // Headlands across the water.

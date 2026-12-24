@@ -13,7 +13,7 @@ const WHITE = ink('#ffffff')
 const UP = new T.Vector3(0, 1, 0)
 
 /** A round part of a crown: its middle and how far it reaches each way. */
-type Blob = readonly [
+export type Blob = readonly [
   x: number,
   y: number,
   z: number,
@@ -206,7 +206,7 @@ function core(
 }
 
 /** Twigs with leaves all over some blobs, and the dark that shows between. */
-function crown(
+export function crown(
   b: Bag,
   level: number,
   blobs: readonly Blob[],
@@ -319,7 +319,7 @@ function crown(
 type Place = readonly [number, number, number]
 
 /** Bark along a path, with a flare at its foot. */
-function trunk(
+export function trunk(
   b: Bag,
   level: number,
   path: readonly Place[],
@@ -371,7 +371,7 @@ function hung(
 }
 
 /** Fruit that shines a little, so that it reads at speed. */
-function fruit(
+export function fruit(
   b: Bag,
   level: number,
   blobs: readonly Blob[],
@@ -410,7 +410,7 @@ function fruit(
 }
 
 /** Small white stars between the leaves. */
-function stars(
+export function stars(
   b: Bag,
   level: number,
   blobs: readonly Blob[],

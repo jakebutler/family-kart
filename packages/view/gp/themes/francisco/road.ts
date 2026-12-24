@@ -206,6 +206,9 @@ export function rail(p: GpSample, side: number, i: number, bend: boolean) {
   return RAIL.red
 }
 
+/** Slabs of a pavement on the hills: warm, and never as pale as paper. */
+const SLABS = ['#8b8784', '#94908c', '#83807f', '#9a958f']
+
 /** Pavements in town. Null where the scenery brings its own ground. */
 export const verge: Theme['verge'] = (p, side, foot, ground) => {
   const { s } = p
@@ -218,15 +221,17 @@ export const verge: Theme['verge'] = (p, side, foot, ground) => {
     const z = p.z - p.nz * (lat + side * out)
     return ground.height(x, z)
   }
-  const tone = pick(PAVE, p.i * 1.7 + side)
+  const up = s > 180 && s < 408
+  const tone = pick(up ? SLABS : PAVE, p.i * 1.7 + side)
+  const kind = up ? KIND.concrete : KIND.road
   const wide = s < 78 ? 13 : 5.5
   const out: Rung[] = [
-    [0, foot - 0.02, tone, KIND.road],
-    [0.5, foot + 0.02, tone, KIND.road],
+    [0, foot - 0.02, tone, kind],
+    [0.5, foot + 0.02, tone, kind],
     [0.55, foot + 0.2, '#8d90a0', KIND.plain],
-    [wide, foot + 0.2, tone, KIND.road],
+    [wide, foot + 0.2, tone, kind],
     [wide + 0.1, foot + 0.05, '#8d90a0', KIND.plain],
-    [wide + 7, at(wide + 7) - 0.6, tone, KIND.road],
+    [wide + 7, at(wide + 7) - 0.6, tone, kind],
   ]
   return out
 }
@@ -262,6 +267,9 @@ export const ground: Theme['ground'] = (x, z, near) => {
   // Moss and lawn round the tower, on the island and beside the lane.
   if (s > 408 && s < ASHORE)
     return { color: pick(d < 24 ? MOSS : LAWN, near.seed), kind: KIND.leaf }
-  if (d < 17) return { color: pick(PAVE, near.seed), kind: KIND.road }
+  if (d < 17)
+    return s > 180 && s < 409
+      ? { color: pick(SLABS, near.seed), kind: KIND.concrete }
+      : { color: pick(PAVE, near.seed), kind: KIND.road }
   return { color: pick(LAWN, near.seed), kind: KIND.leaf }
 }

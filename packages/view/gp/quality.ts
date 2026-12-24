@@ -137,7 +137,7 @@ export function capsOf(phone: boolean, quality?: GpQuality): GpCaps {
       bloom: 4,
       grass: 9000,
       rich: true,
-      skin: 1024,
+      skin: 896,
       env: 128,
     },
   }

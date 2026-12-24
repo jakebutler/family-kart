@@ -14,6 +14,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
+import { blind } from './blind.mjs'
 import { takeTurn } from './turn.mjs'
 
 const args = process.argv.slice(2)
@@ -55,13 +56,7 @@ page.on('pageerror', (e) => {
 page.on('console', (m) => {
   if (m.type() === 'error') console.error('CONSOLE', m.text().slice(0, 900))
 })
-if (dry)
-  await page.addInitScript(() => {
-    const gl = WebGL2RenderingContext.prototype
-    for (const name of Object.getOwnPropertyNames(gl))
-      if (/^(draw(Elements|Arrays|Range)|readPixels)/.test(name))
-        gl[name] = () => {}
-  })
+if (dry) await page.addInitScript(blind)
 await page.route('http://lab/**', (r) =>
   r.fulfill({
     contentType: 'text/html',

@@ -663,14 +663,47 @@ function sleigh(far: boolean) {
 }
 
 /** He crosses in front of the stars, and nobody will believe who saw it. */
+/** When somebody last came down through the clouds. Effects say so. */
+export const falling = { since: -Infinity }
+
 export function santa(stage: Stage, phone: boolean): Show {
   const a = actor(sleigh, phone, 40)
   a.rig.shine.value = 0.4
   const { root } = a.rig
   const mid = between(stage, S.dish)
+  const down = between(stage, S.fall[0] + (S.fall[1] - S.fall[0]) * 0.56)
+  const trot = (t: number) => {
+    for (let i = 0; i < 5; i++) {
+      part(root, `deer${i}`).position.y = Math.sin(t * 7 + i * 1.3) * 0.16
+      for (let k = 0; k < 4; k++)
+        part(root, `leg${i}${k}`).rotation.x =
+          Math.sin(t * 7 + i + (k % 2) * 2 + (k > 1 ? 1.4 : 0)) * 0.7
+    }
+  }
   return {
     a,
     play(f: Frame) {
+      // Whoever falls out of the clouds nearly lands in his sacks.
+      const cross = (f.t - falling.since) / 3
+      if (cross >= 0 && cross < 1) {
+        const lat = (cross - 0.5) * 104
+        a.live = true
+        root.position.set(
+          down.x - down.nx * lat,
+          down.y + 6 + Math.sin(cross * Math.PI) * 7,
+          down.z - down.nz * lat,
+        )
+        root.rotation.set(
+          Math.cos(cross * Math.PI) * 0.24,
+          Math.atan2(down.nx, down.nz),
+          -0.16,
+          'YXZ',
+        )
+        root.scale.setScalar(1.9)
+        trot(f.t)
+        a.at.copy(root.position)
+        return
+      }
       const u = ((f.t + 6) % 34) / 20
       a.live = u < 1
       if (!a.live) return
@@ -690,12 +723,7 @@ export function santa(stage: Stage, phone: boolean): Show {
       root.scale.setScalar(
         2.1 * ease(0, 0.05, u) * (1 - ease(0.95, 1, u)) + 0.001,
       )
-      for (let i = 0; i < 5; i++) {
-        part(root, `deer${i}`).position.y = Math.sin(f.t * 7 + i * 1.3) * 0.16
-        for (let k = 0; k < 4; k++)
-          part(root, `leg${i}${k}`).rotation.x =
-            Math.sin(f.t * 7 + i + (k % 2) * 2 + (k > 1 ? 1.4 : 0)) * 0.7
-      }
+      trot(f.t)
       a.at.copy(root.position)
     },
   }

@@ -4,6 +4,9 @@
 //   npm run cards                  all of them (some minutes each without a
 //                                  graphics chip)
 //   npm run cards falls park       only these
+//   npm run cards faces            the drivers in all their outfits, with and
+//                                  without Christmas: apps/shared/faces/. Run
+//                                  it again when a driver changes.
 //   npm run cards falls=ride:480   the first lap at 480 m, or any other job of
 //                                  tools/gp-shoot.mjs; for an arena any job of
 //                                  tools/battle-shoot.mjs. Write a good one into
@@ -69,8 +72,7 @@ export const best = (key) => {
 const wanted = process.argv.slice(2).map((a) => a.split('='))
 const list = wanted.length
   ? wanted
-  : [...COURSES, ...ARENAS, 'room'].map((name) => [name])
-const best = await rarest()
+  : ['faces', ...COURSES, ...ARENAS, 'room'].map((name) => [name])
 mkdirSync(HOME, { recursive: true })
 mkdirSync(shots, { recursive: true })
 
@@ -106,7 +108,18 @@ async function shrink(file, to) {
 }
 
 let failed = 0
+let best
 for (const [name, asked] of list) {
+  if (name === 'faces') {
+    console.log('faces')
+    try {
+      execFileSync(process.execPath, ['tools/faces.mjs'], { stdio: 'inherit' })
+    } catch {
+      failed++
+    }
+    continue
+  }
+  best ??= await rarest()
   const job = asked ?? BEST[name] ?? `ride:${best(name)}`
   const tool = ARENAS.includes(name)
     ? 'battle-shoot'

@@ -64,7 +64,7 @@ export class Bunches {
       if (!one) return
       one.b.own(seat === own)
       one.b.from(eye, less)
-      one.b.show(hidden.getComponent(seat) < 0.5)
+      one.b.show(1 - hidden.getComponent(seat))
     })
   }
 

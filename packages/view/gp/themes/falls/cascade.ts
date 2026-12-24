@@ -125,7 +125,7 @@ void main() {
     float x = vFlow.x + sin(t * 2.1 + vFlow.x * 0.7 + uTime * 0.6) * 0.16 * t;
     float body = bodyAt(x, run, seed);
     float left = bodyAt(x - 0.32, run, seed), right = bodyAt(x + 0.32, run, seed);
-    float drops = texture2D(uNoise, vec2(x * 0.52, run * 0.9)).g;
+    float drops = texture2D(uNoise, vec2(x * 0.31, run * 0.47)).g * 0.6 + texture2D(uNoise, vec2(x * 0.83 + 0.4, run * 0.71)).a * 0.4;
     float away = length(cameraPosition - p);
     float close = 1.0 - smoothstep(14.0, 46.0, away);
     body += (drops - 0.5) * 0.24 * close;
@@ -149,7 +149,13 @@ void main() {
     col += sun * spark * 0.5 * froth;
     a *= mix(0.74, 0.97, froth);
     a *= smoothstep(-1.6, -0.6, t);
-    if (layer < 0.5) a = min(1.0, a * 1.25);
+    if (layer < 0.5) {
+      // Behind the white strands runs a sheet of clear water, never bare rock.
+      float sheet = smoothstep(0.2, 0.55, dense) * smoothstep(-1.6, -0.6, t) * min(1.0, uPower);
+      vec3 pane = clear_ * (0.75 + 0.9 * body) + (sky * 0.3 + sun * 0.22) * smoothstep(0.3, 0.7, body);
+      col = mix(pane, col, clamp(a * 1.25, 0.0, 1.0));
+      a = max(min(1.0, a * 1.25), 0.9 * sheet);
+    }
   } else {
     float lace = texture2D(uNoise, p.xz * 0.12 + vec2(uTime * 0.05, -uTime * 0.09)).g;
     float grain = texture2D(uNoise, p.zx * 0.42 - vec2(uTime * 0.12, uTime * 0.08)).g;
@@ -192,7 +198,7 @@ void main() {
   vec2 q = position.xy;
   eye.xy += q * size;
   // It thins out before the lens is in it.
-  float alpha = grow.z * uPower * pow(sin(3.1416 * life), 0.8) * smoothstep(size * 0.35, size * 1.3, near);
+  float alpha = grow.z * uPower * pow(sin(3.1416 * life), 0.8) * smoothstep(size * 0.9, size * 2.2, near);
   vec3 p = at;
   vec3 face = vec3(0.0, 1.0, 0.0);
   ${LIGHT}

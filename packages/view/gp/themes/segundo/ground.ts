@@ -1,5 +1,6 @@
 // The lie of the land: a town and an airfield on a bluff, dunes below it, and
 // the ocean all round to the west and the south. The station hangs far above.
+import * as T from 'three'
 import { SEGUNDO as S } from '../../../../gp/courses/segundo'
 import type { Keys } from '../../../../gp/courses/kit'
 import type { GpSample, GpTrack } from '../../../../gp/types'
@@ -16,13 +17,9 @@ export const FIELD = 13.3
 const TOWN = 12.7
 
 export const SAND = ['#ecd9ab', '#e6d09c', '#f0dfb6', '#e2ca94']
-const WETSAND = ['#cdb282', '#c4a878', '#d2b98c']
 const SCRUB = ['#a9b56a', '#98a85c', '#b7bd78', '#8d9f58']
-const MEADOW = ['#a3ad58', '#94a24f', '#b3b464', '#89984a']
-/** From bare sand to scrub. */
-const THIN = ['#ead6a6', '#ddcf9a', '#cfc88e', '#c0bf82', '#b2b977', '#a5b06b']
-export const LAWN = ['#7fb04f', '#72a548', '#8bba58', '#6b9c44']
 const DRY = ['#b9b56c', '#adab62', '#c2bb77', '#a3a65c']
+export const LAWN = ['#7fb04f', '#72a548', '#8bba58', '#6b9c44']
 export const SLAB = ['#b9bdbd', '#b3b8b9', '#bfc3c2']
 export const BED = ['#8fb7a4', '#86ae9c', '#98bfa9']
 const BLUFF = ['#d6b27a', '#c9a36b', '#dfbd87']
@@ -123,39 +120,74 @@ export const ground: NonNullable<Theme['ground']> = (x, z, near) => {
   // What lies far below the station belongs to the town. A corner of the same
   // triangle may be nearer to the station, so the others say where they are.
   const { s } = near
-  const above = s > CLOUDS.up && s < CLOUDS.down
+  const above = s > CLOUDS.up - 40 && s < CLOUDS.down + 40
   return { ...own, s: !above ? s : s < S.lab ? S.runway - 20 : S.down + 20 }
 }
 
+/**
+ * How much grows on open ground: 0 on bare sand, 1 on a lawn. Both this and its
+ * colours change so slowly that no edge of a triangle ever shows.
+ */
+function growth(x: number, z: number) {
+  const l = inland(x, z) + (noise2(x / 26 + 9, z / 26) - 0.5) * 16
+  const wild =
+    ease(0.36, 0.7, noise2(x / 21 + 5, z / 21)) * ease(34, 62, l) * 0.62
+  const field = ease(0.2, 0.6, onField(x, z)) * ease(30, 54, l) * 0.8
+  const town = ease(-122, -84, x) * ease(34, 56, l)
+  return Math.max(wild, field, town)
+}
+
+const [BARE, DUNE, STRAW, SCRUBBY, LUSH, DEEP, DAMP, FLOOR, KELP] = [
+  '#ecd9ab',
+  '#e0c890',
+  '#c6bd80',
+  '#8f9c55',
+  '#7fae4c',
+  '#5d8f40',
+  '#c9ae7d',
+  '#8fb7a4',
+  '#2f6a63',
+].map((o) => new T.Color(o))
+
+/** The colour of a corner of open ground. */
+export function tone(x: number, z: number, lawn: boolean) {
+  const l = inland(x, z)
+  const slow = noise2(x / 30 + 3, z / 30)
+  const c = BARE.clone().lerp(DUNE, noise2(x / 15, z / 15))
+  c.lerp(DAMP, 1 - ease(5, 19, l)).lerp(FLOOR, 1 - ease(-5, 3, l))
+  // Kelp and rocks make the bed of the bay dark in places.
+  if (l < 0)
+    return c.lerp(
+      KELP,
+      ease(-4, -16, l) * ease(0.42, 0.72, noise2(x / 19 + 7, z / 19)) * 0.85,
+    )
+  const g = growth(x, z)
+  const green = LUSH.clone()
+    .lerp(DEEP, ease(0.45, 0.9, slow))
+    .lerp(SCRUBBY, 1 - ease(-122, -84, x) * ease(0.1, 0.4, slow))
+  c.lerp(STRAW, ease(0.05, 0.4, g)).lerp(green, ease(0.3, 0.75, g))
+  // Grass is drawn darker than its paint. Where there is only a little of it on
+  // the sand it gets the same by hand.
+  return lawn ? c : c.multiplyScalar(1 - 0.34 * ease(0.3, 0.62, g))
+}
+const onSand = (x: number, z: number) => tone(x, z, false)
+const onLawn = (x: number, z: number) => tone(x, z, true)
+
+/** What a stretch of open ground is made of. */
+export const cover = (x: number, z: number) =>
+  growth(x, z) > 0.62
+    ? { color: LAWN[0], kind: KIND.lawn, tone: onLawn }
+    : { color: SAND[0], kind: KIND.sand, tone: onSand }
+
 type Near = Parameters<NonNullable<Theme['ground']>>[2]
 const soil = (x: number, z: number, near: Near) => {
-  const { seed, y } = near
-  const l = inland(x, z)
-  if (y < -0.4) return { color: pick(BED, seed), kind: KIND.sand }
-  if (l < 9) return { color: pick(WETSAND, seed), kind: KIND.sand }
-  if (onField(x, z) > 0.4) {
+  const { seed } = near
+  if (onField(x, z) > 0.4 && x > -106 && z > -232 && inland(x, z) > 9)
     // Concrete round the terminal, dry grass between the runways.
-    if (x > -106 && z > -232)
-      return { color: pick(SLAB, seed), kind: KIND.concrete }
-    if (near.steep) return { color: pick(BLUFF, seed), kind: KIND.rock }
-    if (l > 40) return { color: pick(DRY, seed), kind: KIND.lawn }
-  }
-  if (near.steep) return { color: pick(BLUFF, seed), kind: KIND.rock }
-  if (x > -96 && l > 44) {
-    // Mown in stripes, with clover and dry patches where nobody waters.
-    const dry = noise2(x / 19 + 3, z / 19)
-    if (dry > 0.6) return { color: pick(MEADOW, seed), kind: KIND.lawn }
-    const row = Math.floor((x * 0.8 + z * 0.6) / 9) % 2
-    return { color: row ? '#5f9142' : '#84b04e', kind: KIND.lawn }
-  }
-  if (l < 44 && noise2(x / 9, z / 9) < 0.78)
-    return { color: pick(SAND, seed), kind: KIND.sand }
-  // Scrub thins out into the sand; a hard edge would show the triangles.
-  const u = ease(0.4, 0.64, noise2(x / 13 + 5, z / 13))
-  return {
-    color: THIN[Math.round(u * (THIN.length - 1))],
-    kind: u > 0.8 ? KIND.lawn : KIND.sand,
-  }
+    return { color: pick(SLAB, seed), kind: KIND.concrete }
+  if (near.steep && near.y > -0.4)
+    return { color: pick(BLUFF, seed), kind: KIND.rock }
+  return cover(x, z)
 }
 
 export const BLACK = '#262b34'
@@ -284,9 +316,7 @@ export function look(_track: GpTrack): (p: GpSample) => Look {
         ? every(p, 4)
           ? C.red
           : C.white
-        : chevrons(p, u) === BLACK
-          ? pick(['#5b6470', '#545d69'], p.i)
-          : C.yellow,
+        : pick(['#4a525e', '#434b57', '#505966'], p.i * 1.3 + u),
     kerb: (p) => (every(p, 4) ? C.red : C.white),
     shoulder: () => '#3c434e',
     shoulderKind: KIND.steel,
@@ -538,34 +568,30 @@ export const spans: Theme['spans'] = [
   { s0: S.fall[0] + 2, s1: S.fall[1] - 8, open: true, ...none },
 ]
 
-/** Stations at which one is deepest in the clouds, on the way up and down. */
+/**
+ * The stations nearest to the lens as it passes the deck of cloud on the way up
+ * and down, and where the sky above it is black enough for the station to come
+ * out of it. The road below a flight lags behind it, so these run ahead.
+ */
 export const CLOUDS = {
-  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.335,
-  // The lens looks down from some way above the kart, so it gets there later.
-  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.475,
+  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.42,
+  clear: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.527,
+  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.43,
 } as const
+
+const TOWN_SEEN = [
+  [0, CLOUDS.up - 24],
+  [CLOUDS.down + 24, S.lap],
+] as const
 
 /** Nobody sees the town from the station, nor the station from the town. */
 export const rooms: Theme['rooms'] = [
   {
-    s0: CLOUDS.up,
+    s0: CLOUDS.clear,
     s1: CLOUDS.down,
     sees: [[CLOUDS.up + 24, CLOUDS.down - 24]],
   },
-  {
-    s0: CLOUDS.down,
-    s1: S.lap,
-    sees: [
-      [0, CLOUDS.up - 24],
-      [CLOUDS.down + 24, S.lap],
-    ],
-  },
-  {
-    s0: 0,
-    s1: CLOUDS.up,
-    sees: [
-      [0, CLOUDS.up - 24],
-      [CLOUDS.down + 24, S.lap],
-    ],
-  },
+  { s0: CLOUDS.up, s1: CLOUDS.clear, sees: [] },
+  { s0: CLOUDS.down, s1: S.lap, sees: TOWN_SEEN },
+  { s0: 0, s1: CLOUDS.up, sees: TOWN_SEEN },
 ]
