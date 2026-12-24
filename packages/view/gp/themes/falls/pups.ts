@@ -8,7 +8,8 @@ import type { Frame } from '../../theme'
 import { LODGE, TERRACE } from './gorge'
 import { MILL } from './mill'
 import { play, type Pup, pup, toss } from './otto'
-import { CABIN, from } from './woodland'
+import { DOCK, perchOf } from './bridge'
+import { from } from './woodland'
 import { spot } from './parts'
 
 const HALF = Math.PI / 2
@@ -112,17 +113,29 @@ export function* ottos(
   const { land } = stage
   const ground = (x: number, z: number) => ({ x, y: land.height(x, z), z })
   // By the depot.
-  const depot = pup(phone, { half: 0.55, r: 0.07, twig: true }, 2.05, 6, 130)
+  const depot = yield* pup(
+    phone,
+    { half: 0.55, r: 0.07, twig: true },
+    2.05,
+    6,
+    130,
+  )
   yield 'Otto'
   // On the pavement, where every driver on the grid can see him.
   const run = [ground(-14.4, -9), ground(-14.6, -36)] as const
-  // On Steve and Mary's porch, where the pie is.
-  const cabin = pup(phone, { half: 0.8, r: 0.08, twig: true }, 1.7, 6, 130)
+  // With Steve and Mary on their dock, where the pie is.
+  const cabin = yield* pup(
+    phone,
+    { half: 0.8, r: 0.08, twig: true },
+    1.7,
+    6,
+    130,
+  )
   yield 'Otto'
-  const porch = spot(stage, CABIN.x, CABIN.z, CABIN.yaw, 4.9)
-  const sill = from(porch, 3.1, 0.5, 8)
+  const dock = perchOf(stage, DOCK, -1)
+  const sill = from(dock, 2.3, 0.04, 0.6)
   // On the terrace of the lodge.
-  const lodge = pup(phone, { half: 1.5, r: 0.12, twig: true }, 3, 8, 170)
+  const lodge = yield* pup(phone, { half: 1.5, r: 0.12, twig: true }, 3, 8, 170)
   yield 'Otto'
   const inn = spot(stage, LODGE.x, LODGE.z, LODGE.yaw, LODGE.y)
   const deck = [
@@ -130,7 +143,13 @@ export function* ottos(
     from(inn, TERRACE.x1 - 4, TERRACE.y + 1.1, TERRACE.z),
   ] as const
   // In the river, clear of the fast water in the middle.
-  const river = pup(phone, { half: 1.1, r: 0.1, twig: true }, 2.1, 6, 120)
+  const river = yield* pup(
+    phone,
+    { half: 1.1, r: 0.1, twig: true },
+    2.1,
+    6,
+    120,
+  )
   yield 'Otto'
   const wet = [892, 900, 908, 916, 924, 932].map((s) => {
     const p = stage.sample(s)
@@ -138,7 +157,7 @@ export function* ottos(
     return { x: q.x, y: 0, z: q.z }
   })
   // At the mill, in charge of quality.
-  const mill = pup(phone, { half: 1.55, r: 0.24 }, 2.1, 9, 130)
+  const mill = yield* pup(phone, { half: 1.55, r: 0.24 }, 2.1, 9, 130)
   yield 'Otto'
   const hall = spot(stage, MILL.x, MILL.z, MILL.yaw, MILL.y)
   const yard = [from(hall, -7, 0, 15), from(hall, 11, 0, 13.5)].map((q) =>
@@ -158,7 +177,7 @@ export function* ottos(
         play(cabin, {
           ...sill,
           t,
-          yaw: porch.yaw + Math.PI + 0.35,
+          yaw: dock.yaw - 2,
           sit: 1 - up,
           joy: 0.4 + up * 0.6,
           hop: up * Math.abs(Math.sin((u - 3) * 6.2)) * 1.2,

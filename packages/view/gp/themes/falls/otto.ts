@@ -17,6 +17,7 @@ import { bandana } from '../../../cast/wear'
 import { type PartDetail, withDetail } from '../../../geometry'
 import type { Actor } from '../../cast'
 import { Doll } from '../../doll'
+import type { Steps } from '../../steps'
 
 const wave = Math.sin
 const HIP = 0.86
@@ -180,17 +181,21 @@ function model(stick: Stick): Model {
   return { root, dog, body, neck, legs, held, toy, f }
 }
 
-export function pup(
+export function* pup(
   phone: boolean,
   stick: Stick,
   size: number,
   radius: number,
   reach = 110,
-): Pup {
+): Steps<Pup> {
   const levels: PartDetail[] = phone ? [4] : [2, 4]
-  const models = levels.map((d) => withDetail(d, () => model(stick)))
+  const models: ReturnType<typeof model>[] = []
+  for (const d of levels) {
+    models.push(withDetail(d, () => model(stick)))
+    yield 'Otto'
+  }
   const [m] = models
-  const rig = new Doll(
+  const rig = yield* Doll.steps(
     m.root,
     models.map((o) => o.root),
   )

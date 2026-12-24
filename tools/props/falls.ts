@@ -11,6 +11,7 @@ import * as small from '../../packages/view/gp/themes/falls/critters'
 import * as steel from '../../packages/view/gp/themes/falls/rolling'
 import * as deep from '../../packages/view/gp/themes/falls/run'
 import * as anglers from '../../packages/view/gp/themes/falls/fishers'
+import * as home from '../../packages/view/gp/themes/falls/hosts'
 import * as cask from '../../packages/view/gp/themes/falls/barrel'
 import * as law from '../../packages/view/gp/themes/falls/ranger'
 import type { Props } from '../gp-props'
@@ -48,6 +49,7 @@ const none = { x: 0, z: 0, far: 0, a: 0, b: 0 }
 
 export const PROPS: Props = {
   // What moves.
+  hosts: live(home.hosts, (o, f) => home.greet(o, f)),
   barrel: live(cask.barrel, (o, f) => cask.dare(o.children[0], f.t, 0.5, 0)),
   fishers: live(anglers.fishers, (o, f) =>
     o.children.forEach((e, i) => {
@@ -156,8 +158,6 @@ export const PROPS: Props = {
   statue: town.statue,
   // In the woods.
   cabin: camp.cabin,
-  steve: camp.steve,
-  mary: camp.mary,
   crookedShed: camp.crookedShed,
   kennel: camp.kennel,
   dock: camp.dock,
