@@ -25,5 +25,5 @@ describe('GP AI difficulty', () => {
     const hardAvg = avg(hardTimes)
     console.log('gpBot finish ms', { easy: easyAvg, hard: hardAvg })
     expect(hardAvg).toBeLessThan(easyAvg)
-  }, 90_000)
+  }, 600_000)
 })

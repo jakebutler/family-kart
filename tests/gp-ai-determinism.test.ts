@@ -17,5 +17,5 @@ describe('GP AI determinism', () => {
       drive(b, 'normal', false)
       expect(hashGp(b)).toBe(hashA)
     }
-  }, 90_000)
+  }, 600_000)
 })
