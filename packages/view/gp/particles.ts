@@ -129,9 +129,10 @@ void main() {
     q = vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a));
     eye.xy += q * size;
   }
-  // Never let a cloud fill the lens.
+  // Never let a cloud lie on the lens like a veil: it is gone at three metres,
+  // and a wide one sooner. Small bits may come nearer.
   bool big = puff || kind > 4.5 && kind < 6.5;
-  alpha *= big ? smoothstep(max(0.8, size * 0.35), max(3.2, size * 1.4), d) : smoothstep(0.35, 1.0, d);
+  alpha *= big ? smoothstep(max(1.8, size * 1.1), max(4.2, size * 2.6), d) : smoothstep(0.6, 1.8, d);
   // The way to the sun on the screen, to shade round things.
   vSun = vec4((viewMatrix * vec4(uSunDir, 0.0)).xyz, rise / max(size, 0.05) + 0.25);
   if (rise > 8.9) vSun.w = 9.0;

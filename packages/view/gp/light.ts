@@ -133,19 +133,27 @@ export const litKey = () => Object.keys(litDefines()).join()
 export const PEEP_PARS = `
 #ifdef PEEP
 uniform vec4 uPeep;
-/** Leaves out what stands between the lens and its kart, in a fine grid. */
+/** Light on the rim of the hole. */
+float peepRim = 0.0;
+/**
+ * Cuts a clean hole into what stands between the lens and its kart. Its edge is
+ * one pixel soft, with specks that change from picture to picture.
+ */
 void peep(vec3 p, float up) {
+  if (uPeep.w <= 0.0) return;
   vec3 to = uPeep.xyz - cameraPosition;
   float far = length(to);
   to /= max(far, 0.01);
   vec3 q = p - cameraPosition;
   float s = dot(q, to);
-  if (uPeep.w <= 0.0 || s > far - 1.0 || (up > 0.6 && p.y < uPeep.y - 0.4)) return;
-  float r = length(q - to * s) / (uPeep.w * (0.45 + 0.55 * s / far));
-  float clear = (1.0 - smoothstep(0.7, 1.0, r)) * smoothstep(1.0, 1.6, far - s);
-  vec2 g = mod(floor(gl_FragCoord.xy), 4.0);
-  float dither = fract(dot(g, vec2(0.25, 0.4375)) + 0.5 * mod(g.x + g.y, 2.0)) * 0.96 + 0.02;
-  if (clear > dither) discard;
+  float wide = uPeep.w * 0.9 * (0.45 + 0.55 * clamp(s / far, 0.0, 1.0));
+  // Metres into the hole.
+  float deep = min(wide - length(q - to * s), far - s - 1.25);
+  float soft = fwidth(deep);
+  if (up > 0.6 && p.y < uPeep.y - 0.4) return;
+  float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588 * floor(fract(uTime * 7.3) * 64.0), vec2(0.06711056, 0.00583715))));
+  if (deep > (speck - 0.5) * 2.0 * soft) discard;
+  peepRim = smoothstep(-3.5 * soft, -1.2 * soft, deep);
 }
 #endif`
 
@@ -229,9 +237,11 @@ vec3 beamAt(vec3 p, vec3 n) {
     float d = length(to);
     if (d > 32.0 || uBeam[i].w <= 0.0) continue;
     to /= max(d, 0.01);
-    float cone = smoothstep(0.82, 0.97, dot(to, uBeamTo[i]));
-    sum += uBeam[i].w * cone * (0.6 + 0.4 * max(0.0, -dot(n, to)))
-      * (1.0 - smoothstep(12.0, 32.0, d)) / (1.0 + d * 0.05);
+    float ahead = dot(to, uBeamTo[i]), faces = 0.6 + 0.4 * max(0.0, -dot(n, to));
+    float cone = smoothstep(0.8, 0.97, ahead);
+    // Beside the beam its light is soft and wide, and some falls round the kart.
+    float spill = 0.34 * smoothstep(0.1, 0.92, ahead) / (1.0 + d * 0.1) + 0.12 / (1.0 + d * d * 0.09);
+    sum += uBeam[i].w * faces * (cone / (1.0 + d * 0.05) + spill) * (1.0 - smoothstep(12.0, 32.0, d));
   }
   return vec3(1.0, 0.86, 0.62) * sum * uNight;
 }

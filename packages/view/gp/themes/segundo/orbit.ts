@@ -912,7 +912,7 @@ function* houses(stage: Stage) {
     for (const side of [-1, 1])
       stage.stand(
         flat(stage, s, side * 1.55),
-        (b, far) => (side < 0 ? shelf(b, far, i) : rack(b, far, i)),
+        (b, far) => (side < 0 ? shelf(b, far, i, true) : bench(b, far, i)),
         1,
         (-side * Math.PI) / 2,
       )
@@ -972,19 +972,237 @@ function* houses(stage: Stage) {
   }
 }
 
+/**
+ * A bench of the laboratory, low enough for a lens to look over it: screens
+ * that lean back, drawers, and on top whatever somebody was busy with.
+ */
+function bench(b: Bag, far: boolean, n: number) {
+  b.kind = KIND.gloss
+  b.box('#e6ebf1', 0, 0.62, 0, 3.94, 1.24, 0.8)
+  b.box(n % 2 ? C.teal : C.orange, 0, 1.29, 0, 4, 0.12, 0.96)
+  b.kind = KIND.plain
+  if (far) {
+    b.glow = 0.8
+    b.box('#5dffb0', -0.9, 0.7, 0.42, 1.3, 0.5, 0.04)
+    b.glow = 0
+    return
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = -1.28 + i * 1.28
+    const k = (n + i) % 3
+    b.kind = KIND.gloss
+    b.box(k === 1 ? '#2f3a4a' : '#f8fafc', x, 0.66, 0.42, 1.16, 0.92, 0.1)
+    b.kind = KIND.plain
+    if (k === 1) {
+      b.glow = 0.95
+      b.box(n % 2 ? '#123a34' : '#1c2f6a', x, 0.66, 0.48, 0.98, 0.74, 0.03)
+      const pts = [-0.44, -0.2, -0.08, 0, 0.1, 0.2, 0.44]
+      const ups = [0, 0, 0.16, -0.2, 0.26, 0, 0]
+      for (let j = 0; j + 1 < pts.length; j++)
+        b.tube(
+          n % 2 ? '#5dffb0' : '#ffd24a',
+          x + pts[j],
+          0.66 + ups[j],
+          0.51,
+          0.022,
+          x + pts[j + 1],
+          0.66 + ups[j + 1],
+          0.51,
+          0.022,
+          4,
+        )
+      b.glow = 0
+    } else if (k === 2) {
+      // Drawers, with labels that nobody can read any more.
+      b.kind = KIND.steel
+      for (const y of [0.42, 0.9]) {
+        b.box('#8b96a5', x, y, 0.5, 0.5, 0.06, 0.08)
+        b.box('#ffe9b0', x, y + 0.14, 0.48, 0.3, 0.1, 0.02)
+      }
+    } else {
+      b.kind = KIND.steel
+      b.tube('#c9d3de', x, 0.7, 0.44, 0.34, x, 0.7, 0.5, 0.32, 18)
+      b.kind = KIND.plain
+      b.glow = 0.6
+      b.tube('#fff6dc', x, 0.7, 0.46, 0.28, x, 0.7, 0.515, 0.28, 18)
+      b.glow = 0
+      const a = n * 1.7 + i
+      b.box(
+        C.red,
+        x + Math.cos(a) * 0.1,
+        0.7 + Math.sin(a) * 0.1,
+        0.53,
+        0.24,
+        0.04,
+        0.02,
+        { z: a },
+      )
+    }
+  }
+  const top = 1.35
+  b.kind = KIND.gloss
+  switch (n % 6) {
+    case 0: {
+      // Glasses that bubble in three colours.
+      const tones = ['#5dffb0', '#ff8ae0', '#ffd24a']
+      tones.forEach((tone, i) => {
+        const x = -0.9 + i * 0.9
+        b.kind = KIND.gloss
+        b.glow = 0.35
+        lathe(
+          b,
+          () => tone,
+          x,
+          top,
+          0,
+          [
+            [0.3, 0],
+            [0.32, 0.16],
+            [0.1, 0.6],
+          ],
+          16,
+        )
+        b.glow = 0
+        b.kind = KIND.glass
+        lathe(
+          b,
+          () => '#dff2ff',
+          x,
+          top,
+          0,
+          [
+            [0.1, 0.6],
+            [0.09, 0.95],
+            [0.13, 1],
+          ],
+          16,
+        )
+        b.kind = KIND.gloss
+        ball(b, tone, x + 0.05, top + 1.25, 0, 0.09, 0.09, 8, 6)
+        ball(b, tone, x - 0.06, top + 1.55, 0.05, 0.06, 0.06, 8, 6)
+      })
+      break
+    }
+    case 1: {
+      // A toaster. What it lets go of never comes down.
+      b.box('#e5382f', 0, top + 0.36, 0, 1.3, 0.72, 0.6)
+      b.kind = KIND.steel
+      b.box('#c9d3de', 0, top + 0.75, 0, 1.1, 0.06, 0.42)
+      b.kind = KIND.peel
+      for (const [x, y, z] of [
+        [-0.26, 1.25, 0.2],
+        [0.3, 1.9, -0.3],
+      ]) {
+        b.box('#b9743a', x, top + y, 0, 0.56, 0.6, 0.14, { z, y: z })
+        b.box('#f0cf90', x, top + y, 0, 0.46, 0.5, 0.17, { z, y: z })
+      }
+      break
+    }
+    case 2: {
+      // A globe with home on it, and a flag where home is.
+      b.kind = KIND.steel
+      b.tube('#c9a24a', 0, top, 0, 0.32, 0, top + 0.12, 0, 0.12, 18)
+      b.tube('#c9a24a', 0, top + 0.1, 0, 0.05, 0, top + 0.3, 0, 0.05, 8)
+      b.kind = KIND.gloss
+      ball(b, '#2f7fd0', 0, top + 0.82, 0, 0.56, 0.56, 24, 14)
+      for (let i = 0; i < 6; i++)
+        b.lump(
+          '#6fb04a',
+          Math.cos(i * 1.9) * 0.42,
+          top + 0.82 + Math.sin(i * 2.7) * 0.3,
+          Math.sin(i * 1.9) * 0.42,
+          0.2,
+          0.22,
+          0.2,
+          i,
+          1,
+        )
+      b.tube(C.red, 0.2, top + 1.3, 0.2, 0.02, 0.28, top + 1.75, 0.28, 0.02, 5)
+      b.box(C.red, 0.46, top + 1.66, 0.28, 0.34, 0.2, 0.03)
+      break
+    }
+    case 3: {
+      // A microscope, with a gingerbread man under it.
+      b.box('#39424f', 0, top + 0.08, 0, 0.8, 0.16, 0.56)
+      b.tube('#39424f', 0.26, top + 0.1, 0, 0.09, 0.2, top + 1, 0, 0.09, 12)
+      b.tube('#f4f6f8', -0.06, top + 0.42, 0, 0.09, 0.1, top + 1.3, 0, 0.14, 16)
+      b.tube('#20262f', 0.1, top + 1.3, 0, 0.1, 0.14, top + 1.46, 0, 0.12, 14)
+      b.kind = KIND.peel
+      ball(b, '#b9743a', -0.16, top + 0.2, 0.16, 0.12, 0.05, 12, 6)
+      b.box('#b9743a', -0.16, top + 0.2, -0.04, 0.16, 0.08, 0.26)
+      break
+    }
+    case 4: {
+      // Books, held by a strap. The mouse has read them all.
+      const tones = ['#4f74c9', C.orange, '#7a55c4', C.teal, C.red]
+      tones.forEach((tone, i) =>
+        b.box(
+          tone,
+          -0.8 + i * 0.27,
+          top + 0.44,
+          0,
+          0.23,
+          0.88 - (i % 2) * 0.14,
+          0.62,
+        ),
+      )
+      b.kind = KIND.fabric
+      ball(b, '#b9b3ae', 0.95, top + 0.2, 0, 0.2, 0.2, 16, 10)
+      ball(b, '#b9b3ae', 1.14, top + 0.34, 0.06, 0.13, 0.12, 14, 9)
+      b.kind = KIND.gloss
+      for (const s of [-1, 1])
+        ball(b, '#f0b8b0', 1.1, top + 0.48, 0.06 + s * 0.11, 0.08, 0.08, 10, 6)
+      ball(b, '#20262f', 1.26, top + 0.35, 0.12, 0.025, 0.03, 6, 4)
+      break
+    }
+    default: {
+      // A model of the station, by somebody who has the time.
+      b.kind = KIND.steel
+      b.tube('#c9d3de', 0, top, 0, 0.05, 0, top + 0.6, 0, 0.05, 8)
+      const ring = Array.from({ length: 33 }, (_, i) => {
+        const a = (i / 32) * TAU
+        return [Math.cos(a) * 0.56, top + 0.95 + Math.sin(a) * 0.56, 0] as const
+      })
+      b.kind = KIND.gloss
+      pipe(b, '#f4f6f8', ring, 0.1, 10)
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI
+        const [x, y] = [Math.cos(a) * 0.56, Math.sin(a) * 0.56]
+        b.tube(
+          C.orange,
+          x,
+          top + 0.95 + y,
+          0,
+          0.04,
+          -x,
+          top + 0.95 - y,
+          0,
+          0.04,
+          8,
+        )
+      }
+      for (const s of [-1, 1])
+        b.box('#234ba6', s * 1.05, top + 0.95, 0, 0.7, 0.4, 0.04)
+    }
+  }
+  b.kind = KIND.plain
+}
+
 /** A planter: soil, a lamp that glows pink, and dinner. */
-function shelf(b: Bag, far: boolean, n: number) {
+function shelf(b: Bag, far: boolean, n: number, low = false) {
   b.kind = KIND.gloss
   b.box('#f4f6f8', 0, 0.5, 0, 3.8, 1, 0.9)
   b.kind = KIND.dirt
   b.box('#5a3b26', 0, 1.04, 0, 3.5, 0.12, 0.7)
-  b.kind = KIND.plain
-  b.glow = 0.9
-  b.box('#ff8ae0', 0, 4.3, 0.1, 3.4, 0.12, 0.3)
-  b.glow = 0
-  b.kind = KIND.steel
-  for (const x of [-1.8, 1.8])
-    b.tube('#dfe5ec', x, 1, 0, 0.06, x, 4.3, 0, 0.06, 5)
+  if (!low) {
+    b.kind = KIND.plain
+    b.glow = 0.9
+    b.box('#ff8ae0', 0, 4.3, 0.1, 3.4, 0.12, 0.3)
+    b.glow = 0
+    b.kind = KIND.steel
+    for (const x of [-1.8, 1.8])
+      b.tube('#dfe5ec', x, 1, 0, 0.06, x, 4.3, 0, 0.06, 5)
+  }
   b.kind = KIND.plain
   if (far) {
     b.box('#4f9a3e', 0, 1.8, 0, 3.2, 1.5, 0.6)
