@@ -145,7 +145,7 @@ moved aside by `shift` (metres to the right; below 0 to the left):
 import { corkscrew, loop, ring } from '../rides/shapes'
 legs: [
   { len: 60 },
-  { shape: loop({ radius: 12, shift: 14 }) },
+  { shape: loop({ radius: 12, shift: 16 }) },
   { len: 40 },
   { shape: corkscrew({ length: 100, turns: 1, radius: 6 }) },
   { len: 40 },
@@ -173,8 +173,9 @@ at its start, so `y` must be level from its start to its end.
 
 - `radius` of a loop is that at its top. Karts leave a loop as fast as they came, so end a
   loop on a pad, a ramp or a fast bend, not on a hairpin.
-- `shift` of a loop or ring: at least the whole width of the road and 2 m, or
-  the way out runs into the way in.
+- `shift` of a loop: the whole width of the road, shoulders and all, **and 4 m**
+  (12 m wide: 16). Of a ring: the whole width and 2 m. With less, the way out
+  cuts through the way in. `gp-audit` measures it.
 - 30 m of straight road before each shape (to see it coming) and 25 m after.
   A pad 15 to 25 m before a loop makes it a shout.
 - A ring goes over the top and **down** below its start: it needs that much room
@@ -219,9 +220,10 @@ edge does not cut into the ground. Works in bends and on straights.
 
 **Rules on mag roads**
 
-- Heights of coins, boxes, rings and of anything else in `fittings` are metres
-  **above the road there**, along the road's own up. Everywhere else on the course
-  they are heights in the world.
+- Heights (`y`) of boxes and rings are metres **above the road there**, along the
+  road's own up. On ordinary road they are heights in the world. Coins count from
+  the road everywhere, apart from airspaces. Leave `y` out and boxes and coins
+  float where karts pass.
 - Pads, boxes, hazards, `ramps` and items work. Low hazards that a child can go
   round: one at a time, 40 m apart, never in the first or last 20 m. No glider,
   no water, no `decks`, `blocks`, forks or `updrafts` there.
@@ -262,21 +264,35 @@ average, 29 at most, stick forward leans in for more.
 - Gaps of 6 to 14 m, snags 1 to 2 m; **the next line must be free** 10 m before to
   10 m after. At least 25 m between two things to dodge on the same line. Nobody
   falls: whoever misses a gap hops over it and loses a little speed.
-- Coins: `y` in the world is the road's height there + the line's `up` + 1.
-  Rows of 5 or 6 on one line, the next row on the neighbour: that teaches hopping.
+- Coins and boxes: leave `y` out, and they float over the cable that is within
+  1.6 m of their lateral, and over a gap at the height of the hop. Rows of 5 or
+  6 on one line, the next row on the neighbour: that teaches hopping.
+- `lap0` and `lap1` on a line or a snag: only there on these laps of the leader.
+  Nothing draws those for you: they are the theme's, as their opening is a show.
+- `fly: 38`: the first 38 m are a leap through the air, from a roof onto the
+  cables. All karts fly the arc that `at` draws, spin on the way, may slide over
+  to another cable, and come down with a hard clank and a boost.
 - The road (its `y`) still runs underneath as the base of the heights. If nobody
   should see it, give the theme a span with `body: 'none', open: true, aloft: true`
   and the course `wall: 'none'` there.
 - Start: lines should come to within 1 to 1.5 m of the road, or below the edge
   that karts leap from. `leap` (7) is the speed upwards at the end; land them on
   40 m of straight road.
-- **Cables beside a road** that one may leave alone: `board: 'air'`, a ramp 10 to
-  15 m before the start (vy 8), lines 1.5 to 2.5 m up at the edge of the road.
-  Only those who jump on are caught.
+- **Cables beside a road** that one may leave alone: `board: 'air'`, a ramp (vy 8
+  to 9) whose lip is 4 to 10 m before the start, lines 1.5 to 2.5 m up at the
+  edge of the road. Only those who jump on are caught, within 2.4 m to a side.
+  About four in ten computer drivers take the ramp.
 
 The theme's `cables(ride, stage)` returns a `CableLook` (colours, twin cables,
 posts, your own snag) or draws them and returns `true`; `onLine(track, line, s,
 side, up)` in `packages/view/gp/cables.ts` gives places along one.
+
+### The audit
+
+`gp-audit` knows all of this: roll per metre, bends too tight for the width, room
+over every road whatever way is up, the way from one stretch to the next, cables
+without a way round what is in the way, and pickups where nobody passes. Its
+races tell how fast karts are on each ride and how long.
 
 ### Numbers in the simulation
 
@@ -341,7 +357,13 @@ blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
 - The flight follows the road's plan and the straight line between the heights
   of both ends, plus an arc of `up` metres. So it may climb 300 m: lay the pins
   up there. It may bend, gently.
-- `pace: 'hit'` starts at full speed (a bat), `'rocket'` starts slowly.
+- `climb` shapes a flight between two heights: `'ease'` leaves and arrives level,
+  `'road'` stays as far above the pins as `up` says, and `[[0.3, 0.6], [0.7, 0.95]]`
+  goes through points (share of the way, share of the height). On the way down
+  use one of them, or it ends in a dive.
+- `pace: 'hit'` starts at full speed (a bat), `'rocket'` starts slowly, `'fall'`
+  gathers speed and brakes over the last quarter. `tilt: 25` holds the nose up,
+  belly to the wind, and `shake: 0.05` rattles the kart.
   `style`: `tumble` head over heels, `nose` first, or `sit`.
 - 50 to 90 m/s and 2.5 to 4.5 s feel great; the camera opens up by itself.
   `hold` is the wait in the barrel: 0.3 to 0.6 s, for the wind-up of whatever
@@ -373,6 +395,9 @@ blocks: [{ s0: 248, s1: 306, lat0: 3.4, lat1: 4.6, look: 'divider' }],
   gives 2 s and 55 m. Without a ramp any crest lets go of the kart, which is
   fine. Put 100 m between ramps, and nothing on the ground right after them.
   Coins and rings up there want `y`.
+- `flicker: { every: 14, run: 1.2, lap0: 3 }` lets gravity fail now and then, for
+  everybody at once, after a warning. Karts lift off gently. `flickerOf(ride,
+tick, lap)` is 1 while it lasts and counts up before: use it for lamps.
 - Karts fly further than anywhere else, so keep walls on the road, or bends
   above radius 60.
 
@@ -415,9 +440,12 @@ They are hazards, so write them with `hazards()`:
   back. `r: 1.3`. Groups of three in a triangle, 12 m from row to row and 7 m
   apart, keep karts bouncing. 5 m between two for a clean line through.
 - A **flipper** turns about its pin at `lat`, `side` -1 at the left edge and 1 at
-  the right, `len` 5.5 m. It strikes every `every` seconds, or when somebody
-  leans on it, and throws karts forward and across at 32 m/s. A resting flipper
-  only shoves them aside. Two of them with 9 m between their tips make a gate
+  the right, `len` 5.5 m. It strikes every `every` seconds and throws karts
+  forward and across at 32 m/s. At rest it only shoves them aside. **Leave out
+  `every`**, and it waits drawn back and strikes whoever touches it, which small
+  children like best. Call `swingFlipper(o, p, f, len)` in `play` if you bring
+  your own shape for that. Computer drivers aim for flippers about two times
+  out of three. Two of them with 9 m between their tips make a gate
   that is worth aiming for. Keep 60 m clear beyond it.
 - Events `flipper` and `bumper` carry the hazard's id. In a role, `f.struck?.(p.id)`
   goes from 1 to 0 after every hit: use it for flashes. `flipperRole(len, colors)`

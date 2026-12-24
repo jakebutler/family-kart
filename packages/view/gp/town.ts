@@ -1,6 +1,7 @@
 // Things that several courses share. Each stands on y = 0 and faces +z.
 import { fan } from './kit'
-import { type Bag, hash, ink, KIND } from './mesh'
+import { PLANTS } from './foliage'
+import { type Bag, dimmed, hash, ink, KIND } from './mesh'
 import { ball, hang, lathe, pipe, plate, roof } from './shapes'
 import type { Stage } from './stage'
 
@@ -8,44 +9,6 @@ const tone = (list: readonly string[], n: number) =>
   list[Math.floor(hash(n) * list.length) % list.length]
 
 /** One long leaf, folded along its rib, that arches out and hangs down. */
-function frond(
-  b: Bag,
-  a: number,
-  y: number,
-  len: number,
-  wide: number,
-  c: string,
-  droop: number,
-) {
-  const cos = Math.cos(a)
-  const sin = Math.sin(a)
-  const steps = 4
-  let old: number[] | null = null
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps
-    b.sway = 0.05 + u * 0.2
-    const out = len * (u - 0.1 * u * u)
-    const h = y + len * (0.42 * u - droop * u * u)
-    const w = wide * Math.sin(Math.PI * Math.min(0.96, u * 0.86 + 0.1))
-    const at = (side: number, up: number, shade: number) =>
-      b.vert(
-        cos * out - sin * side * w,
-        h + up,
-        sin * out + cos * side * w,
-        ink(c),
-        shade,
-      )
-    const row = [at(-1, -w * 0.4, 0.8), at(0, 0, 1.1), at(1, -w * 0.4, 0.8)]
-    if (old) {
-      b.idx.push(old[0], row[1], row[0], old[0], old[1], row[1])
-      b.idx.push(old[1], row[2], row[1], old[1], old[2], row[2])
-      b.idx.push(old[0], row[0], row[1], old[0], row[1], old[1])
-      b.idx.push(old[1], row[1], row[2], old[1], row[2], old[2])
-    }
-    old = row
-  }
-  b.sway = 0
-}
 
 /** A palm. `fat` 1 is a tall fan palm, 2 a date palm. `lights` wraps the trunk. */
 export function palm(
@@ -56,146 +19,53 @@ export function palm(
   fat = 1,
   lights = false,
 ) {
-  const lean = (hash(seed) - 0.5) * 0.16 * tall
+  const lean = (hash(seed) - 0.5) * 0.16
   const turn = hash(seed * 3) * 6
-  const [lx, lz] = [Math.cos(turn) * lean, Math.sin(turn) * lean]
-  const path = [0, 0.35, 0.7, 1].map(
-    (u) => [lx * u * u, tall * u - (u ? 0 : 0.6), lz * u * u] as const,
-  )
-  b.kind = KIND.wood
-  pipe(
-    b,
-    '#9a7650',
-    far ? [path[0], path[2], path[3]] : path,
-    (u) => (0.34 - 0.13 * u) * fat,
-    far ? 4 : 7,
-  )
-  if (lights) {
-    b.kind = KIND.plain
-    b.glow = 1
-    for (let i = 0; i < (far ? 6 : 26); i++) {
-      const u = (i + 0.5) / (far ? 6 : 26)
-      const a = i * 1.1
-      const r = (0.36 - 0.13 * u) * fat
-      b.box(
-        '#ffe7a8',
-        lx * u * u + Math.cos(a) * r,
-        tall * u,
-        lz * u * u + Math.sin(a) * r,
-        far ? 0.3 : 0.13,
-        0.13,
-        far ? 0.3 : 0.13,
-      )
-    }
-    b.glow = 0
-  }
-  b.kind = KIND.leaf
-  const [x, y, z] = path[3]
-  // Dead leaves hang as a skirt below the crown.
-  if (!far && fat < 2)
-    lathe(
-      b,
-      '#a98b54',
-      x,
-      y - 1.5,
-      z,
-      [
-        [0.36, 0],
-        [0.62, 0.5],
-        [0.5, 1.5],
-      ],
-      7,
-    )
-  const n = far ? 7 : fat > 1 ? 15 : 12
-  const base = b.pos.length
-  b.phase = hash(seed * 7)
-  for (let i = 0; i < n; i++) {
-    const a = turn + (i / n) * Math.PI * 2 + hash(seed + i) * 0.3
-    const low = i % 3
-    const c = ['#5da23f', '#4a8f3a', '#77b34a'][(i + Math.floor(seed)) % 3]
-    frond(
-      b,
-      a,
-      y - 0.1,
-      (fat > 1 ? 4.2 : 3.6) * (0.9 + hash(seed * i) * 0.25),
-      far ? 0.85 : 0.62,
-      c,
-      0.35 + low * 0.28,
-    )
-  }
-  // The leaves were drawn round the origin: carry them to the crown.
-  b.rework(base, (v) => {
-    v.x += x
-    v.z += z
+  const date = fat > 1.2
+  const k = (date ? 1 : 1.1) * (0.92 + hash(seed * 5) * 0.2)
+  b.stamp(date ? PLANTS.date : PLANTS.palm, {
+    lean,
+    turn,
+    size: [k, tall / 10, k],
+    hues: ['#2f6d2c', ['#a3cf58', '#8fc24e', '#b7d766'][Math.floor(seed) % 3]],
   })
-  b.kind = KIND.plain
+  if (!lights) return
+  // Up the trunk in a spiral.
+  const [ux, uy] = [-Math.sin(lean), Math.cos(lean)]
+  const many = far ? 8 : 40
+  b.glow = 1
+  for (let i = 0; i < many; i++) {
+    const h = (tall * (i + 0.5)) / many
+    const a = i * (far ? 2.4 : 0.8)
+    const r = (date ? 0.5 : 0.32) * k * (1.1 - (0.35 * h) / tall)
+    b.box(
+      '#ffe7a8',
+      ux * Math.cos(turn) * h + Math.cos(a) * r,
+      uy * h,
+      -ux * Math.sin(turn) * h + Math.sin(a) * r,
+      far ? 0.3 : 0.11,
+      far ? 0.2 : 0.11,
+      far ? 0.3 : 0.11,
+    )
+  }
+  b.glow = 0
 }
 
 /** A leafy tree with a rounded crown: oak, sycamore, ficus, citrus. */
 export function broadleaf(
   b: Bag,
-  far: boolean,
+  _far: boolean,
   tall: number,
   seed: number,
   leaves: readonly [low: string, high: string] = ['#3f8a3c', '#6cb44c'],
   fruit?: string,
 ) {
-  b.kind = KIND.wood
-  b.tube(
-    '#7a5136',
-    0,
-    -0.5,
-    0,
-    tall * 0.05 + 0.08,
-    0,
-    tall * 0.5,
-    0,
-    tall * 0.03 + 0.05,
-    far ? 4 : 6,
-    false,
-  )
-  b.kind = KIND.leaf
-  b.phase = hash(seed * 2.1)
-  b.sway = 0.1
-  const r = tall * 0.33
-  const lobes = far ? 2 : 8
-  for (let i = 0; i < lobes; i++) {
-    const a = seed + i * 2.399
-    const off = i ? r * (0.55 + 0.35 * hash(seed + i * 7)) : 0
-    b.lump(
-      i % 2 ? leaves[1] : leaves[0],
-      Math.cos(a) * off,
-      tall * (0.7 + (i ? 0.2 * (hash(seed + i) - 0.6) : 0)),
-      Math.sin(a) * off,
-      r * (i ? 0.62 : 1),
-      r * (i ? 0.5 : 0.8),
-      r * (i ? 0.62 : 1),
-      seed + i * 5,
-      0,
-      leaves[1],
-    )
-  }
-  b.sway = 0
-  b.kind = KIND.plain
-  if (!fruit) return
-  for (let i = 0; i < (far ? 5 : 16); i++) {
-    const a = seed + i * 2.399
-    const h = 1 - (2 * (i + 0.5)) / (far ? 5 : 16)
-    const w = Math.sqrt(1 - h * h)
-    b.sway = 0.1
-    ball(
-      b,
-      fruit,
-      Math.cos(a) * w * r * 1.04,
-      tall * 0.7 + h * r * 0.72,
-      Math.sin(a) * w * r * 1.04,
-      far ? 0.3 : 0.19,
-      undefined,
-      far ? 4 : 6,
-      far ? 2 : 4,
-    )
-    b.sway = 0
-  }
+  const k = tall / 8
+  b.stamp(fruit ? PLANTS.fruited : PLANTS.oak, {
+    turn: seed * 2.1,
+    size: [k * (0.94 + hash(seed) * 0.14), k, k],
+    hues: [dimmed(leaves[0], 0.8), dimmed(leaves[1], 1.25), undefined, fruit],
+  })
 }
 
 /** A street lamp. Give its place to `stage.lamp` too, for light on the ground. */
