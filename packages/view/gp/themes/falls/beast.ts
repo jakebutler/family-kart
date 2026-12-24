@@ -144,7 +144,8 @@ function lock(
       ],
       [x + a, y + b - long * 0.1, z + c, 0, 0],
     ],
-    { steps: 3, sides: 4, across },
+    // Hundreds of them: no more corners than these ribs.
+    { straight: true, sides: 4, across },
   )
 }
 
