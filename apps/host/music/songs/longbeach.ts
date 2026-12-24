@@ -53,7 +53,7 @@ export const longbeach: Song = {
   form: 'ABAC',
   stretches: [
     { words: /lift|click/, play: 'L' },
-    { words: /drop|loop|corkscrew|cyclone|bowl|hops|lose your/, play: 'YZ' },
+    { words: /drop|jojo|yawn|loop|screw|cyclone|bowl|hops/, play: 'YZ' },
     { words: /big one|barrel|wave/, play: 'WX' },
     { words: /pike|pinball/, play: 'PQ' },
   ],

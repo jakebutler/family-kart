@@ -39,7 +39,7 @@ export const segundo: Song = {
   stretches: [
     { words: /blast|launch|rocket/, play: 'L' },
     { words: /re-?entry/, play: 'R' },
-    { words: /the ring|orbit|space|dunes/, play: 'ST' },
+    { words: /the ring|orbit|station|space|dunes/, play: 'ST' },
   ],
   fill: rush,
   sections: {

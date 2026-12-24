@@ -1,6 +1,8 @@
 // Records the game without a loudspeaker, so that its sound can be measured.
 // Started by sound-lab.mjs, in a browser that nobody sees.
 import * as gp from '../packages/gp'
+import { battleBot, initBattle, stepBattle } from '../packages/battle'
+import type { ArenaKey } from '../packages/battle/types'
 import { createRace, type Race } from '../packages/sim'
 import { gpNoise } from '../apps/host/gp-sounds'
 import { Band, songIds } from '../apps/host/music/band'
@@ -10,16 +12,21 @@ import { music, notesFor } from '../apps/host/music'
 import { loadGp } from '../apps/host/gp-host'
 import { loudness, moment, truePeak } from '../apps/host/sound/dsp'
 import { Drive, raceIds } from '../apps/host/sound/drive'
+import { groundOf } from '../apps/host/sound/ground'
 import { type SoundName, soundIds, stageOf } from '../apps/host/sound/play'
 
 const RATE = 48000
 
 type Scene = {
   course?: string
+  /** A battle instead of a race. */
+  arena?: ArenaKey
   humans?: number
   seconds: number
   /** Seconds of the race that go by before the recording. */
   skip?: number
+  /** Lists the sounds that were played. */
+  log?: boolean
   /** Leaves parts out: 'music', 'effects', 'motor'. */
   without?: string[]
   /** A song on its own, with what happens in it. */
@@ -61,6 +68,7 @@ async function record(o: Scene) {
   const ctx = new OfflineAudioContext(2, Math.ceil(o.seconds * RATE), RATE)
   const stage = stageOf(ctx as unknown as AudioContext, false)
   const cut = o.without ?? []
+  const heard: string[] = []
   let cost = 0
   let calls = 0
   if (o.sounds) {
@@ -87,28 +95,30 @@ async function record(o: Scene) {
       calls++
     })
   } else {
-    const course = o.course ?? 'falls'
+    const { arena, course = 'falls' } = o
     await loadGp()
-    const track = gp.compileTrack(gp.COURSES[course])
+    const track = arena ? null : gp.compileTrack(gp.COURSES[course])
     gp.setGpTrack(track)
     const race: Race = createRace([0, 1, 2, 3], 7)
     race.cpu = [0, 1, 2, 3].slice(o.humans ?? 1)
     race.looks = [0, 10, 20, 30]
-    gp.initGp(race, track, {
-      klass: 'gp',
-      laps: 3,
-      hazards: true,
-      tune: gp.defaultTune(),
-      liveTune: false,
-      assists: [false, false, false, false],
-      autoGas: [false, false, false, false],
-    })
+    const no = [false, false, false, false]
+    const start = { klass: 'gp', assists: no, autoGas: no } as const
+    if (track)
+      gp.initGp(race, track, {
+        ...start,
+        laps: 3,
+        hazards: true,
+        tune: gp.defaultTune(),
+        liveTune: false,
+      })
+    else initBattle(race, { ...start, arena: arena!, level: 'hard' })
+    const drives = (seat: number) =>
+      track ? gp.gpBot(race, seat, 'hard') : battleBot(race, seat, 'normal')
     const step = () =>
-      gp.stepGp(
+      (track ? gp.stepGp : stepBattle)(
         race,
-        new Map(
-          race.karts.map((k) => [k.seat, gp.gpBot(race, k.seat, 'hard')]),
-        ),
+        new Map(race.karts.map((k) => [k.seat, drives(k.seat)])),
       )
     for (let i = 0; i < (o.skip ?? 0) * 60; i++) step()
     await stage.bank.ready([
@@ -118,8 +128,12 @@ async function record(o: Scene) {
     ])
     const drive = new Drive(stage, race, {
       track: () => track,
+      ground: () => groundOf(race),
+      pace: gp.paceOf,
       poses: () =>
-        gp.hazardPoseLap(track, race.tick, true, race.gp!.leaderLap, 'gp'),
+        track
+          ? gp.hazardPoseLap(track, race.tick, true, race.gp!.leaderLap, 'gp')
+          : [],
     })
     for (const strip of [...stage.mixer.strips, stage.mixer.nobody]) {
       if (cut.includes('motor')) strip.motor.gain.value = 0
@@ -129,7 +143,15 @@ async function record(o: Scene) {
       step()
       const t0 = performance.now()
       if (!cut.includes('effects'))
-        gpNoise(race, track, (name, cue) => stage.play(name, cue))
+        gpNoise(
+          race,
+          track,
+          (name, cue) => {
+            heard.push(`${(race.tick / 60).toFixed(1)} ${name}`)
+            stage.play(name, cue)
+          },
+          groundOf(race),
+        )
       drive.update()
       if (!cut.includes('music'))
         music(ctx as unknown as AudioContext, race, true)
@@ -146,6 +168,7 @@ async function record(o: Scene) {
     peak: truePeak(channels),
     cost: cost / (calls || 1),
     made: stage.bank.size,
+    heard: o.log ? heard.join(', ') : undefined,
     data: pack(channels),
   }
 }

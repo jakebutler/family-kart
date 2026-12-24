@@ -6,23 +6,8 @@ import type { Cue, SoundName } from './sound/play'
 // Which sound belongs to what happens in a Grand Prix. One table for events, one
 // for the things on the course. Nobody else needs to know about sounds.
 
-/** Events of the battles: packages/battle/types.ts says what they tell. */
-type Upcoming =
-  | 'balloon'
-  | 'out'
-  | 'steal'
-  | 'portal'
-  | 'flap'
-  | 'slide'
-  | 'paw'
-  | 'jojo'
-  | 'shake'
-  | 'sudden'
-  | 'dark'
-  | 'ricochet'
-  | 'spring'
-  | 'shrink'
-  | 'grow'
+/** Events that the engine does not send yet. */
+type Upcoming = 'shrink' | 'grow'
 /** An event as the engine sends it. */
 export type Happening = {
   kind: GpEventKind | Upcoming
@@ -173,6 +158,8 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
   smash: (e) => ['crate', { strength: hard(e.a, 24) }],
   launch: (e, s) => {
     const { pace, look = '' } = s.ride(e.b) ?? {}
+    // Down through the air in a ball of fire: that is heard all the way.
+    if (pace === 'fall') return ['boom', { strength: 0.6 }]
     if (pace === 'rocket')
       return [
         ['rocket', { strength: 1 }],
@@ -286,7 +273,7 @@ const answers: [look: RegExp, name: SoundName][] = [
   [/cow/, 'moo'],
   [/dog|otto/, 'bark'],
   [/duck/, 'quack'],
-  [/frog/, 'frog'],
+  [/frog|tongue/, 'frog'],
   [/gull|pelican|pigeon|jay/, 'gull'],
   [/spray|sprinkler|geyser|koi|carp|jelly|whale|seal|octopus/, 'splashSmall'],
   [/stamp/, 'stamp'],
@@ -313,27 +300,31 @@ function cry(look: string): Hit[] {
 /** What a hazard sounds like when it comes to life near somebody. */
 export const starts: [look: RegExp, name: SoundName][] = [
   [/^train$/, 'trainHorn'],
-  [/cablecar|trolley/, 'cableBell'],
+  [/cable ?car/, 'cableBell'],
   [/truck|lowrider|tractor/, 'honk'],
-  [/plane|jet/, 'jetPass'],
+  [/plane|jet|heavy/, 'jetPass'],
+  [/sneeze/, 'sneeze'],
+  [/astronaut|lost/, 'radioBeep'],
   [/taiko/, 'drum'],
   [/stamp/, 'stamp'],
   [/gull|pelican|pigeon/, 'gull'],
-  [/dragon|lion/, 'roar'],
+  [/dragon(?!fly)|lion/, 'roar'],
   [/cow/, 'moo'],
   [/duck/, 'quack'],
   [/frog/, 'frog'],
   [/dog|otto/, 'bark'],
-  [/orange|pumpkin|bowling|ornament|tire/, 'thud'],
+  [/orange|loose|pumpkin|bowling|ornament|tire/, 'thud'],
   [/baseball|popfly/, 'pitcher'],
   [/koi|carp|seal|whale/, 'koi'],
   [/spray|steam|geyser/, 'steam'],
-  [/fan|gust/, 'gust'],
+  [/fan$|gust|tubeman/, 'gust'],
   [/keeper/, 'ooh'],
   [/elk/, 'elk'],
   [/eagle|roadrunner/, 'eagle'],
   [/jojo/, 'meow'],
 ]
+/** These are heard when they warn, before they come. */
+export const early = /sneeze|^train$|heavy|geyser/
 export const startOf = (look: string) =>
   starts.find(([re]) => re.test(look))?.[1]
 

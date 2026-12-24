@@ -3,6 +3,7 @@ import { buildOf } from '../../packages/contracts/crew'
 import { raceMs, rank, type Race } from '../../packages/sim'
 import type { Cue } from './audio'
 import { gpNoise } from './gp-sounds'
+import { groundOf } from './sound/ground'
 import type { Cue as Where } from './sound/play'
 import { trialTrack } from '../../packages/sim/trial'
 import { gpCourses, gpOn, isGpKey } from './gp-courses'
@@ -226,8 +227,11 @@ export function drainGp(
   race: Race,
   play: (name: Cue, seat?: number, more?: Where) => void,
 ) {
-  gpNoise(race, api?.gpTrack() ?? null, (name, cue) =>
-    play(name, cue?.seat, cue),
+  gpNoise(
+    race,
+    race.battle ? null : (api?.gpTrack() ?? null),
+    (name, cue) => play(name, cue?.seat, cue),
+    groundOf(race),
   )
 }
 

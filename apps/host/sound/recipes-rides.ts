@@ -1356,6 +1356,63 @@ export const rides = {
       }),
   },
   // Wide awake, and she wants everyone to know.
+  sneeze: {
+    seconds: 3.4,
+    loud: 1,
+    stereo: true,
+    bus: 'voices',
+    gap: 2,
+    make: (t) => {
+      // A teddy the size of a house. The blast comes 1.8 s after it begins.
+      const ah = (at: number, hz: number, len: number, amp: number) => {
+        t.voice({
+          at,
+          len,
+          hz: (s) => hz * (1 + 0.35 * s),
+          say: 'a',
+          head: 0.72,
+          amp,
+          breath: 0.5,
+          attack: 0.12,
+          release: 0.1,
+          pan: 0.15,
+        })
+        t.noise({
+          at,
+          len,
+          hz: (s) => 700 + 1500 * s,
+          q: 1.2,
+          amp: (s) => 0.35 * amp * sin((Math.PI * s) / len),
+        })
+      }
+      ah(0, 150, 0.5, 0.35)
+      ah(0.75, 185, 0.75, 0.55)
+      t.noise({ at: 1.76, len: 0.16, hz: 3800, q: 0.8, amp: 1.1, decay: 0.07 })
+      t.voice({
+        at: 1.83,
+        len: 0.75,
+        hz: (s) => 260 - 170 * s,
+        say: 'u',
+        head: 0.7,
+        amp: 1,
+        rough: 0.5,
+        breath: 0.6,
+        attack: 0.01,
+        release: 0.4,
+      })
+      for (const pan of [-0.8, 0, 0.8])
+        t.noise({
+          at: 1.8,
+          len: 1.4,
+          hz: (s) => 2200 - 1100 * s + 300 * pan,
+          q: 0.7,
+          amp: (s) => 0.9 * exp(-s * 2.2),
+          pan,
+        })
+      thump(t, { at: 1.8, hz: 60, amp: 0.8, fall: 0.2 })
+      t.room(0.2, 1.2, 0.5)
+    },
+  },
   yowl: {
     seconds: 2,
     loud: 3,

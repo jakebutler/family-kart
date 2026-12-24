@@ -14,20 +14,10 @@ export type Scene = 'menu' | 'cup' | 'podium'
 /** The practice circuits borrow a tune. */
 const borrowed = [songs.falls, songs.lindsay, songs.francisco, songs.longbeach]
 
-/** What a battle tells: see packages/battle/types.ts. */
-type Battle = {
-  arena: keyof typeof songs
-  drivers: { seat: number; balloons: number; out: number; gone: boolean }[]
-  sudden: number
-  cat: { mood: string }
-}
-const battleOf = (race: Race) => (race as Race & { battle?: Battle }).battle
-
 function songOf(race: Race, scene?: Scene): Song {
   if (scene === 'cup' && season.on) return scenes.deck
   if (scene) return scenes[scene]
-  const battle = battleOf(race)
-  if (battle) return songs[battle.arena] ?? songs.park
+  if (race.battle) return songs[race.battle.arena] ?? songs.park
   if (race.arena) return songs.park
   const key = race.gp ? gpApi()?.gpTrack()?.key : undefined
   if (key && key in songs) return songs[key as keyof typeof songs]
@@ -50,13 +40,13 @@ const quiet: Cues = {
 function follow(race: Race, song: Song, ctx: AudioContext): () => Cues {
   const cues: Cues = { ...quiet }
   const human = (seat: number) => !race.cpu?.includes(seat)
-  const battle = battleOf(race)
+  const { battle } = race
   if (battle)
     return () => {
       const inn = battle.drivers.filter((d) => !d.gone && d.out < 0)
       const left = inn.reduce((n, d) => n + d.balloons, 0)
       const most = Math.max(...inn.map((d) => d.balloons))
-      const awake = battle.cat.mood === 'awake'
+      const awake = battle.cat.mood !== 'sleep'
       cues.noel = season.on
       cues.last = battle.sudden >= 0
       cues.hot = left <= inn.length * 1.5

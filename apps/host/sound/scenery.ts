@@ -29,12 +29,16 @@ const stretches: [course: RegExp, words: RegExp, air: Air][] = [
     /aisle|jumbo|cabin/,
     { place: 'cabin', bed: 'bedCabin', floor: 'onCarpet' },
   ],
-  [/./, /living|house/, { place: 'room', bed: 'bedHome', floor: 'onCarpet' }],
+  [
+    /./,
+    /living|(^| )house|santa/,
+    { place: 'room', bed: 'bedHome', floor: 'onCarpet' },
+  ],
   [/./, /drain|sewer/, { place: 'pipe', bed: 'bedDrain' }],
   [/./, /tunnel/, { place: 'tunnel' }],
   [
     /./,
-    /orbit|station|space|the ring/,
+    /orbit|station|space|dunes|the ring/,
     { place: 'space', bed: 'bedSpace', floor: 'onMetal' },
   ],
   [/./, /blast|launch|re-?entry/, { place: 'open' }],
@@ -58,7 +62,7 @@ const stretches: [course: RegExp, words: RegExp, air: Air][] = [
   ],
   [
     /longbeach/,
-    /lift|drop|loop|corkscrew|bowl|hops|cyclone|coaster/,
+    /lift|drop|jojo|yawn|loop|corkscrew|screw|bowl|hops|cyclone|coaster/,
     { place: 'open', bed: 'bedPier', floor: 'onWood' },
   ],
   [
@@ -126,6 +130,9 @@ export const strays: Record<string, readonly SoundName[]> = {
   longbeach: ['gull', 'shipHorn', 'screams', 'gull'],
   segundo: ['jetPass', 'gull', 'jetPass'],
   rosemary: ['bark', 'refWhistle', 'cheer', 'laugh'],
+  park: ['laugh', 'bark', 'quack', 'boing', 'laugh'],
+  fort: ['bark', 'toot'],
+  mantel: ['sleighBells', 'laugh'],
 }
 
 /** Sounds that only one course needs, so that nobody else waits for them. */
@@ -212,16 +219,8 @@ export const local: Record<string, readonly SoundName[]> = {
     'sprinkler',
     'toot',
   ],
-  park: ['balloon', 'lastBalloon', 'knockedOut'],
+  park: ['quack', 'bark', 'splashIn', 'splashOut'],
   fort: [
-    'balloon',
-    'lastBalloon',
-    'knockedOut',
-    'aww',
-    'bells',
-    'boing',
-    'ballBounce',
-    'gong',
     'purr',
     'snore',
     'mrrp',
@@ -232,25 +231,22 @@ export const local: Record<string, readonly SoundName[]> = {
     'cardboard',
     'wallSlide',
     'catFlap',
-    'crinkle',
   ],
-  mantel: [
-    'balloon',
-    'lastBalloon',
-    'knockedOut',
-    'aww',
-    'bells',
-    'boing',
-    'ballBounce',
-    'gong',
-    'portal',
-    'portalHum',
-    'shake',
-    'floating',
-    'laugh',
-    'sleighBells',
-  ],
+  mantel: ['portal', 'portalHum', 'shake', 'floating', 'sleighBells'],
 }
+/** Every battle has balloons. */
+const party: readonly SoundName[] = [
+  'balloon',
+  'lastBalloon',
+  'knockedOut',
+  'aww',
+  'bells',
+  'ballBounce',
+  'gong',
+  'laugh',
+]
+for (const key of ['park', 'fort', 'mantel'])
+  local[key] = [...new Set([...party, ...local[key]])]
 /** Sounds of menus and of every race, in the order in which they are needed. */
 export const everywhere: readonly SoundName[] = [
   'select',

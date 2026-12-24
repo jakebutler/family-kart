@@ -51,7 +51,7 @@ export const rosemary: Song = {
   intro: 'I',
   form: 'ABAC',
   stretches: [
-    { words: /living|house/, play: 'TU' },
+    { words: /living|house|santa/, play: 'TU' },
     { words: /match|soccer|pitch/, play: 'MN' },
     { words: /diamond|homerun|home run|bat/, play: 'ON' },
     { words: /drain|creek|bug|garden|veggie/, play: 'DE' },
