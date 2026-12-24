@@ -596,6 +596,7 @@ export function* gorge(stage: Stage): Steps<void> {
       (reach(p0, side) + rockOut(stage.track, land, s, side, y + 1) - 0.4)
     const at = stage.site(s, lat, y)
     stage.stand(at, (b, far) => climber(b, far, top, up), 1.5)
+    yield 'gorge walls'
   }
   const wall = (s: number, side: number, y: number, lift: number) => {
     const p0 = stage.sample(s)
@@ -627,6 +628,7 @@ export function* gorge(stage: Stage): Steps<void> {
     const p0 = stage.sample(s)
     const at = stage.site(s, side * (reach(p0, side) + 0.4), -0.7)
     stage.stand(at, (b, far) => bear(b, far, fur), 1.35, Math.PI + turn)
+    yield 'gorge walls'
   }
   stage.stand(
     { ...stage.site(884, 13.2, 0.05), yaw: stage.sample(884).yaw + 0.2 },

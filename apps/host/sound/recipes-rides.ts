@@ -18,7 +18,7 @@ import { line, semitones, type Tape, TAU } from './dsp'
 import { struck } from './instruments'
 import type { Recipe } from './recipes'
 
-const { sin, cos, exp, max } = Math
+const { sin, cos, exp, floor, max, min } = Math
 
 /** Wheels on steel track, with a joint every so often. */
 const rail = (t: Tape, joints: number, hum: number, amp: number) => {
@@ -378,6 +378,36 @@ export const rides = {
       t.endless(0.4)
     },
   },
+  boing: {
+    seconds: 0.9,
+    loud: -2,
+    stereo: true,
+    takes: 3,
+    gap: 0.12,
+    make: (t, i) => {
+      // Canvas gives way, then a spring sings and settles.
+      const hz = 150 * semitones(i * 2)
+      thump(t, { hz: 58, amp: 0.7, fall: 0.09 })
+      t.noise({ len: 0.05, hz: 1200, amp: 0.35, decay: 0.012 })
+      for (const [k, a, pan] of [
+        [1, 0.8, -0.1],
+        [2.02, 0.4, 0.2],
+        [3.05, 0.2, -0.3],
+        [5.1, 0.1, 0.3],
+      ])
+        t.tone({
+          at: 0.03,
+          len: 0.8,
+          hz: (s) =>
+            hz *
+            k *
+            (1 + 0.9 * exp(-s * 9) + 0.16 * exp(-s * 3.5) * sin(TAU * 13 * s)),
+          amp: a * 0.8,
+          decay: 0.24 / Math.sqrt(k),
+          pan,
+        })
+    },
+  },
   ballBump: {
     seconds: 0.65,
     loud: -2,
@@ -431,6 +461,88 @@ export const rides = {
         kind: 'wood',
       })
       t.room(0.12, 0.8)
+    },
+  },
+  // On the edge of the roof everybody holds their breath.
+  drumRoll: {
+    seconds: 2.3,
+    loud: 0,
+    stereo: true,
+    gap: 4,
+    make: (t) => {
+      const beat = (at: number, hz: number, amp: number, pan: number) => {
+        t.tone({
+          at,
+          len: 0.4,
+          hz: (s) => hz * (1 + 0.6 * exp(-s * 26)),
+          amp,
+          decay: 0.09,
+          pan,
+        })
+        t.noise({ at, len: 0.05, hz: 340, amp: 0.4 * amp, decay: 0.02, pan })
+        t.noise({ at, len: 0.015, hz: 2300, amp: 0.4 * amp, decay: 0.004, pan })
+      }
+      let n = 0
+      for (let at = 0.01; at < 1.02; at += 0.105 - 0.055 * at) {
+        beat(at, 84, 0.22 + 0.5 * at, n % 2 ? 0.45 : -0.45)
+        n++
+      }
+      beat(1.08, 58, 1.25, 0)
+      beat(1.085, 87, 0.7, 0.2)
+      t.drive(1.3).room(0.25, 1.4, 0.55)
+    },
+  },
+  // Off the edge and up, with nothing below.
+  vault: {
+    seconds: 1.2,
+    loud: -4,
+    stereo: true,
+    gap: 0.3,
+    make: (t) => {
+      whoosh(t, {
+        len: 1.1,
+        from: 260,
+        to: 2900,
+        amp: 1,
+        peak: 0.3,
+        pan: [-0.5, 0.5],
+      })
+      thump(t, { hz: 74, amp: 0.4, fall: 0.06 })
+      t.noise({ len: 1, hz: [700, 4200], q: 2.2, amp: 0.3, attack: 0.2 })
+    },
+  },
+  // Straight through a paper door.
+  paper: {
+    seconds: 0.9,
+    loud: -1,
+    stereo: true,
+    takes: 3,
+    gap: 0.1,
+    make: (t, i) => {
+      const { roll } = t
+      thump(t, { hz: 120 + 10 * i, amp: 0.45, fall: 0.03 })
+      // Paper tears in many small steps, and each is a little higher.
+      for (let n = 0; n < 46; n++) {
+        const u = n / 46
+        t.noise({
+          at: 0.36 * u ** 1.25 + 0.004 * roll(),
+          len: 0.03,
+          hz: 1700 + 3400 * u + 900 * roll.side(),
+          q: 1.1,
+          amp: (0.5 + 0.7 * roll()) * (1 - 0.55 * u),
+          decay: 0.007,
+          pan: roll.side() * 0.8,
+        })
+      }
+      t.noise({ len: 0.4, hz: [1200, 3800], q: 0.8, amp: 0.45, decay: 0.12 })
+      debris(t, {
+        at: 0.03,
+        len: 0.6,
+        n: 12,
+        hz: [700, 2400],
+        amp: 0.5,
+        kind: 'wood',
+      })
     },
   },
   // Squeezed out in a fountain of juice, with a cork.
@@ -1326,6 +1438,141 @@ export const rides = {
       }),
   },
   // Wide awake, and she wants everyone to know.
+  yawn: {
+    seconds: 2.8,
+    loud: -2,
+    stereo: true,
+    bus: 'voices',
+    gap: 3,
+    make: (t) => {
+      // A fat cat opens her mouth, and it goes on and on.
+      const hz = line([0, 210], [0.5, 330], [1.3, 290], [2.4, 120])
+      for (const [k, pan, amp] of [
+        [1, -0.15, 1],
+        [0.503, 0.2, 0.6],
+      ])
+        t.voice({
+          len: 2.4,
+          hz: (s) => hz(s) * k,
+          say: 'eaaou',
+          when: [0, 0.18, 0.55, 0.8, 1],
+          head: 0.92 * k ** 0.2,
+          amp,
+          breath: 0.45,
+          rough: 0.18,
+          attack: 0.25,
+          release: 0.5,
+          pan,
+        })
+      t.noise({
+        at: 0.1,
+        len: 2.3,
+        hz: line([0, 900], [0.8, 1900], [2.3, 500]),
+        q: 1.4,
+        amp: (s) => 0.4 * sin(min(1, s / 2.3) * Math.PI),
+      })
+      // Lips and a small tongue at the end of it.
+      for (const at of [2.45, 2.6]) bubble(t, at, 700, 0.35, 0.1)
+      t.room(0.15, 0.8, 0.6)
+    },
+  },
+  announce: {
+    seconds: 4.4,
+    loud: -8,
+    stereo: true,
+    rate: 32000,
+    bus: 'voices',
+    gap: 8,
+    takes: 2,
+    make: (t, i) => {
+      // Bing, bong, and somebody says something about gate 25.
+      const { roll } = t
+      for (const [n, m] of [
+        [79, 76, 72],
+        [72, 76, 79],
+      ][i].entries())
+        solo(t, 'vibes', m, { at: 0.02 + n * 0.32, amp: 0.7, len: 0.9 })
+      const say = t.fresh(t.seconds, false)
+      let at = 1.35
+      for (let n = 0; n < 13; n++) {
+        const len = roll.of(0.09, 0.19)
+        const fall = n / 13
+        say.voice({
+          at,
+          len,
+          hz: roll.of(195, 235) * (1.08 - 0.22 * fall),
+          say: 'aeiou'[floor(roll() * 5)] + 'aeiou'[floor(roll() * 5)],
+          head: 1.16,
+          amp: 0.9,
+          attack: 0.015,
+          release: 0.03,
+        })
+        if (roll() < 0.5)
+          say.noise({ at, len: 0.05, hz: 4200, q: 1, amp: 0.3, decay: 0.02 })
+        at += len + (n % 5 === 4 ? 0.16 : 0.025)
+      }
+      say.filter('high', 420, 0.8).filter('low', 3000, 0.8)
+      t.add(say)
+      t.room(0.45, 2.2, 0.5)
+    },
+  },
+  sneeze: {
+    seconds: 3.4,
+    loud: 1,
+    stereo: true,
+    bus: 'voices',
+    gap: 2,
+    make: (t) => {
+      // A teddy the size of a house. The blast comes 1.8 s after it begins.
+      const ah = (at: number, hz: number, len: number, amp: number) => {
+        t.voice({
+          at,
+          len,
+          hz: (s) => hz * (1 + 0.35 * s),
+          say: 'a',
+          head: 0.72,
+          amp,
+          breath: 0.5,
+          attack: 0.12,
+          release: 0.1,
+          pan: 0.15,
+        })
+        t.noise({
+          at,
+          len,
+          hz: (s) => 700 + 1500 * s,
+          q: 1.2,
+          amp: (s) => 0.35 * amp * sin((Math.PI * s) / len),
+        })
+      }
+      ah(0, 150, 0.5, 0.35)
+      ah(0.75, 185, 0.75, 0.55)
+      t.noise({ at: 1.76, len: 0.16, hz: 3800, q: 0.8, amp: 1.1, decay: 0.07 })
+      t.voice({
+        at: 1.83,
+        len: 0.75,
+        hz: (s) => 260 - 170 * s,
+        say: 'u',
+        head: 0.7,
+        amp: 1,
+        rough: 0.5,
+        breath: 0.6,
+        attack: 0.01,
+        release: 0.4,
+      })
+      for (const pan of [-0.8, 0, 0.8])
+        t.noise({
+          at: 1.8,
+          len: 1.4,
+          hz: (s) => 2200 - 1100 * s + 300 * pan,
+          q: 0.7,
+          amp: (s) => 0.9 * exp(-s * 2.2),
+          pan,
+        })
+      thump(t, { at: 1.8, hz: 60, amp: 0.8, fall: 0.2 })
+      t.room(0.2, 1.2, 0.5)
+    },
+  },
   yowl: {
     seconds: 2,
     loud: 3,

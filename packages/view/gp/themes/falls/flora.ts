@@ -216,7 +216,7 @@ function* undergrowth(stage: Stage): Steps<void> {
     near.phase = 0
   }
   for (const [i, p] of track.samples.entries()) {
-    if (i % 25 === 24) yield 'undergrowth'
+    if (i % 8 === 7) yield 'undergrowth'
     for (const side of [-1, 1]) {
       seed += 1.93
       if (hash(seed) > caps.plants) continue

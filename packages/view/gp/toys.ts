@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { crateSpots, CRATE_R } from '../../gp/crates'
 import { keeperS, looseR } from '../../gp/loose'
-import { flightPlace } from '../../gp/rides/cannon'
+import { debrisAt, type DebrisPose, flightPlace } from '../../gp/rides/cannon'
 import { BALL_R, DENT, inBall } from '../../gp/rides/ball'
 import { slopeOf } from '../../gp/rides/trough'
 import { at, type GpAtPose } from '../../gp/track'
@@ -15,8 +15,10 @@ import type {
 } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
-import { Bag, ink } from './mesh'
+import { Bag, KIND } from './mesh'
 import { ring } from './pickups'
+import { flockPaint, litBySun } from './rig'
+import { CASTS } from './shadow'
 import type { ToyShapes } from './theme'
 
 /**
@@ -28,7 +30,9 @@ const plainCrate = (c: GpCrate) => {
   const b = new Bag()
   const r = c.r ?? CRATE_R
   const tall = c.tall ?? 1.7
+  b.kind = KIND.planks
   b.box('#c98f4e', 0, tall / 2, 0, r * 1.86, tall * 0.94, r * 1.86)
+  b.kind = KIND.wood
   for (const y of [0.09, tall - 0.09])
     for (const side of [-1, 1]) {
       b.box('#8f5f2e', 0, y, side * r * 0.95, r * 2, 0.18, 0.12)
@@ -40,63 +44,58 @@ const plainCrate = (c: GpCrate) => {
   return b
 }
 
-/** A round thing whose colour depends on the direction from its middle. */
-export function ballOf(
-  color: (d: T.Vector3) => string,
-  detail = 5,
-  shade = (d: T.Vector3) => 0.86 + 0.14 * d.y,
-) {
-  const b = new Bag()
-  const g = new T.IcosahedronGeometry(1, detail)
-  const p = g.getAttribute('position')
-  const mid = new T.Vector3()
-  const v = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
-  for (let i = 0; i < p.count; i += 3) {
-    mid.set(0, 0, 0)
-    for (let k = 0; k < 3; k++) mid.add(v[k].fromBufferAttribute(p, i + k))
-    mid.normalize()
-    const c = ink(color(mid))
-    const s = shade(mid)
-    const [q, r, t] = v.map((e) => b.vert(e.x, e.y, e.z, c, s))
-    b.tri(q, r, t)
+/**
+ * A football: twelve black fives and twenty white sixes, with a groove between
+ * them. The five or six that the direction from the middle leaves through is
+ * the one whose plane it meets first.
+ */
+const FOOTBALL = `
+const float A = 0.5257311, B = 0.8506508, C = 0.5773503, D = 0.3568221, E = 0.9341724;
+vec3 d = normalize(vSkin);
+float five = 0.0, six = 0.0, last = 0.0;
+#define FACE(best, x, y, z) { float v = abs(dot(d, vec3(x, y, z))); last = max(last, min(best, v)); best = max(best, v); }
+FACE(five, 0.0, A, B) FACE(five, 0.0, A, -B)
+FACE(five, A, B, 0.0) FACE(five, A, -B, 0.0)
+FACE(five, B, 0.0, A) FACE(five, B, 0.0, -A)
+last = 0.0;
+FACE(six, C, C, C) FACE(six, C, C, -C) FACE(six, C, -C, C) FACE(six, C, -C, -C)
+FACE(six, 0.0, E, D) FACE(six, 0.0, E, -D)
+FACE(six, E, D, 0.0) FACE(six, E, -D, 0.0)
+FACE(six, D, 0.0, E) FACE(six, D, 0.0, -E)
+// A plane further out is met later.
+float gap = five / 2.32744 - six / 2.26728;
+float seam = min(abs(gap), (six - last) / 2.26728);
+float soft = fwidth(seam) + 0.0006;
+float black = smoothstep(-soft, soft, gap);
+vec3 skin = mix(vec3(0.94, 0.95, 0.97), vec3(0.025, 0.03, 0.05), black);
+skin *= mix(0.42, 1.0, smoothstep(0.0025, 0.0025 + soft * 1.4, seam));
+// Trodden grass and a little wear.
+float worn = fract(sin(dot(floor(d * 21.0), vec3(12.9, 78.2, 37.7))) * 43758.5);
+diffuseColor.rgb *= skin * (0.95 + 0.05 * worn);`
+
+/** A smooth ball with a pattern that is painted by the pixel. */
+function footballSkin() {
+  const mat = new T.MeshLambertMaterial({ color: '#ffffff' })
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSkin;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvSkin = position;',
+      )
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSkin;')
+      .replace('#include <color_fragment>', FOOTBALL)
   }
-  g.dispose()
-  return b
+  return litBySun(mat, { value: 0.55 }, 'gp-football')
 }
-
-const GOLD = (1 + Math.sqrt(5)) / 2
-/** The middles of the twelve black patches of a football. */
-const PATCH = [
-  [0, 1, GOLD],
-  [0, -1, GOLD],
-  [0, 1, -GOLD],
-  [0, -1, -GOLD],
-].flatMap(([a, b, c]) => [
-  new T.Vector3(a, b, c).normalize(),
-  new T.Vector3(b, c, a).normalize(),
-  new T.Vector3(c, a, b).normalize(),
-])
-
-const plainBall = () =>
-  ballOf((d) => {
-    let near = 0
-    let next = 0
-    for (const p of PATCH) {
-      const dot = p.dot(d)
-      if (dot > near) {
-        next = near
-        near = dot
-      } else if (dot > next) next = dot
-    }
-    if (near > 0.945) return '#1b2030'
-    return near - next < 0.035 ? '#b9bfca' : '#ffffff'
-  }, 9)
 
 const plainGoal = (g: GpGoal) => {
   const b = new Bag()
   const half = g.wide / 2
   const tall = g.tall ?? 3
   const deep = 2.2
+  b.kind = KIND.gloss
   const post = (
     x0: number,
     y0: number,
@@ -109,7 +108,8 @@ const plainGoal = (g: GpGoal) => {
   ) => b.tube(c, x0, y0, z0, r, x1, y1, z1, r, r > 0.05 ? 7 : 3)
   post(-half, 0, 0, -half, tall, 0)
   post(half, 0, 0, half, tall, 0)
-  post(-half - 0.1, tall, 0, half + 0.1, tall, 0)
+  post(-half - 0.11, tall, 0, half + 0.11, tall, 0)
+  b.kind = KIND.fabric
   const cord = '#e8eef6'
   const back = -deep
   for (
@@ -126,6 +126,13 @@ const plainGoal = (g: GpGoal) => {
     post(-half, y, z, half, y, z, 0.022, cord)
     for (const x of [-half, half]) post(x, y, 0, x, y, z, 0.022, cord)
   }
+  return b
+}
+
+const plainRock = (r: number) => {
+  const b = new Bag()
+  b.kind = KIND.rock
+  b.lump('#8d8378', 0, 0, 0, r, r * 0.92, r, 5, 2, '#b3a899')
   return b
 }
 
@@ -273,7 +280,8 @@ export function buildToys(
     reach: number,
     mat?: T.MeshLambertMaterial,
   ) => {
-    const f = new Flock(shape, n, radius, mat)
+    const f = new Flock(shape, n, radius, mat ?? flockPaint())
+    if (!mat?.transparent) f.mesh.layers.enable(CASTS)
     flocks.push({ f, clear, reach })
     root.add(f.mesh)
     return f
@@ -283,17 +291,21 @@ export function buildToys(
   const kinds = <D extends { look?: string }>(
     list: readonly D[],
     key: (d: D) => string,
-    make: (d: D) => Bag,
+    make: (d: D) => Bag | T.BufferGeometry,
     radius: (d: D) => number,
     clear: number,
     reach: number,
+    skin?: (d: D) => T.MeshLambertMaterial | undefined,
   ) => {
     const found = new Map<string, Flock>()
     return list.map((d) => {
       const k = key(d)
       let f = found.get(k)
       if (!f)
-        found.set(k, (f = flock(make(d), list.length, radius(d), clear, reach)))
+        found.set(
+          k,
+          (f = flock(make(d), list.length, radius(d), clear, reach, skin?.(d))),
+        )
       return f
     })
   }
@@ -319,10 +331,11 @@ export function buildToys(
   const looseOf = kinds(
     balls,
     (d) => d.look ?? '',
-    (d) => shapes?.ball?.(d) ?? plainBall(),
+    (d) => shapes?.ball?.(d) ?? new T.IcosahedronGeometry(1, phone ? 6 : 14),
     looseR,
     1.2,
     220,
+    (d) => (shapes?.ball?.(d) ? undefined : footballSkin()),
   )
 
   const goals = track.goals ?? []
@@ -347,20 +360,45 @@ export function buildToys(
 
   const hoops = (track.rides ?? []).flatMap((r) =>
     r.kind === 'cannon'
-      ? (r.rings ?? []).map(([u, lat, wide = 3.4]) => {
+      ? (r.rings ?? []).map(([u, lat, wide = 3.4, worth = 1]) => {
           const p = flightPlace(track, r, u, lat, {} as GpAtPose)
-          return { x: p.x, y: p.y + 0.8, z: p.z, yaw: p.yaw, wide }
+          return { x: p.x, y: p.y + 0.8, z: p.z, yaw: p.yaw, wide, worth }
         })
       : [],
   )
   const gold = new T.MeshLambertMaterial({
     vertexColors: true,
-    flatShading: true,
     emissive: '#7a5312',
   })
   const rings = hoops.length
     ? flock(ring(), hoops.length, 4, 1, 400, gold)
     : null
+  // One that is worth more has all the colours, and turns fast.
+  const treats = hoops.some((h) => h.worth > 1)
+    ? flock(
+        ring(['#ff4fa0', '#ffd23a', '#4fe08a', '#45b8ff', '#b070ff'], 0.13),
+        hoops.length,
+        4,
+        1,
+        600,
+        gold.clone(),
+      )
+    : null
+
+  const drift = (track.rides ?? []).flatMap((ride) =>
+    ride.kind === 'cannon'
+      ? (ride.debris ?? []).map((d, i) => ({ ride, d, i }))
+      : [],
+  )
+  const drifts = kinds(
+    drift.map((o) => o.d),
+    (d) => `${d.look}/${d.r}`,
+    (d) => shapes?.debris?.(d) ?? plainRock(d.r),
+    (d) => d.r * 1.8,
+    1,
+    500,
+  )
+  const hung = { on: false } as DebrisPose
 
   const rides = track.rides?.some((r) => r.kind === 'ball')
   const skins = rides
@@ -457,9 +495,16 @@ export function buildToys(
           1.15,
         )
       })
-      hoops.forEach((h, i) =>
-        rings?.add(h.x, h.y, h.z, h.yaw, 0, t * 0.8 + i, h.wide),
-      )
+      hoops.forEach((h, i) => {
+        if (h.worth > 1) treats?.add(h.x, h.y, h.z, h.yaw, 0, t * 2.4, h.wide)
+        else rings?.add(h.x, h.y, h.z, h.yaw, 0, t * 0.8 + i, h.wide)
+      })
+      if (gp.hazards !== false)
+        drift.forEach(({ ride, i }, n) => {
+          const p = debrisAt(track, ride, i, t * 60, gp.leaderLap || 1, hung)
+          if (p.on)
+            drifts[n].add(p.x, p.y, p.z, p.yaw + n, t * 0.7 + n, t * 0.5 + n)
+        })
       if (!skins) return
       for (const k of gp.karts) {
         const roller = own[k.seat]

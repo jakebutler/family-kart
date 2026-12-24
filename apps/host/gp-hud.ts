@@ -5,13 +5,15 @@ import {
   gpItemName,
   gpItemSvg,
   gpItemTeach,
+  BATTLE_ROULETTE,
   GP_ROULETTE,
 } from '../../packages/contracts/gp-items'
 import { el, names } from '../../packages/contracts'
 import { gpTrack } from '../../packages/gp/session'
 import { STUNT } from '../../packages/gp/strikes'
-import { GP_ITEMS } from '../../packages/gp/types'
+import { GP_ITEMS, type GpKart } from '../../packages/gp/types'
 import type { Race } from '../../packages/sim'
+import { arena } from '../../packages/battle/session'
 import { gpKart, gpMustBrake, gpProgress } from './gp-host'
 
 const PLACE = ['1st', '2nd', '3rd', '4th']
@@ -33,7 +35,8 @@ const coinDelta = new Map<number, number>()
 
 type Note = { text: string; tone: 'good' | 'bad'; face?: string; until: number }
 const notes = new Map<number, Note>()
-const seatName = (seat: number) => (names[seat] ?? 'a rival').toUpperCase()
+export const seatName = (seat: number) =>
+  (names[seat] ?? 'a rival').toUpperCase()
 
 const CHEERS: Record<number, string> = {
   [STUNT.launch]: 'Big air!',
@@ -43,11 +46,19 @@ const CHEERS: Record<number, string> = {
 }
 const hazard = (id: number) => gpTrack()?.hazards.find((h) => h.id === id)
 
+/** A short line for one driver. */
+export function gpSay(
+  seat: number,
+  tone: Note['tone'],
+  text: string,
+  face?: string,
+) {
+  notes.set(seat, { text, tone, face, until: performance.now() + 1900 })
+}
+
 /** Turns this step's hits and corners into a short line for each driver. */
 export function gpNotes(race: Race) {
-  const now = performance.now()
-  const say = (seat: number, tone: Note['tone'], text: string, face?: string) =>
-    notes.set(seat, { text, tone, face, until: now + 1900 })
+  const say = gpSay
   for (const e of race.gp?.events ?? []) {
     if (e.kind === 'struck') {
       const item = GP_ITEMS[e.b]
@@ -66,6 +77,25 @@ export function gpNotes(race: Race) {
     else if (e.kind === 'pop') say(e.seat, 'good', 'Blocked!', 'bubble')
     else if (e.kind === 'ring' && e.a > 1)
       say(e.seat, 'good', e.a + ' rings in a row!')
+    else if (e.kind === 'goal') say(e.seat, 'good', 'GOAL!')
+    else if (e.kind === 'save') say(e.seat, 'bad', 'Saved! So close!')
+    else if (
+      e.kind === 'flipper' ||
+      (e.kind === 'bumper' && hazard(e.b)?.cheer)
+    )
+      say(e.seat, 'good', hazard(e.b)?.cheer ?? 'Flip!')
+    else if (e.kind === 'float' && e.a >= 12)
+      say(e.seat, 'good', (e.a / 10).toFixed(1) + ' s in the air!')
+    else if (e.kind === 'debris') {
+      const ride = gpTrack()?.rides?.[e.a]
+      const thing =
+        ride?.kind === 'cannon'
+          ? ride.debris?.[e.b < 0 ? -1 - e.b : e.b]
+          : undefined
+      if (thing && e.b < 0) say(e.seat, 'good', thing.cheer ?? 'So close!')
+      else if (thing?.ouch) say(e.seat, 'bad', thing.ouch)
+    } else if (e.kind === 'shrink') say(e.seat, 'good', 'Toy size!')
+    else if (e.kind === 'grow') say(e.seat, 'good', 'Full size again!')
   }
 }
 
@@ -83,7 +113,7 @@ function incoming(race: Race, seat: number) {
   return ''
 }
 
-function paintAlerts(race: Race, seat: number, pane: HTMLElement) {
+export function gpAlerts(race: Race, seat: number, pane: HTMLElement) {
   let box = pane.querySelector<HTMLElement>('.gp-alerts')
   if (!box) {
     box = document.createElement('div')
@@ -187,6 +217,65 @@ function ensureSlot(pane: HTMLElement) {
   return slot
 }
 
+/** Explains the first item that a family gets, once. */
+export function gpTeachItem(k: GpKart, pad: boolean) {
+  const { seat } = k
+  if (!stored(TEACH_ITEM) && k.item && k.rouletteTicks <= 0) {
+    remember(TEACH_ITEM)
+    gpCoach(gpItemTeach(k.item, pad), 5200)
+    taught = seat
+  } else if (taught === seat && !k.item) coachUntil = 0
+}
+
+/** Tells this whole room something for the first time that it matters. */
+export function gpTeachOnce(key: string, text: string, ms = 5200) {
+  if (stored(key)) return
+  remember(key)
+  gpCoach(text, ms)
+}
+
+/** What the driver holds, with the roulette. */
+export function gpItemSlot(k: GpKart, pane: HTMLElement) {
+  const { seat } = k
+  const now = performance.now()
+  const slot = ensureSlot(pane)
+  const rolling = k.rouletteTicks > 0
+  const prevRoll = lastRoll.get(seat) ?? 0
+  if (prevRoll > 0 && !rolling) dingUntil.set(seat, now + 480)
+  lastRoll.set(seat, k.rouletteTicks)
+  const ding = now < (dingUntil.get(seat) ?? 0)
+  slot.classList.toggle('rolling', rolling)
+  slot.classList.toggle('ding', ding)
+  slot.classList.toggle('held', !!k.item && !rolling)
+  slot.classList.toggle('empty', !k.item && !rolling)
+  const icon = slot.querySelector<HTMLElement>('.gp-item-icon')!
+  const name = slot.querySelector<HTMLElement>('.gp-item-name')!
+  const useHint = slot.querySelector<HTMLElement>('.gp-item-hint')!
+  let face = ''
+  let title = ''
+  let hintText = ''
+  if (rolling) {
+    const reel = arena() ? BATTLE_ROULETTE : GP_ROULETTE
+    face = reel[Math.floor(now / 70) % reel.length]
+    title = '···'
+    hintText = gpItemHint(null, true)
+  } else if (k.item) {
+    face = k.item
+    title = gpItemName(k.item)
+    hintText = gpItemHint(k.item)
+  } else {
+    title = ''
+    hintText = ''
+  }
+  const mark = rolling ? 'roll:' + face : face || 'empty'
+  if (icon.dataset.face !== mark) {
+    icon.dataset.face = mark
+    icon.innerHTML = face ? gpItemSvg(face) : gpEmptyItemSvg()
+  }
+  if (name.textContent !== title) name.textContent = title
+  if (useHint.textContent !== hintText) useHint.textContent = hintText
+}
+
 export function gpHud(
   race: Race,
   seat: number,
@@ -256,48 +345,14 @@ export function gpHud(
       Math.round(gpProgress(race, seat) * (race.gp!.laps * race.gp!.lapLength)),
     ) + ' m',
   )
-  const slot = ensureSlot(pane)
-  const rolling = k.rouletteTicks > 0
-  const prevRoll = lastRoll.get(seat) ?? 0
-  if (prevRoll > 0 && !rolling) dingUntil.set(seat, now + 480)
-  lastRoll.set(seat, k.rouletteTicks)
-  const ding = now < (dingUntil.get(seat) ?? 0)
-  slot.classList.toggle('rolling', rolling)
-  slot.classList.toggle('ding', ding)
-  slot.classList.toggle('held', !!k.item && !rolling)
-  slot.classList.toggle('empty', !k.item && !rolling)
-  const icon = slot.querySelector<HTMLElement>('.gp-item-icon')!
-  const name = slot.querySelector<HTMLElement>('.gp-item-name')!
-  const useHint = slot.querySelector<HTMLElement>('.gp-item-hint')!
-  let face = ''
-  let title = ''
-  let hintText = ''
-  if (rolling) {
-    face = GP_ROULETTE[Math.floor(now / 70) % GP_ROULETTE.length]
-    title = '···'
-    hintText = gpItemHint(null, true)
-  } else if (k.item) {
-    face = k.item
-    title = gpItemName(k.item)
-    hintText = gpItemHint(k.item)
-  } else {
-    title = ''
-    hintText = ''
-  }
-  const mark = rolling ? 'roll:' + face : face || 'empty'
-  if (icon.dataset.face !== mark) {
-    icon.dataset.face = mark
-    icon.innerHTML = face ? gpItemSvg(face) : gpEmptyItemSvg()
-  }
-  if (name.textContent !== title) name.textContent = title
-  if (useHint.textContent !== hintText) useHint.textContent = hintText
+  gpItemSlot(k, pane)
   const wrong = extra.querySelector<HTMLElement>('.gp-wrong')!
   wrong.hidden = k.wrongWayTicks <= 40
   const bar = pane.querySelector<HTMLElement>('.progress div')
   if (bar)
     bar.style.width =
       Math.max(0, Math.min(100, gpProgress(race, seat) * 100)) + '%'
-  if (human) paintAlerts(race, seat, pane)
+  if (human) gpAlerts(race, seat, pane)
   if (human && race.gp?.flow === 'race') {
     if (gpMustBrake(race, seat) && !stored(TEACH_BRAKE)) {
       remember(TEACH_BRAKE)
@@ -325,12 +380,13 @@ export function gpHud(
         4600,
       )
     }
-    if (!stored(TEACH_ITEM) && k.item && k.rouletteTicks <= 0) {
-      remember(TEACH_ITEM)
-      gpCoach(gpItemTeach(k.item, pad), 5200)
-      taught = seat
-    } else if (taught === seat && !k.item) coachUntil = 0
+    gpTeachItem(k, pad)
   }
+  gpSigns()
+}
+
+/** The lines across the whole picture. */
+export function gpSigns() {
   showBanner()
   showCoach()
 }

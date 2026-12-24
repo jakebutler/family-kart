@@ -96,6 +96,7 @@ function leave(ctx: RideCtx) {
   ruleOf(ride)?.exit?.(ctx)
   k.ride = k.rideTicks = k.girth = undefined
   k.rideN = k.rideU = k.rideLat = k.rideV = undefined
+  k.rideT = k.rideOwe = undefined
   pushEvent(gp, tick, 'exit', k.seat, kindIndex(ride), i)
 }
 
@@ -143,6 +144,7 @@ export function stepRide(
 export function dropRide(k: GpKart) {
   k.ride = k.rideTicks = k.girth = undefined
   k.rideN = k.rideU = k.rideLat = k.rideV = undefined
+  k.rideT = k.rideOwe = undefined
 }
 
 /** Lets a ride settle what happens where two karts touch. */

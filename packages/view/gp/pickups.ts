@@ -5,6 +5,7 @@ import { at, blankFrame, eulerOf, type GpFrame } from '../../gp/track'
 import type { GpItemId, GpKart, GpProjectile, GpTrack } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
+import { look } from './light'
 import { lean, type Leaning } from './lean'
 import { magAt } from './mag'
 import { Bag, canvasTex, geometryOf } from './mesh'
@@ -61,15 +62,20 @@ const coin = () =>
     b.box('#fff3b0', 0.13, -0.08, 0, 0.15, 0.15, 0.17, { z: 0.78 })
   })
 
-export function ring() {
-  const g = new T.TorusGeometry(1, 0.085, 5, 20)
+export function ring(hues = ['#ffc527', '#fff6cf'], thick = 0.085) {
+  // Enough pieces that one round the whole picture is round.
+  const g = new T.TorusGeometry(
+    1,
+    thick,
+    look.fine ? 12 : 6,
+    look.fine ? 90 : 30,
+  )
   const p = g.getAttribute('position')
   const col = new Float32Array(p.count * 3)
-  const gold = new T.Color('#ffc527').multiplyScalar(1.5)
-  const pale = new T.Color('#fff6cf').multiplyScalar(1.5)
+  const inks = hues.map((c) => new T.Color(c).multiplyScalar(1.5))
   for (let i = 0; i < p.count; i++) {
     const a = Math.atan2(p.getY(i), p.getX(i)) / Math.PI + 1
-    ;(Math.floor(a * 5 + 0.01) % 2 ? gold : pale).toArray(col, i * 3)
+    inks[Math.floor(a * 5 + 0.01) % inks.length].toArray(col, i * 3)
   }
   g.setAttribute('color', new T.BufferAttribute(col, 3))
   g.deleteAttribute('uv')
