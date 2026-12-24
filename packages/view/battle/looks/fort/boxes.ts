@@ -355,7 +355,7 @@ const PEN = '#2b1b12'
 const CRAYONS = ['#d8392c', '#2f74c9', '#3a9a4c', '#f0b21e', '#a14bbd', PEN]
 
 /** What a printer, or a child with crayons, left on the plain side of a box. */
-function doodle(
+export function doodle(
   b: Bag,
   w: number,
   h: number,
@@ -1114,6 +1114,22 @@ export function stack(
       color: i === 1 && hash(seed + 8) > 0.6 ? corner.deep : undefined,
     })
   })
+  // Drawings all round it, one on each half of a side.
+  for (const turn of [0, 1]) {
+    stand(0, 0, (turn * Math.PI) / 2)
+    const [wide, deep] = turn ? [l, w] : [w, l]
+    for (const s of [-1, 1])
+      for (const u of [-1, 1])
+        doodle(
+          b,
+          wide * 0.42,
+          h,
+          s * (deep / 2 + 0.004),
+          corner,
+          seed * 1.3 + turn * 5 + s * 2 + u * 7,
+          (u * wide) / 4,
+        )
+  }
   stand()
 }
 
