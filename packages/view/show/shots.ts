@@ -42,9 +42,9 @@ export const SHOTS = {
   },
   /** Everybody on a step. The lower quarter is only floor. */
   prize: {
-    from: [1.6, 4.3, 24.4],
-    to: [1.6, 2.35, 9],
-    fov: 34,
+    from: [1.4, 4.4, 24.6],
+    to: [1.4, 2.4, 9],
+    fov: 38,
     focus: 14.5,
     soft: 0.6,
   },

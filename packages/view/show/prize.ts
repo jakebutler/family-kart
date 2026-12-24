@@ -398,7 +398,7 @@ export class Prize {
       // Then even the last one cannot help clapping.
       const n = Math.floor(t / 2.1)
       return dice(n, look) < 0.7
-        ? { cue: { clap: 1 }, look: watch || -0.8, joy: 0.2 }
+        ? { cue: { clap: 1 }, look: watch || 0.8, joy: 0.2 }
         : { cue: { wave: 1 }, joy: 0.3 }
     }
     if (s < 0.9) return { cue: { whee: 1 }, joy: 0.4 }
