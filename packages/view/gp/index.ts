@@ -50,6 +50,7 @@ import { Signs } from './signs'
 import { skinsOf } from './skins'
 import { buildSky, type LapSky, SkyMix, WATER_FOG, within } from './sky'
 import { patiently, rush, type Run, type Steps, stroll } from './steps'
+import { notePipes } from './pipes'
 import type { RoadSurface } from './surface'
 import type { Stage } from './stage'
 import type { Theme } from './theme'
@@ -355,6 +356,7 @@ export class GpWorld {
       view.cheer = cheerOf(race, k.seat)
       view.glance = this.attention.of(k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface, this.track)
+      notePipes(k.seat, view)
       this.decals.owner = k.seat
       this.shadow(k)
       this.beam(k, view)

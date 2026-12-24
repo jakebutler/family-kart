@@ -74,7 +74,7 @@ const snap = async (label, by, clear) => {
     [by ? [0] : seats, by, clear],
   )
   const file = `${out}/${arena}-${name}${label}.png`
-  await page.screenshot({ path: file })
+  await page.screenshot({ path: file, timeout: 300000 })
   console.log(file, JSON.stringify(stats))
 }
 for (const job of jobs) {
