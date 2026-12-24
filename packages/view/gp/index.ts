@@ -14,7 +14,9 @@ import {
   frameFinish,
   frameGrid,
   HORIZON,
+  coverOf,
   kartOccludesCam,
+  thinned,
   underwater,
 } from './chase'
 import { stageCast } from './cast'
@@ -104,6 +106,8 @@ export class GpWorld {
   protected holiday = false
   protected ghost: GpGhost | null = null
   protected chase: ChaseState[] = [0, 1, 2, 3].map(blankChase)
+  /** How much of each rival a pane shows: seat of the pane, seat of the rival. */
+  private thin = [0, 1, 2, 3].map(() => ({ at: 0, of: [1, 1, 1, 1] }))
   protected day!: Daylight
   protected fog = new T.Fog('#ffffff', 10, 200)
   protected haze = new T.Color()
@@ -552,6 +556,10 @@ export class GpWorld {
     const hide = clock.uHide.value.set(1, 1, 1, 1)
     this.aim(cam)
     for (const view of this.karts) view.rig.show(-1)
+    const thin = this.thin[self.seat] ?? this.thin[0]
+    const now = clock.uTime.value
+    const ease = Math.min(1, Math.abs(now - thin.at) * 9)
+    thin.at = now
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
       if (!view) continue
@@ -565,24 +573,20 @@ export class GpWorld {
           : undefined
         const behind = grid && (k.x - self.x) * -fx + (k.z - self.z) * -fz > 1
         if (d > this.fog.far) continue
-        if (
+        if (chasing && behind) continue
+        const hidden =
           chasing &&
-          (behind ||
-            kartOccludesCam(
-              cx,
-              cy,
-              cz,
-              self.x,
-              self.y,
-              self.z,
-              k.x,
-              k.y,
-              k.z,
-              up,
-            ))
-        )
-          continue
-      }
+          kartOccludesCam(cx, cy, cz, self.x, self.y, self.z, k.x, k.y, k.z, up)
+        const want = !chasing
+          ? 1
+          : hidden
+            ? 0
+            : thinned(coverOf(cam, view.root))
+        thin.of[k.seat] += (want - thin.of[k.seat]) * ease
+      } else thin.of[k.seat] = 1
+      const left = thin.of[k.seat]
+      view.rig.look.uFade.value = left
+      if (left < 0.03) continue
       hide.setComponent(k.seat, 0)
       cam.getWorldDirection(this.toward)
       const ahead =
