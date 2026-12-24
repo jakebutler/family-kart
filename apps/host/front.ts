@@ -27,6 +27,9 @@ export class Front {
   private want: ShotName = 'title'
   private on = false
   private resting = false
+  /** Somebody drove off before it was built, so it is not there yet. */
+  private dropped = false
+  private holiday = false
   /** Somebody has just jumped out of a box. */
   arrived: (seat: number) => void = () => {}
   /** Somebody has chosen another driver. */
@@ -38,6 +41,7 @@ export class Front {
 
   /** Builds it. A slow computer shows the code to scan before this is done. */
   open(holiday: boolean, patience: number) {
+    this.holiday = holiday
     this.built = this.build(holiday)
     return Promise.race([
       this.built,
@@ -46,6 +50,7 @@ export class Front {
   }
 
   private async build(holiday: boolean) {
+    this.dropped = false
     const { Showroom } = await import('../../packages/view/show')
     try {
       // The letters on the books are painted once.
@@ -54,8 +59,15 @@ export class Front {
       // They look plainer then.
     }
     try {
-      this.room = await Showroom.open(el<HTMLCanvasElement>('room'), holiday)
+      // A race does not wait for a room that nobody will look at.
+      this.room = await Showroom.open(
+        el<HTMLCanvasElement>('room'),
+        holiday,
+        () => !this.resting,
+      )
     } catch (e) {
+      this.dropped = this.resting
+      if (this.dropped) return
       // Nothing can be driven then either. The menus say so when it matters.
       console.warn(e)
       return
@@ -159,6 +171,7 @@ export class Front {
 
   wake() {
     this.resting = false
+    if (this.dropped) void this.open(this.holiday, 0)
     if (this.on || !this.room) return
     this.on = true
     this.room.wake()

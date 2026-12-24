@@ -1,3 +1,4 @@
+import { compiled } from './compile'
 import * as T from 'three'
 import { CLONE_PARS } from './clones'
 import { NO_SHADOW, lit } from './light'
@@ -205,7 +206,7 @@ export class SunShadow {
   /** Has the driver build the shader of the large map, and waits for it. */
   async ready(gl: T.WebGLRenderer) {
     gl.setRenderTarget(this.far)
-    const wait = gl.compileAsync(this.scene, this.cam)
+    const wait = compiled(gl, this.scene, this.cam)
     gl.setRenderTarget(null)
     await wait
   }

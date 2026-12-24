@@ -54,8 +54,15 @@ export class Showroom {
     })
   }
 
-  /** Builds it in slices. Nothing else may be built meanwhile. */
-  static async open(canvas: HTMLCanvasElement, holiday: boolean) {
+  /**
+   * Builds it in slices. Nothing else may be built meanwhile, so it fails as
+   * soon as `alive` says that somebody wants to drive.
+   */
+  static async open(
+    canvas: HTMLCanvasElement,
+    holiday: boolean,
+    alive: () => boolean = () => true,
+  ) {
     // It would take all of its time, and phones wait for an answer.
     if (!picturesCheap()) throw Error('No room without a graphics chip')
     const gl = new T.WebGLRenderer({
@@ -78,9 +85,19 @@ export class Showroom {
         holiday,
         reducedMotion: calm(),
       }),
-    )
+      alive,
+    ).catch((e) => {
+      gl.dispose()
+      throw e
+    })
     const room = new Showroom(canvas, gl, world, lease())
-    await world.warmly(gl, room.cam, () => true)
+    try {
+      await world.warmly(gl, room.cam, alive)
+    } catch (e) {
+      world.dispose()
+      gl.dispose()
+      throw e
+    }
     if (phone) room.fine = 0.6
     return room
   }

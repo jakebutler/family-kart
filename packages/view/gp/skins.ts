@@ -1,3 +1,4 @@
+import { compiled } from './compile'
 import * as T from 'three'
 import type { Steps } from './steps'
 
@@ -795,7 +796,7 @@ export class Skins {
     const wait = [this.draw, this.carve, this.dye].map((m) => {
       this.quad.material = m
       gl.setRenderTarget(m === this.draw ? this.shape : this.skin)
-      return gl.compileAsync(this.scene, this.cam)
+      return compiled(gl, this.scene, this.cam)
     })
     gl.setRenderTarget(null)
     await Promise.all(wait)
