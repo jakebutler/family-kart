@@ -5,6 +5,7 @@ import {
   jet,
   parked,
 } from '../../packages/view/gp/themes/segundo/planes'
+import { tender } from '../../packages/view/gp/themes/segundo/rescue'
 import { HOMES } from '../../packages/view/gp/themes/segundo/rim'
 import * as things from '../../packages/view/gp/themes/segundo/things'
 import type { Props } from '../gp-props'
@@ -50,6 +51,7 @@ export const PROPS: Props = {
   module: still(things.adrift),
   surfers: still(things.surfers),
   ball: still(things.volley),
+  tender,
   heavy: still(jet(FLEET[1])),
   ...Object.fromEntries(
     Object.entries(HOMES).map(([k, home]) => [
