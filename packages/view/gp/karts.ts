@@ -31,9 +31,9 @@ type Model = {
 
 /** The share of the picker's corners that a race pays for, at each level. */
 const SHARE: Record<GpQuality, readonly number[]> = {
-  high: [0.74, 0.74, 0.72, 0.8, 0.75],
+  high: [0.6, 0.52, 0.64, 0.8, 0.75],
   medium: [1, 1, 0.6, 0.7, 0.7],
-  low: [1, 1, 1, 0.6, 0.7],
+  low: [1, 1, 1, 0.42, 0.7],
 }
 
 function model(
