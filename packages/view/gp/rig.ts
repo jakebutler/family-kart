@@ -97,6 +97,10 @@ export class Rig {
         .replace('#include <normal_fragment_begin>', NORMAL)
         .replace('#include <lights_fragment_begin>', LIT_LOOP)
         .replace('#include <aomap_fragment>', COAT)
+        .replace(
+          '#include <opaque_fragment>',
+          'outgoingLight = gloomy(outgoingLight, vPlace);\n#include <opaque_fragment>',
+        )
     }
     this.material.customProgramCacheKey = () => 'gp-rig' + litKey()
     this.skeleton = new T.Skeleton(

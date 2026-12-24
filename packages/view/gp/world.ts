@@ -279,6 +279,11 @@ export function sceneryMaterial(both = false) {
       : shader.fragmentShader
           .replace('#include <aomap_fragment>', DIM)
           .replace('#include <opaque_fragment>', GLOSS)
+    if (look.gloom)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        'outgoingLight = gloomy(outgoingLight, vPlace);\n#include <opaque_fragment>',
+      )
   }
   mat.customProgramCacheKey = () => 'gp-scenery' + litKey()
   return mat

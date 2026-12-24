@@ -580,6 +580,9 @@ void main() {
   vec3 outgoingLight = matt * lamp + ambient + shine + film + emissive * (0.35 + 0.65 * base);
   outgoingLight = mix(outgoingLight, base, own);
   if (vKind == ${MAT.glow}) outgoingLight = base;
+#ifndef STUDIO
+  outgoingLight = gloomy(outgoingLight, vPlace);
+#endif
 #if defined(FINE) && !defined(STUDIO)
   float total = dot(outgoingLight, vec3(0.333)) + 1e-4;
   diffuseColor.a = clamp(dot(ambient, vec3(0.333)) / total, 0.0, 1.0);
