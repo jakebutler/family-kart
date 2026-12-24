@@ -78,6 +78,13 @@ describe('events', () => {
     step()
     gp.events = []
     step()
+    // A bump in the road is not worth a sound, a small jump is.
+    gp.events = [{ kind: 'land', seat: 0, a: 0, b: 0 }]
+    step()
+    expect(heard).toEqual(['landBig'])
+    kart.mode = 'air'
+    gp.events = []
+    for (let i = 0; i < 20; i++) step()
     gp.events = [{ kind: 'land', seat: 0, a: 0, b: 0 }]
     step()
     expect(heard).toEqual(['landBig', 'land'])

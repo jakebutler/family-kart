@@ -68,7 +68,8 @@ export class Mixer {
     curve.curve = points
     const half = gain(0.5)
     this.limiter.connect(trim).connect(half).connect(curve)
-    curve.connect(ctx.destination)
+    // Between two samples a wave can go a little higher than either.
+    curve.connect(gain(0.95)).connect(ctx.destination)
 
     this.world = gain(1)
     this.world.connect(this.limiter)

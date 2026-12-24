@@ -252,6 +252,7 @@ export const driving = {
     seconds: 0.42,
     loud: -5,
     takes: 3,
+    gap: 0.16,
     make: (t, i) => {
       thump(t, { hz: 66 + 7 * i, amp: 0.9, fall: 0.06 })
       squeal(t, { at: 0.02, len: 0.12, hz: [1050 + 90 * i, 760], amp: 0.3 })
@@ -295,7 +296,7 @@ export const driving = {
     loud: -3,
     takes: 4,
     stereo: true,
-    gap: 0.09,
+    gap: 0.14,
     make: (t, i) => {
       thump(t, { hz: 92 + 11 * i, amp: 0.8, fall: 0.05 })
       t.tone({
