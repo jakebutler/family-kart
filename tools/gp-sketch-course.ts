@@ -52,7 +52,7 @@ export function sketchCourse() {
     cam.position.copy(place(s - back, side, up))
     cam.lookAt(place(s + ahead, lat, look))
     const paper = new Paper(cam, 260)
-    const room = scenery.roomAt(s)
+    const room = scenery.roomAt(s - back)
     const ground = drawScenery(paper, scenery, cam, reachOf(caps, false), room)
     for (const shape of alive) drawShape(paper, shape)
     const frustum = new T.Frustum().setFromProjectionMatrix(

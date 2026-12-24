@@ -247,15 +247,14 @@ export function look(): (p: GpSample) => Look {
     ...plain('#3f9fa8'),
     kind: KIND.wet,
     flow: true,
-    paint: (p, u) => {
-      const wild = hash(p.i * 1.7 + u * 13)
-      if (p.s > 966 && p.s < 976) return wild < 0.6 ? '#e9fbfb' : '#a5e0e2'
-      if (Math.abs(u) > 0.8) return pick(['#5f9b86', '#69a58c'], p.i)
-      return pick(
-        ['#2f97a6', '#3aa5b1', '#2a8b9d', '#45b1ba'],
-        p.i * 0.7 + u * 3,
-      )
-    },
+    // The bed of the creek: sand and gravel that shine through the water.
+    paint: (p, u) =>
+      pick(
+        Math.abs(u) > 0.8
+          ? ['#6d7350', '#5f6a48']
+          : ['#a08a66', '#8d7c60', '#b0986f', '#7f7a62'],
+        p.i * 0.7 + Math.round(u * 5) * 1.9,
+      ),
     shoulder: (p) => pick(['#8a7a58', '#7f7050'], p.i),
     shoulderKind: KIND.dirt,
   }

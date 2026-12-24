@@ -29,7 +29,7 @@ const SLIME = ['#66783f', '#718446', '#5b6d3a']
 const [A0, A1] = [ink('#ffffff').clone(), ink('#ffffff').clone()]
 const FR = blankFrame()
 /** How far up the wall it is wet: 0 is the floor, 1 the top. */
-const FLOOR = 0.27
+const FLOOR = 0.22
 const TONES = {
   dark: ink('#5d3420').clone(),
   rust: ink('#a8623a').clone(),
@@ -55,11 +55,18 @@ function wallTone(s: number, lat: number, g: number, out: Color) {
   out.lerp(TONES.dark, ease(0.6, 0.8, run) * 0.7)
   const drip = noise2(s * 1.1 + 50 + side, lat * 0.1 + 7)
   out.lerp(TONES.lime, ease(0.72, 0.86, drip) * 0.6 * ease(0.2, 0.5, g))
-  // Under the line it is wet, and somebody's garden.
+  // Under the line it is wet: mud, iron worn bare in the middle, and somebody's
+  // garden in tufts along the edge.
   const line = FLOOR + 0.05 * sin(s * 0.3 + side) + 0.05 * (fine - 0.5)
   const wet = 1 - ease(line - 0.03, line + 0.015, g)
-  out.lerp(TONES.mud, wet * 0.8)
-  out.lerp(TONES.slime, wet * ease(0.3, 0.7, broad + (g / line - 0.5) * 0.5))
+  const silt = noise2(s * 0.42, lat * 0.6 + 20)
+  out.lerp(TONES.mud, wet * (0.45 + 0.5 * silt))
+  out.lerp(
+    TONES.tin,
+    wet * ease(0.6, 0.75, noise2(s * 0.3 + 70, lat * 0.9)) * 0.4,
+  )
+  const tuft = noise2(s * 0.55 + side, lat * 1.1 + 40) + (g / line - 0.8) * 0.55
+  out.lerp(TONES.slime, wet * ease(0.5, 0.68, tuft) * 0.8)
   const edge = Math.max(0, 1 - abs(g - line) / 0.022)
   return out.lerp(TONES.algae, edge * 0.8)
 }
@@ -222,6 +229,30 @@ export function trickle(sheet: Sheet, stage: Stage) {
   }
   sheet.grid(rows)
   sheet.cut()
+  // Shafts of daylight below the gratings, two that cross.
+  for (const s of GRATES)
+    for (const [along, across] of [
+      [3, 0],
+      [0, 2.8],
+      [2.4, 2.2],
+    ]) {
+      const f = onMag(stage.track, s, 0)
+      const ray = (k: number, y: number, wide: number, u: number, a: number) =>
+        sheet.vert(
+          f.x + (f.fx * along + f.rx * across) * k * wide,
+          f.y + y,
+          f.z + (f.fz * along + f.rz * across) * k * wide,
+          u,
+          s + k * 3,
+          FLOW.shaft,
+          a,
+        )
+      sheet.grid([
+        [ray(-1, 2 * RAD - 0.4, 1, 0, 1), ray(1, 2 * RAD - 0.4, 1, 0, 1)],
+        [ray(-1, 0.3, 1.5, 8, 0.12), ray(1, 0.3, 1.5, 8, 0.12)],
+      ])
+      sheet.cut()
+    }
 }
 
 /** Draws on the wall of the pipe: +y points inward, +z back to the drivers. */
@@ -489,6 +520,212 @@ function finds(stage: Stage) {
       b.rework(from, (v) =>
         v.set(side * (v.y - 0.8), 0.12 + v.z * 0.2, side * v.x),
       )
+      b.glow = 0
+    })
+}
+
+type Point = [number, number]
+/** One stroke of a fat brush on the wall: x along the pipe, y up. */
+function brush(b: Bag, color: string, path: Point[], w = 0.22, up = 0.1) {
+  const c = ink(color)
+  let old: number[] | null = null
+  for (let i = 0; i < path.length; i++) {
+    const [p, q] = [
+      path[Math.max(0, i - 1)],
+      path[Math.min(path.length - 1, i + 1)],
+    ]
+    const long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+    const [nx, ny] = [-(q[1] - p[1]) / long, (q[0] - p[0]) / long]
+    const [x, y] = path[i]
+    const now = [w, -w].map((o) => b.vert(x + nx * o, y + ny * o, up, c))
+    if (old) {
+      b.sheet(old[0], now[0], now[1])
+      b.sheet(old[0], now[1], old[1])
+    }
+    old = now
+  }
+}
+const loop = (x: number, y: number, r: number, k = 1, n = 28): Point[] =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const a = (i / n) * PI * 2
+    return [x + cos(a) * r, y + sin(a) * r * k]
+  })
+
+/** What three children paint when somebody leaves the cans lying about. */
+function graffiti(stage: Stage) {
+  const [PINK, BLUE, LEMON, MINT, WHITE, ORANGE] = [
+    '#ff5fae',
+    '#3fb6ff',
+    '#ffe04a',
+    '#4fe09a',
+    '#ffffff',
+    '#ff8a2e',
+  ]
+  const art: ((b: Bag) => void)[] = [
+    // A kart, a driver and a great deal of smoke.
+    (b) => {
+      brush(
+        b,
+        PINK,
+        [
+          [-2.4, 0.6],
+          [-2.4, 1.5],
+          [-0.6, 1.6],
+          [0.4, 0.95],
+          [2.4, 0.8],
+          [2.4, 0.4],
+          [-2.4, 0.4],
+          [-2.4, 0.9],
+        ],
+        0.16,
+      )
+      for (const x of [-1.6, 1.5]) {
+        brush(b, WHITE, loop(x, 0.3, 0.55), 0.14)
+        brush(b, WHITE, loop(x, 0.3, 0.14, 1, 10), 0.1)
+      }
+      brush(b, LEMON, loop(-1.2, 2.2, 0.55), 0.15)
+      brush(
+        b,
+        BLUE,
+        [
+          [-1.7, 2.5],
+          [-1.2, 2.9],
+          [-0.7, 2.5],
+        ],
+        0.14,
+      )
+      for (let k = 0; k < 3; k++)
+        brush(
+          b,
+          WHITE,
+          loop(-3.3 - k * 0.95, 0.7 + k * 0.35, 0.36 + k * 0.12, 1, 14),
+          0.1,
+        )
+    },
+    // The sun, who has seen it all.
+    (b) => {
+      brush(b, LEMON, loop(0, 1.8, 1.1), 0.2)
+      for (let k = 0; k < 11; k++) {
+        const a = (k / 11) * PI * 2
+        brush(
+          b,
+          ORANGE,
+          [
+            [cos(a) * 1.5, 1.8 + sin(a) * 1.5],
+            [cos(a) * 2.2, 1.8 + sin(a) * 2.2],
+          ],
+          0.15,
+        )
+      }
+      for (const x of [-0.4, 0.4])
+        brush(b, WHITE, loop(x, 2.05, 0.1, 1.5, 8), 0.08)
+      brush(
+        b,
+        WHITE,
+        [
+          [-0.5, 1.5],
+          [-0.25, 1.3],
+          [0.2, 1.28],
+          [0.5, 1.5],
+        ],
+        0.09,
+      )
+    },
+    // A dinosaur, or a dog. It depends on whom one asks.
+    (b) => {
+      brush(
+        b,
+        MINT,
+        [
+          [-3, 0.6],
+          [-2, 1.1],
+          [-1.4, 2],
+          [-0.2, 2.2],
+          [0.6, 2],
+          [1, 2.9],
+          [1.7, 3.3],
+          [2.6, 3.1],
+          [2.7, 2.6],
+          [1.8, 2.4],
+          [1.7, 1.4],
+          [1.3, 0.9],
+          [1.3, 0.1],
+          [0.8, 0.1],
+          [0.7, 0.8],
+          [-0.7, 0.8],
+          [-0.8, 0.1],
+          [-1.3, 0.1],
+          [-1.5, 0.8],
+          [-3, 0.6],
+        ],
+        0.16,
+      )
+      brush(b, WHITE, loop(2, 2.95, 0.1, 1, 8), 0.08)
+      for (let k = 0; k < 5; k++)
+        brush(
+          b,
+          PINK,
+          [
+            [-1.5 + k * 0.52, 2.3],
+            [-1.24 + k * 0.52, 2.8],
+            [-1 + k * 0.52, 2.3],
+          ],
+          0.1,
+        )
+    },
+    // Hearts and one star.
+    (b) => {
+      for (const [x, y, r, c] of [
+        [-1.8, 1.4, 1, PINK],
+        [1.7, 1.1, 0.7, ORANGE],
+      ] as const)
+        brush(
+          b,
+          c,
+          Array.from({ length: 27 }, (_, k): Point => {
+            const a = (k / 26) * PI * 2
+            return [
+              x + r * sin(a) ** 3,
+              y +
+                r *
+                  (0.8 * cos(a) -
+                    0.32 * cos(2 * a) -
+                    0.12 * cos(3 * a) -
+                    0.05 * cos(4 * a)),
+            ]
+          }),
+          0.17,
+        )
+      brush(
+        b,
+        BLUE,
+        Array.from({ length: 11 }, (_, k): Point => {
+          const a = PI / 2 + (k / 10) * PI * 2
+          const r = k % 2 ? 0.5 : 1.15
+          return [0.3 + cos(a) * r, 2.6 + sin(a) * r]
+        }),
+        0.14,
+      )
+    },
+  ]
+  const spots: [number, number, number][] = [
+    [832, 7.4, 0],
+    [851, -12.2, 1],
+    [866, -7.2, 2],
+    [890, 7.6, 3],
+    [899, -7.4, 0],
+    [907, 13.6, 1],
+    [921, -12.4, 3],
+    [929, 7.8, 2],
+  ]
+  for (const [s, lat, kind] of spots)
+    onWall(stage, s, lat, (b) => {
+      b.kind = KIND.gloss
+      b.glow = 0.42
+      const from = b.pos.length
+      art[kind](b)
+      const side = lat > 0 ? 1 : -1
+      b.rework(from, (v) => v.set(side * v.y, v.z, side * v.x))
       b.glow = 0
     })
 }
@@ -838,6 +1075,7 @@ export function* drain(stage: Stage): Generator<string, void> {
   holes(stage)
   yield 'gratings'
   finds(stage)
+  graffiti(stage)
   web(stage)
   lost(stage)
   yield 'drain'

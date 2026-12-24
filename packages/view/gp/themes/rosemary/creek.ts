@@ -35,8 +35,12 @@ const a = { x: 0, y: 0, z: 0 }
 
 /** White water: under the weir, along the banks, and wherever it is steep. */
 const froth = (s: number, lat: number, w: number) => {
+  // In strands, so that one still sees the stones below.
+  const strand = 0.35 + 0.9 * noise2(lat * 0.9, s * 0.12 + 30)
   const weir =
-    max(0, 1 - abs(s - 973.5) / 5) * 0.95 + max(0, 1 - abs(s - 968) / 2.4) * 0.5
+    strand *
+    (max(0, 1 - abs(s - 973.5) / 5) * 0.62 +
+      max(0, 1 - abs(s - 968) / 2.4) * 0.34)
   const shore = max(0, 1 - (w - abs(lat)) / 2.2) * 0.5
   const wild = 0.42 * max(0, noise2(s * 0.13, lat * 0.24 + 4) - 0.46) * 2.4
   return min(1, weir + shore + wild + max(0, (s - 1048) / 10) * 0.6)
