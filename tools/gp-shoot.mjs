@@ -90,7 +90,7 @@ await page.goto(
 )
 const began = Date.now()
 await page.addScriptTag({ content: bundle.outputFiles[0].text })
-await page.waitForFunction(() => window.gpLab?.ready, null, { timeout: 90000 })
+await page.waitForFunction(() => window.gpLab?.ready, null, { timeout: 300000 })
 ready = true
 console.log(`${course} built in ${Date.now() - began} ms`)
 
