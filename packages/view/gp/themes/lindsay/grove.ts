@@ -1,6 +1,5 @@
 // Thousand Tree Grove: a field without a road. White trunks in rows, bright
 // grass between them, bare earth below them, and orange trees to the horizon.
-import { sampleAt } from '../../course'
 import type { Model } from '../../clones'
 import { PLANTS } from '../../foliage'
 import { hash, KIND } from '../../mesh'
@@ -20,7 +19,7 @@ import {
   TREES,
   WHITE,
 } from './place'
-import { alley, bed, farmyard, orchard, potEnd } from './orchard'
+import { alley, bed, farmyard, orchard, plan, potEnd } from './orchard'
 import { across, blotch, roadSite, sweep } from './sweep'
 import { duck, machine, olive, pump } from './works'
 
@@ -51,65 +50,17 @@ export const MACHINES: readonly (readonly [number, number])[] = [
 ]
 export const PUMP = { s: 1044, lat: -20 }
 
-/**
- * The field itself. Every alley is a lane of its own: mown in two tones that
- * run with the trees, between dark beds, so that it shows from far away.
- */
+/** Every alley is a lane of its own, between dark beds that run with water. */
 function* field(stage: Stage) {
-  const w = (s: number, side: number) => {
-    const p = sampleAt(stage.track, s)
-    return side < 0 ? -p.leftW + 0.4 : p.rightW - 0.4
+  const { lanes, rows } = plan(stage)
+  for (const lane of lanes) {
+    alley(stage, lane)
+    yield 'field'
   }
-  const dry = (s: number) =>
-    s > POND.s0 - 6 && s < POND.s1 + 6 ? POND.lat1 + 2 : -99
-  const clip = (s: number, lat: number) =>
-    Math.max(w(s, -1), dry(s), Math.min(w(s, 1), lat))
-  const slant = (k: number) => (s: number) =>
-    k * 9.4 + ((s - 996) / 14 - 3) * 3.4
-  const parts: {
-    a: number
-    z: number
-    rows: number[]
-    at: (k: number) => (s: number) => number
-  }[] = [
-    {
-      a: 838,
-      z: TRACTOR - 5,
-      rows: [-4, -3, -2, -1, 0, 1, 2, 3],
-      at: (k) => () => (k + 0.5) * AISLE,
-    },
-    {
-      a: TRACTOR + 5,
-      z: 942,
-      rows: [-4, -3, -2, -1, 0, 1, 2, 3],
-      at: (k) => () => (k + 0.5) * AISLE,
-    },
-    {
-      a: 987,
-      z: 1086,
-      rows: [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7],
-      at: slant,
-    },
-  ]
-  for (const { a, z, rows, at } of parts)
-    for (const k of rows) {
-      const row = at(k)
-      const next = at(k + 1)
-      // Each alley starts and ends where it likes.
-      const from = a + hash(k * 3.1 + a) * 5
-      const to = z + hash(k * 5.7 + z) * 5
-      alley(
-        stage,
-        from,
-        to,
-        (s) => clip(s, row(s) + 1.25),
-        (s) => clip(s, next(s) - 1.25),
-        k * 9 + a,
-      )
-      if (Math.abs(row((a + z) / 2)) < 25)
-        bed(stage, from - 1, to + 1, (s) => clip(s, row(s)), Math.abs(k * 7))
-      yield 'field'
-    }
+  for (const row of rows) {
+    bed(stage, row)
+    yield 'beds'
+  }
 }
 
 /** Smudge pots stand close to the trunks, where nobody can drive. */

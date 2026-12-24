@@ -11,6 +11,8 @@ import {
   AISLE,
   CREAM,
   FIRST_TREE,
+  POND,
+  TRACTOR,
   INK,
   ORANGE,
   pickOf,
@@ -19,6 +21,7 @@ import {
   TREES,
   WHITE,
 } from './place'
+import { sampleAt } from '../../course'
 import { across, blotch, roadSite, sweep } from './sweep'
 import { FIRST, GREENS, GROWN, LITTER } from './trees'
 
@@ -376,15 +379,101 @@ function island(b: Bag, i: number) {
 const RUT = ['#7b5231', '#72492a', '#855a37'] as const
 const MEADOW = ['#7fae48', '#6fa03e', '#8ab550', '#769f42'] as const
 
+type Along = (s: number) => number
+/** Where grass grows between two rows, and how wheels went through it. */
+export type Lane = {
+  from: number
+  to: number
+  l: Along
+  r: Along
+  seed: number
+  /** The middle between the wheels, and how much of their gauge fits. */
+  mid: Along
+  room: Along
+}
+export type Row = { from: number; to: number; at: Along; seed: number }
+
+/** Every alley and every row of the field. */
+export function plan(stage: Stage) {
+  const edge = (s: number, side: number) => {
+    const p = sampleAt(stage.track, s)
+    return side < 0 ? -p.leftW + 0.4 : p.rightW - 0.4
+  }
+  const dry = (s: number) =>
+    s > POND.s0 - 6 && s < POND.s1 + 6 ? POND.lat1 + 2 : -99
+  const clip = (s: number, lat: number) =>
+    Math.max(edge(s, -1), dry(s), Math.min(edge(s, 1), lat))
+  const straight = (k: number) => () => (k + 0.5) * AISLE
+  const slant = (k: number) => (s: number) =>
+    k * 9.4 + ((s - 996) / 14 - 3) * 3.4
+  const lanes: Lane[] = []
+  const rows: Row[] = []
+  for (const [a, z, many, at] of [
+    [838, TRACTOR - 5, 4, straight],
+    [TRACTOR + 5, 942, 4, straight],
+    [987, 1086, 7, slant],
+  ] as const)
+    for (let k = -many; k <= many; k++) {
+      const [row, next] = [at(k), at(k + 1)]
+      // Each alley starts and ends where it likes.
+      const from = a + hash(k * 3.1 + a) * 5
+      const to = z + hash(k * 5.7 + z) * 5
+      const l = (s: number) => clip(s, row(s) + 1.25)
+      const r = (s: number) => clip(s, next(s) - 1.25)
+      const seed = k * 9 + a
+      const half = (from + to) / 2
+      const room = (s: number) => Math.min(1, Math.max(0, r(s) - l(s)) / 4.4)
+      const mid = (s: number) =>
+        (l(s) + r(s)) / 2 + Math.sin(s * 0.13 + seed) * 0.35 * room(s)
+      if (r(half) - l(half) > 0.8)
+        lanes.push({ from, to, l, r, seed, mid, room })
+      if (Math.abs(row(half)) < 25)
+        rows.push({
+          from: from - 1,
+          to: to + 1,
+          at: (s) => clip(s, row(s)),
+          seed: Math.abs(k * 7),
+        })
+    }
+  return { lanes, rows }
+}
+
+/** Ruts that carts cut into the yard, crossing one another. */
+const CARTS = [
+  [940, 992, -8.6, 2],
+  [940, 992, 8.6, -7],
+  [942, 990, 17, 14],
+  [942, 990, -17, -15],
+  [822, 852, 1, 0],
+  [824, 852, 5, 8.6],
+  [824, 852, -5, -8.6],
+  [1082, 1128, 4, 1],
+  [1082, 1124, -6, -3],
+  [1082, 1124, 14, 5],
+] as const
+
+export type Rut = { from: number; to: number; at: Along; seed: number }
+/** Each wheel that ever went across the open ground. */
+export const RUTS: readonly Rut[] = CARTS.flatMap(([from, to, l0, l1], k) =>
+  [-1, 1].map((e) => ({
+    from,
+    to,
+    seed: k * 2 + e,
+    at: (s: number) => {
+      const u = (s - from) / (to - from)
+      return (
+        l0 +
+        (l1 - l0) * u * u * (3 - 2 * u) +
+        Math.sin(s * 0.21 + k) * 0.5 +
+        e * 0.72
+      )
+    },
+  })),
+)
+
 /** One alley: grass, a wheel track, weeds, a wheel track and grass again. */
-export function alley(
-  stage: Stage,
-  from: number,
-  to: number,
-  l: (s: number) => number,
-  r: (s: number) => number,
-  seed: number,
-) {
+export function alley(stage: Stage, { from, to, l, r, seed, mid, room }: Lane) {
+  const wide = r((from + to) / 2) - l((from + to) / 2)
   // Nobody mows to a ruler: the ends are round, and grass grows in tongues.
   const cut = (s: number) => {
     const near = Math.min(1, (s - from) / 5, (to - s) / 5)
@@ -394,12 +483,6 @@ export function alley(
     0.13 * Math.sin(s * 1.7 + seed + k * 2.3) +
     0.09 * Math.sin(s * 4.1 + seed * 3 + k) +
     0.1 * (hash(Math.round(s) + k * 31 + seed) - 0.5)
-  const wide = r((from + to) / 2) - l((from + to) / 2)
-  if (wide < 0.8) return
-  /** Halves the tracks where the fence comes close. */
-  const room = (s: number) => Math.min(1, Math.max(0, r(s) - l(s)) / 4.4)
-  const mid = (s: number) =>
-    (l(s) + r(s)) / 2 + Math.sin(s * 0.13 + seed) * 0.35 * room(s)
   const turf = (
     a: (s: number) => number,
     z: (s: number) => number,
@@ -476,13 +559,7 @@ export function alley(
 }
 
 /** A bed of earth with a furrow on each side. In one of them runs water. */
-export function bed(
-  stage: Stage,
-  from: number,
-  to: number,
-  row: (s: number) => number,
-  seed: number,
-) {
+export function bed(stage: Stage, { from, to, at: row, seed }: Row) {
   const EARTH = ['#a5713f', '#99673a', '#b07b47', '#935f35'] as const
   const end = (s: number) =>
     Math.sqrt(
@@ -525,13 +602,18 @@ export function bed(
     from + 2,
     to - 2,
     (s) => {
-      const w = 0.14 + 0.04 * Math.sin(s * 1.3 + seed)
+      const w = Math.max(
+        0.015,
+        0.1 +
+          0.05 * Math.sin(s * 1.3 + seed) +
+          0.05 * Math.sin(s * 0.47 + seed),
+      )
       return [
         [row(s) + wet - w, 0.055],
         [row(s) + wet + w, 0.055],
       ]
     },
-    (s) => pickOf(['#7fb6c4', '#6da7b8', '#8cc3cd'], s),
+    (s) => pickOf(['#3f6a72', '#365d66', '#4a7880'], s),
     { step: 1, long: 8, kind: KIND.gloss },
   )
   // The pipe that brings it, black and never quite straight.
@@ -542,12 +624,12 @@ export function bed(
     (s) => {
       const m = row(s) - wet * 0.72 + Math.sin(s * 0.7 + seed) * 0.05
       return [
-        [m - 0.045, 0.14],
-        [m, 0.23],
-        [m + 0.045, 0.14],
+        [m - 0.03, 0.14],
+        [m, 0.2],
+        [m + 0.03, 0.14],
       ]
     },
-    () => '#23272c',
+    () => '#54483f',
     { step: 2, near: true, kind: KIND.rubber },
   )
 }
@@ -641,12 +723,12 @@ export function* farmyard(stage: Stage) {
     [987, 19, 4.5],
     [988, -17, 4.6],
     // Where the grove begins, and where it ends.
-    [843, 2, 5],
+    [846, 0.6, 3.4],
     [838, -8, 5],
     [840, 12, 5.4],
     [846, -14, 5],
     [848, 20, 4],
-    [833, 5, 3],
+    [832, 8, 3],
     [1092, 9, 5],
     [1095, -3, 5.4],
     [1104, 5, 5],
@@ -657,9 +739,9 @@ export function* farmyard(stage: Stage) {
   for (const [i, [q, x, r]] of spots.entries()) {
     blotch(stage, q, x, r, i * 2.7, (_, k) => MEADOW[Math.floor(hash(k) * 4)], {
       kind: KIND.leaf,
-      wide: 0.72,
+      wide: 0.86,
       up: 0.035,
-      step: 1.1,
+      step: 0.6,
     })
     for (let k = 0; k < 4; k++) {
       const a = k * 1.7 + i
@@ -678,47 +760,29 @@ export function* farmyard(stage: Stage) {
     }
     if (i % 5 === 4) yield 'yard'
   }
-  // Ruts that carts cut into the yard, crossing one another.
-  for (const [k, [a, z, from, to]] of [
-    [940, 992, -8.6, 2],
-    [940, 992, 8.6, -7],
-    [942, 990, 17, 14],
-    [942, 990, -17, -15],
-    [822, 852, 1, 0],
-    [824, 852, 5, 8.6],
-    [824, 852, -5, -8.6],
-    [1082, 1128, 4, 1],
-    [1082, 1124, -6, -3],
-    [1082, 1124, 14, 5],
-  ].entries())
-    for (const e of [-1, 1])
-      sweep(
-        stage,
-        a,
-        z,
-        (q) => {
-          const u = (q - a) / (z - a)
-          const m =
-            from +
-            (to - from) * u * u * (3 - 2 * u) +
-            Math.sin(q * 0.21 + k) * 0.5 +
-            e * 0.72
-          const w =
-            (0.2 + 0.05 * Math.sin(q * 1.9 + k)) *
-            Math.min(1, (q - a) / 4, (z - q) / 4)
-          return [
-            [m - w * 1.5, 0.045],
-            [m - w, 0.032],
-            [m + w, 0.032],
-            [m + w * 1.5, 0.045],
-          ]
-        },
-        (q, n) =>
-          n === 1
-            ? pickOf(['#7a5231', '#805735', '#714a2b'], q)
-            : pickOf(['#c1945c', '#b88a53'], q + n),
-        { step: 1, long: 8, kind: KIND.dirt },
-      )
+  for (const { from, to, at, seed } of RUTS)
+    sweep(
+      stage,
+      from,
+      to,
+      (q) => {
+        const m = at(q)
+        const w =
+          (0.2 + 0.05 * Math.sin(q * 1.9 + seed)) *
+          Math.max(0, Math.min(1, (q - from) / 4, (to - q) / 4))
+        return [
+          [m - w * 1.5, 0.045],
+          [m - w, 0.032],
+          [m + w, 0.032],
+          [m + w * 1.5, 0.045],
+        ]
+      },
+      (q, n) =>
+        n === 1
+          ? pickOf(['#7a5231', '#805735', '#714a2b'], q)
+          : pickOf(['#c1945c', '#b88a53'], q + n),
+      { step: 1, long: 8, kind: KIND.dirt },
+    )
   yield 'ruts'
   for (const [q, x, r] of [
     [947, 6, 1.7],

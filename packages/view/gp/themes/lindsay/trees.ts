@@ -1,7 +1,7 @@
 // The orange trees of the grove: old ones that spread over an alley, ones that
 // lean across it, round ones, saplings on a stake, and the very first tree.
 import type { Model } from '../../clones'
-import { type Blob, crown, fruit, stars, trunk } from '../../foliage'
+import { type Blob, crown, stars, trunk } from '../../foliage'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball } from '../../shapes'
 
@@ -73,10 +73,68 @@ const grown = (o: Shape): Model => ({
       },
       o.size,
     )
-    fruit(b, level, o.blobs, o.fruits, 0.16, 7)
+    oranges(b, level, o.blobs, o.fruits, 0.16)
     if (o.bloom) stars(b, level, o.blobs, 70, 0.17)
   },
 })
+
+/** Fruit wherever it likes, most of it low, in twos and threes. */
+function oranges(
+  b: Bag,
+  level: number,
+  blobs: readonly Blob[],
+  many: number,
+  r: number,
+) {
+  const some = Math.ceil(many * [1, 0.9, 0.5, 0.25][level])
+  const fat = r * [1, 1.1, 1.4, 2][level]
+  const sides = [10, 7, 6, 4][level]
+  b.sway = 0.05
+  b.slot = 4
+  b.kind = level ? KIND.plain : KIND.peel
+  b.glow = 0.12
+  for (let q = 0, k = 0; q < many * 6 && k < some; q++) {
+    const i = Math.floor(hash(q * 1.31 + 5) * blobs.length)
+    const [x, y, z, rx, ry, rz] = blobs[i]
+    const h = 0.8 - 1.6 * hash(q * 2.17 + 1) ** 0.8
+    const a = hash(q * 3.71 + 9) * TAU
+    const w = Math.sqrt(1 - h * h)
+    const p = [
+      x + Math.cos(a) * w * rx,
+      y + h * ry,
+      z + Math.sin(a) * w * rz,
+    ] as const
+    const deep = blobs.some(
+      (c, m) =>
+        m !== i &&
+        Math.hypot(
+          (p[0] - c[0]) / c[3],
+          (p[1] - c[1]) / c[4],
+          (p[2] - c[2]) / c[5],
+        ) < 0.95,
+    )
+    if (deep) continue
+    k++
+    const size = fat * (0.85 + 0.3 * hash(q))
+    ball(b, '#ffffff', ...p, size, size * 0.96, sides, [7, 5, 4, 2][level])
+    if (level < 2 && hash(q * 5.3) < 0.45)
+      ball(
+        b,
+        '#ffffff',
+        p[0] + size * 1.4 * Math.cos(q),
+        p[1] - size * 0.8,
+        p[2] + size * 1.4 * Math.sin(q),
+        size * 0.92,
+        undefined,
+        7,
+        5,
+      )
+  }
+  b.glow = 0
+  b.slot = 0
+  b.sway = 0
+  b.kind = KIND.plain
+}
 
 const ring = (
   n: number,
@@ -93,40 +151,40 @@ const reachTo = (from: number, blobs: readonly Blob[], bow = 0.5): Limb[] =>
   ])
 
 const SPREAD: Blob[] = [
-  [0, 6.3, 0, 2.2, 1.35, 2.2],
+  [0, 6.9, 0, 2.5, 1.7, 2.5],
   ...ring(7, 0.4, (a, k): Blob => [
-    Math.cos(a) * 2.55,
-    5.15 + (k % 2) * 0.55 + hash(k) * 0.2,
-    Math.sin(a) * 2.55,
-    1.62,
-    1.08 + (k % 3) * 0.1,
-    1.62,
+    Math.cos(a) * 2.45,
+    5 + (k % 2) * 0.7 + hash(k) * 0.3,
+    Math.sin(a) * 2.45,
+    1.7 + (k % 3) * 0.12,
+    1.45 + (k % 2) * 0.12,
+    1.7 + (k % 3) * 0.12,
   ]),
 ]
 /** Sixty years old, and as wide as an alley. */
 const old = (bloom: boolean) =>
   grown({
     key: bloom ? 'old tree in bloom' : 'old tree',
-    size: 7.6,
+    size: 8.6,
     stem: [
       [0, -0.4, 0],
-      [0.06, 1.5, 0.03],
-      [0, 2.5, 0],
+      [0.06, 1.35, 0.03],
+      [0, 2.3, 0],
     ],
     thick: 0.4,
-    limbs: reachTo(2.2, SPREAD.slice(1)),
+    limbs: reachTo(2, SPREAD.slice(1)),
     blobs: SPREAD,
     whole: [
-      [0, 5.5, 0, 4, 1.75, 4],
-      [0, 6.7, 0, 2.4, 1, 2.4],
+      [0, 5.4, 0, 4, 1.9, 4],
+      [0, 7.1, 0, 2.7, 1.5, 2.7],
     ],
-    fruits: 46,
+    fruits: 60,
     bloom,
   })
 
 const ARCH: Blob[] = [
-  [-0.9, 5.2, 0, 1.6, 1.15, 1.7],
-  [0.8, 6.1, 0.2, 1.8, 1.15, 1.9],
+  [-0.9, 5, 0, 1.7, 1.45, 1.8],
+  [0.7, 6.2, 0.2, 2, 1.45, 2.1],
   [2.6, 6.9, -0.3, 1.7, 0.95, 1.9],
   [4.2, 7.1, 0.5, 1.4, 0.75, 1.7],
   [0.5, 5.5, -2, 1.45, 1, 1.35],
@@ -158,18 +216,18 @@ const leaning = grown({
     [0, 5.6, 0, 2.5, 1.5, 3],
     [2.8, 6.8, 0, 2.6, 1, 2.9],
   ],
-  fruits: 44,
+  fruits: 60,
 })
 
 const BALL: Blob[] = [
-  [0, 5.3, 0, 1.75, 1.5, 1.75],
+  [0, 5.5, 0, 1.85, 1.7, 1.85],
   ...ring(5, 0, (a, k): Blob => [
     Math.cos(a) * 1.3,
-    4.55 + hash(k * 3) * 0.35,
+    4.4 + hash(k * 3) * 0.4,
     Math.sin(a) * 1.3,
+    1.38,
     1.3,
-    1.12,
-    1.3,
+    1.38,
   ]),
 ]
 const round = grown({
@@ -183,8 +241,8 @@ const round = grown({
   thick: 0.3,
   limbs: reachTo(2.5, BALL.slice(1)),
   blobs: BALL,
-  whole: [[0, 4.9, 0, 2.5, 1.9, 2.5]],
-  fruits: 40,
+  whole: [[0, 4.9, 0, 2.6, 2.2, 2.6]],
+  fruits: 48,
 })
 
 /** Three years old, on a stake with a ribbon. */
@@ -226,7 +284,7 @@ const young: Model = {
       { long: 0.19, wide: 0.52, fan: 6, dense: 13, droop: 0.3, sway: 0.05 },
       5,
     )
-    fruit(b, level, blobs, 7, 0.095, 3)
+    oranges(b, level, blobs, 8, 0.1)
   },
 }
 

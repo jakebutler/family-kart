@@ -59,7 +59,9 @@ const laps: LapSky[] = [
 
 const horizon = `
   // The Sierra Nevada stands in the east, the low Coast Range in the west.
-  float tall = exp(-(az - 0.75) * (az - 0.75) * 30.0);
+  // It is turned a little, so that the rows of the grove run toward it.
+  float east = fract(az - 0.86 + 0.5) - 0.5;
+  float tall = exp(-east * east * 17.0);
   float crest = -1.0;
   float fan = 0.0;
   float own = 0.0;
@@ -72,8 +74,8 @@ const horizon = `
       float h = fract(sin(mod(c, n) * 91.7 + float(k) * 3.0) * 4375.5);
       float g = fract(sin(mod(c, n) * 47.3 + float(k) * 5.0) * 7213.1);
       float apex = c + 0.25 + 0.5 * g;
-      float r = apex / n - 0.75;
-      float big = exp(-r * r * 30.0);
+      float r = fract(apex / n - 0.86 + 0.5) - 0.5;
+      float big = exp(-r * r * 17.0);
       float top = 0.03 + 0.02 * h + big * (k == 0 ? 0.1 + 0.115 * h : 0.05 + 0.1 * h);
       float wide = (u - apex) / n;
       float slope = 1.5 + 2.6 * big + 1.4 * g * big;
