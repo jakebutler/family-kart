@@ -83,14 +83,18 @@ try {
   await tv.locator('#start:disabled').waitFor({ state: 'attached' })
   await second.locator('#ready[aria-pressed=false]').tap({ force: true })
   const tapped = Date.now()
-  await tv.locator('body[data-phase=countdown]').waitFor({ state: 'attached' })
+  // The wrapping paper hides how long the course takes to build.
+  await tv.locator('#paper.over').waitFor({ state: 'attached' })
   const waited = (Date.now() - tapped) / 1000
   assert(waited < 16, 'the race starts by itself, not after ' + waited + ' s')
   await tv.locator('body[data-phase=race]').waitFor({ state: 'attached' })
+  const built = (Date.now() - tapped) / 1000
   for (const phone of [first, second])
     await phone.locator('body[data-phase=race] #stick').waitFor()
   await first.screenshot({ path: out + '/phone.png' })
-  console.log('Two new phones, no press on the laptop. Waited', waited, 's')
+  console.log(
+    `Two new phones, no press on the laptop. The TV began after ${waited} s, the race after ${built} s`,
+  )
   await tv.close()
 
   // Nobody has a phone at hand: one key, and off you go.
