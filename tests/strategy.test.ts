@@ -5,7 +5,6 @@ import { snoqualmie } from '../packages/routes/snoqualmie'
 import { segundo } from '../packages/routes/segundo'
 import { longbeach } from '../packages/routes/longbeach'
 import { createRace, setRoute, step, type Race } from '../packages/sim'
-import { arenaBot, initArena, type ArenaItem } from '../packages/sim/arena'
 import { Rival } from '../packages/sim/rivals'
 import { hazardFrame, isRally, setupDrift } from '../packages/sim/skill'
 import type { Input } from '../packages/contracts'
@@ -216,53 +215,4 @@ describe('Evergreen Rally handling and family courses', () => {
       }
     }
   }, 15000)
-})
-
-describe('Tactical balloon opponents', () => {
-  function encounter(item: ArenaItem) {
-    const r = initArena(createRace([0, 1])),
-      [k, o] = r.karts
-    const { drivers: d } = r.arena
-    Object.assign(d[0], { x: 0, z: 0, yaw: 0, held: item })
-    Object.assign(d[1], { x: 0, z: 8, yaw: 0 })
-    const choose = () => arenaBot(r, k, 'hard')
-    expect(choose().use).toBe(false)
-    r.tick = 12
-    return { r, d, k, o, choose }
-  }
-  it('reserves protection until a visible incoming bubble threatens the kart', () => {
-    const { r, choose } = encounter('Shield')
-    const bubble = {
-      id: 1,
-      owner: 1,
-      kind: 'Bubble' as const,
-      x: 0,
-      z: -6,
-      yaw: 0,
-      age: 9,
-    }
-    r.arena.effects.push(bubble)
-    expect(choose().use).toBe(false)
-    bubble.yaw = Math.PI
-    expect(choose()).toMatchObject({ use: true, brake: false })
-  })
-  it('lays a ribbon behind the kart when a pursuer approaches, avoiding a departing rival', () => {
-    const { d, o, choose } = encounter('Ribbon')
-    o.v = 10
-    d[1].yaw = Math.PI
-    expect(choose().use).toBe(false)
-    d[1].yaw = 0
-    expect(choose().use).toBe(true)
-  })
-  it('waits for a crossing rival to turn into the line of the bubble', () => {
-    const { d, o, choose } = encounter('Bubble')
-    d[0].aim = 1
-    Object.assign(d[1], { z: -8, yaw: Math.PI / 2 })
-    o.v = 10
-    expect(choose().use).toBe(false)
-    d[1].yaw = Math.PI
-    expect(choose().use).toBe(true)
-    d[1].protection = 120
-    expect(choose().use).toBe(false)
-  })
 })

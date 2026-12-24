@@ -8,7 +8,7 @@
 //                                                    then where it looks, fov
 //
 //   --seats 0,1,2,3   one pane for each   --size 1920x1080   --out DIR
-//   --quality high|medium|low   --seed 1
+//   --quality high|medium|low   --seed 1   --skin 1024 (as fine as the game)
 import { existsSync, mkdirSync } from 'node:fs'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
@@ -23,6 +23,7 @@ const out = option('out', 'shots')
 const [width, height] = option('size', '1920x1080').split('x').map(Number)
 const quality = option('quality', 'high')
 const seed = option('seed', '1')
+const skin = option('skin', '512')
 const seats = option('seats', '0').split(',').map(Number)
 const name = option('name', '')
 const [arena, ...jobs] = args
@@ -56,7 +57,9 @@ await page.route('http://lab/**', (r) =>
     body: '<!doctype html><body style="margin:0;overflow:hidden"><canvas style="position:fixed;inset:0;width:100vw;height:100vh"></canvas></body>',
   }),
 )
-await page.goto(`http://lab/?arena=${arena}&quality=${quality}&seed=${seed}`)
+await page.goto(
+  `http://lab/?arena=${arena}&quality=${quality}&seed=${seed}&skin=${skin}`,
+)
 const began = Date.now()
 await page.addScriptTag({ content: bundle.outputFiles[0].text })
 await page.waitForFunction(() => window.battle?.ready, null, {
