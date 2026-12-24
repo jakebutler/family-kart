@@ -3,6 +3,7 @@ import { bay } from './bay'
 import { bridge } from './bridge'
 import { hills, plantHills } from './hills'
 import { inlays } from './inlay'
+import { looming } from './karl'
 import { mall } from './mall'
 import { market, plantMarket } from './market'
 import { neons } from './neon'
@@ -25,6 +26,7 @@ export const build: Act = [
   bridge,
   bay,
   sights,
+  looming,
   tramway,
   market,
   neons,

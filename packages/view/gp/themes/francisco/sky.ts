@@ -144,18 +144,26 @@ const horizon = `
   col = mix(col, wool, inFog * 0.92);
 `
 
-/** What the fog on the bridge looks like: milk, then peaches, then ink. */
+/** What the fog on the bridge looks like: honey, then peaches, then ink. */
 const WOOL: Partial<LapSky>[] = [
   {
-    zenith: '#d3dfe6',
-    horizon: '#f4f1e6',
-    fog: '#e8ebe6',
-    near: 5,
-    far: 92,
-    sunPower: 1.5,
-    hemiPower: 2,
-    cover: 1,
-    cloud: '#f6f6f0',
+    // The sun stands behind it: gold low down, and blue where it is thin.
+    zenith: '#86a9d6',
+    horizon: '#ffd894',
+    fog: '#f3c683',
+    near: 12,
+    far: 150,
+    sun: '#ffc774',
+    hemiSky: '#ffe6bd',
+    hemiGround: '#b98a6a',
+    sunPower: 2.6,
+    hemiPower: 1.45,
+    cover: 0.8,
+    cloud: '#ffe9c2',
+    dust: 1.7,
+    // Everything drips, and mirrors the lamps.
+    wet: 0.6,
+    lamps: 1,
   },
   {
     zenith: '#c98aa0',
