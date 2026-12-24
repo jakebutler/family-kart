@@ -1,5 +1,6 @@
 // Cannonball! The back yard with its pool, the house, and the way in that is
 // meant for one person a year.
+import { Color } from 'three'
 import { pick, put, sampleAt } from '../../course'
 import { PLANTS } from '../../foliage'
 import { type Bag, ease, hash, ink, KIND, noise2 } from '../../mesh'
@@ -1181,8 +1182,9 @@ function shaft(stage: Stage) {
       }
       b.kind = big ? KIND.plaster : KIND.brick
       b.home()
-      const mortar = big ? '#c4a88e' : '#a85240'
+      const mortar = big ? '#8d7566' : '#a85240'
       const dark = 1 - 0.35 * ease(S0, zap, s)
+      // A hundred winters of soot hang under the arch.
       for (let k = 0; k < n; k++)
         face(
           b,
@@ -1191,7 +1193,7 @@ function shaft(stage: Stage) {
           ring(q, k + 1),
           ring(p, k),
           ring(q, k),
-          dark * 0.9,
+          dark * (big ? 0.62 : 0.9),
         )
       // A collar of brick behind the arch, or one looks past it into the sky.
       if (s === S0)
@@ -1249,6 +1251,36 @@ function shaft(stage: Stage) {
           b.kind = KIND.plain
         })
       }
+  // And the arch over them, course by course, each blacker toward the top.
+  const count = 17
+  for (let row = 0; row < 9; row++)
+    for (let k = 0; k < count; k++) {
+      const s = zap + 0.6 + (row + (k % 2) * 0.5) * 1.72
+      if (s > S1 - 0.6) continue
+      const p = sampleAt(stage.track, s)
+      const e = ((k + 0.5) / count) * PI
+      const h = hash(row * 5.3 + k * 2.9)
+      const y = p.y + roofAt(s) - 5.4 + sin(e) * 5.36
+      const soot = 0.32 + 0.5 * (1 - sin(e)) + 0.2 * h
+      const c = new Color(tone(row * 3 + k * 7)).multiplyScalar(min(1, soot))
+      stage.plot.at(min(s, 1399)).forEach((b, level) => {
+        b.home()
+        b.kind = KIND.concrete
+        b.bevel = level ? 0 : 0.12
+        b.box(
+          c,
+          p.x + cos(e) * (7.44 - (h > 0.88 ? 0.34 : 0.04)),
+          y,
+          p.z,
+          0.5,
+          1.1,
+          1.6,
+          { z: Math.atan2(sin(e) / 5.4, cos(e) / 7.5) },
+        )
+        b.bevel = undefined
+        b.kind = KIND.plain
+      })
+    }
   // Soot in the corners, a web, and the rungs for the sweep.
   for (let k = 0; k < 9; k++) {
     const s = 1377 + k * 2.7
@@ -1317,8 +1349,8 @@ function shaft(stage: Stage) {
   })
   // Its light climbs the walls to meet whoever comes.
   for (const [s, up, r, k] of [
-    [1396, 1.5, 20, 2.2],
-    [1384, 2, 16, 1.2],
+    [1396, 1.5, 16, 1.15],
+    [1384, 2, 12, 0.6],
   ]) {
     const p = stage.onRoad(s)
     stage.lamps.add(p.x, p.y + up, p.z, '#ff8a34', r, k)
@@ -1362,7 +1394,7 @@ function shaft(stage: Stage) {
       for (const x of [-7, 7]) b.box(RED, x, 1.5, 0.2, 1, 1, 0.4, { z: 0.7 })
       b.kind = KIND.plain
     })
-    stage.lamps.add(p.x, p.y + up - 1, p.z, '#ffc46a', 14, 1.6)
+    stage.lamps.add(p.x, p.y + up - 1, p.z, '#ffc46a', 9, 0.8)
   }
 }
 
@@ -1495,26 +1527,7 @@ function lid(stage: Stage) {
 
 /** The drive: slabs of concrete, and an afternoon with a bucket of chalk. */
 function drive(stage: Stage) {
-  const [A, Z] = [1264, 1330]
-  for (let s = A; s < Z; s += 6)
-    patch(stage, s, s + 0.14, -10, 10, '#9d9a92', { lift: 0.02 })
-  patch(stage, A, Z, -0.07, 0.07, '#9d9a92', { lift: 0.02 })
-  // Oil, from a car that Jed is going to fix.
-  for (const [s, lat, r] of [
-    [1273, 5.2, 1.5],
-    [1275.2, 4.1, 0.6],
-    [1318, -5, 1.2],
-  ])
-    chalk(stage, s, lat, (b) => {
-      const n = 22
-      const mid = b.vert(0, 0, 0, ink('#7d7a75'))
-      const rim = Array.from({ length: n }, (_, k) => {
-        const a = (k / n) * PI * 2
-        const q = r * (0.8 + 0.3 * noise2(cos(a) * 1.4 + s, sin(a) * 1.4))
-        return b.vert(cos(a) * q, sin(a) * q, 0, ink('#b0ada5'))
-      })
-      rim.forEach((v, k) => b.tri(mid, v, rim[(k + 1) % n]))
-    })
+  // Long letters, as on any road: one reads them flat and from afar.
   const write = (
     s: number,
     lat: number,
@@ -1527,17 +1540,21 @@ function drive(stage: Stage) {
       stage,
       s,
       lat,
-      (b) => words(b, text, 0, 0, 0, size, color, 0.05),
+      (b) => {
+        const from = b.pos.length
+        words(b, text, 0, 0, 1, size, color, 0.05)
+        b.rework(from, (v) => (v.y *= 2.3))
+      },
       turn,
     )
-  const [pink, blue, lemon, mint] = ['#ff8fc0', '#74b8ff', '#ffe27a', '#8fdca0']
-  write(1269, -4.6, 'EVERLYN', 2.2, pink, 0.06)
-  write(1272.4, -4.4, 'WAS HERE', 1.6, '#ffffff', 0.04)
-  write(1277, 4.6, 'ELIZA TOO', 1.8, blue, -0.05)
-  write(1289, -3, 'SANTA', 3, lemon, 0.03)
-  write(1293.4, -3, 'THIS WAY', 2.2, '#ffffff', 0.03)
-  write(1309, 4.4, 'EMERSON', 2, mint, -0.08)
-  write(1312.4, 4.6, 'NO. 1', 1.8, '#ffffff', -0.05)
+  const [pink, blue, lemon, mint] = ['#f0408c', '#2f7be0', '#e8483a', '#1f9a56']
+  write(1270, -4.2, 'EVERLYN', 1.05, pink, 0.06)
+  write(1274.6, -4, 'WAS HERE', 0.8, '#7a5be0', 0.04)
+  write(1280, 4.4, 'ELIZA TOO', 0.85, blue, -0.05)
+  write(1290, -2.6, 'SANTA', 1.5, lemon, 0.03)
+  write(1295, -2.6, 'THIS WAY', 1, '#7a5be0', 0.03)
+  write(1308, 4.4, 'EMERSON', 1.05, mint, -0.08)
+  write(1312.6, 4.6, 'NO. 1', 0.95, '#7a5be0', -0.05)
   // Arrows, hearts, a sun and a snowman.
   const stroke = (b: Bag, c: string, path: [number, number][], w = 0.2) => {
     for (let i = 0; i + 1 < path.length; i++) {
@@ -1576,9 +1593,9 @@ function drive(stage: Stage) {
       ),
     )
   chalk(stage, 1284.6, 5, (b) => {
-    stroke(b, '#ffffff', round(0, 0, 1.5))
-    stroke(b, '#ffffff', round(0, 2.5, 1.05))
-    stroke(b, '#ffffff', round(0, 4.2, 0.72))
+    stroke(b, '#7a5be0', round(0, 0, 1.5))
+    stroke(b, '#7a5be0', round(0, 2.5, 1.05))
+    stroke(b, '#7a5be0', round(0, 4.2, 0.72))
     stroke(b, '#ff9a3c', [
       [0, 4.2],
       [0.9, 4.1],

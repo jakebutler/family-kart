@@ -1,7 +1,14 @@
 import * as T from 'three'
 import { boxHeight, coinHeight } from '../../gp/items'
 import { locate, place } from '../../gp/rides/mag'
-import { at, blankFrame, eulerOf, type GpFrame, onLap } from '../../gp/track'
+import {
+  at,
+  blankFrame,
+  deckRise,
+  eulerOf,
+  type GpFrame,
+  onLap,
+} from '../../gp/track'
 import {
   GP_ITEMS,
   type GpItemId,
@@ -150,13 +157,15 @@ export function buildPickups(
     const q = track.samples[Math.round(d.s / 2) % track.samples.length]
     const tilt = leanAt(track, d.s, d.lateral, 0.07)
     if (tilt) return { ...d, ...tilt, pitch: 0, bank: 0, lies: tilt }
+    // On a raised lane it climbs with the boards.
+    const [low, high] = [-1, 1].map((o) => deckRise(track, d.s + o, d.lateral))
     return {
       ...d,
       x: p.x,
       y: p.y + 0.07,
       z: p.z,
       yaw: p.yaw,
-      pitch: p.pitch,
+      pitch: p.pitch + Math.atan((high - low) / 2),
       bank: Math.atan(-q.ny / Math.hypot(q.nx, q.nz)),
     }
   })

@@ -3,6 +3,7 @@
 // it is thinner than a finger, so karts run over it as if it were not there.
 import type * as T from 'three'
 import { keyed } from '../../../../gp/track'
+import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
 import { PLANTS } from '../../foliage'
 import { type Bag, clamp, hash, ink, KIND, noise2 } from '../../mesh'
@@ -16,10 +17,35 @@ export const earth = (s: number) =>
 export const DECK = ['#c98d52', '#b97c44', '#d49a5e']
 
 const MUD = ink('#5f3f28')
-const POOL = ink('#64503e')
+/** Water over mud. Lacquer takes part in the mirror of the finish. */
+const POOL = ink('#33291f')
 
 /** Where the dirt is, and where the boards are. */
 const DIRT = [184, 366] as const
+
+/** Hollows in the dirt. Water stands in most of them. */
+export type Pool = { s: number; lat: number; long: number; wide: number }
+/** Side of the road, share of its half width, and size in metres. */
+const HOLLOWS: [s: number, share: number, long: number, wide: number][] = [
+  [192, -0.45, 2.6, 1.15],
+  [199, 0.62, 1.7, 0.8],
+  [210, 0.2, 3.1, 1.3],
+  [221, -0.7, 1.9, 0.9],
+  [229, 0.5, 2.4, 1],
+  [251, -0.72, 2.2, 0.9],
+  [266, 0.66, 2.8, 1.1],
+  [287, 0.42, 1.7, 0.8],
+  [306, -0.3, 3, 1.35],
+  [317, 0.55, 2.2, 1],
+  [333, -0.62, 2.4, 1.05],
+  [346, 0.24, 3.4, 1.45],
+  [358, -0.5, 2.1, 0.95],
+]
+export const pools = (samples: readonly GpSample[]): Pool[] =>
+  HOLLOWS.map(([s, share, long, wide]) => {
+    const p = samples[Math.floor(s / 2)]
+    return { s, lat: share * (share < 0 ? p.leftW : p.rightW), long, wide }
+  })
 const BOARDS = [370, 519] as const
 
 export function* trail(stage: Stage): Steps<void> {
@@ -53,44 +79,55 @@ export function* trail(stage: Stage): Steps<void> {
         lat < b.lat1 + 0.7,
     )
 
-  /** A stain with a soft rim. `rim` and `heart` are its colours. */
+  /** A stain with a soft, ragged rim. `rim` and `heart` are its colours. */
   const stain = (
     b: Bag,
-    s: number,
-    lat: number,
-    long: number,
-    wide: number,
+    { s, lat, long, wide }: Pool,
     rim: T.Color,
     heart: T.Color,
     k: number,
-    wet = 0,
+    water = false,
   ) => {
-    const sides = 18
-    const ring = (u: number, c: T.Color, h: number, w = 0) => {
-      b.wet = w
-      return Array.from({ length: sides }, (_, i) => {
+    const sides = water ? 40 : 18
+    const kind = b.kind
+    const spread = Array.from({ length: sides }, (_, i) => {
+      const a = (i / sides) * Math.PI * 2
+      const [c, n] = [Math.cos(a), Math.sin(a)]
+      return (
+        0.62 +
+        0.42 * noise2(c * 1.5 + k, n * 1.5) +
+        (water ? 0.3 * (noise2(c * 5 + k, n * 5 + 9) - 0.4) : 0)
+      )
+    })
+    const ring = (u: number, c: T.Color, h: number) =>
+      spread.map((far, i) => {
         const a = (i / sides) * Math.PI * 2
-        const r =
-          u * (0.78 + 0.34 * noise2(Math.cos(a) * 1.6 + k, Math.sin(a) * 1.6))
+        const r = u * far
         return b.vert(
           ...at(s + Math.sin(a) * r * long, lat + Math.cos(a) * r * wide, h),
           c,
         )
       })
+    const join = (outer: number[], inner: number[]) => {
+      for (let i = 0; i < sides; i++) {
+        const j = (i + 1) % sides
+        b.quad(inner[i], outer[i], inner[j], outer[j])
+      }
     }
+    const mud = water ? MUD.clone().multiplyScalar(0.62) : heart
     const rows = [
-      ring(1, rim, 0.012),
-      ring(0.8, rim.clone().lerp(heart, 0.6), 0.022),
-      ring(0.68, heart, 0.024, wet),
+      ring(1.18, rim, 0.01),
+      ring(0.98, rim.clone().lerp(mud, 0.75), 0.02),
+      ring(0.8, mud, 0.024),
     ]
-    const mid = b.vert(...at(s, lat, 0.024), heart)
-    b.wet = 0
-    for (let i = 0; i < sides; i++) {
-      const j = (i + 1) % sides
-      for (let r = 0; r < 2; r++)
-        b.quad(rows[r + 1][i], rows[r][i], rows[r + 1][j], rows[r][j])
-      b.tri(mid, rows[2][i], rows[2][j])
-    }
+    join(rows[0], rows[1])
+    join(rows[1], rows[2])
+    // Muddy water: a third of what a mirror shows, over brown.
+    if (water) b.kind = KIND.peel
+    const edge = water ? ring(0.82, heart, 0.027) : rows[2]
+    const mid = b.vert(...at(s, lat, water ? 0.027 : 0.024), heart)
+    for (let i = 0; i < sides; i++) b.tri(mid, edge[i], edge[(i + 1) % sides])
+    b.kind = kind
   }
 
   /** Two soft-edged tracks that come and go. */
@@ -129,31 +166,103 @@ export function* trail(stage: Stage): Steps<void> {
       }
   }
 
+  /** Grass between the ruts, stones that work their way up, and leaves. */
+  const litter = function* (): Steps<void> {
+    const TURF = ['#688545', '#7d934e'].map(ink)
+    for (let i = 0, s = DIRT[0] + 2; s < DIRT[1] - 2; i++, s += 0.9) {
+      const split = s > 236 && s < 304
+      for (const side of split ? [-1, 1] : [1]) {
+        // It grows where no wheel goes, and gives up here and there.
+        const thick = noise2(s / 7, 40 + side) * 1.5 - 0.42
+        if (thick < 0.12) continue
+        const lat = split
+          ? side * 6.1 + 0.5 * (noise2(s / 11, side) - 0.5)
+          : 1.1 * (noise2(s / 15, 8.1) - 0.5)
+        if (blocked(s, lat)) continue
+        const [b] = plot.at(s)
+        b.kind = KIND.leaf
+        stain(
+          b,
+          { s, lat, long: 0.95, wide: 0.2 + 0.4 * Math.min(1, thick) },
+          ink(earth(s)),
+          TURF[0].clone().lerp(TURF[1], noise2(s / 5, 3.3)),
+          i * 1.7,
+        )
+        b.kind = KIND.plain
+        const [x, y, z] = at(
+          s + 0.4 * hash(i),
+          lat + (hash(i * 3) - 0.5) * 0.5 * thick,
+          0,
+        )
+        b.place(x, y, z, i)
+        b.stamp(i % 9 === 4 ? PLANTS.flowers : PLANTS.grass, {
+          size: 0.24 + 0.2 * hash(i * 5),
+          turn: i * 2.4,
+          hues: ['#6f8a48', '#b9b56a', '#ffd76a', '#fff3d0'],
+        })
+        b.home()
+      }
+      if (i % 24 === 23) yield 'strip'
+    }
+    yield 'strip'
+    const STONE = ['#9a8f82', '#857b70', '#b0a392', '#776b5f']
+    for (let i = 0; i < 260; i++) {
+      const s = DIRT[0] + hash(i * 1.31) * (DIRT[1] - DIRT[0])
+      const side = i % 2 ? 1 : -1
+      // Wheels push them out of the ruts: to the sides, and to the middle.
+      const u = hash(i * 2.77)
+      const share = u < 0.72 ? 1 - 0.3 * hash(i * 3.9) ** 2 : 0.46 * hash(i * 4)
+      const lat = side * half(s, side) * share
+      if (blocked(s, lat)) continue
+      const [b] = plot.at(s)
+      const r = 0.035 + 0.1 * hash(i * 7.3) ** 3 + (share > 0.93 ? 0.05 : 0)
+      const [x, y, z] = at(s, lat, r * 0.15)
+      b.kind = KIND.rock
+      b.lump(STONE[i % 4], x, y, z, r * 1.3, r * 0.7, r, i, 1)
+      b.kind = KIND.plain
+      if (i % 60 === 59) yield 'stones'
+    }
+    const FALLEN = ['#d9562b', '#e8a02c', '#f0c440', '#b8431f'].map(ink)
+    for (let i = 0; i < 620; i++) {
+      const s = DIRT[0] + hash(i * 1.17 + 3) * (DIRT[1] - DIRT[0])
+      // They come down in drifts.
+      if (noise2(s / 8, 77) < 0.36 + 0.3 * hash(i * 9.1)) continue
+      const side = i % 2 ? 1 : -1
+      const lat = side * half(s, side) * Math.sqrt(hash(i * 2.3 + 1))
+      if (blocked(s, lat)) continue
+      const [b] = plot.at(s)
+      const a = hash(i * 5.7) * 7
+      const r = 0.07 + 0.06 * hash(i * 3.1)
+      b.kind = KIND.foliage
+      const mid = b.vert(...at(s, lat, 0.05), FALLEN[i % 4])
+      const tips = [0, 1, 2, 3, 4, 5].map((k) => {
+        const w = a + (k / 6) * Math.PI * 2
+        const long = r * (k % 2 ? 0.55 : 1.15)
+        return b.vert(
+          ...at(s + Math.sin(w) * long, lat + Math.cos(w) * long, 0.03),
+          FALLEN[(i + 1) % 4],
+        )
+      })
+      for (let k = 0; k < 6; k++) b.tri(mid, tips[k], tips[(k + 1) % 6])
+      b.kind = KIND.plain
+      if (i % 120 === 119) yield 'leaves'
+    }
+  }
+
   // ---- Dirt
   ruts(DIRT[0], DIRT[1], earth, MUD, 0.62, KIND.rock)
   yield 'ruts'
-  for (let i = 0, s = DIRT[0] + 5; s < DIRT[1] - 4; i++, s += 7 + 9 * hash(i)) {
-    const side = hash(i * 3.3) < 0.5 ? -1 : 1
-    const lat = side * half(s, side) * (0.25 + 0.5 * hash(i * 5.1))
-    if (blocked(s, lat)) continue
-    const [b] = plot.at(s)
+  ropes(stage)
+  yield 'ropes'
+  for (const [i, pool] of pools(samples).entries()) {
+    if (blocked(pool.s, pool.lat)) continue
+    const [b] = plot.at(pool.s)
     b.kind = KIND.rock
-    // Water stands in the dark ones.
-    const pool = hash(i * 8.7) < 0.55
-    stain(
-      b,
-      s,
-      lat,
-      1.5 + 2 * hash(i * 2.2),
-      0.75 + 0.8 * hash(i * 4.4),
-      ink(earth(s)),
-      pool ? POOL : MUD,
-      i * 3.7,
-      pool ? 1 : 0,
-    )
+    stain(b, pool, ink(earth(pool.s)), POOL, i * 3.7, true)
     b.kind = KIND.plain
   }
   yield 'puddles'
+  yield* litter()
   const NEEDLES = ['#a8662c', '#c98a3c', '#7d4a22', '#8f6a2c'].map(ink)
   for (let i = 0, s = DIRT[0]; s < DIRT[1]; i++, s += 1.7) {
     const side = i % 2 ? 1 : -1
@@ -286,10 +395,12 @@ export function* trail(stage: Stage): Steps<void> {
     b.kind = KIND.leaf
     stain(
       b,
-      s,
-      side * (half(s, side) - 0.05),
-      0.3 + 0.7 * hash(i * 3),
-      0.14 + 0.2 * hash(i * 7),
+      {
+        s,
+        lat: side * (half(s, side) - 0.05),
+        long: 0.3 + 0.7 * hash(i * 3),
+        wide: 0.14 + 0.2 * hash(i * 7),
+      },
       ink(deck(s)),
       MOSS[i % 3],
       i * 2.9,
@@ -363,4 +474,97 @@ function* underside({ track, plot }: Stage): Steps<void> {
     for (const b of plot.far) b.kind = KIND.plain
     yield 'underside'
   }
+}
+
+/** Paper lanterns on ropes from tree to tree. They count after dark. */
+const ROPES = [203, 219, 236, 304, 322, 341]
+const PAPER = ['#ffb259', '#ff8a5c', '#ffd27a'].map(ink)
+
+function ropes(stage: Stage) {
+  const { plot, land } = stage
+  ROPES.forEach((s, n) => {
+    const p = stage.sample(s)
+    const post = (side: number) => {
+      const lat = side * (reach(p, side) + 1.5)
+      const [x, z] = [p.x - p.nx * lat, p.z - p.nz * lat]
+      return { x, z, foot: Math.min(p.y, land.height(x, z)) - 1 }
+    }
+    const ends = [post(-1), post(1)]
+    const top = p.y + 8.2
+    const on = (u: number) => ({
+      x: ends[0].x + (ends[1].x - ends[0].x) * u,
+      y: top - 1.5 * 4 * u * (1 - u),
+      z: ends[0].z + (ends[1].z - ends[0].z) * u,
+    })
+    plot.at(s).forEach((b, far) => {
+      b.kind = KIND.bark
+      for (const e of ends)
+        b.tube('#5b3d2c', e.x, e.foot, e.z, 0.24, e.x, top + 0.5, e.z, 0.13, 7)
+      b.kind = KIND.plain
+      const many = far ? 4 : 12
+      for (let i = 0; i < many; i++) {
+        const [a, c] = [on(i / many), on((i + 1) / many)]
+        b.tube('#3a2c26', a.x, a.y, a.z, 0.03, c.x, c.y, c.z, 0.03, 3, false)
+      }
+      for (let i = 1; i < 6; i++) {
+        const q = on(i / 6)
+        const r = 0.36 + 0.1 * hash(n * 7 + i)
+        const y = q.y - 0.35 - r
+        b.tube(
+          '#3a2c26',
+          q.x,
+          q.y,
+          q.z,
+          0.015,
+          q.x,
+          y + r,
+          q.z,
+          0.015,
+          3,
+          false,
+        )
+        b.glow = 0.85
+        const hue = PAPER[(i + n) % 3]
+        const rings = far ? 3 : 7
+        const sides = far ? 6 : 14
+        const net = Array.from({ length: rings + 1 }, (_, k) => {
+          const v = (k / rings) * Math.PI * 0.8 + Math.PI * 0.1
+          // Paper over hoops.
+          const wide = r * Math.sin(v) * (k % 2 ? 1 : 0.95)
+          return Array.from({ length: sides }, (_, m) => {
+            const w = (m / sides) * Math.PI * 2
+            return b.vert(
+              q.x + Math.cos(w) * wide,
+              y - Math.cos(v) * r * 1.05,
+              q.z - Math.sin(w) * wide,
+              hue,
+            )
+          })
+        })
+        for (let k = 0; k < rings; k++)
+          for (let m = 0; m < sides; m++) {
+            const o = (m + 1) % sides
+            b.quad(net[k][m], net[k][o], net[k + 1][m], net[k + 1][o])
+          }
+        b.glow = 0
+        for (const e of [-1, 1])
+          b.tube(
+            '#5a2f22',
+            q.x,
+            y + e * r * 0.98,
+            q.z,
+            r * 0.36,
+            q.x,
+            y + e * r * 1.12,
+            q.z,
+            r * 0.33,
+            far ? 5 : 10,
+          )
+      }
+    })
+    for (const u of [0.22, 0.5, 0.78]) {
+      const q = on(u)
+      stage.lamp({ x: q.x, y: p.y, z: q.z }, '#ffb469', 13, 1.25, 5)
+    }
+  })
 }

@@ -15,6 +15,7 @@ import {
   tub,
   WARM,
 } from './parts'
+import { blindSide } from './den'
 import { MOSS } from './ground'
 import { giant } from './trees'
 
@@ -449,6 +450,7 @@ export function research(b: Bag, far: boolean) {
       far ? 7 : 12,
     ),
   )
+  blindSide(b, far)
   if (far) return
   for (const [x, z, t] of [
     [-2.4, 4, 2.6],

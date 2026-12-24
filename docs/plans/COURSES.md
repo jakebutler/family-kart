@@ -225,8 +225,9 @@ and a road round the outside of a wheel (`mag`).
 **Colours.** Sky white, jet-age orange, teal, airfield yellow and black, dune
 sand. In orbit black, white hulls, gold foil and the blue rim of the Earth.
 
-**Laps.** 1: noon, and the day side of the Earth. 2: a long gold evening below,
-dusk above, more in the way of both flights. 3: **night flight**: city lights
+**Laps.** 1: noon, and the day side of the Earth. 2: a long gold evening on the
+way up, a violet dusk on the way home, more in the way of both flights. 3:
+**night flight**: city lights
 and northern lights below the station, which has an emergency: gravity comes
 and goes, sirens turn, a module has come loose.
 
@@ -288,12 +289,13 @@ a mower that somebody at last has started.
 **The lap (1442 m)**
 
 1. _The Living Room_ (0-193). A toy car on Christmas morning: round a tree that
-   goes up into the clouds, past sleeping Jed, a wooden train, blocks and gifts
-   as big as houses. **Split**: up a stack of books, over the mugs on the
+   goes up into the clouds and over a play mat with a town printed on it, past
+   sleeping Jed, a wooden train, a rabbit slipper and a marble run. Something
+   grey lives under the sofa, and it has a long arm. **Split**: up a stack of books, over the mugs on the
    coffee table and down a tray, or under it with the wind-up teeth. A dog snores
    at the pet door.
-2. _Rosemary Row_ (193-378). Through a tunnel of cardboard boxes to the garage
-   next door: ZAP, full size. Street party with an air dancer dressed as Santa,
+2. _Rosemary Row_ (193-378). Through a tunnel of cardboard boxes, drawn on from
+   top to bottom, to the garage next door: ZAP, full size. Street party with an air dancer dressed as Santa,
    the bin lorry TRASH TALK, a hose with ideas, a trampoline under the hoop.
 3. _The Big Match_ (378-494). An open pitch of 42 by 110 m in a stadium. Five
    balls, seven later on; three goals: in the middle an avocado keeps goal, on
@@ -314,9 +316,12 @@ a mower that somebody at last has started.
    picnic, footprints as long as a kart, a flower pot to go round, a snail, a
    sprinkler like a monsoon.
 9. _Cannonball!_ (1214-1362). ZAP under the garden hose, off the diving board
-   into the pool before four judges, round the front lawn and up onto the roof.
-10. _Santa's Way In_ (1362-1442). ZAP in the chimney, past the bells, out of the
-    fireplace in a cloud of soot and wrapping paper.
+   into the pool before four judges, round a front drive that a machine has
+   snowed in, below arches of candy cane, between sliding parcels and two
+   reindeer who kick at anybody that hugs the fence. The ramp of gingerbread
+   above it is wide and free of traps: small children turn round there.
+10. _Santa's Way In_ (1362-1442). ZAP in the chimney, past the bells, six
+    stockings and a mouse who would like some quiet, out of the fireplace in a cloud of soot and wrapping paper.
 
 **Creatures and jokes.** The Gophers against the Avocados. "JED, THE LAWN?
 THERESA". "Mighty River, depth: 1 inch". "No running, karts OK". "The Daily

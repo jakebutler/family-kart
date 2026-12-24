@@ -17,6 +17,7 @@ import {
   gaze,
   get,
   glow,
+  hypot,
   letters,
   limb,
   MAT,
@@ -36,7 +37,9 @@ import {
   wood,
 } from './critter'
 import { dance } from './cast-town'
-import { R } from './layout'
+import { glassy, lurker } from './cast-home'
+import { R, ROOM } from './layout'
+import { RUN, TOWER } from './playmat'
 import { avocado, gopher } from './sports'
 
 /**
@@ -749,6 +752,60 @@ export const PARK: Record<string, Role> = {
 type Fixture = { a: Actor; play(o: T.Object3D, f: Frame): void }
 
 /** Things of the park that stand in one place and move by the clock. */
+type Stand = (
+  make: (far: boolean) => T.Group,
+  radius: number,
+  reach: number,
+  s: number,
+  lat: number,
+  up: number,
+  turn: number,
+  play: Fixture['play'],
+) => Actor
+
+/** Marbles that run down the tower in the living room, one after another. */
+function runners(stage: Stage, stand: Stand) {
+  const far = [0]
+  for (let i = 0; i + 1 < RUN.length; i++)
+    far.push(far[i] + hypot(...RUN[i].map((v, k) => RUN[i + 1][k] - v)))
+  const total = far[far.length - 1]
+  // And who watches them from under the sofa.
+  const cat: Actor = stand(lurker, 4, 130, 78, 0, 0, 0, (o, f) => {
+    o.position.set(26.4, ROOM.y, -78.6)
+    o.rotation.set(0, PI - 0.6 + 0.2 * sin(f.t * 0.6), 0)
+    get(o, 'head').position.y = 0.8 + 0.03 * sin(f.t * 1.6)
+    get(o, 'head').rotation.z = 0.1 * sin(f.t * 0.9)
+    gaze(o, f.t, { shut: 0.02, x: sway(f.t, 3) * 0.7 })
+    cat.at.copy(o.position)
+  })
+  const [c, d] = [cos(TOWER.yaw), sin(TOWER.yaw)]
+  const HUES: [string, string][] = [
+    ['#2f9fe8', '#ffffff'],
+    ['#e5382f', '#ffd45c'],
+    ['#2fae5e', '#ffffff'],
+    ['#8d5be0', '#ff9ad0'],
+  ]
+  HUES.forEach((hue, n) => {
+    const a: Actor = stand(glassy(...hue), 1, 130, 96, 0, 0, 0, (o, f) => {
+      // Slow at the top and fast at the bottom, like everybody.
+      const u = (f.t / 11 + n / HUES.length) % 1
+      const v = total * (0.35 * u + 0.65 * u * u)
+      let i = 0
+      while (i + 2 < far.length && far[i + 1] < v) i++
+      const k = clamp((v - far[i]) / (far[i + 1] - far[i]))
+      const [x, y, z] = RUN[i].map((e, j) => mix_(e, RUN[i + 1][j], k))
+      o.position.set(
+        TOWER.x + x * c - z * d,
+        ROOM.y + y + 0.1,
+        TOWER.z + x * d + z * c,
+      )
+      o.rotation.set(-v / 0.72, TOWER.yaw, 0)
+      a.at.copy(o.position)
+    })
+  })
+}
+const mix_ = (a: number, b: number, u: number) => a + (b - a) * u
+
 export function fixtures(stage: Stage, phone: boolean): Fixture[] {
   const { track } = stage
   const out: Fixture[] = []
@@ -802,6 +859,7 @@ export function fixtures(stage: Stage, phone: boolean): Fixture[] {
       get(o, `spin${s}`).rotation.y = s * f.t * (6 + hot * 40)
   })
   stand(homer, 18, 420, R.shot[0] + 46, -26, 9, 0, playHomer)
+  runners(stage, stand)
   return out
 }
 

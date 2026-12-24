@@ -24,6 +24,7 @@ import {
   WARN_LONG,
   WOOD_LONG,
 } from './parts'
+import { outOfBarn } from './den'
 import { from } from './woodland'
 
 const BARN = '#c8432f'
@@ -410,6 +411,7 @@ export function* valley(stage: Stage): Steps<void> {
   land.cast(farm.x, farm.z, 9, 8, 0.4)
   letter(farm, 'MOO-TEL', 7.2, 9.7, 5.6, 1.5, shopSign('#7a2418'))
   stage.lamp(from(farm, 0, 0, 12), '#ffb85a', 17, 1.4, 3)
+  letter(farm, 'ROOM 3: B. FOOT', 5.75, 9.7, 5.2, 0.74, WOOD_LONG)
   for (const [x0, z0, x1, z1] of [
     [54, 123, 24, 122],
     [24, 122, 6, 112],
@@ -427,7 +429,10 @@ export function* valley(stage: Stage): Steps<void> {
         for (let i = 0; i < n - j; i++)
           hayBale(b, far, (i - (n - j) / 2) * 1.7, j * 1.15, 0)
     })
+  outOfBarn(stage)
   yield 'dairy'
+
+  stage.notice(1101, -12.6, 'IF HE RUNS, KEEP UP', 7, 1.12, WARN_LONG, 3)
 
   // ---- Windmill and farmhouse, straight ahead through the long bend
   const tower = spot(stage, SAILS.x, SAILS.z, SAILS.yaw, SAILS.y)

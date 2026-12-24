@@ -3,7 +3,7 @@
 import { deckRise } from '../../../../gp/track'
 import { riseOf } from '../../../../gp/rides/trough'
 import { put, sampleAt, pick } from '../../course'
-import { type Bag, hash, ink, KIND, noise2 } from '../../mesh'
+import { type Bag, ease, hash, ink, KIND, noise2 } from '../../mesh'
 import { figure } from '../../people'
 import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
@@ -54,7 +54,7 @@ export function rapids(sheet: Sheet, stage: Stage) {
     sheet.cut()
     rows = rows.slice(-1)
   }
-  for (let s = C0; s <= C1; s += 1.5) {
+  for (let s = C0 - 4; s <= C1; s += 1.5) {
     const p = sampleAt(stage.track, s)
     const w = min(p.leftW, p.rightW) + 1.4
     const row: number[] = []
@@ -72,7 +72,9 @@ export function rapids(sheet: Sheet, stage: Stage) {
           s,
           lat,
           FLOW.creek,
-          froth(s, lat, 9.8),
+          // It gathers in the mouth of the pipe, further out here than there.
+          froth(s, lat, 9.8) -
+            1.6 * (1 - ease(C0 - 4, C0 + 4 + 8 * noise2(lat * 0.5, 7), s)),
         ),
       )
     }

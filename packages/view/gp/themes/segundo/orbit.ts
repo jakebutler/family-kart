@@ -848,19 +848,24 @@ function* houses(stage: Stage) {
         )
         b.kind = KIND.plain
       })
-    // Panes, with bars along them.
+    // Panes, with bars along them. Between the two rooms the wall is low, so
+    // that one sees across.
     const out = [
       [cx - R + 0.06, 0.2] as const,
+      [cx - R + 0.06, 1.35] as const,
       ...arc(cx, R - 0.06, Math.PI, 0, 8),
+      [cx + R - 0.06, 1.35] as const,
       [cx + R - 0.06, 0.2] as const,
     ]
+    const solid = cx < 0 ? [0, 1, 11] : [0, 10, 11]
+    const inside = solid.map((i) => 11 - i)
     loft(
       stage,
       s0,
       s1,
       6,
       out,
-      (i) => (i === 0 || i === 9 ? { color: frame, kind: KIND.metal } : null),
+      (i) => (solid.includes(i) ? { color: frame, kind: KIND.metal } : null),
       {},
     )
     loft(
@@ -870,10 +875,10 @@ function* houses(stage: Stage) {
       6,
       [...out].reverse(),
       (i) =>
-        i === 0 || i === 9 ? { color: '#c9d3de', kind: KIND.metal } : null,
+        inside.includes(i) ? { color: '#c9d3de', kind: KIND.metal } : null,
       { far: false },
     )
-    for (const k of [3, 5, 7])
+    for (const k of [4, 6, 8])
       for (let s = s0; s < s1 - 0.1; s += 6)
         stage.stand(flat(stage, s), (b) => {
           b.kind = KIND.metal

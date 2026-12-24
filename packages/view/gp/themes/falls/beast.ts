@@ -88,18 +88,25 @@ type Make = (far: boolean) => T.Group
 /** How round the version for afar is, as a share of the one near by. */
 const AFAR = 0.34
 /** Models that `raise` can put together one piece at a time. */
-const pieces = new WeakMap<Make, { parts: Piece[]; share: number }>()
+const pieces = new WeakMap<
+  Make,
+  { parts: Piece[]; share: number; weave: number }
+>()
 export type Piece = (root: T.Group) => void
 
 /** A creature, or a crowd, that is built of pieces. */
-export function crowd(parts: Piece[], share = 1): Make {
+export function crowd(parts: Piece[], share = 1, weave = 1.4): Make {
   const make = (far: boolean) =>
-    creature(far, () => {
-      const root = new T.Group()
-      for (const part of parts) thriftily(share, () => part(root))
-      return root
-    })
-  pieces.set(make, { parts, share })
+    creature(
+      far,
+      () => {
+        const root = new T.Group()
+        for (const part of parts) thriftily(share, () => part(root))
+        return root
+      },
+      weave,
+    )
+  pieces.set(make, { parts, share, weave })
   return make
 }
 
@@ -121,7 +128,7 @@ export function* raise(
     return root
   }
   const near = yield* model(phone, phone ? 3 : 1)
-  if (kit) near.userData.doll = { weave: 1.4, furry: 1 }
+  if (kit) near.userData.doll = { weave: kit.weave, furry: 1 }
   yield name
   const models = [near]
   const own = near.userData.doll as { pelt?: T.Group | (() => T.Group) }

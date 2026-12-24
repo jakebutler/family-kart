@@ -49,8 +49,11 @@ const WAYS: Way[] = [
 
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1)
 
-/** Races four computer drivers and times both ways of every split. */
-function race(skill: GpSkill, cornering: 0 | 1 | 2, seeds: number[]) {
+/**
+ * Races four computer drivers and times both ways of every split. It pauses
+ * after each race, so that the test runner hears from it on a busy machine.
+ */
+async function race(skill: GpSkill, cornering: 0 | 1 | 2, seeds: number[]) {
   const ends: number[] = []
   const took = WAYS.map(() => [[], []] as [number[], number[]])
   for (const seed of seeds) {
@@ -98,16 +101,17 @@ function race(skill: GpSkill, cornering: 0 | 1 | 2, seeds: number[]) {
     }
     for (const k of r.karts)
       ends.push(k.finish === null ? 999 : k.finish / 1000)
+    await new Promise((go) => setTimeout(go))
   }
   return { ends, took }
 }
 
 describe('Jetstream Junction GP', () => {
-  const runs = {} as Record<GpSkill, ReturnType<typeof race>>
-  beforeAll(() => {
-    runs.easy = race('easy', 0, [1, 2, 3])
-    runs.normal = race('normal', 1, [1, 2, 3, 4])
-    runs.hard = race('hard', 2, [1, 2, 3])
+  const runs = {} as Record<GpSkill, Awaited<ReturnType<typeof race>>>
+  beforeAll(async () => {
+    runs.easy = await race('easy', 0, [1, 2, 3])
+    runs.normal = await race('normal', 1, [1, 2, 3, 4])
+    runs.hard = await race('hard', 2, [1, 2, 3])
     // Ten whole races: a minute or two on a quiet machine. The limit is for one
     // that is busy with other things, and only there to end a race that hangs.
   }, 1_200_000)
@@ -147,7 +151,8 @@ describe('Jetstream Junction GP', () => {
     expect(r.leads).toBeGreaterThan(2)
     expect(r.rescues).toBeLessThan(0.2)
     expect(r.quiet.seconds).toBeLessThan(5)
-  })
+    // Three more whole races, so it may take as long as those above.
+  }, 600_000)
 
   it('goes up to orbit, round the wheel and home', () => {
     const y = (s: number) => at(track, s, 0).y

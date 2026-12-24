@@ -6,7 +6,7 @@ import { pick } from '../../course'
 import { ease, hash, KIND, noise2 } from '../../mesh'
 import { RAILS } from '../../rails'
 import type { Look, Rung, Theme } from '../../theme'
-import { R, roomAt } from './layout'
+import { LAID, R, roomAt } from './layout'
 import {
   CHALK,
   CLAY,
@@ -148,15 +148,38 @@ const plain = (color: string): Look => ({
 })
 
 export function look(): (p: GpSample) => Look {
-  // Play road: black tape on floorboards, as any three-year-old would lay it.
-  const tape: Look = {
-    worn: 0.25,
+  // A play mat with a town printed on it: see playmat.ts.
+  const mat: Look = {
+    ...plain('#74c673'),
+    kind: KIND.carpet,
+    worn: 0.15,
+    paint: (p, _u, lane) =>
+      pick(
+        ['#74c673', '#6bbd6c', '#7ecd7c', '#70c26f'],
+        Math.floor(p.i / 3) * 1.7 + Math.floor(lane / 2) * 3,
+      ),
+    shoulder: (p) => (odd(p.i) ? '#e5382f' : '#fff3dc'),
+    shoulderKind: KIND.carpet,
+  }
+  // Beyond it the road is only tape on floorboards.
+  const boards: Look = {
+    ...plain('#d9a468'),
+    kind: KIND.wood,
+    worn: 0.2,
+    paint: (p, _u, lane) =>
+      pick(
+        ['#d9a468', '#d29a5c', '#e0ae74', '#cc9455'],
+        lane * 3 + Math.floor((p.i + lane * 5) / 9),
+      ),
+    shoulder: () => '#c98f55',
+    shoulderKind: KIND.wood,
+  }
+  const foam: Look = {
+    ...plain('#4b5262'),
     kind: KIND.rubber,
-    paint: (p) => pick(['#565c70', '#525869', '#5a6075'], Math.floor(p.i / 6)),
-    kerb: () => '#f4f1e6',
-    line: '#ffffff',
-    shoulder: () => '#4a4e5e',
-    shoulderKind: KIND.rubber,
+    worn: 0.1,
+    shoulder: () => '#c98f55',
+    shoulderKind: KIND.wood,
   }
   // The hearth rug, which has known three generations of cars.
   const rug: Look = {
@@ -234,13 +257,7 @@ export function look(): (p: GpSample) => Look {
     ...drive,
     worn: 0.6,
     kind: KIND.concrete,
-    // Dark where the water runs, green beside it, dry at the sides.
-    paint: (p, u) =>
-      Math.abs(u) < 0.2 && p.s > 768
-        ? pick(['#7d8a80', '#879288'], p.i)
-        : Math.abs(u) < 0.42 && p.s > 768
-          ? pick(['#a3a58c', '#b0ae9c', '#999f84'], p.i * 1.3 + u)
-          : pick(CONCRETE, Math.floor(p.i / 4) * 1.7),
+    paint: (p) => pick(CONCRETE, Math.floor(p.i / 4) * 1.7),
     kerb: () => null,
     shoulder: () => '#b5b1a6',
     shoulderKind: KIND.concrete,
@@ -291,14 +308,30 @@ export function look(): (p: GpSample) => Look {
     shoulder: () => '#d8f3fa',
     shoulderKind: KIND.tile,
   }
-  const planks: Look = {
-    kind: KIND.planks,
-    worn: 0.4,
-    paint: (p) => pick(['#d3a062', '#c99556', '#dcaa6d'], Math.floor(p.i / 2)),
-    kerb: (p) => (odd(p.s / 4) ? RED : CREAM),
+  // Snow out of a machine, on a drive that has never seen any.
+  const snowy: Look = {
+    kind: KIND.snow,
+    worn: 0.1,
+    paint: (p, _u, lane) =>
+      pick(['#ffffff', '#f4f9ff', '#fbfdff'], p.i * 0.7 + lane * 2),
+    kerb: (p) => (odd(Math.floor(p.s / 2)) ? RED : '#ffffff'),
     line: null,
-    shoulder: (p) => pick(['#c99556', '#d3a062'], p.i),
-    shoulderKind: KIND.planks,
+    shoulder: () => '#f4f9ff',
+    shoulderKind: KIND.snow,
+  }
+  // The ramp to the roof comes out of an oven.
+  const ginger: Look = {
+    kind: KIND.dirt,
+    worn: 0,
+    paint: (p, _u, lane) =>
+      pick(
+        ['#bd7a40', '#b5723a', '#c48247'],
+        Math.floor(p.i / 2) * 2 + Math.floor(lane / 3),
+      ),
+    kerb: (p) => (odd(p.i) ? '#ff8fb8' : '#fffdf8'),
+    line: null,
+    shoulder: () => '#a9682f',
+    shoulderKind: KIND.dirt,
   }
   const roof: Look = {
     ...plain('#c4623c'),
@@ -317,8 +350,10 @@ export function look(): (p: GpSample) => Look {
     shoulderKind: KIND.brick,
   }
   return ({ s }) => {
-    if (s < 33) return rug
-    if (s < R.room[1]) return tape
+    if (s < LAID.mat[0]) return rug
+    if (s < LAID.mat[1]) return mat
+    if (s < LAID.tape[1]) return boards
+    if (s < R.room[1]) return foam
     if (s < R.garage[0] - 2) return box
     if (s < R.garage[1]) return garage
     if (s < 377) return street
@@ -329,8 +364,8 @@ export function look(): (p: GpSample) => Look {
     if (s < R.lawn[1]) return path
     if (s < R.board[1]) return deck
     if (s < R.pool[1]) return pool
-    if (s < R.ramp[0]) return drive
-    if (s < R.roof[0]) return planks
+    if (s < R.ramp[0]) return snowy
+    if (s < R.roof[0]) return ginger
     if (s < R.chimney[0]) return roof
     if (s < R.chimney[1] - 2) return soot
     return s < 1426 ? hearth : rug
@@ -427,9 +462,12 @@ export const verge: Theme['verge'] = (p, side, foot, land) => {
   if (s >= 772 && s < R.pipe[0]) {
     // The sloping sides of the wash.
     const tone = pick(CONCRETE, Math.floor(p.i / 4))
+    const top = Math.max(foot, bank - 0.3)
     return [
       [0, foot - 0.1, tone, KIND.concrete],
-      [6, Math.max(foot, bank - 0.3), tone, KIND.concrete],
+      // Steep at its foot, so that no meadow looks through.
+      [2.4, foot + (top - foot) * 0.72, tone, KIND.concrete],
+      [6, top + 0.25, tone, KIND.concrete],
       [7.4, Math.max(foot, bank), '#d8d4c8', KIND.concrete],
       [13, bank + 0.2, lawn, KIND.leaf],
       [18, bank - 0.8, lawn, KIND.leaf],

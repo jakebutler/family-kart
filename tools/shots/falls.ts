@@ -13,6 +13,7 @@ export const falls: ShotList = {
     from('water', 'Underwater', 806, [12, 3, 3], [14, -2, 3]),
     from('mill', 'Sawmill', 1000, [18, -7, 7], [30, 0, 2]),
     from('home', 'Home stretch', 1090, [18, 9, 7]),
+    from('runner', 'Bigfoot runs home', 1136, [15, 1, 3.2], [16, -3, 2.4]),
     from('crossing', 'Railroad crossing', 66, [22, -7, 6], [4, 0, 1.4]),
     from('canyon', 'Gorge walls', 860, [8, 5, 11], [30, 0, 5]),
     from('grandstand', 'Start grandstand', 1184, [2, 4, 2.6], [4, -17, 2]),
@@ -43,5 +44,6 @@ export const falls: ShotList = {
     mist: ['curtain', 232],
     logs: ['log', 326],
     bigfoot: ['bigfoot', 596],
+    runner: ['escort', 1140],
   },
 }

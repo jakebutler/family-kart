@@ -222,9 +222,11 @@ function tree(
   far: boolean,
   tall: number,
   top: 'star' | 'plane' = 'star',
+  /** A great one is drawn in two steps: its branches, then its finery. */
+  part?: 'branches' | 'finery',
 ) {
   const wide = tall * 0.3
-  const tiers = far ? 6 : 13
+  const tiers = part === 'finery' ? 0 : far ? 6 : 13
   b.kind = KIND.bark
   b.tube(
     '#6e4630',
@@ -304,6 +306,7 @@ function tree(
     }
   }
   b.kind = KIND.plain
+  if (part === 'branches') return
   const at = (u: number, a: number): P3 => {
     const r = wide * (1 - u) ** 0.88 * 1.02 + 0.1
     return [Math.cos(a) * r, tall * (0.09 + u * 0.85), Math.sin(a) * r]
@@ -561,6 +564,9 @@ function* street(stage: Stage) {
         0.15,
       )
       star(b, 0, y - 2.7, 0, 1.05)
+    })
+    yield 'garlands'
+    stage.stand(across(stage, s, 0), (b, far) => {
       for (const x of [-13.2, 13.2]) {
         b.kind = KIND.gloss
         for (let k = 0; k < 9; k++)
@@ -585,10 +591,12 @@ function* street(stage: Stage) {
     yield 'garlands'
   }
   const square = { ...anywhere(stage, -31, null, 22), s: S.lap - 8 }
-  stage.stand(square, (b, far) => tree(b, far, 17, 'plane'))
+  for (const part of ['branches', 'finery'] as const) {
+    stage.stand(square, (b, far) => tree(b, far, 17, 'plane', part))
+    yield 'great tree'
+  }
   stage.lamp(square, '#ffd9a0', 24, 1.5, 7)
   stage.lamp(square, '#ff8a6a', 16, 1, 3)
-  yield 'great tree'
 }
 
 /** The hall, the cabin and the field. */

@@ -73,3 +73,10 @@ export function roomSpot(track: GpTrack, x: number, z: number) {
   }
   return best
 }
+
+/** From where to where the play mat, the tape and the foam tiles lie. */
+export const LAID = {
+  mat: [35, 111],
+  tape: [111, 167],
+  foam: [167, 193],
+} as const
