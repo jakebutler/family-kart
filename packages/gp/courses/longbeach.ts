@@ -24,7 +24,7 @@ const LAP = 1454
 
 /** Heights of the top of the lift hill, the foot of the loop and the end. */
 const PEAK = 30
-const HIGH = 14
+const HIGH = 14.5
 
 const COASTER = cyclone(
   {
@@ -42,7 +42,7 @@ const COASTER = cyclone(
     bowl: 114,
     lean: 48,
     wide: 10,
-    climb: 11.5,
+    climb: 12,
     run: 48,
     screw: 100,
     radius: 6,
@@ -124,7 +124,7 @@ const ROAD_Y: Keys = [
   [BAIL + 20, 13.7],
   [BOW - 15, 13.7],
   [BOW, 16.4],
-  [BOW + 17, 3],
+  [BOW + 11, 3],
   [BOW + 40, 2.6],
   [PIPE0 + 94, 4.4],
   [PIPE0 + 174, 3.4],
@@ -212,14 +212,15 @@ function attrAt(s: number): Attr {
     if (s > SHOP - 44 && s < SHOP + 36) a.line = -4
     return a
   }
-  if (s < BOW) {
+  // The road holds what it had at its last pin, so zones begin a little early.
+  if (s < BOW - 3) {
     a.level = 1
     a.leftShoulder = a.rightShoulder = s > TOP && s < BAIL ? 0.3 : 0.5
     if (s > RIDE.bowl && s < RIDE.run) a.line = 2
-    if (s >= BOW - 10) a.zones |= GP_ZONE.ramp
+    if (s >= BOW - 12) a.zones |= GP_ZONE.ramp
     return a
   }
-  if (s < PIPE0 - 2) {
+  if (s < PIPE0 - 6) {
     a.level = 1
     a.wall = 'none'
     a.leftShoulder = a.rightShoulder = 0.5
@@ -475,8 +476,8 @@ const HAZARDS = hazards([
     look: 'dolphin',
     s: PIPE0 + 64,
     s1: PIPE0 + 194,
-    every: 12,
-    delay: i * 5,
+    every: 15,
+    delay: i * 7,
     speed: 16,
     r: 1.1,
     wide: 26,
@@ -579,8 +580,7 @@ const HAZARDS = hazards([
     s: FLIP1,
     lat: side * 12.4,
     side,
-    every: 1.7,
-    delay: side > 0 ? 0.85 : 0,
+    // They wait for somebody to touch them.
     len: 6.4,
     power: 31,
     cheer: 'Flip!',
@@ -604,7 +604,8 @@ const HAZARDS = hazards([
     s: FLIP2,
     lat: side * 12.4,
     side,
-    every: 1.5,
+    every: 2.4,
+    delay: side > 0 ? 1.2 : 0,
     len: 8,
     power: 32,
     cheer: 'Jackpot!',
