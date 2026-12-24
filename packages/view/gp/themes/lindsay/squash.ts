@@ -11,18 +11,33 @@ type Press = {
   /** 0..1: how near somebody is to the lips of the packer. */
   hungry: number
   was: boolean[]
+  /** Karts squeezed in this race, and in which second that was last seen. */
+  count: number
+  t: number
 }
 const presses = new WeakMap<GpTrack, Press>()
 
 export function pressOf(track: GpTrack) {
   let p = presses.get(track)
-  if (!p) presses.set(track, (p = { since: 99, near: 0, hungry: 0, was: [] }))
+  if (!p)
+    presses.set(
+      track,
+      (p = { since: 99, near: 0, hungry: 0, was: [], count: 0, t: 0 }),
+    )
   return p
 }
 
 /** Watches who comes and goes. Returns those who popped out just now. */
-export function watch(track: GpTrack, karts: readonly GpKart[], dt: number) {
+export function watch(
+  track: GpTrack,
+  karts: readonly GpKart[],
+  dt: number,
+  t: number,
+) {
   const p = pressOf(track)
+  // A new race starts with a clean glass.
+  if (t < p.t - 1) p.count = 0
+  p.t = t
   p.since += dt
   let near = 0
   let hungry = 0
@@ -31,6 +46,7 @@ export function watch(track: GpTrack, karts: readonly GpKart[], dt: number) {
     const now = inBall(track, k)
     if (p.was[i] && !now && Math.abs(k.wrapS - JUICER) < 14) {
       p.since = 0
+      p.count++
       out.push(k)
     }
     p.was[i] = now

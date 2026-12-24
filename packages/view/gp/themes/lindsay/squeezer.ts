@@ -1,6 +1,9 @@
 // The Juicer: the biggest kitchen machine in Tulare County. The flume ends in
 // its bowl, and karts come out of the spout. Next to it stands the glass.
+import type * as T from 'three'
+import { part } from '../../cast'
 import { hash, ink, KIND } from '../../mesh'
+import { joint } from '../../rig'
 import { ball, hoop, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { slice } from './models'
@@ -23,6 +26,7 @@ export const PRESS = { s: JUICER - 1, up: 9.6, r: 11.5 }
 export const GLASS = { s: 806, lat: 21, r: 5.6, tall: 17 }
 
 export const JUICE = '#ff9a1a'
+const TAU = Math.PI * 2
 
 function press(stage: Stage) {
   const { s, up, r } = PRESS
@@ -349,25 +353,6 @@ function glass(stage: Stage) {
     const n = far ? 12 : 36
     b.kind = KIND.wood
     b.tube('#c98d52', 0, -1, 0, r + 1.6, 0, 0.5, 0, r + 1.6, n)
-    b.kind = KIND.gloss
-    b.glow = 0.22
-    lathe(
-      b,
-      (ring, k) => (ring > 2 ? '#ffc04a' : k % 7 === 0 ? '#ffb540' : JUICE),
-      0,
-      0.5,
-      0,
-      [
-        [r * 0.8, 0.3],
-        [r * 0.86, 4],
-        [r * 0.92, 8],
-        [r * 0.97, tall * 0.72],
-        [r * 0.94, tall * 0.74],
-        [0, tall * 0.74],
-      ],
-      n,
-    )
-    b.glow = 0
     // The glass itself: shine on its sides, a thick foot and a bright rim.
     b.kind = KIND.glass
     for (let i = 0; i < (far ? 5 : 13); i++) {
@@ -434,18 +419,6 @@ function glass(stage: Stage) {
       far ? 8 : 16,
     )
     b.kind = KIND.plain
-    // Ice, floating.
-    b.kind = KIND.glass
-    for (const [x, z, t] of [
-      [-2, 1.6, 0.3],
-      [1.6, 2.2, 0.9],
-      [2.6, -1.4, 0.5],
-    ])
-      b.box('#e4fbff', x, tall * 0.74 + 0.7, z, 1.9, 1.9, 1.9, {
-        x: t,
-        z: t * 0.7,
-      })
-    b.kind = KIND.plain
   })
   stage.lamp(at, '#ffa53c', 22, 1.8, 8)
   stage.letter(
@@ -457,6 +430,124 @@ function glass(stage: Stage) {
     1.8,
     { back: '#fff3dc', edge: '#d8632a', ink: '#d8632a', lit: true },
   )
+}
+
+/** Metres from the foot of the glass to the juice when it is full. */
+const FULL = GLASS.tall * 0.86
+
+/** What the glass holds: every kart that is squeezed adds to it. */
+export function brew(far: boolean) {
+  const { r, tall } = GLASS
+  const root = joint(null, 0, 0, 0)
+  const n = far ? 12 : 36
+  joint(root, 0, 0.6, 0, (b) => {
+    b.kind = KIND.gloss
+    b.glow = 0.22
+    lathe(
+      b,
+      (_, k) => (k % 7 === 0 ? '#ffb540' : JUICE),
+      0,
+      0,
+      0,
+      [
+        [r * 0.8, 0],
+        [r * 0.86, FULL * 0.33],
+        [r * 0.91, FULL * 0.66],
+        [r * 0.96, FULL],
+      ],
+      n,
+    )
+    b.glow = 0
+    b.kind = KIND.plain
+  }).name = 'juice'
+  joint(root, 0, FULL, 0, (b) => {
+    b.kind = KIND.gloss
+    b.glow = 0.3
+    lathe(
+      b,
+      (ring) => (ring ? '#ffc04a' : '#ffdc8a'),
+      0,
+      0,
+      0,
+      [
+        [r * 0.965, 0],
+        [r * 0.84, 0.12],
+        [0, 0.05],
+      ],
+      n,
+    )
+    b.glow = 0
+    b.kind = KIND.plain
+  }).name = 'top'
+  for (const [i, [x, z]] of [
+    [-2, 1.6],
+    [1.6, 2.2],
+    [2.6, -1.4],
+  ].entries())
+    joint(root, x, FULL, z, (b) => {
+      b.kind = KIND.glass
+      b.box('#e4fbff', 0, 0, 0, 1.9, 1.9, 1.9)
+      b.kind = KIND.plain
+    }).name = `ice${i}`
+  // When it is full it runs over: tongues down the side, longer and longer.
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * TAU + hash(i) * 0.3
+    const long = 3 + hash(i * 3.1) * 7
+    joint(
+      root,
+      Math.cos(a) * (r + 0.2),
+      tall + 0.1,
+      Math.sin(a) * (r + 0.2),
+      (b) => {
+        b.kind = KIND.gloss
+        b.glow = 0.2
+        const wide = 0.5 + hash(i * 7.7) * 0.4
+        b.tube(
+          JUICE,
+          0,
+          0,
+          0,
+          wide,
+          0,
+          -long,
+          0,
+          wide * 0.7,
+          far ? 5 : 10,
+          false,
+        )
+        ball(b, '#ffb23a', 0, -long, 0, wide * 1.05, undefined, far ? 6 : 12, 7)
+        ball(b, '#ffc04a', 0, 0, 0, wide * 1.2, wide * 0.7, far ? 6 : 12, 7)
+        b.glow = 0
+        b.kind = KIND.plain
+      },
+    ).name = `tongue${i}`
+  }
+  return root
+}
+
+/** Moves it to where it stands after so many glasses' worth, 0 to 1. */
+export function pour(o: T.Object3D, level: number, over: number, t: number) {
+  const juice = part(o, 'juice')
+  const fit = (0.8 + 0.16 * level) / 0.96
+  juice.scale.set(fit, level, fit)
+  const y = 0.6 + FULL * level
+  const top = part(o, 'top')
+  top.position.y = y
+  top.scale.set(fit, 1, fit)
+  for (let i = 0; i < 3; i++) {
+    const ice = part(o, `ice${i}`)
+    ice.position.y = y + 0.4 + Math.sin(t * 1.3 + i * 2) * 0.14
+    ice.rotation.set(
+      0.3 + i * 0.3 + Math.sin(t + i) * 0.08,
+      i + t * 0.1,
+      i * 0.2,
+    )
+  }
+  for (let i = 0; i < 11; i++) {
+    const drip = part(o, `tongue${i}`)
+    drip.visible = over > 0.02
+    drip.scale.y = Math.max(0.02, Math.min(1, over * (1.2 - hash(i * 5) * 0.4)))
+  }
 }
 
 export function squeezer(stage: Stage) {
