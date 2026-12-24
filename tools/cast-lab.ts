@@ -3,9 +3,14 @@
 import * as T from 'three'
 import { buildOf } from '../packages/contracts/crew'
 import { KART_SCALE } from '../packages/gp/stats'
-import { withDetail } from '../packages/view/geometry'
+import { type PartDetail, withDetail } from '../packages/view/geometry'
+import { Doll } from '../packages/view/gp/doll'
+import * as giants from '../packages/view/gp/jojo'
 import { buildGpKart } from '../packages/view/gp/karts'
-import { buildKart, type Mood } from '../packages/view/kart'
+import { lit, look as looks } from '../packages/view/gp/light'
+import { noise2 } from '../packages/view/gp/mesh'
+import { clock } from '../packages/view/gp/world'
+import { buildKart, modelKart, type Mood } from '../packages/view/kart'
 
 const canvas = document.createElement('canvas')
 document.body.append(canvas)
@@ -17,10 +22,10 @@ const renderer = new T.WebGLRenderer({
 const scene = new T.Scene()
 scene.background = new T.Color('#8fa3ad')
 // The light of the first lap at Snoqualmie.
-scene.add(new T.HemisphereLight('#e4f4ff', '#8fa86a', 1.75))
+const hemi = new T.HemisphereLight('#e4f4ff', '#8fa86a', 1.75)
 const sun = new T.DirectionalLight('#fff0cc', 2.5)
 sun.position.set(-0.62, 0.62, 0.48).multiplyScalar(100)
-scene.add(sun)
+scene.add(hemi, sun)
 const ground = new T.Mesh(
   new T.PlaneGeometry(60, 60),
   new T.MeshLambertMaterial({ color: '#6d747c' }),
@@ -29,14 +34,43 @@ ground.rotation.x = -Math.PI / 2
 scene.add(ground)
 const cam = new T.PerspectiveCamera(40, 1, 0.1, 100)
 
+// A sun without shadows, and some clouds to mirror.
+looks.fine = true
+lit.uSunDir.value.copy(sun.position).normalize()
+lit.uSunHue.value.set('#fff0cc').multiplyScalar(2.5 / Math.PI)
+lit.uZenith.value.set('#3f86d8')
+lit.uEarth.value.set('#6f7a4c')
+lit.uCloud.value.set('#ffffff')
+clock.uSky.value.set('#cfe4f2')
+const n = 64
+const px = new Uint8Array(n * n * 4)
+for (let i = 0; i < n * n; i++)
+  px.fill(255 * noise2((i % n) / 7, Math.floor(i / n) / 7), i * 4, i * 4 + 4)
+const cloud = new T.DataTexture(px, n, n)
+cloud.wrapS = cloud.wrapT = T.RepeatWrapping
+cloud.magFilter = cloud.minFilter = T.LinearFilter
+cloud.needsUpdate = true
+clock.uNoise.value = cloud
+const open = new T.WebGLRenderTarget(4, 4)
+open.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType)
+open.depthTexture.compareFunction = T.LessEqualCompare
+renderer.setRenderTarget(open)
+renderer.clear()
+renderer.setRenderTarget(null)
+lit.uSunMap.value = lit.uNearMap.value = open.depthTexture
+lit.uCast.value = 0
+
 const VIEWS: Record<string, [number, number, number, number, number]> = {
   // x, y, z of the lens, the height it looks at, and its angle.
   race: [0, 2.45, 5.6, 1.15, 26],
   far: [0.8, 2.45, 11, 1, 26],
   front: [-2.6, 1.9, -5, 1.05, 30],
   face: [-0.9, 1.75, -3.6, 1.45, 24],
+  close: [-0.7, 1.65, -2.6, 1.5, 24],
   side: [-6, 1.6, 0.2, 1.05, 27],
   back: [2.4, 2.2, 4.6, 1.05, 30],
+  nape: [0.9, 2.1, 3.2, 1.35, 26],
+  wheel: [-2.6, 0.9, 2.2, 0.5, 22],
   top: [0.01, 7, 1.5, 0.8, 26],
   sky: [1.6, 2.6, 8, 1.8, 36],
 }
@@ -55,21 +89,92 @@ const ACTS: Record<string, [number, number, boolean, Mood]> = {
 }
 
 type Kart = ReturnType<typeof buildGpKart>
-const karts = new Map<string, Kart>()
+const karts = new Map<number, Kart>()
+const stands = new Map<number, ReturnType<typeof buildKart>>()
 /** Add 1000 to a look for its holiday trimmings. */
-function load(look: number, phone: boolean) {
-  const key = look + (phone ? 'p' : '')
-  let k = karts.get(key)
+function load(look: number) {
+  let k = karts.get(look)
   if (!k) {
-    k = buildGpKart(look % 1000, phone, look >= 1000)
+    k = buildGpKart(look % 1000, 'high', look >= 1000)
     k.rig.addTo(scene)
-    karts.set(key, k)
+    karts.set(look, k)
   }
   return k
 }
 
+const props = new Map<string, Doll>()
+type Make = (far: boolean) => T.Group
+
 Object.assign(window, {
   castLab: {
+    /** One of the models of `gp/jojo.ts`, seen from `turn` degrees. */
+    prop(
+      name: string,
+      turn: number,
+      lift: number,
+      level: number,
+      w: number,
+      h: number,
+      at: number,
+      mood: Record<string, number>,
+    ) {
+      for (const other of karts.values()) other.rig.show(-1)
+      for (const other of props.values()) other.show(-1)
+      const make = (giants as unknown as Record<string, Make>)[name]
+      let d = props.get(name)
+      if (!d) {
+        const near = make(false)
+        d = new Doll(near, [near, make(true)])
+        d.addTo(scene)
+        props.set(name, d)
+      }
+      for (let i = 0; i <= 20; i++)
+        giants.stir(d.root, at / 60 - (20 - i) / 60, mood)
+      if (mood.swat !== undefined) giants.swat(d.root, mood.swat)
+      if (mood.grab !== undefined)
+        giants.grab(d.root, mood.grab, at / 60, mood.warn)
+      if (mood.nap !== undefined)
+        for (let i = 0; i < 90; i++)
+          giants.nap(d.root, {
+            mood: (['sleep', 'stir', 'awake'] as const)[mood.nap],
+            t: at / 60 + i / 60,
+            dt: 1 / 60,
+            look: { x: 3, y: 1.5, z: -4 },
+            squash: mood.squash,
+          })
+      const box = new T.Box3().setFromBufferAttribute(
+        d.meshes[0].geometry.getAttribute('position') as T.BufferAttribute,
+      )
+      d.root.position.y = -box.min.y
+      d.pose()
+      d.show(level, true, 14)
+      const size = box.getSize(new T.Vector3())
+      const mid = box.getCenter(new T.Vector3())
+      const reach = Math.max(size.y * 0.56, Math.hypot(size.x, size.z) * 0.42)
+      cam.fov = 26
+      const far = (reach / Math.tan((13 * Math.PI) / 180)) * (mood.zoom ?? 1)
+      const [a, e] = [(turn * Math.PI) / 180, (lift * Math.PI) / 180]
+      const y = mid.y - box.min.y + (mood.up ?? 0)
+      cam.position.set(
+        mid.x + Math.sin(a) * Math.cos(e) * far,
+        y + Math.sin(e) * far,
+        mid.z - Math.cos(a) * Math.cos(e) * far,
+      )
+      cam.lookAt(mid.x, y, mid.z)
+      cam.aspect = w / h
+      cam.updateProjectionMatrix()
+      renderer.setSize(w, h, false)
+      renderer.render(scene, cam)
+      return canvas.toDataURL('image/png')
+    },
+    tris(name: string) {
+      const d = props.get(name)!
+      return [
+        ...d.meshes.map((m) => m.geometry.drawRange.count / 3),
+        ...d.fur.map((m) => (m ? m.geometry.index!.count / 3 : 0)),
+        d.meshes[0].skeleton.bones.length,
+      ]
+    },
     shoot(
       look: number,
       view: string,
@@ -78,18 +183,36 @@ Object.assign(window, {
       w: number,
       h: number,
       at = 100,
+      studio = false,
     ) {
-      const k = load(look, false)
       for (const other of karts.values()) other.rig.show(-1)
+      for (const other of stands.values()) other.kart.visible = false
       const [speed, turn, boost, mood] = ACTS[act]
-      k.kart.animate(at, speed, turn, boost, mood)
-      k.kart.animate(at + 6, speed, turn * 0.7, boost, mood)
-      k.glider.visible = act === 'fly'
-      k.rig.pose()
-      k.rig.show(level)
+      let wide = 1
+      if (studio) {
+        let k = stands.get(look)
+        if (!k) {
+          k = withDetail(level as PartDetail, () =>
+            buildKart(look % 1000, false, look >= 1000),
+          )
+          scene.add(k.kart)
+          stands.set(look, k)
+        }
+        k.kart.visible = true
+        k.animate(at, speed, turn, boost, mood)
+        k.animate(at + 6, speed, turn * 0.7, boost, mood)
+      } else {
+        const k = load(look)
+        k.kart.animate(at, speed, turn, boost, mood)
+        k.kart.animate(at + 6, speed, turn * 0.7, boost, mood)
+        k.glider.visible = act === 'fly'
+        k.rig.pose()
+        k.rig.show(level, true, level ? 7 : 14)
+        wide = KART_SCALE[buildOf(look % 1000)]
+      }
       const [x, y, z, look0, fov] = VIEWS[view]
       cam.position.set(x, y, z)
-      cam.lookAt(0, look0, 0)
+      cam.lookAt(0, look0 * wide, 0)
       cam.fov = fov
       cam.aspect = w / h
       cam.updateProjectionMatrix()
@@ -99,22 +222,25 @@ Object.assign(window, {
     },
     /** Triangles and joints of each model, as a race draws them. */
     counts(look: number) {
-      const k = load(look, false)
+      const t0 = performance.now()
+      const k = load(look)
+      const ms = performance.now() - t0
       k.kart.animate(0, 12, 0, false)
       k.glider.visible = false
       k.rig.pose()
       return {
         tris: k.rig.meshes.map((m) => m.geometry.drawRange.count / 3),
         all: k.rig.meshes.map((m) => m.geometry.index!.count / 3),
+        fur: k.rig.fur.map((m) => (m ? m.geometry.index!.count / 3 : 0)),
         joints: k.rig.meshes[0].skeleton.bones.length,
-        scale: KART_SCALE[buildOf(look % 1000)],
+        ms: Math.round(ms),
       }
     },
     /** Triangles of each joint of the full model, to see where they go. */
-    joints(look: number, level: 0 | 1 | 2) {
+    joints(look: number, level: PartDetail) {
       const out: [string, number][] = []
       withDetail(level, () =>
-        buildKart(look % 1000, true, look >= 1000),
+        modelKart(look % 1000, look >= 1000),
       ).kart.traverse((o) => {
         if (!(o instanceof T.Mesh) || !o.geometry.index) return
         const path: string[] = []

@@ -3,8 +3,6 @@
 //   node tools/gp-sight.mjs falls    After changing that course's scenery. Takes
 //                                    a few minutes. Writes sights/falls.ts.
 //                                    Name several, or `courses` for all six.
-//   node tools/gp-sight.mjs karts    After changing a kart's shape. Writes
-//                                    kart-shown.ts.
 // The files are in packages/view/gp.
 import { build } from 'esbuild'
 import { existsSync, readdirSync } from 'node:fs'
@@ -23,12 +21,11 @@ const COURSES = [
 const wanted = process.argv
   .slice(2)
   .flatMap((what) => (what === 'courses' ? COURSES : what))
-if (!wanted.length) throw Error('Name a course, `courses` or `karts`.')
+if (!wanted.length) throw Error('Name a course, or `courses`.')
 const TABLES = 'packages/view/gp/sights'
 /** Pages that work side by side. */
 const PAGES = 3
 const STRETCH = 10
-const LEVELS = 3
 
 const bundle = await build({
   entryPoints: ['tools/gp-sight.ts'],
@@ -131,38 +128,12 @@ export const SIGHTS: Record<string, () => Promise<CourseSight>> = {
   )
 }
 
-async function karts(pages) {
-  const looks = await pages[0].evaluate(() => window.gpSight.looks)
-  const jobs = []
-  // One driver's outfits stay together: a page remembers what they share.
-  for (const look of looks)
-    for (let level = 0; level < LEVELS; level++) jobs.push([look, level])
-  const all = {}
-  await share(pages, 'karts', jobs, async (page, job) => {
-    Object.assign(
-      all,
-      await page.evaluate(([l, d]) => window.gpSight.kart(l, d), job),
-    )
-  })
-  const sorted = Object.fromEntries(Object.entries(all).sort())
-  await save(
-    'packages/view/gp/kart-shown.ts',
-    'ShownJoints',
-    './shown',
-    `/** By the mark of each joint's shape. */
-    export const KART_SHOWN: ShownJoints = ${JSON.stringify(sorted)}`,
-  )
-}
-
 try {
   for (const key of wanted) {
     const pages = await Promise.all(
-      Array.from({ length: PAGES }, () =>
-        open(key === 'karts' ? 'falls' : key),
-      ),
+      Array.from({ length: PAGES }, () => open(key)),
     )
-    if (key === 'karts') await karts(pages)
-    else await course(key, pages)
+    await course(key, pages)
     for (const page of pages) await page.close()
   }
 } finally {
