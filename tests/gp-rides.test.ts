@@ -334,6 +334,185 @@ function pack(course: GpCourse, ticks: number, each?: (race: Race) => void) {
   return race
 }
 
+describe('two karts on the cables', () => {
+  const four = cables(() => ({
+    lines: [-4.5, -1.5, 1.5, 4.5].map((lat) => straight(lat)),
+  }))
+
+  /** Karts side by side or one behind the other, and what happens to them. */
+  function meet(
+    karts: { s: number; lat: number; speed?: number }[],
+    drive: (seat: number, t: number, k: GpKart) => Partial<Input>,
+    ticks = 200,
+    on = four,
+  ) {
+    const race = createRace(
+      karts.map((_, i) => i),
+      5,
+    )
+    const track = compileTrack(on)
+    initGp(race, track, {
+      klass: 'gp',
+      laps: 3,
+      hazards: true,
+      tune: defaultTune(),
+      liveTune: false,
+      assists: [false, false, false, false],
+      autoGas: [false, false, false, false],
+    })
+    const gp = race.gp!
+    const inputs = new Map<number, Input>()
+    while (gp.flow === 'countdown') stepGp(race, inputs)
+    karts.forEach(({ s, lat, speed = 22 }, i) => {
+      const f = place(track, s, lat)
+      const k = gp.karts.find((o) => o.seat === i)!
+      Object.assign(k, { x: f.x, y: f.y, z: f.z, wrapS: s })
+      k.yaw = Math.atan2(f.fx, -f.fz)
+      k.vx = f.fx * speed
+      k.vz = f.fz * speed
+      k.projI = Math.round(s / 2)
+      k.lap = k.armed = 1
+    })
+    const seats = karts.map((_, i) => gp.karts.find((o) => o.seat === i)!)
+    const all: GpEvent[] = []
+    let least = Infinity
+    for (let t = 0; t < ticks; t++) {
+      seats.forEach((k, i) => {
+        k.lostTicks = 0
+        const own = { steer: 0, gas: true, brake: false, ...drive(i, t, k) }
+        inputs.set(i, own as Input)
+      })
+      const from = race.tick
+      stepGp(race, inputs)
+      // The race uses its events again and again.
+      for (const e of gp.events) if (e.tick >= from) all.push({ ...e })
+      for (const k of seats)
+        if (t > 20 && k.mode === 'rail')
+          least = Math.min(least, Math.hypot(k.vx, k.vz))
+    }
+    return { seats, all, least, gp }
+  }
+  const of = (all: GpEvent[], kind: string, seat: number) =>
+    all.filter((e) => e.kind === kind && e.seat === seat)
+
+  it('throws whoever is on a cable to the next one', () => {
+    const { seats, all, least } = meet(
+      [
+        { s: 1532, lat: -4.5 },
+        { s: 1532, lat: -1.5 },
+      ],
+      (seat, t) => ({ steer: seat === 0 && t > 40 && t < 50 ? 1 : 0 }),
+      110,
+    )
+    expect(seats.map((k) => k.rideN)).toEqual([1, 2])
+    expect(seats.map((k) => k.mode)).toEqual(['rail', 'rail'])
+    expect(of(all, 'swap', 1)).toHaveLength(1)
+    expect(of(all, 'bump', 0)).toHaveLength(1)
+    expect(least).toBeGreaterThan(18)
+  })
+
+  it('costs a little speed on the last cable, and nobody falls', () => {
+    const { seats, all, least } = meet(
+      [
+        { s: 1532, lat: 1.5 },
+        { s: 1532, lat: 4.5 },
+      ],
+      (seat, t) => ({ steer: seat === 0 && t > 40 && t < 50 ? 1 : 0 }),
+      110,
+    )
+    expect(of(all, 'bump', 0)).toHaveLength(1)
+    expect(seats.map((k) => k.mode)).toEqual(['rail', 'rail'])
+    expect(least).toBeGreaterThan(15)
+    // They do not stay inside each other.
+    const [a, b] = seats
+    const far = Math.hypot(a.x - b.x, a.z - b.z)
+    expect(far).toBeGreaterThan(1.9)
+  })
+
+  it('leaves whoever was knocked over in peace for a while', () => {
+    const { all } = meet(
+      [
+        { s: 1532, lat: -4.5 },
+        { s: 1532, lat: -1.5 },
+      ],
+      // The first keeps after the other.
+      (seat, t) => ({ steer: seat === 0 && t > 40 ? 1 : 0 }),
+      200,
+    )
+    const at = of(all, 'bump', 0).map((e) => e.tick)
+    expect(at.length).toBeGreaterThan(1)
+    for (let i = 1; i < at.length; i++)
+      expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(40)
+  })
+
+  it('does not hold up a fast kart behind a slow one', () => {
+    const alone = meet([{ s: 1532, lat: -1.5 }], () => ({}), 260)
+    const pair = meet(
+      [
+        { s: 1532, lat: -1.5 },
+        { s: 1537, lat: -1.5 },
+      ],
+      // The one in front dawdles with the brake on.
+      (seat) => ({ brake: seat === 1 }),
+      260,
+    )
+    const [fast, slow] = pair.seats
+    expect(pair.all.some((e) => e.kind === 'bump')).toBe(true)
+    expect(fast.wrapS).toBeGreaterThan(slow.wrapS + 10)
+    expect(fast.wrapS).toBeGreaterThan(alone.seats[0].wrapS - 3)
+  })
+
+  it('has a slipstream along a cable', () => {
+    const { all } = meet(
+      [
+        { s: 1532, lat: -1.5 },
+        { s: 1539, lat: -1.5 },
+      ],
+      () => ({}),
+      240,
+    )
+    expect(of(all, 'slipFire', 0).length).toBeGreaterThan(0)
+  })
+
+  it.each(['easy', 'normal', 'hard'] as const)(
+    'has computer drivers come down on different ones, %s',
+    (skill) => {
+      const lines = new Set<number>()
+      let crowd = 0
+      let n = 0
+      for (let seed = 1; seed <= 6; seed++) {
+        const race = createRace([0, 1, 2, 3], seed)
+        race.cpu = [0, 1, 2, 3]
+        initGp(race, compileTrack(LABS.lab1), {
+          klass: 'rally',
+          laps: 1,
+          hazards: true,
+          tune: defaultTune(),
+          liveTune: false,
+          assists: [false, false, false, false],
+          autoGas: [false, false, false, false],
+        })
+        const inputs = new Map<number, Input>()
+        const first = new Map<number, number>()
+        for (let t = 0; t < 60 * 110 && first.size < 4; t++) {
+          for (let i = 0; i < 4; i++) inputs.set(i, gpBot(race, i, skill))
+          stepGp(race, inputs)
+          for (const k of race.gp!.karts)
+            if (k.mode === 'rail' && !first.has(k.seat))
+              first.set(k.seat, k.rideN!)
+        }
+        expect(first.size).toBe(4)
+        for (const l of first.values()) lines.add(l)
+        crowd += new Set(first.values()).size
+        n++
+      }
+      expect(lines.size).toBe(4)
+      // Of four drivers at least three have a cable of their own, on average.
+      expect(crowd / n).toBeGreaterThanOrEqual(3)
+    },
+  )
+})
+
 describe('mag roads', () => {
   const lab1 = LABS.lab1
   const loop = lab1.rides!.find((r) => (r as GpMag).look === 'loop')!
