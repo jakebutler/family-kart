@@ -127,7 +127,7 @@ export class Rig {
     this.fill = fill
     // Whatever pens drew has a material for each corner, like the scenery.
     const rich =
-      fine &&
+      look.fine &&
       nodes[0].some((o) =>
         o.children.some(
           (m) => isPart(m) && (m as Part).geometry.hasAttribute('fx'),
