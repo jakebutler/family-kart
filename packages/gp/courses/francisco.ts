@@ -472,13 +472,16 @@ const HALOS: GpBoostRing[] = [
 function boxes(): GpBoxRow[] {
   return [
     { id: 0, s: 50, lanes: [-6, -2, 2, 6] },
-    { id: 1, s: 206, lanes: [-6, -2, 2, 6] },
-    { id: 2, s: 410, lanes: [-5, -1.7, 1.7, 5] },
-    { id: 3, s: 566, lanes: [-4.5, -1.5, 1.5, 4.5] },
-    { id: 4, s: 714, lanes: [-4.5, -1.5, 1.5, 4.5] },
-    { id: 5, s: ON + 128, lanes: [CABLES[1], CABLES[2]] },
-    { id: 6, s: 1150, lanes: [-6, -2, 2, 6] },
-    { id: 7, s: 1292, lanes: [-6, -2, 2, 6] },
+    { id: 1, s: 152, lanes: [-1.5, 2, 5.5] },
+    { id: 2, s: 226, lanes: [-6, -2, 2, 6] },
+    { id: 3, s: 410, lanes: [-5, -1.7, 1.7, 5] },
+    { id: 4, s: 566, lanes: [-4.5, -1.5, 1.5, 4.5] },
+    { id: 5, s: 714, lanes: [-4.5, -1.5, 1.5, 4.5] },
+    // For whoever is behind when everybody flies.
+    { id: 6, s: 784, lanes: [-5.4, -1.8, 1.8, 5.4] },
+    { id: 7, s: ON + 128, lanes: [CABLES[1], CABLES[2]] },
+    { id: 8, s: 1150, lanes: [-6, -2, 2, 6] },
+    { id: 9, s: 1292, lanes: [-6, -2, 2, 6] },
   ]
 }
 
@@ -716,7 +719,7 @@ const HAZARDS: GpHazardPlan[] = [
     ouch: 'Well stirred!',
   },
   // One at a time, and a second one when everybody knows the first.
-  ...[{ delay: 0 }, { delay: 7, lap0: 3 }].map((more) => ({
+  ...[{ delay: 0 }, { delay: 7, lap0: 2 }].map((more) => ({
     kind: 'roll' as const,
     look: 'daruma',
     s: 779,
@@ -858,8 +861,32 @@ const HAZARDS: GpHazardPlan[] = [
 ]
 
 /** Sliding doors of paper, four leaves each. Nobody waits for them to open. */
-const DOORS = [548, 572, 594].flatMap((s) =>
+const DOORS = [486, 548, 572, 594, 661, 723].flatMap((s) =>
   crateRow(s, 0, 4, { r: 1.66, tall: 5.4, look: `door${s}` }),
+)
+
+/**
+ * Whoever leads has to break through these. The hole is still there for those
+ * who follow, so that a wall brings the field together again.
+ */
+const WALLS = [
+  // Barrels of rice wine, stacked where the plaza ends, as at every shrine.
+  [76, 0, 11, 'barrel'],
+  [78.4, 0, 12, 'barrel'],
+  // Parcels that nobody was at home for.
+  [183, 0, 9, 'parcel'],
+  [185.4, 0, 10, 'parcel'],
+  [306, 0, 10, 'parcel'],
+  [308.4, 0, 11, 'parcel'],
+  // Barrels again, before the market.
+  [1262, 0, 10, 'barrel'],
+  [1264.4, 0, 11, 'barrel'],
+].flatMap(([s, lat, n, look]) =>
+  crateRow(s as number, lat as number, n as number, {
+    look: look as string,
+    r: 0.86,
+    tall: 1.8,
+  }),
 )
 
 export const franciscoCourse = buildPlan({
@@ -877,7 +904,7 @@ export const franciscoCourse = buildPlan({
   noRespawn: (s) => s > LIP - 6 && s < DOWN,
   fittings: {
     rides: [WIRES, GRIND],
-    crates: crates(DOORS),
+    crates: crates([...DOORS, ...WALLS]),
     ramps: [
       { s: CREST1 - 8, length: 8, vy: 10.5, lat0: -4.4, lat1: 20 },
       // On the bed of the truck: this throws karts up to the cable. The audit
