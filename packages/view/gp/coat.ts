@@ -491,13 +491,19 @@ void main() {
 #endif
   } else if (vKind == ${MAT.decal}) {
     vec4 pic = texture2D(uStickers, vMap);
-    if (pic.a < 0.5) discard;
-    base = pic.rgb * vTone.rgb; lacquer = gloss; rough = 0.45;
+    if (wear > 0.5) {
+      // Printed on rubber: small letters blend into it from afar.
+      base = mix(vec3(0.014, 0.015, 0.021), pic.rgb, pic.a * 0.9); rough = 0.6;
+    } else {
+      if (pic.a < 0.5) discard;
+      base = pic.rgb * vTone.rgb; lacquer = gloss; rough = 0.45;
+    }
   } else if (vKind == ${MAT.glow}) {
     own = 1.0;
     // Brake lamps and head lamps wait for their switch.
     float on = wear > 0.75 ? uBeams : wear > 0.25 ? uBrakes : 1.0;
     base *= mix(wear > 0.75 ? 0.62 : 0.3, 1.0, on);
+    lacquer = 0.9;
   } else if (vKind == ${MAT.scale}) {
     rough = mix(0.6, 0.3, gloss); wrap = 0.24; f0 = vec3(0.05);
     through = base * 0.12;
@@ -606,7 +612,8 @@ void main() {
 #endif
   vec3 outgoingLight = matt * lamp + ambient + shine + film + emissive * (0.35 + 0.65 * base);
   outgoingLight = mix(outgoingLight, base, own);
-  if (vKind == ${MAT.glow}) outgoingLight = base;
+  // Glass that burns: hottest where it faces the lens, and still shiny.
+  if (vKind == ${MAT.glow}) outgoingLight = base * mix(0.62, 1.18, pow(facing, 1.4)) + film;
 #if defined(FINE) && !defined(STUDIO)
   float total = dot(outgoingLight, vec3(0.333)) + 1e-4;
   diffuseColor.a = clamp(dot(ambient, vec3(0.333)) / total, 0.0, 1.0);

@@ -155,7 +155,13 @@ export function sticker(
   c: Clay,
   name: StickerName,
   at: (u: number, v: number) => Triple,
-  opts: { grid?: [number, number]; gloss?: number; tone?: string } = {},
+  opts: {
+    grid?: [number, number]
+    gloss?: number
+    tone?: string
+    /** Printed on black rubber, and not cut out. */
+    ink?: boolean
+  } = {},
 ) {
   const level = partDetail()
   if (level > 3) return
@@ -184,7 +190,7 @@ export function sticker(
       nor.push(n.x, n.y, n.z)
       uv.push(x0 + ((u + 1) / 2) * (x1 - x0), y0 + ((v + 1) / 2) * (y1 - y0))
     }
-  c.as(MAT.decal, gloss).sheet(tone, cols, pos, nor, uv)
+  c.as(MAT.decal, gloss, 0, opts.ink ? 1 : 0).sheet(tone, cols, pos, nor, uv)
 }
 
 /** A sticker on a hull, `w` wide along it and `t` radians tall. */
@@ -309,7 +315,7 @@ export function tyre(
           const q = rim + (base - rim) * (0.52 + v * 0.26)
           return [h * 0.99 + 0.003, Math.cos(a) * q, Math.sin(a) * q]
         },
-        { grid: [18, 1], gloss: 0.3 },
+        { grid: [18, 1], gloss: 0.3, ink: true },
       )
   if (!deep) return
   blocks(p, base, w, deep, tread)
