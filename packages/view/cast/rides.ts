@@ -1,28 +1,13 @@
 import * as T from 'three'
 import { partDetail } from '../geometry'
 import { type Clay, limb, type Rib } from './clay'
-import type { Move } from './figure'
 import { MAT } from './mats'
+import { comet } from './karts/comet'
+import { jet } from './karts/jet'
+import type { Ride } from './karts/kind'
 import { blossom, leaf } from './wear'
 
-/** A kart's bodywork and wheels. Its nose points to -z. */
-export type Ride = {
-  wheels: { x: number; front: number; rear: number; width: number }
-  /** One wheel about its hub. The outside of it is at +x. */
-  tire: (c: Clay, r: number, width: number) => void
-  body: (c: Clay) => void
-  /** What moves by itself: propellers, bells and flags. */
-  parts?: (tub: T.Object3D, moves: Move[]) => void
-  /** Where flames come out in a boost, and their colour. */
-  jets: [x: number, y: number, z: number, hue: string]
-  /** How far the driver sits to the side, and how far that tips the kart. */
-  sag?: [aside: number, tip: number]
-  /** Where a string of lights runs: its height, half width, front and back. */
-  rail: [y: number, w: number, front: number, back: number]
-  /** Where a wreath hangs, and its size. */
-  wreath: [x: number, y: number, z: number, r: number]
-  wheel?: string
-}
+export type { Ride }
 
 const RUBBER = '#20253a'
 const TREAD = '#343b57'
@@ -135,149 +120,6 @@ function stripe(
 const tailLamp = (c: Clay, x: number, y: number, z: number, r = 0.06) => {
   c.disc('#7a1420', x, y, z, r * 1.3, 0.05, 'z', 0.01)
   c.ball(glow('#ff3426', 1.5), x, y, z + 0.02, r, r, 0.035)
-}
-
-// Blaze: a comet with a long nose, side pods and a low wing.
-const comet: Ride = {
-  rail: [0.7, 0.49, -0.6, 0.82],
-  wreath: [0, 0.66, 1.1, 0.13],
-  wheels: { x: 0.72, front: 0.3, rear: 0.37, width: 0.38 },
-  tire(c, r, w) {
-    tyre(c, r, w, r * 0.62)
-    spokes(c, r * 0.66, w / 2 - 0.02, '#5b1a22', '#ffc23a', 5, '#fff5e6')
-  },
-  jets: [0.2, 0.46, 1.1, '#ff7427'],
-  body(c) {
-    const red = '#ff4a36'
-    const shell: [number, number, number, number][] = [
-      [0.33, -1.28, 0.05, 0.04],
-      [0.36, -1.16, 0.15, 0.09],
-      [0.43, -0.85, 0.22, 0.14],
-      [0.52, -0.45, 0.36, 0.2],
-      [0.55, 0, 0.47, 0.25],
-      [0.55, 0.5, 0.46, 0.25],
-      [0.52, 0.86, 0.34, 0.2],
-      [0.48, 1.04, 0.24, 0.14],
-    ]
-    hull(c, red, shell, 2.7, 18, 13)
-    stripe(c, '#fff5e6', 0.1, shell, 13)
-    c.soft('#1c2140', 0, 0.28, 0.0, 1.1, 0.12, 1.7, 0.04)
-    // The seat.
-    c.hoop('#1c2140', 0, 0.79, 0.1, 0.4, 0.045, undefined, Math.PI * 2, 1)
-    c.soft('#fff5e6', 0, 0.3, -1.16, 1.5, 0.06, 0.3, 0.03)
-    c.both((p) => {
-      p.soft(red, 0.74, 0.36, -1.16, 0.06, 0.2, 0.36, 0.03)
-      p.skin(
-        [red, '#ff6b45', '#c42a2a'],
-        [
-          [0.55, 0.47, -0.36, 0.1, 0.1],
-          [0.57, 0.48, -0.1, 0.17, 0.17],
-          [0.56, 0.48, 0.28, 0.17, 0.17],
-          [0.5, 0.45, 0.6, 0.06, 0.08],
-        ],
-        { square: 2.8, steps: 5, sides: 12 },
-      )
-      p.soft('#1c2140', 0.56, 0.5, -0.36, 0.2, 0.18, 0.06, 0.03)
-      // The wing stands on two posts.
-      p.soft('#1c2140', 0.36, 0.7, 0.92, 0.05, 0.28, 0.16, 0.02, { x: 0.3 })
-      p.soft('#ffc23a', 0.88, 0.86, 0.98, 0.06, 0.26, 0.42, 0.03)
-      p.disc('#59637d', 0.2, 0.46, 1.04, 0.12, 0.2, 'z', 0.02)
-      p.disc('#1a1d2e', 0.2, 0.46, 1.13, 0.085, 0.04, 'z')
-      tailLamp(p, 0.52, 0.6, 0.94)
-      p.ball(glow('#fff2c0', 1.3), 0.12, 0.44, -1.06, 0.045, 0.035, 0.05)
-    })
-    c.soft(red, 0, 0.87, 0.98, 1.74, 0.07, 0.34, 0.03, { x: -0.14 })
-    c.soft('#fff5e6', 0, 0.905, 1.13, 1.74, 0.05, 0.05, 0.02)
-  },
-}
-
-// Skye: two jet engines and a dart of a nose.
-const jet: Ride = {
-  rail: [0.64, 0.46, -0.9, 0.5],
-  wreath: [0, 0.76, 0.98, 0.13],
-  wheels: { x: 0.69, front: 0.28, rear: 0.31, width: 0.33 },
-  tire(c, r, w) {
-    tyre(c, r, w, r * 0.6)
-    spokes(c, r * 0.64, w / 2 - 0.02, '#1b4b9a', '#ffffff', 3, '#3ee6ff', 0.3)
-  },
-  jets: [0.53, 0.6, 1.06, '#00dcff'],
-  body(c) {
-    const blue = '#2f86ff'
-    hull(
-      c,
-      (_u, _a, _x, y, z) =>
-        z < -1.02 ? '#ffffff' : y < 0.42 ? '#1b4b9a' : blue,
-      [
-        [0.42, -1.32, 0, 0],
-        [0.44, -1.16, 0.12, 0.07],
-        [0.48, -0.8, 0.25, 0.13],
-        [0.53, -0.35, 0.4, 0.19],
-        [0.55, 0.1, 0.45, 0.22],
-        [0.54, 0.6, 0.36, 0.2],
-        [0.52, 0.98, 0.16, 0.1],
-      ],
-      2.3,
-      16,
-      12,
-    )
-    c.soft('#1c2140', 0, 0.28, 0, 1.0, 0.1, 1.6, 0.04)
-    c.hoop('#ffffff', 0, 0.77, 0.1, 0.37, 0.04)
-    // A little windscreen.
-    c.at(0, 0.7, -0.52, { x: -0.55 }).dome(
-      '#a9ecff',
-      0,
-      0,
-      0,
-      0.3,
-      0.24,
-      0.16,
-      0,
-    )
-    c.both((p) => {
-      p.lathe(
-        ['#1a1d2e', '#ffffff', blue, blue, '#ffffff', '#59637d', '#1a1d2e'],
-        0.53,
-        0.6,
-        0.45,
-        [
-          [0.13, -0.42],
-          [0.19, -0.46],
-          [0.235, -0.36],
-          [0.255, 0],
-          [0.235, 0.34],
-          [0.21, 0.42],
-          [0.17, 0.52],
-          [0.13, 0.46],
-        ],
-        { x: Math.PI / 2 },
-        18,
-      )
-      p.disc(glow('#3ee6ff', 1.3), 0.53, 0.6, 0.92, 0.13, 0.03, 'z')
-      p.disc('#16305e', 0.53, 0.6, 0.06, 0.14, 0.03, 'z')
-      // A swept fin on each engine.
-      p.at(0.6, 0.78, 0.62, { z: -0.42 }).skin(
-        [blue, '#ffffff'],
-        [
-          [0, 0, 0, 0.28, 0.05],
-          [0, 0.2, 0.16, 0.2, 0.035],
-          [0, 0.36, 0.3, 0.12, 0.02],
-        ],
-        { across: [0, 0, 1], steps: 3, sides: 8 },
-      )
-      p.at(0.4, 0.42, -0.9, { z: -1.4 }).skin(
-        ['#ffffff', '#3ee6ff'],
-        [
-          [0, 0, 0, 0.2, 0.035],
-          [0, 0.42, 0.16, 0.1, 0.02],
-        ],
-        { across: [0, 0, 1], sides: 8, steps: 2 },
-      )
-      p.ball(glow('#dff8ff', 1.2), 0.16, 0.53, -0.96, 0.05, 0.03, 0.08, {
-        y: 0.3,
-      })
-    })
-    tailLamp(c, 0, 0.56, 1.0, 0.07)
-  },
 }
 
 // Bruno: a rally buggy with knobbly tyres and a spare on its back.

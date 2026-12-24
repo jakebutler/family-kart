@@ -4,8 +4,10 @@ import { HZ } from '../sim'
 import { ANIMALS } from './cast/animals'
 import { limb } from './cast/clay'
 import type { Beat } from './cast/figure'
+import { Swing } from './cast/swing'
 import { trimForHolidays } from './cast/festive'
 import { WARDROBE } from './cast/outfits'
+import { caliper, coil, wishbone } from './cast/parts'
 import { flames, helm, RIDES } from './cast/rides'
 import { type PartDetail, withDetail } from './geometry'
 import { Doll } from './gp/doll'
@@ -99,12 +101,40 @@ export function modelKart(look: number, holiday = false) {
       const r = z > 0 ? rear : front
       const pivot = limb(wheels, s * x, r + 0.013, z * 0.626)
       const spin = limb(pivot, 0, 0, 0, (c) =>
-        ride.tire(s > 0 ? c : c.at(0, 0, 0, {}, [-1, 1, 1]), r, width),
+        ride.tire(s > 0 ? c : c.at(0, 0, 0, {}, [-1, 1, 1]), r, width, z > 0),
       )
+      if (ride.springs)
+        limb(pivot, 0, 0, 0, (c) =>
+          caliper(s > 0 ? c : c.at(0, 0, 0, {}, [-1, 1, 1]), r),
+        )
       if (z < 0) pivots.push(pivot)
       spins.push(spin)
       radii.push(r)
     }
+
+  // Arms and springs between the wheels and the body.
+  const springs: { g: T.Object3D; s: number; z: number; tall: number }[] = []
+  if (ride.springs) {
+    const { tone, top, in: inner = 0.56 } = ride.springs
+    const from = x - width / 2 - 0.03
+    limb(wheels, 0, 0, 0, (c) =>
+      c.both((p) => {
+        wishbone(p, from, front, -0.626)
+        wishbone(p, from, rear, 0.626)
+      }),
+    )
+    for (const s of [-1, 1])
+      for (const z of [-1, 1]) {
+        const y = (z > 0 ? rear : front) - 0.02
+        const [dx, dy] = [from * (inner - 0.86), top + 0.1 - y]
+        const tall = Math.hypot(dx, dy)
+        const g = limb(wheels, s * from * 0.86, y, z * (0.626 - 0.13), (c) =>
+          coil(c, tall, 0.05, tone),
+        )
+        g.rotation.z = Math.atan2(-s * dx, dy)
+        springs.push({ g, s, z, tall })
+      }
+  }
 
   // Everything above the wheels. A heavy driver tips it.
   const [aside, tip] = ride.sag ?? [0, 0]
@@ -118,6 +148,24 @@ export function modelKart(look: number, holiday = false) {
   wear.dress?.(figure)
   tub.rotation.z = tip
   ride.parts?.(tub, figure.moves)
+  if (ride.motor) {
+    // It shakes on its mounts: slowly at rest, and finely at speed.
+    const { at, draw } = ride.motor
+    const motor = limb(tub, ...at, draw)
+    const jolt = new Swing(0.05, 0.12)
+    figure.moves.push((b) => {
+      const w = 34 + 60 * b.pace
+      const k = 0.0035 + 0.003 * b.pace + 0.006 * b.boost
+      motor.position.set(
+        at[0] + k * Math.sin(b.t * w),
+        at[1] +
+          k * Math.sin(b.t * w * 1.31 + 1) +
+          0.03 * jolt.step(b.bump ?? 0, b),
+        at[2],
+      )
+      motor.rotation.z = k * 3 * Math.sin(b.t * w * 0.71)
+    })
+  }
   if (holiday) trimForHolidays(who, ride, figure, tub)
   const jets = limb(tub, 0, ride.jets[1], ride.jets[2], (c) =>
     flames(c, ride.jets),
@@ -169,5 +217,26 @@ export function modelKart(look: number, holiday = false) {
     jets.scale.z = 0.86 + 0.12 * Math.sin(24 * beat.t)
   }
   animate(0, 0, 0, false)
-  return { kart, body, wheels, animate, pivots, spins, radii, figure }
+  /** Stretches the springs to wherever the body is now. */
+  function settle() {
+    for (const { g, s, z, tall } of springs) {
+      const up =
+        body.position.y +
+        body.rotation.z * s * x * 0.5 -
+        body.rotation.x * z * 0.6
+      g.scale.y = Math.max(0.6, Math.min(1.5, 1 + up / tall))
+    }
+  }
+  return {
+    kart,
+    body,
+    wheels,
+    animate,
+    settle,
+    pivots,
+    spins,
+    radii,
+    figure,
+    jets,
+  }
 }

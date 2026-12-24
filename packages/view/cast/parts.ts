@@ -330,18 +330,7 @@ function blocks(p: Clay, r: number, w: number, deep: number, kind: Tread) {
   ) =>
     p
       .at(0, Math.cos(a) * r, Math.sin(a) * r, { x: a })
-      .soft(
-        tone,
-        x,
-        (deep * lift) / 2 - 0.004,
-        0,
-        wide,
-        deep * lift + 0.008,
-        long,
-        0,
-        { y: yaw },
-        [0.82, 0.7],
-      )
+      .stud(tone, x, -0.006, 0, wide, deep * lift + 0.008, long, yaw, 0.84)
   const gap = (TAU * r) / n
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU
@@ -425,7 +414,7 @@ export function rim(c: Clay, o: Rim) {
           [face - 0.03, r * 0.78, 0, r * fat * 0.62 * k, 0.02],
           [face - 0.002, r * 0.93, 0, r * fat * 0.95 * k, 0.018],
         ],
-        { across: [0, 0, 1], steps: 6, sides: 8, square: 3 },
+        { across: [0, 0, 1], steps: 4, sides: 7, square: 3 },
       )
     if (o.twin) {
       one(a - 0.13, 0.5)
@@ -614,7 +603,7 @@ export function pipe(
   ])
   c.as(MAT.rubber, 0)
     .toward(last, [last[0] + d.x, last[1] + d.y, last[2] + d.z])
-    .disc('#08090f', 0, -0.01, 0, r * mouth * 0.84, 0.01, 'y')
+    .disc('#08090f', 0, 0.012, 0, r * mouth * 0.84, 0.01, 'y')
 }
 
 /** A round head lamp that looks along -z: a chrome cup, a bulb, thick glass. */
@@ -859,6 +848,134 @@ export function aerial(
   })
   return top
 }
+
+/** A bar bent through these places, with a bracket where each end is fixed. */
+export function bar(
+  c: Clay,
+  tone: Hue,
+  way: readonly Triple[],
+  r = 0.03,
+  mat: (c: Clay) => Clay = (p) => steel(p, 0.8),
+) {
+  mat(c).skin(
+    tone,
+    way.map((p): Rib => [...p, r]),
+    { steps: way.length * 4, across: [0, 0.3, 1] },
+  )
+  for (const p of [way[0], way[way.length - 1]])
+    rubber(c).ball('#20253a', ...p, r * 1.5)
+}
+
+/** The floor: a tray with rails along its sides and fins below its tail. */
+export function tray(
+  c: Clay,
+  w: number,
+  front: number,
+  back: number,
+  y = 0.27,
+) {
+  const long = back - front
+  const z = (front + back) / 2
+  c.as(MAT.plain, 0.35).soft('#1a1d29', 0, y, z, w, 0.06, long, 0.02)
+  c.both((p) => {
+    steel(p, 0.6).rod(
+      '#7f889a',
+      [w / 2 - 0.02, y + 0.03, front + 0.05],
+      [w / 2 - 0.02, y + 0.03, back - 0.05],
+      0.026,
+    )
+    if (partDetail() < 3)
+      for (const x of [0.1, 0.24])
+        p.as(MAT.plain, 0.35).soft(
+          '#262b3b',
+          x,
+          y - 0.03,
+          back - 0.06,
+          0.014,
+          0.09,
+          0.24,
+          0.005,
+        )
+  })
+}
+
+/** The padded lip round the seat, with stitches over it. */
+export function lip(
+  c: Clay,
+  tone: Hue,
+  trim: Hue,
+  [y, z, w, d]: [number, number, number, number],
+  thick = 0.045,
+) {
+  const p = c.at(0, y, z, {}, [w, 1, d])
+  hide(p).hoop(tone, 0, 0, 0, 1, thick)
+  c.as(MAT.cloth, 0.05).disc('#12141f', 0, y - 0.01, z, Math.min(w, d), 0.01)
+  if (partDetail() > 1) return
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * TAU
+    c.as(MAT.stitch, 0.3).rod(
+      trim,
+      [Math.sin(a) * w * 1.012, y + thick, z + Math.cos(a) * d * 1.012],
+      [
+        Math.sin(a + 0.05) * w * 1.08,
+        y + thick * 0.55,
+        z + Math.cos(a + 0.05) * d * 1.08,
+      ],
+      0.005,
+      0.005,
+      4,
+    )
+  }
+}
+
+/** A licence plate with two bolts, seen from behind. */
+export function licence(
+  c: Clay,
+  who: number,
+  x: number,
+  y: number,
+  z: number,
+  w = 0.4,
+  tip = 0,
+) {
+  const p = c.at(x, y, z, { x: tip })
+  chrome(p).soft('#dfe5ee', 0, 0, 0, w + 0.03, w / 4 + 0.03, 0.02, 0.008)
+  label(p, `plate${who}`, 0, 0, 0.0125, w, w / 4)
+  for (const s of [-1, 1])
+    bolt(p, [s * w * 0.46, w * 0.085, 0.012], [0, 0, 1], 0.007)
+}
+
+/** Dials on a small hood, tipped toward whoever sits behind them. */
+export function dash(c: Clay, y: number, z: number, tone: Hue, x = 0) {
+  if (partDetail() > 2) return
+  const p = c.at(x, y, z, { x: -0.7 })
+  hide(p).soft(tone, 0, 0, -0.02, 0.44, 0.17, 0.07, 0.03)
+  for (const [at, r] of [
+    [0, 0.075],
+    [-0.145, 0.052],
+    [0.145, 0.052],
+  ]) {
+    chrome(p).hoop('#e8edf5', at, 0, 0.018, r, 0.009, { x: Math.PI / 2 })
+    label(p, 'dial', at, 0, 0.0185, r * 2, r * 2)
+  }
+}
+
+/** A mirror on a stalk. */
+export function mirror(c: Clay, from: Triple, to: Triple, tone: Hue) {
+  if (partDetail() > 2) return
+  steel(c, 0.8).rod('#c9d0dc', from, to, 0.012)
+  const p = c.at(...to, { y: -0.25 })
+  paint(p, 0.4).ball(tone, 0.02, 0.01, -0.012, 0.075, 0.05, 0.045)
+  chrome(p).ball('#f4f8ff', 0.02, 0.01, 0.022, 0.062, 0.039, 0.016)
+}
+
+/** Stripes along the top of a hull, `half` wide on each side of its middle. */
+export const striped =
+  (base: Hue, tone: Hue, half: number, under?: Hue, below = 0): SkinPaint =>
+  (_u, a, x, y) =>
+    under && y < below + 0.03
+      ? split(under, base, (y - below) * 30)
+      : split(base, tone, Math.sin(a) > 0.1 ? (half - Math.abs(x)) * 26 : -1)
 
 /** Two tones with a sharp line where this is nought. */
 export const twoTone =

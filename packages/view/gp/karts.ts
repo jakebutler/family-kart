@@ -351,6 +351,7 @@ export function poseKart(
   body.rotation.x = Math.max(-0.036, Math.min(0.036, accel * 0.002))
   body.position.y = bob + hop - squat
   body.scale.set(1 + squat * 0.35, 1 - squat, 1 + squat * 0.2)
+  kart.settle()
   const steer = Math.max(-1, Math.min(1, yawRate / 2.1))
   // Wheels fold flat for flight, like a hovercraft's.
   const fold = view.glide * 0.9

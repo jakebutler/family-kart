@@ -984,6 +984,92 @@ export class Clay {
     return pen.put(at, nor, uv, idx, () => tone(c))
   }
 
+  /**
+   * A block that stands on a surface, with its top edges cut off. It has no
+   * underside. Good for what is drawn by the dozen, such as tread.
+   */
+  stud(
+    c: Hue,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    yaw = 0,
+    taper = 0.8,
+    cut = 0.006,
+  ): Clay {
+    if (this.tiny(Math.hypot(w, h, d) / 2)) return this
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)]
+    const e = partDetail() > 2 ? 0 : Math.min(cut, h * 0.4, w * 0.2, d * 0.2)
+    const [a, b] = [(w / 2) * taper, (d / 2) * taper]
+    const rings: [number, number, number][] = [
+      [w / 2, 0, d / 2],
+      [a, h - e, b],
+      [a - e, h, b - e],
+    ]
+    const at: number[] = []
+    const nor: number[] = []
+    const uv: number[] = []
+    const idx: number[] = []
+    const quad = (list: [number, number, number][]) => {
+      const [p, q, , s] = list
+      const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]
+      const v = [s[0] - p[0], s[1] - p[1], s[2] - p[2]]
+      const n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+      ]
+      const len = Math.hypot(n[0], n[1], n[2]) || 1
+      const from = at.length / 3
+      for (const [i, j, k] of list) {
+        at.push(x + i * cos + k * sin, y + j, z - i * sin + k * cos)
+        nor.push(
+          (n[0] * cos + n[2] * sin) / len,
+          n[1] / len,
+          (-n[0] * sin + n[2] * cos) / len,
+        )
+        uv.push((i * this.size) / TILE, ((k + j) * this.size) / TILE)
+      }
+      idx.push(from, from + 1, from + 2, from, from + 2, from + 3)
+    }
+    for (let i = 0; i < (e ? 2 : 1); i++) {
+      const [w0, y0, d0] = rings[i]
+      const [w1, y1, d1] = e ? rings[i + 1] : [a, h, b]
+      const low = [
+        [-w0, d0],
+        [w0, d0],
+        [w0, -d0],
+        [-w0, -d0],
+      ]
+      const top = [
+        [-w1, d1],
+        [w1, d1],
+        [w1, -d1],
+        [-w1, -d1],
+      ]
+      for (let k = 0; k < 4; k++) {
+        const m = (k + 1) % 4
+        quad([
+          [low[k][0], y0, low[k][1]],
+          [low[m][0], y0, low[m][1]],
+          [top[m][0], y1, top[m][1]],
+          [top[k][0], y1, top[k][1]],
+        ])
+      }
+    }
+    const [w2, y2, d2] = e ? rings[2] : [a, h, b]
+    quad([
+      [-w2, y2, d2],
+      [w2, y2, d2],
+      [w2, y2, -d2],
+      [-w2, y2, -d2],
+    ])
+    return this.put(at, nor, uv, idx, () => c)
+  }
+
   /** A box with its edges rounded. `top` narrows it upward: across and along. */
   soft(
     c: Paint,
