@@ -32,6 +32,8 @@ export type ChaseState = {
   /** In a ball; in flight out of a cannon; afloat with little gravity. */
   ballBlend: number
   shotBlend: number
+  /** Metres that a flight lifts the lens, to look down from it. */
+  lens: number
   spaceBlend: number
   /** Among things that are far too big. */
   toyBlend: number
@@ -65,6 +67,7 @@ export function blankChase(): ChaseState {
     waterBlend: 0,
     ballBlend: 0,
     shotBlend: 0,
+    lens: 0,
     spaceBlend: 0,
     toyBlend: 0,
     loopBlend: 0,
@@ -204,6 +207,9 @@ export function frameChase(
     ((ride?.kind === 'ball' ? 1 : 0) - state.ballBlend) * toward(0.35)
   state.shotBlend +=
     ((shotNow ? 1 : 0) - state.shotBlend) * toward(shotNow ? 0.3 : 0.45)
+  const lift =
+    shotNow && ride.lens ? ride.lens * clamp((flown - 0.34) * 5, 0, 1) : 0
+  state.lens += (lift - state.lens) * toward(0.5)
   const afloat = k.mode === 'air' && gravityAt(track, k.wrapS) < 0.75
   state.spaceBlend += ((afloat ? 1 : 0) - state.spaceBlend) * toward(0.5)
   const tiny = smallAt(track, kart.wrapS) ? 1 : 0
@@ -250,7 +256,7 @@ export function frameChase(
     space * 2.4
   let height = tune.camHeight + glide * tune.camGlideHeight
   height += loop * 1.1
-  height += ball * 2.4 + shot * 1.1 + space * 0.7 - toy * 0.55
+  height += ball * 2.4 + shot * 1.1 + state.lens + space * 0.7 - toy * 0.55
   height += (tune.camWaterHeight - height) * water
   if (mag && calm) height *= 1.3
   // Where the road falls away in front, a higher lens sees more of it.
@@ -408,6 +414,7 @@ export function frameGrid(
   state.waterBlend = 0
   state.ballBlend = 0
   state.shotBlend = 0
+  state.lens = 0
   state.spaceBlend = 0
   state.toyBlend = 0
   state.loopBlend = 0

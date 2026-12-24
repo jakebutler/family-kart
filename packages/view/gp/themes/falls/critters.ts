@@ -21,6 +21,7 @@ import { MAT } from '../../../cast/mats'
 import type { Frame } from '../../theme'
 import {
   creature,
+  crowd,
   enliven,
   frame,
   glide,
@@ -75,13 +76,11 @@ function cone(c: Clay, seed: number) {
     )
 }
 
-export const cones = (far: boolean) =>
-  creature(far, () => {
-    const root = new T.Group()
-    for (let i = 0; i < 3; i++)
-      limb(limb(root, 0, 0, 0), 0, 0.6, 0, (c) => cone(c, i))
-    return root
-  })
+export const cones = crowd(
+  [0, 1, 2].map((i) => (root) => {
+    limb(limb(root, 0, 0, 0), 0, 0.6, 0, (c) => cone(c, i))
+  }),
+)
 
 // ---- Squirrels --------------------------------------------------------------
 
@@ -377,12 +376,7 @@ function dress(f: ReturnType<typeof frame>, nth: number) {
   })
 }
 
-export const pitchers = (far: boolean) =>
-  creature(far, () => {
-    const root = new T.Group()
-    for (let i = 0; i < 3; i++) squirrel(root, i)
-    return root
-  })
+export const pitchers = crowd([0, 1, 2].map((i) => (root) => squirrel(root, i)))
 
 /** How high above the rope its hands hold a cone. */
 export const HELD = 2.55

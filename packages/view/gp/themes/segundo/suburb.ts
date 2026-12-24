@@ -4,7 +4,7 @@ import { SEGUNDO as S } from '../../../../gp/courses/segundo'
 import { pick } from '../../course'
 import { hash, ink, KIND } from '../../mesh'
 import type { Stage } from '../../stage'
-import { inland, LAWN, SAND } from './ground'
+import { BED, inland, LAWN, SAND } from './ground'
 
 const CELL = 58
 /** How far it goes on. Beyond that is haze. */
@@ -32,7 +32,28 @@ export function* suburb(stage: Stage) {
         continue
       const [mx, mz] = [ax + CELL / 2, az + CELL / 2]
       const deep = inland(mx, mz)
-      if (deep < -20) continue
+      if (deep < -20) {
+        // The bed of the bay goes on below the water, as far as one can see.
+        const at = (x: number, z: number) =>
+          land.height(
+            Math.max(x0 + 1, Math.min(x1 - 1, x)),
+            Math.max(z0 + 1, Math.min(z1 - 1, z)),
+          ) - 0.5
+        const bed = ink(pick(BED, i * 3.3 + j * 5.7))
+        stage.plot.both(S.runway - 10, (b) => {
+          b.kind = KIND.sand
+          const v = [
+            [ax, az],
+            [bx, az],
+            [ax, bz],
+            [bx, bz],
+          ].map(([x, z]) => b.vert(x, Math.min(-2, at(x, z)), z, bed))
+          b.tri(v[0], v[2], v[1])
+          b.tri(v[1], v[2], v[3])
+          b.kind = KIND.plain
+        })
+        continue
+      }
       const y = [
         high(ax, az),
         high(bx, az),
