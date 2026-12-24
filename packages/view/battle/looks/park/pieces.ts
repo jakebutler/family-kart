@@ -835,6 +835,28 @@ export function ramp(b: Bag, far: boolean, blk: Block, seed: number) {
       e,
       { thick: 0.12, folded: true },
     )
+    // Waves in the colour of the ramp, higher where it is higher.
+    if (!far) {
+      const x = s * (hx + 0.045)
+      const n = Math.round(2 * hz)
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) / n
+        const h = (y1 + (y2 - y1) * u) * 0.62 - 0.08
+        if (h < 0.12) continue
+        const w = hz / n + 0.02
+        const z = hz - u * 2 * hz
+        const line: P2[] = [[-w, 0]]
+        line.push([w, 0])
+        for (let k = 0; k <= 8; k++) {
+          const a = (k / 8) * Math.PI
+          line.push([w * Math.cos(a), h * (0.6 + 0.4 * Math.sin(a))])
+        }
+        const o: V3 = [x, 0, z]
+        const f = { o, u: [0, 0, -s] as V3, v: [0, 1, 0] as V3 }
+        const tone = i % 2 ? c : GOLD
+        card(b, tone, f, line, { thick: 0.03, folded: true })
+      }
+    }
     // A painted rail lies along the edge, flush with the boards.
     const m: V3 = [s * (hx - 0.14), y1 + 0.02, hz]
     card(

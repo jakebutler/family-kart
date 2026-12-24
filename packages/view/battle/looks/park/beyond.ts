@@ -16,7 +16,7 @@ const LEAVES = ['#235f2c', '#6fb848']
 
 /** A low wall of brick with a stone cap, and flowers on top of it. */
 export function wall(b: Bag, far: boolean, room: Room) {
-  const line = steps(round(room, 0), far ? 3 : 1)
+  const line = steps(round(room, 0), far ? 3 : 0.7)
   // Outward from the floor: over the cap and down behind.
   const profile: [number, number, string, number][] = [
     [0, -0.3, '#c4745a', KIND.brick],
@@ -51,9 +51,9 @@ export function wall(b: Bag, far: boolean, room: Room) {
     if (part % 3 === 2)
       b.stamp(bushFor(0.5), {
         x: px,
-        y: 1.08,
+        y: 1.06,
         z: pz,
-        size: 0.42,
+        size: [0.4, 0.34 + 0.12 * hash(i), 0.4],
         turn: i,
         hues: LEAVES,
       })
@@ -63,7 +63,7 @@ export function wall(b: Bag, far: boolean, room: Room) {
         y: 0.84,
         z: pz,
         turn: hash(i) * 6,
-        size: [0.6, 0.75 + 0.35 * hash(i), 0.6],
+        size: [0.72, 0.85 + 0.35 * hash(i), 0.72],
         hues: [
           '#2c6a34',
           '#5fae48',

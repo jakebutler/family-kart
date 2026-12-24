@@ -12,7 +12,7 @@ import {
 } from '../../packages/view/battle/looks/fort/boxes'
 import {
   carton,
-  pawHole,
+  gate,
   TOPS,
 } from '../../packages/view/battle/looks/fort/clutter'
 import { CORNERS } from '../../packages/view/battle/looks/fort/corners'
@@ -65,7 +65,7 @@ export const PROPS: Record<string, (b: Bag, far: boolean) => void> = {
       (b: Bag, far: boolean) => draw(b, far, i + 1, CORNERS[i % 4]),
     ]),
   ),
-  hole: (b, far) => pawHole(b, far, 1.25, 3),
+  gate: (b, far) => gate(b, far, 9.4, 2.6, 1.7, 3),
   crate: (b, far) => crate(b, far, 4, 2.4, 3, { seed: 3 }),
   open: (b, far) => crate(b, far, 4, 2.4, 3, { seed: 4, open: true }),
   gift: (b, far) => gift(b, far, 5, 2.6, 3, 3, CORNERS[1]),

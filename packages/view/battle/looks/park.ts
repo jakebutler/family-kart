@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Block } from '../../../battle'
+import { part } from '../../gp/cast'
 import { JOJO_ROPES, jojoBalloon } from '../../gp/jojo'
 import { type Bag, KIND } from '../../gp/mesh'
 import { MOTE } from '../../gp/particles'
@@ -80,7 +81,7 @@ function* build(site: Site): Generator<string, void> {
   site.floor(0, 1.5, mown, KIND.lawn, 1.2)
   yield 'lawn'
   const { r, x, z } = heart(site)
-  const wells = def.blocks.filter((b) => b.look === 'fountain')
+  const wells = wellsOf(site)
   site.both(0, (b, far) => {
     b.home()
     path(b, far, room, round(room, LOOP), WIDE, PAVING)
@@ -334,7 +335,7 @@ function parade(site: Site, phone: boolean): Mover {
       joint(root, 0, 0, 0, (b) => {
         b.kind = KIND.fabric
         for (const p of JOJO_ROPES)
-          pipe(b, '#fff3dc', [p, [0, -up / PUFF, 0]], 0.012, 5)
+          pipe(b, '#fff3dc', [p, [0, -up / PUFF, 0]], 0.016, 5)
       })
       return root
     },
@@ -350,50 +351,50 @@ function parade(site: Site, phone: boolean): Mover {
   )
 }
 
-/** Water that rises from the middle of the fountain and falls in arcs. */
+/** Thin jets from the rim of the fountain, and a mound of foam that boils. */
 function jets(site: Site, phone: boolean): Mover[] {
-  return site.def.blocks.flatMap((blk) => {
-    if (blk.look !== 'fountain') return []
-    const rings = [
-      { tall: 1.7, n: 12, out: blk.r * 0.62 },
-      { tall: 2.7, n: 6, out: blk.r * 0.3 },
-    ]
+  return wellsOf(site).flatMap((blk) => {
+    const { r, y1 } = blk
     return mover(
       phone,
-      blk.r + 3,
+      r + 3,
       (far) => {
         const root = new T.Group()
-        for (const { tall, n, out } of rings)
-          joint(root, 0, Math.max(blk.y1, 0.7) - 0.2, 0, (b) => {
-            b.kind = KIND.foam
-            const many = far ? n / 2 : n
-            for (let i = 0; i < many; i++) {
-              const a = (i / many) * Math.PI * 2
-              const arc = Array.from({ length: 11 }, (_, k): V3 => {
-                const u = k / 10
-                const d = 0.18 + out * u
-                return [
-                  Math.cos(a) * d,
-                  tall * 4 * u * (1 - u),
-                  Math.sin(a) * d,
-                ]
-              })
-              pipe(b, '#dff6fb', arc, (u) => 0.05 + 0.1 * u, 7)
-            }
-          })
+        const n = far ? 8 : 20
+        joint(root, 0, y1 - 0.12, 0, (b) => {
+          b.kind = KIND.foam
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2
+            const tall = i % 2 ? 1.5 : 2.1
+            const arc = Array.from({ length: far ? 6 : 13 }, (_, k): V3 => {
+              const u = k / (far ? 5 : 12)
+              const d = r * (0.84 - (i % 2 ? 0.44 : 0.56) * u)
+              return [Math.cos(a) * d, tall * 4 * u * (1 - u), Math.sin(a) * d]
+            })
+            pipe(b, '#e4f7fc', arc, (u) => 0.022 + 0.05 * u * u, far ? 4 : 6)
+          }
+        })
+        joint(root, 0, y1 - 0.1, 0, (b) => {
+          b.kind = KIND.foam
+          b.lump('#eefaff', 0, 0.1, 0, 1.25, 0.55, 1.25, 3, far ? 1 : 3)
+          b.lump('#f8feff', 0.1, 0.55, 0, 0.7, 0.6, 0.72, 5, far ? 1 : 3)
+        }).name = 'boil'
         return root
       },
       (o, { t }) => {
         o.position.set(blk.x, 0, blk.z)
-        o.rotation.y = t * 0.12
-        o.children.forEach((c, i) => {
-          const k = 0.09 * Math.sin(t * 2.1 + i * 2) + 0.03 * Math.sin(t * 13)
-          c.scale.set(1, 0.92 + k, 1)
-        })
+        const k = 0.09 * Math.sin(t * 2.1) + 0.03 * Math.sin(t * 13)
+        for (const c of o.children) c.scale.set(1, 0.92 + k, 1)
+        const boil = part(o, 'boil')
+        const swell = 1 + 0.12 * Math.sin(t * 5.3) + 0.07 * Math.sin(t * 9.1)
+        boil.scale.set(2 - swell, swell, 2 - swell)
+        boil.rotation.y = t * 0.9
       },
     )
   })
 }
+const wellsOf = ({ def }: Site) =>
+  def.blocks.filter((b) => b.look === 'fountain')
 
 /** A round floor that turns, for a layout with a carousel. */
 const carousel = (blk: Block) => (far: boolean) =>
@@ -429,14 +430,23 @@ function drum(b: Bag, blk: Block, far: boolean) {
   ball(b, RED, 0, y1 + 0.04, 0, 0.5, 0.1)
 }
 
-const SPLASH = {
+const DROP = {
+  kind: MOTE.drop,
+  color: '#dff4fb',
+  size: 0.13,
+  life: 1.25,
+  fall: 11,
+  alpha: 0.9,
+}
+const SPRAY = {
   kind: MOTE.puff,
   color: '#eefbff',
-  size: 0.22,
-  life: 0.5,
-  grow: 0.5,
-  fall: 3,
-  alpha: 0.5,
+  size: 0.4,
+  life: 0.7,
+  grow: 1.2,
+  fall: 1.5,
+  drag: 1,
+  alpha: 0.35,
 }
 
 export const PARK_LOOK: ArenaLook = {
@@ -466,15 +476,27 @@ export const PARK_LOOK: ArenaLook = {
     ])
   },
   fx: ({ site, motes, chance }) => {
-    const wells = site.def.blocks.filter((b) => b.look === 'fountain')
+    const any = (w: number) => (Math.random() - 0.5) * w
     return {
       ambient(_, { dt }) {
-        for (const w of wells) {
-          if (!chance(60, dt)) continue
-          const a = Math.random() * Math.PI * 2
-          const d = w.r * (0.5 + 0.3 * Math.random())
-          const [x, z] = [w.x + Math.cos(a) * d, w.z + Math.sin(a) * d]
-          motes.add(SPLASH, x, w.y1 + 0.1, z, 0, 1.2, 0)
+        // The middle throws up water, and with it everybody who drives in.
+        for (const { x, z, y1 } of wellsOf(site)) {
+          for (let i = 0; i < 4; i++)
+            if (chance(34, dt)) {
+              const up = 5 + 3.4 * Math.random()
+              const [px, pz] = [x + any(0.8), z + any(0.8)]
+              motes.add(DROP, px, y1 + 0.7, pz, any(2.6), up, any(2.6))
+            }
+          if (chance(9, dt))
+            motes.add(
+              SPRAY,
+              x + any(2),
+              y1 + 0.5,
+              z + any(2),
+              any(1),
+              2,
+              any(1),
+            )
         }
       },
     }

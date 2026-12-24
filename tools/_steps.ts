@@ -5,7 +5,7 @@ import { Site } from '../packages/view/battle/site'
 import { groundOf } from '../packages/view/battle/ground'
 import { Plot, fineOf } from '../packages/view/gp/scenery'
 import { Signs } from '../packages/view/gp/signs'
-import { pen } from '../packages/view/gp/mesh'
+import { Bag, pen } from '../packages/view/gp/mesh'
 const cpu = () => process.cpuUsage().user / 1000
 const key = process.argv[2] as 'fort'
 const def = (ARENAS as any)[key]
@@ -40,3 +40,24 @@ run('build', look.build(site), plot)
 const beyond = new Plot(track, plot.lamps, fineOf(caps))
 run('around', look.around?.(site, beyond), beyond)
 console.log('lamps', plot.lamps.list.length, 'signs', (signs as any).slots.length, (signs as any).used)
+{
+  const sketch = (m: any, level: number) => { const b = new Bag(); b.fine = [1, 0.6, 0.35][level] ?? 0; b.away = level ? m.reach[level - 1] : 0; m.draw(b, level); return b.idx.length / 3 }
+  const [vx, vz] = (process.argv[3] ?? '-18,8').split(',').map(Number)
+  const zoom = Number(process.argv[4] ?? 1)
+  const sum = new Map<string, { n: number[]; t: number }>()
+  const memo = new Map<string, number>()
+  for (const p of [plot, beyond]) for (const b of p.near) for (const s of b.stamps) {
+    const { model, at, size } = s
+    const tall = Math.max(size.x, size.y, size.z)
+    const d = Math.hypot(at.x - vx, at.y - 2, at.z - vz)
+    let l = 0
+    while (l < model.reach.length - 1 && d > model.reach[l] * zoom * tall) l++
+    if (d > model.reach.at(-1)! * zoom * tall) continue
+    const k = model.key + l
+    if (!memo.has(k)) memo.set(k, sketch(model, l))
+    const o = sum.get(model.key) ?? { n: [0, 0, 0, 0, 0], t: 0 }
+    o.n[l]++; o.t += memo.get(k)!; sum.set(model.key, o)
+  }
+  const rows = [...sum].sort((a, b) => b[1].t - a[1].t)
+  console.log('stamps', Math.round(rows.reduce((n, r) => n + r[1].t, 0) / 1000) + 'k', rows.slice(0, 14).map(([k, o]) => `${k} ${o.n.join('/')} ${Math.round(o.t / 1000)}k`).join('; '))
+}

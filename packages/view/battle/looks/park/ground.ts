@@ -91,7 +91,7 @@ export function path(
       })
       if (i)
         for (let k = 0; k < n; k++)
-          b.quad(old[k], now[k], old[k + 1], now[k + 1])
+          b.quad(now[k], old[k], now[k + 1], old[k + 1])
       old = now
     })
   }
@@ -137,7 +137,7 @@ export function plaza(
         const [px, pz] = [x + Math.cos(a) * r, z + Math.sin(a) * r]
         return b.vert(px, groundAt(room, px, pz) + up, pz, c, s)
       }
-      b.quad(at(p, a1), at(p, a0), at(q, a1), at(q, a0))
+      b.quad(at(p, a0), at(p, a1), at(q, a0), at(q, a1))
     }
 }
 

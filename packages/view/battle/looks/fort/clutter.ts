@@ -215,6 +215,7 @@ const bear: Top = (b, far, k) => {
       12,
     )
     if (far) continue
+    ball(b, c, s * 0.8, 0.55, 0.65, 0.25)
     b.kind = KIND.gloss
     ball(b, '#16110e', s * 0.22, 2.08, 0.62, 0.075)
     b.kind = KIND.carpet
@@ -495,52 +496,6 @@ export function carton(
     b.kind = KIND.rubber
     ball(b, '#e2632a', 0.2, h - 0.1, 0, Math.min(w, l) * 0.26)
   } else crate(b, far, w, h, l, { seed, color: kraft(seed) })
-}
-
-/**
- * A hole that a paw has made in a wall, looking towards +z: ragged card bent
- * outward, darkness behind it and marks of claws all round.
- */
-export function pawHole(b: Bag, far: boolean, r: number, seed: number) {
-  b.kind = KIND.plain
-  const n = 17
-  const rim: P2[] = Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2
-    const k = r * (0.82 + 0.3 * hash(seed + i * 1.3))
-    return [Math.cos(a) * k, Math.max(0.03, r * 0.92 + Math.sin(a) * k)]
-  })
-  card(b, '#0c0807', upright(0, 0, 0.03), rim, { thick: 0.02, folded: true })
-  if (far) return
-  b.kind = KIND.cardboard
-  rim.forEach(([x, y], i) => {
-    const [p, q] = rim[(i + 1) % n]
-    if (y < 0.1 && q < 0.1) return
-    // Torn flaps that stand up from the rim.
-    const l = Math.hypot(p - x, q - y)
-    const u: V3 = [(p - x) / l, (q - y) / l, 0]
-    const out: V3 = [u[1], -u[0], 0]
-    const lift = 0.5 + 0.7 * hash(seed + i * 7)
-    const v: V3 = [
-      out[0] * Math.cos(lift),
-      out[1] * Math.cos(lift),
-      Math.sin(lift),
-    ]
-    const long = 0.24 + 0.4 * hash(seed + i * 5)
-    card(
-      b,
-      kraft(seed),
-      { o: [x, y, 0.05], u, v },
-      [
-        [0, 0],
-        [l, 0],
-        [l * (0.55 + 0.3 * hash(i)), long],
-        [l * 0.2, long * 0.7],
-      ],
-      { thick: 0.09 },
-    )
-  })
-  scratches(b, r * 1.5, 1.9, seed)
-  scratches(b, -r * 1.6, 1.5, seed + 4)
 }
 
 /**
