@@ -33,6 +33,11 @@ export function checkToys(track: GpTrack, say: Say) {
     )
     if (inside) say('error', s, `A ${what} is inside something solid.`)
   }
+  for (const r of track.small ?? []) {
+    const long = r.s1 - r.s0 + (r.s1 < r.s0 ? track.lapLength : 0)
+    if (long < 80)
+      say('warn', r.s0, `Karts are toys for ${long} m only: too short to see.`)
+  }
   for (const c of track.crates ?? [])
     edge(c.s, c.lateral, (c.r ?? CRATE_R) * 0.8, 'crate')
   const goals = track.goals ?? []
@@ -103,6 +108,8 @@ function checkRides(track: GpTrack, say: Say) {
       if (fall < (r.s1 - r.s0) * 0.03)
         say('warn', r.s0, 'A marble run ought to go downhill.')
     }
+    if (r.kind === 'gravity' && (r.g < 0.15 || r.g > 1))
+      say('warn', r.s0, `Gravity of ${r.g}: 0.25 to 0.5 plays best.`)
     if (r.kind !== 'cannon') continue
     const long = r.s1 - r.s0
     const v = long / r.seconds
@@ -145,6 +152,18 @@ function checkRides(track: GpTrack, say: Say) {
         say('warn', r.s0, `A ring at ${u} of a flight comes too early or late.`)
       if (Math.abs(lat) > room + 1.5)
         say('error', r.s0, 'A ring of this flight is out of reach.')
+    }
+    for (const d of r.debris ?? []) {
+      const p = here(track, flightStation(r, d.u))
+      const room = r.spread ?? Math.min(p.leftW, p.rightW) - 1.6
+      // The worst moment is when it hangs nearest to the middle.
+      const mid = Math.max(0, Math.abs(d.lat) - (d.sway ?? 0))
+      if (room + mid - d.r - 1.2 < 1)
+        say('warn', r.s0, `The ${d.look} at ${d.u} leaves no way round it.`)
+      if (d.u < 0.2 || d.u > 0.92)
+        say('warn', r.s0, `The ${d.look} at ${d.u} comes too early or late.`)
+      if (r.rings?.some(([u]) => u > d.u && u - d.u < 0.05))
+        say('warn', r.s0, `The ${d.look} at ${d.u} hangs right before a ring.`)
     }
   }
 }
