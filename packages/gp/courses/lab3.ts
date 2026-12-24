@@ -45,13 +45,7 @@ const rides: GpRide[] = [
 
 row(6, 140, 8, (i) => (i % 2 ? 2 : -2))
 row(6, 350, 7, (i) => 10 * Math.sin(i))
-row(
-  5,
-  900,
-  12,
-  () => -7.8,
-  () => 3,
-)
+row(5, 900, 12, () => -7.8)
 
 const plan: Plan = {
   key: 'lab3',

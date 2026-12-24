@@ -219,9 +219,10 @@ edge does not cut into the ground. Works in bends and on straights.
 
 **Rules on mag roads**
 
-- Heights of coins, boxes, rings and of anything else in `fittings` are metres
-  **above the road there**, along the road's own up. Everywhere else on the course
-  they are heights in the world.
+- Heights (`y`) of boxes and rings are metres **above the road there**, along the
+  road's own up. On ordinary road they are heights in the world. Coins count from
+  the road everywhere, apart from airspaces. Leave `y` out and boxes and coins
+  float where karts pass.
 - Pads, boxes, hazards, `ramps` and items work. Low hazards that a child can go
   round: one at a time, 40 m apart, never in the first or last 20 m. No glider,
   no water, no `decks`, `blocks`, forks or `updrafts` there.
@@ -262,8 +263,14 @@ average, 29 at most, stick forward leans in for more.
 - Gaps of 6 to 14 m, snags 1 to 2 m; **the next line must be free** 10 m before to
   10 m after. At least 25 m between two things to dodge on the same line. Nobody
   falls: whoever misses a gap hops over it and loses a little speed.
-- Coins: `y` in the world is the road's height there + the line's `up` + 1.
-  Rows of 5 or 6 on one line, the next row on the neighbour: that teaches hopping.
+- Coins and boxes: leave `y` out, and they float over the cable that is within
+  1.6 m of their lateral, and over a gap at the height of the hop. Rows of 5 or
+  6 on one line, the next row on the neighbour: that teaches hopping.
+- `lap0` and `lap1` on a line or a snag: only there on these laps of the leader.
+  Nothing draws those for you: they are the theme's, as their opening is a show.
+- `fly: 38`: the first 38 m are a leap through the air, from a roof onto the
+  cables. All karts fly the arc that `at` draws, spin on the way, may slide over
+  to another cable, and come down with a hard clank and a boost.
 - The road (its `y`) still runs underneath as the base of the heights. If nobody
   should see it, give the theme a span with `body: 'none', open: true, aloft: true`
   and the course `wall: 'none'` there.

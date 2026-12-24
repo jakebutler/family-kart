@@ -801,7 +801,8 @@ export function auditRace(
         }
         if (e.kind === 'crash' || e.kind === 'snatch') {
           const h = track.hazards[e.b]
-          const key = h.look ? `${h.kind}:${h.look}` : h.kind
+          // Things on cables are no hazards of the course.
+          const key = !h ? 'snag' : h.look ? `${h.kind}:${h.look}` : h.kind
           hits[key] = (hits[key] ?? 0) + 1
         }
       }

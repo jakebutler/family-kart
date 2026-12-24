@@ -33,6 +33,8 @@ const LEAST = 11
 /** What a thing in the way leaves of the speed, and a gap that is not hopped. */
 const SNAG_KEEP = 0.7
 const GAP_KEEP = 0.86
+/** Added to the speed in a `clank` that ends a leap: harder than any other. */
+const SLAM = 20
 
 export type OnLine = {
   /** Is there any cable here? */
@@ -102,6 +104,32 @@ function gapAt(line: GpLine, s: number) {
   return null
 }
 
+/** Metres that a kart flies above its line in a gap, by the share of the gap. */
+const overGap = (g: readonly [number, number], u: number) =>
+  4 * u * (1 - u) * Math.min(2.4, 0.5 + (g[1] - g[0]) * 0.13)
+
+/**
+ * Metres above the road at which karts grind past a place, or null if no cable
+ * runs there. Over a gap it is the height of the hop.
+ */
+export function cableAt(track: GpTrack, s: number, lateral: number) {
+  let high: number | null = null
+  let near = 1.6
+  for (const r of track.rides ?? []) {
+    if (r.kind !== 'rail' || s < r.s0 || s > r.s1) continue
+    for (const line of r.lines) {
+      const l = lineAt(line, s, B)
+      const g = gapAt(line, s)
+      if (!l.on && !g) continue
+      const d = Math.abs(l.lat - lateral)
+      if (d >= near) continue
+      near = d
+      high = l.up + (g ? overGap(g, (s - g[0]) / (g[1] - g[0])) : 0)
+    }
+  }
+  return high
+}
+
 /** Is there cable without a break over this stretch of a line? */
 function whole(line: GpLine, s0: number, s1: number) {
   const { at, gaps } = line
@@ -110,13 +138,25 @@ function whole(line: GpLine, s0: number, s1: number) {
   return true
 }
 
+/** Where the leap onto the cables comes down: the start, if there is none. */
+const touchdown = (ride: GpRail) => ride.s0 + (ride.fly ?? 0)
+
 /** The nearest line to a lateral at a station, or -1. */
-function nearest(ride: GpRail, s: number, lat: number, up: number) {
+function nearest(
+  ride: GpRail,
+  s: number,
+  lat: number,
+  up: number,
+  lap: number,
+) {
   let best = -1
   let near = Infinity
+  // Whoever leaps onto the cables looks at where they come down.
+  const at = ride.fly ? Math.max(s, touchdown(ride) + 1) : s
   for (let i = 0; i < ride.lines.length; i++) {
-    const l = lineAt(ride.lines[i], s, B)
-    if (!l.on) continue
+    const line = ride.lines[i]
+    if (!onLap(line, lap) || !lineAt(line, at, B).on) continue
+    const l = lineAt(line, s, B)
     const d = Math.abs(l.lat - lat) + Math.abs(l.up - up) * 0.4
     if (d >= near) continue
     near = d
@@ -126,12 +166,19 @@ function nearest(ride: GpRail, s: number, lat: number, up: number) {
 }
 
 /** The next line on one side at the station where a hop would land, or -1. */
-export function nextLine(ride: GpRail, from: number, side: number, s: number) {
+export function nextLine(
+  ride: GpRail,
+  from: number,
+  side: number,
+  s: number,
+  lap: number,
+) {
+  if (ride.fly) s = Math.max(s, touchdown(ride) + 1)
   const here = lineAt(ride.lines[from], s, A).lat
   let best = -1
   let near = Infinity
   for (let i = 0; i < ride.lines.length; i++) {
-    if (i === from) continue
+    if (i === from || !onLap(ride.lines[i], lap)) continue
     const l = lineAt(ride.lines[i], s, B)
     const d = (l.lat - here) * side
     if (!l.on || d < 0.6 || d >= near) continue
@@ -153,18 +200,31 @@ function hopTo(ctx: Ctx, line: number, s: number, lat: number, up: number) {
 }
 
 /** The first thing in the way on a line between two stations. */
-function snagOn(ride: GpRail, line: number, s0: number, s1: number) {
+function snagOn(
+  ride: GpRail,
+  line: number,
+  s0: number,
+  s1: number,
+  lap: number,
+) {
   let first: GpSnag | null = null
   for (const g of ride.snags ?? [])
-    if (g.line === line && g.s >= s0 && g.s < s1 && (!first || g.s < first.s))
-      first = g
+    if (g.line === line && g.s >= s0 && g.s < s1 && onLap(g, lap))
+      if (!first || g.s < first.s) first = g
   return first
 }
 
 /** Metres until something on this line asks for a hop, or Infinity. */
-function trouble(ride: GpRail, line: number, s: number, reach: number) {
+function trouble(
+  ride: GpRail,
+  line: number,
+  s: number,
+  reach: number,
+  lap: number,
+) {
   const l = ride.lines[line]
-  const snag = snagOn(ride, line, s + 0.6, s + reach)
+  if (!onLap(l, lap)) return 0
+  const snag = snagOn(ride, line, s + 0.6, s + reach, lap)
   let d = snag ? snag.s - s : Infinity
   for (const g of l.gaps ?? [])
     if (g[0] > s && g[0] < s + reach) d = Math.min(d, g[0] - s)
@@ -175,13 +235,19 @@ function trouble(ride: GpRail, line: number, s: number, reach: number) {
 }
 
 /** The better neighbour to flee to, or -1. */
-function refuge(ride: GpRail, from: number, s: number, reach: number) {
+function refuge(
+  ride: GpRail,
+  from: number,
+  s: number,
+  reach: number,
+  lap: number,
+) {
   let best = -1
-  let far = trouble(ride, from, s, reach)
+  let far = trouble(ride, from, s, reach, lap)
   for (const side of [-1, 1]) {
-    const i = nextLine(ride, from, side, s + 7)
+    const i = nextLine(ride, from, side, s + 7, lap)
     if (i < 0 || !whole(ride.lines[i], s, s + 7)) continue
-    const d = trouble(ride, i, s, reach + 20)
+    const d = trouble(ride, i, s, reach + 20, lap)
     if (d <= far + 4) continue
     far = d
     best = i
@@ -195,13 +261,16 @@ function ride(ctx: Ctx): boolean {
   let v = Math.max(0, k.vx * hit.sample.tx + k.vz * hit.sample.tz)
   // Pace: the cable carries a kart along, faster downhill and leaning forward.
   const line = ride.lines[n0(k.rideN)]
+  const lap = gp.leaderLap
+  // The leap onto the cables: one arc for everybody, whatever their speed.
+  const flying = hit.s < touchdown(ride)
   const lean = !spun && ctx.pitch > 0.4 ? LEAN : 1
   let want = vmaxOf(k, gp, hit) * (ride.pace ?? PACE) * lean
   if (spun) want *= 0.45
   else if (ctx.brake && k.boostSrc !== BOOST_STAR) want *= 0.62
   const now = lineAt(line, hit.s, A)
   v += (want - v) * (v > want ? 0.9 : 1.5) * DT
-  v -= (now.dup + hit.sample.ty) * gp.tune.gravity * 0.3 * DT
+  if (!flying) v -= (now.dup + hit.sample.ty) * gp.tune.gravity * 0.3 * DT
   v = Math.max(LEAST, v)
 
   // Hops: the driver's, or those that help makes for small children.
@@ -214,16 +283,20 @@ function ride(ctx: Ctx): boolean {
   const up0 = k.y - (hit.sample.y - hit.lateral * hit.sample.ny)
   if (free && Math.abs(ctx.steer) > ASK) {
     const side = Math.sign(ctx.steer)
-    const to = nextLine(ride, n0(k.rideN), side, land)
+    const to = nextLine(ride, n0(k.rideN), side, land, lap)
     if (to >= 0) {
       hopTo(ctx, to, s, lat0, up0)
       pushEvent(gp, tick, 'swap', k.seat, side, to)
     }
   } else if (free) {
     const l = line.at[line.at.length - 1][0]
-    const ends = l < ride.s1 - 2 && l - s < v * 0.5
-    const d = help || ends ? trouble(ride, n0(k.rideN), s, v * 0.8) : Infinity
-    const to = d < Infinity ? refuge(ride, n0(k.rideN), s, 30) : -1
+    // A cable that ends, or that this lap has taken away.
+    const ends = !onLap(line, lap) || (l < ride.s1 - 2 && l - s < v * 0.5)
+    const d =
+      (help || ends) && !flying
+        ? trouble(ride, n0(k.rideN), s, v * 0.8, lap)
+        : Infinity
+    const to = d < Infinity ? refuge(ride, n0(k.rideN), s, 30, lap) : -1
     if (to >= 0) {
       const side = lineAt(ride.lines[to], s, B).lat > now.lat ? 1 : -1
       hopTo(ctx, to, s, lat0, up0)
@@ -234,7 +307,7 @@ function ride(ctx: Ctx): boolean {
   const next = s + v * DT
   const on = ride.lines[n0(k.rideN)]
   // Things in the way: a knock and a little less speed.
-  const snag = snagOn(ride, n0(k.rideN), s - 0.4, next + 0.8)
+  const snag = snagOn(ride, n0(k.rideN), s - 0.4, next + 0.8, lap)
   if (snag && n0(k.rideU) >= 0.75 && !k.invulnTicks && k.starTicks <= 0) {
     v = Math.max(LEAST, v * SNAG_KEEP)
     k.invulnTicks = 40
@@ -258,18 +331,27 @@ function ride(ctx: Ctx): boolean {
   if (is) {
     const u = (next - is[0]) / (is[1] - is[0])
     const e = Math.min(1, n0(k.rideU))
-    up += 4 * u * (1 - u) * Math.min(2.4, 0.5 + (is[1] - is[0]) * 0.13) * e * e
+    up += overGap(is, u) * e * e
   }
   const u0 = n0(k.rideU)
   if (u0 < 1) {
     const u = Math.min(1, u0 + DT / HOP)
     const e = u * u * (3 - 2 * u)
     lat += n0(k.rideLat) * (1 - e)
-    up += n0(k.rideV) * (1 - e) + 4 * u * (1 - u) * HOP_HIGH
+    // In the leap it is a slide across the sky, not another hop.
+    up += n0(k.rideV) * (1 - e) + (flying ? 0 : 4 * u * (1 - u) * HOP_HIGH)
     k.rideU = u
     if (u >= 1) {
       k.rideLat = k.rideV = 0
-      pushEvent(gp, tick, 'clank', k.seat, v, n0(k.rideN))
+      if (!flying) pushEvent(gp, tick, 'clank', k.seat, v, n0(k.rideN))
+    }
+  }
+  if (flying && next >= touchdown(ride)) {
+    k.trickPending = false
+    pushEvent(gp, tick, 'clank', k.seat, v + SLAM, n0(k.rideN))
+    if (!spun) {
+      applyBoost(k, Math.round(0.75 * HZ), 1.2, BOOST_STUNT)
+      pushEvent(gp, tick, 'trickLand', k.seat, k.trickKind)
     }
   }
   to.lateral = lat
@@ -287,10 +369,10 @@ function ride(ctx: Ctx): boolean {
   k.projI = to.i
   k.wrapS = to.s
   k.hitLevel = to.level
-  k.airTicks = 0
+  k.airTicks = flying ? k.airTicks + 1 : 0
   k.groundedTicks = 0
   if (!spun) {
-    k.mode = 'rail'
+    k.mode = flying ? 'air' : 'rail'
     const face = p.yaw + Math.atan(l.dlat) * 0.9
     k.yaw = wrapPi(k.yaw + wrapPi(face - k.yaw) * 0.3)
   }
@@ -309,12 +391,12 @@ function ride(ctx: Ctx): boolean {
 }
 
 export const RAIL: RideRule<'rail'> = {
-  board({ k, ride, hit }) {
+  board({ gp, k, ride, hit }) {
     if (k.mode === 'rescue' || k.mode === 'glide' || k.mode === 'swim')
       return false
     if (hit.s > ride.s1 - 14) return false
     const high = k.y - (hit.sample.y - hit.lateral * hit.sample.ny)
-    const i = nearest(ride, hit.s + 1, hit.lateral, high)
+    const i = nearest(ride, hit.s + 1, hit.lateral, high, gp.leaderLap)
     if (i < 0) return false
     if (ride.board !== 'air') return true
     const l = lineAt(ride.lines[i], hit.s, B)
@@ -329,18 +411,29 @@ export const RAIL: RideRule<'rail'> = {
   enter(ctx) {
     const { k, ride, hit, gp, tick } = ctx
     const high = k.y - (hit.sample.y - hit.lateral * hit.sample.ny)
-    const i = nearest(ride, hit.s + 1, hit.lateral, high)
+    const i = nearest(ride, hit.s + 1, hit.lateral, high, gp.leaderLap)
     hopTo(ctx, i, hit.s, hit.lateral, high)
+    const flying = hit.s < touchdown(ride)
     // It is a short way down: no need for the whole of a hop.
     k.rideU = 0.45
     const u = 0.45
     const e = u * u * (3 - 2 * u)
-    const arc = 4 * u * (1 - u) * HOP_HIGH
+    const arc = flying ? 0 : 4 * u * (1 - u) * HOP_HIGH
     k.rideLat = n0(k.rideLat) / (1 - e)
     k.rideV = (n0(k.rideV) - arc) / (1 - e)
     k.trickPending = false
-    if (k.mode !== 'spin' && k.mode !== 'squash') k.mode = 'rail'
-    pushEvent(gp, tick, 'clank', k.seat, Math.hypot(k.vx, k.vz), i)
+    const spun = k.mode === 'spin' || k.mode === 'squash'
+    if (!flying) {
+      if (!spun) k.mode = 'rail'
+      pushEvent(gp, tick, 'clank', k.seat, Math.hypot(k.vx, k.vz), i)
+      return
+    }
+    k.airTicks = 0
+    k.launched = 1
+    if (spun) return
+    k.mode = 'air'
+    pushEvent(gp, tick, 'hop', k.seat, 9)
+    startTrick(gp, k, tick)
   },
   step: ride,
   exit({ k, ride, gp, tick, hit }) {
@@ -376,7 +469,7 @@ export const RAIL: RideRule<'rail'> = {
     if (want === at) return
     const a = lineAt(ride.lines[at], hit.s + 7, A).lat
     const b = lineAt(ride.lines[want], hit.s + 7, B).lat
-    if (nextLine(ride, at, Math.sign(b - a), hit.s + 8) >= 0)
+    if (nextLine(ride, at, Math.sign(b - a), hit.s + 8, gp.leaderLap) >= 0)
       input.steer = Math.sign(b - a)
   },
 }
@@ -391,13 +484,16 @@ function pickLine(
   hit: GpHit,
   skill: string,
 ) {
-  const s = hit.s
+  // From a leap a driver looks at the cables where it comes down.
+  const s = ride.fly ? Math.max(hit.s, touchdown(ride)) : hit.s
+  const lap = gp.leaderLap
   const reach = skill === 'easy' ? 26 : skill === 'hard' ? 48 : 38
-  const mine = k.rideN ?? nearest(ride, s + 1, hit.lateral, 0)
+  const mine = k.rideN ?? nearest(ride, s + 1, hit.lateral, 0, lap)
   let best = mine
   let most = -Infinity
   for (let i = 0; i < ride.lines.length; i++) {
     const line = ride.lines[i]
+    if (!onLap(line, lap)) continue
     if (i !== mine && !whole(line, s + 5, s + 10)) continue
     if (k.rideN === undefined && !lineAt(line, s + 1, A).on) continue
     let sum = i === mine ? 0.9 : 0
@@ -408,7 +504,7 @@ function pickLine(
       lineAt(line, s + 8, A).lat - lineAt(ride.lines[mine], s + 8, B).lat,
     )
     sum -= far * 0.12
-    const d = trouble(ride, i, s + 1, reach)
+    const d = trouble(ride, i, s + 1, reach, lap)
     if (d < Infinity) sum -= (skill === 'easy' ? 2 : 4) * (1.2 - d / reach)
     const near = (at: number, lat: number) => {
       const ds = at - s
