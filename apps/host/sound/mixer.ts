@@ -87,7 +87,9 @@ export class Mixer {
     this.veil.Q.value = 0
     this.ducker = gain(1)
     this.volume = gain(MUSIC)
+    const even = gain(GLUE)
     glue
+      .connect(even)
       .connect(this.veil)
       .connect(this.ducker)
       .connect(this.volume)
@@ -199,6 +201,7 @@ export class Mixer {
 
 /** Filters that let everything through. */
 const OPEN = 20000
-const MUSIC = 0.8
-/** Measured: what is left when the limiter's own gain is taken away. */
-const MAKEUP = 0.75
+const MUSIC = 1
+/** Measured: these take away what the two compressors add by themselves. */
+const MAKEUP = 0.638
+const GLUE = 0.537

@@ -3,9 +3,14 @@
 import * as gp from '../packages/gp'
 import { createRace, type Race } from '../packages/sim'
 import { gpNoise } from '../apps/host/gp-sounds'
+import { Band, songIds } from '../apps/host/music/band'
+import { calm, type Mood, type Song } from '../apps/host/music/score'
+import { scenes, songs } from '../apps/host/music/songs'
+import { music, notesFor } from '../apps/host/music'
+import { loadGp } from '../apps/host/gp-host'
 import { loudness, moment, truePeak } from '../apps/host/sound/dsp'
-import { Drive, prepare } from '../apps/host/sound/drive'
-import { type SoundName, soundIds, Stage } from '../apps/host/sound/play'
+import { Drive, raceIds } from '../apps/host/sound/drive'
+import { type SoundName, soundIds, stageOf } from '../apps/host/sound/play'
 
 const RATE = 48000
 
@@ -17,6 +22,11 @@ type Scene = {
   skip?: number
   /** Leaves parts out: 'music', 'effects', 'motor'. */
   without?: string[]
+  /** A song on its own, with what happens in it. */
+  song?: string
+  mood?: Partial<Mood>
+  /** Seconds between which a stretch goes by, and its tune. */
+  stretch?: [from: number, to: number, play: string]
   /** One sound on its own, or several with their times. */
   sounds?: [name: SoundName, at: number, hold?: number][]
 }
@@ -49,7 +59,7 @@ function clock(
 
 async function record(o: Scene) {
   const ctx = new OfflineAudioContext(2, Math.ceil(o.seconds * RATE), RATE)
-  const stage = new Stage(ctx as unknown as AudioContext, false)
+  const stage = stageOf(ctx as unknown as AudioContext, false)
   const cut = o.without ?? []
   let cost = 0
   let calls = 0
@@ -61,8 +71,24 @@ async function record(o: Scene) {
           stage.play(name, { strength: 1 })
       stage.sweep()
     })
+  } else if (o.song) {
+    const song = { ...songs, ...scenes }[o.song] as Song
+    await stage.bank.ready(['clap/concert/0', ...songIds(song)])
+    const band = new Band(stage, song)
+    clock(ctx, 30, (t) => {
+      const t0 = performance.now()
+      const [from, to, play] = o.stretch ?? [0, 0, '']
+      band.update({
+        ...calm,
+        ...o.mood,
+        ahead: (s) => (t + s >= from && t + s < to ? play : ''),
+      })
+      cost += performance.now() - t0
+      calls++
+    })
   } else {
     const course = o.course ?? 'falls'
+    await loadGp()
     const track = gp.compileTrack(gp.COURSES[course])
     gp.setGpTrack(track)
     const race: Race = createRace([0, 1, 2, 3], 7)
@@ -85,8 +111,11 @@ async function record(o: Scene) {
         ),
       )
     for (let i = 0; i < (o.skip ?? 0) * 60; i++) step()
-    prepare(stage, race, track)
-    await stage.bank.ready([...stage.bank.wanted])
+    await stage.bank.ready([
+      'clap/concert/0',
+      ...notesFor(race),
+      ...raceIds(race, track),
+    ])
     const drive = new Drive(stage, race, {
       track: () => track,
       poses: () =>
@@ -101,6 +130,8 @@ async function record(o: Scene) {
       if (!cut.includes('effects'))
         gpNoise(race, track, (name, cue) => stage.play(name, cue))
       drive.update()
+      if (!cut.includes('music'))
+        music(ctx as unknown as AudioContext, race, true)
       cost += performance.now() - t0
       calls++
     })

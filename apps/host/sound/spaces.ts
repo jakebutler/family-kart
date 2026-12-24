@@ -62,6 +62,8 @@ export const rooms = {
     music: 3600,
   },
   globe: { tail: 0.9, walls: 2.2, soft: 0.05, wet: 0.38 },
+  // Where the band plays. No driver ever gets there.
+  concert: { tail: 1.5, walls: 9, soft: 0.5, wet: 0.25 },
 } satisfies Record<string, Room>
 export type Place = keyof typeof rooms
 export const places = Object.keys(rooms) as Place[]

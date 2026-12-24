@@ -196,6 +196,7 @@ export const driving = {
     },
   },
   win: {
+    gap: 4,
     seconds: 4.2,
     loud: 2,
     tuned: true,

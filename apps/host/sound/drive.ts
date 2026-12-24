@@ -246,7 +246,7 @@ export class Drive {
     this.stage = stage
     this.race = race
     this.from = from
-    prepare(stage, race, from.track())
+    stage.bank.want(raceIds(race, from.track()))
     this.last = stage.ctx.currentTime
     stage.where = (seat) =>
       race.gp?.karts.find((k) => k.seat === seat) ?? race.arena?.drivers[seat]
@@ -495,12 +495,8 @@ export class Drive {
   }
 }
 
-/** Has everything recorded that this race can need, the first things first. */
-export function prepare(
-  stage: Stage,
-  race: Race,
-  track: Course | null | undefined,
-) {
+/** Every recording that this race can need, the first things first. */
+export function raceIds(race: Race, track: Course | null | undefined): Id[] {
   const key = track?.key ?? ''
   const { sounds, places } = airsOf(key, track?.sections ?? [])
   const rides = track?.rides ?? []
@@ -508,7 +504,7 @@ export function prepare(
   const alive = (track?.hazards ?? [])
     .map((h) => startOf(h.look ?? h.kind))
     .filter((n) => n) as SoundName[]
-  stage.bank.want([
+  return [
     ...motorIds(race),
     ...places.map((p): Id => `clap/${p}/0`),
     ...(rides.length
@@ -516,5 +512,5 @@ export function prepare(
       : []),
     'clap/under/0',
     ...soundIds([...new Set([...everywhere, ...sounds, ...own, ...alive])]),
-  ])
+  ]
 }

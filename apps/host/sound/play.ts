@@ -312,8 +312,8 @@ export { soundNames }
 
 let stage: Stage | undefined
 /** The desk of this context. Made on first use. */
-export function stageOf(ctx: AudioContext) {
-  if (stage?.ctx !== ctx) stage = new Stage(ctx)
+export function stageOf(ctx: AudioContext, studio = true) {
+  if (stage?.ctx !== ctx) stage = new Stage(ctx, studio)
   return stage
 }
 

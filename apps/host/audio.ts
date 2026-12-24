@@ -1,8 +1,9 @@
 import type { Race } from '../../packages/sim'
 import { gpApi } from './gp-host'
-import { music, stopMusic } from './music'
+import type { Phase } from '../../packages/contracts'
+import { music, notesBetween, notesFor, stopMusic } from './music'
 import { contactNoise } from './sound/contacts'
-import { Drive } from './sound/drive'
+import { Drive, raceIds } from './sound/drive'
 import {
   type Cue as Where,
   setAudible,
@@ -13,9 +14,8 @@ import {
 import { everywhere } from './sound/scenery'
 
 // The door between the game and its sounds. The desk, the recordings and the
-// engines are in `sound/`, the band is in `music.ts`.
+// engines are in `sound/`, the band is in `music/`.
 
-export { music }
 export { play, type SoundName } from './sound/play'
 
 /** Names from before the sounds had a list of their own. */
@@ -51,6 +51,62 @@ export function warmAudio(ctx: AudioContext) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hush(ctx)
   })
+}
+
+/**
+ * Called for every frame with what the television shows: the band and the race
+ * are heard or not as it says.
+ */
+export function hear(
+  ctx: AudioContext,
+  race: Race,
+  o: {
+    phase: Phase
+    /** The screen of a cup, if one is up. */
+    view?: string
+    music: boolean
+    on: boolean
+  },
+) {
+  const { phase, view } = o
+  const live = o.on && !document.hidden
+  const racing = phase === 'race' || phase === 'countdown'
+  if (racing && !view && live) rehearse(ctx, race)
+  const won = race.arena || 'battle' in race
+  const scene =
+    view === 'podium' || (phase === 'results' && won)
+      ? 'podium'
+      : view || phase === 'results'
+        ? 'cup'
+        : phase === 'lobby'
+          ? 'menu'
+          : undefined
+  // After a race there is a fanfare already.
+  const wait = phase === 'results' && view !== 'podium' ? 3.6 : 0
+  music(
+    ctx,
+    race,
+    live && o.music && (phase === 'race' || !!scene),
+    scene,
+    wait,
+  )
+  engineSound(ctx, race, live && racing && !view)
+}
+
+let rehearsed: Race | undefined
+/** Records what this race needs, and forgets what the last one did. */
+function rehearse(ctx: AudioContext, race: Race) {
+  if (rehearsed === race) return
+  rehearsed = race
+  const { bank } = stageOf(ctx)
+  const notes = notesFor(race)
+  const sounds = raceIds(race, gpApi()?.gpTrack())
+  const later = notesBetween()
+  const all = new Set([...notes, ...sounds, ...later, 'clap/concert/0'])
+  bank.keep((id) => all.has(id))
+  // The opening of the song first, then what can happen in the first seconds.
+  bank.want(notes.slice(0, 30), true)
+  bank.want([...sounds.slice(0, 40), ...notes, ...sounds, ...later])
 }
 
 let drive: Drive | undefined
@@ -99,7 +155,7 @@ function hush(ctx: AudioContext) {
   drive?.stop()
   drive = undefined
   stageOf(ctx).stop()
-  stopMusic(ctx)
+  stopMusic()
 }
 
 /** The switch for all sound went off. */
