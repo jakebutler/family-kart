@@ -230,6 +230,25 @@ describe('rules', () => {
     expect(drivers[1].balloons).toBe(START_BALLOONS)
   })
 
+  it('lets them drop it in the dark too, and while everybody floats', () => {
+    for (const what of ['dark', 'float']) {
+      const race = go(start('mantel', 1, [0, 1, 2]))
+      const st = race.battle!
+      const { room } = st.drivers[1]
+      Object.assign(st.drivers[0], { balloons: 0, out: race.tick, prank: 216 })
+      if (what === 'dark') {
+        st.sudden = st.clock
+        st.dark[room] = 900
+        st.dark[st.drivers[0].room] = 900
+      } else Object.assign(st.shake, { room, t: 1 })
+      // Not a tick later than anywhere else.
+      for (let i = 0; i < 215; i++) stepBattle(race, new Map())
+      expect(prank(race, 0, 1)).toBe(false)
+      stepBattle(race, new Map())
+      expect(prank(race, 0, 1)).toBe(true)
+    }
+  })
+
   it('hangs up a spare balloon for whoever gets there first', () => {
     const { race, a, drivers } = pair()
     const st = race.battle!
