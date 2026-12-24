@@ -603,23 +603,28 @@ export function beam(
 ) {
   const c = ink(color)
   const h = thick / 2
+  // Upper edges are cut off a little, and catch the light.
+  const cut = !distant && bag.fine ? Math.min(0.035, h / 2, (y1 - y0) / 3) : 0
+  const ring: [number, number][] = [
+    [-h, y0],
+    [h, y0],
+    [h, y1 - cut],
+  ]
+  if (cut) ring.push([h - cut, y1], [cut - h, y1])
+  ring.push([-h, y1 - cut])
+  const n = ring.length
   const v: number[] = []
   for (const [s, lat] of [
     [p, latP],
     [q, latQ],
   ] as const)
-    for (const [o, y] of [
-      [-h, y0],
-      [h, y0],
-      [h, y1],
-      [-h, y1],
-    ] as const) {
+    for (const [o, y] of ring) {
       put(s, lat + o, y, A)
       v.push(bag.vert(A.x, A.y, A.z, c, y === y0 && y1 - y0 > 0.5 ? 0.85 : 1))
     }
-  for (let k = distant ? 1 : 0; k < 4; k += distant ? 2 : 1) {
-    const m = (k + 1) % 4
-    bag.idx.push(v[k], v[k + 4], v[m + 4], v[k], v[m + 4], v[m])
+  for (let k = distant ? 1 : 0; k < n; k += distant ? 2 : 1) {
+    const m = (k + 1) % n
+    bag.idx.push(v[k], v[k + n], v[m + n], v[k], v[m + n], v[m])
   }
 }
 

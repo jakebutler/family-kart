@@ -414,8 +414,9 @@ export function rim(c: Clay, o: Rim) {
       { z: -Math.PI / 2 },
       20,
     )
-  for (let i = 0; i < spokes; i++) {
-    const a = (i / spokes) * TAU
+  const n = level > 2 && spokes > 8 ? spokes / 2 : spokes
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU
     const one = (b: number, k: number) =>
       coat.at(0, 0, 0, { x: b }).skin(
         tone,

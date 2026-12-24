@@ -548,6 +548,8 @@ Renderer: see "Light, surfaces and glow" below.
   Make landmarks 1.3 to 2 times too big: this is a toy world.
 - **Motion everywhere**: flags (`sway`), crowds (`cheer`), traffic, birds, smoke,
   water, spinning signs.
+- Nothing round has corners and nothing flat is bare: `KIND` gives each surface
+  its material. Say what a thing is made of, always.
 - **Round and crafted, like a good toy.** Shapes are smooth where they are round
   and have bevels where they are not: see "Making things look good". A facet that
   shows at 1280 by 720 is a fault. No photos.
@@ -690,8 +692,9 @@ again after a change to a shape. Look at it on the turntable, then on the course
 
 ## Light, surfaces and glow
 
-You get sun shadows, soft shade in corners, reflections and a glow around bright
-things without asking. This is what you choose.
+You get sun shadows, contact shade, mirrored surroundings, beams of light in
+dusty air and a glow around bright things without asking. This is what you
+choose.
 
 ### Skies
 
@@ -728,10 +731,40 @@ Try one on any course with `--sky noon|sunset|night|frost` in `gp-shoot` and
   green orchard can freeze over on the last one: 0.4 is a touch, 0.8 is thick, 1
   is nearly snow. It works by day too, and gives any course a white Christmas.
 - Rain and a low sun soften shadows on their own.
+- `wet` (0 to 1) keeps streets wet without rain, `snow` (0 to 1) lets it snow, and
+  `dust` (1) is how much the air shows of beams that fall into it: 0.3 for a
+  clear morning, 2 for a barn or a smoky hall.
 - Turn the sun so that the longest straight is lit from the side. With the sun
   behind the camera everything looks flat.
 - The sky's `horizon` code may use `uNight`. Dim painted snow and white walls
   with it, and light painted windows.
+- For mountains in `horizon` call `cragAt(d, az, crest, lean, rock, snow, wood,
+rough)` from `sky.ts`: ribs, screes, snow in the gullies, forest at the foot and
+  the light of the sun. `themes/falls/sky.ts` shows how. A flat triangle in one
+  colour looks like cardboard beside the rest.
+
+### Air of its own for a part of the lap
+
+`sky.places` gives a stretch its own air: a tunnel, a fog bank, a cave, an orbit.
+Each camera breathes the air of the place it is in, also with four on the screen.
+
+```ts
+sky: {
+  laps,
+  horizon,
+  places: [
+    { s0: 410, s1: 520, ease: 18, air: { fog: '#c9d6d8', near: 4, far: 70, dust: 2 } },
+    { s0: 900, s1: 1180, air: (lap) => (lap === 3 ? { exposure: 1.2 } : {}) },
+  ],
+}
+```
+
+- `air` is any part of a `LapSky`, or a function of the lap. What it leaves out
+  stays as the lap has it. The sun does not move with it.
+- `ease` is over how many metres it comes and goes (12). For a climb through
+  clouds give `share: (s, y) => 0..1` instead: `y` is the height of the lens.
+- `apart: 'orbit'` marks a world of its own. In the sky's `horizon` code `uPlace`
+  is then the share of it from 0 to 1, and `uEye` is the place of the lens.
 
 ### Lamps
 
@@ -782,7 +815,31 @@ as they are. `node tools/gp-props.mjs kinds` shows them all.
 | `glass`  | Windows, windscreens                             | See below                                                      |
 | `foam`   | A strip where water meets sand                   | Moves. Paint it the colour of the water                        |
 | `room`   | Inside a hall, a cabin or a shop                 | Its `glow` is the same by day and at night: about 0.4 on walls |
-| `plain`  | Everything else                                  | A soft sheen like toy paint                                    |
+| `plain`  | Painted wood or metal, everything else           | Brushed paint, a little weathered                              |
+
+These say more precisely what a thing is made of. Use them wherever they fit:
+
+| `KIND`                       | What it is                                                              |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| `concrete`, `plaster`        | Poured slabs with pores and cracks; smooth wall with trowel marks       |
+| `dirt`, `lawn`               | Earth with pebbles; mown grass with stripes                             |
+| `bark`, `planks`, `straw`    | Trunks; sawn boards with gaps and nails; thatch, hay, baskets           |
+| `foliage`, `hedge`           | Single leaves that light shines through; a clipped mass of them         |
+| `roof`                       | Rows of tiles with moss, along the slope                                |
+| `fabric`, `carpet`, `rubber` | Woven cloth; pile; tyres, mats and bumpers                              |
+| `cardboard`, `flute`, `tape` | Its flat face; its cut edge with the waves inside; shiny parcel tape    |
+| `steel`, `chrome`, `foil`    | Brushed; polished, mirrors all round it; crumpled                       |
+| `peel`, `candy`              | Citrus skin with pores, light comes through a little; sugar with a coat |
+| `bulb`                       | A lamp of glass. `phase` below 0.5 breathes, above it blinks            |
+
+- Each kind is a picture of 1024 by 1024 points that knows height, roughness and
+  tint, laid on the best side of the shape in real metres. It mirrors, wears and
+  gathers dirt by itself. Paint only the colour, and do not paint in shade.
+- The pen has more than `kind`: `glow` (light of its own), `phase` (0 to 1, a die
+  of its own for windows and bulbs), `sway` (metres it moves in the wind), `wet`
+  (it stands in water: a tinted bed with nets of light, and a damp edge above).
+- Hazards and other moving models take the same kinds: set `kind` on the `Bag` of
+  each joint. The pattern stays put on the joint while it moves.
 
 - **Windows**: `glass` mirrors the sky by day and shines in its painted colour at
   night, so paint it as it should look lit: `#ffd98a`, not blue. Set `b.phase` to
@@ -821,9 +878,65 @@ ruts and pebbles, and grass or dust creeping in at the edges.
 
 ### Hazards, karts and moving things
 
-Every `Rig` casts and receives shadows, takes light from lamps and has a little
-shine: `rig.shine.value` is 0.12 as it comes, 0.8 on karts. Raise it for cars,
-trams and aircraft.
+Every `Rig` casts and receives shadows, takes light from lamps and has contact
+shade. Its surfaces are those of the scenery: see `KIND`. A model without any
+kind is lacquer (`gloss`).
+
+A `Flock` (many copies of one small thing) does the same when it is given a
+`Bag`. For a material of three's own, such as a picture on a box, call
+`polished(material, { rough, metal, coat, through })` from `polish.ts` once: it
+then has sun, shadow, lamps and mirrors. `through` lets the sun shine through
+latex or paper.
+
+### Water
+
+`water.front(sheet, stage)` in the theme (or `behind`, for what
+shows through the surface) lays water with `sheet.vert(x, y, z, u, v, FLOW.kind, foam)`,
+joins rows with `sheet.grid(rows)` and ends each piece with `sheet.cut()`.
+`sheet.flat(x0, z0, x1, z1, y)` is a whole pond. `u` and `v` are metres, and water
+runs toward growing `u`. `foam` is 0 to 1.
+
+| Kind           | For                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `river`        | Anything deeper than a wheel: sea, river, pool. Draw the ground below it: it finds its own depth, clears toward the shore, foams there and mirrors what stands beside it. |
+| `creek`        | Shallow and quick, over stones, down a slope of any kind.                                                                                                                 |
+| `fall`, `veil` | Falling water, thick or torn thin: `u` metres down, `v` across. `sheet.drop(...)` makes one.                                                                              |
+| `current`      | A see-through skin of water that races over a road or a wall.                                                                                                             |
+| `barrel`       | The hollow of a breaking wave from inside: `u` metres along, `v` the angle round it. Use `BARREL_PANES` flat panes, or it shows corners.                                  |
+| `swell`        | The back of that wave: `v` metres round it.                                                                                                                               |
+| `mist`         | Fog that lies low.                                                                                                                                                        |
+
+- One sheet per place: two that lie on each other look like glass on glass.
+- A `river` that ends in the open needs ground above it at its edge, or its rim shows.
+- Colours: `water: { shoal, basin }` in the theme, for shallow and for deep.
+- `water.churn(stage)` names up to 8 places `{ x, z, r, power }` where something falls
+  in: the water boils white there and rings run out.
+- Karts leave wakes, spray and drops on the lens by themselves. Nets of light on
+  the bed need `b.wet = 1` on the ground below.
+
+### Effects
+
+`fx(kit)` of a theme is called every frame. `kit` has the tools, and `effects.ts`
+has whole effects to call with it. `at` and `way` are `{ x, y, z }`, `way` has
+length one, `power` goes from 0 to 1, and `dt` is seconds:
+
+| Call                                                              | What you get                                                   |
+| ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| `grind(kit, at, way, power, dt)`                                  | Sparks of steel on steel                                       |
+| `fountain(kit, at, { color, tall, wide, power }, dt)`             | A jet of juice or water that rains back down                   |
+| `portal(kit, at, yaw, { color, wide, tall, power }, dt)`          | A swirling window with a burning rim                           |
+| `plume(kit, at, way, power, dt, { color, size, vacuum, v })`      | Exhaust of a rocket that flies along `way`; longer in a void   |
+| `plasma(kit, at, way, power, dt, { color, size, v })`             | Burning air round something that falls from the sky            |
+| `floaters(kit, at, wide, dt, { colors, rate, size })`             | Bits that hang in the air without weight                       |
+| `spindrift(kit, at, way, power, dt, wide)`                        | Spray that wind tears off a crest                              |
+| `kit.flare(x, y, z, color, reach, power)`                         | Light on everything near, for this frame. Four at once         |
+| `kit.heat(x, y, z, size, power)`                                  | Air that shimmers, for this frame                              |
+| `kit.trails.draw(name, TRAIL.light, x, y, z, wide, color, alpha)` | A ribbon behind whatever has this name: also rubber, rut, foam |
+| `kit.motes.burst(spec, n, x, y, z, speed, up)`                    | Loose bits: `motes.ts` has dozens of kinds                     |
+| `buildBank(heaps, color, alpha)` in `particles.ts`                | Clouds that stand still and can be flown through               |
+
+Loose bits cost nothing until they are drawn, and High has room for 16,000.
+Throw them by the handful: the renderer adds small ones by itself.
 
 ### What things cost
 
@@ -832,8 +945,9 @@ trams and aircraft.
 | Shadows of scenery                | One draw of all of it when the sun moves, else nothing   |
 | Shadows of karts and hazards      | Each moving model near the camera is drawn once more     |
 | Lamps, shade, clouds, surfaces    | The same for none or many. No draws, no triangles        |
+| Loose bits, trails, rain          | One draw each, worked out on the graphics chip           |
 | Grass                             | One draw, up to 9,000 tufts of 12 triangles in each pane |
-| Finish: glow, grade, smooth edges | 11 small passes a pane. The same for every course        |
+| Finish: shade, beams, glow, grade | Some 16 small passes a pane, the same for every course   |
 
 So triangles and moving models are yours to spend, within the budgets above, and
 light is free. A phone gets lamps, glow and night, with plainer surfaces and no

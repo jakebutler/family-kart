@@ -1428,6 +1428,10 @@ export function chain(
       ),
     )
   }
+  // How far each joint reaches, for those who only want its bones.
+  joints.forEach((j, i) => {
+    j.userData.along = line[i + 1].map((v, k) => v - line[i][k])
+  })
   const origin = line[0]
   const pts = line.map((p) => p.map((v, k) => v - origin[k]))
   flesh(

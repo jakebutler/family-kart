@@ -10,6 +10,7 @@ import {
   rise,
   type Triple,
 } from './clay'
+import type { Cues } from './cues'
 import { MAT } from './mats'
 import { Swing } from './swing'
 
@@ -44,6 +45,9 @@ export type Beat = {
   brace?: number
   /** Shaken: on a rough road, in a spin, upside down. */
   rattle?: number
+  /** What the hands are up to, and which of them does it: 1 is the right. */
+  cue?: Cues
+  hand?: number
 }
 export type Move = (b: Beat) => void
 
@@ -120,13 +124,18 @@ export function figure(parent: T.Object3D, b: Build = {}): Figure {
       root.rotation.z = -turn * 0.15 * (1 - woe) + joy * 0.06 * wave(t * 4.5)
       root.rotation.x =
         woe * -0.14 + boost * 0.05 + air * 0.05 + back * 0.13 - brace * 0.16
+      // To look back, the shoulders turn too. A cue does the rest.
+      const over = Math.max(0, Math.abs(look) - 0.9) * Math.sign(look)
+      root.rotation.y = -over * 0.42
+      const { cue, hand = 1 } = b
       // The head looks into a turn, or at a rival. Parked, it looks around.
       const calm = 1 - Math.min(1, pace * 6)
       const glance =
         rise(0.55, 0.8, wave(t * 0.9)) - rise(0.6, 0.85, wave(t * 0.7 + 2))
       const bend = turn * 0.62 * Math.max(0, 1 - Math.abs(look))
+      const seen = look - over * 0.42
       head.rotation.y =
-        -bend - look + calm * glance * 0.45 + woe * 0.12 * wave(t * 5)
+        -bend - seen + calm * glance * 0.45 + woe * 0.12 * wave(t * 5)
       head.rotation.z =
         -turn * 0.1 +
         0.02 * wave(t * 2.3) +
@@ -141,6 +150,27 @@ export function figure(parent: T.Object3D, b: Build = {}): Figure {
         back * 0.16 -
         down * 1.6 +
         rattle * 0.07 * wave(t * 19 + 1)
+      if (!cue) return
+      root.position.y -= cue.cover * 0.08
+      root.rotation.x -= cue.cover * 0.2 + cue.thump * 0.1 * wave(t * 11)
+      root.rotation.z -= hand * (cue.lean * 0.24 - cue.fist * 0.06)
+      root.position.x = hand * cue.lean * 0.1
+      if (cue.float) {
+        // It rises out of its seat, as far as the belt lets it.
+        root.position.y += cue.float * (0.1 + 0.03 * wave(t * 1.1))
+        root.rotation.z += cue.float * 0.07 * wave(t * 0.8)
+      }
+      head.rotation.x +=
+        cue.yawn * 0.42 +
+        cue.lean * 0.16 +
+        cue.awe * 0.36 +
+        cue.whee * 0.12 -
+        cue.cover * 0.3 -
+        cue.sulk * 0.4 -
+        cue.fist * 0.08 * wave(t * 21)
+      head.rotation.y += cue.sulk * 0.3 * wave(t * 3.2)
+      head.rotation.z +=
+        hand * (cue.yawn * 0.12 - cue.lean * 0.2) + cue.beckon * 0.1
     },
   ]
   const [w, d] = b.chest ?? [0.37, 0.31]

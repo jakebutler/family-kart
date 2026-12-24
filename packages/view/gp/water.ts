@@ -35,14 +35,19 @@ export const FLOW = {
 /** Flat panes round the hollow of a wave: draw it with this many. */
 export const BARREL_PANES = 56
 
+/** Most places of `churn` on one course. */
+const CHURNS = 8
+
 const VERTEX = `
 attribute vec4 flow;
 varying vec4 vFlow;
 varying vec3 vPlace;
+varying vec3 vNormal;
 #include <common>
 #include <fog_pars_vertex>
 void main() {
   vFlow = flow;
+  vNormal = normal;
   vPlace = position;
   vec4 mvPosition = viewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -55,11 +60,13 @@ uniform vec3 uSky, uSunTint;
 uniform sampler2D uNoise;
 varying vec4 vFlow;
 varying vec3 vPlace;
+varying vec3 vNormal;
 #include <common>
 #include <fog_pars_fragment>
 ${LIT_PARS}
 #ifdef FINE
 uniform vec3 uShoal, uBasin;
+uniform vec4 uChurn[CHURNS];
 ${SKIN_PARS}
 ${SEEN}
 /** Slope in red and green, height in blue, and a net of light in alpha. */
@@ -72,6 +79,20 @@ void main() {
   vec3 col = vec3(1.0);
   float a = 0.0;
   if (kind < 1.5) {
+#ifdef FINE
+    // Boiling water where something falls in, and rings that run out from it.
+    vec2 heave = vec2(0.0);
+    for (int i = 0; i < CHURNS; i++) {
+      vec4 one = uChurn[i];
+      if (one.w <= 0.0) break;
+      vec2 to = vPlace.xz - one.xy;
+      float far = length(to) / one.z;
+      if (far > 2.6) continue;
+      float torn = tex(to * 0.07 - uTime * 0.05) - 0.5;
+      k = max(k, one.w * (1.0 - smoothstep(0.25, 1.0, far + torn * 0.7)));
+      heave += to / (length(to) + 0.1) * cos(far * one.z * 2.1 - uTime * 5.0) * one.w * smoothstep(0.3, 0.9, far) * smoothstep(2.6, 1.0, far) * 0.55;
+    }
+#endif
     float speed = kind < 0.5 ? 1.0 : 2.4;
     vec2 p = vec2(u * 0.028 - uTime * 0.03 * speed, v * 0.05);
     float r = tex(p) * 0.55 + tex(p * 2.3 + vec2(uTime * -0.021, 0.013 * uTime)) * 0.45;
@@ -103,6 +124,7 @@ void main() {
       float fine = 1.0 / (1.0 + eye * 0.05), mid = 1.0 / (1.0 + eye * 0.012);
       vec2 w = (w1 + w1 - 1.0) * 0.5 + (w2 + w2 - 1.0).yx * 0.62 * mid + (r3.rg + r3.rg - 1.0) * 0.5 * fine;
       if (kind > 0.5) w *= 1.7;
+      w -= heave;
       float up = gl_FrontFacing ? 1.0 : -1.0;
       vec3 n = normalize(vec3(-w.x * 0.2, 1.0, -w.y * 0.2)) * up;
       float sun = sunAt(vPlace, vec3(0.0, 1.0, 0.0)) * cloudAt(vPlace.xz);
@@ -166,35 +188,6 @@ void main() {
       }
     }
 #endif
-  } else if (kind < 2.5) {
-    // Three speeds of falling water, darker where it breaks up.
-    float d = -uTime * 0.62;
-    float s1 = tex(vec2(v * 0.045, u * 0.006 + d * 0.35));
-    float s2 = tex(vec2(v * 0.13, u * 0.011 + d * 0.62));
-    float s3 = tex(vec2(v * 0.31, u * 0.021 + d));
-    float body = s1 * 0.45 + s2 * 0.35 + s3 * 0.2;
-#ifdef FINE
-    // Fine threads break up the edges of the sheets.
-    body += (tex(vec2(v * 0.71, u * 0.034 + d * 1.5)) - 0.5) * 0.3 + (tex(vec2(v * 1.7, u * 0.06 + d * 2.1)) - 0.5) * 0.14;
-#endif
-    col = mix(vec3(0.33, 0.68, 0.80), vec3(0.97, 1.0, 1.0), smoothstep(0.34, 0.6, body));
-    col *= 0.9 + 0.1 * uSunTint;
-    a = smoothstep(0.0, 0.3, k - (0.62 - body) * 0.8) * 0.96;
-  } else if (kind < 3.5) {
-    float s = tex(vec2(v * 0.11, u * 0.012 - uTime * 0.21));
-    float t = tex(vec2(v * 0.23 + 0.4, u * 0.02 - uTime * 0.34));
-    float line = smoothstep(0.58, 0.72, s * 0.6 + t * 0.4);
-    col = mix(vec3(0.35, 0.95, 1.0), vec3(1.0), line);
-    a = (0.07 + line * 0.55) * k * smoothstep(3.0, 16.0, distance(cameraPosition, vPlace));
-  } else if (kind < 4.5) {
-    float s = tex(vec2(v * 0.09 + u * 0.006, u * 0.012 - uTime * 0.16));
-    float line = smoothstep(0.6, 0.74, s);
-    col = mix(vec3(0.82, 0.97, 1.0), vec3(1.0, 0.95, 0.7), line * 0.5);
-    a = (0.04 + line * 0.5) * k * smoothstep(5.0, 26.0, distance(cameraPosition, vPlace));
-  } else if (kind < 5.5) {
-    float s = 0.6 + 0.4 * sin(uTime * 0.7 + v);
-    col = vec3(0.75, 1.0, 0.95);
-    a = k * 0.2 * s * uUnder;
   } else if (kind > 8.5) {
     // A breaking wave: thick green glass that the sun shines through.
     if (!gl_FrontFacing) discard;
@@ -212,6 +205,10 @@ void main() {
       float pane = 6.28318 / ${BARREL_PANES}.0;
       n = normalize(n - round_ * (fract(v / pane) - 0.5) * pane);
     }
+#ifdef FINE
+    n = normalize(vNormal);
+    if (dot(n, view) < 0.0) n = -n;
+#endif
     float arc = hollow ? v * 9.0 : v;
     // 0 on its floor, 1 under its crest.
     float high = hollow ? 0.5 - 0.5 * cos(v) : clamp(vPlace.y / 20.0, 0.0, 1.0);
@@ -227,6 +224,12 @@ void main() {
     vec2 bump = vec2(s2 - 0.5, s3 - 0.5) * vec2(0.5, 0.34) * fine;
     vec3 side = normalize(vec3(-n.z, 0.001, n.x));
     vec3 m = normalize(n + side * bump.x + cross(n, side) * bump.y);
+#ifdef FINE
+    // Long cords that run with the water, and a chop across them.
+    vec4 r1 = ripple(vec2(q.x * 0.05 + run * 0.5, q.y * 0.16)), r2 = ripple(vec2(q.y * 0.43, q.x * 0.14 + run * 1.3));
+    vec2 w = (r1.rg - 0.5) * vec2(0.5, 1.1) + (r2.gr - 0.5) * vec2(0.4, 0.8) * fine;
+    m = normalize(n + (side * w.x + cross(n, side) * w.y) * 0.55);
+#endif
     // The sun shines through where the wall is thin, and most where it is behind.
     vec3 out_ = hollow ? -n : n;
     float through = pow(clamp(dot(out_, uSunDir) * 0.6 + 0.5, 0.0, 1.0), 2.4);
@@ -255,9 +258,66 @@ void main() {
     float wake = uNight * uNight;
     float spark = smoothstep(0.60, 0.72, tex(q * vec2(0.11, 0.23) + run * vec2(0.21, 0.02)) * 0.5 + body * 0.5);
     col += wake * (vec3(0.01, 0.20, 0.52) * (0.35 + 0.9 * line + high * 0.3) + vec3(0.10, 0.85, 1.0) * (spark * 1.1 + froth * 0.5));
+#ifdef FINE
+    // The same once more in the light of the place.
+    vec3 round_ = ambientAt(m), sunIn = uSunHue * mix(0.45, 1.0, sunAt(vPlace, uSunDir)) * cloudAt(vPlace.xz);
+    vec3 falls = round_ * 1.15 + sunIn * 0.55;
+    float clear = through * thin;
+    vec3 inner = mix(deep, mid, clamp(0.12 + 0.75 * high + (body - 0.5) * 0.9 + w.y * 0.25, 0.0, 1.0)) * falls;
+    // Light that comes through is greener and warmer the thinner the wall is,
+    // and each cord on it is a lens that gathers it into a bright line.
+    float net = min(r1.a, ripple(vec2(q.x * 0.034 + run * 0.33, q.y * 0.11 + 0.4)).a);
+    inner += glass * sunIn * (clear * (0.85 + 1.5 * net + 0.8 * (body - 0.5)) + 0.05 * net);
+    inner += vec3(0.5, 1.0, 0.75) * sunIn * pow(clear, 3.0) * 0.7;
+    float g = 0.02 + 0.98 * pow(1.0 - max(0.02, dot(view, m)), 5.0);
+    inner = mix(inner, envAt(reflect(-view, m), 0.06), g * (hollow ? 0.8 : 1.0));
+    // Foam stands proud of the water: lit from one side, and torn into holes.
+    float holes = r2.a * 0.6 + r1.a * 0.4;
+    float crust = smoothstep(0.62 - k * 0.62, 0.86 - k * 0.55, body * 0.75 + holes * 0.55 + k * 0.1) * min(1.0, k * 1.8);
+    vec3 fn = normalize(n + (side * (r2.r - 0.5) + cross(n, side) * (r2.g - 0.5)) * 1.6 + vec3(0.0, 0.25, 0.0));
+    vec3 snow = vec3(0.93, 0.97, 0.98) * (ambientAt(fn) * (0.7 + 0.5 * holes) + sunIn * (max(0.0, dot(fn, uSunDir)) * 0.9 + 0.35 * clear));
+    inner = mix(inner, snow, crust);
+    inner += glintAt(vec3(0.02), 0.1 + 0.1 * (1.0 - fine), m, view) * mix(0.3, 1.0, sunAt(vPlace, uSunDir)) * (1.0 - crust);
+    inner += lampAt(vPlace, m) * (0.08 + 0.5 * crust) + lampGleam(vPlace, reflect(-view, m)) * g;
+    // What wakes at night is kept from above.
+    col = inner + uNight * uNight * (vec3(0.01, 0.20, 0.52) * (0.2 + 0.8 * net + high * 0.25) + vec3(0.10, 0.85, 1.0) * (spark * 1.2 + crust * 0.6));
+    froth = max(froth, crust);
+    f = g;
+#endif
     // Glass is clear where it is thin, and hides what is behind it at a slant.
     a = clamp(mix(0.90, 0.74, thin * through) + f * 0.3 + froth, 0.0, 1.0);
     if (!hollow) a = max(a, 0.86);
+  } else if (kind < 2.5) {
+    // Three speeds of falling water, darker where it breaks up.
+    float d = -uTime * 0.62;
+    float s1 = tex(vec2(v * 0.045, u * 0.006 + d * 0.35));
+    float s2 = tex(vec2(v * 0.13, u * 0.011 + d * 0.62));
+    float s3 = tex(vec2(v * 0.31, u * 0.021 + d));
+    float body = s1 * 0.45 + s2 * 0.35 + s3 * 0.2;
+#ifdef FINE
+    // Fine threads break up the edges of the sheets.
+    body += (tex(vec2(v * 0.71, u * 0.034 + d * 1.5)) - 0.5) * 0.3 + (tex(vec2(v * 1.7, u * 0.06 + d * 2.1)) - 0.5) * 0.14;
+#endif
+    col = mix(vec3(0.33, 0.68, 0.80), vec3(0.97, 1.0, 1.0), smoothstep(0.34, 0.6, body));
+#ifndef FINE
+    col *= 0.9 + 0.1 * uSunTint;
+#endif
+    a = smoothstep(0.0, 0.3, k - (0.62 - body) * 0.8) * 0.96;
+  } else if (kind < 3.5) {
+    float s = tex(vec2(v * 0.11, u * 0.012 - uTime * 0.21));
+    float t = tex(vec2(v * 0.23 + 0.4, u * 0.02 - uTime * 0.34));
+    float line = smoothstep(0.58, 0.72, s * 0.6 + t * 0.4);
+    col = mix(vec3(0.35, 0.95, 1.0), vec3(1.0), line);
+    a = (0.07 + line * 0.55) * k * smoothstep(3.0, 16.0, distance(cameraPosition, vPlace));
+  } else if (kind < 4.5) {
+    float s = tex(vec2(v * 0.09 + u * 0.006, u * 0.012 - uTime * 0.16));
+    float line = smoothstep(0.6, 0.74, s);
+    col = mix(vec3(0.82, 0.97, 1.0), vec3(1.0, 0.95, 0.7), line * 0.5);
+    a = (0.04 + line * 0.5) * k * smoothstep(5.0, 26.0, distance(cameraPosition, vPlace));
+  } else if (kind < 5.5) {
+    float s = 0.6 + 0.4 * sin(uTime * 0.7 + v);
+    col = vec3(0.75, 1.0, 0.95);
+    a = k * 0.2 * s * uUnder;
   } else if (kind > 7.5) {
     // Soft heaps that drift. Each layer has more holes than the one below it.
     vec2 q = vPlace.xz;
@@ -272,7 +332,9 @@ void main() {
     a *= smoothstep(5.0, 34.0, distance(cameraPosition, vPlace)) * (1.0 - uUnder);
     float crown = smoothstep(low, low + 0.36, body);
     col = mix(mix(vec3(0.78, 0.85, 0.93), uSky, 0.35), vec3(1.0), 0.35 + 0.65 * crown);
+#ifndef FINE
     col *= mix(vec3(1.0), uSunTint, 0.55);
+#endif
   } else if (kind > 6.5) {
     // Ropes of water with clear gaps, so the road beyond stays in view. A rope
     // hangs from top to bottom; only the light in it runs down.
@@ -291,12 +353,13 @@ void main() {
   if (a < 0.012) discard;
 #ifdef FINE
   if (kind > 1.5 && kind < 2.5 || kind > 6.5 && kind < 8.5) {
-    float sun = sunAt(vPlace, uSunDir);
-    col *= mix(vec3(0.62, 0.74, 0.88), vec3(1.02) + uSunHue * 0.12, sun);
-  }
-#endif
-#ifdef FINE
-  if (kind > 1.5 && kind < 8.5) {
+    // White water takes the light of the place. Some of it comes through.
+    vec3 n = kind > 7.5 ? vec3(0.0, 1.0, 0.0) : normalize(vNormal);
+    if (dot(n, cameraPosition - vPlace) < 0.0) n = -n;
+    float sun = sunAt(vPlace, uSunDir) * cloudAt(vPlace.xz);
+    col *= ambientAt(n) * 1.15 + uSunHue * sun * (0.45 + 0.6 * max(0.0, dot(n, uSunDir)));
+    col += lampAt(vPlace, n) * 0.6;
+  } else if (kind > 1.5 && kind < 8.5) {
     if (!(kind > 5.5 && kind < 6.5)) col *= 1.0 - 0.72 * uNight;
     col += lampAt(vPlace, vec3(0.0, 1.0, 0.0)) * 0.2;
   }
@@ -569,7 +632,7 @@ export function buildWater(stage: Stage, theme: Theme) {
     // Draw both faces in one call; the shader tells them apart.
     forceSinglePass: true,
     fog: true,
-    defines: litDefines(),
+    defines: { ...litDefines(), CHURNS },
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
       ...lit,
@@ -580,9 +643,16 @@ export function buildWater(stage: Stage, theme: Theme) {
       uSky: clock.uSky,
       uNoise: clock.uNoise,
       uShoal: { value: new T.Color(theme.water?.shoal ?? '#3fb8a8') },
-      uBasin: { value: new T.Color(theme.water?.basin ?? '#04394f') },
+      uChurn: {
+        value: Array.from({ length: CHURNS }, (_, i) => {
+          const c = theme.water?.churn?.(stage)[i]
+          return new T.Vector4(c?.x, c?.z, c?.r ?? 1, c?.power ?? 0)
+        }),
+      },
+      uBasin: { value: new T.Color(theme.water?.basin ?? '#07587f') },
     },
   })
+  geo.computeVertexNormals()
   const pieces = new Pieces(geo, mat, sheet.marks)
   pieces.mesh.renderOrder = 1
   return {
