@@ -4,7 +4,7 @@
   inset: 0;
   z-index: 8;
   overflow: hidden;
-  background: #0b1c40;
+  background: #301a36;
   color: #fff;
   font-size: calc(1.55 * var(--u));
   animation: tour-in 0.35s ease-out;
@@ -20,16 +20,11 @@
   }
 }
 #tour h1 {
-  font: 400 calc(5.2 * var(--u)) / 1 var(--font);
-  letter-spacing: -0.01em;
-  text-shadow: 0 0.07em 0 #07132c;
+  font: 900 calc(5.2 * var(--u)) / 1 var(--font);
+  text-shadow: 0 0.07em 0 #231227;
 }
 #tour .tour-over {
-  font:
-    800 calc(1.65 * var(--u)) / 1.2 Barlow,
-    sans-serif;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font: 900 calc(1.65 * var(--u)) / 1.2 var(--type);
   color: #ffdc35;
   margin-bottom: 0.35em;
 }
@@ -46,10 +41,10 @@
   background:
     repeating-linear-gradient(
       112deg,
-      #0b1c4026 0 calc(5 * var(--u)),
-      #0b1c4059 0 calc(10 * var(--u))
+      #301a3626 0 calc(5 * var(--u)),
+      #301a3659 0 calc(10 * var(--u))
     ),
-    linear-gradient(#0a183999, #0a1839cc);
+    linear-gradient(#2b173199, #2b1731cc);
 }
 #tour > :not(.tour-back, .tour-stage, .confetti) {
   position: absolute;
@@ -113,8 +108,8 @@
   left: 0;
   top: 0;
   padding: 0.12em 0.42em 0.1em;
-  font: 400 calc(1.5 * var(--u)) / 1.1 var(--font);
-  background: #0b1c40d9;
+  font: 900 calc(1.5 * var(--u)) / 1.1 var(--font);
+  background: #301a36d9;
   border-radius: 0 0 0.4em;
 }
 .tour-route li.done b {
@@ -123,7 +118,7 @@
 }
 .tour-route li.now b {
   background: #ffdc35;
-  color: #10203f;
+  color: #311d36;
 }
 
 /* Standings */
@@ -149,12 +144,8 @@
   top: 0;
   right: calc(2 * var(--u));
   display: flex;
-  font:
-    800 calc(1.25 * var(--u)) / 1 Barlow,
-    sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #bcd4ff;
+  font: 900 calc(1.25 * var(--u)) / 1 var(--type);
+  color: #f9e5b9;
 }
 .tour-heads span:first-child {
   width: calc(21 * var(--u));
@@ -183,13 +174,13 @@
   border-radius: calc(1.3 * var(--u));
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--c) 78%, #0b1c40),
-    color-mix(in srgb, var(--c) 30%, #10244e) 46%,
-    #10244e
+    color-mix(in srgb, var(--c) 78%, #301a36),
+    color-mix(in srgb, var(--c) 30%, #3a2040) 46%,
+    #3a2040
   );
   box-shadow:
     inset 0 0 0 calc(0.18 * var(--u)) #ffffff2e,
-    0 calc(0.45 * var(--u)) 0 #07132c;
+    0 calc(0.45 * var(--u)) 0 #231227;
   animation: tour-slide 0.55s calc((var(--i)) * 0.16s)
     cubic-bezier(0.2, 1, 0.3, 1) backwards;
 }
@@ -204,13 +195,13 @@
 .tour-row.first {
   box-shadow:
     inset 0 0 0 calc(0.26 * var(--u)) #ffdc35,
-    0 calc(0.45 * var(--u)) 0 #07132c;
+    0 calc(0.45 * var(--u)) 0 #231227;
 }
 .tour-place {
   width: calc(7.4 * var(--u));
   text-align: center;
-  font: 400 calc(5 * var(--u)) / 1 var(--font);
-  text-shadow: 0 0.07em 0 #07132c80;
+  font: 900 calc(5 * var(--u)) / 1 var(--font);
+  text-shadow: 0 0.07em 0 #23122780;
 }
 .tour-row.first .tour-place {
   color: #ffe55c;
@@ -222,10 +213,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.28em;
-  font:
-    800 calc(1.7 * var(--u)) / 1 Barlow,
-    sans-serif;
-  color: #c4d3f2;
+  font: 900 calc(1.7 * var(--u)) / 1 var(--type);
+  color: #f9e3b4;
   opacity: 0;
   transition: opacity 0.3s 0.4s;
 }
@@ -266,7 +255,7 @@
   width: calc(6.2 * var(--u));
   height: calc(6.2 * var(--u));
   flex: none;
-  filter: drop-shadow(0 calc(0.2 * var(--u)) 0 #07132c66);
+  filter: drop-shadow(0 calc(0.2 * var(--u)) 0 #23122766);
 }
 .tour-name {
   flex: 1;
@@ -274,11 +263,11 @@
 }
 .tour-name strong {
   display: block;
-  font: 400 calc(3 * var(--u)) / 1 var(--font);
+  font: 900 calc(3 * var(--u)) / 1 var(--font);
 }
 .tour-name span {
   font-size: calc(1.45 * var(--u));
-  color: #dce9ff;
+  color: #fcf0d6;
 }
 .tour-time,
 .tour-gain,
@@ -286,15 +275,13 @@
   font-variant-numeric: tabular-nums;
 }
 .tour-time {
-  font:
-    700 calc(2.1 * var(--u)) / 1 Barlow,
-    sans-serif;
-  color: #dce9ff;
+  font: 700 calc(2.1 * var(--u)) / 1 var(--type);
+  color: #fcf0d6;
 }
 .tour-gain {
   width: calc(8.4 * var(--u));
   text-align: right;
-  font: 400 calc(3.1 * var(--u)) / 1 var(--font);
+  font: 900 calc(3.1 * var(--u)) / 1 var(--font);
   color: #ffdc35;
 }
 .counting .tour-gain {
@@ -309,7 +296,7 @@
   width: 0;
   overflow: hidden;
   text-align: right;
-  font: 400 calc(4.6 * var(--u)) / 1.15 var(--font);
+  font: 900 calc(4.6 * var(--u)) / 1.15 var(--font);
   transition: width 0.35s;
 }
 .totals .tour-total {
@@ -327,7 +314,7 @@
   border: calc(0.55 * var(--u)) solid #fff;
   rotate: -1.6deg;
   box-shadow:
-    0 calc(0.9 * var(--u)) 0 #07132c,
+    0 calc(0.9 * var(--u)) 0 #231227,
     0 calc(2.6 * var(--u)) calc(5 * var(--u)) #0009;
   animation: tour-deal 0.65s cubic-bezier(0.2, 1.2, 0.35, 1) backwards;
 }
@@ -366,18 +353,12 @@
 }
 .tour-place-name {
   margin-top: 0.7em;
-  font:
-    800 calc(1.75 * var(--u)) / 1.1 Barlow,
-    sans-serif;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font: 900 calc(1.75 * var(--u)) / 1.1 var(--type);
   color: var(--tint);
 }
 .tour-tease {
   margin: 0.45em 0 1.2em;
-  font:
-    600 calc(2.35 * var(--u)) / 1.25 Barlow,
-    sans-serif;
+  font: 600 calc(2.35 * var(--u)) / 1.25 var(--type);
 }
 .tour-copy .tour-route li {
   width: calc(5.4 * var(--u));
@@ -400,16 +381,16 @@
   gap: calc(0.9 * var(--u));
   padding: calc(0.7 * var(--u)) calc(1.2 * var(--u));
   border-radius: calc(1.1 * var(--u));
-  background: #10244ef2;
+  background: #3a2040f2;
   box-shadow:
-    inset 0 0 0 calc(0.2 * var(--u)) color-mix(in srgb, var(--c) 60%, #10244e),
-    0 calc(0.4 * var(--u)) 0 #07132c;
+    inset 0 0 0 calc(0.2 * var(--u)) color-mix(in srgb, var(--c) 60%, #3a2040),
+    0 calc(0.4 * var(--u)) 0 #231227;
 }
 .tour-crew li.ready {
-  background: color-mix(in srgb, var(--c) 42%, #10244e);
+  background: color-mix(in srgb, var(--c) 42%, #3a2040);
   box-shadow:
     inset 0 0 0 calc(0.26 * var(--u)) var(--c),
-    0 calc(0.4 * var(--u)) 0 #07132c;
+    0 calc(0.4 * var(--u)) 0 #231227;
 }
 .tour-crew svg {
   width: calc(4.6 * var(--u));
@@ -422,25 +403,23 @@
 }
 .tour-crew b {
   display: block;
-  font: 400 calc(2 * var(--u)) / 1.05 var(--font);
+  font: 900 calc(2 * var(--u)) / 1.05 var(--font);
 }
 .tour-crew span {
   font-size: calc(1.4 * var(--u));
-  color: #cfe2ff;
+  color: #fbebca;
 }
 .tour-crew .waiting span {
   color: #ffdc35;
 }
 .tour-crew i {
-  font: 400 calc(3 * var(--u)) / 1 var(--font);
+  font: 900 calc(3 * var(--u)) / 1 var(--font);
   color: #ffe55c;
 }
 #tour .tour-hint {
   left: calc(4.8 * var(--u));
   bottom: calc(5 * var(--u));
-  font:
-    600 calc(2 * var(--u)) / 1.2 Barlow,
-    sans-serif;
+  font: 600 calc(2 * var(--u)) / 1.2 var(--type);
 }
 
 /* The podium */
@@ -452,10 +431,10 @@
 }
 #tour[data-view='podium']::before {
   background: linear-gradient(
-    #0a1839b3,
+    #2b1731b3,
     transparent 24%,
     transparent 58%,
-    #0a1839e6
+    #2b1731e6
   );
 }
 #tour[data-view='podium'] header {
@@ -502,14 +481,14 @@
   gap: calc(0.6 * var(--u));
   padding: calc(1.4 * var(--u)) calc(2 * var(--u));
   border-radius: calc(1.4 * var(--u));
-  background: color-mix(in srgb, var(--c) 34%, #10244e);
+  background: color-mix(in srgb, var(--c) 34%, #3a2040);
 }
 .tour-podium li[data-place='1'] {
   order: -1;
   box-shadow: inset 0 0 0 calc(0.3 * var(--u)) #ffdc35;
 }
 .tour-podium b {
-  font: 400 calc(3 * var(--u)) / 1 var(--font);
+  font: 900 calc(3 * var(--u)) / 1 var(--font);
   color: #ffe55c;
 }
 .tour-podium svg {
@@ -518,7 +497,7 @@
 }
 .tour-podium strong {
   display: block;
-  font: 400 calc(2.6 * var(--u)) / 1.1 var(--font);
+  font: 900 calc(2.6 * var(--u)) / 1.1 var(--font);
 }
 #tour .tour-awards {
   left: calc(3.4 * var(--u));
@@ -539,12 +518,12 @@
   border-radius: calc(1.1 * var(--u));
   background: linear-gradient(
     160deg,
-    color-mix(in srgb, var(--c) 46%, #10244e),
-    #10244e
+    color-mix(in srgb, var(--c) 46%, #3a2040),
+    #3a2040
   );
   box-shadow:
     inset 0 0 0 calc(0.2 * var(--u)) #ffffff33,
-    0 calc(0.4 * var(--u)) 0 #07132c;
+    0 calc(0.4 * var(--u)) 0 #231227;
   opacity: 0;
 }
 .awarding .tour-awards li {
@@ -567,16 +546,12 @@
 }
 .tour-awards em {
   display: block;
-  font:
-    800 calc(1.15 * var(--u)) / 1.1 Barlow,
-    sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #cfe2ff;
+  font: 900 calc(1.15 * var(--u)) / 1.1 var(--type);
+  color: #fbebca;
 }
 .tour-awards strong {
   display: block;
-  font: 400 calc(2.05 * var(--u)) / 1.1 var(--font);
+  font: 900 calc(2.05 * var(--u)) / 1.1 var(--font);
   color: #ffe55c;
 }
 .tour-awards span {

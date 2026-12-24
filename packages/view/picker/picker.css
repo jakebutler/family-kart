@@ -44,10 +44,10 @@
   border-radius: 50%;
   background: #ffffffa8;
   box-shadow:
-    0 calc(4 * var(--u)) #d0ecff,
-    0 calc(7 * var(--u)) #243456,
+    0 calc(4 * var(--u)) #fbeccb,
+    0 calc(7 * var(--u)) #45314a,
     0 calc(11 * var(--u)) var(--paint),
-    0 calc(15 * var(--u)) #17264d;
+    0 calc(15 * var(--u)) #3b2541;
 }
 .picker-stage canvas {
   position: absolute;
@@ -66,29 +66,24 @@
   inset: auto 0 0;
   padding: calc(7 * var(--u)) calc(14 * var(--u)) calc(9 * var(--u));
   text-align: center;
-  background: #0d1c40e8;
+  background: #311b36e8;
 }
 .picker-who h2 {
   margin: 0;
-  font:
-    400 calc(29 * var(--u)) / 1 'Racing Sans One',
-    Impact,
-    sans-serif;
+  font: 900 calc(29 * var(--u)) / 1 var(--type);
   color: #ffd84a;
-  text-shadow: 0 calc(2 * var(--u)) #03112f;
+  text-shadow: 0 calc(2 * var(--u)) #241028;
 }
 .picker-who p {
   margin: calc(3 * var(--u)) 0 0;
-  font:
-    600 calc(13.5 * var(--u)) / 1.2 Barlow,
-    sans-serif;
+  font: 600 calc(13.5 * var(--u)) / 1.2 var(--type);
   text-wrap: balance;
 }
 .picker-who small {
   display: block;
   margin-top: calc(3 * var(--u));
   font-size: calc(11.5 * var(--u));
-  color: #a9c6ee;
+  color: #f7d998;
 }
 .picker-choices {
   display: flex;
@@ -116,9 +111,9 @@
   background: linear-gradient(
     168deg,
     color-mix(in srgb, var(--paint) 78%, #fff),
-    color-mix(in srgb, var(--paint) 72%, #10244e)
+    color-mix(in srgb, var(--paint) 72%, #3a2040)
   );
-  box-shadow: 0 calc(3 * var(--u)) #061226;
+  box-shadow: 0 calc(3 * var(--u)) #1f1023;
   transition:
     transform 0.12s,
     border-color 0.12s;
@@ -142,14 +137,10 @@
   inset: auto 0 0;
   padding: calc(2 * var(--u)) 0 calc(3 * var(--u));
   overflow: hidden;
-  font:
-    800 calc(13.5 * var(--u)) / 1 'Barlow Condensed',
-    Barlow,
-    sans-serif;
-  letter-spacing: 0.03em;
+  font: 900 calc(13.5 * var(--u)) / 1 var(--type);
   white-space: nowrap;
   text-align: center;
-  background: #0b1a3cc4;
+  background: #2e1933c4;
 }
 .picker-faces i {
   position: absolute;
@@ -161,11 +152,8 @@
   display: grid;
   place-items: center;
   border-radius: calc(9 * var(--u));
-  font:
-    800 calc(12 * var(--u)) / 1 'Barlow Condensed',
-    Barlow,
-    sans-serif;
-  color: #0b1a3c;
+  font: 900 calc(12 * var(--u)) / 1 var(--type);
+  color: #2e1933;
   background: #fff;
 }
 .picker-faces i:empty {
@@ -180,7 +168,7 @@
   border-color: #ffe25c;
   box-shadow:
     0 0 0 calc(2 * var(--u)) #ffe25c,
-    0 calc(5 * var(--u)) #061226;
+    0 calc(5 * var(--u)) #1f1023;
   transform: scale(1.045);
 }
 .picker button:active:not(:disabled) {
@@ -207,19 +195,29 @@
   gap: calc(8 * var(--u));
 }
 .picker .picker-done {
+  position: relative;
   flex: none;
-  padding: 0 calc(16 * var(--u)) calc(3 * var(--u));
-  border: calc(2 * var(--u)) solid #ffe785;
-  border-radius: calc(13 * var(--u));
-  font:
-    400 calc(23 * var(--u)) / 1 'Racing Sans One',
-    Impact,
-    sans-serif;
-  color: #0d1a37;
-  background: linear-gradient(#ffe971, #ffc71d);
-  box-shadow:
-    0 calc(4 * var(--u)) #b2690a,
-    inset 0 calc(2 * var(--u)) #fff8c7;
+  padding: calc(3 * var(--u)) calc(18 * var(--u)) 0;
+  border: 0;
+  border-radius: 0.95em 0.8em 1em 0.75em / 0.8em 1em 0.75em 0.95em;
+  font: 900 calc(25 * var(--u)) / 1 var(--type);
+  color: var(--cream);
+  background:
+    radial-gradient(
+      circle at 30% 0,
+      rgba(255, 255, 255, 0.22),
+      transparent 55%
+    ),
+    var(--cranberry);
+  box-shadow: 0 calc(4 * var(--u)) var(--cranberry-deep);
+}
+.picker .picker-done::after {
+  content: '';
+  position: absolute;
+  inset: calc(5 * var(--u));
+  border: calc(2 * var(--u)) dashed rgba(255, 243, 220, 0.7);
+  border-radius: inherit;
+  pointer-events: none;
 }
 .picker-outfits button {
   flex: 1;
@@ -227,7 +225,7 @@
   align-items: center;
   gap: calc(4 * var(--u));
   padding: 0 calc(6 * var(--u)) 0 calc(2 * var(--u));
-  background: #1c3666;
+  background: #4c2e53;
   text-align: left;
 }
 .picker-outfits .picker-face {
@@ -237,10 +235,9 @@
   height: calc(54 * var(--u));
 }
 .picker-outfits b {
-  font:
-    800 calc(15 * var(--u)) / 1.02 'Barlow Condensed',
-    Barlow,
-    sans-serif;
+  min-width: 0;
+  font: 900 calc(13 * var(--u)) / 1.05 var(--type);
+  overflow-wrap: anywhere;
 }
 .picker-outfits button:nth-last-child(3):first-child .picker-face,
 .picker-outfits button:nth-last-child(3):first-child ~ button .picker-face {

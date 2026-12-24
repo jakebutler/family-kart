@@ -5,42 +5,44 @@ export const gpCourses = {
   falls: {
     name: 'Snoqualmie Falls GP',
     place: 'Snoqualmie',
-    tease: 'Shoot the rapids and fly off the falls',
+    tease: 'Fly off the falls and dive through the lake',
     color: '#5fe0c0',
   },
   lindsay: {
     name: 'Citrus Crossing GP',
     place: 'Lindsay',
-    tease: 'Dodge giant oranges before the big freeze',
+    tease: 'Roll downhill inside a giant orange',
     color: '#ffa531',
   },
   francisco: {
     name: 'Japantown GP',
     place: 'San Francisco',
-    tease: 'Climb the pagoda, glide by the Golden Gate',
+    tease: 'Grind the cables of the Golden Gate',
     color: '#ff8fc4',
   },
   longbeach: {
     name: 'Retro Row GP',
     place: 'Long Beach',
-    tease: 'Ride the coaster, the ship and the big wave',
+    tease: 'Upside down on a coaster, then into the wave',
     color: '#ff6f91',
   },
   segundo: {
     name: 'Jetstream Junction GP',
     place: 'El Segundo',
-    tease: 'Race through a jumbo jet and take off',
+    tease: 'Ride a rocket up to the space station',
     color: '#6fc6ff',
   },
   rosemary: {
     name: 'Rosemary Row GP',
     place: 'Murrieta',
-    tease: 'Beat a giant goalkeeper, hit a home run',
+    tease: 'Toy karts at home, and down the chimney',
     color: '#a5e34f',
   },
 } as const
 
 export type GpKey = keyof typeof gpCourses
+/** Its name without the letters that only grown-ups need. */
+export const plainName = (key: GpKey) => gpCourses[key].name.replace(/ GP$/, '')
 export const gpKeys = Object.keys(gpCourses) as GpKey[]
 
 /** The same answer as `isGpCourse`, without loading the courses themselves. */

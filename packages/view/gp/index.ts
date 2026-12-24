@@ -3,6 +3,7 @@ import { crew, names } from '../../contracts/crew'
 import { inBall } from '../../gp/rides/ball'
 import { locate } from '../../gp/rides/mag'
 import { groundHeight, project, segmentIndex } from '../../gp/track'
+import { Flyover } from './flyover'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { initGp } from '../../gp/race'
 import { defaultTune } from '../../gp/tune'
@@ -1106,6 +1107,25 @@ export class GpWorld {
     this.caption = SHOTS.chase
   }
 
+  private flyover?: Flyover
+  /** The look round before the race. */
+  get flight() {
+    return (this.flyover ??= new Flyover(
+      this.track,
+      this.reduced,
+      this.theme.reel,
+    ))
+  }
+  fly(cam: T.PerspectiveCamera, t: number) {
+    const karts = this.race?.gp?.karts
+    if (!karts?.length) return
+    this.flight.aim(cam, t, karts)
+    this.streak = 0
+    cam.updateMatrixWorld()
+    this.showKarts(karts[0], cam, false)
+    this.look(cam)
+  }
+
   /** Somebody who only watches would like to see another driver. */
   another(seat: number) {
     this.spectators[seat]?.director.next(this.racing().map(asStar))
@@ -1179,6 +1199,7 @@ export class GpWorld {
 
 export type { GpQuality }
 export { capsOf }
+export { lease, type Lease } from './lease'
 export { Pace } from './pace'
 export { breathe, longest, stroll } from './steps'
 

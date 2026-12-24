@@ -26,7 +26,7 @@ const errors = []
 try {
   const tv = await browser.newPage({ viewport: { width: 640, height: 360 } })
   tv.setDefaultTimeout(90000)
-  await tv.goto(base + '/host/')
+  await tv.goto(base + '/host/?fly=0')
   await tv.locator('#garage:enabled').waitFor()
   const code = (await tv.locator('#code').textContent()).trim()
 

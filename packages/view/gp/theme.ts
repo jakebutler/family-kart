@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import type { Take } from './flyover'
 import type { Keys } from '../../gp/courses/kit'
 import type { GpDebris, GpMag, GpRail } from '../../gp/rides/types'
 import type {
@@ -232,6 +233,11 @@ export type Theme = {
   /** What stops karts at the edge. `bend`: this is the outside of a corner. */
   rail(p: GpSample, side: number, n: number, bend: boolean): Rail | null
   spans?: readonly Span[]
+  /**
+   * The best stretches for the look round before a race. Without them it picks
+   * some by itself: see `flyover.ts`.
+   */
+  reel?: readonly Take[]
   /** A tunnel in which karts and drivers are seen through, by station. */
   xray?: readonly [s0: number, s1: number]
   /**
