@@ -7,7 +7,7 @@ import { fixtures, looseBall, PARK } from './cast-park'
 import { TOWN } from './cast-town'
 import { WILD } from './cast-wild'
 import { creek, rapids } from './creek'
-import { drain, drainLook } from './drain'
+import { drain, iron, trickle } from './drain'
 import { lawn, pot } from './lawn'
 import { park } from './park'
 import { poolWater, yard } from './yard'
@@ -42,7 +42,7 @@ export const rosemary: Theme = {
   clearings: [],
   plant() {},
   build: [room, row, park, drain, creek, lawn, yard],
-  mag: (ride) => (ride.pipe ? drainLook() : undefined),
+  mag: (ride, stage) => (ride.pipe ? iron(stage, ride) : undefined),
   deck: (d) =>
     d.s0 === R.branch[0]
       ? {
@@ -58,6 +58,7 @@ export const rosemary: Theme = {
     front(sheet, stage) {
       rapids(sheet, stage)
       poolWater(sheet)
+      trickle(sheet, stage)
     },
   },
   *cast(stage, phone) {

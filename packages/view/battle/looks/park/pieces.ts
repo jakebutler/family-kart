@@ -2,6 +2,7 @@ import type { Block, Room } from '../../../../battle'
 import { type Bag, hash, KIND } from '../../../gp/mesh'
 import { bushFor, PLANTS } from '../../../gp/foliage'
 import { person } from '../../../gp/people'
+import type { Model } from '../../../gp/stamps'
 import { ball, hang, lathe, pipe } from '../../../gp/shapes'
 import { groundAt } from '../../stock'
 import {
@@ -415,47 +416,57 @@ export function hedge(b: Bag, far: boolean, blk: Block, seed: number) {
   const [w, h, l] = [2 * blk.hx, blk.y1, 2 * blk.hz]
   b.kind = KIND.hedge
   b.bevel = far ? 0 : 0.28
-  b.box('#3f8f3f', 0, h / 2 - 0.1, 0, w - 0.1, h + 0.2, l - 0.1)
+  b.box('#2f7434', 0, h / 2 - 0.1, 0, w - 0.2, h + 0.1, l - 0.2)
   b.bevel = undefined
   const long = w >= l
-  const [n, m] = [
-    Math.max(2, Math.round(Math.max(w, l) / 0.72)),
-    Math.max(2, Math.round(Math.min(w, l) / 0.8)),
-  ]
+  const [run, deep] = [Math.max(w, l), Math.min(w, l)]
   const hues = ['#235f2c', '#6fb848']
+  // Two rows of clipped hedge, whose small leaves stand out on every side.
+  const n = Math.max(1, Math.round(run / 1.42))
   for (let i = 0; i < n; i++)
-    for (let j = 0; j < m; j++) {
-      const u = ((i + 0.5) / n - 0.5) * (Math.max(w, l) - 0.3)
-      const v = ((j + 0.5) / m - 0.5) * (Math.min(w, l) - 0.3)
-      b.stamp(bushFor(0.5), {
+    for (const s of [-1, 1]) {
+      const [u, v] = [((i + 0.5) / n - 0.5) * (run - 0.06), s * deep * 0.235]
+      b.stamp(PLANTS.hedge, {
         x: long ? u : v,
-        y: h - 0.12,
         z: long ? v : u,
-        turn: hash(i * 7 + j + seed) * 6,
-        size: [0.52, 0.2 + 0.05 * hash(i + j * 3), 0.52],
-        hues,
+        turn:
+          (long ? Math.PI / 2 : 0) + (hash(i + s + seed) > 0.5 ? Math.PI : 0),
+        size: [(deep * 0.56) / 0.86, h / 1.02, (1.05 * run) / n / 1.4],
+        hues: ['#2c6b30', '#6fb848', '#6b4a36', '#ffffff'],
       })
     }
   for (const s of [-1, 1]) {
+    const end = s * (run / 2 - 0.2)
+    b.stamp(PLANTS.hedge, {
+      x: long ? end : 0,
+      z: long ? 0 : end,
+      turn: long ? 0 : Math.PI / 2,
+      size: [0.5, h / 1.03, (deep - 0.06) / 1.42],
+      hues: ['#2c6b30', '#6fb848', '#6b4a36', '#ffffff'],
+    })
     const [x, z] = long
       ? [s * (w / 2 - l * 0.42), 0]
       : [0, s * (l / 2 - w * 0.42)]
-    const r = Math.min(w, l) * 0.42
-    b.stamp(bushFor(r), { x, y: h + r * 0.75, z, size: r, hues })
+    const r = deep * 0.42
+    // A clipped ball: the model of a far larger one has leaves as small as these.
+    b.stamp(bushFor(3), { x, y: h + r * 0.75, z, size: r, hues })
   }
 }
+/** Leaves of autumn, from the shade to the sun, and the bark. */
+export const COPPER = ['#9c3b1c', '#f0913a', '#6b4a36', '#f0913a']
+export const GOLDEN = ['#b5781a', '#ffd65a', '#6b4a36', '#ffd65a']
 
-/** One of the great trees. The trunk is as thick as its block. */
 export function tree(b: Bag, blk: { r: number; style?: number }, seed: number) {
-  const kinds = [
-    { model: PLANTS.oak, tall: 0.92 },
-    { model: PLANTS.birch, tall: 0.86 },
+  const kinds: { model: Model; tall: number; hues?: string[] }[] = [
+    { model: PLANTS.lime, tall: 0.92 },
+    { model: PLANTS.lime, tall: 0.86, hues: COPPER },
     { model: PLANTS.cherry, tall: 1.05 },
-    { model: PLANTS.oak, tall: 0.98 },
+    { model: PLANTS.lime, tall: 0.98, hues: GOLDEN },
   ]
-  const { model, tall } = kinds[Math.abs(blk.style ?? seed) % kinds.length]
+  const { model, tall, hues } =
+    kinds[Math.abs(blk.style ?? seed) % kinds.length]
   const k = tall * (0.95 + 0.2 * hash(seed))
-  b.stamp(model, { turn: seed * 2.1, size: k })
+  b.stamp(model, { turn: seed * 2.1, size: k, hues })
 }
 
 /** A table with benches and a cloth of checks, laid for six. */

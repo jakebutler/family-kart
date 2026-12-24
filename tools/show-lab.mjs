@@ -90,7 +90,7 @@ for (const job of args) {
       [Number(a), Number(b), Number(c)],
     )
     if (Number(c)) await snap(`join-${a}`, from)
-  } else if (kind === 'prize')
+  } else if (kind === 'prize' && a)
     // prize:70/0/80/60 with these looks in seats 1 to 4, who came in 1st to 4th
     await page.evaluate((s) => window.show.prize(s.split('/').map(Number)), a)
   else if (kind === 'play')

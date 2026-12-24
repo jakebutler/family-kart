@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { COURSES } from '../packages/gp/courses'
-import { compileTrack } from '../packages/gp/track'
+import { compileTrack, frameOf, type GpFrame } from '../packages/gp/track'
 import '../packages/view/gp/all'
 import { Clones, DETAIL } from '../packages/view/gp/clones'
 import { plotSteps } from '../packages/view/gp/plot'
@@ -38,6 +38,11 @@ export function sketchCourse() {
 
   const place = (s: number, lat: number, up: number) => {
     const p = track.samples[((Math.round(s / 2) % count) + count) % count]
+    if (p.mag) {
+      // On the ceiling, up is down.
+      const f = frameOf(p, lat, up, {} as GpFrame)
+      return new T.Vector3(f.x, f.y, f.z)
+    }
     return new T.Vector3(
       p.x - p.nx * lat,
       p.y - p.ny * lat + up,
@@ -50,9 +55,12 @@ export function sketchCourse() {
       job.split(',').map(Number)
     const cam = new T.PerspectiveCamera(64, W / H, 0.1, 1000)
     cam.position.copy(place(s - back, side, up))
+    const foot = place(s, 0, 0)
+    if (track.samples[Math.round(s / 2) % count].mag)
+      cam.up.subVectors(place(s, 0, 1), foot).normalize()
     cam.lookAt(place(s + ahead, lat, look))
     const paper = new Paper(cam, 260)
-    const room = scenery.roomAt(s)
+    const room = scenery.roomAt(s - back)
     const ground = drawScenery(paper, scenery, cam, reachOf(caps, false), room)
     for (const shape of alive) drawShape(paper, shape)
     const frustum = new T.Frustum().setFromProjectionMatrix(

@@ -111,11 +111,11 @@ const horizon = `
         vec3(0.2, 0.2, 0.21), m.w, m.w * 0.62, 1.0);
       // Gullies fan out from the summit: snow lies in them, rock stands between.
       vec2 q = vec2(dx / (deep + 0.3), deep);
-      float g1 = texture2D(uNoise, vec2(q.x * 1.9 + seed, q.y * 0.35)).g;
+      float g1 = texture2D(uNoise, vec2(q.x * 1.1 + seed, q.y * 0.4)).g;
       float g2 = texture2D(uNoise, vec2(q.x * 5.3 - seed, q.y * 0.9 + 0.4)).g;
       float g3 = texture2D(uNoise, vec2(az * 23.0, d.y * 11.0)).g;
-      float rib = 0.44 * g1 + 0.34 * g2 + 0.22 * g3;
-      float bare = smoothstep(0.5, 0.58, rib + 0.05 * deep) * smoothstep(-0.02, 0.03, d.y - m.w);
+      float rib = 0.66 * g1 + 0.18 * g2 + 0.16 * g3;
+      float bare = smoothstep(0.52, 0.6, rib + 0.05 * deep) * smoothstep(-0.02, 0.03, d.y - m.w);
       hue *= 0.84 + 0.42 * g2 * g3 + 0.12 * (g1 - 0.5);
       hue = mix(hue, hue * vec3(0.4, 0.42, 0.5), bare * (k == 4 ? 0.62 : 0.86));
       col = mix(uFog, hue, smoothstep(0.02, 0.24, d.y) * 0.82 + 0.1);

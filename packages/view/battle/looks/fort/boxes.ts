@@ -351,6 +351,243 @@ function hand(
   }
 }
 
+const PEN = '#2b1b12'
+const CRAYONS = ['#d8392c', '#2f74c9', '#3a9a4c', '#f0b21e', '#a14bbd', PEN]
+
+/** What a printer, or a child with crayons, left on the plain side of a box. */
+export function doodle(
+  b: Bag,
+  w: number,
+  h: number,
+  z: number,
+  corner: Corner,
+  seed: number,
+  mid = 0,
+) {
+  const { kind } = b
+  b.kind = KIND.plain
+  const s = Math.sign(z)
+  const frame =
+    s > 0 ? upright(mid, 0, z + 0.01) : upright(mid, 0, z - 0.01, Math.PI)
+  // A layer on top of that one.
+  const nose =
+    s > 0 ? upright(mid, 0, z + 0.02) : upright(mid, 0, z - 0.02, Math.PI)
+  const put = (line: P2[], color: string, holes?: P2[][]) =>
+    card(b, color, frame, line, { thick: 0.012, folded: true, holes })
+  // A stroke of a fat pen, never quite straight.
+  const stroke = (pts: P2[], color: string, r = 0.035) => {
+    const sides = pts.map(([x, y], i): [P2, P2] => {
+      const [p, q] = [
+        pts[Math.max(0, i - 1)],
+        pts[Math.min(pts.length - 1, i + 1)],
+      ]
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+      const k = (r * (0.8 + 0.5 * hash(seed + i * 3.7))) / l
+      const [nx, ny] = [-(q[1] - p[1]) * k, (q[0] - p[0]) * k]
+      return [
+        [x + nx, y + ny],
+        [x - nx, y - ny],
+      ]
+    })
+    put([...sides.map((p) => p[0]), ...sides.map((p) => p[1]).reverse()], color)
+  }
+  const curve = (
+    x: number,
+    y: number,
+    r: number,
+    from: number,
+    to: number,
+    n = 14,
+  ) =>
+    Array.from({ length: n + 1 }, (_, i): P2 => {
+      const a = from + ((to - from) * i) / n
+      return [x + Math.cos(a) * r, y + Math.sin(a) * r]
+    })
+  const tone = (i: number) => CRAYONS[Math.floor(hash(seed + i) * 6)]
+  const k = Math.min(1.35, w / 2.1, h / 2.1)
+  const x = (hash(seed * 1.7) - 0.5) * Math.max(0, w - 2.2 * k)
+  const y = h * (0.44 + 0.08 * hash(seed * 2.9))
+  const at = (u: number, v: number): P2 => [x + u * k, y + v * k]
+  const style = Math.floor(hash(seed * 4.3 + 1) * 8)
+  if (style === 0) {
+    // This way up.
+    for (const u of [-0.42, 0.42])
+      put(
+        [
+          [-0.1, -0.5],
+          [0.1, -0.5],
+          [0.1, 0.18],
+          [0.3, 0.18],
+          [0, 0.62],
+          [-0.3, 0.18],
+          [-0.1, 0.18],
+        ].map(([p, q]) => at(u + p, q)),
+        '#5d3417',
+      )
+    put(
+      [
+        [-0.85, -0.78],
+        [0.85, -0.78],
+        [0.85, -0.62],
+        [-0.85, -0.62],
+      ].map(([p, q]) => at(p, q)),
+      '#5d3417',
+    )
+  } else if (style === 1) {
+    // Holes to carry it by, dark inside.
+    for (const u of w > 2.6 ? [-w / 4, w / 4] : [0]) {
+      put(ring(u, h * 0.72, 0.5, 0.2, 20), '#7a4c26')
+      card(b, '#1d110a', nose, ring(u, h * 0.72 - 0.02, 0.43, 0.14, 20), {
+        thick: 0.01,
+        folded: true,
+      })
+    }
+    // Under them a car, in one go.
+    stroke(
+      [
+        at(-0.75, -0.55),
+        at(-0.72, -0.3),
+        at(-0.4, -0.25),
+        at(-0.2, 0.02),
+        at(0.22, 0.02),
+        at(0.42, -0.25),
+        at(0.74, -0.3),
+        at(0.76, -0.55),
+        at(-0.72, -0.56),
+      ],
+      corner.hue,
+      0.04,
+    )
+    for (const u of [-0.42, 0.42])
+      put(ring(...at(u, -0.58), 0.17 * k, 0.17 * k, 16), PEN, [
+        ring(...at(u, -0.58), 0.08 * k, 0.08 * k, 12),
+      ])
+  } else if (style === 2) {
+    // The sun, with a face.
+    put(ring(x, y, 0.46 * k, 0.46 * k, 22), '#f6c02c')
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2
+      const r = i % 2 ? 0.82 : 0.95
+      stroke(
+        [
+          at(Math.cos(a) * 0.57, Math.sin(a) * 0.57),
+          at(Math.cos(a) * r, Math.sin(a) * r),
+        ],
+        '#ef8f1c',
+        0.05,
+      )
+    }
+    for (const u of [-0.16, 0.16])
+      card(b, PEN, nose, ring(...at(u, 0.1), 0.05 * k, 0.08 * k, 12), {
+        thick: 0.01,
+        folded: true,
+      })
+    const smile = curve(x, y, 0.27 * k, -2.6, -0.54, 10)
+    const inner = curve(x, y + 0.03, 0.22 * k, -2.5, -0.64, 10).reverse()
+    card(b, PEN, nose, [...smile, ...inner], { thick: 0.01, folded: true })
+  } else if (style === 3) {
+    // Noughts and crosses. Nobody has won.
+    for (const u of [-0.25, 0.25]) {
+      stroke([at(u, -0.75), at(u + 0.03, 0), at(u - 0.02, 0.75)], PEN, 0.03)
+      stroke([at(-0.75, u), at(0, u - 0.03), at(0.75, u + 0.02)], PEN, 0.03)
+    }
+    for (let i = 0; i < 9; i++) {
+      const [u, v] = [((i % 3) - 1) * 0.5, (Math.floor(i / 3) - 1) * 0.5]
+      const who = 'XOXOOXOXO'[(i + Math.floor(seed)) % 9]
+      if (hash(seed + i * 7) > 0.8) continue
+      if (who === 'O')
+        put(ring(...at(u, v), 0.16 * k, 0.16 * k, 16), '#2f74c9', [
+          ring(...at(u, v), 0.1 * k, 0.1 * k, 14),
+        ])
+      else
+        for (const d of [-1, 1])
+          stroke(
+            [at(u - 0.14, v - d * 0.14), at(u + 0.14, v + d * 0.14)],
+            '#d8392c',
+          )
+    }
+  } else if (style === 4) {
+    // A rainbow over two clouds.
+    for (let i = 0; i < 5; i++)
+      stroke(
+        curve(x, y - 0.35 * k, (0.95 - i * 0.13) * k, 0, Math.PI, 18),
+        ['#d8392c', '#ef8f1c', '#f6c02c', '#3a9a4c', '#2f74c9'][i],
+        0.055 * k,
+      )
+    for (const u of [-0.7, 0.7])
+      for (const [p, q, r] of [
+        [-0.2, 0, 0.17],
+        [0.04, 0.08, 0.23],
+        [0.26, -0.01, 0.16],
+      ])
+        put(ring(...at(u + p, q - 0.42), r * k, r * k, 16), '#fbf6ea')
+  } else if (style === 5) {
+    // How tall everybody is, with a line for each birthday.
+    const top = h * 0.86
+    stroke(
+      [
+        [x, 0.08],
+        [x + 0.02, h / 2],
+        [x, top],
+      ],
+      PEN,
+      0.03,
+    )
+    for (let i = 0; i < 9; i++) {
+      const v = 0.3 + ((top - 0.4) * i) / 8
+      const long = i % 3 ? 0.2 : 0.42
+      stroke(
+        [
+          [x - 0.02, v],
+          [x + long, v + 0.02],
+        ],
+        i % 3 ? PEN : tone(i),
+        0.03,
+      )
+    }
+    put(heart(x + 0.75, top - 0.3, 0.2), '#d8392c')
+    put(ring(x + 0.72, h * 0.45, 0.24, 0.24, 10, 0.45), corner.hue)
+  } else if (style === 6) {
+    // A fish, for whoever sleeps in the middle.
+    const body = curve(x - 0.1 * k, y, 0.55 * k, 0, Math.PI * 2, 24)
+      .slice(0, -1)
+      .map(([p, q]): P2 => [p, y + (q - y) * 0.55])
+    put(body, corner.hue)
+    put(
+      [at(0.36, 0), at(0.85, 0.36), at(0.74, 0), at(0.85, -0.36)],
+      corner.deep,
+    )
+    put(ring(...at(-0.4, 0.08), 0.08 * k, 0.08 * k, 12), '#fbf6ea')
+    put(ring(...at(-0.41, 0.08), 0.04 * k, 0.04 * k, 10), PEN)
+    for (const [u, v, r] of [
+      [-0.85, 0.2, 0.09],
+      [-0.95, 0.45, 0.12],
+      [-0.8, 0.72, 0.07],
+    ])
+      put(ring(...at(u, v), r * k, r * k, 14), '#2f74c9', [
+        ring(...at(u, v), r * 0.6 * k, r * 0.6 * k, 12),
+      ])
+  } else {
+    // Stars, from the time when this box was a rocket.
+    for (let i = 0; i < 6; i++) {
+      const r = 0.13 + 0.17 * hash(seed + i * 11)
+      put(
+        ring(
+          (hash(seed + i * 3) - 0.5) * (w - 0.7),
+          h * (0.22 + 0.56 * hash(seed + i * 5)),
+          r,
+          r,
+          10,
+          0.45,
+          Math.PI / 2 + hash(i) - 0.5,
+        ),
+        i % 2 ? '#fbf6ea' : tone(i),
+      )
+    }
+  }
+  b.kind = kind
+}
+
 /** Kinds of wall, from the box's own number. */
 export type WallLook = 'row' | 'open' | 'sheets' | 'printed' | 'gift'
 export function wallLook(seed: number): WallLook {
@@ -392,7 +629,21 @@ export function wall(
     sheets(b, far, w, h, l, seed, holes)
   } else if (look === 'open') {
     crate(b, far, w, h, l, { seed, open: true })
-    if (!far) filling(b, w, h, l, seed)
+    if (!far) {
+      filling(b, w, h, l, seed)
+      const n = Math.max(1, Math.round(w / 3.6))
+      for (let i = 0; i < n; i++)
+        for (const s of [-1, 1])
+          doodle(
+            b,
+            w / n,
+            h,
+            (s * l) / 2,
+            corner,
+            seed + i * 3 + s,
+            ((i + 0.5) / n - 0.5) * w,
+          )
+    }
   } else if (look === 'gift') gift(b, far, w, h, l, seed, corner)
   else if (look === 'printed') {
     crate(b, far, w, h, l, { seed, color: '#e6dcc8', tapeColor: '#c9bfa8' })
@@ -413,6 +664,10 @@ export function wall(
             ? [corner.hue, '#efe6d2', corner.deep][i % 3]
             : undefined,
       })
+      if (!far)
+        for (const s of [-1, 1])
+          if (wide > 1.4 && hash(seed * 1.9 + i * 5 + s) < 0.94)
+            doodle(b, wide, tall, (s * deep) / 2, corner, seed + i * 3 + s)
       x += wide
     }
     stand()
@@ -859,6 +1114,22 @@ export function stack(
       color: i === 1 && hash(seed + 8) > 0.6 ? corner.deep : undefined,
     })
   })
+  // Drawings all round it, one on each half of a side.
+  for (const turn of [0, 1]) {
+    stand(0, 0, (turn * Math.PI) / 2)
+    const [wide, deep] = turn ? [l, w] : [w, l]
+    for (const s of [-1, 1])
+      for (const u of [-1, 1])
+        doodle(
+          b,
+          wide * 0.42,
+          h,
+          s * (deep / 2 + 0.004),
+          corner,
+          seed * 1.3 + turn * 5 + s * 2 + u * 7,
+          (u * wide) / 4,
+        )
+  }
   stand()
 }
 
