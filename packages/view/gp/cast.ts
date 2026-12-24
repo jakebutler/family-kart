@@ -180,6 +180,8 @@ export function stageCast(track: GpTrack, cast: Cast) {
       frustum: T.Frustum,
       fogFar: number,
       detail: number,
+      /** Whatever is lower than this is left out. */
+      low = -Infinity,
     ) {
       for (const a of cast.actors) {
         const d = a.at.distanceTo(cam.position) - a.radius
@@ -188,6 +190,7 @@ export function stageCast(track: GpTrack, cast: Cast) {
         const far = Math.min(fogFar, a.reach ?? fogFar)
         const show =
           a.live &&
+          a.at.y > low &&
           d < far &&
           d + a.radius > (a.lens ?? 0) &&
           frustum.intersectsSphere(ball)

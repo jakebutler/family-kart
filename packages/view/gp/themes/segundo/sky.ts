@@ -328,9 +328,8 @@ const orbit = `
       float fronts = texture2D(uNoise, p * vec2(1.1, 1.9) + 0.3).r - 0.5
         + 0.5 * (texture2D(uNoise, p * vec2(3.1, 4.6) + 0.7).g - 0.5);
       vec2 up_ = low.xz * 0.004;
-      float heap = texture(uSkin, vec3(p * 5.0 + wind, CLOUD)).r - 0.5
-        + 0.5 * (texture(uSkin, vec3(p * 17.0 + wind, CLOUD)).r - 0.5)
-        + 0.07 * (texture(uSkin, vec3(p * 53.0, CLOUD)).g - 0.45);
+      float heap = texture(uSkin, vec3(p * 5.0 + wind, CLOUD), 1.6).r - 0.5
+        + 0.5 * (texture(uSkin, vec3(p * 17.0 + wind, CLOUD), 2.6).r - 0.5);
       float cloud = smoothstep(0.1, 0.5, fronts * 1.25 + heap);
       float heap2 = texture(uSkin, vec3((p + up_) * 5.0 + wind, CLOUD)).r - 0.5
         + 0.5 * (texture(uSkin, vec3((p + up_) * 17.0 + wind, CLOUD)).r - 0.5);
@@ -391,7 +390,8 @@ const orbit = `
     float dark_ = smoothstep(0.15, 0.95, uPlace + 1.1 * over_ * uPlace * (1.0 - uPlace));
     col = mix(col, sky, d.y < 0.0 ? smoothstep(0.1, 0.5, uPlace) : dark_);
     float way_ = smoothstep(0.05, 0.4, uPlace) * smoothstep(1.0, 0.62, uPlace);
-    col += vec3(0.24, 0.1, 0.5) * way_ * exp(-over_ * 2.4) * (0.35 + 0.65 * day);
+    // Below there is the bay, which stays as blue as it was.
+    col += vec3(0.24, 0.1, 0.5) * way_ * exp(-over_ * 2.4) * (0.35 + 0.65 * day) * smoothstep(-0.2, 0.02, d.y);
     // A deck of cloud, which closes as one gets near. Through its holes one
     // sees whatever lies behind it, and in the middle of it nothing but wisps.
     float off_ = uEye.y - ${DECK.toFixed(1)};

@@ -576,7 +576,7 @@ export const spans: Theme['spans'] = [
 export const CLOUDS = {
   up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.42,
   clear: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.527,
-  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.43,
+  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.423,
 } as const
 
 const TOWN_SEEN = [

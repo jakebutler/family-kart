@@ -696,9 +696,11 @@ export class GpWorld {
     this.festive?.view(cam, horizon, reach, room)
     this.water.view(cam, far, this.under ? 1 : 0)
     this.water.mesh.visible = this.away < 0.95 && !this.dry
-    this.hazards.view(cam, this.frustum, far, detail)
-    // What lies in another world would show as specks far below.
-    this.pickups.view(cam, this.away > 0.05 ? Math.min(far, 170) : far)
+    // What moves about in another world would show as specks far below.
+    const apart = this.away > 0.05
+    const low = apart ? cam.position.y - 130 : -Infinity
+    this.hazards.view(cam, this.frustum, far, detail, low)
+    this.pickups.view(cam, apart ? Math.min(far, 170) : far)
     this.toys.view(cam, far)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under

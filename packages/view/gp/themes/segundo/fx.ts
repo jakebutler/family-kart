@@ -226,7 +226,10 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
       for (const o of late ? [...fires, ...pillars] : fires) {
         const near = karts.some((k) => Math.hypot(k.x - o.x, k.z - o.z) < 95)
         if (!near) continue
+        // Against a blue sky red light looks pink, so tall ones do without it.
+        const tall = o.size > 2.5
         for (const [i, [color, wide, high]] of BLAZE.entries()) {
+          if (tall && !i) continue
           const w = f.t * (2.1 + i * 0.7) + o.x
           kit.shells.add(
             SHELL.jet,
@@ -254,14 +257,14 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
             some(1),
             1,
           )
-        for (let i = times(7 * o.size * rich, dt); i > 0; i--)
+        for (let i = times((tall ? 22 : 7) * o.size * rich, dt); i > 0; i--)
           motes.add(
             FIRE,
             o.x + some(o.size * 0.5),
             o.y + 0.6,
             o.z + some(o.size * 0.5),
             some(0.4),
-            2.6 + o.size,
+            2.6 + o.size * (tall ? 2.6 : 1),
             some(0.4),
             o.size,
           )
