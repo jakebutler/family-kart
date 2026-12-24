@@ -6,24 +6,21 @@ import type { Cue, SoundName } from './sound/play'
 // Which sound belongs to what happens in a Grand Prix. One table for events, one
 // for the things on the course. Nobody else needs to know about sounds.
 
-/** Events of the rides and arenas, some of which may not exist yet. */
+/** Events of the battles: packages/battle/types.ts says what they tell. */
 type Upcoming =
-  | 'enter'
-  | 'exit'
-  | 'clank'
-  | 'swap'
-  | 'bounce'
-  | 'squeeze'
-  | 'smash'
-  | 'launch'
-  | 'float'
-  | 'flipper'
-  | 'bumper'
-  | 'kick'
-  | 'thud'
-  | 'save'
-  | 'goal'
-  | 'post'
+  | 'balloon'
+  | 'out'
+  | 'steal'
+  | 'portal'
+  | 'flap'
+  | 'slide'
+  | 'paw'
+  | 'jojo'
+  | 'shake'
+  | 'sudden'
+  | 'dark'
+  | 'ricochet'
+  | 'spring'
   | 'shrink'
   | 'grow'
 /** An event as the engine sends it. */
@@ -33,6 +30,7 @@ export type Happening = {
   a: number
   b: number
 }
+type Spot = { x: number; z: number }
 type Hit = readonly [name: SoundName, cue?: Cue]
 /** What a sound may want to know about the kart. */
 export type Scene = {
@@ -41,10 +39,20 @@ export type Scene = {
   aloft: number
   /** Which model a hazard of the course has. */
   look: (id: number) => string
-  /** `kind` and `look` of a ride. */
-  ride: (i: number) => { kind: string; look?: string } | undefined
+  ride: (i: number) => Ride | undefined
   /** Where a projectile is. */
-  shot: (id: number) => { x: number; z: number } | undefined
+  shot: (id: number) => Spot | undefined
+  /** Where the cat sleeps, and where her paw comes out. */
+  cat?: Spot
+  hole: (i: number) => Spot | undefined
+  /** The middle of a room of an arena. */
+  room: (i: number) => Spot | undefined
+}
+type Ride = {
+  kind: string
+  look?: string
+  pace?: string | number
+  style?: string
 }
 type Rule = SoundName | ((e: Happening, s: Scene) => Hit | Hit[] | undefined)
 
@@ -54,10 +62,12 @@ const FIRE: (SoundName | undefined)[] = [
   'launch',
   'boostBig',
   'shield',
+  // The horn, the jay, the star and the salmon have events of their own.
   undefined,
   undefined,
   undefined,
   undefined,
+  'launch',
 ]
 /** From metres a second into a share of the hardest knock. */
 const hard = (speed: number, most: number) =>
@@ -67,7 +77,12 @@ const hard = (speed: number, most: number) =>
 const RIDES = ['mag', 'rail', 'gravity', 'trough', 'ball', 'cannon']
 
 export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
-  hop: (e) => (e.a === 4 ? ['railHop'] : ['hop']),
+  hop: (e) =>
+    e.a > 8
+      ? ['boing', { strength: hard(e.a, 14) }]
+      : e.a === 4
+        ? ['railHop']
+        : ['hop'],
   land: (_, s) =>
     s.aloft > 0.75
       ? ['landBig', { strength: Math.min(1, 0.4 + s.aloft * 0.3) }]
@@ -132,7 +147,9 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
     const look = s.ride(e.b)?.look ?? ''
     if (kind === 'rail') return ['railOn']
     if (kind === 'ball') return ['packer', { strength: 1 }]
-    if (kind === 'cannon' || kind === 'gravity') return
+    if (kind === 'gravity') return
+    if (kind === 'cannon')
+      return s.ride(e.b)?.pace === 'rocket' ? ['launchCount'] : undefined
     if (/loop|corkscrew/.test(look))
       return [['rideIn'], ['screams', { delay: 0.35, strength: 0.8 }]]
     return ['rideIn']
@@ -144,7 +161,7 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
     return ['rideOut']
   },
   clank: (e) => ['railOn', { strength: hard(e.a, 30) }],
-  swap: (e) => ['railHop', { pan: e.a * 0.5 }],
+  swap: (e) => ['railHop', { pan: Math.sign(e.a) * 0.5 }],
   bounce: (e) =>
     e.b === 3
       ? [
@@ -154,13 +171,20 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
       : ['ballBump', { strength: hard(e.a, 18) }],
   squeeze: 'juicer',
   smash: (e) => ['crate', { strength: hard(e.a, 24) }],
-  launch: (e, s) =>
-    /rocket|space|orbit/.test(s.ride(e.b)?.look ?? '')
-      ? [
-          ['rocket', { strength: 1 }],
-          ['screams', { delay: 0.5, strength: 0.5 }],
-        ]
-      : ['cannon'],
+  launch: (e, s) => {
+    const { pace, look = '' } = s.ride(e.b) ?? {}
+    if (pace === 'rocket')
+      return [
+        ['rocket', { strength: 1 }],
+        ['screams', { delay: 0.5, strength: 0.5 }],
+      ]
+    if (/bat|homer|home/.test(look))
+      return [
+        ['batCrack', { strength: 1 }],
+        ['cheer', { seat: undefined, delay: 0.3, strength: 0.8 }],
+      ]
+    return ['cannon']
+  },
   float: 'float',
   flipper: (e) => ['flipper', { strength: hard(e.a, 24) }],
   bumper: (e) => [
@@ -184,6 +208,64 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
   ],
   shrink: 'shrink',
   grow: 'grow',
+
+  // Balloon battles.
+  balloon: (e) => [
+    ['balloon', { strength: 1 }],
+    // Whoever did it hears that it worked.
+    ...(e.a >= 0 && e.a !== e.seat
+      ? ([['bells', { seat: e.a, delay: 0.08, strength: 0.4 }]] as Hit[])
+      : []),
+  ],
+  out: () => [
+    ['lastBalloon', { strength: 1 }],
+    ['knockedOut', { delay: 0.3 }],
+    ['aww', { seat: undefined, delay: 0.35, strength: 0.6 }],
+  ],
+  steal: 'snatch',
+  portal: 'portal',
+  flap: 'catFlap',
+  slide: (e) =>
+    e.a === 1
+      ? undefined
+      : ['cardboard', { seat: undefined, strength: e.a ? 1 : 0.5 }],
+  paw: (e, s) => {
+    const at = s.hole(e.b)
+    if (e.a === 0) return ['mrrp', { seat: undefined, at, strength: 0.8 }]
+    if (e.a === 1) return ['swat', { seat: undefined, at, strength: 1 }]
+    return [
+      ['pawStep', { strength: 1 }],
+      ['meow', { delay: 0.25, strength: 0.6 }],
+    ]
+  },
+  jojo: (e, s) =>
+    e.a === 0
+      ? ['mrrp', { seat: undefined, at: s.cat, strength: 0.5, pitch: -4 }]
+      : e.a === 1
+        ? ['mrrp', { seat: undefined, strength: 0.7 }]
+        : [['yowl', { seat: undefined, strength: 1 }]],
+  shake: (e, s) =>
+    e.a === 0
+      ? ['shake', { seat: undefined, at: s.room(e.b), strength: 1 }]
+      : e.a === 1
+        ? undefined
+        : ['landBig', { seat: undefined, at: s.room(e.b), strength: 0.7 }],
+  sudden: () => ['finalLap', { seat: undefined, strength: 1 }],
+  dark: (e, s) =>
+    e.a === 0
+      ? ['gong', { seat: undefined, strength: 0.5 }]
+      : ['cloakOn', { seat: undefined, at: s.room(e.b), strength: 0.8 }],
+  ricochet: (e, s) => [
+    'ballBounce',
+    { seat: undefined, at: s.shot(e.a), strength: 0.7 },
+  ],
+  spring: (e) =>
+    e.a < 0
+      ? [
+          ['boing', { strength: 1, pitch: -5 }],
+          ['mrrp', { delay: 0.1 }],
+        ]
+      : ['boing', { strength: 1 }],
 }
 
 /** Events that need no sound, or have one that goes on (see drive.ts). */
@@ -271,11 +353,22 @@ const air = [0, 0, 0, 0]
 type Player = (name: SoundName, cue?: Cue) => void
 type Course = {
   hazards: { id: number; kind: string; look?: string }[]
-  rides?: { kind: string; look?: string }[]
+  rides?: readonly Ride[]
+}
+/** What there is in an arena to hear. */
+export type Ground = {
+  rooms: Spot[]
+  cat?: Spot
+  swats: { holeX: number; holeZ: number }[]
 }
 
 /** Plays everything that happened in this step of the race. */
-export function gpNoise(race: Race, course: Course | null, play: Player) {
+export function gpNoise(
+  race: Race,
+  course: Course | null,
+  play: Player,
+  ground?: Ground | null,
+) {
   const { gp } = race
   if (!gp) return
   const scene: Scene = {
@@ -286,6 +379,12 @@ export function gpNoise(race: Race, course: Course | null, play: Player) {
     },
     ride: (i) => course?.rides?.[i],
     shot: (id) => gp.projectiles.find((p) => p.id === id),
+    cat: ground?.cat,
+    hole: (i) => {
+      const swat = ground?.swats[i]
+      return swat && { x: swat.holeX, z: swat.holeZ }
+    },
+    room: (i) => ground?.rooms[i],
   }
   for (const e of gp.events) {
     scene.kart = gp.karts.find((k) => k.seat === e.seat)

@@ -69,7 +69,7 @@ export function hear(
   },
 ) {
   const { phase, view } = o
-  const live = o.on && !document.hidden
+  const live = o.on && !document.hidden && ctx.state === 'running'
   const racing = phase === 'race' || phase === 'countdown'
   if (racing && !view && live) rehearse(ctx, race)
   const won = race.arena || 'battle' in race

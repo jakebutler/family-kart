@@ -121,9 +121,10 @@ async function record(o: Scene) {
       poses: () =>
         gp.hazardPoseLap(track, race.tick, true, race.gp!.leaderLap, 'gp'),
     })
-    if (cut.includes('motor'))
-      for (const s of [...stage.mixer.strips, stage.mixer.nobody])
-        s.motor.gain.value = 0
+    for (const strip of [...stage.mixer.strips, stage.mixer.nobody]) {
+      if (cut.includes('motor')) strip.motor.gain.value = 0
+      if (cut.includes('effects')) strip.effects.disconnect()
+    }
     clock(ctx, 60, () => {
       step()
       const t0 = performance.now()

@@ -24,6 +24,15 @@ const soar = [
   p('steel', 0.2, 'x.ox.ox.ox.o', { hold: 1.8 }),
 ]
 
+const river = [
+  p('thump', 0.7, 'x.....x.....'),
+  p('conga', 0.5, '1..2.13..2.1', { pan: -0.3 }),
+  p('shaker', 0.7, 'x.ox.ox.ox.o', { pan: 0.35 }),
+  p('bass', 0.85, '0.....f..0.w', { hold: 3 }),
+  p('harp', 0.45, '123432345432', { hold: 5, pan: -0.4 }),
+  p('marimba', 0.4, '1..3..2..4..', { hold: 3, pan: 0.4 }),
+  p('ooh', 0.2, 'x...........', { hold: 11.7 }),
+]
 export const falls: Song = {
   name: 'Cedar & Rain',
   bpm: 116,
@@ -33,7 +42,10 @@ export const falls: Song = {
   gain: 1.1,
   intro: 'I',
   form: 'ABAC',
-  stretches: [{ words: /leap|glide|gorge|dive/, play: 'FG' }],
+  stretches: [
+    { words: /leap|glide/, play: 'FG' },
+    { words: /gorge|river|dive/, play: 'UV' },
+  ],
   fill: [
     p('taiko', 0.65, 'x..x..x.xxxx', { pan: -0.15 }),
     p('snare', 0.5, '...o..oooxxr'),
@@ -120,6 +132,27 @@ export const falls: Song = {
         ['G', 'd..c..b..9..'],
         ['C', 'c.....a.....'],
         ['Gsus G', '9...........'],
+      ],
+    }),
+    // In the river, where every sound is round.
+    U: on(river, {
+      lead: l('shaku', 0.95),
+      double: l('vibes', 0.5, 0, 0.3),
+      bars: [
+        ['Am7', 'a..8..6..8..'],
+        ['FM7', 'a.....8.....'],
+        ['C', 'c..a..8..a..'],
+        ['G', '9.....7.....'],
+      ],
+    }),
+    V: on(river, {
+      lead: l('horns', 0.8),
+      double: l('vibes', 0.5, 0, 0.3),
+      bars: [
+        ['Am7', 'a..c..d..c..'],
+        ['FM7', 'a.....8..6..'],
+        ['Dm7', '9..8..6..8..'],
+        ['G7sus G', '9.....7.....'],
       ],
     }),
   },

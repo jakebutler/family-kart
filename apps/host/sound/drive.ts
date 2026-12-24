@@ -263,7 +263,7 @@ export class Drive {
     stage.listen(race)
     const track = race.gp ? this.from.track() : null
     // The more engines there are, the less each may say.
-    const share = 0.62 / max(1, ears.length) ** 0.55
+    const share = 0.52 / max(1, ears.length) ** 0.55
     this.beds.clear()
     for (const k of race.karts) {
       const g = race.gp?.karts.find((g) => g.seat === k.seat)
@@ -382,7 +382,7 @@ export class Drive {
     const pace = min(1.4, speed / TOP)
     const n = stage.ears.length
     // Four of everything is a lot of noise. It goes down a little for each.
-    const calm = 1 / n ** 0.4
+    const calm = 1 / n ** 0.15
     const section = track?.sections.find((s) =>
       s.s0 <= s.s1
         ? g.wrapS >= s.s0 && g.wrapS < s.s1

@@ -158,7 +158,7 @@ export function music(
     playing.band.stop(0.5)
     playing = undefined
   }
-  if (!enabled || (race.done && !scene) || ctx.state !== 'running') {
+  if (!enabled || (race.done && !scene)) {
     playing?.band.pause()
     return
   }

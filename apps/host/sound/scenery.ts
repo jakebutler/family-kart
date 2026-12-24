@@ -94,7 +94,7 @@ const usual: Record<string, Air> = {
   // The battles.
   park: { place: 'open', bed: 'bedPark' },
   fort: { place: 'room', bed: 'bedHome', floor: 'onCarpet' },
-  shelf: { place: 'globe', bed: 'bedFire' },
+  mantel: { place: 'globe', bed: 'bedFire' },
 }
 const plain: Air = { place: 'open', bed: 'bedTown' }
 
@@ -217,6 +217,11 @@ export const local: Record<string, readonly SoundName[]> = {
     'balloon',
     'lastBalloon',
     'knockedOut',
+    'aww',
+    'bells',
+    'boing',
+    'ballBounce',
+    'gong',
     'purr',
     'snore',
     'mrrp',
@@ -229,10 +234,15 @@ export const local: Record<string, readonly SoundName[]> = {
     'catFlap',
     'crinkle',
   ],
-  shelf: [
+  mantel: [
     'balloon',
     'lastBalloon',
     'knockedOut',
+    'aww',
+    'bells',
+    'boing',
+    'ballBounce',
+    'gong',
     'portal',
     'portalHum',
     'shake',
@@ -312,5 +322,6 @@ export const everywhere: readonly SoundName[] = [
   'cloakOn',
   'cloakOff',
   'passBy',
+  'boing',
   'sleighBells',
 ]

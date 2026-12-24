@@ -26,6 +26,22 @@ const giant = [
   p('ooh', 0.16, 'x.......x.......', { hold: 7.7 }),
 ]
 
+const galop = [
+  p('kick', 0.9, 'x...x...x...x...'),
+  p('snare', 0.6, '..x...x...x...x.'),
+  p('tamb', 0.7, 'x.o.x.o.x.o.x.o.', { pan: 0.4 }),
+  p('tuba', 0.8, '0...f...0...f.w.', { hold: 2 }),
+  p('organ', 0.2, '..x...x...x...x.', { hold: 1.3 }),
+  p('mute', 0.34, '0.0.f.0.0.0.f.0.', { shift: 12, pan: -0.5, hold: 1 }),
+]
+const boogie = [
+  p('kick', 0.9, 'x...x...x...x...'),
+  p('snare', 0.66, '....x.......x..o'),
+  p('ride', 0.8, 'x..xx..xx..xx..x', { pan: 0.35 }),
+  p('bass', 0.85, '0.t.f.v.u.v.f.t.', { hold: 1.8 }),
+  p('piano', 0.24, 'x..x..x...x..x..', { hold: 1.6, shift: 12 }),
+  p('cowbell', 0.45, 'x...x...x...x...', { pan: 0.45 }),
+]
 export const longbeach: Song = {
   name: 'Longboard Avenue',
   bpm: 154,
@@ -35,7 +51,12 @@ export const longbeach: Song = {
   gain: 0.76,
   intro: 'I',
   form: 'ABAC',
-  stretches: [{ words: /big one|barrel|wave/, play: 'WX' }],
+  stretches: [
+    { words: /lift|click/, play: 'L' },
+    { words: /drop|loop|corkscrew|cyclone|bowl|hops|lose your/, play: 'YZ' },
+    { words: /big one|barrel|wave/, play: 'WX' },
+    { words: /pike|pinball/, play: 'PQ' },
+  ],
   fill: [
     p('kick', 0.85, 'x...x...x...x...'),
     p('snare', 0.6, 'xxoxxoxxxoxxXxXx'),
@@ -133,6 +154,75 @@ export const longbeach: Song = {
         ['F', 'b.......a...8...', '6666888844446666'],
         ['Dm', 'd.......b...9...', '9999bbbb66669999'],
         ['E', 'a...K...e.......', '7777GGGG3333GGGG'],
+      ],
+    }),
+    // Click, clack, click, clack, all the way up.
+    L: {
+      lead: l('organ', 0.75),
+      double: l('spiccato', 0.6, 12, 0.3),
+      parts: [
+        p('blockLow', 0.8, 'x...x...x...x...', { pan: -0.3 }),
+        p('tick', 1, '..x...x...x...x.', { pan: 0.3 }),
+        p('kick', 0.8, 'x.x.....x.x.....'),
+        p('timpani', 0.6, '0.0.0.0.0.0.0000', { hold: 2 }),
+        p('strings', 0.2, 'x...............', { hold: 15.5 }),
+      ],
+      fill: [
+        p('swell', 0.8, 'x...............'),
+        p('snare', 0.6, 'o.o.o.o.xoxoxxXX'),
+      ],
+      bars: [
+        ['E', 'G.7.a.7.G.7.a.7.'],
+        ['F', '6.8.b.8.6.8.b.8.'],
+        ['F#', 'B.H.J.H.B.H.J.H.'],
+        ['G', '7.9.c.9.7.9.c.9.'],
+      ],
+    },
+    // And down. Hands in the air.
+    Y: on(galop, {
+      lead: l('calliope', 0.9),
+      double: l('twang', 0.55, -12, -0.25),
+      answer: l('trombone', 0.55, -12, 0.35),
+      bars: [
+        ['C', 'c.J.c.a.8.a.c...'],
+        ['C', 'c.J.c.a.8...5...', '........5...3...'],
+        ['G7', 'b.a.b.9.7.9.b...'],
+        ['C', 'a.I.a.8.5...8...', '........8...5...'],
+      ],
+    }),
+    Z: on(galop, {
+      lead: l('calliope', 0.9),
+      double: l('section', 0.5, 0, 0.2),
+      harmony: l('clarinet', 0.45, 0, -0.35),
+      answer: l('piccolo', 0.5, 12, 0.4),
+      bars: [
+        ['C7', 'a.c.a.8.5.8.a.c.'],
+        ['F', 'd.K.d.b.8.b.d...'],
+        ['D7 G7', 'J.a.9.J.b.9.7.9.'],
+        ['C', '8...c...8.......', '..........5.6.7.'],
+      ],
+    }),
+    // The Pike is a pinball machine, so its piano plays boogie.
+    P: on(boogie, {
+      lead: l('xylophone', 1.05),
+      double: l('organ', 0.5, 0, 0.25),
+      answer: l('glock', 0.5, 12, 0.4),
+      bars: [
+        ['C7', 'a.a.c.a.c...8...', '........c.a.c...'],
+        ['F7', 'I.I.c.I.c...8...', '........c.I.c...'],
+        ['G7', '9.9.b.9.b...7...', '........b.9.b...'],
+        ['C7', '8...c...a.8.5...'],
+      ],
+    }),
+    Q: on(boogie, {
+      lead: l('organ', 0.8),
+      double: l('twang', 0.5, -12, -0.25),
+      answer: l('glock', 0.5, 12, 0.4),
+      bars: [
+        ['C7', 'c.R.c.a.8...a...'],
+        ['F7', 'd.c.I.c.8...I...'],
+        ['D7 G7', 'J.a.J.9.b.9.7.9.'],
+        ['C7', '8...8.8.8.......', '........c.a.c.a.'],
       ],
     }),
   },

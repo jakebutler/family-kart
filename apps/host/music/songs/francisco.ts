@@ -34,7 +34,10 @@ export const francisco: Song = {
   gain: 0.85,
   intro: 'I',
   form: 'ABAC',
-  stretches: [{ words: /golden|grind|leap/, play: 'GH' }],
+  stretches: [
+    { words: /pagoda/, play: 'P' },
+    { words: /golden|grind|leap/, play: 'GH' },
+  ],
   fill: [
     p('taiko', 0.75, 'x.x.x.xxx.x.xxXX', { pan: -0.15 }),
     p('shime', 0.55, 'o.o.o.o.xoxoxxxx', { pan: 0.4 }),
@@ -133,6 +136,24 @@ export const francisco: Song = {
         ['E7', '7.9.7.9.K.......'],
       ],
     }),
+    // Up the pagoda, one roof after another.
+    P: {
+      lead: l('shamisen', 1.25),
+      double: l('spiccato', 0.42, 12, 0.3),
+      parts: [
+        p('taiko', 0.75, 'x..x..x.x.x.x...x..x..x.x.xxx.xx', { pan: -0.2 }),
+        p('shime', 0.55, 'x.oox.oox.oox.oo', { pan: 0.4 }),
+        p('kane', 0.6, 'x...x...x...x...', { pan: 0.55 }),
+        p('bass', 0.85, '0..0..0.0..0..w.', { hold: 2 }),
+        p('strings', 0.17, 'x...............', { hold: 15.5 }),
+      ],
+      bars: [
+        ['Am', '3.6.8.6.8.a.8.a.'],
+        ['F', '4.6.8.6.8.b.8.b.'],
+        ['G', '5.7.9.7.9.b.9.c.'],
+        ['E7', 'G.7.9.7.9.a.K...'],
+      ],
+    },
   },
   layers: {
     later: [p('clap', 0.5, '....x.......x...')],

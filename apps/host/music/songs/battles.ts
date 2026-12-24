@@ -54,7 +54,7 @@ export const park: Song = {
     }),
     B: on(fair, {
       lead: l('trumpet', 0.85),
-      harmony: l('trombone', 0.5, 0, -0.3),
+      harmony: l('horns', 0.5, 0, -0.3),
       answer: l('piccolo', 0.45, 12, 0.4),
       bars: [
         ['F', '6...8.6.4...6...'],
@@ -121,7 +121,7 @@ const chase = [
   p('kick', 0.85, 'x.....x.x...x...'),
   p('snare', 0.6, '....x..o....x.oo'),
   p('hat', 0.85, 'x.x.x.x.x.x.x.x.', { pan: 0.3 }),
-  p('timpani', 0.6, '0.......0...f...', { hold: 6, pan: -0.15 }),
+  p('timpani', 0.6, '0.......0...f...', { shift: 12, hold: 6, pan: -0.15 }),
   p('bass', 0.85, '0.0.u.0.0.f.v.w.', { hold: 1.7 }),
   p('spiccato', 0.3, '1.1.3.1.4.1.3.1.', { hold: 1, pan: -0.35 }),
   p('trombone', 0.26, '0.....0.........', { shift: 12, hold: 1.6, pan: 0.35 }),
@@ -235,7 +235,7 @@ export const fort: Song = {
   },
   fill: [
     p('snap', 0.85, '....x.......x.x.', { pan: 0.2 }),
-    p('timpani', 0.55, '........0.0.0000', { hold: 3 }),
+    p('timpani', 0.55, '........0.0.0000', { hold: 3, shift: 12 }),
     p('march', 0.4, '........ooooxxxr', { pan: -0.2 }),
   ],
   last: { bpm: 124, key: 0 },

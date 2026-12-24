@@ -92,6 +92,7 @@ export class Stage {
         ear.strip = this.mixer.strips[n % 4]
         n++
       }
+    if (ears.length !== Math.min(n, 4)) this.mixer.share(n)
     ears.length = Math.min(n, 4)
     for (const [i, ear] of ears.entries()) {
       ear.pan = ears.length === 1 ? 0 : i % 2 ? 0.55 : -0.55

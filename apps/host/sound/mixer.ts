@@ -165,6 +165,16 @@ export class Mixer {
     }
   }
 
+  /** Four drivers have four times as much to say, so each is a bit quieter. */
+  share(drivers: number) {
+    for (const { effects } of this.strips)
+      effects.gain.setTargetAtTime(
+        1 / Math.max(1, drivers) ** 0.28,
+        this.ctx.currentTime,
+        0.05,
+      )
+  }
+
   private until = 0
   private depth = 1
   /** Makes room for something. `left` is how much of the music stays. */
@@ -201,7 +211,7 @@ export class Mixer {
 
 /** Filters that let everything through. */
 const OPEN = 20000
-const MUSIC = 1
+const MUSIC = 1.12
 /** Measured: these take away what the two compressors add by themselves. */
 const MAKEUP = 0.638
 const GLUE = 0.537

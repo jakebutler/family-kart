@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest'
+import {
+  gpNoise,
+  gpSounds,
+  type Happening,
+  silent,
+  soundOf,
+  startOf,
+} from '../apps/host/gp-sounds'
+import { loudness, moment, truePeak } from '../apps/host/sound/dsp'
+import { motorLoop } from '../apps/host/sound/motors'
+import { recipes, type SoundName, soundNames } from '../apps/host/sound/recipes'
+import { EFFECT, render } from '../apps/host/sound/render'
+import {
+  airOf,
+  airsOf,
+  everywhere,
+  local,
+  strays,
+} from '../apps/host/sound/scenery'
+import { Gearbox } from '../apps/host/sound/drive'
+import { COURSES, GP_EVENT_KINDS, RIDE_KINDS } from '../packages/gp'
+
+const nowhere = {
+  aloft: 0.5,
+  look: () => 'train',
+  ride: () => ({ kind: 'mag', look: 'loop' }),
+  shot: () => ({ x: 1, z: 2 }),
+  hole: () => ({ x: 1, z: 2 }),
+  room: () => ({ x: 1, z: 2 }),
+}
+
+describe('events', () => {
+  it('knows what each kind sounds like, or that it is silent', () => {
+    for (const kind of GP_EVENT_KINDS)
+      expect(kind in gpSounds !== silent.has(kind), kind).toBe(true)
+  })
+  it('only asks for sounds that exist, at a sensible strength', () => {
+    for (const kind of Object.keys(gpSounds) as Happening['kind'][])
+      for (const a of [-1, 0, 1, 2, 4, 7, 23])
+        for (const b of [-1, 0, 1, 3])
+          for (const [name, cue] of soundOf({ kind, seat: 1, a, b }, nowhere)) {
+            expect(soundNames, kind).toContain(name)
+            expect(recipes[name].loop, `${kind}: ${name}`).toBeFalsy()
+            expect(cue!.strength ?? 0.8).toBeGreaterThan(0)
+            expect(cue!.strength ?? 0.8).toBeLessThanOrEqual(1)
+            expect(Math.abs(cue!.pan ?? 0)).toBeLessThanOrEqual(1)
+          }
+  })
+  it('tells rides apart by their kind', () => {
+    const enter = (kind: (typeof RIDE_KINDS)[number], ride = {}) =>
+      soundOf(
+        { kind: 'enter', seat: 0, a: RIDE_KINDS.indexOf(kind), b: 0 },
+        { ...nowhere, ride: () => ({ kind, ...ride }) },
+      ).map(([name]) => name)
+    expect(enter('mag', { look: 'loop' })).toEqual(['rideIn', 'screams'])
+    expect(enter('mag', { look: 'pipe' })).toEqual(['rideIn'])
+    expect(enter('rail')).toEqual(['railOn'])
+    expect(enter('ball')).toEqual(['packer'])
+    expect(enter('cannon', { pace: 'rocket' })).toEqual(['launchCount'])
+    expect(enter('gravity')).toEqual([])
+  })
+  it('rings each coin a step higher than the one before', () => {
+    const pitch = (a: number) =>
+      soundOf({ kind: 'coin', seat: 0, a, b: 0 }, nowhere)[0][1]!.pitch!
+    for (let a = 2; a <= 10; a++) expect(pitch(a)).toBeGreaterThan(pitch(a - 1))
+  })
+  it('lands harder after a longer flight', () => {
+    const heard: SoundName[] = []
+    const kart = { seat: 0, mode: 'air' }
+    const gp = { karts: [kart], events: [] as Happening[], projectiles: [] }
+    const race = { gp } as unknown as Parameters<typeof gpNoise>[0]
+    const step = () => gpNoise(race, null, (name) => heard.push(name))
+    for (let i = 0; i < 60; i++) step()
+    gp.events = [{ kind: 'land', seat: 0, a: 0, b: 0 }]
+    kart.mode = 'ground'
+    step()
+    gp.events = []
+    step()
+    gp.events = [{ kind: 'land', seat: 0, a: 0, b: 0 }]
+    step()
+    expect(heard).toEqual(['landBig', 'land'])
+  })
+})
+
+describe('places', () => {
+  it('has air for every stretch of every course', () => {
+    for (const course of Object.values(COURSES)) {
+      const { sounds, places } = airsOf(course.key, course.sections)
+      expect(places.length).toBeGreaterThan(0)
+      for (const name of sounds) expect(recipes[name].loop, name).toBe(true)
+    }
+    expect(airOf('segundo', { key: 'x', name: 'The Ring' }).place).toBe('space')
+    expect(airOf('longbeach', { key: 'wave', name: 'The Big One' }).place).toBe(
+      'wave',
+    )
+  })
+  it('lists sounds once, and only those that exist', () => {
+    for (const list of [everywhere, ...Object.values(local)])
+      expect(new Set(list).size).toBe(list.length)
+    for (const name of [
+      ...everywhere,
+      ...Object.values(local).flat(),
+      ...Object.values(strays).flat(),
+    ])
+      expect(soundNames).toContain(name)
+  })
+  it('records every sound for some course or for all', () => {
+    const known = new Set<string>([
+      ...everywhere,
+      ...Object.values(local).flat(),
+      ...Object.values(strays).flat(),
+      ...Object.values(COURSES).flatMap(
+        (c) => airsOf(c.key, c.sections).sounds,
+      ),
+      ...['park', 'fort', 'mantel'].flatMap((key) => airsOf(key, []).sounds),
+    ])
+    for (const kind of Object.keys(gpSounds) as Happening['kind'][])
+      for (const a of [0, 1, 2, 7])
+        for (const [name] of soundOf({ kind, seat: 1, a, b: 0 }, nowhere))
+          expect(known, `${kind} needs ${name}`).toContain(name)
+  })
+  it('gives things on the road a voice', () => {
+    expect(startOf('cow')).toBe('moo')
+    expect(startOf('train')).toBe('trainHorn')
+    expect(startOf('hedge')).toBeUndefined()
+  })
+})
+
+describe('gears', () => {
+  it('go up with speed and down again, without hunting', () => {
+    const box = new Gearbox()
+    let changes = 0
+    let last = 0
+    const run = (from: number, to: number, seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        box.step(from + ((to - from) * t) / seconds, 1 / 60, false, false)
+        if (box.gear !== last) changes++
+        last = box.gear
+        expect(box.revs).toBeGreaterThanOrEqual(0)
+        expect(box.revs).toBeLessThan(1.4)
+      }
+    }
+    run(0, 24, 4)
+    expect(box.gear).toBe(4)
+    expect(changes).toBe(4)
+    run(24, 23, 3)
+    expect(changes).toBe(4)
+    run(23, 0, 3)
+    expect(box.gear).toBe(0)
+    expect(changes).toBe(8)
+  })
+})
+
+describe('levels', () => {
+  it('never clip, and each effect is as loud as it says', () => {
+    for (const name of soundNames) {
+      const { loud, seconds } = recipes[name]
+      expect(loud, name).toBeGreaterThanOrEqual(-20)
+      expect(loud, name).toBeLessThanOrEqual(4)
+      // The long ones take a while to make, and never come near the top.
+      if (seconds > 4.5) continue
+      const { channels, rate } = render(`sound/${name}/0`, 44100)
+      expect(truePeak(channels), name).toBeLessThan(0)
+      const heard = moment(channels, rate)
+      expect(heard, name).toBeLessThan(EFFECT + loud + 1)
+      expect(heard, name).toBeGreaterThan(EFFECT + loud - 6)
+      for (const c of channels)
+        for (const v of c)
+          if (!(Math.abs(v) <= 1)) throw new Error(`${name} is broken`)
+    }
+  }, 90000)
+  it('gives every engine the same weight', () => {
+    const all = (
+      ['racer', 'buzz', 'rumble', 'growl', 'putt', 'cruise', 'prop'] as const
+    ).map((m) => {
+      const { channels, rate } = motorLoop(m, 1)
+      expect(truePeak(channels), m).toBeLessThan(0)
+      return loudness(channels, rate)
+    })
+    expect(Math.max(...all) - Math.min(...all)).toBeLessThan(3)
+  }, 30000)
+})

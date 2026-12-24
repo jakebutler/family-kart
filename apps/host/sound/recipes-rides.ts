@@ -378,6 +378,36 @@ export const rides = {
       t.endless(0.4)
     },
   },
+  boing: {
+    seconds: 0.9,
+    loud: -2,
+    stereo: true,
+    takes: 3,
+    gap: 0.12,
+    make: (t, i) => {
+      // Canvas gives way, then a spring sings and settles.
+      const hz = 150 * semitones(i * 2)
+      thump(t, { hz: 58, amp: 0.7, fall: 0.09 })
+      t.noise({ len: 0.05, hz: 1200, amp: 0.35, decay: 0.012 })
+      for (const [k, a, pan] of [
+        [1, 0.8, -0.1],
+        [2.02, 0.4, 0.2],
+        [3.05, 0.2, -0.3],
+        [5.1, 0.1, 0.3],
+      ])
+        t.tone({
+          at: 0.03,
+          len: 0.8,
+          hz: (s) =>
+            hz *
+            k *
+            (1 + 0.9 * exp(-s * 9) + 0.16 * exp(-s * 3.5) * sin(TAU * 13 * s)),
+          amp: a * 0.8,
+          decay: 0.24 / Math.sqrt(k),
+          pan,
+        })
+    },
+  },
   ballBump: {
     seconds: 0.65,
     loud: -2,
