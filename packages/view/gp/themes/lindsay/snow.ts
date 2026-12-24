@@ -121,33 +121,32 @@ export const drifts =
       if (a === 74)
         // On the way to the hall only wheels have cleared the road.
         for (const [k, [l, r]] of [
-          [-9.6, -6.1],
-          [-5, -3.2],
-          [-2.1, 1.4],
-          [2.5, 4.4],
-          [5.5, 9.6],
+          [-9.6, -5.2],
+          [-4.8, -3.7],
+          [-3.3, 1.5],
+          [1.95, 3],
+          [3.4, 9.6],
         ].entries())
           along(
             96,
             z,
             far ? 4 : 1,
             (s) => {
-              const m = (l + r) / 2 + 0.5 * Math.sin(s * 0.09 + k * 0.3)
+              const m = (l + r) / 2 + 0.5 * Math.sin(s * 0.09)
               const h =
                 ((r - l) / 2) *
                 Math.max(
                   0,
                   Math.min(
                     1,
-                    0.62 + 0.55 * Math.sin(s * 0.19 + k * 2.7),
+                    0.93 + 0.16 * Math.sin(s * 0.27 + k * 2.7),
                     (s - 96) / 9,
                     (z - s) / 9,
                   ),
                 )
               const rag = (n: number) =>
-                h *
-                (0.1 * Math.sin(s * 1.7 + n * 3 + k) +
-                  0.2 * (hash(Math.round(s) + n * 13 + k * 7) - 0.5))
+                0.07 * Math.sin(s * 1.7 + n * 3 + k) +
+                0.16 * (hash(Math.round(s) + n * 13 + k * 7) - 0.5)
               return [
                 [m - h + rag(1), 0.02],
                 [m - h * 0.7 + rag(2), 0.055],
@@ -208,10 +207,10 @@ export const drifts =
               const w = 0.2 * open
               return [
                 [m - (w + 0.3) * open + rag(s, 1) * open, 0.03],
-                [m - w - 0.07 * open + rag(s, 2) * open, 0.03 + 0.12 * open],
+                [m - w - 0.07 * open + rag(s, 2) * open, 0.03 + 0.05 * open],
                 [m - w * 0.8 + rag(s, 3) * 0.4 * open, 0.042],
                 [m + w * 0.8 + rag(s, 4) * 0.4 * open, 0.042],
-                [m + w + 0.07 * open + rag(s, 5) * open, 0.03 + 0.12 * open],
+                [m + w + 0.07 * open + rag(s, 5) * open, 0.03 + 0.05 * open],
                 [m + (w + 0.3) * open + rag(s, 6) * open, 0.03],
               ]
             },
