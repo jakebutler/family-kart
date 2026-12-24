@@ -638,7 +638,12 @@ export const SNOQUALMIE: Record<
   trestle: (b, far, blk) => {
     // A deck of ties with two rails let in, so that karts can drive on it.
     const long = blk.hz >= blk.hx
-    deck(b, far, blk, { board: TIMBER, beam: '#5a3c28', step: 0.62 })
+    deck(b, far, blk, {
+      board: TIMBER,
+      beam: '#5a3c28',
+      step: 0.62,
+      edge: ['#f4f7ff', '#c8372c'],
+    })
     if (blk.y0 > 0.2 && !far) {
       at(b, blk, 0)
       as(b, KIND.wood, () => {
@@ -748,6 +753,6 @@ export function* dressSnoqualmie(site: Site, i: number) {
       b.rework(from, (v) => v.set(v.x, v.y + 0.3, v.z - 0.05))
     })
     const p = bender(site, i, a)(0, 2.9, 0.4)
-    site.lamps.add(...p, '#ffb45c', 7, 1.1)
+    site.lamps.add(...p, '#ffa552', 6.5, 0.66)
   }
 }

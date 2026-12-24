@@ -867,6 +867,12 @@ export class GpWorld {
     lit.uTone.value = skins.tone.texture
   }
 
+  /** The fine shadows of what stands still round this lens. */
+  protected nearby(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+    cam.getWorldDirection(this.subject)
+    this.shadows!.close(gl, (this.served + 3) % 4, cam.position, this.subject)
+  }
+
   /** Brings the shadows up to date for the pane that comes next. */
   protected shade(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
     if (!this.shadows) return
@@ -877,8 +883,7 @@ export class GpWorld {
       this.shadows.refresh(gl, this.mix.dir)
     )
       this.still = 0
-    cam.getWorldDirection(this.subject)
-    this.shadows.close(gl, (this.served + 3) % 4, cam.position, this.subject)
+    this.nearby(gl, cam)
     if (this.share?.moving === false) return
     // What moves is most worth a shadow a little ahead of the lens.
     cam.getWorldDirection(this.subject)

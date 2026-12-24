@@ -293,7 +293,7 @@ function attrAt(s: number): Attr {
   } else if (s < R.creek[0]) tight()
   else if (s < R.lawn[0]) {
     a.wall = 'cliff'
-    a.line = s < 972 ? -3 : s < 1036 ? 4 : 0
+    a.line = s < 948 ? -3 : s < 1036 ? 4 : 0
     if (within(s, [962, 970])) a.zones |= GP_ZONE.ramp
   } else if (s < R.lawn[1]) {
     a.wall = 'cliff'
@@ -431,8 +431,9 @@ const ROOM_LIFE: GpHazardPlan[] = [
     kind: 'spring',
     look: 'cushion',
     cheer: 'Sofa jump!',
+    // On the inside of the bend: from outside one would fly into the wall.
     s: 72,
-    lat: -7.6,
+    lat: 3.8,
     r: 2.7,
     power: 9,
   },

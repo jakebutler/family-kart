@@ -2,6 +2,7 @@ import type { Block, Room, Spring } from '../../../../battle'
 import { type Bag, hash, KIND, noise2 } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import { at, groundAt } from '../../stock'
+import { adorn, edging, type Paint, planks } from './decking'
 import {
   as,
   ball,
@@ -65,6 +66,13 @@ export function instead(b: Bag, draw: () => void) {
   b.idx.length = from
   for (let i = 0; i < list.length; i += 3)
     b.mid.push(list[i], list[i + 1], list[i + 2])
+}
+
+/** Drawn with care for a lens nearby, and plainly for one farther off. */
+export function twice(b: Bag, far: boolean, draw: () => void) {
+  if (far || !b.fine) return draw()
+  close(b, draw)
+  instead(b, draw)
 }
 
 /** Height of a block's top at `z` in its own frame. */
@@ -247,6 +255,10 @@ export type DeckLook = {
   snow?: boolean
   /** Lights along both edges. */
   bulbs?: readonly string[]
+  /** Stars, snow and straw on it, and a painted sky below. */
+  paint?: Paint
+  /** Only the line along both sides, in two colours by turns. */
+  edge?: readonly [string, string]
 }
 
 /** Boards across two beams, level or as a ramp. Nothing sticks up on it. */
@@ -260,6 +272,7 @@ export function deck(b: Bag, far: boolean, blk: Block, look: DeckLook) {
     skirt,
     snow = true,
     bulbs,
+    paint,
   } = look
   const { hx, hz } = blk
   const seed = blk.x + blk.z * 3.1
@@ -285,7 +298,10 @@ export function deck(b: Bag, far: boolean, blk: Block, look: DeckLook) {
     }
     if (far) boards(1)
     else {
-      close(b, () => boards(Math.max(4, Math.round(long / step))))
+      const n = Math.max(4, Math.round(long / step))
+      close(b, () =>
+        paint ? planks(b, blk, n, long, board, lean, seed) : boards(n),
+      )
       instead(b, () => boards(3))
     }
     const mid = topOf(blk, 0)
@@ -333,6 +349,8 @@ export function deck(b: Bag, far: boolean, blk: Block, look: DeckLook) {
     }
     if (skirt && blk.y0 <= 0.2) sides(b, far, blk, skirt, seed)
   })
+  if (paint) adorn(b, far, blk, paint)
+  else if (look.edge) edging(b, far, blk, look.edge)
   if (snow && !far) {
     for (const s of [-1, 1]) curb(b, blk, s, long, seed)
     if (blk.y0 > 0.2)
@@ -536,7 +554,7 @@ export function crate(
           ball(b, c, ax, y + h + r * 0.24 * jit(i + k * 3), az, r, r, 9, 6)
         }
     })
-  close(b, () => coarse(b, 0.42, heap))
+  close(b, () => coarse(b, 0.32, heap))
   instead(b, () =>
     b.box('#ff9a28', x, y + h + 0.04, z, w * 0.9, 0.12, d * 0.9, turn),
   )

@@ -389,7 +389,7 @@ function* sheets(track: GpTrack, land: Land, f: Fall, phone: boolean) {
   const wide = half + f.spread + 0.4
   const step = phone ? 1.2 : 0.42
   const cols = Math.max(4, Math.round((wide * 2) / step))
-  const rows = phone ? 16 : great ? 34 : 46
+  const rows = phone ? 16 : great ? 48 : 46
   const lines: { s: number; c: Column }[] = []
   for (let i = 0; i <= cols; i++) {
     const s = mid - wide + (2 * wide * i) / cols
@@ -409,8 +409,10 @@ function* sheets(track: GpTrack, land: Land, f: Fall, phone: boolean) {
       if (raw.length % 24 === 0) yield 'falls'
     }
     // Water does not follow every dent, and is one sheet from side to side.
-    const flight = raw.map((col, i) =>
-      col.map((d, j) => {
+    const flight: Drop[][] = []
+    for (const [i, col] of raw.entries()) {
+      const { c } = lines[i]
+      const drops = col.map((d, j): Drop => {
         const near = [i - 2, i - 1, i, i + 1, i + 2].map(
           (k) => raw[clamp(k, 0, raw.length - 1)][j],
         )
@@ -421,8 +423,20 @@ function* sheets(track: GpTrack, land: Land, f: Fall, phone: boolean) {
           y: mean(near.map((n) => n.y)) * 0.7 + d.y * 0.3,
           t: mean(near.map((n) => n.t)),
         }
-      }),
-    )
+      })
+      // Between two rows a ledge may stand out. The water goes over it.
+      const ys = drops.map((d) => d.y)
+      drops.forEach((d, j) => {
+        if (d.t <= 0) return
+        const [high, low] = [ys[j - 1], ys[j + 1] ?? d.y]
+        for (let k = 0; k <= 6; k++) {
+          const y = Math.max(0.4, high + ((low - high) * k) / 6)
+          d.o = Math.min(d.o, outAt(c, y) - 0.2 - layer * 0.06)
+        }
+      })
+      flight.push(drops)
+      if (i % 24 === 23) yield 'falls'
+    }
     yield 'falls'
     const grid = Array.from({ length: rows + 1 }, () => [] as number[])
     for (const [i, { s, c }] of lines.entries()) {

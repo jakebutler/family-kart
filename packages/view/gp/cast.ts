@@ -17,6 +17,10 @@ export type Actor = {
   live: boolean
   /** Metres beyond which it is left out. Otherwise the fog decides. */
   reach?: number
+  /** Its shadow falls where nobody sees it, or is that of its plain model. */
+  pale?: 'none' | 'plain'
+  /** Metres from its middle within which it is drawn in full. Else as all. */
+  fine?: number
   /** Left out when its middle is this close to the lens, which it would fill. */
   lens?: number
 }
@@ -180,6 +184,8 @@ export function stageCast(track: GpTrack, cast: Cast) {
       frustum: T.Frustum,
       fogFar: number,
       detail: number,
+      /** Less than 1 in a small picture, where `fine` ends sooner. */
+      share = 1,
     ) {
       for (const a of cast.actors) {
         const d = a.at.distanceTo(cam.position) - a.radius
@@ -191,10 +197,11 @@ export function stageCast(track: GpTrack, cast: Cast) {
           d < far &&
           d + a.radius > (a.lens ?? 0) &&
           frustum.intersectsSphere(ball)
-        a.rig.show(
-          !show ? -1 : d < detail || a.rig.meshes.length < 2 ? 0 : 1,
-          d < CAST_REACH,
-        )
+        const full = a.fine ? d + a.radius < a.fine * share : d < detail
+        const level = !show ? -1 : full || a.rig.meshes.length < 2 ? 0 : 1
+        const casts = d < CAST_REACH && !a.pale
+        if (a.rig instanceof Rig) a.rig.show(level, casts, a.pale === 'plain')
+        else a.rig.show(level, casts)
       }
     },
   }
