@@ -1495,26 +1495,6 @@ function lid(stage: Stage) {
 
 /** The drive: slabs of concrete, and an afternoon with a bucket of chalk. */
 function drive(stage: Stage) {
-  const [A, Z] = [1264, 1330]
-  for (let s = A; s < Z; s += 6)
-    patch(stage, s, s + 0.14, -10, 10, '#9d9a92', { lift: 0.02 })
-  patch(stage, A, Z, -0.07, 0.07, '#9d9a92', { lift: 0.02 })
-  // Oil, from a car that Jed is going to fix.
-  for (const [s, lat, r] of [
-    [1273, 5.2, 1.5],
-    [1275.2, 4.1, 0.6],
-    [1318, -5, 1.2],
-  ])
-    chalk(stage, s, lat, (b) => {
-      const n = 22
-      const mid = b.vert(0, 0, 0, ink('#7d7a75'))
-      const rim = Array.from({ length: n }, (_, k) => {
-        const a = (k / n) * PI * 2
-        const q = r * (0.8 + 0.3 * noise2(cos(a) * 1.4 + s, sin(a) * 1.4))
-        return b.vert(cos(a) * q, sin(a) * q, 0, ink('#b0ada5'))
-      })
-      rim.forEach((v, k) => b.tri(mid, v, rim[(k + 1) % n]))
-    })
   const write = (
     s: number,
     lat: number,
@@ -1530,14 +1510,14 @@ function drive(stage: Stage) {
       (b) => words(b, text, 0, 0, 0, size, color, 0.05),
       turn,
     )
-  const [pink, blue, lemon, mint] = ['#ff8fc0', '#74b8ff', '#ffe27a', '#8fdca0']
+  const [pink, blue, lemon, mint] = ['#f0408c', '#2f7be0', '#e8483a', '#1f9a56']
   write(1269, -4.6, 'EVERLYN', 2.2, pink, 0.06)
-  write(1272.4, -4.4, 'WAS HERE', 1.6, '#ffffff', 0.04)
+  write(1272.4, -4.4, 'WAS HERE', 1.6, '#7a5be0', 0.04)
   write(1277, 4.6, 'ELIZA TOO', 1.8, blue, -0.05)
   write(1289, -3, 'SANTA', 3, lemon, 0.03)
-  write(1293.4, -3, 'THIS WAY', 2.2, '#ffffff', 0.03)
+  write(1293.4, -3, 'THIS WAY', 2.2, '#7a5be0', 0.03)
   write(1309, 4.4, 'EMERSON', 2, mint, -0.08)
-  write(1312.4, 4.6, 'NO. 1', 1.8, '#ffffff', -0.05)
+  write(1312.4, 4.6, 'NO. 1', 1.8, '#7a5be0', -0.05)
   // Arrows, hearts, a sun and a snowman.
   const stroke = (b: Bag, c: string, path: [number, number][], w = 0.2) => {
     for (let i = 0; i + 1 < path.length; i++) {
@@ -1576,9 +1556,9 @@ function drive(stage: Stage) {
       ),
     )
   chalk(stage, 1284.6, 5, (b) => {
-    stroke(b, '#ffffff', round(0, 0, 1.5))
-    stroke(b, '#ffffff', round(0, 2.5, 1.05))
-    stroke(b, '#ffffff', round(0, 4.2, 0.72))
+    stroke(b, '#7a5be0', round(0, 0, 1.5))
+    stroke(b, '#7a5be0', round(0, 2.5, 1.05))
+    stroke(b, '#7a5be0', round(0, 4.2, 0.72))
     stroke(b, '#ff9a3c', [
       [0, 4.2],
       [0.9, 4.1],

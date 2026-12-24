@@ -416,14 +416,17 @@ const CHECKPOINTS: GpCheckpoint[] = [
 /** How far the cat reaches from under the sofa. */
 export const PAW = 8.4
 
+/** How far a reindeer kicks. */
+export const KICK = 4.6
+
 const ROOM_LIFE: GpHazardPlan[] = [
   // One slipper, in the middle of the high street of the play mat.
   {
     kind: 'bumper',
     look: 'slipper',
     ouch: 'Slippered!',
-    s: 56,
-    lat: -5.4,
+    s: 49,
+    lat: -6.4,
     r: 2,
     power: 8,
     tall: 2.4,
@@ -434,7 +437,7 @@ const ROOM_LIFE: GpHazardPlan[] = [
     look: 'catpaw',
     ouch: 'Swatted!',
     cheer: 'Swatted!',
-    s: 88,
+    s: 80,
     lat: -13,
     side: -1,
     len: PAW,
@@ -460,8 +463,8 @@ const ROOM_LIFE: GpHazardPlan[] = [
     kind: 'spring',
     look: 'cushion',
     cheer: 'Sofa jump!',
-    s: 72,
-    lat: -7.6,
+    s: 63,
+    lat: -8,
     r: 2.7,
     power: 9,
   },
@@ -849,6 +852,36 @@ const YARD_LIFE: GpHazardPlan[] = [
     speed: 13,
     every: 6,
   },
+  // Parcels that fell off the sleigh slide down over the gingerbread.
+  ...[-5, 4.5, 0].map((lat, i) => ({
+    kind: 'roll' as const,
+    look: `parcel${i}`,
+    ouch: 'Delivered!',
+    s: 1352,
+    s1: 1286,
+    lanes: [lat, -lat, i ? lat + 2 : lat - 2],
+    speed: 8.5,
+    r: 1.1,
+    bounce: 0,
+    every: 8.4,
+    delay: i * 2.8,
+  })),
+  // Two of the eight are off duty, and in no mood for traffic.
+  ...[-1, 1].map((side) => ({
+    kind: 'flipper' as const,
+    look: 'reindeer',
+    ouch: 'Reindeered!',
+    cheer: 'Reindeered!',
+    s: side < 0 ? 1338 : 1350,
+    lat: side * 9.6,
+    side,
+    len: KICK,
+    r: 0.8,
+    tall: 2.4,
+    power: 30,
+    every: 3.6,
+    delay: side < 0 ? 0 : 1.8,
+  })),
   {
     kind: 'roll',
     look: 'beachball',

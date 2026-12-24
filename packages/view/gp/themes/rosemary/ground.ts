@@ -314,14 +314,30 @@ export function look(): (p: GpSample) => Look {
     shoulder: () => '#d8f3fa',
     shoulderKind: KIND.tile,
   }
-  const planks: Look = {
-    kind: KIND.planks,
-    worn: 0.4,
-    paint: (p) => pick(['#d3a062', '#c99556', '#dcaa6d'], Math.floor(p.i / 2)),
-    kerb: (p) => (odd(p.s / 4) ? RED : CREAM),
+  // Snow out of a machine, on a drive that has never seen any.
+  const snowy: Look = {
+    kind: KIND.snow,
+    worn: 0.1,
+    paint: (p, _u, lane) =>
+      pick(['#ffffff', '#f4f9ff', '#fbfdff'], p.i * 0.7 + lane * 2),
+    kerb: (p) => (odd(Math.floor(p.s / 2)) ? RED : '#ffffff'),
     line: null,
-    shoulder: (p) => pick(['#c99556', '#d3a062'], p.i),
-    shoulderKind: KIND.planks,
+    shoulder: () => '#f4f9ff',
+    shoulderKind: KIND.snow,
+  }
+  // The ramp to the roof comes out of an oven.
+  const ginger: Look = {
+    kind: KIND.dirt,
+    worn: 0,
+    paint: (p, _u, lane) =>
+      pick(
+        ['#bd7a40', '#b5723a', '#c48247'],
+        Math.floor(p.i / 2) * 2 + Math.floor(lane / 3),
+      ),
+    kerb: (p) => (odd(p.i) ? '#ff8fb8' : '#fffdf8'),
+    line: null,
+    shoulder: () => '#a9682f',
+    shoulderKind: KIND.dirt,
   }
   const roof: Look = {
     ...plain('#c4623c'),
@@ -354,8 +370,8 @@ export function look(): (p: GpSample) => Look {
     if (s < R.lawn[1]) return path
     if (s < R.board[1]) return deck
     if (s < R.pool[1]) return pool
-    if (s < R.ramp[0]) return drive
-    if (s < R.roof[0]) return planks
+    if (s < R.ramp[0]) return snowy
+    if (s < R.roof[0]) return ginger
     if (s < R.chimney[0]) return roof
     if (s < R.chimney[1] - 2) return soot
     return s < 1426 ? hearth : rug

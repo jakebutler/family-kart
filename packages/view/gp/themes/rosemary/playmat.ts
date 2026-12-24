@@ -384,12 +384,8 @@ function* town(stage: Stage): Generator<string, void> {
   })
   yield 'park'
   // Names in the road, and cars that never move.
-  put(47.2, lat(47.2, 0), (b) =>
-    painted(b, 'SLOW', 1.75),
-  )
-  put(83, lat(83, 0), (b) =>
-    painted(b, 'TOYTOWN', 0.95),
-  )
+  put(47.2, lat(47.2, 0), (b) => painted(b, 'SLOW', 1.75))
+  put(83, lat(83, 0), (b) => painted(b, 'TOYTOWN', 0.95))
   ;(
     [
       [55.6, 2, RED],

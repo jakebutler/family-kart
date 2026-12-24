@@ -750,8 +750,8 @@ const dog = model(
 
 // ------------------------------------------------- a cat under the sofa
 
-const TABBY = '#e08a3a'
-const STRIPE = '#b9621f'
+const TABBY = '#97a0b4'
+const STRIPE = '#565d72'
 const MITTEN = '#fff6e6'
 
 /** An arm out of the dark, with tinsel round its wrist. The tip is at -z. */
@@ -759,47 +759,48 @@ const catpaw = model(
   3,
   (root) => {
     limb(root, 0, 0, 0, (c) => {
-      fuzz(c, 0.06).skin(
-        (u, _a) =>
+      fuzz(c, 0.07).skin(
+        (u) =>
           u > 0.8
             ? MITTEN
-            : split(
-                STRIPE,
+            : mix(
                 TABBY,
-                (sin(u * 46) - 0.35 + 0.2 * sin(u * 17)) * 2,
+                STRIPE,
+                rise(0.1, 0.5, sin(u * 52) + 0.3 * sin(u * 17)),
               ),
         [
-          [0, 0.5, 4.2, 0.42, 0.4],
-          [0, 0.42, 2.2, 0.36, 0.34],
-          [0, 0.36, 0.9, 0.31, 0.3],
-          [0, 0.33, 0, 0.27, 0.26],
-          [0, 0.31, -0.55, 0.29, 0.27],
-          [0, 0.31, -0.95, 0.38, 0.29],
-          [0, 0.29, -1.22, 0.36, 0.26],
-          [0, 0.28, -1.42, 0],
+          [0, 0.62, 4.2, 0.46, 0.46],
+          [0, 0.66, 2.6, 0.46, 0.46],
+          [0, 0.74, 1.5, 0.42, 0.44],
+          [0, 0.66, 0.6, 0.35, 0.38],
+          [0, 0.5, -0.1, 0.3, 0.32],
+          [0, 0.4, -0.55, 0.31, 0.31],
+          [0, 0.37, -0.95, 0.43, 0.35],
+          [0, 0.34, -1.24, 0.42, 0.31],
+          [0, 0.31, -1.46, 0],
         ],
-        { steps: 40, sides: 20 },
+        { steps: 60, sides: 22 },
       )
       // Tinsel from the tree, and one small bell. She was never there.
       for (let k = 0; k < 26; k++) {
         const a = (k / 26) * PI * 2
-        const q = 0.33 + 0.05 * sin(k * 2.4)
+        const q = 0.36 + 0.05 * sin(k * 2.4)
         brass(c).ball(
           k % 3 ? '#46c07a' : '#ffe08a',
           sin(a) * q,
-          0.32 + cos(a) * q,
-          -0.42 + 0.06 * sin(k * 1.7),
+          0.42 + cos(a) * q,
+          -0.36 + 0.06 * sin(k * 1.7),
           0.05,
         )
       }
       brass(c).ball('#f5cf6a', 0.34, 0.14, -0.5, 0.11)
     })
-    const toes = named(limb(root, 0, 0.27, -1.2), 'toes')
+    const toes = named(limb(root, 0, 0.29, -1.22), 'toes')
     for (let k = 0; k < 4; k++) {
-      const x = (k - 1.5) * 0.19
+      const x = (k - 1.5) * 0.225
       const z = -0.12 + abs3(k - 1.5) * 0.07
       limb(toes, 0, 0, 0, (c) => {
-        fuzz(c, 0.04).ball(MITTEN, x, -0.03, z, 0.135, 0.16, 0.2)
+        fuzz(c, 0.04).ball(MITTEN, x, -0.03, z, 0.155, 0.19, 0.24)
         wet(c, 0.6).ball('#ff9fae', x, -0.13, z - 0.1, 0.07, 0.05, 0.08)
       })
       named(
@@ -819,6 +820,66 @@ const catpaw = model(
     }
   },
   { furry: true, weave: 1.6 },
+)
+
+/** Her face in the dark, below the sofa. The eyes come first. */
+export const lurker = model(
+  2.1,
+  (root) => {
+    const head = named(limb(root, 0, 0.8, 0), 'head')
+    limb(head, 0, 0, 0, (c) => {
+      fuzz(c, 0.06).sculpt(
+        (x, y, z) =>
+          mix(
+            mix(
+              TABBY,
+              STRIPE,
+              rise(0.2, 0.7, sin(abs3(x) * 11 + y * 9) * rise(-0.1, 0.4, y)),
+            ),
+            MITTEN,
+            max(
+              rise(0.14, 0.02, abs3(x)) * rise(0.5, 0.1, y),
+              rise(0, -0.24, y),
+            ) * rise(-0.3, -0.6, z),
+          ),
+        blend(
+          0.16,
+          egg(0, 0, 0, 0.86, 0.72, 0.7),
+          twin(egg(0.36, -0.24, -0.4, 0.34, 0.27, 0.34)),
+          twin(pill([0.5, 0.4, 0], [0.68, 0.86, 0.02], 0.26, 0.05)),
+        ),
+        [0, 0.1, 0],
+        1.3,
+        { fine: 1.4 },
+      )
+      wet(c, 0.7).ball('#ff9fae', 0, -0.12, -0.74, 0.09, 0.06, 0.06)
+      for (const s of [1, -1])
+        for (const k of [-1, 0, 1])
+          wire(
+            wet(c, 0.6),
+            '#ffffff',
+            0.012,
+            [
+              [s * 0.34, -0.22, -0.68],
+              [s * 0.9, -0.16 + k * 0.1, -0.8],
+              [s * 1.35, -0.2 + k * 0.24, -0.72],
+            ],
+            10,
+            5,
+          )
+    })
+    eyes(head, {
+      at: [0.36, 0.14, -0.52],
+      r: 0.25,
+      iris: '#c8f04a',
+      white: '#e9ffb0',
+      lid: STRIPE,
+      big: 0.86,
+      slit: 0.5,
+      out: 0.2,
+    })
+  },
+  { furry: true, weave: 1.5 },
 )
 
 // ------------------------------------------ one slipper, left where it fell

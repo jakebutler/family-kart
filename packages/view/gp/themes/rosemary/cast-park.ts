@@ -37,7 +37,7 @@ import {
   wood,
 } from './critter'
 import { dance } from './cast-town'
-import { glassy } from './cast-home'
+import { glassy, lurker } from './cast-home'
 import { R, ROOM } from './layout'
 import { RUN, TOWER } from './playmat'
 import { avocado, gopher } from './sports'
@@ -769,6 +769,15 @@ function runners(stage: Stage, stand: Stand) {
   for (let i = 0; i + 1 < RUN.length; i++)
     far.push(far[i] + hypot(...RUN[i].map((v, k) => RUN[i + 1][k] - v)))
   const total = far[far.length - 1]
+  // And who watches them from under the sofa.
+  const cat: Actor = stand(lurker, 4, 130, 78, 0, 0, 0, (o, f) => {
+    o.position.set(26.4, ROOM.y, -78.6)
+    o.rotation.set(0, PI - 0.6 + 0.2 * sin(f.t * 0.6), 0)
+    get(o, 'head').position.y = 0.8 + 0.03 * sin(f.t * 1.6)
+    get(o, 'head').rotation.z = 0.1 * sin(f.t * 0.9)
+    gaze(o, f.t, { shut: 0.02, x: sway(f.t, 3) * 0.7 })
+    cat.at.copy(o.position)
+  })
   const [c, d] = [cos(TOWER.yaw), sin(TOWER.yaw)]
   const HUES: [string, string][] = [
     ['#2f9fe8', '#ffffff'],

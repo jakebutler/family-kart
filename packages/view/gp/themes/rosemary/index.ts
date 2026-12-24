@@ -6,6 +6,7 @@ import { HOME } from './cast-home'
 import { fixtures, looseBall, PARK } from './cast-park'
 import { TOWN } from './cast-town'
 import { WILD } from './cast-wild'
+import { YULE } from './cast-yule'
 import { creek, rapids } from './creek'
 import { drain, iron, trickle } from './drain'
 import { lawn, pot } from './lawn'
@@ -13,6 +14,7 @@ import { nightlife } from './nightlife'
 import { park } from './park'
 import { poolWater, yard } from './yard'
 import { row } from './row'
+import { wayHome } from './wayhome'
 import { fx } from './fx'
 import { ground, land, look, rail, verge } from './ground'
 import { LAP, R, ROOMS } from './layout'
@@ -42,7 +44,7 @@ export const rosemary: Theme = {
   ],
   clearings: [],
   plant() {},
-  build: [room, row, park, drain, creek, lawn, nightlife, yard],
+  build: [room, row, park, drain, creek, lawn, nightlife, yard, wayHome],
   mag: (ride, stage) => (ride.pipe ? iron(stage, ride) : undefined),
   deck: (d) =>
     d.s0 === R.branch[0]
@@ -68,7 +70,7 @@ export const rosemary: Theme = {
     return yield* castSteps(
       stage.track,
       phone,
-      { ...HOME, ...TOWN, ...PARK, ...WILD },
+      { ...HOME, ...TOWN, ...PARK, ...WILD, ...YULE },
       {
         actors: stands.map((v) => v.a),
         play(f) {
