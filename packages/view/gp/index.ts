@@ -992,6 +992,7 @@ export class GpWorld {
 
 export type { GpQuality }
 export { capsOf }
+export { lease, type Lease } from './lease'
 export { Pace } from './pace'
 export { breathe, longest, stroll } from './steps'
 

@@ -1,6 +1,6 @@
 import { CUPS, type CupId } from '../../packages/sim/tour'
-import { scene } from './gp-art'
-import { gpCourses, gpKeys, type GpKey } from './gp-courses'
+import { coursePicture } from './scenes'
+import { gpCourses, gpKeys, plainName, type GpKey } from './gp-courses'
 
 /** The six Grand Prix courses, large and first in the list. */
 export const gpCards = (
@@ -9,10 +9,10 @@ export const gpCards = (
 ) =>
   gpKeys
     .map((key) => {
-      const { name, place, tease, color } = gpCourses[key]
+      const { place, tease, color } = gpCourses[key]
       return `<button class="choice grand" id="${key}" data-course="${key}" style="--tint:${color}" aria-pressed="${key === selected}">
- <div class="picture">${scene(key)}${badge(key)}</div>
- <div class="title"><em>${place}</em><strong>${name}</strong><span>${tease}</span></div></button>`
+ <div class="picture">${coursePicture(key)}${badge(key)}</div><em>${place}</em>
+ <div class="title"><strong>${plainName(key)}</strong><span>${tease}</span></div></button>`
     })
     .join('')
 
@@ -32,7 +32,7 @@ export const cupCards = (cup: CupId, route: readonly GpKey[]) =>
  <ol>${keys
    .map(
      (key, i) =>
-       `<li style="--tint:${gpCourses[key].color}"><div class="picture">${scene(key)}</div><b>${i + 1}</b><span>${gpCourses[key].name.replace(/ GP$/, '')}</span></li>`,
+       `<li style="--tint:${gpCourses[key].color}"><div class="picture">${coursePicture(key)}</div><b>${i + 1}</b><span>${plainName(key)}</span></li>`,
    )
    .join('')}</ol></button>`
     })

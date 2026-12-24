@@ -3,7 +3,6 @@ import {
   saveHoliday,
   season,
 } from '../../packages/contracts/holiday'
-import './holiday.css'
 
 let store: Storage | null = null
 try {
