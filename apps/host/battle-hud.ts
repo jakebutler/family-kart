@@ -56,6 +56,8 @@ export const prankIn = (race: Race, seat: number) => {
 }
 
 const braked = [false, false, false, false]
+/** Until when somebody who pressed ITEM still waits for the peel to fall. */
+const wish = [0, 0, 0, 0]
 /**
  * What somebody without balloons does with the buttons: ITEM drops a peel in
  * front of whoever is on the picture. True if it is time for another driver.
@@ -63,9 +65,17 @@ const braked = [false, false, false, false]
 export function battleOut(race: Race, seat: number, input: Input) {
   const was = braked[seat]
   braked[seat] = input.brake
-  if (standing(race, seat)) return false
-  if (input.use)
-    prank(race, seat, race.focus?.[seat] ?? battleOrder(race)[0].seat)
+  if (standing(race, seat)) {
+    wish[seat] = 0
+    return false
+  }
+  const { tick } = race
+  if (input.use) wish[seat] = tick + 80
+  if (wish[seat] > tick && wish[seat] <= tick + 80) {
+    const seen = race.focus?.[seat] ?? -1
+    const leader = battleOrder(race)[0].seat
+    if (prank(race, seat, standing(race, seen) ? seen : leader)) wish[seat] = 0
+  }
   return input.brake && !was
 }
 
@@ -104,6 +114,8 @@ export function battleNotes(race: Race) {
   const st = race.battle
   if (!st) return
   const events = race.gp?.events ?? []
+  // The last pop has the stage for itself.
+  const banner = race.gp?.flow === 'race' ? gpBanner : () => {}
   // What follows from a pop is said instead of the pop itself.
   const [pops, rest] = [
     events.filter((e) => e.kind === 'balloon'),
@@ -145,22 +157,22 @@ export function battleNotes(race: Race) {
       gpSay(a, 'bad', seatName(seat) + ' dropped a peel!', 'peel')
       gpSay(seat, 'good', 'Peel away!', 'peel')
     } else if (e.kind === 'spare') {
-      if (a === 0) gpBanner('A SPARE BALLOON! GET IT!', 1700)
+      if (a === 0) banner('A SPARE BALLOON! GET IT!', 1700)
       else if (a === 1) {
         gpSay(seat, 'good', 'One balloon more!')
-        gpBanner(seatName(seat) + ' GOT THE BALLOON', 1300)
+        banner(seatName(seat) + ' GOT THE BALLOON', 1300)
       }
     } else if (e.kind === 'out' && b > 1)
-      gpBanner(seatName(seat) + ' IS OUT!', 1500)
+      banner(seatName(seat) + ' IS OUT!', 1500)
     else if (e.kind === 'pop') gpSay(seat, 'good', 'Blocked!', 'bubble')
     else if (e.kind === 'sudden')
-      gpBanner(
+      banner(
         st.arena === 'mantel' ? 'LIGHTS OUT! KEEP MOVING' : 'CLOSING IN!',
         2400,
       )
-    else if (e.kind === 'slide' && a === 0) gpBanner('THE WALLS MOVE!', 1500)
-    else if (e.kind === 'shake' && a === 0) gpBanner('HOLD ON TIGHT!', 1500)
-    else if (e.kind === 'jojo' && a === 1) gpBanner('JOJO WAKES UP…', 1700)
+    else if (e.kind === 'slide' && a === 0) banner('THE WALLS MOVE!', 1500)
+    else if (e.kind === 'shake' && a === 0) banner('HOLD ON TIGHT!', 1500)
+    else if (e.kind === 'jojo' && a === 1) banner('JOJO WAKES UP…', 1700)
   }
 }
 
@@ -240,7 +252,8 @@ export function battleHud(
       radar.draw(v, seat, colors)
     }
   }
-  watch.hidden = inPlay || !watching
+  // At the end all of them read who has won.
+  watch.hidden = (inPlay && !over) || !watching
   if (!watch.hidden) {
     const [who, how] = watching.split(' · ')
     // Whoever is out still has two buttons to play with.
