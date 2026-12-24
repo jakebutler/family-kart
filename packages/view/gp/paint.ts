@@ -188,8 +188,8 @@ void main() {
 }`
 
 /**
- * The same for a model with joints. The pattern lies on it as it was built, and
- * the light falls on it where it is.
+ * The same for a model with joints, or for many copies of one that move. The
+ * pattern lies on it as it was built, and the light falls on it where it is.
  */
 export const RIGGED_VERTEX = `
 #include <skinning_pars_vertex>
@@ -205,7 +205,11 @@ varying vec3 vRest;
 varying vec3 vLying;
 varying mat3 vTurn;
 void main() {
+#ifdef USE_INSTANCING
+  mat4 bone = instanceMatrix;
+#else
   mat4 bone = getBoneMatrix(skinIndex.x);
+#endif
   vec4 at = bone * vec4(position, 1.0);
   vTurn = mat3(bone);
   // Hidden joints have shrunk to nothing.

@@ -17,7 +17,7 @@ import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
 import { Bag } from './mesh'
 import { ring } from './pickups'
-import { litBySun } from './rig'
+import { flockPaint, litBySun } from './rig'
 import { CASTS } from './shadow'
 import type { ToyShapes } from './theme'
 
@@ -275,17 +275,7 @@ export function buildToys(
     reach: number,
     mat?: T.MeshLambertMaterial,
   ) => {
-    const f = new Flock(
-      shape,
-      n,
-      radius,
-      mat ??
-        litBySun(
-          new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-          { value: 0.3 },
-          'gp-toy',
-        ),
-    )
+    const f = new Flock(shape, n, radius, mat ?? flockPaint())
     if (!mat?.transparent) f.mesh.layers.enable(CASTS)
     flocks.push({ f, clear, reach })
     root.add(f.mesh)
