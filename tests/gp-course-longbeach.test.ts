@@ -21,7 +21,7 @@ import { place } from '../packages/gp/rides/mag'
 import { at, compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
 import { createRace } from '../packages/sim'
-import '../packages/view/gp/all'
+import '../packages/view/gp/themes/longbeach'
 
 const track = compileTrack(course)
 
