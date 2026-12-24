@@ -54,10 +54,11 @@ import { TOWER } from './models'
 import { chew, LIPS, packerRig } from './packer'
 import { patches } from './patches'
 import { ORANGE, RED, WHITE } from './place'
+import { mallet, MALLETS } from './play'
 import { PRESS } from './squeezer'
 import { pressOf } from './squash'
 import { HOUSE_AT, lot, TOWER_AT } from './street'
-import { roadSite } from './sweep'
+import { floorAt, roadSite } from './sweep'
 import { HUB, MACHINE, truck } from './works'
 
 /** Smoothly turns `from` toward an angle. */
@@ -375,6 +376,28 @@ export function cast(stage: Stage, phone: boolean): Cast {
     },
     130,
   )
+
+  // ---- The xylophone
+  MALLETS.forEach(({ s, side, color }, i) => {
+    const p = sampleAt(track, s)
+    const lat = side * ((side < 0 ? p.leftW : p.rightW) + 0.5)
+    stand(
+      mallet(color),
+      6,
+      roadSite(stage, s, lat, floorAt(p, lat) + 0.6),
+      (f, o) => {
+        // Up slowly, down at once, and a little bounce.
+        const u = (f.t * 0.9 + i * 0.25) % 1
+        const up =
+          u < 0.7 ? 0.25 + 0.75 * Math.sin((u / 0.7) * (Math.PI / 2)) : 0
+        const hit = u >= 0.7 ? Math.abs(Math.cos((u - 0.7) * 16)) * (1 - u) : 0
+        const arm = part(o, 'arm')
+        arm.rotation.y = side < 0 ? Math.PI : 0
+        arm.rotation.z = -(up + hit * 0.7) * side + side * 0.3
+      },
+      150,
+    )
+  })
 
   // ---- The juicer
   const press = roadSite(stage, PRESS.s, 0, PRESS.up)

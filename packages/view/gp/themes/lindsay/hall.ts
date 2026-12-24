@@ -6,7 +6,7 @@ import { type Bag, hash, ink, KIND } from '../../mesh'
 import { ball, hoop, lathe, pipe, plate } from '../../shapes'
 import type { Stage } from '../../stage'
 import { crate, slice } from './models'
-import { folk } from './folk'
+import { folk, moved } from './folk'
 import { fruit, heap } from './fruit'
 import { packer } from './packer'
 import {
@@ -152,17 +152,21 @@ function* shell(stage: Stage) {
         stage,
         s,
         (b, far) => {
-          b.kind = KIND.glass
-          b.phase = hash(s * 1.7 + side)
-          b.glow = far ? 0 : 0.12
-          b.box('#ffe2a4', 0, 5.4, 0, 0.12, 4.2, 3.9)
-          b.phase = b.glow = 0
-          b.kind = KIND.plain
-          if (far) return
+          if (far) {
+            b.kind = KIND.glass
+            b.phase = hash(s * 1.7 + side)
+            b.box('#ffe2a4', 0, 5.4, 0, 0.12, 4.2, 3.9)
+            b.phase = 0
+            b.kind = KIND.plain
+            return
+          }
+          // From close by they are open, and the hills look in.
+          b.kind = KIND.gloss
           for (const z of [-2, -0.7, 0.7])
             b.box(WHITE, 0, 5.4, z, 0.4, 4.4, z < -1 ? 0.32 : 0.1)
           for (const y of [3.25, 4.7, 6.1, 7.55])
             b.box(WHITE, 0, y, 0, y > 4 && y < 7 ? 0.24 : 0.7, 0.12, 4)
+          b.kind = KIND.plain
         },
         side * (half + 0.15),
       )
@@ -330,11 +334,9 @@ function* work(stage: Stage) {
       if (side < 0 && inWell(s)) continue
       const seed = s * 1.3 + side
       const what = hash(seed)
-      across(
-        stage,
-        s,
+      stage.stand(
+        roadSite(stage, s, side * wall),
         (b, far) => {
-          const from = b.pos.length
           if (what < 0.3) {
             // A sorter at her table, waving.
             folk(b, far, {
@@ -353,10 +355,11 @@ function* work(stage: Stage) {
           } else if (what < 0.75) {
             const tall = 1 + Math.floor(hash(seed * 7) * 4)
             for (let y = 0; y < tall; y++) {
-              const k = b.pos.length
-              crate(b, far, 1.7, y === tall - 1, seed + y)
-              b.rework(k, (v) =>
-                v.set(v.x + (hash(seed + y) - 0.5) * 0.3, v.y + y * 1.5, v.z),
+              moved(
+                b,
+                () => crate(b, far, 1.7, y === tall - 1, seed + y),
+                (v) =>
+                  v.set(v.x + (hash(seed + y) - 0.5) * 0.3, v.y + y * 1.5, v.z),
               )
             }
           } else {
@@ -374,9 +377,9 @@ function* work(stage: Stage) {
             b.glow = 0
             b.tube('#9fb3ba', 0, 3.4, 0, 0.2, 0, eave, 0, 0.2, 8)
           }
-          b.rework(from, (v) => v.set(-side * v.z, v.y, side * v.x))
         },
-        side * wall,
+        1,
+        (side * Math.PI) / 2,
       )
     }
   yield 'work'

@@ -9,6 +9,7 @@ import { SHELL } from '../../shells'
 import type { FxKit, ThemeFx } from '../../theme'
 import { JUICER, RUN } from './place'
 import { whistles } from './packer'
+import { inTune, NOTES, noteAt } from './play'
 import { PRESS } from './squeezer'
 import { pressOf, watch } from './squash'
 
@@ -67,6 +68,15 @@ const GUST: MoteSpec = {
   drag: 0,
   alpha: 0.7,
 }
+/** What jumps off a bar of the xylophone. */
+const TONE: MoteSpec = {
+  kind: MOTE.star,
+  color: '#ffffff',
+  size: 0.34,
+  life: 0.9,
+  fall: 7,
+  drag: 0.8,
+}
 const EARTH = {
   ...puff('#d9a765', 1.1, 1.1, 0.34),
   grow: 1.6,
@@ -103,6 +113,7 @@ export function fx(kit: FxKit): ThemeFx {
   const exit = sampleAt(track, JUICER + 6)
   const pipes = whistles(kit)
   const was: boolean[] = []
+  const note: number[] = []
 
   /** WHUMP: steam, leaves and stickers as the halves shut round a kart. */
   const packed = (k: GpKart) => {
@@ -190,6 +201,34 @@ export function fx(kit: FxKit): ThemeFx {
         const now = inBall(track, k)
         if (now && !was[i] && Math.abs(k.wrapS - RUN.s0) < 16) packed(k)
         was[i] = now
+        // Every bar of the xylophone answers in its own colour.
+        const n = inTune(k.wrapS) ? noteAt(k.wrapS) : -1
+        if (n >= 0 && n !== note[i]) {
+          const color = NOTES[n % NOTES.length]
+          shells.add(
+            SHELL.ring,
+            k.x,
+            k.y + 0.2,
+            k.z,
+            0,
+            3.4,
+            3.4,
+            3.4,
+            color,
+            0.8,
+          )
+          for (let j = 0; j < 3 * rate; j++)
+            motes.add(
+              { ...TONE, color },
+              k.x + some(2),
+              k.y + 0.4,
+              k.z + some(2),
+              some(2),
+              5 + Math.random() * 3,
+              some(2),
+            )
+        }
+        note[i] = n
       })
       // ---- The juicer
       const out = watch(track, karts, f.dt)

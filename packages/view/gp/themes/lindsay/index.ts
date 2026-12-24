@@ -7,6 +7,7 @@ import type { Look, Rail, Theme } from '../../theme'
 import { cast } from './cast'
 import { festive } from './festive'
 import { fx } from './fx'
+import { crate } from './boxes'
 import { country, grove } from './grove'
 import { packingHouse } from './hall'
 import { hayBounce } from './hay'
@@ -25,6 +26,7 @@ import {
   WHITE,
   YOLK,
 } from './place'
+import { onTable } from './play'
 import { flume, isPoured } from './run'
 import { sky } from './sky'
 import { squeezer } from './squeezer'
@@ -149,13 +151,17 @@ function look(): (p: GpSample) => Look {
   }
   // The hall: a floor of boards, and a belt on either side of it.
   const hall: Look = {
-    kind: KIND.concrete,
-    glow: 0.16,
-    worn: 0.5,
-    paint: (p, u) => {
+    kind: KIND.tile,
+    glow: 0.14,
+    worn: 0.3,
+    paint: (p, u, lane) => {
       const belt = p.s > 196 && p.s < 332 && Math.abs(u) > 0.34
+      // Checked like the floor of a dairy.
       if (!belt)
-        return pick(['#dcc7a0', '#d5bf97', '#e2cea9'], p.i * 1.3 + u * 3)
+        return pick(
+          (p.i + lane) % 2 ? ['#f3dcae', '#efd6a4'] : ['#e39a68', '#dc915f'],
+          p.i * 1.3 + u * 3,
+        )
       return u > 0
         ? pick(['#4a3f4c', '#443a47'], p.i)
         : pick(['#3b5468', '#364d60'], p.i)
@@ -183,6 +189,15 @@ function look(): (p: GpSample) => Look {
     kind: KIND.planks,
     worn: 0.4,
     paint: (p, u, lane) => {
+      if (onTable(p.s))
+        return pick(
+          Math.abs(u) > 0.9
+            ? ['#e5533d', '#ff6a4a']
+            : (p.i + lane) % 2
+              ? ['#1f4f73', '#23577d']
+              : ['#245f86', '#28678f'],
+          p.i,
+        )
       const wet = Math.abs(u) < 0.32
       const c = STAVES[(lane * 2 + (p.i >> 2)) % 4]
       return wet ? pick(['#8f6238', '#87592f'], p.i) : c
@@ -195,12 +210,14 @@ function look(): (p: GpSample) => Look {
   // Three chutes of concrete, each with a colour of its own.
   const poured: Look = {
     ...staves,
-    kind: KIND.concrete,
+    kind: KIND.stucco,
     paint: (p, u, lane) => {
       const fork = p.s >= FORK.s0 - 6 && p.s < FORK.s1
       if (!fork)
         return pick(
-          lane === 2 ? ['#d9cfb8', '#d2c7ae'] : ['#ece2cc', '#e5dac2'],
+          lane === 0 || lane === 4
+            ? ['#8fd8cc', '#86d0c4']
+            : ['#fff0d2', '#f9e8c6'],
           p.i + lane,
         )
       const c =
@@ -212,15 +229,16 @@ function look(): (p: GpSample) => Look {
       return pick(c, p.i * 1.3 + lane)
     },
     shoulder: () => '#e5dac2',
-    shoulderKind: KIND.concrete,
+    shoulderKind: KIND.stucco,
   }
   // Below the juicer everything is sticky, and nobody minds.
   const sticky: Look = {
     kind: KIND.gloss,
+    glow: 0.18,
     worn: 0.2,
     paint: (p, u) =>
       pick(
-        ['#ffa836', '#ff9c26', '#ffb44e', '#ff9420'],
+        ['#ff9a1c', '#ff8e10', '#ffa634', '#ff860a'],
         p.i * 1.9 + Math.round(u * 3),
       ),
     kerb: (p) => (every(p, 2) ? WHITE : RED),
@@ -326,5 +344,6 @@ export const lindsay: Theme = {
   festive,
   cast,
   sky,
+  toys: { crate },
   fx,
 }

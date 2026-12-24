@@ -677,8 +677,8 @@ export function porch(far: boolean) {
   const seat = joint(swing, 0, -2.0, 0)
   joint(seat, 0, 0, 0, (b) => {
     const k = 1.18
-    const from = b.pos.length
     folk(b, far, {
+      x: -0.62,
       sit: true,
       size: k,
       skin: '#f0cba6',
@@ -690,14 +690,13 @@ export function porch(far: boolean) {
       pose: 'none',
       seed: 3,
     })
-    b.rework(from, (v) => v.set(v.x - 0.62, v.y, v.z))
     if (!far) {
       // Braces, and a white moustache.
       for (const s of [-1, 1])
         b.box('#c8402f', -0.62 + s * 0.13, 0.5, 0.29, 0.07, 0.55, 0.04)
     }
-    const other = b.pos.length
     folk(b, far, {
+      x: 0.62,
       sit: true,
       skirt: true,
       size: k * 0.95,
@@ -711,6 +710,7 @@ export function porch(far: boolean) {
       pose: 'none',
       seed: 8,
     })
+    const other = b.pos.length
     if (!far) {
       // Flowers in her hat and a sleeping cat on her lap.
       for (let i = 0; i < 6; i++) {
@@ -911,8 +911,9 @@ export function tractor(far: boolean) {
     for (const s of [-1, 1])
       ball(b, '#fff3b8', s * 0.36, 1.6, 2.55, 0.15, undefined, 7, 4)
     b.glow = 0
-    const from = b.pos.length
     folk(b, far, {
+      y: 1.52,
+      z: -0.75,
       sit: true,
       seed: 6,
       size: 1.1,
@@ -920,7 +921,6 @@ export function tractor(far: boolean) {
       shirt: '#ffc531',
       pose: 'hold',
     })
-    b.rework(from, (v) => v.set(v.x, v.y + 1.52, v.z - 0.75))
   })
   // The trailer swings about its hitch.
   const hitch = joint(g, 0, 0, 0)
@@ -1033,11 +1033,8 @@ export function train(far: boolean) {
             7,
             3,
           )
-      if (!far && i % 4 === 2) {
-        const from = b.pos.length
-        folk(b, far, { seed: i * 3, pose: 'cheer', size: 0.8 })
-        b.rework(from, (v) => v.set(v.x, v.y + 1.7, v.z))
-      }
+      if (!far && i % 4 === 2)
+        folk(b, far, { y: 1.7, seed: i * 3, pose: 'cheer', size: 0.8 })
       wheels(b, [-2.4, 2.4], 0.38)
     }).name = `c${i}`
   return root

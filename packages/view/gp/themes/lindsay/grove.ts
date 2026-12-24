@@ -7,7 +7,7 @@ import { ball, lathe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { car } from '../../town'
 import { crowd, folk } from './folk'
-import { heap } from './fruit'
+import { fruit, heap } from './fruit'
 import {
   AISLE,
   INK,
@@ -25,7 +25,6 @@ import { duck, machine, olive, pump } from './works'
 /** Grass in the alleys: three greens that take turns. */
 const MOWN = ['#8cc152', '#7fb548', '#99cc5c', '#86bb4d'] as const
 const EARTH = ['#a5713f', '#99673a', '#b07b47', '#935f35'] as const
-const YARD = ['#d9b57a', '#d0ab70', '#e1bf86'] as const
 
 /** Where each row of trees runs at a station, or none. */
 export function rowsAt(s: number): number[] {
@@ -54,39 +53,86 @@ export const MACHINES: readonly (readonly [number, number])[] = [
 ]
 export const PUMP = { s: 1044, lat: -20 }
 
-/** The field itself, painted finer than any road. */
+/**
+ * The field itself. Every alley is a lane of its own: mown in two tones that
+ * run with the trees, between dark beds, so that it shows from far away.
+ */
 function* field(stage: Stage) {
-  const from = 836
-  const to = 1122
-  const cols = 27
-  for (let a = from; a < to; a += 40) {
-    sweep(
-      stage,
-      a,
-      Math.min(to, a + 40),
-      (_, p) =>
-        Array.from({ length: cols + 1 }, (_, k) => {
-          const u = (k / cols) * 2 - 1
-          return [u < 0 ? -u * -p.leftW : u * p.rightW, 0.03] as const
-        }),
-      (s, k) => {
-        const p = sampleAt(stage.track, s)
-        const u = ((k + 0.5) / cols) * 2 - 1
-        const lat = u < 0 ? -u * -p.leftW : u * p.rightW
-        const seed = Math.floor(s / 2) * 3.1 + k * 7.7
-        const rows = rowsAt(s + 1)
-        if (!rows.length) {
-          const edge = s < 850 || s > 1090
-          return pickOf(edge && Math.abs(u) > 0.5 ? MOWN : YARD, seed)
-        }
-        const near = Math.min(...rows.map((r) => Math.abs(r - lat)))
-        if (near < 1.75) return pickOf(EARTH, seed)
-        // Two mown stripes in each alley show the way.
-        const which = rows.filter((r) => r < lat).length
-        return MOWN[(which + (hash(seed) > 0.8 ? 2 : 0)) % 4]
-      },
-      { step: 2, long: 4, kind: KIND.dirt },
-    )
+  const w = (s: number, side: number) => {
+    const p = sampleAt(stage.track, s)
+    return side < 0 ? -p.leftW + 0.4 : p.rightW - 0.4
+  }
+  const dry = (s: number) =>
+    s > POND.s0 - 6 && s < POND.s1 + 6 ? POND.lat1 + 2 : -99
+  const clip = (s: number, lat: number) =>
+    Math.max(w(s, -1), dry(s), Math.min(w(s, 1), lat))
+  const slant = (k: number) => (s: number) =>
+    k * 9.4 + ((s - 996) / 14 - 3) * 3.4
+  const parts: {
+    a: number
+    z: number
+    rows: number[]
+    at: (k: number) => (s: number) => number
+  }[] = [
+    {
+      a: 838,
+      z: TRACTOR - 5,
+      rows: [-4, -3, -2, -1, 0, 1, 2, 3],
+      at: (k) => () => (k + 0.5) * AISLE,
+    },
+    {
+      a: TRACTOR + 5,
+      z: 942,
+      rows: [-4, -3, -2, -1, 0, 1, 2, 3],
+      at: (k) => () => (k + 0.5) * AISLE,
+    },
+    {
+      a: 987,
+      z: 1086,
+      rows: [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7],
+      at: slant,
+    },
+  ]
+  const BED = 1.05
+  for (const { a, z, rows, at } of parts) {
+    for (const k of rows) {
+      const row = at(k)
+      const next = at(k + 1)
+      // Nobody mows to a ruler: each alley starts and ends where it likes.
+      const from = a + hash(k * 3.1 + a) * 5
+      const to = z + hash(k * 5.7 + z) * 5
+      sweep(
+        stage,
+        from,
+        to,
+        (s) => {
+          const [l, r] = [row(s) + BED, next(s) - BED]
+          return [0, 0.26, 0.5, 0.74, 1].map(
+            (u) => [clip(s, l + (r - l) * u), 0.035] as const,
+          )
+        },
+        (s, i) =>
+          MOWN[
+            (i < 2 ? 0 : 2) +
+              (hash(Math.floor(s / 6) + k * 9 + i) > 0.6 ? 1 : 0)
+          ],
+        { step: 2, long: 6, kind: KIND.lawn },
+      )
+      sweep(
+        stage,
+        from - 1,
+        to + 1,
+        (s) =>
+          [
+            [-BED - 0.1, 0.03],
+            [-0.5, 0.1],
+            [0.5, 0.1],
+            [BED + 0.1, 0.03],
+          ].map(([o, up]) => [clip(s, row(s) + o), up] as const),
+        (s, i) => pickOf(EARTH, Math.floor(s / 3) + i * 7 + k * 13),
+        { step: 2, long: 6, kind: KIND.dirt },
+      )
+    }
     yield 'field'
   }
 }
@@ -106,26 +152,48 @@ function orchard(stage: Stage) {
           0,
           0.42,
           0.04,
-          2.5,
+          2.7,
           0,
           0.27,
           far ? 5 : 10,
           false,
         )
+        // Three limbs carry a crown that is high enough for karts and lenses.
         b.kind = KIND.bark
-        b.tube('#7a5a3e', 0.04, 2.2, 0, 0.28, 0.1, 3.4, 0.1, 0.2, 6, false)
+        const spin = hash(i * 5.3) * 6.3
+        for (let k = 0; k < (far ? 1 : 4); k++) {
+          const a = spin + k * 1.57
+          b.tube(
+            '#8a6a4a',
+            0.03,
+            2.5,
+            0,
+            0.2,
+            Math.cos(a) * 1.25,
+            4.4,
+            Math.sin(a) * 1.25,
+            0.1,
+            far ? 4 : 6,
+            false,
+          )
+        }
         b.kind = KIND.plain
-        const size = 1.02 + hash(i * 3.3) * 0.16
+        const size = 1.24 + hash(i * 3.3) * 0.2
         b.stamp(i % 3 ? PLANTS.orange : PLANTS.blossom, {
           x: 0,
-          y: 1.35,
+          y: 3.3,
           z: 0,
-          size: [size * 1.06, size * 0.96, size * 1.06],
+          size: [size, size * 0.72, size],
           turn: hash(i * 7.1) * 6.3,
         })
         if (far) return
         // What has fallen lies round the foot.
-        heap(b, 0, 0, 1.3, 1.3, 0.1, 0.16, i, -0.04)
+        for (let k = 0; k < 11; k++) {
+          const a = hash(i * 3 + k * 7.1) * 6.3
+          const r = 0.6 + hash(i + k * 3.3) * 1.5
+          const [x, z] = [Math.cos(a) * r, Math.sin(a) * r * 1.4]
+          fruit(b, x, 0.17, z, 0.15 + hash(k + i) * 0.04, i + k)
+        }
       },
       lat,
     )
@@ -134,37 +202,61 @@ function orchard(stage: Stage) {
   })
 }
 
-/** Places of the smudge pots: in the rows, between the trunks. */
+/** Smudge pots stand close to the trunks, where nobody can drive. */
 export function pots(): { s: number; lat: number }[] {
-  const out: { s: number; lat: number }[] = []
-  for (let s = 850; s < 1090; s += 7)
-    for (const lat of rowsAt(s)) {
-      if (
-        TREES.some((t) => Math.abs(t.s - s) < 2.4 && Math.abs(t.lat - lat) < 2)
-      )
-        continue
-      if (hash(s * 3 + lat) < 0.12) continue
-      out.push({ s, lat })
-    }
-  return out
+  return TREES.map(({ s, lat }, i) => ({
+    s: s + (hash(i * 3.7) > 0.5 ? 2.3 : -2.3),
+    lat: lat + (hash(i * 9.1) - 0.5) * 0.4,
+  }))
 }
 
+/** An old orchard heater: a bowl of oil below a chimney with holes in it. */
 function pot(b: Bag, far: boolean) {
+  const n = far ? 5 : 14
   b.kind = KIND.steel
   lathe(
     b,
-    '#7b4a38',
+    (r) => ['#8a3f2a', '#9a4a30', '#74351f', '#4a4350', '#4a4350'][r] ?? INK,
     0,
     0,
     0,
-    [
-      [0.5, 0],
-      [0.52, 0.42],
-      [0.17, 0.56],
-      [0.26, 1.3],
-    ],
-    far ? 5 : 10,
+    far
+      ? [
+          [0.5, 0],
+          [0.5, 0.4],
+          [0.16, 0.56],
+          [0.2, 1.6],
+        ]
+      : [
+          [0.46, 0],
+          [0.55, 0.08],
+          [0.55, 0.36],
+          [0.46, 0.44],
+          [0.2, 0.52],
+          [0.17, 0.66],
+          [0.26, 0.76],
+          [0.26, 1.2],
+          [0.18, 1.3],
+          [0.2, 1.62],
+        ],
+    n,
   )
+  if (!far) {
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2
+      b.box(
+        '#1d1a22',
+        Math.cos(a) * 0.255,
+        0.98,
+        Math.sin(a) * 0.255,
+        0.03,
+        0.26,
+        0.09,
+        { y: -a },
+      )
+    }
+    b.tube('#c9b89a', 0.46, 0.4, 0, 0.1, 0.46, 0.5, 0, 0.1, 8)
+  }
   b.kind = KIND.plain
 }
 
@@ -395,14 +487,14 @@ function pickers(stage: Stage) {
               0.07,
             )
         b.kind = KIND.plain
-        const from = b.pos.length
         folk(b, far, {
+          y: 2.6,
+          z: 0.35,
           seed: i,
           hat: ['#e9cf8a', ORANGE, WHITE][i % 3],
           brim: 1,
           pose: 'wave',
         })
-        b.rework(from, (v) => v.set(v.x, v.y + 2.6, v.z + 0.35))
       },
       lat,
     )

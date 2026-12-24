@@ -5,7 +5,7 @@ import { type Bag, hash, ink, KIND } from '../../mesh'
 import { joint } from '../../rig'
 import { ball, hoop, lathe, pipe } from '../../shapes'
 import { orange, TAU } from './actors'
-import { folk } from './folk'
+import { folk, moved } from './folk'
 import { crate } from './models'
 import { INK, ORANGE, RED, RUST, WHITE, YOLK } from './place'
 import { halfShell } from './packer'
@@ -278,20 +278,27 @@ function forklift(far: boolean) {
     b.glow = 1
     ball(b, '#ff8a1a', 0, 3, -0.6, 0.2, undefined, 8, 5)
     b.glow = 0
-    const from = b.pos.length
-    folk(b, far, { seed: 12, sit: true, pose: 'hold', hat: ORANGE, size: 0.9 })
-    b.rework(from, (v) => v.set(v.x, v.y + 1.15, v.z - 0.35))
+    folk(b, far, {
+      y: 1.15,
+      z: -0.35,
+      seed: 12,
+      sit: true,
+      pose: 'hold',
+      hat: ORANGE,
+      size: 0.9,
+    })
   })
   g.name = 'truck'
   joint(g, 0, 0, 0, (b) => {
     b.kind = KIND.steel
     for (const x of [-0.45, 0.45]) b.box('#5d6875', x, 0.3, 2, 0.16, 0.1, 1.7)
     b.kind = KIND.plain
-    for (let y = 0; y < 2; y++) {
-      const from = b.pos.length
-      crate(b, far, 1.25, y === 1, y + 4)
-      b.rework(from, (v) => v.set(v.x, v.y + 0.38 + y * 1.1, v.z + 2.1))
-    }
+    for (let y = 0; y < 2; y++)
+      moved(
+        b,
+        () => crate(b, far, 1.25, y === 1, y + 4),
+        (v) => v.set(v.x, v.y + 0.38 + y * 1.1, v.z + 2.1),
+      )
   }).name = 'forks'
   return root
 }

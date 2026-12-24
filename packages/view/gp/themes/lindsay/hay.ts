@@ -6,7 +6,7 @@ import { hash, ink, KIND } from '../../mesh'
 import { ball } from '../../shapes'
 import type { Site, Stage } from '../../stage'
 import { car } from '../../town'
-import { folk } from './folk'
+import { folk, moved } from './folk'
 import { heap } from './fruit'
 import { crate } from './models'
 import {
@@ -285,9 +285,11 @@ function* below(stage: Stage) {
     stage.stand(at, (b, far) => {
       const tall = 1 + Math.floor(hash(i * 3.3) * 3)
       for (let y = 0; y < tall; y++) {
-        const from = b.pos.length
-        crate(b, far, 2.2, y === tall - 1, i + y)
-        b.rework(from, (v) => v.set(v.x, v.y + y * 1.9, v.z))
+        moved(
+          b,
+          () => crate(b, far, 2.2, y === tall - 1, i + y),
+          (v) => v.set(v.x, v.y + y * 1.9, v.z),
+        )
       }
       if (i % 3 === 0) heap(b, 2.6, 0, 1.6, 1.6, 1.1, far ? 0.6 : 0.34, i)
     })

@@ -9,6 +9,7 @@ import type { Stage } from '../../stage'
 import { folk } from './folk'
 import { crate } from './models'
 import { heap } from './fruit'
+import { inTune, onTable, toys } from './play'
 import {
   CREAM,
   FORK,
@@ -26,7 +27,7 @@ import {
   WHITE,
   YOLK,
 } from './place'
-import { across, type Cut, floorAt, roadSite, sweep } from './sweep'
+import { across, type Cut, floorAt, roadSite, skinAt, sweep } from './sweep'
 
 /** From here on the flume is poured concrete, until the gap. */
 export const POURED = { s0: 560, s1: 676 }
@@ -520,7 +521,7 @@ function* beside(stage: Stage) {
       b.kind = KIND.plain
     })
   }
-  note(396, -1, 'LEAN INTO IT', 6, 1.5, GREEN)
+  note(392, -1, 'IN THE KEY OF VITAMIN C', 8.4, 1.4, GREEN)
   note(436, 1, 'PEEL OUT!', 5.4, 1.6, RUST)
   note(478, -1, 'PLEASE DO NOT BRUISE', 7.4, 1.4, '#2f6a8f')
   note(646, -1, 'ZEST AHEAD', 5.6, 1.5, YOLK, INK)
@@ -558,23 +559,20 @@ function* beside(stage: Stage) {
         )
       b.box(WHITE, x + side * 1.2, y + 1.15, 0, 0.12, 0.14, long)
       b.kind = KIND.plain
-      for (let i = 0; i < many; i++) {
-        const from = b.pos.length
-        folk(b, far, {
-          seed: s + i * 3.3,
-          pose: i % 2 ? 'cheer' : 'wave',
-          hop: 0.4,
-          hat: i % 3 ? undefined : ORANGE,
-        })
-        b.rework(from, (v) =>
-          v.set(
-            x - side * v.z,
-            v.y + y + 0.1,
-            (i - (many - 1) / 2) * 1.3 + side * v.x,
-          ),
-        )
-      }
     })
+    for (let i = 0; i < many; i++)
+      stage.stand(
+        roadSite(stage, s + (i - (many - 1) / 2) * 1.3, x, y + 0.1),
+        (b, far) =>
+          folk(b, far, {
+            seed: s + i * 3.3,
+            pose: i % 2 ? 'cheer' : 'wave',
+            hop: 0.4,
+            hat: i % 3 ? undefined : ORANGE,
+          }),
+        1,
+        (side * Math.PI) / 2,
+      )
   }
   yield 'keepers'
   // Flags over the first bank and the half-pipe.
@@ -617,18 +615,20 @@ function trickle(stage: Stage) {
       a,
       z,
       (s, p) => {
-        const mid = Math.sin(s * 0.09) * 0.4
-        return [-1, -0.4, 0.4, 1].map((u) => {
-          const lat = mid + u * wide
-          return [lat, floorAt(p, lat) + 0.05] as const
+        // A brook has no ruler: it wanders, and it is never as wide twice.
+        const mid = Math.sin(s * 0.09) * 0.4 + Math.sin(s * 0.31) * 0.16
+        const w = wide * (0.62 + 0.24 * Math.sin(s * 0.23) + hash(s) * 0.16)
+        return [-1, -0.88, 0.88, 1].map((u) => {
+          const lat = mid + u * w
+          return [lat, skinAt(p, lat) + 0.05] as const
         })
       },
       (s, k) =>
-        s > FORK.s0 - 4 && s < FORK.s1 + 4
+        (s > FORK.s0 - 4 && s < FORK.s1 + 4) || inTune(s) || onTable(s)
           ? null
           : k === 1
-            ? pickOf(['#7fd8dc', '#8fe2e2', '#74cfd6'], s)
-            : pickOf(['#4fb4be', '#57bec6'], s + k),
+            ? pickOf(['#3fa7b8', '#48b2c1', '#3a9dae'], s)
+            : '#d8f6f4',
       { step: 2, long: 8, kind: KIND.gloss },
     )
   }
@@ -638,9 +638,7 @@ function trickle(stage: Stage) {
     FORK.s0 + 3,
     FORK.s1 - 2,
     (_, p) =>
-      [-3.6, -1.2, 1.2, 3.6].map(
-        (lat) => [lat, floorAt(p, lat) + 0.06] as const,
-      ),
+      [-3.1, -1.1, 1.1, 3.1].map((lat) => [lat, skinAt(p, 3.1)] as const),
     (s, k) => pickOf(['#4fc2c8', '#5fd0d2', '#46b4be', '#7fe2de'], s + k * 5),
     { step: 2, long: 8, kind: KIND.gloss, glow: 0.12 },
   )
@@ -654,6 +652,7 @@ export function* flume(stage: Stage) {
   gap(stage)
   trickle(stage)
   yield 'water'
+  yield* toys(stage)
   yield* beside(stage)
   // What fell off on the way lies below in heaps.
   for (const [s, lat] of [

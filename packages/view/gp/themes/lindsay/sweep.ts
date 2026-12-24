@@ -24,6 +24,28 @@ type Path = {
 /** Floor of the road there, with the curve of a flume. */
 export const floorAt = (p: GpSample, lat: number) => riseOf(p, lat)
 
+/** Where the lanes of a flume bend, and how often: as the road is drawn. */
+const EDGES = [-1, -0.62, -0.3, 0.3, 0.62, 1]
+const CUTS = [4, 3, 2, 3, 4]
+export const BENDS = CUTS.flatMap((n, k) =>
+  Array.from(
+    { length: n },
+    (_, i) => EDGES[k] + ((EDGES[k + 1] - EDGES[k]) * i) / n,
+  ),
+).concat(1)
+
+/** Height of what one sees there: flat pieces lie a little above the curve. */
+export function skinAt(p: GpSample, lat: number) {
+  const w = (u: number) => u * (u < 0 ? p.leftW : p.rightW)
+  for (let i = 0; i + 1 < BENDS.length; i++) {
+    const [a, b] = [w(BENDS[i]), w(BENDS[i + 1])]
+    if (lat > b && i + 2 < BENDS.length) continue
+    const u = (lat - a) / (b - a)
+    return floorAt(p, a) * (1 - u) + floorAt(p, b) * u
+  }
+  return floorAt(p, lat)
+}
+
 /**
  * Pulls an outline along the road. A piece from left to right shows its upper
  * face, one that goes up shows its left, and one that comes back its lower.
