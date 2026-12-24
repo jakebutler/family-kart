@@ -103,6 +103,18 @@ export function battleAwards(r: Race): Award[] {
     if (n >= (w.least ?? 1))
       given.push({ seat: best, title: w.title, detail: w.say(n) })
   }
+  // Nobody goes home without one, whatever happened to them.
+  const comfort = [
+    ['Good sport', 'Gave the others all the balloons'],
+    ['Secret agent', 'Nobody knows what you were up to'],
+    ['Sunday driver', 'Came for the view'],
+    ['Gentle soul', 'Would not hurt a balloon'],
+  ]
+  for (const seat of people)
+    if (!given.some((g) => g.seat === seat)) {
+      const [title, detail] = comfort.shift()!
+      given.push({ seat, title, detail })
+    }
   return given.sort((p, q) => p.seat - q.seat)
 }
 

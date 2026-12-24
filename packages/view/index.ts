@@ -564,7 +564,8 @@ export class Track {
     if (!flight || t >= flight.seconds) return null
     this.flown = t
     this.draw(r, 'fly', true)
-    return { word: flight.word(t), cut: flight.cut(t) }
+    const grid = t >= flight.home
+    return { word: flight.word(t), cut: flight.cut(t), grid }
   }
   /** When the look round reaches the grid, or null if there is none. */
   get flies() {

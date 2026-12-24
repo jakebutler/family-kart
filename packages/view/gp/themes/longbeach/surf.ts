@@ -148,8 +148,10 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
 
   const face: Spot[] = []
   const NF = 16
+  // It begins a little under the edge of the road, or the sky shows between.
+  const a0 = p.pipe && on === 0 ? Math.max(0, a1 - 0.6 / p.pipe) : a1
   for (let i = 0; i <= NF; i++) {
-    const a = a1 + ((top - a1) * i) / NF
+    const a = a0 + ((top - a0) * i) / NF
     face.push(spot(on2(a), torn(a, 0.3 * breaks * ease(0.7, 1, a / end)), a))
   }
   const roof: Spot[] = []
@@ -178,8 +180,9 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
     back.push(
       spot(
         [cu - Math.sin(a) * q, cy + Math.cos(a) * q],
-        breaks * (0.3 + 0.3 * noise2(s * 0.3, i)),
-        12 + i * 0.2,
+        breaks * (0.04 + 0.22 * noise2(s * 0.3, i * 0.6)),
+        // By the metre, up to where the outside goes on.
+        10 + (1 - i / NL) * swing * (t / 2),
       ),
     )
   }
@@ -189,7 +192,7 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
     const a = end > Math.PI ? end + ((Math.PI - end) * i) / NO : end
     const u = i / NO
     const white =
-      0.62 - 0.4 * Math.sin(Math.PI * Math.min(1, u * 1.2)) + u * 0.12
+      0.26 - 0.16 * Math.sin(Math.PI * Math.min(1, u * 1.2)) + u * 0.24
     const [pu, py] =
       end > Math.PI ? out(a, thick(a) - deep) : back[NL] && on3(back[NL])
     back.push(spot([pu, py], torn(a, white * breaks), 10 - u * 9))

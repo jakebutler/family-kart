@@ -3,7 +3,6 @@
 // it is thinner than a finger, so karts run over it as if it were not there.
 import type * as T from 'three'
 import { keyed } from '../../../../gp/track'
-import type { GpSample } from '../../../../gp/types'
 import { reach } from '../../land'
 import { PLANTS } from '../../foliage'
 import { type Bag, clamp, hash, ink, KIND, noise2 } from '../../mesh'
@@ -17,35 +16,26 @@ export const earth = (s: number) =>
 export const DECK = ['#c98d52', '#b97c44', '#d49a5e']
 
 const MUD = ink('#5f3f28')
-/** Water over mud. Lacquer takes part in the mirror of the finish. */
-const POOL = ink('#33291f')
+/** Dark mud round the water, and wet mud. That one mirrors, so it looks paler. */
+const MIRE = ink('#38220f')
+const SOAKED = ink('#36200e')
 
 /** Where the dirt is, and where the boards are. */
 const DIRT = [184, 366] as const
 
-/** Hollows in the dirt. Water stands in most of them. */
+/** Where water stands on the dirt: station, metres from the middle, size. */
 export type Pool = { s: number; lat: number; long: number; wide: number }
-/** Side of the road, share of its half width, and size in metres. */
-const HOLLOWS: [s: number, share: number, long: number, wide: number][] = [
-  [192, -0.45, 2.6, 1.15],
-  [199, 0.62, 1.7, 0.8],
-  [210, 0.2, 3.1, 1.3],
-  [221, -0.7, 1.9, 0.9],
-  [229, 0.5, 2.4, 1],
-  [251, -0.72, 2.2, 0.9],
-  [266, 0.66, 2.8, 1.1],
-  [287, 0.42, 1.7, 0.8],
-  [306, -0.3, 3, 1.35],
-  [317, 0.55, 2.2, 1],
-  [333, -0.62, 2.4, 1.05],
-  [346, 0.24, 3.4, 1.45],
-  [358, -0.5, 2.1, 0.95],
+/**
+ * Wet ground mirrors where the noise of the shader is high, so these are places
+ * where that makes one good puddle, most of whose shore is the noise's own. All
+ * lie under the trees: below open sky they mirror white, and look like paper.
+ */
+export const POOLS: Pool[] = [
+  { s: 198.5, lat: -2.5, long: 3, wide: 1.5 },
+  { s: 209.5, lat: 4.2, long: 3.6, wide: 1.9 },
+  { s: 227, lat: -2.6, long: 3.6, wide: 1.9 },
+  { s: 240, lat: 4.8, long: 3.6, wide: 1.9 },
 ]
-export const pools = (samples: readonly GpSample[]): Pool[] =>
-  HOLLOWS.map(([s, share, long, wide]) => {
-    const p = samples[Math.floor(s / 2)]
-    return { s, lat: share * (share < 0 ? p.leftW : p.rightW), long, wide }
-  })
 const BOARDS = [370, 519] as const
 
 export function* trail(stage: Stage): Steps<void> {
@@ -86,18 +76,11 @@ export function* trail(stage: Stage): Steps<void> {
     rim: T.Color,
     heart: T.Color,
     k: number,
-    water = false,
   ) => {
-    const sides = water ? 40 : 18
-    const kind = b.kind
+    const sides = 18
     const spread = Array.from({ length: sides }, (_, i) => {
       const a = (i / sides) * Math.PI * 2
-      const [c, n] = [Math.cos(a), Math.sin(a)]
-      return (
-        0.62 +
-        0.42 * noise2(c * 1.5 + k, n * 1.5) +
-        (water ? 0.3 * (noise2(c * 5 + k, n * 5 + 9) - 0.4) : 0)
-      )
+      return 0.62 + 0.42 * noise2(Math.cos(a) * 1.5 + k, Math.sin(a) * 1.5)
     })
     const ring = (u: number, c: T.Color, h: number) =>
       spread.map((far, i) => {
@@ -108,26 +91,82 @@ export function* trail(stage: Stage): Steps<void> {
           c,
         )
       })
-    const join = (outer: number[], inner: number[]) => {
+    const rows = [
+      ring(1.18, rim, 0.022),
+      ring(0.98, rim.clone().lerp(heart, 0.75), 0.032),
+      ring(0.8, heart, 0.036),
+    ]
+    for (const [outer, inner] of [rows.slice(0, 2), rows.slice(1)])
       for (let i = 0; i < sides; i++) {
         const j = (i + 1) % sides
         b.quad(inner[i], outer[i], inner[j], outer[j])
       }
-    }
-    const mud = water ? MUD.clone().multiplyScalar(0.62) : heart
-    const rows = [
-      ring(1.18, rim, 0.01),
-      ring(0.98, rim.clone().lerp(mud, 0.75), 0.02),
-      ring(0.8, mud, 0.024),
+    const mid = b.vert(...at(s, lat, 0.036), heart)
+    for (let i = 0; i < sides; i++)
+      b.tri(mid, rows[2][i], rows[2][(i + 1) % sides])
+  }
+
+  /**
+   * A puddle as streets have them after rain: the road itself is wet there, and
+   * the shader finds the water in it. Mud darkens towards it from outside.
+   */
+  const puddle = (b: Bag, { s, lat, long, wide }: Pool) => {
+    const sides = 72
+    const k = s * 1.7
+    const dry = ink(earth(s))
+    // Road, not a plate: its slope, and no grain, so that metres are the map's.
+    const p = samples[Math.floor(s / 2) % n]
+    const up = [
+      p.ny * p.tz - p.nz * p.ty,
+      p.nz * p.tx - p.nx * p.tz,
+      p.nx * p.ty - p.ny * p.tx,
     ]
-    join(rows[0], rows[1])
-    join(rows[1], rows[2])
-    // Muddy water: a third of what a mirror shows, over brown.
-    if (water) b.kind = KIND.peel
-    const edge = water ? ring(0.82, heart, 0.027) : rows[2]
-    const mid = b.vert(...at(s, lat, water ? 0.027 : 0.024), heart)
-    for (let i = 0; i < sides; i++) b.tri(mid, edge[i], edge[(i + 1) % sides])
-    b.kind = kind
+    const way = up[1] < 0 ? -1 : 1
+    const ring = (u: number, c: T.Color, h: number, ragged = 0) =>
+      Array.from({ length: sides }, (_, i) => {
+        const a = (i / sides) * Math.PI * 2
+        const [x, z] = [Math.cos(a), Math.sin(a)]
+        const r =
+          (0.68 +
+            0.4 * noise2(x * 1.4 + k, z * 1.4 + 7) +
+            0.1 * (noise2(x * 4 + k, z * 4 + 9) - 0.5)) *
+          (u + ragged * (noise2(x * 9 + k, z * 9 + 3) - 0.5))
+        const [px, py, pz] = at(s + z * r * long, lat + x * r * wide, h)
+        return b.put(
+          px,
+          py,
+          pz,
+          way * up[0],
+          way * up[1],
+          way * up[2],
+          0,
+          c,
+          0.96 + 0.08 * noise2(i * 0.7, k),
+        )
+      })
+    const join = (rows: number[][]) => {
+      for (let j = 1; j < rows.length; j++)
+        for (let i = 0; i < sides; i++) {
+          const o = (i + 1) % sides
+          b.quad(rows[j][i], rows[j - 1][i], rows[j][o], rows[j - 1][o])
+        }
+    }
+    b.kind = KIND.rock
+    join([
+      ring(1.75, dry, 0.02, 0.5),
+      ring(1.45, dry.clone().lerp(MIRE, 0.35), 0.034, 0.4),
+      ring(1.2, dry.clone().lerp(MIRE, 0.8), 0.042, 0.2),
+      ring(1, MIRE, 0.046),
+      ring(0.96, MIRE, 0.046),
+    ])
+    b.kind = KIND.wet
+    join([
+      ring(1, SOAKED, 0.05),
+      ring(0.66, SOAKED, 0.052),
+      ring(0.33, SOAKED, 0.052),
+      ring(0.01, SOAKED, 0.052),
+    ])
+    b.kind = KIND.plain
   }
 
   /** Two soft-edged tracks that come and go. */
@@ -254,13 +293,8 @@ export function* trail(stage: Stage): Steps<void> {
   yield 'ruts'
   ropes(stage)
   yield 'ropes'
-  for (const [i, pool] of pools(samples).entries()) {
-    if (blocked(pool.s, pool.lat)) continue
-    const [b] = plot.at(pool.s)
-    b.kind = KIND.rock
-    stain(b, pool, ink(earth(pool.s)), POOL, i * 3.7, true)
-    b.kind = KIND.plain
-  }
+  for (const pool of POOLS)
+    if (!blocked(pool.s, pool.lat)) puddle(plot.at(pool.s)[0], pool)
   yield 'puddles'
   yield* litter()
   const NEEDLES = ['#a8662c', '#c98a3c', '#7d4a22', '#8f6a2c'].map(ink)

@@ -28,7 +28,7 @@ const TEACH_SWIM = 'kart:gpTaughtSwim'
 const TEACH_START = 'kart:gpTaughtStart'
 /** What the coach says when one of these first runs ahead of a driver. */
 const FRIENDS: Record<string, string> = {
-  runner: 'Catch up with Bigfoot! The lights behind him make you faster',
+  runner: 'Catch up with Bigfoot! His stars make you faster',
 }
 
 let bannerUntil = 0
@@ -370,6 +370,11 @@ export function gpHud(
     if (node && node.textContent !== t) node.textContent = t
   }
   pane.classList.add('gp-pane')
+  // Whoever is through has nothing left to press.
+  const driver = race.karts.find((o) => o.seat === seat)
+  const through = !race.battle && (driver?.finish ?? null) !== null
+  pane.classList.toggle('through', through)
+  if (through && taught === seat) coachUntil = 0
   let extra = pane.querySelector<HTMLElement>('.gp-extra')
   if (!extra) {
     extra = document.createElement('div')
@@ -477,8 +482,10 @@ export function gpHud(
         4600,
       )
     }
-    teachFriend(race, k)
-    gpTeachItem(k, pad)
+    if (!through) {
+      teachFriend(race, k)
+      gpTeachItem(k, pad)
+    }
   }
   gpSigns(race)
 }
@@ -542,7 +549,10 @@ export function gpHudCss() {
 .gp-pane .prize{display:none!important}
 .gp-pane .flag{border-radius:.5em .4em .55em .38em;transform:none;box-shadow:inset 0 0 0 .1em rgba(255,243,220,.55),0 .12em 0 rgba(20,4,20,.45);font-weight:900}
 #views .gp-pane .place:not(.bt-lives,.trial-rival){left:auto;right:.28em;top:auto;bottom:.18em;padding:0;background:none;box-shadow:none;font:900 3.6em/.9 var(--type);color:var(--cream);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;filter:drop-shadow(0 .05em 0 rgba(20,4,20,.55))}
-.gp-pane .place[data-rank='1']{color:var(--gold)}
+#views .gp-pane .place[data-rank='1']:not(.bt-lives,.trial-rival){color:var(--gold)}
+.gp-pane.through :is(.gp-item,.gp-alerts){display:none}
+.gp-pane.through .over{top:17%;font-size:1.7em}
+#game:has(#gpBanner:not([hidden])) .players1 .bt-pane :is(.over,.gp-alerts){visibility:hidden}
 .gp-pane .place.up{animation:gp-place-up .5s var(--spring)}
 .gp-pane .place.down{animation:gp-place-down .4s ease-out}
 .gp-pane .distance{display:none}

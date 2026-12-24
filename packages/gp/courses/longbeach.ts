@@ -201,7 +201,13 @@ const RIGHT_W: Keys = [
   ...BOTH_W,
   [BAIL + 22, 11],
   [BOW, 11],
-  ...REST_W,
+  ...REST_W.filter(([s]) => s < LANES - 24),
+  // Room outside for those who line up for the lanes in the bend.
+  [LANES - 42, 10],
+  [LANES - 26, 14.6],
+  [LANES - 2, 14.6],
+  [LANES + 14, 13],
+  ...REST_W.filter(([s]) => s > LANES + 4),
   // Room on the outside of the bend for those who find it late.
   [DRAIN + 22, 13.5],
   [DRAIN + 62, 13.5],
@@ -212,7 +218,8 @@ const RIGHT_W: Keys = [
 function attrAt(s: number): Attr {
   const a: Attr = { ...PLAIN }
   if (s < LIFT || s >= DRAIN) {
-    if (s > SHOP - 44 && s < SHOP + 36) a.line = -4
+    if (s > SHOP - 44 && s < SHOP + 4) a.line = -4
+    else if (s > SHOP && s < SHOP + 50) a.line = 6
     return a
   }
   // The road holds what it had at its last pin, so zones begin a little early.
@@ -259,7 +266,7 @@ export const RAMP: Keys = [
 ]
 
 /** Where the way up to the sun deck begins. */
-const SUN = BAIL + 32
+const SUN = BAIL + 36
 
 const DECKS: GpDeck[] = [
   {
@@ -275,17 +282,18 @@ const DECKS: GpDeck[] = [
       [BOW - 3, 3.4],
     ],
   },
-  // The orbit: a banked lane along the right wall of the table.
+  // The orbit: a banked lane along the right wall of the table. It begins so far
+  // behind the lanes that nobody lines up for it in the bend before them.
   {
-    s0: WIRE + 4,
+    s0: WIRE + 9,
     s1: WIRE + 64,
     lat0: 8.6,
     lat1: 13,
     rail: true,
     rise: [
-      [WIRE + 4, 0],
-      [WIRE + 7, 0.2],
-      [WIRE + 15, 1.6],
+      [WIRE + 9, 0],
+      [WIRE + 12, 0.2],
+      [WIRE + 20, 1.6],
       [WIRE + 52, 1.6],
       [WIRE + 64, 0],
     ],
@@ -322,6 +330,8 @@ const BLOCKS: GpBlock[] = [
   })),
   // Racks between the street and Julia's shop, which you may drive through.
   { s0: SHOP, s1: SHOP + 28, lat0: -9.6, lat1: -7.8, look: 'shop' },
+  // The last choice before the line: money on the left, speed on the right.
+  { s0: SHOP + 48, s1: SHOP + 67, lat0: -0.7, lat1: 0.7, look: 'island' },
 ]
 
 /** Bumpers, slingshots and flippers stand at these stations. */
@@ -368,8 +378,10 @@ function coinList() {
   row(7, RIDE.screw + 8, 6, () => -4.2)
   row(7, RIDE.screw + 8, 6, () => 4.2)
   row(6, RIDE.screw + 62, 6, (i) => 4.2 - i * 1.6)
-  row(4, SUN + 16, 13, () => -12)
-  row(4, SUN + 12, 15, () => 6.8)
+  // The money leads up to the sun deck. Below there is less of it.
+  row(3.6, BAIL + 11, 7, (i) => -1.4 - i * 1.7)
+  row(4, SUN + 4, 16, () => -12)
+  row(4, SUN + 28, 6, () => 6.8)
   // Three strings that wind round the barrel, one after the other.
   row(11, PIPE0 + 26, 5, (i) => 3 + i * 2.3)
   row(11, PIPE0 + 102, 5, (i) => -3 - i * 2.3)
@@ -384,7 +396,7 @@ function coinList() {
   row(4, FLIP1 + 34, 6, () => 0)
   row(6, DRAIN + 8, 8, () => -5)
   row(9, SHOP - 14, 4.5, (i) => Math.max(-12.3, -8 - i * 1.3))
-  row(3, LAP - 28, 7, () => 0)
+  row(3.5, SHOP + 42, 9, () => -5.2)
   return coins
 }
 
@@ -457,7 +469,7 @@ const HAZARDS = hazards([
     weave: 3,
     ouch: 'Strike!',
   },
-  // On deck: shuffleboard, a seal who mops, and on the last lap the ghosts.
+  // On deck: shuffleboard, and on the last lap the ghosts have the court.
   ...[0, 1, 2].map((i) => ({
     kind: 'patrol' as const,
     look: 'disc',
@@ -468,31 +480,22 @@ const HAZARDS = hazards([
     delay: i * 1.7,
     r: 1,
     tall: 0.7,
+    lap1: 2,
     ouch: 'Ten off!',
   })),
-  {
-    kind: 'patrol',
-    look: 'seal',
-    s: BAIL + 82,
-    lat: 0,
-    wide: 13,
-    every: 8,
-    r: 0.9,
-    fx: 'slow',
-    ouch: 'Wet deck!',
-  },
-  {
-    kind: 'patrol',
+  ...[0, 1].map((i) => ({
+    kind: 'patrol' as const,
     look: 'ghosts',
-    s: BAIL + 101,
-    lat: 0.4,
-    wide: 12,
+    s: BAIL + 60 + i * 6,
+    lat: 0.6,
+    wide: 15,
     every: 7,
+    delay: i * 3,
     r: 1.4,
-    fx: 'slow',
+    fx: 'slow' as const,
     lap0: 3,
     ouch: 'Boo!',
-  },
+  })),
   // In the barrel: dolphins over your head, jellyfish to bounce off, and Jojo.
   ...[0, 1].map((i) => ({
     kind: 'roll' as const,
@@ -546,7 +549,18 @@ const HAZARDS = hazards([
     pace: 1.15,
     lap0: 3,
   },
-  // The table.
+  // The table, and the seal who polishes it.
+  {
+    kind: 'patrol',
+    look: 'seal',
+    s: PLUNGER + 26,
+    lat: 0,
+    wide: 13,
+    every: 8,
+    r: 0.9,
+    fx: 'slow',
+    ouch: 'Fresh polish!',
+  },
   ...POPS.map(([d, lat], i) => ({
     kind: 'bumper' as const,
     look: 'bumper',
@@ -636,9 +650,9 @@ const HAZARDS = hazards([
   {
     kind: 'swoop',
     look: 'gull',
-    s: LAP - 28,
+    s: LAP - 24,
     every: 9,
-    lat: 0,
+    lat: -5.2,
     lap1: 2,
     ouch: 'Snack thief!',
   },
@@ -705,6 +719,7 @@ export const longbeachCourse = buildPlan({
       pad(BUMP + 34, 11, 2),
       pad(DRAIN + 72, -3, 2.6),
       pad(SHOP + 10, -12.4, 2),
+      pad(SHOP + 58, 5.2, 2.4),
     ],
     water: [],
     falls: [{ s0: BOW, s1: PIPE0 - 2, drop: 8 }],

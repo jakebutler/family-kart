@@ -86,9 +86,10 @@
   font-variant-numeric: tabular-nums;
 }
 .trial-time span {
-  color: #fbebca;
+  color: var(--soft-ink);
 }
 .trial-laps li {
+  color: var(--cream);
   background: #301a36;
   border: 2px solid #63466a;
   border-radius: 1vh;
@@ -115,10 +116,10 @@
 }
 .trial-medals li.won {
   opacity: 1;
-  color: #ffe98a;
+  font-weight: 900;
 }
 .trial-card p {
-  color: #fbebca;
+  color: var(--soft-ink);
 }
 
 /* Fun awards on the score screen of a single race */
