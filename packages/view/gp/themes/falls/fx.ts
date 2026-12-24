@@ -26,7 +26,7 @@ const COAL: MoteSpec = {
   drag: 0.5,
 }
 const DUST: MoteSpec = {
-  kind: MOTE.chip,
+  kind: MOTE.clod,
   color: '#f2cf8e',
   size: 0.13,
   life: 0.9,
@@ -51,9 +51,9 @@ const FIREFLY: MoteSpec = {
   drag: 0.3,
 }
 const LEAF: MoteSpec[] = ['#e8a02c', '#d9562b', '#f0c440'].map((color) => ({
-  kind: MOTE.chip,
+  kind: MOTE.leaf,
   color,
-  size: 0.17,
+  size: 0.11,
   life: 4.2,
   fall: 1.1,
   drag: 1.6,
