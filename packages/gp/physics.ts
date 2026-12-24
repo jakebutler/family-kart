@@ -341,6 +341,22 @@ export function startSpin(gp: GpState, k: GpKart, ticks: number, tick: number) {
   pushEvent(gp, tick, 'spin', k.seat, ticks)
 }
 
+/** Ticks in which nothing hits the same kart again. */
+const SPARE = 150
+
+/**
+ * Is this the thing that hit a kart just now? Whoever is slow from one knock
+ * must not be mown down again and again before they are out of its way.
+ */
+export function spared(k: GpKart, id: number) {
+  return !!k.spareTicks && k.sparedBy === id
+}
+
+export function spare(k: GpKart, id: number) {
+  k.sparedBy = id
+  k.spareTicks = SPARE
+}
+
 export function startShock(k: GpKart, tune: GpTune) {
   k.shockTicks = Math.round(0.4 * HZ)
   const v = speedXZ(k) * 0.85
@@ -1181,6 +1197,7 @@ export function tickTimers(k: GpKart) {
   k.wideTicks = count(k.wideTicks)
   if (k.stuntTicks) k.stuntTicks--
   k.bubbleTicks = count(k.bubbleTicks)
+  if (k.spareTicks) k.spareTicks--
   if (k.boostTicks > 0 && --k.boostTicks <= 0) {
     k.boostMul = 1
     k.boostSrc = 0
@@ -1817,7 +1834,8 @@ function hazardsOn(
         k.vz -= contact.nz * into
       }
     }
-    if (k.invulnTicks > 0 || k.starTicks > 0) continue
+    if (k.invulnTicks > 0 || k.starTicks > 0 || spared(k, p.id)) continue
+    spare(k, p.id)
     if (popBubble(gp, k, tick)) continue
     pushEvent(gp, tick, 'crash', k.seat, contact.overlap, p.id)
     if (p.kind === 'train' || p.kind === 'bigfoot' || p.kind === 'saw') {

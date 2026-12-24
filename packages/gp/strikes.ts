@@ -11,6 +11,8 @@ import {
   popBubble,
   pushEvent,
   speedXZ,
+  spare,
+  spared,
   spinTicksFor,
   startShock,
   startSpin,
@@ -314,6 +316,8 @@ export function strike(
     pushEvent(gp, tick, 'bump', k.seat, k.seat, p.id)
     return
   }
+  if (spared(k, p.id)) return
+  spare(k, p.id)
   if (popBubble(gp, k, tick)) return
   pushEvent(gp, tick, 'crash', k.seat, contact.overlap, p.id)
   const knock = gp.tune.hazardKnock * (p.fx === 'spin' ? 1 : 0.35)
