@@ -2,6 +2,8 @@
 body.flying #views,
 body.flying #pause,
 body.flying #coach,
+body.flying #gpRoute,
+body.flying #gpCoach,
 body.flying #clock,
 body.flying #go {
   visibility: hidden;

@@ -358,6 +358,14 @@ export function* clings(stage: Stage): Steps<void> {
         y > o.y[0] - 1 &&
         y < o.y[1] + 0.6,
     )
+  /** Whether the rock goes on for a while on both sides of a place. */
+  const firm = (s: number, side: number, y: number) => {
+    const o = [-4, 0, 4].map((d) => {
+      const c = column(track, land, s + d, side)
+      return c && c.top > y + 0.3 ? outAt(c, y) : 1e3
+    })
+    return Math.max(...o) - Math.min(...o) < 3.2
+  }
   for (const [i, s] of [
     204, 322, 338, 566, 586, 612, 632, 664, 706,
   ].entries()) {
@@ -375,6 +383,7 @@ export function* clings(stage: Stage): Steps<void> {
     if (i % 4 === 3) yield 'ivy'
   }
   let n = 0
+  let block = 0
   for (const q of cracks(track, land, 7)) {
     n++
     if (n % 24 === 0) yield 'ferns'
@@ -393,17 +402,22 @@ export function* clings(stage: Stage): Steps<void> {
     } else if (k < 0.74) beard(b, q.x, q.y, q.z, 1.2 + k * 1.5, n)
     else if (k < 0.8 && q.zone !== 'climb') root(stage, q.s, q.side, q.y, n)
     else if (k < 0.87) {
-      // A block that sticks out, with a hat of moss.
+      // A block that sticks out, with a hat of moss: most of it is in the wall.
       const w = 0.5 + (k - 0.8) * 9
+      if (Math.abs(q.s - block) < 7 || !firm(q.s, q.side, q.y)) continue
+      const c = column(track, land, q.s, q.side)
+      if (!c) continue
+      block = q.s
+      const o = c.at(outAt(c, q.y) + w * 0.62, q.y)
       b.kind = KIND.rock
       b.lump(
         BASALT[2 + (n % 3)],
-        q.x,
-        q.y,
-        q.z,
-        w,
-        w * 0.7,
-        w,
+        o.x,
+        o.y,
+        o.z,
+        w * 1.1,
+        w * 0.6,
+        w * 1.1,
         n,
         1,
         TOPS[n % 3],

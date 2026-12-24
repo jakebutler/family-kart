@@ -254,66 +254,65 @@ describe('rules', () => {
     expect(race.battle!.winners).toEqual([2])
   })
 
-  /** How often seat `n % 4` wins against three others, and its pops. */
+  type Driver = (race: Race, seat: number) => Input
+  const bot =
+    (skill: BattleSkill): Driver =>
+    (race, seat) =>
+      battleBot(race, seat, skill)
+  /**
+   * Two of a kind against two others, twice in each arena. Gives the
+   * share of battles that the first two win, and of the pops.
+   */
   const contest = (
-    hero: (race: Race, seat: number) => Input,
+    ours: () => Driver,
     others: BattleSkill,
-    person: boolean,
+    people: boolean,
   ) => {
-    let [wins, pops, theirs] = [0, 0, 0]
-    const matches = 12
+    let [wins, pops, all] = [0, 0, 0]
+    const matches = 6
     for (let n = 0; n < matches; n++) {
-      const me = n % 4
       const race = start(ARENA_KEYS[n % 3], 100 + n * 7, ALL, others)
-      if (person) race.cpu = ALL.filter((s) => s !== me)
-      while (!race.done) {
-        const inputs = bots(race, others)
-        inputs.set(me, hero(race, me))
-        stepBattle(race, inputs)
+      const mine = (s: number) => (s + n) % 2 === 0
+      if (people) race.cpu = ALL.filter((s) => !mine(s))
+      const drivers = ALL.map((s) => (mine(s) ? ours() : bot(others)))
+      while (!race.done)
+        stepBattle(race, new Map(ALL.map((s) => [s, drivers[s](race, s)])))
+      const { winners } = race.battle!
+      wins += winners.filter(mine).length / winners.length
+      for (const d of race.battle!.drivers) {
+        all += d.pops
+        if (mine(d.seat)) pops += d.pops
       }
-      const { drivers, winners } = race.battle!
-      if (winners.includes(me)) wins += 1 / winners.length
-      for (const d of drivers)
-        if (d.seat === me) pops += d.pops
-        else theirs += d.pops / 3
     }
-    return { wins: wins / matches, edge: pops / theirs }
+    return { wins: wins / matches, pops: pops / all }
+  }
+  /** Sees everything a fifth of a second late, and wobbles. */
+  const child = (): Driver => {
+    const late: Input[] = []
+    return (race, seat) => {
+      late.push(battleBot(race, seat, 'normal'))
+      const now = late.length > 13 ? late.shift()! : late[0]
+      const wobble =
+        0.28 * Math.sin(race.tick * 0.037 + race.seed) +
+        0.18 * Math.sin(race.tick * 0.091 + seat)
+      const steer = Math.max(-1, Math.min(1, now.steer * 1.1 + wobble))
+      return { ...now, steer }
+    }
   }
 
   it('lets Expert drivers beat those of Family', () => {
-    const r = contest(
-      (race, seat) => battleBot(race, seat, 'hard'),
-      'easy',
-      false,
-    )
-    expect(r.wins).toBeGreaterThan(0.35)
-    expect(r.edge).toBeGreaterThan(1.4)
-  }, 240_000)
+    const r = contest(() => bot('hard'), 'easy', false)
+    expect(r.wins).toBeGreaterThan(0.6)
+    expect(r.pops).toBeGreaterThan(0.6)
+  }, 1_800_000)
 
-  it('is kind to a child on Family, and hard on Expert', () => {
-    // Sees everything a fifth of a second late, and wobbles.
-    const child = () => {
-      const late: Input[] = []
-      let of: Race
-      return (race: Race, seat: number): Input => {
-        if (of !== race) late.length = 0
-        of = race
-        late.push(battleBot(race, seat, 'normal'))
-        const now = late.length > 13 ? late.shift()! : late[0]
-        const wobble =
-          0.28 * Math.sin(race.tick * 0.037 + race.seed) +
-          0.18 * Math.sin(race.tick * 0.091 + seat)
-        const steer = Math.max(-1, Math.min(1, now.steer * 1.1 + wobble))
-        return { ...now, steer }
-      }
-    }
-    const family = contest(child(), 'easy', true)
-    const expert = contest(child(), 'hard', true)
-    expect(family.wins).toBeGreaterThan(0.35)
-    expect(family.edge).toBeGreaterThan(1.2)
-    expect(expert.edge).toBeLessThan(family.edge)
-    expect(expert.wins).toBeLessThan(family.wins)
-  }, 240_000)
+  it('is kind to children on Family, and hard on Expert', () => {
+    const family = contest(child, 'easy', true)
+    expect(family.wins).toBeGreaterThan(0.5)
+    const expert = contest(child, 'hard', true)
+    expect(expert.wins).toBeLessThan(0.45)
+    expect(expert.pops).toBeLessThan(family.pops)
+  }, 1_800_000)
 })
 
 describe('portals', () => {

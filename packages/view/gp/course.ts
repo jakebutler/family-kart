@@ -1145,7 +1145,7 @@ function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
         // Where there is no road, nothing hides the ground.
         d: span?.open || ends || p.mag ? Math.max(0, hit.d) : hit.d,
         s: p.s,
-        cut: !under && step > 1.4 && hit.d < 2.5,
+        cut: !under && !ends && step > 1.4 && hit.d < 2.5,
         steep: 0,
       })
     }

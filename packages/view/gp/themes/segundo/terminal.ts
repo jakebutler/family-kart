@@ -572,16 +572,16 @@ function* sides(stage: Stage) {
       b.box('#f7f4ec', 0, 1.06, 0, wide, 0.12, 0.4)
       b.kind = KIND.plain
       if (i % 5 === 4) return
-      person(b, i * 3 + 5, {
-        x: (hash(i) - 0.5) * 1.6,
-        z: -0.9,
-        turn: (hash(i * 3) - 0.5) * 0.8,
-      })
       if (i % 3 === 0) {
         const from = b.pos.length
         luggage(b, far, i, 0.62)
         b.rework(from, (v) => v.set(v.x + 1.2, v.y, v.z - 1.2))
       }
+      person(b, i * 3 + 5, {
+        x: (hash(i) - 0.5) * 1.6,
+        z: -0.9,
+        turn: (hash(i * 3) - 0.5) * 0.8,
+      })
     })
     if (i % 24 === 23) yield 'people'
   }

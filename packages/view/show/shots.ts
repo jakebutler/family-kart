@@ -32,10 +32,13 @@ export const SHOTS = {
     soft: 1.6,
     slide: 0,
   },
-  /** The end of a cup: three empty steps, from the rug. */
+  /**
+   * The end of a cup: three empty steps, from the rug. Turned further to the
+   * side, the lens would look past the end of the wall.
+   */
   steps: {
-    from: [-6.5, 1.5, 20],
-    to: [0.6, 1.9, 9],
+    from: [-1.6, 1.5, 20.6],
+    to: [0.5, 2, 9],
     fov: 40,
     focus: 11.5,
     soft: 0.8,
