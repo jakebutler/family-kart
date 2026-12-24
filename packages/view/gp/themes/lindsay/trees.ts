@@ -51,7 +51,7 @@ const grown = (o: Shape): Model => ({
   key: `lindsay ${o.key}`,
   hues: HUES,
   size: o.size,
-  reach: o.reach ?? [20, 54, 135, Infinity],
+  reach: o.reach ?? [17, 45, 115, Infinity],
   draw(b, level) {
     trunk(b, level, o.stem, o.thick, o.thick * 0.7)
     paint(b, level, o)
@@ -319,7 +319,7 @@ export const FIRST: Model = {
     fruits: 120,
     long: 0.42,
     dense: 2.5,
-    reach: [34, 90, 200, Infinity],
+    reach: [30, 80, 180, Infinity],
   }),
 }
 

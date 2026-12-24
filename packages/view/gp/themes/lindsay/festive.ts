@@ -269,8 +269,11 @@ function* town(stage: Stage) {
     }
   }
   eaves(1338, 1366 + 23, -1)
+  yield 'eaves'
   eaves(1335, 1366 + 17, 1)
+  yield 'eaves'
   eaves(48, 98, -1)
+  yield 'eaves'
   eaves(90, 102, 1)
   for (const [s, big] of [
     [1340, 1],
@@ -296,6 +299,7 @@ function* town(stage: Stage) {
       b.home()
     })
     stage.lamp(roadSite(stage, s), '#ffcf5a', 12, 1.1, 7)
+    yield 'eaves'
   }
   stage.over(
     1290,

@@ -354,6 +354,10 @@ function* plaza(stage: Stage) {
       b.glow = 0
     }
     b.kind = KIND.plain
+  })
+  yield 'bowls'
+  across(stage, s, (b, far) => {
+    const n = far ? 12 : 32
     slice(b, far, 0, 6.8, 0.14, 2.5)
     const from = b.pos.length
     slice(b, far, 0, 6.8, 0.14, 2.5)
