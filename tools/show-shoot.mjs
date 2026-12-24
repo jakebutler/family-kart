@@ -222,6 +222,11 @@ const walk = {
     await shot(page, 'join-4')
     await shot(pads[0], 'join-phone-ready')
     for (const p of pads) {
+      // While the picker is open, a tap on Ready would choose a driver.
+      const picker = p.locator('.picker-done')
+      if (await picker.isVisible())
+        await picker.tap({ timeout: 9000 }).catch(() => {})
+      await picker.waitFor({ state: 'hidden' })
       if ((await p.locator('#ready').getAttribute('aria-pressed')) !== 'true')
         await p.locator('#ready').tap({ force: true })
     }
