@@ -197,8 +197,8 @@ vec3 turfed(vec3 c, float broad, float drift) {
   float dry = smoothstep(0.35, 0.8, broad * 0.6 + drift * 0.5);
   float clover = smoothstep(0.52, 0.72, drift * 0.8 + (1.0 - broad) * 0.25);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  vec3 calm = mix(vec3(l), c, 0.8) * vec3(1.14, 1.0, 0.85) / (1.0 + 2.4 * l);
-  calm *= mix(vec3(0.64, 0.82, 0.8), vec3(1.5, 1.14, 0.78), dry) * mix(vec3(1.0), vec3(0.6, 0.82, 0.95), clover * 0.7);
+  vec3 calm = mix(vec3(l), c, 0.94) * vec3(1.02, 1.0, 0.9) / (1.0 + 1.35 * l);
+  calm *= mix(vec3(0.66, 0.84, 0.8), vec3(1.42, 1.12, 0.76), dry) * mix(vec3(1.0), vec3(0.66, 0.84, 1.0), clover * 0.7);
   return mix(c * mix(vec3(0.82, 0.98, 0.9), vec3(1.42, 1.17, 0.78), dry), calm, green);
 }
 /**
