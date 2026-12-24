@@ -135,11 +135,16 @@ void main() {
   } else if (kind < 3.5) {
     // Chevrons on a belt: x across from -1 to 1, y along in metres.
     float v = fract((vAt.y + abs(vAt.x) * 0.7 - uTime * vWhat.y) / 1.7);
-    float on = smoothstep(0.0, 0.05, v) * smoothstep(0.42, 0.37, v) * smoothstep(0.82, 0.76, abs(vAt.x));
-    float ribs = 0.5 + 0.5 * sin((vAt.y - uTime * vWhat.y) * 18.0);
-    c = vec3(1.0, 0.56, 0.1) * on * 0.9 + vec3(0.05) * ribs * (1.0 - on);
-    a = max(on * 0.92, 0.18 * (1.0 - ribs));
-    a *= smoothstep(0.0, 0.5, vAt.y) * smoothstep(0.0, 0.5, vWhat.z - vAt.y);
+    float on = smoothstep(0.0, 0.05, v) * smoothstep(0.42, 0.37, v) * smoothstep(0.74, 0.68, abs(vAt.x));
+    float run = (vAt.y - uTime * vWhat.y) * 5.0;
+    float rib = smoothstep(0.0, 0.14, abs(fract(run) - 0.5));
+    vec3 light = 0.55 + 0.6 * lampAt(vPlace, vec3(0.0, 1.0, 0.0));
+    c = mix(vec3(0.05, 0.045, 0.06), vec3(1.0, 0.42, 0.06), on) * mix(0.55, 1.0, rib) * light;
+    // Steel on both sides, with a row of bolts.
+    float rail = smoothstep(0.86, 0.87, abs(vAt.x));
+    float bolt = smoothstep(0.05, 0.03, length(vec2((abs(vAt.x) - 0.935) * 1.6, (fract(vAt.y * 1.5) - 0.5) / 1.5)));
+    c = mix(c, vec3(0.42, 0.45, 0.5) * light * (0.8 + 0.4 * bolt), rail);
+    a = 1.0;
   } else if (kind < 4.5) {
     // Fog rolls in below the bridge.
     float roll = cloud(vec2(vAt.x * 0.018 - uTime * 0.006, vAt.y * 0.1 + uTime * 0.002));

@@ -144,6 +144,68 @@ export function lady(
     }
     b.tube(GOLD, 0, h + rise - 0.06, f, 0.05, 0, h + rise + 0.42, f, 0.012, 7)
   })
+  // Behind: windows, a painted dado, a pipe and a cat flap's worth of garden.
+  const mark = b.pos.length
+  const { fine } = b
+  b.fine = fine * 0.4
+  as(b, KIND.gloss, () => {
+    b.box(trim, 0, h - 0.05, f + 0.02, w, 0.12, 0.12)
+    b.box(trim, 0, foot + tall, f, w, 0.09, 0.08)
+    for (const s of [-1, 1])
+      b.box(trim, s * (w / 2 - 0.05), (h + foot) / 2, f, 0.12, h - foot, 0.1)
+    b.tube(
+      '#8f8a96',
+      w * 0.36,
+      foot,
+      f + 0.06,
+      0.04,
+      w * 0.36,
+      h,
+      f + 0.06,
+      0.04,
+      7,
+    )
+    b.box(dark, -w * 0.24, foot + tall * 0.32, f, w * 0.2, tall * 0.62, 0.08)
+  })
+  for (const [x, j] of [
+    [-0.24, 1],
+    [0.1, 1],
+    [0.1, 0],
+  ])
+    pane(
+      b,
+      far,
+      x * w,
+      foot + tall * (j + 0.55),
+      f - 0.01,
+      w * 0.17,
+      tall * 0.42,
+      seed + x * 9 + j,
+      { frame: trim, bars: [1, 2] },
+    )
+  b.rework(mark, (v) => v.set(-v.x, v.y, -v.z + 0.02))
+  if (!far)
+    for (const s of [-1, 1]) {
+      const from = b.pos.length
+      for (const [z, j] of [
+        [-0.2, 0],
+        [0.2, 1],
+        [-0.2, 1],
+      ])
+        pane(
+          b,
+          far,
+          z * d,
+          foot + tall * (j + 0.55),
+          w / 2 - 0.05,
+          d * 0.11,
+          tall * 0.4,
+          seed + z * 7 + j * 3 + s,
+          { frame: trim, bars: [1, 2] },
+        )
+      b.rework(from, (v) => v.set(s * v.z, v.y, -s * v.x))
+    }
+  b.fine = fine
   // Bay windows on one side, the door up some steps on the other.
   const side = Math.floor(seed) % 2 ? 1 : -1
   const bx = side * w * 0.21

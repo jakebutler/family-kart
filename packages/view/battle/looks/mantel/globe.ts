@@ -234,7 +234,7 @@ export function drawStand(site: Site, i: number) {
     for (let k = 0; k < 5; k++) {
       // In five pieces, so that the letters follow the bend.
       const a = Math.asin(((k - 2) * 4.2) / (r + 5.4))
-      const d = r + 5.75
+      const d = r + 6.08
       const s = side ? -1 : 1
       site.signs.picture(
         `plate-${o.name}`,

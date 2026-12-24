@@ -18,6 +18,7 @@ import {
   skin,
   SNOW,
   tone,
+  smooth,
 } from './kit'
 
 const PI = Math.PI
@@ -103,7 +104,8 @@ export function rimOf(blk: Block, u: number, soft = 0.5): [number, number] {
 }
 
 export type CragLook = {
-  side: string | ((u: number, v: number) => string)
+  /** A colour, or a cliff in beds this high. */
+  side: number | string | ((u: number, v: number) => string)
   top?: string | ((x: number, z: number) => string)
   kind?: number
   topKind?: number
@@ -114,6 +116,32 @@ export type CragLook = {
   over?: number
   seed?: number
 }
+
+/**
+ * A cliff that somebody carved in beds: `u` metres along it and `y` up. Each
+ * bed bulges, has faces of its own, and carries snow on its shoulder.
+ */
+export function strata(u: number, y: number, seed: number, high = 0.62) {
+  const q =
+    y / high + 1.5 * noise2(u * 0.22 + seed, 4) + 0.3 * noise2(u * 1.3, seed)
+  const k = Math.floor(q)
+  const f = q - k
+  const face = noise2(u * 0.9 + k * 7.3, k * 3.1 + seed)
+  const out =
+    0.42 * (face - 0.5) +
+    0.2 * smooth(0, 0.16, f) -
+    0.24 * smooth(0.66, 1, f) +
+    0.08 * noise2(u * 3.1, y * 3.7)
+  const thick = smooth(0.3, 0.5, noise2(u * 0.5 + k * 3.7, seed + 9))
+  const snow = thick * smooth(0.66, 0.8, f)
+  const rock = blend(
+    CLIFF[(((k % 5) + 5) * 3 + Math.floor(face * 6)) % 5],
+    '#343a55',
+    0.65 * smooth(0.16, 0, f) + 0.25 * noise2(u * 2.3, y * 0.8 + seed),
+  )
+  return { out, hue: blend(rock, k % 2 ? '#ffffff' : '#e6eefc', snow) }
+}
+const CLIFF = ['#727c9c', '#8b90a8', '#606a88', '#9c98a6', '#7f7790']
 
 /** Rock, masonry or snow that fills its block, with a soft cap on top. */
 export function crag(b: Bag, far: boolean, blk: Block, look: CragLook) {
@@ -132,7 +160,13 @@ export function crag(b: Bag, far: boolean, blk: Block, look: CragLook) {
   const nu = far ? 24 : cut(b, Math.min(150, 40 + wide * 16), 24)
   const foot = footOf(blk)
   const high = Math.max(blk.y1, blk.y2 ?? 0) - foot
-  const nv = far ? 3 : cut(b, Math.min(26, 5 + high * 6), 4)
+  const beds = typeof side === 'number' ? side : 0
+  const nv = far
+    ? 3
+    : cut(b, beds ? (high / beds) * 7 : Math.min(26, 5 + high * 6), 4)
+  const round = blk.r
+    ? 2 * Math.PI * blk.r
+    : 4 * (blk.hx + blk.hz) * (1 - 0.2 * soft)
   as(b, kind, () =>
     skin(
       b,
@@ -143,6 +177,11 @@ export function crag(b: Bag, far: boolean, blk: Block, look: CragLook) {
         const y = mix(foot, topOf(blk, z) - 0.14, v)
         const l = Math.hypot(x, z) || 1
         const [cx, cz] = [x / l, z / l]
+        if (beds) {
+          const out = far ? 0 : strata(u * round, y, seed, beds).out
+          const o = out * (v > 0.98 ? 0.2 : 1) * Math.min(1, wide / 2)
+          return [x + cx * o, y, z + cz * o]
+        }
         const step = Math.sin(y * 2.4 + noise2(cx * 3 + seed, cz * 3) * 5)
         const out =
           rough *
@@ -150,7 +189,12 @@ export function crag(b: Bag, far: boolean, blk: Block, look: CragLook) {
           (v > 0.98 ? 0.2 : 1)
         return [x + cx * out, y, z + cz * out]
       },
-      side,
+      typeof side === 'number'
+        ? (u, v) => {
+            const y = mix(foot, topOf(blk, rimOf(blk, u, soft)[1]) - 0.14, v)
+            return strata(u * round, y, seed, side).hue
+          }
+        : side,
     ),
   )
   // The cap: a lip that hangs over a little, then on to the middle.
@@ -550,8 +594,8 @@ export function ruts(
     const p = [k - 1, k, k + 1, k + 2].map(
       (q) => path[Math.max(0, Math.min(path.length - 1, q))],
     )
-    for (let j = 0; j < 9; j++) {
-      const u = j / 9
+    for (let j = 0; j < 36; j++) {
+      const u = j / 36
       const at = (n: 0 | 1) =>
         0.5 *
         (2 * p[1][n] +
@@ -568,7 +612,7 @@ export function ruts(
         skin(
           b,
           line.length - 1,
-          2,
+          3,
           (u, v) => {
             const k = Math.round(u * (line.length - 1))
             const [x, z] = line[k]
@@ -577,13 +621,20 @@ export function ruts(
               line[Math.min(line.length - 1, k + 1)],
             ]
             const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
-            const out = (s * wide) / 2 + (v - 0.5) * 0.3
+            const out = (s * wide) / 2 + (v - 0.5) * 0.36
             const px = room.x + x - ((q[1] - p[1]) / l) * out
             const pz = room.z + z + ((q[0] - p[0]) / l) * out
             return [px, groundAt(room, px, pz) + 0.014, pz]
           },
-          color,
-          { flip: true },
+          // A tread that every wheel left again.
+          (u, v) =>
+            tone(
+              color,
+              (Math.round(u * (line.length - 1)) + Math.floor(v * 3)) % 2
+                ? -0.05
+                : 0.02,
+            ),
+          { flip: true, cells: true },
         ),
       )
   })

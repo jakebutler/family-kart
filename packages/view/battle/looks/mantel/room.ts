@@ -519,25 +519,48 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
       (b, far) => stocking(b, far, pattern, a, c, h, i, i % 2 ? 1 : -1),
       0.1,
     )
-    const fits = Math.min(9.6, 2.6 + name.length * 1.4) * h
-    signs.add(
-      name,
-      {
-        back: '#fdf8ee',
-        edge: '#fdf8ee',
-        ink: a,
-        bare: true,
-        lit: true,
-        font: 'Georgia, "Times New Roman", serif',
-      },
-      x,
-      y - 2.35 * h,
-      z - 4.02 * h,
-      PI,
-      fits,
-      2.9 * h,
-      false,
-    )
+    // The name is stitched round the cuff, in pieces that follow its bend.
+    const wide = Math.min(8.8, 3 + name.length * 1.05) * h
+    for (let k = 0; k < 5; k++) {
+      const off = ((k - 2) / 5) * wide
+      const t = Math.asin(off / (5.3 * h))
+      const lean = Math.atan2(Math.sin(t) / 5.3, Math.cos(t) / 4.16)
+      signs.picture(
+        `stocking-${name}`,
+        1,
+        (ctx, W, H) => {
+          ctx.fillStyle = '#fdf8ee'
+          ctx.fillRect(0, 0, W, H)
+          ctx.strokeStyle = a
+          ctx.lineWidth = 5
+          for (const y of [9, H - 9]) {
+            ctx.beginPath()
+            for (let q = 0; q <= 32; q++)
+              ctx.lineTo((q / 32) * W, y + (q % 2 ? 5 : -5))
+            ctx.stroke()
+          }
+          const font = (n: number) =>
+            `700 ${n}px Georgia, "Times New Roman", serif`
+          ctx.font = font(84)
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          const long = ctx.measureText(name).width
+          ctx.save()
+          ctx.translate(W / 2, H / 2 + 4)
+          ctx.scale(Math.min(1.5, (W - 44) / long), 1)
+          ctx.fillStyle = a
+          ctx.fillText(name, 0, 0)
+          ctx.restore()
+        },
+        x - Math.sin(t) * 5.3 * h,
+        y - 2.2 * h,
+        z - Math.cos(t) * 4.16 * h,
+        PI - lean,
+        (wide / 5) * 1.12,
+        2.5 * h,
+        { lit: true, part: [k / 5, (k + 1) / 5] },
+      )
+    }
     yield 'stocking'
   }
 

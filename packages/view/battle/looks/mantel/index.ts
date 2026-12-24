@@ -36,22 +36,22 @@ type Town = {
 }
 const TOWNS: Record<string, Town> = {
   snoqualmie: {
-    ground: ['#fafcff', '#cfe1fb', '#7f93b4', '#b4c9ec'],
+    ground: ['#fafcff', '#cfe1fb', '#7f93b4', '#cddcf6'],
     blocks: SNOQUALMIE,
     dress: [dressSnoqualmie, drawRailway],
   },
   lindsay: {
-    ground: ['#fffaf0', '#dfe6b6', '#a98a5a', '#d2b986'],
+    ground: ['#fffaf0', '#dfe6b6', '#a98a5a', '#f0e4cc'],
     blocks: LINDSAY,
     dress: [dressLindsay, drawPump],
   },
   longbeach: {
-    ground: ['#fff3d6', '#f9d18c', '#b98d5c', '#e0b274'],
+    ground: ['#fff3d6', '#f9d18c', '#b98d5c', '#f0cf9a'],
     blocks: LONGBEACH,
     dress: [dressLongBeach, drawCoaster, drawWheel],
   },
   sanfrancisco: {
-    ground: ['#f8f5ff', '#cbc9ee', '#6f6a86', '#aeaad2'],
+    ground: ['#f8f5ff', '#cbc9ee', '#6f6a86', '#d3cff0'],
     blocks: SANFRANCISCO,
     dress: [dressSanFrancisco],
   },
@@ -84,7 +84,7 @@ export const MANTEL_LOOK: ArenaLook = {
       cloud: '#ffce8a',
       cover: 0,
       night: 0.72,
-      exposure: 1.06,
+      exposure: 1,
       bloom: 1.05,
       saturation: 1.12,
       lift: '#0a0410',

@@ -236,9 +236,9 @@ export const SKINS = {
       float soft = fbm(uv, 5, 5, 1), crisp = fbm(uv, 60, 3, 2);
       vec4 g = cells(uv, 200, 3), pock = cells(warp(uv, 18, 0.01, 7), 26, 4);
       float dent = step(0.75, pock.z) * smoothstep(0.42, 0.1, pock.x);
-      h = 0.05 * soft + 0.0026 * crisp - 0.006 * dent + 0.0006 * g.z;
+      h = 0.05 * soft + 0.0026 * crisp - 0.0024 * dent + 0.0006 * g.z;
       c = mix(vec3(0.86, 0.93, 1.04), vec3(1.03, 1.02, 1.0), smoothstep(0.3, 0.6, soft)) * (0.96 + 0.08 * g.z);
-      c *= 1.0 - 0.12 * dent;
+      c *= 1.0 - 0.04 * dent;
       r = 0.72 - 0.4 * step(0.93, g.w);`,
   },
   brushed: {

@@ -97,7 +97,7 @@ void main() {
     // From inside: tall soft streaks that slide as one drives.
     float round = atan(n.x, n.z);
     float streak = pow(max(0.0, sin(round * 3.0 + dot(eyeward.xz, vec2(1.6, -1.1)))), 26.0);
-    shine = streak * smoothstep(0.02, 0.3, n.y) * smoothstep(0.92, 0.5, n.y) * 0.16;
+    shine = streak * smoothstep(0.02, 0.3, n.y) * smoothstep(0.92, 0.5, n.y) * 0.08;
   }
   vec3 c = back * f + vec3(1.0, 0.93, 0.82) * shine;
   float a = f * 0.85 + shine * 0.7;
@@ -197,7 +197,7 @@ void main() {
     float lick = texture2D(uNoise, vec2(x + warp * 0.2, q.y * 0.32 - uTime * 0.11)).g;
     float high = pow(1.0 - q.y, 2.4) * smoothstep(0.0, 0.16, q.y);
     c = mix(vec3(1.0, 0.26, 0.04), vec3(1.0, 0.62, 0.2), high * lick * 1.6)
-      * high * (0.25 + 1.1 * smoothstep(0.25, 0.8, lick)) * (0.55 + 0.7 * slow) * 0.3;
+      * high * (0.25 + 1.1 * smoothstep(0.25, 0.8, lick)) * (0.55 + 0.7 * slow) * 0.2;
   } else if (uKind > 1.5) {
     // Flames on the logs: tongues that rise, tear off and go out.
     vec2 p = vec2((q.x - 0.5) * 3.0, q.y);
@@ -333,15 +333,15 @@ export function buildGlass(site: Site): ArenaExtras {
   // The fire below: its light in the air, on the ceiling, and its sparks.
   const wide = shelf.x1 - shelf.x0
   const middle = (shelf.x0 + shelf.x1) / 2
-  const curtain = new T.PlaneGeometry(wide, 62)
+  const curtain = new T.PlaneGeometry(wide, 40)
   const air = add(
     curtain,
     PLACE,
     FIRE,
-    { uKind: { value: 0 }, uBox: { value: new T.Vector3(wide, 62, 0) } },
+    { uKind: { value: 0 }, uBox: { value: new T.Vector3(wide, 40, 0) } },
     2,
   )
-  air.position.set(middle, shelf.top + 24, shelf.front - 5)
+  air.position.set(middle, shelf.top + 6, shelf.front - 5)
   air.updateMatrix()
   const hearth = hearthOf(shelf)
   for (const [k, back] of [12, 22].entries()) {

@@ -36,28 +36,13 @@ import {
   facing,
   snowman,
   star,
+  strata,
   topOf,
 } from './stuff'
 
 const PI = Math.PI
 const STONE = ['#565c6b', '#6b7180', '#474d5b', '#7d8290']
 const LOGS = '#8a5a36'
-
-/** Grey rock in beds, with snow on whatever sticks out. */
-const cliffHue = (seed: number) => (u: number, v: number) => {
-  // Beds of stone, and snow that stays on whatever sticks out.
-  const n = noise2(u * 24 + seed, v * 6)
-  const bed = v * 5 + noise2(u * 7 + seed, v * 2) * 2.4
-  const k = Math.floor(bed)
-  const line = smooth(0.12, 0, Math.abs((bed % 1) - 0.5) - 0.36)
-  const rock = blend(
-    STONE[(k + 40) % 4],
-    blend(STONE[1], '#3a3c52', 0.5 * line),
-    0.35 + 0.5 * noise2(u * 15, v * 9 + seed),
-  )
-  const snow = smooth(0.62, 0.8, n + 0.12 * Math.sin(bed * PI * 2))
-  return blend(rock, '#eaf1fd', snow * smooth(0.02, 0.16, v))
-}
 
 /** Log cabin: `w` along x, `d` along z, its door towards +z. */
 export function cabin(
@@ -382,16 +367,16 @@ export function drawFalls(site: Site, i: number, a: number) {
       skin(
         b,
         far ? 26 : 130,
-        far ? 6 : 34,
+        far ? 8 : 60,
         (u, v) => {
           const x = (u - 0.5) * 28
           const y = v * top(x) - 0.2
-          // Beds of rock stand out one above the other.
-          const bed =
-            0.28 * Math.abs(((y * 0.8 + noise2(x * 0.4, 3) * 2) % 1) - 0.5)
-          return [x, y, -Math.max(-0.1, out(x, y) - bed)]
+          return [x, y, -Math.max(-0.1, out(x, y) + strata(x, y, 3, 0.95).out)]
         },
-        cliffHue(3),
+        (u, v) => {
+          const x = (u - 0.5) * 28
+          return strata(x, v * top(x) - 0.2, 3, 0.95).hue
+        },
       ),
     )
     // Snow on the brow.
@@ -516,7 +501,7 @@ export const SNOQUALMIE: Record<
 > = {
   path: (b, far, blk) =>
     crag(b, far, blk, {
-      side: cliffHue(blk.x),
+      side: 0.62,
       top: (x, z) =>
         blend(
           '#ffffff',
@@ -532,7 +517,7 @@ export const SNOQUALMIE: Record<
     }),
   rock: (b, far, blk) => {
     crag(b, far, blk, {
-      side: cliffHue(blk.x + 3),
+      side: 0.62,
       soft: 0.9,
       over: 0.18,
       rough: 0.34,
@@ -560,7 +545,7 @@ export const SNOQUALMIE: Record<
   },
   ledge: (b, far, blk) => {
     crag(b, far, blk, {
-      side: cliffHue(blk.x + 7),
+      side: 0.62,
       soft: 0.2,
       over: 0.2,
       rough: 0.2,
@@ -573,7 +558,7 @@ export const SNOQUALMIE: Record<
   },
   boulder: (b, far, blk) =>
     crag(b, far, blk, {
-      side: cliffHue(blk.x + 11),
+      side: 0.62,
       soft: 0.9,
       over: 0.2,
       rough: 0.4,
