@@ -137,7 +137,7 @@ export function poseKart(
   tick: number,
   t: number,
   dt: number,
-  surface: RoadSurface,
+  surface: Pick<RoadSurface, 'height'>,
   track?: GpTrack,
 ) {
   const { kart } = view

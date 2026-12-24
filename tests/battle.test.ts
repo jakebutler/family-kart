@@ -1,0 +1,261 @@
+import { describe, expect, it } from 'vitest'
+import {
+  ARENA_KEYS,
+  arenaOf,
+  battleBot,
+  battlePlace,
+  hashBattle,
+  initBattle,
+  leaveBattle,
+  START_BALLOONS,
+  stepBattle,
+  type ArenaKey,
+} from '../packages/battle'
+import type { BattleSkill } from '../packages/battle/bots'
+import { carry, portalTurn } from '../packages/battle/drive'
+import { groundAt, rimGap } from '../packages/battle/space'
+import type { Input } from '../packages/contracts'
+import { defaultTune, statsFor } from '../packages/gp'
+import { turnRateAt } from '../packages/gp/physics'
+import { createRace, type Race } from '../packages/sim'
+
+const NO = [false, false, false, false]
+const ALL = [0, 1, 2, 3]
+
+function start(
+  arena: ArenaKey,
+  seed = 1,
+  seats = ALL,
+  level: 'easy' | 'normal' | 'hard' = 'normal',
+) {
+  const race = createRace(seats, seed)
+  race.cpu = seats.slice()
+  initBattle(race, { arena, klass: 'rally', assists: NO, autoGas: NO, level })
+  return race
+}
+
+const bots = (race: Race, skill: BattleSkill | BattleSkill[] = 'normal') =>
+  new Map(
+    race.karts.map((k): [number, Input] => [
+      k.seat,
+      battleBot(race, k.seat, Array.isArray(skill) ? skill[k.seat] : skill),
+    ]),
+  )
+
+/** Past the countdown, with nobody touching anything. */
+function go(race: Race) {
+  while (race.gp!.flow === 'countdown') stepBattle(race, new Map())
+  return race
+}
+
+const kart = (race: Race, seat: number) =>
+  race.gp!.karts.find((k) => k.seat === seat)!
+
+/** Two karts, one 5 m behind the other, in the open part of the park. */
+function pair(arena: ArenaKey = 'park') {
+  const race = go(start(arena, 1, [0, 1]))
+  const a = kart(race, 0)
+  const b = kart(race, 1)
+  Object.assign(a, { x: -8, y: 0, z: -14, yaw: Math.PI / 2, vx: 0, vz: 0 })
+  Object.assign(b, { x: -2, y: 0, z: -14, yaw: Math.PI / 2, vx: 0, vz: 0 })
+  return { race, a, b, drivers: race.battle!.drivers }
+}
+
+describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
+  it('comes out the same every time', () => {
+    const run = () => {
+      const race = start(arena, 5)
+      while (!race.done) stepBattle(race, bots(race))
+      return hashBattle(race)
+    }
+    expect(run()).toBe(run())
+  })
+
+  it('leaves nobody stuck or outside in ten minutes', () => {
+    const def = arenaOf(arena)
+    let ticks = 0
+    let worst = 0
+    for (let seed = 1; ticks < 10 * 3600; seed++) {
+      const race = start(arena, seed)
+      const from = ALL.map((s) => ({ x: kart(race, s).x, z: 0, t: 0 }))
+      while (!race.done) {
+        stepBattle(race, bots(race))
+        for (const k of race.gp!.karts) {
+          const d = race.battle!.drivers[k.seat]
+          if (d.balloons <= 0 || race.gp!.flow !== 'race') continue
+          const room = def.rooms[d.room]
+          expect(rimGap(room, k.x, k.z)).toBeGreaterThan(-0.2)
+          expect(k.y).toBeGreaterThan(groundAt(room, k.x, k.z) - 0.6)
+          const f = from[k.seat]
+          if (Math.hypot(k.x - f.x, k.z - f.z) > 2)
+            Object.assign(f, { x: k.x, z: k.z, t: race.tick })
+          worst = Math.max(worst, race.tick - Math.max(f.t, 180))
+        }
+      }
+      expect(race.karts.reduce((n, k) => n + k.resets, 0)).toBe(0)
+      ticks += race.tick
+    }
+    expect(worst / 60).toBeLessThan(6)
+  }, 60_000)
+
+  it('ends in good time, with a winner', () => {
+    for (let seed = 20; seed < 26; seed++) {
+      const race = start(arena, seed)
+      while (!race.done) stepBattle(race, bots(race))
+      expect(race.tick / 60).toBeLessThan(170)
+      const { winners } = race.battle!
+      expect(winners.length).toBeGreaterThan(0)
+      for (const w of winners) expect(battlePlace(race, w)).toBe(1)
+    }
+  })
+
+  it('holds a kart that only drives straight on', () => {
+    const def = arenaOf(arena)
+    for (let i = 0; i < 24; i++) {
+      const race = go(start(arena, 1 + (i % 4), [0, 1]))
+      const k = kart(race, 0)
+      k.yaw = (i / 24) * Math.PI * 2
+      const input = new Map([[0, { steer: 0, brake: false, gas: true }]])
+      for (let t = 0; t < 900 && !race.done; t++) {
+        stepBattle(race, input)
+        const room = def.rooms[race.battle!.drivers[0].room]
+        expect(rimGap(room, k.x, k.z)).toBeGreaterThan(-0.2)
+      }
+    }
+  })
+})
+
+describe('rules', () => {
+  it('turns a kart as a Grand Prix does at the same speed', () => {
+    const race = start('park', 1, [0])
+    const k = kart(race, 0)
+    const tune = defaultTune()
+    const road = { ...k, stats: statsFor(k.build!, 'rally', tune) }
+    for (const v of [0, 5, 9, 11, 13])
+      expect(turnRateAt(k, v, race.gp!.tune)).toBeCloseTo(
+        turnRateAt(road, v, tune),
+        1,
+      )
+  })
+
+  it('pops a balloon with a ball that comes off a wall', () => {
+    const { race, a, b, drivers } = pair()
+    a.item = 'bouncer'
+    // At the rim behind the other kart's back, straight there and back.
+    Object.assign(a, { x: 0, z: -18, yaw: 0 })
+    Object.assign(b, { x: 0, z: -13.6, yaw: 0 })
+    stepBattle(race, new Map([[0, { steer: 0, brake: false, use: true }]]))
+    for (let t = 0; t < 60; t++) {
+      if (t === 6) Object.assign(a, { x: 5 })
+      stepBattle(race, new Map())
+    }
+    expect(drivers[1].balloons).toBe(START_BALLOONS - 1)
+    expect(drivers[0].pops).toBe(1)
+    expect(race.battle!.hits[0]).toMatchObject({ seat: 1, by: 0 })
+  })
+
+  it('steals a balloon with a mushroom, and not twice at once', () => {
+    const { race, a, drivers } = pair()
+    a.item = 'mushroom'
+    const input = { steer: 0, brake: false, gas: true, use: true }
+    for (let t = 0; t < 90; t++) stepBattle(race, new Map([[0, input]]))
+    expect(drivers[0].balloons).toBe(START_BALLOONS + 1)
+    expect(drivers[1].balloons).toBe(START_BALLOONS - 1)
+  })
+
+  it('lets a bubble take the hit', () => {
+    const { race, a, b, drivers } = pair()
+    a.item = 'mushroom'
+    b.bubbleTicks = 300
+    const input = { steer: 0, brake: false, gas: true, use: true }
+    for (let t = 0; t < 40; t++) stepBattle(race, new Map([[0, input]]))
+    expect(drivers[1].balloons).toBe(START_BALLOONS)
+    expect(b.bubbleTicks).toBe(0)
+  })
+
+  it('pops the balloon of whoever is jumped on', () => {
+    const { race, a, b, drivers } = pair()
+    Object.assign(a, { x: b.x, y: 3, z: b.z, vy: -4, mode: 'air' })
+    for (let t = 0; t < 30; t++) stepBattle(race, new Map())
+    expect(drivers[1].balloons).toBe(START_BALLOONS - 1)
+  })
+
+  it('ends when all but one have gone', () => {
+    const race = go(start('fort', 1, [0, 1, 2]))
+    leaveBattle(race, 1)
+    expect(race.done).toBe(false)
+    leaveBattle(race, 0)
+    expect(race.done).toBe(true)
+    expect(race.battle!.winners).toEqual([2])
+  })
+
+  it('makes easy drivers lose to good ones', () => {
+    let good = 0
+    let total = 0
+    for (let seed = 1; seed <= 24; seed++) {
+      const race = start(ARENA_KEYS[seed % 3], seed)
+      const who: BattleSkill[] = ['easy', 'easy', 'easy', 'easy']
+      who[seed % 4] = 'hard'
+      while (!race.done) stepBattle(race, bots(race, who))
+      if (race.battle!.winners.includes(seed % 4)) good++
+      total++
+    }
+    expect(good / total).toBeGreaterThan(0.5)
+  })
+})
+
+describe('portals', () => {
+  const def = arenaOf('mantel')
+  it('carries speed, height and direction over', () => {
+    def.portals.forEach((from, i) => {
+      const to = def.portals[from.to]
+      expect(to.to).toBe(i)
+      const yaw = from.yaw + Math.PI + 0.3
+      const body = {
+        x: from.x + Math.cos(from.yaw) * 1.2,
+        y: 0.7,
+        z: from.z + Math.sin(from.yaw) * 1.2,
+        vx: Math.sin(yaw) * 12,
+        vy: 2,
+        vz: -Math.cos(yaw) * 12,
+        yaw,
+      }
+      carry(from, to, body)
+      expect(Math.hypot(body.vx, body.vz)).toBeCloseTo(12, 6)
+      expect(body.vy).toBe(2)
+      // It still goes where it points, out of the other side.
+      expect(Math.sin(body.yaw)).toBeCloseTo(body.vx / 12, 6)
+      const out = body.vx * Math.sin(to.yaw) - body.vz * Math.cos(to.yaw)
+      expect(out).toBeGreaterThan(10)
+      expect(
+        Math.abs(portalTurn(from, to) + portalTurn(to, from)) % (2 * Math.PI),
+      ).toBeCloseTo(0, 6)
+    })
+  })
+
+  it('is driven through without losing speed', () => {
+    for (const p of def.portals) {
+      const race = go(start('mantel', 1, [0, 1]))
+      const k = kart(race, 0)
+      const yaw = p.yaw + Math.PI
+      const v = 11
+      Object.assign(k, {
+        x: p.x + Math.sin(p.yaw) * 2.5,
+        y: 0,
+        z: p.z - Math.cos(p.yaw) * 2.5,
+        yaw,
+        vx: Math.sin(yaw) * v,
+        vz: -Math.cos(yaw) * v,
+      })
+      race.battle!.drivers[0].room = p.room
+      const input = new Map([[0, { steer: 0, brake: false, gas: true }]])
+      for (let t = 0; t < 22; t++) {
+        const was = Math.hypot(k.vx, k.vz)
+        stepBattle(race, input)
+        expect(Math.hypot(k.vx, k.vz)).toBeGreaterThan(was - 0.2)
+      }
+      expect(race.battle!.drivers[0].room).toBe(def.portals[p.to].room)
+      expect(race.battle!.drivers[0].trips).toBe(1)
+    }
+  })
+})
