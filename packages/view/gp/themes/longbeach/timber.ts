@@ -4,6 +4,7 @@ import { beam } from '../../course'
 import { reach } from '../../land'
 import { type Bag, hash, ink } from '../../mesh'
 import type { Stage } from '../../stage'
+import { globe } from './bulbs'
 import { bar, CORAL, MAT, WHITE } from './kit'
 
 /** One post line across a track: where it stands and how high it reaches. */
@@ -21,6 +22,9 @@ export type Bent = {
   /** Tilt across, for a banked track: metres gained per metre to the right. */
   tilt: number
 }
+
+/** Metres to the right of the middle, and a height. */
+type Place = readonly [lat: number, y: number]
 
 /** Is this place free for a post between two heights? */
 export type Room = (x: number, z: number, y0: number, y1: number) => boolean
@@ -62,6 +66,19 @@ export function* lattice(
     })
   }
   const top = (b: Bent, lat: number) => b.y - 0.35 + b.tilt * lat
+  /**
+   * What is left below a banked road of a beam between two places, given as
+   * metres to the right and a height: without this it comes out of the planks.
+   */
+  const under = (b: Bent, from: Place, to: Place) => {
+    const room = ([lat, y]: Place) => top(b, lat) - 0.55 - y
+    const [f, g] = [room(from), room(to)]
+    if (f <= 0 && g <= 0) return null
+    const at = (u: number) =>
+      point(b, from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u)
+    const cut = f / (f - g)
+    return [at(f < 0 ? cut : 0), at(g < 0 ? cut : 1)] as const
+  }
   const levels = (b: Bent) => {
     const out: number[] = []
     for (let y = BASE + STOREY; y < b.y - 1.2; y += STOREY) out.push(y)
@@ -99,22 +116,20 @@ export function* lattice(
       const y1 = last ? b.y - 0.8 : level
       const [a, c] = [lats(b, y0), lats(b, y1)]
       if (!last) {
-        const [p, q] = [point(b, c[0], y1), point(b, c[posts - 1], y1)]
-        if (ok[0] && ok[posts - 1]) {
-          bar(near, dark, p, q, 0.13, 3)
-          if (j % 2) bar(far, dark, p, q, 0.16, 3)
+        const beam = under(b, [c[0], y1], [c[posts - 1], y1])
+        if (beam && ok[0] && ok[posts - 1]) {
+          bar(near, dark, ...beam, 0.13, 3)
+          if (j % 2) bar(far, dark, ...beam, 0.16, 3)
         }
       }
       if (ok[0] && ok[posts - 1] && y1 - y0 > 1.8) {
         const flip = (i + j) % 2
-        bar(
-          near,
-          tone,
-          point(b, a[flip ? 0 : posts - 1], y0),
-          point(b, c[flip ? posts - 1 : 0], y1),
-          0.1,
-          3,
+        const slant = under(
+          b,
+          [a[flip ? 0 : posts - 1], y0],
+          [c[flip ? posts - 1 : 0], y1],
         )
+        if (slant) bar(near, tone, ...slant, 0.1, 3)
       }
       y0 = y1
     })
@@ -215,15 +230,19 @@ export function bulbs(
       for (const bag of i % 2 ? [b] : [b, far]) {
         const [x, y, z] = [p.x - p.nx * lat, p.y - p.ny * lat, p.z - p.nz * lat]
         if (bag === b) bag.box(WHITE, x, y + up - 0.5, z, 0.1, 0.9, 0.1)
+        if (bag === b) {
+          globe(bag, [x, y + up, z], 0.36, colors[i % colors.length])
+          continue
+        }
         bag.glow = 1
-        bulb(bag, colors[i % colors.length], x, y + up, z, 0.17)
+        bulb(bag, colors[i % colors.length], x, y + up, z, 0.2)
         bag.glow = 0
       }
     }
   }
 }
 
-/** A light bulb of eight triangles. */
+/** A light bulb of eight triangles, for far away. */
 export function bulb(
   b: Bag,
   color: string,
