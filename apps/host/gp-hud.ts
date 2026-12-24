@@ -162,6 +162,7 @@ function remember(key: string) {
 let taught = -1
 
 export function gpHudReset() {
+  document.getElementById('gpRoute')?.remove()
   lastCoins.clear()
   lastRoll.clear()
   dingUntil.clear()
