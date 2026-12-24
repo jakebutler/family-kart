@@ -578,6 +578,21 @@ body:has(#tour.room) #game ~ #room {
   font-size: calc(1.6 * var(--u));
   line-height: 1.1;
 }
+/* Under the tree the drivers stand in the middle of the picture. Prizes and
+   buttons share one low row, so that they cover nobody. */
+#tour.room .tour-awards {
+  right: calc(33 * var(--u));
+  bottom: calc(3.4 * var(--u));
+  align-items: stretch;
+}
+#tour.room .tour-awards strong {
+  font-size: calc(2.2 * var(--u));
+}
+#tour.room .tour-actions {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  width: calc(27 * var(--u));
+}
 #tour .confetti {
   z-index: 1;
 }

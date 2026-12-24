@@ -161,7 +161,8 @@ body.party #options .btn.ghost {
 }
 .seat {
   position: absolute;
-  left: calc(var(--x, 0.5) * 100%);
+  /* The last one stays on the screen, also while the lens moves. */
+  left: min(calc(var(--x, 0.5) * 100%), calc(100% - 9.4 * var(--s)));
   top: calc(var(--y, 0.8) * 100%);
   width: calc(17 * var(--s));
   translate: -50% 0;
