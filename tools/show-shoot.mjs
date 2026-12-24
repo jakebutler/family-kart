@@ -341,14 +341,40 @@ const walk = {
     await finish(page, 10)
     await wait(1200)
     await shot(page, 'battle-10')
-    await through(page)
-    await wait(1500)
+    // The computer drives, and one after the other loses the last balloon.
+    await page.evaluate(() => {
+      familyKart.drive(true)
+      window.hit = async (seat, by) => {
+        const { gp, battle } = familyKart.race()
+        const kart = (s) => gp.karts.find((k) => k.seat === s)
+        const [a, b] = [kart(by), kart(seat)]
+        for (let i = 0; i < 400 && battle.drivers[seat].balloons; i++) {
+          if (gp.flow !== 'race') return
+          const w = (i % 8) * 0.8
+          Object.assign(a, {
+            x: b.x + Math.cos(w) * 1.5,
+            y: b.y,
+            z: b.z + Math.sin(w) * 1.5,
+            starTicks: 40,
+          })
+          battle.drivers[by].room = battle.drivers[seat].room
+          battle.drivers[seat].balloons = 1
+          b.invulnTicks = b.bubbleTicks = b.starTicks = 0
+          await new Promise(requestAnimationFrame)
+        }
+      }
+    })
+    await page.evaluate(() => hit(0, 1))
+    await wait(500)
     await shot(page, 'battle-out')
-    await wait(4000)
+    await wait(5000)
     await shot(page, 'battle-following')
-    await finish(page)
-    await wait(1500)
+    await page.evaluate(() => hit(2, 1))
+    await page.evaluate(() => hit(3, 1))
+    await page.waitForFunction(() => familyKart.race().gp.flow === 'finish')
+    await wait(600)
     await shot(page, 'battle-winner')
+    await phase(page, 'results')
     await recap(page, 'battle')
     await party(page)
     await shot(page, 'battle-results')

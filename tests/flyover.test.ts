@@ -22,7 +22,7 @@ describe.each(Object.entries(COURSES))('the look round %s', (_, course) => {
   const span = fly.home / takes.length
 
   it('stands upright over the road, and looks along it', () => {
-    expect(takes.length).toBeGreaterThan(0)
+    expect(takes.length).toBe(3)
     for (const [n, take] of takes.entries())
       for (const u of [0.05, 0.35, 0.65, 0.95]) {
         fly.aim(cam, (n + u) * span, row as GpKart[])

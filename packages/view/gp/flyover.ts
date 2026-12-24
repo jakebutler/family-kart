@@ -104,6 +104,12 @@ export function reel(track: GpTrack, most = 3): Take[] {
     const t = { s0: s - 20, s1: s + 26, up: 6, side: 2, word: '' }
     if (best.length < most && s > 80 && free(t)) best.push(t)
   }
+  // A course with few tricks still has a long road to show.
+  for (const part of [0.5, 0.25, 0.75, 0.4, 0.6, 0.15, 0.85]) {
+    const s = track.lapLength * part
+    const t = { s0: s, s1: s + REACH, up: 6, side: 2, word: '' }
+    if (best.length < most && free(t)) best.push(t)
+  }
   return best.sort((a, b) => a.s0 - b.s0)
 }
 
