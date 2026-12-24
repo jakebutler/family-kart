@@ -55,7 +55,7 @@ export async function rehearse(name, query, test) {
       hasTouch: isMobile,
     })
     if (isMobile) await knowsDriver(page)
-    page.setDefaultTimeout(15000)
+    page.setDefaultTimeout(15000 * Number(process.env.E2E_PATIENCE ?? 1))
     page.on('pageerror', (error) => errors.push(error.message))
     pages.push(page)
     return page
