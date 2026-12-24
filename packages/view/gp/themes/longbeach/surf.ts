@@ -180,7 +180,7 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
     back.push(
       spot(
         [cu - Math.sin(a) * q, cy + Math.cos(a) * q],
-        breaks * (0.1 + 0.3 * noise2(s * 0.3, i * 0.6)),
+        breaks * (0.04 + 0.22 * noise2(s * 0.3, i * 0.6)),
         // By the metre, up to where the outside goes on.
         10 + (1 - i / NL) * swing * (t / 2),
       ),
@@ -192,7 +192,7 @@ export function crossing(track: GpTrack, s: number, deep = 0) {
     const a = end > Math.PI ? end + ((Math.PI - end) * i) / NO : end
     const u = i / NO
     const white =
-      0.44 - 0.3 * Math.sin(Math.PI * Math.min(1, u * 1.2)) + u * 0.12
+      0.26 - 0.16 * Math.sin(Math.PI * Math.min(1, u * 1.2)) + u * 0.24
     const [pu, py] =
       end > Math.PI ? out(a, thick(a) - deep) : back[NL] && on3(back[NL])
     back.push(spot([pu, py], torn(a, white * breaks), 10 - u * 9))
