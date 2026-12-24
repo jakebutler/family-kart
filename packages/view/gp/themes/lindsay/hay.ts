@@ -1,0 +1,325 @@
+// Hay Bounce: terraces of bales with canvas stretched between them, up and
+// over the railway. The little depot, its yard and the county road lie below.
+import type * as T from 'three'
+import { sampleAt } from '../../course'
+import { hash, ink, KIND } from '../../mesh'
+import { ball } from '../../shapes'
+import type { Site, Stage } from '../../stage'
+import { car } from '../../town'
+import { folk } from './folk'
+import { heap } from './fruit'
+import { crate } from './models'
+import {
+  CANVAS,
+  CREAM,
+  GREEN,
+  INK,
+  ORANGE,
+  pickOf,
+  RAILWAY,
+  RED,
+  RUST,
+  TIMBER,
+  WHITE,
+  YOLK,
+} from './place'
+import { across, roadSite, sweep } from './sweep'
+import { shed } from './works'
+
+const STRAW = ['#e6c35c', '#dcb64e', '#eccd6e', '#d4ab45'] as const
+
+/** Metres along the rails: from the depot in the west to the hills. */
+export const TRACK = { from: -74, to: 190 }
+/** Where the rails cross below the road, and the way east along them. */
+export function railway(stage: Stage) {
+  const p = sampleAt(stage.track, (RAILWAY.s0 + RAILWAY.s1) / 2)
+  return { x: p.x, z: p.z, y: 4.4, ux: 1, uz: 0, yaw: 0 }
+}
+/** The county road and the canal beside it run north to south. */
+export const COUNTY = { x: -39, z0: -270, z1: 92, canal: -47.5 }
+
+/** Bales stacked up from the ground to the road's edge. */
+function* stacks(stage: Stage) {
+  const { land } = stage
+  const [a, z] = [1170, RAILWAY.s0]
+  for (const [s0, s1] of [
+    [a, z],
+    [RAILWAY.s1, 1276],
+  ])
+    for (const side of [-1, 1]) {
+      for (let s = s0 + 1.3; s < s1; s += 2.6) {
+        const p = sampleAt(stage.track, s)
+        const w = side < 0 ? p.leftW : p.rightW
+        across(stage, s, (b, far) => {
+          const low =
+            land.height(
+              p.x - p.nx * side * (w + 3),
+              p.z - p.nz * side * (w + 3),
+            ) - p.y
+          b.kind = KIND.straw
+          if (far) {
+            b.box(STRAW[1], side * (w + 0.8), low / 2, 0, 1.6, -low, 2.6)
+            return
+          }
+          let row = 0
+          for (let y = -0.75; y > low - 1; y -= 1.3, row++)
+            b.box(
+              pickOf(STRAW, s * 3 + y),
+              side * (w + 0.9 + row * 0.34),
+              y,
+              hash(s + y) * 0.2,
+              1.9,
+              1.26,
+              2.52,
+              { y: (hash(s * 5 + y) - 0.5) * 0.12 },
+            )
+          // A low wall on top, with gaps to look through.
+          if (Math.floor(s / 2.6) % 3)
+            b.box(pickOf(STRAW, s), side * (w + 1), 0.55, 0, 1.2, 1.1, 2.4)
+        })
+      }
+      yield 'bales'
+    }
+}
+
+/** Frames that hold the canvas. The cloth itself moves with the cast. */
+function frames(stage: Stage) {
+  CANVAS.forEach((s, i) =>
+    across(stage, s, (b, far) => {
+      for (const lat of [-6, 0, 6]) {
+        b.kind = KIND.wood
+        for (const e of [-1, 1]) {
+          b.box('#8a5a36', lat + e * 2.8, 0.1, 0, 0.36, 0.5, 5.9)
+          b.box('#8a5a36', lat, 0.1, e * 2.8, 5.9, 0.5, 0.36)
+        }
+        b.kind = KIND.plain
+        if (far) continue
+        for (const x of [-2.8, 2.8])
+          for (const z of [-2.8, 2.8]) {
+            b.glow = 0.9
+            ball(b, i % 2 ? '#ff7a2a' : YOLK, lat + x, 0.55, z, 0.24, undefined, 8, 5)
+            b.glow = 0
+          }
+      }
+    }),
+  )
+}
+
+/** The end of the timbers above the rails, and the sill on the far side. */
+function lips(stage: Stage) {
+  across(stage, RAILWAY.s0, (b, far) => {
+    b.kind = KIND.wood
+    for (let y = 0; y < (far ? 1 : 10); y++)
+      b.box(
+        pickOf(TIMBER, y * 3.1),
+        0,
+        far ? -5 : -0.5 - y * 0.95,
+        -0.1,
+        22,
+        far ? 9.6 : 0.9,
+        0.5,
+      )
+    b.kind = KIND.plain
+    for (let i = 0; i < 12; i++)
+      b.box(i % 2 ? INK : YOLK, -10 + i * 1.82, -0.25, -0.42, 1.82, 0.5, 0.1)
+    for (const s of [-1, 1]) {
+      const x = s * 11.6
+      b.box(WHITE, x, 2.4, 0, 0.32, 7, 0.32)
+      for (const r of [0.75, -0.75])
+        b.box(WHITE, x, 6, 0.2, 3.4, 0.5, 0.12, { z: r })
+      b.box(INK, x, 4, 0.1, 2.1, 0.6, 0.24)
+      b.glow = 1
+      for (const e of [-1, 1])
+        ball(b, '#ff3b2a', x + e * 0.66, 4, 0.28, 0.36, undefined, far ? 5 : 10, far ? 3 : 6)
+      b.glow = 0
+    }
+  })
+  across(stage, RAILWAY.s1, (b, far) => {
+    b.kind = KIND.wood
+    for (let y = 0; y < (far ? 1 : 8); y++)
+      b.box(
+        pickOf(TIMBER, y * 5.1),
+        0,
+        far ? -4 : -0.5 - y * 0.95,
+        0.2,
+        22,
+        far ? 8 : 0.9,
+        0.5,
+      )
+    b.kind = KIND.plain
+  })
+}
+
+function railroad(stage: Stage) {
+  const { land } = stage
+  const t = railway(stage)
+  const stationOf = (x: number) =>
+    Math.abs(x - t.x) < 40 ? RAILWAY.s0 : land.nearest(x, t.z).p.s
+  for (let k = TRACK.from; k < TRACK.to; k += 10) {
+    const x = t.x + k + 5
+    stage.plot.at(stationOf(x)).forEach((b, level) => {
+      b.place(x, t.y, t.z, t.yaw)
+      b.kind = KIND.rock
+      b.box('#b3a48c', 0, -0.9, 0, 10, 1.6, 4.8)
+      b.box('#a89a84', 0, -0.2, 0, 10, 0.3, 3.4)
+      b.kind = KIND.wood
+      if (level === 0)
+        for (let i = 0; i < 9; i++)
+          b.box('#6e4a30', -4.6 + i * 1.12, 0.02, 0, 0.42, 0.16, 2.9)
+      b.kind = KIND.steel
+      for (const z of [-0.8, 0.8]) b.box('#aeb8c0', 0, 0.16, z, 10, 0.16, 0.14)
+      b.home()
+      b.kind = KIND.plain
+    })
+  }
+  // The depot: the train rolls into its shed and comes out again, empty.
+  const x = t.x + TRACK.from + 16
+  const site: Site = {
+    x,
+    y: t.y - 0.1,
+    z: t.z,
+    yaw: Math.PI / 2 + Math.PI,
+    s: land.nearest(x, t.z).p.s,
+    p: stage.sample(RAILWAY.s0),
+  }
+  stage.stand(site, (b, far) => shed(b, far, '#f6d9a0', '#3f8f6a'))
+  stage.letter(site, 'LINDSAY DEPOT', 5.35, 0.5, 6.8, 1.2, {
+    back: '#2f6a4a',
+    edge: '#ffd98a',
+    ink: '#fffaf0',
+    lit: true,
+  })
+  stage.lamp(site, '#ffb868', 18, 1.7, 5)
+}
+
+/** Yard, county road and canal: what the leaps go over. */
+function* below(stage: Stage) {
+  const { land } = stage
+  const { x, z0, z1, canal } = COUNTY
+  const lane = (
+    mid: number,
+    lats: readonly number[],
+    tone: (k: number, i: number) => string,
+    kind: number,
+    up: number,
+  ) => {
+    for (let z = z0; z < z1; z += 6) {
+      const rows = [z, z + 6].map((q) => {
+        const top =
+          Math.max(land.height(mid - 3, q), land.height(mid + 3, q), land.height(mid, q)) + up
+        return lats.map((l) => [mid + l, top, q] as const)
+      })
+      const s = land.nearest(mid, z).p.s
+      stage.plot.both(s, (b) => {
+        b.kind = kind
+        for (let k = 0; k + 1 < lats.length; k++) {
+          const c = tone(k, Math.floor(z / 6))
+          const v = [rows[1][k], rows[1][k + 1], rows[0][k], rows[0][k + 1]].map(
+            (o) => b.vert(...o, tint(c)),
+          )
+          b.quad(v[0], v[1], v[2], v[3])
+        }
+        b.kind = KIND.plain
+      })
+    }
+  }
+  lane(
+    x,
+    [-4.6, -3.8, -0.12, 0.12, 3.8, 4.6],
+    (k, i) =>
+      k === 0 || k === 4
+        ? '#d8c08a'
+        : k === 2 && i % 2
+          ? '#ffd257'
+          : '#6a6e78',
+    KIND.road,
+    0.22,
+  )
+  yield 'county road'
+  lane(
+    canal,
+    [-4, -2.8, 2.8, 4],
+    (k, i) =>
+      k === 1 ? pickOf(['#3fa9b8', '#4ab4c0', '#379fb0'], i) : '#e6dfcd',
+    KIND.gloss,
+    0.3,
+  )
+  yield 'canal'
+  // Crates that wait for the train.
+  const t = railway(stage)
+  for (let i = 0; i < 9; i++) {
+    const px = t.x + TRACK.from + 24 + i * 4.6
+    const pz = t.z - 7 - (i % 2) * 3
+    const s = land.nearest(px, pz).p.s
+    const at: Site = {
+      x: px,
+      y: land.height(px, pz),
+      z: pz,
+      yaw: Math.PI,
+      s,
+      p: stage.sample(s),
+    }
+    stage.stand(at, (b, far) => {
+      const tall = 1 + Math.floor(hash(i * 3.3) * 3)
+      for (let y = 0; y < tall; y++) {
+        const from = b.pos.length
+        crate(b, far, 2.2, y === tall - 1, i + y)
+        b.rework(from, (v) => v.set(v.x, v.y + y * 1.9, v.z))
+      }
+      if (i % 3 === 0) heap(b, 2.6, 0, 1.6, 1.6, 1.1, far ? 0.6 : 0.34, i)
+    })
+  }
+}
+
+const tints = new Map<string, T.Color>()
+function tint(c: string) {
+  let v = tints.get(c)
+  if (!v) tints.set(c, (v = ink(c).clone()))
+  return v
+}
+
+export function* hayBounce(stage: Stage) {
+  yield* stacks(stage)
+  frames(stage)
+  lips(stage)
+  railroad(stage)
+  yield 'railway'
+  yield* below(stage)
+  // Straw scarecrows cheer on the bales, and nobody has noticed the last one.
+  for (const [s, lat] of [
+    [1182, -13],
+    [1200, 13],
+    [1222, -13],
+    [1240, 13],
+  ]) {
+    const at = roadSite(stage, s, lat, 1)
+    stage.stand({ ...at, yaw: at.yaw - Math.sign(lat) * 1.2 }, (b, far) => {
+      folk(b, far, {
+        seed: s,
+        skin: '#e6c35c',
+        hat: ['#8a5a36', RUST, GREEN, ORANGE][s % 4],
+        pose: 'cheer',
+        hop: 0.2,
+      })
+    }, 1.5)
+  }
+  stage.letter(roadSite(stage, 1166), 'HAY BOUNCE', 7.2, 0.4, 13, 2.4, {
+    back: '#c8502f',
+    edge: '#ffe9a8',
+    ink: '#fffaf0',
+    lit: true,
+  })
+  across(stage, 1166, (b) => {
+    b.kind = KIND.straw
+    for (const e of [-1, 1])
+      for (let y = 0; y < 5; y++)
+        b.box(pickOf(STRAW, y + e), e * (11.6 - y * 0.1), 0.6 + y * 1.3, 0, 2.6, 1.26, 2.4)
+    b.kind = KIND.wood
+    b.box('#8a5a36', 0, 8.6, 0, 24, 0.5, 0.6)
+    b.box('#8a5a36', 0, 5.8, 0, 22, 0.4, 0.4)
+    b.kind = KIND.plain
+  })
+  stage.notice(1152, -13, 'NO NAPPING ON THE HAY', 7.4, 1.6, 'warn', 3.6)
+  stage.stand(stage.site(1160, 19), (b, far) => car(b, far, RED, 'pickup'), 1.2, 0.6)
+  sweep(stage, 1174, 1244, () => [[-0.3, 0.04], [0.3, 0.04]], (s) => (Math.floor(s / 2) % 3 ? null : CREAM))
+}

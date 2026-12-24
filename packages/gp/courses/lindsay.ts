@@ -498,7 +498,7 @@ const HAZARDS: GpHazardPlan[] = [
     s1: FORK.s1 - 4,
     lat: 0,
     wide: 7,
-    pace: 0.84,
+    pace: 0.78,
   },
   // The grove.
   {

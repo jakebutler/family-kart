@@ -1,5 +1,6 @@
 // Buildings and furniture of the town. Each stands on y = 0 and faces +z.
 import { type Bag, hash, ink, KIND } from '../../mesh'
+import { fruit } from './fruit'
 import { ball, hang, hoop, lathe, pipe, plate, roof } from '../../shapes'
 import { CREAM, INK, LEAF, ORANGE, PEEL, pickOf, RED, WHITE } from './place'
 
@@ -546,17 +547,14 @@ export function crate(b: Bag, far: boolean, size = 1, full = true, seed = 1) {
     return
   }
   const r = 0.2 * size
-  for (let i = 0; i < 8; i++)
-    ball(
+  for (let i = 0; i < 12; i++)
+    fruit(
       b,
-      hash(seed + i) > 0.4 ? ORANGE : PEEL,
       ((i % 4) - 1.5) * r * 1.75,
-      h + r * 0.35 + hash(seed * 3 + i) * r * 0.4,
-      (Math.floor(i / 4) - 0.5) * r * 2,
+      h + r * 0.2 + hash(seed * 3 + i) * r * 0.5,
+      (Math.floor(i / 4) - 1) * r * 1.7,
       r,
-      undefined,
-      6,
-      3,
+      seed + i,
     )
 }
 
@@ -873,4 +871,50 @@ export function wagonWheel(b: Bag, color = '#8a5a36') {
   hoop(b, color, 0, 0.9, 0, 0.9, 0.14, 0.12, 14)
   for (let i = 0; i < 4; i++)
     b.box(color, 0, 0.9, 0, 0.08, 1.7, 0.08, { x: (i * Math.PI) / 4 })
+}
+
+/** Half an orange, cut open to the front. */
+export function slice(
+  b: Bag,
+  far: boolean,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+) {
+  const n = far ? 10 : 20
+  const ring = (c: string, r0: number, r1: number, out: number) => {
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2
+      const a1 = ((i + 1) / n) * Math.PI * 2
+      const at = (a: number, q: number) =>
+        b.vert(x + Math.cos(a) * q, y + Math.sin(a) * q, z + out, ink(c))
+      const v = [at(a0, r0), at(a1, r0), at(a0, r1), at(a1, r1)]
+      if (r0 > 0) b.tri(v[0], v[2], v[1])
+      b.tri(v[1], v[2], v[3])
+    }
+  }
+  ring(PEEL, r * 0.9, r, 0)
+  ring('#fff1cf', 0, r * 0.92, 0.03)
+  const parts = far ? 6 : 9
+  for (let i = 0; i < parts; i++) {
+    const a0 = ((i + 0.08) / parts) * Math.PI * 2
+    const a1 = ((i + 0.92) / parts) * Math.PI * 2
+    const am = (a0 + a1) / 2
+    const at = (a: number, q: number) =>
+      b.vert(
+        x + Math.cos(a) * q,
+        y + Math.sin(a) * q,
+        z + 0.07,
+        ink(i % 2 ? '#ff9a2e' : '#ffab3d'),
+      )
+    const v = [
+      at(am, r * 0.12),
+      at(a0, r * 0.78),
+      at(am, r * 0.84),
+      at(a1, r * 0.78),
+    ]
+    b.tri(v[0], v[1], v[2])
+    b.tri(v[0], v[2], v[3])
+  }
 }
