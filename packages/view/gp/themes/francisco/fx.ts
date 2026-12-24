@@ -22,6 +22,7 @@ import { BEACON, SEEN } from './bay'
 import { BEAT } from './cast'
 import { banks, sea, tufts } from './fog'
 import { beacon, gleam } from './gleam'
+import { LIDS } from './inlay'
 import { TAIKO } from './plaza'
 import { LAMPS } from './tramway'
 
@@ -38,6 +39,14 @@ const PETAL: MoteSpec = {
 const LOW: MoteSpec = { ...MIST, alpha: 0.16, life: 3 }
 /** Steam thin enough to see the soup through it. */
 const WISP: MoteSpec = { ...STEAM, alpha: 0.28, size: 0.6, grow: 0.9 }
+/** It rises from a cover in the street, and the wind takes it. */
+const VENT: MoteSpec = {
+  ...STEAM,
+  alpha: 0.34,
+  size: 0.5,
+  grow: 1.1,
+  life: 2.4,
+}
 const FLOUR = puff('#fff8ee', 0.6, 0.7, 0.7)
 const DUST = puff('#e8dcc8', 0.42, 0.6, 0.55)
 const TRAIL: MoteSpec = { ...SPARKS[2], size: 0.24, life: 0.5, fall: 3 }
@@ -485,6 +494,16 @@ export function fx({
         }
       }
 
+      // Steam from under the streets.
+      if (here(150, 410))
+        for (const k of karts) {
+          if (!chance(9 * few, f.dt)) continue
+          const near = LIDS.filter(([s]) => s > k.wrapS - 6 && s < k.wrapS + 80)
+          if (!near.length) continue
+          const [s, lat] = near[Math.floor(Math.random() * near.length)]
+          const at = spot(s + rnd(0.8), lat + rnd(0.8))
+          motes.add(VENT, at.x, at.y + 0.3, at.z, rnd(0.6) + 0.5, 2, rnd(0.6))
+        }
       // Steam from the kettles and tea bowls.
       if (here(716, 780) && chance(7 * few, f.dt)) {
         const s = 730 + Math.floor(Math.random() * 6) * 8
