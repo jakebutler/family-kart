@@ -150,14 +150,18 @@ export function blotch(
     s + r,
     (q) => {
       const u = (q - s) / r
-      const w =
-        r *
-        wide *
-        Math.sqrt(Math.max(0, 1 - u * u)) *
-        (0.72 + 0.5 * hash(Math.floor((q - s) * 2.2) + seed))
-      return [-1, -0.8, 0.1, 0.84, 1].map((v) => [lat + v * w, up] as const)
+      const w = r * wide * Math.sqrt(Math.max(0, 1 - u * u))
+      // Each side has bays and tongues of its own.
+      const bay = (k: number) =>
+        0.84 +
+        0.2 * Math.sin((q * 2.3) / Math.max(0.6, r * 0.5) + seed * k) +
+        0.1 * Math.sin((q * 5.1) / Math.max(0.6, r * 0.5) + seed * k * 2.7)
+      const [l, m] = [bay(1.7), bay(4.3)]
+      return [-l, -l * 0.8, 0.1, m * 0.84, m].map(
+        (v) => [lat + v * w, up] as const,
+      )
     },
     (q, k) => tone(k === 0 || k === 3 ? 1 : 0, q * 1.7 + k * 5 + seed),
-    { step: 0.6, long: 2, ...o },
+    { step: Math.min(0.5, r / 5), long: r / 2, ...o },
   )
 }

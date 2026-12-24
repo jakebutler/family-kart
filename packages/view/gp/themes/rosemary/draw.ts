@@ -284,3 +284,26 @@ export function runner(
     }
   }
 }
+
+/** Draws on the road: +x to the right of whoever comes, +y the way they go. */
+export function chalk(
+  stage: Stage,
+  s: number,
+  lat: number,
+  draw: (b: Bag) => void,
+  turn = 0,
+) {
+  const [b] = stage.plot.at(s)
+  const o = { x: 0, y: 0, z: 0 }
+  const [c, d] = [Math.cos(turn), Math.sin(turn)]
+  b.home()
+  b.kind = KIND.plain
+  const from = b.pos.length
+  draw(b)
+  b.rework(from, (v) => {
+    const [x, y] = [v.x * c - v.y * d, v.x * d + v.y * c]
+    put(sampleAt(stage.track, s + y), lat + x, 0.03 + v.z * 0.06, o)
+    v.set(o.x, o.y, o.z)
+  })
+  b.kind = KIND.plain
+}
