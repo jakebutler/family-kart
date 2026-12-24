@@ -24,7 +24,7 @@ const THIN = ['#ead6a6', '#ddcf9a', '#cfc88e', '#c0bf82', '#b2b977', '#a5b06b']
 export const LAWN = ['#7fb04f', '#72a548', '#8bba58', '#6b9c44']
 const DRY = ['#b9b56c', '#adab62', '#c2bb77', '#a3a65c']
 export const SLAB = ['#b9bdbd', '#b3b8b9', '#bfc3c2']
-const BED = ['#8fb7a4', '#86ae9c', '#98bfa9']
+export const BED = ['#8fb7a4', '#86ae9c', '#98bfa9']
 const BLUFF = ['#d6b27a', '#c9a36b', '#dfbd87']
 
 /** The waterline. Land lies to the left of its course. */
@@ -540,7 +540,8 @@ export const spans: Theme['spans'] = [
 /** Stations at which one is deepest in the clouds, on the way up and down. */
 export const CLOUDS = {
   up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.335,
-  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.43,
+  // The lens looks down from some way above the kart, so it gets there later.
+  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.475,
 } as const
 
 /** Nobody sees the town from the station, nor the station from the town. */

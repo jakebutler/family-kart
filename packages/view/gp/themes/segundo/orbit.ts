@@ -1127,9 +1127,6 @@ export function wheelAt(stage: Stage) {
 /** The road round the outside of the wheel. */
 export const mag: NonNullable<Theme['mag']> = (ride: GpMag): MagLook => {
   const long = ride.s1 - ride.s0
-  /** Skylights: whoever lives inside looks up at the traffic. */
-  const pane = (row: number, u: number) =>
-    row % 8 > 4 && Math.abs(Math.abs(u) - 0.52) < 0.09
   const lane = (row: number, u: number) => row % 4 < 2 && Math.abs(u) < 0.07
   /** On a walkway: 1 on the belt, 2 on its bright edge. */
   const walk = (d: number, u: number) => {
@@ -1147,7 +1144,6 @@ export const mag: NonNullable<Theme['mag']> = (ride: GpMag): MagLook => {
       const on = walk(d, u)
       if (on) return on === 1 ? '#2b313b' : C.yellow
       if (Math.abs(u) < 0.07) return lane(row, u) ? '#7fd6ff' : '#5c6a82'
-      if (pane(row, u)) return '#ffb85a'
       // Half way round, one hangs from the ceiling. A line says so.
       if (d > long * 0.49 && d < long * 0.51 && Math.abs(u) < 0.8)
         return (row + col) % 2 ? C.yellow : '#2b313b'
@@ -1156,15 +1152,7 @@ export const mag: NonNullable<Theme['mag']> = (ride: GpMag): MagLook => {
       ]
     },
     glow: ({ u, edge, row, d }) =>
-      walk(d, u)
-        ? 0.12
-        : edge < 0.9
-          ? 0.08
-          : lane(row, u)
-            ? 0.7
-            : pane(row, u)
-              ? 0.5
-              : 0,
+      walk(d, u) ? 0.12 : edge < 0.9 ? 0.08 : lane(row, u) ? 0.7 : 0,
     back: ({ row }) => (row % 6 < 3 ? '#c3ccd7' : '#b2bcc9'),
     backKind: KIND.metal,
     thick: 0.6,

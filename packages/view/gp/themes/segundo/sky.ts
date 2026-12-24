@@ -113,12 +113,13 @@ const thick = (y: number) => 1 - ease(16, 34, Math.abs(y - DECK))
 
 /**
  * On the way up the town sinks into haze, between the blue and the black. It
- * closes far beyond the rockets, so that these stay sharp all the way.
+ * closes far beyond the rockets, so that these stay sharp all the way, and it
+ * is as violet as the sky there: whatever is hidden in it stays hidden.
  */
 const haze = (lap: number): Partial<LapSky> => ({
   near: 60,
   far: 150,
-  fog: ['#7f9ce6', '#b884b8', '#28307c'][clamp(lap, 1, 3) - 1],
+  fog: ['#453a94', '#6b3d80', '#171a58'][clamp(lap, 1, 3) - 1],
 })
 
 /** On the way down one falls through a cloud, which is white. */

@@ -12,6 +12,7 @@ import {
   verge,
   LAWN,
 } from './ground'
+import { bay } from './bay'
 import { beach } from './beach'
 import { cast } from './cast'
 import { debris } from './debris'
@@ -20,6 +21,7 @@ import { fx } from './fx'
 import { jumbo } from './jumbo'
 import { runway } from './launch'
 import { mag, orbit } from './orbit'
+import { plating } from './plating'
 import { rim } from './rim'
 import { sky } from './sky'
 import { suburb } from './suburb'
@@ -55,7 +57,18 @@ export const segundo: Theme = {
       : { tones: ['#ffc42e', '#262b34'], edge: '#e5382f', bare: true },
   block: () => true,
   plant() {},
-  build: [suburb, town, terminal, jumbo, runway, ...orbit, rim, beach],
+  build: [
+    suburb,
+    town,
+    terminal,
+    jumbo,
+    runway,
+    ...orbit,
+    rim,
+    plating,
+    beach,
+    bay,
+  ],
   festive,
   mag,
   toys: { debris },

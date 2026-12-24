@@ -39,18 +39,17 @@ const place = (): GpAtPose => ({
 })
 
 /**
- * Heaps of cloud below a flight and beside it, from one share of its way to
- * another. None hangs in the way: rockets and rings have to stay clear.
+ * Heaps of cloud on both sides of a flight, from one share of its way to
+ * another. None hangs in the way: rockets, rings and the lens stay clear.
  */
 function heaps(kit: FxKit, ride: GpCannon, u0: number, u1: number, n: number) {
   const p = place()
   return Array.from({ length: n }, (_, i) => {
     const u = u0 + (u1 - u0) * hash(i * 3.17)
-    const a = -Math.PI * (hash(i * 7.31) * 1.24 - 0.12)
-    const r = 24 + hash(i * 1.9) * 46
-    flightPlace(kit.track, ride, u, Math.cos(a) * r, p)
-    const size = 7 + hash(i * 5.3) * 13
-    return { x: p.x, y: p.y + Math.sin(a) * r * 0.62, z: p.z, size }
+    const size = 7 + hash(i * 5.3) * 12
+    const side = (i % 2 ? 1 : -1) * (18 + size * 1.5 + hash(i * 1.9) * 44)
+    flightPlace(kit.track, ride, u, side, p)
+    return { x: p.x, y: p.y + 4 - hash(i * 7.31) * 30, z: p.z, size }
   })
 }
 
@@ -97,9 +96,9 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
   const flights = rides.filter((r): r is GpCannon => r.kind === 'cannon')
   const [launch, landing] = flights.map((r) => rides.indexOf(r))
   const rich = caps.particles > 500 ? 1 : 0.4
-  const many = Math.round(110 * rich)
+  const many = Math.round(84 * rich)
   const banks = [
-    buildBank(heaps(kit, flights[0], 0.2, 0.42, many), '#ffffff', 0.92),
+    buildBank(heaps(kit, flights[0], 0.16, 0.36, many), '#ffffff', 0.92),
     buildBank(heaps(kit, flights[1], 0.34, 0.56, many), '#ffffff', 0.92),
   ]
   // Seen from above they lie in full sun, however dark the sky there is.

@@ -22,6 +22,7 @@ import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
 import { jojoLoaf, nap } from '../../jojo'
 import { between, C } from './draw'
+import { swimmers } from './bay'
 import { gear } from './gear'
 import { rocket } from './launch'
 import { FLEET, jet } from './planes'
@@ -587,7 +588,7 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     belt(stage, phone, 7.9, 4, '#ff7a2f'),
   ]
   shows.push(walkways(stage, phone))
-  shows.push(calls(stage, phone), finds(stage, phone))
+  shows.push(calls(stage, phone), finds(stage, phone), swimmers(stage, phone))
   yield 'belts'
   shows.push(yield* gil(stage, phone), rocket(stage, phone))
   yield 'rocket'
