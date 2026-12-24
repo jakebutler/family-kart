@@ -24,6 +24,7 @@ import {
   TOWER,
 } from './models'
 import { CREAM, GREEN, ORANGE, PEEL, PLAZA, RED, WHITE, YOLK } from './place'
+import { disc, paint } from './play'
 import { across, roadSite, sweep } from './sweep'
 import { advert, duck, mural } from './works'
 
@@ -180,6 +181,61 @@ function* shops(stage: Stage) {
   })
   yield 'east'
 }
+
+/** What the school painted on the road for the festival. */
+function chalk(stage: Stage) {
+  const { road } = KIND
+  disc(
+    stage,
+    70,
+    0,
+    [0.05, 0.9, 1.6, 3, 4.6, 6, 6.6, 7.4],
+    60,
+    (i, k) =>
+      i === 6
+        ? '#f58a24'
+        : i === 0 || i === 5 || k % 6 === 0
+          ? '#fff3d6'
+          : Math.floor(k / 6) % 2
+            ? '#ffb24a'
+            : '#ffc266',
+    road,
+  )
+  for (const [side, on, turn, c] of [
+    [2.4, 8.6, 0.5, '#7cc24a'],
+    [-1.6, 8.9, -0.6, '#5fae3e'],
+  ] as const) {
+    const leaf = Array.from({ length: 16 }, (_, i) => {
+      const a = (-i / 16) * Math.PI * 2
+      const [x, z] = [
+        Math.cos(a) * 2.4,
+        Math.sin(a) * 0.95 * Math.abs(Math.sin(a / 2 + 0.8)),
+      ]
+      return [
+        x * Math.cos(turn) - z * Math.sin(turn),
+        x * Math.sin(turn) + z * Math.cos(turn),
+      ] as const
+    })
+    paint(stage, 70 + on, side, leaf, c, 0.05, 0, road)
+  }
+  // Paw prints lead away from it: somebody walked through the wet paint.
+  for (let i = 0; i < 12; i++) {
+    const s = 79 + i * 1.5
+    const lat = -4 - i * 0.36 + (i % 2 ? 0.5 : -0.5)
+    paint(stage, s, lat, blot(0.3), '#ffb24a', 0.04, 0, road)
+    for (const [x, z] of [
+      [-0.34, 0.34],
+      [0, 0.5],
+      [0.34, 0.34],
+    ])
+      paint(stage, s + z, lat + x, blot(0.13), '#ffb24a', 0.04, 0, road)
+  }
+}
+const blot = (r: number) =>
+  Array.from({ length: 9 }, (_, i) => {
+    const a = (-i / 9) * Math.PI * 2
+    return [Math.cos(a) * r, Math.sin(a) * r] as const
+  })
 
 /** Bill and Carolyn's house, with the garden that everyone slows down for. */
 function house(stage: Stage) {
@@ -496,6 +552,8 @@ function people(stage: Stage) {
 
 export function* street(stage: Stage) {
   yield* shops(stage)
+  chalk(stage)
+  yield 'chalk'
   house(stage)
   yield 'house'
   plaza(stage)

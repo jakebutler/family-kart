@@ -84,7 +84,7 @@ function xylophone(stage: Stage) {
 }
 
 /** A flat shape on the floor of the flume, point by point. */
-function paint(
+export function paint(
   stage: Stage,
   s: number,
   lat: number,
@@ -92,6 +92,7 @@ function paint(
   color: string,
   up = 0.04,
   glow = 0,
+  kind: number = KIND.gloss,
 ) {
   const at = (b: Bag, side: number, on: number) => {
     const p = sampleAt(stage.track, s + on)
@@ -105,7 +106,7 @@ function paint(
   }
   const c = ink(color)
   for (const b of stage.plot.at(s)) {
-    b.kind = KIND.gloss
+    b.kind = kind
     b.glow = glow
     const mid = at(b, 0, 0)
     for (let i = 0; i < shape.length; i++) {
@@ -190,17 +191,18 @@ function table(stage: Stage) {
 }
 
 /** A round picture on the floor, drawn as rings of small tiles. */
-function disc(
+export function disc(
   stage: Stage,
   s: number,
   lat: number,
   rings: readonly number[],
   n: number,
   tone: (ring: number, k: number) => string,
+  kind: number = KIND.gloss,
 ) {
   const [near, away] = stage.plot.at(s)
   for (const b of [near, away]) {
-    b.kind = KIND.gloss
+    b.kind = kind
     const by = b === near ? 1 : 2
     for (let i = 0; i + 1 < rings.length; i++)
       for (let k = 0; k < n; k += by) {

@@ -59,34 +59,90 @@ export function pump(b: Bag, far: boolean) {
   )
 }
 
-/** A rubber duck, for scale. */
+/** A rubber duck, for scale. `cool` ones wear sunglasses. */
 export function duck(b: Bag, far: boolean, cool = false) {
-  const n = far ? 7 : 12
-  lathe(
-    b,
-    '#ffd23f',
-    0,
-    0,
-    0,
-    [
-      [0.7, -0.5],
-      [1.25, 0],
-      [1.3, 0.5],
-      [0.8, 1],
-      [0, 1.1],
-    ],
-    n,
-  )
-  b.cone('#ffd23f', 0, 0.7, -1.2, 0.5, 0.9, 5)
-  ball(b, '#ffd23f', 0, 1.7, 0.55, 0.78, undefined, n, far ? 4 : 7)
-  b.box('#ff8a1e', 0, 1.6, 1.4, 0.7, 0.2, 0.6)
+  const n = far ? 8 : 26
+  const yolk = '#ffd02e'
+  b.kind = KIND.gloss
+  // A boat of a body: flat below, and a tail that points up.
+  const rows = far ? 4 : 10
+  const grid = Array.from({ length: rows + 1 }, (_, j) => {
+    const v = j / rows
+    const low = Math.sin(v * Math.PI)
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const a = (i / n) * Math.PI * 2
+      const [x, z] = [Math.sin(a), Math.cos(a)]
+      const back = Math.max(0, -z)
+      const y = -0.5 + v * 1.5 + back ** 3 * v * 0.75
+      const w = Math.max(0.02, low ** 0.6) * (1 - v * 0.12)
+      return b.vert(
+        x * 1.22 * w,
+        y,
+        z * 1.42 * w - back ** 2 * v * 0.35,
+        ink(yolk),
+        0.86 + v * 0.18,
+      )
+    })
+  })
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < n; i++)
+      b.quad(grid[j][i], grid[j][i + 1], grid[j + 1][i], grid[j + 1][i + 1])
+  ball(b, yolk, 0, 1.72, 0.5, 0.84, 0.8, n, far ? 5 : 16)
+  // A beak that is always about to say something.
+  for (const [y, tall, c] of [
+    [1.62, 0.16, '#ff8a1e'],
+    [1.42, 0.1, '#e86f10'],
+  ] as const) {
+    const at = b.pos.length
+    ball(b, c, 0, 0, 0, 0.42, tall, far ? 6 : 16, far ? 3 : 6)
+    b.rework(at, (v) =>
+      v.set(v.x, y + v.y + v.z * (y > 1.5 ? 0.12 : -0.2), 1.32 + v.z * 1.2),
+    )
+  }
   if (far) return
   for (const s of [-1, 1]) {
-    if (cool) b.box(INK, s * 0.32, 1.95, 1.18, 0.52, 0.34, 0.16)
-    else ball(b, INK, s * 0.36, 1.95, 1.18, 0.13, undefined, 6, 4)
-    b.lump('#f5bd2a', s * 1.2, 0.5, -0.1, 0.24, 0.42, 0.7, s)
+    // Wings with three feathers each.
+    for (let i = 0; i < 3; i++)
+      b.tube(
+        i === 1 ? '#ffda55' : '#f7be22',
+        s * 1.06,
+        0.72 - i * 0.24,
+        0.5 - i * 0.1,
+        0.26 - i * 0.03,
+        s * (1.28 - i * 0.05),
+        0.86 - i * 0.26,
+        -0.75 + i * 0.16,
+        0.07,
+        10,
+      )
+    if (cool) {
+      b.box(INK, s * 0.36, 1.92, 1.2, 0.58, 0.38, 0.14, { y: s * 0.26 })
+      b.box('#5fd0e8', s * 0.3, 1.98, 1.29, 0.16, 0.1, 0.05, {
+        y: s * 0.26,
+        z: 0.5,
+      })
+      b.box(INK, s * 0.72, 1.98, 0.86, 0.07, 0.09, 0.8, { y: -s * 0.24 })
+    } else {
+      ball(b, WHITE, s * 0.36, 1.92, 1.14, 0.2, undefined, 12, 7)
+      ball(b, INK, s * 0.38, 1.93, 1.24, 0.13, undefined, 10, 6)
+      ball(b, WHITE, s * 0.4, 1.99, 1.35, 0.045, undefined, 6, 4)
+    }
   }
-  if (cool) b.box(INK, 0, 2.0, 1.2, 1, 0.09, 0.12)
+  if (cool) b.box(INK, 0, 1.99, 1.3, 0.3, 0.09, 0.1)
+  // One curl on top.
+  pipe(
+    b,
+    '#f7be22',
+    [
+      [0, 2.44, 0.42],
+      [0.02, 2.72, 0.34],
+      [0.1, 2.82, 0.16],
+      [0.18, 2.7, 0.1],
+    ],
+    0.07,
+    7,
+  )
+  b.kind = KIND.plain
 }
 
 export function shed(b: Bag, far: boolean, wall: string, roofTone: string) {

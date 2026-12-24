@@ -446,7 +446,7 @@ const HAZARDS: GpHazardPlan[] = [
     speed: 9,
     bounce: 0.6,
     weave: 1.4,
-    every: 15,
+    every: 17.5,
   },
   // The Orange Run: tyres and crates to bounce off, and other oranges.
   ...[
@@ -526,7 +526,7 @@ const HAZARDS: GpHazardPlan[] = [
     tall: 3,
     speed: 6.5,
     side: 0,
-    every: 13,
+    every: 17,
   },
   {
     kind: 'cross',
@@ -539,7 +539,7 @@ const HAZARDS: GpHazardPlan[] = [
     tall: 3,
     speed: 7.5,
     side: 0,
-    every: 12,
+    every: 15,
     delay: 5,
     lap0: 2,
   },
