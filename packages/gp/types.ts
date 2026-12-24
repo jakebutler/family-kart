@@ -919,6 +919,12 @@ export type GpViewKart = [
   item: number,
   coins: number,
   yawRate?: number,
+  // Only while it is on a ride.
+  ride?: number,
+  rideN?: number,
+  rideU?: number,
+  rideV?: number,
+  rideLat?: number,
 ]
 
 export type GpViewProj = [

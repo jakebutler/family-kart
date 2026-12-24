@@ -4,6 +4,7 @@ import { isTrough, riseOf } from '../../gp/rides/trough'
 import type { GpBlock, GpDeck, GpSample, GpTrack } from '../../gp/types'
 import { type Land, reach, rocky } from './land'
 import { lit } from './light'
+import { buildMags } from './mag'
 import { Bag, blendInk, ease, hash, hash2, ink, KIND } from './mesh'
 import type { Stage } from './stage'
 import { RoadSurface } from './surface'
@@ -215,7 +216,7 @@ function* road(
     if (i % 64 === 63) yield 'road'
     const a = track.samples[i]
     const b = track.samples[(i + 1) % n]
-    if (spanAt(theme, a.s)?.open) continue
+    if (a.mag || spanAt(theme, a.s)?.open) continue
     const [near, far] = plot.at(a.s)
     const l = looks[i]
     const wet = track.water.some((w) => a.s >= w.s0 - 2 && a.s < w.s1) ? 1 : 0
@@ -477,7 +478,7 @@ function* verges({ track, land, plot }: Stage, theme: Theme): Steps<void> {
       for (let i = 0; i < n; i += step) {
         const p = track.samples[i]
         rungs.push(
-          skip(p.s)
+          p.mag || skip(p.s)
             ? null
             : beside(p, side, land, theme, roomFor(track, i, side)),
         )
@@ -575,7 +576,7 @@ function rails({ track, plot, land }: Stage, theme: Theme) {
     const q = track.samples[(i + 2) % n]
     const [near, far] = plot.at(p.s)
     const span = spanAt(theme, p.s)
-    if (span?.open) continue
+    if (p.mag || span?.open) continue
     const bridge = !!span
     for (const side of [-1, 1]) {
       const foot = p.y - p.ny * side * reach(p, side)
@@ -1004,7 +1005,8 @@ function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
       const p = hit.p
       const y = land.height(x, z)
       const span = spanAt(theme, p.s)
-      const under = !!span
+      // A mag road shapes the ground below it as if it hung in the air.
+      const under = !!span || !!p.mag
       const foot = p.y - p.ny * hit.side * reach(p, hit.side)
       const step = Math.abs(land.bank(p, hit.side) - foot)
       const sink = under ? 0 : 2.4 * (1 - ease(1, 11, hit.d))
@@ -1015,7 +1017,7 @@ function* terrain({ land, plot }: Stage, theme: Theme): Steps<void> {
         y: Math.min(y - sink, lid),
         z,
         // Where there is no road, nothing hides the ground.
-        d: span?.open ? Math.max(0, hit.d) : hit.d,
+        d: span?.open || p.mag ? Math.max(0, hit.d) : hit.d,
         s: p.s,
         cut: !under && step > 1.4 && hit.d < 2.5,
         steep: 0,
@@ -1087,6 +1089,7 @@ export function* buildCourse(stage: Stage, theme: Theme): Steps<RoadSurface> {
   const surface = new RoadSurface()
   yield* terrain(stage, theme)
   yield* road(stage, theme, surface)
+  yield* buildMags(stage, theme)
   startLine(stage)
   yield 'road'
   yield* verges(stage, theme)

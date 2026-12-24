@@ -163,5 +163,5 @@ export {
 } from './rides/types'
 export { rideOf } from './rides'
 export { gravityAt } from './rides/gravity'
-export { chartsOf, magOf, place } from './rides/mag'
+export { chartsOf, magOf, paceOf, place } from './rides/mag'
 export { lineAt } from './rides/rail'

@@ -229,6 +229,12 @@ export function magOf(track: GpTrack, k: { flat?: GpFlat }) {
   return c ? (chartsOf(track)?.rides[c - 1] ?? null) : null
 }
 
+/** Metres a second along the road, whatever way that points. */
+export function paceOf(k: GpKart) {
+  const v = k.flat?.out ? k.flat : k
+  return Math.hypot(v.vx, v.vz)
+}
+
 type Body = GpKart | GpProjectile
 
 const blankSample = (): GpSample => ({
@@ -633,4 +639,92 @@ export function place(
   out.y = q.y + up
   out.z = q.z
   return out
+}
+
+export type MagSpot = {
+  s: number
+  lat: number
+  up: number
+  /** Turned from the way of the road, to the right, and nose up. */
+  turn: number
+  nose: number
+}
+
+const seek = blankFrame()
+const nose = blankFrame()
+
+/** Where on a mag road something in the world is. `s` is about where. */
+export function locate(
+  track: GpTrack,
+  o: { x: number; y: number; z: number; yaw?: number; pitch?: number },
+  s: number,
+  out: MagSpot = { s: 0, lat: 0, up: 0, turn: 0, nose: 0 },
+) {
+  const base = chartsOf(track)?.base ?? track
+  let at = s
+  for (let k = 0; k < 4; k++) {
+    const p = sampleAt(base, at, there)
+    const { pipe } = p
+    p.pipe = undefined
+    const f = frameOf(p, 0, 0, seek)
+    const x = o.x - f.x
+    const y = o.y - f.y
+    const z = o.z - f.z
+    const along = x * f.fx + y * f.fy + z * f.fz
+    const a = x * f.rx + y * f.ry + z * f.rz
+    const b = x * f.ux + y * f.uy + z * f.uz
+    out.s = at
+    out.lat = a
+    out.up = b
+    if (pipe) {
+      const r = Math.abs(pipe)
+      const down = pipe > 0 ? r - b : r + b
+      out.lat = r * Math.atan2(a, down)
+      out.up = pipe > 0 ? r - Math.hypot(a, down) : Math.hypot(a, down) - r
+    }
+    if (Math.abs(along) < 0.02) break
+    // Bends squeeze stations together on their inner side.
+    at += along * 0.8
+  }
+  if (o.yaw !== undefined) {
+    const f = place(track, out.s, out.lat, 0, nose)
+    const p = o.pitch ?? 0
+    const x = Math.sin(o.yaw) * Math.cos(p)
+    const y = Math.sin(p)
+    const z = -Math.cos(o.yaw) * Math.cos(p)
+    const a = x * f.fx + y * f.fy + z * f.fz
+    const b = x * f.rx + y * f.ry + z * f.rz
+    const c = x * f.ux + y * f.uy + z * f.uz
+    out.turn = Math.atan2(b, a)
+    out.nose = Math.asin(Math.max(-1, Math.min(1, c)))
+  }
+  return out
+}
+
+/** Moves a pose from a flat copy to its place in the world. For the views. */
+export function raisePose<
+  P extends { x: number; y: number; z: number; yaw: number; s: number },
+>(track: GpTrack, c: number, p: P): P & { pitch: number; roll: number } {
+  const charts = chartsOf(track)!
+  const i = Math.round((p.s / track.lapLength) * track.samples.length)
+  const hit = project(charts.list[c], p.x, p.y, p.z, i, 0, found)
+  const q = hit.sample
+  const high = p.y - (q.y - hit.lateral * q.ny)
+  const f = frameOf(
+    sampleAt(charts.base, hit.s, there),
+    hit.lateral,
+    high,
+    frame,
+  )
+  const o = tilt(f, p.yaw - q.yaw, 0, body)
+  const turn = eulerOf(o, { yaw: 0, pitch: 0, roll: 0 })
+  return {
+    ...p,
+    x: o.x,
+    y: o.y,
+    z: o.z,
+    yaw: turn.yaw,
+    pitch: turn.pitch,
+    roll: turn.roll!,
+  }
 }

@@ -1,5 +1,6 @@
 import { el, type Status } from '../../packages/contracts'
 import { courseReceiver } from '../../packages/contracts/course'
+import { mixTurn } from '../../packages/gp/rides/turn'
 import { createRace, setRoute, type Race } from '../../packages/sim'
 import { trialTrack } from '../../packages/sim/trial'
 import { raceHud, resetHud } from './hud'
@@ -92,6 +93,7 @@ function interpolate(samples: Snapshot[], now: number): Race {
           yaw: k.yaw + Math.atan2(Math.sin(yaw), Math.cos(yaw)) * mix,
           pitch: lerp(k.pitch, next.pitch),
           roll: lerp(k.roll, next.roll),
+          ...((k.flat || next.flat) && mixTurn(k, next, mix)),
         }
       }),
     }

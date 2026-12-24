@@ -1,5 +1,6 @@
 import type { Race } from '../sim'
 import { grantState } from '../sim/gifts'
+import { chartAt, chartsOf, paceOf } from './rides/mag'
 import { defaultTune } from './tune'
 import {
   GP_EVENT_KINDS,
@@ -181,7 +182,7 @@ function flowOf(i: number): GpFlow {
   return GP_FLOWS[i] ?? 'race'
 }
 
-function applyKart(dst: GpKart, row: GpViewKart) {
+function applyKart(dst: GpKart, row: GpViewKart, track: GpTrack | null) {
   const flags = row[10] | 0
   dst.x = row[0]
   dst.y = row[1]
@@ -211,6 +212,38 @@ function applyKart(dst: GpKart, row: GpViewKart) {
   if (flags & GP_FLAG.squash) dst.mode = 'squash'
   dst.item = itemOf(row[11] | 0)
   dst.coins = row[12] | 0
+  dst.ride = row[14]
+  dst.rideN = row[15]
+  dst.rideU = row[16]
+  dst.rideV = row[17]
+  dst.rideLat = row[18]
+  dst.flat = undefined
+  if (track?.rides) onMag(dst, v, track)
+}
+
+/** A kart on a mag road drives where it points, up and down as well. */
+function onMag(dst: GpKart, v: number, track: GpTrack) {
+  const charts = chartsOf(track)
+  const c = charts ? chartAt(charts, dst.wrapS) : 0
+  if (!c || dst.mode === 'rescue') return
+  const level = Math.cos(dst.pitch)
+  dst.vx = v * Math.sin(dst.yaw) * level
+  dst.vy = v * Math.sin(dst.pitch)
+  dst.vz = v * -Math.cos(dst.yaw) * level
+  // Only that it is there and how fast it goes is known of the flat copy.
+  dst.flat = {
+    c,
+    out: true,
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: v,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+  }
 }
 
 export function compactGpView(race: Race): GpView {
@@ -219,7 +252,7 @@ export function compactGpView(race: Race): GpView {
   const nK = Math.min(4, gp.karts.length)
   for (let i = 0; i < nK; i++) {
     const k = gp.karts[i]
-    karts.push([
+    const row: GpViewKart = [
       q2(k.x),
       q2(k.y),
       q2(k.z),
@@ -227,14 +260,23 @@ export function compactGpView(race: Race): GpView {
       q2(k.pitch),
       q2(k.roll),
       idx(GP_MODES, k.mode),
-      q2(Math.hypot(k.vx, k.vz)),
+      q2(paceOf(k)),
       k.lap | 0,
       q2(k.wrapS),
       flagsOf(k),
       idx(GP_ITEMS, k.item),
       k.coins | 0,
       q2(k.yawRate),
-    ])
+    ]
+    if (k.ride !== undefined)
+      row.push(
+        k.ride,
+        q2(k.rideN ?? 0),
+        q2(k.rideU ?? 0),
+        q2(k.rideV ?? 0),
+        q2(k.rideLat ?? 0),
+      )
+    karts.push(row)
   }
   const proj: GpViewProj[] = []
   for (let i = 0; i < gp.projectiles.length && proj.length < 40; i++) {
@@ -306,7 +348,7 @@ export function applyGpView(
     const prev = src?.karts[i]
     const seat = prev?.seat ?? base.karts[i]?.seat ?? i
     const k = prev ? { ...prev, stats: { ...prev.stats } } : emptyKart(seat)
-    applyKart(k, row)
+    applyKart(k, row, track)
     karts.push(k)
     const old = base.karts[i]
     const s = k.lap > 0 ? (k.lap - 1) * lapLength + k.wrapS : GRID_S
