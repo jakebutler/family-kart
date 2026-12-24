@@ -539,6 +539,16 @@ export class Track {
               : !r.views || r.views.includes(k.seat),
           )
   }
+  /** How fast time runs, for what flies and swings: 1, or less. */
+  tempo = 1
+  /** What the pane of somebody who is out shows, and how. */
+  watching(seat: number): string {
+    return this.gpWorld?.captions[seat] ?? ''
+  }
+  /** Somebody who is out wants to see another driver. */
+  another(seat: number) {
+    this.gpWorld?.another(seat)
+  }
   /** Says what the governor chose, for the test page. */
   get picture() {
     const { pace } = this
@@ -575,7 +585,7 @@ export class Track {
     const dt = this.lastDraw ? Math.min(50, now - this.lastDraw) : 16
     this.lastDraw = now
     const subjects = this.subjects(r, view)
-    world.update(r, dt, subjects.length)
+    world.update(r, dt * this.tempo, subjects.length)
     if (this.cold || grid) world.warm(this.renderer, this.cameras[0])
     this.cold = false
     const finish = view === 'finish'
@@ -587,6 +597,7 @@ export class Track {
     subjects.forEach((k, i) => {
       const cam = this.cameras[i]
       if (finish) world.finishCamera(cam, width / height, dt)
+      else if (view === 'director') world.direct(cam, width / height, dt)
       else world.camera(k.seat, cam, width / height, dt)
       cam.aspect = width / height
       cam.updateProjectionMatrix()

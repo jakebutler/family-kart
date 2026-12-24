@@ -434,50 +434,6 @@
   margin-left: auto;
   align-items: center;
 }
-.setup .balloon-guide {
-  position: relative;
-  display: grid;
-  background: #113367;
-  border-radius: var(--edge);
-  overflow: hidden;
-  isolation: isolate;
-  border: 2px solid #4d99df;
-}
-.setup .balloon-guide .postcard {
-  position: absolute;
-  width: 64%;
-  z-index: -2;
-}
-.setup .balloon-guide::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(100deg, transparent 30%, #113367 52%);
-}
-.setup .balloon-guide div {
-  margin-left: 51%;
-  padding: 1.6em 1.2em;
-}
-.setup .balloon-guide h3 {
-  font: 400 2em var(--font);
-  margin: 0;
-}
-.setup .balloon-guide p {
-  margin: 0.3em 0;
-  font-size: 1em;
-}
-.setup .balloon-guide ul {
-  list-style: none;
-  padding: 0;
-  margin: 0.7em 0 0;
-  line-height: 1.7;
-}
-.setup .balloon-guide b {
-  display: inline-block;
-  color: #ffe25e;
-  width: 4.3em;
-}
 #lobby .badge {
   padding: 0;
   display: block;
@@ -658,19 +614,6 @@
   .setup #apply {
     min-width: 6.5em;
   }
-  .setup .balloon-guide div {
-    margin-left: 36%;
-    padding: 1em;
-  }
-  .setup .balloon-guide::before {
-    background: linear-gradient(90deg, transparent 22%, #113367 40%);
-  }
-  .setup .balloon-guide ul {
-    line-height: 1.4;
-  }
-  .setup .balloon-guide li {
-    margin-bottom: 0.4em;
-  }
 }
 @media (max-width: 530px) {
   .setup .choice strong {
@@ -702,16 +645,6 @@
     padding-inline: 0.45em;
   }
   .setup #director svg {
-    display: none;
-  }
-  .setup .balloon-guide .postcard {
-    position: static;
-    width: 100%;
-  }
-  .setup .balloon-guide div {
-    margin-left: 0;
-  }
-  .setup .balloon-guide::before {
     display: none;
   }
 }

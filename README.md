@@ -25,46 +25,46 @@ Family tracks adapt [2025 US Census TIGER/Line](https://www2.census.gov/geo/tige
 
 ### Code
 
-| Path | Responsibility |
-|---|---|
-| apps/lan | HTTP allowlist, interface detection and Joinstick 0.2.0 |
-| apps/host | Lobby, identity, start barrier, simulation clock, metrics, TV overlay and audio |
-| apps/pad | Touch capture, reconnect, controls, optional interpolated camera |
-| apps/studio and packages/routes | Placement tools, smoothed road sampling, geometry validation, sanitized export |
-| packages/contracts | Wire message schemas, neutral input and bounded course transfers |
-| packages/sim | Movement, gate order, time limits, gifts, recovery and results |
-| packages/view | Original Three.js geometry, cameras and batched course scenery |
+| Path                            | Responsibility                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------- |
+| apps/lan                        | HTTP allowlist, interface detection and Joinstick 0.2.0                         |
+| apps/host                       | Lobby, identity, start barrier, simulation clock, metrics, TV overlay and audio |
+| apps/pad                        | Touch capture, reconnect, controls, optional interpolated camera                |
+| apps/studio and packages/routes | Placement tools, smoothed road sampling, geometry validation, sanitized export  |
+| packages/contracts              | Wire message schemas, neutral input and bounded course transfers                |
+| packages/sim                    | Movement, gate order, time limits, gifts, recovery and results                  |
+| packages/view                   | Original Three.js geometry, cameras and batched course scenery                  |
 
 ### Tests
 
 Run browser tests individually after a build. They start temporary local servers. Choose your Chrome executable with CHROMIUM_PATH if system Chrome is unavailable. Playwright can install local browsers with npx playwright install chromium webkit. On Linux they need the corresponding system libraries. Linux without a GPU uses software rendering. E2E_NATIVE=1 disables the custom software backend selection.
 
-| Command | Checks |
-|---|---|
-| npm run check | Formatting, strict TypeScript and Vitest |
-| npm run e2e | Four Chromium pads, a fifth attempt, lost input, same-seat recovery, half-lap separation, three races and log export |
-| npm run e2e:webkit | Four mobile WebKit contexts, simultaneous inputs, reloading while braking, one race |
-| npm run e2e:extras | Director and phone cameras, gift input, offline editor round trip and playable handoff |
-| node tests/recovery.mjs | Double disconnect, reversed rejoin order, retirement after 20 seconds, DNF |
-| node tests/four-views.mjs | Four live chase cameras plus a TV director through the finish. Set CAPTURE_PHONES=1 to save additional in-race screenshots at extra render cost. |
-| node tests/setup-live.mjs | Change courses, cameras and modes on a single pairing |
-| node tests/solo-live.mjs | Pair one phone, race three rivals and change difficulty |
-| FULL_TOUR=1 node tests/roadtrip-live.mjs | Two full keyboard races, stamps, PNG souvenirs and difficulty after reload |
-| node tests/pad-steering.mjs | Touch steering, brakes and hand preference |
-| node tests/trial-live.mjs | Solo ghost, replay and persistent best |
-| node tests/cup-live.mjs | Three heats, standings, export and host recovery |
-| node tests/battle-live.mjs | Arena, phone and TV with CPU opponents |
-| node tests/library.mjs | Preset editor, map search and export |
-| npm run e2e:remote -- --browser | Private invitations through a local TLS proxy and browser |
-| node tools/evidence.mjs | See [K05 verification](docs/EVIDENCE.md) for physical logs and video sample data |
+| Command                                  | Checks                                                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| npm run check                            | Formatting, strict TypeScript and Vitest                                                                                                         |
+| npm run e2e                              | Four Chromium pads, a fifth attempt, lost input, same-seat recovery, half-lap separation, three races and log export                             |
+| npm run e2e:webkit                       | Four mobile WebKit contexts, simultaneous inputs, reloading while braking, one race                                                              |
+| npm run e2e:extras                       | Director and phone cameras, gift input, offline editor round trip and playable handoff                                                           |
+| node tests/recovery.mjs                  | Double disconnect, reversed rejoin order, retirement after 20 seconds, DNF                                                                       |
+| node tests/four-views.mjs                | Four live chase cameras plus a TV director through the finish. Set CAPTURE_PHONES=1 to save additional in-race screenshots at extra render cost. |
+| node tests/setup-live.mjs                | Change courses, cameras and modes on a single pairing                                                                                            |
+| node tests/solo-live.mjs                 | Pair one phone, race three rivals and change difficulty                                                                                          |
+| FULL_TOUR=1 node tests/roadtrip-live.mjs | Two full keyboard races, stamps, PNG souvenirs and difficulty after reload                                                                       |
+| node tests/pad-steering.mjs              | Touch steering, brakes and hand preference                                                                                                       |
+| node tests/trial-live.mjs                | Solo ghost, replay and persistent best                                                                                                           |
+| node tests/cup-live.mjs                  | Three heats, standings, export and host recovery                                                                                                 |
+| node tests/battle-live.mjs               | Arena, phone and TV with CPU opponents                                                                                                           |
+| node tests/library.mjs                   | Preset editor, map search and export                                                                                                             |
+| npm run e2e:remote -- --browser          | Private invitations through a local TLS proxy and browser                                                                                        |
+| node tools/evidence.mjs                  | See [K05 verification](docs/EVIDENCE.md) for physical logs and video sample data                                                                 |
 
 The browser tests use loopback by default. E2E_LAN=1 requests the advertised network address in the main rehearsal. Test artifacts go to test-results/. Simulated sessions cannot establish K05. Record the actual devices, HDMI, Wi-Fi, camera and timing evidence using the blank sheets under tests/physical.
 
 ### Review collisions and race balance
 
-Run `node tools/impact-lab.mjs` to bundle Impact-Lab.html. Open it locally in Chrome. Eight staged plays run through the actual arena simulation. Pick **Impact** to jump to contact and step a tick at a time with **−1** and **+1**. Change the camera to see the other driver. Run `node tests/impact-lab.mjs` to exercise every play offline.
+Run `node tools/battle-shoot.mjs park|fort|mantel map play:4,9` for pictures of a balloon battle from above and as the drivers see it at those seconds.
 
-Run `./node_modules/.bin/esbuild tests/racecraft.ts --bundle --platform=node | node` to simulate 100 seeds per difficulty per track and arena. The reported overlap percentage measures close passes and includes legal contact. The focused tests in tests/projectiles.test.ts and tests/bumpers.test.ts check actual separation and hit logic.
+Run `./node_modules/.bin/esbuild tests/racecraft.ts --bundle --platform=node | node` to simulate 100 seeds per difficulty per track. The reported overlap percentage measures close passes and includes legal contact. The focused tests in tests/battle.test.ts and tests/bumpers.test.ts check separation and hits.
 
 ### Package the Mac build
 

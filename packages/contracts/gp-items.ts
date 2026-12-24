@@ -49,6 +49,17 @@ export const GP_ROULETTE: readonly GpItemId[] = [
   'salmon',
 ]
 
+/** What the boxes of a balloon battle hold. */
+export const BATTLE_ROULETTE: readonly GpItemId[] = [
+  'bouncer',
+  'peel',
+  'mushroom',
+  'seeker',
+  'bubble',
+  'horn',
+  'star',
+]
+
 function known(id: string | null | undefined): GpItemId | null {
   return id && id in USE ? (id as GpItemId) : null
 }
