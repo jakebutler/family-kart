@@ -1,6 +1,7 @@
 import type { Block, Room } from '../../../../battle'
 import { type Bag, hash, KIND } from '../../../gp/mesh'
 import { bushFor, PLANTS } from '../../../gp/foliage'
+import { person } from '../../../gp/people'
 import { ball, hang, lathe, pipe } from '../../../gp/shapes'
 import { groundAt } from '../../stock'
 import { card, type P2, rect, ring, upright, type V3 } from '../fort/card'
@@ -497,6 +498,14 @@ export function picnic(b: Bag, far: boolean, blk: Block) {
     slab('#8f6035', x, top * 0.5, 0, 0.12, 0.12, l * 0.95)
   }
   if (far) return
+  // Four friends, two on each bench, who look at each other.
+  for (const s of [-1, 1])
+    for (const k of [-1, 1]) {
+      const [x, z] = at(k * w * 0.24, s * l * 0.42)
+      const turn = long ? (s > 0 ? Math.PI : 0) : (-s * Math.PI) / 2
+      const y = top * 0.55 + 0.05
+      person(b, blk.x + s * 3 + k * 7, { x, y, z, turn, sits: true, size: 0.9 })
+    }
   // Checks, woven.
   b.kind = KIND.fabric
   const [n, m] = [Math.round(w / 0.28), Math.round(deep / 0.28)]
@@ -651,6 +660,13 @@ export function stall(
         0.055,
         far ? 5 : 10,
       )
+  if (!far)
+    person(b, seed * 17, {
+      z: -l * 0.24,
+      y: 0.34,
+      who: seed % 2 ? 'sunny' : 'lad',
+      size: 1,
+    })
   // Awning: stripes, and a hem of half moons.
   b.kind = KIND.fabric
   const n = far ? 6 : 12
