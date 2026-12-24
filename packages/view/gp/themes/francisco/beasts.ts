@@ -39,53 +39,217 @@ function face(
   }
 }
 
+/** A phoenix of beaten gold that has just landed on a knob at `y`. */
+function phoenix(b: Bag, far: boolean, y: number) {
+  const n = far ? 5 : 12
+  b.kind = KIND.gloss
+  b.glow = 0.16
+  ball(b, GOLD, 0, y + 0.42, 0.02, 0.23, 0.3, n + 4, n)
+  // Neck, head and a beak that looks where the shrine goes.
+  pipe(
+    b,
+    GOLD,
+    [
+      [0, y + 0.5, -0.08],
+      [0, y + 0.78, -0.26],
+      [0, y + 1.02, -0.2],
+      [0, y + 1.16, -0.3],
+    ],
+    (u) => 0.15 - u * 0.075,
+    n,
+  )
+  ball(b, GOLD, 0, y + 1.2, -0.32, 0.1, 0.1, n, n)
+  pipe(
+    b,
+    '#ff8a2e',
+    [
+      [0, y + 1.2, -0.38],
+      [0, y + 1.15, -0.55],
+    ],
+    (u) => 0.05 * (1 - u) + 0.004,
+    n,
+  )
+  for (let i = 0; i < 3; i++)
+    pipe(
+      b,
+      RED,
+      [
+        [0, y + 1.27, -0.3 + i * 0.05],
+        [0, y + 1.44 - i * 0.03, -0.24 + i * 0.13],
+      ],
+      (u) => 0.026 * (1 - u) + 0.008,
+      far ? 4 : 7,
+    )
+  // Wings: quills side by side, the longest on top.
+  const quills = far ? 4 : 8
+  for (const s of [-1, 1])
+    for (let i = 0; i < quills; i++) {
+      const u = i / (quills - 1)
+      const long = 1.35 - u * 0.62
+      const up = 1.15 - u * 1.05
+      pipe(
+        b,
+        i % 2 ? '#ffe08a' : GOLD,
+        [
+          [s * 0.14, y + 0.6 - u * 0.12, -0.05 + u * 0.12],
+          [s * long * 0.42, y + 0.6 + up * 0.62, 0.02 + u * 0.18],
+          [s * long * 0.86, y + 0.55 + up * 0.98, 0.12 + u * 0.3],
+        ],
+        (k) => 0.075 * Math.sin(Math.min(1, k * 1.15 + 0.18) * 2.7) + 0.012,
+        far ? 4 : 8,
+      )
+    }
+  // Tail plumes that curl, each with an eye of blue enamel.
+  for (let i = 0; i < 5; i++) {
+    const a = (i - 2) * 0.32
+    const end = [Math.sin(a) * 1.05, y + 1.5 - Math.abs(a) * 0.6, 0.86] as const
+    pipe(
+      b,
+      GOLD,
+      [
+        [Math.sin(a) * 0.1, y + 0.4, 0.16],
+        [Math.sin(a) * 0.45, y + 0.62, 0.62],
+        [Math.sin(a) * 0.8, y + 1.12, 0.98],
+        [...end],
+      ],
+      (u) => 0.05 + Math.sin(u * 3) * 0.03,
+      far ? 4 : 8,
+    )
+    if (!far) {
+      ball(b, GOLD, end[0], end[1], end[2], 0.13, 0.15, 12, 8)
+      ball(b, '#3fa9d8', end[0], end[1], end[2] + 0.07, 0.075, 0.09, 10, 7)
+    }
+  }
+  b.glow = 0
+  b.kind = KIND.plain
+}
+
 /** A golden shrine on the shoulders of eight friends. */
 export function shrine(far: boolean) {
   const root = joint(null, 0, 0, 0)
   joint(root, 0, 0, 0, (b) => {
+    b.kind = KIND.gloss
     for (const x of [-0.8, 0.8]) {
-      b.box('#5b3226', x, 1.62, 0, 0.24, 0.26, 5.4)
-      for (const z of [-2.7, 2.7]) b.box(GOLD, x, 1.62, z, 0.3, 0.32, 0.3)
+      b.tube('#5b3226', x, 1.62, -2.75, 0.13, x, 1.62, 2.75, 0.13, far ? 6 : 16)
+      for (const z of [-2.75, 2.75])
+        ball(b, GOLD, x, 1.62, z, 0.18, 0.18, far ? 6 : 16, far ? 4 : 10)
     }
-    b.box(BLACK, 0, 1.86, 0, 2, 0.26, 2)
-    b.box(GOLD, 0, 2.02, 0, 2.1, 0.08, 2.1)
-    for (const x of [-0.72, 0.72])
-      for (const z of [-0.72, 0.72]) {
-        b.box(RED, x, 2.6, z, 0.16, 1.1, 0.16)
-        if (!far) lantern(b, true, x * 1.8, 2.9, z * 1.8, 0.22)
+    // A floor in three steps, with a fence of gold round it.
+    b.box(BLACK, 0, 1.8, 0, 1.9, 0.14, 1.9)
+    b.box(RED, 0, 1.92, 0, 2.04, 0.1, 2.04)
+    b.box(GOLD, 0, 2.01, 0, 2.16, 0.08, 2.16)
+    if (!far)
+      for (const s of [-1, 1])
+        for (let i = 0; i < 7; i++) {
+          const q = (i - 3) * 0.33
+          for (const [x, z] of [
+            [q, s * 1],
+            [s * 1, q],
+          ]) {
+            b.tube(RED, x, 2.05, z, 0.028, x, 2.3, z, 0.028, 6)
+            ball(b, GOLD, x, 2.33, z, 0.045, 0.045, 8, 5)
+          }
+        }
+    for (const x of [-0.7, 0.7])
+      for (const z of [-0.7, 0.7]) {
+        b.tube(RED, x, 2.05, z, 0.085, x, 3.15, z, 0.085, far ? 5 : 14)
+        b.box(GOLD, x, 2.12, z, 0.24, 0.12, 0.24)
+        b.box(GOLD, x, 3.02, z, 0.24, 0.1, 0.24)
       }
-    b.glow = 0.7
-    b.box('#ffd56a', 0, 2.58, 0, 1.1, 0.96, 1.1)
+    // Paper doors with a light behind them, and gilded frames.
+    b.kind = KIND.plain
+    b.glow = 0.4
+    b.box('#ffd98a', 0, 2.58, 0, 1.06, 0.96, 1.06)
     b.glow = 0
-    // The roof curls up at its corners.
-    lathe(
-      b,
-      (j) => (j === 0 ? GOLD : BLACK),
-      0,
-      3.1,
-      0,
-      [
-        [1.9, 0.14],
-        [1.86, 0.3],
-        [1.1, 0.5],
-        [0.5, 0.95],
-        [0.24, 1.3],
-      ],
-      4,
-      Math.PI / 4,
-    )
-    ball(b, GOLD, 0, 4.5, 0, 0.26, 0.26, 7, 5)
-    // The phoenix on top.
-    b.box(GOLD, 0, 4.98, 0, 0.26, 0.4, 0.6)
-    b.box(GOLD, 0, 5.3, -0.34, 0.16, 0.36, 0.16)
-    for (const s of [-1, 1])
-      b.box(GOLD, s * 0.5, 5.2, 0.05, 0.9, 0.08, 0.5, { z: s * 0.6 })
-    b.box(GOLD, 0, 5.3, 0.5, 0.36, 0.08, 0.9, { x: 0.8 })
+    b.kind = KIND.gloss
+    if (!far)
+      for (const s of [-1, 1])
+        for (const k of [-0.36, 0, 0.36]) {
+          b.box(GOLD, k, 2.58, s * 0.54, 0.05, 0.98, 0.03)
+          b.box(GOLD, s * 0.54, 2.58, k, 0.03, 0.98, 0.05)
+          b.box(GOLD, 0, 2.58 + k, s * 0.54, 1.06, 0.04, 0.03)
+          b.box(GOLD, s * 0.54, 2.58 + k, 0, 0.03, 0.04, 1.06)
+        }
+    // The roof: a bell curve of black lacquer whose corners turn up.
+    const line: [number, number][] = [
+      [1.86, 0.1],
+      [1.88, 0.2],
+      [1.42, 0.32],
+      [1.02, 0.5],
+      [0.7, 0.76],
+      [0.46, 1.06],
+      [0.3, 1.36],
+    ]
+    lathe(b, (j) => (j === 0 ? GOLD : BLACK), 0, 3.1, 0, line, 4, Math.PI / 4)
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2
+      const [cx, cz] = [Math.cos(a), Math.sin(a)]
+      pipe(
+        b,
+        GOLD,
+        [
+          [cx * 0.3, 4.5, cz * 0.3],
+          [cx * 0.72, 3.92, cz * 0.72],
+          [cx * 1.42, 3.47, cz * 1.42],
+          [cx * 1.95, 3.42, cz * 1.95],
+          [cx * 2.2, 3.62, cz * 2.2],
+          [cx * 2.14, 3.86, cz * 2.14],
+        ],
+        (u) => 0.075 - u * 0.04,
+        far ? 4 : 9,
+      )
+      // A bell and a purple tassel at each corner.
+      ball(b, GOLD, cx * 1.86, 3.04, cz * 1.86, 0.11, 0.13, far ? 5 : 12, 7)
+      if (far) continue
+      b.kind = KIND.fabric
+      b.tube(
+        '#7b3fa0',
+        cx * 1.86,
+        2.92,
+        cz * 1.86,
+        0.05,
+        cx * 1.86,
+        2.55,
+        cz * 1.86,
+        0.1,
+        10,
+      )
+      // A rope as thick as an arm, from the knob to the poles.
+      pipe(
+        b,
+        '#c93f2c',
+        [
+          [cx * 0.3, 4.42, cz * 0.3],
+          [cx * 1.5, 3.62, cz * 1.5],
+          [cx * 1.72, 2.9, cz * 1.72],
+          [cx * 1.12, 1.72, cz * 1.12],
+        ],
+        0.055,
+        8,
+      )
+      b.kind = KIND.gloss
+      // The crest of the family on every side of the roof.
+      const q = (i * Math.PI) / 2
+      const [ux, uz] = [Math.cos(q), Math.sin(q)]
+      ball(b, GOLD, ux * 0.66, 3.74, uz * 0.66, 0.2, 0.2, 14, 9)
+    }
+    ball(b, GOLD, 0, 4.56, 0, 0.32, 0.2, far ? 7 : 18, far ? 5 : 10)
+    b.kind = KIND.plain
+    phoenix(b, far, 4.62)
   }).name = 'house'
   for (const s of [-1, 1])
     joint(root, s * 1.15, 0, 0, (b) => {
       for (const z of far ? [-1.9, 1.9] : [-2.2, -1.1, 1.1, 2.2])
-        person(b, 0, 0, z, z + s * 3, z > 0 ? RED : INK, s * z > 0 ? 1 : 0)
+        person(
+          b,
+          0,
+          0,
+          z,
+          z + s * 3,
+          z > 0 ? RED : INK,
+          s * z > 0 ? 1 : 0,
+          Math.PI,
+        )
     }).name = s < 0 ? 'left' : 'right'
   return root
 }

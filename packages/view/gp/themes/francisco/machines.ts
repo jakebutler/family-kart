@@ -14,51 +14,196 @@ const BLACK = '#2a2030'
 
 /** A delivery robot: a warm box on six wheels, with a flag and a screen face. */
 export function robot(far: boolean) {
-  const n = far ? 8 : 18
+  const n = far ? 8 : 26
   const root = joint(null, 0, 0, 0)
   joint(root, 0, 0, 0, (b) => {
+    // Chassis: rocker arms on both sides, as on something sent to Mars.
+    b.kind = KIND.steel
+    b.box('#5b6270', 0, 0.42, 0, 1.36, 0.2, 1.5)
+    for (const s of [-1, 1]) {
+      pipe(
+        b,
+        '#7a8494',
+        [
+          [s * 0.8, 0.32, -0.66],
+          [s * 0.82, 0.56, -0.34],
+          [s * 0.82, 0.34, 0],
+          [s * 0.82, 0.56, 0.34],
+          [s * 0.8, 0.32, 0.66],
+        ],
+        0.055,
+        far ? 4 : 10,
+      )
+    }
+    // The body: a loaf of lacquered plastic, longer than it is wide.
     b.kind = KIND.gloss
+    const from = b.pos.length
     lathe(
       b,
-      (j) => (j < 2 ? '#e8ebf2' : '#ffffff'),
+      (j) => (j < 1 ? '#5b6270' : j < 3 ? '#e2e6ee' : '#ffffff'),
       0,
-      0.42,
+      0.5,
       0,
       [
-        [0.86, 0],
-        [0.98, 0.14],
-        [0.98, 0.72],
-        [0.9, 0.86],
-        [0, 0.92],
+        [0.7, 0],
+        [0.92, 0.1],
+        [1, 0.26],
+        [1, 0.56],
+        [0.95, 0.68],
+        [0.95, 0.71],
+        [0.99, 0.72],
+        [0.94, 0.86],
+        [0.74, 0.96],
+        [0, 1],
       ],
       n,
     )
-    // The lid, and what it promises.
-    b.box(RED, 0, 1.2, 0, 1.96, 0.12, 0.06)
-    b.box('#ff8a2e', 0, 1.36, 0.2, 0.9, 0.05, 0.9)
-    b.kind = KIND.glass
-    b.box('#10162e', 0, 0.86, -0.86, 1.1, 0.46, 0.3)
+    // Round corners in place of a circle.
+    b.rework(from, (v) => {
+      const r = Math.hypot(v.x, v.z)
+      if (r < 1e-4) return
+      const c = Math.max(Math.abs(v.x), Math.abs(v.z)) / r
+      const k = 1 + (1 / c - 1) * 0.55
+      v.x *= k * 0.86
+      v.z *= k * 1.02
+    })
+    // A stripe in the colours of the shop.
+    for (const s of [-1, 1]) {
+      b.box('#ff8a2e', s * 0.87, 0.86, 0.1, 0.03, 0.16, 1.1)
+      b.box(RED, s * 0.87, 0.98, 0.1, 0.03, 0.05, 1.1)
+    }
+    // Lid with a hinge, a handle and a rack of steaming buns.
+    b.box('#ff8a2e', 0, 1.5, 0.16, 0.92, 0.05, 0.86)
+    b.kind = KIND.steel
+    b.tube(
+      '#c9d0d8',
+      -0.42,
+      1.5,
+      0.62,
+      0.045,
+      0.42,
+      1.5,
+      0.62,
+      0.045,
+      far ? 5 : 12,
+    )
+    pipe(
+      b,
+      '#c9d0d8',
+      [
+        [-0.22, 1.5, -0.2],
+        [-0.2, 1.6, -0.24],
+        [0.2, 1.6, -0.24],
+        [0.22, 1.5, -0.2],
+      ],
+      0.025,
+      far ? 4 : 8,
+    )
+    // Bumper, whiskers of rubber and two headlamps.
+    b.kind = KIND.rubber
+    pipe(
+      b,
+      BLACK,
+      [
+        [-0.8, 0.56, -0.66],
+        [-0.62, 0.56, -1],
+        [0, 0.56, -1.12],
+        [0.62, 0.56, -1],
+        [0.8, 0.56, -0.66],
+      ],
+      0.075,
+      far ? 5 : 12,
+    )
+    b.kind = KIND.gloss
+    for (const s of [-1, 1]) {
+      b.glow = 0.9
+      ball(b, '#fff6d8', s * 0.66, 0.78, -0.86, 0.1, 0.1, far ? 5 : 14, 8)
+      ball(b, '#ff3a2a', s * 0.6, 0.86, 0.96, 0.08, 0.08, far ? 5 : 12, 7)
+      b.glow = 0
+    }
+    // Its face is a screen under one pane of glass.
+    b.box('#10162e', 0, 1.02, -0.92, 1.08, 0.44, 0.2)
+    b.kind = KIND.steel
+    b.tube(
+      '#3a3d4a',
+      0.62,
+      1.4,
+      0.62,
+      0.035,
+      0.74,
+      2.6,
+      0.66,
+      0.016,
+      far ? 4 : 8,
+    )
     b.kind = KIND.plain
-    b.tube(BLACK, 0.7, 1.2, 0.6, 0.03, 0.8, 2.5, 0.66, 0.02, 5)
   }).name = 'body'
-  joint(root, 0, 0.88, -1.03, (b) => {
+  joint(root, 0, 1.04, -1.03, (b) => {
     b.glow = 1
     for (const s of [-1, 1])
-      ball(b, '#7ff0ff', s * 0.26, 0.04, 0, 0.1, 0.13, 10, 6)
-    b.box('#7ff0ff', 0, -0.11, 0, 0.2, 0.05, 0.05)
+      ball(b, '#7ff0ff', s * 0.26, 0.04, 0, 0.1, 0.13, far ? 6 : 16, 9)
+    if (far) b.box('#7ff0ff', 0, -0.11, 0, 0.2, 0.05, 0.05)
+    else
+      pipe(
+        b,
+        '#7ff0ff',
+        [
+          [-0.13, -0.08, 0],
+          [0, -0.13, 0],
+          [0.13, -0.08, 0],
+        ],
+        0.022,
+        8,
+      )
     b.glow = 0
   }).name = 'eyes'
-  joint(root, 0.8, 2.5, 0.66, (b) => {
+  joint(root, 0.74, 2.6, 0.66, (b) => {
     b.kind = KIND.fabric
-    b.box('#ff7a2e', 0.34, -0.18, 0, 0.66, 0.4, 0.03)
-    b.box(PAPER, 0.34, -0.18, 0, 0.3, 0.2, 0.05)
+    b.box('#ff7a2e', 0.34, -0.2, 0, 0.66, 0.4, 0.03)
+    b.box(PAPER, 0.34, -0.2, 0, 0.3, 0.2, 0.05)
     b.kind = KIND.plain
   }).name = 'flag'
-  for (const [i, z] of [-0.62, 0, 0.62].entries())
+  for (const [i, z] of [-0.66, 0, 0.66].entries())
     for (const s of [-1, 1])
-      joint(root, s * 0.94, 0.3, z, (b) => {
+      joint(root, s * 0.92, 0.3, z, (b) => {
         b.kind = KIND.rubber
-        hoop(b, BLACK, 0, 0, 0, 0.3, 0.16, 0.2, far ? 8 : 16)
+        hoop(b, BLACK, 0, 0, 0, 0.3, 0.13, 0.22, far ? 8 : 24)
+        if (!far)
+          for (let k = 0; k < 14; k++) {
+            const a = (k / 14) * Math.PI * 2
+            b.box(
+              BLACK,
+              0,
+              Math.sin(a) * 0.3,
+              Math.cos(a) * 0.3,
+              0.2,
+              0.05,
+              0.05,
+              {
+                x: -a,
+              },
+            )
+          }
+        b.kind = KIND.steel
+        b.tube('#d9dde3', -0.09, 0, 0, 0.17, 0.09, 0, 0, 0.17, far ? 5 : 18)
+        b.kind = KIND.gloss
+        b.tube('#ff8a2e', -0.115, 0, 0, 0.07, 0.115, 0, 0, 0.07, far ? 4 : 12)
+        if (!far)
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * Math.PI * 2
+            b.tube(
+              '#5b6270',
+              s * 0.085,
+              Math.sin(a) * 0.12,
+              Math.cos(a) * 0.12,
+              0.018,
+              s * 0.105,
+              Math.sin(a) * 0.12,
+              Math.cos(a) * 0.12,
+              0.018,
+              6,
+            )
+          }
         b.kind = KIND.plain
       }).name = `wheel${i}${s < 0 ? 'l' : 'r'}`
   return root
