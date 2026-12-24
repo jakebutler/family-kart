@@ -78,15 +78,20 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
   const rich = caps.particles > 500 ? 1 : 0.4
   const many = Math.round(110 * rich)
   const banks = [
-    buildBank(heaps(kit, flights[0], 0.34, 0.56, many), '#ffffff', 0.92),
-    buildBank(heaps(kit, flights[1], 0.42, 0.64, many), '#ffe9dc', 0.92),
+    buildBank(heaps(kit, flights[0], 0.2, 0.42, many), '#ffffff', 0.92),
+    buildBank(heaps(kit, flights[1], 0.34, 0.56, many), '#ffffff', 0.92),
   ]
   // Whoever is in orbit sees the clouds that the sky paints on the globe.
   for (const b of banks)
     b.onBeforeRender = (_gl, _scene, cam) =>
       b.geometry.setDrawRange(0, cam.position.y < CLEAR ? Infinity : 0)
   let hung = false
-  /** Air shimmers over fire. Up there is none. */
+  /** Air shimmers over fire, but never so much that a face melts. */
+  const warm: FxKit = {
+    ...kit,
+    heat: (x, y, z, r, power) => kit.heat(x, y, z, r * 0.8, power * 0.22),
+  }
+  /** Up there is none. */
   const airless: FxKit = { ...kit, heat() {} }
   const vents = [-1, 1].flatMap((side) =>
     [0, 1, 2].map((i) => {
@@ -119,18 +124,18 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
 
   /** The way up: two boosters each, and wet air in the clouds. */
   const rise = (k: GpKart, u: number, dt: number) => {
-    const vacuum = u > 0.52
+    const vacuum = u > 0.36
     for (const side of [-0.62, 0.62]) {
       const v = tail(k, 1.3, side)
       const size = vacuum ? 0.8 : 0.95
-      plume(vacuum ? airless : kit, at, way, u > 0.9 ? 0.4 : 1, dt, {
+      plume(vacuum ? airless : warm, at, way, u > 0.9 ? 0.4 : 1, dt, {
         size,
         vacuum,
         v,
       })
     }
     kit.flare(at.x, at.y, at.z, vacuum ? '#8ab4ff' : '#ff9a3a', 13, 0.8)
-    if (u < 0.33 || u > 0.58) return
+    if (u < 0.2 || u > 0.44) return
     for (let i = times(50 * rich, dt); i > 0; i--)
       motes.add(
         HAZE,
@@ -149,7 +154,7 @@ export const fx: NonNullable<Theme['fx']> = (kit) => {
     const hot = ease(0.04, 0.16, u) * (1 - ease(0.62, 0.76, u))
     if (hot <= 0) return
     const v = tail(k, -1.5, 0, 0.7)
-    plasma(kit, at, way, hot, dt, { v, size: 1.1 })
+    plasma(warm, at, way, hot, dt, { v, size: 1.1 })
     kit.flare(at.x, at.y, at.z, '#ff7a4a', 16, hot)
   }
 

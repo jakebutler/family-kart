@@ -2,7 +2,7 @@ import { SKIES } from '../../skies'
 import type { LapSky } from '../../sky'
 import type { Theme } from '../../theme'
 import { SEGUNDO as S } from '../../../../gp/courses/segundo'
-import { clamp } from '../../mesh'
+import { clamp, ease } from '../../mesh'
 
 /** Marine haze that burns off, a long gold evening, then a night flight. */
 const laps: LapSky[] = [
@@ -72,7 +72,7 @@ const space = (lap: number): Partial<LapSky> => ({
   ...[
     {
       sun: '#fff2da',
-      sunPower: 2.35,
+      sunPower: 2.05,
       hemiSky: '#4f64a4',
       hemiGround: '#6fa2e6',
       hemiPower: 0.85,
@@ -100,13 +100,19 @@ const space = (lap: number): Partial<LapSky> => ({
   ][clamp(lap, 1, 3) - 1],
 })
 
-/** Heights between which the blue turns to black. */
-const LOW = 150
-const HIGH = 235
+/** Heights between which the blue turns to black. In the middle all is white. */
+const LOW = 160
+const HIGH = 230
+export const DECK = (LOW + HIGH) / 2
 /** How much of orbit a lens at this height sees. */
-export const aloft = (y: number) => {
-  const u = clamp((y - LOW) / (HIGH - LOW), 0, 1)
-  return u * u * (3 - 2 * u)
+export const aloft = (y: number) => ease(LOW, HIGH, y)
+/** How deep in cloud it is. There one world is taken away for the other. */
+const thick = (y: number) => 1 - ease(16, 34, Math.abs(y - DECK))
+
+/** Inside a cloud: nothing but light. */
+const white = (lap: number): Partial<LapSky> => {
+  const hue = ['#eaf2f8', '#ffd9ba', '#5d6ea8'][clamp(lap, 1, 3) - 1]
+  return { near: 1, far: 38, fog: hue, zenith: hue, horizon: hue, cloud: hue }
 }
 
 const places: NonNullable<Theme['sky']['places']> = [
@@ -120,10 +126,14 @@ const places: NonNullable<Theme['sky']['places']> = [
       hemiPower: 0.34,
       hemiSky: '#6f8fd0',
       hemiGround: '#28355c',
-      night: 1,
+      // Hardly any of the hall's lamps shine in here.
+      night: 0.2,
+      lamps: 0.12,
       bloom: 1.2,
       dust: 0,
       fog: '#0a1430',
+      saturation: 1.3,
+      gain: '#c8dcff',
     },
   },
   // Lamps and tinted windows.
@@ -150,12 +160,25 @@ const places: NonNullable<Theme['sky']['places']> = [
       lamps: 1,
     },
   },
+  // The higher one flies, the farther one sees.
+  {
+    s0: S.launch[0],
+    s1: S.fall[1],
+    air: { near: 170, far: 900 },
+    share: (_s: number, y: number) => ease(26, 110, y),
+  },
   {
     s0: S.launch[0],
     s1: S.fall[1],
     air: space,
     share: (_s: number, y: number) => aloft(y),
     apart: 'orbit',
+  },
+  {
+    s0: S.launch[0],
+    s1: S.fall[1],
+    air: white,
+    share: (_s: number, y: number) => thick(y),
   },
 ]
 
@@ -266,7 +289,7 @@ const orbit = `
       float isle = 0.0;
       isle = max(isle, 1.0 - length((p - vec2(-0.045, 0.045)) * vec2(1.0, 2.4)) * 95.0 + fine * 2.0);
       isle = max(isle, 1.0 - length((p - vec2(-0.075, 0.012)) * vec2(1.0, 2.0)) * 120.0 + fine * 2.0);
-      float land_ = max(smoothstep(-0.0015, 0.0015, shore), smoothstep(0.0, 0.2, isle));
+      float land_ = max(smoothstep(-0.0015, 0.0015, shore), smoothstep(0.0, 0.9, isle + finer * 1.6));
       float high_ = smoothstep(0.02, 0.09, shore) * (0.5 + 1.4 * max(0.0, w.y + fine * 0.7 + 0.2));
       vec3 sea = mix(vec3(0.012, 0.07, 0.19), vec3(0.03, 0.2, 0.34), smoothstep(-0.03, 0.0, shore));
       vec3 soil = mix(vec3(0.2, 0.24, 0.12), vec3(0.42, 0.31, 0.19), smoothstep(0.1, 0.6, high_));
@@ -277,22 +300,25 @@ const orbit = `
       vec3 h = normalize(sunAt - d);
       globe += uSun * pow(max(0.0, dot(n, h)), 180.0) * (1.0 - land_) * 1.6 * day;
 #ifdef FINE
-      // Weather in three sizes: fronts, heaps and curls.
+      // Weather in three sizes: fronts, heaps and shreds.
       vec2 wind = vec2(uTime * 0.00012, 0.0);
-      float fronts = texture2D(uNoise, p * 1.7 + 0.3).r - 0.5;
-      vec2 swirl = p + vec2(w.y, -w.x) * 0.05;
-      float heap = texture(uSkin, vec3(swirl * 2.6 + wind, CLOUD)).r - 0.5
-        + 0.6 * (texture(uSkin, vec3(swirl * 8.0 + wind, CLOUD)).g - 0.45)
-        + 0.24 * (texture(uSkin, vec3(swirl * 26.0, CLOUD)).b - 0.5);
-      float cloud = smoothstep(-0.02, 0.42, fronts * 0.9 + heap * 1.1);
-      float heap2 = texture(uSkin, vec3(swirl * 2.6 + wind - 0.006, CLOUD)).r - 0.5
-        + 0.6 * (texture(uSkin, vec3(swirl * 8.0 + wind - 0.018, CLOUD)).g - 0.45);
-      float shadow = smoothstep(-0.02, 0.42, fronts * 0.9 + heap2 * 1.1);
+      float fronts = texture2D(uNoise, p * vec2(1.1, 1.9) + 0.3).r - 0.5
+        + 0.5 * (texture2D(uNoise, p * vec2(3.1, 4.6) + 0.7).g - 0.5);
+      vec2 up_ = low.xz * 0.004;
+      float heap = texture(uSkin, vec3(p * 5.0 + wind, CLOUD)).r - 0.5
+        + 0.5 * (texture(uSkin, vec3(p * 17.0 + wind, CLOUD)).r - 0.5)
+        + 0.22 * (texture(uSkin, vec3(p * 53.0, CLOUD)).g - 0.45);
+      float cloud = smoothstep(0.1, 0.5, fronts * 1.25 + heap);
+      float heap2 = texture(uSkin, vec3((p + up_) * 5.0 + wind, CLOUD)).r - 0.5
+        + 0.5 * (texture(uSkin, vec3((p + up_) * 17.0 + wind, CLOUD)).r - 0.5);
+      float shadow = smoothstep(0.1, 0.5, fronts * 1.25 + heap2);
 #else
       float cloud = smoothstep(0.02, 0.3, texture2D(uNoise, p * 2.6 + 0.3 + uTime * 0.0002).r - 0.5 + 0.5 * (texture2D(uNoise, p * 11.0).g - 0.5));
       float shadow = smoothstep(0.02, 0.3, texture2D(uNoise, p * 2.6 + 0.296 + uTime * 0.0002).r - 0.5 + 0.5 * (texture2D(uNoise, p * 11.0 - 0.01).g - 0.5));
 #endif
-      globe = mix(globe * (1.0 - 0.45 * shadow), vec3(0.86, 0.9, 0.97), cloud * 0.92);
+      // Lit on the side of the sun, grey on the other.
+      vec3 fluff = vec3(0.86, 0.9, 0.97) * (0.82 + 0.5 * clamp(cloud - shadow, -0.4, 0.4));
+      globe = mix(globe * (1.0 - 0.45 * shadow), fluff, cloud * 0.94);
       // Dusk creeps over it, away from the sun.
       float lit_ = smoothstep(-0.16, 0.2, dot(n.xz, low.xz) + 0.06) * day;
       vec3 dusk = mix(vec3(1.0, 0.52, 0.28), vec3(1.0), smoothstep(0.1, 0.75, lit_));
@@ -337,7 +363,10 @@ const orbit = `
     }
     // Glare over the rim.
     sky += uSun * (pow(near_, 900.0) * 1.5 + pow(near_, 90.0) * 0.32 + pow(near_, 10.0) * 0.05) * (0.35 + 0.65 * day);
-    col = mix(col, sky, smoothstep(0.25, 0.85, uPlace));
+    col = mix(col, sky, smoothstep(0.35, 0.65, uPlace));
+    // White out, on the way from one to the other.
+    float inside = smoothstep(0.0, 0.22, uPlace) * smoothstep(1.0, 0.78, uPlace);
+    col = mix(col, uFog, inside);
   }
 `
 

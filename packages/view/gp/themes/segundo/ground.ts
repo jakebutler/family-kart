@@ -114,6 +114,15 @@ const RIGHT: Keys = [
 export const land: Theme['land'] = { left: LEFT, right: RIGHT, hills }
 
 export const ground: NonNullable<Theme['ground']> = (x, z, near) => {
+  const own = soil(x, z, near)
+  // What lies far below the station belongs to the town.
+  return near.s > CLOUDS.up && near.s < CLOUDS.down
+    ? { ...own, s: near.s < S.lab ? S.runway - 20 : S.down + 20 }
+    : own
+}
+
+type Near = Parameters<NonNullable<Theme['ground']>>[2]
+const soil = (x: number, z: number, near: Near) => {
   const { seed, y } = near
   const l = inland(x, z)
   if (y < -0.4) return { color: pick(BED, seed), kind: KIND.sand }
@@ -123,7 +132,7 @@ export const ground: NonNullable<Theme['ground']> = (x, z, near) => {
     if (x > -106 && z > -190)
       return { color: pick(SLAB, seed), kind: KIND.concrete }
     if (near.steep) return { color: pick(BLUFF, seed), kind: KIND.rock }
-    return { color: pick(DRY, seed), kind: KIND.lawn }
+    if (l > 40) return { color: pick(DRY, seed), kind: KIND.lawn }
   }
   if (near.steep) return { color: pick(BLUFF, seed), kind: KIND.rock }
   if (x > -96 && l > 44) return { color: pick(LAWN, seed), kind: KIND.lawn }
@@ -463,12 +472,12 @@ const PLANTERS = [
 const HANDRAIL: Rail = {
   kind: KIND.gloss,
   beams: [
-    { y0: 0, y1: 0.34, thick: 0.34, color: '#eef1f5' },
+    { y0: 0, y1: 0.34, thick: 0.34, color: '#c3ccd9' },
     { y0: 0.86, y1: 0.98, thick: 0.12, color: C.yellow },
   ],
   post: { color: '#aab4c1', wide: 0.12, high: 0.9, y: 0.5 },
   far: [
-    { y0: 0, y1: 0.34, thick: 0.34, color: '#eef1f5' },
+    { y0: 0, y1: 0.34, thick: 0.34, color: '#c3ccd9' },
     { y0: 0.84, y1: 1, thick: 0.14, color: C.yellow },
   ],
 }
@@ -505,10 +514,10 @@ export const spans: Theme['spans'] = [
   { s0: S.fall[0] + 2, s1: S.fall[1] - 8, open: true, ...none },
 ]
 
-/** Stations between which one is in the clouds, on the way up and down. */
+/** Stations at which one is deepest in the clouds, on the way up and down. */
 export const CLOUDS = {
-  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.5,
-  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.52,
+  up: S.launch[0] + (S.launch[1] - S.launch[0]) * 0.335,
+  down: S.fall[0] + (S.fall[1] - S.fall[0]) * 0.43,
 } as const
 
 /** Nobody sees the town from the station, nor the station from the town. */

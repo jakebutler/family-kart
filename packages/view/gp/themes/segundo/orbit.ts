@@ -909,20 +909,20 @@ function* houses(stage: Stage) {
         flat(stage, s, side * 1.55),
         (b, far) => (side < 0 ? shelf(b, far, i) : rack(b, far, i)),
         1,
-        (side * Math.PI) / 2,
+        (-side * Math.PI) / 2,
       )
     // Beds along the outer wall of the greenhouse; benches in the laboratory.
     stage.stand(
       flat(stage, s, -13.2),
       (b, far) => shelf(b, far, i + 9),
       0.9,
-      Math.PI / 2,
+      -Math.PI / 2,
     )
     stage.stand(
       flat(stage, s, 13.2),
       (b, far) => rack(b, far, i + 4),
       0.8,
-      -Math.PI / 2,
+      Math.PI / 2,
     )
     if (i % 2 === 0) {
       stage.lamp(flat(stage, s, -7.3), '#ff9ae8', 9, 1, 5)
@@ -1122,29 +1122,26 @@ export function wheelAt(stage: Stage) {
 /** The road round the outside of the wheel. */
 export const mag: NonNullable<Theme['mag']> = (ride: GpMag): MagLook => {
   const long = ride.s1 - ride.s0
+  /** Skylights: whoever lives inside looks up at the traffic. */
+  const pane = (row: number, u: number) =>
+    row % 8 > 4 && Math.abs(Math.abs(u) - 0.52) < 0.09
+  const lane = (row: number, u: number) => row % 4 < 2 && Math.abs(u) < 0.07
   return {
     kind: KIND.metal,
     cell: 1.45,
     paint: ({ edge, row, col, d, u }) => {
-      if (edge < 0.9) return row % 4 < 2 ? C.orange : '#dfe5ec'
-      if (Math.abs(u) < 0.07) return row % 4 < 2 ? '#7fd6ff' : '#dfe6ee'
-      // Skylights: whoever lives inside looks up at the traffic.
-      const pane =
-        Math.floor(d / 6) % 3 === 1 && Math.abs(Math.abs(u) - 0.5) < 0.2
-      if (pane) return row % 3 ? '#ffc766' : '#8a6a3a'
-      if (d > long * 0.46 && d < long * 0.54 && Math.abs(u) < 0.6)
+      if (edge < 0.9) return row % 4 < 2 ? C.orange : '#aab4c4'
+      if (Math.abs(u) < 0.07) return lane(row, u) ? '#7fd6ff' : '#5c6a82'
+      if (pane(row, u)) return '#ffb85a'
+      // Half way round, one hangs from the ceiling. A line says so.
+      if (d > long * 0.49 && d < long * 0.51 && Math.abs(u) < 0.8)
         return (row + col) % 2 ? C.yellow : '#2b313b'
       return DECK[
         Math.floor(hash(Math.floor(row / 3) * 3.7 + Math.floor(col / 2)) * 4)
       ]
     },
-    glow: ({ u, d, edge, row }) => {
-      if (edge < 0.9) return 0.12
-      if (Math.abs(u) < 0.07) return row % 4 < 2 ? 0.8 : 0.05
-      const pane =
-        Math.floor(d / 6) % 3 === 1 && Math.abs(Math.abs(u) - 0.5) < 0.2
-      return pane && row % 3 ? 0.35 : 0
-    },
+    glow: ({ u, edge, row }) =>
+      edge < 0.9 ? 0.08 : lane(row, u) ? 0.7 : pane(row, u) ? 0.5 : 0,
     back: ({ row }) => (row % 6 < 3 ? '#c3ccd7' : '#b2bcc9'),
     backKind: KIND.metal,
     thick: 0.6,
