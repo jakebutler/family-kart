@@ -50,7 +50,7 @@ export const SKINS = {
       float broom = noise(uv * vec2(6.0, 380.0), ivec2(6, 380), 4);
       float crack = line_(uv, 3, 0.0035, 9) * smoothstep(0.5, 0.62, fbm(uv, 3, 2, 12));
       h = 0.0009 * fine + 0.0005 * broom - 0.004 * hole - 0.004 * crack;
-      c = vec3(0.86 + 0.28 * cloud) * (0.95 + 0.1 * fine);
+      c = vec3(0.72 + 0.56 * cloud) * (0.94 + 0.12 * fine);
       c *= mix(vec3(1.0), vec3(1.05, 1.0, 0.93), smoothstep(0.4, 0.7, fbm(uv, 3, 3, 6)));
       c *= 1.0 - 0.5 * hole - 0.55 * crack;
       r = 0.72 + 0.16 * fine + 0.1 * hole;`,
@@ -146,15 +146,19 @@ export const SKINS = {
     tile: 2,
     steep: 0.09,
     glsl: `
-      float peel = fbm(uv, 80, 3, 1), wide = fbm(uv, 5, 4, 2);
+      float peel = fbm(uv, 80, 3, 1), wide = fbm(uv, 5, 5, 2);
       float brush = noise(uv * vec2(260.0, 5.0), ivec2(260, 5), 3);
+      float strokes = noise(uv * vec2(34.0, 2.0), ivec2(34, 2), 9);
       vec4 speck = cells(uv, 60, 4);
       float dot_ = step(speck.z, 0.035) * smoothstep(0.2, 0.06, speck.x);
       float scratch = scratches(uv, 9, 0.0012, 5);
-      h = 0.00055 * peel + 0.00016 * brush - 0.0002 * scratch;
-      c = vec3(0.965 + 0.07 * wide) * (0.985 + 0.03 * peel);
-      c *= 1.0 - 0.2 * dot_ - 0.05 * scratch;
-      r = 0.4 + 0.18 * wide + 0.06 * peel + 0.16 * scratch;`,
+      // Here and there it has flaked off down to the first coat.
+      vec4 flake = cells(warp(uv, 26, 0.012, 7), 17, 8);
+      float chip = step(flake.z, 0.07) * smoothstep(0.3, 0.24, flake.x) * step(0.5, fbm(uv, 3, 2, 12));
+      h = 0.00055 * peel + 0.0002 * brush + 0.0008 * wide - 0.0002 * scratch - 0.0005 * chip;
+      c = vec3(0.86 + 0.28 * wide) * (0.97 + 0.06 * strokes) * (0.98 + 0.04 * peel);
+      c *= 1.0 - 0.25 * dot_ - 0.08 * scratch - 0.22 * chip;
+      r = 0.36 + 0.3 * wide + 0.06 * peel + 0.16 * scratch + 0.3 * chip;`,
   },
   brick: {
     tile: 2,
@@ -189,26 +193,32 @@ export const SKINS = {
       float knock = smoothstep(0.55, 0.25, lump.x) * step(0.45, lump.z);
       float crack = line_(uv, 2, 0.0022, 6) * smoothstep(0.55, 0.66, fbm(uv, 3, 2, 7));
       h = 0.004 * swirl + 0.0016 * knock + 0.0011 * grit - 0.003 * crack;
-      c = vec3(0.92 + 0.14 * swirl) * (0.96 + 0.08 * grit) * (1.0 + 0.03 * knock);
-      c *= 1.0 - 0.35 * crack;
+      c = vec3(0.82 + 0.34 * swirl) * (0.95 + 0.1 * grit) * (1.0 + 0.05 * knock);
+      c *= 1.0 - 0.45 * crack;
       r = 0.84 + 0.12 * grit;`,
   },
   rock: {
-    tile: 5,
+    tile: 6,
     steep: 1.4,
     glsl: `
-      vec2 q = warp(uv, 6, 0.05, 1);
-      vec4 a1 = cells(q, 5, 2), b1 = cells(warp(uv, 14, 0.02, 3), 13, 4);
-      float facet = a1.z * 0.6 + b1.z * 0.4;
-      float rift = smoothstep(0.0, 0.13, a1.y - a1.x), rift2 = smoothstep(0.0, 0.16, b1.y - b1.x);
-      float ridge = ridged(uv, 7, 5, 5), fine = fbm(uv, 90, 3, 6);
-      h = 0.07 * facet + 0.05 * rift + 0.02 * rift2 + 0.05 * ridge + 0.004 * fine;
-      c = vec3(0.72 + 0.34 * facet + 0.3 * ridge) * mix(0.5, 1.0, rift) * mix(0.74, 1.0, rift2);
-      c *= 0.86 + 0.28 * fine;
-      c *= mix(vec3(1.05, 1.0, 0.94), vec3(0.95, 1.0, 1.05), fbm(uv, 3, 3, 7));
+      vec2 q = warp(uv, 5, 0.035, 1);
+      // Broad faces, each struck off at its own slant, then smaller ones.
+      vec3 a1 = chips(q * vec2(3.0, 4.0), ivec2(3, 4), 2), b1 = chips(warp(uv, 9, 0.02, 3) * vec2(8.0, 11.0), ivec2(8, 11), 4);
+      vec3 g1 = chips(uv * vec2(22.0, 27.0), ivec2(22, 27), 5);
+      float fine = fbm(uv, 80, 3, 6), broad = fbm(uv, 3, 4, 7);
+      // Few cracks, and none that runs all the way round a stone.
+      float open_ = smoothstep(0.5, 0.68, fbm(uv, 4, 3, 11));
+      float rift = line_(uv, 3, 0.007, 12) * open_, split_ = line_(uv + 0.3, 8, 0.0035, 13) * (1.0 - open_) * smoothstep(0.42, 0.6, broad);
+      h = 0.62 * a1.x + 0.17 * b1.x + 0.035 * g1.x + 0.004 * fine - 0.05 * rift - 0.02 * split_;
+      c = vec3(0.8 + 0.26 * a1.z + 0.16 * (b1.z - 0.5)) * (0.8 + 0.34 * fine);
+      // Worn edges are pale, and dust and damp stay in between.
+      c *= 1.0 + 0.3 * smoothstep(0.08, 0.0, a1.y) * smoothstep(0.35, 0.6, a1.x) + 0.12 * smoothstep(0.1, 0.0, b1.y);
+      c *= mix(0.72, 1.08, smoothstep(0.3, 0.75, a1.x * 0.6 + b1.x * 0.4));
+      c *= 1.0 - 0.55 * max(rift, split_ * 0.8);
+      c *= mix(vec3(1.08, 1.0, 0.91), vec3(0.93, 0.99, 1.07), smoothstep(0.3, 0.7, broad));
       vec4 lichen = cells(warp(uv, 30, 0.012, 8), 17, 9);
-      c = mix(c, vec3(1.22, 1.24, 1.0), step(0.86, lichen.z) * smoothstep(0.4, 0.26, lichen.x) * 0.5);
-      r = 0.86 + 0.1 * fine;`,
+      c = mix(c, vec3(1.22, 1.24, 1.0), step(0.86, lichen.z) * smoothstep(0.4, 0.26, lichen.x) * 0.45);
+      r = 0.84 + 0.12 * fine;`,
   },
   sand: {
     tile: 2.4,
@@ -575,6 +585,23 @@ vec4 cellsAt(vec2 p, ivec2 per, int seed) {
   return vec4(a, b, rnd(best, seed + 1000), rnd(best, seed + 1500));
 }
 vec4 cells(vec2 uv, int per, int seed) { return cellsAt(uv * float(per), ivec2(per), seed); }
+/** Stone struck into flat faces. x: height, y: to the next face, z: a die. */
+vec3 chips(vec2 p, ivec2 per, int seed) {
+  ivec2 i = ivec2(floor(p));
+  vec2 f = p - floor(p);
+  vec3 best = vec3(-9.0, 9.0, 0.0);
+  float next = -9.0;
+  for (int y = -2; y <= 2; y++)
+    for (int x = -2; x <= 2; x++) {
+      ivec2 c = wrap(i + ivec2(x, y), per);
+      vec2 d = f - vec2(x, y) - vec2(rnd(c, seed), rnd(c, seed + 500));
+      float turn = rnd(c, seed + 700) * 6.2831853, die = rnd(c, seed + 900);
+      float up = 0.75 + 0.35 * die + dot(d, vec2(cos(turn), sin(turn))) * 0.58 - 0.42 * dot(d, d);
+      if (up > best.x) { next = best.x; best = vec3(up, 0.0, die); }
+      else next = max(next, up);
+    }
+  return vec3(clamp(best.x - 0.4, 0.0, 1.2), best.x - next, best.z);
+}
 /** Thin, bent lines, as cracks run. */
 float line_(vec2 uv, int per, float wide, int seed) {
   vec4 g = cells(warp(uv, per * 5, 0.03, seed), per, seed);

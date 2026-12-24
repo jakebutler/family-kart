@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { MOST_BALLOONS } from '../../battle'
+import { look } from '../gp/light'
+import { polished } from '../gp/polish'
 import { ROUND_FOG } from '../gp/world'
 
 export type Tow = {
@@ -67,7 +69,7 @@ export class Balloons {
     const body = new T.LatheGeometry(points, phone ? 12 : 26)
     const skin = new T.MeshPhongMaterial({
       color,
-      emissive: new T.Color(color).multiplyScalar(0.22),
+      emissive: new T.Color(color).multiplyScalar(look.fine ? 0.05 : 0.22),
       specular: '#8a8a8a',
       shininess: 70,
     })
@@ -79,6 +81,8 @@ export class Balloons {
           ROUND_FOG,
         )
       }
+    // Latex: glossy, and the sun shines through it.
+    polished(skin, { rough: 0.3, coat: 1, through: 0.8 })
     this.skins = new T.InstancedMesh(body, skin, MOST_BALLOONS)
     const line = new T.CylinderGeometry(0.011, 0.011, 1, 4, 1, true)
     line.translate(0, 0.5, 0)

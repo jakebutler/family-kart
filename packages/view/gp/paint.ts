@@ -25,39 +25,44 @@ type Look = {
   grain?: boolean
   /** How much of the tint in the surface shows. */
   tint?: number
+  /**
+   * How much of the surface shows once more, four times as large. It is what
+   * the eye sees of a wall across the road, where the fine grain has blurred.
+   */
+  wide?: number
 }
 
 /** The plain facts of each kind. The shader below adds what is special. */
 export const LOOKS: Record<keyof typeof KIND, Look> = {
-  road: { skin: 'asphalt' },
+  road: { skin: 'asphalt', wide: 0.5 },
   leaf: { skin: 'lawn' },
-  rock: { skin: 'rock' },
-  wood: { skin: 'wood', grain: true },
-  plain: { skin: 'paint' },
-  snow: { skin: 'snow' },
-  wet: { skin: 'asphalt' },
+  rock: { skin: 'rock', wide: 0.8 },
+  wood: { skin: 'wood', wide: 0.5, grain: true },
+  plain: { skin: 'paint', wide: 0.8 },
+  snow: { skin: 'snow', wide: 0.5 },
+  wet: { skin: 'asphalt', wide: 0.4 },
   brick: { skin: 'brick', size: 1.5 },
   tile: { skin: 'glaze', size: 1.4 },
-  metal: { skin: 'panel', metal: 0.85 },
+  metal: { skin: 'panel', wide: 0.5, metal: 0.85 },
   glass: { skin: 'paint', relief: 0.25, rough: 0.12, tint: 0 },
-  sand: { skin: 'sand' },
+  sand: { skin: 'sand', wide: 0.5 },
   foam: { skin: 'snow', relief: 0.5 },
-  stucco: { skin: 'plaster' },
-  gloss: { skin: 'paint', relief: 0.5, rough: 0.8, coat: 1 },
-  room: { skin: 'plaster', relief: 0.4 },
-  concrete: { skin: 'concrete' },
+  stucco: { skin: 'plaster', wide: 0.9 },
+  gloss: { skin: 'paint', wide: 0.25, relief: 0.5, rough: 0.8, coat: 1 },
+  room: { skin: 'plaster', wide: 0.5, relief: 0.4 },
+  concrete: { skin: 'concrete', wide: 0.9 },
   bark: { skin: 'bark' },
   planks: { skin: 'planks', grain: true },
   roof: { skin: 'roof' },
   hedge: { skin: 'hedge' },
   fabric: { skin: 'fabric' },
-  cardboard: { skin: 'cardboard', grain: true },
-  rubber: { skin: 'rubber' },
-  peel: { skin: 'peel' },
+  cardboard: { skin: 'cardboard', wide: 0.4, grain: true },
+  rubber: { skin: 'rubber', wide: 0.5 },
+  peel: { skin: 'peel', wide: 0.4 },
   carpet: { skin: 'carpet' },
   candy: { skin: 'candy' },
-  dirt: { skin: 'dirt' },
-  plaster: { skin: 'plaster', relief: 0.35 },
+  dirt: { skin: 'dirt', wide: 0.6 },
+  plaster: { skin: 'plaster', wide: 0.8, relief: 0.35 },
   chrome: { skin: 'brushed', metal: 1, rough: 0.25, relief: 0.4, grain: true },
   lawn: { skin: 'lawn' },
   foliage: { skin: 'paint', relief: 0, tint: 0 },
@@ -88,6 +93,8 @@ const vec4 SHEEN[${all.length}] = vec4[${all.length}](${all
       `vec4(${f3(l.rough ?? 1)}, ${f3(l.metal ?? 0)}, ${f3(l.coat ?? 0)}, ${l.grain ? '1.0' : '0.0'})`,
   )
   .join(', ')});
+/** How much of it shows once more, larger. */
+const float WIDE[${all.length}] = float[${all.length}](${all.map(([, l]) => f3(l.wide ?? 0)).join(', ')});
 `
 
 /** Slopes of a bumpy field in red and green, cells in blue, speckle in alpha. */
@@ -206,7 +213,7 @@ varying vec3 vLying;
 varying mat3 vTurn;
 void main() {
 #ifdef USE_INSTANCING
-  mat4 bone = instanceMatrix;
+  mat4 bone = modelMatrix * instanceMatrix;
 #else
   mat4 bone = getBoneMatrix(skinIndex.x);
 #endif
@@ -382,6 +389,8 @@ ${CLONE_FADE}
   float s = vLane.y - (laid ? 1608.0 : 8.0);
   float lat = vLane.x;
   vec2 wide = fwidth(vLane) + 1e-4;
+  // Beside it: metres along a barrier and above the road.
+  bool fence = vLane.y < -4.0 && !level;
   vec4 way = vec4(0.0);
   // Metres from the best line, how much wheels wear this spot, and to the edge.
   float off = 0.0, worn = 0.0, hard = 0.0, edge = 9.0;
@@ -403,6 +412,12 @@ ${CLONE_FADE}
     worn = hard * exp(-off * off * 0.12);
     if (!laid) edge = min(way.x + lat, way.y - lat);
     if (kind < 0.5 || kind > 2.5 && kind < 10.5 || ${IS('concrete')} || ${IS('planks')}) marks = hard * rubberOn(s, lat, way, wide);
+  } else if (fence) {
+    // Runs round bends with the barrier.
+    t = normalize(vec3(lying.z, 0.0, -lying.x));
+    b = cross(lying, t);
+    float along = dot(t, dFdx(vPlace)) * dFdx(vLane.y) + dot(t, dFdy(vPlace)) * dFdy(vLane.y);
+    q = vec2(along < 0.0 ? -vLane.y : vLane.y, vLane.x);
   } else if (grainy > 0.5) {
     // A flat face has its own frame, whatever way it turns.
     t = side.y > 0.99 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(lying.z, 0.0, -lying.x));
@@ -420,7 +435,7 @@ ${CLONE_FADE}
   // Each kind may choose another surface for what it lies on.
   if (kind < 0.5 || ${IS('wet')}) {
     if (dot(c, vec3(0.3, 0.59, 0.11)) > 0.26) layer = ${skinAt('concrete')};
-    if (paved && layer < 0.5) size = 0.8;
+    if (paved && layer < 0.5) size = 1.3;
   } else if (${IS('leaf')}) {
     if (vFx.x > 0.0 || !level) { layer = ${skinAt('hedge')}; through = 1.0; }
   } else if (${IS('rock')}) {
@@ -450,10 +465,27 @@ ${CLONE_FADE}
   } else if (level && layer < 3.5 || layer > ${(Number(skinAt('sand')) - 0.5).toFixed(1)} && layer < ${(Number(skinAt('snow')) + 0.5).toFixed(1)}) {
     broken(layer, q, t, b, size, close);
   } else lay(layer, q, t, b, size, 1.0);
+  // From the seat of a kart most things are 5 to 40 metres away. What is left
+  // of a pattern there has to be stronger to be seen at all.
+  float across = smoothstep(3.0, 22.0, eye);
+  float more = WIDE[id];
+  if (more > 0.0 && !curved && eye < 120.0) {
+    vec2 k = SKIN[int(layer)];
+    vec3 at = vec3((q.yx + 5.3) * k.x * size * 0.24, layer);
+    vec4 s2 = texture(uSkin, at);
+    more *= 0.4 + 0.6 * across;
+    vec2 m = (s2.gr - 0.5) * 2.0 * k.y * more;
+    tilt += t * m.x + b * m.y;
+    tone.rgb *= mix(vec3(1.0), texture(uTone, at).rgb * 2.0, more);
+    skin.a = mix(skin.a, s2.a, more * 0.4);
+    skin.b *= mix(1.0, s2.b, more * 0.5);
+  }
 
   // Broad stains: blotches, streaks, moss and dust.
   vec4 stain = texture(uSkin, vec3(REST.xz * 0.0434 + REST.y * 0.017, ${skinAt('stain')}));
-  vec3 dyed = mix(tone.rgb / max(1.0 - 0.5 * tone.a, 0.5), c * tone.rgb * 2.0, tone.a);
+  stain.ra = smoothstep(vec2(0.28), vec2(0.72), stain.ra);
+  vec3 stark = max(1.0 + (tone.rgb * 2.0 - 1.0) * mix(1.15, 1.9, across), 0.0);
+  vec3 dyed = mix(tone.rgb / max(1.0 - 0.5 * tone.a, 0.5), c * stark, tone.a);
   c = mix(c, dyed, tint);
   rough = skin.a * sheen.x;
   float deep = skin.b;
@@ -472,6 +504,7 @@ ${CLONE_FADE}
         c *= (0.93 + 0.14 * slab) * (1.0 - 0.2 * soft * (0.4 + stain.a)) * (1.0 - 0.62 * joint);
         relief *= 1.0 - joint;
       } else {
+        c *= 0.84;
         vec2 tar = tarOn(s, lat, way, wide, stain.r);
         c *= 1.0 - 0.45 * tar.x;
         c = mix(c, c * 0.5, tar.y);
@@ -494,6 +527,16 @@ ${CLONE_FADE}
         rough = mix(rough, 0.045, puddle);
         push += (texture(uSkin, vec3(q * 0.21 + uTime * 0.06, ${skinAt('ripple')})).rg - 0.5) * 0.12 * puddle * uRain;
       }
+    } else if (${IS('concrete')} && !curved && !fence && side.y < 0.5) {
+      // Cast between boards, in panels, with the holes of the bolts.
+      vec2 size2 = vec2(2.4, 1.25), cell = floor(q / size2), at = q - (cell + 0.5) * size2;
+      vec2 w = fwidth(q) + 1e-4;
+      float joint = max(seam(q.x, 2.4, 0.007, w.x), seam(q.y, 1.25, 0.007, w.y));
+      float soft = max(seam(q.x, 2.4, 0.05, 0.12 + w.x), seam(q.y, 1.25, 0.05, 0.12 + w.y));
+      float hole = smoothstep(0.034, 0.022, length(abs(at) - vec2(0.72, 0.34))) * (1.0 - smoothstep(0.01, 0.04, max(w.x, w.y)));
+      c *= (0.9 + 0.2 * hash11(cell.x * 7.0 + cell.y * 31.0)) * (1.0 - 0.16 * soft) * (1.0 - 0.6 * max(joint, hole));
+      // Rust and rain below each of them.
+      c *= 1.0 - 0.22 * smoothstep(0.05, 0.0, abs(abs(at.x) - 0.72)) * smoothstep(0.6, 0.0, abs(at.y + 0.3) ) * stain.a;
     }
   } else if (${IS('leaf')} || ${IS('lawn')} || ${IS('hedge')}) {
     if (through < 0.5) {
@@ -536,8 +579,8 @@ ${CLONE_FADE}
     if (paved) coat = 0.0;
   } else if (${IS('plain')}) {
     // Paint: weather, dust, and dirt that rain has washed down.
-    c *= 0.95 + 0.1 * stain.r;
-    if (!level) c *= 1.0 - 0.1 * stain.g * stain.a;
+    c *= 1.0 + (stain.r - 0.5) * mix(0.2, 0.34, across);
+    if (!level) c *= 1.0 - mix(0.2, 0.34, across) * stain.g * (0.3 + 0.7 * stain.a);
     if (paved && !laid && way.x > 0.0) {
       // A painted floor: joints, scuffs and a dull film of dust.
       float lanes = max(1.0, floor((way.x + way.y) / 4.4));
@@ -570,15 +613,30 @@ ${CLONE_FADE}
     c = mix(room * 0.1, vec3(0.02, 0.05, 0.07), 0.35) + vPaint * 0.02;
     rough = 0.05;
     coat = 1.0;
+#ifndef RIGGED
+    if (uOpenOn > 0.5 && side.y < 0.6) {
+      // Seen from within a hall it is a window to a bright day.
+      float indoors = smoothstep(1.2, 3.0, texture2D(uOpen, (vPlace.xz + facing.xz * 3.2 - uOpenBox.xy) * uOpenBox.zw).r - vPlace.y);
+      if (indoors > 0.0) {
+        float dust = 0.62 + 0.5 * stain.a * (0.6 + 0.4 * stain.r);
+        vec3 day = mix(skyAt(normalize(vec3(-view.x, abs(view.y) * 0.4 + 0.16, -view.z))), uAbove, 0.3);
+        // The sun stands in the panes that face it.
+        day += uSunHue * pow(max(0.0, dot(-facing, normalize(uSunDir * vec3(1.0, 0.4, 1.0)))), 3.0) * 0.55 * uCast;
+        glowing = mix(glowing, day * dust * 1.5 + vPaint * lampAt(vPlace, facing) * 0.2, indoors);
+        c = mix(c, vec3(0.02), indoors);
+        coat *= 1.0 - 0.5 * indoors;
+      }
+    }
+#endif
   } else if (${IS('foam')}) {
     // Foam at the water's edge comes and goes.
     vec2 sway = vec2(sin(uTime * 0.5 + q.y * 0.3), cos(uTime * 0.43 + q.x * 0.3)) * 0.02;
     float lace = max(texture(uSkin, vec3(vPlace.xz * 0.09 + sway, ${skinAt('ripple')})).a, texture(uSkin, vec3(vPlace.zx * 0.17 - sway, ${skinAt('ripple')})).a * 0.8);
     float wash = texture2D(uNoise, vPlace.xz * 0.045 - sway).g + 0.1 * sin(uTime * 0.8 + q.x * 0.2 + q.y * 0.13);
-    c = mix(vPaint, vec3(1.0), 0.95 * smoothstep(0.35, 0.8, lace + (wash - 0.5) * 1.5));
+    c = mix(vPaint, vec3(1.0), 0.95 * smoothstep(0.1, 1.0, lace * 0.8 + (wash - 0.5) * 2.2 + 0.12));
   } else if (${IS('stucco')} || ${IS('plaster')}) {
-    c *= 0.93 + 0.14 * stain.r;
-    if (!level) c *= 1.0 - 0.14 * stain.g * (0.4 + stain.a);
+    c *= 1.0 + (stain.r - 0.55) * mix(0.22, 0.32, across);
+    if (!level) c *= 1.0 - mix(0.2, 0.3, across) * stain.g * (0.3 + 0.7 * stain.a);
   } else if (${IS('room')}) {
     if (level) {
       // Polished floors mirror the lamps.
@@ -641,14 +699,41 @@ ${CLONE_FADE}
       rough = mix(rough, 0.92, on);
     }
 #ifndef RIGGED
+  } else if (fence) {
+    // Pieces of four metres that differ a little, and meet in a gap.
+    float at = -vLane.y - 8.0, up = vLane.x;
+    bool woody = ${IS('wood')} || ${IS('planks')};
+    float paint = woody ? 0.45 : ${IS('leaf')} || ${IS('hedge')} || ${IS('foliage')} ? 0.0 : 1.0;
+    float gap = seam(at, 4.0, 0.016, wide.y), lip = seam(at, 4.0, 0.05, 0.04 + wide.y);
+    c *= mix(1.0, 0.86 + 0.24 * hash11(floor(at / 4.0)), paint);
+    c *= 1.0 + paint * (0.12 * lip - 0.8 * gap);
+    // Rubber where karts have scraped along, some of it down to the metal.
+    float run = texture2D(uNoise, vec2(at * 0.019, up * 0.9)).g * 0.62 + texture2D(uNoise, vec2(at * 0.0083 + 0.3, 0.2)).g * 0.5;
+    float band = smoothstep(0.02, 0.14, up) * (1.0 - smoothstep(0.42, 0.86, up)) * paint;
+    float rub = smoothstep(0.52, 0.7, run) * band;
+    c = mix(c, vec3(0.03, 0.03, 0.034), rub * 0.62);
+    rough = mix(rough, 0.6, rub);
+    float line = smoothstep(0.66, 0.74, texture2D(uNoise, vec2(at * 0.037, up * 5.3 + 0.4)).g) * smoothstep(0.4, 0.6, run) * band;
+    c = mix(c, vec3(0.5, 0.49, 0.47), line * 0.5 * close);
+    // Splashes and dust at its foot.
+    float foot = 1.0 - smoothstep(0.0, 0.4, up + (stain.a - 0.5) * 0.4);
+    c = mix(c, vec3(0.17, 0.135, 0.09), foot * 0.72 * max(paint, 0.4));
+    rough = mix(rough, 0.95, foot * 0.7);
   } else if (side.y < 0.6 && uOpenOn > 0.5 && vFx.x <= 0.0 && eye < 90.0) {
     // Walls are dirty at the foot, where rain splashes.
     float foot = vPlace.y - texture2D(uOpen, (vPlace.xz + facing.xz * 1.9 - uOpenBox.xy) * uOpenBox.zw).r;
-    float grime = (1.0 - smoothstep(-0.1, 0.9, foot + (stain.a - 0.5) * 1.1)) * step(-1.5, foot);
-    grime *= ${IS('gloss')} || ${IS('glass')} || ${IS('chrome')} ? 0.12 : 0.5;
-    c = mix(c, c * vec3(0.55, 0.47, 0.38), grime);
+    float grime = (1.0 - smoothstep(-0.1, 1.15, foot + (stain.a - 0.5) * 1.3)) * step(-1.5, foot);
+    grime *= ${IS('gloss')} || ${IS('glass')} || ${IS('chrome')} ? 0.2 : 0.7;
+    c = mix(c, c * vec3(0.56, 0.47, 0.36), grime);
     rough = mix(rough, 0.95, grime * 0.6);
 #endif
+  }
+
+  float bend = length(fwidth(lying)) / (length(fwidth(REST)) + 1e-5);
+  if (eye < 16.0 && (${IS('plain')} || ${IS('metal')} || ${IS('concrete')} || ${IS('wood')} || ${IS('planks')} || ${IS('stucco')} || ${IS('tile')})) {
+    // Rounded edges are rubbed pale, here and there down to what is below.
+    float rubbed = smoothstep(9.0, 26.0, bend) * (1.0 - smoothstep(6.0, 16.0, eye)) * smoothstep(0.25, 0.75, stain.a * 0.6 + skin.a * 0.6);
+    c = mix(c, c * 0.62 + vec3(0.2, 0.19, 0.18), rubbed * 0.6);
   }
 
   if (uFrost > 0.0 && !${IS('glass')} && vFx.w <= 0.5) {
@@ -670,6 +755,17 @@ ${CLONE_FADE}
     metal *= 1.0 - white;
     coat *= 1.0 - white;
   }
+  float sealed = 0.0;
+#ifndef RIGGED
+  if (paved && uOpenOn > 0.5 && eye < 120.0 && !(vFx.w > 0.0) &&
+    (${IS('concrete')} || ${IS('plain')} || ${IS('wood')} || ${IS('planks')} || ${IS('tile')})) {
+    // Under a roof floors are sealed, and wheels keep them polished.
+    sealed = smoothstep(2.0, 4.0, texture2D(uOpen, (vPlace.xz - uOpenBox.xy) * uOpenBox.zw).r - vPlace.y);
+    sealed *= 0.35 + 0.65 * (1.0 - stain.a);
+    rough = mix(rough, 0.24, sealed * 0.8);
+    relief *= 1.0 - 0.6 * sealed;
+  }
+#endif
   c = max(c, 0.0) * (1.0 - uRain * 0.14);
   if (vFx.w > 0.5) glowing += c * (vFx.w - 0.5) * (${IS('room')} ? 3.2 : 2.0 + 4.0 * uNight);
 
@@ -691,7 +787,7 @@ ${CLONE_FADE}
   }
 
   // Light. Far off, small bumps are gone.
-  float seat = relief * (1.0 - 0.75 * smoothstep(50.0, 140.0, eye));
+  float seat = relief * mix(1.15, 2.2, across) * (1.0 - 0.75 * smoothstep(50.0, 140.0, eye));
   vec3 n = normalize(facing - TURNED(tilt * seat + (t * push.x + b * push.y) * 0.55));
   if (dot(n, view) < 0.02) n = normalize(n + view * (0.02 - dot(n, view)));
   rough = calmed(clamp(rough, 0.04, 1.0), n);
@@ -717,7 +813,7 @@ ${CLONE_FADE}
   float nook = mix(1.0, deep, clamp(relief, 0.0, 1.0));
   vec3 around = ambientAt(n) * open;
   if (here > 0.0) around = mix(around, roundAt(n) * mix(open, 1.0, 0.7), 0.7 * here);
-  vec3 ambient = body * nook * (around * mix(vec3(0.84, 0.94, 1.1), vec3(1.03, 1.01, 0.98), sunlit)
+  vec3 ambient = body * nook * (around * mix(vec3(0.94, 0.97, 1.03), vec3(1.03, 1.01, 0.98), sunlit)
     + bounceAt(vPlace, n, sunlit));
   float nv = clamp(dot(n, view), 0.0, 1.0);
   float shade = clamp(pow(nv + ao, exp2(-8.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
@@ -739,8 +835,8 @@ ${CLONE_FADE}
   if (coat > 0.0) {
     // Lacquer: a smooth layer over whatever is below. It hides small bumps.
     vec3 up = normalize(mix(facing, n, 0.15));
-    float f = 0.04 + 0.96 * pow(1.0 - clamp(dot(view, up), 0.0, 1.0), 5.0);
-    float slick = ${IS('glass')} ? 0.02 : 0.07;
+    float f = 0.05 + 0.95 * pow(1.0 - clamp(dot(view, up), 0.0, 1.0), 4.5);
+    float slick = ${IS('glass')} ? 0.02 : 0.05 + 0.13 * stain.a;
     direct = direct * (1.0 - f * coat) + glintAt(vec3(0.04), slick, up, view) * sunlit * coat;
     ambient = ambient * (1.0 - f * coat) + envAt(reflect(-view, up), slick) * f * coat * mix(ao, 1.0, 0.4);
   }
@@ -760,7 +856,11 @@ ${CLONE_FADE}
   vec3 sum = direct + ambient + glowing;
   // Wet ground tells the finish how much of the picture it mirrors.
   float share = shareOf(ambient, sum);
-  if (puddle > 0.05) share = 1.0 + puddle * (0.06 + 0.94 * pow(1.0 - nv, 5.0)) * step(0.5, facing.y);
+  float polish = max(puddle, 0.4 * wet);
+  if (level && ${IS('room')}) polish = 0.5 * (1.0 - 0.5 * stain.a);
+  else if (level && coat > 0.0) polish = max(polish, 0.8 * coat);
+  else polish = max(polish, 0.7 * sealed);
+  if (polish > 0.05 && facing.y > 0.5) share = 1.0 + polish * (0.06 + 0.94 * pow(1.0 - nv, 5.0));
   gl_FragColor = vec4(airOver(sum, vPlace), share);
   #include <colorspace_fragment>
 }`
