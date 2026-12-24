@@ -1,6 +1,6 @@
 import { Object3D, PerspectiveCamera } from 'three'
 import { describe, expect, it } from 'vitest'
-import { coverOf, thinned } from '../packages/view/gp/chase'
+import { coverOf, leaving, shownAt } from '../packages/view/gp/chase'
 
 // A rival right before the lens may not hide the race.
 
@@ -30,20 +30,33 @@ describe('a rival before the lens', () => {
   it('is whole beside our kart and ahead of it', () => {
     for (const side of [-2, 0, 2])
       for (const ahead of [0, 3, 10])
-        expect(thinned(rival(ahead, side)), `${ahead} ${side}`).toBe(1)
+        expect(shownAt(rival(ahead, side), false), `${ahead} ${side}`).toBe(
+          true,
+        )
   })
 
-  it('is hardly there once it hides an eighth of the picture', () => {
-    expect(thinned(0.08)).toBe(1)
-    expect(thinned(0.125)).toBeLessThan(0.5)
-    expect(thinned(0.2)).toBeLessThan(0.21)
-    expect(thinned(0.3)).toBe(0)
+  it('leaves once it hides an eighth of the picture, and does not flicker', () => {
+    expect(shownAt(0.07, false)).toBe(true)
+    expect(shownAt(0.125, true)).toBe(false)
+    // In between it stays as it is.
+    expect(shownAt(0.09, true)).toBe(true)
+    expect(shownAt(0.09, false)).toBe(false)
   })
 
-  it('is thin or gone near the lens, and hides nothing behind it', () => {
+  it('is never half there for longer than a fifth of a second', () => {
+    let left = 1
+    for (let i = 0; i < 12; i++) left = leaving(left, false, 1 / 60)
+    expect(left).toBeCloseTo(0)
+    for (let i = 0; i < 12; i++) left = leaving(left, true, 1 / 60)
+    expect(left).toBeCloseTo(1)
+    // A cut to another place takes no time at all.
+    expect(leaving(1, false, 3)).toBe(0)
+  })
+
+  it('is gone near the lens, and hides nothing behind it', () => {
     // Nearer than 2.8 m it is left out anyway.
     for (const side of [-1.2, 0, 1.2])
-      expect(thinned(rival(-3.5, side)), `${side}`).toBeLessThan(0.25)
+      expect(shownAt(rival(-3.5, side), true), `${side}`).toBe(false)
     expect(rival(-9, 0)).toBe(0)
   })
 })

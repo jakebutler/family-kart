@@ -223,7 +223,7 @@ async function play(arena) {
   await shoot(tv, 'last')
   await phase(tv, 'results')
   assert.deepEqual(await state('r.battle.winners'), [1])
-  assert.match(await tv.locator('#overlay').innerText(), /wins!/i)
+  assert.match(await tv.locator('#title').textContent(), /wins!/i)
   await shoot(tv, 'results')
   log(arena, 'results')
 

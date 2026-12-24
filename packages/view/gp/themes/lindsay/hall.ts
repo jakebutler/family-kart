@@ -625,6 +625,7 @@ function exit(stage: Stage) {
       b.kind = flip > 0 ? KIND.room : KIND.planks
       b.glow = flip > 0 ? 0.3 : 0
       const c = ink(tone)
+      const pulp = [ink('#ffa43a').clone(), ink('#ff9726').clone()]
       for (let i = 0; i < n; i++) {
         const [a0, a1] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2]
         const v = [
@@ -632,7 +633,10 @@ function exit(stage: Stage) {
           outer(a0),
           [Math.cos(a1) * r, y0 + Math.sin(a1) * r],
           outer(a1),
-        ].map(([x, y]) => b.vert(x, Math.max(y, -7), z, c))
+        ].map(([x, y]) =>
+          // From inside it is a slice, cut through its middle.
+          b.vert(x, Math.max(y, -7), z, flip > 0 && i % 3 ? pulp[i % 2] : c),
+        )
         if (flip > 0) b.quad(v[0], v[1], v[2], v[3])
         else b.quad(v[1], v[0], v[3], v[2])
       }

@@ -1,6 +1,7 @@
 import { blend, egg, pill, twin } from '../../../cast/anatomy'
 import { type Clay, limb, mix, type Rib, type Triple } from '../../../cast/clay'
 import { MAT } from '../../../cast/mats'
+import { type Bag, ink, KIND } from '../../mesh'
 
 /** Those who swim, and those who only seem to. All look along -z. */
 
@@ -509,4 +510,65 @@ export function thief() {
     }
   }).name = 'loot'
   return root
+}
+
+/** A fish with wings, a metre long. It looks along -z. */
+export function flyingFish(b: Bag, far: boolean, seed: number) {
+  const [back, belly, wing] = [
+    ['#2f6fe0', '#eef6ff', '#9fe8ff'],
+    ['#12a9b8', '#fff6e2', '#ffe08a'],
+    ['#ff7a3c', '#fff3e0', '#ffc6de'],
+  ][seed % 3]
+  const n = far ? 6 : 14
+  b.kind = KIND.gloss
+  const rows: [number, number][] = [
+    [-0.55, 0.02],
+    [-0.48, 0.09],
+    [-0.3, 0.15],
+    [-0.05, 0.16],
+    [0.2, 0.11],
+    [0.4, 0.05],
+    [0.48, 0.03],
+  ]
+  const ring = rows.map(([z, r]) =>
+    Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2
+      const y = Math.cos(a)
+      return b.vert(
+        Math.sin(a) * r * 0.72,
+        y * r,
+        z,
+        ink(y > -0.1 ? back : belly),
+      )
+    }),
+  )
+  for (let j = 0; j + 1 < ring.length; j++)
+    for (let i = 0; i < n; i++) {
+      const k = (i + 1) % n
+      b.quad(ring[j][i], ring[j][k], ring[j + 1][i], ring[j + 1][k])
+    }
+  b.glow = 0.25
+  const fin = (color: string, pts: [number, number, number][]) => {
+    const c = ink(color)
+    for (const way of [pts, [...pts].reverse()]) {
+      const v = way.map(([x, y, z]) => b.vert(x, y, z, c))
+      for (let i = 1; i + 1 < v.length; i++) b.tri(v[0], v[i], v[i + 1])
+    }
+  }
+  for (const s of [-1, 1])
+    fin(wing, [
+      [s * 0.09, 0.03, -0.24],
+      [s * 0.5, 0.2, -0.2],
+      [s * 0.68, 0.24, -0.02],
+      [s * 0.5, 0.14, 0.1],
+      [s * 0.09, 0.03, 0.04],
+    ])
+  fin(back, [
+    [0, 0, 0.44],
+    [0, 0.26, 0.74],
+    [0, 0.02, 0.56],
+    [0, -0.2, 0.7],
+  ])
+  b.glow = 0
+  b.kind = KIND.plain
 }

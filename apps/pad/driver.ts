@@ -5,6 +5,7 @@ import { crew, driverOf, isLook, setCrew } from '../../packages/contracts/crew'
 import { season } from '../../packages/contracts/holiday'
 import { picturesCheap } from '../../packages/view/chip'
 import { mountPicker } from '../../packages/view/picker'
+import { hangFaces } from '../shared/faces'
 import './driver.css'
 
 const KEY = 'kart:look'
@@ -94,14 +95,8 @@ export function mountDriver(send: (look: number) => void, ready: () => void) {
 export function driverStatus(state: Status, connected: boolean) {
   status = state
   if (state.looks) setCrew(state.looks)
-  if (season.on !== !!state.holiday) {
-    season.on = !!state.holiday
-    // The first status names the season before there is any photo.
-    if (greeted)
-      studio()
-        .then((s) => s.redress())
-        .catch(() => {})
-  }
+  season.on = !!state.holiday
+  hangFaces()
   document.body.classList.toggle('holiday', season.on)
   const free = connected && state.phase === 'lobby' && !!state.looks
   change.hidden = !free

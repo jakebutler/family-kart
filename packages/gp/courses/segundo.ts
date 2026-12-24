@@ -379,6 +379,7 @@ const RIDES: GpRide[] = [
     pace: 'fall',
     style: 'nose',
     tilt: 25,
+    lens: -2.6,
     shake: 0.05,
     look: 'capsule',
     rings: [

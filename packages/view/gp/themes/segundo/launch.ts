@@ -14,6 +14,7 @@ import type { Stage } from '../../stage'
 import type { Frame } from '../../theme'
 import { across, between, C, loft } from './draw'
 import { FIELD } from './ground'
+import { terraces } from './liftoff'
 import { truss } from './orbit'
 import { FLEET, parked } from './planes'
 import { painted, rescue } from './rescue'
@@ -76,6 +77,7 @@ function markings(stage: Stage) {
         const a = side * (4.4 + i * 1.7)
         bar(s, s + 8, a, a + side * 1.1)
       }
+  arrowheads(stage)
   // "25" and "L", read from the slide.
   const digit = (rows: readonly string[], lat: number, u = 0.62) =>
     rows.forEach((row, j) => {
@@ -97,6 +99,47 @@ function markings(stage: Stage) {
   digit(['####', '   #', '   #', '####', '#   ', '#   ', '####'], -4.6)
   digit(['####', '#   ', '#   ', '####', '   #', '   #', '####'], -1.2)
   digit(['#   ', '#   ', '#   ', '#   ', '#   ', '#   ', '####'], 2.2)
+}
+
+/**
+ * Arrowheads up the ramp, each a little hotter than the last, with an edge of
+ * lamps. They lie on the plates, so they bend with them.
+ */
+function arrowheads(stage: Stage) {
+  const tones = ['#ffc42e', '#ffb02a', '#ff9826', '#ff7a24', '#ff5a24']
+  const n = Math.floor((LIP - 4 - S.runway) / 8)
+  for (let i = 0; i < n; i++) {
+    const s0 = S.runway + 1 + i * 8
+    const tone = ink(tones[Math.min(4, Math.floor((i / n) * 5))])
+    const lamp = ink('#fff3c8')
+    const v = (b: Bag, s: number, lat: number, c: T.Color) => {
+      const p = between(stage, s)
+      return b.vert(p.x - p.nx * lat, p.y + 0.045, p.z - p.nz * lat, c)
+    }
+    stage.plot.at(s0).forEach((b, level) => {
+      const steps = level ? 2 : 5
+      for (const side of [-1, 1])
+        for (const [back, deep, color, glow] of [
+          [0, 3, tone, 0.12],
+          [3.2, 0.34, lamp, 1],
+        ] as const) {
+          b.glow = glow
+          const at = (u: number, k: number) =>
+            v(b, s0 + back + k * deep + (1 - u) * 5.4, side * u * 6.9, color)
+          for (let j = 0; j < steps; j++) {
+            const q = [
+              at(j / steps, 1),
+              at((j + 1) / steps, 1),
+              at(j / steps, 0),
+              at((j + 1) / steps, 0),
+            ]
+            if (side > 0) b.quad(q[2], q[3], q[0], q[1])
+            else b.quad(q[3], q[2], q[1], q[0])
+          }
+        }
+      b.glow = 0
+    })
+  }
 }
 
 /** A lamp on the edge of a runway: a stem, a cage and a dome of light. */
@@ -806,6 +849,7 @@ export function* runway(stage: Stage) {
   countdown(stage)
   yield 'countdown'
   yield* gantry(stage)
+  yield* terraces(stage)
   under(stage)
   yield* airport(stage)
 }
