@@ -53,6 +53,10 @@ void main() {
   float a = 0.0;
   float d = length(vAt);
   if (kind < 0.5) {
+#ifdef FINE
+    // On dark asphalt anything but black would glow.
+    col = vec3(0.004, 0.005, 0.009);
+#endif
     a = (1.0 - smoothstep(0.35, 1.0, d)) * vLook.y;
     // Dark right under the tyres, or a kart seems to hover in the shade.
     vec2 at = abs(vAt) * vec2(1.15, 1.55);
