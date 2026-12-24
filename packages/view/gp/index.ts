@@ -660,8 +660,10 @@ export class GpWorld {
     const { env } = this
     if (!env) return
     const shot = (eye: T.PerspectiveCamera, at: Place) => this.shot(gl, eye, at)
-    if (this.sharp) env.now(gl, shot, this.station)
-    else if (this.served > 1 || !env.tick(gl, shot)) return
+    if (this.sharp) {
+      this.shadows?.refresh(gl, this.mix.dir)
+      env.now(gl, shot, this.station)
+    } else if (this.served > 1 || !env.tick(gl, shot)) return
     this.again()
   }
 

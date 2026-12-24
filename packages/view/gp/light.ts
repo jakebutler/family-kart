@@ -18,6 +18,14 @@ export const look = {
   skin: 1024,
 }
 
+/**
+ * A shadow map in which nothing lies in shadow. A shader that reads shadows
+ * draws nothing at all while one of its maps is missing.
+ */
+export const NO_SHADOW = new T.DepthTexture(4, 4, T.UnsignedIntType)
+NO_SHADOW.compareFunction = T.AlwaysCompare
+NO_SHADOW.needsUpdate = true
+
 export const lit = {
   /** Toward the sun, or the moon at night. */
   uSunDir: { value: new T.Vector3(0, 1, 0) },
@@ -35,14 +43,14 @@ export const lit = {
   /** How hard shadows are: 1 in the sun, less under cloud. */
   uCast: { value: 1 },
   /** Static scenery as the sun sees it. */
-  uSunMap: { value: null as T.Texture | null },
+  uSunMap: { value: NO_SHADOW as T.Texture },
   uSunMat: { value: new T.Matrix4() },
   /** Karts and hazards around this pane's driver. */
-  uNearMap: { value: null as T.Texture | null },
+  uNearMap: { value: NO_SHADOW as T.Texture },
   uNearMat: { value: new T.Matrix4() },
   uNear: { value: 0 },
   /** Static scenery round this pane's lens, much finer than `uSunMap`. */
-  uMidMap: { value: null as T.Texture | null },
+  uMidMap: { value: NO_SHADOW as T.Texture },
   uMidMat: { value: new T.Matrix4() },
   uMid: { value: 0 },
   /** 1 for nine fetches in each shadow, 0 for four. */
