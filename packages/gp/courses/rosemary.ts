@@ -970,7 +970,7 @@ export const rosemaryCourse = buildPlan({
       { s: 1225, length: 9, vy: 11.5, lat0: -3.2, lat1: 3.2 },
       { s: 1225, length: 9, vy: 5.5, lat0: -11, lat1: -3.2 },
       { s: 1225, length: 9, vy: 5.5, lat0: 3.2, lat1: 11 },
-      { s: 1365, length: 7, vy: 4 },
+      { s: 1365, length: 7, vy: 6.5 },
     ],
     glide: [],
     updrafts: [],

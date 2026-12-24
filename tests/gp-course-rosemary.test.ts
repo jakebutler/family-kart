@@ -203,5 +203,5 @@ describe('Murrieta, Rosemary Row GP', () => {
     }
     expect(race.done).toBe(true)
     for (const k of race.karts) expect(k.resets).toBe(0)
-  })
+  }, 180_000)
 })

@@ -512,7 +512,24 @@ const citrus = (bloom: boolean) =>
         b,
         level,
         level > 2 ? scaled([[0, 0.46, 0, 0.45, 0.45, 0.45]], 4.6) : DOME,
-        { long: 0.44, wide: 0.5, fan: 6, dense: 4.6, droop: 0.3, sway: 0.05 },
+        // Karts pass right below, so the nearest ones have leaves of true size.
+        level
+          ? {
+              long: 0.44,
+              wide: 0.5,
+              fan: 6,
+              dense: 4.6,
+              droop: 0.3,
+              sway: 0.05,
+            }
+          : {
+              long: 0.22,
+              wide: 0.55,
+              fan: 7,
+              dense: 12.5,
+              droop: 0.3,
+              sway: 0.05,
+            },
         3,
       )
       fruit(b, level, DOME, 26, 0.17, 7)
@@ -658,7 +675,15 @@ const oak = broad('oak', ['#2f6b34', '#8cc152', '#7a5136', '#8cc152'], {
 const lime = broad(
   'lime',
   ['#2f6b34', '#8cc152', '#7a5136', '#8cc152'],
-  { long: 0.235, wide: 0.62, fan: 7, dense: 12, droop: 0.2 },
+  {
+    long: 0.2,
+    wide: 0.66,
+    fan: 6,
+    dense: 21,
+    droop: 0.3,
+    out: 0.65,
+    core: 0.88,
+  },
   { seed: 4, n: 9 },
 )
 const fruited = broad(
