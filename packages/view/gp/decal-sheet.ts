@@ -219,6 +219,22 @@ sheet.paw = {
   },
 }
 
+/** What every box asks. White, with room round it. */
+sheet.ask = {
+  at: [4, 6],
+  size: [2, 2],
+  draw: (c, w, h) => {
+    c.font = `900 ${h * 0.92}px "Arial Rounded MT Bold", Arial, sans-serif`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.lineJoin = 'round'
+    c.strokeStyle = c.fillStyle = '#ffffff'
+    c.lineWidth = w * 0.035
+    c.strokeText('?', w / 2, h * 0.55)
+    c.fillText('?', w / 2, h * 0.55)
+  },
+}
+
 /** Shirt numbers with a keyline. */
 for (const [i, n] of ['3', '7'].entries())
   sheet['shirt' + n] = {

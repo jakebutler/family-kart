@@ -16,29 +16,16 @@ import type {
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
 import { Bag, ink } from './mesh'
-import { ring } from './pickups'
+import { coatMaterial, coatUniforms } from './coat'
+import { crateShape, footballShape, hoopShape, type Pair } from './items'
+import { look } from './light'
+import { CASTS } from './shadow'
 import type { ToyShapes } from './theme'
 
 /**
  * Things that karts push, smash and shoot at, and the see-through ball that
  * they ride in. A theme may bring its own shapes; these are plain ones.
  */
-
-const plainCrate = (c: GpCrate) => {
-  const b = new Bag()
-  const r = c.r ?? CRATE_R
-  const tall = c.tall ?? 1.7
-  b.box('#c98f4e', 0, tall / 2, 0, r * 1.86, tall * 0.94, r * 1.86)
-  for (const y of [0.09, tall - 0.09])
-    for (const side of [-1, 1]) {
-      b.box('#8f5f2e', 0, y, side * r * 0.95, r * 2, 0.18, 0.12)
-      b.box('#8f5f2e', side * r * 0.95, y, 0, 0.12, 0.18, r * 2)
-    }
-  for (const x of [-1, 1])
-    for (const z of [-1, 1])
-      b.box('#8f5f2e', x * r * 0.92, tall / 2, z * r * 0.92, 0.18, tall, 0.18)
-  return b
-}
 
 /** A round thing whose colour depends on the direction from its middle. */
 export function ballOf(
@@ -63,34 +50,6 @@ export function ballOf(
   g.dispose()
   return b
 }
-
-const GOLD = (1 + Math.sqrt(5)) / 2
-/** The middles of the twelve black patches of a football. */
-const PATCH = [
-  [0, 1, GOLD],
-  [0, -1, GOLD],
-  [0, 1, -GOLD],
-  [0, -1, -GOLD],
-].flatMap(([a, b, c]) => [
-  new T.Vector3(a, b, c).normalize(),
-  new T.Vector3(b, c, a).normalize(),
-  new T.Vector3(c, a, b).normalize(),
-])
-
-const plainBall = () =>
-  ballOf((d) => {
-    let near = 0
-    let next = 0
-    for (const p of PATCH) {
-      const dot = p.dot(d)
-      if (dot > near) {
-        next = near
-        near = dot
-      } else if (dot > next) next = dot
-    }
-    if (near > 0.945) return '#1b2030'
-    return near - next < 0.035 ? '#b9bfca' : '#ffffff'
-  }, 9)
 
 const plainGoal = (g: GpGoal) => {
   const b = new Bag()
@@ -264,18 +223,21 @@ export function buildToys(
 ) {
   const root = new T.Group()
   root.matrixAutoUpdate = false
+  const coat = coatMaterial(coatUniforms())
   const flocks: { f: Flock; clear: number; reach: number }[] = []
   const flock = (
-    shape: Bag | T.BufferGeometry,
+    shape: Bag | T.BufferGeometry | Pair,
     n: number,
     radius: number,
     clear: number,
     reach: number,
     mat?: T.MeshLambertMaterial,
   ) => {
-    const f = new Flock(shape, n, radius, mat)
+    const clay = Array.isArray(shape)
+    const f = new Flock(shape, n, radius, clay ? coat : mat)
     flocks.push({ f, clear, reach })
-    root.add(f.mesh)
+    root.add(...f.meshes)
+    if (clay && look.fine) for (const m of f.meshes) m.layers.enable(CASTS)
     return f
   }
 
@@ -283,7 +245,7 @@ export function buildToys(
   const kinds = <D extends { look?: string }>(
     list: readonly D[],
     key: (d: D) => string,
-    make: (d: D) => Bag,
+    make: (d: D) => Bag | Pair,
     radius: (d: D) => number,
     clear: number,
     reach: number,
@@ -308,7 +270,9 @@ export function buildToys(
   const crateOf = kinds(
     crates,
     (c) => `${c.look}/${c.r}/${c.tall}`,
-    (c) => shapes?.crate?.(c) ?? plainCrate(c),
+    (c) =>
+      shapes?.crate?.(c) ??
+      crateShape(look.fine, c.r ?? CRATE_R, c.tall ?? 1.7),
     (c) => (c.r ?? CRATE_R) * 2,
     1.6,
     phone ? 90 : 170,
@@ -319,7 +283,7 @@ export function buildToys(
   const looseOf = kinds(
     balls,
     (d) => d.look ?? '',
-    (d) => shapes?.ball?.(d) ?? plainBall(),
+    (d) => shapes?.ball?.(d) ?? footballShape(look.fine),
     looseR,
     1.2,
     220,
@@ -353,13 +317,8 @@ export function buildToys(
         })
       : [],
   )
-  const gold = new T.MeshLambertMaterial({
-    vertexColors: true,
-    flatShading: true,
-    emissive: '#7a5312',
-  })
   const rings = hoops.length
-    ? flock(ring(), hoops.length, 4, 1, 400, gold)
+    ? flock(hoopShape(look.fine), hoops.length, 4, 1, 400)
     : null
 
   const rides = track.rides?.some((r) => r.kind === 'ball')

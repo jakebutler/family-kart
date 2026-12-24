@@ -5,6 +5,10 @@ import { buildOf } from '../packages/contracts/crew'
 import { KART_SCALE } from '../packages/gp/stats'
 import { type PartDetail, withDetail } from '../packages/view/geometry'
 import { Doll } from '../packages/view/gp/doll'
+import { GP_ITEMS } from '../packages/gp/types'
+import { coatMaterial, coatUniforms } from '../packages/view/gp/coat'
+import { Flock } from '../packages/view/gp/flock'
+import * as items from '../packages/view/gp/items'
 import * as giants from '../packages/view/gp/jojo'
 import { buildGpKart } from '../packages/view/gp/karts'
 import { lit, look as looks } from '../packages/view/gp/light'
@@ -107,6 +111,7 @@ function load(look: number) {
   return k
 }
 
+const shelf: { f: Flock; size: number; tris: number[] }[] = []
 const props = new Map<string, Doll>()
 type Make = (far: boolean) => T.Group
 
@@ -170,6 +175,56 @@ Object.assign(window, {
       cam.updateProjectionMatrix()
       renderer.setSize(w, h, false)
       return snap()
+    },
+    /** Everything that karts pick up and throw, side by side. */
+    items(level: 0 | 1, turn: number, w: number, h: number) {
+      for (const other of karts.values()) other.rig.show(-1)
+      for (const other of props.values()) other.show(-1)
+      if (!shelf.length) {
+        const coat = coatMaterial(coatUniforms())
+        const glass = coatMaterial(coatUniforms(), { crystal: true })
+        const soap = coatMaterial(coatUniforms(), { soap: true })
+        const all: [items.Pair, number, T.Material?][] = [
+          [items.boxShape(true), 1, glass],
+          ...items.parcelShapes(true).map((p): [items.Pair, number] => [p, 1]),
+          [items.coinShape(true), 1.5],
+          [items.baubleShape(true), 1.5],
+          [items.hoopShape(true), 0.75],
+          [items.footballShape(true), 0.7],
+          [items.crateShape(true, 1, 1.7), 0.65],
+          ...GP_ITEMS.map((id): [items.Pair, number, T.Material?] => [
+            items.itemShape(id, true),
+            1.25,
+            id === 'bubble' ? soap : coat,
+          ]),
+        ]
+        for (const [pair, size, mat = coat] of all) {
+          const f = new Flock(pair, 1, 2, mat)
+          scene.add(...f.meshes)
+          shelf.push({ f, size, tris: pair.map((g) => g.index!.count / 3) })
+        }
+        console.log(shelf.map((s) => s.tris.join('/')).join('  '))
+      }
+      const cols = 6
+      const rows = Math.ceil(shelf.length / cols)
+      cam.fov = 20
+      cam.position.set(0, 2.1 * rows * 0.5 + 2.2, 24)
+      cam.lookAt(0, (rows - 1) * 1.05 - 0.1, 0)
+      cam.aspect = w / h
+      cam.updateProjectionMatrix()
+      cam.updateMatrixWorld()
+      renderer.setSize(w, h, false)
+      shelf.forEach(({ f, size }, i) => {
+        f.begin()
+        f.swap = level ? 0 : 99
+        const x = ((i % cols) - (cols - 1) / 2) * 1.95
+        const y = (rows - 1 - Math.floor(i / cols)) * 2.1
+        f.add(x, y, 0, turn, i ? 0 : 0.42, i ? 0 : 0.42, size)
+        f.view(cam, 99, 0)
+      })
+      const out = snap()
+      for (const { f } of shelf) for (const m of f.meshes) m.visible = false
+      return out
     },
     tris(name: string) {
       const d = props.get(name)!

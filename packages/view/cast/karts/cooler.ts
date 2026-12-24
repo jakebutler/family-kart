@@ -39,9 +39,11 @@ const SPOTS: Triple[] = [-1, 1].flatMap((a) =>
 )
 const SIZE = Math.hypot(1, T5)
 
-/** A football: black patches with seams that run from each to the next. */
-function football(c: Clay, r: number, w: number) {
-  const h = w * 0.56
+/**
+ * A football: black patches with seams that run from each to the next. `h` is
+ * half its width, for those that are wheels.
+ */
+export function football(c: Clay, r: number, h = r) {
   c.as(MAT.leather, 0.55).ball(
     (x, y, z) => {
       let most = 0
@@ -122,7 +124,7 @@ export const cooler: Ride = {
   wheels: { x: 0.7, front: 0.32, rear: 0.36, width: 0.36 },
   springs: { tone: CORAL, top: 0.48 },
   tire(c, r, w) {
-    football(c, r, w)
+    football(c, r, w * 0.56)
     steel(c, 0.85).disc('#c9d0dc', w * 0.56, 0, 0, r * 0.17, 0.05, 'x', 0.01)
     bolt(c, [w * 0.56 + 0.024, 0, 0], [1, 0, 0], 0.026)
   },

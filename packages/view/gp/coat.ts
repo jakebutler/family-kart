@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { MAT } from '../cast/mats'
-import { stickers } from './decal-sheet'
+import { placeOf, stickers } from './decal-sheet'
 import { lit, litDefines, litKey, LIT_PARS, look } from './light'
 import { hash } from './mesh'
 import { clock } from './world'
@@ -100,6 +100,11 @@ varying vec4 vTone;
 varying vec4 vAlt;
 varying vec3 vSurf;
 flat varying int vKind;
+#ifdef CRYSTAL
+varying vec3 vRay;
+flat varying vec3 vHeart;
+flat varying mat3 vTurn;
+#endif
 attribute vec4 tone;
 attribute vec4 alt;
 attribute vec4 surf;
@@ -132,6 +137,13 @@ void main() {
   mat3 own3 = mat3(instanceMatrix);
   objectNormal = own3 * (objectNormal / vec3(dot(own3[0], own3[0]), dot(own3[1], own3[1]), dot(own3[2], own3[2])));
   transformed = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+#ifdef CRYSTAL
+  // The way from the lens to here, as the box sees it.
+  float grown = dot(own3[0], own3[0]);
+  vRay = position - transpose(own3) * (cameraPosition - instanceMatrix[3].xyz) / grown;
+  vHeart = instanceMatrix[3].xyz;
+  vTurn = own3 / sqrt(grown);
+#endif
 #endif
 #ifdef USE_INSTANCING_COLOR
   // Copies of one thing in many colours: only what is drawn white takes it.
@@ -164,7 +176,6 @@ void main() {
 }`
 
 const FRAGMENT = `
-#define COAT
 uniform vec3 diffuse;
 uniform vec3 emissive;
 uniform float opacity;
@@ -183,6 +194,11 @@ varying vec4 vTone;
 varying vec4 vAlt;
 varying vec3 vSurf;
 flat varying int vKind;
+#ifdef CRYSTAL
+varying vec3 vRay;
+flat varying vec3 vHeart;
+flat varying mat3 vTurn;
+#endif
 #ifdef SHELL
 varying float vLayer;
 uniform float uLayers;
@@ -197,6 +213,9 @@ varying vec3 vViewPosition;
 #include <clipping_planes_pars_fragment>
 ${LIT_PARS}
 uniform float uBrakes, uBeams;
+#ifdef CRYSTAL
+uniform vec4 uAsk;
+#endif
 #ifdef GHOST
 uniform float uFade;
 #endif
@@ -247,6 +266,53 @@ vec3 gleam(vec3 n, vec3 v, vec3 l, float rough, vec3 f0) {
   vec3 F = f0 + (1.0 - f0) * exp2(-9.0 * vh);
   return F * min(D * G * nl, 60.0);
 }
+#ifdef CRYSTAL
+/**
+ * What is inside a box of thick glass: walls that glow in all colours, bright
+ * where they meet, and a question mark that turns in the middle. Alpha is how
+ * much of it hides the road behind.
+ */
+vec4 insideOf(vec3 p, vec3 n) {
+  vec3 ray = normalize(vRay);
+  vec3 bent = refract(ray, n, 0.7);
+  const float H = 0.54;
+  vec3 p0 = clamp(p, -H, H);
+  vec3 far = (sign(bent) * H - p0) * sign(bent) / max(abs(bent), vec3(1e-4));
+  float t = min(far.x, min(far.y, far.z));
+  vec3 q = p0 + bent * t;
+  float turn = dot(q, vec3(0.55, 0.75, 0.4)) * 0.62 + uTime * 0.16 + vHeart.x * 0.07;
+  vec3 hue = 0.5 + 0.5 * cos(6.2832 * (turn + vec3(0.0, 0.33, 0.67)));
+  vec3 c = mix(hue * hue * 1.05, vec3(1.0), 0.02);
+  vec3 a = abs(q) / H;
+  float hi = max(a.x, max(a.y, a.z)), lo = min(a.x, min(a.y, a.z)), mid = a.x + a.y + a.z - hi - lo;
+  float edge = smoothstep(0.84, 1.0, mid);
+  c = c * (0.55 + 0.35 * mid) + edge * (0.5 + 0.5 * hue) * 1.1;
+  // Sparks that drift inside.
+  vec3 dust = texture(uGrain, q * 0.9 + vec3(0.0, uTime * 0.05, 0.0)).rgb;
+  c += smoothstep(0.93, 1.0, dust.r) * 1.4 * step(0.4, dust.g);
+  float solid = 0.62 + 0.3 * edge;
+  // The mark: layers behind each other give it a side.
+  // Seen straight through the glass, or its faces would cut it up.
+  vec3 out3 = normalize(vTurn * ray), from = vTurn * p;
+  vec3 look = normalize(vec3(vHeart.x - cameraPosition.x, 0.0, vHeart.z - cameraPosition.z));
+  float swing = sin(uTime * 1.7 + vHeart.x + vHeart.z) * 0.55;
+  look = vec3(look.x * cos(swing) - look.z * sin(swing), 0.0, look.x * sin(swing) + look.z * cos(swing));
+  vec3 side = vec3(-look.z, 0.0, look.x);
+  float down = max(dot(out3, look), 0.12);
+  for (int i = 5; i >= 0; i--) {
+    float at = (float(i) - 2.5) * 0.036;
+    vec3 x = from + out3 * ((at - dot(from, look)) / down);
+    vec2 uv = vec2(dot(x, side), x.y) / 0.84 + 0.5;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
+    float ink = textureLod(uStickers, vec2(uAsk.x + uv.x * uAsk.z, uAsk.y + uv.y * uAsk.w), 0.0).a;
+    ink = smoothstep(0.4, 0.6, ink);
+    vec3 tone = i == 0 ? mix(vec3(1.25, 0.86, 0.2), vec3(1.7, 1.62, 1.4), uv.y) : vec3(0.7, 0.24, 0.03);
+    c = mix(c, tone, ink);
+    solid = max(solid, ink);
+  }
+  return vec4(c, solid);
+}
+#endif
 #ifdef RICH
 /** Bends a normal by a height and how it changes across and up the picture. */
 vec3 emboss(vec3 n, float hx, float hy) {
@@ -491,6 +557,8 @@ void main() {
 #endif
   } else if (vKind == ${MAT.decal}) {
     vec4 pic = texture2D(uStickers, vMap);
+    // A sticker on the back stays easy to read in the shade.
+    hidden = max(hidden, 0.8);
     if (wear > 0.5) {
       // Printed on rubber: small letters blend into it from afar.
       base = mix(vec3(0.014, 0.015, 0.021), pic.rgb, pic.a * 0.9); rough = 0.6;
@@ -502,7 +570,7 @@ void main() {
     own = 1.0;
     // Brake lamps and head lamps wait for their switch.
     float on = wear > 0.75 ? uBeams : wear > 0.25 ? uBrakes : 1.0;
-    base *= mix(wear > 0.75 ? 0.62 : 0.3, 1.0, on);
+    base *= mix(wear > 0.75 ? 0.62 : 0.16, 1.0, on);
     lacquer = 0.9;
   } else if (vKind == ${MAT.scale}) {
     rough = mix(0.6, 0.3, gloss); wrap = 0.24; f0 = vec3(0.05);
@@ -531,6 +599,41 @@ void main() {
     if (dash > 0.36) base = vAlt.rgb;
   }
 
+  else if (vKind == ${MAT.paper}) {
+    // Paper with foil in its print, laid on from the side that it faces.
+    vec3 side = abs(vRestN);
+    vec2 q = 4.5 * (side.y > 0.7 ? vRest.xz : side.x > side.z ? vRest.zy : vRest.xy);
+    float ink = 0.0;
+    if (wear < 0.17) {
+      vec2 c = fract(q) - 0.5;
+      float odd = mod(floor(q.x) + floor(q.y), 2.0);
+      float a = atan(c.x, c.y), r = length(c);
+      ink = odd < 0.5 ? smoothstep(0.03, -0.03, r - 0.2 - 0.1 * cos(a * 5.0)) : smoothstep(0.03, -0.03, r - 0.13);
+    } else if (wear < 0.5) {
+      float d = fract((q.x + q.y) * 0.9);
+      ink = smoothstep(0.02, 0.05, d) * smoothstep(0.46, 0.43, d) + smoothstep(0.6, 0.62, d) * smoothstep(0.7, 0.68, d);
+    } else if (wear < 0.83) {
+      vec2 c = fract(q * 0.8 + vec2(0.5 * mod(floor(q.y * 0.8), 2.0), 0.0)) - 0.5;
+      float r = length(c), a = mod(atan(c.x, c.y), 1.0472) - 0.5236;
+      vec2 arm = r * vec2(cos(a), abs(sin(a)));
+      float d = min(arm.y, min(abs(arm.x - 0.2 - arm.y * 0.6) + step(0.11, arm.y), abs(arm.x - 0.3 - arm.y * 0.6) + step(0.08, arm.y)) * 0.8);
+      ink = smoothstep(0.045, 0.02, d) * step(r, 0.42);
+    } else {
+      vec2 c = fract(q * 0.85 + vec2(0.5 * mod(floor(q.y * 0.85), 2.0), 0.0)) - 0.5;
+      float tier = c.y < 0.0 ? 0.0 : 1.0;
+      float half2 = tier > 0.5 ? (0.36 - c.y) * 0.6 : (0.1 - c.y) * 0.62;
+      ink = smoothstep(0.02, -0.02, abs(c.x) - half2) * step(-0.3, c.y) + step(abs(c.x), 0.045) * step(-0.4, c.y) * step(c.y, -0.28);
+    }
+    ink = clamp(ink, 0.0, 1.0);
+    base = mix(vTone.rgb, vAlt.rgb, ink);
+    metal = ink * 0.55; rough = mix(0.42, 0.28, ink); lacquer = gloss * 0.6; f0 = vec3(0.05);
+  }
+
+#ifdef CRYSTAL
+  vec4 inside = insideOf(vRest, normalize(vRestN));
+  lacquer = 1.0; rough = 0.1;
+  base = vec3(0.0);
+#endif
 #ifndef SHELL
   // Mud thrown up from below. It dries and dulls whatever it covers.
   if (uMud > 0.01 && vKind != ${MAT.glow} && vKind != ${MAT.eye}) {
@@ -621,6 +724,19 @@ void main() {
 #ifdef SHELL
   diffuseColor.a = cover;
 #endif
+#ifdef SOAP
+  // A film of water: clear in the middle, and all colours toward its rim.
+  float bent = 1.0 - facing;
+  float thick = bent * 2.2 + 0.5 * texture(uNoise, vRest.xy * 0.35 + uTime * 0.03).r + vRest.y * 0.5 + uTime * 0.06;
+  vec3 hue = 0.55 + 0.45 * cos(6.2832 * (thick + vec3(0.0, 0.33, 0.67)));
+  outgoingLight = hue * (0.35 + 0.9 * bent) + film * 1.6 + shine;
+  diffuseColor.a = clamp(0.16 + 0.75 * pow(bent, 1.7) + dot(film + shine, vec3(0.4)), 0.0, 1.0);
+#endif
+#ifdef CRYSTAL
+  float skin = pow(1.0 - facing, 3.0);
+  outgoingLight = inside.rgb * (1.0 - skin * 0.7) + film * 1.4 + skin * 0.3;
+  diffuseColor.a = clamp(max(inside.a, skin) + dot(film, vec3(0.5)), 0.0, 1.0);
+#endif
 #ifdef GHOST
   // Mostly an outline, so that the road shows through.
   float veil = pow(1.0 - facing, 1.6);
@@ -643,19 +759,34 @@ export type CoatOpts = {
   studio?: boolean
   /** Seen through. `uFade` from 0 to 1 is how much of it there is. */
   ghost?: boolean
+  /** The glass box that items come in. */
+  crystal?: boolean
+  /** Soap bubbles. */
+  soap?: boolean
 }
 
 /** The one material of a driver in a kart. */
 export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
   const { shell = false, studio = false, ghost = false } = opts
+  const { crystal = false, soap = false } = opts
   const rich = studio || look.fine
   const mat = new T.MeshLambertMaterial()
   const defines: Record<string, string> = studio ? {} : litDefines()
+  defines.COAT = '1'
   if (rich) defines.RICH = ''
   if (studio) defines.STUDIO = ''
   if (shell) defines.SHELL = ''
   if (ghost) {
     defines.GHOST = ''
+    mat.transparent = true
+    mat.depthWrite = false
+  }
+  if (crystal) {
+    defines.CRYSTAL = ''
+    mat.transparent = true
+  }
+  if (soap) {
+    defines.SOAP = ''
     mat.transparent = true
     mat.depthWrite = false
   }
@@ -670,10 +801,14 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
       uGrain: { value: grainOf() },
       uStickers: { value: stickers() },
     })
+    if (crystal) {
+      const [x0, y0, x1, y1] = placeOf('ask')
+      s.uniforms.uAsk = { value: new T.Vector4(x0, y0, x1 - x0, y1 - y0) }
+    }
     s.vertexShader = VERTEX
     s.fragmentShader = FRAGMENT
   }
-  const key = `coat${studio ? '-studio' : litKey()}${rich ? '-rich' : ''}${shell ? '-shell' : ''}${ghost ? '-ghost' : ''}`
+  const key = `coat${studio ? '-studio' : litKey()}${rich ? '-rich' : ''}${shell ? '-shell' : ''}${ghost ? '-ghost' : ''}${crystal ? '-crystal' : ''}${soap ? '-soap' : ''}`
   mat.customProgramCacheKey = () => key
   return mat
 }
