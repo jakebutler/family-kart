@@ -146,6 +146,8 @@ type Driver = {
   busy?: number
   /** The brake makes a kart hop while nobody races. */
   honked?: boolean
+  /** Until when a phone that lost its line in the lobby is still ready. */
+  keen?: number
   ready: boolean
   input: Input
   connected: boolean
@@ -1107,6 +1109,8 @@ function linkLost(i: number) {
   const d = seats.get(i)
   if (!d || !d.connected) return
   d.connected = false
+  // A phone that is back soon is still ready, and nobody wonders why it waits.
+  if (d.ready && phase === 'lobby') d.keen = performance.now() + 30000
   d.ready = false
   d.input = neutral()
   d.missing = performance.now()
@@ -1166,8 +1170,9 @@ function listen() {
           seq: -1,
           // Back in time for the start, so there is no need to tap again.
           ready:
-            starters.includes(i) &&
-            (pending || phase === 'countdown' || onGrid),
+            (starters.includes(i) &&
+              (pending || phase === 'countdown' || onGrid)) ||
+            (phase === 'lobby' && (d?.keen ?? 0) > performance.now()),
           connected: true,
           missing: 0,
           last: performance.now(),
