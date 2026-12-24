@@ -1041,7 +1041,7 @@ function rack(b: Bag, long: number, seed: number) {
 // -------------------------------------------------------------- on the pavement
 
 /** Lamps with three globes from the days of the picture palaces. */
-function globes(b: Bag, far: boolean) {
+export function globes(b: Bag, far: boolean) {
   const c = '#1f7f86'
   b.kind = MAT.metal
   lathe(
@@ -1203,7 +1203,7 @@ function* pavement(stage: Stage) {
   }
 }
 
-function bench(b: Bag, c: string) {
+export function bench(b: Bag, c: string) {
   b.kind = MAT.wood
   for (let i = 0; i < 4; i++)
     b.box(c, 0, 0.5, -0.16 + i * 0.15, 1.9, 0.05, 0.12)

@@ -1138,7 +1138,7 @@ function* wheelStand(stage: Stage) {
 }
 
 /** A booth with a striped roof. The front looks to +z. */
-function booth(b: Bag, far: boolean, seed: number) {
+export function booth(b: Bag, far: boolean, seed: number) {
   const c = some([CORAL, TURQ, '#e2304f', '#8a5fd6', '#2f7fd0'], seed)
   b.kind = MAT.gloss
   b.box('#fff4dc', 0, 1.7, -1.4, 5, 3.4, 0.2)
