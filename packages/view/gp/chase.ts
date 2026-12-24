@@ -216,8 +216,14 @@ export function frameChase(
   const loop = state.loopBlend
   const toy = state.toyBlend
 
-  const targetYaw = k.yaw
-  state.yaw += wrapPi(targetYaw - state.yaw) * toward(tune.camYawLag)
+  // A kart that spins up a wall does so in front of a quiet lens. Turning with
+  // it would throw it out of the picture.
+  const targetYaw = mag && k.mode === 'spin' ? state.yaw : k.yaw
+  let turn = wrapPi(targetYaw - state.yaw) * toward(tune.camYawLag)
+  // After a spin the kart may face elsewhere: pan there, faster than anybody
+  // steers but not at once.
+  if (mag) turn = clamp(turn, -3 * dt, 3 * dt)
+  state.yaw += turn
   // Out of a cannon a kart runs away from the lens, but not far.
   const follow = Math.min(1, dt * (11 + Math.max(0, v - 40) * 0.22))
   state.x += (k.x - state.x) * follow
@@ -251,7 +257,7 @@ export function frameChase(
   height += (tune.camWaterHeight - height) * water
   if (mag && calm) height *= 1.3
   // Where the road falls away in front, a higher lens sees more of it.
-  const crest = clamp(-bend * 90, 0, 2)
+  const crest = clamp(-bend * 150, 0, 4.2)
   height += crest
   // Climbing and diving tilt the view, more so off the ground.
   const tilt = 0.5 + 0.35 * Math.max(glide, water, shot * 0.8)
