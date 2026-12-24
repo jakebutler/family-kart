@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three'
 import type { ArenaDef, BattleState, Block, Room } from '../../battle'
 import { groundAt, type Space } from '../../battle/space'
 import type { Race } from '../../sim'
@@ -45,6 +46,8 @@ export type ArenaLook = {
   cast(site: Site, phone: boolean): ArenaCast
   /** Particles and glows of its own. */
   fx?(kit: ArenaFx): ThemeFx
+  /** Where shiny things in this room get what they mirror. Else its middle. */
+  mirror?(room: Room): Vector3 | undefined
   /** Grass on ground of kind `leaf`, 0 for none. */
   grass?: number
 }

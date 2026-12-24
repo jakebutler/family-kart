@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { GpKart, GpTrack } from '../../gp/types'
 import { lit, litDefines, LIT_PARS } from './light'
 import { rush, type Run, type Steps } from './steps'
-import { hash, ink, KIND } from './mesh'
+import { hash, ink, KIND, kindOf } from './mesh'
 import { clock, ROUND_FOG, type Turf } from './world'
 
 /** Metres to where the last blades have shrunk away. */
@@ -198,8 +198,7 @@ export class Grass {
     for (let i = 0; i < end; i += 3) {
       if (i % 60_000 === 0) yield 'grass'
       const v = list[i]
-      if (fx[v * 4] > 0 || Math.round((fx[v * 4 + 2] / 255) * 16) !== KIND.leaf)
-        continue
+      if (fx[v * 4] > 0 || kindOf(fx[v * 4 + 2]) !== KIND.leaf) continue
       A.fromArray(pos, v * 3)
       B.fromArray(pos, list[i + 1] * 3).sub(A)
       C.fromArray(pos, list[i + 2] * 3).sub(A)

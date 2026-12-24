@@ -45,6 +45,25 @@ describe('what a camera gets of the scenery', () => {
   })
 })
 
+describe('a room', () => {
+  const caps = capsOf(false, 'high')
+  const p = track.samples[60]
+  const from = (s: number, sees: [number, number][]) => {
+    const plot = new Plot(track, undefined, fineOf(caps))
+    plot.rooms = [{ s0: p.s - 20, s1: p.s + 60, sees }]
+    plot.at(p.s)[0].box('#ff0000', p.x, p.y + 4, p.z, 3, 1, 3)
+    const scenery = new Scenery(plot, false)
+    const eye = lens(p.x, p.y + 4, p.z + 70)
+    return scenery.view(eye, 900, reachOf(caps, false), scenery.roomAt(s))
+  }
+
+  it('hides what cannot be seen from its stretch of road', () => {
+    expect(from(p.s, [[p.s - 9, p.s + 9]])).toBe(12)
+    expect(from(p.s, [[p.s + 90, p.s + 200]])).toBe(0)
+    expect(from(p.s + 80, [[p.s + 90, p.s + 200]])).toBe(12)
+  })
+})
+
 describe('shapes', () => {
   const sides = (away: number, size = 1) =>
     withFine(1, () => {
