@@ -884,6 +884,28 @@ export function supper(b: Bag, far: boolean, stand: Stand) {
   lathe(b, '#cfe3ea', 6, 11.7, 1, glass, 24)
 }
 
+/** The print of a child's bedsheet: moons and stars between two borders. */
+function sheet(u: number, v: number) {
+  const edge = Math.min(u, v, 1 - u, 1 - v)
+  if (edge > 0.03 && edge < 0.055) return '#f7f0dc'
+  if (edge < 0.03) return '#4f7fc4'
+  // One in the middle of every field, every second row shifted.
+  const [x, y] = [u * 7, v * 7]
+  const row = Math.floor(y)
+  const p = (((x + (row % 2) / 2) % 1) - 0.5) * 2
+  const q = ((y % 1) - 0.5) * 2
+  const field = Math.floor(x + (row % 2) / 2) + row * 2
+  const r = Math.hypot(p, q)
+  if (field % 3 === 0) {
+    const moon = r < 0.62 && Math.hypot(p - 0.3, q + 0.12) > 0.5
+    return moon ? '#ffd95a' : '#86aede'
+  }
+  const a = Math.atan2(q, p) + field
+  const star = 0.36 + 0.24 * Math.cos(a * 5)
+  if (r < star) return field % 3 === 1 ? '#fff6dc' : '#ffc46a'
+  return '#86aede'
+}
+
 /** A bedsheet on strings: the roof above the cat's room. */
 export function canopy(
   b: Bag,
@@ -895,7 +917,7 @@ export function canopy(
 ) {
   b.home()
   b.kind = KIND.fabric
-  const n = far ? 8 : 30
+  const n = far ? 10 : 64
   const at = (i: number, j: number): V3 => {
     const [u, v] = [(i / n) * 2 - 1, (j / n) * 2 - 1]
     const [au, av] = [Math.abs(u), Math.abs(v)]
@@ -911,21 +933,17 @@ export function canopy(
     const pull = 1 - 0.13 * d ** 3 * (1 - corner)
     return [u * half * pull, h, v * half * pull]
   }
-  const stripes = ['#e9e2f2', '#c9d6ee', '#e9e2f2', '#f0dfe2']
-  const grid = [0, 1].map((under) =>
-    Array.from({ length: n + 1 }, (_, i) =>
-      Array.from({ length: n + 1 }, (_, j) => {
-        const [x, h, z] = at(i, j)
-        const c = ink(stripes[Math.floor((i / n) * 16) % 4])
-        return b.vert(x, h - under * 0.06, z, c, 0.9 + 0.1 * hash(i * 31 + j))
-      }),
-    ),
-  )
-  const [p, q] = grid
   for (let i = 0; i < n; i++)
     for (let j = 0; j < n; j++) {
-      b.quad(p[i][j + 1], p[i + 1][j + 1], p[i][j], p[i + 1][j])
-      b.quad(q[i + 1][j + 1], q[i][j + 1], q[i + 1][j], q[i][j])
+      const c = ink(sheet(i / n, j / n))
+      for (const under of [0, 1]) {
+        const put = (k: number, m: number) => {
+          const [x, h, z] = at(k, m)
+          return b.vert(x, h - under * 0.06, z, c)
+        }
+        const [p, q] = under ? [i + 1, i] : [i, i + 1]
+        b.quad(put(p, j + 1), put(q, j + 1), put(p, j), put(q, j))
+      }
     }
   if (far) return
   // Strings from every corner, held by pegs, lead up into the dark.

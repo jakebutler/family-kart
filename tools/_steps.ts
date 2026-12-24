@@ -61,3 +61,34 @@ console.log('lamps', plot.lamps.list.length, 'signs', (signs as any).slots.lengt
   const rows = [...sum].sort((a, b) => b[1].t - a[1].t)
   console.log('stamps', Math.round(rows.reduce((n, r) => n + r[1].t, 0) / 1000) + 'k', rows.slice(0, 14).map(([k, o]) => `${k} ${o.n.join('/')} ${Math.round(o.t / 1000)}k`).join('; '))
 }
+{
+  // near triangles in view from vx, vz toward `yaw` (degrees), by kind.
+  const [vx, vz] = (process.argv[3] ?? '-18,8').split(',').map(Number)
+  const yaw = (Number(process.argv[5] ?? 90) * Math.PI) / 180
+  const near = Number(process.argv[6] ?? 42)
+  const out: Record<string, number> = {}
+  for (const [name, p] of [['in', plot], ['out', beyond]] as const) for (const b of p.near) {
+    const pos = (b.pos as any).raw, idx = (b.idx as any).raw, n = b.idx.length, fx = (b.fx as any).raw
+    const kind = new Uint8Array(n / 3)
+    const o = (b.only as any).raw
+    for (let i = 0; i < b.only.length; i += 2) kind.fill(1, o[i] / 3, o[i + 1] / 3)
+    for (let i = 0; i < n; i += 3) {
+      const v = idx[i]
+      const [x, z] = [pos[v * 3] - vx, pos[v * 3 + 2] - vz]
+      const d = Math.hypot(x, z)
+      const tile = 12
+      if (kind[i / 3] && d > near + tile / 2) continue
+      const a = Math.abs(((Math.atan2(x, -z) - yaw + Math.PI * 5) % (Math.PI * 2)) - Math.PI)
+      if (d > tile && a > 1.05) continue
+      const k = name + ' ' + (kind[i / 3] ? 'near' : 'both') + ' ' + fx[v * 4 + 2]
+      out[k] = (out[k] ?? 0) + 1
+    }
+  }
+  const all = Object.entries(out).sort((a, b) => b[1] - a[1])
+  console.log('in view', Math.round(all.reduce((n, r) => n + r[1], 0) / 1000) + 'k', all.slice(0, 16).map(([k, n]) => k + ':' + Math.round(n / 1000) + 'k').join(' '))
+}
+if (process.argv[2] !== 'x') {
+  const cast = look.cast(site, false)
+  const g = (geo: any) => Math.round((geo.index?.count ?? geo.attributes.position.count) / 3 / 100) / 10
+  console.log('cast', cast.actors.map((a: any) => a.rig.meshes.map((m: any) => g(m.geometry)).join('/')).join(' '))
+}

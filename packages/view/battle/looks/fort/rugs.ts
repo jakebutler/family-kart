@@ -14,24 +14,28 @@ export function rug(
   paint: Paint,
   y = 0.045,
 ) {
-  const cell = far ? 1.4 : 0.5
+  const cell = far ? 1.4 : 0.25
   const [w, l] = [x1 - x0, z1 - z0]
   const [nx, nz] = [Math.round(w / cell), Math.round(l / cell)]
+  const patch = (a: number, d: number, e: number, f: number, tone: string) => {
+    const c = ink(tone)
+    const k = 0.96 + 0.08 * hash(a * 7 + e * 3)
+    const put = (x: number, z: number) => b.vert(x, y, z, c, k)
+    b.quad(put(a, f), put(d, f), put(a, e), put(d, e))
+  }
   b.kind = KIND.carpet
-  for (let j = 0; j < nz; j++)
-    for (let i = 0; i < nx; i++) {
-      const c = ink(paint((i + 0.5) / nx, (j + 0.5) / nz))
-      const [a, d] = [x0 + (i * w) / nx, x0 + ((i + 1) * w) / nx]
-      const [e, f] = [z0 + (j * l) / nz, z0 + ((j + 1) * l) / nz]
-      const k = 0.96 + 0.08 * hash(i * 7 + j * 3)
-      const v = [
-        b.vert(a, y, f, c, k),
-        b.vert(d, y, f, c, k),
-        b.vert(a, y, e, c, k),
-        b.vert(d, y, e, c, k),
-      ]
-      b.quad(v[0], v[1], v[2], v[3])
+  for (let j = 0; j < nz; j++) {
+    const [e, f] = [z0 + (j * l) / nz, z0 + ((j + 1) * l) / nz]
+    const at = (i: number) => paint((i + 0.5) / nx, (j + 0.5) / nz)
+    // Stitches of one colour side by side are one piece, up to two metres.
+    for (let i = 0; i < nx;) {
+      const tone = at(i)
+      let to = i + 1
+      while (to < nx && to - i < 8 && at(to) === tone) to++
+      patch(x0 + (i * w) / nx, x0 + (to * w) / nx, e, f, tone)
+      i = to
     }
+  }
   if (far) return
   // A fringe at both short ends.
   b.kind = KIND.fabric

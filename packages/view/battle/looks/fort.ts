@@ -1154,8 +1154,9 @@ const NIGHT = {
   hemiGround: '#6b4a3a',
   hemiPower: 1.05,
   cover: 0.15,
-  exposure: 1.25,
-  bloom: 1.25,
+  exposure: 1.2,
+  bloom: 0.9,
+  dust: 0.12,
   lift: '#05040c',
 }
 
