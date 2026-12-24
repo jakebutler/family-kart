@@ -31,6 +31,18 @@ body.party #shade .panel {
   width: calc(43 * var(--s));
   padding-inline: calc(2.6 * var(--s));
 }
+/* Four players, four prizes and a stamp have to fit as well. */
+body.party #shade .line {
+  padding-block: calc(0.45 * var(--s));
+}
+body.party #shade .panel p {
+  margin: calc(0.5 * var(--s)) 0;
+}
+body.party #shade .fun {
+  margin-top: 0.9vh;
+  gap: 0.8vh;
+  font-size: max(12px, 1.85vh);
+}
 /* One row under the big button. */
 body.party #options {
   gap: calc(0.8 * var(--s));

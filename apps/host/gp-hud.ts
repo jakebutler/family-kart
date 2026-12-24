@@ -35,6 +35,8 @@ let bannerUntil = 0
 let bannerText = ''
 let coachUntil = 0
 let coachText = ''
+/** Whose pane the coach talks in, or -1 for the whole room. */
+let coachSeat = -1
 const lastCoins = new Map<number, number>()
 const lastRoll = new Map<number, number>()
 const dingUntil = new Map<number, number>()
@@ -186,8 +188,9 @@ export function gpBanner(text: string, ms = 1400) {
   bannerUntil = performance.now() + ms
 }
 
-export function gpCoach(text: string, ms = 4200) {
+export function gpCoach(text: string, ms = 4200, seat = -1) {
   taught = -1
+  coachSeat = seat
   coachText = text
   coachUntil = performance.now() + ms
 }
@@ -209,8 +212,13 @@ function showCoach() {
   if (!coach) {
     coach = document.createElement('div')
     coach.id = 'gpCoach'
-    el('game').append(coach)
   }
+  // With several panes it stands in the one that it talks to.
+  const pane =
+    document.querySelectorAll('#views .pane').length > 1 &&
+    document.getElementById('pane' + coachSeat)
+  const home = pane || el('game')
+  if (coach.parentElement !== home) home.append(coach)
   const live = performance.now() < coachUntil
   coach.hidden = !live
   if (live) coach.textContent = coachText
@@ -234,16 +242,21 @@ export function gpTeachItem(k: GpKart, pad: boolean) {
   const { seat } = k
   if (!stored(TEACH_ITEM) && k.item && k.rouletteTicks <= 0) {
     remember(TEACH_ITEM)
-    gpCoach(gpItemTeach(k.item, pad), 5200)
+    gpCoach(gpItemTeach(k.item, pad), 5200, seat)
     taught = seat
   } else if (taught === seat && !k.item) coachUntil = 0
 }
 
-/** Tells this whole room something for the first time that it matters. */
-export function gpTeachOnce(key: string, text: string, ms = 5200) {
+/** Tells one driver something for the first time that it matters. */
+export function gpTeachOnce(
+  key: string,
+  text: string,
+  ms = 5200,
+  seat?: number,
+) {
   if (stored(key)) return
   remember(key)
-  gpCoach(text, ms)
+  gpCoach(text, ms, seat)
 }
 
 function teachFriend(race: Race, k: GpKart) {
@@ -264,7 +277,7 @@ function teachFriend(race: Race, k: GpKart) {
   for (const p of poses) {
     if (p.look !== look || !p.active) continue
     const ahead = (p.s - k.wrapS + lap) % lap
-    if (ahead > 3 && ahead < 60) gpTeachOnce(key, FRIENDS[look], 4600)
+    if (ahead > 3 && ahead < 60) gpTeachOnce(key, FRIENDS[look], 4600, k.seat)
   }
 }
 
@@ -460,6 +473,7 @@ export function gpHud(
         (pad ? 'Tap BRAKE' : 'Tap ↓') +
           ' before a tight bend. A clean corner gives you a boost',
         5200,
+        seat,
       )
     }
     if (k.mode === 'glide' && !stored(TEACH_FLY)) {
@@ -469,6 +483,7 @@ export function gpHud(
           ? 'You can fly! Push the stick up to climb, down to dive'
           : 'You can fly! Press ↑ again to climb, ↓ to dive',
         4600,
+        seat,
       )
     }
     if (k.mode === 'swim' && !stored(TEACH_SWIM)) {
@@ -478,6 +493,7 @@ export function gpHud(
           ? 'Stick down swims deeper, up comes back. Follow the gold rings'
           : '↓ swims deeper, ↑ comes back up. Follow the gold rings',
         4600,
+        seat,
       )
     }
     if (!through) {
@@ -551,6 +567,8 @@ export function gpHudCss() {
 .gp-pane.through :is(.gp-item,.gp-alerts){display:none}
 .gp-pane.through .over{top:17%;font-size:1.7em}
 #game:has(#gpBanner:not([hidden])) .players1 .bt-pane :is(.over,.gp-alerts){visibility:hidden}
+body[data-phase='countdown'] #views .gp-pane .place:not(.bt-lives,.trial-rival){visibility:hidden}
+.pane>#gpCoach{top:9%;bottom:auto;max-width:56%;font-size:clamp(13px,2.1vh,27px)}
 .gp-pane .place.up{animation:gp-place-up .5s var(--spring)}
 .gp-pane .place.down{animation:gp-place-down .4s ease-out}
 .gp-pane .distance{display:none}

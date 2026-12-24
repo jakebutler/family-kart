@@ -352,12 +352,6 @@
 #controller.gp.mirrored.manual-gas #gas {
   order: -1;
 }
-/* The boost bar belongs to the first engine. */
-.gp #drift,
-.gp.live #drift {
-  display: none;
-}
-
 #settings {
   display: flex;
   align-items: center;

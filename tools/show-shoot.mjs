@@ -161,18 +161,33 @@ async function party(page) {
   await wait(9000)
 }
 
-/** Until the first driver is through, or out, while the others go on. */
-async function through(page) {
-  for (let i = 0; i < 60; i++) {
-    const done = await page.evaluate(() => {
-      const r = window.familyKart.race()
-      const out = r.battle?.drivers[r.karts[0].seat]?.out
-      return r.karts[0].finish !== null || (out !== undefined && out >= 0)
+/**
+ * The last seconds of a race as a family sees them, at the speed of a clock.
+ * What was driven ahead of time leaves no best moment behind.
+ */
+async function home(page, name) {
+  const at = () =>
+    page.evaluate(() => {
+      const { karts, gp } = window.familyKart.race()
+      return {
+        lap: Math.max(...gp.karts.map((k) => k.lap)),
+        laps: gp.laps,
+        done: karts[0].finish !== null,
+      }
     })
-    if (done) return
-    await finish(page, 4)
+  for (let i = 0; i < 200; i++) {
+    const { lap, laps } = await at()
+    if (lap >= laps) break
+    await finish(page, 2)
   }
-  said('NOBODY GOT THROUGH')
+  await finish(page, 38)
+  await page.evaluate(() => window.familyKart.drive(true))
+  for (let i = 0; i < 400 && !(await at()).done; i++) await wait(250)
+  await wait(500)
+  await shot(page, name + '-finish')
+  await wait(2500)
+  await shot(page, name + '-following')
+  await page.evaluate(() => window.familyKart.drive(false))
 }
 
 /** The best moment once more, in slow motion. */
@@ -245,7 +260,7 @@ const walk = {
     await finish(page, 60)
     await wait(1500)
     await shot(page, 'four-race-later')
-    await finish(page)
+    await home(page, 'four')
     await recap(page, 'four')
     await party(page)
     await shot(page, 'four-results')
@@ -299,12 +314,7 @@ const walk = {
     await fits(page, 'race-pause')
     await page.locator('#options .btn').first().click()
     await phase(page, 'race')
-    await through(page)
-    await wait(600)
-    await shot(page, 'race-finish')
-    await wait(3000)
-    await shot(page, 'race-following')
-    await finish(page)
+    await home(page, 'race')
     await recap(page, 'race')
     await party(page)
     await shot(page, 'race-results')
@@ -383,8 +393,9 @@ const walk = {
     await page.waitForFunction(() => familyKart.race().gp.flow === 'finish')
     await wait(600)
     await shot(page, 'battle-winner')
+    await wait(1600)
+    await shot(page, 'battle-winner-2')
     await phase(page, 'results')
-    await recap(page, 'battle')
     await party(page)
     await shot(page, 'battle-results')
     await fits(page, 'battle-results')
