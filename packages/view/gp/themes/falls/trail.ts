@@ -18,7 +18,7 @@ export const DECK = ['#c98d52', '#b97c44', '#d49a5e']
 
 const MUD = ink('#5f3f28')
 /** Water over mud. Lacquer takes part in the mirror of the finish. */
-const POOL = ink('#4b4438')
+const POOL = ink('#33291f')
 
 /** Where the dirt is, and where the boards are. */
 const DIRT = [184, 366] as const
@@ -122,7 +122,8 @@ export function* trail(stage: Stage): Steps<void> {
     ]
     join(rows[0], rows[1])
     join(rows[1], rows[2])
-    if (water) b.kind = KIND.gloss
+    // Muddy water: a third of what a mirror shows, over brown.
+    if (water) b.kind = KIND.peel
     const edge = water ? ring(0.82, heart, 0.027) : rows[2]
     const mid = b.vert(...at(s, lat, water ? 0.027 : 0.024), heart)
     for (let i = 0; i < sides; i++) b.tri(mid, edge[i], edge[(i + 1) % sides])
