@@ -517,12 +517,14 @@ function* rim(site: Site): Generator<string, void> {
         if (q > 0.86)
           crate(b, distant, w - 0.04, h, l, {
             seed,
+            rough: true,
             color: corner.hue,
             tapeColor: corner.pale,
           })
         else
           crate(b, distant, w - 0.04, h, l, {
             seed,
+            rough: true,
             open: q > 0.55,
             color: q < 0.1 ? '#e6dcc8' : undefined,
           })

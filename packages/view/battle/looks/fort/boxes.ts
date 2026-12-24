@@ -54,6 +54,8 @@ export type CrateOpts = {
   tapeColor?: string
   /** A band painted round it. */
   band?: string
+  /** Nobody comes close: the waves of its card are painted. */
+  rough?: boolean
 }
 
 /** A box w by h by l metres that stands on the ground round 0, 0. */
@@ -65,11 +67,11 @@ export function crate(
   l: number,
   opts: CrateOpts = {},
 ) {
-  const { seed = 0, open } = opts
+  const { seed = 0, open, rough } = opts
   const color = opts.color ?? kraft(seed)
   b.kind = KIND.cardboard
   if (open) {
-    shell(b, far, w, h, l, color, seed)
+    shell(b, far, w, h, l, color, seed, opts.rough)
     return
   }
   const [x, z] = [w / 2, l / 2]
@@ -83,11 +85,13 @@ export function crate(
     for (const s of [-1, 1])
       card(b, color, lying(s < 0 ? -x : gap, h, z), rect(x - gap, l), {
         ribs: 'u',
+        waves: rough ? [] : s < 0 ? [0, 2, 3] : [0, 1, 2],
       })
   else
     for (const s of [-1, 1])
       card(b, color, lying(-x, h, s > 0 ? z : -gap), rect(w, z - gap), {
         ribs: 'v',
+        waves: rough ? [] : s > 0 ? [0, 1, 3] : [1, 2, 3],
       })
   const wide = opts.tape ?? Math.min(0.95, Math.min(w, l) * 0.34)
   if (wide > 0) {
@@ -144,6 +148,7 @@ function shell(
   l: number,
   color: string,
   seed: number,
+  rough?: boolean,
 ) {
   const [x, z] = [w / 2, l / 2]
   const sides: [V3, V3, V3, number, number][] = [
@@ -163,7 +168,9 @@ function shell(
     if (far) continue
     const long = Math.min(0.75, Math.min(w, l) * 0.45)
     const lift = hash(seed + i * 3.1) * 1.5 - 1.2
-    flap(b, color, [o[0], h, o[2]], u, out, [0, 1, 0], wide, long, lift, -0.12)
+    const from: V3 = [o[0], h, o[2]]
+    const more = { curl: -0.12, rough }
+    flap(b, color, from, u, out, [0, 1, 0], wide, long, lift, more)
   }
 }
 
@@ -647,19 +654,8 @@ export function bulbs(
       const [x, y, z] = marks[j]
       const tone = tones[((k * 7 + seed) % tones.length) | 0]
       if (!far) {
-        b.kind = KIND.plain
-        b.tube(
-          '#1d4a34',
-          x,
-          y + 0.03 * size,
-          z,
-          0.055 * size,
-          x,
-          y - 0.13 * size,
-          z,
-          0.065 * size,
-          6,
-        )
+        b.kind = KIND.rubber
+        b.cone('#1d4a34', x, y - 0.14 * size, z, 0.085 * size, 0.2 * size, 5)
       }
       b.kind = BULB
       b.glow = 0.85

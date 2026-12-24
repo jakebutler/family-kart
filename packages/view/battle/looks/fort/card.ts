@@ -10,12 +10,16 @@ import { type Bag, hash, ink, KIND } from '../../../gp/mesh'
 export type P2 = readonly [number, number]
 export type V3 = readonly [number, number, number]
 
+export const TAPE = KIND.tape
+export const FOIL = KIND.foil
+export const BULB = KIND.bulb
+
 /** Thickness of a sheet, and metres from one wave of its core to the next. */
-export const THICK = 0.14
-const WAVE = 0.2
+export const THICK = 0.12
+const WAVE = 0.22
 const LINER = 0.024
 /** Sides of one wave. */
-const BENDS = 6
+const BENDS = 4
 
 /** Where a flat piece lies: a corner, then its right and its up, each 1 long. */
 export type Frame = { o: V3; u: V3; v: V3 }
@@ -57,6 +61,11 @@ export type CardOpts = {
   back?: string
   /** No waves along its rim: it is folded there, not cut. */
   folded?: boolean
+  /**
+   * Sides of the outline whose waves are modelled, counted from its first
+   * corner. Those of all others are only painted on. All of them if left out.
+   */
+  waves?: readonly number[]
 }
 
 const tone = new T.Color()
@@ -70,6 +79,7 @@ export function card(
   opts: CardOpts = {},
 ) {
   const { thick = THICK, holes = [], ribs = 'v', back = color, folded } = opts
+  const { waves } = opts
   const n = unit(cross(u, v))
   const rim = outline.map(([x, y]) => new T.Vector2(x, y))
   if (T.ShapeUtils.area(rim) < 0) rim.reverse()
@@ -106,7 +116,9 @@ export function card(
       const way = unit(add([u[0] * du, u[1] * du, u[2] * du], v, dv))
       const out = cross(way, n)
       const from = add(add(o, u, p.x), v, p.y)
-      edge(b, color, from, way, out, n, l, thick, run, folded)
+      const deep = !waves || line !== rim || waves.includes(i)
+      const how = folded ? 'folded' : deep ? 'waves' : 'paint'
+      edge(b, color, from, way, out, n, l, thick, run, how)
       run += l
     }
   }
@@ -124,7 +136,7 @@ function edge(
   long: number,
   thick: number,
   run: number,
-  folded?: boolean,
+  how: 'folded' | 'waves' | 'paint',
 ) {
   const g = b.grain(...out, ...way)
   const spot = (a: number, deep: number, down: number, c: T.Color, k = 1) => {
@@ -141,11 +153,26 @@ function edge(
     f(p, r, q)
   }
   const pale = tone.set(color).lerp(ink('#f0cf9c'), 0.35).clone()
-  if (folded || !b.fine || thick < 0.07 || long < 0.02) {
-    strip(0, thick, 0, folded ? ink(color) : pale, b.both)
+  if (how === 'folded' || !b.fine || thick < 0.07 || long < 0.02) {
+    strip(0, thick, 0, how === 'folded' ? ink(color) : pale, b.both)
     return
   }
   const kind = b.kind
+  if (how === 'paint') {
+    b.kind = KIND.flute
+    const at = b.corners
+    strip(0, thick, 0, pale, b.both)
+    // Shifts the painted boards, 12 cm each in the world, onto this one.
+    const { raw } = b.pos
+    const spots = [0, 3].map((i) => [0, 1, 2].map((k) => raw[(at + i) * 3 + k]))
+    const [p, q] = spots
+    const d = p.map((v, k) => v - q[k])
+    const l = Math.hypot(...d) || 1
+    const k = (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / l / THICK
+    for (let i = 0; i < 4; i++) b.fx.raw[(at + i) * 4 + 1] = Math.ceil(k) - k
+    b.kind = kind
+    return
+  }
   strip(0, thick, 0, ink('#a97c4c'), b.rest)
   strip(0, LINER, 0, pale, b.near)
   strip(thick - LINER, thick, 0, pale, b.near)
@@ -263,8 +290,7 @@ export function flap(
   wide: number,
   long: number,
   lift: number,
-  curl = 0.12,
-  slant = 0.06,
+  { curl = 0.12, slant = 0.06, rough = false } = {},
 ) {
   const parts = b.fine ? 3 : 1
   let at = o
@@ -290,7 +316,10 @@ export function flap(
         [wide - next, l],
         [next, l],
       ],
-      { ribs: 'v' },
+      {
+        ribs: 'v',
+        waves: rough ? [] : i + 1 < parts ? [1, 3] : [1, 2, 3],
+      },
     )
     inset = next
     at = add(at, v, l)
@@ -335,9 +364,3 @@ export function tape(
     b.both(vs[i], vs[j], vs[k])
   b.kind = kind
 }
-
-const KINDS_ = KIND as Record<string, number>
-/** Kinds that the shared shader may not have yet. */
-export const TAPE = KINDS_.tape ?? KIND.gloss
-export const FOIL = KINDS_.foil ?? KIND.chrome
-export const BULB = KINDS_.bulb ?? KIND.plain

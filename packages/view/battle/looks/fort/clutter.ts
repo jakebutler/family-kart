@@ -595,6 +595,7 @@ export function chain(
   size = 0.2,
 ) {
   b.kind = KIND.plain
+  b.crisp = true
   for (let i = 0; i + 1 < line.length; i++) {
     const [p, q] = [line[i], line[i + 1]]
     const mid = [0, 1, 2].map((k) => (p[k] + q[k]) / 2)
@@ -616,6 +617,7 @@ export function chain(
     })
     pipe(b, tones[i % tones.length], loop, 0.05, 4)
   }
+  b.crisp = false
 }
 
 /** Tape on the floor along a line, in dashes. */

@@ -92,3 +92,16 @@ if (process.argv[2] !== 'x') {
   const g = (geo: any) => Math.round((geo.index?.count ?? geo.attributes.position.count) / 3 / 100) / 10
   console.log('cast', cast.actors.map((a: any) => a.rig.meshes.map((m: any) => g(m.geometry)).join('/')).join(' '))
 }
+if (key === 'fort') {
+  const p2 = new Plot(track, undefined, fineOf(caps)); const s2 = new Site(def, spaceOf(def), p2, new Signs(), caps)
+  let was = 0, wasK = [0,0,0,0,0,0]; const acc: Record<string, number[]> = {}
+  let from = 0
+  for (const s of look.build(s2) as any) {
+    const b = p2.near[0], idx = (b.idx as any).raw, fx = (b.fx as any).raw
+    const g = String(s).replace(/ ?\d+$/, '')
+    const a = (acc[g] ??= [])
+    for (let i = from; i < b.idx.length; i += 3) { const k = Math.round(fx[idx[i] * 4 + 2] * 64); a[k] = (a[k] ?? 0) + 1 }
+    from = b.idx.length
+  }
+  for (const [g, a] of Object.entries(acc)) console.log(g, a.map((n, k) => [k, n]).filter(([, n]) => n > 1500).sort((p, q) => q[1] - p[1]).map(([k, n]) => k + ':' + Math.round(n / 1000) + 'k').join(' '))
+}
