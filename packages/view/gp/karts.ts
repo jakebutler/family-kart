@@ -76,6 +76,8 @@ export type KartView = Model & {
   lastY: number
   lastTick: number
   lastV: number
+  /** Which way it faced when it was last in control. */
+  spunFrom: number
   squash: number
   /** Fades from 1 or -1 after a zap to another size. */
   pop: number
@@ -125,6 +127,7 @@ export function buildGpKart(
     lastY: 0,
     lastTick: 0,
     lastV: 0,
+    spunFrom: 0,
     squash: 0,
     pop: 0,
     toy: false,
@@ -186,6 +189,7 @@ export function poseKart(
     view.lastY = k.y
     view.lastTick = tick
     view.lastV = v
+    view.spunFrom = k.yaw
     view.toy = !!track && smallAt(track, k.wrapS)
     view.pop = 0
     view.primed = true
@@ -222,7 +226,9 @@ export function poseKart(
     stand.set(k.pitch, -k.yaw, k.roll, 'YXZ')
     yaw = pitch = 0
   }
-  if (k.mode === 'spin') yaw += (tick % 20) * 0.31
+  // Three turns for the eye while the kart makes one, so both end together.
+  if (k.mode === 'spin') yaw += (k.yaw - view.spunFrom) * 2
+  else view.spunFrom = k.yaw
   if (k.trickKind && (k.trickPending || k.mode === 'air')) {
     // The stick picks the stunt: a spin to either side, or a backflip.
     // Slowly where there is little gravity and much time.

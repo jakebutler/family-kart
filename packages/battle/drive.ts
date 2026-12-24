@@ -14,6 +14,7 @@ import {
   HZ,
   pushEvent,
   speedXZ,
+  spinTurn,
   startTrick,
   stickCurve,
   tickTimers,
@@ -399,7 +400,7 @@ export function stepKart(
 
   if (k.mode === 'spin') {
     k.spinLeft = (k.spinLeft ?? 0) - 1
-    k.yaw = wrapPi(k.yaw + 9 * DT)
+    k.yaw = wrapPi(k.yaw + spinTurn(k))
     k.vx *= 0.96
     k.vz *= 0.96
     if (k.spinLeft <= 0) k.mode = 'air'

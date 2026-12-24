@@ -216,14 +216,9 @@ export function frameChase(
   const loop = state.loopBlend
   const toy = state.toyBlend
 
-  // A kart that spins up a wall does so in front of a quiet lens. Turning with
-  // it would throw it out of the picture.
-  const targetYaw = mag && k.mode === 'spin' ? state.yaw : k.yaw
-  let turn = wrapPi(targetYaw - state.yaw) * toward(tune.camYawLag)
-  // After a spin the kart may face elsewhere: pan there, faster than anybody
-  // steers but not at once.
-  if (mag) turn = clamp(turn, -3 * dt, 3 * dt)
-  state.yaw += turn
+  // A kart spins in front of a quiet lens. It comes out facing as it went in.
+  if (k.mode !== 'spin')
+    state.yaw += wrapPi(k.yaw - state.yaw) * toward(tune.camYawLag)
   // Out of a cannon a kart runs away from the lens, but not far.
   const follow = Math.min(1, dt * (11 + Math.max(0, v - 40) * 0.22))
   state.x += (k.x - state.x) * follow
