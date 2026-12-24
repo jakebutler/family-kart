@@ -18,7 +18,7 @@ import { GP_ITEMS, type GpKart } from '../../packages/gp/types'
 import type { Race } from '../../packages/sim'
 import { arena } from '../../packages/battle/session'
 import { padlock, sticker } from '../shared/stickers'
-import { gpKart, gpMustBrake, gpProgress } from './gp-host'
+import { gpApi, gpKart, gpMustBrake, gpProgress } from './gp-host'
 
 const PLACE = ['1st', '2nd', '3rd', '4th']
 const TEACH_ITEM = 'kart:gpTaughtItem'
@@ -26,6 +26,10 @@ const TEACH_BRAKE = 'kart:gpTaughtBrake'
 const TEACH_FLY = 'kart:gpTaughtFly'
 const TEACH_SWIM = 'kart:gpTaughtSwim'
 const TEACH_START = 'kart:gpTaughtStart'
+/** What the coach says when one of these first runs ahead of a driver. */
+const FRIENDS: Record<string, string> = {
+  runner: 'Catch up with Bigfoot! The lights behind him make you faster',
+}
 
 let bannerUntil = 0
 let bannerText = ''
@@ -242,6 +246,27 @@ export function gpTeachOnce(key: string, text: string, ms = 5200) {
   gpCoach(text, ms)
 }
 
+function teachFriend(race: Race, k: GpKart) {
+  const { gp } = race
+  const track = gpTrack()
+  const def = track?.hazards.find((h) => h.look && FRIENDS[h.look])
+  const key = `kart:gpTaught:${def?.look}`
+  if (!gp || !track || !def || stored(key)) return
+  const p = gpApi()
+    ?.hazardPoseLap(
+      track,
+      race.tick,
+      gp.hazards !== false,
+      gp.leaderLap,
+      gp.klass,
+    )
+    .find((q) => q.id === def.id)
+  if (!p?.active) return
+  const lap = track.lapLength
+  const ahead = (p.s - k.wrapS + lap) % lap
+  if (ahead > 3 && ahead < 60) gpTeachOnce(key, FRIENDS[def.look!], 4600)
+}
+
 /** Whoever works the gas can fly off the line. Told until it has worked. */
 function teachStart(race: Race, k: GpKart, pad: boolean) {
   const gp = race.gp
@@ -449,6 +474,7 @@ export function gpHud(
         4600,
       )
     }
+    teachFriend(race, k)
     gpTeachItem(k, pad)
   }
   gpSigns(race)

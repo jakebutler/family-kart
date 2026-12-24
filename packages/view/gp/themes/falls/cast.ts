@@ -252,6 +252,8 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     drone: [drone, 3],
     hosts: [hosts, 4],
   })
+  // A driver whom he overtakes looks through him, not at his fur.
+  roles.runner.lens = 5.2
   // Steve and Mary look at those who come up the trestle.
   const dock = perchOf(stage, DOCK, -1)
   const pair = roles.hosts.rig.root

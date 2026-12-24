@@ -3,6 +3,7 @@ import { reach } from '../../land'
 import { MIST, puff, SPARKS, SPRAY, STEAM } from '../../motes'
 import { MOTE, type MoteSpec } from '../../particles'
 import type { Theme } from '../../theme'
+import { TRAIL } from '../../trails'
 import { FALLS_ALL } from './cascade'
 import { along, hauled, logLine } from './bridge'
 import { FALLS } from './falls'
@@ -71,6 +72,16 @@ const FLASH: MoteSpec = {
   fall: 0,
   drag: 0,
 }
+const RIBBONS = ['#ffd24a', '#ff5a4d', '#7fe0ff']
+const GLITTER: MoteSpec[] = ['#ffe27a', '#ffffff'].map((color) => ({
+  kind: MOTE.star,
+  color,
+  size: 0.42,
+  life: 1.1,
+  grow: -0.3,
+  fall: 0.5,
+  drag: 0.8,
+}))
 const NEEDLES: MoteSpec = {
   kind: MOTE.leaf,
   color: '#3a8452',
@@ -95,7 +106,7 @@ type Vent = {
   size: number
 }
 
-export const fx: Theme['fx'] = ({ track, caps, motes, chance }) => {
+export const fx: Theme['fx'] = ({ track, caps, motes, trails, chance }) => {
   const thin = caps.phone ? 0.4 : 1
   const n = track.samples.length
   const sample = (s: number) => track.samples[((s >> 1) + n) % n]
@@ -217,6 +228,37 @@ export const fx: Theme['fx'] = ({ track, caps, motes, chance }) => {
           1,
         )
       if (!p.active) return true
+      // Ribbons of light wind along behind him, as far as his wind helps.
+      const high = Math.max(0, p.y - p.ground)
+      RIBBONS.forEach((color, i) => {
+        const a = p.turn * 0.42 + (i / RIBBONS.length) * Math.PI * 2
+        const out = Math.cos(a) * 2.1
+        trails.draw(
+          `runner${i}`,
+          TRAIL.light,
+          p.x - tz * out - tx * 2,
+          p.y + 1.5 + Math.sin(a) * 0.95,
+          p.z + tx * out - tz * 2,
+          0.17,
+          color,
+          0.95,
+        )
+      })
+      // Stars lie on the road where it pays to drive.
+      if (high < 3 && chance(70 * thin, f.dt)) {
+        const back = 2 + Math.random() * 3
+        const out = any(2.6)
+        motes.add(
+          GLITTER[Math.random() < 0.7 ? 0 : 1],
+          p.x - tx * back - tz * out,
+          p.ground + 0.3 + Math.random() * 1.5,
+          p.z - tz * back + tx * out,
+          tx * 7 + any(0.8),
+          0.5 + Math.random(),
+          tz * 7 + any(0.8),
+          1,
+        )
+      }
       const low = p.y - p.ground < 0.4
       if (low && chance(34 * thin, f.dt))
         motes.add(
