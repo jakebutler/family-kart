@@ -127,7 +127,8 @@ void main() {
       w -= heave;
       float up = gl_FrontFacing ? 1.0 : -1.0;
       vec3 n = normalize(vec3(-w.x * 0.2, 1.0, -w.y * 0.2)) * up;
-      float sun = sunAt(vPlace, vec3(0.0, 1.0, 0.0)) * cloudAt(vPlace.xz);
+      // What flies over water throws no crisp shadow on it.
+      float sun = stillAt(vPlace, vec3(0.0, 1.0, 0.0)) * cloudAt(vPlace.xz);
       vec3 sunIn = uSunHue * sun * max(uSunDir.y, 0.12);
       vec3 round_ = ambientAt(vec3(0.0, 1.0, 0.0));
       if (up < 0.0) {

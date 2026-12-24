@@ -15,6 +15,21 @@
 body.driving #room {
   visibility: hidden;
 }
+/* After a race the drivers meet there, beside the table. */
+:root:not(.replaying) body.party #room {
+  visibility: visible;
+}
+:root:not(.replaying) body.party #game > * {
+  visibility: hidden;
+}
+body.party #shade {
+  place-items: center end;
+  padding-right: calc(3 * var(--s));
+  background: linear-gradient(90deg, transparent 40%, rgba(26, 10, 30, 0.55));
+}
+body.party #shade .panel {
+  width: calc(43 * var(--s));
+}
 #lobby {
   position: fixed;
   inset: 0;
@@ -157,6 +172,10 @@ body.driving #room {
 }
 #seat3 {
   --x: 0.84;
+}
+:root:has(#room:not(.lit)) .seat {
+  --y: 0.52;
+  width: calc(14 * var(--s));
 }
 /* Before the first one is here, the presents speak for themselves. */
 #lobby[data-guests='0'] .seat {

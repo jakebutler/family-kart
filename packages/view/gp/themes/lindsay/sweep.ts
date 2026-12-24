@@ -34,14 +34,21 @@ export const BENDS = CUTS.flatMap((n, k) =>
   ),
 ).concat(1)
 
-/** Height of what one sees there: flat pieces lie a little above the curve. */
-export function skinAt(p: GpSample, lat: number) {
+/** The same as it is drawn from afar, and always on phones. */
+const FAR_BENDS = [-1, -0.8, -0.5, 0, 0.5, 0.8, 1]
+
+/**
+ * Height of what one sees there: flat pieces lie a little above the curve.
+ * From afar they are longer as well, so what lies on them keeps its distance.
+ */
+export function skinAt(p: GpSample, lat: number, far = false) {
   const w = (u: number) => u * (u < 0 ? p.leftW : p.rightW)
-  for (let i = 0; i + 1 < BENDS.length; i++) {
-    const [a, b] = [w(BENDS[i]), w(BENDS[i + 1])]
-    if (lat > b && i + 2 < BENDS.length) continue
+  const bends = far ? FAR_BENDS : BENDS
+  for (let i = 0; i + 1 < bends.length; i++) {
+    const [a, b] = [w(bends[i]), w(bends[i + 1])]
+    if (lat > b && i + 2 < bends.length) continue
     const u = (lat - a) / (b - a)
-    return floorAt(p, a) * (1 - u) + floorAt(p, b) * u
+    return floorAt(p, a) * (1 - u) + floorAt(p, b) * u + (far ? 0.07 : 0)
   }
   return floorAt(p, lat)
 }
@@ -54,24 +61,24 @@ export function sweep(
   stage: Stage,
   s0: number,
   s1: number,
-  cut: (s: number, p: GpSample) => Cut,
+  cut: (s: number, p: GpSample, far: boolean) => Cut,
   tone: (s: number, k: number) => string | null,
   o: Path = {},
 ) {
   const { step = 2, long = 8, kind = KIND.plain, glow = 0, near, both } = o
-  const points = (s: number) => {
+  const points = (s: number, far: boolean) => {
     const p = sampleAt(stage.track, s)
-    return cut(s, p).map(
+    return cut(s, p, far).map(
       ([lat, up]) =>
         [p.x - p.nx * lat, p.y - p.ny * lat + up, p.z - p.nz * lat] as const,
     )
   }
   for (const far of near ? [false] : [false, true]) {
     const by = far ? long : step
-    let last = points(s0)
+    let last = points(s0, far)
     for (let s = s0; s < s1 - 0.01; s += by) {
       const t = Math.min(s1, s + by)
-      const next = points(t)
+      const next = points(t, far)
       const b = stage.plot.at(s)[far ? 1 : 0]
       b.kind = kind
       b.glow = glow

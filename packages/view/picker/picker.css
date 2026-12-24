@@ -237,11 +237,15 @@
 .picker-outfits b {
   min-width: 0;
   font: 900 calc(13 * var(--u)) / 1.05 var(--type);
-  overflow-wrap: anywhere;
 }
+/* Three of them share the row, and "Astronaut" is one long word. */
 .picker-outfits button:nth-last-child(3):first-child .picker-face,
 .picker-outfits button:nth-last-child(3):first-child ~ button .picker-face {
-  width: calc(44 * var(--u));
+  width: calc(40 * var(--u));
+}
+.picker-outfits button:nth-last-child(3):first-child b,
+.picker-outfits button:nth-last-child(3):first-child ~ button b {
+  font-size: calc(10.5 * var(--u));
 }
 @media (prefers-reduced-motion: reduce) {
   .picker button {

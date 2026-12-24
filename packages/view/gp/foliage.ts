@@ -654,6 +654,13 @@ const oak = broad('oak', ['#2f6b34', '#8cc152', '#7a5136', '#8cc152'], {
   dense: 5.2,
   droop: 0.2,
 })
+/** The same with small leaves, for trees that one drives right up to. */
+const lime = broad(
+  'lime',
+  ['#2f6b34', '#8cc152', '#7a5136', '#8cc152'],
+  { long: 0.235, wide: 0.62, fan: 7, dense: 12, droop: 0.2 },
+  { seed: 4, n: 9 },
+)
 const fruited = broad(
   'fruit tree',
   ['#2f7a34', '#6cb44c', '#7a5136', '#ff9a2e'],
@@ -1876,6 +1883,7 @@ export const PLANTS = {
   blossom: citrus(true),
   olive,
   oak,
+  lime,
   fruited,
   maple,
   cherry,

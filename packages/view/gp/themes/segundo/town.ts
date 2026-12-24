@@ -18,7 +18,7 @@ import {
   streetLamp,
   umbrella,
 } from '../../town'
-import { across, anywhere, C } from './draw'
+import { across, anywhere, C, loft } from './draw'
 import { inland } from './ground'
 import { FLEET, parked } from './planes'
 import { otto } from './things'
@@ -740,8 +740,9 @@ function* kerbside(stage: Stage) {
 
 function grid(stage: Stage) {
   for (const [s, lat] of [
-    [S.lap - 6, -19.4],
-    [S.lap - 5, 19.6],
+    // In the gaps between the shops.
+    [1, -19.4],
+    [S.lap - 26, 19.6],
   ]) {
     const at = stage.site(s, lat, stage.sample(s).y)
     const base = s * 1.7 + lat
@@ -772,6 +773,66 @@ function grid(stage: Stage) {
     11,
     1.4,
   )
+}
+
+/** What is painted on Main Street: crossings, and which way the planes go. */
+function paintwork(stage: Stage) {
+  const white = '#f4f1e6'
+  const patch = (s0: number, s1: number, a: number, z: number, color = white) =>
+    loft(
+      stage,
+      s0,
+      s1,
+      4,
+      [
+        [a, 0.03],
+        [z, 0.03],
+      ],
+      () => ({ color }),
+    )
+  for (const s of [S.dunes + 9])
+    for (let i = 0; i < 9; i++) {
+      const a = -9.4 + i * 2.16
+      patch(s, s + 3.4, a, a + 1.16, i % 2 ? '#ffd23a' : white)
+    }
+  // An airliner as wide as a lane, seen from above, on both lanes.
+  const plane = [
+    [0, 0.16],
+    [0.5, 0.46],
+    [3.6, 0.46],
+    [3.7, 2.5],
+    [4.5, 2.5],
+    [5.9, 0.46],
+    [7.6, 0.46],
+    [7.7, 1.15],
+    [8.2, 1.15],
+    [8.8, 0.3],
+    [9.2, 0.1],
+  ]
+  for (const [s0, lat] of [
+    [38, -5.2],
+    [44, 5.2],
+    [S.lap - 15, -5.2],
+    [S.lap - 20, 5.2],
+  ])
+    for (let i = 0; i + 1 < plane.length; i++) {
+      const [d0, w0] = plane[plane.length - 1 - i]
+      const [d1, w1] = plane[plane.length - 2 - i]
+      loft(
+        stage,
+        s0 + 9.2 - d0,
+        s0 + 9.2 - d1,
+        4,
+        (s) => {
+          const w = s < s0 + 9.2 - (d0 + d1) / 2 ? w0 : w1
+          return [
+            [lat - w, 0.032],
+            [lat + w, 0.032],
+          ]
+        },
+        () => ({ color: white }),
+      )
+    }
 }
 
 /** Streets of bungalows with palms, cars and lawns, as far as the haze. */
@@ -1070,6 +1131,7 @@ export function* town(stage: Stage) {
   yield* shops(stage)
   yield* kerbside(stage)
   grid(stage)
+  paintwork(stage)
   yield 'grid'
   layover(stage)
   yield 'layover'

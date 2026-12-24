@@ -255,11 +255,16 @@ mountGpPad(
 onBusy(() => {
   if (pad && status) pad.send({ t: 'busy', gen: status.gen })
 })
+/** When the driver was last chosen for good, which also says "I am ready". */
+let eager = 0
 mountDriver(
   (look) => {
     if (pad && status) pad.send({ t: 'look', gen: status.gen, look })
   },
-  () => !desiredReady && ready.click(),
+  () => {
+    if (!desiredReady) ready.click()
+    eager = Date.now()
+  },
 )
 /** `neutral` leaves out the tilt, which never rests at zero by itself. */
 function send(neutral = false) {
@@ -344,10 +349,10 @@ function paintGpPad(state: Status) {
   flight.hidden = !(state.gp.gliding || state.gp.swimming)
   const words = state.gp.swimming ? '↑ Up · ↓ Deeper' : '↑ Climb · ↓ Dive'
   if (flight.textContent !== words) flight.textContent = words
-  el('gpLap').textContent = 'LAP ' + state.gp.lap + '/' + state.gp.laps
+  el('gpLap').textContent = 'Lap ' + state.gp.lap + '/' + state.gp.laps
   const progress = document.getElementById('progress')
   if (progress)
-    progress.textContent = 'LAP ' + state.gp.lap + '/' + state.gp.laps
+    progress.textContent = 'Lap ' + state.gp.lap + '/' + state.gp.laps
   const coinIcon = el('gpCoinIcon')
   if (!coinIcon.dataset.ready) {
     coinIcon.innerHTML = gpCoinSvg()
@@ -541,6 +546,7 @@ gift.addEventListener('keydown', (event) => {
     useGift(event)
 })
 ready.addEventListener('click', () => {
+  eager = 0
   if (!connected || ready.hidden || !prompt.hidden) return
   desiredReady = !desiredReady
   send()
@@ -689,7 +695,9 @@ async function connect(code: string, requested?: number) {
       if (newEpoch) {
         void keepAwake()
         if (status?.gen !== state.gen) seq = 0
-        desiredReady = state.ready
+        // Who said "Let's go!" while the line was down still means it.
+        desiredReady =
+          state.ready || (state.phase === 'lobby' && Date.now() - eager < 20000)
         remember(key + ':slot', String(p.slot))
         remember(key + ':token', token)
         history.replaceState(
