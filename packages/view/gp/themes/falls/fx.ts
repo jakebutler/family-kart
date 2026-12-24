@@ -11,7 +11,7 @@ import { DIVE } from './life'
 import { BURNER, hallAt, SAWS, STACK } from './mill'
 import { RIPPLES } from './pups'
 import { DEPOT, LINE } from './street'
-import { pools } from './trail'
+import { POOLS } from './trail'
 import { CABIN } from './woodland'
 
 /** Clouds of spray that drift over the river and take their time. */
@@ -111,7 +111,6 @@ export const fx: Theme['fx'] = ({ track, caps, motes, trails, chance }) => {
   const n = track.samples.length
   const sample = (s: number) => track.samples[((s >> 1) + n) % n]
   const line = logLine(track)
-  const water = pools(track.samples)
   const any = (m: number) => (Math.random() - 0.5) * m
   const stack = hallAt(STACK.x, STACK.y + 0.4, STACK.z)
   const chimney = {
@@ -449,7 +448,7 @@ export const fx: Theme['fx'] = ({ track, caps, motes, trails, chance }) => {
         const s = k.wrapS
         const woods = s > 176 && s < 400
         if (s > 184 && s < 366 && !k.airTicks && Math.hypot(k.vx, k.vz) > 5)
-          for (const w of water) {
+          for (const w of POOLS) {
             const p = sample(w.s)
             const lat = w.lat
             const dx = k.x - p.x + p.nx * lat
