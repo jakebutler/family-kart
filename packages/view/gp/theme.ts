@@ -219,6 +219,8 @@ export type Theme = {
   /** What stops karts at the edge. `bend`: this is the outside of a corner. */
   rail(p: GpSample, side: number, n: number, bend: boolean): Rail | null
   spans?: readonly Span[]
+  /** A tunnel in which karts and drivers are seen through, by station. */
+  xray?: readonly [s0: number, s1: number]
   /**
    * Stretches from which only some of the scenery can be seen. The rest is not
    * drawn from there: neither near nor far shapes, nor whatever is stamped.
@@ -290,6 +292,11 @@ export type Theme = {
     /** What the water itself looks like, shallow and deep. */
     shoal?: string
     basin?: string
+    /**
+     * Where something falls into flat water, 8 places at most: it boils white
+     * for `r` metres, and rings run out from there. `power` is 0 to 1.
+     */
+    churn?(stage: Stage): { x: number; z: number; r: number; power: number }[]
     /** Colour and reach of the view under water. */
     fog?: { color: string; near: number; far: number }
   }

@@ -17,6 +17,8 @@ export type Finishing = {
   wobble: number
   /** Hot air: place on the pane, its radius there, and how much it bends. */
   heat: T.Vector4[]
+  /** Metres from the lens to each. What stands before it stays as it is. */
+  hot: number[]
   time: number
   /** 0..1: the edges of the picture streak past, for boosts. */
   rush: number
@@ -39,6 +41,7 @@ export const blankFinishing = (): Finishing => ({
   vignette: 0,
   wobble: 0,
   heat: [],
+  hot: [],
   time: 0,
   rush: 0,
   focus: 0,
@@ -211,7 +214,7 @@ void main() {
   float phase = 0.16 + 0.5 * pow(max(0.0, s), 4.0) + 1.7 * pow(max(0.0, s), 24.0);
   if (uUnder > 0.5) phase = 0.35 + 0.8 * pow(max(0.0, s), 3.0);
   float noise = dots(gl_FragCoord.xy + floor(fract(uTime * 7.0) * 8.0) * 5.588);
-  vec3 sum = vec3(0.0);
+  vec3 sum = vec3(0.0), lamps = vec3(0.0);
   float last = 0.0;
   for (int i = 0; i < MARCH; i++) {
     float u = (float(i) + noise) / float(MARCH);
@@ -248,12 +251,14 @@ void main() {
       if (hue.r + hue.g + hue.b > 0.01) {
         vec4 aim = texture2D(uLampAim, k);
         float gone = (aim.z - p.y) / max(aim.w, 1.0);
-        sum += hue * max(0.0, 1.0 - gone * gone) * uLamps * uAir.w * dt * exp(-t * 0.03);
+        lamps += hue * max(0.0, 1.0 - gone * gone) * uLamps * uAir.w * dt * exp(-t * 0.03);
       }
     }
 #endif
   }
-  gl_FragColor = vec4(min(sum, vec3(4.0)), 1.0);
+  // A room full of lamps has a glow, but its far wall keeps its colours.
+  sum += lamps / (1.0 + 8.0 * max(lamps.r, max(lamps.g, lamps.b)));
+  gl_FragColor = vec4(sum / (1.0 + 0.4 * max(sum.r, max(sum.g, sum.b))), 1.0);
 }`
 
 /** Sixteen dots at once: exactly what it takes to be rid of the noise. */
@@ -394,6 +399,7 @@ uniform vec2 uStep, uRange;
 uniform float uExposure, uBloom, uSaturation, uContrast, uVignette, uWobble, uTime;
 uniform float uRush, uFocus, uSoft, uSharp;
 uniform vec4 uHeat[4];
+uniform float uHot[4];
 uniform vec3 uLift, uGain, uOn;
 ${DECODE}
 /**
@@ -401,7 +407,7 @@ ${DECODE}
  * lets bright light roll off to white.
  */
 vec3 film(vec3 x) {
-  const float m = 0.24, l = 0.36, c = 1.12, a = 1.04;
+  const float m = 0.18, l = 0.34, c = 1.06, a = 1.05;
   const float l0 = (1.0 - m) * l / a;
   const float s0 = m + l0, s1 = m + a * l0;
   const float c2 = a / (1.0 - s1);
@@ -459,15 +465,18 @@ vec3 developed(vec2 at) {
 }
 void main() {
   vec2 at = vAt;
-  // Hot air bends what is behind it.
+  // Hot air bends what is behind it, and nothing that stands before it.
+  float deep = uHeat[0].w > 0.0 ? deepAt(vAt) : 0.0;
   for (int i = 0; i < 4; i++) {
     if (uHeat[i].w <= 0.0) break;
+    if (deep < uHot[i]) continue;
     vec2 to = (vAt - uHeat[i].xy) * vec2(uStep.y / uStep.x, 1.0) / uHeat[i].z;
-    float k = max(0.0, 1.0 - dot(to, to)) * uHeat[i].w;
+    float k = max(0.0, 1.0 - dot(to, to)) * uHeat[i].w * smoothstep(uHot[i], uHot[i] + 4.0, deep);
     if (k > 0.0) {
       vec2 q = vAt * vec2(uStep.y / uStep.x, 1.0) / uHeat[i].z * 5.0;
-      at += k * 0.045 * uHeat[i].z * vec2(sin(q.y * 3.1 + uTime * 17.0 + sin(q.x * 2.0 + uTime * 9.0) * 1.6),
+      vec2 bent = at + k * 0.022 * uHeat[i].z * vec2(sin(q.y * 3.1 + uTime * 17.0 + sin(q.x * 2.0 + uTime * 9.0) * 1.6),
         cos(q.x * 2.7 - uTime * 13.0 + sin(q.y * 2.3 - uTime * 11.0) * 1.4));
+      if (deepAt(bent) > uHot[i]) at = bent;
     }
   }
   if (uWobble > 0.0)
@@ -479,7 +488,7 @@ void main() {
     // Streaks away from where the road vanishes. The kart itself stays sharp.
     vec2 way = at - vec2(0.5, 0.56);
     float far = length(way * vec2(1.0, 0.8));
-    float reach = uRush * 0.085 * smoothstep(0.2, 0.7, far)
+    float reach = uRush * 0.055 * smoothstep(0.22, 0.7, far)
       * (1.0 - 0.85 * smoothstep(0.2, 0.08, abs(at.x - 0.5)) * step(at.y, 0.56));
     if (reach > 0.001) {
       vec3 sum = c;
@@ -513,7 +522,7 @@ void main() {
   c += texture2D(uGlow, at).rgb * uBloom;
   // An eye that comes in from the sun sees more after a moment.
   float light = exp2(texture2D(uEye, vec2(0.5)).r);
-  c *= uExposure * clamp(pow(0.2 / max(light, 0.001), 0.42), 0.74, 1.7);
+  c *= uExposure * clamp(pow(0.27 / max(light, 0.001), 0.5), 0.78, 1.75);
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(grey), c, uSaturation), 0.0);
   // Half by the brightest channel, which keeps hues; half by each, which lets
@@ -713,6 +722,7 @@ export class Finish {
       uVignette: 0,
       uWobble: 0,
       uHeat: [0, 1, 2, 3].map(() => new T.Vector4()),
+      uHot: [0, 0, 0, 0],
       uTime: 0,
       uRush: 0,
       uFocus: 1,
@@ -888,6 +898,7 @@ export class Finish {
     u.uHeat.value.forEach((h: T.Vector4, i: number) =>
       f.heat[i] ? h.copy(f.heat[i]) : h.set(0, 0, 1, 0),
     )
+    f.heat.forEach((_, i) => (u.uHot.value[i] = f.hot[i] ?? 0))
     u.uTime.value = f.time
     u.uRush.value = f.rush
     u.uFocus.value = Math.max(0.5, f.focus)

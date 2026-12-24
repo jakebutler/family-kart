@@ -23,11 +23,11 @@ import { spanAt } from './course'
 import { Decals, DECAL } from './decals'
 import { type Place, STILL, Surroundings } from './env'
 import { buildFx } from './fx'
-import { cheerOf } from '../mood'
-import { Attention } from './attention'
+import { Acting } from './acting'
+import { scanAt } from './coat'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
-import { buildGpKart, type KartView, poseKart, showKart } from './karts'
+import { gpKartSteps, type KartView, poseKart, showKart } from './karts'
 import type { Trim } from './governor'
 import type { Lamps } from './lamps'
 import { lean } from './lean'
@@ -110,7 +110,7 @@ export class GpWorld {
   /** Hazards that somebody ran into, and when. */
   protected struck = new Map<number, number>()
   protected boarded = new Map<number, number>()
-  protected decals = new Decals(260)
+  protected decals!: Decals
   protected shells!: Shells
   protected fx!: ReturnType<typeof buildFx>
   protected signs!: T.Mesh
@@ -141,7 +141,9 @@ export class GpWorld {
   protected split = false
   /** Cameras served in the last frame, and so far in this one. */
   protected panes = 0
-  protected attention = new Attention()
+  protected acting = new Acting()
+  /** Where an X-ray tunnel begins and ends, if there is one. */
+  private xray?: readonly [number, number]
   protected served = 0
   protected lamps!: Lamps
   protected grass: Grass | null = null
@@ -256,6 +258,7 @@ export class GpWorld {
     this.toys = buildToys(track, theme.toys, phone)
     // Karts choose for themselves.
     pen.fine = 0
+    this.decals = new Decals(260)
     this.shells = new Shells(phone ? 48 : 96)
     this.fx = buildFx(track, this.caps, theme, this.decals, this.shells)
     if (film) {
@@ -303,8 +306,10 @@ export class GpWorld {
     for (const o of [this.scenery, this.festive, this.water, this.sky])
       o?.mesh.layers.enable(STILL)
     for (const o of [this.signs, hemi, sun]) o.layers.enable(STILL)
+    this.xray = theme.xray
+    if (theme.xray) scanAt(track, theme.xray)
     for (const [i, look] of crew.entries()) {
-      this.sit(look, i)
+      yield* this.sitting(look, i)
       yield 'kart'
     }
     this.scene.updateMatrixWorld(true)
@@ -316,10 +321,19 @@ export class GpWorld {
     looks.forEach((look, i) => this.sit(look, i))
   }
   protected sit(look: number, i: number) {
+    rush(this.sitting(look, i))
+  }
+  protected *sitting(look: number, i: number): Steps<void> {
     const old = this.karts[i]
     if (old?.look === look) return
     old?.rig.dispose()
-    const k = buildGpKart(look, this.caps.quality, this.holiday)
+    const k = yield* gpKartSteps(
+      look,
+      this.caps.quality,
+      this.holiday,
+      false,
+      !!this.xray,
+    )
     this.karts[i] = k
     k.rig.addTo(this.scene)
   }
@@ -363,13 +377,16 @@ export class GpWorld {
     this.plan()
     this.decals.begin()
     this.shells.begin()
-    this.attention.update(gp.karts, race.tick)
+    this.acting.update(race, gp, this.track)
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
       if (!view) continue
-      view.cheer = cheerOf(race, k.seat)
-      view.glance = this.attention.of(k.seat)
+      view.part = this.acting.of(k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface, this.track)
+      if (this.xray) {
+        const [s0, s1] = this.xray
+        view.rig.scan(k.wrapS > s0 - 9 && k.wrapS < s1 + 9)
+      }
       notePipes(k.seat, view)
       this.decals.owner = k.seat
       this.shadow(k)
@@ -733,7 +750,10 @@ export class GpWorld {
     f.time = this.time
     f.rush = this.reduced ? 0 : this.streak
     f.cut = this.sharp
-    f.heat = this.reduced ? [] : this.hot(cam)
+    const hot = this.reduced ? [] : this.hot(cam)
+    f.heat = hot.map((h) => h.at)
+    // Whose exhaust it is stays sharp too.
+    f.hot = hot.map((h) => h.far + 2.6)
     if (under) this.finish.breeze(0.024, deep.far * 0.8, 0, 0.02, true)
     else this.day.breeze(this.finish)
     this.finish.end(gl, cam, left, bottom, w, h, f, this.share!, pane)
@@ -753,11 +773,10 @@ export class GpWorld {
         const r = size / far / tall / 2
         at.applyMatrix4(cam.projectionMatrix)
         if (Math.abs(at.x) > 1.3 || Math.abs(at.y) > 1.3) return []
-        return [
-          new T.Vector4(at.x / 2 + 0.5, at.y / 2 + 0.5, r, Math.min(1, k)),
-        ]
+        const [u, v] = [at.x / 2 + 0.5, at.y / 2 + 0.5]
+        return [{ at: new T.Vector4(u, v, r, Math.min(1, k)), far }]
       })
-      .sort((a, b) => b.z - a.z)
+      .sort((a, b) => b.at.z - a.at.z)
       .slice(0, 4)
   }
 

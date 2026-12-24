@@ -4,7 +4,7 @@ export const TIER = ['#dfe8f2', '#49d6ff', '#ffa02e', '#ff5ce0']
 export const PARTY = ['#ff5a4a', '#ffd24a', '#4ad0ff', '#7dff6a', '#d070ff']
 
 const DUST: Record<string, string> = {
-  grass: '#a3c878',
+  grass: '#c6bf8e',
   dirt: '#c9a06c',
   road: '#d5d8dc',
   ice: '#e8f6ff',
