@@ -10,6 +10,7 @@ import { DIVE } from './life'
 import { BURNER, hallAt, SAWS, STACK } from './mill'
 import { RIPPLES } from './pups'
 import { DEPOT, LINE } from './street'
+import { pools } from './trail'
 import { CABIN } from './woodland'
 
 /** Clouds of spray that drift over the river and take their time. */
@@ -58,6 +59,8 @@ const LEAF: MoteSpec[] = ['#e8a02c', '#d9562b', '#f0c440'].map((color) => ({
   fall: 1.1,
   drag: 1.6,
 }))
+/** Brown water that wheels throw up. */
+const SPLASH: MoteSpec = { ...SPRAY, color: '#d8c9ae', size: 0.3, life: 0.7 }
 const RIPPLE: MoteSpec = { ...SPRAY, size: 0.3, life: 0.9, fall: 0.4 }
 
 /** Places that smoke all day: how thick, and what comes out. */
@@ -78,6 +81,7 @@ export const fx: Theme['fx'] = ({ track, caps, motes, chance }) => {
   const n = track.samples.length
   const sample = (s: number) => track.samples[((s >> 1) + n) % n]
   const line = logLine(track)
+  const water = pools(track.samples)
   const any = (m: number) => (Math.random() - 0.5) * m
   const stack = hallAt(STACK.x, STACK.y + 0.4, STACK.z)
   const chimney = {
@@ -327,6 +331,28 @@ export const fx: Theme['fx'] = ({ track, caps, motes, chance }) => {
       for (const k of karts) {
         const s = k.wrapS
         const woods = s > 176 && s < 400
+        if (s > 184 && s < 366 && !k.airTicks && Math.hypot(k.vx, k.vz) > 5)
+          for (const w of water) {
+            const p = sample(w.s)
+            const lat = w.lat
+            const dx = k.x - p.x + p.nx * lat
+            const dz = k.z - p.z + p.nz * lat
+            const ds = (dx * p.tx + dz * p.tz) / w.long
+            const dl = (dx * p.nx + dz * p.nz) / (w.wide + 0.5)
+            if (ds * ds + dl * dl > 1 || !chance(130 * thin, f.dt)) continue
+            const side = Math.random() < 0.5 ? -1 : 1
+            const out = side * (2 + Math.random() * 4)
+            motes.add(
+              SPLASH,
+              k.x + p.nx * side * 0.7,
+              k.y + 0.12,
+              k.z + p.nz * side * 0.7,
+              p.nx * out + p.tx * 5,
+              2.5 + Math.random() * 3.5,
+              p.nz * out + p.tz * 5,
+              1.4,
+            )
+          }
         const night = f.lap >= 3
         if (woods && chance(5 * thin, f.dt)) {
           const p = sample(s + 14 + Math.random() * 30)
