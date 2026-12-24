@@ -155,6 +155,13 @@
   color: #fbeed2;
 }
 
+/* A small window has room for two of them */
+@media (max-height: 640px) {
+  #shade .fun li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
 /* On the card of a course */
 .setup .picks .grand[aria-pressed] .picture .trial-badge {
   position: absolute;

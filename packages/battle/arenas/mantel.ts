@@ -112,7 +112,7 @@ const springs: Spring[] = []
     for (const q of [-1, 1])
       b.box('shedwall', x + 9 + s * 5, -4 + q * 5.6, 0.8, 5.8, UNDER)
   b.box('shedroof', x + 9, -4, 10.8, 17, DECK, over)
-  b.ramp('crates', x + 9, -17.4, 5.4, 10, deg(180), 0, DECK)
+  b.ramp('crates', x + 9, -17.4, 4.4, 10, deg(180), 0, DECK)
   b.patch({
     x: x + 9,
     z: -4,

@@ -39,15 +39,18 @@ const laps: LapSky[] = [
     near: 80,
     far: 330,
     // Darker than usual: hundreds of small fires light this one.
-    zenith: '#0a1145',
-    horizon: '#5a68b8',
-    fog: '#38478f',
-    hemiSky: '#7f98e6',
-    sunPower: 1.3,
-    hemiPower: 0.86,
-    exposure: 1.14,
-    // The green still shows through, and the fruit even more.
-    frost: 0.66,
+    zenith: '#050a30',
+    horizon: '#2f3f92',
+    fog: '#1a2562',
+    hemiSky: '#5f7be0',
+    hemiGround: '#3a4684',
+    sunPower: 1.05,
+    hemiPower: 0.56,
+    exposure: 1.02,
+    // Lamps and flames carry the colour, not the air between them.
+    dust: 0.4,
+    saturation: 1.16,
+    frost: 0.96,
     at: [140, 40],
   },
 ]
@@ -131,7 +134,7 @@ const places: Place[] = [
         ? { fog: '#f6e8cc', near: 34, far: 230, dust: 2 }
         : lap === 2
           ? { dust: 1.6 }
-          : { fog: '#4a4a8a', near: 46, far: 250, dust: 1.7 },
+          : { fog: '#161f5a', near: 60, far: 280, dust: 0.45 },
   },
 ]
 

@@ -1,13 +1,21 @@
 // The drain: a rusty pipe that a kart can drive all the way round, and the
 // concrete that leads to it.
-import { onMag, type MagLook } from '../../mag'
+import type { Color } from 'three'
+import type { GpMag } from '../../../../gp/rides/types'
+import { blankFrame, frameOf, sampleAt as sampleTo } from '../../../../gp/track'
+import type { GpSample } from '../../../../gp/types'
+import { reach } from '../../land'
+import { onMag } from '../../mag'
 import { type Bag, ease, hash, ink, KIND, noise2 } from '../../mesh'
 import { ball, lathe, pipe } from '../../shapes'
 import type { Stage } from '../../stage'
 import { pick, sampleAt } from '../../course'
+import { FLOW, type Sheet } from '../../water'
 import { face, halo, prop } from './draw'
+import { earth } from './ground'
 import { R } from './layout'
-import { rubberDuck } from './models'
+import { STONE } from './jungle'
+import { BULBS, rubberDuck } from './models'
 import { CONCRETE, CREAM, GOLD, RED, ROYAL } from './palette'
 import { words } from './room'
 
@@ -17,56 +25,240 @@ const RAD = 7.4
 /** Where daylight falls in through a grating: stations from the mouth. */
 export const GRATES = [828, 862, 896, 924] as const
 
-const RUST = ['#96583a', '#9f6040', '#8d5133', '#a66a45', '#925639']
-const TIN = ['#8a7f76', '#81776f', '#93887e']
 const SLIME = ['#66783f', '#718446', '#5b6d3a']
 
+const [A0, A1] = [ink('#ffffff').clone(), ink('#ffffff').clone()]
+const FR = blankFrame()
+/** How far up the wall it is wet: 0 is the floor, 1 the top. */
+const FLOOR = 0.22
+const TONES = {
+  dark: ink('#5d3420').clone(),
+  rust: ink('#a8623a').clone(),
+  fire: ink('#cf8748').clone(),
+  lime: ink('#cdbfa4').clone(),
+  slime: ink('#6c8437').clone(),
+  algae: ink('#a3b84a').clone(),
+  mud: ink('#3b352a').clone(),
+  tin: ink('#8d8a86').clone(),
+}
+
 /** Rust that ran down for forty years, and a green line where the water was. */
-export const drainLook = (): MagLook => ({
-  kind: KIND.metal,
-  cell: 1.16,
-  row: 1,
-  paint: ({ u, d, row, col, p }) => {
-    const s = p.s
-    const a = abs(u)
-    for (const g of GRATES) if (a > 0.86 && abs(s - g) < 3.4) return '#cfe9f4'
-    // A trickle on the floor, wandering a little.
-    const wander = 0.03 * sin(d * 0.21) + 0.02 * sin(d * 0.53)
-    if (abs(u - wander) < 0.055)
-      return pick(['#5fa7ad', '#6fb6ba', '#548f9a'], row * 1.7)
-    if (abs(u - wander) < 0.12)
-      return pick(['#4f6a4a', '#5a7551'], row * 2.3 + col)
-    const wet = noise2(col * 0.6 + 3, d * 0.09)
-    const high = 0.26 + 0.05 * sin(d * 0.3 + (u > 0 ? 2 : 0))
-    if (a < high && a > high - 0.06) return pick(SLIME, row * 1.3 + col)
-    // Streaks run from the top toward the floor.
-    const streak = noise2(col * 1.7 + (u > 0 ? 40 : 0), d * 0.04)
-    if (streak > 0.6 && a > 0.3)
-      return pick(['#b87848', '#b07040'], col + row * 0.2)
-    if (wet > 0.7) return pick(TIN, row * 0.7 + col * 1.9)
-    return pick(RUST, Math.floor(row / 2) * 1.1 + col * 0.37)
-  },
-  // Light through the gratings, and a little that has lost its way.
-  glow: ({ u, p }) => {
-    let g = 0.05
-    for (const at of GRATES) {
-      const near = max(0, 1 - abs(p.s - at) / 3.4)
-      if (abs(u) > 0.86) g = max(g, near > 0 ? 1 : 0)
+function wallTone(s: number, lat: number, g: number, out: Color) {
+  const side = lat < 0 ? 31 : 0
+  const broad = noise2(s * 0.09 + side, lat * 0.35)
+  const fine = noise2(s * 0.8, lat * 0.9 + side)
+  out.copy(TONES.dark).lerp(TONES.rust, 0.25 + broad * 0.75)
+  out.lerp(TONES.fire, ease(0.55, 0.9, fine) * 0.55)
+  // Bare zinc that nothing has eaten yet, in islands.
+  out.lerp(TONES.tin, ease(0.66, 0.74, noise2(s * 0.16 + 9, lat * 0.3)) * 0.8)
+  // Streaks from the top toward the floor: narrow along, long around.
+  const run = noise2(s * 1.5 + side * 3, lat * 0.13)
+  out.lerp(TONES.dark, ease(0.6, 0.8, run) * 0.7)
+  const drip = noise2(s * 1.1 + 50 + side, lat * 0.1 + 7)
+  out.lerp(TONES.lime, ease(0.72, 0.86, drip) * 0.6 * ease(0.2, 0.5, g))
+  // Under the line it is wet: mud, iron worn bare in the middle, and somebody's
+  // garden in tufts along the edge.
+  const line = FLOOR + 0.05 * sin(s * 0.3 + side) + 0.05 * (fine - 0.5)
+  const wet = 1 - ease(line - 0.03, line + 0.015, g)
+  const silt = noise2(s * 0.42, lat * 0.6 + 20)
+  out.lerp(TONES.mud, wet * (0.45 + 0.5 * silt))
+  out.lerp(
+    TONES.tin,
+    wet * ease(0.6, 0.75, noise2(s * 0.3 + 70, lat * 0.9)) * 0.4,
+  )
+  const tuft = noise2(s * 0.55 + side, lat * 1.1 + 40) + (g / line - 0.8) * 0.55
+  out.lerp(TONES.slime, wet * ease(0.5, 0.68, tuft) * 0.8)
+  const edge = Math.max(0, 1 - abs(g - line) / 0.022)
+  return out.lerp(TONES.algae, edge * 0.8)
+}
+
+/** Half the way round at a station, to one side: less where it opens. */
+const halfAt = (p: GpSample, side: number) =>
+  Math.min(p.pipe ? PI * abs(p.pipe) : Infinity, reach(p, side))
+
+/** A pipe of corrugated iron, as one sees it from within. */
+export function iron(stage: Stage, ride: GpMag): true {
+  const { track, plot } = stage
+  const q: GpSample[] = [{} as GpSample, {} as GpSample]
+  const WAVE = 1.5
+  const inHole = (s: number, g: number) =>
+    g > 0.86 && GRATES.some((at) => abs(s - at) < 3.3)
+  for (const level of [0, 1]) {
+    const far = level === 1
+    const step = far ? 3 : WAVE / 4
+    const cols = far ? 20 : 56
+    const row = (s: number, bag: Bag, i: number) => {
+      const p = sampleTo(track, s, q[i % 2])
+      const [l, r] = [halfAt(p, -1), halfAt(p, 1)]
+      const wave = far ? 0.5 : 0.5 + 0.5 * cos((s / WAVE) * PI * 2)
+      return Array.from({ length: cols + 1 }, (_, k) => {
+        const lat = -l + ((l + r) * k) / cols
+        const g = abs(lat) / (PI * RAD)
+        // The floor has been worn smooth by water.
+        const deep = 0.24 * ease(0.03, 0.12, g)
+        const f = frameOf(p, lat, -deep * (1 - wave), FR)
+        const tone = wallTone(s, lat, g, A0)
+        // Light finds its way in at the gratings and at the end.
+        let day = 0
+        for (const at of GRATES)
+          day = max(day, 1 - Math.hypot(s - at, (1 - g) * 16) / 13)
+        bag.glow = max(0.07, day * 0.34)
+        return {
+          v: bag.vert(f.x, f.y, f.z, tone, 0.62 + 0.38 * wave),
+          lat,
+          g,
+        }
+      })
     }
-    return g
-  },
-  back: () => '#6b4a34',
-  backKind: KIND.metal,
-  thick: 0.4,
-  ribs: {
-    every: 7,
-    color: (n) => (n % 3 ? '#6b4632' : '#7a7f7e'),
-    glow: 0.03,
-    wide: 0.55,
-    out: 0.35,
-    front: true,
-  },
-})
+    for (let s = ride.s0, i = 0; s < ride.s1 - 1e-6; s += step, i++) {
+      const [bag] = [plot.at(s)[level]]
+      bag.home()
+      for (const wet of [true, false]) {
+        bag.kind = wet ? KIND.wet : KIND.dirt
+        const a = row(s, bag, 0)
+        const b = row(Math.min(ride.s1, s + step), bag, 1)
+        for (let k = 0; k < cols; k++) {
+          const g = (a[k].g + a[k + 1].g) / 2
+          if (g < FLOOR - 0.03 !== wet || inHole(s + step / 2, g)) continue
+          bag.quad(a[k].v, a[k + 1].v, b[k].v, b[k + 1].v)
+        }
+      }
+      bag.glow = 0
+    }
+    // The sky over the gratings.
+    for (const at of GRATES) {
+      const bag = plot.at(at)[level]
+      bag.kind = KIND.bulb
+      bag.glow = 1
+      const c = ink('#d8f0fa')
+      const v = [
+        [-3.4, 0.84],
+        [-3.4, -0.84],
+        [3.4, 0.84],
+        [3.4, -0.84],
+      ].map(([ds, u]) => {
+        const f = onMag(track, at + ds, u * PI * RAD, -0.6)
+        return bag.vert(f.x, f.y, f.z, c)
+      })
+      bag.sheet(v[0], v[1], v[2])
+      bag.sheet(v[1], v[3], v[2])
+      bag.glow = 0
+    }
+    // Flanges, where one length was bolted to the next.
+    for (let s = ride.s0 + 9; s < ride.s1 - 6; s += 13.5) {
+      if (GRATES.some((at) => abs(at - s) < 4)) continue
+      const bag = plot.at(s)[level]
+      bag.kind = KIND.dirt
+      const n = far ? 20 : 48
+      const profile: [number, number, number][] = [
+        [-0.5, -0.24, 0.5],
+        [-0.42, 0.1, 0.9],
+        [0.42, 0.1, 1],
+        [0.5, -0.24, 0.5],
+      ]
+      const ringAt = (k: number, [ds, up, shade]: [number, number, number]) => {
+        const p = sampleTo(track, s + ds, q[0])
+        const lat = PI * RAD * (-1 + (2 * k) / n)
+        const f = frameOf(p, lat, up, FR)
+        const tone = wallTone(s * 0.3, lat, abs(lat) / (PI * RAD), A1)
+        return bag.vert(f.x, f.y, f.z, tone.lerp(TONES.dark, 0.35), shade)
+      }
+      for (let j = 0; j + 1 < profile.length; j++) {
+        const a = Array.from({ length: n + 1 }, (_, k) => ringAt(k, profile[j]))
+        const b = Array.from({ length: n + 1 }, (_, k) =>
+          ringAt(k, profile[j + 1]),
+        )
+        for (let k = 0; k < n; k++) bag.quad(a[k], a[k + 1], b[k], b[k + 1])
+      }
+      if (far) continue
+      for (let k = 0; k < 22; k++) {
+        const lat = PI * RAD * (-1 + (2 * (k + 0.5)) / 22)
+        if (abs(lat) < 2.4) continue
+        const f = onMag(track, s, lat, 0.08)
+        ball(bag, '#8a5a3a', f.x, f.y, f.z, 0.17, undefined, 8, 5)
+      }
+    }
+    // Its own cut edges, where it opens.
+    for (const end of [ride.s0, ride.s1]) {
+      const p = sampleTo(track, end, q[0])
+      const [l, r] = [halfAt(p, -1), halfAt(p, 1)]
+      const n = far ? 14 : 40
+      const bag = plot.at(end === ride.s0 ? end : end - 1)[level]
+      bag.kind = KIND.dirt
+      let old: number[] | null = null
+      for (let k = 0; k <= n; k++) {
+        const lat = -l + ((l + r) * k) / n
+        const now = [0.02, -0.5].map((up) => {
+          const f = frameOf(p, lat, up, FR)
+          return bag.vert(f.x, f.y, f.z, ink('#8a5232'), up < 0 ? 0.7 : 1)
+        })
+        if (old) {
+          bag.sheet(old[0], now[0], now[1])
+          bag.sheet(old[0], now[1], old[1])
+        }
+        old = now
+      }
+      bag.kind = KIND.plain
+    }
+  }
+  return true
+}
+
+/** What is left of the storm runs along the bottom. */
+export function trickle(sheet: Sheet, stage: Stage) {
+  let rows: number[][] = []
+  for (let s = S0 - 1; s <= S1; s += 1.2) {
+    const mid = 0.7 * sin(s * 0.21) + 0.45 * sin(s * 0.53)
+    const wide =
+      1.3 +
+      0.5 * sin(s * 0.33 + 1) +
+      0.7 * noise2(s * 0.9, 3) +
+      ease(S1 - 20, S1, s) * 2.4
+    const row: number[] = []
+    for (let k = 0; k <= 6; k++) {
+      const u = (k / 6) * 2 - 1
+      const f = onMag(stage.track, s, mid + u * wide, 0.15 + 0.06 * (1 - u * u))
+      const foam =
+        0.35 * max(0, abs(u) - 0.55) * 2 +
+        0.5 * max(0, noise2(s * 0.4, k * 0.6) - 0.6) * 2
+      row.push(
+        sheet.vert(f.x, f.y, f.z, s, u * wide, FLOW.creek, Math.min(1, foam)),
+      )
+    }
+    rows.push(row)
+    if (rows.length > 10) {
+      sheet.grid(rows)
+      sheet.cut()
+      rows = rows.slice(-1)
+    }
+  }
+  sheet.grid(rows)
+  sheet.cut()
+  // Shafts of daylight below the gratings, two that cross.
+  for (const s of GRATES)
+    for (const [along, across] of [
+      [3, 0],
+      [0, 2.8],
+      [2.4, 2.2],
+    ]) {
+      const f = onMag(stage.track, s, 0)
+      const ray = (k: number, y: number, wide: number, u: number, a: number) =>
+        sheet.vert(
+          f.x + (f.fx * along + f.rx * across) * k * wide,
+          f.y + y,
+          f.z + (f.fz * along + f.rz * across) * k * wide,
+          u,
+          s + k * 3,
+          FLOW.shaft,
+          a,
+        )
+      sheet.grid([
+        [ray(-1, 2 * RAD - 0.4, 1, 0, 1), ray(1, 2 * RAD - 0.4, 1, 0, 1)],
+        [ray(-1, 0.3, 1.5, 8, 0.12), ray(1, 0.3, 1.5, 8, 0.12)],
+      ])
+      sheet.cut()
+    }
+}
 
 /** Draws on the wall of the pipe: +y points inward, +z back to the drivers. */
 function onWall(
@@ -337,6 +529,212 @@ function finds(stage: Stage) {
     })
 }
 
+type Point = [number, number]
+/** One stroke of a fat brush on the wall: x along the pipe, y up. */
+function brush(b: Bag, color: string, path: Point[], w = 0.22, up = 0.1) {
+  const c = ink(color)
+  let old: number[] | null = null
+  for (let i = 0; i < path.length; i++) {
+    const [p, q] = [
+      path[Math.max(0, i - 1)],
+      path[Math.min(path.length - 1, i + 1)],
+    ]
+    const long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+    const [nx, ny] = [-(q[1] - p[1]) / long, (q[0] - p[0]) / long]
+    const [x, y] = path[i]
+    const now = [w, -w].map((o) => b.vert(x + nx * o, y + ny * o, up, c))
+    if (old) {
+      b.sheet(old[0], now[0], now[1])
+      b.sheet(old[0], now[1], old[1])
+    }
+    old = now
+  }
+}
+const loop = (x: number, y: number, r: number, k = 1, n = 28): Point[] =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const a = (i / n) * PI * 2
+    return [x + cos(a) * r, y + sin(a) * r * k]
+  })
+
+/** What three children paint when somebody leaves the cans lying about. */
+function graffiti(stage: Stage) {
+  const [PINK, BLUE, LEMON, MINT, WHITE, ORANGE] = [
+    '#ff5fae',
+    '#3fb6ff',
+    '#ffe04a',
+    '#4fe09a',
+    '#ffffff',
+    '#ff8a2e',
+  ]
+  const art: ((b: Bag) => void)[] = [
+    // A kart, a driver and a great deal of smoke.
+    (b) => {
+      brush(
+        b,
+        PINK,
+        [
+          [-2.4, 0.6],
+          [-2.4, 1.5],
+          [-0.6, 1.6],
+          [0.4, 0.95],
+          [2.4, 0.8],
+          [2.4, 0.4],
+          [-2.4, 0.4],
+          [-2.4, 0.9],
+        ],
+        0.16,
+      )
+      for (const x of [-1.6, 1.5]) {
+        brush(b, WHITE, loop(x, 0.3, 0.55), 0.14)
+        brush(b, WHITE, loop(x, 0.3, 0.14, 1, 10), 0.1)
+      }
+      brush(b, LEMON, loop(-1.2, 2.2, 0.55), 0.15)
+      brush(
+        b,
+        BLUE,
+        [
+          [-1.7, 2.5],
+          [-1.2, 2.9],
+          [-0.7, 2.5],
+        ],
+        0.14,
+      )
+      for (let k = 0; k < 3; k++)
+        brush(
+          b,
+          WHITE,
+          loop(-3.3 - k * 0.95, 0.7 + k * 0.35, 0.36 + k * 0.12, 1, 14),
+          0.1,
+        )
+    },
+    // The sun, who has seen it all.
+    (b) => {
+      brush(b, LEMON, loop(0, 1.8, 1.1), 0.2)
+      for (let k = 0; k < 11; k++) {
+        const a = (k / 11) * PI * 2
+        brush(
+          b,
+          ORANGE,
+          [
+            [cos(a) * 1.5, 1.8 + sin(a) * 1.5],
+            [cos(a) * 2.2, 1.8 + sin(a) * 2.2],
+          ],
+          0.15,
+        )
+      }
+      for (const x of [-0.4, 0.4])
+        brush(b, WHITE, loop(x, 2.05, 0.1, 1.5, 8), 0.08)
+      brush(
+        b,
+        WHITE,
+        [
+          [-0.5, 1.5],
+          [-0.25, 1.3],
+          [0.2, 1.28],
+          [0.5, 1.5],
+        ],
+        0.09,
+      )
+    },
+    // A dinosaur, or a dog. It depends on whom one asks.
+    (b) => {
+      brush(
+        b,
+        MINT,
+        [
+          [-3, 0.6],
+          [-2, 1.1],
+          [-1.4, 2],
+          [-0.2, 2.2],
+          [0.6, 2],
+          [1, 2.9],
+          [1.7, 3.3],
+          [2.6, 3.1],
+          [2.7, 2.6],
+          [1.8, 2.4],
+          [1.7, 1.4],
+          [1.3, 0.9],
+          [1.3, 0.1],
+          [0.8, 0.1],
+          [0.7, 0.8],
+          [-0.7, 0.8],
+          [-0.8, 0.1],
+          [-1.3, 0.1],
+          [-1.5, 0.8],
+          [-3, 0.6],
+        ],
+        0.16,
+      )
+      brush(b, WHITE, loop(2, 2.95, 0.1, 1, 8), 0.08)
+      for (let k = 0; k < 5; k++)
+        brush(
+          b,
+          PINK,
+          [
+            [-1.5 + k * 0.52, 2.3],
+            [-1.24 + k * 0.52, 2.8],
+            [-1 + k * 0.52, 2.3],
+          ],
+          0.1,
+        )
+    },
+    // Hearts and one star.
+    (b) => {
+      for (const [x, y, r, c] of [
+        [-1.8, 1.4, 1, PINK],
+        [1.7, 1.1, 0.7, ORANGE],
+      ] as const)
+        brush(
+          b,
+          c,
+          Array.from({ length: 27 }, (_, k): Point => {
+            const a = (k / 26) * PI * 2
+            return [
+              x + r * sin(a) ** 3,
+              y +
+                r *
+                  (0.8 * cos(a) -
+                    0.32 * cos(2 * a) -
+                    0.12 * cos(3 * a) -
+                    0.05 * cos(4 * a)),
+            ]
+          }),
+          0.17,
+        )
+      brush(
+        b,
+        BLUE,
+        Array.from({ length: 11 }, (_, k): Point => {
+          const a = PI / 2 + (k / 10) * PI * 2
+          const r = k % 2 ? 0.5 : 1.15
+          return [0.3 + cos(a) * r, 2.6 + sin(a) * r]
+        }),
+        0.14,
+      )
+    },
+  ]
+  const spots: [number, number, number][] = [
+    [832, 7.4, 0],
+    [851, -12.2, 1],
+    [866, -7.2, 2],
+    [890, 7.6, 3],
+    [899, -7.4, 0],
+    [907, 13.6, 1],
+    [921, -12.4, 3],
+    [929, 7.8, 2],
+  ]
+  for (const [s, lat, kind] of spots)
+    onWall(stage, s, lat, (b) => {
+      b.kind = KIND.gloss
+      b.glow = 0.42
+      const from = b.pos.length
+      art[kind](b)
+      const side = lat > 0 ? 1 : -1
+      b.rework(from, (v) => v.set(side * v.y, v.z, side * v.x))
+      b.glow = 0
+    })
+}
+
 /** A web between the ribs, for the spider at 848. */
 function web(stage: Stage) {
   const f = onMag(stage.track, 851, 0)
@@ -489,7 +887,7 @@ function apron(stage: Stage) {
     for (let i = 0; i < n; i += 1)
       for (let k = 0; k + 1 < LAT.length; k++) {
         const wide = abs(LAT[k] + LAT[k + 1]) / 2
-        const grass = wide > 13 || i < 2 + hash(k * 3.1) * 2
+        const grass = wide > 13 || i < 2
         b.kind = grass ? KIND.leaf : KIND.concrete
         face(
           b,
@@ -503,6 +901,31 @@ function apron(stage: Stage) {
     b.kind = KIND.plain
     void level
   })
+  // Boulders round its edge, as the county likes it, hide where it was cut.
+  const greys = ['#a8a39a', '#968f85', '#b8ae9c', '#8b8a88']
+  const heap = (i: number, lat: number, size: number, seed: number) => {
+    const j = Math.min(n - 1e-3, Math.max(0, i))
+    const [a, c] = [at(Math.floor(j), lat), at(Math.floor(j) + 1, lat)]
+    const u = j - Math.floor(j)
+    stage.plot.both(760, (b) =>
+      b.stamp(STONE, {
+        x: a[0] + (c[0] - a[0]) * u,
+        y: a[1] + (c[1] - a[1]) * u + size * 0.2,
+        z: a[2] + (c[2] - a[2]) * u,
+        turn: hash(seed) * 6.3,
+        size: [size, size * 0.9, size],
+        hues: [pick(greys, seed), pick(greys, seed)],
+      }),
+    )
+  }
+  for (let k = 0; k < 46; k++) {
+    const h = (m: number) => hash(k * 3.3 + m * 7.1)
+    // Along the front in a bow, and up both sides.
+    const u = (k / 45) * 2 - 1
+    heap(1.7 + 0.5 * abs(u) ** 2 + h(1) * 0.5, u * 14, 0.7 + h(2) * 1.1, k)
+    const side = k % 2 ? 1 : -1
+    heap(2 + (k / 46) * 5, side * (13.6 + h(3) * 2), 0.8 + h(4) * 1.2, k + 50)
+  }
 }
 
 /** What the town sees of the pipe: rings that end in the dark, and eyes. */
@@ -616,40 +1039,34 @@ function banks(stage: Stage) {
   const [A, Z] = [908, 942]
   const n = 9
   const mud = ['#7a5c3c', '#6b5034', '#866644', '#745838']
-  const point = (i: number, side: number, k: number) => {
+  const profile = (i: number, side: number) => {
     const u = i / n
     const p = sampleAt(track, A + (Z - A) * u)
     const end = sampleAt(track, Z)
     const high = land.bank(end, side) - end.y
-    const own = 10.3 + (end.leftW + end.leftShoulder - 10.3) * u ** 3
-    const wob = (noise2(i * 0.9 + k * 7, side * 3 + k) - 0.5) * 1.6
-    const [out, up] = [
-      [0, -1.2],
-      [1.6 + wob, high * 0.24],
-      [3.4 + wob, high * 0.62],
-      [5.6 + wob, high],
-      [11, high + 1.2],
-      [20, high + 0.4],
-    ][k]
-    const lat = side * (own + out)
-    return [p.x - p.nx * lat, p.y + up, p.z - p.nz * lat] as const
+    const own = 10.3 + (reach(end, side) - 10.3) * u ** 3
+    // The numbers of the samples, so that it runs on into the creek's banks.
+    return earth(p.i, side, 0, high).map(([out, up, color, kind], k) => {
+      const lat = side * (own + out)
+      const y = p.y + (k ? up : -1.2)
+      return {
+        at: [p.x - p.nx * lat, y, p.z - p.nz * lat] as const,
+        color,
+        kind,
+      }
+    })
   }
   for (let i = 0; i < n; i++)
     stage.plot.at(A + ((Z - A) * i) / n).forEach((b) => {
       b.home()
-      for (const side of [-1, 1])
-        for (let k = 0; k < 5; k++) {
-          b.kind = k < 3 ? KIND.dirt : KIND.lawn
+      for (const side of [-1, 1]) {
+        const [p, q] = [profile(i, side), profile(i + 1, side)]
+        for (let k = 0; k + 1 < p.length; k++) {
+          b.kind = p[k + 1].kind ?? KIND.dirt
           const [a, c] = side > 0 ? [k, k + 1] : [k + 1, k]
-          face(
-            b,
-            k < 3 ? pick(mud, i + k * 3) : k === 3 ? '#5f8a34' : '#547d2e',
-            point(i, side, a),
-            point(i, side, c),
-            point(i + 1, side, a),
-            point(i + 1, side, c),
-          )
+          face(b, p[k + 1].color, p[a].at, p[c].at, q[a].at, q[c].at)
         }
+      }
       b.kind = KIND.plain
     })
   // The wall that the pipe comes out of, for whoever looks back.
@@ -665,6 +1082,50 @@ function banks(stage: Stage) {
     }
     b.kind = KIND.plain
   })
+}
+
+/** Two strings of lights along the walls: the children do not do dark drains. */
+function lights(stage: Stage) {
+  const LEN = 13.5
+  for (const side of [-1, 1])
+    for (let s0 = S0 + 9; s0 + LEN < S1 - 8; s0 += LEN) {
+      // It hangs from flange to flange.
+      const n = 12
+      const spot = (k: number, off: number) => {
+        const u = k / n
+        const s = s0 + LEN * u
+        const f = onMag(
+          stage.track,
+          s,
+          side * (15.6 - 3.4 * 4 * u * (1 - u)),
+          off,
+        )
+        return [f.x, f.y, f.z] as [number, number, number]
+      }
+      stage.plot.at(s0 + 2).forEach((b, level) => {
+        const far = level === 1
+        b.home()
+        b.kind = KIND.gloss
+        const path = Array.from({ length: n + 1 }, (_, k) => spot(k, 0.22))
+        pipe(b, '#1f3b2c', path, 0.07, far ? 3 : 5)
+        b.kind = KIND.bulb
+        for (let k = 0; k < n; k += far ? 2 : 1) {
+          b.glow = 1
+          b.phase = hash(k + s0) * 0.9
+          const [x, y, z] = spot(k + 0.5, 0.42)
+          ball(b, BULBS[k % 5], x, y, z, 0.27, 0.34, far ? 6 : 12, far ? 4 : 8)
+        }
+        b.glow = b.phase = 0
+        b.kind = KIND.plain
+      })
+      for (const [k, c] of [
+        [3, Math.round(s0)],
+        [9, Math.round(s0) + 2],
+      ]) {
+        const [x, y, z] = spot(k, 2)
+        stage.lamps.add(x, y, z, BULBS[(c + (side > 0 ? 1 : 0)) % 5], 11, 1.1)
+      }
+    }
 }
 
 /** Ducks have been getting lost in here for years. */
@@ -688,6 +1149,8 @@ export function* drain(stage: Stage): Generator<string, void> {
   holes(stage)
   yield 'gratings'
   finds(stage)
+  graffiti(stage)
+  lights(stage)
   web(stage)
   lost(stage)
   yield 'drain'

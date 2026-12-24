@@ -790,6 +790,32 @@ export function buildFx(
         '#bafcff',
         fade,
       )
+      // Its core shoots higher. Drops and mist fall away from its head.
+      shells.add(
+        SHELL.column,
+        p.x,
+        p.y,
+        p.z,
+        1.3,
+        p.radius * 0.42,
+        9.4,
+        p.radius * 0.42,
+        '#f0fdff',
+        fade,
+      )
+      if (chance(40, dt))
+        motes.burst(SPRAY, 2, p.x, p.y + 5 + Math.random() * 3, p.z, 2.6, 2.4)
+      if (chance(16, dt))
+        motes.add(
+          VAPOR,
+          p.x + (Math.random() - 0.5) * p.radius * 2,
+          p.y + 4 + Math.random() * 4,
+          p.z + (Math.random() - 0.5) * p.radius * 2,
+          0,
+          0.4,
+          0,
+          1.8,
+        )
       if (chance(46, dt))
         motes.add(
           BUBBLE,
