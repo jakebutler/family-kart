@@ -19,6 +19,7 @@ import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { BEACON, SEEN } from './bay'
 import { BEAT } from './cast'
 import { TAIKO } from './plaza'
+import { LAMPS } from './tramway'
 
 const { spiral, lip: LIP, lap: LAP, cables: DOWN } = JAPANTOWN
 const [FOOT, CROWN] = spiral
@@ -396,6 +397,27 @@ export function fx({
           }
         }
       }
+
+      // Headlamps on the second deck feel their way through the fog as well.
+      if (here(1090, 1262))
+        for (const l of LAMPS) {
+          if (!l.on) continue
+          const [dx, dz] = [Math.sin(l.yaw), -Math.cos(l.yaw)]
+          for (const e of [-0.8, 0.8])
+            shells.add(
+              SHELL.beam,
+              l.x + dx * 2.9 - dz * e,
+              l.y + 1,
+              l.z + dz * 2.9 + dx * e,
+              l.yaw,
+              1.5,
+              13,
+              0.9,
+              '#fff0c8',
+              f.lap === 1 ? 0.26 : 0.42,
+              -Math.PI / 2 - 0.05,
+            )
+        }
 
       for (const k of karts) {
         const s = k.wrapS

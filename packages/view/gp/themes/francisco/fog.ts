@@ -50,7 +50,7 @@ function heap(x: number, z: number, much: number, big: number, seed: number) {
   const two = domes(x + b, z - a, big * 0.95, seed + 9)
   const three = domes(x, z, big * 0.42, seed + 17)
   const high = one * 0.56 + two * 0.31 + three * 0.13
-  const edge = Math.sqrt(clamp(much * 1.5))
+  const edge = Math.sqrt(clamp(much * 1.5, 0, 1))
   return { y: -3 + (3 + big * (0.25 + high * 1.05)) * edge, high: high * edge }
 }
 
@@ -116,19 +116,26 @@ export function banks(stage: Stage, side: number, coarse = 1): Sheet {
     const row: Sheet['rows'][number] = []
     for (let i = 0, out = 0; i <= 26; i += coarse) {
       out = 1.6 + i * 1.15 + i * i * 0.03
+      // On the left there is a second deck in between.
+      if (side < 0) out += 10.6
       const lat = side * (reach(p, side) + out)
       const [x, z] = [p.x - p.nx * lat, p.z - p.nz * lat]
       let much =
         (noise2(s / 13 + side * 5, 3) * 0.75 + noise2(s / 5, 8) * 0.25 - 0.4) *
           3 +
-        out * 0.05
+        (out - (side < 0 ? 10.6 : 0)) * 0.05
       const rim = Math.min(s - DOWN - 3, 1268 - s) / 7
-      much = Math.min(much, rim, (out - 1) / 3.2, (50 - out) / 8)
+      much = Math.min(
+        much,
+        rim,
+        (out - (side < 0 ? 11.6 : 1)) / 3.2,
+        (50 - out) / 8,
+      )
       // The horn wants to be seen, and so do the sea lions.
       if (side > 0) much = Math.min(much, (Math.abs(s - 1171) - 11) / 5)
       const isle = Math.hypot(x - ISLAND.x, z - ISLAND.z) - ISLAND.r
       much = Math.min(much, isle / 6, shore(x, z) / 5)
-      const { y, high } = heap(x, z, much, 4.4 + out * 0.05, side * 5.3)
+      const { y, high } = heap(x, z, much, 4.4 + i * 0.07, side * 5.3)
       row.push({ x, z, y: much > 0 ? p.y - 5.4 + y : p.y - 12, high })
     }
     rows.push(side > 0 ? row : row.reverse())

@@ -621,6 +621,40 @@ export function* cast(stage: Stage, phone: boolean): Steps<Cast> {
     })
   }
 
+  // A second dragon dances along the grid and sees everybody off.
+  {
+    const s0 = 16
+    const p = stage.sample(s0)
+    const lat = -(reach(p, -1) + 3.4)
+    const a = actor(dragon, phone, 16)
+    const [x, z] = [p.x - p.nx * lat, p.z - p.nz * lat]
+    a.at.set(x, p.y, z)
+    idle.push({
+      a,
+      play(f) {
+        const o = a.rig.root
+        o.position.set(x, p.y + 0.25, z)
+        o.rotation.y = -p.yaw + Math.PI
+        const lit = f.lap >= 3
+        for (let i = 0; i < LINKS; i++) {
+          const link = part(o, `link${i}`)
+          const w = f.t * 3.4 - i * 0.62
+          link.position.set(
+            Math.sin(w) * 0.75,
+            1.5 + Math.sin(f.t * 4.4 - i * 0.8) * 0.7 + (i ? 0 : 0.9),
+            (i - (LINKS - 1) / 2) * LINK * 0.8,
+          )
+          link.rotation.set(
+            Math.cos(f.t * 4.4 - i * 0.8) * 0.26,
+            Math.cos(w) * 0.5,
+            Math.cos(w) * 0.12,
+            'YXZ',
+          )
+          link.children[1].scale.setScalar(lit ? 1 : 0.001)
+        }
+      },
+    })
+  }
   idle.push(...bayLife(stage, phone))
 
   const all = yield* castSteps(track, phone, roles, {

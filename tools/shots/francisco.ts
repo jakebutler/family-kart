@@ -2,7 +2,7 @@ import { from, ride, type ShotList } from './shot'
 
 export const francisco: ShotList = {
   shots: [
-    from('start', 'Start / Peace Plaza', 8, [30, 5, 7], [30, 0, 6]),
+    from('start', 'Start / Peace Plaza', 4, [13, 3.4, 3.2], [26, -2, 4.4]),
     from('drums', 'Drum stage', 26, [12, 2, 3], [4, -17, 4]),
     from('karaoke', 'Karaoke and theatre', 16, [12, -6, 4], [18, 24, 7]),
     from('gate', 'Mall gate', 78, [18, 3, 5], [20, 0, 3]),

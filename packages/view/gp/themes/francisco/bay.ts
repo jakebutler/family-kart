@@ -22,6 +22,7 @@ import { puppet } from './festival'
 import { banks, cotton, drift, sea } from './fog'
 import { traffic } from './machines'
 import { CREAM, DUSK, GOLD, INK, ORANGE, PAPER, RED } from './palette'
+import { tramLife } from './tramway'
 
 /**
  * Everything that lives under and around the bridge, and that nobody runs into:
@@ -626,12 +627,15 @@ export function bayLife(stage: Stage, phone: boolean): Life[] {
       a: fog,
       play(f) {
         // It rises from lap to lap.
-        const high = wide > 1 ? [-1.6, 0, 1.2][clamp(f.lap - 1, 0, 2)] : 0
+        const high =
+          wide > 1 ? [-1.6, 0, 1.2][Math.min(2, Math.max(0, f.lap - 1))] : 0
         up += (high - up) * Math.min(1, f.dt * 0.4)
         drift(fog.rig.root, f.t, wide, up)
       },
     })
   }
+
+  out.push(tramLife(stage, phone))
 
   // A freighter passes under mid-span. She has right of way, and knows it.
   const ship = actor(freighter, phone, 46)
