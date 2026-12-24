@@ -1,5 +1,5 @@
 import type { Keys } from '../../gp/courses/kit'
-import type { GpMag, GpRail } from '../../gp/rides/types'
+import type { GpDebris, GpMag, GpRail } from '../../gp/rides/types'
 import type {
   GpBlock,
   GpCrate,
@@ -132,6 +132,8 @@ export type ToyShapes = {
   goal?(g: GpGoal): Bag | undefined
   /** Stands on y = 0 and looks towards +z. */
   keeper?(g: GpGoal): Bag | undefined
+  /** In the way of a flight: `r` metres round the origin. It tumbles. */
+  debris?(d: GpDebris): Bag | undefined
 }
 
 export type FxKit = {

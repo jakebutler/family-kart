@@ -42,7 +42,13 @@ export type Scene = {
   /** Which model a hazard of the course has. */
   look: (id: number) => string
   /** `kind` and `look` of a ride. */
-  ride: (i: number) => { kind: string; look?: string } | undefined
+  ride: (i: number) =>
+    | {
+        kind: string
+        look?: string
+        debris?: readonly { look: string }[]
+      }
+    | undefined
   /** Where a projectile is. */
   shot: (id: number) => { x: number; z: number } | undefined
 }
@@ -182,6 +188,10 @@ export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
     ['goalPost', { strength: hard(e.a, 18) }],
     ['ooh', { seat: undefined, delay: 0.15, strength: 0.7 }],
   ],
+  debris: (e, s) => {
+    const look = s.ride(e.a)?.debris?.[e.b]?.look
+    return e.b < 0 ? ['stunt'] : thing(look ?? 'can', 0.9)
+  },
   shrink: 'shrink',
   grow: 'grow',
 }

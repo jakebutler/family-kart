@@ -3,16 +3,18 @@ import {
   BOOST_STUNT,
   DT,
   HZ,
+  popBubble,
   pushEvent,
   startRescue,
   wrapPi,
 } from '../physics'
 import type { Input } from '../../contracts'
+import { gpSample, GpChannel } from '../hash'
 import type { Race } from '../../sim'
-import { at, hitAt, type GpAtPose } from '../track'
+import { at, hitAt, onLap, type GpAtPose } from '../track'
 import type { GpKart, GpState, GpTrack } from '../types'
 import type { RideCtx, RideRule } from './index'
-import type { RideOf } from './types'
+import type { GpDebris, RideOf } from './types'
 
 type Cannon = RideOf<'cannon'>
 type Ctx = RideCtx<'cannon'>
@@ -36,6 +38,12 @@ const spot: GpAtPose = {
 /** Metres per second sideways at full stick. */
 const AIM = 15
 const RING = 3.4
+/** Ticks that a ring wins, and that a knock costs. */
+const SURGE = 7
+const KNOCK = 18
+/** Half the width of a kart, and how near a miss has to be to count. */
+const HALF = 1
+const NEAR = 0.8
 
 /** How far along the flight a kart is after a share of its time. */
 export function flightAt(c: Pick<Cannon, 'pace'>, t: number) {
@@ -132,17 +140,19 @@ function step(ctx: Ctx): boolean {
   const { track, gp, k, hit, tick, ride: c } = ctx
   const hold = Math.round((c.hold ?? 0) * HZ)
   const flown = (k.rideTicks ?? 1) - 1 - hold
-  const all = Math.max(20, Math.round(c.seconds * HZ))
+  const all = ticksOf(c)
   if (flown === 0) fire(gp, k, c, ctx.i, tick)
-  const t = Math.max(0, Math.min(1, (flown + 1) / all))
+  const before = k.rideT ?? 0
+  if (flown >= 0) k.rideT = Math.min(all, before + 1 + surge(gp, k))
+  const t = (k.rideT ?? 0) / all
   const u = flightAt(c, t)
-  const was = flightAt(c, Math.max(0, t - 1 / all))
+  const was = flightAt(c, before / all)
   k.rideU = u
 
   let steer = ctx.steer
   if (ctx.help) {
-    const next = c.rings?.find((r) => r[0] > u)
-    if (next) steer += toLane(k, next[1]) * (1 - Math.abs(steer)) * 0.6
+    const lane = laneFor(track, gp, k, c, tick, 0)
+    if (lane !== null) steer += toLane(k, lane) * (1 - Math.abs(steer)) * 0.6
   }
   k.rideV = (k.rideV ?? 0) + (steer * AIM - (k.rideV ?? 0)) * 0.11
   if (flown < 0) k.rideV = 0
@@ -172,12 +182,13 @@ function step(ctx: Ctx): boolean {
   k.vz = (k.z - oz) / DT
   const flat = Math.hypot(k.vx, k.vz)
   const yaw = spot.yaw + Math.atan2(k.rideV, Math.max(20, flat)) * 0.8
-  const turn = wrapPi(yaw - k.yaw) * 0.2
+  const spins = k.mode === 'spin'
+  const turn = spins ? 0 : wrapPi(yaw - k.yaw) * 0.2
   k.yaw = wrapPi(k.yaw + turn)
   k.yawRate += (turn / DT - k.yawRate) * 0.3
   k.pitch += (Math.atan2(k.vy, Math.max(4, flat)) - k.pitch) * 0.16
   k.roll += (-k.rideV * 0.035 - k.roll) * 0.14
-  k.mode = 'air'
+  if (!spins) k.mode = 'air'
   k.airTicks++
   k.groundedTicks = 0
   // Nothing can hit it up there.
@@ -187,7 +198,10 @@ function step(ctx: Ctx): boolean {
   k.wrapS = hit.s
   k.projI = hit.i
   k.hitLevel = hit.level
-  if (flown >= 0) rings(gp, k, c, was, u, tick)
+  if (flown >= 0) {
+    rings(gp, k, c, was, u, tick)
+    if (c.debris && gp.hazards !== false) meets(ctx, was, u)
+  }
   if (!Number.isFinite(k.x + k.y + k.z)) startRescue(gp, k, tick)
   return true
 }
@@ -198,7 +212,25 @@ function toLane(k: GpKart, lat: number) {
   return Math.max(-1, Math.min(1, pull))
 }
 
-/** Each ring on the way makes the boost after the landing longer. */
+const ticksOf = (c: Cannon) => Math.max(20, Math.round(c.seconds * HZ))
+
+/** What a kart wins or loses in this tick, a little at a time. */
+function surge(gp: GpState, k: GpKart) {
+  const owe = k.rideOwe ?? 0
+  const some =
+    Math.abs(owe) < 0.05 ? owe : Math.max(-0.7, Math.min(1.1, owe * 0.12))
+  k.rideOwe = owe - some
+  // Close behind another it is sucked along.
+  for (const o of gp.karts) {
+    if (o === k || o.ride !== k.ride) continue
+    const gap = o.wrapS - k.wrapS
+    if (gap > 1 && gap < 14 && Math.abs(o.rideLat! - k.rideLat!) < 1.6)
+      return some + 0.12
+  }
+  return some
+}
+
+/** Each ring wins time, and makes the boost after the landing longer. */
 function rings(
   gp: GpState,
   k: GpKart,
@@ -209,16 +241,130 @@ function rings(
 ) {
   const list = c.rings
   if (!list) return
+  let best = -1
+  let most = 0
   for (let i = 0; i < list.length; i++) {
-    const [u, lat, r = RING] = list[i]
-    if (u <= was || u > now) continue
+    const [u, lat, r = RING, worth = 1] = list[i]
+    if (u <= was || u > now || worth <= most) continue
     if (Math.abs((k.rideLat ?? 0) - lat) > r) continue
-    k.rideN = (k.rideN ?? 0) + 1
-    k.rollTicks = 34
-    k.rollDir = k.rideLat! > lat ? -1 : 1
-    if (k.coins < 10) k.coins++
-    pushEvent(gp, tick, 'ring', k.seat, k.rideN)
+    best = i
+    most = worth
   }
+  if (best < 0) return
+  k.rideN = (k.rideN ?? 0) + most
+  k.rollTicks = 34
+  k.rollDir = k.rideLat! > list[best][1] ? -1 : 1
+  k.coins = Math.min(10, k.coins + most)
+  win(k, most)
+  pushEvent(gp, tick, 'ring', k.seat, k.rideN, best)
+}
+
+function win(k: GpKart, worth: number) {
+  k.rideOwe = (k.rideOwe ?? 0) + SURGE * worth
+  applyBoost(k, 14 + worth * 6, 1.2, BOOST_STUNT)
+}
+
+const lateralOf = (d: GpDebris, tick: number) =>
+  d.lat +
+  (d.sway ?? 0) *
+    Math.sin((2 * Math.PI * (tick / HZ - (d.delay ?? 0))) / (d.every ?? 3))
+
+export type DebrisPose = GpAtPose & { lat: number; on: boolean }
+
+/**
+ * Where a thing in the way of a flight is, and whether it is there on this lap
+ * (that of the leader). The same on every screen.
+ */
+export function debrisAt(
+  track: GpTrack,
+  ride: Cannon,
+  i: number,
+  tick: number,
+  lap: number,
+  out: DebrisPose,
+) {
+  const d = ride.debris![i]
+  out.on = onLap(d, lap)
+  out.lat = lateralOf(d, tick)
+  flightPlace(track, ride, d.u, out.lat, out)
+  out.y += 0.8
+  return out
+}
+
+/** Flies into debris, or past it by a hair. */
+function meets({ gp, k, ride: c, i, tick }: Ctx, was: number, now: number) {
+  const list = c.debris!
+  for (let n = 0; n < list.length; n++) {
+    const d = list[n]
+    if (d.u <= was || d.u > now || !onLap(d, gp.leaderLap || 1)) continue
+    if (k.mode === 'spin') continue
+    const off = (k.rideLat ?? 0) - lateralOf(d, tick)
+    const free = Math.abs(off) - d.r - HALF
+    if (free > NEAR) continue
+    if (free > 0 || k.starTicks > 0) {
+      k.rideN = (k.rideN ?? 0) + 1
+      win(k, 1)
+      pushEvent(gp, tick, 'debris', k.seat, i, -1 - n)
+      continue
+    }
+    k.rideV = (off < 0 ? -1 : 1) * 13
+    pushEvent(gp, tick, 'debris', k.seat, i, n)
+    if (popBubble(gp, k, tick)) continue
+    k.rideOwe = (k.rideOwe ?? 0) - KNOCK * (gp.klass === 'picnic' ? 0.6 : 1)
+    k.rideN = Math.max(0, (k.rideN ?? 0) - 1)
+    k.mode = 'spin'
+    k.spinLeft = SPIN
+  }
+}
+/** Ticks of one whole turn at the rate that a spin has. */
+const SPIN = 42
+
+/**
+ * The lane to steer for: a ring that can still be reached, and round whatever
+ * hangs before it. `greed` from 0 to 1 is how much a driver wants the ring that
+ * is worth most; at 0 it is the nearest. Null if there is nothing.
+ */
+function laneFor(
+  track: GpTrack,
+  gp: GpState,
+  k: GpKart,
+  c: Cannon,
+  tick: number,
+  greed: number,
+  careful = true,
+) {
+  const u = k.rideU ?? 0
+  const all = ticksOf(c)
+  const t = (k.rideT ?? 0) / all
+  const pace = Math.max(1e-5, flightAt(c, Math.min(1, t + 1 / all)) - u)
+  const lat = k.rideLat ?? 0
+  let want: number | null = null
+  let first = Infinity
+  for (const r of c.rings ?? []) if (r[0] > u) first = Math.min(first, r[0])
+  let best = -Infinity
+  for (const [at, to, r = RING, worth = 1] of c.rings ?? []) {
+    if (at < first || at > first + 0.012) continue
+    const reach = (((at - u) / pace) * AIM * 0.75) / HZ + r * 0.8
+    const far = Math.abs(to - lat)
+    if (far > reach) continue
+    const score = worth * greed * 10 - far * (1 - greed * 0.8)
+    if (score <= best) continue
+    best = score
+    want = to
+  }
+  if (!careful || !c.debris || gp.hazards === false) return want
+  const wide = room(track, c, u)
+  for (const d of c.debris) {
+    const ticks = (d.u - u) / pace
+    if (ticks < 0 || ticks > 66 || !onLap(d, gp.leaderLap || 1)) continue
+    const there = lateralOf(d, tick + ticks)
+    const clear = d.r + HALF + NEAR + 0.5
+    if (Math.abs((want ?? lat) - there) > clear) continue
+    let side = lat < there ? -1 : 1
+    if (Math.abs(there + side * clear) > wide) side = -side
+    want = there + side * clear
+  }
+  return want
 }
 
 /** Down again: on the road, wheels first, and off with a boost. */
@@ -271,14 +417,32 @@ function meet(
   return true
 }
 
-/** Computer drivers fly through the rings, some of them more surely. */
-function bot(_race: Race, { k, ride }: Ctx, input: Input, skill: string) {
-  const u = k.rideU ?? 0
-  const next = ride.rings?.find((r) => r[0] > u)
-  const spread = skill === 'hard' ? 1 : skill === 'easy' ? 4 : 2.4
-  const own = (((k.seat * 5 + k.lap * 3) % 7) / 3 - 1) * spread
-  const want = (next ? next[1] : 0) + own
-  input.steer = toLane(k, want)
+const GREED: Record<string, number> = { easy: 0.3, normal: 0.6, hard: 0.85 }
+
+/** Computer drivers fly for rings and round debris, some more surely. */
+function bot(race: Race, ctx: Ctx, input: Input, skill: string) {
+  const { track, gp, k, ride, tick } = ctx
+  // Another mind on each lap and for each fifth of the flight.
+  const part = Math.floor((k.rideU ?? 0) * 5)
+  const luck = (n: number) =>
+    gpSample(
+      race.seed,
+      k.seat,
+      GpChannel.cpuRoute + 700 + part * 13 + n + Math.max(1, k.lap) * 977,
+    )
+  const greed = GREED[skill] ?? 0.6
+  const careful = skill !== 'easy' || luck(1) < 0.55
+  const lane = laneFor(
+    track,
+    gp,
+    k,
+    ride,
+    tick,
+    luck(0) < greed ? 1 : 0,
+    careful,
+  )
+  const loose = skill === 'hard' ? 0.8 : skill === 'easy' ? 3.4 : 1.8
+  input.steer = toLane(k, (lane ?? 0) + (luck(2) * 2 - 1) * loose)
   input.brake = false
 }
 

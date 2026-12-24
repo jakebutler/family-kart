@@ -333,6 +333,14 @@ export function buildFx(
         motes.burst(JUICE, 22, x, y + 1.4, z, 6, 6, vx * 0.6, vz * 0.6)
         wave(x, y + 1.2, z, 5, 4, '#ffb04a', 0.4, SHELL.bubble)
         break
+      case 'debris':
+        if (e.b < 0) {
+          motes.burst(GLINT, 8, x, y + 1, z, 5, 4, vx * 0.9, vz * 0.9)
+          break
+        }
+        motes.burst(CHIPS, 14, x, y + 0.9, z, 8, 5, vx * 0.6, vz * 0.6)
+        wave(x, y + 1, z, 5, 6, '#ffe0b0', 0.3, SHELL.bubble)
+        break
       case 'shrink':
       case 'grow':
         motes.burst(SPARKS[1], 24, x, y + 1, z, 7, 6, vx * 0.7, vz * 0.7)
