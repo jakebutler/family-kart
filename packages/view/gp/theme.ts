@@ -1,5 +1,5 @@
 import type { Keys } from '../../gp/courses/kit'
-import type { GpMag } from '../../gp/rides/types'
+import type { GpMag, GpRail } from '../../gp/rides/types'
 import type {
   GpBlock,
   GpCrate,
@@ -11,6 +11,7 @@ import type {
   GpSample,
   GpTrack,
 } from '../../gp/types'
+import type { CableLook } from './cables'
 import type { Cast } from './cast'
 import type { Decals } from './decals'
 import type { Land } from './land'
@@ -18,8 +19,10 @@ import type { MagLook } from './mag'
 import type { Bag } from './mesh'
 import type { Particles } from './particles'
 import type { GpCaps } from './quality'
+import type { Room } from './scenery'
 import type { Shells } from './shells'
-import type { LapSky } from './sky'
+import type { Trails } from './trails'
+import type { LapSky, Place } from './sky'
 import type { Stage } from './stage'
 import type { Steps } from './steps'
 import type { Sheet } from './water'
@@ -112,6 +115,11 @@ export type Frame = {
    * then down to 0 in a third of a second. For lamps and springs.
    */
   struck?(id: number): number
+  /**
+   * Seconds since somebody last got on a ride, by its place in the course's
+   * list. For a batter who swings, or a packer. Infinity if nobody did.
+   */
+  boarded?(ride: number): number
 }
 
 /** Shapes of things that karts push, smash or shoot at, in place of plain ones. */
@@ -132,6 +140,22 @@ export type FxKit = {
   motes: Particles
   decals: Decals
   shells: Shells
+  /** Rubber, ruts, foam and ribbons of light that something draws behind it. */
+  trails: Trails
+  /** Makes the air shimmer in a ball round this place for one frame. */
+  heat(x: number, y: number, z: number, size: number, power: number): void
+  /**
+   * A light that lasts one frame: call it every frame for a fire. The four
+   * brightest near the karts count. `power` 1 is a big fire.
+   */
+  flare(
+    x: number,
+    y: number,
+    z: number,
+    color: string,
+    reach: number,
+    power: number,
+  ): void
   /** True `rate` times a second, on average. */
   chance(rate: number, dt: number): boolean
 }
@@ -179,10 +203,17 @@ export type Theme = {
   rail(p: GpSample, side: number, n: number, bend: boolean): Rail | null
   spans?: readonly Span[]
   /**
+   * Stretches from which only some of the scenery can be seen. The rest is not
+   * drawn from there: neither near nor far shapes, nor whatever is stamped.
+   */
+  rooms?: readonly Room[]
+  /**
    * How a loop, corkscrew, pipe or ring is painted: see `mag.ts`. Return true
    * when the theme has drawn it all by itself, or undefined for the usual one.
    */
   mag?(ride: GpMag, stage: Stage): MagLook | true | undefined
+  /** The same for cables to grind along: see `cables.ts`. */
+  cables?(ride: GpRail, stage: Stage): CableLook | true | undefined
   /** Colours and texture of open ground, if not grass and rock. */
   ground?(
     x: number,
@@ -239,6 +270,9 @@ export type Theme = {
     behind?(sheet: Sheet, stage: Stage): void
     /** Drawn after the surface. */
     front?(sheet: Sheet, stage: Stage): void
+    /** What the water itself looks like, shallow and deep. */
+    shoal?: string
+    basin?: string
     /** Colour and reach of the view under water. */
     fog?: { color: string; near: number; far: number }
   }
@@ -249,8 +283,11 @@ export type Theme = {
      * GLSL that paints the far horizon over `col`. It may use `d` (direction),
      * `az` (0..1 round the compass, 0.5 is north), `peak(az, n, seed)` and the
      * uniforms uZenith, uHorizon, uFog, uSun, uCloud, uDir, uTime, uNight.
+     * `uPlace` is the share of a place that is `apart`, and `uEye` the lens.
      */
     horizon: string
+    /** Stretches with air of their own: halls, tunnels, a bank of fog. */
+    places?: readonly Place[]
   }
   toys?: ToyShapes
   /** Particles and glows of the course's own hazards. */

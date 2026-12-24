@@ -17,8 +17,10 @@
 //   --looks 40,50,60,70       who drives in seats 1 to 4 (driver, outfit)
 //   --trim 0|1|2              what the frame rate governor leaves out
 //   --trial lamps|kinds       coloured lamps along the road, or every surface
+//   --patch changes.json      [file, from, to] each: sources changed for these
+//                             pictures only, to see one part of a shader
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
 import { takeTurn } from './turn.mjs'
@@ -37,6 +39,7 @@ const looks = option('looks', '')
 const [width, height] = option('size', '960x540').split('x').map(Number)
 const quality = option('quality', 'high')
 const trim = option('trim', '0')
+const patch = option('patch', '')
 const [course, ...rest] = args
 const jobs = rest
   .join(' ')
@@ -45,11 +48,29 @@ const jobs = rest
 if (!course || !jobs.length) throw Error('Give a course and what to shoot.')
 mkdirSync(out, { recursive: true })
 
+const patched = (changes) => ({
+  name: 'patched',
+  setup(b) {
+    b.onLoad({ filter: /\.ts$/ }, ({ path }) => {
+      const mine = changes.filter(([file]) => path.endsWith(file))
+      if (!mine.length) return
+      let contents = readFileSync(path, 'utf8')
+      for (const [file, from, to] of mine) {
+        if (!contents.includes(from)) throw Error(`${file} has no ${from}`)
+        contents = contents.replace(from, () => to)
+      }
+      return { contents, loader: 'ts' }
+    })
+  },
+})
 const bundle = await build({
   entryPoints: ['tools/gp-lab.ts'],
   bundle: true,
   format: 'iife',
   write: false,
+  plugins: patch
+    ? [patched(JSON.parse(readFileSync(patch, 'utf8')))]
+    : undefined,
 })
 await takeTurn()
 const chrome = '/opt/pw-browsers/chromium'
@@ -65,7 +86,13 @@ page.on('pageerror', (e) => {
   if (!ready) process.exit(1)
 })
 page.on('console', (m) => {
-  if (m.type() === 'error') console.error('CONSOLE', m.text().slice(0, 600))
+  const text = m.text()
+  // Chromium says how slow reading a picture back is each time.
+  if (
+    m.type() === 'error' ||
+    (/GL_INVALID|WebGL/.test(text) && !/ReadPixels/.test(text))
+  )
+    console.error('CONSOLE', text.slice(0, 4000))
 })
 const ids = 'status readout camera shot lap quality scrub play jump'.split(' ')
 const tags = ids.map((id) =>
@@ -84,7 +111,7 @@ await page.goto(
 )
 const began = Date.now()
 await page.addScriptTag({ content: bundle.outputFiles[0].text })
-await page.waitForFunction(() => window.gpLab?.ready, null, { timeout: 90000 })
+await page.waitForFunction(() => window.gpLab?.ready, null, { timeout: 600000 })
 ready = true
 console.log(`${course} built in ${Date.now() - began} ms`)
 
@@ -92,7 +119,7 @@ const settle = async () => {
   // Three frames: one to pose, one to draw, one to be sure.
   const n = await page.evaluate(() => window.gpLab.stats().frames)
   await page.waitForFunction((k) => window.gpLab.stats().frames >= k + 3, n, {
-    timeout: 60000,
+    timeout: 300000,
   })
 }
 const snap = async (name) => {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { inline, type Model, type Spot, spotOf, type Stamp } from './clones'
 import * as form from './forms'
 import { grainOf, GRAIN, type Raw, smoothed, UNIT } from './normals'
 import { soften } from './soften'
@@ -7,23 +8,40 @@ import { rush, type Steps } from './steps'
 /**
  * Surfaces the scenery shader can lay over a vertex colour. Set `bag.kind` and
  * every shape that follows gets it. Patterns are laid out in metres in world
- * space, so no texture coordinates are needed.
+ * space, so no texture coordinates are needed. Each has relief, roughness and
+ * wear of its own: see `LOOKS` in paint.ts. Phones show the nearest of the
+ * first sixteen.
  *
- * - `road` asphalt: chips, cracks and wear; puddles that mirror when it rains
+ * - `road` asphalt: chips, cracks and wear; puddles that mirror when it rains.
+ *   A pale colour makes it concrete
  * - `leaf` meadow where it lies flat, leaves where it stands or has `sway`
- * - `rock` strata and cracks. `wood` grain. `plain` paint with a soft sheen
+ * - `rock` strata and cracks; packed dirt where it lies flat
+ * - `wood` grain, and boards where it is the road. `plain` paint
  * - `snow` drifts with blue hollows, and sparks near the lens
  * - `wet` asphalt after rain: mirrors the sky, and lamps at night
  * - `brick` running bond with mortar. `tile` glazed squares, shiny
- * - `metal` brushed panels with seams that mirror the sky
- * - `glass` mirrors the sky by day. At night it glows in its own colour. Give
- *   each window its own `phase` (0..1): about a quarter of them stay dark
+ * - `metal` panels with seams and rivets; bare metal if grey, else painted
+ * - `glass` a window: rooms behind it, sky on it. At night it glows in its own
+ *   colour. Give each window its own `phase` (0..1): a quarter stays dark
  * - `sand` ripples and bright grains
  * - `foam` white water that comes and goes: a strip along a shore
- * - `stucco` rough plaster for walls
- * - `gloss` lacquer: cars, ships and aircraft
+ * - `stucco` rough plaster for walls. `plaster` the same, smooth
+ * - `gloss` lacquer under a clear coat: cars, ships and aircraft
  * - `room` the inside of a building. Floors are polished, and its `glow` is
  *   as strong by day as at night, because lamps there never go out
+ * - `concrete` poured, with pores and hairline cracks. `dirt` packed earth
+ * - `bark` ridges that run up a trunk. `planks` boards laid side by side
+ * - `roof` clay tiles in rows that run level. `straw` thatch, baskets, hay
+ * - `hedge` a wall of small leaves. `lawn` mown grass, without tufts
+ * - `foliage` single leaves made of a few triangles: light shines through
+ * - `fabric` woven cloth and canvas. `carpet` loops of wool
+ * - `cardboard` with the ribs of its core. `rubber` dull and black
+ * - `peel` the skin of an orange. `candy` hundreds and thousands
+ * - `chrome` a mirror. `steel` brushed bare metal
+ * - `flute` the cut edge of cardboard: waves between two liners, 12 cm for
+ *   each board, along the longer side. `phase` shifts them
+ * - `foil` crinkled metal wrap. `tape` clear parcel tape, glossy
+ * - `bulb` glowing glass that breathes (`phase` below 0.5) or blinks
  *
  * `glow` works with every kind, and is three times as strong at night.
  */
@@ -44,7 +62,34 @@ export const KIND = {
   stucco: 13,
   gloss: 14,
   room: 15,
+  concrete: 16,
+  bark: 17,
+  planks: 18,
+  roof: 19,
+  hedge: 20,
+  fabric: 21,
+  cardboard: 22,
+  rubber: 23,
+  peel: 24,
+  carpet: 25,
+  candy: 26,
+  dirt: 27,
+  plaster: 28,
+  chrome: 29,
+  lawn: 30,
+  foliage: 31,
+  straw: 32,
+  steel: 33,
+  flute: 34,
+  foil: 35,
+  tape: 36,
+  bulb: 37,
 } as const
+
+/** Kinds are kept in one byte of `fx`, as a share of this. */
+export const KINDS = 64
+/** The kind that a byte of `fx` stands for. */
+export const kindOf = (byte: number) => Math.round((byte / 255) * KINDS)
 
 export function hash(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
@@ -88,6 +133,10 @@ export function ink(c: string | T.Color) {
   if (!hit) paints.set(c, (hit = new T.Color(c)))
   return hit
 }
+
+/** The same colour, `by` times as light. */
+export const dimmed = (c: string | T.Color, by: number) =>
+  ink(c).clone().multiplyScalar(by)
 
 const mixed = new T.Color()
 export function blendInk(a: string, b: string, u: number, out = mixed) {
@@ -156,7 +205,13 @@ const shorts = (n: number) => new Nums(new Int16Array(n))
  * Kinds that roll smoothly where they lie as open ground, instead of showing
  * their triangles.
  */
-export const ROLLING: readonly number[] = [KIND.leaf, KIND.snow, KIND.sand]
+export const ROLLING: readonly number[] = [
+  KIND.leaf,
+  KIND.snow,
+  KIND.sand,
+  KIND.dirt,
+  KIND.lawn,
+]
 
 /** Faces that meet at less than this many degrees look like one round shape. */
 const CREASE = 48
@@ -226,6 +281,18 @@ export class Bag {
   only = wholes(16)
   /** Triangles that only the middle version has. */
   mid = wholes(96)
+  /**
+   * In models that are cloned, what to colour next: 0 with the colours given,
+   * 1 to 4 with one of the clone's own, which the given colour is multiplied
+   * with. 1.5 is halfway from the first to the second.
+   */
+  slot = 0
+  /** In models of people, the limb that moves: see `LIMB` in clones.ts. */
+  limb = 0
+  /** Keeps stamps for later, or leaves them out. Unset it draws them here. */
+  keep: boolean | undefined = undefined
+  /** What was stamped and kept. */
+  stamps: Spot[] = []
   private frame = new T.Matrix4()
   private set = false
 
@@ -258,11 +325,32 @@ export class Bag {
     this.lane = reals(6)
     this.only = wholes(16)
     this.mid = wholes(96)
+    this.stamps = []
+  }
+
+  /** Puts a clone of a model there: trees, people and all else in numbers. */
+  stamp(model: Model, at: Stamp = {}) {
+    if (this.keep === false) return
+    const frame = this.set ? this.frame : null
+    const spot = spotOf(model, this.corners, at, frame)
+    if (this.keep) this.stamps.push(spot)
+    else {
+      const { fine } = this
+      inline(this, spot, fine > 0.8 ? 0 : fine > 0.4 ? 1 : fine > 0 ? 2 : 3)
+    }
   }
 
   /** Turns what was drawn since `from` within the frame of the last `place`. */
   rework(from: number, turn: (v: T.Vector3) => void) {
     if (this.set) unframe.copy(this.frame).invert()
+    for (let i = this.stamps.length - 1; i >= 0; i--) {
+      const s = this.stamps[i]
+      if (s.after * 3 < from) break
+      // A clone stays as it is, but goes along.
+      if (this.set) s.at.applyMatrix4(unframe)
+      turn(s.at)
+      if (this.set) s.at.applyMatrix4(this.frame)
+    }
     for (let i = from; i < this.pos.length; i += 3) {
       v3.fromArray(this.pos.raw, i)
       if (this.set) v3.applyMatrix4(unframe)
@@ -388,7 +476,7 @@ export class Bag {
     const fx = this.fx.raw
     fx[at] = this.cheer > 0 ? 0.5 + this.cheer / 2 : this.sway * 0.49
     fx[at + 1] = this.phase
-    fx[at + 2] = this.kind / 16
+    fx[at + 2] = this.kind / KINDS
     fx[at + 3] = this.glow > 0 ? 0.5 + this.glow / 2 : this.wet * 0.49
     const n = this.nor.room(4)
     const nor = this.nor.raw
@@ -400,6 +488,7 @@ export class Bag {
         : !this.sway && !this.cheer && ROLLING.includes(this.kind)
           ? ROLL
           : CREASE)
+    if (this.slot || this.limb) this.lane.push(p / 3, this.slot, this.limb)
     return p / 3
   }
 
@@ -517,7 +606,27 @@ export class Bag {
     detail = 0,
     top?: string,
   ) {
+    if (this.leafy(rx, ry, rz)) {
+      this.stamp(grow.bush!((rx + ry + rz) / 3), {
+        x,
+        y,
+        z,
+        turn: seed * 2.7,
+        // Its leaves stand out by a little.
+        size: [rx * 0.96, ry * 0.96, rz * 0.96],
+        hues: [dimmed(color, 0.86), top ?? dimmed(color, 1.4)],
+      })
+      return
+    }
     form.lump(this, color, x, y, z, rx, ry, rz, seed, detail, top)
+  }
+
+  /** On a course, lumps of leaves are bushes. Moss and hills stay smooth. */
+  private leafy(rx: number, ry: number, rz: number) {
+    if (this.keep === undefined || this.kind !== KIND.leaf || !grow.bush)
+      return false
+    const wide = (rx + rz) / 2
+    return wide > 0.25 && wide < 5 && (this.sway > 0 || ry > wide * 0.55)
   }
 
   /** Where the pen is now, for `soften`. */
@@ -534,6 +643,9 @@ export class Bag {
     if (this.fine && !this.crisp) soften(this, from, cuts)
   }
 }
+
+/** Filled in by foliage.ts, which needs this file first. */
+export const grow: { bush: ((r: number) => Model) | null } = { bush: null }
 
 /** Steps in a metre of the `lane` attribute. */
 export const LANE_ACROSS = 256
@@ -603,7 +715,10 @@ export function* geometrySteps(
   g.setAttribute('color', new T.BufferAttribute(all.col, 3))
   g.setAttribute('fx', new T.BufferAttribute(all.fx, 4, true))
   // The fourth number is the grain of a flat face, and 0 on a round one.
-  g.setAttribute('normal', new T.BufferAttribute(all.nor, 4, true))
+  // Shaders of three read three of them, so there is a second name for all four.
+  const normal = new T.BufferAttribute(all.nor, 4, true)
+  g.setAttribute('normal', normal)
+  g.setAttribute('turned', normal)
   if (all.lane) g.setAttribute('lane', new T.BufferAttribute(all.lane, 2))
   const small = all.pos.length / 3 <= 65535
   g.setIndex(
@@ -645,7 +760,8 @@ export function disposeObject(root: T.Object3D) {
       const uniforms = (mat as T.ShaderMaterial).uniforms
       if (uniforms)
         for (const u of Object.values(uniforms))
-          if (u.value instanceof T.Texture) items.add(u.value)
+          if (u.value instanceof T.Texture && !u.value.isRenderTargetTexture)
+            items.add(u.value)
     }
   })
   for (const item of items) item.dispose()

@@ -1,11 +1,15 @@
 import * as T from 'three'
-import { coinHeight } from '../../gp/items'
-import { at } from '../../gp/track'
+import { boxHeight, coinHeight } from '../../gp/items'
+import { locate, place } from '../../gp/rides/mag'
+import { at, blankFrame, eulerOf, type GpFrame } from '../../gp/track'
 import type { GpItemId, GpKart, GpProjectile, GpTrack } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { Flock } from './flock'
+import { lean, type Leaning } from './lean'
+import { magAt } from './mag'
 import { Bag, canvasTex, geometryOf } from './mesh'
 import { bauble, presents } from './presents'
+import { nearestSample } from './sight'
 
 function bagOf(draw: (b: Bag) => void) {
   const b = new Bag()
@@ -195,6 +199,27 @@ const MODEL: Record<GpItemId, () => Bag> = {
     }),
 }
 
+/** Where something hangs over a mag road, or undefined on any other. */
+function leanAt(track: GpTrack, s: number, lat: number, up: number) {
+  return magAt(track, s) && poseOf(place(track, s, lat, up, blankFrame()))
+}
+const poseOf = (f: GpFrame): Leaning => ({
+  x: f.x,
+  y: f.y,
+  z: f.z,
+  ...eulerOf(f, { yaw: 0, pitch: 0, roll: 0 }),
+})
+
+/** How the road lies under something that was thrown. */
+function leanOf(track: GpTrack, p: GpProjectile): Leaning | null {
+  if (!track.rides) return null
+  const { s } = track.samples[nearestSample(track, p.x, p.y, p.z)]
+  if (!magAt(track, s)) return null
+  const { lat, s: at } = locate(track, p, s)
+  const { x, y, z } = p
+  return { ...poseOf(place(track, at, lat, 0, blankFrame())), x, y, z }
+}
+
 export function buildPickups(
   track: GpTrack,
   phone: boolean,
@@ -228,15 +253,19 @@ export function buildPickups(
   root.matrixAutoUpdate = false
   for (const f of flocks) root.add(f.mesh)
 
-  const spots =
+  const spots: ({ x: number; y: number; z: number } | Leaning)[] =
     places ??
     track.boxes.flatMap((row) =>
       row.lanes.map((lane) => {
+        const tilt = leanAt(track, row.s, lane, row.y ?? 1.1)
+        if (tilt) return tilt
         const p = at(track, row.s, lane)
-        return { x: p.x, y: row.y ?? p.y + 1.1, z: p.z }
+        return { x: p.x, y: boxHeight(track, row, lane, p.y), z: p.z }
       }),
     )
   const money = track.coins.map((c) => {
+    const tilt = leanAt(track, c.s, c.lateral, c.y ?? 0.85)
+    if (tilt) return tilt
     const p = at(track, c.s, c.lateral)
     return { x: p.x, y: coinHeight(track, c, p.y), z: p.z, yaw: p.yaw }
   })
@@ -244,12 +273,16 @@ export function buildPickups(
   const gold = rings.mesh.material as T.MeshLambertMaterial
   gold.emissive.set('#7a5312')
   const hoops = track.rings.map((r) => {
+    const tilt = leanAt(track, r.s, r.lateral, r.y)
+    if (tilt) return { ...r, ...tilt }
     const p = at(track, r.s, r.lateral)
     return { ...r, x: p.x, z: p.z, yaw: p.yaw }
   })
   const pads = track.pads.map((d) => {
     const p = at(track, d.s, d.lateral)
     const q = track.samples[Math.round(d.s / 2) % track.samples.length]
+    const tilt = leanAt(track, d.s, d.lateral, 0.07)
+    if (tilt) return { ...d, ...tilt, pitch: 0, bank: 0, lies: tilt }
     return {
       ...d,
       x: p.x,
@@ -279,6 +312,7 @@ export function buildPickups(
         // Pops back with a small overshoot.
         const u = 1 - cool / 12
         const size = cool > 0 ? u * (1.6 - 0.6 * u) : 1
+        lean('roll' in b ? b : null)
         boxes[i % boxes.length].add(
           b.x,
           b.y + Math.sin(t * 2.1 + i) * 0.09,
@@ -291,6 +325,7 @@ export function buildPickups(
       })
       money.forEach((c, i) => {
         if ((purse[i]?.cool ?? 0) > 0) return
+        lean('roll' in c ? c : null)
         coins.add(
           c.x,
           c.y + Math.sin(t * 3 + i * 0.6) * 0.05,
@@ -306,6 +341,7 @@ export function buildPickups(
           const ds = h.s - k.wrapS
           if (ds > -2 && ds < 60) near = Math.max(near, 1 - Math.abs(ds) / 60)
         }
+        lean('roll' in h ? h : null)
         const beat = 1 + near * (0.1 + 0.07 * Math.sin(t * 9))
         rings.add(
           h.x,
@@ -317,7 +353,8 @@ export function buildPickups(
           h.radius * beat,
         )
       })
-      for (const p of pads)
+      for (const p of pads) {
+        lean('lies' in p ? p.lies : null)
         decals.add(
           DECAL.pad,
           p.x,
@@ -329,14 +366,17 @@ export function buildPickups(
           p.pitch,
           p.bank,
         )
+      }
       for (const p of projectiles) {
         if (!p.live) continue
+        const tilt = leanOf(track, p)
+        lean(tilt)
         const flap = p.kind === 'jay' ? Math.sin(t * 18) * 0.3 : 0
         loose[p.kind].add(
           p.x,
           p.y + (p.kind === 'jay' ? 0.6 : 0.24),
           p.z,
-          p.yaw + (p.kind === 'peel' ? t : 0),
+          (tilt ?? p).yaw + (p.kind === 'peel' ? t : 0),
           0,
           p.kind === 'seeker' ? Math.sin(t * 9) * 0.25 : flap,
           p.kind === 'jay' ? 1.5 : 1.3,
@@ -347,6 +387,7 @@ export function buildPickups(
       for (const k of karts) {
         if (!k.item || k.rouletteTicks > 0 || k.trail) continue
         if (k.mode === 'rescue' || k.mode === 'spin') continue
+        lean(k.flat ? k : null)
         loose[k.item].add(
           k.x - Math.sin(k.yaw) * 0.2,
           k.y + 3 + Math.sin(t * 3 + k.seat) * 0.05,
@@ -357,6 +398,7 @@ export function buildPickups(
           0.52,
         )
       }
+      lean(null)
     },
     view(cam: T.PerspectiveCamera, fogFar: number) {
       const far = Math.min(fogFar, phone ? 95 : 150)

@@ -1,3 +1,4 @@
+import { paceOf } from '../../gp/rides/mag'
 import { ceilingAt } from '../../gp/track'
 import type {
   GpEvent,
@@ -9,15 +10,21 @@ import type {
 import { GP_ITEMS, type GpItemId } from '../../gp/types'
 import { type Decals, DECAL } from './decals'
 import { poolAt, reach } from './land'
+import { lean, type Leaning } from './lean'
 import { Particles } from './particles'
 import type { GpCaps } from './quality'
 import { SHELL, type Shells } from './shells'
+import { TRAIL, Trails } from './trails'
+import { Weather } from './weather'
 import {
   BUBBLE,
   CHIPS,
   DUSTS,
+  EMBER,
   FEATHER,
   FIRE,
+  FLASH,
+  FROTH,
   GLINT,
   JUICE,
   NIBBLE,
@@ -33,7 +40,9 @@ import {
   VAPOR,
   WIND,
 } from './motes'
-import type { Frame, Theme } from './theme'
+import type { Frame, FxKit, Theme } from './theme'
+import { grind } from './effects'
+import { lit } from './light'
 
 const HIT: { [K in GpItemId]?: string } = {
   seeker: '#ff5a3a',
@@ -52,8 +61,32 @@ type Wave = {
   tall: number
   color: string
   kind: number
+  tilt: Leaning | null
 }
-type Skid = { x: number; y: number; z: number; yaw: number; life: number }
+/** Air that shimmers this frame: place, metres round it, and how much. */
+export type Heat = { x: number; y: number; z: number; size: number; k: number }
+
+type Flare = {
+  x: number
+  y: number
+  z: number
+  color: string
+  reach: number
+  k: number
+}
+
+/** What tyres leave on each kind of ground: kind, colour and strength. */
+const TRACK: Record<string, [number, string, number]> = {
+  road: [TRAIL.rubber, '#121214', 0.85],
+  boost: [TRAIL.rubber, '#121214', 0.6],
+  dirt: [TRAIL.rut, '#3d2a18', 0.6],
+  grass: [TRAIL.rut, '#33381c', 0.5],
+  ice: [TRAIL.rut, '#9fb4c8', 0.4],
+}
+
+const CLOD = { ...CHIPS, color: '#6d4a2a', size: 0.06, life: 0.9, fall: 13 }
+const BLADE = { ...CHIPS, color: '#5f8a35', size: 0.05, life: 0.9, fall: 9 }
+const FROST = { ...CHIPS, color: '#f4faff', size: 0.05, life: 0.8, fall: 11 }
 
 const chance = (rate: number, dt: number) => Math.random() < rate * dt
 
@@ -64,14 +97,44 @@ export function buildFx(
   decals: Decals,
   shells: Shells,
 ) {
-  const motes = new Particles(caps.particles, caps.phone ? 110 : 240)
+  const motes = new Particles(caps.particles, caps.more ?? 1)
+  const weather = new Weather(caps.drops ?? 0)
+  const trails = new Trails(caps.trails ?? 0)
+  const heats: Heat[] = []
+  const heat = (x: number, y: number, z: number, size: number, k: number) => {
+    if (k > 0) heats.push({ x, y, z, size, k: Math.min(1, k) })
+  }
+  const flares: Flare[] = []
+  const flare: FxKit['flare'] = (x, y, z, color, reach, k) => {
+    if (k > 0) flares.push({ x, y, z, color, reach, k })
+  }
+  /** Flashes that die down by themselves. */
+  const flashes: (Flare & { life: number; span: number })[] = []
+  const flash = (
+    x: number,
+    y: number,
+    z: number,
+    color: string,
+    reach: number,
+    k: number,
+    span = 0.35,
+  ) => flashes.push({ x, y, z, color, reach, k, span, life: span })
   const waves: Wave[] = []
-  const skids: Skid[] = []
-  const maxSkids = caps.phone ? 24 : 72
-  let skidAt = 0
   let lastTick = -1
-  const old = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, swim: false }))
-  const own = theme.fx?.({ track, caps, motes, decals, shells, chance })
+  /** How the road lies under what is being drawn, if it is not level. */
+  let tilt: Leaning | null = null
+  const fxKit: FxKit = {
+    track,
+    caps,
+    motes,
+    decals,
+    shells,
+    trails,
+    heat,
+    flare,
+    chance,
+  }
+  const own = theme.fx?.(fxKit)
 
   const wave = (
     x: number,
@@ -83,8 +146,32 @@ export function buildFx(
     span = 0.5,
     kind: number = SHELL.ring,
   ) => {
-    waves.push({ x, y, z, life: span, span, wide, tall, color, kind })
+    waves.push({ x, y, z, life: span, span, wide, tall, color, kind, tilt })
     if (waves.length > 14) waves.shift()
+  }
+
+  /**
+   * On a mag road the effects of a kart are made as if it drove on level ground,
+   * and turned with it afterwards.
+   */
+  const upright = (k: GpKart): GpKart => {
+    if (!k.flat) {
+      tilt = null
+      lean(null)
+      return k
+    }
+    const { x, y, z, yaw, pitch, roll } = k
+    tilt = { x, y, z, yaw, pitch, roll }
+    lean(tilt)
+    const v = paceOf(k)
+    return {
+      ...k,
+      vx: Math.sin(yaw) * v,
+      vy: 0,
+      vz: -Math.cos(yaw) * v,
+      pitch: 0,
+      roll: 0,
+    }
   }
 
   function onEvent(e: GpEvent, k: GpKart) {
@@ -119,15 +206,21 @@ export function buildFx(
       case 'waterIn':
       case 'waterOut':
       case 'breach':
-        motes.burst(SPRAY, 16, x, 0.1, z, 3.6, 8.5, vx * 0.35, vz * 0.35)
+        motes.burst(SPRAY, 30, x, 0.1, z, 3.6, 8.5, vx * 0.35, vz * 0.35)
+        motes.burst(SPRAY, 16, x, 0.1, z, 1.6, 12, vx * 0.3, vz * 0.3)
+        motes.burst(FROTH, 14, x, 0.2, z, 3, 5, vx * 0.35, vz * 0.35)
         motes.burst(VAPOR, 4, x, 0.4, z, 2.2, 2, vx * 0.3, vz * 0.3)
         wave(x, 0.05, z, 4.6, 0.9, '#f2ffff', 0.7)
         if (e.kind === 'waterIn')
           motes.burst(BUBBLE, 12, x, -0.8, z, 1.6, -2, vx * 0.5, vz * 0.5)
         break
       case 'explode':
-        motes.burst(FIRE, 8, x, y + 0.6, z, 4, 3)
-        motes.burst(SMOKE, 6, x, y + 0.8, z, 3, 3)
+        motes.add(FLASH, x, y + 0.8, z, 0, 0, 0, 2.4)
+        flash(x, y + 1.2, z, '#ff9a4a', 15, 3.4, 0.5)
+        motes.burst(FIRE, 14, x, y + 0.6, z, 4, 3)
+        motes.burst(SMOKE, 9, x, y + 0.8, z, 3, 3)
+        motes.burst(EMBER, 24, x, y + 0.6, z, 6, 6)
+        motes.burst(SPARKS[2], 14, x, y + 0.6, z, 9, 6)
         wave(x, y + 0.5, z, 5, 2.4, '#ffb04a', 0.4, SHELL.bubble)
         break
       case 'horn':
@@ -151,8 +244,13 @@ export function buildFx(
           motes.burst(STAR[i], 4, x, y + 1.1, z, 5, 5, vx * 0.4, vz * 0.4)
         wave(x, y + 0.6, z, 4.6, 2.6, color, 0.42, SHELL.bubble)
         wave(x, y + 0.2, z, 6.5, 0.8, color, 0.5)
-        if (item !== 'horn')
-          motes.burst(FIRE, item === 'peel' ? 2 : 9, x, y + 0.7, z, 4, 4)
+        motes.add(FLASH, x, y + 0.9, z, vx * 0.5, 0, vz * 0.5, 1.8)
+        flash(x, y + 1.2, z, color, 12, 2.4)
+        motes.burst(SMOKE, 6, x, y + 0.5, z, 3, 2, vx * 0.4, vz * 0.4)
+        if (item !== 'horn' && item !== 'peel') {
+          motes.burst(FIRE, 12, x, y + 0.7, z, 4, 4)
+          motes.burst(EMBER, 26, x, y + 0.7, z, 6, 7, vx * 0.4, vz * 0.4)
+        }
         break
       }
       case 'itemFire': {
@@ -161,7 +259,10 @@ export function buildFx(
           motes.burst(SMOKE, 6, x, y + 0.6, z, 3, 1.6, vx * 0.7, vz * 0.7)
           wave(x, y + 0.7, z, 2.4, 1.2, HIT[item]!, 0.25)
         } else if (item === 'mushroom') {
-          motes.burst(FIRE, 8, x, y + 0.4, z, 2.6, 2, vx * 0.4, vz * 0.4)
+          motes.burst(FIRE, 10, x, y + 0.4, z, 2.6, 2, vx * 0.4, vz * 0.4)
+          motes.burst(EMBER, 16, x, y + 0.4, z, 3, 4, vx * 0.5, vz * 0.5)
+          motes.add(FLASH, x, y + 0.6, z, vx, 0, vz)
+          flash(x, y + 0.8, z, '#ff8a3a', 9, 2, 0.3)
           wave(x, y + 0.4, z, 3, 1.1, '#ff8a3a', 0.3)
         } else if (item === 'bubble') {
           motes.burst(BUBBLE, 10, x, y + 0.8, z, 3, 2, vx, vz)
@@ -181,11 +282,34 @@ export function buildFx(
         motes.burst(FEATHER, 10, x, y + 1.6, z, 3, 2.6, vx * 0.6, vz * 0.6)
         motes.burst(GLINT, 3, x, y + 1.2, z, 2, 3)
         break
+      case 'clank':
+        motes.burst(SPARKS[2], 14, x, y + 0.2, z, 5, 3.5, vx * 0.7, vz * 0.7)
+        wave(x, y + 0.2, z, 2.6, 0.7, '#fff1b0', 0.28)
+        break
+      case 'swap':
+        for (let i = 0; i < 6; i++)
+          motes.add(
+            { ...WIND, life: 0.4, size: 0.1 },
+            x + (Math.random() - 0.5) * 1.4,
+            y + 0.3 + Math.random(),
+            z + (Math.random() - 0.5) * 1.4,
+            vx * 0.5,
+            0.4,
+            vz * 0.5,
+          )
+        break
+      case 'enter':
+        // Cables, balls and cannons have sparks of their own.
+        if (e.a) break
+        motes.burst(GLINT, 6, x, y + 0.5, z, 3, 3, vx * 0.8, vz * 0.8)
+        wave(x, y + 0.3, z, 3.6, 1, '#8ff2ff', 0.35)
+        break
       case 'clear':
         motes.burst(STAR[3], 6, x, y + 0.4, z, 2, 2.4, vx * 0.7, vz * 0.7)
         break
       case 'trickLand':
         wave(x, y + 0.1, z, 2.8, 0.5, '#ffd24a', 0.35)
+        motes.burst(DUSTS[k.surface] ?? SMOKE, 9, x, y + 0.1, z, 4.4, 1, vx, vz)
         break
       case 'stunt':
         for (let i = 0; i < 5; i++)
@@ -202,11 +326,17 @@ export function buildFx(
         break
       case 'wall':
       case 'scrape':
-        motes.burst(NIBBLE, 4, x, y + 0.4, z, 5, 3, vx * 0.6, vz * 0.6)
+        motes.burst(NIBBLE, 7, x, y + 0.4, z, 5, 3, vx * 0.6, vz * 0.6)
+        motes.burst(EMBER, 3, x, y + 0.4, z, 2, 3, vx * 0.5, vz * 0.5)
         break
       case 'squeeze':
         motes.burst(JUICE, 22, x, y + 1.4, z, 6, 6, vx * 0.6, vz * 0.6)
         wave(x, y + 1.2, z, 5, 4, '#ffb04a', 0.4, SHELL.bubble)
+        break
+      case 'shrink':
+      case 'grow':
+        motes.burst(SPARKS[1], 24, x, y + 1, z, 7, 6, vx * 0.7, vz * 0.7)
+        wave(x, y + 1, z, 5, 6, '#7fe8ff', 0.35, SHELL.bubble)
         break
       case 'bounce':
         if (e.a < 3) break
@@ -278,13 +408,12 @@ export function buildFx(
       }
       case 'finish':
         for (let i = 0; i < 5; i++)
-          motes.burst(STREAMER[i], 12, x, y + 5, z, 6, 6, vx * 0.6, vz * 0.6)
+          motes.burst(STREAMER[i], 40, x, y + 5, z, 7, 7, vx * 0.6, vz * 0.6)
         break
     }
   }
 
   function onKart(k: GpKart, dt: number, t: number) {
-    const last = old[k.seat]
     const v = Math.hypot(k.vx, k.vz)
     const sin = Math.sin(k.yaw)
     const cos = Math.cos(k.yaw)
@@ -294,45 +423,114 @@ export function buildFx(
     const bx = k.x - sin * 0.95 + cos * side * 0.72
     const bz = k.z + cos * 0.95 + sin * side * 0.72
     const by = k.y + 0.16
-    if (k.skid) {
-      if (chance(30, dt))
-        motes.add(SMOKE, bx, by, bz, k.vx * 0.2, 0.6, k.vz * 0.2)
-      if (Math.hypot(k.x - last.x, k.z - last.z) > 0.62 && v > 8) {
-        last.x = k.x
-        last.z = k.z
-        skids[skidAt] = { x: k.x, y: k.y, z: k.z, yaw: k.yaw, life: 2.6 }
-        skidAt = (skidAt + 1) % maxSkids
-      }
-    }
+    const loose =
+      k.surface === 'dirt' || k.surface === 'grass' || k.surface === 'ice'
+    if (k.skid && chance(loose ? 12 : 42, dt))
+      motes.add(SMOKE, bx, by, bz, k.vx * 0.2, 0.6, k.vz * 0.2)
     if (down && !k.inWater && v > 7) {
-      const loose = k.surface === 'dirt' || k.surface === 'grass'
-      if (loose && chance(v * 0.7, dt))
+      if (loose && chance(v * 1.1, dt))
         motes.add(DUSTS[k.surface], bx, by, bz, k.vx * 0.25, 0.9, k.vz * 0.25)
+      // Clods and pebbles that the wheels throw up.
+      if (loose && chance(v * (k.skid ? 2.2 : 0.7), dt))
+        motes.add(
+          k.surface === 'dirt' ? CLOD : k.surface === 'grass' ? BLADE : FROST,
+          bx,
+          by,
+          bz,
+          k.vx * 0.45 + (Math.random() - 0.5) * 2.4,
+          2 + Math.random() * 2.6,
+          k.vz * 0.45 + (Math.random() - 0.5) * 2.4,
+        )
     }
-    if (down && k.groundedTicks === 1 && !k.inWater)
+    const [mark, tint, dark] = TRACK[k.surface] ?? []
+    if (mark !== undefined && down && !k.inWater && v > 4)
+      if (k.skid || mark === TRAIL.rut)
+        for (const e of [-0.72, 0.72])
+          trails.draw(
+            `tyre${k.seat}${e}`,
+            mark,
+            k.x + cos * e - sin * 0.6,
+            k.y + 0.035,
+            k.z + sin * e + cos * 0.6,
+            0.13,
+            tint,
+            dark * (k.skid ? 1 : 0.45),
+          )
+    if (down && k.groundedTicks === 1 && !k.inWater) {
       motes.burst(
         DUSTS[k.surface] ?? SMOKE,
-        5,
+        8,
         k.x,
         k.y + 0.1,
         k.z,
-        2.6,
+        3,
         0.7,
         k.vx * 0.4,
         k.vz * 0.4,
       )
-    // Skimming or wading throws up spray.
+      if (!loose)
+        motes.burst(
+          NIBBLE,
+          5,
+          k.x,
+          k.y + 0.1,
+          k.z,
+          3,
+          2,
+          k.vx * 0.7,
+          k.vz * 0.7,
+        )
+    }
+    if (k.mode === 'rail' && (k.rideU ?? 1) > 0.9)
+      // Grinding: two tails of sparks from under the belly.
+      for (const e of [-0.16, 0.16])
+        grind(
+          fxKit,
+          {
+            x: k.x - sin * 0.5 + cos * e,
+            y: k.y + 0.16,
+            z: k.z + cos * 0.5 + sin * e,
+          },
+          { x: sin, y: 0, z: -cos },
+          caps.phone ? 0.4 : 0.8,
+          dt,
+        )
+    // Skimming or wading throws up spray and leaves a wake.
     const inRiver = !!poolAt(track, k.wrapS)
-    if (inRiver && Math.abs(k.y + 0.4) < 0.9 && v > 6 && chance(30, dt))
-      motes.add(
-        SPRAY,
-        k.x + cos * side * 0.7,
-        0.1,
-        k.z + sin * side * 0.7,
-        k.vx * 0.4 + cos * side * 2.4,
-        2.4 + Math.random() * 2.4,
-        k.vz * 0.4 + sin * side * 2.4,
-      )
+    if (inRiver && Math.abs(k.y + 0.4) < 0.9 && v > 4) {
+      for (const e of [-1, 1]) {
+        trails.draw(
+          `wake${k.seat}${e}`,
+          TRAIL.foam,
+          k.x + cos * e * 0.75 - sin * 0.4,
+          0.05,
+          k.z + sin * e * 0.75 + cos * 0.4,
+          0.42,
+          '#f2fbff',
+          Math.min(0.9, v * 0.06),
+        )
+        if (chance(v * 2.2, dt))
+          motes.add(
+            SPRAY,
+            k.x + cos * e * 0.7 + sin * 0.5,
+            0.1,
+            k.z + sin * e * 0.7 - cos * 0.5,
+            k.vx * 0.5 + cos * e * 2.6,
+            2 + Math.random() * 3 * Math.min(1, v / 14),
+            k.vz * 0.5 + sin * e * 2.6,
+          )
+      }
+      if (chance(v * 0.9, dt))
+        motes.add(
+          FROTH,
+          k.x + cos * side * 0.7,
+          0.2,
+          k.z + sin * side * 0.7,
+          k.vx * 0.4 + cos * side * 1.6,
+          1.4 + Math.random() * 1.4,
+          k.vz * 0.4 + sin * side * 1.6,
+        )
+    }
     if (k.inWater && k.y < -0.7 && chance(k.boostTicks > 0 ? 40 : 11, dt))
       motes.add(
         BUBBLE,
@@ -347,23 +545,69 @@ export function buildFx(
     if (k.boostTicks > 0 || k.starTicks > 0) {
       const lift = Math.sin(k.pitch)
       const size = k.boostTicks > 0 ? 1 : 0.6
-      for (const e of [-0.32, 0.32])
+      const color = k.inWater
+        ? '#6ff0ff'
+        : k.starTicks > 0
+          ? PARTY[Math.floor(t * 12) % 5]
+          : '#ff7a1e'
+      for (const e of [-0.32, 0.32]) {
+        const x = k.x - sin * 1.05 * size + cos * e * size
+        const y = k.y + (0.52 - lift) * size
+        const z = k.z + cos * 1.05 * size + sin * e * size
         shells.add(
           SHELL.jet,
-          k.x - sin * 1.05 * size + cos * e * size,
-          k.y + (0.52 - lift) * size,
-          k.z + cos * 1.05 * size + sin * e * size,
+          x,
+          y,
+          z,
           k.yaw,
-          0.2 * size,
-          0.2 * size,
-          1.5 * size,
-          k.inWater
-            ? '#6ff0ff'
-            : k.starTicks > 0
-              ? PARTY[Math.floor(t * 12) % 5]
-              : '#ff7a1e',
+          0.19 * size,
+          0.19 * size,
+          1.35 * size,
+          color,
           0.95,
         )
+        if (k.boostTicks > 0)
+          trails.draw(
+            `boost${k.seat}${e}`,
+            TRAIL.light,
+            x - sin * 0.5,
+            y,
+            z + cos * 0.5,
+            0.13,
+            color,
+            0.55,
+          )
+        if (k.boostTicks > 0 && !k.inWater && chance(26, dt))
+          motes.add(
+            { ...FIRE, size: 0.2, life: 0.24, grow: 0.9, color },
+            x - sin * 0.7,
+            y,
+            z + cos * 0.7,
+            k.vx * 0.62,
+            0.4,
+            k.vz * 0.62,
+          )
+        if (k.boostTicks > 0 && chance(24, dt))
+          motes.add(
+            { ...EMBER, color, life: 0.6 },
+            x - sin * 0.6,
+            y,
+            z + cos * 0.6,
+            k.vx * 0.5 + (Math.random() - 0.5) * 2,
+            1 + Math.random(),
+            k.vz * 0.5 + (Math.random() - 0.5) * 2,
+          )
+      }
+      if (k.boostTicks > 0 && !k.inWater)
+        heat(k.x - sin * 2.4, k.y + 0.7, k.z + cos * 2.4, 1.3, 0.8)
+      flare(
+        k.x - sin * 1.9,
+        k.y + 0.55,
+        k.z + cos * 1.9,
+        color,
+        7,
+        size * (0.9 + 0.25 * Math.sin(t * 43 + k.seat) * Math.sin(t * 29)),
+      )
     }
     if (k.starTicks > 0) {
       shells.add(
@@ -639,8 +883,30 @@ export function buildFx(
       motes.add(BUBBLE, p.x, p.y, p.z, 0, 0.5, 0)
   }
 
+  /** Hands the strongest lights near any kart to the shaders. */
+  function shine(karts: readonly GpKart[]) {
+    const { uFlare, uFlareHue, uFlares } = lit
+    const best = flares
+      .map((f) => {
+        const near = Math.min(
+          ...karts.map((k) => Math.hypot(k.x - f.x, k.z - f.z)),
+        )
+        return { f, w: (f.k * f.reach) / (12 + near) }
+      })
+      .sort((a, b) => b.w - a.w)
+    uFlares.value = Math.min(4, best.length)
+    for (let i = 0; i < uFlares.value; i++) {
+      const { x, y, z, color, reach, k } = best[i].f
+      uFlare.value[i].set(x, y, z, reach)
+      uFlareHue.value[i].set(color).multiplyScalar(k)
+    }
+  }
+
   return {
     motes,
+    weather,
+    trails,
+    heats,
     update(
       karts: GpKart[],
       projectiles: GpProjectile[],
@@ -650,31 +916,38 @@ export function buildFx(
       t: number,
       dt: number,
       rain: number,
+      snow: number,
       frame: Frame,
     ) {
+      heats.length = 0
+      flares.length = 0
       // The engine has already counted past the step that it just finished.
       const now = tick - 1
       if (now < lastTick) {
         // A new race: nothing from the last one may linger.
         lastTick = now - 1
-        skids.length = 0
-        // Or the next mark lands past the end and leaves holes in the list.
-        skidAt = 0
         waves.length = 0
+        flashes.length = 0
         motes.clear()
+        trails.clear()
       }
       for (const e of events) {
         if (e.tick <= lastTick) continue
         const k = karts.find((o) => o.seat === e.seat)
-        if (k) onEvent(e, k)
+        if (k) onEvent(e, upright(k))
       }
       lastTick = Math.max(lastTick, now)
       for (const k of karts) {
         shells.owner = k.seat
-        onKart(k, dt, t)
+        onKart(upright(k), dt, t)
       }
       shells.owner = -1
-      for (const p of poses) onHazard(p, dt, karts, frame)
+      tilt = null
+      for (const p of poses) {
+        lean(p.roll === undefined ? null : { pitch: 0, ...p, roll: p.roll })
+        onHazard(p, dt, karts, frame)
+      }
+      lean(null)
       for (const p of projectiles) {
         if (!p.live) continue
         if (p.kind === 'jay' && chance(40, dt))
@@ -710,6 +983,7 @@ export function buildFx(
         }
         const u = 1 - w.life / w.span
         const r = w.wide * (0.25 + 0.75 * Math.sqrt(u))
+        lean(w.tilt)
         shells.add(
           w.kind,
           w.x,
@@ -723,26 +997,18 @@ export function buildFx(
           1 - u,
         )
       }
-      for (const s of skids) {
-        if (s.life <= 0) continue
-        s.life -= dt
-        const cos = Math.cos(s.yaw)
-        const sin = Math.sin(s.yaw)
-        for (const e of [-0.72, 0.72])
-          decals.add(
-            DECAL.skid,
-            s.x + cos * e - sin * 0.6,
-            s.y + 0.03,
-            s.z + sin * e + cos * 0.6,
-            s.yaw,
-            0.15,
-            0.42,
-            0,
-            0,
-            Math.min(0.55, s.life * 0.4),
-          )
+      lean(null)
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const f = flashes[i]
+        f.life -= dt
+        const u = Math.max(0, f.life / f.span)
+        flare(f.x, f.y, f.z, f.color, f.reach, f.k * u * u)
+        if (!u) flashes.splice(i, 1)
       }
-      motes.update(dt, rain)
+      shine(karts)
+      motes.update(dt)
+      trails.update(dt)
+      weather.update(rain, snow)
     },
   }
 }

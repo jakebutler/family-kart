@@ -1,41 +1,7 @@
 import * as T from 'three'
 import { crew } from '../contracts/crew'
-import { HZ, pose, type Race } from '../sim'
-import { buildKart } from './kart'
-
-// One material for all the rigid pieces. A bright rim preserves the original
-// silhouette and a little of the baked trim survives in the cyan projection.
-function projection() {
-  return new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    vertexColors: true,
-    uniforms: { fade: { value: 0 }, seconds: { value: 0 } },
-    vertexShader: `
-      varying float edge;
-      varying float trim;
-      void main() {
-        vec4 eye = modelViewMatrix * vec4(position, 1.0);
-        vec3 n = normalize(normalMatrix * normal);
-        edge = 1.0 - abs(dot(n, normalize(-eye.xyz)));
-        trim = dot(color.rgb, vec3(0.3, 0.5, 0.2));
-        gl_Position = projectionMatrix * eye;
-      }`,
-    fragmentShader: `
-      uniform float fade;
-      uniform float seconds;
-      varying float edge;
-      varying float trim;
-      void main() {
-        float rim = edge * edge;
-        float line = smoothstep(0.65, 1.0, sin(gl_FragCoord.y - seconds * 8.0));
-        float light = clamp(rim + trim * 0.47 + line * 0.15, 0.0, 1.0);
-        vec3 ice = mix(vec3(0.018, 0.38, 0.95), vec3(0.81, 1.0, 1.0), light);
-        gl_FragColor = vec4(ice, fade * (0.18 + light * 0.45));
-        #include <colorspace_fragment>
-      }`,
-  })
-}
+import { pose, type Race } from '../sim'
+import { buildKart, dropKart } from './kart'
 
 function bestTag() {
   const el = document.createElement('canvas')
@@ -65,7 +31,6 @@ function bestTag() {
 
 export class GhostKart {
   private model?: ReturnType<typeof buildKart>
-  private material?: T.ShaderMaterial
   private tag?: T.Sprite
   private look = -1
 
@@ -73,21 +38,14 @@ export class GhostKart {
 
   private load(look: number) {
     this.dispose()
-    const model = buildKart(look)
-    const material = projection()
-    // Drop the separate shadow plane before touching any materials. Its
-    // texture and the normal kart paint belong to the shared model library.
-    for (const child of [...model.kart.children]) {
-      if (child instanceof T.Mesh) {
+    const model = buildKart(look, false, 2, true)
+    // It throws no shadow.
+    for (const child of [...model.kart.children])
+      if (child instanceof T.Mesh && !(child instanceof T.SkinnedMesh)) {
         child.removeFromParent()
         child.geometry.dispose()
       }
-    }
-    model.kart.traverse((node) => {
-      if (node instanceof T.Mesh) node.material = material
-    })
     this.model = model
-    this.material = material
     this.tag = bestTag()
     model.kart.add(this.tag)
     this.scene.add(model.kart)
@@ -133,9 +91,7 @@ export class GhostKart {
     body.rotation.z = -trace.turn * 0.08
     wheels.rotation.y = -trace.turn * 0.1
     animate(r.tick, 14, trace.turn, false)
-    const uniforms = this.material!.uniforms
-    uniforms.fade.value = fade * clearance
-    uniforms.seconds.value = r.tick / HZ
+    this.model!.doll.look.uFade.value = fade * clearance
     const tag = this.tag!
     const width = Math.max(1.55, (range + 6) * 0.105)
     tag.scale.set(width, width * (88 / 256), 1)
@@ -145,16 +101,11 @@ export class GhostKart {
 
   dispose() {
     if (!this.model) return
-    this.model.kart.removeFromParent()
-    this.model.kart.traverse((node) => {
-      if (node instanceof T.Mesh) node.geometry.dispose()
-    })
+    dropKart(this.model.kart)
     this.tag?.material.map?.dispose()
     this.tag?.material.dispose()
-    this.material?.dispose()
     this.model = undefined
     this.tag = undefined
-    this.material = undefined
     this.look = -1
   }
 }

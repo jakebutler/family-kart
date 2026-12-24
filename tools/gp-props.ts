@@ -3,12 +3,13 @@
 import * as T from 'three'
 import { Daylight } from '../packages/view/gp/daylight'
 import { Lamps } from '../packages/view/gp/lamps'
-import { look } from '../packages/view/gp/light'
+import { lit, look } from '../packages/view/gp/light'
 import { Bag, geometryOf, KIND, pen } from '../packages/view/gp/mesh'
 import { blankFinishing, Finish } from '../packages/view/gp/post'
 import { SunShadow } from '../packages/view/gp/shadow'
 import { rush } from '../packages/view/gp/steps'
 import { buildSky, SkyMix } from '../packages/view/gp/sky'
+import { skinsOf } from '../packages/view/gp/skins'
 import { SKIES } from '../packages/view/gp/skies'
 import { calmed, clock, sceneryMaterial } from '../packages/view/gp/world'
 
@@ -24,6 +25,10 @@ export function show(props: Props) {
   gl.setSize(innerWidth, innerHeight, false)
   gl.toneMapping = T.ACESFilmicToneMapping
   look.fine = true
+  const skins = skinsOf(gl, 512)
+  rush(skins.paint(gl))
+  lit.uSkin.value = skins.skin.texture
+  lit.uTone.value = skins.tone.texture
   // One lamp behind the camera's right shoulder, for night.
   const lamps = new Lamps()
   if (weather.night) lamps.add(7, 7, 9, '#ffc27a', 26, 1.2)
@@ -48,12 +53,19 @@ export function show(props: Props) {
   const material = sceneryMaterial()
   let mesh: T.Mesh | null = null
   let shadows: SunShadow | null = null
-  const view = (name: string, turn: number, far: boolean, ground: boolean) => {
+  const view = (
+    name: string,
+    turn: number,
+    /** 0 is the finest, 3 what a phone draws. */
+    level: number,
+    ground: boolean,
+  ) => {
+    const far = level > 2
     if (mesh) scene.remove(mesh)
     mesh?.geometry.dispose()
     shadows?.dispose()
     const b = new Bag()
-    b.fine = far ? 0 : 1
+    b.fine = [1, 0.6, 0.3, 0][level]
     pen.fine = b.fine
     props[name](b, far)
     const box = new T.Box3().setFromArray(b.pos.all)
@@ -68,7 +80,7 @@ export function show(props: Props) {
     lawn.kind = KIND.leaf
     lawn.box('#6fae4c', 0, -0.52, 0, 400, 1, 400)
     const geo = geometryOf(ground ? [lawn, b] : [b])
-    geo.setAttribute('calm', rush(calmed(geo)))
+    rush(calmed(geo))
     geo.setDrawRange(0, geo.index!.count)
     mesh = new T.Mesh(geo, material)
     mesh.frustumCulled = false
@@ -94,7 +106,12 @@ export function show(props: Props) {
     shadows.follow(gl, scene, mix.dir, mid)
     finish.begin(gl, innerWidth, innerHeight)
     gl.render(scene, camera)
-    finish.end(gl, 0, 0, innerWidth, innerHeight, film)
+    finish.end(gl, camera, 0, 0, innerWidth, innerHeight, film, {
+      bloom: 4,
+      shade: true,
+      air: false,
+      mirror: true,
+    })
     return {
       tris: b.idx.length / 3,
       size: size.toArray().map((v) => +v.toFixed(1)),

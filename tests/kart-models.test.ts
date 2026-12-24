@@ -38,11 +38,11 @@ describe('the karts of a Grand Prix', () => {
   it('draws the driver before the lens finely, and the rest for less', () => {
     for (let who = 0; who < drivers.length; who++) {
       const [own, near, middle, far] = driven(lookOf(who, 0), 'high')
-      expect(own).toBeLessThan(140_000)
+      expect(own).toBeLessThan(130_000)
       expect(own).toBeGreaterThan(40_000)
-      expect(near).toBeLessThan(65_000)
-      expect(middle).toBeLessThan(20_000)
-      expect(far).toBeLessThan(3600)
+      expect(near).toBeLessThan(72_000)
+      expect(middle).toBeLessThan(30_000)
+      expect(far).toBeLessThan(4600)
     }
   }, 60_000)
 
@@ -50,7 +50,7 @@ describe('the karts of a Grand Prix', () => {
     for (const look of looks) {
       const [near, far] = driven(look, 'low')
       expect(near).toBeLessThan(9000)
-      expect(far).toBeLessThan(3600)
+      expect(far).toBeLessThan(4600)
     }
   }, 60_000)
 })

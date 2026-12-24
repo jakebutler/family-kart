@@ -76,26 +76,22 @@ function plainMag(ride: GpMag): MagLook {
     return {
       kind: KIND.plain,
       cell: 1.6,
-      paint: ({ u, row, p }) => {
-        if (Math.abs(u) < 0.07) return row % 4 < 2 ? '#ffd24a' : '#3d4d78'
-        const band = Math.floor(row / 6) % 2
-        const half = Math.abs(u) > 0.5
-        if (p.pipe && Math.abs(Math.abs(u) - 0.5) < 0.04) return '#e9f1ff'
-        return half
-          ? band
-            ? '#4c7fd6'
-            : '#5a8de0'
-          : band
-            ? '#3a4a74'
-            : '#435583'
+      paint: ({ u, row, col }) => {
+        if (Math.abs(u) < 0.05) return row % 4 < 2 ? '#ffd24a' : '#4f74c9'
+        // Bands that turn along the pipe show how fast it goes by.
+        const turn = (row + Math.abs(col * 2 - 28)) % 16
+        if (turn < 2) return '#8fd0ff'
+        return Math.floor(row / 8) % 2 ? '#4a78d8' : '#5585e4'
       },
+      // Little daylight comes in here.
+      glow: () => 0.1,
       back: () => '#f2742b',
       thick: 0.3,
       ribs: {
-        every: 12,
+        every: 16,
         color: (n) => (n % 2 ? '#ffd24a' : '#fff3dc'),
-        glow: 0.35,
-        wide: 0.5,
+        glow: 0.5,
+        wide: 0.4,
         out: 0.35,
         front: true,
       },
@@ -105,17 +101,12 @@ function plainMag(ride: GpMag): MagLook {
     cell: 1.4,
     paint: ({ u, row, edge }) => {
       if (edge < 0.8) return row % 4 < 2 ? '#e5382f' : '#fff3dc'
-      if (Math.abs(u) < 0.09) return row % 4 < 2 ? '#ffd24a' : '#33539c'
+      if (Math.abs(u) < 0.09) return row % 4 < 2 ? '#ffd24a' : '#4170d6'
       const band = Math.floor(row / 4) % 2
-      return ring
-        ? band
-          ? '#6c7690'
-          : '#767f9a'
-        : band
-          ? '#2f61c9'
-          : '#376cd6'
+      if (ring) return band ? '#7f8aa8' : '#8b96b4'
+      return band ? '#3f7bea' : '#4b88f5'
     },
-    back: () => (ring ? '#9aa4bd' : '#f2742b'),
+    back: () => (ring ? '#a7b1ca' : '#f2742b'),
     thick: 0.45,
     rim: () => [
       { y0: 0, y1: 0.55, thick: 0.3, color: '#fff3dc' },

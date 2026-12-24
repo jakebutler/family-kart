@@ -6,7 +6,8 @@
 // and shells on the stretch are on that copy: there `y` is up and everything
 // works as on any road. After the step they are rolled up again, so the rest of
 // the game only ever sees where they are in the world.
-import { DT, fwdX, fwdZ, pushEvent, wrapPi } from '../physics'
+import { hazardPoseLap } from '../hazards'
+import { driveBrake, DT, fwdX, fwdZ, pushEvent, wrapPi } from '../physics'
 import {
   at,
   blankFrame,
@@ -17,6 +18,8 @@ import {
   type GpFrame,
 } from '../track'
 import type {
+  GpClass,
+  GpHazardPose,
   GpHit,
   GpKart,
   GpProjectile,
@@ -280,9 +283,43 @@ const hintOf = (o: Body) => ('projI' in o ? o.projI : (o.i ?? -1))
 const frameA = blankFrame()
 const frameB = blankFrame()
 
+const LEVEL: GpFlat = {
+  c: 0,
+  out: false,
+  x: 0,
+  y: 0,
+  z: 0,
+  vx: 0,
+  vy: 0,
+  vz: 0,
+  yaw: 0,
+  pitch: 0,
+  roll: 0,
+}
+
+/** Is this road steeper to a side than any that karts drive without help? */
+const steepUp = (p: GpSample) => p.tz * p.nx - p.tx * p.nz < 0.85
+
 /** Moves a body from one copy of the road to the same place on another. */
 function carry(charts: Charts, o: Body, to: number) {
   const from = o.flat?.c ?? 0
+  const at =
+    'wrapS' in o && !from ? sampleAt(charts.base, o.wrapS, there) : null
+  if (at?.mag && 'pitch' in o && steepUp(at)) {
+    // Set down where the road stands on end: there it takes all three axes.
+    const spot = locate(charts.base, o, o.wrapS)
+    const q = sampleAt(charts.list[to], spot.s, there)
+    o.x = q.x - q.nx * spot.lat
+    o.y = q.y + spot.up
+    o.z = q.z - q.nz * spot.lat
+    const v = Math.hypot(o.vx, o.vy, o.vz)
+    o.yaw = wrapPi(q.yaw + spot.turn)
+    o.vx = fwdX(o.yaw) * v
+    o.vy = 0
+    o.vz = fwdZ(o.yaw) * v
+    o.flat = { ...LEVEL, c: to }
+    return
+  }
   const hit = project(charts.list[from], o.x, o.y, o.z, hintOf(o), 0, found)
   const p = hit.sample
   const q = sampleAt(charts.list[to], hit.s, there)
@@ -303,20 +340,7 @@ function carry(charts: Charts, o: Body, to: number) {
   o.yaw = wrapPi(o.yaw + q.yaw - p.yaw)
   if (!to) o.flat = undefined
   else if (o.flat) o.flat.c = to
-  else
-    o.flat = {
-      c: to,
-      out: false,
-      x: 0,
-      y: 0,
-      z: 0,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      yaw: 0,
-      pitch: 0,
-      roll: 0,
-    }
+  else o.flat = { ...LEVEL, c: to }
 }
 
 function lift(o: Body) {
@@ -510,7 +534,19 @@ export function twice(track: GpTrack, k: GpKart, hit: GpHit, look: () => void) {
   slip(k, hit, -by)
 }
 
-let lent: { o: Body; c: number; by: number } | null = null
+/** Somebody who was taken to another copy for a moment, and how they were. */
+type Lent = {
+  o: Body
+  by: number
+  flat?: GpFlat
+  at: number[]
+  then: number[]
+  yaw: number
+  turned: number
+  from: GpFrame
+  to: GpFrame
+}
+let lent: Lent | null = null
 const beside: GpHit = { ...found, sample: blankSample() }
 
 function stationOf(charts: Charts, o: Body) {
@@ -534,8 +570,22 @@ export function lend(a: Body, b: Body) {
     const { lapLength } = open.base
     const gap = Math.abs(stationOf(open, a) - s)
     if (Math.min(gap, lapLength - gap) > APRON - 10) return
-    lent = { o: b, c: cb, by: 0 }
+    const at = [b.x, b.y, b.z]
+    const { yaw } = b
+    const flat = b.flat && { ...b.flat }
     carry(open, b, ca)
+    lent = {
+      o: b,
+      by: 0,
+      flat,
+      at,
+      then: [b.x, b.y, b.z],
+      yaw,
+      turned: b.yaw,
+      // The way between the two copies where it stood.
+      from: { ...frameA },
+      to: { ...frameB },
+    }
     return
   }
   const round = roundOf(open.base, s, b)
@@ -546,14 +596,45 @@ export function lend(a: Body, b: Body) {
   if (Math.abs(la - lb) < round / 2) return
   const by = la > lb ? round : -round
   slip(b, beside, by)
-  lent = { o: b, c: cb, by }
+  lent = { ...IDLE, o: b, by }
+}
+const IDLE = {
+  at: [],
+  then: [],
+  yaw: 0,
+  turned: 0,
+  from: blankFrame(),
+  to: blankFrame(),
 }
 
 export function handBack() {
   if (!lent) return
-  const { o, c, by } = lent
+  const { o, by, at, then, from: f, to: g } = lent
   if (by) slip(o, beside, -by)
-  else carry(open!, o, c)
+  else {
+    // Only what has changed goes back. To look its place up again could find
+    // another one: the copies of a loop's two halves lie across each other.
+    const back = (x: number, y: number, z: number) => {
+      const a = x * g.fx + y * g.fy + z * g.fz
+      const b = x * g.rx + y * g.ry + z * g.rz
+      const c = x * g.ux + y * g.uy + z * g.uz
+      return [
+        f.fx * a + f.rx * b + f.ux * c,
+        f.fy * a + f.ry * b + f.uy * c,
+        f.fz * a + f.rz * b + f.uz * c,
+      ]
+    }
+    const [dx, dy, dz] = back(o.x - then[0], o.y - then[1], o.z - then[2])
+    const [vx, vy, vz] = back(o.vx, o.vy, o.vz)
+    o.x = at[0] + dx
+    o.y = at[1] + dy
+    o.z = at[2] + dz
+    o.vx = vx
+    o.vy = vy
+    o.vz = vz
+    o.yaw = wrapPi(lent.yaw + wrapPi(o.yaw - lent.turned))
+    o.flat = lent.flat
+  }
   lent = null
 }
 
@@ -603,7 +684,9 @@ export function magPull(track: GpTrack, gp: GpState, k: GpKart, hit: GpHit) {
   const along = k.vx * q.tx + k.vz * q.tz
   const least = (ride.least ?? LEAST) * (k.mode === 'spin' ? 0.5 : 1)
   if (along < least) {
-    const push = Math.min(least - along, 24 * DT)
+    // A push from behind, over and above whatever the brake takes.
+    const brake = driveBrake[k.seat] ? gp.tune.brakeDecel : 0
+    const push = Math.min(least - along, (24 + brake) * DT)
     k.vx += q.tx * push
     k.vz += q.tz * push
   }
@@ -725,6 +808,31 @@ export function raisePose<
     z: o.z,
     yaw: turn.yaw,
     pitch: turn.pitch,
-    roll: turn.roll!,
+    roll: turn.roll,
   }
+}
+
+/**
+ * Every hazard where it stands in the world, for the views. On a mag road that
+ * needs the flat copy: a boulder falls toward the road there, not toward the
+ * ground.
+ */
+export function worldPoses(
+  track: GpTrack,
+  ...rest: [tick: number, on: boolean, lap: number, klass?: GpClass]
+): GpHazardPose[] {
+  const poses = hazardPoseLap(track, ...rest)
+  const charts = chartsOf(track)
+  if (!charts) return poses
+  let out = poses
+  charts.rides.forEach((r, k) => {
+    const mine = (p: { s: number }) => p.s >= r.s0 && p.s < r.s1
+    if (!track.hazards.some(mine)) return
+    const flat = hazardPoseLap(charts.list[k + 1], ...rest)
+    if (out === poses) out = poses.slice()
+    track.hazards.forEach((h, i) => {
+      if (mine(h)) out[i] = raisePose(track, k + 1, flat[i])
+    })
+  })
+  return out
 }

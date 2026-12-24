@@ -14,7 +14,9 @@ import {
   wallAt,
   wrapPi,
 } from '../physics'
-import { groundHeight } from '../track'
+import { gpSample, GpChannel } from '../hash'
+import { hazardPoseLap } from '../hazards'
+import { groundHeight, segmentIndex } from '../track'
 import type { Input } from '../../contracts'
 import type { Race } from '../../sim'
 import {
@@ -108,11 +110,11 @@ function step(ctx: Ctx): boolean {
   k.skid = false
   if (k.rideN) k.rideN--
   read(k, hit)
-  const g = tune.gravity * gravityAt(track, hit.s)
+  const g = tune.gravity * gravityAt(track, hit.s, tick, gp.leaderLap)
   let steer = ctx.steer
   if (ctx.help) {
     // A hand on the ball for small children: whoever steers has the say.
-    const lane = laneFor(track, gp, k, hit)
+    const lane = laneFor(track, gp, k, hit, tick)
     steer += ballSteer(track, k, hit, lane, 0.6) * (1 - Math.abs(steer) * 0.8)
     steer = Math.max(-1, Math.min(1, steer))
     read(k, hit)
@@ -370,6 +372,8 @@ export function ballSteer(
   hit: GpHit,
   lane: number,
   keen = 1,
+  /** Metres until it must be there. */
+  within = Infinity,
 ) {
   read(k, hit)
   const n = track.samples.length
@@ -377,55 +381,141 @@ export function ballSteer(
   const bend = wrapPi(far.yaw - hit.sample.yaw) / 12
   // What the bend throws outward, less what the bank gives back.
   const need = v.f * v.f * bend + 26 * ROLL * v.across * 0.8
-  const pull = (lane - hit.lateral) * 1.9 * keen - v.r * 2.3 * keen
-  return Math.max(-1, Math.min(1, (need * 0.75 + pull) / LEAN))
+  const hurry = Math.max(0.83, (1.4 * v.f) / Math.max(5, within))
+  const pull = ((lane - hit.lateral) * hurry - v.r) * 2.3 * keen
+  const hold = hurry > 0.83 ? 1 : 0.75
+  return Math.max(-1, Math.min(1, (need * hold + pull) / LEAN))
 }
 
 /** A computer driver holds its lane, and later or less firmly if it is easy. */
-function bot(_race: Race, ctx: Ctx, input: Input, skill: string) {
-  const { track, gp, k, hit } = ctx
-  const lane = laneFor(track, gp, k, hit, skill)
-  input.steer = ballSteer(track, k, hit, lane, KEEN[skill] ?? 1)
+function bot(race: Race, ctx: Ctx, input: Input, skill: string) {
+  const { track, gp, k, hit, tick } = ctx
+  const lane = laneFor(track, gp, k, hit, tick, skill, race.seed)
+  const far = chutes.n > 1 && chutes.s0 > hit.s ? chutes.s0 - hit.s : Infinity
+  input.steer = ballSteer(track, k, hit, lane, KEEN[skill] ?? 1, far)
   input.brake = false
   input.gas = true
 }
 const KEEN: Record<string, number> = { easy: 0.55, normal: 0.85, hard: 1.05 }
 
-/** Where a ball had better roll: past posts and to crates and coins. */
+/** Blocks this long split the road into chutes. */
+const LONG = 16
+/** Metres before a split at which a computer driver has made up its mind. */
+const EARLY = 60
+
+/** The free ways between long blocks, from left to right, and where they are. */
+const chutes = { s0: 0, n: 0, lo: [0], hi: [0] }
+
+/** Finds the split that a ball is in or comes to. */
+function findChutes(track: GpTrack, s: number) {
+  chutes.n = 0
+  let first = Infinity
+  for (const b of track.blocks)
+    if (b.s1 - b.s0 >= LONG && b.s1 > s && b.s0 < s + EARLY)
+      first = Math.min(first, b.s0)
+  if (first === Infinity) return false
+  chutes.s0 = first
+  const walls = track.blocks
+    .filter((b) => b.s1 - b.s0 >= LONG && b.s1 > s && b.s0 < first + LONG)
+    .sort((a, b) => a.lat0 - b.lat0)
+  const sm = track.samples[segmentIndex(track, Math.max(s, first))]
+  let from = -sm.leftW
+  for (let i = 0; i <= walls.length; i++) {
+    const to = i < walls.length ? walls[i].lat0 : sm.rightW
+    if (to - from > BALL_R * 2.2) {
+      chutes.lo[chutes.n] = from
+      chutes.hi[chutes.n++] = to
+    }
+    if (i < walls.length) from = Math.max(from, walls[i].lat1)
+  }
+  return chutes.n > 1
+}
+
+/**
+ * Where a ball had better roll: down a chute, past posts, and to pads, crates
+ * and coins. A computer driver has a seed and picks a chute by it, another one
+ * on each lap. With steering help, it is the chute that the stick leads to.
+ */
 export function laneFor(
   track: GpTrack,
   gp: GpState,
   k: GpKart,
   hit: GpHit,
+  tick: number,
   skill = 'normal',
+  seed?: number,
 ) {
   const sm = hit.sample
-  const own = ((k.seat * 7 + Math.floor(hit.s / 45) * 5) % 9) / 4 - 1
-  const room = Math.min(sm.leftW, sm.rightW) - BALL_R
-  let lane = sm.line + own * room * (skill === 'hard' ? 0.35 : 0.6)
+  const lap = Math.max(1, k.lap) * 977
+  const luck = (n: number) =>
+    gpSample(seed ?? 0, k.seat, GpChannel.cpuRoute + n * 31 + lap)
+  const own = luck(500 + Math.floor(hit.s / 45)) * 2 - 1
+  let lo = -sm.leftW
+  let hi = sm.rightW
+  const side = hit.lateral + v.r * 0.4
+  if (findChutes(track, hit.s)) {
+    const { lo: from, hi: to, n, s0 } = chutes
+    let pick = 0
+    if (seed !== undefined && s0 - hit.s > 5)
+      pick = Math.floor(luck(Math.round(s0)) * n)
+    else
+      for (let i = 1, best = Infinity; i <= n; i++) {
+        const off = Math.abs((from[i - 1] + to[i - 1]) / 2 - side)
+        if (off < best) {
+          best = off
+          pick = i - 1
+        }
+      }
+    lo = from[pick]
+    hi = to[pick]
+  }
+  const mid = Math.max(lo, Math.min(hi, sm.line))
+  const free = Math.max(0, (hi - lo) / 2 - BALL_R - 0.4)
+  const inside = (lat: number) =>
+    Math.max((lo + hi) / 2 - free, Math.min((lo + hi) / 2 + free, lat))
+  let lane = inside(mid + own * free * (skill === 'hard' ? 0.35 : 0.6))
+  /** Goes round something, on the side that it is on if that is open. */
+  const pass = (lat0: number, lat1: number) => {
+    const left = lat0 - BALL_R - 0.5
+    const right = lat1 + BALL_R + 0.5
+    const go = side < (lat0 + lat1) / 2 ? left : right
+    if (inside(go) !== go) return go === left ? right : left
+    return go
+  }
   let near = 34
   for (const b of track.blocks) {
     const ds = b.s0 - hit.s
-    if (ds < -(b.s1 - b.s0) || ds > near) continue
-    const side = hit.lateral + v.r * 0.4 < (b.lat0 + b.lat1) / 2 ? -1 : 1
-    const edge = side < 0 ? b.lat0 : b.lat1
-    // Not on a side where nothing fits through.
-    const open = side < 0 ? edge + sm.leftW : sm.rightW - edge
-    const way = open < BALL_R * 2.1 ? -side : side
-    lane = way < 0 ? b.lat0 - BALL_R - 0.5 : b.lat1 + BALL_R + 0.5
+    if (b.s1 - b.s0 >= LONG || ds < b.s0 - b.s1 || ds > near) continue
+    if (b.lat1 < lo || b.lat0 > hi) continue
+    lane = pass(b.lat0, b.lat1)
     near = Math.max(ds, 0)
+  }
+  if (gp.hazards !== false) {
+    const lapNow = gp.leaderLap || 1
+    const poses = hazardPoseLap(track, tick, true, lapNow, gp.klass)
+    for (const p of poses) {
+      const ds = p.s - hit.s
+      if (p.kind !== 'bumper' || !p.active || ds < 0) continue
+      if (ds > Math.min(near, skill === 'easy' ? 14 : 25)) continue
+      if (p.lateral < lo || p.lateral > hi) continue
+      if (Math.abs(lane - p.lateral) < p.radius + BALL_R + 0.4)
+        lane = pass(p.lateral - p.radius, p.lateral + p.radius)
+      near = ds
+    }
   }
   if (near < 34) return lane
   let best = 6
-  for (let i = 0; i < track.coins.length; i++) {
-    const c = track.coins[i]
-    const ds = c.s - hit.s
-    if (ds < 6 || ds > 30 || gp.coins[i].cool > 0) continue
-    const cost = Math.abs(c.lateral - hit.lateral) + ds * 0.08
-    if (cost >= best) continue
+  const want = (s: number, lat: number, worth: number) => {
+    const ds = s - hit.s
+    if (ds < 6 || ds > 30 || lat < lo || lat > hi) return
+    const cost = Math.abs(lat - hit.lateral) + ds * 0.08 - worth
+    if (cost >= best) return
     best = cost
-    lane = c.lateral
+    lane = inside(lat)
   }
+  for (const pad of track.pads) want(pad.s, pad.lateral, 2)
+  for (let i = 0; i < track.coins.length; i++)
+    if (gp.coins[i].cool <= 0) want(track.coins[i].s, track.coins[i].lateral, 0)
   return lane
 }
 

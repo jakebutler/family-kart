@@ -1,5 +1,5 @@
 // Orange trees in rows, olives, oaks, and what flowers beside the road.
-import type * as T from 'three'
+import { PLANTS } from '../../foliage'
 import { reach } from '../../land'
 import { type Bag, hash, ink, KIND } from '../../mesh'
 import { fern } from '../../plants'
@@ -11,276 +11,63 @@ import { boughs, litter, OLIVES } from './hill'
 import { fieldAt, FIELDS, frozen, heaters, keptFree } from './plan'
 import { railway, TRACK } from './works'
 
+/** The shade of the leaves, and those in the sun. */
 const GREENS = [
-  ['#1d5a2b', '#2b7734', '#4f9f3e'],
-  ['#22612b', '#338238', '#5fae45'],
-  ['#1a5230', '#28703a', '#44954a'],
+  ['#17502a', '#5fae45'],
+  ['#1c5a2a', '#6cb84a'],
+  ['#16492d', '#52a34c'],
 ]
 
 /** 3 is at the roadside, 2 close to it, 1 a little way off, 0 far away. */
 export type Detail = 0 | 1 | 2 | 3
 
-/** Width of the crown at a height of 0 to 1: a dome that reaches the ground. */
-const DOME: Record<
-  0 | 1 | 2,
-  readonly [wide: number, high: number, tone: number][]
-> = {
-  2: [
-    [0.72, 0.1, 0],
-    [1, 0.24, 0],
-    [1.06, 0.46, 1],
-    [0.9, 0.7, 1],
-    [0.54, 0.9, 2],
-  ],
-  1: [
-    [0.86, 0.1, 0],
-    [1.08, 0.4, 1],
-    [0.72, 0.82, 2],
-  ],
-  // Broad shoulders and a flat top: with a point it would pass for a fir.
-  0: [
-    [0.94, 0.1, 0],
-    [0.96, 0.66, 1],
-  ],
-}
-
 /**
  * The tree of Lindsay: a round, dark, glossy dome heavy with fruit, on a
- * whitewashed trunk. A distant one costs 23 triangles, a `wide` one that is
- * further away 21, and a `bare` one 12.
+ * whitewashed trunk. Every fourth one is still in blossom.
  */
-export function orangeTree(
-  b: Bag,
-  fine: Detail,
-  tall = 4.6,
-  seed = 1,
-  bare = false,
-  wide = false,
-) {
-  const c = GREENS[Math.floor(hash(seed * 1.7) * 3)].map(ink)
-  const r = tall * (0.43 + hash(seed * 2.3) * 0.06) * (wide ? 1.14 : 1)
-  const lush = fine > 2
-  if (fine > 2) fine = 2
-  const sides = fine === 2 ? 9 : fine ? 7 : bare ? 4 : 5
-  if (fine) {
-    b.kind = KIND.wood
-    b.tube(
-      '#f6f1e4',
-      0,
-      -0.4,
-      0,
-      0.22,
-      0,
-      tall * 0.3,
-      0,
-      0.19,
-      fine === 2 ? 6 : 4,
-      false,
+export function orangeTree(b: Bag, fine: Detail, tall = 4.6, seed = 1) {
+  const k = tall / 4.6
+  const wide = k * (0.95 + hash(seed * 2.3) * 0.14)
+  const [shade, sun] = GREENS[Math.floor(hash(seed * 1.7) * 3)]
+  b.stamp(hash(seed * 7.7) < 0.25 ? PLANTS.blossom : PLANTS.orange, {
+    turn: seed,
+    size: [wide, k, wide],
+    hues: [shade, sun, '#f6f1e4', hash(seed * 5.3) < 0.7 ? ORANGE : PEEL],
+  })
+  if (fine < 3) return
+  // The ripest have dropped already.
+  b.kind = KIND.peel
+  for (let i = 0; i < 4; i++) {
+    const a = seed * 2 + i * 1.7
+    const d = tall * 0.46 * (0.95 + hash(seed + i) * 0.45)
+    b.glow = 0.08
+    ball(
+      b,
+      i ? ORANGE : PEEL,
+      Math.cos(a) * d,
+      0.13,
+      Math.sin(a) * d,
+      0.17,
+      undefined,
+      6,
+      4,
     )
   }
-  b.kind = KIND.leaf
-  b.phase = hash(seed * 3.1)
-  const rows = DOME[fine as 0 | 1 | 2]
-  const ring = rows.map(([w, h, tone], j) =>
-    Array.from({ length: sides }, (_, k) => {
-      const a = seed + ((k + (j % 2) * 0.5) / sides) * Math.PI * 2
-      const q = r * w * (0.86 + 0.28 * hash(seed + j * 11 + k * 3))
-      b.sway = 0.02 + h * 0.04
-      return b.vert(
-        Math.cos(a) * q,
-        tall * (h + (hash(seed + k + j * 7) - 0.5) * 0.07),
-        Math.sin(a) * q,
-        c[tone],
-        0.62 + h * 0.5,
-      )
-    }),
-  )
-  const top = b.vert(0, tall * (fine ? 0.98 : 0.96), 0, c[2], 1.14)
-  for (let j = 0; j + 1 < ring.length; j++)
-    for (let k = 0; k < sides; k++) {
-      const m = (k + 1) % sides
-      const [p, q] = [ring[j], ring[j + 1]]
-      // Every other ring is turned by half a step.
-      if (j % 2) {
-        b.tri(p[k], q[k], q[m])
-        b.tri(p[k], q[m], p[m])
-      } else {
-        b.tri(p[k], q[k], p[m])
-        b.tri(p[m], q[k], q[m])
-      }
-    }
-  const last = ring[ring.length - 1]
-  for (let k = 0; k < sides; k++) b.tri(top, last[(k + 1) % sides], last[k])
-  b.kind = KIND.plain
-  if (bare) {
-    b.sway = 0
-    return
-  }
-  // Fruit hangs on the outside of the dome, where the sun is. It shines a
-  // little by itself, so that it reads at speed and through the frost.
-  const hung = (h: number, a: number) => {
-    const w = Math.sqrt(Math.max(0, 1 - ((h - 0.36) / 0.68) ** 2)) * 1.02
-    b.sway = 0.02 + h * 0.04
-    return [Math.cos(a) * r * w, tall * h, Math.sin(a) * r * w] as const
-  }
-  // From a little way off, all of it is small diamonds that face out.
-  const diamond = (
-    h: number,
-    a: number,
-    wide: number,
-    high: number,
-    c: T.Color,
-  ) => {
-    const [x, y, z] = hung(h, a)
-    const [ux, uz] = [-Math.sin(a) * wide, Math.cos(a) * wide]
-    const [ox, oz] = [x * 1.06, z * 1.06]
-    const v = [
-      b.vert(ox - ux, y, oz - uz, c),
-      b.vert(ox, y + high, oz, c),
-      b.vert(ox + ux, y, oz + uz, c),
-      b.vert(ox, y - high, oz, c),
-    ]
-    b.tri(v[0], v[1], v[2])
-    b.tri(v[0], v[2], v[3])
-  }
-  const many = fine === 2 ? (lush ? 12 : 8) : fine ? 7 : wide ? 3 : 4
-  for (let i = 0; i < many; i++) {
-    const a = seed * 5 + i * 2.399
-    const h = 0.18 + 0.56 * ((i * 0.618) % 1)
-    const c = i % 3 ? ORANGE : PEEL
-    b.glow = 0.16
-    if (fine < 2) {
-      const size = fine ? 0.36 : 0.5
-      diamond(h, a, size, size, ink(c))
-      continue
-    }
-    const [x, y, z] = hung(h, a)
-    ball(b, c, x, y, z, 0.29, undefined, 6, lush ? 4 : 3)
-    // They grow in twos and threes.
-    if (lush && i % 3 === 0) {
-      const [x2, y2, z2] = hung(h - 0.05, a + 0.24)
-      ball(b, ORANGE, x2, y2, z2, 0.25, undefined, 6, 3)
-    }
-  }
-  // The ripest have dropped already.
-  if (lush)
-    for (let i = 0; i < 3; i++) {
-      const a = seed * 2 + i * 2.1
-      const d = r * (0.95 + hash(seed + i) * 0.45)
-      b.sway = 0
-      b.glow = 0.08
-      ball(
-        b,
-        i ? ORANGE : PEEL,
-        Math.cos(a) * d,
-        0.16,
-        Math.sin(a) * d,
-        0.24,
-        undefined,
-        6,
-        3,
-      )
-    }
   b.glow = 0
-  // Here and there one is still in blossom.
-  if (fine && hash(seed * 7.7) < 0.22)
-    for (let i = 0; i < (fine === 2 ? 14 : 6); i++)
-      diamond(
-        0.3 + 0.6 * (((i + 0.5) * 0.618) % 1),
-        seed * 3 + i * 2.399,
-        0.3,
-        0.2,
-        ink(WHITE),
-      )
-  b.sway = 0
+  b.kind = KIND.plain
 }
 
 /** Tall and ragged with a pale trunk: they stand in lines against the wind. */
-function eucalyptus(b: Bag, far: boolean, tall: number, seed: number) {
-  b.kind = KIND.wood
-  b.tube('#e4d8c4', 0, -0.5, 0, 0.4, 0.4, tall * 0.8, 0, 0.16, 5, false)
-  b.kind = KIND.leaf
-  b.phase = hash(seed)
-  b.sway = 0.2
-  const n = far ? 2 : 3
-  for (let i = 0; i < n; i++) {
-    const h = 0.42 + (0.5 * i) / Math.max(1, n - 1)
-    const a = seed + i * 2.399
-    const w = tall * (0.17 - Math.abs(h - 0.6) * 0.14) * (far ? 1.5 : 1)
-    b.lump(
-      ['#6f9478', '#5f866c', '#7fa384'][i % 3],
-      Math.cos(a) * w * 0.7,
-      tall * h,
-      Math.sin(a) * w * 0.7,
-      w,
-      tall * (far ? 0.24 : 0.13),
-      w,
-      seed + i,
-      0,
-      '#a5c0a0',
-    )
-  }
-  b.sway = 0
-  b.phase = 0
-  b.kind = KIND.plain
+function eucalyptus(b: Bag, _far: boolean, tall: number, seed: number) {
+  const k = tall / 12
+  b.stamp(PLANTS.gum, { turn: seed * 3, size: [k * 1.1, k, k * 1.1] })
 }
 
 /** An olive tree: a twisted trunk below a cloud of silver. */
-export function oliveTree(b: Bag, fine: Detail, tall = 5.4, seed = 1) {
-  b.kind = KIND.wood
-  const lean = (hash(seed) - 0.5) * 1.2
-  if (fine) {
-    b.tube(
-      '#8d7a68',
-      0,
-      -0.5,
-      0,
-      0.42,
-      lean * 0.5,
-      tall * 0.26,
-      0.1,
-      0.3,
-      5,
-      false,
-    )
-    for (const s of [-1, 1])
-      b.tube(
-        '#8d7a68',
-        lean * 0.5,
-        tall * 0.25,
-        0.1,
-        0.24,
-        lean + s * 0.9,
-        tall * 0.55,
-        s * 0.4,
-        0.12,
-        4,
-        false,
-      )
-  }
-  b.kind = KIND.leaf
-  b.phase = hash(seed * 3)
-  b.sway = 0.09
-  const lobes = fine === 2 ? 5 : fine ? 3 : 1
-  for (let i = 0; i < lobes; i++) {
-    const a = seed + i * 2.399
-    const out = lobes === 1 ? 0 : tall * 0.2
-    const r = tall * (lobes === 1 ? 0.4 : 0.26 + hash(seed + i) * 0.06)
-    b.lump(
-      ['#7d9468', '#8aa176', '#728a62'][i % 3],
-      lean + Math.cos(a) * out,
-      tall * (0.66 + (i % 2) * 0.12),
-      Math.sin(a) * out,
-      r,
-      r * 0.74,
-      r,
-      seed + i * 3,
-      0,
-      '#b4c49c',
-    )
-  }
-  b.sway = 0
-  b.kind = KIND.plain
+export function oliveTree(b: Bag, _fine: Detail, tall = 5.4, seed = 1) {
+  const k = tall / 5.4
+  const wide = k * (0.95 + hash(seed) * 0.25)
+  b.stamp(PLANTS.olive, { turn: seed * 3, size: [wide, k, wide] })
 }
 
 /** A small stove with a chimney that stands between the trees. */
@@ -394,15 +181,7 @@ export function* plant(stage: Stage) {
           if (b === far && !caps.phone && close > 60 && (i + j) % 2) continue
           b.place(x, y, z, hash(seed) * 6)
           if (olive) oliveTree(b, b === far ? 0 : fine, tall, seed)
-          else
-            orangeTree(
-              b,
-              b === far ? plain : fine,
-              tall,
-              seed,
-              b === far && close > 20,
-              close > 70,
-            )
+          else orangeTree(b, b === far ? plain : fine, tall, seed)
           b.home()
           b.kind = KIND.plain
         }

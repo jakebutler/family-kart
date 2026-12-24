@@ -1,19 +1,16 @@
 import * as T from 'three'
-import {
-  lit,
-  litDefines,
-  litKey,
-  LIT_LOOP,
-  LIT_PARS,
-  look,
-  PEEP_PARS,
-} from './light'
-import { clamp, hash2, LANE_ACROSS, LANE_ALONG } from './mesh'
-import { relief, RICH_NORMAL, RICH_SHADE, RICH_TINT, RICH_VARS } from './paint'
+import { CLONE_FADE, CLONE_PARS } from './clones'
+import { lit, litDefines, litKey, LIT_PARS, look, PEEP_PARS } from './light'
+import { clamp, hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG } from './mesh'
+import { relief, RICH, RICH_VERTEX } from './paint'
 import { rush, type Steps } from './steps'
 import { WAY_PARS } from './way'
 
 export { calmed, Pieces, Plot, Scenery, type Turf } from './scenery'
+
+/** Lists of what to draw: one for each pane, then these. */
+export const SPARE = 4
+const SUN = 5
 
 /** Shared by every shader that needs the time, the weather or the water. */
 export const clock = {
@@ -78,6 +75,18 @@ function* grain(): Steps<T.DataTexture> {
   return tex
 }
 
+/** Leaves that sway and things that jump. Sets `transformed` and `vPlace`. */
+const MOTION = `
+if (vFx.x > 0.5) {
+  float hop = sin(uTime * (4.6 + vFx.y * 2.4) + vFx.y * 40.0);
+  transformed.y += max(0.0, hop) * (vFx.x - 0.5) * 0.9;
+} else if (vFx.x > 0.0) {
+  float gust = vFx.x * 1.5;
+  transformed.x += sin(uTime * 1.35 + vFx.y * 6.3 + transformed.x * 0.05) * gust;
+  transformed.z += cos(uTime * 1.1 + vFx.y * 9.1 + transformed.z * 0.06) * gust * 0.7;
+}
+vPlace = transformed;`
+
 const VERTEX = `
 attribute vec4 fx;
 attribute vec2 lane;
@@ -86,29 +95,31 @@ varying vec3 vPlace;
 varying vec3 vFacing;
 varying vec4 vFx;
 varying vec2 vLane;
-#ifdef FINE
-attribute vec4 calm;
-varying vec4 vCalm;
+#ifdef CLONED
+varying float vFade;
+${CLONE_PARS}
 #endif
 #include <common>`
+
+/** Puts a clone in its place, once everything has been read. */
+const CLONING = (paint: string, facing: string) => `
+#ifdef CLONED
+transformed = cloneAt(position);
+${facing} = cloneTurn(normal.xyz);
+${paint} *= cloneHue();
+vFade = grow.w;
+vFx.x = 0.0;
+vFx.y = fract(fx.y + spot.w);
+vLane = vec2(0.0);
+#endif`
 
 const MOVE = `
 vec3 transformed = position;
 vFacing = normal;
 vFx = fx;
 vLane = lane / vec2(${LANE_ACROSS}.0, ${LANE_ALONG}.0);
-if (fx.x > 0.5) {
-  float hop = sin(uTime * (4.6 + fx.y * 2.4) + fx.y * 40.0);
-  transformed.y += max(0.0, hop) * (fx.x - 0.5) * 0.9;
-} else if (fx.x > 0.0) {
-  float gust = fx.x * 1.5;
-  transformed.x += sin(uTime * 1.35 + fx.y * 6.3 + position.x * 0.05) * gust;
-  transformed.z += cos(uTime * 1.1 + fx.y * 9.1 + position.z * 0.06) * gust * 0.7;
-}
-vPlace = transformed;
-#ifdef FINE
-vCalm = calm;
-#endif`
+${CLONING('vColor', 'vFacing')}
+${MOTION}`
 
 // Fog by true distance, so that far stretches can be dropped without a pop.
 /**
@@ -137,15 +148,25 @@ uniform sampler2D uNoise;
 varying vec3 vPlace;
 varying vec3 vFacing;
 varying vec4 vFx;
-float roadness = 0.0;
-#ifndef FINE
-vec3 glowing = vec3(0.0);
+#ifdef CLONED
+varying float vFade;
 #endif
+float roadness = 0.0;
+vec3 glowing = vec3(0.0);
 vec3 facing = vec3(0.0, 1.0, 0.0);
 #include <common>
 ${LIT_PARS}
 ${WAY_PARS}
 ${PEEP_PARS}`
+
+/** What phones show for the newer kinds, from 16 on. */
+const PLAINER = [
+  'road rock wood brick leaf plain plain plain plain plain plain rock stucco',
+  'gloss leaf leaf wood metal wood metal gloss plain',
+]
+  .join(' ')
+  .split(' ')
+  .map((k) => KIND[k as keyof typeof KIND].toFixed(1))
 
 const TINT = `
 #include <color_fragment>
@@ -153,7 +174,9 @@ const TINT = `
   facing = normalize(vFacing);
   vec3 side = abs(facing);
   vec2 q = side.y > 0.55 ? vPlace.xz : side.x > side.z ? vPlace.zy : vPlace.xy;
-  float kind = floor(vFx.z * 16.0 + 0.5);
+  const float plainer[${PLAINER.length}] = float[${PLAINER.length}](${PLAINER.join(', ')});
+  float kind = floor(vFx.z * ${KINDS}.0 + 0.5);
+  if (kind > 15.5) kind = plainer[int(kind) - 16];
   if (kind > 5.5 && kind < 6.5) kind = 0.0;
   if (kind > 9.5 && kind < 10.5) {
     // A window is lit from within at night.
@@ -209,21 +232,13 @@ const LIGHT = `
 totalEmissiveRadiance += glowing;
 // Glowing paint burns brighter once the sun is down.
 if (vFx.w > 0.5) totalEmissiveRadiance += diffuseColor.rgb * (vFx.w - 0.5)
-  * (vFx.z > 0.92 ? 3.2 : 2.0 + 4.0 * uNight);
+  * (abs(vFx.z * ${KINDS}.0 - ${KIND.room}.0) < 0.5 ? 3.2 : 2.0 + 4.0 * uNight);
 else if (vFx.w > 0.0) {
   float deep = clamp(-vPlace.y / 8.0, 0.0, 1.0);
   if (vPlace.y < 0.0) {
-#ifdef FINE
-    // Two nets of light that slide over each other.
-    vec2 drift = vec2(uTime * 0.013, uTime * 0.009);
-    vec2 bend = (texture2D(uNoise, vPlace.xz * 0.03 + drift).rg - 0.5) * 0.05;
-    float web = min(texture2D(uRelief, vPlace.xz * 0.023 + bend + drift).b, texture2D(uRelief, vPlace.zx * 0.031 - bend - drift.yx).b + 0.06);
-    web = 0.9 * (1.0 - smoothstep(0.0, 0.42, web));
-#else
     float a = texture2D(uNoise, vPlace.xz * 0.055 + vec2(uTime * 0.021, uTime * 0.013)).g;
     float b = texture2D(uNoise, vPlace.zx * 0.062 - vec2(uTime * 0.017, uTime * 0.024)).g;
     float web = 1.0 - smoothstep(0.0, 0.13, abs(a - b));
-#endif
     diffuseColor.rgb *= mix(vec3(0.72, 0.95, 0.95), vec3(0.4, 0.66, 0.76), deep);
     totalEmissiveRadiance += vec3(0.2, 0.42, 0.4) * web * web * (1.0 - 0.55 * deep) * max(0.15, abs(facing.y));
   } else diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 1.6, vPlace.y));
@@ -249,16 +264,34 @@ const PEEP = `
 peep(vPlace, normalize(vFacing).y);
 #endif`
 
-/** One lambert material for all scenery. Vertex data says what it looks like. */
-export function sceneryMaterial(both = false) {
+/**
+ * One material for all scenery. Vertex data says what it looks like. The fine
+ * one does all of its own light: see paint.ts and light.ts.
+ */
+export function sceneryMaterial(
+  both = false,
+  /** For `Clones`, and for those that change from one level to the next. */
+  clones: 'CLONED' | 'CLONE_FADING' | null = null,
+): T.Material {
   clock.uNoise.value ??= rush(grain())
-  const { fine } = look
-  if (fine) lit.uRelief.value ??= rush(relief())
-  const mat = new T.MeshLambertMaterial({
-    vertexColors: true,
-    side: both ? T.DoubleSide : T.FrontSide,
-  })
-  Object.assign(mat, { defines: litDefines() })
+  const side = both ? T.DoubleSide : T.FrontSide
+  const defines: Record<string, unknown> = { ...litDefines() }
+  if (clones) defines.CLONED = defines[clones] = 1
+  if (look.fine) {
+    lit.uRelief.value ??= rush(relief())
+    return new T.ShaderMaterial({
+      vertexShader: RICH_VERTEX(
+        CLONING('vPaint', 'vFacing.xyz') + MOTION,
+        `#ifdef CLONED\nvarying float vFade;\n${CLONE_PARS}\n#endif`,
+      ),
+      fragmentShader: RICH,
+      defines,
+      uniforms: { ...clock, ...lit },
+      side,
+    })
+  }
+  const mat = new T.MeshLambertMaterial({ vertexColors: true, side })
+  Object.assign(mat, { defines })
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, clock, lit)
     // Scenery is drawn in stretches, not in batches: see scenery.ts.
@@ -267,20 +300,14 @@ export function sceneryMaterial(both = false) {
       .replace('#include <begin_vertex>', MOVE)
       .replace('#include <fog_vertex>', ROUND_FOG)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', fine ? FRAGMENT + RICH_VARS : FRAGMENT)
+      .replace('#include <common>', FRAGMENT)
       .replace('#include <clipping_planes_fragment>', PEEP)
-      .replace('#include <color_fragment>', fine ? RICH_TINT : TINT)
+      .replace('#include <color_fragment>', CLONE_FADE + TINT)
       .replace('#include <emissivemap_fragment>', LIGHT)
-    shader.fragmentShader = fine
-      ? shader.fragmentShader
-          .replace('#include <normal_fragment_begin>', RICH_NORMAL)
-          .replace('#include <lights_fragment_begin>', LIT_LOOP)
-          .replace('#include <aomap_fragment>', RICH_SHADE)
-      : shader.fragmentShader
-          .replace('#include <aomap_fragment>', DIM)
-          .replace('#include <opaque_fragment>', GLOSS)
+      .replace('#include <aomap_fragment>', DIM)
+      .replace('#include <opaque_fragment>', GLOSS)
   }
-  mat.customProgramCacheKey = () => 'gp-scenery' + litKey()
+  mat.customProgramCacheKey = () => 'gp-scenery' + litKey() + clones
   return mat
 }
 

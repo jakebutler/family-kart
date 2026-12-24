@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { lit } from './light'
 import { ease } from './mesh'
-import type { Finishing } from './post'
+import type { Finish, Finishing } from './post'
 import type { SkyMix } from './sky'
 import { clock } from './world'
 
@@ -40,6 +40,9 @@ export class Daylight {
     // Rain clouds soften every shadow, and so does the glow of a low sun.
     this.low = (1 - ease(0.2, 0.55, mix.dir.y)) * (1 - mix.night)
     lit.uCast.value = (1 - 0.62 * mix.rain) * (1 - 0.22 * this.low)
+    // Air glows round the sun: a little by day, far more when it is low.
+    lit.uHazeAt.value.z =
+      (0.05 + 0.2 * this.low) * (1 - 0.7 * mix.rain) * (1 - 0.6 * mix.night)
   }
 
   /** Without the film finish, light itself must do what `exposure` would. */
@@ -58,7 +61,33 @@ export class Daylight {
     const { mix, shadows } = this
     const sun = shadows ? 1.6 : this.plain
     this.hemi.intensity = under ? mix.hemiPower * 0.92 : this.skyPower
+    // The same for shaders that do their own light: what matt white returns.
+    const k = this.hemi.intensity / Math.PI
+    lit.uAbove.value.copy(mix.hemiSky).multiplyScalar(k)
+    lit.uBelow.value.copy(mix.hemiGround).multiplyScalar(k * 0.8)
+    // A dome of this sky would light a flat, white stone this much.
+    const light = (c: T.Color) => 0.3 * c.r + 0.59 * c.g + 0.11 * c.b
+    const puff = mix.cover * 0.6
+    const dome =
+      (light(mix.zenith) * 0.55 + light(mix.horizon) * 0.45) * (1 - puff) +
+      light(mix.cloud) * puff
+    lit.uEnvGain.value = T.MathUtils.clamp(
+      light(lit.uAbove.value) / Math.max(0.01, dome),
+      0.7,
+      3,
+    )
+    lit.uAside.value
+      .copy(mix.hemiSky)
+      .lerp(mix.sun, 0.5)
+      .multiplyScalar(k * (0.08 + 0.24 * this.low) * (1 - 0.6 * mix.rain))
     this.sun.intensity = mix.sunPower * (under ? 0.5 : 1) * sun
+  }
+
+  /** What the air does with the sun, above water. */
+  breeze(f: Finish) {
+    const { mix } = this
+    const sun = mix.dust * (1 - 0.85 * mix.rain) * (1 - 0.35 * mix.night)
+    f.breeze((0.005 + 0.007 * this.low) * sun, 90, 0.03, 0.02 * mix.night)
   }
 
   /** How the finished picture should look in this weather. */
@@ -67,7 +96,7 @@ export class Daylight {
     f.exposure = mix.exposure * (under ? 1.16 : 1.04)
     f.bloom = mix.bloom * (under ? 1.5 : 1)
     f.saturation = mix.saturation
-    f.contrast = 0.16
+    f.contrast = 0.1
     f.vignette = 0.2 + 0.12 * mix.night + (under ? 0.12 : 0)
     f.gain.copy(mix.gain)
     f.lift.copy(mix.lift)

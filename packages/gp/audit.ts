@@ -1,11 +1,17 @@
 import { createRace } from '../sim'
 import type { Input } from '../contracts'
 import { gpBot, type GpSkill } from './ai'
+import { checkToys, rollsDown } from './audit-toys'
 import { cornersOf } from './corners'
 import { hazardCueTicks, hazardPoseLap } from './hazards'
+import { boxHeight, coinHeight } from './items'
 import { isMob } from './mobs'
 import { turnRateAt } from './physics'
 import { initGp, stepGp } from './race'
+import { gravityAt } from './rides/gravity'
+import { checkRides, onCables, posesFor, roadFor } from './rides/audit'
+import { chartsOf, paceOf } from './rides/mag'
+import { cableAt } from './rides/rail'
 import { gpTrack, setGpTrack } from './session'
 import { statsFor } from './stats'
 import {
@@ -140,6 +146,9 @@ function checkRoad(track: GpTrack, say: Report) {
       say('error', a.s, `The road has a gap or a fold here: ${metres(d)}.`)
     let turn = Math.abs(b.yaw - a.yaw)
     if (turn > Math.PI) turn = Math.PI * 2 - turn
+    // On a mag road the compass spins round at the top of a loop.
+    if (a.mag || b.mag)
+      turn = Math.acos(Math.min(1, a.tx * b.tx + a.ty * b.ty + a.tz * b.tz))
     if (turn > 0.3) say('error', a.s, 'The road has a kink here.')
   }
   if (Math.abs(far - lap) > lap * 0.01)
@@ -152,7 +161,17 @@ function checkRoad(track: GpTrack, say: Report) {
   for (let i = 0; i < n; i++) {
     const p = samples[i]
     const grade = Math.abs(p.ty) / Math.hypot(p.tx, p.tz)
-    const drop = (p.zones & GP_ZONE.fall) !== 0
+    // Mag roads may stand on end, and nobody drives below cables.
+    if (p.mag || onCables(track, p.s)) {
+      wall.push(false)
+      steep.push(false)
+      narrow.push(false)
+      continue
+    }
+    const drop =
+      (p.zones & GP_ZONE.fall) !== 0 ||
+      // A ball likes it steep.
+      (rollsDown(track, p.s) && p.ty < 0 && grade < 0.8)
     worst = drop ? worst : Math.max(worst, grade)
     wall.push(!drop && grade > GP_LIMITS.grade)
     steep.push(!drop && grade > GP_LIMITS.steep && grade <= GP_LIMITS.grade)
@@ -189,6 +208,7 @@ function checkRoad(track: GpTrack, say: Report) {
     const mid = (c.s0 + c.s1) / 2
     const { sm } = edges(track, mid)
     if (sm.zones & (GP_ZONE.water | GP_ZONE.glide)) continue
+    if (sm.mag || onCables(track, mid)) continue
     const inside = c.radius - (c.dir > 0 ? sm.rightW : sm.leftW)
     if (c.radius < GP_LIMITS.radius || inside < GP_LIMITS.inner)
       say(
@@ -215,6 +235,7 @@ function checkFloors(track: GpTrack, say: Report) {
   const above = new Float64Array(n).fill(Infinity)
   const clash: boolean[] = new Array(n).fill(false)
   const least = new Float64Array(n).fill(Infinity)
+  const odd = samples.map((p) => !!p.mag || onCables(track, p.s))
   let reach = 0
   for (const p of samples)
     reach = Math.max(
@@ -229,6 +250,8 @@ function checkFloors(track: GpTrack, say: Report) {
     for (let j = 0; j < n; j++) {
       const b = samples[j]
       if (stationGap(track, a.s, b.s) < 24) continue
+      // `checkRides` looks after these, whatever way is up there.
+      if (odd[i] || odd[j]) continue
       const span = reach * 2 + 2
       if (Math.abs(a.x - b.x) > span || Math.abs(a.z - b.z) > span) continue
       const flat = Math.hypot(b.tx, b.tz) || 1
@@ -307,10 +330,22 @@ function checkPickups(track: GpTrack, say: Report) {
       return
     }
     const { sm } = edges(track, s)
-    const road = roadAt(track, s, lat)
-    if (lat < -sm.leftW - sm.leftShoulder + 0.6)
+    const road = roadAt(roadFor(track, s), s, lat)
+    const cable = cableAt(track, s, lat)
+    if (cable !== null || onCables(track, s)) {
+      const high = (y ?? road + (cable ?? 0) + 1) - road
+      if (cable === null || Math.abs(high - cable - 1) > 1.6)
+        say('warn', s, `No cable passes this ${what}.`)
+      return
+    }
+    // A pipe has no walls: it goes all the way round.
+    const round = sm.mag && sm.pipe && !sm.leftShoulder
+    if (round) {
+      if (Math.abs(lat) > sm.leftW)
+        say('error', s, `A ${what} lies more than once round the pipe.`)
+    } else if (lat < -sm.leftW - sm.leftShoulder + 0.6)
       say('error', s, `A ${what} is in the left wall.`)
-    if (lat > sm.rightW + sm.rightShoulder - 0.6)
+    if (!round && lat > sm.rightW + sm.rightShoulder - 0.6)
       say('error', s, `A ${what} is in the right wall.`)
     if (inBlock(track, s, lat, 0.4, y ?? road))
       say('error', s, `A ${what} is inside something solid.`)
@@ -328,19 +363,32 @@ function checkPickups(track: GpTrack, say: Report) {
     if (y > road + 2.4 && !fly && !wet && !hop)
       say('warn', s, `A ${what} hangs where no kart can reach it.`)
   }
+  // Heights on a mag road and on cables count from there.
+  const height = (s: number, lat: number, y?: number) => {
+    const ground = roadAt(roadFor(track, s), s, lat)
+    if (y !== undefined) return edges(track, s).sm.mag ? ground + y : y
+    if (!onCables(track, s)) return undefined
+    return boxHeight(track, { s, lanes: [], id: 0 }, lat, ground)
+  }
   for (const b of track.boxes) {
-    for (const lane of b.lanes) spot('box', b.s, lane, b.y)
+    for (const lane of b.lanes) spot('box', b.s, lane, height(b.s, lane, b.y))
     if (b.lanes.length < 3)
       say('warn', b.s, `A row of ${b.lanes.length} boxes is short for 4 karts.`)
   }
-  for (const c of track.coins) spot('coin', c.s, c.lateral, c.y)
+  for (const c of track.coins) {
+    const ground = roadAt(roadFor(track, c.s), c.s, c.lateral)
+    const y = coinHeight(track, c, ground)
+    const over = c.y !== undefined || onCables(track, c.s)
+    spot('coin', c.s, c.lateral, over ? y : undefined)
+  }
   for (const p of track.pads) {
     spot('pad', p.s, p.lateral)
     const raised = deckRise(track, p.s, p.lateral) > 0.6
     if (!raised && zoned(track, p.s, GP_ZONE.water | GP_ZONE.fall))
       say('warn', p.s, 'A pad only works on dry road.')
   }
-  for (const r of track.rings) spot('ring', r.s, r.lateral, r.y)
+  for (const r of track.rings)
+    spot('ring', r.s, r.lateral, height(r.s, r.lateral, r.y))
   if (track.rings.length > GP_LIMITS.rings)
     say('error', 0, `It has more than ${GP_LIMITS.rings} rings.`)
   if (track.boxes.length < 5) say('warn', 0, 'It has few rows of boxes.')
@@ -350,28 +398,31 @@ function checkJumps(track: GpTrack, above: Float64Array, say: Report) {
   const lap = track.lapLength
   for (const r of track.ramps) {
     const lip = (r.s + r.length) % lap
+    const own = roadFor(track, r.s)
     const lat = r.lat0 !== undefined ? (r.lat0 + r.lat1!) / 2 : 0
     for (const v of [15, 22, 28]) {
-      let y = roadAt(track, lip - 0.5, lat)
+      let y = roadAt(own, lip - 0.5, lat)
       const i = segmentIndex(track, lip - 1)
-      let vy = Math.max(track.samples[i].ty * v + 2.4, r.vy)
+      let vy = Math.max(own.samples[i].ty * v + 2.4, r.vy)
       let d = 0
       let over = Infinity
       for (; d < 160; d += v / HZ) {
         y += vy / HZ
-        vy -= G / HZ
         const s = (lip + d) % lap
-        const road = roadAt(track, s, lat)
+        vy -= (G * gravityAt(track, s)) / HZ
+        const road = roadAt(own, s, lat)
         over = Math.min(over, above[segmentIndex(track, s)] - (y - road))
         if (y <= road && d > 1) break
+        // Cables catch whoever flies by.
+        if (onCables(track, s)) break
       }
       if (d >= 160) {
         say('error', lip, `At ${v} m/s this jump never lands.`)
         continue
       }
       // Nobody can steer much in the air, so the road must not bend away.
-      const from = track.samples[segmentIndex(track, lip - 1)]
-      const { sm, lo, hi } = edges(track, lip + d)
+      const from = own.samples[segmentIndex(track, lip - 1)]
+      const { sm, lo, hi } = edges(own, lip + d)
       const x = from.x + from.tx * d - from.nx * lat - sm.x
       const z = from.z + from.tz * d - from.nz * lat - sm.z
       const off = -(x * sm.nx + z * sm.nz)
@@ -515,7 +566,8 @@ function checkHazards(track: GpTrack, say: Report) {
     let live = 0
     let cue = 0
     for (let t = 6000; t < 6000 + h.periodTicks; t += 4) {
-      const p = hazardPoseLap(track, t, true, h.lap0 ?? 1, 'picnic')[i]
+      const road = roadFor(track, h.s)
+      const p = hazardPoseLap(road, t, true, h.lap0 ?? 1, 'picnic')[i]
       if (p.active) live += 4
       if (p.cue) cue += 4
     }
@@ -531,7 +583,9 @@ function checkHazards(track: GpTrack, say: Report) {
   for (let lap = 1; lap <= 3; lap++) {
     shut.clear()
     for (let tick = 600; tick < 600 + 90 * HZ; tick += 6) {
-      const poses = hazardPoseLap(track, tick, true, lap, 'rally')
+      const poses = posesFor(track, (road) =>
+        hazardPoseLap(road, tick, true, lap, 'rally'),
+      )
       for (const p of poses) {
         const solid = p.active && (p.fx === 'spin' || p.fx === 'bump')
         const cuts: [number, number][] = []
@@ -539,9 +593,10 @@ function checkHazards(track: GpTrack, say: Report) {
           for (const o of poses) {
             if (!o.active || (o.fx !== 'spin' && o.fx !== 'bump')) continue
             if (stationGap(track, o.s, p.s) > 5) continue
-            const road = roadAt(track, o.s, o.lateral)
+            const home = roadFor(track, o.s)
+            const road = roadAt(home, o.s, o.lateral)
             if (o.y > road + 1.6 || o.y + o.height < road) continue
-            const { sm } = edges(track, o.s)
+            const { sm } = edges(home, o.s)
             const wide =
               o.radius + Math.abs(Math.sin(o.yaw - sm.yaw)) * o.halfLength
             cuts.push([o.lateral - wide, o.lateral + wide])
@@ -605,7 +660,23 @@ export function auditCourse(course: GpCourse): GpFinding[] {
   checkWater(track, say)
   checkSolids(track, say)
   checkHazards(track, say)
+  checkRides(track, say)
+  checkToys(track, say)
   return out.sort((a, b) => a.level.localeCompare(b.level) || a.s - b.s)
+}
+
+export type GpRideReport = {
+  kind: string
+  look?: string
+  s0: number
+  s1: number
+  /** Share of kart laps. */
+  share: number
+  /** Metres a second along it. `low`: a twentieth of the time is slower. */
+  enter: number
+  mean: number
+  low: number
+  seconds: number
 }
 
 export type GpRaceReport = {
@@ -639,6 +710,8 @@ export type GpRaceReport = {
     /** Left and right of each long splitter. */
     forks: { s: number; left: number; right: number }[]
   }
+  /** Each new way to move: how fast karts are there, and who takes it. */
+  rides: GpRideReport[]
   coins: { share: number; never: number[] }
   /** Share of time in each part of the water and of the air. */
   water: { surface: number; deep: number }
@@ -671,9 +744,28 @@ const NEWS: ReadonlySet<GpEventKind> = new Set<GpEventKind>([
   'clear',
   'slipFire',
   'wide',
+  'swap',
+  'enter',
+  'squeeze',
+  'bounce',
+  'smash',
+  'launch',
+  'float',
+  'flipper',
+  'bumper',
+  'kick',
+  'goal',
 ])
 
 const BIN = 10
+
+/** The speed below which karts spend a twentieth of their time. */
+function slowest(at: Float64Array) {
+  const all = at.reduce((a, b) => a + b, 0)
+  let sum = 0
+  for (let v = 0; v < at.length; v++) if ((sum += at[v]) > all / 20) return v
+  return 0
+}
 
 /** Races CPU drivers and counts what happens. */
 export function auditRace(
@@ -702,6 +794,15 @@ export function auditRace(
     boxes: tally(track.boxes.length),
     currents: tally(track.currents.length),
   }
+  const rides = (track.rides ?? []).map(() => ({
+    times: 0,
+    enter: 0,
+    sum: 0,
+    ticks: 0,
+    /** Ticks at each speed. */
+    at: new Float64Array(80),
+  }))
+  const roads = chartsOf(track)
   const row: number[] = []
   track.boxes.forEach((b, i) => b.lanes.forEach(() => row.push(i)))
   const coins = tally(track.coins.length)
@@ -731,6 +832,7 @@ export function auditRace(
     const cool = gp.coins.map(() => 0)
     // What each kart has used since it last crossed the line.
     const mine = gp.karts.map(() => new Set<string>())
+    const riding: (number | undefined)[] = []
     let front = -1
     let rival = -1
     let since = 0
@@ -785,7 +887,8 @@ export function auditRace(
         }
         if (e.kind === 'crash' || e.kind === 'snatch') {
           const h = track.hazards[e.b]
-          const key = h.look ? `${h.kind}:${h.look}` : h.kind
+          // Things on cables are no hazards of the course.
+          const key = !h ? 'snag' : h.look ? `${h.kind}:${h.look}` : h.kind
           hits[key] = (hits[key] ?? 0) + 1
         }
       }
@@ -798,15 +901,31 @@ export function auditRace(
       for (const k of gp.karts) {
         const driver = race.karts.find((o) => o.seat === k.seat)!
         if (k.lap === 1 && began[k.seat] === 0) began[k.seat] = race.tick
-        const on = k.lap > 0 ? (k.lap - 1) * lap + k.wrapS : k.wrapS - lap
-        if (driver.finish === null && on > most) {
-          most = on
+        const far = k.lap > 0 ? (k.lap - 1) * lap + k.wrapS : k.wrapS - lap
+        if (driver.finish === null && far > most) {
+          most = far
           ahead = k.seat
         }
         if (driver.finish !== null || k.lap < 1) continue
         const s = k.wrapS
-        times[Math.min(bins - 1, Math.floor(s / BIN))]++
+        const bin = Math.min(bins - 1, Math.floor(s / BIN))
+        times[bin]++
         ticks++
+        const on = k.flat ? roads!.index[k.flat.c - 1] : k.ride
+        if (on !== riding[k.seat] && on !== undefined) {
+          rides[on].times++
+          rides[on].enter += paceOf(k)
+        }
+        riding[k.seat] = on
+        if (on !== undefined) {
+          const r = rides[on]
+          const v = paceOf(k)
+          r.sum += v
+          r.ticks++
+          r.at[Math.min(79, Math.floor(v))]++
+          // A loop is an event all the way round.
+          if (race.tick % 12 === 0) news[bin] += 0.2
+        }
         const got = (k.ringMask ?? 0) & ~masks[k.seat]
         for (let i = 0; got && i < track.rings.length; i++)
           if (got & (1 << i)) count(k.seat, 'rings', i)
@@ -928,6 +1047,22 @@ export function auditRace(
         return { s: f.s, left: f.left / all, right: f.right / all }
       }),
     },
+    rides: rides.map((r, i) => {
+      const { kind, s0, s1 } = track.rides![i]
+      const { look } = track.rides![i] as { look?: string }
+      const n = Math.max(1, r.times)
+      return {
+        kind,
+        look,
+        s0,
+        s1,
+        share: r.times / runs,
+        enter: r.enter / n,
+        mean: r.sum / Math.max(1, r.ticks),
+        low: slowest(r.at),
+        seconds: r.ticks / n / HZ,
+      }
+    }),
     coins: {
       share: coins.filter((c) => c > 0).length / Math.max(1, coins.length),
       never: coins.flatMap((c, i) => (c ? [] : [track.coins[i].s])),
@@ -976,6 +1111,10 @@ export function judgeRace(course: GpCourse, r: GpRaceReport): GpFinding[] {
   idle('pad', used.pads, (i) => course.pads[i].s)
   idle('row of boxes', used.boxes, (i) => course.boxes[i].s)
   idle('ring', used.rings, (i) => course.rings[i].s)
+  // The others change a stretch of road for whoever is there.
+  for (const o of r.rides)
+    if (!o.share && !['gravity', 'trough'].includes(o.kind))
+      say('warn', o.s0, `CPU drivers never took this ${o.look ?? o.kind}.`)
   for (const f of used.forks)
     if (!f.left || !f.right)
       say('warn', f.s, 'CPU drivers always take the same side of this fork.')
