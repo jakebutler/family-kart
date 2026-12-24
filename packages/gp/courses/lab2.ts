@@ -163,8 +163,13 @@ export const lab2Course = buildPlan({
         style: 'tumble',
         rings: [
           [0.35, -3],
+          [0.35, 4, 1.7, 3],
           [0.55, 2],
           [0.75, 0],
+        ],
+        debris: [
+          { u: 0.46, lat: 0, r: 1.3, sway: 4, every: 3, look: 'rock' },
+          { u: 0.66, lat: -2, r: 1.3, look: 'rock', lap0: 2 },
         ],
       },
       { kind: 'gravity', ...ORBIT, g: 0.3 },
