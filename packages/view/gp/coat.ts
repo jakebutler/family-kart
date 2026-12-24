@@ -223,7 +223,7 @@ uniform float uBrakes, uBeams;
 #ifdef CRYSTAL
 uniform vec4 uAsk;
 #endif
-uniform float uFade;
+uniform float uFade, uMask;
 /** Roughness that also covers bumps too small to see, or they would flash. */
 float steadied(float rough, vec3 n) {
   vec3 x = dFdx(n), y = dFdy(n);
@@ -382,14 +382,6 @@ float reliefAt(vec3 p, vec2 q) {
 void main() {
   #include <clipping_planes_fragment>
   #include <logdepthbuf_fragment>
-#ifndef GHOST
-  // A rival right before the lens thins out, in a fine grid.
-  if (uFade < 0.99) {
-    vec2 grid = mod(floor(gl_FragCoord.xy), 4.0);
-    float sieve = fract(dot(grid, vec2(0.25, 0.4375)) + 0.5 * mod(grid.x + grid.y, 2.0)) * 0.96 + 0.02;
-    if (uFade < sieve) discard;
-  }
-#endif
 #ifdef SCAN
   float scan = min(dot(vPlace, uScanIn.xyz) - uScanIn.w, uScanOut.w - dot(vPlace, uScanOut.xyz));
   if (uScan < 0.5) scan = -1.0;
@@ -399,6 +391,10 @@ void main() {
   if (scan < 0.0) discard;
 #endif
 #endif
+  if (uMask > 0.5) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
   vec4 diffuseColor = vec4(diffuse, opacity);
   vec3 normal = normalize(vBend);
   vec3 sleek = normal;
@@ -798,6 +794,16 @@ void main() {
   outgoingLight = mix(outgoingLight * 1.1, vec3(0.62, 0.92, 1.0), 0.42 + 0.5 * veil);
   diffuseColor.a = uFade * (0.34 + 0.6 * veil);
 #endif
+#ifndef GHOST
+  // A rival that leaves the picture. See veiled() below.
+  if (uFade < 0.99) {
+#if defined(SHELL) || defined(SOAP) || defined(CRYSTAL) || defined(SCAN) && SCAN == 2
+    diffuseColor.a *= uFade;
+#else
+    diffuseColor.a = uFade;
+#endif
+  }
+#endif
   gl_FragColor = vec4(outgoingLight, diffuseColor.a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -823,12 +829,14 @@ export type CoatOpts = {
   crystal?: boolean
   /** Soap bubbles. */
   soap?: boolean
+  /** Leaves its depth behind and no colour. */
+  mask?: boolean
 }
 
 /** The one material of a driver in a kart. */
 export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
   const { shell = false, studio = false, ghost = false } = opts
-  const { crystal = false, soap = false, scan = 0 } = opts
+  const { crystal = false, soap = false, scan = 0, mask = false } = opts
   const rich = studio || look.fine
   const mat = new T.MeshLambertMaterial()
   const defines: Record<string, string> = studio ? {} : litDefines()
@@ -865,6 +873,7 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
     Object.assign(s.uniforms, clock, lit, scans, uniforms, {
       uGrain: { value: grainOf() },
       uStickers: { value: stickers() },
+      uMask: { value: +mask },
     })
     if (crystal) {
       const [x0, y0, x1, y1] = placeOf('ask')
@@ -875,7 +884,39 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
   }
   const key = `coat${studio ? '-studio' : litKey()}${rich ? '-rich' : ''}${shell ? '-shell' : ''}${ghost ? '-ghost' : ''}${crystal ? '-crystal' : ''}${soap ? '-soap' : ''}${scan ? '-scan' + scan : ''}`
   mat.customProgramCacheKey = () => key
+  if (mask) mat.colorWrite = false
+  // While it is half there. The film keeps the share of ambient light in its
+  // alpha, and that stays as it is.
+  mat.blendSrc = T.SrcAlphaFactor
+  mat.blendDst = T.OneMinusSrcAlphaFactor
+  mat.blendSrcAlpha = T.ZeroFactor
+  mat.blendDstAlpha = T.OneFactor
   return mat
+}
+
+/**
+ * Lets a coat be half there, like glass: its depth is drawn first and then its
+ * colours once, so that nobody sees the seat through the driver. The mask has
+ * the same shader, so nothing new has to be linked.
+ */
+export function veiled(
+  mat: T.MeshLambertMaterial,
+  uniforms: CoatUniforms,
+  opts: CoatOpts,
+) {
+  let mask: T.Material | null = null
+  mat.onBeforeRender = (gl, scene, cam, shape, o, group) => {
+    if (!mat.transparent) return
+    mask ??= coatMaterial(uniforms, { ...opts, mask: true })
+    gl.renderBufferDirect(cam, scene as T.Scene, shape, mask, o, group as never)
+  }
+  return {
+    set(half: boolean) {
+      mat.transparent = half
+      mat.blending = half ? T.CustomBlending : T.NormalBlending
+    },
+    dispose: () => mask?.dispose(),
+  }
 }
 
 /** Where the rays of a tunnel are. There is one tunnel in the world at a time. */

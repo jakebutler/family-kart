@@ -52,7 +52,10 @@ void main() {
   at += side * position.x * wide;
   vAt = vec4(position.x, more.z + more.w * back, clamp(u, 0.0, 1.0), kind);
   vHue = hue;
-  vPlace = vec4(at, wide);
+  // A ribbon of light right at the lens would be a wall of light.
+  if (kind > 1.5) vHue.a *= smoothstep(1.0, 3.6, length(to));
+  // For ruts: how much their one side turns to the sun.
+  vPlace = vec4(at, dot(side, uSunDir) / max(0.35, uSunDir.y));
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
   // Lift it toward the eye so that it never fights the road.
   gl_Position.z -= 0.0005 * gl_Position.w;
@@ -80,14 +83,23 @@ void main() {
   float a = vHue.a, glow = 0.0;
   if (kind < 0.5) {
     // Two edges of a tyre press harder than its middle.
-    float grain = texture2D(uNoise, vec2(vAt.x * 0.05 + 0.3, vAt.y * 0.06)).g;
-    float ribs = 0.72 + 0.28 * smoothstep(0.2, 0.5, abs(fract(vAt.x * 2.5) - 0.5));
-    a *= (1.0 - smoothstep(0.72, 1.0, x)) * (0.62 + 0.38 * x) * ribs * smoothstep(0.2, 0.55, grain + 0.18) * (1.0 - u * u);
+    // It skips, wears thin, and stays off the pits between the stones.
+    float skip = texture2D(uNoise, vec2(vAt.x * 0.04 + 0.3, vAt.y * 0.045)).g;
+    float thin = texture2D(uNoise, vec2(vAt.x * 0.21, vAt.y * 0.013)).g;
+    float stone = texture2D(uNoise, vPlace.xz * 1.9).g * 0.6 + texture2D(uNoise, vPlace.zx * 5.3).b * 0.4;
+    float ribs = 0.6 + 0.4 * smoothstep(0.2, 0.5, abs(fract(vAt.x * 2.5) - 0.5));
+    a *= (1.0 - smoothstep(0.6 + 0.3 * stone, 0.8 + 0.3 * stone, x)) * (0.5 + 0.5 * x) * ribs * (1.0 - u * u)
+      * smoothstep(0.24, 0.62, skip * 0.6 + thin * 0.55) * (0.35 + 0.9 * smoothstep(0.3, 0.62, stone));
     col *= vLight;
   } else if (kind < 1.5) {
-    float tread = 0.75 + 0.25 * sin(vAt.y * 34.0 + x * 9.0);
-    a *= (1.0 - smoothstep(0.6, 1.0, x)) * tread * (1.0 - u * u);
-    col *= vLight;
+    // A groove with lugs, torn at its rims: one side in the light, one in shade.
+    float torn = texture2D(uNoise, vPlace.xz * 0.9).g * 0.5 + texture2D(uNoise, vPlace.zx * 3.1).g * 0.5;
+    float deep = smoothstep(0.28, 0.6, texture2D(uNoise, vec2(vAt.y * 0.037, 0.21)).g * 0.7 + torn * 0.4);
+    float far = clamp(fwidth(vAt.y) * 10.0, 0.0, 1.0);
+    float lug = mix(0.5 + 0.5 * sin(vAt.y * 30.0 + x * 7.0), 0.5, far);
+    float wall = sin(3.1416 * vAt.x) * vPlace.w;
+    a *= (1.0 - smoothstep(0.35 + 0.6 * torn, 0.6 + 0.6 * torn, x)) * (1.0 - u * u) * mix(0.25, 1.0, deep) * (0.7 + 0.3 * lug);
+    col *= vLight * clamp(1.0 + 1.3 * wall + 0.35 * (lug - 0.5), 0.35, 2.4);
   } else if (kind < 2.5) {
     float s = 1.0 - x;
     a *= s * s * (1.0 - u) * (1.0 - u);
