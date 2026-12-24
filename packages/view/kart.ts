@@ -3,6 +3,7 @@ import { driverOf, outfitOf } from '../contracts/crew'
 import { HZ } from '../sim'
 import { ANIMALS } from './cast/animals'
 import { limb } from './cast/clay'
+import { CUES, type Cues, noCues, ONE_HANDED } from './cast/cues'
 import type { Beat } from './cast/figure'
 import { Swing } from './cast/swing'
 import { trimForHolidays } from './cast/festive'
@@ -52,6 +53,9 @@ export type Mood = {
   brace?: number
   /** Shaken about. */
   rattle?: number
+  /** What the hands are up to, and which of them does it: 1 is the right. */
+  cue?: Partial<Cues>
+  hand?: number
 }
 const CALM: Mood = {}
 /** How fast each of these comes and goes. */
@@ -216,6 +220,8 @@ export function modelKart(look: number, holiday = false, race = false) {
     gape: 0,
     brace: 0,
     rattle: 0,
+    cue: noCues(),
+    hand: 1,
   }
   let last = -1
   function animate(
@@ -242,6 +248,15 @@ export function modelKart(look: number, holiday = false, race = false) {
     beat.look += ((mood.look ?? 0) - beat.look) * ease(0.13)
     for (const [k, per] of QUICK)
       beat[k]! += ((mood[k] ?? 0) - beat[k]!) * ease(per)
+    const cue = beat.cue!
+    let busy = 0
+    for (const c of CUES) {
+      const to = mood.cue?.[c] ?? 0
+      cue[c] += (to - cue[c]) * ease(to > cue[c] ? 0.17 : 0.12)
+    }
+    for (const c of ONE_HANDED) busy = Math.max(busy, cue[c])
+    // The other hand takes over only when this one is back.
+    if (fresh || busy < 0.12) beat.hand = mood.hand ?? 1
     last = tick
     wheel.rotation.y = -beat.turn * 1.15
     for (const move of figure.moves) move(beat)

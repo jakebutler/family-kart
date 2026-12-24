@@ -14,6 +14,7 @@ import { modelKart, type Mood } from '../kart'
 import { eagle as eagleCarry } from '../cast/eagle'
 import { loose, thriftily } from '../cast/clay'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
+import type { Part } from './acting'
 import { Doll } from './doll'
 import { lit } from './light'
 import type { GpQuality } from './quality'
@@ -33,7 +34,7 @@ type Model = {
 const SHARE: Record<GpQuality, readonly number[]> = {
   high: [0.6, 0.52, 0.64, 0.8, 0.75],
   medium: [1, 1, 0.6, 0.7, 0.7],
-  low: [1, 1, 1, 0.42, 0.7],
+  low: [1, 1, 1, 0.4, 0.7],
 }
 
 function model(
@@ -63,12 +64,10 @@ function make(look: number, holiday: boolean): Model {
 export type KartView = Model & {
   look: number
   mood: Mood
-  /** How glad the driver is to have finished, up to 1. */
-  cheer: number
+  /** What its driver is up to. */
+  part: Part | null
   /** Fades from 1 after a hit, while the driver still sulks. */
   sore: number
-  /** An angle to look at, for a glance at a rival. */
-  glance: number
   rig: Doll
   /** How fine each model of the rig is. */
   levels: readonly PartDetail[]
@@ -118,9 +117,8 @@ export function buildGpKart(
     look,
     levels,
     mood: {},
-    cheer: 0,
+    part: null,
     sore: 0,
-    glance: 0,
     rig: new Doll(
       models[0].root,
       models.map((m) => m.root),
@@ -419,9 +417,15 @@ export function poseKart(
   const mood = view.mood
   if (hurt || k.mode === 'rescue') view.sore = 1
   else view.sore = stunt ? 0 : Math.max(0, view.sore - ticks / 110)
-  mood.woe = view.sore === 1 ? 1 : Math.min(1, view.sore * 1.4) * 0.75
-  mood.look = view.glance
-  mood.joy = hurt ? 0 : stunt || k.starTicks > 0 ? 1 : view.cheer
+  const { part } = view
+  mood.woe = Math.max(
+    view.sore === 1 ? 1 : Math.min(1, view.sore * 1.4) * 0.75,
+    part?.woe ?? 0,
+  )
+  mood.look = part?.look ?? 0
+  mood.joy = hurt ? 0 : stunt || k.starTicks > 0 ? 1 : (part?.joy ?? 0)
+  mood.cue = hurt || stunt || k.mode === 'rescue' ? undefined : part?.cue
+  mood.hand = part?.hand
   const boost = k.boostTicks > 0 || k.starTicks > 0
   // Upside down in a loop, the wind and the world pull the other way.
   const over = Math.max(

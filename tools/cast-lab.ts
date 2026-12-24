@@ -5,6 +5,7 @@ import { buildOf } from '../packages/contracts/crew'
 import { KART_SCALE } from '../packages/gp/stats'
 import { type PartDetail, withDetail } from '../packages/view/geometry'
 import { Doll } from '../packages/view/gp/doll'
+import { CUES } from '../packages/view/cast/cues'
 import { GP_ITEMS } from '../packages/gp/types'
 import { coatMaterial, coatUniforms } from '../packages/view/gp/coat'
 import { Flock } from '../packages/view/gp/flock'
@@ -83,6 +84,12 @@ const ACTS: Record<string, [number, number, boolean, Mood]> = {
   back: [18, 0, false, { look: 1.9 }],
   aside: [18, 0, false, { look: -1.4 }],
   fly: [18, 0, false, { air: 1 }],
+  ...Object.fromEntries(
+    CUES.map((c): [string, [number, number, boolean, Mood]] => [
+      c,
+      [12, 0, false, { cue: { [c]: 1 }, look: c === 'fist' ? 1.2 : 0 }],
+    ]),
+  ),
 }
 
 /** Draws the scene. Coats keep a note in alpha that is no part of a picture. */

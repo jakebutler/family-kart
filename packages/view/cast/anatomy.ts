@@ -13,6 +13,7 @@ import {
   split,
   type Triple,
 } from './clay'
+import { type Cue, CUES } from './cues'
 import type { Beat, Figure } from './figure'
 import { MAT } from './mats'
 import { Swing } from './swing'
@@ -228,7 +229,11 @@ export function orbs(f: Figure, e: EyeSpec) {
   f.eyes = pair
   f.moves.push((b) => {
     const { t, joy, woe, turn, look, air } = b
-    const shut = (b.squint ?? 0) * 0.4
+    const { cue } = b
+    const shut =
+      (b.squint ?? 0) * 0.4 +
+      (cue ? cue.yawn * 0.95 + cue.nose * 0.75 + cue.cover * 0.8 : 0) -
+      (cue ? cue.awe * 0.2 : 0)
     const beat = (t + t0) % 3.9
     const twice = (t + t0) % 11.7 < 3.9 ? 0.22 : 9
     const wink = (u: number) => Math.max(0, 1 - Math.abs(u - 0.07) / 0.07)
@@ -284,10 +289,14 @@ export function brows(
       ),
     )
     g.rotation.y = -s * out
-    f.moves.push(({ t, joy, woe, turn, air }) => {
-      const up = joy * 0.05 + air * 0.035 - woe * 0.02
+    f.moves.push(({ t, joy, woe, turn, air, cue }) => {
+      const cross = cue ? cue.fist : 0
+      const wide = cue ? cue.awe + cue.whee * 0.7 + cue.yawn * 0.5 : 0
+      const up =
+        joy * 0.05 + air * 0.035 - woe * 0.02 + wide * 0.045 - cross * 0.03
       g.position.y = at[1] + up + 0.006 * wave(t * 1.7 + s)
-      g.rotation.z = s * (tilt + woe * -0.5 + turn * s * 0.08 + joy * 0.08)
+      g.rotation.z =
+        s * (tilt + woe * -0.5 + turn * s * 0.08 + joy * 0.08 + cross * 0.5)
     })
   }
 }
@@ -304,7 +313,13 @@ export function jaw(
     const { t, joy, woe, boost, air } = b
     const laugh = joy * (0.7 + 0.3 * Math.abs(wave(t * 9)))
     const gasp = Math.max(woe * 0.75, air * 0.35, boost * 0.3)
-    g.rotation.x = -gape * Math.max(laugh, gasp, b.gape ?? 0)
+    const { cue } = b
+    const own = cue ? Math.max(cue.yawn, cue.whee, cue.awe * 0.6) : 0
+    const tight = cue ? 1 - Math.max(cue.nose, cue.sulk) : 1
+    // A fist comes with words.
+    const words = (cue?.fist ?? 0) * (0.4 + 0.4 * wave(t * 13) * wave(t * 4.1))
+    g.rotation.x =
+      -gape * Math.max(own, words, tight * Math.max(laugh, gasp, b.gape ?? 0))
   })
   return g
 }
@@ -375,6 +390,10 @@ function elbowFor(
 }
 
 /** Two arms whose hands hold the wheel and turn it, or wave. */
+type HandCue = Exclude<Cue, 'lean' | 'sulk' | 'awe'>
+const HAND_CUES = CUES.slice(0, CUES.indexOf('lean')) as HandCue[]
+const BOTH = new Set<Cue>(['cover', 'thump', 'float', 'whee'])
+
 export function arms(f: Figure, a: ArmSpec) {
   const wheel = f.wheel
   const hold = a.hold ?? 0.95
@@ -484,7 +503,47 @@ export function arms(f: Figure, a: ArmSpec) {
   const hurt = a.hurt ?? [0.36, a.shoulder[1] + 0.5, -0.34]
   const turn3 = new T.Quaternion()
   const tilt = new T.Euler()
-  f.late.push(({ t, joy, woe, turn, pace, boost }) => {
+  const { skull } = f
+  /** A place on the head, in halves of its width, height and depth. */
+  const face = (x: number, y: number, z: number) =>
+    v3
+      .set(x * skull.w, skull.y + y * skull.h, skull.z + z * skull.d)
+      .applyMatrix4(f.head.matrix)
+  const high = a.shoulder[1]
+  /** Where a hand goes for each cue, by the side it is on. */
+  const spot: Record<HandCue, (s: number, t: number) => void> = {
+    fist: (s, t) => {
+      const k = wave(t * 21)
+      v3.set(s * 0.8, high + 0.6 + 0.12 * k, -0.3 + 0.1 * k)
+    },
+    wave: (s, t) =>
+      v3.set(s * (0.82 + 0.2 * wave(t * 8.5)), high + 0.74, -0.14),
+    pump: (s, t) =>
+      v3.set(s * 0.74, high + 0.3 + 0.6 * Math.abs(wave(t * 6.5)), -0.2),
+    beckon: (s, t) => v3.set(s * 0.76, high + 0.68, -0.24 - 0.09 * wave(t * 7)),
+    // These touch the head, wherever it is.
+    salute: (s) => face(s * 0.74, 0.36, -0.94),
+    hat: (s) => face(s * 0.42, 1.1, 0.05),
+    nose: (s) => face(s * 0.12, -0.24, -1.42),
+    yawn: (s, t) => face(s * 0.2, -0.5 + 0.05 * wave(t * 5), -1.38),
+    cover: (s) => face(s * 0.5, 1.02, 0.12),
+    thump: () => {},
+    float: (s, t) =>
+      v3.set(
+        s * (0.86 + 0.08 * wave(t * 1.3 + s)),
+        high + 0.3 + 0.1 * wave(t * 1.7 + s * 2),
+        -0.42,
+      ),
+    whee: (s, t) =>
+      v3.set(
+        s * (0.8 + 0.1 * wave(t * 5 + s)),
+        high + 0.92 + 0.06 * wave(t * 12 + s),
+        -0.14,
+      ),
+  }
+  f.late.push((b) => {
+    const { t, joy, woe, pace, boost, cue, hand = 1 } = b
+    f.head.updateMatrix()
     const swing = -(wheel?.rotation.y ?? 0)
     for (const o of list) {
       o.local(o.grip(swing, to))
@@ -504,7 +563,31 @@ export function arms(f: Figure, a: ArmSpec) {
           v3.set(o.s * hurt[0], hurt[1] + 0.03 * wave(t * 21 + o.s), hurt[2]),
           cry,
         )
-      elbowFor(o.from, to, a.long, o.pole, o.elbow)
+      let act = 0
+      if (cue) {
+        for (const c of HAND_CUES) {
+          const w = cue[c] * (BOTH.has(c) || o.s === hand ? 1 : 0)
+          if (w < 0.01) continue
+          act = Math.max(act, w)
+          if (c === 'thump')
+            to.y += 0.2 * w * Math.max(0, wave(t * 11 + (o.s * Math.PI) / 2))
+          else {
+            spot[c](o.s, t)
+            to.lerp(v3, w)
+          }
+        }
+        act *= 1 - cue.thump
+      }
+      // Arms that are too short for their heads grow when they are lifted.
+      const grown = 1 + 0.42 * Math.max(act, up * 0.8)
+      o.upper.scale.setScalar(grown)
+      elbowFor(
+        o.from,
+        to,
+        [a.long[0] * grown, a.long[1] * grown],
+        o.pole,
+        o.elbow,
+      )
       v1.subVectors(o.elbow, o.from).normalize()
       q1.setFromUnitVectors(o.rest[0], v1)
       o.upper.quaternion.copy(q1)
@@ -513,15 +596,24 @@ export function arms(f: Figure, a: ArmSpec) {
       o.lower.quaternion.copy(q1.invert()).multiply(q2)
       // The hand turns with the rim, and shows its palm when it waves.
       tilt.set(
-        0.3 + up * 1.35 + cry * 1.1 + pace * 0.02 * wave(t * 31) - boost * 0.1,
+        0.3 +
+          Math.max(up, act) * 1.35 +
+          (cue && o.s === hand ? cue.beckon * 0.7 * wave(t * 7) : 0) +
+          cry * 1.1 +
+          pace * 0.02 * wave(t * 31) -
+          boost * 0.1,
         o.s * (0.12 - cry * 0.5),
-        -swing * 0.8 * (1 - up) * (1 - cry) +
-          o.s * (up * (0.35 * wave(t * 9) - 0.15) + cry * 0.5),
+        -swing * 0.8 * (1 - Math.max(up, act)) * (1 - cry) +
+          o.s *
+            (up * (0.35 * wave(t * 9) - 0.15) +
+              cry * 0.5 +
+              (cue && o.s === hand
+                ? cue.wave * 0.45 * wave(t * 8.5 + 0.6)
+                : 0)),
         'YXZ',
       )
       turn3.setFromEuler(tilt)
       o.hand.quaternion.copy(q2.invert()).multiply(turn3)
-      void turn
     }
   })
   return list

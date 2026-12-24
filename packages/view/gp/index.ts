@@ -23,8 +23,7 @@ import { spanAt } from './course'
 import { Decals, DECAL } from './decals'
 import { type Place, STILL, Surroundings } from './env'
 import { buildFx } from './fx'
-import { cheerOf } from '../mood'
-import { Attention } from './attention'
+import { Acting } from './acting'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
 import { buildGpKart, type KartView, poseKart, showKart } from './karts'
@@ -127,7 +126,7 @@ export class GpWorld {
   protected split = false
   /** Cameras served in the last frame, and so far in this one. */
   protected panes = 0
-  protected attention = new Attention()
+  protected acting = new Acting()
   protected served = 0
   protected lamps!: Lamps
   protected grass: Grass | null = null
@@ -349,12 +348,11 @@ export class GpWorld {
     this.plan()
     this.decals.begin()
     this.shells.begin()
-    this.attention.update(gp.karts, race.tick)
+    this.acting.update(race, gp, this.track)
     for (const k of gp.karts) {
       const view = this.karts[k.seat]
       if (!view) continue
-      view.cheer = cheerOf(race, k.seat)
-      view.glance = this.attention.of(k.seat)
+      view.part = this.acting.of(k.seat)
       poseKart(view, k, race.tick, t, dt, this.surface, this.track)
       notePipes(k.seat, view)
       this.decals.owner = k.seat
