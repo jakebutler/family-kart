@@ -95,15 +95,26 @@ const SECTIONS: GpSection[] = [
   { key: 'market', name: 'Night Market', s0: 1282, s1: LAP },
 ]
 
+/** Metres before and behind the second tower over which the cables bend. */
+const BOW = 14
+/** How much steeper they fall behind it than they rose before. */
+const KINK =
+  (4 * (SADDLE - SAG)) / (TOWER2 - TOWER1) +
+  (SADDLE - DECK + 3) / (DOWN - TOWER2)
+
 /** Height of the main cables of the bridge above the water. */
 export function cableHeight(s: number) {
+  // Round over the second tower: karts dive there, and a sharp bend would hide
+  // them from the lens that follows.
+  const round = Math.max(0, BOW - Math.abs(s - TOWER2))
+  const less = (KINK * round * round) / (4 * BOW)
   if (s > TOWER2) {
     const u = (s - TOWER2) / (DOWN - TOWER2)
     // From the second tower down to the deck, with a little slack.
-    return SADDLE + (DECK + 2 - SADDLE) * u - 5 * u * (1 - u)
+    return SADDLE + (DECK + 2 - SADDLE) * u - 5 * u * (1 - u) - less
   }
   const u = (2 * (s - (TOWER1 + TOWER2) / 2)) / (TOWER2 - TOWER1)
-  return SAG + (SADDLE - SAG) * u * u
+  return SAG + (SADDLE - SAG) * u * u - less
 }
 
 /** Metres that the measured road of the bridge lies below its cables. */

@@ -28,6 +28,7 @@ const COMMON = {
 const shared = () => ({
   ...lit,
   uTime: clock.uTime,
+  uSky: clock.uSky,
   uNoise: clock.uNoise,
 })
 
@@ -76,6 +77,8 @@ export function gleam(track: GpTrack) {
       uniforms: shared(),
       vertexShader: `
 attribute vec2 at;
+uniform vec3 uSky;
+uniform sampler2D uNoise;
 varying vec2 vAt;
 varying vec3 vRay, vN;
 varying vec3 vClear;
