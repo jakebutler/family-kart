@@ -421,6 +421,27 @@ export function clearLane(
   return lane
 }
 
+/**
+ * Keeps a planned lane on that side of a splitter where the traveller is by
+ * now. Whoever is beside one cannot cross it, however good the other side is.
+ */
+export function ownSide(
+  track: GpTrack,
+  s: number,
+  lane: number,
+  lateral: number,
+  y: number,
+  margin: number,
+) {
+  for (let i = 0; i < track.blocks.length; i++) {
+    const b = track.blocks[i]
+    if (s < b.s0 - 3 || s > b.s1 || y > (b.top ?? Infinity)) continue
+    if (lateral > (b.lat0 + b.lat1) / 2) lane = Math.max(lane, b.lat1 + margin)
+    else lane = Math.min(lane, b.lat0 - margin)
+  }
+  return lane
+}
+
 export function sectionOf(track: GpTrack, s: number) {
   const d = wrapS(s, track.lapLength)
   for (let i = 0; i < track.sections.length; i++) {

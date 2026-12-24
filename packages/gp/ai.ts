@@ -12,6 +12,7 @@ import { hitOf } from './physics'
 import {
   at,
   clearLane,
+  ownSide,
   corridor,
   onLap,
   otherFloor,
@@ -568,6 +569,7 @@ function think(
     lat = ballLane(track, gp, k, hit.lateral) ?? lat
   dodge(race, track, k, skill, lat, v)
   lat = clearLane(track, s - 4, s + 12, plan.lat, hit.lateral, k.y, 2.5)
+  lat = ownSide(track, k.wrapS, lat, hit.lateral, k.y, 1.8)
 
   const afloat = k.mode === 'glide' || k.mode === 'swim'
   let pitch = 0
