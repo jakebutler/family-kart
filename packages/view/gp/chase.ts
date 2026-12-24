@@ -225,6 +225,9 @@ export function frameChase(
   height += ball * 2.4 + shot * 1.1 + space * 0.7
   height += (tune.camWaterHeight - height) * water
   if (mag && calm) height *= 1.3
+  // Where the road falls away in front, a higher lens sees more of it.
+  const crest = mag ? clamp(-curl(track, k.wrapS) * 90, 0, 2) : 0
+  height += crest
   // Climbing and diving tilt the view, more so off the ground.
   const tilt = 0.5 + 0.35 * Math.max(glide, water, shot * 0.8)
   const rise = Math.sin(state.slope) * tilt

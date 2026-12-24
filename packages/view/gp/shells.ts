@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { LEAN, leanPlace, leanTurn } from './lean'
 import { clock, ROUND_FOG, tagged, UNTAG } from './world'
 
 export const SHELL = {
@@ -14,6 +15,7 @@ const VERTEX = `
 attribute vec4 spot;
 attribute vec4 size;
 attribute vec4 tone;
+attribute vec4 lean;
 uniform float uTime;
 uniform vec4 uHide;
 varying vec2 vUv;
@@ -22,6 +24,7 @@ varying float vKind;
 varying float vEdge;
 #include <common>
 #include <fog_pars_vertex>
+${LEAN}
 void main() {
   // spot: centre and yaw. size: x, y, z and kind. tone: colour and strength.${UNTAG('size.w')}
   float a = position.x * 6.2831853;
@@ -53,7 +56,7 @@ void main() {
   vKind = kind;
   p *= size.xyz;
   float s = sin(spot.w), c = cos(spot.w);
-  p = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c) + spot.xyz;
+  p = leant(lean, vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c)) + spot.xyz;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = gone ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
   vEdge = 0.0;
@@ -115,6 +118,7 @@ export class Shells {
   private spot: T.InstancedBufferAttribute
   private size: T.InstancedBufferAttribute
   private tone: T.InstancedBufferAttribute
+  private lean: T.InstancedBufferAttribute
   private n = 0
   private color = new T.Color()
 
@@ -139,9 +143,11 @@ export class Shells {
     this.spot = make()
     this.size = make()
     this.tone = make()
+    this.lean = make()
     this.geo.setAttribute('spot', this.spot)
     this.geo.setAttribute('size', this.size)
     this.geo.setAttribute('tone', this.tone)
+    this.geo.setAttribute('lean', this.lean)
     const mat = new T.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -182,7 +188,10 @@ export class Shells {
   ) {
     if (this.n >= this.max || alpha <= 0) return
     const c = this.color.set(color)
-    this.spot.setXYZW(this.n, x, y, z, yaw)
+    const at = leanPlace(x, y, z)
+    this.spot.setXYZW(this.n, at.x, at.y, at.z, yaw)
+    const q = leanTurn()
+    this.lean.setXYZW(this.n, q.x, q.y, q.z, q.w)
     this.size.setXYZW(this.n, sx, sy, sz, tagged(kind, this.owner))
     this.tone.setXYZW(this.n, c.r, c.g, c.b, alpha)
     this.n++
@@ -191,7 +200,7 @@ export class Shells {
   end() {
     this.geo.instanceCount = this.n
     this.mesh.visible = this.n > 0
-    for (const a of [this.spot, this.size, this.tone]) {
+    for (const a of [this.spot, this.size, this.tone, this.lean]) {
       a.clearUpdateRanges()
       a.addUpdateRange(0, this.n * 4)
       a.needsUpdate = true

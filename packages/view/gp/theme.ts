@@ -1,5 +1,5 @@
 import type { Keys } from '../../gp/courses/kit'
-import type { GpMag } from '../../gp/rides/types'
+import type { GpMag, GpRail } from '../../gp/rides/types'
 import type {
   GpBlock,
   GpCrate,
@@ -11,6 +11,7 @@ import type {
   GpSample,
   GpTrack,
 } from '../../gp/types'
+import type { CableLook } from './cables'
 import type { Cast } from './cast'
 import type { Decals } from './decals'
 import type { Land } from './land'
@@ -183,6 +184,8 @@ export type Theme = {
    * when the theme has drawn it all by itself, or undefined for the usual one.
    */
   mag?(ride: GpMag, stage: Stage): MagLook | true | undefined
+  /** The same for cables to grind along: see `cables.ts`. */
+  cables?(ride: GpRail, stage: Stage): CableLook | true | undefined
   /** Colours and texture of open ground, if not grass and rock. */
   ground?(
     x: number,
