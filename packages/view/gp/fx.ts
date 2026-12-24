@@ -571,9 +571,9 @@ export function buildFx(
           y,
           z,
           k.yaw,
-          0.19 * size,
-          0.19 * size,
-          1.35 * size,
+          0.23 * size,
+          0.23 * size,
+          (1.5 + 0.25 * Math.sin(t * 37 + e * 9)) * size,
           color,
           0.95,
         )
@@ -617,7 +617,7 @@ export function buildFx(
         k.z + cos * 1.9,
         color,
         7,
-        size * (0.9 + 0.25 * Math.sin(t * 43 + k.seat) * Math.sin(t * 29)),
+        size * (0.65 + 0.2 * Math.sin(t * 43 + k.seat) * Math.sin(t * 29)),
       )
     }
     if (k.starTicks > 0) {

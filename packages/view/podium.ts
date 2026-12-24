@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { crew, pilot } from '../contracts/crew'
 import { season } from '../contracts/holiday'
+import { honored } from './cast/selves'
 import { buildKart } from './kart'
 
 type Winner = { seat: number; place: number }
@@ -113,6 +114,7 @@ export class Podium {
   private renderer: T.WebGLRenderer
   private actors: {
     spot: number
+    look: number
     kart: T.Group
     animate: ReturnType<typeof buildKart>['animate']
   }[] = []
@@ -140,15 +142,17 @@ export class Podium {
     scene.add(new T.HemisphereLight('#e7f1ff', '#4a62b0', 1.9), key, rim)
     this.floor()
 
+    const fine = matchMedia('(pointer: coarse)').matches ? 2 : 1
     // Shared places leave a step empty, so go down the table in order.
     table.slice(0, 4).forEach((row, spot) => {
-      const { kart, animate } = buildKart(crew[row.seat], season.on)
+      const look = crew[row.seat]
+      const { kart, animate } = buildKart(look, season.on, fine)
       const step = STEPS[spot]
       kart.position.set(step.x, step.high, 0)
       kart.rotation.y = -step.x * 0.035
       kart.scale.setScalar(spot === 3 ? 0.92 : 1)
       scene.add(kart)
-      this.actors.push({ spot, kart, animate })
+      this.actors.push({ spot, look, kart, animate })
       if (step.high) this.step(spot, row.place)
     })
     this.cup.visible = false
@@ -346,7 +350,7 @@ export class Podium {
       this.camera.aspect = w / h
       this.camera.updateProjectionMatrix()
     }
-    for (const { spot, kart, animate } of this.actors) {
+    for (const { spot, look, kart, animate } of this.actors) {
       const { high } = STEPS[spot]
       const since = t - ARRIVE[spot]
       kart.visible = since > 0
@@ -356,7 +360,7 @@ export class Podium {
         since > 1.2 && !this.still ? cheer * cheer * (0.3 - spot * 0.07) : 0
       kart.position.y = high + drop(since / 0.95) * 9 + Math.max(0, hop)
       animate(t * 60, 0, Math.sin(t * 2.2 + spot) * 0.7, false, {
-        joy: since > 1.2 ? 1 - spot * 0.25 : 0,
+        ...(since > 1.2 ? honored(look, spot, t) : {}),
         air: Math.min(1, hop * 4),
       })
     }

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { at } from '../../gp/track'
+import type { GpTrack } from '../../gp/types'
 import { MAT } from '../cast/mats'
 import { placeOf, stickers } from './decal-sheet'
 import { lit, litDefines, litKey, LIT_PARS, look } from './light'
@@ -186,6 +188,11 @@ uniform sampler2D uStickers;
 uniform highp sampler3D uGrain;
 uniform float uMud, uWet, uShine, uWeave;
 varying vec3 vPlace;
+#ifdef SCAN
+/** Two planes across the road: normal and distance. Between them all is bare. */
+uniform vec4 uScanIn, uScanOut;
+uniform float uScan;
+#endif
 varying vec3 vRest;
 varying vec3 vRestN;
 varying vec3 vBend;
@@ -377,6 +384,15 @@ float reliefAt(vec3 p, vec2 q) {
 void main() {
   #include <clipping_planes_fragment>
   #include <logdepthbuf_fragment>
+#ifdef SCAN
+  float scan = min(dot(vPlace, uScanIn.xyz) - uScanIn.w, uScanOut.w - dot(vPlace, uScanOut.xyz));
+  if (uScan < 0.5) scan = -1.0;
+#if SCAN == 1
+  if (scan > 0.0) discard;
+#else
+  if (scan < 0.0) discard;
+#endif
+#endif
   vec4 diffuseColor = vec4(diffuse, opacity);
   vec3 normal = normalize(vBend);
   vec3 sleek = normal;
@@ -415,6 +431,8 @@ void main() {
   if (vKind != ${MAT.paint} && vKind != ${MAT.metal} && vKind != ${MAT.eye} && fine > 0.0) {
     vec3 rx = dFdx(vRest), ry = dFdy(vRest);
     vec2 ux = dFdx(vMap), uy = dFdy(vMap);
+    // Where a pattern runs together, such as at the tip of a nose, it fades.
+    if (vKind == ${MAT.scale}) fine *= 1.0 - smoothstep(15.0, 26.0, length(vec2(length(ux), length(uy))) / px * 0.7);
     high = reliefAt(vRest, vMap);
     hx = reliefAt(vRest + rx, vMap + ux) - high;
     hy = reliefAt(vRest + ry, vMap + uy) - high;
@@ -445,16 +463,18 @@ void main() {
 
   if (vKind == ${MAT.fur}) {
     rough = 0.82; wrap = 0.36; fuzz = 0.75; f0 = vec3(0.03); glint = 0.2;
+    // White hair lets light through, so its roots are not dark.
+    float pale = smoothstep(0.3, 0.8, min(base.r, min(base.g, base.b)));
 #ifdef RICH
-    base *= mix(1.0, 0.7 + 0.6 * high, fine);
+    base *= mix(1.0, mix(0.7, 0.86, pale) + mix(0.6, 0.28, pale) * high, fine);
     normal = emboss(normal, hx, hy, 0.012 / uWeave * fine);
 #endif
     // Hair is never one colour.
     float drift = texture(uGrain, vRest * 0.9 * uWeave).a;
     base *= 0.86 + 0.28 * drift;
 #ifdef SHELL
-    base *= 0.62 + 0.62 * vLayer;
-    base *= mix(0.86 + 0.28 * luck.z, 1.0, haze);
+    base *= mix(0.62, 0.84, pale) + mix(0.62, 0.24, pale) * vLayer;
+    base *= mix(0.86 + 0.28 * luck.z, 1.0, max(haze, pale * 0.7));
 #endif
   } else if (vKind == ${MAT.cloth}) {
     rough = 0.86; wrap = 0.24; fuzz = 0.5; glint = 0.12;
@@ -510,8 +530,15 @@ void main() {
     base = mix(base, vec3(0.2, 0.17, 0.14), 0.16 * smoothstep(0.35, 0.8, texture(uGrain, vRest * 1.4).a));
   } else if (vKind == ${MAT.glass}) {
     lacquer = 1.0; rough = 0.3; f0 = vec3(0.05);
-    own = wear;
-    base *= 0.7;
+    // Coated like good goggles: deep in the middle, another colour at the rim,
+    // and a window or two that slide over it.
+    float turn = 1.0 - clamp(dot(sleek, view), 0.0, 1.0);
+    base = mix(base * 0.42, base.brg * 0.5 + base * 0.7, smoothstep(0.05, 0.75, turn));
+    base *= 0.75 + 0.7 * smoothstep(-0.2, 0.6, sleek.y);
+    float slide = sleek.x * 0.8 - sleek.y * 0.45;
+    float pane = smoothstep(0.05, 0.075, slide) * smoothstep(0.24, 0.215, slide) + 0.6 * smoothstep(0.28, 0.3, slide) * smoothstep(0.37, 0.35, slide);
+    base += vec3(0.3, 0.34, 0.4) * pane;
+    own = max(wear, pane * 0.5);
   } else if (vKind == ${MAT.skin}) {
     rough = mix(0.7, 0.18, gloss); wrap = 0.4; f0 = vec3(0.045);
     through = base * vec3(0.5, 0.16, 0.12);
@@ -737,7 +764,23 @@ void main() {
   outgoingLight = inside.rgb * (1.0 - skin * 0.7) + film * 1.4 + skin * 0.3;
   diffuseColor.a = clamp(max(inside.a, skin) + dot(film, vec3(0.5)), 0.0, 1.0);
 #endif
-#ifdef GHOST
+#if defined(SCAN) && SCAN == 2
+  // Bodywork that rays go through: an outline, and little more.
+  float hull = pow(1.0 - facing, 3.0);
+  outgoingLight = mix(vec3(0.01, 0.09, 0.32), vec3(0.2, 0.6, 1.3), hull);
+  diffuseColor.a = 0.07 + 0.5 * hull;
+#endif
+#if defined(SCAN) && SCAN == 3
+  // Bones shine by themselves, and are thinner toward their rims.
+  outgoingLight = vTone.rgb * mix(vec3(0.05, 0.3, 0.75), vec3(1.15), pow(facing, 1.3)) * (0.35 + 0.65 * vAlt.a);
+#endif
+#ifdef SCAN
+  // The edge of the rays runs over everything as a line of light.
+  float edge = exp(-pow(scan / 0.035, 2.0)) * step(0.5, uScan);
+  outgoingLight += vec3(0.5, 1.3, 2.4) * edge;
+  diffuseColor.a = max(diffuseColor.a, edge);
+#endif
+#if defined(GHOST) && !defined(SCAN)
   // Mostly an outline, so that the road shows through.
   float veil = pow(1.0 - facing, 1.6);
   outgoingLight = mix(outgoingLight * 1.1, vec3(0.62, 0.92, 1.0), 0.42 + 0.5 * veil);
@@ -759,6 +802,11 @@ export type CoatOpts = {
   studio?: boolean
   /** Seen through. `uFade` from 0 to 1 is how much of it there is. */
   ghost?: boolean
+  /**
+   * For a course with an X-ray tunnel: 1 is left out where the rays are, 2 is
+   * a see-through skin that is only there, and 3 are the bones in it.
+   */
+  scan?: 1 | 2 | 3
   /** The glass box that items come in. */
   crystal?: boolean
   /** Soap bubbles. */
@@ -768,7 +816,7 @@ export type CoatOpts = {
 /** The one material of a driver in a kart. */
 export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
   const { shell = false, studio = false, ghost = false } = opts
-  const { crystal = false, soap = false } = opts
+  const { crystal = false, soap = false, scan = 0 } = opts
   const rich = studio || look.fine
   const mat = new T.MeshLambertMaterial()
   const defines: Record<string, string> = studio ? {} : litDefines()
@@ -778,6 +826,11 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
   if (shell) defines.SHELL = ''
   if (ghost) {
     defines.GHOST = ''
+    mat.transparent = true
+    mat.depthWrite = false
+  }
+  if (scan) defines.SCAN = String(scan)
+  if (scan === 2) {
     mat.transparent = true
     mat.depthWrite = false
   }
@@ -797,7 +850,7 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
     mat.polygonOffset = false
   }
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, clock, lit, uniforms, {
+    Object.assign(s.uniforms, clock, lit, scans, uniforms, {
       uGrain: { value: grainOf() },
       uStickers: { value: stickers() },
     })
@@ -808,9 +861,27 @@ export function coatMaterial(uniforms: CoatUniforms, opts: CoatOpts = {}) {
     s.vertexShader = VERTEX
     s.fragmentShader = FRAGMENT
   }
-  const key = `coat${studio ? '-studio' : litKey()}${rich ? '-rich' : ''}${shell ? '-shell' : ''}${ghost ? '-ghost' : ''}${crystal ? '-crystal' : ''}${soap ? '-soap' : ''}`
+  const key = `coat${studio ? '-studio' : litKey()}${rich ? '-rich' : ''}${shell ? '-shell' : ''}${ghost ? '-ghost' : ''}${crystal ? '-crystal' : ''}${soap ? '-soap' : ''}${scan ? '-scan' + scan : ''}`
   mat.customProgramCacheKey = () => key
   return mat
+}
+
+/** Where the rays of a tunnel are. There is one tunnel in the world at a time. */
+export const scans = {
+  uScanIn: { value: new T.Vector4() },
+  uScanOut: { value: new T.Vector4() },
+}
+
+/** Puts the planes of the rays across the road at these two stations. */
+export function scanAt(track: GpTrack, [s0, s1]: readonly [number, number]) {
+  for (const [s, plane] of [
+    [s0, scans.uScanIn.value],
+    [s1, scans.uScanOut.value],
+  ] as const) {
+    const p = at(track, s, 0)
+    const [x, z] = [Math.sin(p.yaw), -Math.cos(p.yaw)]
+    plane.set(x, 0, z, p.x * x + p.z * z)
+  }
 }
 
 export const coatUniforms = (): CoatUniforms & {
@@ -819,6 +890,8 @@ export const coatUniforms = (): CoatUniforms & {
   /** From 0 to 1: brake lamps, and head lamps. */
   uBrakes: { value: number }
   uBeams: { value: number }
+  /** 1 while it is near the rays. */
+  uScan: { value: number }
 } => ({
   uMud: { value: 0 },
   uWet: { value: 0 },
@@ -830,4 +903,5 @@ export const coatUniforms = (): CoatUniforms & {
   uFade: { value: 1 },
   uBrakes: { value: 0 },
   uBeams: { value: 0 },
+  uScan: { value: 0 },
 })

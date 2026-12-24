@@ -6,11 +6,9 @@ import type { Cue, SoundName } from './sound/play'
 // Which sound belongs to what happens in a Grand Prix. One table for events, one
 // for the things on the course. Nobody else needs to know about sounds.
 
-/** Events that the engine does not send yet. */
-type Upcoming = 'shrink' | 'grow'
 /** An event as the engine sends it. */
 export type Happening = {
-  kind: GpEventKind | Upcoming
+  kind: GpEventKind
   seat: number
   a: number
   b: number
@@ -67,7 +65,7 @@ const hard = (speed: number, most: number) =>
 /** Names of the kinds of rides, in the order of RIDE_KINDS. */
 const RIDES = ['mag', 'rail', 'gravity', 'trough', 'ball', 'cannon']
 
-export const gpSounds: Partial<Record<GpEvent['kind'] | Upcoming, Rule>> = {
+export const gpSounds: Partial<Record<GpEventKind, Rule>> = {
   hop: (e, s) =>
     e.a > 6 && s.rode === 'rail'
       ? ['vault', { strength: hard(e.a, 12) }]

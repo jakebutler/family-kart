@@ -149,14 +149,17 @@ void main() {
     col = mix(col, vec3(1.0), line * 0.8);
     a = (0.1 + 0.62 * line) * (1.0 - smoothstep(0.7, 1.0, v)) * vTone.a;
   } else if (vKind < 3.5) {
-    // Fire torn into tongues, blue and thin at the root, white in the middle.
+    // Fire torn into tongues: blue at the root, then its own colour, with
+    // yellow inside that and white only where it comes out.
     float n = tex(vec2(u * 2.0, v * 0.42 - uTime * 1.9)) * 0.6 + tex(vec2(u * 5.0 + 0.3, v * 0.9 - uTime * 3.1)) * 0.4;
     float core = 1.0 - vEdge;
     float body = core * (1.25 - v) + (n - 0.5) * (0.5 + 1.5 * v);
     a = smoothstep(0.12, 0.62, body) * vTone.a;
-    float heat = smoothstep(0.35, 0.95, body);
-    col = mix(col * 1.6, vec3(3.2, 2.9, 2.3), heat * heat);
-    col = mix(col, vec3(0.5, 0.9, 3.0), (1.0 - smoothstep(0.0, 0.16, v)) * 0.55);
+    float heat = smoothstep(0.3, 1.05, body);
+    vec3 hot = mix(col, vec3(1.0, 0.8, 0.34), 0.62) * 2.3;
+    col = mix(col * col * 1.5 + col * 0.35, hot, heat);
+    col = mix(col, vec3(3.0, 2.8, 2.4), smoothstep(0.8, 1.15, body) * (1.0 - smoothstep(0.1, 0.45, v)));
+    col = mix(col, vec3(0.3, 0.7, 2.8), (1.0 - smoothstep(0.0, 0.2, v)) * (0.35 + 0.5 * vEdge));
     glow = 0.9;
   } else if (vKind < 4.5) {
     float n = tex(vec2(u * 3.0, v * 0.3 + uTime * 0.3));
