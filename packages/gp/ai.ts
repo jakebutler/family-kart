@@ -536,19 +536,26 @@ function think(
   let lat = sampleAt(track, s).line
   const hit = hitOf(k.seat)
 
-  // Choose a side at each fork and hold it: raised lanes, then splitters.
+  // Choose a side at each fork and hold it: raised lanes, then splitters. Of
+  // two raised lanes side by side it takes the one that it likes better.
+  let liked = Infinity
+  const early = Math.max(34, v * 1.7)
   for (let i = 0; i < track.decks.length; i++) {
     const d = track.decks[i]
     if (stage(d)) continue
     const ds = aheadOf(track, k, d.s0)
-    if (ds > 34 || k.wrapS > d.s1 - 6) continue
+    if (ds > early || k.wrapS > d.s1 - 6) continue
     const mid = (d.lat0 + d.lat1) / 2
     const up = ds < 0 && hit.lateral > d.lat0 && hit.lateral < d.lat1
     const bold = skill === 'easy' ? 0.3 : 0.5
     const over = d.rail && crossing(track, d)
     const shut = over && crossingShut(race, track, d, d.s1 - k.wrapS)
-    if (up || (ds > 0 && (shut || (!over && choice(race, k, i) < bold))))
+    const like = up || (over && shut) ? -1 : choice(race, k, i)
+    if (like >= liked) continue
+    if (up || (ds > 0 && (shut || (!over && like < bold)))) {
       lat = mid
+      liked = like
+    }
   }
   const fork = splitter(race, track, k)
   if (fork !== null) lat = fork

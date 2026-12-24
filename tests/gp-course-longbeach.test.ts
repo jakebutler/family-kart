@@ -154,7 +154,7 @@ describe('Retro Row GP', () => {
     expect(r.quiet.seconds).toBeLessThan(5)
     // The bold lanes are worth having, and so are the safe ones.
     for (const share of r.used.decks) {
-      expect(share).toBeGreaterThan(0.08)
+      expect(share).toBeGreaterThan(0.12)
       expect(share).toBeLessThan(0.92)
     }
   })
