@@ -671,29 +671,41 @@ function trestleLegs({ track, land, plot }: Stage, span: Span) {
         put(p, lat, -0.3, B)
         put(p, lat * 1.35, 0, C)
         if (y > B.y - 0.6) continue
-        bag.tube('#8a5a36', C.x, y, C.z, 0.36, B.x, B.y, B.z, 0.28, 4, false)
+        bag.tube(
+          '#8a5a36',
+          C.x,
+          y,
+          C.z,
+          0.36,
+          B.x,
+          B.y,
+          B.z,
+          0.28,
+          bag === near ? 7 : 4,
+          false,
+        )
       }
     }
-    // Cross braces, one storey for every 4 m of height.
+    // Cross braces, one storey for every 4 m of height. The deck may lean, so
+    // each side has its own top.
     const low = Math.min(floor(-6, 1.35), floor(6, 1.35))
-    const deep = p.y - 0.5 - low
+    const tops = [-6, 6].map((lat) => put(p, lat, -0.85, B).y)
+    const deep = Math.min(...tops) - low
     const storeys = Math.max(1, Math.round(deep / 4))
-    if (deep > 1.6)
-      for (let k = 0; k < storeys; k++) {
-        const y0 = low + (deep * k) / storeys
-        const y1 = low + (deep * (k + 1)) / storeys
-        const w0 = 6 * (1.35 - (0.35 * k) / storeys)
-        const w1 = 6 * (1.35 - (0.35 * (k + 1)) / storeys)
-        put(p, -w0, 0, A)
-        put(p, w1, 0, B)
-        near.tube('#a9713f', A.x, y0, A.z, 0.13, B.x, y1, B.z, 0.13, 3, false)
-        put(p, w0, 0, A)
-        put(p, -w1, 0, B)
-        near.tube('#a9713f', A.x, y0, A.z, 0.13, B.x, y1, B.z, 0.13, 3, false)
-        put(p, -w1, 0, A)
-        put(p, w1, 0, B)
-        near.tube('#95613a', A.x, y1, A.z, 0.16, B.x, y1, B.z, 0.16, 3, false)
+    if (deep > 1.1) {
+      const node = (side: number, k: number): [number, number, number] => {
+        const u = k / storeys
+        const at = put(p, side * 6 * (1.35 - 0.35 * u), 0, A)
+        return [at.x, low + (tops[side < 0 ? 0 : 1] - low) * u, at.z]
       }
+      for (let k = 0; k < storeys; k++)
+        for (const [c, r, from, to] of [
+          ['#a9713f', 0.12, node(-1, k), node(1, k + 1)],
+          ['#a9713f', 0.12, node(1, k), node(-1, k + 1)],
+          ['#95613a', 0.16, node(-1, k + 1), node(1, k + 1)],
+        ] as const)
+          near.tube(c, ...from, r, ...to, r, 6, false)
+    }
     near.kind = far.kind = KIND.plain
   }
   // A deep edge beam hides the underside.
