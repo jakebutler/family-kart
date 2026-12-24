@@ -258,3 +258,51 @@ describe('cables', () => {
     expect(leap(22, -1).line).toBe(0)
   })
 })
+
+/** Every mag road and every set of cables of the labs. */
+const holds = Object.entries(LABS).flatMap(([key, course]) =>
+  (course.rides ?? [])
+    .filter((r) => r.kind === 'mag' || r.kind === 'rail')
+    .map((r) => ({ key, course, r, what: `${key} ${r.look ?? r.kind}` })),
+)
+
+describe('nobody hangs or falls', () => {
+  const hands: Record<string, Drive> = {
+    left: () => ({ steer: -1 }),
+    right: () => ({ steer: 1 }),
+    waving: (_, t) => ({ steer: Math.floor(t / 23) % 2 ? 1 : -1 }),
+    'on the brake': () => ({ gas: false, brake: true }),
+    asleep: () => ({ gas: false }),
+  }
+  it.each(holds)('$what', ({ course, r }) => {
+    for (const [name, hand] of Object.entries(hands))
+      for (const help of [true, false]) {
+        const air = r.kind === 'rail' && r.board === 'air'
+        // From a standstill just inside, a quarter and half of the way along.
+        for (const share of air ? [] : [0.02, 0.25, 0.5]) {
+          const from = Math.round(r.s0 + (r.s1 - r.s0) * share)
+          let still = 0
+          let last = from
+          const kinds = new Set<string>()
+          const { k } = ride(course, from, hand, {
+            speed: 0,
+            help,
+            ticks: 60 * 40,
+            klass: help ? 'picnic' : 'rally',
+            look(k, events) {
+              for (const e of events) kinds.add(e.kind)
+              still = k.wrapS > last + 0.02 ? 0 : still + 1
+              last = Math.max(last, k.wrapS)
+              expect(still, `${name} from ${from} at ${k.wrapS}`).toBeLessThan(
+                75,
+              )
+              return k.wrapS >= r.s1
+            },
+          })
+          const where = `${name} from ${from}, help ${help}`
+          expect(k.wrapS, where).toBeGreaterThanOrEqual(r.s1)
+          expect(kinds.has('rescue'), where).toBe(false)
+        }
+      }
+  })
+})

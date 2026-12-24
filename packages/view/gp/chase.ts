@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { gravityAt } from '../../gp/rides/gravity'
+import { smallAt } from '../../gp/rides/small'
 import { chartsOf, locate, paceOf, place } from '../../gp/rides/mag'
 import {
   blankFrame,
@@ -32,6 +33,8 @@ export type ChaseState = {
   ballBlend: number
   shotBlend: number
   spaceBlend: number
+  /** Among things that are far too big. */
+  toyBlend: number
   /** The lens follows the kart under the surface. */
   diving: boolean
   ready: boolean
@@ -59,6 +62,7 @@ export function blankChase(): ChaseState {
     ballBlend: 0,
     shotBlend: 0,
     spaceBlend: 0,
+    toyBlend: 0,
     diving: false,
     ready: false,
     mag: false,
@@ -196,7 +200,10 @@ export function frameChase(
     ((shotNow ? 1 : 0) - state.shotBlend) * toward(shotNow ? 0.3 : 0.45)
   const afloat = k.mode === 'air' && gravityAt(track, k.wrapS) < 0.75
   state.spaceBlend += ((afloat ? 1 : 0) - state.spaceBlend) * toward(0.5)
+  const tiny = smallAt(track, kart.wrapS) ? 1 : 0
+  state.toyBlend += (tiny - state.toyBlend) * toward(0.3)
   const { ballBlend: ball, shotBlend: shot, spaceBlend: space } = state
+  const toy = state.toyBlend
 
   const targetYaw = k.yaw
   state.yaw += wrapPi(targetYaw - state.yaw) * toward(tune.camYawLag)
@@ -222,7 +229,7 @@ export function frameChase(
     shot * 2.2 +
     space * 2.4
   let height = tune.camHeight + glide * tune.camGlideHeight
-  height += ball * 2.4 + shot * 1.1 + space * 0.7
+  height += ball * 2.4 + shot * 1.1 + space * 0.7 - toy * 0.55
   height += (tune.camWaterHeight - height) * water
   if (mag && calm) height *= 1.3
   // Where the road falls away in front, a higher lens sees more of it.
@@ -276,7 +283,7 @@ export function frameChase(
   }
   const look = tune.camLookAhead
   let lx = state.x + fx * look
-  let ly = state.y + 1.1 - water * 0.2 + rise * look * 1.15
+  let ly = state.y + 1.1 - water * 0.2 + rise * look * 1.15 + toy * 0.25
   let lz = state.z + fz * look
   cam.up.copy(SKY)
   if (mag) {
@@ -333,6 +340,7 @@ export function frameChase(
   if (k.starTicks > 0) fov += tune.camFovStar
   fov += glide * tune.camGlideFov + water * 3.6
   // The lens opens as the gun goes off and closes on the way down.
+  if (!reduced) fov += toy * 7
   if (!reduced) fov += shot * (6 + 13 * Math.max(0, 1 - flown * 1.4))
   // The walls rush by a little faster.
   if ((mag || k.mode === 'rail') && !calm) fov += 5
@@ -374,6 +382,7 @@ export function frameGrid(
   state.ballBlend = 0
   state.shotBlend = 0
   state.spaceBlend = 0
+  state.toyBlend = 0
   state.slope = k.pitch
   state.diving = false
   state.ready = true

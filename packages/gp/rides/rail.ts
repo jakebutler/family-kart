@@ -267,7 +267,11 @@ function ride(ctx: Ctx): boolean {
   // The leap onto the cables: one arc for everybody, whatever their speed.
   const flying = hit.s < touchdown(ride)
   const lean = !spun && ctx.pitch > 0.4 ? LEAN : 1
+  // Cables beside the road are no meadow.
+  const lat0 = hit.lateral
+  hit.lateral = 0
   let want = vmaxOf(k, gp, hit) * (ride.pace ?? PACE) * lean
+  hit.lateral = lat0
   if (spun) want *= 0.45
   else if (ctx.brake && k.boostSrc !== BOOST_STAR) want *= 0.62
   const now = lineAt(line, hit.s, A)
@@ -281,7 +285,6 @@ function ride(ctx: Ctx): boolean {
   const free = n0(k.rideU) >= 1 && !k.hopCool && !spun && k.rocket !== 1
   const land = s + v * HOP
   // Hops start from where the kart is: it may be over a gap.
-  const lat0 = hit.lateral
   const up0 = k.y - (hit.sample.y - hit.lateral * hit.sample.ny)
   if (free && Math.abs(ctx.steer) > ASK) {
     const side = Math.sign(ctx.steer)
@@ -406,10 +409,10 @@ export const RAIL: RideRule<'rail'> = {
     const l = lineAt(ride.lines[i], hit.s, B)
     return (
       k.mode === 'air' &&
-      k.vy < 2 &&
-      Math.abs(l.lat - hit.lateral) < 1.9 &&
-      high > l.up - 0.9 &&
-      high < l.up + 0.9
+      k.vy < 4 &&
+      Math.abs(l.lat - hit.lateral) < 2.4 &&
+      high > l.up - 1.4 &&
+      high < l.up + 1.2
     )
   },
   enter(ctx) {
@@ -458,7 +461,8 @@ export const RAIL: RideRule<'rail'> = {
     applyBoost(k, Math.round(0.75 * HZ), 1.2, BOOST_STUNT)
   },
   aim(race, { track, k, ride, hit, gp }, skill) {
-    if (ride.board === 'air') return null
+    if (ride.board === 'air')
+      return aside(race.seed, track, k, ride, hit.lateral, skill)
     const from = { ...hit, s: ride.s0 }
     const i = pickLine(race.seed, track, gp, k, ride, from, skill)
     return lineAt(ride.lines[i], ride.s0 + 1, A).lat
@@ -476,6 +480,41 @@ export const RAIL: RideRule<'rail'> = {
     if (nextLine(ride, at, Math.sign(b - a), hit.s + 8, gp.leaderLap) >= 0)
       input.steer = Math.sign(b - a)
   },
+}
+
+/**
+ * Cables beside a road: some computer drivers take the ramp to them, some laps.
+ * Returns where that ramp is.
+ */
+function aside(
+  seed: number,
+  track: GpTrack,
+  k: GpKart,
+  ride: GpRail,
+  from: number,
+  skill: string,
+) {
+  const keen = skill === 'easy' ? 0.25 : skill === 'hard' ? 0.55 : 0.4
+  const taste = GpChannel.cpuRoute + 4700 + n0(k.lap) * 53 + (ride.s0 | 0)
+  const u = gpSample(seed, k.seat, taste)
+  if (u > keen) return null
+  let side: number | null = null
+  let near = Infinity
+  for (const line of ride.lines) {
+    const { lat, on } = lineAt(line, ride.s0 + 1, A)
+    // Whoever is on the left takes the left one.
+    const d = Math.abs(lat - from) + gpSample(seed, k.seat, taste + 7) * 5
+    if (!on || d >= near) continue
+    for (const r of track.ramps) {
+      const gap = ride.s0 - r.s - r.length
+      const over = lat > (r.lat0 ?? -99) - 1.6 && lat < (r.lat1 ?? 99) + 1.6
+      if (gap < -4 || gap > 24 || !over) continue
+      near = d
+      const mid = r.lat0 === undefined ? lat : (r.lat0 + r.lat1!) / 2
+      side = Math.abs(lat - mid) < 1 ? lat : mid
+    }
+  }
+  return side
 }
 
 /** Weighs what lies on each line over the next metres. */

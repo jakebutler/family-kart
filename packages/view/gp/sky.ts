@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { lit, look } from './light'
+import { layerOf } from './skins'
 import { clock } from './world'
 
 export type LapSky = {
@@ -34,6 +36,27 @@ export type LapSky = {
   /** Tints of bright and of dark parts: white and black change nothing. */
   gain?: string
   lift?: string
+  /** Snow that falls, 0 to 1. */
+  snow?: number
+  /** Beams that dust and mist show in the air: 0 is none, 1 is usual. */
+  dust?: number
+}
+
+/**
+ * Air of its own for a stretch of the lap: a hall, a tunnel, a fog bank. What
+ * it leaves out stays as the lap has it. The sun keeps its place, and so do
+ * the clouds.
+ */
+export type Place = {
+  s0: number
+  s1: number
+  /** Metres over which it comes and goes. 0 is at once, 12 if left out. */
+  ease?: number
+  air: Partial<LapSky> | ((lap: number) => Partial<LapSky>)
+  /** 0..1 for a lens at this station and height, in place of `ease`. */
+  share?(s: number, y: number): number
+  /** A world of its own, such as an orbit. `uPlace` tells the sky of it. */
+  apart?: string
 }
 
 /** What a sky has where it does not say. */
@@ -47,7 +70,32 @@ const USUAL = {
   saturation: 1.08,
   gain: '#ffffff',
   lift: '#000000',
+  dust: 1,
+  snow: 0,
 }
+
+const HUES = [
+  'zenith',
+  'horizon',
+  'fog',
+  'sun',
+  'hemiSky',
+  'hemiGround',
+  'cloud',
+] as const
+const SIZES = ['near', 'far', 'cover', 'rain', 'sunPower', 'hemiPower'] as const
+const EXTRAS = [
+  'wet',
+  'night',
+  'lamps',
+  'frost',
+  'exposure',
+  'bloom',
+  'saturation',
+  'dust',
+  'snow',
+] as const
+const GRADES = ['gain', 'lift'] as const
 
 /** The view under water, unless the theme has its own. */
 export const WATER_FOG = { color: '#1c8fa6', near: 3, far: 62 }
@@ -75,6 +123,8 @@ export class SkyMix {
   exposure = 1
   bloom = 1
   saturation = 1
+  dust = 1
+  snow = 0
   readonly gain = new T.Color(1, 1, 1)
   readonly lift = new T.Color(0, 0, 0)
   private lap = -1
@@ -96,39 +146,14 @@ export class SkyMix {
     const p = this.laps[this.from]
     const q = this.laps[to]
     const u = this.u * this.u * (3 - 2 * this.u)
-    for (const k of [
-      'zenith',
-      'horizon',
-      'fog',
-      'sun',
-      'hemiSky',
-      'hemiGround',
-      'cloud',
-    ] as const)
-      this[k].set(p[k]).lerp(this.a.set(q[k]), u)
-    for (const k of [
-      'near',
-      'far',
-      'cover',
-      'rain',
-      'sunPower',
-      'hemiPower',
-    ] as const)
-      this[k] = p[k] + (q[k] - p[k]) * u
-    for (const k of [
-      'wet',
-      'night',
-      'lamps',
-      'frost',
-      'exposure',
-      'bloom',
-      'saturation',
-    ] as const) {
+    for (const k of HUES) this[k].set(p[k]).lerp(this.a.set(q[k]), u)
+    for (const k of SIZES) this[k] = p[k] + (q[k] - p[k]) * u
+    for (const k of EXTRAS) {
       const a = p[k] ?? USUAL[k]
       this[k] = a + ((q[k] ?? USUAL[k]) - a) * u
     }
     // Grades are read as they look on the screen.
-    for (const k of ['gain', 'lift'] as const)
+    for (const k of GRADES)
       this[k]
         .set(p[k] ?? USUAL[k])
         .convertLinearToSRGB()
@@ -142,6 +167,44 @@ export class SkyMix {
     )
     return true
   }
+
+  /** Takes over another sky as it is now. */
+  like(o: SkyMix) {
+    for (const k of [...HUES, ...GRADES]) this[k].copy(o[k])
+    for (const k of [...SIZES, ...EXTRAS]) this[k] = o[k]
+    this.dir.copy(o.dir)
+    return this
+  }
+
+  /** Moves toward the air of a place, `u` of the way. */
+  toward(air: Partial<LapSky>, u: number) {
+    for (const k of HUES)
+      if (air[k] !== undefined) this[k].lerp(this.a.set(air[k]), u)
+    for (const k of [...SIZES, ...EXTRAS]) {
+      const to = air[k]
+      if (to !== undefined) this[k] += (to - this[k]) * u
+    }
+    for (const k of GRADES)
+      if (air[k] !== undefined)
+        this[k].lerp(this.a.set(air[k]).convertLinearToSRGB(), u)
+  }
+}
+
+/** How far inside a place this station is: 0 is outside, 1 is well within. */
+export function within(p: Place, s: number, y: number, lap: number) {
+  if (p.share) return Math.min(1, Math.max(0, p.share(s, y)))
+  const { ease = 12 } = p
+  const round = (v: number) => ((v % lap) + lap) % lap
+  const long = round(p.s1 - p.s0) || lap
+  const from = round(s - p.s0 + ease)
+  if (from > long + 2 * ease) return 0
+  if (ease <= 0) return from <= long ? 1 : 0
+  const u = Math.min(
+    1,
+    from / (2 * ease),
+    (long + 2 * ease - from) / (2 * ease),
+  )
+  return u * u * (3 - 2 * u)
 }
 
 const VERTEX = `
@@ -154,9 +217,21 @@ void main() {
 
 const fragment = (horizon: string) => `
 uniform vec3 uZenith, uHorizon, uFog, uSun, uCloud, uDir;
-uniform float uTime, uCover, uNight;
+uniform float uTime, uCover, uNight, uFrost, uDisc, uPlace;
+uniform vec3 uEye;
 uniform sampler2D uNoise;
 varying vec3 vDir;
+#ifdef FINE
+#define NORTHERN
+uniform highp sampler2DArray uSkin;
+/** How thick the heaps of cloud are here. Below 0 there is none. */
+float heapAt(vec2 q) {
+  float a = texture(uSkin, vec3(q + vec2(uTime * 0.00045, 0.0), CLOUD)).r;
+  vec4 b = texture(uSkin, vec3(q * 3.1 + 0.37 + vec2(uTime * 0.0011, uTime * 0.0002), CLOUD));
+  float c = texture(uSkin, vec3(q * 9.0 - vec2(uTime * 0.002, 0.0), CLOUD)).b;
+  return (a - 0.5) * 1.75 + (b.g - 0.45) * 0.62 + (c - 0.5) * 0.12 + uCover - 0.42;
+}
+#endif
 float peak(float a, float n, float seed) {
   float u = a * n;
   float i = floor(u);
@@ -167,6 +242,8 @@ float peak(float a, float n, float seed) {
 }
 void main() {
   vec3 d = normalize(vDir);
+  float az = atan(d.x, -d.z) / 6.2831853 + 0.5;
+  float az0 = az;
   float up = max(0.0, d.y);
   vec3 col = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.75, up), 0.72));
   float s = max(0.0, dot(d, uDir));
@@ -184,7 +261,52 @@ void main() {
   // The sun glares. The moon is a cool, larger disc with grey seas.
   float disc = mix(smoothstep(0.9982, 0.9990, s), smoothstep(0.9968, 0.9974, s), uNight);
   vec3 moon = vec3(1.5, 1.6, 1.8) * (0.72 + 0.5 * texture2D(uNoise, d.xz * 2.3).g);
+#ifdef FINE
+  // A low sun sets the haze below it alight.
+  col += uSun * pow(s, 4.0) * exp(-up * 7.0) * 0.3 * (1.0 - 0.7 * uNight) * (1.0 - uPlace);
+  col += uSun * pow(s, 700.0) * 1.6 * uDisc * (1.0 - uNight);
+  col = mix(col, mix(uSun * vec3(15.0, 13.5, 11.0), moon, uNight), disc * uDisc);
+#else
   col = mix(col, mix(vec3(5.0, 4.6, 3.6), moon, uNight), disc);
+#endif
+#ifdef FINE
+  if (d.y > 0.004) {
+    vec2 q = d.xz / (d.y + 0.17) * 0.15;
+    // Thin streaks of ice, high up.
+    float ice = texture(uSkin, vec3(q * vec2(0.62, 1.5) + uTime * 0.0004, CLOUD)).a;
+    col = mix(col, uCloud * (1.0 + 0.25 * s), smoothstep(0.5, 0.78, ice) * 0.4 * smoothstep(0.05, 0.4, d.y) * (1.0 - 0.6 * uNight) * (1.0 - uPlace));
+    float thick = heapAt(q) - uPlace * 2.0;
+    float body = smoothstep(0.0, 0.2, thick) * smoothstep(0.004, 0.09, d.y);
+    if (body > 0.0) {
+      // Light comes from the sun and from above, through what is in between.
+      vec2 to = uDir.xz / (max(uDir.y, 0.05) + 0.17) * 0.15 - q;
+      vec2 l = normalize(normalize(to + 1e-4) * 0.75 - normalize(q + 1e-4) * 0.6);
+      float over = max(0.0, heapAt(q + l * 0.012)) + max(0.0, heapAt(q + l * 0.032)) * 0.9 + max(0.0, heapAt(q + l * 0.075)) * 0.5;
+      float through = exp(-over * 3.4);
+      float fair = 1.0 - 0.75 * uNight;
+      vec3 dim = mix(uCloud * 0.62, mix(uZenith, uHorizon, 0.55), 0.42);
+      vec3 bright = uCloud * (1.0 + 0.3 * fair) + uSun * 0.12 * fair;
+      vec3 puff = mix(dim, bright, through);
+      // Edges light up in front of the sun.
+      puff += uSun * pow(s, 9.0) * through * (1.0 - smoothstep(0.05, 0.4, thick)) * 1.4 * (1.0 - 0.5 * uNight);
+      // Far heaps stand in the haze.
+      puff = mix(uHorizon, puff, smoothstep(0.0, 0.2, d.y) * 0.85 + 0.15);
+      col = mix(col, puff, body * 0.97);
+    }
+  }
+#ifdef NORTHERN
+  if (uFrost * uNight > 0.1 && d.y > 0.05) {
+    // Northern lights: folds that wander, with rays that run up them.
+    vec2 q = d.xz / (d.y + 0.25);
+    float fold = texture2D(uNoise, q * vec2(0.034, 0.05) + vec2(uTime * 0.0012, 0.2)).g
+      + 0.35 * texture2D(uNoise, q * 0.11 - uTime * 0.0016).g;
+    float ray = 0.55 + 0.9 * texture2D(uNoise, vec2(az0 * 26.0 + fold * 2.0, uTime * 0.006)).g;
+    float band = pow(max(0.0, 1.0 - abs(fold - 0.68) * 7.0), 2.2);
+    vec3 hue = mix(vec3(0.1, 1.0, 0.45), vec3(0.55, 0.25, 1.0), smoothstep(0.25, 0.75, d.y + 0.2 * fold));
+    col += hue * band * ray * 0.62 * smoothstep(0.05, 0.25, d.y) * smoothstep(1.0, 0.6, d.y) * uFrost;
+  }
+#endif
+#else
   // Puffy, two-tone clouds.
   if (d.y > 0.015) {
     vec2 q = d.xz / (d.y + 0.22) * 0.075 + vec2(uTime * 0.0011, 0.0);
@@ -194,7 +316,7 @@ void main() {
     vec3 shadeTone = mix(uCloud * 0.8, uHorizon, 0.35);
     col = mix(col, mix(shadeTone, uCloud, lit), body * 0.9);
   }
-  float az = atan(d.x, -d.z) / 6.2831853 + 0.5;
+#endif
   ${horizon}
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -207,7 +329,13 @@ export function buildSky(mix: SkyMix, horizon = '') {
     fragmentShader: fragment(horizon),
     side: T.BackSide,
     depthWrite: false,
+    defines: look.fine ? { FINE: '', CLOUD: layerOf('cloud').toFixed(1) } : {},
     uniforms: {
+      uSkin: lit.uSkin,
+      uFrost: lit.uFrost,
+      uDisc: { value: 1 },
+      uPlace: { value: 0 },
+      uEye: { value: new T.Vector3() },
       uZenith: { value: mix.zenith },
       uHorizon: { value: mix.horizon },
       uFog: { value: mix.fog },
@@ -220,13 +348,22 @@ export function buildSky(mix: SkyMix, horizon = '') {
       uNoise: clock.uNoise,
     },
   })
-  const mesh = new T.Mesh(new T.SphereGeometry(1, 14, 8), mat)
+  const mesh = new T.Mesh(new T.SphereGeometry(1, 24, 16), mat)
   mesh.frustumCulled = false
   mesh.matrixAutoUpdate = false
   // After the scenery, so that hidden sky costs nothing.
   mesh.renderOrder = 9
   return {
     mesh,
+    /** Leaves out the sun itself, which shaders put on shiny things. */
+    disc(on: boolean) {
+      mat.uniforms.uDisc.value = on ? 1 : 0
+    },
+    /** How much of a world apart this lens sees, and where it is. */
+    eye(at: T.Vector3, place: number) {
+      mat.uniforms.uPlace.value = place
+      mat.uniforms.uEye.value.copy(at)
+    },
     refresh() {
       mat.uniforms.uCover.value = mix.cover
     },

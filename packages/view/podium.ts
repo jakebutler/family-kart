@@ -142,7 +142,7 @@ export class Podium {
 
     // Shared places leave a step empty, so go down the table in order.
     table.slice(0, 4).forEach((row, spot) => {
-      const { kart, animate } = buildKart(crew[row.seat], false, season.on)
+      const { kart, animate } = buildKart(crew[row.seat], season.on)
       const step = STEPS[spot]
       kart.position.set(step.x, step.high, 0)
       kart.rotation.y = -step.x * 0.035

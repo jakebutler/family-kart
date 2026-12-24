@@ -42,7 +42,7 @@ function blasts(every: number) {
     const input = { steer: 0, brake: true, gas: false, use: i === 7 }
     stepGp(race, new Map([[0, input]]))
     if (i % every === 0 || i === 23)
-      fx.update(gp.karts, [], [], gp.recent ?? [], race.tick, 0, 0.016, 0, {
+      fx.update(gp.karts, [], [], gp.recent ?? [], race.tick, 0, 0.016, 0, 0, {
         tick: race.tick - 1,
         t: 0,
         dt: 0.016,

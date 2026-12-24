@@ -21,6 +21,7 @@ import {
   waterLevel,
   wrapPi,
 } from './physics'
+import { rideOf } from './rides'
 import { chartOf, handBack, lend, share, twice } from './rides/mag'
 import { cableAt } from './rides/rail'
 import { gpTrack } from './session'
@@ -275,14 +276,14 @@ export function boxHeight(
 export function coinHeight(track: GpTrack, coin: GpCoin, ground: number) {
   if (coin.y === undefined)
     return ground + (cableAt(track, coin.s, coin.lateral) ?? 0) + 0.85
-  // Over a gap the authored height is measured from the road.
+  // Over a gap the authored height is measured from the road, but for flyers
+  // and swimmers from the sea.
   return keepsRoad(track, coin.s) ? ground + coin.y : coin.y
 }
 
 function keepsRoad(track: GpTrack, s: number) {
-  for (let i = 0; i < track.air.length; i++)
-    if (s >= track.air[i].s0 && s <= track.air[i].s1) return false
-  return true
+  const over = (r: { s0: number; s1: number }) => s >= r.s0 && s <= r.s1
+  return !track.air.some(over) && !track.water.some(over)
 }
 
 function allocProj(gp: GpState): GpProjectile | null {
@@ -551,6 +552,9 @@ export function useItem(race: Race, seat: number, hold = false, use = false) {
   const holdNow = hold
   k.prevUse = use ? 1 : 0
   k.prevHold = holdNow ? 1 : 0
+  // Out of a cannon everybody keeps what they have for the landing.
+  const from = gpTrack()
+  if (from?.rides && rideOf(from, k)?.kind === 'cannon') return
 
   if (k.rouletteTicks > 0) {
     const elapsed = gp.tune.rouletteTicks - k.rouletteTicks

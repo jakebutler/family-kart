@@ -5,12 +5,13 @@ import { BALL_R, BALL_SEAT } from '../../gp/rides/ball'
 import { isTrough, riseOf } from '../../gp/rides/trough'
 import { gravityAt } from '../../gp/rides/gravity'
 import { paceOf } from '../../gp/rides/mag'
+import { smallAt } from '../../gp/rides/small'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart, GpSample, GpTrack } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
 import { modelKart, type Mood } from '../kart'
 import { eagle as eagleCarry } from '../cast/eagle'
-import { loose } from '../cast/clay'
+import { loose, thriftily } from '../cast/clay'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
 import { Doll } from './doll'
 import type { GpQuality } from './quality'
@@ -26,19 +27,35 @@ type Model = {
   flaps: T.Group[]
 }
 
-function model(look: number, detail: PartDetail, holiday: boolean): Model {
-  return withDetail(detail, () => {
-    const who = driverOf(look)
-    const kart = modelKart(look, holiday)
-    const root = new T.Group()
-    root.add(kart.kart)
-    kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
-    const wing = glider(who)
-    const blades = screw(who)
-    const { eagle, flaps } = eagleCarry()
-    kart.kart.add(loose(wing), blades, loose(eagle))
-    return { root, kart, glider: wing, prop: blades, eagle, flaps }
-  })
+/** The share of the picker's corners that a race pays for, at each level. */
+const SHARE: Record<GpQuality, readonly number[]> = {
+  high: [0.8, 0.88, 0.95, 1, 0.85],
+  medium: [1, 1, 0.74, 0.8, 0.8],
+  low: [1, 1, 1, 0.74, 0.75],
+}
+
+function model(
+  look: number,
+  detail: PartDetail,
+  holiday: boolean,
+  quality: GpQuality,
+): Model {
+  return withDetail(detail, () =>
+    thriftily(SHARE[quality][detail], () => make(look, holiday)),
+  )
+}
+
+function make(look: number, holiday: boolean): Model {
+  const who = driverOf(look)
+  const kart = modelKart(look, holiday)
+  const root = new T.Group()
+  root.add(kart.kart)
+  kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
+  const wing = glider(who)
+  const blades = screw(who)
+  const { eagle, flaps } = eagleCarry()
+  kart.kart.add(loose(wing), blades, loose(eagle))
+  return { root, kart, glider: wing, prop: blades, eagle, flaps }
 }
 
 export type KartView = Model & {
@@ -51,6 +68,8 @@ export type KartView = Model & {
   /** An angle to look at, for a glance at a rival. */
   glance: number
   rig: Doll
+  /** How fine each model of the rig is. */
+  levels: readonly PartDetail[]
   travel: number
   lastX: number
   lastZ: number
@@ -58,6 +77,9 @@ export type KartView = Model & {
   lastTick: number
   lastV: number
   squash: number
+  /** Fades from 1 or -1 after a zap to another size. */
+  pop: number
+  toy: boolean
   primed: boolean
   glide: number
   swim: number
@@ -67,23 +89,23 @@ export type KartView = Model & {
 const LEVELS: Record<GpQuality, readonly PartDetail[]> = {
   high: [0, 1, 2, 4],
   medium: [2, 3, 4],
-  low: [3, 3, 4],
+  low: [3, 4],
 }
 
 /** Models of one kart, from the finest to the one for the far distance. */
 export function buildGpKart(
   look: number,
-  quality: boolean | GpQuality,
+  quality: GpQuality,
   holiday = false,
+  ghost = false,
 ): KartView {
-  const grade = typeof quality === 'string' ? quality : quality ? 'low' : 'high'
-  const levels = LEVELS[grade]
-  // The same model twice needs building once.
-  const models = [...new Set(levels)].map((d) => model(look, d, holiday))
-  const fine = grade === 'high'
+  const levels = ghost ? LEVELS[quality].slice(-2, -1) : LEVELS[quality]
+  const models = levels.map((d) => model(look, d, holiday, quality))
+  const fine = quality === 'high' && !ghost
   return {
     ...models[0],
     look,
+    levels,
     mood: {},
     cheer: 0,
     sore: 0,
@@ -92,8 +114,9 @@ export function buildGpKart(
       models[0].root,
       models.map((m) => m.root),
       {
-        caster: fine ? model(look, 3, holiday).root : undefined,
+        caster: fine ? model(look, 3, holiday, 'low').root : undefined,
         furry: fine ? 2 : 0,
+        ghost,
       },
     ),
     travel: 0,
@@ -103,10 +126,24 @@ export function buildGpKart(
     lastTick: 0,
     lastV: 0,
     squash: 0,
+    pop: 0,
+    toy: false,
     primed: false,
     glide: 0,
     swim: 0,
   }
+}
+
+/** Shows the model that is as fine as `want`, or the next one that there is. */
+export function showKart(
+  view: KartView,
+  want: PartDetail,
+  casts: boolean,
+  small = false,
+) {
+  const at = view.levels.findIndex((l) => l >= want)
+  const level = at < 0 ? view.levels.length - 1 : at
+  view.rig.show(level, casts, level ? (small ? 5 : 7) : 13)
 }
 
 const wheelCenter = new T.Vector3()
@@ -149,6 +186,8 @@ export function poseKart(
     view.lastY = k.y
     view.lastTick = tick
     view.lastV = v
+    view.toy = !!track && smallAt(track, k.wrapS)
+    view.pop = 0
     view.primed = true
   }
   const flying = k.mode === 'glide'
@@ -195,6 +234,18 @@ export function poseKart(
   }
   // Rolled up a wall or thrown: it leans as the engine says.
   if (k.mode === 'air' && !mag) roll = k.roll
+  if (ride?.kind === 'cannon') {
+    const u = k.rideU ?? 0
+    const free = Math.sin(Math.PI * Math.min(1, Math.max(0, u)))
+    pitch += ((ride.tilt ?? 0) * Math.PI * Math.min(1, free * 3)) / 180
+    if (ride.style === 'sit') pitch *= 0.35
+    const by = (ride.shake ?? 0) * Math.min(1, free * 3)
+    if (by) {
+      view.root.position.x += Math.sin(t * 71) * by
+      view.root.position.y += Math.sin(t * 83 + 1) * by
+      roll += Math.sin(t * 59) * by * 0.6
+    }
+  }
   if (ride?.kind === 'cannon' && (ride.style ?? 'tumble') === 'tumble') {
     // Head over heels, and on its wheels again in time to land.
     const u = Math.min(1, (k.rideU ?? 0) * 1.12)
@@ -286,6 +337,13 @@ export function poseKart(
   const lean = Math.max(-0.045, Math.min(0.045, yawRate * 0.019))
   const bob = Math.sin(t * 14) * Math.min(0.035, v * 0.0018)
   const hop = k.mode === 'air' || k.hopTicks > 0 ? 0.12 : 0
+  const toy = !!track && smallAt(track, k.wrapS)
+  if (toy !== view.toy) view.pop = toy ? 1 : -1
+  view.toy = toy
+  view.pop *= Math.pow(0.93, ticks)
+  // It wobbles into its new size.
+  const wobble = view.pop * Math.cos((1 - Math.abs(view.pop)) * 11)
+  view.root.scale.setScalar(1 + wobble * (wobble > 0 ? 0.7 : 0.45))
   if (k.groundedTicks === 1 || drop > 0.18 * ticks) view.squash = 1
   view.squash *= Math.pow(0.82, ticks)
   const squat = view.squash * 0.1
