@@ -515,12 +515,18 @@ const CHECKPOINTS: GpCheckpoint[] = [
   { s: 0, kind: 'lap' },
 ]
 
-/** Beyond the hangers of the bridge some drivers change to the inner lane. */
-const CHANGE: [number, number][] = [
-  [1128, -2.8],
-  [1172, -2.8],
-  [1206, -7.4],
-  [1276, -7.4],
+/**
+ * The way of those who drive home across the bridge. Where the median ends, all
+ * karts come back to the middle, and in the bend children slide along the outer
+ * rail: the cars keep out of both.
+ */
+const HOMEWARD: [number, number][] = [
+  [1128, -8],
+  [1174, -8],
+  [1200, -4],
+  [1212, -2.2],
+  [1244, -2.2],
+  [1268, -7.8],
 ]
 
 const HAZARDS: GpHazardPlan[] = [
@@ -760,28 +766,25 @@ const HAZARDS: GpHazardPlan[] = [
     lap0: 3,
     ouch: 'Hot feet!',
   })),
-  // Those who come the other way have not seen any of this in the fog. They
-  // keep to the far left, and only on the last lap one changes lanes. The lane
-  // right of the middle is always free.
-  ...[{ delay: 0 }, { delay: 12 }, { delay: 6, sway: CHANGE, lap0: 3 }].map(
-    (more) => ({
-      kind: 'escort' as const,
-      look: 'car',
-      fx: 'bump' as const,
-      s: 1276,
-      s1: 1128,
-      lat: -7.4,
-      speed: 10,
-      warn: 3,
-      len: 4.6,
-      r: 1.15,
-      tall: 1.7,
-      draft: 0,
-      every: 24,
-      ouch: 'Honk!',
-      ...more,
-    }),
-  ),
+  // Those who come the other way have not seen any of this in the fog. The lane
+  // right of the middle is always free, and beside the median the far left.
+  ...[{ delay: 0 }, { delay: 12 }, { delay: 6, lap0: 3 }].map((more) => ({
+    kind: 'escort' as const,
+    look: 'car',
+    fx: 'bump' as const,
+    s: 1276,
+    s1: 1128,
+    sway: HOMEWARD,
+    speed: 10,
+    warn: 3,
+    len: 4.6,
+    r: 1.15,
+    tall: 1.7,
+    draft: 0,
+    every: 24,
+    ouch: 'Honk!',
+    ...more,
+  })),
   ...[0, 8].map((delay) => ({
     kind: 'escort' as const,
     look: 'bus',
