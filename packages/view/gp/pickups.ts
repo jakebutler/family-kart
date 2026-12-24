@@ -253,7 +253,7 @@ export function buildPickups(
   root.matrixAutoUpdate = false
   for (const f of flocks) root.add(f.mesh)
 
-  const spots =
+  const spots: ({ x: number; y: number; z: number } | Leaning)[] =
     places ??
     track.boxes.flatMap((row) =>
       row.lanes.map((lane) => {
