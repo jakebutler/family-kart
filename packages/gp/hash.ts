@@ -237,6 +237,10 @@ function feedKartExtra(k: GpKart) {
   push(qM(opt(k.rideU)))
   push(qM(opt(k.rideLat)))
   push(qM(opt(k.rideV)))
+  if (k.rideT !== undefined) {
+    push(qM(k.rideT))
+    push(qM(opt(k.rideOwe)))
+  }
 }
 
 function feedFlat(f: GpFlat) {

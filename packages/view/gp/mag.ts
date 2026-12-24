@@ -40,7 +40,8 @@ export type MagLook = {
   back?: ((at: MagSpot) => string) | null
   backKind?: number
   thick?: number
-  /** What runs along its open edges. Heights are metres off the road. */
+  /** What runs along its open edges, which a closed pipe has at its mouths.
+   * Heights are metres off the road. */
   rim?: (p: GpSample, side: number, d: number) => (Beam & { glow?: number })[]
   /** Hoops around it every so many metres. */
   ribs?: {
@@ -91,6 +92,7 @@ function plainMag(ride: GpMag): MagLook {
       glow: () => 0.1,
       back: () => '#f2742b',
       thick: 0.3,
+      rim: () => [{ y0: -0.4, y1: 0.35, thick: 0.6, color: '#ffd24a' }],
       ribs: {
         every: 16,
         color: (n) => (n % 2 ? '#ffd24a' : '#fff3dc'),
@@ -121,17 +123,34 @@ function plainMag(ride: GpMag): MagLook {
 
 type Row = { p: GpSample; l: number; r: number; d: number }
 
+/** The road at one station. In a pipe each side ends where they meet. */
+function rowAt(track: GpTrack, ride: GpMag, s: number): Row {
+  const p = sampleAt(track, s, {} as GpSample)
+  const half = p.pipe ? Math.PI * Math.abs(p.pipe) : Infinity
+  const l = Math.min(half, reach(p, -1))
+  return { p, l, r: Math.min(half, reach(p, 1)), d: s - ride.s0 }
+}
+
+/** How far round a pipe its edge is, in radians. */
+const curled = ({ p, r }: Row) => (p.pipe ? r / Math.abs(p.pipe) : 0)
+const shut = (r: Row) => curled(r) > Math.PI - 0.01
+
 /** The road at even steps, closer together where it bends upward tightly. */
 function* rowsOf(track: GpTrack, ride: GpMag, step: number, tight: boolean) {
   let s = ride.s0
   while (true) {
-    const p = sampleAt(track, s, {} as GpSample)
-    yield { p, l: reach(p, -1), r: reach(p, 1), d: s - ride.s0 }
+    const row = rowAt(track, ride, s)
+    const { p } = row
+    yield row
     if (s >= ride.s1 - 1e-6) return
-    const q = sampleAt(track, s + step, {} as GpSample)
+    const next = rowAt(track, ride, Math.min(ride.s1, s + step))
+    const q = next.p
     const turn = Math.hypot(q.tx - p.tx, q.ty - p.ty, q.tz - p.tz)
     const twist = Math.hypot(q.nx - p.nx, q.ny - p.ny, q.nz - p.nz)
-    s += tight && Math.max(turn, twist) > 0.11 ? step / 2 : step
+    // The mouth of a pipe opens within a few metres.
+    const opens = Math.abs(curled(next) - curled(row))
+    if (opens > 0.12) s += step / (tight ? 4 : 2)
+    else s += tight && Math.max(turn, twist) > 0.11 ? step / 2 : step
     if (s > ride.s1) s = ride.s1
   }
 }
@@ -235,7 +254,7 @@ export function drawMag(stage: Stage, ride: GpMag, look: MagLook) {
         )
       }
       bag.kind = KIND.plain
-      if (!closed)
+      if (!closed || !shut(a))
         for (const side of [-1, 1]) {
           const la = side * (side < 0 ? a.l : a.r)
           const lb = side * (side < 0 ? b.l : b.r)
@@ -318,12 +337,8 @@ function hoops(
   if (!ribs) return
   let n = 0
   for (let s = ride.s0 + ribs.every / 2; s < ride.s1; s += ribs.every, n++) {
-    const row = (at: number): Row => {
-      const p = sampleAt(track, at, {} as GpSample)
-      return { p, l: reach(p, -1), r: reach(p, 1), d: at - ride.s0 }
-    }
-    const a = row(s - ribs.wide / 2)
-    const b = row(s + ribs.wide / 2)
+    const a = rowAt(track, ride, s - ribs.wide / 2)
+    const b = rowAt(track, ride, s + ribs.wide / 2)
     const bag = plot.at(s)[level]
     const color = ribs.color(n)
     const lat = (r: Row, k: number) => -r.l + ((r.l + r.r) * k) / cols

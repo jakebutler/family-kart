@@ -6,6 +6,7 @@ import { isTrough, riseOf } from '../../gp/rides/trough'
 import { gravityAt } from '../../gp/rides/gravity'
 import { paceOf } from '../../gp/rides/mag'
 import { smallAt } from '../../gp/rides/small'
+import { HZ } from '../../sim'
 import { KART_SCALE } from '../../gp/stats'
 import type { GpKart, GpSample, GpTrack } from '../../gp/types'
 import { type PartDetail, withDetail } from '../geometry'
@@ -14,6 +15,7 @@ import { eagle as eagleCarry } from '../cast/eagle'
 import { loose, thriftily } from '../cast/clay'
 import { glider, GLIDER_Y, screw } from '../cast/gliders'
 import { Doll } from './doll'
+import { lit } from './light'
 import type { GpQuality } from './quality'
 import type { RoadSurface } from './surface'
 import { ballHeart } from './toys'
@@ -29,9 +31,9 @@ type Model = {
 
 /** The share of the picker's corners that a race pays for, at each level. */
 const SHARE: Record<GpQuality, readonly number[]> = {
-  high: [0.8, 0.88, 0.95, 1, 0.85],
-  medium: [1, 1, 0.74, 0.8, 0.8],
-  low: [1, 1, 1, 0.74, 0.75],
+  high: [0.6, 0.52, 0.64, 0.8, 0.75],
+  medium: [1, 1, 0.6, 0.7, 0.7],
+  low: [1, 1, 1, 0.4, 0.7],
 }
 
 function model(
@@ -47,7 +49,7 @@ function model(
 
 function make(look: number, holiday: boolean): Model {
   const who = driverOf(look)
-  const kart = modelKart(look, holiday)
+  const kart = modelKart(look, holiday, true)
   const root = new T.Group()
   root.add(kart.kart)
   kart.kart.scale.setScalar(KART_SCALE[buildOf(look)])
@@ -85,6 +87,15 @@ export type KartView = Model & {
   primed: boolean
   glide: number
   swim: number
+  /** Dust and mud from the road, and water, from 0 to 1. */
+  mud: number
+  wet: number
+  /** Fades after a spin. */
+  woozy: number
+  /** How far the brakes are on. */
+  braking: number
+  /** 1 when the head lamps burn. */
+  lampsOn: number
 }
 
 /** The models that each quality is built with, finest first. */
@@ -134,6 +145,11 @@ export function buildGpKart(
     primed: false,
     glide: 0,
     swim: 0,
+    mud: 0,
+    wet: 0,
+    woozy: 0,
+    braking: 0,
+    lampsOn: 0,
   }
 }
 
@@ -168,6 +184,42 @@ function flumeFloor(p: GpSample, x: number, z: number) {
 }
 const smooth = (u: number) => u * u * (3 - 2 * u)
 
+/** Mud, water, lamps and wind on the coat of one kart. */
+function weather(
+  view: KartView,
+  k: GpKart,
+  v: number,
+  accel: number,
+  rough: boolean,
+  ticks: number,
+  t: number,
+) {
+  const coat = view.rig.look
+  const s = ticks / HZ
+  const wet = k.inWater || k.surface === 'water'
+  if (wet) view.mud = Math.max(0, view.mud - s * 0.7)
+  else if (rough) view.mud = Math.min(1, view.mud + s * v * 0.0065)
+  else view.mud = Math.max(0, view.mud - s * 0.012)
+  view.wet += ((wet ? 1 : 0) - view.wet) * (1 - Math.exp(-s * (wet ? 6 : 0.22)))
+  const slows = !!k.skid || (accel < -5 && v > 0.8 && k.mode === 'ground')
+  view.braking += ((slows ? 1 : 0) - view.braking) * (1 - Math.exp(-ticks / 4))
+  view.lampsOn = smooth(
+    T.MathUtils.clamp((lit.uNight.value - 0.15) / 0.4, 0, 1),
+  )
+  coat.uMud.value = view.mud
+  coat.uWet.value = view.wet
+  coat.uBrakes.value = view.braking
+  coat.uBeams.value = view.lampsOn
+  // Fur lies down in the wind of the ride, and ripples.
+  const by = Math.min(1.1, Math.abs(v) * 0.045)
+  const gust = by * (1 + 0.3 * Math.sin(t * 17) + 0.2 * Math.sin(t * 29 + 1))
+  coat.uWind.value.set(
+    -Math.sin(k.yaw) * gust,
+    0.12 * by * Math.sin(t * 23) - Math.max(-0.5, Math.min(0.5, k.vy * 0.05)),
+    Math.cos(k.yaw) * gust,
+  )
+}
+
 const stand = new T.Euler()
 const basis = new T.Quaternion()
 
@@ -192,6 +244,7 @@ export function poseKart(
     view.spunFrom = k.yaw
     view.toy = !!track && smallAt(track, k.wrapS)
     view.pop = 0
+    view.mud = view.wet = view.woozy = view.braking = 0
     view.primed = true
   }
   const flying = k.mode === 'glide'
@@ -357,6 +410,7 @@ export function poseKart(
   body.rotation.x = Math.max(-0.036, Math.min(0.036, accel * 0.002))
   body.position.y = bob + hop - squat
   body.scale.set(1 + squat * 0.35, 1 - squat, 1 + squat * 0.2)
+  kart.settle()
   const steer = Math.max(-1, Math.min(1, yawRate / 2.1))
   // Wheels fold flat for flight, like a hovercraft's.
   const fold = view.glide * 0.9
@@ -374,8 +428,33 @@ export function poseKart(
   mood.woe = view.sore === 1 ? 1 : Math.min(1, view.sore * 1.4) * 0.75
   mood.look = view.glance
   mood.joy = hurt ? 0 : stunt || k.starTicks > 0 ? 1 : view.cheer
-  mood.air = flying ? 0.8 : k.mode === 'air' ? 1 : 0
   const boost = k.boostTicks > 0 || k.starTicks > 0
+  // Upside down in a loop, the wind and the world pull the other way.
+  const over = Math.max(
+    0,
+    Math.min(1, 0.5 - view.root.matrixWorld.elements[5] / scale / 1.2),
+  )
+  mood.air = flying ? 0.8 : k.mode === 'air' ? 1 : over * 0.8
+  view.woozy =
+    k.mode === 'spin' ? 1 : Math.max(0, view.woozy - ticks / (HZ * 1.9))
+  mood.dizzy = k.mode === 'spin' ? 0 : smooth(Math.min(1, view.woozy * 1.6))
+  mood.push = Math.max(-1, Math.min(1, accel / 16 + (boost ? 0.5 : 0)))
+  mood.bump = view.squash
+  const falls = k.mode === 'air' && k.vy < -2 && !mag
+  const drops = falls ? k.y - surface.height(k.x, k.z, k.y) : NaN
+  mood.brace = drops < -k.vy * 0.32 ? 1 : 0
+  mood.squint = boost ? 0.75 : mood.brace ? 1 : v > 15 ? 0.3 : 0
+  mood.gape = hurt
+    ? 0.4
+    : Math.max(
+        over,
+        ride?.kind === 'cannon' ? 1 : 0,
+        k.mode === 'air' ? 0.6 : 0,
+      )
+  const rough = grounded && (k.surface === 'dirt' || k.surface === 'grass')
+  mood.rattle =
+    k.mode === 'spin' ? 1 : Math.max(over, rough ? Math.min(0.6, v / 24) : 0)
+  weather(view, k, v, accel, rough, ticks, t)
   kart.animate(tick, v, steer * 0.5, boost, mood)
   const open = smooth(Math.max(0, Math.min(1, view.glide)))
   view.glider.visible = open > 0.02

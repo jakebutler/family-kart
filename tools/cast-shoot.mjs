@@ -5,6 +5,7 @@
 // the kart as the picker shows it. Giant models of Jojo have a turntable, with
 // degrees around and up and then moods:
 //   node tools/cast-shoot.mjs sheet.png --props jojoLoaf:20:12,jojoArm:90:5:swat=1
+// --items 0:0.6 shows what karts pick up, near (0) or far (1), turned so much.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -43,6 +44,7 @@ try {
   const page = await browser.newPage()
   page.on('pageerror', (e) => console.error(e.message))
   page.on('console', (m) => {
+    if (m.type() === 'log') console.log(m.text())
     if (
       (m.type() === 'error' || m.type() === 'warning') &&
       !m.text().includes('ReadPixels')
@@ -63,7 +65,18 @@ try {
     files.push(file)
   }
   const props = flag('props', '')
-  if (props) looks.length = 0
+  const shelf = flag('items', '')
+  if (props || shelf) looks.length = 0
+  for (const one of shelf ? shelf.split(',') : []) {
+    const [level, turn = 0.6] = one.split(':').map(Number)
+    const url = await page.evaluate(
+      (a) => window.castLab.items(...a),
+      [level, turn, w, h],
+    )
+    const file = join(dir, `${files.length}.png`)
+    writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'))
+    files.push(file)
+  }
   for (const prop of props ? props.split(',') : []) {
     const [name, turn = 20, lift = 10, ...rest] = prop.split(':')
     const mood = Object.fromEntries(

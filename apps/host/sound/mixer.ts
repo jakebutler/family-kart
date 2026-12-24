@@ -68,7 +68,8 @@ export class Mixer {
     curve.curve = points
     const half = gain(0.5)
     this.limiter.connect(trim).connect(half).connect(curve)
-    curve.connect(ctx.destination)
+    // Between two samples a wave can go a little higher than either.
+    curve.connect(gain(0.95)).connect(ctx.destination)
 
     this.world = gain(1)
     this.world.connect(this.limiter)
@@ -87,7 +88,9 @@ export class Mixer {
     this.veil.Q.value = 0
     this.ducker = gain(1)
     this.volume = gain(MUSIC)
+    const even = gain(GLUE)
     glue
+      .connect(even)
       .connect(this.veil)
       .connect(this.ducker)
       .connect(this.volume)
@@ -100,6 +103,11 @@ export class Mixer {
 
   private strip(): Strip {
     const { ctx } = this
+    const gain = (value: number) => {
+      const node = ctx.createGain()
+      node.gain.value = value
+      return node
+    }
     const effects = ctx.createGain()
     const motor = ctx.createGain()
     const muffle = ctx.createBiquadFilter()
@@ -107,7 +115,8 @@ export class Mixer {
     muffle.Q.value = 0
     effects.connect(muffle)
     motor.connect(muffle)
-    muffle.connect(this.world)
+    const air = gain(1)
+    muffle.connect(air).connect(this.world)
     const sends = new Map<Place, GainNode>()
     const send = (place: Place) => {
       let node = sends.get(place)
@@ -133,6 +142,7 @@ export class Mixer {
           now,
           0.08,
         )
+        air.gain.setTargetAtTime(roomOf(place).air ?? 1, now, 0.1)
         strip.place = place
       },
     }
@@ -161,6 +171,16 @@ export class Mixer {
       e.ready = true
       return
     }
+  }
+
+  /** Four drivers have four times as much to say, so each is a bit quieter. */
+  share(drivers: number) {
+    for (const { effects } of this.strips)
+      effects.gain.setTargetAtTime(
+        1 / Math.max(1, drivers) ** 0.34,
+        this.ctx.currentTime,
+        0.05,
+      )
   }
 
   private until = 0
@@ -199,6 +219,7 @@ export class Mixer {
 
 /** Filters that let everything through. */
 const OPEN = 20000
-const MUSIC = 0.8
-/** Measured: what is left when the limiter's own gain is taken away. */
-const MAKEUP = 0.75
+const MUSIC = 1.12
+/** Measured: these take away what the two compressors add by themselves. */
+const MAKEUP = 0.638
+const GLUE = 0.537
