@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { CLONE_FADE, CLONE_PARS } from './clones'
 import { lit, litDefines, litKey, LIT_LOOP, LIT_PARS, look } from './light'
 import { clamp, hash2, LANE_ACROSS, LANE_ALONG } from './mesh'
 import { relief, RICH_NORMAL, RICH_SHADE, RICH_TINT, RICH_VARS } from './paint'
@@ -82,12 +83,25 @@ varying vec2 vLane;
 attribute vec4 calm;
 varying vec4 vCalm;
 #endif
+#ifdef CLONED
+varying float vFade;
+${CLONE_PARS}
+#endif
 #include <common>`
 
 const MOVE = `
+vFx = fx;
+#ifdef CLONED
+vec3 transformed = cloneAt(position);
+vFacing = cloneTurn(normal.xyz);
+vColor *= cloneHue();
+vFade = grow.w;
+vFx.x = 0.0;
+vFx.y = fract(fx.y + spot.w);
+vLane = vec2(0.0);
+#else
 vec3 transformed = position;
 vFacing = normal;
-vFx = fx;
 vLane = lane / vec2(${LANE_ACROSS}.0, ${LANE_ALONG}.0);
 if (fx.x > 0.5) {
   float hop = sin(uTime * (4.6 + fx.y * 2.4) + fx.y * 40.0);
@@ -97,6 +111,7 @@ if (fx.x > 0.5) {
   transformed.x += sin(uTime * 1.35 + fx.y * 6.3 + position.x * 0.05) * gust;
   transformed.z += cos(uTime * 1.1 + fx.y * 9.1 + position.z * 0.06) * gust * 0.7;
 }
+#endif
 vPlace = transformed;
 #ifdef FINE
 vCalm = calm;
@@ -129,6 +144,9 @@ uniform sampler2D uNoise;
 varying vec3 vPlace;
 varying vec3 vFacing;
 varying vec4 vFx;
+#ifdef CLONED
+varying float vFade;
+#endif
 float roadness = 0.0;
 #ifndef FINE
 vec3 glowing = vec3(0.0);
@@ -235,7 +253,11 @@ if (uRain * roadness > 0.0) {
 #include <opaque_fragment>`
 
 /** One lambert material for all scenery. Vertex data says what it looks like. */
-export function sceneryMaterial(both = false) {
+export function sceneryMaterial(
+  both = false,
+  /** For `Clones`, and for those that change from one level to the next. */
+  clones: 'CLONED' | 'CLONE_FADING' | null = null,
+) {
   clock.uNoise.value ??= rush(grain())
   const { fine } = look
   if (fine) lit.uRelief.value ??= rush(relief())
@@ -243,7 +265,9 @@ export function sceneryMaterial(both = false) {
     vertexColors: true,
     side: both ? T.DoubleSide : T.FrontSide,
   })
-  Object.assign(mat, { defines: litDefines() })
+  const defines: Record<string, unknown> = litDefines()
+  if (clones) defines.CLONED = defines[clones] = 1
+  Object.assign(mat, { defines })
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, clock, lit)
     // Scenery is drawn in stretches, not in batches: see scenery.ts.
@@ -253,7 +277,10 @@ export function sceneryMaterial(both = false) {
       .replace('#include <fog_vertex>', ROUND_FOG)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', fine ? FRAGMENT + RICH_VARS : FRAGMENT)
-      .replace('#include <color_fragment>', fine ? RICH_TINT : TINT)
+      .replace(
+        '#include <color_fragment>',
+        CLONE_FADE + (fine ? RICH_TINT : TINT),
+      )
       .replace('#include <emissivemap_fragment>', LIGHT)
     shader.fragmentShader = fine
       ? shader.fragmentShader

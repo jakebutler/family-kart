@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { CLONE_PARS } from './clones'
 import { lit } from './light'
 
 /** Things on this layer cast moving shadows. */
@@ -37,6 +38,13 @@ function depthTarget(size: number) {
 
 const FLAT = `void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`
 
+/** The same for clones, which stand still in the map. */
+const CLONED = `uniform float uTime;
+attribute vec4 fx;
+attribute vec2 lane;
+${CLONE_PARS}
+void main() { gl_Position = projectionMatrix * viewMatrix * vec4(cloneAt(position), 1.0); }`
+
 /**
  * Sun shadows. One large map holds all static scenery and is drawn again only
  * when the sun has moved. A small one follows the driver of each pane and holds
@@ -59,6 +67,10 @@ export class SunShadow {
     polygonOffset: true,
     polygonOffsetFactor: 1.6,
     polygonOffsetUnits: 3,
+  })
+  private clones = Object.assign(this.paint.clone(), {
+    vertexShader: CLONED,
+    uniforms: { uTime: { value: 0 } },
   })
   private skin = new T.MeshBasicMaterial({
     colorWrite: false,
@@ -111,8 +123,8 @@ export class SunShadow {
   }
 
   /** Something else that stands still and casts a shadow. */
-  also(geo: T.BufferGeometry) {
-    const mesh = new T.Mesh(geo, this.paint)
+  also(geo: T.BufferGeometry, cloned = false) {
+    const mesh = new T.Mesh(geo, cloned ? this.clones : this.paint)
     mesh.frustumCulled = false
     this.scene.add(mesh)
   }
@@ -345,6 +357,7 @@ export class SunShadow {
       t?.dispose()
     }
     this.paint.dispose()
+    this.clones.dispose()
     this.skin.dispose()
     lit.uSunMap.value = lit.uNearMap.value = lit.uOpen.value = null
     lit.uNear.value = lit.uOpenOn.value = 0

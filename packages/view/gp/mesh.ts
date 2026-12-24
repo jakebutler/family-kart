@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { inline, type Model, type Spot, spotOf, type Stamp } from './clones'
 import * as form from './forms'
 import { grainOf, GRAIN, type Raw, smoothed, UNIT } from './normals'
 import { soften } from './soften'
@@ -226,6 +227,18 @@ export class Bag {
   only = wholes(16)
   /** Triangles that only the middle version has. */
   mid = wholes(96)
+  /**
+   * In models that are cloned, what to colour next: 0 with the colours given,
+   * 1 to 4 with one of the clone's own, which the given colour is multiplied
+   * with. 1.5 is halfway from the first to the second.
+   */
+  slot = 0
+  /** In models of people, the limb that moves: see `LIMB` in clones.ts. */
+  limb = 0
+  /** Keeps stamps for later, or leaves them out. Unset it draws them here. */
+  keep: boolean | undefined = undefined
+  /** What was stamped and kept. */
+  stamps: Spot[] = []
   private frame = new T.Matrix4()
   private set = false
 
@@ -258,11 +271,29 @@ export class Bag {
     this.lane = reals(6)
     this.only = wholes(16)
     this.mid = wholes(96)
+    this.stamps = []
+  }
+
+  /** Puts a clone of a model there: trees, people and all else in numbers. */
+  stamp(model: Model, at: Stamp = {}) {
+    if (this.keep === false) return
+    const frame = this.set ? this.frame : null
+    const spot = spotOf(model, this.corners, at, frame)
+    if (this.keep) this.stamps.push(spot)
+    else inline(this, spot, this.fine > 0.8 ? 0 : this.fine > 0 ? 1 : 2)
   }
 
   /** Turns what was drawn since `from` within the frame of the last `place`. */
   rework(from: number, turn: (v: T.Vector3) => void) {
     if (this.set) unframe.copy(this.frame).invert()
+    for (let i = this.stamps.length - 1; i >= 0; i--) {
+      const s = this.stamps[i]
+      if (s.after * 3 < from) break
+      // A clone stays as it is, but goes along.
+      if (this.set) s.at.applyMatrix4(unframe)
+      turn(s.at)
+      if (this.set) s.at.applyMatrix4(this.frame)
+    }
     for (let i = from; i < this.pos.length; i += 3) {
       v3.fromArray(this.pos.raw, i)
       if (this.set) v3.applyMatrix4(unframe)
@@ -400,6 +431,7 @@ export class Bag {
         : !this.sway && !this.cheer && ROLLING.includes(this.kind)
           ? ROLL
           : CREASE)
+    if (this.slot || this.limb) this.lane.push(p / 3, this.slot, this.limb)
     return p / 3
   }
 

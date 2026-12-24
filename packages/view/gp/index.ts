@@ -51,7 +51,8 @@ import type { Theme } from './theme'
 import { poolAt } from './land'
 import { buildWater } from './water'
 import { fineOf, reachOf, Scenery } from './scenery'
-import { clock, dropGrain } from './world'
+import { clock, dropGrain, sceneryMaterial } from './world'
+import { Clones } from './clones'
 
 export type GpWorldOpts = {
   phone?: boolean
@@ -75,6 +76,7 @@ export class GpWorld {
   private caps
   scenery!: Scenery
   private festive: Scenery | null = null
+  private clones!: Clones
   private surface!: RoadSurface
   private sky!: ReturnType<typeof buildSky>
   private water!: ReturnType<typeof buildWater>
@@ -174,6 +176,17 @@ export class GpWorld {
       this.festive = yield* patiently((run) => new Scenery(trim, phone, run))
       this.scene.add(this.festive.mesh)
     }
+    const stamps = [...this.scenery.stamps, ...(this.festive?.stamps ?? [])]
+    this.clones = yield* patiently(
+      (run) =>
+        new Clones(
+          stamps,
+          this.caps,
+          (fading) => sceneryMaterial(true, fading ? 'CLONE_FADING' : 'CLONED'),
+          run,
+        ),
+    )
+    this.scene.add(this.clones.group)
     this.signs = signs.build()
     yield 'signs'
     this.water = buildWater(stage, theme)
@@ -199,6 +212,7 @@ export class GpWorld {
       floor.expandByScalar(48)
       this.shadows = new SunShadow(solid, floor, film.sun, film.near)
       if (this.festive) this.shadows.also(this.festive.solid)
+      for (const g of this.clones.casters()) this.shadows.also(g, true)
       yield 'shadows'
     }
     this.scene.add(
@@ -462,6 +476,7 @@ export class GpWorld {
     const horizon = this.under || clear ? far : cam.far
     const reach = reachOf(this.caps, this.split)
     this.scenery.view(cam, horizon, reach)
+    this.clones.view(cam, this.frustum, horizon, pane, this.split)
     if (this.grass && !this.under)
       this.grass.view(cam, this.frustum, pane, this.share?.grass)
     else if (this.grass) this.grass.mesh.visible = false
@@ -690,6 +705,7 @@ export class GpWorld {
     this.ghost?.dispose()
     disposeObject(this.scene)
     this.scenery.dispose()
+    this.clones.dispose()
     this.grass?.dispose()
     this.shadows?.dispose()
     this.finish?.dispose()

@@ -3,6 +3,7 @@ import type { GpTrack } from '../../gp/types'
 import { MIDDLE } from './forms'
 import { Lamps } from './lamps'
 import { look } from './light'
+import type { Spot } from './clones'
 import { Bag, geometrySteps, KIND, ROLLING } from './mesh'
 import { Grid } from './normals'
 import type { GpCaps } from './quality'
@@ -149,11 +150,16 @@ export class Plot {
     readonly lamps = new Lamps(),
     /** How round near shapes are: see `Bag.fine`. */
     fine = 0,
+    /** Phones draw the far shapes only. */
+    phone = false,
   ) {
     this.n = Math.ceil(track.lapLength / CHUNK)
     this.near = Array.from({ length: this.n }, () => new Bag())
     this.far = Array.from({ length: this.n }, () => new Bag())
     const reach = besideRoad(track)
+    // A clone looks after its own distance, so one of the two is enough.
+    for (const b of this.near) b.keep = !phone
+    for (const b of this.far) b.keep = phone
     for (const b of this.near) {
       b.fine = fine
       b.reach = reach
@@ -363,6 +369,8 @@ export class Scenery {
   /** Triangles that the last camera got, and all there are. */
   tris = 0
   total = 0
+  /** Everything that was stamped, for `Clones`. */
+  stamps: Spot[] = []
   private base!: T.BufferGeometry
   private shape!: T.BufferGeometry
   private stretches!: Stretches
@@ -397,6 +405,7 @@ export class Scenery {
     })
     const geo = yield* geometrySteps(bags, true)
     this.base = geo
+    this.stamps = near.flatMap((b) => b.stamps)
     plot.empty()
     yield 'merge'
     // The simple look only takes the colours, which run into each other.
