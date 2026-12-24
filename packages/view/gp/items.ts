@@ -2,7 +2,6 @@ import type * as T from 'three'
 import type { GpItemId } from '../../gp/types'
 import { type Clay, limb, mix, type Rib, rise, split } from '../cast/clay'
 import { MAT } from '../cast/mats'
-import { football } from '../cast/karts/cooler'
 import { bolt, chrome, paint, rubber, steel, sticker } from '../cast/parts'
 import { type PartDetail, partDetail, withDetail } from '../geometry'
 import { solidOf } from './doll'
@@ -653,8 +652,11 @@ function bauble(c: Clay) {
   steel(c, 0.8).hoop('#ffe9a0', 0, 0.48, 0, 0.05, 0.016, { x: Math.PI / 2 })
 }
 
-/** A hoop to fly through: a rope of light with a rail of gold on each side. */
-function hoop(c: Clay) {
+/**
+ * A hoop to fly through: a rope of light with a rail of gold on each side. One
+ * that is worth more has all the colours.
+ */
+function hoop(c: Clay, treat = false) {
   const level = partDetail()
   const n = 60
   const path = (r: number, z: number, thick: number) =>
@@ -663,12 +665,15 @@ function hoop(c: Clay) {
       return [wave(a) * r, Math.cos(a) * r, z, thick]
     })
   c.as(MAT.glow, 0.14).skin(
-    (u, a) => (wave(a + u * TAU * 10) > 0 ? '#ffb31a' : '#fff2c0'),
-    path(1, 0, 0.062),
+    (u, a) => {
+      if (treat) return TREAT[Math.floor(u * 10 + a / TAU + 10) % 5]
+      return wave(a + u * TAU * 10) > 0 ? '#ffb31a' : '#fff2c0'
+    },
+    path(1, 0, treat ? 0.09 : 0.062),
     { steps: [110, 90, 60, 44, 30][level], sides: 14, open: true },
   )
   for (const s of [-1, 1])
-    steel(c, 0.9).skin('#ffc63a', path(1, s * 0.085, 0.028), {
+    steel(c, 0.9).skin('#ffc63a', path(1, s * (treat ? 0.12 : 0.085), 0.028), {
       steps: [80, 60, 44, 30, 24][level],
       sides: 8,
       open: true,
@@ -688,6 +693,8 @@ function hoop(c: Clay) {
     )
   }
 }
+
+const TREAT = ['#ff4fa0', '#ffd23a', '#4fe08a', '#45b8ff', '#b070ff']
 
 /** Paper, its print, how it is printed (`MAT.paper`) and the ribbon. */
 const WRAPS: [paper: string, print: string, how: number, ribbon: string][] = [
@@ -842,12 +849,10 @@ export const itemShape = (id: GpItemId, fine: boolean) =>
   pair(id, fine, ITEMS[id])
 export const coinShape = (fine: boolean) => pair('coin', fine, coin)
 export const baubleShape = (fine: boolean) => pair('bauble', fine, bauble)
-export const hoopShape = (fine: boolean) => pair('hoop', fine, hoop)
+export const hoopShape = (fine: boolean, treat = false) =>
+  pair(treat ? 'treat' : 'hoop', fine, (c) => hoop(c, treat))
 export const parcelShapes = (fine: boolean) =>
   WRAPS.map((w, i) => pair(`parcel${i}`, fine, (c) => parcel(c, w)))
-/** A match ball, one unit in radius. */
-export const footballShape = (fine: boolean) =>
-  pair('football', fine, (c) => football(c, 1))
 /** A crate of planks, nailed at its corners. */
 export const crateShape = (fine: boolean, r: number, tall: number) =>
   pair(`crate${r}/${tall}`, fine, (c) => {

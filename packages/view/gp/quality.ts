@@ -10,7 +10,7 @@ export type GpCaps = {
   /** Trees beyond the roadside. */
   woods: number
   plants: number
-  /** Metres within which hazards, and scenery without `sights`, are full. */
+  /** Metres within which hazards and tiles of scenery show their near version. */
   detail: number
   /** Loose bits in the air at once, and how many to throw for each asked for. */
   particles: number

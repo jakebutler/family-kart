@@ -1,8 +1,10 @@
+import type { GpKart } from '../../packages/gp/types'
 import type { Race } from '../../packages/sim'
-import { gpApi } from './gp-host'
-import { music, stopMusic } from './music'
+import { battleApi, gpApi, gpArena, gpKey } from './gp-host'
+import type { Phase } from '../../packages/contracts'
+import { music, notesBetween, notesFor, notesOn, stopMusic } from './music'
 import { contactNoise } from './sound/contacts'
-import { Drive } from './sound/drive'
+import { Drive, placeIds, raceIds } from './sound/drive'
 import {
   type Cue as Where,
   setAudible,
@@ -10,12 +12,12 @@ import {
   soundIds,
   stageOf,
 } from './sound/play'
+import type { Id } from './sound/render'
 import { everywhere } from './sound/scenery'
 
 // The door between the game and its sounds. The desk, the recordings and the
-// engines are in `sound/`, the band is in `music.ts`.
+// engines are in `sound/`, the band is in `music/`.
 
-export { music }
 export { play, type SoundName } from './sound/play'
 
 /** Names from before the sounds had a list of their own. */
@@ -53,6 +55,90 @@ export function warmAudio(ctx: AudioContext) {
   })
 }
 
+/**
+ * Called for every frame with what the television shows: the band and the race
+ * are heard or not as it says.
+ */
+export function hear(
+  ctx: AudioContext,
+  race: Race,
+  o: {
+    phase: Phase
+    /** The screen of a cup, if one is up. */
+    view?: string
+    music: boolean
+    on: boolean
+  },
+) {
+  const { phase, view } = o
+  const live = o.on && !document.hidden && ctx.state === 'running'
+  const racing = phase === 'race' || phase === 'countdown'
+  if (live) {
+    if (racing && !view) rehearse(ctx, race)
+    else if (!racing) foresee(ctx)
+  }
+  const won = race.battle
+  const scene =
+    view === 'podium' || (phase === 'results' && won)
+      ? 'podium'
+      : view || phase === 'results'
+        ? 'cup'
+        : phase === 'lobby'
+          ? 'menu'
+          : undefined
+  // After a race there is a fanfare already.
+  const wait = phase === 'results' && view !== 'podium' ? 3.6 : 0
+  music(
+    ctx,
+    race,
+    live && o.music && (phase === 'race' || !!scene),
+    scene,
+    wait,
+  )
+  engineSound(ctx, race, live && racing && !view)
+}
+
+let rehearsed: Race | undefined
+let foreseen = ''
+/** Records what this race needs, and forgets what the last one did. */
+function rehearse(ctx: AudioContext, race: Race) {
+  if (rehearsed === race) return
+  rehearsed = race
+  const notes = notesFor(race)
+  const track = race.battle ? null : gpApi()?.gpTrack()
+  const sounds = raceIds(race, track)
+  foreseen = gpKey()
+  // The opening of the song first, then what can happen in the first seconds.
+  prepare(ctx, notes.slice(0, 30), [
+    ...sounds.slice(0, 40),
+    ...notes,
+    ...sounds,
+  ])
+}
+
+/** While the drivers choose their karts, records what the course will need. */
+function foresee(ctx: AudioContext) {
+  const key = gpKey()
+  // What is asked for already goes first.
+  if (!key || foreseen === key || stageOf(ctx).bank.wanted.length) return
+  foreseen = key
+  const track = gpArena() ? null : gpApi()?.gpTrack()
+  prepare(ctx, [], [...notesOn(key), ...placeIds(key, track)])
+}
+
+function prepare(ctx: AudioContext, first: Id[], rest: Id[]) {
+  const { bank } = stageOf(ctx)
+  const always = [
+    ...soundIds(everywhere),
+    ...notesBetween(),
+    'clap/concert/0' as const,
+  ]
+  const all = new Set<Id>([...first, ...rest, ...always])
+  bank.keep((id) => all.has(id))
+  bank.want(first, true)
+  bank.want([...rest, ...always])
+}
+
 let drive: Drive | undefined
 let contacts: ReturnType<typeof contactNoise> | undefined
 
@@ -76,9 +162,12 @@ export function engineSound(ctx: AudioContext, race: Race, enabled: boolean) {
 }
 
 const sources = (race: Race) => {
-  const course = () => gpApi()?.gpTrack()
+  const course = () => (race.battle ? null : gpApi()?.gpTrack())
   return {
     track: course,
+    ground: () => (race.battle ? gpArena() : null),
+    floats: (room: number) => !!battleApi()?.floating(race.battle!, room),
+    pace: (k: GpKart) => gpApi()!.paceOf(k),
     poses() {
       const track = course()
       const { gp } = race
@@ -99,7 +188,7 @@ function hush(ctx: AudioContext) {
   drive?.stop()
   drive = undefined
   stageOf(ctx).stop()
-  stopMusic(ctx)
+  stopMusic()
 }
 
 /** The switch for all sound went off. */

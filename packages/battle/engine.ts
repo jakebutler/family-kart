@@ -68,6 +68,8 @@ export const DREAD = Math.round(3.2 * HZ)
 export const PAW_WARN = Math.round(1.35 * HZ)
 export const PAW_HIT = 10
 export const PAW_BACK = 50
+/** The moments after the last pop, until the results. */
+export const ENCORE = 84
 const SHAKE_EVERY = 24 * HZ
 
 export type BattleInit = {
@@ -312,6 +314,10 @@ function settleScore(race: Race, over = false) {
   const st = race.battle!
   const gp = race.gp!
   if (race.done) return
+  if (gp.flow === 'finish') {
+    if (gp.flowTick >= ENCORE) race.done = true
+    return
+  }
   const left = race.karts.filter((k) => standing(race, k.seat))
   if (left.length > 1 && !over) return
   // Alone in the arena, there is nobody to beat.
@@ -332,7 +338,14 @@ function settleScore(race: Race, over = false) {
   }
   gp.flow = 'finish'
   gp.flowTick = 0
-  race.done = true
+}
+
+/** How fast time runs, 1 as a rule. The last pop is seen in slow motion. */
+export function battlePace(race: Race) {
+  const { gp } = race
+  if (!race.battle || gp?.flow !== 'finish') return 1
+  const t = gp.flowTick / ENCORE
+  return t < 0.42 ? 0.26 : Math.min(1, 0.26 + (t - 0.42) * 1.6)
 }
 
 /** Takes a balloon, unless something protects the driver. */
@@ -342,7 +355,7 @@ function pop(race: Race, seat: number, by: number, cause: Cause) {
   const tick = race.tick
   const d = st.drivers[seat]
   const k = gp.karts.find((o) => o.seat === seat)
-  if (!k || d.balloons <= 0 || race.done) return false
+  if (!k || d.balloons <= 0 || gp.flow === 'finish') return false
   if (k.invulnTicks > 0) return false
   if (k.starTicks > 0 && cause !== 'dark') return false
   if (cause !== 'dark' && popBubble(gp, k, tick)) return false
@@ -763,7 +776,7 @@ export function stepBattle(race: Race, inputs: ReadonlyMap<number, Input>) {
   for (const k of gp.karts)
     if (!parked[k.seat]) settle(s, gp, k, st.drivers[k.seat], tick)
   takeBoxes(s, race)
-  stepSudden(s, race)
+  if (gp.flow === 'race') stepSudden(s, race)
 
   for (const legacy of race.karts) {
     const k = gp.karts.find((o) => o.seat === legacy.seat)!

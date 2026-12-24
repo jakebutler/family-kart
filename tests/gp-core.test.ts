@@ -203,6 +203,9 @@ describe('GP core', () => {
       'save',
       'goal',
       'post',
+      'shrink',
+      'grow',
+      'debris',
     ])
     expect(GP_MODES.slice(8)).toEqual(['swim', 'rail'])
   })

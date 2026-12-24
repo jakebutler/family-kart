@@ -190,7 +190,7 @@ Object.assign(window, {
           [items.coinShape(true), 1.5],
           [items.baubleShape(true), 1.5],
           [items.hoopShape(true), 0.75],
-          [items.footballShape(true), 0.7],
+          [items.hoopShape(true, true), 0.75],
           [items.crateShape(true, 1, 1.7), 0.65],
           ...GP_ITEMS.map((id): [items.Pair, number, T.Material?] => [
             items.itemShape(id, true),

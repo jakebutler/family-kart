@@ -75,7 +75,7 @@ for (const name of names) {
       [name, turn, level],
     )
     const file = `${out}/.prop-${process.pid}-${files.length}.png`
-    await page.screenshot({ path: file })
+    await page.screenshot({ path: file, timeout: 300000 })
     files.push([
       file,
       `${name} ${level === levels[0] ? turn : `level ${level}`} · ${info.tris} tris${turn === turns[0] ? ` · ${info.size.join('×')} m` : ''}`,

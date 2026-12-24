@@ -43,7 +43,7 @@ const SIZE = Math.hypot(1, T5)
  * A football: black patches with seams that run from each to the next. `h` is
  * half its width, for those that are wheels.
  */
-export function football(c: Clay, r: number, h = r) {
+function football(c: Clay, r: number, h = r) {
   c.as(MAT.leather, 0.55).ball(
     (x, y, z) => {
       let most = 0
