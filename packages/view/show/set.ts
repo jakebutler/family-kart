@@ -644,9 +644,11 @@ export function* drawSet({ plot, signs, colors }: SetOpts) {
     fairy(b, [-9.4, 11.3, 2.2], [0.6, 11.6, 0.4], 1)
     fairy(b, [0.6, 11.6, 0.4], [10.6, 12, 1.6], 1.2)
     fairy(b, [10.6, 12, 1.6], [21, 13.4, 1], 1.1)
-    // One has slipped down onto the floor.
-    fairy(b, [-11.4, 0.5, 10.2], [-2, 0.42, 11.4], 0.1, 0.15, 0.95)
-    fairy(b, [-2, 0.42, 11.4], [9.5, 0.45, 10.4], 0.1, 0.15, 0.95)
+    // One has slipped down onto the floor. It lies clear of the presents that
+    // make the podium.
+    fairy(b, [-11.4, 0.5, 10.2], [-6.4, 0.42, 12.7], 0.1, 0.15, 0.95)
+    fairy(b, [-6.4, 0.42, 12.7], [9.4, 0.42, 12.7], 0.1, 0.15, 0.95)
+    fairy(b, [9.4, 0.42, 12.7], [13.4, 0.45, 10.4], 0.1, 0.15, 0.95)
   })
   yield 'lights'
 
@@ -679,8 +681,8 @@ export function* drawSet({ plot, signs, colors }: SetOpts) {
     [-3, 7, 0, '#ffd9a0', 9, 0.5],
     [3, 7, 0, '#ffd9a0', 9, 0.5],
     [-9, 0.8, 11, '#ffb070', 6, 0.7],
-    [0, 0.8, 11.4, '#ffd27a', 6, 0.7],
-    [8, 0.8, 10.8, '#ff9a80', 6, 0.7],
+    [0, 0.8, 12.8, '#ffd27a', 6, 0.7],
+    [8, 0.8, 12.6, '#ff9a80', 6, 0.7],
   ] as const)
     lamps.add(x, y, z, color, reach, power)
 }
