@@ -21,12 +21,10 @@ import {
   kennel,
   lantern,
   lookout,
-  mary,
   mine,
   picnic,
   research,
   ropeBridge,
-  steve,
   tent,
   treehouse,
   windsock,
@@ -176,8 +174,6 @@ export function* woodland(stage: Stage): Steps<void> {
   const home = spot(stage, CABIN.x, CABIN.z, CABIN.yaw, 4.9)
   stage.stand(home, cabin, 1.15)
   letter(home, "STEVE & MARY'S", 6.1, 7.85, 7.2, 1.55, wood)
-  stage.stand(from(home, -2.6, 0.45, 9.8), steve, 1.5)
-  stage.stand(from(home, 0.4, 0.45, 9.8), mary, 1.5)
   stage.stand(from(home, 13.4, 0, 1), crookedShed, 1, -0.15)
   letter(
     from(home, 13.4, 0, 1),

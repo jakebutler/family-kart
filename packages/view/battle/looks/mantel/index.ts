@@ -20,6 +20,7 @@ import { blend, smooth } from './kit'
 import { dressLindsay, LINDSAY } from './lindsay'
 import { dressLongBeach, LONGBEACH } from './longbeach'
 import { drawLanes, flake, type Lanes, rose, slice, star } from './lanes'
+import { dressGround } from './litter'
 import { buildRoom } from './room'
 import { dressSanFrancisco, SANFRANCISCO } from './sanfrancisco'
 import { buildSheets } from './sheets'
@@ -44,7 +45,7 @@ const TOWNS: Record<string, Town> = {
       picture: flake,
     },
     blocks: SNOQUALMIE,
-    dress: [dressSnoqualmie, drawRailway],
+    dress: [dressGround('snoqualmie'), dressSnoqualmie, drawRailway],
   },
   lindsay: {
     ground: ['#fffaf0', '#dfe6b6', '#a98a5a', '#f0e4cc'],
@@ -53,7 +54,7 @@ const TOWNS: Record<string, Town> = {
       picture: slice,
     },
     blocks: LINDSAY,
-    dress: [dressLindsay, drawPump],
+    dress: [dressGround('lindsay'), dressLindsay, drawPump],
   },
   longbeach: {
     ground: ['#fff3d6', '#f9d18c', '#b98d5c', '#f0cf9a'],
@@ -63,16 +64,17 @@ const TOWNS: Record<string, Town> = {
       picture: star,
     },
     blocks: LONGBEACH,
-    dress: [dressLongBeach, drawCoaster, drawWheel],
+    dress: [dressGround('longbeach'), dressLongBeach, drawCoaster, drawWheel],
   },
   sanfrancisco: {
     ground: ['#f8f5ff', '#cbc9ee', '#6f6a86', '#d3cff0'],
     lanes: {
       stones: ['#8c4a3f', '#a35a4a', '#6f6a86', '#7a4038'],
+      crooked: true,
       picture: rose,
     },
     blocks: SANFRANCISCO,
-    dress: [dressSanFrancisco],
+    dress: [dressSanFrancisco, dressGround('sanfrancisco')],
   },
 }
 /** For a block that has moved to another town. */

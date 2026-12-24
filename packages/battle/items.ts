@@ -59,7 +59,12 @@ const ROLL: readonly (readonly [GpItemId, ...number[]])[] = [
 
 export function rollItem(race: Race, seat: number, pickups: number): GpItemId {
   const st = race.battle!
-  const left = st.drivers[seat].balloons
+  const { balloons: left, pops } = st.drivers[seat]
+  // On Family, whoever has not popped anything yet gets a hand.
+  if (st.level === 'easy' && !pops && st.clock > 25 * HZ) {
+    const luck = gpSample(race.seed, seat, 6007 + pickups * 61)
+    if (luck < 0.8) return luck < 0.55 ? 'seeker' : 'star'
+  }
   const col = st.sudden >= 0 ? 4 : left >= 3 ? 1 : left === 2 ? 2 : 3
   const sum = ROLL.reduce((n, row) => n + (row[col] as number), 0)
   let u = gpSample(race.seed, seat, 7001 + pickups * 61) * sum

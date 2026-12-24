@@ -490,7 +490,8 @@ function draw() {
   gift.hidden =
     gp || !connected || !status.party || phase !== 'race' || finished
   controller.classList.toggle('party', !gift.hidden)
-  if (gp) {
+  // Without the TV there is no Ready to tap, and no word about it.
+  if (gp && connected) {
     if (phase === 'lobby' && !status.ready)
       el('status').textContent = 'Tap Ready to race'
     el('auto').hidden = true

@@ -22,6 +22,7 @@ import {
   TURQ,
   WHITE,
 } from './kit'
+import { midway, taken } from './midway'
 import { house } from './street'
 import { uptown } from './uptown'
 
@@ -491,11 +492,11 @@ function* park(stage: Stage) {
   stage.stand(spot(stage, 47, 106, { face: 180, s: 520 }), carousel)
   stage.lamp(spot(stage, 47, 106, { s: 520 }), '#ffd08a', 16, 1.6, 5)
   for (const [i, [x, n]] of [
-    [22, 104],
-    [66, 104],
-    [100, 118],
-    [30, 126],
-    [84, 132],
+    [28, 119],
+    [60, 110],
+    [92, 130],
+    [38, 130],
+    [84, 121],
   ].entries())
     if (clear(stage, x, n) > 2)
       stage.stand(spot(stage, x, n, { face: 160 + i * 20, s: 480 }), (b, far) =>
@@ -510,7 +511,7 @@ function* park(stage: Stage) {
     const beside =
       n > 176 || x > 158 || (x > 20 && x < 130 && n > 108 && n < 150)
     if (wide < (beside ? 5 : 9)) continue
-    if (Math.hypot(x - 47, n - 106) < 11) continue
+    if (Math.hypot(x - 47, n - 106) < 11 || taken(x, n)) continue
     trees++
     const at = spot(stage, x, n, { face: hash(i) * 360 })
     const tall = 5.5 + hash(i * 7) * 4.5
@@ -654,6 +655,7 @@ function mural(c: CanvasRenderingContext2D, w: number, h: number) {
 export function* shore(stage: Stage) {
   yield* beach(stage)
   yield* park(stage)
+  yield* midway(stage)
   yield* town(stage)
   yield* uptown(stage)
 }

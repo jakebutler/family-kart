@@ -69,7 +69,7 @@ function pennant(
 function lit(b: Bag, line: P2[], f: Frame, color = '#ffd27a') {
   b.kind = KIND.plain
   b.glow = 0.55
-  card(b, color, f, line, { thick: 0.03, folded: true })
+  card(b, color, f, line, { thick: 0.03, flat: true })
   b.glow = 0
 }
 

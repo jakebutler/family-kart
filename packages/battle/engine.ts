@@ -362,6 +362,9 @@ export function battlePace(race: Race) {
   return t < 0.42 ? 0.26 : Math.min(1, 0.26 + (t - 0.42) * 1.6)
 }
 
+/** On Family nobody goes out before this. */
+const EARLY = 40 * HZ
+
 /** Takes a balloon, unless something protects the driver. */
 function pop(race: Race, seat: number, by: number, cause: Cause) {
   const gp = race.gp!
@@ -373,6 +376,13 @@ function pop(race: Race, seat: number, by: number, cause: Cause) {
   if (k.invulnTicks > 0) return false
   if (k.starTicks > 0 && cause !== 'dark') return false
   if (cause !== 'dark' && popBubble(gp, k, tick)) return false
+  if (st.level === 'easy' && d.balloons === 1 && st.clock < EARLY) {
+    letGo(gp, k)
+    startSpin(gp, k, spinTicksFor(gp), tick)
+    k.invulnTicks = MERCY
+    pushEvent(gp, tick, 'phew', seat, by)
+    return false
+  }
   d.balloons--
   const foe = by >= 0 && by !== seat ? st.drivers[by] : null
   if (foe) {

@@ -94,7 +94,7 @@ function torso(f: { root: T.Object3D; torso: T.Object3D }) {
         form,
         [0, 0.85, 0],
         2.1,
-        { fine: 1.25, pole: [0, 1, 0], front: 1 },
+        { fine: 0.85, pole: [0, 1, 0], front: 1 },
       )
       shag(
         c,
@@ -142,7 +142,7 @@ function hand(c: Clay, s: number) {
     ),
     [0, -0.26, 0],
     0.75,
-    { fine: 1.5 },
+    { fine: 1.02 },
   )
   for (const k of [-1, 0, 1])
     c.as(MAT.skin, 0.7).ball(
@@ -184,7 +184,7 @@ function foot(c: Clay, s: number) {
     ),
     [0, 0, -0.25],
     1.2,
-    { fine: 1.5 },
+    { fine: 1.02 },
   )
   for (let k = 0; k < 5; k++)
     c.as(MAT.skin, 0.75).ball(
@@ -234,7 +234,7 @@ function face(f: ReturnType<typeof frame>) {
       skull,
       [0, 0.42, 0],
       1.5,
-      { fine: 1.5 },
+      { fine: 1.02 },
     )
     // A broad flat nose.
     c.at(0, 0.3, -0.61)
@@ -252,7 +252,7 @@ function face(f: ReturnType<typeof frame>) {
         ),
         [0, 0, 0.02],
         0.34,
-        { fine: 1.5 },
+        { fine: 1.02 },
       )
     throat(c, 0.03, -0.44, 0.24, 0.2)
     // Upper teeth, with a gap.
@@ -306,7 +306,7 @@ function face(f: ReturnType<typeof frame>) {
         ),
         [0, -0.08, -0.14],
         0.7,
-        { fine: 1.2 },
+        { fine: 0.82 },
       )
       for (const x of [-0.16, -0.055, 0.055, 0.16])
         c.as(MAT.skin, 0.9).soft(
@@ -511,8 +511,8 @@ export const bigfoot = (far: boolean) =>
             [0.24 * s, -2.06, -0.17, 0],
           ]
           pelt(c, 0.1).skin((_u, _a, x, y, z) => hide(x, y, z, y + 3.3), ribs, {
-            steps: 16,
-            sides: 18,
+            steps: 13,
+            sides: 14,
           })
           sleeve(c, (x, y, z) => hide(x, y, z, y + 3.1), ribs.slice(1, 6), {
             n: 120,
@@ -552,8 +552,8 @@ export const bigfoot = (far: boolean) =>
             const tone = (x: number, y: number, z: number) =>
               hide(x, y, z, y + 1.4)
             pelt(c, 0.1).skin((_u, _a, x, y, z) => tone(x, y, z), ribs, {
-              steps: 14,
-              sides: 18,
+              steps: 12,
+              sides: 14,
             })
             sleeve(c, tone, ribs.slice(1, 6), {
               n: 90,

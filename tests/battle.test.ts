@@ -242,6 +242,21 @@ describe('rules', () => {
     expect(st.spare.at).toBe(-1)
   })
 
+  it('lets nobody go out early on Family', () => {
+    const { race, a, b, drivers } = pair()
+    race.battle!.level = 'easy'
+    drivers[1].balloons = 1
+    Object.assign(a, { starTicks: 60, x: b.x, z: b.z + 1.5 })
+    stepBattle(race, new Map())
+    expect(drivers[1].balloons).toBe(1)
+    expect(race.gp!.events.map((e) => e.kind)).toContain('phew')
+    race.battle!.clock = 41 * 60
+    Object.assign(a, { starTicks: 60, x: b.x, z: b.z + 1.5 })
+    b.invulnTicks = 0
+    stepBattle(race, new Map())
+    expect(drivers[1].balloons).toBe(0)
+  })
+
   it('ends when all but one have gone', () => {
     const race = go(start('fort', 1, [0, 1, 2]))
     leaveBattle(race, 1)

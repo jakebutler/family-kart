@@ -6,7 +6,7 @@ import { flightAt, flightPlace } from '../../../../gp/rides/cannon'
 import type { GpCannon } from '../../../../gp/rides/types'
 import type { GpAtPose } from '../../../../gp/track'
 import { actor, part } from '../../cast'
-import { type Bag, ease, hash, KIND } from '../../mesh'
+import { type Bag, ease, hash, ink, KIND } from '../../mesh'
 import { person } from '../../people'
 import { joint } from '../../rig'
 import { ball, hoop, lathe, pipe } from '../../shapes'
@@ -442,8 +442,146 @@ function tower(b: Bag, far: boolean) {
   b.glow = 0
 }
 
+/**
+ * What whoever falls from orbit sees first: roofs as big as billboards, with
+ * lights and vents between the paint.
+ */
+function roofArt(
+  b: Bag,
+  far: boolean,
+  tone: string,
+  art: number,
+  w: number,
+  deep: number,
+) {
+  const from = b.pos.length
+  // Drawn flat, about the middle of the roof, and then bent over it.
+  const patch = (
+    color: string,
+    shape: (u: number, a: number) => readonly [number, number],
+    along: number,
+    out = 3,
+    up = 0,
+  ) => {
+    const c = ink(color)
+    const id = (i: number, j: number) => {
+      const [x, z] = shape(i / out, j / along)
+      return b.vert(x, up, z, c)
+    }
+    for (let i = 0; i < out; i++)
+      for (let j = 0; j < along; j++)
+        b.quad(id(i, j), id(i + 1, j), id(i, j + 1), id(i + 1, j + 1))
+  }
+  const round = far ? 14 : 36
+  const spot = (color: string, x: number, z: number, r: number, up = 0) =>
+    patch(
+      color,
+      (u, a) => [
+        x + Math.sin(a * Math.PI * 2) * r * u,
+        z + Math.cos(a * Math.PI * 2) * r * u,
+      ],
+      round,
+      3,
+      up,
+    )
+  const bow = (
+    color: string,
+    x: number,
+    z: number,
+    r0: number,
+    r1: number,
+    a0: number,
+    a1: number,
+    up = 0,
+  ) =>
+    patch(
+      color,
+      (u, a) => {
+        const q = a0 + (a1 - a0) * a
+        const r = r0 + (r1 - r0) * u
+        return [x + Math.sin(q) * r, z + Math.cos(q) * r]
+      },
+      round,
+      2,
+      up,
+    )
+  b.kind = KIND.gloss
+  if (art % 4 === 0) {
+    // Somebody who is pleased to see everybody come home.
+    for (const s of [-1, 1]) {
+      spot('#ffffff', s * 7, -3.4, 5)
+      spot('#20262f', s * 6.2, -2.4, 2.5, 0.05)
+      spot('#ffffff', s * 6.2 - 0.8, -3.6, 0.8, 0.1)
+    }
+    bow('#c8332b', 0, 0, 8.4, 11, -1.15, 1.15)
+  } else if (art % 4 === 1) {
+    // Rays of a sun that wears dark glasses.
+    spot('#ffc42e', 0, 0, 8.6)
+    for (let i = 0; i < 14; i++)
+      bow(
+        i % 2 ? '#ff7a2f' : '#ffc42e',
+        0,
+        0,
+        9.8,
+        i % 2 ? 13 : 15,
+        (i / 14) * Math.PI * 2 - 0.12,
+        (i / 14) * Math.PI * 2 + 0.12,
+      )
+    for (const s of [-1, 1]) spot('#20262f', s * 3.3, -1.6, 2.7, 0.05)
+    bow('#20262f', 0, -9, 7.4, 8.6, -0.16, 0.16, 0.05)
+    bow('#a8432b', 0, 0, 4.4, 5.5, -0.9, 0.9, 0.05)
+  } else if (art % 4 === 2) {
+    // A target, for luggage.
+    for (const [i, r] of [13, 9.8, 6.6, 3.4].entries())
+      spot(i % 2 ? '#fffaf0' : tone, 0, 0, r, i * 0.04)
+  } else {
+    // Arrows to the beach.
+    for (let k = 0; k < 3; k++)
+      for (const s of [-1, 1])
+        patch(
+          k % 2 ? '#fffaf0' : tone,
+          (u, a) => [
+            s * a * 12,
+            10 - k * 8 - a * 7 + (s > 0 ? u : 1 - u) * 3.6,
+          ],
+          far ? 4 : 10,
+          2,
+        )
+  }
+  // Stripes at both ends, lights that show whether somebody is in, and vents.
+  if (!far) {
+    for (const z of [-15.6, 15.6])
+      patch(tone, (u, a) => [(a - 0.5) * 44, z + (u - 0.5) * 1.4], 24, 1)
+    b.glow = 0.5
+    for (const x of [-16, 16])
+      for (let i = 0; i < 6; i++)
+        patch(
+          '#ffe6b0',
+          (u, a) => [x + (a - 0.5) * 2.4, -12.4 + i * 5 + (u - 0.5) * 3.2],
+          2,
+          2,
+        )
+    b.glow = 0
+    b.kind = KIND.steel
+    for (const [x, z] of [
+      [-19.6, -8],
+      [-19.6, 6],
+      [19.6, -2],
+      [19.6, 11],
+    ]) {
+      b.tube('#aab4c1', x, 0, z, 0.9, x, 1.5, z, 0.8, 14)
+      b.tube('#dfe5ea', x, 1.5, z, 1.3, x, 1.9, z, 0.5, 14)
+    }
+  }
+  b.rework(from, (v) => {
+    const bend = 5 + 13 * Math.sqrt(Math.max(0, 1 - (v.x / w) ** 2))
+    v.set(v.x, v.y + bend + 0.32, v.z - deep / 2)
+  })
+  b.kind = KIND.metal
+}
+
 /** A hangar with a round roof and a jet that will not quite fit. */
-function hangar(b: Bag, far: boolean, tone: string) {
+function hangar(b: Bag, far: boolean, tone: string, art = 0) {
   const w = 24
   const deep = 34
   const n = far ? 8 : 24
@@ -473,6 +611,7 @@ function hangar(b: Bag, far: boolean, tone: string) {
   }
   for (const s of [-1, 1])
     b.box('#e4e8ea', s * w, 2.6, -deep / 2, 0.5, 5.4, deep)
+  roofArt(b, far, tone, art, w, deep)
   // The back wall: corrugated iron with a sunrise painted on it.
   const slats = far ? 12 : 48
   const wide = (w * 2) / slats
@@ -556,7 +695,7 @@ function* airport(stage: Stage) {
     // Doors look over the runway.
     const turn = lat > 0 ? Math.PI / 2 : -Math.PI / 2
     const tone = [C.orange, C.teal, C.yellow, C.red][i]
-    stage.stand(at, (b, far) => hangar(b, far, tone), 1, turn)
+    stage.stand(at, (b, far) => hangar(b, far, tone, i + 2), 1, turn)
     stage.stand(
       low(s - 2, lat - Math.sign(lat) * 19),
       (b, far) => parked(b, far, FLEET[plane]),

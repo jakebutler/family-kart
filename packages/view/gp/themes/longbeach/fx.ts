@@ -26,6 +26,7 @@ import { MOTE } from '../../particles'
 import type { Frame, FxKit, ThemeFx } from '../../theme'
 import { YAWN } from './coaster'
 import { off, type P3 } from './kit'
+import { crossing, SHUT } from './surf'
 import { karts as watched } from './watch'
 
 const SMOKE = {
@@ -37,6 +38,10 @@ const SMOKE = {
 /** Water that falls off the lip of the wave, inside it. */
 const DRIP = { ...SPRAY, size: 0.16, life: 1.1, alpha: 0.8, drag: 0.1 }
 const BIG = { ...FROTH, size: 0.7, life: 1, grow: 2.4, alpha: 0.5 }
+/** The same as it falls where the wave has not closed yet, seen from afar. */
+const SHEET = { ...SPRAY, size: 0.34, life: 1.5, alpha: 0.85, drag: 0.1 }
+const CURTAIN = { ...FROTH, size: 0.9, life: 1.2, grow: 1.6, alpha: 0.42 }
+const BURST = { ...FROTH, size: 1.4, life: 1.5, grow: 3, alpha: 0.5 }
 /** The sea shines at night where somebody touches it. */
 const SHINE = {
   ...puff('#2fd8ff', 0.3, 0.9, 0.3),
@@ -66,6 +71,14 @@ export function fx(kit: FxKit): ThemeFx {
   /** The tops of the three stacks on deck. */
   const stacks: P3[] = [48, 68, 88].map((d) => off(at(BAIL + d + 5), 0.4, 15.8))
   const [yx, yy, yz] = onAxis()
+  /** The edge of the lip where it falls, seen from the ship. */
+  const lip = Array.from({ length: 18 }, (_, i) => {
+    const s = PIPE0 - 14 + (i / 17) * (SHUT - PIPE0 + 13)
+    const { back } = crossing(track, s)
+    const p = at(Math.max(PIPE0, s))
+    const h = Math.hypot(p.nx, p.nz) || 1
+    return { p: back[4].p, side: [p.nx / h, p.nz / h] as const, u: i / 17 }
+  })
 
   function onAxis(): P3 {
     const f = onMag(track, YAWN, 0, 3)
@@ -130,6 +143,35 @@ export function fx(kit: FxKit): ThemeFx {
         // It blows back over the wave, toward the sea it came from.
         spindrift(kit, c, { x: -p.nx / h, y: 0, z: -p.nz / h }, 1.6, dt, 9)
       }
+    // The lip comes down in ropes and drops, and bursts where it lands.
+    if (near(karts, BAIL + 30, PIPE0 + 16)) {
+      if (chance(70 * less, dt)) {
+        const { p, side, u } = lip[Math.floor(Math.random() ** 0.8 * 18)]
+        const v = 2 + 3 * (1 - u)
+        motes.add(
+          Math.random() < 0.4 ? CURTAIN : SHEET,
+          p[0] + r(0.8),
+          p[1] - 0.3,
+          p[2] + r(0.8),
+          side[0] * v + r(1.2),
+          -1 - 3 * u + r(1),
+          side[1] * v + r(1.2),
+        )
+      }
+      if (chance(34 * less, dt)) {
+        const { p, side } = lip[12 + Math.floor(Math.random() * 6)]
+        const out = 2 + Math.random() * 9
+        motes.add(
+          Math.random() < 0.5 ? BURST : SHEET,
+          p[0] + side[0] * out,
+          Math.max(0.4, p[1] * 0.4),
+          p[2] + side[1] * out,
+          side[0] * 3 + r(3),
+          6 + Math.random() * 5,
+          side[1] * 3 + r(3),
+        )
+      }
+    }
     for (const k of karts) {
       if (k.wrapS < PIPE0 - 4 || k.wrapS > PIPE1 + 14) continue
       const inside = k.wrapS > PIPE0 && k.wrapS < PIPE1

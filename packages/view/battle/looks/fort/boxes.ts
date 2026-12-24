@@ -261,7 +261,7 @@ function painted(
         ? upright(-w / 2, 0, z + 0.012)
         : upright(w / 2, 0, z - 0.012, Math.PI),
       line,
-      { thick: 0.02, folded: true },
+      { thick: 0.02, flat: true },
     )
   if (style === 0) {
     // Hands dipped in paint.
@@ -373,7 +373,7 @@ export function doodle(
   const nose =
     s > 0 ? upright(mid, 0, z + 0.02) : upright(mid, 0, z - 0.02, Math.PI)
   const put = (line: P2[], color: string, holes?: P2[][]) =>
-    card(b, color, frame, line, { thick: 0.012, folded: true, holes })
+    card(b, color, frame, line, { thick: 0.012, flat: true, holes })
   // A stroke of a fat pen, never quite straight.
   const stroke = (pts: P2[], color: string, r = 0.035) => {
     const sides = pts.map(([x, y], i): [P2, P2] => {
@@ -439,7 +439,7 @@ export function doodle(
       put(ring(u, h * 0.72, 0.5, 0.2, 20), '#7a4c26')
       card(b, '#1d110a', nose, ring(u, h * 0.72 - 0.02, 0.43, 0.14, 20), {
         thick: 0.01,
-        folded: true,
+        flat: true,
       })
     }
     // Under them a car, in one go.
@@ -480,11 +480,11 @@ export function doodle(
     for (const u of [-0.16, 0.16])
       card(b, PEN, nose, ring(...at(u, 0.1), 0.05 * k, 0.08 * k, 12), {
         thick: 0.01,
-        folded: true,
+        flat: true,
       })
     const smile = curve(x, y, 0.27 * k, -2.6, -0.54, 10)
     const inner = curve(x, y + 0.03, 0.22 * k, -2.5, -0.64, 10).reverse()
-    card(b, PEN, nose, [...smile, ...inner], { thick: 0.01, folded: true })
+    card(b, PEN, nose, [...smile, ...inner], { thick: 0.01, flat: true })
   } else if (style === 3) {
     // Noughts and crosses. Nobody has won.
     for (const u of [-0.25, 0.25]) {
@@ -726,7 +726,7 @@ export function gift(
           ? upright(x * w, y, l / 2 + 0.014)
           : upright(x * w, y, -l / 2 - 0.014, Math.PI),
         i % 2 ? ring(0, 0, 0.17, 0.17, 10) : ring(0, 0, 0.26, 0.26, 10, 0.42),
-        { thick: 0.02, folded: true },
+        { thick: 0.02, flat: true },
       )
     }
 }

@@ -772,9 +772,9 @@ function* shore(stage: Stage) {
     return { ...at, y: bed(at.x, at.z) }
   }
   const at = spot(S.down + 34, -20.5)
-  stage.stand(at, (b, far) => {
-    const n = 11
-    for (let ring = 0; ring < 3; ring++)
+  for (let ring = 0; ring < 3; ring++) {
+    stage.stand(at, (b, far) => {
+      const n = 11
       for (let i = 0; i < n - ring * 3; i++) {
         const a = (i / (n - ring * 3)) * TAU + ring * 0.4
         const r = 3.4 - ring * 0.95
@@ -808,6 +808,11 @@ function* shore(stage: Stage) {
           v.set(cs * out - sn * v.x, y + v.y * 0.94, sn * out + cs * v.x)
         })
       }
+      b.kind = KIND.plain
+    })
+    yield 'ring of boards'
+  }
+  stage.stand(at, (b, far) => {
     for (let i = 0; i < (far ? 30 : 110); i++) {
       const u = i / (far ? 30 : 110)
       const r = 3.7 * (1 - u * 0.86)

@@ -26,10 +26,10 @@ const SKILL = {
   easy: {
     pace: 0.78,
     think: 36,
-    wait: 170,
-    aim: 0.3,
+    wait: 120,
+    aim: 0.26,
     spare: 13,
-    eager: 0.4,
+    eager: 0.55,
     /** How often it sees a shell or a ram coming, and from how far. */
     dodge: 0,
     see: 0,

@@ -192,6 +192,9 @@ void main() {
   vLane = lane / vec2(${LANE_ACROSS}.0, ${LANE_ALONG}.0);
   ${motion}
   gl_Position = projectionMatrix * viewMatrix * vec4(transformed, 1.0);
+  // A bulb of a garland right at the lens would fill the picture: cut it away.
+  if (abs(fx.z * ${KINDS}.0 - ${KIND.bulb}.0) < 0.5 && gl_Position.w < 2.8 && projectionMatrix[3][3] < 0.5)
+    gl_Position.z = -1.5 * gl_Position.w;
 }`
 
 /**

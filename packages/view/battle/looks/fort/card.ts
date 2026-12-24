@@ -61,6 +61,8 @@ export type CardOpts = {
   back?: string
   /** No waves along its rim: it is folded there, not cut. */
   folded?: boolean
+  /** Paint on something else: one face, no back and no rim. */
+  flat?: boolean
   /**
    * Sides of the outline whose waves are modelled, counted from its first
    * corner. Those of all others are only painted on. All of them if left out.
@@ -79,7 +81,7 @@ export function card(
   opts: CardOpts = {},
 ) {
   const { thick = THICK, holes = [], ribs = 'v', back = color, folded } = opts
-  const { waves } = opts
+  const { waves, flat } = opts
   const n = unit(cross(u, v))
   const rim = outline.map(([x, y]) => new T.Vector2(x, y))
   if (T.ShapeUtils.area(rim) < 0) rim.reverse()
@@ -93,7 +95,7 @@ export function card(
   const faces = T.ShapeUtils.triangulateShape(rim, cuts)
   const all = [rim, ...cuts].flat()
   const along = ribs === 'v' ? v : u
-  for (const s of [1, -1]) {
+  for (const s of flat ? [1] : [1, -1]) {
     const c = ink(s > 0 ? color : back)
     const g = b.grain(n[0] * s, n[1] * s, n[2] * s, ...along)
     const at = all.map((p) => {
@@ -104,7 +106,7 @@ export function card(
       if (s > 0) b.both(at[i], at[j], at[k])
       else b.both(at[i], at[k], at[j])
   }
-  for (const line of [rim, ...cuts]) {
+  for (const line of flat ? [] : [rim, ...cuts]) {
     let run = 0
     for (let i = 0; i < line.length; i++) {
       const p = line[i]

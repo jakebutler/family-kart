@@ -1,6 +1,6 @@
 // Everything that moves by itself. Each group of things is one draw call.
 import * as T from 'three'
-import { type Actor, actor } from '../../cast'
+import type { Actor } from '../../cast'
 import { reach } from '../../land'
 import { type Bag, hash } from '../../mesh'
 import { joint } from '../../rig'
@@ -9,6 +9,7 @@ import type { Stage } from '../../stage'
 import type { Steps } from '../../steps'
 import type { Frame } from '../../theme'
 import { barrel, dare } from './barrel'
+import { raise } from './beast'
 import { along, hauled, logLine } from './bridge'
 import { FALLS } from './falls'
 import { TRAM } from './gorge'
@@ -383,15 +384,15 @@ export const DIVE = { lap: 8.5, slide: 1.8, drop: 1.9 }
 export function* alive(stage: Stage, phone: boolean): Steps<Alive> {
   const { track } = stage
   const sample = stage.sample.bind(stage)
-  const make = (
+  const make = function* (
     model: (far: boolean) => T.Group,
     radius: number,
     x: number,
     y: number,
     z: number,
     reach?: number,
-  ) => {
-    const a = actor(model, phone, radius)
+  ): Steps<Actor> {
+    const a = yield* raise(model, phone, radius)
     a.at.set(x, y, z)
     a.reach = reach
     return a
@@ -399,19 +400,19 @@ export function* alive(stage: Stage, phone: boolean): Steps<Alive> {
   const line = logLine(track)
   const mid = along(line, line.long / 2)
   const pool = sample(800)
-  const haul = make(logTrain, 42, mid.x, mid.y + 2, mid.z, 170)
+  const haul = yield* make(logTrain, 42, mid.x, mid.y + 2, mid.z, 170)
   yield 'haul'
-  const pond = make(pondLife, 34, 288, 0, -58, 130)
+  const pond = yield* make(pondLife, 34, 288, 0, -58, 130)
   yield 'pond'
-  const works = make(millWorks, 34, 100, 7, 126, 190)
+  const works = yield* make(millWorks, 34, 100, 7, 126, 190)
   yield 'works'
-  const farm = make(farmLife, 40, 0, 8, 86, 240)
+  const farm = yield* make(farmLife, 40, 0, 8, 86, 240)
   yield 'farm'
-  const cows = make(herd, 28, 24, 2, 122, 130)
+  const cows = yield* make(herd, 28, 24, 2, 122, 130)
   yield 'cows'
-  const birds = make(swallows, 42, pool.x + 10, 14, pool.z - 20, 170)
+  const birds = yield* make(swallows, 42, pool.x + 10, 14, pool.z - 20, 170)
   yield 'birds'
-  const cask = make(barrel, 32, 0, 0, 0, 190)
+  const cask = yield* make(barrel, 32, 0, 0, 0, 190)
   yield 'cask'
   // Only joints are left here: the rig has taken what they carried.
   const kids = (a: Actor) => a.rig.root.children
