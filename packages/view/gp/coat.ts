@@ -924,14 +924,20 @@ export function veiled(
     mask ??= coatMaterial(uniforms, { ...opts, mask: true })
     gl.renderBufferDirect(cam, scene as T.Scene, shape, mask, o, group as never)
   }
-  return {
-    set(half: boolean) {
-      mat.transparent = half
-      mat.blending = half ? T.CustomBlending : T.NoBlending
-    },
-    dispose: () => mask?.dispose(),
+  const set = (half: boolean) => {
+    mat.transparent = half
+    mat.blending = half ? T.CustomBlending : T.NoBlending
   }
+  fading.set(mat, set)
+  return { set, dispose: () => mask?.dispose() }
 }
+
+/**
+ * Coats that can fade. A graphics driver finishes a shader once more for each
+ * way to blend it, which takes a moment, so `GpWorld.rehearse` shows them half
+ * there before anybody drives.
+ */
+export const fading = new WeakMap<T.Material, (half: boolean) => void>()
 
 /** Where the rays of a tunnel are. There is one tunnel in the world at a time. */
 export const scans = {

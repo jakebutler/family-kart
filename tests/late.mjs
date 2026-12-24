@@ -1,7 +1,8 @@
 // Nothing may be built for the graphics chip once somebody drives: a shader
 // that is made in the middle of a race holds up the picture just when a pop or
 // an item appears for the first time. Computer drivers play each arena to the
-// end, and no new shader and no new shape may turn up after the countdown.
+// end. After the countdown no new shader may turn up, no new form of one (see
+// tools/forms.mjs) and no new shape.
 //   node tests/late.mjs [park fort mantel falls ...] [--tier high] [--seed 1]
 // Nothing is really drawn, so it needs neither a graphics card nor a turn.
 import assert from 'node:assert/strict'
@@ -9,6 +10,7 @@ import { existsSync } from 'node:fs'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
 import { blind } from '../tools/blind.mjs'
+import { forms } from '../tools/forms.mjs'
 
 const args = process.argv.slice(2)
 const option = (name, usual) => {
@@ -19,6 +21,9 @@ const tiers = option('tier', 'high,low').split(',')
 const seeds = option('seed', '1').split(',').map(Number)
 const every = Number(option('every', '3'))
 const places = args.length ? args : ['park', 'fort', 'mantel']
+
+/** As many people as play, and mostly four. */
+const PANES = [[0, 1, 2, 3], [0], [0, 1, 2, 3], [1, 2]]
 
 const bundle = await build({
   entryPoints: ['tools/gp-late.ts'],
@@ -68,6 +73,7 @@ try {
         if (/^(clear(Buffer.*)?|blitFramebuffer|generateMipmap)$/.test(name))
           gl[name] = () => {}
     })
+    await page.addInitScript(forms)
     await page.route('http://lab/**', (r) =>
       r.fulfill({
         contentType: 'text/html',
@@ -90,8 +96,8 @@ try {
           if (tier === 'high')
             await page.evaluate((n) => window.late.rung(n), (i * 5) % 6)
           at = await page.evaluate(
-            ([every, view]) => window.late.play(300, every, view),
-            [every, i % 8 === 7 ? 'director' : undefined],
+            ([every, seats, view]) => window.late.play(300, every, seats, view),
+            [every, PANES[i % PANES.length], i % 8 === 7 ? 'director' : null],
           )
         }
         const late = await page.evaluate(() => window.late.late())

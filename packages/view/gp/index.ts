@@ -28,7 +28,7 @@ import { Decals, DECAL } from './decals'
 import { type Place, STILL, Surroundings } from './env'
 import { buildFx } from './fx'
 import { Acting } from './acting'
-import { scanAt } from './coat'
+import { fading, scanAt } from './coat'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
 import { gpKartSteps, type KartView, poseKart, showKart } from './karts'
@@ -1005,9 +1005,23 @@ export class GpWorld {
       this.aside(gl)
     }
     for (const o of cast) o.visible = false
+    const faded = new Set<string>()
     for (const o of cast) {
       o.visible = true
       gl.render(scene, cam)
+      // Whoever comes too near to a lens fades. All coats of a kind are one
+      // shader, so one of each will do.
+      const { material: mat } = o as T.Mesh<T.BufferGeometry, T.Material>
+      const fade = fading.get(mat)
+      // Three calls a thing that is drawn many times over a mesh as well.
+      const many = o instanceof T.InstancedMesh ? 'many ' : ''
+      const kind = fade && many + o.type + mat.customProgramCacheKey()
+      if (kind && !mat.transparent && !faded.has(kind)) {
+        faded.add(kind)
+        fade(true)
+        gl.render(scene, cam)
+        fade(false)
+      }
       o.visible = false
       yield 'first ' + o.type
     }

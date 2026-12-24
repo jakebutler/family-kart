@@ -22,6 +22,12 @@ type Program = { id: number; name: string; type: string; cacheKey: string }
 /** Something that was built while somebody drove. */
 type Late = { what: string; when: string; why: string }
 
+declare global {
+  interface Window {
+    forms: { fresh: string[] }
+  }
+}
+
 const canvas = document.querySelector('canvas')!
 const all = [0, 1, 2, 3]
 const no = [false, false, false, false]
@@ -95,6 +101,7 @@ function watch() {
   gl.renderBufferDirect = (cam, scene, geometry, material, object, group) => {
     const shapes = gl.info.memory.geometries
     once.call(gl, cam, scene, geometry, material, object, group)
+    const shown = window.forms.fresh.splice(0)
     const found = fresh()
     for (const p of found) newest = Math.max(newest, p.id)
     if (!begun) return
@@ -106,6 +113,9 @@ function watch() {
         when,
         why: apart(p),
       })
+    if (!found.length)
+      for (const form of shown)
+        late.push({ what: `form of ${name(object)}`, when, why: form })
     if (gl.info.memory.geometries > shapes)
       late.push({ what: `shape of ${name(object)}`, when, why: '' })
   }
@@ -132,8 +142,9 @@ const api = {
     newest = Math.max(-1, ...programs().map((p) => p.id))
     return programs().length
   },
-  /** Steps on, and draws every so many ticks. True at the end. */
-  play(ticks: number, every: number, view?: 'director') {
+  /** Steps on, and draws every so many ticks: a pane for each of `views`. */
+  play(ticks: number, every: number, views: number[], view: 'director' | null) {
+    race.views = views
     const inputs = new Map<number, Input>()
     for (let i = 0; i < ticks && !race.done; i++) {
       for (const seat of all)
@@ -146,7 +157,7 @@ const api = {
       if (race.battle) stepBattle(race, inputs)
       else stepGp(race, inputs)
       begun = race.gp!.flow !== 'countdown'
-      if (i % every === 0) track!.draw(race, view)
+      if (i % every === 0) track!.draw(race, view ?? undefined)
     }
     return { done: race.done, tick: race.tick, clock: race.battle?.clock }
   },
