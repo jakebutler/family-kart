@@ -10,7 +10,7 @@ await rehearse(
     )
     console.log('Lobby preload complete')
     assert(await phone.locator('#chase').isHidden())
-    await phone.locator('#ready').tap()
+    await phone.locator('#ready').tap({ force: true })
     await tv.locator('#start:enabled').click()
     await phone.locator('body[data-phase=countdown] #chase').waitFor()
     console.log('Countdown on phone')

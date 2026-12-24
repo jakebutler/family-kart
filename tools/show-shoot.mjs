@@ -98,7 +98,7 @@ async function pad(code, w = 844, h = 390, look) {
       (l) => localStorage.setItem('kart:look', String(l)),
       look,
     )
-  await page.goto(`${url}/pad/?room=${code}`)
+  await page.goto(`${url}/pad/?room=${code}&quality=low`)
   return page
 }
 
@@ -163,7 +163,7 @@ const walk = {
       const picker = p.locator('.picker-done')
       if (await picker.isVisible()) await picker.tap()
       if ((await p.locator('#ready').getAttribute('aria-pressed')) !== 'true')
-        await p.locator('#ready').tap()
+        await p.locator('#ready').tap({ force: true })
     }
     await wait(1500)
     await shot(page, 'join-all-ready')
