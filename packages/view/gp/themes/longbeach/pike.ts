@@ -20,7 +20,6 @@ import { Paint } from './floor'
 import {
   bar,
   BUTTER,
-  CHROME,
   CORAL,
   CREAM,
   CYAN,
@@ -73,7 +72,6 @@ function* brushes(stage: Stage, d: number) {
 }
 
 const NIGHT = '#241a6b'
-const SKY = '#2f6fd6'
 const LEMON = '#ffd23c'
 const ORANGE = '#ff8a2a'
 const LIME = '#7be04a'

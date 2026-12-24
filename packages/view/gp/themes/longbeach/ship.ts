@@ -16,13 +16,13 @@ import {
   TURQ,
   WHITE,
 } from './kit'
+import { tea } from './tea'
 
 const HULL = '#2c3a64'
 const BOOT = '#c93a34'
 const FUNNEL = '#ff5238'
 const BRASS = '#f0bd4c'
 const TEAK = '#cda06e'
-
 /** She lies with her bow to the west. The road runs straight along her: metres
  * from her stern are its station less this. */
 const S = BAIL - 8
@@ -651,6 +651,7 @@ export function* ship(stage: Stage) {
   }
   gangway(stage)
   ramp(stage)
+  yield* tea(stage)
 }
 
 /** Two masts with a rope of signal flags from stem to stern. */

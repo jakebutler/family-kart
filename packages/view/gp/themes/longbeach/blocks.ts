@@ -1,18 +1,17 @@
 import type { GpBlock } from '../../../../gp/types'
 import { beam } from '../../course'
-import { type Bag, ease } from '../../mesh'
-import { ball, hoop, lathe } from '../../shapes'
+import { ease } from '../../mesh'
+import { ball, hoop } from '../../shapes'
 import type { Stage } from '../../stage'
-import { CREAM, CYAN, MAT, off, PINK, TURQ, WHITE } from './kit'
+import { CREAM, MAT, off, PINK, TURQ } from './kit'
 import { between } from './street'
 
 /** What stands in the road and splits it. None of it hides the way ahead. */
 export function block(stage: Stage, b: GpBlock): boolean {
   if (b.look === 'chain') chain(stage, b)
-  else if (b.look === 'funnel') funnel(stage, b)
   else if (b.look === 'lane') lane(stage, b)
-  // The racks of Julia's shop belong to her house.
-  else if (b.look !== 'shop') return false
+  // The stacks belong to the ship, and the racks to Julia's house.
+  else if (b.look !== 'shop' && b.look !== 'funnel') return false
   return true
 }
 
@@ -98,172 +97,6 @@ function chain(stage: Stage, { s0, s1 }: GpBlock) {
     b.glow = 0
     b.home()
   })
-}
-
-const ORANGE = '#ff5238'
-
-/**
- * A funnel of the Queen: her red stacks lean back. It stands on legs, so that
- * the lens, which rides behind a kart, looks through below.
- */
-function funnel(stage: Stage, o: GpBlock) {
-  const s = (o.s0 + o.s1) / 2
-  const p = between(stage, s)
-  const lat = (o.lat0 + o.lat1) / 2
-  const [x, y, z] = off(p, lat)
-  const [w, d] = [(o.lat1 - o.lat0) / 2, (o.s1 - o.s0) / 2]
-  stage.plot.at(s).forEach((b, level) => {
-    const far = level === 1
-    const n = far ? 14 : 48
-    b.place(x, y, z, p.yaw)
-    /** Turned like a pot, but longer than wide, and leaning toward the stern. */
-    const oval = (from: number, lean = 0) =>
-      b.rework(from, (v) =>
-        v.set(v.x * w, v.y, v.z * d + Math.max(0, v.y - 5) * lean),
-      )
-    b.kind = MAT.gloss
-    let from = b.pos.length
-    // A low house that karts drive round, with a bench along it.
-    lathe(
-      b,
-      (j) => ['#e2304f', WHITE, WHITE, '#cda06e'][j % 4],
-      0,
-      0,
-      0,
-      [
-        [0.98, 0],
-        [0.98, 0.3],
-        [0.96, 0.32],
-        [0.94, 1.05],
-        [1, 1.1],
-        [1, 1.24],
-        [0, 1.24],
-      ],
-      n,
-    )
-    oval(from)
-    if (!far) portholes(b, w, d)
-    b.kind = MAT.gloss
-    for (let i = 0; i < 10; i++) {
-      const a = ((i + 0.5) / 10) * Math.PI * 2
-      const [u, v] = [Math.cos(a) * w * 0.82, Math.sin(a) * d * 0.82]
-      b.tube(WHITE, u, 1.2, v, 0.13, u, 5.2, v, 0.13, far ? 5 : 12, false)
-    }
-    // The stack.
-    from = b.pos.length
-    lathe(
-      b,
-      WHITE,
-      0,
-      0,
-      0,
-      [
-        [0, 5],
-        [0.92, 5],
-        [1.02, 5.14],
-        [1.02, 5.4],
-        [0.9, 5.5],
-      ],
-      n,
-    )
-    lathe(
-      b,
-      (j) =>
-        [ORANGE, '#20202c', ORANGE, '#20202c', ORANGE, '#16161f', '#16161f'][
-          j
-        ] ?? '#16161f',
-      0,
-      0,
-      0,
-      [
-        [0.86, 5.4],
-        [0.86, 8.4],
-        [0.86, 8.65],
-        [0.86, 11.2],
-        [0.86, 11.45],
-        [0.86, 13.4],
-        [0.88, 13.42],
-        [0.88, 15.6],
-        [0.78, 15.7],
-        [0.76, 14.8],
-      ],
-      n,
-    )
-    oval(from, 0.16)
-    b.kind = MAT.chrome
-    // Steam pipes up its front, and stays of wire.
-    if (!far)
-      for (const k of [-0.32, 0.32])
-        b.tube(
-          '#e6edf5',
-          k,
-          5.4,
-          d * 0.9,
-          0.09,
-          k * 0.9,
-          14.6,
-          d * 0.92 + 1.5,
-          0.09,
-          10,
-        )
-    b.kind = MAT.plain
-    b.glow = 1
-    const bulbs = far ? 8 : 30
-    for (let i = 0; i < bulbs; i++) {
-      const a = (i / bulbs) * Math.PI * 2
-      ball(
-        b,
-        ['#ffe7a6', CYAN, PINK][i % 3],
-        Math.cos(a) * w * 1.04,
-        5.27,
-        Math.sin(a) * d * 1.04,
-        0.1,
-        0.1,
-        far ? 5 : 8,
-        far ? 3 : 5,
-      )
-    }
-    b.glow = 0
-    b.home()
-  })
-  stage.lamp({ x, y, z }, '#ffcf8a', 14, 1.1, 5)
-}
-
-function portholes(b: Bag, w: number, d: number) {
-  for (let i = 0; i < 12; i++) {
-    const a = ((i + 0.5) / 12) * Math.PI * 2
-    const [u, v] = [Math.cos(a) * w * 0.95, Math.sin(a) * d * 0.95]
-    const l = Math.hypot(Math.cos(a) / w, Math.sin(a) / d)
-    const [nx, nz] = [Math.cos(a) / w / l, Math.sin(a) / d / l]
-    b.kind = MAT.chrome
-    b.tube(
-      '#f0c25a',
-      u,
-      0.68,
-      v,
-      0.2,
-      u + nx * 0.05,
-      0.68,
-      v + nz * 0.05,
-      0.18,
-      16,
-    )
-    b.kind = MAT.plain
-    b.glow = 0.7
-    b.tube(
-      '#ffe2a0',
-      u,
-      0.68,
-      v,
-      0.13,
-      u + nx * 0.06,
-      0.68,
-      v + nz * 0.06,
-      0.13,
-      14,
-    )
-    b.glow = 0
-  }
 }
 
 /** A guide between two lanes: a rail of plastic with light in it. */

@@ -3,15 +3,21 @@ import type { Input } from '../packages/contracts'
 import { gpBot, type GpSkill } from '../packages/gp/ai'
 import { auditCourse, auditRace } from '../packages/gp/audit'
 import {
+  BAIL,
   BOW,
-  CREST,
-  LIP,
+  BUMP,
+  DRAIN,
+  LANES,
+  LIFT,
   longbeachCourse as course,
-  SAND,
-  SEA0,
-  SEA1,
+  PIPE0,
+  PIPE1,
+  RIDE,
+  SHOP,
+  TOP,
 } from '../packages/gp/courses/longbeach'
 import { initGp, stepGp } from '../packages/gp/race'
+import { place } from '../packages/gp/rides/mag'
 import { at, compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
 import { createRace } from '../packages/sim'
@@ -28,11 +34,27 @@ type Way = {
   first(lat: number, y: number): boolean
 }
 const WAYS: Way[] = [
-  { name: "Julia's shop", s0: 20, s1: 84, at: 54, first: (l) => l < -8.4 },
-  { name: 'high track', s0: 236, s1: 376, at: 306, first: (l) => l < -9 },
-  { name: 'sun deck', s0: 622, s1: 790, at: 690, first: (l) => l < -8.8 },
-  { name: 'wreck', s0: 792, s1: 866, at: 830, first: (l) => l < 0 },
-  { name: 'pier', s0: 975, s1: 1140, at: 1060, first: (_, y) => y > 8 },
+  {
+    name: 'lift',
+    s0: LIFT,
+    s1: LIFT + 72,
+    at: LIFT + 36,
+    first: (l) => l < 0,
+  },
+  {
+    name: 'sun deck',
+    s0: BAIL + 26,
+    s1: BOW,
+    at: BAIL + 78,
+    first: (l) => l < -8.8,
+  },
+  {
+    name: "Julia's shop",
+    s0: SHOP - 8,
+    s1: SHOP + 36,
+    at: SHOP + 14,
+    first: (l) => l < -8.7,
+  },
 ]
 
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1)
@@ -136,25 +158,46 @@ describe('Retro Row GP', () => {
     }
   })
 
-  it('rides like a coaster', () => {
+  it('rides like a coaster, and turns over twice', () => {
     const y = (s: number) => at(track, s, 0).y
     // Up the hill, over the top, and down in the length of a breath.
-    expect(y(CREST) - y(100)).toBeGreaterThan(20)
-    expect(y(CREST) - y(306)).toBeGreaterThan(18)
-    // Off a real bow into real water, then out of the top of a wave.
-    expect(y(BOW)).toBeGreaterThan(14)
-    expect(y((SEA0 + SEA1) / 2)).toBeLessThan(-8)
-    expect(y(LIP)).toBeGreaterThan(14)
-    expect(y(SAND)).toBeLessThan(3)
+    expect(y(TOP) - y(LIFT)).toBeGreaterThan(22)
+    expect(y(RIDE.over) - y(RIDE.out)).toBeGreaterThan(20)
+    const up = (s: number) => place(track, s, 0).uy
+    const least = (s0: number, s1: number) => {
+      let low = 1
+      for (let s = s0; s < s1; s += 2) low = Math.min(low, up(s))
+      return low
+    }
+    expect(least(RIDE.loop, RIDE.gap)).toBeLessThan(-0.95)
+    expect(least(RIDE.screw, RIDE.end)).toBeLessThan(-0.9)
+    // Off a real bow into a wave that one can drive right round.
+    expect(y(BOW) - y(PIPE0)).toBeGreaterThan(10)
+    const pipe = track.rides?.find((r) => r.kind === 'mag' && r.pipe)
+    expect(pipe).toMatchObject({ s0: PIPE0, s1: PIPE1 })
+    expect(PIPE1 - PIPE0).toBeGreaterThan(240)
   })
 
-  it('changes on the last lap', () => {
-    const last = track.hazards.filter((h) => h.lap0 === 3)
-    expect(last.map((h) => h.look)).toEqual(['rush', 'pinball'])
-    // The ship is under way, so her bow throws everybody further.
-    const extra = track.pads.filter((p) => p.lap0 === 3)
-    expect(extra.length).toBeGreaterThan(1)
-    for (const p of extra) expect(p.s).toBeGreaterThan(BOW - 30)
+  it('has a pinball table as wide as a street and as long as two', () => {
+    expect(DRAIN - LANES).toBeGreaterThan(200)
+    for (let s = LANES + 8; s < DRAIN - 30; s += 10) {
+      const p = track.samples[s / 2]
+      expect(p.leftW + p.rightW).toBeGreaterThan(20)
+    }
+    const looks = track.hazards
+      .filter((h) => h.s > LANES && h.s < DRAIN)
+      .map((h) => h.look)
+    for (const look of ['bumper', 'sling', 'flipper', 'longflipper', 'target'])
+      expect(looks).toContain(look)
+    const bumpers = track.hazards.filter((h) => h.look === 'bumper')
+    expect(bumpers.length).toBeGreaterThan(2)
+    expect(bumpers[0].s).toBe(BUMP)
+  })
+
+  it('has more balls on the table, and ghosts on deck, on the last lap', () => {
+    const last = track.hazards.filter((h) => h.lap0 === 3).map((h) => h.look)
+    expect(last).toContain('pinball')
+    expect(last).toContain('ghosts')
   })
 
   it('says something kind or silly to whoever runs into things', () => {
@@ -164,4 +207,61 @@ describe('Retro Row GP', () => {
       expect(text, h.look).toMatch(/^.{4,18}$/)
     }
   })
+})
+
+describe('nobody hangs or falls in Long Beach', () => {
+  type Drive = (t: number) => Partial<Input>
+  const hands: Record<string, Drive> = {
+    left: () => ({ steer: -1 }),
+    right: () => ({ steer: 1 }),
+    waving: (t) => ({ steer: Math.floor(t / 23) % 2 ? 1 : -1 }),
+    'on the brake': () => ({ gas: false, brake: true }),
+    asleep: () => ({ gas: false }),
+  }
+  const mags = (course.rides ?? []).filter((r) => r.kind === 'mag')
+
+  it.each(mags.map((r) => ({ r, what: `${r.look ?? 'mag'} at ${r.s0}` })))(
+    '$what',
+    ({ r }) => {
+      for (const [name, hand] of Object.entries(hands))
+        for (const share of [0.02, 0.2, 0.34, 0.5, 0.75]) {
+          const from = Math.round(r.s0 + (r.s1 - r.s0) * share)
+          const where = `${name} from ${from}`
+          const race = createRace([0], 5)
+          race.cpu = [0]
+          initGp(race, track, {
+            klass: 'rally',
+            laps: 3,
+            hazards: true,
+            tune: defaultTune(),
+            liveTune: false,
+            assists: [false, false, false, false],
+            autoGas: [false, false, false, false],
+          })
+          const gp = race.gp!
+          const k = gp.karts[0]
+          const inputs = new Map<number, Input>()
+          while (gp.flow === 'countdown') stepGp(race, inputs)
+          const f = place(track, from, 0)
+          Object.assign(k, { x: f.x, y: f.y, z: f.z, vx: 0, vy: 0, vz: 0 })
+          k.yaw = Math.atan2(f.fx, -f.fz)
+          k.wrapS = from
+          k.projI = Math.round(from / 2)
+          let still = 0
+          let last = from
+          for (let t = 0; t < 60 * 60 && k.wrapS < r.s1; t++) {
+            // It has not passed the start line, so the race takes it for lost.
+            k.lostTicks = 0
+            const own = { steer: 0, gas: true, brake: false, ...hand(t) }
+            inputs.set(0, own as Input)
+            stepGp(race, inputs)
+            for (const e of gp.events) expect(e.kind, where).not.toBe('rescue')
+            still = k.wrapS > last + 0.02 ? 0 : still + 1
+            last = Math.max(last, k.wrapS)
+            expect(still, `${where} at ${k.wrapS}`).toBeLessThan(90)
+          }
+          expect(k.wrapS, where).toBeGreaterThanOrEqual(r.s1)
+        }
+    },
+  )
 })

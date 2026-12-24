@@ -126,56 +126,58 @@ floors while you climb it, and the dragon is lit from within.
 
 ## Long Beach: Retro Row GP (`longbeach`)
 
-_Neon, a roller coaster, an ocean liner and one enormous wave._
+_Upside down, and pinball: neon, a coaster, an ocean liner and one enormous
+wave._
 
-**Place.** Fourth Street's Retro Row with its neon and thrift shops, the old
-Pike amusement pier and its Cyclone Racer wooden coaster, the **Queen Mary**,
-the harbour with cranes and the painted oil islands, the aquarium. **Julia**
-lives here with **Jojo**, a fat bunny: he must appear in person and enormous.
+**Place.** Fourth Street's Retro Row with its neon and second-hand shops, the
+old Pike amusement pier, its Cyclone Racer coaster of wood, the **Queen Mary**,
+the harbour with its cranes and its oil islands in fancy dress, the aquarium.
+**Julia** lives here with **Jojo**, a fat cat in dark brown and black stripes
+with a white belly and white paws. She must appear in person and enormous.
 
-**Rhythm.** Swing: long flowing dips, then a plunge. The surf-rock course.
+**Its own things.** A road that turns over (a loop, a corkscrew, a wave that one
+drives right round), and a street that is a pinball table.
+
+**Rhythm.** Swing: a street, a plunge, a breath on deck, a roar, a clatter.
 
 **Colours.** Turquoise, coral, butter yellow, cream, chrome. Night: hot pink and
 cyan neon on wet asphalt, a sea that glows blue where you touch it.
 
-**Laps.** 1: bright noon, bleached colours, gulls. 2: peach and magenta sunset.
-3: **neon night**: every sign, the Ferris wheel and the ship's lights are on, the
-sea shines, and the wave is bigger.
+**Laps.** 1: clear noon. 2: golden hour; the sun stands low in the bright end of
+the wave. 3: **neon night**: every sign, the wheel and the coaster are lit, the
+moon stands in the wave and the wave shines, fireworks, ghosts at tea on the
+ship and more balls on the table.
 
-**The lap (about 1250 m)**
+**The lap (1454 m)**
 
-1. _Retro Row_ (0–150). Diner, record shop, cinema with a marquee that changes
-   each lap, thrift racks, lowriders that hop at the kerb (`spring` or
-   `patrol`). Julia's vintage shop. A **parade balloon of Jojo** floats over
-   the street and dips (`swoop`), slow and enormous.
-2. _Cyclone Racer_ (150–380). Onto the **wooden roller coaster**: click-clack up
-   the lift hill, over the top with the whole harbour in view, a stomach drop,
-   a banked wooden bowl. A coaster train runs on the twin track beside and over
-   you. **Split**: the upper track (steeper, coins, needs nerve) or the service
-   road beneath, among the beams.
-3. _Queen Mary_ (380–610). Up the gangway onto the deck: three red funnels that
-   blow steam, lifeboats, deck chairs, a shuffleboard with sliding discs
-   (`cross`). **Split**: the promenade deck or up to the sun deck. Then off the
-   bow with a blast of the horn.
-4. _The Harbor_ (610–830). Dive in: shipwreck, anchor chains, an octopus with a
-   traffic job, jellyfish that bounce you, a friendly ray, a submarine. A fast
-   current runs through the ship's propeller hub.
-5. _The Big One_ (830–960). You surge up **inside a curling monster wave**: a
-   turquoise tube that spins and roars, light through the lip, foam at your
-   back, a surfing pelican beside you. It spits you out into the air.
-6. _Sand and Oil Islands_ (960–1100). A long low glide or jump across the beach
-   to the boardwalk; the painted oil islands with fake waterfalls behind; beach
-   volleyball with a ball far too large.
-7. _Pike Arcade_ (1100–1250). Beneath the Ferris wheel, through a pinball
-   machine of a street with bumpers, back to the neon.
+1. _Retro Row_ (0–81). Shops with things in their windows, the Art Theatre with
+   its marquee, a chrome diner called The Fat Cat, lowriders that hop.
+2. _Click Clack Hill_ (81–191). The lift hill of the Cyclone Racer. **Split**:
+   the train's track with its chain, which pulls, or the painters' planks, which
+   have the money. The bay opens on the left.
+3. _Jojo's Yawn_ (191–244). Over the top, and straight down through her mouth.
+4. _Loop the Lunch_ (244–339), _Cyclone Bowl_ (343–459) and _The Hairdo Ruiner_
+   (459–619). A full loop, a banked bowl that is a bowling alley, and a
+   corkscrew over the street where the lap began. A train full of people who
+   scream runs on the track beside you.
+5. _The Queen Mary_ (619–731). Shuffleboard, a seal in a sailor's hat and three
+   red stacks. **Split**: the promenade, or up to the sun deck. Then full speed
+   off the bow.
+6. _The Big One_ (731–1000). Straight into the barrel of a wave as high as a
+   house. You may drive up its wall and over its roof; dolphins leap across,
+   kelp and fish stand in the glass, and Jojo surfs beside you, unimpressed.
+7. _The Pike Pinball_ (1000–1288). The plunger shoots you up and round to a
+   table two hundred metres long: lanes that spell P, I, K and E, bumpers,
+   slingshots, flippers, drop targets, two ramps, and a score that counts.
+8. _Neon Lane_ (1288–1454). Roller skaters, a gull with other people's chips,
+   and Julia's Second Chances. **Split**: the street, or straight through her
+   shop between the racks.
 
-**Creatures and jokes.** Jojo on billboards ("Jojo for Mayor: more snacks"), on a
-diner stool, on a lifeguard tower, never moving much. Pelicans, a harbour seal
-in a sailor hat. "Julia's Second Chances: clothes and otherwise", "Retro Roe:
-vintage caviar", "Please do not feed Jojo. He has eaten".
-
-**Wild idea to make real.** On the last lap the Queen Mary has got under way:
-smoke, bow wave, moving lights, and the leap off the bow is longer.
+**Creatures and jokes.** Jojo asleep in a hat box on Julia's roof ("It fits."),
+"Jojo for mayor: longer naps", "Lost: one sock" and, a few doors on, "Found: one
+sock", "Cat on duty. Asleep.", "Please do not drive on deck", a cat of sand that
+children have nearly finished, an octopus in the aquarium's window that has seen
+it all.
 
 ---
 

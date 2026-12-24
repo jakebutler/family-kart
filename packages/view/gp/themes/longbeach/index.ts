@@ -3,6 +3,8 @@ import type { Theme } from '../../theme'
 import { bay } from './bay'
 import { block } from './blocks'
 import { cast } from './cast'
+import { crate } from './crates'
+import { festive } from './festive'
 import { fx } from './fx'
 import { ground, land, look, PLANK, rail, spans, tones, verge } from './ground'
 import { MAT } from './kit'
@@ -55,6 +57,8 @@ export const longbeach: Theme = {
     shore,
     (stage) => stage.over(0, 'RETRO ROW GP', 'check', 7.6, 14, 2.9, '#ff7a63'),
   ],
+  festive,
+  toys: { crate },
   cast,
   fx,
   water: {
