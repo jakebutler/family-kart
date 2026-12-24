@@ -4,6 +4,7 @@ import { castRoles } from '../../cast'
 import { ground, land, look, rail, verge } from './ground'
 import { LAP, R, ROOMS } from './layout'
 import { LAWN, MEADOW, MUD } from './palette'
+import { room } from './room'
 import { sky } from './sky'
 
 export const rosemary: Theme = {
@@ -28,7 +29,7 @@ export const rosemary: Theme = {
   ],
   clearings: [],
   plant() {},
-  build: [],
+  build: [room],
   cast: (stage, phone) => castRoles(stage.track, phone, {}),
   sky,
 }
