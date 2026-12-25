@@ -75,12 +75,14 @@ const FOV = 65
  */
 const FIRM = 10
 const LAG = 0.6
+/** How far below the middle of the picture a kart may be, in radians. */
+const LOW = 0.46
 /** The most that it looks aside, and how much of the way to somebody. */
 const ASIDE = 0.15
 const PART = 0.4
 
 /** How far a lens may rise over its kart when there is a wall at its back. */
-const TILTS = [0, 0.3, 0.56, 0.78, -0.17, -0.3]
+const TILTS = [0, 0.24, 0.42, -0.17, -0.3]
 /** Under a roof it may only stoop. */
 const STOOPS = [0, -0.17, -0.3]
 
@@ -361,13 +363,17 @@ export function frameLens(
     cy + Math.cos(t * 36) * shake,
     cz,
   )
-  // The steeper it looks down, the nearer to the kart, so that the kart stays
-  // well inside the picture.
+  // From high up it looks as far ahead as it can with the kart still low in
+  // the picture. That way one also sees whom one drives at from there.
+  const wide = Math.hypot(cx - st.x, cz - st.z)
+  const over = cy - st.y - 1.2
+  const down = Math.max(0.15, Math.atan2(over + 0.5, wide) - LOW)
   const look =
-    8 *
-    (0.45 + 0.55 * part) *
-    (1 - 0.8 * intro) *
-    (1 - 0.72 * Math.max(0, st.tilt))
+    Math.max(
+      0.6,
+      Math.min(8 * (0.45 + 0.55 * part), over / Math.tan(down) - wide),
+    ) *
+    (1 - 0.8 * intro)
   cam.up.set(0, 1, 0)
   const to = st.yaw + st.peek * 1.6 + st.aside
   cam.lookAt(
