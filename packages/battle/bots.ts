@@ -5,7 +5,7 @@ import type { GpKart, GpProjectile } from '../gp/types'
 import type { Race } from '../sim'
 import { DARK_WARN } from './drive'
 import { PAW_HIT, PAW_WARN, standing } from './engine'
-import { HELD, HORN } from './items'
+import { HELD, HORN, SHELL } from './items'
 import {
   flood,
   navOf,
@@ -629,7 +629,7 @@ function decide(
       continue
     }
     // Aim at where it will be.
-    const t = far / 19
+    const t = far / SHELL
     const want = Math.atan2(dx + o.vx * t, -(dz + o.vz * t))
     const err = Math.abs(wrapPi(want - k.yaw + off))
     if (item === 'peel') {
