@@ -146,8 +146,9 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
   // ---- The shelf --------------------------------------------------------
   const long = s.x1 - s.x0
   const deep = s.back - s.front
-  for (let i = 0; i < 4; i++) {
-    const w = long / 4
+  // Five lengths, so that no joint shows between the globes.
+  for (let i = 0; i < 5; i++) {
+    const w = long / 5
     const x = s.x0 + w * (i + 0.5)
     put(x, 0, 0, 0, (b) => {
       b.kind = KIND.wood

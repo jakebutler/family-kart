@@ -101,7 +101,7 @@ b.disc('tower', WEST + 14, 0, 3.2, 8)
     y: -1.5,
     r: 2.2,
     vy: 20,
-    to: [x + 2, 1],
+    to: [x - 3, 1],
     look: 'trampoline',
   })
 }

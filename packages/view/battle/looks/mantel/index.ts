@@ -159,8 +159,9 @@ export const MANTEL_LOOK: ArenaLook = {
           // Strokes of a broad brush that went round and round.
           const [p, q] = [x - room.x, z - room.z]
           const d = Math.hypot(p, q)
-          const m = noise2(Math.atan2(p, q) * d * 0.13 + i, d * 1.25)
-          const f = smooth(0.4, 0.66, n * 0.62 + m * 0.4)
+          const m = noise2(Math.abs(Math.atan2(p, q)) * d * 0.13 + i, d * 1.25)
+          const k = 0.4 * smooth(6, 18, d)
+          const f = smooth(0.4, 0.66, n * (1.02 - k) + m * k)
           // Deep snow by the glass, and round water a darker shore.
           // Not too loud: karts have to stand out from it, in a small pane too.
           const side = sideOf(room, two, x, z) + (n - 0.5) * 9

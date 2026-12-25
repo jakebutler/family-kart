@@ -20,6 +20,7 @@ import {
   pane,
   pipe,
   ring,
+  sagged,
   skin,
   smooth,
   SNOW,
@@ -812,6 +813,32 @@ export const LINDSAY: Record<
 export function* dressLindsay(site: Site, i: number) {
   drawGrove(site, i, spotFor(site, i, WAY.lindsay, 30))
   yield 'grove'
+  // Lights from the tower to the glass all round.
+  const room = site.def.rooms[i]
+  const top = site.def.blocks.find((q) => q.look === 'tower')
+  if (top)
+    for (let k = 0; k < 9; k++) {
+      const a = 0.35 + (k / 9) * PI * 2
+      const [x, z] = [top.x + Math.sin(a) * 3.1, top.z - Math.cos(a) * 3.1]
+      const at = Math.atan2(
+        x + Math.sin(a) * 24 - room.x,
+        room.z - z + Math.cos(a) * 24,
+      )
+      const line = sagged(
+        [x, top.y1 + 3.5, z],
+        bender(site, i, at)(0, 11.4, 0.4),
+        2.2,
+        20,
+      )
+      site.both(i, (b, far) => {
+        b.away = 6
+        string(b, line, far ? 2.4 : 1.2, 0.16, [
+          '#ffd27a',
+          k % 2 ? '#ff9a3c' : '#8fd4ff',
+        ])
+      })
+    }
+  yield 'strings'
   onRim(site, i, spotFor(site, i, 0.42, 4.5), pickers)
   yield 'folk'
   for (const a of along(site, i, 'lindsay', 7)) {
