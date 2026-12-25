@@ -64,7 +64,7 @@ import {
 } from './types'
 
 /** How long nothing can touch a driver who has just lost a balloon. */
-export const MERCY = Math.round(2.4 * HZ)
+export const MERCY = Math.round(2.8 * HZ)
 /** When the last part begins, and when it is over whatever happens. */
 export const SUDDEN_AT = 90 * HZ
 export const LIMIT = 150 * HZ
@@ -104,18 +104,23 @@ export type BattleInit = {
   level?: BattleState['level']
 }
 
-/** The rules of the road for an arena: as in a Grand Prix, but shorter. */
+/** How fast karts turn here, in radians a second, slow and at full speed. */
+const TURN_LOW = 2.85
+const TURN_TOP = 2.5
+
+/** The rules of the road for an arena: a Grand Prix with a tighter wheel. */
 export function battleTune(tune: GpTune | undefined, def: ArenaDef): GpTune {
   const t = clampTune(tune ?? ({} as GpTune))
-  const { pace } = def
-  // Turning at any speed is just as it is on a road at that speed.
-  const top = t.vmax3 * t.classRallyVmax
-  const u =
-    (top * pace - t.turnRatePeakSpeed) / Math.max(1, top - t.turnRatePeakSpeed)
+  void def
   return {
     ...t,
-    turnRateFloor:
-      t.turnRatePeak + (t.turnRateFloor - t.turnRatePeak) * Math.max(0.05, u),
+    // Tighter than on a road: one wants to face somebody, and at once.
+    turnRatePeak: TURN_LOW,
+    turnRateFloor: TURN_TOP,
+    wallRestitution: 0.16,
+    wallSpeedLoss: 0.1,
+    wallSlideKeep: 0.98,
+    wallAlign: 0.5,
     mushroomMul: 1.62,
     mushroomSec: 1.15,
     padBoostMul: 1.45,
@@ -124,9 +129,9 @@ export function battleTune(tune: GpTune | undefined, def: ArenaDef): GpTune {
     trickBoostSec: 0.6,
     starVmax: 1.22,
     starTicks: 330,
-    boxRespawn: 270,
-    rouletteTicks: 66,
-    rouletteStopAfter: 24,
+    boxRespawn: 150,
+    rouletteTicks: 48,
+    rouletteStopAfter: 20,
   }
 }
 
@@ -157,6 +162,9 @@ function blankDriver(seat: number): BattleDriver {
     aim: -1,
     aimT: 0,
     locked: false,
+    shots: 0,
+    glance: 0,
+    glanceT: 0,
   }
 }
 
@@ -183,7 +191,7 @@ export function initBattle(race: Race, init: BattleInit) {
       speed: k.stats.speed * def.pace,
       accel: k.stats.accel * def.pace,
     }
-    const p = def.spawns[(i + race.seed) % def.spawns.length]
+    const p = def.spawns[(i + 2 * race.seed) % def.spawns.length]
     k.x = p.x
     k.z = p.z
     k.yaw = p.yaw
@@ -422,6 +430,7 @@ function pop(race: Race, seat: number, by: number, cause: Cause) {
   if (d.balloons <= 0) {
     d.out = tick
     k.item = null
+    d.shots = 0
     k.rouletteTicks = 0
     k.starTicks = 0
     k.bubbleTicks = 0
@@ -572,6 +581,31 @@ function clashes(race: Race) {
       }
     }
 }
+
+/** Two karts nose to nose do not hold each other up: each slips to its right. */
+function passBy(race: Race) {
+  const gp = race.gp!
+  const near = gp.tune.kartRadius * 2 + 0.4
+  for (const a of gp.karts)
+    for (const b of gp.karts) {
+      if (a.seat >= b.seat || a.mode !== 'ground' || b.mode !== 'ground')
+        continue
+      if (!standing(race, a.seat) || !standing(race, b.seat)) continue
+      const dx = b.x - a.x
+      const dz = b.z - a.z
+      const far = Math.hypot(dx, dz) || 1e-6
+      if (far > near || Math.abs(a.y - b.y) > 1) continue
+      const at = (dx * fwdX(a.yaw) + dz * fwdZ(a.yaw)) / far
+      const back = -(dx * fwdX(b.yaw) + dz * fwdZ(b.yaw)) / far
+      if (at < 0.5 || back < 0.5) continue
+      for (const k of [a, b]) {
+        k.x += Math.cos(k.yaw) * SLIP
+        k.z += Math.sin(k.yaw) * SLIP
+      }
+    }
+}
+/** Metres a tick. */
+const SLIP = 0.06
 
 /** Walls that slide: which pattern comes next, and how far they are. */
 function stepWalls(s: Space, race: Race) {
@@ -919,7 +953,7 @@ export function stepBattle(race: Race, inputs: ReadonlyMap<number, Input>) {
     const input = inputs.get(k.seat) ?? REST
     const px = k.x
     const pz = k.z
-    readControls(s, gp, k, d, input)
+    readControls(s, gp, k, d, input, !race.cpu?.includes(k.seat))
     stepKart(s, st, gp, k, d, legacy, tick)
     landTrick(gp, k, tick)
     takePads(s, gp, k, d, tick)
@@ -941,6 +975,7 @@ export function stepBattle(race: Race, inputs: ReadonlyMap<number, Input>) {
   const parked = [false, false, false, false]
   for (const k of race.karts) parked[k.seat] = !standing(race, k.seat)
   resolveContacts(gp, tick, parked)
+  passBy(race)
   for (const k of gp.karts)
     if (!parked[k.seat]) settle(s, gp, k, st.drivers[k.seat], tick)
   takeBoxes(s, race)

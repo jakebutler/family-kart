@@ -33,7 +33,7 @@ export function battleStatus(state: Status) {
     )
     balloons.forEach((icon, i) => {
       icon.classList.toggle('gone', i >= n)
-      icon.classList.toggle('spare', i >= 3)
+      icon.classList.toggle('spare', i >= 5)
     })
   }
   const time =

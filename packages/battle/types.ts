@@ -244,6 +244,11 @@ export type BattleDriver = {
   aimT: number
   /** Does it hold something to throw at whom it aims at? */
   locked: boolean
+  /** Shells that are left of what it holds, or 0. */
+  shots: number
+  /** Which way a wall turns it that it ran into, and for how many ticks. */
+  glance: number
+  glanceT: number
 }
 
 /**
@@ -317,8 +322,8 @@ export type BattleState = {
   level: 'easy' | 'normal' | 'hard'
 }
 
-export const START_BALLOONS = 3
+export const START_BALLOONS = 5
 /** Seconds between the peels of somebody who is out. */
 export const PRANK_EVERY = 9
 /** The most that anybody can hold, with stolen ones. */
-export const MOST_BALLOONS = 5
+export const MOST_BALLOONS = 6

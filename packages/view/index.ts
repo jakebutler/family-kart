@@ -27,6 +27,8 @@ import {
 import { arch, checkpoint } from './arch'
 import { arena } from '../battle/session'
 import { gpTrack } from '../gp/session'
+import type { BattleWorld } from './battle'
+import type { Spots } from './battle/spots'
 import type { GpQuality, GpWorld, Lease, Pace } from './gp'
 import { loadTheme } from './gp/themes'
 import type { GpWorldOpts } from './gp'
@@ -577,6 +579,11 @@ export class Track {
   /** What the pane of somebody who is out shows, and how. */
   watching(seat: number): string {
     return this.gpWorld?.captions[seat] ?? ''
+  }
+  /** Where the others are on the pane of a driver in a battle. */
+  spots(seat: number): Spots | undefined {
+    const world = this.gpWorld as BattleWorld | undefined
+    return world?.spots?.[seat]
   }
   /** Somebody who is out wants to see another driver. */
   another(seat: number) {
