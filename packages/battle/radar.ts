@@ -21,12 +21,12 @@ export type RadarView = {
 }
 
 /** Metres from the middle of the picture to its rim. */
-const REACH = { park: 44, fort: 25, mantel: 31 }
+const REACH = { park: 44, fort: 32, mantel: 40 }
 /**
- * In the fort the others only show up now and then, as they were at that
- * moment. Else nobody would ever be surprised round a corner.
+ * Ticks from one look at the others to the next, 0 for all the time. People
+ * have to find each other, so nobody is hidden in any arena.
  */
-const PING = { park: 0, fort: 132, mantel: 0 }
+const PING = { park: 0, fort: 0, mantel: 0 }
 const PX = 6
 
 const floors = new Map<string, HTMLCanvasElement>()
