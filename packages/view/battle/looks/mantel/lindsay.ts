@@ -831,11 +831,9 @@ export function* dressLindsay(site: Site, i: number) {
         20,
       )
       site.both(i, (b, far) => {
-        b.away = 6
-        string(b, line, far ? 2.4 : 1.2, 0.16, [
-          '#ffd27a',
-          k % 2 ? '#ff9a3c' : '#8fd4ff',
-        ])
+        // Whoever the geyser throws up in a shaken globe comes close.
+        const hues = ['#ffd27a', k % 2 ? '#ff9a3c' : '#8fd4ff']
+        string(b, line, far ? 2.4 : 1.2, 0.16, hues, undefined, true)
       })
     }
   yield 'strings'

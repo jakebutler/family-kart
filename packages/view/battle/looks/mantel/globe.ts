@@ -17,6 +17,7 @@ import {
   ring,
   skin,
   smooth,
+  snowPad,
   sprig,
   tone,
   type V3,
@@ -490,6 +491,9 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
       )
     }
   })
+  // Its feet stand in heaps of snow. Karts brush them, so nothing hard there.
+  for (const e of [-1, 1])
+    snowPad(b, e * (r + 0.5), -0.05, 0, 1.15, 0.95, 0.85, i * 3 + e, 2.2)
   for (const s of far ? [1] : [-1, 1]) {
     b.place(p.x, p.y, p.z, s > 0 ? p.yaw : p.yaw + PI)
     // Bows on its shoulders.
@@ -502,28 +506,6 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
         0.66,
         0.62 * k0,
       )
-    // Porcelain pots at its feet.
-    for (const e of [-1, 1]) {
-      const x = e * (r + 0.66)
-      as(b, KIND.gloss, () => {
-        lathe(
-          b,
-          '#fbf6ea',
-          x,
-          -0.1,
-          0,
-          [
-            [0.5, 0],
-            [0.7, 0.72],
-            [0.76, 0.9],
-            [0.62, 0.96],
-          ],
-          far ? 8 : 22,
-        )
-        ring(b, tone(p.color, -0.1), x, 0.46, 0, 0.67, 0.08, false, 22)
-        ring(b, GOLD, x, 0.76, 0, 0.75, 0.05, false, 22)
-      })
-    }
   }
 }
 

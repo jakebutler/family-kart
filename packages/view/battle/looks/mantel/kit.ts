@@ -299,10 +299,12 @@ export function string(
   size: number,
   hues: readonly string[] = BULBS,
   wire = '#1d3a2a',
+  /** Where a kart may fly by: round bulbs with a cap and a highlight. */
+  by = false,
 ) {
   // There are thousands of them, and each is a point of light.
   const { fine } = b
-  b.fine = fine * (size < 0.2 ? 0.45 : 0.8)
+  if (!by) b.fine = fine * (size < 0.2 ? 0.45 : 0.8)
   // Bulbs as large as a kart show their shape from anywhere.
   const round = fine || size > 1
   if (round) pipe(b, wire, path, size * 0.16, 4)
@@ -315,10 +317,29 @@ export function string(
       const u = left / l
       const c = hues[k++ % hues.length]
       const [x, y, z] = [0, 1, 2].map((n) => mix(p[n], q[n], u))
-      lit(b, 1, () => {
-        if (round) ball(b, c, x, y - size * 0.7, z, size, size * 1.45, 6, 4)
-        else b.box(c, x, y - size * 0.7, z, size * 1.7, size * 2.2, size * 1.7)
-      })
+      if (by && fine) {
+        const top = y - size * 0.7
+        as(b, KIND.gloss, () => {
+          lit(b, 0.62, () => ball(b, c, x, top, z, size, size * 1.45, 16, 11))
+          b.tube(
+            GOLD,
+            x,
+            top + size * 1.2,
+            z,
+            size * 0.5,
+            x,
+            y + size,
+            z,
+            size * 0.42,
+            9,
+          )
+        })
+      } else
+        lit(b, 1, () => {
+          if (round) ball(b, c, x, y - size * 0.7, z, size, size * 1.45, 6, 4)
+          else
+            b.box(c, x, y - size * 0.7, z, size * 1.7, size * 2.2, size * 1.7)
+        })
       left += round ? gap : gap * 2.5
     }
     left -= l
