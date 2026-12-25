@@ -92,9 +92,13 @@ try {
   const tv = await open('')
   await wait(2500)
   assert.match(await choice(tv), /Automatic · low/)
-  const kept = await tv.evaluate(() =>
-    localStorage.getItem('family-kart:gp-pace'),
-  )
+  // Its name ends in a number, which changes with the tiers.
+  const kept = await tv.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) =>
+      k.startsWith('family-kart:gp-pace'),
+    )
+    return key ? localStorage.getItem(key) : ''
+  })
   assert.match(kept, /"1,high,/)
   await resume(tv)
   assert((await spread(tv, 'automatic')) > 150)
