@@ -10,6 +10,8 @@ import { clamp } from '../gp/mesh'
 export type LensState = {
   ready: boolean
   yaw: number
+  /** How fast it is turning, in radians a second. */
+  swing: number
   x: number
   y: number
   z: number
@@ -25,11 +27,18 @@ export type LensState = {
   slope: number
   /** How much steeper than usual it looks down, in radians. */
   tilt: number
+  /** How far a roof or a floor keeps it from where it wants to be. */
+  duck: number
+  /** Was it looking through a portal a moment ago? */
+  door: boolean
+  /** How far it looks aside, to somebody whom its driver aims at. */
+  aside: number
 }
 
 export const blankLens = (): LensState => ({
   ready: false,
   yaw: 0,
+  swing: 0,
   x: 0,
   y: 0,
   z: 0,
@@ -41,6 +50,9 @@ export const blankLens = (): LensState => ({
   shake: 0,
   slope: 0,
   tilt: 0,
+  duck: 0,
+  door: false,
+  aside: 0,
 })
 
 function wrapPi(a: number) {
@@ -51,6 +63,21 @@ function wrapPi(a: number) {
 
 /** Metres that a lens keeps from walls. */
 const NEAR = 0.45
+
+/** How far a lens stands behind its kart, how high over it, and what it sees. */
+const BACK = 6.7
+const HIGH = 3.4
+const FOV = 65
+/**
+ * How firmly it turns after its kart. It takes up a turn softly and comes out
+ * of it softly, for karts here swing round within a second. And it never lags
+ * so far behind that the way ahead leaves the picture.
+ */
+const FIRM = 10
+const LAG = 0.6
+/** The most that it looks aside, and how much of the way to somebody. */
+const ASIDE = 0.15
+const PART = 0.4
 
 /** How far a lens may rise over its kart when there is a wall at its back. */
 const TILTS = [0, 0.3, 0.56, 0.78, -0.17, -0.3]
@@ -155,7 +182,8 @@ export function carryLens(st: LensState, from: Portal, to: Portal) {
 }
 
 /**
- * The chase view in tight places. It keeps behind its kart. With a wall at its
+ * The chase view in an arena. It keeps behind its kart, far enough to see much
+ * of the ground and of the others. With a wall at its
  * back it rises and looks down, before it comes any closer. It ducks under
  * what is overhead, and leans to the inside of a corner to look round it. Right
  * after a portal the lens is still
@@ -175,6 +203,8 @@ export function frameLens(
   room: number,
   /** 1 at the start of a countdown, 0 when it is over. */
   intro = 0,
+  /** Whom its driver aims at: the lens looks a little that way. */
+  aim: { x: number; z: number } | null = null,
 ) {
   const v = Math.hypot(k.vx, k.vz)
   const u = Math.min(1, v / Math.max(6, k.stats.speed))
@@ -190,17 +220,30 @@ export function frameLens(
   const toward = (seconds: number) =>
     1 - Math.exp(-dt / Math.max(0.01, seconds))
   const spin = k.mode === 'spin'
-  if (!spin)
-    st.yaw = wrapPi(
-      st.yaw + wrapPi(k.yaw - st.yaw) * toward(reduced ? 0.02 : 0.13),
-    )
+  if (!spin) {
+    const firm = reduced ? 3 * FIRM : FIRM
+    const off = wrapPi(st.yaw - k.yaw)
+    const push = (st.swing + firm * off) * dt
+    const calm = Math.exp(-firm * dt)
+    st.swing = (st.swing - firm * push) * calm
+    let lag = wrapPi((off + push) * calm)
+    // Quicker, but never at once: after a spin a kart may look anywhere.
+    const over = Math.abs(lag) - LAG
+    if (over > 0) lag -= Math.sign(lag) * over * toward(0.16)
+    st.yaw = wrapPi(k.yaw + lag)
+  }
   st.x += (k.x - st.x) * toward(0.05)
   st.z += (k.z - st.z) * toward(0.05)
   // Hops and kerbs do not shake the view, falls do not leave it behind.
   st.y += (k.y - st.y) * toward(Math.abs(k.y - st.y) > 1.2 ? 0.07 : 0.14)
   st.slope +=
     (clamp(k.pitch, -0.5, 0.45) * (spin ? 0 : 1) - st.slope) * toward(0.25)
-  st.peek += (clamp(k.yawRate * 0.13, -0.32, 0.32) - st.peek) * toward(0.22)
+  st.peek += (clamp(k.yawRate * 0.05, -0.12, 0.12) - st.peek) * toward(0.3)
+  const off =
+    aim && !reduced && !spin
+      ? wrapPi(Math.atan2(aim.x - k.x, -(aim.z - k.z)) - st.yaw)
+      : 0
+  st.aside += (clamp(off * PART, -ASIDE, ASIDE) - st.aside) * toward(0.45)
   if (k.groundedTicks === 1 && !reduced) st.dip = tune.camLandDip
   st.dip *= Math.exp(-dt * 8)
   if (!reduced && spin && (k.spinLeft ?? 0) > 34) st.shake = 0.3
@@ -214,8 +257,8 @@ export function frameLens(
   st.low += ((under ? 1 : 0) - st.low) * toward(0.12)
   // Panes that stand side by side are narrow, and a big kart fills them.
   const away = 1 + Math.max(0, Math.min(0.35, (1.2 - aspect) * 0.8))
-  const dist = (4.9 + 0.9 * u) * away + 5 * intro
-  const high = (2.5 + 0.2 * u) * (0.4 + 0.6 * away) + 4.5 * intro
+  const dist = (BACK + 0.6 * u) * away + 4 * intro
+  const high = (HIGH + 0.1 * u) * (0.4 + 0.6 * away) + 4 * intro
   const height = high + (Math.min(high, roof - 0.5) - high) * st.low
   const rise = Math.sin(st.slope) * 0.6
   const px = k.x
@@ -238,7 +281,13 @@ export function frameLens(
   const stoop = under || flapBetween(space, room, px, pz, cx, cz)
   let free = clearTo(space, room, px, py, pz, cx, cy, cz)
   const door = doorway(def, room, px, py, pz, cx, cy, cz)
-  if (door && free >= door.t) {
+  const into = !!door && free >= door.t
+  if (into !== st.door) {
+    // Behind a portal it never tilts. It sinks to there, and rises again.
+    st.duck += (place(st.tilt)[1] - cy) * st.room * (into ? 1 : -1)
+    st.door = into
+  }
+  if (door && into) {
     // The rest of the way lies in the room that it came from.
     const p = def.portals[door.i]
     const q = def.portals[p.to]
@@ -297,11 +346,15 @@ export function frameLens(
     (cx - beyond.x) * Math.sin(beyond.yaw) -
       (cz - beyond.z) * Math.cos(beyond.yaw)
   const outside = side !== null && side < 0
+  let y = cy
   if (!outside) {
-    const top = roofAt(space, room, cx, cz, Math.min(cy, k.y + 0.8))
-    cy = Math.min(cy, Math.max(top - 0.3, k.y + 1.1))
-    cy = Math.max(cy, floorAt(space, room, cx, cz, st.y + 0.4) + 0.5)
+    // A deck that it looks over is no roof.
+    const top = roofAt(space, room, cx, cz, under ? k.y + 0.8 : cy - 0.6)
+    y = Math.min(cy, Math.max(top - 0.3, k.y + 1.1))
+    y = Math.max(y, floorAt(space, room, cx, cz, Math.max(st.y, y - 1)) + 0.5)
   }
+  st.duck += (y - cy - st.duck) * toward(y < cy + st.duck ? 0.06 : 0.12)
+  cy += st.duck
   const shake = reduced ? 0 : st.shake * 0.5
   cam.position.set(
     cx + Math.sin(t * 40) * shake,
@@ -311,18 +364,19 @@ export function frameLens(
   // The steeper it looks down, the nearer to the kart, so that the kart stays
   // well inside the picture.
   const look =
-    5.5 *
+    8 *
     (0.45 + 0.55 * part) *
     (1 - 0.8 * intro) *
     (1 - 0.72 * Math.max(0, st.tilt))
   cam.up.set(0, 1, 0)
+  const to = st.yaw + st.peek * 1.6 + st.aside
   cam.lookAt(
-    st.x + Math.sin(st.yaw + st.peek * 1.6) * look,
+    st.x + Math.sin(to) * look,
     st.y + 1.2 - st.tilt * 0.5 + rise * look * 1.1,
-    st.z - Math.cos(st.yaw + st.peek * 1.6) * look,
+    st.z - Math.cos(to) * look,
   )
   if (!reduced) cam.rotateZ(-clamp(k.yawRate * 0.008, -0.02, 0.02))
-  let fov = 63 + 5 * u + (1 - part) * 8
+  let fov = FOV + 3 * u + (1 - part) * 6
   if (k.boostTicks > 0) fov += tune.camFovBoost
   if (k.starTicks > 0) fov += tune.camFovStar
   st.fov += (fov - st.fov) * toward(0.12)

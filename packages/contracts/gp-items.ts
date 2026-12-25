@@ -25,6 +25,19 @@ const USE: Record<GpItemId, string> = {
   bouncer: 'Bounces off walls',
 }
 
+/** What the button does with it, in a word. */
+const DO: Record<GpItemId, string> = {
+  peel: 'Drop',
+  seeker: 'Throw',
+  mushroom: 'Boost',
+  bubble: 'Shield',
+  horn: 'Honk',
+  jay: 'Send',
+  star: 'Shine',
+  salmon: 'Leap',
+  bouncer: 'Throw',
+}
+
 /** The best moment for it, for the first time that a driver gets one. */
 const TIP: Record<GpItemId, string> = {
   peel: 'drop it on the racing line',
@@ -67,6 +80,11 @@ function known(id: string | null | undefined): GpItemId | null {
 export function gpItemName(id: string | null | undefined) {
   const item = known(id)
   return item ? GP_ITEM_NAME[item] : ''
+}
+
+export function gpItemVerb(id: string | null | undefined) {
+  const item = known(id)
+  return item ? DO[item] : ''
 }
 
 export function gpItemHint(id: string | null | undefined, rolling = false) {

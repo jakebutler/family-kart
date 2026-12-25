@@ -122,6 +122,7 @@ import {
 import {
   balloonColors,
   balloonRow,
+  battleAims,
   battleHud,
   battleHudCss,
   battleOut,
@@ -366,6 +367,11 @@ function render(busy = false) {
   el('game').classList.toggle('directing', director)
   const drawn = battles.draw(race, track!, director, busy, acc)
   if (director) broadcastHUD(race, track!.caption)
+  else if (drawn && race.battle)
+    for (const seat of race.views ?? []) {
+      const pane = document.getElementById('pane' + seat)
+      if (pane) battleAims(race, seat, pane, track!.spots(seat))
+    }
   return drawn
 }
 function changeView() {

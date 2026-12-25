@@ -53,6 +53,7 @@ import { Bunches } from './bunches'
 import { Mark } from './mark'
 import { Pops } from './pops'
 import { Ring } from './ring'
+import { type Spots, spotsOf } from './spots'
 import { Spare } from './spare'
 import { colorOf } from './colors'
 
@@ -85,6 +86,8 @@ export class BattleWorld extends GpWorld {
   declare protected mark: Mark
   declare protected spare: Spare
   declare protected ring: Ring
+  /** Where the others are on the pane of each seat, as it was drawn last. */
+  declare spots: (Spots | undefined)[]
   /** The last tick whose events were seen. */
   declare protected seen: number
   declare protected frames: number
@@ -125,6 +128,7 @@ export class BattleWorld extends GpWorld {
     const stage = stageOf(this.space, () => this.race)
     this.directors = [0, 1, 2, 3, 4].map((n) => new Director(stage, n))
     this.seen = -1
+    this.spots = []
     this.frames = 0
     this.pane = null
     look.peep = !phone
@@ -330,6 +334,7 @@ export class BattleWorld extends GpWorld {
     this.captions = []
     this.caption = ''
     race.focus = []
+    this.spots = []
     this.portals?.update(race, this.seen, dt)
     for (const e of race.gp.recent ?? race.gp.events)
       if (e.kind === 'portal' && e.tick > this.seen && this.lenses[e.seat])
@@ -501,7 +506,14 @@ export class BattleWorld extends GpWorld {
       this.space,
       room,
       intro * intro * (3 - 2 * intro),
+      this.aimed(k),
     )
+    if (gp.flow === 'race' && standing(this.race!, k.seat)) {
+      // Before the lens steps through a portal: a door more or less makes no
+      // difference to what one sees.
+      cam.updateMatrixWorld(true)
+      this.spots[k.seat] = spotsOf(this.space, this.race!, k, cam)
+    }
     if (door >= 0) {
       // Still on the near side: it watches its kart through the portal.
       const { portals } = this.def
@@ -511,6 +523,14 @@ export class BattleWorld extends GpWorld {
     }
     cam.updateMatrixWorld(true)
     this.follow(k, cam, room)
+  }
+
+  /** Whom the driver of this kart aims at, if both are in the same room. */
+  private aimed(k: GpKart) {
+    const own = this.battle!.drivers[k.seat]
+    if (!own || own.aim < 0) return null
+    if (this.roomOfSeat(own.aim) !== own.room) return null
+    return this.race!.gp!.karts.find((o) => o.seat === own.aim) ?? null
   }
 
   /** Where the one is whom the driver of this pane has to pay back. */

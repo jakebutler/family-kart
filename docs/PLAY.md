@@ -44,7 +44,7 @@ Finish a Grand Prix course to earn a **Road trip** stamp. Collect one per locati
 1. Connect the Mac and TV by HDMI, open the launcher, then scan the room QR from each phone. Choose a driver and tap **Let’s go!** Once every phone is ready, the race starts by itself after a short countdown. A phone that joins in the meantime stops the clock until it is ready too. **Start now** on the Mac skips the wait. If the TV says **Press any key for sound**, press a key on the Mac once. To claim a favorite on home Wi-Fi, open **Garage**, choose a driver, and select **Join as** to show their own QR before connecting. The room QR assigns the next available seat. Keep each player in their seat during a cup.
 2. Try **Snow Circuit** on the TV. The cars accelerate and follow the road. Steer into a corner until the meter turns gold, then let go. You'll get a quick burst. Each kart has the same steering, weight and speed. A side scrape nudges both karts apart. Running into a slower driver costs a little speed. Leave space on the inside.
 3. Tap the course name on the Mac. Pick **Rosemary Row GP** and press **Done**. Everyone taps **Ready** again in the same room. Drive through the item boxes and tap **ITEM**. Try a race without hazards for younger players.
-4. Switch to **Balloon battle** and choose an arena, or **Surprise me**. The controls are those of a Grand Prix. Drive through a **?** box, line up a rival and tap **ITEM**. Whoever runs out of balloons follows the others from changing cameras and can still drop peels in front of them.
+4. Switch to **Balloon battle** and choose an arena, or **Surprise me**. The controls are those of a Grand Prix. Drive through a **?** box, then drive at somebody. When the ring round them closes and it says **FIRE!**, tap **ITEM**. Whoever runs out of balloons follows the others from changing cameras and can still drop peels in front of them.
 5. Play a **Grand Prix Cup** when everyone knows the controls. The Country Cup and the Coast Cup have three races each.
 
 ## Controls and cameras
@@ -75,21 +75,24 @@ After each race the TV shows the points and the new standings, then the next cou
 
 **Time trial.** One driver against the clock for three laps, with a mushroom for every lap. There are no item boxes and no rivals. A see-through ghost shows the run to beat: the staff ghost at first, and your family's best run after that. It never touches you. The time by the clock tells you how far ahead or behind you are at each checkpoint. Medals depend on the staff time, and each course and level keeps its own best lap, best run and ghost. When a course changes, its old records go away. Clear site data to remove all records, which also removes Studio edits and cups.
 
-**Balloon battle.** Three balloons each, and the last driver with a balloon wins. It takes about two minutes. The phone, the keyboard and the steering are those of a Grand Prix.
+**Balloon battle.** Five balloons each, and the last driver with a balloon wins. It takes about two minutes. The phone and the keyboard are those of a Grand Prix, but karts turn much more tightly here.
+
+- **Drive at somebody.** An open ring shows whom you aim at. With a Bouncer or a Seeker in your hands it closes and turns red, it says **FIRE!**, and your phone lights up and buzzes. Press **ITEM** then: what you throw flies to them by itself. A box gives you three Bouncers, and one press throws one.
+- **Nobody in front of you?** The faces at the rim of your picture point to the others and say how far away they are. One that glows red is close behind you. Hold **BRAKE** and steer to spin round on the spot. A dashed face is somebody behind a wall or, in the Mantelpiece, behind that door.
 
 - **Pop** a balloon with a Bouncer (it comes off the walls), a Seeker, a peel, the Horn, a Star, or by landing on somebody. A **Mushroom** is for ramming, and the ram steals the balloon for you. A Bubble takes one hit. Hold **ITEM** to keep a shell or a peel behind you as a shield. After a hit nobody can touch you for a moment.
 - **Down to one balloon?** You get a Mushroom if your hands are empty, and every pop wins a balloon back.
-- **A spare balloon** hangs over one of the boxes every quarter of a minute, under a column of golden light and on the radar. Whoever gets there first has one balloon more, up to five.
+- **A spare balloon** hangs over one of the boxes every quarter of a minute, under a column of golden light and on the radar. Whoever gets there first has one balloon more, up to six.
 - **Difficulty Family** is gentle: nobody goes out in the first 40 seconds, your own shells only make you slip, and whoever has not popped anything yet finds better items.
 - A **red target** hangs over whoever popped you last, and that driver always shows on your radar until you have paid it back.
 - **Out of balloons?** Your picture follows the others from changing cameras. Tap **ITEM** (X) to drop a peel in front of the driver you watch. It makes them slip, but costs no balloon. Tap **BRAKE** (the down arrow) for the next driver.
 - After a minute and a half a ring of light closes in, or one globe after the other goes dark. On **Family** it starts after 68 seconds. Whoever is outside sees an arrow that leads back and loses a balloon after three seconds. When two and a half minutes are over, or two on **Family**, most balloons win.
 
-| Arena           | Look for                                                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Balloon Park    | Small and quick, with ramps, bridges and springs. There is nowhere to hide                                                                                                                                               |
-| Jojo’s Box Fort | A cardboard maze on two floors, with blind corners, cat flaps and tunnels. Some walls move every 25 seconds. The radar only shows the others now and then. Jojo, a very large cat, sleeps in the middle. Do not wake her |
-| The Mantelpiece | Four snow globes. The only ways from one to the next are portals, and you can look and shoot through them. A globe that is shaken lets everyone float. At the end the lights go out, one globe after another             |
+| Arena           | Look for                                                                                                                                                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Balloon Park    | A wide open lawn with one broad bridge and two hills. There is nowhere to hide                                                                                                                                                                      |
+| Jojo’s Box Fort | A town of huge parcels with wide streets and sledge hills. You meet somebody round every corner. Jojo, a very large cat, sleeps in the court in the middle. Do not wake her                                                                         |
+| The Mantelpiece | Two snow globes and eight doors of light. Red and blue doors lead to the other globe, the others to the far side of the same one, and you can look and shoot through them. A globe that is shaken lets everyone float. At the end the lights go out |
 
 Empty seats go to computer drivers. On **Family** they aim badly and let children get away. On **Standard** they swerve and use shields now and then. On **Expert** they dodge, hide behind shields and seldom miss.
 
