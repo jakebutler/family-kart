@@ -37,6 +37,8 @@ const COURSES = [
 const ARENAS = ['park', 'fort', 'mantel']
 /** The most telling picture of a place: a job of the tool that shoots it. */
 const BEST = {
+  // Through the orange grove: that is what Lindsay looks like.
+  lindsay: 'ride:860',
   park: 'play:8',
   fort: 'play:8',
   // The doors need a few pictures before they show what is behind them.
