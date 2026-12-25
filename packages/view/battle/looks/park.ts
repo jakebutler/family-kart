@@ -150,7 +150,7 @@ const DRIFTS: [x: number, z: number, rx: number, rz: number][] = [
   [-13.5, -20, 2.6, 1.7],
   [9.5, -20.5, 1.8, 1.3],
   [-33, 6.5, 2.6, 1.5],
-  [-24.5, 24.5, 2.4, 1.6],
+  [-28, 26.5, 2.4, 1.6],
   [14, 30, 2.8, 1.5],
   [-13, 30.5, 2.4, 1.4],
   [35, 9.5, 2.8, 1.6],
@@ -506,21 +506,32 @@ const SPRAY = {
   alpha: 0.35,
 }
 
+/** Leaves from the woods, gold in the sun, and a petal now and then. */
+const LEAVES = ['#f2a63a', '#e2703a', '#ffd45a', '#ffc2d6'].map((color, i) => ({
+  kind: i < 3 ? MOTE.leaf : MOTE.petal,
+  color,
+  size: i < 3 ? 0.13 : 0.09,
+  life: 6.5,
+  fall: 0.5,
+  drag: 0.5,
+  alpha: 1,
+}))
+
 export const PARK_LOOK: ArenaLook = {
   sky: [
     // An hour before sunset: warm light from the side, and lamps that begin to
     // show.
     {
       zenith: '#2c74cc',
-      horizon: '#ffcf92',
-      fog: '#f6d3a4',
+      horizon: '#ffd2a0',
+      fog: '#f4d4b0',
       near: 130,
       far: 440,
-      sun: '#ffd18a',
-      hemiSky: '#ffeedd',
+      sun: '#ffd89c',
+      hemiSky: '#ffefe4',
       hemiGround: '#a59a6c',
       at: [236, 25],
-      cloud: '#fff0da',
+      cloud: '#fff4e8',
       cover: 0.3,
       rain: 0,
       sunPower: 2.9,
@@ -528,7 +539,7 @@ export const PARK_LOOK: ArenaLook = {
       night: 0.08,
       exposure: 1.03,
       bloom: 1.1,
-      saturation: 1.08,
+      saturation: 1.05,
     },
     { ...SKIES.sunset, near: 90, far: 400, night: 0.4 },
   ],
@@ -549,7 +560,24 @@ export const PARK_LOOK: ArenaLook = {
   fx: ({ site, motes, chance }) => {
     const any = (w: number) => (Math.random() - 0.5) * w
     return {
-      ambient(_, { dt }) {
+      ambient(karts, { dt }) {
+        // They sail down where somebody drives, and only there.
+        for (const k of karts)
+          if (chance(1.7, dt)) {
+            const far = 6 + 16 * Math.random()
+            const a = k.yaw + any(1.5)
+            const leaf = LEAVES[Math.floor(Math.random() * LEAVES.length)]
+            const [x, z] = [k.x + Math.sin(a) * far, k.z - Math.cos(a) * far]
+            motes.add(
+              leaf,
+              x,
+              3 + 3 * Math.random(),
+              z,
+              0.9 + any(1),
+              -0.6,
+              0.5,
+            )
+          }
         // The middle throws up water, and with it everybody who drives in.
         for (const { x, z, y1 } of wellsOf(site)) {
           for (let i = 0; i < 4; i++)

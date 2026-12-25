@@ -398,10 +398,9 @@ export function pier(b: Bag, far: boolean, blk: Block) {
   const rows: [number, number, string, number][] = [
     [0.1, -0.3, stone, KIND.concrete],
     [0.1, 0.42, stone, KIND.concrete],
-    [0.0, 0.5, stone, KIND.concrete],
-    [0.0, 2.08, '#c4745a', KIND.brick],
-    [0.1, 2.14, stone, KIND.concrete],
-    [0.1, 2.54, stone, KIND.concrete],
+    [0, 0.5, stone, KIND.concrete],
+    [0, 2.08, '#c4745a', KIND.brick],
+    [0, 2.54, stone, KIND.concrete],
   ]
   for (let k = 1; k < rows.length; k++) {
     const [o1, y1, color, kind] = rows[k]
@@ -490,7 +489,7 @@ export function hatbox(b: Bag, far: boolean, blk: Block) {
         b,
         i % 3 ? CREAM : gold,
         upright(Math.sin(a) * q, y, Math.cos(a) * q, a),
-        i % 3 ? ring(0, 0, 0.17, 0.17, 14) : ring(0, 0, 0.32, 0.32, 10, 0.45),
+        i % 3 ? ring(0, 0, 0.17, 0.17, 24) : ring(0, 0, 0.32, 0.32, 10, 0.45),
         { thick: 0.02, flat: true },
       )
     }
