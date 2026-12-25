@@ -37,9 +37,9 @@ const COURSES = [
 const ARENAS = ['park', 'fort', 'mantel']
 /** The most telling picture of a place: a job of the tool that shoots it. */
 const BEST = {
-  park: 'play:9',
-  fort: 'play:9',
-  mantel: 'play:9',
+  park: 'play:8',
+  fort: 'play:8',
+  mantel: 'play:20',
   room: 'title',
 }
 const [WIDTH, HEIGHT] = [1120, 700]
@@ -135,7 +135,11 @@ for (const [name, asked] of list) {
   try {
     execFileSync(
       process.execPath,
-      [...words, '--size', size, '--skin', '1024', '--out', out],
+      [
+        ...words,
+        ...(ARENAS.includes(name) ? ['--seats', '0', '--seed', '2'] : []),
+        ...['--size', size, '--skin', '1024', '--out', out],
+      ],
       { stdio: ['ignore', 'ignore', 'inherit'] },
     )
     const [file] = readdirSync(out)
@@ -143,8 +147,8 @@ for (const [name, asked] of list) {
       .map((f) => `${out}/${f}`)
       .sort((a, b) => stamp(b) - stamp(a))
     if (!file || stamp(file) < started) throw Error('no picture came out')
-    const size = await shrink(file, `${HOME}/${name}.webp`)
-    console.log(`  ${HOME}/${name}.webp, ${Math.round(size / 1024)} KB`)
+    const bytes = await shrink(file, `${HOME}/${name}.webp`)
+    console.log(`  ${HOME}/${name}.webp, ${Math.round(bytes / 1024)} KB`)
   } catch (e) {
     failed++
     console.error(`  ${name} keeps its old picture: ${e.message}`)

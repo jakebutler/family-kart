@@ -1201,8 +1201,8 @@ export const GP_EVENT_KINDS = [
   'prank',
   'spare',
   'phew',
-  'lock',
   'dread',
+  'lock',
 ] as const
 export const GP_FLOWS = [
   'flyover',
