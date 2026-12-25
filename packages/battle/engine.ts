@@ -19,7 +19,8 @@ import {
   startSpin,
 } from '../gp/physics'
 import { blankKart, blankProj } from '../gp/race'
-import { clampTune } from '../gp/tune'
+import { statsFor } from '../gp/stats'
+import { clampTune, DEFAULT_TUNE } from '../gp/tune'
 import type { GpClass, GpKart, GpState, GpTune } from '../gp/types'
 import type { Race } from '../sim'
 import { stepAim } from './aim'
@@ -117,6 +118,7 @@ export function battleTune(tune: GpTune | undefined, def: ArenaDef): GpTune {
     // Tighter than on a road: one wants to face somebody, and at once.
     turnRatePeak: TURN_LOW,
     turnRateFloor: TURN_TOP,
+    steerSpeedFalloff: 0.2,
     wallRestitution: 0.16,
     wallSpeedLoss: 0.1,
     wallSlideKeep: 0.98,
@@ -179,17 +181,16 @@ export function initBattle(race: Race, init: BattleInit) {
   const drivers = [0, 1, 2, 3].map(blankDriver)
   const karts: GpKart[] = race.karts.map((legacy, i) => {
     const { seat } = legacy
-    const k = blankKart(
-      seat,
-      init.builds?.[seat] ?? seat,
-      init.seatClass?.[seat] ?? init.klass,
-      tune,
-    )
+    const build = init.builds?.[seat] ?? seat
+    const k = blankKart(seat, build, init.seatClass?.[seat] ?? init.klass, tune)
     // Slower, but off the line just as quickly.
     k.stats = {
       ...k.stats,
       speed: k.stats.speed * def.pace,
       accel: k.stats.accel * def.pace,
+      // How well it handles on a road counts here too, on top of the tight wheel.
+      turnRate:
+        TURN_LOW * (statsFor(build).turnRate / DEFAULT_TUNE.turnRatePeak),
     }
     const p = def.spawns[(i + 2 * race.seed) % def.spawns.length]
     k.x = p.x
