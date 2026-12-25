@@ -343,7 +343,7 @@ export const arenas: Record<
   },
   mantel: {
     name: 'The Mantelpiece',
-    place: 'Four snow globes',
+    place: 'Two snow globes',
     tease: 'Leap from town to town through the portals',
     color: '#ffb0a0',
   },

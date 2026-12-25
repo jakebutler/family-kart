@@ -21,7 +21,7 @@ export type RadarView = {
 }
 
 /** Metres from the middle of the picture to its rim. */
-const REACH = { park: 34, fort: 25, mantel: 31 }
+const REACH = { park: 34, fort: 25, mantel: 38 }
 /**
  * In the fort the others only show up now and then, as they were at that
  * moment. Else nobody would ever be surprised round a corner.
