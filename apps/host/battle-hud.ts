@@ -107,7 +107,7 @@ function tell(race: Race, seat: number, by: number, cause: Cause) {
     who +
     `<i>${face ? gpItemSvg(face) : BURST}</i>` +
     name(seat) +
-    (left ? balloonRow(left, colors[seat]) : '<em>OUT</em>')
+    (left ? balloonRow(1, colors[seat]) + `<b>${left}</b>` : '<em>OUT</em>')
   feed = [...feed.slice(-2), { html, until: performance.now() + 4200 }]
   told++
 }
@@ -233,6 +233,8 @@ function wayBack(race: Race, seat: number, box: HTMLElement) {
 }
 
 const aims = new WeakMap<HTMLElement, Aims>()
+/** How many lines of news stand on a pane, and how wide they are. */
+const news = new WeakMap<HTMLElement, number[]>()
 /**
  * The ring round whom somebody aims at, and arrows to the others. Call it right
  * after the picture was drawn, with what that knows about this seat.
@@ -254,7 +256,7 @@ export function battleAims(
       colors: balloonColors(race),
       balloons: race.battle!.drivers.map((d) => d.balloons),
     },
-    feed.length,
+    news.get(pane),
     // Whoever has to get back into the light has one arrow to follow.
     seat in strayed,
   )
@@ -324,7 +326,11 @@ export function battleHud(
   const key = feed.length ? String(told) : ''
   if (list.dataset.key !== key) {
     list.dataset.key = key
-    list.innerHTML = feed.map((l) => `<p>${l.html}</p>`).join('')
+    // Small panes have room for the last two.
+    const most = document.getElementsByClassName('bt-pane').length > 2 ? 2 : 3
+    const lines = feed.slice(-most)
+    list.innerHTML = lines.map((l) => `<p>${l.html}</p>`).join('')
+    news.set(pane, [lines.length, list.offsetWidth])
   }
   if (inPlay) {
     gpItemSlot(k, pane, d.shots)
@@ -427,6 +433,7 @@ export function battleHudCss() {
 .bt-pane .bt-away>b i:empty{display:none}
 @keyframes bt-dread{from{box-shadow:inset 0 0 2.4em .4em #ff1f3ab0}to{box-shadow:inset 0 0 4.6em 1.3em #ff1f3ae0}}
 .bt-pane .bt-feed em{font-style:normal;color:#fff;background:#d5213c;border-radius:.3em;padding:.12em .36em}
+#game:has(:is(.players3,.players4) .bt-pane)>#gpCoach{top:50%;bottom:auto;transform:translate(-50%,-50%);font-size:clamp(14px,2.4vh,32px);padding:.42em 1em .3em}
 @keyframes bt-line{0%{transform:translateX(-1.5em);opacity:0}100%{transform:none;opacity:1}}
 .bt-pane .over{top:16%}
 #views:is(.players3,.players4) .bt-pane .gp-alerts{top:17%;left:58%;width:80%;font-size:.78em}

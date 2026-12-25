@@ -10,8 +10,8 @@ import type { Spot, Spots } from '../../packages/view/battle/spots'
 /** Closer than this from behind is worth a warning, in metres. */
 const CLOSE = 13
 /** What stands on a pane, in its letters: alone, and beside others. */
-const ALONE = { item: 8.7, radar: 8, top: 2.6, line: 1.6, news: 13, gap: 3.4 }
-const SPLIT = { item: 7, radar: 6.3, top: 1.9, line: 1.5, news: 9.5, gap: 3 }
+const ALONE = { item: 8.7, radar: 8, top: 2.6, line: 1.6, gap: 3.3, inset: 2 }
+const SPLIT = { item: 7, radar: 6.3, top: 2, line: 1.5, gap: 2.9, inset: 1.85 }
 
 const BALLOON =
   '<svg viewBox="0 0 24 27" aria-hidden="true"><path d="M12 1c6 0 10 4.600 10 10.500S16.500 23 12.900 24.200L14.500 26.500h-5l1.600-2.300C7.500 23 2 17.400 2 11.500S6 1 12 1z" fill="var(--c)" stroke="#fff" stroke-width="2.400"/></svg>'
@@ -131,9 +131,10 @@ export class Aims {
 
   /**
    * Call it right after the picture was drawn. `news` is how many lines stand
-   * in the lower left corner. Without `spots` there is nothing to show.
+   * in the lower left corner, and how many pixels wide they are. Without
+   * `spots` there is nothing to show.
    */
-  show(spots: Spots | undefined, crowd: Crowd, news = 0, still = false) {
+  show(spots: Spots | undefined, crowd: Crowd, news = [0, 0], still = false) {
     const on = !!spots && this.h > 0
     if (on !== this.shown) {
       this.shown = on
@@ -151,7 +152,11 @@ export class Aims {
     // A picture that fills the screen has more room at its rim.
     const usual = h / em > 18 ? ALONE : SPLIT
     const rim: Rim = {
-      ...(this.own ?? { ...usual, feed: news * usual.line }),
+      ...(this.own ?? {
+        ...usual,
+        feed: news[0] * usual.line,
+        news: news[1] / em + 0.5,
+      }),
       w: w / em,
       h: h / em,
     }

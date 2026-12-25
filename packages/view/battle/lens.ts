@@ -29,6 +29,8 @@ export type LensState = {
   tilt: number
   /** How far a roof or a floor keeps it from where it wants to be. */
   duck: number
+  /** Was it looking through a portal a moment ago? */
+  door: boolean
   /** How far it looks aside, to somebody whom its driver aims at. */
   aside: number
 }
@@ -49,6 +51,7 @@ export const blankLens = (): LensState => ({
   slope: 0,
   tilt: 0,
   duck: 0,
+  door: false,
   aside: 0,
 })
 
@@ -278,7 +281,13 @@ export function frameLens(
   const stoop = under || flapBetween(space, room, px, pz, cx, cz)
   let free = clearTo(space, room, px, py, pz, cx, cy, cz)
   const door = doorway(def, room, px, py, pz, cx, cy, cz)
-  if (door && free >= door.t) {
+  const into = !!door && free >= door.t
+  if (into !== st.door) {
+    // Behind a portal it never tilts. It sinks to there, and rises again.
+    st.duck += (place(st.tilt)[1] - cy) * st.room * (into ? 1 : -1)
+    st.door = into
+  }
+  if (door && into) {
     // The rest of the way lies in the room that it came from.
     const p = def.portals[door.i]
     const q = def.portals[p.to]
@@ -337,14 +346,15 @@ export function frameLens(
     (cx - beyond.x) * Math.sin(beyond.yaw) -
       (cz - beyond.z) * Math.cos(beyond.yaw)
   const outside = side !== null && side < 0
+  let y = cy
   if (!outside) {
     // A deck that it looks over is no roof.
     const top = roofAt(space, room, cx, cz, under ? k.y + 0.8 : cy - 0.6)
-    let y = Math.min(cy, Math.max(top - 0.3, k.y + 1.1))
+    y = Math.min(cy, Math.max(top - 0.3, k.y + 1.1))
     y = Math.max(y, floorAt(space, room, cx, cz, Math.max(st.y, y - 1)) + 0.5)
-    st.duck += (y - cy - st.duck) * toward(y < cy + st.duck ? 0.06 : 0.12)
-    cy += st.duck
   }
+  st.duck += (y - cy - st.duck) * toward(y < cy + st.duck ? 0.06 : 0.12)
+  cy += st.duck
   const shake = reduced ? 0 : st.shake * 0.5
   cam.position.set(
     cx + Math.sin(t * 40) * shake,

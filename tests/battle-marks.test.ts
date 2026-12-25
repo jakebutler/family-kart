@@ -21,6 +21,7 @@ const pane: Rim = {
   feed: 0,
   news: 9.5,
   gap: 3,
+  inset: 1.9,
 }
 
 function battle(arena: ArenaKey) {

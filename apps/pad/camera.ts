@@ -127,7 +127,8 @@ function thumbs(em: number) {
     wide: mirrored ? wide : r[1] / em,
     feed: mirrored ? high : (height - l[0]) / em,
     news: mirrored ? wide : l[1] / em,
-    gap: 3.2,
+    gap: 3,
+    inset: 2,
   }
 }
 function mark(race: Race, seat: number) {

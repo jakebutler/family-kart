@@ -12,8 +12,9 @@ export type Rim = {
   /** How high the news stand in the lower left corner, and how wide. */
   feed: number
   news: number
-  /** Room for one arrow. */
+  /** From one arrow to the next, and from its middle to the edge. */
   gap: number
+  inset: number
 }
 export type Pointer = {
   x: number
@@ -35,19 +36,15 @@ type Leg = [x0: number, y0: number, x1: number, y1: number]
  */
 function legs(r: Rim): Leg[] {
   const half = r.gap / 2
-  const left = half
-  const right = r.w - half
-  const low = r.h - half
+  const [left, right, low] = [r.inset, r.w - r.inset, r.h - r.inset]
   const from = r.item + half
+  const last = Math.max(left, r.w - (r.wide ?? r.radar) - half)
+  const first = Math.min(last, r.feed ? r.news + half : left)
+  const middle = Math.min(last, Math.max(first, r.w / 2))
   return [
-    [left, from, left, Math.max(from, r.h - (r.feed || 0) - half)],
-    [
-      r.feed ? Math.min(r.news, r.w / 2 - r.gap) + half : left,
-      low,
-      r.w / 2,
-      low,
-    ],
-    [r.w / 2, low, r.w - (r.wide ?? r.radar) - half, low],
+    [left, from, left, Math.max(from, r.feed ? r.h - r.feed - half : low)],
+    [first, low, middle, low],
+    [middle, low, last, low],
     [right, Math.max(r.top + half, r.h - r.radar - half), right, r.top + half],
   ]
 }
