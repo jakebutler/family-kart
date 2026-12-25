@@ -21,7 +21,7 @@ export type RadarView = {
 }
 
 /** Metres from the middle of the picture to its rim. */
-const REACH = { park: 44, fort: 32, mantel: 40 }
+const REACH = { park: 44, fort: 32, mantel: 38 }
 /**
  * Ticks from one look at the others to the next, 0 for all the time. People
  * have to find each other, so nobody is hidden in any arena.
