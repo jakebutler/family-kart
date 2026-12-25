@@ -135,14 +135,15 @@ export class Aims {
    * `spots` there is nothing to show.
    */
   show(spots: Spots | undefined, crowd: Crowd, news = [0, 0], still = false) {
-    const on = !!spots && this.h > 0
+    // Not by its size: what is hidden has none, and would stay hidden.
+    const on = !!spots
     if (on !== this.shown) {
       this.shown = on
       this.box.hidden = !on
       this.last = 0
       for (const one of this.all.values()) one.how = ''
     }
-    if (!on) return
+    if (!on || !this.h) return
     const now = performance.now()
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1
     this.last = now
@@ -302,23 +303,23 @@ export function aimsCss() {
 .bt-aims[hidden],.bt-aims [hidden]{display:none!important}
 .bt-ring{position:absolute;left:0;top:0;width:0;height:0;z-index:300;will-change:transform}
 .bt-ring-in{position:absolute;left:calc(-1*var(--r));top:calc(-1*var(--r));width:calc(2*var(--r));height:calc(2*var(--r))}
-.bt-ring svg{display:block;width:100%;height:100%;overflow:visible;fill:none}
-.bt-ring :is(circle,.teeth){vector-effect:non-scaling-stroke;stroke-linecap:round}
-.bt-ring circle{stroke-dasharray:9 11;stroke-dashoffset:4.5;transform:rotate(45deg)}
-.bt-ring .under{stroke:#1c0b22b0;stroke-width:.26em}
-.bt-ring .over{stroke:#fff;stroke-width:.13em}
-.bt-ring :is(.gold,.teeth){display:none}
+.bt-ring-in svg{display:block;width:100%;height:100%;overflow:visible;fill:none}
+.bt-ring-in :is(circle,.teeth){vector-effect:non-scaling-stroke;stroke-linecap:round}
+.bt-ring-in circle{stroke-dasharray:9 11;stroke-dashoffset:4.5;transform:rotate(45deg)}
+.bt-ring-in .under{stroke:#1c0b22b0;stroke-width:.26em}
+.bt-ring-in .over{stroke:#fff;stroke-width:.13em}
+.bt-ring-in :is(.gold,.teeth){display:none}
 .bt-ring b{display:none}
 .bt-locked .bt-ring-in{animation:bt-snap .26s cubic-bezier(.2,1.5,.5,1),bt-beat .42s .26s ease-in-out infinite alternate}
-.bt-locked circle{stroke-dasharray:none}
-.bt-locked .under{stroke:#2a0610;stroke-width:.52em}
-.bt-locked .over{stroke:#ff2036;stroke-width:.36em}
-.bt-locked .gold{display:block;stroke:#ffe14a;stroke-width:.12em}
-.bt-locked .teeth{display:block;stroke:#ffe14a;stroke-width:.2em}
+.bt-locked .bt-ring-in circle{stroke-dasharray:none}
+.bt-locked .bt-ring-in .under{stroke:#2a0610;stroke-width:.52em}
+.bt-locked .bt-ring-in .over{stroke:#ff2036;stroke-width:.36em}
+.bt-locked .bt-ring-in .gold{display:block;stroke:#ffe14a;stroke-width:.12em}
+.bt-locked .bt-ring-in .teeth{display:block;stroke:#ffe14a;stroke-width:.2em}
 .bt-locked b{position:absolute;left:0;bottom:calc(var(--r) + .3em);display:flex;align-items:center;gap:.12em;translate:-50% 0;white-space:nowrap;font:900 1.35em/1 var(--type);letter-spacing:.02em;color:#ffe14a;-webkit-text-stroke:.24em #7a0716;paint-order:stroke fill;filter:drop-shadow(0 .06em 0 #2a0610);animation:bt-word .26s cubic-bezier(.2,1.5,.5,1)}
 .bt-locked.bt-low b{bottom:auto;top:calc(var(--r) + .3em)}
 .bt-ring b i{width:1.15em;height:1.15em;display:block;margin-top:-.12em}
-.bt-ring b svg{-webkit-text-stroke:0}
+.bt-ring b svg{display:block;width:100%;height:100%}
 .bt-who{position:absolute;left:0;top:0;width:2.5em;height:2.5em;will-change:transform;transition:opacity .16s}
 .bt-who>*{position:absolute}
 .bt-who-drop{left:0;top:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 .06em .1em #000a)}

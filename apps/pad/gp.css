@@ -608,6 +608,20 @@
 #item.fire b {
   font-size: 1.4em;
 }
+/* On the small round button of the race view. */
+#controller.gp.live.racing #item.ready #itemFace.worded {
+  color: #35203a;
+}
+#controller.gp.live.racing #item.ready.fire {
+  background: linear-gradient(#ff5a3c, #e0122f);
+  border-color: #ffe14a;
+}
+#controller.gp.live.racing #item.ready.fire #itemFace.worded {
+  color: #fff;
+}
+#controller.gp.live.racing #item.fire b {
+  font-size: 1.15em;
+}
 @keyframes bt-pad-fire {
   to {
     box-shadow: 0 0 8px #ffe14a;
