@@ -29,6 +29,7 @@ export {
   type BattleInit,
 } from './engine'
 export { DARK_WARN, FLOATS, floating, portalTurn, RATTLE } from './drive'
+export { SIGHTS, throws } from './aim'
 export { battleBot } from './bots'
 export { blendBattle, copyBattle, radarOf } from './codec'
 export { Radar, type RadarView } from './radar'

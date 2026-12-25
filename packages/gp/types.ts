@@ -732,6 +732,7 @@ export type GpEventKind =
   | 'prank'
   | 'spare'
   | 'phew'
+  | 'lock'
 
 export type GpEvent = {
   tick: number
@@ -1200,6 +1201,7 @@ export const GP_EVENT_KINDS = [
   'prank',
   'spare',
   'phew',
+  'lock',
   'dread',
 ] as const
 export const GP_FLOWS = [

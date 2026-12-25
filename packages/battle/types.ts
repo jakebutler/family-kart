@@ -239,6 +239,11 @@ export type BattleDriver = {
   thud: number
   /** Block that it stands on, or -1. */
   on: number
+  /** Whom it has in its sights, or -1, and for how many ticks. */
+  aim: number
+  aimT: number
+  /** Does it hold something to throw at whom it aims at? */
+  locked: boolean
 }
 
 /**
@@ -263,6 +268,7 @@ export type BattleDriver = {
  * - dark: seat -1. a: 0 warning, 1 dark. b: room
  * - dread: `seat` is outside the ring or in the dark. a: for how many seconds
  * - ricochet: a bouncer hit a wall. seat: its owner. a: its id, b: bounces
+ * - lock: `seat` got somebody into its sights. a: whom
  * - spring: `seat` was thrown up. a: index of the spring, or -1 for the cat
  */
 export type BattleState = {

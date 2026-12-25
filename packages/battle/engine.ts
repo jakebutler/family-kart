@@ -22,6 +22,7 @@ import { blankKart, blankProj } from '../gp/race'
 import { clampTune } from '../gp/tune'
 import type { GpClass, GpKart, GpState, GpTune } from '../gp/types'
 import type { Race } from '../sim'
+import { stepAim } from './aim'
 import {
   DARK_WARN,
   FLOATS,
@@ -153,6 +154,9 @@ function blankDriver(seat: number): BattleDriver {
     fromZ: 0,
     thud: -99,
     on: -1,
+    aim: -1,
+    aimT: 0,
+    locked: false,
   }
 }
 
@@ -940,6 +944,7 @@ export function stepBattle(race: Race, inputs: ReadonlyMap<number, Input>) {
   for (const k of gp.karts)
     if (!parked[k.seat]) settle(s, gp, k, st.drivers[k.seat], tick)
   takeBoxes(s, race)
+  stepAim(s, race)
   if (gp.flow === 'race') {
     stepSpare(s, race)
     stepSudden(s, race)

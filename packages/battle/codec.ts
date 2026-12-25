@@ -8,8 +8,11 @@ const MOODS = ['sleep', 'stir', 'awake'] as const
 export type BattleView = {
   /** Index of the arena, clock, sudden, ring, slide, pattern. */
   n: [number, number, number, number, number, number, number?]
-  /** Balloons, pops, tick when out, has left, room, grudge. For each seat. */
-  d: [number, number, number, number, number, number][]
+  /**
+   * Balloons, pops, tick when out, has left, room, grudge, whom it has in its
+   * sights, and for how long: below 0 with nothing to throw. For each seat.
+   */
+  d: [number, number, number, number, number, number, number?, number?][]
   /** Sliding walls that are not where they began: index and how far. */
   o?: [number, number][]
   /** Flaps that swing: index, ticks since the push, direction. */
@@ -74,6 +77,9 @@ export function packBattle(st: BattleState, tick: number): BattleView {
       d.gone ? 1 : 0,
       d.room,
       d.grudge,
+      d.aim,
+      // Below 0 without anything to throw.
+      (Math.min(999, d.aimT) + 1) * (d.locked ? 1 : -1),
     ]),
   }
   const out = Object.entries(st.out).filter(([, u]) => u)
@@ -116,6 +122,9 @@ function blank(seat: number): BattleDriver {
     fromZ: 0,
     thud: 0,
     on: -1,
+    aim: -1,
+    aimT: 0,
+    locked: false,
   }
 }
 
@@ -140,15 +149,21 @@ export function openBattle(
   }
   return {
     arena: ARENA_KEYS[arena] ?? 'park',
-    drivers: v.d.map(([balloons, pops, out, gone, room, grudge], seat) => ({
-      ...blank(seat),
-      balloons,
-      pops,
-      out,
-      gone: !!gone,
-      room,
-      grudge,
-    })),
+    drivers: v.d.map((d, seat) => {
+      const [balloons, pops, out, gone, room, grudge, aim = -1, aimT = 0] = d
+      return {
+        ...blank(seat),
+        balloons,
+        pops,
+        out,
+        gone: !!gone,
+        room,
+        grudge,
+        aim,
+        aimT: Math.abs(aimT),
+        locked: aimT > 0,
+      }
+    }),
     clock,
     pattern,
     slide,
