@@ -185,7 +185,7 @@ const brief = {
   trial:
     'One driver. Beat your best lap and race its ghost. No items or computer rivals.',
   battle:
-    'Three balloons each. Pop the others with what you find in the ? boxes. The last one with a balloon wins.',
+    'Five balloons each. Pop the others with what you find in the ? boxes. The last one with a balloon wins.',
 }
 const grandBrief = {
   race: 'Three laps, four karts and a surprise in every box.',

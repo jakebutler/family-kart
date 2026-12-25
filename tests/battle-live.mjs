@@ -137,10 +137,10 @@ async function play(arena) {
     await phase(one, 'race')
     assert.deepEqual(
       await state('r.battle.drivers.map((d) => d.balloons)'),
-      [3, 3, 3, 3],
+      [5, 5, 5, 5],
     )
     assert.equal(await state('r.battle.arena'), arena)
-    assert.equal(await tv.locator('#pane0 .bt-lives svg').count(), 3)
+    assert.equal(await tv.locator('#pane0 .bt-lives svg').count(), 5)
   }
   await begin()
 

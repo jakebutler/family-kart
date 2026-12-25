@@ -8,6 +8,7 @@ import {
   gpItemSvg,
   BATTLE_ROULETTE,
   GP_ROULETTE,
+  gpItemVerb,
 } from '../../packages/contracts/gp-items'
 import './style.css'
 import './camera.css'
@@ -320,6 +321,10 @@ function paintGpPad(state: Status) {
   if (state.engine !== 'gp' || !state.gp) return
   const out = watching()
   controller.classList.toggle('watching', out)
+  if (out) {
+    el('item').classList.remove('fire')
+    el('itemFace').classList.remove('worded')
+  }
   const pedal = el('brake').querySelector('span')!
   const job = out ? 'Next driver' : 'Brake'
   if (pedal.textContent !== job) {
@@ -391,10 +396,24 @@ function paintGpPad(state: Status) {
   const itemBtn = el('item')
   itemBtn.classList.toggle('ready', held || rolling)
   const itemFace = el('itemFace')
+  // In a battle the button says what it does, and when.
+  const { battle } = state
+  const fire = !!battle?.fire && held
+  if (fire && !itemBtn.classList.contains('fire'))
+    navigator.vibrate?.([30, 40, 30])
+  itemBtn.classList.toggle('fire', fire)
+  const shots = held ? Math.max(1, battle?.shots ?? 1) : 1
+  const verb = battle && held ? (fire ? 'FIRE!' : gpItemVerb(face)) : ''
+  itemFace.classList.toggle('worded', !!verb)
   if (held || rolling) {
-    if (itemFace.dataset.face !== mark) {
-      itemFace.dataset.face = mark
-      itemFace.innerHTML = face ? gpItemSvg(face) : 'ITEM'
+    const now = mark + verb + shots
+    if (itemFace.dataset.face !== now) {
+      itemFace.dataset.face = now
+      itemFace.innerHTML = face
+        ? verb
+          ? `<span>${gpItemSvg(face).repeat(shots)}</span><b>${verb}</b>`
+          : gpItemSvg(face)
+        : 'ITEM'
     }
   } else if (itemFace.dataset.face !== 'empty') {
     itemFace.dataset.face = 'empty'

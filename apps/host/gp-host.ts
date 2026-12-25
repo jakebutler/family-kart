@@ -297,6 +297,8 @@ export function fillGpStatus(
       seconds: battles!.secondsLeft(race),
       sudden: st.sudden >= 0,
       lost: !!battles!.refuge(race, seat)?.gone,
+      fire: st.drivers[seat]?.locked,
+      shots: st.drivers[seat]?.shots,
     },
     engine: 'gp',
     courseKey: gpKey(),
@@ -335,6 +337,8 @@ export function gpNews(race: Race, seat: number) {
     kart && [
       race.battle?.drivers[seat].balloons,
       race.battle && battles?.secondsLeft(race),
+      race.battle?.drivers[seat].locked,
+      race.battle?.drivers[seat].shots,
       k.item,
       k.rouletteTicks > 0,
       k.coins,
