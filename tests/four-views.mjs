@@ -31,7 +31,7 @@ await rehearse('four-views', 'tv=director', async ({ tv, phone, out }) => {
   await Promise.all(
     clients.map((p) =>
       p
-        .locator('body[data-phase=race] #controller.live canvas')
+        .locator('body[data-phase=race] #controller.live #chase')
         .waitFor({ timeout: 7500 }),
     ),
   )

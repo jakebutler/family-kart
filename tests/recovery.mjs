@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { rehearse } from './phone.mjs'
 import { knowsDriver } from './known-driver.mjs'
 
+const PATIENCE = Number(process.env.E2E_PATIENCE) || 1
+
 await rehearse('recovery', '', async ({ tv, phone, out }) => {
   const second = await phone
     .context()
@@ -48,7 +50,7 @@ await rehearse('recovery', '', async ({ tv, phone, out }) => {
   await tv.screenshot({ path: out + '/retired.png' })
   await tv
     .locator('body[data-phase=results] #shade')
-    .waitFor({ timeout: 42000 })
+    .waitFor({ timeout: 42000 * PATIENCE })
   assert((await tv.locator('#body').innerText()).includes('DNF'))
   await phone.locator('#leave').tap()
   await phone.locator('#exit').tap()

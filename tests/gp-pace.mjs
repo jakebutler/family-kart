@@ -42,7 +42,7 @@ try {
       viewport: { width: 640, height: 360 },
     })
     const tv = await context.newPage()
-    tv.setDefaultTimeout(60000)
+    tv.setDefaultTimeout(60000 * PATIENCE)
     tv.on('pageerror', (e) => errors.push(e.message))
     tv.on('console', (m) => {
       if (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text()))
@@ -133,7 +133,7 @@ try {
   await tv.waitForFunction(
     () => document.getElementById('track') !== window.oldTrack,
     null,
-    { timeout: 60000 },
+    { timeout: 60000 * PATIENCE },
   )
   await resume(tv)
   assert((await spread(tv, 'replaced')) > 150, 'Black on a new canvas')
