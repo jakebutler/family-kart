@@ -383,7 +383,7 @@ body.party #options .btn.ghost,
   overflow: hidden;
   font-size: calc(1.6 * var(--s));
 }
-#paper.over .sheet {
+#paper.sliding .sheet {
   animation: slide-over 0.46s var(--out) both;
 }
 @keyframes slide-over {

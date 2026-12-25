@@ -54,6 +54,36 @@ async function open(width, height, phone = false) {
   return page
 }
 const pages = []
+/** Once it has slid in, the paper hides all of the screen and what is there. */
+async function covered(page) {
+  const found = await page.evaluate(async () => {
+    const paper = document.querySelector('#paper')
+    const sheet = paper.querySelector('.sheet')
+    await Promise.all(sheet.getAnimations().map((a) => a.finished))
+    const place = (e) => {
+      const { left, top, right, bottom } = e.getBoundingClientRect()
+      return { left, top, right, bottom }
+    }
+    const [w, h] = [innerWidth, innerHeight]
+    const bare = []
+    for (const x of [2, w * 0.25, w * 0.5, w * 0.75, w - 3])
+      for (const y of [2, h * 0.25, h * 0.5, h * 0.75, h - 3])
+        if (!document.elementFromPoint(x, y)?.closest('#paper'))
+          bare.push([Math.round(x), Math.round(y)])
+    return { w, h, paper: place(paper), sheet: place(sheet), bare }
+  })
+  const { w, h, paper, sheet, bare } = found
+  for (const r of [paper, sheet])
+    assert(
+      r.left <= 0.5 &&
+        r.top <= 0.5 &&
+        r.right >= w - 0.5 &&
+        r.bottom >= h - 0.5,
+      'the paper should cover the whole screen: ' + JSON.stringify(found),
+    )
+  assert.deepEqual(bare, [], 'nothing under the paper can be clicked')
+  await page.screenshot({ path: out + '/covered.png' })
+}
 try {
   const tv = await open(960, 540)
   await tv.goto(url + '/host/?fly=0')
@@ -84,8 +114,9 @@ try {
   await second.locator('#ready[aria-pressed=false]').tap({ force: true })
   const tapped = Date.now()
   // The wrapping paper hides how long the course takes to build.
-  await tv.locator('#paper.over').waitFor({ state: 'attached' })
+  await tv.locator('#paper.sliding').waitFor({ state: 'attached' })
   const waited = (Date.now() - tapped) / 1000
+  await covered(tv)
   assert(waited < 16, 'the race starts by itself, not after ' + waited + ' s')
   await tv.locator('body[data-phase=race]').waitFor({ state: 'attached' })
   const built = (Date.now() - tapped) / 1000

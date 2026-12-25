@@ -12,6 +12,14 @@ export type Note = {
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+/** What is in the page now has been drawn. A hidden tab draws nothing. */
+const seen = () =>
+  Promise.race([
+    new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    ),
+    wait(400),
+  ])
 
 /** Little things printed on the paper. */
 export const PRINT = (() => {
@@ -80,7 +88,7 @@ export class Paper {
     }
     const root = document.createElement('div')
     root.id = 'paper'
-    root.className = atOnce ? '' : 'over'
+    root.className = atOnce ? '' : 'sliding'
     const half = (name: string, side: -1 | 1) =>
       `<div class="half ${name}"><div class="edge" style="clip-path:${rip(side, 0.9)}"></div><div class="print" style="clip-path:${rip(side, 0)};background-image:${PRINT.replaceAll('"', '&quot;')}"><i class="ribbon across"></i><i class="ribbon up"></i></div></div>`
     root.innerHTML =
@@ -100,7 +108,14 @@ export class Paper {
     this.ticker = window.setInterval(say, 2200)
     if (atOnce) return
     this.play('wrapOver')
-    await wait(calm() ? 0 : 480)
+    // Whatever comes next keeps the browser busy, so the sheet has to lie
+    // there for good and be seen before it may begin.
+    const slide = root.querySelector('.sheet')!.getAnimations?.() ?? []
+    await Promise.race([
+      Promise.all([wait(480), ...slide.map((a) => a.finished)]).catch(() => {}),
+      wait(1500),
+    ])
+    await seen()
   }
 
   /** Tears it open, once somebody had time to read what is on it. */
@@ -113,11 +128,9 @@ export class Paper {
     clearInterval(this.ticker)
     this.root = null
     // The new picture must be there before the paper is gone.
-    await new Promise((done) =>
-      requestAnimationFrame(() => requestAnimationFrame(done)),
-    )
+    await seen()
     root.querySelector('.busy')?.remove()
-    root.classList.remove('over')
+    root.classList.remove('sliding')
     root.classList.add('torn')
     this.play('wrapTear')
     const gone = wait(calm() ? 320 : 740).then(() => root.remove())
