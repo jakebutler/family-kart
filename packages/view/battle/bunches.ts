@@ -64,7 +64,9 @@ export class Bunches {
       if (!one) return
       one.b.own(seat === own)
       one.b.from(eye, less)
-      one.b.show(1 - hidden.getComponent(seat))
+      // A balloon right before the lens would fill the picture.
+      const room = seat === own ? 1 : one.b.room(eye)
+      one.b.show(Math.min(room, 1 - hidden.getComponent(seat)))
     })
   }
 

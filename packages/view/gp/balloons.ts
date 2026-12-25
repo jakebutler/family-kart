@@ -209,6 +209,17 @@ export class Balloons {
     this.balls.geometry = shapeOf(d < 16 ? 0 : d < 42 ? 2 : 3)
   }
 
+  /** From 0, one of them is right before this lens, to 1, all are well away. */
+  room(eye: T.Vector3) {
+    let least = Infinity
+    for (const b of this.list)
+      least = Math.min(
+        least,
+        this.middle(b, mid).add(this.kart).distanceTo(eye),
+      )
+    return T.MathUtils.smoothstep(least, 1.1, 2.3)
+  }
+
   dispose() {
     for (const m of [this.balls, this.strings]) m.removeFromParent()
     this.balls.dispose()
