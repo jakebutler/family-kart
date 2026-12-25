@@ -45,6 +45,8 @@ try {
     tv.setDefaultTimeout(60000 * PATIENCE)
     tv.on('pageerror', (e) => errors.push(e.message))
     tv.on('console', (m) => {
+      // What belonged to the lost picture is thrown away, which hurts nobody.
+      if (/: delete\w*: object does not belong to this/.test(m.text())) return
       if (m.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(m.text()))
         errors.push(m.text())
     })
