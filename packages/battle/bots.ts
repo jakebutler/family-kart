@@ -94,6 +94,8 @@ const REACH_V = 0.4
 const BACK = 8
 /** What a goal gains by being the one that it is after already. */
 const STEADY = 7
+/** What it is worth to go to somebody who is alone in another globe. */
+const VISIT = 34
 
 type Brain = {
   flood: Flood
@@ -308,6 +310,17 @@ function plan(
   }
   const armed = !!k.item && k.rouletteTicks <= 0
   const hot = k.starTicks > 40 || k.boostSrc === BOOST_MUSHROOM
+  // Nobody should drive about alone in a globe while the others have fun.
+  const inside = (room: number) =>
+    gp.karts.filter(
+      (o) => standing(race, o.seat) && st.drivers[o.seat].room === room,
+    )
+  const calls = (room: number) => {
+    if (room === me.room || inside(me.room).length < 2) return 0
+    const there = inside(room)
+    return there.length === 1 && !race.cpu?.includes(there[0].seat) ? VISIT : 0
+  }
+  const visit = s.def.rooms.map((_, room) => calls(room))
   if (!k.item)
     s.def.boxes.forEach((p, i) => {
       const n = near(nav, p.x, p.y, p.z, roomOf(s, p.x, p.z), st.pattern)
@@ -319,7 +332,7 @@ function plan(
           const far = Math.hypot(o.x - p.x, o.z - p.z)
           if (far > 5) lively = Math.max(lively, 13 - far * 0.45)
         }
-      offer(n, 44 - dist[n] + lively * company)
+      offer(n, 44 - dist[n] + lively * company + visit[nav.room[n]])
     })
   // Everybody is after the spare balloon.
   if (st.spare.at >= 0) {
@@ -352,6 +365,7 @@ function plan(
     if (me.lastFoe === o.seat) value += 5 * eager
     if (o.invulnTicks > 40) value -= 14
     value -= soft
+    value += visit[d.room]
     if (o.starTicks > 40) value -= 90
     if (b.foe === o.seat) value += 6
     // Two at once are too many for one person, but for the best.
