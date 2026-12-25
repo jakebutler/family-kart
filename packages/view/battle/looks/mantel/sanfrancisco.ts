@@ -29,7 +29,8 @@ import {
   tone,
   type V3,
 } from './kit'
-import { bearing, bender, onRim, spotFor } from './rim'
+import { along } from './globe'
+import { bender, onRim, spotFor } from './rim'
 import { close, coarse, crag, deck, facing, tiltOf, topOf } from './stuff'
 
 const PI = Math.PI
@@ -766,6 +767,25 @@ export const SANFRANCISCO: Record<
       over: 0.02,
     })
     rails(b, far, blk)
+    // Its high end shows below the bridge: the sea, a moon and a sun in
+    // mosaic, like the tiled steps on the hill.
+    const end = topOf(blk, blk.hz) > topOf(blk, -blk.hz) ? 1 : -1
+    const [w, h] = [2 * blk.hx - 0.3, Math.max(blk.y1, blk.y2 ?? 0) - 0.3]
+    at(b, blk, 0)
+    as(b, KIND.gloss, () =>
+      skin(
+        b,
+        Math.round(w / (far ? 0.5 : 0.13)),
+        Math.round(h / (far ? 0.4 : 0.13)),
+        (u, v) => [
+          (u - 0.5) * w * end,
+          0.02 + v * h,
+          end * (blk.hz + (v > 0.97 ? 0 : 0.06)),
+        ],
+        (u, v) => mosaic((u - 0.5) * w, v * h, 0),
+        { cells: true },
+      ),
+    )
   },
   bridge: (b, far, blk) => {
     const { hx, hz, y1 } = blk
@@ -1082,25 +1102,34 @@ function cables(site: Site, i: number) {
           }
         }
     })
-    const ends = [-road.hz + 0.4, ...rows, road.hz - 0.4]
+    // From the foot of one ramp over both towers to the foot of the other.
+    const foot = Math.max(
+      road.hz + 1,
+      ...mine
+        .filter((q) => q.look === 'street')
+        .map((q) => Math.hypot(q.x - road.x, q.z - road.z) + q.hz - 0.6),
+    )
+    const deckAt = (z: number) =>
+      road.y1 * Math.min(1, (foot - Math.abs(z)) / (foot - road.hz))
+    const ends = [-foot, ...rows, foot]
     for (const s of [-1, 1])
       for (let k = 0; k + 1 < ends.length; k++) {
         const outer = k === 0 || k === ends.length - 2
         const y = (z: number) =>
-          rows.some((w) => Math.abs(w - z) < 0.1) ? tall + 0.3 : road.y1 + 0.5
+          rows.some((w) => Math.abs(w - z) < 0.1) ? tall + 0.3 : 0.5
         const [z0, z1] = [ends[k], ends[k + 1]]
         const [y0, y1] = [y(z0), y(z1)]
         const line = sagged(
           [s * x, y0, z0],
           [s * x, y1, z1],
-          outer ? 1 : tall - road.y1 - 1.6,
+          outer ? 1.6 : tall - road.y1 - 1.6,
           far ? 8 : 22,
         )
         as(b, KIND.gloss, () => {
           pipe(b, RED, line, 0.11, far ? 5 : 8)
           if (!far)
             line.forEach(([px, py, pz], q) => {
-              if (q && q < line.length - 1 && py > road.y1 + 0.5)
+              if (q && q < line.length - 1 && py > deckAt(pz) + 0.5)
                 b.tube(
                   '#c4513a',
                   px,
@@ -1108,7 +1137,7 @@ function cables(site: Site, i: number) {
                   pz,
                   0.026,
                   px,
-                  road.y1 - 0.2,
+                  deckAt(pz) - 0.2,
                   pz,
                   0.026,
                   4,
@@ -1264,7 +1293,7 @@ function skyline(site: Site, i: number, a: number, seed: number, wide: number) {
 }
 
 /** An island with a lighthouse, out in the bay. Its lamp turns: see cast. */
-export const LIGHT_AT = -PI / 2 + 0.2
+export const LIGHT_AT = 2.76
 export function island(site: Site, i: number) {
   const a = spotFor(site, i, LIGHT_AT, 14)
   onRim(site, i, a, (b, far) => {
@@ -1332,49 +1361,44 @@ export const islandLamp = (site: Site, i: number) =>
   bender(site, i, spotFor(site, i, LIGHT_AT, 14))(3.1, 5.9, -1.1)
 
 export function* dressSanFrancisco(site: Site, i: number) {
-  const { def } = site
-  const room = def.rooms[i]
   cables(site, i)
   yield 'cables'
-  skyline(site, i, spotFor(site, i, 0.62, 14), 3, 17)
-  yield 'city'
-  skyline(site, i, spotFor(site, i, 2.25, 20), 9, 20)
+  skyline(site, i, spotFor(site, i, 2.1, 24), 9, 25)
   yield 'city'
   island(site, i)
   yield 'island'
-  // Strings of lanterns from the pagoda to the glass.
-  const top = def.blocks.find(
-    (q) =>
-      q.look === 'pagoda' && Math.hypot(q.x - room.x, q.z - room.z) < room.r,
-  )
-  if (top) {
-    const from = bearing(site, i, top.x, top.z)
-    for (let k = 0; k < 7; k++) {
-      const a = from + 0.5 + (k / 7) * PI * 2
-      const q = bender(site, i, a)(0, 10.4, 0.3)
-      const line = sagged(
-        [top.x, top.y0 + 6.6, top.z],
-        [q[0], q[1], q[2]],
-        1.8,
-        18,
+  // A row of painted ladies up the hill, each in colours of her own.
+  const row = 7
+  onRim(site, i, spotFor(site, i, 3.82, 28), (b, far) => {
+    for (let k = 0; k < row; k++) {
+      const from = b.pos.length
+      const w = 3.9
+      lady(b, far, w - 0.1, 3.2, 4.9 + 0.3 * (k % 2), k * 3 + 0.01)
+      const up = 0.3 + 1.5 * Math.sin((k / (row - 1)) * PI)
+      b.rework(from, (v) =>
+        v.set(v.x + (k - (row - 1) / 2) * w, v.y + up, v.z * 0.44 - 0.85),
       )
-      site.both(i, (b, far) => {
-        // High up, where no lens ever comes close.
-        b.away = 5
-        pipe(b, '#3a1c22', line, 0.025, 4)
-        const long = Math.hypot(q[0] - top.x, q[2] - top.z)
-        const n = Math.round(long / (far ? 3.4 : 1.7))
-        for (let m = 1; m < n; m++) {
-          const [x, y, z] = line[Math.round((m / n) * 18)]
-          lanternOf(b, far, x, y, z, 0.26, LANTERNS[(m + k) % 3])
-        }
-      })
     }
-  }
-  yield 'lanterns'
-  onRim(site, i, spotFor(site, i, 2.95, 4), fiddler)
-  for (let k = 0; k < 6; k++) {
-    const a = spotFor(site, i, (k / 6) * PI * 2 + 0.55, 1.4)
+    // The street that they stand on.
+    const wide = row * 3.9 + 2
+    as(b, KIND.gloss, () =>
+      skin(
+        b,
+        far ? 14 : 60,
+        2,
+        (u, v) => {
+          const x = (u - 0.5) * wide
+          const h =
+            0.42 + 1.5 * Math.max(0, Math.cos((x / (row * 3.9)) * PI)) ** 0.9
+          return [x, v < 0.5 ? 0 : h, v < 0.9 ? 0 : -1.6]
+        },
+        (u) => (Math.floor(u * 60) % 2 ? '#a4513c' : '#b8634a'),
+      ),
+    )
+  })
+  yield 'ladies'
+  onRim(site, i, spotFor(site, i, 3.36, 4), fiddler)
+  for (const a of along(site, i, 'sanfrancisco', 7)) {
     onRim(site, i, a, (b, far) => {
       as(b, KIND.gloss, () => {
         lathe(
@@ -1407,6 +1431,6 @@ export function* dressSanFrancisco(site: Site, i: number) {
       })
       for (const s of [-1, 1]) lanternOf(b, far, s * 0.5, 2.66, -0.1, 0.2)
     })
-    site.lamps.add(...bender(site, i, a)(0, 2.7, 0.4), '#ff7436', 6.5, 0.7)
+    site.lamps.add(...bender(site, i, a)(0, 2.7, 0.4), '#ff7436', 8, 0.85)
   }
 }

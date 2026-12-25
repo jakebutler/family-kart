@@ -1,94 +1,41 @@
 import { type Bag, hash, ink, KIND, noise2 } from '../../../gp/mesh'
 import type { Site } from '../../site'
+import { within } from '../../../../battle/space'
 import { groundAt } from '../../stock'
-import { as, jit, smooth, tone } from './kit'
-import { bed } from './litter'
+import { as, blend, jit, smooth, tone } from './kit'
+import { sideOf } from './globe'
 import { free } from './rim'
 
 /**
- * Lanes that peep out of the snow: from every door to a square in the middle
- * with a picture laid in stones. All of it is flat enough to drive over.
+ * Lanes that peep out of the snow: from every door to a square with a picture
+ * laid in stones, or to the foot of a ramp. All of it is flat enough to drive over.
  */
 export type Lanes = {
   stones: readonly string[]
   /** Boards across the lane instead of stones. */
   boards?: boolean
-  /** Hairpins where it is steep, with flowers in every bend. */
-  crooked?: boolean
-  /** The picture: a colour by its bearing and by how far out, 0 to 1. */
+  /** Where its square is, from the middle of the globe. */
+  square: readonly [x: number, z: number]
+  /** The picture there: a colour by its bearing and by how far out, 0 to 1. */
   picture(a: number, r: number): string
 }
 const PI = Math.PI
-const SQUARE = 3.4
+const SQUARE = 5.2
 
-/** The spot nearest to the middle where the square has room. */
-function squareOf(site: Site, i: number) {
-  const { x, z } = site.def.rooms[i]
-  let best = { x, z, d: -9, far: 0 }
-  for (let k = 0; k < 260; k++) {
-    const far = Math.sqrt(k / 260) * 18
-    const [p, q] = [x + Math.cos(k * 2.4) * far, z + Math.sin(k * 2.4) * far]
-    const d = Math.min(free(site, i, p, q), SQUARE + 0.3)
-    if (d > best.d + 0.05) best = { x: p, z: q, d, far }
-  }
-  return best
-}
-
-/** Sends a way to and fro across the slope, wherever there is one. */
-function hairpins(
-  at: (u: number) => [number, number],
-  long: number,
-  high: (x: number, z: number) => number,
+/** Each town lays the lanes from the doors on its own side of the globe. */
+export function drawLanes(
+  site: Site,
+  i: number,
+  towns: readonly (Lanes & { town: string })[],
 ) {
-  const n = 240
-  const line: [number, number][] = []
-  const bends: [number, number][] = []
-  let turn = 0
-  let was = 0
-  for (let k = 0; k <= n; k++) {
-    const [x, z] = at(k / n)
-    const [p, q] = at(Math.min(1, (k + 1) / n))
-    const l = Math.hypot(p - x, q - z) || 1
-    const [dx, dz] = [(p - x) / l, (q - z) / l]
-    const slope = Math.abs(high(x + dx, z + dz) - high(x - dx, z - dz)) / 2
-    const steep = smooth(0.07, 0.2, slope)
-    turn += ((long / n) * (2 * PI)) / 6
-    const side = Math.sin(turn)
-    const out = 2.3 * steep * side
-    line.push([x - dz * out, z + dx * out])
-    // The bed is on the inside of the bend, where the street turns round it.
-    if (steep > 0.6 && Math.sign(Math.cos(turn)) !== was && k) {
-      const o = -side * 1.5
-      bends.push([x - dz * o, z + dx * o])
-    }
-    was = Math.sign(Math.cos(turn))
-  }
-  const far = [0]
-  for (let k = 1; k <= n; k++)
-    far.push(
-      far[k - 1] +
-        Math.hypot(line[k][0] - line[k - 1][0], line[k][1] - line[k - 1][1]),
-    )
-  const all = far[n]
-  return {
-    long: all,
-    bends,
-    at(u: number): [number, number] {
-      let k = 1
-      while (k < n && far[k] < u * all) k++
-      const t = (u * all - far[k - 1]) / (far[k] - far[k - 1] || 1)
-      return [
-        line[k - 1][0] + (line[k][0] - line[k - 1][0]) * t,
-        line[k - 1][1] + (line[k][1] - line[k - 1][1]) * t,
-      ]
-    },
-  }
-}
-
-export function drawLanes(site: Site, i: number, look: Lanes) {
   const room = site.def.rooms[i]
-  const mid = squareOf(site, i)
   const doors = site.def.portals.filter((p) => p.room === i && p.y < 0.6)
+  const squares = towns.map((q) => ({
+    ...q,
+    x: room.x + q.square[0],
+    z: room.z + q.square[1],
+  }))
+  const ramps = site.def.blocks.filter((q) => q.y2 !== undefined)
   site.both(i, (b, far) => {
     b.away = 2.5
     /** A pebble: a low dome with as many corners as it needs. */
@@ -113,36 +60,43 @@ export function drawLanes(site: Site, i: number, look: Lanes) {
       })
       for (let k = 0; k < n; k++) b.tri(top, rim[(k + 1) % n], rim[k])
     }
-    as(b, look.boards ? KIND.wood : KIND.gloss, () => {
+    as(b, KIND.gloss, () => {
       const step = far ? 0.9 : 0.46
       for (const [k, p] of doors.entries()) {
-        // Straight out of the door, then round to the square.
+        // Straight out of the door, then round to the nearest square. If it
+        // looks at a ramp, the lane leads up to that.
         const [nx, nz] = [Math.sin(p.yaw), -Math.cos(p.yaw)]
-        const sign = (room.x - p.x) * nx + (room.z - p.z) * nz > 0 ? 1 : -1
-        const [ax, az] = [p.x + nx * sign * 9, p.z + nz * sign * 9]
+        const [ex, ez] = [p.x + nx * 19, p.z + nz * 19]
+        const look =
+          towns.find((t) => sideOf(room, t.town, p.x, p.z) > 0.5) ?? towns[1]
+        const ramp = ramps.some((q) => within(q, ex, ez))
+        const mid = ramp
+          ? { x: ex, z: ez }
+          : squares.reduce((q, r) =>
+              Math.hypot(r.x - p.x, r.z - p.z) <
+              Math.hypot(q.x - p.x, q.z - p.z)
+                ? r
+                : q,
+            )
+        const [ax, az] = [p.x + nx * 10, p.z + nz * 10]
         const long = Math.hypot(p.x - mid.x, p.z - mid.z)
         const at = (u: number): [number, number] => [
           (1 - u) ** 2 * p.x + 2 * u * (1 - u) * ax + u * u * mid.x,
           (1 - u) ** 2 * p.z + 2 * u * (1 - u) * az + u * u * mid.z,
         ]
-        const way = look.crooked
-          ? hairpins(at, long, (x, z) => groundAt(room, x, z))
-          : { at, long: long * 1.08, bends: [] }
-        const n = Math.round(way.long / step)
-        for (const [q, [x, z]] of way.bends.entries())
-          if (Math.hypot(x - mid.x, z - mid.z) > SQUARE + 1)
-            if (free(site, i, x, z) > 0.9)
-              bed(b, far, x, groundAt(room, x, z), z, q)
+        const wide = 1.7
+        const n = Math.round((long * 1.05) / step)
         for (let j = 1; j < n; j++) {
-          const [x, z] = way.at(j / n)
-          if (Math.hypot(x - mid.x, z - mid.z) < SQUARE + 0.1) break
-          const [x1, z1] = way.at((j + 0.5) / n)
+          const [x, z] = at(j / n)
+          if (!ramp && Math.hypot(x - mid.x, z - mid.z) < SQUARE + 0.1) break
+          const [x1, z1] = at((j + 0.5) / n)
           const l = Math.hypot(x1 - x, z1 - z) || 1
           const [dx, dz] = [(x1 - x) / l, (z1 - z) / l]
           const turn = Math.atan2(dz, dx)
           if (look.boards) {
             if (free(site, i, x, z) < 1.4 || hash(j * 7 + k) < 0.07) continue
             const y = groundAt(room, x, z)
+            b.kind = KIND.wood
             b.box(
               tone(look.stones[(j * 7) % look.stones.length], jit(j) * 0.12),
               x,
@@ -150,17 +104,20 @@ export function drawLanes(site: Site, i: number, look: Lanes) {
               z,
               step * 0.84,
               0.05,
-              2.5 + jit(j * 3 + k) * 0.35,
+              4.2 + jit(j * 3 + k) * 0.5,
               { y: -turn + jit(j * 5) * 0.04 },
             )
+            b.kind = KIND.gloss
             continue
           }
-          const m = far ? 2 : 5
+          // Near the door its light lies on the stones.
+          const shine = smooth(19, 4, Math.hypot(x - p.x, z - p.z))
+          const m = far ? 3 : 7
           for (let q = 0; q <= m; q++) {
             const v = (q / m) * 2 - 1 + (j % 2) / m
             const [px, pz] = [
-              x - dz * v * 1.2 + jit(j * 9 + q) * 0.05,
-              z + dx * v * 1.2 + jit(j * 5 + q) * 0.05,
+              x - dz * v * wide + jit(j * 9 + q) * 0.05,
+              z + dx * v * wide + jit(j * 5 + q) * 0.05,
             ]
             // Snow has drifted over the edges, and over whole stretches.
             const drift =
@@ -170,33 +127,38 @@ export function drawLanes(site: Site, i: number, look: Lanes) {
               px,
               pz,
               step * 0.47,
-              (1.2 / m) * 0.92,
+              (wide / m) * 0.92,
               turn + jit(j * 3 + q) * 0.12,
-              tone(
-                look.stones[(j * 5 + q * 3 + k) % look.stones.length],
-                jit(j * 11 + q) * 0.1,
+              blend(
+                tone(
+                  look.stones[(j * 5 + q * 3 + k) % look.stones.length],
+                  jit(j * 11 + q) * 0.1,
+                ),
+                p.color,
+                shine * 0.8,
               ),
             )
           }
         }
       }
-      if (mid.d < SQUARE - 0.2) return
       // Rings of stones round a round one in the middle.
-      stone(mid.x, mid.z, 0.3, 0.3, 0, look.picture(0, 0))
-      const rings = far ? 4 : 9
-      for (let j = 1; j <= rings; j++) {
-        const r = (j / rings) * SQUARE
-        const n = Math.round((2 * PI * r) / (far ? 0.9 : 0.42))
-        for (let k = 0; k < n; k++) {
-          const a = ((k + (j % 2) / 2) / n) * PI * 2
-          stone(
-            mid.x + Math.sin(a) * r,
-            mid.z - Math.cos(a) * r,
-            (SQUARE / rings) * 0.46,
-            (PI * r) / n - 0.012,
-            a - PI / 2,
-            tone(look.picture(a, j / rings), jit(j * 31 + k) * 0.07),
-          )
+      for (const { x, z, picture } of squares) {
+        stone(x, z, 0.3, 0.3, 0, picture(0, 0))
+        const rings = far ? 5 : 13
+        for (let j = 1; j <= rings; j++) {
+          const r = (j / rings) * SQUARE
+          const n = Math.round((2 * PI * r) / (far ? 1 : 0.44))
+          for (let k = 0; k < n; k++) {
+            const a = ((k + (j % 2) / 2) / n) * PI * 2
+            stone(
+              x + Math.sin(a) * r,
+              z - Math.cos(a) * r,
+              (SQUARE / rings) * 0.46,
+              (PI * r) / n - 0.012,
+              a - PI / 2,
+              tone(picture(a, j / rings), jit(j * 31 + k) * 0.07),
+            )
+          }
         }
       }
     })

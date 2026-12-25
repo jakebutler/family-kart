@@ -22,6 +22,7 @@ import {
   tone,
   type V3,
 } from './kit'
+import { homeOf } from './globe'
 import { gondola, WHEEL, WHEEL_AT, wheelFrame, wheelSpokes } from './longbeach'
 import { clearOf, onRim, spotFor } from './rim'
 import { BASE, shelfOf } from './shelf'
@@ -31,11 +32,11 @@ const TAU = PI * 2
 
 /** Rails that run round a globe, just inside the glass and over the portals. */
 const RAILS = {
-  train: { out: 0.42, y: () => 7.1 },
+  train: { out: 0.42, y: () => 9.5 },
   coaster: {
     out: 0.35,
     y: (a: number) =>
-      8.4 + 1.25 * Math.sin(a * 3 + 0.6) + 0.7 * Math.sin(a * 5),
+      10.9 + 1.25 * Math.sin(a * 3 + 0.6) + 0.7 * Math.sin(a * 5),
   },
 }
 const onCircle = (r: number, a: number, y: number): V3 => [
@@ -961,7 +962,7 @@ function dragon(phone: boolean, room: Room): Mover {
 }
 
 /** A fan of a windpump that turns in no wind at all. */
-export const PUMP = { at: 2.35, y: 8.3, r: 2.1 }
+export const PUMP = { at: 2.7, y: 8.3, r: 2.1 }
 export function drawPump(site: Site, i: number) {
   onRim(site, i, spotFor(site, i, PUMP.at, 4), (b, far) => {
     as(b, KIND.gloss, () => {
@@ -1181,11 +1182,7 @@ function net(site: Site, phone: boolean): Mover[] {
 }
 
 /** Everything that moves in and round the globes. */
-export function toysOf(
-  site: Site,
-  phone: boolean,
-  townAt: (i: number) => string,
-) {
+export function toysOf(site: Site, phone: boolean) {
   // Their shadows would fall behind the globes or among the roofs of the rim.
   const pale = (m: Mover, fine: number, shade: 'none' | 'plain' = 'none') => {
     m.a.pale = shade
@@ -1193,18 +1190,19 @@ export function toysOf(
     return m
   }
   const list: Mover[] = [pale(cat(site, phone), 64), ...net(site, phone)]
-  site.def.rooms.forEach((room, i) => {
-    const town = townAt(i)
-    if (town === 'snoqualmie') list.push(pale(trains(site, phone, room), 34))
-    if (town === 'lindsay')
-      list.push(pale(biplane(phone, room), 58, 'plain'), pump(site, phone, i))
-    if (town === 'longbeach')
-      list.push(
-        pale(coasters(phone, room), 34),
-        pale(wheel(site, phone, i), 36),
-      )
-    if (town === 'sanfrancisco')
-      list.push(pale(dragon(phone, room), 58, 'plain'))
-  })
+  const home = (town: string, add: (room: Room, i: number) => Mover[]) => {
+    const i = homeOf(site, town)
+    if (i >= 0) list.push(...add(site.def.rooms[i], i))
+  }
+  home('snoqualmie', (room) => [pale(trains(site, phone, room), 38)])
+  home('lindsay', (room, i) => [
+    pale(biplane(phone, room), 58, 'plain'),
+    pump(site, phone, i),
+  ])
+  home('longbeach', (room, i) => [
+    pale(coasters(phone, room), 38),
+    pale(wheel(site, phone, i), 40),
+  ])
+  home('sanfrancisco', (room) => [pale(dragon(phone, room), 58, 'plain')])
   return list
 }

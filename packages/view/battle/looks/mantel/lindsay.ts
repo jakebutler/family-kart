@@ -29,6 +29,7 @@ import {
   tone,
   type V3,
 } from './kit'
+import { along, WAY } from './globe'
 import { bender, onRim, spotFor } from './rim'
 import type { Paint } from './decking'
 import { close, crate, deck, footOf, tiltOf, topOf } from './stuff'
@@ -328,8 +329,9 @@ export function drawGrove(site: Site, i: number, a: number) {
   onRim(site, i, a, (b, far) => {
     const W = 36
     const ends = (x: number) => smooth(W / 2, W / 2 - 4, Math.abs(x))
-    // The mountains, blue with distance, white on top.
-    as(b, KIND.snow, () =>
+    // The mountains, blue with distance, white on top. They glow a little, as
+    // they do when the sun is down for everybody else.
+    lit(b, 0.24, () =>
       skin(
         b,
         far ? 34 : 150,
@@ -349,7 +351,7 @@ export function drawGrove(site: Site, i: number, a: number) {
           const snow = smooth(-0.35, 0.3, y - 3.3 - n * 2.2 + lee * 2.4)
           return blend(
             blend(blend('#46507f', '#7f6f94', day), '#8f9ac8', 0.35 * (1 - v)),
-            blend('#93a6e2', '#fff1e2', day),
+            blend('#8fa6ea', '#ffe3cc', day),
             snow,
           )
         },
@@ -808,17 +810,16 @@ export const LINDSAY: Record<
 }
 
 export function* dressLindsay(site: Site, i: number) {
-  drawGrove(site, i, spotFor(site, i, PI * 0.06, 30))
+  drawGrove(site, i, spotFor(site, i, WAY.lindsay, 30))
   yield 'grove'
-  onRim(site, i, spotFor(site, i, 2.4, 4.5), pickers)
+  onRim(site, i, spotFor(site, i, 0.42, 4.5), pickers)
   yield 'folk'
-  for (let k = 0; k < 6; k++) {
-    const a = spotFor(site, i, (k / 6) * PI * 2 + 0.9, 1.4)
+  for (const a of along(site, i, 'lindsay', 7)) {
     onRim(site, i, a, (b, far) => {
       const from = b.pos.length
       lantern(b, far, 2.1, '#5a3a22')
       b.rework(from, (v) => v.set(v.x, v.y + 0.3, v.z - 0.05))
     })
-    site.lamps.add(...bender(site, i, a)(0, 2.9, 0.4), '#ffa040', 6, 0.62)
+    site.lamps.add(...bender(site, i, a)(0, 2.9, 0.4), '#ffa040', 8, 0.8)
   }
 }

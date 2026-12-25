@@ -24,7 +24,8 @@ import {
   tone,
   type V3,
 } from './kit'
-import { bender, onRim, spotFor } from './rim'
+import { along } from './globe'
+import { bender, clearOf, onRim, spotFor } from './rim'
 import type { Paint } from './decking'
 import { close, coarse, deck, facing, star, tiltOf, topOf } from './stuff'
 
@@ -89,31 +90,6 @@ function awning(
     0.16,
     w + z,
     5,
-  )
-}
-
-/** Letters on a board above a counter, once for each side of the room. */
-function board(
-  site: Site,
-  room: Room,
-  blk: Block,
-  text: string,
-  y: number,
-  back: string,
-  ink: string,
-) {
-  const f = facing(blk, room)
-  const d = f.d / 2 + 0.16
-  site.signs.add(
-    text,
-    { back, edge: '#ffd24a', ink, slim: true },
-    blk.x - Math.sin(f.yaw) * d,
-    y,
-    blk.z + Math.cos(f.yaw) * d,
-    f.yaw,
-    f.w * 0.86,
-    0.62,
-    false,
   )
 }
 
@@ -975,27 +951,53 @@ export function drawShip(site: Site, i: number, a: number) {
 }
 
 export function* dressLongBeach(site: Site, i: number) {
-  const room = site.def.rooms[i]
   drawShip(site, i, spotFor(site, i, SHIP, 20))
-  for (const blk of site.def.blocks)
-    if (
-      blk.look === 'hut' &&
-      Math.hypot(blk.x - room.x, blk.z - room.z) < room.r
-    )
-      board(
-        site,
-        room,
-        blk,
-        blk.style ? "JOJO'S FISH TACOS" : "JULIA'S HOT COCOA",
-        blk.y1 + 0.12,
-        blk.style ? '#0f6f78' : '#a8285c',
-        '#fff3c8',
-      )
   yield 'ship'
-  onRim(site, i, spotFor(site, i, 2.7, 4.5), surfer)
+  onRim(site, i, spotFor(site, i, 1.24, 4.5), surfer)
   yield 'folk'
-  for (let k = 0; k < 7; k++) {
-    const a = spotFor(site, i, (k / 7) * PI * 2 + 0.2, 1.4)
+  // Two stands by the beach, each with a sign over its counter.
+  const [w, h] = [5, 3.1]
+  const SAYS = ["JOJO'S FISH TACOS", "JULIA'S HOT COCOA"]
+  for (const [k, want] of [-0.27, 0.38].entries()) {
+    const a = spotFor(site, i, want, w + 1)
+    onRim(site, i, a, (b, far) => {
+      const from = b.pos.length
+      hut(b, far, w, 3, h, 1 - k)
+      b.rework(from, (v) => v.set(v.x, v.y + 0.25, v.z * 0.4 - 0.8))
+    })
+    const [x, y, z] = bender(site, i, a)(0, h + 0.42, 0.05)
+    site.signs.add(
+      SAYS[k],
+      {
+        back: k ? '#a8285c' : '#0f6f78',
+        edge: '#ffd24a',
+        ink: '#fff3c8',
+        slim: true,
+      },
+      x,
+      y,
+      z,
+      a,
+      w * 0.92,
+      0.7,
+      false,
+    )
+  }
+  yield 'stands'
+  const r = site.def.rooms[i].r
+  const palms = [-1.36, -1.22, -0.17, 0.27, 0.5, 1.1, 1.38]
+  onRim(site, i, 0, (b, far) => {
+    for (const [k, a] of palms.entries())
+      if (clearOf(site, i, a) > 0.02)
+        LONGBEACH.palm(
+          b,
+          far,
+          { x: a * r, z: -0.85, yaw: 0, y1: 5.6 + 1.6 * hash(k) } as Block,
+          site.def.rooms[i],
+        )
+  })
+  yield 'palms'
+  for (const [k, a] of along(site, i, 'longbeach', 7).entries()) {
     onRim(site, i, a, (b, far) => {
       // A lamp like a stick of candy.
       as(b, KIND.gloss, () => {
@@ -1033,11 +1035,11 @@ export function* dressLongBeach(site: Site, i: number) {
     site.lamps.add(
       ...bender(site, i, a)(0, 3.1, 0.4),
       k % 2 ? '#ff6ab4' : '#3fe0d8',
-      7,
-      0.75,
+      8.5,
+      0.9,
     )
   }
 }
 /** Bearings of the ship and of the wheel, if no portal is in the way. */
-export const SHIP = -0.66
+export const SHIP = -0.78
 export const WHEEL_AT = 0.78

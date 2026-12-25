@@ -603,7 +603,7 @@ export function ruts(
   site: Site,
   i: number,
   path: readonly [x: number, z: number][],
-  color: string,
+  color: (x: number, z: number) => string,
   wide = 1.5,
 ) {
   const room = site.def.rooms[i]
@@ -646,13 +646,13 @@ export function ruts(
             return [px, groundAt(room, px, pz) + 0.014, pz]
           },
           // A tread that every wheel left again.
-          (u, v) =>
-            tone(
-              color,
-              (Math.round(u * (line.length - 1)) + Math.floor(v * 3)) % 2
-                ? -0.05
-                : 0.02,
-            ),
+          (u, v) => {
+            const k = Math.round(u * (line.length - 1))
+            return tone(
+              color(room.x + line[k][0], room.z + line[k][1]),
+              (k + Math.floor(v * 3)) % 2 ? -0.05 : 0.02,
+            )
+          },
           { flip: true, cells: true },
         ),
       )

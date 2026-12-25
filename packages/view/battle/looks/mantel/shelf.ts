@@ -6,8 +6,8 @@ export const BASE = 13
 /** The mantelpiece and the room around it, measured from the globes. */
 export type Shelf = {
   rooms: readonly Room[]
-  /** Middles of the gaps between globes, and a place beyond each end. */
-  gaps: number[]
+  /** Where keepsakes stand along the back, and a place beyond each end. */
+  gaps: [number, number, number]
   ends: [number, number]
   middle: number
   /** The largest globe's rim. */
@@ -34,18 +34,18 @@ export function shelfOf(def: ArenaDef): Shelf {
   const middle = (a + z) / 2
   return {
     rooms,
-    gaps: xs.slice(1).map((x, i) => (x + xs[i]) / 2),
-    ends: [a - r * 1.75, z + r * 1.75],
+    gaps: [middle - 80, middle, middle + 80],
+    ends: [a - r * 1.9, z + r * 1.9],
     middle,
     r,
-    x0: a - r * 2.7,
-    x1: z + r * 2.7,
+    x0: middle - 198,
+    x1: middle + 198,
     front: -(r * 1.1 + 43),
     back: r * 1.1 + 30,
     top: -BASE,
     far: -345,
-    left: a - 190,
-    right: z + 190,
+    left: middle - 307,
+    right: middle + 307,
     floor: -82,
     ceil: 112,
   }

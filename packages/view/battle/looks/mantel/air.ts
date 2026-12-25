@@ -5,10 +5,10 @@ import { puff, SPRAY } from '../../../gp/motes'
 import { MOTE, type MoteSpec } from '../../../gp/particles'
 import type { ThemeFx } from '../../../gp/theme'
 import type { ArenaFx } from '../../site'
-import { townOf } from './globe'
+import { homeOf } from './globe'
 import type { V3 } from './kit'
 import { bender } from './rim'
-import { fallsAt } from './snoqualmie'
+import { fallsAt, footOf } from './snoqualmie'
 import { trace } from './toys'
 
 /** Smoke, steam, spray and sparks in and around the globes. */
@@ -53,11 +53,16 @@ export function mantelFx(kit: ArenaFx): ThemeFx {
   const phone = !caps.film
   const less = phone ? 0.4 : 1
   const stars = def.portals.map((p) => [STAR(p.color), STAR('#ffffff')])
-  const falls = def.rooms.flatMap((room, i) =>
-    townOf(room, i) === 'snoqualmie'
-      ? [{ i, at: bender(site, i, fallsAt(site, i)) }]
-      : [],
-  )
+  const wild = homeOf(site, 'snoqualmie')
+  const falls =
+    wild < 0
+      ? []
+      : [
+          {
+            i: wild,
+            at: bender(site, wild, fallsAt(site, wild), footOf(site, wild)),
+          },
+        ]
   const veils = def.flaps.filter((f) => f.look === 'veil')
   const geysers = def.springs
     .map((p, i) => ({ p, i }))
@@ -199,8 +204,7 @@ export function mantelFx(kit: ArenaFx): ThemeFx {
           )
       }
       const { chimney, way } = trace
-      def.rooms.forEach((room, i) => {
-        if (!seen[i] || townOf(room, i) !== 'snoqualmie') return
+      if (seen[wild]) {
         // Four beats to a turn of the wheels.
         const beat = Math.max(0, Math.sin(t * 9))
         for (let n = times((8 + 34 * beat) * less, dt); n > 0; n--)
@@ -214,7 +218,7 @@ export function mantelFx(kit: ArenaFx): ThemeFx {
             -Math.cos(way) * 1.6,
             0.6 + 0.6 * Math.random(),
           )
-      })
+      }
       for (const [n, { room, at }] of chimneys.entries())
         if (seen[room] && !trace.dark[room])
           for (let q = times(3 * less, dt); q > 0; q--)
