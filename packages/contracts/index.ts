@@ -95,6 +95,10 @@ export type Status = {
     watching?: string
     /** Seconds until this one can drop a peel in front of the others. */
     prank?: number
+    /** Somebody is in the sights, and there is something to throw. */
+    fire?: boolean
+    /** Shells that are left. */
+    shots?: number
   }
   heat?: number
   /** How this driver stands in a Grand Prix Cup. */

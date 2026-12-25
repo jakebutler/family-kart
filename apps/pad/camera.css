@@ -8,6 +8,14 @@
   pointer-events: none;
   visibility: hidden;
 }
+/* The ring and the arrows of a battle, over the picture and under the thumbs. */
+#controller > .bt-aims {
+  z-index: 0;
+  font: 900 max(13px, 4.2vh) / 1 var(--type);
+}
+#controller:not(.live) > .bt-aims {
+  display: none;
+}
 #camera {
   position: absolute;
   left: 50%;

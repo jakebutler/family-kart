@@ -246,6 +246,9 @@ export type BattleDriver = {
   locked: boolean
   /** Shells that are left of what it holds, or 0. */
   shots: number
+  /** Which way a wall turns it that it ran into, and for how many ticks. */
+  glance: number
+  glanceT: number
 }
 
 /**
