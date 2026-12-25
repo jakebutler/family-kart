@@ -4,9 +4,8 @@ import { Builder, finish, room } from './build'
 /**
  * The Mantelpiece: two great snow globes on a shelf over a fire, each with two
  * towns of the family in it. Wide open snow, one thing to drive over in each,
- * and doors of light: red and blue ones lead to the other globe, and the pair
- * of the globe's own colour faces itself, so that whoever drives in at one
- * side comes out at the other, behind whoever was chasing.
+ * and doors of light: red and blue ones lead to the other globe, green and
+ * yellow ones to another side of the same, behind whoever was chasing.
  */
 const b = new Builder()
 const R = 38
@@ -15,10 +14,11 @@ const deg = (a: number) => (a * Math.PI) / 180
 const WEST = -53
 const EAST = 53
 
-/** How high one drives on the falls and on the bridge. */
+/** How high one drives over the falls, and over the bridge. */
 const DECK = 3.4
-/** Room under the bridge. */
-const UNDER = 2.9
+const BRIDGE = 4.2
+/** Room under the bridge, for a driver with balloons and the lens behind. */
+const UNDER = 3.7
 
 const rooms: Room[] = [
   room({
@@ -64,8 +64,8 @@ const springs: Spring[] = []
     z: 0,
     y: 0,
     r: 2,
-    vy: 13.6,
-    to: [x + 2.4, 0],
+    vy: 15.5,
+    to: [x + 1, 0],
     look: 'geyser',
   })
 }
@@ -75,7 +75,7 @@ b.disc('tower', WEST + 14, 0, 3.2, 8)
 // The Golden Gate, right through the middle of its globe.
 {
   const x = EAST
-  const [hw, hl, long] = [6.4, 8, 12.4]
+  const [hw, hl, long] = [6.4, 8, 14.6]
   for (const s of [-1, 1]) {
     b.ramp(
       'street',
@@ -85,12 +85,12 @@ b.disc('tower', WEST + 14, 0, 3.2, 8)
       long,
       deg(-90 * s),
       0,
-      DECK,
+      BRIDGE,
     )
     for (const q of [-1, 1])
       b.disc('bridgetower', x + s * (hl + 0.7), q * (hw - 0.3), 0.95, 17)
   }
-  b.box('bridge', x, 0, 2 * hw, 2 * hl, DECK, {
+  b.box('bridge', x, 0, 2 * hw, 2 * hl, BRIDGE, {
     yaw: deg(90),
     y0: UNDER,
     drive: true,
@@ -100,8 +100,8 @@ b.disc('tower', WEST + 14, 0, 3.2, 8)
     z: -20,
     y: -1.5,
     r: 2.2,
-    vy: 14,
-    to: [x + 2, -1],
+    vy: 20,
+    to: [x + 2, 1],
     look: 'trampoline',
   })
 }
@@ -135,8 +135,8 @@ function portals(color: string, one: Way, two: Way) {
   })
 }
 portals('#ff3b3b', [0, 52], [1, 0])
-portals('#2f86ff', [0, 128], [1, 180])
-portals('#2fd45f', [0, 0], [0, 180])
+portals('#2f86ff', [0, 187], [1, 180])
+portals('#2fd45f', [0, 0], [0, 125])
 portals('#ffc21a', [1, 270], [1, 90])
 
 /** Boxes in rows, with room for a kart between one and the next. */
@@ -158,11 +158,11 @@ row(WEST, -17, 0, 3)
 row(WEST, 17, 0, 3)
 row(WEST - 28, 0, DECK, 3)
 row(WEST + 27, 0, 0, 3)
-row(EAST, 0, DECK, 3, deg(90))
+row(EAST, 0, BRIDGE, 3, deg(90))
 row(EAST, -20, 0, 3)
 row(EAST, 20, 0, 3)
-row(EAST - 25, 0, 0, 2, deg(90))
-row(EAST + 25, 0, 0, 2, deg(90))
+row(EAST - 28, 0, 0, 2, deg(90))
+row(EAST + 28, 0, 0, 2, deg(90))
 
 const spawns: Spawn[] = [
   { x: WEST - 5, z: -26, y: 0, yaw: Math.PI },

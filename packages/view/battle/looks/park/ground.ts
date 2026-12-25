@@ -141,8 +141,9 @@ export function plaza(
     }
 }
 
-/** Bands that the mower left. */
-export const mown = (x: number, z: number) => {
+/** Bands that the mower left, brighter where a hill catches the sun. */
+export const mown = (x: number, z: number, up = 0) => {
   const k = Math.floor((x * 0.8 + z * 0.6) / 3.2)
+  if (up > 0.12) return k % 2 ? '#86c552' : '#76b746'
   return k % 2 ? '#6fb646' : '#63a93d'
 }

@@ -3,8 +3,8 @@ import { groundAt } from '../../../../battle/space'
 import { lit, LIT_PARS, litDefines } from '../../../gp/light'
 import { clock } from '../../../gp/world'
 import type { ArenaExtras, Site } from '../../site'
-import { townOf } from './globe'
-import type { V3 } from './kit'
+import { homeOf } from './globe'
+import { mix, smooth, type V3 } from './kit'
 import { bender, spotFor } from './rim'
 import { islandLamp } from './sanfrancisco'
 import { fallsAt, fallsSheet } from './snoqualmie'
@@ -228,12 +228,34 @@ export function buildSheets(site: Site): ArenaExtras {
   const { def } = site
   const s = new Sheets()
   for (const [i, room] of def.rooms.entries()) {
-    const town = townOf(room, i)
     const mine = (o: { x: number; z: number }) =>
       Math.hypot(o.x - room.x, o.z - room.z) < room.r + 1
-    if (town === 'snoqualmie') {
+    if (i === homeOf(site, 'snoqualmie')) {
       const at = fallsSheet(site, i, fallsAt(site, i))
-      s.add(FLOW.falls, 10, 14, (u, v) => [at(u, v), [u, v], 3.4, 7.6])
+      s.add(FLOW.falls, 12, 16, (u, v) => [at(u, v), [u, v], 6.4, 9.6])
+      // Over the terrace it runs, thin enough to drive through, and down again.
+      for (const q of def.blocks.filter(mine)) {
+        if (q.look !== 'ledge') continue
+        const [x0, x1] = [room.x - room.r - 0.4, q.x + q.hx + 0.16]
+        s.add(FLOW.water, 30, 9, (u, v) => {
+          const x = mix(x0, x1, u)
+          // Its banks wind a little, but meet the edge that it falls over.
+          const bank = 0.9 * Math.sin(u * 7 + (v > 0.5 ? 2 : 0)) * (1 - u ** 4)
+          const z = (v - 0.5) * 2 * (4 + bank)
+          const side = 1 - Math.abs(v - 0.5) * 2
+          return [[x, q.y1 + 0.05, q.z + z], [x, z], 1 - side * 0.9, 0]
+        })
+        s.add(FLOW.falls, 14, 8, (u, v) => [
+          [
+            x1 + 0.34 * smooth(0, 0.12, v) + 0.4 * v * v,
+            q.y1 * (1 - v) + 0.06,
+            q.z - (u - 0.5) * 8,
+          ],
+          [u, v],
+          8,
+          q.y1,
+        ])
+      }
     }
     for (const f of def.flaps.filter(mine)) {
       if (f.look !== 'veil') continue
@@ -310,9 +332,9 @@ export function buildSheets(site: Site): ArenaExtras {
         ]
       })
     }
-    if (town !== 'sanfrancisco') continue
+    if (i !== homeOf(site, 'sanfrancisco')) continue
     // Fog lies along the glass by the bridge, in two layers.
-    const at = bender(site, i, spotFor(site, i, -1.35, 10))
+    const at = bender(site, i, spotFor(site, i, 2.36, 10))
     const long = 42
     for (const [k, deep] of [0.7, 1.5].entries())
       s.add(FLOW.fog, 40, 5, (u, v) => [

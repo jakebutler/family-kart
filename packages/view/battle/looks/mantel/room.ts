@@ -192,7 +192,7 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
   // A runner of cotton snow with fir, cones and small lights round the bases.
   for (const [i, r] of s.rooms.entries()) {
     put(r.x, s.top, 0, 0, (b) => {
-      const wide = 39.05
+      const wide = (s.rooms[1].x - s.rooms[0].x) / 2 + 0.05
       as(b, KIND.snow, () =>
         skin(
           b,
@@ -210,7 +210,10 @@ export function* buildRoom(site: Site, plot: Plot): Generator<string, void> {
               z + (noise2((x + r.x) * 0.23, z * 0.1 + 7) - 0.5) * 3,
             ]
           },
-          (u, v) => (noise2(u * 11, v * 9 + i) > 0.6 ? '#d7e2f4' : '#f3f6fc'),
+          (u, v) =>
+            noise2(((u * 2 - 1) * wide + r.x) * 0.14 + 60, v * 9) > 0.6
+              ? '#d7e2f4'
+              : '#f3f6fc',
         ),
       )
       const loop = Array.from({ length: 29 }, (_, k): V3 => {

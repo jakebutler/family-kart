@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Bag } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import type { V3 } from './kit'
+import { topAt, within } from '../../../../battle/space'
 import { domeOf } from './shelf'
 
 /**
@@ -56,10 +57,11 @@ export function spotFor(site: Site, i: number, want: number, wide: number) {
 }
 
 /** Turns a flat scene at this bearing into places in the world. */
-export function bender(site: Site, i: number, a: number) {
+export function bender(site: Site, i: number, a: number, foot = 0) {
   const room = site.def.rooms[i]
   const r = room.r
-  return (x: number, y: number, z: number): V3 => {
+  return (x: number, h: number, z: number): V3 => {
+    const y = h + foot
     const out =
       z < 0 ? Math.min(-z, Math.max(0, depthAt(site, i, y) - 0.12)) : -z
     const turn = a + x / r
@@ -80,8 +82,9 @@ export function onRim(
   i: number,
   a: number,
   draw: (b: Bag, far: boolean) => void,
+  foot = 0,
 ) {
-  const bend = bender(site, i, a)
+  const bend = bender(site, i, a, foot)
   site.bags(i).forEach((b, k) => {
     b.home()
     const from = b.pos.length
@@ -95,6 +98,16 @@ export function onRim(
       )
     b.rework(from, (v) => v.set(...bend(v.x, v.y, v.z)))
   })
+}
+
+/** The height of what lies at the rim here: the ground, or a terrace. */
+export function footAt(site: Site, i: number, a: number) {
+  const { x, z, r } = site.def.rooms[i]
+  const [px, pz] = [x + Math.sin(a) * (r - 0.4), z - Math.cos(a) * (r - 0.4)]
+  let y = 0
+  for (const b of site.def.blocks ?? [])
+    if (b.drive && within(b, px, pz)) y = Math.max(y, topAt(b, px, pz))
+  return y
 }
 
 /** Metres to the nearest thing on the ground, or to water. */

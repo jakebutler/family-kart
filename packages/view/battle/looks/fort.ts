@@ -1,10 +1,5 @@
-import {
-  type ArenaDef,
-  type Block,
-  PAW_BACK,
-  PAW_HIT,
-  PAW_WARN,
-} from '../../../battle'
+import { PAW_BACK, PAW_HIT, PAW_WARN } from '../../../battle'
+import { DECK, HILL, type Parcel, PARCELS } from '../../../battle/arenas/fort'
 import { part } from '../../gp/cast'
 import { grab, jojoLoaf, jojoReach, nap } from '../../gp/jojo'
 import { type Bag, hash, ink, KIND } from '../../gp/mesh'
@@ -12,10 +7,11 @@ import type { Plot } from '../../gp/scenery'
 import { ball, hang, lathe, pipe } from '../../gp/shapes'
 import { SKIES } from '../../gp/skies'
 import type { ArenaLook, Site } from '../site'
-import { castOf, flaps, type Mover, mover, warned } from '../stock'
+import { castOf, type Mover, mover } from '../stock'
 import { joint } from '../../gp/rig'
-import { air, alarmOf } from './fort/air'
+import { air } from './fort/air'
 import {
+  against,
   boards,
   canopy,
   CLOCK,
@@ -24,7 +20,6 @@ import {
   fireplace,
   floorLamp,
   heap,
-  against,
   pane,
   pictures,
   roomOf,
@@ -36,165 +31,225 @@ import {
   swags,
   tree,
 } from './fort/beyond'
+import { bulbs, crate, kraft, standOf } from './fort/boxes'
 import {
-  bulbs,
-  crate,
-  deck,
-  doodle,
-  hump,
-  kraft,
-  post,
-  ramp,
-  stack,
-  standOf,
-  wall,
-  wallLook,
-} from './fort/boxes'
-import { card, type P2, rect, ring, tape, upright, type V3 } from './fort/card'
-import {
-  BITS,
-  carton,
-  chain,
-  dashes,
-  gate,
-  print,
-  scratches,
-  TOPS,
-} from './fort/clutter'
-import {
-  type Corner,
-  cornerAt,
-  CORNERS,
-  depthOf,
-  MIDDLE_LAMP,
-} from './fort/corners'
+  arch,
+  card,
+  type Frame,
+  lying,
+  type P2,
+  ragged,
+  rect,
+  ring,
+  tape,
+  upright,
+  type V3,
+} from './fort/card'
+import { BITS, print, TOPS } from './fort/clutter'
+import { type Corner, cornerAt, CORNERS, MIDDLE_LAMP } from './fort/corners'
 import { LANDMARKS } from './fort/landmarks'
-import { LABEL_COUNT, PAPERS, stick, WORD_COUNT } from './fort/paper'
-import { mat, PATTERNS, rug } from './fort/rugs'
+import { LABEL_COUNT, stick, WORD_COUNT } from './fort/paper'
+import { PATTERNS, rug } from './fort/rugs'
 import { pennants } from './park/beyond'
 
-/** Is there something solid at this place, `y` metres up? */
-function solidAt(def: ArenaDef, x: number, z: number, y = 1, but?: Block) {
-  return def.blocks.some((b) => {
-    if (b === but || b.slide || b.look === 'cat' || b.y0 > y) return false
-    if (Math.max(b.y1, b.y2 ?? 0) < y) return false
+const CREAM = '#fff2d6'
+const GOLD = '#f2b632'
+
+/**
+ * A way round something with round corners, seen from outside: it starts in the
+ * middle of the front, which looks along +z, and goes to the right.
+ */
+class Walk {
+  /** Metres all round, and to the middle of each of the four faces. */
+  readonly long: number
+  readonly mid: readonly number[]
+  private a: number
+  private c: number
+  private arc: number
+
+  constructor(
+    readonly w: number,
+    readonly l: number,
+    readonly r: number,
+  ) {
+    this.a = w / 2 - r
+    this.c = l / 2 - r
+    this.arc = (r * Math.PI) / 2
+    const side = this.a + this.arc + this.c
+    this.long = 4 * side
+    this.mid = [0, side, 2 * side, 3 * side]
+  }
+
+  /** The place `s` metres on, `out` in front of it, and the way out there. */
+  at(s: number, out = 0) {
+    const { a, c, r, arc, long } = this
+    s = (((s + a) % long) + long) % long
+    for (let k = 0; ; k++) {
+      const turn = (k * Math.PI) / 2
+      const [half, deep] = k % 2 ? [c, a + r] : [a, c + r]
+      const [n, m] = [Math.sin(turn), Math.cos(turn)]
+      if (s <= 2 * half || k === 4) {
+        const u = s - half
+        const d = deep + out
+        return { x: n * d + m * u, z: m * d - n * u, turn }
+      }
+      s -= 2 * half
+      if (s < arc) {
+        const f = turn + s / r
+        // The middle that this corner turns round.
+        const x = m * half + n * (deep - r)
+        const z = m * (deep - r) - n * half
+        return {
+          x: x + Math.sin(f) * (r + out),
+          z: z + Math.cos(f) * (r + out),
+          turn: f,
+        }
+      }
+      s -= arc
+    }
+  }
+
+  /** A frame to draw in on the outside, `y` up. */
+  frame(s: number, y: number, out = 0): Frame {
+    const { x, z, turn } = this.at(s, out)
+    return upright(x, y, z, turn)
+  }
+}
+
+type Wrap = {
+  out?: number
+  /** Metres to the right for each metre up. */
+  lean?: number
+  /** How long one flat piece is on a bend. */
+  step?: number
+  shade?: number
+}
+
+/** Paper round the outside, from s0 to s1 and from y0 to y1. */
+function wrap(
+  b: Bag,
+  walk: Walk,
+  [s0, s1]: P2,
+  [y0, y1]: P2,
+  tone: string,
+  { out = 0, lean = 0, step = 0.55, shade = 1 }: Wrap = {},
+) {
+  const nx = Math.max(1, Math.ceil((s1 - s0) / step))
+  const ny = lean ? Math.max(1, Math.ceil((y1 - y0) / 0.5)) : 1
+  const c = ink(tone)
+  let old: number[] = []
+  for (let j = 0; j <= ny; j++) {
+    const y = y0 + ((y1 - y0) * j) / ny
+    const row = Array.from({ length: nx + 1 }, (_, i) => {
+      const s = s0 + ((s1 - s0) * i) / nx + lean * (y - y0)
+      const { x, z } = walk.at(s, out)
+      return b.vert(x, y, z, c, shade)
+    })
+    if (j)
+      for (let i = 0; i < nx; i++)
+        b.quad(old[i], old[i + 1], row[i], row[i + 1])
+    old = row
+  }
+}
+
+/** A band all round between two edges: `[out, y]` of the lower or outer one. */
+function hoop(
+  b: Bag,
+  walk: Walk,
+  [o0, y0]: P2,
+  [o1, y1]: P2,
+  tone: string | ((s: number, i: number) => string | undefined),
+  step = 0.55,
+) {
+  const n = Math.ceil(walk.long / step)
+  for (let i = 0; i < n; i++) {
+    const [s0, s1] = [(i / n) * walk.long, ((i + 1) / n) * walk.long]
+    const t = typeof tone === 'string' ? tone : tone((s0 + s1) / 2, i)
+    if (!t) continue
+    const c = ink(t)
+    const put = (s: number, out: number, y: number) => {
+      const { x, z } = walk.at(s, out)
+      return b.vert(x, y, z, c)
+    }
+    b.quad(put(s0, o0, y0), put(s1, o0, y0), put(s0, o1, y1), put(s1, o1, y1))
+  }
+}
+
+/** The level top of something, or a shape on the floor. */
+function lid(
+  b: Bag,
+  walk: Walk,
+  y: number,
+  tone: string,
+  out = 0,
+  step = 0.55,
+) {
+  const n = Math.ceil(walk.long / step)
+  const c = ink(tone)
+  const mid = b.vert(0, y, 0, c)
+  const rim = Array.from({ length: n }, (_, i) => {
+    const { x, z } = walk.at((i / n) * walk.long, out)
+    return b.vert(x, y, z, c)
+  })
+  rim.forEach((v, i) => b.tri(mid, v, rim[(i + 1) % n]))
+}
+
+const walks = PARCELS.map((p) => new Walk(p.w, p.l, p.r))
+
+/** Is there something solid at this place on the ground? */
+const solidAt = (site: Site, x: number, z: number) =>
+  site.def.blocks.some((b) => {
     const [dx, dz] = [x - b.x, z - b.z]
     if (b.r) return Math.hypot(dx, dz) < b.r
     const [c, s] = [Math.cos(b.yaw), Math.sin(b.yaw)]
     return Math.abs(dx * c + dz * s) < b.hx && Math.abs(dz * c - dx * s) < b.hz
   })
-}
-
-/** The two long faces of a wall: where one stands who reads them. */
-const FACES = [
-  { s: 1, turn: 0 },
-  { s: -1, turn: Math.PI },
-]
-
-type Face = { x: number; z: number; yaw: number; w: number; h: number }
-
-/** A face of a block, `out` metres in front of it, looked at from outside. */
-function faceOf(blk: Block, side: 0 | 1 | 2 | 3, out = 0): Face {
-  const turn = (side * Math.PI) / 2
-  const wide = side % 2 ? blk.hz : blk.hx
-  const deep = (side % 2 ? blk.hx : blk.hz) + out
-  const yaw = blk.yaw + turn
-  return {
-    x: blk.x - Math.sin(yaw) * deep,
-    z: blk.z + Math.cos(yaw) * deep,
-    yaw,
-    w: 2 * wide,
-    h: blk.y1,
-  }
-}
-
-/** Is there room for a kart in front of a face? */
-const free = (def: ArenaDef, f: Face, y = 1) => {
-  const [r] = def.rooms
-  const x = f.x - Math.sin(f.yaw) * 1.6
-  const z = f.z + Math.cos(f.yaw) * 1.6
-  return (
-    Math.abs(x) < r.hx - 0.4 &&
-    Math.abs(z) < r.hz - 0.4 &&
-    !solidAt(def, x, z, y)
-  )
-}
-
-const slope = (blk: Block) => blk.y2 !== undefined
 
 function* build(site: Site): Generator<string, void> {
-  const { def } = site
-  const still = [...site.still()]
   yield* ground(site)
-  let n = 0
-  for (const [blk, i, r] of still) {
-    const c = cornerAt(blk.x, blk.z)
-    const seed = (blk.style ?? i) + 1
-    site.both(r, (b, far) => {
-      const stand = standOf(b, blk)
-      stand()
-      const [w, l] = [2 * blk.hx, 2 * blk.hz]
-      switch (blk.look) {
-        case 'cat':
-          return cushion(b, far, blk.r)
-        case 'post':
-          return post(b, far, blk, i, c)
-        case 'stack':
-          return stack(b, far, stand, blk, seed, c)
-        case 'deck':
-          deck(b, far, blk, seed)
-          if (!far) tunnel(b, def, blk, i)
-          return
-        case 'hump':
-          return hump(b, far, blk, seed, c)
-        case 'carton':
-          return carton(b, far, w, blk.y1, l, seed, c)
-        case 'lintel':
-          return lintel(b, far, blk, seed, c)
-        case 'jamb':
-          crate(b, far, w, blk.y1 - 0.02, l, { seed, tape: 0 })
-          if (!far)
-            for (const s of [-1, 1])
-              doodle(b, w, blk.y1, (s * l) / 2, c, i * 2.3 + s * 1.7)
-          return
-        default:
-          if (slope(blk)) ramp(b, far, blk, seed, c)
-          else wall(b, far, stand, w, blk.y1, l, seed, c)
-      }
+  for (const [i, p] of PARCELS.entries()) {
+    const c = cornerAt(p.x, p.z)
+    // Whatever is on the north side looks north, and the other half south.
+    const at = { x: p.x, z: p.z, yaw: p.z < 0 ? 0 : Math.PI }
+    site.both(0, (b, far) => {
+      standOf(b, at)()
+      DRAW[p.kind](b, far, p, walks[i], c, i)
     })
-    if (++n % 2 === 0) yield 'box ' + n
+    for (const u of [-1, 1])
+      site.lamps.add(p.x + u * 8, 4, p.z, c.lamp, 11, 0.7)
+    yield p.kind + i
   }
-  yield 'boxes'
-  yield* dress(site, still)
+  for (const s of [1, -1]) {
+    site.both(0, (b, far) => hill(b, far, s))
+    yield 'hill'
+  }
+  site.both(0, (b, far) => {
+    b.home()
+    cushion(b, far, site.def.cat!.r)
+  })
+  papers(site)
   yield* rim(site)
   yield* festoons(site)
-  // Over the open doorways of the cat's room.
-  for (const { holeX: x, holeZ: z } of def.swats) {
-    if (Math.hypot(x, z) < 2 * def.cat!.r) continue
-    if (def.flaps.some((f) => Math.hypot(f.x - x, f.z - z) < 1)) continue
-    const yaw = Math.atan2(x, -z)
-    const top = Math.max(
-      ...def.blocks.filter((b) => b.look === 'wall').map((b) => b.y1),
-    )
+  for (const s of [1, -1]) {
     site.both(0, (b, far) => {
-      b.place(x, 0, z, yaw)
-      gate(b, far, 9.4, top - 0.35, 1.7, x)
-      b.home()
+      b.place(s * 0.75, 0, s * -21.3, s > 0 ? 0 : Math.PI)
+      archway(b, far)
     })
-    for (const s of [-1, 1]) {
-      const [px, pz] = [
-        x + Math.sin(yaw) * s * 0.2,
-        z - Math.cos(yaw) * s * 0.2,
-      ]
-      const turn = s > 0 ? yaw + Math.PI : yaw
-      stick(site.signs, 'word1', px, top + 1.02, pz, turn, 0.94)
-    }
+    // Read by those who come from outside, and by those who leave her.
+    const z = s * -21.3
+    const yaw = s > 0 ? Math.PI : 0
+    const { signs } = site
+    stick(signs, 'word2', s * 0.75, 7.1, z - s * 0.32, yaw, 1.65)
+    stick(signs, 'word1', s * 0.75, 7.1, z + s * 0.32, yaw + Math.PI, 1.65)
   }
-  yield 'gates'
+  yield 'arches'
   litter(site)
 }
 
-/** Boards, carpets and the marks where walls slide. */
+/** How high things lie on the floor. Each layer is well above the last. */
+const LAYER = { rug: 0.045, tape: 0.075 }
+
+/** Boards, a street of felt all round, a rug in each quarter and a round one. */
 function* ground(site: Site): Generator<string, void> {
   const { def } = site
   const [room] = def.rooms
@@ -209,66 +264,915 @@ function* ground(site: Site): Generator<string, void> {
     )
   })
   yield 'boards'
+  const round = new Walk(2 * room.hx, 2 * room.hz, room.corner)
+  site.both(0, (b, far) => {
+    b.home()
+    street(b, far, round)
+  })
+  yield 'street'
   for (const c of CORNERS) {
     site.both(0, (b, far) => {
       b.home()
-      const x = [0.36 * room.hx, room.hx - 1.2].map((v) => v * c.sx)
-      const z = [0.34 * room.hz, room.hz - 1.2].map((v) => v * c.sz)
-      const up = (a: number, d: number) => a - d
-      rug(
-        b,
-        far,
-        x.sort(up) as unknown as [number, number],
-        z.sort(up) as unknown as [number, number],
-        PATTERNS[c.key](c),
-      )
+      const up = (p: number, q: number) => p - q
+      const x = [19.6, 40.6].map((v) => v * c.sx).sort(up)
+      const z = [7.2, 26.4].map((v) => v * c.sz).sort(up)
+      const paint = PATTERNS[c.key]({ ...c, ...WOOL[c.key] })
+      rug(b, far, [x[0], x[1]], [z[0], z[1]], paint, LAYER.rug)
     })
     yield 'rug'
   }
-  const wide = (def.cat?.r ?? 5) * 2.1
   site.both(0, (b, far) => {
     b.home()
-    mat(b, far, wide, ['#7c2433', '#d9b27c', '#7c2433', '#f0e4c8', '#33547c'])
-    if (far) return
-    // Tape shows both places of a wall that slides, and which way it goes.
-    for (const { slide, ...blk } of def.blocks) {
-      if (!slide) continue
-      const long = blk.yaw === 0 ? [blk.hx, 0] : [0, blk.hx]
-      const side = blk.yaw === 0 ? [0, blk.hz + 0.25] : [blk.hz + 0.25, 0]
-      const tones = ['#ffd21f', '#1c1a20']
-      for (const k of [0, 1]) {
-        const [x, z] = [blk.x + slide.dx * k, blk.z + slide.dz * k]
-        for (const s of [-1, 1])
-          dashes(
-            b,
-            [x - long[0] + side[0] * s, z - long[1] + side[1] * s],
-            [x + long[0] + side[0] * s, z + long[1] + side[1] * s],
-            0.36,
-            tones,
-            0.07,
-          )
-      }
-      const d = Math.hypot(slide.dx, slide.dz)
-      const [ux, uz] = [slide.dx / d, slide.dz / d]
-      const steps = Math.floor(d / 3)
-      for (let i = 1; i < steps; i++) {
-        const [x, z] = [blk.x + ux * i * 3, blk.z + uz * i * 3]
-        if (solidAt(def, x, z)) continue
-        const tip: P2 = [x + ux * 0.6, z + uz * 0.6]
-        for (const s of [-1, 1])
-          dashes(
-            b,
-            [x - ux * 0.5 - uz * s * 1.1, z - uz * 0.5 + ux * s * 1.1],
-            tip,
-            0.34,
-            ['#ffd21f'],
-            0.07,
-            9,
-          )
-      }
+    court(b, far)
+    // Prints in the wool where her paw comes down now and then.
+    for (const { x, z, r } of def.swats) {
+      const f = lying(x, LAYER.tape, z, Math.atan2(x, z))
+      b.kind = KIND.carpet
+      card(b, CREAM, f, ring(0, 0, r, r, 48), {
+        thick: 0.01,
+        flat: true,
+        holes: [ring(0, 0, r - 0.3, r - 0.3, 48)],
+      })
+      print(b, f, CREAM, r * 0.52)
     }
+    if (far) return
+    // A line of tape round whatever is solid, so that one sees where it ends.
+    for (const [i, p] of PARCELS.entries()) {
+      b.place(p.x, 0, p.z)
+      b.kind = KIND.tape
+      const y = LAYER.tape
+      hoop(b, walks[i], [0.62, y], [0.3, y], CREAM, 0.7)
+    }
+    b.home()
+    // Arrows lead from the street to the court, past the parcels.
+    for (const s of [1, -1])
+      for (const [x, tone] of [
+        [-23, cornerAt(-s, -s).pale],
+        [0.75, GOLD],
+        [24, cornerAt(s, -s).pale],
+      ] as const)
+        for (let k = 0; k < 3; k++)
+          chevron(b, s * x, s * (-24.6 + k * 2.4), s > 0 ? Math.PI : 0, tone)
   })
   yield 'floor'
+}
+
+/** Darker wool where the parcels on a rug have its own colour. */
+const WOOL: Partial<Record<Corner['key'], Partial<Corner>>> = {
+  castle: { hue: '#7a2a48', pale: '#d9a58c', deep: '#4c1a34' },
+}
+
+/** Two strips of tape on the floor that point along `yaw`. */
+function chevron(b: Bag, x: number, z: number, yaw: number, tone: string) {
+  const [ux, uz] = [Math.sin(yaw), -Math.cos(yaw)]
+  const y = LAYER.tape
+  for (const s of [-1, 1])
+    tape(
+      b,
+      [x - ux * 0.6 - uz * s * 1.9, y, z - uz * 0.6 + ux * s * 1.9],
+      [x + ux * 0.6, y, z + uz * 0.6],
+      [0, 1, 0],
+      0.62,
+      tone,
+      s,
+    )
+}
+
+/** The street that runs round the town, in felt, with a line in its middle. */
+function street(b: Bag, far: boolean, round: Walk) {
+  const y = LAYER.rug
+  const tint = (s: number, pick: (c: Corner) => string) => {
+    const { x, z } = round.at(s)
+    return pick(cornerAt(x, z))
+  }
+  const step = far ? 2.4 : 1
+  b.kind = KIND.carpet
+  const edge = (from: number, to: number) => {
+    hoop(b, round, [from, y], [to, y], (s) => tint(s, (c) => c.hue), step)
+  }
+  edge(-1.7, -2.5)
+  edge(-11.5, -12.3)
+  const pale = (from: number, to: number) =>
+    hoop(b, round, [from, y], [to, y], CREAM, step)
+  pale(-2.5, -2.8)
+  pale(-11.2, -11.5)
+  // An even number of dashes, so that they meet.
+  const two = Math.round(round.long / 4.4) * 2
+  hoop(b, round, [-2.8, y], [-6.8, y], ROAD, step)
+  hoop(b, round, [-7.2, y], [-11.2, y], ROAD, step)
+  hoop(
+    b,
+    round,
+    [-6.8, y],
+    [-7.2, y],
+    (s) => (Math.floor((s / round.long) * two) % 2 ? CREAM : ROAD),
+    round.long / two / (far ? 1 : 2),
+  )
+}
+const ROAD = '#7f8bab'
+
+/** The round rug that she lies on: a compass with a point for each quarter. */
+function court(b: Bag, far: boolean) {
+  const y = LAYER.rug
+  const n = far ? 32 : 96
+  b.kind = KIND.carpet
+  const at = (r: number, a: number, h: number, c: string, k = 1) =>
+    b.vert(Math.sin(a) * r, h, -Math.cos(a) * r, ink(c), k)
+  const band = (r0: number, r1: number, tone: string) => {
+    const rings = far ? 1 : Math.max(1, Math.round((r1 - r0) / 0.6))
+    for (let j = 0; j < rings; j++)
+      for (let i = 0; i < n; i++) {
+        const [p, q] = [0, 1].map((k) => r0 + ((r1 - r0) * (j + k)) / rings)
+        const [a0, a1] = [0, 1].map((k) => ((i + k) / n) * Math.PI * 2)
+        const k = far ? 1 : (i + j) % 2 ? 1.04 : 0.94
+        b.quad(
+          at(q, a1, y, tone, k),
+          at(q, a0, y, tone, k),
+          at(p, a1, y, tone, k),
+          at(p, a0, y, tone, k),
+        )
+      }
+  }
+  band(4, 14.4, '#2d8088')
+  band(14.4, 15.2, CREAM)
+  band(15.2, 16.4, '#c9452f')
+  band(16.4, 17, CREAM)
+  band(17, 18.5, '#1f5f70')
+  // Eight points, each folded in the middle: one half is in the shade.
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2
+    const c = i % 2 ? cornerAt(Math.sin(a), -Math.cos(a)) : null
+    const [r, inner] = [i % 2 ? 12.4 : 13.8, 6.4]
+    for (const s of [-1, 1]) {
+      const tone = c ? (s > 0 ? c.hue : c.pale) : s > 0 ? GOLD : CREAM
+      const h = y + 0.02
+      const v = [
+        at(5, a, h, tone),
+        at(r, a, h, tone),
+        at(inner, a + (s * Math.PI) / 8, h, tone),
+      ]
+      if (s > 0) b.tri(v[0], v[2], v[1])
+      else b.tri(v[0], v[1], v[2])
+    }
+  }
+}
+
+type Draw = (
+  b: Bag,
+  far: boolean,
+  p: Parcel,
+  walk: Walk,
+  c: Corner,
+  seed: number,
+) => void
+
+/** A soft edge between the side of a parcel and its top. */
+function brim(b: Bag, walk: Walk, h: number, tone: string, step: number) {
+  hoop(b, walk, [0, h - 0.16], [-0.05, h - 0.05], tone, step)
+  hoop(b, walk, [-0.05, h - 0.05], [-0.16, h], tone, step)
+  lid(b, walk, h, tone, -0.16, step)
+}
+
+/** A keep of cardboard: bricks in paint, battlements and lights inside. */
+const tower: Draw = (b, far, { h }, walk, c, seed) => {
+  const step = far ? 1.6 : 0.5
+  b.kind = KIND.cardboard
+  const wall = far ? c.hue : '#f1dcb8'
+  wrap(b, walk, [0, walk.long], [-0.05, h], wall, { step })
+  lid(b, walk, h, kraft(seed), 0, step)
+  // Battlements.
+  const n = 16
+  for (let i = 0; i < n; i++) {
+    const { x, z, turn } = walk.at(((i + 0.5) / n) * walk.long, -0.24)
+    const wide = (walk.long / n) * 0.6
+    b.box(i % 2 ? c.hue : c.deep, x, h + 0.42, z, wide, 1, 0.42, { y: turn })
+  }
+  if (!far) {
+    b.kind = KIND.plaster
+    const rows = 6
+    const each = Math.round(walk.long / 1.5)
+    const long = walk.long / each
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < each; i++) {
+        const k = hash(seed * 7 + j * 31 + i * 1.7)
+        const s = (i + (j % 2) / 2) * long
+        const y = 0.36 + (j * (h - 0.5)) / rows
+        const tone = k > 0.82 ? c.pale : k > 0.6 ? c.deep : c.hue
+        wrap(
+          b,
+          walk,
+          [s + 0.05, s + long - 0.05],
+          [y + 0.04, y + (h - 0.5) / rows - 0.05],
+          tone,
+          { out: 0.025, shade: 0.94 + 0.12 * k },
+        )
+      }
+  }
+  b.kind = KIND.plain
+  wrap(b, walk, [0, walk.long], [-0.05, 0.3], c.deep, { out: 0.05, step })
+  hoop(b, walk, [0.05, 0.3], [0, 0.34], c.deep, step)
+  if (far) return
+  // Windows with somebody's lamp behind them, too high to be a door.
+  for (const k of [0, 1, 2, 3])
+    for (const u of k % 2 ? [0] : [-1.5, 1.5]) {
+      const f = walk.frame(walk.mid[k] + u, 2, 0.06)
+      const g = { ...f, o: walk.frame(walk.mid[k] + u, 2, 0.085).o }
+      b.kind = KIND.plain
+      card(b, CREAM, f, arch(-0.72, -0.12, 1.44, 1.94), {
+        thick: 0.05,
+        folded: true,
+      })
+      b.glow = 0.6
+      card(b, '#ffd27a', g, arch(-0.55, 0, 1.1, 1.65), {
+        thick: 0.02,
+        flat: true,
+      })
+      b.glow = 0
+      const bar = { ...f, o: walk.frame(walk.mid[k] + u, 2, 0.11).o }
+      card(b, c.deep, bar, rect(0.1, 1.6, -0.05, 0), {
+        thick: 0.02,
+        flat: true,
+      })
+      card(b, c.deep, bar, rect(1.1, 0.1, -0.55, 0.8), {
+        thick: 0.02,
+        flat: true,
+      })
+    }
+}
+
+/** A present as big as a house, in striped paper with a bow. */
+const present: Draw = (b, far, { w, l, h }, walk, c) => {
+  const step = far ? 1.6 : 0.5
+  const n = Math.round(walk.long / 1.7 / 4) * 4
+  const wide = walk.long / n
+  b.kind = KIND.gloss
+  const tones = [c.hue, CREAM, c.hue, c.pale]
+  if (far) wrap(b, walk, [0, walk.long], [-0.05, h - 0.16], c.hue, { step })
+  else
+    for (let i = 0; i < n; i++)
+      wrap(
+        b,
+        walk,
+        [i * wide, (i + 1) * wide],
+        [-0.05, h - 0.16],
+        tones[i % 4],
+        {
+          lean: 0.7,
+          step,
+        },
+      )
+  brim(b, walk, h, c.hue, step)
+  // Ribbon down the middle of all four sides and across the top.
+  const ribbon = c.key === 'castle' ? '#2f9e58' : '#d8392c'
+  for (const k of [0, 1, 2, 3])
+    wrap(
+      b,
+      walk,
+      [walk.mid[k] - 0.7, walk.mid[k] + 0.7],
+      [-0.05, h + 0.02],
+      ribbon,
+      {
+        out: 0.045,
+        step,
+      },
+    )
+  b.box(ribbon, 0, h + 0.02, 0, w + 0.06, 0.06, 1.4)
+  b.box(ribbon, 0, h + 0.025, 0, 1.4, 0.07, l + 0.06)
+  if (far) {
+    ball(b, ribbon, 0, h + 0.8, 0, 1.5, 0.8)
+    return
+  }
+  bow(b, ribbon, h + 0.05, 1)
+}
+
+/** A bow of wide ribbon on top of something: two loops each way, and a knot. */
+function bow(b: Bag, tone: string, y: number, size: number) {
+  b.kind = KIND.fabric
+  const c = ink(tone)
+  // One loop from above, from the knot and back to it.
+  const LOOP = Array.from({ length: 19 }, (_, i): P2 => {
+    const a = (i / 18) * Math.PI
+    return [0.1 + 2.8 * Math.sin(a) ** 0.8, 1.05 * Math.sin(2 * a)]
+  })
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2
+    const k = size * (i % 2 ? 0.72 : 1)
+    const at = ([u, v]: P2, h: number, shade: number) =>
+      b.vert(
+        (Math.cos(a) * u - Math.sin(a) * v) * k,
+        y + h * k,
+        (Math.sin(a) * u + Math.cos(a) * v) * k,
+        c,
+        shade,
+      )
+    // Gathered at the knot, wide and lifted at the far end.
+    const low = ([u]: P2) =>
+      0.45 -
+      0.36 * Math.sin(Math.min(1, u / 2) * Math.PI * 0.5) +
+      (u / 3.6) ** 5
+    const high = ([u]: P2) => 0.85 + 1.15 * Math.sin(u * 1.02) ** 0.8
+    for (let j = 0; j + 1 < LOOP.length; j++) {
+      const [p, q] = [LOOP[j], LOOP[j + 1]]
+      const put = (shade: number) => [
+        at(p, low(p), shade * 0.84),
+        at(q, low(q), shade * 0.84),
+        at(p, high(p), shade),
+        at(q, high(q), shade),
+      ]
+      const [e, f, g, h] = put(1)
+      b.quad(f, e, h, g)
+      // The inside is in the shade.
+      const [m, n, o, r] = put(0.62)
+      b.quad(m, n, o, r)
+    }
+  }
+  b.kind = KIND.gloss
+  ball(b, tone, 0, y + 0.66 * size, 0, 0.6 * size, 0.62 * size)
+}
+
+const SASH: Partial<Record<Corner['key'], string>> = {
+  rocket: '#f07ab0',
+  dinosaur: '#d8392c',
+}
+
+/** A box for a hat of somebody very large. */
+const hatbox: Draw = (b, far, { h }, walk, c) => {
+  const step = far ? 1.8 : 0.5
+  const n = 24
+  const wide = walk.long / n
+  const [foot, neck] = [0.5, h - 0.95]
+  b.kind = KIND.gloss
+  for (let i = 0; i < n; i++)
+    wrap(
+      b,
+      walk,
+      [i * wide, (i + 1) * wide],
+      [foot, neck],
+      i % 2 ? CREAM : c.hue,
+      { step, out: -0.06 },
+    )
+  wrap(b, walk, [0, walk.long], [-0.05, foot], c.deep, { step })
+  hoop(b, walk, [0, foot], [-0.06, foot + 0.03], c.deep, step)
+  // Its lid, with dots along the rim.
+  hoop(b, walk, [-0.06, neck], [0.03, neck], c.deep, step)
+  wrap(b, walk, [0, walk.long], [neck, h - 0.12], c.deep, { step, out: 0.03 })
+  hoop(b, walk, [0.03, h - 0.12], [-0.12, h], c.deep, step)
+  lid(b, walk, h, c.pale, -0.12, step)
+  b.kind = KIND.plain
+  if (!far)
+    for (let i = 0; i < n; i++) {
+      const f = walk.frame(i * wide, neck + 0.4, 0.05)
+      card(b, i % 2 ? GOLD : CREAM, f, ring(0, 0, 0.22, 0.22, 16), {
+        thick: 0.02,
+        flat: true,
+      })
+    }
+  b.kind = KIND.gloss
+  wrap(b, walk, [0, walk.long], [1, 1.45], GOLD, { step, out: -0.02 })
+  if (far) {
+    ball(b, SASH[c.key] ?? GOLD, 0, h + 0.7, 0, 1.4, 0.7)
+    return
+  }
+  bow(b, SASH[c.key] ?? GOLD, h, 0.95)
+}
+
+/** A parcel by air: stripes at both edges, string, and a seal of wax. */
+const chest: Draw = (b, far, { w, l, h }, walk, c) => {
+  const step = far ? 1.6 : 0.5
+  const brown = '#c99a62'
+  b.kind = KIND.cardboard
+  wrap(b, walk, [0, walk.long], [-0.05, h - 0.16], brown, { step })
+  brim(b, walk, h, brown, step)
+  b.kind = KIND.plain
+  for (const y of [0.3, h - 0.95]) {
+    wrap(b, walk, [0, walk.long], [y, y + 0.62], '#fbf6ea', { step, out: 0.02 })
+    const n = Math.round(walk.long / 1.5) * 2
+    const wide = walk.long / n
+    if (!far)
+      for (let i = 0; i < n; i++)
+        wrap(
+          b,
+          walk,
+          [i * wide, i * wide + wide * 0.55],
+          [y, y + 0.62],
+          i % 2 ? '#d8392c' : '#2f6fd6',
+          { out: 0.036, lean: 0.55 },
+        )
+  }
+  b.kind = KIND.cardboard
+  tape(b, [-w / 2 + 0.4, h, 0], [w / 2 - 0.4, h, 0], [0, 1, 0], 1.3, '#a8713a')
+  if (far) return
+  // String over the top, under a seal of wax.
+  b.kind = KIND.fabric
+  const twine = '#f0e2c0'
+  for (const u of [-2.4, 2.4]) {
+    const down = (z: number): V3 => [u, 0, z]
+    const e = l / 2 + 0.06
+    pipe(
+      b,
+      twine,
+      [
+        down(e),
+        [u, h - 0.1, e],
+        [u, h + 0.07, e - 0.2],
+        [u, h + 0.07, 0.2 - e],
+        [u, h - 0.1, -e],
+        down(-e),
+      ],
+      0.085,
+      8,
+    )
+  }
+  b.kind = KIND.gloss
+  for (const s of [-1, 1])
+    b.tube(c.hue, s * 2.4, h + 0.04, 0, 0.7, s * 2.4, h + 0.24, 0, 0.62, 28)
+}
+
+const DRAW: Record<Parcel['kind'], Draw> = {
+  tower,
+  gift: present,
+  hatbox,
+  chest,
+}
+
+const QUILT: Record<number, readonly string[]> = {
+  1: ['#2f6fd6', '#f0a01e', '#9cc8ff', '#d8392c', '#ffdf8a', '#3f9fb0'],
+  [-1]: ['#d8392c', '#3fa050', '#ff9a80', '#f0a01e', '#a8e08a', '#8a4fa8'],
+}
+
+/** A hill of boxes under a patchwork quilt: whatever is quilted is a road. */
+function hill(b: Bag, far: boolean, s: number) {
+  const { foot, top, nose, half, board, boardHalf, lip } = HILL
+  const high = DECK
+  b.place(s * foot, 0, 0, (-s * Math.PI) / 2)
+  const flat = foot - top
+  const end = foot - nose
+  const up = (u: number) => 0.035 + high * Math.min(1, u / flat)
+  const tones = QUILT[s]
+  const pick = (i: number, j: number) =>
+    tones[Math.floor(hash(i * 5.3 + j * 11.9 + s) * tones.length)]
+  // Each patch is two triangles, one of them in cream.
+  b.kind = KIND.fabric
+  const [nu, nv] = [12, 8]
+  for (let i = 0; i < nu; i++)
+    for (let j = 0; j < nv; j++) {
+      const [u0, u1] = [(i / nu) * end, ((i + 1) / nu) * end]
+      const [v0, v1] = [0, 1].map((k) => ((j + k) / nv - 0.5) * 2 * half)
+      // The ramp ends on a seam.
+      const p: V3[] = [
+        [v0, up(u0), -u0],
+        [v1, up(u0), -u0],
+        [v0, up(u1), -u1],
+        [v1, up(u1), -u1],
+      ]
+      patch(b, p, pick(i, j), (i + j) % 2 === 0, far)
+    }
+  const at = (r: number, a: number): V3 => [
+    Math.sin(a) * r,
+    up(end),
+    -end - Math.cos(a) * r,
+  ]
+  const [rings, parts] = [3, 12]
+  for (let i = 0; i < rings; i++)
+    for (let j = 0; j < parts; j++) {
+      const [r0, r1] = [i, i + 1].map((k) => (k / rings) * half)
+      const [a0, a1] = [0, 1].map((k) => ((j + k) / parts - 0.5) * Math.PI)
+      const p = [at(r0, a0), at(r0, a1), at(r1, a0), at(r1, a1)]
+      patch(b, p, pick(i + 20, j), (i + j) % 2 === 0, far)
+    }
+  // The boxes below it, seen from both sides and round the nose.
+  const rim: [V3, V3][] = []
+  const n = far ? 6 : 12
+  for (let i = 0; i <= n; i++) {
+    const u = 0.4 + ((end - 0.4) * i) / n
+    rim.push([
+      [half - 0.03, up(u), -u],
+      [1, 0, 0],
+    ])
+  }
+  const bend = far ? 8 : 20
+  for (let i = bend; i-- > 0;) {
+    const a = ((i / bend) * 2 - 1) * (Math.PI / 2)
+    const [x, y, z] = at(half - 0.03, a)
+    rim.push([
+      [x, y, z],
+      [Math.sin(a), 0, -Math.cos(a)],
+    ])
+  }
+  for (let i = 1; i <= n; i++) {
+    const u = end - ((end - 0.4) * i) / n
+    rim.push([
+      [0.03 - half, up(u), -u],
+      [-1, 0, 0],
+    ])
+  }
+  b.kind = KIND.cardboard
+  const side = ink('#d9b27a')
+  const low = rim.map(([[x, , z]]) => b.vert(x, -0.05, z, side, 0.86))
+  const high1 = rim.map(([[x, y, z]]) => b.vert(x, y, z, side))
+  for (let i = 0; i + 1 < rim.length; i++)
+    b.quad(low[i], low[i + 1], high1[i], high1[i + 1])
+  // The quilt hangs over the edge in points.
+  b.kind = KIND.fabric
+  let run = 0
+  for (let i = 0; i + 1 < rim.length; i++) {
+    const [[p, m], [q, k]] = [rim[i], rim[i + 1]]
+    run++
+    const drop = (y: number, d: number) => Math.max(0.04, y - d)
+    const out = 0.07
+    const [x0, z0] = [p[0] + m[0] * out, p[2] + m[2] * out]
+    const [x1, z1] = [q[0] + k[0] * out, q[2] + k[2] * out]
+    const put = (x: number, y: number, z: number, c: string) =>
+      b.vert(x, y, z, ink(c))
+    const c = tones[run % tones.length]
+    const [y0, y1] = [p[1] + 0.01, q[1] + 0.01]
+    b.quad(
+      put(x0, drop(y0, 0.34), z0, CREAM),
+      put(x1, drop(y1, 0.34), z1, CREAM),
+      put(x0, y0, z0, CREAM),
+      put(x1, y1, z1, CREAM),
+    )
+    const y = (y0 + y1) / 2
+    if (y > 0.6)
+      b.sheet(
+        put(x0, drop(y0, 0.34), z0, c),
+        put((x0 + x1) / 2, drop(y, 0.95), (z0 + z1) / 2, c),
+        put(x1, drop(y1, 0.34), z1, c),
+      )
+  }
+  springboard(b, foot - board[0], foot - board[1], boardHalf, up(end), lip)
+  if (far) return
+  // Tape shows the way up.
+  const l = Math.hypot(flat, high)
+  const norm: V3 = [0, flat / l, high / l]
+  for (const u of [1.4, 3.8, 6.2])
+    for (const k of [-1, 1])
+      tape(
+        b,
+        [k * 2.6, up(u) + 0.02, -u],
+        [0, up(u + 1.5) + 0.02, -u - 1.5],
+        norm,
+        0.6,
+        '#fffaf0',
+        k,
+      )
+}
+/** Four corners as in `quad`: one half in a colour, the other in cream. */
+function patch(b: Bag, p: V3[], tone: string, flip: boolean, far: boolean) {
+  const put = (i: number, c: string) => b.vert(...p[i], ink(c), far ? 0.95 : 1)
+  const [c, d] = [tone, CREAM]
+  if (flip) {
+    b.tri(put(0, c), put(1, c), put(3, c))
+    b.tri(put(0, d), put(3, d), put(2, d))
+  } else {
+    b.tri(put(0, c), put(1, c), put(2, c))
+    b.tri(put(1, d), put(3, d), put(2, d))
+  }
+}
+
+/** A wedge in stripes at the end of the hill. */
+function springboard(
+  b: Bag,
+  u0: number,
+  u1: number,
+  half: number,
+  y0: number,
+  y1: number,
+) {
+  b.kind = KIND.gloss
+  const n = 6
+  const y = (k: number) => y0 + 0.02 + ((y1 - y0) * k) / n
+  const u = (k: number) => u0 + ((u1 - u0) * k) / n
+  for (let i = 0; i < n; i++) {
+    const c = ink(i % 2 ? '#fff6e4' : '#e23a2e')
+    const put = (x: number, h: number, z: number, k = 1) =>
+      b.vert(x, h, z, c, k)
+    b.quad(
+      put(-half, y(i), -u(i)),
+      put(half, y(i), -u(i)),
+      put(-half, y(i + 1), -u(i + 1)),
+      put(half, y(i + 1), -u(i + 1)),
+    )
+    const low = y0 - 0.1
+    b.quad(
+      put(half, low, -u(i), 0.8),
+      put(half, low, -u(i + 1), 0.8),
+      put(half, y(i), -u(i), 0.9),
+      put(half, y(i + 1), -u(i + 1), 0.9),
+    )
+    b.quad(
+      put(-half, low, -u(i + 1), 0.8),
+      put(-half, low, -u(i), 0.8),
+      put(-half, y(i + 1), -u(i + 1), 0.9),
+      put(-half, y(i), -u(i), 0.9),
+    )
+  }
+  const red = ink('#c42b1c')
+  const front = [half, -half].flatMap((x) => [
+    b.vert(x, y0 - 0.1, -u1, red, 0.8),
+    b.vert(x, y(n), -u1, red),
+  ])
+  b.quad(front[0], front[2], front[1], front[3])
+}
+
+/** Something to read on the flat sides, low enough for a driver. */
+function papers(site: Site) {
+  const { signs } = site
+  const PAGES: Record<Parcel['kind'], [key: string, size: number][]> = {
+    tower: [],
+    gift: [],
+    hatbox: [],
+    chest: [
+      ['label7', 1.15],
+      ['label1', 1.15],
+      ['sleigh', 0.62],
+      ['queen', 0.6],
+    ],
+  }
+  for (const [i, p] of PARCELS.entries()) {
+    const half = p.z < 0 ? 0 : Math.PI
+    const [c, s] = [Math.cos(half), Math.sin(half)]
+    PAGES[p.kind].forEach(([key, size], k) => {
+      // The long sides first, then both ends.
+      const { x, z, turn } = walks[i].at(walks[i].mid[[2, 0, 1, 3][k]], 0.07)
+      const at = [p.x + c * x - s * z, p.z + s * x + c * z] as const
+      const yaw = half - turn
+      const name = p.z > 0 && k < 2 ? ['label0', 'label5'][k] : key
+      stick(signs, name, at[0], p.h * 0.5, at[1], yaw, size)
+    })
+  }
+  // On the walls below the hills, where they are high enough.
+  for (const s of [1, -1])
+    for (const [k, key] of [
+      [1, s > 0 ? 'word0' : 'word9'],
+      [-1, s > 0 ? 'word3' : 'word4'],
+    ] as const) {
+      const x = s * (HILL.top + HILL.nose) * 0.5
+      stick(
+        signs,
+        key,
+        x,
+        0.72,
+        k * (HILL.half + 0.02),
+        k > 0 ? 0 : Math.PI,
+        0.86,
+      )
+    }
+}
+
+/** The outer wall: the boxes that everything came in. */
+function* rim(site: Site): Generator<string, void> {
+  const { def, lamps, signs } = site
+  const [room] = def.rooms
+  const c = room.corner
+  const round = new Walk(2 * room.hx, 2 * room.hz, c)
+  // Along the straight sides in all sizes, round the bends in even ones.
+  const spans: [from: number, to: number, bend: boolean][] = []
+  const bend = (c * Math.PI) / 2
+  for (const k of [0, 1, 2, 3]) {
+    const half = (k % 2 ? room.hz : room.hx) - c
+    const mid = round.mid[k]
+    spans.push([mid - half, mid + half, false])
+    spans.push([mid + half, mid + half + bend, true])
+  }
+  let seed = 200
+  for (const [from, to, bent] of spans) {
+    for (let s = from; s < to - 0.1;) {
+      seed++
+      let w = bent ? (to - from) / 5 : 5 + 4.5 * hash(seed)
+      if (!bent && to - s - w < 4) w = to - s
+      const { x, z, turn } = round.at(s + w / 2)
+      const l = 5 + 2 * hash(seed * 3)
+      const h = 5.6 + 2.8 * hash(seed * 5)
+      const corner = cornerAt(x, z)
+      const q = hash(seed * 7)
+      // Seen from the inside, the way out is ahead.
+      const yaw = Math.atan2(Math.sin(turn), -Math.cos(turn))
+      const at = (u: number, out: number): P2 => [
+        x + Math.cos(yaw) * u - Math.sin(yaw) * out,
+        z + Math.sin(yaw) * u + Math.cos(yaw) * out,
+      ]
+      const color =
+        bent && seed % 2
+          ? corner.hue
+          : q > 0.8
+            ? corner.deep
+            : q < 0.14
+              ? '#e6dcc8'
+              : undefined
+      site.both(0, (b, far) => {
+        standOf(b, { x, z, yaw })(0, -l / 2)
+        crate(b, far, w - 0.04, h, l, {
+          seed,
+          rough: true,
+          open: !color && q > 0.5,
+          color,
+          tapeColor: color ? corner.pale : undefined,
+        })
+        b.place(x, 0, z, yaw)
+        // The foot of the wall is as dark as that of all parcels.
+        b.kind = KIND.plain
+        b.box(corner.deep, 0, 0.17, 0.01, w, 0.36, 0.08)
+        bulbs(
+          b,
+          far,
+          [0.1 - w / 2, 5.1, 0.16],
+          [w / 2 - 0.1, 5.1, 0.16],
+          corner.bulbs,
+          seed,
+          { size: 1.25, gap: 0.95 },
+        )
+      })
+      const [lx, lz] = at(0, 1.4)
+      lamps.add(lx, 3.4, lz, corner.lamp, 10, 0.75)
+      if (w > 4) {
+        const keys = [
+          'label' + (seed % LABEL_COUNT),
+          'racer',
+          'word' + (seed % WORD_COUNT),
+          'fragile',
+          'plan',
+          'care',
+          'family',
+        ]
+        const key = keys[seed % keys.length]
+        const size = key[0] === 'w' ? Math.min(1.2, w / 5.4) : 1.15
+        const [px, pz] = at((hash(seed) - 0.5) * Math.max(0, w - 4.2), 0.03)
+        stick(signs, key, px, 1.95, pz, yaw, size)
+      }
+      s += w
+      if (seed % 2) yield 'rim ' + seed
+    }
+  }
+}
+
+/** Lights and small flags high above the streets, from pencils on parcels. */
+function* festoons(site: Site): Generator<string, void> {
+  const { def, lamps } = site
+  const [room] = def.rooms
+  let q = 0
+  const string = (from: V3, to: V3, c: Corner) => {
+    q++
+    if (q % 3 === 0) {
+      const [near] = site.bags(0)
+      near.home()
+      pennants(near, from, to, q, { sag: 0.9, gap: 0.85, size: 0.78 })
+    } else
+      site.both(0, (b, far) => {
+        b.home()
+        bulbs(b, far, from, to, c.bulbs, q, {
+          hooks: 20,
+          gap: 0.95,
+          sag: 1,
+          size: 1.4,
+        })
+      })
+    lamps.add(
+      (from[0] + to[0]) / 2,
+      4.5,
+      (from[2] + to[2]) / 2,
+      c.lamp,
+      10,
+      0.55,
+    )
+  }
+  const tips = PARCELS.map((p, i) =>
+    [-1, 1].map((u): V3 => {
+      const [x, z] = [p.x + u * (p.w / 2 - 1), p.z]
+      site.both(0, (b, far) => pencil(b, far, { x, y: p.h, z }, i * 2 + u))
+      return [x, p.h + 2.4, z]
+    }),
+  )
+  yield 'pencils'
+  PARCELS.forEach((p, i) => {
+    const c = cornerAt(p.x, p.z)
+    const way = Math.sign(p.z)
+    for (const tip of tips[i])
+      if (Math.abs(tip[0]) < room.hx - room.corner + 1)
+        string(tip, [tip[0], 5.4, way * (room.hz - 0.1)], c)
+    // To the next one on the same side, but for the gate with the arch.
+    const next = PARCELS.findIndex(
+      (o) => o.z * p.z > 0 && o.x > p.x && o.x - p.x < 26 && o.x * p.x > 0,
+    )
+    if (next >= 0) string(tips[i][1], tips[next][0], c)
+  })
+  yield 'strings'
+}
+
+/** One that stands on its end, two and a half metres long. */
+function pencil(
+  b: Bag,
+  far: boolean,
+  { x, y, z }: { x: number; y: number; z: number },
+  seed: number,
+) {
+  const c = [GOLD, '#d8352a', '#2f7ad6', '#2f9e58'][((seed % 4) + 4) % 4]
+  b.place(x, y - 0.1, z, seed)
+  const n = far ? 5 : 6
+  b.kind = KIND.gloss
+  lathe(
+    b,
+    c,
+    0,
+    0,
+    0,
+    [
+      [0.19, 0],
+      [0.19, 2],
+    ],
+    n,
+  )
+  b.kind = KIND.wood
+  lathe(
+    b,
+    (i) => (i ? c : '#ecc894'),
+    0,
+    2,
+    0,
+    [
+      [0.19, 0],
+      [0.065, 0.36],
+      [0, 0.54],
+    ],
+    n,
+  )
+  b.home()
+}
+
+/** An arch of card from one parcel to the next, far above everybody. */
+function archway(b: Bag, far: boolean) {
+  const n = far ? 10 : 28
+  const [half, leg] = [7.1, 10]
+  const line: P2[] = [
+    [leg, 3.1],
+    [leg, 5.4],
+    [7.4, 7.7],
+    [2.6, 8.5],
+    [-2.6, 8.5],
+    [-7.4, 7.7],
+    [-leg, 5.4],
+    [-leg, 3.1],
+  ]
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI * (1 - i / n)
+    line.push([Math.cos(a) * half, 3.1 + 2.7 * Math.sin(a)])
+  }
+  b.kind = KIND.cardboard
+  card(b, '#e3bd84', upright(0, 0, 0.26), line, { thick: 0.52 })
+  if (far) return
+  for (const turn of [0, Math.PI]) {
+    const s = turn ? -1 : 1
+    for (const k of [-1, 1]) {
+      print(b, upright(k * 6.3, 6.5, s * 0.275, turn), '#c9452f', 0.62)
+      print(b, upright(k * 8.6, 4.9, s * 0.275, turn), '#2d8088', 0.5)
+    }
+    // Lights along the lower edge.
+    const arc = Array.from({ length: 13 }, (_, i): V3 => {
+      const a = (Math.PI * i) / 12
+      return [Math.cos(a) * 7.35, 3.3 + 2.75 * Math.sin(a), s * 0.42]
+    })
+    for (let i = 0; i < 12; i++)
+      bulbs(
+        b,
+        false,
+        arc[i],
+        arc[i + 1],
+        ['#ffd98a', '#fff4d8', '#ff9a5a'],
+        i,
+        {
+          hooks: 9,
+          gap: 0.9,
+          size: 1.2,
+          sag: 0.05,
+        },
+      )
+  }
+}
+
+/** Small things at the foot of the walls, and large ones on top of them. */
+function litter(site: Site) {
+  const [near] = site.bags(0)
+  const [room] = site.def.rooms
+  const round = new Walk(2 * room.hx, 2 * room.hz, room.corner)
+  // Close to the wall outside, where nobody drives.
+  for (let k = 0; k < 64; k++) {
+    if (hash(k * 1.9) > 0.72) continue
+    const { x, z, turn } = round.at((k / 64) * round.long, -0.7)
+    near.place(x, 0.05, z, turn + (hash(k * 3.1) - 0.5) * 0.9)
+    BITS[Math.floor(hash(k * 4.7) ** 1.3 * BITS.length)](near, k)
+  }
+  near.home()
+  // Guards on the keeps and the chests, and what they took along.
+  PARCELS.forEach((p, i) => {
+    if (p.kind !== 'tower' && p.kind !== 'chest') return
+    const c = cornerAt(p.x, p.z)
+    const top = p.kind === 'tower' ? TOPS[1] : TOPS[[2, 6][i % 2]]
+    site.both(0, (b, far) => {
+      // They look to the court.
+      b.place(p.x, p.h, p.z, Math.atan2(p.x, -p.z) + Math.PI / 24, 1.5)
+      top(b, far, i + 1, c)
+    })
+  })
 }
 
 /** Her cushion: velvet, with a cord round it and a tassel at each corner. */
@@ -305,432 +1209,6 @@ function cushion(b: Bag, far: boolean, r: number) {
     ball(b, '#e0b24a', x, 0.5, z, 0.26)
     b.cone('#e0b24a', x, 0.04, z, 0.3, 0.5, 14)
   }
-}
-
-/** The strip above a door, with the name of the house on it. */
-function lintel(b: Bag, far: boolean, blk: Block, seed: number, c: Corner) {
-  const h = blk.y1 - blk.y0
-  b.kind = KIND.cardboard
-  b.box(kraft(seed), 0, blk.y0 + h / 2, 0, 2 * blk.hx, h, 2 * blk.hz - 0.04)
-  if (far) return
-  for (const { s, turn } of FACES) {
-    // A paint pot was here: a row of paws over the door.
-    for (let i = -2; i < 3; i++) {
-      const [x, y] = [i * 0.8 * s, blk.y0 + h * (i % 2 ? 0.4 : 0.6)]
-      const f = upright(x, y, s * (blk.hz + 0.012), turn)
-      print(b, f, i % 2 ? c.hue : c.deep, Math.min(0.2, h * 0.42))
-    }
-  }
-}
-
-/** Crinkly foil on hoops, like the tunnels that cats are given. */
-function tunnel(b: Bag, def: ArenaDef, blk: Block, seed: number) {
-  // Something at the edge or behind it closes a side.
-  const shut = (sx: number, sz: number) =>
-    [0.2, 1.5].some((out) =>
-      solidAt(def, blk.x + sx * (blk.hx + out), blk.z + sz * (blk.hz + out)),
-    )
-  const [ew, ns] = [
-    shut(1, 0) && shut(-1, 0) && !shut(0, 1) && !shut(0, -1),
-    shut(0, 1) && shut(0, -1) && !shut(1, 0) && !shut(-1, 0),
-  ]
-  if (!ew && !ns) return
-  const along = ew ? 'z' : 'x'
-  const [half, long] = along === 'z' ? [blk.hx, blk.hz] : [blk.hz, blk.hx]
-  b.place(blk.x, 0, blk.z, along === 'z' ? 0 : Math.PI / 2)
-  const tone = ['#dccdff', '#ffe2a0', '#bdf3e8', '#ffcbd8'][seed % 4]
-  const top = blk.y0 - 0.05
-  const r = 1.1
-  // Half a hoop: up one side, round the corner and to the middle.
-  const hoop = (s: number, k: number): V3[] =>
-    [
-      [half - 0.02, 0],
-      [half - 0.02, top - r],
-      ...[1, 2, 3, 4].map((i) => {
-        const a = (i / 4) * (Math.PI / 2)
-        return [half - 0.02 - r + Math.cos(a) * r, top - r + Math.sin(a) * r]
-      }),
-      [0, top],
-    ].map(([x, y]) => [x * s, y, k] as const)
-  const steps = Math.round((2 * long) / 0.42)
-  // Sheets that let the light of the bulbs through: a tunnel is never dark.
-  b.kind = KIND.fabric
-  for (const s of [-1, 1]) {
-    let old: number[] = []
-    for (let i = 0; i <= steps; i++) {
-      const line = hoop(s, -long + (i / steps) * 2 * long)
-      const now = line.map(([x, y, z], j) => {
-        const q = 0.07 * (hash(i * 13 + j * 5 + seed) - 0.5)
-        return b.vert(
-          x * (1 - (0.02 + q) / half),
-          y * (1 - 0.02) + q * 0.6,
-          z,
-          ink(tone),
-          0.86 + 0.28 * hash(i * 3 + j * 7),
-        )
-      })
-      if (i)
-        for (let j = 0; j + 1 < now.length; j++) {
-          if (s > 0) b.quad(old[j], now[j], old[j + 1], now[j + 1])
-          else b.quad(now[j], old[j], now[j + 1], old[j + 1])
-        }
-      old = now
-    }
-  }
-  b.kind = KIND.gloss
-  for (const k of [-long + 0.12, 0, long - 0.12]) {
-    const full = [...hoop(-1, k), ...hoop(1, k).reverse().slice(1)]
-    pipe(
-      b,
-      '#2a2430',
-      full.map(([x, y, z]) => [x * 0.985, y, z] as const),
-      0.075,
-      8,
-    )
-  }
-  for (const s of [-1, 1]) {
-    const [x, y] = [s * (half - 0.75), top - 0.42]
-    bulbs(
-      b,
-      false,
-      [x, y, -long + 0.2],
-      [x, y, long - 0.2],
-      ['#ffd98a', '#fff4d8', '#ffb35a'],
-      seed + s,
-    )
-  }
-}
-
-/** Lights, papers and chains on everything that stands in a corridor. */
-function* dress(
-  site: Site,
-  still: readonly [Block, number, number][],
-): Generator<string, void> {
-  const { def, lamps, signs } = site
-  let paper = 0
-  const pictures = ['racer', 'plan', 'family', 'queen', 'sleigh']
-  const keys = [
-    ...pictures,
-    ...Array.from({ length: LABEL_COUNT }, (_, i) => 'label' + i),
-    'care',
-    'fragile',
-    ...Array.from({ length: WORD_COUNT }, (_, i) => 'word' + i),
-  ]
-  // Every fifth of them, over and over, so that kinds are well mixed.
-  const next = () => keys[(paper++ * 7) % keys.length]
-  for (const [n, [blk, i]] of still.entries()) {
-    if (n % 3 === 2) yield 'dress ' + n
-    if (!['wall', 'diag', 'stack', 'carton'].includes(blk.look)) continue
-    if (slope(blk)) continue
-    const c = cornerAt(blk.x, blk.z)
-    const deep = depthOf(def, blk.x, blk.z)
-    const warm = deep > 0.32 ? c.lamp : MIDDLE_LAMP
-    const tones = deep > 0.32 ? c.bulbs : ['#ffcf8a', '#ff9a5a', '#fff0d0']
-    const seed = (blk.style ?? i) + 1
-    for (const side of [0, 1, 2, 3] as const) {
-      const f = faceOf(blk, side)
-      if (f.w < 2 || !free(def, f)) continue
-      const right: P2 = [Math.cos(f.yaw), Math.sin(f.yaw)]
-      const out: P2 = [-Math.sin(f.yaw), Math.cos(f.yaw)]
-      const at = (u: number, y: number, k: number): V3 => [
-        f.x + right[0] * u + out[0] * k,
-        y,
-        f.z + right[1] * u + out[1] * k,
-      ]
-      const [lit, hangs] = [hash(seed * 3 + side), hash(seed * 7 + side)]
-      const half = f.w / 2
-      const tall = blk.look === 'carton' ? 0 : f.h
-      if (tall && (side + seed) % 2 === 0) {
-        site.both(0, (b, far) => {
-          b.home()
-          bulbs(
-            b,
-            far,
-            at(-half + 0.1, tall - 0.1, 0.16),
-            at(half - 0.1, tall - 0.1, 0.16),
-            tones,
-            seed + side,
-          )
-        })
-        for (const u of f.w > 5 ? [-half * 0.5, half * 0.5] : [0]) {
-          const [x, y, z] = at(u, tall - 0.5, 0.9)
-          lamps.add(x, y, z, warm, 8.5, 0.62)
-        }
-      } else if (tall && hangs > 0.45) {
-        const arcs = Math.max(1, Math.round(f.w / 3.4))
-        site.bags(0).forEach((b, far) => {
-          if (far) return
-          b.home()
-          for (let k = 0; k < arcs; k++)
-            chain(
-              b,
-              hang(
-                at(-half + (k * f.w) / arcs + 0.1, tall - 0.12, 0.2),
-                at(-half + ((k + 1) * f.w) / arcs - 0.1, tall - 0.12, 0.2),
-                0.5,
-                12,
-              ),
-              [c.hue, '#fff2d8', '#3fae5a', c.pale],
-            )
-        })
-      }
-      // Something to read, low enough for a driver.
-      const plainWall =
-        blk.look !== 'wall' || !['sheets', 'gift'].includes(wallLook(seed))
-      if (!plainWall || lit < 0.25) continue
-      const key = next()
-      const p = PAPERS[key]
-      const size = Math.min(1, (f.w - 0.5) / p.wide, (f.h - 0.55) / p.high)
-      if (size < 0.4) continue
-      const u =
-        (hash(seed + side * 5) - 0.5) * Math.max(0, f.w - p.wide * size - 0.4)
-      const y = Math.max(
-        (p.high * size) / 2 + 0.15,
-        Math.min(f.h - 0.5 - (p.high * size) / 2, 1.35),
-      )
-      const [x, , z] = at(u, 0, 0.02)
-      stick(signs, key, x, y, z, f.yaw, size)
-    }
-  }
-}
-
-/** The outer wall: the boxes that everything came in. */
-function* rim(site: Site): Generator<string, void> {
-  const { def, lamps, signs } = site
-  const [room] = def.rooms
-  let seed = 200
-  for (const side of [0, 1, 2, 3]) {
-    const yaw = (side * Math.PI) / 2
-    const [half, far] = side % 2 ? [room.hz, room.hx] : [room.hx, room.hz]
-    const base = { x: Math.sin(yaw) * far, z: -Math.cos(yaw) * far, yaw }
-    let x = -half - 1
-    while (x < half + 1) {
-      seed++
-      let w = 5 + 4.5 * hash(seed)
-      if (half + 1 - x - w < 3) w = half + 1 - x
-      const l = 5 + 2 * hash(seed * 3)
-      const h = 4.6 + 2.6 * hash(seed * 5)
-      const mid = x + w / 2
-      const [c, s] = [Math.cos(yaw), Math.sin(yaw)]
-      const at = (u: number, out: number): P2 => [
-        base.x + c * u - s * out,
-        base.z + s * u + c * out,
-      ]
-      const [px, pz] = at(mid, 1)
-      const corner = cornerAt(px, pz)
-      const q = hash(seed * 7)
-      site.both(0, (b, distant) => {
-        standOf(b, base)(mid, -l / 2)
-        if (q > 0.86)
-          crate(b, distant, w - 0.04, h, l, {
-            seed,
-            rough: true,
-            color: corner.hue,
-            tapeColor: corner.pale,
-          })
-        else
-          crate(b, distant, w - 0.04, h, l, {
-            seed,
-            rough: true,
-            open: q > 0.55,
-            color: q < 0.1 ? '#e6dcc8' : undefined,
-          })
-        b.home()
-        const wire = 3.2 + 0.5 * hash(seed)
-        const [ax, az] = at(x + 0.1, 0.16)
-        const [bx, bz] = at(x + w - 0.1, 0.16)
-        bulbs(b, distant, [ax, wire, az], [bx, wire, bz], corner.bulbs, seed, {
-          size: 1.15,
-        })
-      })
-      lamps.add(px, 3, pz, corner.lamp, 9.5, 0.7)
-      const [sx, sz] = at(mid + (hash(seed) - 0.5) * (w - 3.5), 0.02)
-      const keys = [
-        'care',
-        'label' + (seed % LABEL_COUNT),
-        'word' + (seed % WORD_COUNT),
-        'racer',
-        'fragile',
-        'plan',
-        'label' + ((seed * 3) % LABEL_COUNT),
-      ]
-      if (Math.abs(sx) < room.hx - 1 || Math.abs(sz) < room.hz - 1)
-        stick(signs, keys[seed % keys.length], sx, 1.65, sz, yaw, 1.05)
-      x += w
-      if (seed % 2) yield 'rim ' + seed
-    }
-    yield 'rim'
-  }
-}
-
-/**
- * Lights and small flags high across the aisles, from pencils that stand on
- * the corners of the walls to the big boxes all round.
- */
-function* festoons(site: Site): Generator<string, void> {
-  const { def, lamps } = site
-  const [room] = def.rooms
-  const cell = 9
-  type Mast = { x: number; z: number; y: number }
-  const masts: Mast[] = []
-  for (let x = cell - room.hx; x < room.hx - 1; x += cell)
-    for (let z = cell - room.hz; z < room.hz - 1; z += cell) {
-      if (Math.hypot(x, z) < 16) continue
-      const on = def.blocks.find(
-        (b) =>
-          ['wall', 'stack', 'deck', 'post'].includes(b.look) &&
-          solidAt({ ...def, blocks: [b] }, x + 0.05, z + 0.05, b.y1 - 0.2),
-      )
-      if (on) masts.push({ x, z, y: on.y1 })
-    }
-  const tip = (m: Mast): V3 => [m.x, m.y + 1.5, m.z]
-  for (const [i, m] of masts.entries()) {
-    const c = cornerAt(m.x, m.z)
-    site.both(0, (b, far) => pencil(b, far, m, i))
-    const across: V3[] = []
-    // To the wall outside, if this one is next to it.
-    if (Math.abs(m.x) > room.hx - cell - 1)
-      across.push([Math.sign(m.x) * (room.hx - 0.1), 4.5, m.z])
-    if (Math.abs(m.z) > room.hz - cell - 1)
-      across.push([m.x, 4.5, Math.sign(m.z) * (room.hz - 0.1)])
-    for (const o of masts.slice(i + 1)) {
-      const d = Math.hypot(o.x - m.x, o.z - m.z)
-      if (d > cell + 0.5) continue
-      if (!solidAt(def, (m.x + o.x) / 2, (m.z + o.z) / 2, 2))
-        across.push(tip(o))
-    }
-    across.forEach((to, k) => {
-      const q = i * 7 + k
-      const mid = [(m.x + to[0]) / 2, (m.z + to[2]) / 2]
-      if (hash(q * 1.7) > 0.6) {
-        const [near] = site.bags(0)
-        near.home()
-        pennants(near, tip(m), to, q, { sag: 0.7, gap: 0.7, size: 0.6 })
-        return
-      }
-      site.both(0, (b, far) => {
-        b.home()
-        bulbs(b, far, tip(m), to, c.bulbs, q, {
-          hooks: 20,
-          gap: 0.85,
-          sag: 0.8,
-          size: 1.1,
-        })
-      })
-      lamps.add(mid[0], 3.6, mid[1], c.lamp, 8, 0.5)
-    })
-    if (i % 3 === 2) yield 'festoon ' + i
-  }
-}
-
-/** One that stands on its end, two metres long. */
-function pencil(
-  b: Bag,
-  far: boolean,
-  { x, y, z }: { x: number; y: number; z: number },
-  seed: number,
-) {
-  const c = ['#f2b21c', '#d8352a', '#2f7ad6', '#2f9e58'][seed % 4]
-  b.place(x, y - 0.1, z, seed)
-  const n = far ? 5 : 6
-  b.kind = KIND.gloss
-  lathe(
-    b,
-    c,
-    0,
-    0,
-    0,
-    [
-      [0.13, 0],
-      [0.13, 1.36],
-    ],
-    n,
-  )
-  b.kind = KIND.wood
-  lathe(
-    b,
-    (i) => (i ? c : '#ecc894'),
-    0,
-    1.36,
-    0,
-    [
-      [0.13, 0],
-      [0.045, 0.24],
-      [0, 0.36],
-    ],
-    n,
-  )
-  b.home()
-}
-
-/** Small things at the foot of the walls, and large ones on top of them. */
-function litter(site: Site) {
-  const { def } = site
-  const tops = def.blocks.filter((b) => b.look === 'wall' && !b.slide)
-  let k = 0
-  for (const blk of def.blocks) {
-    if (
-      !['wall', 'stack', 'diag'].includes(blk.look) ||
-      blk.slide ||
-      slope(blk)
-    )
-      continue
-    for (const side of [0, 1, 2, 3] as const) {
-      const f = faceOf(blk, side, 0.55)
-      if (f.w < 3 || !free(def, f)) continue
-      for (let i = 0; i < 2; i++) {
-        k++
-        if (hash(k * 1.9) > 0.62) continue
-        const u = (hash(k * 2.3) - 0.5) * (f.w - 2.6)
-        const [near] = site.bags(0)
-        near.place(
-          f.x + Math.cos(f.yaw) * u,
-          0.05,
-          f.z + Math.sin(f.yaw) * u,
-          f.yaw + (hash(k * 3.1) - 0.5) * 0.9,
-        )
-        BITS[Math.floor(hash(k * 4.7) ** 1.3 * BITS.length)](near, k)
-        near.home()
-      }
-    }
-  }
-  tops.forEach((blk, i) => {
-    if (hash(i * 2.9 + 1) > 0.55) return
-    const top = TOPS[i % TOPS.length]
-    const c = cornerAt(blk.x, blk.z)
-    site.both(0, (b, far) => {
-      standOf(b, blk)(
-        (hash(i) - 0.5) * blk.hx,
-        0,
-        hash(i * 3) * 6,
-        blk.y1 - 0.04,
-      )
-      top(b, far, i + 1, c)
-    })
-    if (top !== TOPS[0]) return
-    // The torch lights a patch of the floor.
-    const [cos, sin] = [Math.cos(blk.yaw), Math.sin(blk.yaw)]
-    const u = (hash(i) - 0.5) * blk.hx
-    const way = blk.yaw + hash(i * 3) * 6
-    const [x, z] = [
-      blk.x + cos * u + Math.cos(way) * 5,
-      blk.z + sin * u + Math.sin(way) * 5,
-    ]
-    site.lamps.add(x, 1.5, z, '#fff0c0', 5.5, 1.3)
-  })
-  // Light in the tunnels, so that everybody sees where the way goes on.
-  for (const { look, x, z } of def.blocks)
-    if (look === 'deck') site.lamps.add(x, 1.9, z, '#ffdfae', 8.5, 1.25)
-  const [near] = site.bags(0)
-  def.blocks.forEach((blk, i) => {
-    if (blk.look !== 'stack' || hash(i * 5.3) > 0.5) return
-    const side = Math.floor(hash(i) * 4) as 0
-    const f = faceOf(blk, side)
-    if (!free(def, f)) return
-    near.place(f.x, 0, f.z, f.yaw)
-    scratches(near, (hash(i * 3) - 0.5) * f.w * 0.6, 0.4, i)
-    near.home()
-  })
 }
 
 /** The rest of the living room. */
@@ -779,7 +1257,7 @@ function* around(site: Site, plot: Plot): Generator<string, void> {
   yield 'canopy'
   for (const c of CORNERS) {
     both((b, far) => {
-      const [x, z] = [c.sx * (room.hx + 12), c.sz * (room.hz + 11)]
+      const [x, z] = [c.sx * (room.hx + 9), c.sz * (room.hz + 8)]
       LANDMARKS[c.key](b, far, standOf(b, { x, z, yaw: Math.atan2(x, -z) }), c)
     })
     yield c.key
@@ -846,261 +1324,6 @@ function paws(site: Site, phone: boolean): Mover[] {
       grab(o, reach(n, wait), t, n < PAW_WARN ? 1 : 0)
     })
   })
-}
-
-/** Doors for cats. The one that her paw comes through is held up by it. */
-function doors(site: Site, phone: boolean): Mover[] {
-  const { def } = site
-  return flaps(site, phone, door).map((m, i) => {
-    const f = def.flaps[i]
-    const paw = def.swats.findIndex(
-      (s) => Math.hypot(s.holeX - f.x, s.holeZ - f.z) < 1,
-    )
-    if (paw < 0) return m
-    const { x, z, holeX, holeZ } = def.swats[paw]
-    // Which way is out for one who looks along the door's yaw?
-    const out = Math.sign(
-      (x - holeX) * Math.sin(f.yaw) - (z - holeZ) * Math.cos(f.yaw),
-    )
-    return {
-      ...m,
-      play(o, frame) {
-        m.play(o, frame)
-        const { swat, t } = frame.battle.cat
-        if (swat !== paw) return
-        const gone = PAW_WARN + PAW_HIT + PAW_BACK - t
-        const open = smooth(Math.min(t / 16, gone / 18))
-        const shiver = 0.06 * Math.sin(frame.t * 15)
-        part(o, 'hinge').rotation.x = out * open * (1.25 + shiver)
-      },
-    }
-  })
-}
-
-/** A wall that slides, with stripes, arrows and a siren on top. */
-function moving(b: Bag, blk: Block, far: boolean) {
-  const [w, h, l] = [2 * blk.hx, blk.y1, 2 * blk.hz]
-  b.kind = KIND.cardboard
-  b.box('#d9b27a', 0, h / 2 + 0.03, 0, w, h - 0.06, l)
-  for (const { s, turn } of FACES) {
-    const z = s * (l / 2 + 0.012)
-    const f = upright(-s * (w / 2), 0, z, turn)
-    b.kind = KIND.gloss
-    // Red and white tape along the top and the foot.
-    const step = 0.8
-    for (const [y, tall] of [
-      [0.12, 0.5],
-      [h - 0.62, 0.5],
-    ]) {
-      card(b, '#f6f1e6', f, rect(w - 0.04, tall, 0.02, y), {
-        thick: 0.02,
-        flat: true,
-      })
-      for (let x = 0.1; x < w - step; x += step)
-        card(
-          b,
-          '#d8281e',
-          { ...f, o: [f.o[0], f.o[1], f.o[2] + s * 0.006] },
-          [
-            [x, y],
-            [x + step / 2, y],
-            [x + step / 2 + 0.3, y + tall],
-            [x + 0.3, y + tall],
-          ],
-          { thick: 0.02, flat: true },
-        )
-    }
-    if (far) continue
-    // It says itself that it moves: arrows to both sides and a face.
-    for (const k of [-1, 1]) {
-      const x = w / 2 + k * w * 0.24
-      const y = h * 0.5
-      card(
-        b,
-        '#1c1a20',
-        f,
-        [
-          [x + k * 1.35, y],
-          [x + k * 0.35, y + 0.62],
-          [x + k * 0.35, y + 0.24],
-          [x - k * 1.1, y + 0.24],
-          [x - k * 1.1, y - 0.24],
-          [x + k * 0.35, y - 0.24],
-          [x + k * 0.35, y - 0.62],
-        ],
-        { thick: 0.02, flat: true },
-      )
-    }
-    const [x, y] = [w / 2, h * 0.5]
-    const spot = (dx: number, dy: number, r: number, c: string, ry = r) =>
-      card(
-        b,
-        c,
-        { ...f, o: [f.o[0], f.o[1], f.o[2] + s * 0.004] },
-        ring(x + dx, y + dy, r, ry, 18),
-        { thick: 0.02, flat: true },
-      )
-    spot(0, 0, 0.72, '#ffd21f')
-    b.kind = KIND.plain
-    for (const k of [-1, 1]) spot(k * 0.25, 0.16, 0.09, '#1c1a20', 0.15)
-    spot(0, -0.26, 0.2, '#1c1a20', 0.24)
-  }
-  if (far) return
-  // Bottle tops are its wheels.
-  b.kind = KIND.rubber
-  for (const x of [-w / 2 + 0.8, 0, w / 2 - 0.8])
-    for (const s of [-1, 1])
-      b.tube(
-        '#2a2a30',
-        x,
-        0.18,
-        s * (l / 2 - 0.05),
-        0.2,
-        x,
-        0.18,
-        s * (l / 2 + 0.14),
-        0.2,
-        16,
-      )
-}
-
-/** Walls that slide. Their siren turns from the first warning to the stop. */
-function sliders(site: Site, phone: boolean): Mover[] {
-  const { space, def } = site
-  return space.sliders.map((i) => {
-    const blk = def.blocks[i]
-    return mover(
-      phone,
-      Math.hypot(blk.hx, blk.hz) + 1,
-      (far) => {
-        const root = joint(null, 0, 0, 0, (b) => moving(b, blk, far))
-        const top = joint(root, 0, blk.y1, 0, (b) => {
-          b.kind = KIND.rubber
-          lathe(
-            b,
-            '#2a2a30',
-            0,
-            0,
-            0,
-            [
-              [0.52, 0],
-              [0.5, 0.16],
-              [0, 0.16],
-            ],
-            18,
-          )
-        })
-        const dome: P2[] = [
-          [0.4, 0.14],
-          [0.4, 0.42],
-          [0.33, 0.66],
-          [0.18, 0.8],
-          [0, 0.84],
-        ]
-        const off = joint(top, 0, 0, 0, (b) => {
-          b.kind = KIND.gloss
-          lathe(b, '#7c1a14', 0, 0, 0, dome, 18)
-        })
-        off.name = 'off'
-        const on = joint(top, 0, 0, 0, (b) => {
-          b.kind = KIND.plain
-          b.glow = 1
-          lathe(
-            b,
-            (_, side) => (side % 9 < 4 ? '#ffd9a0' : '#ff3524'),
-            0,
-            0,
-            0,
-            dome,
-            18,
-          )
-        })
-        on.name = 'on'
-        return root
-      },
-      (o, { battle, t }) => {
-        const now = space.blocks[i]
-        const warn = warned(battle.clock, battle.slide)
-        const goes = battle.slide >= 0
-        const shiver = Math.max(warn, goes ? 0.5 : 0)
-        o.position.set(
-          now.x,
-          Math.abs(Math.sin(t * 23 + i)) * 0.09 * shiver,
-          now.z,
-        )
-        o.rotation.set(
-          0,
-          -now.yaw + Math.sin(t * 31 + i * 2) * 0.014 * shiver,
-          0,
-        )
-        const alarm = warn > 0 || goes
-        Object.assign(alarmOf(site), { warn, goes })
-        const flash = alarm && Math.sin(t * 17) > -0.35
-        part(o, 'on').visible = flash
-        part(o, 'off').visible = !flash
-        part(o, 'on').rotation.y = t * 9
-      },
-    )
-  })
-}
-
-/** The face of a cat is on every door that is made for one. */
-function door(b: Bag, w: number, h: number, far: boolean) {
-  const [x, y] = [w - 0.14, h - 0.12]
-  b.kind = KIND.cardboard
-  const c = '#e2bd86'
-  card(b, c, upright(-x / 2, -h + 0.08, 0.06), rect(x, y), {
-    thick: 0.12,
-    ribs: 'v',
-  })
-  if (far) return
-  for (const { s, turn } of FACES) {
-    const f = upright(0, -h * 0.52, s * 0.075, turn)
-    b.kind = KIND.plain
-    const put = (line: P2[], tone: string) =>
-      card(b, tone, f, line, { thick: 0.02, folded: true })
-    put(ring(0, 0, 0.72, 0.6, 28), '#4a3424')
-    for (const k of [-1, 1]) {
-      put(
-        [
-          [k * 0.68, 0.24],
-          [k * 0.62, 0.92],
-          [k * 0.2, 0.55],
-        ],
-        '#4a3424',
-      )
-      put(ring(k * 0.28, 0.1, 0.16, 0.18, 18), '#ffd23a')
-      put(ring(k * 0.28, 0.1, 0.045, 0.15, 12), '#14100c')
-      for (const q of [-1, 0, 1])
-        put(
-          [
-            [k * 0.3, -0.2 + q * 0.08],
-            [k * 1.15, -0.2 + q * 0.2],
-            [k * 1.15, -0.17 + q * 0.2],
-            [k * 0.3, -0.16 + q * 0.08],
-          ],
-          '#fff6e4',
-        )
-    }
-    put(ring(0, -0.24, 0.27, 0.2, 18), '#fff6e4')
-    put(
-      [
-        [-0.09, -0.12],
-        [0.09, -0.12],
-        [0, -0.24],
-      ],
-      '#e88a90',
-    )
-    tape(
-      b,
-      [-x / 2 + 0.1, -0.16, s * 0.07],
-      [x / 2 - 0.1, -0.16, s * 0.07],
-      [0, 0, s],
-      0.34,
-      '#8b9098',
-      3,
-    )
-  }
 }
 
 /** It goes, as a clock should on this night, and it is nearly twelve. */
@@ -1184,8 +1407,6 @@ export const FORT_LOOK: ArenaLook = {
     const { cat } = site.def
     let hit = 0
     return castOf([
-      ...sliders(site, phone),
-      ...doors(site, phone),
       ...paws(site, phone),
       clock(site, phone),
       mover(phone, 8, jojoLoaf, (o, { battle, race, t, dt }) => {

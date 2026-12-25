@@ -2,6 +2,7 @@ import { type Bag, hash, ink, KIND, noise2 } from '../../../gp/mesh'
 import type { Site } from '../../site'
 import { groundAt } from '../../stock'
 import { as, ball, jit, lathe, mix, pipe, skin, smooth, tone } from './kit'
+import { sideOf } from './globe'
 import { free, onRim, spotFor } from './rim'
 import { close } from './stuff'
 
@@ -30,6 +31,8 @@ export function drape(
   )
 }
 
+/** The town whose half of the globe `spots` looks at. */
+let here = ''
 /** Up to `n` spots with this much room, well apart from each other. */
 export function spots(
   site: Site,
@@ -40,11 +43,11 @@ export function spots(
 ) {
   const o = site.def.rooms[i]
   const out: [number, number, number][] = []
-  for (let k = 0; k < n * 14 && out.length < n; k++) {
+  for (let k = 0; k < n * 30 && out.length < n; k++) {
     const a = hash(k * 3 + seed) * PI * 2
     const r = Math.sqrt(hash(k * 5 + seed + 1)) * (o.r - 1.4)
     const [x, z] = [o.x + Math.cos(a) * r, o.z + Math.sin(a) * r]
-    if (free(site, i, x, z) < room) continue
+    if (sideOf(o, here, x, z) < 1 || free(site, i, x, z) < room) continue
     if (out.some((p) => Math.hypot(p[0] - x, p[1] - z) < room * 2.2)) continue
     out.push([x, z, hash(k * 7 + seed) * PI * 2])
   }
@@ -384,7 +387,7 @@ const kinds = {
     })
   },
   longbeach(site: Site, i: number) {
-    for (const a of [-2.3, 1.7])
+    for (const a of [-1.3, 0.24])
       onRim(site, i, spotFor(site, i, a, 2.6), (b, far) => castle(b, far))
     site.both(i, (b, far) => {
       spots(site, i, 4, 1.9, 5).forEach((p, k) =>
@@ -464,53 +467,7 @@ const kinds = {
 
 export function dressGround(town: keyof typeof kinds) {
   return function litter(site: Site, i: number) {
+    here = town
     kinds[town](site, i)
-  }
-}
-
-/** Beds of flowers in the bends of the crookedest street in the world. */
-export function bed(
-  b: Bag,
-  far: boolean,
-  x: number,
-  y: number,
-  z: number,
-  k: number,
-) {
-  const hues = [
-    ['#ff5f9a', '#ff9ac0', '#fff0f6'],
-    ['#6f7ff0', '#a9b4ff', '#eef0ff'],
-    ['#ff8a4a', '#ffd06a', '#fff3d0'],
-  ][k % 3]
-  as(b, KIND.fabric, () =>
-    ball(b, '#3f7f3f', x, y - 0.05, z, 0.98, 0.3, far ? 9 : 26, far ? 4 : 9),
-  )
-  if (far)
-    return as(b, KIND.fabric, () =>
-      ball(b, hues[0], x, y + 0.03, z, 0.8, 0.27, 8, 4),
-    )
-  // Heads of blossom, close together, with a crumb of snow on some.
-  for (let q = 0; q < 34; q++) {
-    const a = q * 2.4
-    const out = Math.sqrt((q + 0.5) / 34) * 0.92
-    const high = 0.27 * Math.sqrt(Math.max(0, 1 - out * out))
-    const [u, v] = [x + Math.cos(a) * out, z + Math.sin(a) * out]
-    as(b, KIND.fabric, () =>
-      ball(
-        b,
-        q % 7 === 3 ? '#66ab44' : hues[(q * 5) % 3],
-        u,
-        y + high,
-        v,
-        0.12 + 0.035 * hash(q + k),
-        0.075,
-        7,
-        4,
-      ),
-    )
-    if (q % 6 === 1)
-      as(b, KIND.snow, () =>
-        ball(b, '#f6f9ff', u, y + high + 0.06, v, 0.11, 0.04, 6, 3),
-      )
   }
 }
