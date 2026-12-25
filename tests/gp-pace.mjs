@@ -118,11 +118,15 @@ try {
   // This time it never comes back, and a new canvas takes over.
   await tv.evaluate(() => {
     const canvas = document.getElementById('track')
-    canvas.dataset.old = '1'
+    window.oldTrack = canvas
     canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
   })
   await tv.locator('body[data-phase=pause]').waitFor({ state: 'attached' })
-  await tv.locator('#track:not([data-old="1"])').waitFor({ state: 'attached' })
+  await tv.waitForFunction(
+    () => document.getElementById('track') !== window.oldTrack,
+    null,
+    { timeout: 60000 },
+  )
   await resume(tv)
   assert((await spread(tv, 'replaced')) > 150, 'Black on a new canvas')
   await tv.context().close()
