@@ -206,8 +206,8 @@ describe('rules', () => {
     const { race, a, b, drivers } = pair()
     a.item = 'bouncer'
     // At the rim behind the other kart's back, straight there and back.
-    Object.assign(a, { x: 0, z: -18, yaw: 0 })
-    Object.assign(b, { x: 0, z: -13.6, yaw: 0 })
+    Object.assign(a, { x: 0, z: -30, yaw: 0 })
+    Object.assign(b, { x: 0, z: -25.6, yaw: 0 })
     stepBattle(race, new Map([[0, { steer: 0, brake: false, use: true }]]))
     for (let t = 0; t < 60; t++) {
       if (t === 6) Object.assign(a, { x: 5 })
