@@ -210,6 +210,16 @@ describe('rules', () => {
     }
   })
 
+  it('lets two karts pass that meet nose to nose', () => {
+    const { race, a, b } = pair()
+    Object.assign(b, { x: 9, yaw: -Math.PI / 2 })
+    const gas = new Map(
+      [0, 1].map((s) => [s, { steer: 0, brake: false, gas: true }]),
+    )
+    for (let t = 0; t < 150; t++) stepBattle(race, gas)
+    expect(a.x).toBeGreaterThan(b.x + 3)
+  })
+
   it('throws a shell to where whoever is aimed at will be', () => {
     const { race, a, b, drivers } = pair()
     // Across the way of the shell, and well off the nose.

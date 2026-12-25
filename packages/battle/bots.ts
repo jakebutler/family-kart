@@ -742,7 +742,8 @@ export function battleBot(race: Race, seat: number, skill: BattleSkill): Input {
   const slow = bend > 1.3 && v > Math.max(LOW, TURN * round)
   if (tick < b.back)
     return {
-      steer: -steer,
+      // Any more, and it would swing round on the spot.
+      steer: -steer * 0.3,
       brake: true,
       gas: false,
       use: false,
