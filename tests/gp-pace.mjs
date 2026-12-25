@@ -12,6 +12,7 @@ import { chromium } from 'playwright'
 const port = Number(process.env.E2E_PORT ?? 3251)
 const url = 'http://127.0.0.1:' + port
 const out = 'test-results/gp-pace'
+const PATIENCE = Number(process.env.E2E_PATIENCE) || 1
 await mkdir(out, { recursive: true })
 assert(existsSync('dist/server.mjs'), 'Run npm run build first')
 const server = spawn(process.execPath, ['dist/server.mjs'], {
@@ -75,15 +76,22 @@ try {
         c.drawImage(image, 0, 0, 64, 36)
         const { data } = c.getImageData(0, 0, 64, 36)
         const sums = []
-        for (let i = 0; i < data.length; i += 4)
-          sums.push(data[i] + data[i + 1] + data[i + 2])
+        // The middle, where nothing of the display lies over the picture.
+        for (let y = 10; y < 26; y++)
+          for (let x = 14; x < 50; x++) {
+            const i = (y * 64 + x) * 4
+            sums.push(data[i] + data[i + 1] + data[i + 2])
+          }
         return Math.max(...sums) - Math.min(...sums)
       },
       [...shot],
     )
   }
+  // Resume waits until there is something to see again.
   const resume = async (tv) => {
-    await tv.getByRole('button', { name: 'Resume' }).click()
+    await tv
+      .getByRole('button', { name: 'Resume' })
+      .click({ timeout: 30000 * PATIENCE })
     await tv.locator('body[data-phase=race] #game').waitFor()
     await wait(1500)
   }
@@ -132,8 +140,8 @@ try {
   await tv.context().close()
 
   // A tier that was asked for stays, however slow it is.
-  const fine = await open('?quality=medium&scale=0.5')
-  fine.fixed = '0.5'
+  const fine = await open('?quality=medium&scale=0.7')
+  fine.fixed = '0.7'
   assert.doesNotMatch(await choice(fine), /·/)
   await fine.context().close()
 

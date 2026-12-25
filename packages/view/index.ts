@@ -589,6 +589,10 @@ export class Track {
   another(seat: number) {
     this.gpWorld?.another(seat)
   }
+  /** The graphics chip took the picture away, and it is not back yet. */
+  get dark() {
+    return this.gone
+  }
   /** Says what the governor chose, for the test page. */
   get picture() {
     const { pace } = this

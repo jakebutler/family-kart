@@ -151,7 +151,8 @@ export function options(q: URLSearchParams): Options {
   }
 }
 export function saveOptions(o: Options, director: boolean) {
-  const off = new URLSearchParams(location.search).get('gp') === '0'
+  const now = new URLSearchParams(location.search)
+  const off = now.get('gp') === '0'
   const q = new URLSearchParams({
     mode: o.mode,
     course: o.key,
@@ -169,6 +170,11 @@ export function saveOptions(o: Options, director: boolean) {
     // The switch that brings back the first engine must outlive a reload.
     ...(off ? { gp: '0' } : {}),
   })
+  // A quality that was asked for in the address holds for every course.
+  for (const k of ['quality', 'scale']) {
+    const v = now.get(k)
+    if (v) q.set(k, v)
+  }
   history.replaceState(null, '', '?' + q)
 }
 const modes = {

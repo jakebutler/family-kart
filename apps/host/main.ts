@@ -806,7 +806,7 @@ btn('stats').onclick = () => {
     `<h2>Test metrics</h2><p>Four phones · Split-screen Snow Circuit · ${r.races} completed</p>
  <p>Active time <b>${r.activeSeconds} s / 180 s</b><br>Frame p95 <b>${r.p95ms} ms</b> · Worst <b>${r.maxMs} ms</b><br>Connection drops <b>${r.drops}</b></p>
  <p>Film thumb and screen for touch latency. Frame timing measures the laptop only.</p>
- <label>3D resolution <select id="scale"><option value="0">Automatic${track?.picture ?? ''}</option><option value="1">100%</option><option value=".85">85%</option><option value=".7">70%</option></select></label><p><button class="btn primary" id="save">Save test log</button></p>`
+ <label>3D resolution <select id="scale"><option value="0">Automatic${track?.picture ?? ''}</option><option value="1">100%</option><option value="0.85">85%</option><option value="0.7">70%</option></select></label><p><button class="btn primary" id="save">Save test log</button></p>`
   const sel = el<HTMLSelectElement>('scale')
   sel.value = String(track?.scale ?? 0)
   sel.onchange = () => {
@@ -1700,6 +1700,8 @@ function pausedUI() {
     (k) =>
       active(k) && !demo && !rivals.has(k.seat) && !seats.get(k.seat)?.ready,
   )
+  // Nobody has to drive before there is something to see.
+  const dark = !!track?.dark
   const remain = Math.ceil(
     Math.max(
       0,
@@ -1715,8 +1717,10 @@ function pausedUI() {
       (remain ? '  ' + remain + 's' : '')
     : waiting.length
       ? 'Tap Ready on ' + waiting.map((k) => 'P' + (k.seat + 1)).join(', ')
-      : pauseReason
-  el('options').querySelector('button')!.disabled = !!waiting.length
+      : dark
+        ? 'The picture is coming back. One moment…'
+        : pauseReason
+  el('options').querySelector('button')!.disabled = !!waiting.length || dark
   btn('retire').hidden = !missing.length || !!remain
 }
 btn('pause').onclick = () => pause('Paused by host')
