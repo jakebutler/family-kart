@@ -21,7 +21,7 @@ export type Carrier = {
   count: number
 }
 
-const MOST = 5
+const MOST = 6
 /** Half the width of a balloon, in metres. */
 const R = 0.29
 /** The strings are tied here: behind the seat. */
@@ -37,6 +37,7 @@ const FAN: number[][] = [
   [-1.0, 0.0, 1.0],
   [-1.12, -0.4, 0.4, 1.12],
   [-1.28, -0.7, 0, 0.7, 1.28],
+  [-1.36, -0.9, -0.36, 0.36, 0.9, 1.36],
 ]
 /** One bunch, but not one lump. */
 const SHADES = [1, 0.8, 0.94, 0.74, 0.88]
@@ -343,7 +344,10 @@ export class Balloons {
       const u = b.gone < 0 ? 0 : b.gone / 0.16
       // A last gasp: it swells, then there is only a scrap on a string.
       const pop = u < 0.35 ? 1 + u * 0.8 : Math.max(0.02, 1.28 * (1 - u) ** 2)
-      const s = b.size * (b.gone < 0 ? 1 : pop) * (this.near ? 0.74 : 1)
+      const s =
+        b.size *
+        (b.gone < 0 ? 1 : pop) *
+        (this.near ? (this.list.length > 3 ? 0.62 : 0.74) : 1)
       const wide = s * (1 + b.jelly * 0.5)
       turn.setFromUnitVectors(up, this.top(b))
       mid.copy(this.kart).add(this.tie).add(b.at)

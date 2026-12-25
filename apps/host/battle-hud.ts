@@ -17,6 +17,8 @@ import { gpItemSvg } from '../../packages/contracts/gp-items'
 import type { Input } from '../../packages/contracts'
 import type { Race } from '../../packages/sim'
 import { colorOf } from '../../packages/view/battle/colors'
+import type { Spots } from '../../packages/view/battle/spots'
+import { Aims } from '../shared/battle-aims'
 import { gpKart } from './gp-host'
 import {
   gpAlerts,
@@ -24,7 +26,6 @@ import {
   gpItemSlot,
   gpSay,
   gpSigns,
-  gpTeachItem,
   gpTeachOnce,
   seatName,
 } from './gp-hud'
@@ -106,7 +107,7 @@ function tell(race: Race, seat: number, by: number, cause: Cause) {
     who +
     `<i>${face ? gpItemSvg(face) : BURST}</i>` +
     name(seat) +
-    (left ? balloonRow(left, colors[seat]) : '<em>OUT</em>')
+    (left ? balloonRow(1, colors[seat]) + `<b>${left}</b>` : '<em>OUT</em>')
   feed = [...feed.slice(-2), { html, until: performance.now() + 4200 }]
   told++
 }
@@ -231,6 +232,36 @@ function wayBack(race: Race, seat: number, box: HTMLElement) {
     words.children[1].textContent = left
 }
 
+const aims = new WeakMap<HTMLElement, Aims>()
+/** How many lines of news stand on a pane, and how wide they are. */
+const news = new WeakMap<HTMLElement, number[]>()
+/**
+ * The ring round whom somebody aims at, and arrows to the others. Call it right
+ * after the picture was drawn, with what that knows about this seat.
+ */
+export function battleAims(
+  race: Race,
+  seat: number,
+  pane: HTMLElement,
+  spots: Spots | undefined,
+) {
+  let marks = aims.get(pane)
+  if (!marks) {
+    if (!spots) return
+    aims.set(pane, (marks = new Aims(pane)))
+  }
+  marks.show(
+    spots,
+    {
+      colors: balloonColors(race),
+      balloons: race.battle!.drivers.map((d) => d.balloons),
+    },
+    news.get(pane),
+    // Whoever has to get back into the light has one arrow to follow.
+    seat in strayed,
+  )
+}
+
 /** Everything on one pane of a battle. */
 export function battleHud(
   race: Race,
@@ -295,9 +326,19 @@ export function battleHud(
   const key = feed.length ? String(told) : ''
   if (list.dataset.key !== key) {
     list.dataset.key = key
-    list.innerHTML = feed.map((l) => `<p>${l.html}</p>`).join('')
+    // Small panes have room for the last two.
+    const most = document.getElementsByClassName('bt-pane').length > 2 ? 2 : 3
+    const lines = feed.slice(-most)
+    list.innerHTML = lines.map((l) => `<p>${l.html}</p>`).join('')
+    news.set(pane, [lines.length, list.offsetWidth])
   }
-  if (inPlay) gpItemSlot(k, pane)
+  if (inPlay) {
+    gpItemSlot(k, pane, d.shots)
+    const box = pane.querySelector<HTMLElement>('.gp-item')!
+    const shots = k.item && k.rouletteTicks <= 0 && d.shots > 1 ? d.shots : 0
+    if (box.dataset.shots !== String(shots)) box.dataset.shots = String(shots)
+    box.classList.toggle('bt-fire', d.locked)
+  }
   if (!canvas.hidden) {
     const v = radarOf(race)
     if (v) {
@@ -331,10 +372,16 @@ export function battleHud(
     if (race.gp!.flow === 'race' && inPlay) {
       gpTeachOnce(
         'kart:btTaught',
-        'Drive through a ? box, then pop the balloons of the others. The last one with a balloon wins!',
+        `Drive at somebody. When the ring closes, press ${pad ? 'ITEM' : 'X'}!`,
         6000,
       )
-      gpTeachItem(k, pad)
+      // Not all at once: this one when it is of use.
+      if (race.battle!.clock > 14 * 60)
+        gpTeachOnce(
+          'kart:btSpin',
+          `Somebody behind you? Hold ${pad ? 'BRAKE' : '↓'} and steer to spin round!`,
+          5200,
+        )
     }
   }
   if (painted !== race.tick) {
@@ -386,11 +433,23 @@ export function battleHudCss() {
 .bt-pane .bt-away>b i:empty{display:none}
 @keyframes bt-dread{from{box-shadow:inset 0 0 2.4em .4em #ff1f3ab0}to{box-shadow:inset 0 0 4.6em 1.3em #ff1f3ae0}}
 .bt-pane .bt-feed em{font-style:normal;color:#fff;background:#d5213c;border-radius:.3em;padding:.12em .36em}
+#game:has(:is(.players3,.players4) .bt-pane)>#gpCoach{top:50%;bottom:auto;transform:translate(-50%,-50%);font-size:clamp(14px,2.4vh,32px);padding:.42em 1em .3em}
 @keyframes bt-line{0%{transform:translateX(-1.5em);opacity:0}100%{transform:none;opacity:1}}
 .bt-pane .over{top:16%}
+#views:is(.players3,.players4) .bt-pane .gp-alerts{top:17%;left:58%;width:80%;font-size:.78em}
 .bt-line{display:flex;align-items:center;gap:.6em}
+.bt-pane .gp-item:not([data-shots='0']) .gp-item-icon{position:relative}
+.bt-pane .gp-item:not([data-shots='0']) .gp-item-icon svg{position:absolute;width:60%!important;height:60%!important;left:47%;top:46%}
+.bt-pane .gp-item:not([data-shots='0']) .gp-item-icon svg:first-child{left:20%;top:-6%}
+.bt-pane .gp-item:not([data-shots='0']) .gp-item-icon svg:nth-child(2){left:-7%}
+.bt-pane .gp-item[data-shots='2'] .gp-item-icon svg{width:64%!important;height:64%!important;left:0;top:0}
+.bt-pane .gp-item[data-shots='2'] .gp-item-icon svg:nth-child(2){left:38%;top:38%}
+.bt-pane .gp-item[data-shots='3'] .gp-item-name::after{content:' ×3'}
+.bt-pane .gp-item[data-shots='2'] .gp-item-name::after{content:' ×2'}
+.bt-pane .gp-item.bt-fire .gp-item-box{border:.16em solid #ff2036;background:#ffe14a;animation:bt-fire .32s ease-in-out infinite alternate}
+@keyframes bt-fire{to{transform:scale(1.1);box-shadow:0 .16em 0 #14041480,0 0 1.2em #ff2036}}
 @keyframes bt-hit{0%{transform:scale(1.5);background:#c4122f}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.bt-pane .bt-lives.hit,.bt-pane .bt-feed p,.bt-pane .bt-away.gone{animation:none}}
+@media (prefers-reduced-motion:reduce){.bt-pane .bt-lives.hit,.bt-pane .bt-feed p,.bt-pane .bt-away.gone,.bt-pane .gp-item.bt-fire .gp-item-box{animation:none}}
 `
   document.head.append(style)
 }

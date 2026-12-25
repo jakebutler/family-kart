@@ -244,6 +244,11 @@ export const gpSounds: Partial<Record<GpEventKind, Rule>> = {
     // It is gone in a puff: see `GONE` in the view.
     ['snatch', { seat: undefined, delay: 1.3, strength: 0.8, pitch: -3 }],
   ],
+  // Somebody in the sights: two friendly notes, up, for this driver alone.
+  lock: () => [
+    ['ring', { strength: 0.5 }],
+    ['ring', { strength: 0.6, delay: 0.09, pitch: 5 }],
+  ],
   steal: 'snatch',
   revenge: () => ['bells', { strength: 0.8, delay: 0.12 }],
   lastOne: () => ['lastBalloon', { strength: 0.6 }],
