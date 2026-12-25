@@ -304,10 +304,10 @@ try {
   rows.race = await heard('race', Number(option('seconds') ?? 25))
   await tv.keyboard.up('ArrowUp')
   await tv.click('#sound')
-  await wait(500)
+  await wait(500 * patience)
   const off = await heard('off', 2)
   await tv.click('#sound')
-  await wait(500)
+  await wait(500 * patience)
   rows.on = await heard('on', 4)
   console.log('longest task', await tv.evaluate(() => tape.slow), 'ms')
   const { stood, scripts } = await tv.evaluate(() => ({

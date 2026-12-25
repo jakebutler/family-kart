@@ -254,7 +254,7 @@ async function run() {
   })
   const tv = await pageFor('tv', { viewport: hostSize }, origins)
   // The short circuit, so that three whole races fit in one rehearsal.
-  await tv.goto(local + '/host/?course=snow')
+  await tv.goto(local + '/host/?course=snow&quality=low')
   await phase(tv, 'lobby')
   await tv.waitForSelector('#qr svg')
   await tv.locator('#demo:enabled').waitFor()
