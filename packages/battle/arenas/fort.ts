@@ -120,7 +120,7 @@ function layFort(): ArenaDef {
     key: 'fort',
     name: 'Jojo’s Box Fort',
     tag: 'A town of boxes with a very big cat in it',
-    pace: 0.63,
+    pace: 0.58,
     rooms: [
       room({
         id: 'fort',

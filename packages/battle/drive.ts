@@ -102,6 +102,8 @@ export function readControls(
   const brake = !!input?.brake
   const gas = !brake && (!!gp.autoGas?.[seat] || !!input?.gas)
   const help = gp.assists?.[seat] ? 1 : human ? HAND : 0
+  tight[seat] =
+    human && !brake && k.mode === 'ground' && runsOut(s, k, d.room, steer)
   if (help && !brake && k.mode === 'ground') {
     const foe = human && d.aim >= 0 && gp.karts.find((o) => o.seat === d.aim)
     const eager = !!k.item && k.rouletteTicks <= 0
@@ -109,7 +111,7 @@ export function readControls(
     if (off && (eager || k.starTicks > 0 || k.boostTicks > 0))
       steer = towards(steer, off, help)
     // Right in front of somebody, walls do not matter.
-    if (!foe || Math.hypot(foe.x - k.x, foe.z - k.z) > 9)
+    if (!tight[seat] && (!foe || Math.hypot(foe.x - k.x, foe.z - k.z) > 9))
       steer = keepOff(s, k, d.room, steer, help)
   }
   driveSteer[seat] = steer
@@ -129,6 +131,37 @@ function towards(steer: number, off: number, help: number) {
   if (steer * off < 0 && Math.abs(steer) > 0.2) return steer
   const pull = Math.max(-0.55, Math.min(0.55, off * 1.9))
   return Math.max(-1, Math.min(1, steer + pull * loose * help))
+}
+
+/** Karts that turn back where there is no room for it at full speed. */
+const tight = [false, false, false, false]
+/** How a kart turns then: slower, down to so many metres a second. */
+const EASY = 6.5
+const SLOWS = 17
+const EXTRA = 1.5
+
+/**
+ * Would a person who steers as far as it goes run into a wall on the way
+ * round, and not at walking pace? Mostly they want to face somebody behind
+ * them.
+ */
+function runsOut(s: Space, k: GpKart, room: number, steer: number) {
+  const v = speedXZ(k)
+  if (Math.abs(steer) < 0.8 || v < 4.5) return false
+  const side = Math.sign(steer)
+  const free = (radius: number) => {
+    // Three chords of 40 degrees.
+    const step = 2 * radius * Math.sin(0.35)
+    let [x, z, yaw] = [k.x, k.z, k.yaw + side * 0.35]
+    for (let i = 0; i < 3; i++) {
+      if (wayFree(s, room, x, k.y, z, yaw, step) < 1) return false
+      x += Math.sin(yaw) * step
+      z -= Math.cos(yaw) * step
+      yaw += side * 0.7
+    }
+    return true
+  }
+  return !free(v / 2.2) && free(2.2)
 }
 
 /** Feels for walls ahead and leans to the free side. */
@@ -509,6 +542,13 @@ export function stepKart(
     )
     legacy.turn += (steer - legacy.turn) * 0.28
     if (grounded && brake && Math.abs(steer) > 0.35) swing(s, k, d.room, steer)
+    if (grounded && tight[seat] && drives) {
+      k.yaw = wrapPi(k.yaw + steer * EXTRA * DT)
+      const v = speedXZ(k)
+      const slow = v > EASY ? Math.max(EASY, v - SLOWS * DT) / v : 1
+      k.vx *= slow
+      k.vz *= slow
+    }
   } else legacy.turn *= 0.8
   if (swept > 1) {
     // The tires do not eat up the speed that the wall has left.
