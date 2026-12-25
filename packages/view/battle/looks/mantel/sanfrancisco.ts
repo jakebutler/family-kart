@@ -818,6 +818,8 @@ export const SANFRANCISCO: Record<
         far ? 1.6 : 0.8,
         0.11,
         ['#ffd98a', '#ff7a4a'],
+        undefined,
+        true,
       )
     if (far) return
     for (const s of [-1, 1]) {
@@ -1364,9 +1366,8 @@ export function* dressSanFrancisco(site: Site, i: number) {
       const [x, y, z] = bender(site, i, a)(0, 12.6, 0.4)
       const line = sagged([q.x, q.y1 + 0.3, q.z], [x, y, z], 2.6, 22)
       site.both(i, (b, far) => {
-        // High up, where no lens ever comes close.
-        b.away = 6
-        if (!city) return string(b, line, far ? 2.6 : 1.3, 0.17, BULBS)
+        if (!city)
+          return string(b, line, far ? 2.6 : 1.3, 0.17, BULBS, undefined, true)
         pipe(b, '#3a1c22', line, 0.025, 4)
         const long = Math.hypot(x - q.x, z - q.z)
         const n = Math.round(long / (far ? 3.6 : 1.8))

@@ -48,7 +48,7 @@ type Town = {
 }
 const TOWNS: Record<string, Town> = {
   snoqualmie: {
-    ground: ['#fafcff', '#cfe1fb', '#7f93b4', '#cddcf6'],
+    ground: ['#e3e9f5', '#c3d6f1', '#7f93b4', '#cddcf6'],
     lanes: {
       stones: ['#7f8aa8', '#9aa3bb', '#6d7794', '#b0b6c8'],
       square: [-3, -17],
@@ -58,7 +58,7 @@ const TOWNS: Record<string, Town> = {
     dress: [dressGround('snoqualmie'), dressSnoqualmie, drawRailway],
   },
   lindsay: {
-    ground: ['#fdfbf6', '#d9e3ea', '#a98a5a', '#ece6da'],
+    ground: ['#e8e5df', '#cdd8e0', '#a98a5a', '#ece6da'],
     lanes: {
       stones: ['#c46a45', '#b3573a', '#d6845a', '#a34a34'],
       square: [4, 18],
@@ -79,7 +79,7 @@ const TOWNS: Record<string, Town> = {
     dress: [dressGround('longbeach'), dressLongBeach, drawCoaster, drawWheel],
   },
   sanfrancisco: {
-    ground: ['#f8f5ff', '#cbc9ee', '#6f6a86', '#d3cff0'],
+    ground: ['#e4e0ef', '#c1bfe3', '#6f6a86', '#d3cff0'],
     lanes: {
       stones: ['#8c4a3f', '#a35a4a', '#6f6a86', '#7a4038'],
       square: [0, 19],
@@ -164,6 +164,8 @@ export const MANTEL_LOOK: ArenaLook = {
           const f = smooth(0.4, 0.66, n * (1.02 - k) + m * k)
           // Deep snow by the glass, and round water a darker shore.
           // Not too loud: karts have to stand out from it, in a small pane too.
+          // Not quite white either: the sun burns it out, and the marks on a
+          // pane have white rims.
           const side = sideOf(room, two, x, z) + (n - 0.5) * 9
           const w = smooth(-5, 5, side)
           const of = (k: number) =>
@@ -176,7 +178,7 @@ export const MANTEL_LOOK: ArenaLook = {
           const by = shore < 1.6 ? 0.55 * smooth(1.6, 0, shore) : 0
           return blend(
             blend(c, of(2), by),
-            '#ffffff',
+            '#eef2fa',
             smooth(3.4 + n * 2, 0.8, gap),
           )
         },
