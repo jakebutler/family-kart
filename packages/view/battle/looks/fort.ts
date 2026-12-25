@@ -304,15 +304,14 @@ function* ground(site: Site): Generator<string, void> {
       hoop(b, walks[i], [0.62, y], [0.3, y], CREAM, 0.7)
     }
     b.home()
-    // Arrows lead from the street to the court, past the parcels.
+    // Arrows lead from the street through the arches to the court.
     for (const s of [1, -1])
-      for (const [x, tone] of [
-        [-23, cornerAt(-s, -s).pale],
-        [0.75, GOLD],
-        [24, cornerAt(s, -s).pale],
-      ] as const)
-        for (let k = 0; k < 3; k++)
-          chevron(b, s * x, s * (-24.6 + k * 2.4), s > 0 ? Math.PI : 0, tone)
+      for (let k = 0; k < 3; k++)
+        arrow(
+          b,
+          (u, v) => [s * (0.75 - u), LAYER.tape, s * (v + k * 2.4 - 24.9)],
+          CREAM,
+        )
   })
   yield 'floor'
 }
@@ -322,20 +321,20 @@ const WOOL: Partial<Record<Corner['key'], Partial<Corner>>> = {
   castle: { hue: '#7a2a48', pale: '#d9a58c', deep: '#4c1a34' },
 }
 
-/** Two strips of tape on the floor that point along `yaw`. */
-function chevron(b: Bag, x: number, z: number, yaw: number, tone: string) {
-  const [ux, uz] = [Math.sin(yaw), -Math.cos(yaw)]
-  const y = LAYER.tape
-  for (const s of [-1, 1])
-    tape(
-      b,
-      [x - ux * 0.6 - uz * s * 1.9, y, z - uz * 0.6 + ux * s * 1.9],
-      [x + ux * 0.6, y, z + uz * 0.6],
-      [0, 1, 0],
-      0.62,
-      tone,
-      s,
-    )
+/** An arrow of matt felt: `at` says where a place across and ahead of it is. */
+function arrow(
+  b: Bag,
+  at: (across: number, ahead: number) => V3,
+  tone: string,
+) {
+  const { kind } = b
+  b.kind = KIND.carpet
+  const c = ink(tone)
+  const put = (u: number, v: number) => b.vert(...at(u, v), c)
+  const [near, far] = [put(0, -0.15), put(0, 0.85)]
+  b.quad(put(-1.9, -1.5), near, put(-1.9, -0.5), far)
+  b.quad(near, put(1.9, -1.5), far, put(1.9, -0.5))
+  b.kind = kind
 }
 
 /** The street that runs round the town, in felt, with a line in its middle. */
@@ -725,7 +724,9 @@ function hill(b: Bag, far: boolean, s: number) {
         [v0, up(u1), -u1],
         [v1, up(u1), -u1],
       ]
-      patch(b, p, pick(i, j), (i + j) % 2 === 0, far)
+      // A plain runner in the middle of the ramp, for the arrows.
+      const plain = u1 <= flat + 0.01 && j > 1 && j < nv - 2
+      patch(b, p, plain ? CREAM : pick(i, j), (i + j) % 2 === 0, far)
     }
   const at = (r: number, a: number): V3 => [
     Math.sin(a) * r,
@@ -801,22 +802,14 @@ function hill(b: Bag, far: boolean, s: number) {
       )
   }
   springboard(b, foot - board[0], foot - board[1], boardHalf, up(end), lip)
-  if (far) return
-  // Tape shows the way up.
-  const l = Math.hypot(flat, high)
-  const norm: V3 = [0, flat / l, high / l]
-  for (const u of [1.4, 3.8, 6.2])
-    for (const k of [-1, 1])
-      tape(
-        b,
-        [k * 2.6, up(u) + 0.02, -u],
-        [0, up(u + 1.5) + 0.02, -u - 1.5],
-        norm,
-        0.6,
-        '#fffaf0',
-        k,
-      )
+  for (const u of [2.1, 4.7, 7.3])
+    arrow(
+      b,
+      (x, v) => [x, up(u + v) + 0.035, -u - v],
+      s > 0 ? '#2456c8' : '#d8392c',
+    )
 }
+
 /** Four corners as in `quad`: one half in a colour, the other in cream. */
 function patch(b: Bag, p: V3[], tone: string, flip: boolean, far: boolean) {
   const put = (i: number, c: string) => b.vert(...p[i], ink(c), far ? 0.95 : 1)

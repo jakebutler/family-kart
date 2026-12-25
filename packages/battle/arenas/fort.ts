@@ -2,7 +2,7 @@ import type { ArenaDef, Swat } from '../types'
 import { Builder, finish, room } from './build'
 
 /**
- * Jojo's Box Fort: a town of huge parcels with streets 14 m wide between them,
+ * Jojo's Box Fort: a town of huge parcels with streets 14 m wide or more between them,
  * and a wide court in the middle where the cat sleeps. The parcels stand in
  * two rows, and the sledge hills between them, so that no street leads straight
  * from one end to the other through the town. Whoever drives round a corner
@@ -11,8 +11,8 @@ import { Builder, finish, room } from './build'
  * Only the half to the north is written down. The other one is the same turned
  * round by 180 degrees, so that every start is as good as the next.
  */
-const HX = 54
-const HZ = 39.5
+const HX = 55
+const HZ = 41
 /** Height of the hills. */
 export const DECK = 2.2
 const CAT = 5.6
@@ -35,10 +35,10 @@ const twice = <P extends { x: number; z: number }>(list: P[]) =>
   list.flatMap((p) => [p, { ...p, x: -p.x || 0, z: -p.z || 0 }])
 
 export const PARCELS: Parcel[] = twice([
-  { kind: 'tower', x: -35, z: -22.2, w: 10, l: 6.6, r: 2.6, h: 4.4 },
-  { kind: 'gift', x: -11, z: -21.5, w: 10, l: 8, r: 3.2, h: 3.4 },
-  { kind: 'hatbox', x: 12.5, z: -21, w: 9, l: 9, r: 4.5, h: 3.2 },
-  { kind: 'chest', x: 35.5, z: -22.2, w: 9, l: 6.6, r: 2.6, h: 3.8 },
+  { kind: 'tower', x: -35, z: -21.6, w: 10, l: 5.4, r: 2.6, h: 4.4 },
+  { kind: 'gift', x: -11, z: -20.8, w: 10, l: 6, r: 2.9, h: 3.4 },
+  { kind: 'hatbox', x: 12.5, z: -20.6, w: 7.6, l: 7.6, r: 3.8, h: 3.2 },
+  { kind: 'chest', x: 35.5, z: -21.6, w: 9, l: 5.4, r: 2.6, h: 3.8 },
 ])
 
 /**
@@ -134,17 +134,18 @@ function layFort(): ArenaDef {
     ],
     boxes: twice([
       // Across the long streets, between the parcels, and round the hills.
-      ...row(-26, -32.5, 3, 'z'),
-      ...row(26, -32.5, 3, 'z'),
-      ...row(0.8, -22, 3, 'x'),
+      ...row(-28.5, -32.5, 3, 'z'),
+      ...row(28.5, -32.5, 3, 'z'),
+      ...row(0.8, -20.6, 3, 'x'),
       ...row(47.2, 0, 2, 'x'),
       ...row(30.6, 0, 2, 'z', DECK).map((p) => ({ ...p, z: p.z * 1.75 })),
     ]),
+    // Everybody keeps to the right, so that nobody meets nose to nose.
     spawns: [
-      { x: -42, z: -32.5, y: 0, yaw: Math.PI / 2 },
-      { x: 42, z: 32.5, y: 0, yaw: -Math.PI / 2 },
-      { x: 42, z: -32.5, y: 0, yaw: -Math.PI / 2 },
-      { x: -42, z: 32.5, y: 0, yaw: Math.PI / 2 },
+      { x: -42, z: -30.2, y: 0, yaw: Math.PI / 2 },
+      { x: 42, z: 30.2, y: 0, yaw: -Math.PI / 2 },
+      { x: 42, z: -34.8, y: 0, yaw: -Math.PI / 2 },
+      { x: -42, z: 34.8, y: 0, yaw: Math.PI / 2 },
     ],
     springs: [],
     swats: SWATS,
