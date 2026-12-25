@@ -45,7 +45,7 @@ import {
   upright,
   type V3,
 } from './fort/card'
-import { BITS, print, TOPS } from './fort/clutter'
+import { print, TOPS } from './fort/clutter'
 import { type Corner, cornerAt, CORNERS, MIDDLE_LAMP } from './fort/corners'
 import { LANDMARKS } from './fort/landmarks'
 import { LABEL_COUNT, stick, WORD_COUNT } from './fort/paper'
@@ -239,8 +239,8 @@ function* build(site: Site): Generator<string, void> {
     const z = s * -21.3
     const yaw = s > 0 ? Math.PI : 0
     const { signs } = site
-    stick(signs, 'word2', s * 0.75, 7.1, z - s * 0.32, yaw, 1.65)
-    stick(signs, 'word1', s * 0.75, 7.1, z + s * 0.32, yaw + Math.PI, 1.65)
+    stick(signs, 'word2', s * 0.75, 9.1, z - s * 0.32, yaw, 1.65)
+    stick(signs, 'word1', s * 0.75, 9.1, z + s * 0.32, yaw + Math.PI, 1.65)
   }
   yield 'arches'
   litter(site)
@@ -270,12 +270,24 @@ function* ground(site: Site): Generator<string, void> {
     street(b, far, round)
   })
   yield 'street'
+  // The rounder the street, the smaller are the rugs, with their fringe.
+  const bend = room.corner - 12.3
+  let less = 0
+  while (
+    less < 9 &&
+    Math.hypot(
+      Math.max(0, 41.7 - less - room.hx + room.corner),
+      Math.max(0, 26.4 - less - room.hz + room.corner),
+    ) >
+      bend - 0.2
+  )
+    less += 0.1
   for (const c of CORNERS) {
     site.both(0, (b, far) => {
       b.home()
       const up = (p: number, q: number) => p - q
-      const x = [19.6, 40.6].map((v) => v * c.sx).sort(up)
-      const z = [7.2, 26.4].map((v) => v * c.sz).sort(up)
+      const x = [19.6, 40.6 - less].map((v) => v * c.sx).sort(up)
+      const z = [7.2, 26.4 - less].map((v) => v * c.sz).sort(up)
       const paint = PATTERNS[c.key]({ ...c, ...WOOL[c.key] })
       rug(b, far, [x[0], x[1]], [z[0], z[1]], paint, LAYER.rug)
     })
@@ -304,15 +316,14 @@ function* ground(site: Site): Generator<string, void> {
       hoop(b, walks[i], [0.62, y], [0.3, y], CREAM, 0.7)
     }
     b.home()
-    // Arrows lead from the street to the court, past the parcels.
+    // Arrows lead from the street through the arches to the court.
     for (const s of [1, -1])
-      for (const [x, tone] of [
-        [-23, cornerAt(-s, -s).pale],
-        [0.75, GOLD],
-        [24, cornerAt(s, -s).pale],
-      ] as const)
-        for (let k = 0; k < 3; k++)
-          chevron(b, s * x, s * (-24.6 + k * 2.4), s > 0 ? Math.PI : 0, tone)
+      for (let k = 0; k < 3; k++)
+        arrow(
+          b,
+          (u, v) => [s * (0.75 - u), LAYER.tape, s * (v + k * 2.4 - 24.9)],
+          CREAM,
+        )
   })
   yield 'floor'
 }
@@ -322,20 +333,20 @@ const WOOL: Partial<Record<Corner['key'], Partial<Corner>>> = {
   castle: { hue: '#7a2a48', pale: '#d9a58c', deep: '#4c1a34' },
 }
 
-/** Two strips of tape on the floor that point along `yaw`. */
-function chevron(b: Bag, x: number, z: number, yaw: number, tone: string) {
-  const [ux, uz] = [Math.sin(yaw), -Math.cos(yaw)]
-  const y = LAYER.tape
-  for (const s of [-1, 1])
-    tape(
-      b,
-      [x - ux * 0.6 - uz * s * 1.9, y, z - uz * 0.6 + ux * s * 1.9],
-      [x + ux * 0.6, y, z + uz * 0.6],
-      [0, 1, 0],
-      0.62,
-      tone,
-      s,
-    )
+/** An arrow of matt felt: `at` says where a place across and ahead of it is. */
+function arrow(
+  b: Bag,
+  at: (across: number, ahead: number) => V3,
+  tone: string,
+) {
+  const { kind } = b
+  b.kind = KIND.carpet
+  const c = ink(tone)
+  const put = (u: number, v: number) => b.vert(...at(u, v), c)
+  const [near, far] = [put(0, -0.15), put(0, 0.85)]
+  b.quad(put(-1.9, -1.5), near, put(-1.9, -0.5), far)
+  b.quad(near, put(1.9, -1.5), far, put(1.9, -0.5))
+  b.kind = kind
 }
 
 /** The street that runs round the town, in felt, with a line in its middle. */
@@ -725,7 +736,9 @@ function hill(b: Bag, far: boolean, s: number) {
         [v0, up(u1), -u1],
         [v1, up(u1), -u1],
       ]
-      patch(b, p, pick(i, j), (i + j) % 2 === 0, far)
+      // A plain runner in the middle of the ramp, for the arrows.
+      const plain = u1 <= flat + 0.01 && j > 1 && j < nv - 2
+      patch(b, p, plain ? CREAM : pick(i, j), (i + j) % 2 === 0, far)
     }
   const at = (r: number, a: number): V3 => [
     Math.sin(a) * r,
@@ -801,22 +814,14 @@ function hill(b: Bag, far: boolean, s: number) {
       )
   }
   springboard(b, foot - board[0], foot - board[1], boardHalf, up(end), lip)
-  if (far) return
-  // Tape shows the way up.
-  const l = Math.hypot(flat, high)
-  const norm: V3 = [0, flat / l, high / l]
-  for (const u of [1.4, 3.8, 6.2])
-    for (const k of [-1, 1])
-      tape(
-        b,
-        [k * 2.6, up(u) + 0.02, -u],
-        [0, up(u + 1.5) + 0.02, -u - 1.5],
-        norm,
-        0.6,
-        '#fffaf0',
-        k,
-      )
+  for (const u of [2.1, 4.7, 7.3])
+    arrow(
+      b,
+      (x, v) => [x, up(u + v) + 0.035, -u - v],
+      s > 0 ? '#2456c8' : '#d8392c',
+    )
 }
+
 /** Four corners as in `quad`: one half in a colour, the other in cream. */
 function patch(b: Bag, p: V3[], tone: string, flip: boolean, far: boolean) {
   const put = (i: number, c: string) => b.vert(...p[i], ink(c), far ? 0.95 : 1)
@@ -1006,7 +1011,10 @@ function* rim(site: Site): Generator<string, void> {
   }
 }
 
-/** Lights and small flags high above the streets, from pencils on parcels. */
+/** How high the strings are tied, so that all of them hang above 6.5 m. */
+const TIED = 8.8
+
+/** Lights and small flags high above the streets, from pencil to pencil. */
 function* festoons(site: Site): Generator<string, void> {
   const { def, lamps } = site
   const [room] = def.rooms
@@ -1040,16 +1048,22 @@ function* festoons(site: Site): Generator<string, void> {
     [-1, 1].map((u): V3 => {
       const [x, z] = [p.x + u * (p.w / 2 - 1), p.z]
       site.both(0, (b, far) => pencil(b, far, { x, y: p.h, z }, i * 2 + u))
-      return [x, p.h + 2.4, z]
+      return [x, TIED, z]
     }),
   )
   yield 'pencils'
   PARCELS.forEach((p, i) => {
     const c = cornerAt(p.x, p.z)
     const way = Math.sign(p.z)
-    for (const tip of tips[i])
-      if (Math.abs(tip[0]) < room.hx - room.corner + 1)
-        string(tip, [tip[0], 5.4, way * (room.hz - 0.1)], c)
+    for (const [k, tip] of tips[i].entries()) {
+      // Over the street, to a pencil in one of the boxes outside.
+      const [x] = tip
+      const past = Math.max(0, Math.abs(x) - (room.hx - room.corner))
+      const bend = room.corner - Math.sqrt(room.corner ** 2 - past ** 2)
+      const z = way * (room.hz - bend + 0.6)
+      site.both(0, (b, far) => pencil(b, far, { x, y: 4.5, z }, i * 2 + k + 1))
+      string(tip, [x, TIED, z], c)
+    }
     // To the next one on the same side, but for the gate with the arch.
     const next = PARCELS.findIndex(
       (o) => o.z * p.z > 0 && o.x > p.x && o.x - p.x < 26 && o.x * p.x > 0,
@@ -1059,7 +1073,7 @@ function* festoons(site: Site): Generator<string, void> {
   yield 'strings'
 }
 
-/** One that stands on its end, two and a half metres long. */
+/** One that stands on its end and reaches up to the strings. */
 function pencil(
   b: Bag,
   far: boolean,
@@ -1069,6 +1083,7 @@ function pencil(
   const c = [GOLD, '#d8352a', '#2f7ad6', '#2f9e58'][((seed % 4) + 4) % 4]
   b.place(x, y - 0.1, z, seed)
   const n = far ? 5 : 6
+  const long = TIED - y - 0.4
   b.kind = KIND.gloss
   lathe(
     b,
@@ -1077,8 +1092,8 @@ function pencil(
     0,
     0,
     [
-      [0.19, 0],
-      [0.19, 2],
+      [0.24, 0],
+      [0.24, long],
     ],
     n,
   )
@@ -1087,11 +1102,11 @@ function pencil(
     b,
     (i) => (i ? c : '#ecc894'),
     0,
-    2,
+    long,
     0,
     [
-      [0.19, 0],
-      [0.065, 0.36],
+      [0.24, 0],
+      [0.08, 0.36],
       [0, 0.54],
     ],
     n,
@@ -1105,31 +1120,33 @@ function archway(b: Bag, far: boolean) {
   const [half, leg] = [7.1, 10]
   const line: P2[] = [
     [leg, 3.1],
-    [leg, 5.4],
-    [7.4, 7.7],
-    [2.6, 8.5],
-    [-2.6, 8.5],
-    [-7.4, 7.7],
-    [-leg, 5.4],
+    [leg, 7.3],
+    [7.4, 9.8],
+    [2.6, 10.6],
+    [-2.6, 10.6],
+    [-7.4, 9.8],
+    [-leg, 7.3],
     [-leg, 3.1],
   ]
-  for (let i = 0; i <= n; i++) {
-    const a = Math.PI * (1 - i / n)
-    line.push([Math.cos(a) * half, 3.1 + 2.7 * Math.sin(a)])
-  }
+  // Steep at the sides and flat above: it is high over the whole street.
+  const under = (a: number, grow = 0): P2 => [
+    Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.5 * (half + grow),
+    3.1 + grow + 4.6 * Math.abs(Math.sin(a)) ** 0.5,
+  ]
+  for (let i = 0; i <= n; i++) line.push(under(Math.PI * (1 - i / n)))
   b.kind = KIND.cardboard
   card(b, '#e3bd84', upright(0, 0, 0.26), line, { thick: 0.52 })
   if (far) return
   for (const turn of [0, Math.PI]) {
     const s = turn ? -1 : 1
     for (const k of [-1, 1]) {
-      print(b, upright(k * 6.3, 6.5, s * 0.275, turn), '#c9452f', 0.62)
-      print(b, upright(k * 8.6, 4.9, s * 0.275, turn), '#2d8088', 0.5)
+      print(b, upright(k * 6.3, 8.6, s * 0.275, turn), '#c9452f', 0.62)
+      print(b, upright(k * 8.6, 6.3, s * 0.275, turn), '#2d8088', 0.5)
     }
     // Lights along the lower edge.
     const arc = Array.from({ length: 13 }, (_, i): V3 => {
-      const a = (Math.PI * i) / 12
-      return [Math.cos(a) * 7.35, 3.3 + 2.75 * Math.sin(a), s * 0.42]
+      const [x, y] = under((Math.PI * i) / 12, 0.22)
+      return [x, y, s * 0.42]
     })
     for (let i = 0; i < 12; i++)
       bulbs(
@@ -1149,19 +1166,21 @@ function archway(b: Bag, far: boolean) {
   }
 }
 
-/** Small things at the foot of the walls, and large ones on top of them. */
+/** Where she walked along the walls, and who stands on the parcels. */
 function litter(site: Site) {
   const [near] = site.bags(0)
   const [room] = site.def.rooms
   const round = new Walk(2 * room.hx, 2 * room.hz, room.corner)
-  // Close to the wall outside, where nobody drives.
-  for (let k = 0; k < 64; k++) {
-    if (hash(k * 1.9) > 0.72) continue
-    const { x, z, turn } = round.at((k / 64) * round.long, -0.7)
-    near.place(x, 0.05, z, turn + (hash(k * 3.1) - 0.5) * 0.9)
-    BITS[Math.floor(hash(k * 4.7) ** 1.3 * BITS.length)](near, k)
-  }
   near.home()
+  // Flat on the boards between the street and the wall, a few steps at a time.
+  const steps = Math.floor(round.long / 1.7)
+  for (let k = 0; k < steps; k++) {
+    if (hash(Math.floor(k / 9) * 2.3) > 0.45) continue
+    const side = k % 2 ? 0.27 : -0.27
+    const { x, z, turn } = round.at(k * 1.7, -0.85 + side)
+    const f = lying(x, LAYER.rug, z, turn + Math.PI / 2)
+    print(near, f, cornerAt(x, z).pale, 0.36)
+  }
   // Guards on the keeps and the chests, and what they took along.
   PARCELS.forEach((p, i) => {
     if (p.kind !== 'tower' && p.kind !== 'chest') return
