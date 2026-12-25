@@ -344,6 +344,7 @@ function paintGpPad(state: Status) {
     const mark = 'prank' + wait
     if (face.dataset.face !== mark) {
       face.dataset.face = mark
+      face.dataset.shown = ''
       face.innerHTML =
         gpItemSvg('peel') + `<b>${wait ? 'IN ' + wait : 'DROP IT!'}</b>`
       el('item').setAttribute('aria-label', 'Drop a peel in front of them')
@@ -407,8 +408,9 @@ function paintGpPad(state: Status) {
   itemFace.classList.toggle('worded', !!verb)
   if (held || rolling) {
     const now = mark + verb + shots
-    if (itemFace.dataset.face !== now) {
-      itemFace.dataset.face = now
+    if (itemFace.dataset.shown !== now) {
+      itemFace.dataset.face = mark
+      itemFace.dataset.shown = now
       itemFace.innerHTML = face
         ? verb
           ? `<span>${gpItemSvg(face).repeat(shots)}</span><b>${verb}</b>`
@@ -417,6 +419,7 @@ function paintGpPad(state: Status) {
     }
   } else if (itemFace.dataset.face !== 'empty') {
     itemFace.dataset.face = 'empty'
+    itemFace.dataset.shown = ''
     itemFace.innerHTML = '<b>?</b><small>Drive into a gift</small>'
   }
   itemBtn.setAttribute(

@@ -110,6 +110,11 @@ try {
     await p.locator('#itemFace[data-face=' + item + ']').waitFor()
     await p.locator('#item.ready').waitFor()
     assert.equal(await p.locator('#balloons i:not(.gone)').count(), 3 - i)
+    // The button says so when somebody is in the sights.
+    assert.equal(await p.locator('#item.fire').count(), 0)
+    next({ battle: battle(3 - i, { fire: true, shots: 3 - i }) })
+    await p.locator('#item.fire #itemFace b', { hasText: 'FIRE!' }).waitFor()
+    assert.equal(await p.locator('#itemFace span svg').count(), 3 - i)
     await shot(item)
     await p.locator('#item').tap({ force: true })
     await thrown(i + 1)
