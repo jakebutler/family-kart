@@ -181,6 +181,35 @@ describe('rules', () => {
     expect(slow).toBeGreaterThan(a.stats.speed * 0.6)
   })
 
+  it('helps nobody away from a ramp or a hill', () => {
+    const race = go(start('park', 1, [0]))
+    race.cpu = []
+    race.gp!.assists = [true, false, false, false]
+    const a = kart(race, 0)
+    const { blocks } = arenaOf('park')
+    const ramps = blocks.filter((b) => b.y2 !== undefined && b.hx > 3)
+    expect(ramps.length).toBeGreaterThan(0)
+    const gas = new Map([[0, { steer: 0, brake: false, gas: true }]])
+    for (const r of ramps) {
+      const up = r.y2! > r.y1 ? 1 : -1
+      const [dx, dz] = [Math.sin(r.yaw) * up, -Math.cos(r.yaw) * up]
+      Object.assign(a, {
+        x: r.x - dx * (r.hz + 7),
+        z: r.z - dz * (r.hz + 7),
+        y: 0,
+        yaw: Math.atan2(dx, -dz),
+        vx: dx * 12,
+        vz: dz * 12,
+      })
+      let top = 0
+      for (let t = 0; t < 120; t++) {
+        stepBattle(race, gas)
+        top = Math.max(top, a.y)
+      }
+      expect(top).toBeGreaterThan(Math.max(r.y1, r.y2!) - 0.3)
+    }
+  })
+
   it('throws a shell to where whoever is aimed at will be', () => {
     const { race, a, b, drivers } = pair()
     // Across the way of the shell, and well off the nose.
