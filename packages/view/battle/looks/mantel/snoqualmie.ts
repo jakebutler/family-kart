@@ -354,14 +354,18 @@ export function drawFalls(site: Site, i: number, a: number, foot = 0) {
   const { wide, high, all } = FALLS
   const top = (x: number) =>
     high *
-      smooth(all / 2 - 0.5, all / 2 - 8, Math.abs(x)) *
+      smooth(all / 2 - 0.5, all / 2 - 5.4, Math.abs(x)) *
       (0.88 + 0.18 * noise2(x * 0.35 + 4, 2)) +
     3 * Math.exp(-(((x + 11) / 3) ** 2)) -
     0.9 * Math.exp(-((x / (wide * 0.42)) ** 4)) +
     0.6
   const out = (x: number, y: number) =>
     0.12 +
-    0.24 * y * (1 - 0.35 * Math.exp(-((x / 2.6) ** 2))) +
+    0.24 *
+      y *
+      (1 - 0.35 * Math.exp(-((x / 2.6) ** 2))) *
+      // A shoulder that the lodge stands on.
+      (1 - 0.5 * smooth(5.6, 4, Math.abs(x - 8.2))) +
     0.9 * (noise2(x * 0.55, y * 0.5) - 0.4)
   onRim(
     site,
@@ -469,7 +473,9 @@ export function drawFalls(site: Site, i: number, a: number, foot = 0) {
       const from = b.pos.length
       lodge(b, far)
       const y = top(7.4) - 0.5
-      b.rework(from, (v) => v.set(v.x * 0.86 + 8.2, v.y * 0.86 + y, v.z - 0.9))
+      b.rework(from, (v) =>
+        v.set(v.x * 0.86 + 8.2, v.y * 0.86 + y, v.z * 0.6 - 2.3),
+      )
     },
     foot,
   )

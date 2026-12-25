@@ -10,6 +10,7 @@ import {
   blend,
   card,
   bow,
+  BULBS,
   garland,
   GOLD,
   icicles,
@@ -30,7 +31,7 @@ import {
   type V3,
 } from './kit'
 import { along } from './globe'
-import { bender, onRim, spotFor } from './rim'
+import { bender, depthAt, onRim, spotFor } from './rim'
 import { close, coarse, crag, deck, facing, tiltOf, topOf } from './stuff'
 
 const PI = Math.PI
@@ -775,14 +776,14 @@ export const SANFRANCISCO: Record<
     as(b, KIND.gloss, () =>
       skin(
         b,
-        Math.round(w / (far ? 0.5 : 0.13)),
-        Math.round(h / (far ? 0.4 : 0.13)),
+        Math.round(w / (far ? 0.6 : 0.28)),
+        Math.round(h / (far ? 0.6 : 0.28)),
         (u, v) => [
           (u - 0.5) * w * end,
           0.02 + v * h,
           end * (blk.hz + (v > 0.97 ? 0 : 0.06)),
         ],
-        (u, v) => mosaic((u - 0.5) * w, v * h, 0),
+        (u, v) => mosaic(((u - 0.5) * w) / 2.5, (v * h) / 2.5, 0),
         { cells: true },
       ),
     )
@@ -795,51 +796,29 @@ export const SANFRANCISCO: Record<
       for (const s of [-1, 1]) {
         b.box(RED, s * (hx - 0.06), y1 - 0.24, 0, 0.18, 0.46, 2 * hz)
         b.box('#ffffff', s * hx * 0.03, y1 + 0.004, 0, 0.09, 0.015, 2 * hz)
-        if (far) continue
-        // A lattice below the road.
-        const n = Math.round(hz / 0.9)
-        for (let i = 0; i < n; i++) {
-          const [z0, z1] = [mix(-hz, hz, i / n), mix(-hz, hz, (i + 1) / n)]
-          const y = y1 - 0.46
-          b.tube(
-            RED,
-            s * (hx - 0.1),
-            y,
-            z0,
-            0.045,
-            s * (hx - 0.1),
-            y - 0.62,
-            (z0 + z1) / 2,
-            0.045,
-            5,
-          )
-          b.tube(
-            RED,
-            s * (hx - 0.1),
-            y - 0.62,
-            (z0 + z1) / 2,
-            0.045,
-            s * (hx - 0.1),
-            y,
-            z1,
-            0.045,
-            5,
-          )
-        }
-        b.box(RED, s * (hx - 0.1), y1 - 1.1, 0, 0.12, 0.12, 2 * hz)
       }
       if (!far)
         for (let i = 0; i < 9; i++)
           b.box(
             RED,
             0,
-            y1 - 0.5,
+            y1 - 0.36,
             mix(-hz, hz, (i + 0.5) / 9),
             2 * hx - 0.3,
             0.22,
             0.14,
           )
     })
+    // Lights along both edges. Nothing hangs lower than the road is thick:
+    // the lens follows a kart that drives through below.
+    for (const s of [-1, 1])
+      string(
+        b,
+        [-1, 1].map((k): V3 => [s * (hx + 0.08), y1 - 0.42, k * (hz - 0.8)]),
+        far ? 1.6 : 0.8,
+        0.11,
+        ['#ffd98a', '#ff7a4a'],
+      )
     if (far) return
     for (const s of [-1, 1]) {
       const n = Math.round(hz * 0.9)
@@ -862,7 +841,7 @@ export const SANFRANCISCO: Record<
     at(b, blk, 0)
     const { r, y1 } = blk
     as(b, KIND.gloss, () => {
-      b.box('#c9c3b8', 0, -0.3, 0, r * 3, 1.4, r * 3)
+      b.box('#c9c3b8', 0, -0.3, 0, r * 2.3, 1.4, r * 2.3)
       let y = 0.3
       for (let k = 0; k < 4; k++) {
         const h = (y1 - 0.3) / 4
@@ -886,7 +865,7 @@ export const SANFRANCISCO: Record<
       b.box(RED, 0, y1 + 0.2, 0, r * 1.1, 0.4, r * 1.1)
     })
     lit(b, 1, () => ball(b, '#ff4030', 0, y1 + 0.6, 0, 0.16, 0.16, 10, 6))
-    snowPad(b, 0, 0.38, 0, r * 1.7, r * 1.7, 0.2, blk.z, 4)
+    snowPad(b, 0, 0.38, 0, r * 1.25, r * 1.25, 0.16, blk.z, 4)
     snowPad(b, 0, y1 + 0.4, 0, r * 0.55, r * 0.55, 0.14, blk.z, 3)
   },
   steps: (b, far, blk) => {
@@ -1175,6 +1154,7 @@ function skyline(site: Site, i: number, a: number, seed: number, wide: number) {
         (u, v) => (noise2(u * 30, v * 5) > 0.45 ? '#e9effa' : '#a9b6cf'),
       ),
     )
+    const foot = Math.max(0, depthAt(site, i, 0) - 0.12)
     const n = Math.round(wide * 1.1)
     for (let k = 0; k < n; k++) {
       const x = ((k + 0.5) / n - 0.5) * (wide - 2)
@@ -1188,25 +1168,30 @@ function skyline(site: Site, i: number, a: number, seed: number, wide: number) {
         b.box(hue, x, top / 2, -1.5 - 0.3 * hash(k), w, top, 0.9),
       )
       snowPad(b, x, top, -1.5 - 0.3 * hash(k), w * 0.55, 0.5, 0.16, k, 5)
-      if (far) continue
+      // From afar fewer windows, but larger ones.
+      const [du, dv] = far ? [0.42, 0.62] : [0.24, 0.36]
       as(b, KIND.gloss, () =>
         lit(b, 0.95, () => {
           const [c, r] = [
-            Math.floor(w / 0.24),
-            Math.floor((top - hill(x) * 0.6) / 0.36),
+            Math.max(1, Math.floor(w / du)),
+            Math.floor((top - hill(x) * 0.6) / dv),
           ]
           for (let p = 0; p < c; p++)
             for (let q = 0; q < r; q++)
-              if (hash(k * 91 + p * 7 + q * 13) > 0.42)
+              if (hash(k * 91 + p * 7 + q * 13) > 0.42) {
+                const y = top - 0.3 - q * dv
+                // The glass is closer at the foot, so that the front leans.
+                const lean = mix(foot, 1.05 + 0.3 * hash(k), y / top)
                 card(
                   b,
-                  '#ffcf7a',
+                  hash(k * 7 + p + q * 3) > 0.8 ? '#ffe9b8' : '#ffc466',
                   x + ((p + 0.5) / c - 0.5) * w * 0.9,
-                  top - 0.3 - q * 0.36,
-                  -1.035 - 0.3 * hash(k),
-                  0.1,
-                  0.16,
+                  y,
+                  0.03 - lean,
+                  du * 0.44,
+                  dv * 0.48,
                 )
+              }
         }),
       )
     }
@@ -1363,6 +1348,40 @@ export const islandLamp = (site: Site, i: number) =>
 export function* dressSanFrancisco(site: Site, i: number) {
   cables(site, i)
   yield 'cables'
+  // Paper lanterns over the city, and coloured bulbs over the beach.
+  const { def } = site
+  const room = def.rooms[i]
+  const tops = def.blocks.filter(
+    (q) =>
+      q.look === 'bridgetower' &&
+      Math.hypot(q.x - room.x, q.z - room.z) < room.r,
+  )
+  for (const q of tops) {
+    const city = q.z > room.z
+    const from = Math.atan2(q.x - room.x, room.z - q.z)
+    for (const turn of [-0.42, 0.04, 0.5]) {
+      const a = from + (q.x > room.x === city ? -turn : turn)
+      const [x, y, z] = bender(site, i, a)(0, 12.6, 0.4)
+      const line = sagged([q.x, q.y1 + 0.3, q.z], [x, y, z], 2.6, 22)
+      site.both(i, (b, far) => {
+        // High up, where no lens ever comes close.
+        b.away = 6
+        if (!city) return string(b, line, far ? 2.6 : 1.3, 0.17, BULBS)
+        pipe(b, '#3a1c22', line, 0.025, 4)
+        const long = Math.hypot(x - q.x, z - q.z)
+        const n = Math.round(long / (far ? 3.6 : 1.8))
+        for (let m = 1; m < n; m++)
+          lanternOf(
+            b,
+            far,
+            ...line[Math.round((m / n) * 22)],
+            0.3,
+            LANTERNS[m % 3],
+          )
+      })
+    }
+  }
+  yield 'strings'
   skyline(site, i, spotFor(site, i, 2.1, 24), 9, 25)
   yield 'city'
   island(site, i)
