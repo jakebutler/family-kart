@@ -407,3 +407,32 @@ function cross(
   }
   return t0
 }
+
+/** Metres from one step to the next on a way ahead. */
+const PACE = 1.5
+
+/**
+ * How far a kart can drive straight on from here, 0 to 1 of `far` metres. It
+ * goes up ramps and over hills, which a straight line would run into.
+ */
+export function wayFree(
+  s: Space,
+  room: number,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  far: number,
+  wide = 0.9,
+) {
+  const dx = Math.sin(yaw)
+  const dz = -Math.cos(yaw)
+  let h = y
+  for (let d = PACE; d < far + PACE; d += PACE) {
+    const at = Math.min(d, far)
+    const [px, pz] = [x + dx * at, z + dz * at]
+    if (touching(s, room, px, pz, h, wide)) return (at - PACE) / far
+    h = floorAt(s, room, px, pz, h)
+  }
+  return 1
+}

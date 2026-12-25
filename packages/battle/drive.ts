@@ -34,6 +34,7 @@ import {
   TALL,
   touch,
   touching,
+  wayFree,
   within,
   type Space,
 } from './space'
@@ -141,15 +142,7 @@ function keepOff(
   const v = speedXZ(k)
   if (v < 3) return steer
   const far = 4 + v * 0.55
-  const look = (a: number) => {
-    const yaw = k.yaw + a
-    const y = k.y + 0.7
-    const x = k.x + fwdX(yaw) * far
-    const z = k.z + fwdZ(yaw) * far
-    const t = sight(s, room, k.x, y, k.z, x, y, z, 0.7, false)
-    const rim = rimGap(s.def.rooms[room], x, z)
-    return rim < 1 ? Math.min(t, Math.max(0, 1 + (rim - 1) / far)) : t
-  }
+  const look = (a: number) => wayFree(s, room, k.x, k.y, k.z, k.yaw + a, far)
   const ahead = look(0)
   const left = look(-0.42)
   const right = look(0.42)

@@ -16,7 +16,7 @@ import {
   type ArenaKey,
 } from '../packages/battle'
 import type { BattleSkill } from '../packages/battle/bots'
-import { rimGap, sight, spaceOf, type Space } from '../packages/battle/space'
+import { sight, spaceOf, wayFree, type Space } from '../packages/battle/space'
 import type { Input } from '../packages/contracts'
 import { gpSample } from '../packages/gp/hash'
 import type { GpKart } from '../packages/gp/types'
@@ -117,14 +117,7 @@ function drive(
   // How far it is free, that way.
   const v = Math.hypot(k.vx, k.vz)
   const reach = 7 + v * 0.7
-  const free = (a: number) => {
-    const yaw = k.yaw + a
-    const [x, z] = [k.x + Math.sin(yaw) * reach, k.z - Math.cos(yaw) * reach]
-    const y = k.y + 0.7
-    const t = sight(s, room, k.x, y, k.z, x, y, z, 0.6, false)
-    const rim = rimGap(s.def.rooms[room], x, z)
-    return Math.min(t, 1 + Math.min(0, rim - 1) / reach)
-  }
+  const free = (a: number) => wayFree(s, room, k.x, k.y, k.z, k.yaw + a, reach)
   let want = 0
   if (goal && (ARROWS || Math.abs(goal.off) < 1.2)) {
     want = goal.off
