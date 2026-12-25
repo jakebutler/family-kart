@@ -14,6 +14,8 @@ import { createRace, type Race } from '../packages/sim'
 import { BattleWorld } from '../packages/view/battle/world'
 import { look } from '../packages/view/gp/light'
 import type { GpQuality } from '../packages/view/gp/quality'
+import { battleAims, battleHud, battleHudCss } from '../apps/host/battle-hud'
+import { gpHudCss } from '../apps/host/gp-hud'
 
 const ask = new URLSearchParams(location.search)
 const key = (ask.get('arena') ?? 'park') as ArenaKey
@@ -47,6 +49,29 @@ function step() {
   for (const k of race.karts)
     inputs.set(k.seat, battleBot(race, k.seat, 'normal'))
   stepBattle(race, inputs)
+}
+
+/** The panes with all that is written on them, as on the TV. */
+function signs(seats: number[]) {
+  const views = document.getElementById('views')
+  if (!views) return
+  gpHudCss()
+  battleHudCss()
+  document.body.dataset.phase = 'race'
+  if (views.childElementCount !== seats.length) {
+    views.className = 'players' + seats.length
+    views.innerHTML = seats
+      .map(
+        (s) =>
+          `<div class="pane" style="--n:5" id="pane${s}"><b class="flag" style="--c:#38a">P${s + 1} · Pilot</b><b class="place"></b><div class="progress"><div></div></div><span class="distance"></span><div class="over"></div></div>`,
+      )
+      .join('')
+  }
+  for (const s of seats) {
+    const pane = document.getElementById('pane' + s)!
+    battleHud(race, s, pane, true, true, world.captions[s] ?? '')
+    battleAims(race, s, pane, world.spots[s])
+  }
 }
 
 /** Draws the panes of these seats, or the view of a camera set by hand. */
@@ -83,6 +108,7 @@ function draw(seats: number[], by?: number[], clear = 0) {
       h,
     )
   })
+  if (!by) signs(seats)
   const { calls, triangles } = gl.info.render
   return { calls, triangles, tick: race.tick, done: race.done }
 }

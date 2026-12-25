@@ -10,6 +10,7 @@
 //   node tools/battle-shoot.mjs park dry play:6 weigh    what it costs to draw
 //
 //   --seats 0,1,2,3   one pane for each   --size 1920x1080   --out DIR
+//   hud               with all that is written on the panes
 //   --quality high|medium|low   --seed 1   --skin 1024 (as fine as the game)
 import { existsSync, mkdirSync } from 'node:fs'
 import { build } from 'esbuild'
@@ -29,15 +30,25 @@ const seed = option('seed', '1')
 const skin = option('skin', '512')
 const seats = option('seats', '0').split(',').map(Number)
 const name = option('name', '')
-const [arena, ...jobs] = args.filter((a) => a !== 'dry')
+const [arena, ...jobs] = args.filter((a) => a !== 'dry' && a !== 'hud')
 if (!arena || !jobs.length) throw Error('Give an arena and what to shoot.')
 mkdirSync(out, { recursive: true })
 const bundle = await build({
   entryPoints: ['tools/battle-view.ts'],
   bundle: true,
   format: 'iife',
+  loader: { '.css': 'empty' },
   write: false,
 })
+const hud = args.includes('hud')
+const css =
+  hud &&
+  (await build({
+    entryPoints: ['apps/host/style.css'],
+    bundle: true,
+    write: false,
+    loader: { '.woff2': 'dataurl', '.woff': 'empty' },
+  }))
 // Counting needs no picture, and without one it is quick and needs no turn.
 const dry = args.includes('dry')
 if (!dry) await takeTurn()
@@ -60,7 +71,7 @@ if (dry) await page.addInitScript(blind)
 await page.route('http://lab/**', (r) =>
   r.fulfill({
     contentType: 'text/html',
-    body: '<!doctype html><body style="margin:0;overflow:hidden"><canvas style="position:fixed;inset:0;width:100vw;height:100vh"></canvas></body>',
+    body: `<!doctype html>${hud ? `<style>${css.outputFiles[0].text}</style>` : ''}<body style="margin:0;overflow:hidden"><canvas style="position:fixed;inset:0;width:100vw;height:100vh"></canvas>${hud ? '<div id="game"><div id="views"></div></div>' : ''}</body>`,
   }),
 )
 await page.goto(

@@ -17,6 +17,8 @@ import { gpItemSvg } from '../../packages/contracts/gp-items'
 import type { Input } from '../../packages/contracts'
 import type { Race } from '../../packages/sim'
 import { colorOf } from '../../packages/view/battle/colors'
+import type { Spots } from '../../packages/view/battle/spots'
+import { Aims } from '../shared/battle-aims'
 import { gpKart } from './gp-host'
 import {
   gpAlerts,
@@ -229,6 +231,34 @@ function wayBack(race: Race, seat: number, box: HTMLElement) {
     : ''
   if (words.children[1].textContent !== left)
     words.children[1].textContent = left
+}
+
+const aims = new WeakMap<HTMLElement, Aims>()
+/**
+ * The ring round whom somebody aims at, and arrows to the others. Call it right
+ * after the picture was drawn, with what that knows about this seat.
+ */
+export function battleAims(
+  race: Race,
+  seat: number,
+  pane: HTMLElement,
+  spots: Spots | undefined,
+) {
+  let marks = aims.get(pane)
+  if (!marks) {
+    if (!spots) return
+    aims.set(pane, (marks = new Aims(pane)))
+  }
+  marks.show(
+    spots,
+    {
+      colors: balloonColors(race),
+      balloons: race.battle!.drivers.map((d) => d.balloons),
+    },
+    feed.length,
+    // Whoever has to get back into the light has one arrow to follow.
+    seat in strayed,
+  )
 }
 
 /** Everything on one pane of a battle. */
