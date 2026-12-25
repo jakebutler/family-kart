@@ -21,6 +21,7 @@ import {
   tone,
   type V3,
 } from './kit'
+import { spotFor } from './rim'
 import { BASE } from './shelf'
 import { close, coarse, instead, twice } from './stuff'
 
@@ -80,18 +81,38 @@ export const STANDS: Record<string, Stand> = {
     glass: '#d9c6ff',
   },
 }
-const letters = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '')
-/** Which town this is, by the room's id or name. */
-export function townOf(room: Room, i: number) {
-  const keys = Object.keys(STANDS)
-  const said = letters(room.id + room.name + room.look)
-  return keys.find((k) => said.includes(k)) ?? keys[i % keys.length]
+/** Two towns share a globe: the bearing of the middle of each one's half. */
+export const WAY: Record<string, number> = {
+  snoqualmie: -PI / 2,
+  lindsay: PI / 2,
+  longbeach: 0,
+  sanfrancisco: PI,
 }
-export const standOf = (room: Room, i: number) => STANDS[townOf(room, i)]
+export const townsOf = (room: Room) =>
+  Object.keys(STANDS).filter((k) => room.id.includes(k))
+/** The globe with this town in it, or -1. */
+export const homeOf = (site: Site, town: string) =>
+  site.def.rooms.findIndex((r) => r.id.includes(town))
+/** Metres that a place lies on this town's side of its globe. */
+export const sideOf = (room: Room, town: string, x: number, z: number) =>
+  (x - room.x) * Math.sin(WAY[town]) - (z - room.z) * Math.cos(WAY[town])
+export const standOf = (room: Room) => STANDS[townsOf(room)[0]]
+/** `n` places along the rim of a town, as far apart as they get. */
+export const along = (site: Site, i: number, town: string, n: number) =>
+  Array.from({ length: n }, (_, k) =>
+    spotFor(site, i, WAY[town] + ((k + 0.5) / n - 0.5) * PI, 1.4),
+  )
 
 /** What the globe stands on: wood from a lathe, enamel, gold. */
-function drawTurned(b: Bag, far: boolean, room: Room, i: number) {
-  const o = standOf(room, i)
+function drawTurned(b: Bag, far: boolean, room: Room) {
+  const o = standOf(room)
+  /** The enamel changes its colour where one town meets the other. */
+  const towns = townsOf(room)
+  const by = (u: number) => {
+    const a = -u * PI * 2
+    const [x, z] = [room.x + Math.cos(a), room.z + Math.sin(a)]
+    return STANDS[towns.find((t) => sideOf(room, t, x, z) > 0) ?? towns[0]]
+  }
   const r = room.r
   b.place(room.x, room.y, room.z)
   b.away = 9
@@ -155,8 +176,9 @@ function drawTurned(b: Bag, far: boolean, room: Room, i: number) {
       // Stars, painted by somebody with a steady hand.
       const p = ((u * 28) % 1) - 0.5
       const q = v - 0.5
-      if (Math.abs(p) + Math.abs(q) * 1.3 < 0.26) return o.bead
-      return Math.abs(q) > 0.42 ? GOLD : o.band
+      const { bead, band } = by(u)
+      if (Math.abs(p) + Math.abs(q) * 1.3 < 0.26) return bead
+      return Math.abs(q) > 0.42 ? GOLD : band
     },
   )
   as(b, KIND.gloss, () => {
@@ -187,8 +209,8 @@ function drawTurned(b: Bag, far: boolean, room: Room, i: number) {
       }
     })
   // Brass plates, one to each side of the shelf.
-  for (const side of [0, PI]) {
-    b.place(room.x, room.y, room.z, side)
+  for (const { turn } of plates(room)) {
+    b.place(room.x, room.y, room.z, turn)
     const z = r + 5.4
     const bend = (x: number) => z - (x * x) / (2 * z)
     as(b, KIND.gloss, () => {
@@ -219,21 +241,29 @@ function drawTurned(b: Bag, far: boolean, room: Room, i: number) {
   }
 }
 
+/** On either side of the shelf a plate for each town, nearer to its half. */
+const plates = (room: Room) =>
+  [0, PI].flatMap((side) =>
+    townsOf(room)
+      .map((town) => ({ town, x: Math.sin(WAY[town] + side) }))
+      .sort((p, q) => p.x - q.x)
+      .map(({ town }, k) => ({ town, turn: side + (k ? -0.36 : 0.36) })),
+  )
+
 /** The turned and carved foot of a globe, from the shelf up to the collar. */
 export function drawStand(site: Site, i: number) {
   const room = site.def.rooms[i]
-  const o = standOf(room, i)
   const r = room.r
   site.both(i, (b, far) => {
-    twice(b, far, () => drawTurned(b, far, room, i))
+    twice(b, far, () => drawTurned(b, far, room))
     b.away = 0
   })
-  for (const side of [0, PI])
+  for (const { town, turn } of plates(room))
     for (let k = 0; k < 5; k++) {
       // In five pieces, so that the letters follow the bend.
-      const a = Math.asin(((k - 2) * 4.2) / (r + 5.4))
+      const a = Math.asin(((k - 2) * 4.2) / (r + 5.4)) - turn
       const d = r + 6.08
-      const s = side ? -1 : 1
+      const o = STANDS[town]
       site.signs.picture(
         `plate-${o.name}`,
         1,
@@ -252,10 +282,10 @@ export function drawStand(site: Site, i: number) {
           ctx.fillStyle = '#5a3208'
           ctx.fillText(o.name, w / 2, h / 2)
         },
-        room.x + Math.sin(a) * d * s,
+        room.x + Math.sin(a) * d,
         room.y - BASE + 8.9,
-        room.z + Math.cos(a) * d * s,
-        side - a,
+        room.z + Math.cos(a) * d,
+        -a,
         4.25,
         3.7,
         { part: [k / 5, (k + 1) / 5] },
@@ -299,11 +329,16 @@ export function drawBank(site: Site, i: number, hue = '#f2f6ff') {
   })
 }
 
+/** Metres from the ground to the middle of the board over a door. */
+const boardAt = (p: Portal) => p.h + 1.92
+
 /** A wreath to drive through: every pair of portals has a colour of its own. */
 export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
   b.place(p.x, p.y, p.z, p.yaw)
-  const r = p.w / 2 + 0.3
+  const r = p.w / 2 + 0.34
   const spring = p.h - p.w / 2
+  /** How much larger it is than one that a single kart fits through. */
+  const k0 = p.w / 5.6
   // Up the left side, over the top and down on the right.
   const at = (u: number, out: number, z = 0): V3 => {
     const arc = PI * r
@@ -316,36 +351,38 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
   }
   const line = (out: number, z: number, n: number) =>
     Array.from({ length: n + 1 }, (_, k) => at(k / n, out, z))
-  const n = far ? 16 : 44
-  // A tube of light at the inner edge, between two of gold.
+  const n = far ? 20 : 60
+  const pale = blend(p.color, '#ffffff', 0.35)
+  // A thick tube of light at the inner edge, between two of gold.
   as(b, KIND.gloss, () => {
-    lit(b, 0.62, () => pipe(b, p.color, line(-0.12, 0, n), 0.17, far ? 5 : 10))
-    pipe(b, GOLD, line(0.1, 0.2, n), 0.07, 5)
-    pipe(b, GOLD, line(0.1, -0.2, n), 0.07, 5)
+    lit(b, 0.85, () => pipe(b, p.color, line(-0.1, 0, n), 0.24, far ? 5 : 12))
+    lit(b, 1, () => pipe(b, pale, line(-0.1, -0.2, n), 0.085, 5))
+    pipe(b, GOLD, line(0.2, 0.24, n), 0.1, far ? 4 : 7)
+    pipe(b, GOLD, line(0.2, -0.24, n), 0.1, far ? 4 : 7)
   })
   const ivy = (n: number, step: number, berries: boolean) =>
-    garland(b, line(0.42, 0, n), 0.62, i * 17, { berries, step })
-  if (far) ivy(14, 0.7, false)
+    garland(b, line(0.66, 0, n), 0.86, i * 17, { berries, step })
+  if (far) ivy(18, 0.95, false)
   else {
-    close(b, () => coarse(b, 0.45, () => ivy(28, 0.32, true)))
-    instead(b, () => ivy(14, 0.6, false))
+    close(b, () => coarse(b, 0.45, () => ivy(40, 0.42, true)))
+    instead(b, () => ivy(18, 0.84, false))
   }
-  const pale = blend(p.color, '#ffffff', 0.35)
   const { fine } = b
   b.fine = fine * 0.6
-  const bulbs = far ? 13 : 27
+  const bulbs = far ? 17 : 37
   for (let k = 0; k < bulbs; k++) {
-    const [x, y] = at((k + 0.5) / bulbs, 0.42 + 0.16 * Math.sin(k * 2.4))
+    const [x, y] = at((k + 0.5) / bulbs, 0.66 + 0.24 * Math.sin(k * 2.4))
     b.phase = hash(k + i * 7)
     lit(b, 1, () => {
       for (const s of far ? [0] : [-1, 1])
-        ball(b, k % 2 ? p.color : pale, x, y, s * 0.46, 0.115, 0.15, 7, 5)
+        ball(b, k % 2 ? p.color : pale, x, y, s * 0.6, 0.17, 0.21, 7, 5)
     })
     b.phase = 0
   }
   close(b, () => {
-    for (let k = 0; k < 16; k++) {
-      const [x, y] = at((k + 0.5) / 16, 0.5)
+    const many = 22
+    for (let k = 0; k < many; k++) {
+      const [x, y] = at((k + 0.5) / many, 0.72)
       const s = k % 2 ? 1 : -1
       if (k % 4 === 3)
         as(b, KIND.gloss, () => {
@@ -355,33 +392,40 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
               q % 2 ? '#8a5a34' : '#6b4226',
               x,
               y,
-              s * 0.5,
+              s * 0.66,
               jit(q + k),
               0.5,
               s,
-              0.3,
+              0.42,
               q + k,
               4,
               0.3,
             )
         })
       else
-        bauble(b, k % 3 ? tone(p.color, -0.12) : '#e9b84e', x, y, s * 0.5, 0.17)
+        bauble(
+          b,
+          k % 3 ? tone(p.color, -0.12) : '#e9b84e',
+          x,
+          y,
+          s * 0.68,
+          0.27,
+        )
     }
-    // Snow on the crown.
+    // Snow on its shoulders.
     as(b, KIND.snow, () =>
       skin(
         b,
-        24,
+        36,
         5,
         (u, v) => {
-          const a = PI * (0.82 - 0.64 * u)
+          const a = PI * (0.84 - 0.68 * u)
           const e = Math.sin(u * PI) ** 0.5
-          const d = r + 0.86 + Math.sin(PI * v) * 0.22 * e
+          const d = r + 0.86 + Math.sin(PI * v) * 0.46 * e
           return [
             Math.cos(a) * d,
             spring + Math.sin(a) * d,
-            Math.cos(PI * v) * 0.34 * e,
+            Math.cos(PI * v) * 0.62 * e,
           ]
         },
         '#f4f8ff',
@@ -389,20 +433,78 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
     )
   })
   b.fine = fine
+  // The board that says where it leads, on its crown, and a star over it.
+  const y = boardAt(p)
+  as(b, KIND.gloss, () => {
+    b.bevel = far ? undefined : 0.08
+    b.box(tone(p.color, -0.35), 0, y, 0, BOARD.w + 0.5, BOARD.h + 0.4, 0.3)
+    b.bevel = undefined
+    for (const s of [-1, 1]) {
+      b.box(GOLD, 0, y + s * (BOARD.h / 2 + 0.16), 0, BOARD.w + 0.62, 0.12, 0.4)
+      b.tube(
+        GOLD,
+        s * BOARD.w * 0.36,
+        y,
+        0,
+        0.11,
+        s * BOARD.w * 0.36,
+        y - 1.7,
+        0,
+        0.11,
+        8,
+      )
+    }
+  })
+  if (!far)
+    as(b, KIND.snow, () =>
+      skin(
+        b,
+        24,
+        4,
+        (u, v) => {
+          const e = Math.sin(u * PI) ** 0.35
+          return [
+            (u - 0.5) * (BOARD.w + 0.5),
+            y + BOARD.h / 2 + 0.2 + Math.sin(PI * v) * 0.24 * e,
+            Math.cos(PI * v) * 0.24,
+          ]
+        },
+        '#f4f8ff',
+      ),
+    )
+  const top = y + BOARD.h / 2 + 1.05
+  lit(b, 1, () => {
+    for (let q = 0; q < 5; q++) {
+      const a = (q / 5) * PI * 2 + PI / 2
+      b.tube(
+        '#ffe08a',
+        0,
+        top,
+        0,
+        0.24,
+        Math.cos(a) * 0.95,
+        top + Math.sin(a) * 0.95,
+        0,
+        0.02,
+        far ? 4 : 6,
+      )
+    }
+  })
   for (const s of far ? [1] : [-1, 1]) {
     b.place(p.x, p.y, p.z, s > 0 ? p.yaw : p.yaw + PI)
-    bow(b, tone(p.color, -0.18), 0, spring + r + 0.5, 0.5, 0.75)
-    const y = spring + r + 1.42
-    lit(b, 0.9, () => {
-      for (let q = 0; q < 5; q++) {
-        const a = (q / 5) * PI * 2 + PI / 2
-        const [x, up] = [Math.cos(a) * 0.52, y + Math.sin(a) * 0.52]
-        b.tube('#ffe08a', 0, y, 0.1, 0.13, x, up, 0.1, 0.015, 5)
-      }
-    })
+    // Bows on its shoulders.
+    for (const e of [-1, 1])
+      bow(
+        b,
+        tone(p.color, -0.18),
+        e * Math.cos(0.74) * (r + 0.8),
+        spring + Math.sin(0.74) * (r + 0.8),
+        0.66,
+        0.62 * k0,
+      )
     // Porcelain pots at its feet.
     for (const e of [-1, 1]) {
-      const x = e * (r + 0.42)
+      const x = e * (r + 0.66)
       as(b, KIND.gloss, () => {
         lathe(
           b,
@@ -411,16 +513,48 @@ export function drawWreath(b: Bag, far: boolean, p: Portal, i: number) {
           -0.1,
           0,
           [
-            [0.36, 0],
-            [0.5, 0.5],
-            [0.54, 0.62],
-            [0.44, 0.66],
+            [0.5, 0],
+            [0.7, 0.72],
+            [0.76, 0.9],
+            [0.62, 0.96],
           ],
-          far ? 8 : 18,
+          far ? 8 : 22,
         )
-        ring(b, tone(p.color, -0.1), x, 0.32, 0, 0.485, 0.05, false, 18)
-        ring(b, GOLD, x, 0.52, 0, 0.53, 0.035, false, 18)
+        ring(b, tone(p.color, -0.1), x, 0.46, 0, 0.67, 0.08, false, 22)
+        ring(b, GOLD, x, 0.76, 0, 0.75, 0.05, false, 22)
       })
     }
+  }
+}
+
+const BOARD = { w: 7.4, h: 1.5 }
+const SAYS: Record<string, string> = {
+  snoqualmie: 'SNOQUALMIE',
+  lindsay: 'LINDSAY',
+  longbeach: 'LONG BEACH',
+  sanfrancisco: 'SAN FRANCISCO',
+}
+/** The town that a door opens on, or that it is a short cut within a globe. */
+export function drawBoards(site: Site) {
+  const { portals, rooms } = site.def
+  for (const p of portals) {
+    const q = portals[p.to]
+    const room = rooms[q.room]
+    const ahead = townsOf(room).sort(
+      (s, t) => sideOf(room, t, q.x, q.z) - sideOf(room, s, q.x, q.z),
+    )
+    const text = p.room === q.room ? 'SHORT CUT' : SAYS[ahead[0]]
+    const [x, z] = [Math.sin(p.yaw), -Math.cos(p.yaw)]
+    site.signs.add(
+      text,
+      { back: tone(p.color, -0.3), edge: '#ffe9a8', ink: '#ffffff', lit: true },
+      p.x + x * 0.19,
+      p.y + boardAt(p),
+      p.z + z * 0.19,
+      p.yaw + PI,
+      BOARD.w,
+      BOARD.h,
+      false,
+    )
   }
 }

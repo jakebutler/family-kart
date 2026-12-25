@@ -48,8 +48,8 @@ b.disc('gift', -26, -19, 3.6, 4.6)
 
 // Two that face each other across the middle, one up the bridge, and one that
 // makes a jump out of a hill.
-b.pad(-15, MID.z, half)
-b.pad(15, MID.z, -half)
+b.pad(-15.7, MID.z, half)
+b.pad(15.7, MID.z, -half)
 b.pad(27.5, DECK.z, -half)
 b.pad(14.5, -21, half)
 

@@ -340,7 +340,7 @@ export function buildGlass(site: Site): ArenaExtras {
         0,
         Math.acos(cos),
       ).translate(d.x, d.y, d.z)
-    const geo = bowl(phone ? 20 : 44)
+    const geo = bowl(phone ? 24 : 52)
     const plain = bowl(20)
     trash.push(plain)
     const shared = {
@@ -351,11 +351,11 @@ export function buildGlass(site: Site): ArenaExtras {
       uSpin: { value: 0 },
       uStir: { value: 0 },
       uHigh: high,
-      uTint: { value: new T.Color(standOf(room, i).glass) },
+      uTint: { value: new T.Color(standOf(room).glass) },
     }
     const dome = add(geo, PLACE, GLASS, shared, 4)
     const flakes = add(
-      dots(phone ? 800 : 3600, i + 1),
+      dots(phone ? 1400 : 6400, i + 1),
       FLAKE_VERTEX,
       FLAKE,
       shared,

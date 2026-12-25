@@ -6,6 +6,7 @@ import { ball, hang, lathe, pipe } from '../../../gp/shapes'
 import { standOf } from '../fort/boxes'
 import { card, type P2, upright, type V3 } from '../fort/card'
 import { path, round, steps } from './ground'
+import { garland } from './landmarks'
 import {
   bunch,
   COPPER,
@@ -56,6 +57,17 @@ export function wall(b: Bag, far: boolean, room: Room) {
     }
   }
   if (far) return
+  // Fir with small lamps along the inside, tied up with bows.
+  const hooks = steps(round(room, 0.16), 3.6)
+  hooks.forEach(({ x, z, dx, dz }, i) => {
+    if (i + 1 === hooks.length) return
+    const n = hooks[i + 1]
+    garland(b, [x, 0.72, z], [n.x, 0.72, n.z], 0.24, i)
+    b.kind = KIND.gloss
+    for (const s of [-1, 1])
+      ball(b, RED, x + dx * s * 0.16, 0.74, z + dz * s * 0.16, 0.13, 0.1)
+    ball(b, GOLD, x, 0.74, z, 0.07)
+  })
   line.forEach(({ x, z, dx, dz, at }, i) => {
     const [px, pz] = [x + dz * 0.62, z - dx * 0.62]
     const part = Math.floor(at / 9)
@@ -487,13 +499,32 @@ export function kite(b: Bag, tones: readonly string[]) {
   b.box('#e2c48f', 0, 0.25, -0.05, 1.68, 0.05, 0.04)
 }
 
-/** A point `out` metres outside the wall, at angle `a`. */
+/**
+ * A point `out` metres outside the wall. `a` runs once round it from 0 to two
+ * pi, at the same pace all the way, clockwise from the middle of its far side.
+ */
 function rim(room: Room, a: number, out: number): P2 {
-  const [s, k] = [Math.sin(a), -Math.cos(a)]
-  // Between a circle and the rectangle, so that rings never cross.
-  const bend = (v: number) => Math.sign(v) * Math.abs(v) ** (2 / 7)
-  const [hx, hz] = [room.hx + 0.9, room.hz + 0.9]
-  return [room.x + bend(s) * hx + s * out, room.z + bend(k) * hz + k * out]
+  const c = room.corner
+  const [w, l] = [2 * (room.hx - c), 2 * (room.hz - c)]
+  const bend = (Math.PI / 2) * c
+  const all = 2 * (w + l) + 4 * bend
+  const u = a / (Math.PI * 2)
+  let d = (u - Math.floor(u)) * all + w / 2
+  for (let side = 0; ; side++) {
+    // Each side is a straight part and the corner after it.
+    const long = side % 2 ? l : w
+    if (d > long + bend && side < 5) {
+      d -= long + bend
+      continue
+    }
+    const turn = (side * Math.PI) / 2
+    const [hx, hz] = side % 2 ? [room.hz, room.hx] : [room.hx, room.hz]
+    const e = Math.max(0, d - long) / c
+    const x = -hx + c + Math.min(d, long) + Math.sin(e) * (c + 0.9 + out)
+    const z = -hz + c - Math.cos(e) * (c + 0.9 + out)
+    const [s, k] = [Math.sin(turn), Math.cos(turn)]
+    return [room.x + x * k - z * s, room.z + x * s + z * k]
+  }
 }
 
 /** Height of the hills, `out` metres from the wall. */
@@ -542,6 +573,9 @@ const TENTS: [x: number, z: number, r: number, h: number, c: string][] = [
 /** The big wheel behind the far terrace. */
 export const WHEEL = { x: 0.55, z: -44, y: 21, r: 17 }
 
+/** The great tree of the fair, beside the wheel. */
+export const FIR = { x: -0.14, z: -23, tall: 25 }
+
 /** Woods and single trees, but none in front of what people come to see. */
 export function woods(b: Bag, room: Room) {
   const near = [
@@ -555,6 +589,7 @@ export function woods(b: Bag, room: Room) {
   const clear = [
     ...TENTS.map(([x, z, r]) => [x, z, r + 8]),
     [WHEEL.x, WHEEL.z, WHEEL.r + 10],
+    [FIR.x, FIR.z, 14],
   ]
   for (let i = 0; i < 190; i++) {
     const out = 19 + 95 * (i / 190) ** 0.8 + 4 * hash(i)

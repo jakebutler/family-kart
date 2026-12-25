@@ -100,43 +100,81 @@ function park() {
         '#ecc98a',
         'M0 540L250 300L264 306L70 540ZM960 540L710 300L696 306L890 540Z',
       ) +
-      // the bandstand
-      oval(480, 322, 176, 26, '#0003') +
-      box(330, 292, 300, 24, '#fff8ea', 10) +
-      box(330, 306, 300, 14, '#e0475a', 6) +
-      repeat(6, (i) =>
-        box(346 + i * 50, 196, 11, 98, i % 5 ? '#fff' : '#f1e6d8', 5),
-      ) +
-      path('#ff5266', 'M306 204Q480 60 654 204Z') +
-      repeat(3, (i) =>
-        path(
+      // the stage: a peppermint that turns, under a roof that balloons hold up
+      oval(480, 344, 206, 40, '#0002') +
+      oval(480, 334, 200, 38, '#c9a4a0') +
+      oval(480, 326, 200, 38, '#fff6ea') +
+      repeat(8, (i) => {
+        const at = (k: number) => {
+          const a = ((i + k) / 8) * Math.PI * 2
+          return `${480 + Math.cos(a) * 194} ${326 + Math.sin(a) * 35}`
+        }
+        return path('#ea4458', `M480 326L${at(0)}L${at(0.5)}Z`)
+      }) +
+      oval(480, 326, 34, 8, '#ffd83d') +
+      repeat(9, (i) =>
+        line(
+          `M${352 + i * 32} 176L${330 + i * 37.5} ${66 + Math.abs(i - 4) * 9}`,
           '#fff',
-          `M${352 + i * 96} ${[204, 204, 204][i]}Q${420 + i * 60} 120 480 108Q${440 + i * 62} 140 ${400 + i * 100} 204Z`,
+          2,
         ),
       ) +
-      oval(480, 106, 12, 14, '#ffd83d') +
+      path('#2f9e63', 'M300 196Q480 92 660 196Q480 226 300 196Z') +
+      repeat(4, (i) =>
+        path(
+          '#fff4dc',
+          `M480 138L${334 + i * 84} ${200 + (i === 1 || i === 2 ? 10 : 3)}L${376 + i * 84} ${203 + (i === 1 || i === 2 ? 9 : 0)}Z`,
+        ),
+      ) +
+      repeat(9, (i) =>
+        balloon(330 + i * 37.5, 40 + Math.abs(i - 4) * 9, 0.92, flags[i % 4]),
+      ) +
       repeat(13, (i) =>
         path(
           flags[i % 4],
           `M${i * 76 + 4} ${214 - Math.sin((i / 12) * Math.PI) * 30}h30l-15 30Z`,
         ),
       ) +
-      // little bridge and a ramp
-      line('M690 372Q790 296 890 372', '#c8713a', 24) +
-      line('M690 362Q790 286 890 362', '#ffd9a0', 6) +
-      path('#ffcf3a', 'M64 402L212 360L236 382L84 440Z') +
-      path('#e58a1f', 'M84 440L236 382V404L96 460Z') +
+      // the broad bridge, and a present as big as a house
+      path('#c8713a', 'M676 400L740 326H880L960 372V430H930Q850 372 760 430Z') +
+      path('#ffd9a0', 'M676 400L740 326H880L960 372V386L876 340H746L690 404Z') +
+      box(70, 266, 150, 116, '#ea3f4f', 10) +
+      box(58, 246, 174, 34, '#2f9e63', 9) +
+      box(132, 246, 26, 136, '#ffd83d') +
+      path(
+        '#ffd83d',
+        'M145 246Q92 188 84 226Q84 246 145 246Q206 246 206 226Q198 188 145 246Z',
+      ) +
       kart(330, 440, 1.25, '#2f7bff', ['#2f8dff', '#2f8dff', '#2f8dff'], -5) +
       kart(620, 480, 1.5, '#ff3a50', ['#ff3f58', '#ff3f58'], 6),
   )
 }
 
-/** A wall of cardboard, with tape and a flap or two. */
-const carton = (x: number, y: number, w: number, h: number, c = '#d59a5c') =>
-  box(x, y, w, h, c, 4) +
-  box(x, y, w, 9, '#f0c48b', 4) +
-  box(x + w / 2 - 9, y, 18, h, '#f3dcae', 0, 'opacity=".75"') +
-  line(`M${x + 6} ${y + h - 14}h${w * 0.25}`, '#8f5a2b', 4)
+/** A round parcel with stripes, a lid and a bow. */
+const drum = (
+  x: number,
+  y: number,
+  rx: number,
+  h: number,
+  c: string,
+  d: string,
+) =>
+  oval(x, y + h, rx, rx * 0.24, '#0003') +
+  path(
+    c,
+    `M${x - rx} ${y}V${y + h}A${rx} ${rx * 0.22} 0 0 0 ${x + rx} ${y + h}V${y}Z`,
+  ) +
+  repeat(4, (i) =>
+    path(
+      d,
+      `M${x - rx * 0.78 + i * rx * 0.46} ${y}h${rx * 0.2}l${-rx * 0.14} ${h + rx * 0.17}h${-rx * 0.2}Z`,
+    ),
+  ) +
+  oval(x, y, rx, rx * 0.22, '#f0c48b') +
+  path(
+    '#ffd83d',
+    `M${x} ${y}q-46 -46 -56 -14q-2 16 56 14q58 2 56 -14q-10 -32 -56 14Z`,
+  )
 
 function fort() {
   const wall = blend('#3c2b52', '#8f5d5a', '#d99a66')
@@ -171,27 +209,28 @@ function fort() {
       line('M690 250q90 -20 70 -96q-10 -36 -44 -20', '#43302a', 32) +
       line('M745 210l28 6M756 166l26 -8', stripe, 11) +
       `<g font-family="Titan One,Arial,sans-serif" fill="#fff" opacity=".9"><text x="430" y="118" font-size="40">z</text><text x="462" y="84" font-size="54">z</text><text x="506" y="48" font-size="70">Z</text></g>` +
-      // the corridors
-      carton(0, 236, 250, 160) +
-      carton(40, 150, 170, 92, '#c98b4d') +
-      carton(720, 224, 240, 176) +
-      carton(770, 130, 150, 98, '#c98b4d') +
-      carton(300, 316, 150, 92, '#e0a968') +
-      carton(556, 316, 150, 92, '#cd9150') +
-      path(lane.url, 'M0 396H960V540H0Z') +
-      path('#e8b678', 'M330 408H680L860 540H140Z') +
-      carton(-30, 372, 190, 190, '#dfa765') +
-      carton(806, 372, 200, 190, '#dfa765') +
-      // a door for cats, half open
-      box(842, 440, 96, 110, '#2a1a16', 40) +
-      path('#f6d39b', 'M846 452L900 436V552H846Z') +
+      // wide streets between round parcels
+      path(lane.url, 'M0 372H960V540H0Z') +
+      oval(480, 372, 330, 40, '#1f8f9a') +
+      oval(480, 368, 250, 26, '#ffd98a', 'opacity=".55"') +
+      path('#8fa3d8', 'M0 452Q480 404 960 452V540H0Z') +
+      line('M40 486Q480 440 920 486', '#fff', 7, 'stroke-dasharray="46 34"') +
+      drum(120, 300, 150, 128, '#d9473f', '#fff3dc') +
+      drum(840, 300, 150, 128, '#2f6fd0', '#fff3dc') +
+      // the arch over the way in
+      path(
+        '#dfa765',
+        'M150 330V190Q480 -20 810 190V330H742V236Q480 96 218 236V330Z',
+      ) +
+      line(
+        'M218 240Q480 100 742 240',
+        '#fff3b0',
+        6,
+        'stroke-dasharray="3 26"',
+      ) +
+      `<text x="480" y="132" text-anchor="middle" font-family="Titan One,Arial,sans-serif" font-size="46" fill="#4a2a16">JOJO’S FORT</text>` +
       kart(306, 508, 1.3, '#22b66a', ['#2dd47f', '#2dd47f', '#2dd47f'], 8) +
-      kart(668, 492, 1.12, '#ff9a1f', ['#ffae2f'], -9) +
-      // the paw, from behind the boxes
-      line('M560 -20Q566 66 610 116', '#43302a', 84) +
-      line('M548 26l56 -16M566 70l58 -24', stripe, 14) +
-      oval(624, 140, 52, 46, '#fffaf3') +
-      line('M602 172v-16M624 178v-18M646 172v-16', '#d8c6b8', 5),
+      kart(668, 492, 1.12, '#ff9a1f', ['#ffae2f'], -9),
   )
 }
 
@@ -251,56 +290,49 @@ function mantel() {
       box(0, 372, W, 40, shelf.url) +
       box(0, 366, W, 12, '#d08a54') +
       globe(
-        128,
-        122,
-        '#7fc4e8',
-        path('#5c8f73', 'M-110 20L-60 -40L-20 10L30 -58L110 24V110H-110Z') +
-          path('#e9f9ff', 'M14 -40L30 -58L46 -38L40 60H22Z') +
-          path('#3b7d4f', 'M-110 40H110V110H-110Z') +
-          pine(-44, 62, 1.1, true) +
-          pine(64, 66, 1.3, true) +
-          door(-10, 60, '#ff4a4a'),
+        232,
+        186,
+        '#8fc9ec',
+        // Snoqualmie and its falls on the left, an orange as big as a house in
+        // Lindsay on the right.
+        path('#5f7fb4', 'M-10 20L26 -26L48 4L72 -30L110 14V60H-10Z') +
+          path('#e9f4ff', 'M17 -14L26 -26L36 -12ZM62 -16L72 -30L82 -14Z') +
+          path('#4d6a72', 'M-110 -30Q-70 -62 -34 -34L-16 40H-110Z') +
+          path('#eefaff', 'M-68 -46H-46L-40 40H-74Z') +
+          path('#eaf2ff', 'M-110 38Q0 22 110 38V110H-110Z') +
+          pine(-84, 44, 0.5, true) +
+          pine(-22, 42, 0.56, true) +
+          box(26, -6, 30, 44, '#c9713b', 3) +
+          box(36, -6, 10, 44, '#fff3dc') +
+          oval(41, -28, 27, 25, '#ff8c1e') +
+          path('#3f9a4a', 'M41 -52Q56 -66 66 -54Q54 -46 41 -52Z') +
+          orangeTree(82, 46, 0.4) +
+          door(-8, 58, '#2fd45f') +
+          door(66, 60, '#ff3b3b'),
       ) +
       globe(
-        362,
-        114,
-        '#ffd08a',
-        path('#d97e4a', 'M-110 14L-40 -30L20 8L70 -26L110 10V110H-110Z') +
-          path('#86c043', 'M-110 34H110V110H-110Z') +
-          orangeTree(-50, 74, 1) +
-          orangeTree(48, 70, 1.1) +
-          door(0, 58, '#ffd021'),
-      ) +
-      globe(
-        596,
-        118,
-        '#5fd2f2',
-        path('#1f8fc6', 'M-110 20H110V60H-110Z') +
-          path('#ffe0a0', 'M-110 52H110V110H-110Z') +
-          line('M-90 40Q-60 -70 -20 26Q0 54 24 -8Q48 -52 92 34', '#ff5e8b', 7) +
-          repeat(7, (i) =>
+        728,
+        186,
+        '#ffc79a',
+        // The beach of Long Beach on the left, the Golden Gate on the right.
+        path('#8a86b8', 'M20 20V-6H32V-22H42V-2H54V-30H62V4H78V-14H88V20Z') +
+          path('#1f9fc6', 'M-110 14H110V50H-110Z') +
+          repeat(4, (i) =>
             line(
-              `M${-78 + i * 26} 60V${[6, -34, 22, 44, 8, -26, 12][i]}`,
+              `M-66 -18L${-66 + Math.cos((i * Math.PI) / 4) * 34} ${-18 + Math.sin((i * Math.PI) / 4) * 34}M-66 -18L${-66 - Math.cos((i * Math.PI) / 4) * 34} ${-18 - Math.sin((i * Math.PI) / 4) * 34}`,
               '#fff',
-              3,
+              2.5,
             ),
           ) +
-          door(6, 66, '#3c8cff'),
-      ) +
-      globe(
-        832,
-        122,
-        '#ffb98f',
-        path('#c9d4df', 'M-110 50Q-40 -20 110 40V110H-110Z') +
-          line(
-            'M-100 16Q-46 -52 -46 -52Q0 26 46 -52Q80 0 104 16',
-            '#e2512e',
-            5,
-          ) +
-          line('M-46 -66V60M46 -66V60', '#e2512e', 10) +
-          path('#e34b3a', 'M-22 40L0 20L22 40ZM-28 62L0 40L28 62Z') +
-          box(-14, 60, 28, 30, '#fff3dc') +
-          door(62, 66, '#9a5cff'),
+          '<circle cx="-66" cy="-18" r="34" fill="none" stroke="#ff5e8b" stroke-width="5"/>' +
+          line('M-66 -18L-82 34M-66 -18L-50 34', '#ff5e8b', 4) +
+          path('#ffe0a0', 'M-110 36Q-40 24 14 42V110H-110Z') +
+          path('#f1edff', 'M110 34Q50 26 -6 44L-20 110H110Z') +
+          line('M-34 34H104', '#e2512e', 6) +
+          line('M-34 32Q2 -50 4 -50Q35 10 66 -50Q80 0 104 30', '#e2512e', 4) +
+          line('M4 -54V44M66 -54V44', '#e2512e', 9) +
+          door(-44, 60, '#ff3b3b') +
+          door(38, 64, '#2f86ff'),
       ) +
       path(
         '#ff8c1e',
@@ -331,14 +363,14 @@ export const arenas: Record<
 > = {
   park: {
     name: 'Balloon Park',
-    place: 'Small and wild',
-    tease: 'Ramps, a bridge and nowhere to hide',
+    place: 'The wide lawn',
+    tease: 'One big bridge, a fountain that throws you up, nowhere to hide',
     color: '#8ff0a4',
   },
   fort: {
     name: 'Jojo’s Box Fort',
-    place: 'The maze',
-    tease: 'Blind corners, secret doors, and do not wake the cat',
+    place: 'The parcel town',
+    tease: 'Wide streets, round corners, and do not wake the cat',
     color: '#ffc685',
   },
   mantel: {

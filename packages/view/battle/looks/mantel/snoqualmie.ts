@@ -27,7 +27,8 @@ import {
 } from './kit'
 import { COLD } from './frost'
 import { carols, sled } from './folk'
-import { bearing, bender, onRim, spotFor } from './rim'
+import { along, WAY } from './globe'
+import { bender, clearOf, footAt, onRim, spotFor } from './rim'
 import {
   close,
   coarse,
@@ -348,126 +349,134 @@ export function lodge(b: Bag, far: boolean) {
 }
 
 /** The hillside at the falls: a cliff, trees, the lodge and a frozen curtain. */
-const FALLS = { wide: 5, high: 8.6 }
-export function drawFalls(site: Site, i: number, a: number) {
-  const { wide, high } = FALLS
+const FALLS = { wide: 7.4, high: 13, all: 36 }
+export function drawFalls(site: Site, i: number, a: number, foot = 0) {
+  const { wide, high, all } = FALLS
   const top = (x: number) =>
     high *
-      smooth(13.5, 8.5, Math.abs(x)) *
+      smooth(all / 2 - 0.5, all / 2 - 8, Math.abs(x)) *
       (0.88 + 0.18 * noise2(x * 0.35 + 4, 2)) +
-    3.6 * Math.exp(-(((x + 8.2) / 2.6) ** 2)) -
+    3 * Math.exp(-(((x + 11) / 3) ** 2)) -
     0.9 * Math.exp(-((x / (wide * 0.42)) ** 4)) +
     0.6
   const out = (x: number, y: number) =>
     0.12 +
     0.24 * y * (1 - 0.35 * Math.exp(-((x / 2.6) ** 2))) +
     0.9 * (noise2(x * 0.55, y * 0.5) - 0.4)
-  onRim(site, i, a, (b, far) => {
-    as(b, KIND.rock, () =>
-      skin(
-        b,
-        far ? 26 : 130,
-        far ? 8 : 60,
-        (u, v) => {
-          const x = (u - 0.5) * 28
-          const y = v * top(x) - 0.2
-          return [
-            x,
-            y,
-            -Math.max(-0.1, out(x, y) + strata([x, y, 0], 3, 0.95).out),
-          ]
-        },
-        (u, v) => {
-          const x = (u - 0.5) * 28
-          return strata([x, v * top(x) - 0.2, 0], 3, 0.95).hue
-        },
-      ),
-    )
-    // Snow on the brow.
-    as(b, KIND.snow, () =>
-      skin(
-        b,
-        far ? 26 : 120,
-        far ? 2 : 6,
-        (u, v) => {
-          const x = (u - 0.5) * 28
-          const y = top(x)
-          const t = v * PI * 0.55
-          return [
-            x,
-            y - 0.32 + Math.sin(t) * (0.42 + 0.3 * noise2(x * 0.9, 8)),
-            -(out(x, y) - 0.34 + (1 - Math.cos(t)) * 2.4),
-          ]
-        },
-        SNOW,
-      ),
-    )
-    // Ice: columns that froze on both sides of the water.
-    as(b, KIND.gloss, () => {
-      const n = far ? 14 : 58
-      for (let k = 0; k < n; k++) {
-        const side = k % 2 ? 1 : -1
-        const x = side * mix(wide * 0.33, wide * 0.98, hash(k * 3))
-        const y1 = top(x) - 0.1
-        const y0 = hash(k * 7) < 0.4 ? 0 : y1 * hash(k * 5) * 0.7
-        const r = 0.16 + 0.24 * hash(k)
-        const z = -out(x, (y0 + y1) / 2) + 0.12
-        const c = blend('#8fc8f4', '#e4f4ff', hash(k * 11))
-        lit(b, 0.05, () => {
-          b.tube(
-            c,
-            x,
-            y1,
-            -out(x, y1) + 0.1,
-            r,
-            x + jit(k) * 0.1,
-            mix(y0, y1, 0.4),
-            z,
-            r * 0.8,
-            far ? 5 : 8,
-            false,
-          )
-          b.tube(
-            c,
-            x + jit(k) * 0.1,
-            mix(y0, y1, 0.4),
-            z,
-            r * 0.8,
-            x,
-            y0,
-            z + 0.1,
-            y0 ? 0.01 : r * 1.4,
-            far ? 5 : 8,
-            false,
-          )
-        })
-      }
-    })
-    // Firs on ledges, and the lodge up on the right.
-    const firs: [number, number, number][] = [
-      [-12.6, 4.2, 1.3],
-      [-10.6, 5.4, 1.6],
-      [-6.4, 4.4, 1.3],
-      [10.4, 4.6, 1.4],
-      [12.4, 3.6, 1.2],
-    ]
-    for (const [k, [x, tall, w]] of firs.entries()) {
-      const y = Math.min(top(x) * 0.55, 4)
-      const from = b.pos.length
-      pine(b, far || k > 2, tall, w, k * 5 + 1, 0.85)
-      b.rework(from, (v) =>
-        v.set(v.x * 0.9 + x, v.y + y, v.z * 0.62 - out(x, y) - 0.1),
+  onRim(
+    site,
+    i,
+    a,
+    (b, far) => {
+      as(b, KIND.rock, () =>
+        skin(
+          b,
+          far ? 26 : 130,
+          far ? 8 : 60,
+          (u, v) => {
+            const x = (u - 0.5) * all
+            const y = v * top(x) - 0.2
+            return [
+              x,
+              y,
+              -Math.max(-0.1, out(x, y) + strata([x, y, 0], 3, 0.95).out),
+            ]
+          },
+          (u, v) => {
+            const x = (u - 0.5) * all
+            return strata([x, v * top(x) - 0.2, 0], 3, 0.95).hue
+          },
+        ),
       )
-    }
-    const from = b.pos.length
-    lodge(b, far)
-    const y = top(5.4) - 0.5
-    b.rework(from, (v) => v.set(v.x * 0.86 + 6.3, v.y * 0.86 + y, v.z - 0.9))
-  })
+      // Snow on the brow.
+      as(b, KIND.snow, () =>
+        skin(
+          b,
+          far ? 26 : 120,
+          far ? 2 : 6,
+          (u, v) => {
+            const x = (u - 0.5) * all
+            const y = top(x)
+            const t = v * PI * 0.55
+            return [
+              x,
+              y - 0.32 + Math.sin(t) * (0.42 + 0.3 * noise2(x * 0.9, 8)),
+              -(out(x, y) - 0.34 + (1 - Math.cos(t)) * 2.4),
+            ]
+          },
+          SNOW,
+        ),
+      )
+      // Ice: columns that froze on both sides of the water.
+      as(b, KIND.gloss, () => {
+        const n = far ? 14 : 58
+        for (let k = 0; k < n; k++) {
+          const side = k % 2 ? 1 : -1
+          const x = side * mix(wide * 0.33, wide * 0.98, hash(k * 3))
+          const y1 = top(x) - 0.1
+          const y0 = hash(k * 7) < 0.4 ? 0 : y1 * hash(k * 5) * 0.7
+          const r = 0.16 + 0.24 * hash(k)
+          const z = -out(x, (y0 + y1) / 2) + 0.12
+          const c = blend('#8fc8f4', '#e4f4ff', hash(k * 11))
+          lit(b, 0.05, () => {
+            b.tube(
+              c,
+              x,
+              y1,
+              -out(x, y1) + 0.1,
+              r,
+              x + jit(k) * 0.1,
+              mix(y0, y1, 0.4),
+              z,
+              r * 0.8,
+              far ? 5 : 8,
+              false,
+            )
+            b.tube(
+              c,
+              x + jit(k) * 0.1,
+              mix(y0, y1, 0.4),
+              z,
+              r * 0.8,
+              x,
+              y0,
+              z + 0.1,
+              y0 ? 0.01 : r * 1.4,
+              far ? 5 : 8,
+              false,
+            )
+          })
+        }
+      })
+      // Firs on ledges, and the lodge up on the right.
+      const firs: [number, number, number][] = [
+        [-16.4, 4.4, 1.3],
+        [-14.2, 5.8, 1.7],
+        [-11.4, 5, 1.5],
+        [-8.4, 4.4, 1.3],
+        [12.2, 5, 1.5],
+        [14.4, 4.6, 1.4],
+        [16.6, 3.8, 1.2],
+      ]
+      for (const [k, [x, tall, w]] of firs.entries()) {
+        const y = Math.min(top(x) * 0.6, 6.6)
+        const from = b.pos.length
+        pine(b, far || k > 3, tall, w, k * 5 + 1, 0.85)
+        b.rework(from, (v) =>
+          v.set(v.x * 0.9 + x, v.y + y, v.z * 0.62 - out(x, y) - 0.1),
+        )
+      }
+      const from = b.pos.length
+      lodge(b, far)
+      const y = top(7.4) - 0.5
+      b.rework(from, (v) => v.set(v.x * 0.86 + 8.2, v.y * 0.86 + y, v.z - 0.9))
+    },
+    foot,
+  )
 }
 /** Where water runs down: a sheet of points for the shader in glass.ts. */
 export function fallsSheet(site: Site, i: number, a: number) {
-  const bend = bender(site, i, a)
+  const bend = bender(site, i, a, footOf(site, i))
   const { wide, high } = FALLS
   return (u: number, v: number): V3 => {
     const x = (u - 0.5) * wide * (0.62 + 0.1 * v)
@@ -475,15 +484,12 @@ export function fallsSheet(site: Site, i: number, a: number) {
     return bend(x, y, -(0.24 * y * 0.7 + 0.1) + 0.42 + 0.35 * v)
   }
 }
-/** Straight behind the curtain of water, if there is one, or at the back. */
-export function fallsAt(site: Site, i: number) {
-  const f = site.def.flaps.find(
-    (f) =>
-      f.look === 'veil' &&
-      Math.abs(f.x - site.def.rooms[i].x) < site.def.rooms[i].r,
-  )
-  return spotFor(site, i, f ? bearing(site, i, f.x, f.z) : 0, 24)
-}
+/** In the middle of its half, above the terrace. */
+export const fallsAt = (site: Site, i: number) =>
+  spotFor(site, i, WAY.snoqualmie, 24)
+/** How high the terrace is that the water falls on. */
+export const footOf = (site: Site, i: number) =>
+  footAt(site, i, fallsAt(site, i))
 
 const TIMBER = '#7b5538'
 /** Everything of Snoqualmie that karts can touch. */
@@ -559,6 +565,19 @@ export const SNOQUALMIE: Record<
     const y = blk.y0 > 0.2 ? blk.y0 + 0.1 : blk.y1 - 0.2
     icicles(b, -blk.hx, blk.hx, y, blk.hz - 0.05, n, 0.8, blk.x)
     icicles(b, -blk.hx, blk.hx, y, 0.05 - blk.hz, n, 0.8, blk.z)
+    // Where it falls into the pool.
+    for (const s of [-1, 1])
+      icicles(
+        b,
+        s * 4.2,
+        s * blk.hz,
+        y,
+        blk.hx + 0.02,
+        Math.round(blk.hz * 4),
+        1.1,
+        blk.x + s,
+        'z',
+      )
   },
   boulder: (b, far, blk) =>
     crag(b, far, blk, {
@@ -730,29 +749,64 @@ export function cabinSmoke(blk: Block, room: Room): V3 {
 
 /** People, lamps and small things that nobody can bump into. */
 export function* dressSnoqualmie(site: Site, i: number) {
-  drawFalls(site, i, fallsAt(site, i))
+  drawFalls(site, i, fallsAt(site, i), footOf(site, i))
   yield 'falls'
   const spots: [number, (b: Bag, far: boolean) => void][] = [
-    [
-      2.2,
-      (b, far) => {
-        snowman(b, far, 0, -0.15, 0.95)
-      },
-    ],
-    [4.1, carols],
-    [1.1, sled],
+    [-0.72, (b, far) => snowman(b, far, 0, -0.15, 0.95)],
+    [-0.5, sled],
+    [-2.55, carols],
   ]
   for (const [want, draw] of spots)
     onRim(site, i, spotFor(site, i, want, 4), draw)
   yield 'folk'
-  for (let k = 0; k < 7; k++) {
-    const a = spotFor(site, i, (k / 7) * PI * 2 + 0.4, 1.4)
-    onRim(site, i, a, (b, far) => {
+  // Cabins and a wood along the glass, on either side of the water.
+  for (const [k, [a, w, h]] of (
+    [
+      [-0.34, 4.4, 4.2],
+      [-2.32, 4.8, 4.6],
+      [-2.84, 4.2, 4],
+    ] as const
+  ).entries()) {
+    const spot = spotFor(site, i, a, w + 1)
+    onRim(site, i, spot, (b, far) => {
       const from = b.pos.length
-      lantern(b, far, 2.1)
-      b.rework(from, (v) => v.set(v.x, v.y + 0.3, v.z - 0.05))
+      cabin(b, far, w, 3.4, h, k * 7 + 2)
+      b.rework(from, (v) => v.set(v.x, v.y + 0.25, v.z * 0.42 - 0.95))
     })
-    const p = bender(site, i, a)(0, 2.9, 0.4)
-    site.lamps.add(...p, '#ffa552', 6.5, 0.66)
+    yield 'cabin'
+  }
+  onRim(site, i, 0, (b, far) => {
+    const r = site.def.rooms[i].r
+    for (let k = 0; k < 46; k++) {
+      const a = -PI * ((k + 0.5 + jit(k) * 0.3) / 46)
+      // The falls have trees of their own.
+      if (Math.abs(a - WAY.snoqualmie) < 0.5 || clearOf(site, i, a) < 0.04)
+        continue
+      const tall = 4 + 4.4 * hash(k * 3)
+      const foot = footAt(site, i, a)
+      const from = b.pos.length
+      pine(b, far || k % 3 > 0, tall, tall * 0.29, k * 5 + 1, 0.85)
+      b.rework(from, (v) =>
+        v.set(v.x + a * r, v.y + foot + 0.15, v.z * 0.5 - 1.5),
+      )
+    }
+  })
+  yield 'wood'
+  for (const a of along(site, i, 'snoqualmie', 7)) {
+    if (Math.abs(a - WAY.snoqualmie) < 0.3) continue
+    const foot = footAt(site, i, a)
+    onRim(
+      site,
+      i,
+      a,
+      (b, far) => {
+        const from = b.pos.length
+        lantern(b, far, 2.1)
+        b.rework(from, (v) => v.set(v.x, v.y + 0.3, v.z - 0.05))
+      },
+      foot,
+    )
+    const p = bender(site, i, a, foot)(0, 2.9, 0.4)
+    site.lamps.add(...p, '#ffa552', 8, 0.8)
   }
 }

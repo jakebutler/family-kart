@@ -119,7 +119,7 @@ export function readControls(
 }
 
 /** Part of the steering help that people get who have not asked for it. */
-const HAND = 0.6
+const HAND = 0.85
 
 /** With something to use, a loose stick drifts towards who is in the sights. */
 function towards(steer: number, off: number, help: number) {
@@ -151,7 +151,8 @@ function keepOff(
   const wide = look(0.95) - look(-0.95)
   const side = right - left + wide * 0.6
   const pull = Math.max(-1, Math.min(1, side * 1.6)) * (0.35 + need)
-  const free = 1 - 0.7 * Math.min(1, Math.abs(steer))
+  // Close to a wall, nobody steers into it on purpose.
+  const free = 1 - 0.7 * Math.min(1, Math.abs(steer)) * Math.min(1, ahead * 1.2)
   return Math.max(-1, Math.min(1, steer + pull * free * help))
 }
 
