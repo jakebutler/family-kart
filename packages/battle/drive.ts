@@ -18,6 +18,7 @@ import {
   startTrick,
   stickCurve,
   tickTimers,
+  turnRateAt,
   wrapPi,
 } from '../gp/physics'
 import type { GpHit, GpKart, GpState, GpSurface } from '../gp/types'
@@ -102,16 +103,19 @@ export function readControls(
   const brake = !!input?.brake
   const gas = !brake && (!!gp.autoGas?.[seat] || !!input?.gas)
   const help = gp.assists?.[seat] ? 1 : human ? HAND : 0
-  tight[seat] =
-    human && !brake && k.mode === 'ground' && runsOut(s, k, d.room, steer)
-  if (help && !brake && k.mode === 'ground') {
+  const drives = !brake && k.mode === 'ground'
+  // Children, mostly: whoever has the driving help switched on.
+  const child = human && !!gp.assists?.[seat]
+  tight[seat] = human && !child && drives && runsOut(s, k, d.room, steer)
+  if (help && drives) {
     const foe = human && d.aim >= 0 && gp.karts.find((o) => o.seat === d.aim)
     const eager = !!k.item && k.rouletteTicks <= 0
     const off = foe && wrapPi(Math.atan2(foe.x - k.x, k.z - foe.z) - k.yaw)
     if (off && (eager || k.starTicks > 0 || k.boostTicks > 0))
       steer = towards(steer, off, help)
+    if (child) steer = wayRound(s, gp, k, d.room, steer)
     // Right in front of somebody, walls do not matter.
-    if (!tight[seat] && (!foe || Math.hypot(foe.x - k.x, foe.z - k.z) > 9))
+    else if (!tight[seat] && (!foe || Math.hypot(foe.x - k.x, foe.z - k.z) > 9))
       steer = keepOff(s, k, d.room, steer, help)
   }
   driveSteer[seat] = steer
@@ -162,6 +166,70 @@ function runsOut(s: Space, k: GpKart, room: number, steer: number) {
     return true
   }
   return !free(v / 2.2) && free(2.2)
+}
+
+/**
+ * How much of the next second is free with the stick like this, 0 to 1. The
+ * wheel, the nose and the tires all lag behind, more so at speed.
+ */
+function bend(s: Space, gp: GpState, k: GpKart, room: number, steer: number) {
+  const { tune } = gp
+  const v = Math.max(4, speedXZ(k))
+  const fast = Math.max(0, v - tune.turnRatePeakSpeed)
+  const most =
+    turnRateAt(k, v, tune) / (1 + tune.steerSpeedFalloff * fast * 0.07)
+  let { yaw, yawRate: rate } = k
+  let wheel = k.steerSmooth ?? 0
+  let way = Math.atan2(k.vx, -k.vz)
+  at.x = k.x
+  at.y = k.y
+  at.z = k.z
+  for (let i = 0; i < STEPS; i++) {
+    wheel += (steer - wheel) * 0.75
+    rate += (wheel * most - rate) * 0.75
+    yaw += rate * STEP
+    way += wrapPi(yaw - way) * 0.55
+    const { x, z } = at
+    at.x += Math.sin(way) * v * STEP
+    at.z -= Math.cos(way) * v * STEP
+    // A portal is a way out, not a wall.
+    if (portalHit(s, room, at, x, z) >= 0) return 1
+    if (touching(s, room, at.x, at.z, at.y, 1.02)) return i / STEPS
+    at.y = floorAt(s, room, at.x, at.z, at.y)
+  }
+  return 1
+}
+const at: Body = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0 }
+const STEPS = 10
+const STEP = 0.1
+
+/**
+ * Children push the stick all the way over to somebody behind a wall, and see
+ * the wall too late. With the driving help, the kart goes past the wall first,
+ * as near to what they want as it can, and turns when there is room. Where
+ * there is no way past, it slows down and turns on the spot.
+ */
+function wayRound(
+  s: Space,
+  gp: GpState,
+  k: GpKart,
+  room: number,
+  steer: number,
+) {
+  if (speedXZ(k) < 3) return steer
+  let best = bend(s, gp, k, room, steer)
+  let found = steer
+  const first = steer > 0 ? -0.25 : 0.25
+  for (let i = 1; i <= 8 && best < 1; i++)
+    for (const c of [steer + first * i, steer - first * i]) {
+      if (best >= 1 || Math.abs(c) > 1) continue
+      const free = bend(s, gp, k, room, c)
+      if (free <= best + 0.08) continue
+      best = free
+      found = c
+    }
+  tight[k.seat] = best < 1
+  return found
 }
 
 /** Feels for walls ahead and leans to the free side. */

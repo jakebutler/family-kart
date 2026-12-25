@@ -263,7 +263,8 @@ function measure(arena: ArenaKey, mode: keyof typeof MODES, battles: number) {
     ` | throws ${r(per('throws', 'seats'))} hit ${r(per('hits', 'throws') * 100, 0)}%` +
     ` | pops ${r(per('pops', 'seats'))} lost ${r(per('lost', 'seats'))}` +
     ` wins ${r(per('wins', 'won') * 100, 0)}% (fair ${r((4 - bots) * 25, 0)}%)` +
-    ` | ${r(sum.length / battles, 0)}s v ${r(per('speed', 'time'))} rescue ${sum.rescue ?? 0}`
+    ` | ${r(sum.length / battles, 0)}s v ${r(per('speed', 'time'))} rescue ${sum.rescue ?? 0}` +
+    ` portals/min ${r(per('portals', 'time') * 60)}`
   )
 }
 

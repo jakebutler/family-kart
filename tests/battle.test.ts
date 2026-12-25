@@ -210,6 +210,53 @@ describe('rules', () => {
     }
   })
 
+  it('keeps children off the walls who only look at each other', () => {
+    // Everybody steers as far as it goes towards the nearest, and sees it late.
+    const walls = (arena: ArenaKey, help: boolean) => {
+      const race = go(start(arena, 3, ALL, 'easy'))
+      race.cpu = []
+      race.gp!.assists = ALL.map(() => help)
+      race.gp!.wallSoft = ALL.map(() => help)
+      const late = ALL.map((): Input[] => [])
+      let n = 0
+      let sum = 0
+      for (let t = 0; t < 60 * 40; t++) {
+        const { karts } = race.gp!
+        const { drivers } = race.battle!
+        const input = new Map<number, Input>()
+        for (const k of karts) {
+          const far = (o: typeof k) =>
+            Math.hypot(o.x - k.x, o.z - k.z) +
+            (drivers[o.seat].room === drivers[k.seat].room ? 0 : 999)
+          const foe = karts
+            .filter((o) => o !== k)
+            .sort((p, q) => far(p) - far(q))[0]
+          const right =
+            (foe.x - k.x) * Math.cos(k.yaw) + (foe.z - k.z) * Math.sin(k.yaw)
+          const steer = Math.abs(right) < 1.5 ? 0 : Math.sign(right)
+          late[k.seat].push({ steer, brake: false, gas: true })
+          if (late[k.seat].length > 24) input.set(k.seat, late[k.seat].shift()!)
+        }
+        stepBattle(race, input)
+        n += race.gp!.events.filter((e) => e.kind === 'wall').length
+        for (const k of karts) sum += Math.hypot(k.vx, k.vz) / 4
+      }
+      return { n, speed: sum / (60 * 40) }
+    }
+    let helped = 0
+    let alone = 0
+    for (const arena of ARENA_KEYS) {
+      const one = walls(arena, true)
+      const other = walls(arena, false)
+      helped += one.n
+      alone += other.n
+      // Not by creeping along.
+      expect(one.speed).toBeGreaterThan(other.speed * 0.9)
+    }
+    expect(alone).toBeGreaterThan(20)
+    expect(helped).toBeLessThan(alone * 0.25)
+  })
+
   it('lets two karts pass that meet nose to nose', () => {
     const { race, a, b } = pair()
     Object.assign(b, { x: 9, yaw: -Math.PI / 2 })
@@ -509,7 +556,7 @@ describe('portals', () => {
     })
   })
 
-  it('is driven through without losing speed', () => {
+  it.each([false, true])('is driven through at speed, help: %s', (help) => {
     for (const p of def.portals) {
       const race = go(start('mantel', 1, [0, 1]))
       const k = kart(race, 0)
@@ -524,6 +571,8 @@ describe('portals', () => {
         vz: -Math.cos(yaw) * v,
       })
       race.battle!.drivers[0].room = p.room
+      race.cpu = []
+      race.gp!.assists = [help, false, false, false]
       const input = new Map([[0, { steer: 0, brake: false, gas: true }]])
       for (let t = 0; t < 22; t++) {
         const was = Math.hypot(k.vx, k.vz)

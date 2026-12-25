@@ -100,3 +100,17 @@ Grand Prix capped it, so the best at handling turned worst. Four bumps out of
 five came from people who turned back for somebody behind them and ran wide.
 Rounder outer corners in the fort and computer drivers that seek out people who
 are alone in the same room made no difference.
+
+Children on Family drive with help. They push the stick all the way over to
+somebody behind a wall and see the wall late, so the help (`wayRound` in
+`packages/battle/drive.ts`) looks one second ahead along the way that the kart
+really takes. It leaves the stick alone where that is free. Otherwise it goes
+past the wall first, as near to what they want as it can, and where there is no
+way past it slows down and turns. Two children against two computer drivers, 20
+battles each:
+
+| Arena           | Bumps a minute before | After |
+| --------------- | --------------------- | ----- |
+| Balloon Park    | 3.1                   | 0.1   |
+| The Mantelpiece | 4.0                   | 0.8   |
+| Jojo's Box Fort | 8.4                   | 0.2   |
