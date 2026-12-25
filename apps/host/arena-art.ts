@@ -290,56 +290,49 @@ function mantel() {
       box(0, 372, W, 40, shelf.url) +
       box(0, 366, W, 12, '#d08a54') +
       globe(
-        128,
-        122,
-        '#7fc4e8',
-        path('#5c8f73', 'M-110 20L-60 -40L-20 10L30 -58L110 24V110H-110Z') +
-          path('#e9f9ff', 'M14 -40L30 -58L46 -38L40 60H22Z') +
-          path('#3b7d4f', 'M-110 40H110V110H-110Z') +
-          pine(-44, 62, 1.1, true) +
-          pine(64, 66, 1.3, true) +
-          door(-10, 60, '#ff4a4a'),
+        232,
+        186,
+        '#8fc9ec',
+        // Snoqualmie and its falls on the left, an orange as big as a house in
+        // Lindsay on the right.
+        path('#5f7fb4', 'M-10 20L26 -26L48 4L72 -30L110 14V60H-10Z') +
+          path('#e9f4ff', 'M17 -14L26 -26L36 -12ZM62 -16L72 -30L82 -14Z') +
+          path('#4d6a72', 'M-110 -30Q-70 -62 -34 -34L-16 40H-110Z') +
+          path('#eefaff', 'M-68 -46H-46L-40 40H-74Z') +
+          path('#eaf2ff', 'M-110 38Q0 22 110 38V110H-110Z') +
+          pine(-84, 44, 0.5, true) +
+          pine(-22, 42, 0.56, true) +
+          box(26, -6, 30, 44, '#c9713b', 3) +
+          box(36, -6, 10, 44, '#fff3dc') +
+          oval(41, -28, 27, 25, '#ff8c1e') +
+          path('#3f9a4a', 'M41 -52Q56 -66 66 -54Q54 -46 41 -52Z') +
+          orangeTree(82, 46, 0.4) +
+          door(-8, 58, '#2fd45f') +
+          door(66, 60, '#ff3b3b'),
       ) +
       globe(
-        362,
-        114,
-        '#ffd08a',
-        path('#d97e4a', 'M-110 14L-40 -30L20 8L70 -26L110 10V110H-110Z') +
-          path('#86c043', 'M-110 34H110V110H-110Z') +
-          orangeTree(-50, 74, 1) +
-          orangeTree(48, 70, 1.1) +
-          door(0, 58, '#ffd021'),
-      ) +
-      globe(
-        596,
-        118,
-        '#5fd2f2',
-        path('#1f8fc6', 'M-110 20H110V60H-110Z') +
-          path('#ffe0a0', 'M-110 52H110V110H-110Z') +
-          line('M-90 40Q-60 -70 -20 26Q0 54 24 -8Q48 -52 92 34', '#ff5e8b', 7) +
-          repeat(7, (i) =>
+        728,
+        186,
+        '#ffc79a',
+        // The beach of Long Beach on the left, the Golden Gate on the right.
+        path('#8a86b8', 'M20 20V-6H32V-22H42V-2H54V-30H62V4H78V-14H88V20Z') +
+          path('#1f9fc6', 'M-110 14H110V50H-110Z') +
+          repeat(4, (i) =>
             line(
-              `M${-78 + i * 26} 60V${[6, -34, 22, 44, 8, -26, 12][i]}`,
+              `M-66 -18L${-66 + Math.cos((i * Math.PI) / 4) * 34} ${-18 + Math.sin((i * Math.PI) / 4) * 34}M-66 -18L${-66 - Math.cos((i * Math.PI) / 4) * 34} ${-18 - Math.sin((i * Math.PI) / 4) * 34}`,
               '#fff',
-              3,
+              2.5,
             ),
           ) +
-          door(6, 66, '#3c8cff'),
-      ) +
-      globe(
-        832,
-        122,
-        '#ffb98f',
-        path('#c9d4df', 'M-110 50Q-40 -20 110 40V110H-110Z') +
-          line(
-            'M-100 16Q-46 -52 -46 -52Q0 26 46 -52Q80 0 104 16',
-            '#e2512e',
-            5,
-          ) +
-          line('M-46 -66V60M46 -66V60', '#e2512e', 10) +
-          path('#e34b3a', 'M-22 40L0 20L22 40ZM-28 62L0 40L28 62Z') +
-          box(-14, 60, 28, 30, '#fff3dc') +
-          door(62, 66, '#9a5cff'),
+          '<circle cx="-66" cy="-18" r="34" fill="none" stroke="#ff5e8b" stroke-width="5"/>' +
+          line('M-66 -18L-82 34M-66 -18L-50 34', '#ff5e8b', 4) +
+          path('#ffe0a0', 'M-110 36Q-40 24 14 42V110H-110Z') +
+          path('#f1edff', 'M110 34Q50 26 -6 44L-20 110H110Z') +
+          line('M-34 34H104', '#e2512e', 6) +
+          line('M-34 32Q2 -50 4 -50Q35 10 66 -50Q80 0 104 30', '#e2512e', 4) +
+          line('M4 -54V44M66 -54V44', '#e2512e', 9) +
+          door(-44, 60, '#ff3b3b') +
+          door(38, 64, '#2f86ff'),
       ) +
       path(
         '#ff8c1e',

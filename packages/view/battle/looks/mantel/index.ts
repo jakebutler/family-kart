@@ -5,7 +5,14 @@ import { SKIES } from '../../../gp/skies'
 import type { ArenaLook, Site } from '../../site'
 import { castOf, mover } from '../../stock'
 import { chimneys, follow, mantelFx } from './air'
-import { drawBank, drawStand, drawWreath, townOf } from './globe'
+import {
+  drawBank,
+  drawBoards,
+  drawStand,
+  drawWreath,
+  sideOf,
+  townsOf,
+} from './globe'
 import { buildGlass } from './glass'
 import {
   CLOCK,
@@ -21,6 +28,7 @@ import { dressLindsay, LINDSAY } from './lindsay'
 import { dressLongBeach, LONGBEACH } from './longbeach'
 import { drawLanes, flake, type Lanes, rose, slice, star } from './lanes'
 import { dressGround } from './litter'
+import { depthAt } from './rim'
 import { buildRoom } from './room'
 import { dressSanFrancisco, SANFRANCISCO } from './sanfrancisco'
 import { buildSheets } from './sheets'
@@ -29,11 +37,12 @@ import { cabinSmoke, dressSnoqualmie, SNOQUALMIE } from './snoqualmie'
 import { drawSpring, ruts } from './stuff'
 import { drawCoaster, drawPump, drawRailway, drawWheel, toysOf } from './toys'
 
+type Draw = (b: Bag, far: boolean, blk: Block, room: Room) => void
 type Town = {
   /** Snow, more snow, the shore of water, and the ruts of wheels. */
   ground: [string, string, string, string]
   lanes: Lanes
-  blocks: Record<string, (b: Bag, far: boolean, blk: Block, room: Room) => void>
+  blocks: Record<string, Draw>
   /** What nobody can bump into, a part at a time. */
   dress: ((site: Site, i: number) => void | Generator<string, void>)[]
 }
@@ -42,6 +51,7 @@ const TOWNS: Record<string, Town> = {
     ground: ['#fafcff', '#cfe1fb', '#7f93b4', '#cddcf6'],
     lanes: {
       stones: ['#7f8aa8', '#9aa3bb', '#6d7794', '#b0b6c8'],
+      square: [-3, -17],
       picture: flake,
     },
     blocks: SNOQUALMIE,
@@ -51,16 +61,18 @@ const TOWNS: Record<string, Town> = {
     ground: ['#fdfbf6', '#d9e3ea', '#a98a5a', '#ece6da'],
     lanes: {
       stones: ['#c46a45', '#b3573a', '#d6845a', '#a34a34'],
+      square: [4, 18],
       picture: slice,
     },
     blocks: LINDSAY,
     dress: [dressGround('lindsay'), dressLindsay, drawPump],
   },
   longbeach: {
-    ground: ['#fff3d6', '#f9d18c', '#b98d5c', '#f0cf9a'],
+    ground: ['#ffe6b0', '#f7bf6c', '#b98d5c', '#eebd78'],
     lanes: {
       stones: ['#b98a5e', '#a5774d', '#cda274'],
       boards: true,
+      square: [0, -19],
       picture: star,
     },
     blocks: LONGBEACH,
@@ -70,22 +82,21 @@ const TOWNS: Record<string, Town> = {
     ground: ['#f8f5ff', '#cbc9ee', '#6f6a86', '#d3cff0'],
     lanes: {
       stones: ['#8c4a3f', '#a35a4a', '#6f6a86', '#7a4038'],
-      crooked: true,
+      square: [0, 19],
       picture: rose,
     },
     blocks: SANFRANCISCO,
     dress: [dressSanFrancisco, dressGround('sanfrancisco')],
   },
 }
-/** For a block that has moved to another town. */
-const ANY: Town['blocks'] = Object.assign(
+const BLOCKS: Record<string, Draw> = Object.assign(
   {},
   ...Object.values(TOWNS).map((t) => t.blocks),
 )
 
 /**
- * The Mantelpiece: four snow globes on a shelf above the fire, each with a town
- * of the family in it, and the living room all around.
+ * The Mantelpiece: two great snow globes on a shelf above the fire, each with
+ * two towns of the family in it, and the living room all around.
  */
 export const MANTEL_LOOK: ArenaLook = {
   sky: [
@@ -135,7 +146,8 @@ export const MANTEL_LOOK: ArenaLook = {
     // Shapes for afar say themselves how many sides they have.
     for (const b of site.plot.far) b.fine = 0
     for (const [i, room] of def.rooms.entries()) {
-      const { ground, blocks, dress, lanes } = TOWNS[townOf(room, i)]
+      const [one, two] = townsOf(room)
+      const towns = [one, two].map((town) => ({ town, ...TOWNS[town] }))
       const near = (p: { x: number; z: number }) =>
         Math.hypot(p.x - room.x, p.z - room.z)
       const wet = def.patches.filter((p) => !p.flow && near(p) < room.r)
@@ -151,14 +163,18 @@ export const MANTEL_LOOK: ArenaLook = {
           const f = smooth(0.4, 0.66, n * 0.62 + m * 0.4)
           // Deep snow by the glass, and round water a darker shore.
           // Not too loud: karts have to stand out from it, in a small pane too.
-          const c = blend(ground[0], ground[1], f * 0.55)
+          const side = sideOf(room, two, x, z) + (n - 0.5) * 9
+          const w = smooth(-5, 5, side)
+          const of = (k: number) =>
+            blend(towns[0].ground[k], towns[1].ground[k], w)
+          const c = blend(of(0), of(1), f * 0.55)
           const shore = Math.min(
             9,
             ...wet.map((p) => Math.hypot(p.x - x, p.z - z) - (p.r || p.hx)),
           )
           const by = shore < 1.6 ? 0.55 * smooth(1.6, 0, shore) : 0
           return blend(
-            blend(c, ground[2], by),
+            blend(c, of(2), by),
             '#ffffff',
             smooth(3.4 + n * 2, 0.8, gap),
           )
@@ -170,23 +186,54 @@ export const MANTEL_LOOK: ArenaLook = {
       drawStand(site, i)
       yield 'stand'
       drawBank(site, i)
-      // Where everybody has driven before: round by the boxes on the ground.
-      const stops = def.boxes
-        .filter((p) => near(p) < room.r && p.y < 1)
-        .map((p): [number, number] => [p.x - room.x, p.z - room.z])
-        .sort((p, q) => Math.atan2(...p) - Math.atan2(...q))
+      // Where everybody has driven before: round by the rows of boxes.
+      const stops: [number, number][] = []
+      for (const p of def.boxes) {
+        if (near(p) > room.r || p.y > 1) continue
+        const at: [number, number] = [p.x - room.x, p.z - room.z]
+        if (stops.some((q) => Math.hypot(q[0] - at[0], q[1] - at[1]) < 8))
+          continue
+        stops.push(at)
+      }
+      stops.sort((p, q) => Math.atan2(...p) - Math.atan2(...q))
       if (stops.length > 2)
-        ruts(site, i, [...stops, ...stops.slice(0, 2)], ground[3])
+        ruts(site, i, [...stops, ...stops.slice(0, 2)], (x, z) =>
+          blend(
+            towns[0].ground[3],
+            towns[1].ground[3],
+            smooth(-5, 5, sideOf(room, two, x, z)),
+          ),
+        )
       yield `${room.id} snow`
       // A dusting of snow, or of sand, takes the edge off the stones.
-      const stones = lanes.stones.map((c) => blend(c, ground[0], 0.24))
-      drawLanes(site, i, { ...lanes, stones })
+      drawLanes(
+        site,
+        i,
+        towns.map(({ town, lanes, ground }) => ({
+          ...lanes,
+          town,
+          stones: lanes.stones.map((c) => blend(c, ground[0], 0.24)),
+        })),
+      )
       yield 'lanes'
       for (const [blk, , r] of site.still()) {
         if (r !== i || blk.look === 'gate') continue
-        const draw = blocks[blk.look] ?? ANY[blk.look]
+        const draw = BLOCKS[blk.look]
         if (!draw) continue
-        site.both(i, (b, far) => draw(b, far, blk, room))
+        site.both(i, (b, far) => {
+          const from = b.pos.length
+          draw(b, far, blk, room)
+          b.home()
+          if (near(blk) + Math.min(blk.hx, blk.hz) < room.r) return
+          // It ends where the glass begins.
+          b.rework(from, (v) => {
+            const d = Math.hypot(v.x - room.x, v.z - room.z)
+            const most = room.r + Math.max(0.1, depthAt(site, i, v.y) - 0.2)
+            if (d <= most) return
+            v.x = room.x + ((v.x - room.x) * most) / d
+            v.z = room.z + ((v.z - room.z) * most) / d
+          })
+        })
         if (blk.look === 'cabin')
           chimneys.push({ room: i, at: cabinSmoke(blk, room) })
         yield `${room.id} ${blk.look}`
@@ -194,15 +241,17 @@ export const MANTEL_LOOK: ArenaLook = {
       for (const p of def.springs)
         if (near(p) < room.r) site.both(i, (b, far) => drawSpring(b, far, p))
       yield `${room.id} springs`
-      for (const part of dress) {
-        yield* part(site, i) ?? []
-        yield `${room.id} ${part.name}`
-      }
+      for (const { dress } of towns)
+        for (const part of dress) {
+          yield* part(site, i) ?? []
+          yield `${room.id} ${part.name}`
+        }
     }
     for (const [i, p] of def.portals.entries()) {
       site.both(p.room, (b, far) => drawWreath(b, far, p, i))
       yield 'wreath'
     }
+    drawBoards(site)
   },
   *around(site, plot) {
     const s = shelfOf(site.def)
@@ -270,11 +319,7 @@ export const MANTEL_LOOK: ArenaLook = {
     for (const { a } of [clock, jack]) a.pale = 'none'
     jack.a.fine = 90
     clock.a.fine = 90
-    return castOf([
-      clock,
-      jack,
-      ...toysOf(site, phone, (i) => townOf(site.def.rooms[i], i)),
-    ])
+    return castOf([clock, jack, ...toysOf(site, phone)])
   },
   mirror: (room) => new T.Vector3(room.x, room.y + 6, room.z),
 }
