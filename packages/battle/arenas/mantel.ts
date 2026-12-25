@@ -52,21 +52,20 @@ const rooms: Room[] = [
 const springs: Spring[] = []
 
 // Snoqualmie: along the glass up over the falls, and down on the other side.
+// It fills all the ground up to the glass, so that nobody gets behind it.
 {
-  const x = WEST - 28
+  const x = WEST - 30
   for (const s of [-1, 1])
-    b.ramp('path', x, s * 14, 12, 13, s < 0 ? Math.PI : 0, 0, DECK)
-  b.box('ledge', x, 0, 12, 15.2, DECK, { drive: true })
-  // The cliff that the water comes from fills the room up to the glass.
-  b.disc('cliff', x - 9, 0, 5.4, 9)
-  b.patch({ x: WEST - 17, z: 0, r: 5.2, look: 'pool' })
+    b.ramp('path', x, s * 14.1, 16, 13, s < 0 ? Math.PI : 0, 0, DECK)
+  b.box('ledge', x, 0, 16, 15.2, DECK, { drive: true })
+  b.patch({ x: WEST - 15.6, z: 0, r: 5.6, look: 'pool' })
   springs.push({
-    x: WEST - 16,
+    x: WEST - 14.6,
     z: 0,
     y: 0,
     r: 2,
     vy: 13.6,
-    to: [x + 1, 0],
+    to: [x + 2.4, 0],
     look: 'geyser',
   })
 }
@@ -89,7 +88,7 @@ b.disc('tower', WEST + 14, 0, 3.2, 8)
       DECK,
     )
     for (const q of [-1, 1])
-      b.disc('bridgetower', x + s * (hl + 0.7), q * (hw - 0.3), 0.95, 13)
+      b.disc('bridgetower', x + s * (hl + 0.7), q * (hw - 0.3), 0.95, 17)
   }
   b.box('bridge', x, 0, 2 * hw, 2 * hl, DECK, {
     yaw: deg(90),
@@ -116,19 +115,11 @@ function portals(color: string, one: Way, two: Way) {
   ;[one, two].forEach(([i, dir], k) => {
     const r = rooms[i]
     const yaw = deg(dir)
-    const d = r.r - 1.7
+    // So close to the glass that nobody fits in behind. Whoever slides along
+    // the rim is swept in as well: no posts stand in the way.
+    const d = r.r - 1.15
     const x = r.x + Math.sin(yaw) * d
     const z = r.z - Math.cos(yaw) * d
-    // Round pots at the sides, up against the glass.
-    for (const s of [-1, 1])
-      b.disc(
-        'gate',
-        x + Math.sin(yaw) * 0.5 + Math.cos(yaw) * s * (WIDE / 2 + 0.9),
-        z - Math.cos(yaw) * 0.5 + Math.sin(yaw) * s * (WIDE / 2 + 0.9),
-        0.95,
-        5,
-        { clear: true, style: n },
-      )
     b.portals.push({
       id: color + i + dir,
       to: n + 1 - k,
