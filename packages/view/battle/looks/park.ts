@@ -9,15 +9,7 @@ import type { Plot } from '../../gp/scenery'
 import { ball, lathe, pipe } from '../../gp/shapes'
 import { SKIES } from '../../gp/skies'
 import type { ArenaLook, Site } from '../site'
-import {
-  castOf,
-  drums,
-  groundAt,
-  type Mover,
-  mover,
-  spinners,
-  whole,
-} from '../stock'
+import { castOf, groundAt, type Mover, mover, spinners, whole } from '../stock'
 import { standOf } from './fort/boxes'
 import type { P2, V3 } from './fort/card'
 import {
@@ -26,6 +18,7 @@ import {
   CABINS,
   fair,
   families,
+  FIR,
   flags,
   kite,
   land,
@@ -41,25 +34,21 @@ import {
 } from './park/beyond'
 import { mown, path, plaza, round } from './park/ground'
 import {
-  bandfloor,
-  bandroof,
-  bed,
-  bench,
-  bridge,
-  CREAM,
-  fountain,
-  GOLD,
-  hedge,
-  picnic,
-  pillar,
-  PINK,
-  ramp,
-  RED,
-  SKY,
-  stall,
-  TEAL,
-  tree,
-} from './park/pieces'
+  canopy,
+  crossing,
+  drift,
+  festoons,
+  greatFir,
+  hatbox,
+  horse,
+  HORSES,
+  peppermint,
+  pier,
+  roundabout,
+  splash,
+  whirl,
+} from './park/landmarks'
+import { CREAM, GOLD, PINK, ramp, RED, SKY, TEAL } from './park/pieces'
 
 /** The path all round: metres from the wall to its middle, and its width. */
 const LOOP = 3.3
@@ -67,52 +56,87 @@ const WIDE = 4.7
 const PAVING = '#d6b487'
 const VIOLET = '#8a55d0'
 
-/** The block in the middle, round which everything is laid out. */
-const heart = ({ def }: Site) =>
-  def.blocks.find((b) => ['bandstand', 'carousel'].includes(b.look)) ?? {
-    r: 6,
-    x: 0,
-    z: 0,
-  }
+/** The roof over the middle: how high it hangs, and how wide it is. */
+const ROOF = { y: 8, r: 6.6 }
+
+const named = ({ def }: Site, look: string) =>
+  def.blocks.filter((b) => b.look === look)
+/** The floor in the middle, round which everything is laid out. */
+const heart = (site: Site) => named(site, 'bandstand')[0]
+const wellsOf = (site: Site) => named(site, 'fountain')
 
 function* build(site: Site): Generator<string, void> {
   const { def } = site
   const [room] = def.rooms
-  site.floor(0, 1.5, mown, KIND.lawn, 1.2)
+  const y = (x: number, z: number) => groundAt(room, x, z)
+  site.floor(0, 1.5, (x, z) => mown(x, z, y(x, z)), KIND.lawn, 1.2)
   yield 'lawn'
   const { r, x, z } = heart(site)
-  const wells = wellsOf(site)
+  const rounds = [
+    ...wellsOf(site),
+    ...named(site, 'carousel'),
+    ...named(site, 'gift'),
+  ]
   site.both(0, (b, far) => {
     b.home()
     path(b, far, room, round(room, LOOP), WIDE, PAVING)
-    // Ways from the square to all four sides, or to what stands in between.
-    const reach = LOOP + WIDE / 2 + 0.1
-    const [ex, ez] = [room.hx - reach, room.hz - reach]
-    for (const [dx, dz] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
-      if (wells.some((w) => w.x * dx + w.z * dz > r)) continue
-      const from: P2 = [x + dx * (r + 5.1), z + dz * (r + 5.1)]
-      path(b, far, room, [from, [dx * ex, dz * ez]], 5, PAVING)
+    // Ways from the square to all four sides, or to what stands in between
+    // and on from there.
+    const reach = LOOP + WIDE / 2 - 0.2
+    const ways: [from: P2, to: P2][] = [
+      [
+        [x, z - r - 5.1],
+        [x, -room.hz + reach],
+      ],
+      [
+        [x, z + r + 5.1],
+        [x, room.hz - reach],
+      ],
+    ]
+    for (const s of [-1, 1]) {
+      const stop = rounds.find((o) => o.z === z && o.x * s > 0)
+      const end: P2 = [s * (room.hx - reach), z]
+      const from: P2 = [x + s * (r + 5.1), z]
+      if (!stop) ways.push([from, end])
+      else
+        ways.push(
+          [from, [stop.x - s * (stop.r + 2), z]],
+          [[stop.x + s * (stop.r + 2), z], end],
+        )
     }
+    for (const way of ways) path(b, far, room, way, 5, PAVING)
     plaza(b, far, room, x, z, Math.max(0, r - 0.4), r + 5.2)
-    for (const w of wells)
-      plaza(b, far, room, w.x, w.z, w.r - 0.3, w.r + 2.1, 0.08)
+    for (const o of rounds)
+      plaza(b, far, room, o.x, o.z, o.r - 0.3, o.r + 2.1, 0.08)
   })
   yield 'paths'
   let n = 0
   for (const [blk, i, where] of [...site.still()]) {
-    const y = blk.y0 > 0 ? 0 : groundAt(room, blk.x, blk.z)
     site.both(where, (b, far) => {
-      standOf(b, blk)(0, 0, 0, blk.y2 === undefined ? y : 0)
+      standOf(b, blk)()
       draw(b, far, blk, (blk.style ?? i) + 1)
       b.kind = KIND.plain
     })
     if (++n % 2 === 0) yield 'piece ' + n
   }
+  site.both(0, (b, far) => {
+    b.place(x, 0, z)
+    canopy(b, far, ROOF.y, ROOF.r)
+  })
+  yield 'roof'
+  for (let i = 0; i < 8; i++) {
+    site.both(0, (b, far) =>
+      festoons(b, far, room, { x, z }, ROOF.y, ROOF.r, i),
+    )
+    yield 'lights'
+  }
+  site.both(0, (b, far) => {
+    b.home()
+    DRIFTS.forEach(([dx, dz, rx, rz], i) =>
+      drift(b, y, dx, dz, [rx, rz], far ? 0 : Math.round(rx * rz * 17), i),
+    )
+  })
+  yield 'flowers'
   site.both(0, (b, far) => wall(b, far, room))
   yield 'wall'
   for (const turn of [0, 1, 2]) {
@@ -121,53 +145,37 @@ function* build(site: Site): Generator<string, void> {
   }
 }
 
-function draw(b: Bag, far: boolean, blk: Block, seed: number) {
-  const { hx, hz, y1 } = blk
-  switch (blk.look) {
-    case 'bandstand':
-      return bandfloor(b, far, blk)
-    case 'pillar':
-      return pillar(b, far, blk)
-    case 'bandroof':
-      return bandroof(b, far, blk)
-    case 'fountain':
-      return fountain(b, far, blk)
-    case 'bed':
-      return bed(b, far, blk, seed)
-    case 'tree':
-      return tree(b, blk, seed)
-    case 'picnic':
-      return picnic(b, far, blk)
-    case 'stall':
-      return stall(b, far, blk, seed)
-    case 'hedge':
-      return hedge(b, far, blk, seed)
-    case 'bench':
-      return bench(b, far, 2 * hx, 2 * hz, y1)
-    case 'bridge':
-      if (blk.y2 === undefined) return bridge(b, far, blk)
-      return ramp(b, far, blk, seed)
-    case 'pole':
-      return pole(b, blk)
-  }
-  if (blk.y2 !== undefined) return ramp(b, far, blk, seed)
-  b.kind = KIND.wood
-  b.box('#b5793f', 0, y1 / 2, 0, 2 * hx, y1, 2 * hz)
-}
+/** Where flowers grow in the lawn: the middle, and how far across and along. */
+const DRIFTS: [x: number, z: number, rx: number, rz: number][] = [
+  [-13.5, -20, 2.6, 1.7],
+  [9.5, -20.5, 1.8, 1.3],
+  [-33, 6.5, 2.6, 1.5],
+  [-24.5, 24.5, 2.4, 1.6],
+  [14, 30, 2.8, 1.5],
+  [-13, 30.5, 2.4, 1.4],
+  [35, 9.5, 2.8, 1.6],
+  [42, -13, 1.6, 2.4],
+  [17.5, -30, 2.4, 1.4],
+  [-36, -12, 1.7, 2.2],
+  [21, 5, 1.6, 1.4],
+  [-19, 8, 1.7, 1.2],
+]
 
-/** The middle of a carousel, as long as there is one. */
-function pole(b: Bag, { r }: Block) {
-  b.kind = KIND.gloss
-  const line: P2[] = [
-    [r, 0],
-    [r, 1.2],
-    [r * 0.86, 1.4],
-    [r * 0.86, 4.6],
-    [r, 4.8],
-    [r, 6],
-    [0, 6.2],
-  ]
-  lathe(b, (i) => (i % 2 ? CREAM : RED), 0, 0, 0, line, 16)
+function draw(b: Bag, far: boolean, blk: Block, seed: number) {
+  switch (blk.look) {
+    case 'fountain':
+      return splash(b, far, blk)
+    case 'bridge':
+      return crossing(b, far, blk)
+    case 'ramp':
+      return ramp(b, far, blk, seed)
+    case 'pier':
+      return pier(b, far, blk)
+    case 'carousel':
+      return roundabout(b, far, blk)
+    case 'gift':
+      return hatbox(b, far, blk)
+  }
 }
 
 function* around(site: Site, plot: Plot): Generator<string, void> {
@@ -189,6 +197,11 @@ function* around(site: Site, plot: Plot): Generator<string, void> {
   yield 'families'
   both((b) => woods(b, room))
   yield 'woods'
+  both((b, far) => {
+    b.place(sideX(FIR.x, room), 0, sideZ(FIR.z, room))
+    greatFir(b, far, FIR.tall)
+  })
+  yield 'great tree'
   both((b) => {
     const [x, z] = [sideX(WHEEL.x, room), sideZ(WHEEL.z, room)]
     b.place(x, 0.4, z, Math.atan2(x, -z))
@@ -319,12 +332,10 @@ function kites(site: Site, phone: boolean): Mover[] {
 }
 
 const PUFF = 3.6
-/** A parade balloon of a cat that everybody knows, tied to the bandstand. */
+/** A parade balloon of a cat that everybody knows, tied to the roof. */
 function parade(site: Site, phone: boolean): Mover {
-  const { blocks } = site.def
   const mid = heart(site)
-  const roof = blocks.find((b) => b.look === 'bandroof')
-  const top = roof ? roof.y0 + 3.8 : 6.5
+  const top = ROOF.y + 2.6
   const up = 2.2
   return mover(
     phone,
@@ -440,41 +451,40 @@ function jets(site: Site, phone: boolean): Mover[] {
     )
   })
 }
-const wellsOf = ({ def }: Site) =>
-  def.blocks.filter((b) => b.look === 'fountain')
 
-/** A round floor that turns, for a layout with a carousel. */
-const carousel = (blk: Block) => (far: boolean) =>
-  joint(null, 0, 0, 0, (b) => bandfloor(b, far, blk))
+/** The floor that turns. */
+const carpet = (blk: Block) => (far: boolean) =>
+  joint(null, 0, 0, 0, (b) => peppermint(b, far, blk))
 
-/** A drum with a skin that everything bounces off. */
-function drum(b: Bag, blk: Block, far: boolean) {
-  const { r, y1 } = blk
-  b.kind = KIND.gloss
-  const line: P2[] = [
-    [r * 0.98, 0],
-    [r, 0.1],
-    [r, 0.34],
-    [r * 0.95, 0.4],
-    [r * 0.95, y1 - 0.42],
-    [r, y1 - 0.36],
-    [r, y1 - 0.1],
-    [r * 0.93, y1],
-    [0, y1 + 0.05],
-  ]
-  const tones = [GOLD, GOLD, GOLD, RED, GOLD, GOLD, GOLD, CREAM]
-  lathe(b, (i) => tones[i] ?? CREAM, 0, 0, 0, line, far ? 14 : 36)
-  if (far) return
-  // Ropes from hoop to hoop.
-  const rope = Array.from({ length: 29 }, (_, i): V3 => {
-    const a = (i / 28) * Math.PI * 2
-    const q = r * 0.99
-    return [Math.cos(a) * q, i % 2 ? y1 - 0.4 : 0.4, Math.sin(a) * q]
-  })
-  b.kind = KIND.fabric
-  pipe(b, CREAM, rope, 0.06, 6)
-  b.kind = KIND.gloss
-  ball(b, RED, 0, y1 + 0.04, 0, 0.5, 0.1)
+/** A merry-go-round: its horses rise and sink as it turns. */
+function merry(site: Site, phone: boolean): Mover[] {
+  return named(site, 'carousel').map((blk) =>
+    mover(
+      phone,
+      blk.r + 4,
+      (far) => {
+        const root = joint(null, 0, 0, 0, (b) => whirl(b, far, blk.r))
+        for (let i = 0; i < HORSES; i++) {
+          const a = (i / HORSES) * Math.PI * 2
+          const d = blk.r - (i % 2 ? 1.75 : 1.35)
+          const o = joint(root, Math.sin(a) * d, 0, -Math.cos(a) * d, (b) =>
+            horse(b, far, i),
+          )
+          o.rotation.y = -a - Math.PI / 2
+          o.name = 'horse'
+        }
+        return root
+      },
+      (o, { t }) => {
+        o.position.set(blk.x, 0, blk.z)
+        o.rotation.y = -t * 0.42
+        let i = 0
+        for (const c of o.children)
+          if (c.name === 'horse')
+            c.position.y = 1.95 + 0.34 * Math.sin(t * 1.9 + i++ * 2.2)
+      },
+    ),
+  )
 }
 
 const DROP = {
@@ -498,24 +508,38 @@ const SPRAY = {
 
 export const PARK_LOOK: ArenaLook = {
   sky: [
+    // An hour before sunset: warm light from the side, and lamps that begin to
+    // show.
     {
-      ...SKIES.noon,
-      at: [214, 44],
-      near: 120,
-      far: 430,
-      cover: 0.36,
-      fog: '#c4e2ea',
+      zenith: '#2c74cc',
+      horizon: '#ffcf92',
+      fog: '#f6d3a4',
+      near: 130,
+      far: 440,
+      sun: '#ffd18a',
+      hemiSky: '#ffeedd',
+      hemiGround: '#a59a6c',
+      at: [236, 25],
+      cloud: '#fff0da',
+      cover: 0.3,
+      rain: 0,
+      sunPower: 2.9,
+      hemiPower: 1.75,
+      night: 0.08,
+      exposure: 1.03,
+      bloom: 1.1,
+      saturation: 1.08,
     },
-    { ...SKIES.sunset, near: 90, far: 400 },
+    { ...SKIES.sunset, near: 90, far: 400, night: 0.4 },
   ],
   grass: 0.5,
   build,
   around,
   cast(site, phone) {
     return castOf([
-      ...spinners(site, phone, carousel),
+      ...spinners(site, phone, carpet),
+      ...merry(site, phone),
       ...jets(site, phone),
-      ...drums(site, phone, drum),
       bigWheel(site, phone),
       ...ships(site, phone),
       ...kites(site, phone),
