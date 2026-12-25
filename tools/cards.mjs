@@ -39,7 +39,8 @@ const ARENAS = ['park', 'fort', 'mantel']
 const BEST = {
   park: 'play:8',
   fort: 'play:8',
-  mantel: 'play:20',
+  // The doors need a few pictures before they show what is behind them.
+  mantel: 'play:19.4,19.6,19.8,20',
   room: 'title',
 }
 const [WIDTH, HEIGHT] = [1120, 700]

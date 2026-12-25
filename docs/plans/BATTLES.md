@@ -84,3 +84,19 @@ each person, and how they do against computer drivers.
 Goals for a person: fewer than 4 bumps a minute, somebody in the picture for
 more than 60 % of the time (45 % in the maze), never alone for more than 8 s,
 more than half of the aimed throws hit, and at least three pops a battle.
+
+What came out for one person against three computer drivers on Standard, over 14
+battles each. "Before" is the version of 24 December that Jake played.
+
+| Arena           | Bumps a minute | Somebody in the picture | Pops a battle |
+| --------------- | -------------- | ----------------------- | ------------- |
+| Before, all     | 25 to 34       | 12 to 32 %              | 1.4 to 2.3    |
+| Balloon Park    | 3              | 57 %                    | 8             |
+| The Mantelpiece | 2              | 47 %                    | 8             |
+| Jojo's Box Fort | 5              | 37 %                    | 7             |
+
+What helped most, besides room: `turnRate` in `initBattle`. The numbers of a
+Grand Prix capped it, so the best at handling turned worst. Four bumps out of
+five came from people who turned back for somebody behind them and ran wide.
+Rounder outer corners in the fort and computer drivers that seek out people who
+are alone in the same room made no difference.

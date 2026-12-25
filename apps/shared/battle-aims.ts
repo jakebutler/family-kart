@@ -11,7 +11,7 @@ import type { Spot, Spots } from '../../packages/view/battle/spots'
 const CLOSE = 13
 /** What stands on a pane, in its letters: alone, and beside others. */
 const ALONE = { item: 8.7, radar: 8, top: 2.6, line: 1.6, gap: 3.3, inset: 2 }
-const SPLIT = { item: 7, radar: 6.3, top: 2, line: 1.5, gap: 2.9, inset: 1.85 }
+const SPLIT = { item: 7, radar: 5.2, top: 2, line: 1.5, gap: 2.9, inset: 1.85 }
 
 const BALLOON =
   '<svg viewBox="0 0 24 27" aria-hidden="true"><path d="M12 1c6 0 10 4.600 10 10.500S16.500 23 12.900 24.200L14.500 26.500h-5l1.600-2.300C7.500 23 2 17.400 2 11.500S6 1 12 1z" fill="var(--c)" stroke="#fff" stroke-width="2.400"/></svg>'
