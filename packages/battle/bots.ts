@@ -48,20 +48,20 @@ const SKILL = {
     company: 1,
   },
   normal: {
-    pace: 0.93,
-    think: 24,
-    wait: 60,
-    aim: 0.13,
-    spare: 6,
-    eager: 0.8,
-    dodge: 0.45,
+    pace: 0.88,
+    think: 30,
+    wait: 80,
+    aim: 0.16,
+    spare: 9,
+    eager: 0.7,
+    dodge: 0.2,
     see: 9,
-    shield: 0.4,
+    shield: 0.15,
     shy: 0,
-    sneak: 1.5,
-    waste: 0.15,
-    kind: 0.15,
-    cuts: true,
+    sneak: 0,
+    waste: 0.25,
+    kind: 0.35,
+    cuts: false,
     company: 1,
   },
   hard: {
@@ -144,6 +144,12 @@ function brainOf(st: BattleState, seat: number, nav: Nav) {
     use: false,
   })
 }
+
+/** Is another computer driver after somebody already? */
+const hunted = (st: BattleState, seat: number, but: number) =>
+  !!brains
+    .get(st)
+    ?.some((b, i) => i !== but && b?.foe === seat && st.drivers[i].balloons > 0)
 
 /** Everywhere that a clever driver keeps away from, and by how much. */
 function dangers(
@@ -348,6 +354,8 @@ function plan(
     value -= soft
     if (o.starTicks > 40) value -= 90
     if (b.foe === o.seat) value += 6
+    // Two at once are too many for one person, but for the best.
+    if (human && skill !== 'hard' && hunted(st, o.seat, k.seat)) value -= 30
     const cut =
       cuts && dist[n] > 9 && (armed || hot)
         ? ambush(s, nav, dist, o, d.room)

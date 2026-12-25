@@ -10,9 +10,20 @@ export type BattleView = {
   n: [number, number, number, number, number, number, number?]
   /**
    * Balloons, pops, tick when out, has left, room, grudge, whom it has in its
-   * sights, and for how long: below 0 with nothing to throw. For each seat.
+   * sights, and for how long: below 0 with nothing to throw. Shells left. For
+   * each seat.
    */
-  d: [number, number, number, number, number, number, number?, number?][]
+  d: [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number?,
+    number?,
+    number?,
+  ][]
   /** Sliding walls that are not where they began: index and how far. */
   o?: [number, number][]
   /** Flaps that swing: index, ticks since the push, direction. */
@@ -80,6 +91,7 @@ export function packBattle(st: BattleState, tick: number): BattleView {
       d.aim,
       // Below 0 without anything to throw.
       (Math.min(999, d.aimT) + 1) * (d.locked ? 1 : -1),
+      d.shots,
     ]),
   }
   const out = Object.entries(st.out).filter(([, u]) => u)
@@ -125,6 +137,7 @@ function blank(seat: number): BattleDriver {
     aim: -1,
     aimT: 0,
     locked: false,
+    shots: 0,
   }
 }
 
@@ -150,7 +163,17 @@ export function openBattle(
   return {
     arena: ARENA_KEYS[arena] ?? 'park',
     drivers: v.d.map((d, seat) => {
-      const [balloons, pops, out, gone, room, grudge, aim = -1, aimT = 0] = d
+      const [
+        balloons,
+        pops,
+        out,
+        gone,
+        room,
+        grudge,
+        aim = -1,
+        aimT = 0,
+        shots = 0,
+      ] = d
       return {
         ...blank(seat),
         balloons,
@@ -162,6 +185,7 @@ export function openBattle(
         aim,
         aimT: Math.abs(aimT),
         locked: aimT > 0,
+        shots,
       }
     }),
     clock,

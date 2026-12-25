@@ -135,16 +135,71 @@ describe.each(ARENA_KEYS)('a battle in %s', (arena) => {
 })
 
 describe('rules', () => {
-  it('turns a kart as a Grand Prix does at the same speed', () => {
+  it('turns a kart round in little room, at any speed', () => {
     const race = start('park', 1, [0])
     const k = kart(race, 0)
-    const tune = defaultTune()
-    const road = { ...k, stats: statsFor(k.build!, 'rally', tune) }
-    for (const v of [0, 5, 9, 11, 13])
-      expect(turnRateAt(k, v, race.gp!.tune)).toBeCloseTo(
-        turnRateAt(road, v, tune),
-        1,
-      )
+    const { tune } = race.gp!
+    const road = defaultTune()
+    const there = { ...k, stats: statsFor(k.build!, 'rally', road) }
+    for (const v of [5, 9, 11, k.stats.speed]) {
+      const rate = turnRateAt(k, v, tune)
+      expect(rate).toBeGreaterThan(turnRateAt(there, v, road))
+      // The circle that it drives, from side to side.
+      expect((2 * v) / rate).toBeLessThan(13)
+    }
+  })
+
+  it('swings a kart round on the spot with brake and wheel', () => {
+    const { race, a } = pair()
+    a.vx = a.stats.speed
+    const input = new Map([[0, { steer: 1, brake: true }]])
+    const from = { x: a.x, z: a.z, yaw: a.yaw }
+    let turned = 0
+    let last = a.yaw
+    let ticks = 0
+    while (turned < Math.PI && ticks++ < 200) {
+      stepBattle(race, input)
+      turned += Math.atan2(Math.sin(a.yaw - last), Math.cos(a.yaw - last))
+      last = a.yaw
+    }
+    expect(ticks).toBeLessThan(75)
+    expect(Math.hypot(a.x - from.x, a.z - from.z)).toBeLessThan(11)
+  })
+
+  it('never stops a kart at a wall that drives on', () => {
+    const { race, a } = pair()
+    a.vx = a.stats.speed
+    const gas = new Map([[0, { steer: 0, brake: false, gas: true }]])
+    let slow = Infinity
+    for (let t = 0; t < 600; t++) {
+      stepBattle(race, gas)
+      if (a.mode === 'ground' && t > 30)
+        slow = Math.min(slow, Math.hypot(a.vx, a.vz))
+    }
+    expect(slow).toBeGreaterThan(a.stats.speed * 0.3)
+  })
+
+  it('throws a shell to where whoever is aimed at will be', () => {
+    const { race, a, b, drivers } = pair()
+    // Across the way of the shell, and well off the nose.
+    Object.assign(b, { x: 13, z: -17, yaw: 0, vx: 0, vz: -9 })
+    b.vz = -9
+    a.item = 'bouncer'
+    drivers[0].shots = 3
+    const still = new Map<number, Input>([
+      [1, { steer: 0, brake: false, gas: true }],
+    ])
+    stepBattle(race, still)
+    expect(drivers[0].aim).toBe(1)
+    expect(drivers[0].locked).toBe(true)
+    stepBattle(
+      race,
+      new Map([...still, [0, { steer: 0, brake: false, use: true }]]),
+    )
+    expect(a.item).toBe('bouncer')
+    expect(drivers[0].shots).toBe(2)
+    for (let t = 0; t < 60; t++) stepBattle(race, still)
+    expect(drivers[1].balloons).toBe(START_BALLOONS - 1)
   })
 
   it('pops a balloon with a ball that comes off a wall', () => {

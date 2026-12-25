@@ -93,21 +93,51 @@ export function readControls(
   k: GpKart,
   d: BattleDriver,
   input: Input | undefined,
+  /** A person, and not the computer. */
+  human = true,
 ) {
   const seat = k.seat
   let steer = stickCurve(input?.steer ?? 0)
   const brake = !!input?.brake
   const gas = !brake && (!!gp.autoGas?.[seat] || !!input?.gas)
-  if (gp.assists?.[seat] && !brake && k.mode === 'ground')
-    steer = keepOff(s, k, d.room, steer)
+  const help = gp.assists?.[seat] ? 1 : human ? HAND : 0
+  if (help && !brake && k.mode === 'ground') {
+    const foe = human && d.aim >= 0 && gp.karts.find((o) => o.seat === d.aim)
+    const eager = !!k.item && k.rouletteTicks <= 0
+    const off = foe && wrapPi(Math.atan2(foe.x - k.x, k.z - foe.z) - k.yaw)
+    if (off && (eager || k.starTicks > 0 || k.boostTicks > 0))
+      steer = towards(steer, off, help)
+    // Right in front of somebody, walls do not matter.
+    if (!foe || Math.hypot(foe.x - k.x, foe.z - k.z) > 9)
+      steer = keepOff(s, k, d.room, steer, help)
+  }
   driveSteer[seat] = steer
   driveBrake[seat] = brake
   driveGas[seat] = gas
   driveUse[seat] = !!input?.use
 }
 
-/** Steering help: feels for walls ahead and leans to the free side. */
-function keepOff(s: Space, k: GpKart, room: number, steer: number) {
+/** Part of the steering help that people get who have not asked for it. */
+const HAND = 0.6
+
+/** With something to use, a loose stick drifts towards who is in the sights. */
+function towards(steer: number, off: number, help: number) {
+  const loose = 1 - Math.abs(steer) / 0.75
+  if (loose <= 0 || Math.abs(off) > 0.7) return steer
+  // Whoever steers away from somebody means it.
+  if (steer * off < 0 && Math.abs(steer) > 0.2) return steer
+  const pull = Math.max(-0.55, Math.min(0.55, off * 1.9))
+  return Math.max(-1, Math.min(1, steer + pull * loose * help))
+}
+
+/** Feels for walls ahead and leans to the free side. */
+function keepOff(
+  s: Space,
+  k: GpKart,
+  room: number,
+  steer: number,
+  help: number,
+) {
   const v = speedXZ(k)
   if (v < 3) return steer
   const far = 4 + v * 0.55
@@ -129,7 +159,7 @@ function keepOff(s: Space, k: GpKart, room: number, steer: number) {
   const side = right - left + wide * 0.6
   const pull = Math.max(-1, Math.min(1, side * 1.6)) * (0.35 + need)
   const free = 1 - 0.7 * Math.min(1, Math.abs(steer))
-  return Math.max(-1, Math.min(1, steer + pull * free))
+  return Math.max(-1, Math.min(1, steer + pull * free * help))
 }
 
 /** Holds a kart off everything solid. Returns true if it could not. */
@@ -175,10 +205,13 @@ function holdOff(
     const face = tx * fwdX(k.yaw) + tz * fwdZ(k.yaw)
     const right = tx * Math.cos(k.yaw) + tz * Math.sin(k.yaw)
     const lean = driveSteer[k.seat]
-    const wrong =
+    let wrong =
       Math.abs(face) > 0.12 || Math.abs(lean) < 0.05
         ? face < 0
         : right * lean < 0
+    // Head on, without a wish: to where there is more room.
+    if (Math.abs(face) < 0.4 && Math.abs(lean) < 0.25)
+      wrong = roomy(s, k, d.room, tx, tz) < roomy(s, k, d.room, -tx, -tz)
     if (wrong) {
       tx = -tx
       tz = -tz
@@ -186,7 +219,8 @@ function holdOff(
     let along = k.vx * tx + k.vz * tz
     let out = -into
     const speed = speedXZ(k)
-    const want = Math.atan2(tx, -tz)
+    // Along the wall, and a little off it.
+    const want = Math.atan2(tx + nx * 0.16, -(tz + nz * 0.16))
     if (into > 0.2) {
       const impact = Math.min(1, into / Math.max(6, speed))
       out = into * tune.wallRestitution
@@ -196,6 +230,9 @@ function holdOff(
       if (gp.wallSoft?.[k.seat]) loss *= tune.wallSoftMul
       along *= 1 - loss
       along *= tune.wallSlideKeep + (1 - tune.wallSlideKeep) * (1 - impact)
+      // A wall turns a kart and never stops it.
+      if (driveGas[k.seat] && k.mode === 'ground')
+        along = Math.max(along, Math.min(speed, k.stats.speed) * GLANCE)
       k.vx = tx * along + nx * out
       k.vz = tz * along + nz * out
       if (along > -0.4 && k.mode === 'ground')
@@ -215,6 +252,17 @@ function holdOff(
     }
   }
   return touching(s, d.room, k.x, k.z, k.y, r) && touch.depth > 0.35
+}
+
+/** Part of its speed that a kart keeps that drives straight at a wall. */
+const GLANCE = 0.68
+
+/** How far it is free along a wall, up to 9 m. */
+function roomy(s: Space, k: GpKart, room: number, tx: number, tz: number) {
+  const [x, z] = [k.x + tx * 9, k.z + tz * 9]
+  const y = k.y + 0.7
+  const t = sight(s, room, k.x, y, k.z, x, y, z, 0.5, false)
+  return t + Math.min(0, rimGap(s.def.rooms[room], x, z)) / 9
 }
 
 /** Ticks without getting anywhere before a kart is helped round. */
@@ -385,6 +433,22 @@ export function putBack(
   pushEvent(gp, tick, 'rescue', k.seat)
 }
 
+/** Brake and steer: a kart swings round on the spot, to face somebody. */
+const SPOT = 2.3
+function swing(s: Space, k: GpKart, room: number, steer: number) {
+  const v = speedXZ(k)
+  k.yaw = wrapPi(k.yaw + steer * SPOT * Math.max(0, 1 - v / 16) * DT)
+  const [fx, fz] = [fwdX(k.yaw), fwdZ(k.yaw)]
+  const vf = k.vx * fx + k.vz * fz
+  // It does not back away meanwhile, unless there is something in front.
+  if (vf > 0.6) return
+  const [x, z] = [k.x + fx * 3, k.z + fz * 3]
+  const y = k.y + 0.7
+  if (sight(s, room, k.x, y, k.z, x, y, z, 0.6, false) < 1) return
+  k.vx += fx * (0.6 - vf)
+  k.vz += fz * (0.6 - vf)
+}
+
 /** One step of one kart: controls, motion, ground, walls and portals. */
 export function stepKart(
   s: Space,
@@ -435,6 +499,7 @@ export function stepKart(
       brake,
     )
     legacy.turn += (steer - legacy.turn) * 0.28
+    if (grounded && brake && Math.abs(steer) > 0.35) swing(s, k, d.room, steer)
   } else legacy.turn *= 0.8
   k.skid = grounded && brake && speedXZ(k) > 7
 
