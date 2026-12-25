@@ -428,11 +428,11 @@ async function buildTrack() {
     new Promise((done) => setTimeout(done, 4000)),
   ])
   const view = await import('../../packages/view')
-  const scale = track?.scale ?? 0
+  const scale = track?.scale
   track?.dispose()
   track = undefined
   track = await view.Track.open(el<HTMLCanvasElement>('track'))
-  track.scale = scale
+  if (scale !== undefined) track.scale = scale
   track.draw(configured(grid))
   stale = false
 }

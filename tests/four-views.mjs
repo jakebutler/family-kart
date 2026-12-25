@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { rehearse } from './phone.mjs'
 import { knowsDriver } from './known-driver.mjs'
+const PATIENCE = Number(process.env.E2E_PATIENCE) || 1
+
 await rehearse('four-views', 'tv=director', async ({ tv, phone, out }) => {
   const clients = [phone]
   const room = phone.url()
@@ -32,7 +34,7 @@ await rehearse('four-views', 'tv=director', async ({ tv, phone, out }) => {
     clients.map((p) =>
       p
         .locator('body[data-phase=race] #controller.live #chase')
-        .waitFor({ timeout: 7500 }),
+        .waitFor({ timeout: 7500 * PATIENCE }),
     ),
   )
   await tv.waitForFunction(
@@ -42,7 +44,7 @@ await rehearse('four-views', 'tv=director', async ({ tv, phone, out }) => {
         .textContent.toLowerCase()
         .includes('overhead'),
     null,
-    { timeout: 16000 },
+    { timeout: 16000 * PATIENCE },
   )
   const places = []
   for (const [i, p] of clients.entries()) {
@@ -61,11 +63,11 @@ await rehearse('four-views', 'tv=director', async ({ tv, phone, out }) => {
         .textContent.toLowerCase()
         .includes('flyby'),
     null,
-    { timeout: 16000 },
+    { timeout: 16000 * PATIENCE },
   )
   await tv
     .locator('body[data-phase=results] #shade')
-    .waitFor({ timeout: 50000 })
+    .waitFor({ timeout: 50000 * PATIENCE })
   assert.equal(await tv.locator('.line').count(), 4)
   for (const p of clients)
     await p.locator('body[data-phase=results] #controller').waitFor()
