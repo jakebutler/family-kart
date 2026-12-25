@@ -35,10 +35,10 @@ const twice = <P extends { x: number; z: number }>(list: P[]) =>
   list.flatMap((p) => [p, { ...p, x: -p.x || 0, z: -p.z || 0 }])
 
 export const PARCELS: Parcel[] = twice([
-  { kind: 'tower', x: -35, z: -22.2, w: 10, l: 6.6, r: 3.2, h: 4.4 },
-  { kind: 'gift', x: -11, z: -21.5, w: 10, l: 8, r: 3.4, h: 3.4 },
+  { kind: 'tower', x: -35, z: -22.2, w: 10, l: 6.6, r: 2.6, h: 4.4 },
+  { kind: 'gift', x: -11, z: -21.5, w: 10, l: 8, r: 3.2, h: 3.4 },
   { kind: 'hatbox', x: 12.5, z: -21, w: 9, l: 9, r: 4.5, h: 3.2 },
-  { kind: 'chest', x: 35.5, z: -22.2, w: 9, l: 6.6, r: 3.2, h: 3.8 },
+  { kind: 'chest', x: 35.5, z: -22.2, w: 9, l: 6.6, r: 2.6, h: 3.8 },
 ])
 
 /**
