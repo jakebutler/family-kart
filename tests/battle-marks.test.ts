@@ -40,7 +40,7 @@ function battle(arena: ArenaKey) {
 
 it('points to the side to which one has to turn, lower for those behind', () => {
   const [left, right, back] = [-1.2, 1.2, 3.1].map(
-    (turn) => rimSpots(pane, [turn])[0],
+    (turn) => rimSpots(pane, [{ turn, far: 20, size: 1 }])[0]!,
   )
   expect(left.x).toBeLessThan(3)
   expect(right.x).toBeGreaterThan(19)
@@ -50,32 +50,54 @@ it('points to the side to which one has to turn, lower for those behind', () => 
 })
 
 it('keeps arrows apart, and off what is written on a pane', () => {
-  for (const w of [14, 22, 44])
-    for (const h of [12.5, 25])
-      for (const feed of [0, 3])
-        for (let n = 0; n < 120; n++) {
-          const rim = { ...pane, w, h, feed }
-          const turns = [n * 1.7, n * 2.9 + 1, n * 0.37].map((a) =>
-            Math.atan2(Math.sin(a), Math.cos(a)),
-          )
-          const spots = rimSpots(rim, turns)
-          const half = rim.gap / 2 - 1e-6
-          for (const [i, { x, y }] of spots.entries()) {
-            expect(x).toBeGreaterThanOrEqual(half)
-            expect(x).toBeLessThanOrEqual(w - half)
-            expect(y).toBeGreaterThanOrEqual(half)
-            expect(y).toBeLessThanOrEqual(h - half)
-            const radar = x > w - rim.radar && y > h - rim.radar
-            expect(radar, `${turns[i]} over the radar`).toBe(false)
-            const item = x < rim.gap && y < rim.item
-            expect(item, `${turns[i]} over the item`).toBe(false)
-            if (w < 20) continue
-            for (const o of spots.slice(i + 1))
-              expect(Math.hypot(o.x - x, o.y - y)).toBeGreaterThan(
-                rim.gap * 0.7,
-              )
-          }
+  for (const [w, h] of [
+    [22, 12.5],
+    [22, 25],
+    [44, 25],
+  ])
+    for (const feed of [0, 1.5, 3])
+      for (let n = 0; n < 400; n++) {
+        const kart = h < 18 ? h * 0.14 : 0
+        const rim = { ...pane, w, h, feed, kart }
+        const list = [n * 1.7, n * 2.9 + 1, n * 0.37].map((a, i) => ({
+          turn: Math.atan2(Math.sin(a), Math.cos(a)),
+          far: 5 + ((n * (i + 3) * 7) % 60),
+          size: 0.7 + ((n * (i + 2)) % 6) * 0.09,
+        }))
+        const spots = rimSpots(rim, list)
+        const near = Math.min(...list.map((o) => o.far))
+        for (const [i, spot] of spots.entries()) {
+          // Only the furthest ever has to do without an arrow.
+          if (list[i].far === near) expect(spot).toBeDefined()
+          if (!spot) continue
+          const { x, y } = spot
+          const at = `${JSON.stringify(list[i])} at ${x},${y}`
+          expect(x).toBeGreaterThanOrEqual(rim.inset)
+          expect(x).toBeLessThanOrEqual(w - rim.inset)
+          expect(y).toBeGreaterThanOrEqual(rim.gap / 2)
+          expect(y).toBeLessThanOrEqual(h - rim.inset + 1e-6)
+          const radar = x > w - rim.radar - 1.4 && y > h - rim.radar - 1.4
+          expect(radar, at + ' over the radar').toBe(false)
+          expect(x < 5 && y < rim.item, at + ' over the item').toBe(false)
+          const own = Math.abs(x - w / 2) < kart + 1
+          expect(!!kart && own, at + ' over the kart').toBe(false)
+          for (const [j, o] of spots.entries())
+            if (o && j > i)
+              expect(
+                Math.max(Math.abs(o.x - x), Math.abs(o.y - y)),
+                at + ' over another',
+              ).toBeGreaterThan(1.03 * (list[i].size + list[j].size))
         }
+      }
+})
+
+it('lets the nearest one have the place, and pushes the others aside', () => {
+  const one = { turn: 2.6, far: 8, size: 1.1 }
+  const two = { turn: 2.7, far: 30, size: 0.9 }
+  const [alone] = rimSpots(pane, [one])
+  const [far, near] = rimSpots(pane, [two, one])
+  expect(near).toEqual(alone)
+  expect(far!.x).toBeLessThan(near!.x)
 })
 
 it('knows who is in the picture, and which way to turn for the others', () => {

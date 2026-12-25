@@ -196,6 +196,9 @@ async function play(arena) {
     }
   })
   await until(5)
+  // Each pane says where the others are: over their karts, or at its rim.
+  for (const pane of ['#pane0', '#pane1'])
+    await tv.locator(`${pane} .bt-who:visible`).first().waitFor()
   await tv.evaluate(() => hit(0, 1))
   await one.locator('#controller.watching #watching').waitFor()
   await tv.locator('#pane0 .bt-feed em', { hasText: 'OUT' }).waitFor()

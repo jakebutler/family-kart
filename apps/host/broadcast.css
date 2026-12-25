@@ -171,8 +171,15 @@
   color: #f9e4b7;
   background: #5b3b62;
 }
+/* Six balloons have to fit beside a name. */
+.tv-arena .tv-order {
+  width: 16.6em;
+}
 .tv-arena .tv-driver {
-  grid-template-columns: 1.35em 1.35em minmax(0, 1fr) auto 3.05em;
+  grid-template-columns: 1.35em 1.35em minmax(0, 1fr) auto 5.6em;
+}
+.tv-arena .bt-row svg {
+  height: 1.1em;
 }
 .tv-arena .tv-driver > div {
   display: none;

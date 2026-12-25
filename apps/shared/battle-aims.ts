@@ -40,7 +40,13 @@ type One = {
   count: number
   metres: number
   warn: boolean
+  /** Which side it was last on, if it was out of the picture. */
+  side: number
+  /** Does something that matters more stand in its place? */
+  under: boolean
 }
+/** A part of the pane that is taken, in pixels. */
+type Box = [left: number, top: number, right: number, bottom: number]
 
 export type Crowd = {
   /** By seat: the colour of the balloons, and how many are left. */
@@ -50,6 +56,18 @@ export type Crowd = {
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+
+/** An arrow is the larger the nearer somebody is. */
+const sizeOf = (o: Spot) => clamp(1.4 - o.far / 72, 0.7, 1.15)
+/** Around a sign with its balloons or metres, whose face is at x and y. */
+const boxOf = (x: number, y: number, em: number): Box => [
+  x - 1.2 * em,
+  y - 1.6 * em,
+  x + 1.2 * em,
+  y + 1.1 * em,
+]
+const meet = (a: Box, b: Box) =>
+  a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 
 export class Aims {
   readonly box = document.createElement('div')
@@ -65,6 +83,8 @@ export class Aims {
   private size: ResizeObserver
   private shown = true
   private r = 0
+  private rx = 0
+  private ry = 0
 
   /** `rim`: what stands on this pane, if it is not one of the TV. */
   constructor(
@@ -124,6 +144,8 @@ export class Aims {
       count: -1,
       metres: -1,
       warn: false,
+      side: 0,
+      under: false,
     }
     this.all.set(seat, one)
     return one
@@ -135,14 +157,15 @@ export class Aims {
    * `spots` there is nothing to show.
    */
   show(spots: Spots | undefined, crowd: Crowd, news = [0, 0], still = false) {
-    const on = !!spots && this.h > 0
+    // Not by its size: what is hidden has none, and would stay hidden.
+    const on = !!spots
     if (on !== this.shown) {
       this.shown = on
       this.box.hidden = !on
       this.last = 0
       for (const one of this.all.values()) one.how = ''
     }
-    if (!on) return
+    if (!on || !this.h) return
     const now = performance.now()
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1
     this.last = now
@@ -160,17 +183,37 @@ export class Aims {
       w: w / em,
       h: h / em,
     }
+    // On a low pane the player's kart almost reaches the bottom.
+    if (rim.h < 18) rim.kart = rim.h * 0.14
     const out = spots.others.filter((o) => o.how === 'out' && !still)
     const places = rimSpots(
       rim,
-      out.map((o) => o.turn),
+      out.map((o) => {
+        const one = this.one(o.seat, crowd.colors[o.seat])
+        // Right behind there is no side, so it stays on the one where it was.
+        const side = Math.sign(o.turn)
+        const back = Math.abs(o.turn) > 2.8
+        if (!back || !one.side || one.how !== 'out') one.side = side
+        const turn = one.side === side ? o.turn : one.side * Math.PI
+        return { turn, far: o.far, size: sizeOf(o) }
+      }),
     )
+    // What matters more keeps its place: the slot, the radar, the word, the
+    // arrows, and then whoever is nearer.
+    const taken: Box[] = [
+      [0, 0, 4.5 * em, (rim.item - 1.2) * em],
+      [w - (rim.wide ?? rim.radar) * em, h - rim.radar * em, w, h],
+    ]
+    if (target?.how === 'seen' && spots.locked) taken.push(this.said())
+    for (const p of places) if (p) taken.push(boxOf(p.x * em, p.y * em, em))
     const here = new Set<number>()
-    for (const o of spots.others) {
-      if (o.how === 'out' && still) continue
+    const near = [...spots.others].sort((a, b) => a.far - b.far)
+    for (const o of near) {
+      const place = places[out.indexOf(o)]
+      if (o.how === 'out' && !place) continue
       here.add(o.seat)
       const one = this.one(o.seat, crowd.colors[o.seat])
-      this.put(one, o, places[out.indexOf(o)], dt, o === target)
+      this.put(one, o, place, dt, o === target, taken)
       if (one.count !== crowd.balloons[o.seat]) {
         one.count = crowd.balloons[o.seat]
         one.lives.innerHTML = BALLOON.repeat(Math.max(0, one.count))
@@ -190,6 +233,7 @@ export class Aims {
     place: ReturnType<typeof rimSpots>[number] | undefined,
     dt: number,
     aimed: boolean,
+    taken: Box[],
   ) {
     const { w, h, em } = this
     const { root } = one
@@ -202,7 +246,7 @@ export class Aims {
       x = place!.x * em
       y = place!.y * em
       angle = place!.angle
-      size = clamp(1.4 - o.far / 72, 0.7, 1.2)
+      size = sizeOf(o)
     } else {
       x = o.x * w
       // Over the balloons, or over the wall that hides them.
@@ -214,8 +258,9 @@ export class Aims {
     if (!one.how) {
       Object.assign(one, { x, y, dx: 0, dy: 0, angle })
     } else if (out) {
-      // At the rim it moves gently, wherever the next place is.
-      const u = 1 - Math.exp(-dt / 0.09)
+      // At the rim it moves gently, but it never crosses the pane.
+      const leap = Math.hypot(x - one.x, y - one.y) > 5 * em
+      const u = leap ? 1 : 1 - Math.exp(-dt / 0.09)
       one.x += (x - one.x) * u
       one.y += (y - one.y) * u
       one.angle += wrap(angle - one.angle) * u
@@ -237,7 +282,13 @@ export class Aims {
     // Close by, the balloons themselves are to be seen.
     const clear =
       o.how !== 'seen' ? 1 : aimed ? 0 : clamp((o.far - 9) / 5, 0, 1)
-    root.style.opacity = clear.toFixed(2)
+    if (out || !clear) one.under = false
+    else {
+      const own = boxOf(one.x, one.y, em * (one.under ? 1.15 : 0.95))
+      one.under = taken.some((b) => meet(own, b))
+      if (!one.under) taken.push(own)
+    }
+    root.style.opacity = one.under ? '0' : clear.toFixed(2)
     root.style.zIndex = String(Math.round(200 - Math.min(150, o.far)))
     if (o.how !== 'seen')
       one.drop.style.transform = `rotate(${one.angle.toFixed(3)}rad)`
@@ -257,6 +308,14 @@ export class Aims {
     }
   }
 
+  /** Where the word at the ring stands. */
+  private said(): Box {
+    const { em, r, rx, ry } = this
+    const low = this.ring.classList.contains('bt-low')
+    const y = low ? ry + r + 0.3 * em : ry - r - 1.9 * em
+    return [rx - 3 * em, y, rx + 3 * em, y + 1.6 * em]
+  }
+
   /** The ring round whoever is aimed at. */
   private aim(o: Spot | undefined, { locked, item }: Spots) {
     const { ring, w, h, em } = this
@@ -267,6 +326,8 @@ export class Aims {
     const r = clamp(o.r * h * 1.12, least, h * 0.25)
     const x = o.x * w
     const y = o.y * h
+    this.rx = x
+    this.ry = y
     ring.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`
     if (Math.abs(r - this.r) > 0.4) {
       this.r = r
@@ -302,23 +363,23 @@ export function aimsCss() {
 .bt-aims[hidden],.bt-aims [hidden]{display:none!important}
 .bt-ring{position:absolute;left:0;top:0;width:0;height:0;z-index:300;will-change:transform}
 .bt-ring-in{position:absolute;left:calc(-1*var(--r));top:calc(-1*var(--r));width:calc(2*var(--r));height:calc(2*var(--r))}
-.bt-ring svg{display:block;width:100%;height:100%;overflow:visible;fill:none}
-.bt-ring :is(circle,.teeth){vector-effect:non-scaling-stroke;stroke-linecap:round}
-.bt-ring circle{stroke-dasharray:9 11;stroke-dashoffset:4.5;transform:rotate(45deg)}
-.bt-ring .under{stroke:#1c0b22b0;stroke-width:.26em}
-.bt-ring .over{stroke:#fff;stroke-width:.13em}
-.bt-ring :is(.gold,.teeth){display:none}
+.bt-ring-in svg{display:block;width:100%;height:100%;overflow:visible;fill:none}
+.bt-ring-in :is(circle,.teeth){vector-effect:non-scaling-stroke;stroke-linecap:round}
+.bt-ring-in circle{stroke-dasharray:9 11;stroke-dashoffset:4.5;transform:rotate(45deg)}
+.bt-ring-in .under{stroke:#1c0b22b0;stroke-width:.26em}
+.bt-ring-in .over{stroke:#fff;stroke-width:.13em}
+.bt-ring-in :is(.gold,.teeth){display:none}
 .bt-ring b{display:none}
 .bt-locked .bt-ring-in{animation:bt-snap .26s cubic-bezier(.2,1.5,.5,1),bt-beat .42s .26s ease-in-out infinite alternate}
-.bt-locked circle{stroke-dasharray:none}
-.bt-locked .under{stroke:#2a0610;stroke-width:.52em}
-.bt-locked .over{stroke:#ff2036;stroke-width:.36em}
-.bt-locked .gold{display:block;stroke:#ffe14a;stroke-width:.12em}
-.bt-locked .teeth{display:block;stroke:#ffe14a;stroke-width:.2em}
+.bt-locked .bt-ring-in circle{stroke-dasharray:none}
+.bt-locked .bt-ring-in .under{stroke:#2a0610;stroke-width:.52em}
+.bt-locked .bt-ring-in .over{stroke:#ff2036;stroke-width:.36em}
+.bt-locked .bt-ring-in .gold{display:block;stroke:#ffe14a;stroke-width:.12em}
+.bt-locked .bt-ring-in .teeth{display:block;stroke:#ffe14a;stroke-width:.2em}
 .bt-locked b{position:absolute;left:0;bottom:calc(var(--r) + .3em);display:flex;align-items:center;gap:.12em;translate:-50% 0;white-space:nowrap;font:900 1.35em/1 var(--type);letter-spacing:.02em;color:#ffe14a;-webkit-text-stroke:.24em #7a0716;paint-order:stroke fill;filter:drop-shadow(0 .06em 0 #2a0610);animation:bt-word .26s cubic-bezier(.2,1.5,.5,1)}
 .bt-locked.bt-low b{bottom:auto;top:calc(var(--r) + .3em)}
 .bt-ring b i{width:1.15em;height:1.15em;display:block;margin-top:-.12em}
-.bt-ring b svg{-webkit-text-stroke:0}
+.bt-ring b svg{display:block;width:100%;height:100%}
 .bt-who{position:absolute;left:0;top:0;width:2.5em;height:2.5em;will-change:transform;transition:opacity .16s}
 .bt-who>*{position:absolute}
 .bt-who-drop{left:0;top:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 .06em .1em #000a)}
