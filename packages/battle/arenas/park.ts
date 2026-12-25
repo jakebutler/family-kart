@@ -1,96 +1,113 @@
+import type { Spawn, Spot } from '../types'
 import { Builder, finish, room } from './build'
 
 /**
- * Balloon Park: small on purpose. A bandstand in the middle whose floor turns
- * to the music, a bridge, a fountain that shoots whoever drives into it up
- * into the air, two hills, and hedges for a moment's cover.
+ * Balloon Park: a wide, open lawn where everybody sees everybody. Six things
+ * stand on it that anybody can name: a bandstand whose floor turns to the
+ * music, a broad bridge to go over and under, a fountain that throws whoever
+ * drives into it up into the air, two gentle hills, a merry-go-round and a huge
+ * present. Only the last two and the sides of the bridge stop a kart, and all
+ * of them are round.
  */
 const b = new Builder()
 const half = Math.PI / 2
-const deg = (a: number) => (a * Math.PI) / 180
 
-// The middle: up a kerb from all sides, and between the pillars.
-b.disc('bandstand', 0, 0, 6.6, 0.5, { drive: true, spin: 0.62 })
-for (let i = 0; i < 6; i++) {
-  const a = deg(i * 60 + 30)
-  b.disc('pillar', Math.sin(a) * 5.9, -Math.cos(a) * 5.9, 0.28, 4.6, {
-    style: i,
+/** The middle, a little to the north, so that the bridge has room. */
+const MID = { x: 0, z: -4 }
+// Up a kerb from all sides. Its roof hangs from balloons, so nothing is in
+// the way.
+b.disc('bandstand', MID.x, MID.z, 8.5, 0.5, { drive: true, spin: 0.5 })
+
+/** The bridge: its deck, and how far out the round piers stand. */
+const DECK = { z: 18.5, wide: 10.5, y: 3, thick: 0.45, pier: 12.5, ramp: 12 }
+{
+  const { z, wide, y, thick, pier, ramp } = DECK
+  b.box('bridge', 0, z, wide, 2 * pier, y, {
+    yaw: half,
+    y0: y - thick,
+    drive: true,
   })
+  for (const s of [-1, 1]) {
+    b.ramp('ramp', s * (pier + ramp / 2), z, wide, ramp, -s * half, 0, y, {
+      style: s < 0 ? 0 : 1,
+    })
+    b.disc('pier', s * pier, z, wide / 2, y, { drive: true, style: s })
+  }
 }
-b.disc('bandroof', 0, 0, 7.2, 6.4, { y0: 4.6 })
-
-// A bridge to jump off, or to hide under.
-b.ramp('ramp', -11, -15.4, 5.6, 9, half, 0, 2.9)
-b.ramp('ramp', 11, -15.4, 5.6, 9, -half, 0, 2.9, { style: 1 })
-b.box('bridge', 0, -15.4, 5.6, 13, 2.9, { yaw: half, y0: 2.4, drive: true })
 
 // The fountain: the water carries a kart.
-b.disc('fountain', 0, 15.6, 3.7, 0.5, { drive: true })
+b.disc('fountain', -33, -3, 5, 0.5, { drive: true })
+b.disc('carousel', 33, -3, 5, 5.4)
+b.disc('gift', -26, -19, 3.6, 4.6)
 
-for (const s of [-1, 1]) {
-  // Drive up from the back and fly towards the middle.
-  b.ramp('ramp', s * -25, s * -12, 6, 7, s * half, 0, 1.9, {
-    kick: 7.5,
-    style: 2,
+// Two that face each other across the middle, one up the bridge, and one that
+// makes a jump out of a hill.
+b.pad(-15, MID.z, half)
+b.pad(15, MID.z, -half)
+b.pad(29.5, DECK.z, -half)
+b.pad(14.5, -21, half)
+
+/** Boxes abreast for whoever comes along `yaw`, `gap` metres apart. */
+const row = (
+  x: number,
+  z: number,
+  yaw: number,
+  n: number,
+  y = 0,
+  gap = 3.5,
+): Spot[] =>
+  Array.from({ length: n }, (_, i) => {
+    const d = (i - (n - 1) / 2) * gap
+    return { x: x + Math.cos(yaw) * d, z: z + Math.sin(yaw) * d, y }
   })
-  b.box('hedge', s * 29.4, s * 6.4, 1.7, 8.4, 1.6)
-  b.box('hedge', s * 12.6, s * -5.4, 1.7, 7, 1.6, { yaw: deg(s * 24) })
-  b.box('bed', s * 13.4, s * 7.4, 6.4, 2.2, 0.9, { yaw: deg(-38) })
-  b.box('bed', s * 22.6, s * -3, 2.2, 5.4, 0.9, { yaw: deg(12), style: 1 })
-  b.disc('tree', s * 22, s * 18.8, 0.7, 5, { style: s })
-  b.disc('tree', s * 32, s * -8.4, 0.7, 5, { style: s * 2 })
-  b.disc('tree', s * 8.6, s * 21.4, 0.7, 5, { style: s * 3 })
-  b.pad(s * 34, s * -1, s > 0 ? Math.PI : 0)
-  b.pad(s * 15, s * 13.4, s * half)
-}
-b.box('picnic', 17, 20.6, 2.4, 2.6, 0.9, { yaw: deg(-8) })
-b.box('picnic', -17, -20.6, 2.4, 2.6, 0.9, { yaw: deg(-8), style: 1 })
-b.box('stall', -29.4, 17.8, 4.6, 3, 3.2, { yaw: deg(45) })
-b.box('stall', 29.4, -17.8, 4.6, 3, 3.2, { yaw: deg(225), style: 1 })
+
+/** A place to start from, with a look at the middle. */
+const start = (x: number, z: number): Spawn => ({
+  x,
+  z,
+  y: 0,
+  yaw: Math.atan2(MID.x - x, z - MID.z),
+})
 
 export const PARK = finish(b, {
   key: 'park',
   name: 'Balloon Park',
-  tag: 'Small, round and nowhere to hide',
+  tag: 'A wide open lawn, and nowhere to hide',
   pace: 0.6,
   rooms: [
     room({
       id: 'park',
       name: 'Balloon Park',
-      hx: 38,
-      hz: 26,
-      corner: 10,
+      hx: 52,
+      hz: 38,
+      corner: 28,
       ceil: 14,
       look: 'park',
       surface: 'road',
       mounds: [
-        { x: -21.5, z: 9, rx: 8, rz: 7, h: 1.9, flat: 0.15 },
-        { x: 21.5, z: -11, rx: 7.4, rz: 6.4, h: 1.7, flat: 0.15 },
+        { x: -38.5, z: 16, rx: 11, rz: 10.5, h: 2, flat: 0.25 },
+        { x: 30, z: -21, rx: 12, rz: 10.5, h: 2, flat: 0.25 },
       ],
     }),
   ],
   boxes: [
-    { x: 0, z: -15.4, y: 2.9 },
-    { x: 0, z: -15.4, y: 0 },
-    { x: 0, z: 0, y: 0.5 },
-    { x: -21.5, z: 9, y: 1.9 },
-    { x: 21.5, z: -11, y: 1.7 },
-    { x: 26, z: 18, y: 0 },
-    { x: -26, z: -20, y: 0 },
-    { x: 33.4, z: 11, y: 0 },
-    { x: -33.4, z: -9, y: 0 },
-    { x: 6.4, z: 9.6, y: 0 },
-    { x: -6.4, z: 9.6, y: 0 },
+    ...row(MID.x, MID.z, 0, 2, 0.5, 5),
+    ...row(-21, MID.z, half, 2),
+    ...row(21, MID.z, half, 2),
+    ...row(0, -28, 0, 3),
+    ...row(0, DECK.z, half, 2, DECK.y),
+    ...row(0, DECK.z, 0, 2),
+    ...row(0, 31, half, 2),
+    ...row(-38.5, 16, 0, 2, 2),
+    ...row(30, -21, half, 2, 2),
+    ...row(37, DECK.z, half, 3),
+    ...row(-45, -6, 0, 2),
+    ...row(45, -4, 0, 2),
   ],
-  spawns: [
-    { x: -31, z: -14.5, y: 0, yaw: Math.PI * 0.85 },
-    { x: 31, z: 16, y: 0, yaw: -Math.PI * 0.15 },
-    { x: 22, z: -20.5, y: 0, yaw: -1.35 },
-    { x: -20, z: 21, y: 0, yaw: Math.PI - 1.35 },
-  ],
-  springs: [{ x: 0, z: 15.6, y: 0.5, r: 1.9, vy: 11.5, look: 'fountain' }],
+  spawns: [start(-28, 9), start(28, 9), start(15, -29), start(-15, -29)],
+  springs: [{ x: -33, z: -3, y: 0.5, r: 2.6, vy: 11.5, look: 'fountain' }],
   swats: [],
   patterns: 1,
   shakes: false,
-  sudden: { kind: 'close', x: 0, z: 0, from: 42, to: 9.5 },
+  sudden: { kind: 'close', ...MID, from: 54, to: 15 },
 })

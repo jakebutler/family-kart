@@ -21,6 +21,7 @@ import {
   type GpState,
 } from '../gp/types'
 import type { Race } from '../sim'
+import { lead } from './aim'
 import { carry, floating, portalHit } from './drive'
 import { flood, navOf, near, newFlood, pathTo, type Flood } from './nav'
 import {
@@ -38,23 +39,29 @@ import type { BattleState, Cause } from './types'
 export const HELD = -1
 const BACK = 1.55
 const RADIUS = 0.45
-const REACH = 1.55
+const REACH = 1.9
 
-const BOUNCER = { speed: 19, bounces: 9, life: 9 * HZ }
-const SEEKER = { speed: 15.5, turn: 3.6, life: 8 * HZ, scrapes: 5 }
+const BOUNCER = { speed: 25, bounces: 6, life: 6 * HZ }
+const SEEKER = { speed: 19, turn: 3.6, life: 8 * HZ, scrapes: 5 }
+/** Shells in one box, and the least time from one to the next. */
+const SHOTS = { bouncer: 3, seeker: 1 }
+const AGAIN = 12
+/** How fast a shell turns after whom it was thrown at, and for how long. */
+const BEND = 1.5
+const BENDS = 70
 const PEEL_LIFE = 40 * HZ
 const BUBBLE = 9 * HZ
 export const HORN = 7
 
-/** Chances with three balloons or more, two, one, and in the last part. */
+/** Chances with four balloons or more, two, one, and in the last part. */
 const ROLL: readonly (readonly [GpItemId, ...number[]])[] = [
-  ['peel', 18, 13, 8, 3],
-  ['bouncer', 30, 26, 20, 22],
-  ['seeker', 10, 14, 16, 14],
-  ['mushroom', 24, 22, 20, 30],
-  ['bubble', 9, 11, 14, 6],
-  ['horn', 6, 8, 10, 11],
-  ['star', 1, 4, 10, 14],
+  ['peel', 8, 6, 4, 2],
+  ['bouncer', 42, 38, 30, 34],
+  ['seeker', 14, 17, 20, 16],
+  ['mushroom', 20, 18, 16, 22],
+  ['bubble', 8, 9, 12, 5],
+  ['horn', 6, 7, 8, 9],
+  ['star', 2, 5, 10, 12],
 ]
 
 export function rollItem(race: Race, seat: number, pickups: number): GpItemId {
@@ -65,7 +72,7 @@ export function rollItem(race: Race, seat: number, pickups: number): GpItemId {
     const luck = gpSample(race.seed, seat, 6007 + pickups * 61)
     if (luck < 0.8) return luck < 0.55 ? 'seeker' : 'star'
   }
-  const col = st.sudden >= 0 ? 4 : left >= 3 ? 1 : left === 2 ? 2 : 3
+  const col = st.sudden >= 0 ? 4 : left >= 4 ? 1 : left >= 2 ? 2 : 3
   const sum = ROLL.reduce((n, row) => n + (row[col] as number), 0)
   let u = gpSample(race.seed, seat, 7001 + pickups * 61) * sum
   for (const row of ROLL) {
@@ -136,9 +143,14 @@ function throwOut(
   const st = race.battle!
   const p = take(gp)
   if (!p) return
-  const yaw = back ? wrapPi(k.yaw + Math.PI) : k.yaw
   const speed = kind === 'bouncer' ? BOUNCER.speed : SEEKER.speed
-  const room = st.drivers[k.seat].room
+  const { room, aim } = st.drivers[k.seat]
+  // It flies to where whoever is in the sights will be. Computer drivers have
+  // to aim for themselves, but for the best.
+  const helped = !race.cpu?.includes(k.seat) || st.level === 'hard'
+  const foe =
+    helped && !back && aim >= 0 && gp.karts.find((o) => o.seat === aim)
+  const yaw = back ? wrapPi(k.yaw + Math.PI) : foe ? lead(k, foe, speed) : k.yaw
   p.kind = kind
   p.owner = k.seat
   p.x = k.x + fwdX(yaw) * 1.7
@@ -156,7 +168,7 @@ function throwOut(
   p.vy = Math.max(0, k.vy)
   p.yaw = yaw
   p.i = room
-  p.target = kind === 'seeker' ? prey(race, k) : -1
+  p.target = foe ? foe.seat : kind === 'seeker' ? prey(race, k) : -1
 }
 
 /** Whom a seeker goes after: the nearest by road, rather in front. */
@@ -183,6 +195,16 @@ function prey(race: Race, k: GpKart) {
   return best
 }
 
+/** One shell less, or empty hands. */
+function spend(st: BattleState, k: GpKart) {
+  const d = st.drivers[k.seat]
+  d.shots = Math.max(0, d.shots - 1)
+  if (!d.shots) k.item = null
+}
+
+/** When a kart that has more of them threw the last one. */
+const fired = new WeakMap<GpKart, number>()
+
 export type Pop = (seat: number, by: number, cause: Cause) => boolean
 
 /** Uses what a driver holds. */
@@ -199,7 +221,8 @@ export function useNow(
   const item = k.item
   if (!item) return
   letGo(gp, k)
-  k.item = null
+  spend(st, k)
+  if (k.item) fired.set(k, tick)
   pushEvent(gp, tick, 'itemFire', k.seat, GP_ITEMS.indexOf(item))
   if (item === 'mushroom') {
     applyBoost(
@@ -303,7 +326,8 @@ export function pressItem(
   pop: Pop,
 ) {
   const gp = race.gp!
-  const edge = use && !k.prevUse
+  const edge =
+    use && !k.prevUse && race.tick - (fired.get(k) ?? -AGAIN) >= AGAIN
   k.prevUse = use ? 1 : 0
   k.prevHold = hold ? 1 : 0
   if (k.rouletteTicks > 0) {
@@ -423,6 +447,23 @@ function home(s: Space, race: Race, p: GpProjectile) {
   p.yaw = wrapPi(p.yaw + Math.max(-most, Math.min(most, wrapPi(want - p.yaw))))
 }
 
+/** A shell on its way to somebody follows them a little, if they turn off. */
+function bend(race: Race, p: GpProjectile) {
+  const o = race.gp!.karts.find((k) => k.seat === p.target)
+  const d = race.battle!.drivers[p.target]
+  if (!o || p.age > BENDS || d.balloons <= 0 || d.room !== p.i) return
+  const v = Math.hypot(p.vx, p.vz)
+  const t = Math.min(0.8, Math.hypot(o.x - p.x, o.z - p.z) / v)
+  const [dx, dz] = [o.x + o.vx * t - p.x, o.z + o.vz * t - p.z]
+  const off = wrapPi(Math.atan2(dx, -dz) - p.yaw)
+  // It has gone past.
+  if (Math.abs(off) > 1.2) return
+  const most = BEND * DT
+  p.yaw = wrapPi(p.yaw + Math.max(-most, Math.min(most, off)))
+  p.vx = fwdX(p.yaw) * v
+  p.vz = fwdZ(p.yaw) * v
+}
+
 export function stepShells(s: Space, race: Race, pop: Pop) {
   const gp = race.gp!
   const st = race.battle!
@@ -440,7 +481,8 @@ export function stepShells(s: Space, race: Race, pop: Pop) {
         home(s, race, p)
         p.vx = fwdX(p.yaw) * SEEKER.speed
         p.vz = fwdZ(p.yaw) * SEEKER.speed
-      }
+      } else if (p.kind === 'bouncer' && !p.bounce && p.target >= 0)
+        bend(race, p)
       p.x += p.vx * DT
       p.z += p.vz * DT
       p.vy -= gp.tune.gravity * (floating(st, room) ? 0.1 : 1) * DT
@@ -504,7 +546,7 @@ export function stepShells(s: Space, race: Race, pop: Pop) {
       if (held) {
         const k = gp.karts.find((q) => q.seat === p.owner)
         if (k) {
-          k.item = null
+          spend(st, k)
           k.trail = false
         }
       }
@@ -533,7 +575,7 @@ export function stepShells(s: Space, race: Race, pop: Pop) {
         if (h.bounce === HELD) {
           const k = gp.karts.find((o) => o.seat === h.owner)
           if (k) {
-            k.item = null
+            spend(st, k)
             k.trail = false
           }
         }
@@ -569,12 +611,13 @@ export function takeBoxes(s: Space, race: Race) {
       const b = spots[i]
       const lift = floating(st, d.room) ? 3 : 1.7
       if (Math.abs(k.y - b.y) > lift) continue
-      if (Math.hypot(k.x - b.x, k.z - b.z) > 1.9) continue
+      if (Math.hypot(k.x - b.x, k.z - b.z) > 2.6) continue
       gp.boxes[i].cool = gp.tune.boxRespawn
       pushEvent(gp, race.tick, 'box', k.seat, i)
       if (k.item || k.rouletteTicks > 0) continue
       k.pickups = (k.pickups ?? 0) + 1
       k.item = rollItem(race, k.seat, k.pickups)
+      d.shots = SHOTS[k.item as 'bouncer'] ?? 1
       k.rouletteTicks = gp.tune.rouletteTicks
       pushEvent(gp, race.tick, 'roulette', k.seat, GP_ITEMS.indexOf(k.item))
     }
