@@ -231,8 +231,11 @@ function holdOff(
       along *= 1 - loss
       along *= tune.wallSlideKeep + (1 - tune.wallSlideKeep) * (1 - impact)
       // A wall turns a kart and never stops it.
-      if (driveGas[k.seat] && k.mode === 'ground')
+      if (driveGas[k.seat] && k.mode === 'ground') {
         along = Math.max(along, Math.min(speed, k.stats.speed) * GLANCE)
+        d.glance = want
+        d.glanceT = TURNS
+      }
       k.vx = tx * along + nx * out
       k.vz = tz * along + nz * out
       if (along > -0.4 && k.mode === 'ground')
@@ -256,6 +259,8 @@ function holdOff(
 
 /** Part of its speed that a kart keeps that drives straight at a wall. */
 const GLANCE = 0.68
+/** Ticks that a wall takes to turn it. */
+const TURNS = 16
 
 /** How far it is free along a wall, up to 9 m. */
 function roomy(s: Space, k: GpKart, room: number, tx: number, tz: number) {
@@ -489,6 +494,16 @@ export function stepKart(
   sm.yaw = k.yaw
   sm.ty = grounded ? slope(s, d.room, k, d.on) : 0
   sm.surface = k.surface === 'water' ? 'road' : k.surface
+  const swept =
+    d.glanceT > 0 && grounded && gas ? speedXZ(k) : ((d.glanceT = 0), 0)
+  if (swept) {
+    d.glanceT--
+    // Whoever steers the other way on purpose may.
+    const off = wrapPi(d.glance - k.yaw)
+    if (off * driveSteer[seat] < 0 && Math.abs(driveSteer[seat]) > 0.6)
+      d.glanceT = 0
+    else k.yaw = wrapPi(k.yaw + off * 0.2)
+  }
   if (free) {
     const steer = driveOpen(
       gp,
@@ -501,6 +516,13 @@ export function stepKart(
     legacy.turn += (steer - legacy.turn) * 0.28
     if (grounded && brake && Math.abs(steer) > 0.35) swing(s, k, d.room, steer)
   } else legacy.turn *= 0.8
+  if (swept > 1) {
+    // The tires do not eat up the speed that the wall has left.
+    const v = speedXZ(k)
+    const keep = v > 0.1 && v < swept ? (swept / v) * 0.995 : 1
+    k.vx *= keep
+    k.vz *= keep
+  }
   k.skid = grounded && brake && speedXZ(k) > 7
 
   if (!grounded && light) {

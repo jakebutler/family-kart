@@ -64,7 +64,7 @@ import {
 } from './types'
 
 /** How long nothing can touch a driver who has just lost a balloon. */
-export const MERCY = Math.round(2.4 * HZ)
+export const MERCY = Math.round(2.8 * HZ)
 /** When the last part begins, and when it is over whatever happens. */
 export const SUDDEN_AT = 90 * HZ
 export const LIMIT = 150 * HZ
@@ -163,6 +163,8 @@ function blankDriver(seat: number): BattleDriver {
     aimT: 0,
     locked: false,
     shots: 0,
+    glance: 0,
+    glanceT: 0,
   }
 }
 

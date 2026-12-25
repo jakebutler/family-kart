@@ -138,6 +138,8 @@ function blank(seat: number): BattleDriver {
     aimT: 0,
     locked: false,
     shots: 0,
+    glance: 0,
+    glanceT: 0,
   }
 }
 

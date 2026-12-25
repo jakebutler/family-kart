@@ -167,7 +167,9 @@ describe('rules', () => {
   })
 
   it('never stops a kart at a wall that drives on', () => {
-    const { race, a } = pair()
+    const race = go(start('park', 1, [0]))
+    const a = kart(race, 0)
+    Object.assign(a, { x: 0, y: 0, z: -21, yaw: Math.PI / 2 })
     a.vx = a.stats.speed
     const gas = new Map([[0, { steer: 0, brake: false, gas: true }]])
     let slow = Infinity
@@ -176,7 +178,7 @@ describe('rules', () => {
       if (a.mode === 'ground' && t > 30)
         slow = Math.min(slow, Math.hypot(a.vx, a.vz))
     }
-    expect(slow).toBeGreaterThan(a.stats.speed * 0.3)
+    expect(slow).toBeGreaterThan(a.stats.speed * 0.6)
   })
 
   it('throws a shell to where whoever is aimed at will be', () => {
@@ -338,7 +340,7 @@ describe('rules', () => {
     race.battle!.clock = 118 * 60
     race.battle!.sudden = 90 * 60
     const told: number[] = []
-    for (let i = 0; i < 200 && drivers[0].balloons === 3; i++) {
+    for (let i = 0; i < 200 && drivers[0].balloons === START_BALLOONS; i++) {
       Object.assign(a, { x: 0, z: -21, vx: 0, vz: 0 })
       stepBattle(race, new Map())
       for (const e of race.gp!.events)
@@ -346,7 +348,7 @@ describe('rules', () => {
       if (i === 30) expect(refuge(race, 0)).toMatchObject({ x: 0, gone: true })
     }
     expect(told).toEqual([0, 1, 2, 3])
-    expect(drivers[0].balloons).toBe(2)
+    expect(drivers[0].balloons).toBe(START_BALLOONS - 1)
     expect(race.gp!.events.map((e) => e.kind)).toContain('balloon')
   })
 
@@ -424,7 +426,7 @@ describe('rules', () => {
   }
 
   it('lets Expert drivers beat those of Family', () => {
-    const r = contest(() => bot('hard'), 'easy', false)
+    const r = contest(() => bot('hard'), 'easy', false, 12)
     expect(r.wins).toBeGreaterThan(0.6)
     expect(r.pops).toBeGreaterThan(0.6)
   }, 1_800_000)

@@ -18,33 +18,39 @@ const MID = { x: 0, z: -4 }
 // the way.
 b.disc('bandstand', MID.x, MID.z, 8.5, 0.5, { drive: true, spin: 0.5 })
 
-/** The bridge: its deck, and how far out the round piers stand. */
-const DECK = { z: 18.5, wide: 10.5, y: 3, thick: 0.45, pier: 12.5, ramp: 12 }
+/** The bridge: its deck, how far out its ramps begin, and their length. */
+const DECK = { z: 18.5, wide: 10.5, y: 3, thick: 0.45, end: 9.5, ramp: 13 }
 {
-  const { z, wide, y, thick, pier, ramp } = DECK
-  b.box('bridge', 0, z, wide, 2 * pier, y, {
+  const { z, wide, y, thick, end, ramp } = DECK
+  b.box('bridge', 0, z, wide, 2 * end, y, {
     yaw: half,
     y0: y - thick,
     drive: true,
   })
+  // Below the deck, the end of a ramp has round corners. These stay lower
+  // than the ramp that they reach into, so nobody on top feels them.
+  const round = 1.5
+  const top = y * (1 - round / ramp)
   for (const s of [-1, 1]) {
-    b.ramp('ramp', s * (pier + ramp / 2), z, wide, ramp, -s * half, 0, y, {
+    b.ramp('ramp', s * (end + ramp / 2), z, wide, ramp, -s * half, 0, y, {
       style: s < 0 ? 0 : 1,
     })
-    b.disc('pier', s * pier, z, wide / 2, y, { drive: true, style: s })
+    b.box('pier', s * (end - round / 2), z, round, wide - 2 * round, top)
+    for (const e of [-1, 1])
+      b.disc('corner', s * end, z + e * (wide / 2 - round), round, top)
   }
 }
 
 // The fountain: the water carries a kart.
-b.disc('fountain', -33, -3, 5, 0.5, { drive: true })
-b.disc('carousel', 33, -3, 5, 5.4)
+b.disc('fountain', -33, MID.z, 5, 0.5, { drive: true })
+b.disc('carousel', 33, MID.z, 5, 5.4)
 b.disc('gift', -26, -19, 3.6, 4.6)
 
 // Two that face each other across the middle, one up the bridge, and one that
 // makes a jump out of a hill.
 b.pad(-15, MID.z, half)
 b.pad(15, MID.z, -half)
-b.pad(29.5, DECK.z, -half)
+b.pad(27.5, DECK.z, -half)
 b.pad(14.5, -21, half)
 
 /** Boxes abreast for whoever comes along `yaw`, `gap` metres apart. */
@@ -101,11 +107,12 @@ export const PARK = finish(b, {
     ...row(-38.5, 16, 0, 2, 2),
     ...row(30, -21, half, 2, 2),
     ...row(37, DECK.z, half, 3),
-    ...row(-45, -6, 0, 2),
-    ...row(45, -4, 0, 2),
+    ...row(-37, -23, -half / 2, 2),
+    ...row(-45, MID.z, 0, 2),
+    ...row(45, MID.z, 0, 2),
   ],
   spawns: [start(-28, 9), start(28, 9), start(15, -29), start(-15, -29)],
-  springs: [{ x: -33, z: -3, y: 0.5, r: 2.6, vy: 11.5, look: 'fountain' }],
+  springs: [{ x: -33, z: MID.z, y: 0.5, r: 2.6, vy: 11.5, look: 'fountain' }],
   swats: [],
   patterns: 1,
   shakes: false,

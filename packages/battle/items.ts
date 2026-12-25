@@ -41,7 +41,9 @@ const BACK = 1.55
 const RADIUS = 0.45
 const REACH = 1.9
 
-const BOUNCER = { speed: 25, bounces: 6, life: 6 * HZ }
+/** Metres a second of a shell that is thrown. */
+export const SHELL = 25
+const BOUNCER = { speed: SHELL, bounces: 6, life: 6 * HZ }
 const SEEKER = { speed: 19, turn: 3.6, life: 8 * HZ, scrapes: 5 }
 /** Shells in one box, and the least time from one to the next. */
 const SHOTS = { bouncer: 3, seeker: 1 }

@@ -5,7 +5,7 @@ import type { GpKart, GpProjectile } from '../gp/types'
 import type { Race } from '../sim'
 import { DARK_WARN } from './drive'
 import { PAW_HIT, PAW_WARN, standing } from './engine'
-import { HELD, HORN } from './items'
+import { HELD, HORN, SHELL } from './items'
 import {
   flood,
   navOf,
@@ -51,16 +51,16 @@ const SKILL = {
     pace: 0.88,
     think: 30,
     wait: 80,
-    aim: 0.16,
+    aim: 0.18,
     spare: 9,
-    eager: 0.7,
+    eager: 0.68,
     dodge: 0.2,
     see: 9,
     shield: 0.15,
     shy: 0,
     sneak: 0,
     waste: 0.25,
-    kind: 0.35,
+    kind: 0.4,
     cuts: false,
     company: 1,
   },
@@ -629,7 +629,7 @@ function decide(
       continue
     }
     // Aim at where it will be.
-    const t = far / 19
+    const t = far / SHELL
     const want = Math.atan2(dx + o.vx * t, -(dz + o.vz * t))
     const err = Math.abs(wrapPi(want - k.yaw + off))
     if (item === 'peel') {
