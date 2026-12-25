@@ -8,15 +8,15 @@ import type { Spot, Spots } from '../../packages/view/battle/spots'
 // laid over the canvas, in the same frame in which that is drawn.
 
 /** Closer than this from behind is worth a warning, in metres. */
-const CLOSE = 16
+const CLOSE = 13
 /** What stands on a pane, in its letters: alone, and beside others. */
-const ALONE = { item: 8.7, radar: 8, top: 2.6, line: 1.6, news: 13, gap: 2.9 }
-const SPLIT = { item: 7, radar: 6.3, top: 1.9, line: 1.5, news: 9.5, gap: 2.5 }
+const ALONE = { item: 8.7, radar: 8, top: 2.6, line: 1.6, news: 13, gap: 3.4 }
+const SPLIT = { item: 7, radar: 6.3, top: 1.9, line: 1.5, news: 9.5, gap: 3 }
 
 const BALLOON =
   '<svg viewBox="0 0 24 27" aria-hidden="true"><path d="M12 1c6 0 10 4.600 10 10.500S16.500 23 12.900 24.200L14.500 26.500h-5l1.600-2.300C7.500 23 2 17.400 2 11.500S6 1 12 1z" fill="var(--c)" stroke="#fff" stroke-width="2.400"/></svg>'
 const DROP =
-  '<svg class="bt-who-drop" viewBox="-50 -62 100 112" aria-hidden="true"><path d="M0-60L24-33A40 40 0 1 1-24-33Z" fill="var(--c)" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>'
+  '<svg class="bt-who-drop" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0-74L31-26A40 40 0 1 1-31-26Z" fill="var(--c)" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>'
 /** Four arcs that stand apart, and close to a ring. */
 const RING =
   '<svg viewBox="-50 -50 100 100" aria-hidden="true">' +
@@ -61,14 +61,15 @@ export class Aims {
   /** Pixels in a letter. */
   private em = 16
   private last = 0
+  private own?: Omit<Rim, 'w' | 'h'>
   private size: ResizeObserver
   private shown = true
   private r = 0
 
-  /** `alone`: a picture that fills the screen has more room at its rim. */
+  /** `rim`: what stands on this pane, if it is not one of the TV. */
   constructor(
-    private pane: HTMLElement,
-    private rim: Partial<typeof ALONE> = {},
+    pane: HTMLElement,
+    private rim?: (em: number) => Omit<Rim, 'w' | 'h'>,
   ) {
     aimsCss()
     const { box } = this
@@ -87,6 +88,7 @@ export class Aims {
     this.w = this.box.clientWidth
     this.h = this.box.clientHeight
     this.em = parseFloat(getComputedStyle(this.box).fontSize) || 16
+    this.own = this.rim?.(this.em)
   }
 
   dispose() {
@@ -146,15 +148,12 @@ export class Aims {
     const target = spots.others.find((o) => o.seat === spots.aim)
     this.aim(target, spots)
     const { w, h, em } = this
-    const usual = {
-      ...(h / em > 18 ? ALONE : SPLIT),
-      ...this.rim,
-    }
+    // A picture that fills the screen has more room at its rim.
+    const usual = h / em > 18 ? ALONE : SPLIT
     const rim: Rim = {
-      ...usual,
+      ...(this.own ?? { ...usual, feed: news * usual.line }),
       w: w / em,
       h: h / em,
-      feed: news * usual.line,
     }
     const out = spots.others.filter((o) => o.how === 'out' && !still)
     const places = rimSpots(
@@ -198,7 +197,7 @@ export class Aims {
       x = place!.x * em
       y = place!.y * em
       angle = place!.angle
-      size = clamp(1.32 - o.far / 90, 0.86, 1.25)
+      size = clamp(1.4 - o.far / 72, 0.7, 1.2)
     } else {
       x = o.x * w
       // Over the balloons, or over the wall that hides them.
@@ -320,15 +319,14 @@ export function aimsCss() {
 .bt-who-drop{left:0;top:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 .06em .1em #000a)}
 .bt-who-face{left:.52em;top:.52em;width:1.46em;height:1.46em;border-radius:50%;overflow:hidden;background:#fff3dc}
 .bt-who-face svg{display:block;width:100%;height:100%}
-.bt-who-far{left:50%;top:2.42em;translate:-50% 0;white-space:nowrap;font:900 .68em/1 var(--type);font-style:normal;color:#fff;-webkit-text-stroke:.26em #1c0b22;paint-order:stroke fill}
-.bt-who[data-how='hidden'] .bt-who-far{top:auto;bottom:3.75em}
+.bt-who-far{left:50%;bottom:3.3em;translate:-50% 0;white-space:nowrap;font:900 .68em/1 var(--type);font-style:normal;color:#fff;-webkit-text-stroke:.26em #1c0b22;paint-order:stroke fill}
 .bt-who[data-how='hidden']{filter:saturate(.75) brightness(.92)}
 .bt-who[data-how='hidden'] .bt-who-drop path{stroke-dasharray:9 7}
 .bt-who-lives{display:none}
 .bt-who[data-how='seen'] :is(.bt-who-drop,.bt-who-far){display:none}
 .bt-who[data-how='seen'] .bt-who-face{left:50%;top:50%;width:1.05em;height:1.05em;translate:-50% -50%;box-shadow:0 0 0 .1em var(--c),0 0 0 .17em #fff}
-.bt-who[data-how='seen'] .bt-who-lives{display:flex;gap:.04em;left:50%;bottom:1.92em;translate:-50% 0}
-.bt-who-lives svg{width:.6em;height:.68em;display:block;filter:drop-shadow(0 .03em .05em #000a)}
+.bt-who[data-how='seen'] .bt-who-lives{display:flex;left:50%;bottom:1.92em;translate:-50% 0}
+.bt-who-lives svg{width:.62em;height:.7em;display:block;margin:0 -.09em;filter:drop-shadow(0 .03em .05em #000a)}
 .bt-close{z-index:290!important}
 .bt-close .bt-who-drop{animation:bt-near .32s ease-in-out infinite alternate}
 .bt-close .bt-who-drop path{stroke:#ffe14a;stroke-width:9}

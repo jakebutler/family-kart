@@ -4,8 +4,9 @@ export type Rim = {
   h: number
   /** Down to where the item and its words reach on the left. */
   item: number
-  /** The square of the radar in the lower right corner. */
+  /** How high the radar in the lower right corner is, and how wide if not so. */
   radar: number
+  wide?: number
   /** Down to where the names and balloons reach at the top. */
   top: number
   /** How high the news stand in the lower left corner, and how wide. */
@@ -46,7 +47,7 @@ function legs(r: Rim): Leg[] {
       r.w / 2,
       low,
     ],
-    [r.w / 2, low, r.w - r.radar - half, low],
+    [r.w / 2, low, r.w - (r.wide ?? r.radar) - half, low],
     [right, Math.max(r.top + half, r.h - r.radar - half), right, r.top + half],
   ]
 }

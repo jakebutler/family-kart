@@ -165,8 +165,17 @@ function weigh(seats: number[], frames = 24) {
   return { all, sums }
 }
 
+/** Until everything on the panes has come to rest. */
+async function settle(seats: number[]) {
+  for (const until = performance.now() + 700; performance.now() < until;) {
+    signs(seats)
+    await new Promise(requestAnimationFrame)
+  }
+}
+
 const api = {
   weigh,
+  settle,
   /** Plays on to a second on the clock, with the lenses following at the end. */
   play(to: number, seats: number[]) {
     while ((race.battle!.clock < to * 60 || to < 0) && !race.done) {

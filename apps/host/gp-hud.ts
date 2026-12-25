@@ -355,8 +355,8 @@ function showSticker(pane: HTMLElement, hint: Hint | null) {
   home.innerHTML = hint ? sticker(hint.kind, hint.words) : ''
 }
 
-/** What the driver holds, with the roulette. */
-export function gpItemSlot(k: GpKart, pane: HTMLElement) {
+/** What the driver holds, with the roulette. `count`: if there are several. */
+export function gpItemSlot(k: GpKart, pane: HTMLElement, count = 1) {
   const { seat } = k
   const now = performance.now()
   const slot = ensureSlot(pane)
@@ -388,10 +388,15 @@ export function gpItemSlot(k: GpKart, pane: HTMLElement) {
     title = ''
     hintText = ''
   }
-  const mark = rolling ? 'roll:' + face : face || 'empty'
+  const many = rolling || !face || count < 2 ? '' : 'x' + count
+  const mark = rolling ? 'roll:' + face : (face || 'empty') + many
   if (icon.dataset.face !== mark) {
     icon.dataset.face = mark
-    icon.innerHTML = face ? gpItemSvg(face) : gpEmptyItemSvg()
+    icon.innerHTML = many
+      ? gpItemSvg(face).repeat(count)
+      : face
+        ? gpItemSvg(face)
+        : gpEmptyItemSvg()
   }
   if (name.textContent !== title) name.textContent = title
   if (useHint.textContent !== hintText) useHint.textContent = hintText

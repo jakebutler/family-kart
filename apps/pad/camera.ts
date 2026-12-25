@@ -1,10 +1,12 @@
 import { el, type Status } from '../../packages/contracts'
+import { crew } from '../../packages/contracts/crew'
 import { courseReceiver } from '../../packages/contracts/course'
 import { mixTurn } from '../../packages/gp/rides/turn'
 import { createRace, setRoute, type Race } from '../../packages/sim'
 import { trialTrack } from '../../packages/sim/trial'
 import { raceHud, resetHud } from './hud'
 import type { Track } from '../../packages/view'
+import { colorOf } from '../../packages/view/battle/colors'
 import type { GpTrack, GpView, GpViewMsg } from '../../packages/gp/types'
 import type { ArenaKey } from '../../packages/battle/types'
 
@@ -101,6 +103,42 @@ function interpolate(samples: Snapshot[], now: number): Race {
 
 let blendBattle: ((a: Race, b: Race, mix: number) => Race) | undefined
 const canvas = el<HTMLCanvasElement>('chase')
+/** The marks of a battle over this phone's own picture. */
+let Marks: typeof import('../shared/battle-aims').Aims | undefined
+let marks: InstanceType<NonNullable<typeof Marks>> | undefined
+/** They keep off the thumbs and the names. */
+function thumbs(em: number) {
+  const { height, right } = controller.getBoundingClientRect()
+  const box = (id: string) => el(id).getBoundingClientRect()
+  const [stick, item, brake] = ['stick', 'item', 'brake'].map(box)
+  const mirrored = stick.left > item.left
+  const top = (height * 0.23) / em
+  const [l, r] = [
+    [stick.top, stick.right],
+    [Math.min(item.top, brake.top), right - Math.min(item.left, brake.left)],
+  ]
+  // The other way round it is much the same, so the larger of both will do.
+  const high = (height - Math.min(l[0], r[0])) / em
+  const wide = Math.max(l[1], r[1]) / em
+  return {
+    item: top,
+    top,
+    radar: mirrored ? high : (height - r[0]) / em,
+    wide: mirrored ? wide : r[1] / em,
+    feed: mirrored ? high : (height - l[0]) / em,
+    news: mirrored ? wide : l[1] / em,
+    gap: 3.2,
+  }
+}
+function mark(race: Race, seat: number) {
+  const { battle } = race
+  if (!battle || !Marks) return
+  marks ??= new Marks(controller, thumbs)
+  marks.show(track!.spots(seat), {
+    colors: (race.looks ?? crew).map(colorOf),
+    balloons: battle.drivers.map((d) => d.balloons),
+  })
+}
 const controller = el('controller')
 const toggle = el<HTMLButtonElement>('camera')
 const label = el('viewLabel')
@@ -178,6 +216,8 @@ function dispose() {
   version++
   pending = warmed = false
   track?.dispose()
+  marks?.dispose()
+  marks = undefined
   track = undefined
   gpTrackLocal = null
   gpBase = null
@@ -230,6 +270,7 @@ async function open() {
         gp.setGpTrack(null)
         battle.setArena(key as ArenaKey)
         blendBattle = battle.blendBattle
+        Marks = (await import('../shared/battle-aims')).Aims
         leaveGp = () => battle.setArena(null)
       } else {
         warn()
@@ -300,6 +341,7 @@ function render(now: number) {
       schedule()
       return
     }
+    mark(race, status.seat)
     if (status.phase === 'race') adapt(now)
     else lastDraw = 0
     lastWidth = width

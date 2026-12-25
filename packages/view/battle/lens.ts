@@ -10,6 +10,8 @@ import { clamp } from '../gp/mesh'
 export type LensState = {
   ready: boolean
   yaw: number
+  /** How fast it is turning, in radians a second. */
+  swing: number
   x: number
   y: number
   z: number
@@ -25,6 +27,8 @@ export type LensState = {
   slope: number
   /** How much steeper than usual it looks down, in radians. */
   tilt: number
+  /** How far a roof or a floor keeps it from where it wants to be. */
+  duck: number
   /** How far it looks aside, to somebody whom its driver aims at. */
   aside: number
 }
@@ -32,6 +36,7 @@ export type LensState = {
 export const blankLens = (): LensState => ({
   ready: false,
   yaw: 0,
+  swing: 0,
   x: 0,
   y: 0,
   z: 0,
@@ -43,6 +48,7 @@ export const blankLens = (): LensState => ({
   shake: 0,
   slope: 0,
   tilt: 0,
+  duck: 0,
   aside: 0,
 })
 
@@ -59,8 +65,13 @@ const NEAR = 0.45
 const BACK = 6.7
 const HIGH = 3.4
 const FOV = 65
-/** It never lags further behind a kart that turns than this. */
-const LAG = 0.5
+/**
+ * How firmly it turns after its kart. It takes up a turn softly and comes out
+ * of it softly, for karts here swing round within a second. And it never lags
+ * so far behind that the way ahead leaves the picture.
+ */
+const FIRM = 10
+const LAG = 0.6
 /** The most that it looks aside, and how much of the way to somebody. */
 const ASIDE = 0.15
 const PART = 0.4
@@ -207,11 +218,16 @@ export function frameLens(
     1 - Math.exp(-dt / Math.max(0.01, seconds))
   const spin = k.mode === 'spin'
   if (!spin) {
-    st.yaw = wrapPi(
-      st.yaw + wrapPi(k.yaw - st.yaw) * toward(reduced ? 0.02 : 0.16),
-    )
-    const lag = wrapPi(k.yaw - st.yaw)
-    if (Math.abs(lag) > LAG) st.yaw = wrapPi(k.yaw - Math.sign(lag) * LAG)
+    const firm = reduced ? 3 * FIRM : FIRM
+    const off = wrapPi(st.yaw - k.yaw)
+    const push = (st.swing + firm * off) * dt
+    const calm = Math.exp(-firm * dt)
+    st.swing = (st.swing - firm * push) * calm
+    let lag = wrapPi((off + push) * calm)
+    // Quicker, but never at once: after a spin a kart may look anywhere.
+    const over = Math.abs(lag) - LAG
+    if (over > 0) lag -= Math.sign(lag) * over * toward(0.16)
+    st.yaw = wrapPi(k.yaw + lag)
   }
   st.x += (k.x - st.x) * toward(0.05)
   st.z += (k.z - st.z) * toward(0.05)
@@ -322,9 +338,12 @@ export function frameLens(
       (cz - beyond.z) * Math.cos(beyond.yaw)
   const outside = side !== null && side < 0
   if (!outside) {
-    const top = roofAt(space, room, cx, cz, Math.min(cy, k.y + 0.8))
-    cy = Math.min(cy, Math.max(top - 0.3, k.y + 1.1))
-    cy = Math.max(cy, floorAt(space, room, cx, cz, st.y + 0.4) + 0.5)
+    // A deck that it looks over is no roof.
+    const top = roofAt(space, room, cx, cz, under ? k.y + 0.8 : cy - 0.6)
+    let y = Math.min(cy, Math.max(top - 0.3, k.y + 1.1))
+    y = Math.max(y, floorAt(space, room, cx, cz, Math.max(st.y, y - 1)) + 0.5)
+    st.duck += (y - cy - st.duck) * toward(y < cy + st.duck ? 0.06 : 0.12)
+    cy += st.duck
   }
   const shake = reduced ? 0 : st.shake * 0.5
   cam.position.set(

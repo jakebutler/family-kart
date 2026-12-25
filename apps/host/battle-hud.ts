@@ -26,7 +26,6 @@ import {
   gpItemSlot,
   gpSay,
   gpSigns,
-  gpTeachItem,
   gpTeachOnce,
   seatName,
 } from './gp-hud'
@@ -327,7 +326,13 @@ export function battleHud(
     list.dataset.key = key
     list.innerHTML = feed.map((l) => `<p>${l.html}</p>`).join('')
   }
-  if (inPlay) gpItemSlot(k, pane)
+  if (inPlay) {
+    gpItemSlot(k, pane, d.shots)
+    const box = pane.querySelector<HTMLElement>('.gp-item')!
+    const shots = k.item && k.rouletteTicks <= 0 && d.shots > 1 ? d.shots : 0
+    if (box.dataset.shots !== String(shots)) box.dataset.shots = String(shots)
+    box.classList.toggle('bt-fire', d.locked)
+  }
   if (!canvas.hidden) {
     const v = radarOf(race)
     if (v) {
@@ -361,10 +366,16 @@ export function battleHud(
     if (race.gp!.flow === 'race' && inPlay) {
       gpTeachOnce(
         'kart:btTaught',
-        'Drive through a ? box, then pop the balloons of the others. The last one with a balloon wins!',
+        `Drive at somebody. When the ring closes, press ${pad ? 'ITEM' : 'X'}!`,
         6000,
       )
-      gpTeachItem(k, pad)
+      // Not all at once: this one when it is of use.
+      if (race.battle!.clock > 14 * 60)
+        gpTeachOnce(
+          'kart:btSpin',
+          `Somebody behind you? Hold ${pad ? 'BRAKE' : '↓'} and steer to spin round!`,
+          5200,
+        )
     }
   }
   if (painted !== race.tick) {
@@ -418,9 +429,20 @@ export function battleHudCss() {
 .bt-pane .bt-feed em{font-style:normal;color:#fff;background:#d5213c;border-radius:.3em;padding:.12em .36em}
 @keyframes bt-line{0%{transform:translateX(-1.5em);opacity:0}100%{transform:none;opacity:1}}
 .bt-pane .over{top:16%}
+#views:is(.players3,.players4) .bt-pane .gp-alerts{top:17%;left:58%;width:80%;font-size:.78em}
 .bt-line{display:flex;align-items:center;gap:.6em}
+.bt-pane .gp-item:not([data-shots='0']) .gp-item-icon{position:relative}
+.bt-pane .gp-item:not([data-shots='0']) .gp-item-icon svg{position:absolute;width:60%!important;height:60%!important;left:47%;top:46%}
+.bt-pane .gp-item:not([data-shots='0']) .gp-item-icon svg:first-child{left:20%;top:-6%}
+.bt-pane .gp-item:not([data-shots='0']) .gp-item-icon svg:nth-child(2){left:-7%}
+.bt-pane .gp-item[data-shots='2'] .gp-item-icon svg{width:64%!important;height:64%!important;left:0;top:0}
+.bt-pane .gp-item[data-shots='2'] .gp-item-icon svg:nth-child(2){left:38%;top:38%}
+.bt-pane .gp-item[data-shots='3'] .gp-item-name::after{content:' ×3'}
+.bt-pane .gp-item[data-shots='2'] .gp-item-name::after{content:' ×2'}
+.bt-pane .gp-item.bt-fire .gp-item-box{border:.16em solid #ff2036;background:#ffe14a;animation:bt-fire .32s ease-in-out infinite alternate}
+@keyframes bt-fire{to{transform:scale(1.1);box-shadow:0 .16em 0 #14041480,0 0 1.2em #ff2036}}
 @keyframes bt-hit{0%{transform:scale(1.5);background:#c4122f}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.bt-pane .bt-lives.hit,.bt-pane .bt-feed p,.bt-pane .bt-away.gone{animation:none}}
+@media (prefers-reduced-motion:reduce){.bt-pane .bt-lives.hit,.bt-pane .bt-feed p,.bt-pane .bt-away.gone,.bt-pane .gp-item.bt-fire .gp-item-box{animation:none}}
 `
   document.head.append(style)
 }

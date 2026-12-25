@@ -91,6 +91,7 @@ const snap = async (label, by, clear) => {
     ([seats, by, clear]) => window.battle.draw(seats, by, clear),
     [by ? [0] : seats, by, clear],
   )
+  if (hud && !by) await page.evaluate((s) => window.battle.settle(s), seats)
   const file = `${out}/${arena}-${name}${label}.png`
   await page.screenshot({ path: file, timeout: 300000 })
   console.log(file, JSON.stringify(stats))
