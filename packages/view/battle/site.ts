@@ -71,6 +71,8 @@ export type ArenaLook = {
   pads?: true
   /** Grass on ground of kind `leaf`, 0 for none. */
   grass?: number
+  /** Share of the light of pops and hits, for places that are white already. */
+  glare?: number
 }
 
 /** What an arena's look draws with. */

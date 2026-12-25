@@ -99,6 +99,8 @@ export function buildFx(
   theme: Theme,
   decals: Decals,
   shells: Shells,
+  /** How strongly flashes light up what is round them. Snow needs less. */
+  glare = 1,
 ) {
   const motes = new Particles(caps.particles, caps.more ?? 1)
   const weather = new Weather(caps.drops ?? 0)
@@ -121,7 +123,7 @@ export function buildFx(
     reach: number,
     k: number,
     span = 0.35,
-  ) => flashes.push({ x, y, z, color, reach, k, span, life: span })
+  ) => flashes.push({ x, y, z, color, reach, k: k * glare, span, life: span })
   const waves: Wave[] = []
   let lastTick = -1
   /** How the road lies under what is being drawn, if it is not level. */

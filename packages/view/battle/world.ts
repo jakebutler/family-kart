@@ -223,7 +223,14 @@ export class BattleWorld extends GpWorld {
     pen.fine = 0
     this.decals = new Decals(260)
     this.shells = new Shells(phone ? 48 : 96)
-    this.fx = buildFx(track, this.caps, this.theme, this.decals, this.shells)
+    this.fx = buildFx(
+      track,
+      this.caps,
+      this.theme,
+      this.decals,
+      this.shells,
+      arena.glare,
+    )
     if (film) {
       const { solid } = this.scenery
       yield 'effects'

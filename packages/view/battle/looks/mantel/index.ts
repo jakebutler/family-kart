@@ -99,6 +99,7 @@ const BLOCKS: Record<string, Draw> = Object.assign(
  * two towns of the family in it, and the living room all around.
  */
 export const MANTEL_LOOK: ArenaLook = {
+  glare: 0.35,
   sky: [
     {
       ...SKIES.night,
