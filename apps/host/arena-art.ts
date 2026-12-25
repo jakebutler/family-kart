@@ -364,7 +364,7 @@ export const arenas: Record<
   park: {
     name: 'Balloon Park',
     place: 'The wide lawn',
-    tease: 'One big bridge, a fountain that throws you up, nowhere to hide',
+    tease: 'One big bridge and nowhere to hide',
     color: '#8ff0a4',
   },
   fort: {
