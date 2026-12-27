@@ -1,5 +1,13 @@
 import * as T from 'three'
-import { Bag, geometryFrom, hash, ink, rawSteps } from './mesh'
+import {
+  Bag,
+  geometryFrom,
+  hash,
+  ink,
+  kindOf,
+  plantlike,
+  rawSteps,
+} from './mesh'
 import type { Raw } from './normals'
 import type { GpCaps } from './quality'
 import { type Model, sketch, type Spot } from './stamps'
@@ -330,7 +338,7 @@ export class Clones {
   constructor(
     spots: readonly Spot[],
     private caps: GpCaps,
-    paint: (fading: boolean) => T.Material,
+    paint: (fading: boolean, plants: boolean) => T.Material,
     run: Run = rush,
   ) {
     this.group.matrixAutoUpdate = false
@@ -339,7 +347,7 @@ export class Clones {
 
   private *raise(
     spots: readonly Spot[],
-    paint: (fading: boolean) => T.Material,
+    paint: (fading: boolean, plants: boolean) => T.Material,
   ): Steps<void> {
     const by = new Map<Model, Spot[]>()
     for (const s of spots) {
@@ -351,6 +359,7 @@ export class Clones {
     const { first } = DETAIL[this.caps.quality]
     const raws: Raw[] = []
     const shapes = new Map<Model, Shape[]>()
+    const green = new Set(by.keys())
     let start = 0
     for (const model of by.keys()) {
       const own: Shape[] = []
@@ -358,6 +367,8 @@ export class Clones {
       for (let level = Math.min(first, last); level <= last; level++) {
         const raw = yield* template(model, level, this.caps.quality === 'low')
         raws.push(raw)
+        for (let i = 2; i < raw.fx.length; i += 4)
+          if (!plantlike(kindOf(raw.fx[i]))) green.delete(model)
         own[level] = { start, count: raw.idx.length }
         start += raw.idx.length
       }
@@ -366,8 +377,16 @@ export class Clones {
     const all = geometryFrom(yield* joined(raws))
     this.all = all
     yield 'clones'
-    const [solid, faded] = [paint(false), paint(true)]
+    const paints = new Map<string, T.Material>()
+    const paintOf = (fading: boolean, plants: boolean) => {
+      const key = `${fading} ${plants}`
+      const mat = paints.get(key) ?? paint(fading, plants)
+      paints.set(key, mat)
+      return mat
+    }
     for (const [model, list] of by) {
+      const plants = green.has(model)
+      const [solid, faded] = [paintOf(false, plants), paintOf(true, plants)]
       const own = shapes.get(model)!
       const crew = (mat: T.Material, level: number) => {
         const shape = own[level]

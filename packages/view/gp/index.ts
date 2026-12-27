@@ -277,7 +277,8 @@ export class GpWorld {
         new Clones(
           stamps,
           this.caps,
-          (fading) => sceneryMaterial(true, fading ? 'CLONE_FADING' : 'CLONED'),
+          (fading, plants) =>
+            sceneryMaterial(true, fading ? 'CLONE_FADING' : 'CLONED', plants),
           run,
         ),
     )

@@ -168,7 +168,8 @@ export class BattleWorld extends GpWorld {
         new Clones(
           [...this.scenery.stamps, ...(this.around?.stamps ?? [])],
           this.caps,
-          (fading) => sceneryMaterial(true, fading ? 'CLONE_FADING' : 'CLONED'),
+          (fading, plants) =>
+            sceneryMaterial(true, fading ? 'CLONE_FADING' : 'CLONED', plants),
           run,
         ),
     )

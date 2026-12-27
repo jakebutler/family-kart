@@ -2,7 +2,7 @@ import * as T from 'three'
 import { CLONE_FADE, CLONE_PARS } from './clones'
 import { lit, litDefines, litKey, LIT_PARS, look, PEEP_PARS } from './light'
 import { clamp, hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG } from './mesh'
-import { relief, RICH, RICH_VERTEX } from './paint'
+import { relief, RICH, RICH_PLANT, RICH_VERTEX } from './paint'
 import { rush, type Steps } from './steps'
 import { WAY_PARS } from './way'
 
@@ -330,6 +330,8 @@ export function sceneryMaterial(
   both = false,
   /** For `Clones`, and for those that change from one level to the next. */
   clones: 'CLONED' | 'CLONE_FADING' | null = null,
+  /** Only what `plantlike` allows. */
+  plants = false,
 ): T.Material {
   clock.uNoise.value ??= rush(grain())
   const side = both ? T.DoubleSide : T.FrontSide
@@ -346,7 +348,10 @@ export function sceneryMaterial(
       uniforms: { ...clock, ...lit },
       side,
     }
-    const mat = new T.ShaderMaterial({ ...make, fragmentShader: RICH })
+    const mat = new T.ShaderMaterial({
+      ...make,
+      fragmentShader: plants ? RICH_PLANT : RICH,
+    })
     const bare = new T.ShaderMaterial({
       ...make,
       fragmentShader: BARE,

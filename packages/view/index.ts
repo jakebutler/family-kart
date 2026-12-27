@@ -288,7 +288,7 @@ export class Track {
     const calm = () =>
       each.length > 3 &&
       Math.min(...each.slice(-3)) > 0.85 * Math.min(...each.slice(0, -3))
-    for (let sum = 0; each.length < 40 && sum < 2500 && !calm(); ) {
+    for (let sum = 0; each.length < 40 && sum < 2500 && !calm();) {
       await breathe()
       const from = performance.now()
       this.draw(race)

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { CLONE_FADE } from './clones'
 import { CALMED, LIT_PARS, PEEP_PARS } from './light'
-import { hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG } from './mesh'
+import { hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG, plantlike } from './mesh'
 import { SKIN_PARS, skinAt, type SkinName } from './skins'
 import type { Steps } from './steps'
 import { WAY_PARS } from './way'
@@ -405,13 +405,18 @@ ${CLONE_FADE}
   float dirtier = 1.0;
 
   // On the road: metres along and across it, and its best line.
+#ifdef CLONED
+  // Clones are no road. Said like this, all that is about one drops out.
+  const bool paved = false, fence = false;
+#else
   bool paved = vLane.y > 4.0 && level && (vFx.w <= 0.0 || vFx.w > 0.5);
+  bool fence = vLane.y < -4.0 && !level;
+#endif
   bool laid = vLane.y > 1604.0;
   float s = vLane.y - (laid ? 1608.0 : 8.0);
   float lat = vLane.x;
   vec2 wide = fwidth(vLane) + 1e-4;
   // Beside it: metres along a barrier and above the road.
-  bool fence = vLane.y < -4.0 && !level;
   vec4 way = vec4(0.0);
   // Metres from the best line, how much wheels wear this spot, and to the edge.
   float off = 0.0, worn = 0.0, hard = 0.0, edge = 9.0;
@@ -944,3 +949,11 @@ ${CLONE_FADE}
   gl_FragColor = vec4(airOver(gloomy(max(sum, vec3(0.0)), vPlace), vPlace), share);
   #include <colorspace_fragment>
 }`
+
+/**
+ * The same for trees, bushes and flowers alone, without what the shader knows of anything else. It
+ * draws the same picture, and a wood is a great many small leaves.
+ */
+export const RICH_PLANT = (Object.keys(KIND) as (keyof typeof KIND)[])
+  .filter((k) => !plantlike(KIND[k]))
+  .reduce((text, k) => text.replaceAll(IS(k), 'false'), RICH)
