@@ -46,8 +46,12 @@ import type {
 } from './types'
 import { GP_ITEMS } from './types'
 
-const BOX_HOVER = 1.15
-const BOX_PAD = 1.25
+/** Metres from the road to the middle of an item box. */
+export const BOX_HOVER = 1.55
+/** How far beside a kart a box may be for a driver who can use it. */
+const BOX_PAD = 2
+/** How near a box has to be to break when its item is of no use. */
+const BOX_TOUCH = 1.25
 const COIN_PAD = 0.85
 const COIN_Y = 2.6
 const TRAIL_BACK = 1.5
@@ -844,25 +848,38 @@ function pickupBoxes(race: Race, track: GpTrack, k: GpKart) {
   const gp = race.gp as GpState
   const tick = race.tick
   const at3 = spotsOf(track).box
-  const r = kartRadius(k, gp.tune) + BOX_PAD
-  const r2 = r * r
+  // Whoever has an item only breaks what they touch, and leaves the rest of the
+  // row to others.
+  const full = k.item != null || k.rouletteTicks > 0
+  // Flyers and swimmers have a height to find too, so they reach further.
+  const free = k.mode === 'glide' || k.mode === 'swim'
+  const r =
+    kartRadius(k, gp.tune) + (full ? BOX_TOUCH : BOX_PAD + (free ? 0.8 : 0))
+  const high = free ? 3.2 : 2.4
+  // Between two boxes the nearer one is enough.
+  let near = r * r
+  let found = -1
   for (let b = 0; b < gp.boxes.length; b++) {
     const dx = k.x - at3[b * 3]
     if (dx > r || dx < -r) continue
     const dz = k.z - at3[b * 3 + 2]
-    if (dx * dx + dz * dz > r2) continue
+    const d2 = dx * dx + dz * dz
+    if (d2 > near) continue
     const dy = k.y - at3[b * 3 + 1]
-    const box = gp.boxes[b]
-    if (dy > 2.4 || dy < -2.4 || box.cool > 0) continue
-    box.cool = gp.tune.boxRespawn
-    pushEvent(gp, tick, 'box', k.seat, box.id)
-    if (k.item != null || k.rouletteTicks > 0) continue
-    const n = n0(k.pickups)
-    k.item = rollGpItem(race, k.seat, box.id, Math.max(1, k.lap), n)
-    k.pickups = n + 1
-    k.rouletteTicks = gp.tune.rouletteTicks
-    pushEvent(gp, tick, 'roulette', k.seat, GP_ITEMS.indexOf(k.item))
+    if (dy > high || dy < -high || gp.boxes[b].cool > 0) continue
+    near = d2
+    found = b
   }
+  if (found < 0) return
+  const box = gp.boxes[found]
+  box.cool = gp.tune.boxRespawn
+  pushEvent(gp, tick, 'box', k.seat, box.id)
+  if (full) return
+  const n = n0(k.pickups)
+  k.item = rollGpItem(race, k.seat, box.id, Math.max(1, k.lap), n)
+  k.pickups = n + 1
+  k.rouletteTicks = gp.tune.rouletteTicks
+  pushEvent(gp, tick, 'roulette', k.seat, GP_ITEMS.indexOf(k.item))
 }
 
 function pickupCoins(race: Race, track: GpTrack, k: GpKart) {

@@ -32,6 +32,7 @@ import { Clones } from '../gp/clones'
 import { type Place, STILL, Surroundings } from '../gp/env'
 import { lit, look } from '../gp/light'
 import { pen } from '../gp/mesh'
+import { BOX_HOVER } from '../../gp/items'
 import { buildPickups } from '../gp/pickups'
 import type { Film } from '../gp/quality'
 import { fineOf, Plot, reachOf, Scenery } from '../gp/scenery'
@@ -198,7 +199,8 @@ export class BattleWorld extends GpWorld {
       def.boxes.map((b) => ({
         ...b,
         y:
-          floorAt(this.space, roomOf(def, b.x, b.z), b.x, b.z, b.y + 0.2) + 1.1,
+          floorAt(this.space, roomOf(def, b.x, b.z), b.x, b.z, b.y + 0.2) +
+          BOX_HOVER,
       })),
     )
     if (!arena.pads)
@@ -221,7 +223,7 @@ export class BattleWorld extends GpWorld {
     this.spare = new Spare(def)
     this.ring = new Ring(def)
     pen.fine = 0
-    this.decals = new Decals(260)
+    this.decals = new Decals(320)
     this.shells = new Shells(phone ? 48 : 96)
     this.fx = buildFx(
       track,

@@ -41,7 +41,7 @@ Numbers are for the ground that people really use, in metres.
 7. **Somebody to hit.** Not so large that one drives about alone. The middle
    draws people in.
 
-Boxes are taken from 2.6 m away. The new turning circle is about 10 m across at
+Boxes are taken from 3.2 m away, or 2.6 m with an item in hand. The new turning circle is about 10 m across at
 full speed, and a kart that brakes and steers swings round on the spot.
 
 ## The three
