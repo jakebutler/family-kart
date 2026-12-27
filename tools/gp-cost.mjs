@@ -2,7 +2,7 @@
 //   node tools/gp-cost.mjs lindsay falls        or `courses` for all six
 //   --size 960x540   the whole canvas      --panes 4   --lap 2
 //   --at 200,900     stations              --frames 6  frames at each
-//   --quality high   --trim 0|1|2
+//   --quality high   --trim 0|1|2          --fine 0.52  pixels along an edge
 //   --split 1        also waits after each step, to time it by itself
 //   --parts 1        what a frame costs without each of its parts
 //   --chip 1         in a window of Google Chrome, on the real graphics chip
@@ -29,6 +29,7 @@ const stops = option('at', '')
 const many = Number(option('frames', '6'))
 const quality = option('quality', 'high')
 const trim = option('trim', '0')
+const fine = Number(option('fine', '1'))
 const split = option('split', '') === '1'
 const dry = option('dry', '') === '1'
 const parts = option('parts', '') === '1'
@@ -69,7 +70,7 @@ const html = `<!doctype html><body style="margin:0"><canvas id="screen" style="p
   .join('')}</div></body>`
 
 /** Runs in the page. Times each step of so many frames at each station. */
-async function weigh({ stops, many, panes, split, dry, parts }) {
+async function weigh({ stops, many, panes, split, dry, parts, fine, trim }) {
   const lab = window.gpLab
   const world = lab.world()
   const gl = lab.renderer.getContext()
@@ -97,6 +98,7 @@ async function weigh({ stops, many, panes, split, dry, parts }) {
     }
   }
   lab.pane(panes)
+  world.fineness = fine
   await lab.draw(3)
   time(world, 'update')
   time(world, 'camera')
@@ -127,12 +129,12 @@ async function weigh({ stops, many, panes, split, dry, parts }) {
     const without = {
       whole: () => () => {},
       'half the pixels': () => {
-        world.fineness = Math.SQRT1_2
-        return () => (world.fineness = 1)
+        world.fineness = fine * Math.SQRT1_2
+        return () => (world.fineness = fine)
       },
       'a tenth of the pixels': () => {
-        world.fineness = Math.sqrt(0.1)
-        return () => (world.fineness = 1)
+        world.fineness = fine * Math.sqrt(0.1)
+        return () => (world.fineness = fine)
       },
       ...Object.fromEntries(
         [
@@ -205,6 +207,22 @@ async function weigh({ stops, many, panes, split, dry, parts }) {
         set(0)
         return () => set(samples)
       },
+      'half as smooth': () => {
+        const { target } = world.finish
+        const set = (n) => {
+          target.samples = n
+          target.dispose()
+        }
+        const { samples } = target
+        set(samples / 2)
+        return () => set(samples)
+      },
+      'last corner': () => {
+        const ext = gl.getExtension('WEBGL_provoking_vertex')
+        ext?.provokingVertexWEBGL(ext.LAST_VERTEX_CONVENTION_WEBGL)
+        return () =>
+          ext?.provokingVertexWEBGL(ext.FIRST_VERTEX_CONVENTION_WEBGL)
+      },
       'one sun': () => {
         const { shadows } = world
         const plain = shadows.close
@@ -213,7 +231,7 @@ async function weigh({ stops, many, panes, split, dry, parts }) {
       },
       'less finish': () => {
         lab.trim(2)
-        return () => lab.trim(0)
+        return () => lab.trim(trim)
       },
       'outlines first': () => {
         lab.sift(true)
@@ -294,6 +312,8 @@ for (const course of courses) {
     split,
     dry,
     parts,
+    fine,
+    trim: Number(trim),
   })
   kept[course] = got
   if (parts) {

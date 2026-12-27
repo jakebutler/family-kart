@@ -7,9 +7,6 @@ import { rush, type Steps } from './steps'
 /** Longest fur there is, in metres. Corners hold a share of it. */
 export const PELT = 0.12
 
-/** Whose bones have moved since a chip last got them. */
-export const posed = new Set<T.Skeleton>()
-
 export type DollOpts = {
   /** A simpler model that throws the shadow. */
   caster?: T.Object3D
@@ -224,7 +221,6 @@ export class Doll implements Puppet {
       else j.matrixWorld.makeScale(0, 0, 0)
     })
     this.fill()
-    posed.add(this.skeleton)
     // Hidden joints at the end of the list, such as a folded glider, are left
     // out of the draw.
     this.meshes.forEach((m, i) => {
@@ -293,7 +289,6 @@ export class Doll implements Puppet {
       m.removeFromParent()
       m.geometry.dispose()
     }
-    posed.delete(this.skeleton)
     this.skeleton.dispose()
     this.material.dispose()
     this.veil?.dispose()

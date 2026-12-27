@@ -300,7 +300,7 @@ export const fineOf = ({ quality }: Pick<GpCaps, 'quality'>) =>
 export function reachOf({ quality }: GpCaps, split: boolean): Reach {
   if (quality === 'low') return { near: Infinity, far: Infinity }
   if (quality === 'medium')
-    return split ? { near: 18, far: 80 } : { near: 28, far: 130 }
+    return split ? { near: 3, far: 80 } : { near: 28, far: 130 }
   return split ? { near: 3, far: 120 } : { near: MIDDLE, far: 260 }
 }
 

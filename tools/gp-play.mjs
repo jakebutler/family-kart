@@ -144,6 +144,9 @@ try {
           bad: at(0.95),
           worst: at(1),
           code: drawn.reduce((n, d) => n + d[1], 0) / drawn.length,
+          gauge: performance
+            .getEntriesByName('gauge')
+            .flatMap((m) => m.detail.map(Math.round)),
           detail: key ? localStorage.getItem(key) : '',
         }
       }, seconds)
@@ -153,7 +156,8 @@ try {
           `  ${got.rate.toFixed(1)} pictures a second,` +
           ` ms between: middle ${got.middle.toFixed(1)},` +
           ` 95% ${got.bad.toFixed(1)}, worst ${got.worst.toFixed(0)};` +
-          ` code ${got.code.toFixed(1)} ms; ${got.detail}`,
+          ` code ${got.code.toFixed(1)} ms; ${got.detail}` +
+          (got.gauge.length ? ` first frames took ${got.gauge} ms` : ''),
       )
     }
 } finally {
