@@ -15,7 +15,6 @@ import { GpWorld } from '../packages/view/gp'
 import '../packages/view/gp/all'
 import { longest, spent, stroll } from '../packages/view/gp/steps'
 import type { GpQuality } from '../packages/view/gp'
-import { firstCorner } from '../packages/view/chip'
 import { look } from '../packages/view/gp/light'
 import { KIND } from '../packages/view/gp/mesh'
 import { SKIES } from '../packages/view/gp/skies'
@@ -137,7 +136,6 @@ const renderer = new T.WebGLRenderer({
   powerPreference: 'high-performance',
 })
 renderer.autoClear = false
-firstCorner(renderer.getContext())
 // Count every pass of a frame together.
 renderer.info.autoReset = false
 const cameras = Array.from(

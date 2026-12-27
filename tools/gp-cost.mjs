@@ -5,6 +5,7 @@
 //   --quality high   --trim 0|1|2          --fine 0.52  pixels along an edge
 //   --split 1        also waits after each step, to time it by itself
 //   --parts 1        what a frame costs without each of its parts
+//   --only plants    just the parts with this in their names, and the whole
 //   --chip 1         in a window of Google Chrome, on the real graphics chip
 //   --dry 1          only what the browser's own code costs: nothing is drawn
 //   --more '&sift=0' more for the address of the page: see gp-lab.ts
@@ -33,6 +34,7 @@ const fine = Number(option('fine', '1'))
 const split = option('split', '') === '1'
 const dry = option('dry', '') === '1'
 const parts = option('parts', '') === '1'
+const only = option('only', '')
 const chip = option('chip', '') === '1'
 const json = option('json', '')
 const more = option('more', '')
@@ -70,7 +72,17 @@ const html = `<!doctype html><body style="margin:0"><canvas id="screen" style="p
   .join('')}</div></body>`
 
 /** Runs in the page. Times each step of so many frames at each station. */
-async function weigh({ stops, many, panes, split, dry, parts, fine, trim }) {
+async function weigh({
+  stops,
+  many,
+  panes,
+  split,
+  dry,
+  parts,
+  only,
+  fine,
+  trim,
+}) {
   const lab = window.gpLab
   const world = lab.world()
   const gl = lab.renderer.getContext()
@@ -170,6 +182,67 @@ async function weigh({ stops, many, panes, split, dry, parts, fine, trim }) {
           clones.group.visible = true
         }
       },
+      ...Object.fromEntries(
+        Object.entries({
+          'fading plants': (c, k) => k.fading.includes(c),
+          'whole plants': (c, k) => k.whole.includes(c),
+          'near plants': (c, k) =>
+            c !== k.whole.at(-1) && !k.fading.includes(c),
+          'far plants': (c, k) => c === k.whole.at(-1),
+        }).map(([name, test]) => [
+          `no ${name}`,
+          () => {
+            const plain = clones.view
+            clones.view = function (...a) {
+              plain.apply(this, a)
+              for (const k of clones.kinds)
+                for (const c of [...k.whole, ...k.fading])
+                  if (c && test(c, k)) c.mesh.visible = false
+            }
+            return () => (clones.view = plain)
+          },
+        ]),
+      ),
+      // Every corner is worked out, and next to no pixel.
+      ...Object.fromEntries(
+        [
+          ['corners of plants alone', () => clones.group.children],
+          ['corners of scenery alone', () => [scenery.mesh]],
+        ].map(([name, list]) => [
+          name,
+          () => {
+            const box = [...gl.getParameter(gl.VIEWPORT)]
+            const plain = gl.viewport
+            gl.viewport = function (...a) {
+              box.splice(0, 4, ...a)
+              return plain.apply(gl, a)
+            }
+            const old = list().map((m) => [
+              m,
+              m.onBeforeRender,
+              m.onAfterRender,
+            ])
+            for (const [m, before, after] of old) {
+              m.onBeforeRender = function (...a) {
+                before.apply(this, a)
+                plain.call(gl, box[0], box[1], 1, 1)
+              }
+              m.onAfterRender = function (...a) {
+                after.apply(this, a)
+                plain.apply(gl, box)
+              }
+            }
+            return () => {
+              delete gl.viewport
+              for (const [m, before, after] of old)
+                Object.assign(m, {
+                  onBeforeRender: before,
+                  onAfterRender: after,
+                })
+            }
+          },
+        ]),
+      ),
       'three corners a call': () => {
         const all = { drawElements: 1, drawElementsInstanced: 1 }
         for (const [n, at] of Object.entries(all)) {
@@ -217,12 +290,6 @@ async function weigh({ stops, many, panes, split, dry, parts, fine, trim }) {
         set(samples / 2)
         return () => set(samples)
       },
-      'last corner': () => {
-        const ext = gl.getExtension('WEBGL_provoking_vertex')
-        ext?.provokingVertexWEBGL(ext.LAST_VERTEX_CONVENTION_WEBGL)
-        return () =>
-          ext?.provokingVertexWEBGL(ext.FIRST_VERTEX_CONVENTION_WEBGL)
-      },
       'one sun': () => {
         const { shadows } = world
         const plain = shadows.close
@@ -238,6 +305,10 @@ async function weigh({ stops, many, panes, split, dry, parts, fine, trim }) {
         return () => lab.sift(false)
       },
     }
+    without['whole again'] = without.whole
+    for (const k in without)
+      if (only && !/whole( again)?$/.test(k) && !k.includes(only))
+        delete without[k]
     const sums = {}
     for (const s of list) {
       lab.drive(s)
@@ -312,6 +383,7 @@ for (const course of courses) {
     split,
     dry,
     parts,
+    only,
     fine,
     trim: Number(trim),
   })

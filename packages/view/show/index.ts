@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { GpQuality } from '../gp'
 import { beside, lease, type Lease } from '../gp/lease'
-import { firstCorner, picturesCheap } from '../chip'
+import { picturesCheap } from '../chip'
 import { Pace } from '../gp/pace'
 import { stroll } from '../gp/steps'
 import { STAND_Y, STANDS } from './set'
@@ -49,7 +49,6 @@ export class Showroom {
       this.lost = true
     })
     canvas.addEventListener('webglcontextrestored', () => {
-      firstCorner(gl.getContext())
       this.lost = false
       this.world.rest()
     })
@@ -74,7 +73,6 @@ export class Showroom {
     })
     gl.autoClear = false
     const context = gl.getContext()
-    firstCorner(context)
     const info = context.getExtension('WEBGL_debug_renderer_info')
     const chip = info
       ? String(context.getParameter(info.UNMASKED_RENDERER_WEBGL))

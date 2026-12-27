@@ -1,5 +1,4 @@
 import { crew } from '../contracts/crew'
-import { firstCorner } from './chip'
 import { season } from '../contracts/holiday'
 import { sideSparks } from './bumps'
 import { districtOf } from './district'
@@ -284,8 +283,12 @@ export class Track {
     const def = arena()
     const race = def ? battleView!.battleGrid(def) : gridOf(gpTrack()!)
     const each: number[] = []
-    // A chip that saves power takes some frames to wake up.
-    for (let i = 0, sum = 0; i < 12 && sum < 400; i++) {
+    // The first ones wait for shaders, and a chip that saves power takes some
+    // more to wake up. So it goes on until they get no faster.
+    const calm = () =>
+      each.length > 3 &&
+      Math.min(...each.slice(-3)) > 0.85 * Math.min(...each.slice(0, -3))
+    for (let sum = 0; each.length < 40 && sum < 2500 && !calm(); ) {
       await breathe()
       const from = performance.now()
       this.draw(race)
@@ -324,7 +327,6 @@ export class Track {
       powerPreference: 'high-performance',
     })
     gl.autoClear = false
-    firstCorner(gl.getContext())
     // After three's own, so that it is ready when these are called.
     canvas.addEventListener('webglcontextlost', this.lose)
     canvas.addEventListener('webglcontextrestored', this.regain)
@@ -379,7 +381,6 @@ export class Track {
   }
   private regain = async () => {
     clearTimeout(this.rescue)
-    firstCorner(this.renderer.getContext())
     // Maps that were drawn once are empty now, so the course is built again.
     if (this.gpWorld)
       try {
