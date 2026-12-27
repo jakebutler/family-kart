@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   beatOf,
   Governor,
@@ -7,6 +7,7 @@ import {
   sharpest,
   type Rung,
 } from '../packages/view/gp/governor'
+import { Pace } from '../packages/view/gp/pace'
 
 const TV = ladderOf(false)
 const names = (g: Governor) => `${g.rung.tier} ${g.rung.scale}/${g.rung.trim}`
@@ -211,6 +212,24 @@ describe('the idle beat', () => {
     // What is quick enough keeps the best shapes.
     expect(at(21, true).tier).toBe('high')
     expect(at(8, true).scale).toBe(1)
+  })
+  it('chooses for one view alone, after four were timed', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    for (const [built, ms] of [
+      ['high', 31],
+      ['medium', 14],
+    ] as const) {
+      const pace = new Pace(false)
+      expect(pace.first('Apple M1')).toBe('high')
+      const frame = { w: 1920, h: 1080, ratio: 1, racing: false, built }
+      pace.plan({ ...frame, panes: 4, idle: false })
+      pace.measured(ms)
+      expect(pace.rung.tier).toBe('medium')
+      pace.plan({ ...frame, panes: 1, built: 'medium', idle: true })
+      expect(pace.rung.tier).toBe('high')
+      pace.stop()
+    }
+    vi.unstubAllGlobals()
   })
   it('reads the screen, whatever else happens', () => {
     expect(beatOf([])).toBeCloseTo(16.67, 1)

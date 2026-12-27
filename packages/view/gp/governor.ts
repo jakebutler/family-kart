@@ -61,6 +61,16 @@ const TIERS: Record<GpQuality, Rung[]> = {
   ]),
 }
 
+/**
+ * Share of a frame in split screen that does not depend on its pixels: each view
+ * has its own shapes and shadows. On an M1 the last rung of the best tier took
+ * half as long as its first.
+ */
+const SHAPES = 0.35
+/** Work for the chip against the first rung, with one or two views or more. */
+export const loadOf = ({ cost }: Rung, split: boolean) =>
+  split ? SHAPES + (1 - SHAPES) * cost : cost
+
 /** For chips that are known to be quick: there is always a film. */
 const QUICK = [...HIGH, ...TIERS.medium.slice(-1)]
 const FULL = [
@@ -305,20 +315,15 @@ export class Governor {
   }
 
   /**
-   * Chooses where to begin, given how long the graphics chip took for a whole
-   * frame on this rung. `split` says that it will be three or four small views
-   * instead of the one that was timed: each has its own shapes and shadows, and
-   * those cost the same however few pixels there are. There smooth comes first.
+   * Chooses where to begin, given how long the graphics chip takes for a whole
+   * frame on the first rung. In `split` screen smooth comes first. `free` lets
+   * it begin at the best tier, whatever is built.
    */
-  guess(ms: number, split = false) {
-    const whole = ms / this.rung.cost
+  guess(whole: number, split = false, free = false) {
     // Some places cost more than the grid does.
     const room = this.beat * (split ? 0.65 : 0.72)
-    const cost = (k: number) =>
-      whole *
-      (split
-        ? SHAPES + (1 - SHAPES) * this.ladder[k].cost
-        : this.ladder[k].cost)
+    const cost = (k: number) => whole * loadOf(this.ladder[k], split)
+    if (free) this.level = 0
     const [first, last] = this.reach
     let k = first
     while (k < last && cost(k) > room) k++
@@ -328,12 +333,6 @@ export class Governor {
     return this.go(k)
   }
 }
-
-/**
- * Share of a frame in split screen that does not depend on its pixels. On an M1
- * the last rung of the best tier took half as long as one whole view.
- */
-const SHAPES = 0.35
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 /** Named anew whenever the tiers change: old rungs mean nothing then. */

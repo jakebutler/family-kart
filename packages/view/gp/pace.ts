@@ -1,5 +1,12 @@
 import { slowChip } from '../chip'
-import { Governor, ladderOf, Ledger, type Rung, sharpest } from './governor'
+import {
+  Governor,
+  ladderOf,
+  Ledger,
+  loadOf,
+  type Rung,
+  sharpest,
+} from './governor'
 import type { GpQuality } from './quality'
 
 /** What a frame is about to be. */
@@ -110,7 +117,11 @@ export class Pace {
       const wanted = this.rung.tier
       if (!memo || !f.idle) this.governor.stay(f.built)
       this.guest = this.rung.tier !== wanted
-      if (!memo) this.guess()
+      if (!memo && this.toll && !phone) {
+        // While nobody drives, the course may be built again for it.
+        if (f.idle) this.guest = false
+        this.guess(f.idle)
+      }
       this.last = 0
     } else if (f.idle && this.governor.settle()) this.save()
     if (f.idle && !phone) this.listen()
@@ -133,14 +144,17 @@ export class Pace {
 
   /** `ms` is how long a whole frame took that was drawn by itself. */
   measured(ms: number) {
-    this.toll = ms / this.rung.cost / Math.max(0.1, this.mega)
+    const share = loadOf(this.rung, this.panes > 2)
+    this.toll = ms / share / Math.max(0.1, this.mega)
     if (!this.ledger.read(this.ladder, this.panes, this.mega)) this.guess()
   }
 
-  private guess() {
+  /** `free` says that every tier is open, and not only the one built now. */
+  private guess(free = false) {
     if (!this.toll || this.phone) return
-    this.governor.guess(this.toll * this.mega * this.rung.cost, this.panes > 2)
-    this.save()
+    this.governor.guess(this.toll * this.mega, this.panes > 2, free)
+    // A tier that it must make do with is not its choice.
+    if (!this.guest) this.save()
   }
 
   private save() {
