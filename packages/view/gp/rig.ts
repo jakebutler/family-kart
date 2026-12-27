@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { posed } from './doll'
 import { lit, litDefines, litKey, LIT_LOOP, LIT_PARS, look } from './light'
 import { Bag, geometryOf, KIND, KINDS } from './mesh'
 import { RICH, RIGGED_VERTEX } from './paint'
@@ -169,6 +170,7 @@ export class Rig {
       else j.matrixWorld.makeScale(0, 0, 0)
     })
     this.fill()
+    posed.add(this.skeleton)
     // Hidden joints at the end of the list, such as a folded glider, are left
     // out of the draw.
     this.meshes.forEach((m, i) => {

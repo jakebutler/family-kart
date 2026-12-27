@@ -283,7 +283,8 @@ export class Track {
     const def = arena()
     const race = def ? battleView!.battleGrid(def) : gridOf(gpTrack()!)
     let best = Infinity
-    for (let i = 0, sum = 0; i < 6 && sum < 150; i++) {
+    // A chip that saves power takes some frames to wake up.
+    for (let i = 0, sum = 0; i < 12 && sum < 400; i++) {
       await breathe()
       const from = performance.now()
       this.draw(race)

@@ -32,6 +32,7 @@ import { Acting } from './acting'
 import { fading, scanAt } from './coat'
 import { GpGhost } from './ghost'
 import { Grass } from './grass'
+import { posed } from './doll'
 import { gpKartSteps, type KartView, poseKart, showKart } from './karts'
 import type { Trim } from './governor'
 import type { Lamps } from './lamps'
@@ -425,6 +426,7 @@ export class GpWorld {
 
     if (this.served) this.panes = this.served
     this.served = 0
+    posed.clear()
     const many =
       panes ||
       this.panes ||
@@ -867,6 +869,7 @@ export class GpWorld {
     }
     this.finish ??= this.lab(film)
     this.skin(gl)
+    this.limber(gl)
     this.mirror(gl)
     this.shade(gl, cam)
     const k = Math.min(1, this.fineness) * (this.split ? SMALL : 1)
@@ -945,6 +948,17 @@ export class GpWorld {
           })
     })
     return new Finish(film.samples, film.bloom, film.rich)
+  }
+
+  /**
+   * Hands over how everybody stands before a pane begins. A chip that
+   * draws in tiles must put a half-done picture away for each new texture and
+   * fetch it again, and there are up to twenty of them in a pane.
+   */
+  private limber(gl: T.WebGLRenderer) {
+    for (const { boneTexture } of posed)
+      if (boneTexture) gl.initTexture(boneTexture)
+    posed.clear()
   }
 
   /** Surfaces of `skins.ts`, in case nobody has asked for them before. */
