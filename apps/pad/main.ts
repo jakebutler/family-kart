@@ -770,6 +770,8 @@ async function connect(code: string, requested?: number) {
       status = state
       driverStatus(state, connected)
       if (telemetryOnly && state.driving) {
+        // The camera repaints the lap from its own copy with every picture.
+        cameraState(state)
         if (!state.battle) racingStatus(state, state.driving)
         if (state.engine === 'gp') paintGpPad(state)
         return
