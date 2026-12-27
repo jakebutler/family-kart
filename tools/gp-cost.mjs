@@ -203,6 +203,42 @@ async function weigh({
           },
         ]),
       ),
+      // Each thing in the scene, by the name that the world has for it.
+      ...Object.fromEntries(
+        [
+          world.scene.children.filter((o) => o.isSkinnedMesh),
+          ...world.scene.children.filter((o) => !o.isSkinnedMesh && !o.isLight),
+        ].map((one, i) => {
+          const [child] = [one].flat()
+          const fits = (v) =>
+            v === child || v?.mesh === child || v?.group === child
+          const named = (o) => Object.keys(o).find((k) => fits(o[k]))
+          const name =
+            named(world) ??
+            Object.keys(world).find(
+              (k) =>
+                k !== 'scene' &&
+                world[k] &&
+                typeof world[k] === 'object' &&
+                named(world[k]),
+            ) ??
+            (i ? child.name : 'dolls')
+          return [
+            `thing ${i} ${name} ${child.constructor.name}`,
+            () => {
+              const plain = world.paint
+              world.paint = function (...a) {
+                const all = [one].flat()
+                const seen = all.map((o) => o.visible)
+                for (const o of all) o.visible = false
+                plain.apply(this, a)
+                all.forEach((o, i) => (o.visible = seen[i]))
+              }
+              return () => (world.paint = plain)
+            },
+          ]
+        }),
+      ),
       // Every corner is worked out, and next to no pixel.
       ...Object.fromEntries(
         [

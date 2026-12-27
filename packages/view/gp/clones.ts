@@ -323,6 +323,11 @@ const LOW = 1.6
 const THIN = 45
 const STOUT = 1.28
 
+/** Metres, as `reach` has them, from which no pattern shows on a plant. */
+const FAR = 100
+/** Is it only what `plantlike` allows, and is it always far off? */
+export type Plants = false | 'any' | 'far'
+
 /** Share of a level's reach over which it fades into the next. */
 const BLEND = 0.12
 
@@ -338,7 +343,7 @@ export class Clones {
   constructor(
     spots: readonly Spot[],
     private caps: GpCaps,
-    paint: (fading: boolean, plants: boolean) => T.Material,
+    paint: (fading: boolean, plants: Plants) => T.Material,
     run: Run = rush,
   ) {
     this.group.matrixAutoUpdate = false
@@ -347,7 +352,7 @@ export class Clones {
 
   private *raise(
     spots: readonly Spot[],
-    paint: (fading: boolean, plants: boolean) => T.Material,
+    paint: (fading: boolean, plants: Plants) => T.Material,
   ): Steps<void> {
     const by = new Map<Model, Spot[]>()
     for (const s of spots) {
@@ -378,20 +383,21 @@ export class Clones {
     this.all = all
     yield 'clones'
     const paints = new Map<string, T.Material>()
-    const paintOf = (fading: boolean, plants: boolean) => {
+    const paintOf = (fading: boolean, plants: Plants) => {
       const key = `${fading} ${plants}`
       const mat = paints.get(key) ?? paint(fading, plants)
       paints.set(key, mat)
       return mat
     }
     for (const [model, list] of by) {
-      const plants = green.has(model)
-      const [solid, faded] = [paintOf(false, plants), paintOf(true, plants)]
       const own = shapes.get(model)!
-      const crew = (mat: T.Material, level: number) => {
+      const last = model.reach.length - 1
+      const crew = (fading: boolean, level: number) => {
         const shape = own[level]
         if (!shape?.count) return undefined
-        const mesh = new T.Mesh(all, mat)
+        const from = level && level === last ? model.reach[level - 1] : 0
+        const plants = green.has(model) && (from >= FAR ? 'far' : 'any')
+        const mesh = new T.Mesh(all, paintOf(fading, plants))
         // What is close hides what is behind it.
         mesh.renderOrder = level + 1
         this.group.add(mesh)
@@ -402,8 +408,8 @@ export class Clones {
         model,
         ...sorted(list),
         shapes: own,
-        whole: levels.map((i) => crew(solid, i)),
-        fading: levels.map((i) => crew(faded, i)),
+        whole: levels.map((i) => crew(false, i)),
+        fading: levels.map((i) => crew(true, i)),
       })
       yield 'clones'
     }

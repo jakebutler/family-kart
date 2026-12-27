@@ -306,25 +306,34 @@ export class Governor {
 
   /**
    * Chooses where to begin, given how long the graphics chip took for a whole
-   * frame on this rung.
+   * frame on this rung. `split` says that it will be three or four small views
+   * instead of the one that was timed: each has its own shapes and shadows, and
+   * those cost the same however few pixels there are. There smooth comes first.
    */
-  guess(ms: number) {
+  guess(ms: number, split = false) {
     const whole = ms / this.rung.cost
     // Some places cost more than the grid does.
-    const room = this.beat * 0.72
+    const room = this.beat * (split ? 0.65 : 0.72)
+    const cost = (k: number) =>
+      whole *
+      (split
+        ? SHAPES + (1 - SHAPES) * this.ladder[k].cost
+        : this.ladder[k].cost)
     const [first, last] = this.reach
     let k = first
-    while (k < last && this.ladder[k].cost * whole > room) k++
+    while (k < last && cost(k) > room) k++
     // Leave the tier only if it is hopeless.
-    if (this.ladder[last].cost * whole > this.beat * 1.5)
-      while (
-        k < this.ladder.length - 1 &&
-        (k <= last || this.ladder[k].cost * whole > room)
-      )
-        k++
+    if (cost(last) > (split ? room : this.beat * 1.5))
+      while (k < this.ladder.length - 1 && (k <= last || cost(k) > room)) k++
     return this.go(k)
   }
 }
+
+/**
+ * Share of a frame in split screen that does not depend on its pixels. On an M1
+ * the last rung of the best tier took half as long as one whole view.
+ */
+const SHAPES = 0.35
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 /** Named anew whenever the tiers change: old rungs mean nothing then. */

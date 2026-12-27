@@ -199,6 +199,19 @@ describe('the frame rate governor', () => {
 })
 
 describe('the idle beat', () => {
+  it('begins split screen lighter, because each view has its own shapes', () => {
+    const quick = ladderOf(false, null, 'Apple M1')
+    const at = (ms: number, split: boolean) => {
+      const g = new Governor(quick)
+      g.guess(ms, split)
+      return g.rung
+    }
+    expect(at(31, false).tier).toBe('high')
+    expect(at(31, true).tier).toBe('medium')
+    // What is quick enough keeps the best shapes.
+    expect(at(21, true).tier).toBe('high')
+    expect(at(8, true).scale).toBe(1)
+  })
   it('reads the screen, whatever else happens', () => {
     expect(beatOf([])).toBeCloseTo(16.67, 1)
     expect(beatOf(Array(30).fill(8.33))).toBeCloseTo(16.67, 1)

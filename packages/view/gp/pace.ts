@@ -139,7 +139,7 @@ export class Pace {
 
   private guess() {
     if (!this.toll || this.phone) return
-    this.governor.guess(this.toll * this.mega * this.rung.cost)
+    this.governor.guess(this.toll * this.mega * this.rung.cost, this.panes > 2)
     this.save()
   }
 
