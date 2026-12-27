@@ -109,7 +109,8 @@ void main() {
 const FRAGMENT = `
 varying vec4 vHue;
 void main() {
-  gl_FragColor = vHue;
+  // At the edge of a blade its colour can be less than nothing.
+  gl_FragColor = max(vHue, 0.0);
   #include <colorspace_fragment>
 }`
 

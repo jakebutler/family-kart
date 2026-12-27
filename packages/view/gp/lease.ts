@@ -8,7 +8,15 @@ import { clock } from './world'
  * They share the uniforms of all shaders, so only one may be drawn at a time.
  * Each takes a lease when it is built, and claims it before it is drawn.
  */
-export type Lease = { claim(): void }
+export type Lease = {
+  claim(): void
+  /**
+   * Takes this world down. That empties the uniforms, so whoever else holds
+   * them gets them back just as they were. Never dispose of a world without it.
+   */
+  drop(dispose: () => void): void
+}
+type Held = Lease & { keep(): void }
 
 type Copies = { copy(from: unknown): unknown; clone(): unknown }
 const isValue = (v: unknown): v is Copies =>
@@ -37,13 +45,15 @@ function note(slot: { value: unknown }): () => void {
   }
 }
 
-let holder: Lease | null = null
+let holder: Held | null = null
 
 /**
  * For a world that is built in the breaths of another one that is still drawn:
  * each finds everything as it left it.
  */
 export function beside(alive: () => boolean): Alive {
+  // The work begins right after this, and writes over what is there.
+  holder?.keep()
   let mine: Lease | undefined
   return Object.assign(() => alive(), {
     leave: () => void (mine = lease()),
@@ -53,17 +63,34 @@ export function beside(alive: () => boolean): Alive {
 
 /** Call this once a world is complete, before anything else is built. */
 export function lease(): Lease {
-  const flags = { ...look }
-  const back = [...Object.values(lit), ...Object.values(clock)].map((slot) =>
-    note(slot as { value: unknown }),
-  )
-  const mine: Lease = {
+  let flags: typeof look
+  let back: (() => void)[]
+  const mine: Held = {
+    // A world draws maps and changes its sky long after it was built.
+    keep() {
+      flags = { ...look }
+      back = [...Object.values(lit), ...Object.values(clock)].map((slot) =>
+        note(slot as { value: unknown }),
+      )
+    },
     claim() {
       if (holder === mine) return
+      holder?.keep()
       holder = mine
       Object.assign(look, flags)
       for (const put of back) put()
     },
+    drop(dispose) {
+      const other = holder === mine ? null : holder
+      mine.claim()
+      try {
+        dispose()
+      } finally {
+        if (other) other.claim()
+        else holder = null
+      }
+    },
   }
+  mine.keep()
   return (holder = mine)
 }

@@ -340,6 +340,10 @@ varying vec2 vAt;
 uniform sampler2D uFrom, uOld;
 uniform float uPace;
 ${DECODE}
+/** One broken dot must not blind the eye for the rest of the race. */
+bool sound(float v) {
+  return (floatBitsToUint(v) & 0x7f800000u) != 0x7f800000u;
+}
 void main() {
   float sum = 0.0, all = 0.0;
   for (int y = 0; y < 7; y++)
@@ -349,11 +353,14 @@ void main() {
       vec2 q = at - vec2(0.5, 0.45);
       // Drivers look at the road, not at a sky that shines through leaves.
       float w = (1.2 - dot(q, q) * 2.0) * mix(1.5, 0.4, smoothstep(0.4, 0.8, at.y));
-      sum += log2(clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.01, 4.0)) * w;
+      float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      if (!sound(light)) continue;
+      sum += log2(clamp(light, 0.01, 4.0)) * w;
       all += w;
     }
-  float now = sum / all;
+  float now = sum / max(all, 0.001);
   float old = texture2D(uOld, vec2(0.5)).r;
+  if (!sound(old)) old = now;
   gl_FragColor = vec4(mix(old, now, uPace), 0.0, 0.0, 1.0);
 }`
 
