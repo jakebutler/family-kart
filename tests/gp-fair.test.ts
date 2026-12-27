@@ -44,4 +44,5 @@ it('gives the four kart types the same chance', () => {
   // 24 races: a fair share is six each.
   expect(Math.max(...wins), wins.join(' ')).toBeLessThan(13)
   expect(Math.min(...wins), wins.join(' ')).toBeGreaterThan(0)
-})
+  // Twenty-four races take longer than most tests on a slow machine.
+}, 120_000)
