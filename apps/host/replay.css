@@ -1,6 +1,7 @@
 :root.replaying #app > :not(#game),
 :root.replaying #game > :not(#track),
-:root.replaying #confetti {
+:root.replaying #confetti,
+:root.replaying #tour {
   visibility: hidden !important;
 }
 #instant-replay {
@@ -156,4 +157,22 @@
 #instant-replay button:focus-visible {
   outline: 2px solid #fff8;
   outline-offset: 2px;
+}
+/* A whole race. Its line is there to jump along. */
+.race-film .replay-buttons {
+  display: flex;
+  gap: 0.5em;
+}
+#instant-replay .replay-speed {
+  font-variant-numeric: tabular-nums;
+}
+#instant-replay .replay-seek {
+  position: absolute;
+  left: 3.6vw;
+  right: 3.6vw;
+  bottom: 3.2vh;
+  width: auto;
+  margin: 0;
+  accent-color: #ffdb35;
+  cursor: pointer;
 }

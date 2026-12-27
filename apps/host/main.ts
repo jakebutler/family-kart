@@ -4,6 +4,7 @@ import { openTrip, stampMessage } from './roadtrip'
 import { Trial } from './trial'
 import { confirmGame } from './confirm'
 import { Replay } from './replay'
+import { RaceFilm } from './race-film'
 import { coursePackets } from '../../packages/contracts/course'
 import {
   options,
@@ -192,7 +193,10 @@ let tally = new Tally()
 /** The current Grand Prix time trial, if there is one. */
 let run: GrandTrial | undefined
 const replay = new Replay()
+/** The whole of the last Grand Prix race. */
+const film = new RaceFilm()
 function replayAction(): [string, () => void][] {
+  if (film.ready) return [['Watch replay', () => void film.play(track!)]]
   return replay.ready ? [['Watch replay', () => replay.play(track!)]] : []
 }
 const tournament = new CupHost()
@@ -883,7 +887,7 @@ function send(i: number) {
           )
         : undefined,
     result: resultBySeat.get(i),
-    next: onward()?.dataset.pad,
+    next: nextWord(),
     hint: phase === 'race' && gpSession() ? wayOf(i) : undefined,
     locked: phase === 'race' && gpSession() && itemLocked(race, i),
     held: k?.gift.held ?? null,
@@ -936,9 +940,11 @@ function onward() {
       ? null
       : document.querySelector<HTMLButtonElement>('#options .primary')
 }
+/** What the button on the phones says. A replay ends first. */
+const nextWord = () => (film.playing ? 'End replay' : onward()?.dataset.pad)
 let toldNext: string | undefined
 function tellNext() {
-  const next = onward()?.dataset.pad
+  const next = nextWord()
   if (next === toldNext) return
   toldNext = next
   broadcast()
@@ -985,6 +991,7 @@ function fresh(p: Phase) {
   if (p !== 'results') {
     endParty()
     moments.skip()
+    film.stop()
   }
   phase = p
   epoch++
@@ -1278,6 +1285,7 @@ function listen() {
       d.ready = m.ready
       if (pressed) {
         if (document.body.classList.contains('recap')) moments.skip()
+        else if (film.playing) film.stop()
         else onward()?.click()
       }
       return
@@ -1473,6 +1481,7 @@ async function begin(isDemo: boolean) {
       if (d.connected) d.last = now
     })
     replay.clear()
+    film.clear()
     moments.clear()
     battles.clear()
     lastInput.clear()
@@ -1817,15 +1826,31 @@ async function recordTour() {
   await recap()
   if (phase !== 'results') return
   const go = tour.finished ? podium : nextRace
+  const goLater = () => {
+    if (tour.finished || seats.size) later('table', go, 9000)
+  }
   await show.results(tour, whoDrove, [
     {
       label: tour.finished ? 'To the podium' : 'Next race',
       run: go,
       pad: tour.finished ? 'To the podium!' : 'Next race!',
     },
+    ...(film.ready
+      ? [
+          {
+            label: 'Watch replay',
+            run: async () => {
+              // The table waits until the replay is over.
+              clearTimeout(showTimer)
+              await film.play(track!)
+              if (phase === 'results') goLater()
+            },
+          },
+        ]
+      : []),
     { label: 'Lobby', run: () => goHome() },
   ])
-  if (tour.finished || seats.size) later('table', go, 9000)
+  goLater()
 }
 /** Loads the next course behind its card, while everyone gets ready. */
 async function nextRace() {
@@ -2329,6 +2354,7 @@ function tick(quiet = false) {
   }
   trial?.update(race)
   replay.capture(race)
+  film.capture(race)
   if (looks) moments.watch(race, (seat) => !rivals.has(seat))
   keyboardUse = false
   lastInput.forEach((input) => {

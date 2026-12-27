@@ -3,6 +3,7 @@
 import { colors, names } from '../../packages/contracts'
 import { gpItemName } from '../../packages/contracts/gp-items'
 import { portrait } from '../../packages/contracts/faces'
+import { mixTurn } from '../../packages/gp/rides/turn'
 import { gpTrack } from '../../packages/gp/session'
 import { GP_ITEMS } from '../../packages/gp/types'
 import { HZ, rank, type Race } from '../../packages/sim'
@@ -30,14 +31,17 @@ type Moment = {
 }
 
 /** The race as it is now. Nothing that moves is shared. */
-function keep(race: Race, events: NonNullable<Race['gp']>['events']): Race {
+export function keep(
+  race: Race,
+  events: NonNullable<Race['gp']>['events'],
+): Race {
   const gp = race.gp!
   return {
     ...race,
     karts: race.karts.map((k) => ({ ...k })),
     gp: {
       ...gp,
-      karts: gp.karts.map((k) => ({ ...k })),
+      karts: gp.karts.map((k) => ({ ...k, flat: k.flat && { ...k.flat } })),
       projectiles: gp.projectiles.map((p) => ({ ...p })),
       balls: gp.balls?.map((b) => ({ ...b })),
       events,
@@ -50,7 +54,7 @@ const far = (p: { x: number; z: number }, q: { x: number; z: number }) =>
   Math.abs(p.x - q.x) + Math.abs(p.z - q.z) > 8
 
 /** The moment between two others. */
-function between(a: Race, b: Race, u: number): Race {
+export function between(a: Race, b: Race, u: number): Race {
   const mix = (p: number, q: number) => p + (q - p) * u
   const turn = (p: number, q: number) =>
     p + Math.atan2(Math.sin(q - p), Math.cos(q - p)) * u
@@ -62,6 +66,14 @@ function between(a: Race, b: Race, u: number): Race {
   return {
     ...a,
     tick: mix(a.tick, b.tick),
+    gpGhost:
+      a.gpGhost &&
+      (b.gpGhost
+        ? {
+            ...move(a.gpGhost, b.gpGhost),
+            yaw: turn(a.gpGhost.yaw, b.gpGhost.yaw),
+          }
+        : a.gpGhost),
     gp: {
       ...from,
       karts: from.karts.map((k, i) => {
@@ -72,6 +84,12 @@ function between(a: Race, b: Race, u: number): Race {
           yaw: turn(k.yaw, q.yaw),
           pitch: turn(k.pitch, q.pitch),
           roll: turn(k.roll, q.roll),
+          // Not across the line.
+          wrapS:
+            Math.abs(q.wrapS - k.wrapS) < 60 ? mix(k.wrapS, q.wrapS) : k.wrapS,
+          ...(k.ride !== undefined &&
+            k.ride === q.ride && { rideU: mix(k.rideU ?? 0, q.rideU ?? 0) }),
+          ...((k.flat || q.flat) && mixTurn(k, q, u)),
         }
       }),
       projectiles: from.projectiles.map((p) =>
@@ -113,7 +131,8 @@ export class Highlights {
   watch(race: Race, humans: (seat: number) => boolean) {
     const { gp } = race
     if (!gp || race.battle || gp.flow === 'countdown') return
-    this.events.push(...gp.events)
+    // The game uses these objects again.
+    this.events.push(...gp.events.map((e) => ({ ...e })))
     if (!(race.tick % STEP)) {
       this.ring.push(keep(race, this.events))
       this.events = []
