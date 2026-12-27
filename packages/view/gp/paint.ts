@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { CLONE_FADE } from './clones'
 import { CALMED, LIT_PARS, PEEP_PARS } from './light'
-import { hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG } from './mesh'
+import { hash2, KIND, KINDS, LANE_ACROSS, LANE_ALONG, plantlike } from './mesh'
 import { SKIN_PARS, skinAt, type SkinName } from './skins'
 import type { Steps } from './steps'
 import { WAY_PARS } from './way'
@@ -393,7 +393,14 @@ ${CLONE_FADE}
   vec3 side = abs(lying);
   bool level = side.y > 0.55;
   vec3 c = vPaint;
+#ifdef AFAR
+  // All of it is at least forty metres away.
+  const bool afar = true;
+  const float close = 0.0;
+#else
+  const bool afar = false;
   float close = 1.0 - smoothstep(14.0, 60.0, eye);
+#endif
   vec4 make = MAKE[id], sheen = SHEEN[id];
   float layer = make.x, size = make.y, relief = make.z, tint = make.w;
   float rough = 1.0, metal = sheen.y, coat = sheen.z;
@@ -405,13 +412,18 @@ ${CLONE_FADE}
   float dirtier = 1.0;
 
   // On the road: metres along and across it, and its best line.
+#ifdef CLONED
+  // Clones are no road. Said like this, all that is about one drops out.
+  const bool paved = false, fence = false;
+#else
   bool paved = vLane.y > 4.0 && level && (vFx.w <= 0.0 || vFx.w > 0.5);
+  bool fence = vLane.y < -4.0 && !level;
+#endif
   bool laid = vLane.y > 1604.0;
   float s = vLane.y - (laid ? 1608.0 : 8.0);
   float lat = vLane.x;
   vec2 wide = fwidth(vLane) + 1e-4;
   // Beside it: metres along a barrier and above the road.
-  bool fence = vLane.y < -4.0 && !level;
   vec4 way = vec4(0.0);
   // Metres from the best line, how much wheels wear this spot, and to the edge.
   float off = 0.0, worn = 0.0, hard = 0.0, edge = 9.0;
@@ -472,11 +484,14 @@ ${CLONE_FADE}
   // Lay it on. The colour of a leaf is all its own: nothing of a surface shows,
   // so it needs none. Half of a wood would be read from memory for nothing.
   bool leafy = ${IS('foliage')};
-  float drawn = 1.0;
-#ifdef CLONED
+#ifndef CLONED
+  const float drawn = 1.0;
+#elif defined(AFAR)
+  const float drawn = 0.0;
+#else
   // Afar the pattern on a plant is finer than a pixel and only flickers. What
   // is left of it is the mean of its surface: one texel, in place of a dozen.
-  drawn = 1.0 - smoothstep(uPlain.x, uPlain.y, eye);
+  float drawn = 1.0 - smoothstep(uPlain.x, uPlain.y, eye);
 #endif
   if (leafy) skin = vec4(0.5, 0.5, LEAF, 0.5);
   else if (drawn < 0.01) {
@@ -507,7 +522,7 @@ ${CLONE_FADE}
     tilt *= drawn;
   }
 #endif
-  float across = smoothstep(3.0, 22.0, eye);
+  float across = afar ? 1.0 : smoothstep(3.0, 22.0, eye);
   float more = WIDE[id];
   if (more > 0.0 && !curved && !leafy && drawn > 0.01 && eye < 120.0) {
     vec2 k = SKIN[int(layer)];
@@ -794,7 +809,7 @@ ${CLONE_FADE}
   }
 
   float bend = length(fwidth(lying)) / (length(fwidth(REST)) + 1e-5);
-  if (!leafy && eye < 16.0 && (${IS('plain')} || ${IS('metal')} || ${IS('concrete')} || ${IS('wood')} || ${IS('planks')} || ${IS('stucco')} || ${IS('tile')})) {
+  if (!afar && !leafy && eye < 16.0 && (${IS('plain')} || ${IS('metal')} || ${IS('concrete')} || ${IS('wood')} || ${IS('planks')} || ${IS('stucco')} || ${IS('tile')})) {
     // Rounded edges are rubbed pale, here and there down to what is below.
     float rubbed = smoothstep(9.0, 26.0, bend) * (1.0 - smoothstep(6.0, 16.0, eye)) * smoothstep(0.25, 0.75, stain.a * 0.6 + skin.a * 0.6);
     c = mix(c, c * 0.62 + vec3(0.2, 0.19, 0.18), rubbed * 0.6);
@@ -880,7 +895,7 @@ ${CLONE_FADE}
   direct += glintAt(f0, rough, n, view) * sunlit * mix(1.0, deep, 0.7);
   // What stands round the lens lights things near it from every side. It
   // knows of roofs and walls by itself.
-  float here = 1.0 - smoothstep(16.0, 80.0, eye * uSmall);
+  float here = afar ? 0.0 : 1.0 - smoothstep(16.0, 80.0, eye * uSmall);
   float nook = mix(1.0, deep, clamp(relief, 0.0, 1.0));
   vec3 around = ambientAt(n) * open;
   if (here > 0.0) around = mix(around, roundAt(n) * mix(open, 1.0, 0.7), 0.7 * here);
@@ -917,7 +932,7 @@ ${CLONE_FADE}
     float f = pow(1.0 - nv, 4.0);
     direct += lampGleam(vPlace, reflect(-view, n)) * (0.12 + 0.5 * f + 0.3 * puddle) * max(puddle, 0.4) * step(0.5, facing.y);
   }
-  if (sparkle > 0.0 && eye < 34.0) {
+  if (!afar && sparkle > 0.0 && eye < 34.0) {
     // Each grain faces its own way and flashes as the camera moves.
     vec3 cell = floor(vPlace * 11.0);
     vec3 grain = fract(sin(vec3(dot(cell, vec3(127.1, 311.7, 74.7)), dot(cell, vec3(269.5, 183.3, 246.1)),
@@ -944,3 +959,11 @@ ${CLONE_FADE}
   gl_FragColor = vec4(airOver(gloomy(max(sum, vec3(0.0)), vPlace), vPlace), share);
   #include <colorspace_fragment>
 }`
+
+/**
+ * The same for trees, bushes and flowers alone, without what the shader knows of anything else. It
+ * draws the same picture, and a wood is a great many small leaves.
+ */
+export const RICH_PLANT = (Object.keys(KIND) as (keyof typeof KIND)[])
+  .filter((k) => !plantlike(KIND[k]))
+  .reduce((text, k) => text.replaceAll(IS(k), 'false'), RICH)

@@ -1,5 +1,13 @@
 import * as T from 'three'
-import { Bag, geometryFrom, hash, ink, rawSteps } from './mesh'
+import {
+  Bag,
+  geometryFrom,
+  hash,
+  ink,
+  kindOf,
+  plantlike,
+  rawSteps,
+} from './mesh'
 import type { Raw } from './normals'
 import type { GpCaps } from './quality'
 import { type Model, sketch, type Spot } from './stamps'
@@ -293,13 +301,32 @@ type Kind = {
 
 /** Finest level, and what `reach` is multiplied by: alone and in split screen. */
 export const DETAIL = {
-  high: { first: 0, alone: 1, split: 0.42 },
+  high: { first: 0, alone: 1, split: 0.33 },
   medium: { first: 1, alone: 0.6, split: 0.4 },
   low: { first: 2, alone: 0.08, split: 0.08 },
 } as const
 
 const sun = new T.Frustum()
 const sunMat = new T.Matrix4()
+
+/**
+ * In split screen, small plants farther off than this many times their size are
+ * no more than two pixels high, and haze has taken their colour.
+ */
+const SPECK = 110
+/** Metres high that a plant is at most to be left out there. */
+const LOW = 1.6
+/**
+ * Taller ones are thinned out from this many times their size, where they are
+ * eight pixels high. Those that stay grow by so much to fill the gaps.
+ */
+const THIN = 45
+const STOUT = 1.28
+
+/** Metres, as `reach` has them, from which no pattern shows on a plant. */
+const FAR = 100
+/** Is it only what `plantlike` allows, and is it always far off? */
+export type Plants = false | 'any' | 'far'
 
 /** Share of a level's reach over which it fades into the next. */
 const BLEND = 0.12
@@ -316,7 +343,7 @@ export class Clones {
   constructor(
     spots: readonly Spot[],
     private caps: GpCaps,
-    paint: (fading: boolean) => T.Material,
+    paint: (fading: boolean, plants: Plants) => T.Material,
     run: Run = rush,
   ) {
     this.group.matrixAutoUpdate = false
@@ -325,7 +352,7 @@ export class Clones {
 
   private *raise(
     spots: readonly Spot[],
-    paint: (fading: boolean) => T.Material,
+    paint: (fading: boolean, plants: Plants) => T.Material,
   ): Steps<void> {
     const by = new Map<Model, Spot[]>()
     for (const s of spots) {
@@ -337,6 +364,7 @@ export class Clones {
     const { first } = DETAIL[this.caps.quality]
     const raws: Raw[] = []
     const shapes = new Map<Model, Shape[]>()
+    const green = new Set(by.keys())
     let start = 0
     for (const model of by.keys()) {
       const own: Shape[] = []
@@ -344,6 +372,8 @@ export class Clones {
       for (let level = Math.min(first, last); level <= last; level++) {
         const raw = yield* template(model, level, this.caps.quality === 'low')
         raws.push(raw)
+        for (let i = 2; i < raw.fx.length; i += 4)
+          if (!plantlike(kindOf(raw.fx[i]))) green.delete(model)
         own[level] = { start, count: raw.idx.length }
         start += raw.idx.length
       }
@@ -352,13 +382,22 @@ export class Clones {
     const all = geometryFrom(yield* joined(raws))
     this.all = all
     yield 'clones'
-    const [solid, faded] = [paint(false), paint(true)]
+    const paints = new Map<string, T.Material>()
+    const paintOf = (fading: boolean, plants: Plants) => {
+      const key = `${fading} ${plants}`
+      const mat = paints.get(key) ?? paint(fading, plants)
+      paints.set(key, mat)
+      return mat
+    }
     for (const [model, list] of by) {
       const own = shapes.get(model)!
-      const crew = (mat: T.Material, level: number) => {
+      const last = model.reach.length - 1
+      const crew = (fading: boolean, level: number) => {
         const shape = own[level]
         if (!shape?.count) return undefined
-        const mesh = new T.Mesh(all, mat)
+        const from = level && level === last ? model.reach[level - 1] : 0
+        const plants = green.has(model) && (from >= FAR ? 'far' : 'any')
+        const mesh = new T.Mesh(all, paintOf(fading, plants))
         // What is close hides what is behind it.
         mesh.renderOrder = level + 1
         this.group.add(mesh)
@@ -369,8 +408,8 @@ export class Clones {
         model,
         ...sorted(list),
         shapes: own,
-        whole: levels.map((i) => crew(solid, i)),
-        fading: levels.map((i) => crew(faded, i)),
+        whole: levels.map((i) => crew(false, i)),
+        fading: levels.map((i) => crew(true, i)),
       })
       yield 'clones'
     }
@@ -426,8 +465,13 @@ export class Clones {
     const at = cam.position
     this.tris = 0
     for (const { model, list, cells, whole, fading } of this.kinds) {
-      const { reach } = model
+      // Lengths of `reach` in metres, for one that is as large as it was drawn.
+      const reach = model.reach.map((r) => r * zoom)
+      const wild = split && !!model.wild
+      if (wild && model.size < LOW)
+        reach.push(Math.min(reach.pop()!, SPECK * model.size))
       const last = reach.length - 1
+      const thin = wild && model.size >= LOW ? THIN * model.size : Infinity
       const least = Math.min(first, last)
       for (const c of [...whole, ...fading]) if (c) c.count = 0
       for (const cell of cells) {
@@ -439,13 +483,29 @@ export class Clones {
         const end = d + ball.radius
         // Larger ones are seen from farther off.
         let level = least
-        while (level < last && near > reach[level] * zoom * tall * (1 + BLEND))
-          level++
-        const limit = reach[level] * zoom * tall
+        while (level < last && near > reach[level] * tall * (1 + BLEND)) level++
+        const limit = reach[level] * tall
         if (near > limit * (1 + BLEND)) continue
         if (end < limit * (1 - BLEND)) {
           const crew = whole[level]
           if (!crew) continue
+          const t = level === last ? (d / (thin * tall) - 1) / BLEND : 0
+          if (t > 0) {
+            const half = cell.from + Math.ceil((cell.to - cell.from) / 2)
+            const many = half - cell.from
+            const to = crew.add(many)
+            crew.list.set(list.subarray(cell.from * WIDE, half * WIDE), to)
+            const grown = 1 + (STOUT - 1) * Math.min(1, t)
+            for (let i = 0; i < many * WIDE; i += WIDE)
+              for (let c = 8; c < 11; c++) crew.list[to + i + c] *= grown
+            const leaves = t < 1 && half < cell.to && fading[level]
+            if (!leaves) continue
+            const at = leaves.add(cell.to - half)
+            leaves.list.set(list.subarray(half * WIDE, cell.to * WIDE), at)
+            for (let i = 0; i < (cell.to - half) * WIDE; i += WIDE)
+              leaves.list[at + i + 11] = 1 - t
+            continue
+          }
           const to = crew.add(cell.to - cell.from)
           crew.list.set(list.subarray(cell.from * WIDE, cell.to * WIDE), to)
           continue
@@ -457,8 +517,8 @@ export class Clones {
             list[i + 2] - at.z,
           )
           let k = level
-          while (k < last && away > reach[k] * zoom * tall * (1 + BLEND)) k++
-          const edge = reach[k] * zoom * tall
+          while (k < last && away > reach[k] * tall * (1 + BLEND)) k++
+          const edge = reach[k] * tall
           const u = (away - edge * (1 - BLEND)) / (2 * BLEND * edge)
           if (u >= 1) continue
           if (!(u > 0)) {
@@ -512,6 +572,8 @@ function sorted(spots: readonly Spot[]) {
   const cells: Cell[] = []
   let n = 0
   for (const home of homes.values()) {
+    // Any part of the row is spread over the whole cell.
+    home.sort((a, b) => a.phase - b.phase)
     const from = n
     const box = new T.Box3()
     let wide = 0

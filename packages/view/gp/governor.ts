@@ -61,6 +61,16 @@ const TIERS: Record<GpQuality, Rung[]> = {
   ]),
 }
 
+/**
+ * Share of a frame in split screen that does not depend on its pixels: each view
+ * has its own shapes and shadows. On an M1 the last rung of the best tier took
+ * half as long as its first.
+ */
+const SHAPES = 0.35
+/** Work for the chip against the first rung, with one or two views or more. */
+export const loadOf = ({ cost }: Rung, split: boolean) =>
+  split ? SHAPES + (1 - SHAPES) * cost : cost
+
 /** For chips that are known to be quick: there is always a film. */
 const QUICK = [...HIGH, ...TIERS.medium.slice(-1)]
 const FULL = [
@@ -305,23 +315,21 @@ export class Governor {
   }
 
   /**
-   * Chooses where to begin, given how long the graphics chip took for a whole
-   * frame on this rung.
+   * Chooses where to begin, given how long the graphics chip takes for a whole
+   * frame on the first rung. In `split` screen smooth comes first. `free` lets
+   * it begin at the best tier, whatever is built.
    */
-  guess(ms: number) {
-    const whole = ms / this.rung.cost
+  guess(whole: number, split = false, free = false) {
     // Some places cost more than the grid does.
-    const room = this.beat * 0.72
+    const room = this.beat * (split ? 0.65 : 0.72)
+    const cost = (k: number) => whole * loadOf(this.ladder[k], split)
+    if (free) this.level = 0
     const [first, last] = this.reach
     let k = first
-    while (k < last && this.ladder[k].cost * whole > room) k++
+    while (k < last && cost(k) > room) k++
     // Leave the tier only if it is hopeless.
-    if (this.ladder[last].cost * whole > this.beat * 1.5)
-      while (
-        k < this.ladder.length - 1 &&
-        (k <= last || this.ladder[k].cost * whole > room)
-      )
-        k++
+    if (cost(last) > (split ? room : this.beat * 1.5))
+      while (k < this.ladder.length - 1 && (k <= last || cost(k) > room)) k++
     return this.go(k)
   }
 }

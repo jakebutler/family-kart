@@ -81,6 +81,15 @@ export const KIND = {
   bulb: 37,
 } as const
 
+const PLANTS: readonly number[] = [
+  KIND.leaf,
+  KIND.plain,
+  KIND.bark,
+  KIND.foliage,
+]
+/** Are trees, bushes and flowers made of it? */
+export const plantlike = (kind: number) => PLANTS.includes(kind)
+
 /** Kinds are kept in one byte of `fx`, as a share of this. */
 export const KINDS = 64
 /** The kind that a byte of `fx` stands for. */

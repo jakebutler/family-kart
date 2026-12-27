@@ -112,12 +112,15 @@ export class Flock {
     return Math.hypot(a, out - size * r) < clear
   }
 
-  /** `clear` is how near the lens anything may come. */
-  view(cam: T.PerspectiveCamera, far: number, clear: number) {
+  /**
+   * `clear` is how near the lens anything may come. One of many panes is
+   * `small`, and shows the plainer model sooner.
+   */
+  view(cam: T.PerspectiveCamera, far: number, clear: number, small = false) {
     frustum.setFromProjectionMatrix(
       view.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
     )
-    const near = this.swap
+    const near = this.swap * (small ? 0.4 : 1)
     const counts = this.meshes.map(() => 0)
     ball.radius = this.radius
     for (let i = 0; i < this.n; i++) {

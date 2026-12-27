@@ -34,7 +34,7 @@ export type Cast = {
 }
 
 /** How round the version for afar is, as a share of the one near by. */
-const AFAR = 0.34
+export const AFAR = 0.34
 
 /** Two versions of one model, posed together. */
 export function actor(
@@ -208,6 +208,8 @@ export function stageCast(track: GpTrack, cast: Cast) {
       share = 1,
       /** Heights between which things are seen. */
       [low, high]: readonly number[] = [-Infinity, Infinity],
+      /** One of many panes: plain models cast the shadows, and fur is thinner. */
+      small = false,
     ) {
       cam.getWorldDirection(ahead)
       for (const a of cast.actors) {
@@ -227,8 +229,9 @@ export function stageCast(track: GpTrack, cast: Cast) {
         const full = a.fine ? d + a.radius < a.fine * share : d < detail
         const level = !show ? -1 : full || a.rig.meshes.length < 2 ? 0 : 1
         const casts = d < CAST_REACH && !a.pale
-        if (a.rig instanceof Rig) a.rig.show(level, casts, a.pale === 'plain')
-        else a.rig.show(level, casts)
+        const plain = a.pale === 'plain' || (small && casts)
+        if (a.rig instanceof Rig) a.rig.show(level, casts, plain)
+        else a.rig.show(level, casts, small ? 4 : 12, plain)
       }
     },
   }

@@ -187,7 +187,7 @@ export class Rig {
       m.visible = i === level || shade
       if (i === level || !plain) m.layers.enable(0)
       else m.layers.disable(0)
-      if (casts || shade) m.layers.enable(CASTS)
+      if ((casts && !plain) || shade) m.layers.enable(CASTS)
       else m.layers.disable(CASTS)
     })
   }

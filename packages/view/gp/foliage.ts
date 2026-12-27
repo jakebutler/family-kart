@@ -469,7 +469,7 @@ const tree = (
   hues: readonly string[],
   draw: Model['draw'],
   reach: readonly number[] = REACH,
-): Model => ({ key, size, hues, draw, reach })
+): Model => ({ key, size, hues, draw, reach, wild: true })
 
 // ---- Orchard ----------------------------------------------------------------
 

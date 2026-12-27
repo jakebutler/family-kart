@@ -231,12 +231,17 @@ export class Doll implements Puppet {
 
   /**
    * Shows one of the models, or none. Distant ones need cast no shadow. `fur`
-   * is how many layers of hair to draw, if this model has them.
+   * is how many layers of hair to draw, if this model has them. If the shadow
+   * is `plain`, the last model casts it for all of them.
    */
-  show(level: number, casts = true, fur = 12) {
+  show(level: number, casts = true, fur = 12, plain = false) {
+    const last = this.meshes.length - 1
     this.meshes.forEach((m, i) => {
-      m.visible = i === level
-      if (!this.caster && casts) m.layers.enable(CASTS)
+      const shade = plain && casts && !this.caster && level >= 0 && i === last
+      m.visible = i === level || shade
+      if (i === level || !shade) m.layers.enable(0)
+      else m.layers.disable(0)
+      if (shade || (!this.caster && casts && !plain)) m.layers.enable(CASTS)
       else m.layers.disable(CASTS)
     })
     this.fur.forEach((m, i) => {

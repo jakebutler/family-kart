@@ -217,7 +217,8 @@ export class ShowWorld extends GpWorld {
         new Clones(
           this.scenery.stamps,
           this.caps,
-          (fading) => sceneryMaterial(true, fading ? 'CLONE_FADING' : 'CLONED'),
+          (fading, plants) =>
+            sceneryMaterial(true, fading ? 'CLONE_FADING' : 'CLONED', plants),
           run,
         ),
     )

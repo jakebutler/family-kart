@@ -6,13 +6,14 @@ import { BALL_R, DENT, inBall } from '../../gp/rides/ball'
 import { slopeOf } from '../../gp/rides/trough'
 import { at, type GpAtPose } from '../../gp/track'
 import type { GpGoal, GpKart, GpLoose, GpState, GpTrack } from '../../gp/types'
+import { AFAR } from './cast'
 import { coatMaterial, coatUniforms } from './coat'
 import { type Decals, DECAL } from './decals'
 import { solidOf } from './doll'
 import { Flock } from './flock'
 import { crateShape, hoopShape, type Pair } from './items'
 import { look } from './light'
-import { Bag, KIND } from './mesh'
+import { Bag, geometryOf, KIND, pen, withFine } from './mesh'
 import { flockPaint, litBySun } from './rig'
 import { CASTS } from './shadow'
 import type { ToyShapes } from './theme'
@@ -257,7 +258,7 @@ export function buildToys(
     radius: number,
     clear: number,
     reach: number,
-    mat?: T.MeshLambertMaterial,
+    mat?: T.Material,
   ) => {
     const skin = mat ?? (Array.isArray(shape) ? coat : flockPaint())
     const f = new Flock(shape, n, radius, skin)
@@ -284,14 +285,27 @@ export function buildToys(
       if (!f) {
         const o = make(d)
         const clay = o instanceof T.Object3D
+        const solid = (o: T.Object3D | Bag) =>
+          o instanceof Bag ? geometryOf([o]) : solidOf(o)
+        const whole = clay || o instanceof Bag
+        // Farther off it needs fewer corners.
+        const plain =
+          whole && look.fine && withFine(pen.fine * AFAR, () => make(d))
         f = flock(
-          clay ? solidOf(o) : o,
+          plain
+            ? [solid(o), solid(plain as T.Object3D | Bag)]
+            : clay
+              ? solidOf(o)
+              : o,
           list.length,
           radius(d),
           clear,
           reach,
-          clay ? coatMaterial(coatUniforms()) : skin?.(d),
+          clay
+            ? coatMaterial(coatUniforms())
+            : (skin?.(d) ?? (whole ? flockPaint() : undefined)),
         )
+        if (plain) f.swap = 30
         found.set(k, f)
       }
       return f
@@ -507,9 +521,9 @@ export function buildToys(
         for (const f of skins) f.addAs(m)
       }
     },
-    view(cam: T.PerspectiveCamera, fogFar: number) {
+    view(cam: T.PerspectiveCamera, fogFar: number, small = false) {
       for (const { f, clear, reach } of flocks)
-        f.view(cam, Math.min(fogFar, reach), clear)
+        f.view(cam, Math.min(fogFar, reach), clear, small)
     },
   }
 }
