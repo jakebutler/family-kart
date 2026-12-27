@@ -168,6 +168,49 @@ async function weigh({ stops, many, panes, split, dry, parts }) {
           clones.group.visible = true
         }
       },
+      'three corners a call': () => {
+        const all = { drawElements: 1, drawElementsInstanced: 1 }
+        for (const [n, at] of Object.entries(all)) {
+          const plain = gl[n]
+          all[n] = plain
+          gl[n] = function (...a) {
+            a[at] = Math.min(3, a[at])
+            return plain.apply(this, a)
+          }
+        }
+        const multi = lab.renderer.extensions.get('WEBGL_multi_draw')
+        const name = 'multiDrawElementsWEBGL'
+        const plain = multi?.[name]
+        const few = new Int32Array(4096).fill(3)
+        if (plain)
+          multi[name] = (mode, counts, i, ...rest) =>
+            plain.call(multi, mode, few, 0, ...rest)
+        return () => {
+          for (const n in all) delete gl[n]
+          if (plain) multi[name] = plain
+        }
+      },
+      'no uploads': () => {
+        const names = ['bufferSubData', 'texSubImage2D']
+        for (const n of names) gl[n] = () => {}
+        return () => names.forEach((n) => delete gl[n])
+      },
+      'no smooth edges': () => {
+        const { target } = world.finish
+        const set = (n) => {
+          target.samples = n
+          target.dispose()
+        }
+        const { samples } = target
+        set(0)
+        return () => set(samples)
+      },
+      'one sun': () => {
+        const { shadows } = world
+        const plain = shadows.close
+        shadows.close = () => {}
+        return () => (shadows.close = plain)
+      },
       'less finish': () => {
         lab.trim(2)
         return () => lab.trim(0)
