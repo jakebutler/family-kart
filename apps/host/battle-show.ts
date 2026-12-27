@@ -69,7 +69,7 @@ export class BattleShow {
     track.tempo = race.battle && api ? api.battlePace(race) : 1
     if (!was || !api || was.battle?.arena !== race.battle?.arena)
       return track.draw(race, view, busy)
-    const moment = api.blendBattle(was, race, Math.min(1, part))
+    const moment = api.blendBattle(was, race, Math.max(0, Math.min(1, part)))
     const drawn = track.draw(moment, view, busy)
     race.focus = moment.focus
     return drawn

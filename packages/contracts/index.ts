@@ -56,6 +56,13 @@ export const message = z.discriminatedUnion('t', [
     autoGas: z.boolean().optional(),
     help: z.boolean().optional(),
   }),
+  /** The phone's answer to the TV's call for a direct line. */
+  z.object({
+    t: z.literal('direct'),
+    gen: id,
+    id: num,
+    sdp: z.string().max(6000),
+  }),
   z.object({ t: z.literal('bye'), gen: id }),
 ])
 export type Status = {

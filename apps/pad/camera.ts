@@ -186,6 +186,7 @@ let lastWidth = 0
 let lastHeight = 0
 let version = 0
 let delayMs = 75
+let lastCame = 0
 
 function racing() {
   return (
@@ -204,6 +205,21 @@ function show(active = false, option = '') {
     toggle.hidden = !option
     controller.classList.toggle('has-camera', !!option)
   }
+}
+/** The race's clock on this phone's own: when its first step was, about. */
+let start = NaN
+/**
+ * When a picture was meant to come. Some take longer over the air than others,
+ * and at the time that they came karts would seem to speed up and slow down.
+ */
+function timeOf(tick: number, came: number) {
+  const meant = came - (tick * 1000) / 60
+  // After a pause or a stall the clocks begin anew.
+  if (!(Math.abs(meant - start) < 200)) start = meant
+  start += (meant - start) * 0.1
+  const at = start + (tick * 1000) / 60
+  const time = Math.max(came - 40, Math.min(came + 10, at))
+  return Math.max(samples.at(-1)?.time ?? 0, time)
 }
 function stop() {
   cancelAnimationFrame(frame)
@@ -438,6 +454,10 @@ export function cameraMessage(data: object & { t: unknown }) {
   if (data.t !== 'view' || !status) return
   const packet = data as View | GpViewMsg
   const { epoch } = packet
+  // On a direct line one may overtake another.
+  const newest = samples.at(-1)?.race.tick ?? 0
+  const { tick } = packet.race ?? {}
+  if (tick !== undefined && tick < newest && newest - tick < 60) return
   let race = (packet as View).race
   if (
     status.engine === 'gp' &&
@@ -465,10 +485,10 @@ export function cameraMessage(data: object & { t: unknown }) {
     !race.karts.some((k) => k.seat === status?.seat)
   )
     return
-  const time = performance.now()
+  const came = performance.now()
   const prev = samples.at(-1)
   if (prev) {
-    const gap = time - prev.time
+    const gap = came - lastCame
     if (gap > 300 || prev.race.tick > race.tick) samples.length = 0
     else delayMs = Math.max(35, Math.min(100, delayMs * 0.85 + gap * 0.15))
   }
@@ -479,7 +499,8 @@ export function cameraMessage(data: object & { t: unknown }) {
       race,
       race.gp ? race.gp.laps * race.gp.lapLength : (route?.length ?? 320),
     )
-  samples.push({ time, race })
+  lastCame = came
+  samples.push({ time: timeOf(race.tick, came), race })
   if (samples.length > 5) samples.shift()
   schedule()
 }

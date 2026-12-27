@@ -96,7 +96,8 @@ export class Track {
    */
   scale = Number(asked('scale')) || 0
   private setStart?: (show: boolean) => void
-  private fence: WebGLSync | null = null
+  /** Pictures that the graphics chip may still be at work on. */
+  private fences: WebGLSync[] = []
   private gpWorld?: GpWorld
   /** What this course needs of the uniforms that all worlds share. */
   private rent?: Lease
@@ -109,6 +110,7 @@ export class Track {
   private job = 0
   private rescue = 0
   private lastDraw = 0
+  private lastTick = 0
   animateGifts?: (tick: number) => void
   /** Built with the Christmas decorations. */
   readonly festive = season.on
@@ -293,9 +295,9 @@ export class Track {
         if (mine !== newest || this.over) throw Error('No longer wanted')
         ms = performance.now() - from
       } while (
-        this.fence &&
+        this.fences.length &&
         ms < 2000 &&
-        gl.clientWaitSync(this.fence, 0, 0) === gl.TIMEOUT_EXPIRED
+        gl.clientWaitSync(this.fences.at(-1)!, 0, 0) === gl.TIMEOUT_EXPIRED
       )
       sum += ms
       best = Math.min(best, ms)
@@ -360,7 +362,7 @@ export class Track {
   private lose = (e: Event) => {
     e.preventDefault()
     this.gone = true
-    this.fence = null
+    this.fences = []
     clearTimeout(this.rescue)
     this.rescue = window.setTimeout(this.replace, 2500)
   }
@@ -415,10 +417,8 @@ export class Track {
       }
     })
     for (const item of [...geometries, ...materials, ...maps]) item.dispose()
-    if (this.fence)
-      (this.renderer.getContext() as WebGL2RenderingContext).deleteSync(
-        this.fence,
-      )
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    for (const fence of this.fences) gl.deleteSync(fence)
     this.closeGl()
   }
   draw(
@@ -431,16 +431,16 @@ export class Track {
     if (this.gone) return false
     // Bound GPU queue depth so a slow renderer can't starve pad messages.
     const context = this.renderer.getContext() as WebGL2RenderingContext
-    if (this.fence) {
-      if (
-        skipIfBusy &&
-        context.clientWaitSync(this.fence, 0, 0) === context.TIMEOUT_EXPIRED
-      ) {
-        this.pace?.hold()
-        return false
-      }
-      context.deleteSync(this.fence)
-      this.fence = null
+    const { fences } = this
+    const done = (f: WebGLSync) =>
+      context.clientWaitSync(f, 0, 0) !== context.TIMEOUT_EXPIRED
+    while (fences.length && (!skipIfBusy || done(fences[0])))
+      context.deleteSync(fences.shift()!)
+    // The chip draws one picture while the next is made ready. With only one
+    // at a time, a chip that is a little late would show every other one.
+    if (fences.length >= (this.handset ? 1 : 2)) {
+      this.pace?.hold()
+      return false
     }
     this.animateGifts?.(r.tick)
     const mobile = typeof view === 'number'
@@ -463,7 +463,7 @@ export class Track {
     if (!r.karts.length) return
     if (this.gpWorld || r.gp) {
       const drawn = this.drawGp(r, view, w, h, grid, cue)
-      this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      this.sealed(context)
       context.flush()
       return drawn
     }
@@ -541,9 +541,14 @@ export class Track {
       gl.setViewport(left, bottom, width, height)
       gl.render(this.scene, cam)
     })
-    this.fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    this.sealed(context)
     context.flush()
     return true
+  }
+  /** Marks the end of a picture, to know later whether it is finished. */
+  private sealed(gl: WebGL2RenderingContext) {
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (fence) this.fences.push(fence)
   }
   /** The karts that this picture follows. */
   private subjects(r: Race, view: Shown) {
@@ -635,8 +640,13 @@ export class Track {
     if (!world || !r.gp) return false
     this.rent?.claim()
     const now = performance.now()
-    const dt = this.lastDraw ? Math.min(50, now - this.lastDraw) : 16
+    const wall = this.lastDraw ? Math.min(50, now - this.lastDraw) : 16
     this.lastDraw = now
+    // Cameras follow the karts, so they go by the clock of the race: this page
+    // is not called at even times, and the picture would tremble.
+    const ran = ((r.tick - this.lastTick) * 1000) / 60
+    this.lastTick = r.tick
+    const dt = this.tempo === 1 && Math.abs(ran - wall) < 6 ? ran : wall
     const subjects = this.subjects(r, view)
     world.update(r, dt * this.tempo, subjects.length)
     if (this.cold || grid) world.warm(this.renderer, this.cameras[0])
