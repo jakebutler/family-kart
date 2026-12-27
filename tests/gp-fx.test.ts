@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createRace } from '../packages/sim'
 import { fallsCourse } from '../packages/gp/courses/falls'
+import { lindsayCourse } from '../packages/gp/courses/lindsay'
 import { initGp, stepGp } from '../packages/gp/race'
+import { BALL_R, inBall } from '../packages/gp/rides/ball'
 import { setGpTrack } from '../packages/gp/session'
 import { compileTrack } from '../packages/gp/track'
 import { defaultTune } from '../packages/gp/tune'
+import { gpScriptedDrive } from '../packages/gp/testing'
 import { buildFx } from '../packages/view/gp/fx'
+import { SHELL } from '../packages/view/gp/shells'
+import { ballHeart } from '../packages/view/gp/toys'
 import '../packages/view/gp/all'
 import { themeOf } from '../packages/view/gp/themes'
 
@@ -60,5 +65,75 @@ describe('GP effects', () => {
     expect(smooth.seen).toBeGreaterThan(0)
     expect(blasts(2).seen).toBe(smooth.seen)
     expect(blasts(5).seen).toBe(smooth.seen)
+  })
+
+  it('draws no bubble round an orange but a shield, which encloses it', () => {
+    const lindsay = compileTrack(lindsayCourse)
+    setGpTrack(lindsay)
+    const race = createRace([0, 1, 2, 3], 1)
+    initGp(race, lindsay, {
+      klass: 'gp',
+      laps: 3,
+      hazards: true,
+      tune: defaultTune(),
+      liveTune: false,
+      assists: [false, false, false, false],
+      autoGas: [true, true, true, true],
+    })
+    const none = new Proxy(
+      {},
+      { get: () => () => {}, set: () => true },
+    ) as never
+    let bubbles: number[][] = []
+    const shells = {
+      owner: -1,
+      add: (kind: number, ...at: number[]) => {
+        if (kind === SHELL.bubble) bubbles.push(at)
+      },
+    } as never
+    const caps = { particles: 100, phone: false } as never
+    const fx = buildFx(lindsay, caps, themeOf('lindsay'), none, shells)
+    let hard = 0
+    let squeezed = 0
+    let stray = 0
+    let shields = 0
+    for (let i = 0; i < 2300; i++) {
+      const inputs = new Map(
+        race.karts.map((k) => [k.seat, gpScriptedDrive(race, k.seat)]),
+      )
+      stepGp(race, inputs)
+      const gp = race.gp!
+      squeezed += gp.events.filter((e) => e.kind === 'squeeze').length
+      const [k] = gp.karts
+      const riding = gp.karts.filter((o) => inBall(lindsay, o))
+      if (!riding.length) continue
+      hard += gp.events.filter((e) => e.kind === 'bounce' && e.a > 6).length
+      const shielded = i % 2 === 1 && riding.includes(k)
+      k.bubbleTicks = shielded ? 200 : 0
+      bubbles = []
+      fx.update(gp.karts, [], [], gp.events, race.tick, 0, 0.016, 0, 0, {
+        tick: race.tick - 1,
+        t: 0,
+        dt: 0.016,
+        lap: 1,
+        on: false,
+      })
+      if (!shielded) {
+        stray += bubbles.length
+        continue
+      }
+      shields++
+      expect(bubbles).toHaveLength(1)
+      const [x, y, z, , wide, tall] = bubbles[0]
+      const heart = ballHeart(lindsay, k)
+      expect(Math.hypot(x - heart.x, y - heart.y, z - heart.z)).toBeLessThan(
+        1e-6,
+      )
+      expect(Math.min(wide, tall)).toBeGreaterThan(BALL_R)
+    }
+    expect(hard).toBeGreaterThan(5)
+    expect(squeezed).toBeGreaterThan(0)
+    expect(shields).toBeGreaterThan(100)
+    expect(stray).toBe(0)
   })
 })
