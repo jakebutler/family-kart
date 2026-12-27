@@ -1,3 +1,5 @@
+import * as T from 'three'
+import { BALL_R, inBall } from '../../gp/rides/ball'
 import { paceOf } from '../../gp/rides/mag'
 import { ceilingAt } from '../../gp/track'
 import type {
@@ -15,6 +17,7 @@ import { Particles } from './particles'
 import { pipes } from './pipes'
 import type { GpCaps } from './quality'
 import { SHELL, type Shells } from './shells'
+import { ballHeart } from './toys'
 import { TRAIL, Trails } from './trails'
 import { Weather } from './weather'
 import {
@@ -90,6 +93,10 @@ const TRACK: Record<string, [number, string, number]> = {
 const CLOD = { ...CHIPS, color: '#6d4a2a', size: 0.06, life: 0.9, fall: 13 }
 const BLADE = { ...CHIPS, color: '#5f8a35', size: 0.05, life: 0.9, fall: 9 }
 const FROST = { ...CHIPS, color: '#f4faff', size: 0.05, life: 0.8, fall: 11 }
+
+/** Radius of a shield round a kart in a ball: just outside its skin. */
+const AROUND_BALL = BALL_R + 0.12
+const heart = new T.Vector3()
 
 const chance = (rate: number, dt: number) => Math.random() < rate * dt
 
@@ -350,7 +357,6 @@ export function buildFx(
         break
       case 'squeeze':
         motes.burst(JUICE, 22, x, y + 1.4, z, 6, 6, vx * 0.6, vz * 0.6)
-        wave(x, y + 1.2, z, 5, 4, '#ffb04a', 0.4, SHELL.bubble)
         break
       case 'debris':
         if (e.b < 0) {
@@ -378,8 +384,6 @@ export function buildFx(
           vx * 0.5,
           vz * 0.5,
         )
-        if (e.a > 6)
-          wave(x, y + 1.6, z, 3.6, 3.4, '#ffd08a', 0.25, SHELL.bubble)
         break
       case 'smash':
         motes.burst(CHIPS, 14, x, y + 0.9, z, 6, 6, vx * 0.7, vz * 0.7)
@@ -638,16 +642,19 @@ export function buildFx(
         size * (0.65 + 0.2 * Math.sin(t * 43 + k.seat) * Math.sin(t * 29)),
       )
     }
+    // Round the whole ball of a kart that rides in one, or it would cut
+    // through the skin of the ball and the road.
+    const ball = inBall(track, k) ? ballHeart(track, k, heart) : undefined
     if (k.starTicks > 0) {
       shells.add(
         SHELL.bubble,
-        k.x,
-        k.y + 0.75,
-        k.z,
+        ball?.x ?? k.x,
+        ball?.y ?? k.y + 0.75,
+        ball?.z ?? k.z,
         t,
-        1.5,
-        1.3,
-        1.5,
+        ball ? AROUND_BALL : 1.5,
+        ball ? AROUND_BALL : 1.3,
+        ball ? AROUND_BALL : 1.5,
         PARTY[Math.floor(t * 9) % 5],
         0.8,
       )
@@ -667,13 +674,13 @@ export function buildFx(
       const blink = left < 90 ? 0.55 + 0.45 * Math.sin(t * 22) : 1
       shells.add(
         SHELL.bubble,
-        k.x,
-        k.y + 0.8,
-        k.z,
+        ball?.x ?? k.x,
+        ball?.y ?? k.y + 0.8,
+        ball?.z ?? k.z,
         0,
-        1.65,
-        1.5,
-        1.65,
+        ball ? AROUND_BALL : 1.65,
+        ball ? AROUND_BALL : 1.5,
+        ball ? AROUND_BALL : 1.65,
         '#6fe4ff',
         blink,
       )
