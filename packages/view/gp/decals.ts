@@ -3,7 +3,7 @@ import { LEAN, leanPlace, leanTurn } from './lean'
 import { lit, litDefines, LIT_PARS } from './light'
 import { clock, ROUND_FOG, tagged, UNTAG } from './world'
 
-export const DECAL = { shadow: 0, skid: 1, pad: 2, target: 3 } as const
+export const DECAL = { shadow: 0, skid: 1, pad: 2, target: 3, box: 4 } as const
 
 const VERTEX = `
 attribute vec4 spot;
@@ -108,6 +108,15 @@ void main() {
 #else
     col = mix(mix(col, fire, arrow), edging, rim);
 #endif
+  } else if (kind > 3.5) {
+    // Under an item box: a ring in the colours of its glass, and ripples that
+    // run in to the middle, where a kart should go.
+    float w = max(fwidth(d), 0.01);
+    float ring = smoothstep(0.76 - w, 0.76 + w, d) * (1.0 - smoothstep(0.95 - w, 0.95 + w, d));
+    float ripple = pow(fract(d * 1.6 + uTime * 0.9), 4.0) * smoothstep(0.1, 0.4, d) * (1.0 - smoothstep(0.7, 0.78, d));
+    vec3 hue = 0.5 + 0.5 * cos(atan(vAt.y, vAt.x) + uTime * 1.2 + vec3(0.0, 2.1, 4.2));
+    col = mix(vec3(1.0, 0.72, 0.12), hue * hue * 1.2, ring * 0.75);
+    a = max(max(ring * 0.95, ripple * 0.7), (1.0 - smoothstep(0.9, 1.0, d)) * 0.24) * vLook.y;
   } else {
     // A ring closes in on the spot where something will land.
     float ring = 1.0 - smoothstep(0.0, 0.09, abs(d - (1.0 - 0.72 * vLook.z)));

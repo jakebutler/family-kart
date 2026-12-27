@@ -588,6 +588,10 @@ export function stepShells(s: Space, race: Race, pop: Pop) {
   }
 }
 
+/** Metres to a box for a driver who can use it, and for one who has an item. */
+const BOX_REACH = 3.2
+const BOX_TOUCH = 2.6
+
 export function takeBoxes(s: Space, race: Race) {
   const gp = race.gp!
   const st = race.battle!
@@ -608,21 +612,29 @@ export function takeBoxes(s: Space, race: Race) {
       k.starWas = 0
       pushEvent(gp, race.tick, 'starOff', k.seat)
     }
+    const full = !!k.item || k.rouletteTicks > 0
+    const lift = floating(st, d.room) ? 3 : 1.7
+    // Between two boxes the nearer one is enough.
+    let near = full ? BOX_TOUCH : BOX_REACH
+    let found = -1
     for (let i = 0; i < spots.length; i++) {
       if (gp.boxes[i].cool > 0) continue
       const b = spots[i]
-      const lift = floating(st, d.room) ? 3 : 1.7
       if (Math.abs(k.y - b.y) > lift) continue
-      if (Math.hypot(k.x - b.x, k.z - b.z) > 2.6) continue
-      gp.boxes[i].cool = gp.tune.boxRespawn
-      pushEvent(gp, race.tick, 'box', k.seat, i)
-      if (k.item || k.rouletteTicks > 0) continue
-      k.pickups = (k.pickups ?? 0) + 1
-      k.item = rollItem(race, k.seat, k.pickups)
-      d.shots = SHOTS[k.item as 'bouncer'] ?? 1
-      k.rouletteTicks = gp.tune.rouletteTicks
-      pushEvent(gp, race.tick, 'roulette', k.seat, GP_ITEMS.indexOf(k.item))
+      const far = Math.hypot(k.x - b.x, k.z - b.z)
+      if (far > near) continue
+      near = far
+      found = i
     }
+    if (found < 0) continue
+    gp.boxes[found].cool = gp.tune.boxRespawn
+    pushEvent(gp, race.tick, 'box', k.seat, found)
+    if (full) continue
+    k.pickups = (k.pickups ?? 0) + 1
+    k.item = rollItem(race, k.seat, k.pickups)
+    d.shots = SHOTS[k.item as 'bouncer'] ?? 1
+    k.rouletteTicks = gp.tune.rouletteTicks
+    pushEvent(gp, race.tick, 'roulette', k.seat, GP_ITEMS.indexOf(k.item))
   }
 }
 
