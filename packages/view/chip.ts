@@ -8,7 +8,9 @@ export const slowChip = (chip: string) =>
  * then rewrites the index first, in the middle of a picture. All three corners
  * agree here, so nothing looks different. Call it again for a new context.
  */
-export function firstCorner(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+export function firstCorner(
+  gl: WebGLRenderingContext | WebGL2RenderingContext,
+) {
   const ext = gl.getExtension('WEBGL_provoking_vertex') as {
     provokingVertexWEBGL(mode: number): void
     FIRST_VERTEX_CONVENTION_WEBGL: number
