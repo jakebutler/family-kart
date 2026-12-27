@@ -36,6 +36,7 @@ node tools/gp-sketch.mjs <key> 60 150 330 # a driver's view without a browser
 node tools/gp-sketch.mjs town lamp,rock   # the same for models of tools/props
 node tools/gp-shoot.mjs <key> ride --sky frost   # any light: noon sunset night
 node tools/gp-weigh.mjs <key>             # draws, triangles, memory, build time
+node tools/gp-cost.mjs <key> --split 1    # what a frame with four views costs, step by step
 ```
 
 Pictures go to `shots/`, which git ignores; use `--out` for elsewhere.
@@ -698,6 +699,12 @@ b.stamp(crate, { x: 3, z: 1, turn: 0.4, hues: ['#a9713f'] })
   `return yield* castSteps(track, phone, roles, idle)` pauses after each model.
 - `node tools/gp-weigh.mjs <key>` gives draws, triangles and memory, and
   `gp-shoot.mjs <key> start --times 1` what took how long, with the longest steps.
+
+- With three or four views `GpWorld.plan` takes some away by itself: plants change to
+  the next level sooner, patterns fade nearer by, leaves sway less, half the loose bits
+  and rain fall, and far scenery is paler. Karts, hazards and items keep all they have.
+- `Sieve` in `world.ts` draws the outlines of scenery and stamps first, so that hidden
+  leaves are never painted. A new vertex movement must be in both of its shaders.
 
 Nothing here touches the race: no track, record or computer driver has to be run
 again after a change to a shape. Look at it on the turntable, then on the course.

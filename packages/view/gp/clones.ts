@@ -69,6 +69,7 @@ function* joined(list: readonly Raw[]): Steps<Raw> {
  * - `cloneHue()` is what the colour of the corner is multiplied by
  */
 export const CLONE_PARS = `
+uniform float uCalm;
 attribute vec4 spot;
 attribute vec4 spin;
 attribute vec4 grow;
@@ -135,11 +136,12 @@ vec3 cloneAt(vec3 p) {
   vec3 at = spot.xyz + cloneSpin(p * grow.xyz);
   if (fx.x > 0.0 && fx.x <= 0.5) {
     float w = fx.y * 6.3 + spot.w * 6.3;
-    float gust = fx.x * 1.5;
+    float gust = fx.x * 1.5 * (1.0 - 0.6 * uCalm);
+    float flutter = fx.x * (1.0 - 0.85 * uCalm);
     float near = uTime * 3.7 + fx.y * 47.0 + spot.w * 19.0;
-    at.x += sin(uTime * 1.35 + w + at.x * 0.05) * gust + sin(near) * fx.x * 0.16;
-    at.z += cos(uTime * 1.1 + w + at.z * 0.06) * gust * 0.7 + cos(near * 1.13) * fx.x * 0.16;
-    at.y += sin(near * 0.9) * fx.x * 0.2;
+    at.x += sin(uTime * 1.35 + w + at.x * 0.05) * gust + sin(near) * flutter * 0.16;
+    at.z += cos(uTime * 1.1 + w + at.z * 0.06) * gust * 0.7 + cos(near * 1.13) * flutter * 0.16;
+    at.y += sin(near * 0.9) * flutter * 0.2;
   }
   return at;
 }
@@ -161,12 +163,13 @@ vec3 cloneHue() {
 
 /**
  * Leaves out some pixels of a clone that changes from one level to another. They
- * are others in every picture, so that the eye sees a blend and no pattern.
+ * are others in every picture, so that the eye sees a blend and no pattern. In
+ * four small views that would be a flicker in every wood, so there they stay.
  */
 export const CLONE_FADE = `
 #ifdef CLONE_FADING
 {
-  float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588 * floor(fract(uTime * 7.3) * 64.0), vec2(0.06711056, 0.00583715))));
+  float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588 * floor(fract(uTime * (1.0 - uCalm) * 7.3) * 64.0), vec2(0.06711056, 0.00583715))));
   if (vFade >= 0.0 ? speck >= vFade : speck < 1.0 + vFade) discard;
 }
 #endif`
@@ -290,7 +293,7 @@ type Kind = {
 
 /** Finest level, and what `reach` is multiplied by: alone and in split screen. */
 export const DETAIL = {
-  high: { first: 0, alone: 1, split: 0.5 },
+  high: { first: 0, alone: 1, split: 0.42 },
   medium: { first: 1, alone: 0.6, split: 0.4 },
   low: { first: 2, alone: 0.08, split: 0.08 },
 } as const

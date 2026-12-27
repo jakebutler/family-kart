@@ -178,6 +178,8 @@ attribute vec4 turned;
 attribute vec3 color;
 attribute vec2 lane;
 uniform float uTime;
+// Two shaders draw this, one after the other, and must agree where it is.
+invariant gl_Position;
 varying vec3 vPlace;
 varying vec4 vFacing;
 varying vec4 vFx;
@@ -271,6 +273,17 @@ ${PEEP_PARS}
 ${WAY_PARS}
 ${SKIN_PARS}
 ${TABLES}
+/** Mean height of the paint that leaves are covered with. */
+const float LEAF = 0.75;
+/** Share of a plane of the world below which a round shape does without it. */
+const float LEAST = 0.1;
+/** 2 where panes are a quarter of the screen, so that all looks twice as far. */
+uniform float uSmall;
+uniform float uCalm;
+#ifdef CLONED
+/** Metres over which the pattern on plants and props fades to its mean. */
+uniform vec2 uPlain;
+#endif
 /** What lies on this spot: slope, depth, roughness and tint, all summed up. */
 vec4 skin = vec4(0.0), tone = vec4(0.0);
 vec3 tilt = vec3(0.0);
@@ -456,18 +469,30 @@ ${CLONE_FADE}
     if (level) { layer = ${skinAt('concrete')}; relief = 0.15; }
   }
 
-  // Lay it on.
-  if (curved) {
+  // Lay it on. The colour of a leaf is all its own: nothing of a surface shows,
+  // so it needs none. Half of a wood would be read from memory for nothing.
+  bool leafy = ${IS('foliage')};
+  float drawn = 1.0;
+#ifdef CLONED
+  // Afar the pattern on a plant is finer than a pixel and only flickers. What
+  // is left of it is the mean of its surface: one texel, in place of a dozen.
+  drawn = 1.0 - smoothstep(uPlain.x, uPlain.y, eye);
+#endif
+  if (leafy) skin = vec4(0.5, 0.5, LEAF, 0.5);
+  else if (drawn < 0.01) {
+    skin = textureLod(uSkin, vec3(0.5, 0.5, layer), 12.0);
+    tone = textureLod(uTone, vec3(0.5, 0.5, layer), 12.0);
+  } else if (curved) {
     // Two of three planes of the world, joined where the shape turns.
     vec3 w = pow(side, vec3(6.0));
     vec3 dx = dFdx(REST), dy = dFdy(REST);
     float sum = w.x + w.z + w.y * step(0.02, w.y);
     w /= sum;
     vec3 up = vec3(0.0, 1.0, 0.0);
-    if (w.x > 0.04) layAt(layer, REST.zy, dx.zy, dy.zy, vec3(0.0, 0.0, 1.0), up, size, w.x);
-    if (w.z > 0.04) layAt(layer, REST.xy, dx.xy, dy.xy, vec3(1.0, 0.0, 0.0), up, size, w.z);
-    if (w.y > 0.04) layAt(layer, REST.xz, dx.xz, dy.xz, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), size, w.y);
-    float got = w.x * step(0.04, w.x) + w.z * step(0.04, w.z) + w.y * step(0.04, w.y);
+    if (w.x > LEAST) layAt(layer, REST.zy, dx.zy, dy.zy, vec3(0.0, 0.0, 1.0), up, size, w.x);
+    if (w.z > LEAST) layAt(layer, REST.xy, dx.xy, dy.xy, vec3(1.0, 0.0, 0.0), up, size, w.z);
+    if (w.y > LEAST) layAt(layer, REST.xz, dx.xz, dy.xz, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), size, w.y);
+    float got = w.x * step(LEAST, w.x) + w.z * step(LEAST, w.z) + w.y * step(LEAST, w.y);
     skin /= got;
     tone /= got;
   } else if (level && layer < 3.5 || layer > ${(Number(skinAt('sand')) - 0.5).toFixed(1)} && layer < ${(Number(skinAt('snow')) + 0.5).toFixed(1)}) {
@@ -475,13 +500,20 @@ ${CLONE_FADE}
   } else lay(layer, q, t, b, size, 1.0);
   // From the seat of a kart most things are 5 to 40 metres away. What is left
   // of a pattern there has to be stronger to be seen at all.
+#ifdef CLONED
+  if (drawn < 0.99 && drawn >= 0.01 && !leafy) {
+    skin = mix(textureLod(uSkin, vec3(0.5, 0.5, layer), 12.0), skin, drawn);
+    tone = mix(textureLod(uTone, vec3(0.5, 0.5, layer), 12.0), tone, drawn);
+    tilt *= drawn;
+  }
+#endif
   float across = smoothstep(3.0, 22.0, eye);
   float more = WIDE[id];
-  if (more > 0.0 && !curved && eye < 120.0) {
+  if (more > 0.0 && !curved && !leafy && drawn > 0.01 && eye < 120.0) {
     vec2 k = SKIN[int(layer)];
     vec3 at = vec3((q.yx + 5.3) * k.x * size * 0.24, layer);
     vec4 s2 = texture(uSkin, at);
-    more *= 0.4 + 0.6 * across;
+    more *= (0.4 + 0.6 * across) * drawn;
     vec2 m = (s2.gr - 0.5) * 2.0 * k.y * more;
     tilt += t * m.x + b * m.y;
     tone.rgb *= mix(vec3(1.0), texture(uTone, at).rgb * 2.0, more);
@@ -490,7 +522,8 @@ ${CLONE_FADE}
   }
 
   // Broad stains: blotches, streaks, moss and dust.
-  vec4 stain = texture(uSkin, vec3(REST.xz * 0.0434 + REST.y * 0.017, ${skinAt('stain')}));
+  vec4 stain = vec4(0.5);
+  if (!leafy || fence || uFrost > 0.0) stain = texture(uSkin, vec3(REST.xz * 0.0434 + REST.y * 0.017, ${skinAt('stain')}));
   stain.ra = smoothstep(vec2(0.28), vec2(0.72), stain.ra);
   // Rain does not run down the walls of a living room.
   float housed = 0.0;
@@ -498,9 +531,11 @@ ${CLONE_FADE}
     housed = smoothstep(1.2, 3.0, texture2D(uOpen, (vPlace.xz + facing.xz * 1.5 - uOpenBox.xy) * uOpenBox.zw).r - vPlace.y);
     stain = mix(stain, vec4(0.5, 0.0, 0.0, 0.3), 0.8 * housed);
   }
+  if (!leafy) {
   vec3 stark = max(1.0 + (tone.rgb * 2.0 - 1.0) * mix(1.15, 1.9 - 0.9 * housed, across), 0.0);
   vec3 dyed = mix(tone.rgb / max(1.0 - 0.5 * tone.a, 0.5), c * stark, tone.a);
   c = mix(c, dyed, tint);
+  }
   rough = skin.a * sheen.x;
   float deep = skin.b;
 
@@ -759,7 +794,7 @@ ${CLONE_FADE}
   }
 
   float bend = length(fwidth(lying)) / (length(fwidth(REST)) + 1e-5);
-  if (eye < 16.0 && (${IS('plain')} || ${IS('metal')} || ${IS('concrete')} || ${IS('wood')} || ${IS('planks')} || ${IS('stucco')} || ${IS('tile')})) {
+  if (!leafy && eye < 16.0 && (${IS('plain')} || ${IS('metal')} || ${IS('concrete')} || ${IS('wood')} || ${IS('planks')} || ${IS('stucco')} || ${IS('tile')})) {
     // Rounded edges are rubbed pale, here and there down to what is below.
     float rubbed = smoothstep(9.0, 26.0, bend) * (1.0 - smoothstep(6.0, 16.0, eye)) * smoothstep(0.25, 0.75, stain.a * 0.6 + skin.a * 0.6);
     c = mix(c, c * 0.62 + vec3(0.2, 0.19, 0.18), rubbed * 0.6);
@@ -845,7 +880,7 @@ ${CLONE_FADE}
   direct += glintAt(f0, rough, n, view) * sunlit * mix(1.0, deep, 0.7);
   // What stands round the lens lights things near it from every side. It
   // knows of roofs and walls by itself.
-  float here = 1.0 - smoothstep(16.0, 80.0, eye);
+  float here = 1.0 - smoothstep(16.0, 80.0, eye * uSmall);
   float nook = mix(1.0, deep, clamp(relief, 0.0, 1.0));
   vec3 around = ambientAt(n) * open;
   if (here > 0.0) around = mix(around, roundAt(n) * mix(open, 1.0, 0.7), 0.7 * here);
@@ -853,7 +888,9 @@ ${CLONE_FADE}
     + bounceAt(vPlace, n, sunlit));
   float nv = clamp(dot(n, view), 0.0, 1.0);
   float shade = clamp(pow(nv + ao, exp2(-8.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
-  vec3 gleam = mirrorAt(f0, rough, n, view);
+  // Dull things far off mirror no more than the light that falls on them.
+  vec3 gleam = here > 0.0 || rough < 0.5 || metal > 0.1 ? mirrorAt(f0, rough, n, view)
+    : ambientAt(reflect(-view, n)) * returned(f0, rough, nv);
   // Little of the sky gets under a roof or into a corner.
   ambient += gleam * shade * mix(open, 1.0, 0.3);
   vec3 to, hot;
@@ -897,6 +934,10 @@ ${CLONE_FADE}
   else if (level && coat > 0.0) polish = max(polish, 0.8 * coat);
   else polish = max(polish, 0.7 * sealed);
   if (polish > 0.05 && facing.y > 0.5) share = 1.0 + polish * (0.06 + 0.94 * pow(1.0 - nv, 5.0));
+#ifndef RIGGED
+  // Far scenery is paler in small views. Whatever moves keeps all its colour.
+  sum = mix(sum, vec3(dot(sum, vec3(0.2126, 0.7152, 0.0722))), 0.3 * uCalm * smoothstep(25.0, 90.0, eye));
+#endif
 #ifdef PEEP
   sum += (sum * 0.5 + vec3(0.09, 0.08, 0.065)) * peepRim * peepRim;
 #endif

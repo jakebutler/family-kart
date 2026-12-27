@@ -83,7 +83,7 @@ if (vFx.x > 0.5) {
   float hop = sin(uTime * (4.6 + vFx.y * 2.4) + vFx.y * 40.0);
   transformed.y += max(0.0, hop) * (vFx.x - 0.5) * 0.9;
 } else if (vFx.x > 0.0) {
-  float gust = vFx.x * 1.5;
+  float gust = vFx.x * 1.5 * (1.0 - 0.6 * uCalm);
   transformed.x += sin(uTime * 1.35 + vFx.y * 6.3 + transformed.x * 0.05) * gust;
   transformed.z += cos(uTime * 1.1 + vFx.y * 9.1 + transformed.z * 0.06) * gust * 0.7;
 }
@@ -100,6 +100,8 @@ varying vec2 vLane;
 #ifdef CLONED
 varying float vFade;
 ${CLONE_PARS}
+#else
+uniform float uCalm;
 #endif
 #include <common>`
 
@@ -144,7 +146,7 @@ export const ROUND_FOG = `
 #endif`
 
 const FRAGMENT = `
-uniform float uTime;
+uniform float uTime, uCalm;
 uniform float uRain;
 uniform vec3 uSky;
 uniform sampler2D uNoise;
@@ -269,6 +271,57 @@ const PEEP = `
 peep(vPlace, normalize(vFacing).y);
 #endif`
 
+/** Only the outline of scenery, with the same holes: see `Sieve`. */
+const BARE = `
+uniform float uTime, uCalm;
+varying vec3 vPlace;
+varying vec4 vFacing;
+#ifdef CLONED
+varying float vFade;
+#endif
+${PEEP_PARS}
+void main() {
+${CLONE_FADE}
+#ifdef PEEP
+  peep(vPlace, normalize(vFacing.xyz).y);
+#endif
+  gl_FragColor = vec4(1.0);
+}`
+/** For each fine material of scenery the one that draws nothing but its depth. */
+const bares = new WeakMap<T.Material, T.Material>()
+
+/**
+ * Notes how far away the scenery is before any of it is painted. Leaves stand a
+ * dozen deep, and painting all that nobody sees took most of each frame.
+ */
+export class Sieve {
+  private scene = new T.Scene()
+
+  constructor() {
+    this.scene.matrixWorldAutoUpdate = false
+  }
+
+  /** Lends these meshes, which stay where they are, to `draw`. */
+  lend(
+    meshes: readonly T.Mesh[],
+    back: T.Color | null,
+    draw: (scene: T.Scene) => void,
+  ) {
+    const { scene } = this
+    const mine = meshes.flatMap((mesh) => {
+      const mat = mesh.material as T.Material
+      const bare = bares.get(mat)
+      return bare ? [{ mesh, mat, bare }] : []
+    })
+    for (const { mesh, bare } of mine) mesh.material = bare
+    scene.children = mine.map((m) => m.mesh)
+    scene.background = back
+    draw(scene)
+    scene.children = []
+    for (const { mesh, mat } of mine) mesh.material = mat
+  }
+}
+
 /**
  * One material for all scenery. Vertex data says what it looks like. The fine
  * one does all of its own light: see paint.ts and light.ts.
@@ -284,16 +337,28 @@ export function sceneryMaterial(
   if (clones) defines.CLONED = defines[clones] = 1
   if (look.fine) {
     lit.uRelief.value ??= rush(relief())
-    return new T.ShaderMaterial({
+    const make = {
       vertexShader: RICH_VERTEX(
         CLONING('vPaint', 'vFacing.xyz') + MOTION,
-        `#ifdef CLONED\nvarying float vFade;\n${CLONE_PARS}\n#endif`,
+        `#ifdef CLONED\nvarying float vFade;\n${CLONE_PARS}\n#else\nuniform float uCalm;\n#endif`,
       ),
-      fragmentShader: RICH,
       defines,
       uniforms: { ...clock, ...lit },
       side,
+    }
+    const mat = new T.ShaderMaterial({ ...make, fragmentShader: RICH })
+    const bare = new T.ShaderMaterial({
+      ...make,
+      fragmentShader: BARE,
+      colorWrite: false,
+      // A hair behind the true surface, which must still win.
+      polygonOffset: true,
+      polygonOffsetFactor: 0.5,
+      polygonOffsetUnits: 2,
     })
+    bares.set(mat, bare)
+    mat.addEventListener('dispose', () => bare.dispose())
+    return mat
   }
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side })
   Object.assign(mat, { defines })

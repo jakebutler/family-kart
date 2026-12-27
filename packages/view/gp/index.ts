@@ -48,7 +48,7 @@ import {
   type PaneFilm,
   paneFilm,
 } from './quality'
-import { AHEAD, CAST_REACH, SunShadow } from './shadow'
+import { AHEAD, CAST_REACH, CASTS, SunShadow } from './shadow'
 import { Shells } from './shells'
 import { nearestSample } from './sight'
 import { Signs } from './signs'
@@ -74,9 +74,14 @@ import { poolAt } from './land'
 import { buildWater } from './water'
 import { Scenery } from './scenery'
 import { CHUNK, fineOf, reachOf } from './tiles'
-import { clock, dropGrain, sceneryMaterial, SPARE } from './world'
+import { clock, dropGrain, sceneryMaterial, Sieve, SPARE } from './world'
 import { Clones } from './clones'
 
+/**
+ * Pixels along the film of each of three or four panes, against a pane that is
+ * alone. The finish sharpens them, so that is hard to see.
+ */
+const SMALL = 0.85
 const ALL: Work = { bloom: 4, shade: true, air: true, mirror: true }
 
 export type GpWorldOpts = {
@@ -177,6 +182,12 @@ export class GpWorld {
   protected again = () => {}
   /** Draws all that shiny things mirror at once, for pictures. */
   sharp = false
+  /**
+   * Finds out what hides what before anything is painted. Apple's chips do that
+   * by themselves, and would only draw all shapes twice.
+   */
+  sift = true
+  private sieve = new Sieve()
   /** Pixels along the film of a pane, against those on the canvas. */
   fineness = 1
   /** Is the picture made on a film first? */
@@ -348,6 +359,9 @@ export class GpWorld {
     for (const o of [this.scenery, this.festive, this.water, this.sky])
       o?.mesh.layers.enable(STILL)
     for (const o of [this.signs, hemi, sun]) o.layers.enable(STILL)
+    // Three looks all shaders up again whenever the number of lights changes,
+    // so the map of moving shadows, which needs none, gets them too.
+    for (const o of [hemi, sun]) o.layers.enable(CASTS)
     this.xray = theme.xray
     if (theme.xray) scanAt(track, theme.xray)
     for (const [i, look] of crew.entries()) {
@@ -517,6 +531,15 @@ export class GpWorld {
     if (!film) return
     this.share = paneFilm(film, this.split, this.trim)
     lit.uSoft.value = this.share.soft ? 1 : 0
+    // A quarter of the screen shows the same thing at half the size.
+    if (this.split) lit.uPlain.value.set(24, 40)
+    else lit.uPlain.value.set(60, 100)
+    lit.uSmall.value = this.split ? 2 : 1
+    lit.uCalm.value = this.split ? 1 : 0
+    // Four karts throw up dust and sparks in each other's views too.
+    const more = this.caps.more ?? 1
+    this.fx.motes.more = this.split ? Math.ceil(more / 2) : more
+    this.fx.weather.share = this.split ? 0.5 : 1
     if (!this.share.moving) lit.uNear.value = 0
   }
 
@@ -842,10 +865,10 @@ export class GpWorld {
     this.skin(gl)
     this.mirror(gl)
     this.shade(gl, cam)
-    const k = Math.min(1, this.fineness)
+    const k = Math.min(1, this.fineness) * (this.split ? SMALL : 1)
     const pane = (this.served + 3) % 4
     this.finish.begin(gl, Math.round(w * k), Math.round(h * k), pane)
-    gl.render(this.scene, cam)
+    this.paint(gl, cam)
     const { film: f, under, deep } = this
     this.day.grade(f, under)
     f.wobble = under && !this.reduced ? 0.0022 : 0
@@ -860,6 +883,27 @@ export class GpWorld {
     else this.day.breeze(this.finish)
     this.finish.end(gl, cam, left, bottom, w, h, f, this.share!, pane)
     f.focus = 0
+  }
+
+  /** What stands still and can hide something. */
+  private get hiding() {
+    const all = [this.scenery.mesh, this.clones.group.children].flat()
+    if (this.festive) all.push(this.festive.mesh)
+    return all as T.Mesh[]
+  }
+
+  /** Draws the scene as `cam` sees it, and what is hidden only roughly. */
+  private paint(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+    const { scene } = this
+    if (!this.sift) return gl.render(scene, cam)
+    const back = scene.background
+    this.sieve.lend(this.hiding, back as T.Color, (bare) =>
+      gl.render(bare, cam),
+    )
+    // That has cleared the film already.
+    scene.background = null
+    gl.render(scene, cam)
+    scene.background = back
   }
 
   /** Where on this pane the air shimmers. */
@@ -941,6 +985,7 @@ export class GpWorld {
     this.aside(gl)
     // All shaders at once: drivers build them side by side.
     gl.compile(this.scene, cam)
+    this.sieve.lend(this.hiding, null, (bare) => gl.compile(bare, cam))
     rush(this.rehearse(gl, cam))
   }
 
@@ -952,6 +997,7 @@ export class GpWorld {
       skins && skins.ready(gl),
       film && this.env?.ready(gl),
       compiled(gl, this.scene, cam),
+      this.outlined(gl, cam),
       film && this.finish!.ready(gl),
       this.shadows?.ready(gl),
     ])
@@ -961,6 +1007,15 @@ export class GpWorld {
     alive.enter?.()
     if (skins) await stroll(skins.paint(gl), alive)
     await stroll(this.rehearse(gl, cam), alive)
+  }
+
+  /** Has the driver build what `sift` needs, and waits for it. */
+  private outlined(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
+    let wait: Promise<void> | undefined
+    this.sieve.lend(this.hiding, null, (bare) => {
+      wait = compiled(gl, bare, cam)
+    })
+    return wait
   }
 
   /** Points the renderer at a few pixels: enough for a driver to get ready. */
@@ -1009,7 +1064,8 @@ export class GpWorld {
         undo.push(() => geo.clearGroups())
       }
     })
-    if (this.aside(gl)) {
+    const film = this.aside(gl)
+    if (film) {
       this.skin(gl)
       yield 'rehearsal'
       this.shadows?.refresh(gl, this.mix.dir)
@@ -1017,6 +1073,12 @@ export class GpWorld {
       this.shade(gl, cam)
       yield 'first shadows'
       this.aside(gl)
+    }
+    if (this.sift && film) {
+      const near = this.hiding
+      for (const o of near) o.visible = true
+      this.sieve.lend(near, null, (bare) => gl.render(bare, cam))
+      yield 'first outlines'
     }
     for (const o of cast) o.visible = false
     const faded = new Set<string>()

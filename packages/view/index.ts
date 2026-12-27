@@ -342,6 +342,7 @@ export class Track {
   private settle(world: GpWorld, tier: GpQuality) {
     this.tier = tier
     this.gpWorld = world
+    world.sift = !/apple/i.test(this.chip)
     this.scene = world.scene
     for (const camera of this.cameras) {
       camera.near = 0.12
