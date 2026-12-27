@@ -269,8 +269,7 @@ export class Track {
     const job = ++this.job
     const alive = () => mine === newest && job === this.job && !this.over
     this.gone = true
-    this.gpWorld?.dispose()
-    this.gpWorld = undefined
+    this.closeGp()
     const world = await gpView!.stroll(placing(this.options(tier)), alive)
     this.settle(world, tier)
     this.rent = gpView!.lease()
@@ -351,9 +350,16 @@ export class Track {
       camera.far = world.horizon
     }
   }
+  /** The room under the tree may hold the light by now, and keeps it. */
+  private closeGp() {
+    const { gpWorld: world, rent } = this
+    this.gpWorld = this.rent = undefined
+    if (rent) rent.drop(() => world?.dispose())
+    else world?.dispose()
+  }
   /** Builds the course at once, or builds it again in another tier. */
   private openGp(tier: GpQuality) {
-    this.gpWorld?.dispose()
+    this.closeGp()
     this.cold = true
     this.settle(place(this.options(tier)), tier)
     this.rent = gpView!.lease()
@@ -399,7 +405,7 @@ export class Track {
     this.pace?.stop()
     this.ghost.dispose()
     this.festival?.dispose()
-    this.gpWorld?.dispose()
+    this.closeGp()
     if (this.pace) {
       this.closeGl()
       return

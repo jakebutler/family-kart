@@ -123,6 +123,33 @@ function room(track: GpTrack, c: Cannon, u: number) {
   return Math.max(1, Math.min(spot.leftW, spot.rightW) - 1.6)
 }
 
+/**
+ * Whoever backs up over the end of a flight stays on the road at its top. To
+ * get on there would take them all the way back to its start.
+ */
+function board({ track, k, ride: c, hit }: Ctx) {
+  if (k.mode === 'rescue') return false
+  if (hit.s < (c.s0 + c.s1) / 2) return true
+  at(track, c.s1 + 0.05, hit.lateral, spot)
+  k.x = spot.x
+  k.y = Math.max(k.y, spot.y)
+  k.z = spot.z
+  const f = Math.hypot(spot.tx, spot.tz) || 1
+  const tx = spot.tx / f
+  const tz = spot.tz / f
+  const back = Math.min(0, k.vx * tx + k.vz * tz)
+  k.vx -= tx * back
+  k.vz -= tz * back
+  // Turned right round, it comes about again.
+  const off = wrapPi(spot.yaw - k.yaw)
+  if (Math.abs(off) > Math.PI / 2) k.yaw = wrapPi(k.yaw + off * 0.12)
+  hitAt(track, c.s1 + 0.05, hit.lateral, hit)
+  k.wrapS = hit.s
+  k.projI = hit.i
+  k.hitLevel = hit.level
+  return false
+}
+
 function enter({ k, hit }: Ctx) {
   k.rideU = 0
   k.rideLat = hit.lateral
@@ -447,7 +474,7 @@ function bot(race: Race, ctx: Ctx, input: Input, skill: string) {
 }
 
 export const CANNON: RideRule<'cannon'> = {
-  board: ({ k }) => k.mode !== 'rescue',
+  board,
   enter,
   step,
   exit,

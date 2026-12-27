@@ -603,6 +603,9 @@ export function fillDrive(
   driveUse[seat] = !!input?.use
 }
 
+/** How fast a kart that rolls backwards comes to rest by itself, in m/s². */
+const ROLL_STOP = 9
+
 function applyEngine(
   k: GpKart,
   gp: GpState,
@@ -632,7 +635,13 @@ function applyEngine(
     if (vf < vmax) vf += a * DT
   }
   const grade = hit.sample.ty * (fx * hit.sample.tx + fz * hit.sample.tz)
+  const was = vf
   vf += -0.35 * grade * tune.gravity * pull * DT
+  if (!brake) {
+    // A hill slows a kart down, but only the brake takes it backwards.
+    if (was >= 0) vf = Math.max(0, vf)
+    else if (!gas) vf = Math.min(0, Math.max(was, vf) + ROLL_STOP * DT)
+  }
   if (!gas && !brake && vf > 0) vf *= 1 - tune.dragRoad
   else if (vf > 0) vf *= 1 - tune.dragRoad
   if (k.boostTicks <= 0 && vf > vmax)
