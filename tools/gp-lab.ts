@@ -75,7 +75,8 @@ const holiday = params.get('holiday') === '1'
 const looks = params.get('looks')
 if (looks) setCrew(looks.split(',').map(Number))
 /** What the governor would leave out: 0, 1 or 2. */
-const trim = Number(params.get('trim') || 0) as 0 | 1 | 2
+let trim = Number(params.get('trim') || 0) as 0 | 1 | 2
+let sift = params.get('sift') !== '0'
 /** `?still=1`: draws only when `gpLab.draw` asks. For taking pictures. */
 const still = params.get('still') === '1'
 let cold = !still
@@ -340,7 +341,7 @@ function draw(now: number) {
   world.applyLap(previewLap)
   world.trim = trim
   world.sharp = params.get('sharp') !== '0'
-  world.sift = params.get('sift') !== '0'
+  world.sift = sift
   world.update(race, dt, (shotSel.value || shot) === 'split' ? 4 : 1)
   if (cold) world.warm(renderer, cameras[0])
   cold = false
@@ -488,6 +489,9 @@ declare global {
       renderer: T.WebGLRenderer
       /** Draws so many frames now, and waits until they are done. */
       draw: (n: number) => Promise<void>
+      rush: (n: number) => void
+      trim: (n: 0 | 1 | 2) => void
+      sift: (on: boolean) => void
       jump: (tick: number) => void
       setShot: (id: string) => void
       setLap: (lap: number) => void
@@ -529,6 +533,12 @@ window.gpLab = {
       await new Promise((r) => setTimeout(r))
     }
   },
+  /** So many pictures in a row, without a wait for any of them. */
+  rush: (n) => {
+    for (let i = 0; i < n; i++) draw(last + 16)
+  },
+  trim: (n) => (trim = n),
+  sift: (on) => (sift = on),
   jump: jumpTo,
   setShot: (id: string) => {
     shot = id

@@ -4,6 +4,8 @@
 //   --at 200,900     stations              --frames 6  frames at each
 //   --quality high   --trim 0|1|2
 //   --split 1        also waits after each step, to time it by itself
+//   --parts 1        what a frame costs without each of its parts
+//   --chip 1         in a window of Google Chrome, on the real graphics chip
 //   --dry 1          only what the browser's own code costs: nothing is drawn
 //   --more '&sift=0' more for the address of the page: see gp-lab.ts
 //   --json out.json  keeps the numbers
@@ -29,6 +31,8 @@ const quality = option('quality', 'high')
 const trim = option('trim', '0')
 const split = option('split', '') === '1'
 const dry = option('dry', '') === '1'
+const parts = option('parts', '') === '1'
+const chip = option('chip', '') === '1'
 const json = option('json', '')
 const more = option('more', '')
 const ALL = 'falls lindsay francisco longbeach segundo rosemary'.split(' ')
@@ -47,6 +51,13 @@ const browser = await chromium.launch({
   executablePath:
     process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined),
   args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
+  // The Chrome of this computer, as people play in it.
+  ...(chip && {
+    executablePath: undefined,
+    channel: 'chrome',
+    headless: false,
+    args: ['--disable-renderer-backgrounding'],
+  }),
 })
 const ids = 'status readout camera shot lap quality scrub play jump'.split(' ')
 const html = `<!doctype html><body style="margin:0"><canvas id="screen" style="position:fixed;inset:0;width:100vw;height:100vh"></canvas><div style="display:none">${ids
@@ -58,7 +69,7 @@ const html = `<!doctype html><body style="margin:0"><canvas id="screen" style="p
   .join('')}</div></body>`
 
 /** Runs in the page. Times each step of so many frames at each station. */
-async function weigh({ stops, many, panes, split, dry }) {
+async function weigh({ stops, many, panes, split, dry, parts }) {
   const lab = window.gpLab
   const world = lab.world()
   const gl = lab.renderer.getContext()
@@ -107,6 +118,91 @@ async function weigh({ stops, many, panes, split, dry }) {
   const list = stops.length
     ? stops
     : [0.08, 0.3, 0.55, 0.8].map((k) => Math.round(k * lapLength))
+  if (parts) {
+    const { scenery, clones } = world
+    const out = {}
+    // An Apple chip does without, and so does this comparison.
+    lab.sift(false)
+    // Each is left out in turn, and the whole is timed again in between.
+    const without = {
+      whole: () => () => {},
+      'half the pixels': () => {
+        world.fineness = Math.SQRT1_2
+        return () => (world.fineness = 1)
+      },
+      'a tenth of the pixels': () => {
+        world.fineness = Math.sqrt(0.1)
+        return () => (world.fineness = 1)
+      },
+      ...Object.fromEntries(
+        [
+          ['no scene', world, 'paint'],
+          ['no moving shadows', world.shadows, 'follow'],
+          ['no mirrors', world, 'mirror'],
+          ['no finish', world.finish, 'end'],
+        ].map(([name, o, key]) => [
+          name,
+          () => {
+            const plain = o[key]
+            o[key] = () => {}
+            return () => (o[key] = plain)
+          },
+        ]),
+      ),
+      'no scenery': () => {
+        const plain = scenery.view
+        scenery.view = function (...a) {
+          plain.apply(this, a)
+          scenery.mesh.visible = false
+        }
+        return () => (scenery.view = plain)
+      },
+      'no plants': () => {
+        const plain = clones.view
+        clones.view = function (...a) {
+          plain.apply(this, a)
+          clones.group.visible = false
+        }
+        return () => {
+          clones.view = plain
+          clones.group.visible = true
+        }
+      },
+      'less finish': () => {
+        lab.trim(2)
+        return () => lab.trim(0)
+      },
+      'outlines first': () => {
+        lab.sift(true)
+        return () => lab.sift(false)
+      },
+    }
+    const sums = {}
+    for (const s of list) {
+      lab.drive(s)
+      await lab.draw(2)
+      for (const [name, leave] of Object.entries(without)) {
+        const back = leave()
+        await lab.draw(2)
+        wait()
+        const from = performance.now()
+        lab.rush(many)
+        const code = performance.now() - from
+        wait()
+        const ms = performance.now() - from
+        back()
+        sums[name] ??= [0, 0]
+        sums[name][0] += ms / many / list.length
+        sums[name][1] += code / many / list.length
+      }
+    }
+    for (const k in sums) out[k] = sums[k]
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    return {
+      chip: String(info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL)),
+      parts: out,
+    }
+  }
   const all = []
   const places = []
   for (const s of list) {
@@ -154,8 +250,16 @@ for (const course of courses) {
     panes,
     split,
     dry,
+    parts,
   })
   kept[course] = got
+  if (parts) {
+    console.log(`\n${course} on ${got.chip}: ms a frame, and of code`)
+    for (const [k, [ms, code]] of Object.entries(got.parts))
+      console.log(`  ${k.padEnd(22)} ${ms.toFixed(2)}  ${code.toFixed(2)}`)
+    await page.close()
+    continue
+  }
   console.log(`\n${course}: ${got.mean.toFixed(1)} ms a frame`)
   for (const [k, v] of Object.entries(got.sums))
     console.log(`  ${k.padEnd(10)} ${v.toFixed(2)}`)
