@@ -283,15 +283,17 @@ export class Track {
     const def = arena()
     const race = def ? battleView!.battleGrid(def) : gridOf(gpTrack()!)
     const each: number[] = []
-    // The first ones wait for shaders, and a chip that saves power takes some
-    // more to wake up. So it goes on until they get no faster.
+    // A chip that saves power takes some of them to wake up, so it goes on
+    // until they get no faster.
     const calm = () =>
       each.length > 3 &&
       Math.min(...each.slice(-3)) > 0.85 * Math.min(...each.slice(0, -3))
     for (let sum = 0; each.length < 40 && sum < 2500 && !calm();) {
       await breathe()
       const from = performance.now()
+      this.gauging = true
       this.draw(race)
+      this.gauging = false
       const gl = this.renderer.getContext() as WebGL2RenderingContext
       let ms = 0
       do {
@@ -619,6 +621,8 @@ export class Track {
     const { tier, scale, trim } = pace.rung
     return ` · ${tier} ${scale * 100}%${trim ? ' −' + trim : ''}`
   }
+  /** Only the time that drawing takes is wanted: all has been made ready. */
+  private gauging = false
   /** Shaders are not ready yet. */
   private cold = true
   /** Fits the picture to what this computer can keep smooth. */
@@ -662,7 +666,8 @@ export class Track {
     const dt = this.tempo === 1 && Math.abs(ran - wall) < 6 ? ran : wall
     const subjects = this.subjects(r, view)
     world.update(r, dt * this.tempo, subjects.length)
-    if (this.cold || grid) world.warm(this.renderer, this.cameras[0])
+    if (this.cold || (grid && !this.gauging))
+      world.warm(this.renderer, this.cameras[0])
     this.cold = false
     const finish = view === 'finish'
     const cols = subjects.length === 1 ? 1 : 2,
