@@ -100,7 +100,8 @@ export class Showroom {
       )
       room.rent = lease()
     } catch (e) {
-      world.dispose()
+      // A race may have begun meanwhile, and keeps its light.
+      room.rent.drop(() => world.dispose())
       gl.dispose()
       throw e
     }
