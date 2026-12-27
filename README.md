@@ -57,6 +57,7 @@ Run browser tests individually after a build. They start temporary local servers
 | node tests/replay-live.mjs               | Whole-race replay from the results and from a cup table, ended by a phone                                                                        |
 | node tests/cup-live.mjs                  | Three heats, standings, export and host recovery                                                                                                 |
 | node tests/battle-live.mjs               | Balloon battles in all three arenas, two phones                                                                                                  |
+| node tests/direct.mjs                    | How long a press takes over a distant server and over the direct line, and what happens when that line breaks                                    |
 | node tests/late.mjs falls                | No new shader after the countdown, on any course or arena. What fades or shows in another picture must be drawn that way in GpWorld.rehearse     |
 | node tests/library.mjs                   | Preset editor, map search and export                                                                                                             |
 | npm run e2e:remote -- --browser          | Private invitations through a local TLS proxy and browser                                                                                        |

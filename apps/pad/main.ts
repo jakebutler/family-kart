@@ -40,6 +40,7 @@ import { battleStatus, cupLine, statusHud, racingStatus } from './hud'
 import { radarMessage, showRadar } from './radar'
 import { driverStatus, favorite, mountDriver } from './driver'
 import { enter, PATIENCE, SLOW } from './enter'
+import { canLink, Line, type Signal } from '../shared/direct'
 
 const button = (id: string) => el<HTMLButtonElement>(id)
 const codeInput = el<HTMLInputElement>('room')
@@ -268,9 +269,38 @@ mountDriver(
     eager = Date.now()
   },
 )
-/** `neutral` leaves out the tilt, which never rests at zero by itself. */
-function send(neutral = false) {
+/** The way to the TV that does not lead through the server, if there is one. */
+let line: Line | undefined
+function hangUp() {
+  line?.close()
+  line = undefined
+}
+async function pickUp({ gen, id, sdp }: Signal) {
+  hangUp()
+  if (!canLink() || typeof sdp !== 'string' || gen !== status?.gen) return
+  const mine = (line = new Line(gen, id, (data) => {
+    // Only pictures of the race come this way.
+    if (
+      line === mine &&
+      connected &&
+      (data as { t?: unknown } | null)?.t === 'view'
+    )
+      cameraMessage(data as { t: unknown })
+  }))
+  try {
+    const signal = await mine.answer(sdp)
+    if (line === mine) pad?.send(signal)
+  } catch {
+    if (line === mine) hangUp()
+  }
+}
+/**
+ * `neutral` leaves out the tilt, which never rests at zero by itself. `near`
+ * is only for the direct line, where saying it again costs nothing.
+ */
+function send(neutral = false, near = false) {
   if (!connected || !pad || !status || pad.status !== 'connected') return
+  if (near && !line?.open) return
   const gp = status.engine === 'gp'
   const wheelNow = wheel.input()
   const tilt = gp && gpTiltOn() && !neutral ? gpTiltSteer() : 0
@@ -279,7 +309,7 @@ function send(neutral = false) {
   // Send both axes together even before takeoff. Only glide physics uses pitch.
   const extra = gp ? gpPadState(thumb.pitch) : undefined
   if (gp) controller.style.setProperty('--turn', String(steer))
-  pad.send({
+  const thumbs = {
     t: 'controls',
     gen: status.gen,
     epoch: status.epoch,
@@ -299,7 +329,10 @@ function send(neutral = false) {
           help: gpHelp(),
         }
       : {}),
-  })
+  }
+  // Both ways, as the direct one may lose it. The TV takes whatever is first.
+  line?.send(thumbs)
+  if (!near) pad.send(thumbs)
 }
 // A new epoch always requires a fresh neutral packet, even if no keys are down.
 function clear() {
@@ -597,6 +630,7 @@ el('onward').addEventListener('click', () => {
 })
 function disconnected() {
   connected = false
+  hangUp()
   void keepAwake()
   cameraState()
   clear()
@@ -730,6 +764,7 @@ async function connect(code: string, requested?: number) {
         )
         return
       }
+      if (data.t === 'direct') return void pickUp(data as Signal)
       if (data.t === 'radar') return radarMessage(data, status)
       if (data.t !== 'status') return cameraMessage(data)
       const state = data as Status
@@ -809,6 +844,10 @@ async function connect(code: string, requested?: number) {
     exit(joinError((e as { code?: string }).code || '', requested))
   }
 }
+// A lost packet on the direct line is made up for at once.
+window.setInterval(() => {
+  if (status?.phase === 'race' && !document.hidden) send(false, true)
+}, 33)
 window.setInterval(() => {
   if (!pad || document.hidden || pad.status !== 'connected') return
   if (connected) {

@@ -328,7 +328,7 @@ export class Particles {
   /** `more` is how many small bits to throw where one was asked for. */
   constructor(
     readonly max: number,
-    readonly more = 1,
+    public more = 1,
   ) {
     this.geo.setAttribute(
       'position',

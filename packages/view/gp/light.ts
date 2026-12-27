@@ -55,6 +55,15 @@ export const lit = {
   uMidMap: { value: NO_SHADOW as T.Texture },
   uMidMat: { value: new T.Matrix4() },
   uMid: { value: 0 },
+  /** Metres over which the pattern on what is stamped fades to its mean. */
+  uPlain: { value: new T.Vector2(60, 100) },
+  /** 2 where panes are a quarter of the screen: all looks twice as far away. */
+  uSmall: { value: 1 },
+  /**
+   * 1 where four views share a screen: what is only there to be looked at moves
+   * and shines less, so that karts, hazards and the road stand out.
+   */
+  uCalm: { value: 0 },
   /** 1 for nine fetches in each shadow, 0 for four. */
   uSoft: { value: 0 },
   /**

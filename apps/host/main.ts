@@ -109,6 +109,8 @@ import {
   leaveGp,
   stepGpHost,
 } from './gp-host'
+import { Links } from './links'
+import { Steps } from '../../packages/sim/steps'
 import {
   gpBanner,
   gpCoach,
@@ -365,11 +367,28 @@ function sendView(i?: number, preload = false) {
     race: personal() ? (phase === 'lobby' ? configured(grid) : race) : null,
   })
 }
+/**
+ * Milliseconds between pictures of the race on a direct line, and through the
+ * server. A little less than two and four pictures of the TV.
+ */
+const SHOT = 30
+const FAR_SHOT = 60
+let lastFar = -Infinity
+/** Shows the race to every phone, more often to those that are near. */
+function shareRace(now: number) {
+  const far = now - lastFar >= FAR_SHOT
+  if (far) lastFar = now
+  const phones = [...seats].filter(([, d]) => d.connected).map(([i]) => i)
+  if (!phones.length || (!far && !phones.some((i) => links.live(i)))) return
+  const shot = gpSession() ? gpViewMsg(race, epoch) : { t: 'view', epoch, race }
+  for (const i of phones)
+    if (!links.send(i, shot) && far) room.send(i + 1, shot)
+}
 function render(busy = false) {
   el('broadcast').hidden = !director
   el('views').hidden = director
   el('game').classList.toggle('directing', director)
-  const drawn = battles.draw(race, track!, director, busy, acc)
+  const drawn = battles.draw(race, track!, director, busy, steps.due)
   if (director) broadcastHUD(race, track!.caption)
   else if (drawn && race.battle)
     for (const seat of race.views ?? []) {
@@ -1152,6 +1171,7 @@ function autoStart() {
 function linkLost(i: number) {
   const d = seats.get(i)
   if (!d || !d.connected) return
+  links.close(i)
   d.connected = false
   // A phone that is back soon is still ready, and nobody wonders why it waits.
   if (d.ready && phase === 'lobby') d.keen = performance.now() + 30000
@@ -1171,12 +1191,23 @@ function linkLost(i: number) {
     pause('Controller disconnected')
   }
 }
+/** Hears one phone, whichever way it speaks. */
+let heard: (slot: number, data: unknown) => void = () => {}
+const links = new Links(
+  (seat, signal) => room.send(seat + 1, signal),
+  (seat, data) => {
+    // Only its thumbs come this way. All else is for the server to bring.
+    if ((data as { t?: unknown } | null)?.t === 'controls')
+      heard(seat + 1, data)
+  },
+)
 function listen() {
   room.on('join', ({ slot }) => {
     if (seats.get(slot - 1)?.connected) linkLost(slot - 1)
     room.send(slot, { t: 'identify' })
   })
-  room.on('message', ({ slot, data }) => {
+  room.on('message', ({ slot, data }) => heard(slot, data))
+  heard = (slot, data) => {
     const v = message.safeParse(data)
     if (!v.success) return
     const m = v.data,
@@ -1228,6 +1259,7 @@ function listen() {
         event('bound P' + (i + 1))
       }
       send(i)
+      if (freshBinding) void links.open(i, d.gen)
       if (personal() && freshBinding) sendView(i, true)
       if (phase === 'lobby') lobby()
       return
@@ -1242,6 +1274,10 @@ function listen() {
       send(i)
       return
     }
+    if (m.t === 'direct') {
+      links.answer(i, m.id, m.sdp)
+      return
+    }
     if (m.t === 'busy') {
       d.busy = performance.now() + 8000
       return
@@ -1249,6 +1285,7 @@ function listen() {
     if (m.t === 'bye') {
       if (phase === 'lobby' || phase === 'results') {
         seats.delete(i)
+        links.close(i)
         if (phase === 'lobby') lobby()
       } else {
         const starting = phase === 'countdown' || onGrid
@@ -1311,7 +1348,7 @@ function listen() {
         play('ready', i, { pitch: [0, 0, 4, 7, 12][many] })
       }
     }
-  })
+  }
   room.on('leave', ({ slot }) => linkLost(slot - 1))
   let lost = 0
   room.on('status', (state) => {
@@ -2286,7 +2323,7 @@ function hud(k: Race['karts'][number]) {
     Math.max(0, Math.min(100, (k.s / LENGTH) * 100)) + '%'
 }
 let last = 0,
-  acc = 0
+  steps = new Steps()
 /** How long a start waits for a phone that dropped out. */
 const REJOIN = 10000
 /** The drivers of the race that is about to start, on phones. */
@@ -2418,9 +2455,11 @@ function frame(now: number) {
                 }),
           )
       }
-      acc += (elapsed * HZ) / 1000
-      let steps = 0
-      while (acc >= 1 && race.gp.flow === 'countdown' && steps < 5) {
+      for (
+        let n = steps.take(elapsed);
+        n > 0 && race.gp.flow === 'countdown';
+        n--
+      ) {
         for (const k of race.karts) {
           if (rivals.has(k.seat))
             lastInput.set(k.seat, gpCpu(race, k.seat, settings.skill))
@@ -2428,8 +2467,6 @@ function frame(now: number) {
         stepGpHost(race, lastInput)
         run?.update(race, now)
         drainGp(race, play)
-        acc--
-        steps++
       }
       const label = gpGoLabel(race)
       if (el('go').textContent !== label) {
@@ -2443,7 +2480,7 @@ function frame(now: number) {
         fresh('race')
         timer = now + 700
         elapsed = 0
-        acc = 0
+        steps.clear()
         onGrid = !demo
       }
     } else {
@@ -2460,7 +2497,7 @@ function frame(now: number) {
         fresh('race')
         timer = now + 700
         elapsed = 0
-        acc = 0
+        steps.clear()
         onGrid = !demo
       }
     }
@@ -2500,23 +2537,19 @@ function frame(now: number) {
             : (seats.get(k.seat)?.input ?? neutral()),
         )
     }
-    acc += ((elapsed * HZ) / 1000) * battles.pace(race, homeAt, now)
     if (!demo) checkPads()
     if (phase !== 'race') {
       if (frameTime) stats.frames.push(frameTime)
       frameTime = 0
       return
     }
-    let steps = 0
-    while (acc >= 1 && !race.done && steps < 5) {
+    for (
+      let n = steps.take(elapsed, battles.pace(race, homeAt, now));
+      n > 0 && !race.done;
+      n--
+    )
       tick()
-      acc--
-      steps++
-    }
-    if (acc >= 1) {
-      acc %= 1
-      if (!demo) event('Dropped simulation backlog')
-    }
+    if (steps.behind && !demo) event('Dropped simulation backlog')
     if (!demo)
       for (const k of race.karts)
         if (!active(k) && !notified.has(k.seat)) {
@@ -2589,9 +2622,9 @@ function frame(now: number) {
     stats.frames.push(frameTime)
     frameTime = 0
   }
-  if (personal() && !demo && now - lastSent >= 1000 / 12) {
+  if (personal() && !demo && now - lastSent >= SHOT) {
     lastSent = now
-    sendView()
+    shareRace(now)
     // The picture alone says nothing about coins, items and laps.
     if (race.gp && phase === 'race') sendNews()
   } else if (

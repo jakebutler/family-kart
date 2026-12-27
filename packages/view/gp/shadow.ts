@@ -55,6 +55,11 @@ attribute vec2 lane;
 ${CLONE_PARS}
 void main() { gl_Position = projectionMatrix * viewMatrix * vec4(cloneAt(position), 1.0); }`
 
+const makeOf = (o: T.Object3D) =>
+  o instanceof T.SkinnedMesh ? 2 : o instanceof T.InstancedMesh ? 1 : 0
+const byMake = (a: { object: T.Object3D }, b: { object: T.Object3D }) =>
+  makeOf(a.object) - makeOf(b.object)
+
 type Mid = {
   to: T.WebGLRenderTarget
   mat: T.Matrix4
@@ -97,7 +102,7 @@ export class SunShadow {
   })
   private clones = Object.assign(this.paint.clone(), {
     vertexShader: CLONED,
-    uniforms: { uTime: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uCalm: lit.uCalm },
   })
   private skin = new T.MeshBasicMaterial({
     colorWrite: false,
@@ -311,7 +316,10 @@ export class SunShadow {
     scene.background = null
     // The map must not be read while it is drawn.
     lit.uNearMap.value = NO_SHADOW
+    // One material for all of them has a shader for each make of thing.
+    gl.setOpaqueSort(byMake)
     this.draw(gl, this.near, scene, this.nearCam)
+    gl.setOpaqueSort(null as never)
     lit.uNearMap.value = this.near.depthTexture!
     scene.overrideMaterial = old
     scene.background = back

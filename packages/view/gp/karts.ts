@@ -198,7 +198,7 @@ export function showKart(
 ) {
   const at = view.levels.findIndex((l) => l >= want)
   const level = at < 0 ? view.levels.length - 1 : at
-  view.rig.show(level, casts, level ? (small ? 5 : 7) : 13)
+  view.rig.show(level, casts, level ? (small ? 4 : 7) : 13)
 }
 
 const wheelCenter = new T.Vector3()

@@ -121,6 +121,8 @@ export class Weather {
   readonly group = new T.Group()
   /** Metres a second that the lens moves, so that rain slants. */
   readonly drift = new T.Vector3()
+  /** Share of the drops that fall. */
+  share = 1
   private geo = new T.InstancedBufferGeometry()
   private rain: T.Mesh
   private snow: T.Mesh
@@ -167,7 +169,7 @@ export class Weather {
 
   /** How hard it rains and snows, 0 to 1 each. */
   update(rain: number, snow: number) {
-    const { max } = this
+    const max = this.max * this.share
     this.geo.instanceCount = Math.round(max * Math.min(1, rain))
     this.flakes.instanceCount = Math.round(max * 0.8 * Math.min(1, snow))
     this.rain.visible = rain > 0.01
