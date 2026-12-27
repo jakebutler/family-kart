@@ -690,15 +690,17 @@ export class GpWorld {
       beam.w = 2.4 * T.MathUtils.clamp((ahead - 1) / 3, 0, 1)
       this.ball.center.set(k.x, k.y + 1, k.z)
       if (!this.frustum.intersectsSphere(this.ball)) continue
-      // A smaller pane shows the same detail from nearer by.
       const own = k.seat === self.seat
-      const [full, near, fair] = this.split ? [0, 6, 15] : [7, 11, 28]
-      const fine =
-        d < full || (own && !this.split)
+      // A quarter of the screen has fewer pixels than the finest have corners.
+      const fine = this.split
+        ? own || d < 22
+          ? 2
+          : 4
+        : d < 7 || own
           ? 0
-          : d < near || own
+          : d < 11
             ? 1
-            : d < fair
+            : d < 28
               ? 2
               : 4
       // Three metres for its size.
@@ -747,12 +749,14 @@ export class GpWorld {
       cam,
       this.frustum,
       far,
-      detail,
+      // Few of its pixels are left in a quarter of the screen.
+      this.split ? 8 : detail,
       1,
       this.worlds ? span : undefined,
+      this.split,
     )
-    this.pickups.view(cam, apart ? Math.min(far, 170) : far)
-    this.toys.view(cam, apart ? Math.min(far, 150) : far)
+    this.pickups.view(cam, apart ? Math.min(far, 170) : far, this.split)
+    this.toys.view(cam, apart ? Math.min(far, 150) : far, this.split)
     this.sky.mesh.visible = !this.under
     this.signs.visible = !this.under
     this.readable(room)
@@ -954,7 +958,9 @@ export class GpWorld {
   /** The fine shadows of what stands still round this lens. */
   protected nearby(gl: T.WebGLRenderer, cam: T.PerspectiveCamera) {
     cam.getWorldDirection(this.subject)
-    this.shadows!.close(gl, (this.served + 3) % 4, cam.position, this.subject)
+    const pane = (this.served + 3) % 4
+    const { position } = cam
+    this.shadows!.close(gl, pane, position, this.subject, this.split)
   }
 
   /** Brings the shadows up to date for the pane that comes next. */

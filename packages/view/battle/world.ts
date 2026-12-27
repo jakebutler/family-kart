@@ -445,10 +445,12 @@ export class BattleWorld extends GpWorld {
       cam,
       this.frustum,
       far,
-      this.caps.detail * (less ? 0.5 : 1),
+      less ? 8 : this.caps.detail,
       less ? 0.4 : 1,
+      undefined,
+      less,
     )
-    this.pickups.view(cam, far)
+    this.pickups.view(cam, far, less)
     this.bunches.view(
       clock.uHide.value,
       this.pane?.chasing ? this.pane.k.seat : -1,

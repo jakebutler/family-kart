@@ -155,7 +155,7 @@ export function* gpKartSteps(
     {
       caster: caster?.root,
       bones: bones?.root,
-      furry: fine ? 2 : 0,
+      furry: fine ? 3 : 0,
       ghost,
     },
   )
@@ -198,7 +198,9 @@ export function showKart(
 ) {
   const at = view.levels.findIndex((l) => l >= want)
   const level = at < 0 ? view.levels.length - 1 : at
-  view.rig.show(level, casts, level ? (small ? 4 : 7) : 13)
+  // Alone, one that is this plain is too far off to show any fur.
+  const fur = small ? 4 : [13, 7, 0, 0][level]
+  view.rig.show(level, casts, fur)
 }
 
 const wheelCenter = new T.Vector3()

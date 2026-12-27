@@ -367,13 +367,13 @@ export function buildPickups(
       }
       lean(null)
     },
-    view(cam: T.PerspectiveCamera, fogFar: number) {
+    view(cam: T.PerspectiveCamera, fogFar: number, small = false) {
       const far = Math.min(fogFar, phone ? 95 : 150)
-      for (const f of boxes) f.view(cam, far, 3.6)
-      for (const f of scraps.flocks) f.view(cam, 60, 1.2)
-      coins.view(cam, phone ? 62 : 95, 2)
-      rings.view(cam, fogFar, 4)
-      for (const f of Object.values(loose)) f.view(cam, far, 2.2)
+      for (const f of boxes) f.view(cam, far, 3.6, small)
+      for (const f of scraps.flocks) f.view(cam, 60, 1.2, small)
+      coins.view(cam, phone ? 62 : 95, 2, small)
+      rings.view(cam, fogFar, 4, small)
+      for (const f of Object.values(loose)) f.view(cam, far, 2.2, small)
     },
   }
 }

@@ -34,6 +34,8 @@ export type Model = {
   hues: readonly string[]
   /** Metres that it covers from its foot in any direction. */
   size: number
+  /** Grows in such numbers that far off nobody misses one of them. */
+  wild?: boolean
 }
 
 export type Stamp = {

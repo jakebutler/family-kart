@@ -21,6 +21,8 @@ export const CAST_REACH =
 const MID_SPAN = 84
 const MID_AHEAD = 25
 const MID_STEP = 7
+/** The same for one of many panes, where its edge is a few pixels wide. */
+const MID_STRIDE = 12
 /** Sine of the lowest angle that shadows fall at: 25 degrees. */
 const LEAST = 0.42
 
@@ -252,13 +254,20 @@ export class SunShadow {
    * The fine map of still things for the pane that comes next. `look` is the
    * way the lens points.
    */
-  close(gl: T.WebGLRenderer, pane: number, eye: T.Vector3, look: T.Vector3) {
+  close(
+    gl: T.WebGLRenderer,
+    pane: number,
+    eye: T.Vector3,
+    look: T.Vector3,
+    small = false,
+  ) {
     const to = this.v.set(look.x, look.y * 0.4, look.z).normalize()
-    this.over(gl, pane, to.multiplyScalar(MID_AHEAD).add(eye))
+    const place = to.multiplyScalar(MID_AHEAD).add(eye)
+    this.over(gl, pane, place, small ? MID_STRIDE : MID_STEP)
   }
 
   /** The same round a place, for whoever looks at it: each has its own map. */
-  over(gl: T.WebGLRenderer, pane: number, place: T.Vector3) {
+  over(gl: T.WebGLRenderer, pane: number, place: T.Vector3, step = MID_STEP) {
     if (!this.midSize || !this.drawnCount) return
     const to = this.v.copy(place)
     const mid = (this.mids[pane] ??= {
@@ -267,14 +276,14 @@ export class SunShadow {
       at: new T.Vector3(Infinity, 0, 0),
       sun: -1,
     })
-    if (mid.sun !== this.drawnCount || mid.at.distanceTo(to) > MID_STEP) {
+    if (mid.sun !== this.drawnCount || mid.at.distanceTo(to) > step) {
       mid.sun = this.drawnCount
       mid.at.copy(to)
       this.face(this.midCam, this.drawn)
       const c = to.applyQuaternion(this.turn.clone().invert())
-      const step = MID_SPAN / this.midSize
-      c.x = Math.round(c.x / step) * step
-      c.y = Math.round(c.y / step) * step
+      const texel = MID_SPAN / this.midSize
+      c.x = Math.round(c.x / texel) * texel
+      c.y = Math.round(c.y / texel) * texel
       const h = MID_SPAN / 2
       this.place(
         this.midCam,
